@@ -14,7 +14,7 @@ updated: 2026-12-24
 # 設計書 S7: 特殊・発展的SDE（PR7）
 
 > [!note] この文書の状態
-> 先行ノート2本（[[特殊な確率微分方程式の体系1_ノイズと状態空間の拡張|体系1]]、[[特殊な確率微分方程式の体系2_方程式構造の拡張|体系2]]）の末尾にあった章構成案を、[[全体カリキュラム統合設計]] の裁定に従って正式な設計書に置き換えるものである。独立査読は [[査読_S7_特殊SDE]] にある。数値は付録Aの検算スクリプトの出力で、【引用】の定理は仮定を原典と照合していない（付録A.3）。
+> 先行ノート2本（[[特殊な確率微分方程式の体系1_ノイズと状態空間の拡張|体系1]]、[[特殊な確率微分方程式の体系2_方程式構造の拡張|体系2]]）の末尾にあった章構成案を、[[全体カリキュラム統合設計]] の裁定に従って正式な設計書に置き換えるものである。独立査読は [[査読_S7_特殊SDE]] にある。数値は付録Aの検算スクリプトの出力で、【引用】の定理は、付録A.3の1に挙げた3件を除いて、仮定を原典と照合していない。
 
 ## 1. 位置づけと設計思想
 
@@ -215,12 +215,12 @@ $$
   - 定理6（Doléans-Dade指数）: $dZ=Z_-dX$、$Z_0=1$ の解は $e^{X_t-X_0-\frac12[X]^c_t}\prod_{s\le t}(1+\Delta X_s)e^{-\Delta X_s}$【証明: 定理5】。
   - 定理7（ジャンプのGirsanov）: 率を $\lambda$ から $\lambda'$ に替える尤度比は $\exp\{\int_0^t\log\frac{\lambda'_s}{\lambda_s}dN_s-\int_0^t(\lambda'_s-\lambda_s)ds\}$。率が有界で正の下限をもつとき【証明】。
 - (c) 複合Poisson過程の特性関数、Gamma過程、$\alpha$ 安定過程、$dX=X_-\gamma\,dN$ の解 $(1+\gamma)^{N_t}$。
-- (d) 被積分過程の可予測性は外せない。率 $\lambda$ のPoisson過程と $M_t=N_t-\lambda t$ について $\int_0^tN_{s-}dM_s$ はマルチンゲールだが、$\int_0^tN_s\,dM_s$ は前者より $N_t$ だけ大きく、期待値が $\lambda t$ になる。Lévy過程どうしの法則の同値性は、純ジャンプ過程ではドリフトの違いだけで壊れる。小ジャンプのGauss近似は $\sigma(\varepsilon)/\varepsilon\to\infty$（$\sigma(\varepsilon)^2=\int_{\lvert z\rvert\le\varepsilon}z^2\nu(dz)$）が要る。Gamma過程（$\nu(dz)=cz^{-1}e^{-\beta z}dz$、$z>0$）では比が $\sqrt{c/2}$ に収束し（$c=1$ なら $1/\sqrt2$）、近似できない。
+- (d) 被積分過程の可予測性は外せない。率 $\lambda$ のPoisson過程と $M_t=N_t-\lambda t$ について $\int_0^tN_{s-}dM_s$ はマルチンゲールだが、$\int_0^tN_s\,dM_s$ は前者より $N_t$ だけ大きく、期待値が $\lambda t$ になる。Lévy過程どうしの法則の同値性は、純ジャンプ過程ではドリフトの違いだけで壊れる。1次元の小ジャンプの補償和 $R^\varepsilon$ のGauss近似（$\sigma(\varepsilon)^{-1}R^\varepsilon\Rightarrow W$、$\sigma(\varepsilon)^2=\int_{\lvert z\rvert\le\varepsilon}z^2\nu(dz)$）が成り立つ必要十分条件は、すべての $\kappa>0$ で $\dfrac{\sigma(\kappa\sigma(\varepsilon)\wedge\varepsilon)}{\sigma(\varepsilon)}\to1$ となることである【引用: Asmussen–Rosiński 2001、定理2.1。付録A.3の注】。条件の左辺の2乗は、分散のうち大きさ $\kappa\sigma(\varepsilon)$ 以下のジャンプが占める割合で、中心極限定理のLindeberg条件に当たる。$\sigma(\varepsilon)/\varepsilon\to\infty$ は十分条件で、$\nu$ が原点の近くに原子をもたなければ必要でもある【同、命題2.1】。原子があると必要ではない。$\nu=\sum_nn\,\delta_{x_n}$、$x_n=e^{-n^2}$ では、$\varepsilon$ が $x_{n-1}$ の直前にあるとき $\sigma(\varepsilon)/\varepsilon\to0$ だが、近似は成り立つ【証明: $\sigma(\varepsilon)\sim\sqrt n\,x_n$ なので、十分大きい $n$ で $\kappa\sigma(\varepsilon)\ge x_n$】。Gamma過程（$\nu(dz)=cz^{-1}e^{-\beta z}dz$、$z>0$）では $\sigma(\varepsilon)/\varepsilon$ が $\sqrt{c/2}$ に収束し（$c=1$ なら $1/\sqrt2$）、原子がないので近似できない。
 - (e) 14問。A: 複合Poisson過程の平均と分散。B: $E\lvert L_1\rvert^p<\infty$ と $p<\alpha$ の同値を、裾の積分で示す。C: 上のGamma過程の比を計算する。D: ジャンプを含む過程の二次変分 $[X]$ と可予測二次変分 $\langle X\rangle$ の推定量を比べ、どちらが観測から計算できるかを論じる。
 - (f) I-3と共用。$\int N_-dM$ と $\int N\,dM$ の平均の違いを1万本で確認する。
 
 **I-3 ジャンプSDE、マスター方程式、拡散近似（32頁）**
-- (a) 定理1（強解の一意な存在。仮定は表Aの番号1）【証明: 小さいジャンプの部分はPicard反復、大きいジャンプは時刻ごとに継ぎ足す】。定理2（前進方程式の弱形式）: $f\in C_c^2$ に対し $\frac{d}{dt}\int f\,dp_t=\int Lf\,dp_t$【証明】。$f\in C_b^2$ に広げるには $\int\lvert Lf\rvert\,dp_t$ が有限であることが要る（$dX=X\,dt+dL$、$L$ がCauchy過程、$f=\sin x$ では有限でない）。密度についての積分微分方程式は、密度が滑らかな場合に限って書く。定理3（Kurtzの表示と流体極限）: 系サイズ $V\to\infty$ で濃度が反応速度方程式に収束する【証明: 補償Poisson過程の一様な大数の法則とGronwall】。中心極限定理とCLEの強近似の誤差 $O(\log V/V)$ は【引用】。定理4（Pawulaの定理）【証明】。
+- (a) 定理1（強解の一意な存在。仮定は表Aの番号1）【証明: 小さいジャンプの部分はPicard反復、大きいジャンプは時刻ごとに継ぎ足す】。定理2（前進方程式の弱形式）: $f\in C_c^2$ に対し $\frac{d}{dt}\int f\,dp_t=\int Lf\,dp_t$【証明】。$f\in C_b^2$ に広げるには $\int\lvert Lf\rvert\,dp_t$ が有限であることが要る（$dX=X\,dt+dL$、$L$ がCauchy過程、$f=\sin x$ では有限でない）。証明と、$C_b^2$ で足りる条件 $E\int_0^T\{\lvert b\rvert+\lVert\sigma\rVert^2+\int_{\lvert z\rvert\le1}\lvert F\rvert^2\nu(dz)\}ds<\infty$ は体系1の2.3節にある。密度についての積分微分方程式は、密度が滑らかな場合に限って書く。定理3（Kurtzの表示と流体極限）: 系サイズ $V\to\infty$ で濃度が反応速度方程式に収束する【証明: 補償Poisson過程の一様な大数の法則とGronwall】。中心極限定理とCLEの強近似の誤差 $O(\log V/V)$ は【引用】。定理4（Pawulaの定理）【証明】。
 - (c)
   - 転写バースト: $dX=-\delta X\,dt+dJ$、$J$ は率 $k_b$、大きさが平均 $m$ の指数分布。定常分布は形状 $k_b/\delta$、尺度 $m$ のGamma分布【証明: 流束の釣り合い】。
   - $\alpha$ 安定ノイズと4次ポテンシャル: $dX=-X^3dt+dL$（$L$ はCauchy過程）の定常密度は $\{\pi(1-x^2+x^4)\}^{-1}$ で、井戸が1つなのに峰が $\pm1/\sqrt2$ に2つある【証明: 特性関数の方程式 $\phi'''=\phi$】。
@@ -338,7 +338,7 @@ $$
 - (a) 連続時間フィルタの導出の正本である。信号 $X$（生成作用素 $L$）、観測 $dY=h(X)dt+dV$、$V$ は $X$ と独立。
   - 定理1（新息過程 $I_t=Y_t-\int_0^t\pi_s(h)ds$ は観測のフィルトレーションに関するBrown運動）: $E\int_0^T\lvert h(X_s)\rvert^2ds<\infty$ のもとで【証明: Lévyの特徴づけ】。
   - 定理2（Kallianpur–Striebelの公式）: $h$ が有界のとき【証明: Girsanovの定理とBayesの公式】。
-  - 定理3（Zakai方程式 $d\rho_t(f)=\rho_t(Lf)dt+\rho_t(fh^\top)dY_t$、$h$ 有界、$f\in C_b^2$）【証明】。
+  - 定理3（Zakai方程式 $d\rho_t(f)=\rho_t(Lf)dt+\rho_t(fh^\top)dY_t$）。仮定は、$b,\sigma$ が大域Lipschitz、$h$ が有界可測、$E\lvert X_0\rvert^2<\infty$、$f\in C_b^2$。$f\in C_c^2$ なら $E\lvert X_0\rvert^2<\infty$ は要らない【証明】。可積分性は、参照測度 $Q$ で尤度比 $\Lambda$ が平均1のマルチンゲールなので $E_Q[\Lambda_s\lvert Lf(X_s)\rvert]=E\lvert Lf(X_s)\rvert\le C(1+E\lvert X_s\rvert^2)$、また $E_Q[\Lambda_s^2\mid X]\le e^{\lVert h\rVert_\infty^2s}$ から確率積分の被積分関数が2乗可積分、の2点で示す。$h$ が線形増大でも、$\Lambda$ がマルチンゲールであれば、係数の線形増大（局所Lipschitz）と2次モーメントのもとで成り立つ【引用: Crisan–Pardoux 2024、定理3.11】。
   - 定理4（Kushner–Stratonovich方程式）: $d\pi_t(f)=\pi_t(Lf)dt+\{\pi_t(fh^\top)-\pi_t(f)\pi_t(h^\top)\}dI_t$【証明: 定理3とItôの公式】。
   - 定理5（Kalman–Bucyフィルタ）: 線形Gauss系では $\dot P=AP+PA^\top+BB^\top-PC^\top R^{-1}CP$【証明: Gauss過程の射影】。$h$ が有界でないので、定理3の系として片づけず、別に証明する。
   - 定理6（観測の尤度は $\exp\{\int\pi_s(h)^\top dY_s-\frac12\int\lvert\pi_s(h)\rvert^2ds\}$）【証明】。
@@ -413,9 +413,9 @@ $$
 
 **II-15 確率微分代数方程式（10頁、保留）**
 - 指数1で拘束にノイズが入らない場合に限る。一般の指数の理論は扱わず、文献の案内だけにする（文献2点は実在を確認した。5.2節）。
-- (a) $\partial_yh$ が可逆で逆行列が一様有界なら、陰関数定理で $Y=\varphi(X)$ と解け、消去したSDEに帰着する【証明】。
+- (a) $h\in C^2$、$\partial_yh$ が可逆で $\lVert(\partial_yh)^{-1}\rVert$ が一様有界なら、各 $x$ で $y\mapsto h(x,y)$ は $\mathbb R^m$ の上への微分同相になり【引用: Hadamard–Lévyの定理。De Marco–Gorni–Zampieri 1994、定理0.2】、$h(x,y)=0$ は $Y=\varphi(X)$ と大域的に一意に解ける。$\varphi\in C^2$ は陰関数定理から従う。陰関数定理だけでは局所解しか得られない。$\partial_xh$ も有界なら $\varphi$ はLipschitzで、$f,g$ がLipschitzなら消去したSDEもLipschitz係数になる【証明】。一様有界の仮定は、$\lVert(\partial_yh)^{-1}\rVert\le\omega(\lVert y\rVert)$、$\int_0^\infty\frac{ds}{\omega(s)}=\infty$（$\omega$ は正の連続な増加関数。たとえば1次の増大）まで弱められる【同】。可逆なだけでは足りない。$h=e^y-x$ は $x\le0$ で解がなく、$h=(e^{y_1}\cos y_2,e^{y_1}\sin y_2)-x$ は $x\ne0$ で解が無限個ある。
 - (c) 抵抗と容量の回路。
-- (d) 拘束にノイズが入ると通常の過程の解はない。$\varepsilon\,dY=(X-Y)dt+\nu\,dW$ と正則化すると、$Y-X$ のゆらぎの分散が $\frac{\nu^2}{2\varepsilon}$ で発散する【証明: $X$ 一定のとき】。消去した係数はLipschitzとは限らない。$dX=-(X+Y)dt+\sigma\,dW$、$0=Y-X^2$ は $dX=-(X+X^2)dt+\sigma\,dW$ になり、$\sigma>0$ なら有限時間で $-\infty$ に爆発する。
+- (d) 拘束にノイズが入ると通常の過程の解はない。$\varepsilon\,dY=(X-Y)dt+\nu\,dW$ と正則化すると、$Y-X$ のゆらぎの分散が $\frac{\nu^2}{2\varepsilon}$ で発散する【証明: $X$ 一定のとき】。$\partial_xh$ が有界でなければ、消去した係数はLipschitzとは限らない。$dX=-(X+Y)dt+\sigma\,dW$、$0=Y-X^2$ は $dX=-(X+X^2)dt+\sigma\,dW$ になり、$\sigma>0$ なら有限時間で $-\infty$ に爆発する。
 - (e) 5問。A: 上の消去。B: 正則化した方程式の定常分散。C: 爆発をPR5-4のFellerの判定で示す。
 - (f) 小実験: $\varepsilon$ を3通りにして分散を $\frac{\nu^2}{2\varepsilon}$ と比べる。
 
@@ -433,7 +433,7 @@ $$
 | 1 | ジャンプがあるなら、FP方程式に3階の項を足せば近似が良くなる | 前進方程式は積分微分方程式である。3次以上の有限次で打ち切ると、一般に解の非負性が壊れる | Pawulaの定理。有限次で止まるのは1次か2次だけ | I-3 |
 | 2 | $\int H_s\,dN_s$ の被積分過程は、適合していれば何でもよい | 可予測（左連続など）でなければならない | $\int N_s\,d(N_s-\lambda s)$ の期待値は $\lambda t\ne0$ | I-2 |
 | 3 | 純ジャンプ過程でも、Brown運動と同じようにドリフトの変更をGirsanovの定理で扱える | Gauss部分がない方向のドリフトを変えると、法則は互いに特異になることがある | 同値なのは、Lévy測度の変更に対応する分だけドリフトが動く場合 | I-2 |
-| 4 | 小さいジャンプは常にBrown運動で近似できる | $\sigma(\varepsilon)/\varepsilon\to\infty$ が要る | $\nu(dz)=z^{-1}e^{-z}dz$ のGamma過程では比が $1/\sqrt2$ に収束する | I-2 |
+| 4 | 小さいジャンプは常にBrown運動で近似できる | すべての $\kappa>0$ で $\sigma(\kappa\sigma(\varepsilon)\wedge\varepsilon)/\sigma(\varepsilon)\to1$ が必要十分。$\sigma(\varepsilon)/\varepsilon\to\infty$ は十分条件で、$\nu$ が原点の近くに原子をもたなければ同値 | $\nu(dz)=z^{-1}e^{-z}dz$ のGamma過程では比が $1/\sqrt2$ に収束する | I-2 |
 | 5 | 安定ノイズでも、標本分散が定常分散に収束する | $\alpha<2$ の安定過程は分散が無限大。定常分布の裾はポテンシャルにもよるので、存在するモーメントを確かめてから統計量を選ぶ | SIM-D20の定常分布は $E X^2=1$ だが4次モーメントが無限で、標本2次モーメントの標準誤差が意味をもたない | I-3 |
 | 6 | 定常分布が二峰なら、ポテンシャルに井戸が2つある | 井戸が1つでも二峰になる | Cauchyノイズと $U=x^4/4$ の定常密度は $\pm1/\sqrt2$ で極大 | I-3 |
 | 7 | 化学Langevin方程式は、系サイズが大きければ稀な遷移の確率も正しく与える | 大偏差の指数が一般に違う | 移入死滅過程で分子数0に至る費用は1、CLEでは0.7726（検算） | I-3 |
@@ -469,7 +469,7 @@ $$
 
 ### 5.2 参考文献
 
-書誌は、先行ノートの文献表と検索結果に基づく。**現物の本文と定理番号は1点も照合していない。** 「要確認」は書誌か主張の細部に確信がないもの。執筆する章の文献だけを、着手時に照合すればよい。
+書誌は、先行ノートの文献表と検索結果に基づく。**現物の本文と定理番号を照合したのは、Crisan–Pardoux、De Marco–Gorni–Zampieri、Dia の3点（どれもarXiv版の、引用した箇所だけ）である。** 「要確認」は書誌か主張の細部に確信がないもの。執筆する章の文献だけを、着手時に照合すればよい。
 
 **全体**
 - D. Applebaum, *Lévy Processes and Stochastic Calculus*, 2nd ed., Cambridge University Press, 2009.（I-1〜3）
@@ -479,7 +479,8 @@ $$
 
 **第I分冊**
 - K. Sato, *Lévy Processes and Infinitely Divisible Distributions*, Cambridge University Press, 1999.（I-2, 5）
-- S. Asmussen, J. Rosiński, "Approximations of small jumps of Lévy processes with a view towards simulation", *J. Appl. Probab.* 38, 2001.（I-2）
+- S. Asmussen, J. Rosiński, "Approximations of small jumps of Lévy processes with a view towards simulation", *J. Appl. Probab.* 38, 2001.（I-2。原論文は未見。定理2.1と命題2.1の主張は、次のDiaの3節の引用で確認）
+- E. H. A. Dia, "Error bounds for small jumps of Lévy processes", arXiv:1009.4886, 2012.（I-2）
 - A. Chechkin, V. Gonchar, J. Klafter, R. Metzler, L. Tanatarov, "Stationary states of non-linear oscillators driven by Lévy noise", *Chem. Phys.* 284, 2002.（I-3。要確認）
 - D. F. Anderson, T. G. Kurtz, *Stochastic Analysis of Biochemical Systems*, Springer, 2015.／T. G. Kurtz, "Strong approximation theorems for density dependent Markov chains", *Stochastic Process. Appl.* 6, 1978.（I-3）
 - S. Asmussen, H. Albrecher, *Ruin Probabilities*, 2nd ed., World Scientific, 2010.（I-3。要確認）
@@ -509,6 +510,7 @@ $$
 - A. Papavasiliou, G. A. Pavliotis, A. M. Stuart, "Maximum likelihood drift estimation for multiscale diffusions", *Stochastic Process. Appl.* 119, 2009, 3173–3210.（II-5。要旨だけを検索で確認。題名は要確認）
 - K. Hasselmann, "Stochastic climate models, Part I. Theory", *Tellus* 28, 1976.（II-5。要確認）
 - A. Bain, D. Crisan, *Fundamentals of Stochastic Filtering*, Springer, 2009.／R. S. Liptser, A. N. Shiryaev, *Statistics of Random Processes I, II*, 2nd ed., Springer, 2001.（II-6）
+- D. Crisan, É. Pardoux, "Uniqueness of the solution of the filtering equations in spaces of measures", arXiv:2411.11125, 2024.（II-6。定理3.11の仮定を本文で確認）
 - Y. Chen, T. T. Georgiou, M. Pavon, "Stochastic control liaisons: Richard Sinkhorn meets Gaspard Monge on a Schrödinger bridge", *SIAM Review* 63, 2021.（II-7）
 - A.-S. Sznitman, "Topics in propagation of chaos", *LNM* 1464, Springer, 1991.／D. A. Dawson, *J. Stat. Phys.* 31, 1983.（II-8）
 - M. Scheutzow, "Uniqueness and non-uniqueness of solutions of Vlasov–McKean equations", *J. Austral. Math. Soc. (A)* 43, 1987, 246–256.（II-8。実在を検索で確認）
@@ -521,6 +523,7 @@ $$
 - N. V. Krylov, M. Röckner, *Probab. Theory Related Fields* 131, 2005.（II-13。Zvonkin、Veretennikovの原論文はPR5-1の文献欄と共通）
 - R. Cont, D.-A. Fournié, *Ann. Probab.* 41, 2013.（II-14）
 - R. Winkler, "Stochastic differential algebraic equations of index 1 and applications in circuit simulation", *J. Comput. Appl. Math.* 157, 2003, 477–505.／O. Schein, G. Denk, *J. Comput. Appl. Math.* 100, 1998, 77–92.（II-15。2点とも実在を検索で確認。前者の要旨は、拘束にノイズが入らず一様に指数1という仮定での強解の存在と一意性）
+- G. De Marco, G. Gorni, G. Zampieri, "Global inversion of functions: an introduction", *NoDEA* 1, 1994, 229–248（arXiv:1410.7902）.（II-15。定理0.2を本文で確認）
 
 ## 6. 依存関係と正本割当
 
@@ -630,7 +633,7 @@ M7-25は保留の候補に挙がっているが、II-5が使うのは可解条�
 |---|---|---|---|---|
 | SIM-D18 分数OU過程の定常分散 | I-6 | $dX=-X\,dt+dB^H$、$H=0.3,0.5,0.7$。巡回埋め込み法で増分を作り、Euler–Maruyama法、$h=0.025$、4万本 | 離散の厳密値0.45448、0.50633、0.62581（連続極限 $\frac12\Gamma(2H+1)$ は0.4468、0.5、0.6211） | C・T2 |
 | SIM-D19 遅延方程式の定常分散 | I-9 | $dX=-X_{t-\tau}dt+dW$、$\tau=0.5,1,1.2$、$h=0.01$、200本×$T=500$ | 離散の厳密値0.84773、1.72005、2.70328（連続0.8429、1.7041、2.6659）。$E[X_tX_{t+\tau}]=\frac12$（連続） | B・T1 |
-| SIM-D20 1つの井戸と二峰の分布 | I-3 | $dX=-X^3dt+dL$（Cauchy）、4次の流れを厳密に解く分割法、$h=0.02$、100本×$T=4000$ | 密度 $\{\pi(1-x^2+x^4)\}^{-1}$。$P(\lvert X\rvert<0.1)=0.06387$、$P(\lvert\lvert X\rvert-0.707\rvert<0.05)=0.08469$、$E\cos X=0.65970$ | C・T2 |
+| SIM-D20 1つの井戸と二峰の分布 | I-3 | $dX=-X^3dt+dL$（Cauchy）、4次の流れを厳密に解く分割法、$h=0.02$、100本×$T=4000$ | 離散化した連鎖の定常値（積分方程式を求積で解く。`s7_d20_discrete.py`）: $P(\lvert X\rvert<0.1)=0.06387$、$P(\lvert\lvert X\rvert-0.707\rvert<0.05)=0.08470$、$E\cos X=0.66028$。連続極限の密度は $\{\pi(1-x^2+x^4)\}^{-1}$ で、同じ量は0.06387、0.08469、0.65970 | C・T2 |
 | SIM-D21 切替拡散の分散と峰 | I-4 | $s=4$、$\delta=1$、$\sigma=0.5$、$(k_{\mathrm{on}},k_{\mathrm{off}})=(0.05,0.1),(0.3,0.6),(3,6)$。切替時刻を厳密に作る。40万標本 | 平均1.33333、分散3.21679、1.99635、0.48056 | B・T2 |
 | SIM-D22 平均場模型の相転移と有限の $N$ | II-8 | Dawson模型 $\theta=1$、$N=64$、$\sigma=0.7,\sigma_c,1.3$。Leimkuhler–Matthews法、$h=0.02$、独立な200系 | 有限 $N$ の厳密値 $E\bar x^2=0.62330$、0.10529、0.03460。$\sigma_c=0.95598$ | C・T2 |
 | SIM-D23 後退SDEの回帰解法 | II-10 | (i) $\xi=W_1$、$f=0.3y+0.7z+0.5$、20刻み、1万本×60回。(ii) $\xi=\lambda W_1^2$、$f=\frac12z^2$、$\lambda=0.1,0.25$、40刻み、4万本×60回 | (i) $Y_0$ の離散値1.50696（連続1.52800）、$Z_0$ の離散値1.34686。(ii) 離散値0.11119、0.34125（連続0.1116、0.3466） | C・T3 |
@@ -643,7 +646,7 @@ M7-25は保留の候補に挙がっているが、II-5が使うのは可解条�
 |---|---|---|---|
 | SIM-D18 | 0（離散の分散を共分散の二重和で計算） | $H$ によらず0.5とする「Itô型」の値。$H=0.3,0.7$ で棄却されること | 初期値の影響が残ると分散が小さく出る。$H$ が大きいほど有効標本数が減る |
 | SIM-D19 | 0（離散方程式の共分散を連立1次方程式で解く） | 小遅延近似（$\tau=0.5$ で1.0）、遅延を無視した0.5 | $b\tau=1.7$ では定常分布がない。$E X^2$ が $T=20,40,80$ で22.5、110.7、1826（$X=0$ から始めた離散の厳密値）と増える |
-| SIM-D20 | $h^{3/2}$（結果を見た後で決めた値なので、合否は保留。7.4節）。1刻みで $1/\sqrt h$ を超えるジャンプが来る割合が約 $\frac2\pi h^{3/2}$ で、その直後の観測点が $\pm1/\sqrt h$ に集まるため | Boltzmann分布 $e^{-x^4/4}$（窓の確率0.07801と0.07324）、ノイズを $\sqrt2\,dW$ に替えたもの | 標本の $E X^2$ と $P(\lvert X\rvert>1)$ は判定に使えない（7.4節）。陽的Euler法は $T=10$ までに $h=0.1$ で74%、$h=0.02$ でも47%の道が発散する |
+| SIM-D20 | 0（離散化した連鎖の定常値と比べる）。以前の $h^{3/2}$ は使わない（7.4節） | Boltzmann分布 $e^{-x^4/4}$（窓の確率0.07801と0.07324）、ノイズを $\sqrt2\,dW$ に替えたもの | 標本の $E X^2$ と $P(\lvert X\rvert>1)$ は判定に使えない（7.4節）。陽的Euler法は $T=10$ までに $h=0.1$ で74%、$h=0.02$ でも47%の道が発散する |
 | SIM-D21 | 0（厳密なシミュレーション） | 白色ノイズ近似の分散23.83、4.076、0.5201 | 切替が遅い $(0.05,0.1)$ では峰が0.03と3.95、速い $(3,6)$ では1.2の1つになる（幅0.4の階級のヒストグラムでは0.2と3.8、1.0に見える）。初期の切替状態を定常分布から取らないと平均が偏る |
 | SIM-D22 | $h^2=4\times10^{-4}$（定常分布について2次の方法） | 粒子を独立とみなした $v/N$ | $\sigma<\sigma_c$ で1本の長い時系列を使うと、片方の相に閉じ込められ、$E\bar x=0$ が見えない。閉じ込めのない線形引力の系では重心が拡散する（$T=10$、$N=50$ で0.2） |
 | SIM-D23 | (i) 0。(ii) $Z$ の回帰の標本誤差による上向きの偏り $\sum_i\frac{3\,E[Y_{t_i}^2]}{2M}$（基底3個、$M$ 本。$3\times10^{-5}$、$2.3\times10^{-4}$） | (i) $z$ の項を落とした0.583。(ii) $f$ を落とした $\lambda$ | $\lambda T\ge\frac12$ では解がない。$\lambda=0.6$ の離散の漸化式は40刻みで102、160刻みで桁あふれになる。$\lambda=0.45$ でも収束は遅い（40刻みで1.006、真の値1.151） |
@@ -654,7 +657,10 @@ M7-25は保留の候補に挙がっているが、II-5が使うのは可解条�
 
 試作の全結果は付録Aにある。設計に反映した点は次のとおり。
 
-- **SIM-D20の離散化の偏りは $h^2$ では説明できない。** 初めは $B=0.5h^2$ とした。4つの刻みで $E\cos X$、$E\cos2X$ の偏りを測ると、符号が入れ替わりながら縮んだ。大きいジャンプの直後の点が $\pm1/\sqrt h$ に集まることで $\cos(k/\sqrt h)$ の振動が入る、という説明が $h=0.1,0.05,0.025$ での符号と合う。そこで $B=h^{3/2}$ に改めた。この $B$ は偏りを見た後で決めたもので、R7 の3.5節の規格（$B$ は実行前に決める）を満たさない。**別のシードと、試作で使っていない $h=0.01$ で確かめるまで、この実験を合格と数えない**（D25）。
+- **SIM-D20は、離散の理論値と比べる形に改めて合格した。** 試作では連続極限と比べ、許容幅を初め $B=0.5h^2$、次に、偏りを見た後で $B=h^{3/2}$ とした。これは R7 の3.5節の規格（$B$ は実行前に決める）を満たさないので、合否を保留していた（D25）。その後、次の順で確かめた。
+  - 実行の前に基準を固定した。この連鎖は有界区間の上で一様にエルゴード的で、定常期待値を滑らかな核の積分方程式から乱数なしで計算できる。R7 の3.5節に従って $B=0$ とし、$\lvert\text{推定}-\text{離散の定常値}\rvert\le4\,\mathrm{SE}$ を主判定とした。
+  - 別のシードで、$h=0.1,0.05,0.02,0.01$ を各1000本×$T=4000$、1回だけ実行した。4つの量の16個の比較がすべて合格し、$\lvert z\rvert$ の最大は1.84だった（付録A.1）。
+- **SIM-D20の偏りの次数は量によって違う。** 窓の確率の偏りは $-0.016h^2$ と $+0.008h^2$ で、$h=0.2$ から0.01まで係数が変わらない。$E\cos X$ と $E\cos2X$ の偏りは、符号を変えながら $h^2$ より遅く縮む。大きいジャンプの直後の点が $\pm1/\sqrt h$ に集まり、降りてくる途中の点で $\cos$ の位相がずれるためと考えられる。$h=0.01$ までは $h^{3/2}$ の範囲に入るが、$E\cos X$ では偏りと $h^{3/2}$ の比が $h=0.1$ の0.12から0.01の0.31へ増えており、**$h^{3/2}$ は $h\to0$ での上界とはいえない**。降りてくる途中の時刻 $s$ での位相の速さは $ks^{-3/2}$ なので、$s\lesssim(kh)^{2/3}$ では刻みが振動を分解できない。この範囲に大きいジャンプが来る割合から、位相の打ち消しを見込むと $k^{2/3}h^{7/6}$、見込まなければ $kh$ の次数になる【形式的導出】。実際の偏りは、$h=0.1$ から0.01まで $k^{2/3}h^{7/6}$ の0.02〜0.07倍だった。
 - **SIM-D20の負の対照には、分布の形に効く量を選ぶ。** $P(\lvert X\rvert>1)$ はBoltzmann分布でも0.2563で、真の値0.2580と区別できない。0の近くと0.707の近くの窓の確率を使う。$E\cos2X$ は $h=0.02$ で棄却はできるが、検出差の基準をわずかに満たさないので、負の対照に数えない。
 - **SIM-D23の二次増大の例は、最初の実行で不合格だった。** 1万本、$B=0$ では $\lambda=0.25$ で $z=4.41$ となった。$f=\frac12z^2$ が回帰係数の標本誤差を平均して正の偏りに変えることが原因である。偏りの式を書き、本数を4万に増やし、新しいシードで1回だけ走らせて合格した（$z=2.66$）。
 - **SIM-D25の新息の相関は、離散化しても厳密に計算できる。** 隣り合う新息の共分散は $c h\{(1+gh)c h P-Krh\}$（$P$ は誤差分散）で、相関は最適ゲインで約 $-0.0003$、2倍で $-0.0162$、半分で0.0120。試作の値は $-0.0008$、$-0.0160$、0.0119（SE 0.0003）だった。フィルタの良し悪しは、真の $X$ が見えない実データでもこの相関で検査できる。
@@ -770,11 +776,11 @@ PR7の本文は、統合設計の波4に入る。この設計書の査読が終�
 
 ## 付録A: 検算記録と未検証事項
 
-スクリプトは `検算スクリプト/設計2/` の `s7_sim_a.py`（SIM-D18・SIM-D19）、`s7_sim_b.py`（SIM-D20・SIM-D21）、`s7_sim_c.py`（SIM-D22・SIM-D23）、`s7_sim_d.py`（SIM-D24・SIM-D25）、`s7_check.py`（例と反例）。
+スクリプトは `検算スクリプト/設計2/` の `s7_sim_a.py`（SIM-D18・SIM-D19）、`s7_sim_b.py`（SIM-D20・SIM-D21）、`s7_sim_c.py`（SIM-D22・SIM-D23）、`s7_sim_d.py`（SIM-D24・SIM-D25）、`s7_check.py`（例と反例）、`s7_d20_discrete.py`（SIM-D20の離散の定常値と偏り）、`s7_d20_confirm.py`（SIM-D20の確認の実行）、`notes_residual_check.py`（小ジャンプの条件の例、弱形式の反例）。
 
 ### A.1 数値実験の試作の結果
 
-$z=(\text{推定}-\text{理論})/\mathrm{SE}$。負の対照は、断りのないものはすべて棄却された。SIM-D20の3行は参考値で、合格には数えない（7.4節）。
+$z=(\text{推定}-\text{理論})/\mathrm{SE}$。負の対照は、断りのないものはすべて棄却された。SIM-D20の3行は、連続極限と比べた最初の試作の値である。合否は、この表の後にある確認の実行で決めた。
 
 | ID | 条件 | 推定値（SE） | 理論値 | $z$ | 負の対照 |
 |---|---|---|---|---|---|
@@ -809,7 +815,29 @@ $z=(\text{推定}-\text{理論})/\mathrm{SE}$。負の対照は、断りのな�
 | | 半分 | 0.28500（0.00095） | 0.28409 | $+0.95$ | 0.25381 |
 
 - SIM-D18は初めに10万本、$h=0.02$ で走らせて全条件が合格したが、時間が区分の上限を超えたため規模を縮めた。表は縮めた後の値である。
-- SIM-D20の刻みごとの偏り（推定−理論。500本×$T=4000$、別のシード、SEは約0.0002と0.0004）は、$E\cos X$、$E\cos2X$ の順に、$h=0.2$ で $(+0.0023,-0.0166)$、0.1で $(-0.0036,+0.0059)$、0.05で $(-0.0010,-0.0022)$、0.025で $(+0.0007,+0.0014)$。$h=0.025$ でも約3.7標準誤差のずれが残る。どれも $h^{3/2}$ の範囲に入る。この再試行のスクリプトは残していないので、本番の実装で再現すること。
+- **SIM-D20の確認の実行**（`s7_d20_confirm.py`、`SeedSequence(20261224, spawn_key=(3, 20))`、1000本×$T=4000$）。推定値（SE）、離散の定常値、$z$、最後に偏り（離散の定常値−連続極限）を示す。
+
+| $h$ | 量 | 推定値（SE） | 離散の定常値 | $z$ | 偏り |
+|---|---|---|---|---|---|
+| 0.1 | $P(\lvert X\rvert<0.1)$ | 0.063659（0.000075） | 0.063715 | $-0.75$ | $-1.6\times10^{-4}$ |
+| | $P(\lvert\lvert X\rvert-0.707\rvert<0.05)$ | 0.084893（0.000069） | 0.084775 | $+1.72$ | $+8.0\times10^{-5}$ |
+| | $E\cos X$ | 0.655999（0.000134） | 0.655944 | $+0.42$ | $-3.8\times10^{-3}$ |
+| | $E\cos2X$ | 0.155825（0.000254） | 0.155847 | $-0.09$ | $+5.3\times10^{-3}$ |
+| 0.05 | $P(\lvert X\rvert<0.1)$ | 0.063804（0.000079） | 0.063834 | $-0.39$ | $-4.0\times10^{-5}$ |
+| | $P(\lvert\lvert X\rvert-0.707\rvert<0.05)$ | 0.084844（0.000070） | 0.084715 | $+1.84$ | $+2.0\times10^{-5}$ |
+| | $E\cos X$ | 0.658729（0.000133） | 0.658511 | $+1.63$ | $-1.2\times10^{-3}$ |
+| | $E\cos2X$ | 0.148250（0.000262） | 0.147946 | $+1.16$ | $-2.6\times10^{-3}$ |
+| 0.02 | $P(\lvert X\rvert<0.1)$ | 0.063793（0.000078） | 0.063868 | $-0.96$ | $-6.4\times10^{-6}$ |
+| | $P(\lvert\lvert X\rvert-0.707\rvert<0.05)$ | 0.084577（0.000069） | 0.084698 | $-1.76$ | $+3.2\times10^{-6}$ |
+| | $E\cos X$ | 0.660184（0.000134） | 0.660281 | $-0.73$ | $+5.8\times10^{-4}$ |
+| | $E\cos2X$ | 0.150989（0.000264） | 0.151258 | $-1.02$ | $+6.8\times10^{-4}$ |
+| 0.01 | $P(\lvert X\rvert<0.1)$ | 0.063778（0.000076） | 0.063873 | $-1.25$ | $-1.6\times10^{-6}$ |
+| | $P(\lvert\lvert X\rvert-0.707\rvert<0.05)$ | 0.084793（0.000068） | 0.084695 | $+1.44$ | $+8.0\times10^{-7}$ |
+| | $E\cos X$ | 0.659372（0.000134） | 0.659388 | $-0.12$ | $-3.1\times10^{-4}$ |
+| | $E\cos2X$ | 0.150604（0.000260） | 0.150731 | $-0.49$ | $+1.6\times10^{-4}$ |
+
+- SIM-D20の負の対照。主判定の許容幅では、Boltzmann分布の値は16個の比較のすべてで棄却された。ノイズを $\sqrt2\,dW$ に替えた実行（$h=0.02$、200本）では、窓の確率が0.07786（0.00015）と0.07317（0.00013）で、Boltzmann分布の0.07801と0.07324に一致し、安定ノイズの値とは区別された。以前の許容幅 $B=h^{3/2}$ を足した副判定も16個すべてで合格したが、$h=0.1$ では負の対照4つのうち3つを棄却できず、判定の役に立たない。
+- 以前の記録にあった、$h=0.2$ から0.025での連続極限からのずれは、`s7_d20_discrete.py` の離散の定常値で再現した（$E\cos X$ で $+0.0023,-0.0038,-0.0012,+0.0008$）。
 - SIM-D22の臨界点では、有限の $N$ の厳密値が $N=1024$ から4096で $N^{-0.500}$ の割合で減り、平均場の臨界指数と一致した。
 - 所要時間は、SIM-D23が約2分20秒、ほかは35秒以内だった。SIM-D23は時間区分T3に入れた。
 
@@ -821,9 +849,9 @@ $z=(\text{推定}-\text{理論})/\mathrm{SE}$。負の対照は、断りのな�
 
 ### A.3 未検証・要確認
 
-1. 【引用】とした定理の仮定は、どれも原典と照合していない。執筆に効くのは、Davis（PDMP）、Lions–Sznitman（反射の領域の条件）、Yin–Zhu（状態に依存する切替率）、Nualart–Răşcanu（Hölder指数）、Kobylanski（二次増大）、Khasminskii型の平均化定理、Papavasiliou–Pavliotis–Stuart（推定量の条件）である。
+1. 【引用】とした定理のうち、公開されている本文で仮定を確かめたのは次の3件だけである。(i) 小ジャンプのGauss近似の条件（I-2）。Asmussen–Rosińskiの原論文は読めず、定理2.1と命題2.1を引用しているDiaの論文で確かめた。(ii) Zakai方程式の可積分条件（II-6）。(iii) Hadamard–Lévyの大域逆関数定理（II-15）。ほかは照合していない。執筆に効くのは、Davis（PDMP）、Lions–Sznitman（反射の領域の条件）、Yin–Zhu（状態に依存する切替率）、Nualart–Răşcanu（Hölder指数）、Kobylanski（二次増大）、Khasminskii型の平均化定理、Papavasiliou–Pavliotis–Stuart（推定量の条件）である。
 2. $W+cB^H$ が $H>\frac34$ でセミマルチンゲールになるという主張は、記憶に基づく。
-3. SIM-D20の系統誤差 $h^{3/2}$ は、発見的な見積もりと4つの刻みでの観察による。証明はない。別のシードと $h=0.01$ での確認が済んでいないので、合格と数えない。
+3. SIM-D20の偏りの次数（窓の確率で $h^2$、$\cos kx$ で $k^{2/3}h^{7/6}$）は、発見的な見積もりと数値による。証明はない。合否は離散の定常値との比較で決めたので、この次数には依存しない。
 4. 4章で【証明】とした項目のうち、付録A.2にないものは、方針を確かめただけで証明全文を書いていない。
 5. 7.5節の小実験のうち、I-4、II-3の最小値、II-5、II-7、I-10の理論値は計算したが、章の実験としては走らせていない。
 6. 2.1節の頁数と問数は見積もりである。

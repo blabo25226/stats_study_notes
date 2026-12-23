@@ -29,7 +29,7 @@
 | SDE・FP・SPDE | study-stochastic-analysis |
 | 数理統計・生存解析 | study-statistics、study-survival |
 | 物理・数理生物 | study-physics-mathbio |
-| 機械学習・LLM・DM | study-ml-decision |
+| 機械学習・LLM | study-ml-decision |
 | AutoSDA採用手法全件 | /study-autosda-coverage |
 | 院試 | study-exam-prep |
 | 文献・図・再現実験 | study-literature、study-figures-and-simulation |

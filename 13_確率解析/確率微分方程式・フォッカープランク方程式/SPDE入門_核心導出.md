@@ -560,7 +560,7 @@ $$
 d\langle\mu_t^N,\varphi\rangle = \Big\langle\mu_t^N,\ b(\cdot,\mu_t^N)\cdot\nabla\varphi+\frac{\sigma^2}2\Delta\varphi\Big\rangle dt+dM_t^\varphi,\qquad[M^\varphi]_t = \frac{\sigma^2}N\int_0^t\langle\mu_s^N,\vert\nabla\varphi\vert^2\rangle\,ds .
 $$
 
-ここで $M_t^\varphi = \frac\sigma N\sum_i\int_0^t\nabla\varphi(X_s^i)\cdot dW_s^i$。$E\vert M_t^\varphi\vert^2\le\sigma^2t\Vert\nabla\varphi\Vert_\infty^2/N\to0$ なので、極限が存在すればそれは決定論的な非線形FP方程式（McKean–Vlasov方程式）
+ここで $M_t^\varphi = \frac\sigma N\sum_i\int_0^t\nabla\varphi(X_s^i)\cdot dW_s^i$。$E\vert M_t^\varphi\vert^2\le\sigma^2t\Vert\nabla\varphi\Vert_\infty^2/N\to0$ なので、$\mu^N$ の極限 $\mu$ が存在して $b(\cdot,\mu_t^N)\to b(\cdot,\mu_t)$ が局所一様に成り立てば（$b$ は連続とし、試験関数は $\varphi\in C_c^2$ に限る。非有界な $b$ と $C_b^2$ の関数の積では極限を移せるとは限らない）、極限は決定論的な非線形FP方程式（McKean–Vlasov方程式）
 
 $$
 \partial_t\mu = -\nabla\cdot\big(b(\cdot,\mu)\,\mu\big)+\frac{\sigma^2}2\Delta\mu

@@ -1,11 +1,15 @@
 # 全体カリキュラム統合設計の集計と検査。乱数は使わない。
 #  - 章ごとの頁(設計書の章見出し)と波の割り当てから、分野別・波別の章数・頁・演習を足す
 #  - 全章がちょうど1回割り当てられること、前提が後の波に来ないこと、循環がないことを調べる
-#  - 保留章、第1の到達点、数値実験(SIM)の波ごとの件数を数える
+#  - 前提の表は integ_dependency_table.py にある(必須・引用・先取り・既習の区別つき)
+#  - 波1〜3の書く順(ORDER)が、同じ波の中の前提も守ることを調べる
+#  - 第1の到達点を、必須の前提について閉じた集合として計算する
+#  - 保留章、数値実験(SIM)の波ごとの件数を数える
 # 記号: PR7a=PR7-I、PR7b=PR7-II(0は序、1は欠番)、PR8AP=PR8の付録、M7EX=M7の問題集
 # 引数を1つ付けると、波・冊ごとの内訳も表示する。違反があれば非0で終了する。
 import sys, io
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+from integ_dependency_table import load, GOAL, ORDER, CHECKED, OLD, PHYS, _o
 
 def u(total, n):                      # 章別の頁が設計書にない冊は均等割り
     return [total / n] * n
@@ -49,11 +53,11 @@ B = {
 }
 R = lambda a, b: list(range(a, b + 1))
 W = {
- 1: {'M1':[10],'M3':[6,8],'M5':[6,7,8,10],'M6':[3,6,10],'M7':R(0,4),
-     'PR1':R(0,9),'PR2':R(1,9),'PR3':[1,2,3,6,7,8,11,12],
+ 1: {'M2':[1],'M1':[10],'M3':[6,8],'M5':[6,7,8,10],'M6':[3,6,10],'M7':R(0,4),
+     'PR1':R(0,9)+[11],'PR2':R(1,9)+[12],'PR3':[1,2,3,6,7,8,11,12],
      'PH1':[1,3,4,8,9],'PH4':[8]+R(1,4)+[9,10,11],'SV1':R(1,5)+[8]},
- 2: {'M1':[2,5,9],'M3':[7,9,10],'M5':[4,5,11],'M4':[6],'M6':[8,11,13],'M2':[2,4,6],
-     'M7':R(5,8)+[10,11,13],'PR1':[10,11],'PR2':[10,11,12],'PR3':[4,5,9,13,10,14],
+ 2: {'M1':[2,5,9],'M3':[7,9,10],'M5':[4,5,11],'M4':[6],'M6':[8,11,13],'M2':[2,3,4,6],
+     'M7':R(5,8)+[10,11,13],'PR1':[10],'PR2':[10,11],'PR3':[4,5,9,13,10,14],
      'PR4':R(1,3)+R(5,9),'PR5':[4],'PR6':[1]+R(3,7)+[10,15],
      'PH1':[2,10,11,12],'PH3':[1,2,3,4,8],'PH4':[12,16],'PH5':R(1,5),'PH7':[1,2,3,4,6],
      'MB1':[5,6,7],'MB2':[1]+R(4,8),'SV1':[6,7,9,10,11,12],'SV2':R(1,4),
@@ -63,7 +67,7 @@ W = {
      'MB2':[9,10],'MB3':[2,3,4,5,8],'MB6':[2,3,7],
      'SV2':[5,6,7],'SV3':[1,2,5,7,8,9],'SV4':[1,2,4,5,6,8],
      'ST1':[1,4,8,11,12,13,14,17],'TPC':[2],'MS1':[1,2,3,5,6,7,8,9,10]},
- 4: {'M1':[1,3,4,6,7,8],'M2':[1,3,5],'M3':R(1,5),'M4':R(1,5),'M5':[1,2,3,9,12],'M6':[1,2,4,5,7,9,12],
+ 4: {'M1':[1,3,4,6,7,8],'M2':[5],'M3':R(1,5),'M4':R(1,5),'M5':[1,2,3,9,12],'M6':[1,2,4,5,7,9,12],
      'M7':[15,18,19,26],'PR5':[7,9,10],'PR6':[12,13,14],'PR9':[2,4,5,10],
      'PR7a':[1,2,3,4,8,9],'PR7b':R(0,8),
      'PH1':[5,6,7],'PH2':[2,4,5,6,7,9,10,11,12],'PH3':[5,6,7,9],'PH4':[6,13,17],'PH5':R(8,12),
@@ -117,45 +121,23 @@ for w in range(1, 6):
 for f in fields:
     print(f, round(sum(tot.get((w,f),[0,0,0])[1] for w in range(1,6))), round(sum(tot.get((w,f),[0,0,0])[2] for w in range(1,6))))
 
-# 前提の検査: (前提, 後続)。前提の波 <= 後続の波
-E = '''M7-1>M1-3 M7-1>M5-3 M7-1>M2-6 PR3-13>PR6-5 PR3-14>PR6-5 PR3-13>PR6-1 PR3-11>PR3-9
-PR4-3>PR7a-1 PR4-6>PR7a-1 PR4-8>PR7a-1 PR5-3>PR7a-1 PR3-6>PR7a-2 PR3-7>PR7a-2 PR3-12>PR7a-2 PR4-2>PR7a-2 PR4-3>PR7a-2 PR7a-2>PR7a-3 PR4-6>PR7a-3 PR7a-3>PR7a-4 PR3-13>PR7a-4 PR4-6>PR7a-4
-PR7a-2>PR7a-5 M3-10>PR7a-5 PR3-12>PR7a-6 PR4-2>PR7a-6 PR7a-6>PR7a-7 PR5-10>PR7a-7 PR4-7>PR7a-8 PR6-12>PR7a-8 PR4-6>PR7a-9 PR4-7>PR7a-9 M5-4>PR7a-9 PR5-1>PR7a-10 PR5-7>PR7a-10
-PR7a-1>PR7b-0 PR5-4>PR7b-2 PR7b-2>PR7b-3 PR6-10>PR7b-3 PR4-7>PR7b-4 M7-25>PR7b-5 PR5-8>PR7b-5 PR4-4>PR7b-6 PR5-6>PR7b-7 PR5-5>PR7b-7 PR4-6>PR7b-8 PR7b-5>PR7b-9 PR7b-6>PR7b-9 M6-11>PR7b-9
-PR4-4>PR7b-10 PR5-5>PR7b-10 PR5-6>PR7b-10 PR4-5>PR7b-11 PR4-10>PR7b-11 M4-6>PR7b-12 PR4-5>PR7b-12 PR5-1>PR7b-13 M7-16>PR7b-13 PR4-3>PR7b-14 PR4-6>PR7b-14 M5-10>PR7b-15 PR4-6>PR7b-15
-M7-8>PR8-1 M7-13>PR8-1 M7-14>PR8-1 M7-16>PR8-1 M7-18>PR8-1 PR8-1>PR8-2 PR8-2>PR8-3 PR3-8>PR8-3 PR3-11>PR8-3 PR8-3>PR8-4 PR4-7>PR8-4 PR4-9>PR8-4 PR4-10>PR8-12 PR8-4>PR8-12 PR5-1>PR8-5 PR8-4>PR8-5 PR5-4>PR8-6 PR8-5>PR8-6 PR8-5>PR8-8
-PR8-6>PR8-9 PR5-12>PR8-9 PR8-8>PR8-10 PR8-6>PR8-7 PR8-6>PR8-11 PR8-4>PR8-13 PR8-12>PR8-13 PR9-1>PR8-13 PR9-8>PR8-13 MB2-8>PR8-13 PR8-4>MB4-8 PR8-12>MB4-8 PR8-13>MB4-8
-PR3-4>SV2-3 PR3-4>PR5-5 PR3-5>PH6-2 PR3-9>PR6-10 PR3-9>PH7-1 PR3-9>PR9-1 PR3-13>MB2-1 PR3-13>PR5-1 PR2-7>PR3-12 PR2-8>PR3-4 PR3-8>PR3-9 PR3-12>PR4-3 M7-13>PR3-13 PR3-7>PR3-13 PR3-14>PH7-2 PR3-5>PR5-8 PR3-12>PR9-3 PR3-12>PR9-2 PR3-12>M7-25
-PH4-9>PH4-12 PH4-11>PH4-12 PH4-8>PH4-18 PR5-11>PH4-18 MB2-10>PH4-18 M5-11>PR6-12
- M7-3>PR1-9 PR1-8>M7-5 PR1-9>M7-6 M7-3>PR2-3 PR2-3>PR3-2 PR1-7>PR3-3 PR3-8>PR4-1 PR3-12>PR4-2 PR2-3>PR4-2 PR4-3>PR4-6 PR4-8>PR6-1
-M6-3>PR6-1 PR5-4>PR6-4 PR4-8>PR5-4 PR3-13>PR5-3 M7-13>PR5-3 PR5-1>PR5-2 PR3-10>PR5-2 PR4-4>PR5-5 PR1-9>PR5-5 PR5-5>PR5-6 PR2-11>PR5-11 PR5-11>PR5-12 PR5-6>PR6-8
-PR5-8>PR6-9 M7-16>PR6-2 M7-24>PR6-8 M7-12>PR6-8 M3-6>PR6-10 M7-24>PR6-9 PR5-12>PR6-14 PR5-9>PR6-12 M7-14>M7-24 M7-17>M7-24 M7-24>M7-25 M7-25>PR5-8
-PR5-5>PR9-1 ST1-11>PR9-2 ST1-9>PR9-3 PR4-10>PR9-3 PR4-11>PR9-5 PR6-5>PR9-9 PR6-10>PR9-9 MB2-6>PR9-11 M7-28>PR9-12 M1-9>PR9-12 PR9-6>PR9-7 PR9-8>PR9-9 PR9-9>PR9-13
-PR3-7>MB2-1 PR3-6>MB2-4 PR2-10>MB2-5 PR3-10>MB2-8 MB1-5>MB2-8 MB2-4>MB2-9 PR2-11>MB2-10 MB1-6>MB3-2 MB1-7>MB3-2 MB2-5>MB3-3 PR5-12>MB3-4 PR6-7>MB3-4 PR6-10>MB3-5 MB3-4>MB3-6 MB3-3>MB3-8 MB1-10>MB3-7
-MB2-5>MB6-2 PR9-8>MB6-2 PR9-6>MB6-7 PR9-11>MB6-5 PR9-7>MB6-6 PR9-9>MB6-7 M6-8>MB4-3 PR8-10>MB4-8 MB2-3>MB5-2 MB2-2>MB5-2 MB1-10>MB5-7 SV3-7>MB5-8
-PR3-6>SV2-2 PR3-12>SV2-3 PR3-4>SV2-3 SV1-4>SV2-4 SV2-3>SV2-4 SV1-2>SV2-5 SV2-3>SV2-7 SV1-8>SV2-7 ST1-23>SV2-8 ST1-19>SV2-10 SV2-2>SV3-1 SV3-1>SV3-3 PR3-7>SV3-3 MS1-3>SV3-7 MS1-7>SV3-9 MS1-10>SV3-10 ML1-7>SV3-13
-PR6-10>SV4-2 PR6-8>SV4-5 PR6-10>SV4-4 PR5-6>SV4-6 SV3-5>SV4-6 PR9-7>SV4-8 SV4-2>SV4-3 SV4-6>SV3-8
-PR1-5>ST1-4 PR2-2>ST1-3 PR2-3>ST1-2 PR1-9>ST1-1 PR1-9>ST1-8 PR2-8>ST1-10 ST1-10>ST1-11 ST1-11>ST1-12 ST1-11>ST1-13 ST1-13>ST1-14 PR3-4>ST1-17 SV2-2>ST1-17 PR3-10>ST1-19 ST1-19>ST1-20 ST1-19>ST1-23 M7-3>ST1-23 ST1-12>ST1-23 PR2-11>ST1-24
-ST1-9>MS1-1 MS1-1>MS1-2 MS1-5>MS1-6 MS1-6>MS1-9 MS1-7>MS1-8 MS1-8>MS1-9 MS1-9>MS1-10 MS1-7>MS1-11 MS1-8>MS1-12 PR3-9>MS1-13 MS1-13>MS1-14 MS1-13>MS1-15
-M5-7>PH4-9 PH1-4>PH4-2 PH4-8>PH4-9 M6-11>PH4-12 M6-10>PH4-16 PH3-4>PH5-3 PH4-10>PH5-1 PH4-8>PH3-4 PH5-3>PH7-1 PR4-5>PH7-3 PR6-5>PH7-4 PR6-10>PH7-6 PH5-3>PH6-1 PR3-7>PH6-2 PH7-4>PH6-6 PH6-7>PH7-5 PH6-4>PH7-9 PH7-9>PH7-10 PH4-10>PH6-8 PH7-4>PH6-11
-PH1-1>PH2-1 PH2-3>PH2-15 PH2-15>PH12-6 PH7-6>PH12-3 PH2-12>PH2-14 PH2-14>PH10-1 PH4-17>PH10-5 PH4-15>PH11-4 PH5-8>PH11-9 PH4-11>PH8-2 PH4-12>PH8-10 M7-12>PH8-3 PH8-3>M7-27 PR6-8>PH8-16 PH1-1>PH9-1 M4-6>PH9-3 PH9-8>MB4-1 M6-13>PH8-6 PH11-8>PH8-16 PH4-12>PH4-18 PR2-11>PH4-18
-PR5-12>PH4-18 PR6-4>PR7b-2 PR5-9>PR7b-4 PR5-10>PR7b-5 PR5-5>PR7b-6 PR6-6>PR7b-7 PR6-13>PR7b-8 PR7b-8>PR7b-10 PR7b-9>PR7b-10 PH4-15>PR7b-11 M7-19>PR8-8 M7-26>PR8-2 PR5-8>PR8-9 PR7b-8>PR8-10 PR7b-6>PR8-10 PR2-10>PR7a-2 PR3-14>PR7a-6
-ML1-1>ML2-3 PR6-6>ML2-11 PR4-9>ML2-11 PR6-13>ML2-8 ML2-6>ML3-3 ML2-3>ML3-4 ST1-6>ML4-2 ML1-7>ML4-6 ML2-13>ML4-6 M7-28>ML1-9
-M1-10>PR4-7 M1-10>MB2-8 M5-6>M6-6 M6-6>PR6-8 M5-8>MB1-7 M5-10>MB1-7 M5-11>MB1-5 M5-11>MB2-8 M1-2>M2-2 M4-6>PR6-1 M3-8>PR2-6 M1-5>M4-3 PR3-14>PH6-7 PR3-5>MB2-1 '''.split()
+# 前提の検査。必須と引用は、前提の波 <= 後続の波。先取りと既習は波の検査から外し、件数だけを数える
+rows = load()
+def wave(x):
+    b, c = x.split('-'); return seen[b][int(c)]
+def pg(x):
+    b, c = x.split('-'); s, p, t, e = B[b]; return t * p[int(c) - s] / sum(p)
+from collections import defaultdict, Counter
+hard = [r for r in rows if r[2] in ('必須', '引用')]
 bad = 0
-for e in E:
-    a, c = e.split('>')
-    ba, ca = a.split('-'); bc, cc = c.split('-')
-    wa, wc = seen[ba][int(ca)], seen[bc][int(cc)]
-    if wa > wc:
-        bad += 1; print('前提が後の波:', a, wa, '->', c, wc)
-E=sorted(set(E))
-print('辺', len(E), '違反', bad)
-# 循環の検査
-from collections import defaultdict
+for a, c, k, what in hard:
+    if wave(a) > wave(c):
+        bad += 1; print('前提が後の波:', a, wave(a), '->', c, wave(c), k)
+print('依存', len(rows), dict(Counter(r[2] for r in rows)), '| M2 からの依存', sum(a.startswith('M2-') for a, *_ in rows),
+      '| 本文で種別を確かめた', sum(c in CHECKED for _, c, *_ in rows), '| 波の違反', bad)
+# 循環の検査(必須と引用。既習は待たないので除く)
 g = defaultdict(list); nodes = set()
-for e in E:
-    a, c = e.split('>'); g[a].append(c); nodes |= {a, c}
+for a, c, k, _ in hard: g[a].append(c); nodes |= {a, c}
 state = {}; cyc = []
 def dfs(v, path):
     state[v] = 1
@@ -165,7 +147,61 @@ def dfs(v, path):
     state[v] = 2
 for v in sorted(nodes):
     if v not in state: dfs(v, [])
-print('節点', len(nodes))
+print('節点', len(nodes), '循環', len(cyc))
+# 書く順の検査: 波1〜3の全章がちょうど1回現れ、必須と引用の前提が前にあること。先取りは後にあること
+pos = {}
+for w in ORDER:
+    for x in ORDER[w]:
+        assert x not in pos, ('重複', x); assert wave(x) == w, ('波が違う', x, w)
+        pos[x] = len(pos)
+want = {f'{b}-{c}' for b in B for c in seen[b] if seen[b][c] in ORDER}
+bad_order = 0
+for x in sorted(want - set(pos)): bad_order += 1; print('書く順にない章', x)
+for a, c, k, _ in rows:
+    if a in pos and c in pos:
+        if (k in ('必須', '引用') and pos[a] > pos[c]) or (k == '先取り' and pos[a] < pos[c]):
+            bad_order += 1; print('順序の違反', k, a, '->', c)
+print('書く順', len(pos), '章 | 違反', bad_order)
+# 第1の到達点
+need = defaultdict(set)
+for a, c, k, _ in rows:
+    if k == '必須': need[c].add(a)
+def closure(goal):
+    out, st = set(), list(goal)
+    while st:
+        x = st.pop()
+        if x not in out: out.add(x); st += need[x]
+    return out
+goal = {x for v in GOAL.values() for x in v.split()}
+first = closure(goal)
+key = lambda x: (list(B).index(x.split('-')[0]), int(x.split('-')[1]))
+bad_goal = sum(wave(x) > 3 for x in first) + sum(a not in first for x in first for a in need[x])
+print('第1の到達点', len(first), '章', round(sum(map(pg, first))), '頁 | 目標', len(goal), '章', round(sum(map(pg, goal))),
+      '頁 | 足した前提', len(first - goal), '章', round(sum(map(pg, first - goal))), '頁 | 違反', bad_goal)
+for w in (1, 2, 3):
+    xs = [x for x in first if wave(x) == w]; print('  波', w, len(xs), '章', round(sum(map(pg, xs))), '頁')
+byb = defaultdict(list)
+for x in sorted(first, key=key): byb[x.split('-')[0]].append(x)
+for b, xs in byb.items():
+    print('  ', b, ','.join(x.split('-')[1] + ('' if x in goal else '*') for x in xs), round(sum(map(pg, xs))))
+print('  目標ごとの閉包:', {n: (len(closure(v.split())), round(sum(map(pg, closure(v.split()))))) for n, v in GOAL.items()})
+# 比べる案: 前の版の集合をそのまま閉じた場合、物理の確率熱力学を足した場合、分野を1つ外した場合
+pages = lambda S: f'{len(S)}章 {round(sum(map(pg, S)))}頁'
+old = set(_o(OLD)); co = closure(old)
+print('  前の版の集合', pages(old), '| 閉じると', pages(co), '| うち波4以降', pages({x for x in co if wave(x) > 3}),
+      '| 前の版にあって今はない', pages(old - first), '| 新しく入る', pages(first - old))
+print('  物理(PH7-9 まで)を足す', pages(closure(goal | set(_o(PHYS)))))
+for n in GOAL: print('  外すと', n, pages(closure({x for m, v in GOAL.items() if m != n for x in v.split()})))
+lst = lambda S: ' '.join(f"{b}-{','.join(x.split('-')[1] for x in sorted(S, key=key) if x.split('-')[0] == b)}" for b in B if any(x.split('-')[0] == b for x in S))
+if len(sys.argv) > 1:
+    for n, v in GOAL.items(): print('  閉包', n, lst(closure(v.split())))
+    print('  閉包 MB3-5', pages(closure(['MB3-5'])), lst(closure(['MB3-5']))); print('  閉包 SV2-7', pages(closure(['SV2-7'])), lst(closure(['SV2-7']))); print('  物理を足したときに増える章', lst(closure(goal | set(_o(PHYS))) - first))
+    print('  前の版にあって今はない', lst(old - first)); print('  新しく入る', lst(first - old))
+quote = [(a, c, k, what) for a, c, k, what in rows if c in first and a not in first and k in ('引用', '先取り')]
+print('  到達点の外から引用する前提', len({a for a, *_ in quote}), '章', len(quote), '件')
+if len(sys.argv) > 1:
+    for a, c, k, what in sorted(quote, key=lambda r: (key(r[0]), key(r[1]))): print('    引用', a, wave(a), c, k, what)
+    print('先取り', [(a, c) for a, c, k, _ in rows if k == '先取り'])
 if len(sys.argv) > 1:
     for w in range(1, 6):
         for b, cs in W[w].items():
@@ -181,12 +217,6 @@ for b, cs in H.items():
     assert all(seen[b][c] >= 4 for c in cs)
     print('保留', b, cs, round(x))
 print('保留計', round(h), '章', sum(map(len, H.values())))
-A = {'PR9':[0,1,3,6,7,8,9],'MB1':[6],'MB2':[4,5,8,9,10],'MB3':[3,4,5,8],'MB6':[2,3,7],'SV1':[2,3,4,5,8],'SV2':[1,2,3,4,5,7],'SV4':[2,6],
-     'M1':[10],'M3':[6],'M5':[6,7,8,10],'M6':[3,6],'PH1':[1,4,8,9],'ST1':[9,10]}
-a = 0
-for b, cs in A.items():
-    s, p, t, e = B[b]; x = sum(p[c-s] for c in cs); a += x; print('A', b, cs, round(x))
-print('A計(章指定分)', round(a), '高速ルート込み', round(a + 290+485+290+350+370))
 dm = sum(B[b][2]*B[b][1][c-B[b][0]]/sum(B[b][1]) for b in ('M1','M2','M3','M4','M5','M6') for c in W[4].get(b,[]))
 print('M1-6 波4', round(dm))
 
@@ -276,7 +306,7 @@ L05 ML2 11
 L06 ML1 6""".splitlines()]:
     sim(C(b,int(c)),i)
 print('SIM',len(SIM),{w:sorted(i for i in SIM if SIM[i]==w) for w in range(1,6)},[sum(v==w for v in SIM.values()) for w in range(1,6)])
-hs={(b,c) for b,cs in H.items() for c in cs}
-print('保留章を前提にする非保留章:',[e for e in E if (lambda a,c:(a[0],int(a[1])) in hs and (c[0],int(c[1])) not in hs)(*[x.split('-') for x in e.split('>')])])
+hset = {f'{b}-{c}' for b, cs in H.items() for c in cs}
+print('保留章を前提にする非保留章:', [(a, c, k) for a, c, k, _ in hard if a in hset and c not in hset])
 
-sys.exit(1 if bad or cyc else 0)
+sys.exit(1 if bad or cyc or bad_order or bad_goal else 0)

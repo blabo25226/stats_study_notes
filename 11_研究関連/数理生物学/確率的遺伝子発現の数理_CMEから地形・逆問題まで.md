@@ -221,7 +221,7 @@ $$
 であり、定常分布は次の混合分布に一致する。
 
 $$
-N\mid\Phi\sim\mathrm{Poisson}(\rho\,\Phi),\qquad \Phi\sim\mathrm{Beta}(\kappa_{\mathrm{on}},\kappa_{\mathrm{off}}).
+N\mid\Psi\sim\mathrm{Poisson}(\rho\,\Psi),\qquad \Psi\sim\mathrm{Beta}(\kappa_{\mathrm{on}},\kappa_{\mathrm{off}}).
 $$
 
 【証明】手順1（母関数の方程式）。$G_g(z)=\sum_np_g(n)z^n$、$s=z-1$ とおき、定常の CME を $\delta$ で割ると
@@ -251,13 +251,13 @@ $$
 
 が成り立つ（$e^{u\varphi}$ を展開して項別積分すれば確かめられる）。$e^{\rho\varphi(z-1)}$ は $\mathrm{Poisson}(\rho\varphi)$ の母関数だから、$G$ は Beta 分布で混合した Poisson 分布の母関数である。母関数は分布を一意に定める。$\blacksquare$
 
-**潜在変数 $\Phi$ の意味（別証明）** $\Phi$ は「ON の割合」そのものではない。系2.2より、プロモーターの経路 $g(\cdot)$ を与えると、定常状態の $N(t)$ は平均 $k_{\mathrm{syn}}\int_0^\infty e^{-\delta u}g(t-u)\,du=\rho\,\Phi(t)$ の Poisson 分布に従う。ここで
+**潜在変数 $\Psi$ の意味（別証明）** $\Psi$ は「ON の割合」そのものではない。系2.2より、プロモーターの経路 $g(\cdot)$ を与えると、定常状態の $N(t)$ は平均 $k_{\mathrm{syn}}\int_0^\infty e^{-\delta u}g(t-u)\,du=\rho\,\Psi(t)$ の Poisson 分布に従う。ここで
 
 $$
-\Phi(t)=\int_0^\infty\delta e^{-\delta u}\,g(t-u)\,du\in[0,1]
+\Psi(t)=\int_0^\infty\delta e^{-\delta u}\,g(t-u)\,du\in[0,1]
 $$
 
-は、過去の ON 状態を mRNA の寿命で指数的に重みづけた平均である。$(\Phi,g)$ は区分的決定論的Markov過程（$d\Phi/dt=\delta(g-\Phi)$）で、定常密度 $f_g(\varphi)$ は
+は、過去の ON 状態を mRNA の寿命で指数的に重みづけた平均である。$(\Psi,g)$ は区分的決定論的Markov過程（$d\Psi/dt=\delta(g-\Psi)$）で、定常密度 $f_g(\varphi)$ は
 
 $$
 \begin{align*}
@@ -281,10 +281,10 @@ P(N=n)&=\frac{\rho^n}{n!}\,\frac{\Gamma(\kappa_{\mathrm{on}}+n)\,\Gamma(\kappa_{
 \end{align*}
 $$
 
-【証明】Poisson 分布の $k$ 次階乗モーメントは平均の $k$ 乗なので、$E[N^{\underline{k}}]=\rho^kE[\Phi^k]$。Beta 分布のモーメント $E[\Phi^k]=(\alpha)_k/(c)_k$ を使う。分散は全分散の法則で
+【証明】Poisson 分布の $k$ 次階乗モーメントは平均の $k$ 乗なので、$E[N^{\underline{k}}]=\rho^kE[\Psi^k]$。Beta 分布のモーメント $E[\Psi^k]=(\alpha)_k/(c)_k$ を使う。分散は全分散の法則で
 
 $$
-\mathrm{Var}(N)=E[\rho\Phi]+\mathrm{Var}(\rho\Phi)=\rho\frac{\kappa_{\mathrm{on}}}{c}+\rho^2\frac{\kappa_{\mathrm{on}}\kappa_{\mathrm{off}}}{c^2(c+1)},\qquad c=\kappa_{\mathrm{on}}+\kappa_{\mathrm{off}}
+\mathrm{Var}(N)=E[\rho\Psi]+\mathrm{Var}(\rho\Psi)=\rho\frac{\kappa_{\mathrm{on}}}{c}+\rho^2\frac{\kappa_{\mathrm{on}}\kappa_{\mathrm{off}}}{c^2(c+1)},\qquad c=\kappa_{\mathrm{on}}+\kappa_{\mathrm{off}}
 $$
 
 となり、平均で割って $F=1+\rho\kappa_{\mathrm{off}}/(c(c+1))$。次元を戻すと主張の式になる。確率関数は $\int_0^1\frac{(\rho\varphi)^n}{n!}e^{-\rho\varphi}\,\mathrm{Beta}(\varphi)\,d\varphi$ に Euler の積分表示を使う。$\blacksquare$
@@ -311,7 +311,7 @@ $$
 
 他の極限は次のとおり。
 
-- **速い切り替え**（$\kappa_{\mathrm{on}},\kappa_{\mathrm{off}}\to\infty$、比を固定）：$\Phi$ が $\kappa_{\mathrm{on}}/c$ に集中し、$\mathrm{Poisson}(\rho\kappa_{\mathrm{on}}/c)$ になる。
+- **速い切り替え**（$\kappa_{\mathrm{on}},\kappa_{\mathrm{off}}\to\infty$、比を固定）：$\Psi$ が $\kappa_{\mathrm{on}}/c$ に集中し、$\mathrm{Poisson}(\rho\kappa_{\mathrm{on}}/c)$ になる。
 - **遅い切り替え**（$\kappa_{\mathrm{on}},\kappa_{\mathrm{off}}<1$）：Beta 分布が U 字型になり、$\rho$ が大きければ $N$ の分布は $0$ 付近と $\rho$ 付近に峰をもつ。
 
 **例2.6（線形モデルの二峰）** $\kappa_{\mathrm{on}}=\kappa_{\mathrm{off}}=0.3$、$\rho=30$ のとき、定常分布は $n=0$ と $n=27$ に極大をもち、$P(N=0)\approx0.181$、平均は $15$ だが $P(N=15)\approx0.016$ である（数値検算済み）。対応する決定論的方程式 $\dot g=k_{\mathrm{on}}(1-g)-k_{\mathrm{off}}g$、$\dot n=k_{\mathrm{syn}}g-\delta n$ は線形で、固定点は $n^{*}=15$ の1つしかない。5節で使う反例である。
@@ -464,7 +464,7 @@ $W$ は反応ごとに独立な $R$ 次元 Brown 運動である。ランダム�
 
 **(a) 境界と負値** $\varnothing\to M\to\varnothing$ の CLE は $dX=(k-\delta X)dt+\sqrt{k}\,dW_1-\sqrt{\delta X}\,dW_2$ で、$X=0$ でも拡散係数が $k>0$ なので $X$ は負になり、そこで $\sqrt{\delta X}$ が実数でなくなる。CLE は境界に達するまでしか定義されない。反射壁や複素数値への拡張（Schnoerr–Sanguinetti–Grima 2014）は別のモデルを作っているのであって、CME の近似としての根拠は別途必要である。
 
-**(b) 少数分子と離散状態** プロモーター状態（$0$ か $1$）や数分子の転写因子は拡散近似できない。離散変数を連鎖のまま残し、多数分子の変数だけを連続化するハイブリッド（区分的決定論的Markov過程、切り替え拡散）が自然で、2.2節の $(\Phi,g)$ や2.5節のモデルはその例である。
+**(b) 少数分子と離散状態** プロモーター状態（$0$ か $1$）や数分子の転写因子は拡散近似できない。離散変数を連鎖のまま残し、多数分子の変数だけを連続化するハイブリッド（区分的決定論的Markov過程、切り替え拡散）が自然で、2.2節の $(\Psi,g)$ や2.5節のモデルはその例である。
 
 **(c) 稀事象** 遷移率の指数が CME と拡散近似で異なる。
 
@@ -587,47 +587,47 @@ $$
 
 ### 6.1 定義
 
-**定義6.1** 定常密度 $p_{\mathrm{ss}}>0$ が存在するとき、$U(x)=-\log p_{\mathrm{ss}}(x)$ を（定常分布から定まる）**地形**と呼ぶ。
+**定義6.1** 定常密度 $p_{\mathrm{ss}}>0$ が存在するとき、$\Phi(x)=-\log p_{\mathrm{ss}}(x)$ を（定常分布から定まる）**地形**と呼ぶ。
 
-**勾配系では真のポテンシャルに一致する。**【証明】$dX=-\nabla V\,dt+\sqrt{2D}\,dW$ で $e^{-V/D}$ が可積分とする。$p=Ce^{-V/D}$ に対して確率流 $J=-\nabla V\,p-D\nabla p=0$ なので $p$ は定常解で、$U=V/D+$ 定数。$\blacksquare$
+**勾配系では真のポテンシャルに一致する。**【証明】$dX=-\nabla U\,dt+\sqrt{2D}\,dW$ で $e^{-U/D}$ が可積分とする。$p=Ce^{-U/D}$ に対して確率流 $J=-\nabla U\,p-D\nabla p=0$ なので $p$ は定常解で、$\Phi=U/D+$ 定数。$\blacksquare$
 
-**準ポテンシャル**は、ノイズを $\sqrt\varepsilon\,\sigma$ としたときの $V_{\mathrm{qp}}(x)=\lim_{\varepsilon\to0}\bigl(-\varepsilon\log p^{\varepsilon}_{\mathrm{ss}}(x)\bigr)$ である（極限が存在する場合。【引用】Freidlin–Wentzell）。$U$ は有限のノイズでの量、$V_{\mathrm{qp}}$ は弱ノイズ極限の量で、別物である。
+**準ポテンシャル**は、ノイズを $\sqrt\varepsilon\,\sigma$ としたときの $V(x)=\lim_{\varepsilon\to0}\bigl(-\varepsilon\log p^{\varepsilon}_{\mathrm{ss}}(x)\bigr)$ である（極限が存在する場合。【引用】Freidlin–Wentzell）。$\Phi$ は有限のノイズでの量、$V$ は弱ノイズ極限の量で、別物である。
 
-**規約の換算**：設計書 B1・R8 は、ノイズを $\sqrt\varepsilon\,\sigma\,dW$ と書いて $\phi_\varepsilon=-\varepsilon\log p_{\mathrm{ss}}$ を地形と呼ぶ。このノートの $U$ とは $\phi_\varepsilon=\varepsilon U$ の関係にある。上の勾配系では $\sigma=I$、$\varepsilon=2D$ なので $\phi_\varepsilon=2V+$ 定数となる。
+**記号の使い分け**：ドリフトのポテンシャルを $U$、定常密度から作る地形を $\Phi$、準ポテンシャルを $V$ と書く。ノイズを $\sqrt\varepsilon\,\sigma\,dW$ と書くときは、強さを掛けた地形 $\phi_\varepsilon=-\varepsilon\log p_{\mathrm{ss}}=\varepsilon \Phi$ を使う。$\varepsilon\to0$ で $V$ と比べるのは $\phi_\varepsilon$ の方で、$\Phi$ は $1/\varepsilon$ の速さで大きくなる。このノートの $\Phi$ は標準正規分布の分布関数ではない。上の勾配系では $\sigma=I$、$\varepsilon=2D$ なので $\phi_\varepsilon=2U+$ 定数となる。
 
 ### 6.2 勾配部分と回転部分への分解
 
 **命題6.2** $dX=b\,dt+\sigma\,dW$、$a=\sigma\sigma^{\top}$ が滑らかで、定常密度 $p_{\mathrm{ss}}>0$ が滑らかとする。定常確率流を $J_{\mathrm{ss}}=bp_{\mathrm{ss}}-\frac12\nabla\cdot(ap_{\mathrm{ss}})$ とすると
 
 $$
-b=-\frac12a\nabla U+\frac12\nabla\cdot a+\frac{J_{\mathrm{ss}}}{p_{\mathrm{ss}}},\qquad\nabla\cdot J_{\mathrm{ss}}=0,
+b=-\frac12a\nabla \Phi+\frac12\nabla\cdot a+\frac{J_{\mathrm{ss}}}{p_{\mathrm{ss}}},\qquad\nabla\cdot J_{\mathrm{ss}}=0,
 $$
 
 ここで $(\nabla\cdot a)_i=\sum_j\partial_ja_{ij}$。
 
-【証明】$J_i=b_ip-\frac12\sum_j(\partial_ja_{ij})p-\frac12\sum_ja_{ij}\partial_jp$ に $\partial_jp=-p\,\partial_jU$ を代入し、$p$ で割って $b_i$ について解く。$\nabla\cdot J_{\mathrm{ss}}=0$ は定常の Fokker–Planck 方程式そのものである。$\blacksquare$
+【証明】$J_i=b_ip-\frac12\sum_j(\partial_ja_{ij})p-\frac12\sum_ja_{ij}\partial_jp$ に $\partial_jp=-p\,\partial_j\Phi$ を代入し、$p$ で割って $b_i$ について解く。$\nabla\cdot J_{\mathrm{ss}}=0$ は定常の Fokker–Planck 方程式そのものである。$\blacksquare$
 
-$a=2D\,I$（一様等方ノイズ）なら $b=-D\nabla U+J_{\mathrm{ss}}/p_{\mathrm{ss}}$ で、「地形の勾配」と「確率流による回転的な力」の和になる（Wang–Xu–Wang 2008 の枠組み）。$J_{\mathrm{ss}}\equiv0$ が詳細釣り合いである。
+$a=2D\,I$（一様等方ノイズ）なら $b=-D\nabla \Phi+J_{\mathrm{ss}}/p_{\mathrm{ss}}$ で、「地形の勾配」と「確率流による回転的な力」の和になる（Wang–Xu–Wang 2008 の枠組み）。$J_{\mathrm{ss}}\equiv0$ が詳細釣り合いである。
 
-【形式的導出】弱ノイズ $a=\varepsilon a_0$ では、$p\approx e^{-V_{\mathrm{qp}}/\varepsilon}$ を定常 Fokker–Planck 方程式に代入した主要項から Hamilton–Jacobi 方程式 $b\cdot\nabla V_{\mathrm{qp}}+\frac12\nabla V_{\mathrm{qp}}\cdot a_0\nabla V_{\mathrm{qp}}=0$ を得る。$b=-\frac12a_0\nabla V_{\mathrm{qp}}+\ell$ と書くと $\ell\cdot\nabla V_{\mathrm{qp}}=0$（直交分解）であり、決定論的軌道に沿って $\frac{d}{dt}V_{\mathrm{qp}}=-\frac12\nabla V_{\mathrm{qp}}\cdot a_0\nabla V_{\mathrm{qp}}\le0$、つまり $V_{\mathrm{qp}}$ は Lyapunov 関数になる。有限ノイズの $U$ では、この直交性も Lyapunov 性も一般には成り立たない。
+【形式的導出】弱ノイズ $a=\varepsilon a_0$ では、$p\approx e^{-V/\varepsilon}$ を定常 Fokker–Planck 方程式に代入した主要項から Hamilton–Jacobi 方程式 $b\cdot\nabla V+\frac12\nabla V\cdot a_0\nabla V=0$ を得る。$b=-\frac12a_0\nabla V+\ell$ と書くと $\ell\cdot\nabla V=0$（直交分解）であり、決定論的軌道に沿って $\frac{d}{dt}V=-\frac12\nabla V\cdot a_0\nabla V\le0$、つまり $V$ は Lyapunov 関数になる。有限ノイズの $\Phi$ では、この直交性も Lyapunov 性も一般には成り立たない。
 
 ### 6.3 落とし穴
 
 #### (i) $-\log p_{\mathrm{ss}}$ は座標変換で不変でない
 
-**命題6.3** $y=\phi(x)$ が微分同相のとき、$U_Y(y)=U_X(x(y))-\log\bigl\lvert\det\,\partial x/\partial y\bigr\rvert$。
+**命題6.3** $y=h(x)$ が微分同相のとき、$\Phi_Y(y)=\Phi_X(x(y))-\log\bigl\lvert\det\,\partial x/\partial y\bigr\rvert$。
 
 【証明】密度の変数変換 $p_Y(y)=p_X(x(y))\lvert\det\partial x/\partial y\rvert$ の対数をとる。$\blacksquare$
 
 **例6.4（対数変換で峰が動き、現れる）** ガンマ分布 $p_X(x)\propto x^{a-1}e^{-x/\bar b}$ の極大点は $a>1$ で $x=(a-1)\bar b$、$a\le1$ では内部に極大がない（$x=0$ で最大または発散）。$y=\log x$ では $p_Y(y)\propto e^{ay}\exp(-e^{y}/\bar b)$ で、極大は $a-e^{y}/\bar b=0$ すなわち $x=a\bar b$ にある。$a=3,\ \bar b=2$ なら峰は $x=4$ から $x=6$ へ動く。$a=0.7$ なら、$x$ では「$0$ に張り付いた単調減少」だったものが、$\log x$ では $x=1.4$ に「井戸」をもつ。井戸の位置も個数も座標に依存する。
 
-不変なのは密度の値ではなく、領域の確率 $\int_Ap_{\mathrm{ss}}$ である。$U$ は基準測度 $m$ に対する密度 $-\log(d\mu/dm)$ として初めて意味をもち、基準測度を明示しなければならない。弱ノイズ極限では $U=V_{\mathrm{qp}}/\varepsilon+O(1)$ で Jacobi 行列式の項は $O(1)$ なので、$V_{\mathrm{qp}}$ は座標によらない。実データは有限ノイズであり、しかも $\log(1+x)$ 変換、主成分、非線形埋め込み（UMAP など）の座標で密度を推定することが多い。非線形埋め込みは Jacobi 行列式が一様でも既知でもないので、そこでの密度から描いた「地形」の井戸の深さは、力学的な意味をもたない。
+不変なのは密度の値ではなく、領域の確率 $\int_Ap_{\mathrm{ss}}$ である。$\Phi$ は基準測度 $m$ に対する密度 $-\log(d\mu/dm)$ として初めて意味をもち、基準測度を明示しなければならない。弱ノイズ極限では、$x$ によらない正規化の項（$\log\varepsilon$ の次数）を除いて $\Phi=V/\varepsilon+O(1)$ で、Jacobi 行列式の項も $O(1)$ なので、$V$ は座標によらない。実データは有限ノイズであり、しかも $\log(1+x)$ 変換、主成分、非線形埋め込み（UMAP など）の座標で密度を推定することが多い。非線形埋め込みは Jacobi 行列式が一様でも既知でもないので、そこでの密度から描いた「地形」の井戸の深さは、力学的な意味をもたない。
 
-周辺化も同様である。$U_1(x_1)=-\log\int e^{-U(x_1,x_2)}dx_2$ は $U$ の断面ではなく、消去した方向の広がり（エントロピー）を含む。周辺分布の峰の個数は同時分布の峰の個数と一致するとは限らない。
+周辺化も同様である。$\Phi_1(x_1)=-\log\int e^{-\Phi(x_1,x_2)}dx_2$ は $\Phi$ の断面ではなく、消去した方向の広がり（エントロピー）を含む。周辺分布の峰の個数は同時分布の峰の個数と一致するとは限らない。
 
 #### (ii) 非勾配系では地形だけでは力学が決まらない
 
-**例6.5（回転が地形に現れない）** $dX=(-I+\omega\mathcal{J})X\,dt+\sqrt{2D}\,dW$、$\mathcal{J}=\begin{pmatrix}0&-1\\1&0\end{pmatrix}$ とする。定常分布は任意の $\omega$ で $N(0,DI)$、つまり $U=\lvert x\rvert^2/(2D)$ である。
+**例6.5（回転が地形に現れない）** $dX=(-I+\omega\mathcal{J})X\,dt+\sqrt{2D}\,dW$、$\mathcal{J}=\begin{pmatrix}0&-1\\1&0\end{pmatrix}$ とする。定常分布は任意の $\omega$ で $N(0,DI)$、つまり $\Phi=\lvert x\rvert^2/(2D)$ である。
 
 【証明】定常共分散は $A\Sigma+\Sigma A^{\top}+2DI=0$（$A=-I+\omega\mathcal{J}$）の解。$\Sigma=DI$ を代入すると $D(A+A^{\top})+2DI=-2DI+2DI=0$（$\mathcal{J}^{\top}=-\mathcal{J}$ を使った）。安定な $A$ に対し解は一意である。$\blacksquare$
 
@@ -635,11 +635,11 @@ $a=2D\,I$（一様等方ノイズ）なら $b=-D\nabla U+J_{\mathrm{ss}}/p_{\mat
 
 #### (iii) 地形は時間スケールの情報を持たない
 
-**例6.6** 任意の定数 $M>0$ に対して $dX=-M\nabla V\,dt+\sqrt{2MD}\,dW$ の定常分布は $e^{-V/D}$ に比例し、$M$ によらない。
+**例6.6** 任意の定数 $M>0$ に対して $dX=-M\nabla U\,dt+\sqrt{2MD}\,dW$ の定常分布は $e^{-U/D}$ に比例し、$M$ によらない。
 
 【証明】Fokker–Planck 作用素が $M$ 倍になるだけで、零空間は変わらない。$\blacksquare$
 
-すべての緩和率・遷移率は $M$ に比例するが、$U$ からは $M$ が見えない。障壁の高さ $\Delta U$ は遷移率の指数部分を与えるだけで、前因子（時間の単位）を与えない。これは8.2節の「定常スナップショットからは速度定数が $\delta$ との比でしか決まらない」と同じ事実の別の表現である。より一般に、与えられた $p_{\mathrm{ss}}$ と両立する $(b,a)$ は無数にある（$a$ の選び方と、$\nabla\cdot J=0$ を満たす流れの選び方の自由度）。
+すべての緩和率・遷移率は $M$ に比例するが、$\Phi$ からは $M$ が見えない。障壁の高さ $\Delta \Phi$ は遷移率の指数部分を与えるだけで、前因子（時間の単位）を与えない。これは8.2節の「定常スナップショットからは速度定数が $\delta$ との比でしか決まらない」と同じ事実の別の表現である。より一般に、与えられた $p_{\mathrm{ss}}$ と両立する $(b,a)$ は無数にある（$a$ の選び方と、$\nabla\cdot J=0$ を満たす流れの選び方の自由度）。
 
 #### (iv) 状態依存ノイズでは峰が固定点からずれる
 
@@ -669,10 +669,10 @@ $$
 
 ### 6.4 遷移率
 
-【引用】（Kramers の公式）1次元の過減衰系 $dX=-V'(X)dt+\sqrt{2D}\,dW$ で、井戸 $x_a$ から障壁 $x_b$ を越える率は、$D\ll\Delta V=V(x_b)-V(x_a)$ のとき
+【引用】（Kramers の公式）1次元の過減衰系 $dX=-U'(X)dt+\sqrt{2D}\,dW$ で、井戸 $x_a$ から障壁 $x_b$ を越える率は、$D\ll\Delta U=U(x_b)-U(x_a)$ のとき
 
 $$
-k_{a\to b}\approx\frac{\sqrt{V''(x_a)\,\lvert V''(x_b)\rvert}}{2\pi}\,e^{-\Delta V/D}.
+k_{a\to b}\approx\frac{\sqrt{U''(x_a)\,\lvert U''(x_b)\rvert}}{2\pi}\,e^{-\Delta U/D}.
 $$
 
 【形式的導出】離散系（CME）では $\pi(n)\approx e^{-\Omega S(x)}$ と置くと、$S$ は Hamilton–Jacobi 方程式 $H(x,\nabla S)=0$、
@@ -683,17 +683,17 @@ $$
 
 を満たす。拡散近似の Hamiltonian は $H_{\mathrm{FP}}=\zeta\cdot S\tilde{\boldsymbol a}+\frac12\zeta^{\top}B\zeta$ で、$e^{\nu_r\cdot\zeta}$ を $\zeta$ の2次で打ち切ったものである。1次元では $H=0$ の非自明な解が $\zeta=\log(\mu/\lambda)$、$H_{\mathrm{FP}}=0$ の解が $\zeta=2(\mu-\lambda)/(\mu+\lambda)$ で、命題3.4に一致する。
 
-遷移率を知るには、(1) 正しい作用（離散系なら $H$、拡散近似の $H_{\mathrm{FP}}$ ではない）、(2) 非勾配系での最適経路、(3) 時間スケールを決める前因子、が必要で、どれも $U=-\log p_{\mathrm{ss}}$ の図からは読み取れない。詳細は別ノート「大偏差原理・Freidlin–Wentzell理論・準ポテンシャルと遷移率」に委ねる。
+遷移率を知るには、(1) 正しい作用（離散系なら $H$、拡散近似の $H_{\mathrm{FP}}$ ではない）、(2) 非勾配系での最適経路、(3) 時間スケールを決める前因子、が必要で、どれも $\Phi=-\log p_{\mathrm{ss}}$ の図からは読み取れない。詳細は別ノート「大偏差原理・Freidlin–Wentzell理論・準ポテンシャルと遷移率」に委ねる。
 
 ### 6.5 地形から言えること・言えないこと
 
-| 問い | $U=-\log p_{\mathrm{ss}}$ から言えるか |
+| 問い | $\Phi=-\log p_{\mathrm{ss}}$ から言えるか |
 |---|---|
 | 定常状態で細胞がどの領域にどれだけいるか | 言える（領域の確率は座標によらない） |
 | 井戸の位置・個数・深さ | 座標と基準測度を固定したときだけ意味をもつ |
 | 決定論的な固定点の位置 | 一般には言えない（状態依存ノイズ、離散性） |
 | 遷移の速さ・順序・経路 | 言えない（時間スケールと確率流が必要） |
-| 遷移率の指数 | 弱ノイズ極限の $V_{\mathrm{qp}}$ なら言える。有限ノイズの $U$ では近似 |
+| 遷移率の指数 | 弱ノイズ極限の $V$ なら言える。有限ノイズの $\Phi$ では近似 |
 
 ## 7. 細胞集団レベルの記述
 
@@ -744,7 +744,7 @@ Jensen の不等式より $\Lambda\ge(\log2)\lim_{t}E_{\mathrm{fw}}[D_t]/t$ で�
 
 細胞 $i=1,\dots,n_{\mathrm c}$ の観測カウントを $y_i$ とする。各分子が独立に確率 $q$（捕捉効率）で検出されるとすると $y\mid N\sim\mathrm{Bin}(N,q)$。
 
-**命題8.1（二項間引きで Poisson–Beta 形が保たれる）** $N$ が定理2.3の分布に従うとき、$y\mid\Phi\sim\mathrm{Poisson}(q\rho\Phi)$、$\Phi\sim\mathrm{Beta}(\kappa_{\mathrm{on}},\kappa_{\mathrm{off}})$。また $F_y-1=q(F_N-1)$。
+**命題8.1（二項間引きで Poisson–Beta 形が保たれる）** $N$ が定理2.3の分布に従うとき、$y\mid\Psi\sim\mathrm{Poisson}(q\rho\Psi)$、$\Psi\sim\mathrm{Beta}(\kappa_{\mathrm{on}},\kappa_{\mathrm{off}})$。また $F_y-1=q(F_N-1)$。
 
 【証明】二項間引きの母関数は $G_y(z)=G_N(1-q+q z)$。定理2.3より $G_y(z)={}_1F_1(\kappa_{\mathrm{on}};\kappa_{\mathrm{on}}+\kappa_{\mathrm{off}};q\rho(z-1))$。Fano因子は $\mathrm{Var}(y)=q(1-q)E[N]+q^2\mathrm{Var}(N)$ から従う。$\blacksquare$
 
@@ -782,7 +782,7 @@ $r_k=q\rho\,(1-\kappa_{\mathrm{off}}/(c+k-1))$ より $r_1-2r_2+r_3=-2q\rho\kapp
 
 $k$ 次の階乗モーメントは $q^k$ で縮むので、捕捉効率が低いほど切り替えの情報は Poisson 的な標本誤差に埋もれる。推定では $(\text{平均},\ \bar b,\ \kappa_{\mathrm{on}})$ のような再パラメータ化、プロファイル尤度による尾根の確認、Fisher 情報行列の固有値の確認を行う。信頼区間が片側で無限に伸びるパラメータは「推定できた」と報告してはならない。
 
-**外因性ノイズとの交絡** Poisson 混合は混合分布について識別可能である（【引用】Teicher 1961）。つまりデータから決まるのは Poisson の平均 $\Lambda=q\rho\Phi$ の分布までで、それが「プロモーターの切り替え」に由来するのか「細胞ごとの捕捉効率・細胞サイズ・速度定数のばらつき」に由来するのかは決まらない。バーストのない恒常発現（$\Phi\equiv1$）でも、細胞ごとの捕捉効率と合成率の積 $q_i\rho_i$ がガンマ分布に従えば、バースト極限と同じ負の二項分布になる（$0<q_i\le1$ なので、$q_i$ 単独が厳密にガンマ分布に従うことはない）。例4.3の齢の混合も同じである。分布の当てはまりのよさは、バーストの証拠にならない。
+**外因性ノイズとの交絡** Poisson 混合は混合分布について識別可能である（【引用】Teicher 1961）。つまりデータから決まるのは Poisson の平均 $\Lambda=q\rho\Psi$ の分布までで、それが「プロモーターの切り替え」に由来するのか「細胞ごとの捕捉効率・細胞サイズ・速度定数のばらつき」に由来するのかは決まらない。バーストのない恒常発現（$\Psi\equiv1$）でも、細胞ごとの捕捉効率と合成率の積 $q_i\rho_i$ がガンマ分布に従えば、バースト極限と同じ負の二項分布になる（$0<q_i\le1$ なので、$q_i$ 単独が厳密にガンマ分布に従うことはない）。例4.3の齢の混合も同じである。分布の当てはまりのよさは、バーストの証拠にならない。
 
 ### 8.3 モーメント法
 
@@ -875,7 +875,7 @@ $$
 | 定理2.3・系2.4（Poisson–Beta、確率関数） | 打ち切った CME の零ベクトル（$n\le120$）と比較 | 最大誤差 $4\times10^{-16}$ |
 | 系2.4（平均・Fano因子） | Gillespie 法（$3\times10^6$ 事象、$k_{\mathrm{on}}=0.5$、$k_{\mathrm{off}}=1.5$、$k_{\mathrm{syn}}=20$、$\delta=1$） | 理論値 平均 $5$、$F=6$ に対し $5.02$、$5.99$。全変動距離 $0.002$ |
 | 定理2.3（母関数が ${}_1F_1$） | $z=0.3$ で CME の解から計算した母関数と比較 | 15桁一致 |
-| $\Phi$ の定常密度が Beta 分布 | 定常方程式の残差（差分） | $10^{-8}$ 以下 |
+| $\Psi$ の定常密度が Beta 分布 | 定常方程式の残差（差分） | $10^{-8}$ 以下 |
 | 例2.6（二峰） | 確率関数の極大を数える | $n=0$ と $n=27$ |
 | 命題2.5（負の二項極限） | $\kappa_{\mathrm{off}}=10,100,1000$ での差 | $2\times10^{-3}$、$2\times10^{-4}$、$2\times10^{-5}$ |
 | 命題2.7（2段階モデル）、例3.3 | Lyapunov 方程式の数値解 | 一致 |
@@ -892,7 +892,7 @@ $$
 ### 9.2 手計算の別経路で確かめた主張
 
 - Fano因子の式：Poisson–Beta 混合の全分散の法則（系2.4）と Lyapunov 方程式（例3.3）の2経路。
-- 定理2.3：Kummer 方程式による導出と、潜在変数 $\Phi$ の定常密度による導出の2経路。
+- 定理2.3：Kummer 方程式による導出と、潜在変数 $\Psi$ の定常密度による導出の2経路。
 - 例7.2 のスナップショット平均：命題7.1 と全分子数の保存則の2経路。
 
 ### 9.3 未検証・要確認の主張

@@ -114,7 +114,7 @@ $$
 
 ### 1.5 モーメント方程式と線形SDEの一般解
 
-$f\in C^2$ に対し $f(X_t)-f(X_0)-\int_0^t Lf(X_s)\,ds$ は局所マルチンゲールである（Itôの公式）。これが真のマルチンゲールなら（たとえば $E\int_0^t |\sigma f'|^2(X_s)\,ds<\infty$）、$\frac{d}{dt}E[f(X_t)] = E[Lf(X_t)]$。$b$ が1次式で $a$ が2次以下の多項式なら、$n$ 次モーメントの方程式が $n$ 次以下で閉じる（§3.5 のPearson拡散族）。**局所マルチンゲールを無条件にマルチンゲールとして扱うと誤る**（§3.4 に反例）。
+$f\in C^2$ に対し $f(X_t)-f(X_0)-\int_0^t Lf(X_s)\,ds$ は局所マルチンゲールである（Itôの公式）。これが真のマルチンゲールで（たとえば $E\int_0^t |\sigma f'|^2(X_s)\,ds<\infty$）、$E|f(X_0)|<\infty$、$E\int_0^t|Lf(X_s)|\,ds<\infty$ なら $E[f(X_t)]-E[f(X_0)]=\int_0^tE[Lf(X_s)]\,ds$ である。$s\mapsto E[Lf(X_s)]$ が連続なら $\frac{d}{dt}E[f(X_t)] = E[Lf(X_t)]$ と書ける。$b$ が1次式で $a$ が2次以下の多項式なら、$n$ 次モーメントの方程式が $n$ 次以下で閉じる（§3.5 のPearson拡散族）。**局所マルチンゲールを無条件にマルチンゲールとして扱うと誤る**（§3.4 に反例）。
 
 スカラー線形SDE $dX = (\alpha X + c)\,dt + (\beta X + d)\,dW$ の解は、$\Phi_t = \exp\{(\alpha-\beta^2/2)t + \beta W_t\}$ として
 
@@ -644,7 +644,7 @@ $$
 | 保存量をもつ乗法的ノイズ | 等位集合ごとに存在、一意でない | — | §6.4 |
 | 一般の非勾配系 | 存在しても閉形式なし | 非可逆 | GRNの多く |
 
-2行目は【証明：$L^*e^{-U/D}$ への $c$ の寄与は $-\nabla\!\cdot(ce^{-U/D})=-e^{-U/D}(\nabla\!\cdot c-c\cdot\nabla U/D)=0$】。最後の行では、$D\to0$ で $p_s\asymp e^{-\Phi/D}$ となる関数 $\Phi$ が $U$ の役割を引き継ぐ。小ノイズの規約（$\varepsilon=2D$）での準ポテンシャル $V$ とは $V=2\Phi$ の関係にある。ただし、$\Phi$ は一般に滑らかでなく、$b=-\nabla\Phi+c$ と分解したときの $c$ は消えない（Freidlin–Wentzell理論のノートを参照）。
+2行目は【証明：$L^*e^{-U/D}$ への $c$ の寄与は $-\nabla\!\cdot(ce^{-U/D})=-e^{-U/D}(\nabla\!\cdot c-c\cdot\nabla U/D)=0$】。最後の行では、小ノイズの規約（$\varepsilon=2D$）での準ポテンシャル $V$ の半分 $V/2$ が $U$ の役割を引き継ぎ、$D\to0$ で $p_s\asymp e^{-V/(2D)}$ となる。ただし、$V$ は一般に滑らかでなく、$b=-\frac12\nabla V+c$ と分解したときの $c$ は消えない（Freidlin–Wentzell理論のノートを参照）。
 
 **例：ノイズつきHopf標準形（Stuart–Landau振動子）**　$dZ=(\mu+i\omega-|Z|^2)Z\,dt+\sigma\,dW^{\mathbb{C}}$、$W^{\mathbb{C}}=W_1+iW_2$。実座標では $U=-\mu r^2/2+r^4/4$、$c=\omega(-y,x)$、$D=\sigma^2/2$ で2行目に当たり、
 

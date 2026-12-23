@@ -420,7 +420,7 @@ $$
 
 証明で使ったのは「$p_0$ が確率流0の平衡分布である」ことだけである。低減衰系でも同じ恒等式が成り立つ（$L_1^*\rho = -\partial_v[(A'/m)\rho]$ とすると $L_1^*\rho_{\mathrm{eq}} = \beta vA'\rho_{\mathrm{eq}} = -\beta L_0^*(A\rho_{\mathrm{eq}})$）。
 
-**適用限界.** 非平衡定常状態では恒等式が崩れ、応答は $R_{BA}(t) = \langle B(X_t)\,\Phi(X_0)\rangle_{\mathrm{ss}}$、$\Phi = L_1^*p_{\mathrm{ss}}/p_{\mathrm{ss}}$ という一般化された形になる（Agarwal 1972。総説は Marconi et al. 2008）。$\Phi$ は一般に $A$ の時間微分では書けない。したがって「応答と相関の比から温度を読む」操作は平衡でのみ意味をもち、その破れは非平衡性の指標として使われる。
+**適用限界.** 非平衡定常状態では恒等式が崩れ、応答は $R_{BA}(t) = \langle B(X_t)\,G(X_0)\rangle_{\mathrm{ss}}$、$G = L_1^*p_{\mathrm{ss}}/p_{\mathrm{ss}}$ という一般化された形になる（Agarwal 1972。総説は Marconi et al. 2008）。$G$ は一般に $A$ の時間微分では書けない。したがって「応答と相関の比から温度を読む」操作は平衡でのみ意味をもち、その破れは非平衡性の指標として使われる。
 
 ### 5.2 Einsteinの関係式とGreen–Kubo公式
 
@@ -458,7 +458,7 @@ $$
 
 *証明.* $E[\alpha_t\alpha_0^{\top}] = e^{-Mt}C$ である。(1)⇒(2): $t = 0$ で微分すると $MC$ が対称。(2)⇒(1): $MC = CM^{\top}$ なら帰納的に $M^kC = C(M^{\top})^k$、よって $e^{-Mt}C = Ce^{-M^{\top}t} = (e^{-Mt}C)^{\top}$。(2)⇔(3): Lyapunov方程式は $L + L^{\top} = 2D_0$ と書けるので、$L$ が対称なら $L = D_0$、逆は自明。$\blacksquare$
 
-一般には $L = D_0 + Q$（$Q$ は反対称）で、$Q\ne0$ が定常的な循環、すなわち詳細釣り合いの破れを表す。これは §7 の分解 $b = -D\nabla\phi + J_{\mathrm{ss}}/p_{\mathrm{ss}}$ の線形版（$\phi = \tfrac12\alpha^{\top}C^{-1}\alpha$、$J_{\mathrm{ss}}/p_{\mathrm{ss}} = -Q\nabla\phi$）である（数値で確認）。時間反転で奇の変数や磁場 $B$ があるときは $L_{ij}(B) = \varepsilon_i\varepsilon_jL_{ji}(-B)$（Onsager–Casimir、$\varepsilon_i = \pm1$ は変数の偶奇）に変わる【引用: de Groot–Mazur】。
+一般には $L = D_0 + Q$（$Q$ は反対称）で、$Q\ne0$ が定常的な循環、すなわち詳細釣り合いの破れを表す。これは §7 の分解 $b = -D\nabla\Phi + J_{\mathrm{ss}}/p_{\mathrm{ss}}$ の線形版（$\Phi = \tfrac12\alpha^{\top}C^{-1}\alpha$、$J_{\mathrm{ss}}/p_{\mathrm{ss}} = -Q\nabla\Phi$）である（数値で確認）。時間反転で奇の変数や磁場 $B$ があるときは $L_{ij}(B) = \varepsilon_i\varepsilon_jL_{ji}(-B)$（Onsager–Casimir、$\varepsilon_i = \pm1$ は変数の偶奇）に変わる【引用: de Groot–Mazur】。
 
 ## 6. Kramers率
 
@@ -548,32 +548,32 @@ $U(x) = x^4/4 - x^2/2$（$x_{\min} = -1$、$x_{\max} = 0$、$\Delta U = 1/4$、$
 
 ### 7.1 分解
 
-**設定.** $\mathbb{R}^n$ 上の $dX = b(X)\,dt + \sigma(X)\,dW$ が $C^2$ 級で正の定常密度 $p_{\mathrm{ss}}$ をもつと仮定する（存在は仮定であり、一般には保証されない）。$J_{\mathrm{ss}} = b\,p_{\mathrm{ss}} - \nabla\cdot(Dp_{\mathrm{ss}})$、$\phi := -\log p_{\mathrm{ss}}$、$v_{\mathrm{ss}} := J_{\mathrm{ss}}/p_{\mathrm{ss}}$ とおく。
+**設定.** $\mathbb{R}^n$ 上の $dX = b(X)\,dt + \sigma(X)\,dW$ が $C^2$ 級で正の定常密度 $p_{\mathrm{ss}}$ をもつと仮定する（存在は仮定であり、一般には保証されない）。$J_{\mathrm{ss}} = b\,p_{\mathrm{ss}} - \nabla\cdot(Dp_{\mathrm{ss}})$、$\Phi := -\log p_{\mathrm{ss}}$、$v_{\mathrm{ss}} := J_{\mathrm{ss}}/p_{\mathrm{ss}}$ とおく。$\Phi$ は定常密度から作る地形で、ドリフトのポテンシャル $U$、小ノイズ用に強さを掛けた $\phi_\varepsilon = -\varepsilon\log p_{\mathrm{ss}} = \varepsilon\Phi$、その極限の準ポテンシャル $V$（§7.5）とは別の量である。標準正規分布の分布関数の $\Phi$ でもない。
 
 **命題【証明】.** 次が成り立つ。
 
 $$
-b = -D\nabla\phi + \nabla\cdot D + v_{\mathrm{ss}}, \qquad \nabla\cdot v_{\mathrm{ss}} = v_{\mathrm{ss}}\cdot\nabla\phi
+b = -D\nabla\Phi + \nabla\cdot D + v_{\mathrm{ss}}, \qquad \nabla\cdot v_{\mathrm{ss}} = v_{\mathrm{ss}}\cdot\nabla\Phi
 $$
 
-$D$ が定数なら $b = -D\nabla\phi + J_{\mathrm{ss}}/p_{\mathrm{ss}}$ である。また生成作用素は
+$D$ が定数なら $b = -D\nabla\Phi + J_{\mathrm{ss}}/p_{\mathrm{ss}}$ である。また生成作用素は
 
 $$
-L f = \underbrace{e^{\phi}\,\nabla\cdot\!\left(e^{-\phi}D\nabla f\right)}_{L^2(p_{\mathrm{ss}})\text{で対称}} + \underbrace{v_{\mathrm{ss}}\cdot\nabla f}_{L^2(p_{\mathrm{ss}})\text{で反対称}}
+L f = \underbrace{e^{\Phi}\,\nabla\cdot\!\left(e^{-\Phi}D\nabla f\right)}_{L^2(p_{\mathrm{ss}})\text{で対称}} + \underbrace{v_{\mathrm{ss}}\cdot\nabla f}_{L^2(p_{\mathrm{ss}})\text{で反対称}}
 $$
 
 と分解される。
 
-*証明.* $\nabla\cdot(Dp_{\mathrm{ss}}) = (\nabla\cdot D)p_{\mathrm{ss}} - p_{\mathrm{ss}}D\nabla\phi$ を $J_{\mathrm{ss}}$ の定義に入れて $p_{\mathrm{ss}}$ で割ると第1式。第2式は $0 = \nabla\cdot(p_{\mathrm{ss}}v_{\mathrm{ss}}) = p_{\mathrm{ss}}(\nabla\cdot v_{\mathrm{ss}} - v_{\mathrm{ss}}\cdot\nabla\phi)$。生成作用素の分解は、第1項を展開すると $D:\nabla\nabla f + (\nabla\cdot D - D\nabla\phi)\cdot\nabla f$ になることと第1式による。対称性・反対称性は §10 で示す。$\blacksquare$
+*証明.* $\nabla\cdot(Dp_{\mathrm{ss}}) = (\nabla\cdot D)p_{\mathrm{ss}} - p_{\mathrm{ss}}D\nabla\Phi$ を $J_{\mathrm{ss}}$ の定義に入れて $p_{\mathrm{ss}}$ で割ると第1式。第2式は $0 = \nabla\cdot(p_{\mathrm{ss}}v_{\mathrm{ss}}) = p_{\mathrm{ss}}(\nabla\cdot v_{\mathrm{ss}} - v_{\mathrm{ss}}\cdot\nabla\Phi)$。生成作用素の分解は、第1項を展開すると $D:\nabla\nabla f + (\nabla\cdot D - D\nabla\Phi)\cdot\nabla f$ になることと第1式による。対称性・反対称性は §10 で示す。$\blacksquare$
 
-**注意.** この分解は $b$ だけでなく $D$ にも依存する。ノイズを変えれば $\phi$ も $v_{\mathrm{ss}}$ も非線形に変わる。ベクトル場 $b$ のHelmholtz分解（勾配部分と発散0の部分）とは別物であり、$v_{\mathrm{ss}}$ は発散0でも $\nabla\phi$ に直交でもない。成り立つのは $\nabla\cdot v_{\mathrm{ss}} = v_{\mathrm{ss}}\cdot\nabla\phi$ だけである。
+**注意.** この分解は $b$ だけでなく $D$ にも依存する。ノイズを変えれば $\Phi$ も $v_{\mathrm{ss}}$ も非線形に変わる。ベクトル場 $b$ のHelmholtz分解（勾配部分と発散0の部分）とは別物であり、$v_{\mathrm{ss}}$ は発散0でも $\nabla\Phi$ に直交でもない。成り立つのは $\nabla\cdot v_{\mathrm{ss}} = v_{\mathrm{ss}}\cdot\nabla\Phi$ だけである。
 
-### 7.2 $\phi = -\log p_{\mathrm{ss}}$ は一般にLyapunov関数ではない
+### 7.2 $\Phi = -\log p_{\mathrm{ss}}$ は一般にLyapunov関数ではない
 
 決定論的力学 $\dot x = b(x)$ に沿って（$D$ 定数のとき）
 
 $$
-\frac{d}{dt}\phi(x(t)) = \nabla\phi\cdot b = -\nabla\phi\cdot D\nabla\phi + \nabla\cdot v_{\mathrm{ss}}
+\frac{d}{dt}\Phi(x(t)) = \nabla\Phi\cdot b = -\nabla\Phi\cdot D\nabla\Phi + \nabla\cdot v_{\mathrm{ss}}
 $$
 
 であり、第2項の符号は定まらない。
@@ -584,15 +584,15 @@ $$
 b(x, y) = \big(-Dx - cx(1 - y^2),\ -Dy + cy(1 - x^2)\big)
 $$
 
-とする。$p = (2\pi)^{-1}e^{-(x^2 + y^2)/2}$ は定常FP方程式を満たす（$\phi = (x^2 + y^2)/2$、$v_{\mathrm{ss}} = c\,(-x(1 - y^2),\ y(1 - x^2))$ で、$p\,v_{\mathrm{ss}}$ は流れ関数 $cxy\,e^{-(x^2 + y^2)/2}$ から作った発散0の場）。一方、原点での $b$ のJacobi行列の固有値は $-(D + c)$ と $c - D > 0$ で、**原点は決定論的力学の鞍点**である。つまり定常分布の最大点が決定論的力学の不安定な平衡点になっている。$\nabla\phi\cdot b = -D(x^2 + y^2) + c(y^2 - x^2)$ は $y$ 軸上で正である。爆発しないことは $L(x^2 + y^2) = -2(D + c)x^2 + 2(c - D)y^2 + 4D\le2(c - D)(x^2 + y^2) + 4D$ とKhasminskiiの判定条件から従う。無限小不変な確率測度が実際に不変測度になることは一般論の引用が必要（要確認）なので、$D = 1$、$c = 2$ のシミュレーションで定常分布が標準正規分布になることを確かめた（§11）。
+とする。$p = (2\pi)^{-1}e^{-(x^2 + y^2)/2}$ は定常FP方程式を満たす（$\Phi = (x^2 + y^2)/2$、$v_{\mathrm{ss}} = c\,(-x(1 - y^2),\ y(1 - x^2))$ で、$p\,v_{\mathrm{ss}}$ は流れ関数 $cxy\,e^{-(x^2 + y^2)/2}$ から作った発散0の場）。一方、原点での $b$ のJacobi行列の固有値は $-(D + c)$ と $c - D > 0$ で、**原点は決定論的力学の鞍点**である。つまり定常分布の最大点が決定論的力学の不安定な平衡点になっている。$\nabla\Phi\cdot b = -D(x^2 + y^2) + c(y^2 - x^2)$ は $y$ 軸上で正である。爆発しないことは $L(x^2 + y^2) = -2(D + c)x^2 + 2(c - D)y^2 + 4D\le2(c - D)(x^2 + y^2) + 4D$ とKhasminskiiの判定条件から従う。無限小不変な確率測度が実際に不変測度になることは一般論の引用が必要（要確認）なので、$D = 1$、$c = 2$ のシミュレーションで定常分布が標準正規分布になることを確かめた（§11）。
 
-**反例2（乗法的ノイズ、1次元）.** §4.3 の例2で $\sigma^2 > \sigma_c^2$ のとき、$\phi$ は決定論的力学の安定平衡点 $x = \tfrac12$ で極大になる。
+**反例2（乗法的ノイズ、1次元）.** §4.3 の例2で $\sigma^2 > \sigma_c^2$ のとき、$\Phi$ は決定論的力学の安定平衡点 $x = \tfrac12$ で極大になる。
 
-線形系（Ornstein–Uhlenbeck過程）では $\frac{d}{dt}\phi = -x^{\top}C^{-1}D_0C^{-1}x\le0$ となり $\phi$ はLyapunov関数である。反例は非線形性から生じる。
+線形系（Ornstein–Uhlenbeck過程）では $\frac{d}{dt}\Phi = -x^{\top}C^{-1}D_0C^{-1}x\le0$ となり $\Phi$ はLyapunov関数である。反例は非線形性から生じる。
 
-### 7.3 $\phi$ は座標変換で不変でない
+### 7.3 $\Phi$ は座標変換で不変でない
 
-$p_{\mathrm{ss}}$ は関数ではなく密度なので、座標変換 $y = h(x)$ で $\tilde\phi(y) = \phi(x) + \log\vert\det\nabla h(x)\vert$ と変わり、極小点の位置も数も変わりうる。例: $Y\sim N(\mu, s^2)$、$X = e^Y$ のとき、$Y$ の密度の最大点は $\mu$ だが $X$ の密度の最大点は $e^{\mu - s^2}$ で、$e^\mu$ ではない。発現量そのものと対数発現量とで「地形」の谷の位置が異なるので、$-\log p_{\mathrm{ss}}$ をポテンシャル地形と呼ぶときは座標（と基準測度）を必ず明記する。
+$p_{\mathrm{ss}}$ は関数ではなく密度なので、座標変換 $y = h(x)$ で $\tilde\Phi(y) = \Phi(x) + \log\vert\det\nabla h(x)\vert$ と変わり、極小点の位置も数も変わりうる。例: $Y\sim N(\mu, s^2)$、$X = e^Y$ のとき、$Y$ の密度の最大点は $\mu$ だが $X$ の密度の最大点は $e^{\mu - s^2}$ で、$e^\mu$ ではない。発現量そのものと対数発現量とで「地形」の谷の位置が異なるので、$-\log p_{\mathrm{ss}}$ をポテンシャル地形と呼ぶときは座標（と基準測度）を必ず明記する。
 
 ### 7.4 エントロピー生成率とその分解
 
@@ -620,7 +620,7 @@ $\sigma_{\mathrm{hk}}$ は定常状態を維持するための散逸（housekeep
 
 ### 7.5 準ポテンシャル（概略）
 
-ノイズを $a = \varepsilon a_0$（小ノイズの規約 $dX = b\,dt + \sqrt{\varepsilon}\,\sigma_0\,dW$、$a_0 = \sigma_0\sigma_0^{\top}$）と書き $\varepsilon\to0$ とすると、適当な条件のもとで $-\varepsilon\log p_{\mathrm{ss}}\to V$ となる。$V$ はHamilton–Jacobi方程式 $b\cdot\nabla V + \frac12\nabla V\cdot a_0\nabla V = 0$ を満たし、$b = -\frac12a_0\nabla V + \ell$、$\ell\cdot\nabla V = 0$ と**直交**分解される。このとき $\frac{d}{dt}V(x(t)) = -\frac12\nabla V\cdot a_0\nabla V\le0$ で、$V$ は決定論的力学のLyapunov関数になる。またFreidlin–Wentzellの作用 $\frac12\int(\dot x - b)^{\top}a_0^{-1}(\dot x - b)\,dt$ の下限として定義されるので、座標変換で不変なスカラーである。有限ノイズの $\phi$ にない2つの性質（Lyapunov性と座標不変性）を $V$ はもつ。ただし $V$ は一般に微分不可能な点をもち、多重安定系では大域的な $V$ の構成に吸引域ごとの貼り合わせが要る。詳細と最小作用経路は別ノート「大偏差原理・Freidlin–Wentzell理論」に委ねる。
+ノイズを $a = \varepsilon a_0$（小ノイズの規約 $dX = b\,dt + \sqrt{\varepsilon}\,\sigma_0\,dW$、$a_0 = \sigma_0\sigma_0^{\top}$）と書き $\varepsilon\to0$ とすると、適当な条件のもとで $\phi_\varepsilon := -\varepsilon\log p_{\mathrm{ss}}\to V$ となる。$\phi_\varepsilon = \varepsilon\Phi$ で、$\Phi$ 自身は $1/\varepsilon$ の速さで大きくなる。$V$ はHamilton–Jacobi方程式 $b\cdot\nabla V + \frac12\nabla V\cdot a_0\nabla V = 0$ を満たし、$b = -\frac12a_0\nabla V + \ell$、$\ell\cdot\nabla V = 0$ と**直交**分解される。このとき $\frac{d}{dt}V(x(t)) = -\frac12\nabla V\cdot a_0\nabla V\le0$ で、$V$ は決定論的力学のLyapunov関数になる。またFreidlin–Wentzellの作用 $\frac12\int(\dot x - b)^{\top}a_0^{-1}(\dot x - b)\,dt$ の下限として定義されるので、座標変換で不変なスカラーである。有限ノイズの $\Phi$ にない2つの性質（Lyapunov性と座標不変性）を $V$ はもつ。ただし $V$ は一般に微分不可能な点をもち、多重安定系では大域的な $V$ の構成に吸引域ごとの貼り合わせが要る。詳細と最小作用経路は別ノート「大偏差原理・Freidlin–Wentzell理論」に委ねる。
 
 **規約の注意.** 上の規約はFreidlin–Wentzellの標準形で、$b = -\nabla U$、$a_0 = I$ の勾配系に対して $V = 2U$（障壁では $V = 2\Delta U$）である。物理側の書き方 $dX = -\nabla U\,dt + \sqrt{2D}\,dW$ とは $\varepsilon = 2D$ で対応し、$p_{\mathrm{ss}}\propto e^{-V/\varepsilon} = e^{-U/D}$ は同じ分布である。$-D\log p_{\mathrm{ss}}$ の極限を準ポテンシャルと呼ぶ文献では、値が $V/2 = U$ になる。因子2は文献ごとに確認する。
 
@@ -740,23 +740,23 @@ $$
 
 ### 8.5 Hatano–Sasaの等式とhousekeeping熱
 
-**定理10（Hatano–Sasa）【証明。定理9と同じ仮定】.** 非保存力があってよい。$\lambda$ を固定したときの定常密度を $p_{\mathrm{ss}}(x; \lambda) = e^{-\phi(x;\lambda)}$ とし、$X_0\sim p_{\mathrm{ss}}(\cdot\,; \lambda_0)$ とする。このとき
+**定理10（Hatano–Sasa）【証明。定理9と同じ仮定】.** 非保存力があってよい。$\lambda$ を固定したときの定常密度を $p_{\mathrm{ss}}(x; \lambda) = e^{-\Phi(x;\lambda)}$ とし、$X_0\sim p_{\mathrm{ss}}(\cdot\,; \lambda_0)$ とする。このとき
 
 $$
-\left\langle\exp\!\left(-\int_0^\tau\dot\lambda_t\,\partial_\lambda\phi(X_t; \lambda_t)\,dt\right)\right\rangle = 1
+\left\langle\exp\!\left(-\int_0^\tau\dot\lambda_t\,\partial_\lambda\Phi(X_t; \lambda_t)\,dt\right)\right\rangle = 1
 $$
 
-*証明.* 定理9の証明で $\beta U\to\phi$、$Z\to1$ と置き換える。$g(x,t) = p_{\mathrm{ss}}(x; \lambda_t)$ が $\partial_tg = L_{\lambda_t}^*g - \dot\lambda_t\,\partial_\lambda\phi\,g$ を満たすこと（$L_\lambda^*p_{\mathrm{ss}}(\cdot\,; \lambda) = 0$ と $\partial_tp_{\mathrm{ss}}(x; \lambda_t) = -\dot\lambda_t\,\partial_\lambda\phi\,p_{\mathrm{ss}}$）から従う。$\blacksquare$
+*証明.* 定理9の証明で $\beta U\to\Phi$、$Z\to1$ と置き換える。$g(x,t) = p_{\mathrm{ss}}(x; \lambda_t)$ が $\partial_tg = L_{\lambda_t}^*g - \dot\lambda_t\,\partial_\lambda\Phi\,g$ を満たすこと（$L_\lambda^*p_{\mathrm{ss}}(\cdot\,; \lambda) = 0$ と $\partial_tp_{\mathrm{ss}}(x; \lambda_t) = -\dot\lambda_t\,\partial_\lambda\Phi\,p_{\mathrm{ss}}$）から従う。$\blacksquare$
 
-平衡系では $\phi = \beta(U - \mathcal{F})$ で指数の中身は $\beta(W - \Delta\mathcal{F})$ となり、Jarzynski等式はこの特別な場合である。
+平衡系では $\Phi = \beta(U - \mathcal{F})$ で指数の中身は $\beta(W - \Delta\mathcal{F})$ となり、Jarzynski等式はこの特別な場合である。
 
-**熱の分解.** $v_{\mathrm{ss}} = J_{\mathrm{ss}}/p_{\mathrm{ss}} = F/\gamma + D\,\partial_x\phi$ より $F = \gamma v_{\mathrm{ss}} - T\,\partial_x\phi$。浴へ散逸する熱 $q = \int F\circ dX$ を
+**熱の分解.** $v_{\mathrm{ss}} = J_{\mathrm{ss}}/p_{\mathrm{ss}} = F/\gamma + D\,\partial_x\Phi$ より $F = \gamma v_{\mathrm{ss}} - T\,\partial_x\Phi$。浴へ散逸する熱 $q = \int F\circ dX$ を
 
 $$
-q_{\mathrm{hk}} := \int\gamma\,v_{\mathrm{ss}}(X_t; \lambda_t)\circ dX_t, \qquad q_{\mathrm{ex}} := q - q_{\mathrm{hk}} = -T\int\partial_x\phi\circ dX = -T\left[\Delta\phi - \int\dot\lambda\,\partial_\lambda\phi\,dt\right]
+q_{\mathrm{hk}} := \int\gamma\,v_{\mathrm{ss}}(X_t; \lambda_t)\circ dX_t, \qquad q_{\mathrm{ex}} := q - q_{\mathrm{hk}} = -T\int\partial_x\Phi\circ dX = -T\left[\Delta\Phi - \int\dot\lambda\,\partial_\lambda\Phi\,dt\right]
 $$
 
-と分ける。定理10は $\langle e^{-\Delta\phi - q_{\mathrm{ex}}/T}\rangle = 1$ と書き直せ、Jensenの不等式から $\langle\Delta\phi\rangle\ge-\langle q_{\mathrm{ex}}\rangle/T$ を得る。これは定常状態間の遷移に対するClausiusの不等式の拡張である。housekeeping熱については $\langle e^{-q_{\mathrm{hk}}/T}\rangle = 1$ が成り立つ【引用: Speck–Seifert 2005】。平均値の分解は §7.4 の $\sigma_{\mathrm{hk}} + \sigma_{\mathrm{ex}}$ に対応する。
+と分ける。定理10は $\langle e^{-\Delta\Phi - q_{\mathrm{ex}}/T}\rangle = 1$ と書き直せ、Jensenの不等式から $\langle\Delta\Phi\rangle\ge-\langle q_{\mathrm{ex}}\rangle/T$ を得る。これは定常状態間の遷移に対するClausiusの不等式の拡張である。housekeeping熱については $\langle e^{-q_{\mathrm{hk}}/T}\rangle = 1$ が成り立つ【引用: Speck–Seifert 2005】。平均値の分解は §7.4 の $\sigma_{\mathrm{hk}} + \sigma_{\mathrm{ex}}$ に対応する。
 
 ### 8.6 熱力学的不確定性関係
 
@@ -810,7 +810,7 @@ $$
 \int f\,(L g)\,p_{\mathrm{ss}}\,dx = -\int\nabla f\cdot D\nabla g\;p_{\mathrm{ss}}\,dx + \int f\,J_{\mathrm{ss}}\cdot\nabla g\,dx
 $$
 
-である（$\int f\,p\,D_{ij}\partial_i\partial_jg = -\int\partial_i(fpD_{ij})\,\partial_jg$ を展開し、$J_j = b_jp - \partial_i(D_{ij}p)$ でまとめる）。第1項は対称。第2項は $\nabla\cdot J_{\mathrm{ss}} = 0$ より $\int J_{\mathrm{ss}}\cdot\nabla(fg)\,dx = 0$ だから反対称で、$\int(fL g - gL f)\,p_{\mathrm{ss}}\,dx = 2\int f\,J_{\mathrm{ss}}\cdot\nabla g\,dx$。これがすべての $f, g$ で0になるのは $J_{\mathrm{ss}}\equiv0$ のときに限る。(1)⇔(4)【証明】: $D^{-1}$ が正定値だから。(1)⇔(5)【証明】: (1)なら §7.1 より $b - \nabla\cdot D = -D\nabla\phi$。逆に(5)なら $e^{-\psi}/Z$ は確率流0の定常密度で、一意性から $p_{\mathrm{ss}}$ に一致する。(2)⇔(3)【引用】: 生成作用素の対称性から半群の対称性、有限次元分布の対称性へ進む部分には作用素の定義域（本質的自己共役性）の議論が要る【Pavliotis 2014, 4章; Jiang–Qian–Qian 2004】。$\blacksquare$
+である（$\int f\,p\,D_{ij}\partial_i\partial_jg = -\int\partial_i(fpD_{ij})\,\partial_jg$ を展開し、$J_j = b_jp - \partial_i(D_{ij}p)$ でまとめる）。第1項は対称。第2項は $\nabla\cdot J_{\mathrm{ss}} = 0$ より $\int J_{\mathrm{ss}}\cdot\nabla(fg)\,dx = 0$ だから反対称で、$\int(fL g - gL f)\,p_{\mathrm{ss}}\,dx = 2\int f\,J_{\mathrm{ss}}\cdot\nabla g\,dx$。これがすべての $f, g$ で0になるのは $J_{\mathrm{ss}}\equiv0$ のときに限る。(1)⇔(4)【証明】: $D^{-1}$ が正定値だから。(1)⇔(5)【証明】: (1)なら §7.1 より $b - \nabla\cdot D = -D\nabla\Phi$。逆に(5)なら $e^{-\psi}/Z$ は確率流0の定常密度で、一意性から $p_{\mathrm{ss}}$ に一致する。(2)⇔(3)【引用】: 生成作用素の対称性から半群の対称性、有限次元分布の対称性へ進む部分には作用素の定義域（本質的自己共役性）の議論が要る【Pavliotis 2014, 4章; Jiang–Qian–Qian 2004】。$\blacksquare$
 
 時間反転した定常過程の生成作用素は対称部分をそのままにして反対称部分の符号を変えたもので、ドリフトは $b - 2v_{\mathrm{ss}}$ である。
 
@@ -818,7 +818,7 @@ $$
 
 1. **奇の変数があるとき.** 低減衰系の平衡では $J\ne0$ だがエントロピー生成は0である（§2.4）。詳細釣り合いは速度反転を伴う形に一般化され、エントロピー生成率は確率流のうち不可逆な部分だけで書く。定理12の(1)と(4)の同値性をそのまま使ってはならない。
 2. **1次元の直線上.** 定常状態では $J$ は定数である。直線全体で $D>0$ の拡散が爆発せず、定常分布をもつなら $J\equiv0$ で、ドリフトや乗法的ノイズの形によらず形式的には詳細釣り合いを満たす。爆発する場合は別で、たとえば $dX = X^2\,dt + \sqrt{2D}\,dW$ は有限時間で $+\infty$ に達し、$-\infty$ から入れ直すと $J\ne0$ の定常密度をもつ。非平衡定常状態が現れるのは、このような場合のほか、リング（周期境界）、境界での駆動、2次元以上の場合である。1遺伝子1変数のモデルが詳細釣り合いを満たすのは系が平衡だからではなく、粗視化で流れが見えなくなっているためである（mRNAとタンパク質を両方残した2変数モデルには一般に定常確率流がある）。
-3. **$-\log p_{\mathrm{ss}}$ が存在することと平衡であることは別.** $\phi$ は定常密度があれば常に定義できる。平衡の内容は「$\phi$ だけで力学が決まる（$v_{\mathrm{ss}} = 0$）」ことである。
+3. **$-\log p_{\mathrm{ss}}$ が存在することと平衡であることは別.** $\Phi$ は定常密度があれば常に定義できる。平衡の内容は「$\Phi$ だけで力学が決まる（$v_{\mathrm{ss}} = 0$）」ことである。
 4. **閉路条件.** (5)は、すべての閉曲線 $C$ で $\oint_CD^{-1}(b - \nabla\cdot D)\cdot d\ell = 0$ と同値である。これはMarkov連鎖のKolmogorovの閉路条件の連続版に当たる。リング上の一定の力は局所的には勾配だが大域的にはそうでなく、非平衡定常状態を作る。
 5. **粗視化.** 観測した変数だけで計算したエントロピー生成率は真の値の下界にすぎない。観測変数で $J_{\mathrm{ss}} = 0$ でも、背後の系が平衡とは限らない。温度勾配のある系（§3.6）がその例である。
 6. **揺動散逸関係との関係.** 第1種の揺動散逸定理（§5.1）は(1)を使って証明した。したがって応答と相関の関係の破れは、(1)〜(5)のどれかの破れと同じ情報をもつ。
@@ -838,10 +838,10 @@ $$
 | §4.1, §4.3 | α規約の定常密度の公式。Horsthemke–Lefeverモデルの極値条件の因数分解 |
 | §5.1 | 恒等式 $L_1^*p_0 = -\beta L_0^*(Ap_0)$（$\gamma(x)$ つき） |
 | §6.3 | $\lambda_+$ が特性方程式の根であること、$\gamma/m\to\infty$ と $\to0$ の極限 |
-| §7.2 | 反例1で $L^*p = 0$、原点の固有値 $-(D + c)$ と $c - D$、$\nabla\phi\cdot b$、$L(x^2 + y^2)$ |
+| §7.2 | 反例1で $L^*p = 0$、原点の固有値 $-(D + c)$ と $c - D$、$\nabla\Phi\cdot b$、$L(x^2 + y^2)$ |
 | §8.3 | $e^{-\Delta s_{\mathrm{tot}}}$ のドリフトが $2\partial_tp/p$ 倍になること |
 
-§5.4 は数値行列（3次元、乱数で生成）で確認した。可逆な場合 $MC = D_0$（誤差 $10^{-15}$）。$M = (D_0 + Q)\Phi$ の場合も $C = \Phi^{-1}$ だが $MC$ は非対称で、時間相関行列も非対称になる。
+§5.4 は数値行列（3次元、乱数で生成）で確認した。可逆な場合 $MC = D_0$（誤差 $10^{-15}$）。$M = (D_0 + Q)C^{-1}$ の場合は定常共分散が同じ $C$ だが、$MC = D_0 + Q$ は非対称で、時間相関行列も非対称になる。
 
 ### 11.2 数値積分・シミュレーション
 

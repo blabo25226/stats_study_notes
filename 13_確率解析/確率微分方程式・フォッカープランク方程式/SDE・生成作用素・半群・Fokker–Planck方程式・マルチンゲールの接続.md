@@ -380,24 +380,24 @@ $L^{*,\pi}$ は定常過程の時間反転の生成作用素である（§7、§
 **定理 7.1**【証明】 $d=1$、区間 $I=(l,r)$ 上で $a\in C^1$、$a>0$、$b$ は連続とする。$x_0\in I$ を固定し
 
 $$
-\Phi(x)=\int_{x_0}^x\frac{2b(y)}{a(y)}\,dy,\qquad S(x)=\int_{x_0}^xe^{-\Phi(y)}\,dy
+\Psi(x)=\int_{x_0}^x\frac{2b(y)}{a(y)}\,dy,\qquad S(x)=\int_{x_0}^xe^{-\Psi(y)}\,dy
 $$
 
 と置く。$ap\in C^1(I)$ である $p$ が定常FP方程式を満たすことは、確率流 $J=bp-\frac12(ap)'$ が定数 $J_0$ であることと同値で、その一般解は
 
 $$
-p(x)=\frac{e^{\Phi(x)}}{a(x)}\Big[C-2J_0\,S(x)\Big]\qquad(C,J_0\text{ は定数})
+p(x)=\frac{e^{\Psi(x)}}{a(x)}\Big[C-2J_0\,S(x)\Big]\qquad(C,J_0\text{ は定数})
 $$
 
 である。
 
-*証明.* $L^*p=-J'$ なので定常性は $J\equiv J_0$ と同値。$q=ap$ と置くと $q'=\Phi'q-2J_0$、すなわち $(e^{-\Phi}q)'=-2J_0e^{-\Phi}=-2J_0S'$。積分して $e^{-\Phi}q=C-2J_0S$。$\square$
+*証明.* $L^*p=-J'$ なので定常性は $J\equiv J_0$ と同値。$q=ap$ と置くと $q'=\Psi'q-2J_0$、すなわち $(e^{-\Psi}q)'=-2J_0e^{-\Psi}=-2J_0S'$。積分して $e^{-\Psi}q=C-2J_0S$。$\square$
 
 **系 7.2**【証明】 (1) 流束 $0$ の解は $\pi(x)=\dfrac{C}{a(x)}\exp\!\Big(\displaystyle\int_{x_0}^x\frac{2b}{a}dy\Big)$。(2) $S(l+)=-\infty$ かつ $S(r-)=+\infty$ なら、非負の定常解はすべて流束 $0$ である。
 
 *(2)の証明.* $p\ge0$ は $C-2J_0S(x)\ge0$（すべての $x$）を意味する。$S$ が上にも下にも非有界なので $J_0=0$ でなければならない。$\square$
 
-$S$ は尺度関数、$\frac{2}{aS'}=\frac{2e^{\Phi}}{a}$ は速度測度の密度で、流束 $0$ の定常解は速度測度そのものである。$S(l+)=-\infty$、$S(r-)=+\infty$ は再帰性の条件で、これに $\int_I\frac{e^\Phi}{a}dx<\infty$ が加わると不変確率測度がただ1つ存在する【引用】。
+$\Psi$ は地形 $-\log\pi$ とは別の量で、流束 $0$ の密度 $\pi$ に対して $-\log\pi=-\Psi+\log a+\text{定数}$ となる（符号と $\log a$ の項が違う）。$S$ は尺度関数、$\frac{2}{aS'}=\frac{2e^{\Psi}}{a}$ は速度測度の密度で、流束 $0$ の定常解は速度測度そのものである。$S(l+)=-\infty$、$S(r-)=+\infty$ は再帰性の条件で、これに $\int_I\frac{e^\Psi}{a}dx<\infty$ が加わると不変確率測度がただ1つ存在する【引用】。
 
 | 例 | $b$、$a$ | 流束 $0$ の解 | 不変確率測度 |
 |---|---|---|---|
@@ -812,8 +812,8 @@ Hilbert空間 $H$ 上の $dX=(AX+F(X))\,dt+\sqrt{Q}\,dW$ に対し、後退方�
 
 $$
 \begin{align*}
-\text{(i) SDEの解}\ &\Longrightarrow\ \text{(ii) }M^f\text{ がマルチンゲール}&&\text{（Itôの公式。常に）}\\
-\text{(ii)}\ &\Longrightarrow\ \text{(v) }\tfrac{d}{dt}\langle\mu_t,f\rangle=\langle\mu_t,Lf\rangle&&\text{（期待値をとる。常に）}\\
+\text{(i) SDEの解}\ &\Longrightarrow\ \text{(ii) }M^f\text{ がマルチンゲール}&&\text{（Itôの公式。}f\in C_c^2\text{ なら常に）}\\
+\text{(ii)}\ &\Longrightarrow\ \text{(v) }\tfrac{d}{dt}\langle\mu_t,f\rangle=\langle\mu_t,Lf\rangle&&\text{（期待値をとる。}f\in C_c^2\text{ なら積分形で常に。}b,\sigma\text{ が連続なら微分形）}\\
 \text{(v)}\ &\Longrightarrow\ \text{(ii)}&&\text{（重ね合わせ原理。周辺分布だけが一致）}\\
 \text{(ii)}\ &\Longrightarrow\ \text{(i)}&&\text{（弱解。強解には道ごとの一意性）}\\
 \text{(ii)}\ &\Longrightarrow\ \text{(iii) Markov半群 }P_t&&\text{（適切性）}\\
@@ -868,7 +868,7 @@ $$
 | 拡散近似の妥当性 | 化学マスター方程式の裾と低分子数領域 | Kramers–Moyal打ち切り | 7.2、12.1 |
 | 無限小不変 ⇒ 不変 | 【引用】 | $C_c^\infty$ が芯でない | 7.1 |
 
-**不変確率測度が一意でない例**【証明の概略：定理7.1を各半直線に適用】 $dX=(X-X^3)dt+X\,dW$ では $\sigma(0)=0$、$b(0)=0$ なので $\delta_0$ は不変である。$(0,\infty)$ 上では $\Phi(x)=2\log x-x^2$、流束 $0$ の解は $\frac{1}{x^2}e^{\Phi}=e^{-x^2}$ で可積分、$S'(x)=x^{-2}e^{x^2}$ より $S(0+)=-\infty$、$S(\infty)=+\infty$ なので、過程は $0$ に到達せず $(0,\infty)$ で正再帰的である。$(-\infty,0)$ も同様で、エルゴード的な不変確率測度が3つある。乗法的ノイズが状態空間を分断する例である。
+**不変確率測度が一意でない例**【証明の概略：定理7.1を各半直線に適用】 $dX=(X-X^3)dt+X\,dW$ では $\sigma(0)=0$、$b(0)=0$ なので $\delta_0$ は不変である。$(0,\infty)$ 上では $\Psi(x)=2\log x-x^2$、流束 $0$ の解は $\frac{1}{x^2}e^{\Psi}=e^{-x^2}$ で可積分、$S'(x)=x^{-2}e^{x^2}$ より $S(0+)=-\infty$、$S(\infty)=+\infty$ なので、過程は $0$ に到達せず $(0,\infty)$ で正再帰的である。$(-\infty,0)$ も同様で、エルゴード的な不変確率測度が3つある。乗法的ノイズが状態空間を分断する例である。
 
 ## 14. 検証状況
 
@@ -879,7 +879,7 @@ $$
 - 定理9.1：関数側 $e^{-U/(2D)}(-L)e^{U/(2D)}\psi=H\psi$ と密度側（1次元、$U$ と $D$ は一般）。
 - 一般の可逆拡散の変換公式 $V=\nabla\cdot(a\nabla\sqrt\pi)/(2\sqrt\pi)$（1次元、$a,\pi$ は一般）。
 - §9.2：$L\,\mathrm{He}_n(x\sqrt{\theta/D})=-n\theta\,\mathrm{He}_n$ と $H\psi_n=n\theta\psi_n$（$n=0,\dots,4$）。
-- 定理7.1：一般解の流束が $J_0$ に等しいこと（$a,\Phi$ は一般）。
+- 定理7.1：一般解の流束が $J_0$ に等しいこと（$a,\Psi$ は一般）。
 - §7.2：CIRと遺伝子発現の例の流束 $0$、後者の平均と分散が $k/\delta$（$k=3$、$\delta=\frac12$ で厳密積分）。
 - 命題7.4：2次元の分解 $L=\mathcal{S}+\mathcal{A}$（$a,\pi,b$ は一般）。
 - 定理11.1(1)：恒等式 $L^*(fp)-fL^*p=p\bar Lf$（2次元、一般）。
