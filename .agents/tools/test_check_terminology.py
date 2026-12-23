@@ -36,6 +36,18 @@ NOTATION = {
         {"use": "v", "where": "w", "write": "$x_1$"}]}],
     "distributions": [],
 }
+NAMES = {
+    "schema_version": 1, "kind": "names", "domain": "names",
+    "persons": [
+        {"id": "name.gauss", "en": "Gauss", "ja": "ガウス", "status": "確定", "basis": ["既存教材"]},
+        {"id": "name.markov", "en": "Markov", "ja": "マルコフ", "status": "暫定", "basis": ["一般的慣用"],
+         "aliases": ["Markoff"]},
+        {"id": "name.chow", "en": "Chow", "ja": "Chow", "status": "原綴のまま", "basis": ["要確認"]}],
+    "compounds": [{"id": "name.gauss-markov", "en": "Gauss–Markov", "ja": "ガウス・マルコフ",
+                   "status": "確定", "basis": ["ユーザー指示"]}],
+    "derived": [{"id": "name.gaussian", "en": "Gaussian", "ja": "ガウス型", "status": "暫定",
+                 "basis": ["一般的慣用"], "needs_ja": True}],
+}
 
 
 @pytest.fixture
@@ -44,7 +56,7 @@ def run(tmp_path):
 
     def _run(edit=None):
         docs = copy.deepcopy(
-            {"terms": TERMS, "abbreviations": ABBREVIATIONS, "notation": NOTATION})
+            {"terms": TERMS, "abbreviations": ABBREVIATIONS, "notation": NOTATION, "names": NAMES})
         if edit:
             edit(docs)
         for name, doc in docs.items():
@@ -58,7 +70,7 @@ def run(tmp_path):
 def test_seed_dictionary_is_valid():
     errors, counts = ct.check_directory(ct.DEFAULT_DIR)
     assert errors == []
-    assert counts["term"] > 0 and counts["symbol"] > 0
+    assert counts["term"] > 0 and counts["symbol"] > 0 and counts["person"] > 0
 
 
 def test_minimal_dictionary_is_valid(run):
@@ -92,6 +104,15 @@ CASES = {
     "resolution が必要": lambda d: d["notation"]["symbols"][0].pop("resolution"),
     "true/false": lambda d: d["notation"]["symbols"][0]["meanings"][0].update(default="yes"),
     "kind": lambda d: d["terms"].update(kind="term"),
+    "と重複している": lambda d: d["names"]["persons"][0].update(aliases=["Markoff"]),
+    "ja を en と同じ": lambda d: d["names"]["persons"][2].update(ja="チョウ"),
+    "日本語だけで書く": lambda d: d["names"]["persons"][1].update(ja="Markov"),
+    "要確認は付けられない": lambda d: d["names"]["persons"][0].update(basis=["既存教材", "要確認"]),
+    "allow に ja": lambda d: d["names"]["persons"][0].update(allow=["ガウス"]),
+    "連名は compounds": lambda d: d["names"]["persons"][1].update(aliases=[], en="Gauss–Chow"),
+    "個人の項目がない": lambda d: d["names"]["compounds"][0].update(en="Gauss–Chow"),
+    "中黒でつないだ形": lambda d: d["names"]["compounds"][0].update(ja="ガウスマルコフ"),
+    "が原綴": lambda d: d["terms"]["entries"][1].update(ja="Gauss–Markov推定量"),
 }
 
 
@@ -99,6 +120,16 @@ CASES = {
 def test_violation_is_reported(run, message):
     errors = run(CASES[message])
     assert any(message in e for e in errors), errors
+
+
+def test_compound_with_another_spelling_needs_a_note(run):
+    def edit(docs):
+        docs["names"]["compounds"][0].update(ja="ガウスマルコフ", note="慣用に従う")
+    assert run(edit) == []
+
+
+def test_kept_names_are_allowed_in_terms(run):
+    assert run(lambda d: d["terms"]["entries"][1].update(ja="Chowの規則")) == []
 
 
 def test_duplicate_yaml_key_is_reported(tmp_path):

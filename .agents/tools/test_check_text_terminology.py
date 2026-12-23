@@ -33,7 +33,7 @@ DETECT = [
     ("T1", "この検定の検定力を求める。", "検定力", "stat.power"),
     ("T1", "停止時間 $\\tau$ をとる。", "停止時間", "prob.stopping-time"),
     ("T1", "各パラメーターを推定する。", "パラメーター", "stat.parameter"),
-    ("T1", "Euler–丸山法で解く。", "Euler–丸山", "prob.euler-maruyama"),
+    ("T1", "山田–渡辺の定理を使う。", "山田–渡辺", "prob.yamada-watanabe"),
     ("T2", "SDEに跳躍を加える。", "跳躍", "prob.jump"),
     ("T2", "予測確率の校正を調べる。", "校正", "ml.calibration"),
     ("T2", "発現の分布は双峰になる。", "双峰", "bio.bimodality"),
@@ -51,7 +51,24 @@ DETECT = [
     ("T7", "$dX=b\\,dt+\\sqrt{2\\varepsilon}\\,dW$ とする。", "\\sqrt{2\\varepsilon}\\,dW", "nota.conv.small-noise"),
     ("T7", "標本から $S^2$ を計算する。", "S^2", "nota.conv.variance-estimator"),
     ("T7", "$X\\sim\\mathrm{Ga}(2,4)$ とする。", "\\mathrm{Ga}", "nota.dist.gamma-rate"),
-    ("T8", "マルコフ連鎖を考える。", "マルコフ", None),
+    ("T8", "Markov連鎖を考える。", "Markov", "name.markov"),
+    ("T8", "Itô 積分を定める。", "Itô", "name.ito"),
+    ("T8", "Gauss–Markovの定理を使う。", "Gauss–Markov", "name.gauss-markov"),
+    ("T8", "Gauss-Markovの定理を使う。", "Gauss-Markov", "name.gauss-markov"),
+    ("T8", "Lévy–Khintchineの公式を示す。", "Lévy–Khintchine", "name.levy-khinchin"),
+    ("T8", "Euler–丸山法で解く。", "Euler–丸山", "name.euler-maruyama"),
+    ("T8", "条件はLipschitz、Hölderの順に弱い。", "Lipschitz", "name.lipschitz"),
+    ("T8", "van der Pol振動子を扱う。", "van der Pol", "name.van-der-pol"),
+    ("T8", "von Neumannの安定性解析を行う。", "von Neumann", "name.von-neumann"),
+    ("T8", "Monte Carlo法で確かめる。", "Monte Carlo", "name.monte-carlo"),
+    ("T8", "Jacobian行列の固有値を求める。", "Jacobian行列", "name.jacobian-matrix"),
+    ("T8", "Gamma分布の平均を求める。", "Gamma", "name.gamma"),
+    ("T8", "「Markov性」が必要になる。", "Markov", "name.markov"),
+    ("T8", "[[マルコフ過程|Markov過程]] を見る。", "Markov", "name.markov"),
+    ("T8", "1990年代からのCox回帰を使う。", "Cox", "name.cox"),
+    ("T8", "Euler–Markovの方法を使う。", "Euler–Markov", None),
+    ("T8", "de la Vallée-Poussinの判定条件を使う。", "de la Vallée-Poussin", "name.de-la-vallee-poussin"),
+    ("T8", "Studentize（標準誤差で割る操作）を行う。", "Studentize", "name.studentize"),
 ]
 
 
@@ -92,6 +109,31 @@ IGNORE = [
     ("T7", "$dX=b\\,dt+\\sqrt{2D}\\,dW$ とする。"),
     ("T7", "ガンマ分布 $\\mathrm{Ga}(\\alpha,\\beta)$ の $\\beta$ は率である。"),
     ("T1", "道路使用の許可料を払う。"),
+    # 人名: 文献の引用、英語の併記、コードや数式、読みが定着していない研究者
+    ("T8", "部分尤度は Cox 1975 と Cox（1972）で導入された。"),
+    ("T8", "Skorokhod (1961) と Kunita, 1990 を見る。"),
+    ("T8", "Feynman and Kac 1951、Andersen & Gill (1982) に従う。"),
+    ("T8", "Tsiatis ら、Cox ほか、Kunita et al. の結果である。"),
+    ("T8", "Coxの原論文と Cox『生存時間解析』を参照する。"),
+    ("T8", "Freidlin–Wentzell 第4章の証明に従う。"),
+    ("T8", "D. R. Cox, J. Doob, P. Lévy が扱った。"),
+    ("T8", "存在と一意性が従う【引用：Khasminskii】。"),
+    ("T8", "- **推奨文献**：Feller、Doob、Karlin–Taylor。"),
+    ("T8", "フォッカープランク方程式（Fokker–Planck equation）を解く。"),
+    ("T8", "マルコフ連鎖モンテカルロ法（Markov chain Monte Carlo; MCMC）を使う。"),
+    ("T8", "伊藤（Itô）の公式を使う。"),
+    ("T8", "ブラウン運動は geometric Brownian motion と Brown's motion に分ける。"),
+    ("T8", "`Cox` クラスと $\\text{Cox}$、$\\mathrm{Gamma}(2)$ を使う。"),
+    ("T8", "[[SDE・Fokker–Planck方程式]] と https://example.com/Markov を見る。"),
+    ("T8", "[式](notes/Markov.md) と ![図](Gauss.png) を見る。"),
+    ("T8", "『Markov過程』と “Markov” と「Markov chain」を引く。"),
+    ("T8", "Krylov–Röckner の定理と Dalang の条件を使う。"),
+    ("T8", "MarkdownとPythonとObsidianとAutoSDAとNumPyを使う。"),
+    ("T8", "関数名は Gamma, Beta。"),
+    ("T8", "Bicoid–Hunchbackの制御を扱う。"),
+    ("T8", "## 9. 参考文献\n\n- Markovの本\n"),
+    ("T8", "## 書誌の確認\n\n- Markovの本\n"),
+    ("T8", "| [[a\\|マルコフ]] | ガウス・マルコフの定理 |"),
 ]
 
 
@@ -100,10 +142,29 @@ def test_not_detected(check, rule, text):
     assert check(text, rule) == []
 
 
-def test_katakana_names_are_allowed_in_old_notes(check):
+def test_names_are_written_in_japanese_everywhere(check):
+    """新教材と既存ノートで、人名の規則は同じ。"""
     text = "ブラウン運動は拡散過程である。Brown運動とマルコフ連鎖を比べる。"
-    assert check(text, "T8", NEW)
-    assert check(text, "T8", OLD) == check(text, "T2", OLD) == []
+    for path in (NEW, OLD):
+        assert [f.form for f in check(text, "T8", path)] == ["Brown"]
+        assert check(text, "T1", path) == check(text, "T2", path) == []
+
+
+def test_name_can_be_kept_with_term_ok(check):
+    assert check("Markov連鎖を考える。 <!-- term-ok: name.markov -->", "T8") == []
+    assert check("Markov連鎖を考える。 <!-- term-ok: name.markov -->", "T0") == []
+
+
+def test_names_are_grouped_by_spelling(check):
+    found = check("Cox回帰とCoxモデルを、Kaplan–Meier推定量と比べる。", "T8")
+    assert [(f.form, f.message) for f in found] == [
+        ("Cox", "→ コックス（2か所）"), ("Kaplan–Meier", "→ カプラン・マイヤー（1か所）")]
+
+
+def test_cue_works_with_both_spellings(check):
+    """手がかりの人名は、原綴でも日本語でも働く。"""
+    for name in ("Prokhorov", "プロホロフ"):
+        assert check(f"測度の族は緊密である。{name}の定理を使う。", "T4")
 
 
 def test_longest_match(check, dic):
@@ -223,3 +284,9 @@ def test_changed_lines_only(tmp_path, monkeypatch, capsys):
     out = capsys.readouterr().out
     assert "13 解析/a.md:3:1" in out and "13 解析/a.md:1:1" not in out
     assert "new.md:1:1" in out and "検査したファイル 2" in out
+
+
+def test_tex_compound_names(check):
+    """TeXの連名は -- でつなぐ。"""
+    found = check("Mann--Whitney検定とEuler--Markovの方法を使う。\n", "T8", "10_医療統計学/a.tex")
+    assert [(f.form, f.ids) for f in found] == [("Mann--Whitney", ["name.mann-whitney"]), ("Euler--Markov", [])]

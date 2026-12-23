@@ -18,6 +18,8 @@ import yaml
 
 DEFAULT_DIR = Path(__file__).resolve().parent.parent / "terminology"
 JAPANESE = re.compile(r"[\u3040-\u30ff\u3400-\u9fff]")
+# 人名表の3つの節は同じレコード型なので、節ごとに分けて集める。
+NAME_SECTIONS = {"persons": "person", "compounds": "compound", "derived": "derived"}
 CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]|\t")
 
 
@@ -159,6 +161,69 @@ def check_abbreviations(terms, abbreviations, errors):
             errors.append(f"{where}: abbr {term['abbr']} が略語表に登録されていない")
 
 
+def split_name(en):
+    """連名を個人に分ける。1人の複合姓のハイフン（Lennard-Jones）では分けない。"""
+    return en.split("–")
+
+
+def check_names(persons, compounds, derived, schema, errors):
+    """人名表。綴りの重複、状態と表記の対応、連名と個人の表記の一致。"""
+    strong, owner = set(schema["strong_basis"]), {}
+    for where, item in [*persons, *compounds, *derived]:
+        en, ja, status = item.get("en"), item.get("ja"), item.get("status")
+        for form in [en, *_strings(item, "aliases")]:
+            if form in owner:
+                errors.append(f"{where}: 綴り {form!r} が {owner[form]} と重複している")
+            owner[form] = item.get("id")
+        if not isinstance(en, str) or not isinstance(ja, str):
+            continue
+        if status == "原綴のまま":
+            if ja != en:
+                errors.append(f"{where}: 原綴のままの項目は ja を en と同じにする")
+        elif re.search("[a-zà-ž]", ja) or not JAPANESE.search(ja):
+            errors.append(f"{where}: ja を日本語だけで書く（読みが定着していなければ原綴のままにする）")
+        basis = _strings(item, "basis")
+        if status == "確定" and (not strong & set(basis) or "要確認" in basis):
+            errors.append(f"{where}: 確定には basis に {sorted(strong)} のどれかが必要で、要確認は付けられない")
+        if ja in _strings(item, "allow"):
+            errors.append(f"{where}: allow に ja と同じ表記がある")
+
+    readings = {form: item.get("ja") for _, item in [*persons, *derived]
+                for form in [item.get("en"), *_strings(item, "aliases")]
+                if item.get("status") != "原綴のまま"}
+    for where, item in persons:
+        if isinstance(item.get("en"), str) and "–" in item["en"]:
+            errors.append(f"{where}: 連名は compounds に書く")
+    for where, item in compounds:
+        en = item.get("en")
+        if not isinstance(en, str) or item.get("status") == "原綴のまま":
+            continue
+        parts = split_name(en)
+        if len(parts) < 2:
+            errors.append(f"{where}: 連名は en ダッシュ（–）でつなぐ")
+        missing = [p for p in parts if p not in readings and re.search("[a-zà-ž]", p)]
+        if missing and not item.get("note"):
+            errors.append(f"{where}: 個人の項目がない、または原綴のまま: {', '.join(missing)}")
+        elif not missing and item.get("ja") != "・".join(readings.get(p, p) for p in parts) and not item.get("note"):
+            errors.append(f"{where}: 個人の表記を中黒でつないだ形と違う。理由を note に書く")
+    return {form: item for _, item in [*persons, *compounds, *derived]
+            for form in [item.get("en"), *_strings(item, "aliases")]}
+
+
+LATIN_NAME = re.compile(r"(?:van der |van den |van |von |de |Le |Van |[dD]['’])?[A-ZÀ-Þ][A-Za-zÀ-ž'’]+"
+                        r"(?:[–-](?:von |Van )?[A-ZÀ-Þ][A-Za-zÀ-ž'’]+)*")
+
+
+def check_latin_names(records, names, errors):
+    """用語・略語の日本語欄に、日本語表記のある人名が原綴で残っていないか。"""
+    for where, item in records:
+        for form in [item.get("ja"), *_strings(item, "allow")]:
+            for m in LATIN_NAME.finditer(form if isinstance(form, str) else ""):
+                name = names.get(m[0])
+                if name and name.get("status") != "原綴のまま":
+                    errors.append(f"{where}: 人名 {m[0]!r} が原綴。{name['ja']} と書く")
+
+
 def check_symbols(symbols, errors):
     seen = set()
     for where, item in symbols:
@@ -217,7 +282,7 @@ def check_directory(directory: Path):
                 check_record(item, type_name, schema, where, errors)
                 if not isinstance(item, dict):
                     continue
-                records[type_name].append((where, item))
+                records[NAME_SECTIONS.get(section, type_name)].append((where, item))
                 if isinstance(item_id, str):
                     if not pattern.match(item_id) or item_id.split(".")[0] != prefix:
                         errors.append(f"{where}: IDの形式または接頭辞が不正")
@@ -234,6 +299,8 @@ def check_directory(directory: Path):
     check_terms(records["term"], schema, errors)
     check_abbreviations(records["term"], records["abbreviation"], errors)
     check_symbols(records["symbol"], errors)
+    names = check_names(records["person"], records["compound"], records["derived"], schema, errors)
+    check_latin_names([*records["term"], *records["abbreviation"]], names, errors)
     return errors, {name: len(items) for name, items in records.items() if items}
 
 
