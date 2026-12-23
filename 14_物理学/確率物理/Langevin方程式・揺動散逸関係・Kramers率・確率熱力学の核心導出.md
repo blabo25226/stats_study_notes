@@ -8,7 +8,7 @@ tags:
   - 非平衡定常状態
 source: AI作成（Claude Fable 5.2）
 created: 2026-12-23
-updated: 2026-12-23
+updated: 2026-12-24
 ---
 
 # Langevin方程式・揺動散逸関係・Kramers率・確率熱力学の核心導出
@@ -28,12 +28,12 @@ updated: 2026-12-23
 
 **ラベル.** 【証明】は記載した仮定の下で各ステップを示したもの。【形式的導出】は物理的・発見的議論で、厳密化に必要な条件を付記する。【引用】は文献の定理で、証明は書かない。
 
-**記法と次元.** $M, L, T$ は質量・長さ・時間の次元（温度と紛れる箇所では時間の次元を $[\text{時間}]$ と書く）。
+**記法と次元.** $M, L, T$ は質量・長さ・時間の次元（生成作用素 $L$、§5.4 の係数行列 $L$ とは文脈で区別する。温度と紛れる箇所では時間の次元を $[\text{時間}]$ と書く）。
 
 | 量 | 記号 | 次元 |
 |---|---|---|
 | 摩擦係数 | $\gamma$ | $M T^{-1}$ |
-| 移動度 | $\mu = 1/\gamma$ | $M^{-1} T$ |
+| 移動度 | $1/\gamma$（専用の文字は置かない。$\mu$ は粘性率に使う） | $M^{-1} T$ |
 | 熱エネルギー | $k_B T = 1/\beta$ | $M L^2 T^{-2}$ |
 | 拡散係数 | $D = k_B T/\gamma$ | $L^2 T^{-1}$ |
 | Brown運動 | $W_t$ | $T^{1/2}$ |
@@ -173,7 +173,7 @@ $\tau_c\to0$ で §1.4 のMarkov極限に戻る。記憶核が指数関数の有
 1次元で書く。$(X, V)$ の生成作用素と、密度 $\rho(x, v, t)$ のFP方程式（Klein–Kramers方程式）は
 
 $$
-\mathcal{L}f = v\,\partial_x f - \frac{U'(x)}{m}\,\partial_v f - \frac{\gamma}{m}v\,\partial_v f + \frac{\gamma k_BT}{m^2}\,\partial_v^2 f
+L f = v\,\partial_x f - \frac{U'(x)}{m}\,\partial_v f - \frac{\gamma}{m}v\,\partial_v f + \frac{\gamma k_BT}{m^2}\,\partial_v^2 f
 $$
 
 $$
@@ -194,13 +194,13 @@ $$
 
 ### 2.3 準楕円性
 
-拡散行列は $\mathrm{diag}(0, \gamma k_BT/m^2)$ で退化しており、$\mathcal{L}$ は楕円型ではない。それでも遷移密度は滑らかである。ベクトル場 $A_0 = v\partial_x - \left(\tfrac{U'}{m} + \tfrac{\gamma}{m}v\right)\partial_v$（ドリフト）と $A_1 = \partial_v$（ノイズ方向）について
+拡散行列は $\mathrm{diag}(0, \gamma k_BT/m^2)$ で退化しており、$L$ は楕円型ではない。それでも遷移密度は滑らかである。ベクトル場 $A_0 = v\partial_x - \left(\tfrac{U'}{m} + \tfrac{\gamma}{m}v\right)\partial_v$（ドリフト）と $A_1 = \partial_v$（ノイズ方向）について
 
 $$
 [A_1, A_0] = \partial_x - \frac{\gamma}{m}\,\partial_v
 $$
 
-であり、$A_1$ と $[A_1, A_0]$ は各点で $\mathbb{R}^2$ を張る。したがってHörmanderの括弧条件が成り立ち、$U\in C^\infty$ なら $\partial_t - \mathcal{L}^*$ は準楕円型である【引用: Hörmanderの定理】。物理的には「ノイズは速度にしか入らないが、$\dot x = v$ を通じて位置にも伝わる」ことを表す。数値解法やパラメータ推定（PR9）では、この退化のために観測 $X$ の増分の尤度が通常のEuler近似では正しく書けない点に注意が要る。
+であり、$A_1$ と $[A_1, A_0]$ は各点で $\mathbb{R}^2$ を張る。したがってHörmanderの括弧条件が成り立ち、$U\in C^\infty$ なら $\partial_t - L^*$ は準楕円型である【引用: Hörmanderの定理】。物理的には「ノイズは速度にしか入らないが、$\dot x = v$ を通じて位置にも伝わる」ことを表す。数値解法やパラメータ推定（PR9）では、この退化のために観測 $X$ の増分の尤度が通常のEuler近似では正しく書けない点に注意が要る。
 
 ### 2.4 平衡でも確率流は0でない
 
@@ -218,7 +218,7 @@ $$
 
 が成り立つ。
 
-導出の骨子は、$V\,dt = dX$ を使って速度の式を $dX = -\frac{U'}{\gamma}dt + \sqrt{2D}\,dW - \frac{m}{\gamma}dV$ と書き直すことである。最後の項を積分すると $-(m/\gamma)(V_t - V_0)$ で、$V = O(\sqrt{k_BT/m})$ より $O(\sqrt m)$ である。収束は有限時間区間での確率収束であり、$V^m$ 自体は収束しない（$m\to0$ で白色ノイズ的になる）。成立の目安は時間スケールの分離 $\tau_v = m/\gamma \ll \tau_x$（$\tau_x$ はポテンシャル内の緩和時間、§9）である。
+導出の骨子は、$V\,dt = dX$ を使って速度の式を $dX = -\frac{U'}{\gamma}dt + \sqrt{2D}\,dW - \frac{m}{\gamma}dV$ と書き直すことである。最後の項を積分すると $-(m/\gamma)(V_t - V_0)$ で、$V = O(\sqrt{k_BT/m})$ より $O(\sqrt m)$ である。収束は有限時間区間での確率収束であり、$V^m$ 自体は収束しない（$m\to0$ でホワイトノイズ的になる）。成立の目安は時間スケールの分離 $\tau_v = m/\gamma \ll \tau_x$（$\tau_x$ はポテンシャル内の緩和時間、§9）である。
 
 ### 3.2 位置依存摩擦：付加ドリフトの出現
 
@@ -254,16 +254,16 @@ $$
 
 ### 3.3 多重スケール展開による確認
 
-【形式的導出】$m = \varepsilon^2$、$w = \varepsilon v$ とおくと $(X, w)$ の生成作用素は $\varepsilon^{-2}\mathcal{L}_0 + \varepsilon^{-1}\mathcal{L}_1$、
+【形式的導出】$m = \varepsilon^2$、$w = \varepsilon v$ とおくと $(X, w)$ の生成作用素は $\varepsilon^{-2}L_0 + \varepsilon^{-1}L_1$、
 
 $$
-\mathcal{L}_0 = \gamma(x)\left(-w\,\partial_w + k_BT\,\partial_w^2\right), \qquad \mathcal{L}_1 = w\,\partial_x - U'(x)\,\partial_w
+L_0 = \gamma(x)\left(-w\,\partial_w + k_BT\,\partial_w^2\right), \qquad L_1 = w\,\partial_x - U'(x)\,\partial_w
 $$
 
-となる。後退方程式の解を $u = u_0 + \varepsilon u_1 + \varepsilon^2u_2 + \cdots$ と展開する。$\varepsilon^{-2}$ の次数から $u_0 = u_0(x,t)$。$\varepsilon^{-1}$ の次数 $\mathcal{L}_0u_1 = -w\,\partial_xu_0$ は、$\mathcal{L}_0w = -\gamma w$ より $u_1 = (w/\gamma)\,\partial_xu_0$ で解ける。$\varepsilon^0$ の次数の可解条件は、$\mathcal{L}_0$ の不変測度 $N(0, k_BT)$（$w$ について）で平均を取ることで、$\langle w^2\rangle = k_BT$ より
+となる。後退方程式の解を $u = u_0 + \varepsilon u_1 + \varepsilon^2u_2 + \cdots$ と展開する。$\varepsilon^{-2}$ の次数から $u_0 = u_0(x,t)$。$\varepsilon^{-1}$ の次数 $L_0u_1 = -w\,\partial_xu_0$ は、$L_0w = -\gamma w$ より $u_1 = (w/\gamma)\,\partial_xu_0$ で解ける。$\varepsilon^0$ の次数の可解条件は、$L_0$ の不変測度 $N(0, k_BT)$（$w$ について）で平均を取ることで、$\langle w^2\rangle = k_BT$ より
 
 $$
-\partial_tu_0 = \langle\mathcal{L}_1u_1\rangle = k_BT\,\partial_x\!\left(\frac{1}{\gamma}\,\partial_xu_0\right) - \frac{U'}{\gamma}\,\partial_xu_0 = \left[-\frac{U'}{\gamma} - \frac{k_BT\,\gamma'}{\gamma^2}\right]\partial_xu_0 + \frac{k_BT}{\gamma}\,\partial_x^2u_0
+\partial_tu_0 = \langle L_1u_1\rangle = k_BT\,\partial_x\!\left(\frac{1}{\gamma}\,\partial_xu_0\right) - \frac{U'}{\gamma}\,\partial_xu_0 = \left[-\frac{U'}{\gamma} - \frac{k_BT\,\gamma'}{\gamma^2}\right]\partial_xu_0 + \frac{k_BT}{\gamma}\,\partial_x^2u_0
 $$
 
 となる。これは定理4のSDEの生成作用素である（SymPyで係数を確認）。**有効生成作用素が発散形 $k_BT\,\partial_x(\gamma^{-1}\partial_x\,\cdot\,)$ で出てくる**ことが要点で、$\gamma^{-1}$ が2つの微分の間に挟まる。
@@ -319,7 +319,7 @@ $$
 
 ### 4.1 α規約と定常分布
 
-**定義.** $\alpha\in[0,1]$ に対し、$\int g(X)\circ_\alpha dW := \lim\sum_i g\big((1-\alpha)X_{t_i} + \alpha X_{t_{i+1}}\big)(W_{t_{i+1}} - W_{t_i})$（確率収束）とする。$\alpha = 0$ がItô、$\alpha = 1/2$ がStratonovich、$\alpha = 1$ が反Itô（Hänggi–Klimontovich、等温規約）である。
+**定義.** $\alpha\in[0,1]$ に対し、$\int g(X)\circ_\alpha dW := \lim\sum_i g\big((1-\alpha)X_{t_i} + \alpha X_{t_{i+1}}\big)(W_{t_{i+1}} - W_{t_i})$（確率収束）とする。$\alpha = 0$ がItô、$\alpha = 1/2$ がStratonovich、$\alpha = 1$ が反Itô型（Hänggi–Klimontovich。等温規約とも呼ばれる）である。
 
 **命題【証明の骨子】.** $g\in C^2$ のとき、$dX = f\,dt + g\circ_\alpha dW$ はItô型SDE $dX = (f + \alpha gg')\,dt + g\,dW$ と同値である。
 
@@ -345,7 +345,7 @@ $$
 
 | 物理的状況 | 取る極限 | 得られる規約 | 根拠 |
 |---|---|---|---|
-| 外部ノイズ: 有限の相関時間をもつ滑らかな揺らぎがパラメータを揺らす | 相関時間 $\tau_c\to0$ | Stratonovich | Wong–Zakaiの定理 |
+| 外部ノイズ: 有限の相関時間をもつ滑らかなゆらぎがパラメータを揺らす | 相関時間 $\tau_c\to0$ | Stratonovich | Wong–Zakaiの定理 |
 | 熱浴中の粒子で摩擦が位置に依存 | 慣性 $m\to0$ | 反Itô | §3.2〜3.5 |
 | 摩擦は一定でノイズ振幅（温度）が位置に依存 | 慣性 $m\to0$ | Itô | §3.6 |
 | 有色ノイズと慣性が両方ある | $\tau_c\to0$ と $m/\gamma\to0$ を同時に | 2つの時間の比で決まり、ItôとStratonovichの間を動く | Kupferman–Pavliotis–Stuart 2004 |
@@ -353,13 +353,13 @@ $$
 
 **Wong–Zakaiの定理【引用】.** 1次元で $f$ がLipschitz、$g\in C^2$ で $g, g'$ が有界とする。$W$ の折れ線近似 $W^n$ で駆動した常微分方程式 $\dot X^n = f(X^n) + g(X^n)\dot W^n$ の解は、Stratonovich型SDE $dX = f\,dt + g\circ dW$ の解に収束する。通常の微積分の連鎖律が近似の各段階で成り立ち、それが極限でも保たれるためである。多次元でノイズのベクトル場が可換でないときは、近似の取り方によって極限に付加ドリフト（Lévy面積に由来）が現れることがあり、「滑らかなノイズの極限は必ずStratonovich」とは言えない。
 
-**個体数過程がItô型になる理由【形式的導出】.** 反応 $r$ の状態変化ベクトルを $\nu_r$、反応率を $a_r(n)$ とすると、跳躍過程の生成作用素は $(\mathcal{A}f)(n) = \sum_ra_r(n)\,[f(n+\nu_r) - f(n)]$ である。$f$ を2次までTaylor展開すると
+**個体数過程がItô型になる理由【形式的導出】.** 反応 $r$ の状態変化ベクトルを $\nu_r$、反応率を $a_r(n)$ とすると、ジャンプ過程の生成作用素は $(L f)(n) = \sum_ra_r(n)\,[f(n+\nu_r) - f(n)]$ である。$f$ を2次までTaylor展開すると
 
 $$
-(\mathcal{A}f)(n)\approx\sum_ra_r(n)\,\nu_r\cdot\nabla f + \frac12\sum_ra_r(n)\,\nu_r^{\top}(\nabla\nabla f)\,\nu_r
+(L f)(n)\approx\sum_ra_r(n)\,\nu_r\cdot\nabla f + \frac12\sum_ra_r(n)\,\nu_r^{\top}(\nabla\nabla f)\,\nu_r
 $$
 
-で、これはItô型SDE $dX = \sum_r\nu_ra_r(X)\,dt + \sum_r\nu_r\sqrt{a_r(X)}\,dW_r$（化学Langevin方程式、Gillespie 2000）の生成作用素そのものである。反応率は跳躍**前**の状態で決まる（非先見的）ので、ドリフトは $\sum_r\nu_ra_r$ のままで補正を受けない。有限時間区間での道ごとの近似精度はKurtzの強近似定理による【引用: Kurtz 1978】。
+で、これはItô型SDE $dX = \sum_r\nu_ra_r(X)\,dt + \sum_r\nu_r\sqrt{a_r(X)}\,dW_r$（化学Langevin方程式、Gillespie 2000）の生成作用素そのものである。反応率はジャンプ**前**の状態で決まる（非先見的）ので、ドリフトは $\sum_r\nu_ra_r$ のままで補正を受けない。有限時間区間での道ごとの近似精度はKurtzの強近似定理による【引用: Kurtz 1978】。
 
 > [!warning] 拡散近似の適用限界
 > 拡散近似は典型的なゆらぎ（中心極限定理の範囲）を正しく与えるが、稀な遷移の頻度（大偏差の範囲）は一般に正しく与えない。化学Langevin方程式の準ポテンシャルは元のマスター方程式の準ポテンシャルと異なり、絶滅時間や状態間遷移率の指数に誤差が出る【引用: Doering–Sargsyan–Sander 2005】。細胞運命の遷移率を議論するときは、どちらの記述で計算したかを明記する。また分子数が小さい領域（境界 $n = 0$ の近く）では近似自体が成り立たない。
@@ -386,9 +386,9 @@ $$
 \sigma^2 > \sigma_c^2 = \frac{2}{1-\alpha}
 $$
 
-のときである。このとき $x = \tfrac12$ は極小に変わり、分布は双峰になる。閾値は Itô で $\sigma_c^2 = 2$、Stratonovich で $\sigma_c^2 = 4$、反Itô では転移が起きない。
+のときである。このとき $x = \tfrac12$ は極小に変わり、分布は二峰になる。閾値は Itô で $\sigma_c^2 = 2$、Stratonovich で $\sigma_c^2 = 4$、反Itô では転移が起きない。
 
-この例の教訓は2つある。第一に、**定常分布の双峰性は決定論的な双安定性の証拠にならない**。第二に、双峰になるかどうか自体がノイズの解釈に依存するので、発現量分布から制御ネットワークの構造を推定するときは、ノイズの由来（内因性の離散性か、外因性のパラメータ揺らぎか）を先に定めなければならない。
+この例の教訓は2つある。第一に、**定常分布の二峰性は決定論的な双安定性の証拠にならない**。第二に、二峰になるかどうか自体がノイズの解釈に依存するので、発現量分布から制御ネットワークの構造を推定するときは、ノイズの由来（内因性の離散性か、外因性のパラメータゆらぎか）を先に定めなければならない。
 
 ## 5. 第1種揺動散逸定理と線形応答
 
@@ -396,7 +396,7 @@ $$
 
 ### 5.1 応答関数と相関関数
 
-**設定.** 平衡分布 $p_0\propto e^{-\beta U}$ をもつ過減衰系（摩擦は位置に依存してよい）の前進作用素を $\mathcal{L}_0^*q = \nabla\cdot[D(\beta\nabla U\,q + \nabla q)]$ とする。ポテンシャルを $U\to U - h(t)A(x)$ と摂動すると、作用素は $\mathcal{L}_0^* + h(t)\mathcal{L}_1^*$、$\mathcal{L}_1^*q = -\nabla\cdot[\beta D\,\nabla A\,q]$ になる。応答関数 $R_{BA}$ を $\langle B\rangle_t - \langle B\rangle_0 = \int_{-\infty}^tR_{BA}(t-s)h(s)\,ds + o(h)$ で定め、平衡相関関数を $C_{BA}(t) = \langle B(X_t)A(X_0)\rangle_0$ とする。
+**設定.** 平衡分布 $p_0\propto e^{-\beta U}$ をもつ過減衰系（摩擦は位置に依存してよい）の前進作用素を $L_0^*q = \nabla\cdot[D(\beta\nabla U\,q + \nabla q)]$ とする。ポテンシャルを $U\to U - h(t)A(x)$ と摂動すると、作用素は $L_0^* + h(t)L_1^*$、$L_1^*q = -\nabla\cdot[\beta D\,\nabla A\,q]$ になる。応答関数 $R_{BA}$ を $\langle B\rangle_t - \langle B\rangle_0 = \int_{-\infty}^tR_{BA}(t-s)h(s)\,ds + o(h)$ で定め、平衡相関関数を $C_{BA}(t) = \langle B(X_t)A(X_0)\rangle_0$ とする。
 
 **定理5（第1種揺動散逸定理）【証明。半群の微分可能性と $A, B\in L^2(p_0)$ を仮定】.** $t > 0$ で
 
@@ -404,36 +404,36 @@ $$
 R_{BA}(t) = -\beta\,\frac{d}{dt}C_{BA}(t)
 $$
 
-*証明.* 1次摂動で $\delta p(t) = \int_{-\infty}^te^{(t-s)\mathcal{L}_0^*}\mathcal{L}_1^*p_0\,h(s)\,ds$ だから $R_{BA}(t) = \int B\,e^{t\mathcal{L}_0^*}\mathcal{L}_1^*p_0\,dx$ である。鍵は恒等式
+*証明.* 1次摂動で $\delta p(t) = \int_{-\infty}^te^{(t-s)L_0^*}L_1^*p_0\,h(s)\,ds$ だから $R_{BA}(t) = \int B\,e^{tL_0^*}L_1^*p_0\,dx$ である。鍵は恒等式
 
 $$
-\mathcal{L}_1^*p_0 = -\beta\,\mathcal{L}_0^*(Ap_0)
+L_1^*p_0 = -\beta\,L_0^*(Ap_0)
 $$
 
-である。実際、$\beta\nabla U\,p_0 + \nabla p_0 = 0$ を使うと $\mathcal{L}_0^*(Ap_0) = \nabla\cdot[D(A(\beta\nabla Up_0 + \nabla p_0) + p_0\nabla A)] = \nabla\cdot[Dp_0\nabla A]$ で、右辺は $-\mathcal{L}_1^*p_0/\beta$ に等しい。よって
+である。実際、$\beta\nabla U\,p_0 + \nabla p_0 = 0$ を使うと $L_0^*(Ap_0) = \nabla\cdot[D(A(\beta\nabla Up_0 + \nabla p_0) + p_0\nabla A)] = \nabla\cdot[Dp_0\nabla A]$ で、右辺は $-L_1^*p_0/\beta$ に等しい。よって
 
 $$
-R_{BA}(t) = -\beta\int B\,e^{t\mathcal{L}_0^*}\mathcal{L}_0^*(Ap_0)\,dx = -\beta\,\frac{d}{dt}\int B\,e^{t\mathcal{L}_0^*}(Ap_0)\,dx = -\beta\,\frac{d}{dt}C_{BA}(t)
+R_{BA}(t) = -\beta\int B\,e^{tL_0^*}L_0^*(Ap_0)\,dx = -\beta\,\frac{d}{dt}\int B\,e^{tL_0^*}(Ap_0)\,dx = -\beta\,\frac{d}{dt}C_{BA}(t)
 $$
 
 となる。最後の等号は $C_{BA}(t) = \iint B(y)\,p_t(y\mid x)\,A(x)p_0(x)\,dx\,dy$ による。$\blacksquare$
 
-証明で使ったのは「$p_0$ が確率流0の平衡分布である」ことだけである。低減衰系でも同じ恒等式が成り立つ（$\mathcal{L}_1^*\rho = -\partial_v[(A'/m)\rho]$ とすると $\mathcal{L}_1^*\rho_{\mathrm{eq}} = \beta vA'\rho_{\mathrm{eq}} = -\beta\mathcal{L}_0^*(A\rho_{\mathrm{eq}})$）。
+証明で使ったのは「$p_0$ が確率流0の平衡分布である」ことだけである。低減衰系でも同じ恒等式が成り立つ（$L_1^*\rho = -\partial_v[(A'/m)\rho]$ とすると $L_1^*\rho_{\mathrm{eq}} = \beta vA'\rho_{\mathrm{eq}} = -\beta L_0^*(A\rho_{\mathrm{eq}})$）。
 
-**適用限界.** 非平衡定常状態では恒等式が崩れ、応答は $R_{BA}(t) = \langle B(X_t)\,\Phi(X_0)\rangle_{\mathrm{ss}}$、$\Phi = \mathcal{L}_1^*p_{\mathrm{ss}}/p_{\mathrm{ss}}$ という一般化された形になる（Agarwal 1972。総説は Marconi et al. 2008）。$\Phi$ は一般に $A$ の時間微分では書けない。したがって「応答と相関の比から温度を読む」操作は平衡でのみ意味をもち、その破れは非平衡性の指標として使われる。
+**適用限界.** 非平衡定常状態では恒等式が崩れ、応答は $R_{BA}(t) = \langle B(X_t)\,\Phi(X_0)\rangle_{\mathrm{ss}}$、$\Phi = L_1^*p_{\mathrm{ss}}/p_{\mathrm{ss}}$ という一般化された形になる（Agarwal 1972。総説は Marconi et al. 2008）。$\Phi$ は一般に $A$ の時間微分では書けない。したがって「応答と相関の比から温度を読む」操作は平衡でのみ意味をもち、その破れは非平衡性の指標として使われる。
 
 ### 5.2 Einsteinの関係式とGreen–Kubo公式
 
-**Einsteinの議論【証明】.** 過減衰系で、移動度 $\mu$ と拡散係数 $D$ を独立なパラメータとして確率流を $J = -\mu U'p - D\,\partial_xp$ と書く。平衡で $p\propto e^{-\beta U}$ かつ $J = 0$ であることを要求すると $-\mu U' + \beta DU' = 0$、すなわち
+**Einsteinの議論【証明】.** 過減衰系で、移動度 $1/\gamma$ と拡散係数 $D$ を独立なパラメータとして確率流を $J = -\gamma^{-1}U'p - D\,\partial_xp$ と書く。平衡で $p\propto e^{-\beta U}$ かつ $J = 0$ であることを要求すると $-\gamma^{-1}U' + \beta DU' = 0$、すなわち
 
 $$
-D = \mu k_BT = \frac{k_BT}{\gamma}
+D = \frac{1}{\gamma}\,k_BT = \frac{k_BT}{\gamma}
 $$
 
 **線形応答からの導出【形式的導出】.** （$U = 0$ では位置は定常過程でなく $A = x$ は $L^2(p_0)$ に入らないので、定理5をそのまま適用するのは形式的である。閉じ込めポテンシャルを入れて最後に取り除くか、速度過程だけで直接計算すれば厳密になる。直接計算では $m\,dV = -\gamma V\,dt + h\,dt + \sqrt{2\gamma k_BT}\,dW$ から $\langle v\rangle = h/\gamma$ で、下の結論と一致する。）低減衰系で $A = x$（一様な力 $h$）、$B = v$ とする。定常性より $\frac{d}{dt}\langle v(t)x(0)\rangle = -\langle v(t)v(0)\rangle$ なので、定理5から $R_{vx}(t) = \beta\langle v(t)v(0)\rangle$。一定の力に対する定常速度は $\langle v\rangle = h\int_0^\infty R_{vx}\,dt$ だから
 
 $$
-\mu = \beta\int_0^\infty\langle v(t)v(0)\rangle\,dt = \beta D, \qquad D = \int_0^\infty\langle v(t)v(0)\rangle\,dt \quad\text{（Green–Kubo公式）}
+\frac1\gamma = \frac{\langle v\rangle}{h} = \beta\int_0^\infty\langle v(t)v(0)\rangle\,dt = \beta D, \qquad D = \int_0^\infty\langle v(t)v(0)\rangle\,dt \quad\text{（Green–Kubo公式）}
 $$
 
 である。後者は $\langle(X_t - X_0)^2\rangle = 2\int_0^t(t-s)\langle v(s)v(0)\rangle\,ds\sim2Dt$ から従う。$U = 0$ のLangevin方程式では $\langle v(t)v(0)\rangle = (k_BT/m)e^{-\gamma t/m}$ で、積分は $k_BT/\gamma$ となり整合する。輸送係数を平衡ゆらぎの時間相関の積分で表すこの形が、粘性率や伝導率に対するGreen–Kubo公式の原型である。
@@ -466,15 +466,15 @@ $$
 
 1次元過減衰系 $\gamma\,dX = -U'(X)\,dt + \sqrt{2\gamma k_BT}\,dW$ を区間 $(a, b)$ で考える。左端 $a$ は反射壁（または $a = -\infty$ で $U\to\infty$）、右端 $b$ は吸収壁とし、$\tau(x) = E_x[\inf\{t: X_t = b\}]$ とおく。
 
-**命題【証明】.** $\tau$ は境界値問題 $\mathcal{L}\tau = -1$、$\tau'(a) = 0$、$\tau(b) = 0$ の解であり【引用: Dynkinの公式、PR5】、
+**命題【証明】.** $\tau$ は境界値問題 $L\tau = -1$、$\tau'(a) = 0$、$\tau(b) = 0$ の解であり【引用: Dynkinの公式、PR5】、
 
 $$
 \tau(x) = \frac{1}{D}\int_x^bdy\,e^{\beta U(y)}\int_a^ydz\,e^{-\beta U(z)}
 $$
 
-*証明.* $\mathcal{L}f = Df'' - (U'/\gamma)f' = D\,e^{\beta U}\left(e^{-\beta U}f'\right)'$ である（$D\beta = 1/\gamma$）。上の式から $e^{-\beta U}\tau' = -\frac1D\int_a^xe^{-\beta U}dz$、これを微分して $D\,e^{\beta U}$ を掛けると $-1$。境界条件は式の形から明らか。$\blacksquare$
+*証明.* $L f = Df'' - (U'/\gamma)f' = D\,e^{\beta U}\left(e^{-\beta U}f'\right)'$ である（$D\beta = 1/\gamma$）。上の式から $e^{-\beta U}\tau' = -\frac1D\int_a^xe^{-\beta U}dz$、これを微分して $D\,e^{\beta U}$ を掛けると $-1$。境界条件は式の形から明らか。$\blacksquare$
 
-次元は $D^{-1}\cdot L\cdot L = T$ で正しい。拡散係数が位置に依存する平衡系（§3.4）では $\mathcal{L}f = e^{\beta U}(D\,e^{-\beta U}f')'$ なので、同じ計算で $\tau(x) = \int_x^bdy\,\frac{e^{\beta U(y)}}{D(y)}\int_a^ydz\,e^{-\beta U(z)}$ となる。
+次元は $D^{-1}\cdot L\cdot L = T$ で正しい。拡散係数が位置に依存する平衡系（§3.4）では $L f = e^{\beta U}(D\,e^{-\beta U}f')'$ なので、同じ計算で $\tau(x) = \int_x^bdy\,\frac{e^{\beta U(y)}}{D(y)}\int_a^ydz\,e^{-\beta U(z)}$ となる。
 
 ### 6.2 Laplace法によるKramers公式
 
@@ -494,13 +494,13 @@ $$
 \frac{\tau}{\tau_{\mathrm{Kramers}}} = 1 + k_BT\left[\frac{5\,U'''(x_{\min})^2}{24\,U''(x_{\min})^3} - \frac{U''''(x_{\min})}{8\,U''(x_{\min})^2} + \frac{5\,U'''(x_{\max})^2}{24\,\vert U''(x_{\max})\vert^3} + \frac{U''''(x_{\max})}{8\,U''(x_{\max})^2}\right] + O\!\left((k_BT)^2\right)
 $$
 
-である【形式的導出。§6.6 のポテンシャルで数値確認】。相対誤差は $O(1/(\beta\Delta U))$ で、障壁が $5k_BT$ 程度では1割ほどずれる。
+である【形式的導出。§6.5 のポテンシャルで数値確認】。相対誤差は $O(1/(\beta\Delta U))$ で、障壁が $5k_BT$ 程度では1割ほどずれる。
 
 **誤りやすい点.**
 
 1. 吸収壁を障壁の頂上 $b = x_{\max}$ に置くと $\tau$ は約半分になる。頂上に達した粒子は確率 $1/2$ で元の井戸に戻るためである。遷移率は「頂上を十分越えた点までの平均初到達時刻」の逆数で定義する。
 2. 前因子の $\gamma$ は障壁頂上での値である。§6.1 の $D(y)$ つきの式にLaplace法を使うと $k = \frac{\sqrt{U''(x_{\min})\vert U''(x_{\max})\vert}}{2\pi\gamma(x_{\max})}e^{-\beta\Delta U}$ となり、井戸の底の摩擦は効かない。
-3. $1/\tau$ を「率」と呼べるのは、脱出時刻が近似的に指数分布に従う（無記憶）からである。$\beta\Delta U\to\infty$ で $\tau/E[\tau]$ が平均1の指数分布に法則収束する【引用: Day 1983】。
+3. $1/\tau$ を「率」と呼べるのは、脱出時刻が近似的に指数分布に従う（無記憶）からである。$\beta\Delta U\to\infty$ で $\tau/E[\tau]$ が平均1の指数分布に分布収束する【引用: Day 1983】。
 4. 対称な二重井戸では、FP作用素の最小の非零固有値は $\lambda_1\simeq2k$（両方向の率の和）で、$k$ そのものではない。
 
 ### 6.3 低減衰の場合：摩擦依存性とturnover
@@ -514,7 +514,7 @@ $\omega_0 = \sqrt{U''(x_{\min})/m}$、$\omega_b = \sqrt{\vert U''(x_{\max})\vert
 | 遷移状態理論（上限） | 摩擦によらない | $\dfrac{\omega_0}{2\pi}\,e^{-\beta\Delta U}$ |
 | 弱摩擦（エネルギー拡散律速） | $(\gamma/m)\,\beta I(E_b)\ll1$ | $\dfrac{\gamma}{m}\,\beta I(E_b)\,\dfrac{\omega_0}{2\pi}\,e^{-\beta\Delta U}$ |
 
-ここで $\lambda_+ = \sqrt{\gamma^2/(4m^2) + \omega_b^2} - \gamma/(2m)$ は、障壁頂上で線形化した運動方程式 $\ddot y + (\gamma/m)\dot y - \omega_b^2y = 0$ の正の固有値である【引用: Kramers 1940; Hänggi–Talkner–Borkovec 1990】。$\gamma/m\to\infty$ で $\lambda_+\to m\omega_b^2/\gamma$ となり、第1行 $= \sqrt{U''(x_{\min})\vert U''(x_{\max})\vert}/(2\pi\gamma)\,e^{-\beta\Delta U}$ は定理6に一致する。$\gamma\to0$ で $\lambda_+/\omega_b\to1$ となり遷移状態理論の値に近づくが、この極限は正しくない。弱摩擦では、粒子が障壁を越えるエネルギーを熱浴から受け取る過程が律速になり、率は $\gamma$ に比例して0に向かう。したがって率は $\gamma$ の関数として中間で最大をもつ（Kramers turnover）。弱摩擦の公式は有限障壁の補正が大きく、§6.5 のポテンシャルで $\beta\Delta U = 5$ のとき、エネルギー拡散の平均到達時間を積分で求めた値は公式の約 $1.44$ 倍になる。2つの領域をつなぐ公式は Mel'nikov–Meshkov（1986）と Pollak–Grabert–Hänggi（1989）による【引用】。$\lambda_+/\omega_b\le1$ は透過係数で、頂上を一度越えた軌道が引き返す効果（再交差）を表す。次元の確認: $(\gamma/m)\beta I$ は $T^{-1}\cdot(ML^2T^{-2})^{-1}\cdot ML^2T^{-1}$ で無次元。
+ここで $\lambda_+ = \sqrt{\gamma^2/(4m^2) + \omega_b^2} - \gamma/(2m)$ は、障壁頂上で線形化した運動方程式 $\ddot y + (\gamma/m)\dot y - \omega_b^2y = 0$ の正の固有値である【引用: Kramers 1940; Hänggi–Talkner–Borkovec 1990】。$\gamma/m\to\infty$ で $\lambda_+\to m\omega_b^2/\gamma$ となり、第1行 $= \sqrt{U''(x_{\min})\vert U''(x_{\max})\vert}/(2\pi\gamma)\,e^{-\beta\Delta U}$ は定理6に一致する。$\gamma\to0$ で $\lambda_+/\omega_b\to1$ となり遷移状態理論の値に近づくが、この極限は正しくない。弱摩擦では、粒子が障壁を越えるエネルギーを熱浴から受け取る過程が律速になり、率は $\gamma$ に比例して0に向かう。したがって率は $\gamma$ の関数として中間で最大をもつ（Kramers turnover）。弱摩擦の公式は有限障壁の補正が大きく、§6.5 のポテンシャルで $\beta\Delta U = 5$ のとき、エネルギー拡散の平均初到達時刻を積分で求めた値は公式の約 $1.44$ 倍になる。2つの領域をつなぐ公式は Mel'nikov–Meshkov（1986）と Pollak–Grabert–Hänggi（1989）による【引用】。$\lambda_+/\omega_b\le1$ は透過係数で、頂上を一度越えた軌道が引き返す効果（再交差）を表す。次元の確認: $(\gamma/m)\beta I$ は $T^{-1}\cdot(ML^2T^{-2})^{-1}\cdot ML^2T^{-1}$ で無次元。
 
 ### 6.4 多次元：Eyring–Kramers公式とLangerの公式
 
@@ -540,7 +540,7 @@ $U(x) = x^4/4 - x^2/2$（$x_{\min} = -1$、$x_{\max} = 0$、$\Delta U = 1/4$、$
 | 10 | 1.043 | 1.038 | 0.522 |
 | 20 | 1.020 | 1.019 | 0.510 |
 
-比は1に、頂上に壁を置いた場合は $1/2$ に近づく。$k_BT = 0.1$ でEuler–丸山法（刻み $2\times10^{-3}$、4000本）で直接測った平均初到達時刻は $66.9\pm1.0$ で、二重積分の値 $66.27$ と合う（標準偏差／平均は $0.96$ で、指数分布の値1に近い）。低減衰系（$m = 1$、$k_BT = 0.05$、1000本）では、$\gamma = 1$ でシミュレーション $1081\pm32$ に対し Kramersの中〜強摩擦公式の逆数は $1067$、遷移状態理論は $659$ で、後者は明確に合わない。$\gamma = 5$ ではシミュレーション $3669\pm121$、Kramers公式 $3424$、過減衰公式 $3297$ である。この系では $I(E_b) = 4/3$ で $(\gamma/m)\beta I(E_b)\approx27$（$\gamma = 1$）なので、弱摩擦領域には入っていない。摩擦をさらに下げた模擬（第三者検証、BAOAB法）では、平均時間は $\gamma = 1,\ 0.1,\ 0.02,\ 0.005$ で $1169\pm19$、$1067\pm16$、$2830\pm36$、$8752\pm157$ となり、中間の摩擦で最小になる（turnover）。$\gamma = 0.005$ での弱摩擦公式の値は $4945$ で、模擬より大幅に小さい。有限障壁の補正に加えて、$(\gamma/m)\beta I(E_b)\approx0.13$ がまだ十分小さくないためと考えられる。
+比は1に、頂上に壁を置いた場合は $1/2$ に近づく。$k_BT = 0.1$ でEuler–Maruyama法（刻み $2\times10^{-3}$、4000本）で直接測った平均初到達時刻は $66.9\pm1.0$ で、二重積分の値 $66.27$ と合う（標準偏差／平均は $0.96$ で、指数分布の値1に近い）。低減衰系（$m = 1$、$k_BT = 0.05$、1000本）では、$\gamma = 1$ でシミュレーション $1081\pm32$ に対し Kramersの中〜強摩擦公式の逆数は $1067$、遷移状態理論は $659$ で、後者は明確に合わない。$\gamma = 5$ ではシミュレーション $3669\pm121$、Kramers公式 $3424$、過減衰公式 $3297$ である。この系では $I(E_b) = 4/3$ で $(\gamma/m)\beta I(E_b)\approx27$（$\gamma = 1$）なので、弱摩擦領域には入っていない。摩擦をさらに下げた模擬（第三者検証、BAOAB法）では、平均時間は $\gamma = 1,\ 0.1,\ 0.02,\ 0.005$ で $1169\pm19$、$1067\pm16$、$2830\pm36$、$8752\pm157$ となり、中間の摩擦で最小になる（turnover）。$\gamma = 0.005$ での弱摩擦公式の値は $4945$ で、模擬より大幅に小さい。有限障壁の補正に加えて、$(\gamma/m)\beta I(E_b)\approx0.13$ がまだ十分小さくないためと考えられる。
 
 ## 7. 非勾配系：定常確率流とドリフトの分解
 
@@ -559,7 +559,7 @@ $$
 $D$ が定数なら $b = -D\nabla\phi + J_{\mathrm{ss}}/p_{\mathrm{ss}}$ である。また生成作用素は
 
 $$
-\mathcal{L}f = \underbrace{e^{\phi}\,\nabla\cdot\!\left(e^{-\phi}D\nabla f\right)}_{L^2(p_{\mathrm{ss}})\text{で対称}} + \underbrace{v_{\mathrm{ss}}\cdot\nabla f}_{L^2(p_{\mathrm{ss}})\text{で反対称}}
+L f = \underbrace{e^{\phi}\,\nabla\cdot\!\left(e^{-\phi}D\nabla f\right)}_{L^2(p_{\mathrm{ss}})\text{で対称}} + \underbrace{v_{\mathrm{ss}}\cdot\nabla f}_{L^2(p_{\mathrm{ss}})\text{で反対称}}
 $$
 
 と分解される。
@@ -584,7 +584,7 @@ $$
 b(x, y) = \big(-Dx - cx(1 - y^2),\ -Dy + cy(1 - x^2)\big)
 $$
 
-とする。$p = (2\pi)^{-1}e^{-(x^2 + y^2)/2}$ は定常FP方程式を満たす（$\phi = (x^2 + y^2)/2$、$v_{\mathrm{ss}} = c\,(-x(1 - y^2),\ y(1 - x^2))$ で、$p\,v_{\mathrm{ss}}$ は流れ関数 $cxy\,e^{-(x^2 + y^2)/2}$ から作った発散0の場）。一方、原点での $b$ のJacobi行列の固有値は $-(D + c)$ と $c - D > 0$ で、**原点は決定論的力学の鞍点**である。つまり定常分布の最大点が決定論的力学の不安定な平衡点になっている。$\nabla\phi\cdot b = -D(x^2 + y^2) + c(y^2 - x^2)$ は $y$ 軸上で正である。爆発しないことは $\mathcal{L}(x^2 + y^2) = -2(D + c)x^2 + 2(c - D)y^2 + 4D\le2(c - D)(x^2 + y^2) + 4D$ とKhasminskiiの判定条件から従う。無限小不変な確率測度が実際に不変測度になることは一般論の引用が必要（要確認）なので、$D = 1$、$c = 2$ のシミュレーションで定常分布が標準正規分布になることを確かめた（§11）。
+とする。$p = (2\pi)^{-1}e^{-(x^2 + y^2)/2}$ は定常FP方程式を満たす（$\phi = (x^2 + y^2)/2$、$v_{\mathrm{ss}} = c\,(-x(1 - y^2),\ y(1 - x^2))$ で、$p\,v_{\mathrm{ss}}$ は流れ関数 $cxy\,e^{-(x^2 + y^2)/2}$ から作った発散0の場）。一方、原点での $b$ のJacobi行列の固有値は $-(D + c)$ と $c - D > 0$ で、**原点は決定論的力学の鞍点**である。つまり定常分布の最大点が決定論的力学の不安定な平衡点になっている。$\nabla\phi\cdot b = -D(x^2 + y^2) + c(y^2 - x^2)$ は $y$ 軸上で正である。爆発しないことは $L(x^2 + y^2) = -2(D + c)x^2 + 2(c - D)y^2 + 4D\le2(c - D)(x^2 + y^2) + 4D$ とKhasminskiiの判定条件から従う。無限小不変な確率測度が実際に不変測度になることは一般論の引用が必要（要確認）なので、$D = 1$、$c = 2$ のシミュレーションで定常分布が標準正規分布になることを確かめた（§11）。
 
 **反例2（乗法的ノイズ、1次元）.** §4.3 の例2で $\sigma^2 > \sigma_c^2$ のとき、$\phi$ は決定論的力学の安定平衡点 $x = \tfrac12$ で極大になる。
 
@@ -620,9 +620,9 @@ $\sigma_{\mathrm{hk}}$ は定常状態を維持するための散逸（housekeep
 
 ### 7.5 準ポテンシャル（概略）
 
-ノイズを $a = 2\varepsilon D_0$ と書き $\varepsilon\to0$ とすると、適当な条件のもとで $-\varepsilon\log p_{\mathrm{ss}}\to V$ となる。$V$ はHamilton–Jacobi方程式 $b\cdot\nabla V + \nabla V\cdot D_0\nabla V = 0$ を満たし、$b = -D_0\nabla V + \ell$、$\ell\cdot\nabla V = 0$ と**直交**分解される。このとき $\frac{d}{dt}V(x(t)) = -\nabla V\cdot D_0\nabla V\le0$ で、$V$ は決定論的力学のLyapunov関数になる。またFreidlin–Wentzellの作用 $\frac14\int(\dot x - b)^{\top}D_0^{-1}(\dot x - b)\,dt$ の下限として定義されるので、座標変換で不変なスカラーである。有限ノイズの $\phi$ にない2つの性質（Lyapunov性と座標不変性）を $V$ はもつ。ただし $V$ は一般に微分不可能な点をもち、多重安定系では大域的な $V$ の構成に吸引域ごとの貼り合わせが要る。詳細と最小作用経路は別ノート「大偏差原理・Freidlin–Wentzell理論」に委ねる。
+ノイズを $a = \varepsilon a_0$（小ノイズの規約 $dX = b\,dt + \sqrt{\varepsilon}\,\sigma_0\,dW$、$a_0 = \sigma_0\sigma_0^{\top}$）と書き $\varepsilon\to0$ とすると、適当な条件のもとで $-\varepsilon\log p_{\mathrm{ss}}\to V$ となる。$V$ はHamilton–Jacobi方程式 $b\cdot\nabla V + \frac12\nabla V\cdot a_0\nabla V = 0$ を満たし、$b = -\frac12a_0\nabla V + \ell$、$\ell\cdot\nabla V = 0$ と**直交**分解される。このとき $\frac{d}{dt}V(x(t)) = -\frac12\nabla V\cdot a_0\nabla V\le0$ で、$V$ は決定論的力学のLyapunov関数になる。またFreidlin–Wentzellの作用 $\frac12\int(\dot x - b)^{\top}a_0^{-1}(\dot x - b)\,dt$ の下限として定義されるので、座標変換で不変なスカラーである。有限ノイズの $\phi$ にない2つの性質（Lyapunov性と座標不変性）を $V$ はもつ。ただし $V$ は一般に微分不可能な点をもち、多重安定系では大域的な $V$ の構成に吸引域ごとの貼り合わせが要る。詳細と最小作用経路は別ノート「大偏差原理・Freidlin–Wentzell理論」に委ねる。
 
-**規約の注意.** 上の規約（$a = 2\varepsilon D_0$）では勾配系 $b = -D_0\nabla\Psi$ に対して $V = \Psi$ である。Freidlin–Wentzellの標準的な規約 $dX = b\,dt + \sqrt{\varepsilon}\,dW$（$a = \varepsilon I$）では $b = -\nabla U$ に対して準ポテンシャルは $2U$ になる。因子2は文献ごとに確認する。
+**規約の注意.** 上の規約はFreidlin–Wentzellの標準形で、$b = -\nabla U$、$a_0 = I$ の勾配系に対して $V = 2U$（障壁では $V = 2\Delta U$）である。物理側の書き方 $dX = -\nabla U\,dt + \sqrt{2D}\,dW$ とは $\varepsilon = 2D$ で対応し、$p_{\mathrm{ss}}\propto e^{-V/\varepsilon} = e^{-U/D}$ は同じ分布である。$-D\log p_{\mathrm{ss}}$ の極限を準ポテンシャルと呼ぶ文献では、値が $V/2 = U$ になる。因子2は文献ごとに確認する。
 
 ## 8. 確率熱力学
 
@@ -715,16 +715,16 @@ $$
 *証明（Hummer–Szabo 2001、Feynman–Kacの公式）.* 試験関数 $\psi$ に対しItôの公式から
 
 $$
-d\!\left(\psi(X_t)e^{-\beta W_t}\right) = e^{-\beta W_t}\left[(\mathcal{L}_{\lambda_t}\psi)(X_t) - \beta\dot\lambda_t\,\partial_\lambda U\,\psi(X_t)\right]dt + (\text{マルチンゲール項})
+d\!\left(\psi(X_t)e^{-\beta W_t}\right) = e^{-\beta W_t}\left[(L_{\lambda_t}\psi)(X_t) - \beta\dot\lambda_t\,\partial_\lambda U\,\psi(X_t)\right]dt + (\text{マルチンゲール項})
 $$
 
-である。重みつき密度 $g(x,t)$ を $\int\psi\,g\,dx = E[\psi(X_t)e^{-\beta W_t}]$ で定めると、期待値を取って $\mathcal{L}$ を共役に移すことで
+である。重みつき密度 $g(x,t)$ を $\int\psi\,g\,dx = E[\psi(X_t)e^{-\beta W_t}]$ で定めると、期待値を取って $L$ を共役に移すことで
 
 $$
-\partial_tg = \mathcal{L}_{\lambda_t}^*g - \beta\dot\lambda_t\,\partial_\lambda U(x, \lambda_t)\,g, \qquad g(x, 0) = \frac{e^{-\beta U(x,\lambda_0)}}{Z_{\lambda_0}}
+\partial_tg = L_{\lambda_t}^*g - \beta\dot\lambda_t\,\partial_\lambda U(x, \lambda_t)\,g, \qquad g(x, 0) = \frac{e^{-\beta U(x,\lambda_0)}}{Z_{\lambda_0}}
 $$
 
-を得る。$g(x,t) = e^{-\beta U(x,\lambda_t)}/Z_{\lambda_0}$ はこの方程式を満たす（各時刻のBoltzmann分布は $\mathcal{L}_{\lambda_t}^*$ で消え、時間微分は第2項に一致する）。一意性より解はこれで、$x$ で積分して $\langle e^{-\beta W_t}\rangle = Z_{\lambda_t}/Z_{\lambda_0}$。$\blacksquare$
+を得る。$g(x,t) = e^{-\beta U(x,\lambda_t)}/Z_{\lambda_0}$ はこの方程式を満たす（各時刻のBoltzmann分布は $L_{\lambda_t}^*$ で消え、時間微分は第2項に一致する）。一意性より解はこれで、$x$ で積分して $\langle e^{-\beta W_t}\rangle = Z_{\lambda_t}/Z_{\lambda_0}$。$\blacksquare$
 
 Jensenの不等式から $\langle W\rangle\ge\Delta\mathcal{F}$（第二法則）、Markovの不等式から $P(W\le\Delta\mathcal{F} - \zeta)\le e^{-\beta\zeta}$ が従う。初期状態は平衡でなければならないが、終状態は平衡である必要がない。数値では引きずられる調和ポテンシャルで $\langle e^{-\beta W}\rangle = 1.0000$ を確認した（§11）。
 
@@ -746,7 +746,7 @@ $$
 \left\langle\exp\!\left(-\int_0^\tau\dot\lambda_t\,\partial_\lambda\phi(X_t; \lambda_t)\,dt\right)\right\rangle = 1
 $$
 
-*証明.* 定理9の証明で $\beta U\to\phi$、$Z\to1$ と置き換える。$g(x,t) = p_{\mathrm{ss}}(x; \lambda_t)$ が $\partial_tg = \mathcal{L}_{\lambda_t}^*g - \dot\lambda_t\,\partial_\lambda\phi\,g$ を満たすこと（$\mathcal{L}_\lambda^*p_{\mathrm{ss}}(\cdot\,; \lambda) = 0$ と $\partial_tp_{\mathrm{ss}}(x; \lambda_t) = -\dot\lambda_t\,\partial_\lambda\phi\,p_{\mathrm{ss}}$）から従う。$\blacksquare$
+*証明.* 定理9の証明で $\beta U\to\phi$、$Z\to1$ と置き換える。$g(x,t) = p_{\mathrm{ss}}(x; \lambda_t)$ が $\partial_tg = L_{\lambda_t}^*g - \dot\lambda_t\,\partial_\lambda\phi\,g$ を満たすこと（$L_\lambda^*p_{\mathrm{ss}}(\cdot\,; \lambda) = 0$ と $\partial_tp_{\mathrm{ss}}(x; \lambda_t) = -\dot\lambda_t\,\partial_\lambda\phi\,p_{\mathrm{ss}}$）から従う。$\blacksquare$
 
 平衡系では $\phi = \beta(U - \mathcal{F})$ で指数の中身は $\beta(W - \Delta\mathcal{F})$ となり、Jarzynski等式はこの特別な場合である。
 
@@ -776,7 +776,7 @@ $$
 
 **熱力学的不確定性関係は、道測度に対するCramér–Raoの不等式である。** 流れを精度よく（相対ゆらぎを小さく）保つには、それに見合う散逸が必要になる。一定の力で駆動されるリング上の拡散 $dX = v\,dt + \sqrt{2D}\,dW$ では $\langle\mathcal{J}_\tau\rangle = v\tau$、$\mathrm{Var} = 2D\tau$、$\sigma_{\mathrm{ss}} = v^2/D$ で等号が成り立つ。
 
-**適用限界.** この形が成り立つのは、時間によらない駆動のもとでの定常な過減衰拡散（および連続時間Markov跳躍過程【引用: Barato–Seifert 2015; Gingrich et al. 2016】）である。低減衰系、磁場のある系、離散時間、周期駆動ではそのままでは成り立たず、修正が必要になる。実用上は $\sigma_{\mathrm{ss}}\ge2\langle\mathcal{J}_\tau\rangle^2/(\tau\,\mathrm{Var}(\mathcal{J}_\tau))$ と読み、観測できる流れのゆらぎから散逸の下界を推定する。変数の一部しか観測できない場合でも下界として有効である。
+**適用限界.** この形が成り立つのは、時間によらない駆動のもとでの定常な過減衰拡散（および連続時間Markovジャンプ過程【引用: Barato–Seifert 2015; Gingrich et al. 2016】）である。低減衰系、磁場のある系、離散時間、周期駆動ではそのままでは成り立たず、修正が必要になる。実用上は $\sigma_{\mathrm{ss}}\ge2\langle\mathcal{J}_\tau\rangle^2/(\tau\,\mathrm{Var}(\mathcal{J}_\tau))$ と読み、観測できる流れのゆらぎから散逸の下界を推定する。変数の一部しか観測できない場合でも下界として有効である。
 
 ## 9. 次元・単位の確認と無次元化
 
@@ -785,21 +785,21 @@ $$
 **過減衰系の無次元化.** 長さの尺度 $\ell$（井戸と障壁の距離）、エネルギーの尺度 $\Delta U$ を取り、$x = \ell\tilde x$、$U = \Delta U\,\tilde U$、$t = t_0\tilde t$、$W_t = \sqrt{t_0}\,\tilde W_{\tilde t}$ とおく。時間の尺度を $t_0 = \tau_x := \gamma\ell^2/\Delta U$（決定論的な緩和時間）に選ぶと
 
 $$
-d\tilde x = -\tilde U'(\tilde x)\,d\tilde t + \sqrt{2\varepsilon}\,d\tilde W, \qquad \varepsilon = \frac{k_BT}{\Delta U}
+d\tilde x = -\tilde U'(\tilde x)\,d\tilde t + \sqrt{2\tilde D}\,d\tilde W, \qquad \tilde D = \frac{k_BT}{\Delta U}
 $$
 
-となり、無次元パラメータは $\varepsilon$ ただ1つである。Kramers公式は $\tilde k = \frac{\sqrt{\tilde U''_{\min}\vert\tilde U''_{\max}\vert}}{2\pi}e^{-1/\varepsilon}$、成立条件は $\varepsilon\ll1$ と読める。拡散時間 $\ell^2/D$ を単位に取る流儀では $d\tilde x = -\varepsilon^{-1}\tilde U'd\tilde t + \sqrt2\,d\tilde W$ となり、同じ式でも係数の見かけが変わる。
+となり、無次元パラメータは $\tilde D$ ただ1つである（無次元の拡散係数。小ノイズの規約 $\sqrt{\varepsilon}\,d\tilde W$ とは $\varepsilon = 2\tilde D$）。Kramers公式は $\tilde k = \frac{\sqrt{\tilde U''_{\min}\vert\tilde U''_{\max}\vert}}{2\pi}e^{-1/\tilde D}$、成立条件は $\tilde D\ll1$ と読める。拡散時間 $\ell^2/D$ を単位に取る流儀では $d\tilde x = -\tilde D^{-1}\tilde U'd\tilde t + \sqrt2\,d\tilde W$ となり、同じ式でも係数の見かけが変わる。
 
-**低減衰系.** 同じ尺度で $\tilde m\,\ddot{\tilde x} = -\dot{\tilde x} - \tilde U' + \sqrt{2\varepsilon}\,\dot{\tilde W}$、$\tilde m = m\Delta U/(\gamma^2\ell^2) = \tau_v/\tau_x$。過減衰極限は $\tilde m\to0$、すなわち速度の緩和時間 $\tau_v = m/\gamma$ が位置の緩和時間 $\tau_x$ より十分短いことである。水中のコロイド粒子（半径 $1\,\mu\mathrm{m}$ 程度）では $\tau_v$ は $10^{-7}$ 秒の程度で、通常の観測時間では過減衰近似がよく成り立つ（数値は概算。要確認）。
+**低減衰系.** 同じ尺度で $\tilde m\,\ddot{\tilde x} = -\dot{\tilde x} - \tilde U' + \sqrt{2\tilde D}\,\dot{\tilde W}$、$\tilde m = m\Delta U/(\gamma^2\ell^2) = \tau_v/\tau_x$。過減衰極限は $\tilde m\to0$、すなわち速度の緩和時間 $\tau_v = m/\gamma$ が位置の緩和時間 $\tau_x$ より十分短いことである。水中のコロイド粒子（半径 $1\,\mu\mathrm{m}$ 程度）では $\tau_v$ は $10^{-7}$ 秒の程度で、通常の観測時間では過減衰近似がよく成り立つ（数値は概算。要確認）。
 
-**遺伝子発現モデルへの注意.** 化学Langevin方程式では状態は分子数（無次元）、反応率は $T^{-1}$ で、$k_BT$ に当たる量はない。ノイズの小ささを表すパラメータは系のサイズ $\Omega$ の逆数であり、$\varepsilon\leftrightarrow1/\Omega$ という対応は形式的な類推にとどまる（§4.2 の警告）。
+**遺伝子発現モデルへの注意.** 化学Langevin方程式では状態は分子数（無次元）、反応率は $T^{-1}$ で、$k_BT$ に当たる量はない。ノイズの小ささを表すパラメータは系のサイズ $\Omega$ の逆数であり、小ノイズの規約での $\varepsilon\ (=2\tilde D)\leftrightarrow1/\Omega$ という対応は形式的な類推にとどまる（§4.2 の警告）。
 
 ## 10. 平衡と非平衡の区別
 
 **定理12.** $\mathbb{R}^n$ 上の拡散過程で、係数は滑らか、$D$ は正定値、定常密度 $p_{\mathrm{ss}} > 0$ は滑らかで一意、全変数が時間反転で偶とする。次は同値である。
 
 1. 詳細釣り合い: $J_{\mathrm{ss}}\equiv0$。
-2. $\mathcal{L}$ が $L^2(p_{\mathrm{ss}})$ で対称: $\int f\,(\mathcal{L}g)\,p_{\mathrm{ss}}\,dx = \int g\,(\mathcal{L}f)\,p_{\mathrm{ss}}\,dx$（$f, g\in C_c^\infty$）。
+2. $L$ が $L^2(p_{\mathrm{ss}})$ で対称: $\int f\,(L g)\,p_{\mathrm{ss}}\,dx = \int g\,(L f)\,p_{\mathrm{ss}}\,dx$（$f, g\in C_c^\infty$）。
 3. 定常過程が時間反転対称: $(X_t)_{0\le t\le t_0}$ と $(X_{t_0 - t})_{0\le t\le t_0}$ が同じ法則をもつ。
 4. エントロピー生成率が0: $\sigma_{\mathrm{ss}} = 0$。
 5. ポテンシャル条件: $D^{-1}(b - \nabla\cdot D)$ が勾配場 $-\nabla\psi$ で、$e^{-\psi}$ が可積分。
@@ -807,10 +807,10 @@ $$
 *証明.* (1)⇔(2)【証明】: 部分積分で
 
 $$
-\int f\,(\mathcal{L}g)\,p_{\mathrm{ss}}\,dx = -\int\nabla f\cdot D\nabla g\;p_{\mathrm{ss}}\,dx + \int f\,J_{\mathrm{ss}}\cdot\nabla g\,dx
+\int f\,(L g)\,p_{\mathrm{ss}}\,dx = -\int\nabla f\cdot D\nabla g\;p_{\mathrm{ss}}\,dx + \int f\,J_{\mathrm{ss}}\cdot\nabla g\,dx
 $$
 
-である（$\int f\,p\,D_{ij}\partial_i\partial_jg = -\int\partial_i(fpD_{ij})\,\partial_jg$ を展開し、$J_j = b_jp - \partial_i(D_{ij}p)$ でまとめる）。第1項は対称。第2項は $\nabla\cdot J_{\mathrm{ss}} = 0$ より $\int J_{\mathrm{ss}}\cdot\nabla(fg)\,dx = 0$ だから反対称で、$\int(f\mathcal{L}g - g\mathcal{L}f)\,p_{\mathrm{ss}}\,dx = 2\int f\,J_{\mathrm{ss}}\cdot\nabla g\,dx$。これがすべての $f, g$ で0になるのは $J_{\mathrm{ss}}\equiv0$ のときに限る。(1)⇔(4)【証明】: $D^{-1}$ が正定値だから。(1)⇔(5)【証明】: (1)なら §7.1 より $b - \nabla\cdot D = -D\nabla\phi$。逆に(5)なら $e^{-\psi}/Z$ は確率流0の定常密度で、一意性から $p_{\mathrm{ss}}$ に一致する。(2)⇔(3)【引用】: 生成作用素の対称性から半群の対称性、有限次元分布の対称性へ進む部分には作用素の定義域（本質的自己共役性）の議論が要る【Pavliotis 2014, 4章; Jiang–Qian–Qian 2004】。$\blacksquare$
+である（$\int f\,p\,D_{ij}\partial_i\partial_jg = -\int\partial_i(fpD_{ij})\,\partial_jg$ を展開し、$J_j = b_jp - \partial_i(D_{ij}p)$ でまとめる）。第1項は対称。第2項は $\nabla\cdot J_{\mathrm{ss}} = 0$ より $\int J_{\mathrm{ss}}\cdot\nabla(fg)\,dx = 0$ だから反対称で、$\int(fL g - gL f)\,p_{\mathrm{ss}}\,dx = 2\int f\,J_{\mathrm{ss}}\cdot\nabla g\,dx$。これがすべての $f, g$ で0になるのは $J_{\mathrm{ss}}\equiv0$ のときに限る。(1)⇔(4)【証明】: $D^{-1}$ が正定値だから。(1)⇔(5)【証明】: (1)なら §7.1 より $b - \nabla\cdot D = -D\nabla\phi$。逆に(5)なら $e^{-\psi}/Z$ は確率流0の定常密度で、一意性から $p_{\mathrm{ss}}$ に一致する。(2)⇔(3)【引用】: 生成作用素の対称性から半群の対称性、有限次元分布の対称性へ進む部分には作用素の定義域（本質的自己共役性）の議論が要る【Pavliotis 2014, 4章; Jiang–Qian–Qian 2004】。$\blacksquare$
 
 時間反転した定常過程の生成作用素は対称部分をそのままにして反対称部分の符号を変えたもので、ドリフトは $b - 2v_{\mathrm{ss}}$ である。
 
@@ -836,9 +836,9 @@ $$
 | §3.3 | 多重スケール展開の有効ドリフトが $-U'/\gamma - k_BT\gamma'/\gamma^2$、拡散係数が $k_BT/\gamma$（$T$ 定数、$T(x)$ の両方） |
 | §3.4, §3.6 | Boltzmann分布で確率流0。付加ドリフトを落とすと流れが $k_BT\gamma'/\gamma^2\cdot p$ だけ残る。$T(x)$ では $T^{-1}\exp(-\int U'/k_BT)$ で流れ0、$1/T$ 因子がないと0にならない |
 | §4.1, §4.3 | α規約の定常密度の公式。Horsthemke–Lefeverモデルの極値条件の因数分解 |
-| §5.1 | 恒等式 $\mathcal{L}_1^*p_0 = -\beta\mathcal{L}_0^*(Ap_0)$（$\gamma(x)$ つき） |
+| §5.1 | 恒等式 $L_1^*p_0 = -\beta L_0^*(Ap_0)$（$\gamma(x)$ つき） |
 | §6.3 | $\lambda_+$ が特性方程式の根であること、$\gamma/m\to\infty$ と $\to0$ の極限 |
-| §7.2 | 反例1で $\mathcal{L}^*p = 0$、原点の固有値 $-(D + c)$ と $c - D$、$\nabla\phi\cdot b$、$\mathcal{L}(x^2 + y^2)$ |
+| §7.2 | 反例1で $L^*p = 0$、原点の固有値 $-(D + c)$ と $c - D$、$\nabla\phi\cdot b$、$L(x^2 + y^2)$ |
 | §8.3 | $e^{-\Delta s_{\mathrm{tot}}}$ のドリフトが $2\partial_tp/p$ 倍になること |
 
 §5.4 は数値行列（3次元、乱数で生成）で確認した。可逆な場合 $MC = D_0$（誤差 $10^{-15}$）。$M = (D_0 + Q)\Phi$ の場合も $C = \Phi^{-1}$ だが $MC$ は非対称で、時間相関行列も非対称になる。
@@ -849,10 +849,10 @@ $$
 |---|---|---|
 | §6.2 定理6と補正式 | 二重積分の数値積分 | §6.5 の表。比は $\beta\Delta U = 20$ で $1.020$ |
 | §6.2 誤りやすい点1 | 同上（吸収壁を頂上に） | 比は $0.510$（$\beta\Delta U = 20$） |
-| §6.1 の厳密式 | Euler–丸山法、4000本 | $66.9\pm1.0$ 対 $66.27$ |
+| §6.1 の厳密式 | Euler–Maruyama法、4000本 | $66.9\pm1.0$ 対 $66.27$ |
 | §6.3 中〜強摩擦公式 | BAOAB法、1000本 | $\gamma = 1$: $1081\pm32$ 対 $1067$。$\gamma = 5$: $3669\pm121$ 対 $3424$ |
 | §3.2 定理4 | $\gamma(x) = 1 + 0.5\tanh x$、$U = 0$、$k_BT = 1$、$X_0 = 0$ で $t = 0.2$ の平均変位 | Itô $-0.003$、Stratonovich $-0.047$、反Itô $-0.096$（各 $\pm0.0015$）。低減衰系は $m = 0.02$ で $-0.072$、$m = 0.005$ で $-0.093$（$\pm0.002$）で、反Itôの値に近づく |
-| §7.2 反例1 | $D = 1$、$c = 2$、原点から出発、Euler–丸山法 | $E[x^2] = 1.005$、$E[y^2] = 0.997$、$E[x^4] = 3.04$、$E[x^2y^2] = 0.998$、$P(\vert x\vert < 1) = 0.682$ |
+| §7.2 反例1 | $D = 1$、$c = 2$、原点から出発、Euler–Maruyama法 | $E[x^2] = 1.005$、$E[y^2] = 0.997$、$E[x^4] = 3.04$、$E[x^2y^2] = 0.998$、$P(\vert x\vert < 1) = 0.682$ |
 | §8.4 定理9 | $U = (x - \lambda)^2/2$、$\lambda = t$、$\tau = 2$、20万本 | $\langle e^{-\beta W}\rangle = 1.0000$、$\langle W\rangle = 1.138$（理論 $1.135$）、$\mathrm{Var}(W)/(2T\langle W\rangle) = 0.999$ |
 | §8.1 第一法則 | 同上、中点則で熱を計算 | 残差の平均絶対値 $10^{-3}$（刻み幅の程度） |
 | §8.6 等号の例 | 正規乱数 | 積は $1.989$（理論値2） |

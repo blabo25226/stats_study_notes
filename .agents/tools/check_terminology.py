@@ -5,7 +5,7 @@
     python .agents/tools/check_terminology.py <フォルダ>  # 別のフォルダを検査
 
 エラーがなければ終了コード0、あれば1、検査を始められなければ2を返す。
-Markdown/TeX本文の用語チェックは未実装（仕様は設計書R8 §10.2）。
+Markdown/TeX本文の用語チェックは check_text_terminology.py が行う（仕様は設計書R8 §10.2）。
 """
 from __future__ import annotations
 

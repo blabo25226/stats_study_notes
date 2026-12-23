@@ -8,7 +8,7 @@ tags:
   - 化学マスター方程式
 source: AI作成（Claude Fable 5.2）
 created: 2026-12-23
-updated: 2026-12-23
+updated: 2026-12-24
 ---
 
 # 大偏差原理・Freidlin–Wentzell理論・準ポテンシャルと遷移率
@@ -95,7 +95,7 @@ $$
 
 下界の証明は「稀事象は、それが典型的になるように傾けた測度のもとでの典型的な挙動として起こる」ことを示している。この考え方は、Schilder の定理（Cameron–Martin の平行移動）、Freidlin–Wentzell 理論（最適制御）、重点サンプリング（7節）で繰り返し現れる。
 
-**例** 標準正規分布: $\Lambda=\theta^2/2$, $\Lambda^*(x)=x^2/2$。Poisson 分布（平均 $\lambda$）: $\Lambda(\theta)=\lambda(e^\theta-1)$, $\Lambda^*(x)=x\log(x/\lambda)-x+\lambda$。後者の $e^\theta-1$ は、8節でジャンプ過程の Hamiltonian $\sum_rw_r(e^{p\cdot\nu_r}-1)$ として再登場する。Gauss 型（2次）と Poisson 型（指数）の違いが、拡散近似が稀事象で破綻する理由である。
+**例** 標準正規分布: $\Lambda=\theta^2/2$, $\Lambda^*(x)=x^2/2$。Poisson 分布（平均 $\lambda$）: $\Lambda(\theta)=\lambda(e^\theta-1)$, $\Lambda^*(x)=x\log(x/\lambda)-x+\lambda$。後者の $e^\theta-1$ は、8節でジャンプ過程の Hamiltonian $\sum_ra_r(e^{p\cdot\nu_r}-1)$ として再登場する。Gauss 型（2次）と Poisson 型（指数）の違いが、拡散近似が稀事象で破綻する理由である。
 
 ### 1.3 縮約原理
 
@@ -253,7 +253,7 @@ $$
 
 1. $\lim_{\varepsilon\to0}\varepsilon\log E_x[\tau^\varepsilon]=\bar V$。さらに任意の $\delta>0$ で $P_x\bigl(e^{(\bar V-\delta)/\varepsilon}<\tau^\varepsilon<e^{(\bar V+\delta)/\varepsilon}\bigr)\to1$。
 2. 閉集合 $N\subset\partial D$ が $\inf_NV(x^*,\cdot)>\bar V$ をみたせば $P_x(X^\varepsilon_{\tau^\varepsilon}\in N)\to0$。とくに最小点 $y^*$ が一意なら、脱出位置は $y^*$ に確率収束する。
-3. $\tau^\varepsilon/E_x[\tau^\varepsilon]$ は平均1の指数分布に法則収束する（Day 1983）。
+3. $\tau^\varepsilon/E_x[\tau^\varepsilon]$ は平均1の指数分布に分布収束する（Day 1983）。
 
 （Freidlin–Wentzell 第4章、Dembo–Zeitouni 5.7節。）
 
@@ -291,7 +291,7 @@ $$
 **この定理から読み取るべきこと**
 
 - **最適な脱出経路は、緩和経路（勾配流）の時間反転である。** これは勾配系の可逆性（詳細釣り合い）の現れで、非勾配系では成り立たない（5.4節）。
-- **Arrhenius 則。** $D\subset B(x_0)$ からの脱出時間は $E\tau\asymp\exp\bigl(2\min_{\partial D}(U-U(x_0))/\varepsilon\bigr)$、脱出位置は $\partial D$ 上の $U$ の最小点である。吸引域全体では、境界上の最も低い鞍点 $z$ を通り、指数は $2(U(z)-U(x_0))/\varepsilon$（規約Bでは $(U(z)-U(x_0))/\varepsilon$）。
+- **Arrhenius 則。** $D\subset B(x_0)$ からの平均脱出時間は $E\tau\asymp\exp\bigl(2\min_{\partial D}(U-U(x_0))/\varepsilon\bigr)$、脱出位置は $\partial D$ 上の $U$ の最小点である。吸引域全体では、境界上の最も低い鞍点 $z$ を通り、指数は $2(U(z)-U(x_0))/\varepsilon$（規約Bでは $(U(z)-U(x_0))/\varepsilon$）。
 - **吸引域の外では $V(x_0,x)\ne2(U(x)-U(x_0))$。** 下りはコスト0だからである。例: $U=x^4/4-x^2/2$、$x_0=-1$ のとき
 
 $$
@@ -371,7 +371,7 @@ $$
 \dot\varphi=\tilde b(\varphi)=+\tfrac12a\nabla V+\ell
 $$
 
-をみたす。緩和経路は $\dot x=b=-\frac12a\nabla V+\ell$ だから、**勾配成分だけが反転し、回転成分 $\ell$ は反転しない**。$\ell\ne0$ なら、脱出経路は緩和経路を逆にたどったものと一致しない。確率論的には、定常過程の時間反転のドリフト $b^*=-b+\frac\varepsilon{p_\varepsilon}\nabla\cdot(ap_\varepsilon)$ が $\varepsilon\to0$ で $-\tilde b=-\frac12a\nabla V-\ell$ に収束することに対応し、「揺らぎの経路は、随伴過程の緩和経路の時間反転」である【形式的導出】。
+をみたす。緩和経路は $\dot x=b=-\frac12a\nabla V+\ell$ だから、**勾配成分だけが反転し、回転成分 $\ell$ は反転しない**。$\ell\ne0$ なら、脱出経路は緩和経路を逆にたどったものと一致しない。確率論的には、定常過程の時間反転のドリフト $b^*=-b+\frac\varepsilon{p_\varepsilon}\nabla\cdot(ap_\varepsilon)$ が $\varepsilon\to0$ で $-\tilde b=-\frac12a\nabla V-\ell$ に収束することに対応し、「ゆらぎの経路は、随伴過程の緩和経路の時間反転」である【形式的導出】。
 
 生物学的には、分化の経路と逆向きの遷移（リプログラミング）の経路が異なりうることの数学的表現である。逆に、両者が一致するなら系は実効的に詳細釣り合いをみたす。
 
@@ -506,7 +506,7 @@ $$
 
 ### 6.6 数値検証
 
-二重井戸 $U=x^4/4-x^2/2$（$m=-1$, $z=0$, $\Delta U=1/4$, $U''(m)=2$, $\lvert U''(z)\rvert=1$）、$dX=-U'dt+\sqrt\varepsilon\,dW$、出発点 $-1$、到達点 $+1$。Kramers 公式は $\frac{2\pi}{\sqrt2}e^{1/(2\varepsilon)}$。「厳密」は定理 6.1 の二重積分の数値積分、「模擬」は Euler–丸山法（$\Delta t=2\times10^{-3}$、3000本）、$\lambda_1$ は生成作用素の差分近似の最小非零固有値である。
+二重井戸 $U=x^4/4-x^2/2$（$m=-1$, $z=0$, $\Delta U=1/4$, $U''(m)=2$, $\lvert U''(z)\rvert=1$）、$dX=-U'dt+\sqrt\varepsilon\,dW$、出発点 $-1$、到達点 $+1$。Kramers 公式は $\frac{2\pi}{\sqrt2}e^{1/(2\varepsilon)}$。「厳密」は定理 6.1 の二重積分の数値積分、「模擬」は Euler–Maruyama法（$\Delta t=2\times10^{-3}$、3000本）、$\lambda_1$ は生成作用素の差分近似の最小非零固有値である。
 
 | $\varepsilon$ | 厳密 $E\tau$ | Kramers 公式 | 厳密/公式 | 模擬（平均 ± 標準誤差） | $2/\lambda_1$ |
 |---|---|---|---|---|---|
@@ -592,33 +592,33 @@ $$
 
 ### 8.1 設定と Hamiltonian
 
-分子数 $n\in\mathbb Z_{\ge0}^d$、濃度 $x=n/N$（$N$ は系のサイズ）とし、反応 $r$ が量論ベクトル $\nu_r$ と速度 $N\,w_r(x)$ をもつ密度依存 Markov 連鎖を考える。生成作用素は
+分子数 $n\in\mathbb Z_{\ge0}^d$、濃度 $x=n/N$（$N$ は系のサイズ）とし、反応 $r$ が量論ベクトル $\nu_r$ と速度 $N\,a_r(x)$（$a_r$ は傾向関数を $N$ で割ったもの。添字のない $a$ は拡散行列）をもつ密度依存 Markov 連鎖を考える。生成作用素は
 
 $$
-L_Nf(x)=N\sum_rw_r(x)\bigl[f(x+\nu_r/N)-f(x)\bigr]
+L_Nf(x)=N\sum_ra_r(x)\bigl[f(x+\nu_r/N)-f(x)\bigr]
 $$
 
-で、小さいパラメータは $\varepsilon=1/N$ である。$N\to\infty$ で $x$ は反応速度式 $\dot x=F(x)=\sum_r\nu_rw_r(x)$ の解に収束する（Kurtz の大数の法則）。3.3節の処方で Hamiltonian を求めると
+で、小さいパラメータは $\varepsilon=1/N$ である。$N\to\infty$ で $x$ は反応速度式 $\dot x=F(x)=\sum_r\nu_ra_r(x)$ の解に収束する（Kurtz の大数の法則）。3.3節の処方で Hamiltonian を求めると
 
 $$
-H(x,p)=\lim_{N\to\infty}\frac1Ne^{-Np\cdot x}L_Ne^{Np\cdot x}=\sum_rw_r(x)\bigl(e^{p\cdot\nu_r}-1\bigr)
+H(x,p)=\lim_{N\to\infty}\frac1Ne^{-Np\cdot x}L_Ne^{Np\cdot x}=\sum_ra_r(x)\bigl(e^{p\cdot\nu_r}-1\bigr)
 $$
 
 【証明：代入すれば極限をとる前から等式】。各反応チャネルは Poisson 過程なので、Poisson 分布のキュムラント母関数 $\lambda(e^\theta-1)$ が現れる。
 
-**定理 8.1【引用】** $w_r$ が有界 Lipschitz で下から正の定数で抑えられるなど適切な条件のもとで、$X^N$ の道の法則は速度 $N$、レート関数 $I(\varphi)=\int_0^TL(\varphi,\dot\varphi)dt$、$L(x,v)=\sup_p\{p\cdot v-H(x,p)\}$ の LDP をみたす（Shwartz–Weiss 1995、Feng–Kurtz 2006）。化学反応系では境界（分子数0）で速度が0になるため条件が微妙で、Agazzi–Dembo–Eckmann（2018）などの扱いが必要になる【条件の詳細は要確認】。
+**定理 8.1【引用】** $a_r$ が有界 Lipschitz で下から正の定数で抑えられるなど適切な条件のもとで、$X^N$ の道の法則は速度 $N$、レート関数 $I(\varphi)=\int_0^TL(\varphi,\dot\varphi)dt$、$L(x,v)=\sup_p\{p\cdot v-H(x,p)\}$ の LDP をみたす（Shwartz–Weiss 1995、Feng–Kurtz 2006）。化学反応系では境界（分子数0）で速度が0になるため条件が微妙で、Agazzi–Dembo–Eckmann（2018）などの扱いが必要になる【条件の詳細は要確認】。
 
 準ポテンシャル、Hamilton–Jacobi 方程式 $H(x,\nabla V)=0$、$V$ が $\dot x=F(x)$ の Lyapunov 関数であることは、拡散の場合と同じ構造で成り立つ（$H$ は $p$ について凸で $H(x,0)=0$、$\partial_pH(x,0)=F$ なので、$H(x,\nabla V)=0$ なら凸性より $F\cdot\nabla V\le0$）。gMAM は一般の Hamiltonian に対して定式化されているので、ジャンプ過程にも使える。
 
 ### 8.2 拡散近似は Hamiltonian の2次打ち切りである
 
-化学 Langevin 方程式（CLE）$dX=F(X)dt+N^{-1/2}\sum_r\nu_r\sqrt{w_r(X)}\,dW_r$ の Hamiltonian は、$a(x)=\sum_r\nu_r\nu_r^{\mathsf T}w_r(x)$ として
+化学 Langevin 方程式（CLE）$dX=F(X)dt+N^{-1/2}\sum_r\nu_r\sqrt{a_r(X)}\,dW_r$ の Hamiltonian は、$a(x)=\sum_r\nu_r\nu_r^{\mathsf T}a_r(x)$ として
 
 $$
 H_{\mathrm{CLE}}(x,p)=F(x)\cdot p+\tfrac12p^{\mathsf T}a(x)p
 $$
 
-であり、これは $H$ の $p$ についての2次までの Taylor 展開にほかならない（Kramers–Moyal 展開の2次打ち切りに対応）。したがって CLE の準ポテンシャルが正しいのは、最適経路に沿って $\lvert p\cdot\nu_r\rvert\ll1$ の場合に限られる。中心極限定理の領域（典型的な揺らぎ、$p=O(N^{-1/2})$）では正しいが、大偏差の領域（$p=O(1)$）では一般に誤る。誤差は指数の中に $N$ 倍されて入るので、遷移率・絶滅時間の誤差は $N$ について指数的に増大する。
+であり、これは $H$ の $p$ についての2次までの Taylor 展開にほかならない（Kramers–Moyal 展開の2次打ち切りに対応）。したがって CLE の準ポテンシャルが正しいのは、最適経路に沿って $\lvert p\cdot\nu_r\rvert\ll1$ の場合に限られる。中心極限定理の領域（典型的なゆらぎ、$p=O(N^{-1/2})$）では正しいが、大偏差の領域（$p=O(1)$）では一般に誤る。誤差は指数の中に $N$ 倍されて入るので、遷移率・絶滅時間の誤差は $N$ について指数的に増大する。
 
 ### 8.3 出生死滅過程：厳密な準ポテンシャル
 
@@ -649,7 +649,7 @@ $\lvert\operatorname{artanh}u\rvert\ge\lvert u\rvert$ で符号は等しいか�
 
 ### 8.4 具体的な比較計算
 
-**SIS モデル（絶滅時間）** 感染 $w_+=R_0x(1-x)$、回復 $w_-=x$。流行平衡 $x^*=1-1/R_0$ から絶滅（$x=0$）までの指数は
+**SIS モデル（絶滅時間）** 感染 $a_+=R_0x(1-x)$、回復 $a_-=x$。流行平衡 $x^*=1-1/R_0$ から絶滅（$x=0$）までの指数は
 
 $$
 S_{\mathrm{exact}}=\int_0^{x^*}\log\bigl(R_0(1-y)\bigr)dy=\log R_0-1+\frac1{R_0},\qquad S_{\mathrm{CLE}}=2\Bigl(1-\frac1{R_0}\Bigr)-\frac4{R_0}\log\frac{R_0+1}2
@@ -676,7 +676,7 @@ $$
 
 ### 8.5 遺伝子発現への注意
 
-- **バースト的な産生。** バーストが速度 $N\alpha(x)$ で起こり、1回のサイズが分布 $G$（積率母関数 $M_G$）に従うとき $H(x,p)=\alpha(x)(M_G(p)-1)+\gamma x(e^{-p}-1)$。平均 $B$ の幾何分布なら $M_G(p)=1/(1-B(e^p-1))$ で、非自明な根は $e^p=\frac{\gamma x(1+B)}{B(\alpha(x)+\gamma x)}$。$\alpha$ が定数のとき、これは厳密な定常分布（負の二項分布）の対数の微分と一致する（手計算で確認）。高発現側の裾の傾きは $p\to\log\frac{1+B}B$ であるのに対し、CLE では $p_{\mathrm{CLE}}\to2$ となり、$B$ が大きいと CLE は高発現への揺らぎの確率を極端に過小評価する。$\alpha$ が定数のとき、平均より低発現側では、誤差の向きは命題 8.3 と同じ（CLE は障壁を過小評価する）。**高発現側では、$B\ge1/(e^2-1)\approx0.157$ なら向きが命題 8.3 と逆になる。** $B$ がこれより小さいと、平均の近くでは逆向きだが、十分遠い裾では $\log\frac{1+B}B>2$ なので同じ向きに戻る。このように、ジャンプの大きさが1でない系には命題 8.3 を使えない。
+- **バースト的な産生。** バーストが速度 $N\alpha(x)$ で起こり、1回のサイズが分布 $G$（積率母関数 $M_G$）に従うとき $H(x,p)=\alpha(x)(M_G(p)-1)+\delta x(e^{-p}-1)$。平均 $B$ の幾何分布なら $M_G(p)=1/(1-B(e^p-1))$ で、非自明な根は $e^p=\frac{\delta x(1+B)}{B(\alpha(x)+\delta x)}$。$\alpha$ が定数のとき、これは厳密な定常分布（負の二項分布）の対数の微分と一致する（手計算で確認）。高発現側の裾の傾きは $p\to\log\frac{1+B}B$ であるのに対し、CLE では $p_{\mathrm{CLE}}\to2$ となり、$B$ が大きいと CLE は高発現へのゆらぎの確率を極端に過小評価する。$\alpha$ が定数のとき、平均より低発現側では、誤差の向きは命題 8.3 と同じ（CLE は障壁を過小評価する）。**高発現側では、$B\ge1/(e^2-1)\approx0.157$ なら向きが命題 8.3 と逆になる。** $B$ がこれより小さいと、平均の近くでは逆向きだが、十分遠い裾では $\log\frac{1+B}B>2$ なので同じ向きに戻る。このように、ジャンプの大きさが1でない系には命題 8.3 を使えない。
 - **プロモーターの切り替えが遅い場合。** 転写バーストの主因であるプロモーター状態の切り替えは、$N\to\infty$ で速くなるとは限らない。切り替えが分子数の変化と同程度に遅ければ、極限は区分的決定論的 Markov 過程で、小さいパラメータは切り替えの速さの逆数になり、Hamiltonian は行列の主固有値として与えられる【引用：Kifer、Faggionato–Gabrielli–Ribezzi Crivellari、Bressloff–Newby らの研究。書誌は要確認】。どのノイズ源が小さいと見なせるかで、地形の定義そのものが変わる。
 
 ## 9. 生物学的含意：Waddington 地形の定式化
@@ -735,7 +735,7 @@ $$
 | 線形系の $V=\frac12x^{\mathsf T}\Sigma^{-1}x$ が HJ 方程式をみたす（非正規な $B$、非対角な $a$ の具体例） | 5.4 | SymPy | 一致 |
 | WKB 展開の $O(\varepsilon^{-1})$ と $O(\varepsilon^0)$（2次元、$a=I$、一般の $b,V,K$） | 5.5 | SymPy | 一致 |
 | 幾何的作用（速さについての最小化） | 7.1 | SymPy | 一致 |
-| Kramers 公式、因子2、補正係数 $\frac34$、$\lambda_1\approx2/E\tau$、指数分布性 | 6.2, 6.4, 6.6 | 数値積分、差分固有値、Euler–丸山法 | 6.6節の表 |
+| Kramers 公式、因子2、補正係数 $\frac34$、$\lambda_1\approx2/E\tau$、指数分布性 | 6.2, 6.4, 6.6 | 数値積分、差分固有値、Euler–Maruyama法 | 6.6節の表 |
 | SIS の $S_{\mathrm{exact}}$、$S_{\mathrm{CLE}}$ の閉形式と級数 | 8.4 | SymPy | 一致 |
 | 出生死滅過程の HJ 方程式の根、$\log(\mu/\lambda)=2\operatorname{artanh}u$ | 8.3 | SymPy | 一致 |
 | CLE による絶滅時間・遷移時間の誤差が $e^{N\Delta S}$ に比例 | 8.4 | 連鎖の厳密な平均初到達時刻と FP の積分公式の比較 | 8.4節 |

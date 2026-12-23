@@ -65,8 +65,25 @@ AIが次の作業をするときは、書き始める前に該当分野のYAML�
 
 ```text
 python .agents/tools/check_terminology.py
-python -m pytest .agents/tools/test_check_terminology.py
+python -m pytest .agents/tools
 ```
+
+pytestが無関係なプラグインで失敗するときは、環境変数 `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1` を付ける。
 
 - IDは変更・再利用しない。表記を変えるときは `ja` を直し、旧表記を `allow` か `forbid` に移す。
 - 根拠を確かめていない項目を `確定` にしない。
+
+## 8. 本文の用語検査
+
+教材を書いたとき、直したときに実行する。報告だけで、ファイルは書き換えない。
+
+```text
+python .agents/tools/check_text_terminology.py                 # Gitで変更した行だけ
+python .agents/tools/check_text_terminology.py <ファイル・フォルダ>
+python .agents/tools/check_text_terminology.py --rules T6 <ファイル>   # 未登録語の一覧
+```
+
+- `T1`（常に使わない表記）は直す。`T2`〜`T8` は候補なので、1件ずつ文脈を読んで判断する。まとめて置換しない。
+- 指摘がないことは、用語が正しい証拠にはならない。「右切断」と「右打ち切り」のように、どちらも正しい語の取り違えは見つからない。
+- 正しい用法なのに報告される行には `<!-- term-ok: ID -->` を付ける。IDは報告に出たものを書く。
+- 数式、コード、リンク先、引用符の中、参考文献、`## 答案` は用語検査の対象外。

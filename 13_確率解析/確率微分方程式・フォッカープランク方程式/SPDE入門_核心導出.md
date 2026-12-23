@@ -8,7 +8,7 @@ tags:
   - 作用素半群
 source: AI作成（Claude Fable 5.2）
 created: 2026-12-23
-updated: 2026-12-23
+updated: 2026-12-24
 ---
 
 # SPDE入門：核心導出ノート（参考書PR8の先行執筆）
@@ -51,8 +51,8 @@ SDEの記法 $(b,\sigma,a=\sigma\sigma^{\mathsf T})$、生成作用素 $L$、Fok
 
 SDEの状態は $X_t\in\mathbb{R}^n$ であった。SPDEの状態は各時刻で空間の関数 $u(t,\cdot)$ であり、$\omega$ も入れると $u(t,x,\omega)$ という**確率場**である。状態空間が関数空間（無限次元）になる由来は主に3つあり、PR8はこの3つを別々の章で扱うべきである。
 
-1. 決定論的PDE（反応拡散、流体、界面）に空間的に分布した揺らぎが加わる（§6、§7、§10）。
-2. 多粒子系の経験測度・密度場の揺らぎ（§8のDean–Kawasaki方程式）。
+1. 決定論的PDE（反応拡散、流体、界面）に空間的に分布したゆらぎが加わる（§6、§7、§10）。
+2. 多粒子系の経験測度・密度場のゆらぎ（§8のDean–Kawasaki方程式）。
 3. 観測で条件付けた分布の時間発展（§8のZakai方程式）。3だけはノイズが有限次元でも方程式がSPDEになる。
 
 ### 1.2 格子からの発見的導入【形式的導出】
@@ -360,7 +360,7 @@ $$
 
 *導出。* 増分はGaussなので $E\vert Z\vert^{2m} = (2m-1)!!\,(EZ^2)^m$。定理4.4と三角不等式から $E\vert u(t,x)-u(s,y)\vert^{2m}\le C_m(\vert t-s\vert^{1/4}+\vert x-y\vert^{1/2})^{2m}$。非等方型のKolmogorov連続性定理【引用】（指数 $(\alpha_1,\alpha_2)=(1/4,1/2)$ に対し $2m>1/\alpha_1+1/\alpha_2=6$ なら、各変数について $\gamma\alpha_i$ 次、$\gamma<1-6/(2m)$ のHölder連続な変形がある）を $m\to\infty$ で使う。$\square$
 
-**指数は最良である。** 定常解では $E\vert u(t+h,x)-u(t,x)\vert^2 = \sum_ke_k(x)^2(1-e^{-k^2h})/k^2$ で、$x=\pi/2$ では $h\to0$ で $\sqrt{h/\pi}\,(1+o(1))$（§12で数値確認。内点一般でも同じ主要項になる【形式的導出】）。つまり時間方向は「Hurst指数 $1/4$ の非整数Brown運動」程度の粗さで、4次変分が有限・2次変分は無限大である【引用】（Swanson）。空間方向は次項のとおりBrown運動と同じ粗さ。**時間方向の粗さが通常のSDE（$1/2$ 未満）より悪いことは、§9の数値解法の収束次数 $1/4$ に直結する。**
+**指数は最良である。** 定常解では $E\vert u(t+h,x)-u(t,x)\vert^2 = \sum_ke_k(x)^2(1-e^{-k^2h})/k^2$ で、$x=\pi/2$ では $h\to0$ で $\sqrt{h/\pi}\,(1+o(1))$（§12で数値確認。内点一般でも同じ主要項になる【形式的導出】）。つまり時間方向は「Hurst指数 $1/4$ の分数Brown運動」程度の粗さで、4次変分が有限・2次変分は無限大である【引用】（Swanson）。空間方向は次項のとおりBrown運動と同じ粗さ。**時間方向の粗さが通常のSDE（$1/2$ 未満）より悪いことは、§9の数値解法の収束次数 $1/4$ に直結する。**
 
 ### 4.5 不変測度
 
@@ -484,8 +484,8 @@ $$
 
 である【引用】（Da Prato–Zabczyk『Ergodicity for Infinite Dimensional Systems』）。$\mu$-a.s. に $u$ は連続で $V$ は下に有界だから、右辺は確率測度として意味をもつ。形式的には「$\nu\propto e^{-2\mathcal E(u)}\mathcal Du$」だが、$\mathcal Du$（Lebesgue測度）は存在せず（系2.3）、勾配エネルギーの部分をGauss測度 $\mu$ に吸収して初めて意味がつく。
 
-- **係数2の由来【証明：Galerkin近似の段階】。** $N$ モードに射影した系は $\mathbb{R}^N$ 上の勾配系 $dx = -\nabla E_N(x)\,dt+d\beta$ で、$L^* = \nabla\cdot(\nabla E_N\,\cdot)+\tfrac12\Delta$ に対し $L^*e^{-2E_N} = \nabla\cdot(\nabla E_N\,e^{-2E_N}-\nabla E_N\,e^{-2E_N})=0$。一般に $du = -\frac{\delta\mathcal E}{\delta u}dt+\sqrt{2\varepsilon}\,dW$ なら $\nu\propto e^{-\mathcal E/\varepsilon}$ で、本ノートの規約は $\varepsilon=1/2$ に当たる。§12でこの係数を数値的に確認した。
-- **地形の言葉との接続。** これは有限次元の勾配系のGibbs分布 $e^{-U/\varepsilon}$ の無限次元版であり、「ポテンシャル地形」はエネルギー汎関数 $\mathcal E$ になる。準安定状態間の遷移（核生成）のKramers型公式と、無限次元のFreidlin–Wentzell理論が対応する【引用】（Faris–Jona-Lasinio）。非勾配系（一般の反応拡散系）では、有限次元と同じく準ポテンシャルは $\mathcal E$ のような閉じた形をもたない。
+- **係数2の由来【証明：Galerkin近似の段階】。** $N$ モードに射影した系は $\mathbb{R}^N$ 上の勾配系 $dx = -\nabla E_N(x)\,dt+d\beta$ で、$L^* = \nabla\cdot(\nabla E_N\,\cdot)+\tfrac12\Delta$ に対し $L^*e^{-2E_N} = \nabla\cdot(\nabla E_N\,e^{-2E_N}-\nabla E_N\,e^{-2E_N})=0$。一般に $du = -\frac{\delta\mathcal E}{\delta u}dt+\sqrt{2D}\,dW$ なら $\nu\propto e^{-\mathcal E/D}$ で、本ノートの規約は $D=1/2$ に当たる（この $D$ は拡散係数 $a/2$ で、領域の $D$ とは別。小ノイズの規約 $\sqrt\varepsilon\,dW$ とは $\varepsilon=2D$、ここでは $\varepsilon=1$）。§12でこの係数を数値的に確認した。
+- **地形の言葉との接続。** これは有限次元の勾配系のGibbs分布 $e^{-U/D}$ の無限次元版であり、「ポテンシャル地形」はエネルギー汎関数 $\mathcal E$ になる。準安定状態間の遷移（核生成）のKramers型公式と、無限次元のFreidlin–Wentzell理論が対応する【引用】（Faris–Jona-Lasinio）。非勾配系（一般の反応拡散系）では、有限次元と同じく準ポテンシャルは $\mathcal E$ のような閉じた形をもたない。
 
 ### 6.4 $d\ge2$ の時空ホワイトノイズ：繰り込みが必要になる
 
@@ -498,10 +498,10 @@ $$
 となる【形式的導出】（$\sum_{0<\vert k\vert\le N}\frac1{2\vert k\vert^2}\cdot\frac1{(2\pi)^2}$ と $\sum_{0<\vert k\vert\le N}\vert k\vert^{-2}\sim2\pi\log N$。後者は§12で数値確認）。【引用】このとき次が知られている。
 
 - **$d=2$（Da Prato–Debussche）。** Wickべき $:W_A^2: = \lim(W_{A,N}^2-C_N)$、$:W_A^3: = \lim(W_{A,N}^3-3C_NW_{A,N})$ は負の正則性の超関数として収束する。非線形項を $u_N^3-3C_Nu_N$ に置き換えた方程式の解は $N\to\infty$ で非自明な極限に収束し、残差 $v=u-W_A$ は正の正則性をもつ関数として、通常の意味でPDEを満たす。繰り込みをしないと極限は自明になる（Hairer–Ryser–Weber）。
-- **$d=3$。** $W_A$ の正則性が $-\tfrac12$ 未満になり、上の分解1回では積が定義できない。正則性構造（Hairer）やparacontrolled distributions（Gubinelli–Imkeller–Perkowski）が必要になる。本シリーズでは名称と位置づけのみ扱う。
+- **$d=3$。** $W_A$ の正則性が $-\tfrac12$ 未満になり、上の分解1回では積が定義できない。regularity structures（Hairer）やparacontrolled distributions（Gubinelli–Imkeller–Perkowski）が必要になる。本シリーズでは名称と位置づけのみ扱う。
 - **$d\ge4$。** 劣臨界でなくなり、これらの理論の適用範囲外。
 
-**学習者への要点。** 「ノイズを白色にする極限」と「非線形項」は $d\ge2$ では可換でない。空間2次元以上の確率的反応拡散モデルでは、ノイズの相関長（または格子間隔）がモデルのパラメータとして残り、それを0に飛ばした普遍的なモデルは素朴には存在しない。§10.2のRDMEの格子極限の問題と同根である。
+**学習者への要点。** 「ノイズをホワイトノイズにする極限」と「非線形項」は $d\ge2$ では可換でない。空間2次元以上の確率的反応拡散モデルでは、ノイズの相関長（または格子間隔）がモデルのパラメータとして残り、それを0に飛ばした普遍的なモデルは素朴には存在しない。§10.2のRDMEの格子極限の問題と同根である。
 
 ### 6.5 有色ノイズによる回避
 
@@ -530,7 +530,7 @@ $$
 
 $\partial_th = \nu\,\partial_x^2h+\tfrac\lambda2(\partial_xh)^2+\sqrt D\,\xi$（$d=1$、$\xi$ は時空ホワイトノイズ）。線形部分（Edwards–Wilkinson方程式＝確率熱方程式）の解は空間について $1/2$ 未満の正則性しかないので、$\partial_xh$ は超関数であり $(\partial_xh)^2$ は定義できない。
 
-【形式的導出】$Z := \exp(\tfrac\lambda{2\nu}h)$（Cole–Hopf変換）とおくと、滑らかな $h$ に対しては $\partial_tZ-\nu\,\partial_x^2Z = \tfrac\lambda{2\nu}Z\,\big(\partial_th-\nu\,\partial_x^2h-\tfrac\lambda2(\partial_xh)^2\big)$ が成り立つ（§12でSymPyにより確認）ので、$Z$ は乗法的ノイズの確率熱方程式 $\partial_tZ = \nu\,\partial_x^2Z+\tfrac{\lambda\sqrt D}{2\nu}Z\,\xi$ を形式的に満たす。こちらは定理6.3の型でItô–Walshの意味で適切であり、正の初期値に対して $Z>0$（Mueller）なので $h := \tfrac{2\nu}\lambda\log Z$ が定義できる（**Cole–Hopf解**、Bertini–Giacomin）。Itôの公式の2次の項は $\delta(0)$ に比例する無限大の定数になり、Cole–Hopf解が満たすのは「$(\partial_xh)^2-\infty$」という繰り込まれたKPZ方程式である。方程式そのものに直接意味を与えたのがHairer（2013）である。スケーリング指数（揺らぎ $t^{1/3}$、相関長 $t^{2/3}$）とTracy–Widom型の揺らぎは厳密に示されている（Amir–Corwin–Quastel、Sasamoto–Spohn）。$d\ge2$ のKPZ方程式は臨界または超臨界で、一般論は未確立。
+【形式的導出】$Z := \exp(\tfrac\lambda{2\nu}h)$（Cole–Hopf変換）とおくと、滑らかな $h$ に対しては $\partial_tZ-\nu\,\partial_x^2Z = \tfrac\lambda{2\nu}Z\,\big(\partial_th-\nu\,\partial_x^2h-\tfrac\lambda2(\partial_xh)^2\big)$ が成り立つ（§12でSymPyにより確認）ので、$Z$ は乗法的ノイズの確率熱方程式 $\partial_tZ = \nu\,\partial_x^2Z+\tfrac{\lambda\sqrt D}{2\nu}Z\,\xi$ を形式的に満たす。こちらは定理6.3の型でItô–Walshの意味で適切であり、正の初期値に対して $Z>0$（Mueller）なので $h := \tfrac{2\nu}\lambda\log Z$ が定義できる（**Cole–Hopf解**、Bertini–Giacomin）。Itôの公式の2次の項は $\delta(0)$ に比例する無限大の定数になり、Cole–Hopf解が満たすのは「$(\partial_xh)^2-\infty$」という繰り込まれたKPZ方程式である。方程式そのものに直接意味を与えたのがHairer（2013）である。スケーリング指数（ゆらぎ $t^{1/3}$、相関長 $t^{2/3}$）とTracy–Widom型のゆらぎは厳密に示されている（Amir–Corwin–Quastel、Sasamoto–Spohn）。$d\ge2$ のKPZ方程式は臨界または超臨界で、一般論は未確立。
 
 ## 8. 決定論的PDEとの関係の整理
 
@@ -579,12 +579,12 @@ $$
 **数学的な位置づけ（誤解しやすい）。**
 
 - 【引用】相互作用のない場合、Dean–Kawasaki方程式のマルチンゲール解は、係数が粒子数 $N\in\mathbb{N}$ と整合し、かつ初期測度が $\frac1N\sum_{i=1}^N\delta_{x_i}$ の形のときに限って存在し、そのとき解は独立な $N$ 個のBrown粒子の経験測度に限られる（Konarovskyi–Lehmann–von Renesse）。つまりこの方程式は粒子系の書き直しであり、§6の意味で解ける連続体のSPDEではない（解はデルタ関数の和で、$\sqrt\rho$ は意味をもたない）。
-- 厳密に意味をもつのは、(i) $N\to\infty$ の極限であるMcKean–Vlasov方程式、(ii) その周りの揺らぎ $\sqrt N(\mu^N-\mu)$ が従う**線形**SPDE（中心極限定理。Dean–Kawasaki方程式を $\mu$ の周りで線形化し、ノイズを $\nabla\cdot(\sigma\sqrt{\mu_t}\,\boldsymbol\xi)$ としたもの）【引用】、(iii) ノイズを切断・正則化したモデル（要確認：文献）である。
+- 厳密に意味をもつのは、(i) $N\to\infty$ の極限であるMcKean–Vlasov方程式、(ii) その周りのゆらぎ $\sqrt N(\mu^N-\mu)$ が従う**線形**SPDE（中心極限定理。Dean–Kawasaki方程式を $\mu$ の周りで線形化し、ノイズを $\nabla\cdot(\sigma\sqrt{\mu_t}\,\boldsymbol\xi)$ としたもの）【引用】、(iii) ノイズを切断・正則化したモデル（要確認：文献）である。
 - (ii) は、MB2の線形ノイズ近似（van KampenのΩ展開）の空間版にあたる。
 
 ### 8.3 共通ノイズつきFokker–Planck方程式
 
-全粒子に共通のBrown運動 $B$ を加え、$dX^i = b\,dt+\sigma\,dW^i+\sigma^0\,dB$ とする。$N\to\infty$ でも $B$ の揺らぎは平均化されず、極限は $B$ で条件付けた法則 $\mu_t = \mathrm{Law}(X_t\mid\mathcal F_t^B)$ になる。
+全粒子に共通のBrown運動 $B$ を加え、$dX^i = b\,dt+\sigma\,dW^i+\sigma^0\,dB$ とする。$N\to\infty$ でも $B$ のゆらぎは平均化されず、極限は $B$ で条件付けた法則 $\mu_t = \mathrm{Law}(X_t\mid\mathcal F_t^B)$ になる。
 
 【形式的導出】$\varphi(X_t)$ にItôの公式を使い、$\mathcal F^B$ で条件付き期待値をとると、$dW$ の積分は消え、$dB$ の積分は残る：
 
@@ -628,7 +628,7 @@ $$
 \partial_tu = \frac12\mathrm{Tr}\big(Q\,D^2u\big)+\langle Ax+F(x),Du\rangle,\qquad u(0,\cdot)=\varphi
 $$
 
-という無限個の変数をもつPDEを満たす【引用】（Da Prato–Zabczyk）。$\langle Ax,Du\rangle$ は $x\in D(A)$ でしか意味をもたないので、解の概念に注意が要る。線形の場合は§4から直接 $P_t\varphi(x) = \int\varphi(S(t)x+y)\,N(0,Q_t)(dy)$（Mehlerの公式）と書ける【証明：定理4.1】。前進方程式は、柱状関数 $\varphi$ に対する $\frac d{dt}\int\varphi\,d\mu_t = \int\mathcal L\varphi\,d\mu_t$ という測度の方程式であり、Lebesgue密度による表示はない（系2.3）。§6.3のように、Gauss測度に対する密度としてなら書ける場合がある。
+という無限個の変数をもつPDEを満たす【引用】（Da Prato–Zabczyk）。$\langle Ax,Du\rangle$ は $x\in D(A)$ でしか意味をもたないので、解の概念に注意が要る。線形の場合は§4から直接 $P_t\varphi(x) = \int\varphi(S(t)x+y)\,N(0,Q_t)(dy)$（Mehlerの公式）と書ける【証明：定理4.1】。前進方程式は、柱状関数 $\varphi$ に対する $\frac d{dt}\int\varphi\,d\mu_t = \int L\varphi\,d\mu_t$ という測度の方程式であり、Lebesgue密度による表示はない（系2.3）。§6.3のように、Gauss測度に対する密度としてなら書ける場合がある。
 
 ## 9. 数値解法
 
@@ -685,7 +685,7 @@ $$
 
 1. 格子ノイズの係数 $\Delta x^{-d/2}$ の付け忘れ（§9.1）。
 2. $d\ge2$ の時空ホワイトノイズで格子を細かくすると、1点の分散が $d=2$ で $\log(1/\Delta x)$、$d=3$ で $1/\Delta x$ に比例して発散する。**格子幅に依存する結果は、数値誤差ではなく連続極限が存在しないことの現れである**（§6.4）。
-3. 乗法的ノイズ $\sigma(u)\dot W$ をEuler–丸山型で離散化するとItô–Walsh解に対応する。Stratonovich型のつもりで使わない（§6.2）。
+3. 乗法的ノイズ $\sigma(u)\dot W$ をEuler–Maruyama型で離散化するとItô–Walsh解に対応する。Stratonovich型のつもりで使わない（§6.2）。
 4. $\sqrt u$ 型のノイズでは、陽的スキームが非負性を壊す。
 
 ## 10. 応用
@@ -706,13 +706,13 @@ $$
 
 - ボクセルあたりの分子数が多いとき、RDMEの拡散近似が§10.1の方程式の空間離散版になる。
 - **格子極限の問題【引用】。** 2分子反応を含むRDMEは、$d\ge2$ で反応率定数を固定して $h\to0$ とすると、2分子反応が起こらなくなる（点粒子は連続空間で出会わない）。RDMEは決定論的な反応拡散方程式の「差分近似」のように $h\to0$ で収束するモデルではなく、$h$ に下限（反応半径より十分大きい）と上限（ボクセル内が均一とみなせる）がある中間スケールのモデルである（Isaacson、Hellander–Hellander–Petzold）。微視的モデルはSmoluchowski型・Doi型の粒子反応モデルである。
-- これは§6.4（$d\ge2$ で白色極限と非線形項が可換でない）と同じ現象の離散・粒子版である。
+- これは§6.4（$d\ge2$ でホワイトノイズ極限と非線形項が可換でない）と同じ現象の離散・粒子版である。
 
 ### 10.3 その他の応用（位置づけ）
 
 | 分野 | 方程式 | 本ノートとの関係 |
 |---|---|---|
-| 揺らぐ流体力学 | Landau–Lifshitz–Navier–Stokes方程式（応力に熱揺らぎ） | 揺動散逸関係がノイズの共分散を決める（PH6・PH7）。非線形版は§6.4と同じ困難をもつ |
+| ゆらぐ流体力学 | Landau–Lifshitz–Navier–Stokes方程式（応力に熱ゆらぎ） | 揺動散逸関係がノイズの共分散を決める（PH6・PH7）。非線形版は§6.4と同じ困難をもつ |
 | 界面成長 | Edwards–Wilkinson（＝確率熱方程式）、KPZ | §4、§7.3 |
 | 相分離・核生成 | 確率Allen–Cahn（非保存）、Cahn–Hilliard–Cook（保存型ノイズ） | §6.3 |
 | 神経科学 | 確率ケーブル方程式、確率的神経場方程式 | Walshの理論の出発点。§6.2 |
@@ -738,7 +738,7 @@ $$
 1. **線形の確率熱方程式を中心に据える。** 各Fourierモードが独立なOU過程になるので、学習者が既に知っている対象だけで、存在条件・次元の制約・正則性・不変測度・数値解法の収束次数がすべて計算できる。抽象論（第2・3章）はその直前に必要最小限だけ置く。
 2. **半群アプローチを主軸にし、確率場・変分は「何が新たに扱えるか」で導入する。** 3流儀を並列に概説すると、学習者はどれも使えないまま終わる。
 3. **解の概念を独立した短い章にする。** 2軸の混同が、文献を読むときの最大の障害だからである。
-4. **特異SPDEは「なぜ繰り込みが要るか」と「確立した結果・未解決の区別」だけを書く。** 正則性構造の技術は本シリーズの範囲外とする。
+4. **特異SPDEは「なぜ繰り込みが要るか」と「確立した結果・未解決の区別」だけを書く。** regularity structures の技術は本シリーズの範囲外とする。
 5. **各章に厳密値つきの数値実験を置く。** 本ノート§12の検算は、そのまま演習の正解値になる。
 
 | 章 | 題 | 頁 | 核心 | 本ノート |
@@ -753,10 +753,10 @@ $$
 | 7 | 確率場アプローチ | 28 | マルチンゲール測度、Walshの積分、熱・波動方程式、比較定理、Dalangの条件 | §3.3、§6.5、§7.1 |
 | 8 | 変分アプローチ | 28 | Gelfandの三つ組、単調作用素、Krylov–Rozovskiiの定理、エネルギー等式、確率的放物性 | §3.2、§8.3 |
 | 9 | 長時間挙動 | 26 | 不変測度の存在（Krylov–Bogoliubov）と一意性、勾配系とGibbs測度、無限次元のKolmogorov方程式 | §4.5、§6.3、§8.5 |
-| 10 | 粒子系・フィルタリングとSPDE | 24 | McKean–Vlasov極限、揺らぎ、Dean–Kawasaki方程式、共通ノイズ、Zakai方程式 | §8.2〜8.4 |
+| 10 | 粒子系・フィルタリングとSPDE | 24 | McKean–Vlasov極限、ゆらぎ、Dean–Kawasaki方程式、共通ノイズ、Zakai方程式 | §8.2〜8.4 |
 | 11 | 特異SPDEへの展望 | 16 | 繰り込みの必要性、Da Prato–Debussche分解、KPZとCole–Hopf、確率Navier–Stokes | §6.4、§7.2、§7.3 |
 | 12 | 数値解法 | 30 | 格子ノイズの係数、安定性、収束次数、指数Euler、検証法 | §9 |
-| 13 | 応用と統計的推測 | 26 | 確率的反応拡散とRDME、揺らぐ流体力学、空間集団遺伝学、スペクトルMLE、離散・局所観測 | §10 |
+| 13 | 応用と統計的推測 | 26 | 確率的反応拡散とRDME、ゆらぐ流体力学、空間集団遺伝学、スペクトルMLE、離散・局所観測 | §10 |
 | 付録 | 非等方型Kolmogorov連続性定理、記号表、数値実験の仕様 | 12 | | |
 
 **他の参考書との境界。** OU過程と有限次元のFP方程式はPR6に、Kramersの公式と準ポテンシャルはPR5・PH7に、線形ノイズ近似はMB2に置き、本書はその無限次元版だけを書く（重複させない）。フィルタリングの一般論（Kallianpur–Striebelの公式の証明など）はPR9に置き、本書第10章はZakai方程式をSPDEとして解く部分に限る。
@@ -827,7 +827,7 @@ $$
 - **規約を変えない。** 熱方程式は $dX=\Delta X\,dt+dW$。文献から式を引くときは§4.6の表で換算し、換算したことを注記する。$\tfrac12\Delta$ の流儀の文献ではBrown橋そのものが不変測度になる。
 - 【証明】【形式的導出】【引用】のラベルを維持する。【引用】を【証明】に格上げする場合は、原典の仮定を確認してから書く。
 - 一般には成り立たないことを一般的に書かない。とくに (i)「SPDEの解は関数である」（$d\ge2$ のホワイトノイズでは偽）、(ii)「不変測度は $e^{-2\mathcal E}$」（勾配系でかつ参照Gauss測度が存在する場合のみ）、(iii)「Dean–Kawasaki方程式を解く」（§8.2）、(iv)「RDMEは $h\to0$ で反応拡散SPDEに収束する」（§10.2）。
-- 解の概念は必ず2軸で書く（§5）。用語集に `mild解`、`解析的弱解`、`マルチンゲール解`、`円筒Wiener過程`、`確率畳み込み`、`時空ホワイトノイズ`、`繰り込み` を登録する。regularity structures と paracontrolled distributions は無理に訳さず「正則性構造」「paracontrolled distributions」とする。
+- 解の概念は必ず2軸で書く（§5）。用語集に `mild解`、`解析的弱解`、`マルチンゲール解`、`円筒Wiener過程`、`確率畳み込み`、`時空ホワイトノイズ`、`繰り込み` を登録する。regularity structures と paracontrolled distributions は訳さず、原綴のまま使う。
 
 ### 13.2 追加すべき演習（難易度）
 
