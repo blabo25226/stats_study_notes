@@ -10,6 +10,7 @@
 | `_schema.yaml` | キー・型・値域の定義。検査スクリプトが読む |
 | `mathematics.yaml` ほか分野別6ファイル（`probability` `statistics` `medical-statistics` `machine-learning` `physics` `mathematical-biology`） | 用語 |
 | `abbreviations.yaml` | 略語 |
+| `names.yaml` | 人名の日本語表記（個人・連名・派生語）。表記が定まらないものは「原綴のまま」 |
 | `notation.yaml` | 記法の規約、衝突する記号、分布の母数 |
 
 ## 用語の項目

@@ -20,7 +20,7 @@ updated: 2026-12-24
 
 ### 0.1 位置づけ
 
-このノートは参考書 MB2（確率的数理生物学）の中核であり、MB3（細胞運命・GRN・地形）と MB6（逆問題）の出発点を兼ねる。前提は、連続時間Markov連鎖と計数過程（PR3、SV2）、Itô解析とSDE（PR4）、Fokker–Planck方程式（PR6）である。稀事象と遷移率の詳細は別ノート「大偏差原理・Freidlin–Wentzell理論・準ポテンシャルと遷移率」に委ね、ここでは結論と落とし穴だけを書く。
+このノートは参考書 MB2（確率的数理生物学）の中核であり、MB3（細胞運命・GRN・地形）と MB6（逆問題）の出発点を兼ねる。前提は、連続時間マルコフ連鎖と計数過程（PR3、SV2）、伊藤解析とSDE（PR4）、フォッカープランク方程式（PR6）である。稀事象と遷移率の詳細は別ノート「大偏差原理、フレイドリン・ヴェンツェル理論、準ポテンシャルと遷移率」に委ね、ここでは結論と落とし穴だけを書く。
 
 各主張には次のラベルを付ける。
 
@@ -32,8 +32,8 @@ updated: 2026-12-24
 
 - 状態は分子数ベクトル $X(t)\in\mathbb{Z}_{\ge 0}^d$。反応 $r=1,\dots,R$ は化学量論ベクトル $\nu_r\in\mathbb{Z}^d$ と傾向関数 $a_r(x)\ge 0$ をもつ。化学量論行列は $S=[\nu_1\ \cdots\ \nu_R]$（$d\times R$）、$\boldsymbol a(x)=(a_1(x),\dots,a_R(x))^{\top}$。
 - 系サイズ（体積）を $\Omega$、濃度を $x=n/\Omega$、巨視的濃度を $\bar x(t)$、線形ノイズ近似のゆらぎを $\xi$ と書く。
-- SDE は $dX_t=b(X_t)\,dt+\sigma(X_t)\,dW_t$（Itô型）、$a=\sigma\sigma^{\top}$。既存ノート「フォッカープランク方程式調査_1021」のドリフト $a(x,t)$・拡散 $b^2(x,t)$ は、このノートの $b$・$a$ に対応する。
-- 確率母関数は $G(z,t)=E[z^{N(t)}]$。$(a)_k=a(a+1)\cdots(a+k-1)$ は Pochhammer 記号、${}_1F_1(a;c;u)=\sum_{k\ge 0}\frac{(a)_k}{(c)_k}\frac{u^k}{k!}$ は合流型超幾何関数。
+- SDE は $dX_t=b(X_t)\,dt+\sigma(X_t)\,dW_t$（伊藤型）、$a=\sigma\sigma^{\top}$。既存ノート「フォッカープランク方程式調査_1021」のドリフト $a(x,t)$・拡散 $b^2(x,t)$ は、このノートの $b$・$a$ に対応する。
+- 確率母関数は $G(z,t)=E[z^{N(t)}]$。$(a)_k=a(a+1)\cdots(a+k-1)$ はポッホハマー記号、${}_1F_1(a;c;u)=\sum_{k\ge 0}\frac{(a)_k}{(c)_k}\frac{u^k}{k!}$ は合流型超幾何関数。
 - 平均バーストサイズは $\bar b$ と書き、ドリフト $b(\cdot)$ と区別する。傾向関数 $a_r$ は必ず添字をつけ、並べたベクトルは太字 $\boldsymbol a$ とし、拡散行列 $a$ と区別する。分解速度は $\delta$（タンパク質は $\delta_p$）、捕捉効率は $q$（2節の離散版の命題だけは $q=\bar b/(1+\bar b)$）、WKB の共役変数は $\zeta$、推定対象のパラメータは $\theta$。
 
 ### 0.3 テレグラフモデルと定数の固定
@@ -50,7 +50,7 @@ $$
 | $\kappa_{\mathrm{off}}$ | $k_{\mathrm{off}}/\delta$ | 無次元の OFF 化率 |
 | $\rho$ | $k_{\mathrm{syn}}/\delta$ | 常に ON のときの定常平均 |
 | $\bar b$ | $k_{\mathrm{syn}}/k_{\mathrm{off}}=\rho/\kappa_{\mathrm{off}}$ | 平均バーストサイズ（ON 期間1回あたりの合成数の平均） |
-| Fano因子 $F$ | $\mathrm{Var}(N)/E[N]$ | Poisson 分布で $1$ |
+| ファノ因子 $F$ | $\mathrm{Var}(N)/E[N]$ | ポアソン分布で $1$ |
 | $\mathrm{CV}^2$ | $\mathrm{Var}(N)/E[N]^2$ | ノイズ強度（文献の $\eta^2$） |
 
 **バースト頻度**という語は文献で2通りに使われるので、このノートでは次のように固定する。
@@ -64,11 +64,11 @@ $$
 
 ### 1.1 定義
 
-**定義1.1（反応ネットワークの確率モデル）** $X$ は $\mathbb{Z}_{\ge 0}^d$ 上の連続時間Markov連鎖で、状態 $x$ から $x+\nu_r$ への遷移率が $a_r(x)$ であるものとする。$x+\nu_r\notin\mathbb{Z}_{\ge 0}^d$ となる $x$ では $a_r(x)=0$ とする。
+**定義1.1（反応ネットワークの確率モデル）** $X$ は $\mathbb{Z}_{\ge 0}^d$ 上の連続時間マルコフ連鎖で、状態 $x$ から $x+\nu_r$ への遷移率が $a_r(x)$ であるものとする。$x+\nu_r\notin\mathbb{Z}_{\ge 0}^d$ となる $x$ では $a_r(x)=0$ とする。
 
-**仮定1.2（非爆発）** 有限時間に無限回の遷移が起きない。傾向関数が $x$ の1次以下（0次・1次反応だけ）なら成り立つ。2次以上の反応を含む場合は個別に確認が必要である（Lyapunov関数による十分条件が知られている。【引用】Anderson–Kurtz 2015）。
+**仮定1.2（非爆発）** 有限時間に無限回の遷移が起きない。傾向関数が $x$ の1次以下（0次・1次反応だけ）なら成り立つ。2次以上の反応を含む場合は個別に確認が必要である（リヤプノフ関数による十分条件が知られている。【引用】Anderson–Kurtz 2015）。
 
-$p(x,t)=P(X(t)=x)$ が満たす Kolmogorov 前進方程式が**化学マスター方程式（CME）**である。
+$p(x,t)=P(X(t)=x)$ が満たすコルモゴロフ前進方程式が**化学マスター方程式（CME）**である。
 
 $$
 \frac{\partial p(x,t)}{\partial t}=\sum_{r=1}^{R}\Bigl[a_r(x-\nu_r)\,p(x-\nu_r,t)-a_r(x)\,p(x,t)\Bigr]
@@ -88,11 +88,11 @@ $$
 
 【証明】有限台の $f$ について、$\sum_x p(x)a_r(x)f(x+\nu_r)$ で $x'=x+\nu_r$ と置き換えると $\sum_{x'}f(x')\,a_r(x'-\nu_r)p(x'-\nu_r)$ になる。したがって $(L^{*}p)(x)=\sum_r[a_r(x-\nu_r)p(x-\nu_r)-a_r(x)p(x)]$ で、CME の右辺に一致する。$\blacksquare$
 
-これは拡散過程での「後退方程式は $L$、Fokker–Planck方程式は $L^{*}$」と同じ構造である。CME は離散状態空間での Fokker–Planck方程式にあたる。
+これは拡散過程での「後退方程式は $L$、フォッカープランク方程式は $L^{*}$」と同じ構造である。CME は離散状態空間でのフォッカープランク方程式にあたる。
 
 ### 1.3 モーメント方程式
 
-【引用】（Dynkin の公式）適切な可積分性のもとで $f(X(t))-f(X(0))-\int_0^t(Lf)(X(s))\,ds$ はマルチンゲールであり、$\frac{d}{dt}E[f(X(t))]=E[(Lf)(X(t))]$ が成り立つ。
+【引用】（ディンキンの公式）適切な可積分性のもとで $f(X(t))-f(X(0))-\int_0^t(Lf)(X(s))\,ds$ はマルチンゲールであり、$\frac{d}{dt}E[f(X(t))]=E[(Lf)(X(t))]$ が成り立つ。
 
 **命題1.4（平均と共分散の方程式）** $E\lvert X(t)\rvert^2<\infty$ かつ $E[\lvert X\rvert^2 a_r(X)]<\infty$ とする。$m=E[X]$、$\Sigma=\mathrm{Cov}(X)$ について
 
@@ -120,11 +120,11 @@ $$
 なので $\frac{d}{dt}E[XX^{\top}]=E[X(S\boldsymbol a)^{\top}]+E[(S\boldsymbol a)X^{\top}]+S\,\mathrm{diag}(E[\boldsymbol a])S^{\top}$。ここから $\frac{d}{dt}(mm^{\top})=m(SE[\boldsymbol a])^{\top}+(SE[\boldsymbol a])m^{\top}$ を引くと第2式になる。$\boldsymbol a$ が1次なら $\mathrm{Cov}(S\boldsymbol a(X),X)=SW\Sigma$ である。$\blacksquare$
 
 > [!warning] 誤りやすい点
-> $\boldsymbol a$ が非線形（2分子反応、Hill 型の制御）のとき、$E[\boldsymbol a(X)]\ne \boldsymbol a(E[X])$ であり、平均の方程式は高次モーメントを含んで閉じない。決定論的な反応速度式は「平均の方程式」ではない。分布によらず両者の一致が保証されるのは1次以下のネットワークである（非線形でも特定の分布では一致しうる。例えば $X$ が Poisson 分布に従う時点では $E[X(X-1)]=(E[X])^2$ で、巨視的な2次の質量作用則と一致する）。
+> $\boldsymbol a$ が非線形（2分子反応、ヒル型の制御）のとき、$E[\boldsymbol a(X)]\ne \boldsymbol a(E[X])$ であり、平均の方程式は高次モーメントを含んで閉じない。決定論的な反応速度式は「平均の方程式」ではない。分布によらず両者の一致が保証されるのは1次以下のネットワークである（非線形でも特定の分布では一致しうる。例えば $X$ がポアソン分布に従う時点では $E[X(X-1)]=(E[X])^2$ で、巨視的な2次の質量作用則と一致する）。
 
 ### 1.4 ランダム時間変更表現と計数過程マルチンゲール
 
-【引用】（Kurtz。Ethier–Kurtz 1986 第6章、Anderson–Kurtz 2015）仮定1.2のもとで、独立な単位率 Poisson 過程 $Y_1,\dots,Y_R$ を用いて
+【引用】（カーツ。Ethier–Kurtz 1986 第6章、Anderson–Kurtz 2015）仮定1.2のもとで、独立な単位率ポアソン過程 $Y_1,\dots,Y_R$ を用いて
 
 $$
 X(t)=X(0)+\sum_{r=1}^{R}\nu_r\,Y_r\!\left(\int_0^t a_r(X(s))\,ds\right)
@@ -140,11 +140,11 @@ $$
 X(t)=X(0)+\int_0^t S\boldsymbol a(X(s))\,ds+\sum_r\nu_rM_r(t)
 $$
 
-をもつ。第2項が決定論的反応速度式に対応する有界変動部分、第3項がマルチンゲール部分で、その可予測二次変分は $\int_0^t S\,\mathrm{diag}(\boldsymbol a(X(s)))S^{\top}ds$ である。3節の拡散近似は、このマルチンゲール部分を同じ二次変分をもつ Brown 運動の確率積分に置き換える操作である。
+をもつ。第2項が決定論的反応速度式に対応する有界変動部分、第3項がマルチンゲール部分で、その可予測二次変分は $\int_0^t S\,\mathrm{diag}(\boldsymbol a(X(s)))S^{\top}ds$ である。3節の拡散近似は、このマルチンゲール部分を同じ二次変分をもつブラウン運動の確率積分に置き換える操作である。
 
 ### 1.5 生存時間解析と同じ構造
 
-強度 $a_r(X(t-))=c_r\,h_r(X(t-))$ は、Aalen の乗法的強度モデル $Y(t)\lambda(t)$（$\lambda$ はハザード）と同じ形をしている。分解反応 $M\to\varnothing$ では、各分子がハザード $\delta$ をもち、リスク集合の大きさが $n$ である。
+強度 $a_r(X(t-))=c_r\,h_r(X(t-))$ は、アーレンの乗法的強度モデル $Y(t)\lambda(t)$（$\lambda$ はハザード）と同じ形をしている。分解反応 $M\to\varnothing$ では、各分子がハザード $\delta$ をもち、リスク集合の大きさが $n$ である。
 
 | 生存時間解析（SV2） | 反応ネットワーク |
 |---|---|
@@ -161,7 +161,7 @@ $$
 \ell(c)=\sum_{r=1}^{R}\left[\int_0^T\log\bigl(c_rh_r(X(s-))\bigr)\,dR_r(s)-c_r\int_0^T h_r(X(s))\,ds\right]
 $$
 
-である。$c_r$ で微分して $0$ と置くと $\hat c_r=R_r(T)/\int_0^T h_r(X(s))ds$ を得る。真値でのスコアは $M_r(T)/c_r$ でマルチンゲールになり、漸近正規性はマルチンゲール中心極限定理から従う。これは Cox モデルの部分尤度の漸近理論と同じ道具立てである。
+である。$c_r$ で微分して $0$ と置くと $\hat c_r=R_r(T)/\int_0^T h_r(X(s))ds$ を得る。真値でのスコアは $M_r(T)/c_r$ でマルチンゲールになり、漸近正規性はマルチンゲール中心極限定理から従う。これはコックスモデルの部分尤度の漸近理論と同じ道具立てである。
 
 実際のデータでは発火時刻は見えない。離散時刻でしか観測できないことは区間打ち切りに、一部の分子種しか見えないことは潜在過程に対応する。8節の逆問題の難しさはここから生じる。なお、$\nu_r$ が等しい2つの反応は $X$ の経路からは区別できず、強度の和しか識別できない。
 
@@ -195,9 +195,9 @@ $$
 
 $s_0=se^{-\delta t}$ を代入すると主張を得る。$\blacksquare$
 
-第1因子は「初期の各分子が確率 $e^{-\delta t}$ で生き残る」二項間引き、第2因子は平均 $(k/\delta)(1-e^{-\delta t})$ の独立な Poisson 分布である。$t\to\infty$ で定常分布は $\mathrm{Poisson}(k/\delta)$、Fano因子は $1$。
+第1因子は「初期の各分子が確率 $e^{-\delta t}$ で生き残る」二項間引き、第2因子は平均 $(k/\delta)(1-e^{-\delta t})$ の独立なポアソン分布である。$t\to\infty$ で定常分布は $\mathrm{Poisson}(k/\delta)$、ファノ因子は $1$。
 
-**系2.2（合成率が時間変化する場合）** $k$ を既知の関数 $k(t)$ に置き換えても同じ計算ができ、第2因子は $\exp\bigl[(z-1)\int_0^tk(u)e^{-\delta(t-u)}du\bigr]$ になる。つまり合成率の経路を与えたとき、分子数は平均 $\int_0^tk(u)e^{-\delta(t-u)}du$ の Poisson 分布（と初期分子の間引きの和）に従う。
+**系2.2（合成率が時間変化する場合）** $k$ を既知の関数 $k(t)$ に置き換えても同じ計算ができ、第2因子は $\exp\bigl[(z-1)\int_0^tk(u)e^{-\delta(t-u)}du\bigr]$ になる。つまり合成率の経路を与えたとき、分子数は平均 $\int_0^tk(u)e^{-\delta(t-u)}du$ のポアソン分布（と初期分子の間引きの和）に従う。
 
 【証明】特性曲線上で $d\log G/dt=k(t)s_0e^{\delta t}$ を積分し、$s_0=se^{-\delta t}$ を代入する。$\blacksquare$
 
@@ -212,7 +212,7 @@ $$
 \end{align*}
 $$
 
-**定理2.3（Poisson–Beta 混合）** $k_{\mathrm{on}},k_{\mathrm{off}},k_{\mathrm{syn}},\delta>0$ とする。定常分布の母関数は
+**定理2.3（ポアソン・ベータ混合）** $k_{\mathrm{on}},k_{\mathrm{off}},k_{\mathrm{syn}},\delta>0$ とする。定常分布の母関数は
 
 $$
 G(z)={}_1F_1\bigl(\kappa_{\mathrm{on}};\ \kappa_{\mathrm{on}}+\kappa_{\mathrm{off}};\ \rho(z-1)\bigr)
@@ -239,25 +239,25 @@ $$
 s\,G''+(\kappa_{\mathrm{on}}+\kappa_{\mathrm{off}}-\rho s)\,G'-\kappa_{\mathrm{on}}\rho\,G=0 .
 $$
 
-$u=\rho s$ とおくと Kummer の方程式 $u\,G_{uu}+(c-u)\,G_u-\alpha G=0$（$\alpha=\kappa_{\mathrm{on}}$、$c=\kappa_{\mathrm{on}}+\kappa_{\mathrm{off}}$）になる。
+$u=\rho s$ とおくとクンマーの方程式 $u\,G_{uu}+(c-u)\,G_u-\alpha G=0$（$\alpha=\kappa_{\mathrm{on}}$、$c=\kappa_{\mathrm{on}}+\kappa_{\mathrm{off}}$）になる。
 
-手順3（解の選択）。$N$ は「常に ON」の出生死滅過程（定常分布 $\mathrm{Poisson}(\rho)$）に確率的に支配されるので、$G$ は整関数で、特に $u=0$ で解析的である。Kummer の方程式の $u=0$ での指数は $0$ と $1-c$ である。$c>0$ なので $1-c$ が非負整数になるのは $c=1$ のときだけで、その場合は第2の解が対数項をもつ。したがって $u=0$ で解析的な解は ${}_1F_1(\alpha;c;u)$ の定数倍に限られ、$G(1)=1$ から定数は $1$ である。
+手順3（解の選択）。$N$ は「常に ON」の出生死滅過程（定常分布 $\mathrm{Poisson}(\rho)$）に確率的に支配されるので、$G$ は整関数で、特に $u=0$ で解析的である。クンマーの方程式の $u=0$ での指数は $0$ と $1-c$ である。$c>0$ なので $1-c$ が非負整数になるのは $c=1$ のときだけで、その場合は第2の解が対数項をもつ。したがって $u=0$ で解析的な解は ${}_1F_1(\alpha;c;u)$ の定数倍に限られ、$G(1)=1$ から定数は $1$ である。
 
-手順4（混合表示）。$\alpha,c-\alpha>0$ のとき Euler の積分表示
+手順4（混合表示）。$\alpha,c-\alpha>0$ のときオイラーの積分表示
 
 $$
 {}_1F_1(\alpha;c;u)=\frac{\Gamma(c)}{\Gamma(\alpha)\Gamma(c-\alpha)}\int_0^1e^{u\varphi}\varphi^{\alpha-1}(1-\varphi)^{c-\alpha-1}\,d\varphi
 $$
 
-が成り立つ（$e^{u\varphi}$ を展開して項別積分すれば確かめられる）。$e^{\rho\varphi(z-1)}$ は $\mathrm{Poisson}(\rho\varphi)$ の母関数だから、$G$ は Beta 分布で混合した Poisson 分布の母関数である。母関数は分布を一意に定める。$\blacksquare$
+が成り立つ（$e^{u\varphi}$ を展開して項別積分すれば確かめられる）。$e^{\rho\varphi(z-1)}$ は $\mathrm{Poisson}(\rho\varphi)$ の母関数だから、$G$ はベータ分布で混合したポアソン分布の母関数である。母関数は分布を一意に定める。$\blacksquare$
 
-**潜在変数 $\Psi$ の意味（別証明）** $\Psi$ は「ON の割合」そのものではない。系2.2より、プロモーターの経路 $g(\cdot)$ を与えると、定常状態の $N(t)$ は平均 $k_{\mathrm{syn}}\int_0^\infty e^{-\delta u}g(t-u)\,du=\rho\,\Psi(t)$ の Poisson 分布に従う。ここで
+**潜在変数 $\Psi$ の意味（別証明）** $\Psi$ は「ON の割合」そのものではない。系2.2より、プロモーターの経路 $g(\cdot)$ を与えると、定常状態の $N(t)$ は平均 $k_{\mathrm{syn}}\int_0^\infty e^{-\delta u}g(t-u)\,du=\rho\,\Psi(t)$ のポアソン分布に従う。ここで
 
 $$
 \Psi(t)=\int_0^\infty\delta e^{-\delta u}\,g(t-u)\,du\in[0,1]
 $$
 
-は、過去の ON 状態を mRNA の寿命で指数的に重みづけた平均である。$(\Psi,g)$ は区分的決定論的Markov過程（$d\Psi/dt=\delta(g-\Psi)$）で、定常密度 $f_g(\varphi)$ は
+は、過去の ON 状態を mRNA の寿命で指数的に重みづけた平均である。$(\Psi,g)$ は区分的決定論的マルコフ過程（$d\Psi/dt=\delta(g-\Psi)$）で、定常密度 $f_g(\varphi)$ は
 
 $$
 \begin{align*}
@@ -268,7 +268,7 @@ $$
 
 を満たす。【証明】辺々加えると $\partial_\varphi[(1-\varphi)f_1-\varphi f_0]=0$。境界で流れが $0$ なので $(1-\varphi)f_1=\varphi f_0$、つまり $f=f_0+f_1$ として $f_1=\varphi f$、$f_0=(1-\varphi)f$。第2式に代入し $\psi=\varphi(1-\varphi)f$ とおくと $\psi'/\psi=\kappa_{\mathrm{on}}/\varphi-\kappa_{\mathrm{off}}/(1-\varphi)$。よって $f\propto\varphi^{\kappa_{\mathrm{on}}-1}(1-\varphi)^{\kappa_{\mathrm{off}}-1}$。$\blacksquare$
 
-この見方は8節で効いてくる。「Poisson の平均が、上流の活性を指数核で積分した潜在過程である」という構造が、積分観測の最も簡単な例になっている。
+この見方は8節で効いてくる。「ポアソンの平均が、上流の活性を指数核で積分した潜在過程である」という構造が、積分観測の最も簡単な例になっている。
 
 **系2.4（モーメントと確率関数）**
 
@@ -281,17 +281,17 @@ P(N=n)&=\frac{\rho^n}{n!}\,\frac{\Gamma(\kappa_{\mathrm{on}}+n)\,\Gamma(\kappa_{
 \end{align*}
 $$
 
-【証明】Poisson 分布の $k$ 次階乗モーメントは平均の $k$ 乗なので、$E[N^{\underline{k}}]=\rho^kE[\Psi^k]$。Beta 分布のモーメント $E[\Psi^k]=(\alpha)_k/(c)_k$ を使う。分散は全分散の法則で
+【証明】ポアソン分布の $k$ 次階乗モーメントは平均の $k$ 乗なので、$E[N^{\underline{k}}]=\rho^kE[\Psi^k]$。ベータ分布のモーメント $E[\Psi^k]=(\alpha)_k/(c)_k$ を使う。分散は全分散の法則で
 
 $$
 \mathrm{Var}(N)=E[\rho\Psi]+\mathrm{Var}(\rho\Psi)=\rho\frac{\kappa_{\mathrm{on}}}{c}+\rho^2\frac{\kappa_{\mathrm{on}}\kappa_{\mathrm{off}}}{c^2(c+1)},\qquad c=\kappa_{\mathrm{on}}+\kappa_{\mathrm{off}}
 $$
 
-となり、平均で割って $F=1+\rho\kappa_{\mathrm{off}}/(c(c+1))$。次元を戻すと主張の式になる。確率関数は $\int_0^1\frac{(\rho\varphi)^n}{n!}e^{-\rho\varphi}\,\mathrm{Beta}(\varphi)\,d\varphi$ に Euler の積分表示を使う。$\blacksquare$
+となり、平均で割って $F=1+\rho\kappa_{\mathrm{off}}/(c(c+1))$。次元を戻すと主張の式になる。確率関数は $\int_0^1\frac{(\rho\varphi)^n}{n!}e^{-\rho\varphi}\,\mathrm{Beta}(\varphi)\,d\varphi$ にオイラーの積分表示を使う。$\blacksquare$
 
-$\mathrm{CV}^2=1/E[N]+\kappa_{\mathrm{off}}/\bigl(\kappa_{\mathrm{on}}(\kappa_{\mathrm{on}}+\kappa_{\mathrm{off}}+1)\bigr)$ とも書ける。第1項が Poisson 的なノイズ、第2項がプロモーターの切り替えによるノイズで、後者は平均を上げても（$\rho$ を大きくしても）消えない。
+$\mathrm{CV}^2=1/E[N]+\kappa_{\mathrm{off}}/\bigl(\kappa_{\mathrm{on}}(\kappa_{\mathrm{on}}+\kappa_{\mathrm{off}}+1)\bigr)$ とも書ける。第1項がポアソン的なノイズ、第2項がプロモーターの切り替えによるノイズで、後者は平均を上げても（$\rho$ を大きくしても）消えない。
 
-### 2.3 極限：Poisson、負の二項分布、二峰
+### 2.3 極限：ポアソン、負の二項分布、二峰
 
 **命題2.5（バースト極限）** $\kappa_{\mathrm{on}}$ と $\bar b=\rho/\kappa_{\mathrm{off}}$ を固定して $\kappa_{\mathrm{off}}\to\infty$ とすると、定常分布は負の二項分布に分布収束する。
 
@@ -312,7 +312,7 @@ $$
 他の極限は次のとおり。
 
 - **速い切り替え**（$\kappa_{\mathrm{on}},\kappa_{\mathrm{off}}\to\infty$、比を固定）：$\Psi$ が $\kappa_{\mathrm{on}}/c$ に集中し、$\mathrm{Poisson}(\rho\kappa_{\mathrm{on}}/c)$ になる。
-- **遅い切り替え**（$\kappa_{\mathrm{on}},\kappa_{\mathrm{off}}<1$）：Beta 分布が U 字型になり、$\rho$ が大きければ $N$ の分布は $0$ 付近と $\rho$ 付近に峰をもつ。
+- **遅い切り替え**（$\kappa_{\mathrm{on}},\kappa_{\mathrm{off}}<1$）：ベータ分布が U 字型になり、$\rho$ が大きければ $N$ の分布は $0$ 付近と $\rho$ 付近に峰をもつ。
 
 **例2.6（線形モデルの二峰）** $\kappa_{\mathrm{on}}=\kappa_{\mathrm{off}}=0.3$、$\rho=30$ のとき、定常分布は $n=0$ と $n=27$ に極大をもち、$P(N=0)\approx0.181$、平均は $15$ だが $P(N=15)\approx0.016$ である（数値検算済み）。対応する決定論的方程式 $\dot g=k_{\mathrm{on}}(1-g)-k_{\mathrm{off}}g$、$\dot n=k_{\mathrm{syn}}g-\delta n$ は線形で、固定点は $n^{*}=15$ の1つしかない。5節で使う反例である。
 
@@ -326,7 +326,7 @@ $$
 F_p=1+\frac{k_p}{\delta_m+\delta_p},\qquad \mathrm{CV}_p^2=\frac{1}{\langle p\rangle}+\frac{1}{\langle m\rangle}\cdot\frac{\delta_p}{\delta_m+\delta_p}.
 $$
 
-【証明】$A=\begin{pmatrix}-\delta_m&0\\k_p&-\delta_p\end{pmatrix}$、$S\,\mathrm{diag}(\boldsymbol a)S^{\top}=\mathrm{diag}(2k_m,\ 2k_p\langle m\rangle)$。Lyapunov 方程式 $A\Sigma+\Sigma A^{\top}+S\,\mathrm{diag}(\boldsymbol a)S^{\top}=0$ の成分を順に解く。$(1,1)$ 成分から $\Sigma_{11}=\langle m\rangle$。$(1,2)$ 成分 $-(\delta_m+\delta_p)\Sigma_{12}+k_p\Sigma_{11}=0$ から $\Sigma_{12}=k_p\langle m\rangle/(\delta_m+\delta_p)$。$(2,2)$ 成分 $2k_p\Sigma_{12}-2\delta_p\Sigma_{22}+2k_p\langle m\rangle=0$ から $\Sigma_{22}=\langle p\rangle\bigl(1+k_p/(\delta_m+\delta_p)\bigr)$。$\blacksquare$
+【証明】$A=\begin{pmatrix}-\delta_m&0\\k_p&-\delta_p\end{pmatrix}$、$S\,\mathrm{diag}(\boldsymbol a)S^{\top}=\mathrm{diag}(2k_m,\ 2k_p\langle m\rangle)$。リヤプノフ方程式 $A\Sigma+\Sigma A^{\top}+S\,\mathrm{diag}(\boldsymbol a)S^{\top}=0$ の成分を順に解く。$(1,1)$ 成分から $\Sigma_{11}=\langle m\rangle$。$(1,2)$ 成分 $-(\delta_m+\delta_p)\Sigma_{12}+k_p\Sigma_{11}=0$ から $\Sigma_{12}=k_p\langle m\rangle/(\delta_m+\delta_p)$。$(2,2)$ 成分 $2k_p\Sigma_{12}-2\delta_p\Sigma_{22}+2k_p\langle m\rangle=0$ から $\Sigma_{22}=\langle p\rangle\bigl(1+k_p/(\delta_m+\delta_p)\bigr)$。$\blacksquare$
 
 $\tau_m=1/\delta_m$、$\tau_p=1/\delta_p$ と書くと第2項は $\frac{1}{\langle m\rangle}\frac{\tau_m}{\tau_m+\tau_p}$ で、「mRNA のノイズが、タンパク質の寿命による時間平均で減衰して伝わる」と読める（4.3節）。$\delta_m\gg\delta_p$ のとき、1本の mRNA は寿命の間に平均 $\bar b=k_p/\delta_m$ 個のタンパク質を幾何分布に従って作り、$F_p\approx1+\bar b$ となる。このときタンパク質数の分布は負の二項分布（形状 $k_m/\delta_p$）で近似できる（【引用】Shahrezaei–Swain 2008）。
 
@@ -354,7 +354,7 @@ $$
 
 に書ける（積分項は「$y<x$ からバーストで $x$ を飛び越える流れ」）。定常では $J$ は定数で、仮定より $J(0+)=0$ だから $J\equiv0$。$\psi(x)=xp(x)e^{x/\bar b}$ とおくと $\psi(x)=a\int_0^x\frac{c(y)}{y}\psi(y)dy$、すなわち $\psi'=a\,c(x)\psi/x$。これを解いて主張を得る。$\blacksquare$
 
-例を挙げる（$K$ は閾値、$n_{\mathrm H}$ は Hill 係数、$\varepsilon\ge0$ は基底発現）。
+例を挙げる（$K$ は閾値、$n_{\mathrm H}$ はヒル係数、$\varepsilon\ge0$ は基底発現）。
 
 | 制御 | $c(x)$ | 定常密度（正規化定数を除く） |
 |---|---|---|
@@ -379,17 +379,17 @@ $c\equiv1$ なら $p_n\propto q^n(a)_n/n!$ で負の二項分布に戻る。こ�
 
 ## 3. 系サイズ展開と拡散近似
 
-### 3.1 密度依存スケーリングと Kramers–Moyal 展開
+### 3.1 密度依存スケーリングとクラマース・モヤル展開
 
 **仮定3.1（密度依存性）** 傾向関数が $a_r(n)=\Omega\,\tilde a_r(n/\Omega)$ の形をしている（質量作用則では $\Omega\to\infty$ の主要項として成り立つ）。
 
-【形式的導出】濃度 $x=n/\Omega$ の密度 $P(x,t)$ について、CME は $\partial_tP=\Omega\sum_r[\tilde a_r(x-\nu_r/\Omega)P(x-\nu_r/\Omega,t)-\tilde a_r(x)P(x,t)]$ となる。$\nu_r/\Omega$ について Taylor 展開すると
+【形式的導出】濃度 $x=n/\Omega$ の密度 $P(x,t)$ について、CME は $\partial_tP=\Omega\sum_r[\tilde a_r(x-\nu_r/\Omega)P(x-\nu_r/\Omega,t)-\tilde a_r(x)P(x,t)]$ となる。$\nu_r/\Omega$ についてテイラー展開すると
 
 $$
 \frac{\partial P}{\partial t}=\sum_{k=1}^{\infty}\frac{(-1)^k}{k!}\,\Omega^{1-k}\sum_{r}(\nu_r\cdot\nabla)^k\bigl[\tilde a_r(x)P\bigr]
 $$
 
-（Kramers–Moyal 展開）。$k=2$ で打ち切ると Fokker–Planck 方程式
+（クラマース・モヤル展開）。$k=2$ で打ち切るとフォッカープランク方程式
 
 $$
 \frac{\partial P}{\partial t}=-\nabla\cdot\bigl(S\tilde{\boldsymbol a}\,P\bigr)+\frac{1}{2\Omega}\sum_{i,j}\partial_i\partial_j\bigl[B_{ij}(x)P\bigr],\qquad B=S\,\mathrm{diag}(\tilde{\boldsymbol a})\,S^{\top}
@@ -397,9 +397,9 @@ $$
 
 になる。厳密化には $P$ の滑らかさと高階項の評価が必要で、一般には保証されない。
 
-### 3.2 Pawula の定理：打ち切りが系統的でない理由
+### 3.2 パウラの定理：打ち切りが系統的でない理由
 
-**定理3.2（Pawula）** 1次元の Markov過程について、すべての $k\ge1$ で
+**定理3.2（パウラ）** 1次元のマルコフ過程について、すべての $k\ge1$ で
 
 $$
 D_k(x)=\lim_{\Delta t\downarrow0}\frac{1}{k!\,\Delta t}E\bigl[(X_{t+\Delta t}-x)^k\mid X_t=x\bigr]
@@ -407,7 +407,7 @@ $$
 
 が存在して有限とする。ある $r\ge1$ で $D_{2r}(x)=0$ ならば、すべての $k\ge3$ で $D_k(x)=0$ である。
 
-【証明】$Y=X_{t+\Delta t}-x$、$M_k=E[Y^k\mid X_t=x]$ とおく。Cauchy–Schwarz の不等式から $n,m\ge1$ について $M_{n+m}^2\le M_{2n}M_{2m}$。両辺を $\Delta t^2$ で割って極限をとると
+【証明】$Y=X_{t+\Delta t}-x$、$M_k=E[Y^k\mid X_t=x]$ とおく。コーシー・シュワルツの不等式から $n,m\ge1$ について $M_{n+m}^2\le M_{2n}M_{2m}$。両辺を $\Delta t^2$ で割って極限をとると
 
 $$
 \bigl((n+m)!\,D_{n+m}\bigr)^2\le(2n)!\,D_{2n}\cdot(2m)!\,D_{2m}.
@@ -415,22 +415,22 @@ $$
 
 $D_{2r}=0$ とし $n=r$ とすると、すべての $m\ge1$ で $D_{r+m}=0$、つまり $k\ge r+1$ で $D_k=0$。$r\le2$ ならこれで主張が出る。$r\ge3$ なら $2(r-1)\ge r+1$ なので $D_{2(r-1)}=0$ であり、$r$ を $r-1$ に置き換えて同じ議論を繰り返せば $r=2$ に帰着する。$\blacksquare$
 
-したがって Kramers–Moyal 展開は「2階以下で止まる（拡散過程）」か「無限に続く」かのどちらかである。3階以上の有限次で打ち切った方程式は、解の非負性が保証されない。CME では1次元の場合 $D_k=\frac{1}{k!}\sum_r\nu_r^k\,a_r(x)$ で、偶数次は反応が起きる限り正だから、展開は必ず無限に続く。
+したがってクラマース・モヤル展開は「2階以下で止まる（拡散過程）」か「無限に続く」かのどちらかである。3階以上の有限次で打ち切った方程式は、解の非負性が保証されない。CME では1次元の場合 $D_k=\frac{1}{k!}\sum_r\nu_r^k\,a_r(x)$ で、偶数次は反応が起きる限り正だから、展開は必ず無限に続く。
 
-【形式的導出】2階での打ち切りが「小さいパラメータについての系統的な展開」になっていないことは、次数を数えるとわかる。ゆらぎを $\xi=\sqrt{\Omega}(x-\bar x)$ の尺度で測ると、捨てた3階微分項は主要項に対して $\Omega^{-1/2}$ の大きさで、これは残した項のうち「ドリフトの2次の非線形性」「拡散係数の状態依存性」と同じ次数である。つまり打ち切った Fokker–Planck 方程式は、次に述べる線形ノイズ近似の次数までは正しいが、その先の補正は一部しか含まない（van Kampen の批判）。
+【形式的導出】2階での打ち切りが「小さいパラメータについての系統的な展開」になっていないことは、次数を数えるとわかる。ゆらぎを $\xi=\sqrt{\Omega}(x-\bar x)$ の尺度で測ると、捨てた3階微分項は主要項に対して $\Omega^{-1/2}$ の大きさで、これは残した項のうち「ドリフトの2次の非線形性」「拡散係数の状態依存性」と同じ次数である。つまり打ち切ったフォッカープランク方程式は、次に述べる線形ノイズ近似の次数までは正しいが、その先の補正は一部しか含まない（ファン・カンペンの批判）。
 
-### 3.3 van Kampen の $\Omega$ 展開と線形ノイズ近似（LNA）
+### 3.3 ファン・カンペンの $\Omega$ 展開と線形ノイズ近似（LNA）
 
 【形式的導出】$n=\Omega\bar x(t)+\Omega^{1/2}\xi$ とおき、$P(n,t)=\Pi(\xi,t)$ と書く。$f(n-\nu_r)=\exp(-\Omega^{-1/2}\nu_r\cdot\nabla_\xi)f$、$a_r=\Omega[\tilde a_r(\bar x)+\Omega^{-1/2}\nabla\tilde a_r(\bar x)\cdot\xi+\cdots]$、$\partial_tP=\partial_t\Pi-\Omega^{1/2}\dot{\bar x}\cdot\nabla_\xi\Pi$ を CME に代入して次数ごとに比べる。
 
 - $\Omega^{1/2}$ の次数：**巨視的反応速度式** $\dfrac{d\bar x}{dt}=S\,\tilde{\boldsymbol a}(\bar x)$。
-- $\Omega^{0}$ の次数：線形の Fokker–Planck 方程式
+- $\Omega^{0}$ の次数：線形のフォッカープランク方程式
 
 $$
 \frac{\partial\Pi}{\partial t}=-\sum_{i,j}A_{ij}(t)\,\partial_i(\xi_j\Pi)+\frac12\sum_{i,j}B_{ij}(t)\,\partial_i\partial_j\Pi,\qquad A=S\,\frac{\partial\tilde{\boldsymbol a}}{\partial x}\Big|_{\bar x(t)},\quad B=S\,\mathrm{diag}\bigl(\tilde{\boldsymbol a}(\bar x(t))\bigr)S^{\top}.
 $$
 
-これは $d\xi=A(t)\xi\,dt+\sigma(t)\,dW$（$\sigma\sigma^{\top}=B$）の法則で、Gauss 初期値なら Gauss 分布のままであり、共分散は **Lyapunov 方程式**
+これは $d\xi=A(t)\xi\,dt+\sigma(t)\,dW$（$\sigma\sigma^{\top}=B$）の法則で、ガウス初期値ならガウス分布のままであり、共分散は **リヤプノフ方程式**
 
 $$
 \frac{d\Sigma}{dt}=A\Sigma+\Sigma A^{\top}+B
@@ -438,14 +438,14 @@ $$
 
 に従う。分子数の単位でも同じ形（$A=S\,\partial \boldsymbol a/\partial n$、$B=S\,\mathrm{diag}(\boldsymbol a)S^{\top}$）になる。
 
-【引用】（Kurtz。Ethier–Kurtz 1986 第11章）$\tilde{\boldsymbol a}$ が局所 Lipschitz で、$\bar x$ が $[0,T]$ 上に存在し、初期値が収束するなら、$\sup_{t\le T}\lvert X_\Omega(t)/\Omega-\bar x(t)\rvert\to0$（概収束）。さらに $\tilde{\boldsymbol a}$ が $C^1$ で、初期のゆらぎ $\sqrt\Omega\,(X_\Omega(0)/\Omega-\bar x(0))$ が $\xi(0)$ に分布収束するなら、$\sqrt\Omega\,(X_\Omega/\Omega-\bar x)$ は $[0,T]$ 上で上の Gauss 過程 $\xi$ に分布収束する。
+【引用】（カーツ。Ethier–Kurtz 1986 第11章）$\tilde{\boldsymbol a}$ が局所リプシッツで、$\bar x$ が $[0,T]$ 上に存在し、初期値が収束するなら、$\sup_{t\le T}\lvert X_\Omega(t)/\Omega-\bar x(t)\rvert\to0$（概収束）。さらに $\tilde{\boldsymbol a}$ が $C^1$ で、初期のゆらぎ $\sqrt\Omega\,(X_\Omega(0)/\Omega-\bar x(0))$ が $\xi(0)$ に分布収束するなら、$\sqrt\Omega\,(X_\Omega/\Omega-\bar x)$ は $[0,T]$ 上で上のガウス過程 $\xi$ に分布収束する。
 
 > [!warning] 適用限界
-> この収束は**有限区間 $[0,T]$ 上**のもので、$t$ について一様ではない。多安定系では $e^{c\Omega}$ 程度の時間でアトラクター間の遷移が起き、LNA（単峰の Gauss 分布）は定常分布の記述として破綻する。また LNA は負の分子数にも確率を与える。
+> この収束は**有限区間 $[0,T]$ 上**のもので、$t$ について一様ではない。多安定系では $e^{c\Omega}$ 程度の時間でアトラクター間の遷移が起き、LNA（単峰のガウス分布）は定常分布の記述として破綻する。また LNA は負の分子数にも確率を与える。
 
-**例3.3（LNA が平均と分散を厳密に与える例）** テレグラフモデルは、$g\in\{0,1\}$ を分子数とみなすと傾向関数 $(k_{\mathrm{on}}(1-g),\ k_{\mathrm{off}}g,\ k_{\mathrm{syn}}g,\ \delta n)$ がすべて1次以下である。命題1.4より、LNA の Lyapunov 方程式は厳密な共分散を与える。$A=\begin{pmatrix}-(k_{\mathrm{on}}+k_{\mathrm{off}})&0\\k_{\mathrm{syn}}&-\delta\end{pmatrix}$、$B=\mathrm{diag}\bigl(2k_{\mathrm{on}}k_{\mathrm{off}}/(k_{\mathrm{on}}+k_{\mathrm{off}}),\ 2k_{\mathrm{syn}}\bar g\bigr)$、$\bar g=k_{\mathrm{on}}/(k_{\mathrm{on}}+k_{\mathrm{off}})$ として解くと $\Sigma_{11}=\bar g(1-\bar g)$、$\Sigma_{12}=k_{\mathrm{syn}}\Sigma_{11}/(k_{\mathrm{on}}+k_{\mathrm{off}}+\delta)$、$\Sigma_{22}=(k_{\mathrm{syn}}/\delta)(\Sigma_{12}+\bar g)$ となり、系2.4の Fano因子に一致する。ただし分布の形（例2.6の二峰）は LNA では決して再現できない。「2次モーメントまで正しい」ことと「分布が正しい」ことは別である。
+**例3.3（LNA が平均と分散を厳密に与える例）** テレグラフモデルは、$g\in\{0,1\}$ を分子数とみなすと傾向関数 $(k_{\mathrm{on}}(1-g),\ k_{\mathrm{off}}g,\ k_{\mathrm{syn}}g,\ \delta n)$ がすべて1次以下である。命題1.4より、LNA のリヤプノフ方程式は厳密な共分散を与える。$A=\begin{pmatrix}-(k_{\mathrm{on}}+k_{\mathrm{off}})&0\\k_{\mathrm{syn}}&-\delta\end{pmatrix}$、$B=\mathrm{diag}\bigl(2k_{\mathrm{on}}k_{\mathrm{off}}/(k_{\mathrm{on}}+k_{\mathrm{off}}),\ 2k_{\mathrm{syn}}\bar g\bigr)$、$\bar g=k_{\mathrm{on}}/(k_{\mathrm{on}}+k_{\mathrm{off}})$ として解くと $\Sigma_{11}=\bar g(1-\bar g)$、$\Sigma_{12}=k_{\mathrm{syn}}\Sigma_{11}/(k_{\mathrm{on}}+k_{\mathrm{off}}+\delta)$、$\Sigma_{22}=(k_{\mathrm{syn}}/\delta)(\Sigma_{12}+\bar g)$ となり、系2.4のファノ因子に一致する。ただし分布の形（例2.6の二峰）は LNA では決して再現できない。「2次モーメントまで正しい」ことと「分布が正しい」ことは別である。
 
-### 3.4 化学 Langevin 方程式（CLE）
+### 3.4 化学ランジュバン方程式（CLE）
 
 【形式的導出】（Gillespie 2000）時間幅 $\tau$ の間に (i) 傾向関数がほとんど変化せず、(ii) 各反応が多数回起きる（$a_r\tau\gg1$）とする。(i) より発火回数は $\mathrm{Poisson}(a_r(X(t))\tau)$、(ii) よりこれを正規分布 $N(a_r\tau,a_r\tau)$ で近似できる。$\tau$ を $dt$ とみなすと
 
@@ -453,9 +453,9 @@ $$
 dX=S\,\boldsymbol a(X)\,dt+S\,\mathrm{diag}\bigl(\sqrt{\boldsymbol a(X)}\bigr)\,dW,
 $$
 
-$W$ は反応ごとに独立な $R$ 次元 Brown 運動である。ランダム時間変更表現（1.4節）で $Y_r(u)\approx u+W_r(u)$ と置き換えたものにあたる。
+$W$ は反応ごとに独立な $R$ 次元ブラウン運動である。ランダム時間変更表現（1.4節）で $Y_r(u)\approx u+W_r(u)$ と置き換えたものにあたる。
 
-- CLE の Fokker–Planck 方程式は、3.1節の2階打ち切りに一致する。
+- CLE のフォッカープランク方程式は、3.1節の2階打ち切りに一致する。
 - ノイズ項の書き方は一意でない。$\sigma\sigma^{\top}=S\,\mathrm{diag}(\boldsymbol a)S^{\top}$ を満たす $\sigma$ なら解の法則は同じである（マルチンゲール問題が適切な場合。PR5）。
 - LNA は CLE を決定論的軌道 $\bar x(t)$ のまわりで線形化したものである。CLE は乗法的ノイズをもつ非線形 SDE で、分布の歪みや二峰性を表せる点が LNA と異なる。
 - 条件 (i)(ii) を同時に満たす $\tau$ があるのは、関係するすべての分子種が多数あるときだけである。
@@ -464,23 +464,23 @@ $W$ は反応ごとに独立な $R$ 次元 Brown 運動である。ランダム�
 
 **(a) 境界と負値** $\varnothing\to M\to\varnothing$ の CLE は $dX=(k-\delta X)dt+\sqrt{k}\,dW_1-\sqrt{\delta X}\,dW_2$ で、$X=0$ でも拡散係数が $k>0$ なので $X$ は負になり、そこで $\sqrt{\delta X}$ が実数でなくなる。CLE は境界に達するまでしか定義されない。反射壁や複素数値への拡張（Schnoerr–Sanguinetti–Grima 2014）は別のモデルを作っているのであって、CME の近似としての根拠は別途必要である。
 
-**(b) 少数分子と離散状態** プロモーター状態（$0$ か $1$）や数分子の転写因子は拡散近似できない。離散変数を連鎖のまま残し、多数分子の変数だけを連続化するハイブリッド（区分的決定論的Markov過程、切り替え拡散）が自然で、2.2節の $(\Psi,g)$ や2.5節のモデルはその例である。
+**(b) 少数分子と離散状態** プロモーター状態（$0$ か $1$）や数分子の転写因子は拡散近似できない。離散変数を連鎖のまま残し、多数分子の変数だけを連続化するハイブリッド（区分的決定論的マルコフ過程、切り替え拡散）が自然で、2.2節の $(\Psi,g)$ や2.5節のモデルはその例である。
 
 **(c) 稀事象** 遷移率の指数が CME と拡散近似で異なる。
 
 **命題3.4（1次元での準ポテンシャルの比較）** 出生率 $\lambda_n=\Omega\lambda(n/\Omega)$、死亡率 $\mu_n=\Omega\mu(n/\Omega)$ の出生死滅連鎖を考え、区間 $[x_0,x]$ で $\lambda,\mu$ は正で連続とする。
 
 1. 定常分布は $\pi_n=\pi_{n-1}\lambda_{n-1}/\mu_n$ を満たし、$n/\Omega\to x$、$n_0/\Omega\to x_0$ のとき $-\frac1\Omega\log\frac{\pi_n}{\pi_{n_0}}\to\int_{x_0}^{x}\log\frac{\mu(y)}{\lambda(y)}\,dy=:S_{\mathrm{CME}}(x)-S_{\mathrm{CME}}(x_0)$。
-2. 2階打ち切りの Fokker–Planck 方程式の流れ $0$ の定常解は $P\propto(\lambda+\mu)^{-1}\exp(-\Omega S_{\mathrm{FP}})$、$S_{\mathrm{FP}}(x)=\int^{x}\frac{2(\mu-\lambda)}{\mu+\lambda}\,dy$。
+2. 2階打ち切りのフォッカープランク方程式の流れ $0$ の定常解は $P\propto(\lambda+\mu)^{-1}\exp(-\Omega S_{\mathrm{FP}})$、$S_{\mathrm{FP}}(x)=\int^{x}\frac{2(\mu-\lambda)}{\mu+\lambda}\,dy$。
 3. $u=\log(\mu/\lambda)$ とおくと $S_{\mathrm{CME}}'=u$、$S_{\mathrm{FP}}'=2\tanh(u/2)=u-u^3/12+\cdots$。
 
-【証明】1. 出生死滅連鎖は詳細釣り合い $\pi_{n-1}\lambda_{n-1}=\pi_n\mu_n$ を満たす。対数をとると $\log(\pi_n/\pi_{n_0})=\sum_{i=n_0+1}^{n}[\log\lambda((i-1)/\Omega)-\log\mu(i/\Omega)]$ で、これは $\Omega\int_{x_0}^{x}\log(\lambda/\mu)dy$ の Riemann 和である。2. 流れ $0$ の条件 $(\lambda-\mu)P-\frac{1}{2\Omega}\partial_x[(\lambda+\mu)P]=0$ を $Q=(\lambda+\mu)P$ について解く。3. $(\mu-\lambda)/(\mu+\lambda)=(e^u-1)/(e^u+1)=\tanh(u/2)$。$\blacksquare$
+【証明】1. 出生死滅連鎖は詳細釣り合い $\pi_{n-1}\lambda_{n-1}=\pi_n\mu_n$ を満たす。対数をとると $\log(\pi_n/\pi_{n_0})=\sum_{i=n_0+1}^{n}[\log\lambda((i-1)/\Omega)-\log\mu(i/\Omega)]$ で、これは $\Omega\int_{x_0}^{x}\log(\lambda/\mu)dy$ のリーマン和である。2. 流れ $0$ の条件 $(\lambda-\mu)P-\frac{1}{2\Omega}\partial_x[(\lambda+\mu)P]=0$ を $Q=(\lambda+\mu)P$ について解く。3. $(\mu-\lambda)/(\mu+\lambda)=(e^u-1)/(e^u+1)=\tanh(u/2)$。$\blacksquare$
 
 両者は固定点の近く（$u\approx0$）では $u^2$ の次数まで一致するが、固定点から離れると異なる。平均遷移時間は $e^{\Omega\Delta S}$ に比例するので、誤差の比は $e^{\Omega(\Delta S_{\mathrm{CME}}-\Delta S_{\mathrm{FP}})}$ で、$\Omega$ について指数的に大きくなる。
 
 | 例 | $\Delta S_{\mathrm{CME}}$ | $\Delta S_{\mathrm{FP}}$ | 備考 |
 |---|---|---|---|
-| $\lambda=k$、$\mu=x$（Poisson）で $x=k$ から $x=0$ へ | $k$ | $(4\log2-2)k\approx0.773k$ | $P(N\approx0)$ を $e^{0.227\Omega k}$ 倍に過大評価 |
+| $\lambda=k$、$\mu=x$（ポアソン）で $x=k$ から $x=0$ へ | $k$ | $(4\log2-2)k\approx0.773k$ | $P(N\approx0)$ を $e^{0.227\Omega k}$ 倍に過大評価 |
 | $\lambda=0.05+\dfrac{2x^2}{1+x^2}$、$\mu=x$ の低→高 | $0.14378$ | $0.14224$ | 厳密な平均初到達時刻の傾き $d\log T/d\Omega$ は $0.14374$（$\Omega=400\to800$） |
 | 同、高→低 | $0.021501$ | $0.021498$ | 区別できない |
 
@@ -515,13 +515,13 @@ $$
 
 ### 4.4 細胞分裂と細胞周期
 
-**命題4.2（二項分配）** 分裂時に各分子が独立に確率 $1/2$ で一方の娘細胞に入るとする。分裂直前の Fano因子を $F$ とすると、娘細胞では $F'=(1+F)/2$。Poisson 分布（$F=1$）は保存される。
+**命題4.2（二項分配）** 分裂時に各分子が独立に確率 $1/2$ で一方の娘細胞に入るとする。分裂直前のファノ因子を $F$ とすると、娘細胞では $F'=(1+F)/2$。ポアソン分布（$F=1$）は保存される。
 
 【証明】$n'\mid n\sim\mathrm{Bin}(n,1/2)$ より $E[n']=E[n]/2$、$\mathrm{Var}(n')=E[n]/4+\mathrm{Var}(n)/4$。比をとる。$\blacksquare$
 
 分配ノイズは $1/\langle n\rangle$ に比例し、合成・分解の内因性ノイズと同じ形でスケールする。そのためノイズの平均依存性だけからは両者を区別できない（【引用】Huh–Paulsson 2011）。
 
-**例4.3（バーストがなくても過分散になる）** 安定な分子が一定の率 $k$ で合成され、周期 $T$（決定論的）で二項分配されるとする。Poisson 分布は独立な Poisson の加算と二項間引きで保存されるので、齢 $a\in[0,T)$ の細胞の分子数は $\mathrm{Poisson}(k(T+a))$ に従う（分裂直後の平均 $m_0$ は $m_0=(m_0+kT)/2$ より $kT$）。指数増殖する集団の齢分布は $f(a)=\frac{2\log2}{T}2^{-a/T}$ である（時刻 $t$ に齢 $a$ の細胞は時刻 $t-a$ に生まれたもので、その数は $e^{-(\log2)a/T}$ に比例する）。スナップショットではこの齢で混合されるので
+**例4.3（バーストがなくても過分散になる）** 安定な分子が一定の率 $k$ で合成され、周期 $T$（決定論的）で二項分配されるとする。ポアソン分布は独立なポアソンの加算と二項間引きで保存されるので、齢 $a\in[0,T)$ の細胞の分子数は $\mathrm{Poisson}(k(T+a))$ に従う（分裂直後の平均 $m_0$ は $m_0=(m_0+kT)/2$ より $kT$）。指数増殖する集団の齢分布は $f(a)=\frac{2\log2}{T}2^{-a/T}$ である（時刻 $t$ に齢 $a$ の細胞は時刻 $t-a$ に生まれたもので、その数は $e^{-(\log2)a/T}$ に比例する）。スナップショットではこの齢で混合されるので
 
 $$
 E[N]=\frac{kT}{\log2}\approx1.443\,kT,\qquad F=1+kT\left(\frac{1}{\log2}-2\log2\right)\approx1+0.0564\,kT .
@@ -529,7 +529,7 @@ $$
 
 【証明】$u=a/T$ の分布は密度 $2c\,e^{-cu}$（$c=\log2$、$0\le u\le1$）で、部分積分により $E[u]=1/c-1$、$\mathrm{Var}(u)=1/c^2-2$。$E[N]=kT(1+E[u])$、$\mathrm{Var}(N)=E[N]+k^2T^2\mathrm{Var}(u)$ から従う。$\blacksquare$
 
-$kT=100$ なら $F\approx6.6$ である。バーストも制御もないモデルで、齢の混合だけからこの過分散が生じる。スナップショットの Fano因子をそのままバーストサイズと読んではならない。
+$kT=100$ なら $F\approx6.6$ である。バーストも制御もないモデルで、齢の混合だけからこの過分散が生じる。スナップショットのファノ因子をそのままバーストサイズと読んではならない。
 
 ## 5. 多安定な遺伝子制御ネットワーク
 
@@ -546,12 +546,12 @@ $$
 **命題5.1**
 
 1. 対称な固定点 $u=v=u^{*}$ はただ1つあり、$u^{*}(1+u^{*n_{\mathrm H}})=\alpha$ を満たす。
-2. そこでの Jacobi 行列の固有値は $-1\pm g$、$g=\dfrac{n_{\mathrm H}u^{*n_{\mathrm H}}}{1+u^{*n_{\mathrm H}}}$。固有値 $-1+g$ の固有ベクトルは反対称方向 $(1,-1)$ である。
+2. そこでのヤコビ行列の固有値は $-1\pm g$、$g=\dfrac{n_{\mathrm H}u^{*n_{\mathrm H}}}{1+u^{*n_{\mathrm H}}}$。固有値 $-1+g$ の固有ベクトルは反対称方向 $(1,-1)$ である。
 3. $n_{\mathrm H}=1$ のとき固定点は対称なもの1つだけで、安定である。
 4. $n_{\mathrm H}>1$ のとき、対称固定点は $\alpha>\alpha_c=n_{\mathrm H}(n_{\mathrm H}-1)^{-(n_{\mathrm H}+1)/n_{\mathrm H}}$ で不安定になる。
 5. $n_{\mathrm H}=2$ のとき $\alpha_c=2$。$\alpha>2$ では非対称な固定点がちょうど2つあり、$uv=1$、$u+v=\alpha$ を満たし、ともに安定である。
 
-【証明】1. $u\mapsto u(1+u^{n_{\mathrm H}})$ は $[0,\infty)$ 上で狭義単調増加で値域が $[0,\infty)$。2. $\partial_v[\alpha/(1+v^{n})]=-\alpha nv^{n-1}/(1+v^{n})^2$ に $\alpha=u^{*}(1+u^{*n})$ を代入すると $-g$。Jacobi 行列は $\begin{pmatrix}-1&-g\\-g&-1\end{pmatrix}$。3. $g=u^{*}/(1+u^{*})<1$。また固定点の条件 $u(1+v)=\alpha=v(1+u)$ から $u=v$。4. $g$ は $u^{*}$ の、$u^{*}$ は $\alpha$ の増加関数で、$g=1$ は $u^{*n}=1/(n-1)$ のとき。このとき $\alpha=u^{*}\cdot n/(n-1)$。5. $u(1+v^2)=v(1+u^2)$ は $(u-v)(1-uv)=0$ と同値。$uv=1$ なら $u(1+v^2)=u+v=\alpha$ で、$t^2-\alpha t+1=0$ が相異なる正の実根をもつのは $\alpha>2$ のとき。そこでの Jacobi 行列の非対角成分の積は $4u^3v^3/\alpha^2=4/\alpha^2<1$ なので固有値 $-1\pm2/\alpha$ はともに負。$\blacksquare$
+【証明】1. $u\mapsto u(1+u^{n_{\mathrm H}})$ は $[0,\infty)$ 上で狭義単調増加で値域が $[0,\infty)$。2. $\partial_v[\alpha/(1+v^{n})]=-\alpha nv^{n-1}/(1+v^{n})^2$ に $\alpha=u^{*}(1+u^{*n})$ を代入すると $-g$。ヤコビ行列は $\begin{pmatrix}-1&-g\\-g&-1\end{pmatrix}$。3. $g=u^{*}/(1+u^{*})<1$。また固定点の条件 $u(1+v)=\alpha=v(1+u)$ から $u=v$。4. $g$ は $u^{*}$ の、$u^{*}$ は $\alpha$ の増加関数で、$g=1$ は $u^{*n}=1/(n-1)$ のとき。このとき $\alpha=u^{*}\cdot n/(n-1)$。5. $u(1+v^2)=v(1+u^2)$ は $(u-v)(1-uv)=0$ と同値。$uv=1$ なら $u(1+v^2)=u+v=\alpha$ で、$t^2-\alpha t+1=0$ が相異なる正の実根をもつのは $\alpha>2$ のとき。そこでのヤコビ行列の非対角成分の積は $4u^3v^3/\alpha^2=4/\alpha^2<1$ なので固有値 $-1\pm2/\alpha$ はともに負。$\blacksquare$
 
 決定論的モデルでは、協同性（$n_{\mathrm H}>1$）がなければ双安定にならない。
 
@@ -559,11 +559,11 @@ $$
 
 【証明】$n=n_{\mathrm H}$、$f(x)=\alpha/(1+x^n)$、$h=f\circ f$ とおく。固定点は $h(u)=u$ の解（$v=f(u)$）に対応する。
 
-- **$h'$ の性質**：Schwarz 微分 $\mathcal{S}f=\frac{f'''}{f'}-\frac32\bigl(\frac{f''}{f'}\bigr)^2$ を計算すると $\mathcal{S}f(x)=-\frac{n^2-1}{2x^2}<0$ で、合成則 $\mathcal{S}h=(\mathcal{S}f\circ f)\,(f')^2+\mathcal{S}f$ より $\mathcal{S}h<0$。$h'>0$ なので $h''=0$ となる点では $h'''=h'\,\mathcal{S}h<0$、つまり $h'$ は $(0,\infty)$ の内部に極小をもたない。ゆえに $\xi_1<\xi<\xi_3$ なら $h'(\xi)>\min\{h'(\xi_1),h'(\xi_3)\}$（*）。
+- **$h'$ の性質**：シュワルツ微分 $\mathcal{S}f=\frac{f'''}{f'}-\frac32\bigl(\frac{f''}{f'}\bigr)^2$ を計算すると $\mathcal{S}f(x)=-\frac{n^2-1}{2x^2}<0$ で、合成則 $\mathcal{S}h=(\mathcal{S}f\circ f)\,(f')^2+\mathcal{S}f$ より $\mathcal{S}h<0$。$h'>0$ なので $h''=0$ となる点では $h'''=h'\,\mathcal{S}h<0$、つまり $h'$ は $(0,\infty)$ の内部に極小をもたない。ゆえに $\xi_1<\xi<\xi_3$ なら $h'(\xi)>\min\{h'(\xi_1),h'(\xi_3)\}$（*）。
 - **高々3つ**：固定点が4つ以上あれば、平均値の定理から $h'(\xi_1)=h'(\xi_2)=h'(\xi_3)=1$ となる $\xi_1<\xi_2<\xi_3$ があり、（*）に反する。
 - **$\alpha>\alpha_c$**：$f'(u^{*})=-g$ より $h'(u^{*})=g^2>1$。$h(0)=f(\alpha)>0$、$h(x)\to\alpha$（$x\to\infty$）なので、$u^{*}$ の両側に固定点が少なくとも1つずつある。よってちょうど3つ。
 - **$\alpha\le\alpha_c$**：非対称な固定点 $(u,v)$ があれば $u,v$ は $u^{*}$ の両側にあるので、平均値の定理から $h'(\xi_1)=h'(\xi_3)=1$、$\xi_1<u^{*}<\xi_3$ となる点がある。（*）から $h'(u^{*})>1$ となり、$h'(u^{*})=g^2\le1$ に反する。
-- **安定性**：最小の固定点 $u_1$ の左では $h(x)>x$ なので $h'(u_1)\le1$。等号なら、$h'=1$ となる3点 $u_1<\xi_1<\xi_3$ ができて（*）に反する。よって $h'(u_1)=f'(u_1)f'(v_1)<1$ で、Jacobi 行列の固有値 $-1\pm\sqrt{f'(u_1)f'(v_1)}$ はともに負。もう1つの非対称な固定点は $(v_1,u_1)$ で、固有値は同じである。$\blacksquare$
+- **安定性**：最小の固定点 $u_1$ の左では $h(x)>x$ なので $h'(u_1)\le1$。等号なら、$h'=1$ となる3点 $u_1<\xi_1<\xi_3$ ができて（*）に反する。よって $h'(u_1)=f'(u_1)f'(v_1)<1$ で、ヤコビ行列の固有値 $-1\pm\sqrt{f'(u_1)f'(v_1)}$ はともに負。もう1つの非対称な固定点は $(v_1,u_1)$ で、固有値は同じである。$\blacksquare$
 
 ### 5.2 決定論的な双安定性と定常分布の二峰性は別の概念である
 
@@ -591,7 +591,7 @@ $$
 
 **勾配系では真のポテンシャルに一致する。**【証明】$dX=-\nabla U\,dt+\sqrt{2D}\,dW$ で $e^{-U/D}$ が可積分とする。$p=Ce^{-U/D}$ に対して確率流 $J=-\nabla U\,p-D\nabla p=0$ なので $p$ は定常解で、$\Phi=U/D+$ 定数。$\blacksquare$
 
-**準ポテンシャル**は、ノイズを $\sqrt\varepsilon\,\sigma$ としたときの $V(x)=\lim_{\varepsilon\to0}\bigl(-\varepsilon\log p^{\varepsilon}_{\mathrm{ss}}(x)\bigr)$ である（極限が存在する場合。【引用】Freidlin–Wentzell）。$\Phi$ は有限のノイズでの量、$V$ は弱ノイズ極限の量で、別物である。
+**準ポテンシャル**は、ノイズを $\sqrt\varepsilon\,\sigma$ としたときの $V(x)=\lim_{\varepsilon\to0}\bigl(-\varepsilon\log p^{\varepsilon}_{\mathrm{ss}}(x)\bigr)$ である（極限が存在する場合。【引用】フレイドリン・ヴェンツェル）。$\Phi$ は有限のノイズでの量、$V$ は弱ノイズ極限の量で、別物である。
 
 **記号の使い分け**：ドリフトのポテンシャルを $U$、定常密度から作る地形を $\Phi$、準ポテンシャルを $V$ と書く。ノイズを $\sqrt\varepsilon\,\sigma\,dW$ と書くときは、強さを掛けた地形 $\phi_\varepsilon=-\varepsilon\log p_{\mathrm{ss}}=\varepsilon \Phi$ を使う。$\varepsilon\to0$ で $V$ と比べるのは $\phi_\varepsilon$ の方で、$\Phi$ は $1/\varepsilon$ の速さで大きくなる。このノートの $\Phi$ は標準正規分布の分布関数ではない。上の勾配系では $\sigma=I$、$\varepsilon=2D$ なので $\phi_\varepsilon=2U+$ 定数となる。
 
@@ -605,11 +605,11 @@ $$
 
 ここで $(\nabla\cdot a)_i=\sum_j\partial_ja_{ij}$。
 
-【証明】$J_i=b_ip-\frac12\sum_j(\partial_ja_{ij})p-\frac12\sum_ja_{ij}\partial_jp$ に $\partial_jp=-p\,\partial_j\Phi$ を代入し、$p$ で割って $b_i$ について解く。$\nabla\cdot J_{\mathrm{ss}}=0$ は定常の Fokker–Planck 方程式そのものである。$\blacksquare$
+【証明】$J_i=b_ip-\frac12\sum_j(\partial_ja_{ij})p-\frac12\sum_ja_{ij}\partial_jp$ に $\partial_jp=-p\,\partial_j\Phi$ を代入し、$p$ で割って $b_i$ について解く。$\nabla\cdot J_{\mathrm{ss}}=0$ は定常のフォッカープランク方程式そのものである。$\blacksquare$
 
 $a=2D\,I$（一様等方ノイズ）なら $b=-D\nabla \Phi+J_{\mathrm{ss}}/p_{\mathrm{ss}}$ で、「地形の勾配」と「確率流による回転的な力」の和になる（Wang–Xu–Wang 2008 の枠組み）。$J_{\mathrm{ss}}\equiv0$ が詳細釣り合いである。
 
-【形式的導出】弱ノイズ $a=\varepsilon a_0$ では、$p\approx e^{-V/\varepsilon}$ を定常 Fokker–Planck 方程式に代入した主要項から Hamilton–Jacobi 方程式 $b\cdot\nabla V+\frac12\nabla V\cdot a_0\nabla V=0$ を得る。$b=-\frac12a_0\nabla V+\ell$ と書くと $\ell\cdot\nabla V=0$（直交分解）であり、決定論的軌道に沿って $\frac{d}{dt}V=-\frac12\nabla V\cdot a_0\nabla V\le0$、つまり $V$ は Lyapunov 関数になる。有限ノイズの $\Phi$ では、この直交性も Lyapunov 性も一般には成り立たない。
+【形式的導出】弱ノイズ $a=\varepsilon a_0$ では、$p\approx e^{-V/\varepsilon}$ を定常フォッカープランク方程式に代入した主要項からハミルトン・ヤコビ方程式 $b\cdot\nabla V+\frac12\nabla V\cdot a_0\nabla V=0$ を得る。$b=-\frac12a_0\nabla V+\ell$ と書くと $\ell\cdot\nabla V=0$（直交分解）であり、決定論的軌道に沿って $\frac{d}{dt}V=-\frac12\nabla V\cdot a_0\nabla V\le0$、つまり $V$ はリヤプノフ関数になる。有限ノイズの $\Phi$ では、この直交性もリヤプノフ性も一般には成り立たない。
 
 ### 6.3 落とし穴
 
@@ -621,7 +621,7 @@ $a=2D\,I$（一様等方ノイズ）なら $b=-D\nabla \Phi+J_{\mathrm{ss}}/p_{\
 
 **例6.4（対数変換で峰が動き、現れる）** ガンマ分布 $p_X(x)\propto x^{a-1}e^{-x/\bar b}$ の極大点は $a>1$ で $x=(a-1)\bar b$、$a\le1$ では内部に極大がない（$x=0$ で最大または発散）。$y=\log x$ では $p_Y(y)\propto e^{ay}\exp(-e^{y}/\bar b)$ で、極大は $a-e^{y}/\bar b=0$ すなわち $x=a\bar b$ にある。$a=3,\ \bar b=2$ なら峰は $x=4$ から $x=6$ へ動く。$a=0.7$ なら、$x$ では「$0$ に張り付いた単調減少」だったものが、$\log x$ では $x=1.4$ に「井戸」をもつ。井戸の位置も個数も座標に依存する。
 
-不変なのは密度の値ではなく、領域の確率 $\int_Ap_{\mathrm{ss}}$ である。$\Phi$ は基準測度 $m$ に対する密度 $-\log(d\mu/dm)$ として初めて意味をもち、基準測度を明示しなければならない。弱ノイズ極限では、$x$ によらない正規化の項（$\log\varepsilon$ の次数）を除いて $\Phi=V/\varepsilon+O(1)$ で、Jacobi 行列式の項も $O(1)$ なので、$V$ は座標によらない。実データは有限ノイズであり、しかも $\log(1+x)$ 変換、主成分、非線形埋め込み（UMAP など）の座標で密度を推定することが多い。非線形埋め込みは Jacobi 行列式が一様でも既知でもないので、そこでの密度から描いた「地形」の井戸の深さは、力学的な意味をもたない。
+不変なのは密度の値ではなく、領域の確率 $\int_Ap_{\mathrm{ss}}$ である。$\Phi$ は基準測度 $m$ に対する密度 $-\log(d\mu/dm)$ として初めて意味をもち、基準測度を明示しなければならない。弱ノイズ極限では、$x$ によらない正規化の項（$\log\varepsilon$ の次数）を除いて $\Phi=V/\varepsilon+O(1)$ で、ヤコビ行列式の項も $O(1)$ なので、$V$ は座標によらない。実データは有限ノイズであり、しかも $\log(1+x)$ 変換、主成分、非線形埋め込み（UMAP など）の座標で密度を推定することが多い。非線形埋め込みはヤコビ行列式が一様でも既知でもないので、そこでの密度から描いた「地形」の井戸の深さは、力学的な意味をもたない。
 
 周辺化も同様である。$\Phi_1(x_1)=-\log\int e^{-\Phi(x_1,x_2)}dx_2$ は $\Phi$ の断面ではなく、消去した方向の広がり（エントロピー）を含む。周辺分布の峰の個数は同時分布の峰の個数と一致するとは限らない。
 
@@ -637,21 +637,21 @@ $a=2D\,I$（一様等方ノイズ）なら $b=-D\nabla \Phi+J_{\mathrm{ss}}/p_{\
 
 **例6.6** 任意の定数 $M>0$ に対して $dX=-M\nabla U\,dt+\sqrt{2MD}\,dW$ の定常分布は $e^{-U/D}$ に比例し、$M$ によらない。
 
-【証明】Fokker–Planck 作用素が $M$ 倍になるだけで、零空間は変わらない。$\blacksquare$
+【証明】フォッカープランク作用素が $M$ 倍になるだけで、零空間は変わらない。$\blacksquare$
 
 すべての緩和率・遷移率は $M$ に比例するが、$\Phi$ からは $M$ が見えない。障壁の高さ $\Delta \Phi$ は遷移率の指数部分を与えるだけで、前因子（時間の単位）を与えない。これは8.2節の「定常スナップショットからは速度定数が $\delta$ との比でしか決まらない」と同じ事実の別の表現である。より一般に、与えられた $p_{\mathrm{ss}}$ と両立する $(b,a)$ は無数にある（$a$ の選び方と、$\nabla\cdot J=0$ を満たす流れの選び方の自由度）。
 
 #### (iv) 状態依存ノイズでは峰が固定点からずれる
 
-**命題6.7** 1次元の $dX=b(X)dt+\sigma(X)dW$（Itô型、$a=\sigma^2>0$）の流れ $0$ の定常密度は $p_{\mathrm{ss}}\propto\frac{1}{a(x)}\exp\int^{x}\frac{2b}{a}dy$ で、その極値点は
+**命題6.7** 1次元の $dX=b(X)dt+\sigma(X)dW$（伊藤型、$a=\sigma^2>0$）の流れ $0$ の定常密度は $p_{\mathrm{ss}}\propto\frac{1}{a(x)}\exp\int^{x}\frac{2b}{a}dy$ で、その極値点は
 
 $$
 b(x)=\tfrac12a'(x)
 $$
 
-を満たす。Stratonovich型 $dX=f\,dt+\sigma\circ dW$ では $f(x)=\tfrac12\sigma\sigma'$ である。
+を満たす。ストラトノビッチ型 $dX=f\,dt+\sigma\circ dW$ では $f(x)=\tfrac12\sigma\sigma'$ である。
 
-【証明】$\frac{d}{dx}\log p_{\mathrm{ss}}=-a'/a+2b/a=0$。Stratonovich型は Itô型のドリフト $b=f+\frac12\sigma\sigma'$ と $a'=2\sigma\sigma'$ を代入する。$\blacksquare$
+【証明】$\frac{d}{dx}\log p_{\mathrm{ss}}=-a'/a+2b/a=0$。ストラトノビッチ型は伊藤型のドリフト $b=f+\frac12\sigma\sigma'$ と $a'=2\sigma\sigma'$ を代入する。$\blacksquare$
 
 決定論的固定点 $b=0$ と峰の位置は、$a'\ne0$ のとき一致しない。CLE のノイズは必ず状態依存（$a=S\,\mathrm{diag}(\boldsymbol a)S^{\top}$）なので、これは例外ではなく通常の状況である。
 
@@ -663,27 +663,27 @@ $$
 
 で、$s^2\le4$ なら $x=1/2$ の単峰、$s^2>4$ なら $x_\pm=\frac12\bigl(1\pm\sqrt{1-4/s^2}\bigr)$ の二峰になる。
 
-【証明】命題6.7（Stratonovich型）で $f=\frac12-x$、$\sigma=sx(1-x)$ とすると、$\int\frac{2f}{\sigma^2}dx=\frac{1}{s^2}\int\frac{1-2x}{x^2(1-x)^2}dx=-\frac{1}{s^2x(1-x)}$。$w=x(1-x)\in(0,1/4]$ の関数として $w^{-1}e^{-1/(s^2w)}$ は $w=1/s^2$ で最大になる。$1/s^2\ge1/4$ なら $w$ について単調増加なので $w$ が最大の $x=1/2$ が唯一の峰。$1/s^2<1/4$ なら $x(1-x)=1/s^2$ の2解が峰で、$x=1/2$ は極小。$\blacksquare$
+【証明】命題6.7（ストラトノビッチ型）で $f=\frac12-x$、$\sigma=sx(1-x)$ とすると、$\int\frac{2f}{\sigma^2}dx=\frac{1}{s^2}\int\frac{1-2x}{x^2(1-x)^2}dx=-\frac{1}{s^2x(1-x)}$。$w=x(1-x)\in(0,1/4]$ の関数として $w^{-1}e^{-1/(s^2w)}$ は $w=1/s^2$ で最大になる。$1/s^2\ge1/4$ なら $w$ について単調増加なので $w$ が最大の $x=1/2$ が唯一の峰。$1/s^2<1/4$ なら $x(1-x)=1/s^2$ の2解が峰で、$x=1/2$ は極小。$\blacksquare$
 
-ノイズ強度を変えるだけで「地形」の井戸が1つから2つに変わる。決定論的な力学は何も変わっていない。なお、同じ式を Itô型と読むと、命題6.7の条件 $b=\frac12a'$ は $(\frac12-x)[1-2s^2x(1-x)]=0$ となり、二峰になる閾値は $s^2>2$ に変わる。乗法的ノイズでは解釈（Itô か Stratonovich か）を明示しない地形の議論は意味をなさない。
+ノイズ強度を変えるだけで「地形」の井戸が1つから2つに変わる。決定論的な力学は何も変わっていない。なお、同じ式を伊藤型と読むと、命題6.7の条件 $b=\frac12a'$ は $(\frac12-x)[1-2s^2x(1-x)]=0$ となり、二峰になる閾値は $s^2>2$ に変わる。乗法的ノイズでは解釈（伊藤かストラトノビッチか）を明示しない地形の議論は意味をなさない。
 
 ### 6.4 遷移率
 
-【引用】（Kramers の公式）1次元の過減衰系 $dX=-U'(X)dt+\sqrt{2D}\,dW$ で、井戸 $x_a$ から障壁 $x_b$ を越える率は、$D\ll\Delta U=U(x_b)-U(x_a)$ のとき
+【引用】（クラマースの公式）1次元の過減衰系 $dX=-U'(X)dt+\sqrt{2D}\,dW$ で、井戸 $x_a$ から障壁 $x_b$ を越える率は、$D\ll\Delta U=U(x_b)-U(x_a)$ のとき
 
 $$
 k_{a\to b}\approx\frac{\sqrt{U''(x_a)\,\lvert U''(x_b)\rvert}}{2\pi}\,e^{-\Delta U/D}.
 $$
 
-【形式的導出】離散系（CME）では $\pi(n)\approx e^{-\Omega S(x)}$ と置くと、$S$ は Hamilton–Jacobi 方程式 $H(x,\nabla S)=0$、
+【形式的導出】離散系（CME）では $\pi(n)\approx e^{-\Omega S(x)}$ と置くと、$S$ はハミルトン・ヤコビ方程式 $H(x,\nabla S)=0$、
 
 $$
 H(x,\zeta)=\sum_r\tilde a_r(x)\bigl(e^{\nu_r\cdot\zeta}-1\bigr)
 $$
 
-を満たす。拡散近似の Hamiltonian は $H_{\mathrm{FP}}=\zeta\cdot S\tilde{\boldsymbol a}+\frac12\zeta^{\top}B\zeta$ で、$e^{\nu_r\cdot\zeta}$ を $\zeta$ の2次で打ち切ったものである。1次元では $H=0$ の非自明な解が $\zeta=\log(\mu/\lambda)$、$H_{\mathrm{FP}}=0$ の解が $\zeta=2(\mu-\lambda)/(\mu+\lambda)$ で、命題3.4に一致する。
+を満たす。拡散近似のハミルトニアンは $H_{\mathrm{FP}}=\zeta\cdot S\tilde{\boldsymbol a}+\frac12\zeta^{\top}B\zeta$ で、$e^{\nu_r\cdot\zeta}$ を $\zeta$ の2次で打ち切ったものである。1次元では $H=0$ の非自明な解が $\zeta=\log(\mu/\lambda)$、$H_{\mathrm{FP}}=0$ の解が $\zeta=2(\mu-\lambda)/(\mu+\lambda)$ で、命題3.4に一致する。
 
-遷移率を知るには、(1) 正しい作用（離散系なら $H$、拡散近似の $H_{\mathrm{FP}}$ ではない）、(2) 非勾配系での最適経路、(3) 時間スケールを決める前因子、が必要で、どれも $\Phi=-\log p_{\mathrm{ss}}$ の図からは読み取れない。詳細は別ノート「大偏差原理・Freidlin–Wentzell理論・準ポテンシャルと遷移率」に委ねる。
+遷移率を知るには、(1) 正しい作用（離散系なら $H$、拡散近似の $H_{\mathrm{FP}}$ ではない）、(2) 非勾配系での最適経路、(3) 時間スケールを決める前因子、が必要で、どれも $\Phi=-\log p_{\mathrm{ss}}$ の図からは読み取れない。詳細は別ノート「大偏差原理、フレイドリン・ヴェンツェル理論、準ポテンシャルと遷移率」に委ねる。
 
 ### 6.5 地形から言えること・言えないこと
 
@@ -699,13 +699,13 @@ $$
 
 ### 7.1 Population balance 方程式
 
-内部状態 $x$ をもつ細胞の数密度を $n(x,t)$ とする。細胞内の力学の前進作用素を $L^{*}$（CME では命題1.3の $L^{*}$、拡散では Fokker–Planck 作用素）、分裂率を $\gamma(x)$、死亡率を $d(x)$、母細胞の状態 $x'$ から娘細胞の状態 $x$ への分配核を $K(x\mid x')$ とすると
+内部状態 $x$ をもつ細胞の数密度を $n(x,t)$ とする。細胞内の力学の前進作用素を $L^{*}$（CME では命題1.3の $L^{*}$、拡散ではフォッカープランク作用素）、分裂率を $\gamma(x)$、死亡率を $d(x)$、母細胞の状態 $x'$ から娘細胞の状態 $x$ への分配核を $K(x\mid x')$ とすると
 
 $$
 \frac{\partial n(x,t)}{\partial t}=L^{*}n-\bigl(\gamma(x)+d(x)\bigr)n+2\int K(x\mid x')\,\gamma(x')\,n(x',t)\,dx' .
 $$
 
-【引用】適切な条件（正値性とコンパクト性。Krein–Rutman 型の定理。正確な条件は要確認）のもとで $n(x,t)\sim Ce^{\Lambda t}\varphi(x)$ となる。$\Lambda$ は集団の増殖率、$\varphi$ は**スナップショット分布**（ある時刻に集団から無作為に選んだ細胞の状態の分布）である。
+【引用】適切な条件（正値性とコンパクト性。クレイン・ルトマン型の定理。正確な条件は要確認）のもとで $n(x,t)\sim Ce^{\Lambda t}\varphi(x)$ となる。$\Lambda$ は集団の増殖率、$\varphi$ は**スナップショット分布**（ある時刻に集団から無作為に選んだ細胞の状態の分布）である。
 
 ### 7.2 系譜統計とスナップショット統計
 
@@ -730,7 +730,7 @@ $$
 
 【証明】（多対一の公式）死亡がないとする。家系図を与えたとき、前向き系譜が時刻 $t$ の特定の細胞 $c$ に到達する確率は $2^{-D_c}$（$D_c$ は $c$ までの分裂回数）である。したがって $E_{\mathrm{fw}}[2^{D_t}\mid\text{家系図}]=\sum_c2^{-D_c}2^{D_c}=N_t$ で、期待値をとると $E[N_t]=E_{\mathrm{fw}}[2^{D_t}]$。$\blacksquare$
 
-Jensen の不等式より $\Lambda\ge(\log2)\lim_{t}E_{\mathrm{fw}}[D_t]/t$ で、分裂回数にばらつきがあると集団の増殖率は系譜の平均分裂率より大きい。$\gamma$ が状態 $x$ に依存する（発現量が増殖に影響する）と、スナップショット分布は増殖の速い状態に偏る。
+イェンセンの不等式より $\Lambda\ge(\log2)\lim_{t}E_{\mathrm{fw}}[D_t]/t$ で、分裂回数にばらつきがあると集団の増殖率は系譜の平均分裂率より大きい。$\gamma$ が状態 $x$ に依存する（発現量が増殖に影響する）と、スナップショット分布は増殖の速い状態に偏る。
 
 逆問題への含意は次のとおり。
 
@@ -744,11 +744,11 @@ Jensen の不等式より $\Lambda\ge(\log2)\lim_{t}E_{\mathrm{fw}}[D_t]/t$ で�
 
 細胞 $i=1,\dots,n_{\mathrm c}$ の観測カウントを $y_i$ とする。各分子が独立に確率 $q$（捕捉効率）で検出されるとすると $y\mid N\sim\mathrm{Bin}(N,q)$。
 
-**命題8.1（二項間引きで Poisson–Beta 形が保たれる）** $N$ が定理2.3の分布に従うとき、$y\mid\Psi\sim\mathrm{Poisson}(q\rho\Psi)$、$\Psi\sim\mathrm{Beta}(\kappa_{\mathrm{on}},\kappa_{\mathrm{off}})$。また $F_y-1=q(F_N-1)$。
+**命題8.1（二項間引きでポアソン・ベータ形が保たれる）** $N$ が定理2.3の分布に従うとき、$y\mid\Psi\sim\mathrm{Poisson}(q\rho\Psi)$、$\Psi\sim\mathrm{Beta}(\kappa_{\mathrm{on}},\kappa_{\mathrm{off}})$。また $F_y-1=q(F_N-1)$。
 
-【証明】二項間引きの母関数は $G_y(z)=G_N(1-q+q z)$。定理2.3より $G_y(z)={}_1F_1(\kappa_{\mathrm{on}};\kappa_{\mathrm{on}}+\kappa_{\mathrm{off}};q\rho(z-1))$。Fano因子は $\mathrm{Var}(y)=q(1-q)E[N]+q^2\mathrm{Var}(N)$ から従う。$\blacksquare$
+【証明】二項間引きの母関数は $G_y(z)=G_N(1-q+q z)$。定理2.3より $G_y(z)={}_1F_1(\kappa_{\mathrm{on}};\kappa_{\mathrm{on}}+\kappa_{\mathrm{off}};q\rho(z-1))$。ファノ因子は $\mathrm{Var}(y)=q(1-q)E[N]+q^2\mathrm{Var}(N)$ から従う。$\blacksquare$
 
-対数尤度は系2.4の確率関数で $\rho$ を $q\rho$ に置き換えて $\ell(\theta)=\sum_i\log P(y_i;\kappa_{\mathrm{on}},\kappa_{\mathrm{off}},q\rho)$。数値計算では ${}_1F_1$ の評価が不安定になりやすいので、Beta 分布についての数値積分（Gauss–Jacobi 求積）で混合を直接計算する方法も用意しておく。
+対数尤度は系2.4の確率関数で $\rho$ を $q\rho$ に置き換えて $\ell(\theta)=\sum_i\log P(y_i;\kappa_{\mathrm{on}},\kappa_{\mathrm{off}},q\rho)$。数値計算では ${}_1F_1$ の評価が不安定になりやすいので、ベータ分布についての数値積分（ガウス・ヤコビ求積）で混合を直接計算する方法も用意しておく。
 
 ### 8.2 識別可能性
 
@@ -776,13 +776,13 @@ $r_k=q\rho\,(1-\kappa_{\mathrm{off}}/(c+k-1))$ より $r_1-2r_2+r_3=-2q\rho\kapp
 | 領域 | 分布の極限 | データから決まる量 |
 |---|---|---|
 | $\kappa_{\mathrm{off}}\gg1$、$\kappa_{\mathrm{off}}\gg\kappa_{\mathrm{on}}$（バースト的） | 負の二項分布 | $\kappa_{\mathrm{on}}$ と $q\rho/\kappa_{\mathrm{off}}$ の2つ。$\kappa_{\mathrm{off}}$ と $q\rho$ は別々には決まらない |
-| $\kappa_{\mathrm{on}},\kappa_{\mathrm{off}}\gg1$（速い切り替え） | Poisson 分布 | 平均 $q\rho\kappa_{\mathrm{on}}/c$ の1つ |
-| $\kappa_{\mathrm{on}}\gg\kappa_{\mathrm{off}}$（ほぼ常時 ON） | Poisson 分布 | $q\rho$ の1つ |
+| $\kappa_{\mathrm{on}},\kappa_{\mathrm{off}}\gg1$（速い切り替え） | ポアソン分布 | 平均 $q\rho\kappa_{\mathrm{on}}/c$ の1つ |
+| $\kappa_{\mathrm{on}}\gg\kappa_{\mathrm{off}}$（ほぼ常時 ON） | ポアソン分布 | $q\rho$ の1つ |
 | $q\to0$（低捕捉効率） | $F_y-1=q(F_N-1)\to0$ | 平均と、わずかな過分散 |
 
-$k$ 次の階乗モーメントは $q^k$ で縮むので、捕捉効率が低いほど切り替えの情報は Poisson 的な標本誤差に埋もれる。推定では $(\text{平均},\ \bar b,\ \kappa_{\mathrm{on}})$ のような再パラメータ化、プロファイル尤度による尾根の確認、Fisher 情報行列の固有値の確認を行う。信頼区間が片側で無限に伸びるパラメータは「推定できた」と報告してはならない。
+$k$ 次の階乗モーメントは $q^k$ で縮むので、捕捉効率が低いほど切り替えの情報はポアソン的な標本誤差に埋もれる。推定では $(\text{平均},\ \bar b,\ \kappa_{\mathrm{on}})$ のような再パラメータ化、プロファイル尤度による尾根の確認、フィッシャー情報行列の固有値の確認を行う。信頼区間が片側で無限に伸びるパラメータは「推定できた」と報告してはならない。
 
-**外因性ノイズとの交絡** Poisson 混合は混合分布について識別可能である（【引用】Teicher 1961）。つまりデータから決まるのは Poisson の平均 $\Lambda=q\rho\Psi$ の分布までで、それが「プロモーターの切り替え」に由来するのか「細胞ごとの捕捉効率・細胞サイズ・速度定数のばらつき」に由来するのかは決まらない。バーストのない恒常発現（$\Psi\equiv1$）でも、細胞ごとの捕捉効率と合成率の積 $q_i\rho_i$ がガンマ分布に従えば、バースト極限と同じ負の二項分布になる（$0<q_i\le1$ なので、$q_i$ 単独が厳密にガンマ分布に従うことはない）。例4.3の齢の混合も同じである。分布の当てはまりのよさは、バーストの証拠にならない。
+**外因性ノイズとの交絡** ポアソン混合は混合分布について識別可能である（【引用】Teicher 1961）。つまりデータから決まるのはポアソンの平均 $\Lambda=q\rho\Psi$ の分布までで、それが「プロモーターの切り替え」に由来するのか「細胞ごとの捕捉効率・細胞サイズ・速度定数のばらつき」に由来するのかは決まらない。バーストのない恒常発現（$\Psi\equiv1$）でも、細胞ごとの捕捉効率と合成率の積 $q_i\rho_i$ がガンマ分布に従えば、バースト極限と同じ負の二項分布になる（$0<q_i\le1$ なので、$q_i$ 単独が厳密にガンマ分布に従うことはない）。例4.3の齢の混合も同じである。分布の当てはまりのよさは、バーストの証拠にならない。
 
 ### 8.3 モーメント法
 
@@ -790,7 +790,7 @@ $k$ 次の階乗モーメントは $q^k$ で縮むので、捕捉効率が低い
 
 ### 8.4 モデル判別
 
-Poisson、負の二項分布、Poisson–Beta は入れ子になっているが、小さいモデルは大きいモデルのパラメータを無限大に飛ばした極限（パラメータ空間の境界）にある。このとき尤度比検定統計量の $\chi^2$ 近似は正則条件が破れるため保証されない。パラメトリック・ブートストラップで帰無分布を作るか、情報量規準を補助的に使う。プロモーターが3状態以上（不応期をもつ）のモデルは、定常スナップショットではテレグラフモデルとほとんど区別できず、時間分解データが必要である。
+ポアソン、負の二項分布、ポアソン・ベータは入れ子になっているが、小さいモデルは大きいモデルのパラメータを無限大に飛ばした極限（パラメータ空間の境界）にある。このとき尤度比検定統計量の $\chi^2$ 近似は正則条件が破れるため保証されない。パラメトリック・ブートストラップで帰無分布を作るか、情報量規準を補助的に使う。プロモーターが3状態以上（不応期をもつ）のモデルは、定常スナップショットではテレグラフモデルとほとんど区別できず、時間分解データが必要である。
 
 ### 8.5 時系列・動的データ
 
@@ -798,8 +798,8 @@ Poisson、負の二項分布、Poisson–Beta は入れ子になっているが�
 |---|---|---|
 | 全発火時刻が見える経路 | 計数過程の尤度（1.5節）。閉形式の最尤推定量 | 現実にはほぼ得られない |
 | 時点ごとに別の細胞（破壊的測定） | 各時点の周辺分布 $p(y;t,\theta)$ の積。有限状態射影（FSP）で $p(t)=e^{Q_{\mathcal J}t}p(0)$ を計算 | 状態数が次元とともに爆発。打ち切り誤差は流出確率で評価できる（【引用】Munsky–Khammash 2006） |
-| 同じ細胞の追跡（縦断） | 隠れMarkovモデルの前向きアルゴリズム（遷移は FSP、観測モデルを掛ける） | 同上 |
-| 多数分子・単峰 | LNA + Kalman フィルタ（【引用】Komorowski ほか 2009） | 少数分子、プロモーター切り替え、多峰性で破綻（3.3節） |
+| 同じ細胞の追跡（縦断） | 隠れマルコフモデルの前向きアルゴリズム（遷移は FSP、観測モデルを掛ける） | 同上 |
+| 多数分子・単峰 | LNA + カルマンフィルタ（【引用】Komorowski ほか 2009） | 少数分子、プロモーター切り替え、多峰性で破綻（3.3節） |
 | 一般 | 粒子フィルタによる不偏な尤度推定と擬似周辺 MCMC（粒子 MCMC。【引用】Andrieu–Doucet–Holenstein 2010、Golightly–Wilkinson 2011） | 厳密な事後分布を目標にできるが計算が重い。観測ノイズが小さいと粒子が退化する |
 
 時間の情報が入ると、$\delta$ との比でしか決まらなかった速度定数が分離できる。誘導・阻害後の過渡応答は、定理2.1のように緩和の時定数 $1/\delta$ を直接含む。
@@ -826,7 +826,7 @@ $$
 
 区間平均 $Z_\Delta/\Delta$ の分散は瞬間値の分散 $s^2/(2\vartheta)$ の $2(\vartheta\Delta-1+e^{-\vartheta\Delta})/(\vartheta\Delta)^2$ 倍で、常に $1$ より小さい。$\vartheta\Delta\gg1$ では $\mathrm{Var}(Z_\Delta)\approx(s^2/\vartheta^2)\Delta$ となり、データから決まるのは $s^2/\vartheta^2$ だけで、$s$ と $\vartheta$ は分離できない。積分観測を瞬間値の観測として扱うと、ノイズを過小に、相関時間を過大に推定する。
 
-**(b) MS2 などの新生RNAシグナル** 遺伝子上を伸長中のポリメラーゼが蛍光を発する。開始事象の計数過程を $R(t)$（強度 $k_{\mathrm{syn}}g(t)$ の二重確率 Poisson 過程）、伸長にかかる時間を $T$、ポリメラーゼ1個の蛍光プロファイルを $\kappa(u)$（$0\le u\le T$ に台）とすると
+**(b) MS2 などの新生RNAシグナル** 遺伝子上を伸長中のポリメラーゼが蛍光を発する。開始事象の計数過程を $R(t)$（強度 $k_{\mathrm{syn}}g(t)$ の二重確率ポアソン過程）、伸長にかかる時間を $T$、ポリメラーゼ1個の蛍光プロファイルを $\kappa(u)$（$0\le u\le T$ に台）とすると
 
 $$
 F(t)=\int_{t-T}^{t}\kappa(t-s)\,dR(s)
@@ -843,15 +843,15 @@ E[F]&=k_{\mathrm{syn}}\,\bar g\int_0^T\kappa(u)\,du,\\
 \end{align*}
 $$
 
-強度の経路を与えたときの Poisson 過程についての Campbell の公式（第1項：ショットノイズ）と、強度の共分散（第2項：プロモーターの切り替え）の和である。箱型の $\kappa$ について数値シミュレーションと一致することを確かめた。
+強度の経路を与えたときのポアソン過程についてのキャンベルの公式（第1項：ショットノイズ）と、強度の共分散（第2項：プロモーターの切り替え）の和である。箱型の $\kappa$ について数値シミュレーションと一致することを確かめた。
 
 第1項は窓の形（箱型なら幅 $T$ の三角形）、第2項はそれにプロモーターの相関時間 $1/(k_{\mathrm{on}}+k_{\mathrm{off}})$ が畳み込まれた形である。切り替えが窓より速い（$1/(k_{\mathrm{on}}+k_{\mathrm{off}})\ll T$）と、自己相関は窓の形に支配され、切り替え速度の情報は失われる。
 
-**(c) 状態空間モデルとしての定式化** $F(t)$ は過去 $T$ の履歴に依存するので、$(g,F)$ は Markov でない。Markov にするには状態を拡張する。
+**(c) 状態空間モデルとしての定式化** $F(t)$ は過去 $T$ の履歴に依存するので、$(g,F)$ はマルコフでない。マルコフにするには状態を拡張する。
 
-- 時間を $T/w$ 刻みで離散化し、直近 $w$ ステップのプロモーター状態を並べたものを状態とする隠れMarkovモデル（状態数は $2^w$。【引用】Lammers ほか 2020 の compound-state HMM）。
-- 区間積分 $y_k=\int_{t_{k-1}}^{t_k}h(X_s)ds+\epsilon_k$ の形の観測では、$Z_t=\int_0^th(X_s)ds$ を状態に加える。$(X,Z)$ は Markov だが、$dZ=h(X)dt$ にはノイズが入らないので拡散行列が退化する（準楕円型）。Euler 近似の遷移密度は $Z$ 方向の分散が $0$ になって使えない。$Z$ の条件付き分散は $\Delta^3$ の次数（積分された Brown 運動の $s^2\Delta^3/3$）で現れるので、少なくともこの次数まで含む近似が必要である（【引用】Ditlevsen–Samson 2019）。
-- LNA の範囲では $(\xi,Z)$ は線形 Gauss 系 $d\binom{\xi}{Z}=\begin{pmatrix}A&0\\C&0\end{pmatrix}\binom{\xi}{Z}dt+\binom{\sigma\,dW}{0}$ になり、区間 $\Delta$ の遷移の平均と共分散は行列指数関数で厳密に計算できる。観測のたびに $Z$ を $0$ に戻す Kalman フィルタで尤度が得られる（時間集約データの LNA 推定。Folia–Rattray 2018）。
+- 時間を $T/w$ 刻みで離散化し、直近 $w$ ステップのプロモーター状態を並べたものを状態とする隠れマルコフモデル（状態数は $2^w$。【引用】Lammers ほか 2020 の compound-state HMM）。
+- 区間積分 $y_k=\int_{t_{k-1}}^{t_k}h(X_s)ds+\epsilon_k$ の形の観測では、$Z_t=\int_0^th(X_s)ds$ を状態に加える。$(X,Z)$ はマルコフだが、$dZ=h(X)dt$ にはノイズが入らないので拡散行列が退化する（準楕円型）。オイラー近似の遷移密度は $Z$ 方向の分散が $0$ になって使えない。$Z$ の条件付き分散は $\Delta^3$ の次数（積分されたブラウン運動の $s^2\Delta^3/3$）で現れるので、少なくともこの次数まで含む近似が必要である（【引用】Ditlevsen–Samson 2019）。
+- LNA の範囲では $(\xi,Z)$ は線形ガウス系 $d\binom{\xi}{Z}=\begin{pmatrix}A&0\\C&0\end{pmatrix}\binom{\xi}{Z}dt+\binom{\sigma\,dW}{0}$ になり、区間 $\Delta$ の遷移の平均と共分散は行列指数関数で厳密に計算できる。観測のたびに $Z$ を $0$ に戻すカルマンフィルタで尤度が得られる（時間集約データの LNA 推定。Folia–Rattray 2018）。
 
 学習者の研究課題（潜在確率過程と積分観測からの推定）は、この (c) の枠組みに、少数分子・離散状態（3.5節(b)）と識別可能性（8.2節）の問題が重なったものと位置づけられる。
 
@@ -872,18 +872,18 @@ $$
 
 | 主張 | 方法 | 結果 |
 |---|---|---|
-| 定理2.3・系2.4（Poisson–Beta、確率関数） | 打ち切った CME の零ベクトル（$n\le120$）と比較 | 最大誤差 $4\times10^{-16}$ |
-| 系2.4（平均・Fano因子） | Gillespie 法（$3\times10^6$ 事象、$k_{\mathrm{on}}=0.5$、$k_{\mathrm{off}}=1.5$、$k_{\mathrm{syn}}=20$、$\delta=1$） | 理論値 平均 $5$、$F=6$ に対し $5.02$、$5.99$。全変動距離 $0.002$ |
+| 定理2.3・系2.4（ポアソン・ベータ、確率関数） | 打ち切った CME の零ベクトル（$n\le120$）と比較 | 最大誤差 $4\times10^{-16}$ |
+| 系2.4（平均・ファノ因子） | ギレスピー法（$3\times10^6$ 事象、$k_{\mathrm{on}}=0.5$、$k_{\mathrm{off}}=1.5$、$k_{\mathrm{syn}}=20$、$\delta=1$） | 理論値 平均 $5$、$F=6$ に対し $5.02$、$5.99$。全変動距離 $0.002$ |
 | 定理2.3（母関数が ${}_1F_1$） | $z=0.3$ で CME の解から計算した母関数と比較 | 15桁一致 |
-| $\Psi$ の定常密度が Beta 分布 | 定常方程式の残差（差分） | $10^{-8}$ 以下 |
+| $\Psi$ の定常密度がベータ分布 | 定常方程式の残差（差分） | $10^{-8}$ 以下 |
 | 例2.6（二峰） | 確率関数の極大を数える | $n=0$ と $n=27$ |
 | 命題2.5（負の二項極限） | $\kappa_{\mathrm{off}}=10,100,1000$ での差 | $2\times10^{-3}$、$2\times10^{-4}$、$2\times10^{-5}$ |
-| 命題2.7（2段階モデル）、例3.3 | Lyapunov 方程式の数値解 | 一致 |
+| 命題2.7（2段階モデル）、例3.3 | リヤプノフ方程式の数値解 | 一致 |
 | 定理2.8（フィードバックつき連続モデル） | 流れ $0$ の積分方程式の残差。負のフィードバックは PDMP のシミュレーション（間引き法）とも比較 | 残差 $10^{-15}$。平均 $32.76$／$32.75$、分散 $74.9$／$75.1$、分位点も一致 |
 | 命題2.9（離散版） | 打ち切った CME の零ベクトル | 最大誤差 $10^{-15}$ |
 | 命題3.4・3.5節の表 | 数値積分と、出生死滅連鎖の平均初到達時刻の厳密公式 | 表のとおり |
 | 命題5.1（$\alpha_c$） | 固定点の個数（$n_{\mathrm H}=1,2,3$） | $\alpha_c$ の前後で $1$ 個から $3$ 個へ |
-| 例6.4、例6.5、例6.8 | 数値的な極大点、Lyapunov 方程式、Euler–Maruyama法のヒストグラム | 一致（例6.8のヒストグラムとの $L^1$ 距離 $0.026$） |
+| 例6.4、例6.5、例6.8 | 数値的な極大点、リヤプノフ方程式、オイラー・丸山法のヒストグラム | 一致（例6.8のヒストグラムとの $L^1$ 距離 $0.026$） |
 | 例4.3、例7.2 | 数値積分、分枝過程のシミュレーション（約 $2.9\times10^4$ 細胞） | スナップショット平均 $20.02$（理論 $20$）、前向き系譜 $39.86$（理論 $40$） |
 | 命題8.1、命題8.2の逆変換式 | 直接計算 | 一致（$(0.5,1.5,20)$ を復元） |
 | 命題8.3 | 二重数値積分 | 一致 |
@@ -891,13 +891,13 @@ $$
 
 ### 9.2 手計算の別経路で確かめた主張
 
-- Fano因子の式：Poisson–Beta 混合の全分散の法則（系2.4）と Lyapunov 方程式（例3.3）の2経路。
-- 定理2.3：Kummer 方程式による導出と、潜在変数 $\Psi$ の定常密度による導出の2経路。
+- ファノ因子の式：ポアソン・ベータ混合の全分散の法則（系2.4）とリヤプノフ方程式（例3.3）の2経路。
+- 定理2.3：クンマー方程式による導出と、潜在変数 $\Psi$ の定常密度による導出の2経路。
 - 例7.2 のスナップショット平均：命題7.1 と全分子数の保存則の2経路。
 
 ### 9.3 未検証・要確認の主張
 
-- 仮定1.2（非爆発）の十分条件、Kurtz の大数の法則・中心極限定理（3.3節）、Krein–Rutman 型の定理（7.1節）は引用であり、仮定の正確な形を原典で確認していない。
+- 仮定1.2（非爆発）の十分条件、カーツの大数の法則・中心極限定理（3.3節）、クレイン・ルトマン型の定理（7.1節）は引用であり、仮定の正確な形を原典で確認していない。
 - 命題5.1の補足（$n_{\mathrm H}>1$ で固定点がちょうど3つ）は、第三者検証で証明を加えた。$n_{\mathrm H}=1.1$〜$8$ の7通りで固定点を数え、$\alpha_c$ の前後で $1$ 個から $3$ 個に変わることも確かめた。
 - 5.2節(b)（協同性のないトグルの二峰）、(e)（Keizer のパラドックス）は文献の結論の引用である。独立査読の数値計算では、どちらも主張に合う例が得られた（`査読_E4_遺伝子発現と生存時間.md` 2.3節）。
 - 命題2.9の式と文献の表式との照合は未実施。
@@ -917,16 +917,16 @@ $$
 
 1. 反応ネットワークと CME（1.1〜1.3節）
 2. ランダム時間変更・計数過程・経路尤度（1.4〜1.5節。SV2 と相互参照）
-3. 確率シミュレーション（Gillespie 直接法、next reaction 法、τ-leaping とその誤差）
+3. 確率シミュレーション（ギレスピー直接法、next reaction 法、τ-leaping とその誤差）
 4. 母関数法と線形ネットワーク（2.1、2.4節）
 5. テレグラフモデルとバースト（2.2〜2.3節）
 6. 連続近似・PDMP・フィードバック（2.5節）
-7. Kramers–Moyal 展開、Pawula の定理、$\Omega$ 展開、LNA（3.1〜3.3節）
+7. クラマース・モヤル展開、パウラの定理、$\Omega$ 展開、LNA（3.1〜3.3節）
 8. CLE と拡散近似の限界（3.4〜3.5節）
 9. ノイズの分解と伝播（4.1〜4.3節）
 10. 細胞周期・分裂・細胞集団（4.4節、7節）
 11. 多安定性と準安定性（5節。MB3 への橋渡し）
-12. 補遺：合流型超幾何関数、Beta・ガンマ分布、Lyapunov 方程式
+12. 補遺：合流型超幾何関数、ベータ・ガンマ分布、リヤプノフ方程式
 
 **MB3 細胞運命・GRN・地形**（想定220〜260ページ、9章）
 
@@ -935,8 +935,8 @@ $$
 3. 地形の定義と勾配・回転分解（6.1〜6.2節）
 4. 地形の落とし穴（6.3節。1章を割く）
 5. 準ポテンシャルと大偏差（別ノートを展開。PR5 と相互参照）
-6. 遷移率と遷移経路（Kramers、WKB、最小作用経路の数値計算）
-7. 準安定性とスペクトル（5.3節。Markov 状態モデル）
+6. 遷移率と遷移経路（クラマース、WKB、最小作用経路の数値計算）
+7. 準安定性とスペクトル（5.3節。マルコフ状態モデル）
 8. データからの地形推定とその限界（scRNA-seq、RNA velocity、最適輸送）
 9. 増殖する細胞集団と地形（7節）
 
@@ -946,38 +946,38 @@ $$
 2. スナップショット尤度と混合分布（8.1節）
 3. モーメント法とモデル判別（8.3〜8.4節）
 4. 経路尤度と計数過程（1.5節）
-5. 有限状態射影と隠れMarkovモデル
-6. LNA と Kalman フィルタ
-7. 粒子フィルタ・粒子 MCMC・近似 Bayes 計算
+5. 有限状態射影と隠れマルコフモデル
+6. LNA とカルマンフィルタ
+7. 粒子フィルタ・粒子 MCMC・近似ベイズ計算
 8. 積分観測・時間集約・準楕円性（8.6節。PR9 と相互参照）
 9. 階層モデル・外因性ノイズ・実験計画
 10. 事例研究（テレグラフモデルの scRNA-seq への当てはめ、MS2、レポーター時系列）
 
 ### 10.2 追加すべき演習
 
-- 易：定理2.1から平均と分散の時間発展を求める。命題4.2を示す。Poisson 分布が二項間引きで保存されることを母関数で示す。
-- 中：テレグラフモデルの母関数の方程式を自分で導き Kummer 方程式に帰着させる。Euler の積分表示を項別積分で示す。命題2.7の Lyapunov 方程式を解く。命題6.7を使って CLE の峰の位置を求める。例6.8を Itô型で解き直す。
-- 難：命題2.9を自分で導く。mRNA–タンパク質モデルにプロモーター切り替えを加えた3段階モデルの $\mathrm{CV}^2$ を Lyapunov 方程式で求める。Schlögl モデルで $S_{\mathrm{CME}}$ と $S_{\mathrm{FP}}$ の障壁を数値比較する。テレグラフモデルの Fisher 情報行列を数値計算し、8.2節の表の各領域で最小固有値を調べる。
+- 易：定理2.1から平均と分散の時間発展を求める。命題4.2を示す。ポアソン分布が二項間引きで保存されることを母関数で示す。
+- 中：テレグラフモデルの母関数の方程式を自分で導きクンマー方程式に帰着させる。オイラーの積分表示を項別積分で示す。命題2.7のリヤプノフ方程式を解く。命題6.7を使って CLE の峰の位置を求める。例6.8を伊藤型で解き直す。
+- 難：命題2.9を自分で導く。mRNA–タンパク質モデルにプロモーター切り替えを加えた3段階モデルの $\mathrm{CV}^2$ をリヤプノフ方程式で求める。シュレーグルモデルで $S_{\mathrm{CME}}$ と $S_{\mathrm{FP}}$ の障壁を数値比較する。テレグラフモデルのフィッシャー情報行列を数値計算し、8.2節の表の各領域で最小固有値を調べる。
 - 反例づくり：決定論的に単安定で定常分布が二峰になるパラメータ、双安定で実質単峰になるパラメータを自分で探す。
 
 ### 10.3 追加すべき数値実験（SIM 教材と連携）
 
-1. Gillespie 法でテレグラフモデルを実装し、Poisson–Beta 分布と重ねる（9.1節の再現）。$\kappa_{\mathrm{on}},\kappa_{\mathrm{off}}$ を動かして単峰・二峰・負の二項極限を図示する。
+1. ギレスピー法でテレグラフモデルを実装し、ポアソン・ベータ分布と重ねる（9.1節の再現）。$\kappa_{\mathrm{on}},\kappa_{\mathrm{off}}$ を動かして単峰・二峰・負の二項極限を図示する。
 2. CME（FSP）、CLE、LNA の定常分布を、分子数を変えながら比較する。CLE が負値で破綻する様子を記録する。
-3. 双安定な出生死滅モデルで、平均遷移時間の $\Omega$ 依存性を厳密公式・Gillespie 法・拡散近似で比較する。
+3. 双安定な出生死滅モデルで、平均遷移時間の $\Omega$ 依存性を厳密公式・ギレスピー法・拡散近似で比較する。
 4. 合成データからの推定：捕捉効率 $q$ と細胞数を変えてテレグラフモデルを最尤推定し、プロファイル尤度の尾根を図示する。ガンマ分布の外因性ノイズを加えたデータに当てはめ、バーストと誤認することを確かめる。
-5. 積分観測：OU 過程の区間積分データに対し、「瞬間値として扱う推定」と「状態拡張した Kalman フィルタ」を比較する。
+5. 積分観測：OU 過程の区間積分データに対し、「瞬間値として扱う推定」と「状態拡張したカルマンフィルタ」を比較する。
 6. 例6.5の回転系で、定常分布が同じで自己相関が異なることを図示する。対数変換で地形の井戸が動く様子（例6.4）を図示する。
 7. 分枝過程のシミュレーションで、スナップショット統計と系譜統計の違い（例7.2）を再現する。
 
 ### 10.4 注意点
 
-- **記号**：ドリフト $b(\cdot)$ と平均バーストサイズ $\bar b$、Hill 係数 $n_{\mathrm H}$ と分子数 $n$、捕捉効率 $q$ とノイズ（$\mathrm{CV}^2$ と書く）を混同しない。用語 YAML に登録する。
+- **記号**：ドリフト $b(\cdot)$ と平均バーストサイズ $\bar b$、ヒル係数 $n_{\mathrm H}$ と分子数 $n$、捕捉効率 $q$ とノイズ（$\mathrm{CV}^2$ と書く）を混同しない。用語 YAML に登録する。
 - **バースト頻度**の2つの意味（0.3節）を必ず区別する。
 - **負の二項分布のパラメータ化**：scipy の `nbinom(n, p)` では $n=\kappa_{\mathrm{on}}$、$p=1/(1+\bar b)$。
-- **${}_1F_1$ の数値評価**：負の大きな引数で桁落ちする。検算では mpmath を使った。実用コードでは Beta 分布についての求積を使う。
+- **${}_1F_1$ の数値評価**：負の大きな引数で桁落ちする。検算では mpmath を使った。実用コードではベータ分布についての求積を使う。
 - 【証明】と【形式的導出】のラベルを展開時にも保つ。形式的導出を証明に格上げするときは、仮定を明記して原典を確認する。
-- 乗法的ノイズが出てくる箇所では Itô型か Stratonovich型かを必ず書く。
+- 乗法的ノイズが出てくる箇所では伊藤型かストラトノビッチ型かを必ず書く。
 - 「定常分布が存在する」ことを前提にした式（定理2.8、命題6.7）は、正規化できない場合に機械的に使わない。
 - 生物学的な事実（典型的な速度定数、捕捉効率の値、実験手法の詳細）はこのノートでは扱っていない。参考書に書くときは原著論文で確認する。
 
