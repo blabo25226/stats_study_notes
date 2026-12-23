@@ -62,9 +62,9 @@ Fourier 解析・固有関数展開（既習）は第4章の固有関数推定�
 - **識別可能性**（推定以前の、写像 $\theta\mapsto P_\theta$ の単射性）。
 - **非適切性と正則化**（解が存在しても、データの摂動に連続に依存しない）。
 
-### 1.4 研究・院試への最適化
+### 1.4 位置づけと他分野への副産物
 
-院試（生物統計・医療統計系の4専攻）で PR9 の内容が直接出題される可能性は低い。したがって本冊は院試対策としては位置づけず、研究準備に全振りする。ただし第1・2章（最尤法の漸近論の連続時間版）と第7章（状態空間モデル、Kalman フィルタ）は、統計検定1級や院試の時系列・最尤法の理解を深める副産物がある。この2点だけは ST1 から参照できるように独立して読める形にする。
+本冊は研究の基礎として位置づける。第1・2章（最尤法の漸近論の連続時間版）と第7章（状態空間モデル、Kalman フィルタ）は、時系列・最尤法の理解を深める副産物がある。この2点だけは ST1 から参照できるように独立して読める形にする。
 
 ## 2. 冊子一覧
 
@@ -91,14 +91,14 @@ Fourier 解析・固有関数展開（既習）は第4章の固有関数推定�
 | 低頻度 | $\Delta$ 固定、$n\to\infty$、エルゴード的 | $\sqrt{n}$ | $\sqrt{n}$ | LAN。ただし遷移密度が必要 | Dacunha-Castelle–Florens-Zmirou 1986（要確認） |
 | 高頻度・長時間 | $\Delta_n\to0$、$n\Delta_n\to\infty$、加えて $n\Delta_n^p\to0$ | $\sqrt{n\Delta_n}$ | $\sqrt{n}$ | LAN | Yoshida 1992、Kessler 1997、Gobet 2002 |
 | 充填（infill） | $T=n\Delta_n$ 固定、$n\to\infty$ | 一致推定不能 | $\sqrt{n}$ | 混合正規（LAMN） | Dohnal 1987、Genon-Catalot–Jacod 1993、Gobet 2001 |
-| 小拡散 | $dX=b\,dt+\varepsilon\sigma\,dW$、$\varepsilon\to0$、$T$ 固定 | $\varepsilon^{-1}$ | 離散観測なら $\sqrt{n}$ | LAN | Kutoyants 1994、Sørensen–Uchida 2003 |
+| 小拡散 | $dX=b\,dt+\varepsilon\sigma\,dW$、$\varepsilon\to0$、$T$ 固定。離散観測では $n\to\infty$ と、$\varepsilon$ と $n$ の釣り合いの条件も要る（Sørensen–Uchida では $(\varepsilon\sqrt n)^{-1}=O(1)$ と後続論文の要約にある。原論文で要確認） | $\varepsilon^{-1}$ | 離散観測なら $\sqrt{n}$ | LAN | Kutoyants 1994、Sørensen–Uchida 2003 |
 | 多数軌道 | 独立な $N$ 本、$N\to\infty$、$T$ 固定 | $\sqrt{N}$ | $\sqrt{N}$（個体差の母数） | LAN | Ditlevsen–De Gaetano 2005（要確認） |
 
 $\sqrt{n\Delta_n}=\sqrt{T_n}$ であるから、ドリフトの情報量は観測点数ではなく観測期間の長さで決まる。これが全冊を通じて最も重要な一行である。証明なし、演習は A を5問（与えられた実験設定がどの行に当たるかの判定）。
 
 ### 3.1 第1章　連続観測の尤度（20ページ）
 
-- (a) 経路空間上の測度の同値・特異。**定理1.1（Girsanov 尤度）**: 1次元で $dX=b_\theta(X)dt+\sigma(X)dW$ と $dX=\sigma(X)dW$ がともに爆発しない法則の意味で一意な弱解をもち、$\int_0^T (b_\theta/\sigma)^2(X_t)\,dt<\infty$ が両方の測度のもとで a.s. に成り立つなら、$\mathcal F_T$ 上で $P_\theta\sim P_0$ であり密度は付録 A.1 の式で与えられる（Liptser–Shiryaev 型の条件。Novikov 条件は十分条件の一つにすぎない）。**定理1.2（拡散係数の特異性）**: $\int_0^T\sigma_1^2(X_t)dt\neq\int_0^T\sigma_2^2(X_t)dt$ が a.s. に成り立つなら、任意の $T>0$ で2つの法則は互いに特異。**定理1.3**: OU 過程の MLE の閉形式。
+- (a) 経路空間上の測度の同値・特異。**定理1.1（Girsanov 尤度）**: 1次元で $dX=b_\theta(X)dt+\sigma(X)dW$ と $dX=\sigma(X)dW$ が、同じ初期分布のもとで、ともに爆発しない法則の意味で一意な弱解をもち、$\int_0^T (b_\theta/\sigma)^2(X_t)\,dt<\infty$ が両方の測度のもとで a.s. に成り立つなら、$\mathcal F_T$ 上で $P_\theta\sim P_0$ であり密度は付録 A.1 の式で与えられる（Liptser–Shiryaev 型の条件。Novikov 条件は十分条件の一つにすぎない）。**定理1.2（拡散係数の特異性）**: $\int_0^T\sigma_1^2(X_t)dt\neq\int_0^T\sigma_2^2(X_t)dt$ が a.s. に成り立つなら、任意の $T>0$ で2つの法則は互いに特異。**定理1.3**: OU 過程の MLE の閉形式。
 - (b) 1.1 は有界な $b/\sigma$ で Novikov 条件から証明し、一般は局所化の方針のみ（Girsanov の定理自体は PR5 が正本）。1.2 と 1.3 は証明を載せる。1.2 の鍵は二次変分が経路の汎関数であること。
 - (c) スコア $\partial_\theta\ell_T=\int_0^T\frac{\partial_\theta b_\theta}{\sigma^2}(dX-b_\theta dt)$、観測情報量 $\int_0^T(\partial_\theta b_\theta/\sigma)^2dt$。OU: $\hat\theta_T=-\int X\,dX/\int X^2dt=(\sigma^2T+X_0^2-X_T^2)/(2\int_0^TX_t^2dt)$。
 - (d) ドリフトつき Brown 運動（$\hat\mu=(X_T-X_0)/T$、分散 $\sigma^2/T$。端点が十分統計量）、OU、CIR、双安定 $b=\theta_1x-\theta_2x^3$（母数について線形なので正規方程式で解ける）。
@@ -131,7 +131,7 @@ $\sqrt{n\Delta_n}=\sqrt{T_n}$ であるから、ドリフトの情報量は観�
 
 ### 3.4 第4章　離散観測 II：遷移密度の近似と推定関数（24ページ）
 
-- (a) Lamperti 変換 $Y=\int^X du/\sigma(u)$ による単位拡散化。Aït-Sahalia の Hermite 展開（構成手順）。不偏推定関数、Godambe 情報量、サンドイッチ分散（一般論は ST1 が正本）。マルチンゲール推定関数（Bibby–Sørensen）。**命題4.1**: $L_\theta\varphi=-\lambda\varphi$ かつ $\int(\varphi')^2\sigma^2d\mu_\theta<\infty$ なら $E_\theta[\varphi(X_\Delta)\mid X_0=x]=e^{-\lambda\Delta}\varphi(x)$。これにより $\Delta$ 固定でも不偏な推定関数 $\sum_i\sum_jw_j(X_{t_i})[\varphi_j(X_{t_{i+1}})-e^{-\lambda_j\Delta}\varphi_j(X_{t_i})]$ が得られる（Kessler–Sørensen）。
+- (a) Lamperti 変換 $Y=\int^X du/\sigma(u)$ による単位拡散化。Aït-Sahalia の Hermite 展開（構成手順）。不偏推定関数、Godambe 情報量、サンドイッチ分散（一般論は ST1 が正本）。マルチンゲール推定関数（Bibby–Sørensen）。**命題4.1**: $\varphi\in C^2$、$L_\theta\varphi=-\lambda\varphi$ かつ $\int(\varphi')^2\sigma^2d\mu_\theta<\infty$ なら、$\mu_\theta$ についてほとんどすべての $x$ で $E_\theta[\varphi(X_\Delta)\mid X_0=x]=e^{-\lambda\Delta}\varphi(x)$（可積分性の仮定は定常な初期分布 $X_0\sim\mu_\theta$ のもとで効くので、結論はほとんどすべての $x$ に限られる。すべての $x$ で言うには両辺の $x$ についての連続性などが別に要る）。これにより $\Delta$ 固定でも不偏な推定関数 $\sum_i\sum_jw_j(X_{t_i})[\varphi_j(X_{t_{i+1}})-e^{-\lambda_j\Delta}\varphi_j(X_{t_i})]$ が得られる（Kessler–Sørensen）。
 - (b) 命題4.1 は証明を載せる（Itô の公式と、$e^{\lambda t}\varphi(X_t)$ が真のマルチンゲールになるための可積分性）。Pearson 拡散の多項式固有関数は証明。Hermite 展開の収束定理は引用のみ。
 - (d) OU と Hermite 多項式、CIR と Laguerre 多項式、Jacobi 拡散。
 - (e) 多次元では Lamperti 変換は一般に不可能（$\sigma^{-1}$ の可積分条件が要る）。可積分性条件を外した固有関数恒等式の反例は後続で構成する（要確認）。
@@ -148,7 +148,7 @@ $\sqrt{n\Delta_n}=\sqrt{T_n}$ であるから、ドリフトの情報量は観�
 
 ### 3.6 第6章　積分観測と観測ノイズ【最重要】（28ページ）
 
-- (a) **定理6.1**: $X=\sigma W$、$Y_i=\frac1\Delta\int_{(i-1)\Delta}^{i\Delta}X_sds$ のとき、増分 $D_i=Y_{i+1}-Y_i$ は平均0の定常 Gauss 列で $\mathrm{Var}(D_i)=\frac23\sigma^2\Delta$、$\mathrm{Cov}(D_i,D_{i+1})=\frac16\sigma^2\Delta$、ラグ2以上は0。すなわち自己相関 $1/4$ の MA(1)。**系6.2**: 露光幅 $\delta\le\Delta$ なら分散は $\sigma^2(\Delta-\delta/3)$、ラグ1共分散は $\sigma^2\delta/6$。**定理6.3**: 定常 OU の積分観測列は ARMA(1,1) であり、点観測とみなした AR(1) 当てはめは $\theta$ と $\sigma^2$ をともに約 $2/3$ 倍に過小評価する。**定理6.4**（Gloter: 補正した対比関数の一致性と漸近正規性。引用）。**定理6.5**: 独立な観測ノイズ（分散 $\omega^2$）のもとで 増分 $n$ 個の実現分散は $E[\mathrm{RV}_n]=E\bigl[\sum_i(\Delta_iX)^2\bigr]+2n\omega^2$ となり $n\to\infty$ で発散する。**定理6.6**（二重スケール推定量の収束率 $n^{1/6}$、pre-averaging と実現カーネルの $n^{1/4}$、最適率 $n^{1/4}$。引用）。**命題6.7**: 状態拡大 $(X_t,\int_0^tX_sds)$ による Markov 化と Kalman フィルタによる厳密尤度。
+- (a) **定理6.1**: $X=\sigma W$、$Y_i=\frac1\Delta\int_{(i-1)\Delta}^{i\Delta}X_sds$ のとき、増分 $D_i=Y_{i+1}-Y_i$ は平均0の定常 Gauss 列で $\mathrm{Var}(D_i)=\frac23\sigma^2\Delta$、$\mathrm{Cov}(D_i,D_{i+1})=\frac16\sigma^2\Delta$、ラグ2以上は0。すなわち自己相関 $1/4$ の MA(1)。**系6.2**: 露光幅 $\delta\le\Delta$ なら分散は $\sigma^2(\Delta-\delta/3)$、ラグ1共分散は $\sigma^2\delta/6$。**定理6.3**: 定常 OU の積分観測列は ARMA(1,1) であり、点観測とみなした AR(1) 当てはめは $\theta$ と $\sigma^2$ をともに約 $2/3$ 倍に過小評価する。**定理6.4**（Gloter: 補正した対比関数の一致性と漸近正規性。引用）。**定理6.5**: 独立な観測ノイズ（分散 $\omega^2$）のもとで 増分 $n$ 個の実現分散は $E[\mathrm{RV}_n]=E\bigl[\sum_i(\Delta_iX)^2\bigr]+2n\omega^2$ となり $n\to\infty$ で発散する。**定理6.6**（二重スケール推定量の収束率 $n^{1/6}$、pre-averaging と flat-top 型の実現カーネルの $n^{1/4}$、最適率 $n^{1/4}$。非負値を保証する型の実現カーネル（Parzen 核など）は $n^{1/5}$ に落ちる。引用）。**命題6.7**: 状態拡大 $(X_t,\int_0^tX_sds)$ による Markov 化と Kalman フィルタによる厳密尤度。
 - (b) 6.1、6.2、6.3、6.5、6.7 は証明を載せる（付録 A.4、A.5 に先行導出済み）。鍵は確率 Fubini による $\int_0^\Delta W_sds=\int_0^\Delta(\Delta-u)dW_u$。6.4 と 6.6 は方針と引用。
 - (d) 蛍光タイムラプスの露光、安定なレポーター蛋白の蓄積（プロモーター活性の時間積分）、積分ボラティリティ。
 - (e) 積分観測に点観測用の Euler 擬似尤度を使うと系統的に $2/3$ 倍。ノイズ下で観測頻度を上げると実現分散は発散。増分のラグ1自己相関の符号（積分観測は $+1/4$、加法ノイズは $-1/2$ に向かう）で両者を診断できる。
@@ -167,7 +167,7 @@ $\sqrt{n\Delta_n}=\sqrt{T_n}$ であるから、ドリフトの情報量は観�
 
 ### 3.8 第8章　識別可能性（20ページ）
 
-- (a) 大域・局所識別可能性、構造的・実用的識別可能性。**定理8.1**（Rothenberg 1971: Fisher 情報行列の階数が $\theta_0$ の近傍で一定という正則性のもとで、局所識別可能 $\iff$ $I(\theta_0)$ が正則）。プロファイル尤度による診断（Raue ら 2009）。**命題8.2**（エイリアシング: $\Delta$ 固定の離散観測では $e^{-A\Delta}$ しか決まらず、行列対数の非一意性のぶんだけ連続時間モデルが不定。付録 A.6 の回転 OU で $\omega$ と $\omega+2\pi/\Delta$）。個体差（外因性ノイズ）と内因性ノイズの交絡。
+- (a) 大域・局所識別可能性、構造的・実用的識別可能性。**定理8.1**（Rothenberg 1971: Fisher 情報行列の階数が $\theta_0$ の近傍で一定という正則性のもとで、局所識別可能 $\iff$ $I(\theta_0)$ が正則）。プロファイル尤度による診断（Raue ら 2009）。**命題8.2**（エイリアシング: $\Delta$ 固定の離散観測で決まるのは $e^{-A\Delta}$ と遷移の共分散だけで、行列対数の非一意性により連続時間モデルが不定になり得る。付録 A.6 の回転 OU で $\omega$ と $\omega+2\pi/\Delta$）。個体差（外因性ノイズ）と内因性ノイズの交絡。
 - (b) 8.1 は方針と引用。8.2 は証明。
 - (d) 観測スケール $Y=\kappa X+\varepsilon$ と合成速度の交絡、初到達時刻の $(S,\mu,\sigma)\mapsto(cS,c\mu,c\sigma)$ 不変性、テレグラフモデルのバースト極限（スナップショットからは $k_{\rm on}/\delta_m$ と $k_{\rm syn}/k_{\rm off}$ しか決まらない）。
 - (e) $N(\theta^3,1)$ は $\theta=0$ で Fisher 情報量が0だが識別可能（正則性が破れている）。平坦なプロファイルは構造的非識別、片側だけ開いたプロファイルは実用的非識別。
@@ -176,7 +176,7 @@ $\sqrt{n\Delta_n}=\sqrt{T_n}$ であるから、ドリフトの情報量は観�
 
 ### 3.9 第9章　周辺分布からの推測（26ページ）
 
-- (a) **定理9.1**（1次元、定常、流束0: $b=(ap_s)'/(2p_s)$。$p_s$ からは $b$ と $a$ の一方しか決まらない）。**命題9.2**（$(b,a)\mapsto(cb,ca)$ で $p_s$ 不変。時間スケールの非識別）。**命題9.3**（多次元: $\nabla\cdot\tilde J=0$ なる $\tilde J$ について $b\mapsto b+\tilde J/p_s$ で $p_s$ 不変）。**定理9.4**（周辺分布の時系列 $p_t$ が決めるのは、ドリフトの $L^2(p_t)$ における勾配場への射影だけ）。**定理9.5**（勾配型ドリフトと既知の等方拡散のもとでの識別。経路測度の相対エントロピー最小化による特徴づけ。Lavenant ら）。JKO スキーム。**命題9.6**（増殖・死滅項 $g$ とドリフトの交絡）。
+- (a) **定理9.1**（1次元、定常、流束0: $b=(ap_s)'/(2p_s)$。$p_s$ からは $b$ と $a$ の一方しか決まらない）。**命題9.2**（$(b,a)\mapsto(cb,ca)$ で $p_s$ 不変。時間スケールの非識別）。**命題9.3**（多次元: $\nabla\cdot\tilde J=0$ なる $\tilde J$ について $b\mapsto b+\tilde J/p_s$ で $p_s$ 不変）。**定理9.4**（拡散係数が既知のとき、周辺分布の時系列 $p_t$ が決めるのは、ドリフトの $L^2(p_t)$ における勾配場への射影だけ）。**定理9.5**（勾配型ドリフトと既知の等方拡散のもとでの識別。経路測度の相対エントロピー最小化による特徴づけ。Lavenant ら）。JKO スキーム。**命題9.6**（増殖・死滅項 $g$ とドリフトの交絡）。
 - (b) 9.1〜9.4 と 9.6 は証明を載せる（付録 A.6、A.7）。9.5 は「勾配型なら経路密度が端点の関数と加法汎関数の積になる」ことだけ証明し、Schrödinger 問題の一意性は引用。
 - (d) 既存ノートの出生死滅モデル（ドリフト $k-\gamma x$、拡散 $k+\gamma x$）: 定常分布からは $k/\gamma$ しか決まらない。OU の過渡分布 $N(m_t,v_t)$ からは $\theta$ と $D$ がともに決まる。
 - (e) 回転 OU（定常分布が $\omega$ に依存しない）。乗法ノイズでは $-\log p_s=\log a-\int 2b/a$ となりポテンシャルと一致しない。
@@ -186,7 +186,7 @@ $\sqrt{n\Delta_n}=\sqrt{T_n}$ であるから、ドリフトの情報量は観�
 
 ### 3.10 第10章　ノンパラメトリック推定・モデル選択・適合度（24ページ）
 
-- (a) 核型推定量 $\hat b(x)=\frac{\sum_iK_h(X_{t_i}-x)(X_{t_{i+1}}-X_{t_i})/\Delta}{\sum_iK_h(X_{t_i}-x)}$、$\hat\sigma^2(x)$ は増分の2乗で同様（Florens-Zmirou 1993、Bandi–Phillips 2003）。一致性には $h\to0$ と「$x$ 近傍での滞在量（局所時間）$\times h\to\infty$」が要る。連続観測・1次元・Hölder 滑らかさ $\beta$ のドリフトの最小最大率 $T^{-\beta/(2\beta+1)}$、1次元では不変密度が $\sqrt T$ で推定できること（Kutoyants）。低頻度観測では非適切な逆問題になること（Gobet–Hoffmann–Reiß 2004。率 $n^{-s/(2s+3)}$ は要確認）。対比関数に基づく情報量規準（Uchida 2010）。確率積分変換による適合度診断（Hong–Li 2005）。不確実性評価（サンドイッチ分散、パラメトリックブートストラップ、プロファイル尤度、事後分布）。
+- (a) 核型推定量 $\hat b(x)=\frac{\sum_iK_h(X_{t_i}-x)(X_{t_{i+1}}-X_{t_i})/\Delta}{\sum_iK_h(X_{t_i}-x)}$、$\hat\sigma^2(x)$ は増分の2乗で同様（Florens-Zmirou 1993、Bandi–Phillips 2003）。一致性には $h\to0$ と「$x$ 近傍での滞在量（局所時間）$\times h\to\infty$」が要る。連続観測・1次元・Hölder 滑らかさ $\beta$ のドリフトの最小最大率 $T^{-\beta/(2\beta+1)}$、1次元では不変密度が $\sqrt T$ で推定できること（Kutoyants）。低頻度観測（$\Delta$ 固定）では非適切な逆問題になること（Gobet–Hoffmann–Reiß 2004、定理2.4・2.5。区間 $[0,1]$ 上の反射壁つき定常拡散で、$\sigma\in H^s$、$b\in H^{s-1}$、$s>1$ のとき、内部の区間での $L^2$ 誤差の最小最大率は $\sigma^2$ が $n^{-s/(2s+3)}$、$b$ が $n^{-(s-1)/(2s+3)}$。それぞれ非適切性の次数1と2に当たる）。対比関数に基づく情報量規準（Uchida 2010）。確率積分変換による適合度診断（Hong–Li 2005）。不確実性評価（サンドイッチ分散、パラメトリックブートストラップ、プロファイル尤度、事後分布）。
 - (b) 核型推定量の偏りと分散の主要項のみ導出。率の定理は引用。
 - (e) 経路が訪れない領域では推定不能。推定値を代入した残差に Kolmogorov–Smirnov 検定をそのまま使うと帰無分布が変わる。
 - (f) 8問。(g) 双安定系で障壁付近のドリフト推定の分散が滞在量に反比例することの確認。
@@ -194,7 +194,7 @@ $\sqrt{n\Delta_n}=\sqrt{T_n}$ であるから、ドリフトの情報量は観�
 
 ### 3.11 第11章　ジャンプ過程・化学マスター方程式の推測（24ページ）
 
-- (a) **定理11.1**（完全観測の尤度）: 反応 $k$ のハザードが $h_k(x,c_k)=c_kg_k(x)$ のとき $L(c)=\prod_k c_k^{r_k}\exp\bigl(-c_k\int_0^Tg_k(X_t)dt\bigr)\times(c\text{ に依らない因子})$、$\hat c_k=r_k/\int_0^Tg_k(X_t)dt$（$r_k$ は反応 $k$ の発火回数）。有限状態射影（FSP）と誤差評価。モーメント方程式が閉じるのはハザードが状態について高々1次のときに限ること。線形ノイズ近似（LNA）と Kalman フィルタによる尤度。化学 Langevin 方程式と PMCMC（Golightly–Wilkinson）。
+- (a) **定理11.1**（完全観測の尤度）: 反応 $k$ のハザードが $h_k(x,c_k)=c_kg_k(x)$ のとき $L(c)=\prod_k c_k^{r_k}\exp\bigl(-c_k\int_0^Tg_k(X_t)dt\bigr)\times(c\text{ に依らない因子})$、$\hat c_k=r_k/\int_0^Tg_k(X_t)dt$（$r_k$ は反応 $k$ の発火回数）。有限状態射影（FSP）と誤差評価。モーメント方程式はハザードが状態について高々1次なら必ず閉じ、2次以上では一般に閉じないこと。線形ノイズ近似（LNA）と Kalman フィルタによる尤度。化学 Langevin 方程式と PMCMC（Golightly–Wilkinson）。
 - (b) 11.1 は証明（計数過程の尤度の一般形は SV2 が正本）。FSP の誤差評価は証明。LNA の導出は MB2 が正本で、ここでは結果を引用して Kalman に接続する。
 - (d) 出生死滅過程（厳密な定常分布は Poisson$(k/\gamma)$。既存ノートの FP 近似と比較）、テレグラフモデル。
 - (e) 低コピー数や双峰分布では LNA が破綻。モーメント閉包は負の分散を与え得る。化学 Langevin 方程式の解は非負とは限らない。
@@ -224,7 +224,7 @@ $\sqrt{n\Delta_n}=\sqrt{T_n}$ であるから、ドリフトの情報量は観�
 
 ### 3.15 数値実験の共通仕様と一覧
 
-共通仕様: 乱数は `numpy.random.default_rng(seed)` で生成し、seed を本文と図の注に書く。OU 過程は Euler 法ではなく厳密な遷移分布で生成する（離散化誤差と統計誤差を混ぜないため）。各実験は「理論値、推定値、Monte Carlo 標準誤差」の表を出力し、失敗条件に当たったら実装か理論のどちらかを疑って止まる。E1〜E7 は本設計の過程で実行済み（付録B）、E8〜E11 は設計のみ。
+共通仕様: 乱数は `numpy.random.default_rng(seed)` で生成し、seed を本文と図の注に書く。OU 過程は Euler 法ではなく厳密な遷移分布で生成する（離散化誤差と統計誤差を混ぜないため）。各実験は「理論値、推定値、Monte Carlo 標準誤差」の表を出力し、失敗条件に当たったら実装か理論のどちらかを疑って止まる。E1〜E7 は実行済み（付録B。E1 の $T=500$ は査読後の検証で追加）。E8 は査読後の検証で下表の設定を試行済み（付録 B.2）、E9〜E11 は設計のみ。
 
 | ID | 章 | 目的 | 設定 | 比較する理論値 | 失敗条件 |
 |---|---|---|---|---|---|
@@ -232,10 +232,10 @@ $\sqrt{n\Delta_n}=\sqrt{T_n}$ であるから、ドリフトの情報量は観�
 | E2 | 3 | Euler 擬似尤度の $\Delta$ 固定での偏り | $\theta=\sigma=1$、$\Delta\in\{0.5,0.1\}$、$n=4\times10^5$ | $(1-e^{-\theta\Delta})/\Delta$、$\sigma^2(1-e^{-2\theta\Delta})/(2\theta\Delta)$ | 相対誤差 3% 超 |
 | E3 | 6 | 積分観測の $2/3$ 因子と MA(1) 構造 | $\sigma=1.3$、$\Delta=0.1$、$T=6000$、露光比 $\delta/\Delta\in\{1,0.5,0.2\}$ | 分散比 $1-\delta/(3\Delta)$、$\rho_1=\delta/(6\Delta-2\delta)$、$\rho_2=0$、$(\gamma_0+2\gamma_1)/(\sigma^2\Delta)=1$ | 分散比の誤差 0.01 超、$\rho_1$ の誤差 0.015 超 |
 | E4 | 6 | 積分 OU に AR(1) を当てたときの偏りと操作変数型推定量 | $\theta=\sigma=1$、$\Delta\in\{0.05,0.2\}$、$T=4000$ | $\phi=\frac{(1-e^{-x})^2}{2(x-1+e^{-x})}$、$x=\theta\Delta$。$\gamma_2/\gamma_1=e^{-x}$ | $\phi$ の誤差 0.005 超 |
-| E5 | 6 | 観測ノイズ下の実現分散の発散 | $\sigma=1,\omega=0.05,T=1$、$n=10^2,\dots,10^5$ | $\sigma^2T\frac{n-1}{n}+2(n-1)\omega^2$、$\rho_1=-\frac{\omega^2}{\sigma^2T/n+2\omega^2}$ | 相対誤差 2% 超 |
+| E5 | 6 | 観測ノイズ下の実現分散の発散 | $\sigma=1,\omega=0.05,T=1$、$n=10^2,\dots,10^5$（ここでの $n$ は観測点の数で、間隔は $T/n$、増分は $n-1$ 個。増分の数を $n$ とする定理6.5・付録 A.5 と異なる） | $\sigma^2T\frac{n-1}{n}+2(n-1)\omega^2$、$\rho_1=-\frac{\omega^2}{\sigma^2T/n+2\omega^2}$ | 相対誤差 2% 超 |
 | E6 | 6・7 | 積分 OU の Kalman 厳密尤度の検証 | $\theta=0.8,\sigma=1.1,\Delta=0.3,n=40$ | ARMA(1,1) の自己共分散から作った多変量正規の対数尤度 | 差が $10^{-8}$ 超 |
 | E7 | 8・9 | 識別不能性の可視化 | 回転 OU、$D=0.5$、$\omega\in\{0,2,7\}$ | 定常共分散 $DI$、時差相互共分散 $De^{-\tau}\sin\omega\tau$、$\omega$ と $\omega+2\pi/\Delta$ の遷移行列の一致 | 定常共分散が $\omega$ に依存したら実装誤り |
-| E8 | 7 | 粒子フィルタの不偏性と分散 | 積分 OU＋ノイズ、$N\in\{50,200,800\}$ | Kalman の厳密値 $L$ に対し $E[\hat L_N/L]=1$、$E[\log\hat L_N]<\log L$、$\mathrm{Var}(\log\hat L_N)$ はおよそ $n/N$ に比例 | $\hat L_N/L$ の平均の 95% 区間が1を含まない |
+| E8 | 7 | 粒子フィルタの不偏性と分散 | 積分 OU＋ノイズ、$\theta=0.8,\sigma=1.1,\Delta=0.3,\omega=0.5$、系列長 $n=25$、$N\in\{100,400,1600\}$、データを固定して反復300以上（$\mathrm{Var}(\log\hat L_N)$ が1を超える設定では $\hat L_N/L$ の裾が重く、平均の比較が信頼できない） | Kalman の厳密値 $L$ に対し $E[\hat L_N/L]=1$、$E[\log\hat L_N]<\log L$、$\mathrm{Var}(\log\hat L_N)$ が1程度以下の範囲でおよそ $n/N$ に比例 | $\hat L_N/L$ の平均が1から標準誤差の4倍を超えて離れる |
 | E9 | 8 | プロファイル尤度による診断 | $Y=\kappa X+\varepsilon$、$X$ は OU | $\kappa^2\sigma^2$ は識別可能、$\kappa$ と $\sigma$ の個別は不可 | 平坦な方向が現れない |
 | E10 | 11 | CME の推測手法の比較 | 出生死滅、テレグラフ | 完全観測の MLE の漸近分散 $c_k^2/E[r_k]$ | — |
 | E11 | 12 | FP 順問題の逆問題 | 双安定ポテンシャル、保存的差分 | 正則化なしで解が不安定になること | 総確率が保存されない差分は不採用 |
@@ -256,13 +256,13 @@ $\sqrt{n\Delta_n}=\sqrt{T_n}$ であるから、ドリフトの情報量は観�
 10. **誤**: 粒子フィルタの対数尤度推定量は不偏である。**正**: 不偏なのは尤度 $\hat L_N$ であり、$E[\log\hat L_N]\le\log L$（Jensen の不等式）。PMMH の厳密性は $\hat L_N$ の不偏性に依る。粒子数を変えて対数尤度の値そのものを比較してはならない。
 11. **誤**: PMMH は厳密な事後分布を与えるので、SDE の離散化誤差も消える。**正**: 潜在過程を Euler 法で進めているなら、狙っているのは Euler 離散化モデルの事後分布である。離散化幅を変えて感度を確認する。
 12. **誤**: データ拡張 MCMC は補完点を増やすほど正確になる。**正**: 離散化誤差は減るが、拡散母数の連鎖の混合は補完点数に比例して悪化し、極限では動かなくなる（Roberts–Stramer）。再パラメータ化が必須。
-13. **誤**: 定常分布から $U=-\log p_s$ としてポテンシャルが求まる。**正**: 勾配型ドリフト $b=-\nabla U$ かつ加法的等方ノイズ $a=2DI$ のときに限り $-\log p_s=U/D+$ 定数で、決まるのは $U/D$ である。乗法ノイズの1次元では $-\log p_s=\log a-\int2b/a$ となる。非勾配系では定常確率流 $J_s\ne0$ が残り、$-D\nabla\log p_s$ はドリフトと一致しない。
+13. **誤**: 定常分布から $U=-\log p_s$ としてポテンシャルが求まる。**正**: 勾配型ドリフト $b=-\nabla U$ かつ加法的等方ノイズ $a=2DI$ のときに限り $-\log p_s=U/D+$ 定数で、決まるのは $U/D$ である。乗法ノイズの1次元では $-\log p_s=\log a-\int2b/a$ となる。非勾配系では定常確率流 $J_s\ne0$ が残り、$D\nabla\log p_s$ はドリフトと一致しない。
 14. **誤**: 詳細釣り合いの破れ（定常確率流）はスナップショットから検出できる。**正**: できない。回転 OU $dX=(-X+\omega\Omega X)dt+\sqrt{2D}\,dW$ の定常分布は任意の $\omega$ で $N(0,DI)$。検出には時差相関 $E[X_1(t)X_2(t+\tau)]=De^{-\tau}\sin\omega\tau$ などの軌道情報が要る。
-15. **誤**: 周辺分布の時系列 $p_t$ が分かればドリフトが決まる。**正**: 決まるのは $L^2(p_t)$ での勾配場への射影だけで、$\nabla\cdot w_t=0$ なる $w_t$ について $b+w_t/p_t$ は同じ $p_t$ を与える。さらに増殖・死滅があると、密度の変化を流れと増殖のどちらにも帰せられる。
+15. **誤**: 周辺分布の時系列 $p_t$ が分かればドリフトが決まる。**正**: 拡散係数が既知でも、決まるのは $L^2(p_t)$ での勾配場への射影だけで、$\nabla\cdot w_t=0$ なる $w_t$ について $b+w_t/p_t$ は同じ $p_t$ を与える。さらに増殖・死滅があると、密度の変化を流れと増殖のどちらにも帰せられる。
 16. **誤**: Fisher 情報行列が正則なら大域的に識別可能、特異なら識別不能。**正**: 正則性から言えるのは局所識別可能性だけ。特異でも識別可能な例がある（$N(\theta^3,1)$ の $\theta=0$）。同値になるのは階数が近傍で一定という正則性のもとである。
-17. **誤**: $\Delta$ 固定の離散観測から連続時間の線形モデルが一意に決まる。**正**: 決まるのは $e^{-A\Delta}$ で、$A$ の固有値の虚部は $2\pi/\Delta$ の整数倍だけ不定になり得る（エイリアシング）。振動的な系（負のフィードバックをもつ遺伝子回路）で実害がある。
+17. **誤**: $\Delta$ 固定の離散観測から連続時間の線形モデルが一意に決まる。**正**: 決まるのは $e^{-A\Delta}$ と遷移の共分散で、$A$ の固有値の虚部は $2\pi/\Delta$ の整数倍だけ不定になり得る（エイリアシング）。別解の拡散行列は $A_kS+SA_k^\top$（$S$ は定常共分散）に固定されるので、これが半正定値にならない別解は排除される。等方拡散の回転 OU ではすべての別解が残り、拡散行列が強く非等方なら1つも残らないことがある。振動的な系（負のフィードバックをもつ遺伝子回路）で実害がある。
 18. **誤**: Lamperti 変換でいつでも拡散係数を1にできる。**正**: 1次元では $\sigma>0$ が滑らかなら可能だが、多次元では $\sigma^{-1}$ に可積分条件が要り、一般には不可能。
-19. **誤**: モーメント方程式は閉じているので厳密に解ける。**正**: 閉じるのはハザードが状態について高々1次の場合だけ。2分子反応があると $k$ 次モーメントの方程式に $k+1$ 次が現れる。打ち切り（モーメント閉包）は近似で、負の分散を与え得る。
+19. **誤**: モーメント方程式は閉じているので厳密に解ける。**正**: 閉じることが保証されるのはハザードが状態について高々1次の場合。2分子反応があると一般に $k$ 次モーメントの方程式に $k+1$ 次が現れ、閉じるのは一方向カスケードなど特別な構造の場合に限る。打ち切り（モーメント閉包）は近似で、負の分散を与え得る。
 20. **誤**: LNA や化学 Langevin 方程式は CME の近似として常に使える。**正**: 系のサイズが大きく単峰のときの近似。低コピー数、双峰性、分岐点近傍では破綻する。LNA の周辺分布は Gauss なので双安定を表現できない。化学 Langevin 方程式の解は負になり得て、その先では $\sqrt{h(X)}$ が定義できない。
 21. **誤**: 多数の細胞の時系列をつないで1本の長い軌道とみなせば $T$ を稼げる。**正**: 細胞間で母数が異なる（外因性ノイズ）と、集団平均と時間平均が一致しない。個体差を無視すると、個体差由来のばらつきが拡散係数や遅い時間スケールに吸収される。混合効果モデルにする。
 22. **誤**: 初到達時刻データから閾値 $S$、ドリフト $\mu$、拡散 $\sigma$ がすべて推定できる。**正**: 逆 Gauss 分布の密度は $(S/\sigma,\mu/\sigma)$ のみに依存し、$(S,\mu,\sigma)\mapsto(cS,c\mu,c\sigma)$ で不変。1つを固定して正規化する。$\mu<0$ では $P(\tau<\infty)=e^{2\mu S/\sigma^2}<1$ で、分布は欠損をもつ。
@@ -302,10 +302,10 @@ $\sqrt{n\Delta_n}=\sqrt{T_n}$ であるから、ドリフトの情報量は観�
 - 有限標本の偏り [1]: Tang, Chen (2009) "Parameter estimation and bias correction for diffusion processes", *J. Econometrics*（要確認）。Yu (2012) "Bias in the estimation of the mean reversion parameter in continuous time models", *J. Econometrics*（要確認）。
 - 遷移密度の近似と推定関数 [4]: Aït-Sahalia (2002) "Maximum likelihood estimation of discretely sampled diffusions: a closed-form approximation approach", *Econometrica*。Bibby, Sørensen (1995) "Martingale estimation functions for discretely observed diffusion processes", *Bernoulli*。Kessler, Sørensen (1999) "Estimating equations based on eigenfunctions for a discretely observed diffusion process", *Bernoulli*。Forman, Sørensen (2008) "The Pearson diffusions: a class of statistically tractable diffusion processes", *Scand. J. Statist.*。
 - シミュレーションに基づく方法 [5]: Pedersen (1995) "A new approach to maximum likelihood estimation for stochastic differential equations based on discrete observations", *Scand. J. Statist.*。Durham, Gallant (2002) "Numerical techniques for maximum likelihood estimation of continuous-time diffusion processes", *J. Bus. Econom. Statist.*。Beskos, Roberts (2005) "Exact simulation of diffusions", *Ann. Appl. Probab.*。Beskos, Papaspiliopoulos, Roberts, Fearnhead (2006) "Exact and computationally efficient likelihood-based estimation for discretely observed diffusion processes", *J. R. Stat. Soc. B*。Roberts, Stramer (2001) "On inference for partially observed nonlinear diffusion models using the Metropolis–Hastings algorithm", *Biometrika*。
-- 積分観測と観測ノイズ [6]: Gloter (2000) "Discrete sampling of an integrated diffusion process and parameter estimation of the diffusion coefficient", *ESAIM Probab. Statist.*。Gloter (2006) "Parameter estimation for a discretely observed integrated diffusion process", *Scand. J. Statist.*。Ditlevsen, Sørensen (2004) "Inference for observations of integrated diffusion processes", *Scand. J. Statist.*。Gloter, Jacod (2001) "Diffusions with measurement errors I, II", *ESAIM Probab. Statist.*。Zhang, Mykland, Aït-Sahalia (2005) "A tale of two time scales: determining integrated volatility with noisy high-frequency data", *J. Amer. Statist. Assoc.*。Jacod, Li, Mykland, Podolskij, Vetter (2009) "Microstructure noise in the continuous case: the pre-averaging approach", *Stochastic Process. Appl.*。
+- 積分観測と観測ノイズ [6]: Gloter (2000) "Discrete sampling of an integrated diffusion process and parameter estimation of the diffusion coefficient", *ESAIM Probab. Statist.*。Gloter (2006) "Parameter estimation for a discretely observed integrated diffusion process", *Scand. J. Statist.*。Ditlevsen, Sørensen (2004) "Inference for observations of integrated diffusion processes", *Scand. J. Statist.*。Gloter, Jacod (2001) "Diffusions with measurement errors I, II", *ESAIM Probab. Statist.*。Zhang, Mykland, Aït-Sahalia (2005) "A tale of two time scales: determining integrated volatility with noisy high-frequency data", *J. Amer. Statist. Assoc.*。Jacod, Li, Mykland, Podolskij, Vetter (2009) "Microstructure noise in the continuous case: the pre-averaging approach", *Stochastic Process. Appl.*。Barndorff-Nielsen, Hansen, Lunde, Shephard (2008) "Designing realized kernels to measure the ex post variation of equity prices in the presence of noise", *Econometrica*（flat-top 型）。同 (2009) "Realized kernels in practice: trades and quotes", *Econometrics J.*（非負値を保証する型）。
 - フィルタリングと PMCMC [7]: Andrieu, Doucet, Holenstein (2010) "Particle Markov chain Monte Carlo methods", *J. R. Stat. Soc. B*。Andrieu, Roberts (2009) "The pseudo-marginal approach for efficient Monte Carlo computations", *Ann. Statist.*。Doucet, Pitt, Deligiannidis, Kohn (2015) "Efficient implementation of Markov chain Monte Carlo when using an unbiased likelihood estimator", *Biometrika*。Toni ら (2009) "Approximate Bayesian computation scheme for parameter inference and model selection in dynamical systems", *J. R. Soc. Interface*。
-- 識別可能性 [8]: Rothenberg (1971) "Identification in parametric models", *Econometrica*。Raue ら (2009) "Structural and practical identifiability analysis of partially observed dynamical models by exploiting the profile likelihood", *Bioinformatics*。Phillips (1973) "The problem of identification in finite parameter continuous time models", *J. Econometrics*。Peccoud, Ycart (1995) "Markovian modeling of gene-product synthesis", *Theor. Popul. Biol.*。
-- 周辺分布からの推測 [9]: Weinreb, Wolock, Tusi, Socolovsky, Klein (2018) "Fundamental limits on dynamic inference from single-cell snapshots", *PNAS*。Jordan, Kinderlehrer, Otto (1998) "The variational formulation of the Fokker–Planck equation", *SIAM J. Math. Anal.*。Schiebinger ら (2019) "Optimal-transport analysis of single-cell gene expression identifies developmental trajectories in reprogramming", *Cell*。Hashimoto, Gifford, Jaakkola (2016) "Learning population-level diffusions with generative RNNs", ICML（要確認）。Lavenant, Zhang, Kim, Schiebinger "Towards a mathematical theory of trajectory inference", *Ann. Appl. Probab.*（掲載年・題名の表記は要確認）。
+- 識別可能性 [8]: Rothenberg (1971) "Identification in parametric models", *Econometrica*。Raue ら (2009) "Structural and practical identifiability analysis of partially observed dynamical models by exploiting the profile likelihood", *Bioinformatics*。Phillips (1973) "The problem of identification in finite parameter continuous time models", *J. Econometrics*。Peccoud, Ycart (1995) "Markovian modeling of gene-product synthesis", *Theor. Popul. Biol.*。Hansen, Sargent (1983) "The dimensionality of the aliasing problem in models with rational spectral densities", *Econometrica*（エイリアシングの別解の個数。定理の仮定は要確認）。Ditlevsen, De Gaetano (2005) "Mixed effects in stochastic differential equation models", *REVSTAT*（個体差つき SDE）。
+- 周辺分布からの推測 [9]: Weinreb, Wolock, Tusi, Socolovsky, Klein (2018) "Fundamental limits on dynamic inference from single-cell snapshots", *PNAS*。Jordan, Kinderlehrer, Otto (1998) "The variational formulation of the Fokker–Planck equation", *SIAM J. Math. Anal.*。Schiebinger ら (2019) "Optimal-transport analysis of single-cell gene expression identifies developmental trajectories in reprogramming", *Cell*。Hashimoto, Gifford, Jaakkola (2016) "Learning population-level diffusions with generative RNNs", ICML（要確認）。Lavenant, Zhang, Kim, Schiebinger (2024) "Toward a mathematical theory of trajectory inference", *Ann. Appl. Probab.*。
 - ノンパラメトリック・モデル選択・適合度 [10]: Florens-Zmirou (1993) "On estimating the diffusion coefficient from discrete observations", *J. Appl. Probab.*。Bandi, Phillips (2003) "Fully nonparametric estimation of scalar diffusion models", *Econometrica*。Gobet, Hoffmann, Reiß (2004) "Nonparametric estimation of scalar diffusions based on low frequency data", *Ann. Statist.*。Dalalyan (2005) "Sharp adaptive estimation of the drift function for ergodic diffusions", *Ann. Statist.*。Uchida (2010) "Contrast-based information criterion for ergodic diffusion processes from discrete observations", *Ann. Inst. Statist. Math.*。Hong, Li (2005) "Nonparametric specification testing for continuous-time models with applications to term structure of interest rates", *Rev. Financ. Stud.*。
 - ジャンプ過程 [11]: Munsky, Khammash (2006) "The finite state projection algorithm for the solution of the chemical master equation", *J. Chem. Phys.*。Golightly, Wilkinson (2005) "Bayesian inference for stochastic kinetic models using a diffusion approximation", *Biometrics*。Golightly, Wilkinson (2011) "Bayesian parameter inference for stochastic biochemical network models using particle Markov chain Monte Carlo", *Interface Focus*。Komorowski, Finkenstädt, Harper, Rand (2009) "Bayesian inference of biochemical kinetic parameters using the linear noise approximation", *BMC Bioinformatics*。Fearnhead, Giagos, Sherlock (2014) "Inference for reaction networks using the linear noise approximation", *Biometrics*。
 - 逆問題と初到達時刻 [12]: Stuart (2010) "Inverse problems: a Bayesian perspective", *Acta Numerica*。Lee, Whitmore (2006) "Threshold regression for survival analysis: modeling event times by a stochastic process reaching a boundary", *Statist. Sci.*。
@@ -597,7 +597,7 @@ $$
 f(t)=\frac{S}{\sigma\sqrt{2\pi t^3}}\exp\Bigl(-\frac{(S-\mu t)^2}{2\sigma^2t}\Bigr)
 $$
 
-（逆 Gauss 分布。平均 $m=S/\mu$、形状母数 $\lambda=S^2/\sigma^2$）で、$(S/\sigma,\mu/\sigma)$ だけに依存する。打ち切りのない標本での MLE は $\hat m=\bar t$、$1/\hat\lambda=\frac1n\sum_i(1/t_i-1/\bar t)$。事象時刻だけからは経路の空間スケールが決まらないので、$S=1$ または $\sigma=1$ と正規化する。共変量と打ち切りを入れた回帰モデルは SV4 が正本である。
+（逆 Gauss 分布。平均 $m=S/\mu$、形状母数 $\lambda=S^2/\sigma^2$）で、$(S/\sigma,\mu/\sigma)$ だけに依存する。打ち切りのない標本での MLE は $\hat m=\bar t$、$1/\hat\lambda=\frac1n\sum_i(1/t_i-1/\bar t)$。事象時刻だけからは経路の空間スケールが決まらないので、$S=1$ または $\sigma=1$ と正規化する。共変量と打ち切りを入れた回帰モデルは SV4 が正本である。符号の規約は文書ごとに違う。設計書 B3（SV4）は $X_t=x_0-\mu t+\sigma W_t$ が $0$ に達する時刻（$\mu>0$ で必ず到達）、「SDEの応用索引」§10 は $X_t=x_0+\mu t+\sigma W_t$ が $0$ に達する時刻（$\mu<0$ で必ず到達）を使う。$S=x_0$ とし、索引の $\mu$ だけ符号を変えればここの式に一致する。
 
 ## 付録B 数値検算の記録
 
@@ -621,20 +621,20 @@ Brown 運動、$\sigma=1.3$、$\Delta=0.1$、$T=6000$、$\Delta$ あたり40ス�
 
 ### B.2 OU 過程の推定量、Kalman 尤度、回転 OU 過程（seed 20261224）
 
-- 連続観測の MLE（$\theta=1$、$\sigma=0.7$、刻み $0.002$、定常初期分布、反復3000）: $T=20$ で偏り $+0.102$（$2/T=0.100$）、$T\,\mathrm{Var}=2.45$。$T=100$ で偏り $+0.022$（$2/T=0.020$）、$T\,\mathrm{Var}=2.15$。理論値 $2\theta=2$ へ上から近づく。$T=500$ は未実行。
+- 連続観測の MLE（$\theta=1$、$\sigma=0.7$、刻み $0.002$、定常初期分布、反復3000）: $T=20$ で偏り $+0.102$（$2/T=0.100$）、$T\,\mathrm{Var}=2.45$。$T=100$ で偏り $+0.022$（$2/T=0.020$）、$T\,\mathrm{Var}=2.15$。理論値 $2\theta=2$ へ上から近づく。査読後の検証（seed 7、厳密な遷移、刻み $0.02$ の台形則、反復3000）では $T=500$ で偏り $+0.0038\pm0.0012$（$2/T=0.004$）、$T\,\mathrm{Var}/(2\theta)=1.05$ で合格範囲内。Monte Carlo を使わない1次元積分による厳密値は、$T=20,100,500$ で偏り $0.0975,\ 0.0199,\ 0.0040$、$T\,\mathrm{Var}/(2\theta)=1.193,\ 1.040,\ 1.008$。
 - Euler 擬似尤度（$\theta=\sigma=1$、$n=4\times10^5$）: $\Delta=0.5$ で $\hat\theta=0.789$（理論 0.787）、$\hat\sigma^2=0.632$（理論 0.632）。$\Delta=0.1$ で $\hat\theta=0.963$（理論 0.952）、$\hat\sigma^2=0.907$（理論 0.906）。
-- 過渡的 OU 過程（$a=1$、$\sigma=1$、$X_0=0$、$T=8$、反復4000）: $e^{aT}(\hat a-a)/(2a)$ の 25・50・75・90% 点は $-1.18,\ -0.10,\ 0.91,\ 2.96$（標準 Cauchy 分布は $-1,\ 0,\ 1,\ 3.08$）。裾と尺度は合うが、中央値と下側四分位が標準誤差の約4倍だけ負側にずれている。有限 $T$ の補正（$-Te^{-aT}/Z^2$ 型の項が負側にずらす）と整合する向きだが、大きさまでは確認していない。**未検証扱い**とする。
+- 過渡的 OU 過程（$a=1$、$\sigma=1$、$X_0=0$、$T=8$、反復4000）: $e^{aT}(\hat a-a)/(2a)$ の 25・50・75・90% 点は $-1.18,\ -0.10,\ 0.91,\ 2.96$（標準 Cauchy 分布は $-1,\ 0,\ 1,\ 3.08$）。裾と尺度は合うが、中央値と下側四分位が標準誤差の約4倍だけ負側にずれている。有限 $T$ の補正（$-Te^{-aT}/Z^2$ 型の項が負側にずらす）と整合する向きで、残りは標本誤差と見られる。査読後の検証（$T=12$、反復2万、seed 9）では 10・25・50・75・90% 点が $-3.10,\ -1.02,\ 0.00,\ 1.02,\ 3.13$（標準 Cauchy 分布は $-3.08,\ -1,\ 0,\ 1,\ 3.08$）となり、極限と一致した。
 - 積分 OU 過程の Kalman 尤度（$\theta=0.8$、$\sigma=1.1$、$\Delta=0.3$、$n=40$）: 対数尤度 $-27.97574587$、自己共分散から作った多変量正規の対数尤度との差 $1.1\times10^{-13}$。
 - 回転 OU 過程（$D=0.5$）: $\omega\in\{0,2,7\}$ のすべてで定常共分散は $0.5I$（Lyapunov 方程式の数値解）。時差 $\tau=0.4$ の相互共分散の非対称成分は大きさが $2De^{-\tau}\sin\omega\tau$ と一致（スクリプトは回転の向きが逆の規約 $-(I+\omega\Omega)x$ で実行したため符号は反転している）。$\Delta=0.5$ で $\omega=1$ と $\omega=1+2\pi/\Delta$ の遷移行列の差は $3\times10^{-16}$。
+- 実験 E8 の試行（3.15 の設定、データ4組、反復は $N=100,400,1600$ で 2000・1000・300）: $\hat L_N/L$ の平均はすべて1から標準誤差の1.5倍以内。$\mathrm{Var}(\log\hat L_N)$ は $N=100$ で $0.46$〜$0.86$、$N=1600$ で $0.03$〜$0.04$、$N\,\mathrm{Var}/n$ は $1.7$〜$3.4$（主にデータの組によって変わる）。$\omega=0.2$、$N=50$ では分散が $3$〜$12$ になり、平均の比較に使えない。
 
 ### B.3 未検証の主張
 
-- 過渡的 OU 過程の Cauchy 極限（導出はしたが、数値は粗い一致にとどまる）。
-- 有限標本の偏り $2/T$ の理論的導出（数値では確認したが、導出と文献の帰属は未確認）。
+- 有限標本の偏り $2/T$ の漸近展開としての導出と文献の帰属（値そのものは B.2 の厳密計算と一致する）。
 - 高頻度漸近の条件 $n\Delta_n^2\to0$、$n\Delta_n^3\to0$、$n\Delta_n^p\to0$ の各論文への割当。
-- 充填漸近の混合正規極限、Gloter の定理、二重スケール・pre-averaging の収束率、最小最大率（いずれも文献からの記憶で、原論文との照合をしていない）。
-- 低頻度ノンパラメトリック推定の率 $n^{-s/(2s+3)}$。
+- 充填漸近の混合正規極限、Gloter の定理、二重スケール・pre-averaging・実現カーネルの収束率、連続観測の最小最大率（いずれも文献からの記憶で、原論文との照合をしていない）。
+- 小拡散の漸近論で $\varepsilon$ と $n$ に課す条件の正確な形（3.0 の表）。
 - 定理9.5（相対エントロピー最小化による特徴づけ）の正確な仮定。
 - 命題4.1 の可積分性条件を外したときの反例の存在。
-- 実験 E8〜E11 は設計のみで未実行。
+- 実験 E9〜E11 は設計のみで未実行。
 - 5節の参考文献の書誌（巻号・ページは未記載。「要確認」を付したものは年・誌名も未確認）。

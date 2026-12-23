@@ -144,7 +144,7 @@ $$
 \Gamma(t) \to 2\gamma\,\delta(t), \qquad \int_0^t\Gamma(t-s)\dot x(s)\,ds \to \gamma\,\dot x(t), \qquad E[\xi(t)\xi(s)] \to 2\gamma k_BT\,\delta(t-s)
 $$
 
-となる。摩擦項の係数が $2\gamma$ でなく $\gamma$ になるのは、積分区間の端点にあるデルタ関数が半分しか寄与しないためである。こうして低減衰Langevin方程式 $m\,dV = -\gamma V\,dt - U'\,dt + \sqrt{2\gamma k_BT}\,dW$ を得る。一般に $\gamma = \int_0^\infty\Gamma(t)\,dt$ である。厳密な収束（どの位相で、$N\to\infty$ と切断をどう連動させるか）は Kupferman–Stuart らの研究があるが、本ノートでは扱わない（書誌は要確認）。
+となる。摩擦項の係数が $2\gamma$ でなく $\gamma$ になるのは、積分区間の端点にあるデルタ関数が半分しか寄与しないためである。こうして低減衰Langevin方程式 $m\,dV = -\gamma V\,dt - U'\,dt + \sqrt{2\gamma k_BT}\,dW$ を得る。一般に $\gamma = \int_0^\infty\Gamma(t)\,dt$ である。厳密な収束（どの位相で、$N\to\infty$ と切断をどう連動させるか）は Kupferman–Stuart–Terry–Tupper（2002）らの研究があるが、本ノートでは扱わない。
 
 ### 1.5 指数型記憶核のMarkov埋め込み
 
@@ -313,7 +313,7 @@ $$
 p_{\mathrm{ss}}(x)\propto\frac{1}{T(x)}\exp\!\left(-\int^x\frac{U'(y)}{k_BT(y)}\,dy\right)
 $$
 
-で、Boltzmann形ではない。$U = 0$ でも $p_{\mathrm{ss}}\propto1/T(x)$ となり、粒子は低温部に集まる。$\gamma$ が定数なら方程式はItô型 $dX = -(U'/\gamma)dt + \sqrt{2k_BT(X)/\gamma}\,dW$ そのものになる。つまり「正しい規約」は拡散係数の位置依存性が摩擦から来るか温度から来るかで変わり、$D(x)$ だけを見ても決まらない（van Kampen 1988、Landauer 1975 のblowtorch効果。書誌は要確認）。この系は粒子の流れが0でも熱が流れ続ける非平衡系で、過減衰の記述だけからはエントロピー生成を正しく計算できない。
+で、Boltzmann形ではない。$U = 0$ でも $p_{\mathrm{ss}}\propto1/T(x)$ となり、粒子は低温部に集まる。$\gamma$ が定数なら方程式はItô型 $dX = -(U'/\gamma)dt + \sqrt{2k_BT(X)/\gamma}\,dW$ そのものになる。つまり「正しい規約」は拡散係数の位置依存性が摩擦から来るか温度から来るかで変わり、$D(x)$ だけを見ても決まらない（van Kampen 1988、Landauer 1975 のblowtorch効果）。この系は粒子の流れが0でも熱が流れ続ける非平衡系で、過減衰の記述だけからはエントロピー生成を正しく計算できない。
 
 ## 4. Itô・Stratonovich・反Itôの物理的選択
 
@@ -359,7 +359,7 @@ $$
 (\mathcal{A}f)(n)\approx\sum_ra_r(n)\,\nu_r\cdot\nabla f + \frac12\sum_ra_r(n)\,\nu_r^{\top}(\nabla\nabla f)\,\nu_r
 $$
 
-で、これはItô型SDE $dX = \sum_r\nu_ra_r(X)\,dt + \sum_r\nu_r\sqrt{a_r(X)}\,dW_r$（化学Langevin方程式、Gillespie 2000）の生成作用素そのものである。反応率は跳躍**前**の状態で決まる（非先見的）ので、ドリフトは $\sum_r\nu_ra_r$ のままで補正を受けない。有限時間区間での道ごとの近似精度はKurtzの強近似定理による【引用。書誌は要確認】。
+で、これはItô型SDE $dX = \sum_r\nu_ra_r(X)\,dt + \sum_r\nu_r\sqrt{a_r(X)}\,dW_r$（化学Langevin方程式、Gillespie 2000）の生成作用素そのものである。反応率は跳躍**前**の状態で決まる（非先見的）ので、ドリフトは $\sum_r\nu_ra_r$ のままで補正を受けない。有限時間区間での道ごとの近似精度はKurtzの強近似定理による【引用: Kurtz 1978】。
 
 > [!warning] 拡散近似の適用限界
 > 拡散近似は典型的なゆらぎ（中心極限定理の範囲）を正しく与えるが、稀な遷移の頻度（大偏差の範囲）は一般に正しく与えない。化学Langevin方程式の準ポテンシャルは元のマスター方程式の準ポテンシャルと異なり、絶滅時間や状態間遷移率の指数に誤差が出る【引用: Doering–Sargsyan–Sander 2005】。細胞運命の遷移率を議論するときは、どちらの記述で計算したかを明記する。また分子数が小さい領域（境界 $n = 0$ の近く）では近似自体が成り立たない。
@@ -500,7 +500,7 @@ $$
 
 1. 吸収壁を障壁の頂上 $b = x_{\max}$ に置くと $\tau$ は約半分になる。頂上に達した粒子は確率 $1/2$ で元の井戸に戻るためである。遷移率は「頂上を十分越えた点までの平均初到達時刻」の逆数で定義する。
 2. 前因子の $\gamma$ は障壁頂上での値である。§6.1 の $D(y)$ つきの式にLaplace法を使うと $k = \frac{\sqrt{U''(x_{\min})\vert U''(x_{\max})\vert}}{2\pi\gamma(x_{\max})}e^{-\beta\Delta U}$ となり、井戸の底の摩擦は効かない。
-3. $1/\tau$ を「率」と呼べるのは、脱出時刻が近似的に指数分布に従う（無記憶）からである。$\beta\Delta U\to\infty$ で $\tau/E[\tau]$ が平均1の指数分布に法則収束する【引用: Day 1983。書誌は要確認】。
+3. $1/\tau$ を「率」と呼べるのは、脱出時刻が近似的に指数分布に従う（無記憶）からである。$\beta\Delta U\to\infty$ で $\tau/E[\tau]$ が平均1の指数分布に法則収束する【引用: Day 1983】。
 4. 対称な二重井戸では、FP作用素の最小の非零固有値は $\lambda_1\simeq2k$（両方向の率の和）で、$k$ そのものではない。
 
 ### 6.3 低減衰の場合：摩擦依存性とturnover
@@ -514,7 +514,7 @@ $\omega_0 = \sqrt{U''(x_{\min})/m}$、$\omega_b = \sqrt{\vert U''(x_{\max})\vert
 | 遷移状態理論（上限） | 摩擦によらない | $\dfrac{\omega_0}{2\pi}\,e^{-\beta\Delta U}$ |
 | 弱摩擦（エネルギー拡散律速） | $(\gamma/m)\,\beta I(E_b)\ll1$ | $\dfrac{\gamma}{m}\,\beta I(E_b)\,\dfrac{\omega_0}{2\pi}\,e^{-\beta\Delta U}$ |
 
-ここで $\lambda_+ = \sqrt{\gamma^2/(4m^2) + \omega_b^2} - \gamma/(2m)$ は、障壁頂上で線形化した運動方程式 $\ddot y + (\gamma/m)\dot y - \omega_b^2y = 0$ の正の固有値である【引用: Kramers 1940; Hänggi–Talkner–Borkovec 1990】。$\gamma/m\to\infty$ で $\lambda_+\to m\omega_b^2/\gamma$ となり、第1行 $= \sqrt{U''(x_{\min})\vert U''(x_{\max})\vert}/(2\pi\gamma)\,e^{-\beta\Delta U}$ は定理6に一致する。$\gamma\to0$ で $\lambda_+/\omega_b\to1$ となり遷移状態理論の値に近づくが、この極限は正しくない。弱摩擦では、粒子が障壁を越えるエネルギーを熱浴から受け取る過程が律速になり、率は $\gamma$ に比例して0に向かう。したがって率は $\gamma$ の関数として中間で最大をもつ（Kramers turnover）。2つの領域をつなぐ公式は Mel'nikov–Meshkov（1986）と Pollak–Grabert–Hänggi（1989）による【引用】。$\lambda_+/\omega_b\le1$ は透過係数で、頂上を一度越えた軌道が引き返す効果（再交差）を表す。次元の確認: $(\gamma/m)\beta I$ は $T^{-1}\cdot(ML^2T^{-2})^{-1}\cdot ML^2T^{-1}$ で無次元。
+ここで $\lambda_+ = \sqrt{\gamma^2/(4m^2) + \omega_b^2} - \gamma/(2m)$ は、障壁頂上で線形化した運動方程式 $\ddot y + (\gamma/m)\dot y - \omega_b^2y = 0$ の正の固有値である【引用: Kramers 1940; Hänggi–Talkner–Borkovec 1990】。$\gamma/m\to\infty$ で $\lambda_+\to m\omega_b^2/\gamma$ となり、第1行 $= \sqrt{U''(x_{\min})\vert U''(x_{\max})\vert}/(2\pi\gamma)\,e^{-\beta\Delta U}$ は定理6に一致する。$\gamma\to0$ で $\lambda_+/\omega_b\to1$ となり遷移状態理論の値に近づくが、この極限は正しくない。弱摩擦では、粒子が障壁を越えるエネルギーを熱浴から受け取る過程が律速になり、率は $\gamma$ に比例して0に向かう。したがって率は $\gamma$ の関数として中間で最大をもつ（Kramers turnover）。弱摩擦の公式は有限障壁の補正が大きく、§6.5 のポテンシャルで $\beta\Delta U = 5$ のとき、エネルギー拡散の平均到達時間を積分で求めた値は公式の約 $1.44$ 倍になる。2つの領域をつなぐ公式は Mel'nikov–Meshkov（1986）と Pollak–Grabert–Hänggi（1989）による【引用】。$\lambda_+/\omega_b\le1$ は透過係数で、頂上を一度越えた軌道が引き返す効果（再交差）を表す。次元の確認: $(\gamma/m)\beta I$ は $T^{-1}\cdot(ML^2T^{-2})^{-1}\cdot ML^2T^{-1}$ で無次元。
 
 ### 6.4 多次元：Eyring–Kramers公式とLangerの公式
 
@@ -526,7 +526,7 @@ $$
 
 が成り立つ（誤差項の正確な次数は原論文を要確認）。1次元では定理6に戻る。行列式の比は井戸と峠の「幅」の比で、エントロピー的な寄与を表す。Langer（1969）の公式はこれを低減衰系などに拡張したもので、$\vert\lambda_-\vert/\gamma$ を「鞍点で線形化した決定論的力学の唯一の正の固有値 $\lambda_+$」に、$U$ をエネルギー関数に置き換える。§6.3 の第2行はその1自由度の場合である。
 
-**適用限界.** これらはすべて定常分布が $e^{-\beta E}$ の形に書ける系（詳細釣り合い、またはその一般化）の公式である。非勾配系では指数は準ポテンシャルの差に置き換わり、前因子はHesse行列だけでは決まらない【引用: Bouchet–Reygner 2016。書誌は要確認】。
+**適用限界.** これらはすべて定常分布が $e^{-\beta E}$ の形に書ける系（詳細釣り合い、またはその一般化）の公式である。非勾配系では指数は準ポテンシャルの差に置き換わり、前因子はHesse行列だけでは決まらない【引用: Bouchet–Reygner 2016】。
 
 ### 6.5 数値検証
 
@@ -540,7 +540,7 @@ $U(x) = x^4/4 - x^2/2$（$x_{\min} = -1$、$x_{\max} = 0$、$\Delta U = 1/4$、$
 | 10 | 1.043 | 1.038 | 0.522 |
 | 20 | 1.020 | 1.019 | 0.510 |
 
-比は1に、頂上に壁を置いた場合は $1/2$ に近づく。$k_BT = 0.1$ でEuler–丸山法（刻み $2\times10^{-3}$、4000本）で直接測った平均初到達時刻は $66.9\pm1.0$ で、二重積分の値 $66.27$ と合う（標準偏差／平均は $0.96$ で、指数分布の値1に近い）。低減衰系（$m = 1$、$k_BT = 0.05$、1000本）では、$\gamma = 1$ でシミュレーション $1081\pm32$ に対し Kramersの中〜強摩擦公式の逆数は $1067$、遷移状態理論は $659$ で、後者は明確に合わない。$\gamma = 5$ ではシミュレーション $3669\pm121$、Kramers公式 $3424$、過減衰公式 $3297$ である。この系では $I(E_b) = 4/3$ で $(\gamma/m)\beta I(E_b)\approx27$（$\gamma = 1$）なので、弱摩擦領域には入っていない。弱摩擦公式とturnoverは数値では確認していない。
+比は1に、頂上に壁を置いた場合は $1/2$ に近づく。$k_BT = 0.1$ でEuler–丸山法（刻み $2\times10^{-3}$、4000本）で直接測った平均初到達時刻は $66.9\pm1.0$ で、二重積分の値 $66.27$ と合う（標準偏差／平均は $0.96$ で、指数分布の値1に近い）。低減衰系（$m = 1$、$k_BT = 0.05$、1000本）では、$\gamma = 1$ でシミュレーション $1081\pm32$ に対し Kramersの中〜強摩擦公式の逆数は $1067$、遷移状態理論は $659$ で、後者は明確に合わない。$\gamma = 5$ ではシミュレーション $3669\pm121$、Kramers公式 $3424$、過減衰公式 $3297$ である。この系では $I(E_b) = 4/3$ で $(\gamma/m)\beta I(E_b)\approx27$（$\gamma = 1$）なので、弱摩擦領域には入っていない。摩擦をさらに下げた模擬（第三者検証、BAOAB法）では、平均時間は $\gamma = 1,\ 0.1,\ 0.02,\ 0.005$ で $1169\pm19$、$1067\pm16$、$2830\pm36$、$8752\pm157$ となり、中間の摩擦で最小になる（turnover）。$\gamma = 0.005$ での弱摩擦公式の値は $4945$ で、模擬より大幅に小さい。有限障壁の補正に加えて、$(\gamma/m)\beta I(E_b)\approx0.13$ がまだ十分小さくないためと考えられる。
 
 ## 7. 非勾配系：定常確率流とドリフトの分解
 
@@ -817,7 +817,7 @@ $$
 **前提が外れる場合と誤りやすい点.**
 
 1. **奇の変数があるとき.** 低減衰系の平衡では $J\ne0$ だがエントロピー生成は0である（§2.4）。詳細釣り合いは速度反転を伴う形に一般化され、エントロピー生成率は確率流のうち不可逆な部分だけで書く。定理12の(1)と(4)の同値性をそのまま使ってはならない。
-2. **1次元の直線上.** 定常状態では $J$ は定数で、無限遠で0だから $J\equiv0$。つまり直線上の1次元拡散は、どんなドリフト・乗法的ノイズでも形式的には詳細釣り合いを満たす。非平衡定常状態が現れるのは、リング（周期境界）、境界での駆動、2次元以上の場合である。1遺伝子1変数のモデルが詳細釣り合いを満たすのは系が平衡だからではなく、粗視化で流れが見えなくなっているためである（mRNAとタンパク質を両方残した2変数モデルには一般に定常確率流がある）。
+2. **1次元の直線上.** 定常状態では $J$ は定数である。直線全体で $D>0$ の拡散が爆発せず、定常分布をもつなら $J\equiv0$ で、ドリフトや乗法的ノイズの形によらず形式的には詳細釣り合いを満たす。爆発する場合は別で、たとえば $dX = X^2\,dt + \sqrt{2D}\,dW$ は有限時間で $+\infty$ に達し、$-\infty$ から入れ直すと $J\ne0$ の定常密度をもつ。非平衡定常状態が現れるのは、このような場合のほか、リング（周期境界）、境界での駆動、2次元以上の場合である。1遺伝子1変数のモデルが詳細釣り合いを満たすのは系が平衡だからではなく、粗視化で流れが見えなくなっているためである（mRNAとタンパク質を両方残した2変数モデルには一般に定常確率流がある）。
 3. **$-\log p_{\mathrm{ss}}$ が存在することと平衡であることは別.** $\phi$ は定常密度があれば常に定義できる。平衡の内容は「$\phi$ だけで力学が決まる（$v_{\mathrm{ss}} = 0$）」ことである。
 4. **閉路条件.** (5)は、すべての閉曲線 $C$ で $\oint_CD^{-1}(b - \nabla\cdot D)\cdot d\ell = 0$ と同値である。これはMarkov連鎖のKolmogorovの閉路条件の連続版に当たる。リング上の一定の力は局所的には勾配だが大域的にはそうでなく、非平衡定常状態を作る。
 5. **粗視化.** 観測した変数だけで計算したエントロピー生成率は真の値の下界にすぎない。観測変数で $J_{\mathrm{ss}} = 0$ でも、背後の系が平衡とは限らない。温度勾配のある系（§3.6）がその例である。
@@ -866,14 +866,13 @@ $$
 ### 11.4 未検証・要確認
 
 - 引用した厳密な定理の仮定と収束の意味: 定理3、定理4、§3.5 の多次元公式（1次元だけ検算した）、Wong–Zakaiの定理、§6.4 の誤差項、定理12の(2)⇔(3)。
-- §1.4 のMarkov極限の厳密化（文献の書誌も要確認）。
-- §6.3 の弱摩擦公式とturnover（数値で確認していない）。Langerの公式、非勾配系の遷移率。
+- §1.4 のMarkov極限の厳密化。
+- §6.3 の弱摩擦公式の極限値（turnover は §6.5 の模擬で確認したが、公式の値に収束するところまでは見ていない）。Langerの公式、非勾配系の遷移率。
 - §6.2 の脱出時刻の指数分布性（$\beta\Delta U = 2.5$ で標準偏差／平均 $= 0.96$ を見ただけ）。
-- 定理8の非定常の場合とCrooksの関係式（形式的導出のみ。数値でも未確認）。housekeeping熱の等式（引用のみ）。
-- 定理11は等号の例しか数値で確かめていない。2次元の非平衡定常状態での確認が望ましい。
+- 定理8の非定常の場合とCrooksの関係式の厳密な証明（本文は形式的導出のみ。どちらも査読で数値を確かめた）。housekeeping熱の等式（引用のみ。査読で生成作用素の恒等式を確かめた）。
+- 定理11の正則条件。不等式は、査読で傾いたリングと §7.2 の反例1について数値で確かめた。
 - §7.2 反例1で、無限小不変測度が不変測度になることの理論的根拠（数値でのみ確認）。
 - §4.2 の拡散近似と準ポテンシャルの不一致、§5.1 の非平衡での応答公式、§9 のコロイドの数値。
-- 参考文献のうち「要確認」と付したものの巻・ページ・年。
 
 ## 12. 後続モデルへの指示
 
@@ -918,7 +917,7 @@ $$
 4. Kramers率の摩擦依存性を $\gamma/m = 10^{-3}$〜$10^2$ で測り、turnoverを再現する（未検証項目の解消）。
 5. 2次元の非勾配系で $p_{\mathrm{ss}}$、$J_{\mathrm{ss}}$、$\sigma_{\mathrm{ss}}$ をFP方程式の数値解とシミュレーションの両方から求め、定理11を確かめる。
 6. Crooksの関係式を順・逆の仕事分布の交点で確かめる。Jarzynski推定量の偏りが散逸仕事とともに増える様子を見る。
-7. 定常状態で $e^{-\Delta s_{\mathrm{tot}}}$ の標本平均が時刻によらず1であること、下限の分布が $e^{-\zeta}$ で抑えられることを確かめる。
+7. 定常状態で $e^{-\Delta s_{\mathrm{tot}}}$ の標本平均が時刻によらず1であること、下限の分布が $e^{-\zeta}$ で抑えられることを確かめる。$\langle\Delta s_{\mathrm{tot}}\rangle$ が1を大きく超える長い時間では、稀な道を拾えず標本平均が1を下回るので、短い時間で行う。
 8. §7.2 反例1の流線と $p_{\mathrm{ss}}$ の等高線を重ねて描く。
 
 ### 12.4 注意点
@@ -936,7 +935,7 @@ PR4（Itôの公式、Itô–Stratonovich変換）、PR5（Girsanov、Feynman–
 
 ## 13. 参考文献
 
-実在を確信できるものだけを挙げる。巻・ページに自信のないものは「要確認」とした。
+実在を確信できるものだけを挙げる。執筆時に「要確認」とした7件は、Crossref の登録情報と照合して書誌を補った。
 
 **教科書・総説**
 
@@ -972,7 +971,10 @@ PR4（Itôの公式、Itô–Stratonovich変換）、PR5（Girsanov、Feynman–
 - D. T. Gillespie, "The chemical Langevin equation", J. Chem. Phys. 113, 297 (2000).
 - C. R. Doering, K. V. Sargsyan, L. M. Sander, "Extinction times for birth–death processes: exact results, continuum asymptotics, and the failure of the Fokker–Planck approximation", Multiscale Model. Simul. 3, 283 (2005).
 - C. Villani, "Hypocoercivity", Mem. Amer. Math. Soc. 202 (2009).
-- 要確認: R. Kupferman, A. M. Stuart, J. R. Terry, P. F. Tupper（調和振動子熱浴の極限、Stoch. Dyn., 2002）。N. G. van Kampen（非一様温度、IBM J. Res. Dev., 1988）。R. Landauer（blowtorch効果、Phys. Rev. A, 1975）。T. G. Kurtz（強近似定理、Stoch. Proc. Appl., 1978）。
+- R. Kupferman, A. M. Stuart, J. R. Terry, P. F. Tupper, "Long-term behaviour of large mechanical systems with random initial data", Stoch. Dyn. 2, 533 (2002).
+- N. G. van Kampen, "Relative stability in nonuniform temperature", IBM J. Res. Dev. 32, 107 (1988).
+- R. Landauer, "Inadequacy of entropy and entropy derivatives in characterizing the steady state", Phys. Rev. A 12, 636 (1975).
+- T. G. Kurtz, "Strong approximation theorems for density dependent Markov chains", Stochastic Process. Appl. 6, 223 (1978).
 
 **原論文（線形応答、Kramers率）**
 
@@ -982,7 +984,9 @@ PR4（Itôの公式、Itô–Stratonovich変換）、PR5（Girsanov、Feynman–
 - V. I. Mel'nikov, S. V. Meshkov, "Theory of activated rate processes: exact solution of the Kramers problem", J. Chem. Phys. 85, 1018 (1986).
 - E. Pollak, H. Grabert, P. Hänggi, "Theory of activated rate processes for arbitrary frequency dependent friction: solution of the turnover problem", J. Chem. Phys. 91, 4073 (1989).
 - A. Bovier, M. Eckhoff, V. Gayrard, M. Klein, "Metastability in reversible diffusion processes I: Sharp asymptotics for capacities and exit times", J. Eur. Math. Soc. 6, 399 (2004).
-- 要確認: G. S. Agarwal（非平衡での揺動散逸定理、Z. Physik, 1972）。M. V. Day（脱出時刻の指数法則、Stochastics, 1983）。F. Bouchet, J. Reygner（非可逆拡散過程のEyring–Kramers公式、Ann. Henri Poincaré, 2016）。
+- G. S. Agarwal, "Fluctuation-dissipation theorems for systems in non-thermal equilibrium and applications", Z. Physik 252, 25 (1972).
+- M. V. Day, "On the exponential exit law in the small parameter exit problem", Stochastics 8, 297 (1983).
+- F. Bouchet, J. Reygner, "Generalisation of the Eyring–Kramers transition rate formula to irreversible diffusion processes", Ann. Henri Poincaré 17, 3499 (2016).
 
 **原論文（確率熱力学）**
 

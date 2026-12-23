@@ -58,7 +58,7 @@ $$
 - バースト極限（2.3節）での**バースト開始率**は $k_{\mathrm{on}}$（単位時間あたり）、無次元では $\kappa_{\mathrm{on}}$。
 - 一般のパラメータでは、ON 化事象の定常発生率は $k_{\mathrm{on}}k_{\mathrm{off}}/(k_{\mathrm{on}}+k_{\mathrm{off}})$ であり、$k_{\mathrm{off}}\gg k_{\mathrm{on}}$ のときだけ $k_{\mathrm{on}}$ に一致する。
 
-よく使われる「バーストサイズ $=F-1$、バースト頻度 $=E[N]/(F-1)$」という読み替えは、バースト極限でのみ正しい（命題2.4）。
+よく使われる「バーストサイズ $=F-1$、バースト頻度 $=E[N]/(F-1)$」という読み替えは、バースト極限でのみ正しい（命題2.5）。
 
 ## 1. 化学マスター方程式と計数過程表現
 
@@ -120,7 +120,7 @@ $$
 なので $\frac{d}{dt}E[XX^{\top}]=E[X(Sw)^{\top}]+E[(Sw)X^{\top}]+S\,\mathrm{diag}(E[w])S^{\top}$。ここから $\frac{d}{dt}(mm^{\top})=m(SE[w])^{\top}+(SE[w])m^{\top}$ を引くと第2式になる。$w$ が1次なら $\mathrm{Cov}(Sw(X),X)=SW\Sigma$ である。$\blacksquare$
 
 > [!warning] 誤りやすい点
-> $w$ が非線形（2分子反応、Hill 型の制御）のとき、$E[w(X)]\ne w(E[X])$ であり、平均の方程式は高次モーメントを含んで閉じない。決定論的な反応速度式は「平均の方程式」ではない。両者が一致するのは1次以下のネットワークだけである。
+> $w$ が非線形（2分子反応、Hill 型の制御）のとき、$E[w(X)]\ne w(E[X])$ であり、平均の方程式は高次モーメントを含んで閉じない。決定論的な反応速度式は「平均の方程式」ではない。分布によらず両者の一致が保証されるのは1次以下のネットワークである（非線形でも特定の分布では一致しうる。例えば $X$ が Poisson 分布に従う時点では $E[X(X-1)]=(E[X])^2$ で、巨視的な2次の質量作用則と一致する）。
 
 ### 1.4 ランダム時間変更表現と計数過程マルチンゲール
 
@@ -438,7 +438,7 @@ $$
 
 に従う。分子数の単位でも同じ形（$A=S\,\partial w/\partial n$、$B=S\,\mathrm{diag}(w)S^{\top}$）になる。
 
-【引用】（Kurtz。Ethier–Kurtz 1986 第11章）$\tilde w$ が局所 Lipschitz で、$\bar x$ が $[0,T]$ 上に存在し、初期値が収束するなら、$\sup_{t\le T}\lvert X_\Omega(t)/\Omega-\bar x(t)\rvert\to0$（概収束）。さらに $\tilde w$ が $C^1$ なら、$\sqrt\Omega\,(X_\Omega/\Omega-\bar x)$ は $[0,T]$ 上で上の Gauss 過程 $\xi$ に法則収束する。
+【引用】（Kurtz。Ethier–Kurtz 1986 第11章）$\tilde w$ が局所 Lipschitz で、$\bar x$ が $[0,T]$ 上に存在し、初期値が収束するなら、$\sup_{t\le T}\lvert X_\Omega(t)/\Omega-\bar x(t)\rvert\to0$（概収束）。さらに $\tilde w$ が $C^1$ で、初期のゆらぎ $\sqrt\Omega\,(X_\Omega(0)/\Omega-\bar x(0))$ が $\xi(0)$ に法則収束するなら、$\sqrt\Omega\,(X_\Omega/\Omega-\bar x)$ は $[0,T]$ 上で上の Gauss 過程 $\xi$ に法則収束する。
 
 > [!warning] 適用限界
 > この収束は**有限区間 $[0,T]$ 上**のもので、$t$ について一様ではない。多安定系では $e^{c\Omega}$ 程度の時間でアトラクター間の遷移が起き、LNA（単峰の Gauss 分布）は定常分布の記述として破綻する。また LNA は負の分子数にも確率を与える。
@@ -553,7 +553,17 @@ $$
 
 【証明】1. $u\mapsto u(1+u^{n_{\mathrm H}})$ は $[0,\infty)$ 上で狭義単調増加で値域が $[0,\infty)$。2. $\partial_v[\alpha/(1+v^{n})]=-\alpha nv^{n-1}/(1+v^{n})^2$ に $\alpha=u^{*}(1+u^{*n})$ を代入すると $-g$。Jacobi 行列は $\begin{pmatrix}-1&-g\\-g&-1\end{pmatrix}$。3. $g=u^{*}/(1+u^{*})<1$。また固定点の条件 $u(1+v)=\alpha=v(1+u)$ から $u=v$。4. $g$ は $u^{*}$ の、$u^{*}$ は $\alpha$ の増加関数で、$g=1$ は $u^{*n}=1/(n-1)$ のとき。このとき $\alpha=u^{*}\cdot n/(n-1)$。5. $u(1+v^2)=v(1+u^2)$ は $(u-v)(1-uv)=0$ と同値。$uv=1$ なら $u(1+v^2)=u+v=\alpha$ で、$t^2-\alpha t+1=0$ が相異なる正の実根をもつのは $\alpha>2$ のとき。そこでの Jacobi 行列の非対角成分の積は $4u^3v^3/\alpha^2=4/\alpha^2<1$ なので固有値 $-1\pm2/\alpha$ はともに負。$\blacksquare$
 
-決定論的モデルでは、協同性（$n_{\mathrm H}>1$）がなければ双安定にならない。$n_{\mathrm H}>2$ で $\alpha>\alpha_c$ のとき固定点がちょうど3つであることは $n_{\mathrm H}=3$ で数値的に確かめただけである（一般の証明は未実施）。
+決定論的モデルでは、協同性（$n_{\mathrm H}>1$）がなければ双安定にならない。
+
+**命題5.1の補足（固定点の個数）** 任意の $n_{\mathrm H}>1$ について、$\alpha\le\alpha_c$ なら固定点は対称なもの1つだけ、$\alpha>\alpha_c$ ならちょうど3つで、非対称な2つは安定である。
+
+【証明】$n=n_{\mathrm H}$、$f(x)=\alpha/(1+x^n)$、$h=f\circ f$ とおく。固定点は $h(u)=u$ の解（$v=f(u)$）に対応する。
+
+- **$h'$ の性質**：Schwarz 微分 $\mathcal{S}f=\frac{f'''}{f'}-\frac32\bigl(\frac{f''}{f'}\bigr)^2$ を計算すると $\mathcal{S}f(x)=-\frac{n^2-1}{2x^2}<0$ で、合成則 $\mathcal{S}h=(\mathcal{S}f\circ f)\,(f')^2+\mathcal{S}f$ より $\mathcal{S}h<0$。$h'>0$ なので $h''=0$ となる点では $h'''=h'\,\mathcal{S}h<0$、つまり $h'$ は $(0,\infty)$ の内部に極小をもたない。ゆえに $\xi_1<\xi<\xi_3$ なら $h'(\xi)>\min\{h'(\xi_1),h'(\xi_3)\}$（*）。
+- **高々3つ**：固定点が4つ以上あれば、平均値の定理から $h'(\xi_1)=h'(\xi_2)=h'(\xi_3)=1$ となる $\xi_1<\xi_2<\xi_3$ があり、（*）に反する。
+- **$\alpha>\alpha_c$**：$f'(u^{*})=-g$ より $h'(u^{*})=g^2>1$。$h(0)=f(\alpha)>0$、$h(x)\to\alpha$（$x\to\infty$）なので、$u^{*}$ の両側に固定点が少なくとも1つずつある。よってちょうど3つ。
+- **$\alpha\le\alpha_c$**：非対称な固定点 $(u,v)$ があれば $u,v$ は $u^{*}$ の両側にあるので、平均値の定理から $h'(\xi_1)=h'(\xi_3)=1$、$\xi_1<u^{*}<\xi_3$ となる点がある。（*）から $h'(u^{*})>1$ となり、$h'(u^{*})=g^2\le1$ に反する。
+- **安定性**：最小の固定点 $u_1$ の左では $h(x)>x$ なので $h'(u_1)\le1$。等号なら、$h'=1$ となる3点 $u_1<\xi_1<\xi_3$ ができて（*）に反する。よって $h'(u_1)=f'(u_1)f'(v_1)<1$ で、Jacobi 行列の固有値 $-1\pm\sqrt{f'(u_1)f'(v_1)}$ はともに負。もう1つの非対称な固定点は $(v_1,u_1)$ で、固有値は同じである。$\blacksquare$
 
 ### 5.2 決定論的な双安定性と定常分布の双峰性は別の概念である
 
@@ -582,6 +592,8 @@ $$
 **勾配系では真のポテンシャルに一致する。**【証明】$dX=-\nabla V\,dt+\sqrt{2D}\,dW$ で $e^{-V/D}$ が可積分とする。$p=Ce^{-V/D}$ に対して確率流 $J=-\nabla V\,p-D\nabla p=0$ なので $p$ は定常解で、$U=V/D+$ 定数。$\blacksquare$
 
 **準ポテンシャル**は、ノイズを $\sqrt\varepsilon\,\sigma$ としたときの $V_{\mathrm{qp}}(x)=\lim_{\varepsilon\to0}\bigl(-\varepsilon\log p^{\varepsilon}_{\mathrm{ss}}(x)\bigr)$ である（極限が存在する場合。【引用】Freidlin–Wentzell）。$U$ は有限のノイズでの量、$V_{\mathrm{qp}}$ は弱ノイズ極限の量で、別物である。
+
+**規約の換算**：設計書 B1・R8 は、ノイズを $\sqrt\varepsilon\,\sigma\,dW$ と書いて $\phi_\varepsilon=-\varepsilon\log p_{\mathrm{ss}}$ を地形と呼ぶ。このノートの $U$ とは $\phi_\varepsilon=\varepsilon U$ の関係にある。上の勾配系では $\sigma=I$、$\varepsilon=2D$ なので $\phi_\varepsilon=2V+$ 定数となる。
 
 ### 6.2 勾配部分と回転部分への分解
 
@@ -770,7 +782,7 @@ $r_k=\eta\rho\,(1-\kappa_{\mathrm{off}}/(c+k-1))$ より $r_1-2r_2+r_3=-2\eta\rh
 
 $k$ 次の階乗モーメントは $\eta^k$ で縮むので、捕獲効率が低いほど切り替えの情報は Poisson 的な標本誤差に埋もれる。推定では $(\text{平均},\ \bar b,\ \kappa_{\mathrm{on}})$ のような再パラメータ化、プロファイル尤度による尾根の確認、Fisher 情報行列の固有値の確認を行う。信頼区間が片側で無限に伸びるパラメータは「推定できた」と報告してはならない。
 
-**外因性ノイズとの交絡** Poisson 混合は混合分布について識別可能である（【引用】Teicher 1961）。つまりデータから決まるのは Poisson の平均 $\Lambda=\eta\rho\Phi$ の分布までで、それが「プロモーターの切り替え」に由来するのか「細胞ごとの捕獲効率・細胞サイズ・速度定数のばらつき」に由来するのかは決まらない。$\eta_i$ がガンマ分布に従う恒常発現（バーストなし）は、バースト極限と同じ負の二項分布を与える。例4.3の齢の混合も同じである。分布の当てはまりのよさは、バーストの証拠にならない。
+**外因性ノイズとの交絡** Poisson 混合は混合分布について識別可能である（【引用】Teicher 1961）。つまりデータから決まるのは Poisson の平均 $\Lambda=\eta\rho\Phi$ の分布までで、それが「プロモーターの切り替え」に由来するのか「細胞ごとの捕獲効率・細胞サイズ・速度定数のばらつき」に由来するのかは決まらない。バーストのない恒常発現（$\Phi\equiv1$）でも、細胞ごとの捕獲効率と合成率の積 $\eta_i\rho_i$ がガンマ分布に従えば、バースト極限と同じ負の二項分布になる（$0<\eta_i\le1$ なので、$\eta_i$ 単独が厳密にガンマ分布に従うことはない）。例4.3の齢の混合も同じである。分布の当てはまりのよさは、バーストの証拠にならない。
 
 ### 8.3 モーメント法
 
@@ -839,7 +851,7 @@ $$
 
 - 時間を $T/w$ 刻みで離散化し、直近 $w$ ステップのプロモーター状態を並べたものを状態とする隠れMarkovモデル（状態数は $2^w$。【引用】Lammers ほか 2020 の compound-state HMM）。
 - 区間積分 $y_k=\int_{t_{k-1}}^{t_k}h(X_s)ds+\epsilon_k$ の形の観測では、$Z_t=\int_0^th(X_s)ds$ を状態に加える。$(X,Z)$ は Markov だが、$dZ=h(X)dt$ にはノイズが入らないので拡散行列が退化する（準楕円型）。Euler 近似の遷移密度は $Z$ 方向の分散が $0$ になって使えない。$Z$ の条件付き分散は $\Delta^3$ の次数（積分された Brown 運動の $s^2\Delta^3/3$）で現れるので、少なくともこの次数まで含む近似が必要である（【引用】Ditlevsen–Samson 2019）。
-- LNA の範囲では $(\xi,Z)$ は線形 Gauss 系 $d\binom{\xi}{Z}=\begin{pmatrix}A&0\\C&0\end{pmatrix}\binom{\xi}{Z}dt+\binom{\sigma\,dW}{0}$ になり、区間 $\Delta$ の遷移の平均と共分散は行列指数関数で厳密に計算できる。観測のたびに $Z$ を $0$ に戻す Kalman フィルタで尤度が得られる（時間集約データの LNA 推定。Folia–Rattray 2018、書誌は要確認）。
+- LNA の範囲では $(\xi,Z)$ は線形 Gauss 系 $d\binom{\xi}{Z}=\begin{pmatrix}A&0\\C&0\end{pmatrix}\binom{\xi}{Z}dt+\binom{\sigma\,dW}{0}$ になり、区間 $\Delta$ の遷移の平均と共分散は行列指数関数で厳密に計算できる。観測のたびに $Z$ を $0$ に戻す Kalman フィルタで尤度が得られる（時間集約データの LNA 推定。Folia–Rattray 2018）。
 
 学習者の研究課題（潜在確率過程と積分観測からの推定）は、この (c) の枠組みに、少数分子・離散状態（3.5節(b)）と識別可能性（8.2節）の問題が重なったものと位置づけられる。
 
@@ -886,14 +898,14 @@ $$
 ### 9.3 未検証・要確認の主張
 
 - 仮定1.2（非爆発）の十分条件、Kurtz の大数の法則・中心極限定理（3.3節）、Krein–Rutman 型の定理（7.1節）は引用であり、仮定の正確な形を原典で確認していない。
-- 命題5.1の後の「$n_{\mathrm H}>2$ で固定点がちょうど3つ」は $n_{\mathrm H}=3$ の数値確認のみ。
-- 5.2節(b)（協同性のないトグルの双峰）、(e)（Keizer のパラドックス）は文献の結論の引用で、自分では計算していない。
+- 命題5.1の補足（$n_{\mathrm H}>1$ で固定点がちょうど3つ）は、第三者検証で証明を加えた。$n_{\mathrm H}=1.1$〜$8$ の7通りで固定点を数え、$\alpha_c$ の前後で $1$ 個から $3$ 個に変わることも確かめた。
+- 5.2節(b)（協同性のないトグルの双峰）、(e)（Keizer のパラドックス）は文献の結論の引用である。独立査読の数値計算では、どちらも主張に合う例が得られた（`査読_E4_遺伝子発現と生存時間.md` 2.3節）。
 - 命題2.9の式と文献の表式との照合は未実施。
 - 命題8.4 は一般の $\kappa$ については形式的導出のみ（箱型だけ数値確認）。
 - 6.2節の弱ノイズでの直交分解、6.4節の WKB は形式的導出である。
 - 8.4節（境界での尤度比検定）、8.6節(c)（準楕円型での $\Delta^3$ の近似の必要性）は一般的な原理として述べた。具体的な定理の形は原典で確認すること。
-- 8.6節(a) の「相関時間を過大に推定する」は、隣接ブロックの相関 $(1-e^{-\vartheta\Delta})^2/\bigl(2(\vartheta\Delta-1+e^{-\vartheta\Delta})\bigr)>e^{-\vartheta\Delta}$ を手計算で確かめただけで、数値確認はしていない。
-- 参考文献のうち「要確認」と付したものは書誌の細部に自信がない。
+- 8.6節(a) の「相関時間を過大に推定する」は、隣接ブロックの相関 $(1-e^{-\vartheta\Delta})^2/\bigl(2(\vartheta\Delta-1+e^{-\vartheta\Delta})\bigr)>e^{-\vartheta\Delta}$ による。手計算に加え、独立査読が $\vartheta\Delta=0.1,1,5,20$ で数値的に確かめた。
+- 「要確認」と付していた3件（Kumar–Platini–Kulkarni、Lammers ほか、Folia–Rattray）は、Crossref の書誌情報と著者・題名・誌名・巻が一致した。本文の主張と論文の内容の照合はしていない。
 
 ## 10. 後続モデルへの指示
 
@@ -998,7 +1010,7 @@ $$
 - A. Raj, C. S. Peskin, D. Tranchina, D. Y. Vargas, S. Tyagi, "Stochastic mRNA synthesis in mammalian cells", *PLoS Biology* 4, 2006.
 - N. Friedman, L. Cai, X. S. Xie, "Linking stochastic dynamics to population distribution: an analytical framework of gene expression", *Physical Review Letters* 97, 2006.
 - V. Shahrezaei, P. S. Swain, "Analytical distributions for stochastic gene expression", *PNAS* 105, 2008.
-- N. Kumar, T. Platini, R. V. Kulkarni, "Exact distributions for stochastic gene expression models with bursting and feedback", *Physical Review Letters* 113, 2014.（要確認）
+- N. Kumar, T. Platini, R. V. Kulkarni, "Exact distributions for stochastic gene expression models with bursting and feedback", *Physical Review Letters* 113, 2014.
 - D. Schnoerr, G. Sanguinetti, R. Grima, "The complex chemical Langevin equation", *Journal of Chemical Physics* 141, 2014.
 - P. Hänggi, H. Grabert, P. Talkner, H. Thomas, "Bistable systems: master equation versus Fokker–Planck modeling", *Physical Review A* 29, 1984.
 - C. R. Doering, K. V. Sargsyan, L. M. Sander, "Extinction times for birth-death processes: exact results, continuum asymptotics, and the failure of the Fokker–Planck approximation", *Multiscale Modeling & Simulation* 3, 2005.
@@ -1029,5 +1041,5 @@ $$
 - A. Golightly, D. J. Wilkinson, "Bayesian parameter inference for stochastic biochemical network models using particle Markov chain Monte Carlo", *Interface Focus* 1, 2011.
 - J. K. Kim, J. C. Marioni, "Inferring the kinetics of stochastic gene expression from single-cell RNA-sequencing data", *Genome Biology* 14, 2013.
 - S. Ditlevsen, A. Samson, "Hypoelliptic diffusions: filtering and inference from complete and partial observations", *Journal of the Royal Statistical Society: Series B* 81, 2019.
-- N. C. Lammers ほか, "Multimodal transcriptional control of pattern formation in embryonic development", *PNAS* 117, 2020.（要確認）
-- M. M. Folia, M. Rattray, "Trajectory inference and parameter estimation in stochastic models with temporally aggregated data", *Statistics and Computing* 28, 2018.（要確認）
+- N. C. Lammers ほか, "Multimodal transcriptional control of pattern formation in embryonic development", *PNAS* 117, 2020.
+- M. M. Folia, M. Rattray, "Trajectory inference and parameter estimation in stochastic models with temporally aggregated data", *Statistics and Computing* 28, 2018.

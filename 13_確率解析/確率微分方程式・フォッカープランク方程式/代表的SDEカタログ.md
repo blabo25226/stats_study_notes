@@ -55,7 +55,7 @@ $$
 - **(E1) 大域Lipschitz【引用：Itô】**　$|b(x)-b(y)| + |\sigma(x)-\sigma(y)| \le K|x-y|$ ならば、任意の初期値に対し強解が存在し、道ごとの一意性が成り立つ。爆発しない。
 - **(E2) 局所Lipschitz＋Lyapunov関数【引用：Khasminskii】**　$b,\sigma$ が局所Lipschitzなら、爆発時刻 $\zeta$ までの強解が一意に存在する。さらに $C^2$ 関数 $V\ge 0$ で、状態空間の「果て」（無限遠および到達してはならない境界）で $V\to\infty$ となり、ある定数 $c$ で $LV \le c(1+V)$ を満たすものがあれば $\zeta=\infty$ a.s.
 - **(E3) Yamada–Watanabe（1次元）【引用】**　$|\sigma(x)-\sigma(y)| \le h(|x-y|)$、$h$ は狭義単調増加、$h(0)=0$、$\int_{0+} h(u)^{-2}\,du = \infty$（例：$h(u)=C\sqrt{u}$、すなわち1/2-Hölder連続）で、$b$ がLipschitz（より一般には凹な連続度 $\kappa$ で $\int_{0+} du/\kappa(u)=\infty$）ならば、道ごとの一意性が成り立つ。係数が連続で線形増大なら弱解は存在し（Skorokhod）、「弱解の存在＋道ごとの一意性 ⇒ 強解の存在と法則の一意性」（Yamada–Watanabeの定理）により一意な強解を得る。条件が局所的にしか成り立たない場合（$b$ が局所Lipschitz）は、コンパクト集合からの脱出時刻で局所化して、爆発時刻までの一意性を得る。
-- **(E4) 片側Lipschitz（単調性）条件【引用：Krylov；Prévôt–Röckner】**　局所的に $\langle x-y, b(x)-b(y)\rangle + \tfrac12\|\sigma(x)-\sigma(y)\|^2 \le K_R |x-y|^2$（$|x|,|y|\le R$）、かつ $\langle x, b(x)\rangle + \tfrac12\|\sigma(x)\|^2 \le K(1+|x|^2)$ ならば、大域的な強解が一意に存在する。$b(x) = x - x^3$ のように超線形に増大するが「内向き」のドリフトを扱える。
+- **(E4) 片側Lipschitz（単調性）条件【引用：Krylov；Prévôt–Röckner】**　$b,\sigma$ は連続とする。局所的に $\langle x-y, b(x)-b(y)\rangle + \tfrac12\|\sigma(x)-\sigma(y)\|^2 \le K_R |x-y|^2$（$|x|,|y|\le R$）、かつ $\langle x, b(x)\rangle + \tfrac12\|\sigma(x)\|^2 \le K(1+|x|^2)$ ならば、大域的な強解が一意に存在する。$b(x) = x - x^3$ のように超線形に増大するが「内向き」のドリフトを扱える。
 
 **反例（定理の仮定は外せない）**
 
@@ -108,7 +108,7 @@ $$
 
 ### 1.4 再帰性と定常分布（1次元）
 
-【引用】$S(l+)=-\infty$ かつ $S(r-)=+\infty$ なら過程は再帰的で、さらに $M=\int_l^r m\,dx<\infty$ なら正再帰的である。このとき定常分布は一意で密度は $m/M$、任意の初期値から $X_t$ の法則は定常分布へ収束し、$\pi$-可積分な $f$ について時間平均 $\frac1T\int_0^T f(X_t)\,dt$ は $\int f\,d\pi$ に概収束する。瞬間反射する正則境界をもつ場合も、$M<\infty$ なら同じ式が定常密度を与える。$M=\infty$（零再帰）や $S$ が片側で有限（過渡的、または境界に吸引される）の場合、$I$ 上に定常分布は存在しない。
+【引用】$S(l+)=-\infty$ かつ $S(r-)=+\infty$ なら過程は再帰的で、さらに $M=\int_l^r m\,dx<\infty$ なら正再帰的である。このとき定常分布は一意で密度は $m/M$、任意の初期値から $X_t$ の法則は定常分布へ収束し、$\pi$-可積分な $f$ について時間平均 $\frac1T\int_0^T f(X_t)\,dt$ は $\int f\,d\pi$ に概収束する。瞬間反射する正則境界をもつ場合も、もう一方の端が同じく反射するか、そこで $S$ が発散していて、$M<\infty$ なら、同じ式が定常密度を与える。$M=\infty$ なら、反射境界の有無によらず $I$ 上に定常分布は存在しない。反射しない端で $S$ が有限の場合（過渡的、またはその境界に吸引される）も、$I$ 上に定常分布は存在しない。
 
 区間上の1次元拡散で両端に流れがなければ定常状態で $J\equiv 0$ なので、定常過程は常に可逆（$L$ は $L^2(m)$ で対称）である。非可逆な定常状態は、円周上の拡散か2次元以上で初めて現れる。
 
@@ -202,7 +202,7 @@ $$
 
 ### 2.3 多変量OU過程（多次元線形SDE）
 
-- **方程式と由来**　$dX=AX\,dt+\Sigma\,dW$、$X\in\mathbb{R}^n$、$D=\Sigma\Sigma^{\top}$。平均回帰水準があれば $X-m$ に読み替える。非線形SDEの安定固定点まわりの線形化、連成振動子、線形状態空間モデルの連続時間版。
+- **方程式と由来**　$dX=AX\,dt+\Sigma\,dW$、$X\in\mathbb{R}^n$、$D=\Sigma\Sigma^{\top}$（この節の $D$ は共通記法の $a$ である。PH7の拡散係数 $D=k_BT/\gamma$ は $a/2$ にあたり、2倍違う）。平均回帰水準があれば $X-m$ に読み替える。非線形SDEの安定固定点まわりの線形化、連成振動子、線形状態空間モデルの連続時間版。
 - **存在と一意性**　(E1)。
 - **解析解・遷移分布**　$X_t=e^{At}x+\int_0^te^{A(t-s)}\Sigma\,dW_s\sim N\big(e^{At}x,\ S(t)\big)$、
 
@@ -216,7 +216,7 @@ $$
 AS+SA^{\top}+D=0
 $$
 
-　の一意解【証明：$\dot S=AS+SA^\top+D$ の $t\to\infty$ 極限。一意性は $A$ と $-A^\top$ が共通固有値をもたないことによる】。$S$ が正定値 $\iff$ $(A,\Sigma)$ が可制御（$\operatorname{rank}[\Sigma,A\Sigma,\dots,A^{n-1}\Sigma]=n$）。$D$ が退化していても可制御なら遷移密度は滑らかである（準楕円性。§6.2 が典型例）。$(A,\Sigma)$ が可制御で $A$ が安定でないなら定常分布は**存在しない**【引用：Zakai–Snyders 1970、書誌は要確認】。
+　の一意解【証明：$\dot S=AS+SA^\top+D$ の $t\to\infty$ 極限。一意性は $A$ と $-A^\top$ が共通固有値をもたないことによる】。$S$ が正定値 $\iff$ $(A,\Sigma)$ が可制御（$\operatorname{rank}[\Sigma,A\Sigma,\dots,A^{n-1}\Sigma]=n$）。$D$ が退化していても可制御なら遷移密度は滑らかである（準楕円性。§6.2 が典型例）。$(A,\Sigma)$ が可制御で $A$ が安定でないなら定常分布は**存在しない**【証明：$w^*A=\mu w^*$、$\operatorname{Re}\mu\ge0$ となる左固有ベクトル $w$ をとる。可制御性から $w^*\Sigma\ne0$ なので、$w^*X_t$ のうち初期値と独立なGaussノイズの分散 $|w^*\Sigma|^2\int_0^te^{2\operatorname{Re}\mu\,s}ds$ は発散する。よって任意の初期分布と任意の $R$ について $P(|w^*X_t|\le R)\to0$ となり、定常性と矛盾】（Zakai–Snyders 1970 も参照）。
 - **自己共分散**　定常状態で $C(\tau)=E[X_{t+\tau}X_t^{\top}]=e^{A\tau}S$（$\tau\ge0$）、$C(-\tau)=C(\tau)^{\top}$。スペクトル密度行列は $(i\omega-A)^{-1}D(-i\omega-A^{\top})^{-1}$。
 - **可逆性**　すべての成分が偶の変数のとき、定常過程が可逆 $\iff$ $C(\tau)=C(\tau)^\top$ $\iff$ **$AS$ が対称**。$D$ が正則なら、これは $AD=DA^{\top}$ と同値で、このとき $S=-\tfrac12A^{-1}D$、ドリフトは $Ax=\tfrac12D\nabla\log p_s$（勾配型）【証明：$AS$ 対称ならLyapunov方程式より $AS=-D/2$。逆に $AD=DA^\top$ なら $-\tfrac12A^{-1}D$ は対称でLyapunov方程式を満たすので、一意性から $S$ に等しい】。
 - **非可逆な場合の構造**　$Q=-(AS+D/2)$ は反対称で、$A=-(D/2+Q)S^{-1}$。定常確率流は $J_s=-QS^{-1}x\,p_s$ で、$p_s$ の等高面に沿って回る。$D$ が正則のとき定常エントロピー生成率は
@@ -225,7 +225,7 @@ $$
 \dot e_p=2\int\frac{J_s^{\top}D^{-1}J_s}{p_s}\,dx=-2\operatorname{tr}\big(QD^{-1}QS^{-1}\big)=2\operatorname{tr}\big(A^{\top}D^{-1}AS\big)+\operatorname{tr}A\ \ge 0
 $$
 
-　【形式的導出：最初の等号はエントロピー生成率の定義（PH7で導出）、残りはGauss積分と $2\operatorname{tr}A=-\operatorname{tr}(DS^{-1})$】。$\dot e_p=0\iff Q=0\iff$ 可逆。
+　【形式的導出：最初の等号はエントロピー生成率の定義（PH7で導出。PH7の $D$ は $a/2$ なので、そこでは係数2のない $\int J_s^\top D^{-1}J_s/p_s\,dx$ と書かれる。値は同じ）、残りはGauss積分と $2\operatorname{tr}A=-\operatorname{tr}(DS^{-1})$】。$\dot e_p=0\iff Q=0\iff$ 可逆。
 - **初到達時刻**　閉形式なし。
 - **生成作用素とFP**　$Lf=(Ax)\cdot\nabla f+\tfrac12\sum_{ij}D_{ij}\partial_i\partial_jf$。
 - **数値解法の注意**　厳密な離散化（$e^{A\Delta}$ と $S(\Delta)$）が使える。$S(\Delta)$ はLyapunov方程式から $S(\Delta)=S-e^{A\Delta}Se^{A^\top\Delta}$（$A$ 安定のとき）で計算できる。
@@ -277,7 +277,7 @@ $$
 - **存在と一意性**　(E3)（$\sqrt{x^+}$ は1/2-Hölder、ドリフトはLipschitz）。非負性は比較定理による【引用】。
 - **境界（Feller条件）**　$s(x)=x^{-q}e^{2\kappa x/\sigma^2}$、$m(x)=\tfrac{2}{\sigma^2}x^{q-1}e^{-2\kappa x/\sigma^2}$。$\Sigma(0)<\infty\iff q<1$。したがって
     - **$2\kappa\theta\ge\sigma^2$**：$0$ に到達しない（流入境界）。等号の場合も到達しない。
-    - $0<2\kappa\theta<\sigma^2$：$0$ に到達する（正則境界）。SDEの解は瞬間反射し、$0$ にいる時間のLebesgue測度は $0$。
+    - $0<2\kappa\theta<\sigma^2$：$0$ に到達する（正則境界）。SDEの解は瞬間反射し、$0$ にいる時間のLebesgue測度は $0$。これは $[0,\infty)$ 上のSDEとして見た場合である。$(0,\infty)$ 上の生成作用素やFP方程式だけから出発する場合は、$0$ での境界条件（瞬間反射）を別に指定しないと過程が決まらない（エルゴード性のノート §10.3 はこの見方で書かれている）。
     - $\infty$ は自然境界で、爆発しない。
 - **解析解**　閉形式なし（道ごとの陽な表示はない）。ただし時間変更で2乗Bessel過程に帰着する：$X_t=e^{-\kappa t}Z\big(\sigma^2(e^{\kappa t}-1)/(4\kappa)\big)$、$Z$ は次元 $d$ のBESQ（§3.3）【引用】。
 - **遷移密度**　$c_t=\sigma^2(1-e^{-\kappa t})/(4\kappa)$ として
@@ -310,7 +310,7 @@ $$
 | $0<\delta<2$ | 正則 | 到達し、瞬間反射する |
 | $\delta\ge2$ | 流入 | **到達しない**（$\delta=2$ でも到達しないが、いくらでも近づく） |
 
-- **再帰性**　$\delta\le2$ で再帰的、$\delta>2$ で過渡的（$Z_t\to\infty$ a.s.）。尺度関数（$R$ について）は $r^{2-\delta}$（$\delta\ne2$）、$\log r$（$\delta=2$）で、$P_r(\tau_\alpha<\tau_\beta)=\dfrac{\beta^{2-\delta}-r^{2-\delta}}{\beta^{2-\delta}-\alpha^{2-\delta}}$。3次元では $P_r(\tau_\alpha<\infty)=\alpha/r$（$\alpha<r$）。
+- **再帰性**　$0<\delta\le2$ で再帰的（$\delta=0$ では $0$ に吸収される）、$\delta>2$ で過渡的（$Z_t\to\infty$ a.s.）。尺度関数（$R$ について）は $r^{2-\delta}$（$\delta\ne2$）、$\log r$（$\delta=2$）で、$P_r(\tau_\alpha<\tau_\beta)=\dfrac{\beta^{2-\delta}-r^{2-\delta}}{\beta^{2-\delta}-\alpha^{2-\delta}}$。3次元では $P_r(\tau_\alpha<\infty)=\alpha/r$（$\alpha<r$）。
 - **遷移密度**　$\delta>0$、$\nu=\delta/2-1$、$x>0$ で
 
 $$
@@ -319,7 +319,7 @@ $$
 
 　すなわち $Z_t/t\sim\chi'^2_\delta(x/t)$【引用：Revuz–Yor 第XI章】。$I_\nu$ は変形Bessel関数。
 - **モーメント**　$E[Z_t]=z+\delta t$。加法性：独立な BESQ$^{\delta}(z)$ と BESQ$^{\delta'}(z')$ の和は BESQ$^{\delta+\delta'}(z+z')$【引用：Shiga–Watanabe】。
-- **定常分布**　**存在しない**。
+- **定常分布**　**存在しない**（$\delta=0$ では吸収点の $\delta_0$ のみ）。
 - **生成作用素**　$L=\delta\partial_x+2x\partial_x^2$。
 - **数値解法の注意**　CIRと同じ（負値）。$\delta$ が整数ならBrown運動から厳密に作れる。
 - **応用**　境界挙動の「標準形」。境界近くで $dX\approx\beta_0\,dt+\sqrt{\gamma_0X}\,dW$ と書けるSDEは、$Z=4X/\gamma_0$ がBESQ$^{4\beta_0/\gamma_0}$ に近いので、**$2\beta_0\ge\gamma_0$ なら到達しない**と判定できる（CIR：$\beta_0=\kappa\theta,\gamma_0=\sigma^2$。Wright–Fisher：§4.1）。$\delta=3$ のBessel過程は「正にとどまるよう条件づけたBrown運動」。
@@ -338,7 +338,7 @@ $$
 
 　【証明：$\delta=3$ のBessel過程は $h(r)=r$ による $h$ 変換で、$E_r[1/R_t]=r^{-1}P_r^{\mathrm{BM}}(\tau_0>t)=r^{-1}(2\Phi(r/\sqrt t)-1)$】。期待値は一定でなく、$t\to\infty$ で $0$ に向かう。§1.5 のモーメント方程式 $\tfrac{d}{dt}E[X_t]=E[LX_t]=0$ は成り立たない。ドリフトのないSDEの解を無条件にマルチンゲールとして扱ってはならない。
 - **遷移密度**　BESQの遷移密度から変数変換で得られる（閉形式あり。$\mu\ne0$ も時間変更で帰着できる【引用】）。
-- **定常分布**　$\mu=0$ では**存在しない**。
+- **定常分布**　$\mu=0$ では $(0,\infty)$ 上に**存在しない**（$0$ が吸収点なら $\delta_0$ は不変）。
 - **数値解法の注意**　$\gamma>1$ は超線形増大でEMのモーメントが発散しうる（§6.1 と同じ）。$\gamma<1$ は負値の問題。
 - **演習の種**　(1) $Z$ の方程式を導け。(2) $dX=X^2dW$ をEMでシミュレートし、$E[X_t]$ の推定値が理論値と合うか、刻み幅依存性を調べよ。(3) $\gamma=1/2,\mu=0$ で絶滅確率が1であることをBESQ$^0$ から説明せよ。
 
@@ -384,7 +384,7 @@ $$
 
 ### 4.1 Wright–Fisher拡散（突然変異・選択つき）とJacobi拡散
 
-- **方程式と由来**　遺伝子コピー数 $M$（二倍体 $N$ 個体なら $M=2N$）のWright–Fisherモデルで、対立遺伝子 $A$ の頻度を $X$ とする。世代あたり突然変異率を $A\to a$ が $u$、$a\to A$ が $v$、$A$ の選択係数を $s$（半優性。一倍体では $A$ の適応度 $1+s$）とし、**時間を $M$ 世代を単位に測る**と、$M\to\infty$、$2Mv\to\theta_1$、$2Mu\to\theta_2$、$Ms\to\alpha$ の極限で
+- **方程式と由来**　遺伝子コピー数 $M$（二倍体 $N$ 個体なら $M=2N$）のWright–Fisherモデルで、対立遺伝子 $A$ の頻度を $X$ とする。世代あたり突然変異率を $A\to a$ が $u$、$a\to A$ が $v$、$A$ の選択係数を $s$（半優性。一倍体では $A$ の適応度 $1+s$、二倍体では遺伝子型 $aa,Aa,AA$ の適応度 $1,1+s,1+2s$。$1,1+\tfrac s2,1+s$ とする文献では、以下の $s$ を $s/2$ に置き換える）とし、**時間を $M$ 世代を単位に測る**と、$M\to\infty$、$2Mv\to\theta_1$、$2Mu\to\theta_2$、$Ms\to\alpha$ の極限で
 
 $$
 dX=\left[\frac{\theta_1}{2}(1-X)-\frac{\theta_2}{2}X+\alpha X(1-X)\right]dt+\sqrt{X(1-X)}\,dW
@@ -489,7 +489,7 @@ $$
 E_x[\tau_0]=\int_0^xs(y)\int_y^\infty m(z)\,dz\,dy,\qquad s(y)=\exp\!\left\{-\frac{2r}{\sigma^2}\Big(y-\frac{y^2}{2K}\Big)\right\},\quad m=\frac{2}{\sigma^2zs(z)}
 $$
 
-　【証明：$T$ を右辺とすると $(T'/s)'=-m$ すなわち $LT=-1$、$T(0)=0$、$T$ は有界。最小の非負解であることは引用】。$x\to\infty$ でも有界である。指数オーダーでは $E[\tau_0]\asymp\exp(rK/\sigma^2)$【形式的導出：$\int_0^K2b/a\,dx=rK/\sigma^2$】。
+　【証明：$T$ を右辺とすると $(T'/s)'=-m$ すなわち $LT=-1$、$T(0)=0$、$T$ は有界。最小の非負解であることは引用】。$x\to\infty$ でも有界である。$K\to\infty$ で $\tfrac1K\log E_x[\tau_0]\to r/\sigma^2$ であり【形式的導出：$\int_0^K2b/a\,dx=rK/\sigma^2$】、Laplaceの方法で前因子まで求めると $E_K[\tau_0]\simeq\dfrac{1}{rK}\sqrt{\dfrac{\pi\sigma^2K}{r}}\;e^{rK/\sigma^2}$ である【形式的導出：内側の積分は $z=K$ のまわりのGauss積分、外側は $\int_0^\infty e^{-2ry/\sigma^2}dy=\sigma^2/(2r)$】。前因子は $K^{-1/2}$ に比例し、$e^{rK/\sigma^2}$ の定数倍では挟めない。
 - **定常分布**　$(0,\infty)$ 上には**存在しない**（$\delta_0$ のみ）。ただし絶滅までの時間が指数的に長いので、観測されるのは準定常分布（絶滅していないという条件つきの極限分布）であり、その存在と一意性が知られている【引用：Cattiaux ほか 2009】。
 - **遷移密度・初到達時刻の分布**　ロジスティック型は閉形式なし。
 - **数値解法の注意**　$0$ の近くでEMは吸収時刻を偏らせる。$X\le0$ で停止する規則を明示する。厳密さが要るなら元の出生死滅過程をGillespie法で扱う。
@@ -500,7 +500,7 @@ $$
 | $0$ の分類 | 自然（到達不能） | 流出（有限時間で吸収） |
 | 絶滅 | $2r<\sigma^2$ のとき漸近的に | 常に確率1、有限時間 |
 | 定常分布 | $2r>\sigma^2$ でガンマ | なし（準定常分布） |
-| $K$ 依存性 | 存続条件は $K$ によらない | 絶滅時間が $e^{rK/\sigma^2}$ のオーダー |
+| $K$ 依存性 | 存続条件は $K$ によらない | 平均絶滅時間の指数部が $rK/\sigma^2$（前因子は $K^{-1/2}$ に比例） |
 
 - **応用**　小集団の絶滅リスク、腫瘍の初期増殖・治療後の根絶確率（MB5）、感染症の流行初期（分枝過程近似）。
 - **演習の種**　(1) $u_t(\lambda)$ を導き、絶滅確率を尺度関数による方法と比べよ。(2) 平均絶滅時間の積分を $K=2,5,10$ で数値計算し、$\exp(rK/\sigma^2)$ との比を調べよ。(3) 分散を $(\beta+\delta)X+cX^2$ とした場合に境界の分類が変わるかを調べよ。
@@ -522,8 +522,12 @@ LV=\tfrac12(\gamma\sigma_1^2+\alpha\sigma_2^2)\quad(\text{定数})
 $$
 
 　【証明：直接計算。ドリフト項は $(\delta x-\gamma)(\alpha-\beta y)+(\beta y-\alpha)(\delta x-\gamma)=0$ で消え、Itô補正だけが残る】。(E2) により、解は $(0,\infty)^2$ の中に大域的に一意に存在する。どちらの種も有限時間では絶滅しない。
-- **その帰結**　局所化とFatouの補題から $E[V(X_t,Y_t)]\le V(x_0,y_0)+\tfrac t2(\gamma\sigma_1^2+\alpha\sigma_2^2)$。決定論的には保存される $V$ にノイズが一定の割合で「注入」される構造で、§6.3 の減衰のない振動子と同じである。$V$ が可積分で $\int LV\,d\pi=0$ が成り立つような定常分布 $\pi$ は存在しない【形式的導出：$LV$ が正の定数】。
-- **文献依存のこと**　モデル(A)で、積分可能性の仮定なしに定常分布が存在しないこと、振動の振幅が増大していくという長時間挙動の精密な記述（Khasminskii–Klebaner 2001、書誌・内容とも要確認）。
+- **その帰結**　局所化とFatouの補題から $E[V(X_t,Y_t)]\le V(x_0,y_0)+\tfrac t2(\gamma\sigma_1^2+\alpha\sigma_2^2)$。決定論的には保存される $V$ にノイズが一定の割合で「注入」される構造で、§6.3 の減衰のない振動子と同じである。この加熱に対応して、定常分布は存在しない（次項）。
+- **定常分布は $(0,\infty)^2$ 上に存在しない**（$\alpha,\beta,\gamma,\delta>0$、$(\sigma_1,\sigma_2)\ne(0,0)$。$V$ の可積分性は仮定しない）【証明】　定常分布 $\pi$ があるとして、$\pi$ から出発する定常過程を考える。
+    1. $d\log X=(\alpha-\tfrac{\sigma_1^2}2-\beta Y)\,dt+\sigma_1dW_1$ を $[0,T]$ で積分して $T$ で割る。定常性から $\tfrac1T(\log X_T-\log X_0)\to0$（確率収束）なので $\tfrac1T\int_0^TY\,dt\to(\alpha-\sigma_1^2/2)/\beta$。非負関数に対するBirkhoffのエルゴード定理より、$E_\pi[Y]=(\alpha-\sigma_1^2/2)/\beta<\infty$。同様に $E_\pi[X]=(\gamma+\sigma_2^2/2)/\delta<\infty$。
+    2. $Z=\delta X+\beta Y$ とおくと $LZ=\alpha\delta X-\beta\gamma Y$ で、1より $Z$ と $LZ$ は可積分。$[0,R]$ で傾き $1$、$[2R,\infty)$ で定数、$|\varphi_R''|\le C/R$ となる $\varphi_R\in C^2$ をとると、$\varphi_R(Z)$ と確率積分の被積分関数は有界なので $E_\pi[L\varphi_R(Z)]=0$。2階の項は $C'E_\pi[Z;Z>R]\to0$ で抑えられるので、$R\to\infty$ として $E_\pi[LZ]=0$。
+    3. ところが1の値を代入すると $E_\pi[LZ]=\tfrac12(\alpha\sigma_2^2+\gamma\sigma_1^2)>0$ となり矛盾する。$\square$
+- **文献依存のこと**　モデル(A)の長時間挙動の精密な記述。Khasminskii–Klebaner（2001）は、餌の増加率と捕食者の死亡率に大きさ $\varepsilon$ の独立な白色雑音を入れ、$1/\varepsilon^2$ のオーダーの時間で、振動が大きくなり、ほとんどの時間はどちらかの個体数が指数的に小さくなることを確率平均化法で示した（要旨で確認。定理の仮定は要確認）。
 - **モデル(B)：種内競争つき**　$dX=X(\alpha-\eta_1X-\beta Y)dt+\sigma_1XdW_1$ など。正値の大域解が存在することは同様のLyapunov関数で示される【引用：Mao–Marion–Renshaw 2002 はより一般の系でノイズが爆発を抑えることを示す】。内部の定常分布の存在、存続・絶滅の閾値は、ノイズの入り方（$r$ に入るか相互作用係数に入るか、相関の有無）ごとに条件が異なり、個々の論文の仮定に依存する。「ノイズが小さければ共存の定常分布が存在し、大きければ絶滅する」という型の結果が多いが、閾値の式を一般公式として書いてはならない。
 - **モデル(C)：反応系からの化学Langevin方程式**　$X\to2X$（率 $\alpha x$）、$X+Y\to2Y$（率 $\beta xy$）、$Y\to\varnothing$（率 $\gamma y$）から導くと、捕食反応が $X$ を1減らし $Y$ を1増やすので、ノイズは**相関する**：
 
@@ -662,7 +666,7 @@ $$
 | Brown橋（§2.4） | $\mathbb{R}$、$t<T$ | 定義されない | — | あり（正規） | 終端 $t=T$ で固定 |
 | 幾何Brown運動（§3.1） | $(0,\infty)$ | 存在しない | — | あり（対数正規） | $0,\infty$ 自然 |
 | CIR（§3.2） | $[0,\infty)$ | ガンマ（$2\kappa\theta/\sigma^2$、率 $2\kappa/\sigma^2$） | 可逆 | あり（非心カイ二乗） | $0$：$2\kappa\theta\ge\sigma^2$ で到達不能、未満で瞬間反射 |
-| 2乗Bessel（§3.3） | $[0,\infty)$ | 存在しない | — | あり（非心カイ二乗） | $0$：$\delta=0$ 流出、$0<\delta<2$ 正則、$\delta\ge2$ 流入 |
+| 2乗Bessel（§3.3） | $[0,\infty)$ | 存在しない（$\delta=0$ では $\delta_0$ のみ） | — | あり（非心カイ二乗） | $0$：$\delta=0$ 流出、$0<\delta<2$ 正則、$\delta\ge2$ 流入 |
 | CEV、$\mu=0$（§3.4） | $[0,\infty)$ | 存在しない | — | あり（BESQ経由） | $\gamma$ による |
 | Pearson族（§3.5） | 型による | Pearson分布族 | 可逆 | 型による | 型による |
 | 遺伝子発現CLE（§3.6） | $[-k/\gamma,\infty)$ | 平行移動したガンマ | 可逆 | あり（非心カイ二乗） | $-k/\gamma$：$4k\ge\gamma$ で到達不能 |
@@ -670,7 +674,7 @@ $$
 | ロジスティック・環境ノイズ（§5.1） | $(0,\infty)$ | $2r>\sigma^2$ でガンマ（$2r/\sigma^2-1$、率 $2r/(\sigma^2K)$）。他は存在しない | 可逆 | なし（道の明示解はあり） | $0$ 自然、$\infty$ 流入 |
 | 分枝拡散（§5.2） | $[0,\infty)$ | 存在しない（$\delta_0$ のみ） | — | Laplace変換が閉形式（$0$ に原子） | $0$ 流出 |
 | ロジスティック・人口学的ノイズ（§5.2） | $[0,\infty)$ | 存在しない（準定常分布あり） | — | なし | $0$ 流出、$\infty$ 流入 |
-| 確率Lotka–Volterra (A)（§5.3） | $(0,\infty)^2$ | 本文の条件のもとで存在しない | — | なし | 軸に到達しない |
+| 確率Lotka–Volterra (A)（§5.3） | $(0,\infty)^2$ | 存在しない | — | なし | 軸に到達しない |
 | 二重井戸（§6.1） | $\mathbb{R}$ | $\propto e^{-U/\varepsilon}$ | 可逆 | なし | $\pm\infty$ 流入 |
 | 低減衰Langevin（§6.2） | $\mathbb{R}^2$ | Gibbs分布 | 速度反転のもとで可逆 | 調和ならあり（Gauss） | — |
 | 減衰なし振動子＋加法ノイズ（§6.3） | $\mathbb{R}^2$ | 存在しない | — | あり（Gauss） | — |
@@ -705,20 +709,28 @@ $$
 - 幾何Brown運動：$\mu=0.1,\sigma=1,t=40$ で、厳密な平均 $54.6$ に対し $4\times10^5$ 標本の標本平均は $11.9$、中央値 $10^{-7}$。
 - 減衰なし振動子：$E[H]$ の線形増大（理論 $6.90$、シンプレクティックEuler $6.91$）、陽的EMのエネルギー増幅（$11.92$、予測 $11.95$）。
 
+**査読と第三者検証で追加確認した主張**（詳細は `00_学習管理/総合強化計画/レビュー/査読_E3_カタログとSPDE.md`）
+
+- 境界分類の表：$\Sigma,N$ の数値積分による収束・発散の判定。
+- §3.4 の $E[X_t]$：$0$ で消えるBrown運動の密度からの求積で一致。
+- CIRの時間変更によるBESQ表示：係数の一致。
+- §3.2：$2\kappa\theta/\sigma^2=0.4$ でも、厳密な遷移がガンマ分布を保つこと。
+- §5.2 の前因子：$r=\sigma=1$、$K=20,40,80,160$ で数値積分と漸近式の比 $1.055,1.026,1.013,1.006$。
+- Kramersの公式の $O(\varepsilon)$ の誤差と $\lambda_1\approx2r_K$：数値計算で一致。
+
 **未検証の主張（文献に基づく、または手計算のみ）**
 
 - §1.2 の存在・一意性定理の正確な仮定（特に (E3) の一般形と (E4)）、Tanaka・Girsanovの反例。
 - §1.4 の再帰性とエルゴード定理の主張、$2r=\sigma^2$ での零再帰性。
-- 境界の分類のうち、表に書いた流入・流出・正則・自然の判定は手計算（漸近評価）による。数値積分での確認はしていない。
-- CIRの時間変更によるBESQ表示、BESQの加法性、Bessel過程の $\delta\le1$ での記述。
-- §3.4 の $E[X_t]$ の式（$h$ 変換による手計算。シミュレーションでは未確認）。$\mu\ne0$ のCEVの遷移密度。
+- BESQの加法性、Bessel過程の $\delta\le1$ での記述。
+- $\mu\ne0$ のCEVの遷移密度。
 - Pearson拡散の6分類と、$a_2>0$ でのスペクトルの記述、Fisher–Snedecor型の詳細。
 - Wright–Fisher拡散への収束定理、Jacobi多項式が固有関数であること。
-- 準定常分布の存在と一意性、平均絶滅時間の式が最小の非負解であること、$\exp(rK/\sigma^2)$ の前因子。
+- 準定常分布の存在と一意性、平均絶滅時間の式が最小の非負解であること。
 - §5.3 の文献依存とした部分すべて。
-- Kramersの公式の $O(\varepsilon)$ の誤差評価、初到達時刻の指数分布への収束、$\lambda_1\approx2r_K$。
+- 初到達時刻の指数分布への収束。
 - EMのモーメント発散の定理の正確な主張（引用のみ）。Smoluchowski–Kramers近似と、位置依存摩擦での付加ドリフト。
-- 多変量OUのエントロピー生成率の「定義」の部分（代数的な等式は確認済み）。可制御かつ不安定な場合の定常分布の非存在。
+- 多変量OUのエントロピー生成率の「定義」の部分（代数的な等式は確認済み）。
 - 書誌で「要確認」としたもの（§10）。
 
 ## 9. 後続モデルへの指示
@@ -800,7 +812,7 @@ $$
 - R. Lord, R. Koekkoek, D. van Dijk, A comparison of biased simulation schemes for stochastic volatility models, *Quantitative Finance* 10 (2010), 177–194.
 - M. Hutzenthaler, A. Jentzen, P. E. Kloeden, Strong and weak divergence in finite time of Euler's method for stochastic differential equations with non-globally Lipschitz continuous coefficients, *Proceedings of the Royal Society A* 467 (2011), 1563–1576.
 - M. Hutzenthaler, A. Jentzen, P. E. Kloeden, Strong convergence of an explicit numerical method for SDEs with nonglobally Lipschitz continuous coefficients, *Annals of Applied Probability* 22 (2012), 1611–1641.
-- D. Schnoerr, G. Sanguinetti, R. Grima, The complex chemical Langevin equation, *Journal of Chemical Physics* 141 (2014), 024103.（負値の問題。要確認）
+- D. Schnoerr, G. Sanguinetti, R. Grima, The complex chemical Langevin equation, *Journal of Chemical Physics* 141 (2014), 024103.（負値の問題）
 - P. A. Jenkins, D. Spanò, Exact simulation of the Wright–Fisher diffusion, *Annals of Applied Probability* 27 (2017), 1478–1509.
-- M. Zakai, J. Snyders, Stationary probability measures for linear differential equations driven by white noise, *Journal of Differential Equations* 8 (1970).（要確認）
-- R. Z. Khasminskii, F. C. Klebaner, Long term behavior of solutions of the Lotka–Volterra system under small random perturbations, *Annals of Applied Probability* 11 (2001).（要確認）
+- M. Zakai, J. Snyders, Stationary probability measures for linear differential equations driven by white noise, *Journal of Differential Equations* 8 (1970), 27–33.
+- R. Z. Khasminskii, F. C. Klebaner, Long term behavior of solutions of the Lotka–Volterra system under small random perturbations, *Annals of Applied Probability* 11 (2001), 952–963.

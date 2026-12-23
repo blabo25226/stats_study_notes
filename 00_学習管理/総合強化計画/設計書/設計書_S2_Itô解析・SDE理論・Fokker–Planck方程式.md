@@ -103,12 +103,12 @@ b_i = \tilde b_i + \frac12\sum_{j,k}\sigma_{kj}\,\partial_k\sigma_{ij}, \qquad \
 $$
 - (b) [証明] $[\sigma_{ij}(X), W^j]_t = \int_0^t \sum_k \partial_k\sigma_{ij}\,\sigma_{kj}\,ds$ を計算する。Wong–Zakaiの定理は主張のみ（正本はPR5第10章）。
 - (d) $dX = \mu X dt + \sigma X\circ dW$ の解は $X_0 e^{\mu t + \sigma W_t}$、$E[X_t] = X_0 e^{(\mu + \sigma^2/2)t}$。
-- (e) Stratonovich積分はマルチンゲールでなく等長性もない（$E\int_0^T W\circ dW = T/2$）。加法的ノイズでは両者は一致する。$\sigma(x)=\sqrt{x}$ のように境界で微分できない係数では変換公式が境界で意味を失う。
+- (e) Stratonovich積分はマルチンゲールでなく等長性もない（$E\int_0^T W\circ dW = T/2$）。加法的ノイズでは両者は一致する。$\sigma(x)=\sqrt{x}$ のように境界で微分できない係数では変換公式が境界で使えない（$\frac12\sigma\sigma'=\frac14$ は $x>0$ で成り立つだけである。$dX=\sqrt X\circ dW$、$X_0=0$ は $X\equiv0$ を解にもつが、形式的に変換した $dX=\frac14dt+\sqrt X\,dW$ では $X\equiv0$ は解でない）。
 - モデル化の節: 解釈はモデルの一部であり、数学では決まらない。有色ノイズの白色極限は1次元ではStratonovich型、離散事象の拡散近似（化学Langevin方程式）はItô型、熱平衡で易動度が位置に依存する系は反Itô型（PR6第12章）になる。物理的な議論の正本はPH7。
 - (f) 8問。(g) $dX = \sigma X\,dW$ にEuler–Maruyama法とHeun法を適用し、平均が $1$ と $e^{\sigma^2 T/2}$ に分かれることを確認する。(h) 短縮: Stratonovich型では通常の微積分の公式が使える。
 
 **第6章 強解の存在と一意性・爆発（◎、28頁）**
-- (a) 定理1: $b,\sigma$ が大域Lipschitzかつ線形増大、$E\vert X_0\vert^2 < \infty$、$X_0$ と $W$ が独立なら、強解が一意に存在し $E\sup_{t\le T}\vert X_t\vert^2 \le C(1+E\vert X_0\vert^2)$。定理2: 局所Lipschitzなら爆発時刻 $\zeta$ まで一意。定理3（Khasminskii）: 局所Lipschitzで、$V \in C^2$、$V\ge 0$、$V(x)\to\infty$（$\vert x\vert\to\infty$）、$LV \le cV$ を満たす $V$ があれば $\zeta = \infty$ a.s.。定理4（単調条件）: $\langle x-y, b(x)-b(y)\rangle + \frac12\vert\sigma(x)-\sigma(y)\vert^2 \le K\vert x-y\vert^2$ と $\langle x,b(x)\rangle + \frac12\vert\sigma(x)\vert^2 \le K(1+\vert x\vert^2)$ で大域解 [引用]。
+- (a) 定理1: $b,\sigma$ が大域Lipschitzかつ線形増大、$E\vert X_0\vert^2 < \infty$、$X_0$ と $W$ が独立なら、強解が一意に存在し $E\sup_{t\le T}\vert X_t\vert^2 \le C(1+E\vert X_0\vert^2)$。定理2: 局所Lipschitzなら爆発時刻 $\zeta$ まで一意。定理3（Khasminskii）: 局所Lipschitzで、$V \in C^2$、$V\ge 0$、$V(x)\to\infty$（$\vert x\vert\to\infty$）、$LV \le cV$ を満たす $V$ があれば $\zeta = \infty$ a.s.。定理4（単調条件）: $b,\sigma$ が連続で、$\langle x-y, b(x)-b(y)\rangle + \frac12\vert\sigma(x)-\sigma(y)\vert^2 \le K\vert x-y\vert^2$ と $\langle x,b(x)\rangle + \frac12\vert\sigma(x)\vert^2 \le K(1+\vert x\vert^2)$ で大域解 [引用]。
 - (b) 定理1 [証明: Picard逐次近似、Itô等長、Doobの不等式、Gronwall、Borel–Cantelli]。定理3 [証明: $e^{-ct}V(X_{t\wedge\tau_n})$ が優マルチンゲールで、$P(\tau_n \le t) \le e^{ct}V(x)/\inf_{\vert y\vert\ge n}V(y)$]。モーメント評価 $E\vert X_t - X_s\vert^p \le C\vert t-s\vert^{p/2}$。
 - (d) $dX = (X - X^3)dt + \sigma\,dW$ は $V = 1+x^2$ で非爆発。
 - (e) 一意性の破れ: $dX = 3X^{1/3}dt + 3X^{2/3}dW$、$X_0=0$ は $X\equiv 0$ と $X = W^3$ の2つの解をもつ。爆発: $dX = X^3 dt + dW$ は確率1で有限時間爆発する（判定はPR5第4章）。Lipschitz条件は十分条件であり、$\sqrt{x}$ 型はPR5第1章で扱う。
@@ -117,7 +117,7 @@ $$
 
 **第7章 解けるSDEと変換法（◎、24頁）**
 - (a)(c) スカラー線形SDE $dX = (A X + \alpha)dt + (B X + \beta)dW$ の解 $X_t = \Phi_t\{X_0 + \int_0^t \Phi_s^{-1}(\alpha - B\beta)ds + \int_0^t \Phi_s^{-1}\beta\,dW_s\}$、$\Phi_t = \exp((A - B^2/2)t + B W_t)$。加法的ノイズの行列形 $X_t = e^{At}X_0 + \int_0^t e^{A(t-s)}\sigma\,dW_s$、共分散の方程式 $\dot\Sigma = A\Sigma + \Sigma A^\top + \sigma\sigma^\top$。OU過程の推移分布・自己共分散 $\frac{\sigma^2}{2\theta}e^{-\theta\vert t-s\vert}$。Brown橋。Lamperti変換 $Y = \int^X dx/\sigma(x)$（ドリフトは $b/\sigma - \sigma'/2$）。CIR過程のモーメント、ロジスティックSDEの明示解。
-- (e) 乗法的ノイズの行列形では、係数行列が可換でない限り $\Phi_t$ は指数関数で書けない。定常Gauss分布の存在には $A$ の固有値の実部がすべて負であることが必要である。
+- (e) 乗法的ノイズの行列形では、係数行列が可換でない限り $\Phi_t$ は指数関数で書けない。$A$ の固有値の実部がすべて負なら定常Gauss分布が存在し、$\sigma\sigma^\top$ が正則（より一般に $(A,\sigma)$ が可制御）ならこの条件は必要でもある（退化ノイズでは必要でない。例: $A=\operatorname{diag}(1,-1)$、$\sigma=(0,1)^\top$ は定常分布 $N(0,\operatorname{diag}(0,\frac12))$ をもつ）。
 - (f) 14問。D問題: OU過程 $X$ と積分観測 $\int_0^t X_s ds$ の同時分布（Gauss分布）の共分散行列を求める（積分観測からの推定の基礎、PR9へ）。
 - (g) OU過程の厳密サンプリングとEuler–Maruyama法の比較、Lyapunov方程式の数値解との照合。(h) 短縮: 積分因子、定数変化法、行列指数関数はすべて既習。
 
@@ -127,7 +127,7 @@ $$
 - (f) 6問。(g) 脱出時間のMonte Carlo推定。離散監視によるバイアスが $O(\sqrt{h})$ であることを観察する。(h) 短縮: 熱方程式の知識がそのまま使える。
 
 **第9章 Euler–Maruyama法と強収束・弱収束（◎、26頁）**
-- (a) 強収束 $(E\sup_n\vert X_{t_n} - Y_n\vert^2)^{1/2} \le C h^{1/2}$（大域Lipschitz）[証明]。加法的ノイズでは強1次。弱収束 $\vert E f(X_T) - E f(Y_N)\vert \le C h$（係数と $f$ が十分滑らかで導関数が多項式増大）[方針: $u(t,x) = E[f(X_T)\mid X_t = x]$ が後退方程式を満たすことを使い、局所誤差 $O(h^2)$ を足し上げる]。Talay–Tubaro展開とRichardson外挿 [引用]。
+- (a) 強収束 $(E\sup_n\vert X_{t_n} - Y_n\vert^2)^{1/2} \le C h^{1/2}$（大域Lipschitz）[証明]。加法的ノイズでは、$b$ が $C^2$ 級で1階・2階の導関数が有界なら強1次（大域Lipschitzだけでは保証されない）。弱収束 $\vert E f(X_T) - E f(Y_N)\vert \le C h$（係数と $f$ が十分滑らかで導関数が多項式増大）[方針: $u(t,x) = E[f(X_T)\mid X_t = x]$ が後退方程式を満たすことを使い、局所誤差 $O(h^2)$ を足し上げる]。Talay–Tubaro展開とRichardson外挿 [引用]。
 - (c) 平均二乗誤差 $=$ バイアス$^2$ $+$ 分散$/M$。精度 $\varepsilon$ に必要な計算量は $O(\varepsilon^{-3})$。Euler–Maruyama法の1ステップ推移密度 $N(x + b(x)h,\, a(x)h)$（擬似尤度、PR9へ）。
 - (e) 強1/2次は係数が滑らかでも改善しない。弱収束は道の近さを意味しない。弱収束の次数には $f$ の滑らかさが必要（楕円性があれば緩められる [引用]）。
 - (f) 10問。(g) 幾何Brown運動で強次数と弱次数を推定する（検算では強 0.48、弱 0.98）。(h) 短縮: ODEのEuler法。新概念: $\Delta W \sim \sqrt{h}$ のため次数が半分になること、2種類の誤差。
@@ -167,7 +167,7 @@ $$
 - (f) 8問。(h) 短縮: 行列指数関数・熱半群の類推。新概念: 定義域の問題。
 
 **第4章 1次元拡散: 尺度関数・速度測度・境界分類（◎、32頁）**
-- (a)(c) 区間 $(l,r)$ 上で $a>0$。尺度関数 $s'(x) = \exp(-\int^x 2b/a\,dy)$、速度測度 $m(dx) = \frac{2}{a(x)s'(x)}dx$、$L = \frac{d}{dm}\frac{d}{ds}$。脱出確率 $P_x(\tau_\alpha < \tau_\beta) = \frac{s(\beta)-s(x)}{s(\beta)-s(\alpha)}$ [証明]。Fellerの爆発判定: $v(x) = \int_c^x s'(y)\int_c^y m(dz)\,dy$ として、非爆発 $\Leftrightarrow$ $v(l+) = v(r-) = \infty$ [方針]。境界 $r$ に対し $\Sigma = \int_c^r (\int_c^y m(dz))\,s(dy)$、$N = \int_c^r (\int_c^y s(dz))\,m(dy)$ とおくと、regular（$\Sigma,N<\infty$）、exit（$\Sigma<\infty$、$N=\infty$）、entrance（$\Sigma=\infty$、$N<\infty$）、natural（ともに $\infty$）。再帰性 $\Leftrightarrow$ $s(l+)=-\infty$ かつ $s(r-)=+\infty$。さらに $m((l,r))<\infty$ なら定常分布は $m/m((l,r))$。比較定理（同じ $\sigma$、$b_1 \le b_2$）[証明]。局所時間と田中の公式 [方針]。
+- (a)(c) 区間 $(l,r)$ 上で $a>0$。尺度関数 $s'(x) = \exp(-\int^x 2b/a\,dy)$、速度測度 $m(dx) = \frac{2}{a(x)s'(x)}dx$、$L = \frac{d}{dm}\frac{d}{ds}$。脱出確率 $P_x(\tau_\alpha < \tau_\beta) = \frac{s(\beta)-s(x)}{s(\beta)-s(\alpha)}$ [証明]。Fellerの爆発判定: $v(x) = \int_c^x s'(y)\int_c^y m(dz)\,dy$ として、非爆発 $\Leftrightarrow$ $v(l+) = v(r-) = \infty$ [方針]。境界 $r$ に対し $\Sigma = \int_c^r (\int_c^y m(dz))\,s(dy)$、$N = \int_c^r (\int_c^y s(dz))\,m(dy)$ とおくと、regular（$\Sigma,N<\infty$）、exit（$\Sigma<\infty$、$N=\infty$）、entrance（$\Sigma=\infty$、$N<\infty$）、natural（ともに $\infty$）。両端点に有限時間で到達しない場合、再帰性 $\Leftrightarrow$ $s(l+)=-\infty$ かつ $s(r-)=+\infty$。さらに $m((l,r))<\infty$ なら定常分布は $m/m((l,r))$。regular端点で瞬間反射させる場合は、その端点での $s$ の発散は要らない（例: CIR過程の $2\kappa\theta<\sigma^2$。$s(0+)>-\infty$ だが再帰的で、$m$ を正規化したGamma分布が定常分布になる）。比較定理（同じ $\sigma$、$b_1 \le b_2$）[証明]。局所時間と田中の公式 [方針]。
 - (d) Bessel過程（次元 $\delta$）: $0$ は $\delta\ge 2$ でentrance、$0<\delta<2$ でregular。CIR過程 $dX = \kappa(\theta - X)dt + \sigma\sqrt{X}dW$: $2\kappa\theta \ge \sigma^2$ で $0$ に到達せず（entrance）、$2\kappa\theta < \sigma^2$ でregular。変異つきWright–Fisher拡散、ロジスティックSDE。
 - (e) $dX = X^3dt + dW$ は $v(\pm\infty)<\infty$ で確率1で爆発する。比較定理は拡散係数が異なると成り立たない。速度測度の係数2の有無は文献で異なる（本シリーズは上の定義で統一）。
 - (f) 14問。D問題: 化学Langevin方程式 $b = k - \gamma x$、$a = k + \gamma x$ の境界 $x = -k/\gamma$ を分類する。(g) CIR過程で $2\kappa\theta<\sigma^2$ のときの $0$ 近傍の滞在、脱出確率と尺度関数の照合。
@@ -178,7 +178,7 @@ $$
 $$
 \log\frac{dP_b}{dP_0}\Big\vert_{\mathcal{F}_T} = \int_0^T b^\top a^{-1}(X_t)\,dX_t - \frac12\int_0^T b^\top a^{-1} b\,(X_t)\,dt
 $$
-（$P_0$ はドリフト0の法則、$a$ は正則）。Cameron–Martinの定理: Wiener測度の平行移動が同値であるのは移動量が $H^1_0$ に属するときに限る。
+（$P_0$ はドリフト0の法則、$a$ は正則）。Cameron–Martinの定理: Wiener測度の平行移動が同値であるのは移動量が $H^1_0=\{h: h(0)=0,\ h\text{ は絶対連続},\ \int_0^T\vert\dot h\vert^2dt<\infty\}$（終点 $h(T)$ には条件を課さない）に属するときに限る。
 - (e) $Z$ がマルチンゲールでない例: 第2章(e)の $X = 1/\vert B\vert$ は $X = X_0\,\mathcal{E}(-\int X\,dW)$ で、$E[Z_T]<1$。拡散係数が異なる2つの拡散の法則は有限区間でも互いに特異である（二次変分が道から確定するため）。各 $T$ での同値性は $\mathcal{F}_\infty$ 上の同値性を意味しない（ドリフトつきBrown運動）。
 - (f) 12問。(g) ドリフト移動による $P(W_T>4)$ の重点サンプリング、OU過程のドリフト母数の最尤推定量 $\hat\theta = -\int X\,dX/\int X^2 dt$。
 - (h) 短縮: 統計学の尤度比と指数型分布族（既習）の無限次元版として読める。PR9の出発点。
@@ -216,7 +216,7 @@ $$
 - (f) 8問。(h) 短縮: Laplaceの方法と変分法（M6）。
 
 **第12章 大偏差II: Freidlin–Wentzell理論と脱出問題（◎は主張部分、28頁）**
-- (a) $dX^\varepsilon = b(X^\varepsilon)dt + \sqrt{\varepsilon}\sigma(X^\varepsilon)dW$（係数は有界Lipschitz、$a$ は一様正定値）の大偏差原理、作用汎関数 $I_T(\phi) = \frac12\int_0^T(\dot\phi - b)^\top a^{-1}(\dot\phi - b)\,dt$ [方針: 加法的ノイズは縮約原理、一般は引用]。準ポテンシャル $V(x_0,x) = \inf_{T,\phi}I_T(\phi)$。脱出問題: 安定平衡点 $x_0$ の吸引域内の有界領域 $D$ に対し $\lim\varepsilon\log E\tau^\varepsilon = \min_{\partial D}V(x_0,\cdot)$、脱出位置は最小点に集中 [引用と方針]。勾配系 $b = -\nabla U$、$a = I$ では $V(x_0,x) = 2\{U(x)-U(x_0)\}$ [証明: 平方完成 $\vert\dot\phi+\nabla U\vert^2 = \vert\dot\phi-\nabla U\vert^2 + 4\dot\phi\cdot\nabla U$]。非勾配系: Hamilton–Jacobi方程式 $b\cdot\nabla V + \frac12\nabla V^\top a\nabla V = 0$ と分解 $b = -\frac12 a\nabla V + \ell$、$\ell\cdot\nabla V = 0$。決定論的な流れに沿って $\frac{d}{dt}V = -\frac12\nabla V^\top a\nabla V \le 0$。複数のアトラクターがある場合の構成 [引用]。
+- (a) $dX^\varepsilon = b(X^\varepsilon)dt + \sqrt{\varepsilon}\sigma(X^\varepsilon)dW$（係数は有界Lipschitz、$a$ は一様正定値）の大偏差原理、作用汎関数 $I_T(\phi) = \frac12\int_0^T(\dot\phi - b)^\top a^{-1}(\dot\phi - b)\,dt$ [方針: 加法的ノイズは縮約原理、一般は引用]。準ポテンシャル $V(x_0,x) = \inf_{T,\phi}I_T(\phi)$。脱出問題: 安定平衡点 $x_0$ の吸引域内の有界領域 $D$ に対し $\lim\varepsilon\log E\tau^\varepsilon = \min_{\partial D}V(x_0,\cdot)$、脱出位置は最小点に集中 [引用と方針]。勾配系 $b = -\nabla U$、$a = I$ では、$x_0$ の吸引域の閉包に属する $x$（境界上の鞍点を含む）に対し $V(x_0,x) = 2\{U(x)-U(x_0)\}$（閉包の外では一般に $V(x_0,x) \ge 2\{U(x)-U(x_0)\}$ しか言えない。下り坂の費用が0なので、二重井戸 $U=x^4/4-x^2/2$ では $V(-1,1)=2\{U(0)-U(-1)\}=\frac12$ だが、右辺の式は0を与える）[証明: 平方完成 $\vert\dot\phi+\nabla U\vert^2 = \vert\dot\phi-\nabla U\vert^2 + 4\dot\phi\cdot\nabla U$]。非勾配系: Hamilton–Jacobi方程式 $b\cdot\nabla V + \frac12\nabla V^\top a\nabla V = 0$ と分解 $b = -\frac12 a\nabla V + \ell$、$\ell\cdot\nabla V = 0$。決定論的な流れに沿って $\frac{d}{dt}V = -\frac12\nabla V^\top a\nabla V \le 0$。複数のアトラクターがある場合の構成 [引用]。
 - (e) ノイズの規約が $\sqrt{2\varepsilon}\,dW$ なら $V = U(x)-U(x_0)$ で、係数2が変わる。非勾配系では最適脱出経路は緩和経路の時間反転でなく、$V$ は滑らかとは限らない。
 - (f) 10問。(g) 二重井戸の脱出時間を複数の $\varepsilon$ で測り、$\log E\tau$ の $1/\varepsilon$ に対する傾きを障壁の高さと比べる。小さい $\varepsilon$ では直接法が破綻することも記録する。
 - (h) 短縮: 変分法とHamilton–Jacobi方程式。ハミルトニアン $H(x,p) = b\cdot p + \frac12 p^\top a p$ のゼロエネルギー軌道として読めるので、PH4と並行して学ぶと速い。
@@ -254,7 +254,7 @@ $$
 $$
 [証明] より、前進側の $J\cdot n = 0$ には後退側の $(a\nabla f)\cdot n = 0$ が、$p=0$ には $f=0$ が対応する。1次元ではPR5第4章の分類により、境界条件を選ぶ必要があるのはregular境界だけである。exitでは吸収が自動的に起き、entranceとnaturalには内部から到達しない [引用]。
 - (d) CIR過程: $2\kappa\theta<\sigma^2$ のときSDEの解は $0$ で瞬間反射（ゼロ流束）に対応する。変異のないWright–Fisher拡散の両端はexit（固定）。
-- (e) 反射境界は $\partial_n p = 0$ ではない（$b\cdot n = 0$ かつ $a$ が定数のときだけ一致）。entrance境界に $p=0$ を課すのは誤り。数値計算で領域を打ち切った人工境界は別問題である。
+- (e) 反射境界は一般に $\partial_n p = 0$ ではない（1次元で一致するのは境界で $b = \frac12a'$ のとき。多次元では境界で $b\cdot n = \frac12(\nabla\cdot a)\cdot n$ かつ $n$ が $a$ の固有ベクトルなら一致し、$b\cdot n = 0$ で $a$ が単位行列の定数倍の場合がその典型である）。entrance境界に $p=0$ を課すのは誤り。数値計算で領域を打ち切った人工境界は別問題である。
 - (f) 10問。(g) $[0,1]$ 上の反射Brown運動のシミュレーションと余弦級数解の比較。(h) 短縮: Dirichlet・Neumann・Robin条件は既習。新概念: 確率的な意味と随伴性。
 
 **第5章 定常解: ゼロ流束とポテンシャル条件（◎、22頁）**
@@ -332,13 +332,13 @@ $$
 - (f) 6問。(h) 短縮: Lagrange形式（PH4）と量子力学の経路積分（PH8）。
 
 **第15章 数値解法（◎、28頁）**
-- (a) 流束形の有限体積法（質量保存は構成から従う）。陽解法の安定条件 $\Delta t \le h^2/a_{\max}$（1次元）。中心差分はセルPéclet数 $\vert b\vert h/(a/2) > 2$ で非負性を失う。Scharfetter–Gummel流束
+- (a) 流束形の有限体積法（質量保存は構成から従う）。陽解法の安定条件は、ドリフトがない場合 $\Delta t \le h^2/a_{\max}$（1次元）で、ドリフトが強いとさらに厳しくなる（下のScharfetter–Gummel流束では $\frac{D\Delta t}{h^2}\max_i\{B(\Delta\Phi_i)+B(-\Delta\Phi_{i-1})\} \le 1$ なら非負性と安定性が保たれる）。中心差分はセルPéclet数 $\vert b\vert h/(a/2) > 2$ で非負性を失う。Scharfetter–Gummel流束
 $$
 J_{i+1/2} = \frac{D}{h}\{B(\Delta\Phi_i)\,p_i - B(-\Delta\Phi_i)\,p_{i+1}\}, \qquad B(z) = \frac{z}{e^z - 1},\ \ \Delta\Phi_i = \Phi_{i+1}-\Phi_i,
 $$
 （流束の規約は $J = -D(\partial_x p + p\,\partial_x\Phi)$、つまり $b = -D\,\partial_x\Phi$）は $p_i \propto e^{-\Phi_i}$ で厳密に0になる（$B(z)/B(-z) = e^{-z}$）。Chang–Cooper法は同じ指数適合の差分表現である。陰解法とM行列による無条件の非負性、Crank–Nicolson法の非負性の喪失、スペクトル法（Hermite、Fourier）、有限要素法（移流優位では安定化が必要）、粒子法（Euler–Maruyama法 $+$ 密度推定）。
 - 検証項目: 質量保存、非負性、離散定常解と第5章の公式の一致、第3章の明示解に対する収束次数、第10章の平均初到達時間、第8章の固有値。境界処理（反射は境界面の流束を0に、吸収はセル値を0に）。
-- (e) 検算では、粗い格子（$\max\vert\Delta\Phi\vert \approx 23$）でもScharfetter–Gummel流束はBoltzmann分布で $10^{-15}$ まで0、中心差分の流束は0にならず、陽解法の時間発展で最小値 $-0.19$ の負の密度が生じた。
+- (e) 検算では、粗い格子（$\max\vert\Delta\Phi\vert \approx 23$）でもScharfetter–Gummel流束はBoltzmann分布で $10^{-15}$ まで0、中心差分の流束は0にならず、陽解法の時間発展で最小値 $-0.19$ の負の密度が生じた（$x=1.5$ の1セルに質量1を置いた初期値、$h=0.1$、初期の密度の最大値は10。時間刻みを1/10にしても値は変わらず、空間離散化に由来する）。
 - (f) 10問（実装）。(g) 上の検証項目一式。高次元（$d \ge 4$ 程度）では格子法が使えないので粒子法・低ランク近似・ニューラルネットによる近似に委ねる（ML2）。尤度計算への応用はPR9。
 
 付録（8頁）: 特殊関数の公式、記号対応表（既存ノートの $a, b^2$ と本書の $b, a$）。
@@ -354,7 +354,7 @@ $$
 3. 誤: Stratonovich型からItô型への補正は $\frac12\sum_j\sigma_{ij}\partial_i\sigma_{ij}$。正: $b_i = \tilde b_i + \frac12\sum_{j,k}\sigma_{kj}\partial_k\sigma_{ij}$。理由: 微分する変数の添字 $k$ は $\sigma$ の行の添字と縮約する。逆向きの変換は符号が負になる。$L = V_0 + \frac12\sum_k V_k^2$ の展開で検算できる（検算済み）。
 4. 誤: $M_t^2 - t$ がマルチンゲールなら $M$ はBrown運動。正: 連続性が必要。反例は補償Poisson過程 $N_t - t$。同様に、マルチンゲール表現定理は「$W$ の生成するフィルトレーション」に限る。
 5. 誤: 行列係数の線形SDE $dX = AX\,dt + BX\,dW$ の解は $\exp\{(A - \frac12 B^2)t + BW_t\}X_0$。正: $AB = BA$ のときに限る。
-6. 誤: Euler–Maruyama法は1次精度。正: 強1/2次・弱1次（加法的ノイズなら強1次）。Milstein法は強1次だが、多次元の非可換ノイズではLévy面積の近似が必要。
+6. 誤: Euler–Maruyama法は1次精度。正: 強1/2次・弱1次（加法的ノイズで $b$ が十分滑らかなら強1次）。Milstein法は強1次だが、多次元の非可換ノイズではLévy面積の近似が必要。
 7. 誤: 高次化のためHeun法（修正Euler法）を使えばItô型SDEの精度が上がる。正: ノイズ項にHeun法を使うとStratonovich型の解に収束する。検算: $dX = XdW$、$T=1$ でHeun法の平均は $1.643 \pm 0.007$（$e^{1/2} = 1.649$）、Itô解の平均は1。
 8. 誤: $h \to 0$ でEuler–Maruyama法のモーメントは真の値に収束する。正: 係数が超線形に増大すると $E\vert Y^N_N\vert^p \to \infty$ となりうる。確率収束はする。多項式型の反応項をもつモデルの数値実験ではtamed Euler法か陰解法を使い、この点を本文に明記する。
 9. 誤: 概収束で0に向かうなら平均も0に向かう。正: $dX = \mu X dt + \sigma X dW$ は $0<\mu<\sigma^2/2$ で $X_t \to 0$ a.s. だが $E[X_t] = X_0e^{\mu t} \to \infty$。
@@ -366,7 +366,7 @@ $$
 12. 誤: PDEの解は常にFeynman–Kacの期待値で表される。正: 増大条件のもとでの検証定理である。$E\exp(\lambda\int_0^T W^2 ds)$ は $\sqrt{2\lambda}\,T \ge \pi/2$ で発散する。
 13. 誤: Hörmander条件はItô型のドリフト $b$ で判定する／準楕円なら一意エルゴード的。正: Stratonovich型の $V_0 = b - \frac12\sum_k(V_k\cdot\nabla)V_k$ を使う。密度の滑らかさ、既約性、不変測度の存在は別々に示す。
 14. 誤: 不変測度があれば指数収束する。正: 存在（緊密性）、一意性（既約性）、収束率（Lyapunov条件と小集合条件、またはPoincaré不等式）は別の主張。裾の重い定常分布では劣指数的収束になる。
-15. 誤: 準ポテンシャルは $U(x) - U(x_0)$。正: ノイズが $\sqrt{\varepsilon}\,dW$、$a = I$ なら $2\{U(x)-U(x_0)\}$、$\sqrt{2\varepsilon}\,dW$ なら $U(x)-U(x_0)$。冊ごとに規約を冒頭で宣言する。大偏差原理は対数漸近のみを与え、前因子は別の議論による。
+15. 誤: 準ポテンシャルは $U(x) - U(x_0)$。正: 勾配系で $x$ が $x_0$ の吸引域の閉包（境界上の鞍点を含む）にあるとき、ノイズが $\sqrt{\varepsilon}\,dW$、$a = I$ なら $2\{U(x)-U(x_0)\}$、$\sqrt{2\varepsilon}\,dW$ なら $U(x)-U(x_0)$。冊ごとに規約を冒頭で宣言する。大偏差原理は対数漸近のみを与え、前因子は別の議論による。
 16. 誤: 速度測度の密度は $1/(a s')$。正: 本シリーズでは $2/(a s')$ とし $L = \frac{d}{dm}\frac{d}{ds}$。文献を引用するときは規約を確認する。CIR過程の境界は $2\kappa\theta \ge \sigma^2$（等号を含む）で到達不能。
 
 **PR6に関するもの**
@@ -459,7 +459,7 @@ $$
 | 先行ノート | 吸収先 |
 |---|---|
 | SDE・生成作用素・半群・Fokker–Planck方程式・マルチンゲールの接続 | §2 → PR4第8章・PR6第1章、§3 → PR5第2章、§4 → PR5第3章（抽象論はM7）、§5・§10 → PR5第6章・PR6第4章、§6 → PR6第1〜2章、§7・§11 → PR6第6〜7章、§8 → PR6第9章、§9 → PR6第8章、§12 → PR7、§13の反例集 → TPC |
-| エルゴード性・定常分布への収束・関数不等式 | §2〜5・§8 → PR5第8章、§6 → PR6第9章、§7 → PR6第12章、§10 → TPC |
+| エルゴード性・定常分布への収束・関数不等式 | §2〜5・§8 → PR5第8章、§6 → PR6第9章、§7 → PR6第12章、§9 → 9.1はPR9、9.2（MCMC）は要確認、9.3はPH7、9.4（準定常分布）はSV4、§10 → TPC |
 | 大偏差原理・Freidlin–Wentzell理論・準ポテンシャルと遷移率 | §1〜2 → PR5第11章、§3〜5 → PR5第12章、§6 → PR6第10章（物理はPH7）、§7 → SIM、§8 → MB2、§9 → MB3 |
 | 代表的SDEカタログ | 独立の参照ノートとして存続（比較表の正本）。§2 → PR4第7章・PR6第3章、§3〜4 → PR5第4章・PR6第5・8章、§5 → MB1・MB2、§6 → PH7・PR6第12章 |
 
@@ -469,12 +469,12 @@ $$
 
 - **フォッカープランク方程式調査_1021.md（本文を確認）**: 1次元FP方程式を、ドリフト $a(x,t)$、拡散 $b^2(x,t)$ の記号で、力学側と確率論側の2つの視点から項ごとに説明し、遺伝子発現（$a = k-\gamma x$、$b^2 = k+\gamma x$）とキネシン（定数係数）の2例を挙げている。導出・境界条件・定常解・多次元は扱っていない。PR6第1章（導出）、第3章（例2は定数ドリフトのBrown運動で、ノートの「平均 $at$、分散 $b^2t$ の正規分布」は正しい）、第5章（例1の定常密度）がこれを補完する。気づいた点（報告のみ。修正はしていない）: (i) 記号が本シリーズと入れ替わっている。(ii) 例1は出生死亡過程の拡散近似であり、厳密な定常分布はPoisson分布、拡散近似の定常密度は台が $x>-k/\gamma$ に及ぶ別の分布である（平均と分散は $k/\gamma$ で一致）。この区別がノートには書かれていない。(iii) 「$a\,p$ が確率流」は移流部分のみを指し、全確率流はノートの記号で $a\,p - \frac12\partial_x(b^2 p)$ である。(iv) frontmatterがなく、H1が2つある。
 - **確率微分方程式_勉強ノート.md**: 94バイトで、実質的に空である（サイズのみ確認）。PR4〜PR6と競合する内容はない。
-- **先行執筆中の4ノート**: 確認時点では見出しだけの骨組みであった（「接続」ノートは本文を確認、他の3つは見出しを確認）。節番号による吸収先は第6節の表のとおりだが、本文が書かれた後に節構成が変わっていないか再確認が必要である。
-- **同フォルダの他のノート**（SDEの応用索引、特殊な確率微分方程式の体系1・2、SPDE入門_核心導出）と、`確率論・確率過程論/`、`測度論・ルベーグ積分/` のノートは、担当範囲外のため内容を読んでいない。PR3との接続（第9節の2）は未検証である。
+- **先行執筆の4ノート**: いずれも本文まで書かれている。第6節の表の節番号は、現在の4ノートの見出しと一致する（2026-12-24に照合）。
+- **同フォルダの他のノート**（SDEの応用索引、特殊な確率微分方程式の体系1・2、SPDE入門_核心導出）と、`確率論・確率過程論/`、`測度論・ルベーグ積分/` のノートは、担当範囲外のため内容を読んでいない。PR3との接続は設計書S1と照合した（第9節の2）。
 
 ## 8. 作成順序・優先順位と章別執筆指示
 
-**優先順位の根拠**: 研究直結度（潜在確率過程の推定、FP方程式、細胞運命の地形）を第一、前提関係を第二とする。大学院入試については、生物統計・情報生命系の4専攻でSDEが直接出題される可能性は低く、本3冊の入試への寄与は主にPR1〜PR3を経由する。数理科学研究科（低優先）ではPR4第2〜6章とPR5第1・5章が関係する。したがって本3冊は入試より研究準備として順序を決める。
+**優先順位の根拠**: 研究直結度（潜在確率過程の推定、FP方程式、細胞運命の地形）を第一、前提関係を第二とする。入試での出題の事実は設計書 R6 を正本とし、本3冊の順序には使わない。
 
 | 段階 | 執筆対象 | 目的 |
 |---|---|---|
@@ -512,7 +512,7 @@ $$
 ## 9. 未決事項・ユーザー確認事項
 
 1. **保存形式**: 3冊を `13_確率解析/確率微分方程式・フォッカープランク方程式/` の下に冊ごとのサブフォルダ（例: `PR4_Itô解析とSDE基礎/第01章_….md`）で1章1ファイルとする案でよいか。
-2. **PR3との接続**: 連続局所マルチンゲールの二次変分 $[M]$ と、$C([0,T])$ 上の弱収束・緊密性をPR3（またはPR2）が扱うか。扱わない場合、PR4第2章に約6頁、PR5付録に約6頁を追加する。
+2. **PR3との接続**（解消済み）: 連続局所マルチンゲールの二次変分 $[M]$ はPR3第12章、$C[0,1]$ 上の弱収束・緊密性はPR3第10章、Polish空間でのProkhorovの定理はPR2第7章が扱う。PR5第2章で使う $C([0,\infty);\mathbb{R}^d)$ への拡張（各 $[0,T]$ への制限の緊密性に帰着する）だけを、PR5付録に1〜2頁で補う。
 3. **PR6の分冊**: 約340頁・15章と大きい。IDはPR6のまま「基礎編（第1・3〜7・10・15章、約180頁）」と「発展編」の2部構成にする案を推奨する。別IDへの分冊が必要か。
 4. **★の章の要否**: Malliavin解析（PR5第9章）とWasserstein勾配流・経路積分（PR6第13〜14章）は、研究で使う見込みがなければ後回しにできる。
 5. **数値実験の言語**: Python（NumPy・SciPy）を前提にしたが、RやJuliaを使う希望があるか。
@@ -522,7 +522,7 @@ $$
 
 ## 付録: 検算記録と未検証事項
 
-**検算したもの**（スクリプト2本。作業用フォルダで実行し、リポジトリには置いていない）
+**検算したもの**（スクリプト2本。`検算スクリプト/s2_check_sym.py` と `検算スクリプト/s2_check_num.py`）
 
 - 記号計算（SymPy）: 多次元のItô–Stratonovich変換公式、$L = \frac{d}{dm}\frac{d}{ds}$、基底状態変換によるSchrödinger作用素、Kramers方程式の定常性と一般化詳細釣り合い、位置依存拡散でのBoltzmann定常解（$D'$ の項が必要なこと）、h変換の生成作用素、化学Langevin方程式の定常密度とその平均・分散、Stratonovich型・反Itô型のFP方程式、$1/\vert B\vert$ のドリフトが0であること。すべて一致した。
 - 数値計算（シード 20261223）: Kramersの漸近公式と厳密な二重積分の比（1.107、1.054、1.034。頂上までは0.549、0.527、0.517）、Scharfetter–Gummel流束の離散定常解と非負性・質量保存（中心差分では負の密度が発生）、幾何Brown運動でのEuler–Maruyama法の強次数0.48・弱次数0.98とMilstein法の強次数0.94、Heun法の平均 $1.643 \pm 0.007$、$E[1/\vert B_t\vert]$ と誤差関数の公式の一致、平均二乗安定性の係数。

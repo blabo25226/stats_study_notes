@@ -395,7 +395,9 @@ $$
 
 ### 5.6 $V$ の非滑らかさ
 
-非勾配系では $V$ は一般に大域的には $C^1$ 級でない。$V$ は相空間 $(x,p)$ の不動点 $(x_0,0)$ の不安定多様体（Lagrange 多様体）$\{p=\nabla V(x)\}$ から決まるが、この多様体の配位空間への射影が1対1でなくなると、同じ点 $x$ に到達する極値経路が複数生じ、作用が等しくなる点の集合（switching line）で $\nabla V$ が跳ぶ。折り返しの縁は火線（caustic）で、そこでは WKB の前因子が発散する。Maier–Stein のモデル $b=(x-x^3-\alpha xy^2,\ -(1+x^2)y)$ では、$\alpha$ がある臨界値（文献では $\alpha_c=4$。要確認）を超えると、最適脱出経路が対称軸から分岐して鞍点に斜めに入り、火線が現れる【引用：Maier–Stein 1993, 1996】。
+非勾配系では $V$ は一般に大域的には $C^1$ 級でない。$V$ は相空間 $(x,p)$ の不動点 $(x_0,0)$ の不安定多様体（Lagrange 多様体）$\{p=\nabla V(x)\}$ から決まるが、この多様体の配位空間への射影が1対1でなくなると、同じ点 $x$ に到達する極値経路が複数生じ、作用が等しくなる点の集合（switching line）で $\nabla V$ が跳ぶ。折り返しの縁は火線（caustic）で、そこでは WKB の前因子が発散する。Maier–Stein のモデル $b=(x-x^3-\alpha xy^2,\ -(1+x^2)y)$ では、$\alpha$ が臨界値 $\alpha_c=4$ を超えると、最適脱出経路が対称軸から分岐して鞍点に斜めに入り、火線が現れる【引用：Maier–Stein 1993, 1996】。
+
+臨界値は次のように確かめられる【形式的導出】。対称軸の近くで $V=\frac12(1-x^2)^2+\frac12w(x)y^2+O(y^4)$ とおき、Hamilton–Jacobi 方程式の $y^2$ の係数を比べると、$w$ は $-\frac12(x-x^3)w'=-2\alpha x^2(1-x^2)+(1+x^2)w-\frac12w^2$、$w(-1)=4$ をみたす。$\alpha=4$ では $w=4x^2$ が厳密な解で、鞍点 $x=0$ で $w=0$ になる。数値積分では、$\alpha<4$ なら $w$ は $x\to0$ で $2$ に近づき、$\alpha>4$ なら鞍点に着く前に $w\to-\infty$ と発散して、軸上の経路は作用の極小でなくなる。
 
 実用上の帰結: (i) $V$ を滑らかな関数で近似する数値計算やニューラルネットによる表現は、尾根の近くで誤差が大きい。(ii) 最適経路を1本求めただけでは大域的最小とは限らない。
 
@@ -498,7 +500,7 @@ $$
 
 非勾配系では、指数は準ポテンシャルの差 $V(x_0,z)$ で与えられるが、前因子は Eyring–Kramers 公式の単純な置き換えでは得られない。Bouchet–Reygner（2016）は、$V$ が経路の近傍で滑らかという仮定のもとで、(i) $\lambda^-$ を鞍点での **ドリフト $b$ の線形化** の不安定固有値に、(ii) 行列式を $V$ の Hesse 行列のものに置き換え、(iii) さらに最適脱出経路に沿った $\nabla\cdot\ell$ の時間積分の指数関数（命題 5.4 の輸送方程式の解）を掛けた公式を、漸近接続によって導いた【引用。符号と正確な形は原論文で要確認】。注意点は次のとおり。
 
-- 導出は形式的（漸近接続）で、一般の場合の厳密な証明は確立していない。定常分布が Gibbs 型（$\nabla\cdot\ell=0$ に当たる場合）については厳密な結果がある（Landim–Mariani–Seo 2019、Le Peutrec–Michel 2020。書誌の詳細は要確認）。
+- 導出は形式的（漸近接続）で、一般の場合の厳密な証明は確立していない。定常分布が Gibbs 型（$\nabla\cdot\ell=0$ に当たる場合）については厳密な結果がある（Landim–Mariani–Seo 2019、Le Peutrec–Michel 2020）。
 - 5.6節のとおり $V$ は一般に滑らかでなく、火線があると前因子の $\varepsilon$ 依存性自体が変わりうる（Maier–Stein）。
 - したがって非勾配な GRN モデルでは、指数は理論（準ポテンシャル）で、前因子は数値（7節の稀事象サンプリング）で求めるのが現実的である。
 
@@ -563,7 +565,7 @@ $$
 J_R=\frac\varepsilon2\,p_{ss}\,a\nabla q,\qquad\nu_{AB}=\frac\varepsilon2\int_{(A\cup B)^c}p_{ss}\,\nabla q^{\mathsf T}a\nabla q\,dx
 $$
 
-で与えられ【引用：E–Vanden-Eijnden 2006。規約Aに書き直した】、$\nu_{AB}$ は 6.3節の容量（に規格化定数を掛けたもの）にほかならない。不可逆な場合は、時間反転過程の committor 関数 $q^-$ が別に必要で、$J_R=q\,q^-J_{ss}+\frac\varepsilon2p_{ss}\,a(q^-\nabla q-q\nabla q^-)$ となる。
+で与えられ【引用：E–Vanden-Eijnden 2006。規約Aに書き直した】、$\nu_{AB}$ は 6.3節の容量（に規格化定数を掛けたもの）にほかならない。不可逆な場合は、時間反転過程の committor 関数 $q^-$ が別に必要で、$J_R=q\,q^-J_{ss}+\frac\varepsilon2p_{ss}\,a(q^-\nabla q-q\nabla q^-)$ となる（$q^-(x)$ は、時刻をさかのぼると $B$ より先に $A$ に出会う確率）。これは、反応軌道の密度 $\rho_R=p_{ss}\,q\,q^-$ を、$B$ に先に着くと条件づけた過程のドリフト $b+\varepsilon a\nabla\log q$ で運ぶ確率流 $(b+\varepsilon a\nabla\log q)\rho_R-\frac\varepsilon2\nabla\cdot(a\rho_R)$ を整理したもので、$A\cup B$ の外で発散0になる。
 
 committor 関数は「いまの状態から、$A$ より先に $B$ に到達する確率」で、反応座標として最適であり、等値面 $q=\frac12$ が遷移状態の集合である。細胞運命の文脈では、ある細胞状態が各終端状態に至る確率（fate probability）がまさにこれで、1細胞データから推定した Markov 連鎖の吸収確率として計算される量は committor 関数の離散版である。高次元では $Lq=0$ を格子で解けないので、変分原理（$q$ は境界条件のもとで Dirichlet 形式を最小化する）に基づく関数近似が使われる。
 
@@ -582,7 +584,7 @@ $$
 **分割法（splitting）。** 測度変換を使わず、有望な標本を複製する。
 
 - forward flux sampling（FFS; Allen–Warren–ten Wolde 2005）: 秩序変数の界面 $\lambda_0<\dots<\lambda_n$ を置き、遷移率を $\Phi_{A,0}\prod_iP(\lambda_{i+1}\mid\lambda_i)$ と分解して各因子を推定する。詳細釣り合いも定常分布の知識も不要で、Gillespie 法にそのまま使える。遺伝子スイッチの切り替えを対象として導入された手法である。
-- adaptive multilevel splitting（AMS; Cérou–Guyader 2007）: 界面を事前に決めず、反応座標の最大到達値が最も低い標本を捨て、他の標本をその水準から分岐させて補う。反応座標の選び方によらず不偏な推定量が作れる（離散時間での正しい実装が条件）が、分散は反応座標に依存し、最適な反応座標は committor 関数である【引用：Bréhier ら 2016。書誌の詳細は要確認】。
+- adaptive multilevel splitting（AMS; Cérou–Guyader 2007）: 界面を事前に決めず、反応座標の最大到達値が最も低い標本を捨て、他の標本をその水準から分岐させて補う。反応座標の選び方によらず不偏な推定量が作れる（離散時間での正しい実装が条件）が、分散は反応座標に依存し、最適な反応座標は committor 関数である【引用：Bréhier ら 2016】。
 
 どの方法でも、反応座標（秩序変数）の選択が効率を支配し、悪い選択は「見かけ上収束した誤った値」を与えうる。検証には、$\varepsilon$ が大きめの領域で素朴な模擬と比較し、指数の傾き $\varepsilon\log k$ が gMAM の $\bar V$ と整合するかを確かめる。
 
@@ -657,7 +659,7 @@ $$
 
 | $R_0$ | $S_{\mathrm{exact}}$ | $S_{\mathrm{CLE}}$ | $\Delta S$ | $e^{N\Delta S}$（$N=100$） | $e^{N\Delta S}$（$N=400$） |
 |---|---|---|---|---|---|
-| 1.5 | 0.07213 | 0.07162 | 0.00052 | 1.05 | 1.23 |
+| 1.5 | 0.07213 | 0.07162 | 0.00051 | 1.05 | 1.23 |
 | 2 | 0.19315 | 0.18907 | 0.00408 | 1.50 | 5.11 |
 | 5 | 0.80944 | 0.72111 | 0.08833 | $6.9\times10^3$ | $2.2\times10^{15}$ |
 
@@ -674,7 +676,7 @@ $$
 
 ### 8.5 遺伝子発現への注意
 
-- **バースト的な産生。** バーストが速度 $N\alpha(x)$ で起こり、1回のサイズが分布 $G$（積率母関数 $M_G$）に従うとき $H(x,p)=\alpha(x)(M_G(p)-1)+\gamma x(e^{-p}-1)$。平均 $B$ の幾何分布なら $M_G(p)=1/(1-B(e^p-1))$ で、非自明な根は $e^p=\frac{\gamma x(1+B)}{B(\alpha(x)+\gamma x)}$。$\alpha$ が定数のとき、これは厳密な定常分布（負の二項分布）の対数の微分と一致する（手計算で確認）。高発現側の裾の傾きは $p\to\log\frac{1+B}B$ であるのに対し、CLE では $p_{\mathrm{CLE}}\to2$ となり、$B$ が大きいと CLE は高発現への揺らぎの確率を極端に過小評価する。**誤差の向きは命題 8.3 と逆** であり、ジャンプの大きさが1でない系には命題 8.3 を使えない。
+- **バースト的な産生。** バーストが速度 $N\alpha(x)$ で起こり、1回のサイズが分布 $G$（積率母関数 $M_G$）に従うとき $H(x,p)=\alpha(x)(M_G(p)-1)+\gamma x(e^{-p}-1)$。平均 $B$ の幾何分布なら $M_G(p)=1/(1-B(e^p-1))$ で、非自明な根は $e^p=\frac{\gamma x(1+B)}{B(\alpha(x)+\gamma x)}$。$\alpha$ が定数のとき、これは厳密な定常分布（負の二項分布）の対数の微分と一致する（手計算で確認）。高発現側の裾の傾きは $p\to\log\frac{1+B}B$ であるのに対し、CLE では $p_{\mathrm{CLE}}\to2$ となり、$B$ が大きいと CLE は高発現への揺らぎの確率を極端に過小評価する。$\alpha$ が定数のとき、平均より低発現側では、誤差の向きは命題 8.3 と同じ（CLE は障壁を過小評価する）。**高発現側では、$B\ge1/(e^2-1)\approx0.157$ なら向きが命題 8.3 と逆になる。** $B$ がこれより小さいと、平均の近くでは逆向きだが、十分遠い裾では $\log\frac{1+B}B>2$ なので同じ向きに戻る。このように、ジャンプの大きさが1でない系には命題 8.3 を使えない。
 - **プロモーターの切り替えが遅い場合。** 転写バーストの主因であるプロモーター状態の切り替えは、$N\to\infty$ で速くなるとは限らない。切り替えが分子数の変化と同程度に遅ければ、極限は区分的決定論的 Markov 過程で、小さいパラメータは切り替えの速さの逆数になり、Hamiltonian は行列の主固有値として与えられる【引用：Kifer、Faggionato–Gabrielli–Ribezzi Crivellari、Bressloff–Newby らの研究。書誌は要確認】。どのノイズ源が小さいと見なせるかで、地形の定義そのものが変わる。
 
 ## 9. 生物学的含意：Waddington 地形の定式化
@@ -719,7 +721,7 @@ $$
 
 ## 10. 検証状況
 
-検算スクリプトは3本で、リポジトリ外の一時フォルダ `C:/Users/blani/AppData/Local/Temp/claude/s/242533387547/scratchpad/ldp/` に置いた（`check1_symbolic.py`、`check2_kramers1d.py`、`check3_birthdeath.py`）。一時フォルダは消える可能性があるので、後続モデルは SIM 教材の一部として作り直すこと。
+検算スクリプトは3本で、`00_学習管理/総合強化計画/検算スクリプト/ldp/` に置いた（`check1_symbolic.py`、`check2_kramers1d.py`、`check3_birthdeath.py`）。
 
 ### 10.1 検算した主張
 
@@ -746,13 +748,13 @@ $$
 - 特性境界（吸引域そのもの）からの脱出で指数が保たれるための条件（4.2節）。
 - 「道に沿った $U$ の登りの総量」による一般公式の上界（4.3節、構成の概略のみ）。
 - 時間反転過程のドリフトの小ノイズ極限（5.4節、形式的）。定常分布の近傍確率の漸近の仮定（5.5節）。
-- Maier–Stein モデルの臨界値 $\alpha_c=4$（5.6節）。
+- Maier–Stein モデルで $\alpha>\alpha_c$ のときに現れる火線の構造（5.6節。臨界値 $\alpha_c=4$ は査読と第三者検証で確認済み）。
 - Eyring–Kramers 公式の誤差項の次数、小固有値の定理の一般性の仮定（6.3節、6.4節）。
 - Bouchet–Reygner の公式の正確な形と符号、非可逆系の厳密な結果の適用範囲（6.5節）。
 - 多次元の Eyring–Kramers 公式の数値検証は、有限ノイズの補正が大きく、極限値を確定するには至っていない（6.6節）。
-- 可逆な場合の TPT の反応率の式は文献の式を規約Aに書き直したもので、独立な検算はしていない（7.3節）。AMS の不偏性の条件（7.4節）。
-- ジャンプ過程の LDP の条件、SIS の平均絶滅時間の前因子の公式と文献の照合、区分的決定論的 Markov 過程の大偏差の文献（8節）。バースト産生の Hamiltonian は手計算のみ。
-- 12節で「要確認」とした書誌情報。
+- AMS の不偏性の条件（7.4節）。TPT の反応率の式（7.3節）は、可逆な場合を査読で、不可逆な場合を第三者検証で、数値でも確かめた。
+- ジャンプ過程の LDP の条件、SIS の平均絶滅時間の前因子の公式と文献の照合、区分的決定論的 Markov 過程の大偏差の文献（8節）。バースト産生の Hamiltonian は執筆時には手計算だけで導き、査読で検算した。
+- 8.5節で挙げた区分的決定論的 Markov 過程の文献の書誌。12節で「要確認」としていた書誌は Crossref で確認して補った。
 
 ## 11. 後続モデルへの指示
 
@@ -809,7 +811,7 @@ PR5 の章では、Girsanov の定理の直後に Schilder の下界の証明を
 
 ## 12. 参考文献
 
-書誌に自信がない項目には「要確認」を付けた。
+執筆時に「要確認」とした6件は、Crossref の登録情報と照合して巻・ページを補った。残りの項目は照合していない。
 
 **教科書・モノグラフ**
 
@@ -834,10 +836,10 @@ PR5 の章では、Girsanov の定理の直後に Schilder の下界の証明を
 - B. Helffer, M. Klein, F. Nier, Quantitative analysis of metastability in reversible diffusion processes via a Witten complex approach, *Mat. Contemp.* 26 (2004) 41–85.
 - M. V. Day, On the exponential exit law in the small parameter exit problem, *Stochastics* 8 (1983) 297–323.
 - R. S. Maier, D. L. Stein, Escape problem for irreversible systems, *Phys. Rev. E* 48 (1993) 931–938.
-- R. S. Maier, D. L. Stein, A scaling theory of bifurcations in the symmetric weak-noise escape problem, *J. Stat. Phys.* 83 (1996) 291–357（ページは要確認）.
+- R. S. Maier, D. L. Stein, A scaling theory of bifurcations in the symmetric weak-noise escape problem, *J. Stat. Phys.* 83 (1996) 291–357.
 - F. Bouchet, J. Reygner, Generalisation of the Eyring–Kramers transition rate formula to irreversible diffusion processes, *Ann. Henri Poincaré* 17 (2016) 3499–3532.
-- C. Landim, M. Mariani, I. Seo, Dirichlet's and Thomson's principles for non-selfadjoint elliptic operators with application to non-reversible metastable diffusion processes, *Arch. Ration. Mech. Anal.* 231 (2019)（巻・ページは要確認）.
-- D. Le Peutrec, L. Michel, Sharp spectral asymptotics for nonreversible metastable diffusion processes, *Probab. Math. Phys.* 1 (2020)（要確認）.
+- C. Landim, M. Mariani, I. Seo, Dirichlet's and Thomson's principles for non-selfadjoint elliptic operators with application to non-reversible metastable diffusion processes, *Arch. Ration. Mech. Anal.* 231 (2019) 887–938.
+- D. Le Peutrec, L. Michel, Sharp spectral asymptotics for nonreversible metastable diffusion processes, *Probab. Math. Phys.* 1 (2020) 3–53.
 
 **計算手法**
 
@@ -847,17 +849,17 @@ PR5 の章では、Girsanov の定理の直後に Schilder の下界の証明を
 - W. E, E. Vanden-Eijnden, Transition-path theory and path-finding algorithms for the study of rare events, *Annu. Rev. Phys. Chem.* 61 (2010) 391–420.
 - M. K. Cameron, Finding the quasipotential for nongradient SDEs, *Physica D* 241 (2012) 1532–1550.
 - E. Vanden-Eijnden, J. Weare, Rare event simulation of small noise diffusions, *Comm. Pure Appl. Math.* 65 (2012) 1770–1803.
-- P. Dupuis, H. Wang, Importance sampling, large deviations, and differential games, *Stoch. Stoch. Rep.* 76 (2004)（ページは要確認）.
+- P. Dupuis, H. Wang, Importance sampling, large deviations, and differential games, *Stoch. Stoch. Rep.* 76 (2004) 481–508.
 - R. J. Allen, P. B. Warren, P. R. ten Wolde, Sampling rare switching events in biochemical networks, *Phys. Rev. Lett.* 94 (2005) 018104.
 - F. Cérou, A. Guyader, Adaptive multilevel splitting for rare event analysis, *Stoch. Anal. Appl.* 25 (2007) 417–443.
-- C.-E. Bréhier, M. Gazeau, L. Goudenège, T. Lelièvre, M. Rousset, Unbiasedness of some generalized adaptive multilevel splitting algorithms, *Ann. Appl. Probab.* 26 (2016)（ページは要確認）.
+- C.-E. Bréhier, M. Gazeau, L. Goudenège, T. Lelièvre, M. Rousset, Unbiasedness of some generalized adaptive multilevel splitting algorithms, *Ann. Appl. Probab.* 26 (2016) 3559–3601.
 
 **ジャンプ過程・集団の確率モデル**
 
 - C. R. Doering, K. V. Sargsyan, L. M. Sander, Extinction times for birth-death processes: Exact results, continuum asymptotics, and the failure of the Fokker–Planck approximation, *Multiscale Model. Simul.* 3 (2005) 283–299.
 - P. Hänggi, H. Grabert, P. Talkner, H. Thomas, Bistable systems: Master equation versus Fokker–Planck modeling, *Phys. Rev. A* 29 (1984) 371–378.
 - M. Assaf, B. Meerson, WKB theory of large deviations in stochastic populations, *J. Phys. A* 50 (2017) 263001.
-- A. Agazzi, A. Dembo, J.-P. Eckmann, Large deviations theory for Markov jump models of chemical reaction networks, *Ann. Appl. Probab.* 28 (2018)（ページは要確認）.
+- A. Agazzi, A. Dembo, J.-P. Eckmann, Large deviations theory for Markov jump models of chemical reaction networks, *Ann. Appl. Probab.* 28 (2018) 1821–1855.
 
 **地形・細胞運命**
 

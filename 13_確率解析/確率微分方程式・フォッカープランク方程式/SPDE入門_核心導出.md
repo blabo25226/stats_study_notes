@@ -199,7 +199,7 @@ $$
 
 ### 3.2 変分アプローチ（Pardoux、Krylov–Rozovskii）
 
-Gelfandの三つ組 $V\subset H\cong H^*\subset V^*$（$V$ は回帰的Banach空間で $H$ に稠密かつ連続に埋め込まれる）の上で、$A:V\to V^*$、$B:V\to L_2(U,H)$ に対し $dX = A(X)\,dt+B(X)\,dW$ を $V^*$ における積分等式として解く。【引用】$\alpha>1$ に対し、(H1) 半連続性（$\lambda\mapsto\langle A(u+\lambda v),w\rangle$ が連続）、(H2) 弱単調性 $2\langle A(u)-A(v),u-v\rangle+\Vert B(u)-B(v)\Vert_{L_2(U,H)}^2\le c\Vert u-v\Vert_H^2$、(H3) 強圧性 $2\langle A(v),v\rangle+\Vert B(v)\Vert_{L_2(U,H)}^2+c_2\Vert v\Vert_V^\alpha\le c_1\Vert v\Vert_H^2+f$、(H4) 増大度 $\Vert A(v)\Vert_{V^*}\le g+c_3\Vert v\Vert_V^{\alpha-1}$ のもとで、$X_0\in L^2(\Omega,\mathcal F_0;H)$ に対し解 $X\in L^\alpha(\Omega\times[0,T];V)\cap L^2(\Omega;C([0,T];H))$ が一意に存在する（Krylov–Rozovskii。定数・可積分性の細部はLiu–Röcknerで確認すること）。鍵は $\Vert X\Vert_H^2$ に対するItôの公式
+Gelfandの三つ組 $V\subset H\cong H^*\subset V^*$（$V$ は回帰的Banach空間で $H$ に稠密かつ連続に埋め込まれる）の上で、$A:V\to V^*$、$B:V\to L_2(U,H)$ に対し $dX = A(X)\,dt+B(X)\,dW$ を $V^*$ における積分等式として解く。【引用】$\alpha>1$ に対し、(H1) 半連続性（$\lambda\mapsto\langle A(u+\lambda v),w\rangle$ が連続）、(H2) 弱単調性 $2\langle A(u)-A(v),u-v\rangle+\Vert B(u)-B(v)\Vert_{L_2(U,H)}^2\le c\Vert u-v\Vert_H^2$、(H3) 強圧性 $2\langle A(v),v\rangle+\Vert B(v)\Vert_{L_2(U,H)}^2+c_2\Vert v\Vert_V^\alpha\le c_1\Vert v\Vert_H^2+f$、(H4) 増大度 $\Vert A(v)\Vert_{V^*}\le g+c_3\Vert v\Vert_V^{\alpha-1}$（$c_2>0$。$f\ge0$ は適合過程で $f\in L^1(\Omega\times[0,T])$、$g\in L^{\alpha/(\alpha-1)}(\Omega\times[0,T])$）のもとで、$X_0\in L^2(\Omega,\mathcal F_0;H)$ に対し解 $X\in L^\alpha(\Omega\times[0,T];V)\cap L^2(\Omega;C([0,T];H))$ が一意に存在する（Krylov–Rozovskii。仮定はLiu–Röckner 2010（arXiv:1005.0632）の付録に再録された形と照合した）。鍵は $\Vert X\Vert_H^2$ に対するItôの公式
 
 $$
 d\Vert X\Vert_H^2 = \big(2\langle A(X),X\rangle+\Vert B(X)\Vert_{L_2(U,H)}^2\big)\,dt+2\langle X,B(X)\,dW\rangle
@@ -489,7 +489,7 @@ $$
 
 ### 6.4 $d\ge2$ の時空ホワイトノイズ：繰り込みが必要になる
 
-$d\ge2$ では $W_A$ が関数でない（定理4.2）ので、$u=W_A+v$ と分解したとき $u^3$ が定義できない。ノイズを波数 $N$ で切断して $u_N$ を作ると、$C_N := E[W_{A,N}(t,x)^2]\to\infty$ であり、2次元トーラス・定常・本ノートの規約では主要項が
+$d\ge2$ では $W_A$ が関数でない（定理4.2）ので、$u=W_A+v$ と分解したとき $u^3$ が定義できない。ノイズを波数 $N$ で切断して $u_N$ を作ると、$C_N := E[W_{A,N}(t,x)^2]\to\infty$ であり、2次元トーラス（一辺 $2\pi$）・定常（零モードを除くか、質量項を加える）・本ノートの規約では主要項が
 
 $$
 C_N\sim\frac1{4\pi}\log N
@@ -524,7 +524,7 @@ $$
 ### 7.2 確率Navier–Stokes方程式
 
 - **確立：2次元。** 加法的ノイズのもとで解析的弱解が時間大域的に一意に存在する。不変測度の一意性（エルゴード性）は、非退化ノイズに対してFlandoli–Maslowski、少数のモードしか駆動しない退化ノイズに対してHairer–Mattingly（漸近的強Feller性）が示した。
-- **部分的：3次元。** マルチンゲール解（確率論的にも解析的にも弱）の存在は知られている（Flandoli–Gątarek）。道ごとの一意性は決定論的な場合と同じく**未解決**。Markov選択の構成、凸積分による「法則の非一意性」の結果（Hofmanová–Zhu–Zhu。要確認：掲載誌・年）がある。ノイズが一意性を回復するかどうかも未解決。
+- **部分的：3次元。** マルチンゲール解（確率論的にも解析的にも弱）の存在は知られている（Flandoli–Gątarek）。道ごとの一意性は決定論的な場合と同じく**未解決**。Markov選択の構成、凸積分による「法則の非一意性」の結果（Hofmanová–Zhu–Zhu）がある。ノイズが一意性を回復するかどうかも未解決。
 
 ### 7.3 KPZ方程式
 
@@ -578,7 +578,7 @@ $$
 
 **数学的な位置づけ（誤解しやすい）。**
 
-- 【引用】相互作用のない場合、Dean–Kawasaki方程式のマルチンゲール解は、係数が粒子数 $N\in\mathbb{N}$ と整合するときに限って存在し、そのとき解は独立な $N$ 個のBrown粒子の経験測度に限られる（Konarovskyi–Lehmann–von Renesse）。つまりこの方程式は粒子系の書き直しであり、§6の意味で解ける連続体のSPDEではない（解はデルタ関数の和で、$\sqrt\rho$ は意味をもたない）。
+- 【引用】相互作用のない場合、Dean–Kawasaki方程式のマルチンゲール解は、係数が粒子数 $N\in\mathbb{N}$ と整合し、かつ初期測度が $\frac1N\sum_{i=1}^N\delta_{x_i}$ の形のときに限って存在し、そのとき解は独立な $N$ 個のBrown粒子の経験測度に限られる（Konarovskyi–Lehmann–von Renesse）。つまりこの方程式は粒子系の書き直しであり、§6の意味で解ける連続体のSPDEではない（解はデルタ関数の和で、$\sqrt\rho$ は意味をもたない）。
 - 厳密に意味をもつのは、(i) $N\to\infty$ の極限であるMcKean–Vlasov方程式、(ii) その周りの揺らぎ $\sqrt N(\mu^N-\mu)$ が従う**線形**SPDE（中心極限定理。Dean–Kawasaki方程式を $\mu$ の周りで線形化し、ノイズを $\nabla\cdot(\sigma\sqrt{\mu_t}\,\boldsymbol\xi)$ としたもの）【引用】、(iii) ノイズを切断・正則化したモデル（要確認：文献）である。
 - (ii) は、MB2の線形ノイズ近似（van KampenのΩ展開）の空間版にあたる。
 
@@ -669,7 +669,7 @@ $d=1$、時空ホワイトノイズ、$L^2(\Omega;H)$ での強誤差につい�
 - **空間（スペクトルGalerkin、$N$ モード）【証明】。** 線形方程式の定常解では $E\Vert X-P_NX\Vert^2 = \sum_{k>N}\frac1{2k^2}\approx\frac1{2N}$。強誤差は $N^{-1/2}$、格子幅 $\Delta x\sim1/N$ でいえば**次数 $1/2$**。
 - **時間（線形陰的Euler）。** 同じBrown運動で駆動した厳密解との2乗平均誤差は、モードごとの同時共分散の厳密式を足し上げると $\approx0.305\sqrt{\Delta t}$（§12で数値評価。両対数の傾きは $0.500$）。強誤差は**次数 $1/4$**。
 - 【引用】半線形方程式でも同じ次数（空間 $1/2$、時間 $1/4$。いずれも僅かに小さい任意の指数）が成り立ち、Brown増分だけを使うスキームでは改善できない（Gyöngy、Davie–Gaines）。これらは系4.5のHölder指数そのものである。弱誤差の次数は強誤差の約2倍（時間 $1/2$）である（Debussche–Printems）。
-- **計算量。** 誤差 $\approx N^{-1/2}+M^{-1/4}$（$M$ は時間ステップ数）、計算量 $NM$ とすると、最適な釣り合い $M=N^2$ のもとで誤差は計算量の $-1/6$ 乗。確率畳み込みを厳密にサンプルする指数Eulerは加法的ノイズの場合にこの壁を越える【引用】（Jentzen–Kloeden。全体の次数 $1/3$ という主張の細部は要確認）。
+- **計算量。** 誤差 $\approx N^{-1/2}+M^{-1/4}$（$M$ は時間ステップ数）、計算量 $NM$ とすると、最適な釣り合い $M=N^2$ のもとで誤差は計算量の $-1/6$ 乗。確率畳み込みを厳密にサンプルする指数Eulerは加法的ノイズの場合にこの壁を越える【引用】（Jentzen–Kloeden）。時間誤差が対数因子を除いて $M^{-1}$ なら、誤差 $\approx N^{-1/2}+M^{-1}$、計算量 $NM$ で、$M=N^{1/2}$ ととると誤差は計算量の $-1/3$ 乗になる【手計算。時間誤差 $M^{-1}$ の仮定は原典で要確認】。
 
 ### 9.4 スペクトルGalerkin＋指数Euler
 
@@ -803,9 +803,11 @@ $$
 | SPDE、$\Delta t=0.01$ | $0.4181$ | $0.8787$ |
 | SPDE、$\Delta t=0.005$ | $0.4136$ | $0.8728$ |
 
-係数2の主張と整合し、係数1とは明確に区別できる。2つの $\Delta t$ の差（約 $0.005$）は統計誤差の範囲と判断したが、ブロック標準誤差（$0.001$〜$0.002$）は時間相関のため過小評価の可能性がある。
+係数2の主張と整合し、係数1とは明確に区別できる。2つの $\Delta t$ の差（約 $0.005$）は統計誤差の範囲である。表の値に付けたブロック標準誤差（$0.001$〜$0.002$）は、時間相関のため過小評価だった。独立な標本路の間のばらつきから求めた標準誤差は1回あたり $0.0025$ で、乱数の種を変えた6回（$\Delta t=0.005$）の平均は $E\,u(\pi/2)^2=0.4176\pm0.0010$、$E\Vert u\Vert^2=0.8770\pm0.0016$ となり、係数2の値と標準誤差の1.6倍以内で合う。
 
 ### 12.3 未検証・要確認
+
+査読と第三者検証（`00_学習管理/総合強化計画/レビュー/査読_E3_カタログとSPDE.md`）で、項目3、項目6、項目7の式の形、項目8（線形Gaussの場合）には計算の裏づけが取れた。項目1のうち、変分法の条件とKonarovskyi–Lehmann–von Renesseの定理は、公開版の論文と照合した。
 
 1. 【引用】としたすべての定理（内容は標準的だが、定理番号・仮定の細部は原典で確認していない）。とくに：変分法の条件 (H1)〜(H4) の定数と可積分性、非等方型Kolmogorov定理の指数条件の書き方、Dalangの条件が「必要十分」である正確な設定、Konarovskyi–Lehmann–von Renesseの結果の正確な仮定。
 2. 系4.5の道ごとのHölder連続性と指数の最良性は、2次モーメントの振る舞いしか数値確認していない。
@@ -891,7 +893,7 @@ $$
 **原論文**
 
 - E. Pardoux, "Équations aux dérivées partielles stochastiques non linéaires monotones", 学位論文, Université Paris XI, 1975。
-- N. V. Krylov, B. L. Rozovskii, "Stochastic evolution equations", 1979（英訳 J. Soviet Math., 1981。要確認：英訳の年）。
+- N. V. Krylov, B. L. Rozovskii, "Stochastic evolution equations", 1979（英訳 J. Soviet Math., 16, 1981, 1233–1277）。
 - R. C. Dalang, "Extending the martingale measure stochastic integral with applications to spatially homogeneous s.p.d.e.'s", Electron. J. Probab. 4, 1999。
 - R. C. Dalang, L. Quer-Sardanyons, "Stochastic integrals for spde's: a comparison", Expo. Math. 29, 2011。
 - J. Swanson, "Variations of the solution to a stochastic heat equation", Ann. Probab. 35, 2007。
@@ -902,11 +904,11 @@ $$
 - M. Hairer, É. Pardoux, "A Wong–Zakai theorem for stochastic PDEs", J. Math. Soc. Japan 67, 2015。
 - W. G. Faris, G. Jona-Lasinio, "Large fluctuations for a nonlinear heat equation with noise", J. Phys. A 15, 1982。
 - M. Ondreját, "Uniqueness for stochastic evolution equations in Banach spaces", Dissertationes Math. 426, 2004。
-- M. Röckner, B. Schmuland, X. Zhang, "Yamada–Watanabe theorem for stochastic evolution equations in infinite dimensions", Condensed Matter Physics 11, 2008（要確認：巻号）。
+- M. Röckner, B. Schmuland, X. Zhang, "Yamada–Watanabe theorem for stochastic evolution equations in infinite dimensions", Condensed Matter Physics 11, 2008, 247–259。
 - F. Flandoli, D. Gątarek, "Martingale and stationary solutions for stochastic Navier–Stokes equations", Probab. Theory Related Fields 102, 1995。
 - F. Flandoli, B. Maslowski, "Ergodicity of the 2-D Navier–Stokes equation under random perturbations", Comm. Math. Phys. 172, 1995。
 - M. Hairer, J. C. Mattingly, "Ergodicity of the 2D Navier–Stokes equations with degenerate stochastic forcing", Ann. of Math. 164, 2006。
-- M. Hofmanová, R. Zhu, X. Zhu, "Non-uniqueness in law of stochastic 3D Navier–Stokes equations"（要確認：掲載誌・年）。
+- M. Hofmanová, R. Zhu, X. Zhu, "Nonuniqueness in law of stochastic 3D Navier–Stokes equations", J. Eur. Math. Soc. 26, 2024, 163–260。
 - L. Bertini, G. Giacomin, "Stochastic Burgers and KPZ equations from particle systems", Comm. Math. Phys. 183, 1997。
 - C. Mueller, "On the support of solutions to the heat equation with noise", Stochastics Stochastics Rep. 37, 1991。
 - M. Hairer, "Solving the KPZ equation", Ann. of Math. 178, 2013。
@@ -928,4 +930,4 @@ $$
 - M. Bibinger, M. Trabs, "Volatility estimation for stochastic PDEs using high-frequency observations", Stochastic Process. Appl. 130, 2020。
 - R. Altmeyer, M. Reiß, "Nonparametric estimation for linear SPDEs from local measurements", Ann. Appl. Probab. 31, 2021。
 - L. Mytnik, E. Perkins, "Pathwise uniqueness for stochastic heat equations with Hölder continuous coefficients: the white noise case", Probab. Theory Related Fields 149, 2011。
-- T. Shiga, "Stepping stone models in population genetics and population dynamics", 1988（要確認：収録書名と出版社）。
+- T. Shiga, "Stepping stone models in population genetics and population dynamics", in: Stochastic Processes in Physics and Engineering (Bielefeld, 1986), Math. Appl. 42, Reidel, 1988, 345–355。
