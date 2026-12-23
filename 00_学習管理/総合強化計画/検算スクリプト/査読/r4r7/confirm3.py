@@ -19,7 +19,7 @@ print('lasso',b,[obj(np.array([t*s,(1-t)*s,b[2]]),.1) for t in (0,.3,1)])
 K=10;m=5;D=rng.standard_normal((400000,2,m));a=D.mean(2);ss=((D-a[:,:,None])**2).sum(2);w=np.abs(a[:,0]-a[:,1])/np.sqrt(ss.sum(1)/m**2);print('S11 K=10',(w>1.959964).mean())
 # table integrity + anchors
 base=str(__import__('pathlib').Path(__file__).resolve().parents[3]/'設計書')+'/'
-for f in ('設計書_R4_機械学習・LLM・Decision Model.md','設計書_R7_数値シミュレーション教材.md'):
+for f in ('設計書_R4_機械学習・LLM.md','設計書_R7_数値シミュレーション教材.md'):
     L=open(base+f,encoding='utf-8').read().split('\n');prev=None
     for i,l in enumerate(L,1):
         if l.startswith('|'):

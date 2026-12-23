@@ -66,7 +66,7 @@ updated: 2026-12-24
 | `.agents/tools/check_terminology.py` とテスト | 辞書のスキーマ検証 | 26テスト | 完成 |
 | `.agents/tools/check_text_terminology.py` とテスト | 本文の用語検査 | 76テスト | 完成（仕様との違いは §10.2） |
 
-用語は合計368件で、内訳は確定117、暫定213、候補28、英語のまま10である。多義語では1つの英語に2〜4項目が必要になるため、件数は語の種類より多い。
+用語は合計367件で、内訳は確定117、暫定213、候補28、英語のまま9である。多義語では1つの英語に2〜4項目が必要になるため、件数は語の種類より多い。
 
 ### 2.2 種データに選んだ語
 
@@ -166,7 +166,7 @@ updated: 2026-12-24
 
 ### 4.4 訳さない語
 
-次の条件のどれかを満たせば英語のまま書く。(i) 日本語の定訳が見当たらない、(ii) 直訳すると別の概念に読める、(iii) 英語のほうが検索に役立つ。いまは regularity structures、estimand、Joint Model、simulation-based inference、Decision Model、classification-calibrated、proper scoring rule、perplexity、hypocoercivity、sewing lemma の10語がこれに当たる。mild solution は、共通記法に従って英語と日本語を組み合わせた「mild解」とした。
+次の条件のどれかを満たせば英語のまま書く。(i) 日本語の定訳が見当たらない、(ii) 直訳すると別の概念に読める、(iii) 英語のほうが検索に役立つ。いまは regularity structures、estimand、Joint Model、simulation-based inference、classification-calibrated、proper scoring rule、perplexity、hypocoercivity、sewing lemma の9語がこれに当たる。mild solution は、共通記法に従って英語と日本語を組み合わせた「mild解」とした。
 
 `status: 英語` の項目では `ja` に日本語を書けない（検査で弾く）。日本語の説明は `note` に書く。
 
@@ -338,7 +338,7 @@ $$
 
 **小さいノイズの規約。** $dX=b\,dt+\sqrt\varepsilon\,\sigma\,dW$ を既定とする。勾配系 $b=-\nabla U$、$\sigma=I$ の定常密度は $p_{\mathrm{ss}}\propto e^{-2U/\varepsilon}$ なので、$p_{\mathrm{ss}}\asymp e^{-V/\varepsilon}$ となる準ポテンシャルは吸引域の内部で $V=2(U-U_{\min})$ である。物理の $\sqrt{2D}\,dW$ では $p_{\mathrm{ss}}\propto e^{-U/D}$ となり、係数2が見えなくなる。両者は $\varepsilon=2D$ で対応する。$\varepsilon\sigma\,dW$ や $\sqrt{2\varepsilon}\,dW$ の形で書かれた文献の式は、速さと指数の両方を換算してから引く（D18）。
 
-**定常密度から作る「地形」は、2つの記号で書き分ける**（D25）。$\Phi=-\log p_{\mathrm{ss}}$ と $\phi_\varepsilon=-\varepsilon\log p_{\mathrm{ss}}$ は別の量で、同じ密度に対して $\phi_\varepsilon=\varepsilon\Phi$ である。$\varepsilon\to0$ で準ポテンシャル $V$ と比べるのは $\phi_\varepsilon$ の方で、$\Phi$ は $1/\varepsilon$ の速さで大きくなる。どちらにも $U$ や $V$ の文字を使わない。先行ノートの $U=-\log p_{\mathrm{ss}}$ は $\Phi$ に当たる。$\Phi$ は標準正規分布の分布関数の記号でもあるので、同じ章に両方が出るときは初出で断る。
+**定常密度から作る「地形」は、2つの記号で書き分ける**（D25）。$\Phi=-\log p_{\mathrm{ss}}$ と $\phi_\varepsilon=-\varepsilon\log p_{\mathrm{ss}}$ は別の量で、同じ密度に対して $\phi_\varepsilon=\varepsilon\Phi$ である。$\varepsilon\to0$ で準ポテンシャル $V$ と比べるのは $\phi_\varepsilon$ の方で、$\Phi$ は $1/\varepsilon$ の速さで大きくなる。どちらにも $U$ や $V$ の文字を使わない。先行ノートもこの記号に直してある（[[反映記録_ノートの残りの誤り]]）。$\Phi$ は標準正規分布の分布関数の記号でもあるので、同じ章に両方が出るときは初出で断る。
 
 **carré du champ には $\frac12$ を付ける。** $\Gamma(f,f)=\frac12\{L(f^2)-2f\,Lf\}$ とし、拡散過程では $\Gamma(f,f)=\frac12\nabla f\cdot a\nabla f$ となる（D20）。$\frac12$ を付けない定義で書かれた関数不等式を写すと、定数が2倍ずれる。
 

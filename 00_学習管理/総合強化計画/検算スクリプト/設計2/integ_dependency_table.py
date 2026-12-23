@@ -625,9 +625,7 @@ ML2-6|ML3-3|必須|注意機構
 PR6-13|ML2-8|引用|Wasserstein距離
 PR6-6|ML2-11|必須|時間反転
 PR4-9|ML2-11|必須|Euler–Maruyama法
-ST1-6|ML4-2|必須|決定理論
-ML1-7|ML4-6|必須|較正
-ML2-13|ML4-6|必須|conformal予測
+ML1-3|ST1-16|引用|LassoのKKT条件(選択を条件とする推論の適用だけ)
 M7-28|ML1-9|引用|再生核Hilbert空間(有限次元のカーネル行列で先に書ける)
 '''
 

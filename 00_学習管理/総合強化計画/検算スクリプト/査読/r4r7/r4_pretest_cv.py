@@ -1,4 +1,4 @@
-# R4 ML4-8 pretest level; R4 ML1-6 / R7 L06 : selection outside / inside CV on pure noise
+# ST1-16 pretest level; R4 ML1-6 / R7 L06 : selection outside / inside CV on pure noise
 import numpy as np
 from scipy import stats
 from math import sqrt
