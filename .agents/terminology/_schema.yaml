@@ -1,0 +1,101 @@
+# 用語・記号辞書のスキーマ。
+# 検査は .agents/tools/check_terminology.py がこのファイルを読んで行う。
+# 設計理由は 00_学習管理/総合強化計画/設計書/設計書_R8_用語・記号の統一（YAML辞書）.md §3。
+#
+# type: str / list（要素は空でない文字列） / record_list（要素はrecordsの型） / bool
+# LaTeXを含む値は、引用符なしか単引用符で書く。二重引用符はバックスラッシュを解釈するので使わない。
+
+schema_version: 1
+
+# ファイルの種類ごとに、トップレベルのキーと、各節に入るレコードの型を決める。
+kinds:
+  terms:
+    meta: [schema_version, kind, domain]
+    sections: {entries: term}
+  abbreviations:
+    meta: [schema_version, kind, domain]
+    sections: {entries: abbreviation}
+  notation:
+    meta: [schema_version, kind, domain]
+    sections: {conventions: convention, symbols: symbol, distributions: distribution}
+
+# domain とIDの接頭辞の対応。1ファイル1 domain。
+id_prefix:
+  mathematics: math
+  probability: prob
+  statistics: stat
+  medical-statistics: med
+  machine-learning: ml
+  physics: phys
+  mathematical-biology: bio
+  abbreviations: abbr
+  notation: nota
+
+id_pattern: '^[a-z]+(\.[a-z0-9]+(-[a-z0-9]+)*)+$'
+
+enums:
+  # 確定: そのまま使う。暫定: 使ってよいが根拠の確認が残る。
+  # 候補: 訳が割れている。初出で英語を必ず併記し、ユーザーの判断を待つ。
+  # 英語: 訳さずに英語で書く。
+  status: [確定, 暫定, 候補, 英語]
+  basis: [共通記法, 既存教材, 教科書, 先行ノート, 一般的慣用, 要確認]
+  # 常に: どの文脈でも使わない。文脈: この項目の意味で使うときだけ誤り。
+  forbid_level: [常に, 文脈]
+  forbid_why: [誤訳, 混同, 表記統一]
+
+# status が「確定」の項目は、basis に次のどれかを含む。
+strong_basis: [共通記法, 既存教材, 教科書]
+
+records:
+  term:
+    id: {type: str, required: true}
+    en: {type: str, required: true}
+    ja: {type: str, required: true}
+    context: {type: str, required: true}
+    status: {type: str, required: true, enum: status}
+    basis: {type: list, required: true, enum: basis}
+    reading: {type: str}
+    abbr: {type: str}
+    cue: {type: list}
+    allow: {type: list}
+    forbid: {type: record_list, record: forbid}
+    see: {type: list}
+    note: {type: str}
+    reference: {type: str}
+  forbid:
+    form: {type: str, required: true}
+    level: {type: str, required: true, enum: forbid_level}
+    why: {type: str, required: true, enum: forbid_why}
+  abbreviation:
+    id: {type: str, required: true}
+    abbr: {type: str, required: true}
+    en: {type: str, required: true}
+    ja: {type: str, required: true}
+    context: {type: str, required: true}
+    term: {type: str}
+    note: {type: str}
+  convention:
+    id: {type: str, required: true}
+    topic: {type: str, required: true}
+    rule: {type: str, required: true}
+    reason: {type: str, required: true}
+    exception: {type: str}
+  symbol:
+    id: {type: str, required: true}
+    symbol: {type: str, required: true}
+    meanings: {type: record_list, required: true, record: meaning}
+    resolution: {type: str}
+  meaning:
+    use: {type: str, required: true}
+    where: {type: str, required: true}
+    write: {type: str, required: true}
+    default: {type: bool}
+  distribution:
+    id: {type: str, required: true}
+    name: {type: str, required: true}
+    notation: {type: str, required: true}
+    parameters: {type: str, required: true}
+    density: {type: str, required: true}
+    mean: {type: str, required: true}
+    variance: {type: str, required: true}
+    caution: {type: str}

@@ -29,6 +29,7 @@ Codex・Claude・Geminiなど、このリポジトリで作業するAIは共通�
 
 - `.agents/rules/core.md`
 - `.agents/rules/math.md`
+- `.agents/rules/terminology.md`（用語・記号の辞書 `.agents/terminology/` の使い方）
 - `.agents/rules/markdown-obsidian.md`
 - `.agents/rules/frontmatter.md`
 - `.agents/rules/problem-note.md`

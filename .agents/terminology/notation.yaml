@@ -1,0 +1,434 @@
+schema_version: 1
+kind: notation
+domain: notation
+
+# 1. 規約: 教材全体で守る書き方
+conventions:
+  - id: nota.conv.sde
+    topic: SDEの既定形
+    rule: $dX_t=b(X_t)\,dt+\sigma(X_t)\,dW_t$（Itô型）。$W$ は標準Brown運動、拡散行列は $a=\sigma\sigma^\top$。
+    reason: 確率論の標準的な記法に合わせ、PR・PH・MB・SVの式を書き換えなしで比べられるようにする。
+    exception: Stratonovich型は $\circ\,dW_t$ と書き、その場で型を宣言する。
+  - id: nota.conv.ito-stratonovich
+    topic: Itô型とStratonovich型の変換
+    rule: $dX=\underline b\,dt+\sigma\circ dW$ と同値なItô型のドリフトは $b_i=\underline b_i+\tfrac12\sum_{j,k}\sigma_{jk}\,\partial_j\sigma_{ik}$。1次元では $b=\underline b+\tfrac12\sigma\sigma'$。
+    reason: 添字の順序の誤りが多い。$\sigma$ が $C^1$ 級などの滑らかさを仮定する。
+  - id: nota.conv.generator
+    topic: 生成作用素と後退方程式
+    rule: $L f=b\cdot\nabla f+\tfrac12\sum_{i,j}a_{ij}\,\partial_i\partial_jf$、後退方程式は $\partial_tu=Lu$（$u(x,t)=E_x[f(X_t)]$）。
+    reason: 係数 $\tfrac12$ は $a=\sigma\sigma^\top$ と組になる。$D$ を使う式と混ぜると2倍ずれる。
+    exception: Lagrangianと同じ章に出るときは $\mathcal L$ と書く。
+  - id: nota.conv.fokker-planck
+    topic: Fokker–Planck方程式と確率流
+    rule: $\partial_tp=L^*p=-\nabla\cdot(bp)+\tfrac12\sum_{i,j}\partial_i\partial_j(a_{ij}p)$、$J=bp-\tfrac12\nabla\cdot(ap)$、$\partial_tp+\nabla\cdot J=0$。
+    reason: $a$ は微分の内側に置く。外に出すと位置依存拡散で別の方程式になる。$(\nabla\cdot(ap))_i=\sum_j\partial_j(a_{ij}p)$。
+  - id: nota.conv.diffusion-constant
+    topic: 物理の拡散係数
+    rule: $D=a/2$。等方で $\sigma$ が定数なら $\sigma=\sqrt{2D}$。1次元のBrown運動の平均二乗変位は $2Dt$。
+    reason: $\sigma$、$\sigma^2$、$D$ のどれも拡散係数と呼ばれ、係数2の誤りの主因になる。
+  - id: nota.conv.legacy-fp-note
+    topic: 既存ノート フォッカープランク方程式調査_1021 との対応
+    rule: 旧 $a(x,t)$ ＝ 新 $b(x,t)$、旧 $b^2(x,t)$ ＝ 新 $a(x,t)=\sigma^2$。
+    reason: 同じ文字の役割が入れ替わる。リンクする教材ではこの対応を必ず書く。
+  - id: nota.conv.overdamped-langevin
+    topic: 過減衰Langevin方程式
+    rule: $\gamma\,dX=-\nabla U\,dt+\sqrt{2\gamma k_BT}\,dW$、$D=k_BT/\gamma$、$\beta=1/(k_BT)$。
+    reason: 摩擦係数 $\gamma$ と移動度 $1/\gamma$ の混在を防ぐ。この形は $\gamma$ と $T$ が定数のとき。
+    exception: $\gamma$ が位置に依存するときは雑音の解釈に応じた補正ドリフトが要る（PH7 が正本）。
+  - id: nota.conv.underdamped-langevin
+    topic: 低減衰Langevin方程式
+    rule: $dX=V\,dt$、$m\,dV=-\gamma V\,dt-\nabla U\,dt+\sqrt{2\gamma k_BT}\,dW$。
+    reason: 摩擦を $m\gamma V$ と書く文献では $\gamma$ の単位が 1/s になり、雑音の係数も変わる。
+  - id: nota.conv.white-noise
+    topic: 白色ノイズ
+    rule: 物理の章では $\langle\xi_i(t)\xi_j(s)\rangle=\delta_{ij}\delta(t-s)$ と正規化し、強度は係数に出す。形式的に $\xi=dW/dt$。
+    reason: $\langle\eta\eta\rangle=2D\delta$ とする文献と係数が食い違う。
+  - id: nota.conv.ou
+    topic: Ornstein–Uhlenbeck過程
+    rule: $dX=-\theta(X-m)\,dt+\sigma\,dW$（$\theta>0$）。定常分布は $N(m,\sigma^2/(2\theta))$、自己共分散は $\frac{\sigma^2}{2\theta}e^{-\theta|t-s|}$。
+    reason: 平均の $m$ を $\mu$ と書くと測度と、$\theta$ を未知母数の総称に使うと母数と衝突する。
+    exception: PR9 で母数の総称を使うときは $\vartheta$ を総称にする。
+  - id: nota.conv.small-noise
+    topic: 小さいノイズと準ポテンシャル
+    rule: $dX=b\,dt+\sqrt\varepsilon\,\sigma\,dW$ とし、$p_{\mathrm{ss}}\asymp e^{-V/\varepsilon}$ となるように $V$ を定める。勾配系 $b=-\nabla U$、$\sigma=I$ では吸引域内で $V=2(U-U_{\min})$。
+    reason: $\sqrt{2D}\,dW$ の規約では指数が $U/D$ になり、係数2が消える。両者を並べるときは $\varepsilon=2D$。
+  - id: nota.conv.probability-operators
+    topic: 確率・期待値・分散
+    rule: $P(A)$、$E[X]$、$\mathrm{Var}(X)$、$\mathrm{Cov}(X,Y)$。出発点は $P_x$、$E_x$、測度の取り替えは $E^Q$。
+    reason: 既存教材の多数派で、`.agents/rules/math.md` §5 とも一致する。
+    exception: 10_医療統計学 の既存TeXはマクロ表記のまま残す。物理の章の平均は $\langle\cdot\rangle$ を使ってよいが、二次変分と同じ節では $E[\cdot]$ に替える。
+  - id: nota.conv.quadratic-variation
+    topic: 二次変分
+    rule: 二次変分は $[M]$、可予測二次変分は $\langle M\rangle$、共変分は $[M,N]$、$\langle M,N\rangle$。
+    reason: 連続な場合は一致するが、計数過程では異なる。連続な場合だけを扱う冊でも書き分ける。
+  - id: nota.conv.filtration
+    topic: フィルトレーション
+    rule: $(\mathcal F_t)_{t\ge0}$。生成されるものは $\mathcal F^X_t=\sigma(X_s\mid s\le t)$。
+    reason: 分布関数 $F$、自由エネルギー $F$ と書体で区別する。
+  - id: nota.conv.transpose
+    topic: 転置
+    rule: $A^\top$。複素の随伴は $A^*$、量子力学では $A^\dagger$。
+    reason: 斜体の $T$ は時刻・温度・生存時間に使うので、$A^T$ は冪と誤読される。
+  - id: nota.conv.log
+    topic: 対数
+    rule: 自然対数は $\log$。常用対数は $\log_{10}$、2を底とする対数は $\log_2$。$\ln$ は新しく使わない。
+    reason: 既存教材の多数派は $\log$。付表を使う計算では $\log_{10}$ と明記しないと2.3026倍ずれる。
+  - id: nota.conv.convergence
+    topic: 収束の記号
+    rule: $\xrightarrow{d}$（分布収束）、$\xrightarrow{P}$（確率収束）、$\xrightarrow{\text{a.s.}}$（概収束）、$\xrightarrow{L^p}$（$L^p$ 収束）、過程・測度の弱収束は $\Rightarrow$。
+    reason: 種類を書かない $\to$ は数列の収束に限る。$\Rightarrow$ は論理の含意と衝突するので、弱収束に使う章で宣言する。
+  - id: nota.conv.fourier
+    topic: Fourier変換
+    rule: $\hat f(\xi)=\int f(x)e^{-i\xi\cdot x}\,dx$、逆変換に $(2\pi)^{-d}$。特性関数は $\varphi_X(t)=E[e^{itX}]$ で、密度 $p$ があれば $\varphi_X(t)=\hat p(-t)$。
+    reason: 係数の置き場所と符号の規約が分野で異なる。M3・M7・PR2 で共通にする。
+    exception: 物理の時間のFourier変換は、平面波 $e^{i(k\cdot x-\omega t)}$ に合わせて $\int f(t)e^{i\omega t}\,dt$ とする。空間と時間で符号が逆になることを章頭で宣言する。
+  - id: nota.conv.inner-product
+    topic: 複素内積
+    rule: 数学の冊では第1変数について線形。量子力学（PH8）では $\langle\phi|\psi\rangle$ を第2変数について線形とする。
+    reason: 各分野の慣習に従う。M7 第27章と PH8 で対応を注記する。
+  - id: nota.conv.vector
+    topic: ベクトル・行列の書体
+    rule: 統計（06・08・10・ST・MS・SV）は太字 $\boldsymbol x$、確率解析（PR）は状態 $X_t$ を細字、物理（PH）は空間ベクトルを太字とする。
+    reason: 既存の統計教材は太字が大多数。確率解析では太字にすると成分・過程の添字が読みにくい。
+  - id: nota.conv.variance-estimator
+    topic: 分散の推定量
+    rule: 統計理論（ST・問題解説）は教科書に合わせ、標本分散 $S^2=\frac1n\sum(X_i-\bar X)^2$、不偏分散 $V^2=\frac1{n-1}\sum(X_i-\bar X)^2$。医療統計（MS・SV）は不偏分散を $s^2$。どの冊も初出で除数を書く。
+    reason: $S^2$ は既存ノートの中でも両方の意味で使われている。生存関数 $S(t)$ とも衝突する。
+  - id: nota.conv.counting-process
+    topic: 計数過程の記号
+    rule: 観測時刻 $\tilde T_i=T_i\wedge C_i$、$\delta_i=I(T_i\le C_i)$、$N_i(t)$、リスク過程 $Y_i(t)=I(\tilde T_i\ge t)$、ハザード $\lambda$、累積ハザード $\Lambda$、強度過程 $Y_i\lambda$、補償過程 $A_i=\int_0^{\cdot}Y_i\,d\Lambda$。
+    reason: 設計書B3の案を採用する。先行ノートの $\alpha,A,\lambda_i,\Lambda_i$ とは役割が入れ替わるので、機械的に置き換えない。
+  - id: nota.conv.degradation-rate
+    topic: 遺伝子発現の分解速度
+    rule: mRNAは $\delta_m$、タンパク質は $\delta_p$。
+    reason: $\gamma$ は摩擦係数に予約する。設計書P4の案をMB系列にも適用する。
+    exception: Langevin方程式がまったく出ない冊で既存ノートに合わせて $\gamma$ を使うときは章頭で宣言する。
+  - id: nota.conv.natural
+    topic: 自然数・不等号・差集合
+    rule: $\mathbb N=\{1,2,\dots\}$、0を含むときは $\mathbb N_0$。部分集合は $\subset$ で等号を含む。差集合は $A\setminus B$。
+    reason: 負の二項分布・幾何分布の台や、可算個の合併の添字で0の有無が結果を変える。
+
+# 2. 衝突する記号: default のある意味を、宣言なしに使ってよい
+symbols:
+  - id: nota.sym.sigma
+    symbol: $\sigma$
+    meanings:
+      - {use: SDEの拡散係数（行列）, where: PR・PH6・PH7・MB・SV4, write: '$\sigma(x)$', default: true}
+      - {use: 標準偏差, where: ST・MS, write: '$\sigma$', default: true}
+      - {use: 生成されるσ加法族, where: PR1〜PR3, write: '$\sigma(X_s\mid s\le t)$'}
+      - {use: 応力・電気伝導率・面電荷密度, where: PH2・PH9, write: '$\sigma_{ij}$、$\sigma_e$、$\sigma_s$'}
+      - {use: エントロピー生成率, where: PH6・PH7, write: '$\dot\Sigma$'}
+    resolution: SDEの観測誤差など標準偏差と同居するときは、標準偏差に添字を付けて $\sigma_\varepsilon$ とする。
+  - id: nota.sym.p
+    symbol: $p$
+    meanings:
+      - {use: 確率密度, where: PR・PH5〜PH7・MB, write: '$p(x,t)$', default: true}
+      - {use: 確率（成功確率・割合）, where: ST・MS, write: '$p$', default: true}
+      - {use: 運動量, where: PH1・PH4・PH8, write: '$p$'}
+      - {use: 指数（空間の次数）, where: M7・PR1, write: '$L^p$'}
+      - {use: 次元（共変量の数）, where: ST・ML, write: '$p$'}
+    resolution: 運動量と確率密度が同じ章に出るときは、確率密度を $\rho$ と書き、共通記法の $p$ との対応を注記する。
+  - id: nota.sym.cap-p
+    symbol: $P$
+    meanings:
+      - {use: 確率測度, where: 全冊, write: '$P(A)$', default: true}
+      - {use: Markov半群, where: PR3〜PR6, write: '$P_t$'}
+      - {use: 遷移確率行列, where: PR3, write: '$\mathsf P$'}
+      - {use: 圧力, where: PH3・PH5, write: '$P$、流体では $p$'}
+    resolution: 熱力学で確率と同居するときは確率を $\mathrm{Prob}$ と書くか、状態 $i$ の確率を $p_i$ とする。
+  - id: nota.sym.cap-h
+    symbol: $H$
+    meanings:
+      - {use: Hamiltonian, where: PH4・PH5・PH8, write: '$H$', default: true}
+      - {use: Hilbert空間, where: M7・PR8, write: '$\mathcal H$'}
+      - {use: Hurst指数, where: PR7, write: '$H$'}
+      - {use: Shannonエントロピー, where: PH5・ML, write: '$H(X)$、$H(p)$'}
+      - {use: エンタルピー, where: PH3, write: '$H$'}
+      - {use: 累積ハザード（既存参考書）, where: 10_医療統計学, write: '$\Lambda$'}
+      - {use: 大偏差のHamiltonian, where: PR5・PR6, write: '$H(x,p)$'}
+    resolution: 非整数Brown運動は $B^H$ と上付きで書き、同じ章の Hilbert 空間は書体で区別する。
+  - id: nota.sym.cap-l
+    symbol: $L$
+    meanings:
+      - {use: 生成作用素, where: PR・PH6・PH7・MB・SV4, write: '$L$', default: true}
+      - {use: 尤度, where: ST・MS・PR9, write: '$L(\theta)$、対数尤度 $\ell(\theta)$', default: true}
+      - {use: Lagrangian, where: PH1・PH4・PH10, write: '$L$', default: true}
+      - {use: Lebesgue空間, where: PR1・M7, write: '$L^p$'}
+      - {use: Lévy過程, where: PR7, write: '$L_t$'}
+      - {use: 左切断時刻, where: SV1・SV2, write: '$L_i$'}
+    resolution: PR9 で尤度と生成作用素が同居するときは生成作用素を $\mathcal L$、尤度は必ず引数付き。PH4 で生成作用素に触れるときも $\mathcal L$。法則を表す $\mathcal L(X)$ は使わず $\mathrm{Law}(X)$。
+  - id: nota.sym.beta
+    symbol: $\beta$
+    meanings:
+      - {use: 逆温度, where: PH5〜PH7・MB3, write: '$\beta$', default: true}
+      - {use: 回帰係数, where: ST・MS・SV, write: '$\beta$、$\boldsymbol\beta$', default: true}
+      - {use: 第2種の過誤の確率, where: ST・MS, write: '$\beta$'}
+      - {use: 臨界指数, where: PH5, write: '$\beta$'}
+      - {use: ガンマ分布の母数, where: ST・MS, write: 分布の表を見る}
+    resolution: 臨界指数の章では逆温度を $K=J/(k_BT)$ に吸収する。検出力は $1-\beta$ と書く前に $\beta$ を定義する。
+  - id: nota.sym.lambda
+    symbol: $\lambda$
+    meanings:
+      - {use: ハザード・強度, where: SV・PR3, write: '$\lambda(t)$', default: true}
+      - {use: 率（指数分布・Poisson過程）, where: ST・PR3, write: '$\lambda$', default: true}
+      - {use: 固有値, where: M・PR6・PH8, write: '$\lambda_k$', default: true}
+      - {use: 正則化パラメータ・Lagrange乗数, where: ML・M・PR9, write: '$\lambda$'}
+      - {use: 波長, where: PH1・PH2, write: '$\lambda$'}
+      - {use: リスクの市場価格, where: PR5（数理ファイナンスの例）, write: 章で定義}
+    resolution: SV4 で固有値とハザードが同居するときは固有値を $\nu_k$ とする。Poisson過程の平均は $\lambda t$ で、$\lambda$ は率。
+  - id: nota.sym.mu
+    symbol: $\mu$
+    meanings:
+      - {use: 平均, where: ST・MS, write: '$\mu$', default: true}
+      - {use: 測度・不変測度, where: PR1・PR2・PR5, write: '$\mu$', default: true}
+      - {use: 化学ポテンシャル, where: PH3・PH5, write: '$\mu$', default: true}
+      - {use: 移動度, where: PH6・PH7, write: '$1/\gamma$'}
+      - {use: 透磁率・粘性係数, where: PH2・PH9, write: '$\mu_0$、$\mu$'}
+    resolution: 移動度の記号としては使わない。不変測度は $\pi$ と書いてもよいが円周率と同居する式では $\mu$。
+  - id: nota.sym.cap-s
+    symbol: $S$
+    meanings:
+      - {use: 生存関数, where: SV・MS, write: '$S(t)$', default: true}
+      - {use: 熱力学エントロピー, where: PH3・PH5, write: '$S$', default: true}
+      - {use: 標本分散, where: ST, write: '$S^2$（除数を明記）', default: true}
+      - {use: 作用, where: PH4・PR5, write: '$S[x]$'}
+      - {use: 尺度関数, where: PR6, write: '$s(x)$'}
+      - {use: 感受性人口（SIRモデル）, where: MB5, write: '$S(t)$'}
+    resolution: 確率熱力学で系のエントロピーと生存関数が同居するときは、エントロピーを $S_{\mathrm{sys}}$ とする。
+  - id: nota.sym.cap-t
+    symbol: $T$
+    meanings:
+      - {use: 生存時間, where: SV・MS, write: '$T_i$', default: true}
+      - {use: 終端時刻, where: PR・PR9, write: '$[0,T]$', default: true}
+      - {use: 温度, where: PH3・PH5〜PH7, write: '$k_BT$', default: true}
+      - {use: 検定統計量・統計量, where: ST, write: '$T(\boldsymbol X)$', default: true}
+      - {use: 周期・運動エネルギー, where: PH1・PH4, write: '$T$、運動エネルギーは $K$'}
+    resolution: 確率熱力学では過程の終端時刻を $t_{\mathrm f}$ とする。SV4 で温度が要るときは $k_BT$ をひとまとまりで書く。転置には使わない。
+  - id: nota.sym.cap-d
+    symbol: $D$
+    meanings:
+      - {use: 拡散係数（物理）, where: PH6・PH7・MB, write: '$D=a/2$', default: true}
+      - {use: 領域, where: M6・PR5・PR6, write: '$D$、拡散係数と同居するときは $G$'}
+      - {use: 定義域, where: M7, write: '$\mathcal D(L)$'}
+      - {use: 微分・Malliavin微分, where: PR7, write: '$D_t$'}
+      - {use: 電束密度, where: PH2, write: '$\boldsymbol D$'}
+      - {use: Kullback–Leibler情報量, where: ST・PH7・ML, write: '$D_{\mathrm{KL}}(p\,\|\,q)$'}
+      - {use: 右連続左極限の関数の空間, where: SV2・PR2, write: '$D[0,T]$'}
+    resolution: 空間の広がりをもつ領域と拡散係数が同じ式に出る PR6・PH7 では、領域を必ず $G$ と書く。
+  - id: nota.sym.omega-cap
+    symbol: $\Omega$
+    meanings:
+      - {use: 標本空間, where: PR・ST, write: '$(\Omega,\mathcal F,P)$', default: true}
+      - {use: 状態数・状態密度, where: PH5, write: '$\Omega(E)$', default: true}
+      - {use: 系のサイズ（体積）, where: MB2・PH6, write: '$\Omega$'}
+      - {use: グランドポテンシャル, where: PH5, write: '$\Omega_{\mathrm G}$'}
+      - {use: 領域, where: M6, write: '$G$'}
+    resolution: 系サイズ展開で確率空間に触れるときは、体積を $\mathcal V$ とする。
+  - id: nota.sym.k
+    symbol: $k$
+    meanings:
+      - {use: Boltzmann定数, where: PH, write: '$k_B$', default: true}
+      - {use: 速度定数, where: MB・PH12, write: '$k_{\mathrm{on}}$、$k_{\mathrm{off}}$、$k_m$', default: true}
+      - {use: 波数, where: PH1・M3・MB4, write: '$k$、$\boldsymbol k$'}
+      - {use: ばね定数, where: PH1・PH7, write: '$\kappa$'}
+      - {use: 消滅率, where: PR5・SV4, write: '$k(x)$'}
+      - {use: 添字・個数, where: 全冊, write: '$k$'}
+      - {use: ワイブル分布の形状母数, where: ST・SV, write: '$k$'}
+    resolution: Boltzmann定数の添字Bは省略しない。PH1 の単純な振動だけは $k$ をばね定数として宣言してよい。
+  - id: nota.sym.gamma
+    symbol: $\gamma$
+    meanings:
+      - {use: 摩擦係数, where: PH6・PH7・PH12・MB3, write: '$\gamma$', default: true}
+      - {use: 分解速度定数, where: MB2, write: '$\delta_m$、$\delta_p$'}
+      - {use: 比熱比, where: PH3・PH9, write: '$\gamma_{\mathrm{ad}}$'}
+      - {use: 臨界指数, where: PH5, write: '$\gamma$'}
+      - {use: Lorentz因子, where: PH10, write: '$\gamma$'}
+      - {use: 自己共分散関数, where: ST（時系列）, write: '$\gamma(h)$'}
+    resolution: 比較するときは単位を見る。摩擦係数は kg/s、分解速度は 1/s。
+  - id: nota.sym.theta
+    symbol: $\theta$
+    meanings:
+      - {use: 未知母数, where: ST・MS・ML, write: '$\theta$', default: true}
+      - {use: OU過程の回帰係数, where: PR・MB・SV4, write: '$\theta$', default: true}
+      - {use: 角度, where: M・PH, write: '$\theta$', default: true}
+      - {use: 尺度母数, where: ST, write: '$\theta$'}
+    resolution: PR9 では母数の総称を $\vartheta$、OUの係数を $\theta$ とする。
+  - id: nota.sym.gamma-cap
+    symbol: $\Gamma$
+    meanings:
+      - {use: ガンマ関数, where: 全冊, write: '$\Gamma(\alpha)$', default: true}
+      - {use: carré du champ 作用素, where: PR5・PR6, write: '$\Gamma(f,g)$'}
+      - {use: Christoffel記号, where: PH10・M4, write: '$\Gamma^\lambda_{\mu\nu}$'}
+      - {use: ガンマ分布, where: ST・MS, write: '$\mathrm{Ga}$'}
+      - {use: 境界, where: M6, write: '$\partial G$'}
+    resolution: 分布名に $\Gamma$ を使わない。
+  - id: nota.sym.a
+    symbol: $a$
+    meanings:
+      - {use: 拡散行列, where: PR・PH6・PH7, write: '$a=\sigma\sigma^\top$', default: true}
+      - {use: 加速度・長さ・半径, where: PH1・PH9, write: '$a$、粒子半径は $r_0$'}
+      - {use: 旧ノートのドリフト, where: フォッカープランク方程式調査_1021, write: '$b$'}
+      - {use: 処置の値, where: MS1・SV3, write: '$Y^a$'}
+    resolution: 旧ノートを引用するときは対応表を添える。
+  - id: nota.sym.w
+    symbol: $W$
+    meanings:
+      - {use: 標準Brown運動, where: 全冊, write: '$W_t$', default: true}
+      - {use: 仕事, where: PH3・PH7, write: '$\mathcal W$'}
+      - {use: 重み, where: ML・MS, write: '$w_i$、$\mathbf W$'}
+    resolution: Brown運動を $B_t$ と書かない（磁束密度 $\boldsymbol B$ と衝突するため）。例外は非整数Brown運動 $B^H$ とBrown橋 $B^\circ$。
+  - id: nota.sym.j
+    symbol: $J$
+    meanings:
+      - {use: 確率流, where: PR6・PH6・PH7・MB3, write: '$J$', default: true}
+      - {use: 交換相互作用, where: PH5, write: '$J_{\mathrm{ex}}$'}
+      - {use: 電流密度, where: PH2, write: '$\boldsymbol J$'}
+      - {use: Jacobi行列, where: M・ST, write: '$\mathrm DF$ または $\partial(y)/\partial(x)$'}
+    resolution: 線形安定性解析のJacobi行列を $J$ と書く章では、確率流を同じ章で使わない。
+  - id: nota.sym.delta
+    symbol: $\delta$
+    meanings:
+      - {use: Dirac測度・デルタ関数, where: PR・PH, write: '$\delta_x$、$\delta(x-y)$', default: true}
+      - {use: イベント指示変数, where: SV・MS, write: '$\delta_i$', default: true}
+      - {use: 分解速度定数, where: MB2, write: '$\delta_m$、$\delta_p$'}
+      - {use: 不完全微分, where: PH3・PH7, write: '$\delta Q$'}
+      - {use: Skorokhod積分, where: PR7, write: '$\delta(u)$'}
+    resolution: 分解速度定数の添字は $m$ と $p$ に限り、イベント指示の添字は個体番号に限る。
+  - id: nota.sym.n
+    symbol: $N$
+    meanings:
+      - {use: 正規分布, where: 全冊, write: '$N(\mu,\sigma^2)$', default: true}
+      - {use: 計数過程, where: SV・PR3, write: '$N(t)$', default: true}
+      - {use: 粒子数・個体数, where: PH5・MB, write: '$N$'}
+    resolution: 正規分布の第2引数は分散。標準偏差を書く慣習（多くのソフトウェアの引数）とは異なる。
+  - id: nota.sym.tau
+    symbol: $\tau$
+    meanings:
+      - {use: 停止時刻・初到達時刻, where: PR・SV4, write: '$\tau$、$\tau_c$', default: true}
+      - {use: 緩和時間・相関時間, where: PH6・PH7・MB, write: '$\tau_p$、$\tau_{\mathrm{rel}}$'}
+      - {use: 追跡終了時刻, where: SV2, write: '$t^*$'}
+      - {use: 遅れ, where: PR7（SDDE）, write: '$r$'}
+    resolution: 確率変数（停止時刻）と定数（緩和時間）を同じ字で書かない。定数側に添字を付ける。
+  - id: nota.sym.f-cap
+    symbol: $F$
+    meanings:
+      - {use: 分布関数, where: ST・MS・SV, write: '$F(x)$', default: true}
+      - {use: Helmholtz自由エネルギー, where: PH3・PH5, write: '$F$', default: true}
+      - {use: 力, where: PH1・PH7, write: '$\boldsymbol F$、1次元は $f$'}
+      - {use: F分布, where: ST, write: '$F_{m,n}$'}
+      - {use: σ加法族, where: PR, write: '$\mathcal F$'}
+    resolution: ゆらぎの関係式では自由エネルギー差を $\Delta F$、分布関数は添字付きで書く。
+  - id: nota.sym.phi
+    symbol: $\varphi$
+    meanings:
+      - {use: 特性関数, where: PR2・ST, write: '$\varphi_X(t)$', default: true}
+      - {use: テスト関数, where: M7・PR・M6, write: '$\varphi$', default: true}
+      - {use: 標準正規分布の密度, where: ST・MS, write: '$\phi(x)$、分布関数 $\Phi(x)$'}
+      - {use: 電位, where: PH2, write: '$\phi$'}
+      - {use: 有限ノイズの地形, where: MB3, write: '$\phi_\varepsilon=-\varepsilon\log p_{\mathrm{ss}}$'}
+    resolution: $\varphi$ と $\phi$ を別の記号として使い、書体の混用をしない。
+  - id: nota.sym.angle-bracket
+    symbol: $\langle\cdot\rangle$
+    meanings:
+      - {use: 可予測二次変分, where: PR・SV2, write: '$\langle M\rangle$', default: true}
+      - {use: 物理の平均, where: PH, write: '$\langle A\rangle$', default: true}
+      - {use: 内積, where: M7・PH8, write: '$\langle f,g\rangle$', default: true}
+    resolution: PH7 で確率解析の計算を行う節では、平均を $E[\cdot]$ と書く。
+
+# 3. 分布: 母数の意味を1つに決める
+distributions:
+  - id: nota.dist.normal
+    name: 正規分布
+    notation: '$N(\mu,\sigma^2)$'
+    parameters: 平均 $\mu$、分散 $\sigma^2>0$
+    density: '$\frac{1}{\sqrt{2\pi\sigma^2}}\exp\{-\frac{(x-\mu)^2}{2\sigma^2}\}$'
+    mean: $\mu$
+    variance: $\sigma^2$
+    caution: 第2引数は分散。精度（分散の逆数）で書くBayes統計の文献がある。
+  - id: nota.dist.exponential
+    name: 指数分布
+    notation: $\mathrm{Ex}(\lambda)$
+    parameters: 率 $\lambda>0$
+    density: '$\lambda e^{-\lambda x}\ (x>0)$'
+    mean: $1/\lambda$
+    variance: $1/\lambda^2$
+    caution: 08・10 とも率で一致している。平均 $\theta$ で書く出題では平均と明記する。
+  - id: nota.dist.gamma-scale
+    name: ガンマ分布（形状・尺度）
+    notation: '$\mathrm{Ga}(\alpha,\beta)$'
+    parameters: 形状 $\alpha>0$、尺度 $\beta>0$。01〜05・08・ST で使う
+    density: '$\frac{1}{\Gamma(\alpha)\beta^\alpha}x^{\alpha-1}e^{-x/\beta}\ (x>0)$'
+    mean: $\alpha\beta$
+    variance: $\alpha\beta^2$
+    caution: 『現代数理統計学の基礎』の定義。医療統計参考書の率表示と衝突する。
+  - id: nota.dist.gamma-rate
+    name: ガンマ分布（形状・率）
+    notation: '$\mathrm{Ga}(\alpha,\text{率}\,\beta)$'
+    parameters: 形状 $\alpha>0$、率 $\beta>0$。10・MS・SV・PR・PH・MB・ML で使う
+    density: '$\frac{\beta^\alpha}{\Gamma(\alpha)}x^{\alpha-1}e^{-\beta x}\ (x>0)$'
+    mean: $\alpha/\beta$
+    variance: $\alpha/\beta^2$
+    caution: 新しい教材では引数に率の語を入れる。既存の医療統計参考書は語なしの $\mathrm{Ga}(a,b)$ で率。
+  - id: nota.dist.inverse-gamma
+    name: 逆ガンマ分布
+    notation: '$\mathrm{InvGa}(\alpha,\beta)$'
+    parameters: 形状 $\alpha>0$、尺度 $\beta>0$（$1/X$ が形状 $\alpha$・率 $\beta$ のガンマ分布）
+    density: '$\frac{\beta^\alpha}{\Gamma(\alpha)}x^{-\alpha-1}e^{-\beta/x}\ (x>0)$'
+    mean: $\beta/(\alpha-1)\ (\alpha>1)$
+    variance: '$\beta^2/\{(\alpha-1)^2(\alpha-2)\}\ (\alpha>2)$'
+    caution: IG は逆Gauss分布に予約する。
+  - id: nota.dist.inverse-gaussian
+    name: 逆Gauss分布
+    notation: '$\mathrm{IG}(\mu,\lambda)$'
+    parameters: 平均 $\mu>0$、形状 $\lambda>0$
+    density: '$\sqrt{\frac{\lambda}{2\pi x^3}}\exp\{-\frac{\lambda(x-\mu)^2}{2\mu^2x}\}\ (x>0)$'
+    mean: $\mu$
+    variance: $\mu^3/\lambda$
+    caution: ドリフト $v>0$、拡散係数 $\sigma$ のBrown運動が距離 $c>0$ に初めて達する時刻は $\mathrm{IG}(c/v,c^2/\sigma^2)$。
+  - id: nota.dist.weibull
+    name: ワイブル分布
+    notation: '$\mathrm{Weibull}(k,\eta)$'
+    parameters: 形状 $k>0$、尺度 $\eta>0$
+    density: '$\frac{k}{\eta}(\frac{x}{\eta})^{k-1}e^{-(x/\eta)^k}\ (x>0)$'
+    mean: $\eta\Gamma(1+1/k)$
+    variance: '$\eta^2\{\Gamma(1+2/k)-\Gamma(1+1/k)^2\}$'
+    caution: ハザードを $\lambda kx^{k-1}$ とおく流儀では $\lambda=\eta^{-k}$。
+  - id: nota.dist.poisson
+    name: ポアソン分布
+    notation: $\mathrm{Po}(\lambda)$
+    parameters: 平均 $\lambda>0$
+    density: '$e^{-\lambda}\lambda^x/x!\ (x=0,1,\dots)$'
+    mean: $\lambda$
+    variance: $\lambda$
+    caution: Poisson過程の率 $\lambda$ と観測時間 $t$ があるときは $\mathrm{Po}(\lambda t)$。
+  - id: nota.dist.geometric
+    name: 幾何分布
+    notation: $\mathrm{Geo}(p)$
+    parameters: 成功確率 $0<p\le1$。初回成功までの失敗回数
+    density: '$p(1-p)^x\ (x=0,1,\dots)$'
+    mean: $(1-p)/p$
+    variance: $(1-p)/p^2$
+    caution: 試行回数で数える流儀では台が1から始まり、平均が $1/p$ になる。
+  - id: nota.dist.negative-binomial
+    name: 負の二項分布
+    notation: '$\mathrm{NB}(r,p)$'
+    parameters: $r>0$、成功確率 $0<p<1$。$r$ 回成功するまでの失敗回数（$r$ は整数でなくてよい）
+    density: '$\frac{\Gamma(x+r)}{x!\,\Gamma(r)}p^r(1-p)^x\ (x=0,1,\dots)$'
+    mean: $r(1-p)/p$
+    variance: $r(1-p)/p^2$
+    caution: 転写バーストの平均バーストサイズ $b$ とは $p=1/(1+b)$。$p$ と $1-p$ を入れ替える流儀、平均と分散パラメータで書く流儀（RNA-seq）がある。
+  - id: nota.dist.beta
+    name: ベータ分布
+    notation: '$\mathrm{Beta}(a,b)$'
+    parameters: $a>0$、$b>0$
+    density: '$\frac{\Gamma(a+b)}{\Gamma(a)\Gamma(b)}x^{a-1}(1-x)^{b-1}\ (0<x<1)$'
+    mean: $a/(a+b)$
+    variance: '$ab/\{(a+b)^2(a+b+1)\}$'
+  - id: nota.dist.lognormal
+    name: 対数正規分布
+    notation: '$\mathrm{LN}(\mu,\sigma^2)$'
+    parameters: $\log X\sim N(\mu,\sigma^2)$ となる $\mu$、$\sigma^2$
+    density: '$\frac{1}{x\sqrt{2\pi\sigma^2}}\exp\{-\frac{(\log x-\mu)^2}{2\sigma^2}\}\ (x>0)$'
+    mean: $e^{\mu+\sigma^2/2}$
+    variance: '$(e^{\sigma^2}-1)e^{2\mu+\sigma^2}$'
+    caution: $\mu$ は $X$ の平均ではなく、$e^\mu$ が $X$ の中央値。
