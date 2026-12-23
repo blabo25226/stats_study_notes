@@ -242,7 +242,7 @@ updated: 2026-12-24
 | 平衡 | 熱平衡／力学系の平衡点 | 非平衡系の平均場方程式にも平衡点はある |
 | 温度 | 熱力学的温度／softmaxの温度 | 後者は分布の鋭さを決める無次元量 |
 | エントロピー | 熱力学／Shannon／相対／力学系 | 微分エントロピーは座標変換で変わり、負にもなる |
-| 地形 | ポテンシャル $U$／$-\log p_{\mathrm{ss}}$／準ポテンシャル $V$／Waddingtonの比喩 | 詳細釣り合いが破れると、はじめの3つは一致しない |
+| 地形 | ポテンシャル $U$／定常密度から作る $\Phi=-\log p_{\mathrm{ss}}$ と $\phi_\varepsilon=-\varepsilon\log p_{\mathrm{ss}}$／準ポテンシャル $V$／Waddingtonの比喩 | 詳細釣り合いが破れると、$U$ に当たる関数がなく、$\phi_\varepsilon$ と $V$ も有限の $\varepsilon$ では一般に一致しない。$\Phi$ と $\phi_\varepsilon$ は別の記号で書く（7.1節） |
 | 拡散モデル | 生成モデル／初到達時刻の統計モデル／SDEそのもの | 本シリーズでは生成モデルの意味に限る |
 | 分岐 | bifurcation／細胞系譜の branching | 確率過程の branching は分枝と訳して分ける |
 
@@ -336,7 +336,9 @@ $$
 
 **Brown運動は $W$。** $B$ は磁束密度 $\boldsymbol B$ と衝突する。分数Brown運動は慣用に従い $B^H$、Brown橋は $B^\circ$ とする。
 
-**小さいノイズの規約。** $dX=b\,dt+\sqrt\varepsilon\,\sigma\,dW$ を既定とする。勾配系 $b=-\nabla U$、$\sigma=I$ の定常密度は $p_{\mathrm{ss}}\propto e^{-2U/\varepsilon}$ なので、$p_{\mathrm{ss}}\asymp e^{-V/\varepsilon}$ となる準ポテンシャルは吸引域の内部で $V=2(U-U_{\min})$ である。物理の $\sqrt{2D}\,dW$ では $p_{\mathrm{ss}}\propto e^{-U/D}$ となり、係数2が見えなくなる。両者は $\varepsilon=2D$ で対応する。$\varepsilon\sigma\,dW$ や $\sqrt{2\varepsilon}\,dW$ の形で書かれた文献の式は、速さと指数の両方を換算してから引く（D18）。数理生物学の設計書で割れていた「地形」の定義（$U=-\log p_{\mathrm{ss}}$ と $\phi_\varepsilon=-\varepsilon\log p_{\mathrm{ss}}$）は、$\varepsilon\to0$ の極限と比較できる後者に統一する。
+**小さいノイズの規約。** $dX=b\,dt+\sqrt\varepsilon\,\sigma\,dW$ を既定とする。勾配系 $b=-\nabla U$、$\sigma=I$ の定常密度は $p_{\mathrm{ss}}\propto e^{-2U/\varepsilon}$ なので、$p_{\mathrm{ss}}\asymp e^{-V/\varepsilon}$ となる準ポテンシャルは吸引域の内部で $V=2(U-U_{\min})$ である。物理の $\sqrt{2D}\,dW$ では $p_{\mathrm{ss}}\propto e^{-U/D}$ となり、係数2が見えなくなる。両者は $\varepsilon=2D$ で対応する。$\varepsilon\sigma\,dW$ や $\sqrt{2\varepsilon}\,dW$ の形で書かれた文献の式は、速さと指数の両方を換算してから引く（D18）。
+
+**定常密度から作る「地形」は、2つの記号で書き分ける**（D25）。$\Phi=-\log p_{\mathrm{ss}}$ と $\phi_\varepsilon=-\varepsilon\log p_{\mathrm{ss}}$ は別の量で、同じ密度に対して $\phi_\varepsilon=\varepsilon\Phi$ である。$\varepsilon\to0$ で準ポテンシャル $V$ と比べるのは $\phi_\varepsilon$ の方で、$\Phi$ は $1/\varepsilon$ の速さで大きくなる。どちらにも $U$ や $V$ の文字を使わない。先行ノートの $U=-\log p_{\mathrm{ss}}$ は $\Phi$ に当たる。$\Phi$ は標準正規分布の分布関数の記号でもあるので、同じ章に両方が出るときは初出で断る。
 
 **carré du champ には $\frac12$ を付ける。** $\Gamma(f,f)=\frac12\{L(f^2)-2f\,Lf\}$ とし、拡散過程では $\Gamma(f,f)=\frac12\nabla f\cdot a\nabla f$ となる（D20）。$\frac12$ を付けない定義で書かれた関数不等式を写すと、定数が2倍ずれる。
 
