@@ -45,7 +45,7 @@ def fem(N):
 E=[fem(N) for N in (8,16,32,64)]
 print('L-shape H1 err',[e[0] for e in E],'orders H1',[np.log2(E[i][0]/E[i+1][0]) for i in range(3)],'L2',[np.log2(E[i][1]/E[i+1][1]) for i in range(3)])
 # ---- counts
-txt=open(r'c:/Document/数理統計学勉強/00_学習管理/総合強化計画/設計書/設計書_B5_関数解析.md',encoding='utf-8').read()
+txt=open(__import__('pathlib').Path(__file__).resolve().parents[3]/'設計書'/'設計書_B5_関数解析.md',encoding='utf-8').read()
 body=txt[txt.index('### 3.1'):txt.index('### 3.5')]; tot=dict(A=0,B=0,C=0,D=0); cnt=0
 for ln in body.splitlines():
     if ln.startswith('- **演習'):
@@ -53,7 +53,7 @@ for ln in body.splitlines():
         for k,vv in re.findall(r'([ABCD])(\d+)',seg): tot[k]+=int(vv)
 print('exercise lines',cnt,tot,sum(tot.values()))
 for f in ('B1_数理生物学','B3_生存時間解析','B5_関数解析'):
-    t=open(rf'c:/Document/数理統計学勉強/00_学習管理/総合強化計画/設計書/設計書_{f}.md',encoding='utf-8').read()
+    t=open(__import__('pathlib').Path(__file__).resolve().parents[3]/'設計書'/f'設計書_{f}.md',encoding='utf-8').read()
     t=t[t.index('## 3.'):t.index('## 4.')]
     out={}; key=None
     for ln in t.splitlines():
