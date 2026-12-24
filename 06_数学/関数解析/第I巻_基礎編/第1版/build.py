@@ -15,7 +15,7 @@ PARTS = WORK / "parts"
 OUT = WORK.parent / "関数解析I_基礎編.tex"
 BUILD = WORK.parent / "build_out"  # lualatex は非ASCIIの出力先を扱えないため
 
-CHAPTERS = [1, 2, 3, 4]  # 書けた章の番号を足していく
+CHAPTERS = [0, 1, 2, 3, 4]  # 書けた章の番号を足していく
 
 ORDER = [
     "00_preamble.tex",

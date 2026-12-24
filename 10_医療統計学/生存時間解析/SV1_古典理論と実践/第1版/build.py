@@ -15,7 +15,7 @@ PARTS = WORK / "parts"
 OUT = WORK.parent / "生存時間解析I_古典理論と実践.tex"
 BUILD = WORK.parent / "build_out"  # lualatex は非ASCIIの出力先を扱えないため
 
-CHAPTERS = [2, 3, 4, 5]  # 書けた章の番号を足していく
+CHAPTERS = [2, 3, 4, 5, 8]  # 書けた章の番号を足していく
 
 ORDER = [
     "00_preamble.tex",
