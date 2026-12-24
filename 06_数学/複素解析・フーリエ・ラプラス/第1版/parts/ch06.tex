@@ -1,0 +1,879 @@
+\setcounter{chapter}{5}% 第1〜5章が書けるまでの仮の設定。章番号を設計書に合わせる
+\chapter{漸近展開}\label{ch:06}
+
+\begin{goalbox}
+\begin{enumerate}
+\item 漸近展開を定義し、係数の一意性を証明できる。発散する級数を途中で打ち切って使い、誤差を評価できる。
+\item ワトソンの補題を証明し、指数関数を含む積分の展開を項別に求められる。
+\item ラプラスの方法を証明し、最小点が内点か端点か、2階微分が$0$かどうかで、主要項を使い分けられる。
+\item 1次の補正項を導き、スターリングの公式で確かめられる。
+\item ベイズの周辺尤度からBICを導き、必要な正則条件を言える。
+\item クラマースの公式を二重積分の評価として証明し、「どこに着くまでの時間か」で$2$倍違うことを説明できる。
+\item 停留位相法と最急降下法で、積分路の変形を、円弧や水平な線分の評価で正当化できる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad M1（テイラーの定理、変数変換、ガウス積分、行列の固有値）、PR1 第5章（ルベーグ積分と優収束定理）、統計検定1級程度の数理統計（尤度、事前分布、正規分布とガンマ分布）。複素解析は、\cref{sec:06-osc}と\cref{enshu:06-B6}で使うコーシーの積分定理だけである。
+
+\noindent\textbf{この章の位置}\quad この冊の中核の章で、第1章から第5章を読む前に読んでもよい。大きい母数を含む積分は、被積分関数の山の近くだけで決まる。スターリングの公式、BIC、障壁を越える時間、標本平均の密度の近似は、この1つの計算から出る。
+
+\noindent\textbf{証明なしに使う事実}
+\begin{enumerate}[label=(K\arabic*),leftmargin=*]
+\item （M1）テイラーの定理、部分積分、変数変換。$\int_{-\infty}^\infty e^{-x^2/2}\,\dd x=\sqrt{2\pi}$。正定値の$k$次対称行列$J$について$\int_{\R^k}e^{-u\transp Ju/2}\,\dd u=(2\pi)^{k/2}(\det J)^{-1/2}$。
+\item ガンマ関数$\Gamma(s)=\int_0^\infty x^{s-1}e^{-x}\,\dd x$（$s>0$）について、$\Gamma(s+1)=s\Gamma(s)$、$\Gamma(n+1)=n!$、$\Gamma(\frac12)=\sqrt\pi$。
+\item （PR1 第5章）優収束定理。連続な母数$\lambda\to\infty$の極限は、$\lambda_j\to\infty$となるすべての列で調べればよい。
+\end{enumerate}
+次の3つは、この章より前では証明していない結果である。使う箇所を限り、仮定として扱う。
+\begin{enumerate}[label=(K\arabic*),leftmargin=*,start=4]
+\item （第2章、コーシーの積分定理）閉じた多角形、または線分と円弧からなる単純な閉曲線と、その内部を含む開集合で正則な関数の、閉曲線に沿う積分は$0$である。\cref{sec:06-osc}と\cref{enshu:06-B6}で使う。
+\item （\cref{cor:cf}(b)、反転公式）特性関数$\varphi_X(t)=\E[e^{itX}]$が可積分なら、$X$は連続な密度$\frac1{2\pi}\int_{-\infty}^\infty\varphi_X(t)e^{-itx}\,\dd t$をもつ。\cref{sec:06-osc}の鞍点近似と\cref{enshu:06-B6}で使う。
+\item （PR6、平均初到達時刻）\cref{eq:06-mfpt}。過減衰ランジュバン方程式の平均初到達時刻が、二重積分で表されること。\cref{sec:06-kramers}だけで使う。
+\end{enumerate}
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{この章の記号}\label{tab:06-symbols}
+\begin{tabular}{L{38mm}L{112mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$\lambda$ & 大きい母数（$\lambda\to\infty$）。ハザードの意味では使わない \\
+$f=O(g)$、$f=o(g)$ & 指定した極限で、$\abs{f/g}$が有界、$f/g\to0$ \\
+$f\sim g$ & 指定した極限で$f/g\to1$。分布に従うという意味では使わない \\
+$f\sim\sum_na_n\omega_n$ & 漸近展開（\cref{def:asym}）。級数は収束しなくてよい \\
+$S(x)$ & \cref{eq:06-S}の積分 \\
+$\phi$、$g$ & $\int g\,e^{-\lambda\phi}\,\dd x$の指数の関数と、重みの関数。$\phi_k=\phi^{(k)}(c)$、$g_k=g^{(k)}(c)$ \\
+$m$、$C_1$ & 最小点の近くでの$\phi$の増え方のべき（\cref{thm:laplace}。\cref{thm:watson}では展開のべきの分母）、1次の補正の係数（\cref{eq:06-corr}） \\
+$\ell_n(\theta)$、$\hat\theta_n$、$w(\theta)$ & 対数尤度、最尤推定値、事前密度（$\pi$は円周率だけに使う）。\cref{enshu:06-B1}の$w$は事前密度ではなく、その問題の中だけの変数 \\
+$k$、$J_n(\theta)$、$m_n$ & 母数の次元、$-\frac1n\nabla^2\ell_n(\theta)$、周辺尤度（べきの$m$とは別の量）。\cref{enshu:06-B6}の$J_0$はベッセル関数で、$J_n(\theta)$とは別の量 \\
+$U$、$k_BT$ & ポテンシャル[エネルギー]、熱エネルギー[エネルギー] \\
+$\beta$ & 逆温度$1/(k_BT)$[エネルギー]$^{-1}$ \\
+$\gamma$、$D$ & 摩擦係数[エネルギー][時間]/[長さ]$^2$、拡散係数$D=k_BT/\gamma$[長さ]$^2$/[時間] \\
+$x_a,x_b,x_c$ & 出発する井戸の底、障壁の頂上、反対側の井戸の底[長さ]。$\Delta U=U(x_b)-U(x_a)$ \\
+$\tau_q$、$\E_x[\tau_q]$ & $q$への初到達時刻[時間]と、$x$から出発したときのその期待値 \\
+$T(q)$、$T_{\mathrm K}$ & $\E_{x_a}[\tau_q]$を表す二重積分と、$q>x_b$でのその主要項（\cref{thm:kramers}）。温度の$T$は、$k_BT$の形でだけ使う \\
+$K(z)$、$\hat z$ & キュムラント母関数と鞍点（\cref{sec:06-osc}）。\cref{enshu:06-C3}の$K_n$は別の量である \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\section{発散する級数を使う}\label{sec:06-def}
+
+$x>0$に対し
+\begin{equation}\label{eq:06-S}
+S(x)=\int_0^\infty\frac{e^{-t}}{1+xt}\,\dd t
+\end{equation}
+とおく。$x$が小さいときの値を知りたい。$\frac1{1+xt}=1-xt+x^2t^2-\cdots$と展開して項別に積分すると、$\int_0^\infty t^ne^{-t}\,\dd t=n!$より
+\[
+1-1!\,x+2!\,x^2-3!\,x^3+\cdots
+\]
+という級数が出る。$(n+1)!\,x^{n+1}/(n!\,x^n)=(n+1)x\to\infty$なので、この級数はどの$x>0$でも発散する。$\frac1{1+xt}$の展開は$xt<1$でしか使えないのに、$t$を$\infty$まで積分したためである。それでも、$x=0.1$で最初の5項を足すと$0.9164$となり、数値積分による値$S(0.1)=0.91563\cdots$と小数第2位まで合う。
+
+無限和をとらず、有限項で止めれば理由が分かる。等比数列の和の公式から$\frac1{1+xt}=\sum_{n=0}^{N-1}(-xt)^n+\frac{(-xt)^N}{1+xt}$なので
+\begin{equation}\label{eq:06-Srem}
+S(x)=\sum_{n=0}^{N-1}(-1)^nn!\,x^n+(-1)^Nr_N(x),\qquad
+0<r_N(x)=\int_0^\infty\frac{(xt)^Ne^{-t}}{1+xt}\,\dd t<N!\,x^N
+\end{equation}
+である。これは近似ではなく等式で、誤差は最初に捨てた項より小さい。$x$を固定して$N\to\infty$とすると役に立たないが、\textbf{$N$を固定して$x\to0$とすると}、誤差は$x^N$の速さで$0$に近づく。この使い方を定義にする。
+
+\begin{teigi}[漸近展開]\label{def:asym}
+極限（$\lambda\to\infty$や$x\downarrow0$など）を1つ決める。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item その極限の近くで$0$にならない関数の列$\omega_0,\omega_1,\dots$が、すべての$n$で$\omega_{n+1}=o(\omega_n)$をみたすとき、\emphx{漸近列}（asymptotic sequence）という。
+\item 定数$a_0,a_1,\dots$が、すべての$N=0,1,2,\dots$で
+\begin{equation}\label{eq:06-asym}
+f-\sum_{n=0}^{N-1}a_n\omega_n=O(\omega_N)
+\end{equation}
+をみたすとき、$\sum_na_n\omega_n$を$f$の\emphx{漸近展開}（asymptotic expansion）といい、$f\sim\sum_{n=0}^\infty a_n\omega_n$と書く。
+\end{enumerate}
+\end{teigi}
+
+\cref{eq:06-asym}の右辺は$N$ごとの評価で、$N$についての一様さも、級数の収束も求めていない。\cref{eq:06-Srem}より$S(x)\sim\sum_n(-1)^nn!\,x^n$（$x\downarrow0$）である。文献によっては、条件を「すべての$N$で$f-\sum_{n=0}^Na_n\omega_n=o(\omega_N)$」と書く。同じことである。\cref{eq:06-asym}の$N$を$N+1$にすると$O(\omega_{N+1})=o(\omega_N)$となり、逆に、この条件からは$f-\sum_{n<N}a_n\omega_n=a_N\omega_N+o(\omega_N)=O(\omega_N)$となるからである。
+
+\begin{meidai}[係数の一意性と、関数の非一意性]\label{prop:unique}
+(H1) $(\omega_n)$は漸近列とする。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item (H2) $f\sim\sum_na_n\omega_n$なら、係数は$a_N=\lim\bigl(f-\sum_{n<N}a_n\omega_n\bigr)/\omega_N$と順に決まる。とくに、同じ漸近列による展開は1通りしかない。
+\item 逆に、展開から関数は決まらない。$\lambda\to\infty$、$\omega_n=\lambda^{-n}$では、$f(\lambda)$と$f(\lambda)+e^{-\lambda}$の展開は同じである。\ \Shoumei
+\end{enumerate}
+\end{meidai}
+\begin{proof}
+(a) (H2)で$N$を$N+1$にして$\omega_N$で割ると、$\bigl(f-\sum_{n<N}a_n\omega_n\bigr)/\omega_N=a_N+O(\omega_{N+1}/\omega_N)$で、(H1)より最後の項は$0$に収束する。$a_0$、$a_1$、…の順に、$f$と$(\omega_n)$だけから決まる。
+
+(b) 各$N$で$\lambda^Ne^{-\lambda}\to0$（$\lambda\to\infty$）だから、$e^{-\lambda}=O(\lambda^{-N})$である。よって\cref{eq:06-asym}の左辺に$e^{-\lambda}$を加えても、右辺は$O(\lambda^{-N})$のままである。
+\end{proof}
+
+(H1)を外して、たとえば$\omega_0=\omega_1$とすると、$a_0+a_1$しか決まらない。(b)は弱点だが、利点でもある。この章では、山から離れた部分の積分を「指数的に小さい」として捨てる。それが展開に影響しないことを、(b)が保証する。
+
+漸近展開は、項別に足したり積分したりできる。$f(\lambda)\sim\sum_{n\ge2}a_n\lambda^{-n}$で$f$が連続なら、$\abs{f-\sum_{n=2}^{N-1}a_n\lambda^{-n}}\le C\lambda^{-N}$を$\lambda$から$\infty$まで積分して、$\int_\lambda^\infty f(s)\,\dd s\sim\sum_{n\ge2}\frac{a_n}{n-1}\lambda^{-n+1}$となる。微分は別である。
+
+\begin{hanrei}[項別に微分できない]\label{cex:diff}
+$f(\lambda)=e^{-\lambda}\sin(e^\lambda)$は、$\lambda\to\infty$で$f\sim0+0\cdot\lambda^{-1}+\cdots$という展開をもつ。しかし$f'(\lambda)=-e^{-\lambda}\sin(e^\lambda)+\cos(e^\lambda)$は振動し、$\lambda^{-n}$による展開をもたない。もしもてば、\cref{prop:unique}(a)より$\lim f'(\lambda)$が存在するはずである。$f'$にも同じ形の展開があると分かっているときは、その係数は項別微分したものに等しい。$f$が有限の極限をもつことから、$f'$の展開の$\lambda^0$と$\lambda^{-1}$の係数は$0$で、残りに上の積分の結果を使えばよい。
+\end{hanrei}
+
+\subsection*{どこで打ち切るか}
+
+$x$を固定したとき、\cref{eq:06-Srem}の評価$N!\,x^N$を最小にする$N$で止めるのがよい。これを\emphx{最適な打ち切り}（optimal truncation）という。
+
+\begin{meidai}[最適な打ち切り]\label{prop:optimal}
+(H1) $0<x\le1$とし、$N=\lfloor1/x\rfloor$とする。このとき$N!\,x^N$は$N=0,1,2,\dots$の中で最小で
+\[
+\Bigl\lvert S(x)-\sum_{n=0}^{N-1}(-1)^nn!\,x^n\Bigr\rvert\le N!\,x^N\le e^2\,x^{-1/2}e^{-1/x}
+\]
+である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+隣り合う評価の比は$(N+1)!\,x^{N+1}/(N!\,x^N)=(N+1)x$で、$N+1\le1/x$なら$1$以下、$N+1>1/x$なら$1$より大きい。よって$N=\lfloor1/x\rfloor$で最小になる。1つ目の不等式は\cref{eq:06-Srem}である。
+
+2つ目には、$N\ge1$で$N!\le e\sqrt N(N/e)^N$となることを使う。$d_N=\log N!-(N+\frac12)\log N+N$とおくと$d_1=1$で、$d_N-d_{N+1}=(N+\frac12)\log\frac{N+1}N-1\ge0$である。実際、$1/y$は凸なので、区間の中点での接線より上にあり、$\log\frac{N+1}N=\int_N^{N+1}\frac{\dd y}y\ge\frac1{N+1/2}$となる。よって$d_N\le1$で、$N!\le e\sqrt N(N/e)^N$を得る。(H1)より$N\ge1$、$Nx\le1$、$N>1/x-1$だから
+\[
+N!\,x^N\le e\sqrt N\,(Nx)^Ne^{-N}\le e\,x^{-1/2}e^{1-1/x}
+\]
+となる。
+\end{proof}
+
+$x=0.1$なら$N=10$で、評価は$10!\cdot10^{-10}=3.6\times10^{-4}$、実際の誤差は$1.8\times10^{-4}$である。項を20個に増やすと、誤差は$8.0\times10^{-3}$に戻る（数値計算による。\cref{fig:06-num}の左）。$x=0.05$なら、20項で誤差は$1.1\times10^{-8}$になる。発散する級数から、指数的に小さい誤差まで得られる。ただし、$x$を決めると精度には限界があり、項を増やしても超えられない。
+
+\begin{warnbox}
+「漸近展開は項を増やすほど精度が上がる」は誤りである。$N$を固定して$\lambda$を大きくすれば、いくらでも正確になる。$\lambda$を固定したら、項の大きさが最小になるあたりで止める。
+\end{warnbox}
+
+\section{ワトソンの補題}\label{sec:06-watson}
+
+$S(x)$の計算を一般にする。$\lambda=1/x$、$t=\lambda s$と置くと$S(1/\lambda)=\lambda\int_0^\infty\frac{e^{-\lambda s}}{1+s}\,\dd s$で、$e^{-\lambda s}$は$s$が$1/\lambda$程度のところにしか重みを置かない。したがって、$\frac1{1+s}$の$s=0$での展開だけで値が決まる。$e^{-\lambda t}$を掛けて積分する関数$f$は、$t^{-1/2}$のような分数のべき（power）を含んでもよい。
+
+\needspace{62mm}
+\begin{teiri}[ワトソンの補題]\label{thm:watson}
+$0<b\le\infty$、$\alpha>0$、$m>0$とし、$s_n=\frac{n+\alpha}m$とおく。次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $f:(0,b)\to\C$は可測で、$t\downarrow0$で$f(t)\sim\sum_{n=0}^\infty a_nt^{s_n-1}$である。
+\item ある実数$\lambda_0$で$\int_0^be^{-\lambda_0t}\abs{f(t)}\,\dd t<\infty$である。
+\end{enumerate}
+このとき、$\lambda\to\infty$で
+\begin{equation}\label{eq:06-watson}
+\int_0^be^{-\lambda t}f(t)\,\dd t\sim\sum_{n=0}^\infty a_n\Gamma(s_n)\,\lambda^{-s_n}
+\end{equation}
+である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$N$を固定する。(H1)より、定数$C$と$0<\delta<b$があって
+\begin{equation}\label{eq:06-wrem}
+\Bigl\lvert f(t)-\sum_{n=0}^{N-1}a_nt^{s_n-1}\Bigr\rvert\le Ct^{s_N-1}\qquad(0<t\le\delta)
+\end{equation}
+である。積分を$t\le\delta$と$t>\delta$に分ける。
+
+\textbf{外側。}\quad $\lambda\ge\lambda_0$、$t\ge\delta$なら$e^{-\lambda t}\le e^{-(\lambda-\lambda_0)\delta}e^{-\lambda_0t}$なので、(H2)より
+\[
+\Bigl\lvert\int_\delta^be^{-\lambda t}f\,\dd t\Bigr\rvert\le e^{-(\lambda-\lambda_0)\delta}\int_\delta^be^{-\lambda_0t}\abs f\,\dd t
+\]
+となり、どのべき$\lambda^{-s_N}$よりも小さい。
+
+\textbf{内側の剰余。}\quad \cref{eq:06-wrem}の右辺を積分すると、$\int_0^\delta e^{-\lambda t}Ct^{s_N-1}\,\dd t\le C\int_0^\infty e^{-\lambda t}t^{s_N-1}\,\dd t=C\,\Gamma(s_N)\lambda^{-s_N}$である。
+
+\textbf{内側の各項。}\quad $\int_0^\delta e^{-\lambda t}t^{s_n-1}\,\dd t=\Gamma(s_n)\lambda^{-s_n}-\int_\delta^\infty e^{-\lambda t}t^{s_n-1}\,\dd t$で、$\lambda\ge1$なら最後の積分は、外側と同じ評価により$e^{-(\lambda-1)\delta}\Gamma(s_n)$以下である。
+
+3つを合わせると、$\int_0^be^{-\lambda t}f\,\dd t-\sum_{n<N}a_n\Gamma(s_n)\lambda^{-s_n}=O(\lambda^{-s_N})$となる。$N$は任意だから、\cref{eq:06-watson}が成り立つ。
+\end{proof}
+
+\noindent\textbf{使われる場所}：\cref{reidai:06-1}、\cref{enshu:06-A2,enshu:06-B1}。DLMF \cite{dlmf} の\S2.3(ii)は、積分が大きい$\lambda$で収束することだけを仮定する。ここでは絶対収束を仮定したので、その分だけ主張が弱く、証明が短い。
+
+証明の鍵は、無限級数を項別に積分しないことである。\textbf{有限項で切り、剰余そのものを積分する}。(H1)の級数が発散していても、$t>\delta$で(H1)が何も言わなくても、同じ計算が通る。最小の例は$f(t)=\frac1{1+t}$、$b=\infty$である。$\alpha=m=1$、$a_n=(-1)^n$で、(H2)は$\lambda_0=1$でみたされ、$\int_0^\infty\frac{e^{-\lambda t}}{1+t}\,\dd t\sim\sum(-1)^nn!\,\lambda^{-n-1}$となる。
+
+\begin{hanrei}[仮定を1つずつ外す]\label{cex:watson}
+\textbf{(H2)を外す。}\quad $f(t)=e^{t^2}$、$b=\infty$とする。$t\downarrow0$で$f(t)=1+t^2+\frac{t^4}2+\cdots$だから(H1)は成り立つが、$e^{t^2-\lambda t}$は$t\to\infty$で発散し、\cref{eq:06-watson}の左辺はどの$\lambda$でも$\infty$である。
+
+\textbf{(H1)を外す。}\quad $f(t)=\frac1{\log(1/t)}$、$b=\frac12$とする。$0<f\le\frac1{\log2}$なので(H2)は成り立つ。$f(t)\to0$だが、どんな$\varepsilon>0$でも$f(t)/t^\varepsilon\to\infty$なので、べきによる展開はない。$t=s/\lambda$と置くと
+\[
+\lambda\log\lambda\int_0^{1/2}\frac{e^{-\lambda t}}{\log(1/t)}\,\dd t=\int_0^{\lambda/2}\frac{\log\lambda}{\log\lambda-\log s}\,e^{-s}\,\dd s\longrightarrow\int_0^\infty e^{-s}\,\dd s=1
+\]
+である。実際、$\lambda\ge4$とすると、分数は$s\le1$で$1$以下、$1<s\le\sqrt\lambda$で$2$以下である。$\sqrt\lambda<s\le\frac\lambda2$では、分母が$\log2$以上で$\log\lambda<2\log s$だから、$\frac{2\log s}{\log2}$以下である。これらと$e^{-s}$の積は可積分なので、優収束定理が使える。積分は$\frac1{\lambda\log\lambda}$の速さで減り、$\lambda$のべきだけでは表せない。
+\end{hanrei}
+
+\begin{reidai}[正規分布の上側確率]\label{reidai:06-1}
+$Q(x)=\int_x^\infty\frac1{\sqrt{2\pi}}e^{-y^2/2}\,\dd y$について、$x\to\infty$の漸近展開を求めよ。$Q(3)$を上下から評価し、付表の値と比べよ。
+\end{reidai}
+\begin{kaitou}{reidai:06-1}
+$y=x+t$と置くと$y^2=x^2+2xt+t^2$なので
+\[
+Q(x)=\frac{e^{-x^2/2}}{\sqrt{2\pi}}\int_0^\infty e^{-xt}e^{-t^2/2}\,\dd t
+\]
+となる。$f(t)=e^{-t^2/2}=\sum_n\frac{(-1)^n}{2^nn!}t^{2n}$は$t=0$で展開でき、有界なので(H2)は$\lambda_0=1$で成り立つ。\cref{thm:watson}（$\alpha=m=1$、奇数番目の係数は$0$）と$\Gamma(2n+1)=(2n)!$より
+\[
+Q(x)\sim\frac{e^{-x^2/2}}{\sqrt{2\pi}\,x}\sum_{n=0}^\infty\frac{(-1)^n(2n)!}{2^nn!}x^{-2n}
+=\frac{e^{-x^2/2}}{\sqrt{2\pi}\,x}\Bigl(1-\frac1{x^2}+\frac3{x^4}-\frac{15}{x^6}+\frac{105}{x^8}-\cdots\Bigr).
+\]
+
+\textbf{上下からの評価。}\quad $u\ge0$では、$e^{-u}$のテイラー展開を途中で止めた誤差は、最初に捨てた項と同じ符号で、絶対値はそれ以下である（ラグランジュの剰余項$\frac{(-u)^N}{N!}e^{-\vartheta u}$、$0<\vartheta<1$による）。$u=\frac{t^2}2$として積分すれば、$Q(x)$は、項を1つ増やす前後の部分和の間にある。
+
+\textbf{数値。}\quad $x=3$とする。付表より$e^{1.00}=2.7183$、$e^{0.50}=1.6487$なので、$e^{4.5}=2.7183^4\times1.6487=90.02$である。$\sqrt{2\pi}=2.5066$だから、括弧の前は$\frac1{90.02\times2.5066\times3}=0.001477$となる。括弧の中は、4項で$1-0.1111+0.0370-0.0206=0.9053$、5項で$0.9053+0.0160=0.9213$である。よって$0.001337<Q(3)<0.001362$で、付表の$Q(3.00)=0.0013$と矛盾しない。6項目は$-\frac{945}{3^{10}}=-0.0160$で、5項目と同じ大きさである。その先は増えるので、部分和で挟む方法では、これ以上狭められない。
+\end{kaitou}
+
+\section{ラプラスの方法}\label{sec:06-laplace}
+
+$\int g(x)e^{-\lambda\phi(x)}\,\dd x$を考える。$\phi$の最小値を$\phi(c)$とすると、$e^{-\lambda\phi(x)}=e^{-\lambda\phi(c)}e^{-\lambda(\phi(x)-\phi(c))}$で、2つ目の因子は、$\lambda$が大きいと$c$の近くにしか残らない。残る幅は、$\phi-\phi(c)$が$1/\lambda$程度になる範囲である。$\phi-\phi(c)\approx A\abs{x-c}^m$なら、幅は$(\lambda A)^{-1/m}$になる。最小点の近くの形が、$\lambda$のべきを決める（\cref{fig:06-four}）。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[name=p1,width=47mm,height=40mm,axis lines=left,xmin=-1.15,xmax=1.15,ymin=0,ymax=1.25,xtick={0},xticklabels={$c$},ytick=\empty,title={(1) 内点},title style={font=\small},tick label style={font=\small}]
+\addplot[draw=none,fill=bkblue!25,domain=-1:1,samples=81]{exp(-9*x*x)} \closedcycle;
+\addplot[thick,bkblue,domain=-1:1,samples=81]{exp(-9*x*x)};
+\addplot[thick,bkorange,dashed,domain=-1:1,samples=41]{x*x};
+\end{axis}
+\begin{axis}[name=p2,at={(p1.south east)},anchor=south west,xshift=5mm,width=42mm,height=40mm,axis lines=left,xmin=-0.05,xmax=1.15,ymin=0,ymax=1.25,xtick={0},xticklabels={$a$},ytick=\empty,title={(2) 端点・傾き$0$},title style={font=\small},tick label style={font=\small}]
+\addplot[draw=none,fill=bkblue!25,domain=0:1,samples=61]{exp(-9*x*x)} \closedcycle;
+\addplot[thick,bkblue,domain=0:1,samples=61]{exp(-9*x*x)};
+\addplot[thick,bkorange,dashed,domain=0:1,samples=41]{x*x};
+\end{axis}
+\begin{axis}[name=p3,at={(p2.south east)},anchor=south west,xshift=5mm,width=42mm,height=40mm,axis lines=left,xmin=-0.05,xmax=1.15,ymin=0,ymax=1.25,xtick={0},xticklabels={$a$},ytick=\empty,title={(3) 端点・傾き正},title style={font=\small},tick label style={font=\small}]
+\addplot[draw=none,fill=bkblue!25,domain=0:1,samples=61]{exp(-9*x)} \closedcycle;
+\addplot[thick,bkblue,domain=0:1,samples=61]{exp(-9*x)};
+\addplot[thick,bkorange,dashed,domain=0:1,samples=2]{x};
+\end{axis}
+\begin{axis}[name=p4,at={(p3.south east)},anchor=south west,xshift=5mm,width=47mm,height=40mm,axis lines=left,xmin=-1.15,xmax=1.15,ymin=0,ymax=1.25,xtick={0},xticklabels={$c$},ytick=\empty,title={(4) $\phi''(c)=0$},title style={font=\small},tick label style={font=\small}]
+\addplot[draw=none,fill=bkblue!25,domain=-1:1,samples=81]{exp(-9*x^4)} \closedcycle;
+\addplot[thick,bkblue,domain=-1:1,samples=81]{exp(-9*x^4)};
+\addplot[thick,bkorange,dashed,domain=-1:1,samples=41]{x^4};
+\end{axis}
+\end{tikzpicture}
+\caption{$\phi$（橙の破線）と$e^{-\lambda\phi}$（青の実線、$\lambda=9$）。青の面積が積分の値になる。(1)から順に$\phi=x^2$、$x^2$、$x$、$x^4$で、面積は$\lambda^{-1/2}$、その半分、$\lambda^{-1}$、$\lambda^{-1/4}$に比例する。}
+\label{fig:06-four}
+\end{figure}
+
+4つの場合を別々に証明するのではなく、片側の定理を1つ証明して、そこから導く。$\phi$の値として$\infty$を許し、$e^{-\infty}=0$とする。
+
+\needspace{76mm}
+\begin{teiri}[片側のラプラスの方法]\label{thm:laplace}
+$I$を$a$を左端とする区間（$a\in I$、右端は$\infty$でもよい）とし、$g:I\to\R$、$\phi:I\to(-\infty,\infty]$を可測とする。$\phi(a)<\infty$とし、次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item どの$\delta>0$でも$\inf\{\phi(x):x\in I,\ x\ge a+\delta\}>\phi(a)$である（空集合の下限は$\infty$とする）。
+\item 定数$A>0$、$m>0$があって、$x\downarrow a$で$\phi(x)-\phi(a)\sim A(x-a)^m$である。
+\item $x\downarrow a$で$g(x)\to g(a)$である。
+\item ある$\lambda_0$で$\int_I\abs ge^{-\lambda_0\phi}\,\dd x<\infty$である。
+\end{enumerate}
+このとき
+\begin{equation}\label{eq:06-lap}
+\lim_{\lambda\to\infty}(\lambda A)^{1/m}\,e^{\lambda\phi(a)}\int_Ig\,e^{-\lambda\phi}\,\dd x=g(a)\,\Gamma\Bigl(1+\frac1m\Bigr)
+\end{equation}
+である。$g(a)\ne0$なら、$\int_Ig\,e^{-\lambda\phi}\,\dd x\sim g(a)\,\Gamma(1+\frac1m)(\lambda A)^{-1/m}e^{-\lambda\phi(a)}$となる。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(H2)と(H3)より、$\delta>0$を小さくとると、$a\le x\le a+\delta$で
+\begin{equation}\label{eq:06-lapbd}
+\phi(x)-\phi(a)\ge\frac A2(x-a)^m,\qquad\abs{g(x)}\le\abs{g(a)}+1
+\end{equation}
+となる（$[a,a+\delta]\subset I$とする）。
+
+\textbf{外側（局所化）。}\quad (H1)より、$x\ge a+\delta$で$\phi(x)\ge\phi(a)+\eta$となる$\eta>0$がある。$\lambda\ge\lambda_0$なら$e^{-\lambda\phi}=e^{-(\lambda-\lambda_0)\phi}e^{-\lambda_0\phi}\le e^{-(\lambda-\lambda_0)(\phi(a)+\eta)}e^{-\lambda_0\phi}$なので
+\begin{equation}\label{eq:06-local}
+e^{\lambda\phi(a)}\int_{I\cap[a+\delta,\infty)}\abs g\,e^{-\lambda\phi}\,\dd x\le e^{-(\lambda-\lambda_0)\eta}\,e^{\lambda_0\phi(a)}\int_I\abs g\,e^{-\lambda_0\phi}\,\dd x
+\end{equation}
+である。(H4)より右辺は指数的に小さく、$(\lambda A)^{1/m}$を掛けても$0$に収束する。
+
+\textbf{内側（拡大と優収束）。}\quad $h=(\lambda A)^{-1/m}$、$x=a+hu$と置くと
+\[
+(\lambda A)^{1/m}e^{\lambda\phi(a)}\int_a^{a+\delta}g\,e^{-\lambda\phi}\,\dd x=\int_0^{\delta/h}g(a+hu)\,e^{-\lambda\{\phi(a+hu)-\phi(a)\}}\,\dd u
+\]
+となる。$u>0$を固定すると、$\lambda\to\infty$で$h\to0$だから、(H2)より指数は$-\lambda Ah^mu^m\{1+o(1)\}=-u^m\{1+o(1)\}$となり、(H3)と合わせて、被積分関数は$g(a)e^{-u^m}$に収束する。\cref{eq:06-lapbd}より、被積分関数の絶対値は、$\lambda$によらない$(\abs{g(a)}+1)e^{-u^m/2}$以下で、これは$(0,\infty)$で可積分である。優収束定理より、極限は$g(a)\int_0^\infty e^{-u^m}\,\dd u$である。$v=u^m$と置くと、$\int_0^\infty e^{-u^m}\,\dd u=\frac1m\int_0^\infty v^{1/m-1}e^{-v}\,\dd v=\frac1m\Gamma\bigl(\frac1m\bigr)=\Gamma\bigl(1+\frac1m\bigr)$となる。
+\end{proof}
+
+\noindent\textbf{使われる場所}：\cref{cor:four}、\cref{enshu:06-B2,enshu:06-C2}。
+
+内点$c$で最小になるときは、積分を$c$の左右に分け、左側は$x\mapsto2c-x$と折り返して、それぞれに\cref{thm:laplace}を使う。
+
+\needspace{88mm}
+\begin{kei}[ラプラスの方法の4つの場合]\label{cor:four}
+$I$を区間、$c\in I$とし、$g:I\to\R$、$\phi:I\to(-\infty,\infty]$を可測、$\phi(c)<\infty$とする。次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item どの$\delta>0$でも$\inf\{\phi(x):x\in I,\ \abs{x-c}\ge\delta\}>\phi(c)$である。
+\item $\phi$は$c$の近くで、下の(1)から(4)に出る階数まで連続微分可能である（端点では片側微分）。
+\item $g$は$c$で連続で、$g(c)\ne0$である。
+\item ある$\lambda_0$で$\int_I\abs ge^{-\lambda_0\phi}\,\dd x<\infty$である。
+\end{enumerate}
+このとき、$\lambda\to\infty$で次が成り立つ。\ \Shoumei
+\begin{enumerate}[label=(\arabic*),leftmargin=*]
+\item \textbf{内点}：$c$が$I$の内点で$\phi''(c)>0$なら
+$\displaystyle\int_Ig\,e^{-\lambda\phi}\,\dd x\sim g(c)\,e^{-\lambda\phi(c)}\sqrt{\frac{2\pi}{\lambda\phi''(c)}}$。
+\item \textbf{端点で傾き$0$}：$c$が$I$の左端で、$\phi'(c)=0$、$\phi''(c)>0$なら、(1)の右辺の$\dfrac12$倍。
+\item \textbf{端点で傾き正}：$c$が$I$の左端で$\phi'(c)>0$なら
+$\displaystyle\int_Ig\,e^{-\lambda\phi}\,\dd x\sim\frac{g(c)\,e^{-\lambda\phi(c)}}{\lambda\,\phi'(c)}$。
+\item \textbf{退化}：$c$が内点で、整数$j\ge2$について$\phi''(c)=\dots=\phi^{(2j-1)}(c)=0$、$\phi^{(2j)}(c)>0$なら
+$\displaystyle\int_Ig\,e^{-\lambda\phi}\,\dd x\sim2\,\Gamma\Bigl(1+\frac1{2j}\Bigr)\Bigl(\frac{(2j)!}{\lambda\,\phi^{(2j)}(c)}\Bigr)^{1/(2j)}g(c)\,e^{-\lambda\phi(c)}$。
+\end{enumerate}
+\end{kei}
+\begin{proof}
+$I\cap[c,\infty)$と、$c$が内点なら折り返した左側とに、\cref{thm:laplace}を$a=c$として使う。定理の仮定は、片側ごとに次のように確かめられる。
+\begin{itemize}
+\item 定理の(H1)は、系の(H1)の下限を片側に限ったものである。範囲を狭めると、下限は小さくならない。
+\item 定理の(H2)は、系の(H2)とテイラーの定理から出る。(1)と(4)では、$c$が内点の最小点なので$\phi'(c)=0$である。(1)と(2)では$j=1$として、$x\to c$で$\phi(x)-\phi(c)\sim\frac{\phi^{(2j)}(c)}{(2j)!}(x-c)^{2j}$だから、$m=2j$、$A=\phi^{(2j)}(c)/(2j)!$である。(3)では$m=1$、$A=\phi'(c)$である。
+\item 定理の(H3)は、系の(H3)の連続性から出る。
+\item 定理の(H4)は、系の(H4)の積分を片側に限ったものである。
+\end{itemize}
+片側の主要項は$\Gamma(1+\frac1m)(\lambda A)^{-1/m}g(c)e^{-\lambda\phi(c)}$で、$g(c)\ne0$だから、内点なら左右を足して$2$倍、(2)と(3)なら片側だけである。$m=2$では$\Gamma(\frac32)=\frac{\sqrt\pi}2$より、片側が$\frac{\sqrt\pi}2\sqrt{\frac2{\lambda\phi''(c)}}=\frac12\sqrt{\frac{2\pi}{\lambda\phi''(c)}}$となる。$m=1$では$\Gamma(2)=1$である。
+\end{proof}
+
+最小点が右端にあるときは、折り返して(2)か(3)を使う。最小点が2つ以上あるときは、区間を分けて足す。$\lambda$のべきが違うなら、遅く減る項だけが主要項に残る。たとえば内点の$\lambda^{-1/2}$は、端点の$\lambda^{-1}$より大きい。\cref{tab:06-four}に、4つの場合の例を示す。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{4つの場合の例。最後の列は、$\lambda=100$での（積分の値）÷（主要項）で、数値計算による}\label{tab:06-four}
+\begin{tabular}{L{26mm}L{53mm}L{42mm}C{18mm}}
+\toprule
+場合 & 積分 & 主要項 & 比 \\
+\midrule
+(1) 内点 & $\int_{-\infty}^\infty e^{-\lambda(\cosh x-1)}\,\dd x$ & $\sqrt{2\pi/\lambda}$ & $0.9988$ \\
+(2) 端点・傾き$0$ & $\int_0^\infty e^{-\lambda(\cosh x-1)}\,\dd x$ & $\frac12\sqrt{2\pi/\lambda}$ & $0.9988$ \\
+(3) 端点・傾き正 & $\int_0^\infty e^{-\lambda\sinh x}\,\dd x$ & $1/\lambda$ & $0.9999$ \\
+(4) 退化（$j=2$） & $\int_{-\infty}^\infty e^{-\lambda(\cosh x-1-x^2/2)}\,\dd x$ & $2\,\Gamma(\frac54)(24/\lambda)^{1/4}$ & $0.9959$ \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\cref{thm:laplace}の(H2)は、$\phi-\phi(a)$がべきで増えることを求める。$\phi(x)=e^{-1/x}$（$\phi(0)=0$）を$[0,1]$で考えると、$\phi$は$x=0$でどのべきよりも平らで、(H2)だけが成り立たない。$x=y/\log\lambda$と置くと$\lambda\phi=\lambda^{1-1/y}$で、これは$y<1$で$0$に、$y>1$で$\infty$に収束する。$y\ge2$では$\lambda\phi\ge\sqrt\lambda$だから、そこからの寄与は$e^{-\sqrt\lambda}\log\lambda\to0$以下である。よって$\int_0^1e^{-\lambda\phi}\,\dd x\sim\frac1{\log\lambda}$となり、べきの形にならない。(H1)は「最小点が1つしかない」より強い条件で、その差は次の例で分かる。
+
+\begin{hanrei}[最小点は1つだが、(H1)が成り立たない]\label{cex:laplace}
+$I=\R$、$\phi(x)=\dfrac{x^2}{1+x^4}$、$g(x)=\dfrac1{1+x^2}$とする。$x\ne0$なら$\phi(x)>0=\phi(0)$なので、最小点は$0$だけである。$\phi''(0)=2$、$g(0)=1$で、$g$は可積分だから(H4)も$\lambda_0=0$で成り立つ。\cref{cor:four}(1)の式は$\sqrt{\pi/\lambda}$となる。ところが$\phi(1/x)=\phi(x)$、$g(1/x)\frac1{x^2}=g(x)$なので、$x\mapsto1/x$と置換すると
+\[
+\int_{\abs x>1}g\,e^{-\lambda\phi}\,\dd x=\int_{\abs x<1}g\,e^{-\lambda\phi}\,\dd x
+\]
+である。$[-1,1]$の上では、$\phi$は$\abs x$について増加するので\cref{cor:four}(1)が使え、右辺は$\sqrt{\pi/\lambda}$に漸近する。したがって全体は$2\sqrt{\pi/\lambda}$に漸近し、公式の$2$倍になる。$\abs x\to\infty$で$\phi\to0$となり、(H1)の下限が$0$になることが原因である。
+\end{hanrei}
+
+(H4)を外した例は$\phi=x^2$、$g=e^{x^4}$で、積分はどの$\lambda$でも発散する。(H3)で$g(a)=0$となる場合は、\cref{eq:06-lap}の右辺が$0$になり、主要項は次のべきから出る（\cref{enshu:06-B2}）。
+
+\section{1次の補正とスターリングの公式}\label{sec:06-correction}
+
+主要項の誤差を知るには、次の項まで求めればよい。内点の場合に、$\phi$と$g$のテイラー展開を1段先まで使う。$\phi_k=\phi^{(k)}(c)$、$g_k=g^{(k)}(c)$と書く。
+
+\begin{teiri}[1次の補正]\label{thm:correction}
+\cref{cor:four}(1)の仮定に加えて、(H5) $c$の近くで$\phi$は$C^6$級、$g$は$C^4$級とする（$g(c)=0$でもよい）。このとき、$\lambda\to\infty$で
+\begin{align}\label{eq:06-corr}
+\int_Ig\,e^{-\lambda\phi}\,\dd x&=e^{-\lambda\phi(c)}\sqrt{\frac{2\pi}{\lambda\phi_2}}\Bigl\{g_0+\frac{C_1}\lambda+O(\lambda^{-2})\Bigr\},\\
+C_1&=\frac{g_2}{2\phi_2}-\frac{g_1\phi_3}{2\phi_2^2}+g_0\Bigl(\frac{5\phi_3^2}{24\phi_2^3}-\frac{\phi_4}{8\phi_2^2}\Bigr)\notag
+\end{align}
+である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+\cref{eq:06-local}と同じ評価により、$\abs{x-c}>\delta$の寄与は指数的に小さい。$h=\lambda^{-1/2}\le1$、$x=c+hs$と置くと、$\abs{x-c}\le\delta$の寄与は$e^{-\lambda\phi(c)}h\int_{\abs s\le\delta/h}g(c+hs)\,e^{-\phi_2s^2/2-\Psi}\,\dd s$である。ここで(H5)とテイラーの定理より
+\[
+\Psi=\lambda\Bigl\{\phi(c+hs)-\phi(c)-\frac{\phi_2}2h^2s^2\Bigr\}=h\frac{\phi_3}6s^3+h^2\frac{\phi_4}{24}s^4+h^3\frac{\phi_5}{120}s^5+h^4R,\qquad\abs R\le C\abs s^6
+\]
+である。$\abs\Psi\le Ch\abs s^3\le C\delta s^2$（$\abs{hs}\le\delta\le1$、$C$は取り直す）なので、$\delta$を小さくとれば$\abs\Psi\le\frac{\phi_2}4s^2$となる。$e^{-\Psi}=1-\Psi+\frac{\Psi^2}2-\frac{\Psi^3}6+R'$、$\abs{R'}\le\frac{\Psi^4}{24}e^{\abs\Psi}$と、$g(c+hs)=g_0+hg_1s+h^2\frac{g_2}2s^2+h^3\frac{g_3}6s^3+O(h^4s^4)$を掛けて、$h$のべきで整理すると
+\begin{align*}
+g(c+hs)\,e^{-\Psi}={}&g_0+h\,q_1(s)+h^2\Bigl\{\frac{g_2}2s^2-\frac{g_1\phi_3}6s^4+g_0\Bigl(\frac{\phi_3^2}{72}s^6-\frac{\phi_4}{24}s^4\Bigr)\Bigr\}+h^3q_3(s)+\rho,\\
+\abs\rho\le{}&C'h^4(1+\abs s^{22})\,e^{\phi_2s^2/4}
+\end{align*}
+となる。$h^4$以上の項は、$h\le1$と、多項式を$1+\abs s^{22}$の定数倍で抑えることから$\rho$に入れた。$\Psi$の各項は$h^js^{j+2}$、$g$の各項は$h^js^j$の形なので、$h$の次数と$s$の次数の偶奇は一致する。よって$q_1,q_3$は奇関数で、対称な範囲$\abs s\le\delta/h$で$e^{-\phi_2s^2/2}$を掛けて積分すると$0$になる。$\rho$の寄与は、$\int(1+\abs s^{22})e^{-\phi_2s^2/4}\,\dd s<\infty$より$O(h^4)=O(\lambda^{-2})$である。残りの項では、積分範囲を$\R$に広げても指数的に小さい誤差しか出ない。
+
+$s$を平均$0$、分散$1/\phi_2$の正規分布に従う確率変数とみると、$\E[s^2]=\frac1{\phi_2}$、$\E[s^4]=\frac3{\phi_2^2}$、$\E[s^6]=\frac{15}{\phi_2^3}$である。したがって$h^2=\frac1\lambda$の係数は
+\[
+\frac{g_2}2\cdot\frac1{\phi_2}-\frac{g_1\phi_3}6\cdot\frac3{\phi_2^2}+g_0\Bigl(\frac{\phi_3^2}{72}\cdot\frac{15}{\phi_2^3}-\frac{\phi_4}{24}\cdot\frac3{\phi_2^2}\Bigr)=C_1
+\]
+となる。
+\end{proof}
+
+\noindent\textbf{使われる場所}：\cref{ex:stirling}、\cref{reidai:06-2}、\cref{enshu:06-B3,enshu:06-C1,enshu:06-D1}。
+
+3次の項$\phi_3$は、1次では左右で打ち消し合い、2乗になって初めて効く。補正が$\lambda^{-1/2}$ではなく$\lambda^{-1}$から始まるのは、このためである。端点の場合は打ち消し合わないので、一般に$\lambda^{-1/2}$の補正が出る（\cref{enshu:06-C1}(4)）。
+
+\begin{rei}[スターリングの公式]\label{ex:stirling}
+$\lambda>0$で$\Gamma(\lambda+1)=\int_0^\infty x^\lambda e^{-x}\,\dd x$である。このままでは$\int g\,e^{-\lambda\phi}$の形にならず、$x^\lambda e^{-x}$の最大点$x=\lambda$も動く。$x=\lambda z$と置いて最大点を固定すると
+\[
+\Gamma(\lambda+1)=\lambda^{\lambda+1}e^{-\lambda}\int_0^\infty e^{-\lambda\phi(z)}\,\dd z,\qquad\phi(z)=z-1-\log z
+\]
+となる。$\phi'(z)=1-\frac1z$より、$\phi$は$z=1$まで減少し、その後は増加するので、\cref{cor:four}の(H1)が成り立つ。(H4)は$\lambda_0=1$で$\int_0^\infty ze^{1-z}\,\dd z=e<\infty$である。$\phi(1)=0$、$\phi_2=1$、$\phi_3=-2$、$\phi_4=6$だから、$g\equiv1$として$C_1=\frac{5\cdot4}{24}-\frac68=\frac1{12}$となり
+\begin{equation}\label{eq:06-stirling}
+\Gamma(\lambda+1)=\sqrt{2\pi\lambda}\,\lambda^\lambda e^{-\lambda}\Bigl\{1+\frac1{12\lambda}+O(\lambda^{-2})\Bigr\}
+\end{equation}
+を得る。概念ノート「スターリングの公式」の精密版と、係数$\frac1{12}$まで一致する。$\lambda=10$では、主要項は$3598696$、補正すると$3628685$で、$10!=3628800$との相対誤差は$0.8\%$から$0.003\%$に減る（数値計算による）。
+\end{rei}
+
+(H5)の滑らかさは、証明で$h^3$までの展開に使った。$\phi(x)=\frac{x^2}2+\abs x^3$は$C^2$級で、\cref{cor:four}(1)は使えるが、(H5)が成り立たない。$x=hs$と置くと、指数は$-\frac{s^2}2-h\abs s^3$で、$h$の1次の項が偶関数だから消えない。$\int_{-\infty}^\infty e^{-\lambda\phi}\,\dd x=\sqrt{\frac{2\pi}\lambda}\bigl\{1-\frac{\E\abs Z^3}{\sqrt\lambda}+O(\lambda^{-1})\bigr\}$（$Z$は標準正規分布に従い、$\E\abs Z^3=2\sqrt{2/\pi}$）となり、補正は$\lambda^{-1/2}$から始まる。
+
+\section{ベイズの周辺尤度とBIC}\label{sec:06-bic}
+
+モデルを比べるとき、ベイズ統計では、母数を事前分布で平均した\emphx{周辺尤度}（marginal likelihood）
+\[
+m_n=\int_\Theta e^{\ell_n(\theta)}w(\theta)\,\dd\theta
+\]
+を使う。標本の大きさ$n$が大きいと、$\ell_n$の山は鋭くなり、ラプラスの方法が使えそうに見える。ただし、$\ell_n$は$n$の定数倍ではなく、最大点$\hat\theta_n$も$n$とともに動くので、\cref{thm:laplace}はそのままでは使えない。そこで、観測値の列を固定し、対数尤度の列がみたすべき条件を並べて、同じ筋道で証明し直す。
+
+\begin{teiri}[周辺尤度の漸近評価]\label{thm:bic}
+$\Theta\subset\R^k$を可測集合、$w$を$\Theta$上の確率密度、$\ell_n:\Theta\to[-\infty,\infty)$を可測関数とする。$\Theta$の内点$\theta_0$について、次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $w$は$\theta_0$で連続で、$w(\theta_0)>0$である。
+\item $\hat\theta_n\to\theta_0$である。$\theta_0$の、$n$によらないある近傍で$\ell_n$は$C^2$級で、十分大きい$n$で$\nabla\ell_n(\hat\theta_n)=0$である。$J_n(\theta)=-\frac1n\nabla^2\ell_n(\theta)$とおくと、$J_n(\hat\theta_n)\to J$（$J$は正定値）である。
+\item $\rho\downarrow0$で$0$に収束する関数$\varepsilon(\rho)$があって、十分大きい$n$と小さい$\rho$で、$\lvert\theta-\hat\theta_n\rvert\le\rho$なら$\lVert J_n(\theta)-J_n(\hat\theta_n)\rVert\le\varepsilon(\rho)$である。
+\item どの$\rho>0$にも$\eta>0$があって、十分大きい$n$で、$\lvert\theta-\hat\theta_n\rvert>\rho$なら$\ell_n(\theta)\le\ell_n(\hat\theta_n)-n\eta$である。
+\end{enumerate}
+このとき、$n\to\infty$で
+\begin{equation}\label{eq:06-marg}
+m_n\sim e^{\ell_n(\hat\theta_n)}\Bigl(\frac{2\pi}n\Bigr)^{k/2}\frac{w(\theta_0)}{\sqrt{\det J}}
+\end{equation}
+である。したがって
+\begin{equation}\label{eq:06-bic}
+-2\log m_n=\underbrace{-2\ell_n(\hat\theta_n)+k\log n}_{\mathrm{BIC}}-k\log(2\pi)+\log\det J-2\log w(\theta_0)+o(1)
+\end{equation}
+となる。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$J$の最小固有値を$\mu_0>0$とする。(H1)から(H3)より、$\rho$を小さく、$n$を大きくとると、$\lvert\theta-\hat\theta_n\rvert\le\rho$で、$\theta\in\Theta$、$\ell_n$は$C^2$級、$w(\theta)\le2w(\theta_0)$、かつすべての$u\in\R^k$で$u\transp J_n(\theta)u\ge\frac{\mu_0}2\abs u^2$となる。
+
+\textbf{外側。}\quad (H4)より$\int_{\lvert\theta-\hat\theta_n\rvert>\rho}e^{\ell_n}w\,\dd\theta\le e^{\ell_n(\hat\theta_n)-n\eta}\int w\,\dd\theta=e^{\ell_n(\hat\theta_n)}e^{-n\eta}$で、$n^{k/2}e^{-n\eta}\to0$である。
+
+\textbf{内側。}\quad $\theta=\hat\theta_n+n^{-1/2}u$と置く。$\nabla\ell_n(\hat\theta_n)=0$とテイラーの定理より、$\hat\theta_n$と$\theta$を結ぶ線分上の点$\theta^*$があって、$\ell_n(\theta)-\ell_n(\hat\theta_n)=-\frac12u\transp J_n(\theta^*)u$となる。よって
+\[
+n^{k/2}e^{-\ell_n(\hat\theta_n)}\int_{\lvert\theta-\hat\theta_n\rvert\le\rho}e^{\ell_n}w\,\dd\theta=\int_{\abs u\le\rho\sqrt n}w\Bigl(\hat\theta_n+\frac u{\sqrt n}\Bigr)e^{-u\transp J_n(\theta^*)u/2}\,\dd u
+\]
+である。$u$を固定すると、$\lVert J_n(\theta^*)-J_n(\hat\theta_n)\rVert\le\varepsilon(\abs u/\sqrt n)\to0$と(H2)より$J_n(\theta^*)\to J$で、(H1)より$w(\hat\theta_n+u/\sqrt n)\to w(\theta_0)$である。被積分関数は$2w(\theta_0)e^{-\mu_0\abs u^2/4}$以下なので、優収束定理と(K1)より、右辺は$w(\theta_0)(2\pi)^{k/2}(\det J)^{-1/2}$に収束する。\cref{eq:06-bic}は、\cref{eq:06-marg}の対数をとったものである。
+\end{proof}
+
+\noindent\textbf{使われる場所}：\cref{reidai:06-2}、\cref{enshu:06-B4,enshu:06-C3}。証明の筋道は\cref{cor:multi}でも使う。
+
+\cref{eq:06-bic}の最初の2項が\emphx{ベイズ情報量規準}（Bayesian information criterion; BIC）で、シュワルツ（G. Schwarz）が導いた\cite{schwarz1978}。残りの項は$n$が増えても有界なので、BICの差が大きいときは、周辺尤度の順序と合う。一方、BICから計算した周辺尤度の比には、母数の数$k$、行列$J$、事前密度の値$w(\theta_0)$で決まる有界な因子の誤差が残る。
+
+この定理は、観測値の列を固定した主張である。独立同分布の標本では、$\hat\theta_n$の一致性、対数尤度の2階微分の一様な大数の法則、識別可能性から、(H2)から(H4)が、確率が$1$に近づく事象の上で成り立つことを示す。これは最尤推定量の漸近理論（ST1）の仕事で、ここでは示さない。仮定が成り立たない場合のうち、よく出会うものは次の2つで、影響の大きさが違う。
+
+\textbf{真の母数が境界にあるとき。}\quad $\theta_0$が内点であるという仮定が壊れ、\cref{eq:06-marg}の定数因子が変わる。例として、平均$\theta$、分散$1$の正規分布で$\Theta=[0,\infty)$、$w(\theta)=e^{-\theta}$、$\theta_0=0$とし、標本平均がちょうど$0$の標本を考える。$\ell_n(\theta)=\ell_n(0)-\frac n2\theta^2$、$\hat\theta_n=0$で、(H1)から(H4)は、微分を$0$での片側微分と読めば$J=1$で成り立つ。ところが、$\theta=u/\sqrt n$と置くと、$u$の範囲は半分の$u\ge0$だけなので
+\[
+m_n=\frac{e^{\ell_n(0)}}{\sqrt n}\int_0^\infty e^{-u/\sqrt n}\,e^{-u^2/2}\,\dd u\sim\frac12\,e^{\ell_n(0)}\sqrt{\frac{2\pi}n}
+\]
+となり、\cref{eq:06-marg}の右辺の$\frac12$倍である。$-2\log m_n$に加わるのは$2\log2$だけで、$\log n$の係数は、この例では変わらない。
+
+\textbf{母数を識別できないとき。}\quad (H2)や(H4)が壊れ、罰則そのものが$k\log n$でなくなることがある（\cref{enshu:06-C3}）。
+
+\begin{reidai}[ベルヌーイ分布と一様事前分布]\label{reidai:06-2}
+$X_1,\dots,X_n$は独立に、成功確率$\theta\in(0,1)$のベルヌーイ分布に従う。事前密度を$w(\theta)=1$（$0<\theta<1$）とする。観測値の平均$\bar x_n$は$0<\bar x_n<1$で、$\bar x_n\to\theta_0\in(0,1)$とする。周辺尤度を\cref{thm:bic}で近似し、$n=20$、成功10回のとき、厳密な値と比べよ。
+\end{reidai}
+\begin{kaitou}{reidai:06-2}
+\textbf{確率関数と尤度。}\quad 1観測の確率関数は$\theta^x(1-\theta)^{1-x}$（$x=0,1$）なので、$s=\sum x_i=n\bar x_n$とおくと、尤度は$\theta^s(1-\theta)^{n-s}$、対数尤度は$\ell_n(\theta)=n\{\bar x_n\log\theta+(1-\bar x_n)\log(1-\theta)\}$である。
+
+\textbf{最大化と(H2)、(H3)。}\quad $\ell_n'(\theta)=n\bigl(\frac{\bar x_n}\theta-\frac{1-\bar x_n}{1-\theta}\bigr)=0$より$\hat\theta_n=\bar x_n$で、$J_n(\theta)=\frac{\bar x_n}{\theta^2}+\frac{1-\bar x_n}{(1-\theta)^2}>0$だから、$\ell_n$は凹で、これが最大点である。$J_n(\hat\theta_n)=\frac1{\bar x_n(1-\bar x_n)}\to\frac1{\theta_0(1-\theta_0)}=J$となる。$J_n'(\theta)$は、$\theta_0$を含み$0$と$1$から離れた区間で、$n$によらず有界なので、(H3)は$\varepsilon(\rho)=C\rho$で成り立つ。(H1)は$w\equiv1$より成り立つ。
+
+\textbf{(H4)。}\quad $0<\theta<1$で$J_n(\theta)\ge\bar x_n+(1-\bar x_n)=1$なので、テイラーの定理より$\ell_n(\theta)\le\ell_n(\hat\theta_n)-\frac n2(\theta-\hat\theta_n)^2$である。$\eta=\frac{\rho^2}2$とすればよい。
+
+以上から、$m_n\sim\bar x_n^s(1-\bar x_n)^{n-s}\sqrt{\dfrac{2\pi\theta_0(1-\theta_0)}n}$となる。
+
+\textbf{数値。}\quad $n=20$、$s=10$では、厳密な値は$m_n=\int_0^1\theta^{10}(1-\theta)^{10}\,\dd\theta=\frac{10!\,10!}{21!}=\frac1{21\times184756}=2.577\times10^{-7}$である。近似は、$\theta_0$を$\bar x_n=\frac12$で置き換えて$2^{-20}\sqrt{\frac\pi{40}}=\frac{0.2802}{1048576}=2.673\times10^{-7}$で、厳密な値は近似の$0.964$倍である。\cref{thm:correction}の補正は、$\phi=-\frac12\log\theta-\frac12\log(1-\theta)$、$\phi_2=4$、$\phi_3=0$、$\phi_4=96$より$1-\frac{96}{8\cdot16\cdot20}=0.9625$で、差をほぼ説明する。
+\end{kaitou}
+
+$n$を実数の$\lambda$に、$\ell_n$を$-\lambda\phi$に、$w$を$g$に置き換えると、同じ筋道で多次元版が出る。
+
+\needspace{62mm}
+\begin{kei}[多次元のラプラスの方法]\label{cor:multi}
+$\Theta\subset\R^k$を可測集合、$c$をその内点とし、$g:\Theta\to\R$、$\phi:\Theta\to(-\infty,\infty]$を可測、$\phi(c)<\infty$とする。次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item どの$\delta>0$でも$\inf\{\phi(x):x\in\Theta,\ \abs{x-c}\ge\delta\}>\phi(c)$である。
+\item $\phi$は$c$の近くで$C^2$級で、$\nabla^2\phi(c)$は正定値である。
+\item $g$は$c$で連続で、$g(c)\ne0$である。
+\item ある$\lambda_0$で$\int_\Theta\abs ge^{-\lambda_0\phi}\,\dd x<\infty$である。
+\end{enumerate}
+このとき、$\lambda\to\infty$で$\displaystyle\int_\Theta g\,e^{-\lambda\phi}\,\dd x\sim g(c)\,e^{-\lambda\phi(c)}\Bigl(\frac{2\pi}\lambda\Bigr)^{k/2}\frac1{\sqrt{\det\nabla^2\phi(c)}}$である。\ \Shoumei
+\end{kei}
+\begin{proof}
+$\delta$を小さくとる。$\abs{x-c}\ge\delta$の寄与は、(H1)と(H4)より、\cref{eq:06-local}と同じ評価で指数的に小さい。(H1)と(H2)より$c$は内点の最小点なので、$\nabla\phi(c)=0$である。$\abs{x-c}<\delta$で$x=c+\lambda^{-1/2}u$と置くと、テイラーの定理と(H2)より、指数は$-\lambda\{\phi(x)-\phi(c)\}=-\frac12u\transp\nabla^2\phi(x^*)u$（$x^*$は$c$と$x$を結ぶ線分上の点）で、$\nabla^2\phi(c)$の最小固有値を$\mu_0$とすると$-\frac{\mu_0}4\abs u^2$以下になる。(H3)より、被積分関数の絶対値は$(\abs{g(c)}+1)e^{-\mu_0\abs u^2/4}$以下で、$g(c)e^{-u\transp\nabla^2\phi(c)u/2}$に各点で収束する。優収束定理と(K1)から結論が出る。
+\end{proof}
+
+\section{障壁を越える時間：クラマースの公式}\label{sec:06-kramers}
+
+熱ゆらぎを受ける粒子が、ポテンシャルの井戸から障壁を越えて出るまでの平均時間を求める。過減衰ランジュバン方程式
+\[
+\gamma\,\dd X_t=-U'(X_t)\,\dd t+\sqrt{2\gamma k_BT}\,\dd W_t\qquad(D=k_BT/\gamma,\ \beta=1/(k_BT))
+\]
+に従う$X_t$が、$x_0$から出発して$q>x_0$に初めて着く時刻を$\tau_q$とする。$U$が$C^2$級で$\int_{-\infty}^qe^{-\beta U}\,\dd z<\infty$なら
+\begin{equation}\label{eq:06-mfpt}
+\E_{x_0}[\tau_q]=\frac1D\int_{x_0}^qe^{\beta U(y)}\int_{-\infty}^ye^{-\beta U(z)}\,\dd z\,\dd y
+\end{equation}
+となる。これが(K6)で、PR6で示す。ここでは\cref{eq:06-mfpt}を認め、\textbf{右辺の二重積分が$\beta\to\infty$（低温）でどう振る舞うか}だけを証明する。
+
+被積分関数は$e^{\beta\{U(y)-U(z)\}}$で、$U(y)$が大きく$U(z)$が小さいところ、つまり$y$が障壁の頂上$x_b$、$z$が井戸の底$x_a$の近くにあるところが効く。$z$の積分では$x_a$が内点の最小点になる。$y$の積分では、$x_b$が積分範囲の内点か端点かが、$q$の選び方で変わる。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[name=top,width=135mm,height=48mm,axis lines=left,xmin=-1.75,xmax=1.75,ymin=-0.34,ymax=0.36,xtick={-1,0,1},xticklabels={$x_a$,$x_b$,$x_c$},ytick=\empty,ylabel={$U$},ylabel style={rotate=-90},tick label style={font=\small}]
+\addplot[thick,black,domain=-1.68:1.68,samples=121]{x^4/4-x^2/2};
+\draw[gray!70,dotted] (axis cs:-1,-0.25)--(axis cs:0.45,-0.25);
+\draw[<->,gray!80!black] (axis cs:0.1,-0.25)--(axis cs:0.1,0);
+\draw[gray!70,dotted] (axis cs:0,0)--(axis cs:0.45,0);
+\node[left,font=\small] at (axis cs:0.1,-0.15) {$\Delta U$};
+\draw[-{Stealth},thick,bkred] (axis cs:-1,0.20)--(axis cs:0,0.20);
+\node[above,font=\small,bkred] at (axis cs:-0.5,0.20) {$\tau_{x_b}$};
+\draw[-{Stealth},thick,bkgreen] (axis cs:-1,0.10)--(axis cs:1,0.10);
+\node[above,font=\small,bkgreen] at (axis cs:0.6,0.10) {$\tau_{x_c}$};
+\end{axis}
+\begin{axis}[at={(top.south west)},anchor=north west,yshift=-9mm,width=135mm,height=42mm,axis lines=left,xmin=-1.75,xmax=1.75,ymin=0,ymax=1.25,xtick={-1,0,1},xticklabels={$x_a$,$x_b$,$x_c$},ytick=\empty,tick label style={font=\small}]
+\addplot[draw=none,fill=bkblue!25,domain=-1.7:0,samples=121]{exp(-20*(x^4/4-x^2/2+0.25))} \closedcycle;
+\addplot[thick,bkblue,domain=-1.7:0,samples=121]{exp(-20*(x^4/4-x^2/2+0.25))};
+\addplot[thick,bkblue,dotted,domain=0:1.7,samples=121]{exp(-20*(x^4/4-x^2/2+0.25))};
+\addplot[draw=none,fill=bkred!25,domain=-1:0,samples=81]{exp(20*(x^4/4-x^2/2))} \closedcycle;
+\addplot[draw=none,fill=bkgreen!20,domain=0:1,samples=81]{exp(20*(x^4/4-x^2/2))} \closedcycle;
+\addplot[thick,bkorange,domain=-1:1,samples=121]{exp(20*(x^4/4-x^2/2))};
+\node[font=\small,bkblue] at (axis cs:-1.45,0.95) {$e^{-\beta U(z)}$};
+\node[font=\small,bkorange!80!black] at (axis cs:0.45,0.95) {$e^{\beta U(y)}$};
+\end{axis}
+\end{tikzpicture}
+\caption{上：二重井戸のポテンシャルと、2つの初到達時刻。下：二重積分に効く2つの山（高さを$1$にそろえた。$\beta\Delta U=5$）。$z$の積分（青）は井戸の底の山を全部含む。$y$の積分は、$q=x_b$なら赤い左半分だけ、$q=x_c$なら赤と緑の両方を含む。}
+\label{fig:06-kramers}
+\end{figure}
+
+\needspace{80mm}
+\begin{teiri}[クラマースの公式]\label{thm:kramers}
+$x_a<x_b\le q$とし、$U:\R\to\R$は$C^2$級とする。次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item （井戸）$U''(x_a)>0$で、どの$\delta>0$でも$\inf\{U(z):z\le x_b,\ \abs{z-x_a}\ge\delta\}>U(x_a)$である。
+\item （障壁）$U'(x_b)=0$、$U''(x_b)<0$で、どの$\delta>0$でも$\sup\{U(y):x_a\le y\le x_b-\delta\}<U(x_b)$である。
+\item （障壁の先）$q>x_b$のとき、$U$は$[x_b,q]$で増加しない。
+\item （閉じ込め）ある$\beta_0>0$で$\int_{-\infty}^{x_b}e^{-\beta_0U}\,\dd z<\infty$である。
+\end{enumerate}
+\cref{eq:06-mfpt}の右辺（$x_0=x_a$）を$T(q)$と書く。$\Delta U=U(x_b)-U(x_a)$とすると、$\beta\to\infty$で
+\begin{equation}\label{eq:06-kramers}
+T(q)\sim\frac{2\pi\gamma}{\sqrt{U''(x_a)\,\abs{U''(x_b)}}}\,e^{\beta\Delta U}\quad(q>x_b),\qquad
+T(x_b)\sim\frac12\cdot\frac{2\pi\gamma}{\sqrt{U''(x_a)\,\abs{U''(x_b)}}}\,e^{\beta\Delta U}
+\end{equation}
+である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$F(y)=\int_{-\infty}^ye^{-\beta U(z)}\,\dd z$とおく。$F$は$y$について増加し、$T(q)=\beta\gamma\int_{x_a}^qe^{\beta U(y)}F(y)\,\dd y$である。
+
+\textbf{$F$の評価。}\quad (H1)より$U(x_b)>U(x_a)$なので、$\delta>0$を十分小さくとると、$[x_b-\delta,x_b+\delta]$で$U>U(x_a)$、かつ$x_b-\delta>x_a$となる。このとき、$y=x_b-\delta$でも$y=x_b+\delta$でも、$(-\infty,y]$の上で$U$の最小点は内点$x_a$だけで、\cref{cor:four}の(H1)も、定理の(H1)と$U$の連続性から成り立つ。(H4)と、有界な区間での$U$の連続性より、$e^{-\beta_0U}$は$(-\infty,y]$で可積分である。\cref{cor:four}(1)より、どちらの$y$でも
+\begin{equation}\label{eq:06-F}
+F(y)\sim F_*:=\sqrt{\frac{2\pi}{\beta U''(x_a)}}\,e^{-\beta U(x_a)}
+\end{equation}
+となる。$F$は増加するので、$\abs{y-x_b}\le\delta$では$F(x_b-\delta)\le F(y)\le F(x_b+\delta)$となり、$F(y)=F_*\{1+o(1)\}$が、この範囲の$y$について一様に成り立つ。
+
+\textbf{頂上の近く。}\quad $B_\delta=\{y\in[x_a,q]:\abs{y-x_b}\le\delta\}$とおく。$\delta$をさらに小さくとれば、$U''(x_b)<0$より、$x_b$は$B_\delta$での$U$のただ1つの最大点である。$\phi=-U$に\cref{cor:four}を使う。$q>x_b$なら、$x_b$は$B_\delta$の内点なので(1)、$q=x_b$なら、$x_b$は$B_\delta$の右端で、(H2)の$U'(x_b)=0$より(2)により
+\[
+\int_{B_\delta}e^{\beta U(y)}F(y)\,\dd y\sim c_q\sqrt{\frac{2\pi}{\beta\abs{U''(x_b)}}}\,e^{\beta U(x_b)}F_*,\qquad c_q=\begin{cases}1&(q>x_b)\\\frac12&(q=x_b)\end{cases}
+\]
+となる。$\beta\gamma$を掛けると、\cref{eq:06-kramers}の右辺である。
+
+\textbf{頂上の手前。}\quad $x_a\le y\le x_b-\delta$では、(H2)より、ある$\eta>0$で$U(y)\le U(x_b)-\eta$であり、$F(y)\le F(x_b+\delta)$である。よって寄与は$(x_b-x_a)e^{\beta U(x_b)-\beta\eta}F(x_b+\delta)$以下で、主要項に比べて指数的に小さい。
+
+\textbf{頂上の先。}\quad $q>x_b+\delta$のとき、$x_b+\delta\le y\le q$の寄与を調べる。(H3)と$U''(x_b)<0$より、$U(y)\le U(x_b+\delta)\le U(x_b)-\eta$としてよい。$F(y)$を$z=x_b+\delta$で分けると、$z\le x_b+\delta$の部分は$F(x_b+\delta)$なので、寄与は上と同じく指数的に小さい。$x_b+\delta\le z\le y$の部分では、(H3)より$U(y)\le U(z)$なので$e^{\beta\{U(y)-U(z)\}}\le1$で、寄与は$(q-x_b)^2$以下である。主要項は$e^{\beta\Delta U}/\beta$の定数倍で$\infty$に発散するので、これも無視できる。
+\end{proof}
+
+\noindent\textbf{使われる場所}：\cref{reidai:06-3}、\cref{enshu:06-B5,enshu:06-C1,enshu:06-D1}。
+
+$q>x_b$である限り、主要項は$q$によらない。反対側の井戸の底$x_c$でも、頂上から少し先の点でも同じである。一方、頂上そのものに着くまでの時間は半分になる。$T(x_c)-T(x_b)$は、頂上から出発して$x_c$に着くまでの平均時間で（(K6)と、二重積分の範囲の差から分かる）、\cref{eq:06-kramers}より、これも$T(x_b)$と同じ大きさになる。頂上に着いた粒子は、ほぼ$\frac12$の確率で元の井戸に落ち、そこからもう一度やり直すからである。やり直しにかかる時間を$t$とすると、$t=\frac12\cdot0+\frac12\{T(x_b)+t\}$より$t=T(x_b)$で、合計は$2T(x_b)$になる。この説明は直観で、証明は上の定理である。
+
+\begin{warnbox}[どこに着くまでの時間か]
+クラマースの公式を書くときは、到達点を必ず書く。障壁を越えて反対側の井戸に着くまでの平均時間は$\frac{2\pi\gamma}{\sqrt{U''(x_a)\abs{U''(x_b)}}}e^{\beta\Delta U}$、障壁の頂上に着くまでの平均時間は、その半分である。\emphx{脱出率}（escape rate）は$1/T(x_c)=1/\{2T(x_b)\}$で、頂上までの平均時間の逆数をとると、$2$倍大きく見積もる。逆向きの脱出率には、反対側の井戸の$U''(x_c)$と、そこから測った障壁の高さを使う。
+\end{warnbox}
+
+仮定を外した例を挙げる。(H4)だけを外すには、井戸の近くと$x_a$より右の形を変えず、$z\le x_a-1$で$U(z)=U(x_b)$（定数）とし、その間を、左へ行くほど高くなるように$C^2$級でつなぐ。(H1)から(H3)は成り立つが、どの$\beta$でも$\int_{-\infty}^{x_b}e^{-\beta U}\,\dd z=\infty$なので、$F=\infty$となり、\cref{eq:06-mfpt}の右辺は$\infty$である。$U(z)\to-\infty$（$z\to-\infty$）としても右辺は$\infty$になるが、このときは(H1)と(H4)の両方が壊れている。(H1)の$U''(x_a)>0$を外して井戸の底を平らにすると、\cref{cor:four}(4)より$F_*$のべきが変わり、前因子が温度に依存する。たとえば$x_a$の近くで$U-U(x_a)\approx A(x-x_a)^4$なら、前因子は$\beta^{1/4}$に比例する。(H3)を外して$q$の手前にもっと高い障壁を置くと、二重積分は、そちらの頂上と、そこから見て最も低い井戸の組で決まり、\cref{eq:06-kramers}より指数的に大きくなる。
+
+\cref{eq:06-kramers}は、1次元、過減衰、低温の極限の式である。クラマース\cite{kramers1940}は摩擦の強さによる違いも調べた。その後の発展は、H\"anggiらの総説\cite{hanggi1990}にまとめられている。
+
+\begin{reidai}[二重井戸]\label{reidai:06-3}
+無次元化した$U(x)=\frac{x^4}4-\frac{x^2}2$、$\gamma=1$、$x_a=-1$、$x_b=0$、$x_c=1$について、\cref{thm:kramers}の仮定を確かめよ。$T(x_b)$と$T(x_c)$の数値積分を公式と比べ、公式が使えない範囲を調べよ。
+\end{reidai}
+\begin{kaitou}{reidai:06-3}
+$U'(x)=x(x-1)(x+1)$なので、$U$は$(-\infty,-1]$で減少、$[-1,0]$で増加、$[0,1]$で減少する。これと$U''(x)=3x^2-1$、$U''(-1)=2$、$U''(0)=-1$から(H1)、(H2)、(H3)が成り立つ。$\abs x\to\infty$で$U$は$\frac{x^4}8$以上になるので(H4)も成り立つ。$\Delta U=\frac14$だから、公式の値は$\frac{2\pi}{\sqrt2}e^{\beta/4}=4.443\,e^{\beta/4}$である。
+
+\textbf{元の単位への戻し方。}\quad 長さの単位を$L$、エネルギーの単位を$E_0$とすると、元のポテンシャルは$E_0U(x/L)$、時間の単位は$\gamma L^2/E_0$である。下の表の$k_BT$は、元の$k_BT$を$E_0$で割った値を表す。無次元の平均時間に$\gamma L^2/E_0$を掛ければ、元の時間に戻る。表の比は、単位によらない。
+
+$T(x_b)$と$T(x_c)$を数値積分で求め、公式の値$T_{\mathrm K}=4.443\,e^{\beta/4}$で割った。
+\begin{center}\small
+\begin{tabular}{ccccc}
+\toprule
+$k_BT$ & $\beta\Delta U$ & $T(x_b)/T_{\mathrm K}$ & $T(x_c)/T_{\mathrm K}$ & $T(x_c)/T(x_b)$ \\
+\midrule
+$0.25$ & $1$ & $0.476$ & $1.182$ & $2.486$ \\
+$0.15$ & $1.67$ & $0.547$ & $1.256$ & $2.296$ \\
+$0.1$ & $2.5$ & $0.569$ & $1.224$ & $2.150$ \\
+$0.05$ & $5$ & $0.549$ & $1.107$ & $2.016$ \\
+$0.03$ & $8.33$ & $0.527$ & $1.054$ & $2.001$ \\
+$0.02$ & $12.5$ & $0.517$ & $1.034$ & $2.000$ \\
+$0.01$ & $25$ & $0.508$ & $1.016$ & $2.000$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+温度を下げると、頂上までの比は$\frac12$に、反対側の井戸までの比は$1$に近づく（\cref{fig:06-num}の右）。$T(x_c)/T_{\mathrm K}$と$1$の差は、およそ$\frac32k_BT$で、これは1次の補正から計算できる（\cref{enshu:06-C1}）。$\beta\Delta U\lesssim3$では誤差が$20\%$前後あり、$2$倍の関係も崩れる。この範囲では公式を使わない。$\beta\Delta U=1$の比$1.182$は、$1.67$のときの$1.256$より$1$に近いが、公式が正しくなったのではない。温度をさらに上げると比は$1$を横切って下がるので、その途中を見ているだけである。障壁が熱エネルギーと同じ程度の高さでは、「井戸の底に落ち着いてから越える」という描像そのものが成り立たない。
+\end{kaitou}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.96\linewidth]{第1版/figs/ch06_numeric.pdf}
+\caption{左：$S(x)$の部分和を$N$項で止めたときの誤差（点）と評価$N!\,x^N$（線）。$N\approx1/x$で最小になり、その後は増える。右：二重井戸の平均初到達時刻と公式$T_{\mathrm K}$の比。丸は反対側の井戸まで、四角は障壁の頂上まで。破線は$1$と$\frac12$、点線は1次の補正$1+\frac32k_BT$（$k_BT=\Delta U/(\beta\Delta U)$、$\Delta U=\frac14$）。どちらも乱数を使わない数値計算による。}
+\label{fig:06-num}
+\end{figure}
+
+\section{振動する積分と積分路の変形}\label{sec:06-osc}
+
+$\int g\,e^{i\lambda\phi}\,\dd x$のように指数が純虚数の積分では、$\lvert e^{i\lambda\phi}\rvert=1$で、山がない。それでも、$\phi$が動くところでは速い振動が打ち消し合い、$\phi'(c)=0$となる停留点の近くだけが残る。まず、基準になる積分を求める。絶対収束しないので、優収束定理は使えない。代わりに、積分路を回転して、減衰するガウス積分に変える。
+
+\begin{hodai}[フレネル積分]\label{lem:fresnel}
+$\lambda>0$で$\displaystyle\lim_{R\to\infty}\int_{-R}^Re^{i\lambda u^2}\,\dd u=\sqrt{\frac\pi\lambda}\,e^{i\pi/4}$である。\ \Shoumei
+\end{hodai}
+\begin{proof}
+$u$を$u/\sqrt\lambda$に置き換えて$\lambda=1$としてよい。偶関数なので$[0,R]$で考える。$e^{iz^2}$は$\C$全体で正則だから、(K4)より、$0$から$R$への線分、円弧$z=Re^{i\theta}$（$0\le\theta\le\frac\pi4$）、$Re^{i\pi/4}$から$0$への線分をつないだ閉曲線に沿う積分は$0$である。円弧の上では$\lvert e^{iz^2}\rvert=e^{-R^2\sin2\theta}$で、$0\le\theta\le\frac\pi4$では$\sin2\theta\ge\frac{4\theta}\pi$なので、円弧の寄与は
+\[
+\int_0^{\pi/4}e^{-4R^2\theta/\pi}R\,\dd\theta\le\frac\pi{4R}\longrightarrow0
+\]
+となる。斜めの線分では$z=e^{i\pi/4}r$、$iz^2=-r^2$なので、$\int_0^Re^{iu^2}\,\dd u$の極限は$e^{i\pi/4}\int_0^\infty e^{-r^2}\,\dd r=\frac{\sqrt\pi}2e^{i\pi/4}$である。
+\end{proof}
+
+停留点の近くだけを残し、そこを\cref{lem:fresnel}に帰着させる方法を、\emphx{停留位相法}（method of stationary phase）という。
+
+\needspace{42mm}
+\begin{teiri}[停留位相法]\label{thm:sp}
+(H1) $g:[a,b]\to\C$と$\phi:[a,b]\to\R$は、$[a,b]$を含む開区間で$C^\infty$級とする。(H2) $\phi'$の$[a,b]$での零点は$c\in(a,b)$だけで、$\phi''(c)\ne0$とする。このとき、$\lambda\to\infty$で
+\begin{equation}\label{eq:06-sp}
+\int_a^bg\,e^{i\lambda\phi}\,\dd x=g(c)\,e^{i\lambda\phi(c)\pm i\pi/4}\sqrt{\frac{2\pi}{\lambda\abs{\phi''(c)}}}+O(\lambda^{-1})
+\end{equation}
+である。符号$\pm$は$\phi''(c)$の符号と同じである。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$\phi''(c)<0$なら複素共役をとればよいので、$\phi''(c)>0$とする。
+
+\textbf{変数変換。}\quad (H2)より、$\phi$は$c$の左で減少、右で増加する。$u(x)=\operatorname{sgn}(x-c)\sqrt{\phi(x)-\phi(c)}$とおくと、$\phi=\phi(c)+u^2$である。$x\ne c$では$u'=\frac{\phi'}{2u}>0$で、$u$は$C^\infty$級である。$c$の近くでは$\phi(x)-\phi(c)=(x-c)^2\psi(x)$、$\psi(x)=\int_0^1(1-r)\phi''(c+r(x-c))\,\dd r$と書け、$\psi$は$C^\infty$級で$\psi(c)=\frac{\phi''(c)}2>0$だから、$u=(x-c)\sqrt\psi$も$C^\infty$級で、$u'(c)=\sqrt{\phi''(c)/2}>0$である。よって$u$は$C^\infty$級の逆関数をもつ。$u(a)=-p$、$u(b)=q$（$p,q>0$）、$H(u)=g(x(u))x'(u)$とおくと
+\[
+\int_a^bg\,e^{i\lambda\phi}\,\dd x=e^{i\lambda\phi(c)}\int_{-p}^qH(u)\,e^{i\lambda u^2}\,\dd u,\qquad H(0)=g(c)\sqrt{\frac2{\phi''(c)}}
+\]
+となる。
+
+\textbf{停留点以外の寄与。}\quad $H(u)=H(0)+u\,H_1(u)$、$H_1(u)=\int_0^1H'(ru)\,\dd r$と書くと、$H_1$は$C^\infty$級で、部分積分より
+\[
+\int_{-p}^qu\,H_1(u)\,e^{i\lambda u^2}\,\dd u=\frac1{2i\lambda}\Bigl\{\bigl[H_1e^{i\lambda u^2}\bigr]_{-p}^q-\int_{-p}^qH_1'\,e^{i\lambda u^2}\,\dd u\Bigr\}=O(\lambda^{-1})
+\]
+である。
+
+\textbf{停留点の寄与。}\quad $\int_{-p}^qe^{i\lambda u^2}\,\dd u$と\cref{lem:fresnel}の値の差は、$[q,\infty)$と$(-\infty,-p]$の上の広義積分である。部分積分より
+\[
+\Bigl\lvert\int_q^Re^{i\lambda u^2}\,\dd u\Bigr\rvert=\Bigl\lvert\Bigl[\frac{e^{i\lambda u^2}}{2i\lambda u}\Bigr]_q^R+\int_q^R\frac{e^{i\lambda u^2}}{2i\lambda u^2}\,\dd u\Bigr\rvert\le\frac1{2\lambda}\Bigl(\frac1q+\frac1R+\frac1q-\frac1R\Bigr)=\frac1{\lambda q}
+\]
+なので、この差も$O(\lambda^{-1})$である。よって$H(0)\sqrt{\pi/\lambda}\,e^{i\pi/4}$が残り、\cref{eq:06-sp}になる。
+\end{proof}
+
+\noindent\textbf{使われる場所}：\cref{enshu:06-B6}。
+
+ラプラスの方法との違いは、捨てた部分の大きさにある。ラプラスの方法では、最小点から離れた部分は指数的に小さい。停留位相法では、端点からの寄与が$\lambda^{-1}$の大きさで残る。(H2)の$\phi''(c)\ne0$を外して$\phi=x^3$、$g=1$、$[a,b]=[-1,1]$とすると、\cref{lem:fresnel}と同じ回転（角は$\frac\pi6$）から、積分は$2\,\Gamma(\frac43)\cos\frac\pi6\cdot\lambda^{-1/3}$に漸近し、$\lambda^{-1/2}$よりゆっくり減る。
+
+\subsection*{最急降下法}
+
+$f$を正則関数として、複素平面の道に沿う積分$\int e^{\lambda f(z)}\,\dd z$を考える。正則関数の積分は、端点と特異点に注意すれば、道を変えても値が変わらない。そこで、$\lvert e^{\lambda f}\rvert=e^{\lambda\operatorname{Re}f}$の山が道の上で1つだけになり、その前後で$\operatorname{Im}f$が一定になるように道を選ぶ。そのような山の頂上は、$f'(\hat z)=0$となる\emphx{鞍点}（saddle point）である。$f''(\hat z)\ne0$なら、$\hat z$の近くで$f(z)\approx f(\hat z)+\frac12f''(\hat z)(z-\hat z)^2$で、$f''(\hat z)(z-\hat z)^2$が負の実数になる向きに進めば、$\operatorname{Im}f$は一定のまま、$\operatorname{Re}f$が最も速く減る。この向きに通ってラプラスの方法を使うのが\emphx{最急降下法}（method of steepest descent）である。
+
+一般の定理は述べない。難しいのは近似ではなく、元の道を鞍点を通る道まで動かせることの確認で、特異点を越えないことと、つなぎの部分の積分が消えることを、例ごとに確かめる必要があるからである。統計で重要なのは、標本平均の密度への応用である。$X_1,\dots,X_n$は独立同分布で、キュムラント母関数$K(z)=\log\E[e^{zX_1}]$が、$0$を含むある開区間で有限とする。また、$X_1$の特性関数$\varphi_X$について、ある自然数$n_0$で$\abs{\varphi_X}^{n_0}$が可積分とし、$n\ge n_0$とする。$\abs{\varphi_X}\le1$より、和の特性関数$\varphi_X^n$も可積分なので、(K5)から標本平均は密度をもつ。$z=it$と置くと、密度は$\frac n{2\pi i}\int_{i\R}e^{n\{K(z)-zx\}}\,\dd z$と書ける（$i\R$の上では$e^{nK(z)}=\E[e^{zX_1}]^n$と読む）。可積分性を仮定しないと、密度があるとは限らない。たとえばベルヌーイ分布では、$K$はすべての実数で有限だが、標本平均は離散分布で、密度をもたない。
+
+鞍点は$K'(\hat z)=x$の解である。実数解$\hat z$が、$K$が有限な開区間の中にあるとして、形式的に計算すると
+\begin{equation}\label{eq:06-daniels}
+\bar X\text{の密度}\approx\sqrt{\frac n{2\pi K''(\hat z)}}\;e^{n\{K(\hat z)-\hat zx\}}
+\end{equation}
+となる。これを\emphx{鞍点近似}（saddlepoint approximation）といい、ダニエルズが統計に導入した\cite{daniels1954}。\Keishiki\ 確かめていない操作は、道の移動、鞍点から離れた部分の評価、$K$が必要な範囲で正則であることである。次の例では、これらをすべて確かめる。
+
+\begin{reidai}[指数分布の標本平均]\label{reidai:06-4}
+$X_1,\dots,X_n$は独立に、平均$1$の指数分布に従うとする。$n\ge2$のとき、標本平均の密度$p_n(x)$（$x>0$）の$n\to\infty$での主要項を、積分路の変形を正当化して求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:06-4}
+\textbf{積分表示。}\quad $\E[e^{itX_1}]=\int_0^\infty e^{-(1-it)y}\,\dd y=(1-it)^{-1}$なので、和の特性関数は$(1-it)^{-n}$である。$\abs{(1-it)^{-n}}=(1+t^2)^{-n/2}$は、$n\ge2$で可積分だから、(K5)より和の密度が求まる。変数を$n$で割って
+\[
+p_n(x)=\frac n{2\pi}\int_{-\infty}^\infty(1-it)^{-n}e^{-itnx}\,\dd t=\frac n{2\pi i}\int_{i\R}(1-z)^{-n}e^{-nxz}\,\dd z
+\]
+となる。$K(z)=-\log(1-z)$で、$K'(z)=\frac1{1-z}=x$より鞍点は$\hat z=1-\frac1x$である。
+
+\textbf{道の移動。}\quad 縦の線$\operatorname{Re}z=0$を$\operatorname{Re}z=\hat z$へ動かす（\cref{fig:06-contour}）。被積分関数の特異点は$z=1$だけで、$\hat z<1$だから、2本の線の間にはない。$\pm iR$と$\hat z\pm iR$を頂点とする長方形に(K4)を使う。水平な辺の上では$\abs{1-z}\ge R$、$\abs{e^{-nxz}}\le e^{nx\abs{\hat z}}$なので、辺の寄与は$\abs{\hat z}\,e^{nx\abs{\hat z}}R^{-n}$以下で、$R\to\infty$で$0$に収束する。したがって、積分路を$\operatorname{Re}z=\hat z$に替えてよい。
+
+\textbf{鞍点での評価。}\quad $z=\hat z+\frac{iu}x$と置くと$1-z=\frac{1-iu}x$、$e^{-nxz}=e^{-n(x-1)}e^{-inu}$なので、さらに$u=\frac v{\sqrt n}$として
+\[
+p_n(x)=\frac{\sqrt n}{2\pi}\,x^{n-1}e^{-n(x-1)}\int_{-\infty}^\infty\Bigl(1-\frac{iv}{\sqrt n}\Bigr)^{-n}e^{-i\sqrt n\,v}\,\dd v
+\]
+となる。$\log(1-\zeta)=-\zeta-\frac{\zeta^2}2+O(\abs\zeta^3)$（$\zeta=\frac{iv}{\sqrt n}$）より、被積分関数は$\exp\{\frac{n\zeta^2}2+O(n\abs\zeta^3)\}\to e^{-v^2/2}$となる。絶対値は$(1+\frac{v^2}n)^{-n/2}$で、$n$について減少するので、$n\ge2$では、可積分な$(1+\frac{v^2}2)^{-1}$以下である。優収束定理より積分は$\sqrt{2\pi}$に収束し
+\[
+p_n(x)\sim\sqrt{\frac n{2\pi}}\;x^{n-1}e^{-n(x-1)}\qquad(n\to\infty)
+\]
+を得る。$K''(\hat z)=x^2$なので、\cref{eq:06-daniels}と一致する。
+
+\textbf{検算。}\quad 和は形状$n$、率$1$（平均$n$）のガンマ分布に従うので、厳密には$p_n(x)=\frac{n^nx^{n-1}e^{-nx}}{\Gamma(n)}$である。2つの比は$x$によらず、$1$に収束することは$\Gamma(n)\sim\sqrt{\frac{2\pi}n}\,n^ne^{-n}$を意味する。これは\cref{eq:06-stirling}の主要項を$n$で割ったものである。
+\end{kaitou}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=1.0,every node/.style={font=\small}]
+\draw[-{Stealth}] (-3.2,0)--(4.6,0) node[right] {$\operatorname{Re}z$};
+\draw[-{Stealth}] (0,-2.0)--(0,2.35) node[above] {$\operatorname{Im}z$};
+\fill[bkblue!8] (0,-1.6) rectangle (1.3,1.6);
+\draw[very thick,bkblue] (0,-1.6)--(0,1.6);
+\draw[-{Stealth},very thick,bkblue] (0,0.5)--(0,0.95);
+\draw[very thick,bkgreen] (1.3,-1.6)--(1.3,1.6);
+\draw[-{Stealth},very thick,bkgreen] (1.3,0.5)--(1.3,0.95);
+\draw[thick,dashed,bkred] (0,1.6)--(1.3,1.6) (0,-1.6)--(1.3,-1.6);
+\node[left] at (0,1.6) {$iR$}; \node[left] at (0,-1.6) {$-iR$};
+\node[bkblue,left] at (0,0.7) {元の道};
+\node[bkgreen,right] at (1.35,0.95) {鞍点を通る道$\operatorname{Re}z=\hat z$};
+\node[bkred,right] at (1.35,1.65) {水平な辺：$R\to\infty$で消える};
+\fill[bkgreen] (1.3,0) circle (2pt); \node[below right] at (1.3,0) {$\hat z$};
+\draw[thick] (2.72,-0.08)--(2.88,0.08) (2.72,0.08)--(2.88,-0.08);
+\node[below] at (2.8,-0.05) {$1$（特異点）};
+\end{tikzpicture}
+\caption{\cref{reidai:06-4}の積分路の変形（$x>1$の場合）。青い道と緑の道の間に特異点はない。$x<1$なら$\hat z<0$で、左へ動かす。}
+\label{fig:06-contour}
+\end{figure}
+
+\begin{linkbox}
+\textbf{PR6}：\cref{eq:06-mfpt}を証明し、到達時刻の分布まで調べる。\textbf{PH7}：クラマースの公式を流束から導き、摩擦が弱い場合も扱う。\textbf{PR5}：$e^{\beta\Delta U}$という指数の大きさだけなら、大偏差原理から多次元でも分かる。\textbf{ST1}：\cref{thm:bic}の(H2)から(H4)が成り立つ条件を示す。\textbf{M6}：特殊関数の、変数が大きいときの式に、\cref{sec:06-laplace,sec:06-osc}の方法を使う。\textbf{文献}：漸近展開の体系的な扱いは\cite{olver1974,wong2001}が、計算例の多い入門は\cite{bender1978}が扱う。公式の一覧は\cite{dlmf}にある。
+\end{linkbox}
+
+\begin{summarybox}
+\begin{itemize}
+\item 漸近展開は、項数を固定して極限をとったときの誤差で定義する。係数は1通りに決まるが、関数は決まらない。級数は発散してよく、項が最小になるあたりで打ち切る（\cref{def:asym,prop:unique,prop:optimal}）。
+\item $\int_0^be^{-\lambda t}f\,\dd t$の展開は、$f$の$t=0$での展開を有限項で切り、剰余を直接積分して得る（\cref{thm:watson}）。
+\item ラプラスの方法は、局所化、拡大、優収束の3段階で証明する。最小点の近くで$\phi-\phi(c)\sim A\abs{x-c}^m$なら、幅は$(\lambda A)^{-1/m}$である。内点なら$\sqrt{2\pi/(\lambda\phi'')}$、端点で傾き$0$ならその半分、端点で傾き正なら$1/(\lambda\phi')$、$\phi''=0$ならべきが変わる（\cref{thm:laplace,cor:four}）。
+\item 1次の補正の係数は、$g\equiv1$なら$\frac{5\phi_3^2}{24\phi_2^3}-\frac{\phi_4}{8\phi_2^2}$で、スターリングの公式では$\frac1{12}$になる（\cref{thm:correction,ex:stirling}）。
+\item 正則条件の下で、$-2\log m_n=\mathrm{BIC}+O(1)$である（\cref{thm:bic}）。
+\item 障壁を越えて反対側の井戸に着くまでの平均時間は$\frac{2\pi\gamma}{\sqrt{U''(x_a)\abs{U''(x_b)}}}e^{\beta\Delta U}$に漸近し、頂上までなら半分である（\cref{thm:kramers}）。
+\item 振動する積分では停留点が主要項を決め、誤差は$\lambda^{-1}$の大きさで残る（\cref{thm:sp}）。積分路を動かすときは、特異点を越えないことと、つなぎの部分が消えることを確かめる（\cref{lem:fresnel,reidai:06-4}）。
+\end{itemize}
+\textbf{訳語}：漸近列（asymptotic sequence）、漸近展開（asymptotic expansion）、最適な打ち切り（optimal truncation）、ワトソンの補題（Watson's lemma）、ラプラスの方法（Laplace's method）、停留点（stationary point）、停留位相法（method of stationary phase）、鞍点（saddle point）、最急降下法（method of steepest descent）、鞍点近似（saddlepoint approximation）、周辺尤度（marginal likelihood）、ベイズ情報量規準（Bayesian information criterion; BIC）、初到達時刻（first passage time）、障壁（barrier）、脱出率（escape rate）。
+\end{summarybox}
+
+\section{演習}\label{sec:06-ex}
+
+解答はこの章の直後にある。難易度は、A が確認、B が標準、C が院試・発展、D が研究への入口である。$\sim$は、指定した極限で比が$1$に収束することか、漸近展開を表す。
+
+\begin{enshu}\label{enshu:06-A1}\Nan{A}（目安10分。道具：\cref{cor:four}）\quad
+$\lambda\to\infty$での主要項を求めよ。最小点の位置と、どの場合に当たるかも書け。
+\begin{enumerate}[label=(\arabic*),leftmargin=*]
+\item $\displaystyle\int_0^\infty e^{-\lambda(x+x^2)}\,\dd x$
+\item $\displaystyle\int_{-1}^2(1+x)\,e^{-\lambda x^2}\,\dd x$
+\item $\displaystyle\int_0^1e^{-\lambda x(1-x)}\,\dd x$
+\item $\displaystyle\int_{-\infty}^\infty e^{-\lambda x^6}\cos x\,\dd x$
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-A2}\Nan{A}（目安10分。道具：\cref{thm:watson}、\cref{eq:06-Srem}の方法）\quad
+$\lambda>0$で$F(\lambda)=\displaystyle\int_0^\infty\frac{e^{-\lambda t}}{1+t^2}\,\dd t$とおく。
+\begin{enumerate}[label=(\arabic*),leftmargin=*]
+\item $\lambda\to\infty$での$F$の漸近展開を、一般項まで求めよ。
+\item 最初の$N$項の和と$F(\lambda)$の差の絶対値は、$\dfrac{(2N)!}{\lambda^{2N+1}}$以下であることを示せ（$N=0,1,2,\dots$）。
+\item $\lambda=6$のとき、(2)の評価を最小にする$N$と、そのときの評価の値を求めよ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-A3}\Nan{A}（目安10分。道具：\cref{def:asym}、\cref{prop:unique}）\quad
+$\lambda\to\infty$の極限を考える。正しければ証明し、誤りなら反例を挙げよ。
+\begin{enumerate}[label=(\arabic*),leftmargin=*]
+\item $f(\lambda)\sim\sum_{n=0}^\infty a_n\lambda^{-n}$で、すべての$a_n$が$0$なら、十分大きい$\lambda$で$f(\lambda)=0$である。
+\item $f$と$g$が同じ漸近展開$\sum_na_n\lambda^{-n}$をもつなら、どの$N$でも$f(\lambda)-g(\lambda)=O(\lambda^{-N})$である。
+\item $f(\lambda)/g(\lambda)\to1$なら、$e^{f(\lambda)}/e^{g(\lambda)}\to1$である。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-B1}\Nan{B}（目安25分。道具：\cref{thm:watson}）\quad
+$a>0$を固定し、$\Gamma(a,\lambda)=\displaystyle\int_\lambda^\infty x^{a-1}e^{-x}\,\dd x$とおく。
+\begin{enumerate}[label=(\arabic*),leftmargin=*]
+\item $\lambda\to\infty$で$\displaystyle\Gamma(a,\lambda)\sim\lambda^{a-1}e^{-\lambda}\Bigl\{1+\sum_{n=1}^\infty\frac{(a-1)(a-2)\cdots(a-n)}{\lambda^n}\Bigr\}$であることを示せ。
+\item $X$は自由度$\nu$の$\chi^2$分布（密度は$\frac{x^{\nu/2-1}e^{-x/2}}{2^{\nu/2}\Gamma(\nu/2)}$、$x>0$）に従うとする。$w\to\infty$での$\Prob(X>w)$の展開を、括弧の中の第2項まで書け。
+\item $\nu=4$のとき、(2)の展開が有限項で終わり、すべての$w>0$で厳密に正しいことを示せ。
+\item $\nu=3$、$w=9$で、括弧の中を2項までと3項まで使った近似値を求めよ。$\Prob(X>9)$はこの2つの値の間にあることを示せ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-B2}\Nan{B}（目安25分。道具：\cref{thm:laplace}の証明）\quad
+$I$を$a$を左端とする区間とし、$g:I\to\R$、$\phi:I\to\R$は可測で、次をみたすとする。どの$\delta>0$でも$\inf\{\phi(x):x\in I,\ x\ge a+\delta\}>\phi(a)$。$x\downarrow a$で$\phi(x)-\phi(a)\sim A(x-a)^m$（$A,m>0$）、$g(x)\sim G(x-a)^{s-1}$（$G\ne0$、$s>0$）。ある$\lambda_0$で$\int_I\abs ge^{-\lambda_0\phi}\,\dd x<\infty$。
+\begin{enumerate}[label=(\arabic*),leftmargin=*]
+\item $\lambda\to\infty$で$\displaystyle\int_Ig\,e^{-\lambda\phi}\,\dd x\sim\frac Gm\,\Gamma\Bigl(\frac sm\Bigr)(\lambda A)^{-s/m}e^{-\lambda\phi(a)}$であることを示せ。
+\item $\displaystyle\int_{-\infty}^\infty x^2e^{-\lambda(\cosh x-1)}\,\dd x$の主要項を求めよ。
+\item $e^{-\lambda(\cosh x-1)}$に比例する密度をもつ分布の分散を$V(\lambda)$とする。$\lambda V(\lambda)$の極限を求めよ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-B3}\Nan{B}（目安20分。道具：\cref{thm:correction}）\quad
+$\displaystyle B(\lambda)=\frac1\pi\int_0^\pi e^{\lambda\cos\theta}\,\dd\theta$とおく（0次の変形ベッセル関数$I_0(\lambda)$の積分表示である）。
+\begin{enumerate}[label=(\arabic*),leftmargin=*]
+\item $\lambda\to\infty$で$B(\lambda)=\dfrac{e^\lambda}{\sqrt{2\pi\lambda}}\Bigl\{1+\dfrac c\lambda+O(\lambda^{-2})\Bigr\}$となる定数$c$を求めよ。最小点が端点にあるのに、補正が$\lambda^{-1/2}$から始まらない理由も書け。
+\item $\displaystyle\frac{\int_0^\pi\cos\theta\,e^{\lambda\cos\theta}\,\dd\theta}{\int_0^\pi e^{\lambda\cos\theta}\,\dd\theta}=1-\frac1{2\lambda}+O(\lambda^{-2})$を示せ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-B4}\Nan{B}（目安30分。道具：\cref{thm:bic}、\cref{eq:06-stirling}）\quad
+$X_1,\dots,X_n$は独立に、平均$\theta>0$のポアソン分布に従う。事前密度は$w(\theta)=e^{-\theta}$（$\theta>0$）とする。観測値の平均$\bar x_n$は$\bar x_n\to\theta_0>0$をみたすとする。
+\begin{enumerate}[label=(\arabic*),leftmargin=*]
+\item 尤度を書き、最尤推定値を求めよ。すべての観測値が$0$の場合にも触れよ。
+\item \cref{thm:bic}の(H1)から(H4)を確かめ、周辺尤度$m_n$の主要項を求めよ。
+\item $m_n$を厳密に計算し、\cref{eq:06-stirling}を使って(2)と一致することを確かめよ。
+\item $-2\log m_n-\{-2\ell_n(\hat\theta_n)+\log n\}$の極限を求めよ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-B5}\Nan{B}（目安25分。道具：\cref{thm:kramers}）\quad
+$\ell>0$、$E>0$とし、$U(x)=E\Bigl\{3\Bigl(\dfrac x\ell\Bigr)^2-2\Bigl(\dfrac x\ell\Bigr)^3\Bigr\}$とする。粒子は$\gamma\,\dd X_t=-U'(X_t)\,\dd t+\sqrt{2\gamma k_BT}\,\dd W_t$に従い、$x=0$から出発する。$q>0$への平均初到達時刻$\E_0[\tau_q]$は\cref{eq:06-mfpt}で与えられるとしてよい。$\beta=1/(k_BT)$とする。
+\begin{enumerate}[label=(\arabic*),leftmargin=*]
+\item \cref{thm:kramers}の仮定を$q=2\ell$で確かめ、$\beta\to\infty$での$\E_0[\tau_{2\ell}]$と$\E_0[\tau_\ell]$の主要項を求めよ。
+\item 答えの前因子の次元が時間であることを確かめよ。
+\item 主要項で比べて、次の2つの変化で$\E_0[\tau_{2\ell}]$は何倍になるか。$\gamma$と$\ell$は変わらないとする。(i) $E$を変えず、温度を下げて$\beta E$を$10$から$12$にする。(ii) 温度を変えず、$E$を増やして$\beta E$を$10$から$12$にする。
+\item $\E_0[\tau_\ell]$の測定値$t_1$から、$1/t_1$を「障壁を越える率」とした。何が誤りで、どう直せばよいか。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-B6}\Nan{B}（目安30分。道具：\cref{thm:sp}、(K4)、(K5)、\cref{reidai:06-4}の方法）\quad
+(1)と、(2)から(4)は、別々に解ける。(2)から(4)では、$X_1,\dots,X_n$は独立に、形状$a>0$、率$1$（平均$a$）のガンマ分布に従うとし、$x>0$とする。$X_1$の特性関数が$(1-it)^{-a}$であることは使ってよい。ここで$(1-z)^{-a}=e^{-a\log(1-z)}$で、対数は主値をとる。この関数は$\operatorname{Re}z<1$で正則である。
+\begin{enumerate}[label=(\arabic*),leftmargin=*]
+\item $\lambda\to\infty$で$\displaystyle\frac1\pi\int_0^\pi\cos(\lambda\sin\theta)\,\dd\theta=\sqrt{\frac2{\pi\lambda}}\cos\Bigl(\lambda-\frac\pi4\Bigr)+O(\lambda^{-1})$を示せ（左辺は0次のベッセル関数$J_0(\lambda)$の積分表示である）。
+\item 標本平均の密度$p_n(x)$が$\displaystyle p_n(x)=\frac n{2\pi i}\int_{i\R}(1-z)^{-na}e^{-nxz}\,\dd z$と書けることを、(K5)から示せ。(K5)が使える$n$の範囲も書け。
+\item 鞍点$\hat z$を求め、(2)の積分路を$\operatorname{Re}z=\hat z$へ動かしてよいことを示せ。
+\item $n\to\infty$での$p_n(x)$の主要項を求め、\cref{eq:06-daniels}と一致することを確かめよ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-C1}\Nan{C}（目安80分。道具：\cref{thm:kramers}の証明、\cref{thm:correction}）\quad
+$U$は\cref{thm:kramers}の仮定をみたし、$x_a$と$x_b$の近くで$C^6$級とする。\cref{eq:06-mfpt}の右辺（$x_0=x_a$）を$T(q)$、\cref{eq:06-kramers}の1つ目の右辺を$T_{\mathrm K}$とする。
+\begin{enumerate}[label=(\arabic*),leftmargin=*]
+\item $\delta>0$を十分小さくとると、$\abs{y-x_b}\le\delta$について一様に
+\[
+\int_{-\infty}^ye^{-\beta U(z)}\,\dd z=\sqrt{\frac{2\pi}{\beta U''(x_a)}}\,e^{-\beta U(x_a)}\Bigl\{1+\frac{C_a}\beta+O(\beta^{-2})\Bigr\},\quad
+C_a=\frac{5U'''(x_a)^2}{24U''(x_a)^3}-\frac{U''''(x_a)}{8U''(x_a)^2}
+\]
+であることを示せ。
+\item $q>x_b$なら、$T(q)=T_{\mathrm K}\Bigl\{1+\dfrac{C_a+C_b}\beta+O(\beta^{-2})\Bigr\}$となる定数$C_b$を求めよ。
+\item 二重井戸$U=\frac{x^4}4-\frac{x^2}2$、$\gamma=1$、$q=1$で$C_a+C_b$を求め、\cref{reidai:06-3}の表の$k_BT=0.01$の行と比べよ。1次の補正が$5\%$以下になる$\beta\Delta U$の範囲を求めよ。
+\item $q=x_b$では、$T(x_b)=\dfrac{T_{\mathrm K}}2\Bigl\{1+\dfrac\kappa{\sqrt\beta}+O(\beta^{-1})\Bigr\}$となる。$\kappa$を$U''(x_b)$と$U'''(x_b)$で表せ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-C2}\Nan{C}（目安60分。道具：\cref{thm:laplace}、\cref{cor:four}、\cref{eq:06-stirling}）\quad
+$f:[0,1]\to[0,\infty)$は連続で、恒等的に$0$ではないとする。$M=\max f$とおき、$n$は自然数とする。
+\begin{enumerate}[label=(\arabic*),leftmargin=*]
+\item $\displaystyle\lim_{n\to\infty}\Bigl(\int_0^1f(x)^n\,\dd x\Bigr)^{1/n}=M$を示せ。
+\item $f$は$c\in(0,1)$だけで最大値をとり、$c$の近くで$C^2$級で$f''(c)<0$とする。$\displaystyle\int_0^1f^n\,\dd x\sim M^n\sqrt{\frac{2\pi M}{n\abs{f''(c)}}}$（$n\to\infty$）を示せ。
+\item $\displaystyle\lim_{n\to\infty}\sqrt n\int_0^1\{4x(1-x)\}^n\,\dd x$を、(2)と、ベータ関数の公式$\int_0^1x^n(1-x)^n\,\dd x=\frac{(n!)^2}{(2n+1)!}$の2通りで求めよ。
+\item $p>0$とする。$\displaystyle\int_0^1\bigl(1-\abs{2x-1}^p\bigr)^n\,\dd x$の$n\to\infty$での主要項を求めよ。$p=2$で(3)と一致することを確かめよ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-C3}\Nan{C}（目安70分。道具：\cref{thm:bic}、トネリの定理、優収束定理）\quad
+$X_1,\dots,X_n$は独立に、平均$\theta_1\theta_2$、分散$1$の正規分布に従う。母数は$(\theta_1,\theta_2)\in(-1,1)^2$で、事前分布は$(-1,1)^2$上の一様分布とする。観測値の平均がちょうど$0$の標本を考える。対数尤度の最大値を$\ell_n^*$、周辺尤度を$m_n$とする。
+\begin{enumerate}[label=(\arabic*),leftmargin=*]
+\item $\displaystyle m_n=e^{\ell_n^*}K_n$、$\displaystyle K_n=\int_0^1\!\!\int_0^1e^{-nx^2y^2/2}\,\dd x\,\dd y$を示せ。
+\item $\displaystyle K_n=\int_0^1(-\log z)\,e^{-nz^2/2}\,\dd z$を示せ。
+\item $n\to\infty$で$\displaystyle K_n=\frac12\sqrt{\frac\pi2}\,\frac{\log n}{\sqrt n}+O(n^{-1/2})$を示せ。
+\item $-2\log m_n$を、$O(1)$の誤差を除いて$\ell_n^*$と$n$で表し、母数の数を$2$としたBICと比べよ。\cref{thm:bic}のどの仮定が成り立たないか。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-D1}\Nan{D}（目安数時間以上。計算機を使う。道具：\cref{thm:kramers}、\cref{thm:correction}、\cref{enshu:06-C1}(2)）\quad
+$x$、$U$、$\gamma$は無次元化した量とする。$\mu>0$とし、$U(x)=\mu x-\frac{x^3}3$、$x_a=-\sqrt\mu$、$x_b=\sqrt\mu$、$q=\infty$とする。$\mu\downarrow0$で井戸と障壁が合体して消える（サドルノード分岐）。\cref{eq:06-mfpt}の右辺（$x_0=x_a$）を$T$、\cref{eq:06-kramers}の1つ目の右辺を$T_{\mathrm K}$とする。
+\begin{enumerate}[label=(\arabic*),leftmargin=*]
+\item $\Delta U$と$T_{\mathrm K}$を求めよ。
+\item $T=\gamma\beta^{1/3}G(\beta^{2/3}\mu)$の形に書けることを示せ。
+\item $q=\infty$では、\cref{thm:kramers}をそのまま使えない。証明のどこが通らないかを述べよ。二重積分を、2つの変数の差についての積分に直して、$\mu$を固定して$\beta\to\infty$とすると$T\sim T_{\mathrm K}$となることを示せ。
+\item $T/T_{\mathrm K}$を数値計算で求め、公式が$10\%$以内で正しい$\mu$の範囲を、温度のべきで表せ。
+\item 分岐点の近くで、$T_{\mathrm K}$の代わりに使える近似式を提案し、その範囲を調べよ。$\mu\le0$まで含めて扱えるか。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-D2}\Nan{D}（目安数時間以上。計算機を使う。道具：\cref{eq:06-Srem}、\cref{prop:optimal}）\quad
+$S(x)=\int_0^\infty\frac{e^{-t}}{1+xt}\,\dd t$の部分和を$N$項で止めた誤差の絶対値を$r_N(x)$とする。
+\begin{enumerate}[label=(\arabic*),leftmargin=*]
+\item $x=1/N$のとき、$r_N(x)/(N!\,x^N)$が$N\to\infty$で収束する値を求めよ。
+\item (1)を使って、最適な打ち切りより正確な近似を作り、誤差を数値計算で調べよ。
+\item この手順を繰り返すと、誤差はどこまで小さくなるか。予想を立て、数値で支えよ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-D3}\Nan{D}（目安数時間以上。計算機を使う。道具：\cref{cor:multi}、大数の法則）\quad
+次元$d$が$\lambda$とともに増えると、ラプラスの方法は使えるか。$\phi_1(x)=\sum_{i=1}^d\bigl(\frac{x_i^2}2+\frac{x_i^4}4\bigr)$、$\phi_2(x)=\frac{\abs x^2}2+\frac{\abs x^4}4$（$x\in\R^d$）とし、$R_j(\lambda,d)=\bigl(\frac\lambda{2\pi}\bigr)^{d/2}\int_{\R^d}e^{-\lambda\phi_j(x)}\,\dd x$とおく。$d$を固定すれば、$\lambda\to\infty$で$R_j\to1$である。
+\begin{enumerate}[label=(\arabic*),leftmargin=*]
+\item $R_1$と$R_2$を、独立な標準正規確率変数の関数の期待値で表せ。
+\item $R_1\to1$となる条件と、$R_2\to1$となる条件を、$d$と$\lambda$の大きさの関係で求めよ。
+\item 統計モデルの周辺尤度で、母数の数が標本の大きさとともに増える場合に、(2)から何が予想できるか。例を1つ選び、数値計算で調べよ。
+\end{enumerate}
+\end{enshu}

@@ -1,0 +1,737 @@
+\setcounter{chapter}{7}% 第7章が書けるまでの仮の設定。章番号を設計書に合わせる
+\chapter{フーリエ変換}\label{ch:08}
+
+\begin{goalbox}
+\begin{enumerate}
+\item フーリエ変換の規約（角周波数、周波数、特性関数、FFT）を、係数$2\pi$と符号を間違えずに換算できる。
+\item $L^1$の関数の変換が、有界で一様連続で、無限遠で$0$に近づくことを証明できる。
+\item ガウス核を使って反転公式を証明し、等号が「ほとんど至る所」か「各点」かを言える。
+\item 微分と掛け算、畳み込みと積の対応を、仮定を確かめて使える。熱方程式の解を導ける。
+\item シュワルツ空間での反転を使って、$L^2$のフーリエ変換（プランシュレルの定理）を作れる。
+\item 特性関数から、分布と密度を復元できる。
+\item FFTの出力を連続のフーリエ変換に直し、折り返しと打ち切りによる誤差を見分けられる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad M1（微積分の基本定理、変数変換）、PR1 第5章（収束定理）、第6章（トネリの定理とフビニの定理）、第8章（$L^p$空間）、統計検定1級程度の確率分布と特性関数の定義。複素解析は\cref{enshu:08-B1}だけで使う。
+
+\noindent\textbf{この章の位置}\quad フーリエ変換は、微分を掛け算に、畳み込みを積に変える。この性質から、熱方程式の解、独立な確率変数の和の分布、密度の推定誤差が計算できる。計算は易しいが、逆に戻すときの等号の意味を間違えやすい。この章では、どの関数について、どの意味で元に戻るかを区別する。第7章（フーリエ級数）より先に読んでもよい。
+
+\noindent\textbf{証明なしに使う事実}
+\begin{enumerate}[label=(K\arabic*),leftmargin=*]
+\item （M1）微積分の基本定理、変数変換、平均値の定理。$\int_{-\infty}^\infty e^{-x^2/2}\,\dd x=\sqrt{2\pi}$。
+\item （PR1 第5章）単調収束定理、ファトゥの補題、優収束定理、項別積分、母数についての連続性、積分記号下の微分。広義積分$\lim_{R\to\infty}\int_0^R\frac{\sin x}x\,\dd x=\frac\pi2$と、$\int_0^\infty\frac{\abs{\sin x}}x\,\dd x=\infty$。
+\item （PR1 第6章）トネリの定理、フビニの定理。独立な確率変数の一方が密度をもつとき、和の密度を表す式。
+\item （PR1 第8章）$p=1,2$で、$\R$全体で連続で、ある有界区間の外で$0$となる関数の全体$C_c(\R)$は、$L^p(\R)$で稠密である。$L^2(\R)$は完備である。$L^p$で収束する列は、a.e.で収束する部分列をもつ。コーシー・シュワルツの不等式とミンコフスキーの不等式。
+\item （第3章、留数定理）\cref{enshu:08-B1}だけで使う。まだ書かれていない章の結果なので、仮定として扱う。
+\end{enumerate}
+
+\noindent\textbf{複素数値の関数}\quad この章の関数は、断らない限り複素数値である。積分は実部と虚部に分けて定めるので、(K2)から(K4)はそのまま使える。$\bigl\lvert\int f\,\dd x\bigr\rvert\le\int\abs f\,\dd x$も成り立つ。$\int f\,\dd x=re^{i\theta}$（$r\ge0$）と書くと、$r=\int\operatorname{Re}(e^{-i\theta}f)\,\dd x\le\int\abs f\,\dd x$となるからである。「a.e.」はルベーグ測度についての「ほとんど至る所」を表す。フビニの定理を使うときは、a.e.で等しいボレル可測な関数に取り替えておく。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{この章の記号}\label{tab:08-symbols}
+\begin{tabular}{L{40mm}L{110mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$\hat f(\xi)$ & $f\in L^1(\R)$のフーリエ変換$\int f(x)e^{-i\xi x}\,\dd x$（\cref{def:ft}）。$\xi$は角周波数 \\
+$\varphi_X(t)$ & 確率変数$X$の特性関数$\E[e^{itX}]$。密度$p$があれば$\hat p(-t)$ \\
+$\nu$ & 周波数。$\xi=2\pi\nu$ \\
+$L^p=L^p(\R)$、$\norm f_p$ & $\bigl(\int\abs f^p\,\dd x\bigr)^{1/p}$が有限な関数の空間と、そのノルム（$p=1,2$） \\
+$(f*g)(x)$ & 畳み込み$\int f(x-y)g(y)\,\dd y$ \\
+$K_\varepsilon(x)$ & ガウス核$\frac1{\sqrt{2\pi\varepsilon}}e^{-x^2/(2\varepsilon)}$。平均$0$、\textbf{分散}$\varepsilon$の正規密度 \\
+$\mathcal S$、$\mathcal F$ & シュワルツ空間（\cref{def:schwartz}）、$L^2$のフーリエ変換（\cref{thm:plancherel}） \\
+$D$ & 拡散係数。熱方程式は$\partial_tu=D\,\partial_x^2u$。次元は、長さの2乗を時間で割ったもの \\
+$h$、$N$、$L=Nh$、$x_0$ & 格子の幅、点の数、窓の長さ、左端の点（\cref{sec:08-fft}） \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\section{規約と換算}\label{sec:08-conv}
+
+平均$\mu$、分散$\sigma^2$の正規分布の「フーリエ変換」を調べると、本によって$e^{-i\mu\xi-\sigma^2\xi^2/2}$、$e^{i\mu t-\sigma^2t^2/2}$、$e^{-2\pi i\mu\nu-2\pi^2\sigma^2\nu^2}$などと書いてある。どれも正しい。変換の定義が違うのである。式を写す前に、\textbf{指数の符号}と\textbf{$2\pi$の位置}を確かめなければならない。この冊では、次の規約だけを使う。
+\begin{equation}\label{eq:08-conv}
+\hat f(\xi)=\int_{-\infty}^\infty f(x)e^{-i\xi x}\,\dd x,\qquad
+f(x)=\frac1{2\pi}\int_{-\infty}^\infty\hat f(\xi)e^{i\xi x}\,\dd\xi .
+\end{equation}
+右の式がいつ成り立つかは、\cref{sec:08-inv}で調べる。\cref{tab:08-conv}に、ほかの規約との関係を示す。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{フーリエ変換の規約の換算。2つ目の列は変換の定義、4つ目の列は$\hat f$で表した式である。}\label{tab:08-conv}
+\begin{tabular}{L{27mm}L{44mm}L{37mm}L{36mm}}
+\toprule
+規約 & 変換 & 逆変換 & この冊の$\hat f$で表すと \\
+\midrule
+この冊（角周波数） & $\int f(x)e^{-i\xi x}\,\dd x$ & $\frac1{2\pi}\int\cdots e^{i\xi x}\,\dd\xi$ & $\hat f(\xi)$ \\
+対称な係数 & $\frac1{\sqrt{2\pi}}\int f(x)e^{-i\xi x}\,\dd x$ & $\frac1{\sqrt{2\pi}}\int\cdots e^{i\xi x}\,\dd\xi$ & $\hat f(\xi)/\sqrt{2\pi}$ \\
+周波数 & $\int f(x)e^{-2\pi i\nu x}\,\dd x$ & $\int\cdots e^{2\pi i\nu x}\,\dd\nu$ & $\hat f(2\pi\nu)$ \\
+特性関数 & $\int p(x)e^{itx}\,\dd x$ & $\frac1{2\pi}\int\cdots e^{-itx}\,\dd t$ & $\hat p(-t)$ \\
+物理の時間変換 & $\int f(t)e^{i\omega t}\,\dd t$ & $\frac1{2\pi}\int\cdots e^{-i\omega t}\,\dd\omega$ & $\hat f(-\omega)$ \\
+FFT & $F_k=\sum_{j=0}^{N-1}f_je^{-2\pi ijk/N}$ & $\frac1N\sum_k\cdots e^{2\pi ijk/N}$ & $h\,e^{-i\xi_kx_0}F_k\approx\hat f(\xi_k)$、$\xi_k=\frac{2\pi k}{Nh}$ \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+周波数の規約では逆変換に係数がない。$\xi=2\pi\nu$と置くと$\dd\xi=2\pi\,\dd\nu$で、$\frac1{2\pi}$と打ち消し合うからである。係数と符号の組み合わせは、ほかにもある。DLMF \cite{dlmf114}の\S1.14(i)は、係数$\frac1{\sqrt{2\pi}}$と$e^{+ixt}$を組み合わせている。FFTの行の定義は、NumPyの\texttt{numpy.fft.fft}の既定のもの\cite{numpyfft}で、右の列の近似は\cref{sec:08-fft}で説明する。
+
+換算が正しいかは、確率密度$p$を使い、原点での値と微分係数で確かめる。$\int\abs x\,p\,\dd x<\infty$とすると（微分と積分の交換は\cref{thm:diffmul}(b)で証明する）
+\begin{equation}\label{eq:08-signcheck}
+\hat p(0)=\varphi_X(0)=1,\qquad\varphi_X'(0)=i\,\E[X],\qquad\hat p\,'(0)=-i\,\E[X]
+\end{equation}
+である。1つ目で積分の前の係数を、微分係数の符号で指数の符号を、微分係数の大きさで指数の中の$2\pi$を点検できる。原点での値だけでは足りない。周波数の規約の変換$g(\nu)=\hat p(2\pi\nu)$でも$g(0)=1$で、違いは$g'(0)=-2\pi i\,\E[X]$の大きさに現れる。
+
+\begin{warnbox}[よくある誤り：対称な分布で符号を確かめる]
+標準正規分布や原点で対称なコーシー分布では$\hat p(\xi)=\varphi_X(\xi)$となり、符号を取り違えても式が合ってしまう。\textbf{平均が$0$でない分布}で確かめる。特性関数$\varphi_X$を、この冊の逆変換（$e^{+i\xi x}$）で戻すと、$X$ではなく$-X$の密度が出る。
+\end{warnbox}
+
+\section{\texorpdfstring{$L^1$}{L1}の関数のフーリエ変換}\label{sec:08-l1}
+
+$\abs{e^{-i\xi x}}=1$なので、$\int f(x)e^{-i\xi x}\,\dd x$がルベーグ積分として意味をもつのは、$\int\abs f\,\dd x<\infty$のとき、またそのときに限る。
+
+\begin{teigi}[$L^1$の関数のフーリエ変換]\label{def:ft}
+$f\in L^1(\R)$に対し、$\hat f(\xi)=\int_{-\infty}^\infty f(x)e^{-i\xi x}\,\dd x$（$\xi\in\R$）を$f$の\emphx{フーリエ変換}（Fourier transform）という。$f$を零集合の上で変えても、$\hat f$は変わらない。
+\end{teigi}
+
+\begin{rei}[3つの変換]\label{ex:pairs}
+(1) $f=\ind_{[-1,1]}$なら、$\xi\ne0$で$\hat f(\xi)=\int_{-1}^1e^{-i\xi x}\,\dd x=\dfrac{2\sin\xi}\xi$、$\hat f(0)=2$である。
+
+(2) $f(x)=e^{-\abs x}$なら、$\hat f(\xi)=\int_0^\infty e^{-(1+i\xi)x}\,\dd x+\int_0^\infty e^{-(1-i\xi)x}\,\dd x=\dfrac1{1+i\xi}+\dfrac1{1-i\xi}=\dfrac2{1+\xi^2}$である。
+
+(3) $X$が率$\lambda$（平均$\frac1\lambda$）の指数分布に従うとき、密度は$p(x)=\lambda e^{-\lambda x}$（$x>0$）で
+\[
+\hat p(\xi)=\int_0^\infty\lambda e^{-(\lambda+i\xi)x}\,\dd x=\frac\lambda{\lambda+i\xi},\qquad
+\varphi_X(t)=\hat p(-t)=\frac\lambda{\lambda-it}
+\]
+となる。$\varphi_X'(t)=\frac{i\lambda}{(\lambda-it)^2}$より$\varphi_X'(0)=\frac i\lambda=i\,\E[X]$で、\cref{eq:08-signcheck}と合う。
+\end{rei}
+
+$f(x)=\frac1{1+\abs x}$は$x\to\pm\infty$で$0$に近づくが、$L^1$に入らず、\cref{def:ft}は使えない。この関数は$L^2$には入るので、\cref{sec:08-l2}で扱う。
+
+\Needspace{12\baselineskip}
+\begin{teiri}[$L^1$の変換の性質]\label{thm:ftl1}
+(H1) $f\in L^1(\R)$とする。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item すべての$\xi$で$\lvert \hat f(\xi)\rvert\le\norm f_1$である。
+\item $\hat f$は$\R$の上で一様連続である。
+\item （リーマン・ルベーグの補題）$\abs\xi\to\infty$で$\hat f(\xi)\to0$である。\ \Shoumei
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+(a) $\abs{f(x)e^{-i\xi x}}=\abs{f(x)}$による。
+
+(b) どの$\xi$でも$\lvert \hat f(\xi+\eta)-\hat f(\xi)\rvert\le\int\abs{f(x)}\,\abs{e^{-i\eta x}-1}\,\dd x$で、右辺は$\xi$によらない。被積分関数は$\eta\to0$で$0$に収束し、$2\abs f$以下である。(H1)より$2\abs f$は可積分なので、優収束定理より右辺は$0$に収束する。
+
+(c) \textbf{$g\in C_c(\R)$の場合。}\quad $g$は$[-R,R]$の外で$0$とする。$\xi\ne0$とし、$x$を$x-\frac\pi\xi$に置き換えると、$e^{i\pi}=-1$より
+\[
+\hat g(\xi)=\int g\Bigl(x-\frac\pi\xi\Bigr)e^{-i\xi x}e^{i\pi}\,\dd x=-\int g\Bigl(x-\frac\pi\xi\Bigr)e^{-i\xi x}\,\dd x
+\]
+である。これと元の式の平均をとると、$\hat g(\xi)=\frac12\int\bigl\{g(x)-g(x-\frac\pi\xi)\bigr\}e^{-i\xi x}\,\dd x$となる。$\abs\xi\ge\pi$なら、被積分関数は$[-R-1,R+1]$の外で$0$なので
+\[
+\lvert \hat g(\xi)\rvert\le(R+1)\sup_x\Bigl\lvert g(x)-g\Bigl(x-\frac\pi\xi\Bigr)\Bigr\rvert
+\]
+である。$g$は、有界閉区間の外で$0$となる連続関数だから、一様連続である。よって右辺は$\abs\xi\to\infty$で$0$に収束する。
+
+\textbf{一般の場合。}\quad $\delta>0$とする。(H1)と(K4)より、$\norm{f-g}_1<\delta$となる$g\in C_c(\R)$がある。(a)を$f-g$に使うと$\lvert \hat f(\xi)\rvert\le\delta+\lvert \hat g(\xi)\rvert$なので、$\limsup_{\abs\xi\to\infty}\lvert \hat f(\xi)\rvert\le\delta$である。$\delta$は任意だから、極限は$0$である。
+\end{proof}
+
+\noindent\textbf{使われる場所}：\cref{thm:inversion}、\cref{enshu:08-B3,enshu:08-C3}。最小の例は\cref{ex:pairs}(1)で、$\frac{2\sin\xi}\xi$は$\xi=0$で最大値$\norm f_1=2$をとり、振動しながら$0$に近づく。
+
+\begin{hanrei}[密度のない分布]\label{cex:rl}
+(H1)を外し、$f(x)\,\dd x$を、密度のない確率分布に替える。$X$が$1$と$-1$を確率$\frac12$ずつでとると、$\varphi_X(t)=\cos t$である。有界で一様連続だが、$t\to\infty$で$0$に近づかない。(c)は、密度があることを使っている。
+\end{hanrei}
+
+(c)は、$0$に近づく速さについて何も言わない。速さは、次に見るように$f$の滑らかさで決まる。
+
+\begin{meidai}[操作の対応]\label{prop:rules}
+(H1) $f,g\in L^1(\R)$とし、$a\in\R$、$c\ne0$とする。右の関数は、左の関数のフーリエ変換である。
+\begin{center}\small
+\begin{tabular}{lll}
+\toprule
+ & 関数 & 変換 \\
+\midrule
+(a) 平行移動 & $f(x-a)$ & $e^{-ia\xi}\hat f(\xi)$ \\
+(b) 変調 & $e^{iax}f(x)$ & $\hat f(\xi-a)$ \\
+(c) 伸縮 & $f(x/c)$ & $\abs c\,\hat f(c\,\xi)$ \\
+(d) 共役 & $\overline{f(x)}$ & $\overline{\hat f(-\xi)}$ \\
+(e) 畳み込み & $(f*g)(x)$ & $\hat f(\xi)\,\hat g(\xi)$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+(e)では、$(f*g)(x)$の積分はa.e.の$x$で絶対収束し、$f*g\in L^1$、$\norm{f*g}_1\le\norm f_1\norm g_1$である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(a)は$x$を$x+a$に、(c)は$x$を$cx$に置き換える。(b)は$e^{iax}e^{-i\xi x}=e^{-i(\xi-a)x}$、(d)は$\overline fe^{-i\xi x}=\overline{fe^{i\xi x}}$による。
+
+(e) トネリの定理と、平行移動で積分が変わらないことから
+\[
+\int\!\!\int\abs{f(x-y)}\abs{g(y)}\,\dd x\,\dd y=\norm f_1\norm g_1
+\]
+で、(H1)よりこれは有限である。よって前半の主張が成り立ち、フビニの定理が使える。$e^{-i\xi x}=e^{-i\xi(x-y)}e^{-i\xi y}$と分けると
+\[
+\widehat{f*g}(\xi)=\int g(y)e^{-i\xi y}\Bigl(\int f(x-y)e^{-i\xi(x-y)}\,\dd x\Bigr)\dd y=\hat f(\xi)\,\hat g(\xi)
+\]
+となる。
+\end{proof}
+
+確率の言葉では、$\varphi_{cX+a}(t)=e^{iat}\varphi_X(ct)$で、$X,Y$が独立なら$\varphi_{X+Y}=\varphi_X\varphi_Y$である。(a)の$e^{-ia\xi}$と符号が逆なのは、$t=-\xi$だからである。独立性は外せない。$X$が標準正規分布に従い$Y=X$なら、$\varphi_{X+Y}(t)=\varphi_X(2t)=e^{-2t^2}$で、$\varphi_X(t)\varphi_Y(t)=e^{-t^2}$と違う。
+
+\Needspace{12\baselineskip}
+\begin{teiri}[微分と掛け算の対応]\label{thm:diffmul}
+(H1) $f\in L^1(\R)$とする。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item (H2) ある$f'\in L^1(\R)$で、すべての$x$について$f(x)=f(0)+\int_0^xf'(t)\,\dd t$となるとする。このとき$\widehat{f'}(\xi)=i\xi\,\hat f(\xi)$である。
+\item (H3) $xf(x)\in L^1(\R)$とする。このとき$\hat f$は$C^1$級で、$\hat f\,'(\xi)$は$-ixf(x)$のフーリエ変換に等しい。\ \Shoumei
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+(a) \textbf{無限遠で$f\to0$となること。}\quad (H2)より、$x\to\infty$で$f(x)$は$f(0)+\int_0^\infty f'\,\dd t$に収束する。この極限が$0$でなければ、大きい$x$で$\abs f$は正の定数以上となり、(H1)に反する。$x\to-\infty$でも同じである。
+
+\textbf{部分積分。}\quad $\xi\ne0$、$R>0$とする。$-R\le x\le R$で$f(x)=f(-R)+\int_{-R}^xf'(t)\,\dd t$なので、フビニの定理（$\abs{f'(t)}$は有界な領域$-R\le t\le x\le R$で可積分）より
+\begin{align*}
+\int_{-R}^Rf(x)e^{-i\xi x}\,\dd x
+&=f(-R)\int_{-R}^Re^{-i\xi x}\,\dd x+\int_{-R}^Rf'(t)\Bigl(\int_t^Re^{-i\xi x}\,\dd x\Bigr)\dd t\\
+&=\frac1{i\xi}\Bigl\{f(-R)e^{i\xi R}-f(R)e^{-i\xi R}+\int_{-R}^Rf'(t)e^{-i\xi t}\,\dd t\Bigr\}
+\end{align*}
+である。2行目では$\int_t^Re^{-i\xi x}\,\dd x=\frac{e^{-i\xi t}-e^{-i\xi R}}{i\xi}$と$\int_{-R}^Rf'\,\dd t=f(R)-f(-R)$を使った。$R\to\infty$とすると境界の項は$0$に近づき、$\hat f(\xi)=\frac1{i\xi}\widehat{f'}(\xi)$となる。$\xi=0$では、$\widehat{f'}(0)=\int f'\,\dd t=\lim_{R\to\infty}\{f(R)-f(-R)\}=0$で、やはり等しい。
+
+(b) $\bigl\lvert\frac{\partial}{\partial\xi}f(x)e^{-i\xi x}\bigr\rvert=\abs{xf(x)}$は$\xi$によらず、(H3)より可積分である。よって積分記号下で微分できる。導関数は$L^1$の関数$-ixf$の変換だから、\cref{thm:ftl1}(b)より連続である。
+\end{proof}
+
+(H2)をみたす$f$を\emphx{絶対連続}（absolutely continuous）という（ここでは$f'\in L^1$も含めた）。区分的に$C^1$級で、\textbf{つなぎ目で連続}、導関数が可積分なら、(H2)が成り立つ。(a)と\cref{thm:ftl1}(c)から$\xi\hat f(\xi)\to0$となる。つまり、\textbf{$f$が滑らかなほど$\hat f$は速く減る}。逆に(b)は、\textbf{$f$が速く減るほど$\hat f$は滑らかになる}ことを示す。\cref{ex:pairs}(2)の$e^{-\abs x}$は(H2)をみたし、$f'(x)=-\operatorname{sgn}(x)e^{-\abs x}$の変換は$\frac{2i\xi}{1+\xi^2}$である。
+
+\begin{hanrei}[仮定を外す]\label{cex:diffmul}
+\textbf{(H2)を外す。}\quad $f=\ind_{[-1,1]}$は$x=\pm1$以外で微分でき、$f'=0$である。$\widehat{f'}=0$だが、$i\xi\hat f(\xi)=2i\sin\xi\ne0$である。跳びがあると、a.e.で定まる導関数から$f$を復元できない。
+
+\textbf{(H3)を外す。}\quad コーシー分布の密度$p(x)=\frac1{\pi(1+x^2)}$では$\int\abs x\,p\,\dd x=\infty$で、$\hat p(\xi)=e^{-\abs\xi}$は$\xi=0$で微分できない（\cref{ex:cauchy}）。
+\end{hanrei}
+
+\begin{hodai}[ガウス関数の変換]\label{lem:gauss}
+$s>0$とする。$g(x)=e^{-x^2/(2s)}$のフーリエ変換は$\hat g(\xi)=\sqrt{2\pi s}\;e^{-s\xi^2/2}$である。とくに$\widehat{K_\varepsilon}(\xi)=e^{-\varepsilon\xi^2/2}$である。\ \Shoumei
+\end{hodai}
+\begin{proof}
+$g$、$g'$、$xg$は可積分なので、\cref{thm:diffmul}の(H1)から(H3)が成り立つ。$g'(x)=-\frac xsg(x)$より$-ixg=is\,g'$である。両辺の変換は、(b)と(a)より$\hat g\,'(\xi)=is\cdot i\xi\,\hat g(\xi)=-s\xi\,\hat g(\xi)$となる。したがって$\frac{\dd}{\dd\xi}\bigl\{e^{s\xi^2/2}\hat g(\xi)\bigr\}=0$で、$\hat g(\xi)=\hat g(0)e^{-s\xi^2/2}$である。(K1)より$\hat g(0)=\int e^{-x^2/(2s)}\,\dd x=\sqrt{2\pi s}$である。$K_\varepsilon=g/\sqrt{2\pi\varepsilon}$（$s=\varepsilon$）とすれば最後の式を得る。
+\end{proof}
+
+分散$s$のガウス関数は、分散$\frac1s$の形のガウス関数に移る（\cref{fig:08-pairs}）。幅の狭い関数の変換は、幅が広い（\cref{enshu:08-C1}）。\cref{prop:rules}(a)と合わせると、平均$\mu$、分散$\sigma^2$の正規分布では
+\[
+\hat p(\xi)=e^{-i\mu\xi-\sigma^2\xi^2/2},\qquad\varphi_X(t)=\hat p(-t)=e^{i\mu t-\sigma^2t^2/2}
+\]
+となる。$\varphi_X'(0)=i\mu$で、符号も合っている。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\pgfplotsset{small axis/.style={scale only axis,width=46mm,height=23mm,axis lines=middle,ytick=\empty,tick label style={font=\scriptsize},title style={font=\small,yshift=-1mm},clip=false,samples=121}}
+\begin{axis}[name=a1,small axis,xmin=-3.2,xmax=3.2,ymin=0,ymax=1.3,xtick={-1,1},title={$\ind_{[-1,1]}(x)$：跳びがある}]
+\addplot[very thick,bkblue,no marks] coordinates {(-3,0)(-1,0)(-1,1)(1,1)(1,0)(3,0)};
+\end{axis}
+\begin{axis}[name=a2,at={(a1.south east)},anchor=south west,xshift=4mm,small axis,xmin=-3.2,xmax=3.2,ymin=0,ymax=1.3,xtick={-1,1},title={$e^{-\abs x}$：折れがある}]
+\addplot[very thick,bkblue,domain=-3:0]{exp(x)};\addplot[very thick,bkblue,domain=0:3]{exp(-x)};
+\end{axis}
+\begin{axis}[name=a3,at={(a2.south east)},anchor=south west,xshift=4mm,small axis,xmin=-3.2,xmax=3.2,ymin=0,ymax=1.3,xtick={-1,1},title={$e^{-x^2/2}$、$e^{-2x^2}$（破線）}]
+\addplot[very thick,bkblue,domain=-3:3]{exp(-x*x/2)};\addplot[very thick,bkorange,dashed,domain=-3:3]{exp(-2*x*x)};
+\end{axis}
+\begin{axis}[name=b1,at={(a1.south)},anchor=north,yshift=-13mm,small axis,xmin=-16,xmax=16,ymin=-0.65,ymax=2.5,xtick={-10,10},title={$2\sin\xi/\xi$：$\abs\xi^{-1}$で減る}]
+\addplot[thick,bkgreen,domain=-15:-0.05,samples=161]{2*sin(deg(x))/x};\addplot[thick,bkgreen,domain=0.05:15,samples=161]{2*sin(deg(x))/x};
+\end{axis}
+\begin{axis}[name=b2,at={(a2.south)},anchor=north,yshift=-13mm,small axis,xmin=-16,xmax=16,ymin=-0.65,ymax=2.5,xtick={-10,10},title={$2/(1+\xi^2)$：$\abs\xi^{-2}$で減る}]
+\addplot[thick,bkgreen,domain=-15:15,samples=241]{2/(1+x*x)};
+\end{axis}
+\begin{axis}[name=b3,at={(a3.south)},anchor=north,yshift=-13mm,small axis,xmin=-6.4,xmax=6.4,ymin=-0.75,ymax=2.9,xtick={-4,4},title={$\sqrt{2\pi}e^{-\xi^2/2}$、$\sqrt{\frac\pi2}e^{-\xi^2/8}$（破線）}]
+\addplot[thick,bkgreen,domain=-6:6]{2.5066*exp(-x*x/2)};\addplot[thick,bkorange,dashed,domain=-6:6]{1.2533*exp(-x*x/8)};
+\end{axis}
+\end{tikzpicture}
+\caption{上段は関数、下段はそのフーリエ変換。左から順に滑らかになり、変換は速く減る。右の列では、幅を半分にすると、変換の幅は$2$倍になる。}
+\label{fig:08-pairs}
+\end{figure}
+
+\section{反転公式}\label{sec:08-inv}
+
+$\hat f$から$f$を復元したい。\cref{eq:08-conv}の右の式に$\hat f$の定義を代入し、積分の順序を形式的に交換すると、$\frac1{2\pi}\int e^{i\xi(x-y)}\,\dd\xi$が現れる。被積分関数の絶対値は$1$なので、この積分は収束しない。そこで、$\hat f(\xi)$に$e^{-\varepsilon\xi^2/2}$を掛けて積分を収束させ、最後に$\varepsilon\downarrow0$とする。\cref{lem:gauss}により、重み$e^{-\varepsilon\xi^2/2}$は、$x$の側ではガウス核$K_\varepsilon$との畳み込みになる。$K_\varepsilon$は$0$の近くに集まるので、$f*K_\varepsilon$は$f$に近づくはずである。まず、これを確かめる。
+
+\Needspace{9\baselineskip}
+\begin{hodai}[ガウス核による近似]\label{lem:approx}
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $p=1$または$p=2$とし、$f\in L^p(\R)$とする。$(f*K_\varepsilon)(x)$の積分はすべての$\varepsilon>0$で、a.e.の$x$について絶対収束し、$\norm{f*K_\varepsilon}_p\le\norm f_p$、$\varepsilon\downarrow0$で$\norm{f*K_\varepsilon-f}_p\to0$である。
+\item $f\in L^1(\R)$が点$x$で連続なら、$\varepsilon\downarrow0$で$(f*K_\varepsilon)(x)\to f(x)$である。\ \Shoumei
+\end{enumerate}
+\end{hodai}
+\begin{proof}
+(a) \textbf{平行移動の連続性。}\quad $\omega(y)=\norm{f(\cdot-y)-f}_p$とおき、$y\to0$で$\omega(y)\to0$を示す。$g\in C_c(\R)$なら、$g$は一様連続で、$\abs y\le1$なら$g(\cdot-y)-g$は$y$によらない有界区間の外で$0$だから、$\norm{g(\cdot-y)-g}_p\to0$である。一般の$f$では、$\norm{f-g}_p<\delta$となる$g$を(K4)でとると、平行移動でノルムは変わらないので$\omega(y)\le2\delta+\norm{g(\cdot-y)-g}_p$で、$\limsup_{y\to0}\omega(y)\le2\delta$となる。$\delta$は任意である。なお、$\omega(y)\le2\norm f_p$である。
+
+\textbf{重みつき平均の評価。}\quad $K_\varepsilon\ge0$、$\int K_\varepsilon\,\dd y=1$なので、可測関数$q\ge0$について
+\[
+\Bigl(\int q(y)K_\varepsilon(y)\,\dd y\Bigr)^p\le\int q(y)^pK_\varepsilon(y)\,\dd y
+\]
+である。$p=2$では、$q\sqrt{K_\varepsilon}$と$\sqrt{K_\varepsilon}$にコーシー・シュワルツの不等式を使う。$q(y)=\abs{f(x-y)}$として$x$で積分し、トネリの定理を使うと$\int\bigl(\int\abs{f(x-y)}K_\varepsilon(y)\,\dd y\bigr)^p\dd x\le\norm f_p^p$となり、絶対収束と1つ目の不等式が出る。$q(y)=\abs{f(x-y)-f(x)}$とすれば、同じ計算から
+\[
+\norm{f*K_\varepsilon-f}_p^p\le\int\omega(y)^pK_\varepsilon(y)\,\dd y=\int\omega(\sqrt\varepsilon z)^pK_1(z)\,\dd z
+\]
+となる。被積分関数は$(2\norm f_p)^pK_1(z)$以下で、各$z$で$0$に収束するから、優収束定理より右辺は$0$に収束する。
+
+(b) $\delta>0$とする。$\abs y<\rho$なら$\abs{f(x-y)-f(x)}<\delta$となる$\rho>0$をとる。$\abs y\ge\rho$では$K_\varepsilon(y)\le K_\varepsilon(\rho)$なので
+\[
+\abs{(f*K_\varepsilon)(x)-f(x)}\le\delta+K_\varepsilon(\rho)\norm f_1+\abs{f(x)}\int_{\abs y\ge\rho}K_\varepsilon(y)\,\dd y
+\]
+である。$\varepsilon\downarrow0$で、$K_\varepsilon(\rho)\to0$、最後の積分は$\int_{\abs z\ge\rho/\sqrt\varepsilon}K_1(z)\,\dd z\to0$となる。$\delta$は任意である。
+\end{proof}
+
+次に、重みを$\hat f$の側から$f$の側へ移す式を用意する。
+
+\begin{hodai}[乗法公式]\label{lem:mult}
+$f,g\in L^1(\R)$なら$\displaystyle\int\hat f(\xi)g(\xi)\,\dd\xi=\int f(y)\hat g(y)\,\dd y$である。\ \Shoumei
+\end{hodai}
+\begin{proof}
+\cref{thm:ftl1}より$\hat f,\hat g$は有界で連続なので、両辺の積分は収束する。$\iint\abs{f(y)g(\xi)}\,\dd y\,\dd\xi=\norm f_1\norm g_1<\infty$だから、フビニの定理より、両辺とも$\iint f(y)g(\xi)e^{-i\xi y}\,\dd y\,\dd\xi$に等しい。
+\end{proof}
+
+\begin{meidai}[重みを付けた反転]\label{prop:gaussmean}
+(H1) $f\in L^1(\R)$とする。すべての$\varepsilon>0$とすべての$x$で
+\begin{equation}\label{eq:08-gaussmean}
+\frac1{2\pi}\int_{-\infty}^\infty\hat f(\xi)\,e^{-\varepsilon\xi^2/2}\,e^{i\xi x}\,\dd\xi=(f*K_\varepsilon)(x)
+\end{equation}
+である。$\varepsilon\downarrow0$で、これは$L^1$で$f$に収束し、$f$が連続な各点$x$では$f(x)$に収束する。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$x$を固定し、$g(\xi)=\frac1{2\pi}e^{i\xi x-\varepsilon\xi^2/2}$とおく。\cref{lem:gauss}（$s=\frac1\varepsilon$）と\cref{prop:rules}(b)より
+\[
+\hat g(y)=\frac1{2\pi}\sqrt{\frac{2\pi}\varepsilon}\;e^{-(y-x)^2/(2\varepsilon)}=K_\varepsilon(x-y)
+\]
+である。(H1)と$g\in L^1$より\cref{lem:mult}が使え、左辺は$\int f(y)K_\varepsilon(x-y)\,\dd y$となる。収束は\cref{lem:approx}である。
+\end{proof}
+
+ここまでは$f\in L^1$だけで成り立つ。とくに、$f,g\in L^1(\R)$で$\hat f=\hat g$なら、a.e.で$f=g$である。$\hat f$も可積分なら、重みを外せる。
+
+\Needspace{12\baselineskip}
+\begin{teiri}[反転公式]\label{thm:inversion}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $f\in L^1(\R)$である。
+\item $\hat f\in L^1(\R)$である。
+\end{enumerate}
+$\displaystyle f_0(x)=\frac1{2\pi}\int_{-\infty}^\infty\hat f(\xi)e^{i\xi x}\,\dd\xi$とおく。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $f_0$は連続で、$\abs x\to\infty$で$0$に近づき、\textbf{a.e.の$x$で}$f(x)=f_0(x)$である。
+\item $f$が点$x$で連続なら、\textbf{その点で}$f(x)=f_0(x)$である。とくに、$f$が$\R$の上で連続なら、すべての$x$で等しい。\ \Shoumei
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+(a) $f_0(x)=\frac1{2\pi}\hat{\hat f}(-x)$なので、(H2)と\cref{thm:ftl1}を$\hat f$に使うと、連続性と無限遠での極限が出る。\cref{eq:08-gaussmean}で$\varepsilon=\frac1n\to0$とする。左辺の被積分関数の絶対値は$\lvert \hat f\rvert$以下で、(H2)より可積分だから、優収束定理より、左辺はすべての$x$で$f_0(x)$に収束する。右辺は、(H1)と\cref{lem:approx}(a)より$L^1$で$f$に収束するので、(K4)より、部分列をとればa.e.で$f$に収束する。よってa.e.で$f=f_0$である。
+
+(b) $f\ne f_0$となる点の集合は測度$0$なので、長さが正の区間を含まない。よって$f(x_n)=f_0(x_n)$、$x_n\to x$となる列がある。$f$と$f_0$は$x$で連続なので、$f(x)=f_0(x)$となる。
+\end{proof}
+
+\noindent\textbf{使われる場所}：\cref{thm:schwartz}、\cref{ex:cauchy}、\cref{prop:alias}。\textbf{最小の例}：$f=e^{-x^2/2}$では、(H1)と(H2)が成り立ち、\cref{lem:gauss}を2回使うと、$f_0=f$を直接確かめられる。
+
+「a.e.」を「すべての$x$」に替えることはできない。$f=e^{-x^2/2}$の$x=0$での値だけを$5$に変えても、$\hat f$は変わらず、$f_0(0)=1\ne5$である。反転で戻るのは、$f$とa.e.で等しい関数のうち、連続なものである。したがって、そのような連続関数がない$f$では、(H2)は成り立たない。
+
+\begin{hanrei}[(H2)を外す：跳びのある関数]\label{cex:inversion}
+$f=\ind_{[-1,1]}$、$\hat f(\xi)=\frac{2\sin\xi}\xi$とする。(K2)より$\hat f\notin L^1$である。$f$は、どの連続関数ともa.e.で等しくはならないので、\cref{thm:inversion}からもこのことが分かる。積分を$[-R,R]$で打ち切ると、$\hat f$は偶関数だから
+\[
+S_R(x)=\frac1{2\pi}\int_{-R}^R\hat f(\xi)e^{i\xi x}\,\dd\xi=\frac2\pi\int_0^R\frac{\sin\xi\cos\xi x}\xi\,\dd\xi
+=\frac1\pi\int_0^R\frac{\sin(1+x)\xi+\sin(1-x)\xi}\xi\,\dd\xi
+\]
+である。$\int_0^R\frac{\sin c\xi}\xi\,\dd\xi$は、$R\to\infty$で$c>0$なら$\frac\pi2$、$c=0$なら$0$、$c<0$なら$-\frac\pi2$に収束する。よって$S_R(x)$は、$\abs x<1$で$1$、$\abs x>1$で$0$、跳びの点$x=\pm1$で$\frac12$に収束する。収束はしたが、ルベーグ積分としては意味をもたない、広義積分としての収束である。しかも、跳びの近くでは、$R$を大きくしても行き過ぎが残る（\cref{fig:08-inversion}の左）。重みを付けた\cref{eq:08-gaussmean}では、行き過ぎは起きない。$0\le f\le1$なら$0\le f*K_\varepsilon\le1$だからである。
+\end{hanrei}
+
+\begin{center}\begin{minipage}{\linewidth}\centering
+\includegraphics[width=0.96\linewidth]{第1版/figs/ch08_inversion.pdf}
+\captionof{figure}{$\ind_{[-1,1]}$の復元。左：打ち切った積分$S_R$。$R$を大きくしても、跳びの大きさの約$9\%$の行き過ぎが残り、位置だけが跳びに近づく。右：重みを付けた$f*K_\varepsilon$。行き過ぎはなく、$x=1$での値は$\frac12$に近づく。}
+\label{fig:08-inversion}
+\end{minipage}\end{center}
+
+\begin{rei}[コーシー分布の特性関数]\label{ex:cauchy}
+$f(x)=e^{-\abs x}$は連続で、$\hat f(\xi)=\frac2{1+\xi^2}$は可積分である。\cref{thm:inversion}(b)より、すべての$x$で
+\[
+e^{-\abs x}=\frac1{2\pi}\int_{-\infty}^\infty\frac2{1+\xi^2}\,e^{i\xi x}\,\dd\xi=\int_{-\infty}^\infty\frac1{\pi(1+\xi^2)}\,e^{ix\xi}\,\dd\xi
+\]
+である。右辺は、密度$p(y)=\frac1{\pi(1+y^2)}$のコーシー分布に従う$Y$の$\E[e^{ixY}]$だから、$\varphi_Y(t)=e^{-\abs t}$となる。$p$は偶関数なので$\hat p(\xi)=e^{-\abs\xi}$も同じ式になり、符号の点検には使えない。中心を$a$に移した$X=Y+a$では
+\[
+\varphi_X(t)=e^{iat-\abs t},\qquad\hat p_X(\xi)=e^{-ia\xi-\abs\xi}
+\]
+と、違いが現れる。$\varphi_X$は$t=0$で微分できない。平均が存在すれば\cref{thm:diffmul}(b)より微分できるはずなので、これは$\E\abs X=\infty$の現れである。$a$は中央値で、平均ではない。
+\end{rei}
+
+\begin{kei}[特性関数から分布を復元する]\label{cor:cf}
+$X,Y$を実数値の確率変数とする。密度があることは仮定しない。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item （一意性）すべての$t$で$\varphi_X(t)=\varphi_Y(t)$なら、$X$と$Y$の分布は等しい。とくに、$f,g\in L^1(\R)$が確率密度で$\hat f=\hat g$なら、a.e.で$f=g$である。
+\item (H1) $\varphi_X\in L^1(\R)$とする。このとき$X$は、有界で連続な密度
+$\displaystyle p(x)=\frac1{2\pi}\int_{-\infty}^\infty\varphi_X(t)e^{-itx}\,\dd t$をもつ。\ \Shoumei
+\end{enumerate}
+\end{kei}
+\begin{proof}
+$X$に小さい正規分布の雑音を足して、密度をもたせる。$Z$は標準正規分布に従い、$X$と独立とする。元の確率空間にこのような$Z$がないこともあるが、$\varphi_X$も示したい結論も$X$の分布だけで決まるので、そのときは、$X$と同じ分布の確率変数と$Z$を、直積空間の上に作り直す。(K3)より、$X+\sqrt\varepsilon Z$の密度は$p_\varepsilon(w)=\E[K_\varepsilon(w-X)]$である。\cref{lem:gauss}（$s=\frac1\varepsilon$）より$K_\varepsilon(w-x)=\frac1{2\pi}\int e^{-\varepsilon t^2/2}e^{-it(w-x)}\,\dd t$で、$e^{-\varepsilon t^2/2}$は可積分だから、フビニの定理より
+\begin{equation}\label{eq:08-peps}
+p_\varepsilon(w)=\frac1{2\pi}\int_{-\infty}^\infty\varphi_X(t)\,e^{-\varepsilon t^2/2}\,e^{-itw}\,\dd t
+\end{equation}
+となる。$\psi\in C_c(\R)$とする。$X+\sqrt\varepsilon Z\to X$（すべての標本点で）で、$\psi$は有界で連続だから、優収束定理より
+\begin{equation}\label{eq:08-weaklim}
+\E[\psi(X)]=\lim_{\varepsilon\downarrow0}\E[\psi(X+\sqrt\varepsilon Z)]=\lim_{\varepsilon\downarrow0}\int\psi(w)p_\varepsilon(w)\,\dd w
+\end{equation}
+である。
+
+(a) \cref{eq:08-peps}より$p_\varepsilon$は$\varphi_X$だけで決まるから、\cref{eq:08-weaklim}より$\E[\psi(X)]$も$\varphi_X$だけで決まる。$a<b$に対し、$\psi_n(w)=\min\{1,\,n(w-a)^+,\,n(b-w)^+\}$は$C_c(\R)$に入り、$\psi_n\uparrow\ind_{(a,b)}$である。単調収束定理より$\Prob(a<X<b)$も$\varphi_X$で決まる。$b_n\downarrow b$、$a\to-\infty$とすれば、分布関数$\Prob(X\le b)$が決まる。後半は、同じ分布の密度がa.e.で等しいことによる。
+
+(b) (H1)と優収束定理より、$\varepsilon\downarrow0$で$p_\varepsilon(w)\to p(w)$（すべての$w$）で、$\abs{p_\varepsilon(w)}\le\frac1{2\pi}\norm{\varphi_X}_1$である。$p_\varepsilon\ge0$より$p\ge0$である。$\psi$は有界区間の外で$0$だから、優収束定理と\cref{eq:08-weaklim}より$\E[\psi(X)]=\int\psi p\,\dd w$となる。$\psi=\psi_n$として$n\to\infty$とすれば$\Prob(a<X<b)=\int_a^bp\,\dd w$で、$p$は$X$の密度である。連続性は\cref{thm:ftl1}(b)による。
+\end{proof}
+
+\noindent\textbf{使われる場所}：\cref{ch:06}の鞍点近似、\cref{enshu:08-B1,enshu:08-C3}、PR2（特性関数の一意性定理）。(H1)を外した例は\cref{cex:rl}の$\varphi_X(t)=\cos t$で、$X$は密度をもたない。(H1)は、密度があるための必要条件ではない。指数分布には密度があるが、$\abs{\varphi_X(t)}=\frac\lambda{\sqrt{\lambda^2+t^2}}$は可積分でない。密度が$x=0$で跳ぶので、(b)の結論が成り立たないことと合う。
+
+\begin{reidai}[指数分布の差]\label{reidai:08-1}
+$X,Y$は独立に、率$\lambda$（平均$\frac1\lambda$）の指数分布に従う。$X-Y$の密度を、特性関数を使って求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:08-1}
+\cref{ex:pairs}(3)より$\varphi_X(t)=\frac\lambda{\lambda-it}$、$\varphi_{-Y}(t)=\varphi_Y(-t)=\frac\lambda{\lambda+it}$なので、独立性から$\varphi_{X-Y}(t)=\frac{\lambda^2}{\lambda^2+t^2}$である。これは可積分だから、\cref{cor:cf}(b)より、$X-Y$は連続な密度$p(x)=\frac1{2\pi}\int\frac{\lambda^2}{\lambda^2+t^2}e^{-itx}\,\dd t$をもつ。$t=\lambda\xi$と置くと、\cref{ex:cauchy}より
+\[
+p(x)=\frac\lambda{2\pi}\int_{-\infty}^\infty\frac{e^{-i\lambda x\xi}}{1+\xi^2}\,\dd\xi=\frac\lambda2\,e^{-\lambda\abs x}
+\]
+となる（平均$0$のラプラス分布）。
+
+\textbf{検算。}\quad $\int p\,\dd x=1$。分散は$2\int_0^\infty x^2\frac\lambda2e^{-\lambda x}\,\dd x=\frac2{\lambda^2}$で、$\V(X)+\V(Y)$と等しい。
+\end{kaitou}
+
+\begin{supbox}[どの関数が特性関数になるか]
+$\varphi:\R\to\C$が\emphx{正定値}（positive definite）とは、どの自然数$n$、$t_1,\dots,t_n\in\R$、$c_1,\dots,c_n\in\C$でも$\sum_{j,k}c_j\overline{c_k}\,\varphi(t_j-t_k)\ge0$となることをいう。
+
+\noindent\textbf{ボホナーの定理}（Bochner's theorem）\ \Inyou\quad $\varphi$がある確率分布の特性関数であるための必要十分条件は、$\varphi(0)=1$で、連続で、正定値であることである（\cite{stroock2024}の第18講、定理18.3）。
+
+必要性は、$\sum_{j,k}c_j\overline{c_k}\,\E[e^{i(t_j-t_k)X}]=\E\bigl[\bigl\lvert\sum_jc_je^{it_jX}\bigr\rvert^2\bigr]\ge0$から分かる。十分性は証明しない。連続で$\varphi(0)=1$というだけでは足りない。$e^{-t^4}$が特性関数なら、ファトゥの補題より$\frac12\E[X^2]\le\liminf_{t\to0}\E\bigl[\frac{1-\cos tX}{t^2}\bigr]=\lim_{t\to0}\frac{1-e^{-t^4}}{t^2}=0$となる。すると$X=0$（a.s.）で$\varphi=1$となり、矛盾する。
+\end{supbox}
+
+\begin{reidai}[熱核]\label{reidai:08-2}
+$D>0$、$f\in L^1(\R)$とする。$\partial_tu=D\,\partial_x^2u$（$t>0$、$x\in\R$）の解で、$t\downarrow0$で$f$に近づくものを、フーリエ変換で見つけよ。得られた式が実際に解であることを確かめよ。
+\end{reidai}
+\begin{kaitou}{reidai:08-2}
+\textbf{候補を見つける。}\ \Keishiki\quad $x$についてフーリエ変換する。微分と積分の交換と、\cref{thm:diffmul}(a)の仮定は確かめずに使う。$\partial_x^2$は$(i\xi)^2=-\xi^2$倍になるので、$\partial_t\hat u=-D\xi^2\hat u$で、$\hat u(t,\xi)=e^{-Dt\xi^2}\hat f(\xi)$となる。\cref{lem:gauss}で$\varepsilon=2Dt$とすると$e^{-Dt\xi^2}=\widehat{K_{2Dt}}(\xi)$なので、\cref{prop:rules}(e)より候補は
+\begin{equation}\label{eq:08-heat}
+u(t,x)=(f*K_{2Dt})(x)=\int_{-\infty}^\infty f(y)\,\frac1{\sqrt{4\pi Dt}}\,e^{-(x-y)^2/(4Dt)}\,\dd y
+\end{equation}
+である。$k(t,x)=K_{2Dt}(x)$を\emphx{熱核}（heat kernel）という。分散は$Dt$ではなく$2Dt$である。
+
+\textbf{解であることの確認。}\ \Shoumei\quad $\partial_xk=-\frac x{2Dt}k$、$\partial_x^2k=\bigl(\frac{x^2}{4D^2t^2}-\frac1{2Dt}\bigr)k$、$\partial_tk=\bigl(\frac{x^2}{4Dt^2}-\frac1{2t}\bigr)k$より、$\partial_tk=D\,\partial_x^2k$である。$t_0>0$を固定し、$\frac{t_0}2<t<2t_0$とする。$\partial_tk$、$\partial_xk$、$\partial_x^2k$は、多項式とガウス関数の積なので、この範囲のすべての$t$と$x$で、ある定数$C$以下である。よって$f(y)k(t,x-y)$の導関数は$C\abs{f(y)}$以下で、積分記号下で微分でき、$\partial_tu=D\,\partial_x^2u$が成り立つ。初期条件は、\cref{lem:approx}(a)より$\norm{u(t,\cdot)-f}_1\to0$の意味でみたされる。$f$が連続な点$x$では、$u(t,x)\to f(x)$でもある。
+
+全体の量は$\int u(t,x)\,\dd x=\hat u(t,0)=\hat f(0)=\int f\,\dd x$で、変わらない。$f$が確率密度なら、$u(t,\cdot)$は、$f$に従う確率変数と、独立な平均$0$、分散$2Dt$の正規確率変数の和の密度である。解が1つに決まるかどうかは別の問題で、$x\to\pm\infty$での増え方に条件が要る（M6）。
+\end{kaitou}
+
+\section{シュワルツ空間}\label{sec:08-schwartz}
+
+\cref{thm:diffmul}と\cref{thm:inversion}を使うたびに、$f'$や$xf$や$\hat f$が可積分かどうかを確かめるのは煩わしい。滑らかさと減り方が入れ替わるのだから、両方を最大限に求めた関数の集まりは、変換で閉じるはずである。
+
+\begin{teigi}[シュワルツ空間]\label{def:schwartz}
+$C^\infty$級の関数$f:\R\to\C$で、すべての$j,k=0,1,2,\dots$について$\sup_x\abs{x^jf^{(k)}(x)}<\infty$となるものの全体を\emphx{シュワルツ空間}（Schwartz space）といい、$\mathcal S$と書く。その元を\emphx{急減少関数}（rapidly decreasing function）という。
+\end{teigi}
+
+この名はL.~シュワルツ（Schwartz）による。不等式のシュワルツ（Schwarz）とは別人である。$e^{-x^2}$と、それに多項式を掛けたものは$\mathcal S$に入る。$e^{-\abs x}$は$x=0$で微分できず、$\frac1{1+x^2}$は$x^3$を掛けると有界でないので、どちらも入らない。$e^{-x^2}\sin(e^{x^2})$は$C^\infty$級で速く減るが、導関数の項$2x\cos(e^{x^2})$が有界でないので、入らない。
+
+$f\in\mathcal S$なら、$x^jf^{(k)}$も$\mathcal S$に入る。また、$(1+x^2)\abs f$が有界なので$\abs f\le\frac C{1+x^2}$となり、$f\in L^1\cap L^2$である。
+
+\Needspace{12\baselineskip}
+\begin{teiri}[シュワルツ空間での反転]\label{thm:schwartz}
+(H1) $f,g\in\mathcal S$とする。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $\hat f\in\mathcal S$である。$k=0,1,2,\dots$について、$f^{(k)}$の変換は$(i\xi)^k\hat f(\xi)$、$(-ix)^kf$の変換は$\hat f^{(k)}(\xi)$である。
+\item \textbf{すべての}$x$で$f(x)=\frac1{2\pi}\int\hat f(\xi)e^{i\xi x}\,\dd\xi$である。$f\mapsto\hat f$は$\mathcal S$から$\mathcal S$への全単射で、$\hat{\hat f}(x)=2\pi f(-x)$である。
+\item $\displaystyle\int f\,\overline g\,\dd x=\frac1{2\pi}\int\hat f\,\overline{\hat g}\,\dd\xi$である。とくに$\lVert \hat f\rVert_2^2=2\pi\norm f_2^2$となる。\ \Shoumei
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+(a) (H1)より$x^jf^{(k)}$はすべて$L^1$に入るので、\cref{thm:diffmul}の(H1)から(H3)が、$f$を$f^{(k)}$や$(-ix)^kf$に替えても成り立つ。繰り返し使えば2つの式を得て、$\hat f$は$C^\infty$級である。$w=(-ix)^kf\in\mathcal S$とおくと、$(i\xi)^j\hat f^{(k)}(\xi)=(i\xi)^j\hat w(\xi)=\widehat{w^{(j)}}(\xi)$なので、\cref{thm:ftl1}(a)より$\lvert \xi^j\hat f^{(k)}(\xi)\rvert\le\norm{w^{(j)}}_1<\infty$である。
+
+(b) (a)より$\hat f\in\mathcal S\subset L^1$で、$f$は連続だから、\cref{thm:inversion}(b)よりすべての$x$で反転公式が成り立つ。よって$\hat f=0$なら$f=0$で、単射である。$x$を$-x$に替えると$\hat{\hat f}(x)=2\pi f(-x)$となる。$g\in\mathcal S$に対し$f(x)=\frac1{2\pi}\hat g(-x)$とおくと、$f\in\mathcal S$で、$\hat f(\xi)=\frac1{2\pi}\int\hat g(-x)e^{-i\xi x}\,\dd x=\frac1{2\pi}\int\hat g(x)e^{i\xi x}\,\dd x=g(\xi)$なので、全射である。
+
+(c) $w=\frac1{2\pi}\overline{\hat g}$とおくと、(b)より$\hat w(x)=\frac1{2\pi}\overline{\int\hat g(\xi)e^{i\xi x}\,\dd\xi}=\overline{g(x)}$である。\cref{lem:mult}より$\int f\,\overline g\,\dd x=\int f\,\hat w\,\dd x=\int\hat f\,w\,\dd\xi$となる。
+\end{proof}
+
+\noindent\textbf{使われる場所}：\cref{thm:plancherel}、\cref{enshu:08-C1}、第9章（緩増加超関数）。(H1)を外すと、(a)が壊れる。$e^{-\abs x}$の変換$\frac2{1+\xi^2}$は$\xi^{-2}$の速さでしか減らない。原点で折れているためである。
+
+次の補題は、$\mathcal S$で示した等式を、$L^2$全体に広げるために使う。
+
+\begin{hodai}[急減少関数による近似]\label{lem:denses}
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $f\in L^1(\R)$が$[-R,R]$の外で$0$なら、すべての$\varepsilon>0$で$f*K_\varepsilon\in\mathcal S$である。
+\item $f\in L^2(\R)$には、$\norm{f_n-f}_2\to0$となる$f_n\in\mathcal S$がある。$f\in L^1(\R)\cap L^2(\R)$なら、同じ$f_n$で$\norm{f_n-f}_1\to0$ともできる。\ \Shoumei
+\end{enumerate}
+\end{hodai}
+\begin{proof}
+(a) $K_\varepsilon\in\mathcal S$で、各階の導関数$K_\varepsilon^{(k)}$は有界だから、定数倍の$\abs f$を優関数として積分記号下で微分でき、$(f*K_\varepsilon)^{(k)}(x)=\int_{-R}^Rf(y)K_\varepsilon^{(k)}(x-y)\,\dd y$となる。$\abs x\ge2R$、$\abs y\le R$なら$\abs{x-y}\ge\frac{\abs x}2$なので、$\abs{x^j(f*K_\varepsilon)^{(k)}(x)}\le2^j\sup_z\lvert z^jK_\varepsilon^{(k)}(z)\rvert\,\norm f_1$である。$\abs x<2R$では$(2R)^j\sup\lvert K_\varepsilon^{(k)}\rvert\,\norm f_1$以下である。
+
+(b) $\tilde f_n=f\,\ind_{[-n,n]}$とおく。優収束定理より$\norm{\tilde f_n-f}_2\to0$で、$f\in L^1$でもあるなら$\norm{\tilde f_n-f}_1\to0$である。コーシー・シュワルツの不等式より$\tilde f_n\in L^1\cap L^2$なので、\cref{lem:approx}(a)から、$p=1,2$の両方で$\norm{\tilde f_n*K_{\varepsilon_n}-\tilde f_n}_p<\frac1n$となる$\varepsilon_n$がとれる。(a)より$f_n=\tilde f_n*K_{\varepsilon_n}\in\mathcal S$である。
+\end{proof}
+
+\section{\texorpdfstring{$L^2$}{L2}のフーリエ変換}\label{sec:08-l2}
+
+$\frac{2\sin\xi}\xi$は$L^1$に入らないが、$L^2$には入る。\cref{thm:schwartz}(c)によれば、変換は$L^2$のノルムを$\sqrt{2\pi}$倍するだけである。この等式を使って、積分が収束しない$L^2$の関数にも変換を広げる。
+
+\Needspace{16\baselineskip}
+\begin{teiri}[プランシュレルの定理]\label{thm:plancherel}
+有界な線形写像$\mathcal F:L^2(\R)\to L^2(\R)$で、$f\in\mathcal S$なら$\mathcal Ff=\hat f$となるものが、ただ1つある。(H1) $f\in L^2(\R)$に対し、次が成り立つ。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $\norm{\mathcal Ff}_2^2=2\pi\norm f_2^2$である。
+\item (H2) さらに$f\in L^1(\R)$なら、a.e.の$\xi$で$(\mathcal Ff)(\xi)=\hat f(\xi)$である。
+\item $R\to\infty$で、$\int_{-R}^Rf(x)e^{-i\xi x}\,\dd x$は、$\xi$の関数として$L^2$で$\mathcal Ff$に収束する。
+\item $\mathcal F$は全単射で、逆写像は$(\mathcal F^{-1}g)(x)=\frac1{2\pi}(\mathcal Fg)(-x)$である。\ \Shoumei
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+\textbf{構成と一意性。}\quad (H1)と\cref{lem:denses}(b)より、$f_n\in\mathcal S$、$\norm{f_n-f}_2\to0$となる列をとる。\cref{thm:schwartz}(c)より$\lVert \hat f_n-\hat f_m\rVert_2=\sqrt{2\pi}\norm{f_n-f_m}_2\to0$で、$L^2$は完備だから、$\hat f_n$は$L^2$で収束する。その極限を$\mathcal Ff$とする。別の列$g_n$をとっても$\lVert \hat f_n-\hat g_n\rVert_2=\sqrt{2\pi}\norm{f_n-g_n}_2\to0$なので、極限は同じである。$f\in\mathcal S$なら$f_n=f$ととれるので、$\mathcal Ff=\hat f$である。線形性は、極限の線形性による。$\mathcal S$の上で決まった有界な写像を$L^2$に広げる方法は、連続性から1つしかない。
+
+(a) $\lVert \hat f_n\rVert_2^2=2\pi\norm{f_n}_2^2$で$n\to\infty$とする。
+
+(b) (H2)と\cref{lem:denses}(b)より、$L^1$でも$L^2$でも$f$に収束する$f_n\in\mathcal S$をとる。\cref{thm:ftl1}(a)より、$\hat f_n$は$\hat f$に一様収束する。一方、$\hat f_n$は$L^2$で$\mathcal Ff$に収束するので、部分列はa.e.で$\mathcal Ff$に収束する。よってa.e.で$\mathcal Ff=\hat f$である。
+
+(c) $f\,\ind_{[-R,R]}$は$L^1\cap L^2$に入るので、(b)より、問題の積分は$\mathcal F(f\,\ind_{[-R,R]})$に等しい。(a)より、$\mathcal Ff$との差のノルムの2乗は$2\pi\int_{\abs x>R}\abs f^2\,\dd x\to0$である。
+
+(d) $(\mathcal Jg)(x)=\frac1{2\pi}(\mathcal Fg)(-x)$とおくと、$\mathcal J$も$L^2$の上の有界な線形写像である。\cref{thm:schwartz}(b)より、$\mathcal S$の上では$\mathcal J\mathcal Ff=f$、$\mathcal F\mathcal Jg=g$である。両辺は$L^2$で連続で、$\mathcal S$は$L^2$で稠密だから、$L^2$全体で成り立つ。
+\end{proof}
+
+\noindent\textbf{使われる場所}：\cref{enshu:08-B2,enshu:08-C2}、第9章、M6（偏微分方程式）。以下、$L^2$の関数でも$\mathcal Ff$を$\hat f$と書く。\cref{thm:schwartz}(c)の内積の式も、同じ近似で$L^2$全体に広がる。$f_n\to f$、$g_n\to g$なら、コーシー・シュワルツの不等式より内積も収束するからである。
+
+\begin{rei}[$\frac{\sin x}x$の変換と積分]\label{ex:sinc}
+$f=\ind_{[-1,1]}$に(a)と(b)を使うと、$\int\frac{4\sin^2\xi}{\xi^2}\,\dd\xi=2\pi\cdot2$より$\displaystyle\int_{-\infty}^\infty\frac{\sin^2\xi}{\xi^2}\,\dd\xi=\pi$である。さらに(d)より、$\frac{2\sin x}x=\mathcal F(\ind_{[-1,1]})(x)$の変換は$2\pi\ind_{[-1,1]}(-\xi)$なので、$\mathcal F\bigl(\frac{\sin x}x\bigr)=\pi\ind_{[-1,1]}$（a.e.）となる。$\frac{\sin x}x$は$L^1$に入らず、\cref{def:ft}の積分では計算できない。変換が連続でないことも、\cref{thm:ftl1}(b)と矛盾しない。
+\end{rei}
+
+\begin{hanrei}[$L^2$の収束を各点の収束と取り違える、(H1)を外す]\label{cex:plancherel}
+(1) \textbf{各点では収束しないことがある。}\quad $f(x)=\frac1{1+\abs x}$は$L^2$に入り、$L^1$には入らない。$\xi=0$で、(c)の積分は$2\log(1+R)\to\infty$となる。それでも(c)は成り立つ。$L^2$の元は、1点での値をもたない。
+
+(2) \textbf{(H1)を外す。}\quad $f(x)=x^{-1/2}\ind_{(0,1)}(x)$は$L^1$に入り、$L^2$には入らない。$\hat f$は連続関数として定まるが、$\hat f\notin L^2$である。仮に$\hat f\in L^2$とする。$f*K_\varepsilon$は有界で$L^1$に入るので、$L^2$にも入り、(a)、(b)と\cref{prop:rules}(e)より、$2\pi\norm{f*K_\varepsilon}_2^2=\int\lvert \hat f\rvert^2e^{-\varepsilon\xi^2}\,\dd\xi\le\lVert \hat f\rVert_2^2$である。$f*K_\varepsilon$は$L^1$で$f$に収束するので、a.e.で収束する部分列をとり、ファトゥの補題を使うと$2\pi\norm f_2^2\le\lVert \hat f\rVert_2^2<\infty$となって、矛盾する。
+\end{hanrei}
+
+この章で示した「元に戻る」の意味を、\cref{tab:08-modes}にまとめる。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{反転の意味の比較}\label{tab:08-modes}
+\begin{tabular}{L{36mm}L{40mm}L{45mm}L{25mm}}
+\toprule
+$f$の仮定 & $\hat f$の性質 & どの意味で$f$に戻るか & 根拠 \\
+\midrule
+$f\in L^1$ & 連続、有界、無限遠で$0$ & 重み$e^{-\varepsilon\xi^2/2}$を付けて、$L^1$で。$f$が連続な点では各点でも & \cref{prop:gaussmean} \\
+$f\in L^1$、$\hat f\in L^1$ & 上に加えて可積分 & 積分が絶対収束し、a.e.で。$f$が連続な点では等号 & \cref{thm:inversion} \\
+$f\in\mathcal S$ & $\mathcal S$に入る & すべての点で & \cref{thm:schwartz} \\
+$f\in L^2$ & $L^2$に入る。値はa.e.で決まる & $[-R,R]$で切った積分が、$L^2$で & \cref{thm:plancherel} \\
+確率分布（密度は仮定しない）、$\varphi_X\in L^1$ & 連続、有界 & 分布として。連続な密度が、すべての点で決まる & \cref{cor:cf} \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\section{FFTと連続のフーリエ変換}\label{sec:08-fft}
+
+計算機では、有限個の値$f_j=f(x_j)$、$x_j=x_0+jh$（$j=0,\dots,N-1$）から$\hat f$を求める。長さ$L=Nh$の窓の上で積分をリーマン和に替え、$\xi_k=\frac{2\pi k}{Nh}$での値をとると、$\xi_kx_j=\xi_kx_0+\frac{2\pi jk}N$より
+\begin{equation}\label{eq:08-fft}
+\hat f(\xi_k)\approx h\sum_{j=0}^{N-1}f(x_j)e^{-i\xi_kx_j}=h\,e^{-i\xi_kx_0}F_k,\qquad F_k=\sum_{j=0}^{N-1}f_j\,e^{-2\pi ijk/N}
+\end{equation}
+となる。$F_k$を\emphx{離散フーリエ変換}（discrete Fourier transform; DFT）、それを速く計算する方法を\emphx{高速フーリエ変換}（fast Fourier transform; FFT）という\cite{cooley1965}。\cref{eq:08-fft}から、FFTの出力を使うには3つの補正が要る。
+\begin{itemize}
+\item \textbf{格子幅}：$h$を掛ける。
+\item \textbf{位相}：左端が$x_0\ne0$なら、$e^{-i\xi_kx_0}$を掛ける。
+\item \textbf{$2\pi$}：$k$番目の角周波数は$\frac{2\pi k}{Nh}$である。周波数で表せば$\frac k{Nh}$になる。
+\end{itemize}
+また、$F_{k+N}=F_k$なので、$\frac N2\le k<N$の出力は、$k-N$番目、つまり負の角周波数の値と読む。区別できる角周波数は$\abs\xi\le\frac\pi h$の範囲だけである。$\frac\pi h$を\emphx{ナイキスト周波数}（Nyquist frequency）という（角周波数で表した）。
+
+\cref{eq:08-fft}の$\approx$には、誤差の原因が2つある。1つは、窓の外を捨てた\emphx{打ち切り}（truncation）で（生存時間解析の打ち切り（censoring）とは別の語である）、誤差は$\int_{x\notin\text{窓}}\abs f\,\dd x$程度である。もう1つは、飛び飛びの点しか見ないための\emphx{折り返し}（aliasing）である。
+
+\Needspace{10\baselineskip}
+\begin{meidai}[折り返し]\label{prop:alias}
+次を仮定する。(H1) $f\in L^1(\R)$は連続である。(H2) $\hat f\in L^1(\R)$である。$h>0$とし、$A(\xi)=\sum_{m=-\infty}^\infty\hat f\bigl(\xi+\frac{2\pi m}h\bigr)$とおく。この級数はa.e.の$\xi$で絶対収束し、すべての整数$j$で
+\begin{equation}\label{eq:08-alias}
+f(jh)=\frac1{2\pi}\int_{-\pi/h}^{\pi/h}A(\xi)\,e^{i\xi jh}\,\dd\xi
+\end{equation}
+である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(H1)、(H2)と\cref{thm:inversion}(b)より、すべての$j$で$f(jh)=\frac1{2\pi}\int\hat f(\xi)e^{i\xi jh}\,\dd\xi$である。$\R$を、長さ$\frac{2\pi}h$の区間$\bigl[\frac{(2m-1)\pi}h,\frac{(2m+1)\pi}h\bigr)$に分け、それぞれで$\xi$を$\xi+\frac{2\pi m}h$に置き換える。$e^{i(\xi+2\pi m/h)jh}=e^{i\xi jh}$だから
+\[
+f(jh)=\frac1{2\pi}\sum_m\int_{-\pi/h}^{\pi/h}\hat f\Bigl(\xi+\frac{2\pi m}h\Bigr)e^{i\xi jh}\,\dd\xi
+\]
+となる。$\sum_m\int_{-\pi/h}^{\pi/h}\bigl\lvert\hat f(\xi+\frac{2\pi m}h)\bigr\rvert\,\dd\xi=\lVert \hat f\rVert_1<\infty$なので、項別積分の定理より、級数はa.e.で絶対収束し、和と積分を交換できる。
+\end{proof}
+
+格子点での値は、$\hat f$を幅$\frac{2\pi}h$ごとに切って重ねた$A$だけで決まる（\cref{fig:08-alias}）。$A$が同じで$\hat f$が違う2つの関数は、格子点の上では区別できない。$h\sum_jf(jh)e^{-i\xi jh}=A(\xi)$が、適当な仮定の下で成り立つことは、第9章でポアソンの和公式から示す。つまり、窓が十分長ければ、FFTが返すのは$\hat f(\xi_k)$ではなく$A(\xi_k)$である。$\hat f$が正で$\abs\xi$について速く減るなら、誤差は$\abs\xi=\frac\pi h$で最大になり、その値はほぼ$\hat f(\frac\pi h)$である。減り方が遅い例は$\ind_{[-1,1]}$である。この関数は連続でなく、$\hat f$も可積分でないので、(H1)の連続性と(H2)の両方が成り立たず、\cref{prop:alias}は使えない。FFTで計算すると、$\hat f$が$\abs\xi^{-1}$の速さでしか減らないため、$h$を小さくしても、折り返しの誤差はゆっくりしか減らない。
+
+\begin{center}\begin{minipage}{\linewidth}\centering
+\begin{tikzpicture}
+\begin{axis}[width=140mm,height=50mm,axis lines=middle,xmin=-6.8,xmax=7.2,ymin=0,ymax=3.2,ytick=\empty,xtick={-4.18879,-2.0944,0,2.0944,4.18879},xticklabels={$-\frac{2\pi}h$,$-\frac\pi h$,$0$,$\frac\pi h$,$\frac{2\pi}h$},xlabel={$\xi$},xlabel style={at={(ticklabel* cs:1)},anchor=west},tick label style={font=\small},samples=141,clip=false]
+\addplot[draw=none,fill=bkblue!10] coordinates {(-2.0944,0)(-2.0944,2.8)(2.0944,2.8)(2.0944,0)} \closedcycle;
+\addplot[very thick,bkblue,domain=-6.4:6.4]{2.5066*exp(-x*x/2)};
+\addplot[thick,bkorange,dashed,domain=-6.6:0.5]{2.5066*exp(-(x+4.18879)^2/2)};
+\addplot[thick,bkorange,dashed,domain=-0.5:6.6]{2.5066*exp(-(x-4.18879)^2/2)};
+\addplot[thick,bkred,densely dotted,domain=-6.4:6.4]{2.5066*(exp(-x*x/2)+exp(-(x-4.18879)^2/2)+exp(-(x+4.18879)^2/2))};
+\node[font=\small,bkblue,anchor=west] at (axis cs:0.5,2.4) {$\hat f(\xi)$};
+\node[font=\small,bkorange!80!black] at (axis cs:4.9,2.75) {ずらした$\hat f$};
+\node[font=\small,bkred!90!black] at (axis cs:2.1,1.65) {和$A(\xi)$};
+\end{axis}
+\end{tikzpicture}
+\captionof{figure}{折り返し。$f=e^{-x^2/2}$、$h=1.5$の場合。色を付けた範囲$\abs\xi\le\frac\pi h$の外にはみ出した$\hat f$（青）が、$\frac{2\pi}h$だけずれて範囲の中に戻る（橙の破線）。FFTが返すのは和$A$（赤の点線）で、$\abs\xi=\frac\pi h$では$\hat f$の2倍になる。}
+\label{fig:08-alias}
+\end{minipage}\end{center}
+
+\begin{reidai}[ガウス関数による確認と、壊れる例]\label{reidai:08-3}
+$f(x)=e^{-x^2/2}$、$\hat f(\xi)=\sqrt{2\pi}e^{-\xi^2/2}$について、\cref{eq:08-fft}の誤差の最大値$\max_k\lvert h\,e^{-i\xi_kx_0}F_k-\hat f(\xi_k)\rvert$を、計算機で調べよ。$x_0=-\frac L2$とする。壊れる条件も示せ。
+\end{reidai}
+\begin{kaitou}{reidai:08-3}
+\textbf{予想。}\quad 窓が十分長ければ、誤差は折り返しだけで、ほぼ$\hat f(\frac\pi h)=\sqrt{2\pi}\,e^{-\pi^2/(2h^2)}$である。$h$のべき（power）ではなく、指数関数で減る。
+
+\textbf{格子幅を変える。}\quad 結果は次のとおりで、丸め誤差に達するまで予想と一致する。
+\begin{center}\small
+\begin{tabular}{cccccc}
+\toprule
+$h$ & $N$ & $L$ & ナイキスト周波数$\frac\pi h$ & 誤差の最大値 & 予想$\hat f(\frac\pi h)$ \\
+\midrule
+$2$ & $16$ & $32$ & $1.57$ & $0.730$ & $0.730$ \\
+$1.5$ & $16$ & $24$ & $2.09$ & $0.280$ & $0.280$ \\
+$1$ & $16$ & $16$ & $3.14$ & $1.80\times10^{-2}$ & $1.80\times10^{-2}$ \\
+$0.75$ & $24$ & $18$ & $4.19$ & $3.88\times10^{-4}$ & $3.88\times10^{-4}$ \\
+$0.5$ & $32$ & $16$ & $6.28$ & $6.71\times10^{-9}$ & $6.71\times10^{-9}$ \\
+$0.25$ & $64$ & $16$ & $12.6$ & $10^{-14}$以下 & $1.3\times10^{-34}$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{位相を忘れる。}\quad $h=0.25$、$N=64$で$e^{-i\xi_kx_0}$を掛けないと、誤差は$4.64$になる。$x_0=-\frac L2$なので$e^{-i\xi_kx_0}=(-1)^k$で、出力の符号が1つおきに逆になる（\cref{fig:08-fft}の左）。
+
+\textbf{折り返しで壊れる例。}\quad $f(x)=e^{-x^2/2}\cos5x$の変換は、\cref{prop:rules}(b)より$\xi=\pm5$に山をもつ。$h=0.25$、$N=256$なら、$\xi_k$の間隔は$\frac{2\pi}{64}\approx0.1$で、山は$\xi=5.0$に見つかる（$N=64$では間隔が$0.39$と粗く、山に最も近い点は$5.11$になる）。$h=1$では$\frac\pi h=3.14<5$なので、$\xi=\pm5$の山は$\pm(5-2\pi)=\mp1.28$に折り返す。2つの山が重なるので、FFTの出力（$N=64$）は$\abs\xi=1.18$で最大になる。存在しない遅い振動があるように見える（\cref{fig:08-fft}の右）。$N$を増やしても直らない。直すには、$h$を小さくする。
+
+\begin{center}\begin{minipage}{\linewidth}\centering
+\includegraphics[width=0.96\linewidth]{第1版/figs/ch08_fft.pdf}
+\captionof{figure}{FFTと連続のフーリエ変換。左：$e^{-x^2/2}$（$h=0.25$、$N=64$）。3つの補正をすると正しい変換（線）に乗り（丸）、位相を忘れると符号が1つおきに逆になる（×）。右：$e^{-x^2/2}\cos5x$の変換の絶対値。$h=0.25$（丸、$N=256$）では、$\pm5$に山がある。$h=1$（四角、$N=64$）では、その山が$\mp1.28$に折り返す。見やすいように、右の図では計算した点を1つおきに描いた。灰色の範囲は$h=1$で区別できる$\abs\xi\le\pi$である。}
+\label{fig:08-fft}
+\end{minipage}\end{center}
+
+\textbf{打ち切りで壊れる例。}\quad 逆に、$h=0.25$のまま窓を$L=4$に縮めると、誤差は$0.117$になる。窓の外の積分は$\sqrt{2\pi}\cdot2Q(2)$（$Q$は標準正規分布の上側確率）で、付表の$Q(2.00)=0.0228$より$0.114$となり、大きさが合う。コーシー分布の密度では、裾が重いのでもっと長い窓が要る。$h=0.1$、$L=100$でも、$\xi=0$での値は$1$ではなく$0.987$である。窓の外の確率が$\int_{\abs x>L/2}\frac{\dd x}{\pi(1+x^2)}\approx\frac4{\pi L}=0.0127$だからである。これは$h$を小さくしても直らない。
+\end{kaitou}
+
+\begin{linkbox}
+\textbf{この冊}：第9章では、$\mathcal S$の上の線形汎関数として超関数を定め、ポアソンの和公式を示す。第10章では、ラプラス変換の反転をフーリエ変換の反転から導く。\textbf{PR2}：特性関数の収束と分布の収束の関係（連続性定理）を示し、中心極限定理を証明する。\textbf{M6}：熱方程式の一意性と、境界がある場合を扱う。\textbf{PR7}：レヴィ過程の分布を特性関数で表す。\cref{enshu:08-D1}の$p_\alpha$は、その1つである$\alpha$安定過程（stable process）の密度である。\textbf{文献}：\cite{steinshakarchi2003}と\cite{korner1988}はフーリエ解析の入門書、\cite{katznelson2004}は調和解析の教科書である。
+\end{linkbox}
+
+\begin{summarybox}
+\begin{itemize}
+\item この冊の規約は$\hat f(\xi)=\int fe^{-i\xi x}\,\dd x$で、逆変換に$\frac1{2\pi}$が付く。特性関数は$\varphi_X(t)=\hat p(-t)$である。換算では、積分の前の係数を原点での値$1$で、指数の符号と指数の中の$2\pi$を、微分係数$\varphi_X'(0)=i\,\E[X]$の符号と大きさで確かめる（\cref{tab:08-conv}、\cref{eq:08-signcheck}）。
+\item $f\in L^1$なら、$\hat f$は有界で一様連続で、無限遠で$0$に近づく（\cref{thm:ftl1}）。滑らかな$f$の変換は速く減り、速く減る$f$の変換は滑らかである（\cref{thm:diffmul}）。
+\item 畳み込みの変換は積である（\cref{prop:rules}）。$e^{-x^2/(2s)}$の変換は$\sqrt{2\pi s}\,e^{-s\xi^2/2}$である（\cref{lem:gauss}）。
+\item $f,\hat f\in L^1$なら、反転公式はa.e.で成り立ち、$f$が連続な点では等号になる（\cref{thm:inversion}）。$f\in L^1$だけなら、重み$e^{-\varepsilon\xi^2/2}$を付けて$L^1$で戻る（\cref{prop:gaussmean}）。
+\item 特性関数は分布を決める。可積分なら、連続な密度がある（\cref{cor:cf}）。
+\item 変換は$\mathcal S$の上の全単射で（\cref{thm:schwartz}）、$L^2$に広げると$\lVert \hat f\rVert_2^2=2\pi\norm f_2^2$となる。$L^2$の変換は、打ち切った積分の$L^2$での極限である（\cref{thm:plancherel}）。
+\item FFTの出力には、$h$と$e^{-i\xi_kx_0}$を掛け、角周波数を$\frac{2\pi k}{Nh}$と読む。$h$が粗いと折り返し、窓が短いと打ち切りの誤差が出る（\cref{eq:08-fft}、\cref{prop:alias}）。
+\end{itemize}
+\textbf{訳語}：フーリエ変換（Fourier transform）、角周波数（angular frequency）、特性関数（characteristic function）、リーマン・ルベーグの補題（Riemann--Lebesgue lemma）、畳み込み（convolution）、絶対連続（absolutely continuous）、反転公式（inversion formula）、正定値（positive definite）、ボホナーの定理（Bochner's theorem）、熱核（heat kernel）、シュワルツ空間（Schwartz space）、急減少関数（rapidly decreasing function）、プランシュレルの定理（Plancherel theorem）、離散フーリエ変換（discrete Fourier transform）、高速フーリエ変換（fast Fourier transform）、ナイキスト周波数（Nyquist frequency）、折り返し（aliasing）、打ち切り（truncation）。
+\end{summarybox}
+
+\section{演習}\label{sec:08-ex}
+
+解答はこの章の直後にある。難易度は、A が確認、B が標準、C が院試・発展、D が研究への入口である。フーリエ変換は、断らない限り$\hat f(\xi)=\int_{-\infty}^\infty f(x)e^{-i\xi x}\,\dd x$とし、特性関数は$\varphi_X(t)=\E[e^{itX}]$とする。
+
+\begin{enshu}\label{enshu:08-A1}\Nan{A}（目安10分。道具：\cref{prop:rules}、\cref{thm:diffmul}）\quad
+$e^{-\abs x}$のフーリエ変換が$\frac2{1+\xi^2}$であることを使って、次を求めよ。
+\begin{enumerate}[label=(\arabic*),leftmargin=*]
+\item $e^{-2\abs{x-3}}$のフーリエ変換
+\item $xe^{-\abs x}$のフーリエ変換
+\item $e^{-\abs x}\cos2x$のフーリエ変換
+\item $\lambda>0$、$\mu\in\R$とし、密度$\frac\lambda2e^{-\lambda\abs{x-\mu}}$をもつ分布の特性関数。平均を特性関数から求め、符号を確かめよ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-A2}\Nan{A}（目安10分。道具：\cref{tab:08-conv}、\cref{eq:08-signcheck}、\cref{lem:gauss}）\quad
+\begin{enumerate}[label=(\arabic*),leftmargin=*]
+\item $X$は率$\lambda>0$（平均$\frac1\lambda$）の指数分布に従い、密度を$p$とする。$\hat p(\xi)$、$\varphi_X(t)$、周波数の規約による変換$\int p(x)e^{-2\pi i\nu x}\,\dd x$を求めよ。
+\item ある本に「$e^{-\pi x^2}$のフーリエ変換は、もとと同じ関数である」と書いてある。変換の変数を$y$と書けば$e^{-\pi y^2}$になる、という意味である。次のどの規約なら正しいか。(ア) $\int f(x)e^{-i\xi x}\,\dd x$、(イ) $\frac1{\sqrt{2\pi}}\int f(x)e^{-i\xi x}\,\dd x$、(ウ) $\int f(x)e^{-2\pi i\nu x}\,\dd x$。また、(ア)の規約では、変換は何か。
+\item ある人が、$\E[X]=-i\,\hat p\,'(0)$という式で(1)の平均を計算した。結果はどうなるか。誤りを直せ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-A3}\Nan{A}（目安10分。道具：\cref{thm:ftl1}、\cref{thm:inversion}、\cref{thm:plancherel}）\quad
+正しければ理由を述べ、誤りなら反例を挙げよ。
+\begin{enumerate}[label=(\arabic*),leftmargin=*]
+\item $f\in L^1(\R)$なら$\hat f\in L^1(\R)$である。
+\item $f\in L^1(\R)\cap L^2(\R)$なら$\hat f\in L^2(\R)$である。
+\item $f,\hat f\in L^1(\R)$なら、すべての$x$で$f(x)=\frac1{2\pi}\int\hat f(\xi)e^{i\xi x}\,\dd\xi$である。
+\item どの確率変数の特性関数も、$\abs t\to\infty$で$0$に近づく。
+\item $f\in L^1(\R)$が実数値の偶関数なら、$\hat f$も実数値の偶関数である。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-B1}\Nan{B}（目安30分。道具：(K5)、\cref{thm:diffmul}(b)、\cref{cor:cf}(a)）\quad
+$a\in\R$、$c>0$とし、$X$は密度$p(x)=\dfrac c{\pi\{c^2+(x-a)^2\}}$のコーシー分布に従うとする。
+\begin{enumerate}[label=(\arabic*),leftmargin=*]
+\item $a=0$、$c=1$、$t>0$のとき、$\varphi_X(t)=e^{-t}$であることを、留数定理を使って示せ。円弧に沿う積分の評価を書くこと。$t<0$の場合も述べよ。
+\item 一般の$a,c$について、$\varphi_X(t)$と$\hat p(\xi)$を求めよ。
+\item $\E\abs X=\infty$を直接示せ。次に、$\varphi_X$が$t=0$で微分できないことからも、同じ結論が出ることを説明せよ。
+\item $X_1,\dots,X_n$が独立に$X$と同じ分布に従うとき、標本平均の分布を求めよ。標本平均は$a$の一致推定量か。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-B2}\Nan{B}（目安25分。道具：\cref{prop:rules}(e)、\cref{thm:inversion}、\cref{thm:plancherel}）\quad
+$f=\ind_{[-1/2,1/2]}$、$T(x)=\max(1-\abs x,0)$とおく。
+\begin{enumerate}[label=(\arabic*),leftmargin=*]
+\item $f*f=T$を示し、$\hat T(\xi)$を求めよ。
+\item $\displaystyle\int_{-\infty}^\infty\frac{\sin^2u}{u^2}\,\dd u=\pi$を、反転公式から導け。
+\item $\displaystyle\int_{-\infty}^\infty\frac{\sin^4u}{u^4}\,\dd u$を求めよ。
+\item $T(t)$は、ある確率分布の特性関数であることを示し、その密度を求めよ。この分布に平均は存在するか。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-B3}\Nan{B}（目安25分。道具：\cref{thm:inversion}、\cref{thm:diffmul}、\cref{thm:ftl1}(c)）\quad
+$k$を$0$以上の整数とする。
+\begin{enumerate}[label=(\arabic*),leftmargin=*]
+\item $f\in L^1(\R)$で、$(1+\abs\xi)^k\hat f(\xi)$が可積分なら、$f$は$C^k$級の関数とa.e.で等しいことを示せ。
+\item $X_1,\dots,X_n$は独立に、$(-1,1)$上の一様分布に従うとする。$n\ge2$のとき、$X_1+\dots+X_n$は$C^{n-2}$級の密度をもつことを示せ。
+\item $n=2$の密度を求め、$C^1$級でないことを確かめよ。
+\item $f$は$C^k$級で、$f,f',\dots,f^{(k)}$がすべて$L^1(\R)$に入るとする。$\abs\xi\to\infty$で$\xi^k\hat f(\xi)\to0$を示せ。これを使って、$e^{-\abs x}$が$C^2$級の関数とa.e.で等しくなることはないことを示せ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-B4}\Nan{B}（目安25分。道具：\cref{reidai:08-2}、\cref{prop:rules}）\quad
+$D>0$（次元は、長さの2乗を時間で割ったもの）、$v\in\R$（長さを時間で割ったもの）とし、$p_0$を確率密度とする。$u(t,x)$は
+$\partial_tu=-v\,\partial_xu+D\,\partial_x^2u$（$t>0$）をみたし、$t\downarrow0$で$L^1$の意味で$p_0$に近づくとする。
+\begin{enumerate}[label=(\arabic*),leftmargin=*]
+\item $x$についてのフーリエ変換を形式的に使って、$\hat u(t,\xi)$を$\hat p_0(\xi)$で表せ。
+\item (1)から、$u(t,x)$を$p_0$と正規密度の畳み込みで表せ。この式が、実際に方程式と初期条件をみたすことを確かめよ。
+\item $p_0$の平均が$m_0$、分散が$s_0<\infty$のとき、(2)の$u(t,\cdot)$を密度とする分布の平均と分散を求めよ。
+\item ある人が、(1)の$\hat u(t,\xi)$を特性関数と思って、(3)の平均を計算した。何が起こるか。(2)の$u(t,\cdot)$は、伊藤型の確率微分方程式$\dd X_t=v\,\dd t+\sqrt{2D}\,\dd W_t$の解の密度でもあることを説明せよ。$W$は標準ブラウン運動、$X_0$は$W$と独立で密度$p_0$をもつとする。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-C1}\Nan{C}（目安60分。道具：\cref{thm:schwartz}、コーシー・シュワルツの不等式）\quad
+$f\in\mathcal S$は恒等的に$0$ではないとする。$\mathcal S$は、$C^\infty$級で、すべての$j,k\ge0$について$\sup_x\abs{x^jf^{(k)}(x)}<\infty$となる関数の全体である。$\norm f_2^2=\int\abs f^2\,\dd x$とする。
+\begin{enumerate}[label=(\arabic*),leftmargin=*]
+\item $\displaystyle\norm f_2^2=-2\operatorname{Re}\int_{-\infty}^\infty xf(x)\overline{f'(x)}\,\dd x$を示せ。
+\item $\displaystyle\int_{-\infty}^\infty x^2\abs{f(x)}^2\,\dd x\cdot\int_{-\infty}^\infty\xi^2\lvert \hat f(\xi)\rvert^2\,\dd\xi\ \ge\ \frac\pi2\norm f_2^4$を示せ。
+\item (2)で等号が成り立つ$f$をすべて求めよ。
+\item $\norm f_2=1$とする。確率密度$\abs{f(x)}^2$の標準偏差を$\sigma_x$、確率密度$\frac1{2\pi}\lvert \hat f(\xi)\rvert^2$の標準偏差を$\sigma_\xi$とする。平均が$0$でない場合も含めて、$\sigma_x\sigma_\xi\ge\frac12$を示せ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-C2}\Nan{C}（目安70分。道具：\cref{thm:plancherel}、\cref{lem:gauss}、優収束定理）\quad
+$X_1,\dots,X_n$は独立に、$p\in L^2(\R)$を密度とする分布に従う。$b>0$とし、$K_{b^2}$を平均$0$、分散$b^2$の正規密度とする。密度の推定量を$\displaystyle p_n(x)=\frac1n\sum_{i=1}^nK_{b^2}(x-X_i)$とし、$M(b)=\E\Bigl[\int_{-\infty}^\infty\{p_n(x)-p(x)\}^2\,\dd x\Bigr]$とおく。
+\begin{enumerate}[label=(\arabic*),leftmargin=*]
+\item 次を示せ。
+\[
+M(b)=\frac1{2\pi}\int_{-\infty}^\infty\Bigl\{(1-e^{-b^2\xi^2/2})^2\lvert \hat p(\xi)\rvert^2+\frac{e^{-b^2\xi^2}}n\bigl(1-\lvert \hat p(\xi)\rvert^2\bigr)\Bigr\}\,\dd\xi
+\]
+\item $n\to\infty$のとき、$b=b_n\to0$、$nb_n\to\infty$なら、$M(b_n)\to0$であることを示せ。$p$の連続性は仮定しない。
+\item $p$が標準正規分布の密度のとき、$M(b)$を$n$と$b$の式で表せ。
+\item (3)で、$n$によらない部分を$b\to0$で展開した最初の項と、$\frac1n$の項のうち$b\to0$で発散する部分だけを残す。その和を最小にする$b$を求めよ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-C3}\Nan{C}（目安80分。道具：\cref{cor:cf}(b)、\cref{thm:ftl1}(c)、優収束定理）\quad
+$X_1,X_2,\dots$は独立同分布で、平均$0$、分散$1$、特性関数$\varphi$をもつ。ある自然数$r$で$\int_{-\infty}^\infty\abs{\varphi(t)}^r\,\dd t<\infty$とする。$Z_n=(X_1+\dots+X_n)/\sqrt n$とおく。$t\to0$で$\varphi(t)=1-\frac{t^2}2+o(t^2)$であることと、各$t$で$\varphi(t/\sqrt n)^n\to e^{-t^2/2}$（$n\to\infty$）となることは使ってよい。
+\begin{enumerate}[label=(\arabic*),leftmargin=*]
+\item $n\ge r$なら、$Z_n$は連続な密度$p_n$をもつことを示し、$p_n(x)$を$\varphi$で表せ。
+\item $t\ne0$なら$\abs{\varphi(t)}<1$であることを示せ。さらに、どの$\delta>0$でも$\sup_{\abs t\ge\delta}\abs{\varphi(t)}<1$であることを示せ。
+\item ある$\delta>0$があって、$\abs t\le\delta$なら$\abs{\varphi(t)}\le e^{-t^2/4}$となることを示せ。
+\item $n\to\infty$で$\displaystyle\sup_{x\in\R}\Bigl\lvert p_n(x)-\frac1{\sqrt{2\pi}}e^{-x^2/2}\Bigr\rvert\to0$を示せ。
+\item 可積分性の仮定を外すと、(4)が意味をもたない例を挙げよ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-D1}\Nan{D}（目安数時間以上。計算機を使う。道具：\cref{cor:cf}、\cref{eq:08-fft}、\cref{prop:alias}）\quad
+$0<\alpha\le2$とし、$\displaystyle p_\alpha(t,x)=\frac1{2\pi}\int_{-\infty}^\infty e^{-t\abs\xi^\alpha}e^{i\xi x}\,\dd\xi$（$t>0$、$x\in\R$）とおく。
+\begin{enumerate}[label=(\arabic*),leftmargin=*]
+\item $\alpha=1$と$\alpha=2$で$p_\alpha(t,x)$を求めよ。一般の$\alpha$で、$p_\alpha(t,\cdot)$と$p_\alpha(1,\cdot)$の関係を示せ。
+\item $p_\alpha(t,\cdot)$は確率密度か。$\alpha>2$ではどうか。
+\item $0<\alpha<2$のとき、$f\in\mathcal S$に対し、フーリエ変換が$-\abs\xi^\alpha\hat f(\xi)$となる関数を、$f$の値の差の積分で表せ。
+\item $\alpha=1.5$の$p_\alpha(1,x)$を、$\xi$についての積分を格子の上の和に替えてFFTで計算し、裾の減り方を調べよ。$\xi$の格子幅$\Delta\xi$と、$\xi$の窓の長さは、それぞれどの誤差を生むか。
+\item 有界な区間の中で、(3)の作用素に当たるものをどう定めるか。ありうる定義を2つ以上挙げ、違いを調べよ。
+\end{enumerate}
+\end{enshu}
