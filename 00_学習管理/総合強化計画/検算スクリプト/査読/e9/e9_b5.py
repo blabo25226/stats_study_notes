@@ -56,8 +56,11 @@ print('I0(1)^-2',special.iv(0,1)**-2)
 # Kramers eigenvalue ratio and asymptotics
 def gap(beta,n=4000):
     xx=np.linspace(-3,3,n+1); xc=(xx[1:]+xx[:-1])/2; h=xx[1]-xx[0]; Uf=lambda x:x**4/4-x**2/2
-    c=np.exp(-beta*Uf(xx[1:-1])+0)/beta/h**2; w=np.exp(-beta*Uf(xc))
-    dg=np.zeros(n); dg[:-1]+=c; dg[1:]+=c; return linalg.eigh_tridiagonal(dg/w,-c/np.sqrt(w[1:]*w[:-1]),select='i',select_range=(0,1))[0][1]
+    # exp(-beta*U) は beta=60 で 0 に潰れて 0 除算になるので、差をとってから指数にする
+    Uc,Ue=Uf(xc),Uf(xx[1:-1]); c0=1/beta/h**2
+    dg=np.zeros(n); dg[:-1]+=c0*np.exp(-beta*(Ue-Uc[:-1])); dg[1:]+=c0*np.exp(-beta*(Ue-Uc[1:]))
+    off=-c0*np.exp(-beta*(Ue-(Uc[1:]+Uc[:-1])/2))
+    return linalg.eigh_tridiagonal(dg,off,select='i',select_range=(0,1))[0][1]
 for be in (12,16,20,40,60): r=gap(be)/(2*np.sqrt(2)/(2*np.pi)*np.exp(-be/4)); print('  beta',be,'lam1/2k',r,' beta*(1-r)',be*(1-r))
 # ---- Deff: exact variance growth by PDE of X (unwrapped) from x=0 and x=pi, beta=D=1, U=cos x
 Lh=30*np.pi; m=6000; xx=np.linspace(-Lh,Lh,m+1); xc=(xx[1:]+xx[:-1])/2; h=xx[1]-xx[0]; Uc=np.cos

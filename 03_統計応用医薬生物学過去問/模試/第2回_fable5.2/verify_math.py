@@ -39,7 +39,7 @@ def check_true(name, cond, detail=""):
 
 
 # 付表5（指数関数・常用対数）の値。手計算の再現に使う。
-LOG10 = {0.8: -0.0969, 0.9: -0.0458, 2: 0.3010, 3: 0.4771, 5: 0.6990}
+LOG10 = {0.8: -0.0969, 0.9: -0.0458, 2: 0.3010, 3: 0.4771, 4: 0.6021, 5: 0.6990}
 LN = lambda x: 2.3026 * LOG10[x]
 EXP_TABLE = {0.01: 1.0101, 0.02: 1.0202, 0.05: 1.0513, 0.06: 1.0618, 0.38: 1.4623, 0.39: 1.4770,
              0.88: 2.4109, 0.89: 2.4351, 0.90: 2.4596, 1.00: 2.7183}
@@ -160,10 +160,11 @@ check("Q2[4] lambda^ = log e_11", fit.x[0], math.log(40), tol=1e-5)
 check("Q2[4] alpha_2^ = log(m2/m1)", fit.x[1], 0.0, tol=1e-5)
 check("Q2[4] beta_2^ = log(c2/c1)", fit.x[2], math.log(60 / 80), tol=1e-5)
 g2_true = 2 * np.sum(tbl * np.log(tbl / e))
-check("Q2[5] G^2（真値）", g2_true, 11.85, tol=5e-3)
+check("Q2[5] G^2（真値）", g2_true, 11.849, tol=5e-4)
 check("Q2[5] G^2/2 = 50log5-60log2-30log3", g2_true / 2, 50 * math.log(5) - 60 * math.log(2) - 30 * math.log(3), tol=1e-10)
-g2_table = 2 * (50 * LN(5) - 60 * LN(2) - 30 * LN(3))
-check("Q2[5] G^2（付表）", g2_table, 11.86, tol=1.5e-2)
+g2_table = 2 * (50 * (LN(5) - LN(4)) + 20 * (LN(2) - LN(3)) + 30 * (LN(3) - LN(4)) + 40 * (LN(4) - LN(3)))
+check("Q2[5] G^2（付表）", g2_table, 11.849, tol=5e-4)
+check("Q2[5] G^2（付表、log2,log3,log5 で整理した場合）", 2 * (50 * LN(5) - 60 * LN(2) - 30 * LN(3)), 11.87, tol=5e-3)
 check_true("Q2[5] 棄却", g2_true > stats.chi2.ppf(0.95, 2))
 
 # ---------------------------------------------------------------- 問3
@@ -295,12 +296,20 @@ check("Q5[3] 最尤推定値（数値最大化）", num, p_hat, tol=1e-6)
 check("Q5[4] p^（真値）", p_hat, 0.01048, tol=5e-6)
 p_table = 1 - 1 / exp_table(-0.1 * LN(0.9))
 check("Q5[4] p^（付表）", p_table, 0.0105, tol=6e-5)
+y0 = 0.9895  # 付表による 0.9^0.1 を小数第4位に丸めた値。10乗して1回補正する
+check("Q5[4] 0.9895^10", y0 ** 10, 0.899825, tol=5e-7)
+q_corr = y0 + (0.9 - y0 ** 10) / (10 * 0.9 / y0)
+check("Q5[4] 補正後の q^", q_corr, 0.9 ** 0.1, tol=1e-8)
+check("Q5[4] 補正後の q^（表示値）", q_corr, 0.98952, tol=5e-6)
 q_hat = 1 - p_hat
 var_hat = (1 - q_hat ** k) * q_hat ** (2 - k) / (k * k * n)
 check("Q5[4] 分散の式 = g'(θ)^2 θ(1-θ)/n", var_hat, ((1 / k) * q_hat / 0.9) ** 2 * 0.1 * 0.9 / n, tol=1e-15)
-check("Q5[4] SE", math.sqrt(var_hat), 0.00466, tol=1e-5)
-check("Q5[4] 下限", p_hat - 1.96 * math.sqrt(var_hat), 0.0014, tol=1.5e-4)
-check("Q5[4] 上限", p_hat + 1.96 * math.sqrt(var_hat), 0.0197, tol=1.5e-4)
+check("Q5[4] SE", math.sqrt(var_hat), 0.004665, tol=5e-7)
+check("Q5[4] 下限", p_hat - 1.96 * math.sqrt(var_hat), 0.0013, tol=5e-5)
+check("Q5[4] 上限", p_hat + 1.96 * math.sqrt(var_hat), 0.0196, tol=5e-5)
+se_hand = 0.10995 * math.sqrt(0.0018)
+check("Q5[4] 下限（手計算）", 0.01048 - 1.96 * se_hand, 0.0013, tol=5e-5)
+check("Q5[4] 上限（手計算）", 0.01048 + 1.96 * se_hand, 0.0196, tol=5e-5)
 # デルタ法の分散をシミュレーションで確認（大標本）
 p, k, n = 0.02, 10, 5000
 q = 1 - p
@@ -362,7 +371,7 @@ for kk in (2, 5, 10):
         check_true(f"Q5[5b] 接線より上 (k={kk},θ={th})", np.all(gap > -1e-12) and gap[-1] > 0 and gap[0] > 0,
                    f"min gap={gap.min():.2e}, y=1 での差={gap[-1]:.3f}")
         check(f"Q5[5b] y=1 での接線の値 (k={kk},θ={th})", tangent(1.0), 1 - (1 - 1 / kk) * (1 - th) ** (1 / kk), tol=1e-12)
-check("Q5[5b] 〔4〕の数値での偏り（手計算 9/(2×0.98946)×2.176e-5）", 9 / (2 * 0.98946) * 2.176e-5, 0.0001, tol=5e-6)
+check("Q5[5b] 〔4〕の数値での偏り（手計算 9/(2×0.98952)×2.176e-5）", 9 / (2 * 0.98952) * 2.176e-5, 0.0001, tol=5e-6)
 check("Q5[5b] 〔4〕の数値での偏り（式に p^ を代入）", bias_approx(50, 10, p_hat), 0.0001, tol=5e-6)
 # [5](c) 近似式は k とともに限りなく大きくなるが，実際の量は有界
 kgrid = (200, 400, 800, 1600)
