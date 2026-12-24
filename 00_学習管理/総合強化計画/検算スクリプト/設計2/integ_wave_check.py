@@ -25,7 +25,7 @@ B = {
  'PR3': (1, [16,18,20,18,22,22,22,20,22,16,20,28,20,14], 278, 230),
  'PR4': (1, [12,27,25,28,16,28,24,10,26,34,24], 266, 108),
  'PR5': (1, [26,26,24,32,28,26,18,32,28,16,21,28], 316, 116),
- 'PR6': (1, [22,24,20,22,22,22,18,26,22,26,18,24,24,14,28], 340, 146),
+ 'PR6': (1, [22,24,20,22,22,22,18,26,22,26,18,24,24,14,28, 25*332/340], 365, 160),
  'PR7a': (1, [18,30,32,32,20,30,25,25,30,25,7], 274, 0),
  'PR7b': (0, [10,0,30,16,14,20,34,18,34,31,33,22,24,18,12,10,6], 332, 0),
  'PR8': (0, [8,14,20,26,38,14,30,28,26,28,22,18,32,28], 332, 163), 'PR8AP': (1, [8], 8, 0),
@@ -42,7 +42,7 @@ B = {
  'MB3': (1, [20,24,26,30,26,22,24,28], 210, 88), 'MB4': (1, [20,26,26,22,22,20,18,26], 190, 88),
  'MB5': (1, [20,22,24,22,22,24,24,22], 190, 88), 'MB6': (1, [18,26,24,24,26,26,26,24], 205, 88),
  'SV1': (1, [12,16,18,18,14,18,14,16,18,12,12,14], 190, 115), 'SV2': (1, [16,22,22,18,22,20,26,20,22,16], 210, 93),
- 'SV3': (1, [20,20,24,16,22,16,24,26,22,26,14,14,26], 270, 136), 'SV4': (1, [12,18,16,22,16,20,14,22], 140, 50),
+ 'SV3': (1, [20,20,24,16,22,16,24,26,22,26,14,14,26], 270, 136), 'SV4': (0, [14,12,18,16,22,16,20,14,22,25], 179, 73),
  'ST1': (1, [14,18,16,20,22,24,12,24, 20,20,24,20,20,26,20,26,18, 20,28,22,16,22,30,24], 506, 327),
  'TPC': (1, [130/3]*3, 130, 0),
  'MS1': (1, [16,24,24,22,24,18,20,20,28,24,22,16,22,20,20,18,20,15], 373, 198),
@@ -51,6 +51,21 @@ B = {
  'ML3': (1, [14,14,24,16,22,16,19,14,14,18,14], 185, 90),
  'EX': (0, [150,100,105,30,30,60], 475, 150),
 }
+# 2026-12-24 に既存の章へ足した節(章: 頁, 演習)。生存時間解析と確率微分方程式の接続。
+# 元の頁(B)と分けておく。第1の到達点の頁は元の頁で数え、足した節は別に表示する
+ADD = {
+ 'PR4-11':(1.5,0),'PR5-4':(1,1),'PR5-5':(.5,1),'PR5-6':(2,2),'PR5-12':(.5,1),
+ 'PR6-3':(1,1),'PR6-4':(1.5,0),'PR6-8':(.5,2),'PR6-10':(.5,1),'PR6-15':(1,0),
+ 'PR7a-2':(.5,1),'PR7a-3':(1,1),'PR7a-4':(1,1),'PR7b-3':(.5,0),'PR7b-6':(2,2),
+ 'PR9-1':(1,1),'PR9-7':(1,1),'PR9-8':(.5,0),'PR9-9':(.5,1),'PR9-12':(1,1),
+ 'SV4-1':(.5,0),'SV4-2':(.5,0),'SV4-3':(.5,0),'SV4-4':(.5,0),'SV4-5':(3,3),'SV4-6':(2,0),'SV4-7':(1,0),'SV4-8':(.5,0),
+ 'SV1-1':(.5,0),'SV1-2':(.5,0),'SV1-3':(.5,0),'SV1-4':(.25,0),'SV1-5':(.25,0),'SV1-6':(1,0),'SV1-7':(.75,0),
+ 'SV1-8':(.25,0),'SV1-9':(1,0),'SV1-10':(.75,0),'SV1-11':(.25,0),'SV1-12':(.5,0),
+ 'SV2-1':(.5,0),'SV2-2':(2,0),'SV2-3':(.5,0),'SV2-5':(1,0),'SV2-6':(.5,0),'SV2-7':(.5,0),
+ 'SV3-1':(.5,1),'SV3-3':(.75,0),'SV3-4':(.75,0),'SV3-5':(1,0),'SV3-6':(.5,0),'SV3-8':(1.5,0),'SV3-9':(.75,0),
+ 'SV3-11':(.5,0),'SV3-12':(.75,0),
+}
+LATER = {'SV1-1','SV1-2','SV1-3','SV1-4','SV1-5','SV1-8'}   # 波1の章に足す節は、SV4-9 ができた後(波4)にまとめて書く
 R = lambda a, b: list(range(a, b + 1))
 W = {
  1: {'M2':[1],'M1':[10],'M3':[6,8],'M5':[6,7,8,10],'M6':[3,6,10],'M7':R(0,4),
@@ -65,16 +80,16 @@ W = {
  3: {'M7':[9,12,14,16,17,24,25,28],'PR4':[4,10,11],'PR5':[1,2,3,5,6,8,11,12],'PR6':[2,8,9,11],
      'PR9':[0,1,3,6,7,8,9,11,12,13],'PH2':[1,3,8,15],'PH4':[18],'PH6':R(1,7),'PH7':[5,9,10],'PH12':[1,2,3,8,12],
      'MB2':[9,10],'MB3':[2,3,4,5,8],'MB6':[2,3,7],
-     'SV2':[5,6,7],'SV3':[1,2,5,7,8,9],'SV4':[1,2,4,5,6,8],
+     'SV2':[5,6,7],'SV3':[1,2,5,7,8,9],'SV4':[0,1,2,4,5,6,8],
      'ST1':[1,4,8,11,12,13,14,17],'TPC':[2],'MS1':[1,2,3,5,6,7,8,9,10]},
  4: {'M1':[1,3,4,6,7,8],'M2':[5],'M3':R(1,5),'M4':R(1,5),'M5':[1,2,3,9,12],'M6':[1,2,4,5,7,9,12],
-     'M7':[15,18,19,26],'PR5':[7,9,10],'PR6':[12,13,14],'PR9':[2,4,5,10],
+     'M7':[15,18,19,26],'PR5':[7,9,10],'PR6':[12,13,14,16],'PR9':[2,4,5,10],
      'PR7a':[1,2,3,4,8,9],'PR7b':R(0,8),
      'PH1':[5,6,7],'PH2':[2,4,5,6,7,9,10,11,12],'PH3':[5,6,7,9],'PH4':[6,13,17],'PH5':R(8,12),
      'PH6':R(8,12),'PH7':[7,8,11,12],'PH8':[2,3,4,5,6,9,10,14,16],'PH9':[1,2,3,4,7,8,10,12],
      'PH11':[1,5,6,8],'PH12':[4,5,6,7,9,10,11],
      'MB1':[1,2,3,4,8,9,10],'MB2':[2,3],'MB3':[1,6,7],'MB4':R(1,3),'MB6':[1,4,5,6,8],
-     'SV2':[8,9,10],'SV3':[3,4,6,10,11,12,13],'SV4':[3,7],
+     'SV2':[8,9,10],'SV3':[3,4,6,10,11,12,13],'SV4':[3,7,9],
      'ST1':[6,7,15,16,18,19,20,23],'MS1':[4,13,16,17,18],
      'ML1':[3,5,11,12],'ML2':[1,2,3,6,7,10,11,13]},
  5: {'M7':[20,21,22,23,27],'M7EX':[1],'PR7a':[5,6,7,10,11],'PR7b':R(9,16),'PR8':R(0,13),'PR8AP':[1],
@@ -112,8 +127,14 @@ for b, (s, p, t, e) in B.items():
         r[0] += 1 if b not in ('TPC','M7EX','EX','PR8AP') and x > 0 else 0
         r[1] += t * x / sum(p)                 # §2の想定頁を章の頁で按分
         r[2] += e * x / sum(p)
+for x, (t, e) in ADD.items():
+    b, c = x.split('-'); assert int(c) in seen[b], x
+    assert (seen[b][int(c)] == 1) == (x in LATER), ('波1の章に足す節は LATER に入れる', x)
+    r = tot[(4 if x in LATER else seen[b][int(c)], field(b))]; r[1] += t; r[2] += e
+def book(b): return B[b][2] + sum(t for x, (t, e) in ADD.items() if x.split('-')[0] == b)
+def bookq(b): return B[b][3] + sum(e for x, (t, e) in ADD.items() if x.split('-')[0] == b)
 tot[(4,'確率解析')][2]+=164; tot[(5,'確率解析')][2]+=106
-print('全体', round(sum(t for _,_,t,_ in B.values())), '頁', sum(e for *_,e in B.values()) + 270, '問')  # 270はPR7の演習(波4に164、波5に106)
+print('全体', round(sum(map(book, B)), 2), '頁', sum(map(bookq, B)) + 270, '問')  # 270はPR7の演習(波4に164、波5に106)
 for w in range(1, 6):
     a = [tot.get((w, f), [0,0,0]) for f in fields]
     print('波', w, '| 章', sum(x[0] for x in a), '| 頁', round(sum(x[1] for x in a)), '| 演習', round(sum(x[2] for x in a)), '|',
@@ -178,6 +199,8 @@ key = lambda x: (list(B).index(x.split('-')[0]), int(x.split('-')[1]))
 bad_goal = sum(wave(x) > 3 for x in first) + sum(a not in first for x in first for a in need[x])
 print('第1の到達点', len(first), '章', round(sum(map(pg, first))), '頁 | 目標', len(goal), '章', round(sum(map(pg, goal))),
       '頁 | 足した前提', len(first - goal), '章', round(sum(map(pg, first - goal))), '頁 | 違反', bad_goal)
+print('  到達点の章に足した節(飛ばしてよい)', len([x for x in ADD if x in first]), '章',
+      sum(t for x, (t, e) in ADD.items() if x in first), '頁')
 for w in (1, 2, 3):
     xs = [x for x in first if wave(x) == w]; print('  波', w, len(xs), '章', round(sum(map(pg, xs))), '頁')
 byb = defaultdict(list)
@@ -196,6 +219,8 @@ lst = lambda S: ' '.join(f"{b}-{','.join(x.split('-')[1] for x in sorted(S, key=
 if len(sys.argv) > 1:
     for n, v in GOAL.items(): print('  閉包', n, lst(closure(v.split())))
     print('  閉包 MB3-5', pages(closure(['MB3-5'])), lst(closure(['MB3-5']))); print('  閉包 SV2-7', pages(closure(['SV2-7'])), lst(closure(['SV2-7']))); print('  物理を足したときに増える章', lst(closure(goal | set(_o(PHYS))) - first))
+    for x in ('SV4-9', 'PR6-16'):  # 生存時間解析と確率微分方程式の接続
+        c = closure([x]); print('  閉包', x, pages(c), '| 足した節', sum(ADD[y][0] for y in c if y in ADD), '頁 |', lst(c))
     print('  前の版にあって今はない', lst(old - first)); print('  新しく入る', lst(first - old))
 quote = [(a, c, k, what) for a, c, k, what in rows if c in first and a not in first and k in ('引用', '先取り')]
 print('  到達点の外から引用する前提', len({a for a, *_ in quote}), '章', len(quote), '件')
@@ -221,8 +246,12 @@ dm = sum(B[b][2]*B[b][1][c-B[b][0]]/sum(B[b][1]) for b in ('M1','M2','M3','M4','
 print('M1-6 波4', round(dm))
 
 NAMES=[('基礎数学',['M1','M2','M3','M4','M5','M6']),('M7',['M7','M7EX']),('PR',[b for b in B if b.startswith('PR')]),('PH',[b for b in B if b.startswith('PH')]),('MB',[b for b in B if b.startswith('MB')]),('SV',[b for b in B if b.startswith('SV')]),('MS1',['MS1']),('ST1TPC',['ST1','TPC']),('ML',[b for b in B if b.startswith('ML')]),('EX',['EX'])]
-for n,bs in NAMES: print(n, round(sum(B[b][2] for b in bs)), sum(B[b][3] for b in bs))
-print('五分野', round(sum(B[b][2] for n,bs in NAMES if n in('M7','PR','PH','MB','SV') for b in bs)))
+for n,bs in NAMES: print(n, round(sum(map(book, bs)), 2), sum(map(bookq, bs)))
+print('2026-12-24 に足した節', len(ADD), '章', sum(t for t, e in ADD.values()), '頁', sum(e for t, e in ADD.values()), '問 | 冊ごとの頁',
+      {b: (round(book(b), 2), bookq(b)) for b in B if b[:2] in ('PR', 'SV')})
+print('新しい3章', {x: round(pg(x), 1) for x in ('SV4-0', 'SV4-9', 'PR6-16')})
+print('章の数', {n: sum(1 for b in bs if b not in ('TPC','M7EX','EX','PR8AP') for x in B[b][1] if x > 0) for n, bs in NAMES})
+print('五分野', round(sum(book(b) for n,bs in NAMES if n in('M7','PR','PH','MB','SV') for b in bs)))
 # 重複する頁の圧縮: 波ごとの保留頁
 for w in (4,5):
     print('波',w,'保留頁', round(sum(B[b][2]*B[b][1][c-B[b][0]]/sum(B[b][1]) for b,cs in H.items() for c in cs if seen[b][c]==w)), '章', sum(1 for b,cs in H.items() for c in cs if seen[b][c]==w))
@@ -305,8 +334,18 @@ L04 ML1 5
 L05 ML2 11
 L06 ML1 6""".splitlines()]:
     sim(C(b,int(c)),i)
+# 新しい章から先に届く章と、PR9 が SV4 の章を直接にも間接にも前提にしていないこと
+def reach(a):
+    out, st = set(), [a]
+    while st:
+        for v in g[st.pop()]:
+            if v not in out: out.add(v); st.append(v)
+    return out
+print('PR6-16 から届く章', sorted(reach('PR6-16')), '| SV4-9 から届く章', sorted(reach('SV4-9')), '| SV4-0 から届く章', sorted(reach('SV4-0')))
+bad_pr9 = [(f'SV4-{i}', x) for i in range(10) for x in sorted(reach(f'SV4-{i}')) if x.startswith('PR9')]
+print('SV4 から届く PR9 の章', bad_pr9)
 print('SIM',len(SIM),{w:sorted(i for i in SIM if SIM[i]==w) for w in range(1,6)},[sum(v==w for v in SIM.values()) for w in range(1,6)])
 hset = {f'{b}-{c}' for b, cs in H.items() for c in cs}
 print('保留章を前提にする非保留章:', [(a, c, k) for a, c, k, _ in hard if a in hset and c not in hset])
 
-sys.exit(1 if bad or cyc or bad_order or bad_goal else 0)
+sys.exit(1 if bad or cyc or bad_order or bad_goal or bad_pr9 else 0)
