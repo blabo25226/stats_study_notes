@@ -1,0 +1,647 @@
+\chapter[群間比較：ログランクと重み付きログランク族]{群間比較：ログランクと\\重み付きログランク族}\label{ch:05}
+
+12人の患者を新しい治療（群1）と標準の治療（群0）に6人ずつ割り付け、死亡までの月数を記録したところ、次のようになったとする（$+$ は打ち切り）。
+\begin{equation}
+\text{群1}:\ 6,\ 13^+,\ 16,\ 21^+,\ 24,\ 27^+\qquad
+\text{群0}:\ 3,\ 5,\ 8^+,\ 10,\ 12,\ 18\label{eq:05-data}
+\end{equation}
+生存曲線を二つ描くと、群1のほうが上にある（\cref{fig:05-km}）。この差は、偶然で説明できるだろうか。12か月の生存確率だけを比べる方法では、時点の選び方で結論が変わり、ほかの時点の情報を捨ててしまう。曲線の全体を一つの数にまとめて比べたい。
+
+ログランク検定は、死亡が起こるたびに「どちらの群の人が亡くなったか」を記録し、帰無仮説のもとでの見込みとの差を足していく。『医療統計学参考書』では、この計算を手順として学んだ。残っている問いは三つある。各時点の表は互いに独立でないのに、なぜ分散を足せるのか。比例ハザードと相性がよいといわれるのは、どういう意味か。差の形が違えば、どの検定を選べばよいのか。
+
+\begin{goalbox}
+\begin{itemize}
+\item 帰無仮説のもとで、時点ごとの死亡者の条件付き分布が超幾何分布になることを、独立打ち切りの仮定から導ける。
+\item ログランク統計量の平均が $0$ で、分散が時点ごとの分散の和の期待値になることを、表どうしの独立性を使わずに証明できる。
+\item 同時刻のイベントがなければ、ログランク検定がコックスモデルのスコア検定と一致することを証明し、同時刻があるとどこが違うかを言える。
+\item 重み付きログランク検定の重みを、想定する差の形と対応づけて選べる。
+\item 交差するハザードでログランク検定が差を見逃す理由を、統計量の行き先から説明できる。
+\end{itemize}
+\end{goalbox}
+
+\paragraph{前提}
+SV1 \cref{ch:02}（離散時間ハザード）、\cref{ch:03}（独立打ち切り）、\cref{ch:04}（リスク集合、グリーンウッドの式の証明）。ログランク検定の計算練習は『医療統計学参考書』第9章を正本とする。
+
+\paragraph{記号}
+\cref{ch:02,ch:03,ch:04} の $T,C,\tilde T,\delta,S,\Lambda,y,t_j,n_j,d_j,\hatS$ をそのまま使う。$\hatS$ は、この章では二つの群を合わせた標本のカプラン・マイヤー推定量である。
+
+\begin{center}\small
+\begin{tabular}{@{}L{0.34\linewidth}L{0.59\linewidth}@{}}
+\toprule
+記号 & 意味\\
+\midrule
+$Z_i\in\{0,1\}$ & 個体 $i$ の群。割り付けの結果を固定して考えるので、定数として扱う\\
+$n,\ n_g$ & 総人数と、群 $g$ の人数（$n=n_1+n_0$）。\cref{enshu:05-B2,enshu:05-B3} だけは、一つの時点のリスク集合の人数に使う\\
+$n_{gj},\ d_{gj}$ & 時点 $t_j$ の群 $g$ のリスク集合の大きさとイベント数。$n_j=n_{1j}+n_{0j}$、$d_j=d_{1j}+d_{0j}$\\
+$Y_g(s)$ & 時点 $s$ での群 $g$ のリスク集合の大きさ。$n_{gj}=Y_g(t_j)$\\
+$x_j,\ v_j$ & 時点 $t_j$ での見込みとの差と、その条件付き分散（\cref{def:05-lr}）\\
+$w_j,\ U_w,\ V_w$ & 重み、重み付きログランク統計量、その分散の推定量。$w_j=1$ のとき $U,V$ と書く\\
+$u_1<\dots<u_m$、$\lambda_k$ & イベントや打ち切りが起こりうる時点（有限個の場合）と、離散時間ハザード\\
+$\mathcal H_k$、$R_k$ & 時点 $u_k$ の直前までの記録と、$u_k$ でのリスク集合（\cref{sec:05-table}）\\
+$\pi_g$、$a_g(s)=\pi_g\Prob(\tilde T\ge s\mid\text{群}\,g)$ & 群 $g$ の人数の割合の極限と、$s$ の直前まで観察されている群 $g$ の人の、全体に対する割合の極限\\
+$\omega(s)$、$\mu(\omega)$ & 重みの極限と、$U_w/n$ の行き先（\cref{prop:05-drift}）\\
+$\rho,\ \gamma$ & 重み $G^{\rho,\gamma}$ の指数（\cref{tab:05-weight}）\\
+$\theta(t)$、$\kappa$ & 局所対立仮説で $H_0$ からの差の形を表す関数と、重みの効率を測る積分に使う測度（\cref{prop:05-opt}）\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\paragraph{証明なしに使う定理}
+\cref{ch:02,ch:03,ch:04} の (U1)〜(U13) のほかに、(U14) ベイズの定理と塔性（$\E[X]=\E[\E[X\mid\mathcal H]]$。離散の $\mathcal H$ についてだけ使う）、(U15) コーシー・シュワルツの不等式を使う。
+
+\section{時点ごとの表と超幾何分布}\label{sec:05-table}
+
+\subsection{何を与えて条件づけるか}
+
+12か月で亡くなった人は群0の1人だった。その直前まで観察していたのは、群1の5人と群0の2人である。治療に効果がなければ、7人のうち誰が亡くなるのも同じ程度に起こりやすいので、亡くなるのが群1の人である確率は $\frac57$ と考えられる。これがログランク検定の「見込み」である。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=3.15mm,y=36mm,font=\footnotesize]
+\draw[->] (0,0)--(29,0) node[right]{月}; \draw[->] (0,0)--(0,1.12) node[above]{生存確率の推定値};
+\foreach \y in {0.5,1}{\draw (0.25,\y)--(-0.25,\y) node[left]{\y};}
+\foreach \x in {0,3,6,12,18,24}{\draw (\x,0.015)--(\x,-0.015) node[below]{\x};}
+\draw[gray,densely dotted,thick] (12,0)--(12,1.03);
+\draw[bkblue,very thick] (0,1)--(6,1)--(6,0.8333)--(16,0.8333)--(16,0.625)--(24,0.625)--(24,0.3125)--(27,0.3125);
+\draw[bkred,very thick,densely dashed] (0,1)--(3,1)--(3,0.8333)--(5,0.8333)--(5,0.6667)--(10,0.6667)--(10,0.4444)--(12,0.4444)--(12,0.2222)--(18,0.2222)--(18,0);
+\foreach \x/\y in {13/0.8333,21/0.625,27/0.3125}{\draw[bkblue,thick] (\x,\y-0.03)--(\x,\y+0.03);}
+\draw[bkred,thick] (8,0.6367)--(8,0.6967);
+\node[bkblue,anchor=west] at (17,0.72){群1};
+\node[bkred,anchor=west] at (13.0,0.30){群0};
+\draw[gray,->] (12.2,1.0) to[bend left=12] (31.0,0.93);
+\node[anchor=north west] at (31,1.10){%
+\begin{tabular}{@{}lccc@{}}
+\multicolumn{4}{@{}l}{12か月の表}\\
+\toprule
+ & 死亡 & なし & 計\\
+\midrule
+群1 & $0$ & $5$ & $5$\\
+群0 & $1$ & $1$ & $2$\\
+\midrule
+計 & $1$ & $6$ & $7$\\
+\bottomrule
+\end{tabular}};
+\node[anchor=north west,align=left] at (31,0.17){群1の死亡の見込み\ $1\times\frac57$\\見込みとの差\ $0-\frac57$};
+\end{tikzpicture}
+\caption{\cref{eq:05-data} の二つの群のカプラン・マイヤー推定量（実線が群1、破線が群0、短い縦線は打ち切り）と、12か月での表。死亡の時点ごとに、このような表が一つできる。}\label{fig:05-km}
+\end{figure}
+
+この考えを確率の言葉にするには、「何を与えたときの確率か」を決めなければならない。表の行の合計 $n_{1j},n_{0j}$ は、それまでの死亡と打ち切りで決まる確率変数だからである。まず、時点が有限個の場合に考える。次の三つを、章を通して使う共通の仮定とする。
+\begin{description}[leftmargin=3.4em,style=sameline]
+\item[(K1)] $(T_i,C_i)$（$i=1,\dots,n$）は $i$ について独立で、各 $i$ で $T_i$ と $C_i$ は独立。$\tilde T_i<\infty$ が確率1で成り立つ。$C_i$ の分布は、個体や群によって違ってよい。
+\item[(K2)] 帰無仮説 $H_0$：$T_i$ の分布は、群によらず全員同じである。
+\item[(K3)] $T_i$ と $C_i$ は $u_1<\dots<u_m$ か $\infty$ の値をとる。
+\end{description}
+
+時点 $u_k$ の\emphx{直前までの記録} $\mathcal H_k$ とは、各個体について、$\tilde T_i<u_k$ かどうかと、$\tilde T_i<u_k$ なら $(\tilde T_i,\delta_i)$ の値を並べたものである。$\mathcal H_k$ が分かれば、リスク集合 $R_k=\{i:\tilde T_i\ge u_k\}$ と、$u_k$ より前の表がすべて分かる。$u_k$ で誰が亡くなるかは、まだ分からない。
+
+\begin{hodai}[直前までの記録を与えたときのイベント]\label[hodai]{lem:05-bern}\Shoumei\
+(K1)〜(K3) を仮定し、$T$ の離散時間ハザードを $\lambda_k=\Prob(T=u_k\mid T\ge u_k)$ とする。$\mathcal H_k$ を与えたとき、「$u_k$ でイベントが観測される」という事象は、$R_k$ の個体について独立で、確率はどれも $\lambda_k$ である。
+\end{hodai}
+\begin{proof}
+正の確率をもつ記録の値 $h$ を一つ固定する。$\{\mathcal H_k=h\}$ は、個体 $i$ の $(T_i,C_i)$ だけで決まる事象 $A_i$ の共通部分で、$i\in R_k$ なら $A_i=\{T_i\ge u_k,\ C_i\ge u_k\}$ である。(K1) より個体は独立なので、$A_1\cap\dots\cap A_n$ を与えても、個体ごとの事象は独立のままで、個体 $i$ の事象の条件付き確率は $A_i$ だけを与えたものに等しい。同時なら（$T_i=C_i$）イベントとする約束から、$u_k$ でイベントが観測されるのは $T_i=u_k,\ C_i\ge u_k$ のときである。(K1) より $T_i$ と $C_i$ は独立だから
+\[
+\Prob(T_i=u_k,\,C_i\ge u_k\mid T_i\ge u_k,\,C_i\ge u_k)=\frac{\Prob(T_i=u_k)\Prob(C_i\ge u_k)}{\Prob(T_i\ge u_k)\Prob(C_i\ge u_k)}=\lambda_k
+\]
+で、(K2) より、この値は全員に共通である。
+\end{proof}
+
+\noindent\textbf{依存}：(U14)。\textbf{使われる場所}：\cref{thm:05-hyper}。
+
+打ち切りの分布 $\Prob(C_i\ge u_k)$ は約分されて消えた。打ち切りの多さが群によって違っても、時点ごとの比較が公平である理由はここにある。まだ、未知の $\lambda_k$ が残っている。これは、その時点の総イベント数 $d_k$ を与えると消える。
+
+\subsection{総イベント数を与える}
+
+\begin{teiri}[イベントを起こした人の条件付き分布]\label[teiri]{thm:05-hyper}\Shoumei\
+(K1)〜(K3) を仮定する。$u_k$ でのリスク集合の大きさを $n_k$、群 $g$ の人数を $n_{gk}$、総イベント数を $d_k$ とする。$\mathcal H_k$ と $d_k=d$ を与える。ただし、$d\ge1$ は $\Prob(d_k=d\mid\mathcal H_k)>0$ となる値とする。
+\begin{enumerate}[label=(\arabic*),leftmargin=2.6em]
+\item イベントを起こした人の集合は、$R_k$ の $d$ 人からなる部分集合 $\binom{n_k}d$ 通りの上の一様分布に従う。
+\item $\mathcal H_k$ で決まる数 $b_i$（$i\in R_k$）の平均を $\bar b$ とし、$X=\sum_{i:\text{イベント}}(b_i-\bar b)$ とおく。このとき
+\begin{equation}
+\E[X\mid\mathcal H_k,d_k]=0,\qquad
+\V[X\mid\mathcal H_k,d_k]=\frac{d_k(n_k-d_k)}{n_k-1}\cdot\frac1{n_k}\sum_{i\in R_k}(b_i-\bar b)^2\quad(n_k\ge2).\label{eq:05-score}
+\end{equation}
+\item 群1のイベント数 $d_{1k}$ は超幾何分布 $\Prob(d_{1k}=a\mid\mathcal H_k,d_k=d)=\binom{n_{1k}}a\binom{n_{0k}}{d-a}\big/\binom{n_k}d$ に従い、
+\begin{equation}
+\E[d_{1k}\mid\mathcal H_k,d_k]=\frac{n_{1k}d_k}{n_k},\qquad
+\V[d_{1k}\mid\mathcal H_k,d_k]=\frac{n_{1k}n_{0k}\,d_k(n_k-d_k)}{n_k^2(n_k-1)}\quad(n_k\ge2).\label{eq:05-hyper}
+\end{equation}
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+(1) $A\subset R_k$ を $d$ 人の集合とし、イベントを起こした人の集合を $\mathcal D$ とする。$d\ge1$ と $\Prob(d_k=d\mid\mathcal H_k)>0$ より $\lambda_k>0$ である。$\lambda_k=1$ なら、全員にイベントが起こるので $d=n_k$ で、$n_k$ 人の部分集合は $R_k$ の一つだけだから、主張は正しい。$0<\lambda_k<1$ とする。\cref{lem:05-bern} より $\Prob(\mathcal D=A\mid\mathcal H_k)=\lambda_k^d(1-\lambda_k)^{n_k-d}>0$ で、$d_k$ は、$\mathcal H_k$ を与えたとき二項分布 $\Bin(n_k,\lambda_k)$ に従う。$\mathcal D=A$ なら $d_k=d$ だから、ベイズの定理より
+\[
+\Prob(\mathcal D=A\mid\mathcal H_k,d_k=d)=\frac{\Prob(d_k=d\mid\mathcal D=A,\mathcal H_k)\,\Prob(\mathcal D=A\mid\mathcal H_k)}{\Prob(d_k=d\mid\mathcal H_k)}
+=\frac{1\cdot\lambda_k^d(1-\lambda_k)^{n_k-d}}{\binom{n_k}d\lambda_k^d(1-\lambda_k)^{n_k-d}}=\frac1{\binom{n_k}d}.
+\]
+
+(2) $\varepsilon_i=\ind\{i\in\mathcal D\}$ とおく。(1) より、特定の1人、特定の2人が $\mathcal D$ に入る確率は
+\[
+\Prob(\varepsilon_i=1)=\frac{\binom{n_k-1}{d-1}}{\binom{n_k}d}=\frac d{n_k},\qquad
+\Prob(\varepsilon_i=\varepsilon_l=1)=\frac{\binom{n_k-2}{d-2}}{\binom{n_k}d}=\frac{d(d-1)}{n_k(n_k-1)}\quad(i\ne l)
+\]
+である（どちらも $\mathcal H_k$ と $d_k=d$ を与えた確率。以下の平均と分散も同じ。$d=1$ なら第2の確率は $0$ で、右の式も $0$）。したがって
+\[
+\V[\varepsilon_i]=\frac{d(n_k-d)}{n_k^2},\qquad
+\Cov[\varepsilon_i,\varepsilon_l]=\frac{d(d-1)}{n_k(n_k-1)}-\frac{d^2}{n_k^2}=-\frac{d(n_k-d)}{n_k^2(n_k-1)}.
+\]
+$\tilde b_i=b_i-\bar b$ は $\mathcal H_k$ で決まるので定数とみなせる。$X=\sum_i\tilde b_i\varepsilon_i$ の平均は $\frac d{n_k}\sum_i\tilde b_i=0$ である。$\sum_i\tilde b_i=0$ を2乗して $\sum_{i\ne l}\tilde b_i\tilde b_l=-\sum_i\tilde b_i^2$ となるから
+\[
+\V[X]=\frac{d(n_k-d)}{n_k^2}\Bigl(1+\frac1{n_k-1}\Bigr)\sum_i\tilde b_i^2=\frac{d(n_k-d)}{n_k(n_k-1)}\sum_i\tilde b_i^2 .
+\]
+
+(3) 群1から $a$ 人、群0から $d-a$ 人を含む部分集合は $\binom{n_{1k}}a\binom{n_{0k}}{d-a}$ 個あるので、(1) から分布が出る。(2) で $b_i=Z_i$ とすると、$\bar b=n_{1k}/n_k$、$X=d_{1k}-n_{1k}d/n_k$、$\sum_i(Z_i-\bar b)^2=n_{1k}\bigl(1-\frac{n_{1k}}{n_k}\bigr)^2+n_{0k}\bigl(\frac{n_{1k}}{n_k}\bigr)^2=\frac{n_{1k}n_{0k}}{n_k}$ となり、\cref{eq:05-hyper} を得る。
+\end{proof}
+
+\noindent\textbf{依存}：\cref{lem:05-bern}、(U14)。\textbf{使われる場所}：\cref{thm:05-moments}、\cref{prop:05-K}、\cref{enshu:05-A2}。
+
+(2) で一般の数 $b_i$ を考えたのは、群の番号のほかに、投与量のような数を使う検定（\cref{sec:05-ext}）にも、そのまま使うためである。
+
+\begin{rei}[最小の例]\label[rei]{ex:05-hyper}
+$n_{1k}=3$、$n_{0k}=2$、$d_k=2$ なら、$d_{1k}=0,1,2$ の確率は $\frac1{10},\frac6{10},\frac3{10}$ で、平均は $1.2=\frac{3\cdot2}5$、分散は $0.6\cdot1+0.3\cdot4-1.44=0.36=\frac{3\cdot2\cdot2\cdot3}{25\cdot4}$ である。2人の選び方が互いに無関係なら、二項分布の分散 $2\cdot\frac35\cdot\frac25=0.48$ になる。1人が2回亡くなることはないので、超幾何分布では $\frac{n_k-d_k}{n_k-1}=\frac34$ 倍に縮む。$d_k=1$ なら、この因子は $1$ である。
+\end{rei}
+
+\begin{hanrei}[(K2) を外す]\label[hanrei]{cex:05-hyper}
+離散時間ハザードのオッズが、群1では群0の2倍だとする。\cref{lem:05-bern} の証明で群ごとに違う確率を使うと、$d$ 人の集合の確率は、群1の人を1人含むごとに2倍になる。\cref{ex:05-hyper} の表なら $\Prob(d_{1k}=a)\propto\binom3a\binom2{2-a}2^a$ で、確率は $\frac1{25},\frac{12}{25},\frac{12}{25}$、平均は $1.44$ となり、見込みの $1.2$ からずれる。このずれを検出するのがログランク検定である。
+\end{hanrei}
+
+\section{ログランク検定}\label{sec:05-logrank}
+
+\subsection{差を足す}
+
+\begin{teigi}[重み付きログランク統計量]\label[teigi]{def:05-lr}
+イベントの時点 $t_j$ ごとに
+\begin{equation}
+x_j=d_{1j}-\frac{n_{1j}d_j}{n_j},\qquad
+v_j=\frac{n_{1j}n_{0j}\,d_j(n_j-d_j)}{n_j^2(n_j-1)}\quad(n_j=1\text{ なら }v_j=0)\label{eq:05-xv}
+\end{equation}
+とおき、重み $w_j$ に対し $U_w=\sum_jw_jx_j$、$V_w=\sum_jw_j^2v_j$ とする。$w_j=1$ のものを $U,V$ と書き、$U^2/V$ をログランク統計量（log-rank statistic）という。$U_w^2/V_w$ を使う検定を重み付きログランク検定という。
+\end{teigi}
+
+$U=O_1-E_1$（$O_1$ は群1の観測イベント数、$E_1=\sum_jn_{1j}d_j/n_j$ は見込み）と書ける。$U<0$ なら、群1のイベントは見込みより少ない。$n_{1j}n_{0j}=0$ となった後の時点では、$x_j=v_j=0$ で、一方の群の人がいなくなると比較は終わる。$v_j=0$ となるのは、$n_{1j}n_{0j}=0$、$d_j=n_j$、$n_j=1$ のどれかのときで、どの場合も $x_j=0$ である。したがって、$V_w=0$ なら $U_w=0$ となる。このときは比べる材料がないので、棄却しないと約束する。イベントのない時点は $x=v=0$ とみなせるので、(K3) のもとでは $u_1,\dots,u_m$ についての和と考えてよい。
+
+\begin{reidai}[12人のデータのログランク検定]\label{reidai:05-lr}
+\cref{eq:05-data} で、$H_0$ を有意水準5\%で検定せよ。
+\end{reidai}
+\begin{kaitou}{reidai:05-lr}
+どの時点も $d_j=1$ なので、$x_j=d_{1j}-\frac{n_{1j}}{n_j}$、$v_j=\frac{n_{1j}n_{0j}}{n_j^2}$ である。
+\begin{center}\small
+\begin{tabular}{@{}lcccccccc@{}}
+\toprule
+$t_j$（月） & $3$ & $5$ & $6$ & $10$ & $12$ & $16$ & $18$ & $24$\\
+\midrule
+$n_{1j},\,n_{0j}$ & $6,6$ & $6,5$ & $6,4$ & $5,3$ & $5,2$ & $4,1$ & $3,1$ & $2,0$\\
+$d_{1j}$ & $0$ & $0$ & $1$ & $0$ & $0$ & $1$ & $0$ & $1$\\
+$n_{1j}/n_j$ & $0.500$ & $0.545$ & $0.600$ & $0.625$ & $0.714$ & $0.800$ & $0.750$ & $1$\\
+$x_j$ & $-0.500$ & $-0.545$ & $0.400$ & $-0.625$ & $-0.714$ & $0.200$ & $-0.750$ & $0$\\
+$v_j$ & $0.250$ & $0.248$ & $0.240$ & $0.234$ & $0.204$ & $0.160$ & $0.188$ & $0$\\
+$\hatS(t_j-)$ & $1$ & $0.917$ & $0.833$ & $0.750$ & $0.656$ & $0.563$ & $0.450$ & $0.338$\\
+\bottomrule
+\end{tabular}
+\end{center}
+$U=-2.535$（$O_1=3$、$E_1=5.535$）、$V=1.524$ より $U^2/V=\mathbf{4.22}$。付表の自由度1の $\chi^2$ 分布の上側5\%点 $3.84$ より大きいので、$H_0$ は棄却される。12人では $\chi^2$ 分布による近似は粗いので、これは手順の例とみてほしい。最後の行は \cref{sec:05-weight} で使う。
+\end{kaitou}
+
+\subsection{なぜ分散を足せるのか}
+
+12か月の表の行の合計 $(5,2)$ は、10か月までの結果で決まった。つまり、表は互いに独立ではない。それでも、直前までの記録を与えれば、次の差の平均はいつも $0$ である。\cref{ch:04} のグリーンウッドの式と同じく、独立性の代わりに、この性質が分散の足し算を支えている。
+
+どちらの群の人が亡くなったかを見てから重みを決めると、この性質は壊れる。そこで、重みは時点 $t_j$ の結果を見る前に決まるものとし、次を仮定する（少しゆるめてよいことは、あとで述べる）。
+\begin{description}[leftmargin=3.4em,style=sameline]
+\item[(K4)] $w_j$ は、$t_j$ より前のイベントの時点での人数 $(n_{1l},n_{0l},d_{1l},d_{0l})_{l<j}$ と、$(n_{1j},n_{0j})$ だけで決まる。
+\end{description}
+
+\begin{teiri}[統計量の平均と分散]\label[teiri]{thm:05-moments}\Shoumei\
+(K1), (K2), (K4) を仮定する。さらに、(a) (K3) が成り立つか、(b) $S$ が連続であるとする。このとき
+\[
+\E[U_w]=0,\qquad \V[U_w]=\E[V_w].
+\]
+\end{teiri}
+\begin{proof}
+\textbf{(a) の場合。} $U_w=\sum_{k=1}^mw_kx_k$ で、(K4) より $w_k$ は $\mathcal H_k$ で決まる。$n$ 人のデータで起こる場合は有限個なので、どの量も有界である。\cref{thm:05-hyper} の (3) より、$\mathcal H_k$ と $d_k$ を与えた $x_k$ の条件付き平均は $0$、条件付き分散は $v_k$ である（$d_k=0$ や $n_k=1$ なら、どちらも $0$ で正しい）。塔性 (U14) より
+\[
+\E[w_kx_k]=\E\bigl[w_k\E[x_k\mid\mathcal H_k,d_k]\bigr]=0,\qquad
+\E[w_k^2x_k^2]=\E[w_k^2v_k].
+\]
+$k<l$ とする。$u_k$ の結果は $u_l$ の直前までの記録に含まれるので、$w_k,x_k,w_l$ は $\mathcal H_l$ で決まり
+\begin{equation}
+\E[w_kx_k\,w_lx_l]=\E\bigl[w_kx_k\,w_l\,\E[x_l\mid\mathcal H_l,d_l]\bigr]=0 .\label{eq:05-orth}
+\end{equation}
+したがって $\V[U_w]=\sum_k\E[w_k^2x_k^2]=\E[V_w]$ である。
+
+\textbf{(b) の場合。} 時間をマスに区切って (a) に帰着させる。$M$ を自然数とし、$(0,\infty]$ を、幅 $2^{-M}$ の区間 $((k-1)2^{-M},k2^{-M}]$（$k\le M2^M$）と、最後の区間 $(M,\infty]$ に分ける。$T_i,C_i$ を、それが入る区間の番号に置き換えたものを $T_i^{M},C_i^{M}$ とする。$T_i^M$ と $C_i^M$ は独立で、$T_i^M$ の分布は (K2) より全員同じだから、(K1)〜(K3) が成り立つ。置き換えたデータから作った統計量を $U_w^M,V_w^M$ とすると、(a) より $\E[U_w^M]=0$、$\E[(U_w^M)^2]=\E[V_w^M]$ である。
+
+$S$ が連続なので、(U4) より、確率1で、有限の $T_i$ は互いに異なり、どの $C_l$ とも異なる。このとき、$M$ が十分大きければ、有限の $T_i$ が入るマスには、ほかの $T_l$ も $C_l$ も入らず、有限の値はどれも最後の区間に入らない。すると、イベントの順序と、各イベントの時点での人数 $n_{gj},d_{gj}$ は、置き換えの前後で変わらない。$\tilde T_i<\infty$ なので、$T_i$ と $C_i$ の両方が最後の区間に入ることもない。(K4) より重みも変わらないので、$U_w^M=U_w$、$V_w^M=V_w$ となる。$n$ を固定すると、これらの統計量がとる値は有限個だから、有界である。有界収束定理 (U3) より $\E[U_w]=\lim_M\E[U_w^M]=0$、$\E[U_w^2]=\lim_M\E[V_w^M]=\E[V_w]$ となる。
+\end{proof}
+
+\noindent\textbf{依存}：\cref{thm:05-hyper}、(U3)、(U4)、(U14)。\textbf{使われる場所}：\cref{thm:05-asym}、\cref{prop:05-K}、\cref{enshu:05-C1}、SV2 の線形順位統計量の章。
+
+この定理は、有限の $n$ で正確に成り立つ。$V_w$ は $U_w$ の分散の不偏推定量である。
+
+\begin{teiri}[漸近分布]\label[teiri]{thm:05-asym}\Shoumei\
+(K1)〜(K3) のほかに次を仮定する。(H1) 群 $g$ の $n_g$ 人の $(T_i,C_i)$ は同じ分布に従う（$C_i$ の分布は群の間で違ってよい）。(H2) $n_g/n\to\pi_g\in(0,1)$。(H3) $u_k$ での重み $w_k$ は、定数 $\omega_k$ に確率収束する。(H4) $a_{gk}=a_g(u_k)$ として
+\[
+\sigma_\omega^2=\sum_k\omega_k^2\,\lambda_k(1-\lambda_k)\frac{a_{1k}a_{0k}}{a_{1k}+a_{0k}}>0
+\]
+（$a_{1k}a_{0k}=0$ の項は $0$ とする）。このとき、$n\to\infty$ で $U_w/\sqrt n\to\Normal(0,\sigma_\omega^2)$（法則収束）、$V_w/n\to\sigma_\omega^2$（確率収束）である。したがって $U_w/\sqrt{V_w}\to\Normal(0,1)$、$U_w^2/V_w\to\chisq_1$（どちらも法則収束）となる。
+\end{teiri}
+\begin{proof}
+\cref{thm:04-gw} の証明の $\xi_{ik}=\ind\{\tilde T_i=u_k,\delta_i=1\}-\lambda_k\ind\{\tilde T_i\ge u_k\}$ を使う。$n_kx_k=n_{0k}d_{1k}-n_{1k}d_{0k}$ で、$d_{gk}=\sum_{i:Z_i=g}\xi_{ik}+\lambda_kn_{gk}$ を代入すると $\lambda_k$ の項は打ち消し合い
+\begin{equation}
+x_k=\frac{n_{0k}}{n_k}\sum_{i:Z_i=1}\xi_{ik}-\frac{n_{1k}}{n_k}\sum_{i:Z_i=0}\xi_{ik}\label{eq:05-xi}
+\end{equation}
+となる（(K2) により $\lambda_k$ が両群で同じであることを使った）。$a_{1k}a_{0k}=0$ なら、確率1で $n_{1k}n_{0k}=0$ なので $x_k=0$ である。以下、$a_{1k}a_{0k}>0$ の $k$ だけを考える。
+
+(K1), (K2) より、群 $g$ だけに限れば独立打ち切り（\cref{prop:03-random}）なので、\cref{thm:04-gw} の証明と同じ計算で、$\xi_{ik}$ の平均は $0$、分散は $\lambda_k(1-\lambda_k)a_{gk}/\pi_g$、$k$ が違えば共分散は $0$ である。(H1), (H2), (U12) より、$n^{-1/2}\sum_{i:Z_i=g}\xi_{ik}$（$k=1,\dots,m$）は、独立な成分をもち、分散が $\lambda_k(1-\lambda_k)a_{gk}$ の正規分布に法則収束する。二つの群は独立である。(U10) と (H2) より $n_{gk}/n\to a_{gk}$（概収束）なので、(H3) と合わせて、\cref{eq:05-xi} と (U13) から、$U_w/\sqrt n=\sum_kw_kx_k/\sqrt n$ は平均 $0$ の正規分布に法則収束し、その分散は
+\[
+\sum_k\omega_k^2\lambda_k(1-\lambda_k)\,\frac{a_{0k}^2a_{1k}+a_{1k}^2a_{0k}}{(a_{1k}+a_{0k})^2}=\sigma_\omega^2 .
+\]
+また、$d_k/n\to\lambda_k(a_{1k}+a_{0k})$（概収束）と \cref{eq:05-xv} より $v_k/n\to\frac{a_{1k}a_{0k}\lambda_k(1-\lambda_k)}{a_{1k}+a_{0k}}$ なので、$V_w/n\to\sigma_\omega^2$ である。(H4) と (U13) から、残りの主張が出る。
+\end{proof}
+
+\noindent\textbf{依存}：\cref{prop:03-random}、\cref{thm:04-gw} の証明、(U10)、(U12)、(U13)。\textbf{使われる場所}：この章の検定すべて（時点が有限個の場合）。
+
+この定理は (K4) を仮定していない。時点が有限個で、$x_k/\sqrt n$ が法則収束するので、(H3) と (U13) から、重みを $\omega_k$ に置き換えたときの誤差 $\sum_k(w_k-\omega_k)x_k/\sqrt n$ が $0$ に確率収束するからである。
+
+$S$ が連続な場合は、(K1), (K2), (H1), (H2) に加えて、(K4) と、重みが有界な関数 $\omega(s)$ に一様に確率収束すること、極限の分散が正であることを仮定し、$a_1(\tau)a_0(\tau)>0$ となる時点 $\tau$ までのイベントを使うと、同じ形の結論が成り立つ。時点の数が $n$ とともに増えるので、(K4) は外せない。たとえば、両群同数で打ち切りがないとき、$w_j=1+n^{-1/4}\operatorname{sgn}(x_j)$ とする（$\operatorname{sgn}$ は符号）。結果を見て決めるので、(K4) を満たさない重みである。$w_j$ は一様に $1$ に近づくが、$U_w=U+n^{-1/4}\sum_j|x_j|$ の第2項は $n^{3/4}$ の程度の大きさなので、$U_w/\sqrt n$ は発散する。連続な場合の証明には、マルチンゲールの中心極限定理が要る。SV2 で証明する（先に読むなら、ノート『計数過程・マルチンゲールによる生存時間解析の核心導出』の第5節）。計数過程によるこの分野の標準的な教科書に \cite{flemingharrington1991} がある。
+
+\begin{hanrei}[仮定を外す]\label[hanrei]{cex:05-lr}
+\textbf{(K1) の $T_i$ と $C_i$ の独立性を外す。} 群1は \cref{cex:03-dep} の集団とする。状態の悪い半数の人が、率 $0.3$ で脱落する集団である。群0は、$T$ の分布は同じで、誰も脱落しないとする。二つの群の生存関数は等しい。ところが、観察中の人のハザードは
+\[
+\text{群1}:\ 0.1+\frac{0.3}{1+e^{0.6t}},\qquad\text{群0}:\ 0.1+\frac{0.3}{1+e^{0.3t}}
+\]
+で、$t>0$ ではいつも群1のほうが低い。$U$ は負のほうへ偏り、人数を増やすと、棄却される確率は $1$ に近づく（\cref{prop:05-drift} の証明の $\Lambda_g$ を、観測ハザード $\Lambda^{\#}$ に替えて読めば分かる）。脱落の起こり方だけで、治療に効果があるように見える。
+
+\textbf{(K4) を外す。} 両群1人ずつで、打ち切りがなく、$T$ が連続だとする。最初の死亡では $x_1=\pm\frac12$（確率 $\frac12$ ずつ）で、その後は $x=0$ である。結果を見てから $w_1=\ind\{x_1>0\}$ と決めれば、$\E[U_w]=\frac14\ne0$ となる。データを見て都合のよい重みを選ぶことも、これと同じである（\cref{enshu:05-C2}）。
+\end{hanrei}
+
+(K2) を外した場合に起こることは、\cref{sec:05-weight} で詳しく調べる。
+
+\section{コックスモデルのスコア検定との一致}\label{sec:05-cox}
+
+ログランク検定は、分布の形を何も仮定せずに作った。一方、群の効果を一つの数で表すモデルとして、コックスの比例ハザードモデル
+\[
+\lambda(t\mid Z)=\lambda_0(t)e^{\beta Z}\qquad(\lambda_0\text{ は未知の関数})
+\]
+がある \cite{cox1972}。$e^\beta$ は群0に対する群1のハザード比である。$\beta=0$ の検定を作ると、実はログランク検定に戻る。
+
+まず、未知の $\lambda_0$ を消す。時点 $t$ の直前までの記録を与え、$[t,t+\dd t)$ にちょうど1件のイベントが起こったとする。それが個体 $i$ である確率は、ベイズの定理より
+\[
+\frac{\lambda_0(t)e^{\beta Z_i}\dd t}{\sum_{l\in R}\lambda_0(t)e^{\beta Z_l}\dd t}=\frac{e^{\beta Z_i}}{\sum_{l\in R}e^{\beta Z_l}}
+\]
+となる（$R$ はリスク集合。$(\dd t)^2$ の程度の項は落とした）。これをイベントの時点について掛けたものを部分尤度（partial likelihood）という。なぜ掛けてよいのか、ふつうの尤度とどう違うのかは、SV1 のコックスモデルの章で扱う。ここでは、次の式を出発点とする。効果が時間とともに変わるモデル $\lambda(t\mid Z)=\lambda_0(t)e^{\beta\omega(t)Z}$ も同時に扱うため、時点 $t_j$ での係数を $\beta w_j$ と書く。比例ハザードモデルは $w_j=1$ の場合である。
+\begin{equation}
+\mathcal L_w(\beta)=\prod_j\frac{e^{\beta w_jd_{1j}}}{n_{1j}e^{\beta w_j}+n_{0j}}\qquad(\text{すべての}\ j\ \text{で}\ d_j=1)\label{eq:05-pl}
+\end{equation}
+
+\begin{teiri}[ログランク検定はスコア検定]\label[teiri]{thm:05-cox}\Shoumei\
+(H1) 同時刻のイベントがない（すべての $j$ で $d_j=1$）。(H2) $w_j$ は $\beta$ を含まない。$\ell(\beta)=\log\mathcal L_w(\beta)$ とおくと
+\[
+\ell'(0)=U_w,\qquad-\ell''(0)=V_w .
+\]
+したがって、$V_w>0$ なら、$\beta=0$ のスコア検定の統計量 $\ell'(0)^2/\{-\ell''(0)\}$ は $U_w^2/V_w$ に等しい。特に $w_j=1$ なら、比例ハザードモデルのスコア検定は、ログランク検定そのものである。
+\end{teiri}
+\begin{proof}
+(H1) より \cref{eq:05-pl} が使えて、$\ell(\beta)=\sum_j\{\beta w_jd_{1j}-\log(n_{1j}e^{\beta w_j}+n_{0j})\}$ である。(H2) より $w_j$ を定数として微分し、$p_j(\beta)=\dfrac{n_{1j}e^{\beta w_j}}{n_{1j}e^{\beta w_j}+n_{0j}}$ とおくと
+\[
+\ell'(\beta)=\sum_jw_j\{d_{1j}-p_j(\beta)\}.
+\]
+$p_j'(\beta)=w_jp_j(\beta)\{1-p_j(\beta)\}$（分子と分母を微分して確かめられる）なので
+\begin{equation}
+-\ell''(\beta)=\sum_jw_j^2\,p_j(\beta)\{1-p_j(\beta)\}\ge0 .\label{eq:05-info}
+\end{equation}
+$\beta=0$ では $p_j(0)=n_{1j}/n_j$ である。$d_j=1$ なので $\ell'(0)=\sum_jw_j(d_{1j}-\frac{n_{1j}d_j}{n_j})=U_w$ となる。また、$d_j=1$、$n_j\ge2$ なら \cref{eq:05-xv} の因子 $d_j(n_j-d_j)/(n_j-1)$ は $1$ だから、$v_j=\frac{n_{1j}n_{0j}}{n_j^2}=p_j(0)\{1-p_j(0)\}$ である。$n_j=1$ ではどちらも $0$ である。よって $-\ell''(0)=V_w$ となる。
+\end{proof}
+
+\noindent\textbf{依存}：\cref{def:05-lr}、\cref{eq:05-pl}。\textbf{使われる場所}：\cref{sec:05-weight}（重みと対立仮説の対応）、\cref{enshu:05-B2}、SV1 のコックスモデルの章。
+
+この一致は、(H1) を満たすどのデータでも成り立つ恒等式で、確率の仮定は要らない。得られることは三つある。第一に、\emphx{$w_j$ の重みを付けた検定は、「対数ハザード比が時間とともに $w$ に比例して変わる」という対立仮説に合わせた検定}である。第二に、$V_w>0$ なら、\cref{eq:05-info} の右辺はどの $\beta$ でも正なので、$\ell$ は狭義に凹である。$\ell'(\hat\beta)=0$ となる $\hat\beta$ があれば、それが部分尤度のただ一つの最大点であり、$\hat\beta$ と $U_w$ の符号は一致する。第三に、$w_j=1$ のとき、$\beta=0$ の近くで $\ell'(\beta)\approx U-V\beta$ だから、$\hat\beta\approx U/V$ と見当がつく。
+
+\begin{rei}\label[rei]{ex:05-cox}
+\cref{eq:05-data} では、スコア検定の統計量は \cref{reidai:05-lr} の $4.22$ である。$U/V=-1.66$ は、部分尤度を計算機で最大にした $\hat\beta=-1.60$（ハザード比 $0.20$）に近い。ただし、$\beta$ が $0$ に近いときの近似なので、効果が大きいとずれる。
+\end{rei}
+
+\begin{hanrei}[(H1) を外す]\label[hanrei]{cex:05-ties}
+同時刻のイベントがあるとき、分母を $(n_{1j}e^\beta+n_{0j})^{d_j}$ とする近似（ブレスロー近似）がよく使われる。\cref{ex:05-hyper} の1時点の表（$n_{1j}=3$、$n_{0j}=2$、$d_j=2$）では、$\ell'(0)=d_{1j}-1.2$ は $x_j$ と同じだが、$-\ell''(0)=2\cdot\frac35\cdot\frac25=0.48$ は $v_j=0.36$ と違う。スコア検定の統計量はログランク統計量の $\frac34$ になる。一般に $-\ell''(0)=\sum_jd_j\frac{n_{1j}n_{0j}}{n_j^2}\ge V$ で、同時刻が多いほど差は大きい。近似をせず、総イベント数 $d_j$ を与えたときの $d_{1j}$ の条件付き分布を、$\beta\ne0$ の場合も含めて求めて尤度に使えば、一致は回復する（\cref{enshu:05-B2}）。
+\end{hanrei}
+
+(H2) がなければ、微分に $w_j$ の微分が加わり、式の形が変わる。
+
+\section{重みと差の形}\label{sec:05-weight}
+
+\subsection{重み付きログランク族}
+
+\begin{table}[htbp]
+\centering\small
+\caption{よく使われる重み（$\hatS$ は二つの群を合わせたカプラン・マイヤー推定量）}\label{tab:05-weight}
+\begin{tabular}{@{}L{0.29\linewidth}L{0.24\linewidth}L{0.39\linewidth}@{}}
+\toprule
+名前 & $w_j$ & 重く見る時期と注意\\
+\midrule
+ログランク & $1$ & すべてのイベントを同じ重みで見る\\
+ゲーハン・ブレスロー & $n_j$ & 早期。打ち切りがなければウィルコクソンの順位和検定にあたる（\cref{enshu:05-B1}）\\
+Tarone--Ware & $\sqrt{n_j}$ & ログランクとゲーハンの中間\\
+ピート・プレンティス & $\hatS(t_j-)$ に近い量 & 早期。使う推定量の細部は、文献やソフトによって違う\\
+フレミング・ハリントン $G^{\rho,\gamma}$ & $\hatS(t_j-)^\rho\{1-\hatS(t_j-)\}^\gamma$ & $\rho>0,\gamma=0$ は早期、$\rho=0,\gamma>0$ は後期、両方が正なら中間の時期\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+それぞれの重みを扱った論文に \cite{gehan1965,breslow1970,taroneware1977,petopeto1972,prentice1978} がある。$\hatS(t_j-)^\rho$ だけを重みに使う $G^{\rho,0}$ の族は \cite{harringtonfleming1982} で、指数を二つもつ $G^{\rho,\gamma}$ の族は \cite{flemingharrington1991} で扱われている。$n_j$ や $\hatS(t_j-)$ で決まる重みは (K4) を満たす。ピート・プレンティスの重みには、総イベント数 $d_j$ を含む形もある。\cref{thm:05-moments} の証明では $d_k$ も与えて条件づけたので、$d_j$ を使って決める重みでも、証明はそのまま通る。$\hatS(t_j)=\hatS(t_j-)(1-d_j/n_j)$ もその一つなので、\cref{thm:05-moments} だけなら $\hatS(t_j)$ を使ってもよい。左極限を使うのは、連続な時間で行う SV2 の証明が、$t_j$ の直前までの記録だけで決まる重み（可予測な重み）を仮定するからである。どちらの証明でも許されないのは、どちらの群の人が亡くなったかを見て決める重みである。
+
+重みに正の定数を掛けても $U_w^2/V_w$ は変わらないので、ゲーハンの重みの極限は $n_j/n$ の極限 $a_1+a_0$ と考える。$H_0$ のもとで打ち切りの分布が両群で同じ $G$ なら、これは $S(t-)G(t-)$ で、\emph{打ち切りの分布によって変わる}（\cref{fig:05-weight}）。同じ薬の同じ効果を見ていても、登録の速さや追跡の長さが違えば、重く見る時期が変わってしまう。$G^{\rho,\gamma}$ の重みの極限は $S(t-)$ だけで決まる。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[name=A,width=0.47\linewidth,height=50mm,xlabel={$t$（年）},ylabel={重みの極限},xmin=0,xmax=4,ymin=0,ymax=1.25,
+  axis lines=left,tick label style={font=\small},label style={font=\small},title={$G^{\rho,\gamma}$},title style={font=\small}]
+\addplot[black,thick] coordinates{(0,1)(4,1)};
+\addplot[bkgreen,very thick,domain=0:4,samples=60]{exp(-0.6931*x)};
+\addplot[bkorange,very thick,densely dashed,domain=0:4,samples=60]{1-exp(-0.6931*x)};
+\addplot[bkpurple,thick,densely dotted,domain=0:4,samples=60]{exp(-0.6931*x)*(1-exp(-0.6931*x))};
+\node[font=\footnotesize,anchor=south east] at (axis cs:3.9,1.0){$G^{0,0}$};
+\node[font=\footnotesize,bkgreen,anchor=south west] at (axis cs:0.33,0.76){$G^{1,0}$};
+\node[font=\footnotesize,bkorange,anchor=north] at (axis cs:2.5,0.80){$G^{0,1}$};
+\node[font=\footnotesize,bkpurple,anchor=north] at (axis cs:0.95,0.24){$G^{1,1}$};
+\end{axis}
+\begin{axis}[at={(A.outer south east)},anchor=outer south west,xshift=2mm,width=0.47\linewidth,height=50mm,xlabel={$t$（年）},xmin=0,xmax=4,ymin=0,ymax=1.25,
+  axis lines=left,tick label style={font=\small},label style={font=\small},title={ゲーハンの重み $S(t)G(t)$},title style={font=\small},
+  legend style={font=\footnotesize,draw=none,fill=none,at={(1.0,1.0)},anchor=north east},legend cell align=left]
+\addplot[bkblue,very thick,domain=0:4,samples=60]{exp(-0.6931*x)};
+\addlegendentry{打ち切りなし}
+\addplot[bkred,thick,densely dashed,domain=1:4,samples=60]{exp(-0.6931*x)*(4-x)/3};
+\addlegendentry{$C$ は $(1,4)$ の一様分布}
+\addplot[bkorange,very thick,densely dotted,domain=0:2,samples=60]{exp(-0.6931*x)*(2-x)/2};
+\addlegendentry{$C$ は $(0,2)$ の一様分布}
+\end{axis}
+\end{tikzpicture}
+\caption{$S(t)=2^{-t}$（中央値1年）のときの重みの極限。左：$G^{\rho,\gamma}$ の重みは生存関数だけで決まる。右：ゲーハンの重みは打ち切りの分布で変わる（破線は、1年までは実線と重なる）。}\label{fig:05-weight}
+\end{figure}
+
+\subsection{統計量の行き先}
+
+群の間でハザードが違うとき、$U_w$ はどうなるか。人数を増やしたときの行き先を求める。
+
+\begin{meidai}[$U_w/n$ の行き先]\label[meidai]{prop:05-drift}\Shoumei\
+(H1) 二つの群の標本は独立で、群 $g$ の $(T_i,C_i)$ は独立で同じ分布に従い、$T_i$ と $C_i$ は独立。群 $g$ の累積ハザードを $\Lambda_g$ とする。(H2) $n_g/n\to\pi_g\in(0,1)$。(H3) $a_1(\tau)>0$、$a_0(\tau)>0$ とし、$\tau$ 以前のイベントだけから $U_w,V_w$ を作る。(H4) 時点 $s$ での重み $w(s)$ について、$\sup_{0<s\le\tau}|w(s)-\omega(s)|\to0$（確率収束）で、$\omega$ は有界。このとき、$n\to\infty$ で
+\begin{equation}
+\frac{U_w}n\to\mu(\omega)=\int_{(0,\tau]}\omega(s)\,\frac{a_1(s)a_0(s)}{a_1(s)+a_0(s)}\,\{\dd\Lambda_1(s)-\dd\Lambda_0(s)\}\qquad(\text{確率収束}).\label{eq:05-drift}
+\end{equation}
+$\mu(\omega)\ne0$ なら、$U_w^2/V_w$ がどんな定数を超える確率も $1$ に近づく。
+\end{meidai}
+\begin{proof}
+$Y_g(s)$ を群 $g$ のリスク集合の大きさ、$Y=Y_1+Y_0$ とする。$x_j=(n_{0j}d_{1j}-n_{1j}d_{0j})/n_j$ だから
+\[
+\frac{U_w}n=\frac1n\sum_{i:Z_i=1}\delta_i\ind\{\tilde T_i\le\tau\}\frac{w\,Y_0}{Y}(\tilde T_i)-\frac1n\sum_{i:Z_i=0}\delta_i\ind\{\tilde T_i\le\tau\}\frac{w\,Y_1}{Y}(\tilde T_i).
+\]
+(H1), (H2) と (U11) より $\sup_s|Y_g(s)/n-a_g(s)|\to0$（概収束）で、(H3) より $s\le\tau$ で $a_1(s)+a_0(s)\ge a_1(\tau)+a_0(\tau)>0$ である。(H4) と合わせて、$wY_0/Y$ は $\omega a_0/(a_1+a_0)$ に、$(0,\tau]$ の上で一様に確率収束する。置き換えの誤差は、この差の上限以下なので $0$ に近づく。置き換えた第1の和は、有界な独立同分布の変数の和だから、(U10) より
+\[
+\pi_1\int_{(0,\tau]}\frac{\omega a_0}{a_1+a_0}\,\Prob(\tilde T\in\dd s,\delta=1\mid\text{群}1)=\int_{(0,\tau]}\frac{\omega\,a_0a_1}{a_1+a_0}\,\dd\Lambda_1
+\]
+に近づく。等号では、(H1) と \cref{prop:03-random} の証明の $\dd F_1=y\,\dd\Lambda$ を群1に使った。第2の和は、群1と群0の役割を入れ替えたものである。
+
+後半を示す。$V_w=0$ なら $U_w=0$ である（\cref{def:05-lr} の後の注意）。$\mu(\omega)\ne0$ なら $U_w/n$ は $0$ でない値に確率収束するので、$V_w=0$ となる確率は $0$ に近づく。以下、$V_w>0$ とする。$\frac{n_{1j}n_{0j}}{n_j^2}\le\frac14$、$\frac{n_j-d_j}{n_j-1}\le1$ より $v_j\le\frac{d_j}4$ なので、$V_w/n\le\frac14\sup_{s\le\tau}w(s)^2$ で、右辺は確率収束するので、ある定数 $B$ に対し $V_w/n\le B$ となる確率は $1$ に近づく。よって、確率が $1$ に近づく事象の上で $\frac{U_w^2}{V_w}\ge\frac{n(U_w/n)^2}{B}$ となり、右辺は、$\mu(\omega)\ne0$ なら限りなく大きくなる。
+\end{proof}
+
+\noindent\textbf{依存}：(U10)、(U11)、\cref{prop:03-random}。\textbf{使われる場所}：\cref{cex:05-lr,cex:05-cross}、\cref{enshu:05-C2}。
+
+比例ハザードなら、$\dd\Lambda_1-\dd\Lambda_0$ の符号はいつも同じなので、$\omega\ge0$ のどの重みでも行き先は $0$ でない（$\omega$ がイベントの起こる所で恒等的に $0$ でなければ）。最小の例は $\Lambda_g(t)=\lambda_gt$ の場合である。符号が途中で変わると、正の部分と負の部分が打ち消し合う。
+
+\begin{hanrei}[ハザードの交差：$\mu(\omega)\ne0$ を外す]\label[hanrei]{cex:05-cross}
+時点が $u_1,u_2$ の二つで、打ち切りがなく、両群の人数は同じとする（$\pi_1=\pi_0=\frac12$、$a_g(s)=\frac12S_g(s-)$）。
+\begin{center}\small
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+& $\lambda_{1k}$ & $\lambda_{0k}$ & $S_1(u_k)$ & $S_0(u_k)$ & $\frac{a_{1k}a_{0k}}{a_{1k}+a_{0k}}$ & 行き先への寄与（$\omega=1$）\\
+\midrule
+$u_1$ & $\frac14$ & $\frac12$ & $\frac34$ & $\frac12$ & $\frac14$ & $\frac14\cdot(-\frac14)=-\frac1{16}$\\[2pt]
+$u_2$ & $\frac23$ & $\frac14$ & $\frac14$ & $\frac38$ & $\frac3{20}$ & $\frac3{20}\cdot\frac5{12}=+\frac1{16}$\\
+\bottomrule
+\end{tabular}
+\end{center}
+二つの生存関数は、$u_1$ でも $u_2$ でも違うのに、$\mu(1)=0$ である。\cref{prop:05-drift} の「$U^2/V$ がどんな定数も超える」という結論も成り立たない。時点が二つなので、$U/n$ と $V/n$ は、各群の各時点での死亡の割合（四つの標本比率）の滑らかな関数である。(U13) のデルタ法より、$U/\sqrt n$ は $\Normal(0,\frac{161}{1600})$ に法則収束し、$V/n$ は $\frac{123}{1280}$ に確率収束する。よって、$U^2/V$ は、$\chisq_1$ に従う変数の $\frac{161}{1600}\big/\frac{123}{1280}=1.05$ 倍に法則収束する。人数をどれだけ増やしても、有意水準5\%の検定で棄却される確率は約 $5.55\%$ に近づくだけである。
+
+重みを変えると、$u_2$ の直前の全体の生存割合は $\frac12(\frac34+\frac12)=\frac58$ なので、$G^{1,0}$ の行き先は $-\frac1{16}+\frac58\cdot\frac1{16}=-\frac3{128}$、$G^{0,1}$ の行き先は $\frac38\cdot\frac1{16}=+\frac3{128}$ となる。どちらも差を見つけるが、\emph{逆の結論}を出す。前者は「群1が優れている」、後者は「群1が劣っている」である。
+\end{hanrei}
+
+\subsection{最も効率のよい重み}
+
+\begin{meidai}[対立仮説の形に比例する重みが最適]\label[meidai]{prop:05-opt}\Houshin\
+総人数 $n$ ごとに、次を仮定する。(H1) 個体は独立で、$T_i$ と $C_i$ は独立。$T_i$ は連続な分布に従い、ハザードは、群0で $\lambda_0(t)$、群1で
+\[
+\lambda_1(t)=\lambda_0(t)\exp\{\theta(t)/\sqrt n\}
+\]
+である。$C_i$ の分布は、群ごとに同じで、$n$ によらない。$n_g/n\to\pi_g\in(0,1)$ とする。(H2) $a_g(s)$ を、$T$ の分布がどちらの群でも群0のものであるとして定める。$a_1(\tau)>0$、$a_0(\tau)>0$ とし、$\tau$ 以前のイベントだけから $U_w,V_w$ を作る。(H3) $\dd\kappa=\frac{a_1a_0}{a_1+a_0}\lambda_0\,\dd t$ とおく。$\theta$ は有界で、$\int\theta^2\,\dd\kappa>0$。(H4) 重みは (K4) を満たし、$\sup_{0<s\le\tau}|w(s)-\omega(s)|\to0$（確率収束）。$\omega$ は有界で、$\int\omega^2\,\dd\kappa>0$。
+
+積分は $(0,\tau]$ の上でとる。(H1) の対立仮説は $n$ とともに $H_0$ に近づくので、局所対立仮説という。このとき、$U_w/\sqrt{V_w}$ は
+\[
+\Normal\Bigl(\frac{\int\omega\theta\,\dd\kappa}{\sqrt{\int\omega^2\,\dd\kappa}},\ 1\Bigr)
+\]
+に法則収束する。この平均の絶対値は、$\omega$ が $\theta$ の $0$ でない定数倍のとき最大になる。特に、$\theta$ が $0$ でない定数（比例ハザード）なら、重み付きログランク族の中でログランク検定が最も効率がよい。
+\end{meidai}
+\begin{proof}[証明の方針]
+$\theta$ は有界なので、$\sqrt n(\dd\Lambda_1-\dd\Lambda_0)=\sqrt n(e^{\theta/\sqrt n}-1)\lambda_0\,\dd t\to\theta\lambda_0\,\dd t$ である。\cref{eq:05-drift} の $\Lambda_1$ を $n$ とともに動かして読むと、$U_w/\sqrt n$ の極限分布の中心は $\int\omega\theta\,\dd\kappa$ になる。極限分布の分散と $V_w/n$ の極限は、どちらも $H_0$ のときと同じ $\int\omega^2\,\dd\kappa$ である（\cref{thm:05-asym} の $\sigma_\omega^2$ で時点を細かくしたもの）。(H2) より $\Lambda_0(\tau)<\infty$ なので、この積分は有限である。(U15) より
+\begin{equation}
+\Bigl(\int\omega\theta\,\dd\kappa\Bigr)^2\le\int\omega^2\,\dd\kappa\int\theta^2\,\dd\kappa\label{eq:05-cs}
+\end{equation}
+で、等号は、$\kappa$ に関してほとんど至る所 $\omega$ が $\theta$ の定数倍であるときに成り立つ。
+
+省いた段階は三つある。(i) 一定の対立仮説について示した \cref{eq:05-drift} を、$n$ とともに動く対立仮説に使ったこと。(ii) 連続な分布で、中心を引いた $U_w/\sqrt n$ が正規分布に近づくこと。(K4) はここで使う。(iii) 分布が $n$ とともに変わっても、$V_w/n$ が同じ極限をもつこと。SV2 で補う。計数過程によってこの主題を扱う教科書に \cite{flemingharrington1991} がある。
+\end{proof}
+
+\noindent\textbf{依存}：\cref{prop:05-drift}、\cref{thm:05-asym}、(U15)。\textbf{使われる場所}：\cref{enshu:05-B4}、SV1 の試験設計の章、SV2。
+
+比例ハザードで、リスク集合の群の割合が $\pi_1,\pi_0$ のまま保たれるなら、平均は $\beta\sqrt{D\pi_1\pi_0}$ と近似できる（$\beta$ は対数ハザード比、$D$ はイベント数）。$\int\dd\kappa\approx\pi_1\pi_0\int(a_1+a_0)\lambda_0\,\dd t\approx\pi_1\pi_0D/n$ となるからである。これがシェーンフェルドの式で、検出力は人数ではなくイベント数で決まることを示している。導出と使い方は SV1 の試験設計の章に回す。
+
+最適なのは「$\theta$ の形が分かっていて、差が小さい」ときの話である。ログランク検定が、どんな差にも最も強いわけではない。
+
+\section{検出力の実験：比例ハザード性の破れ}\label{sec:05-sim}
+
+差の形を変えて、五つの検定の検出力を比べる。各群150人、群0のハザードは $\log2$（中央値1年）、打ち切り時刻は $T$ と独立で、$(1,4)$ 年の一様分布とする。群1のハザードは、群0に次のハザード比を掛ける。
+\begin{description}[leftmargin=4.6em,style=sameline]
+\item[比例] $0.7$
+\item[遅発] 1年まで $1$、その後 $0.5$（効果が遅れて現れる）
+\item[早期] $0.5$ 年まで $0.4$、その後 $1$（効果が早く消える）
+\item[交差] $0.75$ 年まで $0.5$、その後 $1.57$（ログランクの行き先 $\mu(1)$ が $0$ になるように数値計算で決めた）
+\end{description}
+検定は、ログランク、$G^{1,0}$、$G^{0,1}$、この三つの $|U_w|/\sqrt{V_w}$ の最大値を使うもの（MaxCombo。\cref{sec:05-ext}）、境界内平均生存時間（restricted mean survival time, RMST）の3年までの差である。RMST は3年までの生存曲線の下の面積で、分散はグリーンウッド型の式で推定した（SV1 の RMST の章）。どれも両側5\%の検定とする。各条件 $20000$ 回くり返し、モンテカルロ標準誤差（MCSE）は $0.36$ ポイント以下である。
+
+合否の基準は、結果を見る前に二つ決めた。(i) ハザード比 $1$ のとき、棄却割合が、五つの検定とも $5\pm0.9$\% に入る。打ち切りの分布が両群で同じ場合（帰無a）と、群1だけ $(0,3)$ 年の一様分布とする場合（帰無b）の両方で確かめる。幅の $0.9$ ポイントは、$5000$ 回の反復での $3\,$MCSE として計画の段階で決めた値である。(ii) 比例の条件で、ログランク検定の検出力が、シェーンフェルドの式による値と2ポイント以内で合う。結果は両方を満たした。(i) の $5\%$ からのずれは最大 $0.42$ ポイントで、$20000$ 回での $3\,$MCSE である $0.46$ ポイントにも収まった。(ii) は、実験 $75.2\%$、式 $75.3\%$ である。コードは \texttt{verify/sim\_ch05.py} にある。
+
+\begin{table}[htbp]
+\centering\small
+\caption{棄却割合（\%）。帰無a、帰無b では有意水準、ほかは検出力にあたる}\label{tab:05-sim}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+条件 & 平均イベント数 & ログランク & $G^{1,0}$ & $G^{0,1}$ & MaxCombo & RMST\\
+\midrule
+帰無a & $237$ & $5.1$ & $5.0$ & $5.3$ & $5.3$ & $5.2$\\
+帰無b（打ち切りが群で違う） & $205$ & $5.2$ & $5.1$ & $5.2$ & $5.2$ & $5.4$\\
+\midrule
+比例 & $220$ & $75.2$ & $69.4$ & $62.2$ & $72.2$ & $74.3$\\
+遅発 & $222$ & $36.4$ & $14.0$ & $67.2$ & $58.5$ & $30.0$\\
+早期 & $229$ & $45.1$ & $70.7$ & $7.8$ & $61.7$ & $54.2$\\
+交差 & $242$ & $5.2$ & $28.2$ & $44.0$ & $52.4$ & $7.3$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.97\linewidth]{第1版/figs/ch05_power.pdf}
+\caption{上：真の生存関数（青の実線が群1、赤の破線が群0。横軸は年）。左から比例、遅発、早期、交差。下：検出力（棒の上の数字は\%）。LR はログランク、Max は MaxCombo、点線は有意水準 $5\%$。}\label{fig:05-sim}
+\end{figure}
+
+\cref{thm:05-cox} と \cref{prop:05-opt} から予想したとおり、比例ではログランクが最も高く、遅発では $G^{0,1}$、早期では $G^{1,0}$ が高い。形の見込みが外れたときの損は大きい。早期の差に $G^{0,1}$ を使うと、検出力は $7.8\%$ しかない。交差では、イベントが240件あっても、ログランクの棄却割合は $5.2\%$ で、差がないときと区別できない。このとき、$U_w/\sqrt{V_w}$ の平均は $G^{1,0}$ で $-1.38$、$G^{0,1}$ で $+1.81$ と逆を向いていて、\cref{cex:05-cross} のとおりである。MaxCombo の検出力は、どの条件でも、五つの中で最も高いものとの差が10ポイント以内だった。ただし、棄却したときに「どちらの群が、いつ優れているのか」は別に調べる必要がある。
+
+帰無bの RMST は参考にとどめてほしい。群1の追跡は3年までに全員が終わるので、$92\%$ の標本で曲線を最後の値のまま3年まで延ばした。棄却割合は $5\%$ に近かったが、データのない範囲まで面積を求めるのは、本来は避けるべき使い方である。
+
+\begin{warnbox}[ログランク検定の読み方]
+\begin{itemize}
+\item 帰無仮説は「二つの生存関数が、すべての時点で等しい」である。有意でないことは、同等であることを意味しない。二つの群のハザードが交差していると、大きな差があっても、人数を増やしても有意になりにくいことがある（\cref{cex:05-cross}）。
+\item 重みは、データを見る前に、試験の計画で決める。$H_0$ が正しくても、いくつかの重みを試して最も小さい $p$ 値を報告すれば、誤って棄却する確率は5\%を超える。
+\item 後期を重く見る検定では、初期に多くの人が亡くなった群に、後で丈夫な人だけが残ることが、有利にはたらく。全時点で生存率が低い群を「優れている」と判定することさえある（\cref{enshu:05-C2}）。この問題への対処を提案した論文に \cite{magirrburman2019} がある。
+\end{itemize}
+\end{warnbox}
+
+\section{層別、多群、傾向検定、MaxCombo}\label{sec:05-ext}
+
+\paragraph{層別ログランク検定}
+施設や病期によって予後が違うときは、層ごとに $U^{(s)},V^{(s)}$ を計算し、$\bigl(\sum_sU^{(s)}\bigr)^2/\sum_sV^{(s)}$ を使う。比べる相手が同じ層の人に限られるので、層の間でハザードが違ってもよい。帰無仮説は「どの層でも、二つの群の生存関数が等しい」になる。層が独立なら、\cref{thm:05-moments} を層ごとに使って、分散も足せる。時点と層のそれぞれで $2\times2$ 表を作って足すので、マンテル・ヘンツェル法で時点も層とみなしたものと考えてよい。層によって差の向きが逆なら、打ち消し合う（\cref{enshu:05-A3}）。
+
+\paragraph{多群の比較}
+群が $K$ 個（$g=1,\dots,K$）あるとき、群ごとに差を作る。
+
+\begin{meidai}[$K$ 群の統計量の平均と分散]\label[meidai]{prop:05-K}\Shoumei\
+$n_j=1$ の項は $0$ として、次のようにおく。
+\[
+U_g=\sum_jw_j\Bigl(d_{gj}-\frac{n_{gj}d_j}{n_j}\Bigr),\qquad
+V_{gh}=\sum_jw_j^2\,\frac{d_j(n_j-d_j)}{n_j-1}\cdot\frac{n_{gj}}{n_j}\Bigl(\ind\{g=h\}-\frac{n_{hj}}{n_j}\Bigr)
+\]
+\cref{thm:05-moments} の仮定のもとで（(K2) は $K$ 群すべてで $T$ の分布が同じであること、(K4) の人数は全群の $(n_{gl},d_{gl})_{l<j}$ と $(n_{gj})$ と読む）、どの定数 $b_1,\dots,b_K$ に対しても
+\[
+\E\Bigl[\sum_gb_gU_g\Bigr]=0,\qquad\V\Bigl[\sum_gb_gU_g\Bigr]=\E\Bigl[\sum_{g,h}b_gb_hV_{gh}\Bigr].
+\]
+\end{meidai}
+\begin{proof}
+群 $g$ の個体に数 $b_g$ を割り当てる。時点 $t_j$ で \cref{thm:05-hyper} の (2) の $X$ は $\sum_gb_g(d_{gj}-n_{gj}d_j/n_j)$ となる。$t_j$ でのリスク集合を $R$ とすると、$\frac1{n_j}\sum_{i\in R}(b_i-\bar b)^2=\sum_gb_g^2\frac{n_{gj}}{n_j}-\bigl(\sum_gb_g\frac{n_{gj}}{n_j}\bigr)^2$ なので、条件付き分散の和は $\sum_{g,h}b_gb_hV_{gh}$ に等しい。\cref{thm:05-moments} の証明の $x_k$ を $X$ に替えれば（使うのは、条件付き平均が $0$ であることだけである）、主張が出る。
+\end{proof}
+
+\noindent\textbf{依存}：\cref{thm:05-hyper} の (2)、\cref{thm:05-moments}。\textbf{使われる場所}：この節の検定、\cref{enshu:05-B3}。
+
+$\sum_gU_g=0$ なので、群を一つ除いた $K-1$ 個を縦に並べたベクトル $\bm U$ と、それに対応する行列 $\bm V$ を使う。$\bm V$ が正則なら、$\bm U\transp\bm V^{-1}\bm U$ を自由度 $K-1$ の $\chisq$ 分布と比べる。どの群を除いても値は同じである。$\chisq$ 分布と比べてよいのは、どの $b_g$ についても \cref{thm:05-asym} と同じ計算ができ、$\bm U/\sqrt n$ が多変量正規分布に近づくからである（$\bm V/n$ の極限も正則とする。証明は SV2）。最初のイベントより前に全員の観察が終わった群があると、その群の行がすべて $0$ になり、$\bm V$ は正則でない。その場合は、その群を除いて比べる。
+
+\paragraph{傾向検定}
+群に投与量のような順序があり、差が一方向に増えると見込めるときは、点数 $b_g$（たとえば $0,1,2$）を決めて $\bigl(\sum_gb_gU_g\bigr)^2/\sum_{g,h}b_gb_hV_{gh}$ を自由度1の $\chisq$ 分布と比べる。見込みどおりなら、自由度 $K-1$ の検定より検出力が高い（\cref{enshu:05-B3}）。
+
+\paragraph{MaxCombo}
+差の形が事前に分からないとき、$G^{0,0},G^{1,0},G^{0,1}$（$G^{1,1}$ を加えることもある）の $|U_w|/\sqrt{V_w}$ の最大値を統計量にする検定がある。そのまま $1.96$ と比べると、有意水準が守られない。重み $w,w'$ の統計量の共分散を $\sum_jw_jw_j'v_j$ で推定し、相関のある正規分布の最大値の分布から $p$ 値を求める。相関を考えるので、ボンフェローニの補正ほど厳しくならない。このような検定の実装を扱った論文に \cite{karrison2016} がある。事前に重みを一つに決める代わりに、選ぶことの代償をはじめから計算に入れた方法である。
+
+\begin{linkbox}
+\cref{eq:05-orth} の「直前までの記録を与えると、次の差の平均は $0$」という性質をもつ和を、マルチンゲールという。SV2 では、連続な時間で同じ計算を行い、漸近正規性と最適な重みを証明する。コックスモデルの部分尤度は SV1 の第8章、必要イベント数は第10章、RMST は第11章で扱う予定である。
+\end{linkbox}
+
+\begin{summarybox}
+\begin{itemize}
+\item 直前までの記録と総イベント数を与えると、誰にイベントが起こったかは一様で、群1のイベント数は超幾何分布に従う。未知のハザードと打ち切りの分布は消える。
+\item $U_w=\sum_jw_jx_j$、$V_w=\sum_jw_j^2v_j$、$v_j=\frac{n_{1j}n_{0j}d_j(n_j-d_j)}{n_j^2(n_j-1)}$。$H_0$ のもとで $\E[U_w]=0$、$\V[U_w]=\E[V_w]$。分散を足せるのは、条件付き平均が $0$ だからで、表が独立だからではない。
+\item 同時刻のイベントがなければ、$U_w^2/V_w$ は、対数ハザード比を $\beta w$ としたモデルの $\beta=0$ のスコア検定と一致する。
+\item $U_w/n$ は、ハザードの差を重み付きで積分した値に近づく。交差していれば $0$ になりうる。
+\item 重みは差の形に比例させるのが最もよい。比例ハザードならログランク、遅発なら $G^{0,1}$、早期なら $G^{1,0}$。ただし、事前に決める。
+\end{itemize}
+\textbf{この章の訳語}：ログランク検定 log-rank test／超幾何分布 hypergeometric distribution／重み付きログランク検定 weighted log-rank test／スコア検定 score test／部分尤度 partial likelihood／局所対立仮説 local alternative／層別 stratification／傾向検定 test for trend。
+\end{summarybox}
+
+\section{演習}\label{sec:05-enshu}
+
+数値は、四則演算・平方根と付表（$\chi^2$ 分布、正規分布）で求める。使う道具は A だけに書いた。
+
+\begin{enshu}[\Nan{A} 使う道具：\cref{eq:05-xv}。目安10分]\label{enshu:05-A1}
+2群の生存時間（月、$+$ は打ち切り）が、群1は $4,\ 7,\ 7^+,\ 10,\ 12^+$、群0は $2,\ 4,\ 4,\ 7,\ 9^+$ である。(1) イベントの時点ごとに $n_{1j},n_{0j},d_{1j},d_{0j}$ を求めよ。(2) ログランク統計量 $U^2/V$ を求め、有意水準5\%で検定せよ。(3) 群0の側で $U$ と $V$ を計算すると、どうなるか。
+\end{enshu}
+
+\begin{enshu}[\Nan{A} 使う道具：\cref{thm:05-hyper}。目安10分]\label{enshu:05-A2}
+ある時点のリスク集合は群1が4人、群0が6人で、この時点に3人が死亡した。帰無仮説（ハザードは両群で同じ）のもとで、(1) 死亡者3人のうち群1の人数の条件付き分布を求め、平均と分散を分布から計算せよ。(2) 公式の値と一致することを確かめよ。(3) 死亡した3人が別々の時点に死亡し、その間に打ち切りがなかったとする。3回とも群0の人が死亡した場合、3時点の $v_j$ の和はいくらか。(1) の分散と一致しないのはなぜか。
+\end{enshu}
+
+\begin{enshu}[\Nan{A} 使う道具：\cref{sec:05-ext}。目安8分]\label{enshu:05-A3}
+二つの施設で同じ試験を行い、施設ごとにログランクの計算をしたところ、施設Aで $U=-4.2$、$V=5.0$、施設Bで $U=-2.4$、$V=4.4$ だった。(1) 施設ごとに検定せよ。(2) 施設を層とした層別ログランク検定を行え。(3) 二つの統計量の和を自由度2の $\chi^2$ 分布と比べる方法でも検定し、(2) との違いを説明せよ。(4) 施設Bの結果が $U=+2.4$ だったら、(2) の検定の結果はどうなるか。その結果から「治療に効果はない」と言えるか。
+\end{enshu}
+
+\begin{enshu}[\Nan{B} 目安25分]\label{enshu:05-B1}
+群1の個体 $i$ と群0の個体 $l$ の組ごとに、$T_i<T_l$ とデータから分かれば $h_{il}=1$、$T_i>T_l$ と分かれば $h_{il}=-1$、どちらとも分からないか等しければ $h_{il}=0$ とする。同じ時点では、イベントは打ち切りより先に起こったとみなす。
+\begin{enumerate}[label=(\arabic*),leftmargin=2.6em]
+\item $n_jx_j=n_{0j}d_{1j}-n_{1j}d_{0j}$ を示せ。
+\item 重み $w_j=n_j$ の統計量が $U_w=\sum_{i}\sum_{l}h_{il}$ となることを示せ。
+\item 打ち切りも同じ値もないとき、$U_w$ を、$T_i>T_l$ となる組の数 $M$ と両群の人数 $m_1,m_0$ で表せ。
+\item 群1が $6,\ 13^+,\ 16,\ 21^+$、群0が $3,\ 8^+,\ 12$ のとき、$U_w$ を (2) の方法と定義の両方で求めよ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}[\Nan{B} 目安25分]\label{enshu:05-B2}
+ある離散の時点で、リスク集合は群1が $n_1$ 人、群0が $n_0$ 人（$n=n_1+n_0\ge2$）である。各人は独立に、群 $g$ の人は確率 $\lambda_g\in(0,1)$ でイベントを起こし、$\dfrac{\lambda_1}{1-\lambda_1}=e^\beta\dfrac{\lambda_0}{1-\lambda_0}$ とする。
+\begin{enumerate}[label=(\arabic*),leftmargin=2.6em]
+\item 総イベント数 $d$ を与えたときの、群1のイベント数 $d_1$ の条件付き分布を求め、$\lambda_0$ を含まないことを示せ。
+\item この条件付き確率を $\beta$ の尤度とみなす。対数尤度を $\ell(\beta)$ とし、$\ell'(0)$ と $-\ell''(0)$ が、ログランク検定の $x=d_1-n_1d/n$ と $v=\frac{n_1n_0d(n-d)}{n^2(n-1)}$ に等しいことを示せ。
+\item $n_1\ge1$、$n_0\ge1$、$1\le d\le n-1$ とする。尤度を $\dfrac{e^{\beta d_1}}{(n_1e^\beta+n_0)^d}$ で近似すると、$\beta=0$ のスコア検定の統計量は、(2) のものの何倍になるか。$n_1=n_0=10$、$d=5$ で値を求め、時間を粗く記録することの影響を述べよ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}[\Nan{B} 目安25分]\label{enshu:05-B3}
+用量 $0,1,2$ の3群を比べる試験で、群ごとの見込みとの差（観測イベント数 $-$ 期待イベント数）と、その分散共分散行列の推定値が
+\[
+(U_1,U_2,U_3)=(6,\,-1,\,-5),\qquad
+(V_{gh})=\begin{pmatrix}8&-5&-3\\-5&9&-4\\-3&-4&7\end{pmatrix}
+\]
+だった（順に用量 $0,1,2$）。
+\begin{enumerate}[label=(\arabic*),leftmargin=2.6em]
+\item $U_1+U_2+U_3=0$ であり、$V$ の各行の和が $0$ であることは、この例に限らず必ず成り立つ。理由を、一つの時点の表について示せ。その時点では、リスク集合 $n\ge2$ 人（群 $g$ は $n_g$ 人）のうち $d$ 人（群 $g$ は $d_g$ 人）にイベントが起こり、$U_g=d_g-\frac{n_gd}n$、$V_{gh}=\frac{d(n-d)}{n-1}\cdot\frac{n_g}n\bigl(\ind\{g=h\}-\frac{n_h}n\bigr)$ である。
+\item 3群の同等性を自由度2の $\chi^2$ 検定で調べよ。
+\item 点数 $0,1,2$ の傾向検定を行い、(2) と比べよ。
+\item 点数 $b_g$ を $\alpha b_g+\alpha'$（$\alpha\ne0$）に替えても、傾向検定の統計量が変わらないことを示せ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}[\Nan{B} 目安30分]\label{enshu:05-B4}
+両群の人数は同じで、打ち切りはなく、どちらの群の生存関数もほぼ $S(t)$（連続）とする。時点 $t$ の対数ハザード比が小さな値 $\theta(t)$ のとき、重み $\omega(t)$ のログランク型の検定統計量 $U_w/\sqrt{V_w}$ は、近似的に平均 $\sqrt{\tfrac n4e(\omega)}$（$\theta\ge0$、$\omega\ge0$ で、どちらも恒等的に $0$ ではないとき）、分散 $1$ の正規分布に従う。ただし $n$ は総人数で
+\[
+e(\omega)=\frac{\bigl\{\int_0^1\omega\,\theta\,\dd s\bigr\}^2}{\int_0^1\omega^2\,\dd s}
+\]
+とし、積分の変数 $s=S(t)$ で時点 $t$ を表す（$\omega,\theta$ も $s$ の関数とみる）。
+\begin{enumerate}[label=(\arabic*),leftmargin=2.6em]
+\item $e(\omega)$ が最大になる $\omega$ と最大値を求めよ。
+\item 効果が遅れて現れ、$s>\frac12$ で $\theta=0$、$s\le\frac12$ で $\theta=\theta_0>0$ とする。ログランク検定（$\omega=1$）と $G^{0,1}$（$\omega=1-s$）の $e(\omega)$ を求め、最大値に対する比を答えよ。
+\item ログランク検定で、(1) の最適な検定と同じ検出力を得るには、何倍の人数が要るか。
+\item 本当は比例ハザード（$\theta=\theta_0$）なのに、(2) の状況に最適な重みを使ったとする。最大値に対する $e(\omega)$ の比を求め、重みの選び方について述べよ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}[\Nan{C} 目安60分]\label{enshu:05-C1}
+二つの群の生存時間 $T_i$ は、すべて独立で、同じ連続な分布に従う（帰無仮説）。イベントの時点 $t_j$ ごとに、$n_{gj},d_{gj}$ を群 $g$ のリスク集合の大きさとイベント数、$n_j=n_{1j}+n_{0j}$、$d_j=d_{1j}+d_{0j}$ とし、$x_j=d_{1j}-n_{1j}d_j/n_j$、$v_j=n_{1j}n_{0j}d_j(n_j-d_j)/\{n_j^2(n_j-1)\}$（$n_j=1$ なら $0$）、$U=\sum_jx_j$、$V=\sum_jv_j$ とする。
+\begin{enumerate}[label=(\arabic*),leftmargin=2.6em]
+\item 両群2人ずつで、打ち切りがないとする。4人の死亡の順に群の番号を並べた6通りについて、$U$ と $V$ を求めよ。$\E[U]=0$ と $\V[U]=\E[V]$ を直接確かめよ。
+\item (1) で、$V$ が標本によって違う値をとるのはなぜか。また、死亡のたびに作る $2\times2$ 表は互いに独立ではない。$x_1$ と $x_2$ について、独立でないことと、共分散が $0$ であることを示せ。
+\item 両群1人ずつとし、群0は打ち切られず、群1の打ち切り時刻 $C$ は $T_1,T_0$ と独立で、生存関数 $G$ をもつ連続な分布に従うとする。打ち切りが群1だけにあっても、$\E[U]=0$、$\V[U]=\E[V]$ であることを示せ。$T_i\sim\Ex(\text{率}\ \lambda)$、$C\sim\Ex(\text{率}\ \eta)$ のとき、$\V[U]$ を求めよ。
+\item (3) で $T_i\sim\Ex(\text{率}\ \lambda)$ とし、$C$ が $C=T_1/2$ で決まるとする。群1の人が、死亡する前に必ず脱落するのである。$\E[U]$ を求め、(3) の証明のどこが成り立たなくなるかを述べよ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}[\Nan{C} 目安60分]\label{enshu:05-C2}
+新治療群（群1）と対照群（群0）に同じ人数を割り付け、打ち切りはないとする。死亡が起こりうる時点は $u_1<u_2<u_3$ で、離散時間ハザード（直前まで生存していた人が、その時点で死亡する確率）は、$u_1$ で群1が $0.4$、群0が $0.1$、$u_2$ で群1が $0.1$、群0が $0.3$ である。$u_1$ と $u_2$ のデータだけで検定する。重み付きログランク統計量 $U_w=\sum_jw_j(d_{1j}-n_{1j}d_j/n_j)$ について、総人数 $n\to\infty$ のとき、$U_w/n$ は
+\[
+\mu(\omega)=\sum_{k=1}^{2}\omega_k\,\frac{a_{1k}a_{0k}}{a_{1k}+a_{0k}}\,(\lambda_{1k}-\lambda_{0k})
+\]
+に確率収束し、$\mu(\omega)\ne0$ なら $|U_w|/\sqrt{V_w}$ は確率の意味で限りなく大きくなる。ここで、$a_{gk}$ は $u_k$ の直前に生存している群 $g$ の人の、総人数に対する割合の極限、$\lambda_{gk}$ は離散時間ハザード、$\omega_k$ は重みの極限である。このことは使ってよい。
+\begin{enumerate}[label=(\arabic*),leftmargin=2.6em]
+\item $u_1,u_2$ の直後の両群の生存確率を求め、どちらの時点でも、新治療群のほうが生存確率が低いことを確かめよ。
+\item $w_j=1$ のログランク検定と、$w_j=1-\hatS(t_j-)$ の検定（$\hatS$ は両群を合わせたカプラン・マイヤー推定量で、$\hatS(t_j-)$ は $t_j$ の直前の値）について、$\mu(\omega)$ を求めよ。それぞれの検定は、$n$ が大きいとき、どのような結論を出すか。
+\item (2) の二つめの検定の結論が、(1) と合わない理由を説明せよ。
+\item 解析者が、データを見てから、$w_j=\hatS(t_j-)$ の統計量 $Z_{10}$ と $w_j=1-\hatS(t_j-)$ の統計量 $Z_{01}$（どちらも $U_w/\sqrt{V_w}$）のうち、絶対値の大きいほうを選んで $1.96$ と比べるとする。帰無仮説が正しく、生存時間の分布が連続で、打ち切りがないとき、$(Z_{10},Z_{01})$ は、分散がどちらも $1$ で、相関係数が
+\[
+r=\frac{\int_0^1s(1-s)\,\dd s}{\sqrt{\int_0^1s^2\,\dd s\int_0^1(1-s)^2\,\dd s}}
+\]
+の2次元正規分布に近似的に従う。$r$ を求め、この手順で誤って棄却する確率が $5\%$ より大きく $10\%$ より小さいことを示せ。
+\item (3) と (4) を踏まえ、効果が遅れて現れると見込まれる試験で、検定をどう計画すべきかを述べよ。
+\end{enumerate}
+\end{enshu}

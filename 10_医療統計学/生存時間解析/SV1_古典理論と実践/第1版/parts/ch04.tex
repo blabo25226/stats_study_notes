@@ -1,0 +1,758 @@
+\chapter{ノンパラメトリック推定}\label{ch:04}
+
+10人の患者を治療の日から追跡し、再発までの月数を記録したところ、次のようになったとする（$+$ は、再発のないまま観察を終えた人）。
+\begin{equation}
+2,\quad3,\quad3,\quad4^+,\quad5,\quad5^+,\quad8,\quad10^+,\quad11,\quad14^+\label{eq:04-data}
+\end{equation}
+カプラン・マイヤー推定量で生存曲線を描くだけなら、掛け算を5回すればよい。しかし、描いた曲線を使おうとすると、すぐに問いが出てくる。なぜこの掛け算でよいのか。14か月より後の曲線は、どう描くのか。10人のデータで、5か月の生存確率はどのくらいの幅で分かるのか。再発までの時間の中央値はどうか。途中から登録された人がいたら、どうするのか。
+
+この章では、これらに一つずつ答える。どの答えも、イベントの起こった時点ごとに「直前まで観察していた人のうち、何人に起こったか」を数える、という同じ計算から出る。
+
+\begin{goalbox}
+\begin{itemize}
+\item カプラン・マイヤー推定量が、すべての分布の中で尤度を最大にすることを証明し、最後の観測が打ち切りのときに何が決まらないかを言える。
+\item グリーンウッドの式を、どの量が漸近的に独立なのかをはっきりさせて、デルタ法で導ける。
+\item 3種の信頼区間を同じデータで計算し、どこで名目の被覆確率が守られなくなるかを説明できる。
+\item 中央値の信頼区間を、生存確率の信頼区間から作れる。各時点の信頼区間と同時信頼帯を使い分けられる。
+\item 左切断のあるデータでリスク集合を正しく作り、何の推定になっているかを言える。
+\item 打ち切り確率の逆数による重み付けで、カプラン・マイヤー推定量を書き直せる。
+\end{itemize}
+\end{goalbox}
+
+\paragraph{前提}
+SV1 \cref{ch:02}（累積ハザードと積積分）と SV1 \cref{ch:03}（独立打ち切り、ランダム打ち切りの尤度、左切断）。カプラン・マイヤー推定量とネルソン・アーレン推定量の計算練習は、概念ノート『カプラン・マイヤー推定量』『ネルソン・アーレン推定量』と『医療統計学参考書』第9章を正本とする。
+
+\paragraph{記号}
+\cref{ch:02,ch:03} の $T,C,F,S,G,\Lambda,\tilde T,\delta,y,F_1,\Lambda^{\#},S^{\#},L$ をそのまま使う。$z$ は標準正規分布の上側 $2.5\%$ 点 $1.96$ である。
+
+\begin{center}\small
+\begin{tabular}{@{}L{0.33\linewidth}L{0.60\linewidth}@{}}
+\toprule
+記号 & 意味\\
+\midrule
+$Y(s)=\#\{i:\tilde T_i\ge s\}$ & 時点 $s$ の直前まで観察されている人の数。その人たちの集合をリスク集合（risk set）という\\
+$d(s),\ c(s)$ & 時点 $s$ ちょうどのイベントの数と、打ち切りの数\\
+$t_1<\dots<t_k$、$n_j=Y(t_j)$、$d_j=d(t_j)$ & イベントが起こった相異なる時点と、そこでのリスク集合の大きさ、イベント数\\
+$t_{\max}=\max_i\tilde T_i$ & 最後の観測の時点（イベントでも打ち切りでもよい）\\
+$\hat\Lambda(t),\ \hatS(t)$ & ネルソン・アーレン推定量、カプラン・マイヤー推定量\\
+$\hat\sigma^2(t)$ & グリーンウッドの和。$\log\hatS(t)$ の分散の推定値（\cref{eq:04-gw}）\\
+$v(t)$ & $n\hat\sigma^2(t)$ の極限（\cref{thm:04-gw,thm:04-normal}）\\
+$\mathcal F$、$\mathcal L(F)$ & 分布の集合と、分布 $F$ の尤度（\cref{def:04-npmle}）\\
+$\hat G(t)$ & 打ち切り時刻の生存関数の推定量（\cref{sec:04-ipcw}）\\
+$y^*,\ F_1^*$ & 左切断のある標本での $y,\ F_1$（\cref{sec:04-lt}）\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\paragraph{証明なしに使う定理}
+\cref{ch:02,ch:03} の (U1)〜(U10) のほかに、次を使う。
+\begin{description}[leftmargin=3.6em,style=sameline]
+\item[(U11)] グリベンコ・カンテリの定理：独立で同じ分布に従う標本の経験分布関数は、確率1で、もとの分布関数に一様収束する。
+\item[(U12)] 多変量の中心極限定理。
+\item[(U13)] スラツキーの定理と、多変量のデルタ法。
+\end{description}
+
+\section{二つの推定量と同時刻の約束}\label{sec:04-def}
+
+\cref{ch:03} で、データから分かる量は $F_1(t)=\Prob(\tilde T\le t,\delta=1)$ と $y(t)=\Prob(\tilde T\ge t)$ で、そこから観測ハザード $\Lambda^{\#}(t)=\int_{(0,t]}\dd F_1/y$ が作れることを見た。二つの確率を標本での割合に置き換えると、推定量になる。
+
+\begin{teigi}[二つの推定量]\label[teigi]{def:04-km}
+$0\le t\le t_{\max}$ に対し
+\[
+\hat\Lambda(t)=\sum_{j:\,t_j\le t}\frac{d_j}{n_j},\qquad
+\hatS(t)=\prod_{(0,t]}\bigl(1-\dd\hat\Lambda(s)\bigr)=\prod_{j:\,t_j\le t}\Bigl(1-\frac{d_j}{n_j}\Bigr)
+\]
+をネルソン・アーレン推定量（Nelson--Aalen estimator）、カプラン・マイヤー推定量（Kaplan--Meier estimator）という。同じ時点にイベントと打ち切りがあるときは、イベントが先に起こったとみなす。
+\end{teigi}
+
+$n_j=Y(t_j)$ は $\tilde T_i\ge t_j$ の人数なので、$t_j$ ちょうどで打ち切られた人も含む。\cref{eq:04-data} の5か月では、$5^+$ の人も分母に入り、$n_j=6$ である。この約束は \cref{ch:03} の $\delta=\ind\{T\le C\}$ と同じものである。紛らわしいのは $\exp\{-\hat\Lambda(t)\}$ で、これはカプラン・マイヤー推定量とは別の推定量であり、いつも $\hatS(t)$ 以上になる（\cref{cor:02-compare}）。
+
+\cref{eq:04-data} の計算を \cref{tab:04-main} に示す。$\hat\sigma^2$ の列は \cref{sec:04-gw} で使う。
+
+\begin{table}[htbp]
+\centering\small
+\caption{10人のデータ \cref{eq:04-data} の計算}\label{tab:04-main}
+\begin{tabular}{@{}ccccccc@{}}
+\toprule
+$t_j$（月） & $n_j$ & $d_j$ & $\hatS(t_j)$ & $\hat\Lambda(t_j)$ & $e^{-\hat\Lambda(t_j)}$ & $\hat\sigma^2(t_j)$\\
+\midrule
+$2$ & $10$ & $1$ & $9/10=0.900$ & $0.100$ & $0.905$ & $0.0111$\\
+$3$ & $9$ & $2$ & $7/10=0.700$ & $0.322$ & $0.725$ & $0.0429$\\
+$5$ & $6$ & $1$ & $7/12=0.583$ & $0.489$ & $0.613$ & $0.0762$\\
+$8$ & $4$ & $1$ & $7/16=0.438$ & $0.739$ & $0.478$ & $0.1595$\\
+$11$ & $2$ & $1$ & $7/32=0.219$ & $1.239$ & $0.290$ & $0.6595$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=8.4mm,y=3.2mm,font=\footnotesize]
+\foreach \i/\t/\e in {1/2/1,2/3/1,3/3/1,4/4/0,5/5/1,6/5/0,7/8/1,8/10/0,9/11/1,10/14/0}{
+  \draw[bkblue,thick] (0,-\i)--(\t,-\i);
+  \ifnum\e=1 \fill[bkred] (\t,-\i) circle(2pt);\else \draw[bkblue,thick,fill=white] (\t,-\i) circle(2pt);\fi}
+\draw[->] (0,-11.2)--(15,-11.2) node[right]{月};
+\foreach \x in {0,2,3,5,8,11,14}{\draw (\x,-11.0)--(\x,-11.4) node[below]{\x};}
+\foreach \x/\n in {2/10,3/9,5/6,8/4,11/2}{\draw[gray,densely dotted] (\x,-0.2)--(\x,-11);\node[above] at (\x,-0.4){\n};}
+\node[above,anchor=east] at (0.9,0.6){$n_j=$};
+\begin{scope}[yshift=-88mm,y=36mm]
+\draw[->] (0,0)--(15,0) node[right]{月}; \draw[->] (0,0)--(0,1.12) node[left]{$\hatS(t)$};
+\foreach \y in {0.5,1}{\draw (0.08,\y)--(-0.08,\y) node[left]{\y};}
+\foreach \x in {2,3,5,8,11,14}{\draw (\x,0.012)--(\x,-0.012) node[below]{\x};}
+\draw[bkblue,very thick] (0,1)--(2,1) (2,0.9)--(3,0.9) (3,0.7)--(5,0.7) (5,0.5833)--(8,0.5833) (8,0.4375)--(11,0.4375) (11,0.21875)--(14,0.21875);
+\draw[bkblue,densely dotted] (2,1)--(2,0.9) (3,0.9)--(3,0.7) (5,0.7)--(5,0.5833) (8,0.5833)--(8,0.4375) (11,0.4375)--(11,0.21875);
+\foreach \x/\y in {4/0.7,5/0.5833,10/0.4375,14/0.21875}{\draw[thick] (\x,\y-0.025)--(\x,\y+0.025);}
+\fill[bkorange!25] (14,0) rectangle (15,0.21875);
+\node[anchor=west,align=left] at (11.2,0.42){ここから先は\\データで決まらない};
+\draw[thin] (13.6,0.30)--(14.5,0.16);
+\end{scope}
+\end{tikzpicture}
+\caption{上：\cref{eq:04-data} の10人の追跡（赤い点はイベント、白い点は打ち切り）。点線の上の数字がリスク集合の大きさ。下：カプラン・マイヤー推定量。短い縦線は打ち切りの時点を表す。}\label{fig:04-km}
+\end{figure}
+
+打ち切りがなければ、$n_{j+1}=n_j-d_j$ なので、積は約分されて $\hatS(t)=\#\{i:T_i>t\}/n$ となる。カプラン・マイヤー推定量は、経験分布関数を打ち切りのある場合に広げたものである。では、この広げ方が自然だといえる根拠は何か。次の節で、経験分布関数がもつ「最も尤もらしい分布」という性質が、そのまま引き継がれることを示す。
+
+\section{カプラン・マイヤー推定量は尤度を最大にする}\label{sec:04-npmle}
+
+\subsection{分布そのものを母数とする尤度}
+
+$T$ の分布について何も仮定しないなら、未知母数は有限個の数ではなく、分布 $F$ そのものになる。このとき困るのは、すべての分布に共通の密度がないことである。連続な分布も離散の分布も候補に入れると、\cref{thm:03-random} の基準の測度 $\nu$ を一つに決められない。
+
+そこで、密度ではなく確率を使う。\cref{thm:03-random} の (1) を $\nu$ として $F$ 自身をとって読むと、$T_i$ と $C_i$ が独立なら、$\tilde T_i=t$、$\delta_i=1$ が観測される確率は $\Delta F(t)\,G_i(t-)$、$\delta_i=0$ で $\tilde T_i$ が $\dd c$ に入る確率は $S(c)\,\dd\Prob_{C_i}(c)$ である。$F$ が関わる因子だけを残す。
+
+\begin{teigi}[ノンパラメトリック最尤推定量]\label[teigi]{def:04-npmle}
+$(0,\infty]$ の上の分布 $F$（生存関数 $S$）に対し
+\begin{equation}
+\mathcal L(F)=\prod_{i=1}^{n}\{\Delta F(\tilde T_i)\}^{\delta_i}\,S(\tilde T_i)^{1-\delta_i}\label{eq:04-L}
+\end{equation}
+とおく。分布の集合 $\mathcal F$ の中で $\mathcal L(F)$ を最大にする $F$ を、$\mathcal F$ におけるノンパラメトリック最尤推定量（nonparametric maximum likelihood estimator, NPMLE）という。
+\end{teigi}
+
+二つの分布 $F,F'$ を比べるときは、両者のもとでのデータの分布の和を基準の測度にとればよい。$\mathcal L(F)$ と $\mathcal L(F')$ の少なくとも一方が正なら、観測された点での密度の比は $\mathcal L(F)/\mathcal L(F')$ になる（基準の測度と $G_i$ は約分される。$\mathcal L(F')=0$ なら比は $\infty$ と読む）。このとき、$\mathcal L$ の大小は、ふつうの尤度の大小と同じ意味をもつ。両方が $0$ なら、$\mathcal L$ からは大小が分からない。すべての分布を候補にすれば $\mathcal L$ の最大値は正なので（\cref{thm:04-npmle}）、これで足りる。
+
+打ち切りがなければ、$\mathcal L(F)=\prod_i\Delta F(T_i)$ を最大にするのは経験分布である。当てはまらない例は、$\mathcal F$ を連続な分布の全体にした場合で、すべての $F$ で $\Delta F=0$ となり、$\mathcal L$ では比べられない。密度を使っても最大にならないことは、\cref{cex:04-npmle} で見る。\emphx{どの範囲で最大化するかを決めなければ、「最尤」という言葉は意味をもたない。}
+
+\subsection{最大化}
+
+\begin{teiri}[カプラン・マイヤー推定量は NPMLE]\label[teiri]{thm:04-npmle}\Shoumei\
+次を仮定する。
+\begin{description}[leftmargin=3.2em,style=sameline]
+\item[(H1)] $(T_i,C_i)$（$i=1,\dots,n$）は独立で、各 $i$ で $T_i$ と $C_i$ は独立。$T_i$ はどれも同じ分布 $F$ に従う。
+\item[(H2)] $C_i$ の分布は $F$ と関係をもたない（非情報的打ち切り）。
+\item[(H3)] $\mathcal F$ は $(0,\infty]$ の上のすべての分布の集合である。
+\end{description}
+観測値 $\tilde T_1,\dots,\tilde T_n$ がすべて有限であるデータに対し、次が成り立つ。イベントが1件もなければ $k=0$ とし、空の積は $1$ と読む。
+\begin{enumerate}[label=(\arabic*),leftmargin=2.6em]
+\item $\mathcal L(F)$ は $\mathcal F$ の中で最大値
+$\prod_{j=1}^{k}\bigl(\frac{d_j}{n_j}\bigr)^{d_j}\bigl(1-\frac{d_j}{n_j}\bigr)^{n_j-d_j}$ をとる（$0^0=1$ とする）。$F$ が最大点であることは、$[0,t_{\max}]$ の上で $S=\hatS$ となることと同じである。
+\item 最後の時点 $t_{\max}$ での観測がすべてイベントなら $\hatS(t_{\max})=0$ で、NPMLE は一つに決まる。
+\item $t_{\max}$ に打ち切りがあれば $\hatS(t_{\max})>0$ で、残りの確率 $\hatS(t_{\max})$ を $(t_{\max},\infty]$ のどこに置いても NPMLE になる。$t>t_{\max}$ での $S(t)$ は決まらない。
+\end{enumerate}
+\end{teiri}
+
+証明の方針は、分布を累積ハザードで表すことである。確率 $\Delta F(t_j)$ で表すと「合計が $1$」という制約が付くが、時点ごとのハザード $h_j$ で表せば、$h_1,\dots,h_k$ は互いに無関係に $[0,1]$ を動ける。尤度は $h_j$ ごとの因子に分かれ、一つずつ最大にすればよい。
+
+\begin{proof}
+(H1), (H2) より、$F$ についての尤度は \cref{eq:04-L} である。最大値を探すので、$\mathcal L(F)>0$ となる $F$ だけを考える。このとき、$\delta_i=1$ なら $\Delta F(\tilde T_i)>0$、$\delta_i=0$ なら $S(\tilde T_i)>0$ だから、どの $i$ でも $S(\tilde T_i-)>0$ である。
+
+\textbf{第1段（ハザードで書く）。}
+$F$ の累積ハザードを $\Lambda$ とし、$h_j=\Delta\Lambda(t_j)\in[0,1]$ とおく。$t_1,\dots,t_k$ でのジャンプを除いた残りの積積分を
+\[
+r(t)=e^{-\Lambda^{c}(t)}\prod_{0<s\le t,\ s\notin\{t_1,\dots,t_k\}}\{1-\Delta\Lambda(s)\}\in[0,1]
+\]
+とおく。$r$ は非増加で、\cref{lem:02-product}(iii) より $r(t)\le\exp\{-\Lambda(t)+\sum_{t_j\le t}h_j\}$ だから、$r(t)=1$ となるのは、$(0,t]$ の中で $\Lambda$ が $t_1,\dots,t_k$ 以外で増えないときに限る。\cref{thm:02-corresp} の (1) より
+\begin{equation}
+S(\tilde T_i)=r(\tilde T_i)\prod_{t_l\le\tilde T_i}(1-h_l),\qquad
+\Delta F(t_j)=h_jS(t_j-)=h_j\,r(t_j)\prod_{l<j}(1-h_l).\label{eq:04-fact}
+\end{equation}
+二つめでは、$t_j$ でのジャンプが $r$ に含まれず、$r(t_j-)=r(t_j)$ となることを使った。
+
+\textbf{第2段（因子を集める）。}
+\cref{eq:04-fact} を \cref{eq:04-L} に代入する。$h_l$ の因子を出すのは $t_l$ でイベントを起こした $d_l$ 人である。$1-h_l$ の因子を出すのは、$t_l$ より後まで観察された人と、$t_l$ ちょうどで打ち切られた人で、合わせて $n_l-d_l$ 人いる。したがって
+\begin{equation}
+\mathcal L(F)=\Bigl\{\prod_{i=1}^{n}r(\tilde T_i)\Bigr\}\prod_{j=1}^{k}h_j^{d_j}(1-h_j)^{n_j-d_j}.\label{eq:04-Lh}
+\end{equation}
+
+\textbf{第3段（最大化）。}
+$\prod_ir(\tilde T_i)\le1$ で、$r$ は非増加だから、等号は $r(t_{\max})=1$ のときに限る。$d_j<n_j$ なら、$d_j\log h+(n_j-d_j)\log(1-h)$ は $0<h<1$ で狭義に凹で、微分 $d_j/h-(n_j-d_j)/(1-h)$ は $h=d_j/n_j$ でだけ $0$ になる。両端 $h=0,1$ では因子が $0$ なので、ただ一つの最大点は $d_j/n_j$ である。$d_j=n_j$ なら $h^{n_j}$ は $h=1=d_j/n_j$ でだけ最大になる。
+
+したがって、$\mathcal L(F)$ は (1) の値以下で、等号が成り立つのは、$\Lambda$ が $(0,t_{\max}]$ で $t_1,\dots,t_k$ だけで $d_j/n_j$ ずつ増えるとき、すなわち $[0,t_{\max}]$ の上で $\Lambda=\hat\Lambda$、$S=\hatS$ のときである。(H3) の $\mathcal F$ には、このような分布が実際に入っている。$t_j$ に確率 $\hatS(t_j-)d_j/n_j$ を、$\infty$ に残りの $\hatS(t_{\max})$ を置けばよい。これで (1) が示された。
+
+\textbf{第4段（最後の観測）。}
+$j<k$ なら、$t_j$ より後にも観測があるので $d_j<n_j$ である。$t_{\max}$ の観測がすべてイベントなら、$t_k=t_{\max}$、$d_k=n_k$ で $\hatS(t_{\max})=0$、確率は残らないので (2) となる。$t_{\max}$ に打ち切りがあれば、$k\ge1$ のときは、その人が $n_k-d_k$ に数えられるので $d_k<n_k$ となり、$\hatS(t_{\max})>0$ である。$k=0$ なら $\hatS(t_{\max})=1$ である。(1) の条件は $[0,t_{\max}]$ の上のことだけなので、(3) が出る。
+\end{proof}
+
+\noindent\textbf{依存}：\cref{thm:02-corresp}、\cref{lem:02-product}(iii)、\cref{thm:03-random} の (1)。\textbf{使われる場所}：\cref{enshu:04-B3,enshu:04-C2}、SV1 の区間打ち切りの章（NPMLE が閉じた形にならない場合）。
+
+\begin{rei}[最小の例と、平均の行方]\label[rei]{ex:04-npmle}
+\cref{eq:04-data} では、NPMLE は時点 $2,3,5,8,11$ に確率 $\frac1{10},\frac2{10},\frac7{60},\frac7{48},\frac7{32}$ を置く。残りの $\frac7{32}$ は14か月より後のどこかに置く。14か月までの曲線の下の面積は
+\[
+2\times1+1\times0.9+2\times0.7+3\times\tfrac7{12}+3\times\tfrac7{16}+3\times\tfrac7{32}=8.02
+\]
+（か月）である。残りの確率を14か月のすぐ後に置けば平均は約 $8.0$ か月、100か月に置けば $8.02+86\times\frac7{32}=26.8$ か月、$\infty$ に置けば無限大である。どれも尤度は同じなので、データは平均について何も選ばない。
+\end{rei}
+
+\begin{hanrei}[仮定を外す]\label[hanrei]{cex:04-npmle}
+\textbf{(H3) を外し、$\mathcal F$ を密度をもつ分布の全体にする。} 尤度は $\prod_if(\tilde T_i)^{\delta_i}S(\tilde T_i)^{1-\delta_i}$ になる。$(0,\infty)$ で正の密度 $g$ を一つ固定し、$f_\varepsilon$ を、区間 $(t_1-\varepsilon,t_1+\varepsilon)$ の上の一様分布の密度と $g$ の、半分ずつの混合とする。$t_1$ でイベントを起こした人の寄与は $\frac1{4\varepsilon}$ 以上、ほかの人の寄与は $\varepsilon$ によらない正の数以上だから、$\varepsilon\downarrow0$ で尤度は $\infty$ に発散する。\emphx{連続な分布の範囲には、最尤推定量がない。}
+
+\textbf{(H2) を外す。} $C$ が $T$ と独立で、$T$ と\emph{同じ}分布 $F$ に従うと分かっているとする。1人だけのデータ $\tilde T=t$、$\delta=0$ が得られる確率は $\Delta F(t)S(t)$ である。$p=\Delta F(t)$ とおくと $S(t)\le1-p$ なので、確率は $p(1-p)$ 以下で、$p=\frac12$、$S(t)=\frac12$ で最大になる。一方、カプラン・マイヤー推定量は $\hatS(t)=1$ である。打ち切られた時点そのものが $F$ の情報をもつのに、\cref{eq:04-L} はそれを捨てている。
+\end{hanrei}
+
+(H1) の「同じ分布」がなければ、推定したい $F$ が一つに決まらない。カプラン・マイヤー推定量が尤度を最大にすることは、最初の論文 \cite{kaplanmeier1958} 以来の主題である。
+
+\begin{warnbox}[最後の観測の後と、平均生存時間]
+最後の観測が打ち切りのとき、ソフトウェアは $t_{\max}$ で曲線を止める、$\hatS(t_{\max})$ のまま延ばす、$0$ に落とす、のどれかを行う。どれも約束であって推定ではない。したがって、曲線の下の面積の全体を「平均生存時間の推定値」と読んではいけない。あらかじめ決めた時点 $\tau\le t_{\max}$ までの面積は定まり、境界内平均生存時間（restricted mean survival time, RMST）の推定量になる（SV1 の RMST の章）。また、カプラン・マイヤー推定量は一般に不偏ではない（\cref{enshu:04-B4}）。
+\end{warnbox}
+
+\section{大標本での性質}\label{sec:04-asym}
+
+尤度を最大にするからといって、真の生存関数に近いとは限らない。有限個の母数についての最尤法の一般論は、分布そのものを母数とする場合には使えない。ここで改めて示す。
+
+\begin{teiri}[一致性]\label[teiri]{thm:04-consist}\Shoumei\
+(H1) $(\tilde T_i,\delta_i)$ は独立で同じ分布に従う。(H2) $F_1$ は連続（どの一点でも、イベントの起こる確率は $0$）。(H3) $y(t)>0$。このとき、$n\to\infty$ で
+\[
+\hat\Lambda(t)\to\Lambda^{\#}(t),\qquad\hatS(t)\to S^{\#}(t)\qquad\text{（どちらも概収束）}.
+\]
+さらに (H4) 独立打ち切り（\cref{def:03-indep}）なら、極限は $\Lambda(t)$ と $S(t)$ である。
+\end{teiri}
+\begin{proof}
+\textbf{ネルソン・アーレン推定量。} $y_n(s)=Y(s)/n$ とおく。(H1) と (U11) より $\epsilon_n=\sup_s|y_n(s)-y(s)|\to0$（概収束）である（$1-y_n(s)$ は経験分布関数の左極限だから、差の上限は経験分布関数のものを超えない）。(H3) より $\eta=y(t)>0$ で、$s\le t$ なら $y(s)\ge\eta$ である。$\epsilon_n\le\eta/2$ となれば、$s\le t$ で $y_n(s)\ge\eta/2$、$|1/y_n(s)-1/y(s)|\le2\epsilon_n/\eta^2$ が成り立つ。したがって
+\[
+\hat\Lambda(t)=\frac1n\sum_{i=1}^{n}\frac{\delta_i\ind\{\tilde T_i\le t\}}{y_n(\tilde T_i)}
+\quad\text{と}\quad
+\frac1n\sum_{i=1}^{n}\frac{\delta_i\ind\{\tilde T_i\le t\}}{y(\tilde T_i)}
+\]
+の差は $2\epsilon_n/\eta^2$ 以下で、$0$ に近づく。後者は $[0,1/\eta]$ に値をとる独立同分布の変数の平均なので、(U10) より $\int_{(0,t]}\dd F_1(s)/y(s)=\Lambda^{\#}(t)$ に概収束する。
+
+\textbf{カプラン・マイヤー推定量。} (H2) と (U4) より、2人が同時にイベントを起こす確率は $\int\Delta F_1(s)\,\dd F_1(s)=0$ なので、確率1で $d_j=1$ である。$0\le x<1$ で
+\begin{equation}
+0\le-\log(1-x)-x=\sum_{m=2}^{\infty}\frac{x^m}m\le\frac12\sum_{m=2}^{\infty}x^m=\frac{x^2}{2(1-x)}\label{eq:04-logbound}
+\end{equation}
+だから、$x=1/n_j$ として足すと、$t_j\le t$ で $n_j\ge Y(t)\ge n\eta/2$ であることと、イベントが $n$ 件以下であることから
+\[
+0\le-\log\hatS(t)-\hat\Lambda(t)\le\sum_{t_j\le t}\frac1{2n_j(n_j-1)}\le\frac{n}{2\cdot\frac{n\eta}2(\frac{n\eta}2-1)}\longrightarrow0 .
+\]
+よって $\hatS(t)\to e^{-\Lambda^{\#}(t)}$ である。(H2) より $\Lambda^{\#}$ は連続だから、これは $S^{\#}(t)$ に等しい。
+
+\textbf{(H4) を仮定した場合。} $s\le t$ で $y(s)\ge y(t)>0$ だから、\cref{def:03-indep} より $[0,t]$ の上で $\Lambda^{\#}=\Lambda$ である。$S(t-)\ge y(t)>0$ なので、\cref{thm:02-corresp} の (1) より $S(t)$ は $\Lambda$ の積積分で、$S^{\#}(t)=S(t)$ となる。
+\end{proof}
+
+\noindent\textbf{依存}：(U4)、(U10)、(U11)、\cref{def:03-crude,def:03-indep}、\cref{thm:02-corresp}。\textbf{使われる場所}：\cref{sec:04-ci,sec:04-lt}、\cref{enshu:04-C3}。
+
+(H2) は証明を短くするためのもので、分布が離散の場合は \cref{thm:04-gw} で扱う（その証明の中の $\hat\lambda_j\to\lambda_j$ から、一致性も出る）。連続部分とジャンプの両方をもつ分布では、SV2 のデュアメル方程式を使う。最小の例は、$T$ と $C$ が独立な指数分布の場合である。
+
+(H4) を外した例は \cref{cex:03-dep} にある。何人集めても、$0.371$ であるはずの5年生存率の推定値が $0.439$ に近づく。(H3) を外した例は、全員の観察を $c$ で終える場合である。$t>c$ では $y(t)=0$ で、$c$ より後の曲線をどう約束しても、データの数とともに $S(t)$ に近づく保証はない。
+
+\begin{teiri}[漸近正規性]\label[teiri]{thm:04-normal}\Inyou\
+(H1) $(T_i,C_i)$ は独立で同じ分布に従い、$T_i$ と $C_i$ は独立。(H2) $T$ はハザード $\lambda$ をもち、$\int_0^t\lambda(s)\,\dd s<\infty$。(H3) $y(t)=S(t-)G(t-)>0$。このとき、$n\to\infty$ で
+\begin{equation}
+\sqrt n\{\hatS(t)-S(t)\}\to\Normal\bigl(0,\ S(t)^2v(t)\bigr)\ \text{（法則収束）},\qquad v(t)=\int_0^t\frac{\lambda(s)}{y(s)}\,\dd s .\label{eq:04-avar}
+\end{equation}
+\end{teiri}
+
+証明は、マルチンゲールの中心極限定理を使って SV2 で行う（先に読むなら、Obsidianのノート『計数過程・マルチンゲールによる生存時間解析の核心導出』の定理4.3）。この主題を扱った早い時期の論文に \cite{breslowcrowley1974} がある。打ち切りがなければ $y=S$ なので、$v(t)=\int_0^t\frac{f(s)}{S(s)^2}\,\dd s=\frac1{S(t)}-1$ となり、漸近分散は二項分布の $S(t)\{1-S(t)\}$ に戻る。打ち切りがあれば $y<S$ となる所で $v$ が大きくなるので、二項分布の分散を使うと、精度を高く見積もりすぎる。
+
+ところで、\cref{eq:04-avar} の分散は未知の $\lambda$ と $y$ を含む。これをデータからどう推定するか。
+
+\section{グリーンウッドの式}\label{sec:04-gw}
+
+『医療統計学参考書』では、$d_j$ を二項分布とみなし、時点ごとの分散を足してグリーンウッドの式を導いた。結果は正しいが、二つの疑問が残る。$n_j$ はそれまでの結果で決まる確率変数なのに、なぜ定数のように扱えるのか。各時点の推定値は独立でないのに、なぜ分散を足せるのか。時点が有限個の場合には、どちらにも初等的に答えられる。
+
+\begin{teiri}[グリーンウッドの式]\label[teiri]{thm:04-gw}\Shoumei\
+$(0,t]$ の中でイベントが起こりうる時点は $u_1<\dots<u_m$ だけで、$T$ の離散時間ハザードを $\lambda_j=\Delta\Lambda(u_j)$ とする。(H1) $(\tilde T_i,\delta_i)$ は独立で同じ分布に従う。(H2) 独立打ち切り（$\Lambda^{\#}=\Lambda$）。(H3) $j=1,\dots,m$ で $y(u_j)>0$、$\lambda_j<1$、少なくとも一つの $j$ で $\lambda_j>0$。このとき、$n\to\infty$ で次が成り立つ。
+\begin{enumerate}[label=(\arabic*),leftmargin=2.6em]
+\item $\hat\lambda_j=d(u_j)/Y(u_j)$ について、$\sqrt n(\hat\lambda_1-\lambda_1,\dots,\hat\lambda_m-\lambda_m)$ は、\emph{独立な}成分をもち、第 $j$ 成分の分散が $\lambda_j(1-\lambda_j)/y(u_j)$ である正規分布に法則収束する。
+\item $\displaystyle\sqrt n\{\hatS(t)-S(t)\}\to\Normal\bigl(0,S(t)^2v(t)\bigr)$（法則収束）、$\displaystyle v(t)=\sum_{j=1}^{m}\frac{\lambda_j}{(1-\lambda_j)\,y(u_j)}$。
+\item グリーンウッドの和
+\begin{equation}
+\hat\sigma^2(t)=\sum_{j:\,t_j\le t}\frac{d_j}{n_j(n_j-d_j)}\label{eq:04-gw}
+\end{equation}
+は $n\hat\sigma^2(t)\to v(t)$（概収束）を満たす。よって $\{\hatS(t)-S(t)\}/\{\hatS(t)\hat\sigma(t)\}$ は標準正規分布に法則収束する。
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+(1) 個体 $i$ と時点 $u_j$ について
+\[
+\xi_{ij}=\ind\{\tilde T_i=u_j,\delta_i=1\}-\lambda_j\ind\{\tilde T_i\ge u_j\}
+\]
+とおく。「実際にイベントが起こったか」から「観察中なら起こると見込まれた確率」を引いたものである。$\sum_i\xi_{ij}=d(u_j)-\lambda_jY(u_j)$ だから
+\begin{equation}
+\sqrt n(\hat\lambda_j-\lambda_j)=\frac{n}{Y(u_j)}\cdot\frac1{\sqrt n}\sum_{i=1}^{n}\xi_{ij}.\label{eq:04-lamhat}
+\end{equation}
+
+$\xi_{ij}$ の平均と共分散を求める。(H2) より $\Prob(\tilde T_i=u_j,\delta_i=1)=\Delta F_1(u_j)=\lambda_jy(u_j)$ なので、$\E[\xi_{ij}]=0$ である。分散は、$\ind\{\tilde T_i=u_j,\delta_i=1\}$ が $1$ なら $\ind\{\tilde T_i\ge u_j\}$ も $1$ であることから
+\[
+\E[\xi_{ij}^2]=\lambda_jy(u_j)-2\lambda_j\cdot\lambda_jy(u_j)+\lambda_j^2y(u_j)=\lambda_j(1-\lambda_j)y(u_j)
+\]
+となる。$j<k$ とする。$\xi_{ik}\ne0$ なら $\tilde T_i\ge u_k>u_j$ なので、時点 $u_j$ では観察中でイベントが起こらず、$\xi_{ij}=-\lambda_j$ である。したがって
+\begin{equation}
+\E[\xi_{ij}\xi_{ik}]=-\lambda_j\E[\xi_{ik}]=0 .\label{eq:04-orth}
+\end{equation}
+(H1) と (U12) より、$n^{-1/2}\sum_i(\xi_{i1},\dots,\xi_{im})$ は、共分散行列が対角で、成分が $\lambda_j(1-\lambda_j)y(u_j)$ の正規分布に法則収束する。(U10) と (H3) より $n/Y(u_j)\to1/y(u_j)$（概収束）だから、\cref{eq:04-lamhat} と (U13) のスラツキーの定理より (1) を得る。
+
+(2) $u_j$ でイベントがなければ $\hat\lambda_j=0$ なので、$\log\hatS(t)=\sum_{j=1}^{m}\log(1-\hat\lambda_j)$ と書ける。また、(H3) より $S(u_m-)\ge y(u_m)>0$、$\lambda_m<1$ なので $S(t)=S(u_m)>0$ で、\cref{thm:02-corresp} の (1) より $\log S(t)=\sum_{j=1}^{m}\log(1-\lambda_j)$ である。(H3) より $\lambda_j<1$ だから、この関数は $(\lambda_1,\dots,\lambda_m)$ の近くで連続微分可能で、偏微分は $-1/(1-\lambda_j)$ である。(U13) のデルタ法と (1) より、$\sqrt n\{\log\hatS(t)-\log S(t)\}$ の極限の分散は
+\[
+\sum_{j=1}^{m}\frac1{(1-\lambda_j)^2}\cdot\frac{\lambda_j(1-\lambda_j)}{y(u_j)}=v(t)
+\]
+である（共分散が $0$ なので、和だけになる）。もう一度、指数関数にデルタ法を使うと (2) となる。
+
+(3) $d_j/\{n_j(n_j-d_j)\}=\hat\lambda_j/\{(1-\hat\lambda_j)Y(u_j)\}$ で、(H2) と (U10) より $\hat\lambda_j\to\lambda_j$、$Y(u_j)/n\to y(u_j)$（概収束）だから、$n\hat\sigma^2(t)\to v(t)$ である。(H3) より $v(t)>0$ なので、(2) とスラツキーの定理から最後の主張が出る。
+\end{proof}
+
+\noindent\textbf{依存}：(U10)、(U12)、(U13)、\cref{def:03-indep}、\cref{thm:02-corresp}。\textbf{使われる場所}：\cref{sec:04-ci,sec:04-median}、SV1 の群間比較の章（\cref{eq:04-orth} と同じ計算）。
+
+最初の二つの疑問への答えは、\cref{eq:04-orth} にある。$\hat\lambda_1,\dots,\hat\lambda_m$ は独立ではない。しかし、「見込みとの差」$\xi_{ij}$ は時点が違えば無相関である。だから分散を足せる。$n_j$ が確率変数であることは、$n_j/n$ が定数に近づくので、極限には影響しない。この考えを連続な時間に広げたものが、SV2 のマルチンゲールである。
+
+連続な分布でも、\cref{eq:04-gw} は \cref{eq:04-avar} の $v(t)$ の推定になる。\cref{thm:04-consist} の証明と同じ記号で、確率1で $d_j=1$ だから $n\hat\sigma^2(t)=\frac1n\sum_i\frac{\delta_i\ind\{\tilde T_i\le t\}}{y_n(\tilde T_i)\{y_n(\tilde T_i)-1/n\}}$ と書け、同じ議論で $\int_{(0,t]}\frac{\dd F_1(s)}{y(s)^2}=\int_0^t\frac{\lambda(s)}{y(s)}\,\dd s$ に概収束するからである。したがって、次節の区間は、連続な分布でも \cref{thm:04-normal} のもとで使える。
+
+\begin{rei}[最小の例]\label[rei]{ex:04-gw}
+時点が $u_1$ 一つで打ち切りがなければ、$\hatS=1-d/n$ で、$\hatS^2\hat\sigma^2=\hatS^2\cdot\frac{d}{n(n-d)}=\frac{\hatS(1-\hatS)}n$ となり、二項分布の分散の推定量そのものである。\cref{eq:04-data} では、$t=5$ で
+\[
+\hat\sigma^2(5)=\frac1{10\cdot9}+\frac2{9\cdot7}+\frac1{6\cdot5}=0.0762,\qquad
+\hatS(5)\hat\sigma(5)=0.5833\times0.2760=0.161 .
+\]
+\end{rei}
+
+\begin{hanrei}[仮定を外す]\label[hanrei]{cex:04-gw}
+\textbf{(H1) を外す。} $n$ 人の記録を、誤って2回ずつ入力したとする。$n_j,d_j$ はどれも2倍になるので、$\hatS$ は変わらない。推定量の本当の分散も変わらない。ところが、\cref{eq:04-gw} は半分になり、標準誤差は約 $0.71$ 倍に縮む。同じ患者の両眼や、同じ施設の患者を独立とみなす場合にも、程度の差はあれ同じことが起こりうる。
+
+\textbf{(H3) の $\lambda_j<1$ を外す。} ある $u_j$ で全員にイベントが起これば、$\hatS=0$ で、$n_j-d_j=0$ となり、\cref{eq:04-gw} は計算できない。
+\end{hanrei}
+
+ネルソン・アーレン推定量の分散には、$d_j/\{n_j(n_j-d_j)\}$ の代わりに $d_j/n_j^2$ を足した推定量がよく使われる。$n_j-d_j\le n_j$ なので、こちらのほうが小さい。1時点のイベントの割合 $d_j/n_j$ が小さければ、差はわずかである。
+
+\section{3種の信頼区間}\label{sec:04-ci}
+
+\subsection{変換と区間}
+
+\cref{thm:04-gw} の (3) をそのまま使えば、区間 $\hatS\pm z\hatS\hat\sigma$ が得られる。ところが、\cref{eq:04-data} の2か月では $0.9\pm1.96\times0.0949$ で、上限が $1.086$ になり、確率の範囲を超える。正規分布は左右対称で $\R$ 全体に広がるのに、$\hatS$ は $1$ のすぐ下にあるからである。そこで、広がりに制限のない尺度に移して区間を作り、元に戻す。
+
+\begin{meidai}[変換した信頼区間]\label[meidai]{prop:04-ci}\Shoumei\
+(H1) $0<S(t)<1$ で、$\{\hatS(t)-S(t)\}/\{\hatS(t)\hat\sigma(t)\}$ は標準正規分布に法則収束し、$\hatS(t)$ は $S(t)$ に確率収束する。(H2) $g$ は $(0,1)$ で連続微分可能で、$g'\ne0$。このとき
+\begin{equation}
+\bigl\{s\in(0,1):|g(\hatS(t))-g(s)|\le z\,|g'(\hatS(t))|\,\hatS(t)\hat\sigma(t)\bigr\}\label{eq:04-ci}
+\end{equation}
+が $S(t)$ を含む確率は $0.95$ に近づく。
+\end{meidai}
+\begin{proof}
+平均値の定理より、$\hatS$ と $S$ の間の $\bar s$ をとって $g(\hatS)-g(S)=g'(\bar s)(\hatS-S)$ と書ける。よって
+\[
+\frac{g(\hatS)-g(S)}{|g'(\hatS)|\hatS\hat\sigma}=\frac{g'(\bar s)}{|g'(\hatS)|}\cdot\frac{\hatS-S}{\hatS\hat\sigma}.
+\]
+(H1), (H2) より、第1の因子は $\pm1$（$g'(S)$ の符号）に確率収束する。(U13) より左辺は標準正規分布に法則収束し、その絶対値が $z$ 以下である確率は $0.95$ に近づく。
+\end{proof}
+
+\noindent\textbf{依存}：(U13)。\textbf{使われる場所}：\cref{eq:04-three}、\cref{prop:04-median}。
+
+$g$ として次の三つをとる。
+\begin{itemize}
+\item $g(s)=s$（plain）。区間は $\hatS\pm z\hatS\hat\sigma$。
+\item $g(s)=\log s$（log）。$g'=1/s$ なので、$\log\hatS\pm z\hat\sigma$ を指数に戻す。
+\item $g(s)=\log(-\log s)$（log-log）。$g'(s)=\dfrac1{s\log s}$ なので、$\log(-\log\hatS)\pm z\hat\sigma/|\log\hatS|$ を戻す。
+\end{itemize}
+三つめを戻すと、$-\log s=(-\log\hatS)\exp\{\pm z\hat\sigma/|\log\hatS|\}$、すなわち $s=\hatS^{\exp\{\pm z\hat\sigma/|\log\hatS|\}}$ である。まとめると
+\begin{equation}
+\text{plain}:\ \hatS\pm z\hatS\hat\sigma,\qquad
+\text{log}:\ \hatS\,e^{\pm z\hat\sigma},\qquad
+\text{log-log}:\ \hatS^{\exp\{\pm z\hat\sigma/\log\hatS\}}.\label{eq:04-three}
+\end{equation}
+log-log では、$\log\hatS<0$ なので、指数の $+$ のほうで指数が $1$ より小さくなり、\emph{上限}になる。log の区間は下限が正だが、上限は $1$ を超えうる。log-log の区間はいつも $(0,1)$ に入る。三つとも、$0<\hatS(t)<1$ のときにしか使えない。最初のイベントより前では $\hat\sigma=0$ で、区間は1点につぶれる。これは「確実に $1$」という意味ではなく、近似が使えないという意味である。
+
+\begin{reidai}[同じデータの3種の区間]\label{reidai:04-ci}
+\cref{eq:04-data} で、5か月の生存確率の95\%信頼区間を3種の方法で求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:04-ci}
+\cref{ex:04-gw} より $\hatS=0.5833$、$\hat\sigma=\sqrt{0.0762}=0.2760$、$z\hat\sigma=0.5410$。
+
+\textbf{plain}：$0.5833\pm0.5833\times0.5410=0.5833\pm0.3156$ で、$(\mathbf{0.268},\ \mathbf{0.899})$。
+
+\textbf{log}：付表の $e^{0.54}=1.7160$ と $e^{0.55}=1.7333$ を補間して $e^{0.541}=1.7177$。$0.5833\div1.7177=0.340$、$0.5833\times1.7177=1.002$ より $(\mathbf{0.340},\ \mathbf{1.002})$。上限が $1$ を超えるので、$1$ と書き直す。
+
+\textbf{log-log}：付表の $\log_{10}5.83=0.7657$ と $\log_{10}5.84=0.7664$ を補間して $\log_{10}5.833=0.7659$ なので、$\log\hatS=2.3026\times(0.7659-1)=-0.5390$。$z\hat\sigma/|\log\hatS|=1.004$ で、付表の $e^{1.00}=2.7183$ と $e^{1.01}=2.7456$ を補間して $e^{1.004}=2.729$。区間の端の指数は、$-0.5390\times2.729=-1.471$ と $-0.5390/2.729=-0.1975$ である。付表の $e^{-1.47}=0.2299$ と $e^{-1.48}=0.2276$ を補間して下限は $e^{-1.471}=0.230$、$e^{-0.19}=0.8270$ と $e^{-0.20}=0.8187$ を補間して上限は $e^{-0.1975}=0.821$。よって $(\mathbf{0.230},\ \mathbf{0.821})$。
+\end{kaitou}
+
+すべてのイベント時点での結果を \cref{tab:04-ci} に示す。$\hatS$ が $1$ や $0$ に近い時点で plain がはみ出し、log は上限が $1$ を超えやすい。11か月では $n_j=2$ しかなく、どの方法でも、区間から分かることはほとんどない。
+
+\begin{table}[htbp]
+\centering\small
+\caption{同じデータの3種の95\%信頼区間（$[0,1]$ をはみ出した値もそのまま書いた）}\label{tab:04-ci}
+\begin{tabular}{@{}cccccc@{}}
+\toprule
+$t$ & $\hatS$ & $\hat\sigma$ & plain & log & log-log\\
+\midrule
+$2$ & $0.900$ & $0.105$ & $(0.714,\ 1.086)$ & $(0.732,\ 1.107)$ & $(0.473,\ 0.985)$\\
+$3$ & $0.700$ & $0.207$ & $(0.416,\ 0.984)$ & $(0.467,\ 1.050)$ & $(0.329,\ 0.892)$\\
+$5$ & $0.583$ & $0.276$ & $(0.268,\ 0.899)$ & $(0.340,\ 1.002)$ & $(0.230,\ 0.821)$\\
+$8$ & $0.438$ & $0.399$ & $(0.095,\ 0.780)$ & $(0.200,\ 0.957)$ & $(0.119,\ 0.726)$\\
+$11$ & $0.219$ & $0.812$ & $(-0.129,\ 0.567)$ & $(0.045,\ 1.075)$ & $(0.013,\ 0.587)$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{warnbox}[log-log の区間の書き間違い]
+$\hatS^{\exp(\pm z\hat\sigma)}$ は誤りである。$\log(-\log\hatS)$ の標準誤差は、$\hat\sigma$ ではなく $\hat\sigma/|\log\hatS|$ である。$\hatS=0.9$ では $1/|\log0.9|=9.5$ なので、誤った式は幅を大きく縮めてしまう。\cref{eq:04-data} の2か月では、正しい区間 $(0.473,0.985)$ に対し、誤った式は $(0.878,0.918)$ を与える。
+\end{warnbox}
+
+\subsection{被覆確率の実験}\label{sec:04-sim}
+
+三つの区間は、$n\to\infty$ ではどれも正しい。違いが出るのは、有限の $n$ である。真の生存確率を含んだ割合（被覆確率）を、模擬データで調べる。
+
+$T$ は率 $1$ の指数分布か、形状 $2$・尺度 $1$ のワイブル分布（$S(t)=e^{-t^2}$）、$C$ は $T$ と独立な指数分布とし、打ち切りの割合が $20\%$ か $50\%$ になるように率を決めた。$n=30,50,100$、時点は $S(t_0)=0.9,0.5,0.1$ となる $t_0$ である。条件ごとに $20000$ 回くり返し、被覆確率のモンテカルロ標準誤差（MCSE）は $0.95$ の近くで $0.0015$ である（計算できた標本が少ない条件では、もっと大きい）。$t_0$ の直前に観察中の人がいない標本と、$\hatS(t_0)$ が $0$ か $1$ の標本では、区間を計算できない。被覆確率は計算できた標本の中での割合とし、計算できた割合を別に示す。
+
+合否の基準は、結果を見る前に二つ決めた。(i) $n=1000$、$S(t_0)=0.5$ では、分布と打ち切りの4条件のすべてで、3種とも $0.94$〜$0.96$ に入る。(ii) 打ち切りのない $n=30$ の場合を別に実験し、二項分布から正確に計算した被覆確率と、偶然の範囲で一致する。結果は両方を満たした。(i) の12個の値は $0.949$〜$0.952$ だった。コードは \texttt{verify/sim\_ch04.py} にある。
+
+\begin{table}[htbp]
+\centering\small
+\caption{95\%信頼区間の被覆確率（指数分布。「可」は区間を計算できた標本の割合）}\label{tab:04-sim}
+\begin{tabular}{@{}cc cccc cccc@{}}
+\toprule
+& & \multicolumn{4}{c}{$n=30$} & \multicolumn{4}{c}{$n=100$}\\
+\cmidrule(lr){3-6}\cmidrule(lr){7-10}
+打ち切り & $S(t_0)$ & 可 & plain & log & log-log & 可 & plain & log & log-log\\
+\midrule
+$20\%$ & $0.9$ & $0.95$ & $0.889$ & $0.857$ & $0.972$ & $1.00$ & $0.929$ & $0.929$ & $0.957$\\
+       & $0.5$ & $1.00$ & $0.932$ & $0.940$ & $0.950$ & $1.00$ & $0.944$ & $0.945$ & $0.950$\\
+       & $0.1$ & $0.82$ & $0.988$ & $0.936$ & $0.974$ & $1.00$ & $0.922$ & $0.957$ & $0.956$\\
+\midrule
+$50\%$ & $0.9$ & $0.95$ & $0.942$ & $0.901$ & $0.961$ & $1.00$ & $0.919$ & $0.920$ & $0.959$\\
+       & $0.5$ & $1.00$ & $0.924$ & $0.937$ & $0.949$ & $1.00$ & $0.945$ & $0.948$ & $0.951$\\
+       & $0.1$ & $0.26$ & $0.881$ & $0.696$ & $0.830$ & $0.63$ & $0.948$ & $0.868$ & $0.919$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.96\linewidth]{第1版/figs/ch04_coverage.pdf}
+\caption{被覆確率と個体数（指数分布）。左から $S(t_0)=0.9,0.5,0.1$、上段は打ち切り $20\%$、下段は $50\%$。赤の丸が plain、橙の三角が log、青の四角が log-log。点線は名目の $0.95$。}\label{fig:04-sim}
+\end{figure}
+
+中央の時点では、log-log は $n=30$ でも名目に近く、plain は約2ポイント足りない。$S(t_0)=0.9$ では、plain と log は6ポイントから9ポイント下回ることがあり、log-log は逆に少し上回る。
+
+$S(t_0)=0.1$ では、「plain は名目を下回る」と予想していたが、打ち切り $20\%$、$n=30$ では $0.988$ となり、外れた。この値は計算できた標本だけの割合で、$\hatS(t_0)=0$ となるような、はずれの大きい標本が除かれている。計算できない標本をすべて失敗と数えると、$0.82\times0.988=0.81$ になる。打ち切り $50\%$、$n=30$ では、4分の3の標本で区間そのものが計算できず、計算できても、どの方法も名目を大きく下回る。リスク集合に数人しか残らない時点では、方法を選んでも解決しない。ワイブル分布の結果も、中央の時点では同じ傾向だった（$n=30$ で plain $0.920$〜$0.934$、log-log $0.949$〜$0.953$）。
+
+\section{中央値の信頼区間と同時信頼帯}\label{sec:04-median}
+
+\subsection{中央値}
+
+生存時間は右に歪み、平均は決まらないことがあるので、代表値には中央値が使われる。推定値は $\hat t_{0.5}=\inf\{t:\hatS(t)\le\frac12\}$ で、\cref{eq:04-data} では8か月である。標準誤差をデルタ法で求めると、中央値での密度 $f$ が分母に現れ、密度の推定が要る。各時点の信頼区間をそのまま使えば、これを避けられる。
+
+\cref{eq:04-ci} の区間を $I(t)$ と書き、$\frac12\in I(t)$ となる時点 $t$ を集める。$t$ は $t_{\max}$ までとし、$\hatS(t)$ が $0$ か $1$ の時点では区間を計算できないので、$\frac12\notin I(t)$ と約束する。集まりが $t_{\max}$ まで続くときは、上限はないと報告する。
+
+\begin{meidai}[中央値の信頼区間]\label[meidai]{prop:04-median}\Shoumei\
+$m>0$ とする。(H1) $S(m)=\frac12$。(H2) 時点 $m$ の区間 $I(m)$ が $S(m)$ を含む確率は $0.95$ に近づく。このとき、集合 $\hat R=\{t\le t_{\max}:\frac12\in I(t)\}$ が $m$ を含む確率は $0.95$ に近づく。
+\end{meidai}
+\begin{proof}
+$m>t_{\max}$ の標本や、$\hatS(m)$ が $0$ か $1$ の標本では $I(m)$ を計算できないので、$I(m)$ は何も含まないと数える。この約束のもとで、$m\in\hat R$ は $\frac12\in I(m)$ のことで、(H1) より $S(m)\in I(m)$ と同じである。(H2) よりその確率は $0.95$ に近づく。
+\end{proof}
+
+\noindent\textbf{依存}：\cref{prop:04-ci}。\textbf{使われる場所}：\cref{enshu:04-B2}。
+
+二つの約束は、この極限に影響しない。\cref{prop:04-ci} の (H1) のもとでは、$\hatS(m)$ が $S(m)=\frac12$ に確率収束するので、$\hatS(m)$ が $0$ か $1$ になる確率は $0$ に近づく。また、一人が $m$ まで観察される確率 $y(m)=\Prob(\tilde T\ge m)$ が正なら、全員の観察が $m$ より前に終わる確率 $\{1-y(m)\}^n$ も $0$ に近づく。「$S(t)=\frac12$」という仮説を時点ごとに検定し、棄却されない時点を集めたものだと読んでもよい。中央値の信頼区間を扱った論文に \cite{brookmeyercrowley1982} がある。$\hatS$ と $\hat\sigma$ は階段関数なので、$\hat R$ は $[t_j,t_{j+1})$ の形の区間をつないだものになる。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.80\linewidth,height=60mm,xlabel={$t$（月）},xmin=0,xmax=15,ymin=-0.18,ymax=1.18,axis lines=left,
+  ytick={0,0.5,1},xtick={0,2,3,5,8,11,14},tick label style={font=\small},label style={font=\small}]
+\addplot[gray,thin] coordinates{(0,0)(15,0)};
+\addplot[gray,thin] coordinates{(0,1)(15,1)};
+\addplot[black,thin,dashed] coordinates{(0,0.5)(15,0.5)};
+\addplot[const plot,name path=U,bkblue!60,thick] coordinates{(2,0.985)(3,0.892)(5,0.821)(8,0.726)(11,0.587)(14,0.587)};
+\addplot[const plot,name path=D,bkblue!60,thick] coordinates{(2,0.473)(3,0.329)(5,0.230)(8,0.119)(11,0.013)(14,0.013)};
+\addplot[bkblue!12] fill between[of=U and D];
+\addplot[const plot,bkred,thick,densely dashed] coordinates{(2,1.086)(3,0.984)(5,0.899)(8,0.780)(11,0.567)(14,0.567)};
+\addplot[const plot,bkred,thick,densely dashed] coordinates{(2,0.714)(3,0.416)(5,0.268)(8,0.095)(11,-0.129)(14,-0.129)};
+\addplot[const plot,bkblue,very thick] coordinates{(0,1)(2,0.9)(3,0.7)(5,0.5833)(8,0.4375)(11,0.21875)(14,0.21875)};
+\end{axis}
+\end{tikzpicture}
+\caption{\cref{eq:04-data} のカプラン・マイヤー推定量（太線）、log-log の区間（青い帯）、plain の区間（赤い破線）。水平な破線は $\frac12$ で、区間がこの線を含む時点の集まりが、中央値の信頼区間になる。}\label{fig:04-ci}
+\end{figure}
+
+\begin{rei}\label[rei]{ex:04-median}
+\cref{tab:04-ci} の log-log の列では、2か月の区間 $(0.473,0.985)$ から先、最後の11か月まで、すべての区間が $\frac12$ を含む。11か月の区間は $t_{\max}=14$ か月まで変わらない。したがって95\%信頼区間は「2か月以上」で、上限はない（\cref{fig:04-ci}）。plain の列なら「3か月以上」になる。上限が出ないのは、計算の失敗ではない。10人では、中央値が長くないと言えるだけの証拠がない、という結果である。
+\end{rei}
+
+\begin{hanrei}[(H1) を外す]\label[hanrei]{cex:04-median}
+\cref{ch:02} の再手術の例のように、$S$ が時点 $m$ で $0.6$ から $0.4$ にジャンプするとする。中央値は $m$ だが、$S(m)=0.4$ である。標本が大きくなると $I(m)$ は $0.4$ の近くに縮むので、$\frac12\in I(m)$ となる確率は $0$ に近づき、$\hat R$ は $m$ を含まない。このとき $\hat t_{0.5}$ 自身は、$\hatS(m-)\to0.6$、$\hatS(m)\to0.4$ より、確率が $1$ に近づく事象の上でちょうど $m$ になる。区間推定のほうだけが壊れる。
+\end{hanrei}
+
+\subsection{同時信頼帯}
+
+\cref{tab:04-ci} の区間は、時点を一つ決めたときのものである。「曲線の全体が、すべての時点で同時に帯に入る」確率は $0.95$ より小さい。曲線の形について述べたいときは、同時信頼帯（simultaneous confidence band）を使う。
+
+\begin{meidai}[ホール・ウェルナーの帯と等精度の帯]\label[meidai]{prop:04-band}\Houshin\
+\cref{thm:04-normal} の (H1)〜(H3) を $t=\tau$ で仮定し、$K(t)=\dfrac{v(t)}{1+v(t)}$、$\hat K(t)=\dfrac{n\hat\sigma^2(t)}{1+n\hat\sigma^2(t)}$ とおく。
+\begin{enumerate}[label=(\arabic*),leftmargin=2.6em]
+\item ホール・ウェルナー（Hall--Wellner）の帯。ブラウン橋を $B^0$ とし、$c_{\mathrm{HW}}$ を
+\[
+\Prob\Bigl(\sup_{0\le u\le K(\tau)}|B^0(u)|\le c_{\mathrm{HW}}\Bigr)=0.95
+\]
+となる値とする。このとき
+\[
+\hatS(t)\pm\frac{c_{\mathrm{HW}}}{\sqrt n}\{1+n\hat\sigma^2(t)\}\hatS(t)\qquad(0\le t\le\tau)
+\]
+が曲線 $S$ を同時に含む確率は、$0.95$ に近づく。
+\item 等精度（equal precision）の帯。$0<a<b<K(\tau)$ とし、$c_{\mathrm{EP}}$ を
+\[
+\Prob\Bigl(\sup_{a\le u\le b}\frac{|B^0(u)|}{\sqrt{u(1-u)}}\le c_{\mathrm{EP}}\Bigr)=0.95
+\]
+となる値とする。このとき、帯 $\hatS(t)\pm c_{\mathrm{EP}}\,\hatS(t)\hat\sigma(t)$ が、$a\le\hat K(t)\le b$ となるすべての $t$ で同時に $S(t)$ を含む確率は、$0.95$ に近づく。
+\end{enumerate}
+\end{meidai}
+\begin{proof}[証明の方針]
+$\sqrt n\{\hatS(t)-S(t)\}/S(t)$ は、$t$ の関数として、$W(v(t))$（$W$ はブラウン運動）と同じ分布に弱収束する（\cref{thm:04-normal} を過程の収束に強めたもの）。$B^0(u)$ と $(1-u)W(\frac u{1-u})$ は同じ分布をもち、$u=K(t)$ とおくと $1-u=\frac1{1+v(t)}$、$\frac u{1-u}=v(t)$ だから
+\[
+\frac{\sqrt n\{\hatS(t)-S(t)\}}{S(t)\{1+v(t)\}}\ \text{の極限は}\ B^0(K(t)),\qquad
+\frac{\sqrt n\{\hatS(t)-S(t)\}}{S(t)\sqrt{v(t)}}\ \text{の極限は}\ \frac{B^0(K(t))}{\sqrt{K(t)\{1-K(t)\}}}
+\]
+となる。第2式では $v=K/(1-K)$ を使った。絶対値の上限をとり、$S,v$ を推定量に替えればよい。
+
+省いた段階は三つある。過程としての弱収束、上限をとる写像の連続性、推定量に替えても極限が変わらないこと（一様な一致性）。これらは SV2 で扱う。二つの帯を扱った論文に、それぞれ \cite{hallwellner1980} と \cite{nair1984} がある。
+\end{proof}
+
+\noindent\textbf{依存}：SV2 の弱収束。\textbf{使われる場所}：この項の計算例。
+
+使い方は次のとおりである。$K(\tau)=1$ とした値 $c_{\mathrm{HW}}=1.358$ はコルモゴロフ・スミルノフ検定の臨界値と同じで、これを使えば、帯は広めになる。$a=0.1$、$b=0.9$ なら $c_{\mathrm{EP}}=3.05$ である（どちらも計算機で求めた）。各時点の区間の $1.96$ と比べると、同時に含むことを求める代償が分かる。\cref{eq:04-data} の5か月では、$n\hat\sigma^2=0.762$ なので、ホール・ウェルナーの帯の幅は $\pm\frac{1.358}{\sqrt{10}}\times1.762\times0.583=\pm0.441$ で、各時点の区間の $\pm0.316$ の約 $1.4$ 倍である。等精度の帯は、どの時点でも各時点の区間の $3.05/1.96=1.56$ 倍になる。打ち切りがなければ $\hatS(1+n\hat\sigma^2)=1$ となるので、ホール・ウェルナーの帯は、経験分布関数の周りの一定の幅の帯に戻る。log や log-log に変換した帯を作ることもできる。
+
+時点を前もって一つ決めて報告するなら各時点の区間、曲線を見てから「差が大きそうな時点」を選んで述べるなら帯を使う。各時点の区間をつないで描いた図は、帯に見えるが、帯ではない。
+
+\section{左切断のあるデータ}\label{sec:04-lt}
+
+診断から死亡までの時間を、診断より後に登録された患者で調べる。\cref{thm:03-trunc} で、登録時刻 $L_i$ を与えたときの $L_i$ より後のハザードは、もとのハザードに等しいことを見た。そこで、登録された時点からリスク集合に入れる。時点 $t$ の直前のリスク集合は $\{i:L_i<t\le\tilde T_i\}$ である。計算の式は変わらない。変わるのは、何を推定しているかである。
+
+\begin{meidai}[左切断下のカプラン・マイヤー推定量が推定する量]\label[meidai]{prop:04-lt}\Shoumei\
+(H1) $T$ は $(L,C)$ と独立で、$0\le L<C$、$p_{\mathrm{in}}=\Prob(T>L)>0$。$T>L$ の個体だけが標本に入り、$(L,\tilde T,\delta)$ が観測される。$y^*(s)=\Prob(L<s\le\tilde T\mid T>L)$、$F_1^*(s)=\Prob(\tilde T\le s,\delta=1\mid T>L)$ とおく。(H2) $0\le t_0<t$ で、$t_0<s\le t$ のとき $y^*(s)>0$。このとき
+\[
+\int_{(t_0,t]}\frac{\dd F_1^*(s)}{y^*(s)}=\Lambda(t)-\Lambda(t_0),\qquad
+\prod_{(t_0,t]}\Bigl(1-\frac{\dd F_1^*(s)}{y^*(s)}\Bigr)=\frac{S(t)}{S(t_0)}.
+\]
+\end{meidai}
+\begin{proof}
+$q(s)=\Prob(L<s\le C)$ とおく。$L<s\le\tilde T$ は、$L<s$、$C\ge s$、$T\ge s$ がすべて成り立つことで、このとき $T>L$ も成り立つ。(H1) より $y^*(s)=S(s-)q(s)/p_{\mathrm{in}}$ である。また、標本に入って $\delta=1$ となるのは $L<T\le C$ のときだから、(U4) より
+\[
+F_1^*(s)=\frac1{p_{\mathrm{in}}}\Prob(T\le s,\ L<T\le C)=\frac1{p_{\mathrm{in}}}\int_{(0,s]}q(u)\,\dd F(u).
+\]
+(H2) より $(t_0,t]$ で $S(s-)>0$、$q(s)>0$ なので、$\dd F_1^*/y^*=\dd F/S(s-)=\dd\Lambda$ となる。$S(t-)>0$ より $S(t_0)>0$ だから、\cref{thm:02-corresp} の (1) と、積積分が区間の分割で掛け算になることから、第2式が出る。
+\end{proof}
+
+\noindent\textbf{依存}：\cref{thm:02-corresp}、(U4)。\textbf{使われる場所}：\cref{enshu:04-A4,enshu:04-C2}、コックスモデルの章（左切断のある場合のリスク集合）。
+
+$\prod_{t_0<t_j\le t}(1-d_j/n_j)$ は、左辺の確率を標本での割合に置き換えたものなので、$S(t)/S(t_0)=\Prob(T>t\mid T>t_0)$ を推定する。$F_1^*$ が連続で、$(t_0,t]$ で $y^*$ が正の定数以上なら、一致性の証明は \cref{thm:04-consist} と同じである（$Y/n$ は、二つの経験分布関数の差として一様収束する）。登録が最も早い人でも診断の $l_0>0$ 年後なら、$l_0$ より前の死亡について、データは何も教えない。左切断と右打ち切りのあるデータでのこの推定量を扱った論文に \cite{tsai1987} がある。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=11mm,y=6mm,font=\footnotesize]
+\draw[->] (0,0)--(10,0) node[right]{診断からの年数};
+\foreach \x in {0,1,2,3,5,6,7,9}{\draw (\x,0.1)--(\x,-0.1) node[below]{\x};}
+\fill[bkorange!20] (1,0) rectangle (2,5.7);
+\foreach \i/\l/\t/\e/\n in {5/0/1/1/A,4/2/5/1/B,3/3/6/1/C,2/2/7/1/D,1/2.5/9/0/E}{
+ \draw[gray,densely dotted,thick] (0,\i)--(\l,\i);
+ \draw[bkblue,very thick] (\l,\i)--(\t,\i);
+ \draw[bkgreen,very thick] (\l,\i-0.25)--(\l,\i+0.25);
+ \ifnum\e=1 \fill[bkred] (\t,\i) circle(2.2pt);\else \draw[bkblue,thick,fill=white] (\t,\i) circle(2.2pt);\fi
+ \node[left] at (0,\i){\n};}
+\foreach \x/\n in {1/1,5/4,6/3,7/2}{\node[above] at (\x,5.75){\n};}
+\node[anchor=east] at (0.5,6.25){$n_j=$};
+\node[anchor=west] at (2.15,5.0){観察中の人がいない期間（橙）};
+\end{tikzpicture}
+\caption{左切断のあるデータ。緑の線が登録、青い実線が観察されている期間。1年の時点のリスク集合にはAしかいない。}\label{fig:04-lt}
+\end{figure}
+
+\begin{hanrei}[リスク集合が空になる場合]\label[hanrei]{cex:04-lt}
+\textbf{(H2) を外す。} $L$ は $0$ か $2$ で、$L=0$ の人は $C=1$、$L=2$ の人は $C=\infty$ とする。$1<s\le2$ では $\Prob(L<s\le C)=0$ なので、$y^*(s)=0$ である。$T$ の分布が、$(0,1]$ の上と、$T>2$ を与えた条件付きの分布では共通で、$S(1)=\frac34$ である二つの場合を比べる。
+\begin{center}\small
+\begin{tabular}{@{}cccc@{}}
+\toprule
+$S(2)$ & $\Prob(L=2)$ & 標本の中で $L=2$ の人の割合 & $S(2)/S(1)$\\
+\midrule
+$\frac12$ & $\frac12$ & $\frac12\cdot\frac12\big/\bigl(\frac12+\frac12\cdot\frac12\bigr)=\frac13$ & $\frac23$\\[2pt]
+$\frac14$ & $\frac23$ & $\frac23\cdot\frac14\big/\bigl(\frac13+\frac23\cdot\frac14\bigr)=\frac13$ & $\frac13$\\
+\bottomrule
+\end{tabular}
+\end{center}
+$L=0$ の人からは $(0,1]$ の上の $T$ の分布だけが、$L=2$ の人からは $T>2$ を与えた分布だけが分かる。よって $(L,\tilde T,\delta)$ の分布は二つの場合で同じなのに、$S(2)/S(1)$ は違う。何人集めても、この比は求められない。
+
+\textbf{標本のリスク集合が早い時期に空になる。} (H2) は母集団についての条件で、これが成り立っていても、人数が少なければ標本のリスク集合は空になりうる。\cref{fig:04-lt} の5人では、$(L,\tilde T)$ が A $(0,1)$、B $(2,5)$、C $(3,6)$、D $(2,7)$、E $(2.5,9^+)$ である。1年の時点のリスク集合は A だけなので、$1-\frac11=0$ が掛かり、$\hatS(t)$ は $t\ge1$ でずっと $0$ になる。そのあと4人が観察されていても、曲線は戻らない。$1$ 年から $2$ 年までは誰も観察していないので、この期間のハザードは推定できず、$S(t)$ 自体は求められない。
+
+対処は、リスク集合に十分な人数がいる時点 $t_0$ を選び、そこから始めることである。$t_0=2$ とすると、$5,6,7$ 年での推定値は $\frac34$、$\frac34\cdot\frac23=\frac12$、$\frac12\cdot\frac12=\frac14$ である。これは「2年生存した人が、$t$ 年を超えて生存する確率」の推定値で、$S(t)$ ではない。報告には $t_0$ を必ず書く。
+\end{hanrei}
+
+(H1) を外した例は \cref{cex:03-trunc} にある。登録時刻を無視して全員を $0$ 年からリスク集合に入れると、分母が大きくなりすぎ、生存確率を過大に推定する（\cref{enshu:04-A4}）。
+
+\section{打ち切り確率の逆数による重み付け}\label{sec:04-ipcw}
+
+カプラン・マイヤー推定量には、もう一つの読み方がある。打ち切りがなければ、時点 $t$ までにイベントが起こった確率は「起こった人数を $n$ で割ったもの」で推定できる。打ち切りがあると、遅いイベントほど観測されにくい。そこで、観測されたイベントに「観測される確率の逆数」の重みを付けて、見えなかった分を補う。これを打ち切り確率の逆数重み付け（inverse probability of censoring weighting, IPCW）という。
+
+$T$ と $C$ が独立なら、$T=s$ のイベントが観測される確率は $\Prob(C\ge s)=G(s-)$ である。$G$ を推定するには、役割を入れ替えて、打ち切りを「イベント」とみなせばよい。ただし、同時刻の扱いに注意が要る。同じ時点ではイベントが先、と約束したので、時点 $s$ で打ち切られる可能性があるのは、そこでイベントを起こした人を除いた $Y(s)-d(s)$ 人である。そこで
+\begin{equation}
+\hat G(t)=\prod_{s\le t}\Bigl(1-\frac{c(s)}{Y(s)-d(s)}\Bigr)\label{eq:04-G}
+\end{equation}
+とおく。積は $c(s)>0$ となる $s$ にわたる。このとき $Y(s)-d(s)\ge c(s)>0$ なので、分母は $0$ にならない。
+
+\begin{teiri}[IPCW 表現]\label[teiri]{thm:04-ipcw}\Shoumei\
+(1), (2) は、同時刻のイベントが打ち切りに先立つという約束のもとで、\emph{どのデータでも}成り立つ。
+\begin{enumerate}[label=(\arabic*),leftmargin=2.6em]
+\item すべての $0<t\le t_{\max}$ で $\hatS(t-)\,\hat G(t-)=Y(t)/n$。
+\item すべての $0\le t\le t_{\max}$ で
+\begin{equation}
+1-\hatS(t)=\frac1n\sum_{i=1}^{n}\frac{\delta_i\ind\{\tilde T_i\le t\}}{\hat G(\tilde T_i-)}.\label{eq:04-ipcw}
+\end{equation}
+\item (H1) $T$ と $C$ が独立、(H2) $G(t-)>0$ なら、$\displaystyle1-S(t)=\E\Bigl[\frac{\delta\,\ind\{\tilde T\le t\}}{G(\tilde T-)}\Bigr]$。
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+(1) 観測された相異なる時点（イベントでも打ち切りでもよい）を $s_1<\dots<s_q=t_{\max}$ とする。時点 $s_l$ で、$\hatS$ の因子と $\hat G$ の因子を掛けると
+\begin{equation}
+\Bigl(1-\frac{d(s_l)}{Y(s_l)}\Bigr)\Bigl(1-\frac{c(s_l)}{Y(s_l)-d(s_l)}\Bigr)=\frac{Y(s_l)-d(s_l)-c(s_l)}{Y(s_l)}\label{eq:04-telescope}
+\end{equation}
+となる（$c(s_l)=0$ なら、第2の因子は $1$ と読む）。$l<q$ なら、分子は $Y(s_{l+1})$ に等しい。$s_{l-1}<t\le s_l$ とすると、$s_1,\dots,s_{l-1}$ について掛けたものは約分されて $Y(s_l)/Y(s_1)=Y(t)/n$ になる。
+
+(2) $\hatS$ は時点 $t_j$ でだけ減り、その量は $\hatS(t_j-)\,d_j/n_j$ である。$n_j>0$ だから、(1) より $\hat G(t_j-)>0$、$\hatS(t_j-)=n_j/\{n\hat G(t_j-)\}$ となり、減る量は $d_j/\{n\hat G(t_j-)\}$ に等しい。これは、$t_j$ でイベントを起こした $d_j$ 人が、\cref{eq:04-ipcw} の右辺に出す量の合計である。$t_j\le t$ について足せばよい。
+
+(3) $s\le t$ で $G(s-)\ge G(t-)>0$ なので、期待値の中は有界である。(H1) と (U4) より、$T=s$ を与えたとき $\delta=1$ となる確率は $G(s-)$ だから、期待値は $\int_{(0,t]}\frac{G(s-)}{G(s-)}\,\dd F(s)=F(t)$ となる。
+\end{proof}
+
+\noindent\textbf{依存}：(U4)、\cref{def:04-km}。\textbf{使われる場所}：\cref{enshu:04-A3,enshu:04-B1,enshu:04-B5,enshu:04-C1}、SV3 の従属な打ち切りと予測性能評価の章。
+
+(1) と (2) に確率の仮定は要らない。約束に従って数えれば必ず成り立つ、データについての恒等式である。(3) は、重み付けがなぜ正しいのかを説明する。ここでは (H1) が要る。
+
+\begin{rei}\label[rei]{ex:04-ipcw}
+\cref{eq:04-data} では、\cref{eq:04-G} の因子は、4か月で $1-\frac17$、5か月で、イベントの1人を除いて $1-\frac1{6-1}$、10か月で $1-\frac13$ である。重み $1/\hat G(\tilde T_i-)$ は次のようになる。
+\begin{center}\small
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+イベントの時点 & $2$ & $3$（2人） & $5$ & $8$ & $11$\\
+\midrule
+$\hat G(t-)$ & $1$ & $1$ & $\frac67$ & $\frac67\cdot\frac45=\frac{24}{35}$ & $\frac{24}{35}\cdot\frac23=\frac{16}{35}$\\
+重み & $1$ & $1$ & $\frac76$ & $\frac{35}{24}$ & $\frac{35}{16}$\\
+\bottomrule
+\end{tabular}
+\end{center}
+8か月までの重みの合計は $1+2+\frac76+\frac{35}{24}=\frac{45}8$ で、$n=10$ で割ると $\frac9{16}=1-\frac7{16}$ となり、\cref{tab:04-main} と合う。4か月で打ち切られた人の「1人分」が、その後も観察されていた6人に $\frac16$ ずつ配られた、と読める。最後の打ち切りの分は配る相手がいないので、重みの総和は $n$ に届かず、$n\hatS(t_{\max})=\frac{35}{16}$ 人分が余る。
+\end{rei}
+
+\begin{hanrei}[約束や仮定を守らない場合]\label[hanrei]{cex:04-ipcw}
+\textbf{同時刻のリスク集合を誤る。} \cref{eq:04-G} の分母を $Y(s)$ とすると、5か月の因子が $1-\frac16$ となり、8か月のイベントの重みは $\frac75$ になる。8か月までの合計は $\frac{167}{30}=5.567$ で、$0.5567\ne0.5625=1-\hatS(8)$。恒等式は成り立たない。イベントと打ち切りが同じ時点に起こらなければ、どちらの分母でも同じである。重みに $\hat G(\tilde T_i-)$ でなく $\hat G(\tilde T_i)$ を使っても、同じ時点に打ち切りのある5か月の人の重みが $\frac{35}{24}$ に変わり、やはり合わない。
+
+\textbf{(3) の (H1) を外す。} \cref{cex:03-dep} の設定では、$Z$ を区別しない打ち切りの生存関数は $G(t)=\frac12(1+e^{-0.3t})$ である。これを重みに使うと、$t=5$ での (3) の期待値は $0.587$（計算機で数値積分した）で、真の値 $1-S(5)=0.629$ と違う。$G$ の代わりに、データから \cref{eq:04-G} で作った $\hat G$ を使っても偏る。(2) により推定値はカプラン・マイヤー推定量と同じで、$1-0.439=0.561$ に近づくからである。$Z$ ごとの $G_Z$ を重みに使えば正しくなる（\cref{enshu:04-B5}）。重み付けという形が偏りを除くのではなく、正しい重みが偏りを除く。
+
+\textbf{(3) の (H2) を外す。} $C\le c$ が確率1で成り立ち、$\Prob(c<T\le t)>0$ とする。$G(s-)=0$ となる時点のイベントは観測されないので、(3) の期待値は $\Prob(T\le t,\ G(T-)>0)$ にしかならず、$1-S(t)$ より $\Prob(c<T\le t)$ 以上小さい。ほかの重みを選んでも解決しない。$\Prob(T>c)$ を保って $c$ より後の $T$ の分布だけを変えても、観測の分布は変わらないが、$S(t)$ は変わりうる。したがって、$T$ の分布によらずに正しい重みは作れない（\cref{enshu:04-B5} の (3) と同じ論法）。
+\end{hanrei}
+
+カプラン・マイヤー推定量を IPCW の平均として書く見方は \cite{sattendatta2001} が論じている。共変量に応じて重みを変えられることが、この見方の利点である。
+
+\begin{linkbox}
+この章の「見込みとの差」$\xi_{ij}$ は、SV1 の群間比較の章でログランク統計量に、SV2 で計数過程マルチンゲールになる。IPCW は、SV3 の予測性能評価と、従属な打ち切りの扱いで再び使う。生存時間のノンパラメトリック推定の標準的な教科書に \cite{kleinmoeschberger2003,kp2002} がある。この章の証明は、これらを写さずに組み立てた。
+\end{linkbox}
+
+\begin{summarybox}
+\begin{itemize}
+\item カプラン・マイヤー推定量は、$(0,\infty]$ の上の\emph{すべての分布}の中で尤度を最大にする。連続な分布の範囲には最大点がない。
+\item 最後の観測が打ち切りなら、$t_{\max}$ より後の $S$ と平均生存時間は、データから決まらない。
+\item $\{\hatS(t)-S(t)\}/\{\hatS(t)\hat\sigma(t)\}$ は標準正規分布に近づく。$\hat\sigma^2(t)=\sum_{t_j\le t}\frac{d_j}{n_j(n_j-d_j)}$ で分散を足せるのは、時点ごとの「見込みとの差」が無相関だからである。
+\item 区間は plain $\hatS\pm z\hatS\hat\sigma$、log $\hatS e^{\pm z\hat\sigma}$、log-log $\hatS^{\exp\{\pm z\hat\sigma/\log\hatS\}}$。小標本で名目に近かったのは log-log だが、リスク集合に数人しかいない時点では、どれも信用できない。
+\item 中央値の信頼区間は、$\frac12$ を区間に含む時点の集まり。上限がないこともある。
+\item 各時点の区間を並べても同時信頼帯にはならない。
+\item 左切断では、リスク集合を $\{i:L_i<t\le\tilde T_i\}$ とし、推定できるのは $S(t)/S(t_0)$ である。
+\item $1-\hatS(t)=\frac1n\sum_i\delta_i\ind\{\tilde T_i\le t\}/\hat G(\tilde T_i-)$。$\hat G$ の分母は、同時刻のイベントを除いた $Y(s)-d(s)$ である。
+\end{itemize}
+\textbf{この章の訳語}：リスク集合 risk set／ノンパラメトリック最尤推定量 nonparametric maximum likelihood estimator／同時信頼帯 simultaneous confidence band／等精度の帯 equal precision band／被覆確率 coverage probability／打ち切り確率の逆数重み付け inverse probability of censoring weighting。
+\end{summarybox}
+
+\section{演習}\label{sec:04-enshu}
+
+数値は、四則演算・平方根と付表（指数・常用対数）で求める。使う道具は A だけに書いた。$z=1.96$ とする。
+
+\begin{enshu}[\Nan{A} 使う道具：\cref{def:04-km}、\cref{eq:04-gw}。目安10分]\label{enshu:04-A1}
+8人の生存時間（月、$+$ は打ち切り）が $1,\ 2,\ 2^+,\ 4,\ 4,\ 6^+,\ 7,\ 9$ である。(1) 各イベント時点の $n_j,d_j$ と、カプラン・マイヤー推定値を求めよ。(2) グリーンウッドの式で、$\hatS(4)$ の標準誤差を求めよ。(3) $t=9$ では、グリーンウッドの式はどうなるか。(4) 最後の人の記録が $9^+$ だったら、$\hatS(9)$ はいくらか。このとき、9か月より後の生存確率について何が言えるか。
+\end{enshu}
+
+\begin{enshu}[\Nan{A} 使う道具：\cref{eq:04-three}。目安10分]\label{enshu:04-A2}
+ある時点で $\hatS=0.80$、グリーンウッドの和の平方根が $\hat\sigma=0.10$ だった。(1) plain、log、log-log の95\%信頼区間を求めよ。(2) $\hat\sigma=0.10$ のまま $\hatS$ が大きくなると、plain の上限は、$\hatS$ がいくつを超えたときに $1$ を超えるか。(3) log-log の区間が $1$ を超えない理由を述べよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{A} 使う道具：\cref{eq:04-G,eq:04-ipcw}。目安10分]\label{enshu:04-A3}
+5人の生存時間（年、$+$ は打ち切り）が $1,\ 2^+,\ 3,\ 3^+,\ 5$ である。同時刻ではイベントが打ち切りに先立つとする。(1) 打ち切り時刻の生存関数の推定量 $\hat G$ を求め、イベントを起こした3人の重み $1/\hat G(\tilde T_i-)$ を求めよ。(2) 重みを使って $1-\hatS(3)$ と $1-\hatS(5)$ を求め、カプラン・マイヤー推定量を直接計算した値と比べよ。(3) $\hat G$ の3年でのリスク集合に、3年でイベントを起こした人を含めると、(2) の $1-\hatS(5)$ にあたる値はいくらになるか。
+\end{enshu}
+
+\begin{enshu}[\Nan{A} 使う道具：\cref{prop:04-lt}。目安10分]\label{enshu:04-A4}
+診断からの年数で測った登録時刻 $L$ と観察終了時刻 $\tilde T$（$+$ は打ち切り、ほかは死亡）が、6人で $(0,3),\ (0,7),\ (1,5^+),\ (2,5),\ (4,8),\ (4,9^+)$ である。登録前に死亡した人は、標本に入らない。(1) 死亡時点ごとにリスク集合の大きさを求め、左切断を考えたカプラン・マイヤー推定値を求めよ。(2) 全員を診断時からリスク集合に入れた場合の推定値と比べよ。(3) もし最初の2人の登録時刻が $0$ ではなく $1$ だったら、(1) の計算で求めた値は、何の推定値になるか。
+\end{enshu}
+
+\begin{enshu}[\Nan{B} 目安25分]\label{enshu:04-B1}
+右打ち切りのあるデータで、$\hatS(t)$ をカプラン・マイヤー推定量、$\hat\sigma^2(t)=\sum_{t_j\le t}\frac{d_j}{n_j(n_j-d_j)}$ とし、$0<\hatS(t)<1$ とする。
+(1) $t$ までに打ち切りがなければ、$\hatS(t)^2\hat\sigma^2(t)=\hatS(t)\{1-\hatS(t)\}/n$ であることを示せ。
+(2) 一般に、$\hatS(t)^2\hat\sigma^2(t)\ge\hatS(t)\{1-\hatS(t)\}/n$ であることを示せ。等号が成り立つのは、どのようなときか。
+(3) 打ち切りのあるデータで、二項分布の式 $\hatS(1-\hatS)/n$ を使うと、信頼区間はどうなるか。データ $2,3,3,4^+,5,5^+,8,10^+,11,14^+$（$+$ は打ち切り）の $t=8$ で、二つの標準誤差を比べよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{B} 目安25分]\label{enshu:04-B2}
+40人の生存時間（月）を整理して、次の表を得た。$\hatS$ はカプラン・マイヤー推定値、$\hat\sigma$ はグリーンウッドの和 $\sum d_j/\{n_j(n_j-d_j)\}$ の平方根である。最後の観測は、25か月での打ち切りである。
+\begin{center}\small
+\begin{tabular}{@{}lccccccccccc@{}}
+\toprule
+$t_j$ & 1 & 3 & 4 & 6 & 7 & 9 & 10 & 12 & 15 & 18 & 22\\
+$n_j$ & 40 & 37 & 33 & 29 & 24 & 21 & 17 & 14 & 10 & 7 & 4\\
+$d_j$ & 2 & 3 & 3 & 4 & 2 & 3 & 2 & 3 & 2 & 2 & 1\\
+\midrule
+$\hatS$ & .950 & .873 & .794 & .684 & .627 & .538 & .474 & .373 & .298 & .213 & .160\\
+$\hat\sigma$ & .036 & .061 & .082 & .111 & .127 & .155 & .178 & .226 & .276 & .365 & .466\\
+\bottomrule
+\end{tabular}
+\end{center}
+(1) 生存時間の中央値を推定せよ。(2) $\log(-\log\hatS)$ の正規近似に基づいて、中央値の95\%信頼区間を求めよ。(3) 同じ40人の追跡を11か月で終えていたら、中央値の推定値と95\%信頼区間はどうなるか。
+\end{enshu}
+
+\begin{enshu}[\Nan{B} 目安25分]\label{enshu:04-B3}
+4人の生存時間（年、$+$ は打ち切り）が $2,\ 3^+,\ 5,\ 6^+$ である。$T$ の分布 $F$ の尤度を $\mathcal L(F)=\prod_i\{\Delta F(\tilde T_i)\}^{\delta_i}S(\tilde T_i)^{1-\delta_i}$ とする（$\Delta F(t)=\Prob(T=t)$、$S(t)=\Prob(T>t)$）。
+(1) $(0,\infty]$ の上のすべての分布の中で $\mathcal L$ を最大にする分布を、すべて求めよ。最大値も求めよ。
+(2) (1) の分布について、$\E[T]$ と $\E[T\wedge6]$ のとりうる値の範囲を求めよ。
+(3) $T\le10$ が確率1で成り立つと分かっている場合、(2) の $\E[T]$ の範囲はどうなるか。$T\le6$ と分かっている場合に、尤度の最大化で何が起こるかも述べよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{B} 目安30分]\label{enshu:04-B4}
+$T_i$ と $C_i$（$i=1,\dots,n$）はすべて独立で、$T_i$ は生存関数 $S$、$C_i$ は生存関数 $G$ をもつ連続な分布に従う。カプラン・マイヤー推定量を、最後の観測が打ち切りで $t$ より前にあるとき、(a) 最後の値のまま延ばしたもの $\hatS_{\mathrm a}(t)$ と、(b) $0$ としたもの $\hatS_{\mathrm b}(t)$ を考える。
+(1) $n=1$ のとき、$T_1\sim\Ex(\text{率}\ \lambda)$、$C_1\sim\Ex(\text{率}\ \rho)$ として $\E[\hatS_{\mathrm a}(t)]$ と $\E[\hatS_{\mathrm b}(t)]$ を求め、$S(t)$ と比べよ。
+(2) 一般の $n$ で、$0\le\E[\hatS_{\mathrm a}(t)]-\E[\hatS_{\mathrm b}(t)]\le\{1-S(t)G(t)\}^n$ を示せ。
+(3) $S(t)=0.1$、$G(t)=0.5$、$n=30$ のとき、(2) の上界を求め、二つの約束の違いを無視してよいか論じよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{B} 目安25分]\label{enshu:04-B5}
+$Z\in\{0,1\}$ は $\Prob(Z=0)=\Prob(Z=1)=\frac12$ を満たし、$Z$ を与えたとき $T$ と $C$ は独立とする。$\tilde T=T\wedge C$、$\delta=\ind\{T\le C\}$、$G_z(t)=\Prob(C>t\mid Z=z)$ とする。
+(1) $G_0(t-)>0$、$G_1(t-)>0$ のとき、$\E\bigl[\delta\ind\{\tilde T\le t\}/G_Z(\tilde T-)\bigr]=\Prob(T\le t)$ を示せ。
+(2) $Z=0$ なら $T\sim\Ex(\text{率}\ 0.1)$、$C=\infty$、$Z=1$ なら $T\sim\Ex(\text{率}\ 0.4)$、$C\sim\Ex(\text{率}\ 0.3)$ とする。$t=5$ で、重みを付けない $\Prob(\tilde T\le t,\delta=1)$ と、(1) の値を求めよ。
+(3) $Z=1$ の人は全員、遅くとも3年で観察を終える（$C\le3$）とし、$\Prob(T>3\mid Z=1)>0$ とする。$t=5$ のとき (1) の証明のどこが使えなくなるか。また、重みの付け方をどう変えても、観測される $(\tilde T,\delta,Z)$ の分布から $\Prob(T\le5)$ を求めることはできないことを説明せよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{C} 目安60分]\label{enshu:04-C1}
+$n$ 人の右打ち切りデータ $(\tilde T_i,\delta_i)$ がある。$Y(s)=\#\{i:\tilde T_i\ge s\}$ とし、時点 $s$ のイベントの数を $d(s)$、打ち切りの数を $c(s)$、$t_{\max}=\max_i\tilde T_i$ とする。カプラン・マイヤー推定量を $\hatS(t)=\prod_{s\le t}\{1-d(s)/Y(s)\}$（$0\le t\le t_{\max}$）とする。生存関数 $H$（$H(0)=1$、右連続、非増加）で、$\delta_i=0$ となるすべての $i$ について $H(\tilde T_i)>0$ であるものに対し、方程式
+\begin{equation}
+nH(t)=\#\{i:\tilde T_i>t\}+\sum_{i:\,\delta_i=0,\ \tilde T_i\le t}\frac{H(t)}{H(\tilde T_i)}\label{eq:04-self}
+\end{equation}
+を考える。
+(1) $T$ の生存関数が $H$ であるとき、打ち切りで失われた情報を条件付き確率で補うという立場から、\cref{eq:04-self} の右辺の意味を説明せよ（$(T_i,C_i)$ は $i$ について独立で、各 $i$ で $T_i$ と $C_i$ は独立とする）。
+(2) $\hatS$ は、$0\le t\le t_{\max}$ で \cref{eq:04-self} を満たすことを示せ。
+(3) $0\le t\le t_{\max}$ で \cref{eq:04-self} を満たす $H$ は、$[0,t_{\max}]$ の上では $\hatS$ に限ることを示せ。
+(4) $t_{\max}$ に打ち切りがあるとき、\cref{eq:04-self} がすべての $t\ge0$ で成り立つとしても、$t>t_{\max}$ での $H$ は決まらないことを示せ。
+\end{enshu}
+
+\begin{enshu}[\Nan{C} 目安60分]\label{enshu:04-C2}
+左切断があり、打ち切りのないデータ $(L_i,T_i)$（$i=1,\dots,n$、$0\le L_i<T_i<\infty$）がある。$T$ の分布 $F$（生存関数 $S$）についての条件付き尤度を
+\[
+\mathcal L(F)=\prod_{i=1}^{n}\frac{\Delta F(T_i)}{S(L_i)}\qquad(S(L_i)>0\ \text{となる}\ F\ \text{だけを考える})
+\]
+とする（$\Delta F(t)=\Prob(T=t)$）。$T_i$ の相異なる値を $t_1<\dots<t_k$、$d_j=\#\{i:T_i=t_j\}$、$n_j=\#\{i:L_i<t_j\le T_i\}$、$l_0=\min_iL_i$ とする。$F$ の時点 $t_j$ でのハザードを $h_j=\Prob(T=t_j\mid T\ge t_j)$ と書く（$\Prob(T\ge t_j)=0$ なら $h_j=0$ とし、$0^0=1$ とする）。
+(1) $\mathcal L(F)\le\prod_{j=1}^{k}h_j^{d_j}(1-h_j)^{n_j-d_j}$ を示し、$\mathcal L(F)>0$ のときに等号が成り立つための条件を述べよ。
+(2) すべての $j<k$ で $d_j<n_j$ とする。$\mathcal L$ は最大値をもち、最大点では $t\ge l_0$ で $S(t)/S(l_0)=\prod_{t_j\le t}(1-d_j/n_j)$ となることを示せ。$S(l_0)$ は決まるか。
+(3) データ $(0,1),(2,4),(3,5),(2,6)$ では、$\mathcal L$ の上限はいくらか。最大値はあるか。
+(4) (3) のデータから推定できる量と推定できない量を述べよ。左切断のあるデータでカプラン・マイヤー推定量を報告するとき、確かめるべきことを二つ挙げよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{C} 目安60分]\label{enshu:04-C3}
+$T\sim\Ex(\text{率}\ \lambda)$ と $C\sim\Ex(\text{率}\ \rho)$ は独立で、$n$ 人の独立なデータ $(\tilde T_i,\delta_i)$ から、ある時点 $t>0$ の生存確率 $S(t)=e^{-\lambda t}$ を推定する。カプラン・マイヤー推定量 $\hatS(t)$ について、$\sqrt n\{\hatS(t)-S(t)\}$ が平均 $0$、分散 $S(t)^2\int_0^t\frac{\lambda}{\Prob(\tilde T\ge s)}\,\dd s$ の正規分布に法則収束することは、使ってよい。
+(1) この漸近分散を求めよ。
+(2) 指数分布を仮定した最尤推定量 $\hat\lambda$ を求め、$\hatS_{\mathrm E}(t)=e^{-\hat\lambda t}$ の漸近分散を求めよ。
+(3) 二つの漸近分散の比（$\hatS_{\mathrm E}$ のものを $\hatS$ のもので割った値）は $x=(\lambda+\rho)t$ だけの関数であることを示し、$1$ より小さいことを証明せよ。比が最大になる $x$ は、方程式 $x=2(1-e^{-x})$ の正の解であることを示せ。
+(4) 指数分布の仮定が誤りで、$T$ は $(0,1)$ 上の一様分布に従い、全員の観察を時点 $c$（$\frac12<c\le1$）で終えるとする。$n\to\infty$ のとき、$t=\frac12$ での $\hatS_{\mathrm E}(t)$ と $\hatS(t)$ は何に近づくか。$c=1$ の場合に数値で比べ、(3) の結果と合わせて、二つの推定量の使い分けを述べよ。
+\end{enshu}

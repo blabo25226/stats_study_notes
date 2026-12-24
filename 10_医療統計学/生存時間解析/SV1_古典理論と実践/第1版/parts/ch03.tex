@@ -1,0 +1,767 @@
+\chapter{打ち切りと切断の分類と尤度の構成}\label{ch:03}
+
+治療から再発までの時間 $T$（年）を調べる研究で、5人の記録が次のようになったとする。(1) 3年で再発した。(2) 5年まで再発がなく、そこで研究が終わった。(3) 2年の検査で、すでに再発していた。(4) 2年の検査では異常がなく、4年の検査で再発が見つかった。(5) 治療の2年後に別の病院から移ってきて登録され、6年で再発した。値がそのまま分かるのは (1) と (5) だけで、しかも (5) は (1) と同じには扱えない。移る前に再発した人は、この研究に登録されないからである。
+
+尤度の寄与は、型ごとの公式として覚えると、型が組み合わさったときに書けなくなる。この章では、どの型も
+\begin{center}
+\emphx{データが生じる順序を確率モデルで書き、実際に観測された事象の確率（密度）を求める}
+\end{center}
+という一つの手順で導く。そのうえで、どの仮定が何のために要るのかを分ける。とくに、「独立打ち切り」と「非情報的打ち切り」は別の仮定であり、「条件付き独立打ち切り」はさらに別である。
+
+\begin{goalbox}
+\begin{itemize}
+\item 打ち切りと切断を、標本に入るかどうかで区別し、右・左・区間の型に分類できる。
+\item 独立打ち切り、非情報的打ち切り、条件付き独立打ち切りの定義を書き分け、一方だけが成り立つ例を挙げられる。
+\item ランダム打ち切り、Type II 打ち切り、区間打ち切り、左切断、右切断の尤度を、データの生じ方から導ける。
+\item 指数分布の Type II 打ち切りで、総試験時間 $W$ について $2\lambda W\sim\chisq_{2r}$ を証明できる。
+\item 従属な打ち切りや切断の見落としが、推定をどちらの向きにどれだけ偏らせるかを計算できる。
+\end{itemize}
+\end{goalbox}
+
+\paragraph{前提}
+SV1 \cref{ch:02}（累積ハザード $\Lambda$、積積分、離散時間ハザード）。右打ち切りの尤度と指数分布の最尤推定の計算は、概念ノート『打ち切りと尤度』と『医療統計学参考書』第9・10章を正本とし、ここでは仮定と証明を補う。積分は PR1（測度論・ルベーグ積分）の範囲を使う。
+
+\paragraph{記号}
+\cref{ch:02} の $T,F,S,\Lambda,g(t-)$ をそのまま使う。生存関数や尤度の母数を書くときは $S(t;\theta)$、$f(t;\theta)$ とし、$\theta$ が本書で推定したい母数である。尤度は、左切断時刻 $L$ と区別して $\mathcal L(\theta)$ と書く。
+
+\begin{center}\small
+\begin{tabular}{@{}L{0.30\linewidth}L{0.63\linewidth}@{}}
+\toprule
+記号 & 意味\\
+\midrule
+$C$、$G(t)=\Prob(C>t)$ & 打ち切り時刻（$(0,\infty]$ に値をとる）と、その生存関数。$G(t-)=\Prob(C\ge t)$\\
+$\tilde T=T\wedge C$、$\delta=\ind\{T\le C\}$ & 観測時刻とイベント指示。同時なら（$T=C$）イベントとする\\
+$y(t)=\Prob(\tilde T\ge t)$ & 時点 $t$ の直前まで観察されている確率\\
+$F_1(t)=\Prob(\tilde T\le t,\delta=1)$ & 時点 $t$ までにイベントが観測される確率。$F_0$ は $\delta=0$ とした打ち切りの確率\\
+$\Lambda^{\#},\ \lambda^{\#},\ S^{\#}$ & 観測ハザードと、その積積分（\cref{def:03-crude}）\\
+$D=\sum_i\delta_i$ & 観測されたイベントの数\\
+$\nu$ & $T$ の密度をとる基準の測度（連続ならルベーグ測度、離散なら時点の個数を数える測度）\\
+$L,\ R$ & 左切断時刻、右切断時刻（\cref{sec:03-trunc}）。その値を $l,\ r_0$ と書く\\
+$Q$、$p_{\mathrm{in}}=\Prob(T>L)$ & $L$ の分布と、左切断のもとで標本に入る確率\\
+$L^*,\ T^*$ & 切断のある標本に入った個体の $L$ と $T$\\
+$T_{(1)}\le\dots\le T_{(n)}$ & 順序統計量\\
+$K_i(s)$ & $s$ より前にイベントを起こした、$i$ 以外の個体の数（\cref{prop:03-type2indep}）\\
+$W$、$W_k$ & 総試験時間と、それを $k$ 番めの故障までの区間に分けた部分（\cref{thm:03-W}）\\
+$V_1<\dots<V_m$、$K$ & 検査の時点と、$T\in(V_{K-1},V_K]$ となる番号（\cref{sec:03-interval}）\\
+\bottomrule
+\end{tabular}
+\end{center}
+指数分布は $\Ex(\text{率}\ \lambda)$（密度 $\lambda e^{-\lambda t}$、平均 $1/\lambda$）、ガンマ分布は $\Ga(\text{形状}\ \kappa,\text{率}\ \lambda)$（平均 $\kappa/\lambda$）と書く。
+
+\paragraph{証明なしに使う定理}
+\cref{ch:02} の (U1)〜(U6) のほかに、次を使う。(U4) は、独立な $X,Y$ と非負可測関数 $\varphi$ に対し $\E[\varphi(X,Y)]=\int\E[\varphi(x,Y)]\,\dd\Prob_X(x)$ の形で使うことが多い（$\Prob_X$ は $X$ の分布）。
+\begin{description}[leftmargin=3.2em,style=sameline]
+\item[(U7)] 正則な線形変換による密度の変数変換公式。
+\item[(U8)] $\Ex(\text{率}\ \lambda)$ に従う独立な $r$ 個の確率変数の和は $\Ga(\text{形状}\ r,\text{率}\ \lambda)$ に従い、その $2\lambda$ 倍は自由度 $2r$ のカイ二乗分布 $\chisq_{2r}$ に従う。
+\item[(U9)] 実数値の確率変数の組 $(X,Y)$ には、$X=x$ を与えたときの $Y$ の条件付き分布が存在する（PR2）。
+\item[(U10)] 大数の強法則。
+\end{description}
+
+\section{何が観測されたか：打ち切りと切断}\label{sec:03-class}
+
+冒頭の5人に、登録前に再発した6人めを加えて、\cref{fig:03-types} に描いた。帯は、記録から分かる再発時期の範囲である。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=13mm,y=6.2mm,font=\footnotesize]
+\draw[->] (0,-0.2)--(7.6,-0.2) node[right]{治療からの年数};
+\foreach \x in {0,2,4,6}{\draw (\x,-0.1)--(\x,-0.3) node[below]{\x};}
+\foreach \i/\n in {6/{(1) 正確な観測},5/{(2) 右打ち切り},4/{(3) 左打ち切り},3/{(4) 区間打ち切り},2/{(5) 左切断のもとで登録},1/{(6) 登録されない人}}{\node[anchor=east] at (-0.15,\i){\n};}
+\draw[bkblue,very thick] (0,6)--(3,6); \fill[bkred] (3,6) circle(2.2pt);
+\fill[bkorange!30] (5,4.75) rectangle (7.2,5.25); \draw[bkblue,very thick] (0,5)--(5,5); \draw[bkblue,thick,->] (5,5)--(7.3,5);
+\draw[bkblue,very thick] (4.98,4.72)--(4.98,5.28);
+\fill[bkorange!30] (0,3.75) rectangle (2,4.25); \draw[bkblue,very thick] (2,3.7)--(2,4.3);
+\fill[bkorange!30] (2,2.75) rectangle (4,3.25); \draw[bkblue,very thick] (0,3)--(2,3); \draw[bkblue,very thick] (2,2.7)--(2,3.3); \draw[bkblue,very thick] (4,2.7)--(4,3.3);
+\draw[gray,densely dotted,thick] (0,2)--(2,2); \draw[bkgreen,very thick] (2,1.7)--(2,2.3); \draw[bkblue,very thick] (2,2)--(6,2); \fill[bkred] (6,2) circle(2.2pt);
+\draw[gray,densely dotted,thick] (0,1)--(1.3,1); \draw[gray,thick] (1.3,1) circle(2.2pt);
+\node[anchor=west,gray] at (1.5,1){記録がなく、人数も分からない};
+\node[anchor=south west,bkgreen] at (2.02,1.95){\scriptsize 登録};
+\end{tikzpicture}
+\caption{再発時刻について分かること。赤い点は正確な再発時刻、帯は再発時期の範囲。(3) と (6) はどちらも2年より前に再発しているが、(3) は標本に入り、(6) は入らない。}\label{fig:03-types}
+\end{figure}
+
+\begin{teigi}[打ち切り]\label[teigi]{def:03-censoring}
+個体は標本に入っているが、$T$ の値ではなく、$T$ がある範囲に入ることだけが分かるとき、打ち切り（censoring）という。
+\begin{itemize}
+\item 右打ち切り（right censoring）：$T>c$ だけが分かる。
+\item 左打ち切り（left censoring）：$T\le c$ だけが分かる。
+\item 区間打ち切り（interval censoring）：$a<T\le b$ だけが分かる。
+\end{itemize}
+\end{teigi}
+
+\begin{teigi}[切断]\label[teigi]{def:03-truncation}
+$T$ についての条件を満たす個体だけが標本に入り、満たさない個体は、その存在も人数も記録されないとき、切断（truncation）という。
+\begin{itemize}
+\item 左切断（left truncation）：$T>L$ の個体だけが標本に入る。
+\item 右切断（right truncation）：$T\le R$ の個体だけが標本に入る。
+\end{itemize}
+\end{teigi}
+
+左打ち切りの例は (3)、左切断の例は (5) である。紛らわしいのは、どちらも「2年より前」が関係することである。左打ち切りでは、2年より前に再発した人が標本の中にいて、「2年以内に再発した」という情報を与える。左切断では、そのような人が標本にいない。左切断は左打ち切りの一種ではない。
+
+右打ち切りは、打ち切り時刻の決まり方で三つに分けると見通しがよい。観察期間 $c$ をあらかじめ決めるものを Type I 打ち切り、$n$ 個体のうち $r$ 個体にイベントが起こった時点で全員の観察をやめるものを Type II 打ち切りという。$C$ が確率変数で $T$ と独立なものを、ランダム打ち切り（random censoring）という。Type I 打ち切りは、$C$ が定数のランダム打ち切りとみなせる。定数はどの確率変数とも独立だからである。Type II 打ち切りは、そうみなせない（\cref{sec:03-type2}）。
+
+\section{打ち切りについての三つの仮定}\label{sec:03-assump}
+
+\subsection{独立打ち切り}
+
+カプラン・マイヤー推定量は、時点 $t_j$ での死亡割合を $d_j/n_j$ で推定する。分母は、直前まで\emph{観察されていた}人の数である。知りたいのは、打ち切りの有無によらず、直前まで\emph{生存していた}人が亡くなる割合である。この二つが同じである保証は、計算のどこにもない。
+
+違いを式にする。$(\tilde T_i,\delta_i)$（$i=1,\dots,n$）が独立で同じ分布に従うとき、(U10) より、時点 $t$ までのイベントの割合は $F_1(t)$ に、時点 $t$ の直前まで観察されている割合は $y(t)$ に概収束する。データから分かるのは、次の量までである。
+
+\begin{teigi}[観測ハザード]\label[teigi]{def:03-crude}
+$y(t)>0$ となる $t$ に対し、観測された累積ハザード（crude hazard の累積）を
+\[
+\Lambda^{\#}(t)=\int_{(0,t]}\frac{\dd F_1(s)}{y(s)}
+\]
+と定める。$S^{\#}(t)=\prod_{(0,t]}(1-\dd\Lambda^{\#}(s))$ とおく。$\Lambda^{\#}$ が密度をもつとき、それを $\lambda^{\#}$ と書き、観測ハザードと呼ぶ。
+\end{teigi}
+
+$s\le t$ で $y(s)\ge y(t)>0$ だから $\Lambda^{\#}(t)\le F_1(t)/y(t)<\infty$ で、$\Delta F_1(s)=\Prob(\tilde T=s,\delta=1)\le y(s)$ だからジャンプは $1$ 以下である。よって \cref{ch:02} の (L1), (L2) が成り立ち、$S^{\#}$ は意味をもつ。ネルソン・アーレン推定量とカプラン・マイヤー推定量は、$F_1$ と $y$ を標本での割合に置き換えたものなので、それぞれ $\Lambda^{\#}$ と $S^{\#}$ を推定している（一致性の証明は SV1 第4章と SV2 で扱う）。
+
+\begin{teigi}[独立打ち切り]\label[teigi]{def:03-indep}
+$y(t)>0$ となるすべての $t$ で $\Lambda^{\#}(t)=\Lambda(t)$ であるとき、打ち切りは独立打ち切り（independent censoring）であるという。
+\end{teigi}
+
+$T$ と $C$ が有界な同時密度をもつ場合に読み直す。幅 $\dd t$ の区間でイベントと打ち切りの両方が起こる確率は $(\dd t)^2$ の程度なので、独立打ち切りは
+\begin{equation}
+\Prob(t\le T<t+\dd t\mid T\ge t,\ C\ge t)=\lambda(t)\,\dd t\label{eq:03-indep}
+\end{equation}
+と同じことである。右辺は $\Prob(t\le T<t+\dd t\mid T\ge t)$ だから、「まだ観察されている人の危険は、生存者全体の危険と同じ」という意味になる。$T$ と $C$ が確率変数として独立である、という条件ではない。独立性は十分条件である。
+
+\begin{meidai}[ランダム打ち切りは独立打ち切り]\label[meidai]{prop:03-random}\Shoumei\
+(H1) $T$ と $C$ が独立なら、打ち切りは独立打ち切りである。$T$ と $C$ の分布は、離散でも連続でもよい。
+\end{meidai}
+\begin{proof}
+$y(t)>0$ とする。(H1) と (U4) より
+\[
+F_1(t)=\Prob(T\le t,\ C\ge T)=\int_{(0,t]}G(s-)\,\dd F(s)=\int_{(0,t]}G(s-)S(s-)\,\dd\Lambda(s).
+\]
+最後の等号は、$s\le t$ で $S(s-)\ge y(t)>0$ であることと、\cref{def:02-Lambda} と (U2) による。(H1) より $y(s)=\Prob(T\ge s)\Prob(C\ge s)=S(s-)G(s-)$ なので、$\dd F_1(s)=y(s)\,\dd\Lambda(s)$ となる。$y(s)$ で割って積分すれば $\Lambda^{\#}(t)=\Lambda(t)$ である。
+\end{proof}
+
+\noindent\textbf{依存}：\cref{def:02-Lambda}、(U2)、(U4)。\textbf{使われる場所}：\cref{prop:03-cond}、カプラン・マイヤー推定量の章。
+
+最小の例は、$T,C$ が独立な指数分布に従う場合である（\cref{enshu:03-A3}）。(H1) は必要ではない。Type II 打ち切りは (H1) を満たさないが、独立打ち切りである（\cref{prop:03-type2indep}）。(H1) を外して結論が壊れる例は、次の項で作る。
+
+\subsection{条件付き独立打ち切り}
+
+状態の悪い患者ほど通院をやめやすい、という状況を考える。状態を共変量 $Z$ で表し、$Z$ が同じ人どうしで比べれば、脱落は予後と関係がないとする。
+
+\begin{teigi}[条件付き独立打ち切り]\label[teigi]{def:03-cond}
+$Z$ を与えたとき $T$ と $C$ が条件付き独立であること（$T\indep C\mid Z$）を、条件付き独立打ち切り（conditionally independent censoring）という。
+\end{teigi}
+
+\begin{meidai}[観測ハザードは観察中の人についての平均]\label[meidai]{prop:03-cond}\Shoumei\
+(H1) $Z$ は有限個の値をとり、それぞれの確率は正である。(H2) $T\indep C\mid Z$。$Z=z$ を与えたときの $T$ の累積ハザードを $\Lambda_z$ とし、$y(t)>0$ とする。\cref{eq:03-mix} の積分では、条件付き確率が $0$ の所の寄与は $0$ とみなす。
+\begin{enumerate}[label=(\arabic*),leftmargin=2.6em]
+\item $Z=z$ の人だけに限れば、独立打ち切りである。
+\item 全体では
+\begin{equation}
+\begin{aligned}
+\Lambda^{\#}(t)&=\sum_z\int_{(0,t]}\Prob(Z=z\mid T\ge s,\,C\ge s)\,\dd\Lambda_z(s),\\
+\Lambda(t)&=\sum_z\int_{(0,t]}\Prob(Z=z\mid T\ge s)\,\dd\Lambda_z(s).
+\end{aligned}\label{eq:03-mix}
+\end{equation}
+\end{enumerate}
+したがって、$Z$ が $C$ と独立なら、全体でも独立打ち切りである（このとき $T$ と $C$ が独立になるので、\cref{prop:03-random} からも分かる）。
+\end{meidai}
+\begin{proof}
+(1) $Z=z$ を与えた条件付き確率のもとで \cref{prop:03-random} を使う。(H2) がその (H1) にあたる。
+
+(2) $y_z(s)=\Prob(\tilde T\ge s\mid Z=z)$ とおく。(1) より、$y_z(s)>0$ の範囲で $\Prob(\tilde T\in\dd s,\delta=1\mid Z=z)=y_z(s)\,\dd\Lambda_z(s)$ であり、$y_z(s)=0$ となる時点以後は両辺とも $0$ とみなせる（確率 $y_z(s)=0$ の事象の中のことだから）。(H1) より $z$ について有限和をとって
+\[
+\dd F_1(s)=\sum_z\Prob(Z=z)\,y_z(s)\,\dd\Lambda_z(s).
+\]
+$y(s)$ で割ると、ベイズの定理より $\Prob(Z=z)y_z(s)/y(s)=\Prob(Z=z\mid\tilde T\ge s)$ で、$\tilde T\ge s$ は $T\ge s$ かつ $C\ge s$ のことだから、第1式を得る。第2式は、打ち切りがない場合（$C=\infty$）の第1式である。
+
+$Z$ と $C$ が独立なら、(H2) と合わせて $\Prob(C\ge s\mid T\ge s,Z=z)=\Prob(C\ge s\mid Z=z)=\Prob(C\ge s)$ となる。これは $z$ によらないので、ベイズの定理より $\Prob(Z=z\mid T\ge s,C\ge s)=\Prob(Z=z\mid T\ge s)$ である。\cref{prop:03-random} から示すには、ボレル集合 $B_1,B_2$ に対し $\Prob(T\in B_1,C\in B_2)=\sum_z\Prob(Z=z)\Prob(T\in B_1\mid Z=z)\Prob(C\in B_2)=\Prob(T\in B_1)\Prob(C\in B_2)$ となることを使う。
+\end{proof}
+
+\noindent\textbf{依存}：\cref{prop:03-random}、ベイズの定理。\textbf{使われる場所}：\cref{cex:03-dep}、コックスモデルの章、SV3 の依存打ち切りの章。
+
+$Z$ を含むモデル（$Z$ で層別した推定や、$Z$ を正しく入れたコックスモデル）では (1) が使えるので、$Z$ を与えたハザードは一致推定できる。全体のカプラン・マイヤー曲線は、\cref{eq:03-mix} の二つの重みが違い、ハザード $\Lambda_z$ も $z$ によって違えば、一般に偏る。
+
+\begin{hanrei}[状態の悪い人が脱落する：\cref{prop:03-random} の (H1) を外す]\label[hanrei]{cex:03-dep}
+$\Prob(Z=0)=\Prob(Z=1)=\frac12$ とし、$T$ は $Z=0$ なら $\Ex(\text{率}\ 0.1)$、$Z=1$ なら $\Ex(\text{率}\ 0.4)$ に従う（単位は1/年）。$Z=0$ の人は打ち切られず（$C=\infty$）、$Z=1$ の人では $C\sim\Ex(\text{率}\ 0.3)$ で、$Z$ を与えれば $T$ と $C$ は独立とする。真の生存関数は $S(t)=\frac12(e^{-0.1t}+e^{-0.4t})$ である。
+
+観察中の人の割合は、$Z=0$ で $e^{-0.1t}$、$Z=1$ で $e^{-0.7t}$ だから、\cref{eq:03-mix} より
+\[
+\lambda^{\#}(t)=\frac{0.1e^{-0.1t}+0.4e^{-0.7t}}{e^{-0.1t}+e^{-0.7t}}=0.1+\frac{0.3}{1+e^{0.6t}}.
+\]
+$\int_0^t\frac{\dd s}{1+e^{0.6s}}=t-\frac1{0.6}\log\frac{1+e^{0.6t}}2$（微分して確かめられる）なので
+\[
+\Lambda^{\#}(t)=0.4t-\frac12\log\frac{1+e^{0.6t}}2,\qquad S^{\#}(t)=e^{-0.4t}\sqrt{\frac{1+e^{0.6t}}2}.
+\]
+$t=5$ で比べる。付表より $e^{-0.50}=0.6065$、$e^{-2.00}=0.1353$、$e^{3.00}=20.0855$ なので、$S(5)=0.3709$、$S^{\#}(5)=0.1353\times\sqrt{10.5428}=0.4393$ である。患者を何人集めても、カプラン・マイヤー推定量は、$0.371$ である5年生存率を $0.439$ 前後と推定する。差は約7ポイント、比では約 $18\%$ の過大である。
+\end{hanrei}
+
+偏りの原因は、観察中の人の構成である。5年の時点で $Z=1$ の人が占める割合は、生存者全体では $e^{-2}/(e^{-0.5}+e^{-2})=0.18$ だが、観察中の人の中では $e^{-3.5}/(e^{-0.5}+e^{-3.5})=0.05$ しかない。
+
+\begin{figure}[htbp]
+\centering
+\begin{minipage}[c]{0.49\linewidth}\centering
+\begin{tikzpicture}
+\begin{axis}[width=\linewidth,height=52mm,xlabel={$t$（年）},xmin=0,xmax=15.5,ymin=0,ymax=1.05,
+  axis lines=left,tick label style={font=\small},label style={font=\small}]
+\addplot[bkblue,very thick,domain=0:15,samples=80]{0.5*(exp(-0.1*x)+exp(-0.4*x))};
+\addplot[bkred,thick,dashed,domain=0:15,samples=80]{exp(-0.4*x)*sqrt((1+exp(0.6*x))/2)};
+\node[font=\footnotesize,bkblue,anchor=east] at (axis cs:4.3,0.32){$S(t)$};
+\node[font=\footnotesize,bkred,anchor=west] at (axis cs:4.9,0.52){$S^{\#}(t)$};
+\end{axis}
+\end{tikzpicture}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.49\linewidth}\centering
+\includegraphics[width=0.95\linewidth]{第1版/figs/ch03_bias.pdf}
+\end{minipage}
+\caption{左：\cref{cex:03-dep} の真の生存関数 $S$ と、カプラン・マイヤー推定量の行き先 $S^{\#}$。右：従属の強さ $\alpha$ と、$S(t_0)=\frac12$ となる時点でのカプラン・マイヤー推定量の偏り。曲線は理論値 $S^{\#}(t_0)-\frac12$、点は数値実験の平均、縦棒は $\pm3\,$MCSE（点の大きさに隠れる）。}\label{fig:03-bias}
+\end{figure}
+
+\subsection{独立打ち切りはデータから確かめられない}
+
+$F_1$ と $F_0$ が密度をもち、観測ハザードが $\lambda^{\#}$、打ち切りについて同じように作ったハザードが $\rho^{\#}(t)=F_0'(t)/y(t)$ だとする。$\tilde T$ のハザードは $\lambda^{\#}+\rho^{\#}$ だから、$y(t)=\exp\{-\int_0^t(\lambda^{\#}+\rho^{\#})\,\dd s\}$ である。そこで、ハザードがそれぞれ $\lambda^{\#}$、$\rho^{\#}$ の\emph{独立な} $T',C'$ をとると、$T'\wedge C'$ が $\dd t$ でイベントとして観測される確率は
+\[
+\lambda^{\#}(t)e^{-\int_0^t\lambda^{\#}\dd s}\cdot e^{-\int_0^t\rho^{\#}\dd s}\,\dd t=\lambda^{\#}(t)y(t)\,\dd t=F_1'(t)\,\dd t
+\]
+で、打ち切りについても、$\lambda^{\#}$ と $\rho^{\#}$ の役割を入れ替えて $F_0'(t)\,\dd t$ となる。つまり、どんなに従属な $(T,C)$ から出たデータも、独立な $(T',C')$ から出たデータと分布が同じである。\cref{cex:03-dep} で $Z$ を記録していなければ、データをいくら眺めても、偏りに気づく手がかりはない。独立打ち切りは、脱落の理由を調べて判断する仮定であり、検定できる仮定ではない。この識別不能性は \cite{tsiatis1975} が競合リスクの形で論じた。詳しくは SV3 で扱う。
+
+\paragraph{数値実験}
+従属の強さだけを変えて、偏りの大きさを見る。$T$ と $C$ の周辺分布をどちらも $\Ex(\text{率}\ 1)$ に固定し、同時生存関数を
+\begin{equation}
+\Prob(T>t,\ C>c)=(e^{\alpha t}+e^{\alpha c}-1)^{-1/\alpha}\qquad(\alpha>0)\label{eq:03-clayton}
+\end{equation}
+とする。これは、$T$ と $C$ の両方に働く、観測されない正の確率変数（フレイルティ）を与えたときに条件付き独立となるように作った分布で、$\alpha$ が大きいほど従属が強い。$\alpha\downarrow0$ では $T$ と $C$ は独立になる。カプラン・マイヤー推定量の行き先は $S^{\#}(t)=(2e^{\alpha t}-1)^{-1/(2\alpha)}$ である（\cref{enshu:03-B2}）。
+
+時点は $S(t_0)=\frac12$ となる $t_0=\log2$、個体数は $n=200$、反復は $20000$ 回とし、モンテカルロ標準誤差（MCSE）を付けた。シードと、「$\alpha=0$ で平均が $\frac12$ から、$\alpha>0$ で $S^{\#}(t_0)$ から $3\,$MCSE 以内」という合否の基準は、実行前に決めた。表の順位相関はケンドールの順位相関係数で、\cref{eq:03-clayton} の分布では $\alpha/(\alpha+2)$ になる。この式の証明は省くが、シミュレーションで求めた値との差が標準誤差の3倍以内であることは見た。計算には計算機を使い、コードは \texttt{verify/sim\_ch03.py} に置いた。
+
+\begin{center}
+\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{従属な打ち切りとカプラン・マイヤー推定量の偏り（$S(t_0)=0.5$）}\label{tab:03-sim}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+$\alpha$ & $0$（独立） & $0.5$ & $1$ & $2$ & $4$\\
+\midrule
+順位相関 $\alpha/(\alpha+2)$ & $0.00$ & $0.20$ & $0.33$ & $0.50$ & $0.67$\\
+イベントの割合 & $0.50$ & $0.50$ & $0.50$ & $0.50$ & $0.50$\\
+推定値の平均 & $0.5002$ & $0.5466$ & $0.5772$ & $0.6147$ & $0.6509$\\
+$S^{\#}(t_0)$ & $0.5000$ & $0.5469$ & $0.5774$ & $0.6148$ & $0.6510$\\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\end{center}
+MCSE はどれも $0.0003$ 程度で、五つの場合とも基準を満たした。独立なら偏りは見えず、従属が強いほど過大になる。イベントの割合はどの場合も半分で、打ち切りの多さからは従属の強さを読み取れない。
+
+\subsection{非情報的打ち切り}
+
+独立打ち切りは、ハザードが分かるための条件だった。もう一つ、尤度を簡単にするための条件がある。打ち切りの起こり方が $\theta$ を含んでいれば、打ち切り時刻そのものが $\theta$ の情報をもち、打ち切りの部分を尤度から落とせない。
+
+\begin{teigi}[非情報的打ち切り]\label[teigi]{def:03-noninf}
+ある時点の直前までの記録（誰がいつイベントを起こし、誰がいつ打ち切られたか、共変量）と、その時点に起こったイベントとを与えたときに、その時点で誰を打ち切るかを定める条件付き確率を、打ち切りの仕組みと呼ぶ。打ち切りの仕組みが、関心のある母数 $\theta$ を含まないとき、非情報的打ち切り（non-informative censoring）という。
+\end{teigi}
+
+ランダム打ち切りでは、打ち切りの仕組みは $C$ のハザードで決まるので、$C$ の分布が $\theta$ を含まないことと同じである。
+
+Type II 打ち切りも非情報的である。その時点のイベントが $r$ 件めだと分かれば、残りの全員が確率1で打ち切られ、そうでなければ誰も打ち切られない。この確率 $1$ と $0$ は $\theta$ を含まない。定義で「その時点に起こったイベント」も与えるのは、このためである。直前までの記録だけを与えると、次の瞬間に打ち切られる確率は、$r$ 件めのイベントが起こる確率に等しく、$\theta$ を含んでしまう。終了時刻 $T_{(r)}$ の分布は $\theta$ によるが、仕組みとは別の話である。
+
+\begin{table}[htbp]
+\centering\small
+\caption{三つの性質は別々に成り立つ}\label{tab:03-assump}
+\begin{tabular}{@{}L{0.42\linewidth}C{0.13\linewidth}C{0.17\linewidth}C{0.17\linewidth}@{}}
+\toprule
+例 & $T\indep C$ & 独立打ち切り & 非情報的\\
+\midrule
+Type I 打ち切り（$C=c$） & 成立 & 成立 & 成立\\
+$T\indep C$、$T\sim\Ex(\text{率}\ \lambda)$、$C\sim\Ex(\text{率}\ \beta\lambda)$、$\beta$ は既知 & 成立 & 成立 & 不成立\\
+Type II 打ち切り & 不成立 & 成立 & 成立\\
+\cref{cex:03-dep}（$Z$ を記録、推定したいのは $T$ の分布） & 不成立 & 全体では不成立、$Z$ を与えれば成立 & 成立\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{warnbox}[用語の混同]
+「独立で非情報的な打ち切り」とまとめて書く教材が多いが、独立打ち切りは「ハザードが分かる条件」、非情報的打ち切りは「尤度から打ち切りの因子を落とせる条件」で、\cref{tab:03-assump} の2行めと4行めのように、一方だけが成り立つことがある。また「informative censoring」という語は、文献によっては独立打ち切りが破れている場合を指す。論文を読むときは、語ではなく、書かれている式で確かめる。
+\end{warnbox}
+
+\section{ランダム打ち切りの尤度}\label{sec:03-random}
+
+尤度とは、観測されたデータの密度を母数の関数とみたものである。密度は、$\theta$ によらない測度を基準にして測らなければならない。打ち切りのあるデータ $(\tilde T,\delta)$ は、連続の部分と離散の部分が混ざるので、何の密度なのかを決めるところから始める。
+
+\begin{teiri}[ランダム打ち切り下の尤度]\label[teiri]{thm:03-random}\Shoumei\
+次を仮定する。
+\begin{description}[leftmargin=3.2em,style=sameline]
+\item[(H1)] $(T_i,C_i)$（$i=1,\dots,n$）は $i$ について独立で、$\tilde T_i<\infty$ が確率1で成り立つ。
+\item[(H2)] 各 $i$ で、$T_i$ と $C_i$ は独立である。
+\item[(H3)] $T_i$ は $(0,\infty)$ の上で、$\theta$ によらないσ有限測度 $\nu$ に関する密度 $f(t;\theta)$ をもつ（連続ならルベーグ測度、離散なら時点の個数を数える測度）。生存関数を $S(t;\theta)$ と書く。
+\item[(H4)] $C_i$ の分布 $\Prob_{C_i}$ は $\theta$ を含まない（非情報的打ち切り）。
+\end{description}
+(1) (H2), (H3) のもとで、ボレル集合 $B\subset(0,\infty)$ に対し
+\begin{equation}
+\Prob(\tilde T_i\in B,\delta_i=1)=\int_Bf(t;\theta)\,G_i(t-)\,\dd\nu(t),\qquad
+\Prob(\tilde T_i\in B,\delta_i=0)=\int_BS(c;\theta)\,\dd\Prob_{C_i}(c).\label{eq:03-joint}
+\end{equation}
+(2) (H1)〜(H4) のもとで、尤度は、$\theta$ を含まない因子を除いて
+\begin{equation}
+\mathcal L(\theta)=\prod_{i=1}^{n}f(\tilde T_i;\theta)^{\delta_i}S(\tilde T_i;\theta)^{1-\delta_i}\label{eq:03-lik}
+\end{equation}
+である。$\nu$ がルベーグ測度なら $\mathcal L(\theta)=\prod_i\lambda(\tilde T_i;\theta)^{\delta_i}e^{-\Lambda(\tilde T_i;\theta)}$ と書ける。
+\end{teiri}
+\begin{proof}
+(1) $\delta_i=1$ は $T_i\le C_i$ のことで、このとき $\tilde T_i=T_i$ である。(H2) と (U4) で $T_i$ について先に条件づけ、(H3) を使うと
+\[
+\Prob(\tilde T_i\in B,\delta_i=1)=\Prob(T_i\in B,\ C_i\ge T_i)=\int_B\Prob(C_i\ge t)f(t;\theta)\,\dd\nu(t).
+\]
+$\delta_i=0$ は $T_i>C_i$ のことで、このとき $\tilde T_i=C_i$ である。今度は $C_i$ について先に条件づけて
+\[
+\Prob(\tilde T_i\in B,\delta_i=0)=\Prob(C_i\in B,\ T_i>C_i)=\int_B\Prob(T_i>c)\,\dd\Prob_{C_i}(c).
+\]
+
+(2) $(0,\infty)\times\{0,1\}$ の上の測度 $\nu_i$ を、$\delta=1$ の側では $\nu$、$\delta=0$ の側では $\Prob_{C_i}$ と定める。(H3), (H4) より $\nu_i$ は $\theta$ によらない。(1) は、$(\tilde T_i,\delta_i)$ が $\nu_i$ に関する密度
+\[
+\{f(t;\theta)G_i(t-)\}^{\delta}\,S(t;\theta)^{1-\delta}
+\]
+をもつことを述べている。(H1) より、$n$ 人のデータの密度はこれらの積である。(H4) より $G_i(\tilde T_i-)^{\delta_i}$ は $\theta$ を含まないので、除いてよい。最後の書き換えは、$f=\lambda S$ と、連続な分布で $S=e^{-\Lambda}$ であること（\cref{cor:02-compare}）による。
+\end{proof}
+
+\noindent\textbf{依存}：(U4)、\cref{cor:02-compare}。\textbf{使われる場所}：\cref{cor:03-discrete,thm:03-trunc}、SV1 のノンパラメトリック推定とパラメトリックモデルの章。
+
+(H2) は (1) で同時確率を積に分けるところ、(H4) は基準の測度を $\theta$ によらずに選ぶところと $G_i$ を落とすところで使った。$C_i$ の分布は $i$ ごとに違ってよいので、患者ごとに追跡期間が違う Type I 打ち切り（$C_i=c_i$）も含まれる。$C_i$ の分布が $\theta$ と無関係な母数 $\eta$ をもつときは、尤度は $\theta$ だけの因子と $\eta$ だけの因子の積になり、$\theta$ の推定には前者だけを使えばよい。
+
+最小の例は、$T_i\sim\Ex(\text{率}\ \lambda)$ の場合の $\mathcal L(\lambda)=\lambda^{D}e^{-\lambda\sum_i\tilde T_i}$（$D=\sum_i\delta_i$）である。$D\ge1$ なら $\hat\lambda=D/\sum_i\tilde T_i$ となることは、概念ノート『打ち切りと尤度』にある。
+
+\begin{hanrei}[仮定を外す]\label[hanrei]{cex:03-random}
+\textbf{(H2) を外す。} $T_i\sim\Ex(\text{率}\ \lambda)$、$C_i=\lambda T_i$ とする。$C_i\sim\Ex(\text{率}\ 1)$ なので (H4) は成り立つが、$C_i$ は $T_i$ で決まるから、(H2) は成り立たない。真の値が $\lambda<1$ なら必ず $C_i<T_i$ で、$\delta_i=0$、$\tilde T_i=\lambda T_i\sim\Ex(\text{率}\ 1)$ となる。全員が $\delta_i=0$ であるデータの正しい密度は、$0<\lambda<1$ では $\prod_ie^{-\tilde T_i}$ で、$\lambda$ によらない（$\lambda\ge1$ なら必ず $\delta_i=1$ なので、$0$ である）。つまり、このデータから分かるのは $\lambda<1$ だけである。ところが、\cref{eq:03-lik} の右辺は $\exp(-\lambda\sum_i\tilde T_i)$ で、$\lambda>0$ で減少し続け、最大点をもたない。データは「誰も亡くなっていないので、ハザードは $0$ に近い」と読まれてしまう。具合の悪くなった人がイベントの前に必ず脱落する場合（たとえば $C_i=T_i/2$）も、右辺は同じ形になって壊れる。ただし、このときは $C_i$ の分布が率 $2\lambda$ の指数分布となり、(H4) も破れている。
+
+\textbf{(H4) を外す。} $T_i$ と独立に $C_i\sim\Ex(\text{率}\ \lambda)$ とする（\cref{tab:03-assump} の2行めで $\beta=1$）。(1) から $(\tilde T_i,\delta_i)$ の密度は、$\delta_i$ によらず $\lambda e^{-2\lambda\tilde T_i}$ なので、正しい尤度は $\lambda^ne^{-2\lambda\sum_i\tilde T_i}$ である。\cref{eq:03-lik} の $\lambda^De^{-\lambda\sum_i\tilde T_i}$ とは違う関数で、対数尤度の2階微分の符号を変えたものは、前者で $n/\lambda^2$、後者で $D/\lambda^2$ である。独立打ち切りは成り立っているので、後者を使っても、$D/\sum_i\tilde T_i$ は $n\to\infty$ で $\lambda$ に概収束する（(U10) と $\E[\delta_i]/\E[\tilde T_i]=\lambda$ による）。しかし、打ち切り時刻がもつ情報を捨てている。
+\end{hanrei}
+
+(H1) を外して、同じ人の記録を2回入れると、積の式は情報を2倍に数えてしまう。(H3) は尤度を書くための前提で、これがなければ \cref{eq:03-lik} は意味をもたない。
+
+\begin{kei}[離散時間の場合]\label[kei]{cor:03-discrete}\Shoumei\
+\cref{thm:03-random} の仮定のもとで、$T_i$ と $C_i$ が時点 $u_1<u_2<\cdots$ に値をとり、$T_i$ の離散時間ハザードが $\lambda_k(\theta)$ であるとする。$\tilde T_i=u_j$ の人の寄与は、$\delta_{ik}=0$（$k<j$）、$\delta_{ij}=\delta_i$ とおいて
+\[
+\prod_{k=1}^{j}\lambda_k(\theta)^{\delta_{ik}}\{1-\lambda_k(\theta)\}^{1-\delta_{ik}}.
+\]
+\end{kei}
+\begin{proof}
+$\nu$ を時点の個数を数える測度とする。\cref{eq:02-discrete} より、$\delta_i=1$ なら寄与は $\Prob(T_i=u_j)=\lambda_j\prod_{k<j}(1-\lambda_k)$、$\delta_i=0$ なら $S(u_j)=\prod_{k\le j}(1-\lambda_k)$ である。
+\end{proof}
+
+\noindent\textbf{依存}：\cref{thm:03-random}、\cref{eq:02-discrete}。\textbf{使われる場所}：\cref{sec:02-discrete} の「二値回帰として計算できる理由」を打ち切りのある場合に広げる。
+
+時点 $u_j$ で打ち切られた人が因子 $1-\lambda_j$ を出すのは、同時ならイベントを先とする約束による。時点 $u_j$ の検査を受けてイベントがなかった人を、その後に打ち切っているのである。
+
+\subsection{一般の独立打ち切り}
+
+$T_i$ と $C_i$ が独立でなくても、\cref{eq:03-lik} の形の尤度が使えることが多い。そのとき必要な条件は、\cref{def:03-indep} より強く、全員の記録で条件づけたものになる。
+
+\begin{meidai}[独立打ち切り下の尤度]\label[meidai]{prop:03-general}\Houshin\
+(H1) 個体 $i$ のイベントのハザードは $\lambda_i(t;\theta)$ である。(H2) 時点 $t$ の直前までの全員の記録を与えたとき、観察中の各個体が $[t,t+\dd t)$ にイベントを起こす条件付き確率は $\lambda_i(t;\theta)\,\dd t$ である。(H3) 打ち切りの仕組みは $\theta$ を含まない。このとき尤度は、$\theta$ を含まない因子を除いて $\prod_i\lambda_i(\tilde T_i;\theta)^{\delta_i}\exp\{-\int_0^{\tilde T_i}\lambda_i(s;\theta)\,\dd s\}$ である。
+\end{meidai}
+\begin{proof}[証明の方針]
+時間を短い区間に分け、記録全体の確率を
+\[
+\prod_{\text{区間}}\Prob(\text{イベント}\mid\text{直前までの記録})\times\Prob(\text{打ち切り}\mid\text{直前までの記録と、その区間のイベント})
+\]
+と条件付き確率の積に分ける。(H2) より、前の因子は、イベントを起こした個体について $\lambda_i\,\dd t$、起こさなかった観察中の個体について $1-\lambda_i\,\dd t$ となる。(H3) より、後の因子は落とせる。区間を細かくすると、$1-\lambda_i\,\dd t$ の積は $\exp(-\int_0^{\tilde T_i}\lambda_i)$ に近づく。
+
+省いた段階は次の三つである。記録で条件づけた確率を時点ごとに定めること、同じ区間で二人以上にイベントが起こる場合の扱い、条件付き確率の積が、ある基準測度に関する密度に収束すること。SV2 では、計数過程の補償過程を使ってこれらを埋める。計数過程に基づく扱いの文献に \cite{abgk1993}、右打ち切りの仮定を論じた文献に \cite{lagakos1979} がある。
+\end{proof}
+
+\noindent\textbf{依存}：SV2 の計数過程の尤度。\textbf{使われる場所}：見通しのために述べたもので、この章の証明には使わない。
+
+次の節では、$T_i$ と $C_i$ が独立でない Type II 打ち切りについて、この命題に頼らずに尤度を求める。結果は同じ形になる。
+
+\section{Type II 打ち切りと総試験時間}\label{sec:03-type2}
+
+$n$ 個の部品を同時に動かし、$r$ 個めが壊れた時点で試験を終える。全部が壊れるまで待たずに済み、壊れる個数を前もって決められる。$1\le r\le n$ とし、観測されるのは $T_{(1)},\dots,T_{(r)}$ と、残りの $n-r$ 個が $T_{(r)}$ を超えたことである。
+
+\begin{teiri}[Type II 打ち切りの尤度]\label[teiri]{thm:03-type2}\Shoumei\
+(H1) $T_1,\dots,T_n$ は独立で同じ分布に従う。(H2) その分布はルベーグ測度に関する密度 $f(t;\theta)$（$t>0$）をもつ。このとき $(T_{(1)},\dots,T_{(r)})$ の同時密度は
+\begin{equation}
+\frac{n!}{(n-r)!}\prod_{i=1}^{r}f(t_i;\theta)\;S(t_r;\theta)^{n-r}\qquad(0<t_1<\dots<t_r)\label{eq:03-type2}
+\end{equation}
+で、これ以外では $0$ である。
+\end{teiri}
+\begin{proof}
+(H1), (H2) と (U4) より、$i\ne j$ に対し $\Prob(T_i=T_j)=\int\Prob(T_j=t)f(t;\theta)\,\dd t=0$ である。組 $(i,j)$ は有限個だから、同時刻の故障は確率 $0$ で、無視してよい。
+
+$B\subset\{0<t_1<\dots<t_r\}$ をボレル集合とする。$(T_{(1)},\dots,T_{(r)})\in B$ が起こるとき、$k$ 番めに壊れた部品の番号を $i_k$ とすると
+\[
+(T_{i_1},\dots,T_{i_r})\in B,\qquad T_j>T_{i_r}\ \ (j\notin\{i_1,\dots,i_r\})
+\]
+である。逆に、互いに異なる番号の列 $(i_1,\dots,i_r)$ に対してこれが起これば $(T_{(1)},\dots,T_{(r)})\in B$ となる。番号の列が違えば、これらの事象は同時に起こらない。(H1) と (U4) より、列一つあたりの確率は
+\[
+\int_B\prod_{k=1}^{r}f(t_k;\theta)\cdot\Prob(T_1>t_r)^{n-r}\,\dd t_1\cdots\dd t_r
+\]
+で、列によらない。列は $n(n-1)\cdots(n-r+1)=n!/(n-r)!$ 個あるので、足し合わせて \cref{eq:03-type2} を得る。
+\end{proof}
+
+\noindent\textbf{依存}：(U4)。\textbf{使われる場所}：\cref{thm:03-W}、\cref{enshu:03-A2,enshu:03-B3,enshu:03-C1}。
+
+$n=2$、$r=1$ なら密度は $2f(t)S(t)$ で、$\Prob(T_{(1)}>t)=S(t)^2$ を微分したものと一致する。係数 $n!/(n-r)!$ は $\theta$ を含まないので、尤度は \cref{eq:03-lik} の $\tilde T_i=T_i\wedge T_{(r)}$、$\delta_i=\ind\{T_i\le T_{(r)}\}$ とした形と同じになる。しかし、導き方は違う。$C_i=T_{(r)}$ は $T_i$ と独立ではなく（\cref{prop:03-type2indep}）、\cref{thm:03-random} の (H2) が成り立たないからである。
+
+(H1) を外す例として、$n=2$、$r=1$ で二つの部品がいつも同時に壊れる（$T_1=T_2$）とする。$T_{(1)}=T_1$ の密度は $f$ で、$2fS$ ではない。(H2) を外して分布に確率 $p>0$ のジャンプがあると、$n\ge2$ では最初の二つが同時に壊れる確率が正になり、$r\ge2$ の場合に $0<t_1<\dots<t_r$ の上の密度で確率の合計を $1$ にできない。
+
+\begin{meidai}[Type II 打ち切りは独立打ち切り]\label[meidai]{prop:03-type2indep}\Shoumei\
+(H1) $T_1,\dots,T_n$ は独立である。分布は個体ごとに違ってもよく、離散でも連続でもよい。$C_i=T_{(r)}$ とすると、どの個体 $i$ についても打ち切りは独立打ち切りである。一方、さらに $T_1,\dots,T_n$ が同じ分布に従い、その分布が一点に集中していなければ、$T_i$ と $C_i$ は独立でない。
+\end{meidai}
+\begin{proof}
+$K_i(s)=\#\{j\ne i:T_j<s\}$ とおく。これは $T_i$ 以外だけで決まるので、(H1) より $T_i$ と独立である。
+
+$T_i\le T_{(r)}$ は、$T_i$ より先にイベントを起こした個体が $r-1$ 個以下であること、すなわち $K_i(T_i)\le r-1$ と同じである。同時刻のイベントがあっても、この言い換えは正しい。よって、$i$ の観測ハザードを作る $F_1$ は、(U4) と (U2) より
+\[
+F_1(t)=\Prob(T_i\le t,\ K_i(T_i)\le r-1)=\int_{(0,t]}\Prob(K_i(s)\le r-1)\,S_i(s-)\,\dd\Lambda_i(s)
+\]
+となる（$S_i,\Lambda_i$ は $T_i$ の生存関数と累積ハザード。$y(t)>0$ となる $t$ で考える）。一方、$T_i\ge s$ のとき、$T_{(r)}\ge s$ は「$s$ より前にイベントを起こした個体が $r-1$ 個以下」のことで、その個数は $K_i(s)$ に等しい。したがって $y(s)=\Prob(T_i\ge s,\ K_i(s)\le r-1)=S_i(s-)\Prob(K_i(s)\le r-1)$ である。二つを合わせると $\dd F_1=y\,\dd\Lambda_i$、すなわち $\Lambda^{\#}=\Lambda_i$ となる。
+
+後半を示す。分布関数を $F$ とし、$0<F(a)<1$ となる $a$ をとる。分布が一点に集中していないので、このような $a$ がある。$T_{(r)}>a$ のとき、$T_1,\dots,T_n$ のうち $a$ 以下のものは $r-1$ 個以下である。$J$ を二項分布 $\Bin(n-1,F(a))$ に従う確率変数とすると、(H1) より、$T_i\le a$ を与えたとき $\Prob(T_{(r)}>a\mid T_i\le a)=\Prob(J\le r-2)$、$T_i>a$ を与えたとき $\Prob(T_{(r)}>a\mid T_i>a)=\Prob(J\le r-1)$ である。$0\le r-1\le n-1$ と $0<F(a)<1$ より、二つの差 $\Prob(J=r-1)$ は正だから、独立でない。
+\end{proof}
+
+\noindent\textbf{依存}：\cref{def:02-Lambda}、(U2)、(U4)。\textbf{使われる場所}：\cref{tab:03-assump}。
+
+$n=2$、$r=1$ なら $C_1=T_{(1)}\le T_1$ がいつも成り立ち、従属していることがすぐ分かる。それでも、時点 $s$ でまだ観察が続いているという事実は、$T_1$ については「$T_1\ge s$」以上のことを何も教えない。独立打ち切りに必要なのは、このことだけである。(H1) を外すと、この理由づけは使えない。たとえば $T_2=T_1/2$、$r=1$ とすると、$C_1=T_1/2$ で個体1は必ず打ち切られ、$\Lambda^{\#}=0$ となる。
+
+\begin{teiri}[総試験時間の分布]\label[teiri]{thm:03-W}\Shoumei\
+(H1) $T_1,\dots,T_n$ は独立である。(H2) どれも $\Ex(\text{率}\ \lambda)$ に従う。$r$ をデータと無関係に決めた定数とし（$1\le r\le n$）、総試験時間（total time on test）を
+\begin{equation}
+W=\sum_{i=1}^{r}T_{(i)}+(n-r)T_{(r)}\label{eq:03-W}
+\end{equation}
+とする。$T_{(0)}=0$ とおくと、$W_k=(n-k+1)(T_{(k)}-T_{(k-1)})$（$k=1,\dots,r$）は独立に $\Ex(\text{率}\ \lambda)$ に従い、$W=\sum_{k=1}^rW_k$ である。したがって
+\[
+2\lambda W\sim\chisq_{2r}.
+\]
+\end{teiri}
+
+\cref{fig:03-W} は証明の考え方を示す。$W$ は、試験中の部品の数を時間について積分した面積である。横に切ると部品ごとの試験時間、縦に切ると $W_k$ になる。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=15mm,y=6mm,font=\footnotesize]
+\fill[bkblue!12] (0,0) rectangle (1,5);
+\fill[bkorange!18] (1,0) rectangle (2.2,4);
+\fill[bkgreen!14] (2.2,0) rectangle (4,3);
+\draw[bkblue,very thick] (0,5)--(1,5) (1,4)--(2.2,4) (2.2,3)--(4,3);
+\draw[bkblue,densely dotted,thick] (1,5)--(1,0) (2.2,4)--(2.2,0) (4,3)--(4,0);
+\draw[->] (0,0)--(5.2,0) node[right]{時間};
+\draw[->] (0,0)--(0,5.8) node[above]{試験中の個数};
+\foreach \y in {1,2,3,4,5}{\draw (0.04,\y)--(-0.04,\y) node[left]{\y};}
+\node[below] at (1,0){$T_{(1)}$}; \node[below] at (2.2,0){$T_{(2)}$}; \node[below] at (4,0){$T_{(3)}$};
+\node at (0.5,2.4){$W_1$}; \node at (1.6,2){$W_2$}; \node at (3.1,1.5){$W_3$};
+\node[anchor=west] at (4.25,1.6){試験終了（残り2個）};
+\end{tikzpicture}
+\caption{$n=5$、$r=3$ の場合の総試験時間。階段の下の面積が $W=W_1+W_2+W_3$ である。長方形の高さは $5,4,3$ と下がるが、面積 $W_k$ は独立で同じ指数分布に従う。}\label{fig:03-W}
+\end{figure}
+
+\begin{proof}
+まず $W$ を書き直す。$\sum_{k=1}^{r}(n-k+1)(T_{(k)}-T_{(k-1)})$ で $T_{(k)}$（$k<r$）の係数は $(n-k+1)-(n-k)=1$、$T_{(r)}$ の係数は $n-r+1$ なので、和は \cref{eq:03-W} に等しい。
+
+(H1), (H2) より \cref{thm:03-type2} が使え、$f(t)=\lambda e^{-\lambda t}$、$S(t)=e^{-\lambda t}$ を代入すると、$(T_{(1)},\dots,T_{(r)})$ の密度は
+\[
+\frac{n!}{(n-r)!}\lambda^r\exp\Bigl[-\lambda\Bigl\{\sum_{i=1}^{r}t_i+(n-r)t_r\Bigr\}\Bigr]\qquad(0<t_1<\dots<t_r).
+\]
+$t_k=\sum_{j=1}^{k}\frac{w_j}{n-j+1}$ と変換する。これは $w_k=(n-k+1)(t_k-t_{k-1})$ の逆で、$0<t_1<\dots<t_r$ と $w_1,\dots,w_r>0$ が一対一に対応する。ヤコビ行列は下三角行列で、対角成分が $\frac1{n-j+1}$ だから、行列式は $\prod_{j=1}^r\frac1{n-j+1}=\frac{(n-r)!}{n!}$ である。指数の中は、はじめに示した等式より $\sum_kw_k$ なので、(U7) より $(W_1,\dots,W_r)$ の密度は
+\[
+\lambda^r\exp\Bigl(-\lambda\sum_{k=1}^{r}w_k\Bigr)=\prod_{k=1}^{r}\lambda e^{-\lambda w_k}\qquad(w_1,\dots,w_r>0)
+\]
+となる。積に分かれているので、$W_k$ は独立に $\Ex(\text{率}\ \lambda)$ に従う。(U8) より結論が出る。
+\end{proof}
+
+\noindent\textbf{依存}：\cref{thm:03-type2}、(U7)、(U8)。\textbf{使われる場所}：\cref{enshu:03-A2,enshu:03-B3}。\cref{enshu:03-C1} は、これを途中で部品を取り除く試験に広げる。指数分布の寿命試験を扱う古典に \cite{epsteinsobel1954} がある。
+
+指数分布には記憶がないので、故障が一つ起こるたびに、残りの $n-k+1$ 個はすべて新品と同じ状態から始まる。$n-k+1$ 個の最小値は率 $(n-k+1)\lambda$ の指数分布で、個数を掛けると率 $\lambda$ に戻る。
+
+\begin{rei}[最小の例]\label[rei]{ex:03-W}
+$n=3$、$r=2$ で $T_{(1)}=1$、$T_{(2)}=4$ なら、$W=1+4+1\times4=9$、$W_1=3\times1=3$、$W_2=2\times3=6$ で、$W_1+W_2=9$ と合う。最尤推定も書いておく。確率モデルは $T_1,\dots,T_n$ が独立に $\Ex(\text{率}\ \lambda)$、$\lambda>0$ が未知母数である。\cref{thm:03-type2} より尤度は定数を除いて $\mathcal L(\lambda)=\lambda^re^{-\lambda W}$、対数尤度は $r\log\lambda-\lambda W$、スコアは $r/\lambda-W$ である。2階微分は $-r/\lambda^2<0$ なので、スコアを $0$ とする $\hat\lambda=r/W$ が最大点である。この例では $\hat\lambda=2/9$ となる。
+\end{rei}
+
+\begin{hanrei}[仮定を外す]\label[hanrei]{cex:03-W}
+\textbf{$r$ を定数にする代わりに、時刻 $c$ で止める（Type I 打ち切り）。} $n=1$ なら $W=T_1\wedge c\le c$ で、有界である。$2\lambda W$ はカイ二乗分布に従わない。Type I 打ち切りでは、イベント数 $D$ も確率変数になる。
+
+\textbf{(H1) を外す。} $n=2$、$r=1$ で $T_1=T_2$ なら $W=2T_1$ で、$\E[2\lambda W]=4$ となり、$\chisq_2$ の平均 $2$ と違う。
+
+\textbf{(H2) を外す。} $n=2$、$r=1$ で $T_1,T_2$ が独立に $\Unif(0,1)$ に従えば、$W=2T_{(1)}\le2$ で有界だから、どんな定数を掛けてもカイ二乗分布にはならない。
+\end{hanrei}
+
+\section{区間打ち切りと左打ち切り}\label{sec:03-interval}
+
+再発を定期検査で調べると、再発時刻は「前の検査から今回の検査まで」としか分からない。寄与が $S(a)-S(b)$ になるのは当然に見えるが、検査の時点も観測されたデータの一部である。検査の時点の分布が尤度から落ちるのは、次の条件があるからである。
+
+\begin{meidai}[区間打ち切りの尤度]\label[meidai]{prop:03-interval}\Shoumei\
+$m$ を定数、検査の時点を $0<V_1<\dots<V_m<\infty$ とし、$V_0=0$、$V_{m+1}=\infty$ とおく。$T\in(V_{K-1},V_K]$ となる番号を $K$ とする（$T=\infty$ のときは $K=m+1$）。再発が見つかれば検査をやめるので、観測されるのは $K$ と、$V_1,\dots,V_{K\wedge m}$ である。(H1) $T$ は $(V_1,\dots,V_m)$ と独立、(H2) $(V_1,\dots,V_m)$ の分布は $\theta$ を含まない、と仮定する。このとき、尤度への寄与は
+\[
+S(V_{K-1};\theta)-S(V_K;\theta)\qquad(S(\infty;\theta)\text{ は }0\text{ と読む})
+\]
+である。
+\end{meidai}
+\begin{proof}
+$k\in\{1,\dots,m+1\}$ とし、$B$ を $k\wedge m$ 次元のボレル集合とする。(H1) と (U4) で検査の時点について先に条件づけると
+\[
+\Prob(K=k,\ (V_1,\dots,V_{k\wedge m})\in B)=\E\bigl[\ind\{(V_1,\dots,V_{k\wedge m})\in B\}\{S(V_{k-1};\theta)-S(V_k;\theta)\}\bigr].
+\]
+期待値の中は $V_1,\dots,V_{k\wedge m}$ だけの関数なので、観測の密度は、$(V_1,\dots,V_{k\wedge m})$ の分布を基準の測度として $S(v_{k-1};\theta)-S(v_k;\theta)$ である。(H2) より、この測度は $\theta$ によらない。
+\end{proof}
+
+\noindent\textbf{依存}：(U4)。\textbf{使われる場所}：\cref{tab:03-contrib}、\cref{enshu:03-B4}、SV1 の区間打ち切りの章。
+
+$K=1$ なら寄与は $1-S(V_1)=F(V_1)$ で左打ち切り、$K=m+1$ なら $S(V_m)$ で右打ち切りになる。連続な $T$ でも寄与は密度ではなく確率なので、$a,b$ が近いときに $S(a)-S(b)\approx f(b)(b-a)$ となるだけで、$f(b)$ と書いてはいけない。
+
+検査ではなく、もともと正確に観測できる量に下限がある場合もある。$T$ と独立な $C_{\mathrm l}$ について、$T>C_{\mathrm l}$ なら $T$ が分かり、$T\le C_{\mathrm l}$ なら $C_{\mathrm l}$ だけが分かるとする。\cref{thm:03-random} の証明で不等号の向きを変えると $\Prob(C_{\mathrm l}\in B,\ T\le C_{\mathrm l})=\int_BF(c;\theta)\,\dd\Prob_{C_{\mathrm l}}(c)$ だから、寄与はやはり $F(C_{\mathrm l};\theta)$ である。
+
+\begin{hanrei}[(H1) を外す：症状が出てから検査する]\label[hanrei]{cex:03-visit}
+$T\sim\Ex(\text{率}\ 1)$ とし、再発するとすぐ症状が出て、その時点で検査を受けるとする。前回の検査は、たまたま $T/2$ にあったとする。$m=2$、$V_1=T/2$、$V_2=T$ で、記録される区間は $(T/2,T]$ である。これに $\Ex(\text{率}\ \lambda)$ の寄与 $e^{-\lambda T/2}-e^{-\lambda T}$ を使うと、対数の微分は $-\frac T2+\frac{T/2}{e^{\lambda T/2}-1}$ で、真の値 $\lambda=1$ での期待値は
+\[
+\E\Bigl[\frac{T/2}{e^{T/2}-1}\Bigr]-\frac12=2\sum_{k=3}^{\infty}\frac1{k^2}-\frac12=\frac{\pi^2}3-3=0.290
+\]
+である（$x=T/2$ の密度 $2e^{-2x}$ と $\frac1{e^x-1}=\sum_{j\ge1}e^{-jx}$ を使い、非負の項なので項別に積分した）。正しい尤度ならスコアの期待値は $0$ になる。正の値なので、最尤推定は真の値より大きいハザードへ引っ張られる。
+
+$T$ が率 $\lambda$ の指数分布に従うとき、この例では検査の時点 $(T/2,T)$ の分布も $\lambda$ を含むので、(H2) も破れている。(H1) だけを外すには、$U=\lambda T\sim\Ex(\text{率}\ 1)$ を使い、$V_1=U/2$、$V_2=U$ とすればよい。検査の時点の分布は $\lambda$ によらず、真の値 $\lambda=1$ では上と同じデータになるので、期待値 $0.290$ の計算もそのまま使える。
+\end{hanrei}
+
+\subsection{寄与の一覧}
+
+次の表の各行は、公式としてではなく、右の列の導出の結果として読む。切断の行は次の節で導く。
+
+\begin{table}[htbp]
+\centering\small
+\caption{尤度への寄与（$T$ は密度 $f$ をもつとする）}\label{tab:03-contrib}
+\begin{tabular}{@{}L{0.17\linewidth}L{0.35\linewidth}L{0.19\linewidth}L{0.20\linewidth}@{}}
+\toprule
+型 & 観測された事象 & 寄与 & 導出\\
+\midrule
+正確な観測 & $T=t$ & $f(t)$ & \cref{thm:03-random}\\
+右打ち切り & $T>c$ & $S(c)$ & \cref{thm:03-random}\\
+左打ち切り & $T\le c$ & $F(c)$ & \cref{prop:03-interval}（$K=1$）\\
+区間打ち切り & $a<T\le b$ & $S(a)-S(b)$ & \cref{prop:03-interval}\\
+左切断 & 正確な観測か右打ち切り。ただし $T>L$ の人だけ & $f(t)/S(L)$、$S(c)/S(L)$ & \cref{thm:03-trunc}(1)(2)\\
+右切断 & $T=t$。ただし $T\le R$ の人だけ & $f(t)/F(R)$ & \cref{thm:03-trunc}(3)\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+左切断と区間打ち切りが重なるときも、$S(L)$ で割るのは同じである。ただし、分子には、観測された事象と $T>L$ の\emph{両方}が起こる確率を置く。$L$ より前の検査も使うかどうかで分子が変わるので、組み合わせるときは生じ方に戻って導く（\cref{enshu:03-D1}）。
+
+\begin{reidai}[冒頭の5人の尤度]\label{reidai:03-five}
+$T\sim\Ex(\text{率}\ \lambda)$（単位は1/年）とし、打ち切り・検査・登録の時点は $T$ と独立で、$\lambda$ を含まないとする。冒頭の (1)〜(5) の人から $\lambda$ の最尤推定値を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:03-five}
+\textbf{確率モデルと確率・密度。} 5人の $T$ は独立に密度 $f(t;\lambda)=\lambda e^{-\lambda t}$（$t>0$）、生存関数 $S(t;\lambda)=e^{-\lambda t}$ をもち、$\lambda>0$ が未知である。
+
+\textbf{尤度。} 寄与は順に、$f(3)=\lambda e^{-3\lambda}$、$S(5)=e^{-5\lambda}$、$F(2)=1-e^{-2\lambda}$、$S(2)-S(4)=e^{-2\lambda}(1-e^{-2\lambda})$、$f(6)/S(2)=\lambda e^{-4\lambda}$ だから
+\[
+\mathcal L(\lambda)=\lambda^2e^{-14\lambda}(1-e^{-2\lambda})^2,\qquad
+\ell(\lambda)=2\log\lambda-14\lambda+2\log(1-e^{-2\lambda}).
+\]
+
+\textbf{スコア。} $\ell'(\lambda)=2/\lambda-14+4/(e^{2\lambda}-1)$。二つの分数はどちらも $\lambda$ について狭義に減少し、$\lambda\downarrow0$ で $\infty$、$\lambda\to\infty$ で $0$ に近づく。よって $\ell'$ は一度だけ正から負に変わり、その点が唯一の最大点である。
+
+\textbf{最大化。} $\ell'(\lambda)=0$ は $h(\lambda)=\frac1\lambda+\frac2{e^{2\lambda}-1}=7$ と同じである。陽には解けないので、付表で挟む。$e^{0.50}=1.6487$ より $h(0.25)=4+3.083=7.083$、$e^{0.52}=1.6820$ より $h(0.26)=3.846+2.933=6.779$。直線で補間して $\hat\lambda=0.25+0.01\times\frac{0.083}{0.304}=\mathbf{0.253}$（1/年）。
+\end{kaitou}
+
+(5) の人の寄与を $f(6)$ とすると、$14$ が $16$ になり、$\hat\lambda$ は $0.22$ 台に下がる。登録前の2年間を「再発せずに観察した期間」と数えてしまうからである。
+
+\section{切断のある標本}\label{sec:03-trunc}
+
+\subsection{左切断と右切断の条件付き尤度}
+
+切断では、標本に入るかどうかが $T$ に左右される。そこで、標本に入る前の母集団から話を始める。
+
+\begin{teiri}[切断のある標本の分布]\label[teiri]{thm:03-trunc}\Shoumei\
+(H1) $T$ と $L\ge0$ は独立である。(H2) $p_{\mathrm{in}}=\Prob(T>L)>0$。(H3) $T$ はルベーグ測度に関する密度 $f(t;\theta)$（$t>0$）をもつ。$L$ の分布を $Q$ とし、$T>L$ の個体だけを標本に入れ、その値を $(L^*,T^*)$ と書く。
+\begin{enumerate}[label=(\arabic*),leftmargin=2.6em]
+\item $L^*$ の分布は $S(l;\theta)\,\dd Q(l)/p_{\mathrm{in}}$ である。$L^*=l$ を与えたとき、$T^*$ の密度は $f(t;\theta)/S(l;\theta)$（$t>l$）で、そのハザードは、$t>l$ でもとの $\lambda(t;\theta)$ に等しい。
+\item さらに右打ち切り時刻 $C$ があり、$C>L$ で、(H1) の代わりに (H1$'$) $T$ と $(L,C)$ は独立、と仮定する。$L=l$ を与えた $C$ の分布が $\theta$ を含まなければ、$L^*=l$ を与えた $(\tilde T,\delta)$ の尤度への寄与は $f(\tilde T;\theta)^{\delta}S(\tilde T;\theta)^{1-\delta}/S(l;\theta)$ である。
+\item 右切断：$T$ と $R$ が独立、$\Prob(T\le R)>0$、(H3) のもとで、$T\le R$ の個体だけを標本に入れると、$R=r_0$ を与えた $T$ の密度は $f(t;\theta)/F(r_0;\theta)$（$0<t\le r_0$）である。
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+(1) $B_1,B_2$ をボレル集合とする。(H1), (H3) と (U4) より
+\begin{align*}
+\Prob(L\in B_1,\ T\in B_2\mid T>L)&=\frac1{p_{\mathrm{in}}}\int_{B_1}\int_{B_2\cap(l,\infty)}f(t;\theta)\,\dd t\,\dd Q(l)\\
+&=\int_{B_1}\Bigl\{\int_{B_2\cap(l,\infty)}\frac{f(t;\theta)}{S(l;\theta)}\,\dd t\Bigr\}\frac{S(l;\theta)}{p_{\mathrm{in}}}\,\dd Q(l).
+\end{align*}
+条件付き確率が定まるのは (H2) による。$S(l;\theta)=0$ となる $l$ では、内側の積分は変形の前から $0$ なので、除いてよい。$B_2=(0,\infty)$ とすると、括弧の中は $1$ だから、$L^*$ の分布が分かる。括弧の中が、$L^*=l$ を与えた $T^*$ の条件付き分布である。その生存関数は $S(t;\theta)/S(l;\theta)$（$t\ge l$）で、ハザードは $\{f(t)/S(l)\}/\{S(t)/S(l)\}=\lambda(t)$ となる。
+
+(2) (U9) より、$L=l$ を与えた $C$ の分布 $\Prob_{C\mid l}$ をとり、$G_l(t-)=\Prob(C\ge t\mid L=l)$ とおく。$\varphi$ を非負の可測関数とする。$C>L$ なので、$T>L$ で $\delta=1$ となるのは $L<T\le C$、$\delta=0$ となるのは $T>C$ の場合である。(H1$'$) と (U4) より
+\[
+\E[\varphi(L,\tilde T,\delta)\ind\{T>L\}]=\int\Bigl\{\int_l^\infty\varphi(l,t,1)f(t;\theta)G_l(t-)\,\dd t+\int\varphi(l,c,0)S(c;\theta)\,\dd\Prob_{C\mid l}(c)\Bigr\}\dd Q(l).
+\]
+$p_{\mathrm{in}}$ で割り、括弧の中を $S(l;\theta)$ で割って外に掛けると、(1) と同じく、外側は $L^*$ の分布になる。よって $L^*=l$ を与えた $(\tilde T,\delta)$ の密度は、\cref{thm:03-random} の証明と同じ基準の測度（$\delta=0$ の側は $\Prob_{C\mid l}$）に関して $\{f(t;\theta)G_l(t-)\}^{\delta}S(t;\theta)^{1-\delta}/S(l;\theta)$ である。$G_l$ は $\theta$ を含まないので落とせる。
+
+(3) (1) の計算で、範囲 $\{t>l\}$ を $\{t\le r_0\}$ に、$S(l)=\int_l^\infty f\,\dd t$ を $F(r_0)=\int_0^{r_0}f\,\dd t$ に置き換えればよい。
+\end{proof}
+
+\noindent\textbf{依存}：(U4)、(U9)、\cref{thm:03-random}。\textbf{使われる場所}：\cref{prop:03-length}、\cref{enshu:03-B5}、左切断下のカプラン・マイヤー推定量とコックスモデル（リスク集合 $\{i:L_i<t\le\tilde T_i\}$）。
+
+(1) の「ハザードは変わらない」という部分が、左切断を扱いやすくしている。登録された時点からリスク集合に入れれば、ハザードはそのまま推定できる。右切断ではこうならず、変わらないのは逆向きの比 $f(t)/F(t)$ である。
+
+\begin{rei}[最小の例]\label[rei]{ex:03-trunc}
+$T\sim\Ex(\text{率}\ \lambda)$ なら $f(t)/S(l)=\lambda e^{-\lambda(t-l)}$ で、登録後の時間 $T^*-L^*$ は $L^*$ と独立に $\Ex(\text{率}\ \lambda)$ に従う。数値例は概念ノート『打ち切りと尤度』にある。
+\end{rei}
+
+\begin{hanrei}[(H1) を外す]\label[hanrei]{cex:03-trunc}
+進行の遅い患者ほど登録が遅いとする。確率 $\frac12$ ずつで、$L=0$ かつ $T\sim\Ex(\text{率}\ 0.4)$、または $L=5$ かつ $T\sim\Ex(\text{率}\ 0.1)$ とする（単位は1/年）。$L^*=5$ の人の登録後のハザードは $0.1$ である。一方、$T$ 全体の分布は $S(t)=\frac12(e^{-0.4t}+e^{-0.1t})$ で、付表の $e^{-2.00}=0.1353$、$e^{-0.50}=0.6065$ より、定理の式が与えるハザードは $\lambda(5)=\frac{0.4\times0.1353+0.1\times0.6065}{0.1353+0.6065}=0.155$ となる。登録の遅い人のハザードを、登録直後の5年の時点で、5割以上大きく見積もることになる。$\lambda(t)$ は $0.1$ に近づくので、差は時間とともに縮む。10年の時点では、付表の $e^{-4.00}=0.0183$、$e^{-1.00}=0.3679$ より $\lambda(10)=0.114$ で、約 $14\%$ の過大である。
+\end{hanrei}
+
+(H2) は、標本に誰かが入るための条件である。(H3) は密度を書くために使った。ジャンプのある分布では、同じ計算の $f\,\dd t$ を $\dd F$ に替えればよい。
+
+\paragraph{条件付き尤度で捨てているもの}
+\cref{thm:03-trunc} の (1) では、$L^*$ の分布 $S(l;\theta)\,\dd Q(l)/p_{\mathrm{in}}$ も $\theta$ を含む。条件付き尤度は、この部分の情報を使わない。その代わり、$Q$（患者がいつ登録されるか）を知らなくてよい。$Q$ が分かっていれば、全体の尤度のほうが精度は高いが、$Q$ を間違えると偏る（\cref{enshu:03-B5}）。
+
+\paragraph{切断があると分からない部分}
+条件付き尤度は、左切断では比 $S(t)/S(l)$ だけ、右切断では比 $F(t)/F(r_0)$ だけで書かれている。したがって、分布の形を仮定しないかぎり、左切断では、どの登録時点よりも前に起こるイベントの確率は分からず、右切断では、最大の $r_0$ までに起こる割合 $F(r_0)$ が分からない。感染から発症までの時間を、すでに発症した人だけから調べても、感染者のうち何割が発症するのかは推定できない。切断と打ち切りの両方があるデータでの分布関数の推定を扱う文献に \cite{turnbull1976} がある。
+
+\begin{warnbox}[左切断の無視と不死時間バイアス]
+$T\sim\Ex(\text{率}\ \lambda)$ で打ち切りがないとき、左切断を無視した推定量 $n/\sum_iT_i^*$ は、(U10) より $1/\E[T^*]$ に概収束する（$\E[L^*]<\infty$ とする）。\cref{ex:03-trunc} より $\E[T^*]=\E[L^*]+1/\lambda$ なので、極限は
+\[
+\frac{\lambda}{1+\lambda\,\E[L^*]}<\lambda
+\]
+である。$\lambda=0.2$（1/年）、$\E[L^*]=5$ 年なら半分になる。登録されるまでの時間は、死亡していないことが登録の条件になっているので、死亡が起こりえない。これを観察時間に数えることによる偏りを、不死時間バイアス（immortal time bias）という。「2年後に薬を始めた人」を治療開始からではなく診断日から数えると、最初の2年間について同じことが起こる。薬剤疫学での例を論じた文献に \cite{suissa2008} がある。
+\end{warnbox}
+
+\subsection{有病者を調べると長い寿命が集まる}
+
+ある日に入院している患者を全員調べて、入院期間の分布を推定するとする。長く入院する人ほど、その日に居合わせやすい。これも左切断で、$L$ は、入院した日から調査日までの経過時間である。$L$ は、調査日より前に退院した人（$T\le L$）にも定まる。標本に入った人の $L^*$ が、「調査日までにすでに入院していた時間」になる。入院する人数がどの日も同じくらいなら、$L$ の分布は一様とみなせる。
+
+\begin{meidai}[長さバイアス]\label[meidai]{prop:03-length}\Shoumei\
+(H1) $T$ と $L$ は独立で、$T$ は密度 $f$ をもつ。(H2) $L$ は $(0,A)$ 上の一様分布に従う（過去 $A$ 年間、発生が一定）。(H3) $\E[T]<\infty$。$T>L$ の個体だけを標本に入れると、次が成り立つ。
+\begin{enumerate}[label=(\arabic*),leftmargin=2.6em]
+\item $T^*$ の密度は $\dfrac{(t\wedge A)f(t)}{\E[T\wedge A]}$（$t>0$）、$L^*$ の密度は $\dfrac{S(l)}{\E[T\wedge A]}$（$0<l<A$）である。
+\item $A\to\infty$ とすると、これらの密度は各点で $\dfrac{tf(t)}{\E[T]}$、$\dfrac{S(l)}{\E[T]}$ に収束する。$(L^*,T^*)$ の同時密度は $\dfrac{f(t)}{\E[T]}\ind\{0<l<t\}$ に収束する。
+\item $\E[T^2]<\infty$ なら、(2) の極限の分布での $T^*$ の平均は $\dfrac{\E[T^2]}{\E[T]}=\E[T]+\dfrac{\Var(T)}{\E[T]}$ である。
+\end{enumerate}
+\end{meidai}
+\begin{proof}
+(1) (H2) より $\dd Q(l)=\dd l/A$ で、(U4) より $\int_0^AS(l)\,\dd l=\E[\int_0^A\ind\{T>l\}\,\dd l]=\E[T\wedge A]$ だから、$p_{\mathrm{in}}=\E[T\wedge A]/A$ である。(H1) と \cref{thm:03-trunc} の証明の1行めより、$(L^*,T^*)$ の同時密度は
+\[
+\frac{f(t)}{\E[T\wedge A]}\qquad(0<l<A,\ t>l)
+\]
+となる。$l$ について積分すると $l$ の動く範囲の長さが $t\wedge A$ なので $T^*$ の密度が、$t$ について積分すると $L^*$ の密度が出る。
+
+(2) (H3) と (U3) の単調収束定理より、$\E[T\wedge A]\to\E[T]$ である。分子は $A$ が $t$、$l$ を超えれば変わらない。極限の三つの関数は、どれも積分すると $1$ になる（$\int_0^\infty S(l)\,\dd l=\E[T]$）。
+
+(3) $\int_0^\infty t\cdot tf(t)\,\dd t/\E[T]=\E[T^2]/\E[T]$ に $\E[T^2]=\E[T]^2+\Var(T)$ を代入する。
+\end{proof}
+
+\noindent\textbf{依存}：\cref{thm:03-trunc}、(U3)、(U4)。\textbf{使われる場所}：\cref{enshu:03-A4,enshu:03-B5,enshu:03-C3}。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=11mm,y=4.6mm,font=\footnotesize]
+\draw[->] (-0.2,-0.5)--(9.6,-0.5) node[right]{暦の時間};
+\draw[bkred,thick] (6,-0.7)--(6,8.7) node[above]{調査日};
+\foreach \y/\a/\b in {8/0.3/1.4,6/1.6/2.2,5/2.4/4.6,3/1.0/2.7,1/5.0/5.7}{\draw[gray!70,line width=1.6pt] (\a,\y)--(\b,\y);\fill[gray!70] (\a,\y) circle(1.5pt);}
+\foreach \y/\a/\b in {7/0.9/7.8,4/3.2/9.0,2/4.6/6.8}{\draw[bkblue,line width=1.8pt] (\a,\y)--(\b,\y);\fill[bkblue] (\a,\y) circle(1.7pt);}
+\draw[<->] (3.2,3.35)--(5.97,3.35); \node[below,inner sep=1.5pt,fill=white] at (5.25,3.3){$L^*$};
+\draw[<->] (0.9,7.55)--(7.8,7.55); \node[above,inner sep=1.5pt] at (3.6,7.55){$T^*$};
+\node[anchor=west,bkblue] at (7.0,2){標本に入る};
+\node[anchor=west,gray] at (1.5,1){標本に入らない};
+\end{tikzpicture}
+\caption{有病者の調査。線分は1人の発病から終わりまでを表す。発病はどの時期も同じ頻度で起こるが、調査日をまたぐのは長い線分に偏る。}\label{fig:03-length}
+\end{figure}
+
+\begin{rei}\label[rei]{ex:03-length}
+$T\sim\Ex(\text{率}\ \lambda)$ なら、(2) の極限の $T^*$ の密度は $\lambda^2te^{-\lambda t}$ で、$\Ga(\text{形状}\ 2,\text{率}\ \lambda)$ に従う。平均は $2/\lambda$ で、母集団の平均 $1/\lambda$ の2倍になる。
+\end{rei}
+
+\begin{hanrei}[(H2) を外す]\label[hanrei]{cex:03-length}
+$L=0$ が確率1で成り立つ、すなわち発病した日に全員を登録するなら、$T>L$ はいつも成り立ち、$T^*$ の分布は $T$ と同じである。長さバイアスは「有病者を調べたから」ではなく、「過去に発病した人を、発病の時期によらず一様に集めたから」生じる。流行の始まったばかりの病気では発病が最近に偏るので、$tf(t)/\E[T]$ で補正すると、補正しすぎになる。
+\end{hanrei}
+
+(H3) を外して $\E[T]=\infty$ とすると、$A\to\infty$ で $\E[T\wedge A]\to\infty$ となり、(2) の密度は各点で $0$ に収束する。さらに、どの $M>0$ についても $\Prob(T^*\le M)=\int_0^M\frac{(t\wedge A)f(t)}{\E[T\wedge A]}\,\dd t\le\frac{M}{\E[T\wedge A]}\to0$ なので、確率は無限の先へ逃げ、極限の分布は存在しない。
+
+\begin{linkbox}
+打ち切りの分類は、次の章以降で推定量の仮定として使う。独立打ち切りはカプラン・マイヤー推定量とログランク検定の前提、条件付き独立打ち切りはコックスモデルの前提である。独立打ち切りが疑わしいときの重み付けと感度分析は SV3、計数過程による一般の尤度は SV2 で扱う。打ち切りと切断の標準的な教科書に \cite{kleinmoeschberger2003,kp2002} がある。この章の証明は、これらを写さずに組み立てた。
+\end{linkbox}
+
+\begin{summarybox}
+\begin{itemize}
+\item 尤度の寄与は、データの生じ方を書いて、観測された事象の確率（密度）を求める。\cref{tab:03-contrib} はその結果である。
+\item 打ち切りは「標本に入るが、値が範囲でしか分からない」、切断は「条件を満たさない個体が標本に入らない」。
+\item 独立打ち切り：観察中の人のハザードが、生存者全体のハザードに等しい。$T\indep C$ は十分条件だが必要条件ではない。データからは確かめられない。
+\item 非情報的打ち切り：打ち切りの仕組みが $\theta$ を含まない。尤度から打ち切りの因子を落とせる。
+\item 条件付き独立打ち切り（$T\indep C\mid Z$）だけでは、全体のカプラン・マイヤー推定量は偏りうる。$Z$ を与えたハザードは推定できる。
+\item Type II 打ち切りは $T\indep C$ を満たさないが独立打ち切りである。尤度は \cref{eq:03-type2} で求める。指数分布なら $2\lambda W\sim\chisq_{2r}$。時刻で止める試験では成り立たない。
+\item 左切断は $S(L)$ で、右切断は $F(R)$ で割る。左切断を無視すると、ハザードを小さく推定する。
+\item 発生が一定の有病者の調査では、寿命の密度は $tf(t)/\E[T]$ に近づく。
+\end{itemize}
+\textbf{この章の訳語}：打ち切り censoring／切断 truncation／独立打ち切り independent censoring／非情報的打ち切り non-informative censoring／総試験時間 total time on test／長さバイアス length bias／不死時間バイアス immortal time bias／フレイルティ frailty。
+\end{summarybox}
+
+\section{演習}\label{sec:03-enshu}
+
+数値は、四則演算・平方根と付表（指数・常用対数、カイ二乗分布）で求める。使う道具は A だけに書いた。
+
+\begin{enshu}[\Nan{A} 使う道具：\cref{tab:03-contrib}。目安8分]\label{enshu:03-A1}
+治療から再発までの時間 $T$（年）は $\Ex(\text{率}\ \lambda)$（平均 $1/\lambda$）に従う。打ち切り・検査・登録・調査の時点は $T$ と独立で、$\lambda$ を含まない。次の各人について、打ち切りか切断かを含めて型を述べ、尤度への寄与を書け。
+(a) 治療の4年後に再発した。
+(b) 治療の3年後に転居し、それまで再発はなかった。
+(c) 1年後の検査では異常がなく、2年後の検査で再発が見つかった。
+(d) 治療の1.5年後に別の施設から移って登録された。登録前に再発した人は登録されない。治療の5年後まで再発がなく、観察を終えた。
+(e) ある調査日までに再発した人だけを集めた名簿に載っていた。治療から調査日までは6年で、再発は治療の2年後だった。
+\end{enshu}
+
+\begin{enshu}[\Nan{A} 使う道具：\cref{thm:03-W}。目安8分]\label{enshu:03-A2}
+寿命が独立に $\Ex(\text{率}\ \lambda)$（平均 $1/\lambda$）に従う部品10個を同時に試験し、4個めが壊れた時点で終えた。故障時刻（単位100時間）は $2,5,9,14$ だった。(1) 総試験時間 $W$ と、$\lambda$ の最尤推定値を求めよ。(2) 平均寿命 $1/\lambda$ の95\%信頼区間を求めよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{A} 使う道具：\cref{def:03-crude}、大数の法則。目安10分]\label{enshu:03-A3}
+$T\sim\Ex(\text{率}\ \lambda)$ と $C\sim\Ex(\text{率}\ \rho)$ は独立とし、$\tilde T=T\wedge C$、$\delta=\ind\{T\le C\}$ とする。(1) $\Prob(\tilde T\ge t)$ と $\Prob(\tilde T\le t,\delta=1)$ を求め、$\int_0^t\dd\Prob(\tilde T\le s,\delta=1)/\Prob(\tilde T\ge s)=\lambda t$ を確かめよ。(2) 独立な $n$ 人のデータで $n\to\infty$ とする。イベントが観測された人だけの $\tilde T_i$ の平均は、何に概収束するか。$\lambda=\rho=0.1$ のとき、真の平均 $1/\lambda$ と比べよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{A} 使う道具：\cref{prop:03-length}。目安8分]\label{enshu:03-A4}
+ある病気の罹病期間 $T$ は $(0,\theta)$ 上の一様分布に従う。発病の頻度はどの時期も一定で、発病の時期と $T$ は独立とする。ある日にこの病気にかかっている人を全員調べ、罹病期間 $T^*$ を最後まで追跡して測った。(1) $T^*$ の密度と平均を求めよ。(2) 調査日までにすでに罹病していた時間 $L^*$ の密度と平均を求めよ。(3) $T^*$ の標本平均をそのまま $\E[T]$ の推定値とすると、何倍に見積もることになるか。
+\end{enshu}
+
+\begin{enshu}[\Nan{B} 目安25分]\label{enshu:03-B1}
+$T_i\sim\Ex(\text{率}\ \lambda)$ と $C_i\sim\Ex(\text{率}\ \beta\lambda)$（$i=1,\dots,n$）はすべて独立で、$\beta>0$ は既知とする。$(\tilde T_i,\delta_i)=(T_i\wedge C_i,\ind\{T_i\le C_i\})$ を観測し、$D=\sum_i\delta_i$ とする。(1) $\tilde T_i$ と $\delta_i$ が独立であることを示せ。(2) $\lambda$ の最尤推定量 $\hat\lambda$ を求めよ。(3) $D\ge1$ のとき、$\prod_i\lambda^{\delta_i}e^{-\lambda\tilde T_i}$ を最大にする $\hat\lambda'$ を求めよ。$D=0$ のときはどうなるか。また、この式と (2) の尤度のそれぞれについて、対数をとってフィッシャー情報量（2階微分の符号を変えたものの期待値）を計算し、比べよ。(4) $\beta$ が未知のときの $\lambda$ の最尤推定量を求めよ。ただし $0<D<n$ とする。
+\end{enshu}
+
+\begin{enshu}[\Nan{B} 目安20分]\label{enshu:03-B2}
+$\alpha>0$ とし、$(T,C)$ の同時生存関数が $\Prob(T>t,C>c)=(e^{\alpha t}+e^{\alpha c}-1)^{-1/\alpha}$（$t,c\ge0$）であるとする。$\tilde T=T\wedge C$、$\delta=\ind\{T\le C\}$ とする。(1) $T$ と $C$ の周辺分布を求め、$T$ と $C$ が独立でないことを示せ。(2) $\Prob(\tilde T\le t,\delta=1)$ を $t$ で微分して $\Prob(\tilde T\ge t)$ で割ったものを $\lambda^{\#}(t)$ とする。$\lambda^{\#}(t)$ を求め、$S^{\#}(t)=\exp\{-\int_0^t\lambda^{\#}(s)\,\dd s\}$ が $(2e^{\alpha t}-1)^{-1/(2\alpha)}$ であることを示せ。(3) $t=\log2$ で、$\alpha=1,2$ と、$\alpha\downarrow0$、$\alpha\to\infty$ のときの $S^{\#}(t)$ を求め、$\Prob(T>t)$ と比べよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{B} 目安25分]\label{enshu:03-B3}
+寿命が独立に $\Ex(\text{率}\ \lambda)$ に従う $n$ 個の部品を同時に試験し、$r$ 個めが壊れた時点で終える（$3\le r\le n$）。$T_{(1)}<\dots<T_{(r)}$ を故障時刻、$W=\sum_{i=1}^rT_{(i)}+(n-r)T_{(r)}$ とする。(1) 最尤推定量 $\hat\lambda=r/W$ の平均を求め、$\lambda$ の不偏推定量を $W$ の関数として作り、その分散を求めよ。(2) 試験にかかる時間の平均 $\E[T_{(r)}]$ を求めよ。(3) 「10個を試験して5個めの故障で終える」試験と、「5個を試験してすべて壊れるまで続ける」試験を、$\lambda$ の推定の精度と、試験時間の平均について比べよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{B} 目安25分]\label{enshu:03-B4}
+再発までの時間が独立に $\Ex(\text{率}\ \lambda)$ に従う $n$ 人を、時点 $\Delta,2\Delta,\dots,m\Delta$ で検査する。検査の時点はあらかじめ決めてあり、再発は次の検査で必ず見つかる。$k$ 回めの検査で初めて再発が見つかった人の数を $d_k$、$d=\sum_{k=1}^md_k$ とし、残りの $n-d$ 人は $m\Delta$ まで再発がなかった。(1) $M=\sum_{k=1}^m(k-1)d_k+m(n-d)$ とおく。$\lambda$ の最尤推定値を $d,M,\Delta$ で表せ。$(0,\infty)$ に最尤推定値が存在しないのは、どのようなデータのときか。(2) $n=20$、$\Delta=2$（年）、$m=3$、$(d_1,d_2,d_3)=(6,4,3)$ のときの値を求めよ。(3) 再発が見つかった時点を再発時刻とみなし、$m\Delta$ で右打ち切りのあるデータとして推定すると、どうなるか。(2) のデータと、$n\to\infty$ の極限の両方で比べよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{B} 目安30分]\label{enshu:03-B5}
+発病から死亡までの時間は $T\sim\Ex(\text{率}\ \lambda)$ とする。ある調査日に生存している患者 $n$ 人を集め、発病から調査日までの時間 $L_i^*$ と、発病から死亡までの時間 $T_i^*$ を（調査後の追跡で）観測した。患者どうしは独立とする。(1) 発病の頻度が過去ずっと一定で、$(L_i^*,T_i^*)$ の同時密度が $\lambda f(t;\lambda)\ind\{0<l<t\}$（$f(t;\lambda)=\lambda e^{-\lambda t}$）であるとき、$\lambda$ の最尤推定量 $\hat\lambda_{\mathrm f}$ を求めよ。(2) $L_i^*=l_i$ を与えた $T_i^*$ の条件付き密度による最尤推定量 $\hat\lambda_{\mathrm c}$ を求め、(1) とフィッシャー情報量を比べよ。(3) 実際には、発病から調査日までの時間 $L$ が、集団全体では $T$ と独立に $\Ex(\text{率}\ \gamma)$ に従っていたとする（調査日に生存している $T>L$ の人だけが標本に入る）。$n\to\infty$ のとき、$\hat\lambda_{\mathrm f}$ と $\hat\lambda_{\mathrm c}$ は何に概収束するか。
+\end{enshu}
+
+\begin{enshu}[\Nan{C} 目安60分]\label{enshu:03-C1}
+$n$ 個の部品の寿命は独立で、密度 $f$、生存関数 $S$ をもつ同じ分布に従う。$k$ 個めの故障（$k=1,\dots,r$）が起こった直後に、まだ動いている部品から $m_k$ 個を無作為に選んで試験から取り除く。$m_k\ge0$ は前もって決めた整数で、$\sum_{k=1}^r(m_k+1)=n$ とする。どの部品を取り除くかは、残っている部品のすべての選び方が同じ確率で、それまでの記録を与えたとき、残っている部品の将来の寿命とは独立に選ぶ。観測される故障時刻を $X_1<\dots<X_r$ とし、$\gamma_k=\sum_{j=k}^r(m_j+1)$ とおく。
+(1) $\gamma_k$ が $k$ 個めの故障の直前に試験中の部品の数であることを確かめ、$(X_1,\dots,X_r)$ の同時密度が
+\[
+\prod_{k=1}^{r}\gamma_k\,f(x_k)\,S(x_k)^{m_k}\qquad(0<x_1<\dots<x_r)
+\]
+であることを示せ。
+(2) 寿命が $\Ex(\text{率}\ \lambda)$ に従うとき、$X_0=0$ として、$\gamma_k(X_k-X_{k-1})$（$k=1,\dots,r$）が独立に $\Ex(\text{率}\ \lambda)$ に従うことを示せ。
+(3) $W=\sum_{k=1}^r(m_k+1)X_k$ とおく。$\lambda$ の最尤推定量と、信頼係数 $1-\varepsilon$ の信頼区間を求めよ。区間の幅の分布は、取り除く計画 $(m_1,\dots,m_r)$ によるか。
+(4) $m_1=\dots=m_{r-1}=0$、$m_r=n-r$ のとき、(1) はどの試験の密度になるか。
+\end{enshu}
+
+\begin{enshu}[\Nan{C} 目安60分]\label{enshu:03-C2}
+$T,C$ は $(0,\infty]$ に値をとる確率変数で、独立とは限らない。$T\wedge C<\infty$ が確率1で成り立つとし、$\tilde T=T\wedge C$、$\delta=\ind\{T\le C\}$、$S(t)=\Prob(T>t)$、$y(t)=\Prob(\tilde T\ge t)$、$F_j(t)=\Prob(\tilde T\le t,\delta=j)$（$j=0,1$）とおく。
+(1) すべての $t\ge0$ で $\Prob(\tilde T>t)\le S(t)\le\Prob(\tilde T>t)+F_0(t)$ を示せ。
+(2) $F_0$ は連続とする。$(\tilde T,\delta)$ の分布だけが分かっているとき、(1) の不等式は改良できないことを示せ。すなわち、$(\tilde T,\delta)$ と同じ分布を与える別の組 $(T',C')$ で、上の限界に等しいものと、下の限界にいくらでも近いものを作れ。
+(3) $y(t)>0$ とし、$\Lambda^{\#}(t)=\int_{(0,t]}\dd F_1(s)/y(s)$、$S^{\#}(t)=\prod_{(0,t]}(1-\dd\Lambda^{\#}(s))$（積積分）とする。$S^{\#}(t)$ も (1) の二つの限界の間にあることを示し、$|S^{\#}(t)-S(t)|\le F_0(t)$ を導け。
+(4) $Z$ は確率 $\frac12$ ずつで $0,1$ をとり、$Z=0$ なら $T\sim\Ex(\text{率}\ 0.1)$、$C=\infty$、$Z=1$ なら $T\sim\Ex(\text{率}\ 0.4)$、$C\sim\Ex(\text{率}\ 0.3)$ で $T$ と $C$ は独立とする。$t=5$ で (1) の二つの限界と $S(5)$ を求めよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{C} 目安50分]\label{enshu:03-C3}
+$T$ は密度 $f$、生存関数 $S$、有限な平均 $\E[T]$ をもつ正の確率変数とする。ある調査で観測される組 $(L^*,T^*)$ の同時密度が $f(t)\ind\{0<l<t\}/\E[T]$ であるとする。$L^*$ は調査日までにすぎた時間、$X=T^*-L^*$ は調査日から後の残りの時間である。
+(1) $L^*$ と $X$ が同じ分布に従うことを示し、その密度を求めよ。
+(2) $\E[T^2]<\infty$ のとき、$\E[X]=\E[T^2]/(2\E[T])$ を示せ。$\E[X]\ge\E[T]$ となるための、$\Var(T)$ と $\E[T]$ についての必要十分条件を求めよ。
+(3) $L^*$ と $X$ が独立であることは、$T$ が指数分布に従うことと同値であることを示せ。
+\end{enshu}
+
+\begin{enshu}[\Nan{D} 目安4時間以上]\label{enshu:03-D1}
+治療の後、途中から登録され、定期検査で再発を調べる研究を考える。$T$ を治療から再発まで、$L$ を治療から登録までの時間とし、登録の時点で検査を受けて再発のない人だけが標本に入る。登録後は $L<V_1<\dots<V_m$ に検査を受け、再発が見つかれば検査をやめる。
+(1) 必要な仮定を番号で書き、標本に入った1人の尤度への寄与を、データの生じ方から導け。
+(2) 次の変更のうち二つ以上を選び、寄与がどう変わるか、どの仮定を足す必要があるかを論じよ。(a) 登録時の検査は、再発を確率 $q<1$ でしか見つけられない。(b) 治療の時点が正確に分からず、ある区間に入ることだけが分かる。(c) 検査では、再発の有無のほかに検査値も測り、その値によって次の検査までの間隔を変える。
+(3) $T$ が指数分布かワイブル分布に従うとして、模擬データを作り、(1) の尤度による推定と、切断を無視した推定、検査で見つかった時点を再発時刻とみなした推定を比べる実験を計画し、実行せよ。
+\end{enshu}
