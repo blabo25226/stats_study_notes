@@ -1,0 +1,753 @@
+\chapter{離散時間マルコフ連鎖}\label{ch:05}
+
+\begin{goalbox}
+\begin{enumerate}
+\item マルコフ性と強マルコフ性を式で述べて証明し、停止時刻でない時刻では使えないことを例で示せる。
+\item $f(X_n)-\sum_{k<n}(\mathsf P-I)f(X_k)$がマルチンゲールになることを使い、到達確率と平均到達時間の方程式を立てて、正しい解を選べる。
+\item 再帰性・正再帰性を判定し、定常分布の存在と一意性を、仮定を確かめて結論できる。
+\item 分布の収束（非周期性が要る）と時間平均の収束（非周期性は要らない）を区別して使える。
+\item メトロポリス・ヘイスティングス法について、不変性、分布の収束、大数の法則、中心極限定理の4つを、それぞれの条件とともに言い分けられる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad 第1章の\cref{def:filtration,def:stopping,def:Ftau}。第2章の\cref{def:mart,cor:stopped}。第3章の\cref{cor:super}（演習で使う）。第4章の\cref{thm:mclt4}（演習で使う）。PR1（測度論・ルベーグ積分）の第1章、第5章、第6章。PR2（測度論的確率論）の第3章（条件付き期待値）、第4章の定理4.15（演習だけ）、第5章（大数の強法則）、第12章（マルコフ連鎖の存在）。行列の固有値と固有ベクトル。
+
+\noindent\textbf{この章の位置}\quad 有限状態の遷移行列の計算と例題は、ノート「マルコフ連鎖の遷移と収束」で扱った。この章は、状態が可算個の場合の一般論を証明し、最後の節で一般の状態空間のマルコフ連鎖と、マルコフ連鎖モンテカルロ法（MCMC）の根拠を整理する。証明の道具は、強マルコフ性で道を「同じ状態に戻るまでの区間」に切ることと、独立な2本の道を出会うまで走らせることの2つである。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{証明なしに使う定理（番号はPR1・PR2のもの）}\label{tab:05-pre}
+\begin{tabular}{L{55mm}L{101mm}}
+\toprule
+番号と題 & この章で使う形 \\
+\midrule
+PR1 定理1.18、系1.21 & $\pi$-$\lambda$定理。$\pi$-系の上で一致する2つの確率は、生成する$\sigma$加法族の上で一致する \\
+PR1 定理5.4、定理5.16 & 単調収束定理、優収束定理（有界収束を含む） \\
+PR1 定理6.11、定理6.12 & トネリの定理、フビニの定理 \\
+PR2 定理4.15 & スラツキーの定理（演習だけ） \\
+PR2 定理5.10 & 対ごとに独立で同分布の可積分な列の大数の強法則 \\
+PR2 系12.11、定理12.12 & マルコフ連鎖の存在。確率核の列から過程を作るイオネスク・トゥルチャの定理 \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+このほか、\cref{sec:05-mcmc}の一般状態空間の定理（\cref{thm:general5,thm:drift5,thm:clt5}）は、文献を引用して使う。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{この章の記号}\label{tab:05-symbols}
+\begin{tabular}{L{42mm}L{114mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$E$、$i,j,k$ & 空でない可算な状態空間と、その点 \\
+$\mathsf P=(p_{ij})$、$p^{(n)}_{ij}$ & 遷移行列と、$\mathsf P^n$の$(i,j)$成分。確率$P$と区別して立体で書く \\
+$\mathsf Pf(i)$、$\lambda\mathsf P$ & $\sum_jp_{ij}f(j)$（関数は列ベクトル）と、$\sum_ip_{ij}\lambda_i$を第$j$成分とする行ベクトル \\
+$\lambda$、$P_i$、$E_i$、$P_\lambda$ & 初期分布。$i$から出発する連鎖の道の法則とその期待値、$P_\lambda=\sum_i\lambda_iP_i$ \\
+$H_A$、$T_i$ & $\min\{n\ge0:X_n\in A\}$と、$\min\{n\ge1:X_n=i\}$（$\min\emptyset=\infty$） \\
+$f_i$、$m_i$ & $P_i(T_i<\infty)$と$E_i[T_i]$ \\
+$\pi$ & 定常分布（不変な確率）。MCMCの節では、目標の分布とその密度。円周率は使わない \\
+$\norm{\mu-\nu}$ & 全変動距離$\sup_A\abs{\mu(A)-\nu(A)}$ \\
+$r(x)$、$\alpha(x,y)$ & MH法の棄却確率と受理確率 \\
+$r$、$\lambda$、$\rho$（引数なし） & $r$は回数・歩数の番号にも使う。$\lambda$は固有値に近い量（$1-a-b$）とドリフトの定数にも、$\rho$は$q/p$や収束の速さの定数にも使う。意味はその場で書く \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\section{遷移行列とマルコフ性}\label{sec:05-chain}
+
+遺伝子が「オフ」と「オン」を行き来し、1分ごとに観測するとする。次の状態の確率が今の状態だけで決まるなら、オフからオンに移る確率と、その逆の確率の2つの数で、道全体の確率が決まる。この章で調べるのは、長い時間の後に何が起きるかである。どの状態にも何度も戻るのか、分布は落ち着くのか、時間平均は何に近づくのか。これを述べるには、まず「今の状態だけで決まる」を式にする必要がある。過去をどこまで含めるかはフィルトレーションで表す。
+
+\begin{teigi}[マルコフ連鎖]\label{def:chain5}
+$E$は空でない可算集合とする。$p_{ij}\ge0$、$\sum_{j\in E}p_{ij}=1$（$i\in E$）をみたす$\mathsf P=(p_{ij})$を\emphx{遷移行列}という（推移行列ともいう）。$E$に値をとる$(\mathcal F_n)$-適合な列$(X_n)_{n\ge0}$が、すべての$n\ge0$と$j\in E$で
+\[
+\Prob(X_{n+1}=j\mid\mathcal F_n)=p_{X_nj}\qquad\text{a.s.}
+\]
+をみたすとき、$(X_n)$を$(\mathcal F_n)$に関する遷移行列$\mathsf P$の\emphx{マルコフ連鎖}（Markov chain）という。$X_0$の分布$\lambda$を\emphx{初期分布}という。
+\end{teigi}
+
+当てはまる例は、独立な$\pm1$の和$S_n$（$E=\Z$）である。当てはまらない例は、$S_n$の最大値$M_n=\max_{k\le n}S_k$で、$M_n=1$でも、今$S_n=1$にいる道と下がった道とで、次に$M$が増える確率が違う。
+
+定義の式を$n$回使うと、有限個の時刻の確率は
+\begin{equation}\label{eq:05-fdd}
+\Prob(X_0=i_0,\dots,X_n=i_n)=\lambda_{i_0}p_{i_0i_1}p_{i_1i_2}\cdots p_{i_{n-1}i_n}
+\end{equation}
+となる。実際、$\{X_0=i_0,\dots,X_n=i_n\}\in\mathcal F_n$の上で$X_n=i_n$なので、次の時刻の条件を足すと確率は$p_{i_ni_{n+1}}$倍になる。逆に、どの$\lambda$と$\mathsf P$にも、\cref{eq:05-fdd}をみたすマルコフ連鎖がある（PR2 系12.11。$E$を整数の部分集合とみなす。$\mathcal F_n=\sigma(X_0,\dots,X_n)$とする）。
+
+道の全体$E^{\N_0}$（$\N_0=\{0,1,2,\dots\}$）に、各座標が可測になる最小の$\sigma$加法族$\mathcal S$を入れる。\cref{eq:05-fdd}は$\pi$-系をなす事象（はじめの有限個の座標を指定する事象と$\emptyset$）の確率を与えるので、PR1 系1.21より、道$X=(X_0,X_1,\dots)$の法則は$\lambda$と$\mathsf P$だけで決まる。$X_0=i$のときの道の法則を$P_i$、その期待値を$E_i$と書く。両辺を$\pi$-系の上で比べると、一般の初期分布では$P_\lambda=\sum_i\lambda_iP_i$である。
+
+\begin{rei}[遺伝子のオンとオフ]\label{ex:gene5}
+$E=\{\text{オフ}=0,\ \text{オン}=1\}$で、$p_{01}=0.2$、$p_{10}=0.3$とする。行が今の状態、列が次の状態で、
+\[
+\mathsf P=\begin{pmatrix}0.8&0.2\\0.3&0.7\end{pmatrix},\qquad\mathsf P^2=\begin{pmatrix}0.70&0.30\\0.45&0.55\end{pmatrix}
+\]
+である。オフから出て2分後にオンである確率は$p^{(2)}_{01}=0.8\times0.2+0.2\times0.7=0.30$で、途中の状態で場合を分けた和になっている。$\mathsf P^n$の行は、$n$を大きくすると$(0.6,0.4)$に近づく。出発がオフかオンかは忘れられる。これが起こる条件を、この章で調べる。
+\end{rei}
+
+次の定理は、定義の「次の1歩」を「これから先の道の全体」に広げる。後で使うのは、道の関数$F$（何回$j$を訪れるか、最初に$A$に着くのはいつか、など）の条件付き期待値である。
+
+\begin{teiri}[マルコフ性]\label{thm:markov5}
+(H1) $(X_n)$は\cref{def:chain5}のマルコフ連鎖、(H2) $F$は$E^{\N_0}$の上の$\mathcal S$-可測な関数で、$[0,\infty]$に値をとるか、有界な実数値であるとする。$g(i)=E_i[F(X)]$とおくと、すべての$n$で
+\[
+\E[F(X_n,X_{n+1},\dots)\mid\mathcal F_n]=g(X_n)\qquad\text{a.s.}
+\]
+\Shoumei
+\end{teiri}
+\begin{proof}
+まず$F$が事象$C=\{x_0=j_0,\dots,x_m=j_m\}$の指示関数の場合を、$m$の帰納法で示す。$g(i)=\ind_{\{i=j_0\}}p_{j_0j_1}\cdots p_{j_{m-1}j_m}$である。$m=0$は明らかに両辺が$\ind_{\{X_n=j_0\}}$である。$m\ge1$のとき、塔性で先に$\mathcal F_{n+m-1}$で条件をつけると、(H1)より最後の$\ind_{\{X_{n+m}=j_m\}}$が$p_{X_{n+m-1}j_m}$に変わる。残りの指示関数の上で$X_{n+m-1}=j_{m-1}$なので、これは定数$p_{j_{m-1}j_m}$であり、帰納法の仮定に帰着する。
+
+$\E[\ind_B(X_n,X_{n+1},\dots)\ind_A]=\E[g_B(X_n)\ind_A]$（$A\in\mathcal F_n$、$g_B(i)=P_i(X\in B)$）が成り立つ$B\in\mathcal S$の全体は、全体集合を含み、差と単調増大列で閉じた$\lambda$-系である。$\pi$-系$\{C\}$を含むので、PR1 定理1.18より$\mathcal S$全体になる。指示関数の一次結合、次に単調収束定理で$[0,\infty]$に値をとる$F$、正と負の部分に分けて有界な$F$に広げる。$F$が$\infty$をとるときの条件付き期待値は、$\min\{F,m\}$の条件付き期待値の$m\to\infty$での単調な極限で（PR2 定理3.5の証明の段階2）、$[0,\infty]$に値をとる。
+\end{proof}
+
+\noindent\textbf{依存する事実}：PR1 定理1.18、定理5.4。\textbf{使われる場所}：この章の全部。
+
+$F(x)=\ind_{\{x_m=j\}}$とすると$\Prob(X_{n+m}=j\mid\mathcal F_n)=p^{(m)}_{X_nj}$となる。期待値をとれば、$X_n$の分布は$\lambda\mathsf P^n$であり、$\mathsf P^{n+m}=\mathsf P^n\mathsf P^m$を成分で書いた$p^{(n+m)}_{ik}=\sum_jp^{(n)}_{ij}p^{(m)}_{jk}$を\emphx{チャップマン・コルモゴロフの等式}という。仮定(H1)の「今の値だけ」を外した例が、上の最大値の列である。
+
+\section{強マルコフ性}\label{sec:05-strong}
+
+マルコフ性は、前もって決めた時刻$n$で道を切る。実際に使いたいのは、「状態$i$に戻った時刻」のように、道を見て決まる時刻で切ることである。
+
+\needspace{9\baselineskip}
+\begin{teiri}[強マルコフ性]\label{thm:strong5}
+(H1) $(X_n)$はマルコフ連鎖、(H2) $\tau$は$(\mathcal F_n)$の停止時刻、(H3) $F$は\cref{thm:markov5}の(H2)をみたすとし、$g(i)=E_i[F(X)]$とする。このとき
+\[
+\E[F(X_\tau,X_{\tau+1},\dots)\ind_{\{\tau<\infty\}}\mid\mathcal F_\tau]=g(X_\tau)\ind_{\{\tau<\infty\}}\qquad\text{a.s.}
+\]
+\Shoumei
+\end{teiri}
+\begin{proof}
+右辺は$\mathcal F_\tau$-可測である。実際、$\{g(X_\tau)\ind_{\{\tau<\infty\}}\in B\}\cap\{\tau=n\}=\{g(X_n)\in B\}\cap\{\tau=n\}$は(H2)より$\mathcal F_n$に属する。$A\in\mathcal F_\tau$をとる。$A\cap\{\tau=n\}\in\mathcal F_n$なので、\cref{thm:markov5}より
+\[
+\E\bigl[F(X_n,X_{n+1},\dots)\ind_{A\cap\{\tau=n\}}\bigr]=\E\bigl[g(X_n)\ind_{A\cap\{\tau=n\}}\bigr]
+\]
+である。$n=0,1,2,\dots$について加える（非負なら単調収束定理、有界なら優収束定理）と、$\E[F(X_\tau,\dots)\ind_{\{\tau<\infty\}}\ind_A]=\E[g(X_\tau)\ind_{\{\tau<\infty\}}\ind_A]$となる。
+\end{proof}
+
+\noindent\textbf{依存する事実}：\cref{thm:markov5}、\cref{def:Ftau}。\textbf{使われる場所}：再帰性、定常分布、エルゴード定理。
+
+よく使うのは次の形である。$A\in\mathcal F_\tau$が$\{\tau<\infty,X_\tau=i\}$に含まれるなら、$\Prob(A\cap\{(X_\tau,X_{\tau+1},\dots)\in B\})=\Prob(A)P_i(X\in B)$。つまり、$i$に戻った後の道は、それまでの出来事と無関係に、$i$から出発した連鎖として振る舞う。
+
+たとえば、$i$から出て$j$を$r$回訪れる確率は、$j$に初めて着くまで（停止時刻$H_j$）と、そこから後の道に分けて計算できる。$i\ne j$で$H_j$の前に$j$はないから、$P_i(j\text{を}r\text{回以上訪れる})=P_i(H_j<\infty)\,P_j(j\text{を}r\text{回以上訪れる})$である。前半は$i$に、後半は$j$から出た連鎖だけによる。次の節の判定条件は、この切り方をくり返して得る。停止時刻でない時刻で切ると、この式は成り立たない。
+
+\begin{hanrei}[停止時刻でない時刻]\label{cex:nonstop5}
+$E=\{1,2\}$、すべての$p_{ij}=\frac12$（公平な硬貨投げ）とし、$X_0=1$とする。$\tau=\min\{n\ge0:X_{n+1}=2\}$は、次に$2$が出る直前の時刻で、有限（a.s.）だが停止時刻でない（$\{\tau=0\}=\{X_1=2\}\notin\mathcal F_0$）。$X_\tau=1$だが、$X_{\tau+1}=2$は確率$1$で起こる。一方$g(1)=P_1(X_1=2)=\frac12$である。(H1)と(H3)はそのままで、(H2)だけを外している。
+\end{hanrei}
+
+\section{遷移作用素とマルチンゲール}\label{sec:05-mart}
+
+$\mathsf Pf(i)=E_i[f(X_1)]$は「$i$にいるときの、次の値の平均」である。$(\mathsf P-I)f$は1歩あたりの平均の変化で、これを引くと公平な賭けが残る。連続時間の生成作用素（第7章、第13章）の離散版である。
+
+\begin{teiri}[マルコフ連鎖とマルチンゲール]\label{thm:dynkin5}
+(a) (H1) $(X_n)$はマルコフ連鎖、(H2) $f:E\to\R$は、すべての$n$で$\E\abs{f(X_n)}<\infty$とする。このとき
+\[
+M^f_n=f(X_n)-f(X_0)-\sum_{k=0}^{n-1}(\mathsf P-I)f(X_k)
+\]
+はマルチンゲールである。(b) 逆に、(H3) $E$に値をとる適合な列$(X_n)$で、すべての有界な$f$について$M^f$がマルチンゲールなら、$(X_n)$は遷移行列$\mathsf P$のマルコフ連鎖である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(a) $\sum_i\Prob(X_n=i)\sum_jp_{ij}\abs{f(j)}=\E\abs{f(X_{n+1})}<\infty$なので、$\Prob(X_n=i)>0$の$i$で$\mathsf Pf(i)$は絶対収束する（ほかの$i$では$0$と定める）。(H1)より$\E[f(X_{n+1})\mid\mathcal F_n]=\sum_jf(j)p_{X_nj}=\mathsf Pf(X_n)$（優収束定理）で、$\E\abs{\mathsf Pf(X_n)}\le\E\abs{f(X_{n+1})}$だから$M^f_n$は可積分である。$M^f_{n+1}-M^f_n=f(X_{n+1})-\mathsf Pf(X_n)$の条件付き期待値は$0$である。
+
+(b) $f=\ind_{\{j\}}$とすると、$0=\E[M^f_{n+1}-M^f_n\mid\mathcal F_n]=\Prob(X_{n+1}=j\mid\mathcal F_n)-p_{X_nj}$である。
+\end{proof}
+
+(H2)は、(a)で$M^f_n$を定義して可積分にするところで使う。$E=\N=\{1,2,\dots\}$、$p_{1j}=\frac1{j(j+1)}$、$i\ge2$では$p_{i1}=1$とし、$f(j)=j$、$X_0=1$とする。$\mathsf Pf(1)=\sum_j\frac1{j+1}=\infty$なので$M^f_1$を定義する式は意味を持たず、$f(X_1)$も可積分でない。
+
+$h$が$\mathsf Ph=h$をみたすとき\emphx{調和}、$\mathsf Ph\le h$なら\emphx{優調和}という。\cref{thm:dynkin5}より、$h(X_n)$が可積分なら、調和な$h$では$h(X_n)$はマルチンゲールである。さらに、調和性が$A$の外だけで成り立つ有界な$h$では、停止した$M^h_{n\wedge H_A}=h(X_{n\wedge H_A})-h(X_0)$がマルチンゲールになる（\cref{cor:stopped}）。到達確率はこのような方程式の解だが、解は1つとは限らない。どれを選ぶかを定めるのが次の定理である。
+
+\begin{teiri}[到達確率と平均到達時間]\label{thm:hit5}
+(H1) $A\subset E$とする。$h(i)=P_i(H_A<\infty)$は
+\[
+h=1\ (A\text{の上}),\qquad h=\mathsf Ph\ (A\text{の外})
+\]
+の非負の解のうち最小のものである。$k(i)=E_i[H_A]\in[0,\infty]$は
+\[
+k=0\ (A\text{の上}),\qquad k=1+\mathsf Pk\ (A\text{の外})
+\]
+の非負（$\infty$を許す）の解のうち最小のものである。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$i\notin A$のとき、$H_A(X)=1+H_A(X_1,X_2,\dots)$なので、\cref{thm:markov5}で$n=1$とすると$h(i)=E_i[h(X_1)]$、$k(i)=1+E_i[k(X_1)]$である。$A$の上の値は定義から出る。
+
+最小性。$u\ge0$を$h$の方程式の解とする。$i\notin A$で、次を$n$の帰納法で示す。
+\[
+u(i)=P_i(H_A\le n)+E_i[u(X_n)\ind_{\{H_A>n\}}].
+\]
+$n=0$は明らか。$\{H_A>n\}$の上で$X_n\notin A$なので$u(X_n)=\mathsf Pu(X_n)$で、マルコフ性より$E_i[u(X_n)\ind_{\{H_A>n\}}]=E_i[u(X_{n+1})\ind_{\{H_A>n\}}]$である。右辺を$H_A=n+1$（そこで$u=1$）と$H_A>n+1$に分ければ次の$n$の式になる。第2項は非負だから$u(i)\ge P_i(H_A\le n)\to h(i)$。
+
+$k$の解$u\ge0$では、同じ帰納法で$u(i)=\sum_{m<n}P_i(H_A>m)+E_i[u(X_n)\ind_{\{H_A>n\}}]$となる。よって$u(i)\ge\sum_{m<n}P_i(H_A>m)\to E_i[H_A]$である。
+\end{proof}
+
+\begin{reidai}[上がりやすいランダムウォークの到達]\label{reidai:05-walk}
+$\{0,1,2,\dots\}$の上で、$i\ge1$から確率$p$で$i+1$へ、$q=1-p$で$i-1$へ移る（$0<p<1$）。$0$に達する確率$h(i)$と平均時間$k(i)$を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:05-walk}
+$h(0)=1$、$h(i)=ph(i+1)+qh(i-1)$を解く。$p\ne q$なら一般解は$h(i)=1-b+b\rho^i$（$\rho=q/p$）、$p=q$なら$h(i)=1+ci$である。$p>q$では$\rho<1$なので、非負の条件は$i\to\infty$で$1-b\ge0$で、$b\le1$。最小は$b=1$で$\boldsymbol{h(i)=\rho^i}$。$p<q$では$\rho>1$なので非負には$b\ge0$が要り、最小は$b=0$で$\boldsymbol{h=1}$。$p=q$では$c\ge0$が要り、同じく$h=1$である。
+
+$k(0)=0$、$k(i)=1+pk(i+1)+qk(i-1)$を解く。$p>q$では$h<1$なので$k=\infty$（$i\ge1$）。$p<q$では一般解が$k(i)=\frac{i}{q-p}+c(\rho^i-1)$で、非負には$c\ge0$が要る。最小は$\boldsymbol{k(i)=\frac{i}{q-p}}$。$p=q=\frac12$では一般解が$-i^2+ci$で、大きい$i$で負になるので、有限の非負解はない。よって$k(i)=\infty$（$i\ge1$。1つでも有限なら方程式からすべて有限になる）。$0$に必ず着くのに、平均時間は無限大である。
+\end{kaitou}
+
+\begin{reidai}[表が2回続くまで]\label{reidai:05-hh}
+公平な硬貨を投げ、表が2回続くまでの回数の平均を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:05-hh}
+「末尾に続いている表の数」を状態$0,1,2$とする。$0$と$1$からは、表なら1つ進み、裏なら$0$に戻る。$2$は吸収状態とする。$A=\{2\}$に\cref{thm:hit5}を使うと、$k(2)=0$で
+\[
+k(0)=1+\tfrac12k(0)+\tfrac12k(1),\qquad k(1)=1+\tfrac12k(0)+\tfrac12k(2).
+\]
+第2式の$k(1)=1+\frac12k(0)$を第1式に入れると$k(0)=\frac32+\frac34k(0)$で、$k(0)=6$、$k(1)=4$である。この方程式の解にはほかに$k=\infty$があるが、有限の非負解はただ1つなので、それが最小の解である。平均は$\boldsymbol{6}$回である。裏が出るとやり直しになる分だけ、$2$回よりずっと多い。
+\end{kaitou}
+
+同じ方法は、有限状態の吸収の問題のすべてに使える。状態が有限個でも、$A$に届かない状態の組があると、到達確率の方程式の解は多数ある（$E=\{1,2\}$、$\mathsf P=I$、$A=\{1\}$では、$h(2)$はどの非負の値でもよく、答えは$h(2)=0$）。状態が無限個のときも解は1つとは限らない。一般には、\cref{reidai:05-walk}のように、非負で最小の解を選ぶ。
+
+\section{再帰性と過渡性}\label{sec:05-rec}
+
+ある状態から出発して、そこに必ず戻るのか、戻らないこともあるのか。この区別が、長い時間の振る舞いを分ける。戻る状態は時間平均を考える対象になり、戻らない状態は、やがて通らなくなる。
+
+\begin{teigi}[再帰的と過渡的]\label{def:rec5}
+$f_i=P_i(T_i<\infty)$とする。$f_i=1$の状態を\emphx{再帰的}（recurrent）、$f_i<1$の状態を\emphx{過渡的}（transient）という。
+\end{teigi}
+
+吸収状態（$p_{ii}=1$）は再帰的である。$\Z$の上で必ず右に1つ進む連鎖では、どの状態も過渡的である。
+
+\begin{teiri}[再帰性の判定]\label{thm:crit5}
+(H1) $i\in E$とする。$i$が再帰的であることと、$\sum_{n\ge0}p^{(n)}_{ii}=\infty$は同値である。再帰的なら$P_i$の下で$i$を無限回訪れ、過渡的なら有限回しか訪れない（a.s.）。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$N=\#\{n\ge1:X_n=i\}$とする。$i$への$r$回目の戻りの時刻$T^{(r)}$は停止時刻である。$T^{(r)}<\infty$の上で$X_{T^{(r)}}=i$なので、\cref{thm:strong5}より$P_i(T^{(r+1)}<\infty)=P_i(T^{(r)}<\infty)f_i$である。よって$P_i(N\ge r)=f_i^r$で、
+\[
+\sum_{n\ge1}p^{(n)}_{ii}=E_i[N]=\sum_{r\ge1}P_i(N\ge r)=\sum_{r\ge1}f_i^r
+\]
+となる。右辺は$f_i=1$なら発散し、$f_i<1$なら$f_i/(1-f_i)$である。$P_i(N=\infty)=\lim_rf_i^r$は、$f_i=1$なら$1$、$f_i<1$なら$0$である。
+\end{proof}
+
+\noindent\textbf{依存する事実}：\cref{thm:strong5}。\textbf{使われる場所}：\cref{prop:class5}、\cref{ex:srw5}。
+
+同じ切り方で、$T_j$で道を切ると
+\begin{equation}\label{eq:05-green}
+\sum_{n\ge0}p^{(n)}_{ij}=P_i(H_j<\infty)\sum_{n\ge0}p^{(n)}_{jj}
+\end{equation}
+を得る（$H_j=H_{\{j\}}$）。$j$が過渡的なら右辺は有限で、とくに$p^{(n)}_{ij}\to0$である。
+
+$p^{(n)}_{ij}>0$となる$n\ge0$があるとき$i\to j$と書き、すべての$i,j$で$i\to j$のとき、連鎖は\emphx{既約}（irreducible）であるという。
+
+\begin{meidai}[通じ合う状態]\label{prop:class5}
+(a) (H1) $i$が再帰的で、(H2) $i\to j$とする。このとき$j\to i$で、$j$も再帰的であり、$P_j(T_i<\infty)=1$である。(b) (H3) 連鎖が既約で再帰的な状態を持つなら、すべての状態が再帰的で、どの初期分布でも、どの状態も無限回訪れる（a.s.）。(c) (H4) $E$が有限で既約なら、すべての状態が再帰的である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(a) $j\ne i$とする。$i$から$j$への正の確率の道のうち、最も短いものは途中で$i$に戻らない。その道を進んだ後、$i$に戻らなければ$T_i=\infty$なので、マルコフ性より$P_i(T_i=\infty)\ge(\text{道の確率})\times P_j(T_i=\infty)$である。(H1)より左辺は$0$だから$P_j(T_i=\infty)=0$で、とくに$j\to i$である。$p^{(a)}_{ij}>0$、$p^{(b)}_{ji}>0$とすると$p^{(b+n+a)}_{jj}\ge p^{(b)}_{ji}p^{(n)}_{ii}p^{(a)}_{ij}$で、\cref{thm:crit5}より$\sum_np^{(n)}_{ii}=\infty$だから$\sum_np^{(n)}_{jj}=\infty$、$j$は再帰的である。
+
+(b) (a)よりすべての状態が再帰的で、すべての$i,j$で$P_i(H_j<\infty)=1$である。$H_j$の後は$j$から出発する連鎖なので（\cref{thm:strong5}）、\cref{thm:crit5}より$j$を無限回訪れる。初期分布は$P_\lambda=\sum\lambda_iP_i$で混ぜる。
+
+(c) $i$を固定すると、$\sum_{j\in E}p^{(n)}_{ij}=1$を$n$について加えて$\sum_j\sum_np^{(n)}_{ij}=\infty$である。和は有限個なので、ある$j$で$\sum_np^{(n)}_{ij}=\infty$。\cref{eq:05-green}より$\sum_np^{(n)}_{jj}=\infty$で、$j$は再帰的である。(b)を使う。
+\end{proof}
+
+\begin{rei}[ランダムウォーク]\label{ex:srw5}
+$\Z$の上で確率$p$で$+1$、$q=1-p$で$-1$動くと、$p^{(2n)}_{00}=\binom{2n}n(pq)^n=c_n(4pq)^n$、$c_n=\binom{2n}n4^{-n}$である（奇数回では戻れない）。$c_{n+1}=c_n\frac{2n+1}{2n+2}$で、$\sqrt{\frac{n}{n+1}}\le\frac{2n+1}{2n+2}\le\sqrt{\frac{2n+1}{2n+3}}$（2乗して分母を払う）から、帰納法で
+\[
+\frac1{2\sqrt n}\le c_n\le\frac1{\sqrt{2n+1}}\qquad(n\ge1)
+\]
+となる。$p=\frac12$なら$4pq=1$で、下からの評価より和が発散し、再帰的である。$p\ne\frac12$なら$4pq<1$で和は収束し、過渡的である。
+\end{rei}
+
+\section{定常分布}\label{sec:05-stat}
+
+分布が時間とともに変わらないのは、$\lambda\mathsf P=\lambda$のときである。長時間の後の分布が落ち着くなら、行き先はこの方程式をみたすはずである。
+
+\begin{teigi}[不変測度と定常分布]\label{def:inv5}
+$\gamma_i\in[0,\infty)$（すべては$0$でない）が$\gamma\mathsf P=\gamma$をみたすとき\emphx{不変測度}、さらに$\sum_i\gamma_i=1$のとき\emphx{定常分布}（stationary distribution）という。$m_i=E_i[T_i]<\infty$となる状態を\emphx{正再帰的}（positive recurrent）、再帰的で$m_i=\infty$の状態を\emphx{零再帰的}（null recurrent）という。
+\end{teigi}
+
+第7章の連続時間の「正再帰」も、戻るまでの時間の平均が有限という同じ形である。不変測度は、再帰性があれば、1回の「$k$を出て$k$に戻るまで」の道（\emphx{遠足}）の中で各状態にいる回数の平均として作れる。
+
+\needspace{10\baselineskip}
+\begin{teiri}[不変測度の構成と一意性]\label{thm:excursion5}
+(H1) 連鎖は既約とし、$k\in E$とする。次の量（$k$を出て$k$に戻るまでに$i$にいる回数の平均）を考える。
+\[
+\gamma^k_i=E_k\Bigl[\sum_{n=1}^{T_k}\ind_{\{X_n=i\}}\Bigr]
+\]
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item (H2) $k$が再帰的なら、$\gamma^k$は不変測度で、$\gamma^k_k=1$、$0<\gamma^k_i<\infty$である。
+\item $\lambda_i\in[0,\infty)$が$\lambda\mathsf P=\lambda$、$\lambda_k=1$をみたせば$\lambda_i\ge\gamma^k_i$である。(H2)もあれば$\lambda=\gamma^k$である。
+\end{enumerate}
+\Shoumei
+\end{teiri}
+\begin{proof}
+(a) (H2)より$T_k<\infty$（$P_k$-a.s.）で$X_{T_k}=X_0=k$だから、時刻$1,\dots,T_k$の訪問回数と時刻$0,\dots,T_k-1$の回数は等しい。よって$\gamma^k_i=\sum_{n\ge0}P_k(X_n=i,T_k>n)$である。$\{T_k>n\}\in\mathcal F_n$なので
+\[
+\sum_i\gamma^k_ip_{ij}=\sum_{n\ge0}\sum_iP_k(X_n=i,T_k>n)p_{ij}=\sum_{n\ge0}P_k(X_{n+1}=j,T_k\ge n+1)=\gamma^k_j.
+\]
+$\gamma^k_k=1$は定義から出る。$\gamma^k=\gamma^k\mathsf P^n$なので$\gamma^k_i\ge p^{(n)}_{ki}$で、(H1)より正である。また$1=\gamma^k_k\ge\gamma^k_ip^{(n)}_{ik}$で、$p^{(n)}_{ik}>0$となる$n$があるから有限である。
+
+(b) $\lambda_j=p_{kj}+\sum_{i\ne k}\lambda_ip_{ij}$である。右辺の$\lambda_i$に同じ式をくり返し入れると、$n$の帰納法で
+\[
+\lambda_j\ge\sum_{m=1}^{n}P_k(X_m=j,T_k\ge m)
+\]
+を得る（$n$の式を$\lambda_i$に使うと、$i\ne k$を通るので$m+1\le T_k$の道が数えられる）。$n\to\infty$で$\lambda_j\ge\gamma^k_j$。(H2)があれば$\mu=\lambda-\gamma^k\ge0$は(a)より$\mu\mathsf P=\mu$、$\mu_k=0$をみたす。$0=\mu_k\ge\mu_ip^{(n)}_{ik}$で$p^{(n)}_{ik}>0$となる$n$があるので、$\mu_i=0$である。
+\end{proof}
+
+\noindent\textbf{依存する事実}：マルコフ性、トネリの定理。\textbf{使われる場所}：\cref{thm:stat5,thm:ergodic5}。
+
+\begin{teiri}[定常分布の存在と一意性]\label{thm:stat5}
+(H1) 連鎖は既約とする。次の3つは同値である。(i) すべての状態が正再帰的である。(ii) ある状態が正再帰的である。(iii) 定常分布$\pi$がある。このとき$\pi$はただ1つで、すべての$i$で$\pi_i=1/m_i>0$である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(i)$\Rightarrow$(ii)は明らか。(ii)$\Rightarrow$(iii)：$k$が正再帰的なら$T_k<\infty$（a.s.）で再帰的である。$\sum_i\gamma^k_i=E_k[T_k]=m_k<\infty$なので、\cref{thm:excursion5}(a)より$\gamma^k/m_k$は定常分布である。
+
+(iii)$\Rightarrow$(i)：ある$\pi_{j_0}>0$で、(H1)と$\pi=\pi\mathsf P^n$より$\pi_i\ge\pi_{j_0}p^{(n)}_{j_0i}>0$（すべての$i$）。仮にすべての状態が過渡的なら\cref{eq:05-green}より$p^{(n)}_{ij}\to0$で、優収束定理より$\pi_j=\sum_i\pi_ip^{(n)}_{ij}\to0$となり、$\pi_j>0$に反する。よって再帰的な状態があり、\cref{prop:class5}(b)よりすべて再帰的である。$\lambda=\pi/\pi_k$に\cref{thm:excursion5}(b)を使うと$\pi/\pi_k=\gamma^k$で、両辺の和をとると$1/\pi_k=m_k$。よって$m_k<\infty$で$\pi_k=1/m_k$である。$k$は任意なので、(i)と一意性が出る。
+\end{proof}
+
+\noindent\textbf{依存する事実}：\cref{thm:excursion5,prop:class5}。\textbf{使われる場所}：この章の残り、第7章。
+
+有限で既約な連鎖は、\cref{prop:class5}(c)より再帰的で、$m_k=\sum_i\gamma^k_i$は有限個の有限な数の和だから、正再帰的である。
+
+\begin{rei}[遠足で確かめる]\label{ex:excursion5}
+\cref{ex:gene5}で$k=0$（オフ）とする。$0$を出て$0$に戻るまでの遠足は、確率$0.8$ですぐ戻り、確率$0.2$で$1$へ行く。$1$に着いた後は、毎回確率$0.3$で戻るので、$1$にいる回数は平均$\frac1{0.3}$の幾何分布に従う。よって$\gamma^0_0=1$、$\gamma^0_1=0.2\times\frac1{0.3}=\frac23$で、$m_0=1+\frac23=\frac53$、$\pi=\gamma^0/m_0=(0.6,0.4)$である。これは$\pi\mathsf P=\pi$を解いた値と一致する。定理の等式$\pi_i=1/m_i$は「平均して$m_i$歩に1回$i$に戻るなら、長い時間では割合$1/m_i$で$i$にいる」と読める。
+\end{rei}
+
+\begin{hanrei}[仮定を外す]\label{cex:stat5}
+\textbf{既約性を外す}：2つの吸収状態を持つ$E=\{1,2\}$、$\mathsf P=I$では、どの分布も定常で、一意でない（どの状態も正再帰的である）。\textbf{正再帰性を外す}：$\Z$の対称ランダムウォークは既約で再帰的だが、\cref{thm:excursion5}(b)より不変測度は定数倍を除いて1つで、定数の列$\gamma_i=1$がそれである。和が無限大なので定常分布はなく、$m_0=\infty$である。
+\end{hanrei}
+
+正再帰性を$m_i$の計算なしに確かめる方法がある。$V$を「原点からの遠さ」とし、遠くでは平均して$V$が減ることを示せばよい。
+
+\begin{teiri}[フォスターの判定条件]\label{thm:foster5}
+(H1) 連鎖は既約、(H2) $C\subset E$は空でない有限集合、(H3) $V:E\to[0,\infty)$と$\varepsilon>0$があって、$i\notin C$で$\mathsf PV(i)\le V(i)-\varepsilon$、(H4) $i\in C$で$\mathsf PV(i)<\infty$とする。このとき連鎖は正再帰的である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+まず$i\notin C$で$E_i[H_C]\le V(i)/\varepsilon$を示す。次を$n$の帰納法で示せばよい。
+\[
+\varepsilon\sum_{m<n}P_i(H_C>m)+E_i[V(X_n)\ind_{\{H_C>n\}}]\le V(i).
+\]
+$n=0$は等号である。$\{H_C>n\}\in\mathcal F_n$の上で$X_n\notin C$なので、$V\ge0$と(H3)より$E_i[V(X_{n+1})\ind_{\{H_C>n+1\}}]\le E_i[\mathsf PV(X_n)\ind_{\{H_C>n\}}]\le E_i[(V(X_n)-\varepsilon)\ind_{\{H_C>n\}}]$となり、次の$n$が出る。
+
+$T_C=\min\{n\ge1:X_n\in C\}$とすると、$c\in C$で、(H4)より$E_c[T_C]=1+\sum_{j\notin C}p_{cj}E_j[H_C]\le1+\mathsf PV(c)/\varepsilon<\infty$である。$M=\max_{c\in C}E_c[T_C]$は(H2)より有限である。
+
+$C$にいる時刻だけを見る。$\tau_r$を$r$回目の$C$への戻りの時刻（$\tau_0=0$）とする。強マルコフ性より、すべて有限で、$Y_r=X_{\tau_r}$は$C$の上のマルコフ連鎖になる（遷移確率は$P_c(X_{T_C}=d)$）。(H1)より$c$から$d$への道があり、その道で$C$を通る時刻だけを並べれば$Y$の道になるので、$Y$は既約である。$C$は有限だから、$k\in C$から出発した$Y$の戻り時刻$N=\min\{r\ge1:Y_r=k\}$は$E_k[N]<\infty$をみたす。$T_k=\tau_N=\sum_{r=1}^N(\tau_r-\tau_{r-1})$で、$\{N\ge r\}\in\mathcal F_{\tau_{r-1}}$なので、強マルコフ性より
+\[
+E_k[T_k]=\sum_{r\ge1}E_k\bigl[E_{Y_{r-1}}[T_C]\ind_{\{N\ge r\}}\bigr]\le M\,E_k[N]<\infty.
+\]
+\cref{thm:stat5}より、すべての状態が正再帰的である。
+\end{proof}
+
+\noindent\textbf{依存する事実}：\cref{thm:strong5,thm:stat5}。\textbf{使われる場所}：演習、待ち行列などの判定。
+
+\begin{rei}[下がりやすい反射ウォーク]\label{ex:foster5}
+$\{0,1,\dots\}$で、$i\ge1$は確率$p$で上、$q=1-p$で下へ動き、$0$では確率$p$で$1$へ、$q$で$0$にとどまる。$0<p<q$なら、$V(i)=i$、$C=\{0\}$、$\varepsilon=q-p$で正再帰的である。$p=q=\frac12$にすると、$\mathsf PV=V$（$C$の外）、$\mathsf PV(0)=\frac12$で、(H3)の$\varepsilon>0$だけが崩れる。このとき$m_0=\infty$である（\cref{reidai:05-walk}より$E_1[H_0]=\infty$）。
+\end{rei}
+
+\section{分布の収束}\label{sec:05-conv}
+
+定常分布があっても、分布が近づくとは限らない。2つの状態を毎回入れ替える連鎖は、$\pi=(\frac12,\frac12)$を持つが、出発点がわかれば先の位置は確定し続ける。原因は戻れる時刻の規則性にある。
+
+\begin{teigi}[周期と全変動距離]\label{def:period5}
+状態$i$の\emphx{周期}$d(i)$は、$\{n\ge1:p^{(n)}_{ii}>0\}$の最大公約数である。すべての$d(i)=1$の連鎖を\emphx{非周期的}（aperiodic）という。確率$\mu,\nu$の\emphx{全変動距離}を$\norm{\mu-\nu}=\sup_A\abs{\mu(A)-\nu(A)}$とする。
+\end{teigi}
+
+可算な空間では、上限は$A=\{\mu_i>\nu_i\}$で達し、$\norm{\mu-\nu}=\frac12\sum_i\abs{\mu_i-\nu_i}$である。既約なら周期は状態によらない。$p^{(a)}_{ij},p^{(b)}_{ji}>0$なら、$a+b$も、$p^{(n)}_{jj}>0$となる$n$を挟んだ$a+n+b$も$i$に戻る時刻だから、$d(i)$は$n$を割り切り、$d(i)\mid d(j)$、対称に$d(j)\mid d(i)$である。
+
+\begin{hodai}[足し算で閉じた自然数の集合]\label{lem:semi5}
+(H1) $S\subset\N$は空でなく、和で閉じ、(H2) 最大公約数が$1$とする。このとき$S$は十分大きいすべての整数を含む。\ \Shoumei
+\end{hodai}
+\begin{proof}
+$\{a-b:a,b\in S\cup\{0\}\}$は(H1)より$\Z$の部分群で$S$を含むので、(H2)より$\Z$である。よって$1=a-b$（$a,b\in S\cup\{0\}$）。$b=0$なら$1\in S$で終わりである。$b\ge1$のとき、$n\ge b^2$を$n=qb+r$（$0\le r<b$）と書くと$q\ge b>r$で、$n=(q-r)b+ra\in S$である。
+\end{proof}
+
+既約で非周期的なら、\cref{lem:semi5}を$\{n\ge1:p^{(n)}_{jj}>0\}$に使って、すべての$i,j$で大きい$n$では$p^{(n)}_{ij}>0$となる。
+
+\begin{teiri}[収束定理]\label{thm:conv5}
+(H1) 連鎖は既約、(H2) 非周期的、(H3) 定常分布$\pi$を持つ（正再帰的）とする。このときすべての初期分布$\lambda$で$\norm{\lambda\mathsf P^n-\pi}\to0$、とくに$p^{(n)}_{ij}\to\pi_j$である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+独立な2本の連鎖$X$（初期分布$\lambda$）と$Y$（初期分布$\pi$）を作る。$(X_n,Y_n)$は$E\times E$の上の、遷移確率$p_{ik}p_{jl}$のマルコフ連鎖である。(H1)と(H2)より、大きい$n$で$p^{(n)}_{ik}p^{(n)}_{jl}>0$だから、この連鎖は既約である。$\pi\times\pi$は定常分布なので、\cref{thm:stat5}より正再帰的で、とくに再帰的である。$b\in E$を固定し、$T=\min\{n:X_n=Y_n=b\}$とすると、\cref{prop:class5}(b)より$T<\infty$（a.s.）である。
+
+$A\subset E$と$m\le n$に対し、$\{T=m\}$は時刻$m$までで決まるので、$(X,Y)$の時刻$m$のマルコフ性より
+\[
+\Prob(X_n\in A,T=m)=\Prob(T=m)\,p^{(n-m)}_{bA}=\Prob(Y_n\in A,T=m)
+\]
+（$p^{(n-m)}_{bA}=\sum_{j\in A}p^{(n-m)}_{bj}$）。$m\le n$について加えると$\Prob(X_n\in A,T\le n)=\Prob(Y_n\in A,T\le n)$である。$Y_n$の分布は$\pi$だから
+\[
+\abs{\Prob(X_n\in A)-\pi(A)}=\abs{\Prob(X_n\in A,T>n)-\Prob(Y_n\in A,T>n)}\le\Prob(T>n)\to0.
+\]
+右辺は$A$によらない。
+\end{proof}
+
+\noindent\textbf{依存する事実}：\cref{lem:semi5,thm:stat5,prop:class5}。\textbf{使われる場所}：\cref{thm:geom5}、MCMCの節。
+
+この論法を\emphx{カップリング}（coupling）という。2本の道が一度出会えば、その後は区別する必要がない。定常分布から出発した$Y$は、いつでも分布が$\pi$なので、$X$が$Y$と出会ってしまえば、$X$の分布も$\pi$と同じになる。出会うまでの時間の裾$\Prob(T>n)$が、収束の誤差の上界である。
+
+非周期性は、2本が出会えることを保証するために使った。周期$2$の2状態の連鎖では、$(X_n,Y_n)$は「同じ側」か「違う側」かを保ったまま移る。違う側から出発した2本は決して出会わず、積の連鎖は既約でない。そのとき$X_n$の分布は$Y_n$の分布に近づかない。(H3)の定常分布は、$Y$を作るためと、積の連鎖の再帰性を出すために使った。
+
+\begin{hanrei}[周期と零再帰]\label{cex:conv5}
+\textbf{(H2)だけを外す}：$p_{12}=p_{21}=1$は既約で正再帰的だが周期$2$で、$p^{(n)}_{11}$は$1,0,1,0,\dots$をくり返す。\textbf{(H3)だけを外す}：確率$\frac12$でとどまり、$\frac14$ずつで$\pm1$動く$\Z$の連鎖は、既約で非周期的、再帰的である。$X_n$の分布は、対称ランダムウォークを$2n$歩進めて$2$で割った値の分布と同じ（1歩分は、$\pm1$の値を2つ足して半分にしたもの）なので、$p^{(n)}_{0j}\le p^{(n)}_{00}=c_n\to0$（\cref{ex:srw5}）。どの点の確率も$0$に近づき、行き先の確率分布はない。
+\end{hanrei}
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[>=Stealth,st/.style={circle,draw,thick,minimum size=7mm,inner sep=0pt},every node/.append style={font=\small}]
+\begin{scope}
+\node[st] (a) at (0,0) {1};\node[st] (b) at (1.8,0) {2};
+\draw[->] (a) to[bend left=35] node[above]{$1$} (b);
+\draw[->] (b) to[bend left=35] node[below]{$1$} (a);
+\node at (0.9,-1.3) {周期2：収束しない};
+\end{scope}
+\begin{scope}[xshift=5cm]
+\node[st] (c1) at (0.9,0.9) {1};\node[st] (c2) at (1.9,-0.6) {2};\node[st] (c3) at (-0.1,-0.6) {3};
+\draw[->] (c1) to[bend left=15] node[right]{$p$} (c2);
+\draw[->] (c2) to[bend left=15] node[below]{$p$} (c3);
+\draw[->] (c3) to[bend left=15] node[left]{$p$} (c1);
+\draw[->,dashed] (c2) to[bend left=10] (c1);
+\draw[->,dashed] (c3) to[bend left=10] (c2);
+\draw[->,dashed] (c1) to[bend left=10] (c3);
+\node at (0.9,-1.5) {巡回：収束するが非可逆};
+\end{scope}
+\begin{scope}[xshift=10cm]
+\node[st] (d1) at (0,0) {1};\node[st] (d2) at (1.5,0) {2};\node[st] (d3) at (3,0) {3};
+\draw[->] (d1) to node[above]{} (d2);
+\draw[->] (d2) to[bend left=30] (d3);
+\draw[->] (d3) to[bend left=30] (d2);
+\draw[->] (d2) edge[loop above] (d2);
+\node at (1.5,-1.3) {1は過渡的、$\{2,3\}$は再帰的};
+\end{scope}
+\end{tikzpicture}
+\caption{状態の移り方の3つの型。左は非周期性が欠ける連鎖、中は\cref{cex:cycle5}の巡回連鎖（破線は確率$1-p$）、右は既約でない連鎖。}\label{fig:05-chains}
+\end{figure}
+
+有限状態では、収束は指数的に速い。
+
+\begin{teiri}[有限状態の幾何的な収束]\label{thm:geom5}
+(H1) $E$は有限で、(H2) 連鎖は既約で非周期的とする。$r$を、すべての$i,j$で$p^{(r)}_{ij}>0$となる整数とし、$\varepsilon=\sum_j\min_ip^{(r)}_{ij}$とする。このとき$0<\varepsilon\le1$で、すべての$\lambda$と$n$で
+\[
+\norm{\lambda\mathsf P^n-\pi}\le(1-\varepsilon)^{\lfloor n/r\rfloor}.
+\]
+\Shoumei
+\end{teiri}
+\begin{proof}
+$r$は(H1)、(H2)と\cref{lem:semi5}よりある。$\pi$は有限で既約なので\cref{thm:stat5}の後の注意よりある。$\varepsilon=1$なら$\mathsf P^r$の行はすべて同じで$\pi$になる。$\varepsilon<1$のとき、$\kappa_j=\min_ip^{(r)}_{ij}/\varepsilon$は確率で、$\mathsf P^r=\varepsilon K+(1-\varepsilon)R$（$K$はすべての行が$\kappa$、$R$は遷移行列）と分けられる。確率$\mu,\nu$では$\mu K=\nu K=\kappa$なので$(\mu-\nu)\mathsf P^r=(1-\varepsilon)(\mu R-\nu R)$。遷移行列$R$は距離を増やさない。実際$(\mu R-\nu R)(A)=\sum_i(\mu_i-\nu_i)R(i,A)$で$R(i,A)\in[0,1]$、$\sum(\mu_i-\nu_i)=0$だから、これは$\norm{\mu-\nu}$以下である。$\nu=\pi$として$\lfloor n/r\rfloor$回使い、残りの歩数にも同じことを使えば、結論を得る。
+\end{proof}
+
+\noindent\textbf{依存する事実}：\cref{lem:semi5}。\textbf{使われる場所}：有限状態の中心極限定理（\cref{sec:05-mcmc}）。
+
+(H2)の非周期性を外すと$r$が存在しない（\cref{fig:05-chains}の左の連鎖）。実際の速さは固有値で決まる。2状態で$p_{12}=a$、$p_{21}=b$（$0<a+b<2$）なら$\pi=\bigl(\frac b{a+b},\frac a{a+b}\bigr)$で、$p^{(n)}_{11}=\pi_1+\pi_2(1-a-b)^n$である（$p^{(n+1)}_{11}=(1-a)p^{(n)}_{11}+b(1-p^{(n)}_{11})$を解く）。$\abs{1-a-b}$が$1$に近いほど収束は遅い。
+
+\section{エルゴード定理}\label{sec:05-ergodic}
+
+分布が近づくことと、1本の道の時間平均が近づくことは別の主張である。時間平均には非周期性が要らない。
+
+\begin{teiri}[エルゴード定理]\label{thm:ergodic5}
+(H1) 連鎖は既約で、(H2) 定常分布$\pi$を持つ、(H3) $f:E\to\R$は$\pi(\abs f)=\sum_i\pi_i\abs{f(i)}<\infty$とする。このとき、どの初期分布でも
+\[
+\frac1n\sum_{m=0}^{n-1}f(X_m)\to\pi(f)=\sum_i\pi_if(i)\qquad\text{a.s.}
+\]
+(H3)のかわりに$f\ge0$で$\pi(f)=\infty$なら、左辺は$\infty$に発散する。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$f\ge0$を示せば、$f=f^+-f^-$で一般の場合が出る。状態$k$を固定し、$k$を訪れる時刻を$T^{(1)}<T^{(2)}<\cdots$とする（$n\ge0$を含む。\cref{prop:class5}(b)より無限にある）。$r$番目の遠足の長さと和を
+\[
+L_r=T^{(r+1)}-T^{(r)},\qquad Y_r=\sum_{T^{(r)}\le m<T^{(r+1)}}f(X_m)
+\]
+とする。\cref{thm:strong5}を$T^{(r)}$に使うと、その後の道は$\mathcal F_{T^{(r)}}$と独立で、法則は$P_k$である。よって$(Y_r)$、$(L_r)$はそれぞれ独立同分布で、$\E[L_r]=m_k$、$\E[Y_r]=\sum_i\gamma^k_if(i)=m_k\pi(f)$である（$\gamma^k_i$は時刻$0$から$T_k-1$の回数の平均でもある。\cref{thm:excursion5}と$\pi=\gamma^k/m_k$）。
+
+時刻$n-1$までに終わる遠足の数を$v_n$とすると、$v_n\to\infty$で
+\[
+\sum_{r\le v_n}Y_r\le\sum_{m<n}f(X_m)\le\sum_{m<T^{(1)}}f(X_m)+\sum_{r\le v_n+1}Y_r
+\]
+である。$T^{(v_n+1)}\le n<T^{(v_n+2)}$と、大数の強法則（PR2 定理5.10）の$T^{(R)}/R\to m_k$より、$v_n/n\to1/m_k$。$\pi(f)<\infty$なら$\frac1R\sum_{r\le R}Y_r\to m_k\pi(f)$で、左右の式を$n$で割ると$\pi(f)$に近づく（$T^{(1)}$までの和は固定した有限の値）。$\pi(f)=\infty$なら、任意の$K>0$で$Y_r\wedge K$に強法則を使い、左の不等式から$\liminf\ge\E[Y_1\wedge K]/m_k$を得る。$K\to\infty$で$\E[Y_1]/m_k=\infty$である。
+\end{proof}
+
+\noindent\textbf{依存する事実}：\cref{thm:excursion5,thm:strong5}、PR2 定理5.10。\textbf{使われる場所}：\cref{cor:cesaro5}、MCMC、第7章。
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[x=5.6mm,y=6mm,>=Stealth]
+\draw[->] (0,0)--(22,0) node[right]{\small 時刻$m$};
+\draw[->] (0,0)--(0,3.6) node[above]{\small $X_m$};
+\foreach \y/\l in {1/k,2/2,3/3}{\node[left,font=\small] at (0,\y) {$\l$};\draw[gray!30] (0,\y)--(21,\y);}
+\draw[thick,bkblue] plot coordinates {(0,3)(1,2)(2,1)(3,2)(4,3)(5,2)(6,1)(7,1)(8,3)(9,3)(10,2)(11,3)(12,1)(13,2)(14,1)(15,2)(16,2)(17,3)(18,2)(19,1)(20,2)(21,3)};
+\foreach \x in {2,6,7,12,14,19}{\fill[bkred] (\x,1) circle (1.8pt);\draw[dashed,bkred] (\x,0)--(\x,3.3);}
+\foreach \a/\b/\t in {2/6/1,7/12/3,14/19/5}{\node[font=\small] at ({(\a+\b)/2},3.6) {$Y_{\t}$};}
+\end{tikzpicture}
+\caption{$k$に戻る時刻（赤）で道を切る。区間（遠足）ごとの和は独立同分布になるので、大数の法則が使える。}\label{fig:05-excursion}
+\end{figure}
+
+\begin{kei}[分布の時間平均]\label{cor:cesaro5}
+(H1) 連鎖は既約で定常分布$\pi$を持つとする。このとき周期があっても$\frac1n\sum_{m=0}^{n-1}p^{(m)}_{ij}\to\pi_j$である。\ \Shoumei
+\end{kei}
+\begin{proof}
+\cref{thm:ergodic5}を$f=\ind_{\{j\}}$、初期状態$i$に使い、左辺は$[0,1]$の値なので有界収束定理で期待値をとる。
+\end{proof}
+
+(H1)の既約性を外すと、\cref{thm:ergodic5}の結論は壊れる。$\mathsf P=I$、$E=\{1,2\}$、$\lambda=(\frac12,\frac12)$では、時間平均は$f(X_0)$で、$f(1)\ne f(2)$なら定数でない（定常分布$\lambda$を持ち、$f$は有界なので、破れているのは(H1)だけである）。
+
+(H3)も外せない。$E=\Z\setminus\{0\}$、すべての$i,j$で$p_{ij}=\pi_j$、$\pi_{\pm k}=\frac1{2k(k+1)}$（$k\ge1$）、$f(i)=i$とする。連鎖は既約で$\pi$が定常分布であるが、$\pi(f^+)=\pi(f^-)=\infty$で、$\pi(f)$は定まらない。$X_1,X_2,\dots$は分布$\pi$の独立同分布で、どの$K\in\N$でも$\Prob(\abs{X_n}\ge Kn)=\frac1{Kn}$の$n$についての和は$\infty$である。ボレル・カンテリの第2補題より$\abs{X_n}\ge Kn$となる$n$は無限にある（a.s.）。時間平均が有限の値に収束すれば$X_n/n\to0$となるはずなので、時間平均は有限の値に収束しない。
+
+第3章では、逆向きマルチンゲールで独立同分布の大数の強法則を示した。ここでは独立でない列を、独立同分布な遠足に切り直して、同じ強法則に帰着させた。
+
+\section{可逆性と詳細釣り合い}\label{sec:05-rev}
+
+\begin{meidai}[詳細釣り合いと可逆性]\label{prop:db5}
+(H1) $\pi$は$E$の上の確率とする。(a) (H2) すべての$i,j$で$\pi_ip_{ij}=\pi_jp_{ji}$（\emphx{詳細釣り合い}）なら、$\pi\mathsf P=\pi$である。(b) 初期分布$\pi$の連鎖で、すべての$n$について$(X_0,\dots,X_n)$と$(X_n,\dots,X_0)$が同じ分布を持つこと（\emphx{可逆}）と、(H2)は同値である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(a) $\sum_i\pi_ip_{ij}=\sum_i\pi_jp_{ji}=\pi_j$。
+
+(b) (H2)をくり返し使うと
+\[
+\pi_{i_0}p_{i_0i_1}\cdots p_{i_{n-1}i_n}=\pi_{i_n}p_{i_ni_{n-1}}\cdots p_{i_1i_0}
+\]
+で、\cref{eq:05-fdd}より2つの分布は同じである。逆は$n=1$を書けばよい。
+\end{proof}
+
+詳細釣り合いは、定常性より強い。(H2)は確率の流れが辺ごとに打ち消し合うことを言うが、定常性は各点で流入と流出が合えばよい。
+
+\begin{hanrei}[巡回連鎖]\label{cex:cycle5}
+$E=\{1,2,3\}$で、$1\to2\to3\to1$の向きに確率$p$、逆向きに$1-p$で移る。行と列の和が$1$なので$\pi=(\frac13,\frac13,\frac13)$は定常である。$p\ne\frac12$なら$\pi_1p_{12}=\frac p3\ne\frac{1-p}3=\pi_2p_{21}$で、詳細釣り合いは破れる。辺$1\to2$の正味の流れは$\frac{2p-1}3$である。$0<p<1$なら2歩と3歩で戻れるので非周期的で、\cref{thm:conv5}より分布は$\pi$に収束する。詳細釣り合いは収束に必要ではない。
+\end{hanrei}
+
+固有値で速さもわかる。$1$の立方根$\omega=(-1+\sqrt3\,i)/2$を使うと、固有値は$1$と$p\omega+(1-p)\bar\omega$とその共役で、後者の絶対値の2乗は$\frac14+\frac34(2p-1)^2$である。$p=0.5$で$\frac14$、$p=0.7$で$0.37$、$p=1$で$1$（周期$3$）。この例では、流れを回すほど遅い。
+
+乱数実験では、$p=0.7$の巡回連鎖を$200$本、各$10^4$歩走らせ、正味の流れの1歩あたりの平均を求めた。結果は理論値$\frac{2p-1}3=0.13333$と、反復の標準誤差の3倍以内で一致した。詳細釣り合いがある$p=0.5$では$0$と一致した。定常な分布の下でも、辺には流れが残る。非可逆な定常状態のこの性質は、連続時間の版（第7章）と、拡散過程の確率流につながる。
+
+\begin{center}\begin{minipage}{\linewidth}\centering
+\includegraphics[width=\linewidth]{第1版/figs/ch05_sim.pdf}
+\captionof{figure}{巡回連鎖（\cref{cex:cycle5}）の数値実験。左は状態$1$から出発したときの全変動距離の厳密な値。右は辺$1\to2$の正味の通過回数（1本の道）と、傾き$(2p-1)/3$の直線。}\label{fig:05-sim}
+\end{minipage}\end{center}
+
+\begin{reidai}[エーレンフェストの壺]\label{reidai:05-ehrenfest}
+$N$個の球が2つの箱に入っていて、毎回1個を一様に選んで他方の箱に移す。$X_n$は箱Aの球の数である。定常分布、空になった状態$0$に戻るまでの平均時間、$p^{(n)}_{00}$の振る舞いを述べよ。
+\end{reidai}
+\begin{kaitou}{reidai:05-ehrenfest}
+$p_{i,i-1}=\frac iN$、$p_{i,i+1}=\frac{N-i}N$。隣り合う状態の詳細釣り合い$\pi_i\frac{N-i}N=\pi_{i+1}\frac{i+1}N$より$\pi_{i+1}/\pi_i=\frac{N-i}{i+1}$で、$\boldsymbol{\pi=\Bin(N,\frac12)}$。既約で有限なので、これがただ1つの定常分布で（\cref{thm:stat5}）、$\boldsymbol{m_0=1/\pi_0=2^N}$。$N=10$でも$1024$で、$N$が大きいと空になる状態にはめったに戻らない。偶奇が毎回変わるので周期$2$で、$p^{(n)}_{00}$は奇数の$n$で$0$となり収束しない。それでも時間平均は$\pi_0=2^{-N}$に近づく（\cref{cor:cesaro5}）。
+\end{kaitou}
+
+詳細釣り合いは、$L^2(\pi)$の内積$\langle f,g\rangle=\sum_i\pi_if(i)g(i)$で$\langle\mathsf Pf,g\rangle=\langle f,\mathsf Pg\rangle$が成り立つことと同じである（$f=\ind_{\{i\}}$、$g=\ind_{\{j\}}$を代入する）。可逆な連鎖の固有値が実数なのはこのためである。
+
+\section{MCMCの収束}\label{sec:05-mcmc}
+
+ベイズ推測の事後分布は、正規化定数が分からないことが多い。MCMCは、目標の分布$\pi$を不変分布に持つ連鎖を作り、その時間平均で$\pi(h)$を近似する。この節では、何がいつ保証されるかを4つに分けて述べる。(i) $\pi$が不変であること、(ii) 分布が$\pi$に近づくこと、(iii) 時間平均が$\pi(h)$に近づくこと、(iv) 誤差が正規分布で近似できること。
+
+状態空間は可測空間$(\mathsf X,\mathcal X)$とし、\emphx{確率核}$\mathsf P(x,A)$（$x$を止めると確率、$A$を止めると可測な関数）で定まる連鎖を考える。$\Prob(X_{n+1}\in A\mid\mathcal F_n)=\mathsf P(X_n,A)$をみたす列で、初期分布を与えればPR2 定理12.12で作れる。\cref{thm:markov5,thm:strong5}は、点の事象を可測集合の事象にかえれば、同じ証明で成り立つ。$\mathsf P^n(x,A)=P_x(X_n\in A)$と書く。$\pi\mathsf P(A)=\int\pi(\dd x)\mathsf P(x,A)=\pi(A)$のとき$\pi$は\emphx{不変}である。
+
+\begin{teigi}[メトロポリス・ヘイスティングス核]\label{def:mh5}
+$\mu$は$(\mathsf X,\mathcal X)$の$\sigma$有限測度、$\pi$は$\mu$に関する確率密度、$q(x,y)\ge0$は同時可測で$\int q(x,y)\mu(\dd y)=1$とする（分布$\pi(\dd x)=\pi(x)\mu(\dd x)$も同じ字で書く）。
+\[
+\alpha(x,y)=\begin{cases}\min\Bigl\{1,\dfrac{\pi(y)q(y,x)}{\pi(x)q(x,y)}\Bigr\}&(\pi(x)q(x,y)>0)\\1&(\text{それ以外})\end{cases}
+\]
+とする。$x$から候補$y$を$q(x,\cdot)$で作り、確率$\alpha(x,y)$で$y$へ移り、そうでなければ$x$にとどまる。核は
+\[
+\mathsf P(x,A)=\int_Aq(x,y)\alpha(x,y)\mu(\dd y)+r(x)\ind_A(x),\quad r(x)=1-\int q(x,y)\alpha(x,y)\mu(\dd y)
+\]
+である。
+\end{teigi}
+
+\begin{teiri}[詳細釣り合いと不変性]\label{thm:mhdb5}
+(H1) $\mathsf P$は\cref{def:mh5}の核とする。このとき$\pi(\dd x)\mathsf P(x,\dd y)$は$x$と$y$の入れ替えで不変で、$\pi$は不変である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$\pi(x)q(x,y)\alpha(x,y)=\min\{\pi(x)q(x,y),\pi(y)q(y,x)\}$である（左辺の$\pi(x)q(x,y)=0$なら両辺$0$）。右辺を$m(x,y)$と書くと$m(x,y)=m(y,x)$である。非負可測な$h$に対し
+\[
+\iint h(x,y)\pi(\dd x)\mathsf P(x,\dd y)=\iint h(x,y)m(x,y)\mu(\dd y)\mu(\dd x)+\int h(x,x)r(x)\pi(\dd x).
+\]
+第1項はトネリの定理で$x,y$の名前を替えられ、第2項は対角線の上だけなので、$h(x,y)$を$h(y,x)$にかえても値は同じである。$h(x,y)=\ind_A(y)$とすると、左辺は$\pi\mathsf P(A)$、入れ替えた式は$\int\ind_A(x)\pi(\dd x)\mathsf P(x,\mathsf X)=\pi(A)$である。
+\end{proof}
+
+\noindent\textbf{依存する事実}：PR1 定理6.11。\textbf{使われる場所}：この節の残り。
+
+受理確率が比$\pi(y)/\pi(x)$にしか現れないので、正規化定数は要らない。しかし、これは(i)を保証するだけである。
+
+\begin{hanrei}[不変でも収束しない]\label{cex:mh5}
+\textbf{周期}：$\mathsf X=\{0,1\}$、$\pi=(\frac12,\frac12)$で、必ず他方を提案する。受理確率はいつも$1$で、\cref{cex:conv5}の周期$2$の連鎖になる。詳細釣り合いも不変性も成り立つが、分布は収束しない。\textbf{既約性}：$\mathsf X=\R$、$\mu$はルベーグ測度、$\pi$は$[0,1]\cup[2,3]$の上の一様分布（密度$\frac12$、外では$0$）、提案は$[x-\frac12,x+\frac12]$上の一様分布とする。$[0,1]\cup[2,3]$の点から出た候補がこの集合の外なら、受理確率が$0$なので棄却される。隙間の幅$1$は提案の届く幅$\frac12$より広いので、$x\in[0,1]$から出た連鎖は$[0,1]$にとどまり、すべての$n$で$\norm{\mathsf P^n(x,\cdot)-\pi}\ge\pi([2,3])=\frac12$である（$x\in[2,3]$でも同じ）。非周期性は成り立つ。$\pi(\mathsf X_1)>0$の$\mathsf X_1$には、長さ$\frac12$の区間$J\subset[0,1]\cup[2,3]$で$\mathsf X_1\cap J$の測度が正のものがあり、$x\in\mathsf X_1\cap J$からは$\mathsf P(x,\mathsf X_1)>0$なので、次に必ず別の組へ移ることはできない。(ii)の仮定のうち、欠けているのは下で定義する$\varphi$-既約性だけである。
+\end{hanrei}
+
+(ii)を述べるための条件を定義する。非零の$\sigma$有限測度$\varphi$があって、$\varphi(A)>0$のすべての$A$とすべての$x$で、ある$n\ge1$に$\mathsf P^n(x,A)>0$となるとき、$\varphi$-\emphx{既約}という。不変確率$\pi$を持つ核が\emphx{周期的}とは、互いに交わらない$\mathsf X_1,\dots,\mathsf X_d$（$d\ge2$、$\pi(\mathsf X_1)>0$）があって、$x\in\mathsf X_i$で$\mathsf P(x,\mathsf X_{i+1})=1$（添字は$d$で循環）となることで、そうでないとき\emphx{非周期的}という。$\pi(B)>0$のすべての$B$とすべての$x$で$P_x(\exists n\ge1:X_n\in B)=1$となる核を\emphx{ハリス再帰的}という。また、$\rho<1$と$\pi$-a.e.の$x$で有限な$M(x)$があって$\norm{\mathsf P^n(x,\cdot)-\pi}\le M(x)\rho^n$となるとき、\emphx{幾何エルゴード的}という。$\mathcal X$が可算個の集合で生成されるとき、可算生成という（$\R^d$のボレル集合族は可算生成である）。
+
+\begin{teiri}[一般状態空間の収束と大数の法則]\label{thm:general5}
+(H1) $\mathcal X$は可算生成、(H2) $\pi$は不変確率、(H3) 核は$\varphi$-既約とする。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $\pi(\abs h)<\infty$なら、$\pi$-a.e.の$x$で、$P_x$の下で$\frac1n\sum_{m<n}h(X_m)\to\pi(h)$（a.s.）。非周期性は要らない。
+\item (H4) さらに非周期的なら、$\pi$-a.e.の$x$で$\norm{\mathsf P^n(x,\cdot)-\pi}\to0$。
+\item (H1)--(H4)に加えてハリス再帰的なら、(b)はすべての$x$で成り立つ。
+\end{enumerate}
+\Inyou\ \cite{robertsrosenthal2004}（定理4、事実5、系6の後の注意、3.2節）
+\end{teiri}
+
+可算な状態空間では、(a)は\cref{thm:ergodic5}、(b)は\cref{thm:conv5}の形になる。「$\pi$-a.e.」は外せない。引用元の例は、$\N$の上で$p_{11}=1$、$x\ge2$では確率$1/x^2$で$1$へ、残りで$x+1$へ移る連鎖である。$\pi=\delta_1$に対して(H2)--(H4)が成り立つが、$x\ge2$から出た道が一度も$1$に行かない確率$\prod_{j\ge x}(1-j^{-2})$は正なので、そこからは収束しない。MH核では、次のように出発点を広げられる。
+
+\begin{meidai}[MH核のハリス再帰性と出発点]\label{prop:mhall5}
+(H1) $\mathsf P$は\cref{def:mh5}の核で、$\mathsf X$のすべての点で$\pi(x)>0$、(H2) $\mathcal X$は可算生成で1点の集合は可測、(H3) $\mathsf P$は$\pi$-既約、(H4) どの$x$でも$\pi(\mathsf X\setminus\{x\})>0$とする。このとき$\mathsf P$はハリス再帰的である。また$\pi(\abs h)<\infty$なら、\textbf{すべての}$x$で、時間平均は$P_x$-a.s.に$\pi(h)$に近づく。さらに非周期的なら、すべての$x$で$\norm{\mathsf P^n(x,\cdot)-\pi}\to0$である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$x$を止め、$\rho=\mathsf P(x,\{x\})$とする。$\rho=1$なら連鎖は$x$から動けず、(H4)の集合$\mathsf X\setminus\{x\}$に達しないので(H3)に反する。よって$\rho<1$。$x$の外への移動の測度$a(\cdot)=\mathsf P(x,\cdot\setminus\{x\})$は受理の部分に含まれ、密度$q\alpha$を持つので$\mu$に絶対連続で、(H1)より$\pi$にも絶対連続である（$\pi(A)=0$なら$\mu(A)=0$）。\cref{thm:general5}の(H1)--(H3)は、\cref{thm:mhdb5}と(H2)(H3)で成り立つ。
+
+時間平均：$G$を時間平均が$\pi(h)$に近づく道の集合とし、$g(y)=P_y(G)$とすると、$g=1$（$\pi$-a.e.）である。はじめの有限個の値は平均の極限を変えないので、$G$は道をずらしても変わらない。$\sigma=\min\{n:X_n\ne x\}$は有限（$\rho<1$）な停止時刻で、$X_\sigma$の分布は$a/(1-\rho)$だから$\pi$に絶対連続である。強マルコフ性より$P_x(G)=E_x[g(X_\sigma)]=1$。
+
+ハリス再帰性：$\pi(B)>0$とする。$h=\ind_B$に上の結果を使うと、どの$x$でも、時間平均は$P_x$-a.s.に$\pi(B)>0$に近づく。よって$X_n\in B$となる$n$は無限にあり、$P_x(\exists n\ge1:X_n\in B)=1$である。
+
+分布：はじめの1歩で分けると$\mathsf P^n(x,\cdot)=\rho\,\mathsf P^{n-1}(x,\cdot)+\int a(\dd y)\mathsf P^{n-1}(y,\cdot)$で、帰納的に
+\[
+\mathsf P^n(x,\cdot)=\rho^n\delta_x+\sum_{k=1}^n\rho^{k-1}\int a(\dd y)\,\mathsf P^{n-k}(y,\cdot).
+\]
+$\sum_{k\le n}\rho^{k-1}(1-\rho)=1-\rho^n$なので、$D_m(y)=\norm{\mathsf P^m(y,\cdot)-\pi}$とすると
+\[
+\norm{\mathsf P^n(x,\cdot)-\pi}\le\rho^n+\sum_{k=1}^n\rho^{k-1}\int a(\dd y)D_{n-k}(y)
+\]
+である（$D_m$は、(H2)より可算個の集合の上限で書けるので可測）。非周期性があれば\cref{thm:general5}(b)より$D_m\to0$（$\pi$-a.e.）で、優収束定理より$e_m=\int a(\dd y)D_m(y)\to0$。$\rho<1$なので$\sum_{k\le n}\rho^{k-1}e_{n-k}\to0$である（$k$についての級数の優収束）。
+\end{proof}
+
+\noindent\textbf{依存する事実}：\cref{thm:general5,thm:mhdb5,thm:strong5}。\textbf{使われる場所}：MCMCの出発点の選び方の根拠。
+
+\begin{reidai}[$\R$の上のランダムウォーク・メトロポリス]\label{reidai:05-rwm}
+$\mathsf X=\R$、$\mu$はルベーグ測度、$\pi$はすべての点で正な連続密度とし、提案は$[x-1,x+1]$上の一様分布とする。\cref{prop:mhall5}の仮定を確かめよ。
+\end{reidai}
+\begin{kaitou}{reidai:05-rwm}
+(H1)の$\pi>0$、(H2)、(H4)（$\pi$は密度を持つので1点の測度は$0$）はすぐ分かる。(H3)を示す。$\pi(B)>0$ならルベーグ測度も正なので、有界な$B'\subset B$で測度が正のものがある。$x$と$B'$を含む区間$K=[-L,L]$をとる。$K$の上で$\pi$は連続で正だから、$x,y\in K$では$\alpha(x,y)\ge c=\min_K\pi/\max_K\pi>0$で、
+\[
+\mathsf P(x,\dd y)\ge\frac c2\,\ind_{\{\abs{y-x}\le1,\ y\in K\}}\,\dd y
+\]
+となる。これを$n$回くり返すと、$K$の中で$\abs{y-x}<n$の範囲に正の密度が出る。$n>2L$とすれば$\mathsf P^n(x,B')>0$である。非周期性は\cref{cex:mh5}の後半と同じで、測度が正の$\mathsf X_1$には長さ$1$の区間$J$で$\mathsf X_1\cap J$の測度が正のものがあり、$x\in\mathsf X_1\cap J$では$\mathsf P(x,\mathsf X_1)>0$である。よって、すべての出発点で、$\pi(\abs h)<\infty$の$h$の時間平均は$\pi(h)$に近づき、分布も$\pi$に収束する。
+\end{kaitou}
+
+収束の速さは裾の形で決まる。文献\cite{robertsrosenthal2004}（3.4節）は、対称なランダムウォーク・メトロポリス法は、本質的に$\pi$が有限な指数モーメントを持つときに限り幾何エルゴード的であると述べている。裾が多項式的な分布では、収束は指数的でなくなる。
+
+\cref{prop:mhall5}の(H1)の「すべての点で$\pi(x)>0$」を外すと、$\pi$-既約でもハリス再帰的とは限らない。$\mathsf X=\{0,1,2,\dots\}$、$\mu$は個数測度とし、$\pi(0)=\pi(1)=\frac12$（ほかは$0$）とする。提案は、$i\in\{0,1\}$では$q(i,0)=q(i,1)=\frac12$、$n\ge2$では$q(n,0)=n^{-2}$、$q(n,n+1)=1-n^{-2}$とする。\cref{def:mh5}では$\pi(x)q(x,y)=0$のとき$\alpha=1$なので、$n\ge2$からは候補へ必ず移り、$0$と$1$の間の移動も必ず受理される。どの点からも$0$と$1$に正の確率で着くので$\pi$-既約で、(H2)と(H4)も成り立つ。しかし$2$から出た道が一度も$\{0,1\}$に入らない確率は$\prod_{n\ge2}(1-n^{-2})=\frac12$なので、ハリス再帰的でなく、$2$から出た分布は$\pi$に収束しない。
+
+\subsection*{中心極限定理}
+
+時間平均の誤差の大きさを見積もるには、$\sqrt n$倍した誤差の分布が要る。これには(ii)の条件だけでは足りず、収束の速さの仮定を足す。
+
+\begin{teiri}[幾何エルゴード性のドリフト条件]\label{thm:drift5}
+(H1) 核は$\varphi$-既約で非周期的、不変確率$\pi$を持つ。(H2) 集合$C$、$n_0$、$\varepsilon>0$、確率$\nu$があって、$x\in C$で$\mathsf P^{n_0}(x,\cdot)\ge\varepsilon\nu(\cdot)$。(H3) $V:\mathsf X\to[1,\infty]$が$\pi$-a.e.で有限、定数$\lambda<1$、$b<\infty$で$\mathsf PV\le\lambda V+b\ind_C$。このとき幾何エルゴード的である。\ \Inyou\ \cite{robertsrosenthal2004}（定理9）
+\end{teiri}
+
+\begin{teiri}[マルコフ連鎖の中心極限定理]\label{thm:clt5}
+(H1) $\mathcal X$は可算生成、核は$\varphi$-既約で非周期的、不変確率$\pi$を持つ。(H2) 幾何エルゴード的である。(H3) 次のどちらかが成り立つ。(C1) ある$\delta>0$で$\pi(\abs h^{2+\delta})<\infty$。(C2) 核が$\pi$について可逆（$\pi(\dd x)\mathsf P(x,\dd y)$が対称）で$\pi(h^2)<\infty$。このとき$\pi$-a.e.の$x$で、$P_x$の下で
+\[
+\frac1{\sqrt n}\sum_{m=0}^{n-1}\bigl(h(X_m)-\pi(h)\bigr)\xrightarrow{d}\Normal(0,\sigma^2),\qquad\sigma^2=\gamma_0+2\sum_{k\ge1}\gamma_k
+\]
+となる。$\gamma_k$は$X_0\sim\pi$のときの$\Cov(h(X_0),h(X_k))$で、$\sigma^2=0$も許す。\ \Inyou\ \cite{robertsrosenthal2004}（定理24、定理25、命題29）
+\end{teiri}
+
+有限状態で既約・非周期なら、\cref{thm:geom5}より(H2)が成り立つ。周期がある有限状態の場合は、\cref{enshu:05-C2}で別の方法で示す。独立な標本なら$\gamma_k=0$（$k\ge1$）で$\sigma^2=\gamma_0$である。正の自己相関があると$\sigma^2>\gamma_0$で、同じ精度に必要な回数が増える。
+
+\begin{reidai}[正規分布を不変にする自己回帰]\label{reidai:05-ar}
+$0<\abs{c}<1$、$Z_n$を独立な標準正規分布の変数とし、$X_{n+1}=cX_n+\sqrt{1-c^2}\,Z_{n+1}$とする。幾何エルゴード的であることを確かめ、$h(x)=x$の中心極限定理の分散を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:05-ar}
+$\pi=\Normal(0,1)$とする。$X_0\sim\pi$なら$(X_0,X_1)$は平均$0$、分散$1$、共分散$c$の2次元正規分布で、入れ替えても同じなので、$\pi$は不変で核は可逆である。核の密度はどこでも正なので、ルベーグ測度について既約で非周期的である。$V(x)=1+x^2$とすると
+\[
+\mathsf PV(x)=1+c^2x^2+(1-c^2)=c^2V(x)+2(1-c^2).
+\]
+$\lambda=\frac{1+c^2}2<1$とおくと、$V(x)\ge4$なら$2(1-c^2)\le(\lambda-c^2)V(x)$なので、$C=[-\sqrt3,\sqrt3]$の外で$\mathsf PV\le\lambda V$、$C$の上では$b=2(1-c^2)$を足せばよい。$C$の上の$x$について、核の密度は$[-1,1]$の上で一様に正の下界を持つので、最小化条件が成り立つ。\cref{thm:drift5}より幾何エルゴード的である。$\pi(h^2)=1$で可逆だから、\cref{thm:clt5}(C2)が使える。$\gamma_k=c^k$（$X_k=c^kX_0+{}$独立な項）なので
+\[
+\sigma^2=1+2\sum_{k\ge1}c^k=\boldsymbol{\frac{1+c}{1-c}}.
+\]
+$c=0.8$なら$\sigma^2=9$で、$1$回の独立な標本の分散の$9$倍である。$c<0$では$\sigma^2<1$となり、独立な標本より精度が高い。
+\end{kaitou}
+
+\begin{reidai}[2状態連鎖の誤差]\label{reidai:05-var}
+2状態で$p_{12}=p_{21}=a$（$0<a<1$）、$h=\ind_{\{2\}}$とする。$\sigma^2$を求め、$a=0.1$のとき独立な標本と比べよ。
+\end{reidai}
+\begin{kaitou}{reidai:05-var}
+$\pi=(\frac12,\frac12)$、$\gamma_0=\frac14$である。$\lambda=1-2a$とすると、\cref{thm:geom5}の後の式より$p^{(k)}_{22}=\frac12+\frac12\lambda^k$で、$\gamma_k=\pi_2p^{(k)}_{22}-\pi_2^2=\frac14\lambda^k$。$\abs\lambda<1$なので
+\[
+\sigma^2=\frac14\Bigl(1+\frac{2\lambda}{1-\lambda}\Bigr)=\frac14\cdot\frac{1+\lambda}{1-\lambda}=\boldsymbol{\frac{1-a}{4a}}.
+\]
+$a=0.1$では$\sigma^2=2.25$で、独立な標本の$\gamma_0=0.25$の$9$倍である。$n$回の連鎖の精度は、独立な$n/9$個の標本と同じになる。
+\end{kaitou}
+
+(H2)は外せない。次の例は、(H1)と(H3)の両方の型(C1)(C2)をみたし、(H2)だけが成り立たない。
+
+\begin{hanrei}[幾何エルゴード性を外すと壊れる例]\label{cex:clt5}
+$\mathsf X=(0,1)\times\{-1,1\}$の点$z=(x,s)$で、$\pi$は$x$が一様、$s$が$\pm1$を半々に独立にとる分布、$\nu$は$x$の密度が$2x$で$s$が半々の分布とする。核は$\mathsf P(z,\cdot)=(1-x)\delta_z+x\,\nu$。つまり確率$x$で$\nu$から引き直し、そうでなければ動かない。$\pi(\dd z)\,x\,\nu(\dd z')$は$z,z'$について対称（密度が$x\,x'$に比例する）なので可逆で、$\pi$は不変である。$x>0$だから$\nu$-既約で、各点はとどまれるので非周期的である。$h(z)=s\,x^{-a}$（$0<a<\frac12$）は$\pi(h)=0$で、$(2+\delta)a<1$となる$\delta>0$で$\pi(\abs h^{2+\delta})<\infty$、$\pi(h^2)<\infty$である。
+
+しかし$S_n=\sum_{m<n}h(X_m)$について、$S_n/\sqrt n$はどの分布にも収束しない。$X_0\sim\nu$とする。連鎖は、$\nu$から独立に引いた点$z_j=(x_j,s_j)$に、$P(\tau_j>k\mid x_j)=(1-x_j)^k$の長さ$\tau_j$だけとどまることのくり返しである。$S_n=\sum_js_j\ell_jx_j^{-a}$（$\ell_j$は時刻$n$までに$j$番目の点にいた回数で、$\tau$たちで決まる）。$w_j=\ell_jx_j^{-a}$とおくと、$(x_j,\tau_j)$を与えたとき符号$s_j$は独立で半々である。最大の$w_J$の項の符号を残して、ほかの符号をすべて反転しても分布は変わらず、もとの和と反転した和の絶対値の和は$2w_J$以上になる。よって、与えた条件の下で$\max_jw_j>t$なら$P(\abs{S_n}>t)\ge\frac12$である。
+
+$m=\lfloor n/4\rfloor$とする。$\E[\tau_j]=\E[1/x_j]=\int_0^1\frac1x2x\,\dd x=2$なので、大数の強法則より$P(\tau_1+\dots+\tau_m\le n)\to1$で、この事象の上では$j\le m$で$\ell_j=\tau_j$である。$\delta_t=t^{-1/(1+a)}\le\frac12$とする。$x<\delta_t$かつ$\tau>1/\delta_t$なら$\tau x^{-a}>\delta_t^{-1-a}=t$で、$P(x<\delta_t)=\delta_t^2$、$x<\delta_t$のとき$P(\tau>1/\delta_t\mid x)\ge(1-\delta_t)^{1/\delta_t}\ge\frac14$である。よって$p_t=P(\tau x^{-a}>t)\ge\delta_t^2/4$。$t=K\sqrt n$では$mp_t$は$n^{a/(1+a)}$の定数倍以上で発散し、$P(\max_{j\le m}\tau_jx_j^{-a}\le K\sqrt n)\le e^{-mp_t}\to0$。まとめると、どの$K>0$でも$\liminf_nP(\abs{S_n}>K\sqrt n)\ge\frac12$で、$S_n/\sqrt n$の分布は緊密でないので、どの分布にも収束しない。
+
+$\nu$は$\pi$に絶対連続なので、定理の結論が$\pi$-a.e.の$x$で成り立てば$X_0\sim\nu$でも成り立つはずである。よって\cref{thm:clt5}の結論は成り立たない。実際、$\mathsf P^n(z,\{z\})\ge(1-x)^n$で$\pi(\{z\})=0$だから$\norm{\mathsf P^n(z,\cdot)-\pi}\ge(1-x)^n$である。どの$\rho<1$でも、$x<1-\rho$の点（$\pi$-測度が正）では$M(z)\rho^n$で抑えられない。
+\end{hanrei}
+
+\begin{warnbox}[4つの保証を混ぜない]
+「詳細釣り合いが成り立つから収束する」は誤りである。詳細釣り合いは不変性を与えるだけで、収束には$\varphi$-既約性と非周期性、大数の法則には$\varphi$-既約性を使う。これらの条件だけでは中心極限定理は保証できない（\cref{cex:clt5}）。\cref{thm:clt5}は、幾何エルゴード性などを加えた十分条件を与える。幾何エルゴード性は必要条件ではない（\cref{cex:clt5}の連鎖でも、$h=0$なら結論は成り立つ）。しかも引用した(a)(b)の出発点は$\pi$-a.e.である。
+\end{warnbox}
+
+\begin{linkbox}
+\textbf{この冊}：第7章の連続時間マルコフ連鎖の跳び先の列（ジャンプ連鎖）は、この章のマルコフ連鎖である。定常分布と平均の戻り時間の関係は、連続時間では保持時間の重みが入る。第13章は、$\mathsf P-I$を生成作用素に広げる。\textbf{PR2}：第12章で作ったマルコフ連鎖の性質と、第5章の大数の法則の独立でない場合（\cref{thm:ergodic5}）を扱った。\textbf{計算機統計}：有限状態の計算例とギブスサンプラー、自己相関と有効標本サイズは、ノート「マルコフ連鎖の遷移と収束」「MCMC」にある。\textbf{文献}：離散時間の一般論は\cite{norris1997}、一般状態空間は\cite{meyntweedie2009,tierney1994,robertsrosenthal2004}、MCMCの方法は\cite{metropolis1953,hastings1970}、中心極限定理の条件の整理は\cite{jones2004}、ドリフトによる判定は\cite{foster1953}にある。
+\end{linkbox}
+
+\begin{summarybox}
+\begin{itemize}
+\item マルコフ連鎖は、今の状態を与えると未来が過去と独立になる。停止時刻でも同じである（\cref{thm:strong5}）。停止時刻でない時刻では崩れる。
+\item $\mathsf Ph=h$（$A$の外）の非負の解は一般に1つでなく、到達確率は最小の解である（\cref{thm:hit5}）。
+\item $i$が再帰的であることは$\sum p^{(n)}_{ii}=\infty$と同値（\cref{thm:crit5}）。
+\item 既約な連鎖では、定常分布があることと正再帰性は同値で、$\pi_i=1/m_i$（\cref{thm:stat5}）。
+\item 既約・非周期・正再帰なら分布が収束する（\cref{thm:conv5}）。時間平均は、既約・正再帰と$\pi(\abs f)<\infty$で収束し、非周期性は要らない（\cref{thm:ergodic5}）。
+\item 詳細釣り合いは定常性の十分条件で、必要でも収束の条件でもない（\cref{prop:db5,cex:cycle5}）。
+\item MCMCの(i)不変性、(ii)収束、(iii)大数の法則、(iv)中心極限定理は別の条件を持つ（\cref{thm:mhdb5,thm:general5,thm:clt5}）。(ii)の条件だけでは(iv)は保証できず（\cref{cex:clt5}）、\cref{thm:clt5}は幾何エルゴード性などを加えた十分条件である。
+\end{itemize}
+\textbf{訳語}：遷移行列（transition matrix）、マルコフ連鎖（Markov chain）、強マルコフ性（strong Markov property）、再帰的（recurrent）、過渡的（transient）、正再帰的（positive recurrent）、零再帰的（null recurrent）、不変測度（invariant measure）、定常分布（stationary distribution）、遠足（excursion）、詳細釣り合い（detailed balance）、可逆（reversible）、全変動距離（total variation distance）、カップリング（coupling）、幾何エルゴード的（geometrically ergodic）、ハリス再帰的（Harris recurrent）。
+\end{summarybox}
+
+\section{演習}\label{sec:05-ex}
+
+解答はこの章の直後にある。難易度は、A が確認、B が標準、C が院試・発展である。
+
+\begin{enshu}\label{enshu:05-A1}\Nan{A}（目安10分。道具：\cref{thm:stat5}）\quad
+$E=\{1,2,3\}$で、$p_{12}=1$、$p_{22}=p_{23}=\frac12$、$p_{31}=p_{33}=\frac12$とする。定常分布、状態$1$の平均の戻り時間、$p^{(3)}_{11}$、周期を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:05-A2}\Nan{A}（目安10分。道具：\cref{prop:class5,thm:crit5}）\quad
+$E=\{1,\dots,5\}$で、$p_{11}=p_{12}=\frac12$、$p_{21}=\frac13$、$p_{22}=\frac23$、$p_{32}=\frac14$、$p_{33}=\frac12$、$p_{34}=\frac14$、$p_{45}=p_{54}=1$とする。通じ合う状態の組に分け、再帰的・過渡的を判定し、定常分布をすべて求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:05-A3}\Nan{A}（目安10分。道具：2状態の式）\quad
+$E=\{0,1\}$で、$0\to1$の確率$0.2$、$1\to0$の確率$0.1$とする。$0$から出発するとき、$p^{(n)}_{00}$を求め、定常分布との全変動距離が$0.01$以下になる最小の$n$を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:05-A4}\Nan{A}（目安10分。道具：\cref{def:mh5}）\quad
+$\mathsf X=\{1,2,3\}$で目標分布を$(\frac16,\frac13,\frac12)$とし、提案は現在の点以外の2点を半々とする。MH核の遷移行列を求め、詳細釣り合いを$1$と$2$の間で確かめよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:05-A5}\Nan{A}（目安10分。道具：\cref{prop:db5,thm:stat5}）\quad
+頂点$1,2,3,4$と辺$12,13,23,34$のグラフで、今いる頂点の隣を一様に選んで移る。定常分布と、頂点$4$の平均の戻り時間を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:05-B1}\Nan{B}（目安25分。道具：\cref{thm:crit5,thm:stat5}）\quad
+$\{0,1,2,\dots\}$で、$i$から確率$p_i$で$i+1$へ、$1-p_i$で$0$へ移る（$0<p_i<1$）。次の場合に、過渡的・零再帰的・正再帰的を判定し、定常分布があれば求めよ。
+(1) $p_i=\frac{i+1}{i+2}$。(2) $p_i=\bigl(\frac{i+1}{i+2}\bigr)^2$。(3) $p_i=1-\frac1{(i+2)^2}$。
+\end{enshu}
+
+\begin{enshu}\label{enshu:05-B2}\Nan{B}（目安25分。道具：\cref{thm:stat5,thm:hit5}）\quad
+公平な硬貨を投げ続ける。直近3回の結果を状態とする連鎖を考える。(1) 並びHTH（表裏表）の平均の戻り時間を求めよ。(2) 投げ始めてからHTHが初めて現れるまでの平均の回数を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:05-B3}\Nan{B}（目安25分。道具：\cref{thm:conv5,cor:cesaro5}）\quad
+\cref{reidai:05-ehrenfest}で$N=4$とする。$\lim_np^{(2n)}_{00}$と$\lim_n\frac1n\sum_{m<n}p^{(m)}_{00}$を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:05-B4}\Nan{B}（目安25分。道具：\cref{ex:srw5,thm:crit5}）\quad
+$\Z^2$の上の、上下左右を確率$\frac14$ずつで動く連鎖は再帰的であることを示せ。正再帰的かどうかも判定せよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:05-B5}\Nan{B}（目安30分。道具：\cref{thm:foster5,thm:ergodic5,thm:conv5}）\quad
+$\xi_1,\xi_2,\dots$は独立同分布で$\{0,1,2\}$の値をとり、$P(\xi=0)>0$、$P(\xi=2)>0$、$\mu=\E\xi<1$とする。$X_{n+1}=\max(X_n-1,0)+\xi_{n+1}$とする。(1) 正再帰的であることを示せ。(2) 定常分布で$\pi_0=1-\mu$を示せ。(3) $E_0[T_0]$を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:05-B6}\Nan{B}（目安25分。道具：\cref{thm:geom5}の証明）\quad
+独立な提案$q(x,y)=q(y)$のMH核で、ある$c>0$に対しすべての$y$で$q(y)\ge c\,\pi(y)$とし、$\pi>0$とする。すべての$x$で$\norm{\mathsf P^n(x,\cdot)-\pi}\le(1-c)^n$を示せ。$\mathsf X=(0,1)$、$\pi(x)=2x$、$q=1$のとき、$c$はどこまで大きくとれるか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:05-B7}\Nan{B}（目安30分。道具：\cref{thm:excursion5,thm:ergodic5}）\quad
+連鎖は既約で定常分布$\pi$を持ち、$i\ne j$とする。(1) $i$から出て$i$に戻るまでに$j$を訪れる回数の平均は$\pi_j/\pi_i$であることを示せ。(2) $i$から出て、$j$を訪れてから最初に$i$に戻る時刻を$T$とする。$E_i[T]=E_i[H_j]+E_j[H_i]$を示し、$P_i(H_j<T_i)=\bigl(\pi_i(E_i[H_j]+E_j[H_i])\bigr)^{-1}$を示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:05-C1}\Nan{C}（目安50分。道具：\cref{cor:cesaro5}）\quad
+既約で定常分布$\pi$を持つ連鎖について、次の2つが同値であることを示せ（コルモゴロフの判定条件）。(a) $\pi_ip_{ij}=\pi_jp_{ji}$。(b) どの閉路$i_0,i_1,\dots,i_n=i_0$でも、$p_{i_0i_1}\cdots p_{i_{n-1}i_n}=p_{i_ni_{n-1}}\cdots p_{i_1i_0}$。
+\end{enshu}
+
+\begin{enshu}\label{enshu:05-C2}\Nan{C}（目安80分。道具：\cref{thm:dynkin5,thm:mclt4,thm:ergodic5}）\quad
+$E$は有限、連鎖は既約（周期があってもよい）、$\pi(f)=0$とする。(1) $(I-\mathsf P)g=f$となる$g$があることを示せ。(2) $\sigma^2=\pi(g^2)-\pi\bigl((\mathsf Pg)^2\bigr)$とおき、どの初期分布でも$n^{-1/2}\sum_{m<n}f(X_m)\xrightarrow{d}\Normal(0,\sigma^2)$を示せ（$\sigma^2=0$なら$0$への収束）。
+\end{enshu}
+
+\begin{enshu}\label{enshu:05-C3}\Nan{C}（目安60分。道具：\cref{cor:super,prop:class5}）\quad
+連鎖は既約とする。(1) 再帰的なら、非負の優調和関数は定数であることを示せ。(2) 過渡的なら、定数でない非負の優調和関数があることを示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:05-C4}\Nan{C}（目安70分。道具：\cref{thm:mhdb5,thm:drift5,thm:clt5}）\quad
+$\mathsf X=\Z$で目標分布を$\pi(i)\propto\rho^{\abs i}$（$0<\rho<1$）、提案は$i\pm1$を半々とする。(1) MH核を書き、すべての出発点で分布が$\pi$に収束することを示せ。(2) $V(i)=\rho^{-\abs i/2}$を使い、幾何エルゴード的であることを示せ。(3) $h(i)=i$に中心極限定理が使えることを確かめよ。
+\end{enshu}
