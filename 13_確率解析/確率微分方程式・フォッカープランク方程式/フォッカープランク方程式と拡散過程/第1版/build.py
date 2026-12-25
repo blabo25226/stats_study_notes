@@ -15,7 +15,7 @@ PARTS = WORK / "parts"
 OUT = WORK.parent / "フォッカープランク方程式と拡散過程.tex"
 BUILD = WORK.parent / "build_out"  # lualatex は非ASCIIの出力先を扱えないため
 
-CHAPTERS = [1, 3]  # 書けた章の番号を足していく
+CHAPTERS = [1, 3, 4, 5, 6, 7]  # 書けた章の番号を足していく
 
 ORDER = [
     "00_preamble.tex",
