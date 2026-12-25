@@ -1,0 +1,817 @@
+\setcounter{chapter}{3}
+\chapter{化学マスター方程式}\label{ch:04}
+
+\begin{goalbox}
+\begin{enumerate}
+\item 反応の一覧から、化学量論ベクトルと傾向関数を書き、決定論の速度定数を分子数の速度定数に換算できる。
+\item 単位ポアソン過程の時間を変える表現を使って道を作り、解がただ1つであることと、その分布がマルコフ連鎖の分布と同じであることを証明できる。
+\item 化学マスター方程式（CME）を導き、爆発しないことがどこで要るかを説明できる。
+\item リヤプノフ型の条件で、爆発しないことと、モーメント方程式が成り立つことを示せる。
+\item モーメント方程式が閉じる場合と閉じない場合を、具体例で区別できる。
+\item 反応ネットワークの不足数を数え、定常分布がポアソン分布の積になる条件を確かめられる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad PR1（測度論・ルベーグ積分）の第5章（単調収束定理、ファトゥの補題、優収束定理）と第7章（一様可積分性）。PR2（測度論的確率論）の独立性と条件付き期待値。PR3（確率過程・マルチンゲール）の第6章（ポアソン過程）と第7章（連続時間マルコフ連鎖）。この冊の第1章から第3章は未執筆なので、連続時間マルコフ連鎖の事実は、PR3の番号で引用する。
+
+\noindent\textbf{この章の位置}\quad PR3の第7章では、反応の系をQ行列で書き、化学マスター方程式と直接法を導いた。そこで方針だけを述べた「ランダムな時間変更による表示」（PR3 命題7.28）を、この章で証明する。その上で、分子数の平均や分散がみたす方程式と、定常分布を調べる。厳密に解けるモデルは第5章、シミュレーションの算法は第6章、大きな系の近似は第8章で扱う。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{証明なしに使う定理（番号はPR1・PR3のもの）}\label{tab:04-pre}
+\begin{tabular}{L{44mm}L{112mm}}
+\toprule
+番号と題 & この章で使う形 \\
+\midrule
+PR1 定理5.4（単調収束定理）、定理5.7（ファトゥの補題）、定理5.16（優収束定理） & 非負の非減少列の収束、非負の列の下極限の不等式、可積分な優関数があるときの収束 \\
+PR1 定理7.15、定理7.16 & 一様可積分性の判定（ド・ラ・ヴァレ・プーサン）と、ヴィタリの収束定理 \\
+PR3 定理6.2 & 計数過程が率$1$のポアソン過程であることと、ジャンプの間隔が独立に平均$1$の指数分布に従うことは同値 \\
+PR3 定義7.3 & Q行列から作る連続時間マルコフ連鎖（ジャンプ連鎖と、独立な指数分布の列） \\
+PR3 系7.6 & $\sum_xp_{ix}(t)=\Prob_i(\zeta>t)$ \\
+PR3 定理7.8 & (b) ジャンプ連鎖がある状態を無限回訪れれば爆発しない。(c) 出生過程の爆発の判定 \\
+PR3 定理7.14、系7.15 & 安定で保存的なQ行列で前進方程式が成り立つ。爆発しなければ、合計が$1$以下の非負の解はただ1つ \\
+PR3 定理7.17 & $\pi\mathsf Q=0$をみたす確率$\pi$は、$\pi_i>0$となる$i$から爆発しなければ定常分布 \\
+PR3 定理7.19 & 既約な連鎖の定常分布はただ1つ（定常分布の一意性だけを使う） \\
+PR3 定理7.23、定理7.24(a) & 率と関数が有界なときのディンキンの公式と、有限集合から出る時刻で止めた公式 \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{この章の記号}\label{tab:04-symbols}
+\begin{tabular}{L{44mm}L{112mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$d$、$m$、$j$ & 分子の種類の数、反応の数、反応の番号（$1\le j\le m$） \\
+$x\in E=\Z_{\ge0}^d$ & 分子数のベクトル。$\abs x=x_1+\dots+x_d$ \\
+$\nu_j$、$a_j(x)$、$a_0(x)$ & 反応$j$の化学量論ベクトル、傾向関数、$a_0=\sum_ja_j$ \\
+$k$、$c$、$\kappa_j$、$\Omega$ & 決定論の速度定数、同種2分子反応の定数（$a=\frac c2x(x-1)$）、質量作用型の定数、系の大きさ \\
+$X_t$、$T_n$、$\xi_n$、$\zeta$ & 分子数の過程、$n$回目の反応の時刻、$\xi_n=T_n-T_{n-1}$、爆発時刻 \\
+$Y_j$、$E_{j,i}$ & 独立な単位ポアソン過程と、その$i$番目のジャンプの間隔 \\
+$\Lambda_j(t)$、$N_j(t)$ & 反応$j$の内部時間$\int_0^ta_j(X_s)\,\dd s$と、反応$j$の回数$Y_j(\Lambda_j(t))$ \\
+$p(x,t)$、$L$ & $\Prob_\mu(X_t=x)$、$Lf(x)=\sum_ja_j(x)\{f(x+\nu_j)-f(x)\}$ \\
+$U$、$V$、$\gamma$、$\theta$ & リヤプノフ関数、$V(x)=1+w\cdot x$、増え方の定数、指数（$0\le\theta<1$） \\
+$J_n$、$\tau_n$ & $\{U\le n\}$と、$J_n$から初めて出る時刻 \\
+$y_j$、$y'_j$、$z$ & 反応$j$の反応物と生成物の係数ベクトル、複体 \\
+$\bar x$、$\pi$ & 複体釣り合い平衡、定常分布 \\
+$k_i$、$K_i$、$w$（\cref{sec:04-rtc}の証明） & $i$番目の反応の番号と、その列（速度定数の$k$、重みの$w$とは別） \\
+$q$、$\kappa$、$\rho$ & 例と証明の中で、その場で定義して使う \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\noindent 反応$j$の式に現れる添字$j$は、PR3の第7章の$k$に当たる。PR3の$\widetilde N^k$はここでは$Y_j$で、PR3の$Y_n$（ジャンプ連鎖）はここでは$X_{T_n}$と書く。PR3では分布を行ベクトル$\mu$として$\mu'=\mu\mathsf Q$と書いた。確率を縦に並べた$p=(p(x,t))_x$を使うなら$\dot p=Ap$、$A=\mathsf Q^{\top}$で、$A$は\textbf{列}の和が$0$になる。
+
+\section{分子を数える}\label{sec:04-count}
+
+\subsection{遺伝子、mRNA、タンパク質}
+この章の例に必要な生物の言葉は少しでよい。\emphx{遺伝子}は、DNAという長い分子の一部で、タンパク質の作り方が書かれている。遺伝子の内容をmRNA（伝令RNA）という分子に写すことを\emphx{転写}、mRNAを読んでタンパク質を作ることを\emphx{翻訳}という。mRNAもタンパク質も、時間がたつと\emphx{分解}される（\cref{fig:04-gene}）。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[>=Stealth,box/.style={draw,rounded corners,minimum width=22mm,minimum height=8mm,font=\small}]
+\node[box] (g) at (0,0) {遺伝子};
+\node[box] (m) at (4.2,0) {mRNA $M$};
+\node[box] (p) at (8.4,0) {タンパク質 $P$};
+\node (dm) at (4.2,-1.6) {$\emptyset$};
+\node (dp) at (8.4,-1.6) {$\emptyset$};
+\draw[->] (g) -- node[above,font=\small]{転写 $k$} (m);
+\draw[->] (m) -- node[above,font=\small]{翻訳 $\beta$} (p);
+\draw[->] (m) -- node[left,font=\small]{分解 $\delta$} (dm);
+\draw[->] (p) -- node[right,font=\small]{分解 $\delta_p$} (dp);
+\end{tikzpicture}
+\caption{遺伝子発現の簡単なモデル。$\emptyset$は「考えない物質」を表す。翻訳ではmRNAは消費されない。}
+\label{fig:04-gene}
+\end{figure}
+
+決定論のモデルでは、濃度$u(t)$が$\dot u=k-\delta u$のように連続に変わると考える。分子が数個しかないときは、この考え方が合わない。分子数は整数で、1回の反応ごとに跳ぶ。mRNAを1分子ずつ数える実験では、同じ細胞の集団でも、細胞ごとの数が大きくばらつくことが報告されている\cite{raj2006}。そこで、状態を整数のベクトル$x$とし、次の反応がいつ起こるかを確率で表す。
+
+\subsection{反応ネットワークの確率モデル}
+
+\begin{teigi}[反応ネットワーク]\label{def:04-network}
+$d$種類の分子の個数を$x\in E=\Z_{\ge0}^d$とする。\emphx{反応ネットワーク}の確率モデルは、有限個の反応$j=1,\dots,m$を、次の2つで与えたものである。
+\begin{enumerate}[label=(N\arabic*),leftmargin=*]
+\item \emphx{化学量論ベクトル}$\nu_j\in\Z^d\setminus\{0\}$。反応$j$が1回起こると、状態は$x$から$x+\nu_j$に変わる。
+\item \emphx{傾向関数}（propensity function）$a_j:E\to[0,\infty)$。$x+\nu_j\notin E$なら$a_j(x)=0$とする。
+\end{enumerate}
+このとき、$x\ne y$で$q_{xy}=\sum_{j:x+\nu_j=y}a_j(x)$、$q_{xx}=-a_0(x)$とおいた$\mathsf Q$は、安定で保存的なQ行列（PR3 定義7.1）になる。この$\mathsf Q$の連続時間マルコフ連鎖$X$を、反応ネットワークの過程という。
+\end{teigi}
+
+$a_j(x)\,\dd t$は、状態が$x$のとき、短い時間$\dd t$の間に反応$j$が起こる確率の主要部と読む。(N2)の最後の条件は、分子数が負にならないために要る。$\nu_j$の成分が$-2$なら、その分子が$0$個か$1$個の状態で$a_j$は$0$でなければならない。
+
+傾向関数は、\emphx{質量作用型}なら、反応物の組の数に比例する。反応物を$y_j\in\Z_{\ge0}^d$（反応$j$が消費する前に必要な個数）で表し、
+\begin{equation}\label{eq:04-massaction}
+x^{\underline{y}}=\prod_{i=1}^dx_i(x_i-1)\cdots(x_i-y_i+1),\qquad a_j(x)=\kappa_j\,x^{\underline{y_j}}
+\end{equation}
+とする（$y_i=0$の因子は$1$）。$x_i<y_i$となる$i$があれば$x^{\underline y}=0$なので、(N2)の条件は自動的にみたされる。分解$A\to\emptyset$は$y=1$で$a=\kappa x$、$A+B\to C$は$a=\kappa x_Ax_B$、$2A\to B$は$a=\kappa x_A(x_A-1)$である。
+
+\begin{warnbox}[同種2分子の傾向関数]
+$2A\to B$の傾向関数は$\frac c2x(x-1)$であり、$\frac c2x^2$ではない。$x$個の分子から作れる対は$\binom x2=\frac{x(x-1)}2$個で、$x=1$では$0$になる。$\frac c2x^2$とすると、$x=1$でも反応が起こり、分子数が$-1$になりうる。
+\end{warnbox}
+
+\begin{rei}[遺伝子のオン・オフを含む系]\label{ex:04-telegraph}
+遺伝子が転写できる状態（オン）と、できない状態（オフ）を行き来するとする。これを\emphx{テレグラフモデル}という。状態は$x=(g,n)$で、$g\in\{0,1\}$はオンなら$1$、$n\ge0$はmRNAの数である。
+\begin{center}\small
+\begin{tabular}{llll}
+\toprule
+$j$ & 反応 & $\nu_j$ & $a_j(g,n)$ \\
+\midrule
+$1$ & オフからオン & $(1,0)$ & $k_{\mathrm{on}}(1-g)$ \\
+$2$ & オンからオフ & $(-1,0)$ & $k_{\mathrm{off}}\,g$ \\
+$3$ & 転写（オンのときだけ） & $(0,1)$ & $k\,g$ \\
+$4$ & mRNAの分解 & $(0,-1)$ & $\delta n$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+$g$は$0$か$1$しかとらないので、状態の集合は$\{0,1\}\times\Z_{\ge0}$である。\cref{def:04-network}の形にするには、$g\ge2$の状態ではすべての$a_j$を$0$と定めておく。$g=1$で$a_1=0$、$g=0$で$a_2=0$なので、$g\in\{0,1\}$から出発した過程は、この集合の外へ出ない。転写の反応は遺伝子を消費しないので、$\nu_3$の第1成分は$0$である。オンである確率は反応3、4に影響されず、$g$だけで2状態の連鎖になる（PR3 例題7.1）。mRNAの数だけを見た過程は、一般にはマルコフ過程ではない。次の変化の起こりやすさが、観測していない$g$によるからである。
+\end{rei}
+
+\subsection{速度定数の換算と次元}
+実験や決定論のモデルでは、速度定数は濃度で書かれる。系の体積を$V_{\mathrm{sys}}$、アボガドロ定数を$N_{\mathrm A}$とし、$\Omega=N_{\mathrm A}V_{\mathrm{sys}}$とおくと、分子数$x$と濃度$u$（mol/L）は$x=\Omega u$で対応する（$\Omega$の次元は$\mathrm{L/mol}$）。この冊では、\textbf{決定論の速度$v$を「反応の式$1$回分」が起こる速さ}と定める。同じ分子が$2$個消える反応では、$\dot u=-2v$になる。\cref{tab:04-rate}の換算は、この規約と、分子数が大きいとき$a_j(x)\approx\Omega v_j(x/\Omega)$となることから決まる。一般には、決定論の定数を$k_j$とすると$\kappa_j=k_j\,\Omega^{1-\abs{y_j}}$である。$v=k\,u^{y}$と$a=\kappa x^{\underline y}\approx\kappa\Omega^{\abs y}u^{y}$を$a\approx\Omega v$に代入すれば出る。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{速度定数の換算（この冊の規約）。$a$の次元はすべて$\mathrm{s^{-1}}$}\label{tab:04-rate}
+\begin{tabular}{L{22mm}L{22mm}L{30mm}L{37mm}L{29mm}}
+\toprule
+反応 & 決定論の$v$ & $k$の次元 & 傾向関数 & 濃度の式 \\
+\midrule
+$\emptyset\to A$ & $k$ & $\mathrm{mol\,L^{-1}s^{-1}}$ & $a=k\Omega$ & $\dot u_A=v$ \\
+$A\to\emptyset$ & $ku_A$ & $\mathrm{s^{-1}}$ & $a=kx_A$ & $\dot u_A=-v$ \\
+$A+B\to C$ & $ku_Au_B$ & $\mathrm{L\,mol^{-1}s^{-1}}$ & $a=\frac k\Omega x_Ax_B$ & $\dot u_A=\dot u_B=-v$ \\
+$2A\to B$ & $ku_A^2$ & $\mathrm{L\,mol^{-1}s^{-1}}$ & $a=\frac k\Omega x_A(x_A-1)$ & $\dot u_A=-2v$ \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\noindent $2A$型を$a=\frac c2x(x-1)$と書けば$c=2k/\Omega$である。$\dot u_A=-k'u_A^2$と定数を定める文献では$k'=2k$になる。$c$や$\kappa$を文献から写すときは、どちらの規約の速度式かを確かめる。
+
+\subsection{時間の尺度と無次元化}
+分子数はもともと数なので、次元をもつのは時間だけである。代表的な率$\lambda_0$（例えばmRNAの分解の率$\delta$）を選び、$s=\lambda_0t$を新しい時間にする。$\tilde X_s=X_{s/\lambda_0}$は、化学量論ベクトルが同じで、傾向関数が$a_j/\lambda_0$の反応ネットワークの過程になる。行列$\mathsf Q$の連鎖の時間を$s=\lambda_0t$で測り直すと、保持時間の値が$\lambda_0$倍になり、率が$\mathsf Q/\lambda_0$の連鎖になるからである（ジャンプ連鎖は変わらない）。
+
+例えば$\emptyset\rightleftarrows A$では、$k$と$\delta$の2つの定数が、$s=\delta t$で比$k/\delta$の1つになる。\cref{ex:04-telegraph}の系では、4つの定数$k_{\mathrm{on}},k_{\mathrm{off}},k,\delta$が、3つの比$k_{\mathrm{on}}/\delta$、$k_{\mathrm{off}}/\delta$、$k/\delta$になる。分布の形はこの3つで決まり、$\delta$は変化の速さだけを決める。実験で時刻の情報がなければ、決められるのは比だけである。
+
+\section{道の作り方：ランダムな時間変更}\label{sec:04-rtc}
+
+連続時間マルコフ連鎖の作り方（PR3 定義7.3）は、「次にいつ、どこへ」を状態ごとに作る。反応系には、反応ごとに作る別の表現がある。この時間変更の表現は\cite{anderson2015}が詳しい。反応$j$に専用の時計を持たせ、その時計の速さを$a_j(X_s)$にする。時計の針が進んだ量が\emphx{内部時間}$\Lambda_j(t)=\int_0^ta_j(X_s)\,\dd s$で、反応$j$は、内部時間が単位ポアソン過程$Y_j$の次のジャンプ点に達したときに起こる。式で書くと
+\begin{equation}\label{eq:04-rtc}
+X_t=X_0+\sum_{j=1}^m\nu_j\,Y_j\Bigl(\int_0^ta_j(X_s)\,\dd s\Bigr)
+\end{equation}
+である。右辺にも$X$があるので、これは$X$についての方程式で、解があることと、ただ1つであることは、示す必要がある。$a_j$が大きいと時計が速く進むので、反応$j$が起こりやすい（\cref{fig:04-clock}）。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[>=Stealth,xscale=1.35,yscale=0.95]
+\draw[->] (0,0) -- (6.4,0) node[right]{$t$};
+\draw[->] (0,0) -- (0,3.6) node[above]{内部時間$\Lambda_j(t)$};
+\draw[very thick,bkblue] (0,0) -- (1.5,0.6) -- (3,2.4) -- (4.2,2.4) -- (6,3.3);
+\foreach \y/\t in {1.2/2.0,2.4/3.0,3.0/5.4}{\draw[dashed,bkgray] (0,\y) -- (\t,\y) -- (\t,0);\fill[bkred] (\t,\y) circle(1.6pt);}
+\node[left,font=\small] at (0,1.2) {$S_{j,1}$};
+\node[left,font=\small] at (0,2.4) {$S_{j,2}$};
+\node[left,font=\small] at (0,3.0) {$S_{j,3}$};
+\node[font=\small] at (0.75,0.7) {傾き$a_j$};
+\node[font=\small] at (3.6,2.75) {傾き$0$};
+\end{tikzpicture}
+\caption{内部時間は、状態が変わるまで傾き$a_j(x)$の直線で進む。赤い点が反応$j$の起こる時刻で、縦軸の目盛り$S_{j,i}$は$Y_j$の$i$番目のジャンプ点である。傾きは、どの反応が起こっても変わりうる。}
+\label{fig:04-clock}
+\end{figure}
+
+\subsection{解がただ1つあること}
+単位ポアソン過程は、独立に平均$1$の指数分布に従う$E_{j,1},E_{j,2},\dots$から、$S_{j,i}=E_{j,1}+\dots+E_{j,i}$、$Y_j(u)=\#\{i\ge1:S_{j,i}\le u\}$と作れる（PR3 定理6.2）。逆に、独立な単位ポアソン過程のジャンプの間隔は、独立で平均$1$の指数分布に従う。$\sum_iE_{j,i}=\infty$（a.s.）なので、$Y_j(u)$はどの$u$でも有限である。
+
+\begin{teiri}[解の存在と一意性]\label{thm:04-exist}
+(H1) $(\nu_j,a_j)_{j\le m}$は\cref{def:04-network}の反応ネットワークとする。(H2) $Y_1,\dots,Y_m$は独立な単位ポアソン過程で、$E$に値をとる$X_0$と独立とする。このとき、a.s.で、次をみたす$(X,\zeta)$がある。$\zeta\in(0,\infty]$で、$X:[0,\zeta)\to E$は右連続、$\zeta$より小さい$t$までのジャンプは有限回で、$t<\zeta$で\cref{eq:04-rtc}が成り立ち、$\zeta<\infty$ならジャンプは無限回である。さらに、同じ性質（右連続、有限回のジャンプ、方程式）をもつ$X':[0,\zeta')\to E$があれば、$\zeta'\le\zeta$で、$[0,\zeta')$で$X'=X$である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+\textbf{構成。}\quad 反応$j$の「次のジャンプ点までの残りの内部時間」を$R_j$と書き、跳びのたびに更新する。初めは$T_0=0$、状態$x_0=X_0$、$R_j=E_{j,1}$、反応$j$の回数$c_j=0$である。状態が$x$で、$a_0(x)>0$なら
+\begin{equation}\label{eq:04-next}
+\xi=\min_{j:a_j(x)>0}\frac{R_j}{a_j(x)},\qquad K=\text{最小値をとる番号（複数あれば最小の番号）}
+\end{equation}
+とし、時刻を$\xi$進める。状態は$x+\nu_K$になる。$c_K$を$1$増やして$R_K$を$E_{K,c_K+1}$とし、$j\ne K$では$R_j$を$R_j-a_j(x)\xi$にする。$a_0(x)=0$なら、そこで終わって状態は$x$のままである。$n$回目の時刻を$T_n$とし、$\zeta=\lim_nT_n$（途中で終われば$\zeta=\infty$）とおく。
+
+\textbf{同時に起こらないこと。}\quad \cref{thm:04-law}の証明の中で、どの$n$でも、残り$R_j$の比が2つの反応で一致する確率は$0$で、$R_j>0$であることを示す。可算個の$n$について合わせると、a.s.で同時に起こる反応はない。以下、この事象の上で考える。
+
+\textbf{解であること。}\quad 帰納法で、各$T_n$で$R_j=S_{j,c_j+1}-\Lambda_j(T_n)>0$、$Y_j(\Lambda_j(T_n))=c_j$を示す。$n=0$は明らかに成り立つ（$\Lambda_j=0$）。$T_n$から$T_{n+1}$の手前まで$X=x$なので、$\Lambda_j(t)=\Lambda_j(T_n)+a_j(x)(t-T_n)$である。$T_{n+1}$の定義から、この間、$j$ごとに$\Lambda_j(t)<S_{j,c_j+1}$で、$Y_j(\Lambda_j(t))=c_j$は変わらない。$T_{n+1}$では、$j=K$だけ$\Lambda_K=S_{K,c_K+1}$となって$Y_K$が$1$増え、ほかは増えない。$Y_j$は右連続で、$R_j$の更新はこの形のままである。よって\cref{eq:04-rtc}が$t<\zeta$で成り立つ。
+
+\textbf{一意性。}\quad $X'$を別の解とする。$[0,T_n]$（$T_n<\zeta'$）で$X'=X$と仮定する。$\Lambda'_j(T_n)=\Lambda_j(T_n)$である。$x=X_{T_n}$、$S$を$X'$の$T_n$の後の最初のジャンプの時刻（なければ$\infty$）とする。$[T_n,S)$では$X'=x$なので、内部時間は傾き$a_j(x)$で進む。$a_0(x)>0$で、$T=T_n+\xi<\zeta'$とする。$S>T$なら、$t=T$で方程式の右辺は$x+\nu_K$となり、左辺$X'_T=x$と合わない。$S<T$なら、積分は1点の値によらないので$\Lambda'_j(S)=\Lambda_j(T_n)+a_j(x)(S-T_n)<S_{j,c_j+1}$で、右辺は$x$のままになり、$X'_S\ne x$に反する。よって$S=T$で、$X'_T=x+\nu_K$である。$a_0(x)=0$なら、内部時間は進まないので、同じ理由で$X'$は跳べない。$\zeta'\le T_n+\xi$の場合は、$[T_n,\zeta')$で$S<\zeta'$とすると同じ理由で矛盾するから、そこで$X'=x$である。以上より帰納法が回り、$[0,\min(\zeta,\zeta'))$で$X'=X$である。$\zeta'>\zeta$なら、$X'$は有限時刻$\zeta$の手前で無限回跳ぶことになり、有限回のジャンプという仮定に反する。
+\end{proof}
+
+\noindent\textbf{使われる場所}：この章の以後の定理。\cref{thm:04-exist}は道ごと（$Y_j$を止めた後は確定的）の主張で、同じ$Y_j$を使う2つの系を比べる方法（結合）の土台になる。方程式の右辺は積分を通してだけ$X$を見るので、解の値は各時刻で右辺から定まる。有限回ずつ跳ぶという条件は、解を跳びごとに追うために使った。
+
+\begin{reidai}[道を手で作る]\label{reidai:04-trace}
+$\emptyset\to A$（$a_1=2$）と$A\to\emptyset$（$a_2=x$）で$X_0=0$とする。乱数の値が$E_{1,1}=0.8$、$E_{1,2}=1.0$、$E_{1,3}=0.6$、$E_{2,1}=0.9$、$E_{2,2}=1.2$だったとして、\cref{thm:04-exist}の構成で4回目の反応までを作り、3回目の反応の時刻で\cref{eq:04-rtc}を確かめよ。
+\end{reidai}
+\begin{kaitou}{reidai:04-trace}
+各回、\cref{eq:04-next}の比$R_j/a_j(x)$を比べて小さい方を選ぶ。
+\begin{center}\small
+\begin{tabular}{ccccccc}
+\toprule
+回 & 直前の$x$ & $(a_1,a_2)$ & $(R_1,R_2)$ & $\xi$ と反応 & 時刻$T_n$ & 直後の$x$ \\
+\midrule
+$1$ & $0$ & $(2,0)$ & $(0.8,0.9)$ & $0.4$、合成 & $0.4$ & $1$ \\
+$2$ & $1$ & $(2,1)$ & $(1.0,0.9)$ & $0.5$、合成 & $0.9$ & $2$ \\
+$3$ & $2$ & $(2,2)$ & $(0.6,0.4)$ & $0.2$、分解 & $1.1$ & $1$ \\
+$4$ & $1$ & $(2,1)$ & $(0.2,1.2)$ & $0.1$、合成 & $1.2$ & $2$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+2回目の後の$R_2=0.9-1\times0.5=0.4$のように、選ばれなかった時計は進んだ分だけ残りが減り、選ばれた時計は次の間隔を受け取る。時刻$1.1$では、合成の内部時間は$\Lambda_1=2\times1.1=2.2$で、$S_{1,2}=1.8\le2.2<S_{1,3}=2.4$だから$Y_1=2$。分解の内部時間は$\Lambda_2=0\times0.4+1\times0.5+2\times0.2=0.9=S_{2,1}$だから$Y_2=1$。よって右辺は$0+2-1=1$で、表の$X_{1.1}=1$と一致する。
+\end{kaitou}
+
+同じ系の直接法（PR3 定理7.27）は、「次の反応までの時間」と「どの反応か」を2つの乱数で決める。時間変更の表現は、反応ごとの乱数の列を使う。分布は同じだが（次の定理）、乱数と道の対応が違う。速度定数を少し変えた2つの系に同じ$Y_j$を使うと、道どうしを比べやすいのは後者である。
+
+\subsection{分布がマルコフ連鎖と同じであること}
+
+\begin{teiri}[時間変更の表現の分布]\label{thm:04-law}
+\cref{thm:04-exist}の(H1)、(H2)のもとで、構成した$X$（$t\ge\zeta$では墓場$\partial$とする）の分布は、初期分布が$X_0$の分布、Q行列が\cref{def:04-network}の$\mathsf Q$の連続時間マルコフ連鎖の分布に等しい。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$X_0=x_0$を固定して示せばよい（(H2)より$X_0$は$E_{j,i}$と独立）。鍵は、「残りの内部時間$R$が、毎回、過去と独立な指数分布の組に戻る」ことである。長さ$n$の反応の列$w=(k_1,\dots,k_n)$を固定し、$x_w=x_0+\nu_{k_1}+\dots+\nu_{k_n}$、$n$回目の後の残りを$R^{(n)}=(R_1,\dots,R_m)$と書く。次の主張を$n$の帰納法で示す。
+
+\noindent\textbf{主張}：$\R^n$のボレル集合$B$と$r_j\ge0$について
+\[
+\Prob\bigl(K_{1..n}=w,\ \xi_{1..n}\in B,\ R^{(n)}_j>r_j\ \forall j\bigr)=\Prob(K_{1..n}=w,\ \xi_{1..n}\in B)\prod_{j=1}^me^{-r_j}.
+\]
+$n=0$では$R_j=E_{j,1}$なので正しい。$n$で正しいとする。$c_j(w)$を$w$に現れる$j$の回数とする。事象$\{K_{1..n}=w\}$の上の$\xi_{1..n}$と$R^{(n)}$は、$E_{j,i}$（$i\le c_j(w)+1$）だけで決まる。どの番号まで使うかが$w$で確定するからである。$A=\{K_{1..n}=w,\ \xi_{1..n}\in B\}$とおき、$x=x_w$とする。主張より、$A$の上で条件をつけた$R^{(n)}$は、独立で$\Ex(1)$に従う。反応$k$（$a_k(x)>0$）が次に起こり、次の残りが$r$より大きいのは
+\[
+\xi=\frac{R_k}{a_k(x)},\qquad R_j-a_j(x)\xi>r_j\ (j\ne k),\qquad E_{k,c_k(w)+2}>r_k
+\]
+のときである。$E_{k,c_k(w)+2}$は$A$と$R^{(n)}$を決める変数に含まれないので独立である。$R_k$の密度は$e^{-u}$なので、$t=u/a_k(x)$の密度は$a_k(x)e^{-a_k(x)t}$で、$R_j>a_j(x)t+r_j$の確率は$e^{-a_j(x)t-r_j}$である（$a_j(x)=0$でも同じ）。よって
+\begin{align}
+\Prob\bigl(A,\ K_{n+1}=k,\ \xi_{n+1}>s,\ R^{(n+1)}>r\bigr)
+&=\Prob(A)\,e^{-\sum_jr_j}\int_s^\infty a_k(x)e^{-a_0(x)t}\,\dd t\notag\\
+&=\Prob(A)\,e^{-\sum_jr_j}\,\frac{a_k(x)}{a_0(x)}\,e^{-a_0(x)s}.\label{eq:04-step}
+\end{align}
+$s$と$r$を$0$にして$k$について加えると$\Prob(A)$になる。左辺の事象は、厳密な不等式$R_j/a_j(x)>\xi$を含むので、次の反応がただ1つに決まる事象である。その確率の合計が$\Prob(A)$なので、同時に起こる確率は$0$で、次の残りも正である。$s$を動かした集合は$\pi$-系なので、\cref{eq:04-step}は$\xi_{n+1}$についての任意のボレル集合に広がり、$n+1$の主張になる。
+
+\textbf{法則の一致。}\quad \cref{eq:04-step}を繰り返し使うと、$x_0$から出る$w$と$s_i\ge0$について（$x_i$は$i$回目の後の状態）
+\[
+\Prob(K_{1..n}=w,\ \xi_i>s_i\ (i\le n))=\prod_{i=1}^n\frac{a_{k_i}(x_{i-1})}{a_0(x_{i-1})}\,e^{-a_0(x_{i-1})s_i}
+\]
+である。次に、状態の列$x_0,y_1,\dots,y_n$を固定する。$x_{i-1}$で$a_0>0$とする。$u_i\ge0$に対して$s_i=u_i/a_0(y_{i-1})$（$y_0=x_0$）とおき、この状態の列を与える反応の列$w$すべてについて加える。指数関数の因子は状態の列だけで決まり、残る因子の和は$\prod_i\sum_{k:\,y_{i-1}+\nu_k=y_i}a_k(y_{i-1})/a_0(y_{i-1})$なので、
+\[
+\Prob\bigl(X_{T_i}=y_i,\ a_0(y_{i-1})\xi_i>u_i\ (i\le n)\bigr)=\prod_{i=1}^nr_{y_{i-1}y_i}\cdot\prod_{i=1}^ne^{-u_i},\qquad r_{xy}=\frac{q_{xy}}{a_0(x)}
+\]
+となる。右辺は積に分かれている。つまり、状態の列は遷移確率$(r_{xy})$のマルコフ連鎖で、$e_i=a_0(X_{T_{i-1}})\xi_i$は独立で$\Ex(1)$に従い、状態の列と独立である。$a_0(x)=0$の状態に達した後は、PR3 定義7.3の約束（保持時間$\infty$）と同じである（$e_i$は独立な指数分布の列を別に用意して補う）。これはPR3 定義7.3の構成と同じ分布である。
+\end{proof}
+
+\noindent\textbf{依存する事実}：指数分布の密度と独立性、$\pi$-系（PR1）。\textbf{具体例}：$\emptyset\to A\to\emptyset$（$a_1=k$、$a_2=\delta x$）で$x_0=0$なら、最初の反応は合成だけで、$\xi_1=E_{1,1}/k$である。$1$個になった後は、$R_1=E_{1,2}$、$R_2=E_{2,1}$で、$\xi_2=\min(E_{1,2}/k,\,E_{2,1}/\delta)$になる。\textbf{使われる場所}：第6章の算法（次に起こる反応を残りの内部時間で選ぶ方法。待ち時間と反応の種類を別々に引くギレスピーの直接法\cite{gillespie1977}もここで比べる）、\cref{enshu:04-C1}の尤度。
+
+(H2)の独立性を外すと分布は変わる。2つの反応$\emptyset\to A$と$\emptyset\to B$で、$a_1=a_2=1$とし、$Y_1=Y_2=Y$（同じポアソン過程）とすると、$A$と$B$はいつも同時に増え、\cref{eq:04-next}の「同時に起こらない」が破れる。連鎖の道では、$A$と$B$は1回に一方だけ増える。(H1)、$Y_j$が単位ポアソン過程であること、$X_0$との独立性は保たれている。
+
+\begin{pointbox}[反応の回数も記録できる]
+反応の回数$N_j(t)=Y_j(\Lambda_j(t))$は、状態を$(x,r_1,\dots,r_m)$に広げた反応ネットワーク（化学量論ベクトル$(\nu_j,e_j)$、傾向関数$a_j(x)$、$e_j$は第$j$単位ベクトル）の過程の一部である。ジャンプの時刻は変わらないので、\cref{thm:04-exist,thm:04-law}は$(X,N_1,\dots,N_m)$にそのまま使える。$\nu_i=\nu_j$となる2つの反応は、$X$の道からは区別できないが、$N$を観測すれば区別できる。
+\end{pointbox}
+
+\section{化学マスター方程式}\label{sec:04-cme}
+
+$p(x,t)=\Prob_\mu(X_t=x)$（$\mu$は$X_0$の分布）の時間変化を、まず短い時間の収支で考える。$x$にいる確率は、$x-\nu_j$から反応$j$で流れ込む分$a_j(x-\nu_j)p(x-\nu_j,t)\,\dd t$だけ増え、$x$から出る分$a_0(x)p(x,t)\,\dd t$だけ減る。この収支を厳密にしたのが次の定理である。
+
+\begin{teiri}[化学マスター方程式]\label{thm:04-cme}
+(H1) $X$は\cref{def:04-network}の反応ネットワークの過程で、$X_0\sim\mu$とする。
+
+\noindent(a) どの$x\in E$でも$p(x,\cdot)$は$C^1$級で
+\begin{equation}\label{eq:04-cme}
+\partial_tp(x,t)=\sum_{j=1}^m\bigl\{a_j(x-\nu_j)\,p(x-\nu_j,t)-a_j(x)\,p(x,t)\bigr\},\qquad p(x,0)=\mu_x.
+\end{equation}
+ただし$x-\nu_j\notin E$の項は$0$とする。\\
+(b) $\sum_xp(x,t)=\Prob_\mu(t<\zeta)$である。\\
+(c) さらに(H2) $\mu_i>0$となるすべての$i$から爆発しない、とする。(H3) $u(x,t)\ge0$が、各$x$で$C^1$級で\cref{eq:04-cme}をみたし、$\sum_xu(x,t)\le1$なら、$u=p$である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(a) $p(x,t)=\sum_i\mu_ip_{ix}(t)$である（$p_{ix}$はPR3の推移確率）。PR3 定理7.14(b)より、(H1)のもとで
+\[
+p_{ix}'(t)=\sum_{j}a_j(x-\nu_j)\,p_{i,x-\nu_j}(t)-a_0(x)\,p_{ix}(t)
+\]
+である。$x$に1回で入る状態は有限個（$x-\nu_j$）なので、右辺は有限和である。$0\le p_{ix}\le1$より$\abs{p'_{ix}(t)}\le\sum_ja_j(x-\nu_j)+a_0(x)$で、右辺は$i$にも$t$にもよらない。$\sum_i\mu_i=1$なので、項ごとに微分でき、導関数は連続になる。\\
+(b) $\sum_xp_{ix}(t)=\Prob_i(t<\zeta)$（PR3 系7.6）を$\mu$で平均する。\\
+(c) PR3 系7.15の仮定は、Q行列、$\mu$の台から爆発しないこと、$u\ge0$が前進方程式と初期値をみたすこと、合計が$1$以下、である。(H1)、(H2)、(H3)がそれぞれ対応する。よって$u=p$である。
+\end{proof}
+
+\cref{eq:04-cme}を\emphx{化学マスター方程式}（chemical master equation、CME）という。PR3の言葉では前進方程式である。状態ごとに1本ずつある連立常微分方程式（状態が無限にあれば可算無限個）で、解くのは一般に難しい。第5章で解ける場合を扱う。
+
+行列の形を見ておく。$\emptyset\rightleftarrows A$では、$p=(p(0,t),p(1,t),p(2,t),\dots)^{\top}$について$\dot p=Ap$で
+\[
+A=\begin{pmatrix}
+-k&\delta&0&0&\cdots\\
+k&-(k+\delta)&2\delta&0&\cdots\\
+0&k&-(k+2\delta)&3\delta&\cdots\\
+\vdots&&\ddots&\ddots&\ddots
+\end{pmatrix}
+\]
+となる。各列の和は$0$で、流れ出た確率はどこかの状態に入る。行列は無限に大きく、対角成分は下へ行くほど大きくなるので、有限次元の行列指数関数の公式をそのまま使うことはできない。状態を有限個で打ち切って解く方法と、その誤差の評価は第6章で扱う。
+
+\cref{eq:04-cme}と生成作用素$L$は、表と裏の関係にある。有限個の点を除いて$0$の関数$f$を掛けて$x$について加え、流入の項で$x-\nu_j$を$x'$と書き直すと
+\[
+\sum_xf(x)\,\partial_tp(x,t)=\sum_j\sum_{x'}a_j(x')\,p(x',t)\,f(x'+\nu_j)-\sum_j\sum_xa_j(x)\,p(x,t)\,f(x)=\sum_xp(x,t)\,Lf(x)
+\]
+となる。$f$が$0$でない点は有限個なので、すべて有限和である。左辺の$\frac{\dd}{\dd t}\E_\mu[f(X_t)]$が、右辺の$\E_\mu[Lf(X_t)]$に等しい。分布を追う方程式（CME）と、量の平均を追う方程式は、同じものを2通りに書いている。$f$が有限個の点の外でも$0$でないときは、和の順序を交換してよいかが問題になり、\cref{sec:04-lyap}の条件が要る。
+
+\begin{reidai}[2個の分子の行き来]\label{reidai:04-two}
+反応$A\to B$（$\kappa_1x_A$）と$B\to A$（$\kappa_2x_B$）で、初めは2個とも$A$とする。CMEを書き、解け。
+\end{reidai}
+\begin{kaitou}{reidai:04-two}
+$x_A+x_B=2$が保たれるので、状態は$x_A=0,1,2$の3つで、$p_i=\Prob(x_A=i)$とおくと
+\begin{align*}
+p_0'&=\kappa_1p_1-2\kappa_2p_0,\\
+p_1'&=2\kappa_1p_2+2\kappa_2p_0-(\kappa_1+\kappa_2)p_1,\\
+p_2'&=\kappa_2p_1-2\kappa_1p_2
+\end{align*}
+である。分子が独立に行き来すると考えると、1個が時刻$t$に$A$である確率は、$\kappa=\kappa_1+\kappa_2$として$q(t)=\frac{\kappa_2}\kappa+\frac{\kappa_1}\kappa e^{-\kappa t}$で、候補は$\boldsymbol{p_2=q^2,\ p_1=2q(1-q),\ p_0=(1-q)^2}$である。$q'=\kappa_2-\kappa q$を使うと、例えば$p_2'=2qq'=2\kappa_2q-2\kappa q^2$で、第3式の右辺$2\kappa_2q(1-q)-2\kappa_1q^2$と一致する。ほかの式も同じく確かめられる。初期値も合う。状態が有限なので爆発せず、\cref{thm:04-cme}(c)より、この候補が$p$そのものである。「分子が独立」という直観は、方程式を満たすことと解の一意性で裏付けられる。
+\end{kaitou}
+
+(H2)は、方程式を解くことではなく「解が確率分布であること」と「解がただ1つであること」に効く。爆発すると、確率の合計が$1$でなくなる。
+
+\begin{hanrei}[爆発：(H2)だけを外す]\label{cex:04-explode}
+反応$2A\to3A$を$a(x)=\frac c2x(x-1)$（$c>0$、$\nu=+1$）とする。$X_0=2$とする。状態は$2,3,4,\dots$を順に進み、PR3 定理7.8(c)の出生過程（状態を$x-2$と数え直す）である。$\sum_{n\ge2}\frac1{a(n)}=\frac2c\sum_{n\ge2}\Bigl(\frac1{n-1}-\frac1n\Bigr)=\frac2c<\infty$なので、確率$1$で爆発し、$\E[\zeta]=\frac2c$である。マルコフの不等式より$\Prob(\zeta>4/c)\le\frac12$で、\cref{thm:04-cme}(b)から$\sum_xp(x,4/c)\le\frac12$である。(H1)は成り立ち、CMEもみたされるが、確率の合計は$1$でない。欠けた確率は、無限大の分子数へ出ていった。
+\end{hanrei}
+
+\noindent この反例では、CMEは下の状態から順に解ける（$p(2,t)$が決まれば$p(3,t)$が決まる）ので、解は1つである。爆発で壊れるのは、ここでは合計が$1$であることで、一意性ではない。
+
+有限個の分子しか現れない系では、爆発はない。\textbf{保存量}がある場合、すなわちベクトル$w$（成分は非負）がすべての反応で$w\cdot\nu_j=0$となる場合、$w\cdot X_t$は一定である。成分がすべて正の$w$があれば、状態は有限個で、$a_0$は有界なので爆発しない（PR3 定理7.8(b)）。例えば$E+S\rightleftarrows ES\to E+P$（酵素$E$が基質$S$を生成物$P$に変える）では、$x_E+x_{ES}$と$x_S+x_{ES}+x_P$が保存され、状態は有限個である（\cref{enshu:04-A4}）。
+
+\section{爆発しないことと、モーメント方程式}\label{sec:04-lyap}
+
+分子が増える反応があると、状態は無限個になる。そのとき爆発しないことと、平均が有限であることは、状態の「大きさ」を測る関数$U$の増え方で調べる。$U$が大きくなる速さが$U$自身の定数倍以下なら、$U(X_t)$は指数関数より速くは増えられない。
+
+決定論の方程式$\dot u=cu^2$の解は$u(0)/(1-cu(0)t)$で、有限時間で無限大になる。$\dot u=\gamma u$の解は指数関数で、有限時間では発散しない。確率モデルでも同じで、増える向きの速さが大きさに比例する程度なら爆発しない。これを、状態の関数$U$の言葉で述べる。
+
+\begin{teiri}[リヤプノフ型の条件]\label{thm:04-lyap}
+(H1) 反応ネットワーク$(\nu_j,a_j)$がある。(H2) $U:E\to[1,\infty)$は、どの$n$でも$\{x:U(x)\le n\}$が有限である。(H3) ある定数$\gamma\ge0$があって、すべての$x\in E$で$LU(x)\le\gamma\,U(x)$である。このとき、次が成り立つ。
+
+\noindent(a) どの状態からも爆発しない。\quad(b) $\E_i[U(X_t)]\le U(i)e^{\gamma t}$である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$J_n=\{U\le n\}$は(H2)より有限で、$n$とともに広がって$E$を覆う。$\tau_n$を$J_n$から出る最初の時刻とする。反応は有限個なので$\sum_{y\ne x}q_{xy}U(y)<\infty$で、PR3 定理7.24(a)の仮定がみたされる。よって
+\[
+\E_i[U(X_{t\wedge\tau_n})]=U(i)+\E_i\Bigl[\int_0^{t\wedge\tau_n}LU(X_s)\,\dd s\Bigr].
+\]
+$s<\tau_n$では$X_s=X_{s\wedge\tau_n}$なので、(H3)と$U\ge0$より右辺は$U(i)+\gamma\int_0^t\E_i[U(X_{s\wedge\tau_n})]\,\dd s$以下である。$g_n(t)=\E_i[U(X_{t\wedge\tau_n})]$は、$X_{t\wedge\tau_n}$が有限個の値（$J_n$の点、そこから1回で出る点、$i$）しかとらないので有界で、$g_n(t)\le U(i)+\gamma\int_0^tg_n(s)\,\dd s$となる。$G(t)=\int_0^tg_n$とおくと$G'\le U(i)+\gamma G$（ほとんどすべての$t$）なので、$(e^{-\gamma t}G)'\le U(i)e^{-\gamma t}$を積分して$G\le U(i)(e^{\gamma t}-1)/\gamma$（$\gamma=0$なら$U(i)t$）。元の不等式に戻すと$g_n(t)\le U(i)e^{\gamma t}$である。
+
+(a) 有限集合$J_n$の中だけで無限回跳ぶ確率は$0$（PR3 定理7.24の証明）なので、$\tau_n<\infty$なら$\tau_n<\zeta$で、$U(X_{\tau_n})>n$である。よって
+\[
+n\,\Prob_i(\tau_n\le t)\le\E_i[U(X_{t\wedge\tau_n})\ind_{\{\tau_n\le t\}}]\le g_n(t)\le U(i)e^{\gamma t}.
+\]
+$\tau_n\le\zeta$なので$\{\zeta\le t\}\subset\{\tau_n\le t\}$で、$n\to\infty$として$\Prob_i(\zeta\le t)=0$である。$t$は任意なので爆発しない。また$\tau_n$は増えて$\Prob_i(\tau_n\le t)\to0$なので、a.s.で$\tau_n\to\infty$である。\\
+(b) $\tau_n\to\infty$より、大きな$n$で$X_{t\wedge\tau_n}=X_t$である。ファトゥの補題より$\E_i[U(X_t)]\le\liminf_ng_n(t)\le U(i)e^{\gamma t}$。
+\end{proof}
+
+\noindent\textbf{(H2)を外すと}：$U=1$（定数）は$LU=0$なので(H3)をみたすが、$\{U\le1\}$は$E$全体で有限でない。\cref{cex:04-explode}の系にこの$U$を使うと、(H1)、(H3)は成り立つのに爆発する。$U$が大きい分子数で大きくならないと、爆発を見張れない。
+
+\noindent\textbf{具体例}：$\emptyset\to A$（$a=k$）と$A\to\emptyset$（$a=\delta x$）で$U=1+x$とすると、$LU=k-\delta x\le k\le kU$である。(H3)は「$U$が増える反応が速すぎない」ことを求め、\textbf{減る反応の速さは制限しない}。\cref{cex:04-explode}は、$U=1+x$で$LU=\frac c2x(x-1)$となり(H3)が破れる（(H1)、(H2)は成り立つ）。条件(H3)は十分条件で、必要条件ではない。$U$の取り方を変えれば示せることがある。
+
+\begin{reidai}[2次の反応があっても爆発しない系]\label{reidai:04-auto}
+反応$\emptyset\to A$（$k$）、$A+B\to2B$（$\kappa x_Ax_B$）、$B\to\emptyset$（$\lambda x_B$）の系は爆発するか。定数はすべて正とする。
+\end{reidai}
+\begin{kaitou}{reidai:04-auto}
+$U=1+x_A+x_B$とする。$\{U\le n\}$は有限で、$U\ge1$である。反応ごとの$U$の変化は、順に$+1$、$0$、$-1$なので
+\[
+LU=k\times1+\kappa x_Ax_B\times0+\lambda x_B\times(-1)\le k\le kU .
+\]
+\cref{thm:04-lyap}より爆発せず、$\E_i[U(X_t)]\le U(i)e^{kt}$である。実際には$LU\le k$から$\E_i[U(X_t)]\le U(i)+kt$まで言えるが、爆発しないことを示すには指数の評価で足りる。2次の反応$A+B\to2B$は、分子の総数を変えないので、速さに制限が要らない。$U=x_A+1$のように$B$を数えない関数では、$\{U\le n\}$が無限集合になり(H2)が破れる。
+\end{kaitou}
+
+同じ$U$で、平均値の方程式も言える。$Lf$が$U$より低い次数なら、止めた公式で極限をとれる。
+
+\begin{teiri}[モーメント方程式]\label{thm:04-moment}
+\cref{thm:04-lyap}の(H1)、(H2)、(H3)を仮定し、(H4) $X_0\sim\mu$は$\E_\mu[U(X_0)]<\infty$をみたすとする。(H5) $f:E\to\R$は、ある$C$と$\theta\in[0,1)$で、すべての$x$で$\abs{f(x)}\le CU(x)^\theta$、$\abs{Lf(x)}\le CU(x)^\theta$をみたすとする。このとき、$h(s)=\E_\mu[Lf(X_s)]$は有限で連続になり
+\begin{equation}\label{eq:04-moment}
+\E_\mu[f(X_t)]=\E_\mu[f(X_0)]+\int_0^t\E_\mu[Lf(X_s)]\,\dd s,\qquad\text{特に}\quad\frac{\dd}{\dd t}\E_\mu[f(X_t)]=\E_\mu\bigl[Lf(X_t)\bigr].\ \text{\Shoumei}
+\end{equation}
+\end{teiri}
+\begin{proof}
+$J_n,\tau_n$は\cref{thm:04-lyap}の証明のものとする。PR3 定理7.24(a)を出発点$i$ごとに使う。(H4)と(H5)より$\abs{f(i)}\le CU(i)$、また\cref{thm:04-lyap}の証明の$g_n$の評価より$\E_i\abs{f(X_{t\wedge\tau_n})}\le Ce^{\gamma t}U(i)$で、積分の項も同じ形で抑えられる。よって$\mu$で平均して
+\[
+\E_\mu[f(X_{t\wedge\tau_n})]=\E_\mu[f(X_0)]+\E_\mu\Bigl[\int_0^{t\wedge\tau_n}Lf(X_s)\,\dd s\Bigr].
+\]
+(a) 左辺：$\tau_n\to\infty$（a.s.）より$f(X_{t\wedge\tau_n})\to f(X_t)$である。$\theta>0$なら$\E_\mu\abs{f(X_{t\wedge\tau_n})}^{1/\theta}\le C^{1/\theta}\E_\mu[U(X_{t\wedge\tau_n})]\le C^{1/\theta}e^{\gamma t}\E_\mu[U(X_0)]$が$n$によらず有界なので、PR1 定理7.15（$\Phi(s)=s^{1/\theta}$）より一様可積分で、定理7.16より期待値が収束する。$\theta=0$なら有界収束である。\\
+(b) 右辺：$\ind_{\{s<\tau_n\}}Lf(X_s)\to Lf(X_s)$で、$\abs{\cdot}\le CU(X_s)^\theta\le CU(X_s)$。$\int_0^t\E_\mu[U(X_s)]\,\dd s\le te^{\gamma t}\E_\mu[U(X_0)]<\infty$（\cref{thm:04-lyap}(b)を$\mu$で平均）なので、優収束定理が使える。\\
+(c) $h$の連続性：$s_k\to s$とする。状態の列を固定すると$T_n$は独立な指数分布の変数の和（\cref{thm:04-law}の証明）で密度をもつので$\Prob(X_s\ne X_{s-})=0$で、$X_{s_k}\to X_s$（a.s.）である。$\abs{Lf(X_{s_k})}^{1/\theta}$の期待値は(a)と同じ評価で有界なので、同じく$h(s_k)\to h(s)$である。連続な被積分関数の積分なので微分できる。
+\end{proof}
+
+\noindent\textbf{条件$\theta<1$について}：(a)の一様可積分性に使った。$\theta=1$では$\E[U(X_t)]$が有界なことしか分からず、極限と期待値を交換できない。状態ごとに移り先の形が違う一般の連鎖では、$\theta=1$で公式が破れる例がある（PR3 反例7.25(2)で$U=1+f$とする。$LU=0$だが、$\E[f(X_t)]$は一定でない）。反応の種類が有限個のネットワークの中での反例は、この教材では用意していない。
+
+\noindent\textbf{依存する定理}：PR3 定理7.24(a)、PR1 定理7.15・7.16。\textbf{使われる場所}：\cref{prop:04-linear}、\cref{enshu:04-B2,enshu:04-B3}。
+
+\begin{kei}[増える反応が高々1次の場合]\label{cor:04-growth}
+(H1) 反応ネットワークで、(H2) 成分がすべて正の$w\in(0,\infty)^d$と定数$C_1$があって、$w\cdot\nu_j>0$となる反応は$a_j(x)\le C_1V(x)$（$V=1+w\cdot x$）をみたすとする。このとき次が成り立つ。
+
+\noindent(a) 爆発しない。どの整数$p\ge1$でも$\E_i[V(X_t)^p]\le V(i)^pe^{\gamma_pt}$となる定数$\gamma_p$がある。\\
+(b) さらに(H3) すべての$j$で$a_j\le C_2V^q$（整数$q\ge1$）、整数$r\ge1$について$\abs{f}\le C_3V^r$、$\E_\mu[V(X_0)^{r+q+1}]<\infty$とする。このとき\cref{eq:04-moment}が成り立つ。\ \Shoumei
+\end{kei}
+\begin{proof}
+(a) $U=V^p$とする。成分がすべて正なので\cref{thm:04-lyap}の(H2)が成り立つ。$a_j(x)>0$なら$x+\nu_j\in E$なので$V(x+\nu_j)\ge1$である。$w\cdot\nu_j\le0$の項では$U(x+\nu_j)\le U(x)$で、寄与は$0$以下。$\delta_j=w\cdot\nu_j>0$の項では、平均値の定理と$V\ge1$より$(V+\delta_j)^p-V^p\le p\delta_j(V+\delta_j)^{p-1}\le p\delta_j(1+\delta_j)^{p-1}V^{p-1}$で、$a_j\le C_1V$を掛けると$V^p$の定数倍になる。よって(H3)が$\gamma_p=C_1\sum_{\delta_j>0}p\delta_j(1+\delta_j)^{p-1}$で成り立つ。\\
+(b) $U=V^{r+q+1}$とする。$\abs f\le C_3U^{r/(r+q+1)}$である。$V(x+\nu_j)\le(1+\abs{w\cdot\nu_j})V(x)$だから$\abs{f(x+\nu_j)-f(x)}\le C'V(x)^r$で、$\abs{Lf}\le C''V^{r+q}=C''U^{(r+q)/(r+q+1)}$となる。指数は$1$未満なので\cref{thm:04-moment}が使える。
+\end{proof}
+
+(H2)は「増える向きの反応が高々1次」という意味で、消費する向きは何次でもよい。$A+B\to\emptyset$や$2A\to\emptyset$を含んでよい。反応の次数が$2$以上の系がすべて爆発するわけではないし、すべて爆発しないわけでもない。$2A\rightleftarrows3A$は、増える反応が$2$次なので(H2)はみたさないが、減る反応が$3$次で強く働くので爆発しない（\cref{enshu:04-B2}）。
+
+モーメントの初期の可積分性は省けない。$\mu_n\propto n^{-2}$（$n\ge1$）なら$\E_\mu[X_0]=\infty$で、平均の方程式はそもそも書けない。また、(H2)を外すと\cref{cex:04-explode}のように爆発し、定数関数$f=1$でも$\E[f(X_t)]=\Prob(\zeta>t)<1$となって\cref{eq:04-moment}（右辺は$1$）が破れる。$f=1$は(H3)をみたし、$X_0=2$はすべての次数のモーメントをもつので、破れているのは(H2)だけである。
+
+反応の回数について、次が言える。
+
+\begin{meidai}[反応の回数のマルチンゲール]\label{prop:04-count}
+(H1) 反応ネットワークの過程$X$が$\mu$の台から爆発せず、(H2) すべての$t$で$\E_\mu\bigl[\int_0^ta_j(X_s)\,\dd s\bigr]<\infty$とする。このとき
+\[
+M_j(t)=N_j(t)-\int_0^ta_j(X_s)\,\dd s
+\]
+は、$\mathcal F_t=\sigma(X_s,N(s):s\le t)$についてマルチンゲールである。特に$\E_\mu[N_j(t)]=\E_\mu\bigl[\int_0^ta_j(X_s)\,\dd s\bigr]$である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$Z=(X,N)$は、上の「反応の回数も記録できる」で述べた広げたネットワークの過程である（\cref{thm:04-law}）。$J_n$を$\abs x\le n$かつ$r_l\le n$（すべての$l$）の状態の集合とし、$J_n$の外の行を$0$にしたQ行列の連鎖は、$\tau_n$で止めた$Z$である（PR3 定理7.24の証明と同じ）。この連鎖は率が有界で、到達できる状態は有限個だから、$f(x,r)=r_j\wedge(n+1)$にPR3 定理7.23が使え、$J_n$の中の状態では$Lf=a_j(x)$なので、$M_j(t\wedge\tau_n)$はマルチンゲールである。$B\in\mathcal F_s$とする。$\{\tau_n>s\}$の上では止めた過程と元の過程が$s$まで一致し、$\{\tau_n\le s\}$では$M_j(t\wedge\tau_n)-M_j(s\wedge\tau_n)=0$なので
+\[
+\E\bigl[\ind_B\{M_j(t\wedge\tau_n)-M_j(s\wedge\tau_n)\}\bigr]=0.
+\]
+(H1)より$\tau_n\to\infty$（a.s.）である。$N_j(t\wedge\tau_n)$と$\int_0^{t\wedge\tau_n}a_j$はともに$n$とともに非減少である。初期値$s=0$の式（$B=\Omega_0$、$\Omega_0$は全事象）から$\E[N_j(t\wedge\tau_n)]=\E\int_0^{t\wedge\tau_n}a_j\,\dd s$で、単調収束定理より$\E[N_j(t)]=\E\int_0^ta_j\,\dd s$は(H2)より有限である。よって2つの項は$L^1$で収束し、上の式で$n\to\infty$とすれば$\E[\ind_B(M_j(t)-M_j(s))]=0$である。
+\end{proof}
+
+\noindent\textbf{具体例}：$\emptyset\to A$（$a_1=k$、回数$N_1$）と$A\to\emptyset$（$a_2=\delta x$、回数$N_2$）で$X_0=0$とする。$\emptyset\rightleftarrows A$の平均は$m(s)=\frac k\delta(1-e^{-\delta s})$なので、命題より
+\[
+\E[N_1(t)]=kt,\qquad \E[N_2(t)]=\int_0^t\delta\,m(s)\,\dd s=kt-\frac k\delta\bigl(1-e^{-\delta t}\bigr)
+\]
+である。差は$m(t)$で、$X_t=N_1(t)-N_2(t)$と合う。作られた数$N_1$と壊れた数$N_2$はどちらも時間とともに増え続けるが、差は一定の範囲に落ち着く。分子数を数えるだけの実験では、この2つは区別できない。
+
+\noindent\textbf{(H2)を外すと}：$A\to\emptyset$だけの系で、$\E[X_0]=\infty$とする（例えば$\Prob(X_0=n)$が$n^{-2}$に比例する）。率が消費だけなので爆発せず、(H1)は成り立つ。しかし$\E[N(t)]=\E[X_0](1-e^{-\delta t})=\infty$（$t>0$）で、$M(t)$は可積分でないから、マルチンゲールではない。
+\noindent 命題の$N_j$は、強度が$a_j(X_{t-})$の計数過程である。生存時間解析の乗法的強度$Y(t)\lambda(t)$（$Y(t)$は観察中の人数、$\lambda$はハザード）と同じ形で、分解$A\to\emptyset$なら$Y(t)=X_{t-}$、$\lambda=\delta$に当たる（SV2）。異なる反応は同時に起こらないので、回数の過程は同時に跳ばない。
+
+\subsection{生存時間解析と同じ構造}
+反応の回数の強度は、速度定数と「反応を起こせる組の数」の積である。質量作用型なら$a_j(x)=\kappa_j h_j(x)$（$h_j(x)=x^{\underline{y_j}}$）で、生存時間解析の「ハザード×観察中の人数」と同じ形になる。
+\begin{center}\small
+\begin{tabular}{ll}
+\toprule
+生存時間解析（SV2） & 反応ネットワーク \\
+\midrule
+イベントの回数$N(t)$ & 反応の回数$N_j(t)$ \\
+観察中の人数$Y(t)$ & 反応物の組の数$h_j(X_{t-})$ \\
+ハザード & 速度定数$\kappa_j$ \\
+観察した延べ時間（人時） & $\int_0^Th_j(X_s)\,\dd s$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{reidai}[分解の速さの推定]\label{reidai:04-decay}
+初めに$n$個ある分子が、それぞれ率$\delta$で分解する（$A\to\emptyset$）。時刻$T$まで観察し、各分子が分解した時刻を記録した。$\delta$の最尤推定量を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:04-decay}
+\textbf{確率モデル}：分子$i$の寿命$L_i$は独立で$\Ex(\delta)$に従う（\cref{enshu:04-B5}）。$\delta>0$が未知、$n$と$T$は既知である。$L_i>T$の分子は時刻$T$で打ち切られ、観測は$t_i=\min(L_i,T)$と$d_i=\ind_{\{L_i\le T\}}$である。\textbf{1個の寄与}：$d_i=1$なら密度$\delta e^{-\delta t_i}$、$d_i=0$なら生存確率$e^{-\delta T}$。\textbf{尤度}：$D=\sum d_i$、$S=\sum t_i$とおくと$L(\delta)=\delta^De^{-\delta S}$。\textbf{対数尤度とスコア}：$\ell=D\log\delta-\delta S$、$\ell'=D/\delta-S$。\textbf{最大化}：$D\ge1$なら$\ell''=-D/\delta^2<0$で、$\delta=D/S$が最大点。$D=0$なら$\ell$は単調に減り、$\delta>0$に最大点はない。\textbf{推定量}：$\boldsymbol{\hat\delta=D/S}$（$D\ge1$）。分子の数の道では$S=\int_0^TX_s\,\dd s$なので、「分解の回数÷分子が存在した延べ時間」である。各分子を追わなくても、$X_s$の道だけで決まる。
+\end{kaitou}
+
+\section{モーメント方程式は閉じるか}\label{sec:04-closure}
+
+$f(x)=x_i$とすると、$Lf(x)=\sum_ja_j(x)\nu_{ji}$なので、平均$m(t)=\E[X_t]$は$m'=\sum_j\nu_j\,\E[a_j(X_t)]$をみたす。右辺に$a_j$の\textbf{期待値}が出る。$a_j$が1次式なら$\E[a_j(X)]=a_j(m)$となり、平均だけで閉じる。
+
+\begin{meidai}[傾向関数が1次以下の場合]\label{prop:04-linear}
+(H1) 反応ネットワークに、どの反応でも外へ出ない集合$E_0\subset E$（$x\in E_0$で$a_j(x)>0$なら$x+\nu_j\in E_0$）があり、$E_0$の上では傾向関数が$a_j(x)=w_j\cdot x+b_j$の形とする。(H2) $X_0\in E_0$（a.s.）で、$\E_\mu\abs{X_0}^4<\infty$とする。$m(t)=\E[X_t]$、$\Sigma(t)=\E[(X_t-m)(X_t-m)^{\top}]$、$A=\sum_j\nu_jw_j^{\top}$、$b=\sum_j\nu_jb_j$とおくと
+\begin{align}
+m'&=Am+b,\label{eq:04-mean}\\
+\Sigma'&=A\Sigma+\Sigma A^{\top}+\sum_{j}\nu_j\nu_j^{\top}(w_j\cdot m+b_j).\ \text{\Shoumei}\label{eq:04-cov}
+\end{align}
+\end{meidai}
+\begin{proof}
+$E_0$の外の傾向関数を$0$に置き換えた$a'_j=a_j\ind_{E_0}$も、反応ネットワークを定める。$E_0$の状態から出る率は変わらないので、$E_0$から出発する過程の分布は同じで、過程は$E_0$にとどまる。よって$a'_j$の系について示せばよい。以下、$a'_j$を改めて$a_j$と書く。$w=(1,\dots,1)$、$V=1+\abs x$とする。$E_0$の上では$a_j=w_j\cdot x+b_j$、外では$0$なので、$E$全体で$a_j\le CV$となる定数$C$があり、\cref{cor:04-growth}の(H2)、(H3)（$q=1$）が成り立つ。$f=x_i$は$r=1$、$f=x_ix_l$は$r=2$で、必要なモーメントは$r+q+1\le4$次である（(H2)）。$X_t\in E_0$なので$\E[a_j(X_t)]=w_j\cdot m+b_j$である。$f=x$を成分ごとに使うと$m'=\sum_j\nu_j\E[a_j(X)]=Am+b$である。$f(x)=x_ix_l$では
+\[
+Lf(x)=\sum_ja_j(x)\{x_i\nu_{jl}+\nu_{ji}x_l+\nu_{ji}\nu_{jl}\}
+\]
+なので、$M_2=\E[XX^{\top}]$は$M_2'=\E[X(\sum_ja_j\nu_j)^{\top}]+\E[(\sum_ja_j\nu_j)X^{\top}]+\sum_j\nu_j\nu_j^{\top}\E[a_j]$をみたす。$\sum_ja_j\nu_j=Ax+b$を代入し、$(mm^{\top})'=m(Am+b)^{\top}+(Am+b)m^{\top}$を引けば\cref{eq:04-cov}である。
+\end{proof}
+
+\noindent \cref{eq:04-mean}は、質量作用型の決定論モデルを分子数で書いた方程式と同じである。1次以下の系では、平均は決定論の解と一致する。ただし分布は決定論ではなく、ばらつきは\cref{eq:04-cov}で決まる。
+
+\begin{reidai}[mRNAの数の平均と分散]\label{reidai:04-bd}
+$\emptyset\to A$（$a_1=k$）、$A\to\emptyset$（$a_2=\delta x$）で$X_0=0$とする。説明用の値$k=10$（分$^{-1}$）、$\delta=2$（分$^{-1}$）として、平均$m(t)$、分散$v(t)$を求め、$t=1$分での値と、$t\to\infty$での値を書け。
+\end{reidai}
+\begin{kaitou}{reidai:04-bd}
+$\nu_1=1$、$\nu_2=-1$、$w_1=0$、$b_1=k$、$w_2=\delta$、$b_2=0$なので$A=-\delta$、$b=k$である。$X_0=0$はすべてのモーメントをもつので\cref{prop:04-linear}が使える。\cref{eq:04-mean}、\cref{eq:04-cov}は
+\[
+m'=k-\delta m,\qquad v'=-2\delta v+k+\delta m.
+\]
+$m(t)=\frac k\delta(1-e^{-\delta t})$である。$v-m$は$(v-m)'=-2\delta v+k+\delta m-(k-\delta m)=-2\delta(v-m)$をみたし、初期値は$0$なので$v=m$である。$t=1$では$e^{-\delta t}=e^{-2}=0.13534$（付表の指数の値）で$m=5\times(1-0.13534)=\boldsymbol{4.323}$、$v=\boldsymbol{4.323}$。$t\to\infty$では$m=v=\boldsymbol5$である。分散が平均に等しいことは、定常分布がポアソン分布であること（\cref{sec:04-stat}）と合う。
+\end{kaitou}
+
+\begin{reidai}[変換の鎖の共分散]\label{reidai:04-chain}
+反応$\emptyset\to A$（$k$）、$A\to B$（$\alpha x_A$）、$B\to\emptyset$（$\beta x_B$）の定常状態で、$x_A$と$x_B$の平均と共分散を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:04-chain}
+傾向関数は1次以下である。\cref{eq:04-mean}の定常点は$k=\alpha m_A$、$\alpha m_A=\beta m_B$で、$m_A=k/\alpha$、$m_B=k/\beta$である。\cref{eq:04-cov}の最後の項は、反応ごとの$\nu\nu^{\top}$に定常の傾向関数の平均$k$（3反応とも同じ値）を掛けて
+\[
+k\begin{pmatrix}1&0\\0&0\end{pmatrix}+k\begin{pmatrix}1&-1\\-1&1\end{pmatrix}+k\begin{pmatrix}0&0\\0&1\end{pmatrix}=k\begin{pmatrix}2&-1\\-1&2\end{pmatrix}.
+\]
+$A=\begin{psmallmatrix}-\alpha&0\\\alpha&-\beta\end{psmallmatrix}$に対し、$\Sigma=\mathrm{diag}(m_A,m_B)$とおくと$A\Sigma+\Sigma A^{\top}=k\begin{psmallmatrix}-2&1\\1&-2\end{psmallmatrix}$で、和は$0$になる。$A$の固有値は負なので定常の解はただ1つで、$\boldsymbol{\mathrm{Var}(x_A)=m_A,\ \mathrm{Var}(x_B)=m_B,\ \mathrm{Cov}=0}$である。$A$が減れば$B$が増えるという同時の動きは$-k$の項に現れるが、定常状態では$A$の流れを通じた正の結びつきと打ち消し合う。これは\cref{sec:04-stat}のポアソン分布の積と合う。
+\end{kaitou}
+
+この系では、$X_0=(0,0)$なら、定常状態に達する前の各時刻でも2つの分子数は独立なポアソン分布に従う。確かめるには、平均の方程式$m_A'=k-\alpha m_A$、$m_B'=\alpha m_A-\beta m_B$（$m_A(0)=m_B(0)=0$）の解を使い、$u(x,t)$を平均$m_A(t),m_B(t)$のポアソン分布の積とおく。$e_A,e_B$を単位ベクトルとすると、時間微分は
+\[
+\partial_tu=m_A'\{u(x-e_A)-u(x)\}+m_B'\{u(x-e_B)-u(x)\}
+\]
+である（$\Z_{\ge0}^2$の外では$u=0$）。CMEの右辺は
+\begin{align*}
+&k\{u(x-e_A)-u(x)\}+\alpha\{(x_A+1)\,u(x+e_A-e_B)-x_A\,u(x)\}\\
+&\qquad+\beta\{(x_B+1)\,u(x+e_B)-x_B\,u(x)\}.
+\end{align*}
+ポアソン分布の性質から$(x_A+1)u(x+e_A-e_B)=m_A\,u(x-e_B)$、$x_Au(x)=m_A\,u(x-e_A)$、$(x_B+1)u(x+e_B)=m_B\,u(x)$、$x_Bu(x)=m_B\,u(x-e_B)$となる。代入して$u(x-e_A)-u(x)$と$u(x-e_B)-u(x)$でまとめると、左辺と一致する。$u$は確率で、増える反応は定数の率なので爆発しない。よって\cref{thm:04-cme}(c)より、$u$がこの過程の分布である。平均と共分散だけでは分布は決まらないが、CMEに代入し、解の一意性を使えば、分布まで決まる。
+
+\begin{reidai}[遺伝子のオン・オフによるばらつき]\label{reidai:04-fano}
+\cref{ex:04-telegraph}の系の定常状態で、mRNAの数の平均とファノ因子（分散÷平均）を求めよ。定数はすべて正とする。
+\end{reidai}
+\begin{kaitou}{reidai:04-fano}
+$E_0=\{0,1\}\times\Z_{\ge0}$はどの反応でも外へ出ない集合で、$E_0$の上では傾向関数が$(g,n)$の1次以下である。$X_0=(0,0)\in E_0$はすべてのモーメントをもつので、\cref{prop:04-linear}が使える。$\kappa=k_{\mathrm{on}}+k_{\mathrm{off}}$、$q=k_{\mathrm{on}}/\kappa$とおく。平均の定常点は$k_{\mathrm{on}}(1-\bar g)=k_{\mathrm{off}}\bar g$、$k\bar g=\delta\bar n$より$\bar g=q$、$\bar n=kq/\delta$である。
+\cref{eq:04-cov}で$A=\begin{psmallmatrix}-\kappa&0\\k&-\delta\end{psmallmatrix}$、最後の項は、$g$と$n$を同時に変える反応がないので対角行列$\mathrm{diag}(2k_{\mathrm{off}}q,\ 2\delta\bar n)$である（定常では行きと帰りの傾向関数の平均が等しい）。定常の分散$v_g$、共分散$c_{gn}$、分散$v_n$は
+\begin{align*}
+0&=-2\kappa v_g+2k_{\mathrm{off}}q,\\
+0&=-(\kappa+\delta)c_{gn}+kv_g,\\
+0&=2kc_{gn}-2\delta v_n+2\delta\bar n
+\end{align*}
+をみたす。上から$v_g=q(1-q)$、$c_{gn}=kq(1-q)/(\kappa+\delta)$、$v_n=\bar n+kc_{gn}/\delta$で
+\[
+\boldsymbol{\bar n=\frac{kq}\delta,\qquad\frac{v_n}{\bar n}=1+\frac{k(1-q)}{\kappa+\delta}=1+\frac{k\,k_{\mathrm{off}}}{(k_{\mathrm{on}}+k_{\mathrm{off}})(k_{\mathrm{on}}+k_{\mathrm{off}}+\delta)}}.
+\]
+常にオン（$k_{\mathrm{off}}\to0$）ならポアソン分布の値$1$になる。これはPR3 演習6.19(3)で計数過程を使って求める値と同じである。分布そのものは第5章で求める。
+\end{kaitou}
+
+傾向関数が2次になると、一般には閉じない。$2A\to\emptyset$（$a=\frac c2x(x-1)$、$\nu=-2$）では
+\[
+m'=-c\,\E[X_t(X_t-1)].
+\]
+右辺は$m$だけで決まらない。初期分布が$X_0=2$（確率$1$）と、$X_0=0,4$（各$\frac12$）では$m(0)=2$が同じだが、$t=0$での$m'$は$-2c$と$-6c$で違う。$\E[X(X-1)]$の方程式には$\E[X^3]$が現れ、次々と高い次数が必要になる。
+
+2次の量の方程式を書くと、階層がどう伸びるかが見える。$f(x)=x(x-1)$では$Lf(x)=a(x)\{(x-2)(x-3)-x(x-1)\}=a(x)(6-4x)$で
+\[
+\frac{\dd}{\dd t}\E[X(X-1)]=-2c\,\E[X(X-1)(X-2)]-c\,\E[X(X-1)]
+\]
+となる（状態が有限なので\cref{thm:04-moment}の条件を確かめるまでもなく成り立つ）。2次の量の変化に3次の量が現れ、3次の量の式には4次が現れる。状態が有限個（$X_0=x_0$）なら、$x_0$次で打ち切れて閉じた有限の連立になるが、分子が多いと方程式の数も多くなる。
+
+\begin{pointbox}[閉じないのは一般の話で、例外もある]
+「傾向関数が2次以上なら閉じない」と言い切ってはいけない。反応$2A\to3A$と$2A\to A$を、同じ傾向関数$a(x)=\frac c2x(x-1)$で考える。$\nu=+1$と$-1$が打ち消し合い、$Lf$の$f=x$は$0$になる。$U=1+x^4$とすると$LU=a(x)\{(x+1)^4+(x-1)^4-2x^4\}=\frac c2x(x-1)(12x^2+2)\le7cU$（$x\ge0$で）なので\cref{thm:04-lyap}の(H3)が成り立つ。$X_0=x_0$を固定すると$f=x,x^2$は$\abs f\le U^{1/2}$、$\abs{Lf}\le cU^{1/2}$で\cref{thm:04-moment}が使え、$m(t)=x_0$で、$s_2=\E[X_t^2]$は$s_2'=2\E[a(X)]=c(s_2-m)$と\textbf{閉じる}。$x_0=2$なら$s_2=2+2e^{ct}$、分散は$2(e^{ct}-1)$である。
+\end{pointbox}
+
+この例は、平均と典型的な道が違うことも示す。状態$1$では反応がなく、そこで止まる。状態の列は対称な単純ランダムウォークなので、$2$から出発するとa.s.で$1$に着く（爆発しないので有限時間で着く）。ほとんどすべての道は最後に$1$に止まるのに、平均は$2$のままで、分散は指数的に増える。少数の道が大きな値をとって平均を支える。
+
+\begin{reidai}[ポアソン分布は保たれるか]\label{reidai:04-poisson}
+(1) $\emptyset\to A$（$k$）、$A\to\emptyset$（$\delta x$）で$X_0\sim\Po(\lambda)$とする。$X_t$の分布を求めよ。(2) $2A\to\emptyset$（$\frac c2x(x-1)$）で$X_0\sim\Po(\lambda)$（$\lambda>0$）とするとき、$X_t$は小さい$t>0$でポアソン分布か。
+\end{reidai}
+\begin{kaitou}{reidai:04-poisson}
+(1) $m(t)=\frac k\delta+(\lambda-\frac k\delta)e^{-\delta t}$（$m'=k-\delta m$）とし、$u(x,t)=e^{-m(t)}m(t)^x/x!$とおく。$x\ge1$で
+\[
+\partial_tu(x,t)=m'\{u(x-1,t)-u(x,t)\}=(k-\delta m)\{u(x-1,t)-u(x,t)\}
+\]
+である。CMEの右辺は$k\{u(x-1,t)-u(x,t)\}+\delta(x+1)u(x+1,t)-\delta x\,u(x,t)$で、$(x+1)u(x+1,t)=m\,u(x,t)$、$x\,u(x,t)=m\,u(x-1,t)$を使うと左辺に一致する。$x=0$も同じ計算になる（$u(-1,t)=0$）。$u\ge0$で合計は$1$、増える反応は0次で爆発しないから、\cref{thm:04-cme}(c)より
+\[
+\boldsymbol{X_t\sim\Po(m(t))}.
+\]
+(2) $F_k(t)=\E[X_t(X_t-1)\cdots(X_t-k+1)]$とおく。$t=0$で$F_k=\lambda^k$である。$F_1'=-cF_2$で、上の階層の式は$F_2'=-2cF_3-cF_2$だから（$X_0$は有界でないが、消費する反応だけなので\cref{cor:04-growth}が使える）、
+\[
+\frac{\dd}{\dd t}\bigl(F_2-F_1^2\bigr)\Big|_{t=0}=-2c\lambda^3-c\lambda^2+2\lambda\cdot c\lambda^2=-c\lambda^2<0 .
+\]
+ポアソン分布なら$F_2=F_1^2$がずっと成り立つはずなので、小さい$t>0$で$\boldsymbol{\mathrm{Var}(X_t)<\E[X_t]}$となり、ポアソン分布ではない。同じ分子が対で消える反応$2A\to\emptyset$は、この初期分布では、分布をポアソン分布より狭くする。ポアソン閉包$F_2\approx F_1^2$は、初めに正しくても、すぐに崩れる。
+\end{kaitou}
+
+\subsection{閉じない方程式を閉じる近似}
+高次の期待値を低次の量で置き換える近似を\emphx{モーメント閉包}（moment closure）という。$2A\to\emptyset$で「$\E[X(X-1)]\approx m^2$」と置き換えると、$m'=-cm^2$になる（ポアソン分布なら$\E[X(X-1)]=m^2$なので、ポアソン閉包と呼ぶことがある）。別の近似が決定論の形$m'=-cm(m-1)$である。$X_0=4$では、厳密な平均がPR3 例題7.2にある。$m_{\text{厳密}}=\frac{12}5e^{-ct}+\frac85e^{-6ct}$である。2つの近似の解は$4/(1+4ct)$と$1/(1-\frac34e^{-ct})$である。$ct=1$と$ct=3$で、付表から$e^{-1}=0.36788$、$e^{-3}=0.04979$とし、$e^{-6}=0.00248$、$e^{-18}\approx0$を使うと
+\begin{center}\small
+\begin{tabular}{lccc}
+\toprule
+$ct$ & 厳密な平均 & $4/(1+4ct)$ & $1/(1-\frac34e^{-ct})$ \\
+\midrule
+$1$ & $0.887$ & $0.800$ & $1.381$ \\
+$3$ & $0.119$ & $0.308$ & $1.039$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+となる。厳密な平均は$0$へ指数的に減る。$4/(1+4ct)$は$0$へ行くが遅すぎ、決定論の形は$1$に留まる。$X_0=4$は偶数なので反応は$0$個まで進み、$X_0$が奇数なら$1$個で止まる。分子が少ないときの閉包は、値の大きさだけでなく、行き先の定性的な性質も変えることがある。一方、\cref{enshu:04-B1}では、ジェンセンの不等式から、厳密な平均が決定論の形の解を超えないことが示せる。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{第1版/figs/ch04_sim.pdf}
+\caption{左：$\emptyset\rightleftarrows A$（説明用の値$k=1$、$\delta=1$、$X_0=0$）を分子数$\Omega$倍にしたときの濃度$X_t/\Omega$の道と、決定論の解$1-e^{-t}$（破線）。右：$2A\to\emptyset$、$X_0=4$の平均。点は時間変更の表現で作った道の平均（$2\times10^5$本）、実線は厳密な値、破線と一点鎖線は2つの近似。右の点の誤差棒は標準誤差の$z=3.48$倍で、標準誤差は$0.0025$以下である。計算機で作った図（シード$20261225$、Python 3.12.5、NumPy 1.26.4、SciPy 1.13.1。コードは\texttt{verify/sim\_ch04.py}）。}
+\label{fig:04-sim}
+\end{figure}
+
+\cref{fig:04-sim}の左は、分子数が大きいほど道が決定論の解に近づくことを示す。これは有限の時間区間についての大数の法則で、第8章で扱う。長い時間では、道が決定論の解から大きく離れる出来事が起こりうる。
+
+\section{定常分布がポアソン分布の積になる場合}\label{sec:04-stat}
+
+CMEの定常解は$\pi\mathsf Q=0$をみたす。\cref{reidai:04-two}のように分子が互いに独立に状態を変える系では、定常分布が多項分布やポアソン分布になるのは自然である。驚くのは、2つの分子が出会って起こる反応があっても、条件がそろえば同じ形が残ることである。一般には解けないが、反応のつながり方に条件があれば、ポアソン分布の積で書ける。まず$\pi\mathsf Q=0$から定常分布が言える条件を、反応系で使いやすい形にする。PR3 定理7.17は「爆発しない」を仮定する。次の補題は、率の平均が有限ならそれが自動的に成り立つことを示す。
+
+\begin{hodai}[率の平均が有限なら爆発しない]\label{lem:04-summ}
+(H1) $\mathsf Q$は安定で保存的なQ行列（状態の集合は可算）、(H2) $\pi$は確率で$\pi\mathsf Q=0$、(H3) $\sum_x\pi_xq_x<\infty$とする。このとき、$\pi_x>0$となる$x$から爆発せず、$\pi$は定常分布である。\ \Shoumei
+\end{hodai}
+\begin{proof}
+$q_x=0$の状態からは爆発しない。$S_+=\{x:\pi_x>0,q_x>0\}$とする。(H2)より$\pi_yq_y=\sum_{x\ne y}\pi_xq_{xy}$である。$x\in S_+$で$q_{xy}>0$なら、右辺に正の項があるので$\pi_y>0$かつ$q_y>0$、つまり$y\in S_+$である。$S_+$が空なら主張は自明に成り立つ。空でなければ、(H3)より$\rho_x=\pi_xq_x/Z$（$Z=\sum\pi_xq_x$）は$S_+$上の確率である。ジャンプ連鎖$r_{xy}=q_{xy}/q_x$について$\sum_x\rho_xr_{xy}=\sum_x\pi_xq_{xy}/Z=\rho_y$（和は$\pi_x>0$の$x$全体で、$q_x=0$なら$q_{xy}=0$）なので、$\rho$は不変分布である。
+
+ジャンプ連鎖$(Y_n)$を$\rho$から出発させ、$x\in S_+$を固定して$D_n=\{Y_n=x,\ Y_m\ne x\ (m>n)\}$とおく。$D_n$は互いに排反で、定常性とマルコフ性より$\Prob(D_n)=\Prob(D_0)$である。合計が$1$以下なので$\Prob(D_0)=0$で、すべての$D_n$が零集合である。よって$\rho_x>0$だから、$x$から出発すると、訪問のあとに必ず次の訪問があり、$x$を無限回訪れる（a.s.）。PR3 定理7.8(b)より爆発しない。これがすべての$x\in S_+$で言えるので、(H2)とPR3 定理7.17(b)より$\pi$は定常分布である。
+\end{proof}
+
+\noindent\textbf{(H3)を外すと}：(H1)、(H2)が成り立っても、$\pi$が定常分布でないことがある。$\Z_{\ge0}$の上で、$x$から$x+1$へ率$\lambda_x=2\cdot4^x$、$x\ge1$から$x-1$へ率$\mu_x=4^x$で移る連鎖を考える。$\pi_x=2^{-(x+1)}$は$\pi_{x-1}\lambda_{x-1}=\pi_x\mu_x$（両辺とも$2^{x-1}$）をみたすので、$\pi\mathsf Q=0$である。一方、$q_x=3\cdot4^x$（$x\ge1$）なので$\sum_x\pi_xq_x=\infty$で、(H3)は破れる。ジャンプ連鎖は、$x\ge1$で確率$\frac23$で右へ進む。$x+1$から$x$に戻る確率は$\frac13\big/\frac23=\frac12$だから、$x\ge1$を出た後に二度と戻らない確率は$\frac23\cdot\frac12=\frac13$以上で、訪問回数の平均は$3$以下である（$x=0$では$2$以下）。$q_0=2$なので、どの状態から出発しても
+\[
+\E[\zeta]=\sum_x\frac{\E[\text{$x$への訪問回数}]}{q_x}\le\frac22+\sum_{x\ge1}\frac{3}{3\cdot4^x}=\frac43<\infty
+\]
+となり、a.s.で爆発する。出発点を$\pi$にしても$\Prob_\pi(\zeta>t)\le\frac4{3t}$なので、$t>\frac43$では$\sum_y\Prob_\pi(X_t=y)<1$で、$X_t$の分布は$\pi$でない。$\pi\mathsf Q=0$を解いて正規化できても、爆発の確認を省くことはできない。
+
+次に言葉を準備する。反応$j$を$y_j\to y'_j$（$y_j,y'_j\in\Z_{\ge0}^d$、$\nu_j=y'_j-y_j$）と書く。現れる係数ベクトル$y_j,y'_j$を\emphx{複体}（complex）という。複体を頂点、反応を矢とする有向グラフを考える。
+
+\begin{teigi}[不足数と弱可逆]\label{def:04-def}
+反応ネットワークの複体の数を$n_{\mathrm c}$、グラフを向きを忘れて見たときの連結成分の数（\emphx{連結類}の数）を$\ell$、$\mathcal S=\mathrm{span}\{\nu_j\}$の次元を$r$とする。$\mathfrak d=n_{\mathrm c}-\ell-r$を\emphx{不足数}（deficiency）という。どの反応$y\to y'$についても、$y'$から矢をたどって$y$に戻れるとき、\emphx{弱可逆}（weakly reversible）という。
+\end{teigi}
+
+不足数の意味は線形代数で分かる。複体に番号を付け、複体$z$を列に並べた$d\times n_{\mathrm c}$行列を$B$、反応$j$の列が「生成物の複体の単位ベクトル引く反応物の複体の単位ベクトル」である$n_{\mathrm c}\times m$行列を$I$とする。すると$\nu_j$を並べた行列は$BI$である。$I$は有向グラフの接続行列で、その像は「各連結類の中で成分の和が$0$」のベクトル全体、次元は$n_{\mathrm c}-\ell$である。$r=\mathrm{rank}(BI)\le\mathrm{rank}\,I=n_{\mathrm c}-\ell$だから
+\[
+\mathfrak d=(n_{\mathrm c}-\ell)-r=\dim\bigl(\mathrm{Im}\,I\cap\mathrm{Ker}\,B\bigr)\ge0
+\]
+である。不足数は、「複体の間の正味の流れは$0$でないのに、分子の数の変化としては打ち消し合う」組合せの次元を数えている。
+
+$\bar x\in(0,\infty)^d$が\emphx{複体釣り合い}（complex balanced）であるとは、どの複体$z$でも、出る流れと入る流れが等しいことである。
+\begin{equation}\label{eq:04-cb}
+\sum_{j:y_j=z}\kappa_j\,\bar x^{\,z}=\sum_{j:y'_j=z}\kappa_j\,\bar x^{\,y_j},\qquad\bar x^{\,y}=\prod_i\bar x_i^{y_i}.
+\end{equation}
+各$z$の式の両辺にベクトル$z$を掛けてから、すべての$z$で足すと、$\sum_j\kappa_j\bar x^{y_j}(y'_j-y_j)=0$となる。つまり$\bar x$は、決定論の方程式の定常点である（$\sum_j\kappa_j\bar x^{y_j}\nu_j=0$）。逆は成り立たない（反例は下）。
+
+\begin{teiri}[積の形の定常分布]\label{thm:04-product}
+(H1) 傾向関数は質量作用型\cref{eq:04-massaction}で$\kappa_j>0$とする。(H2) $\bar x\in(0,\infty)^d$が\cref{eq:04-cb}をみたすとする。
+
+\noindent(a) $\pi(x)=\prod_{i=1}^de^{-\bar x_i}\dfrac{\bar x_i^{x_i}}{x_i!}$は定常分布である（爆発も起こらない）。\\
+(b) さらに(H3) $\Gamma\subset E$が、どの反応も$\Gamma$の中から外へ出ず、外から中へも入らない集合とし、$\pi(\Gamma)>0$とする。このとき$\pi(x)\ind_\Gamma(x)/\pi(\Gamma)$も定常分布である。\\
+(c) 弱可逆なら、1つの状態から反応で到達できる状態の全体は(H3)をみたす。\ \Shoumei
+\end{teiri}
+\begin{proof}
+\textbf{$\pi\mathsf Q=0$。}\quad $x\ge y'_j$（成分ごと）のとき、$x-\nu_j=x-y'_j+y_j\ge y_j$で、
+\[
+\pi(x-\nu_j)\,a_j(x-\nu_j)=\pi(x)\,\frac{\bar x^{-\nu_j}x!}{(x-\nu_j)!}\kappa_j\frac{(x-\nu_j)!}{(x-y'_j)!}=\pi(x)\,\kappa_j\,\bar x^{\,y_j-y'_j}\,x^{\underline{y'_j}} .
+\]
+$x\not\ge y'_j$なら、$x-\nu_j\notin E$か$x-\nu_j\not\ge y_j$で左辺は$0$、右辺も$x^{\underline{y'_j}}=0$で、等式は常に正しい。生成物の複体$z$ごとにまとめ、\cref{eq:04-cb}を使うと
+\[
+\frac{\text{流入}}{\pi(x)}=\sum_z\frac{x^{\underline z}}{\bar x^{\,z}}\sum_{j:y'_j=z}\kappa_j\bar x^{\,y_j}=\sum_z\frac{x^{\underline z}}{\bar x^{\,z}}\sum_{j:y_j=z}\kappa_j\bar x^{\,z}=\sum_j\kappa_jx^{\underline{y_j}}=a_0(x).
+\]
+よって流入$=\pi(x)a_0(x)$、すなわち$\pi\mathsf Q=0$である。\\
+\textbf{(a)}\quad $a_0$は多項式で、ポアソン分布のすべてのモーメントは有限なので$\sum\pi a_0<\infty$である。\cref{lem:04-summ}より定常分布。\\
+\textbf{(b)}\quad $x\in\Gamma$への流入はすべて$\Gamma$の中からなので、上の式がそのまま成り立つ。$x\notin\Gamma$には$\Gamma$からの流入がなく、$\pi\ind_\Gamma$は$0$なので、釣り合う。\cref{lem:04-summ}の条件も制限した$\pi$でみたされる。\\
+\textbf{(c)}\quad 反応$y\to y'$が$x$で起こる（$x\ge y$）と、状態は$x+y'-y\ge y'$になる。弱可逆なので$y'$から$y$への矢の道$y'=z_0\to z_1\to\dots\to z_L=y$があり、状態が$x-y+z_l\ge z_l$の順に各反応が起こせて、$x$に戻る。よって、$x$から$x'$へ1回で移れれば$x'$から$x$へも到達できる。$x_0$から到達できる集合$\Gamma$は外へ出ず、外の$w$から$x\in\Gamma$へ移れれば、$w$は$x$から到達できて$\Gamma$の点になり矛盾する。
+\end{proof}
+
+\noindent\textbf{仮定を外すと}：(H1)だけを外す例を挙げる。$\emptyset\to A$の率を$k$、$A\to\emptyset$の率を分子数によらない$\delta$（$x\ge1$のとき。$x=0$では$0$）とし、$k<\delta$とする。質量作用型なら分解の率は$\delta x$なので、(H1)が崩れる。$\bar x=k/\delta$は\cref{eq:04-cb}をみたすが、\cref{eq:04-bdbalance}より定常分布は幾何分布$\pi_x=(1-k/\delta)(k/\delta)^x$で、ポアソン分布ではない。(H3)も省けない。$\emptyset\rightleftarrows A$で$\Gamma=\{0\}$とすると、外へ出る反応があり、$0$の一点に集中した分布は定常でない。また、$\Gamma$の上の連鎖が既約なら、定常分布は(b)のものだけである（PR3 定理7.19）。
+
+\noindent (a)、(b)はアンダーソン、クラシウン、カーツが示した定理である\cite{anderson2010}（arXiv版の定理4.1）。(H2)を確かめるには\cref{eq:04-cb}を解く。次は、解かなくても存在が分かる条件である。
+
+\begin{meidai}[不足数0では平衡は複体釣り合い]\label{prop:04-dzcb}
+(H1) 質量作用型で、(H2) $\mathfrak d=0$とする。$\bar x\in(0,\infty)^d$が$\sum_j\kappa_j\bar x^{\,y_j}\nu_j=0$をみたせば、$\bar x$は複体釣り合いである。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$v_j=\kappa_j\bar x^{\,y_j}$とおくと、仮定は$BIv=0$である。$Iv\in\mathrm{Im}\,I\cap\mathrm{Ker}\,B$で、(H2)よりこの空間は$\{0\}$だから、$Iv=0$である。$Iv$の第$z$成分は「$z$が生成物である反応の$v_j$の和」から「$z$が反応物である反応の$v_j$の和」を引いたもので、これが$0$であることが\cref{eq:04-cb}である。
+\end{proof}
+
+\noindent\textbf{(H2)を外すと}：$\emptyset\rightleftarrows A$（$\kappa_1,\kappa_2$）と$2A\rightleftarrows3A$（$\kappa_3,\kappa_4$）を合わせた系は、(H1)をみたすが$\mathfrak d=1$である。$(\kappa_1,\kappa_2,\kappa_3,\kappa_4)=(6,11,6,1)$とすると、決定論の方程式は
+\[
+\dot u=6-11u+6u^2-u^3=-(u-1)(u-2)(u-3)
+\]
+で、正の定常点は$1,2,3$の3つある。一方、複体$\emptyset$での釣り合いは$\kappa_1=\kappa_2\bar x$、すなわち$\bar x=\frac6{11}$を要求する。どの定常点もこれをみたさないので、複体釣り合いではない。
+\noindent したがって、不足数$0$の系では、決定論の方程式の正の定常点を1つ見つければ、そのまま\cref{thm:04-product}の$\bar x$に使える。弱可逆の仮定は、正の定常点の存在を保証するところ（\cref{thm:04-dz}）で要る。$\mathfrak d>0$では、定常点が複体釣り合いとは限らない。\cref{cex:04-schlogl}がその例である。
+
+\begin{reidai}[巡回する3つの状態]\label{reidai:04-cycle}
+分子が$A\to B\to C\to A$と一方向に変わる（$\kappa_1x_A$、$\kappa_2x_B$、$\kappa_3x_C$）。総数は$N$個である。定常分布を求め、詳細釣り合いが成り立つかを調べよ。
+\end{reidai}
+\begin{kaitou}{reidai:04-cycle}
+\cref{eq:04-cb}は、各複体で出る流れと入る流れを等しくする式で、$\kappa_1\bar x_A=\kappa_3\bar x_C$（$A$）、$\kappa_2\bar x_B=\kappa_1\bar x_A$（$B$）である。$\bar x=(1/\kappa_1,1/\kappa_2,1/\kappa_3)$がこれをみたす。到達できる集合は$\Gamma=\{x_A+x_B+x_C=N\}$で、\cref{thm:04-product}より
+\[
+\pi(x)\propto\frac{\bar x_A^{x_A}\bar x_B^{x_B}\bar x_C^{x_C}}{x_A!\,x_B!\,x_C!},
+\]
+すなわち\textbf{多項分布}で、1個が各状態にいる確率は$1/\kappa_i$に比例する。一方、詳細釣り合い（状態の組ごとに行きと帰りの流れが等しい）は成り立たない。$x$から$x-e_A+e_B$への流れは$\pi(x)\kappa_1x_A>0$だが、逆向きの反応はないからである。複体釣り合いは、詳細釣り合いより弱い条件で、一方向に回る流れを含んでもよい。
+\end{kaitou}
+
+\begin{reidai}[結合と解離]\label{reidai:04-binding}
+$A+B\rightleftarrows C$（$\kappa_1x_Ax_B$、$\kappa_2x_C$）で$\kappa_1=1$、$\kappa_2=2$、初期状態$(x_A,x_B,x_C)=(2,2,0)$とする。定常分布を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:04-binding}
+複体は$A+B$と$C$で、$\mathfrak d=2-1-1=0$、弱可逆である。\cref{eq:04-cb}は$\bar x_A\bar x_B=2\bar x_C$で、$\bar x=(1,2,1)$がとれる。到達できる状態は$(2,2,0)$、$(1,1,1)$、$(0,0,2)$で、$1^{x_A}2^{x_B}1^{x_C}/(x_A!\,x_B!\,x_C!)$の値は$1$、$2$、$\frac12$である。合計$\frac72$で割って$\boldsymbol{\frac27,\ \frac47,\ \frac17}$となる。$\bar x$の選び方は1通りではない（例えば$(2,1,1)$）。保存量$x_A+x_C$、$x_B+x_C$が決まった集合の上では、どれを選んでも同じ比になる。
+\end{kaitou}
+
+\begin{reidai}[可逆な酵素反応]\label{reidai:04-enzyme}
+$E+S\rightleftarrows ES\rightleftarrows E+P$（速度定数は順に$\kappa_1,\kappa_2,\kappa_3,\kappa_4$、$E+P\to ES$が$\kappa_4$）の不足数と定常分布を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:04-enzyme}
+複体は$E+S$、$ES$、$E+P$の3つ、連結類は1つ、$\nu$の張る空間は$(-1,-1,1,0)$と$(1,0,-1,1)$（順に$E,S,ES,P$）の2次元なので$\mathfrak d=3-1-2=0$で、弱可逆である。\cref{eq:04-cb}は、$E+S$で$\kappa_1\bar x_E\bar x_S=\kappa_2\bar x_{ES}$、$E+P$で$\kappa_4\bar x_E\bar x_P=\kappa_3\bar x_{ES}$である（$ES$の式はこの2つを足すと出る）。$\bar x_E=\bar x_{ES}=1$、$\bar x_S=\kappa_2/\kappa_1$、$\bar x_P=\kappa_3/\kappa_4$がとれる。保存量$x_E+x_{ES}$、$x_S+x_{ES}+x_P$を決めた集合の上で
+\[
+\pi(x)\propto\frac{(\kappa_2/\kappa_1)^{x_S}(\kappa_3/\kappa_4)^{x_P}}{x_E!\,x_S!\,x_{ES}!\,x_P!}
+\]
+である。$\kappa_4=0$（生成物に戻れない、\cref{enshu:04-A4}の系）にすると弱可逆でなくなり、この式は使えない。そのときは基質がすべて生成物になった状態に吸収される。
+\end{kaitou}
+
+\begin{teiri}[不足数0の定理]\label{thm:04-dz}
+反応ネットワークが弱可逆で$\mathfrak d=0$なら、どの速度定数$\kappa_j>0$でも、決定論の質量作用の方程式$\dot u=\sum_j\kappa_ju^{y_j}\nu_j$は、正の複体釣り合い平衡をもつ。\ \Inyou\ \cite{feinberg2019}（\cite{anderson2010}のarXiv版の定理3.1--3.3に同じ内容の要約がある）
+\end{teiri}
+
+\noindent \cref{thm:04-product,thm:04-dz}を合わせると、弱可逆で不足数0の質量作用型の系は、速度定数によらず、ポアソン分布の積（保存量があればその制限）を定常分布にもつ。証明したのは前半の「複体釣り合いがあれば定常」で、存在の部分は引用である。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[>=Stealth,n/.style={font=\small}]
+\node[n] (z) at (0,0) {$\emptyset$}; \node[n] (a) at (1.7,0) {$A$};
+\draw[->] (z.20) -- (a.160); \draw[<-] (z.340) -- (a.200);
+\node[n] at (0.85,-0.8) {$n_{\mathrm c}=2,\ \ell=1,\ r=1,\ \mathfrak d=0$};
+\node[n] (a2) at (5,0) {$2A$}; \node[n] (b) at (6.9,0) {$B$};
+\draw[->] (a2.15) -- (b.165); \draw[<-] (a2.345) -- (b.195);
+\node[n] at (5.95,-0.8) {$n_{\mathrm c}=2,\ \ell=1,\ r=1,\ \mathfrak d=0$};
+\node[n] (s0) at (0,-2) {$\emptyset$}; \node[n] (s1) at (1.7,-2) {$A$};
+\node[n] (s2) at (3.6,-2) {$2A$}; \node[n] (s3) at (5.3,-2) {$3A$};
+\draw[->] (s0.20) -- (s1.160); \draw[<-] (s0.340) -- (s1.200);
+\draw[->] (s2.15) -- (s3.165); \draw[<-] (s2.345) -- (s3.195);
+\node[n] at (2.65,-2.8) {$n_{\mathrm c}=4,\ \ell=2,\ r=1,\ \mathfrak d=1$};
+\end{tikzpicture}
+\caption{複体のグラフと不足数。下の例（シュレーグル型のモデル）は弱可逆だが不足数が$1$である。}
+\label{fig:04-graph}
+\end{figure}
+
+\begin{rei}[自分で確かめる2つの例]\label{ex:04-two}
+(1) $\emptyset\rightleftarrows A$（$\kappa_1=k$、$\kappa_2=\delta$）：\cref{eq:04-cb}は$\emptyset$で$k=\delta\bar x$で、$\bar x=k/\delta$。定常分布は$\Po(k/\delta)$である。直接確かめると、$\pi_x=e^{-m}m^x/x!$（$m=k/\delta$）は$k\pi_{x-1}=\delta x\pi_x$（詳細釣り合い）をみたす。体積で書けば$\bar x=k_{\text{決}}\Omega/\delta$で、体積に比例する。\\
+(2) $A\rightleftarrows B$（$\kappa_1,\kappa_2$、$x_A+x_B=N$）：\cref{eq:04-cb}は$\kappa_1\bar x_A=\kappa_2\bar x_B$。\cref{thm:04-product}(b)を$\Gamma=\{x_A+x_B=N\}$に使うと、$\pi(x_A,N-x_A)\propto\frac{\bar x_A^{x_A}\bar x_B^{N-x_A}}{x_A!(N-x_A)!}$で、$x_A$は$\Bin(N,\kappa_2/(\kappa_1+\kappa_2))$に従う。個々の分子がそれぞれ独立に2つの状態を行き来することと一致する。
+\end{rei}
+
+次の反例では、分子が$1$個ずつ増減する系の定常分布を使う。分子数$x$から$x+1$へ率$\lambda_x$、$x$から$x-1$へ率$\mu_x>0$（$x\ge1$）で移る過程を\emphx{出生死滅過程}という。$\pi\mathsf Q=0$を状態$0,1,\dots,x-1$について足し合わせると、この集合の中の移動は打ち消し合い、境目を越える流れだけが残って
+\begin{equation}\label{eq:04-bdbalance}
+\pi_{x-1}\lambda_{x-1}=\pi_x\mu_x\qquad(x\ge1)
+\end{equation}
+となる。よって$\pi_x=\pi_0\prod_{i=1}^x\lambda_{i-1}/\mu_i$で、この積の和が有限なら、正規化して確率になる。逆に、\cref{eq:04-bdbalance}をみたせば$\pi\mathsf Q=0$である。爆発と正規化の確認を別にすれば、定常分布は1行で書ける。
+
+\begin{hanrei}[(H2)だけを外す]\label{cex:04-schlogl}
+\cref{fig:04-graph}下の系$\emptyset\rightleftarrows A$（$\kappa_1,\kappa_2$）と$2A\rightleftarrows3A$（$\kappa_3$で$2A\to3A$、$\kappa_4$で$3A\to2A$）は、質量作用型で弱可逆なので(H1)は成り立つ。$2A\to3A$の傾向関数は$\kappa_3x(x-1)$、$3A\to2A$は$\kappa_4x(x-1)(x-2)$である。これは出生死滅過程で、上向きの率は$\lambda_x=\kappa_1+\kappa_3x(x-1)$、下向きの率は$\mu_x=\kappa_2x+\kappa_4x(x-1)(x-2)$である。詳細釣り合い$\pi_{x-1}\lambda_{x-1}=\pi_x\mu_x$より
+\[
+\frac{\pi_x}{\pi_{x-1}}=\frac{\kappa_1+\kappa_3(x-1)(x-2)}{x\,\{\kappa_2+\kappa_4(x-1)(x-2)\}}.
+\]
+ポアソン分布$\Po(m)$なら右辺は$m/x$で、$x=1,2$から$m=\kappa_1/\kappa_2$、$x=3$から$(\kappa_1+2\kappa_3)/(\kappa_2+2\kappa_4)=\kappa_1/\kappa_2$、すなわち$\kappa_1\kappa_4=\kappa_2\kappa_3$が要る。この連鎖は既約なので定常分布は1つだけで（PR3 定理7.19）、これが崩れると定常分布はポアソン分布でない。$\kappa_1\kappa_4=\kappa_2\kappa_3$なら$m=\kappa_1/\kappa_2=\kappa_3/\kappa_4$が複体釣り合いになり、\cref{thm:04-product}で$\Po(m)$になる。不足数$1$でも積の形になる定数があるので、$\mathfrak d=0$は必要条件ではない。
+\end{hanrei}
+
+\noindent $2A$と$3A$の定常点の式は$\kappa_1-\kappa_2u+\kappa_3u^2-\kappa_4u^3=0$で、定数によっては正の根が3つある。このとき定常分布は山が2つになりうるが、ポアソン分布の積にはならない。双安定な系の定常分布と遷移は第10章で扱う。正の平衡がなく、平均が正のポアソン分布の積が定常分布にならない場合もある。例えば弱可逆でない$A\to\emptyset$では、定常分布は$\delta_0$だけである。定常分布がまったくない例は$\emptyset\to A$（分子数が増え続ける）である。分子数$0$の状態が吸収状態で、どの状態からもそこへ行ける系では、定常分布は$\delta_0$だけで、長い間観測されるのは「まだ$0$になっていない」という条件のもとでの分布（準定常分布）である。これは第2章で扱う。
+
+\section{仮定が崩れる場面とデータ}\label{sec:04-limits}
+このモデルは、次の仮定の上に立つ。(1) 系の中がよく混ざっていて、分子の位置を追わなくてよい。(2) 傾向関数は、状態だけで決まる（体積、温度、速度定数は一定）。(3) 1回の反応は瞬間に起こり、待ち時間は指数分布に従う。細胞分裂で体積が変わる、遺伝子に複数の状態がある、翻訳に有限の時間がかかる、といった場合は、状態を増やすか、遅れを含むモデルが要る。
+
+(2)が崩れる例を計算しておく。$\emptyset\rightleftarrows A$の合成の速さが細胞ごとに違い、各細胞では一定で、定常の平均$\Lambda=k/\delta$が確率変数だとする。細胞を1つ選んで数を測ると、$\Lambda$を与えたとき$X\sim\Po(\Lambda)$なので、全期待値と全分散の公式より
+\[
+\E[X]=\E[\Lambda],\qquad\Var(X)=\E[\Lambda]+\Var(\Lambda)
+\]
+である（$\E[\Lambda^2]<\infty$とする）。\emphx{ファノ因子}（分散と平均の比）は$1+\Var(\Lambda)/\E[\Lambda]$で、$1$を超える。個々の細胞の中の反応は同じでも、細胞の間の違いだけでファノ因子は大きくなる。$1$を超えることから、遺伝子のオン・オフのような特定の仕組みを結論してはいけない。
+
+データとの関係では、何が観測できるかで使える道具が違う。すべての反応の時刻が観測できれば、尤度は\cref{thm:04-law}の式で書けて、生存時間解析の場合と同じ形になる（\cref{enshu:04-C1}）。多くの実験では、ある時刻に細胞を壊して分子を数えるだけなので、$p(x,t)$についての尤度になる。定常分布のデータだけでは、時間の尺度が決まらない。速度定数をすべて$\lambda>0$倍すると$\mathsf Q$が$\lambda\mathsf Q$になり、$\pi\mathsf Q=0$をみたす$\pi$は同じだからである（\cref{ex:04-two}では$k/\delta$だけが決まる）。これは第6章とMB6で扱う。
+
+\begin{linkbox}
+\textbf{PR3}：化学マスター方程式と直接法は第7章、時間変更の定理は第6章。\textbf{この冊}：第5章の厳密な解、第6章の算法、第8章の大きな系の近似が、この章の表現と方程式から始まる。\textbf{SV2}：反応の回数は計数過程で、強度は乗法的強度モデルと同じ形になる。\textbf{PR4}：分子数が大きいときの拡散近似（化学ランジュバン方程式）は、確率微分方程式の道具を使う。
+\end{linkbox}
+
+\begin{summarybox}
+\begin{itemize}
+\item 反応の系は、化学量論ベクトル$\nu_j$と傾向関数$a_j$で決まる。傾向関数は$x+\nu_j\notin E$で$0$。同種2分子は$x(x-1)$に比例し、速度定数の換算は規約を固定して行う。
+\item 独立な単位ポアソン過程の時間変更の式は、右連続で有限回ずつ跳ぶ関数の中で解がただ1つで、分布は反応の連鎖と同じである（\cref{thm:04-exist,thm:04-law}）。
+\item CMEは前進方程式で、安定で保存的なら成り立つ。確率の合計が$1$で、合計$1$以下の非負の解がただ1つであるには、$\mu$の台から爆発しないことを使う（\cref{thm:04-cme}）。
+\item $LU\le\gamma U$、$\{U\le n\}$が有限（$U\ge1$）なら爆発しない。同じ$U$について、$f$と$Lf$の絶対値が$U^\theta$（$\theta<1$）の定数倍以下で、$\E U(X_0)<\infty$なら、モーメント方程式が成り立つ（\cref{thm:04-lyap,thm:04-moment}）。正の重み$w$で増える向きの反応が高々1次で、すべての傾向関数と$f$が多項式の大きさ以下なら、十分な次数の初期モーメントがあればよい（\cref{cor:04-growth}）。
+\item 傾向関数が1次以下で、初期の4次モーメントが有限なら、平均と共分散は閉じる。2次以上では一般に閉じないが、打ち消し合って閉じる例もある（\cref{prop:04-linear}）。
+\item 質量作用型で複体釣り合い平衡があれば、ポアソン分布の積（閉じた集合への制限）が定常分布である。弱可逆で不足数0なら、速度定数によらず平衡がある（引用、\cref{thm:04-product,thm:04-dz}）。
+\end{itemize}
+\textbf{訳語}：化学マスター方程式（chemical master equation）、化学量論ベクトル（stoichiometric vector）、傾向関数（propensity function）、内部時間（internal time）、爆発（explosion）、モーメント閉包（moment closure）、複体（complex）、連結類（linkage class）、不足数（deficiency）、弱可逆（weakly reversible）、複体釣り合い（complex balance）、質量作用（mass action）。
+\end{summarybox}
+
+\section{演習}\label{sec:04-ex}
+
+\begin{enshu}\label{enshu:04-A1}\Nan{A}（目安10分。道具：\cref{def:04-network}、\cref{tab:04-rate}）\quad
+系の大きさ$\Omega$の中で、反応$A+B\to C$（決定論の定数$k_1$）、$C\to A+B$（$k_2$）、$2A\to D$（$k_3$）が起こる。状態を$(x_A,x_B,x_C,x_D)$とする。化学量論ベクトル、傾向関数（\cref{tab:04-rate}の規約）、化学マスター方程式を書け。
+\end{enshu}
+
+\begin{enshu}\label{enshu:04-A2}\Nan{A}（目安10分。道具：\cref{prop:04-linear}）\quad
+反応$\emptyset\to A$（傾向関数$k=6$）と$A\to\emptyset$（傾向関数$\delta x$、$\delta=0.5$）で、$X_0=2$とする（時間の単位は分。説明用の値）。(1) 平均と分散がみたす微分方程式を立て、解け。(2) 平均と定常値の差が、時刻$0$の差の半分になる時刻を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:04-A3}\Nan{A}（目安10分。道具：\cref{def:04-def}）\quad
+次の各ネットワークの$n_{\mathrm c}$、$\ell$、$r$、不足数を求め、弱可逆かどうかを述べよ。(1) $A\rightleftarrows B\rightleftarrows C$。(2) $A\to B\to C\to A$。(3) $A+B\rightleftarrows C$。(4) $\emptyset\to A$、$2A\to\emptyset$。
+\end{enshu}
+
+\begin{enshu}\label{enshu:04-A4}\Nan{A}（目安10分。道具：\cref{thm:04-cme}）\quad
+反応$E+S\to ES$、$ES\to E+S$、$ES\to E+P$で、初期状態を$(x_E,x_S,x_{ES},x_P)=(2,3,0,0)$とする。傾向関数は定数が正の質量作用型とする。保存量を2つ求め、到達できる状態の数を数え、爆発しないことを示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:04-B1}\Nan{B}（目安20分。道具：\cref{thm:04-moment}、ジェンセンの不等式）\quad
+$2A\to\emptyset$を$a(x)=\frac c2x(x-1)$（$c>0$）で考え、$X_0=x_0\ge2$とする。(1) $m(t)=\E[X_t]$の微分方程式を導け。(2) $y'=-cy(y-1)$、$y(0)=x_0$の解を$y$とするとき、すべての$t\ge0$で$m(t)\le y(t)$を示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:04-B2}\Nan{B}（目安25分。道具：\cref{thm:04-lyap}）\quad
+反応$\emptyset\to A$（傾向関数$\kappa_1$）、$2A\to3A$（$\kappa_2x(x-1)$）、$3A\to2A$（$\kappa_3x(x-1)(x-2)$）を考える（定数はすべて正）。(1) どの整数$p\ge1$でも、$X_0=x_0$から爆発せず、$\E[(1+X_t)^p]<\infty$を示せ。(2) $3A\to2A$がないとき、$X_0=2$から爆発することを示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:04-B3}\Nan{B}（目安30分。道具：\cref{cor:04-growth,prop:04-linear}）\quad
+\cref{fig:04-gene}のモデル（$\emptyset\to M$が$k$、$M\to M+P$が$\beta m$、$M\to\emptyset$が$\delta m$、$P\to\emptyset$が$\delta_pp$。$m,p$はmRNAとタンパク質の数）で、$(M_0,P_0)=(0,0)$とする。定数はすべて正。(1) 平均がみたす方程式と、$t\to\infty$での平均を求めよ。(2) $t\to\infty$でのタンパク質の分散と平均の比（ファノ因子）を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:04-B4}\Nan{B}（目安25分。道具：\cref{thm:04-product}）\quad
+反応$2A\rightleftarrows B$を$\kappa_1x_A(x_A-1)$、$\kappa_2x_B$とし、$\kappa_1=\kappa_2=1$、$x_A+2x_B=4$とする。(1) 定常分布を求めよ。(2) $x_A$の定常平均を求め、決定論の平衡と比べよ。決定論では$\dot u_A=-2\kappa_1u_A^2+2\kappa_2u_B$、$u_A+2u_B=4$とする。
+\end{enshu}
+
+\begin{enshu}\label{enshu:04-B5}\Nan{B}（目安20分。道具：\cref{thm:04-exist}、順序統計量）\quad
+反応$A\to\emptyset$（傾向関数$\delta x$）で$X_0=n$とする。時間変更の式$X_t=n-Y(\int_0^t\delta X_s\,\dd s)$を解き、$X_t\sim\Bin(n,e^{-\delta t})$を示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:04-C1}\Nan{C}（目安60分。道具：\cref{thm:04-law,prop:04-count}、最尤推定）\quad
+反応$\emptyset\to A$（傾向関数$\alpha$）と$A\to\emptyset$（$\delta x$）の道$X_s$（$0\le s\le T$）が、すべての反応の時刻を含めて観測された。$X_0=x_0$は既知で、$\alpha>0$、$\delta>0$は未知である。(1) 尤度関数を導け。(2) 最尤推定量を求め、存在しない場合を述べよ。(3) 真の値でのスコアが、$T$を動かすとマルチンゲールになることを示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:04-C2}\Nan{C}（目安60分。道具：\cref{thm:04-cme}、\cref{cex:04-explode}）\quad
+$2A\to3A$を$a(x)=\frac c2x(x-1)$（$c>0$）とし、$X_0=2$とする。(1) $p(2,t)$、$p(3,t)$を求めよ。(2) $\E[\zeta]$を求めよ。(3) $S(t)=\Prob(\zeta>t)$が$t\to\infty$で$0$に収束し、すべての$t>0$で$S(t)<1$であることを示せ。(4) $f(x)=1$（爆発後は$f=0$とする）の場合の\cref{eq:04-moment}が成り立たないことを説明し、\cref{thm:04-moment}のどの仮定が使えないかを述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:04-D1}\Nan{D}（目安は数時間以上。道具：\cref{thm:04-moment,cor:04-growth}）\quad
+実験では、時刻ごとの値ではなく、ある時間の\textbf{積分}（蓄積した信号）しか測れないことがある。$\emptyset\rightleftarrows A$（$k$、$\delta$）で$Z_t=\int_0^tX_s\,\dd s$を状態に加える。(1) $(X,Z)$についてのCMEにあたる方程式と、生成作用素を書け。(2) $\E[Z_t]$、$\mathrm{Cov}(X_t,Z_t)$、$\mathrm{Var}(Z_t)$の微分方程式を導け。(3) 固定した窓の長さ$\Delta$の観測$\int_{t-\Delta}^tX_s\,\dd s$を並べた列から、$k$と$\delta$が決まるかを調べる数値実験の計画を立てよ。
+\end{enshu}
