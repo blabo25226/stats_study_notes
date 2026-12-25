@@ -36,7 +36,7 @@ items = []
 for f in sorted(glob.glob(d + "/第1版/parts/ch??.tex")):
     t = open(f, encoding="utf-8").read()
     for m in re.finditer(r"\\begin\{(" + "|".join(JP) + r")\}(\[[^\n]*?\])?(.*?)\\end\{\1\}", t, re.S):
-        l = re.search(r"\\label\{([^}]+)\}", m[3][:300])
+        l = re.search(r"\\label(?:\[\w+\])?\{([^}]+)\}", m[3][:300])
         lab = l[1] if l else ""
         items.append((os.path.basename(f)[2:4], JP[m[1]], num.get(lab, ("?", "?")), (m[2] or "")[1:-1], lab, m[0], t.count("\n", 0, m.start()) + 1))
 def line(x): return f"{x[1]}{x[2][0]} {x[3]} [{x[4]}] ch{x[0]}.tex:{x[6]} p{x[2][1]}"
