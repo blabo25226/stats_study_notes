@@ -1,0 +1,465 @@
+\chapter{区間打ち切りと現状データ}\label{ch:12}
+
+虫歯ができた時期、感染が起きた時期、腫瘍が再発した時期は、本人にも分からないことが多い。分かるのは、検査をしたときに「もう起きていた」か「まだだった」かである。半年ごとの検査なら、記録に残るのは「前の検査の後、今回の検査まで」という区間になる。
+
+手早い方法は、区間の中点を発生時刻とみなして、カプラン・マイヤー推定量やログランク検定を使うことである。しかしこうすると、検査の間隔が違うだけの二つの群が、違う分布に見える（\cref{cex:12-mid}）。この章では、区間のまま尤度を作り、分布の形を決めずに最大化する。すると、これまでの章と違うことが三つ起こる。推定量には、値が決まらない範囲がある。最大点は、一般には式で書けず、反復計算で求める。そして、推定の誤差は $1/\sqrt n$ より遅くしか減らないことがある。
+
+\begin{goalbox}
+\begin{itemize}
+\item 区間打ち切りの型を区別し、検査時刻の仮定から尤度を書ける。
+\item ノンパラメトリック最尤推定量（NPMLE）の質量がターンブル区間だけに乗ること、区間ごとの質量がただ一つに決まることを証明できる。
+\item 自己無撞着方程式がEMアルゴリズムの更新であることを示し、得られた点が最大点かどうかをカルーシュ・クーン・タッカー条件で確かめられる。
+\item 現状データのNPMLEを、累積点の最大の凸な下方の包（単調回帰）として手で計算し、その理由を証明できる。
+\item 収束の速さが $n^{-1/3}$ になる条件と、ならない条件を言える。ワルド型の区間をそのまま使えない理由を説明できる。
+\end{itemize}
+\end{goalbox}
+
+\paragraph{前提}
+SV1 \cref{ch:02,ch:03,ch:04}。\cref{ch:05}以降と SV2 は使わない。区間打ち切りでは、イベントの時刻そのものが観測されないので、計数過程 $N(t)$ がデータから作れない。
+
+\paragraph{記号}
+$T,F,S,\Lambda$ はこれまでと同じで、$T$ は $(0,\infty]$ に値をとる（$T=\infty$ はイベントが起きないこと）。次の表の記号は、ほかの章と意味が違うものを含む。
+
+\begin{center}\small
+\begin{tabular}{@{}L{0.24\linewidth}L{0.70\linewidth}@{}}
+\toprule
+記号 & 意味\\
+\midrule
+$I_i=(L_i,R_i]$ & 個体 $i$ の $T$ が入ると分かった区間。$0\le L_i<R_i\le\infty$。$R_i=\infty$ なら $\infty$ も含む。\cref{ch:03}の左切断時刻 $L$ とは別で、この章は切断を扱わない\\
+$C$ & 現状データの検査時刻（これまでの章では打ち切り時刻）。$\Delta=\ind\{T\le C\}$\\
+$P$、$\mathcal L(P)$ & $(0,\infty]$ の上の確率分布、尤度 $\prod_iP(I_i)$\\
+$J_j=(u_j,v_j]$、$p_j$、$\alpha_{ij}$ & ターンブル区間（$j=1,\dots,m$）、その確率、$J_j\subset I_i$ なら $1$、そうでなければ $0$\\
+$q_i(p)$、$\ell(p)$、$\rho_j(p)$ & $\sum_j\alpha_{ij}p_j$、$\sum_i\log q_i(p)$、$\frac1n\sum_i\alpha_{ij}/q_i(p)$\\
+$s_k$、$n_k$、$r_k$、$h_k$ & 現状データの異なる検査時刻、その時刻の人数、うちイベント済みの人数、割合 $r_k/n_k$。$n_k$ は\cref{ch:04}のリスク集合の大きさではない\\
+$N_k$、$R_k$、$H$ & $n_1+\dots+n_k$、$r_1+\dots+r_k$、累積点 $(N_k,R_k)$ の最大の凸な下方の包\\
+$f$、$g$ & $T$ と $C$ の密度\\
+$W$、$\mathbb{Z}_{\mathrm C}$ & 両側ブラウン運動、$W(h)+h^2$ を最小にする $h$（チェルノフ分布に従う）\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\paragraph{証明なしに使う定理}
+\cref{ch:02,ch:03}の一覧のうち、大数の強法則 (U10) を使う。ほかに、閉じた有界な集合の上の連続関数が最大値をとること、$x>0$ で $\log x\le x-1$（等号は $x=1$ に限る）、対数関数の凹性についてのイェンセンの不等式、多変量の中心極限定理、スラツキーの定理、連続写像定理を使う。引用する定理は\cref{thm:12-cube}で、証明しない。
+
+\section{区間打ち切りの型と尤度}\label{sec:12-types}
+
+\subsection{三つの型}
+
+区間打ち切り（interval censoring）は、検査の回数で呼び分ける。
+\begin{itemize}
+\item \emphx{現状データ}（current status data、case 1）：検査は1回だけである。検査時刻 $C$ と、そのとき起きていたか $\Delta=\ind\{T\le C\}$ を観測する。区間で書けば、$\Delta=1$ なら $(0,C]$、$\Delta=0$ なら $(C,\infty]$ である。
+\item \emphx{case 2}：検査が2回あり（時刻 $U<V$）、$T$ が $(0,U]$、$(U,V]$、$(V,\infty]$ のどこに入るかを観測する。
+\item 検査が何回もある型：$T$ が、隣り合う検査時刻で挟まれた区間のどれに入るかを観測する。
+\end{itemize}
+区間の左端は含めず、右端は含める。「時刻 $L$ の検査では陰性、時刻 $R$ の検査では陽性」は $L<T\le R$ だからである。この章は最後までこの約束を使う。時刻が正確に分かる観測が混じる場合は扱わない。
+
+右打ち切りは $R=\infty$、左打ち切りは $L=0$ の特別な場合になる。違うのは、現状データには正確な時刻が一つもないことである。
+
+\subsection{観測の確率から尤度へ}
+
+尤度は、検査の時点がどう決まったかに依存する。確率モデル、観測の確率、尤度の順に書く。
+
+\begin{meidai}[尤度]\label[meidai]{prop:12-lik}\Shoumei\
+次を仮定する。(H1) $(T_i,V_{i1},\dots,V_{im_i})$（$i=1,\dots,n$）は $i$ について独立で、$T_i$ はどれも分布 $F$ に従う。$m_i$ は定数で、$0<V_{i1}<\dots<V_{im_i}<\infty$ である。(H2) 各 $i$ で、$T_i$ は検査時刻の組と独立である。(H3) 検査時刻の分布は $F$ と関係をもたない。このとき、$(L_i,R_i]$ を $T_i$ を含む隣り合う検査時刻の間（両端には $0$ と $\infty$ を加える）とすると、尤度は、$F$ を含まない因子を除いて
+\begin{equation}
+\mathcal L(P)=\prod_{i=1}^nP\bigl((L_i,R_i]\bigr)\label{eq:12-lik}
+\end{equation}
+である。$P$ は $F$ の定める確率分布である。
+\end{meidai}
+\begin{proof}
+各 $i$ について\cref{prop:03-interval}を使う。そこでの仮定は、検査の回数が定数であること、時点が $0<V_1<\dots<V_m<\infty$ であること、$T$ と時点の独立 (H2)、時点の分布が母数を含まないこと (H3) で、ここでは母数が $F$ そのものである。寄与は $S(L_i)-S(R_i)=P((L_i,R_i])$（$R_i=\infty$ なら $S(L_i)=P((L_i,\infty])$）となる。(H1)より個体ごとの寄与を掛ける。
+\end{proof}
+
+\noindent\textbf{依存}：\cref{prop:03-interval}。\textbf{使われる場所}：この章のすべての推定。
+
+(H2)は落とせない。症状が出たから受診する、調子がよいので検査を延ばす、という仕組みがあると、\cref{eq:12-lik}は正しい尤度でなくなる（\cref{cex:03-visit}、\cref{enshu:12-B4}）。
+
+\begin{hanrei}[中点を正確な時刻とみなす]\label[hanrei]{cex:12-mid}
+二つの群で $T$ の分布は同じとする。単位は年で、$T$ が $(0,1]$、$(1,2]$、$(2,3]$、$(3,4]$ に入る確率は $0.4$、$0.3$、$0.2$、$0.1$、各区間の中では一様とする。群Aは $1,2,3,4$ 年に検査を受け、群Bは $4$ 年に1回だけ受ける。検査時刻は定数なので、\cref{prop:12-lik}の仮定は両群でみたされ、打ち切られる人もいない。
+
+中点を時刻とみなすと、群Aの値は $0.5,1.5,2.5,3.5$ を確率 $0.4,0.3,0.2,0.1$ でとり、群Bの値はいつも $2$ になる。標本を大きくすると、この代入値のカプラン・マイヤー推定量（打ち切りがないので経験分布）の $1$ 年の値は、群Aで $0.6$、群Bで $1$ に近づく。平均も $1.5$ 年と $2$ 年になる。分布は同じなのに、差があるように見える。1年生存率を比べる検定は、標本を増やすほど、この見かけの差を「有意」と判定するようになる。
+\end{hanrei}
+
+\section{ノンパラメトリック最尤推定量とターンブル区間}\label{sec:12-npmle}
+
+\cref{eq:12-lik}を、$(0,\infty]$ の上のすべての分布 $P$ の中で最大にする。分布は無限にあるが、$\mathcal L$ は $n$ 個の区間の確率しか見ない。どこに質量を置けば得かを考える。区間がいくつも重なっている場所に置けば、多くの因子が同時に大きくなる。そういう場所が次の区間である。
+
+\begin{teigi}[ターンブル区間]\label[teigi]{def:12-turnbull}
+左端の集合を $E_{\mathrm L}=\{L_1,\dots,L_n\}$、右端の集合を $E_{\mathrm R}=\{R_1,\dots,R_n\}$ とする。$u\in E_{\mathrm L}$、$v\in E_{\mathrm R}$、$u<v$ で、開区間 $(u,v)$ の中に $E_{\mathrm L}\cup E_{\mathrm R}$ の点がないとき、$(u,v]$ を\emphx{ターンブル区間}（最も内側の区間）という。小さい順に $J_1=(u_1,v_1],\dots,J_m=(u_m,v_m]$ と書く。
+\end{teigi}
+
+端点を小さい順に並べ、同じ値では右端を先に置くと、ターンブル区間は「左端のすぐ次に右端が来る」所である。二つのターンブル区間は重ならない。$v$ はすべて異なる右端なので $m\le n$ である。たとえば区間が $(0,2]$ と $(1,3]$ の二つなら、並びは $0_{\mathrm L},1_{\mathrm L},2_{\mathrm R},3_{\mathrm R}$ で、ターンブル区間は $(1,2]$ だけである。$(0,1]$ は両端がどちらも左端なので当てはまらない。右打ち切りがあれば $v_m=\infty$ になることがある。
+
+\begin{hodai}[二つの性質]\label[hodai]{lem:12-inner}\Shoumei\
+(1) どの $i,j$ でも、$J_j\subset I_i$ か $J_j\cap I_i=\emptyset$ のどちらかである。(2) $a\in E_{\mathrm L}$、$b\in E_{\mathrm R}$、$a<b$ なら、$(a,b]$ はターンブル区間を含む。とくに、どの $I_i$ も、空でない共通部分 $\bigcap_{i\in M}I_i$ も含む。
+\end{hodai}
+\begin{proof}
+(1) $L_i\ge v_j$ か $R_i\le u_j$ なら交わらない。そうでなければ $L_i<v_j$ かつ $R_i>u_j$ である。$(u_j,v_j)$ に端点はないので $L_i\le u_j$、$R_i\ge v_j$ となり、$J_j\subset I_i$ である。
+
+(2) $v$ を $(a,b]$ に入る右端のうち最小のもの（$b$ があるので存在する）、$u$ を $[a,v)$ に入る左端のうち最大のもの（$a$ がある）とする。$(u,v)$ には、$u$ の最大性から左端がなく、$v$ の最小性から右端がない。よって $(u,v]$ はターンブル区間で、$(a,b]$ に含まれる。共通部分は $(\max_{i\in M}L_i,\min_{i\in M}R_i]$ だから、空でなければ前半が使える。
+\end{proof}
+
+\begin{teiri}[NPMLEの形]\label[teiri]{thm:12-support}\Shoumei\
+(H1) 区間 $I_i=(L_i,R_i]$（$0\le L_i<R_i\le\infty$、$i=1,\dots,n$）があり、尤度は\cref{eq:12-lik}である。このとき次が成り立つ。
+\begin{enumerate}[label=(\arabic*),leftmargin=2.6em]
+\item $\mathcal L(P)>0$ で $P(\bigcup_jJ_j)<1$ なら、$P'(\bigcup_jJ_j)=1$ で $\mathcal L(P')>\mathcal L(P)$ となる分布 $P'$ がある。
+\item $\mathcal L$ の最大点はある。$P$ が最大点であることは、$P(\bigcup_jJ_j)=1$ かつ $P(J_j)=\hat p_j$（$j=1,\dots,m$）と同じである。ここで $\hat p$ は、$\Sigma=\{p:p_j\ge0,\ \sum_jp_j=1\}$ の上の $\prod_i q_i(p)$ のただ一つの最大点である。
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+(1) $E_{\mathrm L}\cup E_{\mathrm R}$ の有限の点（$0$ を除く）で $(0,\infty]$ を区切り、できた小区間を $A=(t,s]$ と呼ぶ。どの $I_i$ も小区間の和で、どの $J_j$ も小区間の一つである。$M(A)=\{i:A\subset I_i\}$ とし、$A$ の移し先のターンブル区間 $J(A)$ を次のように選ぶ。$A$ 自身がターンブル区間なら $A$。そうでなく $M(A)\ne\emptyset$ なら、$\bigcap_{i\in M(A)}I_i$（$A$ を含むので空でない）に含まれるもの（\cref{lem:12-inner}(2)）。$M(A)=\emptyset$ なら $J_1$。各 $A$ の質量 $P(A)$ を、$J(A)$ の中の決まった1点に移したものを $P'$ とする。
+
+どの場合も、$A\subset I_i$ なら（$i\in M(A)$ だから）$J(A)\subset I_i$ である（$A$ がターンブル区間なら $J(A)=A$）。したがって、$I_i$ の中の質量は外に出ない。よって $P'(I_i)\ge P(I_i)$ がすべての $i$ で成り立つ。厳密に増える $i$ があることを示す。仮定より、ターンブル区間でない小区間 $A=(t,s]$ で $P(A)>0$ のものがある。$J(A)=(u,v]$ は $A$ と別の小区間だから、$v\le t$ か $u\ge s$ である。$v\le t$ なら $R_i=v$ の個体をとる。$L_i<v=R_i$ なので $I_i$ は $J(A)$ と交わり、\cref{lem:12-inner}(1)から $J(A)\subset I_i$ である。一方 $R_i\le t$ だから $A\not\subset I_i$ である。$u\ge s$ なら $L_i=u$ の個体をとる。$R_i>u$ なので同様に $J(A)\subset I_i$ で、$L_i\ge s$ だから $A\not\subset I_i$ である。どちらでも $P'(I_i)\ge P(I_i)+P(A)>P(I_i)$ である。$\mathcal L(P)>0$ なので全部の因子が正で、積は厳密に増える。
+
+(2) \cref{lem:12-inner}(1)より、$P(\bigcup_jJ_j)=1$ なら $P(I_i)=\sum_j\alpha_{ij}P(J_j)=q_i(p)$ である。$\prod_iq_i(p)$ は $\Sigma$ の上で連続だから最大値をもち、$p_j=1/m$ で正（\cref{lem:12-inner}(2)）なので最大値は正である。(1)より、どの $P$ の尤度もこの最大値以下で、最大点は $P(\bigcup_jJ_j)=1$ をみたす。
+
+残りは $\hat p$ の一意性である。$p,p'$ がともに最大点なら $q_i>0$、$q_i'>0$ で、対数の凹性から
+\[
+\ell\Bigl(\tfrac{p+p'}2\Bigr)=\sum_i\log\frac{q_i+q_i'}2\ge\frac{\ell(p)+\ell(p')}2,
+\]
+等号はすべての $i$ で $q_i=q_i'$ のときに限る。左辺は最大値を超えないから、$q_i(p)=q_i(p')$ である。次に、各 $k$ に対し $R_i=v_k$ の個体を一つ選んで $i_k$ とする。$I_{i_k}$ は $J_k$ を含み、$J_{k+1},\dots,J_m$ とは交わらない。つまり $\alpha_{i_kk}=1$、$\alpha_{i_kj}=0$（$j>k$）である。$q_{i_k}(p-p')=0$ を $k=1,2,\dots,m$ の順に使うと、$p_1=p_1'$、次に $p_2=p_2'$ と、すべて一致する。
+\end{proof}
+
+\noindent\textbf{依存}：\cref{lem:12-inner}。\textbf{使われる場所}：\cref{thm:12-em,thm:12-kkt}、\cref{enshu:12-A1,enshu:12-B3}。
+
+定理が決めるのは $J_j$ の確率だけで、\emph{$J_j$ の中での配り方は何でもよい}。したがって推定した分布関数 $\hat F(t)$ は、$t$ がどの $(u_j,v_j)$ にも入らないときは決まり、$\hat p_j>0$ の区間の内側では、$\sum_{k<j}\hat p_k$ と $\sum_{k\le j}\hat p_k$ の間のどの値にもなりうる。曲線を描くときは、この範囲を空白か長方形にする。線で結ぶと、データにない情報を足すことになる。切断があると寄与に分母がつき、質量を移すと分母も変わるので、この証明は使えない。切断がある場合はこの章では扱わず、結論が破れる例も調べていない。
+
+右打ち切りデータは、この枠組みに入る。時刻 $t$ のイベントを、$\varepsilon$ を小さくとった $(t-\varepsilon,t]$、時刻 $c$ の打ち切りを $(c,\infty]$ と書けばよい。質量を $t$ に集めても尤度は下がらないので、最大値は\cref{thm:04-npmle}の尤度の最大値と同じになり、そこではカプラン・マイヤー推定量が答えだった。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=2.3cm,y=0.42cm,font=\small]
+\fill[bkorange!18] (1,0.3) rectangle (2,7);
+\fill[bkorange!18] (2,0.3) rectangle (3,7);
+\fill[bkorange!18] (3,0.3) rectangle (4.5,7);
+\draw[->] (0,0) -- (4.8,0) node[right] {$t$（年）};
+\foreach \x in {0,1,2,3} \draw (\x,0.15) -- (\x,-0.15) node[below] {$\x$};
+\foreach \y/\a/\b/\t in {6/0/2/2人,5/1/3/1人,4/2/4.5/1人,3/3/4.5/2人}{
+  \draw[very thick,bkblue] (\a,\y) -- (\b,\y);
+  \draw[bkblue,fill=white] (\a,\y) circle (2pt);
+  \node[anchor=east] at (-0.1,\y) {\t};}
+\fill[bkblue] (2,6) circle (2pt);
+\fill[bkblue] (3,5) circle (2pt);
+\node at (1.5,1.2) {$J_1$};
+\node at (2.5,1.2) {$J_2$};
+\node at (3.75,1.2) {$J_3$};
+\node at (4.5,-0.9) {$\infty$};
+\end{tikzpicture}
+\caption{\cref{reidai:12-em}の区間と、ターンブル区間（色を付けた所）。白丸は含まない端、黒丸は含む端である。右へ伸びる線は $R=\infty$ を表す。}\label{fig:12-turnbull}
+\end{figure}
+
+\section{自己無撞着方程式とEMアルゴリズム}\label{sec:12-em}
+
+あとは $\ell(p)=\sum_i\log q_i(p)$ を $\Sigma$ の上で最大にすればよい。和の対数があるので、一般には式で解けない。ここで、「各人の $T$ がどの $J_j$ に入るかが分かれば、$\hat p_j$ は人数の割合になる」ことに注目する。分からないので、今の推定値を使って、1人を候補の区間に分けて数える。分けた人数の割合を新しい推定値にする。この操作で変わらない $p$ が次の定義である。
+
+\begin{teigi}[自己無撞着]\label[teigi]{def:12-sc}
+$q_i(p)>0$（全部の $i$）である $p\in\Sigma$ が
+\begin{equation}
+p_j=\frac1n\sum_{i=1}^n\frac{\alpha_{ij}p_j}{\sum_l\alpha_{il}p_l}=p_j\,\rho_j(p)\qquad(j=1,\dots,m)\label{eq:12-sc}
+\end{equation}
+をみたすとき、$p$ は\emphx{自己無撞着}（self-consistent）であるという。
+\end{teigi}
+
+言いかえると、$p_j>0$ のすべての $j$ で $\rho_j(p)=1$ である。$p_j=0$ の $j$ では\cref{eq:12-sc}は自動で成り立ち、何も要求しない。
+
+\begin{teiri}[自己無撞着方程式はEMの更新である]\label[teiri]{thm:12-em}\Shoumei\
+(H1) $p'\in\Sigma$ で、すべての $i$ で $q_i(p')>0$ とする。$A_i=\{j:\alpha_{ij}=1\}$ とし、次の完全データモデルを考える。$Z_1,\dots,Z_n$ は独立で $\Prob(Z_i=j)=p_j$、観測されるのは「$Z_i\in A_i$」だけである。このとき次が成り立つ。
+\begin{enumerate}[label=(\arabic*),leftmargin=2.6em]
+\item このモデルの観測データの尤度は $\prod_iq_i(p)$ で、EMアルゴリズムの1回の更新は $p_j^{\mathrm{new}}=p_j'\rho_j(p')$ である。
+\item $\ell(p^{\mathrm{new}})\ge\ell(p')$ で、$p^{\mathrm{new}}\ne p'$ なら厳密に大きい。
+\item 更新で動かない点は、自己無撞着な点である。
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+(1) $\Prob(Z_i\in A_i)=q_i(p)$ なので尤度は積である。$p'$ のもとで観測を与えた $Z_i$ の条件付き確率は
+\[
+w_{ij}=\Prob(Z_i=j\mid Z_i\in A_i;p')=\frac{\alpha_{ij}p_j'}{q_i(p')},\qquad\sum_jw_{ij}=1 .
+\]
+Eステップは、完全データの対数尤度 $\sum_i\log p_{Z_i}$ のこの条件付き期待値
+\[
+Q(p\mid p')=\sum_i\sum_jw_{ij}\log p_j=n\sum_jp_j^{\mathrm{new}}\log p_j,\qquad p_j^{\mathrm{new}}=\frac1n\sum_iw_{ij}=p_j'\rho_j(p')
+\]
+を作ることである（$0\log p_j$ は $0$ と読む）。$\sum_jp_j^{\mathrm{new}}=1$ である。Mステップで $Q$ を $\Sigma$ の上で最大にする。$p_j^{\mathrm{new}}>0$ の $j$ で $p_j>0$ なら（そうでなければ $Q=-\infty$）、$\log x\le x-1$ より
+\[
+\sum_jp_j^{\mathrm{new}}\log\frac{p_j}{p_j^{\mathrm{new}}}\le\sum_{p_j^{\mathrm{new}}>0}(p_j-p_j^{\mathrm{new}})\le0 .
+\]
+両方の等号が成り立つのは $p=p^{\mathrm{new}}$ に限る。よって最大点は $p^{\mathrm{new}}$ だけである（ギブスの不等式）。
+
+(2) $w_{ij}>0$ なら $p_j'>0$、$p_j^{\mathrm{new}}\ge w_{ij}/n>0$ である。$\alpha_{ij}=1$ で $p_j'=0$ の項を落とし、イェンセンの不等式を使うと
+\[
+\frac{q_i(p^{\mathrm{new}})}{q_i(p')}\ge\sum_{w_{ij}>0}w_{ij}\frac{p_j^{\mathrm{new}}}{p_j'}>0,\qquad
+\log\frac{q_i(p^{\mathrm{new}})}{q_i(p')}\ge\sum_{w_{ij}>0}w_{ij}\log\frac{p_j^{\mathrm{new}}}{p_j'} .
+\]
+$i$ について足すと $\ell(p^{\mathrm{new}})-\ell(p')\ge Q(p^{\mathrm{new}}\mid p')-Q(p'\mid p')$ で、(1)より右辺は $0$ 以上、$p^{\mathrm{new}}\ne p'$ なら正である。
+
+(3) $p'=p^{\mathrm{new}}$ は\cref{eq:12-sc}そのものである。
+\end{proof}
+
+\noindent\textbf{依存}：\cref{def:12-turnbull}。\textbf{使われる場所}：\cref{prop:12-emlimit}、\cref{enshu:12-B1}。
+
+完全データモデルは、尤度の形を $\prod_iq_i(p)$ にするための道具である。$A_i$ はデータ全体から決まるので、データの生じ方そのものではない。データの生じ方は\cref{prop:12-lik}である。
+
+(2)は尤度が下がらないことを言うだけで、最大点に着くとは言っていない。行き着いた点が最大かどうかは、次の条件で確かめる。
+
+\begin{teiri}[最大点の条件（カルーシュ・クーン・タッカー）]\label[teiri]{thm:12-kkt}\Shoumei\
+(H1) $p\in\Sigma$ で、すべての $i$ で $q_i(p)>0$ とする。このとき、$p$ が $\ell$ の $\Sigma$ の上の最大点であることは、次と同じである。
+\begin{equation}
+\rho_j(p)\le1\qquad(j=1,\dots,m).\label{eq:12-kkt}
+\end{equation}
+このとき $p_j>0$ の $j$ では $\rho_j(p)=1$ なので、最大点は自己無撞着である。
+\end{teiri}
+\begin{proof}
+まず恒等式 $\sum_jp_j\rho_j(p)=\frac1n\sum_i\sum_j\alpha_{ij}p_j/q_i(p)=1$ に注意する。
+
+\textbf{十分。} $q_i(p')>0$ の $p'\in\Sigma$ に対し、$\log x\le x-1$ より
+\[
+\ell(p')-\ell(p)\le\sum_i\Bigl\{\frac{q_i(p')}{q_i(p)}-1\Bigr\}=n\sum_jp_j'\rho_j(p)-n\le n\sum_jp_j'-n=0 .
+\]
+$q_i(p')=0$ の $i$ があれば $\ell(p')=-\infty$ である。
+
+\textbf{必要。} ある $k$ で $\rho_k(p)>1$ とする。第 $k$ 成分だけが $1$ のベクトルを $e_k$ とし、$p_t=(1-t)p+te_k$ とする。$\ell(p_t)$ の $t=0$ での右微分は $\sum_i\{\alpha_{ik}-q_i(p)\}/q_i(p)=n\{\rho_k(p)-1\}>0$ だから、小さい $t>0$ で $\ell(p_t)>\ell(p)$ となる。
+
+最後の主張は、$\sum_jp_j\{1-\rho_j(p)\}=0$ の各項が非負であることから出る。
+\end{proof}
+
+\noindent\textbf{依存}：恒等式と $\log$ の不等式だけ。\textbf{使われる場所}：\cref{reidai:12-em}、\cref{cex:12-sc}、\cref{prop:12-emlimit}。
+
+\begin{reidai}[EMと最大の確認]\label{reidai:12-em}
+6人の区間が $(0,2]$ が2人、$(1,3]$ が1人、$(2,\infty]$ が1人、$(3,\infty]$ が2人である（年）。ターンブル区間を求め、$p^{(0)}=(\frac13,\frac13,\frac13)$ からEMの更新を2回行い、NPMLEを求めよ。
+\end{reidai}
+
+\noindent\textbf{解答。}
+左端は $0,1,2,3$、右端は $2,3,\infty$ で、並びは $0_{\mathrm L},1_{\mathrm L},2_{\mathrm R},2_{\mathrm L},3_{\mathrm R},3_{\mathrm L},\infty_{\mathrm R}$ だから、$J_1=(1,2]$、$J_2=(2,3]$、$J_3=(3,\infty]$ である（\cref{fig:12-turnbull}）。4種類の区間の $A_i$ は順に $\{1\}$、$\{1,2\}$、$\{2,3\}$、$\{3\}$ である。
+1回目は、$(1,3]$ の人を $J_1,J_2$ に、$(2,\infty]$ の人を $J_2,J_3$ に半分ずつ分ける。
+\[
+p^{(1)}=\tfrac16\bigl(2+\tfrac12,\ \tfrac12+\tfrac12,\ 2+\tfrac12\bigr)=\bigl(\tfrac5{12},\tfrac16,\tfrac5{12}\bigr).
+\]
+2回目は、$(1,3]$ の人を $J_1$ と $J_2$ に $\frac57:\frac27$ で、$(2,\infty]$ の人を $J_2$ と $J_3$ に $\frac27:\frac57$ で分けるので、$p^{(2)}=\bigl(\frac{19}{42},\frac2{21},\frac{19}{42}\bigr)$ となる。$p_2$ は $0$ に向かう。そこで $p=(\frac12,0,\frac12)$ を調べる。$q$ は4種類とも $\frac12$ で
+\[
+\rho_1=\rho_3=\tfrac16(2\cdot2+2)=1,\qquad\rho_2=\tfrac16(2+2)=\tfrac23\le1 .
+\]
+\cref{thm:12-kkt}より最大点で、\cref{thm:12-support}より $\hat p=(\frac12,0,\frac12)$ に限る。尤度は $(\frac12)^6=0.0156$（出発点では $(\frac13)^4(\frac23)^2=0.0055$）。$\hatS(t)$ は $t\le1$ で $1$、$2\le t\le3$ で $\frac12$ で、$(1,2)$ と $(3,\infty)$ の中では決まらない。
+
+\begin{hanrei}[\cref{eq:12-kkt}を外す：自己無撞着でも最大でない]\label[hanrei]{cex:12-sc}
+区間が $(0,1]$、$(4,5]$ が1人ずつ、$(0,3]$、$(2,5]$ が2人ずつとする。ターンブル区間は $(0,1]$、$(2,3]$、$(4,5]$ で、$A_i$ は順に $\{1\}$、$\{3\}$、$\{1,2\}$、$\{2,3\}$ である。$p=(\frac12,0,\frac12)$ は、全員の $q_i$ が $\frac12$ で $\rho_1=\rho_3=1$ だから自己無撞着である。しかし $\rho_2=\frac16\cdot4\cdot2=\frac43>1$ で、最大ではない。実際、尤度は $(\frac12)^6=0.0156$ だが、$(\frac13,\frac13,\frac13)$ では $(\frac13)^2(\frac23)^4=0.0219$ である。$p_2^{(0)}=0$ から始めたEMは、この点から動けない。
+\end{hanrei}
+
+\begin{meidai}[正の値から始めたEMの行き先]\label[meidai]{prop:12-emlimit}\Shoumei\
+(H1) $p^{(0)}\in\Sigma$ の全成分が正である。(H2) EMの列 $p^{(k)}$ が $k\to\infty$ で $p^*$ に収束する。このとき $p^*=\hat p$ である。
+\end{meidai}
+\begin{proof}
+\cref{thm:12-em}(2)より $\ell(p^{(k)})\ge\ell(p^{(0)})$ で、$q_i\le1$ だから $q_i(p^{(k)})\ge e^{\ell(p^{(0)})}>0$ である。よって $q_i(p^*)>0$ で $\rho_j$ は $p^*$ で連続、$p^*_j=p^*_j\rho_j(p^*)$ が成り立つ。また、$p_j^{(k)}>0$ なら、$J_j$ を含む区間があるので $\rho_j(p^{(k)})>0$ で、全成分はいつも正である。いま $\rho_j(p^*)>1$ とする。ある $k_0$ から先では $\rho_j(p^{(k)})>1$ なので $p_j^{(k)}$ は増え続け、$p_j^*\ge p_j^{(k_0)}>0$ となる。すると $p^*_j=p^*_j\rho_j(p^*)$ から $\rho_j(p^*)=1$ で、矛盾する。よって\cref{eq:12-kkt}が成り立ち、\cref{thm:12-kkt,thm:12-support}から $p^*=\hat p$ である。
+\end{proof}
+
+\noindent\textbf{依存}：\cref{thm:12-em,thm:12-kkt,thm:12-support}。\textbf{使われる場所}：\cref{sec:12-em}の計算の根拠。
+
+(H1)を外すと\cref{cex:12-sc}のように別の点に止まる。(H2)の収束そのものは、この章では示していない。実際の計算では、反復を止めた点で\cref{eq:12-kkt}を確かめる。EMは一般に遅いので、多数の区間では、凸最適化の別の解法も使われる\cite{gentlemangeyer1994,groeneboomwellner1992}。EMの一般論は\cite{dempster1977}、区間打ち切りのNPMLEは\cite{peto1973,turnbull1976}を参照する。
+
+\paragraph{実データ：乳房の整容性}
+Rのパッケージ \texttt{interval} に入っているデータ \texttt{bcos} は、放射線療法だけを受けた乳癌の患者46人と、化学療法も受けた48人について、乳房の退縮（ひきつれ）が現れるまでの月数を記録したものである\cite{fayshaw2010,finkelsteinwolfe1985}。退縮は来院したときに確かめるので、分かるのは「前の来院の後、今回の来院まで」という区間だけで、観察されなかった人は右打ち切りになる。群ごとにNPMLEを求めると（\texttt{bcos\_ch12.py}。\cref{eq:12-kkt}も確かめた）、ターンブル区間は放射線だけの群で14個、併用の群で19個あり、そのうち確率が正なのは8個と11個である（\cref{fig:12-bcos}）。
+
+24か月の時点で退縮がまだ現れていない確率の推定値は、放射線だけで $0.76$、併用で $0.44$、36か月では $0.59$ と $0.11$ で、併用のほうが早く現れる形をしている。これは記述であって、群の差の検定はしていない。右端の大きな段差にも注意する。放射線だけの群は $(46,48]$ に確率 $0.47$ が乗るが、右端が48の人は区間 $(36,48]$ の1人だけで、段差の右端が48になり、そこで推定値が $0$ になるのは、この1人の来院時期で決まっている。46か月より後の形は、データからはほとんど分からないと読むのがよい。また、来院の時期が症状と無関係という仮定（\cref{prop:12-lik}の(H2)）は、このデータだけからは確かめられない。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.85\linewidth]{第1版/figs/ch12_bcos.pdf}
+\caption{\texttt{bcos} の群ごとのNPMLE。色を付けた長方形は、値が決まらない範囲（確率が正のターンブル区間）である。最後の長方形の右では、推定値は $0$ になる。}\label{fig:12-bcos}
+\end{figure}
+
+\section{現状データと単調回帰}\label{sec:12-cs}
+
+現状データでは、最大点が反復なしで求まる。確率モデルは、$T\sim F$、$C\sim G$ が独立で、$G$ は $F$ と関係をもたない、である。観測の確率は
+\[
+\Prob(\Delta=\delta,\ C\in\dd c)=F(c)^\delta\{1-F(c)\}^{1-\delta}\,\dd G(c)\qquad(\delta=0,1)
+\]
+なので、尤度は $\prod_iF(c_i)^{\delta_i}\{1-F(c_i)\}^{1-\delta_i}$ である。$F$ は観測された検査時刻での値だけで効く。異なる検査時刻を $s_1<\dots<s_K$、$y_k=F(s_k)$ とすると、問題は
+\begin{equation}
+\text{$0\le y_1\le\dots\le y_K\le1$ のもとで}\quad\varphi(y)=\sum_{k=1}^K\{r_k\log y_k+(n_k-r_k)\log(1-y_k)\}\quad\text{を最大にする}\label{eq:12-iso}
+\end{equation}
+ことになる（$0\log0=0$）。単調という制約がなければ、各時刻の割合 $h_k=r_k/n_k$ が答えである。しかし人数が少ないと、$h_k$ は時間とともに上下して、分布関数にならない。隣どうしで順序が逆なら、まとめて平均する、というのが次の定理である。
+
+累積点 $(0,0),(N_1,R_1),\dots,(N_K,R_K)$ を平面にとる。$h_k$ は隣の点を結ぶ線分の傾きである。これらの点の下側に張ったひも、つまり点を超えない凸な折れ線で最も大きいもの（最大の凸な下方の包、greatest convex minorant）を $H$ とする。
+
+\begin{teiri}[現状データのNPMLE]\label[teiri]{thm:12-iso}\Shoumei\
+(H1) $n_k\ge1$、$0\le r_k\le n_k$（$k=1,\dots,K$）。このとき\cref{eq:12-iso}の最大点はただ一つで、$\hat y_k$ は $H$ の区間 $(N_{k-1},N_k]$ での傾きである（$N_0=0$）。
+\end{teiri}
+\begin{proof}
+\textbf{包の作り方。} $k_0=0$ とし、$k_b$ を、点 $k_{b-1}$ から右の点 $k$ への傾き $(R_k-R_{k_{b-1}})/(N_k-N_{k_{b-1}})$ を最小にする $k$ のうち最大のものとする。その最小値を $\theta_b$ とし、$K$ に着くまで続ける。$\theta_{b+1}\le\theta_b$ なら、点 $k_{b-1}$ から $k_{b+1}$ への傾きは二つの傾きの加重平均で $\theta_b$ 以下となり、$k_b$ が最小を与える最大の番号であることに反する。よって $\theta_1<\theta_2<\cdots$ で、頂点 $k_b$ を結ぶ折れ線は凸である。$\theta_b$ の最小性から、区切り（ブロック）内の点はこの折れ線より下にない。点を超えない凸関数は、頂点で折れ線以下だから、全体でも折れ線以下である。よってこの折れ線が $H$ である。$\theta_b$ はブロック内の割合なので $[0,1]$ にあり、$\hat y$ は制約をみたす。
+
+\textbf{最大であること。} $\varphi(y)>-\infty$ の任意の制約内の $y$ をとり、一つのブロック $k=a+1,\dots,e$（$\theta=\theta_b$）の和を比べる。$\theta=0$ ならブロック内の $r_k$ はすべて $0$ で、$\hat y=0$ の項は $0$、$y$ の項は $0$ 以下である。$\theta=1$ なら $r_k=n_k$ で同様である。$0<\theta<1$ なら、各項は $y_k$ の凹関数だから、接線で上から抑えて
+\[
+\text{（$y$ での和）}-\text{（$\theta$ での和）}\le\frac1{\theta(1-\theta)}\sum_{k=a+1}^{e}(y_k-\theta)(r_k-n_k\theta).
+\]
+$D_k=\sum_{l=a+1}^k(r_l-n_l\theta)=(R_k-R_a)-\theta(N_k-N_a)$ とおくと、$\theta$ の最小性から $D_k\ge0$ で、$D_a=D_e=0$ である。和の順序を組み替える（部分和分）と
+\begin{equation}
+\sum_{k=a+1}^e(y_k-\theta)(D_k-D_{k-1})=-\sum_{k=a+1}^{e-1}D_k(y_{k+1}-y_k)\le0 .\label{eq:12-abel}
+\end{equation}
+ここで $y$ の単調性を使った。ブロックについて足すと $\varphi(y)\le\varphi(\hat y)$ である。
+
+\textbf{一意性。} $n_k\ge1$ なので各項は $y_k$ の狭義の凹関数で、制約の集合は凸だから、最大点は一つである。
+\end{proof}
+
+\noindent\textbf{依存}：\cref{eq:12-iso}の形だけ。\textbf{使われる場所}：\cref{prop:12-grid,thm:12-cube}、\cref{enshu:12-A2,enshu:12-C1,enshu:12-C2}。
+
+したがって、$F(s_k)=\hat y_k$ となる分布関数はどれもNPMLEである。$\hat y$ は、重み $n_k$ で $h_k$ を非減少列にあてはめる最小2乗の答え（\emphx{単調回帰}、isotonic regression）でもある（\cref{enshu:12-C1}）。二つの目的関数が違うのに答えが一致するのは、\cref{eq:12-abel}の形が共通だからである。隣り合う違反をまとめて平均していく手順は、\cite{ayer1955}にさかのぼる。
+
+\begin{reidai}[現状データ]\label{reidai:12-cs}
+検査時刻が6通りで、人数 $n_k$ は $4,5,5,4,6,4$、イベント済みの人数 $r_k$ は $1,0,2,3,2,4$ だった。NPMLEを求めよ。
+\end{reidai}
+
+\noindent\textbf{解答。}
+割合は $h=(0.25,\,0,\,0.4,\,0.75,\,0.33,\,1)$ で、2か所で下がる。累積点は $(4,1)$、$(9,1)$、$(14,3)$、$(18,6)$、$(24,8)$、$(28,12)$ である。原点からの傾きは $\frac14,\frac19,\frac3{14},\frac13,\frac13,\frac37$ で、最小は第2点の $\frac19$。第2点 $(9,1)$ からは $\frac25,\frac59,\frac7{15},\frac{11}{19}$ で、最小は第3点の $\frac25$。第3点 $(14,3)$ からは $\frac34,\frac12,\frac9{14}$ で、最小は第5点の $\frac12$。最後は傾き $1$ である。よって
+\[
+\hat y=\bigl(\tfrac19,\ \tfrac19,\ \tfrac25,\ \tfrac12,\ \tfrac12,\ 1\bigr).
+\]
+第1・2の時刻と第4・5の時刻が、それぞれ一つにまとめられた（\cref{fig:12-gcm}）。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=0.36cm,y=0.33cm,font=\small]
+\draw[->] (0,0) -- (30,0) node[right] {$N_k$};
+\draw[->] (0,0) -- (0,13) node[above] {$R_k$};
+\foreach \x in {4,9,14,18,24,28} \draw (\x,0.2) -- (\x,-0.2) node[below] {$\x$};
+\foreach \y in {4,8,12} \draw (0.2,\y) -- (-0.2,\y) node[left] {$\y$};
+\draw[bkgray,dashed] (0,0)--(4,1)--(9,1)--(14,3)--(18,6)--(24,8)--(28,12);
+\draw[very thick,bkblue] (0,0)--(9,1)--(14,3)--(24,8)--(28,12);
+\foreach \p in {(0,0),(4,1),(9,1),(14,3),(18,6),(24,8),(28,12)} \fill \p circle (1.8pt);
+\node[bkblue] at (5.5,1.7) {$\frac19$};
+\node[bkblue] at (11,2.7) {$\frac25$};
+\node[bkblue] at (19.5,4.6) {$\frac12$};
+\node[bkblue] at (25.3,10.3) {$1$};
+\end{tikzpicture}
+\caption{\cref{reidai:12-cs}の累積点（黒丸）を結んだ折れ線（破線）と、最大の凸な下方の包（太線）。太線の傾きがNPMLEである。}\label{fig:12-gcm}
+\end{figure}
+
+\section{収束の速さ}\label{sec:12-rate}
+
+\subsection{検査時刻が有限個の場合}
+
+検査の日が決まっていて、人数だけが増えるなら、推定はふつうの割合の推定になる。
+
+\begin{meidai}[検査時刻が有限個の場合]\label[meidai]{prop:12-grid}\Shoumei\
+(H1) $(T_i,C_i)$ は独立同分布で、$T_i$ と $C_i$ は独立。$C_i$ は $s_1<\dots<s_K$ の値を確率 $\pi_k>0$ でとる。(H2) $0<F(s_1)<F(s_2)<\dots<F(s_K)<1$。このとき $\Prob(\hat y=h)\to1$ で、$\sqrt n\{\hat y_k-F(s_k)\}$（$k=1,\dots,K$）は、独立な $\Normal\bigl(0,\,F(s_k)\{1-F(s_k)\}/\pi_k\bigr)$ の組に分布収束する。
+\end{meidai}
+\begin{proof}
+(U10)より $n_k/n\to\pi_k>0$、$h_k\to F(s_k)$（概収束）。(H2)の狭義の増加より、確率1で、ある $n$ から先は $h_1<\dots<h_K$ となる。このとき制約のない最大点 $h$ が制約をみたすので、$\hat y=h$ である。次に
+\[
+\sqrt n\{h_k-F(s_k)\}=\frac{n}{n_k}\cdot\frac1{\sqrt n}\sum_{i=1}^n\ind\{C_i=s_k\}\{\Delta_i-F(s_k)\} .
+\]
+右の和の項は独立同分布で平均 $0$（(H1)の $T_i$ と $C_i$ の独立による）、分散 $\pi_kF(s_k)\{1-F(s_k)\}$、異なる $k$ の間の共分散は $0$ である。多変量の中心極限定理とスラツキーの定理より結論が出る。$\hat y$ と $h$ は確率が $1$ に近づく事象で一致するので、同じ極限をもつ。
+\end{proof}
+
+\noindent\textbf{依存}：\cref{thm:12-iso}、(U10)。\textbf{使われる場所}：\cref{sec:12-rate}、\cref{enshu:12-C2}。
+
+(H2)の狭義の増加を外し、$F(s_1)=F(s_2)$ とすると、$\hat y_1$ の極限は正規分布でなくなる（\cref{enshu:12-C2}）。
+
+\subsection{検査時刻が連続な場合}
+
+検査時刻が連続に散らばると、同じ時刻の人は1人ずつしかいない。$F(t_0)$ の情報は、$t_0$ の近くで検査した人から借りるしかない。次の計算は、速さの見当を付けるためのものである。
+
+\smallskip
+\noindent\Keishiki\ 幅 $h$ の窓に入る人は約 $2ng(t_0)h$ 人で、その割合の分散は約 $F(1-F)/(2ngh)$ である。一方、窓の中では $F$ が $f h$ 程度動くので、単調性だけに頼ると、その程度の偏りが残る。ばらつき $(nh)^{-1/2}$ と偏り $h$ が同じ大きさになるのは $h\approx n^{-1/3}$ で、誤差も $n^{-1/3}$ になる。確かめていない点：NPMLEは幅を固定した窓の平均ではなく、まとめる範囲がデータで決まる。
+\smallskip
+
+この見当が正しいことと、極限の形は、次の定理である。検査時刻でない $t_0$ での値はNPMLEから一つに決まらないので、ここでは $\hat F_n(t_0)$ を、$t_0$ 以下で最大の検査時刻での $\hat y_k$（そのような時刻がなければ $0$）とする。
+
+\begin{teiri}[現状データの極限分布（フルーネボーム・ウェルナー）]\label[teiri]{thm:12-cube}\Inyou\
+次を仮定する。(H1) $(T_i,C_i)$ は独立同分布で、$T_i$ と $C_i$ は独立。(H2) $t_0>0$ の近くで $T$ と $C$ は連続な密度 $f,g$ をもつ。(H3) $0<F(t_0)<1$、$f(t_0)>0$、$g(t_0)>0$。このときNPMLE $\hat F_n$ について
+\begin{equation}
+n^{1/3}\{\hat F_n(t_0)-F(t_0)\}\ \xrightarrow{d}\ \Bigl[\frac{4F(t_0)\{1-F(t_0)\}f(t_0)}{g(t_0)}\Bigr]^{1/3}\mathbb{Z}_{\mathrm C},\qquad\mathbb{Z}_{\mathrm C}=\mathop{\mathrm{arg\,min}}_h\{W(h)+h^2\}.\label{eq:12-cube}
+\end{equation}
+\end{teiri}
+
+この形は\cite{banerjeewellner2001}の定理2.4と仮定Aによる。そこでは原典として\cite{groeneboomwellner1992}が挙げられている。$\mathbb{Z}_{\mathrm C}$ の分布をチェルノフ分布という（\cite{chernoff1964}は別の推定問題でこの型の極限を扱った）。正規分布ではない。定数には、推定したい量 $F$ のほかに、密度 $f,g$ が入る。
+
+仮定のうち「$C$ が $t_0$ の近くで連続な正の密度をもつ」だけを外し、検査時刻を $t_0$ を含む有限個の時刻にすると、速さは $n^{-1/2}$、極限は正規になる（\cref{prop:12-grid}。検査時刻での $F$ の値が互いに異なり、$0$ と $1$ の間にある場合）。同じ $F$ でも、検査の設計で収束の速さが変わる。
+
+\cref{fig:12-rate}の実験（\texttt{sim\_ch12.py}。合否の基準は実行前に固定した）では、$n$ を $100$ から $25600$ まで変えたとき、誤差の傾きは連続な場合 $-0.340$、格子の場合 $-0.494$（標準誤差はどちらも約 $0.0025$）だった。$n=25600$ では、$n^{1/3}(\hat F-F)$ の標準偏差は、\cref{eq:12-cube}の右辺の標準偏差（$\mathbb{Z}_{\mathrm C}$ は別に模擬した）の $1.01$ 倍だった。これは一つの設定で定理と合うことを確かめただけである。
+
+\begin{warnbox}[NPMLEにワルド型の区間をそのまま使わない]
+「推定値 $\pm1.96\times$ 標準誤差」は、$\sqrt n$ の速さの正規近似が根拠である。\cref{thm:12-cube}の状況では、情報行列から作った標準誤差も、正規分布の分位点も使えない。普通のブートストラップも、この推定量の分布を正しく近似しない。$\hat F_n$ から $\Delta$ を作り直す方法が一致性をもたないことは\cite{senxu2015}が示している。組 $(C_i,\Delta_i)$ を復元抽出する方法が一致性をもたないことは、\cite{abrevayahuang2005}の結果として\cite{senxu2015}が紹介している（\cite{abrevayahuang2005}の原文は読んでいない）。代わりに、\cref{thm:12-cube}と同じ仮定のもとで、$F(t_0)=\theta_0$ の尤度比統計量が母数 $f,g$ によらない分布に収束することを使い、検定を反転して区間を作る方法がある\cite{banerjeewellner2001}。
+\end{warnbox}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.82\linewidth]{第1版/figs/ch12_rate.pdf}
+\caption{$T\sim\Ex(\text{率}\ 1)$ の $F(1)$ の推定の平方根平均2乗誤差（両対数、各4000回）。連続な検査時刻は $\Unif(0,2)$、格子は $\{0.5,1,1.5\}$ の一様分布。}\label{fig:12-rate}
+\end{figure}
+
+検査が2回以上ある場合の極限は、もっと難しい。$(U,V)$ の密度が対角線の近くで正のとき、ある1段階の推定量は $(n\log n)^{1/3}$ の速さで収束し、NPMLEも同じ振る舞いをするという予想は、\cite{senxu2015}の時点で証明されていない。区間打ち切りの理論全体は\cite{sun2006,groeneboomwellner1992}を参照する。
+
+\section{回帰：部分尤度が使えない}\label{sec:12-reg}
+
+比例ハザードモデル $S(t\mid z)=S_0(t)^{\exp(\beta\transp z)}$ でも、区間打ち切りの尤度は
+\[
+\prod_{i=1}^n\Bigl\{S_0(L_i)^{e^{\beta\transp z_i}}-S_0(R_i)^{e^{\beta\transp z_i}}\Bigr\}
+\]
+となる。\cref{ch:08}の部分尤度は、イベントの時刻の順序と、その直前のリスク集合が分かることを使って $\lambda_0$ を消した。区間打ち切りではどちらも分からないので、$\beta$ と $S_0$ を同時に推定する。$S_0$ の形を決めない扱いは\cite{finkelstein1986,sun2006}にある。\cref{ch:06}の分布を仮定すれば、普通の最尤法になる。現状データでは、次の形になる。
+
+\begin{meidai}[現状データの比例ハザードモデル]\label[meidai]{prop:12-ph}\Shoumei\
+(H1) $z$ を与えた $T$ の累積ハザードは、連続な $\Lambda_0$ を使って $\Lambda_0(t)e^{\beta\transp z}$ である。(H2) $z$ を与えて $T$ と $C$ は独立。このとき、$0<\Lambda_0(c)<\infty$ なら、$p(c,z)=\Prob(\Delta=1\mid C=c,z)$ は
+\[
+\log\{-\log(1-p(c,z))\}=\log\Lambda_0(c)+\beta\transp z .
+\]
+\end{meidai}
+\begin{proof}
+(H2)より $p(c,z)=\Prob(T\le c\mid z)$ で、連続な累積ハザードでは、(H1)よりこれは $1-\exp\{-\Lambda_0(c)e^{\beta\transp z}\}$ である。
+\end{proof}
+
+\noindent\textbf{依存}：\cref{thm:02-corresp}。\textbf{使われる場所}：この節の補対数対数リンクの説明。
+
+つまり現状データの比例ハザードモデルは、補対数対数リンクの2値回帰で、「切片」$\log\Lambda_0(c)$ が検査時刻 $c$ の非減少な関数であるものになる（\cref{prop:02-cloglog}と同じ形）。
+
+\begin{summarybox}
+\begin{itemize}
+\item 個体が独立で、検査の回数が決まっていて、検査時刻が $T$ と独立で、その分布が $F$ と無関係なら、尤度は区間の確率の積である。中点を代入した解析は、検査の間隔の違いを分布の違いに見せる。
+\item NPMLEの質量はターンブル区間だけに乗り、区間の確率はただ一つに決まる。区間内の配り方は決まらない（切断がなく、区間が $(L,R]$ の形の場合）。
+\item 自己無撞着な点はEMの不動点である。最大点は自己無撞着だが、逆は成り立たない。$\rho_j\le1$ がすべての $j$ で成り立つことを確かめる。
+\item 現状データのNPMLEは、累積点の最大の凸な下方の包の傾き（単調回帰）である。
+\item 現状データで、$T$ と $C$ が独立で、$t_0$ の近くで両方の密度が連続で正、$0<F(t_0)<1$ なら、誤差は $n^{-1/3}$ の大きさで、極限はチェルノフ分布の定数倍である。$T$ と独立な検査時刻が有限個で、そこでの $F$ の値が互いに異なり $0$ と $1$ の間なら、$n^{-1/2}$ の速さの正規近似になる。
+\end{itemize}
+\end{summarybox}
+
+\section{演習}\label{sec:12-enshu}
+
+数値は、四則演算・平方根と付表（指数・対数）で求める。区間はすべて左を含めず右を含める。使う道具は A だけに書いた。
+
+\begin{enshu}[\Nan{A} 使う道具：\cref{def:12-turnbull,thm:12-support}。目安10分]\label{enshu:12-A1}
+5人の区間が $(0,2]$、$(1,4]$、$(3,5]$、$(3,\infty]$、$(4,\infty]$ である。ターンブル区間と行列 $(\alpha_{ij})$ を求め、尤度を $p$ で書け。
+\end{enshu}
+
+\begin{enshu}[\Nan{A} 使う道具：\cref{thm:12-iso}。目安10分]\label{enshu:12-A2}
+現状データで、検査時刻 $1,2,3,4,5$ の人数が $5,5,10,5,5$、イベント済みの人数が $2,1,6,2,5$ だった。分布関数のNPMLEを、この5時点で求めよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{B} 目安25分]\label{enshu:12-B1}
+\cref{enshu:12-A1}のデータで次に答えよ。(1) 一様な $p$ からEMの更新を1回行え。(2) 中央の区間の確率を $0$ にした自己無撞着な点を求め、それがNPMLEでないことを示せ。(3) NPMLEを求め、最大点の条件を確かめよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{B} 目安20分]\label{enshu:12-B2}
+$T\sim\Ex(\text{率}\ \lambda)$ で、$n=50$ 人全員を $c=2$ 年に1回だけ検査すると、$r=20$ 人が陽性だった。$\lambda$ の最尤推定値と、フィッシャー情報量による標準誤差を求めよ。$r=0$ と $r=n$ のとき最尤推定量はどうなるか。
+\end{enshu}
+
+\begin{enshu}[\Nan{B} 目安20分]\label{enshu:12-B3}
+\cref{reidai:12-em}のNPMLEで、(1) $\hatS(1.5)$ がとりうる値の範囲と、(2) 境界時刻 $\tau=3$ 年の境界内平均生存時間 $\E[T\wedge3]$ がとりうる値の範囲を求めよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{B} 目安25分]\label{enshu:12-B4}
+$T\sim\Ex(\text{率}\ 1)$ とする。検査は1回で、$T$ と独立な硬貨投げで、$C=2T$ か $C=T/2$ を確率 $\frac12$ ずつで選ぶ。(1) $\Prob(\Delta=1\mid C=c)$ を求めよ。(2) $c=1,2$ と $c\to0$ で $F(c)$ と比べよ。(3) \cref{eq:12-iso}のもとになる仮定のどれが破れているか。
+\end{enshu}
+
+\begin{enshu}[\Nan{C} 目安50分]\label{enshu:12-C1}
+\cref{thm:12-iso}の $\hat y$ について、(1) $\sum_kn_k\hat y_k=\sum_kr_k$ を示せ。(2) 非減少な任意の列 $y$ に対し
+\[
+\sum_kn_k(h_k-y_k)^2\ge\sum_kn_k(h_k-\hat y_k)^2+\sum_kn_k(\hat y_k-y_k)^2
+\]
+を示し、$\hat y$ が重み付き最小2乗のただ一つの答えであることを導け。
+\end{enshu}
+
+\begin{enshu}[\Nan{C} 目安60分]\label{enshu:12-C2}
+\cref{prop:12-grid}の(H1)で $K=2$ とし、$F(s_1)=F(s_2)=p\in(0,1)$ とする。(1) $\hat y_1$ を $h_1,h_2,n_1,n_2$ で表せ（$n_1,n_2\ge1$ とする）。(2) $\sqrt n(\hat y_1-p)$ の極限分布を求め、平均が負で、正規分布でないことを示せ。
+\end{enshu}
+
+\begin{enshu}[\Nan{D} 目安数時間以上]\label{enshu:12-D1}
+現状データで $F(t_0)$ の $95\%$ 信頼区間を作る方法（尤度比の反転、定数 $f,g$ を推定してチェルノフ分布の分位点を使う方法、普通のブートストラップ）の被覆確率を、計算機で比べよ。
+\end{enshu}

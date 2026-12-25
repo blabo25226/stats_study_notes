@@ -1,0 +1,474 @@
+\chapter[RMSTと非比例ハザード下の要約指標]{RMSTと非比例ハザード下の\\要約指標}\label{ch:11}
+
+\cref{ch:09}の計算例では、群1のハザードが、1年までは群0の半分で、その後は2倍だった。コックスモデルを当てはめると、真のハザードは同じでも、全員を1年で打ち切ればハザード比は $0.50$、2年なら $0.89$、4年なら $0.95$ に近づく（\cref{eq:09-limit,eq:09-ex}）。比例ハザードが成り立たないと、「ハザード比」という一つの数は、薬の効き方だけでなく追跡の長さや脱落の速さで決まってしまう。
+
+では、何を報告すればよいだろうか。候補は、生存曲線そのものから読める量である。「2年生きている割合はどれだけ違うか」「最初の3年のうち、平均して何か月長く生きるか」は、ハザードの形を仮定しなくても意味が定まる。この章では、後者の境界内平均生存時間（restricted mean survival time, RMST）を中心に、何を推定しているのか、どれだけ正確に推定できるのか、いつ役に立たないのかを調べる。定義と計算は『医療統計学参考書』第9章と概念ノート「境界内平均生存時間」にあるので、繰り返さない。
+
+\begin{goalbox}
+\begin{itemize}
+\item RMSTの差が、ハザードの差にどんな重みを付けて足したものかを示し、比例ハザードでないときの読み方を説明できる。
+\item RMSTの推定量の分散が、グリーンウッドの式の増分に面積の2乗を掛けた和になることを導き、2群の差と比の区間を作れる。
+\item 追跡の範囲を超える $\tau$ では推定できないこと、結果を見て $\tau$ を選ぶと、大きな標本で第一種の過誤が増えることを証明できる。
+\item 打ち切り確率の逆数重み付け（IPCW）の不偏性を証明し、打ち切りが共変量によると何が起こるかを計算できる。
+\item 擬似値を作り、それが何の代わりになるかと、根拠の範囲を言える。
+\item 生存確率、RMST、中央値の差が、同じ状況で違う答えを出すことを例で説明できる。
+\end{itemize}
+\end{goalbox}
+
+\paragraph{前提}
+SV1 \cref{ch:02,ch:03,ch:04,ch:05}、\cref{ch:09}の\cref{sec:09-robust}の手前までの非比例ハザードの例。SV2 の第4章・第5章の定理を引用する（証明は読んでいなくてよい）。\cref{ch:06}〜\cref{ch:08}、\cref{ch:10}は使わない。
+
+\paragraph{記号}
+$T,C,\tilde T,\delta,\lambda,\Lambda,S,y,t_j,n_j,d_j,\hatS$ は\cref{ch:04}までと同じである。群の添字は $g\in\{0,1\}$ で、$Y_g(s)$、$y_g(s)=\Prob(\tilde T\ge s\mid\text{群}\,g)$、$\pi_g$ は\cref{ch:05}と同じである。
+
+\begin{center}\small
+\begin{tabular}{@{}L{0.30\linewidth}L{0.63\linewidth}@{}}
+\toprule
+記号 & 意味\\
+\midrule
+$\tau$ & 境界時刻（正の定数）\\
+$\mu(\tau)=\E[T\wedge\tau]$、$\Delta_\mu(\tau)=\mu_1(\tau)-\mu_0(\tau)$ & RMSTと、その群の差。$\Delta$ だけのときの跳び（$\Delta\Lambda$ など）とは別\\
+$\Psi(s)=\int_s^\tau S(u)\,\dd u$ & $s$ から $\tau$ までの生存曲線の下の面積（$\Psi_g,\hat\Psi_g$ も同じ）\\
+$v(t)$、$V_\mu$、$\hat v$ & $\sqrt n$ 倍した $\hatS/S$ の分散関数の極限、$\sqrt n\,\hat\mu$ の漸近分散、$\hat\mu$ の分散の推定値\\
+$G(t)=\Prob(C>t)$、$G(t-)=\Prob(C\ge t)$、$\hat G$ & 打ち切り時刻の生存関数と、\cref{eq:04-G}の推定量\\
+$X=T\wedge\tau$、$\xi$ & 打ち切りがなければ見たい量と、$X$ が分かる人の指示変数（\cref{thm:11-ipcw}）\\
+$Z$、$\beta$、$\varphi$ & 共変量（定数項を含むベクトル）、回帰係数、連結関数（平均 $m$ に対し $\varphi(m)=\beta\transp Z$）\\
+$Z(\tau)$ & $\tau$ でのRMSTの差を標準化した検定統計量（共変量の $Z$ と区別して、必ず時刻を付ける）\\
+$\theta_i^*$ & 個体 $i$ の擬似値\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\paragraph{証明なしに使う定理}
+\cref{ch:02,ch:04}の一覧のうち、フビニとトネリの定理、大数の法則、多変量の中心極限定理、スラツキーの定理、デルタ法を使う。SV2 の定理は、番号を付けて使う所で仮定を確かめる（SV2 命題1.2と5.9、定理4.11、5.7、5.13、5.15、系3.21）。
+
+\section{ハザード比の代わりに何を報告するか}\label{sec:11-why}
+
+まず、何を推定するのか（推定する対象、estimand）を決め、そのあとで推定の方法を選ぶ。比例ハザードでないときに、ハザード比の代わりや補いとして面積などの要約を勧める論文に\cite{roystonparmar2013,uno2014}がある。
+
+\begin{teigi}[生存関数から決まる要約指標]\label[teigi]{def:11-summary}
+$T\ge0$ の生存関数を $S$ とする。
+\begin{enumerate}[label=(\arabic*),leftmargin=2.6em]
+\item \emphx{マイルストーン生存率}：決めておいた時点 $t_0$ の生存確率 $S(t_0)$。
+\item \emphx{境界内平均生存時間}（RMST）：$\mu(\tau)=\E[T\wedge\tau]=\int_0^\tau S(u)\,\dd u$。
+\item \emphx{中央値}：$\inf\{t:S(t)\le\frac12\}$（$S$ が $\frac12$ まで下がらなければ $\infty$）。
+\end{enumerate}
+2群の比較には、差か比を使う。
+\end{teigi}
+
+二つめの等号は『医療統計学参考書』第9章で示した。三つとも $S$ だけで決まり、比例ハザードを仮定しない。紛らわしいが当てはまらないのは、コックスモデルの $\beta^*$（\cref{thm:09-limit}）である。これは二つの群の生存関数だけでは決まらず、打ち切りの分布にもよる。
+
+平均そのもの $\E[T]=\int_0^\infty S$ も $S$ で決まるが、追跡の長さを超える裾はデータに現れない（\cref{thm:11-ident}）。$\E[T]<\infty$ なら、\cref{def:02-mrl}の平均余命関数 $m$ を使って
+\begin{equation}
+\E[T]=\mu(\tau)+S(\tau)\,m(\tau),\qquad\text{すなわち}\quad\mu(\tau)=m(0)-S(\tau)\,m(\tau)\label{eq:11-mrl}
+\end{equation}
+と分けられる（$S(\tau)>0$。$\int_\tau^\infty S=S(\tau)m(\tau)$ だから）。RMSTは、平均から「$\tau$ まで生きた人のその後の余命」の分を除いたものである。\cref{enshu:06-C3}の $S(\tau)/\lambda_*$ は、この第2項で後のハザードを定数とした場合である。
+
+\section{RMSTの差は何を足しているか}\label{sec:11-meaning}
+
+RMSTの差は二つの曲線の間の面積である。これをハザードの差で書き直すと、ハザードのどの時期の違いが、どれだけ効くのかが分かる。
+
+\begin{meidai}[ハザードの差の重み付き積分]\label[meidai]{prop:11-weight}\Shoumei\
+(H1) 群 $g$ の $T$ はハザード $\lambda_g$ をもち、$\int_0^\tau\lambda_g<\infty$（$g=0,1$）。このとき $S_g(\tau)>0$ で
+\begin{equation}
+\Delta_\mu(\tau)=-\int_0^\tau w(s)\{\lambda_1(s)-\lambda_0(s)\}\,\dd s,\qquad w(s)=\frac{S_1(s)}{S_0(s)}\int_s^\tau S_0(u)\,\dd u .\label{eq:11-weight}
+\end{equation}
+\end{meidai}
+\begin{proof}
+(H1)より $S_g=e^{-\Lambda_g}$ は絶対連続で、$S_g(\tau)>0$ である。$R=S_1/S_0=e^{-(\Lambda_1-\Lambda_0)}$ も絶対連続で、ほとんど至る所 $R'=-R(\lambda_1-\lambda_0)$ だから
+\[
+R(u)-1=-\int_0^uR(s)\{\lambda_1(s)-\lambda_0(s)\}\,\dd s .
+\]
+$S_1(u)-S_0(u)=S_0(u)\{R(u)-1\}$ なので、これを $u$ について $0$ から $\tau$ まで積分する。被積分関数の絶対値は $\{\lambda_1(s)+\lambda_0(s)\}/S_0(\tau)$ 以下で、$0\le s\le u\le\tau$ の上で積分できるから、フビニの定理で順序を入れ替えられ、$\int_s^\tau S_0$ が残る。
+\end{proof}
+
+\noindent\textbf{依存}：\cref{def:11-summary}、\cref{thm:02-corresp}。\textbf{使われる場所}：\cref{cor:11-ph,sec:11-compare}。
+
+重み $w(s)=S_1(s)\cdot\int_s^\tau S_0(u)/S_0(s)\,\dd u$ は、「群1で $s$ まで生きる確率」に「$s$ で生きている群0の人の、$\tau$ までの平均残り時間」を掛けたものである。$\tau$ に近い時期の違いは $w\approx0$ なので、ほとんど効かない。両群のハザードが定数なら、$w$ は $s$ について減少し、早い時期ほど重い。実際、$R=S_1/S_0$ とすると $w'(s)=-R(s)\bigl\{S_0(\tau)+\lambda_1\int_s^\tau S_0\bigr\}<0$ である。一般には、早いほど重いとは限らない。$w(s)$ は、$s$ での二つの生存確率の比と、そこから $\tau$ までの面積で決まるからである。たとえば $\lambda_0$ が $[0,1]$ で $10$、その後 $0$、$\lambda_1=0$、$\tau=10$ とすると、$w(0)\approx0.10$、$w(1)=9$ になる。
+
+\begin{kei}[一方のハザードがいつも低い場合]\label[kei]{cor:11-ph}\Shoumei\
+(H1) \cref{prop:11-weight}の(H1)。(H2) ほとんどすべての $s\in(0,\tau)$ で $\lambda_1(s)\le\lambda_0(s)$。このとき $\Delta_\mu(\tau)\ge0$ で、等号は、ほとんど至る所 $\lambda_1=\lambda_0$ のときに限る。
+\end{kei}
+\begin{proof}
+$0<s<\tau$ で $w(s)>0$ なので、\cref{eq:11-weight}の被積分関数 $w(\lambda_1-\lambda_0)$ は $0$ 以下で、積分が $0$ になるのは、ほとんど至る所 $\lambda_1=\lambda_0$ のときだけである。
+\end{proof}
+
+\noindent\textbf{依存}：\cref{prop:11-weight}。\textbf{使われる場所}：\cref{enshu:11-B1}。
+
+とくに、比例ハザードでハザード比が $1$ より小さく、$\int_0^\tau\lambda_0>0$ なら、どの $\tau$ でも $\Delta_\mu(\tau)>0$ である。ただし、比 $\mu_1/\mu_0$ はハザード比の逆数ではない（\cref{enshu:11-B1}）。
+
+\paragraph{具体例}
+$\lambda_0=0.2$、$\lambda_1=0.1$（年${}^{-1}$）、$\tau=5$ なら、付表の $e^{1.00}=2.7183$ と $e^{0.50}=1.6487$ より、$\mu_0=5(1-0.3679)=3.16$ 年、$\mu_1=10(1-0.6065)=3.93$ 年、$\Delta_\mu=0.77$ 年である。
+
+\begin{hanrei}[(H2) を外す：ハザードの交差]\label[hanrei]{cex:11-cross}
+(H2)を外すと、$\Delta_\mu(\tau)$ は負にもなる。群0を $\lambda_0=1$、群1を $t\le1$ で $\lambda_1=0.5$、その後 $4$ とする（時間の単位は年）。(H1)はみたし、(H2)は $\tau>1$ で外れる。$\tau=4$ では、付表より $e^{-0.50}=1/1.6487=0.6065$、$e^{-4.00}=1/54.598=0.0183$ で、$e^{-12}$ は無視できるから
+\[
+\Delta_\mu(4)\approx 2(1-0.6065)+\frac{0.6065}{4}-(1-0.0183)=0.939-0.982=-0.043\ \text{年}<0
+\]
+となり、\cref{cor:11-ph}の結論は成り立たない。
+
+ただし、(H2)が外れれば必ず結論が破れる、というわけではない。\cref{ch:09}の例（群0は同じ、群1は $t\le1$ で $0.5$、その後 $2$）も(H2)が $\tau>1$ で外れるが、RMSTの差は正のままである（\cref{enshu:11-C2}）。以下、この例を詳しく見る。$S_1(t)$ は $t<1.5$ で $S_0(t)=e^{-t}$ より大きく、$t>1.5$ で小さい。\cref{fig:11-area}のように、$\Delta_\mu(\tau)$ は正の面積から負の面積を引いたもので、$\tau=1.5$ まで増え、その後は減る。
+\begin{center}\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+$\tau$（年） & $1$ & $2$ & $4$\\
+\midrule
+$S_1(\tau)-S_0(\tau)$ & $+0.239$ & $-0.053$ & $-0.017$\\
+$\Delta_\mu(\tau)$（年） & $0.155$ & $0.184$ & $0.108$\\
+コックスのハザード比 $e^{\beta^*}$（群は半々、全員を $\tau$ で打ち切る） & $0.50$ & $0.89$ & $0.95$\\
+\bottomrule
+\end{tabular}
+\end{center}
+同じ二つの曲線でも、生存確率の差は $\tau$ によって符号が変わる。RMSTの差はこの例では正のままだが、大きさは $\tau$ で変わる。$e^{\beta^*}$ はさらに打ち切りの分布と群の割合にもよる。要約指標を使っても、「どの時点まで」を決める必要は残る。
+\end{hanrei}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.72\linewidth,height=52mm,xlabel={年},ylabel={生存確率},xmin=0,xmax=4,ymin=0,ymax=1,
+  font=\footnotesize,axis lines=left,legend style={at={(0.98,0.95)},anchor=north east,draw=none}]
+\addplot[name path=s0,bkred,thick,densely dashed,domain=0:4,samples=121]{exp(-x)};
+\addlegendentry{群0}
+\addplot[name path=s1,bkblue,thick,domain=0:4,samples=121]{(x<=1)*exp(-0.5*x)+(x>1)*exp(1.5-2*x)};
+\addlegendentry{群1}
+\addplot[bkblue!20] fill between[of=s1 and s0,soft clip={domain=0:1.5}];
+\addplot[bkred!35] fill between[of=s1 and s0,soft clip={domain=1.5:4}];
+\node[font=\footnotesize] at (axis cs:0.95,0.48){$+$};
+\node[font=\footnotesize] at (axis cs:2.35,0.20){$-$};
+\draw[densely dotted] (axis cs:1.5,0)--(axis cs:1.5,0.8) node[above,font=\scriptsize]{$t=1.5$};
+\end{axis}
+\end{tikzpicture}
+\caption{\cref{cex:11-cross}の第9章の例（群1の後のハザードが $2$）の生存曲線。$\Delta_\mu(\tau)$ は、$0$ から $\tau$ までの $+$ の面積から $-$ の面積を引いたもの。}\label{fig:11-area}
+\end{figure}
+
+\section{推定と分散}\label{sec:11-est}
+
+推定量は、カプラン・マイヤー曲線の下の面積 $\hat\mu(\tau)=\int_0^\tau\hatS(u)\,\dd u$ である。階段関数なので長方形の和で計算できる。
+
+\subsection{分散はグリーンウッドの式の増分で書ける}
+
+分散は、曲線の誤差を積分したものの分散である。相対誤差 $\sqrt n(\hatS-S)/S$ の時点 $s,t$ の共分散は、漸近的に $v(s\wedge t)$ という「早いほうの時刻」だけの関数になる（\cref{ch:04}の独立な増分。SV2 定理5.7）。すると面積の分散は二重積分 $\iint S(s)S(t)v(s\wedge t)$ である。これは一重の積分に直せる。
+
+\begin{hodai}[二重積分の書き換え]\label[hodai]{lem:11-double}\Shoumei\
+(H1) $v$ は $[0,\tau]$ で非減少、右連続で、$v(0)=0$。(H2) $S$ は $[0,\tau]$ で非負の有界可測関数で、$\Psi(s)=\int_s^\tau S$。このとき
+\[
+\int_0^\tau\!\!\int_0^\tau S(s)S(t)\,v(s\wedge t)\,\dd s\,\dd t=\int_{(0,\tau]}\Psi(u)^2\,\dd v(u).
+\]
+\end{hodai}
+\begin{proof}
+$v(s\wedge t)=\int_{(0,\tau]}\ind\{u\le s\}\ind\{u\le t\}\,\dd v(u)$ である。非負なので、トネリの定理で積分の順序を入れ替えると、内側は $\bigl\{\int_u^\tau S\bigr\}^2$ になる。
+\end{proof}
+
+\noindent\textbf{依存}：トネリの定理。\textbf{使われる場所}：\cref{prop:11-disc}の後の段落。
+
+$v$ の推定値は、\cref{ch:04}のグリーンウッドの和 $n\hat\sigma^2(t)=n\sum_{t_j\le t}d_j/\{n_j(n_j-d_j)\}$ である。これは時点 $t_j$ でだけ跳ぶ。\cref{lem:11-double}の右辺の $\dd v$ をこの跳びで置き換え、$n$ で割ると
+\begin{equation}
+\hat v=\sum_{t_j\le\tau}\hat\Psi(t_j)^2\,\frac{d_j}{n_j(n_j-d_j)},\qquad\hat\Psi(s)=\int_s^\tau\hatS(u)\,\dd u .\label{eq:11-var}
+\end{equation}
+グリーンウッドの式の時点ごとの増分に、「その時点より後に残っている面積」の2乗を掛けて足した形である。$n_j=d_j$ の項（全員がイベントを起こした時点）では $\hat\Psi(t_j)=0$ なので、除いてよい。時点が有限個の場合は、この式の一致性まで、\cref{ch:04}の結果だけで証明できる。
+
+\begin{meidai}[時点が有限個の場合]\label[meidai]{prop:11-disc}\Shoumei\
+$(0,\tau]$ の中でイベントが起こりうる時点は $u_1<\dots<u_m$ だけで、$\lambda_j=\Delta\Lambda(u_j)$ とする。\cref{thm:04-gw}の仮定を $t=\tau$ で置く。すなわち、(H1) $(\tilde T_i,\delta_i)$ は独立で同じ分布に従う。(H2) 独立打ち切り。(H3) すべての $j$ で $y(u_j)>0$、$\lambda_j<1$、少なくとも一つの $j$ で $\lambda_j>0$。このとき
+\[
+\sqrt n\{\hat\mu(\tau)-\mu(\tau)\}\to\Normal(0,V_\mu)\ \text{（分布収束）},\quad V_\mu=\sum_{j=1}^m\Psi(u_j)^2\frac{\lambda_j}{(1-\lambda_j)\,y(u_j)},\qquad n\hat v\to V_\mu\ \text{（概収束）}.
+\]
+\end{meidai}
+\begin{proof}
+$0\le u\le\tau$ で $S(u)=\prod_{u_j\le u}(1-\lambda_j)$ だから、$\mu(\tau)=\int_0^\tau S$ は $(\lambda_1,\dots,\lambda_m)$ の多項式である。$\lambda_j$ を含むのは $u\ge u_j$ の $S(u)$ で、その微分は $-S(u)/(1-\lambda_j)$ だから
+\[
+\frac{\partial\mu(\tau)}{\partial\lambda_j}=-\frac{\Psi(u_j)}{1-\lambda_j}.
+\]
+\cref{thm:04-gw}(1)より $\sqrt n(\hat\lambda_j-\lambda_j)$ は、独立な成分をもち分散が $\lambda_j(1-\lambda_j)/y(u_j)$ の正規分布に分布収束する。多変量のデルタ法より、極限の分散は
+\[
+\sum_j\frac{\Psi(u_j)^2}{(1-\lambda_j)^2}\cdot\frac{\lambda_j(1-\lambda_j)}{y(u_j)}=V_\mu .
+\]
+$u_j$ の外ではイベントが起こらないので、$\hatS(u)=\prod_{u_j\le u}(1-\hat\lambda_j)$ は $\tau$ まで定まる。この命題では起こりうる時点が仮定で分かっているので、最後の観測が打ち切りで $\tau$ より前にあっても、その先は曲線を平らに延ばす。一致性は、\cref{eq:11-var}の各項で $n\,d_j/\{n_j(n_j-d_j)\}=\hat\lambda_j\cdot n/(n_j-d_j)$ と書くと、大数の法則より $\hat\lambda_j\to\lambda_j$、$n_j/n\to y(u_j)$、$\hat\Psi(u_j)\to\Psi(u_j)$（概収束）で出る。
+\end{proof}
+
+\noindent\textbf{依存}：\cref{thm:04-gw}。\textbf{使われる場所}：\cref{enshu:11-C1}。
+
+連続な分布では時点が有限個でないので、この方法は使えない。結果は SV2 で証明してある。
+\begin{quote}
+SV2 定理5.15（引用）：同じ連続なハザードをもつ独立な個体の記録で打ち切りが独立（SV2 の設定A）、$\sup_{t\le\tau}|Y(t)/n-y(t)|\to0$（確率収束）、$\inf_{(0,\tau]}y>0$、$\tau$ は事前に決めるなら、$\sqrt n\{\hat\mu(\tau)-\mu(\tau)\}$ は $\Normal(0,V_\mu)$ に分布収束し（$V_\mu=\int_0^\tau\Psi^2\,\dd\Lambda/y$）、$n\hat v\to V_\mu$（確率収束）。
+\end{quote}
+$\dd v=\dd\Lambda/y$ と置けば、この $V_\mu$ は\cref{lem:11-double}の右辺である。\textbf{【証明の方針】} 考え方は関数デルタ法である。SV2 定理4.11より $\sqrt n(\widehat\Lambda-\Lambda)$ はガウス過程 $U=W(v(\cdot))$ に弱収束する（$W$ はブラウン運動、$v(t)=\int_0^t\dd\Lambda/y$）。写像 $\Lambda\mapsto S$ の微分は $\alpha\mapsto-S\alpha$（$\Lambda$ が連続な場合。SV2 命題5.9）、$S\mapsto\int_0^\tau S$ は線形なので、合成の微分は
+\begin{equation}
+\alpha\ \mapsto\ -\int_0^\tau S(t)\,\alpha(t)\,\dd t\ \ \Bigl(=-\int_{(0,\tau]}\Psi(s)\,\dd\alpha(s)\quad(\alpha\ \text{が有界変動なら})\Bigr).\label{eq:11-fdm}
+\end{equation}
+$\alpha$ に $U$ を入れると、$-\int_0^\tau S(t)U(t)\,\dd t$ の分散は $\iint S(s)S(t)v(s\wedge t)=\int\Psi^2\,\dd v$ になる。省いたのは、$S\mapsto\int S\,\dd u$ と積積分の合成が弱収束と両立する意味で微分できることの確認である（SV2 は別の道で、マルチンゲールの表示から直接証明している）。
+
+\subsection{2群の差と比}
+
+\begin{teiri}[RMSTの差と比]\label[teiri]{thm:11-two}\Shoumei\
+次を仮定する。(H1) 群 $g$ の $(T_i,C_i)$（$i=1,\dots,n_g$）は独立で同じ分布に従い、$T_i>0$ と $C_i>0$ は独立。二つの群は独立で、$n=n_0+n_1$、$n_g/n\to\pi_g\in(0,1)$。(H2) 群 $g$ の $T$ はハザード $\lambda_g$ をもつ密度に従い、$\int_0^\tau\lambda_g<\infty$。(H3) $y_g(\tau)>0$（$g=0,1$）。(H4) $\tau$ はデータを見る前に決める。$V_g=\int_0^\tau\Psi_g^2\,\dd\Lambda_g/y_g$ とする。
+\begin{enumerate}[label=(\arabic*),leftmargin=2.6em]
+\item $\sqrt n\{\hat\Delta_\mu(\tau)-\Delta_\mu(\tau)\}\to\Normal\bigl(0,\ V_1/\pi_1+V_0/\pi_0\bigr)$（分布収束）。
+\item $V_1+V_0>0$ なら、$\{\hat\Delta_\mu(\tau)-\Delta_\mu(\tau)\}/\sqrt{\hat v_1+\hat v_0}\to\Normal(0,1)$（分布収束）。
+\item $\sqrt n\bigl\{\log\dfrac{\hat\mu_1}{\hat\mu_0}-\log\dfrac{\mu_1}{\mu_0}\bigr\}\to\Normal\bigl(0,\ \dfrac{V_1}{\pi_1\mu_1^2}+\dfrac{V_0}{\pi_0\mu_0^2}\bigr)$（分布収束。$\mu_g=\mu_g(\tau)$）。
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+群ごとに SV2 定理5.15 の仮定を確かめる。(H1)、(H2)より、SV2 命題1.2の仮定（独立な個体、密度をもつ $T_i$、独立な $C_i$）が成り立つ。同命題の「$y(\tilde T_i)>0$」は零集合の上で値を取り替えればよい。したがって SV2 の設定A（連続な累積ハザード）である。$Y_g/n_g$ は経験分布から作るので、\cref{ch:04}の(U11)より $y_g$ に一様に収束し、(H3)と $y_g$ の単調性から $\inf_{(0,\tau]}y_g=y_g(\tau)>0$。(H4)も満たす。よって $\sqrt{n_g}(\hat\mu_g-\mu_g)\to\Normal(0,V_g)$ で $n_g\hat v_g\to V_g$。
+
+(1) $\sqrt n(\hat\mu_g-\mu_g)=\sqrt{n/n_g}\cdot\sqrt{n_g}(\hat\mu_g-\mu_g)$ はスラツキーの定理より $\Normal(0,V_g/\pi_g)$ に分布収束し、二つの群は独立なので、差の分散は和になる。(2) $n(\hat v_1+\hat v_0)\to V_1/\pi_1+V_0/\pi_0>0$（確率収束）で、スラツキーの定理。(3) $T>0$ より $S_g(0+)=1$ なので $\mu_g>0$。$\log$ にデルタ法を使うと $\sqrt n(\log\hat\mu_g-\log\mu_g)\to\Normal(0,V_g/(\pi_g\mu_g^2))$ で、独立性を使う。
+\end{proof}
+
+\noindent\textbf{依存}：SV2 命題1.2と定理5.15、\cref{ch:04}の(U11)。\textbf{使われる場所}：\cref{reidai:11-12,prop:11-select,enshu:11-B3}。
+
+\paragraph{仮定の役目}
+(H1)の独立打ち切りを外すと、$\hat\mu_g$ は別の曲線の面積に近づく（\cref{cex:03-dep}の偏り）。(H3)を外すと、$\tau$ の手前でリスク集合がいなくなる（\cref{thm:11-ident}）。仮説 $H_0:\mu_1(\tau)=\mu_0(\tau)$ の検定は(2)で作れる。この $H_0$ は、ログランク検定の $S_1=S_0$ より弱い。二つの曲線が違っても面積が等しければ、成り立つ。
+
+\begin{reidai}[12人のRMSTの差]\label[reidai]{reidai:11-12}
+\cref{eq:05-data}の12人（群1：$6,13^+,16,21^+,24,27^+$、群0：$3,5,8^+,10,12,18$。月）で、$\tau=18$ のRMSTの差と比の95\%信頼区間を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:11-12}
+群1の $\hatS$ は $6$ で $\frac56$、$16$ で $\frac58$、群0は $3,5,10,12,18$ でそれぞれ $\frac56,\frac23,\frac49,\frac29,0$ である。
+\[
+\hat\mu_1=6+10\cdot\tfrac56+2\cdot\tfrac58=\tfrac{187}{12}=15.58,\qquad\hat\mu_0=3+2\cdot\tfrac56+5\cdot\tfrac23+2\cdot\tfrac49+6\cdot\tfrac29=\tfrac{92}9=10.22 .
+\]
+$\hat\Delta_\mu=5.36$ か月。\cref{eq:11-var}の $\hat\Psi$ は、群1の $t=6,16$ で $\frac{115}{12},\frac54$、群0の $t=3,5,10,12,18$ で $7.222,5.556,2.222,1.333,0$ なので
+\[
+\hat v_1=\frac{9.583^2}{6\cdot5}+\frac{1.25^2}{4\cdot3}=3.19,\qquad\hat v_0=\frac{7.222^2}{30}+\frac{5.556^2}{20}+\frac{2.222^2}{6}+\frac{1.333^2}{2}=4.99 .
+\]
+標準誤差は $\sqrt{8.19}=2.86$。$z=1.960$（付表より）で、差の区間は $5.36\pm5.61=(-0.25,\ 10.97)$ か月である。比は $\hat\mu_1/\hat\mu_0=1.524$。$\log1.524=0.421$ と読み（付表の常用対数 $\times2.3026$）、$\mathrm{SE}^2=\hat v_1/\hat\mu_1^2+\hat v_0/\hat\mu_0^2=0.0131+0.0478=0.0609$、$\mathrm{SE}=0.247$。$0.421\pm0.484=(-0.063,\,0.905)$ で、付表の指数の値より比の区間は $(0.94,\ 2.47)$ である。どちらの区間も帰無の値（$0$ と $1$）を含む。12人では正規近似は粗いので、手順の例とみてほしい。
+\end{kaitou}
+
+同じデータで、12か月のマイルストーン生存率は $\frac56$ と $\frac29$、差は $0.611$ で、グリーンウッドの式の標準誤差は $0.245$ で、差を標準誤差で割ると $2.49$ になる。中央値は群1が24か月、群0が10か月である。\cref{ch:05}のログランク検定は5\%で有意（\cref{reidai:05-lr}）だったが、$\tau=18$ のRMSTの差は有意でない。どれが正しいということではなく、問うている量が違う。しかも $12$ か月という時点は、ここではデータを見てから選んでいる。
+
+\section{\texorpdfstring{$\tau$}{τ} の選び方}\label{sec:11-tau}
+
+\subsection{追跡の範囲を超えると決まらない}
+
+\begin{teiri}[追跡の終わりより先は分からない]\label[teiri]{thm:11-ident}\Shoumei\
+(H1) $T$ と $C$ は独立。(H2) ある定数 $c$ があって $C\le c$（確率1）。(H3) $\Prob(T>c)>0$。このとき、$\tau>c$ なら、観測 $(T\wedge C,\ind\{T\le C\})$ の分布が同じで $\mu(\tau)$ の違う $T$ の分布がある。
+\end{teiri}
+\begin{proof}
+$c<a\le\tau$ について $T_a=T\,\ind\{T\le c\}+a\,\ind\{T>c\}$ と置く。$T_a$ は $T$ の関数なので $C$ と独立である。$T\le c$ なら $T_a=T$ で観測は同じ。$T>c$ なら $T_a=a>c\ge C$ で、どちらも観測は $(C,0)$ である。一方、$\E[T_a\wedge\tau]=\E[T\,\ind\{T\le c\}]+a\,\Prob(T>c)$ は $a$ とともに変わる。
+\end{proof}
+
+\noindent\textbf{依存}：なし。\textbf{使われる場所}：\cref{sec:11-why}、\cref{sec:11-tau}の約束。
+
+(H3)が成り立たず $\Prob(T>c)=0$ であっても、それだけでは足りない。たとえば $C\equiv1$、$c=3$ で $T$ が $(0,2)$ の一様分布なら、$(1,2)$ での分布は観測に現れず、$\mu(\tau)$（$\tau>c$）は決まらない。$\Prob(T>c)=0$ に加えて、すべての $t<c$ で $\Prob(C\ge t)>0$ なら、$[0,c)$ の $S$ がデータの分布から決まるので、$\tau>c$ でも $\mu(\tau)=\E[T]=\int_0^cS$ が決まる。(H2)を外して $\Prob(C\ge\tau)>0$ なら、\cref{thm:11-two}の(H3)が使える（$\Prob(T\ge\tau)>0$ のとき）。標本では、最後の観測が打ち切りで $\tau$ がそれより先なら、$\hatS$ はそこで定まらない（最後がイベントで $\hatS=0$ なら定まる）。ソフトウェアが曲線を延ばして値を出しても、それは約束であって推定ではない（\cref{ch:04}の警告）。
+
+\subsection{結果を見て選ぶと}
+
+$\tau$ を臨床の意味で（たとえば「3年間」と）決めるのがよい。追跡の長さから $\tau$ を決める方法を大きな標本で調べた論文に\cite{tian2020}がある。これと違って危険なのは、群の差がいちばん大きく見える $\tau$ を探すことである。
+
+\begin{meidai}[大きいほうの $\tau$ を選ぶと過誤が増える]\label[meidai]{prop:11-select}\Shoumei\
+(H1) \cref{thm:11-two}の(H1)、(H2)、および $\tau_1<\tau_2$ で(H3)、(H4)が成り立つ。(H2$'$) $\mu_1(\tau_k)=\mu_0(\tau_k)$（$k=1,2$）。(H3$'$) ある群で $\Lambda_g(\tau_1)>0$。$Z(\tau)=\hat\Delta_\mu(\tau)/\sqrt{\hat v_1(\tau)+\hat v_0(\tau)}$（分母が $0$ なら $0$）とする。このとき、$0<\alpha<1$ で
+\[
+\lim_{n\to\infty}\Prob\bigl(\max\{|Z(\tau_1)|,|Z(\tau_2)|\}>z_{\alpha/2}\bigr)>\alpha .
+\]
+\end{meidai}
+\begin{proof}
+まず、群ごとの $\sqrt{n_g}\{\hat\mu_g(\tau_k)-\mu_g(\tau_k)\}$（$k=1,2$）がまとめて正規分布に近づくことを示す。添字 $g$ を省く。\cref{thm:11-two}の証明と同じく SV2 の設定Aで、SV2 定理5.7(a)より $\sqrt n(\hatS-S)=-S\{\sqrt n(\widehat\Lambda-\Lambda)+o_p(1)\}$（$[0,\tau_2]$ で一様）。SV2 定理4.11(b)より、$\Lambda$ をリスク集合が空でない時間だけで積んだ $\Lambda^*$ は、確率が $1$ に近づく事象の上で $\Lambda$ に一致するから、$X=\widehat\Lambda-\Lambda^*$ で置き換えられる。$X$ は有界変動なのでフビニの定理より
+\[
+\sqrt n\{\hat\mu(\tau_k)-\mu(\tau_k)\}=-\int_{(0,\tau_k]}\Psi_{\tau_k}(s)\,\sqrt n\,\dd X(s)+o_p(1),\qquad\Psi_{\tau_k}(s)=\int_s^{\tau_k}S .
+\]
+定数 $a_1,a_2$ に対し、重み $h=a_1\Psi_{\tau_1}\ind_{(0,\tau_1]}+a_2\Psi_{\tau_2}\ind_{(0,\tau_2]}$ は決定論的で有界、左連続なので、SV2 定理5.15の証明と同じく系3.21が使え、$\int h\sqrt n\,\dd X$ は $\Normal(0,\int h^2\,\dd\Lambda/y)$ に分布収束する。クラメール・ウォルドの方法により、2次元の正規分布への収束が出る。
+
+2群は独立なので、\cref{thm:11-two}の分散の推定と合わせ、(H2$'$)のもとで $(Z(\tau_1),Z(\tau_2))$ は、分散 $1$ の2次元正規分布 $(W_1,W_2)$ に分布収束する（分散が正であることは次で示す）。$(a_1,a_2)\ne(0,0)$ で、差の極限の1次結合の分散は
+\[
+\sum_g\frac1{\pi_g}\int_0^{\tau_2}h_g^2\,\frac{\dd\Lambda_g}{y_g}
+\]
+（$h_g$ は群 $g$ の $h$）である。これが $0$ なら、(H3$'$)の群で、$\Lambda_g$ に関してほとんどすべての $s\le\tau_1$ で $h_g(s)=(a_1+a_2)\Psi_{g,\tau_1}(s)+a_2\int_{\tau_1}^{\tau_2}S_g=0$。$\Psi_{g,\tau_1}$ は狭義に減少し、$\Lambda_g$ は連続なので1点の測度は $0$ だから、$a_1+a_2=0$。すると $a_2\int_{\tau_1}^{\tau_2}S_g=0$ で、$S_g(\tau_2)>0$ より $a_2=0$、$a_1=0$ となり矛盾する。よって $(W_1,W_2)$ の相関係数 $\rho$ は $|\rho|<1$ である。
+
+$|\rho|<1$ の2次元正規分布は平面のどの開集合にも正の確率を与えるので
+\[
+\Prob(\max|W_k|>z)=\Prob(|W_1|>z)+\Prob(|W_2|>z,\ |W_1|\le z)>\alpha\qquad(z=z_{\alpha/2}).
+\]
+境界の確率は $0$ だから、極限はこの値である。
+\end{proof}
+
+\noindent\textbf{依存}：\cref{thm:11-two}、SV2 定理4.11、定理5.7と5.15、系3.21。\textbf{使われる場所}：\cref{sec:11-compare}。
+
+\begin{hanrei}[ハザードの連続性を外す]\label[hanrei]{cex:11-atom}
+$1<\tau_1<\tau_2$ とする。両群とも、$T=1$ となる確率が同じ $p\in(0,1)$ で、残りの $T$ は $\tau_2$ より大きく、打ち切りは $\tau_2$ より後にしか起こらないとする。\cref{prop:11-select}の仮定のうち、外れるのはハザードをもつこと（分布の連続性）だけである。$\hat\mu_g(\tau)=1+(\tau-1)(1-\hat p_g)$ なので、$\tau>1$ では $\hat\Delta_\mu(\tau)=-(\tau-1)(\hat p_1-\hat p_0)$、分散の推定値は $(\tau-1)^2$ に比例し、$Z(\tau_1)=Z(\tau_2)$ である。最大値をとっても過誤は増えない。証明で、$\Psi_{g,\tau_1}$ が定数でない点の集まりに重みがあることを使ったのは、このためである。
+\end{hanrei}
+
+試す $\tau$ を増やすと、最大値の手順が棄却する範囲は広がり、棄却確率は減らない。\cref{sec:11-compare}の実験では、5通りの $\tau$ の最大値で、帰無仮説の棄却割合が $5\%$ から $9\%$ に増えた。これを避けるには、$\tau$ を前もって一つに決めるか、複数の $\tau$ の統計量の同時分布から臨界値を作る（\cref{ch:05}のMaxComboと同じ考え方）。
+
+\section{回帰：IPCWと擬似値}\label{sec:11-reg}
+
+共変量で調整したRMSTの差や比がほしいとする。ハザードのモデルを経由せず、$\E[T\wedge\tau\mid Z]$ を直接モデルにできれば、係数はそのまま「期間内の平均生存時間の違い」と読める。打ち切りがなければ、$X_i=T_i\wedge\tau$ を応答にした一般化線形モデルで済む。問題は、打ち切られた人の $X_i$ が分からないことである。
+
+\subsection{分かる人を重くする}
+
+$X$ が分かるのは、$T$ まで観察できた人か、$\tau$ まで観察できた人である。分かりにくい人ほど、代わりに多くを代表させる。
+
+\begin{teiri}[IPCWの不偏性]\label[teiri]{thm:11-ipcw}\Shoumei\
+次を仮定する。(H1) $C$ は $(T,Z)$ と独立（打ち切りは共変量によらない）。(H2) $G(\tau-)=\Prob(C\ge\tau)>0$。(H3) $\E\norm Z<\infty$。(H4) $\E[X\mid Z]=\varphi^{-1}(\beta_0\transp Z)$（$\varphi$ は単調な連結関数）。$\xi=\max\{\delta,\ind\{\tilde T\ge\tau\}\}$ とし、$R=\tilde T\wedge\tau$ とする。
+\begin{enumerate}[label=(\arabic*),leftmargin=2.6em]
+\item $\xi=\ind\{C\ge X\}$ で、$\xi=1$ なら $R=X$。
+\item 非負または有界な可測関数 $h$ に対し、$\E\bigl[\xi\,h(R,Z)/G(R-)\bigr]=\E[h(X,Z)]$。
+\item $\E\bigl[\xi\,Z\{R-\varphi^{-1}(\beta_0\transp Z)\}/G(R-)\bigr]=0$。
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+(1) $\delta=1$ なら $T\le C$ で $C\ge X$。$\tilde T\ge\tau$ なら $C\ge\tau\ge X$。逆に $C\ge X$ で $\delta=0$、すなわち $C<T$ なら、$C\ge T\wedge\tau$ より $C\ge\tau$ で、$\tilde T=C\ge\tau$。$\xi=1$ のとき $C\ge X$ だから $\tilde T\wedge\tau=(T\wedge C)\wedge\tau=X$。
+
+(2) (1)より $\xi\,h(R,Z)/G(R-)=\ind\{C\ge X\}h(X,Z)/G(X-)$。$X\le\tau$ と(H2)より $G(X-)\ge G(\tau-)>0$。(H1)より、$(T,Z)$ を与えた $C\ge X$ の条件付き確率は $G(X-)$ なので、$(T,Z)$ で先に条件づけると分母と約分できる。
+
+(3) $X\le\tau$ と $0\le\varphi^{-1}(\beta_0\transp Z)=\E[X\mid Z]\le\tau$、(H3)より、(2)の $h$ を各成分 $Z_j\{X-\varphi^{-1}(\beta_0\transp Z)\}$ の正と負の部分にとれ、期待値は有限である。(H4)より $\E[Z\{X-\varphi^{-1}(\beta_0\transp Z)\}]=0$。
+\end{proof}
+
+\noindent\textbf{依存}：条件付き期待値の性質。\textbf{使われる場所}：\cref{prop:11-kmipcw,enshu:11-B2}。
+
+(3)は、推定方程式
+\begin{equation}
+\sum_{i=1}^n\frac{\xi_i}{\hat G(R_i-)}\,Z_i\bigl\{R_i-\varphi^{-1}(\beta\transp Z_i)\bigr\}=0\label{eq:11-ee}
+\end{equation}
+が、$\hat G$ を真の $G$ に替えれば、真の $\beta_0$ で平均 $0$ になることを言う。$\varphi$ を恒等にすれば係数は差、対数にすれば比を表す。$\hat G$ を使うことの影響（一致性と分散）は、ここでは証明しない。この形の回帰を扱う論文に\cite{tianzhaowei2014}がある。
+
+\paragraph{共変量がないと、面積に戻る}
+定数項だけのモデルの解は、重み付き平均 $\sum w_iR_i/\sum w_i$ である。これがカプラン・マイヤー曲線の面積そのものになる。
+
+\begin{meidai}[重み付き平均と曲線の面積]\label[meidai]{prop:11-kmipcw}\Shoumei\
+同時刻ではイベントが打ち切りより先とし、(H1) $0<\tau\le\max_i\tilde T_i$ とする。このとき、どのデータでも
+\[
+\int_0^\tau\hatS(u)\,\dd u=\frac1n\sum_{i=1}^n\frac{\xi_iR_i}{\hat G(R_i-)},\qquad\frac1n\sum_{i=1}^n\frac{\xi_i}{\hat G(R_i-)}=1 .
+\]
+\end{meidai}
+\begin{proof}
+和は、$\delta_i=1$ で $\tilde T_i<\tau$ の人（$R_i=\tilde T_i$）と、$\tilde T_i\ge\tau$ の人（$R_i=\tau$）に分かれる。残りは $\xi_i=0$ である。\cref{thm:04-ipcw}(2)より、$1-\hatS$ は時点 $s$ で $\#\{i:\delta_i=1,\tilde T_i=s\}/\{n\hat G(s-)\}$ だけ跳ぶので、前の組の和は $\int_{(0,\tau)}s\,\dd(1-\hatS)(s)$。後の組は $Y(\tau)\tau/\{n\hat G(\tau-)\}$ で、\cref{thm:04-ipcw}(1)より $\tau\hatS(\tau-)$ である（(H1)より $Y(\tau)>0$ で $\hat G(\tau-)>0$）。二つの和は、階段関数の面積 $\int_0^\tau\hatS=\tau\hatS(\tau-)+\int_{(0,\tau)}s\,\dd(1-\hatS)(s)$ に一致する。$R_i$ を $1$ に置き換えると、第2の式は $(1-\hatS(\tau-))+\hatS(\tau-)=1$ である。
+\end{proof}
+
+\noindent\textbf{依存}：\cref{thm:04-ipcw}。\textbf{使われる場所}：\cref{reidai:11-pseudo}。
+
+\begin{hanrei}[打ち切りが共変量によらないことを外す]\label[hanrei]{cex:11-ipcw}
+$T$ は $1,2$ を確率 $\frac12$ ずつとり、$Z\in\{0,1\}$ と独立、$\tau=2$ とする。群 $Z=0$ は打ち切りなし、群 $Z=1$ は $C=1.5$ か $\infty$ を確率 $\frac12$ ずつとる（$T$ と独立）。$Z$ は半々とする。どちらの群でも $\E[T\wedge2\mid Z]=1.5$ で、$T\indep C\mid Z$ と群ごとの $\Prob(C\ge2\mid Z)>0$ は成り立つ。外れるのは「$C$ が $Z$ と独立」だけである。$Z$ を区別しない打ち切りの分布では $G(1-)=1$、$G(2-)=\frac34$ なので、$\E[\xi R/G(R-)\mid Z]$ は
+\[
+Z=0:\ \tfrac12\cdot1+\tfrac12\cdot\tfrac{2}{3/4}=\tfrac{11}6,\qquad Z=1:\ \tfrac12\cdot1+\tfrac14\cdot\tfrac{2}{3/4}=\tfrac76 .
+\]
+本当は差がないのに、群の差 $\frac23$ が現れる。群ごとの $G_Z$ で重みを作れば $1.5$ に戻る。重み付けではなく、正しい重みが偏りを除く（\cref{cex:04-ipcw}と同じ）。
+\end{hanrei}
+
+\subsection{擬似値}
+
+重みの代わりに、一人ひとりの $X_i$ の代役を作る方法もある。
+
+\begin{teigi}[擬似値]\label[teigi]{def:11-pseudo}
+全員のデータから作る推定量を $\hat\theta$、個体 $i$ を除いた $n-1$ 人で作る推定量を $\hat\theta_{(-i)}$ とする。$\theta_i^*=n\hat\theta-(n-1)\hat\theta_{(-i)}$ を個体 $i$ の\emphx{擬似値}（pseudo-observation）という。
+\end{teigi}
+
+RMSTでは $\hat\theta=\hat\mu(\tau)$ である。除いた後の $n-1$ 人で $\tau$ まで曲線が定まらないと、擬似値は作れない。これは、定義が当てはまらない例である（データ $1,2^+,3$ で $\tau=3$ とすると、最後の人を除くと $2^+$ の先が定まらない）。
+
+\begin{meidai}[打ち切りがなければ、応答そのもの]\label[meidai]{prop:11-pseudo}\Shoumei\
+(H1) 打ち切りがない。(H2) $n\ge2$。このとき、$\hat\mu(\tau)$ の擬似値は $X_i=T_i\wedge\tau$ である。
+\end{meidai}
+\begin{proof}
+打ち切りがなければ $\hatS$ は経験生存関数で、$\hat\mu(\tau)=\frac1n\sum_kX_k$。よって $\theta_i^*=\sum_kX_k-\sum_{k\ne i}X_k=X_i$。
+\end{proof}
+
+\noindent\textbf{依存}：\cref{def:11-pseudo}。\textbf{使われる場所}：\cref{reidai:11-pseudo}。
+
+打ち切りがあるときの擬似値は $X_i$ そのものではない。擬似値を応答にした一般化推定方程式とサンドイッチ分散で係数を推定する方法は\cite{andersen2003}が提案した。大きな標本で正しく働くことの理論は\cite{graw2009,overgaard2017}が扱う主題で、\textbf{この章では証明せず、文献に任せる}。\cite{overgaard2017}の要旨は、打ち切りが完全に独立（ほかのすべての変数と独立）という仮定のもとで、RMSTなどの回帰の係数を擬似値から推定できると述べている。打ち切りが共変量による場合については、競合リスクの設定で\cite{binder2014}が影響を調べ、打ち切りのモデルを使う修正を提案している（要旨で確かめた範囲）。擬似値は個体どうしで独立ではない（全員のデータから作る）ので、独立な応答の回帰と同じように扱うには、こうした漸近論の裏づけが要る。
+
+\begin{reidai}[4人の擬似値]\label[reidai]{reidai:11-pseudo}
+データ $1,\ 2^+,\ 3,\ 4$ で、$\tau=3$ の擬似値を求め、IPCWの重みと比べよ。
+\end{reidai}
+\begin{kaitou}{reidai:11-pseudo}
+全体では $\hatS$ は $t=1$ で $\frac34$、$t=3$ で $\frac38$ に下がり、$\hat\mu=1+2\cdot\frac34=2.5$。一人ずつ除くと $\hat\mu_{(-i)}=3,\ \frac73,\ \frac73,\ \frac73$（$i=1$ を除くと $3$ まで曲線は $1$。ほかは $\frac23$ の段が残る）。擬似値は $4\times2.5-3\hat\mu_{(-i)}=1,\ 3,\ 3,\ 3$ で、平均は $2.5$。IPCWでは、打ち切りの推定 $\hat G(3-)=\frac23$、$\xi=(1,0,1,1)$、$R=(1,-,3,3)$ で、重みは $1,0,\frac32,\frac32$ である。$\frac14(1+0+4.5+4.5)=2.5$ となり\cref{prop:11-kmipcw}と合う。擬似値は打ち切られた人（2人目）にも $3$ を与え、IPCWはその人の重みを残りの人に配る。\textbf{平均が一致するのはこの例のことで、擬似値の平均がいつも $\hat\mu$ になるとは述べていない。}
+\end{kaitou}
+
+\section{非比例ハザードでの指標の比較}\label{sec:11-compare}
+
+\cref{ch:05}の検出力の実験の四つの対立仮説（比例、遅発、早期、交差）で、指標の真の値と検定の挙動を比べる。群0は率 $\log2$ の指数分布で、群1のハザードは、比例ではその $0.7$ 倍、遅発では1年後から $0.5$ 倍、早期では $0.5$ 年まで $0.4$ 倍、交差では $0.75$ 年まで $0.5$ 倍でその後 $1.57$ 倍である。まず真の値（計算機による）を表にする。
+
+\begin{center}\small
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+ & \multicolumn{2}{c}{$\Delta_\mu(\tau)$（年）} & \multicolumn{2}{c}{$S_1(t)-S_0(t)$} & 中央値の差（年）\\
+ & $\tau=1$ & $\tau=3$ & $t=1$ & $t=2$ & \\
+\midrule
+比例 & $0.071$ & $0.318$ & $0.116$ & $0.129$ & $0.429$\\
+遅発 & $0$ & $0.180$ & $0$ & $0.104$ & $0$\\
+早期 & $0.113$ & $0.238$ & $0.116$ & $0.058$ & $0.300$\\
+交差 & $0.108$ & $0.046$ & $0.088$ & $-0.052$ & $0.148$\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+遅発では、$\tau=1$ の差も中央値の差も $0$ である（群の中央値はどちらも1年で、効果はその後に現れる）。交差では、3年の面積は小さく、$2$ 年の生存確率は群1のほうが低い。一つの指標で「効果の有無」を決めると、選んだ指標しだいで逆の印象になる。
+
+\paragraph{実験}
+\Suuchi\ \cref{ch:05}の実験と同じデータ（各群150人、$20000$ 回、シード同じ）で、RMSTの差の検定（$\tau=1,\,2,\,3$ と、$\tau\in\{1,1.5,2,2.5,3\}$ の $|Z(\tau)|$ の最大値）と、1年・2年の生存確率の差の検定を足した（\texttt{verify/sim\_ch11.py}。基準は実行前に固定し、$\tau=3$ の値が第5章の結果と一致することを先に確かめた）。ログランクの列は\cref{tab:05-sim}の値である。モンテカルロ標準誤差は $0.36$ ポイント以下である。
+
+\begin{table}[htbp]
+\centering\small
+\caption{棄却割合（\%、両側5\%）。帰無a・帰無bは両群の生存分布が同じ場合（bは打ち切りが群で違う）で、有意水準にあたる。}\label{tab:11-sim}
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+ & ログランク & RMST(1) & RMST(2) & RMST(3) & RMSTの最大値 & $S(1)$ & $S(2)$\\
+\midrule
+帰無a & $5.1$ & $5.3$ & $5.1$ & $5.2$ & $9.2$ & $5.7$ & $5.2$\\
+帰無b & $5.2$ & $5.4$ & $5.1$ & $5.4$ & $10.0$ & $5.3$ & $5.5$\\
+\midrule
+比例 & $75.2$ & $46.5$ & $66.5$ & $74.2$ & $77.4$ & $54.5$ & $62.1$\\
+遅発 & $36.4$ & $4.8$ & $11.1$ & $30.0$ & $32.6$ & $5.5$ & $46.2$\\
+早期 & $45.1$ & $88.6$ & $70.1$ & $54.2$ & $89.6$ & $53.6$ & $18.1$\\
+交差 & $5.2$ & $84.1$ & $27.8$ & $7.3$ & $85.0$ & $34.9$ & $17.2$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+固定した $\tau$ の検定の棄却割合は、帰無仮説のもとで、事前に決めた基準（$4.1$〜$5.9\%$）に入った。最大値の手順の帰無aの $9.2\%$ は、\cref{prop:11-select}の漸近理論の値 $8.9\%$（5次元の正規分布。計算機による）に近い。この実験では、早期の差には小さい $\tau$ が、遅発の差には大きい $\tau$ が有利だった。\cref{eq:11-weight}の重みが $\tau$ の近くで小さいことと合う。比例ハザードなら、大きい $\tau$ のRMSTはログランクに近い（この設定では $74.2$ と $75.2$。一般にこうなるとは言えない）。帰無bの打ち切りは群1が3年で終わるので、$\tau=3$ では\cref{ch:05}で述べた曲線の延長が起こる。ただし $S(1)$ の検定の帰無aの $5.7\%$ は、名目の $5\%$ より標準誤差（$0.15$ ポイント）の約4倍高い。正規近似の誤差が考えられるが、原因は確かめていない。
+
+\begin{warnbox}[要約指標の使い方]
+\begin{itemize}
+\item RMSTは「比例ハザードがなくても定義できる」のであって、どんな差にも検出力があるわけではない。この実験の交差の形では、$\tau=3$ のRMSTはログランクと同じくらい差を見つけられなかった。
+\item 指標と $\tau$（または $t_0$）は、解析の前に決める。複数を使うなら、同時分布から臨界値を作る。
+\item RMSTの差が $0$ でも、生存曲線が同じとは限らない。生存曲線の図と、比べる指標を一緒に示す。
+\item 中央値の差は、曲線が $\frac12$ まで下がらないと定まらず、推定の分散に密度が要る（SV2 定理5.13）。
+\end{itemize}
+\end{warnbox}
+
+\begin{linkbox}
+RMSTの推定量の漸近分布と中央値は SV2 の第5章、重み付き平均の重みの付け方と偏りは SV1 \cref{ch:04}、因果の推定対象としての生存確率の差・RMSTの差は SV3 の因果推論の章（予定）で扱う。この章の「$\tau$ を決めて面積を測る」考え方は、拡散過程の初到達時刻（SV4）でも現れる。
+\end{linkbox}
+
+\begin{summarybox}
+\begin{itemize}
+\item $\mu(\tau)=\int_0^\tau S$。比例ハザードを仮定しないが、$\tau$ を決める必要がある。ハザードが連続で追跡範囲で可積分なら、差はハザードの差の重み付き積分で、$\tau$ に近い時期は効かない（\cref{eq:11-weight}）。
+\item 分散の推定値は $\hat v=\sum\hat\Psi(t_j)^2d_j/\{n_j(n_j-d_j)\}$。漸近正規性は、連続なハザードでは独立打ち切り、$y(\tau)>0$、事前に決めた $\tau$ のもと（SV2）、時点が有限個なら\cref{prop:11-disc}の仮定のもとで成り立つ。
+\item 打ち切りが $T$ と独立で有界（$C\le c$）、かつ $\Prob(T>c)>0$ なら、$\tau>c$ の $\mu(\tau)$ はデータの分布から決まらない。
+\item 二つの独立な群で、群内の記録は独立同分布、打ち切りは生存時間と独立、$n_g/n\to\pi_g\in(0,1)$、生存時間はハザードをもつとする。$y_g(\tau_2)>0$ で、$\tau_1<\tau_2$ はデータを見る前に決め、$\Lambda_g(\tau_1)>0$ の群があるとする。このとき $\mu_1=\mu_0$ が $\tau_1,\tau_2$ で成り立つなら、大きいほうの $|Z(\tau)|$ を選ぶと、大きな標本の極限で過誤が $\alpha$ を超える。
+\item IPCWの不偏性は、打ち切りが $(T,Z)$ と独立で $\Prob(C\ge\tau)>0$ のとき。共変量による打ち切りを無視すると偏る。擬似値の漸近的な根拠は文献に任せ、この章では証明しない。
+\end{itemize}
+\end{summarybox}
+
+\section{演習}\label{sec:11-enshu}
+
+数値は、四則演算・平方根と付表（指数・対数、正規分布）で求める。使う道具は A だけに書いた。
+
+\begin{enshu}[\Nan{A} 使う道具：\cref{eq:11-var}。目安10分]\label{enshu:11-A1}
+6人のデータ $2,\ 3^+,\ 5,\ 7,\ 8^+,\ 10$（年）で、$\tau=8$ のRMSTの推定値と標準誤差を求めよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{A} 使う道具：\cref{def:11-summary}。目安8分]\label{enshu:11-A2}
+群0は率 $0.2$、群1は率 $0.1$（年${}^{-1}$）の指数分布に従う。$5$ 年のマイルストーン生存率の差と、中央値の差を求め、$\tau=5$ のRMSTの差と比べて、何を問う量かを述べよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{A} 使う道具：\cref{def:11-pseudo,thm:11-ipcw}。目安10分]\label{enshu:11-A3}
+データ $2,\ 4^+,\ 6$ で、$\tau=4$ の擬似値と、IPCWの重みによる平均を求めよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{B} 目安20分]\label{enshu:11-B1}
+群0は率 $\lambda$、群1は率 $r\lambda$（$0<r<1$）の指数分布に従う。$\tau>0$ で $1<\mu_1(\tau)/\mu_0(\tau)<1/r$ を示し、$\tau\to0$ と $\tau\to\infty$ の極限を求めよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{B} 目安25分]\label{enshu:11-B2}
+\cref{thm:11-ipcw}の(H1)を「$T\indep C\mid Z$ で、$G_z(\tau-)=\Prob(C\ge\tau\mid Z=z)>0$」に弱める。$Z$ は有限個の値をとるとする。(1) $G_Z(R-)$ を重みにすれば、\cref{thm:11-ipcw}(2)が成り立つことを示せ。(2) $Z$ を区別しない $G$ を重みにしたときの $\E[\xi h(R,Z)/G(R-)\mid Z=z]$ を $G_z$ と $G$ で表せ。
+\end{enshu}
+
+\begin{enshu}[\Nan{B} 目安25分]\label{enshu:11-B3}
+\cref{sec:11-compare}の「遅発」で、$\tau=3$ 年のRMSTの差を求め、表の値と比べよ。群の中央値がどちらも1年になることと、2年の生存確率の差も求めよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{C} 目安50分]\label{enshu:11-C1}
+\cref{prop:11-disc}の仮定のもとで考える（$\tau_1<\tau_2$ で、それぞれ成り立つ）。(1) $\sqrt n\{\hat\mu(\tau_k)-\mu(\tau_k)\}$（$k=1,2$）の同時の極限分布を求めよ。(2) $T\in\{1,2,\dots\}$ の離散時間ハザードが $1,2$ で $\frac12$、$3$ でのハザードは $1$ 未満、打ち切りなしのとき、$\tau_1=2$、$\tau_2=3$ の極限の相関係数を求めよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{C} 目安45分]\label{enshu:11-C2}
+\cref{cex:11-cross}のうち第9章の例の二つの群（群1のハザードは $t\le1$ で $0.5$、その後 $2$）で、すべての $\tau>0$ に対して $\Delta_\mu(\tau)>0$ を示せ。あわせて、コックスのハザード比が $1$ より小さいこと（群の人数が半々で、打ち切りの分布が両群で同じとき）も、RMSTの差が正であることも、すべての時点で群1の生存確率が高いことを意味しないのを、$\tau=2$ の生存確率の差で確かめよ。
+\end{enshu}
