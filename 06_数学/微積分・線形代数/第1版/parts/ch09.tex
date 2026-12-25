@@ -1,0 +1,498 @@
+\setcounter{chapter}{8}% 第6章から第8章は未執筆。書けたら外す
+\chapter{特異値分解・擬似逆行列・条件数}\label{ch:09}
+
+\begin{goalbox}
+\begin{enumerate}
+\item どんな実行列にも特異値分解があることを証明し、何が一意で何が一意でないかを言える。
+\item 低い階数の行列で最もよく近似する方法（エッカート・ヤングの定理）を、2つのノルムで証明できる。
+\item ムーア・ペンローズ逆行列を使って最小二乗問題の最小ノルム解を書き、擬似逆が連続になる条件を言える。
+\item 条件数で解の誤差を評価し、正規方程式を解くと精度が落ちる理由を説明できる。
+\item チホノフ正則化の解を特異値で表し、誤差を偏りと雑音の増幅に分けられる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad M1 第6章（線形写像、階数。未執筆）、第8章（内積空間、実対称行列。未執筆）。\cref{sec:09-num}の連続の場合には M7 第I巻（関数解析）の結果を引く。\cref{sec:09-tikhonov}の最後では、正規分布と期待値を使う。第5章と第10章は読んでいなくてよい。
+
+\noindent\textbf{この章の位置}\quad 連立1次方程式$Ax=b$は、$A$が正方で可逆なら$x=A^{-1}b$と解ける。データ解析で現れる式はそうでないことが多い。式が未知数より多いと解がないことが多く、少ないと解があっても1つに決まらない。可逆でも、$b$のわずかな誤差が$x$を大きく動かすことがある。特異値分解（singular value decomposition、SVD）は、$A$を「直交変換、座標軸ごとの伸び縮み、直交変換」に分ける。上の3つの困難は、どれも伸び縮みの倍率を見れば分かる。行列解析の本に\cite{horn2013}、行列計算の本に\cite{golub2013}がある。
+
+\noindent\textbf{証明なしに使う事実}\quad 次は第6章と第8章で扱う予定の事実である。どれも線形代数の講義の内容である。
+\begin{enumerate}[label=(K\arabic*),leftmargin=*]
+\item （第6章）$A\in M_{m\times n}(\R)$の階数$\operatorname{rank}A$は像$\operatorname{Im}A$の次元で、$\dim\ker A=n-\operatorname{rank}A$である。$\R^n$の部分空間$S,T$が$\dim S+\dim T>n$をみたせば、$S\cap T$は$0$でないベクトルを含む。
+\item （第8章）正規直交系は正規直交基底に延長できる（グラム・シュミットの直交化）。部分空間$W$への直交射影$P_W$は$P_W^\top=P_W=P_W^2$をみたし、$\abs x^2=\abs{P_Wx}^2+\abs{x-P_Wx}^2$、$\operatorname{tr}P_W=\dim W$である。$(\operatorname{Im}A)^\perp=\ker A^\top$である。
+\end{enumerate}
+もう1つ、第8章の中心となる定理を枠に書いておく。
+
+\begin{teiri}[実対称行列のスペクトル分解]\label{thm:09-spec}
+(H1) $S$は$n$次の実行列、(H2) $S^\top=S$とする。このとき$\R^n$の正規直交基底$v_1,\dots,v_n$と実数$\mu_1,\dots,\mu_n$で、$Sv_i=\mu_iv_i$となるものがある。\ \Inyou
+\end{teiri}
+$\R^n$の上の線形写像はコンパクトで、対称行列の定める写像は自己共役なので、これは M7 第I巻の定理8.20（コンパクト自己共役作用素のスペクトル定理）の特別な場合である。M7 第8章はスペクトルを扱う所で係数体を$\C$としているが、定理8.20の証明は係数体が$\R$でもそのまま成り立つ。(H2)を外すと、$\begin{pmatrix}0&1\\0&0\end{pmatrix}$は固有ベクトルが1方向しかなく、固有ベクトルからなる基底がない。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{この章の記号}\label{tab:09-symbols}
+\begin{tabular}{L{40mm}L{114mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$\abs x$、$\norm A$、$\norm A_F$ & ユークリッドノルム、作用素ノルム$\max_{\abs x=1}\abs{Ax}$、フロベニウスノルム$(\operatorname{tr}A^\top A)^{1/2}$ \\
+$s_i=s_i(A)$ & 大きい順に並べた特異値。$i>\operatorname{rank}A$では$s_i=0$とする \\
+$u_i$、$v_i$ & 左特異ベクトル、右特異ベクトル \\
+$A_k$、$A^+$ & $k$項で打ち切った行列、ムーア・ペンローズ逆行列。\cref{sec:09-cont}では、$A_k$（$k=1,2,\dots$）は$A$に収束する行列の点列を表す \\
+$\kappa(A)$ & 条件数（condition number） \\
+$\lambda$、$x_\lambda$ & 正則化パラメータ（固有値は$\mu$と書く）、チホノフ正則化の解 \\
+$\sigma$、$\mathsf u$ & 雑音の標準偏差（特異値は$s$。事前分布の標準偏差は$\sigma_x$）、浮動小数点の丸めの単位$2^{-53}$ \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\section{特異値分解}\label{sec:09-svd}
+
+$A=\begin{pmatrix}2&2\\-1&1\end{pmatrix}$は対称でなく、固有ベクトルは直交しない。そこで「入力の直交する方向で、出力も直交するもの」を探す。$v_1=(1,1)^\top/\sqrt2$、$v_2=(1,-1)^\top/\sqrt2$とすると
+\[
+Av_1=2\sqrt2\begin{pmatrix}1\\0\end{pmatrix},\qquad Av_2=\sqrt2\begin{pmatrix}0\\-1\end{pmatrix}
+\]
+で、出力も直交する。単位円は、半軸の長さが$2\sqrt2$と$\sqrt2$の楕円に写る（\cref{fig:09-ellipse}）。この方向の組は、どんな行列にもある。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=0.62,>=Stealth]
+\begin{scope}
+\draw[->,bkgray] (-1.9,0)--(1.9,0); \draw[->,bkgray] (0,-1.9)--(0,1.9);
+\draw[thick] (0,0) circle (1);
+\draw[->,very thick,bkblue] (0,0)--(45:1) node[above right]{$v_1$};
+\draw[->,very thick,bkred] (0,0)--(-45:1) node[below right]{$v_2$};
+\end{scope}
+\draw[->,thick] (2.7,0)--(4.7,0) node[midway,above]{$A$};
+\begin{scope}[xshift=8.6cm]
+\draw[->,bkgray] (-3.5,0)--(3.5,0); \draw[->,bkgray] (0,-1.9)--(0,1.9);
+\draw[thick] (0,0) ellipse (2.828 and 1.414);
+\draw[->,very thick,bkblue] (0,0)--(2.828,0) node[above right]{$s_1u_1$};
+\draw[->,very thick,bkred] (0,0)--(0,-1.414) node[below right]{$s_2u_2$};
+\end{scope}
+\end{tikzpicture}
+\caption{$A$は単位円を楕円に写す。直交する$v_1,v_2$が楕円の軸に移る。}\label{fig:09-ellipse}
+\end{figure}
+
+\begin{teiri}[特異値分解]\label{thm:09-svd}
+(H1) $A\in M_{m\times n}(\R)$とし、$r=\operatorname{rank}A$とする。このとき$m$次の直交行列$U=(u_1,\dots,u_m)$、$n$次の直交行列$V=(v_1,\dots,v_n)$、数$s_1\ge\dots\ge s_r>0$があって
+\begin{equation}\label{eq:09-svd}
+A=U\Sigma V^\top=\sum_{i=1}^rs_iu_iv_i^\top
+\end{equation}
+となる。$\Sigma$は$(i,i)$成分が$s_i$（$i\le r$）で、ほかが$0$の$m\times n$行列である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$A^\top A$は$n$次の実対称行列だから、\cref{thm:09-spec}より、固有ベクトルからなる正規直交基底$v_1,\dots,v_n$がある。固有値$\mu_i$は$\mu_i=v_i^\top A^\top Av_i=\abs{Av_i}^2\ge0$なので、$\mu_1\ge\dots\ge\mu_n\ge0$と並べる。正のものの個数を$p$とし、$i\le p$で$s_i=\sqrt{\mu_i}$、$u_i=Av_i/s_i$とおく。$i,j\le p$なら
+\[
+u_i^\top u_j=\frac{v_i^\top A^\top Av_j}{s_is_j}=\frac{\mu_j\,v_i^\top v_j}{s_is_j}
+\]
+は$i=j$で$1$、$i\ne j$で$0$である。よって$u_1,\dots,u_p$は$\R^m$の正規直交系で（したがって$p\le m$）、(K2)より正規直交基底$u_1,\dots,u_m$に延長できる。$i>p$では$\abs{Av_i}^2=\mu_i=0$だから$Av_i=0$である。まとめると$AV=U\Sigma$で、右から$V^\top=V^{-1}$を掛けて\cref{eq:09-svd}を得る。最後に、$\operatorname{Im}A$は$Av_1,\dots,Av_n$で張られるので、$u_1,\dots,u_p$で張られる。よって$p=\operatorname{rank}A=r$である。
+\end{proof}
+
+$s_1,\dots,s_r$を$A$の\emphx{特異値}（singular value）、$u_i$と$v_i$を\emphx{特異ベクトル}（singular vector）という。行列が長方形でも、階数が落ちていても、同じ形で分解できる。$r=0$（$A=0$）では和は空である。同じ主張は、ヒルベルト空間の間のコンパクト作用素でも成り立つ（M7 第I巻の定理8.25）。
+
+\begin{meidai}[特異値分解から読めること]\label{prop:09-read}
+(H1) \cref{eq:09-svd}を\cref{thm:09-svd}の形の分解とする。(H1)のもとで次が成り立つ。\ \Shoumei
+\begin{enumerate}[label=(\alph*),leftmargin=*,nosep]
+\item $s_1^2,\dots,s_r^2$と$n-r$個の$0$は、$A^\top A$の固有値を重複度だけ並べたものである。したがって特異値は$A$だけで決まる。
+\item $\operatorname{Im}A$は$u_1,\dots,u_r$が、$\ker A$は$v_{r+1},\dots,v_n$が、$\operatorname{Im}A^\top$は$v_1,\dots,v_r$が、$\ker A^\top$は$u_{r+1},\dots,u_m$が張る。とくに$\operatorname{rank}A^\top=\operatorname{rank}A$である。
+\item $\norm A=s_1$、$\norm A_F^2=\sum_{i\le r}s_i^2$である。
+\end{enumerate}
+\end{meidai}
+\begin{proof}
+(a) $U^\top U=I$より$A^\top A=V(\Sigma^\top\Sigma)V^\top$で、$\Sigma^\top\Sigma=\operatorname{diag}(s_1^2,\dots,s_r^2,0,\dots,0)$である。(b) $Ax=\sum_{i\le r}s_i(v_i^\top x)u_i$で、$s_i>0$と$u_i$の一次独立性から、像と核が分かる。$A^\top=\sum_{i\le r}s_iv_iu_i^\top$は$A^\top$の特異値分解なので、残りも同じである。(c) $x=\sum_{i\le n}c_iv_i$とすると$\abs{Ax}^2=\sum_{i\le r}s_i^2c_i^2\le s_1^2\abs x^2$で、$x=v_1$で等号になる（$r=0$では両辺$0$）。また$\norm A_F^2=\operatorname{tr}(A^\top A)$は固有値の和である。
+\end{proof}
+
+\textbf{一意なのは特異値だけである。}　まず、$(u_i,v_i)$を$(-u_i,-v_i)$に替えても\cref{eq:09-svd}は変わらない。特異値が重複すると、自由度はさらに大きい。単位行列$I_2$は、\emph{どの}直交行列$Q$でも$I_2=QI_2Q^\top$と分解できる。$s_i$がほかの正の特異値と異なるときは、$v_i$は$A^\top A$の固有値$s_i^2$の単位固有ベクトルで、固有空間は1次元、$u_i=Av_i/s_i$なので、組$(u_i,v_i)$は同時の符号を除いて決まる。また$i>r$の$u_i$、$v_i$は、$\ker A^\top$、$\ker A$の正規直交基底なら何でもよい。
+
+\begin{reidai}\label{reidai:09-svd}
+$A=\begin{pmatrix}1&1\\1&1\\0&0\end{pmatrix}$の特異値分解を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:09-svd}
+$A^\top A=\begin{pmatrix}2&2\\2&2\end{pmatrix}$の固有値は$4,0$で、固有ベクトルは$v_1=(1,1)^\top/\sqrt2$、$v_2=(1,-1)^\top/\sqrt2$である。$r=1$、$s_1=2$、$u_1=Av_1/2=(1,1,0)^\top/\sqrt2$。$u_2,u_3$は$u_1$に直交する正規直交系として$(1,-1,0)^\top/\sqrt2$、$(0,0,1)^\top$をとれる。和の形では$A=2u_1v_1^\top$である。
+\end{kaitou}
+
+\begin{warnbox}
+特異値は固有値の絶対値ではない。$\begin{pmatrix}0&1\\0&0\end{pmatrix}$の固有値は$0,0$だが、特異値は$1$である。実対称行列では、\cref{thm:09-spec}の固有値を使って$A^\top A$の固有値が$\mu_i^2$になるので、特異値は$\abs{\mu_i}$（の正のもの）である。
+\end{warnbox}
+
+\subsection*{QR分解}
+
+特異値分解は固有値の計算を必要とする。列が一次独立な行列には、もっと手軽な分解がある。
+
+\begin{meidai}[QR分解]\label{prop:09-qr}
+(H1) $A\in M_{m\times n}(\R)$の列は一次独立である。このとき、$Q^\top Q=I_n$となる$Q\in M_{m\times n}(\R)$と、対角成分が正の$n$次上三角行列$R$があって$A=QR$となる。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$A$の列$a_1,\dots,a_n$を順に直交化する。$j$番目で$w_j=a_j-\sum_{i<j}(q_i^\top a_j)q_i$とおく。(H1)より$a_j$は$a_1,\dots,a_{j-1}$の張る空間（$q_1,\dots,q_{j-1}$の張る空間に等しい）に入らないので$w_j\ne0$で、$q_j=w_j/\abs{w_j}$とおける。$a_j=\sum_{i<j}(q_i^\top a_j)q_i+\abs{w_j}q_j$が$A=QR$の第$j$列である。
+\end{proof}
+(H1)を外すと、$R$を可逆にはできない（$A=QR$で$Q^\top Q=I$、$R$が可逆なら、$\operatorname{rank}A=n$になる）。
+
+\section{低い階数の行列による近似}\label{sec:09-ey}
+
+画像や表のデータを行列$A$とみるとき、階数$k$の行列は$k$組の「行の型と列の型の積」の和で表せる。少ない組で$A$を最もよく表すには、どれを残せばよいか。$0\le k<r$に対し、大きい方から$k$項で打ち切った
+\[
+A_k=\sum_{i=1}^ks_iu_iv_i^\top\qquad(k\ge r\text{なら}A_k=A)
+\]
+が答えになる。まず作用素ノルムで示す。
+
+\begin{teiri}[エッカート・ヤングの定理：作用素ノルム]\label{thm:09-eyop}
+(H1) $A\in M_{m\times n}(\R)$、(H2) $k$は$0$以上の整数で、$B\in M_{m\times n}(\R)$は$\operatorname{rank}B\le k$をみたす。このとき
+\[
+\norm{A-B}\ge s_{k+1}(A)
+\]
+で、$B=A_k$は$\operatorname{rank}A_k\le k$と等号をみたす。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$k\ge r$なら$s_{k+1}=0$、$A_k=A$で、不等式は右辺が$0$、等号は$\norm{A-A}=0$である。$k<r$とする。(H2)と(K1)より$\dim\ker B\ge n-k$である。$S=\operatorname{span}(v_1,\dots,v_{k+1})$は$k+1$次元なので、$\dim\ker B+\dim S>n$となり、(K1)より単位ベクトル$x=\sum_{i\le k+1}c_iv_i\in\ker B$がある。このとき
+\[
+\abs{(A-B)x}^2=\abs{Ax}^2=\sum_{i\le k+1}s_i^2c_i^2\ge s_{k+1}^2\sum_{i\le k+1}c_i^2=s_{k+1}^2.
+\]
+よって$\norm{A-B}\ge s_{k+1}$である。$A-A_k=\sum_{i>k}s_iu_iv_i^\top$は特異値分解の形なので、\cref{prop:09-read}(c)より$\norm{A-A_k}=s_{k+1}$である。
+\end{proof}
+
+\begin{kei}[ワイルの不等式]\label{cor:09-weyl}
+(H1) $X,Y\in M_{m\times n}(\R)$、(H2) $i,j\ge1$は整数とする。このとき$s_{i+j-1}(X+Y)\le s_i(X)+s_j(Y)$である。とくに、(H1)のもとで、すべての$i$で$\abs{s_i(X)-s_i(Y)}\le\norm{X-Y}$となる。\ \Shoumei
+\end{kei}
+\begin{proof}
+\cref{thm:09-eyop}より、$\operatorname{rank}B_1\le i-1$で$\norm{X-B_1}=s_i(X)$、$\operatorname{rank}B_2\le j-1$で$\norm{Y-B_2}=s_j(Y)$となる$B_1,B_2$がある。$\operatorname{rank}(B_1+B_2)\le i+j-2$なので、同じ定理の下からの評価を$X+Y$に使って
+\[
+s_{i+j-1}(X+Y)\le\norm{(X-B_1)+(Y-B_2)}\le s_i(X)+s_j(Y).
+\]
+後半は、$j=1$として$X=Y+(X-Y)$に使い、$X$と$Y$を入れ替える。
+\end{proof}
+特異値は行列を少し動かしても少ししか動かない。固有値ではそうとは限らない。$\begin{pmatrix}0&1\\\varepsilon&0\end{pmatrix}$の固有値$\pm\sqrt\varepsilon$は、$\varepsilon$よりずっと大きく動く。
+
+次にフロベニウスノルム、つまり成分の差の2乗和で測る。
+
+\begin{teiri}[エッカート・ヤングの定理：フロベニウスノルム]\label{thm:09-eyf}
+\cref{thm:09-eyop}の(H1)、(H2)のもとで
+\[
+\norm{A-B}_F^2\ge\sum_{i>k}s_i^2
+\]
+で、$B=A_k$で等号になる。さらに(H3) $1\le k<r$かつ$s_k>s_{k+1}$なら、等号になる$B$は$A_k$だけである。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$P$を$\operatorname{Im}B$への直交射影とする。$A$と$B$の第$j$列を$a_j,b_j$とすると、$Pa_j-b_j\in\operatorname{Im}B$と$a_j-Pa_j$は直交するので、列ごとに(K2)の等式を足して
+\begin{equation}\label{eq:09-pyth}
+\norm{A-B}_F^2=\norm{A-PA}_F^2+\norm{PA-B}_F^2,\qquad\norm{A-PA}_F^2=\norm A_F^2-\norm{PA}_F^2.
+\end{equation}
+直交行列を掛けても$\norm{\cdot}_F$は変わらないので、$\norm{PA}_F=\norm{PU\Sigma}_F$である。$PU\Sigma$の第$i$列は$s_iPu_i$（$i>r$では$0$）だから、$w_i=\abs{Pu_i}^2$とおくと
+\[
+\norm{PA}_F^2=\sum_{i=1}^ms_i^2w_i,\qquad0\le w_i\le1,\qquad\sum_{i=1}^mw_i=\operatorname{tr}(U^\top PU)=\operatorname{tr}P\le k.
+\]
+ここで「重み$w_i$が$1$以下で合計が$k$以下なら、重みつきの和は大きい方から$k$個の和を超えない」ことを示す。$k<m$とする（$k\ge m$では$w_i\le1$から直ちに従う）。$\rho=s_k^2$（$k=0$なら$\rho=s_1^2$）とおくと、次は恒等式である。
+\begin{equation}\label{eq:09-weights}
+\sum_{i\le k}s_i^2-\sum_{i\le m}s_i^2w_i=\sum_{i\le k}(s_i^2-\rho)(1-w_i)+\sum_{i>k}(\rho-s_i^2)w_i+\rho\Bigl(k-\sum_{i\le m}w_i\Bigr).
+\end{equation}
+右辺の各項は$0$以上なので、$\norm{PA}_F^2\le\sum_{i\le k}s_i^2$となる。\cref{eq:09-pyth}から主張の不等式が出る。$A-A_k$は特異値$s_{k+1},\dots,s_r$をもつので、$B=A_k$で等号になる。
+
+(H3)のもとで等号とする。このとき$\norm{PA-B}_F=0$で、\cref{eq:09-weights}の左辺は$0$だから、右辺の各項も$0$である。(H3)より$\rho=s_k^2>s_{k+1}^2\ge0$である。第2の和から$i>k$で$w_i=0$、第3の項から$\sum_{i\le m}w_i=k$となる。よって$\sum_{i\le k}w_i=k$で、$w_i\le1$より$i\le k$で$w_i=1$、すなわち$Pu_i=u_i$である。$\dim\operatorname{Im}P\le k$なので、$P$は$u_1,\dots,u_k$の張る空間への射影で、$B=PA=A_k$となる。
+\end{proof}
+
+\textbf{最良近似が一意でない場合。}　$s_k=s_{k+1}>0$なら、$A_k$の$s_ku_kv_k^\top$を$s_{k+1}u_{k+1}v_{k+1}^\top$に取り替えた行列も、誤差の特異値の組が同じで、$A_k$と異なる。2つのノルムの両方で最良である。$A=I_2$、$k=1$では、単位ベクトル$q$ごとの$qq^\top$がすべて最良で、無数にある。作用素ノルムでは、$s_k>s_{k+1}$でも一意とは限らない。$A=\operatorname{diag}(2,1)$、$k=1$で$B=\operatorname{diag}(c,0)$とすると$\norm{A-B}=\max(\abs{2-c},1)$なので、$1\le c\le3$のすべての$B$が最小値$1$を与える。
+
+\begin{hanrei}[ノルムを取り替えると打ち切りは最良でない]\label{cex:09-maxnorm}
+誤差を成分の絶対値の最大で測る。階数の条件は同じである。$A=\operatorname{diag}(2,1)$、$k=1$のとき、特異値が$2>1$なので打ち切りは$A_1=\operatorname{diag}(2,0)$の1つだけで、その誤差は$1$である。一方、$B=\frac13\begin{pmatrix}4&2\\2&1\end{pmatrix}$は階数$1$で、$A-B=\frac23\begin{pmatrix}1&-1\\-1&1\end{pmatrix}$だから誤差は$2/3$である。定理は、直交行列を掛けても値が変わらないノルムの性質（$\norm{\cdot}$と$\norm{\cdot}_F$はこれをもつ）に支えられている。
+\end{hanrei}
+
+\noindent\textbf{使われる場所}：\cref{thm:09-cont}、\cref{enshu:09-A3,enshu:09-C1}、主成分分析、ML1（次元削減）。
+
+\section{擬似逆行列と最小二乗}\label{sec:09-pinv}
+
+可逆でない$A$にも「逆にあたるもの」がほしい。特異値分解を見れば、$s_i$倍を$1/s_i$倍に戻し、つぶれた方向は$0$のままにするのが自然である。この行列を、分解を使わない4つの条件で特徴づける。
+
+\begin{teigi}[ムーア・ペンローズ逆行列]\label{def:09-pinv}
+$A\in M_{m\times n}(\R)$に対し、次の4条件をみたす$G\in M_{n\times m}(\R)$を$A$の\emphx{ムーア・ペンローズ逆行列}（Moore--Penrose inverse）、または擬似逆行列という。
+\[
+\jno{1}\ AGA=A,\quad\jno{2}\ GAG=G,\quad\jno{3}\ (AG)^\top=AG,\quad\jno{4}\ (GA)^\top=GA.
+\]
+\end{teigi}
+当てはまる例は可逆行列の$A^{-1}$である。当てはまらない例として、$A=\begin{pmatrix}1&0\\0&0\end{pmatrix}$に対する$G=\begin{pmatrix}1&0\\1&0\end{pmatrix}$は(1)、(2)、(3)をみたすが、$GA=G$が対称でないので(4)をみたさない。
+
+\begin{teiri}[存在と一意性]\label{thm:09-pinv}
+(H1) $A\in M_{m\times n}(\R)$とする。このとき4条件をみたす$G$はただ1つあり、\cref{eq:09-svd}を使って
+\[
+A^+=V\Sigma^+U^\top=\sum_{i=1}^r\frac1{s_i}v_iu_i^\top
+\]
+と書ける（$\Sigma^+$は$(i,i)$成分が$1/s_i$（$i\le r$）の$n\times m$行列）。$AA^+$は$\operatorname{Im}A$への、$A^+A$は$\operatorname{Im}A^\top$への直交射影である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+\textbf{存在。}$J_r$で、左上の$r$個の対角成分が$1$、ほかが$0$の正方行列を表す。$V^\top V=I$、$U^\top U=I$より$AA^+=UJ_rU^\top=\sum_{i\le r}u_iu_i^\top$、$A^+A=\sum_{i\le r}v_iv_i^\top$である。どちらも対称で、(3)、(4)が成り立つ。\cref{prop:09-read}(b)より、これらは$\operatorname{Im}A$、$\operatorname{Im}A^\top$への直交射影である。$AA^+$は$A$の列を変えず、$A^+A$は$v_i$（$i\le r$）を変えないので、(1)、(2)も成り立つ。
+
+\textbf{一意性。}$G,H$がともに4条件をみたすとする。まず(1)を$H$に使い、$AG=(AHA)G=(AH)(AG)$である。両辺を転置し、(3)を使うと$AG=(AG)(AH)=(AGA)H=AH$となる。同じように$GA=G(AHA)=(GA)(HA)$を転置し、(4)を使うと$GA=(HA)(GA)=H(AGA)=HA$である。最後に(2)より$G=GAG=G(AH)=(GA)H=HAH=H$。
+\end{proof}
+
+列が一次独立なら$A^+=(A^\top A)^{-1}A^\top$、行が一次独立なら$A^+=A^\top(AA^\top)^{-1}$である。どちらも4条件を代入すれば確かめられる。
+
+\begin{teiri}[最小ノルム最小二乗解]\label{thm:09-ls}
+(H1) $A\in M_{m\times n}(\R)$、(H2) $b\in\R^m$とする。
+\begin{enumerate}[label=(\alph*),leftmargin=*,nosep]
+\item $x$が$\abs{Ax-b}$を最小にすることと、$Ax=AA^+b$、および正規方程式$A^\top Ax=A^\top b$は同値である。
+\item 最小にする$x$の全体は$A^+b+\ker A$である。
+\item その中で$\abs x$が最小のものは$A^+b$だけである。\ \Shoumei
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+$p=AA^+b$は$b$の$\operatorname{Im}A$への直交射影である（\cref{thm:09-pinv}）。$Ax-p\in\operatorname{Im}A$と$p-b$は直交するので
+\[
+\abs{Ax-b}^2=\abs{Ax-p}^2+\abs{p-b}^2.
+\]
+$p=A(A^+b)$だから第1項は$0$にできる。よって最小になるのは$Ax=p$のときである。$Ax=p$なら、$p-b\in(\operatorname{Im}A)^\perp=\ker A^\top$より$A^\top Ax=A^\top p=A^\top b$。逆に$A^\top Ax=A^\top b=A^\top p$なら、$Ax-p$は$\operatorname{Im}A\cap\ker A^\top=\{0\}$に入る。以上で(a)。(b)は$Ax=A(A^+b)$を解けばよい。(c) 定義の条件(2)より$A^+b=(A^+A)(A^+b)$で、これは$\operatorname{Im}A^\top=(\ker A)^\perp$に入る。よって$z\in\ker A$に対し$\abs{A^+b+z}^2=\abs{A^+b}^2+\abs z^2$である。
+\end{proof}
+
+\begin{reidai}\label{reidai:09-ls}
+\cref{reidai:09-svd}の$A$と$b=(1,3,2)^\top$について、最小二乗解の全体と最小ノルム解を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:09-ls}
+$A^+=\frac12v_1u_1^\top=\frac14\begin{pmatrix}1&1&0\\1&1&0\end{pmatrix}$で、$A^+b=(1,1)^\top$。最小二乗解は$x_1+x_2=2$をみたす$x$の全体で、原点にいちばん近いのが$(1,1)^\top$である（\cref{fig:09-ls}）。残差は$b-A(1,1)^\top=(-1,1,2)^\top$で、大きさは$\sqrt6$。
+\end{kaitou}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=0.8,>=Stealth]
+\begin{scope}
+\draw[->,bkgray] (-0.6,0)--(3,0) node[right]{$x_1$}; \draw[->,bkgray] (0,-0.6)--(0,3) node[above]{$x_2$};
+\draw[very thick,bkblue] (-0.4,2.4)--(2.4,-0.4) node[right]{$x_1+x_2=2$};
+\draw[->,thick,bkred] (0,0)--(1,1) node[above right]{$A^+b$};
+\node at (1.2,-1.1) {入力の空間：最小二乗解の直線};
+\end{scope}
+\begin{scope}[xshift=7.5cm]
+\draw[very thick,bkblue] (-0.3,0)--(4,0) node[right]{$\operatorname{Im}A$};
+\fill (0,0) circle(1.5pt) node[below]{$0$};
+\draw[->,thick] (0,0)--(2.6,2.1) node[above]{$b$};
+\draw[dashed,thick] (2.6,2.1)--(2.6,0) node[midway,right]{残差$b-AA^+b$};
+\draw (2.35,0)--(2.35,0.25)--(2.6,0.25);
+\node[below] at (2.6,0) {$AA^+b$};
+\node at (1.8,-1.1) {出力の空間（模式図）};
+\end{scope}
+\end{tikzpicture}
+\caption{出力の側で$b$を$\operatorname{Im}A$に射影し、入力の側で解の集合から原点に最も近い点を選ぶ。}\label{fig:09-ls}
+\end{figure}
+
+列が一次独立な場合は、\cref{prop:09-qr}の$A=QR$を使うと計算が簡単である。$(I-QQ^\top)b$は$Q(Rx-Q^\top b)$に直交するので
+\[
+\abs{Ax-b}^2=\abs{Rx-Q^\top b}^2+\abs{(I-QQ^\top)b}^2
+\]
+となり、最小二乗解は上三角の方程式$Rx=Q^\top b$を下から順に解けば得られる。正規方程式の行列$A^\top A$を作らなくてよいことの意味は、\cref{sec:09-cond}で分かる。直交射影と、観測値が正規分布に従うときの二乗和の分布は、既存ノート「射影行列と二次形式」にある。
+
+\textbf{逆行列の公式は、そのままは使えない。}　可逆行列では$(AB)^{-1}=B^{-1}A^{-1}$だが、擬似逆では一般に$(AB)^+\ne B^+A^+$である。
+
+\begin{hanrei}[$(AB)^+\ne B^+A^+$]\label{cex:09-product}
+$A=\begin{pmatrix}1&0\\0&0\end{pmatrix}$、$B=\begin{pmatrix}1&1\\0&1\end{pmatrix}$とする。$A^+=A$で、$B$は可逆だから$B^+=B^{-1}=\begin{pmatrix}1&-1\\0&1\end{pmatrix}$である。$AB=\begin{pmatrix}1&1\\0&0\end{pmatrix}$は階数$1$で、行$(1,1)$の擬似逆の公式から
+\[
+(AB)^+=\frac12\begin{pmatrix}1&0\\1&0\end{pmatrix},\qquad B^+A^+=\begin{pmatrix}1&0\\0&0\end{pmatrix}.
+\]
+右の行列は$(AB)G=\operatorname{diag}(1,0)$をみたすが、$G(AB)=\begin{pmatrix}1&1\\0&0\end{pmatrix}$が対称でなく、条件(4)が壊れる。$A$の列が一次独立で、$B$の行が一次独立なら公式は成り立つ（\cref{enshu:09-B1}）。この例では$B$の行は一次独立で、$A$の列だけが一次独立でない。
+\end{hanrei}
+
+\section{擬似逆の連続性}\label{sec:09-cont}
+
+逆行列は、可逆な行列の上で連続である。擬似逆はそうでない。$A_\varepsilon=\operatorname{diag}(1,\varepsilon)$（$\varepsilon>0$）では$A_\varepsilon^+=\operatorname{diag}(1,1/\varepsilon)$で、$\varepsilon\to0$で発散する。極限の$A_0=\operatorname{diag}(1,0)$の擬似逆は$\operatorname{diag}(1,0)$である。壊れる原因が階数の変化だけであることを示す。
+
+\begin{hodai}[2つの擬似逆の差]\label{lem:09-wedin}
+(H1) $A,B\in M_{m\times n}(\R)$なら
+\[
+B^+-A^+=-B^+(B-A)A^++B^+B^{+\top}(B-A)^\top(I-AA^+)+(I-B^+B)(B-A)^\top A^{+\top}A^+.
+\]
+\ \Shoumei
+\end{hodai}
+\begin{proof}
+右辺の第1項は$-B^+BA^++B^+AA^+$である。第2項では、\cref{def:09-pinv}の(1)、(3)より$A^\top(I-AA^+)=A^\top-(AA^+A)^\top=0$で、(2)、(3)より$B^+B^{+\top}B^\top=B^+(BB^+)^\top=B^+$だから、第2項は$B^+-B^+AA^+$になる。第3項では、(1)、(4)より$(I-B^+B)B^\top=0$（$B^\top=(BB^+B)^\top=B^+BB^\top$）、(4)、(2)より$A^\top A^{+\top}A^+=(A^+A)^\top A^+=A^+$だから、第3項は$-(I-B^+B)A^+=-A^++B^+BA^+$になる。3つを足すと$B^+-A^+$が残る。
+\end{proof}
+
+\begin{teiri}[擬似逆が連続になる条件]\label{thm:09-cont}
+(H1) $A,A_k\in M_{m\times n}(\R)$（$k=1,2,\dots$）、(H2) $A_k\to A$とする。このとき、$A_k^+\to A^+$となるための必要十分条件は、ある番号から先で$\operatorname{rank}A_k=\operatorname{rank}A$となることである。\ \Shoumei
+\end{teiri}
+\begin{proof}
+\textbf{必要性。}$A_k^+\to A^+$なら、(H2)と合わせて$A_kA_k^+\to AA^+$である。直交射影のトレースは像の次元なので（(K2)）、$\operatorname{rank}A_k=\operatorname{tr}(A_kA_k^+)\to\operatorname{tr}(AA^+)=\operatorname{rank}A$となる。整数の列だから、ある番号から先で等しい。
+
+\textbf{十分性。}$r=\operatorname{rank}A$とする。$r=0$なら、大きい$k$で$A_k=0=A$である。$r\ge1$なら、\cref{cor:09-weyl}より$s_r(A_k)\ge s_r(A)-\norm{A_k-A}$で、(H2)より大きい$k$で右辺は$s_r(A)/2$以上になる。$\operatorname{rank}A_k=r$なので、$\norm{A_k^+}=1/s_r(A_k)\le2/s_r(A)$と有界である。\cref{lem:09-wedin}を$B=A_k$に使う。$I-AA^+$と$I-A_k^+A_k$は直交射影でノルムは$1$以下なので
+\[
+\norm{A_k^+-A^+}\le\bigl(\norm{A_k^+}\,\norm{A^+}+\norm{A_k^+}^2+\norm{A^+}^2\bigr)\norm{A_k-A}\to0 .
+\]
+\end{proof}
+
+階数が変わる側も具体的に分かる。(H2)のもとで、大きい$k$では$s_r(A_k)>0$なので階数は下がらない。階数が$r$より大きい$k$が無限にあれば、その$k$では\cref{cor:09-weyl}より$s_{r+1}(A_k)\le\norm{A_k-A}\to0$で、$\norm{A_k^+}\ge1/s_{r+1}(A_k)\to\infty$となる。近づけるほど擬似逆は大きくなる。このため数値計算では、小さな特異値を$0$とみなすかどうかの閾値が結果を左右する。
+
+\noindent\textbf{使われる場所}：\cref{sec:09-tikhonov}の動機、PR9（逆問題）。
+
+\section{条件数}\label{sec:09-cond}
+
+$Ax=b$の右辺に誤差$\delta b$があると、解はどれだけずれるか。$\delta x=A^{-1}\delta b$だから$\abs{\delta x}\le\abs{\delta b}/s_n$である。大きさは解との比で測らないと意味がない。
+
+\begin{teigi}[条件数]\label{def:09-cond}
+$A\in M_{m\times n}(\R)$の列が一次独立のとき、$\kappa(A)=s_1/s_n$を$A$の（2ノルムの）\emphx{条件数}（condition number）という。$A$が正方なら$\kappa(A)=\norm A\,\norm{A^{-1}}$である。
+\end{teigi}
+当てはまる例：直交行列は$\kappa=1$。当てはまらない例：$\operatorname{diag}(1,0)$は列が一次独立でないので定義しない（$\infty$と書くこともある）。条件数が大きいことを\emphx{悪条件}（ill-conditioned）という。行列式が小さいこととは別である。$\varepsilon I$の行列式は$\varepsilon^n$だが$\kappa=1$である。
+
+\begin{teiri}[右辺の誤差と相対誤差]\label{thm:09-cond}
+(H1) $A$は$n$次の可逆な実行列、(H2) $b\ne0$、(H3) $Ax=b$、$A(x+\delta x)=b+\delta b$とする。このとき
+\[
+\frac{\abs{\delta x}}{\abs x}\le\kappa(A)\frac{\abs{\delta b}}{\abs b}.
+\]
+$\delta b\ne0$なら、等号の条件は、$b$が$s_i=s_1$である$u_i$の張る空間に入り、$\delta b$が$s_i=s_n$である$u_i$の張る空間に入ることである。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(H3)より$\abs b=\abs{Ax}\le s_1\abs x$。(H1)、(H3)より$\delta x=A^{-1}\delta b=\sum_is_i^{-1}(u_i^\top\delta b)v_i$で、$\abs{\delta x}^2=\sum_is_i^{-2}(u_i^\top\delta b)^2\le s_n^{-2}\abs{\delta b}^2$。(H2)より$x\ne0$なので、2つを掛けて$\abs x\,\abs b$で割る。$\delta b\ne0$のとき等号は、2つの不等式がともに等号の場合に限る。後者は$s_i>s_n$の$i$で$u_i^\top\delta b=0$となることと同値である。前者は、$x=\sum c_iv_i$と書くと$s_i<s_1$の$i$で$c_i=0$となること、すなわち$b=\sum s_ic_iu_i$がそのような$u_i$を含まないことと同値である。
+\end{proof}
+
+\begin{reidai}\label{reidai:09-cond}
+$A=\begin{pmatrix}1&1\\1&1.01\end{pmatrix}$、$b=(2,2.01)^\top$とする。解と、$\delta b=(0,0.01)^\top$を加えたときの解を求め、条件数と比べよ。
+\end{reidai}
+\begin{kaitou}{reidai:09-cond}
+解は$x=(1,1)^\top$で、$b+\delta b=(2,2.02)^\top$の解は$(0,2)^\top$である。$A$は対称で固有値は$\{2.01\pm\sqrt{0.01^2+4}\}/2$（どちらも正）なので、$\sqrt{4.0001}=2.000025$より$s_1=2.0050125$、$s_2=0.0049875$、$\kappa=402.0$。相対誤差は$\abs{\delta x}/\abs x=1$、右辺の相対誤差は$0.01/\sqrt{4+4.0401}=0.00353$で、拡大率は$283.6$となり、上限$402.0$以内である。
+\end{kaitou}
+
+(H1)の正方という仮定は外せない。$A=(1,0)^\top$（列は一次独立で$\kappa=1$）、$b=(\varepsilon,1)^\top$、$\delta b=(\varepsilon,0)^\top$の最小二乗解は$x=\varepsilon$、$x+\delta x=2\varepsilon$で、相対誤差は$1$だが$\abs{\delta b}/\abs b\approx\varepsilon$である。列が一次独立な長方形の場合は、$b$を$AA^+b$に取り替えれば同じ形になる。すなわち$AA^+b\ne0$のとき、$x=A^+b$、$\delta x=A^+\delta b$について$\abs{\delta x}/\abs x\le\kappa(A)\abs{\delta b}/\abs{AA^+b}$である。$\abs{AA^+b}=\abs{Ax}\le s_1\abs x$と$\abs{\delta x}\le\abs{\delta b}/s_n$を組み合わせればよい。
+
+\begin{teiri}[正規方程式の条件数]\label{thm:09-normal}
+(H1) $A\in M_{m\times n}(\R)$の列は一次独立である。このとき$A^\top A$は可逆で、$\kappa(A^\top A)=\kappa(A)^2$である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(H1)より$r=n$で、\cref{prop:09-read}(a)の式$A^\top A=V\operatorname{diag}(s_1^2,\dots,s_n^2)V^\top$の対角成分はすべて正である。これは$A^\top A$の特異値分解だから、条件数は$s_1^2/s_n^2$である。
+\end{proof}
+
+\textbf{2乗の影響。}　$A=\begin{pmatrix}1&1\\\varepsilon&0\\0&\varepsilon\end{pmatrix}$では$A^\top A=\begin{pmatrix}1+\varepsilon^2&1\\1&1+\varepsilon^2\end{pmatrix}$の固有値が$2+\varepsilon^2$と$\varepsilon^2$なので、$\kappa(A)=\sqrt{2+\varepsilon^2}/\varepsilon$である。$\varepsilon=10^{-8}$なら$\kappa(A)$は約$1.4\times10^8$だが、倍精度では$1+10^{-16}$が$1$に丸まり、計算した$A^\top A$は階数$1$の行列になる。$A$には情報が残っているのに、$A^\top A$を作った時点で失われる。
+
+乱数の行列でも確かめた。$100\times10$の行列で特異値を$1$から$1/\kappa$まで等比に並べ、$b=Ax^*$（残差$0$）を、(i) QR分解、(ii) 正規方程式で解き、$\abs{\hat x-x^*}/\abs{x^*}$の中央値（$100$個）を調べた。丸めの誤差の上限は(i)では$\kappa\mathsf u$、(ii)では$\kappa^2\mathsf u$の程度と見込まれる（丸めの解析は\cite{higham2002}が扱う）。$\kappa=10^2,\dots,10^6$で両対数の傾きがそれぞれ$1\pm0.2$、$2\pm0.2$という基準を実行の前に決めた。結果は$0.89$と$1.97$で基準を満たし、$\kappa=10^6$の中央値は(i)が$5.7\times10^{-12}$、(ii)が$2.0\times10^{-5}$だった（乱数のシードは$20261227$。中央値のブートストラップ標準誤差はそれぞれ約$0.9\times10^{-12}$、$0.13\times10^{-5}$）。後から追加したシード$20270201$、$20270202$でも基準を満たし、傾きは(i)が$0.89$、(ii)が$1.98$から$1.99$だった。この比較は残差が$0$の場合である。行列に誤差$E$があると、\cref{lem:09-wedin}の右辺の第2項は、残差$(I-AA^+)b$を通して誤差が$1/s_n^2$の程度まで広がりうることを示す。したがって残差が大きい問題では、QR分解を使っても条件数の2乗が効くことがある。
+
+\section{チホノフ正則化}\label{sec:09-tikhonov}
+
+小さな特異値があると、$A^+b$は$b$の誤差を$1/s_i$倍に広げる。そこで、残差だけでなく解の大きさにも罰則をつけ、
+\[
+J_\lambda(x)=\abs{Ax-b}^2+\lambda\abs x^2\qquad(\lambda>0)
+\]
+を最小にする。これを\emphx{チホノフ正則化}（Tikhonov regularization）という。
+
+\begin{teiri}[正則化解と擬似逆]\label{thm:09-tikh}
+(H1) $A\in M_{m\times n}(\R)$、$b\in\R^m$、(H2) $\lambda>0$とする。
+\begin{enumerate}[label=(\alph*),leftmargin=*,nosep]
+\item $J_\lambda$を最小にする$x$はただ1つで、
+\[
+x_\lambda=(A^\top A+\lambda I)^{-1}A^\top b=\sum_{i=1}^r\frac{s_i}{s_i^2+\lambda}(u_i^\top b)v_i .
+\]
+\item $\lambda\downarrow0$で$(A^\top A+\lambda I)^{-1}A^\top\to A^+$である。$r\ge1$なら、差の作用素ノルムは$\lambda/\{s_r(s_r^2+\lambda)\}$に等しい。\ \Shoumei
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+(a) (H2)より$x\ne0$で$x^\top(A^\top A+\lambda I)x=\abs{Ax}^2+\lambda\abs x^2>0$なので、$A^\top A+\lambda I$は可逆である。$x_\lambda$は$A^\top(Ax_\lambda-b)+\lambda x_\lambda=0$をみたすから、任意の$h$について、展開の1次の項が消えて
+\[
+J_\lambda(x_\lambda+h)=J_\lambda(x_\lambda)+\abs{Ah}^2+\lambda\abs h^2.
+\]
+右辺は$h\ne0$で$J_\lambda(x_\lambda)$より大きい。和の表示は、$(A^\top A+\lambda I)v_i=(s_i^2+\lambda)v_i$（$i>r$では$s_i=0$）と$A^\top b=\sum_{i\le r}s_i(u_i^\top b)v_i$から出る。
+(b) (a)より
+\[
+(A^\top A+\lambda I)^{-1}A^\top-A^+=-\sum_{i\le r}\frac{\lambda}{s_i(s_i^2+\lambda)}v_iu_i^\top .
+\]
+係数は$s_i$が小さいほど大きいので、\cref{prop:09-read}(c)よりノルムは$i=r$の係数である。$r=0$では両辺の行列が$0$である。
+\end{proof}
+(H2)で$\lambda=0$とすると、列が一次独立でないとき最小にする$x$が無数にあり（\cref{thm:09-ls}(b)）、$A^\top A$の逆行列もない。$x_\lambda$は、各成分を$A^+b$の$s_i^2/(s_i^2+\lambda)$倍に縮めたものである。$s_i^2\gg\lambda$の方向はほぼそのまま残り、$s_i^2\ll\lambda$の方向は抑えられる。
+
+\begin{teiri}[偏りと雑音の増幅]\label{thm:09-error}
+(H1) $A\in M_{m\times n}(\R)$、(H2) $\lambda>0$、(H3) 観測は$b=Ax^*+e$（$x^*\in\R^n$、$e\in\R^m$）とする。このとき$x_\lambda-x^*=\beta_\lambda+\eta_\lambda$で
+\[
+\beta_\lambda=-\sum_{i\le r}\frac{\lambda}{s_i^2+\lambda}(v_i^\top x^*)v_i-\sum_{i>r}(v_i^\top x^*)v_i,\qquad\eta_\lambda=\sum_{i\le r}\frac{s_i}{s_i^2+\lambda}(u_i^\top e)v_i .
+\]
+$\abs{\eta_\lambda}\le\abs e/(2\sqrt\lambda)$である。さらに(H4) $e$が確率変数で、$E[e]=0$、$E[ee^\top]=\sigma^2I_m$なら
+\begin{equation}\label{eq:09-mse}
+E\abs{x_\lambda-x^*}^2=\abs{\beta_\lambda}^2+\sigma^2\sum_{i\le r}\frac{s_i^2}{(s_i^2+\lambda)^2}.
+\end{equation}
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+(H3)より$u_i^\top b=s_iv_i^\top x^*+u_i^\top e$（$i\le r$）である。これを\cref{thm:09-tikh}(a)に入れ、$x^*=\sum_{i\le n}(v_i^\top x^*)v_i$を引く。相加相乗平均より$s_i^2+\lambda\ge2s_i\sqrt\lambda$なので、$\eta_\lambda$の係数は$1/(2\sqrt\lambda)$以下で、$\sum_{i\le r}(u_i^\top e)^2\le\abs e^2$から上界が出る。(H4)のもとでは$E[\eta_\lambda]=0$で、$\beta_\lambda$は定数だから交差項の期待値は$0$である。また$E[(u_i^\top e)^2]=u_i^\top E[ee^\top]u_i=\sigma^2$である。
+\end{proof}
+
+$\beta_\lambda$を\emphx{偏り}（bias）という。$\lambda$を大きくすると偏りは大きくなり（各係数$\lambda/(s_i^2+\lambda)$は$\lambda$の増加関数）、雑音の項は小さくなる。このため誤差は、$\lambda$に対してU字の形になることが多い（\cref{sec:09-num}）。いつもそうなるわけではない。$x^*=0$なら偏りは$0$で、誤差は$\lambda$とともに減る。また、$\abs e\le\delta$のもとで$\delta\to0$とするとき、$\lambda\to0$かつ$\delta^2/\lambda\to0$となるように$\lambda$を選べば、$\abs{\eta_\lambda}\le\delta/(2\sqrt\lambda)\to0$で、$x_\lambda\to A^+Ax^*$となる。$\ker A$の方向の成分は、データからは戻らない。
+
+\textbf{パラメータの選び方と、リッジ回帰。}　実際には$x^*$を知らないので、\cref{eq:09-mse}を最小にする$\lambda$は計算できない。残差が雑音の大きさ程度になる$\lambda$を選ぶ方法（discrepancy principle）、残差と解の大きさを両対数でかいて角を選ぶ方法（L-curve）、交差検証などがある\cite{hansen2010}。この章では性質を証明しない。回帰分析の\emphx{リッジ回帰}（ridge regression）は、$A$を計画行列、$x$を回帰係数としたチホノフ正則化と同じ式である。$e\sim N(0,\sigma^2I)$で、事前分布が$x\sim N(0,\sigma_x^2I)$、$x$と$e$が独立なら、事後密度の対数は定数を除いて$-J_\lambda(x)/(2\sigma^2)$（$\lambda=\sigma^2/\sigma_x^2$）になり、$x_\lambda$は事後分布の最頻値である。この式は$x$の2次式で2次の部分が負定値だから、事後分布は正規分布であり、$x_\lambda$は事後平均でもある。推定量としての統計的な性質は、PR9（逆問題）と ST の冊で扱う予定である。無限次元の場合の理論は M7 の後の章で扱う予定である。
+
+\section{数値：積分の不良設定性}\label{sec:09-num}
+
+$y(t)=\int_0^tx(s)\,\dd s$の観測から$x$を求める。微分すればよいが、微分は誤差を大きくする。この難しさは特異値の減り方に現れる。連続の場合、積分作用素$(Vx)(t)=\int_0^tx$（ヴォルテラ作用素）の$L^2(0,1)$での特異値は$s_j=2/\{(2j-1)\pi\}$である（M7 第I巻の演習8.6）。幅$h=1/n$で$y_i=h\sum_{j\le i}x_j$と離散化した行列$A$の特異値は
+\begin{equation}\label{eq:09-volterra}
+s_j(A)=\frac{h}{2\sin\theta_j},\qquad\theta_j=\frac{(2j-1)\pi}{2(2n+1)}\qquad(j=1,\dots,n)
+\end{equation}
+で、$j$を固定して$n\to\infty$とすると連続の値に近づく（\cref{enshu:09-C2}）。$s_j$は$1/j$の速さで減る。比較のために、滑らかな核をもつ作用素として、周期$1$のガウス型のぼかし$(Kx)(t)=\int_0^1k(t-s)x(s)\,\dd s$、$k(z)=\sum_{m\in\Z}c_me^{2\pi imz}$、$c_m=e^{-2\pi^2m^2\tau^2}$（$\tau=0.03$）をとる。$(K_n)_{ij}=k((i-j)/n)/n$と離散化すると、ベクトル$(e^{2\pi imj/n})_j$が固有ベクトルで、$\frac1n\sum_je^{2\pi i(p-m)j/n}$が$p-m$が$n$の倍数のとき$1$、ほかは$0$であることから、固有値は$\sum_{l\in\Z}c_{m+ln}$となる（級数は絶対収束するので和の順序を替えてよい）。$K_n$は対称で固有値がすべて正なので、固有値が特異値である。連続の値$c_m$は$e^{-(\text{定数})m^2}$の速さで減り、$m$と$-m$で重複する。
+
+倍精度の特異値分解には、$s_1$の$\mathsf u$倍程度の丸めが残る。そこで基準は実行の前に次のように決めた。(1) $n=400$の$A$で、すべての$j$の相対誤差（\cref{eq:09-volterra}との差）が$10^{-10}$以下。(2) 連続の値との相対誤差（$j\le10$の最大）の、$n=100,200,400,800$に対する両対数の傾きが$-1\pm0.2$。(3) $n=128$の$K_n$で、$c_m\ge10^{-6}$の特異値は相対誤差$10^{-8}$以下、$c_m<10^{-18}$の位置の計算値は$10^{-14}s_1$以下。(1)と(3)は満たした。(2)は満たさず、傾きは$-1.22$だった。\cref{eq:09-volterra}を展開すると、$j=10$の相対誤差は$1/(2n)+(19\pi)^2/(96n^2)+O(n^{-3})$で、$n=100$では2つの項が同じ程度の大きさである。傾き$-1$は$n$がもっと大きい所の値で、基準を決めるときに第2の項を見落としていた。基準は変えていない。この展開と計算値の差が$n^{-3}$の程度であることは、結果を見た後で確かめた。\cref{fig:09-sv}のように、ぼかしの特異値は丸めの水準で平らになる。この平らな部分は行列の性質ではなく、計算の誤差である。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\linewidth]{第1版/figs/ch09_singular.pdf}
+\caption{離散化行列の特異値（点）と理論値（線）。左は積分（両対数）、右は周期ガウス型のぼかし（縦軸が対数）。左の線は連続の場合の値$2/\{(2j-1)\pi\}$で、$j$が$n$に近いと離散化の影響で点が線から上に離れる（行列の特異値は\cref{eq:09-volterra}のとおりである）。右の下の水平な点は丸めの誤差。}\label{fig:09-sv}
+\end{figure}
+
+次に正則化の誤差を調べる。$n=200$の$A$、$x^*_j=\sin(\pi jh)$、$e\sim N(0,\sigma^2I)$、$\sigma=10^{-3}$とし、$h\abs{x_\lambda-x^*}^2$（$L^2$の誤差の2乗の離散版）を$10^{-8}\le\lambda\le1$の$41$点で調べた。基準は、(A) $400$回の実験の平均が\cref{eq:09-mse}の$h$倍と全点で標準誤差の$4$倍以内、(B) 理論の曲線の最小点が区間の内部にあり、両端の値が最小値の$3$倍以上、とした。両方を満たし、理論値の最小は$\lambda\approx6\times10^{-4}$で約$1.7\times10^{-4}$、左端では約$8.0\times10^{-2}$、右端では約$0.31$だった（\cref{fig:09-u}）。乱数のシードは$20261226$で、$41$点の平均の相対標準誤差は$0.8\%$以下である。後から追加したシード$20270101$、$20270102$でも(A)を満たした（(B)は理論値だけの条件なので、シードによらない）。$\lambda\to0$では雑音の項が、大きい$\lambda$では偏りが支配する。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.6\linewidth]{第1版/figs/ch09_ucurve.pdf}
+\caption{正則化の誤差（両対数）。実線は理論値、点は実験の平均、破線は偏り、点線は雑音の項。}\label{fig:09-u}
+\end{figure}
+
+\needspace{80mm}
+\section*{章末まとめ}
+
+\begin{summarybox}
+\begin{itemize}
+\item どんな実行列も$A=U\Sigma V^\top$と分解できる。特異値は一意だが、特異ベクトルは一意とは限らない（\cref{thm:09-svd,prop:09-read}）。
+\item 階数$k$以下の行列の中で、打ち切り$A_k$は作用素ノルムとフロベニウスノルムで最良である。フロベニウスノルムでは、$1\le k<r$で$s_k>s_{k+1}$なら最良のものは$A_k$だけである（\cref{thm:09-eyop,thm:09-eyf}）。ほかのノルムでは最良とは限らない。
+\item $A^+$は4条件でただ1つに決まり、$A^+b$は最小二乗解のうちノルム最小のものである（\cref{thm:09-pinv,thm:09-ls}）。
+\item $A_k\to A$のとき、$A_k^+\to A^+$は、ある番号から先で階数が$A$と同じことと同値である（\cref{thm:09-cont}）。$(AB)^+=B^+A^+$は一般には成り立たない。
+\item 可逆な$A$と$b\ne0$について、右辺の誤差の相対値は、解では$\kappa(A)$倍以下になる（\cref{thm:09-cond}）。列が一次独立なら$\kappa(A^\top A)=\kappa(A)^2$（\cref{thm:09-normal}）。
+\item $\lambda>0$の正則化解はただ1つで、$\lambda\downarrow0$で$A^+b$に収束する。$b=Ax^*+e$のとき、誤差は偏りと雑音の項に分かれる（\cref{thm:09-tikh,thm:09-error}）。
+\end{itemize}
+\textbf{訳語}：特異値分解（singular value decomposition）、特異値（singular value）、QR分解（QR decomposition）、ムーア・ペンローズ逆行列（Moore--Penrose inverse）、最小二乗解（least squares solution）、条件数（condition number）、悪条件（ill-conditioned）、チホノフ正則化（Tikhonov regularization）、リッジ回帰（ridge regression）。
+\end{summarybox}
+
+\section{演習}\label{sec:09-ex}
+
+解答はこの章の直後にある。難易度は、A が確認、B が標準、C が院試・発展、D が研究への入口である。行列とベクトルは実数とする。
+
+\begin{enshu}\label{enshu:09-A1}\Nan{A}（目安10分。道具：\cref{thm:09-svd,thm:09-ls}）\quad
+$A=\begin{pmatrix}1&2\\2&4\end{pmatrix}$の特異値分解と$A^+$を求めよ。$b=(1,1)^\top$に対し、$\abs{Ax-b}$を最小にする$x$のうちノルムが最小のものと、そのときの残差の大きさを求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:09-A2}\Nan{A}（目安10分。道具：\cref{thm:09-cond}）\quad
+$A=\begin{pmatrix}3&1\\1&3\end{pmatrix}$の条件数を求めよ。$Ax=b$の相対誤差の評価$\abs{\delta x}/\abs x\le\kappa(A)\abs{\delta b}/\abs b$で等号となる、$0$でない$b$と$\delta b$の組を1つ与え、等号を直接確かめよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:09-A3}\Nan{A}（目安10分。道具：\cref{thm:09-eyf}）\quad
+$A=\begin{pmatrix}2&2\\-1&1\end{pmatrix}$に、フロベニウスノルムで最も近い階数$1$以下の行列を求めよ。それが1つだけかを述べ、作用素ノルムとフロベニウスノルムでの距離を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:09-B1}\Nan{B}（目安20分。道具：\cref{thm:09-pinv}）\quad
+$A\in M_{m\times p}(\R)$の列は一次独立、$B\in M_{p\times n}(\R)$の行は一次独立とする。$(AB)^+=B^+A^+$を示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:09-B2}\Nan{B}（目安25分。道具：\cref{thm:09-tikh}、\cref{def:09-cond}）\quad
+$A\in M_{m\times n}(\R)$、$\lambda>0$とする。縦に並べた行列$\tilde A=\binom{A}{\sqrt\lambda I_n}$と$\tilde b=\binom{b}{0}$を考える。
+(1) $\tilde A$の最小二乗解がチホノフ正則化の解であることを示せ。
+(2) $\tilde A$の特異値と条件数を$A$の特異値で表せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:09-B3}\Nan{B}（目安25分。道具：\cref{thm:09-svd}）\quad
+$A$を$n$次の実行列、$s_1,\dots,s_n$をその特異値（$0$も含めて$n$個）とする。$n$次の直交行列$Q$全体の上で$\norm{A-Q}_F^2$の最小値が$\sum_{i=1}^n(s_i-1)^2$であることを示し、最小にする$Q$を1つ与えよ。$A$が可逆でないときは最小にする$Q$が1つとは限らないことを例で示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:09-C1}\Nan{C}（目安50分。道具：\cref{thm:09-eyop,thm:09-eyf}）\quad
+$A$を$n$次の可逆な実行列（$n\ge2$）とし、$s_1\ge\dots\ge s_n$をその特異値とする。
+(1) $A+E$が可逆でないような$E$について、$\norm E$の最小値と$\norm E_F$の最小値を求めよ。
+(2) 相対的な距離$\min\norm E/\norm A$を$\kappa(A)$で表せ。
+(3) $\norm E_F$を最小にする$E$がただ1つであるための必要十分条件を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:09-C2}\Nan{C}（目安60分。道具：\cref{thm:09-spec}、\cref{prop:09-read}）\quad
+$h=1/n$とし、$n$次の行列$A$を、$i\ge j$で$A_{ij}=h$、$i<j$で$A_{ij}=0$と定める。
+(1) $D=hA^{-1}$と$DD^\top$を求めよ。
+(2) $DD^\top$の固有ベクトルを$w_i=\cos((2i-1)\theta)$の形で探し、$A$の特異値をすべて求めよ。
+(3) $j$を固定して$n\to\infty$としたときの、$j$番目に大きい特異値の極限を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:09-D1}\Nan{D}（計算機を使う。目安数時間）\quad
+\cref{sec:09-num}の行列$A$（積分の離散化）の$k$乗$A^k$は、$k$回積分の離散化の1つである。$k=1,2,3$について、$n$を大きくしたときの$A^k$の特異値$s_j$の減り方を調べ、「何回積分した観測から元の関数を戻すのが、どれだけ難しいか」を数量的に述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:09-D2}\Nan{D}（計算機を使う。目安数時間）\quad
+\cref{sec:09-num}のU字の曲線の設定で、$\lambda$を「残差$\abs{Ax_\lambda-b}$が$\sqrt n\,\sigma$に等しくなる値」に選ぶ。こうして選んだ$\lambda$の誤差は、誤差の期待値を最小にする$\lambda$の場合と比べて、どれだけ大きいか。$\sigma$と$x^*$を変えて調べよ。
+\end{enshu}
