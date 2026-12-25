@@ -1,0 +1,829 @@
+\setcounter{chapter}{5}
+\chapter{遺伝子制御の決定論モデル}\label{ch:06}
+
+\begin{goalbox}
+\begin{enumerate}
+\item 転写因子の結合のモデルから、3つの仮定を区別しながらヒル関数を導き、有効ヒル係数が結合部位の数を超えないことを証明できる。
+\item 負の自己制御が、同じ定常値に向かう立ち上がりを速くすることを、比較の不等式で示せる。
+\item 2つの遺伝子が抑え合う回路で、平衡点の数、安定性、解の行き先を、母数のすべての正の値について言える。
+\item 3つの遺伝子が輪になって抑え合う回路で、対称な平衡点が不安定になる条件を固有値から導き、mRNAを入れると条件が変わることを示せる。
+\item フィードフォワードループが、短い入力を無視したり、一時的な山を作ったりする仕組みを、切り替え型のモデルで計算できる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad 常微分方程式の一般論（解の存在と一意性、延長）、M5（常微分方程式・力学系）第8章の線形化の判定と第10章の分岐、M1の固有値、基本的な確率（期待値と分散）、平面の積分定理（グリーンの定理）。MB1の第1章から第4章はまだ書いていない（予定）ので、使う事実は\cref{sec:06-model}で補う。第5章は考え方（速い反応を平衡とみなす）の参照にだけ使う。生物学は高校で学ぶ程度でよい。
+
+\noindent\textbf{この章の位置}\quad 第5章では1つの酵素反応で速い変化と遅い変化を分けた。この章では同じ考えで、遺伝子の働きを調節する仕組みを、少ない変数の方程式にする。そうして得た方程式について、平衡点の数、安定性、振動の有無を、母数の値の範囲とともに調べる。分子の数が少ないときの偶然のゆらぎは扱わない（MB2）。
+
+\noindent\textbf{証明なしに使う事実}\quad
+\begin{enumerate}[label=(K\arabic*),leftmargin=*]
+\item $F:\R^n\to\R^n$が局所リプシッツ連続なら、$x'=F(x)$の初期値問題は局所的にただ1つの解をもつ。解が存在する限り有界なら、すべての$t\ge0$まで延長できる。
+\item 連続な$a,b$について、$w'+a w=b$の解は$w(t)=w(0)e^{-A(t)}+\int_0^te^{-(A(t)-A(\tau))}b(\tau)\,\dd \tau$（$A(t)=\int_0^ta$）である。したがって$w(0)\ge0$、$b\ge0$なら$w\ge0$である。
+\item 連続な$b,c\ge0$について、$P'=bR$、$R'=cP$、$P(t_1),R(t_1)\ge0$の解は、ピカールの反復の極限である。反復の各段は$0$以上なので、$t\ge t_1$で$P,R\ge0$である。
+\item 行列の固有値は、重複も込めて、成分について連続に動く。2次方程式の根は係数について連続である。
+\item （ジョルダンの曲線定理とグリーンの定理）平面の区分的に滑らかな単純閉曲線$\Gamma$は、有界な内部$\Omega$をもつ。$f,g$が$\Omega\cup\Gamma$を含む開集合で$C^1$級なら、$\iint_\Omega(f_x+g_y)\,\dd x\,\dd y=\oint_\Gamma(f\,\dd y-g\,\dd x)$（$\Gamma$は反時計回り）。単連結な開集合$D$の中の単純閉曲線の内部は、$D$に含まれる。
+\end{enumerate}
+このほかに、M5の定理8.3と定理8.4（線形化による指数安定と不安定の判定）、定理10.3（サドルノード分岐）と定理10.6（ピッチフォーク分岐）を、仮定を確かめて使う。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{この章の記号}\label{tab:06-symbols}
+\begin{tabular}{L{30mm}L{80mm}L{34mm}}
+\toprule
+記号 & 意味 & 次元（$1$は無次元） \\
+\midrule
+$m,p$ & mRNAとたんぱく質の濃度（\cref{sec:06-model}。無次元化した後も同じ字を使う） & 濃度 \\
+$g$ & 制御の関数（$0$以上$1$以下） & $1$ \\
+$\alpha_m$、$k_p$ & 転写の最大の速さ、翻訳の速度定数 & 濃度/時間、$1/$時間 \\
+$\delta_m,\delta_p$ & 分解と希釈の速度 & $1/$時間 \\
+$L$、$K$ & 結合する分子（リガンド）の濃度、占有率が半分になる濃度 & 濃度 \\
+$P_{\mathrm T},C$ & プロモーターの総量と複合体の量 & 濃度 \\
+$k_+$、$k_-$ & 結合と解離の速度定数 & 濃度$^{-n}\cdot$時間$^{-1}$、$1/$時間 \\
+$\theta$ & 占有率（結合した部位の割合。$0$以上$1$以下） & $1$ \\
+$n$ & \cref{sec:06-hill}の\cref{thm:06-adair}では結合部位の数（正の整数）。ヒル関数の指数としては$n\ge1$の実数 & $1$ \\
+$N$、$b_k$、$Z(L)$ & 結合している分子の数（確率変数）、結合の重み、結合多項式 & $1$、濃度$^{-k}$、$1$ \\
+$n_{\mathrm H}$ & 有効ヒル係数 & $1$ \\
+$\alpha$ & 無次元の最大の生産速度 & $1$ \\
+$F(v)=\alpha/(1+v^n)$ & 抑制の関数 & $1$ \\
+$k$、$\delta$ & \cref{sec:06-toggle}の最大の生産速度と分解速度 & 濃度/時間、$1/$時間 \\
+$u,v$ & \cref{sec:06-toggle}の2つのたんぱく質の無次元濃度 & $1$ \\
+$u_*$、$q=\abs{F'(u_*)}$ & 対称な平衡点、そこでの抑制の傾きの大きさ & $1$ \\
+$r=\delta_p/\delta_m$ & たんぱく質とmRNAの分解の速さの比 & $1$ \\
+$\omega=e^{2\pi i/3}$、$\nu$ & 1の3乗根、固有値の虚部（無次元の時間で測る） & $1$ \\
+$\kappa$ & \cref{sec:06-ffl}のしきい値 & $1$ \\
+$\beta,\beta'$、$\delta$ & \cref{sec:06-ffl}の$Z$の生産速度と分解速度（$\delta$は\cref{enshu:06-B4}では$y$の分解速度） & $1$（時間と濃度を無次元化） \\
+$c$、$\sigma^2$ & \cref{sec:06-data}の当てはめの係数と誤差分散 & 出力の単位、その2乗 \\
+$\lambda$ & 固有値（\cref{thm:06-hill}の証明では緩和の速さ） & $1$（緩和の速さは$1/$時間） \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+$q$は、この冊の他の章の記号とは関係のない、この章の記号である。$\gamma$は摩擦係数に取っておき使わない。$D$は\cref{thm:06-bendixson}では平面の領域である。
+
+\section{遺伝子の発現と制御：モデルの組み立て}\label{sec:06-model}
+
+\emphx{遺伝子}は、DNAのうち1つの産物（多くはたんぱく質）の作り方を書いた区間である。遺伝子の情報は、まずmRNA（伝令RNA）という分子に写し取られ（\emphx{転写}）、mRNAをもとにたんぱく質が作られる（\emphx{翻訳}）。この一連の過程を遺伝子の\emphx{発現}という。転写を始める場所の近くのDNAを\emphx{プロモーター}といい、そこに結合して転写を促したり抑えたりするたんぱく質を\emphx{転写因子}という。転写を抑える転写因子を抑制因子（リプレッサー）、促すものを活性化因子という。
+
+転写因子も別の遺伝子の産物なので、遺伝子は互いに調節し合う回路を作る。ある遺伝子の産物が自分自身を抑えれば、作りすぎを防ぐ。2つが抑え合えば、どちらか一方だけが働く状態を記憶できるかもしれない。3つが輪になって抑え合えば、順に交代して振動するかもしれない。「かもしれない」がどんな条件で本当になるかを調べるのがこの章である（\cref{fig:06-circuits}）。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[>=Stealth,node distance=12mm,
+  g/.style={circle,draw,thick,minimum size=7mm,inner sep=0pt},
+  act/.style={->,thick},rep/.style={-|,thick,bkred}]
+% 自己抑制
+\node[g] (a) at (0,0) {$p$};
+\draw[rep] (a.north east) .. controls +(0.8,0.8) and +(0.9,-0.3) .. (a.east);
+\node[below=8mm] at (0,0) {\small 自己抑制};
+% トグル
+\node[g] (u) at (2.6,0) {$u$};
+\node[g] (v) at (4.3,0) {$v$};
+\draw[rep] (u) to[bend left=30] (v);
+\draw[rep] (v) to[bend left=30] (u);
+\node at (3.45,-1.15) {\small トグルスイッチ};
+% リプレッシレーター
+\node[g] (x1) at (6.9,0.7) {$x_1$};
+\node[g] (x2) at (7.7,-0.5) {$x_2$};
+\node[g] (x3) at (6.1,-0.5) {$x_3$};
+\draw[rep] (x1) -- (x2);
+\draw[rep] (x2) -- (x3);
+\draw[rep] (x3) -- (x1);
+\node at (6.9,-1.3) {\small リプレッシレーター};
+% FFL
+\node[g] (X) at (9.3,0.7) {$X$};
+\node[g] (Y) at (10.5,-0.1) {$Y$};
+\node[g] (Zc) at (9.3,-0.8) {$Z$};
+\draw[act] (X) -- (Y);
+\draw[act] (X) -- (Zc);
+\draw[act] (Y) -- (Zc);
+\node at (9.9,-1.45) {\small FFL（整合型）};
+\node[g] (X2) at (11.9,0.7) {$X$};
+\node[g] (Y2) at (13.1,-0.1) {$Y$};
+\node[g] (Z2) at (11.9,-0.8) {$Z$};
+\draw[act] (X2) -- (Y2);
+\draw[act] (X2) -- (Z2);
+\draw[rep] (Y2) -- (Z2);
+\node at (12.5,-1.45) {\small FFL（非整合型）};
+\end{tikzpicture}
+\caption{この章で調べる回路。矢印は活性化、赤い丁字の線は抑制を表す。}\label{fig:06-circuits}
+\end{figure}
+
+\noindent\textbf{モデルの仮定}\quad (G1) 分子の数が多く、濃度を連続な量として扱える。(G2) 細胞の中はよく混ざっている。(G3) 分解と、細胞の成長による薄まり（希釈）は、濃度に比例する速さで起こる。(G4) 反応の速さは、素反応なら反応する分子の濃度の積に比例する（質量作用則。第1章で扱う予定）。転写の速さは、プロモーターの状態によって決まる値を、状態の割合で平均したものとする。
+
+mRNAの濃度を$m$、たんぱく質の濃度を$p$とし、制御を表す関数$g$（$0\le g\le1$、転写が最大の速さの何割かを表す）を使うと
+\begin{equation}\label{eq:06-mp}
+\dot m=\alpha_mg(t)-\delta_mm,\qquad\dot p=k_pm-\delta_pp
+\end{equation}
+となる。$g(t)$は、そのときの転写因子の濃度で決まる量である。多くの場合、mRNAはたんぱく質よりずっと速く分解される。そのとき$m$は$g$にすばやく追いつくと考えて、$m\approx\alpha_mg/\delta_m$と置き換え、1本の式にする。この置き換えの誤差は次の不等式で抑えられる。
+
+\begin{meidai}[mRNAを消す近似の誤差]\label{prop:06-mrna}
+(H1) $\alpha_m\ge0$、$\delta_m>0$。(H2) $g$は$[0,\infty)$で$C^1$級で、$\abs{g'(t)}\le\ell$。このとき$\dot m=\alpha_mg-\delta_mm$の解は、すべての$t\ge0$で
+\[
+\abs{m(t)-\frac{\alpha_m}{\delta_m}g(t)}\le\abs{m(0)-\frac{\alpha_m}{\delta_m}g(0)}e^{-\delta_mt}+\frac{\alpha_m}{\delta_m}\cdot\frac{\ell}{\delta_m}
+\]
+をみたす。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$w=m-\alpha_mg/\delta_m$とおく。(H2)より$w$は微分でき、$w'+\delta_mw=-\alpha_mg'/\delta_m$である。(H1)より$\delta_m>0$なので、(K2)から
+\[
+\abs{w(t)}\le\abs{w(0)}e^{-\delta_mt}+\int_0^te^{-\delta_m(t-\tau)}\frac{\alpha_m\abs{g'(\tau)}}{\delta_m}\,\dd\tau
+\]
+である。(H2)の$\abs{g'}\le\ell$を使い、$\int_0^te^{-\delta_m(t-\tau)}\dd\tau\le1/\delta_m$を使う。
+\end{proof}
+
+\noindent\textbf{依存する事実}：(K2)。\textbf{使われる場所}：たんぱく質だけの式への簡約（本節）、\cref{sec:06-toggle}の仮定。
+
+\noindent 小さい量は$\ell/\delta_m$、すなわち「入力が変わる速さ」と「mRNAが分解される速さ」の比である。たんぱく質の速さ$\delta_p$が入力の変化の速さと同じ程度なら、$\delta_p/\delta_m$が小さいことに当たる。結論は、初期の短い時間（$1/\delta_m$の程度）を除いた範囲で成り立つ。\textbf{具体例}：$g(t)=t/(1+t)$は$\abs{g'}\le1$で、$\delta_m=20$なら、初期の項が消えた後の誤差は$\alpha_m/\delta_m$の$1/20$以下である。\textbf{(H2)を外す}と、$g$が$t=1$で$0$から$1$へ跳ぶとき、$m(0)=0$なら$m(1)=0$で、直後の誤差は$\alpha_m/\delta_m$そのもの（相対誤差$1$）になる。$\delta_m$を大きくしても跳びの直後は小さくならず、誤差が減るのに要る時間が短くなるだけである。
+
+$m$を置き換えると$\dot p=(k_p\alpha_m/\delta_m)\,g-\delta_pp$となる。時間を$\delta_pt$、濃度を次節の$K$で割って$p/K$とすると（以下、同じ字$t,p$を使う）、無次元の形$\dot p=\alpha g-p$、$\alpha=k_p\alpha_m/(\delta_m\delta_pK)$になる。$\alpha$は「制御がないときの定常濃度が$K$の何倍か」を表す。
+
+\noindent\textbf{分解の速度の意味}\quad (G3)の$\delta_p$には、たんぱく質が壊れる分と、希釈の分が入る。細胞の体積$V$が指数的に増えて時間$T_{\mathrm d}$で2倍になるなら、$\dot V/V=\log2/T_{\mathrm d}$である。濃度は分子の数$N_p$を体積で割った$p=N_p/V$なので、$\dot p=\dot N_p/V-p\,\dot V/V$となり、壊れないたんぱく質でも$\log2/T_{\mathrm d}$の速さで薄まる。壊れる速さが小さいたんぱく質では、$\delta_p$は細胞の分裂の周期でほぼ決まり、応答にかかる時間は分裂の周期の程度になる。以下の式で時間を$1/\delta_p$を単位に測るときは、この時間を単位にしている。
+
+\noindent\textbf{無次元化の手順}\quad この章で繰り返す手順をまとめる（詳しくは第1章、予定）。(1) 変数と母数の次元を書く。(2) 各変数を、その量の自然な大きさで割る。(3) 時間を、残したい過程の時間で測る。(4) 残った母数の組合せに名前を付ける。\cref{eq:06-mp}では、$m,p,K$は濃度、$\delta_m,\delta_p,k_p$は$1/\text{時間}$、$\alpha_m$は$\text{濃度}/\text{時間}$で、もとの母数は$g$の中の$K$を含めて5個ある。たんぱく質だけの式にすると、無次元の母数は$\alpha$の1個（と$g$の形を決める指数）になる。母数が減るので、調べる場合の数が減り、実験で変えられる量（プロモーターの強さ、分解の速さ）がどれも同じ$\alpha$を通して効くことが分かる。
+
+\textbf{例}（入力の切り替え）。$g$が$t=0$で$0$から$1$へ跳び、$m(0)=p(0)=0$とする。$t>0$では$g$は滑らかなので、\cref{eq:06-mp}は解けて
+\[
+m(t)=\frac{\alpha_m}{\delta_m}\bigl(1-e^{-\delta_mt}\bigr),\qquad
+p(t)=\frac{k_p\alpha_m}{\delta_m\delta_p}\Bigl(1-\frac{\delta_me^{-\delta_pt}-\delta_pe^{-\delta_mt}}{\delta_m-\delta_p}\Bigr)\quad(\delta_m\ne\delta_p)
+\]
+である（$p$は$p'+\delta_pp=k_pm$に(K2)を使う）。$r=\delta_p/\delta_m\to0$では括弧の中が$1-e^{-\delta_pt}$に近づき、mRNAを消した式の解になる。一方、$t$が$1/\delta_m$より小さい間は、完全な式の$p$は$t^2$の程度でゆっくり立ち上がり、消した式の$p$は$t$の程度で立ち上がる。近似は、初めの短い時間の振る舞いを写さない。
+
+\section{ヒル関数の導出}\label{sec:06-hill}
+
+転写因子の濃度を$L$とする。プロモーターのうち転写因子が結合しているものの割合$\theta$は、$L$が小さければ$0$に近く、大きければ$1$に近い。その途中の形が分かれば$g$が決まる（活性化因子なら$g=\theta$、抑制因子なら$g=1-\theta$）。まず、$n$個の分子がいっせいに結合する、いちばん単純な場合を考える。
+
+\subsection{完全な協同の場合}
+
+プロモーターの総量を$P_{\mathrm T}$とし、次の3つを仮定する。
+\begin{enumerate}[label=(A\arabic*),leftmargin=*]
+\item 結合は$P+nL\rightleftharpoons C$の1段で起こる（$n$分子が同時に結合する。\emphx{完全な協同}）。結合の速さは$k_+PL^n$、解離の速さは$k_-C$（$k_\pm>0$）。
+\item $L$の変化は、結合と解離の速さに比べて遅い（\emphx{速い平衡}）。
+\item 結合しても遊離の$L$はほとんど減らない（リガンドが\emphx{枯渇しない}）。つまり、式の中の$L$を、外から与えられた濃度$L(t)$とする。
+\end{enumerate}
+
+\begin{teiri}[ヒル関数]\label{thm:06-hill}
+(A1)のもとで、$L(t)>0$を$C^1$級の与えられた関数とし（(A3)）、$P=P_{\mathrm T}-C$、$K=(k_-/k_+)^{1/n}$、
+\begin{equation}\label{eq:06-hill}
+\theta(L)=\frac{L^n}{K^n+L^n}
+\end{equation}
+とおく。このとき、すべての$t\ge0$で
+\[
+\abs{\frac{C(t)}{P_{\mathrm T}}-\theta(L(t))}\le\abs{\frac{C(0)}{P_{\mathrm T}}-\theta(L(0))}e^{-k_-t}+\frac{1}{k_-}\sup_{0\le \tau\le t}\abs{\frac{\dd}{\dd \tau}\theta(L(\tau))}
+\]
+が成り立つ。特に$L$が定数なら、$C(t)/P_{\mathrm T}\to\theta(L)$である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(A1)と(A3)より$C'=k_+L(t)^n(P_{\mathrm T}-C)-k_-C$である。$\lambda(t)=k_+L^n+k_-$とおくと$k_+L^n/\lambda=\theta(L)$だから、$x=C/P_{\mathrm T}$は$x'=\lambda(t)\,(\theta(L(t))-x)$をみたす。$w=x-\theta(L(t))$は$w'+\lambda w=-\theta(L(t))'$である。(K2)で、$\lambda\ge k_-$から$e^{-\int_\tau^t\lambda}\le e^{-k_-(t-\tau)}$、$\int_0^te^{-k_-(t-\tau)}\dd\tau\le1/k_-$を使うと結論を得る。
+\end{proof}
+
+\noindent\textbf{依存する事実}：(K2)。\textbf{使われる場所}：\cref{sec:06-toggle}の仮定、第5章の章末の案内。
+
+右辺の第2項が小さいことが(A2)の中身である。小さい量は「$\theta(L(t))$の変化の速さ$\div k_-$」で、\cref{prop:06-mrna}と同じ構造をしている。(A1)は反応の形を、(A2)は時間の尺度を、(A3)は$L$が式の中で外から与えられることを、それぞれ決めるのに使った。$K$は$\theta=1/2$となる濃度である。$n=1$では$\theta=L/(K+L)$で、第5章のミカエリス・メンテン型の式と同じ形になる。指数$n$が大きいほど、$L=K$のまわりで急に$0$から$1$に切り替わる。
+
+\textbf{具体例}：$n=2$、$K=1$なら、$L=1/3$で$\theta=1/10$、$L=3$で$\theta=9/10$である。
+
+\begin{hanrei}[(A3)を外す]\label{cex:06-depl}
+$n=1$、$K=1$、$P_{\mathrm T}=10$、結合の前の総量$L_{\mathrm{tot}}=1$とする。反応は(A1)のままで、十分時間がたった平衡を考えるので(A2)も満たされる。遊離の濃度は$L=L_{\mathrm{tot}}-C$なので、平衡の条件$(P_{\mathrm T}-C)(L_{\mathrm{tot}}-C)=KC$は$C^2-12C+10=0$となり、$0\le C\le1$の根は$C=6-\sqrt{26}\approx0.901$である。占有率は$C/P_{\mathrm T}\approx0.090$で、$L_{\mathrm{tot}}$を代入した$\theta(1)=1/2$とは大きく違う。第5章の全準定常状態近似と同じ2次方程式が出る。
+\end{hanrei}
+
+\begin{hanrei}[(A2)を外す]\label{cex:06-slow}
+$L$が$t=0$で$0$から$K$に跳び、$C(0)=0$とする（(A1)、(A3)はそのまま）。$t>0$では$C/P_{\mathrm T}=\frac12(1-e^{-2k_-t})$で、$t\ll1/k_-$の間は占有率はほぼ$0$であり、$\theta(L)=1/2$ではない。
+\end{hanrei}
+
+\noindent (A2)と(A3)がどれほど良いかは、生物と回路ごとに別に確かめる問題である。\textbf{データとの関係}：$\theta$は直接には測りにくく、実際に当てはめるのは出力（蛍光たんぱく質の量など）の用量反応曲線であることが多い。
+
+\textbf{切り替えの鋭さを数で表す}。占有率が$1/10$になる濃度$L_{10}$と$9/10$になる濃度$L_{90}$の比は、切り替えに必要な濃度の幅を表す（\cref{enshu:06-A1}）。\cref{eq:06-hill}では$\theta/(1-\theta)=(L/K)^n$なので、比は$n$だけで決まり、$K$にはよらない。$K$は切り替えの\textbf{場所}を、$n$は\textbf{鋭さ}を決める母数で、両者は別の実験条件で変わりうる。抑制因子の$g=1-\theta=K^n/(K^n+L^n)$も同じ比をもつ。指数を大きくすると、少しの濃度の違いが出力の大きな違いになるので、後で見るように、記憶や振動の起こる条件が緩くなる。ただし、急な切り替えが観測されても、(A1)の機構を意味するわけではない（\cref{sec:06-data}）。
+
+\subsection{順に結合する場合とアデアの式}
+
+(A1)は強い仮定である。実際には、$n$個の部位に1分子ずつ順に結合し、途中の状態がある。$k$個の分子が結合した複合体を$P_k$とし、各段の平衡を$[P_k]=a_k[P_{k-1}]L$と書けば、$[P_k]=b_kL^k[P_0]$（$b_0=1$、$b_k=a_1\cdots a_k$）になる。結合のしかたが違う部位があっても、同じ個数の状態をまとめれば同じ形になる。
+
+なぜこの形になるかを、$n=2$で確かめておく。部位が2つあると、状態は「空」「1つ結合」「2つ結合」の3種類である。平衡では、各段の行きと帰りの速さがつり合うので、$[P_1]/[P_0]$は$L$に比例し、$[P_2]/[P_1]$も$L$に比例する。全体に占める割合は、重み$1,b_1L,b_2L^2$を合計$Z=1+b_1L+b_2L^2$で割ったものになる。結合している分子の数の平均は$(b_1L+2b_2L^2)/Z$、部位1つあたりの埋まる割合はその半分である。重みを確率とみなすと、平均だけでなく分散も使えるようになり、次の定理が短く証明できる。
+
+\begin{teigi}[結合多項式と有効ヒル係数]\label{def:06-bind}
+$b_0=1$、$b_k\ge0$、$b_n>0$のとき、$Z(L)=\sum_{k=0}^nb_kL^k$を\emphx{結合多項式}という。結合している分子の数$N$を$P(N=k)=b_kL^k/Z(L)$の確率変数とし、占有率を$\theta(L)=\E[N]/n$とする。\emphx{有効ヒル係数}を
+\[
+n_{\mathrm H}(L)=\frac{\dd\log\{\theta/(1-\theta)\}}{\dd\log L}\qquad(L>0)
+\]
+で定める。$\theta=\E N/n$の形の占有率の式を\emphx{アデアの式}という。
+\end{teigi}
+
+$\theta$がヒル関数\cref{eq:06-hill}なら$\theta/(1-\theta)=(L/K)^n$で$n_{\mathrm H}=n$（定数）である。用量反応曲線を$\log\{\theta/(1-\theta)\}$対$\log L$で描いたときの傾きが$n_{\mathrm H}$で、実験で「ヒル係数」と呼ばれるものの中身である。この傾きが部位の数とどう関係するかは、$N$の分散で表せる。
+
+\begin{teiri}[有効ヒル係数の上界]\label{thm:06-adair}
+(H1) 結合の平衡が\cref{def:06-bind}の形で成り立つ。$n$は正の整数。(H2) $b_0=1$、$b_k\ge0$、$b_n>0$。このとき$L>0$で次が成り立つ。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $\dfrac{\dd\E N}{\dd\log L}=\Var N$、$\quad n_{\mathrm H}=\dfrac{n\,\Var N}{\E N\,(n-\E N)}$。
+\item $0<n_{\mathrm H}\le n$。
+\item ある$L>0$で$n_{\mathrm H}=n$なら$b_1=\cdots=b_{n-1}=0$で、このとき$\theta(L)=b_nL^n/(1+b_nL^n)$（ヒル関数）となり、すべての$L$で$n_{\mathrm H}=n$である。逆に$b_1=\cdots=b_{n-1}=0$なら等号が成り立つ。\ \Shoumei
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+(a) $t=\log L$とおくと$P(N=k)=\pi_k=b_ke^{kt}/Z$。(H1)(H2)より$Z\ge1$で滑らかで、$\dd\log Z/\dd t=\sum_kk\pi_k=\E N$だから、$\dd\pi_k/\dd t=(k-\E N)\pi_k$。有限和なので項別に微分して
+\[
+\frac{\dd\E N}{\dd t}=\sum_kk(k-\E N)\pi_k=\E[N^2]-(\E N)^2=\Var N .
+\]
+(H2)の$b_0,b_n>0$より$\pi_0,\pi_n>0$なので、$0<\E N<n$で対数が定義できる。$\theta/(1-\theta)=\E N/(n-\E N)$を微分すると
+\[
+n_{\mathrm H}=\frac{\Var N}{\E N}+\frac{\Var N}{n-\E N}=\frac{n\Var N}{\E N(n-\E N)} .
+\]
+(b) $N$は$0$と$n$の両方を正の確率でとるので$\Var N>0$、よって$n_{\mathrm H}>0$。$0\le N\le n$より$N^2\le nN$だから$\E[N^2]\le n\E N$、ゆえに
+\begin{equation}\label{eq:06-varbound}
+\Var N\le n\E N-(\E N)^2=\E N\,(n-\E N).
+\end{equation}
+これを(a)に入れて$n_{\mathrm H}\le n$。
+
+(c) $n_{\mathrm H}=n$は\cref{eq:06-varbound}の等号、すなわち$\E[N(n-N)]=0$と同値である。$N(n-N)\ge0$だから、これは$P(0<N<n)=0$、つまり$b_k L^k=0$（$0<k<n$）を意味する。$L>0$だから$b_k=0$。逆は明らかに$N\in\{0,n\}$となり等号。このとき$\theta=\pi_n=b_nL^n/(1+b_nL^n)$である。
+\end{proof}
+
+\noindent\textbf{依存する事実}：期待値と分散の定義。\textbf{使われる場所}：\cref{sec:06-data}、MB3（予定）。
+
+\begin{rei}[独立な部位]\label{ex:06-indep}
+$n$個の部位が独立で、部位$i$が埋まる確率を$p_i=L/(K_i+L)$とする（$b_k$は$1/K_i$の$k$次の基本対称式で、(H2)をみたす）。$N$は独立なベルヌーイ変数の和なので、$\E N=\sum p_i=n\bar p$、$\Var N=\sum p_i(1-p_i)=n\bar p-\sum p_i^2\le n\bar p(1-\bar p)$（$\sum p_i^2\ge n\bar p^2$）。\cref{thm:06-adair}(a)から$n_{\mathrm H}\le1$で、等号は$K_i$がすべて同じときである。部位が何個あっても、独立なら有効ヒル係数は$1$以下である。
+\end{rei}
+
+\begin{reidai}[途中の状態が少ないほど急になる]\label{reidai:06-adair}
+$n=2$、$b_1=1/2$、$b_2=16$のとき、$\theta=1/2$となる$L$と、そこでの$n_{\mathrm H}$を求めよ。
+
+\smallskip\noindent\textbf{解}\quad $\theta=(b_1L+2b_2L^2)/\{2(1+b_1L+b_2L^2)\}=1/2$は$b_2L^2=1$と同値で、$L=1/4$。重みは$1,\,b_1L=1/8,\,1$で$Z=17/8$。対称なので$\E N=1$、$\Var N=2/Z=16/17$。$n_{\mathrm H}=2\cdot(16/17)/1=32/17\approx1.88$で、上界$2$に近い。$b_1$を$0$に近づけると$n_{\mathrm H}\to2$である。
+\end{reidai}
+
+\noindent $n_{\mathrm H}$は$L$によって変わることにも注意する。$n=2$では、$\E N$と$\Var N$を$x=b_1L$、$y=b_2L^2$で書くと、$\E N=(x+2y)/Z$、$2-\E N=(2+x)/Z$、$\Var N=(x+4y+xy)/Z^2$となり、
+\[
+n_{\mathrm H}(L)=\frac{2(x+4y+xy)}{(x+2y)(2+x)} .
+\]
+$b_1>0$なら、$L\to0$（$x\gg y$）でも$L\to\infty$（$y\gg x\gg1$）でも$n_{\mathrm H}\to1$で、$1$からはっきり離れうるのは中ほどの濃度だけである。濃度の両端では、結合は実質的に1分子ずつの出来事になるからである。1つの数「ヒル係数」で曲線全体を表すのは、$n_{\mathrm H}$が中ほどの値を代表しているという近似である。$b_1=0$の場合はこの議論が変わり、$n_{\mathrm H}=2$がすべての$L$で成り立つ。
+
+\textbf{協同性の向きの判定（$n=2$）}。上の式から
+\[
+n_{\mathrm H}(L)-1=\frac{2(x+4y+xy)-(x+2y)(2+x)}{(x+2y)(2+x)}=\frac{4y-x^2}{(x+2y)(2+x)}=\frac{(4b_2-b_1^2)L^2}{(x+2y)(2+x)} .
+\]
+したがって$n_{\mathrm H}$が$1$より大きいか小さいかは、$L$によらず$4b_2-b_1^2$の符号で決まる。同じ部位が2つ独立にあるときは、解離定数を$K$として$b_1=2/K$、$b_2=1/K^2$で$4b_2=b_1^2$となり、$n_{\mathrm H}\equiv1$である。$4b_2>b_1^2$は、独立な場合に比べて「2つ結合した状態」の重みが大きい（\emphx{正の協同性}）、$4b_2<b_1^2$は小さい（\emphx{負の協同性}）ことを意味する。\cref{ex:06-indep}で部位の強さが違うと$n_{\mathrm H}\le1$になったのは、$(1/K_1+1/K_2)^2\ge4/(K_1K_2)$だからである。部位が独立でも強さが違えば、曲線だけを見て負の協同性と区別することはできない。
+
+\noindent\textbf{注意（上界が成り立つ範囲）}\quad \cref{thm:06-adair}の$n_{\mathrm H}\le n$は、\textbf{平衡にある結合の占有率}についての主張である。測った出力が占有率でなければ成り立たない。たとえば、各プロモーターが部位を1つだけもつ2つの独立な遺伝子の産物が両方そろって初めて信号が出る系では、出力は$R=\theta^2$、$\theta=L/(1+L)$（部位の数$1$の占有率）で、$R/(1-R)=L^2/(1+2L)$の対数の傾きは$2-2L/(1+2L)$となり、$L$が小さいと$2$に近い。出力の非線形性だけで傾きは部位の数を超える。また平衡でない反応の繰り返し（酵素による修飾と脱修飾）でも、結合の協同性なしに急な切り替えが起こる（ゴルドベーターとコシュランドの超感受性、\cite{goldbeter1981}）\ \Inyou。
+
+\section{自己制御と応答の速さ}\label{sec:06-auto}
+
+転写因子が自分の遺伝子を抑える回路を考える。$x$をその濃度とすると、\cref{sec:06-model}の無次元形は$\dot x=\alpha/(1+x^n)-x$である。抑制の利点の一つは、スイッチを入れてから定常値の半分に達するまでの時間が短くなることだと言われる。比べ方が大事で、\textbf{同じ定常値}をもつ、抑制のない遺伝子と比べる。定常値$x_*$で割って$y=x/x_*$とし、抑制の関数を$h(y)=\alpha/\{x_*(1+x_*^ny^n)\}$と書くと$h(1)=1$、$\dot y=h(y)-y$である。抑制のない遺伝子は$\dot y=1-y$、$y(0)=0$の解$1-e^{-t}$で、半分に達する時間は$\log2$である。
+
+\begin{teiri}[負の自己制御は立ち上がりを速くする]\label{thm:06-speed}
+(H1) $h$は$[0,\infty)$で$C^1$級、$h\ge0$。(H2) $h$は単調非増加。(H3) $h(1)=1$。$y$を$y'=h(y)-y$、$y(0)=0$の解とする。このとき$y$はすべての$t\ge0$で存在し、$0\le y(t)<1$で増加し、
+\[
+y(t)\ge1-e^{-t}
+\]
+が成り立つ。$[0,1)$で$h>1$なら、$t>0$で不等号は真の不等号である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$h(y^+)$で置き換えた方程式は局所リプシッツ（(H1)）で、解$y$は$y'+y=h(y^+)\ge0$をみたすから(K2)より$y\ge0$。よって元の方程式の解である。$h(y)\le h(0)$（(H2)）なので(K2)から$y\le h(0)$で有界となり、(K1)より大域的に存在する。$y\equiv1$は(H3)により解なので、一意性から$y(0)=0$の解は$1$に届かず$y<1$である。$y<1$では(H2)(H3)より$h(y)\ge h(1)=1$。$z=y-(1-e^{-t})$は
+\[
+z'+z=h(y)-1\ge0,\qquad z(0)=0
+\]
+をみたすので、(K2)より$z\ge0$。$y'=h(y)-y\ge1-y>0$で増加する。$h>1$なら$z(t)=\int_0^te^{-(t-\tau)}(h(y(\tau))-1)\dd\tau>0$。
+\end{proof}
+
+\noindent\textbf{依存する事実}：(K1)、(K2)。\textbf{使われる場所}：\cref{prop:06-half}、\cref{enshu:06-B1}。
+
+したがって、半分に達する時間は$\log2$以下である。\textbf{具体例}：$h(y)=5/(1+4y)$（$n=1$、$\alpha/x_*=5$、$x_*=4$）。$[0,1)$で$h>1$なので、真に速い。
+
+\begin{hanrei}[(H2)を外す]\label{cex:06-pos}
+$h(y)=(1+y)/2$（増加する制御。(H1)と(H3)は成り立つ）では$y'=(1-y)/2$で$y=1-e^{-t/2}$。$y\ge1-e^{-t}$は破れ、半分に達する時間は$2\log2$で、遅くなる。
+\end{hanrei}
+\begin{hanrei}[(H3)を外す]\label{cex:06-level}
+$h(y)=1/(1+y)$（(H1)(H2)は成り立ち、$h(1)=1/2$）の定常値は$y_*=(\sqrt5-1)/2\approx0.62$で、$y<y_*$にとどまる。$t$が大きいと$y<1-e^{-t}$となる。同じ最大の生産速度で比べると、抑制のある遺伝子は、どの時刻でも抑制のない遺伝子より濃度が低い。速くなるのは「自分の定常値の割合で測った立ち上がり」である。
+\end{hanrei}
+
+\noindent どのくらい速くなるかは、次の上下からの評価で分かる。
+
+\begin{meidai}[半分に達する時間の上下の評価]\label{prop:06-half}
+\cref{thm:06-speed}の(H1)--(H3)のもとで、$y$が$1/2$に達する時刻$t_{1/2}$は
+\[
+\log\frac{h(0)}{h(0)-1/2}\le t_{1/2}\le\log\frac{h(1/2)}{h(1/2)-1/2}\le\log2
+\]
+をみたす。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$0\le y\le1/2$では、(H2)より$h(1/2)\le h(y)\le h(0)$で、(H3)と(H2)より$h(1/2)\ge1$なので$h(y)-y>0$である。変数分離して$t_{1/2}=\int_0^{1/2}\dd y/(h(y)-y)$。分母の$h(y)$を$h(0)$、$h(1/2)$に置き換えて積分すれば、下からと上からの評価になる。最後の不等式は、$a/(a-\frac12)$が$a$の減少関数で$h(1/2)\ge1$だから。
+\end{proof}
+
+\noindent\textbf{依存する事実}：\cref{thm:06-speed}の仮定と解の存在。\textbf{使われる場所}：抑制の強さと速さの比較（本節）。
+
+\noindent $h(y)=c/(1+(c-1)y)$（$c>1$）では$h(0)=c$、$h(1/2)=2c/(c+1)$なので、$t_{1/2}$は$\log\{c/(c-\frac12)\}$と$\log\{4c/(3c-1)\}$の間にある。抑制を強くする（$c$を大きくする）と、下の評価は$0$に、上の評価は$\log(4/3)$に近づく。$n=1$で保証できる短縮には限りがあるが、$n$を大きくすると$h(1/2)$は$2^n$の近くまで大きくなれて、上の評価も$0$に近づく。速くするには強いプロモーター（大きい$h(0)$）が要る。同じ定常値を保ったまま生産の速さを上げ、抑制で抑え込むのが、この仕組みの中身である。
+
+\textbf{線形化の範囲}。定常値の近くでは$z=y-1$が$z'\approx-(1+q)z$（$q=-h'(1)\ge0$）に従うので、乱れは速さ$1+q$で減る（M5定理8.3より、$q\ge0$なら定常値は指数安定）。$h(y)=c/(1+(c-1)y^n)$（$c>1$）なら$q=n(c-1)/c<n$で、戻りの速さは抑制のない場合の$n+1$倍を超えない。これは定常値の近くの話で、立ち上がり全体についての主張は\cref{thm:06-speed}だけである。
+
+\textbf{切るときは速くならない}。生産を止めると$\dot x=-x$で、抑制の有無に関係なく同じ速さで減る。非対称である。大腸菌で負の自己制御を組み込んだ回路の立ち上がりを測った研究\cite{rosenfeld2002}は、制御のないものより速いことを報告している。このモデルは1変数で、解は単調なので行き過ぎ（オーバーシュート）は起こらない。転写と翻訳の遅れを入れると話が変わる（第8章、予定）。
+
+正の自己制御（$h$が増加、$h(1)=1$）で$1$に向かう場合は、$y<1$で$h(y)\le1$だから$y'\le1-y$となり、$y\le1-e^{-t}$で立ち上がりは速くならない。一方で、条件によって2つの安定な定常値をもてる（次の項と\cref{enshu:06-B2}）。
+
+\subsection{自分を促す遺伝子：2つの定常値をもつ条件}
+抑える代わりに自分の転写を促すと、何が変わるか。協同性がある場合の無次元の式は
+\begin{equation}\label{eq:06-positive}
+\dot y=\frac{ay^n}{1+y^n}-y\qquad(a>0,\ y\ge0)
+\end{equation}
+である。「少しでも多ければ自分でさらに増やす」ので、低い状態と高い状態の両方が保たれる可能性がある。
+
+\begin{meidai}[正の自己制御の双安定]\label{prop:06-positive}
+(H1) $a>0$、(H2) $n=2$。\cref{eq:06-positive}について、$a<2$なら平衡点は$0$だけで、すべての解が$0$に収束する。$a>2$なら平衡点は$0<y_-<y_+$を加えた3つで、$y_\pm=(a\pm\sqrt{a^2-4})/2$。$0\le y(0)<y_-$なら$y\to0$、$y(0)>y_-$なら$y\to y_+$である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+右辺は$-y(y^2-ay+1)/(1+y^2)$である。$a<2$なら$y^2-ay+1>0$で、$y>0$で右辺は負だから$y$は減少し、$y\equiv0$を横切れないので下に有界で、極限は平衡点の$0$である。$a>2$なら2次式は2つの正の根$y_\pm$をもち（和$a$、積$1$）、右辺の符号は$(0,y_-)$で負、$(y_-,y_+)$で正、$(y_+,\infty)$で負。1次元の解は単調で、平衡点を横切れず有界なので、区間ごとに記した平衡点に収束する。
+\end{proof}
+
+\noindent\textbf{依存する事実}：(K1)の解の一意性と、1次元の解の単調性。\textbf{使われる場所}：\cref{enshu:06-B2}と比べる基本の場合。
+
+\noindent 境目の$a=2$では右辺は$-y(y-1)^2/(1+y^2)$で、平衡点は$0$と$1$の2つである。$0\le y(0)<1$なら$y\to0$、$y(0)\ge1$なら$y\to1$で、$1$は上側の初期値だけを引き寄せる。
+
+\textbf{具体例}：$a=5/2$で$y_-=1/2$、$y_+=2$。しきい値$y_-$より少し上から始めた細胞は高い状態に、少し下から始めた細胞は低い状態に落ち着く。\textbf{(H2)を$n=1$に替える}と、右辺は$y(a-1-y)/(1+y)$で、$a>1$なら正の平衡点は$a-1$の1つになり、$y(0)>0$の解はすべてそこへ向かう。協同性がないと、この式では2つの状態を保てない。分解が飽和する場合は結論が変わる（\cref{enshu:06-B2}）。
+
+\section{2つの遺伝子が抑え合う：トグルスイッチ}\label{sec:06-toggle}
+
+2つの抑制因子が互いの遺伝子を抑える回路は、どちらか一方が高く他方が低い2つの状態をもち、外からの刺激で切り替えると、刺激がなくなってもその状態を保つことを狙って作られた\cite{gardner2000}。対称な母数のモデルを調べる。2つのたんぱく質の濃度を$p_1,p_2$とし、
+\[
+\dot p_1=\frac{kK^n}{K^n+p_2^n}-\delta p_1,\qquad\dot p_2=\frac{kK^n}{K^n+p_1^n}-\delta p_2 .
+\]
+$u=p_1/K$、$v=p_2/K$、時間を$\delta t$とすれば
+\begin{equation}\label{eq:06-toggle}
+\dot u=F(v)-u,\qquad\dot v=F(u)-v,\qquad F(v)=\frac{\alpha}{1+v^n},\quad\alpha=\frac{k}{\delta K}.
+\end{equation}
+仮定は(G1)--(G4)、mRNAが速いこと（\cref{prop:06-mrna}）、結合が速い平衡にあり転写因子が枯渇しないこと（\cref{thm:06-hill}）、2つの遺伝子の母数が同じことである。小さい量は前節のものに限られ、以下の定理は\cref{eq:06-toggle}についての厳密な結果である。$\alpha>0$、$n\ge1$とする。
+
+\subsection{解の範囲と、行き先がある理由}
+
+\begin{meidai}[解の範囲]\label{prop:06-box}
+(H) $\alpha>0$、$n\ge1$、$u(0),v(0)\ge0$。このとき\cref{eq:06-toggle}の解はすべての$t\ge0$でただ1つ存在し、$t>0$で$u,v>0$、$u(t)\le\alpha+(u(0)-\alpha)e^{-t}$（$v$も同様）である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$F(v^+)$に置き換えると右辺は大域的にリプシッツなので(K1)により解がある。$0<F\le\alpha$を使い、(K2)より$u(t)=u(0)e^{-t}+\int_0^te^{-(t-\tau)}F(v^+(\tau))\dd\tau>0$（$t>0$）。同様に$v>0$。よって置き換えた解は元の方程式の解で、$F\le\alpha$から上の不等式を得る。
+\end{proof}
+
+\noindent\textbf{依存する事実}：(K1)、(K2)。\textbf{使われる場所}：\cref{lem:06-compete}。
+
+2次元なので解は一般には渦を巻いてもよさそうに見える。しかし、抑え合う2つの系には特別な性質があり、解は結局どちらかの方向へ単調になる。
+
+\begin{hodai}[抑え合う2成分は収束する]\label{lem:06-compete}
+(H1) $F_1,F_2:[0,\infty)\to(0,M]$は$C^1$級で、$(0,\infty)$で$F_i'<0$、かつ$F_i$はリプシッツ連続。(H2) $u,v$は$\dot u=F_1(v)-u$、$\dot v=F_2(u)-v$の解で、$u(0),v(0)\ge0$。このとき$(u,v)$は$t\to\infty$で、ある平衡点に収束する。\ \Shoumei
+\end{hodai}
+\begin{proof}
+(H1)(H2)より\cref{prop:06-box}と同じ議論で、解は大域的に存在して有界、$t>0$で$u,v>0$。$t\ge1$で$\rho_1=\dot u$、$\rho_2=-\dot v$とおく。$F_i$は$C^1$級なので微分でき、
+\[
+\dot\rho_1+\rho_1=-F_1'(v)\,\rho_2,\qquad\dot\rho_2+\rho_2=-F_2'(u)\,\rho_1,
+\]
+係数$-F_i'$は正である。ある$t_1\ge1$で$\rho_1,\rho_2$がともに$\ge0$なら、$P=e^t\rho_1$、$R=e^t\rho_2$は$P'=-F_1'(v)R$、$R'=-F_2'(u)P$をみたすから、(K3)より以後もともに$\ge0$である。ともに$\le0$の場合も、符号を変えれば同じである。したがって次のどちらかになる。
+
+(i) ある時刻から後、$\rho_1,\rho_2$がともに$\ge0$か、ともに$\le0$。このとき$u$も$v$も単調。
+
+(ii) すべての$t\ge1$で$\rho_1\rho_2<0$。このとき$\rho_1,\rho_2$はどちらも$0$にならず、連続なので符号が変わらない。やはり$u,v$は単調。
+
+有界で単調なので$(u,v)\to(u_\infty,v_\infty)$。右辺は連続なので$\dot u\to F_1(v_\infty)-u_\infty$で、これが$0$でなければ$u$は有界でなくなる。$v$も同じ。よって極限は平衡点である。
+\end{proof}
+
+\noindent\textbf{依存する事実}：(K1)から(K3)。\textbf{使われる場所}：\cref{thm:06-n1,thm:06-bi,prop:06-asym}、\cref{enshu:06-C2}。この性質は2成分に特有である（\cref{sec:06-osc}の3成分は振動する）。一般の競争系はMB3第2章（予定）が正本で、ここでは\cref{eq:06-toggle}の形だけを証明した。
+
+\subsection{\texorpdfstring{$n=1$}{n=1}：正の平衡点は1つ}
+
+対称な平衡点$u=v$は$h(u)=u(1+u^n)=\alpha$の根である。$h$は$0$から$\infty$へ真に増加するから、どの$\alpha>0$にもただ1つの根$u_*$がある。
+
+\needspace{9\baselineskip}
+\begin{teiri}[協同性がない場合]\label{thm:06-n1}
+(H) $\alpha>0$、$n=1$。このとき\cref{eq:06-toggle}の正の平衡点は$(u_*,u_*)$（$u_*^2+u_*=\alpha$）の1つだけで、$u(0),v(0)\ge0$のすべての解がこれに収束する。指数安定でもある。\ \Shoumei
+\end{teiri}
+\begin{proof}
+平衡点では$u(1+v)=\alpha=v(1+u)$で、引くと$u-v=0$。よって対称な点に限る。\cref{lem:06-compete}（(H1)は$F_i=F$で成り立つ）より解は平衡点に収束し、平衡点は1つなのでそれに収束する。ヤコビ行列$\begin{psmallmatrix}-1&F'(u_*)\\F'(u_*)&-1\end{psmallmatrix}$の固有値は$-1\pm F'(u_*)$で、$\abs{F'(u_*)}=\alpha/(1+u_*)^2=u_*/(1+u_*)<1$。M5定理8.3より指数安定。
+\end{proof}
+
+\noindent\textbf{依存する事実}：\cref{lem:06-compete}、M5定理8.3。\textbf{使われる場所}：協同性と双安定の関係（本節と\cref{sec:06-data}）。
+
+\subsection{\texorpdfstring{$n>1$}{n>1}：平衡点の数が1から3へ変わる}
+
+対称な平衡点での固有値は$-1\pm q$で、
+\begin{equation}\label{eq:06-q}
+q=\abs{F'(u_*)}=\frac{n\alpha u_*^{n-1}}{(1+u_*^n)^2}=\frac{nu_*^n}{1+u_*^n}<n
+\end{equation}
+（$\alpha=u_*(1+u_*^n)$を使った）。$q>1$すなわち$u_*^n>1/(n-1)$なら固有値$-1+q$が正で不安定になる。このとき非対称な平衡点が現れるか、ほかにいくつあるかは線形化では分からない。非対称な点は$u=F(v)$、$v=F(u)$をみたすから、$u$は合成$\Phi=F\circ F$の不動点である。$\Phi$は増加関数で、不動点が何個あるかを数える道具として\emphx{シュワルツ微分}
+\[
+Sf=\frac{f'''}{f'}-\frac32\Bigl(\frac{f''}{f'}\Bigr)^2\qquad(f'\ne0)
+\]
+を使う。要点は2つある。(i) $N_f=f''/f'$とおくと$Sf=N_f'-N_f^2/2$で、$N_{f\circ g}=N_f(g)\,g'+N_g$を代入すると$S(f\circ g)=Sf(g)\,(g')^2+Sg$になる。(ii) $f'>0$なら、$w=(f')^{-1/2}$は$w''=-\frac12(f')^{-1/2}Sf$をみたす（直接の微分）。よって$Sf<0$なら$w$は狭義凸である。
+
+\begin{teiri}[双安定になる条件]\label{thm:06-bi}
+(H1) $\alpha>0$、$n>1$。(H2) 2つの遺伝子の母数が同じ（\cref{eq:06-toggle}の形）。$u_*,q$を上のとおりとする。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $q\le1$（$u_*^n\le\frac1{n-1}$）なら、平衡点は$(u_*,u_*)$だけで、すべての解はこれに収束する。$q<1$なら指数安定である。
+\item $q>1$なら、平衡点はちょうど3つ、$(u_*,u_*)$と$(b,a)$、$(a,b)$（$a<u_*<b$、$b=F(a)$）である。$(u_*,u_*)$は鞍点（不安定）、他の2つは指数安定である。
+\item $q>1$のとき、$u(0)>v(0)$の解は$(b,a)$に、$u(0)<v(0)$の解は$(a,b)$に、$u(0)=v(0)$の解は$(u_*,u_*)$に収束する。
+\end{enumerate}
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+平衡点は$G(u)=\Phi(u)-u$の零点$u$と$v=F(u)$に1対1に対応する。$G(0)=F(\alpha)>0$で、$\Phi\le\alpha$より$u>\alpha$で$G<0$である。
+
+\textbf{零点は高々3つ}。$y=v^n$と$M(y)=\alpha/(1+y)$で$F=M\circ(v\mapsto v^n)$。1次分数変換$M$は$SM=0$（$N_M=-2/(1+y)$を代入すればよい）で、$v^n$は$N=(n-1)/v$から$S=-(n^2-1)/(2v^2)<0$（(H1)の$n>1$）。(i)より$SF<0$（$v>0$）、さらに$S\Phi=SF(F(u))\,F'(u)^2+SF(u)<0$（$u>0$）。$F'<0$なので$\Phi'>0$で、(ii)より$w=(\Phi')^{-1/2}$は$(0,\infty)$で狭義凸である。$n>1$では$F'(0)=0$、また$u\to\infty$で$F'(u)\to0$なので、$w$は両端で$\infty$に発散する。よって$I=\{w<1\}=\{\Phi'>1\}$は空か有界な開区間$(c_1,c_2)$（$0<c_1$）で、$\bar I$の外では$w>1$、$G'<0$。$w=1$の点は高々2つなので、$G$は$[0,c_1]$で狭義減少、$[c_1,c_2]$で狭義増加、$[c_2,\infty)$で狭義減少である（$I$が空なら全体で狭義減少）。各区間に零点は高々1つで、合計高々3つ。
+
+\textbf{(a)} $a\ne u_*$が$G$の零点なら、$F(a)$も零点で、$F$は減少で$F(u_*)=u_*$なので$a,F(a)$は$u_*$の両側にある。零点が3つあれば3区間に1つずつ入る。中の零点が$u_*$で、$u_*=c_1$か$c_2$なら隣の区間に零点が2つ入って矛盾するので、$u_*\in(c_1,c_2)$、すなわち$\Phi'(u_*)=q^2>1$。よって$q\le1$なら零点は$u_*$だけである。収束は\cref{lem:06-compete}。$q<1$ならM5定理8.3。
+
+\textbf{(b)} $q>1$なら$G'(u_*)=q^2-1>0$で、$G(u_*)=0$の左で$G<0$、右で$G>0$。$G(0)>0$と$G<0$（大きい$u$）から、$(0,u_*)$と$(u_*,\infty)$に零点$a,b$がある。高々3つなので$\{a,u_*,b\}$がすべてで、$b=F(a)$。$u_*\in(c_1,c_2)$なので$a<c_1$（$a\ge c_1$なら増加区間に零点が2つになる）、よって$\Phi'(a)<1$。点$(b,a)$のヤコビ行列$\begin{psmallmatrix}-1&F'(a)\\F'(b)&-1\end{psmallmatrix}$の固有値は$-1\pm\sqrt{F'(a)F'(b)}=-1\pm\sqrt{\Phi'(a)}$で、両方負。$(a,b)$も同じ。$(u_*,u_*)$の固有値は$-1\pm q$で一方が正なので、M5定理8.4より不安定。
+
+\textbf{(c)} 直線$u=v$は不変で（そこでは$\dot u=\dot v$）、一意性より解はこれを横切れない。$u(0)>v(0)$なら$d=u-v>0$が保たれる。$d(0)=0$なら$u$は$\dot u=F(u)-u$に従い、$u_*$に収束する。$d>0$の解は\cref{lem:06-compete}で$u\ge v$の平衡点$(u_*,u_*)$か$(b,a)$に収束する。$(u_*,u_*)$に収束すると仮定する。平均値の定理で$\dot d=F(v)-F(u)-d=(-F'(\xi)-1)\,d$（$\xi$は$v$と$u$の間）で、$\xi\to u_*$だから係数は$q-1>0$に近づく。やがて$\dot d>0$となり、正の$d$は増加するので$0$に収束できない。矛盾。
+\end{proof}
+
+\noindent\textbf{依存する事実}：\cref{lem:06-compete}、M5定理8.3、定理8.4。\textbf{使われる場所}：\cref{thm:06-pf}、MB3（予定）。
+
+$q>1$を$\alpha$で書くと、$u_*$は$\alpha$とともに増えるので
+\begin{equation}\label{eq:06-alc}
+\alpha>\alpha_{\mathrm c}=u_{\mathrm c}(1+u_{\mathrm c}^n)=\frac{n}{n-1}u_{\mathrm c},\qquad u_{\mathrm c}=(n-1)^{-1/n}.
+\end{equation}
+$n=2$では$u_{\mathrm c}=1$、$\alpha_{\mathrm c}=2$で、双安定の条件は$\alpha>2$である。$n=3$では$\alpha_{\mathrm c}=\frac32\cdot 2^{-1/3}\approx1.1906$。条件$\alpha>\alpha_{\mathrm c}$は「抑制が強くかかるだけの量が作られる」ことを表す。協同性$n$が大きいほど切り替えが急で、$\alpha_{\mathrm c}$は$1$に近づく（$u_{\mathrm c}\to1$）。$n=2$、$\alpha=5/2$では$(2,1/2)$が平衡点で、$F(2)=1/2$、$F(1/2)=2$を確かめられる。\cref{fig:06-null}に2つの場合のヌルクライン（$\dot u=0$、$\dot v=0$の曲線）を示す。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[name=A,width=0.45\textwidth,height=0.42\textwidth,xmin=0,xmax=2,ymin=0,ymax=2,xlabel={$u$},ylabel={$v$},title={$\alpha=1.5<2$},samples=120,domain=0:2]
+\addplot[thick,bkblue] ({1.5/(1+x^2)},x);
+\addplot[thick,bkred] (x,{1.5/(1+x^2)});
+\addplot[dashed,gray] (x,x);
+\end{axis}
+\begin{axis}[at={(A.right of south east)},anchor=left of south west,width=0.45\textwidth,height=0.42\textwidth,xmin=0,xmax=4,ymin=0,ymax=4,xlabel={$u$},title={$\alpha=3.5>2$},samples=160,domain=0:4]
+\addplot[thick,bkblue] ({3.5/(1+x^2)},x);
+\addplot[thick,bkred] (x,{3.5/(1+x^2)});
+\addplot[dashed,gray] (x,x);
+\end{axis}
+\end{tikzpicture}
+\caption{$n=2$のヌルクライン（青は$\dot u=0$、赤は$\dot v=0$）と対角線。左は交点が1つ、右は3つ。右の中央の交点が鞍点である。}\label{fig:06-null}
+\end{figure}
+
+\begin{reidai}[$n=2$を手で解き切る]\label{reidai:06-toggle2}
+$n=2$、$\alpha=10/3$の\cref{eq:06-toggle}の平衡点と固有値をすべて調べよ。
+
+\smallskip\noindent\textbf{解}\quad 平衡点では$u(1+v^2)=\alpha=v(1+u^2)$。引くと$(u-v)+uv(v-u)=(u-v)(1-uv)=0$なので、$u=v$か$uv=1$である。$uv=1$なら$u(1+1/u^2)=u+1/u=\alpha$で、$u^2-\frac{10}3u+1=0$から$(u,v)=(3,\frac13),(\frac13,3)$。そこでの固有値は$-1\pm\sqrt{F'(v)F'(u)}$で、平衡点の関係を使うと$F'(v)F'(u)=4u^2v^2/\{(1+u^2)(1+v^2)\}=4/(2+u^2+v^2)=4/(u+v)^2=4/\alpha^2$。よって$-1\pm\frac35$、つまり$-\frac25$と$-\frac85$で安定である。$u=v$の点は$u^3+u=\frac{10}3$の根で、左辺は$u=1$で$2<\frac{10}3$だから$u_*>1$、$q=2u_*^2/(1+u_*^2)>1$となり鞍点である。根を数値で求めなくても、安定性は決まる。
+\end{reidai}
+
+\noindent この2つの安定な状態が「記憶」になる。$u>v$の状態にある細胞は、乱れを受けても$u>v$の側にとどまる限り$(b,a)$に戻る（\cref{thm:06-bi}(c)）。状態を切り替えるには、対角線を越えるほど大きく$v$を増やすか、次に見るように母数を一時的に変える必要がある。
+
+\subsection{非対称な場合と切り替え}
+
+実際の回路では2つの生産の速さは違い、誘導剤（抑制因子の働きを弱める物質）を加えると片方の抑制だけが弱まる。そこで
+\begin{equation}\label{eq:06-asym}
+\dot u=F_1(v)-u,\quad\dot v=F_2(u)-v,\quad F_i(x)=\frac{a_i}{1+x^n}
+\end{equation}
+を考える。
+
+\begin{meidai}[非対称なトグル]\label{prop:06-asym}
+(H1) $a_1,a_2>0$、$n>1$。平衡点で$\Pi=F_1'(v)F_2'(u)$とおく。このとき
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item 非負の平衡点は高々3つで、すべての解はいずれかに収束する。
+\item 平衡点がちょうど3つであることと、$\Pi>1$の平衡点があることは同値である。そのとき$\Pi>1$の点は鞍点、他の2つは$\Pi<1$で指数安定である。\ \Shoumei
+\end{enumerate}
+\end{meidai}
+\begin{proof}
+収束は\cref{lem:06-compete}（$F_i$は(H1)をみたす）。平衡点は$G(u)=F_1(F_2(u))-u$の零点と$v=F_2(u)$に対応し、$\Pi=G'(u)+1$である。$F_i$は1次分数変換と$x^n$の合成（定数倍を含む）なので、\cref{thm:06-bi}の証明と同じく$SF_i<0$、合成の$\Phi=F_1\circ F_2$も$S\Phi<0$、$\Phi'>0$で、$w=(\Phi')^{-1/2}$は狭義凸、両端で発散する。また$G(0)=F_1(a_2)>0$、$u>a_1$で$G<0$。したがって$G$は「減少・増加・減少」の高々3区間からなり、零点は高々3つである。ある零点で$\Pi>1$なら$G'>0$で、その両側に$G(0)>0$と$G(\infty)<0$から零点が1つずつあるので、ちょうど3つ。逆に零点が3つなら3区間に1つずつ入り、中央の零点は増加区間の内部にある（端なら隣の区間に零点が2つになる）から$\Pi>1$、外側の2つは増加区間の閉包の外にあるので$\Pi<1$。固有値は$-1\pm\sqrt\Pi$である。
+\end{proof}
+
+\noindent\textbf{依存する事実}：\cref{lem:06-compete}、\cref{thm:06-bi}の証明のシュワルツ微分の議論、M5定理8.3、定理8.4。\textbf{使われる場所}：非対称な回路の双安定の領域（\cref{fig:06-cusp}）。
+
+$n=2$では境目が式で書ける。平衡点の式から$a_1=u(1+v^2)$、$a_2=v(1+u^2)$なので
+\[
+\Pi=\frac{4u^2v^2}{(1+u^2)(1+v^2)} .
+\]
+$\Pi=1$は$v^2=(1+u^2)/(3u^2-1)$（$u^2>1/3$）と同値で、これを$(a_1,a_2)$に写した曲線が双安定の領域の境目になる（\cref{fig:06-cusp}）。尖った先端$(2,2)$が対称な場合のピッチフォーク分岐である。$a_2>2$を固定して$a_1$を小さい値からゆっくり増やすと、$v$が高い状態は右側の境目まで残り、そこで消えて$u$が高い状態へ飛び移る。$a_1$を戻しても、飛び移りは左側の境目まで起こらない。行きと帰りで飛び移る値が違うことを\emphx{ヒステリシス}という。刺激を一時的に加えて取り去ったあとも状態が残るのは、この性質による。母数を$a_1$にすると、境目の先端$(2,2)$以外の点では、横断条件は平衡点の式の$a_1$での偏微分$1/(1+v^2)\ne0$で成り立ち、非退化条件（M5定理10.3）は\cref{thm:07-asym}の証明の2階微分の計算がそのまま使える。指数が$2$以外の場合の非退化条件は、この教材では確かめていない。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.6\textwidth,height=0.45\textwidth,xmin=0,xmax=7,ymin=0,ymax=7,xlabel={$a_1$},ylabel={$a_2$},samples=300]
+\addplot[thick,bkblue,domain=0.61:6] ({x*(1+(1+x^2)/(3*x^2-1))},{sqrt((1+x^2)/(3*x^2-1))*(1+x^2)});
+\node at (axis cs:4.3,4.3) {双安定};
+\node at (axis cs:1.2,4.6) {$v$が高い};
+\node at (axis cs:4.9,1.1) {$u$が高い};
+\node at (axis cs:2,2) {$\bullet$};
+\node[text=bkred] at (axis cs:5,2.5) {$\times$};
+\end{axis}
+\end{tikzpicture}
+\caption{$n=2$の非対称なトグルの双安定の領域。曲線の内側で平衡点が3つになる。黒丸は先端$(2,2)$、赤い印は\cref{cex:06-asym}の点。}\label{fig:06-cusp}
+\end{figure}
+
+\subsection{分岐の型：超臨界ピッチフォーク}
+
+$\alpha$を$\alpha_{\mathrm c}$の前後で動かすと、対称な平衡点が安定性を失い、両側に安定な平衡点が生まれる。これは\emphx{超臨界ピッチフォーク分岐}の形である。非退化の係数を計算して確かめる。
+
+\begin{teiri}[分岐点の近くの形]\label{thm:06-pf}
+\cref{thm:06-bi}の(H1)(H2)で、$\alpha$が$\alpha_{\mathrm c}$をまたぐとする。このとき、非対称な平衡点の$u$座標$a(\alpha),b(\alpha)$は$\alpha\downarrow\alpha_{\mathrm c}$で$u_{\mathrm c}$に集まり、
+\[
+b(\alpha)-u_*(\alpha),\ a(\alpha)-u_*(\alpha)=\pm\sqrt{\frac{6(n-1)u_{\mathrm c}}{n(n+1)}(\alpha-\alpha_{\mathrm c})}+o\bigl(\sqrt{\alpha-\alpha_{\mathrm c}}\bigr)
+\]
+である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$f(e,\mu)=\Phi_\alpha(u_*(\alpha)+e)-u_*(\alpha)-e$、$\mu=\alpha-\alpha_{\mathrm c}$とおく。$u_*(\alpha)$は$h'(u)=1+(n+1)u^n>0$と陰関数定理から滑らかで、$f$は$(0,0)$の近くで$C^3$級（$u_{\mathrm c}>0$）。M5定理10.6の仮定を確かめる。(H1)の$f(0,\mu)=0$は$u_*$が$\Phi$の不動点だから。$f_e(0,\mu)=q^2-1$は$\mu=0$で$0$。$\Phi''=F''(F)F'^2+F'(F)F''$に$F(u_*)=u_*$、$F'(u_*)=-1$（$\mu=0$）を入れると$F''-F''=0$なので$f_{ee}(0,0)=0$。(H2)は$f_{e\mu}(0,0)=2q\,\dd q/\dd\alpha=2\,\dd q/\dd\alpha$で、\cref{eq:06-q}から$\dd q/\dd u_*=n^2u^{n-1}/(1+u^n)^2$、$\dd u_*/\dd\alpha=1/h'$。$u^n=1/(n-1)$では$1+u^n=n/(n-1)$、$h'=2n/(n-1)$だから
+\[
+\frac{\dd q}{\dd\alpha}=\frac{(n-1)^2}{2nu_{\mathrm c}}>0 .
+\]
+(H3)は、$F'=-1$の点で$\Phi'''=-2F'''-3F''^2=2SF$（$S\Phi$の合成則で$\Phi'=1$、$\Phi''=0$を使う）で、$SF(u_{\mathrm c})=-(n^2-1)/(2u_{\mathrm c}^2)$だから$f_{eee}(0,0)=-(n^2-1)/u_{\mathrm c}^2\ne0$。定理10.6より、$0$以外の零点は$\mu\,f_{e\mu}/f_{eee}<0$の側、つまり$\mu>0$にあり、$e=\pm\sqrt{-6f_{e\mu}\mu/f_{eee}}+o(\sqrt\mu)$。代入して結論を得る。$f$の零点は\cref{eq:06-toggle}の平衡点の$u$座標に対応し、安定性は\cref{thm:06-bi}で示した。
+\end{proof}
+
+\noindent\textbf{依存する事実}：\cref{thm:06-bi}、M5定理10.6。\textbf{使われる場所}：双安定の始まり方の説明（本節と章末まとめ）。
+
+$n=2$では根号は$\sqrt{\alpha-2}$で、M5の例題10.1が中心多様体で求めた$\pm\sqrt{\alpha-2}$と一致する。定理10.6の1次元の安定性の主張は使っていないことに注意する。$f$は方程式の右辺ではなく、平衡点を表す関数だからである。
+
+\begin{hanrei}[対称性(H2)を外す]\label{cex:06-asym}
+$n=2$で、生産の速さだけが違う系$\dot u=5/(1+v^2)-u$、$\dot v=\frac52/(1+u^2)-v$を考える。どちらの生産の速さも、対称な場合の境目$\alpha_{\mathrm c}=2$を超えている。しかし平衡点は1つしかない。平衡点の$u$は$0<u\le5$で
+\[
+p(u)=(u-5)(1+u^2)^2+\tfrac{25}4u=0
+\]
+をみたす。$0\le u\le\frac3{20}$では$(5-u)(1+u^2)^2\ge4.85>\frac{25}4u$。$\frac3{20}<u\le\frac{29}{10}$では、$(1+u^2)^2\ge3u$（左辺$\div u$の最小値は$u=1/\sqrt3$での約$3.08$）と$5-u\ge2.1$から左辺は$6.3u$以上。$\frac{29}{10}<u\le4$では左辺は$(1+2.9^2)^2>85$以上、右辺は$25$以下。よって$u\le4$で$p<0$。$u\ge4$では$p'(4)>0$、$p''(4)>0$、$p'''>0$なので$p$は増加し、零点はちょうど1つである。\cref{lem:06-compete}により、すべての解がこの点に収束し、双安定にならない。「2つの抑制が十分強ければ双安定」という対称な場合の言い方は、非対称な回路には当てはまらない。母数を対称な値から少しずつずらすと、M5命題10.8の不完全分岐のように、ピッチフォークは連続な枝とサドルノード分岐に分かれる。
+\end{hanrei}
+
+\noindent $n=1$では双安定は起こらない（\cref{thm:06-n1}）。ただし、これは\cref{eq:06-toggle}という式についての結論で、別の非線形性があれば$n=1$でも双安定になりうる（\cref{enshu:06-B2}）。
+
+数値で確かめる。$n=2,3$で$\alpha$を動かし、$(\alpha,0)$と$(0,\alpha)$の2つの初期値から積分した定常値を、理論の零点（$G$の根）と比べた（\cref{fig:06-bif}）。分岐点から$0.05$以上離れた$\alpha$では、刻み$0.05$の4次のルンゲ・クッタ法の結果と理論の差、および刻みを半分にした結果との差は$10^{-7}$未満だった\ \Suuchi。分岐点の近くは収束が遅い（臨界減速）ので、この比較から除いた。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth]{第1版/figs/ch06_toggle.pdf}
+\caption{トグルの分岐図。線は理論の平衡点の$u$座標（実線は安定、破線は不安定）、点は時間積分の行き先、縦の点線は$\alpha_{\mathrm c}$。}\label{fig:06-bif}
+\end{figure}
+
+\section{振動：2成分では起こらない形、3成分では起こる形}\label{sec:06-osc}
+
+遺伝子Aの産物が遺伝子Bを促し、Bの産物がAを抑える負のフィードバックは、振動を起こしそうに見える。しかし、各成分が分解項をもち、自分自身を促さず、遅れもない2成分系では、持続する周期的な振動は起こらない。理由は、相平面の面積が縮み続けることである。
+
+\begin{teiri}[ベンディクソンの判定法]\label{thm:06-bendixson}
+(H1) $D\subset\R^2$は単連結な開集合。(H2) $f,g$は$D$で$C^1$級。(H3) $D$全体で$f_x+g_y<0$。このとき$\dot x=f(x,y)$、$\dot y=g(x,y)$は、$D$に含まれる定数でない周期解をもたない。\ \Shoumei
+\end{teiri}
+\begin{proof}
+定数でない周期解が$D$にあるとし、最小の周期を$T$とする。一意性より軌道$\Gamma$は自分自身と交わらない単純閉曲線で、$C^1$級である。(H1)と(K5)より内部$\Omega$は$D$に含まれる。(H2)より(K5)のグリーンの定理が使えて、向きの符号を$\pm$として
+\[
+\iint_\Omega(f_x+g_y)\,\dd x\,\dd y=\pm\int_0^T(f\,\dot y-g\,\dot x)\,\dd t=\pm\int_0^T(fg-gf)\,\dd t=0 .
+\]
+(H3)より左辺は負（$\Omega$は空でない開集合）で、矛盾。
+\end{proof}
+
+\noindent\textbf{依存する事実}：(K1)の解の一意性、(K5)。\textbf{使われる場所}：直後の系、\cref{enshu:06-B4}。
+
+\noindent\textbf{直観}。発散は、相平面の小さな領域の面積が増える割合である。(H3)のもとでは、どの領域も流れとともに面積が縮む。周期軌道があると、その内側の領域は流れで自分自身に写るので面積が変わらないはずで、矛盾する。3次元では、体積が縮んでも2つの方向に伸び縮みしながら閉じた軌道が残れるので、この議論は使えない。
+
+\noindent\textbf{系}\quad $\partial_xf<0$かつ$\partial_yg<0$が$D$全体で成り立てば、$f_x+g_y<0$なので\cref{thm:06-bendixson}が適用できる。交差する項$f_y,g_x$の符号は何でもよい。$f=-x+\phi(y)$、$g=-y+\psi(x)$の形（分解項と相互の制御だけ）はこれに当たる。\textbf{具体例}：$\dot x=-x-ky$、$\dot y=kx-y$（負のフィードバック）は固有値$-1\pm ik$で、\textbf{減衰する}振動をする。否定されたのは持続する周期解で、振動そのものではない。なお、有界な解がすべて平衡点に収束することまで言うには、ポアンカレ・ベンディクソンの定理（M5第9章、予定）が必要で、ここでは示していない（\cref{eq:06-toggle}には\cref{lem:06-compete}がある）。
+
+\textbf{自己促進がある場合}。一方の遺伝子が自分も促すと、$\partial_xf<0$は保証されない。たとえば$f=-x+ax^2/(1+x^2)-y$、$g=-y+bx$（$a,b>0$）では
+\[
+f_x+g_y=-2+a\,\frac{2x}{(1+x^2)^2}
+\]
+である。$2x/(1+x^2)^2$の最大値は$x=1/\sqrt3$での$3\sqrt3/8$なので、$a<16/(3\sqrt3)\approx3.08$なら全平面で発散は負で（$x\le0$では明らか）、周期解はない。$a$がそれより大きいと判定法は何も言わない。これは周期解があるという意味ではなく、あるかどうかを別の方法で調べる必要があるという意味である。自己促進や遅れは、面積を広げる領域を作ることで、持続する振動の余地を生む。
+
+\begin{hanrei}[(H1)を外す]\label{cex:06-ring}
+$f=x(1-x^2-y^2)-y$、$g=y(1-x^2-y^2)+x$の発散は$2-4(x^2+y^2)$で、$D=\{x^2+y^2>1/2\}$では負である。(H2)(H3)は成り立つが$D$は単連結でなく、単位円が周期解になる（$r=1$では$\dot r=r(1-r^2)=0$、$\dot\theta=1$）。
+\end{hanrei}
+\begin{hanrei}[平面という仮定を外す]\label{cex:06-3d}
+上の$f,g$に$\dot z=-4z$を加えた3次元の系は、$\R^3$全体で発散$-2-4(x^2+y^2)<0$だが、周期解$x^2+y^2=1$、$z=0$をもつ。発散が負でも、3次元では周期解がありうる。
+\end{hanrei}
+
+\subsection{3つの抑制因子の輪：リプレッシレーター}
+
+3つの抑制因子が順に次の遺伝子を抑える回路を、大腸菌に組み込んで振動を観測した研究がある\cite{elowitz2000}。たんぱく質だけのモデル（添字は3を法とする）
+\begin{equation}\label{eq:06-rep}
+\dot x_i=F(x_{i-1})-x_i\qquad(i=1,2,3),\qquad F(v)=\frac{\alpha}{1+v^n}
+\end{equation}
+を調べる。仮定は\cref{eq:06-toggle}と同じで、3つの母数が同じである。
+
+\begin{teiri}[対称な平衡点の安定性]\label{thm:06-rep}
+(H1) $\alpha>0$、$n\ge1$。(H2) 3つの遺伝子の母数が同じ（\cref{eq:06-rep}）。このとき、
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item 非負の平衡点は$(u_*,u_*,u_*)$（$u_*(1+u_*^n)=\alpha$）の1つだけである。
+\item そこでのヤコビ行列の固有値は$-1-q\omega^k$（$k=0,1,2$、$q=nu_*^n/(1+u_*^n)$）で、実部は$-1-q$と$q/2-1$（2つ）である。
+\item $q<2$なら指数安定、$q>2$なら不安定である。$q<n$なので、不安定になるには$n>2$が必要で、そのとき
+\[
+\text{不安定}\iff u_*^n>\frac{2}{n-2}\iff\alpha>\alpha_{\mathrm H}=\frac{n}{n-2}\Bigl(\frac2{n-2}\Bigr)^{1/n}.
+\]
+\item $\alpha=\alpha_{\mathrm H}$で固有値の対は$\pm i\sqrt3$を通り、$\dd\operatorname{Re}\lambda/\dd\alpha=\frac12\,\dd q/\dd\alpha>0$で虚軸を横切る。
+\end{enumerate}
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+(a) 平衡点は$x_i=F(x_{i-1})$で、$x_1=F(F(F(x_1)))$。(H1)より$F$は減少なので$F^3=F\circ F\circ F$も減少し、$F^3(x)-x$は狭義減少で零点は1つ。$u_*$は$F(u_*)=u_*$なので、この零点である。(H2)より他の座標も$u_*$。(b) ヤコビ行列は$J=-I-qS$（$F'(u_*)=-q$）、$S$は$(Sv)_i=v_{i-1}$という巡回の置換行列である。$v_k=(1,\omega^{-k},\omega^{-2k})$は$Sv_k=\omega^kv_k$をみたす3つの一次独立なベクトルなので、固有値は$-1-q\omega^k$である。$\omega=-\frac12+\frac{\sqrt3}2i$から$k=1,2$の実部は$-1+q/2$、虚部は$\mp\frac{\sqrt3}2q$。(c) $q<2$なら3つとも実部が負でM5定理8.3、$q>2$なら定理8.4。$q>2$を$u_*$で解くと$(n-2)u_*^n>2$で、$u_*$は$\alpha$とともに増えるから$\alpha$の条件になる。$u_*^n=2/(n-2)$を$\alpha=u_*(1+u_*^n)$に入れる。(d) $q=2$で虚部は$\mp\sqrt3$。$\operatorname{Re}\lambda=q/2-1$で、$q$は$u_*$の、$u_*$は$\alpha$の狭義増加関数だから微分は正。
+\end{proof}
+
+\noindent\textbf{依存する事実}：M5定理8.3、定理8.4。\textbf{使われる場所}：\cref{thm:06-rep6}、\cref{enshu:06-A4,enshu:06-C1}。
+
+\noindent\textbf{具体例}：$n=3$では$\alpha_{\mathrm H}=3\cdot2^{1/3}\approx3.780$、$n=4$では$\alpha_{\mathrm H}=2$。$n=2$では$q<2$なので、$\alpha$をどれだけ大きくしても対称な平衡点は安定である。\textbf{(H2)を外す}と、たとえば2つの遺伝子の間の抑制をまったくなくせば（$\dot x_2$の式を$\dot x_2=\alpha-x_2$にする）輪が切れて鎖になり、$x_2\to\alpha$、続いて$x_3,x_1$が順に定数に近づくので、$n$がいくら大きくても振動しない。
+
+\noindent\textbf{周期解について}\quad (d)はホップ分岐の条件のうち、固有値の対が虚軸を横切ることを示している。3次元なので、M5定理10.9を直接は使えず、中心多様体に帰着して第1リヤプノフ係数の符号を調べる必要がある。この章ではそれを計算していないので、周期解の存在と安定性（超臨界か）は、次の数値と文献による。このような巡回して抑え合う系の解の行き先は、ポアンカレ・ベンディクソン型の定理で調べられている\cite{malletparet1990}\ \Inyou。$n=3$で$\alpha$を$\alpha_{\mathrm H}$より小さくすると振幅が$0$に減り、大きくすると一定の振幅の振動が続くことを数値で見た（\cref{fig:06-osc}）\ \Suuchi。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.9\textwidth]{第1版/figs/ch06_rep.pdf}
+\caption{リプレッシレーター（$n=3$、たんぱく質だけ）の$x_1(t)$。左は$\alpha=3$（$\alpha_{\mathrm H}$より小さく、振動は減衰する）、右は$\alpha=6$（持続する）。時間の単位は分解の時間$1/\delta$。}\label{fig:06-osc}
+\end{figure}
+
+\noindent\textbf{振動の順序}\quad 境目$q=2$で線形化した方程式の解を見ると、振動の形が分かる。固有値$-1-2\omega=-\sqrt3\,i$の固有ベクトルは$(1,\omega^{-1},\omega^{-2})$なので、実の解は
+\[
+x_j(t)-u_*=R\cos\Bigl(\sqrt3\,t+\frac{2\pi(j-1)}3+\varphi\Bigr)
+\]
+（$R,\varphi$は初期値で決まる定数）の形になる。3つは周期の$1/3$ずつずれ、山は$x_1,x_3,x_2,x_1,\dots$の順に来る。$x_1$が山になると$x_2$の生産が抑えられ、$x_2$が減ることで$x_3$が増える、という言葉の説明と合う。他の固有値$-3$の方向は速く消える。
+
+\subsection{mRNAを入れると条件が変わる}
+
+たんぱく質だけにしたのは、mRNAが十分速い場合（$r=\delta_p/\delta_m\to0$）の近似だった。mRNAの濃度$m_i$を残すと、\cref{eq:06-mp}を遺伝子ごとに書いた系になる。無次元化では、$x_i=p_i/K$とし、$m_i$の代わりに$k_pm_i/(\delta_pK)$を改めて$m_i$と書き、時間を$\delta_mt$とする（$\alpha$は\cref{sec:06-model}と同じ）。得られる6変数の系は
+\begin{equation}\label{eq:06-rep6}
+\dot m_i=F(x_{i-1})-m_i,\qquad\dot x_i=r\,(m_i-x_i)\qquad(i=1,2,3)
+\end{equation}
+である（時間の単位はmRNAの分解の時間）。平衡点は$m_i=x_i=u_*$の1つである（$x$の式から$m_i=x_i$、残りは\cref{thm:06-rep}(a)と同じ）。
+
+\begin{teiri}[6変数の場合の不安定の条件]\label{thm:06-rep6}
+(H1) $\alpha>0$、$n\ge1$、$r>0$。(H2) 3つの遺伝子の母数が同じ（\cref{eq:06-rep6}）。$q_{\mathrm c}(r)$を
+\begin{equation}\label{eq:06-qc}
+3rq^2+2(1+r)^2q-4(1+r)^2=0
+\end{equation}
+の正の根とする。このとき、平衡点は$q<q_{\mathrm c}$なら指数安定、$q>q_{\mathrm c}$なら不安定である。さらに$4/3\le q_{\mathrm c}<2$で、$r=1$のとき$q_{\mathrm c}=4/3$、$r\to0$と$r\to\infty$で$q_{\mathrm c}\to2$。\ \Shoumei
+\end{teiri}
+\begin{proof}
+線形化で$\delta x_i$、$\delta m_i$を$v_k$の倍数におくと（(H2)より3つの方向に分かれる）、$\lambda\mu=-\mu-q\omega^k\xi$、$\lambda\xi=r(\mu-\xi)$（$\mu,\xi$は$m,x$の係数）となり、固有値は
+\[
+\lambda^2+(1+r)\lambda+r(1+q\omega^k)=0\qquad(k=0,1,2)
+\]
+の根で、6個を尽くす。$k=0$では係数がすべて正なので根の実部は負。$k=2$は$k=1$の複素共役なので$k=1$だけを見る。$q$を$0$から増やす。$q=0$の根は$-1,-r$で負である。根は$q$に連続に動く（(K4)）ので、実部の符号が変わるのは$\lambda=i\nu$を通るときに限る。$\lambda=i\nu$を代入して実部と虚部に分けると
+\[
+\nu^2=r\Bigl(1-\frac q2\Bigr),\qquad(1+r)\nu+\frac{\sqrt3}2rq=0 .
+\]
+第2式の$\nu<0$を第1式に入れると\cref{eq:06-qc}となり、定数項が負なので正の根は$q_{\mathrm c}$の1つだけである。つまり、虚軸に根があるのは$q=q_{\mathrm c}$のときだけである。そこで横切る向きを調べる。2次方程式を$q$で微分すると$\lambda'=-r\omega/(2\lambda+1+r)$で、$\lambda=i\nu$では
+\[
+\operatorname{Re}\lambda'=\frac{r}{(1+r)^2+4\nu^2}\Bigl(\frac{1+r}2-\sqrt3\,\nu\Bigr)>0
+\]
+（$\nu<0$）。もう一方の根は、和が$-(1+r)$なので実部が$-(1+r)<0$。よって$q<q_{\mathrm c}$では両根の実部が負、$q>q_{\mathrm c}$ではちょうど1つが正である。M5定理8.3、定理8.4より結論。最後の主張は、\cref{eq:06-qc}を$3q^2/(4-2q)=r+2+1/r\ge4$と書き直すと、左辺が$q\in(0,2)$で増加し、$q=4/3$で$4$になることから分かる。
+\end{proof}
+
+\noindent\textbf{依存する事実}：(K4)、M5定理8.3、定理8.4、\cref{thm:06-rep}(a)の論法。\textbf{使われる場所}：\cref{tab:06-th}、\cref{enshu:06-D1}。
+
+\noindent$q<n$なので、不安定になるには$n>q_{\mathrm c}(r)$が必要で、たんぱく質だけのモデルの$n>2$より緩い。$r=1$では$n>4/3$、$r=0.1$では$q_{\mathrm c}\approx1.66$で$n>1.66$である。$n=2$では、たんぱく質だけのモデルの対称な平衡点はどの$\alpha$でも安定だが、6変数モデルでは、$r=1$のとき$q=2u_*^2/(1+u_*^2)>4/3$、すなわち$u_*^2>2$（$\alpha>3\sqrt2\approx4.243$）で不安定になる。「対称な平衡点が不安定になるには$n>2$」は、たんぱく質だけのモデルの結論で、mRNAの段が入ると違う。段を増やすことは遅れに似た効果をもつ（第8章、予定）。
+
+\cref{tab:06-th}に、$n=3$の場合の境目を並べる。$q=q_{\mathrm c}$を$u_*^3=q/(3-q)$、$\alpha=u_*(1+u_*^3)$に直した値である。mRNAとたんぱく質の寿命が近いほど（$r$が$1$に近いほど）、弱い生産で対称な平衡点が不安定になる。
+\begin{center}\small
+\captionof{table}{$n=3$の対称な平衡点が不安定になる境目}\label{tab:06-th}
+\begin{tabular}{lcc}
+\toprule
+モデル & $q_{\mathrm c}$ & 境目の$\alpha$ \\
+\midrule
+たんぱく質だけ（$r\to0$） & $2$ & $3\cdot 2^{1/3}\approx3.78$ \\
+6変数、$r=0.1$ & $1.66$ & 約$2.40$ \\
+6変数、$r=1$ & $4/3$ & 約$1.67$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+$\alpha=5/2$、$n=3$で数値積分すると、たんぱく質だけのモデルは定常値に落ち着き、$r=1$の6変数モデルは振動を続けた\ \Suuchi。
+
+\section{フィードフォワードループ：時間に応じた応答}\label{sec:06-ffl}
+
+転写因子$X$が$Y$を制御し、$X$と$Y$が一緒に$Z$を制御する形を\emphx{フィードフォワードループ}（FFL）という。転写の回路に繰り返し現れる部分回路（ネットワークモチーフ）の1つとして調べられた\cite{mangan2003pnas,alon2019}。$X\to Z$の直接の道と$X\to Y\to Z$の間接の道の符号が同じものを整合型、違うものを非整合型という。協同性の高い極限として制御を$0$か$1$の切り替えにすると、式が解けて働きが見える。$X$の有無を$s(t)\in\{0,1\}$とし、$Y$の分解の時間を単位にして
+\begin{equation}\label{eq:06-ffl}
+\dot Y=s(t)-Y,\qquad Y(0)=0,
+\end{equation}
+$Y$が$\kappa$（$0<\kappa<1$）以上なら「ある」とみなす。$\dot Y$の式は、$s$が跳ぶ時刻では積分の形で理解する。
+
+切り替え型にしてよい理由を確かめておく。ヒル関数は、$L>K$なら$n\to\infty$で$1$に、$L<K$なら$0$に収束する（$(K/L)^n$がそれぞれ$0$と$\infty$に向かう）。$L=K$では常に$1/2$で、収束は$K$の近くで一様ではない。したがって切り替え型は、濃度が境目の近くにとどまる時間が短いときに良い近似だと期待できる。
+
+\begin{meidai}[整合型は持続する入力を検出する]\label{prop:06-coh}
+(H1) $Z$の生産はAND型：$\dot Z=\beta s(t)\,\ind[Y\ge\kappa]-\delta Z$（$\beta,\delta>0$）、$Z(0)=0$。(H2) 入力は1回のパルス：$s=1$（$0\le t\le T$）、ほかは$0$。(H3) $Y(0)=0$。$T_{\mathrm{on}}=\log\{1/(1-\kappa)\}$とおく。$T\le T_{\mathrm{on}}$なら$Z\equiv0$。$T>T_{\mathrm{on}}$なら$Z$の生産は区間$[T_{\mathrm{on}},T]$だけで起こり、$[T_{\mathrm{on}},T]$で$Z=(\beta/\delta)\{1-e^{-\delta(t-T_{\mathrm{on}})}\}$、その後は$e^{-\delta(t-T)}$倍に減る。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$[0,T]$では(H3)より$Y=1-e^{-t}$で、$Y\ge\kappa$となるのは$t\ge T_{\mathrm{on}}$のときである。$t>T$では$s=0$で生産がない。よって生産があるのは$s=1$かつ$Y\ge\kappa$の時間だけで、$T\le T_{\mathrm{on}}$ならその時間の長さは$0$、$T>T_{\mathrm{on}}$なら$[T_{\mathrm{on}},T]$。その区間の線形方程式を解く。
+\end{proof}
+
+\noindent\textbf{依存する事実}：(K2)の解の公式。\textbf{使われる場所}：\cref{prop:06-or,prop:06-incoh}の$T_{\mathrm{on}}$。
+
+入力が入ってから出力が始まるまで$T_{\mathrm{on}}$だけ遅れ、切れるときは遅れがない（符号に敏感な遅れ）。$\kappa=1/2$なら$T_{\mathrm{on}}=\log2$である。大腸菌のアラビノース利用の系で、この型の遅れが報告されている\cite{mangan2003jmb}。
+
+\begin{hanrei}[(H2)を外す]\label{cex:06-pulses}
+$\kappa=1/2$で、長さ$a$のパルスと長さ$a$の切れ目を繰り返し、$e^{-a}=3/5$とする。各パルスは$a<\log2$で、単独では$Z$を作れない。$Y$の各パルスの終わりの値$Y_k$は$Y_{k+1}=1-(1-Y_ke^{-a})e^{-a}$で、$5/8$に近づく。$5/8>1/2$なので、やがて$Y$がしきい値を超え、$Z$が作られる。雑音を除く働きは、入力の切れ目がパルスの長さに比べて短いと失われる。長さ$a$のパルスと長さ$b$の切れ目を繰り返すと、$Y_k$の極限は$Y_*=(1-e^{-a})/(1-e^{-(a+b)})$である（\cref{enshu:06-B3}）。$1-e^{-x}$は凹なので$Y_*\ge a/(a+b)$で、$a/(a+b)>\kappa$ならやがて$Z$が作られる。$a,b$が$Y$の寿命（ここでは$1$）に比べて小さいと$Y_*\approx a/(a+b)$である。したがって切れ目が寿命より短いだけでは足りない。たとえば$a=0.01$、$b=0.1$では$Y_*$は約$0.096$で、$\kappa=1/2$に届かない。
+\end{hanrei}
+
+\textbf{数の例}。$\kappa=1/2$なら$T_{\mathrm{on}}=\log2\approx0.69$（$Y$の分解の時間が単位）である。$Y$の半減期は$\log2$なので、この場合の検出の遅れはちょうど$Y$の半減期に等しい。長さ$T=1$のパルスでは、$Z$が作られるのは$1-\log2\approx0.31$の間だけで、入力の長さの約3割である。$\kappa$を大きくすると遅れは長くなり（$\kappa=9/10$で$\log10\approx2.30$）、短い雑音には強くなるが、本物の入力への反応も遅れる。どの長さの入力を「本物」とみなすかは、$Y$の寿命と$\kappa$で決まる。
+
+\noindent $Z$の生産が「$X$があるか、または$Y$がある」で起こるOR型では、遅れが逆の側に出る。
+
+\begin{meidai}[OR型は一瞬の途切れを無視する]\label{prop:06-or}
+(H1) $\dot Z=\beta\,\ind[s=1\text{または}Y\ge\kappa]-\delta Z$（$\beta,\delta>0$）。(H2) 入力は$[0,T]$の1回のパルス、$Y(0)=0$。このとき生産は$t=0$にすぐ始まる。$T\le T_{\mathrm{on}}$なら$t=T$で終わり、$T>T_{\mathrm{on}}$なら$T+\log\{(1-e^{-T})/\kappa\}$まで続く。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$[0,T]$では$s=1$なので生産がある。$t>T$では$s=0$で、$Y=(1-e^{-T})e^{-(t-T)}$。$T\le T_{\mathrm{on}}$なら$1-e^{-T}\le\kappa$で、$t>T$では$Y<\kappa$。$T>T_{\mathrm{on}}$なら、$Y\ge\kappa$は$t-T\le\log\{(1-e^{-T})/\kappa\}$と同値である。
+\end{proof}
+
+\noindent\textbf{依存する事実}：(K2)の解の公式、\cref{prop:06-coh}の$T_{\mathrm{on}}$。\textbf{使われる場所}：直後の、入力の途切れへの応答の説明。
+
+\noindent 延びる時間は、長い入力の後では$\log(1/\kappa)$に近づく。長い入力が一度途切れても、途切れがこの時間より短ければ出力は続く。OR型は「切れた」という情報を慎重に扱う回路である。
+
+\begin{meidai}[非整合型は山を作る]\label{prop:06-incoh}
+(H) $s\equiv1$（$t\ge0$）、$Y(0)=Z(0)=0$、$\dot Z=g(Y)-Z$で、$g=\beta$（$Y<\kappa$）、$g=\beta'$（$Y\ge\kappa$）、$0\le\beta'<\beta$。このとき$t\le T_{\mathrm{on}}$で$Z=\beta(1-e^{-t})$、$t\ge T_{\mathrm{on}}$で$Z=\beta'+(\beta\kappa-\beta')e^{-(t-T_{\mathrm{on}})}$である。$Z$が定常値$\beta'$より高い山を作るのは、$\beta\kappa>\beta'$のときに限る。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$Y=1-e^{-t}$なので$g$は$t=T_{\mathrm{on}}$で切り替わる。前半は$Z=\beta(1-e^{-t})$で、$Z(T_{\mathrm{on}})=\beta\kappa$。後半は初期値$\beta\kappa$の線形方程式を解く。$\beta\kappa>\beta'$なら$T_{\mathrm{on}}$で最大値$\beta\kappa>\beta'$をとってから下がり、$\beta\kappa\le\beta'$なら$t\ge0$全体で$\beta'$以下で増加する。
+\end{proof}
+
+\noindent\textbf{依存する事実}：(K2)の解の公式、\cref{prop:06-coh}の$T_{\mathrm{on}}$。\textbf{使われる場所}：\cref{fig:06-ffl}。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.75\textwidth,height=0.33\textwidth,xmin=0,xmax=5,ymin=0,ymax=1.1,xlabel={時間（$Y$の分解の時間が単位）},ylabel={$Z/\beta$},legend pos=north east,legend style={font=\small},samples=100]
+\addplot[thick,bkblue,domain=0:0.6931] {1-exp(-x)};
+\addlegendentry{非整合型（$\kappa=\frac12$、$\beta'=0.15\beta$）}
+\addplot[thick,bkblue,domain=0.6931:5,forget plot] {0.15+0.35*exp(-(x-0.6931))};
+\addplot[thick,dashed,bkred,domain=0:5] {0.15*(1-exp(-x))};
+\addlegendentry{制御なしで同じ定常値}
+\end{axis}
+\end{tikzpicture}
+\caption{非整合型は、同じ定常値に向かう制御のない遺伝子（破線）より速く立ち上がり、行き過ぎてから戻る。}\label{fig:06-ffl}
+\end{figure}
+
+\noindent 定常値の半分$\beta'/2$に達する時刻は、$\beta'/(2\beta)\le\kappa$なら$\log\{1/(1-\beta'/(2\beta))\}$で、$\log2$より小さい。非整合型の立ち上がりは速い（\cref{fig:06-ffl}）。ただし、切り替え型の制御は$n\to\infty$の近似である。有限の$n$では、$X$の濃度と$Y$の濃度に連続に依存し、境目の値は変わるが山や遅れが残るかは母数ごとに確かめる。OR型の整合型では、遅れは入力を切るときに現れる。
+
+\section{データとの関係、確率モデル、よくある誤り}\label{sec:06-data}
+
+\textbf{ヒル係数の当てはめ}。用量反応データにヒル関数を当てはめて得る指数は、調べた濃度の範囲での曲線の急さを1つの数にまとめた有効量である。\cref{thm:06-adair}が抑えるのは、平衡結合の\textbf{真の}占有率の曲線の傾き$n_{\mathrm H}(L)$である。ある濃度で$n_{\mathrm H}(L)=m$なら、部位は$m$個以上ある。データに当てはめた指数はこれとは別の推定値で、誤差やモデルのずれがあると部位の数を超えうる。たとえば部位が1つで$K=1$なら真の占有率は$L=1/2,\,2$で$1/3,\,2/3$である。$c=1$が分かっていて、出力が$0.30,\,0.70$と観測されると、2点を通るヒル式の指数は$\log(49/9)/\log4\approx1.2$になる。したがって、定理だけからは当てはめた指数を部位の数の下限にできない。下限として使うには、信頼区間などで不確かさを評価し、占有率を測っていること、平衡の仮定、当てはめた式の妥当性を確かめる必要がある。逆に部位の数は、$n_{\mathrm H}$より大きくてよい（\cref{ex:06-indep}）。ヒル式の使い方と誤用は\cite{weiss1997}を参照。また$K$と$n$を推定するには、$\theta$が$0$と$1$の間を大きく動く濃度の範囲のデータが要る。$L\ll K$の範囲だけなら$\theta\approx(L/K)^n$で、定数倍の係数と組み合わせると$K$を分けられない。
+
+\textbf{当てはめの統計モデル}。濃度$L_i>0$（$i=1,\dots,M$）で出力$Y_i$を測り、$Y_i=c\,\theta(L_i;K,n)+\varepsilon_i$、$\varepsilon_i$は独立に$\Normal(0,\sigma^2)$とする（$L_i$は既知、母数は$c,K,n>0$と$\sigma^2>0$）。1観測の密度は
+\[
+f(y;L)=\frac{1}{\sqrt{2\pi\sigma^2}}\exp\Bigl\{-\frac{(y-c\,\theta(L;K,n))^2}{2\sigma^2}\Bigr\}
+\]
+で、尤度は$\prod_if(y_i;L_i)$、対数尤度は
+\[
+\ell=-\frac M2\log(2\pi\sigma^2)-\frac{R(c,K,n)}{2\sigma^2},\qquad R=\sum_{i=1}^M\{y_i-c\,\theta(L_i;K,n)\}^2 .
+\]
+$\sigma^2$について微分すると、$R>0$なら$\sigma^2=R/M$で最大になる。したがって$(c,K,n)$の最尤推定は$R$の最小化（非線形最小二乗法）である。閉じた解はなく反復計算で求める。最小点が有限の母数で存在するとは限らない。たとえばデータが階段状なら、$n\to\infty$で$R$が下がり続けることがある。濃度がすべて$K$よりずっと小さいと$c\,\theta\approx cK^{-n}L^n$となり、$c$と$K$は積の形でしか効かないので分けて推定できない。出力の誤差が濃度とともに大きくなる測定では、この加法正規の仮定を見直す。
+
+\textbf{確率モデルとの関係}。分子の数が少ないと、プロモーターの状態は偶然に切り替わる。MB2第5章の例5.12では、切り替えの遅い2状態のプロモーターの定常分布が2つの山をもつ一方、対応する決定論の方程式は線形で平衡点は1つである。協同性がなくても二峰になりうる。抑え合う2つの遺伝子で$n=1$でも、確率モデルでは二峰の分布が現れうることが数値で報告されている\cite{lipshtat2006}\ \Inyou。\textbf{分布の山が2つあることと、決定論のモデルが双安定であることは、同じでない}。MB3でこの区別を扱う（予定）。
+
+\begin{warnbox}
+\begin{itemize}
+\item 「ヒル係数は結合部位の数」：一致するのは完全な協同の極限だけで、平衡結合では部位の数は上界にすぎない。
+\item 「協同性がなければ双安定にならない」：\cref{eq:06-toggle}という決定論の式についての結論である。
+\item 「負のフィードバックは振動する」：分解項をもち自己促進も遅れもない2成分系は、持続振動をしない（減衰振動はする）。
+\item 「リプレッシレーターの振動には$n>2$」：たんぱく質だけの対称なモデルの、対称な平衡点が不安定になる条件である。mRNAを入れると変わる。
+\item 「対称な平衡点が不安定なら周期解がある」：この章で示したのは不安定性と固有値の横断までである。
+\end{itemize}
+\end{warnbox}
+
+\begin{linkbox}
+結合多項式、MWC模型、部位の間の相互作用はPH12第3章（未執筆）が扱う。分岐の一般論はM5第10章、遅れのある回路は第8章（予定）、地形と細胞の運命はMB3（予定）、分子の数が少ない場合はMB2。
+\end{linkbox}
+
+\begin{summarybox}
+\begin{itemize}
+\item 完全な協同（$n$分子が同時に結合）、速い平衡、リガンドが枯渇しない、の3仮定から$\theta=L^n/(K^n+L^n)$（\cref{thm:06-hill}）。順に結合する平衡の模型では$n_{\mathrm H}=n\Var N/\{\E N(n-\E N)\}\le n$で、等号は中間の状態がないときに限る（\cref{thm:06-adair}）。
+\item $n=2$の正の自己制御は$a>2$で2つの安定な状態をもつ（\cref{prop:06-positive}）。非対称なトグル（$n>1$）は、$F_1^{\prime}F_2^{\prime}>1$の平衡点があるときに限り3つの平衡点をもつ（\cref{prop:06-asym}）。
+\item 単調非増加で$h(1)=1$の非負な$C^1$級の負の自己制御は、$y(0)=0$から$y(t)\ge1-e^{-t}$（\cref{thm:06-speed}）。切る方向は速くならない。
+\item 対称トグル（\cref{eq:06-toggle}）は、$n=1$なら平衡点は1つ。$n>1$では$u_*^n>1/(n-1)$のときに限り平衡点が3つになり、2つが安定で、$u(0)>v(0)$か$u(0)<v(0)$で行き先が決まる（\cref{thm:06-n1,thm:06-bi}）。分岐は超臨界ピッチフォーク（\cref{thm:06-pf}）。
+\item 分解と相互の制御だけの2成分系は、単連結な領域で周期解をもたない（\cref{thm:06-bendixson}）。
+\item 対称な3成分の輪では、たんぱく質だけなら$q>2$（$n>2$が必要）、mRNAを入れると$q>q_{\mathrm c}(r)\in[4/3,2)$で対称な平衡点が不安定（\cref{thm:06-rep,thm:06-rep6}）。
+\item 整合型FFL（AND）は、休んだ状態からの1回のパルスが$T_{\mathrm{on}}$より短ければ応答しない（\cref{prop:06-coh}）。非整合型は$\beta\kappa>\beta'$なら山を作る（\cref{prop:06-incoh}）。
+\end{itemize}
+\textbf{訳語}：転写（transcription）、翻訳（translation）、プロモーター（promoter）、転写因子（transcription factor）、抑制因子（repressor）、ヒル関数（Hill function）、有効ヒル係数（effective Hill coefficient）、協同性（cooperativity）、結合多項式（binding polynomial）、トグルスイッチ（toggle switch）、双安定（bistability）、リプレッシレーター（repressilator）、フィードフォワードループ（feed-forward loop）、整合型（coherent）、非整合型（incoherent）、シュワルツ微分（Schwarzian derivative）。
+\end{summarybox}
+
+\section{演習}\label{sec:06-ex}
+
+解答はこの章の直後にある。難易度は、A が確認、B が標準、C が院試・発展、D が研究への入口である。$F(v)=\alpha/(1+v^n)$とする。
+
+\begin{enshu}\label{enshu:06-A1}\Nan{A}（目安10分。道具：\cref{eq:06-hill}）\quad
+$\theta(L)=L^n/(K^n+L^n)$（$K>0$、$n>0$）で、$\theta=0.1$となる$L_{10}$と$\theta=0.9$となる$L_{90}$の比を求め、$n=1,2,4$で比べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-A2}\Nan{A}（目安10分。道具：\cref{thm:06-adair}）\quad
+$n=2$、$b_0=1$、$b_1=4$、$b_2=1$の結合平衡で、$\theta=1/2$となる$L$と、そこでの$n_{\mathrm H}$を求め、部位の間の協同性の向きを述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-A3}\Nan{A}（目安10分。道具：\cref{thm:06-bi}）\quad
+$n=2$、$\alpha=5/2$の\cref{eq:06-toggle}について、$(2,1/2)$が平衡点であることを確かめ、平衡点の総数と各平衡点の安定性を述べよ。非対称な点の固有値も求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-A4}\Nan{A}（目安10分。道具：\cref{thm:06-rep}）\quad
+$n=4$の\cref{eq:06-rep}で、対称な平衡点が不安定になる$\alpha$の範囲を求め、境界の$\alpha$でのヤコビ行列の固有値と、線形化した方程式の振動の周期を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-B1}\Nan{B}（目安25分。道具：変数分離と部分分数、\cref{thm:06-speed}）\quad
+$\dot x=2/(1+x)-x$、$x(0)=0$を考える。定常値の半分になる時刻を求め、同じ定常値をもつ抑制のない遺伝子の場合と比べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-B2}\Nan{B}（目安25分。道具：1次元の方程式の符号、線形化）\quad
+分解の一部が飽和する正の自己制御の式
+\[
+\dot x=1+\frac{11}{2}\cdot\frac{x}{1+x}-\frac{14}{5}\cdot\frac{x}{0.1+x}-x\qquad(x\ge0)
+\]
+の平衡点が$x=0.1,\,0.5,\,2$であることを確かめ、安定性と各初期値の行き先を調べよ。結合の指数はいくつか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-B3}\Nan{B}（目安25分。道具：\cref{eq:06-ffl}の解、不動点の反復）\quad
+\cref{eq:06-ffl}の入力が、長さ$a$の「あり」と長さ$b$の「なし」を繰り返す（$Y(0)=0$）。$k$回目の「あり」の終わりの値$Y_k$の漸化式と極限を求め、やがて$Y$が$\kappa$を超える条件を書け。$a=b$、$\kappa=1/2$の場合はどうなるか。
+\end{enshu}
+
+\enlargethispage{3\baselineskip}
+\begin{enshu}\label{enshu:06-B4}\Nan{B}（目安25分。道具：\cref{thm:06-bendixson}、線形化）\quad
+$a,b,\delta>0$、$n\ge1$とする。$\dot x=a/(1+y^n)-x$、$\dot y=bx-\delta y$（$x,y\ge0$）について、正の平衡点がただ1つあること、正の象限に周期解がないことを示し、平衡点の近くで減衰振動が起こる条件を書け。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-C1}\Nan{C}（目安60分。道具：\cref{thm:06-rep}の証明の方法）\quad
+$N\ge3$を奇数とし、$\dot x_i=F(x_{i-1})-x_i$（$i$は$N$を法とする、$\alpha>0$、$n\ge1$）を考える。(1) 非負の平衡点がただ1つであることを示せ。(2) その点のヤコビ行列の固有値を求め、指数安定と不安定の条件を$q=nu_*^n/(1+u_*^n)$で表せ。(3) 不安定になりうる$n$の範囲と、$N=5$の場合の境目を求めよ。(4) $N$が偶数の場合に(1)の論法が使えない理由を述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-C2}\Nan{C}（目安50分。道具：\cref{lem:06-compete}）\quad
+$a,c>0$とする。$\dot u=a/(1+v)-u$、$\dot v=c/(1+u)-v$（$u(0),v(0)\ge0$）の非負の平衡点がただ1つであること、すべての解がそれに収束すること、指数安定であることを示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-D1}\Nan{D}（目安数時間以上。道具：計算機、固有値の計算）\quad
+\cref{eq:06-rep6}の抑制の関数を$\alpha/(1+v^n)+\alpha_0$（$\alpha_0\ge0$は漏れ）に替える。$(\alpha,r,\alpha_0)$のうち2つを動かして、対称な平衡点が不安定になる範囲を図にせよ。不安定な範囲で数値解が持続振動するかと、振幅と周期の変わり方も調べよ。
+\end{enshu}
