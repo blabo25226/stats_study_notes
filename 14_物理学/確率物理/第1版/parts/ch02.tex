@@ -1,0 +1,640 @@
+\chapter{ランジュバン方程式}\label{ch:02}
+
+\begin{goalbox}
+\begin{enumerate}
+\item 粒の運動方程式に摩擦と揺れる力を書き足し、2つがなぜ対で現れるかを、熱浴の模型で説明できる。
+\item 揺れの強さが$\sqrt{2\gamma k_BT}$に決まることを、定常分布の条件から証明できる。
+\item 速度の相関と平均二乗変位を解から計算し、初速の取り方による違いを言える。
+\item 慣性の項を落とす近似が、位置ではよく、速度ではよくないことを、誤差の大きさで示せる。
+\item ばねにつながれた粒の揺れを共分散の方程式で解き、減衰の3つの型と対応づけられる。
+\item 数値解法の刻み幅が定常分散をどれだけずらすかを計算できる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad \cref{ch:01}。PH1第1章（次元解析、初期層）、第4章（位置エネルギーのグラフ）、第8章（減衰振動、過減衰極限）。PH5第3章（カノニカル分布、等分配則）。数学はPR4（伊藤解析）第2、3、6、7章とPR6第1章の結果を使うが、使う形を下に書くので、証明を知らなくてよい。
+
+\noindent\textbf{この章の地図}\quad \cref{sec:02-pair}で摩擦と揺れがどこから来るかを調べ、\cref{sec:02-model}で方程式を定める。\cref{sec:02-noise}で揺れの強さを決め、\cref{sec:02-free}で自由な粒を解く。\cref{sec:02-od}は慣性を落とす近似、\cref{sec:02-harm}はばねにつながれた粒、\cref{sec:02-em}は数値解法と実験、\cref{sec:02-colored}は摩擦が過去を覚えている場合である。
+
+\noindent\textbf{短い時間の揺れ}\quad この章の揺れは、標準ブラウン運動$W_t$で表す。短い時間$\Delta t$の増分$W_{t+\Delta t}-W_t$は、\emph{平均が$0$、分散が$\Delta t$で、時刻$t$までの様子と独立}な正規変数である。揺れを足し合わせた量$\int_0^tH_s\,\dd W_s$（伊藤積分）は、$H_s$が時刻$s$までの情報だけで決まるとして、各区間の初めの$H$に増分を掛けて足した和の極限である。
+
+\noindent\textbf{証明なしに使う事実}
+\begin{enumerate}[label=(K\arabic*),leftmargin=*]
+\item （PR4の定理2.10、2.13）$\E\int_0^tH_s^2\,\dd s<\infty$なら、$\int_0^tH\,\dd W$の平均は$0$で、2乗の平均は$\E\int_0^tH_s^2\,\dd s$（等長性）。$H$が確率でない関数なら正規分布に従う。
+\item （PR4の定理3.4、3.7、伊藤の公式）$\dd V=A\,\dd t+b\,\dd W$（$b$は定数）なら、$\dd(V^2)=2V\,\dd V+b^2\,\dd t$。なめらかな道をもつ$X$（$\dd X=V\,\dd t$）の関数には、ふつうの連鎖律$\dd U(X)=U'(X)V\,\dd t$が使える。
+\item （PR4の定理6.10、系6.11）係数が大域リプシッツ連続な確率微分方程式は、初期値が何であっても（$W$と独立なら）強解がただ1つある。
+\item （PR4の定理7.4、7.9）係数行列が定数の線形の方程式$\dd Z=AZ\,\dd t+B\,\dd W$では、初期値の2乗が可積分なら、共分散$\Sigma(t)$が$\Sigma'=A\Sigma+\Sigma A\transp+BB\transp$をみたす。$A$の固有値の実部がすべて負なら、定常分布は平均$0$の正規分布ただ1つで、その共分散$\Sigma_\infty$は$A\Sigma+\Sigma A\transp+BB\transp=0$の解、定常な解の自己共分散は$\Cov(Z_{s+t},Z_s)=e^{At}\Sigma_\infty$（$t\ge0$）。
+\item （PR6の定理1.1、補題1.5）解が爆発しないとき、$f\in C_c^2$に対し$\frac{\dd}{\dd t}\E f(Z_t)=\E(Lf)(Z_t)$（$L$は生成作用素）。連続な関数$g$が、すべての$f\in C_c^\infty$で$\int gf=0$をみたせば、$g=0$。
+\item （PH4の定理10.5、リウヴィルの定理）摩擦のないハミルトン系の時間発展は、相空間（位置と運動量の空間）の体積を変えない。
+\end{enumerate}
+
+\begin{table}[!ht]
+\centering\small
+\caption{この章の記号（\cref{tab:01-symbols}に足す分と、使い分ける分）}\label{tab:02-symbols}
+\begin{tabular}{L{38mm}L{115mm}}
+\toprule
+記号 & 意味（単位） \\
+\midrule
+$m$、$\gamma$、$\tau_p=m/\gamma$ & 粒の質量（$\mathrm{kg}$）、摩擦係数（$\mathrm{kg/s}$）、速度緩和時間（$\mathrm s$） \\
+$X_t$、$V_t$ & 位置（$\mathrm m$）、速度（$\mathrm{m/s}$）。1方向だけを考える \\
+$U(x)$、$\kappa$ & 位置エネルギー（$\mathrm J$）、ばね定数（$\mathrm{N/m}$） \\
+$\sigma$、$D=k_BT/\gamma$ & 揺れの強さ（$\mathrm{N\,s^{1/2}}$）、拡散係数（$\mathrm{m^2/s}$） \\
+$\beta=1/(k_BT)$、$\pi_T$ & 逆温度（$\mathrm{J^{-1}}$）、温度$T$のマクスウェル・ボルツマン分布 \\
+$Y_t$ & \cref{sec:02-od}では過減衰の解。\cref{sec:02-em}では数値解$Y_n$ \\
+$q_j,p_j,m_j,\omega_j,c_j$ & 熱浴の$j$番目の振動子の位置、運動量、質量、角振動数、結合の強さ（$\mathrm{N/m}$） \\
+$\Gamma(t)$、$\xi_t$ & 記憶の核（$\mathrm{N/m}$）、揺れる力（$\mathrm N$） \\
+$\theta=\kappa/\gamma$、$\varepsilon=m\kappa/\gamma^2$ & 緩和の速さ（$\mathrm s^{-1}$）、慣性の小ささ（無次元） \\
+$\omega_0=\sqrt{\kappa/m}$、$\zeta=\gamma/(2\sqrt{m\kappa})$ & 固有角振動数、減衰比（PH1第8章） \\
+$h$、$\tau_c$ & 数値解法の時間刻み、記憶の続く時間 \\
+$\eta_n$、$\Phi_t$ & \cref{sec:02-em}の独立な標準正規の乱数（無次元）、\cref{sec:02-colored}の粒が周りから受ける力（$\mathrm N$） \\
+使い回す文字 & $u$は、ふつう$t/\tau_p$。\cref{thm:02-noise}の証明の段階1では区間の中の速度$u(s)$、\cref{sec:02-od}の展開では期待値$u(x,w,t)$。$h$は時間刻みで、速度の相関を積分するときだけ時間差にも使う。$Z$は、\cref{def:02-stationary}では規格化定数、\cref{sec:02-noise,sec:02-harm}などでは状態をまとめたベクトル$(X,V)\transp$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{摩擦と揺れは対で現れる}\label{sec:02-pair}
+
+水の中の粒を考える。指で押して放すと、すぐに止まりそうになる。水が運動に逆らうからで、速さに比例する力$-\gamma V$で表せる。これが\emphx{摩擦}である。ところが粒は完全には止まらず、揺れ続ける（\cref{sec:01-see}）。水の分子がでたらめに押すからで、この力を\emphx{揺れる力}$\xi_t$と書く。力学の式（質量$\times$加速度$=$力）に、この2つを足す。
+\begin{equation}\label{eq:02-newton}
+m\frac{\dd V}{\dd t}=\underbrace{-\gamma V}_{\text{摩擦}}\;\underbrace{-\,U'(X)}_{\text{外からの力}}+\underbrace{\xi_t}_{\text{揺れる力}},\qquad\frac{\dd X}{\dd t}=V .
+\end{equation}
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small}]
+\fill[bkblue!6] (-4.6,-1.3) rectangle (4.6,1.5);
+\fill[bkorange!35] (0,0) circle (0.6); \draw[bkorange!90!black,thick] (0,0) circle (0.6);
+\draw[-{Stealth[length=7pt]},very thick] (0,0)--(2.2,0) node[above] {速度$V$};
+\draw[-{Stealth[length=7pt]},very thick,bkblue] (-0.6,0)--(-2.3,0) node[above] {摩擦$-\gamma V$};
+\draw[-{Stealth[length=7pt]},very thick,bkred] (0,0.6)--(0.8,1.35) node[right] {揺れる力$\xi_t$};
+\foreach \x/\y/\a in {1.5/-0.8/150,0.9/-1.0/100,-1.2/0.9/300,-3.3/-0.5/20,3.4/0.8/220,-0.9/-0.95/60,2.9/-0.6/180,-3.6/1.0/340}
+  {\fill[bkblue] (\x,\y) circle (0.07); \draw[-{Stealth[length=4pt]},bkgray] (\x,\y)--++(\a:0.35);}
+\end{tikzpicture}
+\caption{粒に働く水の力を2つに分ける（状況の図）。青い点は水の分子。摩擦は衝突の平均で、動きと逆向き。揺れる力は平均からのずれで、向きが定まらない。}
+\label{fig:02-forces}
+\end{figure}
+
+2つの力は、別々の原因から来るのではない。どちらも同じ分子との衝突である。動いている粒は、前から来る分子に強く、後ろから来る分子に弱く打たれ、その差の平均が摩擦になる。粒から見ると、前から来る分子は相対的に速く（ぶつかる回数も多く）、後ろから来る分子は遅いからである。平均の周りのばらつきが揺れる力になる。したがって、2つの大きさは無関係ではないはずである。これを、力学だけで計算できる模型で確かめる。
+
+\subsection*{熱浴の模型}
+
+水の代わりに、多数の小さな振動子（おもりとばね）が粒につながっていると考える（\cref{fig:02-bath}）。周りにあって、粒とエネルギーをやりとりする大きな系を\emphx{熱浴}という。全体のエネルギー（ハミルトン関数。PH4）を
+\begin{equation}\label{eq:02-H}
+H=\frac{p^2}{2m}+U(x)+\sum_{j=1}^{N}\Bigl[\frac{p_j^2}{2m_j}+\frac{m_j\omega_j^2}{2}\Bigl(q_j-\frac{c_j}{m_j\omega_j^2}x\Bigr)^2\Bigr]
+\end{equation}
+とする。$c_j=m_j\omega_j^2$なら、かっこの中は$q_j-x$で、$j$番目のおもりと粒を結ぶばねのエネルギーになる。一般の$c_j$では、かっこの中は、おもりの釣り合いの位置$c_jx/(m_j\omega_j^2)$（粒の位置で決まる）からのずれである。これは水の分子をそのまま表したものではなく、「粒と線形に力を及ぼし合う、多数の自由度」を表す模型である。
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small},
+  spring/.style={decorate,decoration={zigzag,segment length=4pt,amplitude=2pt},bkgray}]
+\fill[bkorange!35] (0,0) circle (0.55); \draw[bkorange!90!black,thick] (0,0) circle (0.55); \node at (0,0) {粒};
+\foreach \a/\r in {20/2.3,75/1.7,130/2.5,185/1.9,235/2.2,300/1.8,345/2.6}
+  {\draw[spring] (\a:0.55)--(\a:\r); \fill[bkblue] (\a:{\r+0.14}) circle (0.14);}
+\node[anchor=west] at (3.3,0.6) {おもり：質量$m_j$、位置$q_j$};
+\node[anchor=west] at (3.3,0.0) {ばね：角振動数$\omega_j$};
+\node[anchor=west] at (3.3,-0.6) {（硬さと重さは、まちまち）};
+\end{tikzpicture}
+\caption{熱浴の模型（状況の図）。粒は多数のおもりとばねで結ばれ、おもりは粒を通してだけ互いに影響し合う。ばねの向きは見やすさのためで、模型では粒もおもりも1本の直線上を動く。}
+\label{fig:02-bath}
+\end{figure}
+
+\needroom{85mm}
+\begin{teiri}[熱浴の模型が作る摩擦と揺れ]\label{thm:02-bath}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $N$は有限、$m,m_j,\omega_j>0$、$U\in C^1$で、\cref{eq:02-H}の運動方程式の解が$[0,T_1]$にある。
+\item 粒の初めの位置$x(0)$と速度を与えたとき、$\tilde q_j=q_j(0)-c_jx(0)/(m_j\omega_j^2)$と$p_j(0)$は、すべて独立な平均$0$の正規変数で、$\Var\tilde q_j=k_BT/(m_j\omega_j^2)$、$\Var p_j(0)=m_jk_BT$。
+\end{enumerate}
+このとき、(H1)だけから、$[0,T_1]$で
+\begin{equation}\label{eq:02-gle}
+m\ddot x=-U'(x)-\int_0^t\Gamma(t-s)\dot x(s)\,\dd s+\xi_t,\qquad\Gamma(t)=\sum_j\frac{c_j^2}{m_j\omega_j^2}\cos\omega_jt
+\end{equation}
+が成り立つ。ここで$\xi_t=\sum_jc_j\bigl[\tilde q_j\cos\omega_jt+\frac{p_j(0)}{m_j\omega_j}\sin\omega_jt\bigr]$。さらに(H2)のもとで、$\xi$は平均$0$の正規過程で、
+\begin{equation}\label{eq:02-fdr2}
+\E[\xi_t\xi_s]=k_BT\,\Gamma(t-s).
+\end{equation}
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+正準方程式（座標の速度は$H$の運動量での微分、運動量の時間微分は$H$の座標での微分に負号を付けたもの）より、運動方程式は$m\ddot x=-U'(x)+\sum_jc_jz_j$と$m_j\ddot q_j=-m_j\omega_j^2q_j+c_jx$である。ここで$z_j=q_j-c_jx/(m_j\omega_j^2)$。(H1)より$x\in C^2$で、$z_j$は$\ddot z_j+\omega_j^2z_j=-\frac{c_j}{m_j\omega_j^2}\ddot x$をみたす。定数変化法で
+\[
+z_j(t)=z_j(0)\cos\omega_jt+\frac{\dot z_j(0)}{\omega_j}\sin\omega_jt-\frac{c_j}{m_j\omega_j^3}\int_0^t\sin\omega_j(t-s)\,\ddot x(s)\,\dd s .
+\]
+部分積分すると$\int_0^t\sin\omega_j(t-s)\ddot x\,\dd s=-\dot x(0)\sin\omega_jt+\omega_j\int_0^t\cos\omega_j(t-s)\dot x\,\dd s$。また$\dot z_j(0)=\frac{p_j(0)}{m_j}-\frac{c_j\dot x(0)}{m_j\omega_j^2}$である。代入すると$\dot x(0)$の項は打ち消し合い、
+\[
+z_j(t)=\tilde q_j\cos\omega_jt+\frac{p_j(0)}{m_j\omega_j}\sin\omega_jt-\frac{c_j}{m_j\omega_j^2}\int_0^t\cos\omega_j(t-s)\,\dot x(s)\,\dd s .
+\]
+$c_j$を掛けて足すと\cref{eq:02-gle}になる。(H2)のもとで$\xi$は独立な正規変数の1次結合だから、平均$0$の正規過程で、
+\[
+\E\xi_t\xi_s=\sum_jc_j^2\Bigl[\frac{k_BT}{m_j\omega_j^2}\cos\omega_jt\cos\omega_js+\frac{m_jk_BT}{m_j^2\omega_j^2}\sin\omega_jt\sin\omega_js\Bigr]=k_BT\,\Gamma(t-s).
+\]
+\end{proof}
+
+\noindent\textbf{読み取り。}\quad \cref{eq:02-gle}には確率の仮定がまだない。おもりを消去すると、粒には、過去の速度に応じた力（記憶のある摩擦）と、おもりの初めの状態だけで決まる力が残る。\cref{eq:02-fdr2}は、摩擦の核$\Gamma$が揺れる力の相関も決めることを述べる。これを\emphx{第2種揺動散逸関係}という（第1種は、外力への応答と平衡の相関を結ぶ関係で、第5章の予定）。(H2)は「熱浴が温度$T$の平衡にある」という仮定で、\cref{eq:02-H}の浴の部分についてのカノニカル分布（PH5第3章）である。$k_BT\,\Gamma$の単位は$\mathrm{J\cdot N/m=N^2}$で、力の2乗になっている。
+
+\textbf{具体例。}\quad $N=1$なら$\Gamma(t)=\frac{c_1^2}{m_1\omega_1^2}\cos\omega_1t$で、いつまでも振動して減らない。エネルギーは粒と1つのおもりの間を行き来するだけで、摩擦にはならない。摩擦らしくなるのは、多くの違う角振動数を足して、$\Gamma(t)$が$t$とともに速く小さくなるときである（有限の$N$では、長い時間の後にいつか元に近づく。\cref{enshu:02-C3}）。
+
+\begin{hanrei}[(H2)を外す：浴が粒の位置を知らずに用意される]\label{cex:02-slip}
+$q_j(0)$が、$x(0)$に関係なく平均$0$で分布するとする（分散は同じ）。$\E z_j(0)=-c_jx(0)/(m_j\omega_j^2)$なので、$\E\xi_t=-\Gamma(t)\,x(0)$となる。$x(0)\ne0$なら揺れる力の平均は$0$でなく、初めのうちは原点へ引く力が働く。浴が粒のいる場所で平衡になってから観察を始めるという(H2)の準備の仕方が、必要である。
+\end{hanrei}
+
+\subsection*{速く忘れる極限}
+
+水では、衝突の影響はきわめて短い時間$\tau_{\mathrm b}$で消える。$\Gamma(t)$が$t>\tau_{\mathrm b}$でほぼ$0$で、速度$\dot x$が$\tau_{\mathrm b}$の間ほとんど変わらないなら、記憶の項は
+\[
+\int_0^t\Gamma(t-s)\dot x(s)\,\dd s\approx\gamma\,\dot x(t),\qquad\gamma=\int_0^\infty\Gamma(u)\,\dd u
+\]
+となる。同じ条件で、揺れる力の相関は時間の差$u$が$\tau_{\mathrm b}$以内にしかなく、その面積は$\int_{-\infty}^\infty k_BT\,\Gamma(\abs u)\,\dd u=2\gamma k_BT$である。この面積は力積のばらつきを決める。長さ$\Delta\gg\tau_{\mathrm b}$の時間では
+\[
+\Var\int_0^\Delta\xi_s\,\dd s=\int_0^\Delta\!\!\int_0^\Delta k_BT\,\Gamma(\abs{s-r})\,\dd r\,\dd s\approx2\gamma k_BT\,\Delta .
+\]
+この力積を、独立な揺れ$\sigma(W_{t+\Delta}-W_t)$で置き換える。その分散は$\sigma^2\Delta$だから、2つを等しいと置いて
+\begin{equation}\label{eq:02-sigma-bath}
+\sigma^2=2\gamma k_BT .
+\end{equation}
+摩擦は過去だけを足すので$\Gamma$の積分の片側（$\gamma$）、揺れの相関は時間の差の両側を足すので$2\gamma$になる。係数の$2$はここから来る。\ \Keishiki\ 確かめていない操作は、振動子の数を無限にして$\Gamma$を短い記憶の関数にする極限と、解がその極限に従うことである。指数型の記憶の場合は\cref{sec:02-colored}で調べる。
+
+\begin{linkbox}[この模型の使える範囲]
+結合が$x$について線形で、浴が調和振動子なので、揺れる力は正規分布で、粒の状態によらない。結合を$x$の非線形な関数にすると、摩擦も揺れる力も粒の位置による形になる（解釈の問題は\cref{ch:03}）。非線形な系の一般化ランジュバン方程式は\cite{zwanzig1973}で扱われた。熱浴の模型は\cite{fordkac1965}などで調べられた。一般の多体系から射影の方法で同じ形を出す話はPH6第11章の予定で、そのとき揺れる力が正規分布になる保証はない。
+\end{linkbox}
+
+\section{低減衰ランジュバン方程式}\label{sec:02-model}
+
+\begin{teigi}[低減衰ランジュバン方程式]\label{def:02-langevin}
+$m,\gamma>0$、$\sigma\ge0$を定数、$U\in C^1(\R)$とする。
+\begin{equation}\label{eq:02-langevin}
+\dd X_t=V_t\,\dd t,\qquad m\,\dd V_t=-\gamma V_t\,\dd t-U'(X_t)\,\dd t+\sigma\,\dd W_t
+\end{equation}
+を\emphx{低減衰ランジュバン方程式}（underdamped Langevin equation）という。
+\end{teigi}
+
+\noindent ここで「低減衰」は、慣性の項$m\,\dd V$を残した方程式という意味で、摩擦が小さいという意味ではない（振動論の不足減衰とは別の語である。\cref{sec:02-harm}）。当てはまる例は、水や空気の中の微粒子。当てはまらない例は、揺れる力が過去を覚えている場合（\cref{sec:02-colored}）と、摩擦が位置で変わる場合（\cref{ch:03}）である。この方程式は、定理ではなく\emph{モデル}である。無視しているのは、分子1個ずつの運動、揺れる力の短い記憶、液体が粒と一緒に動く効果（\cref{sec:01-scales}。水中では$\tau_p$の程度の時間で定量的に合わず、ずれはより長い時間まで残る）である。
+
+この方程式は、アインシュタインやランジュバンの仕事の後、ウーレンベックとオルンシュタインがブラウン運動の理論としてさらに調べた\cite{uhlenbeck1930}。現代の教科書では\cite{pavliotis2014}などに詳しい。
+
+\begin{pointbox}[単位の確かめ：$\dd W$は$\mathrm s^{1/2}$]
+$W_t$の分散は$t$なので、$W$の単位は$\mathrm s^{1/2}$である。\cref{eq:02-langevin}の各項は運動量$\mathrm{kg\,m/s}$でなければならない。$\sigma\,\dd W$がそうなるには、$\sigma$の単位が$\mathrm{kg\,m\,s^{-3/2}=N\,s^{1/2}}$である。実際、$\sqrt{2\gamma k_BT}$は
+$\sqrt{(\mathrm{kg/s})(\mathrm{kg\,m^2/s^2})}=\mathrm{kg\,m\,s^{-3/2}}$で合う。$\dd W$を$\dd t$と同じ単位だと思うと、時間の単位を変えたときに揺れの強さが誤った値になる。
+\end{pointbox}
+
+時刻$t$の粒の状態は、位置と速度の組$(X_t,V_t)$で決まる。この組の空間を\emphx{相空間}という（PH4）。過去を覚えていない（マルコフ性をもつ）のは組のほうで、位置だけではない。生成作用素は
+\begin{equation}\label{eq:02-L}
+Lf=v\,\partial_xf-\frac{\gamma v+U'(x)}{m}\,\partial_vf+\frac{\sigma^2}{2m^2}\,\partial_v^2f
+\end{equation}
+である。揺れは速度だけに入り、位置には速度を通して伝わる。
+
+\section{揺れの強さは自由に選べない}\label{sec:02-noise}
+
+$\sigma$を勝手に選んで長く待つと、粒の速度のばらつきは$\sigma$で決まる値に落ち着く。それが水の温度と合わなければ、粒と水は熱の釣り合いにないことになる。\cref{sec:02-pair}の模型は$\sigma^2=2\gamma k_BT$を示唆したが、\cref{eq:02-langevin}の方程式だけから、この値を確かめられる。
+
+\begin{teigi}[定常分布とマクスウェル・ボルツマン分布]\label{def:02-stationary}
+確率分布$\pi$が\cref{eq:02-langevin}の\emphx{定常分布}であるとは、$(X_0,V_0)$が$\pi$に従い$W$と独立な解があって、すべての$t\ge0$で$(X_t,V_t)$が$\pi$に従うことである。$\int e^{-\beta U}\,\dd x<\infty$のとき、密度
+\[
+\pi_T(x,v)=\frac1Z\exp\Bigl[-\beta\Bigl(\frac12mv^2+U(x)\Bigr)\Bigr],\qquad\beta=\frac1{k_BT}
+\]
+の分布を、温度$T$の\emphx{マクスウェル・ボルツマン分布}という（PH5第3章のカノニカル分布）。
+\end{teigi}
+
+\noindent 例は、ばねの$U=\frac12\kappa x^2$で、$x$と$v$が独立な正規分布になる。当てはまらないのは、$U=0$を全直線で考える場合で、$\int e^{-\beta U}\dd x=\infty$なので$\pi_T$は作れない（\cref{cex:02-free}）。
+
+\begin{teiri}[雑音の強さ]\label{thm:02-noise}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $U\in C^2(\R)$で、$\int_{\R}e^{-\beta U}\,\dd x<\infty$。
+\item $U'$は大域リプシッツ連続：$\abs{U'(x)-U'(y)}\le K\abs{x-y}$。
+\end{enumerate}
+$T>0$とする。このとき、次の2つは同値である。(a) $\pi_T$は\cref{eq:02-langevin}の定常分布である。(b) $\sigma^2=2\gamma k_BT$。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(H2)と(K3)より、解はただ1つある。\textbf{(a)$\Rightarrow$(b)。}$\pi_T$が定常なら、(K5)の左辺は$0$なので、すべての$f\in C_c^\infty(\R^2)$で$\int(Lf)\,\pi_T=0$。$f$の台が有界なので部分積分の境界項は消え、$\int f\,L^*\pi_T=0$となる。ここで
+\[
+L^*p=-\partial_x(vp)+\partial_v\Bigl(\frac{\gamma v+U'}{m}p\Bigr)+\frac{\sigma^2}{2m^2}\partial_v^2p .
+\]
+(H1)より$p=\pi_T$に代入できる。$\partial_xp=-\beta U'p$、$\partial_vp=-\beta mvp$だから、$-v\partial_xp=\beta U'vp$と$\frac{U'}m\partial_vp=-\beta U'vp$は打ち消し合う。残りは$\frac\gamma m(1-\beta mv^2)p$と$\frac{\sigma^2}{2m^2}(\beta^2m^2v^2-\beta m)p$で、
+\begin{equation}\label{eq:02-Lstar}
+L^*\pi_T=\frac{\beta\sigma^2-2\gamma}{2m}\,(\beta mv^2-1)\,\pi_T .
+\end{equation}
+これは連続なので、(K5)の後半より至るところ$0$。$v=0$で右辺は$-\frac{\beta\sigma^2-2\gamma}{2m}\pi_T$だから、$\beta\sigma^2=2\gamma$。
+
+\textbf{(b)$\Rightarrow$(a)。}\cref{eq:02-Lstar}が$0$であることだけでは、定常とは限らない（一般には解の一意性などが別に要る）。そこで、運動を2つに分けて作る。時間$[0,t]$を$n$等分し、$h=t/n$とする。$k$番目の区間では、\textbf{段階1}として位置を止めて$m\,\dd u=-\gamma u\,\dd s+\sigma\,\dd W_s$を$u=v_k$から解き（摩擦と揺れ）、\textbf{段階2}として得られた速度$u(t_{k+1})$と位置$x_k$から、摩擦も揺れもない運動$\dot y=w$、$m\dot w=-U'(y)$を時間$h$だけ解いて$(x_{k+1},v_{k+1})$とする（\cref{fig:02-split}）。
+
+\emph{各段階は$\pi_T$を保つ。}段階1では、$x\sim e^{-\beta U}$と独立な$v\sim\Normal(0,k_BT/m)$から出る。(K4)の解は$e^{-h/\tau_p}v$と独立な正規変数の和で、後者の分散は$\frac{\sigma^2}{2\gamma m}(1-e^{-2h/\tau_p})=\frac{k_BT}m(1-e^{-2h/\tau_p})$（ここで(b)を使う）。和の分散は$k_BT/m$のままで、$x$との独立も保たれる。段階2の時間発展は、(H2)より全時間で定まる相空間の1対1の写像で、(H1)より$C^1$級である。(K6)より体積を変えず、エネルギー$\frac12mv^2+U$も保つ。よって密度$\pi_T$は変わらない。
+
+\emph{分けた運動は解に近づく。}$W$の道を1つ固定し、$(x_0,v_0)=(X_0,V_0)$とする。$n$と$k$によらない定数$C$を使う。段階1は$mu(s)=mv_k-\gamma\int_{t_k}^su+\sigma(W_s-W_{t_k})$なので、グロンウォールの不等式（PR4の補題6.3）から$\abs{u(s)}\le C(1+\abs{v_k})$。段階2では$U'$が高々1次の増大なので、同じ不等式から$\abs{y(s)-x_k}+\abs{w(s)-u(t_{k+1})}\le Ch(1+\abs{x_k}+\abs{v_k})$。区間を足すと
+\[
+x_k=x_0+\sum_{j<k}\int_{t_j}^{t_{j+1}}w,\qquad mv_k=mv_0+\sigma W_{t_k}-\sum_{j<k}\int_{t_j}^{t_{j+1}}\bigl(\gamma u+U'(y)\bigr).
+\]
+揺れは$\sigma W_{t_k}$にまとまり、区間ごとに積もらない。離散版のグロンウォールの不等式で、$\abs{x_k}+\abs{v_k}$は$n,k$によらず有界になる。本当の解は
+\[
+mV_{t_k}=mV_0+\sigma W_{t_k}-\int_0^{t_k}\bigl(\gamma V+U'(X)\bigr)\dd s
+\]
+をみたすので、引くと揺れの項が消える。$e_k=\abs{x_k-X_{t_k}}+\abs{v_k-V_{t_k}}$とおくと、区間の中の変化$\abs{u-v_k}$、$\abs{w-v_k}$、$\abs{y-x_k}$、$\abs{V_s-V_{t_k}}$、$\abs{X_s-X_{t_k}}$は、$W$の道の連続性と上の有界性から、$h\to0$で一様に$0$へ行く量$\delta_h$以下である。(H2)を使うと$e_{k+1}\le(1+Ch)e_k+Ch\,\delta_h$で、$e_0=0$だから$e_n\le\delta_h(e^{Ct}-1)\to0$。
+
+つまり$(x_n,v_n)\to(X_t,V_t)$（a.s.）。$(X_0,V_0)\sim\pi_T$なら、どの$n$でも$(x_n,v_n)\sim\pi_T$なので、極限も$\pi_T$に従う。
+\end{proof}
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small}]
+\draw[-{Stealth}] (-3.2,0)--(3.6,0) node[right] {位置$x$};
+\draw[-{Stealth}] (0,-2.0)--(0,2.2) node[above] {速度$v$};
+\draw[bkgray!60] (0,0) ellipse (2.4 and 1.5); \draw[bkgray!40] (0,0) ellipse (1.4 and 0.875);
+\draw[bkblue!60,dashed] (0,0) ellipse (1.727 and 1.079);
+\draw[-{Stealth},bkred,very thick] (1.697,1.061)--(1.697,0.2);
+\draw[bkred,thin] (1.73,0.65)--(2.7,1.0);
+\node[bkred,anchor=west] at (2.7,1.0) {段階1：摩擦と揺れ（$v$だけが動く）};
+\fill (1.697,1.061) circle (0.06) (1.697,0.2) circle (0.06);
+\draw[-{Stealth},bkblue,very thick] (1.697,0.2) arc[start angle=10.7,end angle=-60,x radius=1.727,y radius=1.079];
+\draw[bkblue,thin] (1.45,-0.6)--(2.7,-1.25);
+\node[bkblue,anchor=west] at (2.7,-1.25) {段階2：力学（等エネルギー線に沿う）};
+\end{tikzpicture}
+\caption{相空間の図（ばねの場合）。灰色の線はエネルギーが一定の線。摩擦と揺れは速度だけを動かし、力学は線（破線）に沿って回す。どちらも分布$\pi_T$を変えない。}
+\label{fig:02-split}
+\end{figure}
+
+\noindent\textbf{読み取り。}\quad \cref{eq:02-sigma-bath}が、熱浴の細かい模型を使わずに出た。(a)$\Rightarrow$(b)は(H1)と解の存在だけを使う（(H2)は解の存在に使った）。\cref{eq:02-Lstar}から、$\sigma$がこの値でないと、$v=0$の近くの確率が増減する。力学の部分と、摩擦・揺れの部分が\emph{別々に}$\pi_T$を保つことが、証明の鍵である。$\gamma\to0$では$\sigma\to0$で、外との関わりがない力学になる。$T\to0$では揺れが消え、粒は摩擦でエネルギーを失うだけになる。(H2)を満たさない$U$（たとえば$x^4$）での(b)$\Rightarrow$(a)は、この章では証明しない。
+
+\textbf{具体例。}\quad $U=\frac12\kappa x^2$は(H1)、(H2)をみたす。$\sigma^2=4\gamma k_BT$と2倍の値を選ぶと、同じ形の定理を温度$2T$で使えるので、定常分布は\emph{温度$2T$の}マクスウェル・ボルツマン分布になる。分布の形だけを見ても誤りは分からず、温度を測って初めて分かる。
+
+\begin{hanrei}[(H1)を外す：閉じ込めがない]\label{cex:02-free}
+$U=0$、$\sigma>0$とする。方程式を積分すると$X_t=X_0+\tau_p(V_0-V_t)+\frac\sigma\gamma W_t$である。移項すると$\frac\sigma\gamma W_t=X_t-X_0-\tau_p(V_0-V_t)$である。定常分布があれば、右辺の$X_t$、$X_0$、$V_0$、$V_t$の分布は時刻によらないので、どの$\delta>0$にも$t$によらない$R$があって、右辺の絶対値が$R$を超える確率は$\delta$以下になる。一方、左辺は分散が限りなく増える正規変数で、$\abs{\sigma W_t/\gamma}\le R$の確率は$0$へ向かう。これは矛盾である。$(X,V)$の定常分布は、どんな$\sigma>0$でも存在しない。ただし速度$V$だけは、(b)のとき$\Normal(0,k_BT/m)$を定常分布にもつ。
+\end{hanrei}
+
+\subsection*{エネルギーの収支から見る}
+
+\begin{meidai}[定常状態の速度の2乗平均]\label{prop:02-energy}
+(H1) $U\in C^1$で、$\pi$は\cref{eq:02-langevin}の定常分布。(H2) $\int(v^2+\abs{U(x)})\,\dd\pi<\infty$。このとき$\int mv^2\,\dd\pi=\dfrac{\sigma^2}{2\gamma}$。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$E_t=\frac12mV_t^2+U(X_t)$に(K2)を使うと$\dd E=\bigl(-\gamma V^2+\frac{\sigma^2}{2m}\bigr)\dd t+\sigma V\,\dd W$。(H2)と定常性より$\E E_t=\E E_0$は有限で、$\E\int_0^t\sigma^2V^2\,\dd s=\sigma^2t\int v^2\,\dd\pi<\infty$だから(K1)で最後の項の平均は$0$。よって$0=t\bigl(-\gamma\int v^2\,\dd\pi+\frac{\sigma^2}{2m}\bigr)$。
+\end{proof}
+
+\noindent 揺れる力は単位時間に平均$\sigma^2/(2m)$のエネルギーを与え、摩擦は$\gamma\langle V^2\rangle$を奪い、定常状態では2つが釣り合う。したがって、定常状態で等分配則$\langle mv^2\rangle=k_BT$（PH5の定理3.12）が成り立つと要求するだけで、$\sigma^2=2\gamma k_BT$に限られる。分布全体の形は要らず、速度の2次の平均で足りる。半径$0.5\,\mathrm{\mu m}$の水中の球（\cref{reidai:01-se}の値）では、与えるエネルギーは$\sigma^2/(2m)=k_BT/\tau_p=7.4\times10^{-14}\,\mathrm W$である。
+
+\needroom{40mm}
+\begin{warnbox}[熱浴が2つあると、分布の形だけでは平衡と言えない]
+温度$T_1$、$T_2$の2つの浴が、それぞれ$(\gamma_i,\sigma_i^2=2\gamma_ik_BT_i)$で独立に働くと、揺れの分散は足されて$\sigma^2=2(\gamma_1+\gamma_2)k_BT'$、$T'=\frac{\gamma_1T_1+\gamma_2T_2}{\gamma_1+\gamma_2}$となる。定常分布は温度$T'$のマクスウェル・ボルツマン分布と同じ形だが、$T_1\ne T_2$なら、熱い浴から冷たい浴へエネルギーが流れ続ける（\cref{enshu:02-B2}）。平衡ではない。
+\end{warnbox}
+
+\section{自由な粒：速度の相関と平均二乗変位}\label{sec:02-free}
+
+$U=0$なら、速度の式は線形で、解は(K4)より
+\begin{equation}\label{eq:02-Vsol}
+V_t=e^{-t/\tau_p}V_0+\frac\sigma m\int_0^te^{-(t-s)/\tau_p}\,\dd W_s .
+\end{equation}
+第1項は初めの速度の名残、第2項はその後に受けた揺れで、古いものほど小さくなっている。$\tau_p=m/\gamma$は、速度を忘れるまでの時間である。
+
+\begin{teiri}[速度の相関と平均二乗変位]\label{thm:02-corr}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $U=0$で、$\sigma^2=2\gamma k_BT$。
+\item $V_0$は$W$と独立で、$\E V_0^2=s_0^2<\infty$。
+\end{enumerate}
+このとき$s,t\ge0$に対し、$u=t/\tau_p$として
+\begin{align}
+\E V_tV_s&=s_0^2e^{-(t+s)/\tau_p}+\frac{k_BT}{m}\bigl(e^{-\abs{t-s}/\tau_p}-e^{-(t+s)/\tau_p}\bigr),\label{eq:02-corr}\\
+\E(X_t-X_0)^2&=s_0^2\tau_p^2(1-e^{-u})^2+2D\tau_p\Bigl\{u-2(1-e^{-u})+\tfrac12(1-e^{-2u})\Bigr\}.\label{eq:02-msdgen}
+\end{align}
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+$I_t=\int_0^te^{-(t-r)/\tau_p}\,\dd W_r$とおく。(K1)の等長性（2つの積分の和と差に使う）より、$s\le t$で$\E I_tI_s=\int_0^se^{-(t-r)/\tau_p}e^{-(s-r)/\tau_p}\,\dd r=\frac{\tau_p}{2}\bigl(e^{-(t-s)/\tau_p}-e^{-(t+s)/\tau_p}\bigr)$。(H2)より$V_0$と$I_t$は独立で、$\E I_t=0$なので、交差項は消える。(H1)より$\frac{\sigma^2\tau_p}{2m^2}=\frac{k_BT}{m}$で、\cref{eq:02-corr}を得る。\cref{eq:02-msdgen}は、\cref{eq:01-xsol}の2つの項が(H2)より無相関であり、第2項の2乗平均が\cref{eq:01-xsol}の後の計算と同じであることから出る。第1項の2乗平均は$s_0^2\tau_p^2(1-e^{-u})^2$である。
+\end{proof}
+
+\begin{hanrei}[(H2)の独立性を外す：先の揺れを知って初速を選ぶ]\label{cex:02-future}
+(H1)のもとで、時刻$t_1>0$を決め、$V_0=-\frac\sigma m\int_0^{t_1}e^{r/\tau_p}\,\dd W_r$とする。$V_0$は$W$と独立でない。速度の式は道ごとに解けるので、解は\cref{eq:02-Vsol}のままで、$V_{t_1}=0$である（時刻$t_1$に粒が止まる初速を、先の揺れを知って選んだことになる）。一方$\E V_0=0$、$s_0^2=\E V_0^2=\frac{k_BT}{m}(e^{2t_1/\tau_p}-1)$なので、\cref{eq:02-corr}の右辺は$s=t=t_1$で$\frac{2k_BT}{m}(1-e^{-2t_1/\tau_p})>0$になる。左辺は$\E V_{t_1}^2=0$だから、式は成り立たない。$V_0$と後の揺れとの交差項が消えないからである。
+\end{hanrei}
+
+\noindent\textbf{2つの初速の取り方。}\quad \textbf{熱平衡の初速}$s_0^2=k_BT/m$（水の中で長く過ごした粒を、ある時刻から見始める場合）では、
+\begin{equation}\label{eq:02-eqcorr}
+\E V_tV_s=\frac{k_BT}{m}e^{-\abs{t-s}/\tau_p},\qquad\E(X_t-X_0)^2=2D\bigl\{t-\tau_p(1-e^{-t/\tau_p})\bigr\}.
+\end{equation}
+相関は時間の差だけで決まり、第2の式は\cref{eq:01-msd}の再現である。今度は、揺れる力を普通の関数のように扱わずに出た。\textbf{静止から放す}$s_0=0$（初速をちょうど$0$にそろえた理想化。光ピンセットで位置を押さえるだけでは、熱の速度は残る）では、速度の分散は$\frac{k_BT}{m}(1-e^{-2u})$で、$0$から増える。
+
+短い時間と長い時間を、級数で確かめる。熱平衡の初速では
+\[
+\E(X_t-X_0)^2=\frac{k_BT}{m}t^2\Bigl(1-\frac u3+\frac{u^2}{12}-\cdots\Bigr)\ (u\ll1),\qquad=2D(t-\tau_p+\tau_pe^{-u})\approx2Dt\ (u\gg1).
+\]
+静止から放すと、$u\ll1$で$2D\tau_p\frac{u^3}{3}\bigl(1-\frac{3u}{4}+\cdots\bigr)=\frac{2k_BT\gamma}{3m^2}t^3(1-\cdots)$となり、$t^2$ではない（\cref{cex:01-rest}）。一般の$s_0$では短い時間は$s_0^2t^2$で、初速の2乗平均が直接見える。長い時間は、どれも$2Dt$が主である。速度の相関を足し合わせると、$\int_0^\infty\frac{k_BT}{m}e^{-h/\tau_p}\,\dd h=\frac{k_BT}{\gamma}=D$で、拡散係数は速度の記憶の総量に当たる。
+
+\textbf{具体例。}\quad 空気中の球の実測値$\tau_p=48.5\,\mathrm{\mu s}$（\cref{sec:01-scales}の\cite{li2010}）を使う。熱平衡の初速で、$t=0.1\tau_p$、$\tau_p$、$10\tau_p$の平均二乗変位を$2D\tau_p$で割ると、$u-1+e^{-u}=0.00484$、$0.368$、$9.00$である（$e^{-0.1}=0.9048$、$e^{-1}=0.3679$、$e^{-10}=4.5\times10^{-5}$は付表より）。$t=0.1\tau_p$では弾道的な式$\frac{u^2}2=0.005$との差は約$3\,\%$、$t=10\tau_p$では拡散の式$u=10$との差は$10\,\%$である。
+
+\section{慣性を落とす：過減衰極限}\label{sec:02-od}
+
+顕微鏡で秒の間隔で見るとき、$\tau_p$（\cref{reidai:01-se}の球で$56\,\mathrm{ns}$）は短すぎて見えない。そこで$m\,\dd V$の項を落とし、
+\begin{equation}\label{eq:02-od}
+\gamma\,\dd Y_t=-U'(Y_t)\,\dd t+\sqrt{2\gamma k_BT}\,\dd W_t
+\end{equation}
+を考える。これが\emphx{過減衰ランジュバン方程式}（overdamped Langevin equation）である。$Y$は速度をもたない。同じ$W$で\cref{eq:02-langevin}の解$X$と比べて、どれだけ違うかを見る。
+
+\begin{teiri}[過減衰の誤差：自由な粒とばね]\label{thm:02-od}
+$\sigma^2=2\gamma k_BT$とし、$Y_0=X_0$とする。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $U=0$で、\cref{thm:02-corr}の(H2)を仮定すると、
+\[
+X_t-Y_t=\tau_p(V_0-V_t),\qquad\E(X_t-Y_t)^2=\tau_p^2\Bigl[s_0^2(1-e^{-u})^2+\frac{k_BT}m(1-e^{-2u})\Bigr].
+\]
+熱平衡の初速なら$\E(X_t-Y_t)^2=2D\tau_p(1-e^{-u})$。
+\item $U=\frac12\kappa x^2$（$\kappa>0$）で、$(X_0,V_0)$が$\pi_T$に従い$W$と独立なら、すべての$t\ge0$で
+\[
+\E(X_t-Y_t)^2\le\frac{16\,mk_BT}{\gamma^2}=16\,\varepsilon\,\frac{k_BT}{\kappa},\qquad\varepsilon=\frac{m\kappa}{\gamma^2}.
+\]
+\end{enumerate}
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+(a) \cref{eq:02-langevin}を積分すると$m(V_t-V_0)=-\gamma(X_t-X_0)+\sigma W_t$。\cref{eq:02-od}は$\gamma(Y_t-X_0)=\sigma W_t$。引くと第1の式が出る。$V_0-V_t=V_0(1-e^{-u})-\frac\sigma m\int_0^te^{-(t-s)/\tau_p}\dd W_s$の2項は独立なので、(K1)で第2の式を得る。
+(b) $e=X-Y$、$G_t=m(V_t-V_0)$とおくと、同じ引き算で$\gamma e_t+\kappa\int_0^te=-G_t$。$I=\int_0^te$は$\gamma I'+\kappa I=-G$、$I(0)=0$をみたすから、解いて微分すると
+\[
+e_t=-\frac{G_t}{\gamma}+\frac{\theta}{\gamma}\int_0^te^{-\theta(t-s)}G_s\,\dd s .
+\]
+\cref{thm:02-noise}より$V_s$は常に$\Normal(0,k_BT/m)$で、$\E G_s^2\le m^2\cdot4k_BT/m$。ノルム$\norm{Z}=(\E Z^2)^{1/2}$に三角不等式を使い（積分のノルムはノルムの積分以下）、$\int_0^t\theta e^{-\theta(t-s)}\dd s\le1$を使うと$\norm{e_t}\le\frac2\gamma\max_s\norm{G_s}\le\frac{4\sqrt{mk_BT}}{\gamma}$。
+\end{proof}
+
+\noindent\textbf{読み取り。}\quad (a)の誤差は、長い時間でも$\sqrt{2D\tau_p}$（粒が速度を忘れる間に進む距離）のままで、変位の大きさ$\sqrt{2Dt}$に比べると$\sqrt{\tau_p/t}$の割合である。(b)では、ばねの中の位置の広がり$\sqrt{k_BT/\kappa}$に対する誤差の割合が$4\sqrt\varepsilon$以下である。\cref{sec:01-scales}の球を、ばね定数$\kappa=1.0\times10^{-5}\,\mathrm{N/m}$の光ピンセット（PH1第8章の例の値）で捕まえると、$\varepsilon=5.9\times10^{-5}$、$4\sqrt\varepsilon=0.031$である。定数$16$は粗い見積もりで、実際の誤差はもっと小さい（$\varepsilon$を$0.001$から$10$まで$5$通り選んで厳密な共分散を数値で調べると、$2\varepsilon k_BT/\kappa$を超えなかった）。
+
+\textbf{位置は近づくが、速度は近づかない。}\quad $\E V_t^2=k_BT/m$は$m\to0$で限りなく大きくなる。\cref{fig:02-layer}右の速度は、位置のなめらかな変化とは似ていない激しい揺れである。$Y$の道は微分できないので、比べる相手の速度がそもそもない。
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=0.93\linewidth]{第1版/figs/fig02_layer.pdf}
+\caption{ばねにつながれた粒を$\varepsilon=0.01$で計算した例（無次元の単位、同じ乱数。初速$100$は熱平衡の速さ$10$の$10$倍。長さの単位は$\sqrt{k_BT/\kappa}$、時間の単位は$\gamma/\kappa$、速度の単位は$(\kappa/\gamma)\sqrt{k_BT/\kappa}$で、この単位で熱の速さは$1/\sqrt\varepsilon=10$。説明用の計算）。左：位置。青が\cref{eq:02-langevin}、橙が\cref{eq:02-od}。始めに青だけが約$mv_0/\gamma=1$だけ跳び、そのずれは$\gamma/\kappa$の時間で小さくなる。右：速度。}
+\label{fig:02-layer}
+\end{figure}
+
+\begin{hanrei}[(b)の初期分布を外す：初速が大きいと、誤差は$m$とともに消えない]\label{cex:02-kick}
+(b)のばねで、$X_0\sim\Normal(0,k_BT/\kappa)$は$W$と独立のまま、初速を$V_0=b/\tau_p$（$b\ne0$は長さ。質量を小さくするほど速く打ち出す）に変え、$Y_0=X_0$とする。同じ$X_0$、$W$で初速だけを熱平衡のものにした解$X^{\mathrm{eq}}$（その初速を$V_0^{\mathrm{eq}}$と書く）と比べると、線形性から
+\[
+X_t-Y_t=(X^{\mathrm{eq}}_t-Y_t)+\Bigl(\frac b{\tau_p}-V_0^{\mathrm{eq}}\Bigr)\psi(t),\qquad\psi(t)=\frac{e^{-\lambda_{\mathrm s}t}-e^{-\lambda_{\mathrm f}t}}{\lambda_{\mathrm f}-\lambda_{\mathrm s}} .
+\]
+$\psi$は$m\psi''+\gamma\psi'+\kappa\psi=0$、$\psi(0)=0$、$\psi'(0)=1$の解で、$\lambda_{\mathrm s}<\lambda_{\mathrm f}$は$m\lambda^2-\gamma\lambda+\kappa=0$の根である（$4\varepsilon<1$）。$m\to0$で$\lambda_{\mathrm s}\to\theta=\kappa/\gamma$、$\lambda_{\mathrm f}\to\infty$、$\psi(t)/\tau_p=(e^{-\lambda_{\mathrm s}t}-e^{-\lambda_{\mathrm f}t})/\sqrt{1-4\varepsilon}$である。(b)の評価より第1項は$0$へ向かい、$V_0^{\mathrm{eq}}\psi(t)$の2乗平均の平方根は$\sqrt{k_BT/m}\,\psi(t)$で、これも$0$へ向かう。したがって各$t>0$で、2乗平均の意味で$X_t-Y_t\to be^{-\theta t}\ne0$となり、$16mk_BT/\gamma^2$という評価は成り立たない。初めの短い時間（\emphx{初期層}。PH1の命題1.9）に、粒はおよそ$mV_0/\gamma=b$だけ動いてしまう。PH1の定理8.15（揺れのない場合）の誤差の式に$2m\abs{v_0}/\gamma$があったのと同じである（PH1第4章の、位置エネルギーのある場合の初速の条件も参照）。
+\end{hanrei}
+
+\subsection*{一般の位置エネルギー：時間の尺度を分ける}
+
+$U$が一般の場合は、生成作用素を小さいパラメータで展開する。$w=\sqrt m\,v$とおくと、\cref{eq:02-L}は$\frac1{\sqrt m}L_1+\frac1mL_0$の形で、
+\[
+L_0=\gamma\bigl(-w\,\partial_w+k_BT\,\partial_w^2\bigr),\qquad L_1=w\,\partial_x-U'(x)\,\partial_w .
+\]
+有界な関数$f$に対して$u(x,w,t)=\E[f(X_t,\sqrt m\,V_t)\mid X_0=x,\ \sqrt m\,V_0=w]$とおく。これは後退方程式$\partial_tu=Lu$をみたす（PR6の定理1.11の形。ここでは、その仮定は確かめない）。$\mu=\sqrt m$を展開の目印とする（次元のある量なので、何が小さいかは後で無次元の量で述べる）。$\partial_tu=(\mu^{-2}L_0+\mu^{-1}L_1)u$の解を$u=u_0+\mu u_1+\mu^2u_2+\cdots$と展開して、$\mu$のべきごとに比べる。$\mu^{-2}$：$L_0u_0=0$から、$u_0$は$w$によらない。$\mu^{-1}$：$L_0u_1=-w\,\partial_xu_0$は、$L_0w=-\gamma w$より$u_1=\frac w\gamma\partial_xu_0$で解ける。$\mu^0$：$L_0u_2=\partial_tu_0-L_1u_1$が解をもつには、右辺の、$L_0$の定常分布$\Normal(0,k_BT)$による平均が$0$でなければならない。$\langle w^2\rangle=k_BT$なので
+\[
+\partial_tu_0=\langle L_1u_1\rangle=-\frac{U'(x)}{\gamma}\,\partial_xu_0+\frac{k_BT}{\gamma}\,\partial_x^2u_0 .
+\]
+右辺は\cref{eq:02-od}の生成作用素である。\ \Keishiki\ 確かめていない操作は、展開が成り立つことと、剰余の大きさである。解そのものの収束の定理（スモルコフスキー・クラマース近似）は、PR6第12章で扱う予定である。使える目安は、速度を忘れる時間$\tau_p$の間に位置がほとんど動かず、力が変わらないことである。ばねなら$\varepsilon=m\kappa/\gamma^2\ll1$、一般には$m\abs{U''}/\gamma^2\ll1$で、熱の速さで$\tau_p$の間に進む距離$\sqrt{D\tau_p}$が$U$の変わる長さより短いことも要る。初速は熱の速さの程度であること（\cref{cex:02-kick}）。摩擦$\gamma$が場所によって変わるときは、この方程式にさらに項が加わる（\cref{sec:03-od}）。
+
+\section{ばねにつながれた粒}\label{sec:02-harm}
+
+$U=\frac12\kappa x^2$は、光ピンセット（\cref{fig:01-trap}）で捕まえた粒の模型である（\cref{fig:02-trap}）。
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small}]
+\draw[-{Stealth}] (-2.4,0)--(2.6,0) node[right] {$x$};
+\draw[bkblue,very thick] plot[domain=-2.0:2.0,samples=40] (\x,{0.45*\x*\x});
+\node[bkblue] at (0,1.8) {$U(x)=\frac12\kappa x^2$};
+\fill[bkorange] (0.6,0.34) circle (0.16);
+\draw[-{Stealth},bkred,very thick] (0.55,0.62)--(0.0,0.62) node[above] {$-\kappa x$};
+\node[align=center] at (0,-0.6) {状況の図：谷の中の粒};
+\begin{scope}[shift={(7.2,0)}]
+\draw[-{Stealth}] (-2.4,0)--(2.6,0) node[right] {$x$};
+\draw[-{Stealth}] (0,0)--(0,2.3) node[above] {密度};
+\draw[bkorange!90!black,very thick] plot[domain=-2.2:2.2,samples=60] (\x,{1.8*exp(-\x*\x/(2*0.55))});
+\draw[bkgray,dashed] (0.742,0)--(0.742,1.092);
+\draw[<->] (0,-0.2)--(0.742,-0.2) node[right] {$\sqrt{k_BT/\kappa}$};
+\node[align=center] at (0,-0.6) {分布の図：定常状態の位置};
+\end{scope}
+\end{tikzpicture}
+\caption{ばねの力で中心へ戻される粒と、長く待った後の位置の分布。}
+\label{fig:02-trap}
+\end{figure}
+
+\subsection*{共分散の方程式}
+
+$Z=(X,V)\transp$とおくと$\dd Z=AZ\,\dd t+B\,\dd W$、
+\[
+A=\begin{pmatrix}0&1\\-\kappa/m&-\gamma/m\end{pmatrix},\qquad B=\begin{pmatrix}0\\\sigma/m\end{pmatrix}
+\]
+である。平均を$0$として、$\Sigma(t)$の成分を$S_{xx}=\E X_t^2$、$S_{xv}=\E X_tV_t$、$S_{vv}=\E V_t^2$と書く。(K4)の共分散の方程式は、成分では
+\begin{align*}
+\dot S_{xx}&=2S_{xv},\qquad\dot S_{xv}=S_{vv}-\frac\kappa mS_{xx}-\frac\gamma mS_{xv},\\
+\dot S_{vv}&=-\frac{2\kappa}mS_{xv}-\frac{2\gamma}mS_{vv}+\frac{\sigma^2}{m^2}.
+\end{align*}
+時間変化をなくすと、順に$S_{xv}=0$、$S_{vv}=\sigma^2/(2\gamma m)$、$S_{xx}=mS_{vv}/\kappa$となる。
+
+\begin{teiri}[ばねの中の粒の定常状態]\label{thm:02-harm}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $m,\gamma,\kappa>0$、$\sigma^2=2\gamma k_BT$。
+\item $(X_0,V_0)$は$W$と独立で、$\Normal\bigl(0,\mathrm{diag}(k_BT/\kappa,\,k_BT/m)\bigr)$に従う。
+\end{enumerate}
+このとき解は定常で、$\varphi$を
+\begin{equation}\label{eq:02-phi}
+m\varphi''+\gamma\varphi'+\kappa\varphi=0,\qquad\varphi(0)=1,\quad\varphi'(0)=0
+\end{equation}
+の解とすると、$t\ge0$で
+\[
+\E X_tX_0=\frac{k_BT}{\kappa}\varphi(t),\quad\E V_tV_0=-\frac{k_BT}{\kappa}\varphi''(t),\quad\E X_tV_0=-\frac{k_BT}\kappa\varphi'(t),
+\]
+\[
+\E(X_t-X_0)^2=\frac{2k_BT}{\kappa}\bigl(1-\varphi(t)\bigr).
+\]
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+$A$の固有値は$m\lambda^2+\gamma\lambda+\kappa=0$の根で、(H1)より実部は負。$\Sigma=\mathrm{diag}(k_BT/\kappa,\,k_BT/m)$が$A\Sigma+\Sigma A\transp+BB\transp=0$をみたすことは、上の成分の計算である。(H2)と(K4)より解は定常で、$\E Z_tZ_0\transp=e^{At}\Sigma$。第1列は初期値$(k_BT/\kappa,0)$の解$\frac{k_BT}\kappa(\varphi,\varphi')$である。第2列は初期値$(0,k_BT/m)$の解で、$\psi=-\frac m\kappa\varphi'$が\cref{eq:02-phi}の方程式を$\psi(0)=0$、$\psi'(0)=1$でみたすので$\frac{k_BT}m(\psi,\psi')=\frac{k_BT}{\kappa}(-\varphi',-\varphi'')$。平均二乗変位は$\E X_t^2+\E X_0^2-2\E X_tX_0$である。
+\end{proof}
+
+\noindent\textbf{3つの型。}\quad \cref{eq:02-phi}は、PH1第8章の外力のない減衰振動そのもの（$x(0)=1$、$\dot x(0)=0$）である。PH1の命題8.2から、$\omega_0=\sqrt{\kappa/m}$、$\zeta=\gamma/(2\sqrt{m\kappa})$として
+\[
+\varphi(t)=\begin{cases}
+e^{-\zeta\omega_0t}\bigl(\cos\omega_{\mathrm d}t+\frac{\zeta\omega_0}{\omega_{\mathrm d}}\sin\omega_{\mathrm d}t\bigr),\ \ \omega_{\mathrm d}=\omega_0\sqrt{1-\zeta^2}&(\zeta<1,\ \text{不足減衰})\\
+(1+\omega_0t)e^{-\omega_0t}&(\zeta=1,\ \text{臨界減衰})\\
+\dfrac{\lambda_{\mathrm f}e^{-\lambda_{\mathrm s}t}-\lambda_{\mathrm s}e^{-\lambda_{\mathrm f}t}}{\lambda_{\mathrm f}-\lambda_{\mathrm s}},\ \ \lambda_{\mathrm{f,s}}=\omega_0\bigl(\zeta\pm\sqrt{\zeta^2-1}\bigr)&(\zeta>1,\ \text{過減衰})
+\end{cases}
+\]
+ゆらぎの相関は、粒を$1$だけずらして放したときの戻り方と同じ形になる（\cref{fig:02-phi}）。不足減衰では、相関が負になる時間がある。「いま右にいる粒は、半周期後には左にいやすい」ということである。
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.7\linewidth,height=50mm,xlabel={$\omega_0t$},ylabel={$\varphi$},xmin=0,xmax=14,ymin=-0.6,ymax=1.05,legend style={font=\scriptsize,draw=none,fill=white},tick label style={font=\scriptsize},label style={font=\small}]
+\addplot[domain=0:14,samples=160,bkblue,very thick] {exp(-0.2*x)*(cos(deg(0.9798*x))+0.2041*sin(deg(0.9798*x)))};
+\addplot[domain=0:14,samples=100,bkred,thick,dashed] {(1+x)*exp(-x)};
+\addplot[domain=0:14,samples=100,bkgreen,thick,dotted] {1.0303*exp(-0.17157*x)-0.0303*exp(-5.8284*x)};
+\addplot[domain=0:14,samples=2,bkgray,thin,forget plot] {0};
+\legend{$\zeta=0.2$,$\zeta=1$,$\zeta=3$}
+\end{axis}
+\end{tikzpicture}
+\caption{位置の相関$\E X_tX_0/(k_BT/\kappa)=\varphi(t)$（相関の時間変化）。}
+\label{fig:02-phi}
+\end{figure}
+
+\noindent 短い時間では$\varphi=1-\frac{\kappa}{2m}t^2+\frac{\gamma\kappa}{6m^2}t^3-\cdots$なので、平均二乗変位は$\frac{k_BT}{m}t^2\bigl(1-\frac{t}{3\tau_p}+\cdots\bigr)$で、自由な粒と同じである。粒はばねを感じる前に自分の速度で動く。長い時間では$2k_BT/\kappa$で頭打ちになる。$\gamma^2\gg m\kappa$（$\varepsilon\ll1$）では$\lambda_{\mathrm s}\approx\theta=\kappa/\gamma$で、$\varphi\approx e^{-\theta t}$。過減衰の\cref{eq:02-od}の相関（オルンシュタイン・ウーレンベック過程、略してOU過程）に戻る。平衡でない初期値では、平均は\cref{eq:02-phi}の解と同じ型で$0$へ向かい、初期値の2乗が可積分なら、共分散は$\Sigma(t)=\Sigma_\infty+e^{At}(\Sigma(0)-\Sigma_\infty)e^{A\transp t}$で定常値へ向かう（差が(K4)の右辺の$BB\transp$を落とした方程式をみたすため）。
+
+\textbf{具体例。}\quad \cref{sec:02-od}の水中の球とばねでは$\zeta=65$（過減衰）、位置の広がりは$\sqrt{k_BT/\kappa}=20\,\mathrm{nm}$、緩和の時間は$\gamma/\kappa=0.94\,\mathrm{ms}$である。空気中の球（$\tau_p=48.5\,\mathrm{\mu s}$）を、$\omega_0=2.0\times10^4\,\mathrm{s^{-1}}$（説明用の値）で捕まえると$\zeta=1/(2\omega_0\tau_p)=0.52$で、不足減衰になる。
+
+\begin{hanrei}[(H1)の$\sigma^2=2\gamma k_BT$を外す：摩擦なしに揺する]\label{cex:02-gamma0}
+$\gamma=0$で$\sigma>0$（摩擦なしに揺すり続ける。$\gamma>0$も外れる）とする。初期値のエネルギーの平均が有限なら、\cref{prop:02-energy}と同じ計算（(K2)）で$\E E_t=\E E_0+\frac{\sigma^2}{2m}t$となり、エネルギーは限りなく増える。どんな定常分布もないことは、次のように分かる。解は$Z_t=e^{At}Z_0+N_t$で、$N_t$は$Z_0$と独立な平均$0$の正規変数、その共分散は$C_t=\int_0^te^{Ar}BB\transp e^{A\transp r}\,\dd r$である。$\omega_0=\sqrt{\kappa/m}$とすると$e^{Ar}B=\frac\sigma m(\sin\omega_0r/\omega_0,\ \cos\omega_0r)\transp$なので、$C_t$の対角成分は$t$に比例して増え、非対角成分は有界にとどまる。よって最小固有値は無限大へ向かい、$k\ne0$で$\abs{\E e^{ik\cdot Z_t}}\le e^{-k\transp C_tk/2}\to0$となる。定常なら左辺は$t=0$の値のままなので$0$になるが、これは特性関数の原点での値$1$と連続性に反する。なお$\gamma=0$で$\sigma=0$なら（$\sigma^2=2\gamma k_BT$は保たれる）、(H2)の分布は力学で不変で解は定常になり、定理の式も$\varphi(t)=\cos\omega_0t$として成り立つ。PH1の演習8.15で現れた「でたらめな打撃の列」の答えは、分散が有限の値に落ち着くのは$\gamma>0$（と$\kappa>0$）のときで、その値は位置が$\sigma^2/(2\gamma\kappa)$、速度が$\sigma^2/(2\gamma m)$、熱平衡なら$\sigma^2=2\gamma k_BT$である。
+\end{hanrei}
+
+\section{数値解法の刻み幅と定常分散}\label{sec:02-em}
+
+方程式を計算機で解く一番簡単な方法は、短い時間$h$ごとに、ドリフトに$h$を掛けた分と、$\Normal(0,h)$の揺れを足していく\emphx{オイラー・丸山法}（PR4第9章）である。過減衰のばね$\dd X=-\theta X\,\dd t+\sqrt{2D}\,\dd W$なら$Y_{n+1}=(1-\theta h)Y_n+\sqrt{2Dh}\,\eta_n$。本当の定常分散は$D/\theta$だが、数値解の値は少しずれる。
+
+\begin{teiri}[オイラー・丸山法の定常分散]\label{thm:02-em}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $\eta_0,\eta_1,\dots$は独立に$\Normal(0,1)$に従い、$Y_0$と独立。
+\item $\theta,D,h>0$。
+\end{enumerate}
+このとき、$\theta h<2$なら定常分布はただ1つで、$\Normal\Bigl(0,\dfrac{D/\theta}{1-\theta h/2}\Bigr)$である。$\theta h\ge2$なら定常分布はない。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$a=1-\theta h$とおくと$Y_n=a^nY_0+\sqrt{2Dh}\sum_{k<n}a^{n-1-k}\eta_k$で、和の部分は分散$s_n^2=2Dh\sum_{j<n}a^{2j}$の正規変数、$Y_0$と独立である。$\theta h<2$なら$\abs a<1$で、$a^nY_0\to0$、$s_n^2\to\frac{2Dh}{1-a^2}=\frac{2Dh}{\theta h(2-\theta h)}=\frac{D/\theta}{1-\theta h/2}$。したがって、どの$Y_0$から出ても同じ正規分布に法則収束する。定常な$Y_0$なら$Y_n$の分布は変わらないので、それはこの極限に限る。極限の分布から出れば、漸化式で分散が保たれるので定常である。$\theta h\ge2$なら$s_n^2\to\infty$。定常な$Y_0$の特性関数を$\chi$とすると、独立性から$\abs{\chi(k)}=\abs{\E e^{ika^nY_0}}e^{-k^2s_n^2/2}\le e^{-k^2s_n^2/2}$。$k\ne0$で$\chi(k)=0$となり、$\chi(0)=1$と連続性に反する。
+\end{proof}
+
+\noindent\textbf{読み取り。}\quad 数値解は、本当の温度より$1/(1-\theta h/2)$倍熱い系のように見える。$\theta h=0.1$で$5.3\,\%$の偏りで、標本を何倍に増やしても消えない。刻みは、緩和の時間$1/\theta$より十分短くする。(H1)で$\eta_n$の分散を$1$から$c$に変えると、定常分散も$c$倍になる。$\theta h\ge2$は、揺れのない場合のオイラー法の解が減衰しなくなる条件と同じである。
+
+\subsection*{数値実験}
+
+低減衰の自由な粒（$\tau_p=1$、$k_BT/m=1$の単位）を$h=0.002$のオイラー・丸山法で解き、熱平衡の初速で、平均二乗変位を$t=0.1,1,10$で\cref{eq:02-eqcorr}と比べた。あわせて$\theta=D=1$で\cref{thm:02-em}の分散を確かめた。独立な道の本数はどちらも$40000$で、シード3個。合格の基準は実行の前に決めた：全部で$18$個の比較について、ずれが$z\,\mathrm{SE}$以内（$z=3.64$、両側$0.005/18$）、$\mathrm{SE}$が理論値の$2\,\%$以下、刻みの偏り（乱数を使わずに厳密に計算する）が$0.5\,\%$以下。結果はすべて合格した（偏りは最大$0.02\,\%$）\ \Suuchi。表の括弧は標準誤差。
+\begin{center}
+\footnotesize
+\begin{tabular}{lcccc}
+\toprule
+量 & 理論値 & $20261225$ & $31415926$ & $27182818$ \\
+\midrule
+平均二乗変位$t=0.1$ & $0.009675$ & $0.00976\,(0.00007)$ & $0.00967\,(0.00007)$ & $0.00973\,(0.00007)$ \\
+平均二乗変位$t=1$ & $0.7358$ & $0.737\,(0.005)$ & $0.734\,(0.005)$ & $0.732\,(0.005)$ \\
+平均二乗変位$t=10$ & $18.00$ & $17.93\,(0.13)$ & $18.04\,(0.13)$ & $17.96\,(0.13)$ \\
+定常分散$h=0.1$ & $1.0526$ & $1.056\,(0.008)$ & $1.050\,(0.007)$ & $1.043\,(0.007)$ \\
+定常分散$h=0.5$ & $1.3333$ & $1.340\,(0.010)$ & $1.341\,(0.010)$ & $1.330\,(0.009)$ \\
+定常分散$h=1.5$ & $4.000$ & $3.99\,(0.03)$ & $4.02\,(0.03)$ & $3.99\,(0.03)$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+仮定を外した設定も記録した（合否には入れない）。静止から放すと、$t=1$の値は約$0.34$で、熱平衡の式$0.736$と合わない（\cref{eq:02-msdgen}の$s_0=0$の値とは合う）。刻み$h=0.5$では$t=1$で約$10\,\%$大きい。$\theta h=2.2$では分散が$50$歩で$10^8$を超える。
+
+\section{摩擦が過去を覚えている場合}\label{sec:02-colored}
+
+高分子の溶液の中では、粒を動かすと周りの長い分子が引き伸ばされ、戻るのに時間$\tau_c$がかかる（\cref{fig:02-polymer}）。摩擦は、いまの速度だけでなく過去の速度で決まる。一番簡単な模型は、\cref{eq:02-gle}の核を$\Gamma(t)=\frac{\gamma}{\tau_c}e^{-t/\tau_c}$とするものである（$\int_0^\infty\Gamma=\gamma$）。
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small}]
+\fill[bkblue!5] (-4.2,-1.4) rectangle (4.2,1.4);
+\foreach \y/\p in {0.9/20,-0.9/70} {\draw[bkgray,thick] plot[domain=1.2:3.8,samples=60] (\x,{\y+0.22*sin(\x*300+\p)});}
+\draw[bkgray,very thick] (-0.3,0.55) .. controls (-1.4,0.9) and (-2.2,0.2) .. (-3.6,0.7);
+\draw[bkgray,very thick] (-0.3,-0.55) .. controls (-1.4,-0.9) and (-2.2,-0.2) .. (-3.6,-0.7);
+\node at (-2.4,1.05) {引き伸ばされた分子};
+\node at (-2.4,-1.05) {引き伸ばされた分子};
+\draw[-{Stealth},very thick,bkred] (-0.6,0)--(-2.0,0) node[left] {引き戻す力};
+\fill[bkorange!50] (0,0) circle (0.6); \draw[bkorange!90!black,thick] (0,0) circle (0.6);
+\draw[-{Stealth},very thick] (0.6,0)--(2.0,0) node[above] {$V$};
+\end{tikzpicture}
+\caption{長い分子を含む液体の中の粒（状況の模式図）。引き伸ばされた分子が、遅れて粒を引き戻す。}
+\label{fig:02-polymer}
+\end{figure}
+
+\needroom{60mm}
+\begin{meidai}[指数型の記憶は変数を1つ足して書ける]\label{prop:02-memory}
+(H1) $\Gamma(t)=\frac\gamma{\tau_c}e^{-t/\tau_c}$。(H2) $\xi_t$は$\dd\xi=-\frac{\xi}{\tau_c}\dd t+\frac{\sigma}{\tau_c}\dd W$の解で、$\xi_0\sim\Normal(0,\gamma k_BT/\tau_c)$は$W$と独立、$\sigma^2=2\gamma k_BT$。(H3) $U'$は大域リプシッツ連続。このとき、$\xi$は\cref{eq:02-fdr2}をみたす定常な揺れで、$\Phi_t=\xi_t-\int_0^t\Gamma(t-s)V_s\,\dd s$とおくと、記憶のある方程式$m\,\dd V=\bigl(-U'(X)+\Phi\bigr)\dd t$、$\dd X=V\,\dd t$は、マルコフ型の方程式
+\begin{equation}\label{eq:02-embed}
+\dd X=V\,\dd t,\quad m\,\dd V=\bigl(-U'(X)+\Phi\bigr)\dd t,\quad\dd\Phi=-\frac{\Phi}{\tau_c}\dd t-\frac{\gamma}{\tau_c}V\,\dd t+\frac\sigma{\tau_c}\dd W
+\end{equation}
+（$\Phi_0=\xi_0$）と同じ解をもつ。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$\xi$はOU過程で（PR4の命題3.12）、定常分散は$\frac{(\sigma/\tau_c)^2}{2/\tau_c}=\frac{\gamma k_BT}{\tau_c}$、自己共分散は$\frac{\gamma k_BT}{\tau_c}e^{-\abs{t-s}/\tau_c}=k_BT\,\Gamma(\abs{t-s})$。$N_t=\Phi_t-\xi_t$を考える。\cref{eq:02-embed}の解では、引き算で揺れの項が消え、$\dot N=-N/\tau_c-\gamma V/\tau_c$、$N_0=0$となる。解は$N_t=-\int_0^t\Gamma(t-s)V_s\,\dd s$で、記憶のある方程式が出る。逆に、記憶のある方程式の解から$\Phi$を作って微分すれば\cref{eq:02-embed}になる。(H3)より\cref{eq:02-embed}の係数はリプシッツなので、解はただ1つある(K3)。
+\end{proof}
+
+\noindent 位置の履歴の代わりに、力$\Phi$を状態に加えれば、過去を覚えない形になる。核が指数関数の有限個の和なら、同じように変数を足せる。$t^{-\alpha}$の形でゆっくり減る記憶は、この形の有限個の和では表せない。一般の理論はPH6第11章の予定である。$\tau_c\to0$では、$\Phi\,\dd t$が$-\gamma V\,\dd t+\sigma\,\dd W$に近づき、\cref{eq:02-langevin}に戻る（形式的な議論）。
+
+\textbf{自由な粒の速度の相関。}\quad $U=0$で、$V_0\sim\Normal(0,k_BT/m)$を$\Phi_0$、$W$と独立にとると、$\Sigma=\mathrm{diag}(k_BT/m,\,\gamma k_BT/\tau_c)$は(K4)の定常の式をみたし、$(V,\Phi)$の行列の固有値の実部は負である。(K4)の自己共分散の式から、$c(t)=\E V_tV_0$（$t\ge0$）は
+\begin{equation}\label{eq:02-memcorr}
+m\tau_c\,c''+m\,c'+\gamma\,c=0,\qquad c(0)=\frac{k_BT}{m},\quad c'(0)=0
+\end{equation}
+をみたす（\cref{enshu:02-B4}）。$\tau_c>\tau_p/4$では、位置エネルギーがないのに、相関が振動する。周りの分子がばねのように粒を引き戻すからである。指数関数の形の相関$e^{-t/\tau_p}$は、記憶のない（$\tau_c\to0$の）場合の特徴である。一方、$\int_0^\infty c=k_BT/\gamma=D$は、記憶があっても変わらない。
+
+\begin{hanrei}[摩擦と揺れを対にしない：記憶のない摩擦と色のついた揺れ]\label{cex:02-nomemory}
+摩擦は瞬間の$-\gamma V$のまま、揺れだけを相関時間$\tau_c$の$\xi_t$（(H2)のもの）にして、$m\,\dd V=-\gamma V\,\dd t+\xi_t\,\dd t$とする。共分散の定常の式は、$\Var\xi=s=\gamma k_BT/\tau_c$、$r=\Cov(V,\xi)$、$v=\Var V$として$\frac sm=r\bigl(\frac1{\tau_p}+\frac1{\tau_c}\bigr)$、$\frac{v}{\tau_p}=\frac rm$で、解くと
+\[
+\Var V=\frac{k_BT}{m}\cdot\frac{\tau_p}{\tau_p+\tau_c}.
+\]
+熱浴の温度より低い値になる。揺れに記憶があるのに摩擦に記憶がないので、\cref{eq:02-fdr2}が破れている。$\tau_c\ll\tau_p$なら差は小さい。このような「白くない」揺れを\emphx{有色雑音}（colored noise）という。
+\end{hanrei}
+
+\needroom{100mm}
+\section{章のまとめ}\label{sec:02-summary}
+
+\begin{pointbox}[この章の要点]
+\textbf{数学で短く済むところ}\quad 線形の場合は、解の公式と共分散の方程式（PR4）で尽きる。ばねの中の相関は、決定論的な減衰振動の解と同じ形である。
+
+\textbf{物理として新しいところ}\quad 摩擦と揺れは同じ衝突から来る対で、$\sigma^2=2\gamma k_BT$（瞬間の摩擦と白色の揺れの場合）。記憶があるときは$\E\xi_t\xi_s=k_BT\,\Gamma(\abs{t-s})$。ホワイトノイズは、衝突の時間が$\tau_p$よりずっと短いことを理想化したものである。
+
+\textbf{次元・単位の確認}\quad $\dd W$は$\mathrm s^{1/2}$、$\sigma=\sqrt{2\gamma k_BT}$は$\mathrm{N\,s^{1/2}}$、$\sigma\,\dd W$は運動量。$\Gamma$は$\mathrm{N/m}$、$\int\Gamma\,\dd t$は$\mathrm{kg/s}$。$\varepsilon=m\kappa/\gamma^2$は無次元。
+
+\textbf{実験的背景}\quad 空気中や液体中で、光ピンセットを使って速度と弾道的な運動が測られている\cite{li2010,huang2011}。熱平衡の速度の分布は等分配則の予言と合う（\cref{sec:01-scales}）。
+
+\textbf{極限・近似}\quad $t\ll\tau_p$で$(k_BT/m)t^2$（静止から放すと$t^3$）、$t\gg\tau_p$で$2Dt$。$\kappa\to0$で自由な粒、$\varepsilon\ll1$で過減衰の式（位置のみ、初速が熱の速さの程度のとき）。$\gamma\to0$（$T$固定）で揺れが消えて力学になる。
+\end{pointbox}
+
+\begin{warnbox}[誤りやすい点]
+\begin{itemize}
+\item $\sigma$は勝手な定数ではない。摩擦に記憶がなく、熱浴が1つで平衡なら$\sqrt{2\gamma k_BT}$である。熱以外の駆動で揺れる系（生物の中の能動的な力など）には、この関係を仮定する根拠がない。
+\item 定常分布がマクスウェル・ボルツマンの形でも、熱浴が2つあれば平衡とは限らない。
+\item 過減衰の式は位置を近似する。速度は近似しない。
+\item $\theta h\ge2$のオイラー・丸山法は、定常分布をもたない。
+\end{itemize}
+\end{warnbox}
+
+\begin{summarybox}
+力学の式に、摩擦$-\gamma V$と揺れ$\sigma\,\dd W$を足した。熱浴の模型は、2つが同じ結合から生じ、$\E\xi_t\xi_s=k_BT\,\Gamma(t-s)$で結ばれることを示す。定常分布が温度$T$のマクスウェル・ボルツマン分布になるのは$\sigma^2=2\gamma k_BT$のときに限る。自由な粒の速度の相関は$e^{-\abs{t-s}/\tau_p}$（熱平衡の初速）で、平均二乗変位は$t^2$から$2Dt$へ移る。慣性を落とすと位置は$\varepsilon$が小さいとき近いが、速度はそうでない。ばねの中の相関は減衰振動と同じ3つの型をもつ。記憶のある摩擦は、指数型なら変数を足して書き直せる。
+\end{summarybox}
+
+\noindent\textbf{この章の外}\quad 摩擦や温度が場所で変わるときの解釈の選び方は\cref{ch:03}、分布の時間発展の方程式$\partial_tp=L^*p$（クラマース方程式。PH4第10章にも現れる）は\cref{ch:04}、山を越える速さは\cref{ch:06}で扱う。時間に依存する力への応答と揺動散逸関係は第5章、仕事と熱は第9章で扱う（どちらも予定）。PH4第10章で仮定として置いた、運動量の広がりの強さ$\gamma k_BT$は、この章の$\sigma^2/2$に当たる。
+
+\noindent\textbf{訳語}：低減衰ランジュバン方程式（underdamped Langevin equation）、過減衰（overdamped）、熱浴（heat bath）、揺動散逸関係（fluctuation--dissipation relation）、定常分布（stationary distribution）、相空間（phase space）、有色雑音（colored noise）、記憶の核（memory kernel）。
+
+\section*{演習}
+難易度は、A（確認、5〜10分）、B（標準、15〜30分）、C（発展、40〜90分）、D（研究への入口）。数値は、四則演算・平方根と、付表の指数・対数の値で計算できる（この冊には数表を付けていないので、試験で配られる数表を使う。解答に使った値を示す）。
+
+\begin{enshu}[\Nan{A}]\label{enshu:02-A1}
+（使う道具：\cref{thm:02-noise}。目安$10$分）$\gamma=9.42\times10^{-9}\,\mathrm{kg/s}$、$m=5.24\times10^{-16}\,\mathrm{kg}$の粒が、$T=300\,\mathrm K$の水の中にある。$k_B=1.381\times10^{-23}\,\mathrm{J/K}$。(1) $\sigma$を単位つきで求めよ。(2) $1\,\mathrm{ms}$の間の揺れの力積$\sigma\,\Delta W$の標準偏差と、熱平衡の運動量の標準偏差$\sqrt{mk_BT}$の比を求めよ。
+\end{enshu}
+\begin{enshu}[\Nan{A}]\label{enshu:02-A2}
+（使う道具：\cref{eq:02-eqcorr}、付表の対数。目安$5$分）熱平衡にある自由な粒で、$\tau_p=48.5\,\mathrm{\mu s}$、$\sqrt{\E V_t^2}=0.422\,\mathrm{mm/s}$とする。(1) 速度の相関が$t=0$の値の半分になる時間差を求めよ。(2) 拡散係数$D$を求めよ。
+\end{enshu}
+\begin{enshu}[\Nan{A}]\label{enshu:02-A3}
+（使う道具：\cref{thm:02-em}。目安$10$分）過減衰のばねをオイラー・丸山法で計算し、定常分散の相対誤差（本当の値$D/\theta$に対する超過の割合）を$1\,\%$以下にしたい。$\theta h$の上限を求めよ。$\theta=1.06\times10^3\,\mathrm{s^{-1}}$なら$h$はいくら以下か。
+\end{enshu}
+\begin{enshu}[\Nan{A}]\label{enshu:02-A4}
+（使う道具：\cref{thm:02-harm}。目安$5$分）光ピンセットで捕まえた球の位置の標準偏差が、$300\,\mathrm K$で$20\,\mathrm{nm}$だった。熱平衡として、ばね定数$\kappa$を求めよ。$\gamma=9.42\times10^{-9}\,\mathrm{kg/s}$なら、緩和の時間$\gamma/\kappa$はいくらか。$k_B=1.381\times10^{-23}\,\mathrm{J/K}$。
+\end{enshu}
+\begin{enshu}[\Nan{B}]\label{enshu:02-B1}
+（使う道具：\cref{thm:02-corr}。目安$20$分）\cref{thm:02-corr}の仮定で$s_0^2=rk_BT/m$（$r\ge0$）とする。(1) 短い時間の平均二乗変位の主な項を、$r>0$と$r=0$で求めよ。(2) 長い時間で$\E(X_t-X_0)^2=2Dt-c\,D\tau_p+o(1)$となる定数$c$を$r$で表せ。
+\end{enshu}
+\begin{enshu}[\Nan{B}]\label{enshu:02-B2}
+（使う道具：\cref{thm:02-noise,prop:02-energy}。目安$25$分）独立な2つのブラウン運動$W^{(1)}$、$W^{(2)}$で$\dd X=V\,\dd t$、$m\,\dd V=-(\gamma_1+\gamma_2)V\,\dd t-\kappa X\,\dd t+\sigma_1\,\dd W^{(1)}+\sigma_2\,\dd W^{(2)}$とする。$m,\kappa,\gamma_i,T_i>0$（$i=1,2$）、$\sigma_i^2=2\gamma_ik_BT_i$である。(1) 定常分布を求めよ。(2) 定常状態で、浴$1$から粒へ単位時間に移るエネルギーの平均を、運動エネルギーの式の浴$1$の項（摩擦$\gamma_1$と揺れ$\sigma_1$から出る項）の平均とする。これを求め、向きを述べよ。
+\end{enshu}
+\begin{enshu}[\Nan{B}]\label{enshu:02-B3}
+（使う道具：\cref{thm:02-harm}。目安$25$分）ばねの粒に一定の力$F$を加える（$U=\frac12\kappa x^2-Fx$）。(1) 定常分布を求めよ。(2) $\zeta=0.5$のとき、定常状態の位置のゆらぎの相関$\E(X_t-\bar x)(X_0-\bar x)$（$\bar x$は平均）が初めて$0$になる$\omega_0t$と、最小値（分散に対する比）を求めよ。
+\end{enshu}
+\begin{enshu}[\Nan{B}]\label{enshu:02-B4}
+（使う道具：(K4)。目安$30$分）\cref{sec:02-colored}の自由な粒で、(1) \cref{eq:02-memcorr}を導け。(2) 相関が振動する（$0$をはさんで符号を変える）条件を$\tau_c$と$\tau_p$で表せ。(3) \cref{eq:02-memcorr}を$0$から$\infty$まで積分して$\int_0^\infty c\,\dd t$を求めよ。
+\end{enshu}
+\begin{enshu}[\Nan{B}]\label{enshu:02-B5}
+（使う道具：\cref{thm:02-od}。目安$20$分）熱平衡の初速をもつ自由な粒で、$\tau_p=56\,\mathrm{ns}$とする。(1) 過減衰の解との差の2乗平均の平方根を、変位の目安$\sqrt{2Dt}$で割った値を$t$の式で表せ。(2) $t=\tau_p$と$t=1\,\mathrm s$で値を求めよ。
+\end{enshu}
+\begin{enshu}[\Nan{C}]\label{enshu:02-C1}
+（使う道具：\cref{thm:02-noise}の証明の計算。目安$60$分）$d$次元で$\dd X=V\,\dd t$、$m\,\dd V=-G V\,\dd t-\nabla U(X)\,\dd t+B\,\dd W$とする。$G$は定数の$d\times d$行列（対称とは限らない）、$B$は定数の$d\times k$行列、$a=BB\transp$。$U\in C^2$は$\int e^{-\beta U}\dd x<\infty$をみたし、$\nabla U$は大域リプシッツとする。密度$\pi_T\propto\exp[-\beta(\frac m2\abs v^2+U)]$が定常分布なら$a=k_BT\,(G+G\transp)$でなければならないことを示し、この式のとき$L^*\pi_T=0$となることを確かめよ。
+\end{enshu}
+\begin{enshu}[\Nan{C}]\label{enshu:02-C2}
+（使う道具：\cref{thm:02-em}の方法。目安$45$分）$\dd X=-\theta X\,\dd t+\sqrt{2D}\,\dd W$を、$0\le\alpha\le1$として$Y_{n+1}=Y_n-\theta h\{(1-\alpha)Y_n+\alpha Y_{n+1}\}+\sqrt{2Dh}\,\eta_n$（$\eta_n$は\cref{thm:02-em}の(H1)の乱数）で解く。(1) 定常分布が存在する$\theta h$の範囲を求め、定常分散を求めよ。(2) 定常分散が本当の値に一致する$\alpha$を答えよ。(3) その$\alpha$で、隣り合う値の相関$\Corr(Y_{n+1},Y_n)$と本当の相関$e^{-\theta h}$を比べよ。
+\end{enshu}
+\begin{enshu}[\Nan{C}]\label{enshu:02-C3}
+（使う道具：\cref{thm:02-bath}、ディリクレの同時近似定理。目安$60$分）(1) 振動数が連続的に分布する極限で、$\Gamma(t)=\frac2\pi\int_0^\infty\frac{J(\omega)}{\omega}\cos\omega t\,\dd\omega$、$J(\omega)=\frac{\gamma\omega}{1+\omega^2\tau_c^2}$とする。$J$は、振動子の結合の強さを振動数ごとにならしたもの（スペクトル密度）である（$J(\omega)=\frac\pi2\sum_j\frac{c_j^2}{m_j\omega_j}\delta(\omega-\omega_j)$とすれば、\cref{eq:02-gle}の$\Gamma$になる）。$\Gamma(t)$を求めよ。(2) 有限個の振動子では$\limsup_{t\to\infty}\Gamma(t)=\Gamma(0)$であることを示せ。ここで、任意の実数$\alpha_1,\dots,\alpha_N$と$\delta>0$に対し、$t\alpha_j$がすべて整数から$\delta$以内になる、いくらでも大きい$t$があること（ディリクレの同時近似定理）を使ってよい。
+\end{enshu}
+\begin{enshu}[\Nan{D}]\label{enshu:02-D1}
+（使う道具：計算機。目安は数時間以上）2つの谷をもつ$U(x)=U_0\bigl((x/\ell)^2-1\bigr)^2$で、\cref{eq:02-langevin}と\cref{eq:02-od}を同じ乱数で解く。$\gamma$、$U_0$、$\ell$、$T$と時間の長さ$t_{\max}$は固定し、質量$m$だけを小さくする。初期値は$X_0=Y_0=\ell$、$V_0$は熱平衡の初速$\Normal(0,k_BT/m)$（$W$と独立）とする。$0\le t\le t_{\max}$の最大の差$\max\abs{X_t-Y_t}$が、$\varepsilon=8mU_0/(\gamma\ell)^2$を小さくするとどう減るかを調べよ。
+\end{enshu}

@@ -1,0 +1,513 @@
+\chapter{乗法的雑音と伊藤型・ストラトノビッチ型の選択}\label{ch:03}
+
+\begin{goalbox}
+\begin{enumerate}
+\item 摩擦が場所で変わると、力がなくても粒の平均の位置が動くのに、分布は偏らないことを説明できる。
+\item 揺れの強さが状態で変わる方程式を、解釈の重み$\alpha$を使って書き、伊藤型に直せる。
+\item 流れが$0$という条件から定常分布を計算し、正規化できるかを確かめられる。
+\item 有色雑音、出来事の回数、位置で変わる摩擦の3つの極限で、余分な項がどの段階で現れるか（現れないか）を言える。
+\item 数値解法で項を1つ忘れると何が起こるかを、定常分布で予測できる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad \cref{ch:01,ch:02}。PH1第1章（摩擦係数、ストークスの法則、初期層）、第4章（位置エネルギー）、第8章（過減衰極限）。PH5第3章（カノニカル分布、等分配則）。数学はPR4（伊藤解析）第2〜6章とPR6第1章の結果を使うが、使う形を下に書くので、証明を知らなくてよい。
+
+\noindent\textbf{この章の地図}\quad \cref{sec:03-wall}で壁の近くの粒の不思議な事実を示し、\cref{sec:03-interp}で「解釈」を定める。\cref{sec:03-stat}で解釈ごとの定常分布を計算し、\cref{sec:03-limits}で3つの極限を追う。\cref{sec:03-order}は慣性と雑音の記憶の順序、\cref{sec:03-num}は数値実験である。
+
+\noindent\textbf{短い時間の揺れ}\quad 標準ブラウン運動$W_t$の短い時間$\Delta t$の増分$\Delta W$は、\emph{平均が$0$、分散が$\Delta t$で、時刻$t$までの様子と独立}な正規変数である。伊藤積分$\int_0^tH_s\,\dd W_s$は、各区間の\emph{初め}の$H$に増分を掛けて足した和の極限である。
+
+\noindent\textbf{証明なしに使う事実}
+\begin{enumerate}[label=(K\arabic*),leftmargin=*]
+\item （PR4の定理2.10）$\E\int_0^tH^2\,\dd s<\infty$なら、$\int_0^tH\,\dd W$の平均は$0$で、2乗の平均は$\E\int_0^tH^2\,\dd s$。
+\item （PR4の定理3.4、系3.5、系3.9）伊藤の公式：$\dd X=A\,\dd t+\sigma\,\dd W$で$f\in C^2$なら、$\dd f(X)=\bigl(Af'+\frac12\sigma^2f''\bigr)\dd t+\sigma f'\,\dd W$。積$YZ$には$\dd(YZ)=Y\,\dd Z+Z\,\dd Y+\dd\langle Y,Z\rangle$。
+\item （PR4の定理6.10）係数が大域リプシッツ連続な確率微分方程式は、強解がただ1つあり、解は逐次近似の極限として、初期値と雑音の道から作られる。初期値が$W$と独立なら、2乗が可積分でなくてもよい（PR4の系6.11）。
+\item （PR4の命題3.15、定理4.1）$Z_t=\exp\bigl(\int_0^t\theta\,\dd W-\frac12\int_0^t\theta^2\bigr)$は$Z=1+\int Z\theta\,\dd W$をみたす非負の局所マルチンゲールで、$\E Z_t\le1$。2次変分が$t$である連続な局所マルチンゲール（$0$から出発）はブラウン運動である（レヴィの特徴づけ）。
+\item （PR4の定理5.9、PR6の命題1.13）下の\cref{prop:03-conv}。
+\item （PR6の定理1.1）解が爆発しないとき、$f\in C_c^2$に対し$\frac{\dd}{\dd t}\E f(X_t)=\E(Lf)(X_t)$（$L$は生成作用素）。
+\end{enumerate}
+
+\begin{table}[!ht]
+\centering\small
+\caption{この章の記号（\cref{tab:02-symbols}に足す分と、使い分ける分）}\label{tab:03-symbols}
+\begin{tabular}{L{40mm}L{113mm}}
+\toprule
+記号 & 意味（単位） \\
+\midrule
+$x$、$r_0$、$\mu$ & \cref{sec:03-wall,sec:03-stat}の壁の例では、壁と球の表面のすきま（$\mathrm m$）。球の半径（$\mathrm m$）、水の粘性率（$\mathrm{Pa\,s}$） \\
+$\gamma(x)$、$D(x)=k_BT/\gamma(x)$ & 場所で変わる摩擦係数（$\mathrm{kg/s}$）と拡散係数（$\mathrm{m^2/s}$） \\
+$\sigma(x)$ & 雑音係数。過減衰では$\sigma=\sqrt{2D}$（$\mathrm{m/s^{1/2}}$）。\cref{sec:03-od}の速度の式では$\sqrt{2\gamma(x)k_BT}$（$\mathrm{N\,s^{1/2}}$） \\
+$\alpha$ & 解釈の重み。$0$が伊藤型、$\frac12$がストラトノビッチ型、$1$が反伊藤型 \\
+$A(x)$、$\tilde b(x)$ & 伊藤型に直したドリフトと、直す前のドリフト（$\mathrm{m/s}$） \\
+$J$、$p$、$\pi_\alpha$ & 確率の流れ（$\mathrm s^{-1}$）、密度、解釈$\alpha$の定常密度の候補 \\
+$\tau_c$、$\eta_t$ & 雑音の相関時間（$\mathrm s$）、有色雑音（$\mathrm s^{-1/2}$） \\
+$\Omega$、$a_+$、$a_-$、$g$ & 系の大きさ（無次元の数）、単位の大きさあたりの増減の頻度、$g=a_++a_-$ \\
+$h$、$\Delta$ & 数値解法の時間刻み、格子の間隔 \\
+使い回す文字 & $a_\pm$は\cref{sec:03-jump}の頻度で、拡散行列$a=\sigma\sigma\transp$とは別。\cref{sec:03-jump}の$g$は、\cref{thm:03-inv}の証明の関数$g$とは別。$F$は外からの一定の力（$\mathrm N$） \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{壁の近くの粒：一見おかしな事実}\label{sec:03-wall}
+
+\subsection*{壁の近くでは動きにくい}
+
+水の中の球を、ガラスの壁のすぐそばに置く（\cref{fig:03-wall}）。球が壁に近づくには、球と壁の間の水が横へ押し出されなければならない。すきまが狭いほど、水は逃げにくい。そのため、同じ速さで動かすのに必要な力は、壁に近いほど大きい。力と速さの比である摩擦係数$\gamma$が、場所$x$の関数になる。壁から半径の何倍も離れれば、ストークスの法則の値$\gamma_0=6\pi\mu r_0$（PH1第1章）に戻る。揺れの強さを決める拡散係数は$D(x)=k_BT/\gamma(x)$（\cref{thm:01-einstein}を場所ごとに使う）だから、壁の近くでは粒の揺れも小さい。
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small}]
+\fill[bkblue!6] (-6,0) rectangle (6,3.1);
+\fill[bkgray!45] (-6,-0.45) rectangle (6,0); \draw[thick] (-6,0)--(6,0);
+\node at (0,-0.23) {ガラスの壁};
+\fill[bkorange!35] (-3,0.95) circle (0.75); \draw[bkorange!90!black,thick] (-3,0.95) circle (0.75);
+\draw[<->] (-3,0)--(-3,0.2); \draw (-2.97,0.1)--(-1.9,0.75); \node[anchor=west] at (-1.95,0.85) {すきま$x$（狭い）};
+\draw[-{Stealth},bkblue,thick] (-3.3,0.12)--(-4.5,0.12);
+\draw[-{Stealth},bkblue,thick] (-2.7,0.08)--(-1.6,0.08);
+\draw[-{Stealth},very thick] (-3,1.7)--(-3,1.0);
+\node[bkblue] at (-4.6,0.45) {水が逃げる};
+\fill[bkorange!35] (3,2.2) circle (0.75); \draw[bkorange!90!black,thick] (3,2.2) circle (0.75);
+\draw[<->] (3,0)--(3,1.45) node[midway,right] {すきま$x$（広い）};
+\draw[-{Stealth},very thick] (3,2.95)--(3,2.25);
+\end{tikzpicture}
+\caption{壁の近くの球（状況の図）。球が下向きに動くとき、すきまの水が横へ押し出される。すきまが狭いほど押し出しにくく、摩擦が大きい。黒い矢印は球の速度（2つとも同じ速さ）。}
+\label{fig:03-wall}
+\end{figure}
+
+計算に使う簡単な模型として
+\begin{equation}\label{eq:03-model}
+D(x)=D_0\frac{x}{x+r_0},\qquad D_0=\frac{k_BT}{6\pi\mu r_0}\quad(x>0)
+\end{equation}
+をとる（\emph{説明用の模型}）。遠くで$D_0$、接する直前で$x$に比例して$0$に近づく、という2つの端の振る舞いだけを合わせた式で、途中の値は正確ではない。実際には壁に垂直な動きと平行な動きで摩擦が違い、表面の電気による力（ここでは扱わない）も働く。
+
+\subsection*{流れがないのに、平均が動く}
+
+ランソンらは、平らな板と、下の面がゆるく丸く出っ張ったガラス（凸レンズ）を軽く接触させた水の層に、プラスチック（ポリスチレン）の球（半径約$1\,\mathrm{\mu m}$）を入れ、顕微鏡で追った\cite{lancon2001}。中心から離れるほど2枚の間隔が広いので、拡散係数が場所で変わる（\cref{fig:03-lens}）。観察したのは壁に沿う向き（水平）の動きで、重力の影響は、球と水の密度を合わせて消してある。結果は次のとおりである。
+\begin{itemize}
+\item ある場所にいた粒の、時間$t$の間の変位の平均は$0$でなく、$D$が大きい側（間隔が広い側）へ、ほぼ$t$に比例して増えた。著者らが見積もった勾配$\dd D/\dd x\approx2.2\times10^{-9}\,\mathrm{m/s}$に時間を掛けた予言と合った。
+\item 一方、1週間以上見ても、粒の流れも濃度の偏りも現れなかった。
+\end{itemize}
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small}]
+\fill[bkblue!7] plot[domain=-5:5] (\x,{0.07*\x*\x}) -- (5,0) -- (-5,0) -- cycle;
+\fill[bkgray!45] (-5.5,-0.4) rectangle (5.5,0); \draw[thick] (-5.5,0)--(5.5,0);
+\draw[very thick,bkgray] plot[domain=-5:5] (\x,{0.07*\x*\x});
+\node at (0,0.9) {凸レンズ};
+\node at (0,-0.2) {平らな板};
+\foreach \x/\y in {1.9/0.13,2.6/0.2,3.3/0.45,3.9/0.6,4.4/0.3,-2.5/0.18,-3.8/0.55,-4.4/0.9} {\fill[bkorange] (\x,\y) circle (0.1);}
+\draw[-{Stealth},bkred,very thick] (1.6,2.15)--(3.2,2.15) node[right] {平均の変位};
+\draw[-{Stealth},bkred,very thick] (-1.6,2.15)--(-3.2,2.15) node[left] {平均の変位};
+\node at (0,2.7) {間隔が広いほど$D$が大きい};
+\end{tikzpicture}
+\caption{2枚の壁にはさまれた粒（状況の模式図。縦を大きく誇張した）。壁に沿う向きの平均の変位は、接点の左右どちらでも、間隔の広い外側へ向く。}
+\label{fig:03-lens}
+\end{figure}
+
+力はないのに平均が動く。それなら粒は外側へ集まるはずではないか。この章の問いは、\emph{この2つが両立する理由と、それを表す正しい方程式}である。
+
+\subsection*{格子の上で考える}
+
+連続な空間の前に、点を行き来する模型で、両立することを確かめる。$N$個の点が輪に並び、粒は隣の点へ飛び移る。短い時間$\dd t$に飛ぶ確率が$w\,\dd t$のとき、$w$をその移り方の\emphx{遷移率}（transition rate）という。定常分布とは、時間がたっても変わらない分布である。点$i$と$i+1$の間の\emphx{流れ}は、$\pi_i\times(i\to i+1\text{の遷移率})-\pi_{i+1}\times(i+1\to i\text{の遷移率})$である。
+
+\begin{meidai}[流れのない平均の移動]\label{prop:03-lattice}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $N\ge3$個の点が間隔$\Delta$で輪に並び、粒は隣だけに移る。
+\item 結び目（点$i$と$i+1$の間）ごとに$w_i>0$があり、$i\to i+1$も$i+1\to i$も遷移率は$w_i$である。
+\end{enumerate}
+このとき、(a) 定常分布は一様分布ただ1つで、どの結び目の流れも$0$である。(b) 点$i$にいる粒の変位の平均の増える速さは$\Delta\,(w_i-w_{i-1})$で、$w_i\ne w_{i-1}$なら$0$でない。(c) これを一様分布で平均すると$0$である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(H2)より一様分布の結び目の流れは$(w_i-w_i)/N=0$で、定常である。点$i$の確率は流入と流出の差だけ変わるので、定常分布では流れはすべての結び目で同じ値$c$であり、$c=(\pi_i-\pi_{i+1})w_i$から$\pi_i-\pi_{i+1}=c/w_i$。輪を1周して足すと左辺は$0$、右辺は$c\sum_i1/w_i$なので、$w_i>0$より$c=0$。よって$\pi_i$はすべて等しい。(b) 時間$\dd t$の変位は、確率$w_i\,\dd t$で$+\Delta$、確率$w_{i-1}\,\dd t$で$-\Delta$（(H1)、(H2)）。(c) $\sum_i(w_i-w_{i-1})=0$。
+\end{proof}
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small}]
+\foreach \i in {0,1,2,3,4} {\fill (\i*2.6,0) circle (0.09);}
+\foreach \i/\w in {0/0.5pt,1/1.2pt,2/2.2pt,3/3.2pt} {\draw[line width=\w,bkblue] (\i*2.6+0.15,0)--(\i*2.6+2.45,0);}
+\draw[-{Stealth},bkred,thick] (5.2,0.2) to[bend left=35] node[above] {$w_i$（大）} (7.7,0.2);
+\draw[-{Stealth},bkred,thick] (5.2,0.2) to[bend right=35] node[above] {$w_{i-1}$（小）} (2.7,0.2);
+\node at (5.2,-0.4) {点$i$};
+\end{tikzpicture}
+\caption{点を行き来する模型（状態の図）。線の太さが結び目の遷移率。どの結び目も往復の率は同じだが、1つの点から見ると、右と左の率が違う。}
+\label{fig:03-lattice}
+\end{figure}
+
+\noindent\textbf{読み取り。}\quad 点$i$の粒は、右へ移りやすい（$w_i>w_{i-1}$）ので、平均では右へ進む。しかし、一様分布では両端の確率が等しく、右の点から点$i$へ戻る率も同じ$w_i$なので、結び目を通る正味の数は$0$である。\emph{1つの場所から出た粒の平均}と、\emph{ある場所を横切る正味の数}は別の量である。
+
+\textbf{具体例。}\quad 4点の輪で$(w_1,\dots,w_4)=(1,2,3,4)\,\mathrm{s^{-1}}$、$\Delta=1\,\mathrm{\mu m}$なら、点$1,\dots,4$の平均の速さは$-3,1,1,1\,\mathrm{\mu m/s}$で、4つの平均は$0$、定常分布は各$1/4$である。
+
+\begin{hanrei}[(H2)を外す：遷移率を出発点で決める]\label{cex:03-depart}
+点$i$から右へも左へも率$q_i$で移るとする。各点の平均の変位は$0$になる。定常分布では流れ$\pi_iq_i-\pi_{i+1}q_{i+1}$がすべての結び目で同じ値$c$になり、輪を1周して足すと$Nc=0$である。流れが$0$なので$\pi_i\propto1/q_i$で、$q_i$が場所で違えば定常分布は一様でない。動きの遅い点に粒がたまる。出発点で決めるか、間の結び目で決めるかで、結果が違う。
+\end{hanrei}
+
+格子を細かくして$w_i=D\bigl((i+\tfrac12)\Delta\bigr)/\Delta^2$とすると、(b)の速さは$[D(x+\Delta/2)-D(x-\Delta/2)]/\Delta\to D'(x)$、変位の2乗の増える速さは$\Delta^2(w_i+w_{i-1})\to2D(x)$である。出発点で決める$q_i=D(i\Delta)/\Delta^2$では、平均の速さは$0$で、2乗は同じ$2D$になる。次の節の言い方では、結び目の中点で率を決める方式は、伊藤型に直したドリフトが$D'$なので$\alpha=1$（反伊藤型）に当たる。ストラトノビッチ型（$\alpha=\frac12$）ではない。$\alpha$は雑音の増分$\Delta W$に掛ける$\sigma$を測る位置の重みで、格子の率を測る位置とは別のものである（\cref{enshu:03-C2}）。連続な空間の方程式にも、同じ2通りがある。それを次の節で式にする。
+
+\section{解釈という選び方}\label{sec:03-interp}
+
+\subsection*{なぜ解釈が要るか}
+
+過減衰の式（\cref{eq:02-od}）で、摩擦が場所で変わるとすると、短い時間$h$の変位はおよそ「力による分$+\sigma(\cdot)\,\Delta W$」で、$\sigma=\sqrt{2D}$である。問題は$\sigma$を\emph{どの場所で測るか}である。出発点の$\sigma(X_t)$か、到着点の$\sigma(X_{t+h})$か、その間か。定数なら違いはない。場所で変わると、$\sigma(X_{t+h})-\sigma(X_t)\approx\sigma'(X_t)\sigma(X_t)\,\Delta W$なので、これに$\Delta W$を掛けた平均はおよそ$\sigma\sigma'h$（$=D'h$）で、$0$にならない。つまり差は$h$の程度で残る。揺れの強さが状態によるとき、\emphx{乗法的雑音}（multiplicative noise）という。一定のときは\emphx{加法的雑音}（additive noise）である。
+
+\begin{teigi}[$\alpha$解釈]\label{def:03-alpha}
+$0\le\alpha\le1$とし、$X$は連続なセミマルチンゲールで、下の共変分が定まるとする（$\sigma\in C^2$なら定まる）。$X$が\emph{$\alpha$解釈}の方程式$\dd X=\tilde b(X)\,\dd t+\sigma(X)\circ_\alpha\dd W$の解であるとは、
+\begin{equation}\label{eq:03-alpha}
+X_t=X_0+\int_0^t\tilde b(X_s)\,\dd s+\int_0^t\sigma(X_s)\,\dd W_s+\alpha\langle\sigma(X),W\rangle_t
+\end{equation}
+をみたすことである。$\langle\sigma(X),W\rangle$は共変分（増分の積の和の極限）で、和では$\sigma$を$(1-\alpha)\sigma(X_k)+\alpha\sigma(X_{k+1})$で測ることに当たる。$\alpha=0$を\emphx{伊藤型}、$\frac12$を\emphx{ストラトノビッチ型}、$1$を\emphx{反伊藤型}という。
+\end{teigi}
+
+\noindent 当てはまらない例は、雑音が有限の相関時間をもつ普通の常微分方程式で、そこには解釈の選択がない（\cref{sec:03-color}）。
+
+\begin{meidai}[伊藤型への直し方]\label{prop:03-conv}
+(H1) $\tilde b$はボレル可測で局所有界、(H2) $\sigma\in C^2(\R)$、(H3) $X$は連続なセミマルチンゲール。このとき、\cref{eq:03-alpha}は、伊藤型の方程式$\dd X=(\tilde b+\alpha\sigma\sigma')(X)\,\dd t+\sigma(X)\,\dd W$と同じことである。\ \Inyou\ （PR6の命題1.13。$\alpha=\frac12$はPR4の定理5.9）
+\end{meidai}
+
+\noindent 過減衰では$\sigma^2=2D$だから、$\sigma\sigma'=D'$で、余分な項は$\alpha D'$である。単位は$\mathrm{m^2/s\div m=m/s}$で、速度と合う。多次元では、ストラトノビッチ型の余分な項は$\frac12\sum_{j,k}\sigma_{jk}\partial_j\sigma_{ik}$で、$a=\sigma\sigma\transp$が同じでも$\sigma$の取り方で変わる（PR4の定理5.9）。この章は、断らない限り1次元である。
+
+\needroom{50mm}
+\begin{pointbox}[物理の式は「解釈」だけでは決まらない]
+決めるべきものは、\textbf{ドリフト$\tilde b$と解釈$\alpha$の組}である。$(\tilde b,\alpha)$と$(\tilde b+\alpha\sigma\sigma',\,0)$は同じ方程式を表す。伊藤型に直せば、どれも「ドリフト$A$と雑音$\sigma$」という同じ種類の式であり、違うのは$A$の中身だけである。「この系はストラトノビッチ型だ」という言い方は、どのドリフトと組にするのかを言わないと意味をもたない。以下では、ドリフトを$\tilde b=-U'/\gamma=-\beta DU'$（決定論的な過減衰の式のまま）に固定し、解釈だけを変えて比べる。
+\end{pointbox}
+
+\section{流れが$0$の定常分布}\label{sec:03-stat}
+
+伊藤型に直した式$\dd X=A\,\dd t+\sigma\,\dd W$、$A=-\beta DU'+\alpha D'$、$\sigma=\sqrt{2D}$では、密度$p$の時間変化は$\partial_tp=-\partial_xJ$、
+\begin{equation}\label{eq:03-J}
+J=Ap-\partial_x(Dp)
+\end{equation}
+である（PR6の定理1.6）。$D$が場所で変わるとき、これは
+\[
+J=-D\,(\beta U'p+\partial_xp)+(\alpha-1)D'p
+\]
+と書ける。$\alpha=1$のときは、第1章の形の「力による流れ$+$フィックの流れ$-D\,\partial_xp$」になる。伊藤型（$\alpha=0$）で力がないと$J=-\partial_x(Dp)$で、フィックの形と違う。$J(x)$は、単位時間に点$x$を右向きに横切る確率の正味の量である。定常なら$J$は場所によらない定数になる。壁のように粒が出入りできない端では$J=0$である。
+
+\begin{teiri}[流れが$0$の定常密度]\label{thm:03-zero}
+$I=(l,r)$を開区間（無限でもよい）とする。次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $D,U\in C^1(I)$、$D>0$。$\alpha$は実数、$\beta>0$は定数で、$A=-\beta DU'+\alpha D'$。
+\item $p\in C^1(I)$は確率密度で、すべての$f\in C_c^\infty(I)$に対し$\int_I(Af'+Df'')\,p\,\dd x=0$（定常の弱い形）。
+\item $J$が、$l$か$r$の少なくとも一方の端で$0$に近づく。
+\end{enumerate}
+このとき$J\equiv0$で、$Z_\alpha=\int_ID^{\alpha-1}e^{-\beta U}\,\dd x<\infty$、
+\begin{equation}\label{eq:03-pi}
+p=\pi_\alpha=\frac1{Z_\alpha}D^{\alpha-1}e^{-\beta U}.
+\end{equation}
+逆に$Z_\alpha<\infty$なら、$\pi_\alpha$は(H2)、(H3)をみたす。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$f$の台が有界なので、(H1)、(H2)より部分積分できて、$0=\int(Af'+Df'')p=\int(Ap-(Dp)')f'=\int Jf'$。$J$は連続である。$\int\rho=1$の$\rho\in C_c^\infty(I)$を固定し、任意の$\varphi\in C_c^\infty(I)$に対し、$\varphi-(\int\varphi)\rho$は積分が$0$なので、ある$f\in C_c^\infty(I)$の微分である。よって$\int(J-c)\varphi=0$（$c=\int J\rho$）で、$J\equiv c$。(H3)より$c=0$。すると$(Dp)'=Ap=(-\beta U'+\alpha D'/D)\,Dp$で、この1階線形の方程式の解は$Dp=Ce^{-\beta U}D^{\alpha}$に限る。$p$は確率密度だから$C>0$で、$Z_\alpha=1/C<\infty$。逆は$J=0$を同じ式から逆にたどればよい。
+\end{proof}
+
+\noindent 解釈を変えた3つの定常密度は
+\[
+\text{伊藤型}\ \frac{e^{-\beta U}}{D},\qquad\text{ストラトノビッチ型}\ \frac{e^{-\beta U}}{\sqrt D},\qquad\text{反伊藤型}\ e^{-\beta U}
+\]
+に比例する。熱平衡の粒の位置はカノニカル分布$e^{-\beta U}$に従う（PH5第3章）。だから、$\tilde b=-\beta DU'$と組にして熱平衡を表すのは反伊藤型だけである。伊藤型で書くなら、ドリフトに$D'$を足して$A=-\beta DU'+D'$とする。この追加分を\emphx{雑音が作るドリフト}（noise-induced drift）という。\cref{prop:03-lattice}の結び目の遷移率がこれに当たり、\cref{sec:03-wall}の平均の移動は$D'$である。$U=0$なら$\pi_1$は一様で、問いの答えは「両立する」になる。
+
+\textbf{読み取り。}\quad 伊藤型のまま$D'$を足さないと$p\propto1/D=\gamma(x)/(k_BT)$で、動きにくい場所（摩擦の大きい場所）に粒が集まる。熱平衡の系では起こらないことである。$D$が定数なら$\alpha$は消える。極限として、$\beta\to0$（力が揺れに比べて弱い）では、$U$が下に有界で$\int_ID^{\alpha-1}\,\dd x<\infty$のとき、$p\propto D^{\alpha-1}$が残る。$T\to0$（$U$固定、$\beta\to\infty$）では、次の条件をみたせば分布は1点に集中する。ある$\beta_0$で正規化でき、$U$の最小点$x_*\in I$がただ1つで、$x_*$のどの近傍の外でも$U\ge U(x_*)+\delta$となる$\delta>0$がある。このとき解釈の違いは指数の前の係数だけなので、集中する点は変わらない。最小点が1つでも、遠くで$U$が最小値に近づくと、確率が無限遠へ逃げることがある。
+
+\begin{reidai}[壁と重力]\label{reidai:03-wall}
+\cref{eq:03-model}のもとで、球に下向きの一定の力$F>0$（浮力を引いた重力）が働くとする（$x$を上向きに測る。$U=Fx$、$I=(0,\infty)$）。3つの解釈で定常密度が存在するかを調べよ。
+\end{reidai}
+\begin{kaitou}{reidai:03-wall}
+$\pi_\alpha\propto\bigl(\frac{x+r_0}{x}\bigr)^{1-\alpha}e^{-\beta Fx}$。遠くは指数で可積分。壁の近くは$x^{\alpha-1}$で、$\alpha>0$なら可積分、$\alpha=0$なら可積分でない。反伊藤型では$\pi_1\propto e^{-\beta Fx}$で、平均の高さは$k_BT/F$。ストラトノビッチ型も正規化できるが、壁の上で密度が無限に大きくなる。伊藤型で$D'$を落とすと、定常密度そのものがない（壁の近くの確率が正規化できないほど大きい候補しかない）。
+\end{kaitou}
+
+\needroom{45mm}
+\begin{hanrei}[(H3)を外す：流れのある定常状態]\label{cex:03-ring}
+長さ$L$の輪の上で、$D$が定数の粒を一定の力$F\ne0$で押す（$I=(0,L)$で両端をつなぐ。$U=-Fx$、$\alpha$は任意）。一様分布$p=1/L$は定常で(H2)をみたすが、$J=\beta DF/L\ne0$で、(H3)はみたさない。$p$は$e^{\beta Fx}$に比例しない。定常であることと、流れが$0$であることは別である。
+\end{hanrei}
+
+\noindent\textbf{解釈によって、定常分布があるかも変わる。}\quad $U=0$、$D=D_0(1+x^2/\ell^2)$（$\R$全体）では、$D^{\alpha-1}$の積分は$\alpha=0$で$\pi\ell/D_0$と有限だが、$\alpha=\frac12,1$では発散する（\cref{enshu:03-B1}）。また$D$が定数で$U=0$の$\R$上では、どの解釈でも正規化できない（\cref{cex:02-free}と同じ事情）。
+
+\subsection*{候補は本当に定常分布か}
+
+\cref{thm:03-zero}は「定常な密度があるならこの形」という主張で、この密度から始めた粒の分布が本当に変わらないことは、別に示す必要がある。係数が有界な場合に示す。
+
+\begin{teiri}[定常性と可逆性]\label{thm:03-inv}
+$0\le\alpha\le1$とし、次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $D\in C^2(\R)$、定数$0<D_-\le D\le D_+$、$D',D''$は有界。
+\item $U\in C^2(\R)$で、$U',U''$は有界。
+\item $Z_\alpha=\int_\R D^{\alpha-1}e^{-\beta U}\,\dd x<\infty$。
+\end{enumerate}
+このとき、$\dd X=(-\beta DU'+\alpha D')\,\dd t+\sqrt{2D}\,\dd W$の解は、$X_0\sim\pi_\alpha$（$W$と独立）から始めると、すべての$t\ge0$で$X_t\sim\pi_\alpha$である。さらに$f_1,f_2\ge0$に対し$\int\pi_\alpha f_1\,P_Tf_2=\int\pi_\alpha f_2\,P_Tf_1$（$P_Tf(x)=\E f(X_T^x)$、$X^x$は$x$から出る解）。\ \Shoumei
+\end{teiri}
+\begin{proof}
+\textbf{段階1：雑音を1にする。}(H1)、(H2)より係数は大域リプシッツで、(K3)より解がある。$\sigma=\sqrt{2D}$、$y=F_0(x)=\int_0^x\dd u/\sigma(u)$とする。(H1)より$\sigma$は正の有界な範囲にあるので、$F_0$は$\R$から$\R$への増加する全単射である。$F_0'=1/\sigma$、$F_0''=-\sigma'/\sigma^2$だから、(K2)より$Y=F_0(X)$は$\dd Y=g(Y)\,\dd t+\dd W$をみたす。ここで
+\[
+g=\frac{-\beta DU'+\alpha D'}{\sigma}-\frac{\sigma'}2=-\frac\beta2\sigma U'+\Bigl(\alpha-\frac12\Bigr)\sigma'
+\]
+（$x=F_0^{-1}(y)$での値。$D'=\sigma\sigma'$を使った）。$G=-\frac\beta2U+(\alpha-\frac12)\log\sigma$を$y$の関数とみると、$\dd x/\dd y=\sigma$より$G'=g$である。(H1)、(H2)より$g$と$g'$は有界で、$g$は大域リプシッツである。
+
+\textbf{段階2：重みをつけた道。}$y$を固定し、ブラウン運動$B$をとって$\theta_s=g(y+B_s)$、$Z_t$を(K4)の指数とする。$\abs g\le C$なら、$Z_t^2=\exp\bigl(2\int\theta\,\dd B-2\int\theta^2\bigr)\exp\int\theta^2$なので$\E Z_t^2\le e^{C^2t}$、(K1)より$Z$はマルチンゲールで$\E Z_T=1$。確率$\Q=Z_T\cdot\Prob$のもとで$\tilde B_t=B_t-\int_0^t\theta$を考える。$\tau_n$を$\abs{\tilde B}$が$n$に達する時刻、$M_t=\tilde B_{t\wedge\tau_n}$とする。(K2)の積の公式より$\dd(ZM)=Z(1_{\{t\le\tau_n\}}+\theta M)\,\dd B$で、$\abs M\le n$と$\E Z_t^2\le e^{C^2t}$から被積分関数の2乗は可積分なので、(K1)より$ZM$は$\Prob$のマルチンゲールである。$s<t\le T$と、時刻$s$までで決まる事象$E$に対し、$Z$と$ZM$のマルチンゲール性より$\E_\Q[1_EM_t]=\E[1_EZ_tM_t]=\E[1_EZ_sM_s]=\E_\Q[1_EM_s]$。よって$M$は$\Q$のマルチンゲールで、$\tau_n\to\infty$だから$\tilde B$は$\Q$の局所マルチンゲールである。2次変分は確率収束の極限なので$\Q$のもとでも$t$で、(K4)より$\tilde B$は$\Q$のブラウン運動である。$y+B$は$y+B_t=y+\int_0^tg(y+B)\,\dd s+\tilde B_t$をみたすので、(K3)より、$\Q$のもとの$y+B$の法則は、$y$から出る$Y$の法則と同じである。
+
+\textbf{段階3：指数を書き直す。}伊藤の公式より$G(y+B_T)-G(y)=\int_0^Tg\,\dd B+\frac12\int_0^Tg'\,\dd s$だから
+\[
+Z_T=\exp\Bigl[G(y+B_T)-G(y)-\tfrac12\int_0^TV(y+B_s)\,\dd s\Bigr],\qquad V=g^2+g' .
+\]
+
+\textbf{段階4：時間を逆にする。}$\pi_Y=e^{2G}$とおくと、$f_1,f_2\ge0$に対し
+\[
+\int e^{2G(y)}f_1(y)\,\E f_2(Y_T^y)\,\dd y=\int\E\Bigl[f_1(y)f_2(y+B_T)\,e^{G(y)+G(y+B_T)-\frac12\int_0^TV(y+B)}\Bigr]\dd y .
+\]
+$y$を一様な（ルベーグ測度の）初期位置とするブラウン運動は、有限個の時刻の密度が対称な正規の核の積なので、時間を逆向きにしても同じ測度である。右辺の道の関数は、時間を逆にすると$f_1$と$f_2$が入れ替わるだけである。したがって左辺は$f_1$と$f_2$について対称である。$x$に戻すと、$\dd y=\dd x/\sigma$より$e^{2G}\,\dd y=e^{-\beta U}\sigma^{2\alpha-2}\dd x\propto D^{\alpha-1}e^{-\beta U}\dd x$で、(H3)より正規化できる。これが可逆性の式である。$f_1=1$（(H3)より積分できる）とすれば$\int\pi_\alpha P_Tf_2=\int\pi_\alpha f_2$である。(K3)より解は初期値と雑音の道から作られ、$X_0\sim\pi_\alpha$は$W$と独立なので、$\E f_2(X_T)=\int\pi_\alpha P_Tf_2=\int\pi_\alpha f_2$となり、定常性が出る。
+\end{proof}
+
+\textbf{具体例。}\quad $D=D_0\{1+c\tanh(x/\ell)\}$（$\abs c<1$）、$U=F\sqrt{x^2+\ell^2}$（$F>0$）は(H1)〜(H3)をみたす。可逆性$\int\pi f_1P_Tf_2=\int\pi f_2P_Tf_1$は、定常状態で道を逆向きに見ても区別がつかないことで、流れ$0$の内容である。
+
+(H1)、(H2)の有界性は証明の道具として置いた十分条件で、必要かどうかは確かめていない。たとえば$D$が定数の放物線の谷（$U=\frac12\kappa x^2$）は(H2)をみたさないが、この解（オルンシュタイン・ウーレンベック過程）の$\pi_\alpha$は定常である（\cref{thm:02-em}の$h\to0$の値$D/\theta$と合う）。壁の模型\cref{eq:03-model}は(H1)をみたさないので、この定理では扱えない。
+
+\section{どの解釈になるか：3つの極限}\label{sec:03-limits}
+
+白い雑音$\dd W$は現実には存在せず、何かの極限である。どの極限かによって、伊藤型に直したドリフト$A$が決まる。3つの例で、余分な項が現れる段階を追う。
+
+\subsection{揺れる外力の白色極限}\label{sec:03-color}
+
+光ピンセットの光の強さが揺れると、ばねの硬さが揺れる（\cref{fig:03-jitter}）。焦点の近くで球を戻す力は$-\kappa x$で、$\kappa$は光の強さに比例する（ここでは事実として使う）。だから強さが平均の$(1+s\,\eta_t)$倍に揺れると、$\kappa$も同じ倍になる。慣性を無視すると$\dot x=-\theta\{1+s\,\eta_t\}x$である（$\theta=\kappa/\gamma$。$s\,\eta_t$は硬さの相対的な揺れで無次元）。$\eta$は相関時間$\tau_c>0$をもつ\emphx{有色雑音}（\cref{cex:02-nomemory}）で、その積分$\int_0^t\eta$が$\tau_c\to0$でブラウン運動$W_t$に近づくように大きさを決める（$\eta$の単位は$\mathrm s^{-1/2}$、$s$は$\mathrm s^{1/2}$）。熱の揺れとは違い、これは外から加えた雑音で、揺動散逸関係はない。
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small}]
+\fill[bkred!12] (-1.3,1.6)--(-0.15,0)--(-1.3,-1.6)--(1.3,-1.6)--(0.15,0)--(1.3,1.6)--cycle;
+\node at (0,1.85) {レーザー光（強さが揺れる）};
+\fill[bkorange!50] (0.5,0) circle (0.3); \draw[bkorange!90!black,thick] (0.5,0) circle (0.3);
+\draw[-{Stealth},very thick,bkred] (0.2,0)--(-0.7,0);
+\draw[<->] (0,-0.55)--(0.5,-0.55) node[right] {$x$};
+\draw (0,-0.65)--(0,-0.45);
+\begin{scope}[shift={(5.4,0)}]
+\draw[-{Stealth}] (0,0)--(4.6,0) node[right] {$t$};
+\draw[-{Stealth}] (0,-1.2)--(0,1.3) node[above] {$\eta_t$};
+\draw[bkblue,thick] plot[smooth] coordinates {(0,0.2)(0.4,0.8)(0.9,0.5)(1.3,-0.6)(1.8,-0.9)(2.3,0.1)(2.8,0.9)(3.3,0.3)(3.8,-0.5)(4.3,0.2)};
+\draw[<->] (1.8,1.05)--(2.8,1.05) node[midway,above] {$\sim\tau_c$};
+\end{scope}
+\end{tikzpicture}
+\caption{左：強さが揺れる光で粒を中心へ戻す装置（状況の図）。右：相関時間$\tau_c$をもつ雑音の道。}
+\label{fig:03-jitter}
+\end{figure}
+
+この場合は式が解けて、$x(t)=x_0\exp\bigl(-\theta t-\theta s\int_0^t\eta\bigr)$である。$\int_0^t\eta\to W_t$（道ごとに一様）なら、$x(t)\to X_t=x_0e^{-\theta t-\theta sW_t}$で、伊藤の公式（(K2)）より
+\begin{equation}\label{eq:03-jit}
+\dd X=\Bigl(-\theta+\tfrac12\theta^2s^2\Bigr)X\,\dd t-\theta sX\,\dd W .
+\end{equation}
+これは$\dd X=-\theta X\,\dd t-\theta sX\circ\dd W$（ストラトノビッチ型）である。$\frac12\theta^2s^2$の項は、近似の段階で普通の微積分の連鎖律が成り立ち、極限でも保たれるために現れる。
+
+一般の$\dot x=b(x)+\sigma(x)\eta_t$でも、次の形式的な計算で同じ項が出る。短い幅$\delta\gg\tau_c$を取ると$\sigma(x_t)\approx\sigma(x_{t-\delta})+\sigma'\sigma\int_{t-\delta}^t\eta_s\,\dd s$である。掛けて平均すると、$x_{t-\delta}$と$\eta_t$はほぼ独立なので第1項は消え、第2項は
+\[
+\E[\sigma(x_t)\eta_t]\approx\sigma\sigma'\int_0^\delta\E[\eta_t\eta_{t-u}]\,\dd u\approx\tfrac12\sigma\sigma' .
+\]
+ここでは$\E\eta_t=0$とし、$b$による分は小さいので省いた。積分の値は次のように決まる。$t\gg\tau_c$では$\Var\int_0^t\eta\approx t\int_{-\infty}^{\infty}\E[\eta_r\eta_{r+u}]\,\dd u$で、これが$\Var W_t=t$に一致するので、両側の積分は$1$である。相関は$u$の偶関数なので、片側は$\frac12$になる。余分な項は\emph{「雑音の強さ」と「いまの雑音」の相関}から出る。到着点や出発点の約束から来るのではない。慣性を無視した1階の式では、$\sigma\sigma'\ne0$である限り、相関時間が有限なら必ずこの向きに現れる（慣性がある場合は\cref{sec:03-order}）。\ \Keishiki
+
+厳密な定理は1次元で成り立つ（PR4の定理5.12、系5.13）。$0<\sigma_-\le\sigma\le\sigma_+$、$\sigma\in C^2$、$\sigma'$有界、$b$が有界でリプシッツなら、$w^n=\int\eta$が$W$に道ごとに一様収束するとき、解はストラトノビッチ型の解に一様収束する。指数型の相関をもつ雑音（PR4の系5.13）はこの場合である。ウォン・ザカイの定理（PR4の定理5.14）は多次元の折れ線近似の形を与える。\textbf{多次元では追加の項が出うる。}雑音の道が一様に近づいていても、小さな回転が積もると、解の極限にはストラトノビッチ型にない項が残ることがある（小さな円運動を重ねた道の例。PR4の演習5.8）。「滑らかな雑音の極限はいつもストラトノビッチ型」とは言えない。
+
+\subsection{出来事の回数の拡散近似}\label{sec:03-jump}
+
+容器の中の分子の数$n$が、反応で$1$個ずつ増減する（\cref{fig:03-vessel}）。容器の大きさを$\Omega$とし、濃さ$x=n/\Omega$を使う。短い時間$\dd t$に、増える出来事は確率$\Omega a_+(x)\,\dd t$、減る出来事は確率$\Omega a_-(x)\,\dd t$で起こる。確率は\emph{直前の}状態で決まる。
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small}]
+\draw[thick] (-4.6,-1.1) rectangle (-0.6,1.3);
+\foreach \x/\y in {-4.0/0.6,-3.2/-0.5,-2.6/0.9,-1.9/0.1,-1.2/-0.7,-1.4/0.8,-3.8/-0.8} {\fill[bkblue] (\x,\y) circle (0.12);}
+\node at (-2.6,1.55) {容器（大きさ$\Omega$）};
+\draw[-{Stealth},thick,bkgreen] (0.2,0.4)--(-0.9,0.4) node[right=12mm] {合成：$n\to n+1$};
+\draw[-{Stealth},thick,bkred] (-0.9,-0.4)--(0.2,-0.4) node[right] {分解：$n\to n-1$};
+\end{tikzpicture}
+\caption{分子が1個ずつ現れ、消える容器（状況の図）。}
+\label{fig:03-vessel}
+\end{figure}
+
+\needroom{40mm}
+\begin{meidai}[拡散近似は伊藤型]\label{prop:03-jump}
+(H1) $a_+,a_-$は有界、連続で、$0$以上。(H2) $g=a_++a_-$は$C^1$。このとき、(a) 濃さ$x$の状態から出発した分子数の過程では、$\frac{\dd}{\dd t}\E[\Delta x]=a_+-a_-$、$\frac{\dd}{\dd t}\E[(\Delta x)^2]=g/\Omega$（$t=0$で、厳密）。(b) $g>0$、$\sqrt g\in C^2$で$(\sqrt g)'$が有界とし、$X$を拡散$\dd X=(a_+-a_-)\,\dd t+\sqrt{g/\Omega}\circ_\alpha\dd W$の$X_0=x$から出る解とする。$t=0$での$\frac{\dd}{\dd t}\E[X_t-x]$と$\frac{\dd}{\dd t}\E[(X_t-x)^2]$が(a)の値と一致するのは、$\alpha g'(x)=0$のときに限る。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(a) 1個の変化は$\pm1/\Omega$なので、生成作用素は$Lf(x)=\Omega a_+\{f(x+\frac1\Omega)-f(x)\}+\Omega a_-\{f(x-\frac1\Omega)-f(x)\}$で、(H1)より遷移率が有界なので$t=0$で$\frac{\dd}{\dd t}\E f=Lf(x)$が使える。$f(y)=y-x$、$(y-x)^2$を代入する。(b) \cref{prop:03-conv}より伊藤型のドリフトは$b=a_+-a_-+\alpha g'/(2\Omega)$である。(H1)、(H2)と$g'=2\sqrt g\,(\sqrt g)'$より、$b$と$g$は有界で連続である。(K1)、(K2)より$\E[X_h-x]=\int_0^h\E\,b(X_s)\,\dd s$、$\E[(X_h-x)^2]=\int_0^h\E[2(X_s-x)b(X_s)+g(X_s)/\Omega]\,\dd s$。$h$で割って$h\to0$とすると、$X$の連続性、$b$と$g$の有界性と連続性（ここで$a_\pm$の連続性を使う）から、$b(x)$と$g(x)/\Omega$になる。後者は(a)と同じで、前者が(a)と一致する条件が$\alpha g'(x)=0$である。
+\end{proof}
+
+\noindent $a_-=kx$や$a_-=\delta x$のような有界でない率には、この命題はそのままでは当てはまらない。分解だけなら分子数は初めの値を超えないので、現れる状態の上では率が有界で、(a)の計算が使える。合成もある場合（\cref{enshu:03-B5}）は、拡散近似の式の形を(b)にならって使うだけで、短い時間の平均と2乗の一致はここでは確かめていない。
+
+\noindent 余分な項が\emph{出ない}理由は、遷移率が出来事の前の状態で決まり、出来事の数がその後の揺れと相関しないことにある。化学反応の場合のこの式を\emphx{化学ランジュバン方程式}といい、伊藤型である\cite{gillespie2000}。導出（形式的）と定義はMB2の8.5節（定義8.20）に、近似のずれ方は8.6節「近似が破れる場面」にある。
+
+\begin{hanrei}[ストラトノビッチ型と読むと分子が湧く]\label{cex:03-decay}
+分解だけ（$a_+=0$、$a_-=kx$、$g=kx$）で、ストラトノビッチ型と読むと、$x>0$で伊藤型に直したドリフトは$-kx+k/(4\Omega)$になる。この伊藤型の式の平均$m(t)$は$m'=-km+k/(4\Omega)$をみたし、$m\to1/(4\Omega)$で、分子が$1/4$個分残る。分解しかないのに$n$の平均が$0$へ行かない。伊藤型なら$m=m_0e^{-kt}$で、飛び移りの過程の平均と一致する。
+\end{hanrei}
+
+拡散近似は、典型的な大きさの揺れを正しく与えるが、まれに大きくずれる事象（絶滅、状態の切り替わり）の頻度は一般に正しく与えない（MB2の8.6節と命題10.21）。1次元でも、拡散近似で同じ指数の計算（滞在時間の対数の傾きにあたる量）をすると、飛び移りの過程の指数とは一般に一致せず、平衡点から峠へ登る向きでは小さく出る（命題10.21の不等式$|\log(a_-/a_+)|\ge2|u|$、$u=(a_--a_+)/(a_-+a_+)$が、2つの指数の被積分関数の大きさを比べている）。分子数が小さい所や$n=0$の近くでも使えない。
+
+\subsection{位置で変わる摩擦の過減衰極限}\label{sec:03-od}
+
+温度$T$は\emph{一様}とし、摩擦と揺れは各点で\cref{thm:02-noise}の関係をみたすとする。
+\begin{equation}\label{eq:03-under}
+\dd X=V\,\dd t,\qquad m\,\dd V=-\gamma(X)V\,\dd t-U'(X)\,\dd t+\sqrt{2\gamma(X)k_BT}\,\dd W .
+\end{equation}
+\noindent\textbf{慣性がある間は、解釈の問題はない。}\quad $X$の道は微分できるので、$\sigma(X_t)$はなめらかに変わり、$\langle\sigma(X),W\rangle=0$で、$\alpha$がどれでも同じ式である。また、$\pi\propto e^{-\beta(mv^2/2+U)}$は、この場合も$L^*\pi=0$をみたす（\cref{eq:02-Lstar}の計算は、$\gamma$と$\sigma$が$x$の関数でも$\beta\sigma(x)^2=2\gamma(x)$なら同じく$0$になる）。これが定常分布なら（定常性の証明はここではしない）、位置の周辺分布は$m$によらず$e^{-\beta U}$に比例するので、極限の方程式の定常分布もそうなるはずである。
+
+\noindent\textbf{形式的な導出。}\ \Keishiki\quad $\gamma\in C^2$、$U\in C^1$、$\gamma\ge\gamma_->0$で、各関数は有界とする。
+
+\emph{段階1}：\cref{eq:03-under}を$\gamma(X)$で割り、$V\,\dd t=\dd X$を使う。
+\[
+\dd X=-\frac{U'}\gamma\,\dd t+\sqrt{\frac{2k_BT}{\gamma}}\,\dd W-\frac{m}{\gamma(X)}\,\dd V .
+\]
+\emph{段階2}：$1/\gamma(X)$はなめらかに変わるので、普通の積の微分で$\dd(1/\gamma)=-\gamma'\gamma^{-2}V\,\dd t$。したがって
+\[
+\frac{m}{\gamma(X)}\,\dd V=\dd\Bigl(\frac{mV}{\gamma(X)}\Bigr)+\frac{\gamma'(X)}{\gamma(X)^2}\,mV^2\,\dd t .
+\]
+\emph{段階3}：熱の速さは$\sqrt{k_BT/m}$の程度だから、$mV/\gamma$は$\sqrt m$の程度で$0$に近づく。しかし$mV^2$は$m\to0$でも$k_BT$の程度で残る。ここで\textbf{余分な項が現れる}。
+
+\emph{段階4}：$mV^2$を平均$k_BT$（等分配則、PH5の定理3.12）で置き換えてよい理由を次数で見る。示したいのは、段階2の項の係数$\varphi=\gamma'/\gamma^2$を重みにして$\int_0^t\varphi(X)(mV^2-k_BT)\,\dd s\to0$となることである。運動エネルギー$\mathcal K=\frac12mV^2$の式（(K2)）を書くと
+\[
+(mV^2-k_BT)\,\dd t=\frac m{\gamma(X)}\Bigl[-\dd\mathcal K-U'(X)V\,\dd t+\sqrt{2\gamma(X)k_BT}\,V\,\dd W\Bigr].
+\]
+これに$\varphi(X)$を掛けて$0$から$t$まで積分する。右辺の3つの項は、$\mathcal K$が$k_BT$の程度、$\abs V$が$m^{-1/2}$の程度とすると、どれも（第1の項は部分積分の後）$\sqrt m$以下の程度で、$0$に近づく。$V$が$m$によらずこの程度に収まることと、位置の道の収束は、ここでは確かめていない。
+
+\emph{段階5}：$-\gamma'\gamma^{-2}k_BT=D'$なので、極限は
+\begin{equation}\label{eq:03-limit}
+\dd X=\Bigl[-\frac{U'(X)}{\gamma(X)}+D'(X)\Bigr]\dd t+\sqrt{2D(X)}\,\dd W,\qquad D=\frac{k_BT}{\gamma}.
+\end{equation}
+定常密度は\cref{thm:03-zero}の$\alpha=1$で$e^{-\beta U}$となり、上の条件と合う。反伊藤型で$\tilde b=-U'/\gamma$と書くのと同じ式である。
+
+\textbf{別の見方：時間の尺度を分ける。}\quad $w=\sqrt m\,v$とし、$\mu_m=\sqrt m$とおくと、\cref{eq:02-L}は$\mu_m^{-2}L_0+\mu_m^{-1}L_1$で、
+\[
+L_0=\gamma(x)(-w\,\partial_w+k_BT\,\partial_w^2),\qquad L_1=w\,\partial_x-U'(x)\,\partial_w .
+\]
+$u=u_0+\mu_mu_1+\mu_m^2u_2+\cdots$と展開して順に比べる（\cref{sec:02-od}と同じ手順）。$u_0$は$w$によらず、$L_0u_1=-w\,\partial_xu_0$は$u_1=(w/\gamma(x))\,\partial_xu_0$で解け、$\mu_m^0$の式は$L_0u_2=\partial_tu_0-L_1u_1$である。これが解ける条件は右辺の$w$についての平均（分布$\Normal(0,k_BT)$）が$0$であること、すなわち
+\[
+\partial_tu_0=k_BT\,\partial_x\Bigl(\frac1\gamma\,\partial_xu_0\Bigr)-\frac{U'}\gamma\,\partial_xu_0=\Bigl(-\frac{U'}\gamma+D'\Bigr)\partial_xu_0+D\,\partial_x^2u_0 .
+\]
+$\gamma^{-1}$が2つの微分の間に入ることが、余分な$D'$の現れ方である。\ \Keishiki
+
+収束の定理は、摩擦が状態によるもっと一般の場合も含めてホットビーらが証明した\cite{hottovy2015}（PR6第12章で扱う予定）。熱浴の一般の扱いからこの形が要ることは\cite{lau2007}でも論じられている。多次元で摩擦が対称正定値の行列$\Gamma_f$なら、$D=k_BT\,\Gamma_f^{-1}$として伊藤型のドリフトは$-\beta D\nabla U+\nabla\cdot D$になる\cite{hottovy2015}（ここでは証明しない。この形で流れが$0$になることは\cref{enshu:03-C1}で確かめる）。この$\nabla\cdot D$は、ストラトノビッチ型の余分な項とは一般に違う（\cref{enshu:03-C1}）。\textbf{温度が場所で変わる場合は、ここまでの結果を使えない}（定常状態は熱が流れ続ける非平衡で、$e^{-\beta U}$の形にならない）。$\gamma$が一定で温度だけが変わる熱雑音は、\cref{sec:03-order}の「先に$\tau_c\to0$」の計算で$f(x)^2=2\gamma k_BT(x)$と置いた形（伊藤型）になる（力があればドリフト$-U'/\gamma$が加わる。形式的な計算）。$\gamma$も同時に変わる場合はここでは扱わない。
+
+\textbf{適用限界。}\quad $\tau_p(x)=m/\gamma(x)$の間に粒の位置がほとんど動かず、$\gamma$と力が変わらないこと。初速が熱の速さの程度であること（\cref{cex:02-kick}）。液体の中では、短い時間で水も一緒に動くので、\cref{eq:03-under}そのものが定量的に正しくない（\cref{sec:01-scales}）。
+
+\begin{reidai}[壁の近くの数値]\label{reidai:03-num}
+\cref{eq:03-model}で、ランソンらが挙げる値$D_0=1.92\times10^{-13}\,\mathrm{m^2/s}$と、球の半径$r_0=1\,\mathrm{\mu m}$をとる。すきま$x=r_0$から出た粒の、$t=1\,\mathrm s$の変位の平均と標準偏差を見積もれ。平均を標準誤差の3倍で検出するには何本の道が要るか。（\cref{eq:03-limit}、$U=0$）
+\end{reidai}
+\begin{kaitou}{reidai:03-num}
+$D=D_0/2=9.6\times10^{-14}$、$D'=D_0r_0/(x+r_0)^2=D_0/(4r_0)=4.8\times10^{-8}\,\mathrm{m/s}$。平均$48\,\mathrm{nm}$、標準偏差$\sqrt{2D t}=\sqrt{1.92\times10^{-13}}\approx4.38\times10^{-7}\,\mathrm m=438\,\mathrm{nm}$（1秒間の$D$の変化は無視した）。平均は標準偏差の約$0.11$倍。$3\cdot438/\sqrt n\le48$より$n\ge(3\cdot438/48)^2\approx750$本。小さな移動だが、道を数百本集めれば見える。
+
+なお、論文が挙げる粘性率$0.99\times10^{-3}\,\mathrm{Pa\,s}$と本章の$T=300\,\mathrm K$を式に入れると$D_0\approx2.2\times10^{-13}\,\mathrm{m^2/s}$で、上の値より1割以上大きい（論文に温度の記載は見当たらない）。また、この模型は実験（2枚の壁の間の水平方向の動き）と形も向きも違うので、ここで出た$D'$は\cref{sec:03-wall}の実験の勾配と比べられない。
+\end{kaitou}
+
+\noindent\textbf{力の測定に効く。}\quad 壁の近くで重力などの力を「平均の速度$\times\gamma$」で測ると、$\gamma\,\E[\Delta x]/\Delta t=F_{\text{真}}+\gamma D'$で、$\gamma D'=k_BT\,D'/D$だけずれる。\cref{eq:03-model}では$x=r_0$で$k_BT/(2r_0)=2.07\,\mathrm{fN}$（$T=300\,\mathrm K$）で、同じ球の浮力を引いた重力（球の密度$1050$、水$1000\,\mathrm{kg/m^3}$の説明用の値で約$2.1\,\mathrm{fN}$）と同じ大きさである。ヴォルペらは、壁の近くで水に浮かぶ小さな粒（コロイド粒子）について、雑音を考えないと力の測定に偽りの値が出ることを報告した\cite{volpe2010}。結果の解釈（どの量を「力」と呼ぶか）には異論も出ている\cite{mannella2011}。平行な壁の間では拡散係数がストークス・アインシュタインの値（$D_0$）より小さくなることも測られている\cite{faucheux1994}。
+
+\section{慣性と記憶の順序}\label{sec:03-order}
+
+雑音の相関時間$\tau_c$と、慣性の時間$\tau_p=m/\gamma$の\emph{両方}が小さいときはどうなるか。熱でない外からの雑音$f(x)\,\eta_t$を受ける粒$m\dot v=-\gamma v+f(x)\,\eta_t$（$\gamma$は定数）で、順序を変えて比べる。
+\begin{itemize}
+\item \textbf{先に$\tau_c\to0$}（$m$固定）：$X$はなめらかなので、$f(X)\,\dd W$は解釈によらない。次に$m\to0$とする。これは温度が場所で変わる場合と同じ形で、時間の尺度を分ける計算は、$L_0=-\gamma w\,\partial_w+\frac12f(x)^2\partial_w^2$で$w$の定常分布の分散が$f^2/(2\gamma)$となり、$\partial_tu_0=\frac{f^2}{2\gamma^2}\partial_x^2u_0$。\textbf{伊藤型}$\dd X=(f/\gamma)\,\dd W$である。
+\item \textbf{先に$m\to0$}（$\tau_c$固定）：$\dot x=(f/\gamma)\,\eta_t$。次に$\tau_c\to0$とすると、\cref{sec:03-color}より\textbf{ストラトノビッチ型}$\dd X=(f/\gamma)\circ\dd W$である。
+\end{itemize}
+極限の順序で答えが違う。$\tau_c/\tau_p$を固定して同時に小さくすると、伊藤型でもストラトノビッチ型でもない中間の式になりうることが、クーパーマンらによって調べられた\cite{kps2004}。上の2つは形式的な計算で、ここでは証明していない。遅れのある帰還（出力を入力に戻す回路）をもつ電子回路でも、雑音の相関時間と帰還の遅れの時間の比によって解釈が移る実験が報告されている\cite{pesce2013}。\ \Keishiki
+
+\begin{warnbox}[解釈を決めるのは数学ではない]
+数学は、$(\tilde b,\alpha)$の組を与えればその過程を扱える。どの組が正しいかは、白い雑音がどんな現実の揺れの極限かで決まる。過去の研究の式を使うときは、ドリフトだけでなく積分の意味を確かめる。
+\end{warnbox}
+
+\section{数値実験：3つの解釈と、忘れた項}\label{sec:03-num}
+
+無次元の単位で、輪（周期$2\pi$）の上の$D(x)=1+0.8\sin x$、$U=0$をとる。流れが$0$の定常密度は$D^{\alpha-1}$に比例し、観測量$\E\sin X$の理論値は、反伊藤型で$0$、伊藤型で$-0.5$、ストラトノビッチ型で$-0.2590$である。伊藤型の値は、$c=0.8$として$\int\sin x/(1+c\sin x)\,\dd x\big/\int\dd x/(1+c\sin x)=(\sqrt{1-c^2}-1)/c=-0.5$と計算できる（積分は0から$2\pi$）。ストラトノビッチ型の値は、重み$(1+c\sin x)^{-1/2}$の積分を数値で計算した。3つの方法を比べる。(A) オイラー・丸山法に$D'$を入れる：$X_{n+1}=X_n+D'(X_n)h+\sqrt{2D(X_n)h}\,\xi_n$（反伊藤型）。(B) $D'$を忘れる（伊藤型）。(C) ホイン法（予測値との平均で雑音の係数を取る。ストラトノビッチ型。PR4第5章）。
+
+基準は実行の前に決めた。粒は全部$x=\pi/2$から出発し、$t=20$まで、$h=0.002$、道は$20000$本、シードは$20261301$、$20261302$、$20261303$。9個の比較の各々で、ずれが$3.5\,\mathrm{SE}+0.005$（後の項は時間刻みの偏りの許容）以内なら合格。さらに(B)は$\E\sin X=0$（$D'$を入れた場合の値）から$10\,\mathrm{SE}$以上離れることを条件にした。9個すべて合格した\ \Suuchi。
+\begin{table}[!ht]
+\centering\small
+\caption{$\E\sin X$の理論値と推定値（時刻$t=20$。括弧内は標準誤差）}\label{tab:03-num}
+\begin{tabular}{lcccc}
+\toprule
+方法 & 理論値 & シード1 & シード2 & シード3 \\
+\midrule
+(A) $D'$を入れる & $0$ & $-0.0017\,(0.0050)$ & $0.0052\,(0.0050)$ & $-0.0013\,(0.0050)$ \\
+(B) $D'$を忘れる & $-0.5000$ & $-0.4977\,(0.0043)$ & $-0.4997\,(0.0043)$ & $-0.5004\,(0.0043)$ \\
+(C) ホイン法 & $-0.2590$ & $-0.2715\,(0.0049)$ & $-0.2651\,(0.0049)$ & $-0.2601\,(0.0049)$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=0.78\linewidth]{第1版/figs/fig03_hist.pdf}
+\caption{位置の分布（分布の図。シード1の最終時刻の度数と、理論の密度の曲線）。同じ$D(x)$でも、数値解法の違いで、定常分布は一様になったり、拡散の遅い所に偏ったりする。}
+\label{fig:03-hist}
+\end{figure}
+
+\noindent 失敗条件は、時間が緩和の時間より短い（出発点の影響が残る）、刻みが大きい（偏りが許容を超える）、道の本数が少なく標準誤差が大きいことである。刻みを$h=0.5$に粗くして同じ条件（シード$20261301$）で実行すると、(B)は$-0.406$（標準誤差$0.0046$）、(C)は$-0.202$（同$0.0049$）となり、理論値から大きく外れた。(A)は$-0.009$（同$0.0051$）で、この観測量ではずれが見えなかった。定常分布が合うことは、解法の一つの必要な確認で、道そのものの正しさの証明ではない。
+
+\needroom{100mm}
+\section{章のまとめ}\label{sec:03-summary}
+
+\begin{pointbox}[この章の要点]
+\textbf{数学で短く済むところ}\quad 解釈の変換は1行の公式（$A=\tilde b+\alpha\sigma\sigma'$、PR4）で、定常分布は1階の常微分方程式を解くだけである。
+
+\textbf{物理として新しいところ}\quad どの組$(\tilde b,\alpha)$が正しいかは、白い雑音がどの現実の揺れの極限かで決まる。外からの有色雑音の極限はストラトノビッチ型（1次元、慣性を無視した式から）、出来事の回数の拡散近似は伊藤型、温度が一様で摩擦が位置で変わる系の過減衰は反伊藤型（伊藤型では$+D'$）。
+
+\textbf{次元・単位の確認}\quad $D$は$\mathrm{m^2/s}$、$D'$と$-U'/\gamma$は$\mathrm{m/s}$、$\sqrt{2D}\,\dd W$は$\mathrm m$。$J$は$\mathrm s^{-1}$。有色雑音の$\eta$は$\mathrm s^{-1/2}$、相対揺れの強さ$s$は$\mathrm s^{1/2}$。$\gamma D'=k_BT\,D'/D$は力の単位。
+
+\textbf{実験的背景}\quad 壁にはさまれた粒の、流れのない平均の移動\cite{lancon2001}。壁の近くの拡散の低下\cite{faucheux1994}と力の測定への影響\cite{volpe2010}。
+
+\textbf{極限・近似}\quad $D$が定数なら解釈の違いは消える。$m\to0$の極限と$\tau_c\to0$の極限は、順序で答えが変わる。拡散近似は、まれな事象の頻度には使えない。
+\end{pointbox}
+
+\begin{warnbox}[誤りやすい点]
+\begin{itemize}
+\item 「乗法的雑音は物理ではストラトノビッチ型」は誤りである。どの極限から来たかで決まる。
+\item 伊藤型で$D(x)$を使って$\dd X=-(U'/\gamma)\,\dd t+\sqrt{2D}\,\dd W$と書くと、平衡の分布にならない。
+\item $\E\Delta X\ne0$でも、流れや濃度の偏りがあるとは限らない。
+\item $\frac12\nabla\cdot D$や$\nabla\cdot D$は、ストラトノビッチ型の余分な項と一般には違う。
+\item 定常密度の候補は、正規化できるか、端で流れが$0$かを確かめてから使う。
+\end{itemize}
+\end{warnbox}
+
+\begin{summarybox}
+摩擦が場所で変わると、粒の平均は拡散係数の大きい側へ動くが、流れはなく、分布は一様のままでいられる。格子では、往復の率が同じなのに、1つの点から見た右と左の率が違うことが理由である。揺れの強さが状態によるときは、ドリフトと解釈の組を決める。流れが$0$の定常密度は$D^{\alpha-1}e^{-\beta U}$で、正規化できることが条件になる。有色雑音の極限はストラトノビッチ型、反応の拡散近似は伊藤型、温度一様の位置依存摩擦は反伊藤型で、余分な項はそれぞれ、雑音との相関、なし、$mV^2$が消えないことから来る。
+\end{summarybox}
+
+\noindent\textbf{この章の外}\quad 分布の時間発展の方程式の物理的な意味と境界条件は\cref{ch:04}、山を越える速さは\cref{ch:06}で扱う。揺動散逸関係と線形応答は第5章、仕事と熱（$\partial_xU\circ\dd X$で定義する）は第9章で扱う（どちらも予定）。PR4の第5章が「PH7で扱う予定」とした熱平衡のドリフト$DF/(k_BT)+D'$（反伊藤型）は、この章の\cref{thm:03-zero,sec:03-od}である。
+
+\noindent\textbf{訳語}：乗法的雑音（multiplicative noise）、加法的雑音（additive noise）、伊藤型（Itô）、ストラトノビッチ型（Stratonovich）、反伊藤型（anti-Itô）、雑音が作るドリフト（noise-induced drift）、化学ランジュバン方程式（chemical Langevin equation）、遷移率（transition rate）。
+
+\section*{演習}
+難易度は、A（確認、5〜10分）、B（標準、15〜30分）、C（発展、40〜90分）、D（研究への入口）。数値は、四則演算・平方根と付表で計算できる。
+
+\begin{enshu}[\Nan{A}]\label{enshu:03-A1}
+（使う道具：\cref{prop:03-conv}。目安$5$分）$D(x)=D_0(1+x^2/\ell^2)$とし、ストラトノビッチ型の$\dd X=-\kappa X/\gamma\,\dd t+\sqrt{2D(X)}\circ\dd W$を伊藤型に直せ。
+\end{enshu}
+\begin{enshu}[\Nan{A}]\label{enshu:03-A2}
+（使う道具：\cref{eq:03-model,eq:03-limit}。目安$10$分）$D_0=1.92\times10^{-13}\,\mathrm{m^2/s}$、$r_0=1\,\mathrm{\mu m}$、すきま$x=3r_0$で、$D$、$D'$、$10\,\mathrm s$の変位の平均と標準偏差を求めよ（\cref{eq:03-limit}、$U=0$。$D$の変化は無視する）。
+\end{enshu}
+\begin{enshu}[\Nan{A}]\label{enshu:03-A3}
+（使う道具：\cref{prop:03-lattice}。目安$10$分）4点の輪で、結び目の率が$(w_1,w_2,w_3,w_4)=(2,6,2,6)\,\mathrm{s^{-1}}$、間隔$1\,\mathrm{\mu m}$とする。各点の平均の速さと定常分布を求めよ。同じ数値を、点$i$から左右に出る率$q_i=w_i$（出発点で決める）にしたら定常分布はどうなるか。
+\end{enshu}
+\begin{enshu}[\Nan{A}]\label{enshu:03-A4}
+（使う道具：\cref{prop:03-jump}の式の形。目安$10$分）分解だけの反応$a_-=kx$を伊藤型の拡散$\dd X=-kX\,\dd t+\sqrt{kX/\Omega}\,\dd W$で近似し、$X_0=x_0$とする。解は$X\ge0$にとどまるとしてよい。平均と分散を求め、分子ごとに独立に分解する場合の二項分布の値と比べよ（時刻$t=\log2/k$で値を書け）。
+\end{enshu}
+\begin{enshu}[\Nan{B}]\label{enshu:03-B1}
+（使う道具：\cref{thm:03-zero}。目安$20$分）$U=0$、$D=D_0(1+x^2/\ell^2)$で、解釈の重み$\alpha$（実数）に対して流れ$0$の定常密度が正規化できる$\alpha$の範囲を求め、$\alpha=0$の密度を書け。
+\end{enshu}
+\begin{enshu}[\Nan{B}]\label{enshu:03-B2}
+（使う道具：\cref{thm:03-zero}。目安$25$分）$D=D_0x/(x+r_0)$、$U=Fx$（$x>0$、$F>0$）で、反伊藤型の平均の高さを求めよ。$F=2.05\times10^{-15}\,\mathrm N$、$T=300\,\mathrm K$、$k_B=1.381\times10^{-23}\,\mathrm{J/K}$で数値にせよ。また、$\alpha=\frac12$の密度が$x=0$で発散しても正規化できることを示せ。
+\end{enshu}
+\begin{enshu}[\Nan{B}]\label{enshu:03-B3}
+（使う道具：\cref{eq:03-limit}。目安$20$分）壁の模型$D=D_0x/(x+r_0)$の近くで、外からの力$F$を「$\gamma(x)\,\E[\Delta x]/\Delta t$」で測る（$\Delta t$は短く、$\gamma=k_BT/D$）。見かけの力を求め、$T=300\,\mathrm K$、$x=r_0=1\,\mathrm{\mu m}$で余分な分の値を書け。$x=4r_0$ではいくらか。
+\end{enshu}
+\begin{enshu}[\Nan{B}]\label{enshu:03-B4}
+（使う道具：\cref{eq:03-jit}。目安$20$分）\cref{sec:03-color}の光ピンセットの式で、ストラトノビッチ型（正しい極限）の$\E X_t$と$\E X_t^2$を求め、それぞれ$t\to\infty$で$0$へ向かう$\theta s^2$の範囲を求めよ。同じ式を伊藤型$\dd X=-\theta X\,\dd t-\theta sX\,\dd W$と読んだ場合はどうか。
+\end{enshu}
+\begin{enshu}[\Nan{B}]\label{enshu:03-B5}
+（使う道具：\cref{prop:03-jump}の式の形。目安$25$分）合成$a_+=\kappa_0$、分解$a_-=\delta x$（$\kappa_0,\delta>0$は定数）の反応を考える。(1) 伊藤型の拡散近似での定常平均と定常分散を求めよ。(2) 同じ式をストラトノビッチ型と読むと定常平均はどうずれるか。$x<0$を考えず、平均の方程式を使え。
+\end{enshu}
+\begin{enshu}[\Nan{C}]\label{enshu:03-C1}
+（使う道具：$J=Ap-\nabla\cdot(Dp)$。目安$60$分）$d$次元で、$D(x)$は対称正定値の行列値の$C^1$関数、$U$は$C^1$で$e^{-\beta U}$は可積分とする。(1) ドリフト$A=-\beta D\nabla U+\nabla\cdot D$（$(\nabla\cdot D)_i=\sum_j\partial_jD_{ij}$）なら、$p\propto e^{-\beta U}$の流れ$J_i=A_ip-\sum_j\partial_j(D_{ij}p)$が$0$であることを示せ。(2) $d=2$で$D(x)=\frac12\sigma\sigma\transp$、$\sigma=\mathrm{diag}(x_1,x_2)R(x)$（$R(x)$は回転行列、$x_1,x_2>0$の範囲）とする。$D$は$R$によらないが、ストラトノビッチ型の余分な項$\frac12\sum_{j,k}\sigma_{jk}\partial_j\sigma_{ik}$が$R$によることを、$R$が回転角$x_1$の場合で示し、$R=I$の場合と比べよ。
+\end{enshu}
+\begin{enshu}[\Nan{C}]\label{enshu:03-C2}
+（使う道具：テイラー展開。目安$45$分）$D\in C^3$、$D>0$で、各点の遷移率が、(i) 出発点$D(x)/\Delta^2$、(ii) 中点$D(x\pm\Delta/2)/\Delta^2$、(iii) 到着点$D(x\pm\Delta)/\Delta^2$である、間隔$\Delta$の格子の生成作用素$L_\Delta f(x)=r_+\{f(x+\Delta)-f(x)\}+r_-\{f(x-\Delta)-f(x)\}$を考える。$f\in C^4$で$\Delta\to0$の極限を3つとも求め、それぞれの流れ$0$の定常密度の形（正規化の前）を書け。$\alpha$解釈のどれに当たるか。
+\end{enshu}
+\begin{enshu}[\Nan{C}]\label{enshu:03-C3}
+（使う道具：\cref{sec:03-order}、\cref{thm:03-zero}。目安$45$分）輪の上で$f(x)=f_0(1+c\sin x)$（$\abs c<1$）とし、$U=0$とする。\cref{sec:03-order}の2つの順序の極限の式について、定常密度を求め、$\E\sin X$を$c$で表せ。$c=0.6$で値を書け。
+\end{enshu}
+\begin{enshu}[\Nan{D}]\label{enshu:03-D1}
+（使う道具：計算機。目安は数時間以上）輪の上の$f(x)=1+0.6\sin x$で、$m\dot v=-v+f(x)\,\eta_t$、$\eta$は相関時間$\tau_c$の指数型相関の雑音（$\int\eta\to W$となる規格化）とし、比$\tau_c/m$を$10^{-2}$から$10^2$まで変え、比を固定して$m\to0$としたときの定常状態の$\E\sin X$を、$m$を小さくした何通りかの値から外挿して求めよ。
+\end{enshu}
