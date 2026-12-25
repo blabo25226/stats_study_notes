@@ -1,0 +1,590 @@
+\chapter{尤度比・ワルド・スコア検定}\label{ch:13}
+
+\begin{goalbox}
+\begin{enumerate}
+\item 尤度比統計量の帰無分布を、フィッシャー情報量を内積とする射影の距離として導き、自由度がどこから来るかを説明できる。
+\item 局所対立仮説の下の非心カイ二乗分布と非心度を求め、攪乱母数があると検出力がどれだけ下がるかを計算できる。
+\item ワルド・スコア・尤度比の3つの統計量が局所対立仮説の下で同値になる理由と、固定の対立仮説や帰無仮説の表し方で違いが出る例を説明できる。
+\item 適合度検定で、推定の方法によって極限分布が変わること（チェルノフ・レーマン）を導ける。
+\item 内点、帰無仮説の滑らかさ、情報量の正則性、母数の次元が固定であることのそれぞれが崩れると何が起きるかを、例で示せる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad \cref{ch:10}（\cref{def:10-dqm}、\cref{lem:10-slutsky,lem:10-score,lem:10-quad}、\cref{thm:10-cramer,thm:10-lip}）と\cref{ch:11}（\cref{thm:11-lan}、\cref{kei:11-lancont,kei:11-al}、\cref{lem:11-mean}）。\cref{ch:12}は\cref{reidai:12-nuisance}との比較にだけ使う。PR2 第5章、第7章から第9章。線形代数（対称行列の対角化、直交射影）。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{この章の記号}\label{tab:13-symbols}
+\begin{tabular}{L{36mm}L{114mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$\ell_n(\theta)$ & 対数尤度$\sum_{i\le n}\log p_\theta(X_i)$ \\
+$\Theta_0$、$g$、$\eta$、$G$ & 帰無仮説の集合、そのパラメータ表示$\theta=g(\eta)$（$\eta\in\R^l$）、$\eta_0$でのヤコビ行列（$k\times l$） \\
+$R$、$C(\theta)$、$r$ & 帰無仮説を$R(\theta)=0$と書く関数（$\R^r$値、$r=k-l$）、そのヤコビ行列。$C=C(\theta_0)$ \\
+$\Delta_n$、$Z_n$ & $n^{-1/2}\sum\dot\ell(X_i)$と$I^{-1}\Delta_n$ \\
+$\norm v_I$、$d_I(z,T)$、$\Pi_T$ & $\norm v_I^2=v\transp Iv$、この長さで測った$z$から部分空間$T$への距離と直交射影 \\
+$\mathrm{LR}_n$、$\mathrm W_n$、$\mathrm S_n$ & 尤度比、ワルド、スコアの検定統計量（第10章の$W_n$や第12章の$S_n$とは別） \\
+$U_n(\theta)$ & $n^{-1/2}\sum_i\nabla_\theta\log p_\theta(X_i)$ \\
+$\chisq_r(\delta)$、$\chisq_{r,\alpha}$ & 自由度$r$、非心度$\delta$の非心カイ二乗分布と、$\chisq_r$の上側$100\alpha$\%点 \\
+$P_{n,h}$ & $P_{\theta_0+h/\sqrt n}^{\otimes n}$。$P_{n,0}$は帰無仮説の側の真の分布 \\
+$I_{11\cdot2}$ & $I_{11}-I_{12}I_{22}^{-1}I_{21}$（有効情報量） \\
+$E_k$ & $k$次の単位行列（情報行列$I$と区別する） \\
+$k$ & 母数の次元。\cref{sec:13-gof}では階級の数（多項分布の母数の次元は$k-1$） \\
+$\pi_j$、$p_j$ & \cref{sec:13-gof}で、階級$j$の度数の割合と確率（$\pi_j$は円周率ではない） \\
+$J$、$J_{\mathrm g}$、$\lambda_i$ & 生データと度数の情報量、極限の重み。\cref{prop:13-inv}では$J$はヤコビ行列 \\
+$p$、$\kappa$ & \cref{sec:13-high}では母数の数と$p/n$の極限。\cref{prop:13-inv}の$\kappa$は母数の取り替え \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\needspace{6\baselineskip}
+\noindent\textbf{証明なしに使う定理}
+\begin{enumerate}[label=(K\arabic*),leftmargin=*]
+\item PR2 定理8.20(b)（多次元の中心極限定理）、定理7.10（距離空間の連続写像定理）、定理5.10（大数の強法則）。
+\item PR2 定理9.2、系9.3、定理9.6（多次元正規分布の線形変換と、同時に正規なときの無相関と独立）。
+\item \cref{thm:10-lip}の方針で引用した事実(E2)。これは\cref{prop:13-suff}の(b)だけで使う。
+\end{enumerate}
+高次元のロジスティック回帰についての結果は、\cref{sec:13-high}で文献から引く。
+
+\section{3つの測り方}\label{sec:13-three}
+
+$X$が二項分布$\Bin(n,p)$に従い、$H_0:p=p_0$を調べたいとする。最尤推定量は$\hat p=X/n$である。$\hat p$が$p_0$から離れていれば$H_0$を疑うが、「離れている」の測り方は1つではない。対数尤度$\ell_n(p)=X\log p+(n-X)\log(1-p)$（定数を除く）の曲線で考えると、次の3つがある（\cref{fig:13-three}）。
+\begin{itemize}
+\item \textbf{横の差}：$\hat p-p_0$。2乗して、その分散の推定値で割る。これがワルド型である。
+\item \textbf{縦の差}：$\ell_n(\hat p)-\ell_n(p_0)$。2倍する。これが尤度比型である。
+\item \textbf{傾き}：$\ell_n'(p_0)$。最大点で傾きは$0$だから、$p_0$での傾きが大きいほど最大点は遠い。これがスコア型である。
+\end{itemize}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=11cm,height=6cm,xlabel={$p$},ylabel={$\ell_n(p)$},xmin=0.3,xmax=1.22,ymin=-9,ymax=-4,
+  xtick={0.5,0.8},xticklabels={$p_0$,$\hat p$},ytick=\empty,axis lines=left]
+\addplot[thick,bkblue,domain=0.36:0.96,samples=120]{8*ln(x)+2*ln(1-x)};
+\draw[densely dashed] (axis cs:0.5,-9)--(axis cs:0.5,-6.931);
+\draw[densely dashed] (axis cs:0.8,-9)--(axis cs:0.8,-5.004);
+\draw[very thick,bkred,<->] (axis cs:0.5,-8.3)--(axis cs:0.8,-8.3) node[midway,above]{横：ワルド};
+\draw[densely dotted] (axis cs:0.5,-6.931)--(axis cs:1.01,-6.931);\draw[densely dotted] (axis cs:0.8,-5.004)--(axis cs:1.01,-5.004);
+\draw[very thick,bkgreen,<->] (axis cs:0.99,-6.931)--(axis cs:0.99,-5.004) node[midway,right]{縦：尤度比};
+\addplot[thick,bkorange,domain=0.4:0.62]{-6.931+12*(x-0.5)};
+\node[bkorange,anchor=west] at (axis cs:0.33,-5.6){傾き：スコア};
+\end{axis}
+\end{tikzpicture}
+\caption{$n=10$、$X=8$、$p_0=0.5$の対数尤度。3つの検定は、同じ曲線の別の量を測る}\label{fig:13-three}
+\end{figure}
+
+\begin{teigi}[3つの検定統計量]\label{def:13-stats}
+$\Theta\subset\R^k$、帰無仮説を$\Theta_0\subset\Theta$とし、$\hat\theta_n$を$\Theta$の上の、$\hat\theta_{0n}$を$\Theta_0$の上の最尤推定量とする。$I(\theta)$を1観測のフィッシャー情報量、$\hat I_n$をその推定値（$I(\hat\theta_n)$や$I(\hat\theta_{0n})$など）とする。
+\begin{itemize}
+\item \emphx{尤度比統計量}：$\mathrm{LR}_n=-2\log\Lambda=2\{\ell_n(\hat\theta_n)-\ell_n(\hat\theta_{0n})\}$（$\Lambda=\sup_{\Theta_0}L/\sup_\Theta L$）。
+\item \emphx{ワルド統計量}：$\Theta_0$が$\{R(\theta)=0\}$のとき、$\mathrm W_n=nR(\hat\theta_n)\transp\{C(\hat\theta_n)\hat I_n^{-1}C(\hat\theta_n)\transp\}^{-1}R(\hat\theta_n)$。
+\item \emphx{スコア統計量}（ラオ\cite{rao1948}）：$\mathrm S_n=U_n(\hat\theta_{0n})\transp\hat I_n^{-1}U_n(\hat\theta_{0n})$。
+\end{itemize}
+逆行列がないときは、その統計量を$0$とおく。$\mathrm W_n$は$\Theta$の上の推定だけ、$\mathrm S_n$は$\Theta_0$の上の推定だけで計算できる。
+\end{teigi}
+
+\begin{rei}[正規分布では3つが一致する]\label{ex:13-normal}
+$X_i$が独立に$\Normal(\theta,1)$に従い、$H_0:\theta=0$とする。$\ell_n(\theta)=-\sum(X_i-\theta)^2/2+$定数で、$\hat\theta_n=\bar X$、$I=1$である。$R(\theta)=\theta$とすると、$\mathrm W_n=n\bar X^2$。$U_n(0)=n^{-1/2}\sum X_i=\sqrt n\bar X$だから$\mathrm S_n=n\bar X^2$。$\mathrm{LR}_n=\sum X_i^2-\sum(X_i-\bar X)^2=n\bar X^2$。どれも、すべての$n$で厳密に$\chisq_1$に従う。対数尤度が放物線なので、横、縦、傾きの3つが同じ量を表す。
+\end{rei}
+
+一般の滑らかなモデルでは、対数尤度は$\theta_0$の$1/\sqrt n$の近くで、ほぼ放物線になる（\cref{thm:11-lan}）。3つの統計量が大標本で近づくのはこのためである。放物線から外れる遠い場所では、近づく理由がない。
+
+\section{ウィルクスの定理を射影で書く}\label{sec:13-wilks}
+
+\subsection*{対数尤度の放物線と射影}
+
+$\theta=\theta_0+h/\sqrt n$とおくと、滑らかなモデルでは
+\[
+\ell_n(\theta_0+h/\sqrt n)-\ell_n(\theta_0)\approx h\transp\Delta_n-\frac12h\transp Ih .
+\]
+$Z_n=I^{-1}\Delta_n$とおくと、右辺は平方完成により
+\begin{equation}\label{eq:13-square}
+h\transp\Delta_n-\frac12h\transp Ih=\frac12\norm{Z_n}_I^2-\frac12\norm{Z_n-h}_I^2
+\end{equation}
+となる。$h$について最大化することは、$h$が動ける範囲の中で$Z_n$に最も近い点を探すことである。母数全体では$h$はどこへでも動けるので距離は$0$になる。帰無仮説の下では、$h$は$\Theta_0$の接空間$T$の中しか動けない。したがって$\mathrm{LR}_n\approx d_I(Z_n,T)^2$となるはずである（\cref{fig:13-proj}）。まず、この距離の性質を線形代数で調べる。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=1.05cm,y=1.05cm,every node/.style={font=\small}]
+\draw[-{Stealth}] (-1.2,0)--(5,0) node[right]{$h_1$};
+\draw[very thick,bkblue] (0,-1.3)--(0,4) node[above]{$T=\{h_1=0\}$};
+\draw[bkgreen,thick,rotate around={45:(2,1)}] (2,1) ellipse [x radius=1.265,y radius=2.530];
+\draw[bkgreen,densely dotted,rotate around={45:(2,1)}] (2,1) ellipse [x radius=0.6,y radius=1.2];
+\fill (2,1) circle(1.6pt) node[right]{$Z_n$};
+\fill[bkred] (0,2.2) circle(1.8pt) node[left]{$\Pi_TZ_n$};
+\fill[bkgray] (0,1) circle(1.3pt) node[left]{ふつうの垂線の足};
+\draw[thick,bkred] (2,1)--(0,2.2) node[midway,above right]{$d_I(Z_n,T)$};
+\draw[densely dashed,bkgray] (2,1)--(0,1);
+\end{tikzpicture}
+\caption{$I=\bigl(\begin{smallmatrix}1&0.6\\0.6&1\end{smallmatrix}\bigr)$の場合。$\norm{h-Z_n}_I$が一定の点は楕円になる。楕円を広げて$T$に最初に触れる点が、$I$計量の射影である}\label{fig:13-proj}
+\end{figure}
+
+\begin{hodai}[$I$計量の射影]\label{lem:13-proj}
+$I$を$k$次の正定値対称行列、$T\subset\R^k$を$l$次元の部分空間、$r=k-l$とする。$\Pi_T$を内積$a\transp Ib$についての$T$への直交射影とする。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $G$を列が$T$の基底である$k\times l$行列とすると、$\Pi_Tz=G(G\transp IG)^{-1}G\transp Iz$。
+\item $C$が階数$r$の$r\times k$行列で$T=\ker C$なら、$d_I(z,T)^2=(Cz)\transp(CI^{-1}C\transp)^{-1}(Cz)$。
+\item $\theta=(\theta_1,\theta_2)$（次元$r$と$l$）と分け、$T=\{h:h_1=0\}$なら、$d_I(h,T)^2=h_1\transp I_{11\cdot2}h_1$。
+\item $W\sim\Normal(\mu,E_k)$、$Q$を階数$r\ge1$の直交射影行列とすると、$\norm{QW}^2$は自由度$r$、非心度$\norm{Q\mu}^2$の非心カイ二乗分布に従う。
+\end{enumerate}
+\ \Shoumei
+\end{hodai}
+\noindent ここで\emphx{非心カイ二乗分布}$\chisq_r(\delta)$は、独立な$Y_i\sim\Normal(\mu_i,1)$（$i\le r$、$\sum\mu_i^2=\delta$）の2乗和の分布である。直交変換で$(\mu_1,\dots,\mu_r)$は$(\sqrt\delta,0,\dots,0)$に移るので、分布は$\delta$だけで決まる。$\delta=0$が$\chisq_r$である。
+\begin{proof}
+(a) $G\transp IG$は正定値（$Gv\ne0$（$v\ne0$）と$I$の正定値性）で、逆行列がある。$t=Ga$が射影である条件は、残差$z-Ga$が$T$と直交すること$G\transp I(z-Ga)=0$で、これを解けばよい。
+
+(b) $a=(CI^{-1}C\transp)^{-1}Cz$、$t=z-I^{-1}C\transp a$とおく。$Ct=Cz-CI^{-1}C\transp a=0$より$t\in T$。$v\in T$なら$v\transp I(z-t)=(Cv)\transp a=0$。よって$t=\Pi_Tz$で、$d_I(z,T)^2=(z-t)\transp I(z-t)=a\transp CI^{-1}C\transp a$。これが主張の式である。
+
+(c) $C=(E_r,0)$とすると$CI^{-1}C\transp$は$I^{-1}$の左上のブロックで、区分けした行列の逆の公式から$I_{11\cdot2}^{-1}$である。(b)に入れる。
+
+(d) 直交行列$O$で$Q=O\transp\mathrm{diag}(E_r,0)O$と書ける。$Y=OW\sim\Normal(O\mu,E_k)$（PR2 系9.3）で、$\norm{QW}^2=Y_1^2+\dots+Y_r^2$。非心度は$O\mu$の最初の$r$成分の2乗和で、$\norm{Q\mu}^2$である。
+\end{proof}
+
+\subsection*{仮定と定理}
+
+\noindent 次の仮定を使う。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $X_1,X_2,\dots$は独立に$p_{\theta_0}$に従い、$\theta_0\in\Theta_0$で、$\theta_0$は$\Theta\subset\R^k$の\textbf{内点}。
+\item 可測な$\dot\ell:\mathcal X\to\R^k$があって、$P\dot\ell=0$、$I=P\dot\ell\dot\ell\transp$は有限で\textbf{正則}（$P=P_{\theta_0}$）。$\Delta_n=n^{-1/2}\sum_{i\le n}\dot\ell(X_i)$。
+\item \textbf{帰無仮説は滑らか}：$\R^l$の開集合$U_0\ni\eta_0$と$g:U_0\to\Theta$があって、$g(\eta_0)=\theta_0$、$g$は連続で$g(U_0)\subset\Theta_0$、$\eta_0$で微分可能でヤコビ行列$G$の階数は$l$。さらに、$\eta_0$のどの近傍$U_1\subset U_0$に対しても、$\theta_0$のある近傍$V$で$\Theta_0\cap V=g(U_1)\cap V$となる（$\theta_0$の近くの$\Theta_0$は、$\eta_0$の近くの$\eta$だけで書き尽くせる）。$l=0$（単純帰無仮説）のときは$\Theta_0\cap V=\{\theta_0\}$とする。
+\item \textbf{一様な2次展開}：確率変数の列$h_n=O_p(1)$で$\theta_0+h_n/\sqrt n\in\Theta$となる確率が$1$に行くものすべてについて
+\[
+\ell_n(\theta_0+h_n/\sqrt n)-\ell_n(\theta_0)=h_n\transp\Delta_n-\frac12h_n\transp Ih_n+o_p(1).
+\]
+\item \textbf{速さと最大化}：推定量（確率変数）$\hat\theta_n\in\Theta$と$\hat\eta_n\in U_0$があって、$\sqrt n(\hat\theta_n-\theta_0)=O_p(1)$、$\sqrt n(\hat\eta_n-\eta_0)=O_p(1)$。また$\theta_0$の近傍$V'$と$\eta_0$の近傍$V_0$があって、$\ell_n(\hat\theta_n)\ge\sup_{V'}\ell_n(\theta)-o_p(1)$、$\ell_n(g(\hat\eta_n))\ge\sup_{\eta\in V_0}\ell_n(g(\eta))-o_p(1)$。
+\end{enumerate}
+(H4)は局所漸近正規性（LAN）の式に、確率変数$h_n$を入れてよいという形の条件である。\cref{thm:11-lan}は確定した列$h_n$についての式なので、そのままでは使えない。「どの$h$でも誤差が小さい」ことと「データで決まる$h$でも誤差が小さい」ことは違うからである。たとえば$U$を$(0,1)$の一様分布に従う確率変数とし、$R_n(h)=\max\{0,1-n\abs{h-U}\}$とおく。固定した$h$では$P(R_n(h)\ne0)\le 2/n\to0$だが、$U$を見てから$h=U$を入れると、いつでも$R_n(U)=1$である。最尤推定量は対数尤度を見て決める点なので、誤差をまとめて（一様に）抑える必要がある。十分条件は\cref{prop:13-suff}で与える。$\mathrm{LR}_n=2\{\ell_n(\hat\theta_n)-\ell_n(g(\hat\eta_n))\}$と書く。$\hat\theta_n$と$g(\hat\eta_n)$が$\Theta$と$\Theta_0$の全体での最大点なら、これは$-2\log\Lambda$である。
+
+\begin{teiri}[ウィルクスの定理：射影の形]\label{thm:13-wilks}
+(H1)--(H5)を仮定し、$T$を$G$の列が張る$l$次元の空間（$l=0$なら$\{0\}$）とする。このとき$P_{n,0}$の下で
+\begin{align}
+\sqrt n(\hat\theta_n-\theta_0)&=Z_n+o_p(1),\qquad\sqrt n\{g(\hat\eta_n)-\theta_0\}=\Pi_TZ_n+o_p(1),\label{eq:13-est}\\
+\mathrm{LR}_n&=d_I(Z_n,T)^2+o_p(1)\xrightarrow{d}\chisq_{k-l}\qquad(l<k).\label{eq:13-lr}
+\end{align}
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+$D_n(h)=\ell_n(\theta_0+h/\sqrt n)-\ell_n(\theta_0)$とおく。(H1)、(H2)と中心極限定理（PR2 定理8.20(b)）より$\Delta_n\xrightarrow{d}\Normal(0,I)$で、$Z_n=O_p(1)$である。
+
+\textbf{全体の最大点。}$\theta_0$は内点（(H1)）だから、$\theta_0+Z_n/\sqrt n$は確率が$1$に行く形で$\Theta\cap V'$に入る。(H4)と\cref{eq:13-square}より$D_n(Z_n)=\frac12\norm{Z_n}_I^2+o_p(1)$。$\hat h_n=\sqrt n(\hat\theta_n-\theta_0)$は(H5)より$O_p(1)$なので$D_n(\hat h_n)=\frac12\norm{Z_n}_I^2-\frac12\norm{Z_n-\hat h_n}_I^2+o_p(1)$。(H5)の近似的な最大化より$D_n(\hat h_n)\ge D_n(Z_n)-o_p(1)$だから、$\norm{Z_n-\hat h_n}_I^2\le o_p(1)$。$I$は正定値（(H2)）なので$\hat h_n=Z_n+o_p(1)$で、$D_n(\hat h_n)=\frac12\norm{Z_n}_I^2+o_p(1)$。
+
+\textbf{帰無仮説の上の最大点。}$\hat u_n=\sqrt n(\hat\eta_n-\eta_0)$とおく。(H3)の微分可能性と$\hat u_n=O_p(1)$より
+\[
+\hat h_{0n}=\sqrt n\{g(\eta_0+\hat u_n/\sqrt n)-\theta_0\}=G\hat u_n+o_p(1)=O_p(1).
+\]
+(H4)より$D_n(\hat h_{0n})=\frac12\norm{Z_n}_I^2-\frac12\norm{Z_n-G\hat u_n}_I^2+o_p(1)$。次に比較の点として$u_n^*=(G\transp IG)^{-1}G\transp IZ_n=O_p(1)$をとる。\cref{lem:13-proj}(a)より$Gu_n^*=\Pi_TZ_n$である。$\eta_0+u_n^*/\sqrt n$は確率が$1$に行く形で$V_0\cap U_0$に入り、上と同じく$\sqrt n\{g(\eta_0+u_n^*/\sqrt n)-\theta_0\}=Gu_n^*+o_p(1)$。(H4)より、この点での$D_n$は$\frac12\norm{Z_n}_I^2-\frac12d_I(Z_n,T)^2+o_p(1)$。(H5)の最大化より
+\[
+\norm{Z_n-G\hat u_n}_I^2\le d_I(Z_n,T)^2+o_p(1).
+\]
+一方、$G\hat u_n\in T$なので三平方の定理から$\norm{Z_n-G\hat u_n}_I^2=d_I(Z_n,T)^2+\norm{\Pi_TZ_n-G\hat u_n}_I^2$。よって$G\hat u_n=\Pi_TZ_n+o_p(1)$。これで\cref{eq:13-est}が出た。$l=0$のときは$g(\hat\eta_n)=\theta_0$で、この段は自明である。
+
+\textbf{差と極限。}$\mathrm{LR}_n=2\{D_n(\hat h_n)-D_n(\hat h_{0n})\}=\norm{Z_n-G\hat u_n}_I^2+o_p(1)=d_I(Z_n,T)^2+o_p(1)$。$W_n^\circ=I^{1/2}Z_n=I^{-1/2}\Delta_n\xrightarrow{d}W\sim\Normal(0,E_k)$である。$Q$を、部分空間$I^{1/2}T$の直交補空間への直交射影とすると、$d_I(Z_n,T)^2=\norm{QW_n^\circ}^2$（$v\mapsto I^{1/2}v$は長さ$\norm\cdot_I$をふつうの長さに移す）。$Q$の階数は$k-l$で、$w\mapsto\norm{Qw}^2$は連続だから、PR2 定理7.10と\cref{lem:13-proj}(d)より$\chisq_{k-l}$に分布収束する。$o_p(1)$を足しても極限は変わらない（\cref{lem:10-slutsky}）。
+\end{proof}
+
+\noindent 自由度$k-l$は、母数の数の差というより、\textbf{射影で落ちる方向の次元}である。(H2)の正則性は$I^{-1}$と射影に、(H3)は接空間が$l$次元の\textbf{部分空間}であることに、(H1)の内点は$Z_n$の向きに動けることに使った。(H3)の最後の条件（$\theta_0$の近くの$\Theta_0$を$\eta_0$の近くの$\eta$で書き尽くせること）は、定理の漸近展開そのものには使わない。この条件は、$\Theta_0$の上の一致する最尤推定量が、$\eta_0$に近づく$\eta$を使って$g(\eta)$の形に書けることを保証し、$\mathrm{LR}_n$を$-2\log\Lambda$と一致させるために置く。なお、(H4)と(H5)は上の証明で使ったが、定理の結論に必要かどうかは未確認である。この形は古くはウィルクス\cite{wilks1938}による。\cref{eq:13-square}で$h$の動ける範囲が部分空間でなく錐になる場合は、射影先を錐に置き換える（第14章の主題）。
+
+\begin{meidai}[(H4)の十分条件]\label{prop:13-suff}
+(a) \cref{thm:10-cramer}の(H1)--(H4)が$\theta_0$で成り立つなら、各点の微分$\dot\ell=\nabla\log p_{\theta_0}$について(H2)と(H4)が成り立つ。さらに、$h_n=O_p(1)$に対して
+\begin{equation}\label{eq:13-score}
+U_n(\theta_0+h_n/\sqrt n)=\Delta_n-Ih_n+o_p(1)
+\end{equation}
+も成り立つ。また、尤度方程式の一致する根は、$\theta_0$を中心とするある球の上の最大点である確率が$1$に行く。
+
+(b) \cref{thm:10-lip}の(H1)--(H4)が成り立つなら(H2)と(H4)が成り立つ。\textup{((a)は\Shoumei。(b)は(E2)を引用する。)}
+\end{meidai}
+\begin{proof}
+(a) (H2)の$P\dot\ell=0$は$\int_S\nabla p_{\theta_0}\dd\mu=0$から、$I$の有限性と正則性はクラメール型の(H4)から出る。$\ddot\ell=\nabla^2\log p_{\theta_0}$は$p_{\theta_0}\ddot\ell=\nabla^2p_{\theta_0}-p_{\theta_0}\dot\ell\dot\ell\transp$で、右辺の2項は可積分（クラメール型の(H3)、(H4)）。(H3)の第2式より$P\ddot\ell=-I$。大数の強法則より$\mathbb P_n\ddot\ell\to-I$（概収束）。$h_n=O_p(1)$で$\theta_0+h_n/\sqrt n$は確率が$1$に行く形で球$\bar B$に入る。テイラーの定理と3階微分の上界$H$（クラメール型の(H2)）より、ある定数$c_k$で
+\[
+D_n(h_n)=h_n\transp\Delta_n+\frac12h_n\transp(\mathbb P_n\ddot\ell)h_n+r_n,\qquad\abs{r_n}\le c_k\frac{\norm{h_n}^3}{\sqrt n}\mathbb P_nH .
+\]
+$\mathbb P_nH\to PH<\infty$（概収束）だから$r_n=o_p(1)$で、(H4)が出る。同じくスコアの各成分を1次まで展開すると$U_n(\theta_0+h_n/\sqrt n)=\Delta_n+(\mathbb P_n\ddot\ell)h_n+O(\norm{h_n}^2n^{-1/2}\mathbb P_nH)$で、\cref{eq:13-score}が出る。最後に、半径$\rho$の球の上で$\nabla^2\ell_n/n=\mathbb P_n\ddot\ell+O(\rho\,\mathbb P_nH)$である。$\rho$を十分小さく固定すると、確率が$1$に行く事象の上で右辺は負定値、すなわち$\ell_n$は球の上で狭義凹で、球の中の尤度方程式の根は球の上の最大点になる。
+
+(b) $P\dot\ell=0$は\cref{lem:10-score}。(E2)と$P\dot\ell=0$より$D_n(h_n)=h_n\transp\Delta_n+nPm_{\theta_0+h_n/\sqrt n}+o_p(1)$で、$h_n=O_p(1)$なので\cref{lem:10-quad}より$nPm_{\theta_0+h_n/\sqrt n}=-\frac12h_n\transp Ih_n+o_p(1)$。
+\end{proof}
+
+\noindent (H5)の$\sqrt n$の速さは、\cref{thm:10-cramer,thm:10-lip}を全体のモデルと制限モデル$\eta\mapsto p_{g(\eta)}$の両方に使って確かめる。制限モデルに使うには、$g$に必要な滑らかさ（クラメール型なら$C^3$級、局所リプシッツ型なら$C^1$級）があることと、推定量の一致性も確かめる。制限モデルのスコアは$G\transp\dot\ell$、情報量は$G\transp IG$で、(H3)の階数から正則になる。
+
+\begin{reidai}[ベルヌーイ分布の尤度比]\label{reidai:13-bern}
+$X_i$は独立にベルヌーイ分布（成功確率$p$、$0<p<1$）に従い、$H_0:p=\frac12$。$n=100$で成功が$60$回のとき、水準5\%で検定せよ。
+
+\noindent\textbf{解}\quad 確率関数は$p^x(1-p)^{1-x}$（$x=0,1$）、尤度は$p^{s}(1-p)^{n-s}$（$s=\sum x_i$）、対数尤度は$s\log p+(n-s)\log(1-p)$。$0<s<n$のとき、スコア$s/p-(n-s)/(1-p)$は$p=s/n$で$0$になり、2階微分は負なので、$\hat p=s/n=0.6$。このベルヌーイのモデルは、$0<p<1$で確率が$p$について滑らかで$I(p)=1/\{p(1-p)\}>0$だから、\cref{prop:13-suff}(a)の条件をみたす。\cref{thm:13-wilks}の(H5)の$\sqrt n$の速さは、$\hat p$が標本の比率なので中心極限定理から出る。$l=0$、$k=1$である。
+\[
+\mathrm{LR}_n=2\{60\log1.2+40\log0.8\}.
+\]
+付表より$\log_{10}1.2=0.0792$、$\log_{10}0.8=0.9031-1=-0.0969$で、$\log x=2.3026\log_{10}x$だから$\log1.2=0.1824$、$\log0.8=-0.2231$。$\mathrm{LR}_n=2(10.94-8.92)=4.04$（丸めなければ$4.03$）。付表の$\chisq_{1,0.05}=3.84$を超えるので棄却する。
+\end{reidai}
+
+\subsection*{仮定を外すと}
+
+\begin{hanrei}[(H1)の内点だけを外す]\label{cex:13-boundary}
+$X_i$は独立に$\Normal(\theta,1)$、$\Theta=[0,\infty)$、$H_0:\theta=0$。$\hat\theta_n=\max(\bar X,0)$で$\mathrm{LR}_n=n\max(\bar X,0)^2$。$\sqrt n\bar X\sim\Normal(0,1)$なので、$\mathrm{LR}_n$は確率$\frac12$で$0$、残りで$\chisq_1$に従う（$\frac12\chisq_0+\frac12\chisq_1$。$\chisq_0$は$0$に集中する分布）。スコア、情報量、帰無仮説の形、2次展開、$\sqrt n$の速さはすべて普通で、$\theta_0$が端にあることだけが違う。$h$は$h\ge0$の半直線（錐）しか動けず、射影先が変わる。
+\end{hanrei}
+
+\begin{hanrei}[(H3)の滑らかさだけを外す]\label{cex:13-cross}
+$X_i$は独立に2次元の$\Normal(\theta,E_2)$、$\Theta=\R^2$、$\Theta_0=\{\theta_1\theta_2=0\}$（2本の軸）、$\theta_0=0$。$\Theta_0$は原点で交わる2直線で、(H3)をみたす$g$はない。$l=1$の$g$では、$\eta_0$の十分近くの像は1本の軸の方向の細い錐に入り、もう1本の軸の原点に近い点を含まないからである（$l=0$と$l=2$も合わない）。$g(\eta)=(\eta,0)$のように片方の軸を取ると、(H3)のほかの部分はみたされるが、$\theta_0$の近くの$\Theta_0$を書き尽くすという条件が破れる。このとき$2\{\ell_n(\hat\theta_n)-\ell_n(g(\bar X_1))\}=n\bar X_2^2$は$\chisq_1$に従うが、これは$-2\log\Lambda$ではない。最大点は、2本の軸への射影のうち近い方で、$\mathrm{LR}_n=\min(n\bar X_1^2,n\bar X_2^2)$。独立性から$P(\mathrm{LR}_n>c)=P(\chisq_1>c)^2$で、$\chisq_1$ではない。$c=3.84$では$0.05^2=0.0025$になる。(H1)、(H2)、全体のモデルの2次展開と最尤推定量の速さは、すべてみたされる。$\theta_0=(1,0)$なら$\theta_0$の近くの$\Theta_0$は1本の直線で、定理どおり$\chisq_1$になる。帰無分布は真の母数の場所で変わりうる。
+\end{hanrei}
+
+\begin{rei}[正則でないモデル：一様分布]\label{ex:13-unif}
+$X_i$は独立に$U(0,\theta)$、$H_0:\theta=1$とする。$M_n=\max X_i\le1$のとき$\mathrm{LR}_n=-2n\log M_n$で、$P(-n\log M_n>t)=P(M_n<e^{-t/n})=e^{-t}$だから、$\mathrm{LR}_n$はすべての$n$で厳密に$\chisq_2$（平均$2$の指数分布）に従う。母数は1つなのに自由度は$2$になる。これは仮定を1つだけ外した例ではない。台が母数で変わり、DQMも(H4)も成り立たず、最尤推定量の速さは$1/n$である。
+\end{rei}
+
+\section{局所対立仮説と有効情報量}\label{sec:13-local}
+
+帰無分布が分かると棄却域は決まるが、検定がどれだけ見抜けるかは分からない。固定した対立仮説では検出力は$1$に行ってしまう。そこで第11章と同じく、$\theta_0+h/\sqrt n$という$n$とともに近づく列を考える。
+
+\begin{teiri}[局所対立仮説の下の非心カイ二乗]\label{thm:13-local}
+(H1)--(H5)を仮定し、(H6) モデルは$\theta_0$でDQMで、そのスコアが(H2)の$\dot\ell$である、とする。$h\in\R^k$を固定すると、$P_{n,h}$の下で（$l<k$）
+\[
+\mathrm{LR}_n\xrightarrow{d}\chisq_{k-l}(\delta),\qquad\delta=d_I(h,T)^2 .
+\]
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+(H1)の独立性と内点、(H6)から、\cref{kei:11-lancont}（仮定は\cref{thm:11-lan}の(H1)--(H3)で、ここでは$h_n=h$）より$P_{n,0}$と$P_{n,h}$は互いにcontiguousである。したがって\cref{thm:13-wilks}の$\mathrm{LR}_n=d_I(Z_n,T)^2+o_p(1)$は$P_{n,h}$の下でも成り立つ。次に\cref{kei:11-al}を$\varphi=\dot\ell$に使う。(H4)の形$T_n=n^{-1/2}\sum\varphi(X_i)$はそのまま成り立ち、$P\varphi=0$、$P\norm\varphi^2<\infty$は(H2)からである。よって$P_{n,h}$の下で$\Delta_n\xrightarrow{d}\Normal(Ih,I)$、したがって$I^{1/2}Z_n\xrightarrow{d}\Normal(I^{1/2}h,E_k)$。\cref{thm:13-wilks}の証明の$Q$を使うと、$\norm{Q I^{1/2}Z_n}^2$の極限は\cref{lem:13-proj}(d)より非心度$\norm{QI^{1/2}h}^2=d_I(h,T)^2$の非心カイ二乗分布である。
+\end{proof}
+
+\noindent $h\in T$なら$\delta=0$である。帰無仮説に沿って動いても、検定の分布は（極限では）変わらない。見えるのは$h$の$T$に直交する成分だけである。(H6)は、証明でcontiguityと$\Delta_n$の極限を得るために使った。必要かどうかは未確認である。
+
+\begin{kei}[非心度の式]\label{kei:13-eff}
+\cref{thm:13-local}の仮定の下で、次が成り立つ。
+(a) $\theta=(\theta_1,\theta_2)$、$\Theta_0=\{\theta_1=\theta_{10}\}$なら$\delta=h_1\transp I_{11\cdot2}h_1$。
+(b) $\Theta_0$が$\theta_0$の近くで$\{R=0\}$で、$R$が$\theta_0$で微分可能、ヤコビ行列$C$の階数が$r=k-l$なら$\delta=(Ch)\transp(CI^{-1}C\transp)^{-1}(Ch)$。\ \Shoumei
+\end{kei}
+\begin{proof}
+(a)は$T=\{h_1=0\}$と\cref{lem:13-proj}(c)。(b) $R(g(\eta))=0$を$\eta_0$で微分すると$CG=0$で、$T\subset\ker C$。次元はともに$l$だから$T=\ker C$で、\cref{lem:13-proj}(b)による。
+\end{proof}
+
+\noindent $I_{11\cdot2}$は\cref{reidai:12-nuisance}の有効情報量（そこでの$\tilde I_{11}$）である。攪乱母数$\theta_2$が既知なら帰無仮説は単純になり、非心度は$h_1\transp I_{11}h_1$（$h_2=0$）になる。$I_{11}-I_{11\cdot2}=I_{12}I_{22}^{-1}I_{21}$は非負定値なので、知らないことで非心度は大きくはならない。差は$h_1\transp I_{12}I_{22}^{-1}I_{21}h_1$で、$I_{22}^{-1}$は正定値だから、$0$になるのは$I_{21}h_1=0$のときに限る。したがって、ある$h_1$で非心度が下がらないのは$I_{21}h_1=0$のとき、すべての$h_1$で下がらないのは$I_{12}=0$（スコアが直交する）のときである。
+
+\noindent\textbf{非心度と自由度の読み方}\quad $Y\sim\Normal(\mu,1)$なら$E[Y^2]=1+\mu^2$、$\Var(Y^2)=2+4\mu^2$である（$Y=\mu+Z$を展開し、$EZ^3=0$、$EZ^4=3$を使う）。独立な$r$個を足すと、$\chisq_r(\delta)$の平均は$r+\delta$、分散は$2r+4\delta$になる。帰無分布からのずれは平均で$\delta$だが、帰無分布のばらつきは自由度とともに$\sqrt{2r}$で大きくなる。同じ$\delta$なら、調べる方向を増やすほど、ずれはばらつきに埋もれやすい。たとえば水準5\%で$\delta=4$の検出力は、$r=1$では次の例題のとおり約$0.52$、$r=2$では数値積分で約$0.42$である。対立仮説の向きを前もって正しく絞れるなら、自由度の小さい検定のほうがよい（外れた向きは見落とす）。
+
+\begin{reidai}[攪乱母数で失う検出力]\label{reidai:13-nuisance}
+$(X_i,Y_i)$は独立に2次元正規分布に従い、平均は$(\mu_1,\mu_2)$、分散はともに$1$、相関$\rho=0.8$は既知とする。$H_0:\mu_1=0$を水準5\%で調べる。$\mu_1=2/\sqrt n$のときの検出力を、$\mu_2$が未知の場合と、$\mu_2=0$が分かっている場合で比べよ。
+
+\noindent\textbf{解}\quad $\Sigma$を共分散行列とすると$I=\Sigma^{-1}$。\cref{lem:13-proj}(b)の$C=(1,0)$より$I_{11\cdot2}=(\Sigma_{11})^{-1}=1$で、一方$I_{11}=1/(1-\rho^2)=1/0.36$。したがって非心度は、未知なら$\delta=4$、既知なら$\delta=4/0.36=11.1$。自由度$1$なら、$z=1.96$として検出力は$P(\abs{Z+\sqrt\delta}>z)=\Phi(\sqrt\delta-z)+\Phi(-\sqrt\delta-z)$。付表より、未知の場合は$\Phi(0.04)+\Phi(-3.96)=0.516$、既知の場合は$\sqrt\delta=3.33$で$\Phi(1.37)=0.915$。$\mu_2$が分かっていると、$Y$の値が$X$の雑音を打ち消す手がかりになる。このモデルは正規分布で対数尤度が2次式なので、この値は有限の$n$でも厳密である。
+\end{reidai}
+
+\section{ワルド検定とスコア検定}\label{sec:13-ws}
+
+\begin{teiri}[3つの統計量の局所の同値]\label{thm:13-equiv}
+\cref{thm:13-wilks}の(H1)--(H5)に加えて次を仮定する。
+(H7) $\theta_0$の近傍で$\Theta_0=\{R=0\}$で、$R$は$C^1$級、$C=C(\theta_0)$の階数は$r=k-l\ge1$。$\hat I_n$は対称で、$P_{n,0}$の下で$\hat I_n\to I$（確率収束）。
+(H8) $h_n=O_p(1)$に対し\cref{eq:13-score}が成り立つ。
+
+このとき$P_{n,0}$の下で
+\begin{equation}\label{eq:13-equiv}
+\mathrm W_n=\mathrm{LR}_n+o_p(1),\qquad\mathrm S_n=\mathrm{LR}_n+o_p(1).
+\end{equation}
+さらに\cref{thm:13-local}の(H6)があれば、\cref{eq:13-equiv}は$P_{n,h}$の下でも成り立ち、3つはすべて$\chisq_r(d_I(h,T)^2)$に分布収束する。\ \Shoumei
+\end{teiri}
+\begin{proof}
+\textbf{ワルド。}$R(\theta_0)=0$で$R$は$\theta_0$で微分可能だから、$\hat h_n=O_p(1)$より$\sqrt nR(\hat\theta_n)=C\hat h_n+o_p(1)$。\cref{eq:13-est}の$\hat h_n=Z_n+o_p(1)$から$\sqrt nR(\hat\theta_n)=CZ_n+o_p(1)$。$C(\hat\theta_n)\hat I_n^{-1}C(\hat\theta_n)\transp\to CI^{-1}C\transp$（確率収束。極限は正則）なので、逆行列も確率収束する。よって$\mathrm W_n=(CZ_n)\transp(CI^{-1}C\transp)^{-1}(CZ_n)+o_p(1)$。\cref{kei:13-eff}の証明と同じく$T=\ker C$だから、\cref{lem:13-proj}(b)より右辺は$d_I(Z_n,T)^2+o_p(1)$で、\cref{eq:13-lr}と合う。
+
+\textbf{スコア。}(H8)を$h_n=\hat h_{0n}=\sqrt n\{g(\hat\eta_n)-\theta_0\}$に使う。\cref{eq:13-est}より$\hat h_{0n}=\Pi_TZ_n+o_p(1)$で
+\begin{equation}\label{eq:13-U}
+U_n(g(\hat\eta_n))=I(Z_n-\Pi_TZ_n)+o_p(1).
+\end{equation}
+これと$\hat I_n^{-1}\to I^{-1}$（確率収束）より$\mathrm S_n=\norm{Z_n-\Pi_TZ_n}_I^2+o_p(1)=d_I(Z_n,T)^2+o_p(1)$。
+
+\textbf{局所対立仮説。}(H6)の下で$P_{n,0}$と$P_{n,h}$はcontiguousなので$o_p(1)$は保たれ、極限は\cref{thm:13-local}のものになる。
+\end{proof}
+
+\noindent (H7)の$\hat I_n\to I$は、$I(\theta)$が$\theta_0$で連続なら$I(\hat\theta_n)$でも$I(g(\hat\eta_n))$でも成り立つ。\cref{prop:13-suff}(a)の条件の下では\cref{eq:13-score}が(H8)を与える。ワルドが1943年に扱った検定\cite{wald1943}の形である。(H7)と(H8)は証明で使ったが、必要かどうかは未確認である。
+
+\noindent\textbf{片側の検定の効率}\quad $k=1$、$H_0:\theta=\theta_0$、片側の対立仮説$h>0$では、符号を付けた統計量$\Delta_n/\sqrt{I}$を$z_\alpha$（標準正規分布の上側$100\alpha$\%点）と比べる。\cref{thm:11-lan}の(H1)--(H3)と$I>0$の下で、\cref{kei:11-al}より$P_{n,h}$の下でこの統計量は$\Normal(h\sqrt I,1)$に分布収束するから、検出力の極限は$\Phi(h\sqrt I-z_\alpha)$である。これは\cref{thm:11-bound}の上界に等しい。各点の微分があってDQMのスコアと一致する場合は$\Delta_n=U_n(\theta_0)$で、この統計量は符号を付けたスコア統計量であり、両側の$\mathrm S_n$（情報量は$I(\theta_0)$）はその2乗である。
+
+\begin{warnbox}[同値なのは帰無仮説の近くだけ]
+\cref{eq:13-equiv}は$P_{n,0}$と$P_{n,h}$の下の主張である。固定した対立仮説$\theta_1\notin\Theta_0$では、3つの値は大きく違うことがある（\cref{sec:13-fixed}）。また有限の$n$では、ワルドの値は帰無仮説を表す関数$R$の選び方で変わる。「漸近的に同値だからどれを使っても同じ」ではない。
+\end{warnbox}
+
+\begin{hanrei}[$I$の正則性を外す（速さも崩れる）]\label{cex:13-singular}
+$X_i$は独立に$\Normal(\theta^3,1)$、$H_0:\theta=0$。$I(\theta)=9\theta^4$で$I(0)=0$である。最尤推定量は$\hat\theta_n=\bar X^{1/3}$。尤度比は母数変換で変わらないので$\mathrm{LR}_n=n\bar X^2\sim\chisq_1$のままだが、$\hat I_n=I(\hat\theta_n)$のワルド統計量は
+\[
+\mathrm W_n=n\cdot9\hat\theta_n^4\cdot\hat\theta_n^2=9n\bar X^2\sim9\chisq_1
+\]
+となり、$\chisq_1$の点で棄却すると大きく外れる。スコアは$\theta=0$で恒等的に$0$で、$\mathrm S_n$は定義できない（約束により$0$）。(H1)、(H3)、(H4)は成り立つが、$I$の退化に伴って$\hat\theta_n$の速さが$n^{-1/6}$になり、(H5)も崩れる。$I=0$だけを外して(H5)を保つ例にはなっていない。
+\end{hanrei}
+
+次の例で、(H7)までの条件がそろう場合の「極限では同じ、有限の$n$では違う」を式で見る。
+
+\begin{reidai}[分散が未知の正規平均]\label{reidai:13-t}
+$X_i$は独立に$\Normal(\mu,v)$に従い、$\mu,v$はともに未知で$v>0$とする。$H_0:\mu=0$の3つの統計量を求め、大小を比べよ。$n=10$で、t統計量が$2$のときに水準5\%の判定はどうなるか。
+
+\noindent\textbf{解}\quad 1観測の密度は$(2\pi v)^{-1/2}\exp\{-(x-\mu)^2/(2v)\}$、尤度はその積で、対数尤度は
+\[
+\ell_n(\mu,v)=-\frac n2\log(2\pi v)-\frac1{2v}\sum_{i=1}^n(x_i-\mu)^2 .
+\]
+$\mu$で微分すると$\sum(x_i-\mu)/v$、$v$で微分すると$-n/(2v)+\sum(x_i-\mu)^2/(2v^2)$である。全体では、$v$を固定すると$\mu=\bar x$が最大点で、次に$v$の関数として増加してから減少するから、$\hat\mu=\bar x$、$\hat v=n^{-1}\sum(x_i-\bar x)^2$が最大点である（$n\ge2$なら確率$1$で$\hat v>0$）。$H_0$の下では$\hat v_0=n^{-1}\sum x_i^2=\hat v+\bar x^2$。最大値はそれぞれ$-\frac n2\{\log(2\pi\hat v)+1\}$と$-\frac n2\{\log(2\pi\hat v_0)+1\}$である。$u=\bar x^2/\hat v$とおくと
+\[
+\mathrm{LR}_n=n\log\frac{\hat v_0}{\hat v}=n\log(1+u).
+\]
+1観測の情報量は$I=\mathrm{diag}(1/v,\,1/(2v^2))$である。ワルドは$R=\mu$、$C=(1,0)$だから$C\,I(\hat\theta)^{-1}C\transp=\hat v$で、$\mathrm W_n=n\bar x^2/\hat v=nu$。スコアは、$(0,\hat v_0)$で$v$の成分が$0$になり、$\mu$の成分が$\sqrt n\,\bar x/\hat v_0$だから
+\[
+\mathrm S_n=\Bigl(\frac{\sqrt n\,\bar x}{\hat v_0}\Bigr)^2\hat v_0=\frac{n\bar x^2}{\hat v_0}=\frac{nu}{1+u}.
+\]
+$u\ge0$で$u/(1+u)\le\log(1+u)\le u$が成り立つ（差は$u=0$で$0$で、導関数の符号が定まる）から、$\mathrm S_n\le\mathrm{LR}_n\le\mathrm W_n$である。$H_0$の下では$u=O_p(1/n)$で、$\mathrm W_n-\mathrm S_n=nu^2/(1+u)=O_p(1/n)$。これは\cref{thm:13-equiv}の$o_p(1)$を具体的に表している。
+
+t統計量は$T=\sqrt n\,\bar x/s$、$s^2=n\hat v/(n-1)$なので、$u=T^2/(n-1)$である。3つの統計量はどれも$\abs T$の増加関数で、違うのは棄却の境目だけである。$n=10$、$T=2$では$u=4/9$、$\mathrm W=4.44$、$\mathrm S=40/13=3.08$。尤度比は、付表より$\log_{10}1.3=0.1139$、$\log_{10}9=0.9542$で、$\log(13/9)=2.3026\times(1.1139-0.9542)=0.3677$だから$\mathrm{LR}=3.68$。$\chisq_{1,0.05}=3.84$と比べると、ワルドだけが棄却する。一方、$H_0$の下で$T$は厳密に自由度$9$のt分布に従い、付表の両側5\%点は$2.262$だから、厳密な検定は棄却しない。
+\end{reidai}
+
+\subsection*{母数変換で変わるもの}
+
+\begin{meidai}[尤度比とスコアの不変性]\label{prop:13-inv}
+母数を$\theta=\kappa(\beta)$と取り替える。(H1) $\kappa$は1対1で$C^1$級、帰無仮説の下の推定値$\hat\beta_0=\kappa^{-1}(\hat\theta_0)$でヤコビ行列$J$は正則。(H2) スコアは各点の微分で、情報量は\textbf{期待情報量}$I(\cdot)$を帰無仮説の下の推定値で評価する。このとき、最尤推定量が$\kappa$で対応すれば、$\mathrm{LR}_n$と$\mathrm S_n$は両方の母数で同じ値になる。\ \Shoumei
+\end{meidai}
+\begin{proof}
+尤度比は尤度の値の比で、母数の名前によらない。合成関数の微分より$\beta$のスコアは$J\transp U_n$、期待情報量は$J\transp IJ$で、$I$が正則なら$(J\transp U_n)\transp(J\transp IJ)^{-1}J\transp U_n=U_n\transp I^{-1}U_n$（$I$が正則でなければ、約束により両方とも$0$）。
+\end{proof}
+
+\noindent ワルド統計量の値は、帰無仮説をどの関数$R$で表すかによる。母数を取り替えても同じ関数を使い続ける、すなわち$\beta$での式を$R\circ\kappa$とする場合は、期待情報量のワルド統計量は変わらない。$R\circ\kappa$のヤコビ行列は$CJ$で、$(CJ)(J\transp IJ)^{-1}(CJ)\transp=CI^{-1}C\transp$となるからである（$C$と$I$は$\hat\theta_n$で、$J$は$\hat\beta_n=\kappa^{-1}(\hat\theta_n)$で評価し、この点でも$J$は正則とする）。値が変わるのは、帰無仮説を表す関数を取り直すときで、新しい母数で「母数$-$帰無値」の形にする場合がその例である。ワルドは$R$を推定値$\hat\theta_n$のまわりの1次式で置き換えて距離を測る。同じ集合を表す別の関数は曲がり方が違うので、1次式も変わる。$\hat\theta_n$が帰無仮説の近くにあれば違いは小さく、遠ければ大きい。観測情報量$-\nabla^2\ell_n/n$を$\hat\theta_0$で使う場合は、2階微分にスコアと$\kappa$の2階微分の積の項が加わるので、スコア検定も一般には不変でなくなる（$\kappa$が1次式なら変わらない）。
+
+\begin{rei}[同じデータ、同じ仮説で3通りのワルド]\label{ex:13-reparam}
+$\Bin(100,p)$で成功が$85$回、$H_0:p=\frac12$とする。母数を3通りに取り、帰無仮説の式はそれぞれ「母数$-$帰無値」に取り直す。
+\begin{itemize}
+\item 比率$p$：$\mathrm W=n(\hat p-0.5)^2/\{\hat p(1-\hat p)\}=100\times0.35^2/(0.85\times0.15)=96.1$。
+\item オッズ$o=p/(1-p)$（$H_0:o=1$）：$\hat o=5.667$。$\dd o/\dd p=(1-p)^{-2}$から$I(o)=(1-p)^3/p$で、$\mathrm W=n(\hat o-1)^2I(\hat o)=100\times4.667^2\times0.15^3/0.85=8.65$。
+\item ロジット$\beta=\log o$（$H_0:\beta=0$）：$I(\beta)=p(1-p)$。付表より$\log_{10}0.85=0.9294-1$、$\log_{10}0.15=0.1761-1$から$\hat\beta=2.3026\times0.7533=1.7345$。$\mathrm W=100\times1.7345^2\times0.1275=38.4$。
+\end{itemize}
+スコア統計量はどの母数でも$100\times0.35^2/0.25=49.0$、尤度比は$54.1$である。3つのワルドはどれも$H_0$の下で$\chisq_1$に収束するが、この$\hat p$は$H_0$から遠く、局所の同値は使えない。
+\end{rei}
+
+\subsection*{3つの検定の使い分け}
+ここまでの違いを\cref{tab:13-compare}にまとめる。「局所の同値」は\cref{thm:13-equiv}の条件の下の話である。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{3つの検定の比較}\label{tab:13-compare}
+\begin{tabular}{L{40mm}L{34mm}L{34mm}L{34mm}}
+\toprule
+ & 尤度比 & ワルド & スコア \\
+\midrule
+必要な最尤推定量 & 全体と帰無仮説の両方 & 全体だけ & 帰無仮説の下だけ \\
+射影の図で測る量 & 2つの最大値の差 & 推定値が帰無仮説の式をどれだけ外れるか & 帰無仮説の下の推定値での傾き \\
+母数の取り替え & 変わらない & $R$を取り直すと一般に変わる & \cref{prop:13-inv}の条件で変わらない \\
+向いている場面 & 両方の当てはめができるとき & 当てはめた1つのモデルから多くの仮説を調べるとき & 大きいモデルの当てはめが難しいとき \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\section{固定した対立仮説とハウク・ドナーの現象}\label{sec:13-fixed}
+
+\begin{meidai}[固定した対立仮説の下の極限（二項分布）]\label{prop:13-fixed}
+$X\sim\Bin(n,p)$、$0<p<1$、$0<p_0<1$、$p$は固定とする。$\mathrm{LR}_n,\mathrm W_n,\mathrm S_n$を$H_0:p=p_0$の統計量（$\mathrm W_n$は比率$p$の目盛り、$\mathrm W_n^{\beta}$はロジットの目盛り）とする。$n\to\infty$で、次の確率収束が成り立つ。
+\begin{gather*}
+\frac{\mathrm{LR}_n}n\to2\Bigl\{p\log\frac p{p_0}+(1-p)\log\frac{1-p}{1-p_0}\Bigr\},\quad\frac{\mathrm W_n}n\to\frac{(p-p_0)^2}{p(1-p)},\quad\frac{\mathrm S_n}n\to\frac{(p-p_0)^2}{p_0(1-p_0)},\\
+\frac{\mathrm W_n^\beta}n\to p(1-p)\Bigl\{\log\frac p{1-p}-\log\frac{p_0}{1-p_0}\Bigr\}^2 .
+\end{gather*}
+\ \Shoumei
+\end{meidai}
+\begin{proof}
+大数の法則より$\hat p=X/n\to p\in(0,1)$（確率収束）。4つの統計量を$n$で割ったものは、定義から$\hat p$の関数で、$(0,1)$の上で連続である。連続写像定理による。
+\end{proof}
+
+\noindent たとえば$p_0=0.5$、$p=0.9$では、順に$0.736$、$1.78$、$0.64$、$0.434$になる（付表より$\log_{10}1.8=0.2553$、$\log_{10}0.2=0.3010-1$、$\log_{10}9=0.9542$を使う）。$p\ne p_0$ではどれも$0$でない極限をもつので、4つとも統計量は$\infty$に発散し、検出力は$1$に行く。しかし大きさの順は母数の目盛りで入れ替わる。尤度比の極限は、$H_0$の分布$\Bin(1,p_0)$に対する真の分布$\Bin(1,p)$のカルバック・ライブラー情報量の2倍である。
+
+有限の$n$では、ロジット目盛りのワルドにさらに奇妙なことが起きる。ハウクとドナー\cite{hauckdonner1977}が指摘した現象である。
+
+\begin{meidai}[ワルド統計量は単調でない]\label{prop:13-hd}
+$\Bin(n,p)$で$H_0:p=\frac12$とし、$\hat p=t\in[\frac12,1)$の関数として
+\[
+w(t)=nt(1-t)\Bigl(\log\frac t{1-t}\Bigr)^2,\qquad q(t)=2n\{\log2+t\log t+(1-t)\log(1-t)\}
+\]
+（ロジットのワルド統計量と尤度比）とおく。$q$は狭義単調増加で$t\to1$で$2n\log2$に近づく。$w$は$w(\frac12)=0$、$t>\frac12$で正、$t\to1$で$0$に近づくので、単調でない。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$q'(t)=2n\log\{t/(1-t)\}>0$（$t>\frac12$）。$t\to1$で$(1-t)\log(1-t)\to0$より$q\to2n\log2$。$s=1-t$とすると$w=nts(\log t-\log s)^2\le2nts\{(\log t)^2+(\log s)^2\}$で、$s\to0$のとき$\log t\to0$、$s(\log s)^2\to0$だから$w\to0$である。
+\end{proof}
+
+\noindent $n=100$で成功数$x=85,92,99$のとき、ワルドは$38.4$、$43.9$、$20.9$と減少に転じ、尤度比は$54.1$、$82.9$、$127.4$と増え続ける（\cref{fig:13-hd}）。$x=99$を付表の$\log$で計算する。$\log_{10}99=1.9956$より$\hat\beta=\log99=2.3026\times1.9956=4.595$で、$\mathrm W=100\times0.99\times0.01\times4.595^2=20.9$。尤度比は$2\{99\log1.98+\log0.02\}$で、$\log_{10}1.98=0.2967$、$\log_{10}0.02=0.3010-2$より$2(99\times0.6832-3.912)=127.4$。データが帰無仮説から極端に離れると、$\hat\beta$は大きくなるが、その標準誤差$1/\sqrt{n\hat p(1-\hat p)}$はもっと速く大きくなる。尤度の曲線が最大点の近くで平らになり、そこで測った曲率が、遠くの$H_0$との隔たりを表さなくなるためである。ロジスティック回帰で係数が大きく、ワルドの$p$値だけが大きいときは、尤度比検定と見比べる。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=11cm,height=5.6cm,xlabel={$\hat p$},ylabel={統計量},xmin=0.5,xmax=1,ymin=0,ymax=145,
+  legend style={at={(0.03,0.97)},anchor=north west,font=\small},axis lines=left]
+\addplot[thick,bkblue,domain=0.5:0.9995,samples=200]{200*(ln(2)+x*ln(x)+(1-x)*ln(1-x))};
+\addlegendentry{尤度比}
+\addplot[thick,bkred,densely dashed,domain=0.5:0.9999,samples=300]{100*x*(1-x)*ln(x/(1-x))^2};
+\addlegendentry{ワルド（ロジット）}
+\end{axis}
+\end{tikzpicture}
+\caption{$n=100$、$H_0:p=0.5$。尤度比は$138.6$に向かって増えるが、ロジットのワルド統計量は途中で減って$0$に向かう}\label{fig:13-hd}
+\end{figure}
+
+\section{適合度検定とチェルノフ・レーマン}\label{sec:13-gof}
+
+観測を$k$個の階級$A_1,\dots,A_k$に分け、度数の割合を$\pi_j$（観測値）とする。$j$番目の階級に入る確率を$p_j>0$（$\sum p_j=1$）とすると、度数は多項分布に従う。ピアソンの統計量は
+\[
+X^2=\sum_{j=1}^kn\frac{(\pi_j-p_j)^2}{p_j}.
+\]
+
+\begin{meidai}[ピアソンの統計量はスコア統計量]\label{prop:13-pearson}
+母数を$\theta=(p_1,\dots,p_{k-1})$（すべての$p_j>0$）とする多項分布のモデルで、情報量を点$p$で評価したスコア統計量は、恒等的に$X^2$に等しい。\ \Shoumei
+\end{meidai}
+\begin{proof}
+1観測の指示変数を$Y=(\ind_{A_1},\dots,\ind_{A_{k-1}})\transp$とし、$V=\Cov(Y)$とする。$\log p(x;\theta)=\sum_{j<k}\ind_{A_j}\log p_j+\ind_{A_k}\log(1-\sum_{j<k}p_j)$で、スコアの第$j$成分は$\ind_{A_j}/p_j-\ind_{A_k}/p_k$。$E[Y\dot\ell\transp]=E_{k-1}$が直接の計算で分かるので、$\dot\ell$は$Y$の中心化$Y-p$の1次結合として$\dot\ell=V^{-1}(Y-p)$、$I=V^{-1}$となる（$\dot\ell$は$Y$の1次式で平均$0$だから$\dot\ell=M(Y-p)$と書け、$E[(Y-p)\dot\ell\transp]=VM\transp=E_{k-1}$）。$U_n=\sqrt nI(\pi'-p')$（$'$は最初の$k-1$成分）だから
+\[
+U_n\transp I^{-1}U_n=n(\pi'-p')\transp I(\pi'-p').
+\]
+$I_{jm}=\delta_{jm}/p_j+1/p_k$と$\sum_{j<k}(\pi_j-p_j)=-(\pi_k-p_k)$より、右辺は$X^2$になる。
+\end{proof}
+
+\noindent 母数を推定する場合、$p=p(\eta)$（$\eta\in\R^s$）とする。
+
+\begin{kei}[度数データから推定する場合]\label{kei:13-grouped}
+(H1) 度数は多項分布（確率$p(\eta_0)$、すべて正）に従う。(H2) $p(\eta)$は$\eta_0$の近くで$C^1$級で、$\eta_0$でのヤコビ行列の階数は$s<k-1$。(H3) $\hat\eta_n$は度数の尤度$\prod p_j(\eta)^{n\pi_j}$の（$\eta_0$の近くでの）最大点で、$\sqrt n(\hat\eta_n-\eta_0)=O_p(1)$。このとき$X^2(\hat\eta_n)$と尤度比$\mathrm{LR}_n=2n\sum_j\pi_j\log\{\pi_j/p_j(\hat\eta_n)\}$は、どちらも$\chisq_{k-1-s}$に分布収束し、差は$o_p(1)$である。\ \Shoumei
+\end{kei}
+\begin{proof}
+全体のモデルを$\theta=(p_1,\dots,p_{k-1})$の多項分布とし、$g$を$p(\eta)$の最初の$k-1$成分、$\Theta_0$を$\eta_0$の小さな近傍$U_0$の像$g(U_0)$とする。(H2)のヤコビ行列の階数から、$U_0$を小さくとれば$\norm{g(\eta)-g(\eta')}\ge c\norm{\eta-\eta'}$（$c>0$）で、\cref{thm:13-wilks}の(H3)がみたされる。階級が有限個で$p_j>0$なので$\log p_j(\theta)$は$\theta$について滑らかで、\cref{thm:10-cramer}の(H1)--(H4)がみたされ、\cref{prop:13-suff}(a)より(H4)、(H8)が成り立つ。最尤推定量$\hat\theta=\pi'$は$\sqrt n$の速さをもつ。母数の次元を$k-1$、$l=s$として\cref{thm:13-wilks}の(H1)--(H5)がそろう（内点は(H1)の$p_j>0$、$G$の階数は(H2)）。$\mathrm{LR}_n$の極限は\cref{eq:13-lr}、$X^2(\hat\eta_n)$は\cref{prop:13-pearson}より$\hat I_n=I(g(\hat\eta_n))$のスコア統計量である。$I(\theta)$は連続だから$\hat I_n\to I$（確率収束）。\cref{thm:13-equiv}の証明のスコアの部分は、\cref{eq:13-score}と$\hat I_n\to I$だけを使い、$R$を使わないので、$X^2(\hat\eta_n)=\mathrm{LR}_n+o_p(1)$である。
+\end{proof}
+
+独立性の検定や、度数データから母数を推定する適合度検定の「自由度は$k-1-s$」は、この系である。
+
+\paragraph{引く数が$s$になる理由}
+証明を追わずに、式の形でも確かめておく。$p_j=p_j(\eta_0)$とし、$V_n$を$V_{nj}=\sqrt n(\pi_j-p_j)/\sqrt{p_j}$を並べたベクトル、$B$を$B_{jm}=\partial_mp_j(\eta_0)/\sqrt{p_j}$の行列とする。度数のスコアは、階級$A_j$に入った観測1個につき$\nabla p_j/p_j$で、$\sum_j\nabla p_j=0$だから、その和を$\sqrt n$で割ると$B\transp V_n$になる。情報量は$J_{\mathrm g}=B\transp B$である。\cref{thm:13-wilks}の\cref{eq:13-est}を全体の多項分布に当てて$\eta$の言葉に直すと、$\sqrt n(\hat\eta_n-\eta_0)=J_{\mathrm g}^{-1}B\transp V_n+o_p(1)$で、
+\[
+\Bigl(\sqrt n\,\frac{\pi_j-p_j(\hat\eta_n)}{\sqrt{p_j}}\Bigr)_j=(E_k-P_B)V_n+o_p(1),\qquad P_B=B(B\transp B)^{-1}B\transp .
+\]
+$P_B$は$B$の列が張る空間への直交射影である。$V_n$の極限の共分散は$E_k-ee\transp$（$e=(\sqrt{p_1},\dots,\sqrt{p_k})\transp$）で、$B\transp e=\sum_j\nabla p_j=0$だから、残差の極限の共分散は$E_k-ee\transp-P_B$になる。これは$k-1-s$次元への直交射影で、長さの2乗は$\chisq_{k-1-s}$に従う。推定した$\eta$が、$V_n$の$s$個の方向を\textbf{ちょうど全部}取り除くのである。では、\textbf{階級に分ける前の生のデータ}から$\eta$を推定すると、どうなるだろうか。連続な分布の当てはめで、生データの平均と分散を使って期待度数を作る場合がこれである。
+
+\begin{teiri}[チェルノフ・レーマン]\label{thm:13-cl}
+次を仮定する。
+(H1) $X_i$は独立に$p_{\eta_0}$に従う（$\eta\in\R^s$）。$\eta_0$は内点で、DQM、情報量$J=P\dot\ell\dot\ell\transp$は正則。
+(H2) 階級$A_1,\dots,A_k$は$n$によらず固定した可測な分割で、$p_j(\eta_0)=P_{\eta_0}(A_j)>0$。
+(H3) 生データの推定量$\tilde\eta_n$は$\sqrt n(\tilde\eta_n-\eta_0)=J^{-1}\Delta_n+o_p(1)$をみたす（\cref{thm:10-cramer}の条件の下の最尤推定量はこれをみたす）。
+(H4) $k\times s$行列$B=(B_{jm})$、$B_{jm}=P(\ind_{A_j}\dot\ell_m)/\sqrt{p_j(\eta_0)}$の階数は$s$。
+
+このとき
+\[
+X^2(\tilde\eta_n)\xrightarrow{d}\chisq_{k-1-s}+\sum_{i=1}^s\lambda_iZ_i^2,\qquad0\le\lambda_i<1,
+\]
+右辺の各項は独立で$Z_i\sim\Normal(0,1)$（$k=1+s$なら第1項は$0$）。$J_{\mathrm g}=B\transp B$（度数の情報量）とすると、$\lambda_i$は$J^{-1/2}(J-J_{\mathrm g})J^{-1/2}$の固有値である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$p_j=p_j(\eta_0)$、$e=(\sqrt{p_1},\dots,\sqrt{p_k})\transp$（長さ$1$）とおく。有界な$\ind_{A_j}$に\cref{lem:11-mean}を使うと（(H1)のDQM）、$p_j(\eta)$は$\eta_0$で微分可能で、勾配は$P(\ind_{A_j}\dot\ell)$である。(H3)より$\sqrt n(\tilde\eta_n-\eta_0)=O_p(1)$だから
+\[
+\sqrt n\frac{\pi_j-p_j(\tilde\eta_n)}{\sqrt{p_j}}=V_{nj}-(BJ^{-1}\Delta_n)_j+o_p(1),\qquad V_{nj}=\frac1{\sqrt n}\sum_i\frac{\ind_{A_j}(X_i)-p_j}{\sqrt{p_j}}.
+\]
+分母は$p_j(\tilde\eta_n)\to p_j>0$（確率収束）なので、$X^2(\tilde\eta_n)=\norm{Y_n}^2+o_p(1)$、$Y_n=V_n-BJ^{-1}\Delta_n$。$(V_n,\Delta_n)$は独立同分布の平均$0$で2乗可積分なベクトルの和だから、多次元の中心極限定理で正規の極限をもつ。共分散は$\Cov V=E_k-ee\transp$、$\Cov(V,\Delta)=B$、$\Cov\Delta=J$。よって$Y_n\xrightarrow{d}Y\sim\Normal(0,\Sigma)$（PR2 系9.3）で
+\[
+\Sigma=E_k-ee\transp-BJ^{-1}B\transp-BJ^{-1}B\transp+BJ^{-1}JJ^{-1}B\transp=E_k-ee\transp-MM\transp,\quad M=BJ^{-1/2}.
+\]
+次に固有値を調べる。$B\transp e$の第$m$成分は$\sum_jP(\ind_{A_j}\dot\ell_m)=P\dot\ell_m=0$。また観測が入る階級の番号を$\xi$とすると、$m(\xi)=E[\dot\ell\mid\xi]$は階級$A_j$の上で$P(\ind_{A_j}\dot\ell)/p_j$で、$J_{\mathrm g}=E[m(\xi)m(\xi)\transp]$、$J-J_{\mathrm g}=E[\{\dot\ell-m(\xi)\}\{\dot\ell-m(\xi)\}\transp]$は非負定値である。したがって$M\transp M=J^{-1/2}J_{\mathrm g}J^{-1/2}$の固有値$\mu_i$は、$\mu_i\le1$で、(H4)より$\mu_i>0$。固有ベクトル$v_i$に対し$u_i=Mv_i/\sqrt{\mu_i}$は正規直交で、$MM\transp=\sum_i\mu_iu_iu_i\transp$、$u_i\transp e=v_i\transp J^{-1/2}B\transp e/\sqrt{\mu_i}=0$。$e,u_1,\dots,u_s$を含む正規直交基底をとると、$\Sigma$の固有値は、$e$の方向が$0$、$u_i$の方向が$1-\mu_i$、残りの$k-1-s$方向が$1$である。この基底の座標は無相関な正規なので独立（PR2 定理9.6）。$\norm{Y_n}^2$の極限$\norm Y^2$は主張の形で、$\lambda_i=1-\mu_i\in[0,1)$。
+\end{proof}
+
+\noindent \textbf{度数からの推定との違い}：生データの推定量が取り除くのは$BJ^{-1}\Delta_n$である。$\Delta_n$には、階級の中のどこに観測が落ちたかという、度数$V_n$にない情報が入っている。そのため$BJ^{-1}\Delta_n$は$V_n$の$B$方向の成分と一致せず、その方向のばらつきが$\lambda_i=1-\mu_i$だけ残る。$\mu_i$は「度数がもつ情報の割合」で、階級を細かくして$J_{\mathrm g}$が$J$に近づけば、$\lambda_i$は$0$に近づく。
+
+\textbf{使った仮定}：(H1)のDQMと$J$の正則性は微分と$J^{-1}$に、(H2)の固定した分割は和が独立同分布になることに、(H3)は$p_j(\tilde\eta_n)$の展開に、(H4)は$\lambda_i<1$に使った。(H4)がないと$\lambda_i=1$の方向が現れる。階級の境界をデータから選ぶ場合は(H2)の外で、この定理は扱わない。(H2)が結論に必要かどうかは未確認である。原論文は\cite{chernofflehmann1954}である。
+
+\noindent この極限は$\chisq_{k-1-s}$と$\chisq_{k-1}$の間にある。$s+1<k$で、$\chisq_{k-1-s,\alpha}$で棄却すると、極限の第1種の過誤の確率は$\alpha$以上で、$\lambda_i$の1つでも正なら$\alpha$より大きい（非負の$\lambda_iZ_i^2$を足すから）。$\chisq_{k-1,\alpha}$を使えば$\alpha$以下になる。
+
+\begin{rei}[正規分布の平均を生データから推定する]\label{ex:13-cl}
+$\Normal(\eta,1)$（真値$\eta_0=0$）で、階級は$(-\infty,-1]$、$(-1,0]$、$(0,1]$、$(1,\infty)$の4つとし、$\tilde\eta_n=\bar X$とする。$\dot\ell=x$、$J=1$。$\int_a^bx\phi(x)\dd x=\phi(a)-\phi(b)$だから、$j=1,2,3,4$の$P(\ind_{A_j}\dot\ell)$は順に
+\[
+-\phi(1),\quad\phi(1)-\phi(0),\quad\phi(0)-\phi(1),\quad\phi(1).
+\]
+付表より$e^{0.50}=1.6487$なので$\phi(1)=\phi(0)/1.6487=0.2420$（$\phi(0)=0.3989$）、$p_j$は$0.1587,0.3413,0.3413,0.1587$。
+\[
+J_{\mathrm g}=2\Bigl(\frac{0.2420^2}{0.1587}+\frac{0.1569^2}{0.3413}\Bigr)=0.882,\qquad\lambda=1-0.882=0.118.
+\]
+極限は$\chisq_2+0.118Z^2$である。$\chisq_{2,0.05}=5.99$で棄却すると、極限の第1種の過誤の確率は$5\%$より大きくなる（数値積分では約$5.3$\%）。階級を2つにすると（境界$0$）$k-1-s=0$で、$\lambda=1-4\phi(0)^2=1-2/\pi=0.363$となる。
+\end{rei}
+
+\section{母数の次元が増えるとき}\label{sec:13-high}
+
+ここまでは$k$を固定した。$p$個の母数を$n$とともに増やし、$p/n\to\kappa>0$とすると、\cref{thm:13-wilks}の近似は一般には成り立たない。ただし例外もある。正規の回帰$Y=X\beta+\varepsilon$（$\varepsilon\sim\Normal(0,\sigma^2E_n)$、$X$は固定した$n\times p$行列で階数$p$）で$H_0:\beta=0$を調べるとき、$\sigma^2$が\textbf{既知}なら、$\mathrm{LR}=\norm{P_XY}^2/\sigma^2$（$P_X$は$X$の列空間への射影）で、どんな$n,p$でも厳密に$\chisq_p$に従う。$\sigma^2$が\textbf{未知}なら、そうならない。
+
+\begin{meidai}[分散が未知の回帰]\label{prop:13-reg}
+上の回帰で$\sigma^2$が未知とし、$p<n$、$p/n\to\kappa\in(0,1)$とする（$X$は$n$ごとに階数$p$）。$H_0$の下で
+\[
+\frac{\mathrm{LR}}n\to-\log(1-\kappa)>\kappa\qquad(\text{確率収束}),
+\]
+したがって$P(\mathrm{LR}>\chisq_{p,\alpha})\to1$（どの$\alpha\in(0,1)$でも）。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$Y$は平均$X\beta$、共分散$\sigma^2E_n$の正規分布に従い、尤度は$(2\pi\sigma^2)^{-n/2}\exp\{-\norm{Y-X\beta}^2/(2\sigma^2)\}$。対数をとって$\beta$、$\sigma^2$で微分すると、全体では$\hat\beta=(X\transp X)^{-1}X\transp Y$、$\hat\sigma^2=\mathrm{RSS}/n$（$\mathrm{RSS}=\norm{(E_n-P_X)Y}^2$）、$\beta=0$では$\hat\sigma_0^2=\norm Y^2/n$が最大点（対数尤度は$\sigma^2\to0,\infty$で$-\infty$に行き、停留点が1つ）。代入して、$\mathrm{SSR}=\norm{P_XY}^2$とおくと
+\[
+\mathrm{LR}=n\log\Bigl(1+\frac{\mathrm{SSR}}{\mathrm{RSS}}\Bigr).
+\]
+$H_0$の下で、$\mathrm{SSR}/\sigma^2$と$\mathrm{RSS}/\sigma^2$は独立な$\chisq_p$と$\chisq_{n-p}$（直交する射影なので無相関で同時に正規、PR2 定理9.6）。$\chisq_m$は独立な標準正規の2乗$m$個の和だから、大数の法則より$m\to\infty$で$\chisq_m/m\to1$（確率収束）。よって$\mathrm{SSR}/(n\sigma^2)\to\kappa$、$\mathrm{RSS}/(n\sigma^2)\to1-\kappa$で、前半が出る。$-\log(1-\kappa)>\kappa$は、$f(t)=-\log(1-t)-t$が$f(0)=0$、$f'(t)=t/(1-t)>0$をみたすことによる。$\chisq_p/p\to1$より$\chisq_{p,\alpha}/n\to\kappa$だから、後半が出る。
+\end{proof}
+
+\noindent $\kappa=0.5$では$\mathrm{LR}/n\to\log2=0.693$で、近似の中心$0.5$を大きく超える（付表より$\log_{10}2=0.3010$）。$p$を固定すれば$n\log(1+\chisq_p/\chisq_{n-p})$は$\chisq_p$に収束する。同じ回帰の$F$検定は有限の$n$で厳密なので、こちらは使える。
+
+ロジスティック回帰でも、説明変数が独立な正規分布に従い、最尤推定量が存在する範囲の設定で$p/n$が定数に近づくと、1つの係数が$0$かを調べる尤度比統計量は、古典的な$\chisq_1$分布ではなく、それを$1$より大きい定数倍した分布に近づくことが示されている（スーとカンデス\cite{surcandes2019}。\Inyou）。正確な仮定と定数の形は文献による。ここで証明したのは、正規の回帰の場合だけである。
+
+\begin{linkbox}
+\textbf{この冊}：\cref{prop:11-chisq}の2次形式の非心度は、\cref{thm:13-local,thm:13-equiv}の形になる。第11章の\cref{reidai:11-normal2}で残した「直交しない場合の検定」は\cref{kei:13-eff}である。境界や識別できない場合は\cref{ch:14}で扱う。\textbf{生存時間解析}：コックスモデルのワルド検定とスコア検定はSV2 第7章（系7.21、系7.22）で、独立同分布の尤度ではなく部分尤度とマルチンゲールで示した。SV1 第8章（定理8.12の節）にも、部分尤度の3つの検定がある。\textbf{第I巻}：有限標本の検定の最適性は第8章。\textbf{PR2}：第4章で予告した尤度比統計量の$\chisq$極限は\cref{thm:13-wilks}である。\textbf{既存ノート}：計算の練習は「尤度比検定」「ワルド検定」「スコア検定」「適合度検定」にある。\textbf{文献}：\cite{vandervaart1998,ferguson1996}。
+\end{linkbox}
+
+\needspace{8\baselineskip}
+\section{演習}\label{sec:13-ex}
+
+\noindent A は確認、B は標準、C は発展である。時間は目安である。付表の値は必要に応じて用いてよい。
+
+\begin{enshu}\label{enshu:13-A1}\Nan{A}（目安10分。道具：\cref{def:13-stats}）\quad
+$X_i$は独立に平均$\lambda>0$のポアソン分布に従う。$H_0:\lambda=2$について、$n=50$、$\bar x=2.6$のときの3つの統計量（ワルドは母数$\lambda$で$\hat I_n=I(\hat\lambda)$、スコアは$I(2)$）を求め、水準5\%で判定せよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:13-A2}\Nan{A}（目安10分。道具：\cref{def:13-stats,prop:13-inv}）\quad
+$X_i$は独立に指数分布（率$\lambda>0$）に従い、$H_0:\lambda=1$。$n=100$、$\bar x=1.25$とする。(1) 母数$\lambda$と平均$\mu=1/\lambda$のそれぞれで、ワルド統計量（帰無仮説の式は$\lambda-1$と$\mu-1$、$\hat I_n$は最尤推定値の情報量）を求めよ。(2) スコア統計量と尤度比統計量を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:13-A3}\Nan{A}（目安15分。道具：\cref{kei:13-eff}）\quad
+2次元の観測が独立に平均$(\mu_1,\mu_2)$、既知の共分散行列$\bigl(\begin{smallmatrix}4&2\\2&2\end{smallmatrix}\bigr)$の正規分布に従う。$\theta_0$から$h/\sqrt n$だけずれた対立仮説で、(1) $H_0:\mu_1=0$（$\mu_2$未知）の非心度と、$\mu_2$が既知の場合の非心度を求めよ。(2) $H_0:\mu_1=\mu_2$の非心度を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:13-A4}\Nan{A}（目安15分。道具：\cref{kei:13-grouped}）\quad
+$r\times c$分割表（多項分布、すべてのセル確率が正、$r,c\ge2$）の独立性$p_{ij}=a_ib_j$の尤度比検定について、帰無仮説の滑らかさ（階数）を確かめ、自由度を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:13-B1}\Nan{B}（目安25分。道具：\cref{thm:13-equiv,kei:13-eff}）\quad
+$(X_i,Y_i)$は独立で、$X_i$と$Y_i$は独立に平均$\lambda_1,\lambda_2$のポアソン分布に従う。$H_0:\lambda_1=\lambda_2$。(1) ワルド（$R=\lambda_1-\lambda_2$）、スコア、尤度比を$\bar x,\bar y$で表せ。(2) $n=20$、$\bar x=3.0$、$\bar y=4.2$の値を求めよ。(3) $\lambda_j=\lambda_0+h_j/\sqrt n$の下の非心度を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:13-B2}\Nan{B}（目安25分。道具：\cref{kei:13-grouped}）\quad
+遺伝子型の度数が$(AA,Aa,aa)=(30,40,30)$であった。ハーディ・ワインベルグの平衡$(\theta^2,2\theta(1-\theta),(1-\theta)^2)$（$0<\theta<1$）の当てはまりを、度数の尤度の最尤推定量を使い、ピアソンの統計量と尤度比で水準5\%で調べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:13-B3}\Nan{B}（目安30分。道具：\cref{def:13-stats,prop:13-inv}）\quad
+$X_i$は独立に$\Normal(\mu,v)$に従い、$\mu,v$は未知、$H_0:v=1$。$n=40$で、$\hat v=n^{-1}\sum(x_i-\bar x)^2=1.5$とする。(1) 尤度比、ワルド（母数$v$、$R=v-1$）、スコア（期待情報量）を求め、水準5\%の判定を比べよ。(2) 母数を$\sigma=\sqrt v$にし、$R=\sigma-1$としたワルドを求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:13-B4}\Nan{B}（目安20分。道具：\cref{thm:13-local}）\quad
+ベルヌーイ分布の$H_0:p=0.5$を水準5\%の両側検定で調べる。真の値が$p=0.6$のとき、検出力$0.8$に必要な$n$を、局所対立仮説の近似で求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:13-B5}\Nan{B}（目安25分。道具：\cref{thm:13-wilks,kei:13-eff}）\quad
+$X_i$は独立に2次元の$\Normal(\theta,E_2)$に従い、$H_0:\norm\theta=1$。(1) 尤度比統計量を求め、帰無分布の極限を示せ。(2) $\theta_0$（$\norm{\theta_0}=1$）から$h/\sqrt n$ずれたときの非心度を求め、幾何的な意味を述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:13-B6}\Nan{B}（目安20分。道具：大数の法則と連続写像定理）\quad
+$X_i$は独立に平均$2$のポアソン分布に従うが、$H_0:\lambda=1$を検定する。$\mathrm{LR}_n/n$、$\mathrm W_n/n$（母数$\lambda$、$\hat I_n=I(\bar X)$）、$\mathrm S_n/n$（$I(1)$）の確率収束の極限を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:13-C1}\Nan{C}（目安45分。道具：\cref{thm:13-equiv}）\quad
+$X_i$は独立に2次元の$\Normal(\theta,E_2)$に従い、$H_0$は「$\theta_1\theta_2=1$」とする（$\theta_2\ne0$）。(1) $R_a=\theta_1\theta_2-1$と$R_b=\theta_1-1/\theta_2$のワルド統計量を求めよ。(2) $n=10$、$\bar x=(2,1)$で値を比べよ。(3) 帰無仮説の下で2つの差が$o_p(1)$になることを示し、(2)の違いと矛盾しない理由を述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:13-C2}\Nan{C}（目安40分。道具：\cref{thm:13-cl}）\quad
+$X_i$は独立に指数分布（率$\lambda$）に従う。$\lambda_0>0$に対し$c=(\log2)/\lambda_0$（固定）で、階級を$[0,c]$、$(c,\infty)$とし、生データの最尤推定量$\tilde\lambda=1/\bar X$を使う。(1) 真値$\lambda_0$で$X^2(\tilde\lambda)$の極限分布を求めよ。(2) 誤って$\chisq_{1,0.05}$で棄却すると、極限の第1種の過誤の確率はいくつか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:13-C3}\Nan{C}（目安40分。道具：大数の法則、\cref{sec:13-high}の考え方）\quad
+$j=1,\dots,p$について$X_{j1},X_{j2}$が独立に$\Normal(\mu_j,\sigma^2)$に従う（組をまたいで独立）。$\mu_j$はすべて未知で、$H_0:\sigma^2=\sigma_0^2$。(1) 尤度比統計量$\mathrm{LR}_p$を求めよ。(2) $H_0$の下で、$p\to\infty$のときの$\mathrm{LR}_p/p$の確率収束の極限を求め、$\chisq_{1,\alpha}$で棄却する検定の第1種の過誤の確率の極限を述べよ。(3) 有限の$p$で水準が厳密な検定を1つ与えよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:13-C4}\Nan{C}（目安50分。道具：\cref{thm:13-equiv,thm:13-local}）\quad
+$\theta=(\theta_1,\theta_2)\in\R^2$、$H_0:\theta_1=\theta_{10}$。\cref{thm:13-equiv}の(H1)--(H8)（(H6)は\cref{thm:13-local}のもの）を仮定する。$\hat\theta_0=(\theta_{10},\hat\theta_{20})$として、攪乱母数の推定を無視した統計量$\mathrm S_n'=U_{n1}(\hat\theta_0)^2/I_{11}(\hat\theta_0)$（$I$は$\theta_0$で連続とする）の$P_{n,h}$の下の極限を求めよ。$I_{12}\ne0$のとき、これを$\chisq_{1,\alpha}$で棄却する検定の水準はどうなるか。
+\end{enshu}
+
+\needspace{16\baselineskip}
+\begin{summarybox}
+\begin{itemize}
+\item 独立同分布、内点、$I$が正則、帰無仮説が$l$次元の滑らかな部分多様体、一様な2次展開、両方の推定量の$\sqrt n$の速さと近似的な最大化の下で、$\mathrm{LR}_n=d_I(Z_n,T)^2+o_p(1)\to\chisq_{k-l}$（$l<k$。推定量が全体の最大点なら$\mathrm{LR}_n=-2\log\Lambda$。\cref{thm:13-wilks}）。
+\item さらにDQMがあれば、$P_{\theta_0+h/\sqrt n}$の下で$\chisq_{k-l}(d_I(h,T)^2)$（\cref{thm:13-local}）。$\theta_1=\theta_{10}$の検定では非心度は$h_1\transp I_{11\cdot2}h_1$。
+\item 上の仮定に加えて、$R$が$C^1$級で階数$k-l$、情報量の推定が一致し、スコアの1次展開があれば、ワルド・スコア・尤度比は$P_{n,0}$（と$P_{n,h}$）の下で$o_p(1)$の差しかない（\cref{thm:13-equiv}）。固定した対立仮説や有限の$n$では違うことがある。
+\item 期待情報量を使えば、スコアと尤度比は、1対1で滑らかな（ヤコビ行列が正則な）母数変換で変わらない。ワルドは、帰無仮説の式$R$を取り直す（新しい母数で「母数$-$帰無値」にするなど）と一般に変わる。$R\circ\kappa$のまま使えば変わらない。
+\item 適合度検定で自由度$k-1-s$は度数データからの推定の話。固定した階級で生データの最尤推定量を使うと、\cref{thm:13-cl}の条件の下で$\chisq_{k-1-s}+\sum\lambda_iZ_i^2$。
+\item 端の母数、交わる帰無仮説、$I$の退化、次元の増加では、そのままは使えない。
+\end{itemize}
+\end{summarybox}
