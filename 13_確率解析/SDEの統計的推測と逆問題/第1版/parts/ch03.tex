@@ -1,0 +1,759 @@
+% 第2章は後で書くので、章番号を 3 にそろえる
+\setcounter{chapter}{2}
+\chapter{離散観測I：漸近枠組みと擬似尤度}\label{ch:03}
+
+現実のデータは道そのものではなく、とびとびの時刻の値$X_0,X_\Delta,X_{2\Delta},\dots,X_{n\Delta}$である。第1章の尤度は道全体を使うので、そのままは書けない。いちばん手軽な代わりは、区間$\Delta$の間は係数が変わらないとみなして、増分を正規分布で近似することである。この近似は便利だが、真のモデルではない。この章の問いは、近似で作った推定量が何に収束するのか、そして何をどの速さで大きく（または小さく）すれば真の値に届くのか、である。
+
+答えは観測の仕方で変わる。間隔$\Delta$を固定すると、観測をいくら増やしても偏りが残る。$\Delta\to0$かつ$n\Delta\to\infty$なら偏りは消えるが、信頼区間の中心まで正しくするには$\Delta$が十分速く$0$に近づく必要がある。期間$n\Delta=T$を固定すると、ドリフトは分からないままで、拡散の母数だけが分かる。このとき推定誤差の分散は確率変数になりうるので、収束の新しい強さ（安定収束）が要る。章全体は、序章で述べた非対称性の第1（ドリフトと拡散係数で情報の増え方が違う）を、離散観測の側から調べている。
+
+\begin{goalbox}
+\begin{enumerate}
+\item オイラー近似の尤度を、正規分布の密度から組み立てて書ける。
+\item オルンシュタイン・ウーレンベック（OU）過程で、間隔を固定したときの推定量の極限を計算し、偏りの向きと大きさを言える。
+\item 「偏りが$O(\Delta)$」から、条件$n\Delta^3\to0$、$n\Delta^2\to0$を導ける。
+\item 生成作用素を使って、条件付き平均と分散を$\Delta$の2次まで展開できる。
+\item 期間を固定したときの拡散母数の極限分布を述べ、信頼区間を作るのに何が要るかを説明できる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad 序章、第1章。PR3 第12章（二次変分、安定収束）と第14章（定常過程とエルゴード定理）、PR4 第4章（マルチンゲール表現、中心極限定理）、第5章（ストラトノビッチ型と伊藤型）、第6章（強解とモーメント）、第7章（線形確率微分方程式）。第2章の結果は使わない。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{この章の記号}\label{tab:03-symbols}
+\begin{tabular}{L{34mm}L{118mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$\Delta$、$n$、$t_i=i\Delta$ & 観測間隔、増分の個数、観測時刻。$\Delta_n$と書けば$n$とともに動く \\
+$X_i$、$\Delta_iX$ & $X_{t_i}$（$i=0,\dots,n$）、$X_{i+1}-X_i$（$i=0,\dots,n-1$）。$\Delta_iW$も同じ \\
+$\alpha$、$\beta$、$a=\sigma^2$ & ドリフトと拡散の母数、拡散係数の2乗（1次元） \\
+$U_n$ & オイラー対比関数（\cref{def:03-contrast}） \\
+$\theta$、$\sigma$、$s=\sigma^2$ & OU過程$\dd X=-\theta X\,\dd t+\sigma\,\dd W$の母数と、対比関数の中で動かす分散 \\
+$\phi$、$v$、$v_\Delta$ & $e^{-\theta\Delta}$、定常分散$\sigma^2/(2\theta)$、1刻みの条件付き分散$v(1-\phi^2)$ \\
+$\theta^*_\Delta$、$s^*_\Delta$ & $(1-\phi)/\Delta$、$v_\Delta/\Delta$（\cref{thm:03-fixed}の極限） \\
+$\hat\theta_n$、$\hat s_n$ & OU過程のオイラー推定量 \\
+$\eta_{i+1}$、$m_n$ & $X_{i+1}-\phi X_i$、$\frac1n\sum_{i<n}X_i^2$ \\
+$L$ & 生成作用素$Lf=bf'+\frac12af''$ \\
+$I_b$、$I_\sigma$ & 単位時間あたりのドリフトの情報量、1観測あたりの拡散の情報量 \\
+$T$ & 固定した期間（\cref{sec:03-infill}では$\Delta=T/n$） \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\section*{証明なしに使う事実}
+番号で引くものを先に並べる。時間平均の収束にはPR3 定理14.24（定常なガウス列で自己共分散が$0$に近づけばエルゴード的）と系14.21（定常エルゴード列の時間平均）を使う。安定収束には、PR3 定義12.25、定理12.26（同時収束）、系12.27（スチューデント化）、定理12.29（混合正規への安定収束）を使う。SDEについては、PR4 定理7.1と定理7.7（線形SDEの解、OU過程の遷移分布）、定理6.10と命題6.8（強解の存在とモーメント）、定理3.4（伊藤の公式）、定理4.18（局所マルチンゲールの表現）、定理4.23（1次元の連続マルチンゲールの中心極限定理）、定理5.9（ストラトノビッチ型と伊藤型の変換）を使う。漸近の枠組みは序章の\cref{tab:00-frames}の(F2)から(F4)を引く。
+
+\section{オイラー近似の尤度}\label{sec:03-contrast}
+まず、真の尤度がなぜ使いにくいかを見る。解$X$はマルコフ過程なので、観測値の同時密度は、推移密度$p_\Delta(y\mid x)$の積$\prod_ip_\Delta(X_{i+1}\mid X_i)$になる（出発点$X_0$は定数とする）。OU過程では$p_\Delta$が正規分布で書ける（PR4 定理7.7）。しかし一般の係数では、$p_\Delta$は前進方程式の解で、式には書けない。そこで推移密度を、区間の初めの係数で凍らせた正規分布で置き換える。これはオイラー・丸山法の1刻みの分布である（PR4 第9章）。
+
+尤度を順に組み立てる。\textbf{確率モデル}として、$X_i=x$を与えたとき$X_{i+1}$は$\Normal(x+b(x,\alpha)\Delta,\;a(x,\beta)\Delta)$に従うとする。これは真のモデルではなく、代わりのモデルである。\textbf{密度}は
+\[
+f(y\mid x;\alpha,\beta)=\frac1{\sqrt{2\pi a(x,\beta)\Delta}}\exp\Bigl\{-\frac{(y-x-b(x,\alpha)\Delta)^2}{2a(x,\beta)\Delta}\Bigr\}\qquad(y\in\R),
+\]
+\textbf{尤度}は$L_n(\alpha,\beta)=\prod_{i=0}^{n-1}f(X_{i+1}\mid X_i;\alpha,\beta)$である。したがって
+\[
+-2\log L_n=\sum_{i=0}^{n-1}\Bigl\{\frac{(\Delta_iX-b(X_i,\alpha)\Delta)^2}{a(X_i,\beta)\Delta}+\log a(X_i,\beta)\Bigr\}+n\log(2\pi\Delta).
+\]
+最後の項は母数を含まない。
+
+\begin{teigi}[オイラー対比関数]\label{def:03-contrast}
+$a=\sigma^2>0$とする。
+\[
+U_n(\alpha,\beta)=\sum_{i=0}^{n-1}\Bigl\{\frac{(\Delta_iX-b(X_i,\alpha)\Delta)^2}{a(X_i,\beta)\Delta}+\log a(X_i,\beta)\Bigr\}
+\]
+を\emphx{オイラー対比関数}という。$U_n$を最小にする$(\hat\alpha_n,\hat\beta_n)$（存在する場合）を、オイラー擬似尤度推定量という。
+\end{teigi}
+$U_n$の最小化は、代わりのモデルの最尤推定である。当てはまる例はOU過程で、$b=-\theta x$、$a=s$とおけば$U_n(\theta,s)=\sum(\Delta_iX+\theta X_i\Delta)^2/(s\Delta)+n\log s$となる。紛らわしいが違うのは、厳密な推移密度$\Normal(\phi x,v_\Delta)$で作った$-2\log$尤度である。こちらは真の条件付き尤度で、平均と分散が$\theta$の別の関数になる。
+
+\paragraph{母数について線形なら、最小化は重みつきの最小2乗法である}
+応用でよく使う形は、ドリフトが母数について線形で、拡散が$a(x,\beta)=s\,g(x)$（$g>0$は既知、$s>0$が母数）の場合である。$b(x,\alpha)=\alpha\transp f(x)$（$f$は既知のベクトル値関数）とすると
+\[
+U_n(\alpha,s)=\frac1s\sum_i\frac{(\Delta_iX-\alpha\transp f(X_i)\Delta)^2}{g(X_i)\Delta}+n\log s+\sum_i\log g(X_i).
+\]
+$s$がいくつであっても、$\alpha$の最小点は第1の和の最小点である。$\alpha$で微分すると正規方程式
+\[
+G\alpha=h,\qquad G=\Delta\sum_i\frac{f(X_i)f(X_i)\transp}{g(X_i)},\quad h=\sum_i\frac{f(X_i)\,\Delta_iX}{g(X_i)}
+\]
+になる。$G$が正定値なら解$\hat\alpha=G^{-1}h$がただ1つの最小点で、残差平方和$R=\sum(\Delta_iX-\hat\alpha\transp f(X_i)\Delta)^2/g(X_i)$が正なら、$\hat s=R/(n\Delta)$が$s$についてのただ1つの最小点である。$\hat\alpha$は、第1章の\cref{prop:01-linear}の正規方程式で、積分を左端の和に置き換えたものになっている。
+
+\begin{rei}[コックス・インガーソル・ロス（CIR）過程]\label{rei:03-cir}
+$\dd X=\kappa(m-X)\,\dd t+\gamma\sqrt X\,\dd W$で、観測値はすべて正とする。$b=c_1-c_2x$（$c_1=\kappa m$、$c_2=\kappa$）、$g(x)=x$、$s=\gamma^2$である。正規方程式は
+\[
+\Delta\Bigl(c_1\sum X_i^{-1}-c_2n\Bigr)=\sum\frac{\Delta_iX}{X_i},\qquad\Delta\Bigl(c_1n-c_2\sum X_i\Bigr)=X_n-X_0
+\]
+（和は$i<n$）。解の分母$\sum X_i^{-1}\sum X_i-n^2$はコーシー・シュワルツの不等式より$0$以上で、$0$になるのは$X_0,\dots,X_{n-1}$がすべて等しいときだけである。解が$c_2>0$をみたすとは限らないので、母数の範囲を決めているときは、範囲の境界も調べる。代わりのモデルは正規分布なので次の値が負になる確率を含むが、真のCIR過程は負にならない。この食い違いは$\Delta$が大きいほど大きい。
+\end{rei}
+
+\begin{rei}[双安定な系]\label{rei:03-well}
+$\dd X=(\theta_1X-\theta_2X^3)\,\dd t+\sigma\,\dd W$では$f(x)=(x,-x^3)\transp$、$g=1$で
+\[
+G=\Delta\begin{pmatrix}\sum X_i^2&-\sum X_i^4\\-\sum X_i^4&\sum X_i^6\end{pmatrix},\qquad h=\begin{pmatrix}\sum X_i\,\Delta_iX\\-\sum X_i^3\,\Delta_iX\end{pmatrix}.
+\]
+$0$でない観測値のうち、2乗の値が違うものが2つあれば、$x$と$x^3$はそれらの点で線形独立で、$G$は正定値になる。雑音が小さく道が一方の井戸にとどまる場合は、$X_i^2$がほぼ一定なので$G$はほぼ退化し、$\hat\theta_1$と$\hat\theta_2$は強く相関する。よく決まるのは井戸の位置$\pm\sqrt{\theta_1/\theta_2}$を決める比$\theta_1/\theta_2$である。個々の値の精度は、$G$がほぼ退化していても、それだけで悪くなるとは限らない。$\theta_1,\theta_2>0$として井戸の中心$c=\sqrt{\theta_1/\theta_2}$の近くで線形化すると、$Y=X-c$は戻る速さ$2\theta_1$のOU過程$\dd Y=-2\theta_1Y\,\dd t+\sigma\,\dd W$に近い。期間$T=n\Delta$が長いとき、$\hat\theta_1$の標準偏差は$\sqrt{\theta_1/T}$の程度で、$\sigma$を小さくしても$0$に近づかず、期間で決まる（線形化による形式的な見当）。短い記録で誤差が大きいのは、期間が短いためである。
+\end{rei}
+
+\begin{reidai}[5点の記録から手で求める]\label{reidai:03-hand}
+OU過程を$\Delta=0.5$で観測して$(X_0,\dots,X_4)=(2,1,1,0,1)$を得た。(1) オイラー推定量$(\hat\theta,\hat s)$を求めよ。(2) 厳密な推移密度$\Normal(\phi x,\;s(1-\phi^2)/(2\theta))$を使う条件付き最尤推定量を求めて比べよ。
+\end{reidai}
+\begin{kaitou}{reidai:03-hand}
+(1) $\sum_{i<4}X_i^2=4+1+1+0=6$、$\sum_{i<4}X_iX_{i+1}=2+1+0+0=3$なので$\hat\phi=0.5$、$\hat\theta=(1-0.5)/0.5=1$。残差$X_{i+1}-0.5X_i$は$0,\;0.5,\;-0.5,\;1$で$R=1.5$、$\hat s=R/(n\Delta)=1.5/2=0.75$。
+
+(2) \textbf{確率モデル}は$X_{i+1}\mid X_i=x\sim\Normal(\phi x,\tau)$で、$\phi=e^{-\theta\Delta}$、$\tau=s(1-\phi^2)/(2\theta)$。\textbf{密度}は$(2\pi\tau)^{-1/2}\exp\{-(y-\phi x)^2/(2\tau)\}$で、\textbf{尤度}はその4個の積、\textbf{対数尤度}は定数を除いて$-2\log L=\sum(X_{i+1}-\phi X_i)^2/\tau+4\log\tau$である。$(\theta,s)$（$\theta>0$、$s>0$）と$(\phi,\tau)$（$0<\phi<1$、$\tau>0$）は1対1に対応する。$(\phi,\tau)$では、$\phi$について2次関数の最小化、$\tau$について$g(\tau)=R/\tau+4\log\tau$の最小化なので、最小点は$\hat\phi=0.5$（範囲の中）、$\hat\tau=R/4=0.375$である。母数を戻すと
+\[
+\check\theta=-\frac{\log0.5}{0.5}=2\log2,\qquad\check s=\frac{2\check\theta\,\hat\tau}{1-\hat\phi^2}=\frac{2\check\theta\times0.375}{0.75}=\check\theta .
+\]
+付表より$\log_{10}2=0.3010$なので$\log2=2.3026\times0.3010\approx0.693$、$\check\theta=\check s\approx1.39$。同じ4組のデータから、オイラーの値$1$と$0.75$より大きい値が出る。標本が4組では誤差が大きく、この差だけで推定法の良し悪しは決まらない。違いの向きが系統的であることを次の節で示す。
+\end{kaitou}
+
+\section{間隔を固定すると何に収束するか}\label{sec:03-fixed}
+OU過程は、この近似の影響をすべて手で計算できる。\cref{fig:03-onestep}のように、真の条件付き平均は$\phi x=e^{-\theta\Delta}x$だが、代わりのモデルの平均は接線$(1-\theta\Delta)x$である。データは真の曲線に沿って並ぶので、直線のモデルを当てはめると、傾き$1-\hat\theta\Delta$は$\phi$に近づく。
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=3.2cm,y=2.6cm,font=\small]
+\draw[->] (0,0)--(2.3,0) node[right]{$\theta\Delta$};
+\draw[->] (0,-0.15)--(0,1.25) node[above]{1刻みで残る割合};
+\draw[thick,bkblue,domain=0:2.1,samples=60] plot (\x,{exp(-\x)}) node[above]{$e^{-\theta\Delta}$（真）};
+\draw[thick,bkred,domain=0:1.1] plot (\x,{1-\x}) node[right]{$1-\theta\Delta$（代わりのモデル）};
+\draw[dashed] (0.8,0)--(0.8,0.449);
+\draw[dashed] (0.8,0.449)--(0.551,0.449);
+\fill[bkblue] (0.8,0.449) circle (1.6pt);
+\fill[bkred] (0.551,0.449) circle (1.6pt);
+\node[below] at (0.8,0) {真の$\theta\Delta$};
+\node[above right] at (0.05,0.47) {$\theta^*_\Delta\Delta$};
+\draw[->,bkred] (0.3,0.52)--(0.54,0.47);
+\end{tikzpicture}
+\caption{真の割合$e^{-\theta\Delta}$（青の点）を直線$1-\theta\Delta$で説明しようとすると、横軸の値は左にずれる（赤の点）。}
+\label{fig:03-onestep}
+\end{figure}
+
+\begin{teiri}[間隔を固定したオイラー推定量の極限]\label{thm:03-fixed}
+枠組みは(F2)である。(H1) $\dd X=-\theta X\,\dd t+\sigma\,\dd W$で、$\theta>0$、$\sigma>0$は定数。(H2) $X_0$は$\mathcal F_0$-可測な有限の確率変数。(H3) $\Delta>0$を固定し、$X_0,\dots,X_n$を観測する。このとき次が成り立つ。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $n\ge2$なら、a.s.で$U_n(\theta,s)$（$\theta\in\R$、$s>0$）の最小点はただ1つあり、$\hat\phi_n=\sum_{i<n}X_iX_{i+1}\big/\sum_{i<n}X_i^2$、$R_n=\sum_{i<n}(X_{i+1}-\hat\phi_nX_i)^2$を使って
+\[
+\hat\theta_n=\frac{1-\hat\phi_n}{\Delta},\qquad\hat s_n=\frac{R_n}{n\Delta}.
+\]
+\item $n\to\infty$で、a.s.に$\hat\phi_n\to\phi$、$\hat\theta_n\to\theta^*_\Delta=\dfrac{1-e^{-\theta\Delta}}{\Delta}$、$\hat s_n\to s^*_\Delta=\sigma^2\dfrac{1-e^{-2\theta\Delta}}{2\theta\Delta}$。
+\item $\theta^*_\Delta<\theta$、$s^*_\Delta<\sigma^2$である。どちらの推定量も一致推定量でなく、真の値より小さい値に収束する。
+\end{enumerate}
+\Shoumei
+\end{teiri}
+\begin{proof}
+\textbf{(a)}　$n\ge2$とする。(H1)よりOU過程の1刻みの条件付き分布は密度をもつので（PR4 定理7.7、(H2)より$X_0$で条件づけられる）、a.s.で$X_1\ne0$である。よって$\sum_{i<n}X_i^2>0$。また$R_n=0$なら、すべての$i<n$で$X_{i+1}=\hat\phi_nX_i$となる。$X_0=0$の場合は$X_1=0$を意味し、確率$0$である。$X_0\ne0$の場合は$X_2=X_1^2/X_0$を意味し、時刻$\Delta$までの情報を与えると右辺は定数で、$X_2$は密度をもつから、確率$0$である。よってa.s.で$R_n>0$。
+$s>0$を固定すると、$U_n$は$\theta$の2次関数で、$\phi'=1-\theta\Delta$とおけば$\sum(X_{i+1}-\phi'X_i)^2/(s\Delta)+n\log s$である。最小点は$\phi'=\hat\phi_n$だけで、$s$によらない。次に$g(s)=R_n/(s\Delta)+n\log s$は、$g'(s)=(n\Delta s-R_n)/(\Delta s^2)$より、$s=R_n/(n\Delta)$だけで最小になる。
+
+\textbf{(b)}　データを定常な過程と比べる。確率空間を広げて、$X_0$、$W$と独立な$Y_0\sim\Normal(0,v)$を加え、同じ$W$で$Y_0$から出る解を$Y$とする。解の式（PR4 定理7.1）の差をとると$X_i-Y_i=\phi^i(X_0-Y_0)=:d_i$である。$(Y_i)$はPR4 定理7.8より定常なガウス列で、自己共分散は$v\phi^{\abs k}\to0$（(H1)の$\theta>0$と(H3)の$\Delta>0$）。PR3 定理14.24よりエルゴード的で、系14.21より
+\[
+\frac1n\sum_{i<n}Y_i^2\to v,\qquad\frac1n\sum_{i<n}Y_iY_{i+1}\to\phi v\qquad\text{（a.s.）}.
+\]
+（$Y_0^2$と$Y_0Y_1$は可積分である。）$\sum_id_i^2<\infty$なので、コーシー・シュワルツの不等式より$\abs{\frac1n\sum Y_id_i}\le(\frac1n\sum Y_i^2)^{1/2}(\frac1n\sum d_i^2)^{1/2}\to0$。添字が$1$ずれた和も同じである。よって$(X_i)$の2乗の平均、ずれた2乗の平均、積の平均は、それぞれ$v$、$v$、$\phi v$にa.s.に収束する。これより$\hat\phi_n\to\phi$。さらに
+\[
+\frac{R_n}n=\frac1n\sum X_{i+1}^2-2\hat\phi_n\,\frac1n\sum X_iX_{i+1}+\hat\phi_n^2\,\frac1n\sum X_i^2\to v-2\phi^2v+\phi^2v=v(1-\phi^2)=v_\Delta .
+\]
+$\Delta$で割り、$v=\sigma^2/(2\theta)$を入れれば(b)を得る。
+
+\textbf{(c)}　$x>0$で$1-e^{-x}<x$である。$x=\theta\Delta$と$x=2\theta\Delta$に使う。
+\end{proof}
+
+\noindent\textbf{使われる場所。}\cref{sec:03-high}の出発点であり、\cref{sec:03-e2}の実験で確かめる。
+
+\begin{reidai}[偏りの大きさ]\label{reidai:03-bias}
+$\theta=\sigma=1$とする。$\Delta=0.5$と$\Delta=0.1$について、\cref{thm:03-fixed}の極限を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:03-bias}
+付表より$e^{-0.5}\approx0.6065$、$e^{-1}\approx0.3679$、$e^{-0.1}\approx0.9048$、$e^{-0.2}\approx0.8187$。$\Delta=0.5$では$\theta^*_\Delta=(1-0.6065)/0.5\approx0.787$、$s^*_\Delta=(1-0.3679)/1\approx0.632$。$\Delta=0.1$では$\theta^*_\Delta\approx0.952$、$s^*_\Delta=(1-0.8187)/0.2\approx0.907$。拡散の母数の偏りはドリフトの約2倍である。展開すると$\theta^*_\Delta=\theta-\theta^2\Delta/2+O(\Delta^2)$、$s^*_\Delta=\sigma^2(1-\theta\Delta)+O(\Delta^2)$で、相対的な偏りは$\theta\Delta/2$と$\theta\Delta$である。
+\end{kaitou}
+
+偏りは推定法の失敗ではなく、代わりのモデルを使ったことの結果である。正しい推移密度を使えば消える。OU過程では$X_{i+1}=\phi X_i+\eta_{i+1}$（$\eta_{i+1}\sim\Normal(0,v_\Delta)$）が厳密な表現なので、$\hat\phi_n\to\phi>0$より、大きい$n$では$-\Delta^{-1}\log\hat\phi_n$が定まり、$\theta$にa.s.で収束する。
+
+\paragraph{厳密な尤度との比較}
+\cref{reidai:03-hand}(2)の計算は一般の$n$でそのまま通る。$0<\hat\phi_n<1$のとき、厳密な条件付き尤度の最大点は
+\[
+\check\theta_n=-\frac{\log\hat\phi_n}\Delta,\qquad\check s_n=\frac{2\check\theta_n}{1-\hat\phi_n^2}\cdot\frac{R_n}n
+\]
+である。\cref{thm:03-fixed}の仮定のもとでは$\hat\phi_n\to\phi\in(0,1)$（a.s.）なので、大きい$n$で定まり、$R_n/n\to v(1-\phi^2)$より$\check\theta_n\to\theta$、$\check s_n\to2\theta v=\sigma^2$（a.s.）となる。使う統計量は$\hat\phi_n$と$R_n$で、オイラー推定量と同じである。違うのは、それを母数に戻す式だけである。オイラー推定量は戻し方に$\phi\approx1-\theta\Delta$と$v_\Delta\approx\sigma^2\Delta$を使ったために偏る。一般の拡散では$\phi$や$v_\Delta$にあたる量が式で書けないので、戻し方を近似することが避けられない。
+
+また、\cref{thm:03-fixed}(c)の「小さい値に収束する」は極限についての主張である。有限の$n$では、$\hat\phi_n$の揺らぎと、第1章で見た有限の期間の偏りが重なるので、個々の推定値が真の値より小さいとは限らない。
+
+\noindent\textbf{仮定を外すと。}(H3)の「$\Delta$を固定」を外し、$\Delta=T/n$（期間固定、枠組み(F4)）にする。
+
+\begin{hanrei}[$\Delta$の固定を外す]\label{cex:03-infill}
+(H1)、(H2)を保ち、$X_0=x_0$を定数、$\Delta=T/n$とする。\cref{thm:03-fixed}(a)の式はそのまま成り立つが、
+\[
+\hat\theta_n=-\frac{\sum_{i<n}X_i\,\Delta_iX}{\sum_{i<n}X_i^2\,\Delta}\to-\frac{\int_0^TX_t\,\dd X_t}{\int_0^TX_t^2\,\dd t}\qquad\text{（確率収束）}.
+\]
+分子は左端の和なので\cref{hodai:01-int}（OU過程の係数は局所リプシッツで、解は$\R$にとどまる）により伊藤積分に近づき、分母は連続な関数のリーマン和で、a.s.に正の積分に近づく。極限は第1章の\cref{thm:01-ou}の推定量で、確率変数である。$\theta$の一致推定量はこの枠組みには存在しない（\cref{kei:01-nocons}）。(b)の「定数に収束する」が壊れている。
+\end{hanrei}
+2つの極限の違いを言葉にしておく。(F2)では、観測が増えるほど推定量は定数$\theta^*_\Delta$に集まるので、「自信をもって誤った値を答える」。(F4)では、観測をいくら細かくしても推定量は道ごとに違う値の周りに残る。前者は偏り、後者は情報の不足で、対策も違う。偏りには推移密度の改良が、情報の不足には期間を延ばすことが必要になる。
+
+\cref{thm:03-fixed}の(H1)のうち$\theta>0$を外した場合に結論が壊れるかどうかは、ここでは調べていない。上の証明は定常な過程との比較で$\theta>0$を使う。
+
+\paragraph{非線形な拡散係数では（形式的な計算）}
+\cref{rei:03-cir}のCIR過程でも、間隔固定の極限の形を見ることができる。条件付き平均は$m+(x-m)\phi$（$\phi=e^{-\kappa\Delta}$）で$x$の1次式、条件付き分散は
+\[
+V(x)=\frac{x\gamma^2}\kappa(\phi-\phi^2)+\frac{m\gamma^2}{2\kappa}(1-\phi)^2
+\]
+である。定常分布のもとで観測点の平均が期待値に収束することを認める（CIR過程のエルゴード性はPR5で扱う予定で、ここでは証明しない）。重みつき最小2乗は、条件付き平均が当てはめる直線の形をしているので、その直線を回復する。したがって$\hat\kappa\to(1-\phi)/\Delta$、$\hat m\to m$である。残差の重みつき平均は$\E[V(X)/X]/\Delta$に近づく。$2\kappa m>\gamma^2$なら定常分布（ガンマ分布）で$\E[1/X]=2\kappa/(2\kappa m-\gamma^2)$なので
+\[
+\hat\gamma^2\to\frac{\gamma^2}{\kappa\Delta}\Bigl\{\phi-\phi^2+\frac{m\kappa(1-\phi)^2}{2\kappa m-\gamma^2}\Bigr\}.
+\]
+$\Delta\to0$で右辺は$\gamma^2$に近づく。OU過程と違い、拡散の母数の偏りの向きは、中括弧の2つの項の釣り合いで決まる。\ \Keishiki
+
+\section{間隔を縮めると偏りはいつ消えるか}\label{sec:03-high}
+\cref{thm:03-fixed}の偏りは$O(\Delta)$なので、$\Delta_n\to0$にすれば極限は真の値になる。しかし信頼区間を作るには、推定量が揺らぐ幅と偏りを比べなければならない。揺らぎの幅が$1/\sqrt{n\Delta_n}$なら、偏り$\Delta_n$がそれより小さい、つまり$\sqrt{n\Delta_n}\,\Delta_n\to0$が必要になる（\cref{fig:03-scale}）。これをOU過程で、揺らぎの分布も含めて証明する。
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[font=\small]
+\draw[->] (-0.2,0)--(10.5,0) node[right]{推定値};
+\draw[dashed] (3,-0.2)--(3,2.2) node[above left]{真の値$\theta$};
+\draw[dashed,bkred] (5.4,-0.2)--(5.4,2.2) node[above right]{推定値の分布の中心};
+\draw[thick,bkred,domain=3.2:7.6,samples=60] plot (\x,{1.7*exp(-(\x-5.4)^2/0.9)});
+\draw[<->,bkgray] (4.73,0.75)--(6.07,0.75);
+\node[bkgray,right] at (6.3,0.9) {揺らぎの幅$\approx\sqrt{2\theta/(n\Delta)}$};
+\draw[<->] (3,-0.45)--(5.4,-0.45) node[midway,below]{偏り};
+\end{tikzpicture}
+\caption{偏りが揺らぎの幅より大きいと、推定量の分布の中心は真の値から外れる。幅に対する偏りの比は$\sqrt{n\Delta^3}$の程度である（図は偏りの向きを模式的に右に描いた。OU過程では左）。}
+\label{fig:03-scale}
+\end{figure}
+
+\begin{meidai}[OU過程の高頻度漸近]\label{prop:03-high}
+枠組みは(F3)である。(H1) $\dd X=-\theta X\,\dd t+\sigma\,\dd W$で$\theta,\sigma>0$。(H2) $X_0\sim\Normal(0,v)$は$W$と独立（定常）。(H3) $\Delta_n\to0$、$n\Delta_n\to\infty$。このとき$\Delta=\Delta_n$として
+\[
+\Bigl(\sqrt{n\Delta}\,(\hat\theta_n-\theta^*_\Delta),\ \sqrt n\,(\hat s_n-s^*_\Delta)\Bigr)\xrightarrow{d}(Z_1,Z_2),
+\]
+$Z_1\sim\Normal(0,2\theta)$、$Z_2\sim\Normal(0,2\sigma^4)$は独立である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$\eta_{i+1}=X_{i+1}-\phi X_i$は$\mathcal F_{t_i}$と独立な$\Normal(0,v_\Delta)$である（PR4 定理7.7）。次の2つの量をおく。
+\[
+A_n=\frac1{\sqrt{n\Delta}}\sum_{i<n}X_i\eta_{i+1},\qquad B_n=\frac1{\sqrt n}\sum_{i<n}\Bigl(\frac{\eta_{i+1}^2}{v_\Delta}-1\Bigr).
+\]
+
+\textbf{第1段（推定量を書き直す）。}$\hat\phi_n-\phi=\sum X_i\eta_{i+1}/\sum X_i^2=\sqrt{n\Delta}\,A_n/(nm_n)$である。$R_n$は$\sum(X_{i+1}-cX_i)^2$の$c$についての最小値なので、$c=\phi$での値から射影の分を引いて$R_n=\sum\eta_{i+1}^2-(\sum X_i\eta_{i+1})^2/\sum X_i^2=v_\Delta(n+\sqrt nB_n)-\Delta A_n^2/m_n$。よって
+\begin{equation}\label{eq:03-decomp}
+\sqrt{n\Delta}\,(\hat\theta_n-\theta^*_\Delta)=-\frac{A_n}{m_n},\qquad\sqrt n\,(\hat s_n-s^*_\Delta)=\frac{v_\Delta}{\Delta}B_n-\frac{A_n^2}{\sqrt n\,m_n}.
+\end{equation}
+
+\textbf{第2段（$m_n\to v$、確率収束）。}定常なので$\E m_n=v$。2次元正規分布では$\Cov(X_i^2,X_j^2)=2\Cov(X_i,X_j)^2=2v^2\phi^{2\abs{i-j}}$だから
+\[
+\Var m_n\le\frac{2v^2}{n}\cdot\frac{1+\phi^2}{1-\phi^2}.
+\]
+$2\theta\Delta\le1$なら$1-\phi^2\ge\theta\Delta$なので（$0\le x\le1$で$1-e^{-x}\ge x/2$）、右辺は$4v^2/(\theta n\Delta)\to0$（(H3)）。
+
+\textbf{第3段（$(A_n,B_n)$の同時の極限）。}$(t_i,t_{i+1}]$で$g_i(s)=\sigma e^{-\theta(t_{i+1}-s)}$、$N_i(s)=\int_{t_i}^sg_i\,\dd W$とおくと、$\eta_{i+1}=N_i(t_{i+1})$である。伊藤の公式より$\eta_{i+1}^2=2\int_{t_i}^{t_{i+1}}N_ig_i\,\dd W+v_\Delta$。定数$c_1,c_2$をとり、区間$(t_i,t_{i+1}]$で
+\[
+H_s=\frac{c_1X_ig_i(s)}{\sqrt{n\Delta}}+\frac{2c_2N_i(s)g_i(s)}{\sqrt n\,v_\Delta}
+\]
+とすると、$M^n_u=\int_0^{un\Delta}H\,\dd W$（$0\le u\le1$）は$(\mathcal F_{un\Delta})$の連続な局所マルチンゲールで、$M^n_0=0$、$M^n_1=c_1A_n+c_2B_n$である。二次変分$\langle M^n\rangle_1=\int H^2\,\dd s$を$T_1+T_2+T_3$（$c_1^2$、$c_2^2$、交差の項）に分ける。
+\begin{itemize}
+\item $\int g_i^2=v_\Delta$より$T_1=c_1^2(v_\Delta/\Delta)m_n\to c_1^2\sigma^2v$（確率収束）。
+\item $T_2=\frac{4c_2^2}{nv_\Delta^2}\sum_i\int N_i^2g_i^2\,\dd s$。$q(s)=\E N_i(s)^2$とおくと$q'=g_i^2$なので$\E\int N_i^2g_i^2=\int qq'=v_\Delta^2/2$。よって$\E T_2=2c_2^2$。和の各項は独立で、コーシー・シュワルツの不等式と$\E N_i^4=3q^2\le3v_\Delta^2$、$g_i\le\sigma$より、各項の2乗の期待値は$3\Delta^2v_\Delta^2\sigma^4$以下。したがって$\Var T_2\le48c_2^4\sigma^4\Delta^2/(nv_\Delta^2)$で、$v_\Delta\ge\sigma^2\Delta/2$（$2\theta\Delta\le1$）より$192c_2^4/n\to0$。
+\item $T_3=\frac{4c_1c_2}{n\sqrt\Delta\,v_\Delta}\sum_iX_iG_i$、$G_i=\int N_ig_i^2\,\dd s$。$G_i$は$\mathcal F_{t_i}$と独立で平均$0$なので、異なる項は無相関である。$\E G_i^2\le\Delta\int\E N_i^2g_i^4\le\Delta^2v_\Delta\sigma^4$と$\E X_i^2=v$より$\E T_3^2\le16c_1^2c_2^2v\sigma^4\Delta/(nv_\Delta)\le32c_1^2c_2^2v\sigma^2/n\to0$。
+\end{itemize}
+よって$\langle M^n\rangle_1\to c_1^2\sigma^2v+2c_2^2$（確率収束）。PR4 定理4.23より$c_1A_n+c_2B_n\xrightarrow{d}\Normal(0,c_1^2\sigma^2v+2c_2^2)$。$c_1,c_2$は任意なので、$(A_n,B_n)$は、独立な$\Normal(0,\sigma^2v)$と$\Normal(0,2)$の組に分布収束する（クラメール・ウォルドの方法）。
+
+\textbf{第4段。}\cref{eq:03-decomp}で$m_n\to v$、$v_\Delta/\Delta\to\sigma^2$、$A_n^2/\sqrt n\to0$（確率収束）だから、スラツキーの定理より、極限は$(-Z_A/v,\ \sigma^2Z_B)$（$Z_A,Z_B$は第3段の極限）である。分散は$\sigma^2v/v^2=2\theta$と$2\sigma^4$で、独立である。
+\end{proof}
+
+\begin{kei}[偏りが消える条件]\label{kei:03-rate}
+\cref{prop:03-high}の(H1)から(H3)を仮定し、$c\ge0$を定数とする。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $n\Delta^3\to c$なら$\sqrt{n\Delta}(\hat\theta_n-\theta)\xrightarrow{d}\Normal(-\theta^2\sqrt c/2,\ 2\theta)$。$n\Delta^3\to\infty$なら$\abs{\sqrt{n\Delta}(\hat\theta_n-\theta)}\to\infty$（確率収束の意味）。
+\item $n\Delta^2\to c$なら$\sqrt n(\hat s_n-\sigma^2)\xrightarrow{d}\Normal(-\sigma^2\theta\sqrt c,\ 2\sigma^4)$。$n\Delta^2\to\infty$なら$\abs{\sqrt n(\hat s_n-\sigma^2)}\to\infty$（確率収束の意味）。
+\end{enumerate}
+\Shoumei
+\end{kei}
+\begin{proof}
+$\theta^*_\Delta-\theta=-\theta^2\Delta/2+O(\Delta^2)$なので$\sqrt{n\Delta}(\theta^*_\Delta-\theta)=-\theta^2\sqrt{n\Delta^3}/2+O(\Delta\sqrt{n\Delta^3})$。同じく$s^*_\Delta-\sigma^2=-\sigma^2\theta\Delta+O(\Delta^2)$より$\sqrt n(s^*_\Delta-\sigma^2)=-\sigma^2\theta\sqrt{n\Delta^2}+O(\Delta\sqrt{n\Delta^2})$。(H3)の$\Delta\to0$により誤差項は主要項より小さい。\cref{prop:03-high}と足し合わせ、スラツキーの定理を使う。発散の場合は、確率的に有界な項に$\infty$へ行く定数列を加えた形である。
+\end{proof}
+
+$\Delta_n=n^{-r}$なら、$n\Delta_n\to\infty$は$r<1$、$n\Delta_n^3\to0$は$r>1/3$、$n\Delta_n^2\to0$は$r>1/2$である。点を$10^4$個、間隔$0.01$で取ると$n\Delta=100$、$n\Delta^3=0.01$、$n\Delta^2=1$で、ドリフトの区間はほぼ正しいが、拡散の区間の中心は標準偏差の約$0.7$倍ずれる（\cref{enshu:03-A2}）。
+
+\begin{warnbox}
+「ドリフトは難しく拡散は易しいから、偏りで困るのはドリフトのほうだ」と考えやすいが、逆である。拡散の母数は揺らぎが$1/\sqrt n$と小さいので、同じ$O(\Delta)$の偏りでも、強い条件$n\Delta^2\to0$が要る。
+\end{warnbox}
+
+\paragraph{観測の間隔をどう選ぶか}
+\cref{prop:03-high}は、点の数$n$に予算があるときの間隔の選び方も教える。ドリフトを知りたいなら、$\Delta$を小さくすると偏りは減るが、期間$n\Delta$が短くなって分散が増える。
+
+\begin{reidai}[点の数が決まっているときの間隔]\label{reidai:03-design}
+定常なOU過程の$\theta$をオイラー推定量で推定する。漸近分布から作った平均2乗誤差の近似$M(\Delta)=\dfrac{2\theta}{n\Delta}+\dfrac{\theta^4\Delta^2}4$を最小にする$\Delta$を求め、$\theta=1$、$n=4000$で値を出せ。
+\end{reidai}
+\begin{kaitou}{reidai:03-design}
+第1項は\cref{prop:03-high}の分散、第2項は偏りの主要項$-\theta^2\Delta/2$の2乗である。$M'(\Delta)=-2\theta/(n\Delta^2)+\theta^4\Delta/2$は$\Delta$について増加し、$0$になるのは$\Delta^3=4/(n\theta^3)$の1点なので、最小点は$\Delta=(4/n)^{1/3}/\theta$である。$n=4000$、$\theta=1$では$\Delta^3=0.001$で$\Delta=0.1$、期間は$400$になる。このとき分散は$0.005$、偏りの2乗は$0.0025$である。$n$を8倍にすると最適な$\Delta$は半分になる。これは近似の式の最小化で、有限の期間の偏りや高次の項は入れていない。また$\theta$が未知なら、時間尺度$1/\theta$の見当をつけてから間隔を決めることになる。厳密な推移密度を使えば偏りの項がなくなるので、偏りとの釣り合いは要らなくなる（\cref{enshu:03-B3}）。それでも間隔の選び方は残る。定常な場合の分散の近似$\Var\hat\phi_n\approx(1-\phi^2)/n$とデルタ法を$\Delta$を固定して使うと、厳密な推定量の分散は$(e^{2\theta\Delta}-1)/(n\Delta^2)$で、$\theta\Delta\approx0.80$（$e^{2x}(1-x)=1$の正の解$x$）で最小になる。間隔は広いほどよいわけではない（形式的な計算）。
+\end{kaitou}
+
+\section{条件付き平均と分散の展開}\label{sec:03-kessler}
+偏りの原因は、1刻みの平均と分散を$\Delta$の1次で打ち切ったことである。一般の係数でも、次の項は計算できる。テイラー展開の役をするのが生成作用素$L$である。伊藤の公式より、$f(X_t)$の期待値の時間微分は$\E Lf(X_t)$になる。これを繰り返し使う。
+
+考え方を$f(x)=x^2$とOU過程で見ておく。伊藤の公式より$\dd(X^2)=(-2\theta X^2+\sigma^2)\,\dd t+2\sigma X\,\dd W$で、期待値をとると$u(t)=\E X_t^2$は$u'=-2\theta u+\sigma^2$をみたす。$t=0$で$u'(0)=-2\theta x^2+\sigma^2=Lf(x)$、もう1回微分すると$u''(0)=-2\theta u'(0)=L^2f(x)$である。したがって$u(\Delta)=x^2+\Delta Lf(x)+\frac{\Delta^2}2L^2f(x)+\cdots$となる。一般の係数では$u$の方程式は閉じないが、「期待値を微分すると$f$が$Lf$に置き換わる」という関係は変わらない。残るのは、何回まで置き換えてよいか（滑らかさ）と、剰余が可積分か（モーメント）の確認である。
+
+\begin{hodai}[期待値の2次の展開]\label{hodai:03-expand}
+$X_0=x$から出る$\dd X=b(X)\,\dd t+\sigma(X)\,\dd W$について、次を仮定する。(H1) $b,\sigma$は大域リプシッツ。(H2) $b$と$a=\sigma^2$は$C^4$級で、4階までの導関数が多項式増大。(H3) $f$は$C^6$級で、6階までの導関数が多項式増大。このとき定数$C,q$があって、$0\le\Delta\le1$で
+\[
+\Bigl|\E f(X_\Delta)-f(x)-\Delta Lf(x)-\frac{\Delta^2}2L^2f(x)\Bigr|\le C(1+\abs x^q)\,\Delta^3 .
+\]
+\Shoumei
+\end{hodai}
+\begin{proof}
+(H1)より強解がただ1つあり（PR4 定理6.10）、すべての$p\ge2$で$\E\sup_{t\le1}\abs{X_t}^p\le C_p(1+\abs x^p)$（命題6.8）。$g$を$f$、$Lf$、$L^2f$のどれかとする。(H2)、(H3)より$g$は$C^2$級で、$g$、$g'$、$Lg$は多項式増大である（$L^2f$が$C^2$級であるために$f$の6階、$b,a$の4階の導関数を使う）。伊藤の公式（PR4 定理3.4）より
+\[
+g(X_t)=g(x)+\int_0^tLg(X_s)\,\dd s+\int_0^tg'(X_s)\sigma(X_s)\,\dd W_s .
+\]
+被積分関数$g'\sigma$は多項式増大だからモーメント評価より$\E\int_0^1(g'\sigma)^2(X_s)\,\dd s<\infty$で、確率積分の期待値は$0$である。$Lg$の絶対値の積分も期待値が有限なので、順序を交換して$\E g(X_t)=g(x)+\int_0^t\E Lg(X_s)\,\dd s$。これを$g=f$、次に$Lf$、次に$L^2f$に使うと
+\[
+\E f(X_\Delta)=f(x)+\Delta Lf(x)+\frac{\Delta^2}2L^2f(x)+\int_0^\Delta\!\!\int_0^s\!\!\int_0^u\E L^3f(X_r)\,\dd r\,\dd u\,\dd s .
+\]
+$L^3f$は連続で多項式増大なので、$\abs{\E L^3f(X_r)}\le C(1+\abs x^q)$。積分の領域の体積は$\Delta^3/6$である。
+\end{proof}
+
+\begin{meidai}[条件付き平均と分散]\label{prop:03-moments}
+\cref{hodai:03-expand}の(H1)、(H2)のもとで、$X_0=x$、$0\le\Delta\le1$とし、$b,a$とその導関数を$x$で評価すると、
+\begin{align*}
+\E X_\Delta&=x+\Delta b+\frac{\Delta^2}2\Bigl(bb'+\frac12ab''\Bigr)+O(\Delta^3),\\
+\Var X_\Delta&=\Delta a+\Delta^2\Bigl(\frac12ba'+ab'+\frac14aa''\Bigr)+O(\Delta^3).
+\end{align*}
+$O(\Delta^3)$は$C(1+\abs x^q)\Delta^3$で抑えられる。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$f(y)=y$と$f(y)=y^2$は(H3)をみたす。$f(y)=y$では$Lf=b$、$L^2f=Lb=bb'+\frac12ab''$で、第1式を得る。$f(y)=y^2$では$Lf=2by+a$、
+\[
+L^2f=b\,(2b'y+2b+a')+\frac a2(2b''y+4b'+a'').
+\]
+よって$\E X_\Delta^2=x^2+\Delta(2bx+a)+\frac{\Delta^2}2\{2x(bb'+\frac12ab'')+2b^2+ba'+2ab'+\frac12aa''\}+O(\Delta^3)$。一方、第1式の2乗は$x^2+2bx\Delta+b^2\Delta^2+x(bb'+\frac12ab'')\Delta^2+O(\Delta^3)$（誤差は多項式増大の係数をもつ）。引くと$x$を含む項が消え、$\Delta a+\frac{\Delta^2}2(2b^2+ba'+2ab'+\frac12aa'')-\Delta^2b^2$が残る。
+\end{proof}
+
+OU過程（$b=-\theta x$、$a=\sigma^2$）に入れると、平均は$x(1-\theta\Delta+\theta^2\Delta^2/2)$、分散は$\sigma^2\Delta(1-\theta\Delta)$となり、厳密な$xe^{-\theta\Delta}$、$\sigma^2(1-e^{-2\theta\Delta})/(2\theta)$の展開と一致する。
+
+\noindent\textbf{仮定を1つ外すと。}
+\begin{hanrei}[ドリフトの滑らかさを外す]\label{cex:03-smooth}
+$b(x)=\abs x$、$\sigma=1$、$x=0$とする。(H1)は成り立ち、$a=1$は滑らかだが、$b$は$0$で微分できず(H2)だけが破れる。$0\le s\le1$で、まず$\E\abs{X_s}\le\E\abs{W_s}+\int_0^s\E\abs{X_r}\,\dd r$とグロンウォールの不等式より$\E\abs{X_s}\le C\sqrt s$。次に$X_s-W_s=\int_0^s\abs{X_r}\,\dd r$だから$\abs{\E\abs{X_s}-\E\abs{W_s}}\le\E\abs{X_s-W_s}\le Cs^{3/2}$。$\E\abs{W_s}=\sqrt{2s/\pi}$なので
+\[
+\E X_\Delta=\int_0^\Delta\E\abs{X_s}\,\dd s=\frac23\sqrt{\frac2\pi}\,\Delta^{3/2}+O(\Delta^{5/2}).
+\]
+$x+\Delta b(x)=0$との差は$\Delta^{3/2}$の大きさで、$O(\Delta^2)$ではない。
+\end{hanrei}
+
+\paragraph{2次の展開を使った対比関数}
+平均と分散を\cref{prop:03-moments}の2次の式$\mu_\Delta(x)$、$V_\Delta(x)$に置き換え、$\sum\{(X_{i+1}-\mu_\Delta(X_i))^2/V_\Delta(X_i)+\log V_\Delta(X_i)\}$を最小にする方法がある（ケスラーの方法\cite{kessler1997}の考え方。$V_\Delta$が正にならない場合の扱いが要り、原論文の定義はここでは確かめていない）。
+
+\begin{rei}[OU過程に2次の式を使う]\label{rei:03-kessler}
+\cref{thm:03-fixed}の仮定のもとで、$\mu_\Delta=(1-z+z^2/2)x$、$V_\Delta=s\Delta(1-z)$（$z=\theta\Delta<1$）とする。$(\theta,s)$の代わりに$(z,\tau=V_\Delta)$を動かせば、前の定理と同じく、平均の係数$1-z+z^2/2$を$\hat\phi_n$に合わせればよい。この係数は$z<1$で$\infty$から$1/2$まで減少するので、$\hat\phi_n>1/2$なら最小点はただ1つで
+\[
+\hat\theta_{\mathrm K}=\frac{1-\sqrt{2\hat\phi_n-1}}\Delta,\qquad\hat s_{\mathrm K}=\frac{R_n/n}{\Delta(1-\hat\theta_{\mathrm K}\Delta)}.
+\]
+$\theta=\sigma=1$で極限を計算する（付表の値を使う）。$\Delta=0.5$では$\phi\approx0.6065$、$\sqrt{0.213}\approx0.462$より$\hat\theta_{\mathrm K}\to1.08$、$\hat s_{\mathrm K}\to0.632/0.462\approx1.37$。$\Delta=0.1$では$\hat\theta_{\mathrm K}\to1.002$、$\hat s_{\mathrm K}\to1.007$。ドリフトの偏りは$\theta\Delta$が小さければ$\theta^3\Delta^2/6$の程度に下がる。一方$\Delta=0.5$の拡散の偏りは$+37\%$で、オイラーの$-37\%$と向きが逆で大きさは同程度である。高次の展開は$\Delta$が小さいときの改良で、大きい$\Delta$で良くなることは保証しない。
+\end{rei}
+
+2次の式の改良が、必要な間隔の条件をどれだけ緩めるかは、OU過程では最後まで計算できる。
+
+\begin{meidai}[2次の式のドリフト推定量の率]\label{prop:03-second}
+\cref{prop:03-high}の(H1)から(H3)を仮定する。$\hat\theta_{\mathrm K}$を\cref{rei:03-kessler}の式で定め、$\hat\phi_n\le1/2$では$0$とする。$\theta^{\mathrm K}_\Delta=(1-\sqrt{2\phi-1})/\Delta$（$\phi=e^{-\theta\Delta}>1/2$）とおく。このとき
+\[
+\sqrt{n\Delta}\,(\hat\theta_{\mathrm K}-\theta^{\mathrm K}_\Delta)\xrightarrow{d}\Normal(0,2\theta),\qquad\theta^{\mathrm K}_\Delta=\theta+\frac{\theta^3\Delta^2}6+O(\Delta^3).
+\]
+したがって$n\Delta^5\to0$なら$\sqrt{n\Delta}(\hat\theta_{\mathrm K}-\theta)\xrightarrow{d}\Normal(0,2\theta)$である。\Shoumei
+\end{meidai}
+\begin{proof}
+\emph{極限値の展開。}$h=\theta\Delta$、$u=2\phi-2$とおくと$u=-2h+h^2-h^3/3+O(h^4)$である。$\sqrt{1+u}=1+u/2-u^2/8+u^3/16+O(u^4)$に、$u^2=4h^2-4h^3+O(h^4)$、$u^3=-8h^3+O(h^4)$を入れると
+\[
+\sqrt{2\phi-1}=1+\Bigl(-h+\frac{h^2}2-\frac{h^3}6\Bigr)+\Bigl(-\frac{h^2}2+\frac{h^3}2\Bigr)-\frac{h^3}2+O(h^4)=1-h-\frac{h^3}6+O(h^4).
+\]
+$1$から引いて$\Delta$で割ればよい。
+
+\emph{揺らぎ。}オイラー推定量は$\hat\theta_n=(1-\hat\phi_n)/\Delta$なので、$\hat\phi_n-\phi=-\Delta(\hat\theta_n-\theta^*_\Delta)$である。\cref{prop:03-high}より$\hat\theta_n-\theta^*_\Delta$は$1/\sqrt{n\Delta}$の大きさだから$\hat\phi_n\to1$（確率収束）で、$\hat\phi_n>1/2$となる確率は$1$に近づく。その上で、$g(x)=\sqrt{2x-1}$に平均値の定理を使うと、$\hat\phi_n$と$\phi$の間の$\xi_n$があって
+\[
+\hat\theta_{\mathrm K}-\theta^{\mathrm K}_\Delta=-\frac{g(\hat\phi_n)-g(\phi)}\Delta=-\frac{\hat\phi_n-\phi}{\Delta\sqrt{2\xi_n-1}}=\frac{\hat\theta_n-\theta^*_\Delta}{\sqrt{2\xi_n-1}} .
+\]
+$\xi_n\to1$（確率収束）なので、\cref{prop:03-high}とスラツキーの定理より第1の結論を得る。第2の結論は$\sqrt{n\Delta}(\theta^{\mathrm K}_\Delta-\theta)=\theta^3\sqrt{n\Delta^5}/6+O(\sqrt{n\Delta^7})\to0$から従う。
+\end{proof}
+
+オイラー推定量で中心を$0$にする条件は$n\Delta^3\to0$だった（\cref{kei:03-rate}）。2次の式では$n\Delta^5\to0$でよく、同じ点数なら広い間隔、つまり長い期間を選べる。分散の主要項$2\theta/(n\Delta)$は変わらないので、改良の中身は偏りだけである。数の上では次のようになる。$\theta=\sigma=1$、$n=1.8\times10^6$、$\Delta=0.1$なら期間は$1.8\times10^5$で、分散の近似は$2/(n\Delta)\approx1.1\times10^{-5}$である。偏りの主要項の2乗は、オイラーが$(\Delta/2)^2=2.5\times10^{-3}$、2次の式が$(\Delta^2/6)^2\approx2.8\times10^{-6}$である。オイラーでは誤差のほとんどが偏りで、2次の式では偏りが分散より小さい。ただし2次の式でも偏りは標準偏差の約半分あり（$n\Delta^5=18$は小さくない）、偏りを無視した信頼区間の中心はまだずれている。
+
+\section{一般の係数の高頻度漸近}\label{sec:03-general}
+\cref{prop:03-high}の結果は、一般のエルゴード的な拡散でも、同じ形で成り立つことが知られている。理由は、対比関数が\emphx{2つの大きさの部分}に分かれることにある。
+
+定理を述べる前に、高頻度の議論で繰り返し使う道具を1つ証明する。エルゴード性は時間の積分$\frac1{n\Delta}\int_0^{n\Delta}f(X_t)\,\dd t$についての性質だが、手元にあるのは観測点での平均$\frac1n\sum f(X_i)$である。$\Delta$が小さければ、この2つは近い。
+
+\begin{hodai}[観測点の平均と時間平均]\label{hodai:03-riemann}
+(H1) $X$は$\dd X=b(X)\,\dd t+\sigma(X)\,\dd W$の解で、$b,\sigma$は大域リプシッツ。(H2) すべての$p\ge2$で$\sup_{t\ge0}\E\abs{X_t}^p<\infty$。(H3) $f$は$C^1$級で$f'$は多項式増大。このとき定数$C$があって、すべての$n$と$0<\Delta\le1$で
+\[
+\E\Bigl|\frac1n\sum_{i<n}f(X_{t_i})-\frac1{n\Delta}\int_0^{n\Delta}f(X_t)\,\dd t\Bigr|\le C\sqrt\Delta .
+\]
+\Shoumei
+\end{hodai}
+\begin{proof}
+左辺の中身は$\frac1{n\Delta}\sum_i\int_{t_i}^{t_{i+1}}\{f(X_{t_i})-f(X_t)\}\,\dd t$なので、$\E\abs{f(X_t)-f(X_{t_i})}\le C\sqrt\Delta$を$t\in[t_i,t_{i+1}]$で示せばよい。平均値の定理と(H3)より
+\[
+\abs{f(X_t)-f(X_{t_i})}\le C_1\bigl(1+\abs{X_t}^q+\abs{X_{t_i}}^q\bigr)\abs{X_t-X_{t_i}} .
+\]
+$X_t-X_{t_i}=\int_{t_i}^tb\,\dd r+\int_{t_i}^t\sigma\,\dd W$だから、コーシー・シュワルツの不等式と伊藤の等長性より
+\[
+\E(X_t-X_{t_i})^2\le2(t-t_i)\int_{t_i}^t\E b(X_r)^2\,\dd r+2\int_{t_i}^t\E\sigma(X_r)^2\,\dd r .
+\]
+(H1)より$b,\sigma$は線形増大で、(H2)より被積分関数は$r$について有界なので、右辺は$C_2(t-t_i)$以下である（$\Delta\le1$）。最後に、積の期待値にコーシー・シュワルツの不等式を使い、(H2)で第1の因子の2乗の期待値を抑える。
+\end{proof}
+$n\Delta\to\infty$のとき時間平均が$\int f\,\dd\mu_0$に確率収束するなら、$\Delta\to0$と合わせて、観測点の平均も同じ値に確率収束する。この補題に$n\Delta^2$のような速さの条件は要らない。速さの条件が要るのは、$\sqrt n$や$\sqrt{n\Delta}$を掛けて分布の極限を見る場面だけである。
+
+\begin{teiri}[高頻度・長時間の擬似尤度推定量]\label{thm:03-general}
+枠組みは(F3)である。$\dd X=b(X,\alpha)\,\dd t+\sigma(X,\beta)\,\dd W$で、真の値を$(\alpha_0,\beta_0)$、母数空間を凸でコンパクトな$\Theta_\alpha\times\Theta_\beta$とする。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $b,a$は$x$と母数について十分滑らかで（$x$について4階まで）、導関数は母数について一様に多項式増大。$x$についての大域リプシッツ性をもち、$a$は正の定数で下から抑えられる。
+\item 真の値のもとで$X$は不変分布$\mu_0$をもつエルゴード的な過程で、すべての$p$で$\sup_t\E\abs{X_t}^p<\infty$。
+\item $a(\cdot,\beta)=a(\cdot,\beta_0)$（$\mu_0$-a.e.）なら$\beta=\beta_0$。$b(\cdot,\alpha)=b(\cdot,\alpha_0)$（$\mu_0$-a.e.）なら$\alpha=\alpha_0$。
+\item $(\alpha_0,\beta_0)$は内点で、次の行列は正定値：$I_b=\int\dfrac{\partial_\alpha b\,\partial_\alpha b\transp}{a}\,\dd\mu_0$、$I_\sigma=\dfrac12\int\dfrac{\partial_\beta a\,\partial_\beta a\transp}{a^2}\,\dd\mu_0$（値はすべて真の母数で評価）。
+\item $\Delta_n\to0$、$n\Delta_n\to\infty$、$n\Delta_n^2\to0$。
+\end{enumerate}
+このとき$U_n$の最小点は一致推定量（確率収束）で、$\sqrt{n\Delta_n}(\hat\alpha_n-\alpha_0)\xrightarrow{d}\Normal(0,I_b^{-1})$、$\sqrt n(\hat\beta_n-\beta_0)\xrightarrow{d}\Normal(0,I_\sigma^{-1})$で、2つの極限は独立である。\ \Houshin
+\end{teiri}
+この形の結果はケスラー\cite{kessler1997}による（原論文は読んでいないので、上の仮定の正確な形は要確認である。$p\ge2$の整数について$n\Delta_n^p\to0$で漸近有効な推定量が作れることは、後続の論文\cite{kawaiuchida2020}の序論で確かめた）。
+
+\noindent\textbf{方針。}以下では母数を1次元として書き、$b_0=b(\cdot,\alpha_0)$、$a_0=a(\cdot,\beta_0)$とする。$\mathcal F_i=\mathcal F_{t_i}$とおく。
+
+\emph{第1段（大きさの分離）。}$U_n/n$を見る。$(\Delta_iX)^2/\Delta$の条件付き期待値は$a_0(X_i)+O(\Delta)$で、ドリフトは$O(\Delta)$しか寄与しない。そこで
+\[
+\frac1nU_n(\alpha,\beta)\to\int\Bigl\{\frac{a_0}{a(\cdot,\beta)}+\log a(\cdot,\beta)\Bigr\}\dd\mu_0 ,
+\]
+右辺は$\alpha$によらない。$r\mapsto a_0/r+\log r$は$r=a_0$だけで最小なので、(H3)より右辺は$\beta_0$だけで最小になる。次に$\alpha$については、差をとると$\beta$の大きい項が消える。$\delta b=b(\cdot,\alpha)-b_0$として
+\[
+U_n(\alpha,\beta)-U_n(\alpha_0,\beta)=-2\sum_i\frac{\delta b(X_i)\,(\Delta_iX-b_0(X_i)\Delta)}{a(X_i,\beta)}+\Delta\sum_i\frac{\delta b(X_i)^2}{a(X_i,\beta)}.
+\]
+$n\Delta$で割る。第1項は、\cref{prop:03-moments}より各項の条件付き平均が$O(\Delta^2)$、条件付き分散が$O(\Delta)$なので、平均が$O(\Delta)$、分散が$O(1/(n\Delta))$で消える。第2項は$\int(\delta b)^2/a(\cdot,\beta)\,\dd\mu_0$に近づき、(H3)より$\alpha_0$だけで$0$になる。$\beta$の情報は$O(n)$、$\alpha$の情報は$O(n\Delta)$である。
+
+\emph{一致性の組み立て。}最小点の一致性は、ST1 定理9.3（一様収束する目的関数の最大点は、極限の最大点に近づく）に帰着させる。$\beta$については$M_n(\beta)=-U_n(\alpha,\beta)/n$、極限$M(\beta)=-\int\{a_0/a(\cdot,\beta)+\log a(\cdot,\beta)\}\dd\mu_0$とする。ST1の定理の条件との対応は次のとおりである。その(H1)は、$\alpha$と$\beta$について一様な収束（下の省いた段(i)）、(H2)は本定理の(H3)と母数空間のコンパクト性、$M$の連続性、(H3)は$\hat\beta_n$が最小点であることである。$\alpha$については$M_n(\alpha)=-\{U_n(\alpha,\hat\beta_n)-U_n(\alpha_0,\hat\beta_n)\}/(n\Delta)$とする。極限は$\alpha=\alpha_0$で$0$、ほかで負になる。$\hat\beta_n$を先に一致させてから$\alpha$を扱うという順序が大切で、$U_n/n$だけを見ていると、$\alpha$の違いは$O(\Delta)$の大きさでしか現れず、極限では消えてしまう。
+
+第2段以降で使う条件付きモーメントを、ここでまとめておく。$e_i=\Delta_iX-b_0(X_i)\Delta$とし、右辺の関数は$X_i$で評価すると
+\begin{align*}
+\E[e_i\mid\mathcal F_i]&=\tfrac{\Delta^2}2Lb_0+O(\Delta^3),&\E[e_i^2\mid\mathcal F_i]&=a_0\Delta+O(\Delta^2),\\
+\E[e_i^3\mid\mathcal F_i]&=O(\Delta^2),&\E[e_i^4\mid\mathcal F_i]&=3a_0^2\Delta^2+O(\Delta^3).
+\end{align*}
+第1、第2の式は\cref{prop:03-moments}から出る。第3、第4の式は次のように出る。$x=X_i$とし、$f(y)=(y-x)^k$（$k=3,4$）に\cref{hodai:03-expand}を使う（$y^j$に分けて使えば、定数は$x$の多項式で抑えられる）。どちらも$f(x)=0$、$Lf(x)=0$である。$k=4$では$Lf(y)=4b(y)(y-x)^3+6a(y)(y-x)^2$なので、$(Lf)'(x)=0$、$(Lf)''(x)=12a(x)$で、$L^2f(x)=6a^2$。よって$\E(X_\Delta-x)^4=3a^2\Delta^2+O(\Delta^3)$である。$k=3$では$Lf(y)=3b(y)(y-x)^2+3a(y)(y-x)$で、$(Lf)'(x)=3a$、$(Lf)''(x)=6b+6a'$だから$L^2f(x)=6ab+3aa'$、$\E(X_\Delta-x)^3=(3ab+\frac32aa')\Delta^2+O(\Delta^3)$である。$e_i=(\Delta_iX)-b\Delta$の形に直すと、3乗では$-3b\Delta\cdot a\Delta$が$3ab\Delta^2$を打ち消して$\E[e_i^3\mid\mathcal F_i]=\frac32aa'\Delta^2+O(\Delta^3)$、4乗では追加の項がすべて$O(\Delta^3)$になる。主要項は正規分布$\Normal(0,a_0\Delta)$のモーメントと同じで、これが正規の代わりのモデルで正しい分散が得られる理由である。$O$の定数は$X_i$の多項式で抑えられる。
+
+\emph{第2段（スコア）。}$\partial_\alpha U_n=-2\sum(\partial_\alpha b)(\Delta_iX-b_0\Delta)/a_0$（真の値で）。条件付き平均は$\Delta^2Lb_0/2+O(\Delta^3)$だから、$\sqrt{n\Delta}$で割ると偏りは$\sqrt{n\Delta^3}$の大きさ、条件付き分散の和は$4I_b$に近づく。$\partial_\beta U_n=\sum(\partial_\beta a/a_0)\{1-(\Delta_iX-b_0\Delta)^2/(a_0\Delta)\}$。中括弧の条件付き平均は$O(\Delta)$なので、$\sqrt n$で割ると偏りは$\sqrt{n\Delta^2}$の大きさ、条件付き分散は$2+O(\Delta)$で、和は$4I_\sigma$に近づく。2つのスコアの条件付き共分散は3次の中心モーメント$O(\Delta^2)$から決まり、合計しても$0$に近づく。(H5)より偏りは消え、マルチンゲール差分の中心極限定理（PR3 定理4.14）で、独立な$\Normal(0,4I_b)$、$\Normal(0,4I_\sigma)$が極限になる。
+
+\emph{第3段（2階微分）。}$\partial_\alpha^2U_n/(n\Delta)\to2I_b$、$\partial_\beta^2U_n/n\to2I_\sigma$、交差の項は$0$に近づく。テイラー展開により、極限は$(2I)^{-1}\Normal(0,4I)=\Normal(0,I^{-1})$である。
+
+2階微分の中身も書いておく。$\alpha$については
+\[
+\partial_\alpha^2U_n=2\Delta\sum\frac{(\partial_\alpha b)^2}{a}-2\sum\frac{(\partial_\alpha^2b)\,(\Delta_iX-b\Delta)}{a}
+\]
+で、$n\Delta$で割ると第1項が$2\int(\partial_\alpha b)^2/a_0\,\dd\mu_0$に近づき、第2項は真の値で第1段と同じ理由により消える。$\beta$については、$q_i=(\Delta_iX-b\Delta)^2/\Delta$とおくと$U_n$の各項は$q_i/a+\log a$なので
+\[
+\partial_\beta^2U_n=\sum\Bigl\{\frac{(\partial_\beta a)^2}{a^2}\Bigl(\frac{2q_i}a-1\Bigr)+\frac{\partial_\beta^2a}{a}\Bigl(1-\frac{q_i}a\Bigr)\Bigr\}
+\]
+である。真の値では$q_i/a$の条件付き平均が$1+O(\Delta)$なので、$n$で割ると第1の部分が$\int(\partial_\beta a)^2/a_0^2\,\dd\mu_0$に近づき、第2の部分は消える。1階微分の和の分散が$4I$、2階微分の極限が$2I$で、この2と4の比が、漸近分散を$I^{-1}$にする。
+
+2つの率の違いは、対比関数の形として\cref{fig:03-shape}のように見える。最小点のまわりで、$\beta$の方向の曲がりは$n$の大きさ、$\alpha$の方向の曲がりは$n\Delta$の大きさなので、等高線は$\alpha$の方向に長い楕円になる。
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[font=\small]
+\draw[->] (-3.6,0)--(4.0,0) node[above]{$\alpha-\alpha_0$};
+\draw[->] (0,-1.2)--(0,1.5) node[above]{$\beta-\beta_0$};
+\draw[bkblue] (0.2,0.05) ellipse (0.8 and 0.2);
+\draw[bkblue] (0.2,0.05) ellipse (1.9 and 0.48);
+\draw[bkblue] (0.2,0.05) ellipse (3.0 and 0.76);
+\fill[bkred] (0.2,0.05) circle (1.6pt) node[above right]{最小点};
+\draw[<->,bkgray] (-2.8,-1.05)--(3.2,-1.05) node[midway,below]{幅$\approx1/\sqrt{n\Delta}$};
+\draw[<->,bkgray] (-3.0,-0.71)--(-3.0,0.81) node[near end,left]{幅$\approx1/\sqrt n$};
+\end{tikzpicture}
+\caption{オイラー対比関数の等高線の模式図。期間$n\Delta$が短いと$\alpha$の方向は平らになり、点を細かくしても改善しない。}
+\label{fig:03-shape}
+\end{figure}
+
+観測点の平均が$\int f\,\dd\mu_0$に近づくことは、\cref{hodai:03-riemann}と(H2)から出る。省いた段は次の4つである。(i)母数について一様な収束（一致性の証明に要る）。(ii)中心極限定理の条件（PR3 定理4.14の各条件）の確認。(iii)2階微分の、真の値の近くでの一様な収束。(iv)条件付き期待値の展開を各区間で使うこと（解のマルコフ性）と、剰余の和の評価。
+
+省いた段(i)のうち、観測点の平均の形をした項は、次の補題で扱える。
+
+\begin{hodai}[母数について一様な収束]\label{hodai:03-uniform}
+$\Theta\subset\R^d$はコンパクトで、$G_n(\alpha)$（$\alpha\in\Theta$）は確率変数、$G:\Theta\to\R$は関数とする。(H1) 各$\alpha$で$G_n(\alpha)\to G(\alpha)$（確率収束）。(H2) 確率変数列$L_n$があって、すべての$\alpha,\alpha'$で$\abs{G_n(\alpha)-G_n(\alpha')}\le L_n\abs{\alpha-\alpha'}$が成り立ち、$L_n$は確率的に有界である。このとき$\sup_{\alpha\in\Theta}\abs{G_n(\alpha)-G(\alpha)}\to0$（確率収束）。\Shoumei
+\end{hodai}
+\begin{proof}
+$\eta\in(0,1)$をとる。(H2)より定数$M$があって、十分大きい$n$で$P(L_n>M)<\eta$である。まず$G$は$M$-リプシッツである。もし$\abs{G(\alpha)-G(\alpha')}>M\abs{\alpha-\alpha'}$となる組があれば、(H1)より$P\bigl(\abs{G_n(\alpha)-G_n(\alpha')}>M\abs{\alpha-\alpha'}\bigr)\to1$となり、この事象は$\{L_n>M\}$に含まれるので矛盾する。次に$\varepsilon>0$に対し$4M\delta<\varepsilon$となる$\delta$をとり、$\Theta$の有限個の点$\alpha_1,\dots,\alpha_m$で、どの$\alpha\in\Theta$も距離$\delta$以内にそのどれかがあるものを選ぶ（コンパクト性）。$L_n\le M$の上では
+\[
+\sup_\alpha\abs{G_n(\alpha)-G(\alpha)}\le\max_{j\le m}\abs{G_n(\alpha_j)-G(\alpha_j)}+2M\delta .
+\]
+$2M\delta<\varepsilon/2$で、有限個の最大値は(H1)より$0$に確率収束する。よって左辺が$\varepsilon$を超える確率の上極限は$\eta$以下である。
+\end{proof}
+
+$\beta$の目的関数$U_n/n$では、係数と母数についての微分が多項式で抑えられれば、$L_n$は$\abs{X_i}$の多項式と$(\Delta_iX-b\Delta)^2/\Delta$の積の平均で抑えられ、(H2)が成り立つ。一方$\alpha$の目的関数には$\frac1{n\Delta}\sum h(X_i,\alpha)e_i$の形の項がある。絶対値で抑えると$\sum\abs{e_i}/(n\Delta)$は$1/\sqrt\Delta$の大きさになり、(H2)は確かめられない。この項には、和が打ち消し合うことを使うモーメントの評価が要る。その部分は、ここでは省いたままである。
+
+\paragraph{方針を最後まで実行できる場合}
+ドリフトが母数に比例し、拡散係数が定数なら、推定量は\cref{sec:03-contrast}の正規方程式で書けるので、母数についての一様な議論が要らない。省いた段のないまま、上の方針を追える。
+
+\begin{meidai}[比例するドリフトと定数の拡散]\label{prop:03-linear}
+枠組みは(F3)である。(H1) $\dd X=\alpha_0f(X)\,\dd t+\sigma_0\,\dd W$、$f:\R\to\R$は大域リプシッツ、$\sigma_0>0$は定数。$X_0$は$\mathcal F_0$-可測。(H2) すべての$p\ge2$で$\sup_{t\ge0}\E\abs{X_t}^p<\infty$。確率測度$\mu_0$があって、多項式増大の連続な$g$では、$T\to\infty$で$\frac1T\int_0^Tg(X_t)\,\dd t\to\int g\,\dd\mu_0$（確率収束）。(H3) $F=\int f^2\,\dd\mu_0>0$。(H4) $\Delta\to0$、$n\Delta\to\infty$、$n\Delta^2\to0$。$f_i=f(X_{t_i})$、$s_0=\sigma_0^2$とし、
+\[
+\hat\alpha_n=\frac{\sum f_i\,\Delta_iX}{\Delta\sum f_i^2}\ \ (\text{分母が}0\text{なら}0),\qquad\hat s_n=\frac1{n\Delta}\sum(\Delta_iX-\hat\alpha_nf_i\Delta)^2
+\]
+とおく（和は$i<n$）。このとき$\bigl(\sqrt{n\Delta}(\hat\alpha_n-\alpha_0),\ \sqrt n(\hat s_n-s_0)\bigr)$は、独立な$\Normal(0,s_0/F)$と$\Normal(0,2s_0^2)$の組に分布収束する。\ \Shoumei
+\end{meidai}
+\begin{proof}
+\textbf{第1段（観測点の平均）。}$m_n=\frac1n\sum f_i^2$とする。$\abs{f(x)^2-f(y)^2}\le C(1+\abs x+\abs y)\abs{x-y}$なので、\cref{hodai:03-riemann}の証明はそのまま$f^2$に使える（証明で使ったのは、この形の不等式だけである）。(H2)の時間平均の収束と合わせて、$m_n\to F>0$（確率収束）。特に分母が$0$になる確率は$0$に近づく。
+
+\textbf{第2段（分解）。}$R_i=\int_{t_i}^{t_{i+1}}\{f(X_s)-f_i\}\dd s$とおくと$\Delta_iX=\alpha_0f_i\Delta+\alpha_0R_i+\sigma_0\Delta_iW$である。$f$のリプシッツ性、(H2)と\cref{hodai:03-riemann}の証明の中の評価より$\E\{f(X_s)-f_i\}^2\le C(s-t_i)$なので、$\E R_i^2\le C\Delta^3$。分母が正の事象の上で
+\[
+\sqrt{n\Delta}\,(\hat\alpha_n-\alpha_0)=\frac1{m_n}\Bigl\{\frac{\alpha_0}{\sqrt{n\Delta}}\sum f_iR_i+\sigma_0M_n\Bigr\},\qquad M_n=\frac1{\sqrt{n\Delta}}\sum f_i\,\Delta_iW .
+\]
+$\E\abs{f_iR_i}\le(\E f_i^2\,\E R_i^2)^{1/2}\le C\Delta^{3/2}$なので、第1の項の$L^1$ノルムは$C\sqrt n\,\Delta$以下で、(H4)の$n\Delta^2\to0$より消える。
+
+\textbf{第3段（拡散の推定量）。}$e_i=\alpha_0R_i-(\hat\alpha_n-\alpha_0)f_i\Delta$とおくと
+\[
+\hat s_n=\frac1{n\Delta}\Bigl\{s_0\sum(\Delta_iW)^2+2\sigma_0\sum e_i\Delta_iW+\sum e_i^2\Bigr\}.
+\]
+$\sqrt n/(n\Delta)=1/(\sqrt n\,\Delta)$を掛けて消える項を調べる。$\sum R_i\Delta_iW$の$L^1$ノルムは$\sum(\E R_i^2\,\Delta)^{1/2}\le Cn\Delta^2$以下で、掛けると$C\sqrt n\,\Delta\to0$。$\sum R_i^2$は期待値が$Cn\Delta^3$以下で、掛けると$C\sqrt n\,\Delta^2\to0$。$\hat\alpha_n-\alpha_0$は$1/\sqrt{n\Delta}$の大きさ（確率的に有界な量を掛けたもの。$M_n$の2乗の期待値は$\E m_n$で有界）なので、$(\hat\alpha_n-\alpha_0)\Delta\sum f_i\Delta_iW=(\hat\alpha_n-\alpha_0)\Delta\sqrt{n\Delta}M_n$は$\Delta$の大きさ、$(\hat\alpha_n-\alpha_0)^2\Delta^2\sum f_i^2=(\hat\alpha_n-\alpha_0)^2\Delta^2nm_n$も$\Delta$の大きさで、掛けるとどちらも$1/\sqrt n$の大きさになる。$\Delta R_i$を含む交差の項は、上の2つの和とコーシー・シュワルツの不等式で抑えられる。よって
+\[
+\sqrt n\,(\hat s_n-s_0)=s_0B_n+o_P(1),\qquad B_n=\frac1{\sqrt n}\sum\Bigl\{\frac{(\Delta_iW)^2}\Delta-1\Bigr\}.
+\]
+
+\textbf{第4段（同時の中心極限定理）。}定数$c_1,c_2$をとり、区間$(t_i,t_{i+1}]$で$H_s=c_1f_i/\sqrt{n\Delta}+2c_2(W_s-W_{t_i})/(\sqrt n\,\Delta)$とする。$\int_0^{n\Delta}H\,\dd W=c_1M_n+c_2B_n$である。その二次変分は
+\[
+c_1^2m_n+\frac{4c_2^2}{n\Delta^2}\sum\int(W_s-W_{t_i})^2\,\dd s+\frac{4c_1c_2}{n\Delta^{3/2}}\sum f_i\int(W_s-W_{t_i})\,\dd s
+\]
+（積分は各区間の上）。第2項の期待値は$2c_2^2$、分散は$16c_2^4/n$以下である。第3項の和の各項は$\mathcal F_{t_i}$で条件づけて平均$0$なので直交し、$\E\{\int(W_s-W_{t_i})\dd s\}^2=\Delta^3/3$より第3項の2乗の期待値は$C/n$以下である。よって二次変分は$c_1^2F+2c_2^2$に確率収束し、PR4 定理4.23（時間を$[0,1]$に縮めて使う。\cref{prop:03-high}の証明と同じ）より$c_1M_n+c_2B_n\xrightarrow{d}\Normal(0,c_1^2F+2c_2^2)$。$c_1,c_2$は任意なので$(M_n,B_n)$は独立な$\Normal(0,F)$と$\Normal(0,2)$の組に収束する。第2段、第3段とスラツキーの定理で結論を得る。
+\end{proof}
+
+$I_b=F/s_0$、$I_\sigma=1/(2s_0^2)$なので、これは\cref{thm:03-general}の形である。ドリフトの分散$s_0/F$は、雑音が小さいほど、また$f(X)$が定常状態で大きく動くほど小さい。この証明で$n\Delta^2\to0$は2か所で使った。ドリフトの項の偏りを消す所は、$f$がさらに$C^2$級で$f''$が多項式増大なら$n\Delta^3\to0$で足りる。伊藤の公式より$\E[f(X_s)-f_i\mid\mathcal F_{t_i}]$が$(s-t_i)(1+\abs{X_i}^q)$の定数倍で抑えられるので$\E[R_i\mid\mathcal F_{t_i}]$は$\Delta^2$の大きさになり、$\sum f_i\E[R_i\mid\mathcal F_{t_i}]/\sqrt{n\Delta}$は$\sqrt{n\Delta^3}$の大きさである。残り$\sum f_i(R_i-\E[R_i\mid\mathcal F_{t_i}])/\sqrt{n\Delta}$は、項が直交するので2乗の期待値が$\Delta^2$の定数倍以下になる。拡散の推定量の積の項では、$R_i$と$\Delta_iW$の相関が残るので$n\Delta^2\to0$が要る。
+
+\begin{rei}[有界な引き戻し]\label{rei:03-tanh}
+$\dd X=-\alpha\tanh X\,\dd t+\dd W$（$\alpha>0$）とする。$f=-\tanh$は有界で大域リプシッツである。不変密度の候補は、定常の前進方程式で確率流を$0$とおくと$(\cosh x)^{-2\alpha}$に比例する（積分は有限）。$\alpha=1$では密度は$\frac1{2\cosh^2x}$で、$u=\tanh x$と置換して
+\[
+F=\int_{-\infty}^\infty\tanh^2x\,\frac{\dd x}{2\cosh^2x}=\frac12\int_{-1}^1u^2\,\dd u=\frac13 .
+\]
+(H2)（エルゴード性とモーメント）を認めれば（PR5で扱う予定）、$\sqrt{n\Delta}(\hat\alpha_n-1)\xrightarrow{d}\Normal(0,3)$である。同じ期間$n\Delta$のOU過程（$\theta=1$、$\sigma=1$）の分散$2$より大きい。遠くでの引き戻しが頭打ちになり、母数を見分ける手がかり$f(X)$が小さいからである。
+\end{rei}
+
+\noindent\textbf{具体例と反例。}OU過程では$I_b=\int x^2/\sigma^2\,\dd\mu_0=1/(2\theta)$、$\beta=\sigma^2$なら$I_\sigma=1/(2\sigma^4)$で、\cref{prop:03-high}の分散$2\theta$、$2\sigma^4$と一致する。第2段の偏りの主要項も合う。$b=-\theta x$では$\partial_\theta b=-x$、$Lb=\theta^2x$なので$\frac\Delta2I_b^{-1}\int(\partial_\theta b)(Lb)/a\,\dd\mu_0=-\theta^2\Delta/2$で、$\theta^*_\Delta-\theta$の主要項である。\cref{thm:03-general}の(H5)だけを外して$n\Delta^2\to c>0$にすると、OU過程では\cref{kei:03-rate}(b)により$\hat s_n$の極限の平均が$-\sigma^2\theta\sqrt c\ne0$になる（母数空間をコンパクトにしても、真の値が内点なら、制限のない推定量が確率$1$に近づく割合で範囲に入るので同じである）。(H5)の条件はドリフトには強すぎる場合がある。OU過程のドリフトは$n\Delta^3\to0$で足りた。
+
+\begin{hanrei}[識別条件を外す]\label{cex:03-ident}
+$b(x,\alpha)=-\alpha^2x$、$\Theta_\alpha=[-2,2]$、$\alpha_0=1$、$\sigma$は既知の正の定数とする。OU過程なので(H1)、(H2)は成り立ち、$\alpha_0$は内点で$\partial_\alpha b=-2x$より$I_b>0$である。(H3)だけが破れる。$\alpha=1$と$\alpha=-1$は同じ方程式を与えるので、データの法則が一致し、一致推定量はない（\cref{hodai:00-same}）。$\alpha_0$の近くだけを見れば識別できるので、情報行列が正則でも大域の識別は保証されない。
+\end{hanrei}
+
+\section{期間を固定する：拡散の母数と安定収束}\label{sec:03-infill}
+今度は$T$を固定して$n\to\infty$とする（枠組み(F4)）。ドリフトは一致推定できない（\cref{kei:01-nocons}）。一方、道の2乗和は拡散係数を教える。まず$\sigma$が定数の母数の場合を、すべて証明する。
+
+結果の見当は、ドリフトのない場合の2行の計算でつく。$X=\sigma W$なら$(\Delta_iX)^2=\sigma^2\Delta Z_i^2$（$Z_i\iid\Normal(0,1)$）なので、$\hat s_n=\sigma^2\frac1n\sum Z_i^2$である。期間$T$は式から消え、点の数だけで$\E\hat s_n=\sigma^2$、$\Var\hat s_n=2\sigma^4/n$となる。期間を固定したまま点を増やせば、いくらでも精度が上がる。ドリフトがあると増分に$b\Delta$の大きさの項が加わるが、雑音の項の大きさ$\sigma\sqrt\Delta$より小さい。問題は、この小さい項を$n$個足し、さらに$\sqrt n$倍しても消えるかどうかである。
+
+\begin{teiri}[定数の拡散係数の充填漸近]\label{thm:03-infill}
+枠組みは(F4)である。(H1) $b:\R\to\R$は有界で大域リプシッツ。(H2) $\dd X=b(X)\,\dd t+\sigma\,\dd W$で$\sigma>0$は定数、$X_0=x_0$は定数。(H3) $\Delta=T/n$で観測する。$\hat s_n=\frac1T\sum_{i<n}(\Delta_iX)^2$とおき、$\mathcal G$を$W$の時刻$T$までの情報（零集合を加えた$\mathcal F^W_T$）とする。このとき
+\[
+\sqrt n\,(\hat s_n-\sigma^2)\xrightarrow{\mathcal G\text{-}s}\sigma^2\sqrt2\,\zeta\qquad(\zeta\sim\Normal(0,1)\text{は}\mathcal G\text{と独立}).
+\]
+特に$\hat s_n\to\sigma^2$（確率収束）。\ \Shoumei
+\end{teiri}
+ドリフトを$0$とおいた推定量$\hat s_n$で足りることがこの定理の要点である。
+\begin{proof}
+(H1)より強解があり$\mathcal G$-可測である（PR4 定理6.10）。$K=\sup\abs b$、$K_1$をリプシッツ定数、$J_i=\int_{t_i}^{t_{i+1}}b(X_s)\,\dd s$とおくと$\Delta_iX=\sigma\Delta_iW+J_i$で
+\[
+\sum(\Delta_iX)^2=\sigma^2\sum(\Delta_iW)^2+2\sigma\sum J_i\Delta_iW+\sum J_i^2 .
+\]
+\textbf{第1段（ドリフトの寄与は$\sqrt n$倍しても消える）。}$\abs{J_i}\le K\Delta$より$\sqrt n\sum J_i^2\le\sqrt nK^2n\Delta^2=K^2T^2/\sqrt n\to0$。積の項は$J_i\Delta_iW$の和だが、$\abs{J_i}\le K\Delta$だけでは足りない（$K\Delta\sum\abs{\Delta_iW}$は$\sqrt\Delta$の大きさで、$\sqrt n$倍が残る）。そこで$J_i=b(X_i)\Delta+R_i$と分ける。$b(X_i)$は$\mathcal F_{t_i}$-可測なので、第1の部分の項は互いに直交し、
+\[
+\E\Bigl(\sum b(X_i)\Delta\,\Delta_iW\Bigr)^2=\Delta^2\sum\E b(X_i)^2\,\Delta\le K^2T\Delta^2 .
+\]
+第2の部分は$R_i=\int_{t_i}^{t_{i+1}}\{b(X_s)-b(X_i)\}\dd s$で、コーシー・シュワルツの不等式より$R_i^2\le K_1^2\Delta\int(X_s-X_i)^2\,\dd s$。$X_s-X_i=\int b\,\dd r+\sigma(W_s-W_i)$より$\E(X_s-X_i)^2\le2(K^2\Delta+\sigma^2)(s-t_i)$なので$\E R_i^2\le C\Delta^3$（$C$は$n$によらない）。よって$\E\abs{\sum R_i\Delta_iW}\le\sum(\E R_i^2\,\Delta)^{1/2}\le\sqrt C\,n\Delta^2=\sqrt CT\Delta$。$\sqrt n\Delta=T/\sqrt n\to0$だから、$\sqrt n\sum J_i\Delta_iW\to0$（$L^1$）である。以上より
+\[
+\sqrt n(\hat s_n-\sigma^2)=\sigma^2Z^n_1+r_n,\qquad Z^n_1=\frac{\sqrt n}T\Bigl\{\sum(\Delta_iW)^2-T\Bigr\},\quad r_n\to0\ \text{（確率収束）}.
+\]
+
+\textbf{第2段（安定収束）。}$t(s)$を$s$の直前の観測時刻とする。$(\Delta_iW)^2-\Delta=2\int_{t_i}^{t_{i+1}}(W_s-W_i)\,\dd W_s$（伊藤の公式）より
+\[
+Z^n_u=\frac{2\sqrt n}T\int_0^{uT}(W_s-W_{t(s)})\,\dd W_s\qquad(0\le u\le1).
+\]
+PR3 定理12.29を、$\widetilde W_u=W_{uT}/\sqrt T$とそのフィルトレーション（零集合を加えたもので、通常の条件をみたす）に使う。(H1)は$\widetilde W$がブラウン運動であること、(H2)は$Z^n$が$Z^n_0=0$の連続な局所マルチンゲールであることで、どちらも成り立つ。(H3)の第1の条件は
+\[
+\langle Z^n\rangle_u=\frac{4n}{T^2}\int_0^{uT}(W_s-W_{t(s)})^2\,\dd s\to2u .
+\]
+実際、1区間の積分$S_i$は独立で$\E S_i=\Delta^2/2$、$\E S_i^2\le\Delta\int_0^\Delta3r^2\,\dd r=\Delta^4$である。完全な区間$\lfloor un\rfloor$個の和の期待値を$4n/T^2$倍すると$2\lfloor un\rfloor/n\to2u$、分散は$(4n/T^2)^2n\Delta^4=16/n$以下で、端の区間は期待値が$(4n/T^2)\Delta^2/2=2/n$以下である。第2の条件は$\langle Z^n,\widetilde W\rangle_u=2\sqrt n\,T^{-3/2}\int_0^{uT}(W_s-W_{t(s)})\,\dd s$で、区間ごとの積分は独立で平均$0$、分散$\Delta^3/3$（端の区間も同じ評価以下）なので、2乗の期待値は$(4n/T^3)(n+1)\Delta^3/3\to0$。(H4)を確かめる。$\widetilde W$に直交する有界マルチンゲール$L$は、PR4 定理4.18（フィルトレーションは$\widetilde W$のもの）より$L=L_0+\int H\,\dd\widetilde W$と書ける。直交性から$\langle L,\widetilde W\rangle=\int H\,\dd u=0$なので$H=0$（a.e.）、$L$は定数で、$\langle Z^n,L\rangle=0$。
+
+よって$Z^n_1\xrightarrow{\mathcal G\text{-}s}\sqrt2\,\zeta$である。$r_n$は$\mathcal G$-可測で$0$に確率収束するので、PR3 定理12.26（(H1)は今の安定収束、(H2)は$V_n=r_n$、$V=0$）より$(Z^n_1,r_n)$が$(\sqrt2\zeta,0)$に安定収束する。連続関数$(z,r)\mapsto\sigma^2z+r$を施せばよい（定義12.25の$f$にこの合成を入れる）。
+\end{proof}
+
+(H2)の「$\sigma$が定数」を外すと、$\hat s_n$の極限は定数とは限らない。後の\cref{rei:03-random}の道がその例で、ドリフトは$0$（(H1)は成り立つ）、初期値は定数、拡散係数は道の前半で決まる。$T=1$で、前半の増分の2乗和は$1/2$、後半は$(\beta+\Gamma)/2$に確率収束するので、$\hat s_n=\sum_{i<n}(\Delta_iX)^2\to(1+\beta+\Gamma)/2$（確率収束）となる。極限は確率変数で、定数への収束が壊れる。一方、(H1)の有界性は外しても分布収束は保たれる（\cref{enshu:03-C1}）。安定収束も同じ第2段で従う（解答の末尾）。
+
+ここで安定収束の定義（PR3 定義12.25）を思い出しておく。$Z_n\xrightarrow{\mathcal G\text{-}s}Z$とは、有界な$\mathcal G$-可測の$Y$と有界連続な$f$のすべてで$\E[Yf(Z_n)]\to\E[Yf(Z)]$となることである（右辺の$Z$は確率空間を広げた先で定める）。$Y=1$とすれば分布収束になる。$Y=\ind_A$（$A\in\mathcal G$、$\Prob(A)>0$）とすると、「$A$が起きたという条件のもとでも同じ極限に分布収束する」となる。道の前半の様子や拡散係数の積分のように、道から決まる事象で場合分けしても極限の法則が保たれる、というのが分布収束との違いである。
+
+定数の$\sigma$では極限の分散$2\sigma^4$は定数で、分布収束だけで信頼区間が作れる。安定収束がなぜ要るかは、分散が確率変数になる場合に現れる。推定量の誤差を情報量の推定値で割る操作を、一般の形で述べておく。
+
+\begin{meidai}[スチューデント化]\label{prop:03-student}
+$\mathcal G$を部分$\sigma$加法族、$I$を$\mathcal G$-可測で$I>0$（a.s.）な確率変数とする。(H1) $Z_n\xrightarrow{\mathcal G\text{-}s}I^{-1/2}\zeta$（$\zeta\sim\Normal(0,1)$は$\mathcal G$と独立）。(H2) $\hat I_n\ge0$は$\mathcal F$-可測で、$\hat I_n\to I$（確率収束）。このとき$\sqrt{\hat I_n}\,Z_n\xrightarrow{d}\Normal(0,1)$。\ \Shoumei
+\end{meidai}
+\begin{proof}
+PR3 系12.27を使う。$V=1/I$、$V_n=1/\hat I_n$（$\hat I_n=0$では$V_n=0$）とおく。系の(H1)は$V$が$\mathcal G$-可測で正、(H2)は極限が$\sqrt V\zeta$の形、(H3)は本命題の(H1)である。(H4)は$V_n\ge0$が可測で$V_n\to V$（確率収束）であること。$I>0$で$x\mapsto1/x$は連続、$\Prob(\hat I_n=0)\to0$なので成り立つ。系の結論$Z_n/\sqrt{V_n}\to\Normal(0,1)$（$V_n=0$で比を$0$とする）は$\sqrt{\hat I_n}Z_n$のことである。
+\end{proof}
+定数の$\sigma$では$I=1/(2\sigma^4)$、$\hat I_n=1/(2\hat s_n^2)$で、$95\%$の信頼区間は$\hat s_n\pm1.96\,\hat s_n\sqrt{2/n}$（付表の上側$2.5\%$点$1.96$）である。
+
+\paragraph{拡散係数が状態に依存しても、分散が定数の場合}
+極限の分散が確率変数になるかどうかは、$\sigma$が状態に依存するかではなく、$\partial_\beta a/a$が状態に依存するかで決まる。
+\begin{rei}[比例する雑音]\label{rei:03-gbm}
+$\dd X=kX\,\dd t+\sqrt\beta\,X\,\dd W$（$X_0=x_0>0$、$k\in\R$、$\beta>0$は未知）を$\Delta=T/n$で観測する。$a=\beta x^2$で$\partial_\beta a/a=1/\beta$は$x$によらない。$\ell_i=\log X_{i+1}-\log X_i=(k-\beta/2)\Delta+\sqrt\beta\,\Delta_iW$は独立な$\Normal((k-\beta/2)\Delta,\beta\Delta)$なので、$\tilde\beta_n=\frac1T\sum\ell_i^2$とおくと
+\[
+\tilde\beta_n=\frac\beta n\sum Z_i^2+\frac{2(k-\beta/2)\sqrt{\beta\Delta}}{n}\sum Z_i+(k-\beta/2)^2\Delta\qquad(Z_i\iid\Normal(0,1)).
+\]
+$\sqrt n$を掛けると、第2項は分散$4(k-\beta/2)^2\beta\Delta\to0$、第3項は$T(k-\beta/2)^2/\sqrt n\to0$で消えるので、$\sqrt n(\tilde\beta_n-\beta)\xrightarrow{d}\Normal(0,2\beta^2)$である。分散は定数で、道によらない。ここでは対数への変換で係数が定数になることを使った。
+\end{rei}
+\begin{reidai}[比例する雑音の区間推定]\label{reidai:03-gbm}
+\cref{rei:03-gbm}のモデルで$T=1$、$n=200$の観測から$\sum_i\ell_i^2=0.5$を得た。$\beta$の近似$95\%$信頼区間を求めよ。ドリフト$k$の値は必要か。
+\end{reidai}
+\begin{kaitou}{reidai:03-gbm}
+$\tilde\beta_n=\sum\ell_i^2/T=0.5$。$\sqrt n(\tilde\beta_n-\beta)\xrightarrow{d}\Normal(0,2\beta^2)$で、$\tilde\beta_n\to\beta$（確率収束）だから、スラツキーの定理より$\sqrt{n/2}\,(\tilde\beta_n-\beta)/\tilde\beta_n$は標準正規に分布収束する。区間は$\tilde\beta_n\pm1.96\,\tilde\beta_n\sqrt{2/n}=0.5\pm1.96\times0.5\times0.1$、約$[0.40,\,0.60]$である（付表の上側$2.5\%$点）。$k$は要らない。期間を固定すると$k$は一致推定できないが、その影響は$\sqrt n$倍しても消える大きさなので、拡散の区間には現れない。
+\end{kaitou}
+
+一方、$a(x,\beta)=1+\beta x^2$なら$\partial_\beta a/a=x^2/(1+\beta x^2)$で、道が$0$の近くにとどまった実現では$\beta$の情報が少なく、遠くまで動いた実現では多い。情報量が道ごとに違うので、極限の分散は確率変数になる。
+
+\paragraph{分散が確率変数になる例}
+\begin{rei}[道の前半で雑音の大きさが決まる]\label{rei:03-random}
+$T=1$とする。$[0,1/2]$では$\dd X=\dd W$（$X_0=0$）、$(1/2,1]$では$\dd X=\sqrt{\beta+\Gamma}\,\dd W$で、$\Gamma=3\cdot\ind_{\{X_{1/2}>0\}}$、$\beta>0$は未知の母数とする。$\Gamma$はデータから分かる。$n$を偶数とし、後半の$n/2$個の増分で$\hat\beta_n=2\sum_{i\ge n/2}(\Delta_iX)^2-\Gamma$とおく。後半の増分は$\sqrt{(\beta+\Gamma)/n}\,Z_j$（$Z_j$は$\mathcal F_{1/2}$と独立な標準正規）だから
+\[
+\sqrt n\,(\hat\beta_n-\beta)=(\beta+\Gamma)\,\xi_n,\qquad\xi_n=\sqrt n\Bigl(\frac2n\sum_{j=1}^{n/2}Z_j^2-1\Bigr)\xrightarrow{d}\Normal(0,4).
+\]
+$\xi_n$は各$n$で$\Gamma$と独立なので、極限は$2(\beta+\Gamma)\zeta$（$\zeta$は$\Gamma$と独立）で、分散$4(\beta+\Gamma)^2$は確率変数である。$\beta=1$なら$4$か$64$が半々である。
+\end{rei}
+この例では、区間の幅を分布だけから決めるとどうなるかが分かる。極限の周辺分布は$\Normal(0,4)$と$\Normal(0,64)$の等しい重みの混合で、正規分布ではない。$\beta=1$を知っていて、混合の両側$95\%$点$q$を使うと、$\frac12\Prob(\abs{Z}\le q/2)+\frac12\Prob(\abs Z\le q/8)=0.95$から$q\approx13.2$（第1の確率はほぼ$1$なので$q/8\approx1.645$、付表より）。区間$\hat\beta_n\pm q/\sqrt n$の被覆確率は、$\Gamma=0$でほぼ$100\%$、$\Gamma=3$で$90\%$となる。データが示している精度（$\Gamma=0$なら高い）を使っていない。正しくは$\sqrt n(\hat\beta_n-\beta)/\{2(\hat\beta_n+\Gamma)\}\xrightarrow{d}\Normal(0,1)$で、各$\Gamma$の値でも被覆確率が$95\%$に近づく。
+
+これは\emphx{同時の収束}の問題である。$\Gamma'$を$\Gamma$と同じ分布で、データと独立な変数とする。誤差と尺度$2(\beta+\Gamma')$は、それぞれの分布では正しい組と区別できない。しかし$\sqrt n(\hat\beta_n-\beta)/\{2(\beta+\Gamma')\}$の極限$\zeta(\beta+\Gamma)/(\beta+\Gamma')$の分散は、$\beta=1$で
+\[
+\E(\beta+\Gamma)^2\cdot\E(\beta+\Gamma')^{-2}=\frac{1+16}2\cdot\frac{1+1/16}2\approx4.52\ne1
+\]
+である。\cref{prop:03-student}に当てはめると、外れているのは(H2)だけである。$\hat I'=1/\{4(\beta+\Gamma')^2\}$は、$I=1/\{4(\beta+\Gamma)^2\}$と同じ分布をもつが、$I$に確率収束しない。(H1)は$\mathcal G=\mathcal F_{1/2}$で成り立っている。
+分布収束を別々に知るだけでは割り算の結果は決まらず（PR3 反例12.28も同じ現象）、誤差と尺度の組の収束が要る。安定収束は、その組の収束を保証する条件である。\cref{rei:03-random}は独立性から直接示せたが、一般の拡散では$\mathcal I$が道全体に依存し、独立性は使えない。
+
+\paragraph{母数が拡散係数の形を決める場合}
+$\sigma=\sigma(x,\beta)$なら、情報量
+\[
+\mathcal I=\frac1{2T}\int_0^T\Bigl(\frac{\partial_\beta a}{a}\Bigr)^2(X_t,\beta_0)\,\dd t
+\]
+は道に依存する確率変数になる。代表的な結果は次の形をしている。以下の$\mathcal G$は、\cref{thm:03-infill}と同じく$W$の時刻$T$までの情報（零集合を加えた$\mathcal F^W_T$）で、道が$W$から決まる強解の場合とする。\ \Inyou \quad 滑らかさ、非退化性（$\sigma>0$）、識別（$\beta_0$は内点で、$\beta\ne\beta_0$なら$\int_0^T\{a(X_t,\beta)-a(X_t,\beta_0)\}^2\,\dd t>0$（a.s.）、また$\mathcal I>0$（a.s.））などの条件のもとで、$U_n$の$\beta$についての最小点（ドリフトは$0$とおく）は一致推定量（確率収束）になり、
+\begin{equation}\label{eq:03-lamn}
+\sqrt n\,(\hat\beta_n-\beta_0)\xrightarrow{\mathcal G\text{-}s}\mathcal I^{-1/2}\zeta\qquad(\zeta\sim\Normal(0,1)\text{は}\mathcal G\text{と独立}).
+\end{equation}
+多次元の一般論はGenon-Catalot・Jacod\cite{genon1993}による。上に挙げた条件はこれだけで十分という形ではない。原論文の仮定は読んで確かめていないので、定理としては述べない。下限が分散$\mathcal I^{-1}$となること（局所漸近混合正規性）は\cite{dohnal1987,gobet2001}の主題である。定数の場合$a=\beta$では$\mathcal I=1/(2\beta_0^2)$で、\cref{thm:03-infill}の$2\sigma^4$と合う。二次変分の推定量についての$2\int\sigma^4$の形の分散は、\cref{enshu:03-C2}で時刻だけに依存する$\sigma$の場合に示す（PR3 第12章の末尾で予告された量である）。
+
+\paragraph{信頼区間を作る手順}
+\eqref{eq:03-lamn}の結果を認めると、区間は次のように作れる。情報量の推定値を
+\[
+\hat{\mathcal I}_n=\frac1{2n}\sum_{i<n}h(X_{t_i},\hat\beta_n),\qquad h=\Bigl(\frac{\partial_\beta a}a\Bigr)^2
+\]
+とする。$h$は連続とする。道は$[0,T]$で有界な範囲にあり、$\hat\beta_n$は$\beta_0$に確率収束するので、有界閉集合の上の一様連続性により$\frac1{2n}\sum\{h(X_{t_i},\hat\beta_n)-h(X_{t_i},\beta_0)\}$は$0$に確率収束する。残りの$\frac1{2n}\sum h(X_{t_i},\beta_0)$は連続な関数のリーマン和で、$\mathcal I$にa.s.で収束する。よって\cref{prop:03-student}の(H2)が成り立ち、(H1)は\eqref{eq:03-lamn}なので、
+\[
+\sqrt{\hat{\mathcal I}_n}\,\sqrt n\,(\hat\beta_n-\beta_0)\xrightarrow{d}\Normal(0,1),\qquad\text{区間は}\ \hat\beta_n\pm\frac{1.96}{\sqrt{n\hat{\mathcal I}_n}}
+\]
+（1次元の母数。付表の上側$2.5\%$点）。区間の幅はデータごとに違う。道が情報の多い場所を長く通ったときは短く、そうでないときは長くなる。
+
+\paragraph{3つの枠組みの比較}
+ここまでの結果を、何が分かるかという形で並べる（\cref{tab:03-compare}）。
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{離散観測の3つの枠組み（オイラー推定量）}\label{tab:03-compare}
+\begin{tabular}{L{28mm}L{58mm}L{60mm}}
+\toprule
+枠組み & ドリフト & 拡散 \\
+\midrule
+(F2) $\Delta$固定 & 一般に偏った値に収束（OUで\cref{thm:03-fixed}） & 同左 \\
+(F3) $\Delta\to0$、$n\Delta\to\infty$ & 収束率$\sqrt{n\Delta}$（\cref{thm:03-general}は方針、\cref{prop:03-linear}は証明） & 収束率$\sqrt n$。中心を$0$にするには$n\Delta^2\to0$で足りる \\
+(F4) $n\Delta=T$固定 & 一致推定できない（\cref{kei:01-nocons}） & 収束率$\sqrt n$。定数の$\sigma$なら極限は正規（\cref{thm:03-infill}）。一般には混合正規（引用） \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\section{推定量の式の落とし穴}\label{sec:03-traps}
+\paragraph{和の取り方}
+ドリフトの推定量の分子$\int X\,\dd X$は伊藤積分なので、左端の値で近似しなければならない（第1章の\cref{prop:01-trap}）。離散観測でこれを間違えると、何が出るかを正確に計算できる。
+
+\begin{meidai}[台形と右端の和]\label{prop:03-sums}
+\cref{thm:03-fixed}の(H1)、(H3)と、$X_0\sim\Normal(0,v)$が$W$と独立であることを仮定する。$S=\Delta\sum_{i<n}X_i^2$とし、分子の$X_i$を置き換えた推定量を$\tilde\theta_{\mathrm{台}}=-\sum\frac{X_i+X_{i+1}}2\Delta_iX/S$、$\tilde\theta_{\mathrm{右}}=-\sum X_{i+1}\Delta_iX/S$とする。このとき、a.s.で$\tilde\theta_{\mathrm{台}}\to0$、$\tilde\theta_{\mathrm{右}}\to-\theta^*_\Delta$。\ \Shoumei
+\end{meidai}
+\begin{proof}
+恒等式$\frac{X_i+X_{i+1}}2\Delta_iX=\frac{X_{i+1}^2-X_i^2}2$より、台形の分子の和は$(X_n^2-X_0^2)/2$になる。$\Prob(X_n^2>\varepsilon n)=\Prob(X_0^2>\varepsilon n)$の和は有限なので、ボレル・カンテリの補題より$X_n^2/n\to0$（a.s.）。$S/n\to\Delta v$（\cref{thm:03-fixed}の証明）だから$\tilde\theta_{\mathrm{台}}\to0$。右端は$X_{i+1}\Delta_iX=\frac12\{X_{i+1}^2-X_i^2+(\Delta_iX)^2\}$で、$\frac1n\sum(\Delta_iX)^2\to v+v-2\phi v=2v(1-\phi)$。よって$\tilde\theta_{\mathrm{右}}\to-2v(1-\phi)/(2\Delta v)=-\theta^*_\Delta$。
+\end{proof}
+右端の和は符号が逆の値を、台形の和は$\theta$と無関係な$0$を与える。$\Delta$を小さくしても直らない。数値積分では中点や台形の公式のほうが精度がよいという習慣は、確率積分には通用しない。
+
+一般の係数でも、$g$が$C^2$級のとき、和の中の$g(X_i)$を$\frac{g(X_i)+g(X_{i+1})}2$に変えると、和の極限は$\int g(X)\,\dd X$から$\frac12\int g'(X)\sigma(X)^2\,\dd t$だけずれる（\cref{prop:01-trap}。期間を固定して細かくする場合）。ずれは$\Delta$によらない大きさなので、推定量の分子に使えば、$\Delta\to0$でも別の量に収束する。
+\paragraph{推定されるのは伊藤のドリフトである}
+\begin{rei}[ストラトノビッチ型で書いたモデル]\label{rei:03-strat}
+物理の考察から$\dd X=-\theta X\,\dd t+\sigma X\circ\dd W$（$X_0=x_0>0$）とモデル化したとする。伊藤型に直すと（PR4 定理5.9）、ドリフトは$-\theta x+\frac12\sigma^2x=kx$（$k=\sigma^2/2-\theta$）、解は$X_t=x_0e^{-\theta t+\sigma W_t}$である。オイラー対比関数は$\sum(\Delta_iX-kX_i\Delta)^2/(s X_i^2\Delta)+\log(sX_i^2)$で、最小点は$\hat k_n=\frac1{n\Delta}\sum\Delta_iX/X_i$である。$X_{i+1}/X_i=\exp(-\theta\Delta+\sigma\Delta_iW)$は独立同分布で平均$e^{k\Delta}$なので、大数の強法則より
+\[
+\hat k_n\to\frac{e^{k\Delta}-1}\Delta\qquad\text{（a.s.、$\Delta$固定）}.
+\]
+$\Delta\to0$でこれは$k=\sigma^2/2-\theta$になり、ストラトノビッチ型の係数$-\theta$にはならない。$\theta$がほしければ、推定した$k$と$\sigma^2$から$\theta=\sigma^2/2-k$と換算する。
+\end{rei}
+条件付き平均$\E[\Delta X\mid X=x]/\Delta$は、$\Delta\to0$で伊藤型のドリフトに近づく（\cref{prop:03-moments}の第1項は伊藤型の$b$である）。推定は積分の型の選び方を知らない。同じ$X$でも座標を$Y=\log X$にすると$Y=-\theta t+\sigma W$で、増分の平均は厳密に$-\theta\Delta$になる。どの座標のドリフトを述べているのかを書くことが、解釈の第一歩である。
+
+\section{実験E2：オイラー推定量の偏り}\label{sec:03-e2}
+\cref{thm:03-fixed}を確かめる。$\theta=\sigma=1$、$\Delta=0.5,0.1$、$n=4\times10^5$。定常な初期値から、厳密な遷移$X_{i+1}=\phi X_i+\eta_{i+1}$で生成する（離散化の誤差はない）。合格の基準は、4つの推定値すべてで、相対誤差$3\%$以内（設計の失敗条件）、理論値との差が$3.23$SE以内（4比較、両側$0.005/4$）、SEが理論値の$2\%$以下の3つで、実行前に\texttt{verify/sim\_ch03.py}に書いた。SEは$\Delta$固定の正規近似で$\hat\theta$が$\sqrt{(1-\phi^2)/n}/\Delta$、$\hat s$が$s^*_\Delta\sqrt{2/n}$である。
+\begin{center}\small
+\begin{tabular}{cccccc}
+\toprule
+$\Delta$ & 量 & 理論値 & 推定値 & SE & 差/SE \\
+\midrule
+0.5 & $\hat\theta$ & 0.7869 & 0.7893 & 0.0025 & $+0.92$ \\
+0.5 & $\hat s$ & 0.6321 & 0.6320 & 0.0014 & $-0.08$ \\
+0.1 & $\hat\theta$ & 0.9516 & 0.9381 & 0.0067 & $-2.01$ \\
+0.1 & $\hat s$ & 0.9063 & 0.9025 & 0.0020 & $-1.92$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+\noindent 4つとも基準を満たした。$\Delta=0.1$の2つは理論値より約2SE小さいが、基準の内側である。理論値は$\theta=1$から$\Delta=0.5$で約$21\%$、$\Delta=0.1$で約$5\%$離れており、SEの何倍も大きいので、偏りは標本の揺らぎではない。
+
+仮定を外した設定も実行前に決めて調べた。$T=5$を固定して$n=1000$と$10000$（反復400）にすると、$\hat\theta_n$の標準偏差は$0.86$と$0.93$で、点を10倍にしても小さくならない（\cref{cex:03-infill}）。$n=10^4$、$\Delta=0.02$（$n\Delta^2=4$、反復2000）では$\sqrt n(\hat s-1)$の平均が$-1.976$（SE $0.031$）で、$\sqrt n(s^*_\Delta-1)=-1.974$と合う（\cref{kei:03-rate}(b)の主要項は$-\theta\sqrt{n\Delta^2}=-2$）。
+\begin{center}\begin{minipage}{\linewidth}
+\centering
+\includegraphics[width=0.9\linewidth]{第1版/figs/ch03_bias.pdf}
+\captionof{figure}{$\theta=\sigma=1$での、推定量の極限と$\Delta$の関係。実線はオイラー推定量の極限（\cref{thm:03-fixed}）、破線は2次の式を使う推定量の極限（\cref{rei:03-kessler}）、点は実験E2の値。}
+\label{fig:03-bias}
+\end{minipage}\end{center}
+
+\begin{summarybox}
+\begin{itemize}
+\item $U_n$は、増分を$\Normal(b\Delta,a\Delta)$とした代わりのモデルの$-2\log$尤度（定数を除く）である。
+\item OU過程（$\theta>0$）で$\Delta$を固定すると、$\hat\theta$、$\hat s$は$\theta$、$\sigma^2$より小さい$\theta^*_\Delta$、$s^*_\Delta$に収束する（\cref{thm:03-fixed}）。
+\item 定常なOU過程で$\Delta\to0$、$n\Delta\to\infty$なら、収束率は$\sqrt{n\Delta}$と$\sqrt n$で、中心が$0$になるには$n\Delta^3\to0$（ドリフト）と$n\Delta^2\to0$（拡散）が要る（\cref{kei:03-rate}）。一般の場合も、仮定を置けば同じ形になる（\cref{thm:03-general}、方針）。
+\item 係数が大域リプシッツで十分滑らか（導関数は多項式増大）なら、条件付き平均と分散は$L$の繰り返しで展開できる（\cref{prop:03-moments}）。滑らかさを落とすと次数が変わる。
+\item 期間を固定すると拡散母数だけが推定できる。定数の$\sigma$で$b$が有界リプシッツなら、$\sqrt n(\hat s-\sigma^2)$は$\Normal(0,2\sigma^4)$に安定収束する（\cref{thm:03-infill}）。一般には混合正規になることが知られており（引用）、そのスチューデント化には安定収束が要る。
+\item 和は左端でとる。推定されるドリフトは伊藤型である。
+\end{itemize}
+\end{summarybox}
+
+\begin{linkbox}
+PR4 第9章の擬似尤度は、この章の$U_n$の母数を含む形である。PR4 例題4.14で予告された、観測を細かくするときの推定量の分布は\cref{thm:03-infill}で扱った。時間平均の観測は第6章で扱う。正しい推移密度に近づける方法と推定関数は第4章、シミュレーションによる方法は第5章、状態が見えない場合は第7章で扱う予定である。長時間の連続観測の漸近理論は第2章の予定で、エルゴード定理と一般の係数の扱いはPR5 第8章の予定と合わせる。\cite{florens1989,yoshida1992}は離散観測の推定の初期の研究である（原論文は読んでいないので、そこで課される$\Delta$の条件は述べない）。
+\end{linkbox}
+
+\section{演習}
+
+\begin{enshu}\label{enshu:03-A1}\Nan{A}（目安10分。道具：\cref{thm:03-fixed}）\quad
+$\dd X=-2X\,\dd t+\dd W$を$\Delta=0.25$の間隔で観測し、オイラー推定量を使う。(1) $n\to\infty$での$\hat\theta_n$と$\hat s_n$の極限を求めよ。(2) 極限$\theta^*_\Delta$の値と$\Delta$が分かっているとき、$\theta$を復元する式を書け。
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-A2}\Nan{A}（目安10分。道具：\cref{kei:03-rate}）\quad
+定常なOU過程（$\theta=\sigma=1$）を$n=10^4$、$\Delta=0.01$で観測した。(1) $n\Delta$、$n\Delta^2$、$n\Delta^3$を求めよ。(2) $\sqrt n(\hat s-1)$の極限分布を$c=n\Delta^2$とした近似で述べ、偏りを無視した区間$\hat s\pm z\,\hat s\sqrt{2/n}$（$z$は標準正規分布の上側$2.5\%$点）の被覆確率を近似せよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-A3}\Nan{A}（目安10分。道具：\cref{thm:03-infill,prop:03-student}）\quad
+$\dd X=b(X)\,\dd t+\sigma\,\dd W$（$b$は有界で大域リプシッツ、$\sigma>0$は定数、$X_0=x_0$は定数）を期間$T=2$、$n=800$で観測し、$\sum_i(\Delta_iX)^2=4.5$だった。$\sigma^2$の推定値と、近似$95\%$信頼区間を求めよ。$T$を$2$のまま$n=3200$にすると区間の幅はどうなるか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-B1}\Nan{B}（目安25分。道具：最小2乗、定常過程の時間平均）\quad
+$\dd X=-\theta(X-\mu)\,\dd t+\sigma\,\dd W$（$\theta>0$、$\sigma>0$、$\mu\in\R$）を定常な初期値（$W$と独立）から間隔$\Delta$で観測する。$b=\theta(\mu-x)$のオイラー対比関数を最小にする$(\hat\theta,\hat\mu,\hat s)$を求め、$n\to\infty$（$\Delta$固定）の極限を求めよ。$\mu$の偏りはあるか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-B2}\Nan{B}（目安25分。道具：\cref{hodai:03-expand}の展開式）\quad
+$\dd X=\kappa(m-X)\,\dd t+\gamma\sqrt X\,\dd W$（CIR過程、$X_0=x>0$）を考える。(1) \cref{hodai:03-expand}の展開式を$f(y)=y$と$f(y)=y^2$に形式的に使い、$Lf$と$L^2f$を計算して、条件付き平均と分散の$\Delta^2$の項まで導け（\cref{prop:03-moments}の式への代入は検算に使う）。(2) 厳密な値（平均$m+(x-m)e^{-\kappa\Delta}$、分散$\frac{x\gamma^2}\kappa(e^{-\kappa\Delta}-e^{-2\kappa\Delta})+\frac{m\gamma^2}{2\kappa}(1-e^{-\kappa\Delta})^2$）の$\Delta$の展開と比べよ。(3) \cref{hodai:03-expand}の仮定はこのモデルで成り立つか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-B3}\Nan{B}（目安25分。道具：\cref{prop:03-high}、平均値の定理）\quad
+\cref{prop:03-high}の仮定のもとで、$\check\theta_n=-\Delta^{-1}\log\hat\phi_n$（$\hat\phi_n\le0$では$0$とする）の$\sqrt{n\Delta}(\check\theta_n-\theta)$の極限分布を求めよ。$n\Delta^3\to0$は必要か。
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-B4}\Nan{B}（目安25分。道具：独立同分布の大数の法則）\quad
+$\dd X=kX\,\dd t+\gamma X\,\dd W$（$X_0=x_0>0$、$k\in\R$、$\gamma>0$）を間隔$\Delta$（固定）で観測する。$b=kx$、$a=\gamma^2x^2$のオイラー対比関数の最小点$(\hat k,\hat s)$（$s=\gamma^2$）を求め、$n\to\infty$の極限を求めよ。$\Delta\to0$で極限は何になるか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-C1}\Nan{C}（目安60分。道具：\cref{thm:03-infill}の証明の組み立て、PR4 命題6.8）\quad
+\cref{thm:03-infill}の(H1)のうち、有界性を外す。$b$は大域リプシッツ（有界でなくてよい。例$b=-\theta x$）、他の仮定は同じとする。$\sqrt n(\hat s_n-\sigma^2)\xrightarrow{d}\Normal(0,2\sigma^4)$を証明し、漸近$95\%$信頼区間を作れ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-C2}\Nan{C}（目安60分。道具：独立な和の中心極限定理、4次のモーメント）\quad
+$X_t=\int_0^t\sigma(s)\,\dd W_s$（$\sigma:[0,T]\to(0,\infty)$は非確率でリプシッツ）を$\Delta=T/n$で観測し、$V_n=\sum(\Delta_iX)^2$、$Q=\int_0^T\sigma^4(s)\,\dd s$とする。(1) $\sqrt n\bigl(V_n-\int_0^T\sigma^2\bigr)\xrightarrow{d}\Normal(0,2TQ)$を示せ。(2) $\hat Q_n=\frac n{3T}\sum(\Delta_iX)^4$が$Q$の一致推定量であることを示し、$\int_0^T\sigma^2$の漸近$95\%$信頼区間を作れ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-D1}\Nan{D}（数時間。道具：OU過程の遷移分布、周辺尤度）\quad
+$N$個の個体が$\dd X^k=(-\theta X^k+\varphi_k)\,\dd t+\sigma\,\dd W^k$（$X^k_0=0$、$\varphi_k\sim\Normal(\mu,\omega^2)$は個体ごとに独立で$W^k$と独立）に従い、時刻$i\Delta$（$i=1,\dots,n$）で観測する。$\varphi_k$を積分した周辺尤度を書け。$\varphi_k$に加えて、ドリフトの速さも個体ごとの確率変数$\theta_k$（$\varphi_k$、$W^k$と独立）である場合はどうなるか。既知の部分、未知の部分、達成の判定基準、最初の一手を述べよ。
+\end{enshu}

@@ -1,0 +1,814 @@
+% 第4章と第5章は後で書くので、章番号を 6 にそろえる
+\setcounter{chapter}{5}
+\chapter{積分観測と観測雑音}\label{ch:06}
+
+第1章から第3章では、ある時刻の値$X_t$がそのまま手に入るとした。現実の装置はそうはいかない。蛍光顕微鏡のカメラは、露光している間に届いた光を足し合わせる。分解しにくいレポーター蛋白は、合成の量を時間について積み上げる。価格の記録には、真の値と別の誤差が乗る。どの場合も、記録された数は「ある時刻の$X$」ではない。
+
+この違いは小さな補正では済まない。\cref{fig:06-path}は、1本のブラウン運動の道を、区間の端の値の列と、区間ごとの時間平均の列の2通りで見たものである。時間平均の列は明らかに揺れが小さく、滑らかに見える。これを点の値だと思って分析すると、雑音の大きさを小さく見積もる。しかも間隔をいくら細かくしても直らない。反対に、記録に加法的な雑音が乗ると、揺れは大きく見え、間隔を細かくするほど大きくなる。この章では、まずブラウン運動でこの2つを正確に計算し、次にオルンシュタイン・ウーレンベック（OU）過程で点観測の式を当てはめた結果がどれだけずれるかを調べ、最後に正しい推定の方法を述べる。
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\linewidth]{第1版/figs/ch06_path.pdf}
+\caption{同じブラウン運動の道（灰色、$\sigma=1$）を$\Delta=0.25$の区間で2通りに見たもの。上は端の値$X_{i\Delta}$（丸）と区間平均$Y_i$（四角）、下はそれぞれの増分。増分の2乗和はこの道で点の値が$5.92$、区間平均が$2.82$である（\texttt{verify/sim\_ch06.py}）。点の値の増分は24個、区間平均の増分は23個である。増分1個あたりの2乗の期待値の比は$2/3$だが、この個数では道ごとのばらつきが大きい。}
+\label{fig:06-path}
+\end{figure}
+
+\begin{goalbox}
+\begin{enumerate}
+\item 区間平均を重みつきの伊藤積分に直して、増分の分散と共分散を計算できる。
+\item OU過程の区間平均の列がARMA(1,1)になることを示し、点観測の式を当てはめたときの偏りの向きと大きさを言える。
+\item 観測の間隔を固定したまま母数を正しく推定する方法を2つ（自己共分散の比と、カルマンフィルタによる尤度）使える。
+\item 加法的な観測雑音が実現分散に与える偏りを計算し、それを打ち消す考え方を説明できる。
+\item 積分と雑音が同時にあるとき、何が区別できて何が区別できないかを言える。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad 序章、第3章。PR2 第12章（コルモゴロフの拡張定理）、PR3 第12章（二次変分）と第14章（定常過程とエルゴード定理）、PR4 第3章（確定的な核の確率フビニ）と第7章（線形確率微分方程式）。多変量正規分布では無相関と独立が同じであること。一般の拡散の節ではPR4 第2章と第3章（伊藤積分と積の公式）も使う。この冊の第2章、第4章、第5章の結果は使わない。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{この章の記号}\label{tab:06-symbols}
+\begin{tabular}{L{34mm}L{118mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$\Delta$、$n$、$T=n\Delta$ & 観測間隔、\textbf{増分の個数}、増分が覆う長さ。区間平均なら$Y_1,\dots,Y_{n+1}$、点の値なら$n+1$点を使う \\
+$\delta$ & 露光幅（平均をとる窓の長さ）。$0<\delta\le\Delta$ \\
+$Y_i$、$D_i$ & 窓$[i\Delta-\delta,i\Delta]$の時間平均、増分$Y_{i+1}-Y_i$ \\
+$\psi_a$、$h_i$ & 窓の右端が$a$のときの重み関数、$D_i$の重み関数（\cref{hodai:06-kernel}） \\
+$R_k$ & $\Cov(D_i,D_{i+k})$ \\
+$\theta$、$\sigma$、$v$ & OU過程$\dd X=-\theta X\,\dd t+\sigma\,\dd W$の母数、定常分散$\sigma^2/(2\theta)$ \\
+$x$、$\phi$ & $\theta\Delta$、$e^{-\theta\Delta}$ \\
+$\gamma_k$、$\phi_1$、$g(x)$ & $\Cov(Y_i,Y_{i+k})$、$\gamma_1/\gamma_0$、$\gamma_0/v$ \\
+$E_i$、$r_0$、$r_1$ & $Y_{i+1}-\phi Y_i$、その分散とラグ1の共分散 \\
+$J_i$、$Q$ & 第$i$区間の積分$\int_{(i-1)\Delta}^{i\Delta}X_t\,\dd t$、$(X,J)$の1刻みの雑音の共分散行列 \\
+$m_i$、$P_i$、$S_i$ & フィルタの平均と分散、予測誤差の分散（\cref{meidai:06-kalman}） \\
+$Z_i$、$\varepsilon_i$、$\omega$ & 雑音つきの観測値、観測雑音、その標準偏差 \\
+$\mathrm{RV}_n$ & 実現分散（増分$n$個の2乗和） \\
+$b_s$、$\sigma_s$、$\ell$ & 一般の過程のドリフト係数と拡散係数、露光幅の比$\delta/\Delta$（\cref{thm:06-lln}） \\
+$\lambda_k$、$\mathcal I_n$ & \cref{sec:06-info}の固有値とフィッシャー情報量 \\
+$\kappa$、$\delta_Z$ & \cref{sec:06-accum}の合成の速さと分解の速さ（$\kappa$は第3章のコックス・インガーソル・ロス（CIR）過程の$\kappa$とは別、$\delta_Z$は露光幅$\delta$とは別） \\
+$Z_t$ & \cref{sec:06-accum}と\cref{enshu:06-D2}の蓄積して分解される量（雑音つきの観測値$Z_i$とは別） \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\section*{証明なしに使う事実}
+PR4の結果は、通常の条件をみたすフィルトレーション$(\mathcal F_t)$と$(\mathcal F_t)$-ブラウン運動$W$を固定して述べられている（仮定(A)）。この章もこの設定で考え、初期値$X_0$は$\mathcal F_0$-可測とする。使うのは次の結果である。
+\begin{itemize}
+\item PR4 命題3.13（確定的な核の確率フビニ）：$g\in L^1[0,a]$が$\omega$によらなければ、a.s.に$\int_0^ag(t)W_t\,\dd t=\int_0^aG(s)\,\dd W_s$、$G(s)=\int_s^ag(t)\,\dd t$。
+\item PR4 補題7.3（非確率的な被積分関数の積分）：区分的に連続な確定的な関数$g_1,\dots,g_m$の区間$[s,t]$上の積分の組は、$\mathcal F_s$と独立な平均$0$の正規ベクトルで、共分散は$\int_s^tg_jg_k\,\dd u$。
+\item PR4 定理7.4と定理7.8：線形SDE$\dd X=AX\,\dd t+\sigma\,\dd W$の解の表示と、OU過程の定常分布。定常な初期値（$X_0\sim\Normal(0,v)$）なら$X$はガウス過程で、$\Cov(X_s,X_t)=v\,e^{-\theta\abs{t-s}}$である。
+\item PR3 定理14.24と系14.21：定常なガウス列で自己共分散が$0$に近づけばエルゴード的で、可積分な$f(Y_i,Y_{i+1},\dots)$の平均はa.s.に期待値に収束する。
+\item PR3 定理12.10：連続セミマルチンゲール$X$では、分割の幅を$0$にすると増分の2乗和は二次変分$[X]_T$に確率収束する。
+\item PR2 定理12.6（コルモゴロフの拡張定理）。
+\item PR4 系3.9（連続セミマルチンゲールの積の公式）、PR4 定理2.20（局所化した伊藤積分の線形性と停止）、PR4 定理7.13（CIR過程の解の存在と非負性）。
+\end{itemize}
+平均$0$の正規ベクトルの2成分$U,V$について$\Cov(U^2,V^2)=2\Cov(U,V)^2$が成り立つことも使う（4次のモーメントの公式）。
+
+\section{区間の平均を伊藤積分に直す}\label{sec:06-kernel}
+
+\begin{teigi}[積分観測]\label{def:06-obs}
+$0<\delta\le\Delta$とする。過程$X$（道が局所可積分）に対して
+\[
+Y_i=\frac1\delta\int_{i\Delta-\delta}^{i\Delta}X_t\,\dd t\qquad(i=1,2,\dots)
+\]
+を観測することを\emphx{積分観測}といい、$\delta$を\emphx{露光幅}という。$\delta=\Delta$なら、観測の区間がすき間なく並ぶ。
+\end{teigi}
+当てはまる例は、$\Delta$分ごとに$\delta$秒だけ露光して撮る蛍光の輝度（輝度が$X$の時間積分に比例するとみなせる場合）や、1日の平均気温の記録である。紛らわしいが当てはまらない例は、ある瞬間の値に読み取り誤差が加わった記録で、これは\cref{sec:06-noise}の加法的な雑音である。
+
+平均$Y_i$は道のたくさんの点を混ぜている。そのままでは分散の計算が二重積分になる。$X$がブラウン運動なら、順序を交換して「各時刻の雑音$\dd W_u$が$Y_i$にどれだけの重みで入るか」に書き直すと、計算は1変数の積分になる。積分するのが確定的な関数なので、交換は部分積分だけで正当化できる。
+
+\begin{hodai}[区間平均の重み]\label{hodai:06-kernel}
+(H1) $X_t=X_0+\sigma W_t$で、$\sigma>0$は定数。(H2) $0<\delta\le a$。$\psi_a(u)$を、$0\le u\le a-\delta$で$1$、$a-\delta<u\le a$で$(a-u)/\delta$、$u>a$で$0$とする。このとき、a.s.に
+\[
+\frac1\delta\int_{a-\delta}^aX_t\,\dd t=X_0+\sigma\int_0^a\psi_a(u)\,\dd W_u .
+\]
+\Shoumei
+\end{hodai}
+\begin{proof}
+左辺は$X_0+\sigma\int_0^ag(t)W_t\,\dd t$で、$g=\ind_{[a-\delta,a]}/\delta$は有界な確定的関数である（(H2)より区間は$[0,a]$に入る）。PR4 命題3.13より、これは$\int_0^aG(u)\,\dd W_u$に等しく、$G(u)=\int_u^ag(t)\,\dd t$である。$u\le a-\delta$なら$G(u)=1$、$a-\delta<u\le a$なら$G(u)=(a-u)/\delta$なので、$G=\psi_a$である。
+\end{proof}
+
+したがって$Y_i=X_0+\sigma\int\psi_{i\Delta}\,\dd W$で、増分は初期値によらず
+\[
+D_i=\sigma\int_0^{(i+1)\Delta}h_i(u)\,\dd W_u,\qquad h_i=\psi_{(i+1)\Delta}-\psi_{i\Delta}
+\]
+と書ける。$h_i$は台形の形をしている（\cref{fig:06-hat}）。$(i\Delta-\delta,i\Delta]$で$0$から$1$へ直線で上がり、$(i\Delta,(i+1)\Delta-\delta]$で$1$、最後の窓$((i+1)\Delta-\delta,(i+1)\Delta]$で$1$から$0$へ下がる。$\delta=\Delta$なら平らな部分がなく、三角形になる。隣り合う$h_i$と$h_{i+1}$は1つの窓を共有し、2つ以上離れると重ならない。増分の相関の仕組みは、この図がすべてである。
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=2.2cm,y=1.35cm,font=\small]
+\draw[->] (-0.1,0)--(3.45,0) node[right]{$u$};
+\fill[bkgray!25] (1.4,0)--(2,0)--(1.7,0.5)--cycle;
+\draw[thick,bkblue] (0.4,0)--(1,1)--(1.4,1)--(2,0);
+\draw[thick,bkred,dashed] (1.4,0)--(2,1)--(2.4,1)--(3,0);
+\node[bkblue] at (1.2,1.22) {$h_i$};
+\node[bkred] at (2.2,1.22) {$h_{i+1}$};
+\foreach \x/\l in {0.4/$i\Delta-\delta$,1/$i\Delta$,2/$(i{+}1)\Delta$,3/$(i{+}2)\Delta$} {\draw (\x,0.05)--(\x,-0.05) node[below]{\l};}
+\draw (1.4,0.05)--(1.4,-0.05);
+\draw[<->] (1.4,-0.5)--(2,-0.5) node[midway,below]{共有する窓（幅$\delta$）};
+\end{tikzpicture}
+\caption{増分$D_i$、$D_{i+1}$が雑音$\dd W_u$に掛ける重み。共分散は重なった部分（灰色）の積の積分である。}
+\label{fig:06-hat}
+\end{figure}
+
+\paragraph{区間の初めと終わりから見る}
+台形の重みは、1つの区間の中の2つの量に分けて考えることもできる。$\delta=\Delta$のとき、区間$[s,s+\Delta]$の平均を$\bar X$とする。平均と区間の初めの値の差$V=\bar X-X_s$、区間の終わりの値と平均の差$U=X_{s+\Delta}-\bar X$は
+\[
+V=\frac\sigma\Delta\int_s^{s+\Delta}(s+\Delta-u)\,\dd W_u,\qquad U=\frac\sigma\Delta\int_s^{s+\Delta}(u-s)\,\dd W_u
+\]
+である（$V$は\cref{hodai:06-kernel}、$U$は$X_{s+\Delta}-X_s=U+V$から出る）。伊藤の等長性より$\Var U=\Var V=\sigma^2\Delta/3$、$\Cov(U,V)=\sigma^2\Delta/6$で、$\Var(U+V)=\sigma^2\Delta$になる。区間内の雑音は、平均より前の部分$V$と後の部分$U$に分かれ、両者は同じ雑音を使うので相関する。平均の増分$D_i=U_i+V_{i+1}$は、第$i$区間の後ろの部分と第$i+1$区間の前の部分を足したものである。2つは別の区間だから独立で、分散は$\frac13+\frac13=\frac23$倍になる。次の増分$D_{i+1}=U_{i+1}+V_{i+2}$とは$V_{i+1}$と$U_{i+1}$を通じて相関する。
+
+\section{ブラウン運動の時間平均}\label{sec:06-bm}
+
+まず、露光の区間がすき間なく並ぶ$\delta=\Delta$の場合を考える。
+
+\begin{teiri}[時間平均の増分はMA(1)である]\label{thm:06-bm}
+枠組みは有限個の観測についての厳密な分布の主張で、$n$、$\Delta$は任意に固定する。(H1) $X_t=X_0+\sigma W_t$、$\sigma>0$は定数。(H2) $\delta=\Delta$。このとき次が成り立つ。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $(D_1,\dots,D_n)$は$\mathcal F_0$と独立な平均$0$の正規ベクトルで
+\[
+R_0=\frac23\sigma^2\Delta,\qquad R_1=\frac16\sigma^2\Delta,\qquad R_k=0\ (k\ge2).
+\]
+特にラグ1の自己相関は$1/4$である。
+\item $\vartheta=2-\sqrt3$、$s_e^2=\sigma^2\Delta/(6\vartheta)$とし、$e_0,\dots,e_n$を独立な$\Normal(0,s_e^2)$とすると、$(D_1,\dots,D_n)$の法則は$(e_i+\vartheta e_{i-1})_{i=1}^n$の法則に一致する（1次の移動平均、MA(1)）。
+\item $T=n\Delta$を固定して$n\to\infty$とすると、$\sum_{i=1}^nD_i^2\to\frac23\sigma^2T$（$L^2$収束）。
+\end{enumerate}
+\Shoumei
+\end{teiri}
+\begin{proof}
+\textbf{(a)}　\cref{hodai:06-kernel}を$a=i\Delta$、$\delta=\Delta$（(H2)、(H1)）で使うと、$D_i=\sigma\int h_i\,\dd W$である。$h_i$は確定的で連続だから、PR4 補題7.3より$(D_1,\dots,D_n)$は$\mathcal F_0$と独立な平均$0$の正規ベクトルで、$\Cov(D_i,D_j)=\sigma^2\int h_ih_j\,\dd u$。$h_i$は$u=(i-1)\Delta+r\Delta$（$0\le r\le1$）で$r$、次の区間で$1-r$（$r$は区間内の位置）だから
+\[
+\int h_i^2=2\Delta\int_0^1r^2\,\dd r=\frac{2\Delta}3,\qquad\int h_ih_{i+1}=\Delta\int_0^1(1-r)\,r\,\dd r=\frac\Delta6 .
+\]
+$\abs{i-j}\ge2$では台が長さのある区間を共有しないので$0$。
+
+\textbf{(b)}　$\vartheta$は$\vartheta^2-4\vartheta+1=0$の小さいほうの根で、$\vartheta/(1+\vartheta^2)=1/4$、$1+\vartheta^2=4\vartheta$である。$e_i+\vartheta e_{i-1}$は平均$0$の正規ベクトルで、分散は$(1+\vartheta^2)s_e^2=4\vartheta s_e^2=\frac23\sigma^2\Delta$、ラグ1の共分散は$\vartheta s_e^2=\frac16\sigma^2\Delta$、ラグ2以上は$0$。平均と共分散が(a)と同じ正規ベクトルなので、法則が一致する。
+
+\textbf{(c)}　$\E\sum D_i^2=n\cdot\frac23\sigma^2\Delta=\frac23\sigma^2T$。(a)の正規性から$\Cov(D_i^2,D_j^2)=2R_{\abs{i-j}}^2$なので
+\[
+\Var\sum_{i=1}^nD_i^2=2\bigl\{nR_0^2+2(n-1)R_1^2\bigr\}=\frac{9n-1}9\,\sigma^4\Delta^2 .
+\]
+$\Delta=T/n$より右辺は$0$に近づく。
+\end{proof}
+
+$\vartheta$の方程式の根は$2\pm\sqrt3$の2つある。大きいほう$2+\sqrt3$でも同じ共分散が作れる（分散を$\sigma^2\Delta/\{6(2+\sqrt3)\}$にする）が、$\abs\vartheta<1$の根を選ぶと$e_i$を過去の$D$の級数で表せる（可逆な表現）。
+
+\noindent\textbf{具体例と仮定を外した例。}$\sigma=1$、$\Delta=1$なら分散$2/3$、ラグ1共分散$1/6$で、重なりの図から直接読める。(H1)のうち「ドリフトがない」ことだけを外し、$X_t=X_0+\mu t+\sigma W_t$（$\mu\ne0$）とすると、$D_i$の平均は$\mu\Delta$になり、(a)の「平均$0$」が壊れる。共分散は変わらない。
+
+\noindent\textbf{使われる場所。}\cref{thm:06-gloter}の係数$3/2$は、(c)の$2/3$を打ち消すものである。
+
+(c)は、時間平均を点の値とみなすと$\sigma^2$を$2/3$倍に見積もることを意味する。正しくは$\hat s=\frac3{2T}\sum D_i^2$とする。上の分散の式から
+\[
+\E\hat s=\sigma^2,\qquad\Var\hat s=\frac{(9n-1)\sigma^4}{4n^2}\approx\frac{9\sigma^4}{4n}.
+\]
+点の値が使えるときの$2\sigma^4/n$（\cref{thm:03-infill}の極限の分散）より$9/8$倍大きい。この差の理由は次の段で調べる。
+
+\paragraph{相関まで使うと情報は減らない}
+上の$\hat s$は増分の2乗だけを使い、隣どうしの相関を捨てている。相関の形は分かっているので、尤度に入れられる。$M$を、対角が$2/3$、隣が$1/6$、ほかが$0$の$n\times n$行列とする。$M$は対角優位の対称行列なので正定値で、未知の母数を含まない。
+
+\begin{meidai}[時間平均の増分の厳密な最尤推定]\label{meidai:06-mle}
+(H1) $X_t=X_0+\sigma W_t$、$\sigma>0$は定数で未知。(H2) $\delta=\Delta$。増分$D=(D_1,\dots,D_n)\transp$にもとづく$s=\sigma^2$の最尤推定量は
+\[
+\hat s_{\mathrm{ML}}=\frac{D\transp M^{-1}D}{n\Delta}
+\]
+で、$n\hat s_{\mathrm{ML}}/s\sim\chisq_n$である。特に$\E\hat s_{\mathrm{ML}}=s$、$\Var\hat s_{\mathrm{ML}}=2s^2/n$。\ \Shoumei
+\end{meidai}
+\begin{proof}
+\textbf{確率モデル}は、\cref{thm:06-bm}(a)より$D\sim\Normal(0,s\Delta M)$で、母数は$s>0$だけである。\textbf{密度}は
+\[
+f(d;s)=(2\pi s\Delta)^{-n/2}(\det M)^{-1/2}\exp\Bigl\{-\frac{d\transp M^{-1}d}{2s\Delta}\Bigr\}\qquad(d\in\R^n),
+\]
+\textbf{尤度}は$L(s)=f(D;s)$である。$q=D\transp M^{-1}D$とおくと\textbf{対数尤度}は定数を除いて$-\frac n2\log s-q/(2s\Delta)$、\textbf{スコア}は$(q/\Delta-ns)/(2s^2)$である。$q>0$（a.s.）なので、スコアは$s<q/(n\Delta)$で正、$s>q/(n\Delta)$で負となり、\textbf{最大点}は$q/(n\Delta)$だけである。$M=CC\transp$と分解すると$C^{-1}D/\sqrt{s\Delta}$は独立な標準正規$n$個で、$q/(s\Delta)$はその2乗和である。
+\end{proof}
+\noindent\textbf{仮定を外すと。}どちらも$n=1$で確かめられる。$n=1$の推定量は$\hat s=3D_1^2/(2\Delta)$である。(H2)だけを外して$\delta=\Delta/2$にすると、\cref{kei:06-expo}より$\E D_1^2=\frac56s\Delta$なので$\E\hat s=\frac54s$となる。(H1)の「ドリフトがない」だけを外して$X_t=X_0+\mu t+\sigma W_t$（$\mu\ne0$）にすると、$D_1$の平均が$\mu\Delta$になり、$\E\hat s=s+\frac32\mu^2\Delta$となる。どちらも不偏でなくなる。
+
+分散$2s^2/n$は、点の値の増分$n$個が使える場合と同じである。したがって、$\hat s$の分散が$9/8$倍大きいのは、平均をとったことで情報が失われたからではなく、相関を使わない推定量を選んだからである。ただしこれは、拡散係数が定数で観測の仕組みが正確に分かっている場合の計算で、状態に依存する$\sigma(x,\beta)$については何も言っていない。
+
+\begin{reidai}[6つの区間平均から推定する]\label{reidai:06-hand}
+$X=\sigma W$を$\Delta=1$の区間で平均して$(Y_1,\dots,Y_6)=(0,1,3,2,2,0)$を得た。(1) 点の値とみなした$\sum D_i^2/(n\Delta)$、(2) $\hat s=\frac3{2n\Delta}\sum D_i^2$、(3) 隣どうしの積も使う推定量$\hat s_{\mathrm L}=(n\Delta)^{-1}\sum_{i\le n}(D_i^2+2D_iD_{i+1})$を$n=4$で求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:06-hand}
+増分は$D=(1,2,-1,0,-2)$で、$n=5$（(1)、(2)）。$\sum D_i^2=10$。(1) $10/5=2$。(2) $\frac32\times2=3$。(3) $n=4$では$D_5$までを使う。$\sum_{i\le4}D_i^2=1+4+1+0=6$、$\sum_{i\le4}D_iD_{i+1}=2-2+0+0=0$なので$\hat s_{\mathrm L}=(6+0)/4=1.5$。同じ記録から$2$、$3$、$1.5$が出る。$5$個の増分では推定の誤差が大きく（$\hat s$の標準偏差は$\sigma^2\sqrt{9/(4\times5)}\approx0.67\sigma^2$）、値の差だけから方法の優劣は決められない。違うのは期待値で、(1)だけが$\frac23\sigma^2$に偏っている。
+\end{kaitou}
+
+\paragraph{観測列はマルコフでない}
+点の値の列$X_{i\Delta}$はマルコフ連鎖だが、平均の列はそうではない。これは尤度を「直前の値で条件づけた密度の積」に書けないことを意味する。
+
+\begin{meidai}[時間平均の列はマルコフでない]\label{meidai:06-markov}
+(H1) $X=\sigma W$（$\sigma>0$）、$\delta=\Delta$。このとき$(Y_1,Y_2,Y_3)$はマルコフ性をもたない。\ \Shoumei
+\end{meidai}
+\begin{proof}
+尺度を変えればよいので$\sigma=\Delta=1$とする。$\Var Y_i=(i-1)+\frac13=i-\frac23$。$i<j$では、$Y_j-W_i$が$\mathcal F_i$より後の増分だけで決まる平均$0$の量だから、$\Cov(Y_i,Y_j)=\Cov(Y_i,W_i)=\int_{i-1}^iu\,\dd u=i-\frac12$。ガウス列がマルコフなら、$Y_2$を与えて$Y_1$と$Y_3$は独立で、$\Cov(Y_1,Y_3)\Var Y_2=\Cov(Y_1,Y_2)\Cov(Y_2,Y_3)$となる。左辺は$\frac12\cdot\frac43=\frac23$、右辺は$\frac12\cdot\frac32=\frac34$で、等しくない。
+\end{proof}
+
+\section{露光の時間が間隔より短い場合}\label{sec:06-expo}
+
+\begin{kei}[露光幅$\delta$の増分]\label{kei:06-expo}
+(H1) $X_t=X_0+\sigma W_t$、$\sigma>0$は定数。(H2) $0<\delta\le\Delta$。このとき$(D_1,\dots,D_n)$は$\mathcal F_0$と独立な平均$0$の正規ベクトルで
+\[
+R_0=\sigma^2\Bigl(\Delta-\frac\delta3\Bigr),\qquad R_1=\frac{\sigma^2\delta}6,\qquad R_k=0\ (k\ge2),\qquad\frac{R_1}{R_0}=\frac{\delta}{6\Delta-2\delta}.
+\]
+また$R_0+2R_1=\sigma^2\Delta$である。\ \Shoumei
+\end{kei}
+\begin{proof}
+\cref{thm:06-bm}(a)の証明と同じく$\Cov(D_i,D_j)=\sigma^2\int h_ih_j$である（(H1)、(H2)により\cref{hodai:06-kernel}が使える）。$h_i$の上りと下りはそれぞれ$\delta\int_0^1r^2\,\dd r=\delta/3$、平らな部分は$\Delta-\delta$を与え、合計$\Delta-\delta/3$。重なる窓では$\delta\int_0^1(1-r)r\,\dd r=\delta/6$。$k\ge2$では$h_i$の台の右端$(i+1)\Delta$が$h_{i+k}$の台の左端$(i+k)\Delta-\delta\ge(i+1)\Delta$以下なので$0$。
+\end{proof}
+
+$\delta=\Delta$で\cref{thm:06-bm}に戻る。$\delta\to0$では$R_0\to\sigma^2\Delta$、$R_1\to0$で、点の値の増分の共分散になる。$2/3$は定数ではなく、$1-\delta/(3\Delta)$の$\delta=\Delta$での値である。一方、\emphx{長期分散}$R_0+2R_1$は$\delta$によらず$\sigma^2\Delta$である。そこで$\delta$を知らなくても
+\[
+\hat s_{\mathrm L}=\frac1T\sum_{i=1}^n\bigl(D_i^2+2D_iD_{i+1}\bigr)\qquad(Y_1,\dots,Y_{n+2}\text{を使う})
+\]
+は$\E\hat s_{\mathrm L}=\sigma^2$をみたす。各項は3つ以上離れると独立で分散は$\Delta^2$の定数倍だから、$\Var\hat s_{\mathrm L}$は$n\Delta^2/T^2=1/n$の定数倍以下で、$T$を固定した$n\to\infty$で$\hat s_{\mathrm L}\to\sigma^2$（$L^2$収束）となる。ただし$\hat s_{\mathrm L}$は負の値をとることがある。
+
+\begin{rei}[露光の比と相関]\label{rei:06-expo}
+$\delta/\Delta=1,\;0.5,\;0.2$では、分散の比$R_0/(\sigma^2\Delta)$は$2/3$、$5/6$、$14/15$、ラグ1の自己相関は$1/4$、$1/10$、$1/28$である。露光が短いと偏りは小さいが、相関から$\delta$を読み取るのも難しくなる。
+\end{rei}
+
+\noindent\textbf{仮定を外すと。}(H2)の$\delta\le\Delta$だけを外し、窓が重なる$\delta=2\Delta$にする（$Y_i$は$i\ge2$で定める）。重み$\psi$の形は同じで、$h_i$の台は長さ$3\Delta$の区間$[(i-2)\Delta,(i+1)\Delta]$になる。$h_i$と$h_{i+2}$はともに非負で、$[i\Delta,(i+1)\Delta]$の内部でともに正だから、$\Cov(D_i,D_{i+2})>0$となり、$R_2=0$が壊れる。\cref{sec:06-num}の実験では$R_2/R_0$は理論値$0.100$に対し$0.102$だった。
+
+\subsection{露光の重みが一定でない場合}\label{sec:06-weight}
+シャッターがゆっくり開く装置や、新しい時刻の寄与ほど大きく残る記録では、区間内の重みが一定でない。同じ計算は重みの累積分布だけで書ける。
+
+\begin{meidai}[一般の重みでの増分]\label{meidai:06-weight}
+(H1) $X_t=X_0+\sigma W_t$、$\sigma>0$は定数。(H2) $w$は$[0,1]$上の可積分で非負の確定的な関数で$\int_0^1w=1$。$F(r)=\int_0^rw$とする。(H3) $Y_i=\int_0^1w(r)X_{(i-1+r)\Delta}\,\dd r$（どの区間でも同じ重み）。このとき増分は平均$0$の正規ベクトルで、$q=\int_0^1F(1-F)\,\dd r$とおくと
+\[
+R_0=\sigma^2\Delta(1-2q),\qquad R_1=\sigma^2\Delta q,\qquad R_k=0\ (k\ge2),\qquad R_0+2R_1=\sigma^2\Delta .
+\]
+\Shoumei
+\end{meidai}
+\begin{proof}
+PR4 命題3.13を$g(t)=w(t/\Delta-i+1)/\Delta$（第$i$区間の外では$0$）に使うと、$Y_i=X_0+\sigma\int G_i\,\dd W$で、$G_i(u)=\int_u^{i\Delta}g$である。$G_i$は第$i$区間より前で$1$、区間内の位置$r$では$1-F(r)$、後では$0$になる。よって$h_i=G_{i+1}-G_i$は第$i$区間で$F(r)$、第$i+1$区間で$1-F(r)$、ほかで$0$である。$h_i$は連続なので、PR4 補題7.3より正規性が出て
+\[
+R_0=\sigma^2\Delta\int_0^1\{F^2+(1-F)^2\}\dd r,\qquad R_1=\sigma^2\Delta\int_0^1(1-F)F\,\dd r .
+\]
+2つ以上離れた$h_i$は重ならない。$F^2+(1-F)^2=1-2F(1-F)$を使う。
+\end{proof}
+
+一様な重み$F(r)=r$では$q=1/6$、窓が区間の終わりの幅$\delta$だけなら$q=\delta/(6\Delta)$で、\cref{kei:06-expo}に一致する。$F(1-F)\le1/4$なので$q\le1/4$、ラグ1の自己相関$q/(1-2q)$は$0$以上$1/2$以下である。重みが何であっても長期分散は$\sigma^2\Delta$で、重みの違いは$q$という1つの数にまとまる。逆に言えば、増分の共分散からは重みの形そのものは分からない。
+
+\section{OU過程の時間平均}\label{sec:06-ou}
+
+ドリフトがあると何が起こるか。定常なOU過程では、共分散が$v e^{-\theta\abs{t-s}}$と書けるので、平均の列の自己共分散は二重積分で直接求まる。この節では$\delta=\Delta$とする。
+
+\begin{teiri}[OU過程の時間平均はARMA(1,1)である]\label{thm:06-arma}
+枠組みは(F2)（$\Delta$固定）である。(H1) $\dd X=-\theta X\,\dd t+\sigma\,\dd W$、$\theta>0$、$\sigma>0$は定数。(H2) $X_0\sim\Normal(0,v)$は$W$と独立（定常）。(H3) $\delta=\Delta$。このとき次が成り立つ。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $(Y_i)$は平均$0$の定常ガウス列で
+\[
+\gamma_0=v\,\frac{2(x-1+e^{-x})}{x^2},\qquad\gamma_k=v\,\frac{(1-e^{-x})^2}{x^2}\,e^{-(k-1)x}\quad(k\ge1),\qquad x=\theta\Delta .
+\]
+\item $\phi=e^{-x}$、$E_i=Y_{i+1}-\phi Y_i$とおくと、$(E_i)$は平均$0$の定常ガウス列で、ラグ2以上の共分散は$0$、分散とラグ1の共分散は
+\[
+r_0=(1+\phi^2)\gamma_0-2\phi\gamma_1,\qquad r_1=\gamma_1-\phi\gamma_0>0,\qquad 2r_1<r_0 .
+\]
+\item $\rho=r_1/r_0$、$\vartheta=(1-\sqrt{1-4\rho^2})/(2\rho)\in(0,1)$、$s_e^2=r_1/\vartheta$とし、$(e_i)$を独立な$\Normal(0,s_e^2)$とする。$(Y_i)$の法則は、$\tilde Y_{i+1}=\phi\tilde Y_i+e_{i+1}+\vartheta e_i$の定常解の法則に一致する（ARMA(1,1)）。
+\end{enumerate}
+\Shoumei
+\end{teiri}
+\begin{proof}
+\textbf{(a)}　$X$は道が連続なガウス過程である（(H1)、(H2)、PR4 定理7.4）。$Y_i$はリーマン和の極限だから、$(Y_i)$の有限個の組は正規ベクトルの極限で、正規ベクトルになる。$\E\iint\abs{X_sX_t}\,\dd s\,\dd t\le\Delta^2v<\infty$なので、フビニの定理より平均は$0$で、共分散は$\Delta^{-2}\iint v e^{-\theta\abs{t-s}}\,\dd s\,\dd t$である。$s,t$が同じ区間なら、差$u=\abs{t-s}$をとる組の長さは$2(\Delta-u)$だから
+\[
+\gamma_0=\frac{2v}{\Delta^2}\int_0^\Delta(\Delta-u)e^{-\theta u}\,\dd u=\frac{2v}{\Delta^2}\cdot\frac{x-1+e^{-x}}{\theta^2}.
+\]
+区間が$k\ge1$個ずれる場合、$s=a$、$t=k\Delta+b$（$0\le a,b\le\Delta$）とおくと$t-s=k\Delta+b-a\ge0$で
+\[
+\gamma_k=\frac{ve^{-kx}}{\Delta^2}\int_0^\Delta e^{\theta a}\,\dd a\int_0^\Delta e^{-\theta b}\,\dd b=\frac{ve^{-kx}}{x^2}(e^x-1)(1-e^{-x})=\frac{v(1-e^{-x})^2}{x^2}e^{-(k-1)x}.
+\]
+共分散はずれ$k$だけで決まるので定常である。
+
+\textbf{(b)}　$(E_i)$は$(Y_i)$の線形変換なので定常ガウス列で平均$0$。$\Cov(E_i,E_{i+k})=(1+\phi^2)\gamma_k-\phi\gamma_{k-1}-\phi\gamma_{k+1}$（$k\ge1$）。$k\ge2$では(a)より$\gamma_k=\phi\gamma_{k-1}$、$\gamma_{k+1}=\phi\gamma_k$だから、右辺は$(1+\phi^2)\gamma_k-\gamma_k-\phi^2\gamma_k=0$。$k=1$では$\gamma_2=\phi\gamma_1$を使って$r_1=\gamma_1-\phi\gamma_0$。
+
+符号と大きさは$\phi_1=\gamma_1/\gamma_0=(1-\phi)^2/\{2(x-1+\phi)\}$を調べればよい。$x>0$で$x-1+\phi>0$である。$\phi_1>\phi$は、分母を払うと$(1-\phi)^2>2\phi(x-1+\phi)$、整理して$1-\phi^2>2x\phi$、両辺を$2\phi$で割ると$\sinh x>x$で、成り立つ。よって$r_1>0$。次に
+\[
+r_0-2r_1=(1+\phi)^2\gamma_0-2(1+\phi)\gamma_1=(1+\phi)\gamma_0(1+\phi-2\phi_1).
+\]
+$\phi_1<(1+\phi)/2$は$(1-\phi)^2<(1+\phi)(x-1+\phi)$と同じで、展開して整理すると$2(1-\phi)<x(1+\phi)$、すなわち$\tanh(x/2)<x/2$となり、成り立つ。
+
+\textbf{(c)}　(b)より$0<\rho<1/2$なので、$\vartheta$は$\vartheta/(1+\vartheta^2)=\rho$の$(0,1)$にある根である。$e_{i+1}+\vartheta e_i$の分散は$(1+\vartheta^2)s_e^2=r_1(1+\vartheta^2)/\vartheta=r_0$、ラグ1の共分散は$r_1$で、$(E_i)$と同じ法則をもつ。$(Y_i)$を添字$\Z$に広げる。$\gamma_{\abs{i-j}}$を共分散とする有限次元の正規分布は、添字をずらせば観測列の分布なので存在して両立し、PR2 定理12.6より定常ガウス列が作れる。$\abs\phi<1$だから$Y_{i+1}=\sum_{k\ge0}\phi^kE_{i-k}$（$L^2$収束）で、$\tilde Y_{i+1}=\sum_{k\ge0}\phi^k(e_{i+1-k}+\vartheta e_{i-k})$も同じ形である。同じ法則の列に同じ操作をしたので、法則が一致する。
+\end{proof}
+
+$\gamma_{k+1}=\phi\gamma_k$は$k\ge1$で成り立つが$k=0$では成り立たない（$\phi_1>\phi$）。AR(1)の列なら$k=0$でも成り立つので、$Y$はAR(1)ではない。AR係数は点の値と同じ$\phi$だが、移動平均の項が余分に付く。
+
+\noindent\textbf{仮定を外すと。}(H2)の定常性だけを外し、$X_0=0$とすると、$Y_1$の分散は$X_0$のばらつきの分だけ小さくなり、(a)の$\gamma_0$の式は$i=1$で成り立たない。一方$E_i=\Delta^{-1}\int_{(i-1)\Delta}^{i\Delta}(X_{t+\Delta}-\phi X_t)\,\dd t$は$W$の増分だけで決まるので、(b)の共分散は$X_0$によらない。壊れるのは定常性を使う部分だけである。
+
+\subsection{点の値とみなしてAR(1)を当てはめる}\label{sec:06-fit}
+第3章では、点の値の列に直線$X_{i+1}\approx\phi X_i$を当てはめた。同じ計算を$Y$に行うと何が出るか。$\hat\phi_n=\sum_{i\le n}Y_iY_{i+1}/\sum_{i\le n}Y_i^2$、$R_n^{\mathrm{res}}=\sum_{i\le n}(Y_{i+1}-\hat\phi_nY_i)^2$とし、母数への戻し方を2通り考える。
+\begin{itemize}
+\item 遷移分布を使う式（点の値なら正しい最尤法）：$\check\theta=-\Delta^{-1}\log\hat\phi_n$、$\check s=2\check\theta\,R_n^{\mathrm{res}}/\{n(1-\hat\phi_n^2)\}$。
+\item オイラーの式（\cref{thm:03-fixed}）：$\hat\theta_{\mathrm E}=(1-\hat\phi_n)/\Delta$、$\hat s_{\mathrm E}=R_n^{\mathrm{res}}/(n\Delta)$。
+\end{itemize}
+
+\begin{teiri}[積分観測にAR(1)を当てはめた極限]\label{thm:06-fit}
+\cref{thm:06-arma}の仮定のもとで、$n\to\infty$（$\Delta$固定）のとき、次がa.s.収束で成り立つ。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $\hat\phi_n\to\phi_1=\dfrac{(1-e^{-x})^2}{2(x-1+e^{-x})}$、$R_n^{\mathrm{res}}/n\to\gamma_0(1-\phi_1^2)$。
+\item $\check\theta\to\theta_{\mathrm a}=-\dfrac{\log\phi_1}\Delta$、$\check s\to s_{\mathrm a}=2\theta_{\mathrm a}\gamma_0$、$\hat\theta_{\mathrm E}\to(1-\phi_1)/\Delta$、$\hat s_{\mathrm E}\to\gamma_0(1-\phi_1^2)/\Delta$。
+\item 4つの極限はすべて真の値より小さい。
+\item $x\to0$では
+\[
+\phi_1=1-\frac23x+\frac5{18}x^2+O(x^3),\quad\frac{\theta_{\mathrm a}}\theta=\frac23-\frac x{18}+O(x^2),\quad\frac{s_{\mathrm a}}{\sigma^2}=\frac23-\frac5{18}x+O(x^2).
+\]
+\end{enumerate}
+\Shoumei
+\end{teiri}
+\begin{proof}
+\textbf{(a)}　\cref{thm:06-arma}(a)より$(Y_i)$は定常ガウス列で$\gamma_k\to0$（(H1)の$\theta>0$）。PR3 定理14.24よりエルゴード的で、$Y_1^2$、$Y_1Y_2$は可積分だから、系14.21より$\frac1n\sum Y_i^2\to\gamma_0>0$、$\frac1n\sum Y_iY_{i+1}\to\gamma_1$（a.s.）。$Y_{i+1}^2$の平均も$\gamma_0$に収束する。よって$\hat\phi_n\to\phi_1$で、$R_n^{\mathrm{res}}/n\to\gamma_0-2\phi_1\gamma_1+\phi_1^2\gamma_0=\gamma_0(1-\phi_1^2)$。
+
+\textbf{(b)}　\cref{thm:06-arma}の証明より$0<\phi<\phi_1<1$なので、大きい$n$で$\check\theta$が定まり、(a)と連続性から従う。$\check s=2\check\theta\,(R_n^{\mathrm{res}}/n)/(1-\hat\phi_n^2)$の極限では、$1-\phi_1^2$が約されて$2\theta_{\mathrm a}\gamma_0$になる。
+
+\textbf{(c)}　$\phi_1>\phi$より$\theta_{\mathrm a}<-\Delta^{-1}\log\phi=\theta$、$(1-\phi_1)/\Delta<(1-\phi)/\Delta<\theta$。次に$g(x)=\gamma_0/v=2(x-1+e^{-x})/x^2$は、$e^{-x}<1-x+x^2/2$より$g(x)<1$である。よって$s_{\mathrm a}=2\theta_{\mathrm a}vg(x)<2\theta v=\sigma^2$。また$\gamma_0(1-\phi_1^2)/\Delta<v(1-\phi^2)/\Delta<v\cdot2x/\Delta=\sigma^2$。
+
+\textbf{(d)}　$(1-e^{-x})^2=x^2-x^3+\frac7{12}x^4+O(x^5)$、$2(x-1+e^{-x})=x^2-\frac{x^3}3+\frac{x^4}{12}+O(x^5)$の比をとると$\phi_1$の式になる。$\log(1+u)=u-u^2/2+O(u^3)$より$-\log\phi_1=\frac23x-\frac1{18}x^2+O(x^3)$。$g(x)=1-x/3+O(x^2)$を掛けて$s_{\mathrm a}/\sigma^2$を得る。
+\end{proof}
+\noindent\textbf{(H3)を弱めると。}露光幅を$0<\delta\le\Delta$に広げても、$\gamma_1>\phi\gamma_0$は残る（\cref{enshu:06-C1}）。したがって$\gamma_1/\gamma_0$が真の$\phi$より大きいという偏りの向きは、露光が短くても変わらない。一方、$\phi_1$の式と$2/3$という数は$\delta=\Delta$のものである。
+
+\cref{tab:06-fit}は有限の$x$での比である。$2/3$は$x\to0$の主要項で、間隔が系の緩和時間$1/\theta$と同じ程度（$x=1$）なら、拡散の母数の比は$0.45$や$0.26$まで下がる。
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{点の値とみなしたときの極限と真の値の比（\texttt{verify/check\_ch06.py}で再計算）}\label{tab:06-fit}
+\begin{tabular}{ccccccc}
+\toprule
+$x=\theta\Delta$ & $\phi_1$（真は$e^{-x}$） & $g(x)=\gamma_0/v$ & $\theta_{\mathrm a}/\theta$ & $s_{\mathrm a}/\sigma^2$ & $\theta_{\mathrm E}/\theta$ & $s_{\mathrm E}/\sigma^2$ \\
+\midrule
+$\to0$ & $\to1$ & $\to1$ & $\to2/3$ & $\to2/3$ & $\to2/3$ & $\to2/3$ \\
+0.05 & 0.9674（0.9512） & 0.984 & 0.664 & 0.653 & 0.653 & 0.632 \\
+0.2 & 0.8771（0.8187） & 0.937 & 0.656 & 0.614 & 0.614 & 0.540 \\
+0.5 & 0.7266（0.6065） & 0.852 & 0.639 & 0.544 & 0.547 & 0.402 \\
+1 & 0.5431（0.3679） & 0.736 & 0.611 & 0.449 & 0.457 & 0.259 \\
+2 & 0.3293（0.1353） & 0.568 & 0.555 & 0.315 & 0.335 & 0.127 \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+\begin{warnbox}[分散だけを比べても気づけない]
+当てはめたAR(1)の定常分散は$R_n^{\mathrm{res}}/\{n(1-\hat\phi_n^2)\}\to\gamma_0$で、$Y$の分散を正しく再現する。$x\to0$では$\gamma_0\to v$なので、「定常分散は合っているのに、時間の尺度が$3/2$倍遅い」という結果になる。有限の$\Delta$では$\gamma_0=g(x)v<v$で、定常分散も小さく出る。気づく手がかりは残差の相関である。残差$e_i=Y_{i+1}-\phi_1Y_i$のラグ1の自己相関は
+\[
+\frac{\phi_1^2(\phi_1-\phi)}{1-\phi_1^2}
+\]
+で（$\gamma_2=\phi\gamma_1$を使って計算する）、正しいモデルなら$0$のところ、$x\to0$で$1/4$に近づき、$x=1$でも約$0.07$残る。
+\end{warnbox}
+
+\begin{reidai}[間隔0.5の場合を手で確かめる]\label{reidai:06-fit}
+$\theta=\sigma=1$、$\Delta=0.5$で、$\gamma_0$、$\gamma_1$と、遷移分布の式で当てはめた極限$\theta_{\mathrm a}$を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:06-fit}
+$x=0.5$、$v=0.5$。付表より$e^{-0.5}\approx0.6065$。\cref{thm:06-arma}より
+\[
+\gamma_0=0.5\times\frac{2\times(0.5-1+0.6065)}{0.25}=0.426,\qquad\gamma_1=0.5\times\frac{0.3935^2}{0.25}=0.3097 .
+\]
+$\phi_1=\gamma_1/\gamma_0=0.727$（真の$e^{-0.5}=0.607$より大きい）。常用対数の付表より$\log_{10}0.727\approx-0.1385$なので$\log0.727\approx2.3026\times(-0.1385)=-0.319$、$\theta_{\mathrm a}=0.319/0.5=0.638$。真の値$1$の$64\%$である。
+\end{kaitou}
+
+\paragraph{間隔が長い場合}
+$x\to\infty$では$\gamma_0\approx2v/x$である。区間の積分$J=\Delta Y$で書くと$\Var J=\Delta^2\gamma_0\approx\sigma^2\Delta/\theta^2$である。1つの区間の積分の分散だけから分かるのは、主要項では比$\sigma^2/\theta^2$だけになる。$\sigma$と$\theta$を分けるには隣の区間との共分散が要るが、それは$\gamma_1\approx v/x^2$と小さくなる。理論上は$\gamma_2/\gamma_1=e^{-x}$から$\theta$が決まる（\cref{meidai:06-iv}）ものの、この比は$x$が大きいと実質的に推定できない。識別できることと、実際のデータで精度よく推定できることは別である。
+
+\subsection{自己共分散の比で正しく推定する}\label{sec:06-iv}
+(a)の式は、ラグ1以上の比$\gamma_2/\gamma_1$が正しい$\phi$であることを示している。1期前の値を道具（操作変数）に使うことに当たる。
+
+\begin{meidai}[ラグ1と2の比による推定量]\label{meidai:06-iv}
+\cref{thm:06-arma}の仮定のもとで、$\tilde\phi_n\in(0,1)$のときに
+\[
+\tilde\phi_n=\frac{\sum_{i\le n}Y_iY_{i+2}}{\sum_{i\le n}Y_iY_{i+1}},\qquad\tilde\theta_n=-\frac{\log\tilde\phi_n}\Delta,\qquad\tilde s_n=\frac{2\tilde\theta_n}{g(\tilde\theta_n\Delta)}\cdot\frac1n\sum_{i\le n}Y_i^2
+\]
+と定める。$n\to\infty$（$\Delta$固定）で$\tilde\theta_n\to\theta$、$\tilde s_n\to\sigma^2$（a.s.）。\ \Shoumei
+\end{meidai}
+\begin{proof}
+\cref{thm:06-fit}の証明と同じエルゴード性により、$\frac1n\sum Y_iY_{i+1}\to\gamma_1>0$、$\frac1n\sum Y_iY_{i+2}\to\gamma_2=\phi\gamma_1$。よって$\tilde\phi_n\to\phi\in(0,1)$で、大きい$n$で定まる。$g$は$(0,\infty)$で連続で正だから、$\tilde s_n\to2\theta\gamma_0/g(x)=2\theta v=\sigma^2$。
+\end{proof}
+\noindent\textbf{仮定を外すと。}定常性などはそのままで$\delta=\Delta$だけを外し、$0<\delta<\Delta$とする。$k\ge1$の$\gamma_{k+1}=\phi\gamma_k$は残るので（\cref{enshu:06-C1}）、$\tilde\theta_n$は一致する。しかし$\gamma_0=v\,g(\theta\delta)$になるので、$\tilde s_n\to\sigma^2g(\theta\delta)/g(\theta\Delta)$である。$g(x)=2\int_0^1(1-u)e^{-xu}\,\dd u$は狭義に減少するから、極限は$\sigma^2$より大きい。比を使う推定でも、拡散の母数には露光幅の情報が要る。
+
+この推定量は一致するが、$x$が大きいと$\gamma_1,\gamma_2$が小さくなり、比は不安定になる。漸近分散はここでは求めない。
+
+\section{状態を広げて厳密な尤度を計算する}\label{sec:06-kalman}
+データの情報をすべて使うには尤度が要る。$Y$はマルコフでないが、状態に積分を加えた$(X_t,\int X)$はマルコフである。$J_i=\int_{(i-1)\Delta}^{i\Delta}X_t\,\dd t$とすると$Y_i=J_i/\Delta$で、各区間の初めに積分を$0$に戻して考える（\cref{fig:06-state}）。累積した積分$I_t=\int_0^tX$を状態にすると$Y_i=(I_{i\Delta}-I_{(i-1)\Delta})/\Delta$となり、観測が2つの時刻の状態の差になる。$0$に戻せば、観測は1つの状態の成分になる。
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[font=\small,>=Stealth,
+  s/.style={circle,draw=bkblue,minimum size=11mm,inner sep=0pt},
+  o/.style={rectangle,draw=bkred,minimum size=8mm}]
+\node[s] (x0) at (0,1.5) {$X_0$};
+\node[s] (x1) at (3,1.5) {$X_{\Delta}$};
+\node[s] (x2) at (6,1.5) {$X_{2\Delta}$};
+\node[s] (x3) at (9,1.5) {$X_{3\Delta}$};
+\node[o] (y1) at (2,0) {$J_1$};
+\node[o] (y2) at (5,0) {$J_2$};
+\node[o] (y3) at (8,0) {$J_3$};
+\draw[->] (x0)--(x1); \draw[->] (x1)--(x2); \draw[->] (x2)--(x3);
+\draw[->] (x0)--(y1); \draw[->] (x1)--(y2); \draw[->] (x2)--(y3);
+\draw[<->,dashed] (x1)--(y1); \draw[<->,dashed] (x2)--(y2); \draw[<->,dashed] (x3)--(y3);
+\end{tikzpicture}
+\caption{状態の拡大。次の状態$(X_{i\Delta},J_i)$は直前の$X_{(i-1)\Delta}$だけで決まる部分と、同じ区間の雑音（破線は両者の相関）の和である。}
+\label{fig:06-state}
+\end{figure}
+
+\begin{meidai}[$(X,J)$の1刻みの分布]\label{meidai:06-step}
+(H1) $\dd X=-\theta X\,\dd t+\sigma\,\dd W$、$\theta>0$、$\sigma>0$。$\phi=e^{-\theta\Delta}$とする。このとき
+\[
+X_{i\Delta}=\phi X_{(i-1)\Delta}+\eta_i,\qquad J_i=\frac{1-\phi}\theta X_{(i-1)\Delta}+\zeta_i,
+\]
+$(\eta_i,\zeta_i)$は$\mathcal F_{(i-1)\Delta}$と独立な平均$0$の正規ベクトルで、その共分散行列$Q$は
+\[
+Q_{XX}=\frac{\sigma^2(1-\phi^2)}{2\theta},\quad Q_{XJ}=\frac{\sigma^2(1-\phi)^2}{2\theta^2},\quad Q_{JJ}=\frac{\sigma^2}{\theta^2}\Bigl\{\Delta-\frac{2(1-\phi)}\theta+\frac{1-\phi^2}{2\theta}\Bigr\}
+\]
+で、正定値である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$s=(i-1)\Delta$とする。PR4 定理7.4より$X_{s+\Delta}=\phi X_s+\sigma\int_s^{s+\Delta}e^{-\theta(s+\Delta-u)}\,\dd W_u$。第2項が$\eta_i$である。$J_i$は、SDEを積分した$X_{s+\Delta}-X_s=-\theta J_i+\sigma(W_{s+\Delta}-W_s)$を解けば
+\[
+J_i=\frac{X_s-X_{s+\Delta}}\theta+\frac\sigma\theta(W_{s+\Delta}-W_s)=\frac{1-\phi}\theta X_s+\frac\sigma\theta\int_s^{s+\Delta}\bigl(1-e^{-\theta(s+\Delta-u)}\bigr)\dd W_u .
+\]
+これで交換の定理を使わずに$\zeta_i$が出る。PR4 補題7.3より正規性と独立性が分かり、$r=s+\Delta-u$とおくと
+\[
+Q_{XX}=\sigma^2\int_0^\Delta e^{-2\theta r}\,\dd r,\quad Q_{XJ}=\frac{\sigma^2}\theta\int_0^\Delta e^{-\theta r}(1-e^{-\theta r})\,\dd r,\quad Q_{JJ}=\frac{\sigma^2}{\theta^2}\int_0^\Delta(1-e^{-\theta r})^2\,\dd r .
+\]
+積分すれば主張の式になる。2つの関数$e^{-\theta r}$と$1-e^{-\theta r}$は$[0,\Delta]$で1次独立なので、コーシー・シュワルツの不等式が真の不等式となり$\det Q>0$。
+\end{proof}
+
+拡大した系$\dd(X,I)$では雑音が$X$の成分にしか入らない（拡散行列が退化している）。それでも1刻みの分布は退化しない。$\Delta$が小さいとき$Q_{XX}\approx\sigma^2\Delta$、$Q_{XJ}\approx\sigma^2\Delta^2/2$、$Q_{JJ}\approx\sigma^2\Delta^3/3$である。積分の方向の分散は$\Delta^3$の大きさなので、オイラー近似（積分の方向の分散が$0$）で尤度を作ることはできない。
+
+次に尤度を作る。\textbf{確率モデル}は、状態$X_{i\Delta}$が\cref{meidai:06-step}で進み、観測が$Z_i=J_i/\Delta+\varepsilon_i$である。雑音なし（$\omega=0$）なら$Z_i=Y_i$で、雑音があってもそのまま扱える。\textbf{密度}は、過去の観測を与えた$Z_i$の条件つき正規密度で、\textbf{尤度}はその積である。条件つきの平均と分散は、次の正規分布の条件付けで順に求まる。
+
+\begin{hodai}[正規分布の条件付け]\label{hodai:06-cond}
+(H1) $(U,V)$（$U\in\R^d$、$V\in\R$）は正規ベクトル。(H2) $\Var V>0$。このとき$V=y$を与えた$U$の条件つき分布は、平均$\E U+C(y-\E V)/S$、共分散$\Var U-CC\transp/S$の正規分布である。$C=\Cov(U,V)$、$S=\Var V$。\ \Shoumei
+\end{hodai}
+\begin{proof}
+$U'=U-C(V-\E V)/S$とおくと$\Cov(U',V)=C-C=0$。$(U',V)$は正規ベクトルだから$U'$と$V$は独立である。$U=U'+C(V-\E V)/S$で$V=y$と固定すれば、平均は上の式、共分散は$\Var U'=\Var U-CC\transp/S$。
+\end{proof}
+
+\begin{meidai}[カルマンフィルタによる厳密尤度]\label{meidai:06-kalman}
+(H1) $X$は\cref{thm:06-arma}の(H1)、(H2)の定常OU過程。(H2) $\varepsilon_1,\dots,\varepsilon_n$は独立な$\Normal(0,\omega^2)$（$\omega\ge0$）で、$(X_0,W)$と独立。(H3) $\Delta>0$。$m_0=0$、$P_0=v$とし、$h=(1-\phi)/\theta$、$i=1,\dots,n$について順に
+\begin{align*}
+S_i&=\frac{h^2P_{i-1}+Q_{JJ}}{\Delta^2}+\omega^2, & K_i&=\frac{\phi hP_{i-1}+Q_{XJ}}{\Delta S_i},\\
+m_i&=\phi m_{i-1}+K_i\Bigl(z_i-\frac{hm_{i-1}}\Delta\Bigr), & P_i&=\phi^2P_{i-1}+Q_{XX}-K_i^2S_i
+\end{align*}
+と定める。このとき$(Z_1,\dots,Z_n)$の密度は
+\[
+L(\theta,\sigma,\omega)=\prod_{i=1}^n\frac1{\sqrt{2\pi S_i}}\exp\Bigl\{-\frac{(z_i-hm_{i-1}/\Delta)^2}{2S_i}\Bigr\}.
+\]
+\Shoumei
+\end{meidai}
+\begin{proof}
+$i-1$個の観測を与えた$X_{(i-1)\Delta}$が$\Normal(m_{i-1},P_{i-1})$であることを帰納法で示す。$i=1$は(H1)である。$(X_{(i-1)\Delta},Z_1,\dots,Z_{i-1})$は、(H1)、(H2)と\cref{meidai:06-step}より正規ベクトルで、$(\eta_i,\zeta_i,\varepsilon_i)$はこれと独立である（(H2)の独立性）。したがって過去の観測を与えると、$(X_{i\Delta},Z_i)=(\phi X+\eta_i,\;(hX+\zeta_i)/\Delta+\varepsilon_i)$（$X=X_{(i-1)\Delta}$）は正規分布で、平均$(\phi m_{i-1},hm_{i-1}/\Delta)$、分散は$\Var X_{i\Delta}=\phi^2P_{i-1}+Q_{XX}$、$\Var Z_i=S_i$、共分散は$K_iS_i$である。$Q$は正定値なので$S_i\ge Q_{JJ}/\Delta^2>0$。これで$Z_i$の条件つき密度が出て、\cref{hodai:06-cond}より$i$個の観測を与えた$X_{i\Delta}$は$\Normal(m_i,P_i)$となる。同時密度は条件つき密度の積である。
+\end{proof}
+\noindent\textbf{仮定を外すと。}(H2)の「$\varepsilon_i$が互いに独立」だけを外し、全時点で同じ$\varepsilon_i=\xi\sim\Normal(0,\omega^2)$（$\omega>0$、$(X_0,W)$と独立）とする。このとき$\Cov(Z_1,Z_2)=\gamma_1+\omega^2$だが、再帰が作る密度は共分散を$\gamma_1$とする正規分布のままなので、$(Z_1,Z_2)$の密度と一致しない。帰納法の「$\varepsilon_i$が過去と独立」が使えないためである。定常性のほうは本質的でない。$X_0$が定数$x_0$なら、$m_0=x_0$、$P_0=0$から始めれば同じ再帰が成り立つ。
+
+\textbf{対数尤度}は$\log L=-\frac12\sum\{\log(2\pi S_i)+(z_i-hm_{i-1}/\Delta)^2/S_i\}$である。$\theta,\sigma,\omega$が$h,Q,S_i$を通して非線形に入るので、スコア方程式は式では解けず、\textbf{最大化}は数値的に行う。最大点の存在と一致性、漸近分布はここでは示していない。$\omega=0$の場合、この尤度は\cref{thm:06-arma}の$\gamma_k$を共分散行列とする多変量正規の尤度と同じ関数である（同じ分布の密度を2通りに計算したもの）。行列を直接扱うと計算量は$n^3$、この再帰は$n$に比例する。状態がベクトルの一般の形は第7章で扱う予定である。
+
+\begin{reidai}[1歩の計算]\label{reidai:06-step}
+$\theta=\sigma=1$、$\Delta=0.5$、$\omega=0$で、最初の区間平均が$z_1=1$だった。$S_1$、$m_1$、$P_1$を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:06-step}
+$v=1/2$。付表より$e^{-0.5}\approx0.6065$、$e^{-1}\approx0.3679$なので、$\phi=0.6065$、$h=0.3935$、$Q_{XX}=(1-0.3679)/2=0.3161$、$Q_{XJ}=0.3935^2/2=0.0774$、$Q_{JJ}=0.5-0.787+0.3161=0.0291$。$S_1=(0.3935^2\times0.5+0.0291)/0.25=(0.0774+0.0291)/0.25=0.426$。これは$\gamma_0=g(0.5)v=0.852\times0.5$と一致する。$K_1=(0.6065\times0.3935\times0.5+0.0774)/(0.5\times0.426)=0.1967/0.213=0.924$。$m_0=0$より$m_1=K_1z_1=0.924$、$P_1=0.3679\times0.5+0.3161-0.924^2\times0.426=0.500-0.364=0.136$。区間平均を1つ見ると、区間の終わりの状態の分散は$0.5$から約$0.14$に減る。
+\end{kaitou}
+
+\section{一般の拡散過程}\label{sec:06-general}
+係数が非線形だと$Y$の分布は式で書けない。$\Delta\to0$では、\cref{thm:06-bm}の構造が局所的に残る。$D_i$はおよそ$\sigma(X)\int h_i\,\dd W$なので、$D_i^2$の平均は$\frac23\sigma^2(X)\Delta$になる。そこで点の値の対比関数（\cref{def:03-contrast}）の2乗の項に$3/2$を掛ければ直ると予想できる。Gloterはこれを証明した\cite{gloter2000}。
+
+この見当は、$X$が次の形の過程なら、そのまま定理にできる。
+\[
+X_t=X_0+\int_0^tb_s\,\dd s+\int_0^t\sigma_s\,\dd W_s .
+\]
+$b$と$\sigma$は時刻や状態に依存してよい。拡散$\dd X=b(X)\,\dd t+\sigma(X)\,\dd W$なら$b_s=b(X_s)$、$\sigma_s=\sigma(X_s)$である。困るのは、\cref{hodai:06-kernel}がブラウン運動についての式だったことである。そこでまず、$D_i$を$\dd X$の積分として書き直す。
+
+\begin{hodai}[増分を$\dd X$の積分に直す]\label{hodai:06-parts}
+(H1) (A)（$(\mathcal F_t)$は通常の条件をみたし、$W$は$(\mathcal F_t)$-ブラウン運動）。(H2) $X$は連続セミマルチンゲール。(H3) $0<\delta\le\Delta$、$i\ge1$。このとき、a.s.に
+\[
+D_i=\int_0^{(i+1)\Delta}h_i(u)\,\dd X_u,\qquad h_i=\psi_{(i+1)\Delta}-\psi_{i\Delta}.
+\]
+\Shoumei
+\end{hodai}
+\begin{proof}
+$h_i$は確定的で連続な折れ線である。$[i\Delta-\delta,i\Delta]$で傾き$1/\delta$、$[(i+1)\Delta-\delta,(i+1)\Delta]$で傾き$-1/\delta$、ほかでは傾き$0$である（$\delta=\Delta$なら2つの区間は端で接する）。$i\Delta-\delta\ge0$なので$h_i(0)=0$、また$h_i((i+1)\Delta)=0$である。$h_i$は連続で有界変動な確定的関数だから、連続セミマルチンゲールで、$X$との共変分は$0$である。積の公式（PR4 系3.9。(H1)、(H2)を使う）を$h_i$と$X$に使い、時刻$(i+1)\Delta$で見ると
+\[
+0=\int_0^{(i+1)\Delta}h_i\,\dd X+\int_0^{(i+1)\Delta}X_u\,h_i'(u)\,\dd u .
+\]
+第2項は$\delta^{-1}\bigl(\int_{i\Delta-\delta}^{i\Delta}X-\int_{(i+1)\Delta-\delta}^{(i+1)\Delta}X\bigr)=Y_i-Y_{i+1}=-D_i$である。
+\end{proof}
+
+\begin{teiri}[連続な係数をもつ過程の、区間平均の増分]\label{thm:06-lln}
+次を仮定する。(H1) (A)。(H2) $b$、$\sigma$は道が連続な適合過程、$X_0$は$\mathcal F_0$-可測で、$X$は上の式で定める。(H3) $T>0$を固定し、$\Delta=T/n$、$\delta=\ell\Delta$とする。$\ell\in(0,1]$は$n$によらない。このとき$n\to\infty$で、次がいずれも確率収束の意味で成り立つ。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $\displaystyle\sum_{i=1}^nD_i^2\to\Bigl(1-\frac\ell3\Bigr)\int_0^T\sigma_s^2\,\dd s$
+\item $\displaystyle\sum_{i=1}^nD_iD_{i+1}\to\frac\ell6\int_0^T\sigma_s^2\,\dd s$
+\item $\displaystyle\sum_{i=1}^n\bigl(D_i^2+2D_iD_{i+1}\bigr)\to\int_0^T\sigma_s^2\,\dd s$
+\end{enumerate}
+\Shoumei
+\end{teiri}
+\begin{proof}
+$c=1-\ell/3$とおく。使う観測は$Y_1,\dots,Y_{n+2}$で、$\Delta\le1$とすれば時刻$T+2$までの道で決まる。
+
+\textbf{有界な場合に帰着する。}$m>0$に対し、$b$、$\sigma$の値を$[-m,m]$に切り詰めた過程を$b^m$、$\sigma^m$とし、それで作る過程を$X^m$とする。$\tau_m=\inf\{t:\abs{b_t}\vee\abs{\sigma_t}\ge m\}$は、連続な適合過程が閉集合に到達する時刻なので停止時刻である。$[0,\tau_m]$では$b=b^m$、$\sigma=\sigma^m$だから、停止と積分の関係（PR4 定理2.20(ii)、(iii)）より$X_{t\wedge\tau_m}=X^m_{t\wedge\tau_m}$である。したがって$\{\tau_m>T+2\}$の上では、2つの過程の$D_i$と$\sigma$が一致する。道は連続で$[0,T+2]$で有界なので、$\Prob(\tau_m\le T+2)\to0$（$m\to\infty$）。よって$\abs b,\abs\sigma\le C$の場合に示せばよい。以下そうする。
+
+\textbf{係数を区間の手前で止める。}\cref{hodai:06-parts}より$D_i=A_i+M_i$、$A_i=\int h_ib_u\,\dd u$、$M_i=\int h_i\sigma_u\,\dd W_u$である。$h_i\ge0$で、台形の面積は$\int h_i=\Delta$だから$\abs{A_i}\le C\Delta$。$\sigma_i^*=\sigma_{(i-1)\Delta}$、$G_i=\int h_i\,\dd W$とおき、$\mathrm{osc}_r=\sup\{\abs{\sigma_s-\sigma_t}:s,t\le T+2,\ \abs{s-t}\le r\}$とする。$\mathrm{osc}_r$は有理時刻の上限として可測で、$2C$以下、道の一様連続性から$r\to0$で$0$に近づく。$h_i$の台は$[(i-1)\Delta,(i+1)\Delta]$に入るので、伊藤の等長性と$\int h_i^2=c\Delta$より
+\[
+\E(M_i-\sigma_i^*G_i)^2=\E\int h_i^2(\sigma_u-\sigma_i^*)^2\,\dd u\le c\Delta\,\E\,\mathrm{osc}_{2\Delta}^2 .
+\]
+$h_{i+1}$の台は$[i\Delta,(i+2)\Delta]$に入るので、同じ$\sigma_i^*$を使って$\E(M_{i+1}-\sigma_i^*G_{i+1})^2\le c\Delta\,\E\,\mathrm{osc}_{3\Delta}^2$。$a_i=D_i$、$a_i^*=\sigma_i^*G_i$とおくと、
+\[
+\sum_{i\le n}\E(a_i-a_i^*)^2\le\sum_{i\le n}2\bigl(C^2\Delta^2+c\Delta\,\E\,\mathrm{osc}_{2\Delta}^2\bigr)=2C^2T\Delta+2cT\,\E\,\mathrm{osc}_{2\Delta}^2\to0
+\]
+（有界収束定理）。$D_{i+1}$と$\sigma_i^*G_{i+1}$の差も同じである。また$\sum\E(a_i^*)^2\le C^2cT$は有界である。$ab-a^*b^*=(a-a^*)b+a^*(b-b^*)$にコーシー・シュワルツの不等式を使うと、$\sum D_i^2$と$\sum(\sigma_i^*G_i)^2$の差も、$\sum D_iD_{i+1}$と$\sum(\sigma_i^*)^2G_iG_{i+1}$の差も、$L^1$で$0$に近づく。
+
+\textbf{残った和の分散。}$G_i$は$[(i-1)\Delta,(i+1)\Delta]$上の確定的な関数の積分なので、$\mathcal F_{(i-1)\Delta}$と独立な正規変数で、$\Var G_i=c\Delta$である（PR4 補題7.3）。$\xi_i=(\sigma_i^*)^2(G_i^2-c\Delta)$は$\E[\xi_i\mid\mathcal F_{(i-1)\Delta}]=0$をみたし、$\mathcal F_{(i+1)\Delta}$-可測である。よって$j\ge i+2$なら$\E\xi_i\xi_j=\E\bigl[\xi_i\,\E[\xi_j\mid\mathcal F_{(j-1)\Delta}]\bigr]=0$。添字を偶数と奇数に分けると、それぞれの中の項は互いに無相関だから
+\[
+\E\Bigl(\sum_{i\le n}\xi_i\Bigr)^2\le2\sum_{i\le n}\E\xi_i^2\le2n\,C^4\cdot2c^2\Delta^2=4c^2C^4T\Delta\to0 .
+\]
+ラグ1では$\E G_iG_{i+1}=\int h_ih_{i+1}=\delta/6=\ell\Delta/6$なので、$\eta_i=(\sigma_i^*)^2(G_iG_{i+1}-\ell\Delta/6)$とおく。$(G_i,G_{i+1})$は$\mathcal F_{(i-1)\Delta}$と独立だから$\E[\eta_i\mid\mathcal F_{(i-1)\Delta}]=0$で、$\eta_i$は$\mathcal F_{(i+2)\Delta}$-可測である。$j\ge i+3$の組は無相関になるので、添字を3で割った余りで3組に分けると$\E(\sum\eta_i)^2\le3\sum\E\eta_i^2$で、$\E\eta_i^2\le C^4\Var(G_iG_{i+1})$は$\Delta^2$の定数倍だから$0$に近づく。
+
+\textbf{まとめ。}以上より、$\sum D_i^2$は$c\sum(\sigma_i^*)^2\Delta$との差が、$\sum D_iD_{i+1}$は$(\ell/6)\sum(\sigma_i^*)^2\Delta$との差が、確率収束の意味で$0$に近づく。$\sigma^2$は連続なので、リーマン和$\sum_{i\le n}\sigma_{(i-1)\Delta}^2\Delta$は$\int_0^T\sigma^2$に収束する。これで(a)と(b)が出る。$c+2\ell/6=1$だから(c)が従う。
+\end{proof}
+
+この定理から3つのことが読める。第1に、ドリフトは極限に現れない。第2に、$2/3$という係数は定数の$\sigma$に特有ではなく、$\sigma$が道とともに動いても、区間ごとに同じ比で効く。第3に、(c)の和は$\ell$を含まないので、露光幅を知らなくても積分ボラティリティ$\int\sigma^2$が推定できる。これは\cref{sec:06-expo}の$\hat s_{\mathrm L}$の一般化である。
+
+\noindent\textbf{仮定を外すと。}(H3)の「$\ell$が$n$によらない」だけを外し、$n$が偶数なら$\ell=1$、奇数なら$\ell=1/2$とする。$b=0$、$\sigma=1$では、偶数の$n$に沿って(a)の和は$\frac23T$に、奇数の$n$に沿って$\frac56T$に近づくので、(a)の左辺は収束しない。(c)の和はどちらでも$T$に近づく。
+
+\begin{kei}[拡散係数の定数倍を推定する]\label{kei:06-cir}
+次を仮定する。(H1) (A)。(H2) $X$は$\dd X=b(X)\,\dd t+\nu\,g(X)\,\dd W$の解で、$X_0$は$\mathcal F_0$-可測、$X$の道は連続、$b$と$g$は$X$の動く範囲で連続である。$g$は既知の関数、$\nu>0$は未知の定数。(H3) $\delta=\Delta=T/n$。(H4) a.s.に$\int_0^Tg(X_s)^2\,\dd s>0$。このとき$n\to\infty$で
+\[
+\hat\nu_n^2=\frac{\frac32\sum_{i\le n}D_i^2}{\Delta\sum_{i\le n}g(Y_i)^2}\to\nu^2\qquad\text{（確率収束）}.
+\]
+\Shoumei
+\end{kei}
+\begin{proof}
+(H2)より$b_s=b(X_s)$、$\sigma_s=\nu g(X_s)$は連続な適合過程なので、\cref{thm:06-lln}(a)が$\ell=1$で使えて、分子は$\nu^2\int_0^Tg(X_s)^2\,\dd s$に確率収束する。$Y_i$は区間$[(i-1)\Delta,i\Delta]$での$X$の平均なので、平均値の定理より、ある$s_i$がその区間にあって$Y_i=X_{s_i}$である（$X$の道は連続）。よって分母は$g(X)^2$のリーマン和で、$\int_0^Tg(X_s)^2\,\dd s$にa.s.収束する。(H4)より比をとれる。
+\end{proof}
+\noindent\textbf{仮定を外すと。}(H3)だけを外し、$\delta=\ell\Delta$（$0<\ell<1$で一定）とする。$Y_i$は窓の中の時刻での$X$の値に等しいので分母の極限は変わらない。分子は\cref{thm:06-lln}(a)より$\frac32(1-\ell/3)$倍になるから、$\hat\nu_n^2\to\frac{3-\ell}2\nu^2>\nu^2$である。$3/2$という補正は露光幅が間隔に等しいときのものである。(H4)は分母が$0$にならないための条件で、$g(X_s)$が恒等的に$0$なら比は定義できない。
+
+CIR過程$\dd X=\kappa(\mu-X)\,\dd t+\nu\sqrt X\,\dd W$で$X_0=x>0$（定数）とする。解は存在して$X_t\ge0$である（PR4 定理7.13）。道は連続で$x>0$から出るので$\int_0^TX>0$となり、系の仮定が$g(x)=\sqrt x$で成り立つ。$\delta=\Delta$では$\Delta\sum_{i\le n}Y_i=\int_0^TX_s\,\dd s$が誤差なしに成り立つので、$\hat\nu_n^2=\frac32\sum D_i^2/(\Delta\sum Y_i)$である。$\kappa$、$\mu$は知らなくてよい。
+
+\needspace{13\baselineskip}
+\begin{reidai}[状態に依存する拡散係数]\label{reidai:06-cir}
+CIR型の量を$\delta=\Delta=0.1$の区間平均で記録し、$(Y_1,\dots,Y_5)=(4,5,4,6,5)$を得た。$n=4$として$\nu^2$を推定せよ。区間平均を点の値とみなした$\sum D_i^2/(\Delta\sum Y_i)$とも比べよ。
+\end{reidai}
+\begin{kaitou}{reidai:06-cir}
+$D=(1,-1,2,-1)$で$\sum D_i^2=7$、$\Delta\sum_{i\le4}Y_i=0.1\times19=1.9$。\cref{kei:06-cir}より$\hat\nu^2=1.5\times7/1.9=5.53$。点の値とみなすと$7/1.9=3.68$で、ちょうど$2/3$倍になる。$n=4$では推定誤差が大きいので、これは式の使い方の確認である。
+\end{kaitou}
+
+次に、母数の最小点とそのばらつきまで述べた結果を引用する。下の(a)は\cref{thm:06-lln}(a)の特別な場合である（係数$b(X)$、$\sigma(X,\beta_0)$は連続）。(b)、(c)はこの章では証明しない。
+
+\begin{teiri}[期間を固定した拡散係数の推定（引用）]\label{thm:06-gloter}
+枠組みは(F4)で、$T=1$、$\Delta=1/n$、$\delta=\Delta$。(H1) $\dd X=b(X)\,\dd t+\sigma(X,\beta_0)\,\dd W$は開区間$(l,r)$に値をとる一意な強解をもち、$b$と$\sigma(\cdot,\beta)$は$2$回連続微分可能で、$W$と$X_0$は独立。(H2) 係数とその微分の増大を抑える関数$B_l,B_r$があり、道は端$l,r$に急には近づかず、$X_0$での$B_l,B_r$のすべての次数のモーメントが有限（原論文の仮定(A2)〜(A4)で定数$K_l=\infty$のもの）。(H3) $\beta$の範囲はコンパクトな区間で真の値はその内点、$\sigma$は$(x,\beta)$について3次までの微分が$B_l,B_r$で抑えられ、$1/\sigma$も抑えられる。(H4) $\beta\ne\beta_0$なら、ほとんどすべての道で$t\mapsto\sigma^2(X_t,\beta)$と$\sigma^2(X_t,\beta_0)$はルベーグ測度の意味で一致しない。このとき
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $\sum D_i^2\to\frac23\int_0^1\sigma^2(X_t,\beta_0)\,\dd t$（確率収束）。
+\item 対比関数
+\[
+U_n(\beta)=\frac1n\sum_{i}\Bigl\{\frac32\,\frac{D_i^2}{\Delta\,\sigma^2(Y_i,\beta)}+\log\sigma^2(Y_i,\beta)\Bigr\}
+\]
+の最小点$\hat\beta_n$は$\beta_0$に確率収束する。
+\item $\sqrt n(\hat\beta_n-\beta_0)$は混合正規の極限に分布収束する。極限は、$X$を与えたとき平均$0$、分散$\dfrac9{16}\Bigl(\displaystyle\int_0^1\bigl(\partial_\beta\sigma/\sigma\bigr)^2(X_s,\beta_0)\,\dd s\Bigr)^{-1}$の正規分布である。
+\end{enumerate}
+\Inyou
+\end{teiri}
+仮定は要約して書いた。正確な形は原論文の(A1)〜(A4)、(S1)、(S2)を見ること。$\sigma$が定数の母数$\beta=\sigma$なら分散は$9\sigma^2/16$で、$\sigma^2$の推定量に直すと$9\sigma^4/4$となり、\cref{sec:06-bm}の$\hat s$の計算と一致する。点の値が使えるときの下限は$\dfrac12(\int(\partial_\beta\sigma/\sigma)^2)^{-1}$（第3章）で、比は$9/8$である。$\sigma$が定数なら、相関も使う厳密な尤度で比を$1$にできる（\cref{meidai:06-mle}）。状態に依存する$\sigma$については、GloterとGobetが、拡散係数だけに未知の母数がある積分拡散について局所漸近混合正規性を示し、漸近的な情報量は点の値を離散的に観測する場合と同じであると述べている\cite{glotergobet2008}。確かめたのは要旨の範囲で、仮定の正確な形は原論文を見ること。これによれば、$9/8$という比は(b)の対比関数の選び方から来るもので、積分観測で情報が減るためではない。(H4)を外すと（たとえば$\sigma(x,\beta)=1+\beta^2$で範囲が$[-1,1]$）、$\beta$と$-\beta$は同じ法則を与え、区別できない。
+
+長い期間をとってドリフトも推定する場合については、次が知られている。定常でエルゴード的な1次元の拡散を$\Delta\to0$、$n\Delta\to\infty$で積分観測すると（枠組み(F3)）、補正した対比関数の最小点は一致性をもつ。さらに$n\Delta^2\to0$などの条件のもとで漸近正規で、速さはドリフトの母数が$\sqrt{n\Delta}$、拡散の母数が$\sqrt n$である\cite{gloter2006}。この文献は原文を読んでおらず、書誌と要旨を確かめ、$n\Delta^2\to0$と速さは後続の論文の記述\cite{jorgensen2026}によった。対比関数の形、漸近分散、正確な仮定は述べない。マルコフ性がないので、予測に基づく推定関数を使う方法もある\cite{ditlevsen2004}（要旨の範囲で、一致性と漸近正規性が示されている）。
+
+\section{加法的な観測雑音}\label{sec:06-noise}
+次に、点の値に誤差が加わる記録$Z_i=X_{i\Delta}+\varepsilon_i$（$i=0,\dots,n$）を考える。$\Delta_iZ=Z_{i+1}-Z_i$、$\mathrm{RV}_n=\sum_{i<n}(\Delta_iZ)^2$とおく。期間$T=n\Delta$を固定する（(F4)）。
+
+\begin{teiri}[雑音があると実現分散は発散する]\label{thm:06-noise}
+(H1) $X$は過程で$\E X_t^2<\infty$。(H2) $\varepsilon_0,\dots,\varepsilon_n$は平均$0$、分散$\omega^2>0$で、互いに無相関。(H3) $(\varepsilon_i)$は$X$と独立。このとき次が成り立つ。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $\E\,\mathrm{RV}_n=\E\sum_{i<n}(\Delta_iX)^2+2n\omega^2$。
+\item $\Cov(\Delta_iZ,\Delta_{i+1}Z)=\Cov(\Delta_iX,\Delta_{i+1}X)-\omega^2$。
+\item さらに$\varepsilon_i$が独立同分布（法則は$n$によらない）で、$X$が$[0,T]$上の連続セミマルチンゲールなら、$\mathrm{RV}_n/(2n)\to\omega^2$（確率収束）。特に$\mathrm{RV}_n\to\infty$（確率収束の意味で発散）。
+\end{enumerate}
+\Shoumei
+\end{teiri}
+\begin{proof}
+\textbf{(a)}　$(\Delta_iZ)^2=(\Delta_iX)^2+2\Delta_iX(\varepsilon_{i+1}-\varepsilon_i)+(\varepsilon_{i+1}-\varepsilon_i)^2$。(H3)と可積分性より中の項の期待値は$\E\Delta_iX\cdot\E(\varepsilon_{i+1}-\varepsilon_i)=0$。最後の項は(H2)より$2\omega^2$。
+
+\textbf{(b)}　(H3)より信号と雑音の間の共分散は$0$で、(H2)より$\Cov(\varepsilon_{i+1}-\varepsilon_i,\varepsilon_{i+2}-\varepsilon_{i+1})=-\Var\varepsilon_{i+1}=-\omega^2$。
+
+\textbf{(c)}　$A=\sum(\Delta_iX)^2$、$B=\sum(\Delta_i\varepsilon)^2$とおく。$A\to[X]_T$（PR3 定理12.10）なので$A/n\to0$（確率収束）。$B/n$は、偶数番目と奇数番目に分けるとそれぞれ独立同分布の平均で、大数の法則より$2\omega^2$に収束する（法則は固定した列と同じなので、確率収束として成り立つ）。コーシー・シュワルツの不等式より$\abs{\sum\Delta_iX\,\Delta_i\varepsilon}/n\le\sqrt{(A/n)(B/n)}\to0$。
+\end{proof}
+
+観測を細かくするほど信号の増分は小さくなるが、雑音の差は小さくならない。和の中身はやがて雑音だけになる。$X=\sigma W$なら(a)は$\sigma^2T+2n\omega^2$、ラグ1の自己相関は$-\omega^2/(\sigma^2\Delta+2\omega^2)$で、$\Delta\to0$では$-1/2$に近づく。逆にこの性質から、$\mathrm{RV}_n/(2n)$は雑音の分散の一致推定量になる。
+
+\noindent\textbf{仮定を外すと。}(H2)の「互いに無相関」だけを外し、全時点で同じ誤差$\varepsilon_i=\xi$（$\xi$は平均$0$、分散$\omega^2$、$X$と独立）とする。(H1)、(H3)と$\E\xi=0$、$\Var\xi=\omega^2$は成り立つが、$\Delta_iZ=\Delta_iX$なので偏りはまったくない。問題になるのは、誤差が時点ごとに入れ替わることである。
+
+\subsection{2つの尺度で偏りを打ち消す}\label{sec:06-tsrv}
+(a)の偏り$2n\omega^2$は、和の\textbf{項の数}に比例する。一方、信号の2乗和は刻みを粗くしてもほぼ$\sigma^2T$である。そこで、$K$点おきの粗い実現分散を作り、細かい実現分散で雑音の分を差し引く。
+\[
+\mathrm{RV}^{(K)}=\frac1K\sum_{i=K}^n(Z_i-Z_{i-K})^2,\qquad\mathrm{TS}=\mathrm{RV}^{(K)}-\frac{n-K+1}{nK}\,\mathrm{RV}_n .
+\]
+
+\begin{meidai}[2つの尺度の推定量の期待値]\label{meidai:06-tsrv}
+(H1) $X_t=X_0+\sigma W_t$。(H2)、(H3)は\cref{thm:06-noise}のとおり。$1\le K\le n$とする。このとき
+\[
+\E\,\mathrm{RV}^{(K)}=(n-K+1)\Bigl(\sigma^2\Delta+\frac{2\omega^2}K\Bigr),\qquad\E\,\mathrm{TS}=(n-K+1)\,\sigma^2\Delta\Bigl(1-\frac1K\Bigr).
+\]
+特に$T=n\Delta$を固定して$K\to\infty$、$K/n\to0$とすると$\E\,\mathrm{TS}\to\sigma^2T$。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$\E(Z_i-Z_{i-K})^2=\sigma^2K\Delta+2\omega^2$（(H1)〜(H3)、\cref{thm:06-noise}(a)と同じ計算）で、項は$n-K+1$個あり$K$で割る。$\E\,\mathrm{RV}_n=n(\sigma^2\Delta+2\omega^2)$に$(n-K+1)/(nK)$を掛けると$(n-K+1)(\sigma^2\Delta/K+2\omega^2/K)$で、引くと雑音の項がちょうど消える。
+\end{proof}
+
+これは偏りの計算だけである。一致性を言うには分散を調べる。ブラウン運動の場合は、直接の計算で示せる。
+
+\begin{meidai}[2つの尺度の推定量の一致性]\label{meidai:06-tsrvvar}
+(H1) $X_t=X_0+\sigma W_t$。(H2) $\varepsilon_i$は独立同分布で平均$0$、分散$\omega^2$、4次モーメント有限。(H3) $(\varepsilon_i)$は$W$と独立。$T=n\Delta$を固定し、$K=K_n$が$K/n\to0$、$n/K^2\to0$をみたすとする。このとき$n$と$K$によらない定数$C$があって
+\[
+\Var\mathrm{TS}\le C\Bigl(\frac Kn+\frac1K+\frac n{K^2}\Bigr)
+\]
+が成り立ち、$\mathrm{TS}\to\sigma^2T$（$L^2$収束）。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$a_i=\sigma(W_{i\Delta}-W_{(i-K)\Delta})$、$d_i=\sigma(W_{i\Delta}-W_{(i-1)\Delta})$、$e_i=\varepsilon_i-\varepsilon_{i-K}$、$f_i=\varepsilon_i-\varepsilon_{i-1}$、$c=(n-K+1)/(nK)\le1/K$とおく。$\mathrm{TS}$を信号$A$、交差$B$、雑音$C_\varepsilon$の3つの和に分ける。分散は3つの分散の和の3倍以下である。
+
+\textbf{信号。}$A=K^{-1}\sum a_i^2-c\sum d_i^2$。$\Cov(a_i,a_j)=\sigma^2\Delta\max(K-\abs{i-j},0)$と正規性から$\Var\sum a_i^2=2\sum_{i,j}\Cov(a_i,a_j)^2$で、各$i$に対し$0$でない$j$は$2K$個以下だから、右辺は$4nK^3\sigma^4\Delta^2$以下である。$K^2$で割ると$4\sigma^4T^2K/n$。また$c^2\Var\sum d_i^2\le2n\sigma^4\Delta^2/K^2=2\sigma^4T^2/(nK^2)$。
+
+\textbf{交差。}$B=2K^{-1}\sum a_ie_i-2c\sum d_if_i$。$W$を固定すると$\varepsilon$の1次式で平均$0$である。$\sum a_ie_i=\sum_j\varepsilon_j(a_j-a_{j+K})$（範囲外の$a$は$0$）だから、条件つき分散は$\omega^2\sum_j(a_j-a_{j+K})^2$で、$(x-y)^2\le2x^2+2y^2$より期待値は$4\omega^2\sum\E a_j^2\le4\omega^2n\sigma^2K\Delta$。$4/K^2$を掛けて$16\omega^2\sigma^2T/K$以下。同様に第2の和は$16\omega^2\sigma^2T/K^2$以下の分散である。
+
+\textbf{雑音。}$C_\varepsilon=K^{-1}\sum e_i^2-c\sum f_i^2$を、2乗の項と異なる番号の積に分ける。2乗の項は$\sum_j\lambda_j\varepsilon_j^2$で、係数は$\lambda_j=K^{-1}(\ind_{\{j\ge K\}}+\ind_{\{j\le n-K\}})-c(\ind_{\{j\ge1\}}+\ind_{\{j\le n-1\}})$である。$K\le j\le n-K$では$\lambda_j=2(1/K-c)=2(K-1)/(nK)\le2/n$、それ以外の高々$2K$個では$\abs{\lambda_j}\le2/K$。$\varepsilon_j^2$は独立だから、分散は$\Var(\varepsilon_1^2)\sum\lambda_j^2$で、$4/n+8/K$の定数倍以下である。積の項は$-2K^{-1}\sum\varepsilon_i\varepsilon_{i-K}+2c\sum\varepsilon_i\varepsilon_{i-1}$で、それぞれの和の中の項は互いに無相関だから、分散は$4n\omega^4/K^2$以下ずつである。
+
+以上を合わせると主張の上界になる。仮定から上界は$0$に近づき、\cref{meidai:06-tsrv}より$\E\,\mathrm{TS}\to\sigma^2T$なので、$L^2$収束する。
+\end{proof}
+
+上界の$K/n$（粗い刻みの離散化のばらつき）と$n/K^2$（雑音のばらつき）は、$K$を$n^{2/3}$の程度にとると釣り合う。このとき分散は$n^{-1/3}$、誤差は$n^{-1/6}$の程度になる。$K$を固定したままでは$n/K^2$が発散し、$K$を$n$の定数割にとると$K/n$が残る。どちらの条件も、片方を外すと上界が$0$に近づかなくなる（上界が近づかないことは、推定量が収束しないことの証明ではない）。
+
+\begin{teiri}[雑音があるときの推定量の速さ（引用）]\label{thm:06-rates}
+枠組みは(F4)で、観測は$Z_i=X_{iT/n}+\varepsilon_i$、目的は積分ボラティリティ$\int_0^T\sigma_t^2\,\dd t$（$X$はブラウン運動で駆動され、係数が適合過程のセミマルチンゲール）である。雑音は独立同分布で平均$0$、$X$と独立とする（モーメント、係数の有界性などの追加条件は文献ごとに違う）。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item 2つの尺度の推定量の誤差は$n^{-1/6}$の速さである\cite{zhang2005}。多くの尺度を重みづけた推定量は$n^{-1/4}$を達成し、中心極限定理が成り立つ\cite{zhang2006}。
+\item 1次の自己共分散に重み1を与える型（フラットトップ型）の実現カーネル$\sum_{\abs h\le H}w_h\hat\Gamma_h$は、重み関数の端の条件と帯幅$H$の選び方により$n^{-1/6}$（$H\propto n^{2/3}$）または$n^{-1/4}$（端の傾きが$0$で$H\propto n^{1/2}$）の速さで、混合正規の極限をもつ\cite{bnhls2008}。
+\item 平均をとってから2乗するプレ・アベレージングは$n^{-1/4}$を達成する\cite{jacod2009}。
+\item 非負の値を保証する実現カーネル（パルツェンの重みなど）は速さが$n^{-1/5}$に落ち、極限に偏りが残る\cite{bnhls2011}。
+\item $n^{-1/4}$より速くはできない。$X$がガウス型のマルチンゲールで雑音が分散既知の正規雑音の模型では、拡散の母数の局所漸近正規性が速さ$n^{-1/4}$で成り立つ\cite{gloterjacod2001}。
+\end{enumerate}
+\Inyou
+\end{teiri}
+確かめた範囲は次のとおりである。(a)の後半は\cite{zhang2006}の公開版、(b)は刊行前の討議論文版、(d)は作業論文版、(e)は原論文を読んだ。\cite{zhang2005,jacod2009}は書誌と要旨の範囲である。極限分散の式は述べない。$n^{-1/6}$や$n^{-1/4}$は$n$を100倍にしても誤差が約$0.46$倍、約$0.32$倍にしかならないことを意味し、雑音のない場合の$n^{-1/2}$（$0.1$倍）より遅い。
+
+\subsection{なぜ$n^{-1/4}$より速くならないかを正規雑音で確かめる}\label{sec:06-info}
+\cref{thm:06-rates}(e)の速さは、定数の$\sigma$と正規雑音の場合なら、フィッシャー情報量を直接計算して確かめられる。$s=\sigma^2$とし、$\omega$は分かっているとする。増分$\Delta_iZ$の共分散行列は$s\Delta I+\omega^2M_0$である。ここで$M_0$は対角が$2$、隣が$-1$、ほかが$0$の$n\times n$行列である。この形の行列は、$s$によらない1つの直交行列で対角にできるので、情報量が和の形になる。
+
+\begin{meidai}[雑音があるときの情報量]\label{meidai:06-info}
+次を仮定する。(H1) $X_t=X_0+\sigma W_t$、$\sigma>0$。(H2) $\varepsilon_0,\dots,\varepsilon_n$は独立な$\Normal(0,\omega^2)$で$W$と独立、$\omega>0$は既知。(H3) $\Delta=1/n$。データは増分$\Delta_0Z,\dots,\Delta_{n-1}Z$とする。$\lambda_k=4\sin^2\dfrac{k\pi}{2(n+1)}$とおくと、次が成り立つ。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $s=\sigma^2$のフィッシャー情報量は$\displaystyle\mathcal I_n(s)=\frac12\sum_{k=1}^n\frac{1}{(s+\omega^2n\lambda_k)^2}$。
+\item $\mathcal I_n(s)/\sqrt n\to1/(8\omega s^{3/2})$。
+\item $\hat s_n$が増分だけの関数で、すべての$s>0$で不偏なら、$\liminf\limits_{n\to\infty}\sqrt n\,\Var_s\hat s_n\ge8\omega\sigma^3$。
+\end{enumerate}
+\Shoumei
+\end{meidai}
+\begin{proof}
+\textbf{(a)}　$u_k(j)=\sqrt{2/(n+1)}\sin\dfrac{jk\pi}{n+1}$（$j=1,\dots,n$）は$u_k(0)=u_k(n+1)=0$をみたし、$\sin((j\pm1)\alpha_k)$の和が$2\sin(j\alpha_k)\cos\alpha_k$（$\alpha_k=k\pi/(n+1)$）であることから$M_0u_k=(2-2\cos\alpha_k)u_k=\lambda_ku_k$となる。$\lambda_k$は互いに異なるので$u_1,\dots,u_n$は直交し、長さは$1$である。これらを列にもつ直交行列$U$で$V=U^\top\Delta Z$とおく。(H1)〜(H3)より$V$の成分は独立で、$V_k\sim\Normal(0,v_k)$、$v_k=s\Delta+\omega^2\lambda_k$である。$U$は$s$によらないので、$V$の情報量はもとの増分の情報量と同じである。$V_k$の対数密度$-\frac12\log(2\pi v_k)-V_k^2/(2v_k)$を$s$で微分すると、スコアは$\Delta(V_k^2-v_k)/(2v_k^2)$で、$\Var V_k^2=2v_k^2$より分散は$\Delta^2/(2v_k^2)$である。$k$について足し、$\Delta/v_k=1/(s+\omega^2n\lambda_k)$を使う。
+
+\textbf{(b)}　$0<u\le\sqrt n$に対し$k=\lceil u\sqrt n\rceil$とおいて$f_n(u)=(s+\omega^2n\lambda_k)^{-2}$、$u>\sqrt n$では$f_n=0$とする。各$k$が幅$1/\sqrt n$の区間に対応するので$\mathcal I_n(s)/\sqrt n=\frac12\int_0^\infty f_n(u)\,\dd u$である。$u$を固定すると$k/\sqrt n\to u$で、$k\pi/(2(n+1))\to0$だから$n\lambda_k\to\pi^2u^2$。また$[0,\pi/2]$で$\sin y\ge2y/\pi$なので$n\lambda_k\ge4nk^2/(n+1)^2\ge k^2/n\ge u^2$。よって$f_n(u)\le(s+\omega^2u^2)^{-2}$で、右辺は可積分である。優収束定理より
+\[
+\frac{\mathcal I_n(s)}{\sqrt n}\to\frac12\int_0^\infty\frac{\dd u}{(s+\omega^2\pi^2u^2)^2}=\frac12\cdot\frac{\pi}{4\omega\pi s^{3/2}}=\frac1{8\omega s^{3/2}} .
+\]
+
+\textbf{(c)}　$s>0$を固定する。$\Var_s\hat s_n=\infty$なら示すことはないので、有限とする。$V$の密度を$p_s$、スコアを$S=\partial_s\log p_s(V)$とする。(a)より$\E_sS^2=\mathcal I_n(s)\in(0,\infty)$である。$f=1$と$f=\hat s_n$について、$\int fp_s$は積分記号の下で微分できる。実際、$s$の近くの$s'$と、それらより少し大きい$s_1$をとると、各$v_k$は$s$について増加するので、$\abs{\partial_{s'}p_{s'}(v)}$は$C(1+\abs v^2)e^{-c\abs v^2}p_{s_1}(v)$（$C,c>0$は近くの$s'$に共通の定数）で抑えられる。不偏なので$\E_{s_1}\abs{\hat s_n}<\infty$であり、優収束定理が使える。よって$\int p_{s}=1$の微分から$\E_sS=0$、$\E_s\hat s_n=s$の微分から$\E_s[\hat s_nS]=1$で、合わせて$\E_s[(\hat s_n-s)S]=1$となる。コーシー・シュワルツの不等式より$1\le\Var_s\hat s_n\cdot\mathcal I_n(s)$である。これと(b)から主張が出る。これはクラメール・ラオの不等式を1つの点$s$で示したものである（ST1 定理5.12はすべての母数で2次モーメントが有限な推定量を扱うので、ここでは直接示した）。
+\end{proof}
+雑音がなければ（$\omega=0$）、(a)は$\mathcal I_n=n/(2s^2)$で、下限は$2s^2/n$である。雑音があると、和の中で大きく効くのは$n\lambda_k$が$s/\omega^2$以下の番号、つまり$k$が$\sqrt n$の定数倍以下のものだけになる。低い周波数では信号が雑音より大きく、高い周波数では雑音に埋もれる。使える成分が$n$個ではなく$\sqrt n$個の程度になるので、分散は$n^{-1/2}$、誤差は$n^{-1/4}$になる。これは増分を使う不偏推定量についての下限で、偏りを許す推定量については\cref{thm:06-rates}(e)の局所漸近正規性が要る。
+
+\section{積分と雑音が同時にある場合}\label{sec:06-mix}
+実際の記録には両方がある。$Z_i=Y_i+\varepsilon_i$とし、$D^Z_i=Z_{i+1}-Z_i$を考える。
+
+\begin{meidai}[両方があるときの増分]\label{meidai:06-mix}
+(H1) $X_t=X_0+\sigma W_t$、$0<\delta\le\Delta$。(H2) $\varepsilon_i$は平均$0$、分散$\omega^2$で互いに無相関、$X$と独立。このとき$D^Z$の共分散は
+\[
+\Var D^Z_i=\sigma^2\Bigl(\Delta-\frac\delta3\Bigr)+2\omega^2,\qquad\Cov(D^Z_i,D^Z_{i+1})=\frac{\sigma^2\delta}6-\omega^2,
+\]
+ラグ2以上は$0$である。さらに(H3) $\varepsilon_i$が独立な正規変数なら、$(D^Z_1,\dots,D^Z_n)$の法則は$\sigma^2\Delta$と$c=\sigma^2\delta/6-\omega^2$だけで決まる。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(H2)の独立性より$\Cov(D^Z_i,D^Z_j)=\Cov(D_i,D_j)+\Cov(\Delta_i\varepsilon,\Delta_j\varepsilon)$。前者は\cref{kei:06-expo}、後者は$2\omega^2$（$i=j$）、$-\omega^2$（隣）、$0$（その他）である。(H3)があれば$D^Z$は正規ベクトルで、分散は$\sigma^2\Delta-2c$、隣の共分散は$c$だから、法則は$(\sigma^2\Delta,c)$で決まる。
+\end{proof}
+\noindent\textbf{仮定を外すと。}(H2)の「互いに無相関」だけを外し、全時点で同じ誤差$\xi$（平均$0$、分散$\omega^2$、$X$と独立）とすると、$D_i^Z=D_i$となる。分散に$2\omega^2$は現れず、ラグ1共分散から$\omega^2$も引かれない。打ち消し合いは、誤差が時点ごとに入れ替わることから起こる。
+
+長期分散$\Var+2\Cov$は$\sigma^2\Delta$で、雑音があっても変わらない。ラグ1の自己相関は、積分だけなら正（$\delta=\Delta$で$+1/4$）、雑音だけなら負（$\Delta\to0$で$-1/2$）なので、符号を見れば「どちらが強いか」は分かる。しかし符号では「どちらがあるか」は分からない。
+\begin{warnbox}[打ち消し合う]
+雑音が独立な正規変数のとき（\cref{meidai:06-mix}の(H3)）、$\omega^2=\sigma^2\delta/6$なら$c=0$で、$D^Z$は独立な$\Normal(0,\sigma^2\Delta)$になる。これは雑音のない点の値の増分と同じ法則である。相関がないことから「点の値がそのまま観測できている」とは結論できない。一般に$\delta$が未知なら、増分からは$\sigma^2$と$c$しか分からず、$\delta$と$\omega^2$は別々には決まらない。$\delta$が装置の設定として分かっていれば、$\sigma^2=(\Var+2\Cov)/\Delta$、$\omega^2=\sigma^2\delta/6-\Cov$と2つの共分散から順に解ける。雑音が正規でなければ事情は変わり得る。雑音が独立同分布で4次モーメントをもつとき、$D_i$は正規なので、$D^Z_i$の4次のキュムラントは雑音の4次のキュムラントの2倍になる。このような4次以上の量は、区別の手がかりになり得る。
+\end{warnbox}
+\begin{reidai}[2つの共分散から分散を分ける]\label{reidai:06-mix}
+$\delta=\Delta=1$が装置の設定として分かっている記録で、増分の分散が$2.0$、ラグ1の共分散が$-0.3$だった。\cref{meidai:06-mix}のモデルで$\sigma^2$と$\omega^2$を推定せよ。相関の符号だけから「積分の影響はない」と言えるか。
+\end{reidai}
+\begin{kaitou}{reidai:06-mix}
+$\sigma^2=(2.0+2\times(-0.3))/1=1.4$。$\omega^2=\sigma^2/6-(-0.3)\approx0.233+0.3=0.533$。検算：$\frac23\times1.4+2\times0.533\approx0.933+1.067=2.0$。ラグ1が負でも積分の影響はあり、$\sigma^2\delta/6\approx0.23$が$\omega^2$の一部を打ち消している。積分を無視して雑音だけのモデルを当てると、$\omega^2=0.3$、$\sigma^2=(2.0-0.6)/1=1.4$となり、雑音の分散を小さく見積もる。
+\end{kaitou}
+
+また、長期分散の推定量$\hat s_{\mathrm L}$は期待値では雑音を打ち消すが、雑音が独立同分布で4次モーメントをもつとき、$T$を固定して$n$を増やすと分散が少なくとも$n$に比例する速さで増える。\cref{enshu:06-C3}は点の値に雑音が乗る場合の計算である。区間平均でも雑音だけの2次の項は同じで、ほかの部分と無相関なので、同じ下限が成り立つ。\cref{sec:06-tsrv}のように雑音の扱いを工夫する方法が要る理由である。
+
+\section{蓄積して分解される量を観測する}\label{sec:06-accum}
+蛍光レポーターのように、観測できる量$Z$が、隠れた量$X$に比例して作られ、分解されるとする。
+\[
+\dd Z_t=(\kappa X_t-\delta_ZZ_t)\,\dd t\qquad(\kappa>0,\ \delta_Z\ge0).
+\]
+これは常微分方程式なので、$\frac{\dd}{\dd t}(e^{\delta_Zt}Z_t)=\kappa e^{\delta_Zt}X_t$を区間で積分して
+\[
+Z_{i\Delta}-e^{-\delta_Z\Delta}Z_{(i-1)\Delta}=\kappa\int_0^\Delta e^{-\delta_Z(\Delta-u)}X_{(i-1)\Delta+u}\,\dd u .
+\]
+左辺は$\delta_Z$が分かれば記録から作れる。右辺は重み$e^{-\delta_Z(\Delta-u)}$つきの時間積分で、$\delta_Z=0$（安定なレポーター）なら単純な積分観測の$\kappa\Delta Y_i$である。\cite{gloter2000}の後半は、区間内の固定した形の重みで平均する観測を扱っている。ここの重みは$\Delta$とともに形が変わるので、そのまま当てはめることはできない。$\delta_Z$が分からない場合は左辺も作れず、$\delta_Z$も推定する対象になる。
+
+\begin{meidai}[合成の速さと量の尺度は区別できない]\label{meidai:06-accum}
+(H1) $\dd X=-\theta(X-\mu)\,\dd t+\sigma\,\dd W$、$X_0\sim\Normal(\mu,\sigma^2/(2\theta))$は$W$と独立、$\theta>0$。(H2) $\dd Z=(\kappa X-\delta_ZZ)\,\dd t$、$Z_0=z_0$は定数。このとき$Z$の法則は、任意の$c>0$で母数$(\kappa,\mu,\sigma)$を$(\kappa/c,c\mu,c\sigma)$に置き換えても変わらない（$\theta,\delta_Z,z_0$は同じ）。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$X^c=cX$は、$\dd X^c=-\theta(X^c-c\mu)\,\dd t+c\sigma\,\dd W$、$X^c_0\sim\Normal(c\mu,c^2\sigma^2/(2\theta))$をみたすので、置き換えた母数のモデルの解である。$(\kappa/c)X^c=\kappa X$が道ごとに成り立つから、(H2)の解$Z$は同じ過程である。モデルの法則は母数だけで決まる（線形SDEの解は$X_0$と$W$の式で書ける）。
+\end{proof}
+
+したがって$Z$をどれだけ細かく長く観測しても、$\kappa$と$X$の絶対量は決まらない。決まり得るのは$\kappa\mu$や$\kappa^2\sigma^2$のような積である。絶対量を知るには、$\kappa$を別の実験で測る必要がある。$\theta$と$\delta_Z$が区別できるかは観測の設定による。\cref{enshu:06-D2}で調べる。
+
+\section{数値実験E3〜E7}\label{sec:06-num}
+E3〜E6の道は厳密な分布から作る（離散化の誤差はない）。シードは$20261230$、合否の基準は実行前に\texttt{verify/sim\_ch06.py}に書いた。E7は、\cref{thm:06-lln}の節を加えたときに追加した実験で、基準はE7を実行する前に書いた。どれも1回の実行で基準を満たした。
+\begin{center}\small\setlength{\tabcolsep}{5pt}
+\begin{tabular}{ccccccc}
+\toprule
+E3 $\delta/\Delta$ & 分散比（理論） & 推定値（SE） & $\rho_1$（理論） & 推定値（SE） & $\rho_2$ & 長期分散比（SE） \\
+\midrule
+1 & 0.6667 & 0.6615（0.0041） & 0.2500 & 0.2436（0.0037） & 0.0001 & 0.984（0.009） \\
+0.5 & 0.8333 & 0.8287（0.0049） & 0.1000 & 0.1019（0.0040） & $-0.0026$ & 0.998（0.009） \\
+0.2 & 0.9333 & 0.9300（0.0054） & 0.0357 & 0.0404（0.0041） & 0.0036 & 1.005（0.010） \\
+\bottomrule
+\end{tabular}
+\end{center}
+E3は$\sigma=1.3$、$\Delta=0.1$、増分$6\times10^4$個（$T=6000$）で、分散比の誤差$0.01$以内、$\rho_1$の誤差$0.015$以内が基準である。
+\begin{center}\small
+\begin{tabular}{cccccc}
+\toprule
+E4 $\Delta$ & 量 & $\hat\phi$ & $\check\theta$ & $\check s$ & $\tilde\theta$（\cref{meidai:06-iv}） \\
+\midrule
+0.05 & 理論値 & 0.9674 & 0.6639 & 0.6530 & 1 \\
+0.05 & 平均（SE） & 0.9673（0.0001） & 0.6643（0.0013） & 0.6537（0.0003） & 1.000（0.002） \\
+0.2 & 理論値 & 0.8771 & 0.6555 & 0.6139 & 1 \\
+0.2 & 平均（SE） & 0.8773（0.0003） & 0.6547（0.0016） & 0.6132（0.0007） & 1.000（0.003） \\
+\bottomrule
+\end{tabular}
+\end{center}
+E4は$\theta=\sigma=1$、$T=4000$を100回繰り返した平均である（設計は1回だったが、1回では基準の幅$0.005$が$\Delta=0.2$の標準誤差の2倍に満たないので、繰り返すことを実行前に決めた）。同じ記録から、点の値の式は$\theta$を約$0.66$、比の推定量は$1$と答える。
+
+E5は$X=\sigma W$、$\sigma=1$、$\omega=0.05$、$T=1$である。$n=10^2,10^3,10^4,10^5$で実現分散の平均は$1.495$、$5.997$、$51.02$、$501.2$（理論値$1.5$、$6$、$51$、$501$）、ラグ1の自己相関は$-0.167$、$-0.416$、$-0.491$、$-0.499$（理論値$-0.167$、$-0.417$、$-0.490$、$-0.499$）だった。E6は$\theta=0.8$、$\sigma=1.1$、$\Delta=0.3$、$n=40$で、\cref{meidai:06-kalman}の対数尤度と$\gamma_k$の行列から計算した多変量正規の対数尤度の差は$\omega=0,0.5$とも$10^{-13}$未満だった。
+E7は\cref{kei:06-cir}の確認で、CIR過程（$\kappa=1$、$\mu=4$、$\nu=1$、$x_0=4$、$T=1$）を厳密な遷移分布で作り、区間平均は1区間を40等分した台形則で計算した（ここには小さな離散化の誤差がある）。200回の繰り返しで、$\hat\nu_n^2$の平均（SE）は$n=100$で$0.992$（$0.011$）、$n=1000$で$1.002$（$0.003$）、真の値$1$からの平方平均二乗誤差は$0.155$と$0.048$だった。$n$を10倍にして誤差は約$0.31$倍で、$1/\sqrt{10}\approx0.32$に近い。この次数は実験で見たもので、\cref{thm:06-lln}は速さを述べていない。
+\begin{center}\begin{minipage}{\linewidth}
+\centering
+\includegraphics[width=0.98\linewidth]{第1版/figs/ch06_sim.pdf}
+\captionof{figure}{線は理論値、点は実験の推定値。E3の縦棒は$\pm2$SE。E4の水平線は$2/3$で、縦棒（$\pm2$SE）は点より小さい。E5は両対数で、実現分散は$\sigma^2T=1$（水平線）から離れていく。}
+\label{fig:06-sim}
+\end{minipage}\end{center}
+
+\enlargethispage{3\baselineskip}
+\begin{summarybox}
+\begin{itemize}
+\item $X=X_0+\sigma W$の区間平均（窓が重ならない）の増分は、分散$\sigma^2(\Delta-\delta/3)$、ラグ1共分散$\sigma^2\delta/6$の正規MA(1)である。$\delta=\Delta$で2乗和は$\frac23\sigma^2T$に近づく（\cref{thm:06-bm}、\cref{kei:06-expo}）。
+\item 相関の構造まで尤度に入れれば、定数の$\sigma^2$は$2\sigma^4/n$の分散で推定できる（\cref{meidai:06-mle}）。重みが一定でなくても長期分散は$\sigma^2\Delta$である。
+\item 定常OU過程（$\theta>0$）の区間平均（$\delta=\Delta$）はARMA(1,1)で、点の値とみなしてAR(1)を当てはめると、母数は真の値より小さい値に収束する。$2/3$倍は$\theta\Delta\to0$の主要項である（\cref{thm:06-arma}、\cref{thm:06-fit}）。
+\item 定常OU過程では、$\gamma_2/\gamma_1=e^{-\theta\Delta}$を使う（$\delta=\Delta$なら拡散の母数も定まる）か、状態$(X,J)$のカルマンフィルタで尤度を作れば、$\Delta$固定でも正しく扱える（\cref{meidai:06-iv}、\cref{meidai:06-kalman}）。
+\item 係数が連続な適合過程で、露光幅の比$\ell=\delta/\Delta$が一定なら、期間を固定して$\sum D_i^2\to(1-\ell/3)\int\sigma^2$、$\sum(D_i^2+2D_iD_{i+1})\to\int\sigma^2$である（\cref{thm:06-lln}）。拡散の母数の推定には、2乗の項を$3/2$倍した対比関数を使う（$\delta=\Delta$、引用、\cref{thm:06-gloter}）。
+\item 互いに無相関で信号と独立な雑音があると、実現分散の期待値は$2n\omega^2$だけ増える。雑音がさらに独立同分布で4次モーメントをもてば、ブラウン運動では2つの尺度を使って$\sigma^2T$を一致推定できる（\cref{meidai:06-tsrvvar}）。ブラウン運動$X=X_0+\sigma W$（$\sigma$は定数）に、$W$と独立で分散が既知の正規雑音が加わり、期間が$T=1$（$\Delta=1/n$）の場合、増分を使う不偏推定量の分散は$8\omega\sigma^3/\sqrt n$より小さくならない（漸近的な下限、\cref{meidai:06-info}）。
+\item ブラウン運動の区間平均に互いに無相関な雑音が加わると、積分と雑音は隣り合う増分の共分散に逆の符号で効き、打ち消し合う（\cref{meidai:06-mix}）。蓄積型の観測では、合成の速さと量の尺度は区別できない（\cref{meidai:06-accum}）。
+\end{itemize}
+\end{summarybox}
+
+\begin{linkbox}
+\cref{thm:03-infill}は点の値が使える場合の$2\sigma^4$で、この章の$9\sigma^4/4$と比べた。カルマンフィルタの一般の形と非線形の状態空間モデルは第7章、識別可能性は第8章で扱う予定である。化学反応の数のように雑音の大きさが状態に依存するモデルや、遺伝子発現のレポーターの記録にこの章を使うには、露光と分解のモデルが装置と実験に合うかを別に確かめる必要がある。
+\end{linkbox}
+
+\section{演習}
+
+\begin{enshu}\label{enshu:06-A1}\Nan{A}（目安10分。道具：\cref{thm:06-bm}）\quad
+$X=\sigma W$（$\sigma=2$）を$\Delta=0.5$のすき間のない区間で平均した列の増分$D_i$について、(1) 分散、ラグ1共分散、ラグ2共分散を求めよ。(2) $\sum_{i=1}^{100}D_i^2=130$だったとする。$\sigma^2$の不偏推定量の値を求めよ。(3) この記録を点の値とみなすと$\sigma^2$をいくつと答えるか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-A2}\Nan{A}（目安10分。道具：\cref{kei:06-expo}）\quad
+$X=\sigma W$をすき間なく区間（長さ$\Delta$）で平均した列から、1つおきに$Y_1,Y_3,Y_5,\dots$だけを残す。残した列の間隔を$\Delta'=2\Delta$として、増分の分散を$\sigma^2\Delta'$で割った値と、ラグ1の自己相関を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-A3}\Nan{A}（目安10分。道具：\cref{thm:06-noise}）\quad
+期間$T=1$で、点の値に独立な観測雑音が加わる記録を$n=20000$個の増分で調べると、$\mathrm{RV}_n=18$だった。雑音は独立同分布、信号の二次変分は1程度と見込まれる。雑音の標準偏差$\omega$の推定値を求めよ。見込みが2倍違うと推定値はどの程度変わるか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-A4}\Nan{A}（目安10分。道具：\cref{meidai:06-step}）\quad
+$\dd X=-2X\,\dd t+\sigma\,\dd W$（$\sigma=1$）、$\Delta=0.25$とする。$(X_{i\Delta},J_i)$の1刻みの式の係数と$Q$の3成分を求め、$\Delta$が小さいときの近似$\sigma^2\Delta$、$\sigma^2\Delta^2/2$、$\sigma^2\Delta^3/3$と比べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-B1}\Nan{B}（目安25分。道具：正規分布の4次のモーメント）\quad
+$X=\sigma W$の区間平均（$\delta=\Delta$）の増分$D_1,D_2,\dots$について、$\hat s_{\mathrm L}=(n\Delta)^{-1}\sum_{i=1}^n(D_i^2+2D_iD_{i+1})$とする。(1) 不偏であることを示せ。(2) $n=1$のとき$\hat s_{\mathrm L}<0$となる確率が正であることを示せ。(3) $n$が大きいとき、$\Var\hat s_{\mathrm L}$の主要項を求め、$\frac3{2n\Delta}\sum D_i^2$の分散と比べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-B2}\Nan{B}（目安20分。道具：\cref{thm:06-arma}）\quad
+定常なOU過程（$\theta,\sigma>0$）の区間平均（$\delta=\Delta=1$）の列の自己共分散の推定値が$\gamma_0=0.85$、$\gamma_1=0.60$、$\gamma_2=0.36$だった。(1) $\theta$と$\sigma^2$を推定せよ。(2) 同じ数値にオイラーの式（点の値とみなす）を使うと何になるか。(3) 理論上の$\gamma_1/\gamma_0$と推定値の比は合っているか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-B3}\Nan{B}（目安25分。道具：期待値の計算）\quad
+$Z_i=X_{i\Delta}+\varepsilon_i$（$i=0,\dots,n$）、$X=\sigma W$、$\varepsilon_i$は独立な$\Normal(0,\omega^2)$で$W$と独立とする。$\sigma^2=1$、$\omega=0.1$、$T=1$、$n=1000$、$K=20$として、(1) $\E\,\mathrm{RV}_n$、$\E\,\mathrm{RV}^{(K)}$、$\E\,\mathrm{TS}$を求めよ。(2) $\E\,\mathrm{TS}$の偏りを補正する定数倍を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-C1}\Nan{C}（目安60分。道具：自己共分散の直接計算）\quad
+\cref{thm:06-arma}の(H1)、(H2)のもとで、露光幅$0<\delta\le\Delta$の列$Y_i=\delta^{-1}\int_{i\Delta-\delta}^{i\Delta}X$を考える。(1) $\gamma_0$と$\gamma_k$（$k\ge1$）を求めよ。(2) $\gamma_1>e^{-\theta\Delta}\gamma_0$を示し、$(Y_i)$がAR係数$e^{-\theta\Delta}$のARMA(1,1)であることの要点を述べよ。(3) $\delta\to0$で何が得られるか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-C2}\Nan{C}（目安60分。道具：\cref{thm:06-arma}）\quad
+定常なOU過程の区間平均（$\delta=\Delta$）に、$X$と独立な独立同分布の$\Normal(0,\omega^2)$雑音を加えた$Z_i=Y_i+\varepsilon_i$を考える。(1) $Z$の自己共分散を求め、$Z_{i+1}-e^{-\theta\Delta}Z_i$のラグ1共分散を書け。(2) この共分散が$0$になる$\omega^2>0$が存在することを示せ。(3) そのとき$Z$の法則はどんな列と同じになるか。$Z$だけから$\theta$、$\sigma^2$、$\omega^2$は決まるか（母数の候補は、この雑音つきの積分観測のモデルと、雑音つきの点観測のモデル$Z_i=X_{i\Delta}+\varepsilon_i$（$\varepsilon_i$は独立な$\Normal(0,\omega^2)$、$\omega^2\ge0$とし、雑音がない場合も含める）の両方とする）。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-C3}\Nan{C}（目安60分。道具：和の組み替え、無相関な項の分散）\quad
+$Z_i=X_{i\Delta}+\varepsilon_i$、$X=\sigma W$、$\varepsilon_i$は独立同分布で平均$0$、分散$\omega^2>0$、4次モーメント有限、$W$と独立とし、$T=n\Delta$を固定する。$D_i=Z_i-Z_{i-1}$、$V_n=\sum_{i=1}^n(D_i^2+2D_iD_{i+1})$とする。(1) $\E V_n$を求めよ。(2) $\liminf_{n\to\infty}\Var V_n/n>0$を示せ。(3) $V_n/T$は$\sigma^2$に$L^2$収束するか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-D1}\Nan{D}（数時間以上。道具：\cref{thm:06-gloter}の考え方、生成作用素）\quad
+非線形なドリフト$b(x,\alpha)$をもつエルゴード的な1次元拡散の区間平均から、$\alpha$と拡散の母数を推定する対比関数を作れ。$D_i$の条件付き平均を$\Delta$の1次まで展開し、点の値の場合との違いを調べること。既知の部分、未知の部分、達成の判定基準、最初の一手を述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-D2}\Nan{D}（数時間以上。道具：線形ガウス系の自己共分散）\quad
+\cref{meidai:06-accum}のモデル（$\delta_Z>0$）で、$\theta$と$\delta_Z$が$Z$の法則から区別できるかを、(i) $(X,Z)$が定常な場合、(ii) $Z_0=z_0$を固定して多数の記録を集める場合に分けて調べよ。さらに、観測のしかたや母数の条件を変えると結論がどう変わるかを考えよ。既知の部分、未知の部分、達成の判定基準、最初の一手を述べよ。
+\end{enshu}

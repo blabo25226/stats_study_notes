@@ -1,0 +1,331 @@
+% 序章は第0章とする。次の \chapter（第1章）は 1 になる
+\setcounter{chapter}{-1}
+% ltjsbook は章番号が 0 のとき図・表・式の番号に「0.」を付けないので、章番号を必ず付ける
+\renewcommand{\thefigure}{\thechapter.\arabic{figure}}
+\renewcommand{\thetable}{\thechapter.\arabic{table}}
+\renewcommand{\theequation}{\thechapter.\arabic{equation}}
+\chapter{推測問題の地図}\label{ch:00}
+
+同じ確率過程でも、道のどの部分を、どう見るかによって、データから分かることは違う。点を増やせば分かる量もあれば、観測する期間を延ばさない限り分からない量もあり、どれだけ集めても分からない量もある。この章は、後の章の定理を置く地図を作る。地図の軸は、何を知りたいか、何を観測したか、何を無限大にするか、の3つである。
+
+\begin{goalbox}
+\begin{enumerate}
+\item 与えられた観測の設定が、漸近の枠組みの表のどの行に当たるかを判定できる。
+\item ドリフトの収束率が点の数ではなく観測期間で決まることを、計算で示せる。
+\item 観測の法則が同じになる母数の組は区別できないことを使って、推定できない量を指摘できる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad PR3 第12章（二次変分、安定収束）、PR4 第3章と第7章（オルンシュタイン・ウーレンベック（OU）過程、線形SDE）、ST1 第9章・第10章（最尤推定量の一致性と漸近正規性）と第11章（局所漸近正規性）、正規標本の分布と中心極限定理。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{この章の記号}\label{tab:00-symbols}
+\begin{tabular}{L{34mm}L{118mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$\alpha$、$\beta$ & ドリフトと拡散の母数。OU過程の例では、回帰の速さ$\theta$が$\alpha$、雑音の大きさ$\sigma$が$\beta$に当たる \\
+$a=\sigma\sigma\transp$、$s=\sigma^2$ & 拡散行列。1次元で定数のときは$s$とも書く \\
+$\theta$ & OU過程の回帰の速さ。\cref{def:00-consist}と\cref{hodai:00-same}では母数全般 \\
+$\mu$ & ドリフトの定数 \\
+$D$、$D_i$、$\mathsf D_\kappa$ & \cref{prop:00-alias}の拡散係数$D>0$（$a=2DI$）、観測の増分$D_i$、データ$\mathsf D_\kappa$ \\
+$T$、$n$、$\Delta$ & 観測期間、増分の個数、観測間隔。等間隔なら$T=n\Delta$ \\
+$\varepsilon$、$N$ & 雑音の小ささ（拡散の項が$\sqrt\varepsilon\,\sigma\,\dd W$）、軌道の本数 \\
+$\omega$ & 観測雑音の標準偏差（\cref{fig:00-views}） \\
+$\delta_\kappa$ & LANとLAMNで母数をずらす幅の行列（\cref{sec:00-frames}） \\
+$\nu$ & 回転の角速度（\cref{prop:00-alias}） \\
+(F1)〜(F6) & 漸近の枠組み（\cref{tab:00-frames}の行） \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\section*{証明なしに使う事実}
+正規標本$Z_1,\dots,Z_n\iid\Normal(0,1)$（$n\ge2$）では、$\bar Z$と$\sum_i(Z_i-\bar Z)^2$は独立で、後者は$\chisq_{n-1}$に従う。2次モーメントをもつ独立同分布の列には中心極限定理が使える。連続な道の2乗和の極限はPR3 定理12.10、OU過程の解と分布はPR4の命題3.12、定理7.4、定理7.7、定理7.8を使う。ほかに次の2つを、仮定つきで引用する。
+
+\begin{teiri}[経路の法則の同値]\label{thm:00-equiv}
+固定した有限の期間についての主張で、漸近の枠組みに依らない。(H1) $b,\sigma:\R\to\R$は局所リプシッツ連続で、すべての$x$で$\sigma(x)>0$。(H2) $\dd X=b(X)\,\dd t+\sigma(X)\,\dd W$と$\dd X=\sigma(X)\,\dd W$は、同じ定数$x_0$から出発して、どちらも爆発しない。このとき任意の有限な$T$で、2つの解が$C[0,T]$に定める法則は互いに絶対連続である。\ \Inyou
+\end{teiri}
+第1章で扱う。基礎になるギルサノフの定理はPR5 定理5.7で証明している。この形の結果は\cite{liptser2001}にある。
+
+\begin{teiri}[OU過程のエルゴード定理]\label{thm:00-ergodic}
+枠組みは(F1)である。(H1) $\dd X=-\theta X\,\dd t+\sigma\,\dd W$で$\theta,\sigma>0$。(H2) $X_0$は$\mathcal F_0$-可測な有限の確率変数。(H3) $f$は連続で、定数$C$があって$\abs{f(x)}\le C(1+x^2)$。このとき$\pi=\Normal(0,\sigma^2/(2\theta))$に対し、$T\to\infty$で$\frac1T\int_0^Tf(X_t)\,\dd t\to\int f\,\dd\pi$（a.s.）。\ \Inyou
+\end{teiri}
+一般の1次元拡散の場合と合わせて、PR5第8章で証明する予定である。
+
+\section{同じ道を5通りに見る}\label{sec:00-views}
+$\dd X_t=-\theta X_t\,\dd t+\sigma\,\dd W_t$の道を1本だけ考える。$\theta>0$と$\sigma>0$は未知で、出発点$X_0$は定数、期間$[0,T]$は固定する。\cref{fig:00-views}は、この1本を5通りに観測した様子である。(c)は各時刻の値に独立な雑音が加わり、(d)は区間ごとの時間平均だけが残り、(e)は最後の1点しかない。それぞれで、$\theta$と$\sigma$は分かるだろうか。
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.95\linewidth]{第1版/figs/ch00_views.pdf}
+\caption{1本の道の5通りの観測。(a)連続観測、(b)離散観測、(c)雑音つきの離散観測、(d)区間の時間平均、(e)1時点。$\theta=\sigma=1$、$X_0=1.5$、$T=4$、$\Delta=0.5$、雑音の標準偏差$\omega=0.3$。乱数の種は20261225（\texttt{verify/sim\_ch00.py}）。}
+\label{fig:00-views}
+\end{figure}
+
+\cref{tab:00-views}が答えである。$T$を固定したまま点を細かくする極限（$\Delta\to0$）で考える。
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{期間$[0,T]$を固定した1本の道から分かること}\label{tab:00-views}
+\begin{tabular}{L{22mm}L{82mm}L{48mm}}
+\toprule
+見方 & $\sigma$ & $\theta$ \\
+\midrule
+(a) 連続 & 道から決まる。2乗和$\sum(\Delta X)^2$が$\sigma^2T$に確率収束する（PR3 定理12.10） & 誤差なしには決まらない \\
+(b) 離散 & 同じ2乗和で一致推定でき、速さは$\sqrt n$（第3章） & 一致推定できない \\
+(c) 雑音つき & 速さは落ちる。$X$がガウス型のマルチンゲールで、雑音が分散既知の正規雑音の場合は$n^{1/4}$\cite{gloterjacod2001}。2乗和をそのまま使うと発散する（第6章） & 一致推定できない \\
+(d) 時間平均 & ブラウン運動では、平均の増分の2乗和は$\frac23\sigma^2T$に近づく。点の値とみなすと$\sigma^2$を小さく見積もる（第6章） & 一致推定できない \\
+(e) 1時点 & 数値1つからは決まらない & 決まらない \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+(a)の$\theta$について「誤差なしには決まらない」とは、次のことである。すべての$\theta$で$\hat\theta=\theta$（$\Prob_\theta$-a.s.）となる、道の可測な関数$\hat\theta$はない。\cref{thm:00-equiv}を$b(x)=-\theta x$、$\sigma$が定数の場合に使う（$b$は局所リプシッツで、どちらの解も爆発しない）。$\theta_0\ne\theta_1$の法則は、どちらもドリフトのない法則と互いに絶対連続なので、互いに絶対連続である。$\theta_0$のもとで確率1の事象$\{\hat\theta=\theta_0\}$は、$\theta_1$のもとでも確率1になり、$\hat\theta=\theta_1$と両立しない。(b)から(d)のデータは、道と、$\theta$によらない独立な雑音から作れる。2つの法則が互いに絶対連続なら、一方で確率が$0$に近づく事象の列は他方でも確率が$0$に近づくので、点を増やしても$\theta$の一致推定量は作れない（\cref{sec:00-six}の(F5)で同じ議論をする）。定数ドリフトの場合は\cref{thm:00-finite}で直接示す。
+
+\section{問いの3つの軸}\label{sec:00-axes}
+第1の軸は\textbf{何を知りたいか}である。有限次元の母数$\alpha,\beta$か、関数$b,\sigma$そのものか（第10章）。$\alpha$と$\beta$では、次の節で見るように情報の増え方が違う。第2の軸は\textbf{何を観測したか}である（\cref{tab:00-types}）。観測の型を取り違えると、推定法をどれだけ工夫しても誤った値に収束しうる。\cref{tab:00-views}の(d)がその例である。
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{観測の型と、主に扱う章（第2・4・5章と第7章以降は予定）}\label{tab:00-types}
+\begin{tabular}{L{36mm}L{86mm}L{24mm}}
+\toprule
+データの型 & 数学的な観測モデル & 章 \\
+\midrule
+道そのもの、等間隔の点 & $(X_t)_{0\le t\le T}$、または$X_{i\Delta}$ & 1〜5 \\
+時間平均・蓄積量 & $Y_i=\Delta^{-1}\int_{(i-1)\Delta}^{i\Delta}X_t\,\dd t$ & 6 \\
+雑音つきの時系列 & $Y_i=h(X_{t_i})+\text{雑音}$ & 6、7 \\
+時刻ごとに別の個体 & 周辺分布$X_t$の独立な標本（道は見えない） & 9 \\
+低コピー数のカウント & ジャンプ過程 & 11 \\
+事象の時刻だけ & 初到達時刻、状態に依存する率の事象 & 1、8、12 \\
+多数個体の短い軌道 & 個体ごとの母数をもつ（混合効果）SDE & 3、8 \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+第3の軸は\textbf{何を無限大にするか}である。データが増えるといっても、期間$T$が延びるのか、同じ期間の点の数$n$が増えるのか、軌道の本数$N$が増えるのか、雑音が小さくなる（$\varepsilon^{-1}$が大きくなる）のかで、結論が違う。これを言い表すために言葉をそろえる。以下、$\kappa$は無限大にする量（$T$、$n$、$N$、$\varepsilon^{-1}$など）の添字である。
+
+\begin{teigi}[一致推定量と収束率]\label{def:00-consist}
+母数$\theta$をもつデータ$\mathsf D_\kappa$の法則を$\Prob_\theta$とする。$\mathsf D_\kappa$の可測な関数$\hat\theta_\kappa$が、すべての$\theta$で$\hat\theta_\kappa\to\theta$（$\Prob_\theta$のもとで確率収束）をみたすとき、$\theta$の\emphx{一致推定量}という。さらに$r_\kappa\to\infty$があって$r_\kappa(\hat\theta_\kappa-\theta)$が1点に集中しない分布に分布収束するとき、\emphx{収束率}は$r_\kappa$であるという。
+\end{teigi}
+独立な$\Normal(\theta,1)$の標本平均は一致推定量で、収束率は$\sqrt n$である。最初の1個$X_1$は不偏だが、一致推定量ではない。母数の関数$g(\theta)$についても同じように定める。
+
+母数が\emphx{識別可能}であるとは、値の違う母数がデータの違う法則を与えることをいう（詳しくは第8章）。識別できない量は、推定法によらず分からない。
+
+\begin{hodai}[法則が同じなら区別できない]\label{hodai:00-same}
+(H1) $\theta_0,\theta_1$で$g(\theta_0)\ne g(\theta_1)$。(H2) すべての$\kappa$で、データ$\mathsf D_\kappa$の法則が$\theta_0$と$\theta_1$で一致する。このとき、枠組みによらず、$g(\theta)$の一致推定量（確率収束の意味）はない。\ \Shoumei
+\end{hodai}
+\begin{proof}
+$d=\abs{g(\theta_1)-g(\theta_0)}>0$とする（(H1)）。一致推定量$\hat g_\kappa$があれば$\Prob_{\theta_0}(\abs{\hat g_\kappa-g(\theta_0)}<d/2)\to1$である。(H2)より同じ確率が$\theta_1$のもとでも成り立ち、この事象の上では$\abs{\hat g_\kappa-g(\theta_1)}>d/2$である。$\theta_1$での一致性に反する。
+\end{proof}
+逆は成り立たない。法則が違っていても一致推定できないことがある（次の節）。
+
+\section{\texorpdfstring{$\sqrt{n\Delta}=\sqrt T$の意味}{sqrt(n Delta)=sqrt(T)の意味}}\label{sec:00-rate}
+最も単純なSDE、$X_t=X_0+\mu t+\sigma W_t$（$X_0$は既知の定数）で、$\mu$と$s=\sigma^2$の情報がどう増えるかを計算する。
+
+\begin{meidai}[ドリフトつきブラウン運動の最尤推定]\label{prop:00-mle}
+枠組みは(H2)の等間隔観測で、$n$と$\Delta$の動かし方により(F2)から(F4)の観測の仕方に当たる（このモデルはエルゴード的ではない）。(H1) 上のモデルで$\mu\in\R$、$s>0$は未知。(H2) $t_i=i\Delta$（$i=0,\dots,n$、$n\ge2$、$T=n\Delta$）で観測し、$D_i=X_{t_i}-X_{t_{i-1}}$とおく。このとき次が成り立つ。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item 最尤推定量はa.s.でただ1つ存在し、$\hat\mu=(X_T-X_0)/T$、$\hat s=\frac1{n\Delta}\sum_{i=1}^n(D_i-\hat\mu\Delta)^2$。
+\item $\hat\mu\sim\Normal(\mu,s/T)$、$n\hat s/s\sim\chisq_{n-1}$で、2つは独立。
+\item $(\mu,s)$のフィッシャー情報行列は対角で、対角成分は$T/s$と$n/(2s^2)$。
+\item どの$n,\Delta$でも$\sqrt T(\hat\mu-\mu)\sim\Normal(0,s)$。$\E(\hat s-s)^2=s^2(2n-1)/n^2$。$n\to\infty$なら、$\Delta$の動き方によらず$\sqrt n(\hat s-s)$は$\Normal(0,2s^2)$に分布収束する。
+\item $s$を既知とし、$h\in\R$で母数を$\mu+h/\sqrt T$にずらすと、観測値の密度の比の対数は$h\,\mathsf Z_T-h^2/(2s)$で、$\mathsf Z_T=W_T/(\sigma\sqrt T)\sim\Normal(0,1/s)$。
+\end{enumerate}
+\Shoumei
+\end{meidai}
+\begin{proof}
+\textbf{確率モデル。}(H1)、(H2)より$D_1,\dots,D_n$は独立に$\Normal(\mu\Delta,s\Delta)$に従う。$X_0$は定数なので、データは$D_i$と同じ情報をもつ。\textbf{密度。}$f(d;\mu,s)=(2\pi s\Delta)^{-1/2}\exp\{-(d-\mu\Delta)^2/(2s\Delta)\}$（$d\in\R$）。\textbf{尤度}は$L(\mu,s)=\prod_if(D_i;\mu,s)$。\textbf{対数尤度とスコア}は
+\[
+\ell=-\frac n2\log(2\pi s\Delta)-\sum_i\frac{(D_i-\mu\Delta)^2}{2s\Delta},\quad
+\partial_\mu\ell=\frac{X_T-X_0-\mu T}{s},\quad
+\partial_s\ell=-\frac n{2s}+\sum_i\frac{(D_i-\mu\Delta)^2}{2s^2\Delta}.
+\]
+\textbf{最大化。}$s$を固定すると$\ell$は$\mu$の上に凸な2次関数で、$\mu=\hat\mu$が最大点である。$S=\sum(D_i-\hat\mu\Delta)^2$とおく。$S=0$は全部の$D_i$が等しいことで、$n\ge2$なら確率$0$である。$\partial_s\ell(\hat\mu,s)=(S/\Delta-ns)/(2s^2)$は$s<S/(n\Delta)$で正、$s>S/(n\Delta)$で負だから、最大点は$\hat s=S/(n\Delta)$だけである。これで(a)を得る。
+
+(b) $Z_i=(D_i-\mu\Delta)/(\sigma\sqrt\Delta)\iid\Normal(0,1)$とおくと、$\hat\mu=\mu+\sigma\bar Z/\sqrt\Delta$、$n\hat s/s=\sum(Z_i-\bar Z)^2$である。正規標本の事実を使う。(c) $-\partial_\mu^2\ell=T/s$。$\partial_\mu\partial_s\ell=-(X_T-X_0-\mu T)/s^2$の期待値は$0$。$\E(D_i-\mu\Delta)^2=s\Delta$より$\E[-\partial_s^2\ell]=-n/(2s^2)+n/s^2=n/(2s^2)$。
+
+(d) 1つ目は(b)。(b)より$\E\hat s=s(n-1)/n$、$\Var\hat s=2s^2(n-1)/n^2$で、偏りの2乗$s^2/n^2$を足す。分布については、$n\hat s/s$は$\sum_{j=1}^{n-1}Y_j^2$（$Y_j\iid\Normal(0,1)$）と同じ分布なので、$\sqrt n(\hat s/s-1)$は$\sum_{j<n}(Y_j^2-1)/\sqrt n-1/\sqrt n$と同じ分布である。中心極限定理とスラツキーの定理から$\Normal(0,2)$に分布収束する。この議論は$\Delta$を使わない。
+
+(e) $c$だけ母数をずらした密度との比の対数は、$\sum\{(D_i-\mu\Delta)^2-(D_i-\mu\Delta-c\Delta)^2\}/(2s\Delta)=c(X_T-X_0-\mu T)/s-c^2T/(2s)$である。$X_T-X_0-\mu T=\sigma W_T$と$c=h/\sqrt T$を代入する。
+\end{proof}
+
+観測1個あたりの情報は、$\mu$が$\Delta/s$、$s$が$1/(2s^2)$である。間隔を半分にして点を倍にすると、$s$の情報は2倍になるが、$\mu$の情報の合計$T/s$は変わらない。$\mu$の収束率は$\sqrt{n\Delta}=\sqrt T$で、点の数ではなく期間が決める。これがこの冊を通して最も大事な点である。
+
+\begin{teiri}[期間が有限ならドリフトは一致推定できない]\label{thm:00-finite}
+枠組みは、期間を固定して点を増やす場合（(F4)を含む）である。(H1) $X_t=X_0+\mu t+\sigma W_t$で、$\mu$は2点以上を含む集合$M\subset\R$の中の未知の値、$X_0$は定数。(H2) $\sigma>0$は$\mu$によらない既知の定数。(H3) 定数$T<\infty$があって、どの$\kappa$でも観測時刻は$0=t_0<t_1<\dots<t_{m_\kappa}\le T$。このとき、観測値の可測な関数の列$\hat\mu_\kappa$で、$\mu$の一致推定量（確率収束）になるものはない。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$M$の点$\mu_0\ne\mu_1$をとり、$c=(\mu_1-\mu_0)/\sigma$、$u=t_{m_\kappa}$とおく。$\mu_0$のもとでのブラウン運動を$W$とする。\cref{prop:00-mle}(e)の計算は増分ごとに行えるので、間隔が不揃いでも、観測値の$\mu_1$と$\mu_0$の密度の比は$L_\kappa=\exp(cW_u-c^2u/2)$である。(H2)より$\sigma$は2つのモデルで同じなので、比の中の正規化定数は打ち消し合う。$W_u\sim\Normal(0,u)$と(H3)から
+\[
+\E_{\mu_0}[L_\kappa^2]=e^{-c^2u}\,\E\,e^{2cW_u}=e^{c^2u}\le e^{c^2T}.
+\]
+$A_\kappa=\{\abs{\hat\mu_\kappa-\mu_0}\ge\abs{\mu_1-\mu_0}/2\}$とおく。$\mu_0$で一致なら$\Prob_{\mu_0}(A_\kappa)\to0$で、コーシー・シュワルツの不等式より
+\[
+\Prob_{\mu_1}(A_\kappa)=\E_{\mu_0}[\ind_{A_\kappa}L_\kappa]\le\Prob_{\mu_0}(A_\kappa)^{1/2}\,e^{c^2T/2}\to0.
+\]
+よって$\mu_1$のもとでも、確率が$1$に近づく事象$A_\kappa^c$の上で$\hat\mu_\kappa$は$\mu_0$の近くにあり、$\mu_1$での一致性に反する。
+\end{proof}
+観測値に、$W$と独立で法則が$\mu$によらない雑音が加わる場合も、雑音の値を固定して上の不等式を使い、雑音で平均すれば同じ結論になる（平均には$\E\sqrt Y\le\sqrt{\E Y}$を使う）。有限の$T$では$\Normal(\mu T,\sigma^2T)$が$\mu$ごとに違うので$\mu$は識別可能である。それでも一致推定はできない。
+
+\textbf{仮定を1つずつ外す。}(H3)を外して$T\to\infty$とすれば、$\hat\mu=(X_T-X_0)/T$は分散$\sigma^2/T\to0$の一致推定量である。(H2)のうち「$\mu$によらない」を外し、$M=(0,\infty)$、$\sigma=\mu$というモデルにする。$T$を固定して等間隔に$n\to\infty$とすると、\cref{prop:00-mle}(d)より$\hat s\to\mu^2$（$L^2$収束）で、$\sqrt{\hat s}$が$\mu$の一致推定量になる。(H2)のうち「$\sigma>0$」を外して$\sigma=0$とすれば、$\mu=(X_{t_1}-X_0)/t_1$が1回の観測で正確に分かる。
+
+\section{漸近の枠組みの表}\label{sec:00-frames}
+表の言葉を3つ定める。第1に、定常分布$\pi$をもつ過程が\emphx{エルゴード的}であるとは、ここでは、長時間の時間平均$T^{-1}\int_0^Tf(X_t)\,\dd t$が、$\pi$で可積分な$f$について$\int f\,\dd\pi$に概収束することをいう。$\theta>0$のOU過程が例で（連続で2次以下の増大の$f$の場合が\cref{thm:00-ergodic}。一般の$f$はPR5第8章で扱う予定）、定常分布をもたないブラウン運動は当てはまらない。第2に、局所漸近正規性（LAN）は、母数を$\theta+\delta_\kappa h$にずらした対数尤度比が$h\transp\mathsf Z_\kappa-\frac12h\transp Ih+o_P(1)$、$\mathsf Z_\kappa\xrightarrow{d}\Normal(0,I)$と書けることで、$I$は定数行列である（ST1 定義11.8）。$\delta_\kappa\to0$は正則行列で、収束率が$r_\kappa$の1つなら$\delta_\kappa=I_d/r_\kappa$（$I_d$は単位行列）、ドリフトと拡散で率が$r_\alpha,r_\beta$と違うなら、成分に合わせて$1/r_\alpha$と$1/r_\beta$を並べた対角行列にとる。\cref{prop:00-mle}(e)は、余りが$0$の最小の例である。第3が次の定義である。
+
+\begin{teigi}[局所漸近混合正規性と混合正規極限]\label{def:00-lamn}
+母数を$\theta+\delta_\kappa h$にずらした対数尤度比が$h\transp\mathsf Z_\kappa-\frac12h\transp I_\kappa h+o_P(1)$と書け、$(\mathsf Z_\kappa,I_\kappa)$が$(I^{1/2}\zeta,I)$に分布収束するとする。ここで$I$は\textbf{確率変数でもよい}非負定値行列、$\zeta$は$I$と独立な標準正規ベクトルである。これを\emphx{局所漸近混合正規性}（LAMN）という。$I$が定数ならLANである。$I$が正則なとき、分散が確率変数の正規分布$I^{-1/2}\zeta$のような極限を\emphx{混合正規}という。
+\end{teigi}
+$I$が正則な確率変数で、推定量$\hat\theta_\kappa$の誤差$\delta_\kappa^{-1}(\hat\theta_\kappa-\theta)$の極限が$I^{-1/2}\zeta$のときは、誤差に$I$の推定値$\hat I_\kappa$（非負定値）の平方根を掛けて、$\hat I_\kappa^{1/2}\delta_\kappa^{-1}(\hat\theta_\kappa-\theta)$を標準正規に近づける（スチューデント化）。収束率が$r_\kappa$の1つなら$r_\kappa\hat I_\kappa^{1/2}(\hat\theta_\kappa-\theta)$である。これには、誤差と$\hat I_\kappa$が組として$(I^{-1/2}\zeta,I)$に分布収束することが要り、2つを別々に分布収束させるだけでは足りない（PR3 反例12.28）。誤差が、$I$を可測にする$\sigma$加法族に関して\emphx{安定収束}（PR3 定義12.25）し、$\hat I_\kappa$が$I$に確率収束すれば、組の収束が従う。PR3 系12.30がその形の結果である。
+
+\cref{tab:00-frames}が、この冊の漸近の枠組みの正本である。以後の定理は、ここの行を示して枠組みを宣言する。表は要約で、各行には、滑らかさ、識別可能性、情報行列の正則性などの条件がさらに要る。◎はこの冊で証明する（特別な場合を含む）、○は文献から引用する収束率を表す。
+\begin{table}[htbp]\centering\footnotesize
+\captionof{table}{漸近の枠組み（正本）。$\alpha$はドリフト、$\beta$は拡散の母数}\label{tab:00-frames}
+\begin{tabular}{L{38mm}L{23mm}L{23mm}L{20mm}L{38mm}}
+\toprule
+枠組みと条件 & $\alpha$の収束率 & $\beta$の収束率 & 極限の型 & 代表的な文献 \\
+\midrule
+(F1) 連続観測・長時間：$[0,T]$をすべて観測、$T\to\infty$、エルゴード的 & $\sqrt T$\ ◎（OU、第2章） & 誤差なしに決まる\ ◎（第1章） & LAN & \cite{kutoyants2004} \\
+\addlinespace
+(F2) 低頻度：$\Delta$固定、$n\to\infty$、エルゴード的 & $\sqrt n$\ ○ & $\sqrt n$\ ○ & LAN（正則な遷移密度が必要） & \cite{dacunha1986}（離散観測の推定。この条件でのLANは原文で未確認） \\
+\addlinespace
+(F3) 高頻度・長時間：$\Delta_n\to0$、$n\Delta_n\to\infty$、エルゴード的 & $\sqrt{n\Delta_n}$\ ○ & $\sqrt n$\ ○ & LAN & LANは\cite{gobet2002}。推定量は\cite{yoshida1992,kessler1997} \\
+\addlinespace
+(F4) 充填（infill）：$T=n\Delta_n$固定、$n\to\infty$ & 一致推定できない\ ◎（第1章） & $\sqrt n$\ ◎（定数の$\sigma$、第3章） & 混合正規（LAMN） & \cite{dohnal1987,genon1993,gobet2001} \\
+\addlinespace
+(F5) 小拡散：$\varepsilon\to0$、$T$固定、$\varepsilon$は既知。離散観測では$n\to\infty$で$(\varepsilon n)^{-1/2}=O(1)$ & $\varepsilon^{-1/2}$\ ○ & $\sqrt n$\ ○（離散観測） & 正規 & \cite{kutoyants1994,sorensen2003} \\
+\addlinespace
+(F6) 多数軌道：独立な$N$本、$N\to\infty$、$T$固定、1本の観測点は有限個 & $\sqrt N$\ ○ & $\sqrt N$\ ○ & LAN & ST1 定理11.7。個体差つきSDEは\cite{ditlevsen2005} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+(F3)の$\Delta_n\to0$、$n\Delta_n\to\infty$は、係数の適当な仮定のもとで尤度がLANになる条件である\cite{gobet2002}。具体的な推定量には、さらに$n\Delta_n^p\to0$の形の条件が付くことがある（\cite{kessler1997}は任意の整数$p$に対応する対比関数を作る）。
+
+(F5)の文献は、多くが$\dd X=b\,\dd t+\epsilon_0\sigma\,\dd W$と書く。この冊の記号とは$\varepsilon=\epsilon_0^2$で対応し、ドリフトの収束率$\epsilon_0^{-1}$は$\varepsilon^{-1/2}$、条件$(\epsilon_0\sqrt n)^{-1}=O(1)$は$(\varepsilon n)^{-1/2}=O(1)$になる。物理で使う$\sqrt{2D}\,\dd W$とは$\varepsilon=2D$で対応する。\cite{sorensen2003}の条件がこの形であること、\cite{glotersorensen2009}などで、ある$\rho>0$に対する$(\epsilon_0n^\rho)^{-1}=O(1)$へ広げた研究があることは、後続の論文\cite{kawaiuchida}の序論で確かめたもので、原論文は読んでいない。
+
+(F6)の$\sqrt N$は、各本のデータが独立同分布で、ST1 定理11.7の仮定（2次平均微分可能）をみたし、情報行列が正則な場合である。母数が内点であることも必要で、推定量の収束にはST1 第9章・第10章の条件がさらに要る。$\beta$を全個体で共通とし、道を連続に観測すると、(F1)と同じく$\beta$は1本の道から決まる。
+
+表の収束率の形は、$X_t=X_0+\mu t+\sigma W_t$の計算ですべて見える（\cref{tab:00-bm}、$s=\sigma^2$）。(F1)以外は\cref{prop:00-mle}の$s$や$T$を置き換えるだけである。この過程はエルゴード的でないので、表の定理の仮定を満たす例ではない。増分が独立同分布なので、同じ速さが現れる。
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{ドリフトつきブラウン運動で見る収束率}\label{tab:00-bm}
+\begin{tabular}{L{62mm}L{42mm}L{44mm}}
+\toprule
+枠組み & $\Var\hat\mu$ & $\Var$（$s$の推定量）の主要項 \\
+\midrule
+(F1) 連続観測、$T\to\infty$ & $s/T$ & $0$（2乗和の極限で決まる） \\
+(F2) $\Delta$固定 ／ (F3) $\Delta_n\to0$、$n\Delta_n\to\infty$ & $s/(n\Delta)$ ／ $s/(n\Delta_n)$ & $2s^2/n$ \\
+(F4) $T$固定 & $s/T$（減らない） & $2s^2/n$ \\
+(F5) 拡散の項が$\sqrt\varepsilon\,\sigma\,\dd W$ & $\varepsilon s/T$ & $2s^2/n$（$\hat s/\varepsilon$） \\
+(F6) 共通の$\mu,s$をもつ$N$本、各$n$点 & $s/(NT)$ & $2s^2/(Nn)$ \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\section{6つの枠組みと、推定できないもの}\label{sec:00-six}
+例は設定を思い描くためのもので、特定の実験データがこのモデルに従うという主張ではない。
+
+\paragraph{(F1) 連続観測・長時間}
+点の間隔がないとみなせるほど密に、長く記録する理想化である。光ピンセットに捕らえた粒子の位置を長時間追う状況が思い浮かぶ。OU過程では\cref{thm:00-ergodic}より$T^{-1}\int_0^TX_t^2\,\dd t\to\sigma^2/(2\theta)$（a.s.）で、第2章では$\hat\theta$の漸近分散が$2\theta/T$になることを示す予定である。\textbf{推定できないもの}：有限の$T$にとどまる限り、\cref{thm:00-equiv}の仮定のもとでは、ドリフトは誤差なしに決まらない。道が訪れない範囲の$\sigma(x)$の形は、母数の仮定がなければ決まらない。
+
+\paragraph{(F2) 低頻度}
+観測の間隔が、系が変化する時間と同じくらいの場合で、数時間おきに同じ細胞を測るような設定である。間の道は見えないので、遷移分布と初期分布が同じ母数は区別できない。振動する系では実際にこれが起こる。
+
+\begin{meidai}[回転する系のエイリアシング]\label{prop:00-alias}
+枠組みは(F2)である。(H1) $X\in\R^2$、$\dd X=(-I+\nu J)X\,\dd t+\sqrt{2D}\,\dd W$、$J=\begin{pmatrix}0&-1\\1&0\end{pmatrix}$、$D>0$は既知、$\nu\in\R$は未知。(H2) $X_0\sim\Normal(0,DI)$は$W$と独立。(H3) 固定した$\Delta>0$で$X_{i\Delta}$（$i=0,\dots,n$）を観測する。このとき観測値の法則は$\nu$と$\nu+2\pi k/\Delta$（$k$は整数）で一致し、$n\to\infty$でも$\nu$の一致推定量（確率収束）はない。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$R(\phi)$を角$\phi$の回転行列とすると$e^{(-I+\nu J)u}=e^{-u}R(\nu u)$である。PR4 定理7.4より、$X_{t+\Delta}=e^{-\Delta}R(\nu\Delta)X_t+\xi$で、$\xi$は過去と独立な平均$0$の正規ベクトル、共分散は$2D\int_0^\Delta e^{-2u}R(\nu u)R(\nu u)\transp\dd u=D(1-e^{-2\Delta})I$である。したがって同時密度は、(H2)の初期密度と、$\Normal(e^{-\Delta}R(\nu\Delta)x_i,\,D(1-e^{-2\Delta})I)$の密度の積になる。$R(\nu\Delta+2\pi k)=R(\nu\Delta)$なので法則は変わらない。\cref{hodai:00-same}を使う。
+\end{proof}
+\textbf{(H3)を変える。}間隔を$\Delta$と$\Delta/\sqrt2$の2種類にすれば、同じ法則を与える$\nu'$は$\nu'-\nu=2\pi k/\Delta=2\pi m\sqrt2/\Delta$（$k,m$は整数）をみたし、$\sqrt2$は無理数なので$\nu'=\nu$である。ここで示したのは識別可能性までで、一致推定量があることは示していない。連続に観測した場合も、時差$\tau\ge0$の共分散$\E[X_{1,t}X_{2,t+\tau}]=De^{-\tau}\sin\nu\tau$の関数の形が$\nu$ごとに違うので、$\nu$は識別できる。ただし有限の期間では、誤差なしには決まらない。$\nu$の違う道の法則が互いに絶対連続だからである（\cref{thm:00-equiv}の多次元版\cite{liptser2001}。ここでは証明しない）。一致推定するには$T\to\infty$が要る。
+
+\paragraph{(F3) 高頻度・長時間}
+蛍光の顕微鏡で短い間隔の撮影を長く続ける設定がこれに当たる。遷移分布は正規分布で近似する（PR4 第9章の擬似尤度）。\textbf{推定できないもの}、あるいは誤るもの：$\Delta$を固定したまま点を増やすと、この近似の偏りが残る（第3章）。撮影を速くしても、期間が同じならドリフトの精度は上がらない。
+
+\paragraph{(F4) 充填}
+期間は短いが、非常に密に測る。蛍光をつけた分子や粒子の位置を、短い時間だけ高速で撮影する設定が思い浮かぶ。拡散係数は精度よく分かるが、\textbf{ドリフトは推定できない}（\cref{thm:00-finite}。一般の拡散では\cref{thm:00-equiv}の仮定のもとで第1章）。$\sigma$が退化しないことは本質的である。1次元で$\sigma$が滑らかで非退化なら、等間隔の観測に基づく推定量について、代表的な結果は、$\mathcal I>0$などの条件のもとで、$\sqrt n(\hat\beta-\beta_0)$が$\mathcal I^{-1/2}\zeta$に安定収束する、という形である\cite{genon1993,gobet2001}。ここで
+\[
+\mathcal I=\frac1{2T}\int_0^T\bigl(\partial_\beta\log a(X_t,\beta_0)\bigr)^2\dd t
+\]
+は道に依存する確率変数で、$\zeta$は道と独立な標準正規である。主張の形は第3章で述べ、定数の$\sigma$の場合はそこで証明する。$\partial_\beta\log a$が$x$によらなければ、たとえば$a=\beta(1+x^2)$なら$\mathcal I=1/(2\beta_0^2)$は定数で、極限は普通の正規分布になる。$\sigma$そのものが定数である必要はない。
+
+\paragraph{(F5) 小拡散}
+体積の大きい反応系のように、揺らぎが小さく、雑音のない常微分方程式の解に近い道を1本見る。$\varepsilon$が未知なら、モデルは$\varepsilon\sigma^2$を通じてしか決まらないので、2つは分けられない。\textbf{推定できないもの}：雑音のない解を変えない母数は、$\varepsilon\to0$でも分からないことがある。$\dd X=-\theta X\,\dd t+\sqrt\varepsilon\,\sigma\,\dd W$、$X_0=0$（$\sigma$と$\varepsilon$は既知）では、雑音のない解は$\theta$によらず恒等的に$0$である。$Y=X/\sqrt\varepsilon$は$\dd Y=-\theta Y\,\dd t+\sigma\,\dd W$、$Y_0=0$をみたし、その法則は$\varepsilon$によらない。\cref{thm:00-equiv}より$\theta_0,\theta_1$の$Y$の法則は互いに絶対連続なので、事象の列の確率が一方で$0$に近づけば他方でも$0$に近づく。よって$X=\sqrt\varepsilon Y$から作る推定量の列が、$\theta_0$と$\theta_1$の両方で一致性をもつことはない。
+
+\paragraph{(F6) 多数軌道}
+多数の細胞を短時間ずつ追跡する。個体ごとに母数が違うなら、母数そのものを確率変数とする混合効果モデル\cite{ditlevsen2005}を使い、推定の対象は母集団の分布になる。\textbf{推定できないもの}：$T$が固定なら、個体$j$のドリフトの母数は$N$を増やしても誤差なしには分からない。個体差を無視すると、そのばらつきが雑音や別の母数に混ざる（\cref{enshu:00-A3}）。
+
+\paragraph{1時点の標本（(F6)の端の場合）}
+細胞を壊して測るデータでは、道は手に入らず、各時刻の分布だけが見える。形式上は(F6)で1本の観測点が1個の場合だが、道の情報がなく、(F6)の行の収束率で推定できない母数もあるので、分けて扱う。
+
+\begin{meidai}[周辺分布から決まるもの]\label{prop:00-snap}
+枠組みは(F6)で、1本の観測点が1個の場合である（時刻の違う観測は別のコピーから取る）。(H1) $\dd X=-\theta X\,\dd t+\sigma\,\dd W$、$\theta,\sigma>0$は未知。(H2) 各観測は、それぞれ独立なコピー（初期値も$W$も独立）の、指定した時刻の値である。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $X_0\sim\Normal(0,\sigma^2/(2\theta))$（定常、$W$と独立）なら、時刻の選び方や個数によらず、データの法則は$\sigma^2/\theta$だけで決まる。
+\item $X_0=x_0\ne0$が既知なら、1つの時刻$t>0$の分布が$(\theta,\sigma)$を決める。
+\item $X_0=0$なら、1つの時刻の分布は$(\theta,\sigma)$を決めないが、2つの時刻$0<t_1<t_2$の分布は決める。
+\end{enumerate}
+\Shoumei
+\end{meidai}
+\begin{proof}
+(a) PR4 定理7.8より各観測は$\Normal(0,\sigma^2/(2\theta))$で、(H2)より独立である。(b) PR4 定理7.7より$X_t\sim\Normal(x_0e^{-\theta t},v(t))$、$v(t)=\sigma^2(1-e^{-2\theta t})/(2\theta)$である。平均$m$から$\theta=-t^{-1}\log(m/x_0)$が決まり、次に分散から$\sigma^2$が決まる。(c) 平均は$0$で、$v(t)$だけでは、任意の$\theta'>0$に対して$\sigma'^2=2\theta'v(t)/(1-e^{-2\theta't})$をとれば同じ分布になる。2時刻では、比$r(\theta)=v(t_2)/v(t_1)$が$\sigma$を含まない。$g(x)=x/(e^x-1)$とおくと$\dfrac{\dd}{\dd\theta}\log r(\theta)=\{g(2\theta t_2)-g(2\theta t_1)\}/\theta$である。$g'$の分子$e^x(1-x)-1$は$x=0$で$0$、微分が$-xe^x<0$なので、$g$は$x>0$で狭義に減少する。よって$r$は狭義に減少し、$\theta$、続いて$\sigma$が決まる。
+\end{proof}
+(a)の場合、\cref{hodai:00-same}より、コピーを何個集めても$\theta$と$\sigma$は別々に推定できない。(H2)を外し、定常な\textbf{1本の道}の2時点を見ると、共分散$\sigma^2e^{-\theta\abs{t-u}}/(2\theta)$（PR4 定理7.8）から$\theta$が分かれる。(b)の$x_0\ne0$を$x_0=0$に変えると(c)になる。第9章では、この「分布だけでは決まらない部分」を一般の場合に調べる。
+
+\section{この冊の読み方}\label{sec:00-map}
+\cref{fig:00-deps}は章の主な依存関係である。序章の後、研究で使う最短の道は、太い矢印の第1章、第3章（偏りの例まで）、第6章、第7章、第8章、第9章である。第6章の状態空間の扱いは、第7章で一般の形にする。第2章、第4章、第5章、第10章は理論を深める章で、後から読める。
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,
+ c/.style={draw=bkgray,rounded corners=1pt,minimum width=16mm,minimum height=10mm,align=center,font=\scriptsize,inner sep=1pt},
+ m/.style={c,draw=bkblue,fill=bkblue!6,line width=0.9pt},
+ a/.style={-{Stealth[length=1.8mm]},draw=bkgray},
+ b/.style={-{Stealth[length=2mm]},draw=bkblue,line width=1.2pt}]
+\node[m] (c0) at (0,0) {序章\\地図};
+\node[m] (c1) at (2.1,0) {1\\連続の尤度};
+\node[m] (c3) at (4.2,0) {3\\擬似尤度};
+\node[m] (c6) at (6.3,0) {6\\積分・雑音};
+\node[m] (c7) at (8.4,0) {7\\フィルタ};
+\node[m] (c8) at (10.5,0) {8\\識別可能性};
+\node[m] (c9) at (12.6,0) {9\\周辺分布};
+\node[c] (c13) at (14.7,0) {13\\事例研究};
+\node[c] (c2) at (2.1,-1.8) {2\\長時間漸近};
+\node[c] (c4) at (4.5,-1.8) {4\\遷移密度};
+\node[c] (c5) at (6.4,-1.8) {5\\シミュレーション};
+\node[c] (c11) at (8.4,-1.8) {11\\ジャンプ};
+\node[c] (c12) at (10.5,-1.8) {12\\逆問題};
+\node[c] (c10) at (3.3,-3.4) {10\\ノンパラ};
+\draw[b] (c0)--(c1); \draw[b] (c1)--(c3); \draw[b] (c3)--(c6); \draw[b] (c6)--(c7);
+\draw[b] (c7)--(c8); \draw[b] (c8)--(c9); \draw[a] (c9)--(c13);
+\draw[a] (c1)--(c2); \draw[a] (c3)--(c4); \draw[a] (c3)--(c5); \draw[a] (c7)--(c11); \draw[a] (c8)--(c12);
+\draw[a] (c2)|-(c10); \draw[a] (c3.south west)--(c10.north);
+\end{tikzpicture}
+\caption{章の依存関係。太い矢印が最短の読み方。外の冊の前提は、第1章がPR4とPR5、第2章がPR3とPR5、第9章と第12章がPR6、第11章がSV2とMB2、第12章がM7である。第2・4・5章と第7章以降は予定。}
+\label{fig:00-deps}
+\end{figure}
+
+\begin{summarybox}
+\begin{itemize}
+\item 問いは、知りたい量、観測の型、無限大にする量の3つで決まる。漸近の枠組みは\cref{tab:00-frames}の(F1)から(F6)である。
+\item 観測の法則が同じになる母数は、推定法によらず区別できない（\cref{hodai:00-same}）。法則が違っても、一致推定できるとは限らない。
+\item $X=X_0+\mu t+\sigma W$では、$\mu$の情報は$T/s$、$s$の情報は$n/(2s^2)$である（\cref{prop:00-mle}）。$\sigma>0$が$\mu$によらず、期間が有限なら、$\mu$は一致推定できない（\cref{thm:00-finite}）。
+\item 低頻度では角速度が$2\pi/\Delta$の整数倍だけ決まらないことがあり（\cref{prop:00-alias}、定常な初期分布・等間隔）、定常なOU過程の独立なコピーを1回ずつ測った標本では$\sigma^2/\theta$しか決まらない（\cref{prop:00-snap}(a)）。
+\end{itemize}
+\end{summarybox}
+
+\section{演習}
+どれもまず\cref{tab:00-frames}のどの行かを判定し、分かる量と分からない量を分ける。
+
+\begin{enshu}\label{enshu:00-A1}\Nan{A}（目安10分。道具：\cref{prop:00-mle}）\quad
+$X_t=\mu t+\sigma W_t$（$X_0=0$）を$t_i=i\Delta$（$i=0,\dots,n$）で観測する。$\mu$と$s=\sigma^2$はともに未知（真の値は$s=1$）とし、最尤推定量$\hat\mu,\hat s$を使う。次の3つの計画で、$\Var\hat\mu$と$\Var\hat s$を求めよ。計画A：$\Delta=0.1$、$n=40$。計画B：$\Delta=0.001$、$n=4000$。計画C：$\Delta=0.1$、$n=4000$。さらに、$n\to\infty$の極限をとるとき、Bの方向（期間固定）、Cの方向（間隔固定）、$\Delta_n=n^{-1/2}$は、それぞれ\cref{tab:00-frames}のどの行の観測の仕方かを答え、$\hat\mu$の収束率を述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:00-A2}\Nan{A}（目安10分。道具：\cref{prop:00-snap}、\cref{hodai:00-same}）\quad
+ある分子の量の中心化した値が、定常状態のOU過程$\dd X=-\theta X\,\dd t+\sigma\,\dd W$（$\theta,\sigma>0$）に従うとする。独立な$N$個の細胞を、それぞれ1回だけ測って値$x_1,\dots,x_N$を得る（平均は$0$と分かっている）。(1) 推定できる量を1つ挙げ、その最尤推定量と漸近分布を求めよ。(2) 同じ法則のデータを与える、異なる$(\theta,\sigma)$の組を2つ挙げよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:00-A3}\Nan{A}（目安10分。道具：正規分布の和）\quad
+個体$j=1,\dots,N$の量が$X^j_t=\mu_jt+\sigma W^j_t$（$X^j_0=0$、$W^j$は独立なブラウン運動）で、$\mu_j\iid\Normal(m,\tau^2)$は$W$と独立である。$\sigma>0$と$\tau^2>0$は既知、$m$は未知で、各個体の$X^j_T$だけを観測する。(1) $X^j_T/T$の分布と、$m$の最尤推定量の分散を求めよ。(2) $N$を固定して$T\to\infty$としたとき、$m$は一致推定できるか。(3) $\sigma$と$\tau^2$も未知なら、1つの$T$の観測で分けられるか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:00-A4}\Nan{A}（目安5分。道具：\cref{sec:00-frames}の換算）\quad
+ある論文は、$\sigma$と$\epsilon_0$を既知、期間$T$を固定して$\epsilon_0\to0$とする枠組みで、$\dd X=-\theta X\,\dd t+\epsilon_0\sigma\,\dd W$（$X_0=x_0$）と書き、$\theta$の収束率は$\epsilon_0^{-1}$であるとする。(1) この冊の記号$\varepsilon$で、モデルと収束率を書き直せ。(2) $\epsilon_0$を半分にすると、$\theta$の推定の標準誤差は漸近的に何倍になるか。$\varepsilon$では何分の1にすることか。(3) $x_0=0$のとき、この収束率の主張は成り立つか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:00-A5}\Nan{A}（目安10分。道具：\cref{def:00-lamn}、(F4)の$\mathcal I$の式）\quad
+期間$[0,1]$を固定し、間隔$1/n$の等間隔で観測して$n\to\infty$とする。1次元拡散$\dd X=b(X,\alpha)\,\dd t+\sqrt{a(X,\beta)}\,\dd W$は、既知の定数$x_0$から出発し、どの母数の値でも\cref{thm:00-equiv}の仮定をみたすとする。拡散係数$a(x,\beta)$が次の3つの場合に、(F4)の$\mathcal I$を求め、極限が正規か、一般に混合正規かを答えよ。(i) $a=\beta$。(ii) $a=\beta(1+x^2)$。(iii) $a=1+\beta x^2/(1+x^2)$（$\beta>0$）。ドリフトの母数は、この観測で推定できるか。
+\end{enshu}
