@@ -1,0 +1,940 @@
+\setcounter{chapter}{7}
+\chapter{系サイズ展開・線形ノイズ近似・化学ランジュバン方程式}\label{ch:08}
+
+\begin{goalbox}
+\begin{enumerate}
+\item 系の大きさ$\Omega$を使って反応ネットワークの族を書き、決定論の反応速度式を導ける。
+\item 有限の時間区間で濃度が反応速度式の解に近づくこと（カーツの大数の法則）と、ゆらぎが$1/\sqrt\Omega$の大きさのガウス過程に近づくこと（中心極限定理）を、仮定を付けて証明できる。
+\item 線形ノイズ近似の平均と共分散を微分方程式やリヤプノフ方程式で計算し、何が厳密で何が近似かを区別できる。
+\item 化学ランジュバン方程式を、どの条件を仮定した近似かを述べて書き、平方根が定義できなくなる場面を説明できる。
+\item 長い時間、少ない分子、山が2つある分布で、3つの近似がどこで合わなくなるかを言える。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad この冊の第4章（反応ネットワーク、時間変更の表現、モーメント方程式）と第5章（テレグラフモデル、2段階モデル）。PR2（測度論的確率論）の第5章（大数の法則）と第7章（弱収束）。PR3（確率過程・マルチンゲール）の第6、7、10、11章。PR4（伊藤解析とSDE基礎）の第3、4、6、7章（数値解法の第9章は参照先）。
+
+\noindent\textbf{この章の位置}\quad 第4章の化学マスター方程式は正確だが、分子が多いと状態の数が大きくなりすぎる。この章では、分子が多いときに使う3つの近似、反応速度式、線形ノイズ近似（linear noise approximation、LNA）、化学ランジュバン方程式（chemical Langevin equation、CLE）を調べる。第6章と第7章は未執筆である。出生死滅の定常分布の計算（第2章の内容）と、稀な遷移（第10章）で使う事実は、必要な分だけをここで述べる。速い反応を消去する近似（生化学反応の準定常状態近似の確率版）は、この章では扱わず、第6章（予定）で扱う。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{証明なしに使う定理}\label{tab:08-pre}
+\begin{tabular}{L{52mm}L{104mm}}
+\toprule
+番号と題 & この章で使う形 \\
+\midrule
+PR2 定理5.10（大数の強法則） & 独立同分布で平均が有限なら、標本平均は概収束する \\
+PR2 定理7.4、7.10（ポートマントー、連続写像） & 分布収束は有界リプシッツ関数の期待値で判定できる。連続な写像で保たれる \\
+PR2 定理7.18（\textbf{(b)は引用}） & 距離空間の緊密（tight）な分布の族は相対コンパクト。可分完備なら逆も成り立つ \\
+PR3 定理6.11、定理11.5 & $Y(u)-u$はマルチンゲール。右連続なマルチンゲールの最大不等式と$L^2$不等式 \\
+PR3 定理10.10（ドンスカー） & 独立同分布で平均$0$、分散が有限・正の和の折れ線は、ブラウン運動に分布収束する \\
+PR3 定理7.5、命題7.20 & 連続時間マルコフ連鎖のマルコフ性、詳細釣り合い \\
+PR4 定理4.1 & レヴィの特徴づけ \\
+PR4 定理3.7、補題6.3、補題7.3 & 多次元の伊藤の公式、グロンウォールの不等式、非確率的な関数の確率積分はガウス \\
+PR4 定理7.9（リヤプノフ方程式） & $A$の固有値の実部がすべて負なら、$AV+VA^{\top}+\sigma\sigma^{\top}=0$の解はただ1つで、$\Normal(0,V)$が定常分布 \\
+PR4 定理7.13（\textbf{引用}） & CIR（コックス・インガーソル・ロス）過程の解は非負で、定常分布はガンマ分布 \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{この章の記号}\label{tab:08-symbols}
+\begin{tabular}{L{44mm}L{112mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$\Omega>0$ & 系の大きさ（体積や、集団の総数）。$\varepsilon=1/\Omega$ \\
+$X^\Omega_t\in E=\Z_{\ge0}^d$、$Z^\Omega_t=X^\Omega_t/\Omega$ & 分子数と濃度。$x$は分子数の値、$z\in\R_{\ge0}^d$は濃度の値 \\
+$\nu_j$、$a_j^\Omega(x)=\Omega f_j^\Omega(x/\Omega)$ & 化学量論ベクトル（$j=1,\dots,m$）と傾向関数。$f_j$は$f_j^\Omega$の極限 \\
+$F(z)=\sum_j\nu_jf_j(z)$、$\varphi(t)$ & 反応速度式の右辺と、その解（$\varphi(0)=z_0$） \\
+$Y_j$ & 独立な単位ポアソン過程（第4章と同じ） \\
+$\xi_\Omega=\sqrt\Omega(Z^\Omega-\varphi)$、$\xi$ & 拡大したゆらぎと、その極限 \\
+$A(t)=DF(\varphi(t))$ & $F$の微分の行列（ヤコビ行列） \\
+$B(t)=\sum_j\nu_j\nu_j^{\top}f_j(\varphi(t))$ & ゆらぎの強さを表す行列。化学ランジュバン方程式では$B(x)=\sum_j\nu_j\nu_j^{\top}a_j(x)$。設計書やノートで$D$と書くものである \\
+$V(t)$ & $\xi(t)$の共分散行列 \\
+$\beta_j$、$W_j$、$W$ & ブラウン運動（$\beta_j$は極限定理に現れるもの） \\
+$\kappa,\kappa_j,\delta$ & 速度の定数と分解の率。テレグラフモデルの$p$はオンの確率 \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\noindent $\rho$は、この章では出生と分解の系の「作る速さの定数$/\delta$」の形の値にだけ使い、何を指すかはその場で定める。第5章の記号$\alpha,c$と第5章の$\rho$は、演習8.8の解答で第5章の式を引くときにだけ使う。
+
+%======================================================================
+\section{系の大きさと濃度}\label{sec:08-size}
+
+\subsection{なぜ「系の大きさ」を考えるか}
+
+細胞の中の化学反応を考える。同じ濃度でも、体積が10倍の容器には10倍の個数の分子が入っている。分子が1個できたり壊れたりしても、容器が大きいほど濃度の変化は小さい。だから大きい容器では、濃度は滑らかな曲線のように動くと期待できる。この期待を定理にするには、体積を表す数$\Omega$を1つ決め、$\Omega$を大きくしたときの反応ネットワークの\emphx{族}を考える。$\Omega$は体積に限らない。感染症のモデルなら人口の総数である。
+
+例として、ある分子$A$が一定の速さで作られ、それぞれが一定の率で壊れる系$\emptyset\rightleftarrows A$をとる。作られる速さは体積に比例するので$\Omega\kappa$、壊れる速さは個数に比例するので$\delta x$である。どちらも$\Omega\times(\text{濃度の関数})$の形に書ける：$\Omega\kappa$、$\Omega\cdot\delta(x/\Omega)$。
+
+数字で見ておく。$\kappa/\delta=10$（濃度の定常値）とする。$\Omega=1$なら分子数の定常分布は$\Po(10)$で、標準偏差は$\sqrt{10}\approx3.2$、平均の約3割である。$\Omega=100$なら$\Po(1000)$で、標準偏差は約$32$、平均の約$3\%$になる。分子数のゆらぎは$\sqrt\Omega$の程度で増えるが、濃度のゆらぎは$1/\sqrt\Omega$の程度で減る。この2つの大きさ（濃度の1の位と、$1/\sqrt\Omega$の位）が、\cref{sec:08-lln,sec:08-clt}の主題である。
+
+量の単位もそろえておく（\cref{tab:08-unit}）。分子数は無次元の「個数」で、濃度$z$は「個数$/\Omega$」である。$\Omega$を体積にとれば、$z$は体積あたりの個数になる。
+
+\begin{center}\small
+\captionof{table}{主な量の単位（[個]は個数、[Ω]は系の大きさの単位、[時]は時間）}\label{tab:08-unit}
+\begin{tabular}{L{62mm}L{50mm}}
+\toprule
+量 & 単位 \\
+\midrule
+分子数$x$、$\Omega z$ & [個] \\
+濃度$z$、$\varphi$ & [個]$/$[Ω] \\
+傾向関数$a_j$ & $1/$[時] \\
+率$f_j$（$a_j=\Omega f_j$） & [個]$/$([Ω][時]) \\
+$A=DF$ & $1/$[時] \\
+ブラウン運動の増分$\dd W$ & [時]$^{1/2}$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{teigi}[密度依存型の族]\label{def:08-family}
+$\Omega$は、$\infty$に発散する正の数の可算な列を動くとする。各$\Omega$で、化学量論ベクトル$\nu_j$が共通で、傾向関数が
+\[
+a_j^\Omega(x)=\Omega f_j^\Omega(x/\Omega)\qquad(x\in E)
+\]
+の反応ネットワーク（\cref{def:04-network}）があり、連続関数$f_j:\R^d_{\ge0}\to[0,\infty)$が、すべてのコンパクト集合$C\subset\R^d_{\ge0}$で
+\begin{equation}\label{eq:08-unif}
+\sup\{\abs{f_j^\Omega(z)-f_j(z)}:z\in C,\ \Omega z\in E\}\to0\qquad(\Omega\to\infty)
+\end{equation}
+をみたすとき、この族は\emphx{密度依存型}（density dependent）で、極限の率が$f_j$であるという。
+\end{teigi}
+
+\noindent すべての反応の率が$\Omega$に比例しない系は、この族に入らない。たとえば遺伝子1個のオン・オフの切り替えは率が$\Omega$によらず、密度依存型でない（\cref{prop:08-switch}）。$f_j^\Omega$は格子点$x/\Omega$の上だけで意味をもつ。\cref{eq:08-unif}の形で定義に入れたのは、化学の傾向関数が$\Omega f_j(x/\Omega)$と\emph{正確には}一致しないからである。
+
+\begin{reidai}[同じ分子2個の反応]\label{reidai:08-dimer}
+反応$2A\to B$で、傾向関数が第4章の規約$a(x)=(k/\Omega)x_A(x_A-1)$のとき、$f^\Omega$と$f$を求め、差を評価せよ。
+\end{reidai}
+
+\begin{kaitou}{reidai:08-dimer}
+$z_A=x_A/\Omega$とすると$a(x)=\Omega\,kz_A(z_A-1/\Omega)$なので、$f^\Omega(z)=kz_A(z_A-1/\Omega)$、$f(z)=kz_A^2$である。$\abs{f^\Omega(z)-f(z)}=kz_A/\Omega$で、コンパクト集合の上では$O(1/\Omega)$なので\cref{eq:08-unif}をみたす。$f^\Omega$は$0<z_A<1/\Omega$では負になるが、その区間に格子点はない。
+\end{kaitou}
+
+\noindent この差を無視してはいけない場面もある。分子が$0$個か$1$個のとき、$f(1/\Omega)=k/\Omega^2$は正だが、実際の傾向関数は$0$である。大数の法則は差が$0$に近づけば足りるが、少数の分子の確率（定常分布の左端、絶滅）は、この差に左右される。
+
+\noindent 同じように、$\emptyset\to A$は$f=\kappa$、$A\to B$は$f=kz_A$、$A+B\to C$は$f=kz_Az_B$で、この3つは$f_j^\Omega=f_j$である。決定論の\emphx{反応速度式}は
+\begin{equation}\label{eq:08-ode}
+\varphi'(t)=F(\varphi(t))=\sum_{j=1}^m\nu_jf_j(\varphi(t)),\qquad\varphi(0)=z_0
+\end{equation}
+である。$2A\to B$なら$\varphi_A'=-2k\varphi_A^2$となり、第4章の規約と合う。
+
+例題や表で調べた形は、質量作用型の反応すべてに当てはまる。
+
+\begin{meidai}[質量作用型は密度依存型]\label{prop:08-mass}
+(H1) 反応$j$の反応物の個数を$y_j\in\Z_{\ge0}^d$とし、傾向関数を$a_j^\Omega(x)=k_j\,\Omega^{1-\abs{y_j}}\prod_ix_i^{\underline{y_{ji}}}$とする（$\abs{y_j}=\sum_iy_{ji}$、$k_j>0$は$\Omega$によらない、$x_i^{\underline r}=x_i(x_i-1)\cdots(x_i-r+1)$）。このとき、$f_j(z)=k_j\prod_iz_i^{y_{ji}}$について、すべてのコンパクト集合$C\subset\R^d_{\ge0}$で$\sup_{z\in C,\,\Omega z\in E}\abs{f_j^\Omega(z)-f_j(z)}=O(1/\Omega)$である。$f_j$は多項式だから、局所リプシッツ連続で$C^1$級である。\ \Shoumei
+\end{meidai}
+
+\begin{proof}
+$x=\Omega z$を代入すると$x_i^{\underline r}=\Omega^r z_i(z_i-1/\Omega)\cdots(z_i-(r-1)/\Omega)$なので$f_j^\Omega(z)=k_j\prod_i\prod_{l=0}^{y_{ji}-1}(z_i-l/\Omega)$。これは$\abs{y_j}$個の1次式の積である。$z\in C$、$\Omega\ge1$では各因子は有界で、各因子を$z_i$に置き換えるたびに$l/\Omega$の誤差が1回生じる。因子の個数は有限なので、差は$O(1/\Omega)$である。
+\end{proof}
+
+\noindent したがって質量作用型の族は、\cref{thm:08-kurtz}の(K2)と、後で使う中心極限定理の(C2)、(C3)をみたす。確かめが必要なのは、解の存在(K3)と初期値(K4)、(C4)だけである。第4章の表の傾向関数は、定数を$\kappa_j=k_j\Omega^{1-\abs{y_j}}$と書いたこの形である。
+
+\cref{fig:08-map}は、この章で作る近似の関係である。矢印は「何をすると何が得られるか」で、実線は定理、破線は仮定を置いた近似である。
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[box/.style={draw,rounded corners=2pt,align=center,font=\small,minimum height=10mm,inner xsep=6pt},>={Stealth[length=2mm]},lab/.style={font=\scriptsize,align=center}]
+\node[box,fill=bkblue!8] (cme) at (0,0) {化学マスター方程式\\分子数$X^\Omega_t$};
+\node[box,fill=bkgreen!8] (ode) at (8.4,1.9) {反応速度式\\$\varphi'=F(\varphi)$};
+\node[box,fill=bkgreen!8] (lna) at (8.4,0) {線形ノイズ近似\\$X\approx\Omega\varphi+\sqrt\Omega\,\xi$};
+\node[box,fill=bkorange!10] (cle) at (8.4,-1.9) {化学ランジュバン方程式\\雑音の大きさ$\sqrt{\varepsilon}$、$\varepsilon=1/\Omega$};
+\draw[->,thick] (cme) -- node[lab,above,sloped]{大数の法則（\cref{thm:08-kurtz}）} (ode);
+\draw[->,thick] (cme) -- node[lab,above]{中心極限定理（\cref{thm:08-clt}）} (lna);
+\draw[->,thick,dashed] (cme) -- node[lab,below,sloped]{2つの条件を仮定} (cle);
+\draw[->,dashed] (cle) -- node[lab,right]{解の近くで\\線形化} (lna);
+\end{tikzpicture}
+\caption{この章の3つの近似}\label{fig:08-map}
+\end{figure}
+
+%======================================================================
+\section{大数の法則（カーツの定理）}\label{sec:08-lln}
+
+第4章の時間変更の表現（\cref{thm:04-exist}）は
+\begin{equation}\label{eq:08-rtc}
+X^\Omega_t=X^\Omega_0+\sum_{j=1}^m\nu_j\,Y_j\Bigl(\int_0^ta_j^\Omega(X^\Omega_s)\,\dd s\Bigr)
+\end{equation}
+である。$\Omega$で割ると、$Y_j(\Omega u)/\Omega$という形が現れる。長さ$\Omega u$の時間に起こるポアソン過程の回数は平均$\Omega u$なので、これは$u$に近いはずである。まずこれを示す。
+
+証明の考えを先に言う。$Y(\Omega u)/\Omega=u+(\text{誤差})$と書くと、\cref{eq:08-rtc}を$\Omega$で割った式は
+\[
+Z_t^\Omega=Z_0^\Omega+\sum_j\nu_j\int_0^tf_j^\Omega(Z_s^\Omega)\,\dd s+(\text{誤差}),
+\]
+つまり反応速度式の積分形に誤差を足した形になる。誤差が小さければ、解も近い。必要なのは、誤差が$u$について\emph{一様に}小さいことである。反応$j$の時計の進み$\int_0^ta_j$は道ごとに違うので、決まった$u$での法則では足りない。
+
+\begin{hodai}[ポアソン過程の大数の法則]\label{lem:08-poisson}
+(H1) $Y$は単位ポアソン過程とし、$K>0$とする。$S_\Omega=\sup_{0\le u\le K}\abs{Y(\Omega u)-\Omega u}/\Omega$とおく。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item すべての$\Omega>0$、$\eta>0$で$\Prob(S_\Omega\ge\eta)\le K/(\eta^2\Omega)$であり、$\E[S_\Omega^2]\le4K/\Omega$である。
+\item a.s.で、$\Omega\to\infty$（実数のすべての値）のとき$S_\Omega\to0$である。
+\end{enumerate}
+\ \Shoumei
+\end{hodai}
+
+\begin{proof}
+(a) $M_s=Y(s)-s$は右連続なマルチンゲールで（PR3 定理6.11。自然なフィルトレーションをとる）、$\E[M_s^2]=\Var Y(s)=s$である。$S_\Omega=\sup_{s\le\Omega K}\abs{M_s}/\Omega$なので、PR3 定理11.5(b)を$p=2$で使うと$\Prob(S_\Omega\ge\eta)\le\E[M_{\Omega K}^2]/(\eta\Omega)^2=K/(\eta^2\Omega)$。同じ定理の(c)（$p=2$）より$\E[S_\Omega^2]\le4\E[M_{\Omega K}^2]/\Omega^2=4K/\Omega$である。
+
+\noindent (b) $Y(n)-Y(n-1)$（$n=1,2,\dots$）は独立で、どれも$\Po(1)$に従い、平均は有限である。PR2 定理5.10より、a.s.で$Y(n)/n\to1$。$Y$は非減少なので、$n\le s\le n+1$なら
+\[
+\frac{Y(n)}{n+1}\le\frac{Y(s)}{s}\le\frac{Y(n+1)}{n}
+\]
+で、両側は$1$に収束する。よって$Y(s)/s\to1$である。そのような$\omega$で$\eta>0$をとると、$s\ge s_0$で$\abs{Y(s)-s}\le\eta s$となる$s_0$がある。$s\le s_0$での$\abs{Y(s)-s}$の上限$c_0$は有限なので、$S_\Omega\le\max(\eta K,\ c_0/\Omega)$。$\limsup S_\Omega\le\eta K$で、$\eta$は任意である。
+\end{proof}
+
+\noindent (b)は、道が右肩上がりであることを使って、整数の時刻の法則を全部の時刻に広げている。これで主定理が証明できる。
+
+\begin{reidai}[誤差の確率を数で抑える]\label{reidai:08-rate}
+$\emptyset\to A$（$\Omega\kappa$）だけの系で、$X^\Omega_0=0$、$\kappa=2$、$T=5$とする（説明用の値）。$\sup_{t\le T}\abs{Z^\Omega_t-\kappa t}\ge0.1$となる確率を$0.05$以下にするには、この方法でどれだけの$\Omega$を保証できるか。
+\end{reidai}
+
+\begin{kaitou}{reidai:08-rate}
+$Z^\Omega_t=Y(\Omega\kappa t)/\Omega$なので、$\sup_{t\le T}\abs{Z^\Omega_t-\kappa t}=S_\Omega$（$K=\kappa T=10$）である。\cref{lem:08-poisson}(a)より、確率は$10/(0.01\,\Omega)=1000/\Omega$以下。これが$0.05$以下になるのは$\Omega\ge20000$である。この上界は最大不等式を2次のモーメントで使ったもので粗い。指数型のマルチンゲール（PR3 定理6.11(c)）を使えば、$\Omega$に指数的に小さい上界が出るが、ここでは使わない。
+\end{kaitou}
+
+\begin{teiri}[カーツの大数の法則]\label{thm:08-kurtz}
+次を仮定する。
+\begin{enumerate}[label=(K\arabic*),leftmargin=*]
+\item 密度依存型の族（\cref{def:08-family}）で、すべての$\Omega$の過程を、\emphx{同じ}独立な単位ポアソン過程$Y_1,\dots,Y_m$から\cref{eq:08-rtc}で作る。$X^\Omega_0$は$Y_1,\dots,Y_m$と独立で、爆発の時刻を$\zeta_\Omega$とする。
+\item $f_j$は$\R^d_{\ge0}$で局所リプシッツ連続である。
+\item \cref{eq:08-ode}の解$\varphi:[0,T]\to\R^d_{\ge0}$が存在する（$T<\infty$）。
+\item $Z^\Omega_0=X^\Omega_0/\Omega\to z_0$（a.s.）。
+\end{enumerate}
+このとき、a.s.で、十分大きいすべての$\Omega$で$\zeta_\Omega>T$であり、
+\[
+\sup_{0\le t\le T}\abs{Z^\Omega_t-\varphi(t)}\to0\qquad(\Omega\to\infty).
+\]
+\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+考えは単純で、誤差の積分不等式にグロンウォールの不等式を使う。ただし$f_j$のリプシッツ定数は場所ごとにしかないので、解の道のまわりの「管」の中にいる間だけ評価し、最後に管から出ないことを示す（\cref{fig:08-tube}）。
+
+\noindent\emph{管と定数。} $C=\{z\in\R^d_{\ge0}:\ \abs{z-\varphi(t)}\le1\text{ となる }t\in[0,T]\text{ がある}\}$はコンパクトである。局所リプシッツ連続な関数は、コンパクト集合$C$の上でリプシッツ連続である（そうでなければ、$\abs{f(u_n)-f(v_n)}>n\abs{u_n-v_n}$となる$u_n,v_n\in C$がある。$f$は$C$で有界なので$\abs{u_n-v_n}\to0$で、部分列は同じ点に収束し、その点の近くでのリプシッツ性に反する）。$C$の上の$F$のリプシッツ定数を$L$、$\bar f=\max_j\sup_Cf_j+1$、$K=\bar fT$とする。\cref{eq:08-unif}より、大きい$\Omega$では格子点$z\in C$で$f_j^\Omega(z)\le\bar f$である。
+
+\noindent\emph{誤差の元になる量。}
+\[
+\eta_\Omega=\abs{Z^\Omega_0-z_0}+\sum_j\abs{\nu_j}\Bigl\{\sup_{u\le K}\frac{\abs{Y_j(\Omega u)-\Omega u}}{\Omega}+T\sup_{z\in C,\,\Omega z\in E}\abs{f_j^\Omega(z)-f_j(z)}\Bigr\}
+\]
+とおく。(K4)、\cref{lem:08-poisson}(b)、\cref{eq:08-unif}より$\eta_\Omega\to0$（a.s.）。以下、$\eta_\Omega e^{LT}<1$となる大きい$\Omega$を考え、$\Omega$の添字を省く。$e(t)=\abs{Z_t-\varphi(t)}$、$S=\inf\{t\in[0,\zeta):e(t)>1\}$（なければ$\infty$）とする。
+
+\noindent\emph{管の中の評価。} $t<\zeta$、$t\le\min(S,T)$とする。$s<t$では$e(s)\le1$なので$Z_s\in C$である。したがって$\int_0^ta_j(X_s)\,\dd s=\Omega\int_0^tf_j^\Omega(Z_s)\,\dd s\le\Omega K$で、\cref{eq:08-rtc}を$\Omega$で割ると
+\begin{align*}
+Z_t-\varphi(t)&=(Z_0-z_0)+\sum_j\nu_j\frac{Y_j(\Omega u_j)-\Omega u_j}{\Omega}
++\sum_j\nu_j\int_0^t(f_j^\Omega-f_j)(Z_s)\,\dd s\\
+&\quad+\int_0^t\{F(Z_s)-F(\varphi(s))\}\,\dd s,\qquad u_j=\int_0^tf_j^\Omega(Z_s)\,\dd s\le K.
+\end{align*}
+よって$e(t)\le\eta_\Omega+L\int_0^te(s)\,\dd s$。$e$は$[0,t]$で高々有限個の値をとる階段関数と$\varphi$の差で有界なので、グロンウォールの不等式（PR4 補題6.3）より
+\begin{equation}\label{eq:08-gron}
+e(t)\le\eta_\Omega e^{Lt}.
+\end{equation}
+
+\noindent\emph{管から出ない。} $S\le T$とする。$S<\zeta$なので\cref{eq:08-gron}が$t=S$で使え、$e(S)<1$。一方、$e$は右連続だから、下限の定義より$e(S)\ge1$である。矛盾するので、$t<\zeta$、$t\le T$ではつねに$e(t)\le1$である。
+
+\noindent\emph{爆発しない。} $\zeta\le T$とする。$s<\zeta$では$Z_s\in C$なので、反応$j$の回数は$Y_j\bigl(\int_0^{\zeta}a_j(X_s)\,\dd s\bigr)\le Y_j(\Omega K)<\infty$以下である。これは、爆発するときはジャンプが無限回という\cref{thm:04-exist}に反する。よって$\zeta>T$で、\cref{eq:08-gron}が$[0,T]$全体で成り立つ。$\eta_\Omega\to0$なので結論が出る。
+\end{proof}
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[x=13mm,y=9mm,>={Stealth[length=2mm]}]
+\draw[->] (0,0) -- (8.2,0) node[right]{$t$};
+\draw[->] (0,0) -- (0,4.2) node[above]{濃度};
+\fill[bkblue!10] plot[smooth] coordinates {(0,1.8)(2,2.5)(4,3.3)(6,3.6)(7.4,3.65)} -- plot[smooth] coordinates {(7.4,2.25)(6,2.2)(4,1.9)(2,1.1)(0,0.4)} -- cycle;
+\draw[bkred,thick,dashed] plot[smooth] coordinates {(0,1.1)(2,1.8)(4,2.6)(6,2.9)(7.4,2.95)};
+\draw[bkblue,thick] (0,1.2) -- (0.5,1.2) -- (0.5,1.45) -- (1.2,1.45) -- (1.2,1.7) -- (1.9,1.7)--(1.9,1.55)--(2.4,1.55)--(2.4,2.0)--(3.1,2.0)--(3.1,2.4)--(3.8,2.4)--(3.8,2.75)--(4.7,2.75)--(4.7,2.55)--(5.3,2.55)--(5.3,3.0)--(6.2,3.0)--(6.2,2.8)--(7.4,2.8);
+\draw[densely dotted] (7.4,0) node[below]{$T$} -- (7.4,4);
+\node[bkred,font=\small] at (6.7,1.75) {解$\varphi(t)$};
+\node[bkblue,font=\small] at (2.6,3.3) {半径1の管$C$};
+\draw[->,bkblue!70] (2.9,3.1) -- (3.3,2.85);
+\end{tikzpicture}
+\caption{管の中にいる間はグロンウォールの不等式で誤差が$\eta_\Omega e^{LT}<1$に抑えられるので、道は管の縁に達しない}\label{fig:08-tube}
+\end{figure}
+
+\begin{kei}[確率収束と、別々の構成]\label{cor:08-prob}
+\cref{thm:08-kurtz}の(K1)〜(K3)を仮定し、(K4)を$Z^\Omega_0\to z_0$（確率収束）に弱める。各$\Omega$の過程は、それぞれ別の確率空間で作った反応ネットワークの過程でもよい。このとき、すべての$\eta>0$で
+\[
+\Prob\Bigl(\zeta_\Omega>T,\ \sup_{t\le T}\abs{Z^\Omega_t-\varphi(t)}\le\eta\Bigr)\to1.
+\]
+\ \Shoumei
+\end{kei}
+
+\begin{proof}
+この事象の確率は、過程$X^\Omega$の分布だけで決まる。初期分布が同じなら、どの構成でも分布は同じ（\cref{thm:04-law}）なので、(K1)の構成で示せばよい。そこでは$\eta_\Omega\to0$（確率収束）である（$Z_0^\Omega$の項は仮定、ほかの項は\cref{lem:08-poisson}(a)と\cref{eq:08-unif}）。\cref{thm:08-kurtz}の証明は、$\eta_\Omega e^{LT}<1$の事象の上で$\zeta_\Omega>T$と$e(t)\le\eta_\Omega e^{LT}$を与えている。
+\end{proof}
+
+\noindent \emph{概収束は構成に結びついた主張である。} 「a.s.で収束する」は、すべての$\Omega$の道が1つの確率空間の上にあるときにだけ意味をもつ。同じ$Y_j$を使うのは、そのような結びつけ方の1つである。実験や別々の計算で得る$\Omega$ごとの道に言えるのは\cref{cor:08-prob}の確率収束である。
+
+\begin{rei}[出生と分解]\label{ex:08-bd}
+$\emptyset\rightleftarrows A$は$f_1=\kappa$、$f_2=\delta z$で、大域的にリプシッツ連続、解$\varphi(t)=\kappa/\delta+(z_0-\kappa/\delta)e^{-\delta t}$はすべての$t$で非負である。$X^\Omega_0=\lfloor\Omega z_0\rfloor$なら、\cref{thm:08-kurtz}の4つの仮定がすべて成り立つ。
+\end{rei}
+
+\begin{rei}[多項式の右辺をもつ系：シュレーグル型]\label{ex:08-schlogl}
+\cref{sec:08-numerics}の系は質量作用型なので、\cref{prop:08-mass}より密度依存型で(K2)をみたす。右辺は$F(z)=-(z-1)(z-2)(z-4)$である。(K3)を確かめる。$F$は多項式なので解は局所的にただ1つある。$F(0)=8>0$だから解は$0$を下回れず、$z>4$では$F<0$だから、解は$\max(z_0,4)$を超えない。解は有界な区間にとどまるので、すべての$t\ge0$で存在する。したがって、$Z_0^\Omega\to z_0\ge0$なら、どの$T<\infty$でも\cref{thm:08-kurtz}の結論が成り立つ。過程の側の非爆発は別に確かめなくてよい。定理が、十分大きい$\Omega$で$\zeta_\Omega>T$を結論に含んでいる。
+\end{rei}
+
+\begin{hanrei}[(K2)の局所リプシッツ性だけを外す]\label{cex:08-lip}
+反応$\emptyset\to A$で$a^\Omega(x)=\Omega\sqrt{x/\Omega}$とする。$f(z)=\sqrt z$は連続だが、$0$の近くでリプシッツ連続でない。$X^\Omega_0=0$なら$Z_0^\Omega=0=z_0$で、$f^\Omega=f$である。$\varphi(t)=t^2/4$は$\varphi'=\sqrt\varphi$、$\varphi(0)=0$の解である。ところが$a^\Omega(0)=0$なので、過程はずっと$X^\Omega_t=0$にとどまり、$\sup_{t\le T}\abs{Z^\Omega_t-\varphi(t)}=T^2/4$は$0$に収束しない。方程式には$\varphi\equiv0$という別の解もある。解が1つに定まらないと、どの解に近づくかは方程式だけからは決まらない。
+\end{hanrei}
+
+\noindent (K3)は、$T$が解の寿命より短いことを求めている。$2A\to3A$を$f=z^2$、$z_0=1$で考えると$\varphi=1/(1-t)$なので、定理が使えるのは$T<1$だけである。また\cref{fig:08-lln}は、1つの系で同じポアソン過程を使った道が、$\Omega$とともに解に近づく様子である。系はシュレーグル型（\cref{sec:08-numerics}）で、$z_0=2.5$から出発する。表示した道の最大の差は、$\Omega=10,100,1000$で約$3.49$、$0.94$、$0.42$だった（1回の道の例であって、収束の証拠ではない。シード804）。
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=\linewidth]{第1版/figs/ch08_lln.pdf}
+\caption{同じ単位ポアソン過程から作った濃度の道（実線）と反応速度式の解（破線）}\label{fig:08-lln}
+\end{figure}
+
+\subsection{分子数が大きくならない成分があるとき}
+
+\cref{thm:08-kurtz}は、すべての反応の率が$\Omega$に比例する大きさをもつことを使う。遺伝子が1個しかないテレグラフモデルは、この形ではない。オン・オフの切り替えの率は$\Omega$を大きくしても変わらない。\cref{cor:05-moments}の後で見たように、mRNAの数の分散には、分子を増やしても割合が小さくならない項がある。これは極限が乱数のまま残るからである。
+
+\begin{meidai}[遺伝子のオン・オフは平均化されない]\label{prop:08-switch}
+(H1) 遺伝子の状態$G_t\in\{0,1\}$は、$0\to1$の率$k_{\mathrm{on}}>0$、$1\to0$の率$k_{\mathrm{off}}>0$の連鎖である。(H2) mRNAは率$\Omega\kappa G_t$で作られ、1個あたり率$\delta$で壊れる（$\kappa,\delta>0$）。(H3) $Y_1,Y_2$を$G$と独立な単位ポアソン過程として
+\[
+X^\Omega_t=X^\Omega_0+Y_1\Bigl(\Omega\kappa\int_0^tG_s\,\dd s\Bigr)-Y_2\Bigl(\delta\int_0^tX^\Omega_s\,\dd s\Bigr)
+\]
+で作る。(H4) $X_0^\Omega/\Omega\to z_0\ge0$（a.s.）。$z$を、道ごとの方程式$z_t'=\kappa G_t-\delta z_t$（ほとんどすべての$t$）の、$z_0$から出る解とする。このときすべての$T<\infty$で$\sup_{t\le T}\abs{X^\Omega_t/\Omega-z_t}\to0$（a.s.）。\ \Shoumei
+\end{meidai}
+
+\begin{proof}
+$Z=X/\Omega$とする。$X_t\le X_0+Y_1(\Omega\kappa T)$なので、\cref{lem:08-poisson}(b)と(H4)より、大きい$\Omega$で$Z_t\le\bar z=z_0+\kappa T+1$である。$K=\max(\kappa,\delta\bar z)T$とおくと
+\[
+\abs{Z_t-z_t}\le\abs{Z_0-z_0}+\sum_{i=1}^2\sup_{u\le K}\frac{\abs{Y_i(\Omega u)-\Omega u}}{\Omega}+\delta\int_0^t\abs{Z_s-z_s}\,\dd s.
+\]
+右辺の最初の2項は$0$に収束するので、グロンウォールの不等式で結論が出る。
+\end{proof}
+
+\noindent 極限$z_t$は遺伝子の状態$G$の履歴で決まる乱数で、決定論の方程式$z'=\kappa p-\delta z$（$p=k_{\mathrm{on}}/(k_{\mathrm{on}}+k_{\mathrm{off}})$）の解ではない。分子数の多い成分は道ごとに滑らかになるが、少ない成分の偶然はそのまま残る。このような「少ない成分は連鎖のまま、多い成分は微分方程式」の記述は、区分的に決定論的なマルコフ過程と呼ばれ、MB3の主題の1つである。
+
+%======================================================================
+\section{中心極限定理}\label{sec:08-clt}
+
+大数の法則は「ゆらぎは消える」と言うだけで、大きさを教えない。$\emptyset\rightleftarrows A$の定常分布は$\Po(\Omega\kappa/\delta)$で、濃度の標準偏差は$\sqrt{\kappa/(\delta\Omega)}$である。そこで$\sqrt\Omega$倍した$\xi_\Omega=\sqrt\Omega(Z^\Omega-\varphi)$を調べる。時間変更の表現では、ゆらぎは各反応の$(Y_j(\Omega u)-\Omega u)/\sqrt\Omega$から来る。まず、この過程がブラウン運動に近づくことを示す。
+
+\begin{hodai}[ポアソン過程の関数中心極限定理]\label{lem:08-fclt}
+(H1) $Y$は単位ポアソン過程、$K>0$とする。$W_\Omega(u)=(Y(\Omega u)-\Omega u)/\sqrt\Omega$とおく。$\Omega\to\infty$のとき、連続な過程$\widetilde W_\Omega$（$Y$から作る）で、$\sup_{u\le K}\abs{W_\Omega(u)-\widetilde W_\Omega(u)}\to0$（確率収束）かつ、$\widetilde W_\Omega$が$C[0,K]$の上でブラウン運動に分布収束するものがある。\ \Shoumei
+\end{hodai}
+
+\begin{proof}
+$n=\lceil\Omega K\rceil$、$\eta_i=Y(i)-Y(i-1)-1$とする。$\eta_i$は独立同分布で、平均$0$、分散$1$である。$S_k=\eta_1+\dots+\eta_k=Y(k)-k$の折れ線を$P_n(s)$（$s\in[0,1]$で、$s=k/n$のとき$S_k/\sqrt n$、間は1次式）とすると、PR3 定理10.10より$P_n$はブラウン運動$\beta$に$C[0,1]$で分布収束する。
+\[
+\widetilde W_\Omega(u)=\sqrt{n/\Omega}\;P_n(\Omega u/n),\qquad u\in[0,K]
+\]
+と定める。$n/\Omega\to K$である。定数の列との組の収束（\cref{lem:08-joint}(a)）と、$(p,c)\mapsto\sqrt c\,p(\cdot/c)$（$c>0$が$K$の近く、$u\in[0,K]$。引数が$1$を超える分は$p(1)$で延ばす）の連続性から、$\widetilde W_\Omega$は$\sqrt K\beta(\cdot/K)$に分布収束し、これは$[0,K]$上のブラウン運動である。
+
+差を見る。$s=\Omega u\in[k,k+1]$（$0\le k<n$）、$\theta=s-k$とすると
+\[
+\sqrt\Omega\,(W_\Omega(u)-\widetilde W_\Omega(u))=Y(s)-s-\{S_k+\theta(S_{k+1}-S_k)\}=(Y(s)-Y(k))-\theta\,(Y(k+1)-Y(k))
+\]
+で、$Y$は非減少だから絶対値は$D_{k+1}=Y(k+1)-Y(k)$以下である。$D_i\sim\Po(1)$は4次のモーメントをもつので、
+\[
+\Prob\Bigl(\max_{i\le n}D_i>\eta\sqrt\Omega\Bigr)\le n\,\Prob(D_1>\eta\sqrt\Omega)\le\frac{n\,\E D_1^4}{\eta^4\Omega^2}\to0.
+\]
+\end{proof}
+
+\noindent 反応は$m$個あるので、まとめて収束させる道具が要る。
+
+\needspace{10\baselineskip}
+\begin{hodai}[組の分布収束]\label{lem:08-joint}
+$S_i$を可分完備な距離空間とする。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item (H1) $U_n\to U$（$S_1$で分布収束）、(H2) $v_n$は$S_2$値の確率変数で、定数$v\in S_2$に確率収束する。このとき$(U_n,v_n)\to(U,v)$（分布収束）。
+\item (H1) 各$n$で$U^1_n,\dots,U^r_n$は独立、(H2) 各$i$で$U^i_n\to U^i$（分布収束）。このとき$(U^1_n,\dots,U^r_n)$は、$U^1,\dots,U^r$を\emph{独立}にとった組に分布収束する。
+\end{enumerate}
+\ \Shoumei
+\end{hodai}
+
+\begin{proof}
+(a) $g:S_1\times S_2\to[0,1]$をリプシッツ連続とする（定数$L_g$）。$\abs{\E g(U_n,v_n)-\E g(U_n,v)}\le\E\min(1,L_g\,d(v_n,v))\to0$。$g(\cdot,v)$は有界で連続なので$\E g(U_n,v)\to\E g(U,v)$。PR2 定理7.4(b)より結論が出る。
+
+\noindent (b) $S_i$は可分完備なので、収束する列$\{U^i_n\}$の分布の族は緊密である（PR2 定理7.18(b)。収束列は相対コンパクト）。各$S_i$のコンパクト集合の直積はコンパクトだから、組の分布の族も緊密で、どの部分列にも収束する部分列がある（定理7.18(a)）。その極限を$Q$とする。有界で連続な$g_i$について、独立性より$\E\prod_ig_i(U^i_n)=\prod_i\E g_i(U^i_n)\to\prod_i\E g_i(U^i)$なので、$\int\prod g_i\,\dd Q=\prod_i\E g_i(U^i)$。閉集合の定義関数は有界連続関数の非増加な極限なので、$Q$は閉集合の直積の上で周辺分布の積と一致し、したがって積の測度である。部分列のとり方によらないので、全体が収束する。
+\end{proof}
+
+\begin{teiri}[中心極限定理]\label{thm:08-clt}
+次を仮定する。
+\begin{enumerate}[label=(C\arabic*),leftmargin=*]
+\item \cref{thm:08-kurtz}の(K1)、(K2)、(K3)。
+\item 解の軌道$\Gamma_T=\{\varphi(t):0\le t\le T\}$を含む$\R^d$の開集合$U$があり、各$f_j$は$U\cap\R^d_{\ge0}$の上で、$U$の上の$C^1$級の関数に一致する（軌道の近くで$C^1$級であればよく、遠くでは微分できなくてよい）。
+\item すべてのコンパクト集合$C\subset\R^d_{\ge0}$で、$\sqrt\Omega\sup\{\abs{f_j^\Omega(z)-f_j(z)}:z\in C,\Omega z\in E\}\to0$。
+\item $\xi_\Omega(0)=\sqrt\Omega(Z^\Omega_0-z_0)$は、ある$\xi_0$に分布収束する。
+\end{enumerate}
+$\tau_j(t)=\int_0^tf_j(\varphi(s))\,\dd s$とし、$\beta_1,\dots,\beta_m$を$\xi_0$と独立な独立のブラウン運動とする。$\xi$を
+\begin{equation}\label{eq:08-limit}
+\xi(t)=\xi_0+\sum_j\nu_j\beta_j(\tau_j(t))+\int_0^tA(s)\,\xi(s)\,\dd s
+\end{equation}
+のただ1つの連続な解とする。このとき$\Prob(\zeta_\Omega>T)\to1$で、連続な過程$\widetilde\xi_\Omega$があって、$\sup_{t\le T}\abs{\xi_\Omega(t)-\widetilde\xi_\Omega(t)}\to0$（確率収束）かつ$\widetilde\xi_\Omega\to\xi$（$C([0,T];\R^d)$で分布収束）。\ \Shoumei
+\end{teiri}
+
+\noindent 特に、有限個の時刻の$\xi_\Omega$の分布も、$\sup_{t\le T}\abs{\xi_\Omega(t)}$の分布も、$\xi$のものに収束する（\cref{lem:08-joint}(a)の証明と同じく、有界リプシッツ関数で差を評価する）。
+
+\noindent \cref{eq:08-limit}の読み方を述べる。反応$j$は、自分の時計$\tau_j(t)$（決定論の解の上で数えた回数を$\Omega$で割ったもの）で進むブラウン運動$\beta_j$を、向き$\nu_j$の雑音として加える。反応ごとの雑音は独立で、時刻$t$までの分散は、その反応がそれまでに起こった回数に比例する。加わった雑音は、そのまま残るのではなく、最後の項の$A(s)$を通して増幅されるか減衰する。平衡点が安定なら、古い雑音は指数的に忘れられ、\cref{thm:08-lyap}の定常な大きさに落ち着く。
+
+\begin{proof}
+分布の主張なので、すべての$\Omega$を(K1)の構成で作り、$\xi_\Omega(0)$は$Y_j$と独立とする。(C4)より$Z^\Omega_0\to z_0$（確率収束）だから、\cref{cor:08-prob}により、確率が$1$に近い事象$E_\Omega$の上で$\zeta_\Omega>T$かつ$\sup_{t\le T}\abs{Z^\Omega_t-\varphi(t)}\le\eta_1$（$\eta_1\le1$は任意の小さい数）である。$\Gamma_T$はコンパクトなので、$\Gamma_T$から距離$\eta_1$以内の点がすべて(C2)の$U$に入るように$\eta_1$をとる。以下$E_\Omega$の上で考える（$E_\Omega$の外では$\widetilde\xi_\Omega$との差は確率の評価に影響しない）。
+
+\noindent\emph{分解。} $\tau^\Omega_j(t)=\int_0^tf^\Omega_j(Z^\Omega_s)\,\dd s$、$W^j_\Omega(u)=(Y_j(\Omega u)-\Omega u)/\sqrt\Omega$とおく。\cref{eq:08-rtc}から\cref{eq:08-ode}を引き、$\sqrt\Omega$倍すると
+\begin{align*}
+\xi_\Omega(t)&=\xi_\Omega(0)+\sum_j\nu_jW^j_\Omega(\tau^\Omega_j(t))+\sum_j\nu_j\sqrt\Omega\int_0^t(f_j^\Omega-f_j)(Z^\Omega_s)\,\dd s\\
+&\quad+\sqrt\Omega\int_0^t\{F(Z^\Omega_s)-F(\varphi(s))\}\,\dd s .
+\end{align*}
+3番目の項は、(C3)より$t\le T$で一様に$0$に近づく。4番目について、$Z^\Omega_s$と$\varphi(s)$を結ぶ線分は$\R^d_{\ge0}$の中にある。平均値の定理を積分の形で書くと$F(Z_s^\Omega)-F(\varphi(s))=\{A(s)+R_\Omega(s)\}(Z_s^\Omega-\varphi(s))$、
+\[
+R_\Omega(s)=\int_0^1\{DF(\varphi(s)+\theta(Z_s^\Omega-\varphi(s)))-DF(\varphi(s))\}\,\dd\theta.
+\]
+(C2)より$DF$は、$\Gamma_T$から距離$\eta_1$以内の$\R^d_{\ge0}$の点からなるコンパクトな管の上で一様連続だから、$r_\Omega=\sup_{s\le T}\abs{R_\Omega(s)}\to0$（確率収束）。まとめると
+\begin{equation}\label{eq:08-dec}
+\xi_\Omega(t)=U_\Omega(t)+\Delta_\Omega(t)+\int_0^t\{A(s)+R_\Omega(s)\}\xi_\Omega(s)\,\dd s,
+\end{equation}
+$U_\Omega(t)=\xi_\Omega(0)+\sum_j\nu_jW^j_\Omega(\tau^\Omega_j(t))$、$\sup_t\abs{\Delta_\Omega(t)}\to0$（確率収束）。
+
+\noindent\emph{入力の収束。} $K=T\max_j\sup f_j(\varphi)+1$とする。\cref{thm:08-kurtz}の管の上で$f_j$は一様連続で、(C3)もあるので、$\sup_t\abs{\tau^\Omega_j(t)-\tau_j(t)}\to0$（確率収束）。特に大きい確率で$\tau^\Omega_j(T)\le K$である。$\tau^\Omega_j$は、$E_\Omega$の上では$\zeta_\Omega>T$なので$[0,T]$全体で定まる。$E_\Omega$の外では$\tau^\Omega_j=\tau_j$と定める（$E_\Omega$の確率は$1$に近づくので、結論に影響しない）。\cref{lem:08-fclt}の$\widetilde W^j_\Omega$をとる。$\xi_\Omega(0),\widetilde W^1_\Omega,\dots,\widetilde W^m_\Omega$は独立なので、\cref{lem:08-joint}(b)と(a)より
+\[
+(\xi_\Omega(0),\widetilde W^1_\Omega,\dots,\widetilde W^m_\Omega,\tau^\Omega_1,\dots,\tau^\Omega_m)\to(\xi_0,\beta_1,\dots,\beta_m,\tau_1,\dots,\tau_m)
+\]
+（分布収束）。写像$(w,\tau)\mapsto w(\min(\tau(\cdot),K))$は$C[0,K]\times C[0,T]_{\ge0}$から$C[0,T]$へ連続なので、連続写像定理（PR2 定理7.10）より、$\widetilde U_\Omega(t)=\xi_\Omega(0)+\sum_j\nu_j\widetilde W^j_\Omega(\min(\tau^\Omega_j(t),K))$は$U(t)=\xi_0+\sum_j\nu_j\beta_j(\tau_j(t))$に分布収束する。また$\sup_t\abs{U_\Omega-\widetilde U_\Omega}\to0$（確率収束）。
+
+\noindent\emph{解の写像。} 連続な$u:[0,T]\to\R^d$に、$y=u+\int_0^\cdot Ay\,\dd s$の解$y=\Gamma u$を対応させる。$w=y-u$は常微分方程式$w'=A(w+u)$、$w(0)=0$の解なので、ただ1つある。$\Gamma$は線形で、グロンウォールの不等式より$\sup\abs{\Gamma u}\le e^{a T}\sup\abs u$（$a=\sup_{s\le T}\abs{A(s)}$）である。有界で可測な$u$でも同じ式が解をもち、同じ評価が成り立つ。
+
+\noindent\emph{仕上げ。} \cref{eq:08-dec}にグロンウォールの不等式を使うと、$r_\Omega\le1$のとき$\sup\abs{\xi_\Omega}\le e^{(a+1)T}\sup\abs{U_\Omega+\Delta_\Omega}$で、右辺は確率有界である（$\widetilde U_\Omega$が分布収束するので）。よって$\sup_t\abs{\int_0^tR_\Omega\xi_\Omega\,\dd s}\le Tr_\Omega\sup\abs{\xi_\Omega}\to0$（確率収束）。\cref{eq:08-dec}は$\xi_\Omega=\Gamma(\widetilde U_\Omega+\Delta'_\Omega)$、$\sup\abs{\Delta'_\Omega}\to0$と書け、線形性から$\xi_\Omega=\Gamma\widetilde U_\Omega+\Gamma\Delta'_\Omega$。$\widetilde\xi_\Omega=\Gamma\widetilde U_\Omega$とおけば、差は$0$に確率収束し、連続写像定理より$\widetilde\xi_\Omega\to\Gamma U=\xi$である。
+\end{proof}
+
+\begin{reidai}[厳密な分布で定理を確かめる]\label{reidai:08-exact}
+$\emptyset\rightleftarrows A$で$X^\Omega_0=\Omega z_0$（整数）とする。\cref{thm:05-bd}の厳密な分布から、時刻$t$の$\xi_\Omega(t)$の極限を求め、\cref{thm:08-clt}と比べよ。
+\end{reidai}
+
+\begin{kaitou}{reidai:08-exact}
+\cref{thm:05-bd}より、$X_t^\Omega$は$\Bin(\Omega z_0,q)$（$q=e^{-\delta t}$）と、それと独立な$\Po(\Omega\rho(1-q))$（$\rho=\kappa/\delta$）の和である。前者は$\Omega z_0$個の独立なベルヌーイ変数の和なので（$z_0>0$のとき。$z_0=0$なら$0$）、中心極限定理より、平均を引いて$\sqrt\Omega$で割ると$\Normal(0,z_0q(1-q))$に分布収束する。後者を$N_\Omega$、$m=\rho(1-q)$とすると、特性関数の対数は
+\[
+\log\E\,e^{iu(N_\Omega-\Omega m)/\sqrt\Omega}=\Omega m\bigl(e^{iu/\sqrt\Omega}-1\bigr)-iu\sqrt\Omega\,m\to-\frac{u^2}2m
+\]
+なので、同じように割ると$\Normal(0,m)$に分布収束する。2つは独立なので、和は平均$\Omega\{z_0q+\rho(1-q)\}$を引いて$\sqrt\Omega$で割ると$\Normal(0,\;z_0q(1-q)+\rho(1-q))$に分布収束する。平均は$\Omega\varphi(t)$と一致する。分散は
+\[
+z_0q-z_0q^2+\rho-\rho q=\rho+(z_0-\rho)q-z_0q^2
+\]
+で、\cref{eq:08-V}の$V'=-2\delta V+\kappa+\delta\varphi$、$V(0)=0$の解と一致する（\cref{enshu:08-A2}で解く）。
+\end{kaitou}
+
+\begin{reidai}[感染症モデルのゆらぎ]\label{reidai:08-sis}
+SISモデル（$f_1=\lambda z(1-z)$、$f_2=\delta z$、$\lambda>\delta$）で、安定な平衡点$z^*=1-\delta/\lambda$から出るとき、極限の$\xi$の分散$V(t)$を求めよ。$N=160$、$\lambda=2$、$\delta=1$なら、感染者数の標準偏差はおよそいくつか。
+\end{reidai}
+
+\begin{kaitou}{reidai:08-sis}
+\cref{def:08-family}は$f_j\ge0$を$z\ge0$の全体で要求するので、$z>1$では$f_1=0$と定める（$x\le N$の格子点の値は変わらない）。この$f_1$は$z=1$で微分できないが、$z^*<1$の近くでは$C^1$級なので(C2)をみたす。$X^N_0=\lfloor Nz^*\rfloor$とすれば$\xi_0=0$で、\cref{thm:08-clt}のほかの仮定も成り立つ。
+
+$F(z)=\lambda z(1-z)-\delta z$（$0\le z\le1$）なので$A=F'(z^*)=\lambda(1-2z^*)-\delta=-(\lambda-\delta)$。$B=f_1+f_2=\lambda z^*(1-z^*)+\delta z^*=2\delta z^*$（平衡点では$f_1=f_2$）。\cref{eq:08-V}の$V'=2AV+B$、$V(0)=0$より
+\[
+V(t)=\frac{B}{2\abs A}(1-e^{-2\abs At})=\frac\delta\lambda\bigl(1-e^{-2(\lambda-\delta)t}\bigr).
+\]
+($B/(2\abs A)=\delta z^*/(\lambda-\delta)=\delta/\lambda$。) $N=160$、$\lambda=2$、$\delta=1$では感染者数は平均$80$、分散$NV\to80$、標準偏差$\sqrt{80}=8.94$である。これは、先に$N$を大きくし、そのあとで$t$を大きくしたときの値である。\cref{prop:08-ext}のように$t$を$N$とともに指数的に長くする場合には使えない。
+\end{kaitou}
+
+\begin{kei}[確率微分方程式の形]\label{cor:08-sde}
+\cref{thm:08-clt}の仮定のもとで、$\xi$の分布は、$\xi_0$と独立なブラウン運動$W_j$を使った
+\begin{equation}\label{eq:08-sde}
+\dd\xi=A(t)\,\xi\,\dd t+\sum_{j}\nu_j\sqrt{f_j(\varphi(t))}\,\dd W_j,\qquad\xi(0)=\xi_0
+\end{equation}
+の解の分布と同じである。\ \Shoumei
+\end{kei}
+
+\begin{proof}
+$N_1(t)=\sum_j\nu_j\beta_j(\tau_j(t))$と$N_2(t)=\sum_j\nu_j\int_0^t\sqrt{f_j(\varphi(s))}\,\dd W_j(s)$は、どちらも連続で平均$0$のガウス過程で（$N_2$は被積分関数が連続で確率的でないのでPR4 補題7.3）、$s,t$での共分散は$\sum_j\nu_j\nu_j^{\top}\tau_j(s\wedge t)$で一致する。連続な過程の分布は有限個の時刻の分布で決まるので、$N_1$と$N_2$は同じ分布をもつ。$\xi=\Gamma(\xi_0+N_1)$で、\cref{eq:08-sde}の解は$\Gamma(\xi_0+N_2)$である。
+\end{proof}
+
+\begin{hanrei}[(C3)だけを外す：平均がずれる]\label{cex:08-shift}
+$\emptyset\to A$で$a^\Omega=\Omega\kappa+\sqrt\Omega\,c$（$\kappa,c>0$）とする。$f^\Omega=\kappa+c/\sqrt\Omega$は$f=\kappa$に収束するので(K1)〜(K3)、(C2)は成り立ち、$X_0^\Omega=0$なら(C4)も$\xi_0=0$で成り立つ。$X_t^\Omega\sim\Po((\Omega\kappa+\sqrt\Omega c)t)$なので、$\xi_\Omega(t)=(X_t^\Omega-\Omega\kappa t)/\sqrt\Omega$の平均は$ct$で、分散は$\kappa t+ct/\sqrt\Omega$である。ポアソン分布の特性関数から
+\[
+\log\E\,e^{iu\xi_\Omega(t)}=(\Omega\kappa+\sqrt\Omega c)t\,\bigl(e^{iu/\sqrt\Omega}-1\bigr)-iu\sqrt\Omega\,\kappa t=iuct-\frac{u^2}2\kappa t+O(\Omega^{-1/2})
+\]
+なので（$e^{iv}-1=iv-v^2/2+O(v^3)$を使う）、極限は$\Normal(ct,\kappa t)$で、\cref{eq:08-limit}の$\Normal(0,\kappa t)$ではない。大数の法則は差が$o(1)$で足りるが、中心極限定理は$o(1/\sqrt\Omega)$が要る。\cref{reidai:08-dimer}の差は$O(1/\Omega)$なので(C3)をみたす。
+\end{hanrei}
+
+\begin{hanrei}[(C2)の微分可能性だけを外す：極限が線形でない]\label{cex:08-kink}
+$\emptyset\to A$の率を$f_1(z)=z+\abs{z-1}$、$A\to\emptyset$の率を$f_2(z)=z$とし、$f_j^\Omega=f_j$、$X_0^\Omega=\Omega$（$\Omega$は自然数）とする。どちらも非負でリプシッツ連続であり、$x=0$で分解の率は$0$である。$F(z)=\abs{z-1}$なので$\varphi\equiv1$が解で、(K1)〜(K3)、(C3)、(C4)は成り立つ。$f_1$だけが$z=1$で微分できない。このとき$\sqrt\Omega\{F(Z^\Omega)-F(1)\}=\abs{\xi_\Omega}$が厳密に成り立つので、\cref{thm:08-clt}の証明の$\Gamma$を、$y=u+\int_0^\cdot\abs y\,\dd s$の解の写像（これもリプシッツ連続）に替え、$R_\Omega$の項を除くと、極限は$\dd\xi=\abs\xi\,\dd t+\sqrt2\,\dd W$の解である。$\E\xi(t)=\int_0^t\E\abs{\xi(s)}\,\dd s>0$（$t>0$）なので、\cref{eq:08-sde}の形の平均$0$のガウス過程ではない。
+\end{hanrei}
+
+\subsection{ファン・カンペンの展開（形式的な導出）}
+
+物理の教科書では、同じ結果を分布の方程式の展開で導くことが多い。ファン・カンペンの\emphx{系サイズ展開}（system-size expansion）である\cite{vankampen2007}。以下は\Keishiki{}である。1成分で$\nu_j$を整数とし、$x=\Omega\varphi(t)+\sqrt\Omega\,y$と置いて、$y$の密度$\Pi(y,t)$を考える。$\varphi$はまだ決めていない。
+
+\noindent\emph{左辺。} $P(x,t)$と$\Pi(y,t)$の関係は、$y=(x-\Omega\varphi(t))/\sqrt\Omega$を通じて$P\propto\Pi$である。$x$を固定して$t$で微分すると$y$も動くので、
+\[
+\partial_tP\ \longrightarrow\ \partial_t\Pi-\sqrt\Omega\,\varphi'(t)\,\partial_y\Pi .
+\]
+\noindent\emph{右辺。} 化学マスター方程式の右辺は$\sum_j(\mathsf E^{-\nu_j}-1)[a_j(x)P]$（$\mathsf E^{-\nu}g(x)=g(x-\nu)$）である。$x$を$\nu$ずらすと$y$は$\nu/\sqrt\Omega$ずれるので、テイラーの公式で
+\[
+\mathsf E^{-\nu}-1=-\frac{\nu}{\sqrt\Omega}\partial_y+\frac{\nu^2}{2\Omega}\partial_y^2-\cdots.
+\]
+傾向関数は$a_j=\Omega\bigl\{f_j(\varphi)+\Omega^{-1/2}f_j'(\varphi)\,y+O(\Omega^{-1})\bigr\}$である。この2つを掛けると
+\[
+\sum_j\Bigl\{-\sqrt\Omega\,\nu_jf_j(\varphi)\,\partial_y\Pi-\nu_jf_j'(\varphi)\,\partial_y(y\Pi)+\frac{\nu_j^2}{2}f_j(\varphi)\,\partial_y^2\Pi\Bigr\}+O(\Omega^{-1/2}).
+\]
+左辺と次数ごとに比べる。
+\begin{itemize}
+\item $\sqrt\Omega$の次数：$-\varphi'\partial_y\Pi=-F(\varphi)\,\partial_y\Pi$。これが成り立つように$\varphi$を選ぶと、反応速度式\cref{eq:08-ode}になる。
+\item $\Omega^0$の次数：$\partial_t\Pi=-A(t)\,\partial_y(y\Pi)+\tfrac12B(t)\,\partial_y^2\Pi$。これは\cref{eq:08-sde}の分布がみたす方程式である。
+\end{itemize}
+ここで確かめていないのは、$\Pi$の存在と滑らかさ（実際の分布は格子の上にある）、展開の打ち切りの誤差、$f_j$の微分可能性、次数ごとに分けてよいことである。厳密な主張は\cref{thm:08-clt}の形で述べる。
+
+%======================================================================
+\section{線形ノイズ近似}\label{sec:08-lna}
+
+中心極限定理から、大きい$\Omega$で
+\begin{equation}\label{eq:08-lna}
+X^\Omega_t\approx\Omega\varphi(t)+\sqrt\Omega\,\xi(t)
+\end{equation}
+と置く近似を、\emphx{線形ノイズ近似}という。$\xi_0$がガウス（定数でもよい）なら、右辺はガウス過程である。必要なのは平均と共分散だけである。
+
+\begin{meidai}[ゆらぎの平均と共分散]\label{prop:08-cov}
+\cref{thm:08-clt}の(C1)、(C2)と、$\E\abs{\xi_0}^2<\infty$を仮定する。\cref{eq:08-sde}の解の平均$m_\xi$と共分散$V$は
+\begin{equation}\label{eq:08-V}
+m_\xi'=A(t)\,m_\xi,\qquad V'=A(t)V+VA(t)^{\top}+B(t)
+\end{equation}
+をみたす。$\xi_0$がガウスベクトルなら$\xi$はガウス過程である。\ \Shoumei
+\end{meidai}
+
+\begin{proof}
+$\Phi(t)$を$\Phi'=A\Phi$、$\Phi(0)=I$の解（正則）とし、$\sigma(t)$を列が$\nu_j\sqrt{f_j(\varphi(t))}$の$d\times m$行列とする（$\sigma\sigma^{\top}=B$）。伊藤の公式より$\dd(\Phi^{-1}\xi)=\Phi^{-1}\sigma\,\dd W$なので
+\[
+\xi(t)=\Phi(t)\xi_0+\int_0^t\Phi(t)\Phi(s)^{-1}\sigma(s)\,\dd W_s.
+\]
+被積分関数は確率的でなく連続なので、第2項は$\xi_0$と独立な平均$0$のガウスベクトルである（PR4 補題7.3）。よって$m_\xi=\Phi\,\E\xi_0$、
+\[
+V(t)=\Phi(t)V(0)\Phi(t)^{\top}+\Phi(t)\Bigl(\int_0^t\Phi(s)^{-1}B(s)\Phi(s)^{-\top}\dd s\Bigr)\Phi(t)^{\top}
+\]
+で、微分すると\cref{eq:08-V}になる。ガウス性は式の形から分かる。
+\end{proof}
+
+\noindent \cref{thm:08-clt}は分布の収束であって、\emph{モーメントの収束は言っていない}。$\E[\xi_\Omega]\to m_\xi$などを結論するには、一様可積分性などを別に示す必要がある。傾向関数が1次の場合は、次のように直接言える。
+
+\begin{meidai}[1次以下の傾向関数では、平均と共分散が厳密]\label{prop:08-exact}
+(H1) \cref{prop:04-linear}の(H1)、(H2)が、$a_j^\Omega(x)=\Omega f_j(x/\Omega)$、$f_j(z)=w_j\cdot z+c_j$で成り立つ（$E_0$は$\Omega$によってよい）。$X_0^\Omega$の平均を$\Omega\varphi(0)$、共分散を$\Omega V(0)$と書く。このとき、各$\Omega$と$t$で
+\[
+\E X_t^\Omega=\Omega\varphi(t),\qquad\Cov X_t^\Omega=\Omega V(t),
+\]
+ここで$\varphi,V$は\cref{eq:08-ode,eq:08-V}の解である。\ \Shoumei
+\end{meidai}
+
+\begin{proof}
+\cref{prop:04-linear}で、$a_j(x)=w_j\cdot x+\Omega c_j$なので、$A=\sum_j\nu_jw_j^{\top}$、$b=\Omega\sum_j\nu_jc_j$である。$m_X'=Am_X+\Omega\sum\nu_jc_j$を$\Omega$で割ると$(m_X/\Omega)'=F(m_X/\Omega)$。\cref{eq:04-cov}の右辺の最後の項は$\sum_j\nu_j\nu_j^{\top}(w_j\cdot m_X+\Omega c_j)=\Omega\sum_j\nu_j\nu_j^{\top}f_j(\varphi)=\Omega B(t)$なので、$\Sigma/\Omega$は\cref{eq:08-V}をみたす。線形の常微分方程式の解はただ1つである。
+\end{proof}
+
+\noindent 第4章のモーメント方程式がそのまま線形ノイズ近似の式になる。\emph{分布まで厳密になるわけではない}。
+
+\begin{hanrei}[平均と分散は正しいが、分布は違う]\label{cex:08-dist}
+(1) $\emptyset\rightleftarrows A$の定常分布は$\Po(\Omega\kappa/\delta)$である（\cref{thm:05-bd}）。LNAは$\Normal(\Omega\kappa/\delta,\Omega\kappa/\delta)$で、平均と分散は厳密に合う。しかし$\Omega\kappa/\delta=2$では$\Po(2)$は非負の整数の上にあり、ガウス分布は負の値にも確率を与える（\cref{enshu:08-B5}で数値を比べる）。(2) テレグラフモデルは傾向関数がすべて1次なので、平均と共分散は厳密である。しかし切り替えが遅いと定常分布は山が2つになる（\cref{ex:05-bimodal}）。ガウス分布の山は1つである。
+\end{hanrei}
+
+\begin{reidai}[確率の近似計算]\label{reidai:08-tail}
+$\emptyset\rightleftarrows A$で、$\Omega=50$、$\kappa=2$、$\delta=1$（説明用の値）、定常状態とする。$\Prob(X>115)$をLNAで近似せよ。
+\end{reidai}
+
+\begin{kaitou}{reidai:08-tail}
+定常値は$\varphi=V=\kappa/\delta=2$なので、$X\approx\Normal(100,100)$である。連続補正をして$\Prob(X>115)\approx1-\Phi((115.5-100)/10)=1-\Phi(1.55)$。付表より$\Phi(1.55)=0.9394$なので、約$\boldsymbol{0.0606}$。厳密な分布は$\Po(100)$で、歪みがあるので右の裾はLNAより重い。歪度は$1/\sqrt{100}=0.1$で、$\Omega$を大きくすると$0$に近づく。
+\end{kaitou}
+
+\subsection{不安定な平衡点の近くと、近似が有効な時間}
+
+線形化は、解$\varphi$のまわりの小さなずれを扱う。ずれが大きくなる場合を見ておく。\cref{sec:08-numerics}のシュレーグル型の系の不安定な平衡点$z=2$では、$F'(2)=2>0$、$f_+(2)=f_-(2)=36$で$B=72$である。$\varphi\equiv2$のまわりでは\cref{eq:08-V}は$V'=4V+72$で、$V(0)=0$なら
+\[
+V(t)=18\,(e^{4t}-1)
+\]
+と指数的に増える。\cref{thm:08-clt}は固定した$T$について正しいが、ずれ$\sqrt{V/\Omega}$が定数の大きさになる時刻、$t\approx\log\Omega/4$の付近で線形化は意味を失う。この時刻より先では、道はどちらか一方の谷に向かい、分布が2つに分かれていくと考えられる（この章では証明しない）。たとえば$\Omega=10^4$では$\log\Omega/4=2.3$で、ゆっくりとしか延びない。$\Omega$を大きくしても、有効な時間は対数でしか長くならない。
+
+\subsection{安定な平衡点のまわりと、リヤプノフ方程式}
+
+$\varphi(t)\equiv z^*$が反応速度式の平衡点（$F(z^*)=0$）なら、$A=DF(z^*)$と$B$は定数になる。
+
+\begin{teiri}[定常なゆらぎ]\label{thm:08-lyap}
+(H1) $F(z^*)=0$、$z^*\in\R^d_{\ge0}$で、定数の解$\varphi\equiv z^*$について\cref{thm:08-clt}の(C2)が成り立つ（$f_j$が$z^*$の近くで$C^1$級）。(H2) $A=DF(z^*)$の固有値の実部はすべて負。$B=\sum_j\nu_j\nu_j^{\top}f_j(z^*)$とする。このとき
+\begin{equation}\label{eq:08-lyap}
+AV+VA^{\top}+B=0
+\end{equation}
+の解$V$はただ1つで、\cref{eq:08-sde}（定数係数）の定常分布は$\Normal(0,V)$である。(H3) $B$が正定値なら、$V$も正定値である。\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+$\sigma$を\cref{prop:08-cov}の証明の定数行列とすれば、前半はPR4 定理7.9である。そこで$V=\int_0^\infty e^{Au}Be^{A^{\top}u}\,\dd u$なので、$v\ne0$に対して$v^{\top}Vv=\int_0^\infty(e^{A^{\top}u}v)^{\top}B\,(e^{A^{\top}u}v)\,\dd u$。$e^{A^{\top}u}v\ne0$だから、(H3)より被積分関数は正である。
+\end{proof}
+
+\noindent (H3)は十分条件であって、必要条件ではない（雑音が直接入らない成分にも、ほかの成分から伝わることがある。PR4 の例題7.3）。(H2)は外せない。たとえば$A\to2A$と$A\to\emptyset$の傾向関数がどちらも$\kappa x$の系（出生と死亡の率が等しい臨界の場合）では、$F\equiv0$なので$z^*=1$は平衡点で、$B=2\kappa>0$だが$A=0$である。\cref{eq:08-lyap}は$2\kappa=0$となって解がなく、$z^*=1$から出る$\xi$の分散は$2\kappa t$で増え続ける。
+
+順番に注意する。\cref{eq:08-lyap}の$V$は、\emph{先に$\Omega\to\infty$、後で$t\to\infty$}としたときの分散である。$\Omega$を固定した定常分布の分散が$\Omega V$に近いことは、この定理からは出ない。安定な平衡点が2つ以上ある場合には、破れることがある。\cref{sec:08-numerics}のシュレーグル型の系では、$\Omega=40$の定常分布の分散は約$2900$で、2つの平衡点の$\Omega V=200$、$800$のどちらにも近くない。
+
+定常なゆらぎは、分散だけでなく\emph{時間の相関}も決める。定常な解について$\Cov(\xi(t+\tau),\xi(t))=e^{A\tau}V$（$\tau\ge0$）である（PR4 定理7.9(b)）。分子数の時系列の自己相関が消える速さは、$A$の固有値で決まる。1成分の出生と分解なら$e^{-\delta\tau}$で、相関が半分になる時間は$\log2/\delta$である。分子数の定常分布は$\kappa/\delta$だけで決まるが、自己相関は$\delta$を教える。つまり、時刻を追ったデータは、1時刻の分布から分からない時間の尺度を含んでいる。
+
+\begin{reidai}[2段階モデルのファノ因子]\label{reidai:08-two}
+mRNA（濃度$z_1$）とタンパク質（$z_2$）の2段階モデルを、$\emptyset\to M$（$f=\kappa$）、$M\to\emptyset$（$\delta_mz_1$）、$M\to M+P$（$k_pz_1$）、$P\to\emptyset$（$\delta_pz_2$）とする（定数はすべて正）。定常なゆらぎの共分散を求め、タンパク質のファノ因子を\cref{cor:05-fano}と比べよ。
+\end{reidai}
+
+\begin{kaitou}{reidai:08-two}
+$z_1^*=\kappa/\delta_m$、$z_2^*=k_pz_1^*/\delta_p$。
+\[
+A=\begin{pmatrix}-\delta_m&0\\k_p&-\delta_p\end{pmatrix},\qquad B=\begin{pmatrix}2\kappa&0\\0&2k_pz_1^*\end{pmatrix}.
+\]
+$A$の固有値$-\delta_m,-\delta_p$は負で、$B$は正定値なので、\cref{thm:08-lyap}より解はただ1つで正定値である。\cref{eq:08-lyap}の$(1,1)$成分は$-2\delta_mV_{11}+2\kappa=0$で$V_{11}=z_1^*$。$(1,2)$成分は$-(\delta_m+\delta_p)V_{12}+k_pV_{11}=0$で$V_{12}=k_pz_1^*/(\delta_m+\delta_p)$。$(2,2)$成分は$2k_pV_{12}-2\delta_pV_{22}+2k_pz_1^*=0$で
+\[
+V_{22}=\frac{k_pz_1^*}{\delta_p}+\frac{k_pV_{12}}{\delta_p}=z_2^*\Bigl(1+\frac{k_p}{\delta_m+\delta_p}\Bigr).
+\]
+ファノ因子は$\Omega V_{22}/(\Omega z_2^*)=1+k_p/(\delta_m+\delta_p)$で、\cref{cor:05-fano}の厳密な値と一致する（\cref{prop:08-exact}のとおり、傾向関数が1次だからである）。説明用の値$\delta_m=1$、$k_p=10$、$\delta_p=0.2$では$1+10/1.2=9.333$。
+\end{kaitou}
+
+\noindent\textbf{ゆらぎの伝わり方。} \cref{reidai:08-two}の$V_{22}/z_2^*=1+k_p/(\delta_m+\delta_p)$は2つの部分に分けて読める。$1$は、タンパク質が作られて壊れること自体の偶然（ポアソン分布の分）である。$k_p/(\delta_m+\delta_p)$は、mRNAの数のゆらぎが翻訳を通して伝わった分で、$V_{12}=k_pz_1^*/(\delta_m+\delta_p)$が正であることから来る。タンパク質が長寿命（$\delta_p\ll\delta_m$）なら分母はほぼ$\delta_m$で、mRNA1本が壊れるまでに作るタンパク質の平均数$k_p/\delta_m$が、そのまま余分のファノ因子になる。
+
+時刻ごとの共分散は\cref{eq:08-V}を解けば得られる。たとえば2段階モデルで両方$0$個から出ると、$V_{11}(t)$はmRNA単独の出生と分解と同じで$V_{11}=\varphi_1(t)=z_1^*(1-e^{-\delta_mt})$である（平均と分散が等しい）。残りの成分は$V_{12}'=-(\delta_m+\delta_p)V_{12}+k_pV_{11}$、$V_{22}'=-2\delta_pV_{22}+2k_pV_{12}+k_p\varphi_1+\delta_p\varphi_2$を順に解く。どれも1階の線形方程式である。
+
+%======================================================================
+\section{化学ランジュバン方程式}\label{sec:08-cle}
+
+線形ノイズ近似は、解$\varphi$のまわりで線形化している。雑音の強さが状態によって変わること、ドリフトが曲がっていることを残したいときには、次の近似が使われる。ギレスピーは、短い時間$\tau$を考えて次の2つの条件を置いた\cite{gillespie2000}。
+\begin{enumerate}[label=(G\arabic*),leftmargin=*]
+\item 時間$\tau$の間、どの傾向関数もほとんど変わらない。
+\item 時間$\tau$の間、どの反応も何度も起こる（$a_j(x)\tau\gg1$）。
+\end{enumerate}
+\Keishiki{}　(G1)から、時間$\tau$の反応$j$の回数はほぼ$\Po(a_j(x)\tau)$で、互いに独立とみなせる。(G2)から、これを$\Normal(a_j\tau,a_j\tau)$で近似できる。したがって
+\[
+X_{t+\tau}-X_t\approx\sum_j\nu_j\bigl\{a_j(X_t)\tau+\sqrt{a_j(X_t)}\,\sqrt\tau\,N_j\bigr\},\qquad N_j\sim\Normal(0,1)\ \text{独立}.
+\]
+$\tau$を$\dd t$とみなすと次の方程式になる。(G1)と(G2)は逆向きの要求（$\tau$は小さくも大きくもあるべき）で、両方をみたす$\tau$があるのは、関係する分子がすべて多いときだけである。上の手続きは極限の定理ではない。
+
+2つの条件が同時に成り立つ$\tau$があるかどうかを、密度依存型で確かめる。傾向関数は$\Omega f_j(z)$で、時間$\tau$の間の回数はおよそ$\Omega f_j\tau$、そのときの濃度の変化は$\tau$の程度である。したがって(G1)は$\tau\ll1$、(G2)は$\tau\gg1/\Omega$で、$\Omega$が大きければ$1/\Omega\ll\tau\ll1$の$\tau$がとれる。$\Omega$が小さければ、そのような幅はない。分子が$0$の近くでは$f_j(z)$が小さいので、$\Omega$が大きくても(G2)が壊れる。
+
+\begin{teigi}[化学ランジュバン方程式]\label{def:08-cle}
+独立なブラウン運動$W_1,\dots,W_m$を使った確率微分方程式
+\begin{equation}\label{eq:08-cle}
+\dd X_t=\sum_j\nu_ja_j(X_t)\,\dd t+\sum_j\nu_j\sqrt{a_j(X_t)}\,\dd W_j(t)
+\end{equation}
+を\emphx{化学ランジュバン方程式}という（伊藤の意味）。係数は、すべての$a_j\ge0$となる範囲でだけ定まる。
+\end{teigi}
+
+\noindent $a_j=\Omega f_j(x/\Omega)$を代入して$Z=X/\Omega$と書くと、
+\[
+\dd Z=F(Z)\,\dd t+\sqrt\varepsilon\sum_j\nu_j\sqrt{f_j(Z)}\,\dd W_j,\qquad\varepsilon=1/\Omega,
+\]
+となり、雑音の小さいSDE（$\dd X=b\,\dd t+\sqrt\varepsilon\,\sigma\,\dd W$）の形である。$\varepsilon=0$は反応速度式で、解$\varphi$のまわりを$\sqrt\varepsilon$の程度で線形化すると\cref{eq:08-sde}になる（形式的な関係）。\cref{eq:08-cle}の分布がみたすフォッカープランク方程式は、化学マスター方程式のずらしを2次までテイラー展開して打ち切ったものと同じ形である：
+\begin{equation}\label{eq:08-cfpe}
+\partial_tp=-\sum_i\partial_i\Bigl[\sum_j\nu_{ji}a_j\,p\Bigr]+\frac12\sum_{i,k}\partial_i\partial_k\Bigl[\sum_j\nu_{ji}\nu_{jk}a_j\,p\Bigr].
+\end{equation}
+全部の次数を残した展開をクラマース・モヤル展開という。飛びのある過程では3次以上の項が$0$でないので、打ち切りは近似である（PR6「フォッカープランク方程式と拡散過程」第1章）。
+
+\Keishiki{}　打ち切りの意味を大きさの順で見る。1成分で$x=\Omega z$と置き、$P(x,t)$を$z$の関数とみなして、ずらしを全部の次数まで展開すると
+\[
+\partial_tP=\sum_{k=1}^\infty\frac{(-1)^k}{k!}\,\Omega^{1-k}\,\partial_z^k\Bigl[\sum_j\nu_j^kf_j(z)\,P\Bigr].
+\]
+$k$次の項には$\Omega^{1-k}$が付くので、3次以上は小さく見える。しかし定常分布は$e^{-\Omega S(z)}$の形（\cref{eq:08-cledens}の形）をもち、$\partial_z$を1回かけるたびに$\Omega S'(z)$が出るので、$S'\ne0$の場所では、どの次数も同じ大きさである。このため、打ち切った方程式は、$S'$が小さい所（平衡点の近く）の典型的なゆらぎには使えるが、裾の指数には使えない。なお、拡散の近似が3次以上の有限の次数で止まらないことは、パウラの定理として知られる（本書では使わない）。
+
+\begin{reidai}[保存量で成分を減らす]\label{reidai:08-enzyme}
+酵素の反応$E+S\to ES$（傾向関数$(k_1/\Omega)x_Ex_S$）、$ES\to E+S$（$k_2x_{C}$）、$ES\to E+P$（$k_3x_C$）で、$x_C$は複合体$ES$の数、$x_E+x_C=N_E$とする。$(x_S,x_C)$の化学ランジュバン方程式を書け。
+\end{reidai}
+
+\begin{kaitou}{reidai:08-enzyme}
+$x_E=N_E-x_C$、$x_P$は$S$と$C$の変化から決まる。化学量論ベクトルは$(x_S,x_C)$で$(-1,1)$、$(1,-1)$、$(0,-1)$なので、$a_1=(k_1/\Omega)(N_E-x_C)x_S$として
+\begin{align*}
+\dd X_S&=(-a_1+k_2X_C)\,\dd t-\sqrt{a_1}\,\dd W_1+\sqrt{k_2X_C}\,\dd W_2,\\
+\dd X_C&=\{a_1-(k_2+k_3)X_C\}\,\dd t+\sqrt{a_1}\,\dd W_1-\sqrt{k_2X_C}\,\dd W_2-\sqrt{k_3X_C}\,\dd W_3.
+\end{align*}
+$0\le X_C\le N_E$かつ$X_S\ge0$の範囲で係数が定まる。反応2と3の雑音をまとめると$X_C$の式の雑音が足し合わせになるが、$X_S$の式との相関が変わるので、\emph{成分ごとに別々にまとめてはいけない}。まとめるなら、次の項の\cref{prop:08-noise}のように行列$B$の平方根を使う。
+\end{kaitou}
+
+\subsection{雑音の本数の選び方}
+
+\cref{eq:08-cle}の雑音は反応の数$m$だけあるが、成分の数$d$本にまとめる書き方もある。\cref{eq:08-cle}の拡散は行列$B(x)=\sum_j\nu_j\nu_j^{\top}a_j(x)$だけに現れる。$\sigma\sigma^{\top}=B$をみたす$\sigma$を使う方程式は、同じ生成作用素
+\[
+Lg=\sum_i\Bigl(\sum_j\nu_{ji}a_j\Bigr)\partial_ig+\frac12\sum_{i,k}B_{ik}\,\partial_i\partial_kg
+\]
+をもつ。$B$が正則な範囲では、次が言える。
+
+\begin{meidai}[反応ごとの雑音から、平方根の雑音へ]\label{prop:08-noise}
+(H1) $D\subset\R^d$の上で$a_j\ge0$は連続で、$B(x)$は正定値である。(H2) 通常の条件をみたすフィルトレーションで、$X$は\cref{eq:08-cle}の解で、すべての$t$で$X_t\in D$である。このとき、$B^{-1/2}$を使って$\widetilde W_t=\int_0^tB(X_s)^{-1/2}\sigma(X_s)\,\dd W_s$（$\sigma$は列が$\nu_j\sqrt{a_j}$の行列）とおくと、$\widetilde W$は$d$次元のブラウン運動で、$X$は
+\[
+\dd X=\sum_j\nu_ja_j(X)\,\dd t+B(X)^{1/2}\,\dd\widetilde W
+\]
+の解である。したがって、この方程式の解の分布が（$D$にとどまる解の中で）初期分布ごとに1つなら、2つの書き方の解の分布は同じである。\ \Shoumei
+\end{meidai}
+
+\begin{proof}
+$H=B^{-1/2}\sigma$は適合で連続な道をもち、$HH^{\top}=B^{-1/2}\sigma\sigma^{\top}B^{-1/2}=I$なので各成分は有界である。$\widetilde W$は連続な局所マルチンゲールで、$\langle\widetilde W^i,\widetilde W^k\rangle_t=\int_0^t(HH^{\top})_{ik}\,\dd s=\delta_{ik}t$。レヴィの特徴づけ（PR4 定理4.1）より$\widetilde W$はブラウン運動である。確率積分の結合法則より$B^{1/2}(X)\,\dd\widetilde W=B^{1/2}B^{-1/2}\sigma\,\dd W=\sigma\,\dd W$である。
+\end{proof}
+
+\noindent 同じブラウン運動を使っても道は同じにならない。同じなのは分布である。$B$が退化する場合（$d$個の成分に保存量がある場合など）は、ここでは証明していない。保存量があれば、先に成分を減らすとよい。
+
+\begin{reidai}[平方根の行列の具体形]\label{reidai:08-sqrtm}
+$A\rightleftarrows B$（$a_1=k_1x_A$、$a_2=k_2x_B$）を2成分のまま扱う。$B(x)$を求め、この場合に\cref{prop:08-noise}が使えないことを確かめよ。
+\end{reidai}
+
+\begin{kaitou}{reidai:08-sqrtm}
+$\nu_1=(-1,1)^{\top}$、$\nu_2=(1,-1)^{\top}$なので
+\[
+B(x)=(k_1x_A+k_2x_B)\begin{pmatrix}1&-1\\-1&1\end{pmatrix}.
+\]
+行列式は$0$で、正定値でないので(H1)をみたさない。原因は保存量$x_A+x_B$である。$x_A$だけの1成分にすると$B=k_1x_A+k_2(N-x_A)$で正となり、\cref{prop:08-noise}が使える（\cref{enshu:08-A3}）。
+\end{kaitou}
+
+\subsection{平方根が定義できなくなること}
+
+$\emptyset\rightleftarrows A$の\cref{eq:08-cle}は
+\[
+\dd X=(\kappa-\delta X)\,\dd t+\sqrt\kappa\,\dd W_1-\sqrt{\delta X}\,\dd W_2
+\]
+である。$X=0$での拡散の係数は$\sqrt\kappa\ne0$なので、$X=0$の近くの雑音は道を負の側へも押しうる。負の側では$\sqrt{\delta X}$が実数でない。方程式は、$X$が負になった時刻より先では意味をもたない。また$\sqrt{\delta X}$は$X=0$でリプシッツ連続でない（$\abs{\sqrt{\delta x}-0}/x=\sqrt{\delta/x}\to\infty$）ので、PR4 定理6.10の一意性の定理はそのままは使えない。傾向関数が境界で1次の速さで$0$になる反応では、同じようにリプシッツ性が失われる。
+
+1本の雑音にまとめた$\sqrt{\kappa+\delta X}$の形は、$X\ge-\kappa/\delta$まで定義できる。これは数学的には解けるが、\emph{分子数が負の状態を許す別のモデル}である。
+
+\begin{meidai}[出生と分解の化学ランジュバン方程式]\label{prop:08-cir}
+(H1) $\kappa,\delta>0$、$\rho=\kappa/\delta$。(H2) 通常の条件をみたすフィルトレーションのブラウン運動$W$をとる。定数$x_0\ge-\rho$から出る方程式
+\begin{equation}\label{eq:08-cirx}
+\dd X=(\kappa-\delta X)\,\dd t+\sqrt{\kappa+\delta X}\,\dd W
+\end{equation}
+は、$X\ge-\rho$をみたす強解をもち、道ごとに一意である。その定常分布は、$X+\rho$が形状$4\rho$、率$2$のガンマ分布となるものである。\ \Inyou
+\end{meidai}
+
+\begin{proof}
+$Y=\kappa+\delta X$とおくと$\dd Y=\delta\,\dd X=\delta(2\kappa-Y)\,\dd t+\delta\sqrt Y\,\dd W$で、速さ$\delta$、平均の水準$2\kappa$、雑音の係数$\delta$のCIR過程である。PR4 定理7.13（引用）より、非負の強解があって道ごとに一意で、定常分布は形状$2\cdot\delta\cdot2\kappa/\delta^2=4\rho$、率$2\delta/\delta^2=2/\delta$のガンマ分布である。$X+\rho=Y/\delta$なので、率は$2$になる。
+\end{proof}
+
+\noindent ガンマ分布になることは、流れが$0$という条件からも確かめられる。\cref{eq:08-cirx}の定常密度$p$は$(\kappa-\delta x)p=\tfrac12\{(\kappa+\delta x)p\}'$をみたすとする。$q=(\kappa+\delta x)p$とおくと$q'/q=2(\kappa-\delta x)/(\kappa+\delta x)=-2+4\rho/(\rho+x)$で、$q\propto(x+\rho)^{4\rho}e^{-2x}$、$p\propto(x+\rho)^{4\rho-1}e^{-2x}$。$x+\rho$についてのガンマ分布（形状$4\rho$、率$2$）である。流れ$0$の計算だけでは解の存在と定常性は言えないので、上の引用が要る。
+
+\noindent 平均は$4\rho/2-\rho=\rho$、分散は$4\rho/4=\rho$で、$\Po(\rho)$と一致する。3次の中心モーメントもどちらも$\rho$である（ガンマ分布では$2\cdot4\rho/2^3$）。それでも分布は違い、定常分布から出発した解は$\Prob(X_t<0)=\Prob(X+\rho<\rho)>0$である。
+
+\begin{reidai}[負の分子数の確率]\label{reidai:08-neg}
+$\rho=0.5$のとき、\cref{prop:08-cir}の定常分布で$\Prob(X<0)$を求め、$\Po(0.5)$の$\Prob(N=0)$と比べよ。
+\end{reidai}
+
+\begin{kaitou}{reidai:08-neg}
+$G=X+\rho$は形状$2$、率$2$のガンマ分布なので、密度は$4ge^{-2g}$で、
+\[
+\Prob(G<0.5)=\int_0^{0.5}4ge^{-2g}\,\dd g=1-(1+2\cdot0.5)e^{-2\cdot0.5}=1-2e^{-1}.
+\]
+付表より$e^{-1}=0.3679$なので$\Prob(X<0)=0.2642$。約4分の1の確率が、ありえない値にある。一方$\Prob(N=0)=e^{-0.5}=0.6065$（付表より）で、CLEは$0$個という最もよく起こる状態を表せない。
+\end{kaitou}
+
+\subsection{数値解法と境界の扱い}
+
+数値では、刻み$h$のオイラー・丸山法
+\[
+X_{n+1}=X_n+\sum_j\nu_j\bigl\{a_j(X_n)h+\sqrt{a_j(X_n)h}\,N_{j,n}\bigr\},\qquad N_{j,n}\sim\Normal(0,1)
+\]
+がよく使われる（PR4 第9章）。これは、(G1)、(G2)の導出で$\tau=h$とした式そのものである。刻みを$0$に近づけると\cref{eq:08-cle}の解に近づくかは、係数がリプシッツ連続でないので、一般の定理からは保証されない。また$X_{n+1}<0$となった場合の扱いは、自分で決めなければならない。代表的な選び方は次の3つで、\emph{どれもCMEから導かれたものではない}。
+\begin{itemize}
+\item 切り上げ：負の値を$0$にする。$0$に確率が溜まる。
+\item 反射：$\abs{X_{n+1}}$に置き換える。\cref{sec:08-numerics}で使う。
+\item 平方根の中だけを$\max(\cdot,0)$にする。分子数は負のままになりうる。
+\end{itemize}
+どれを選んでも、分子数が少ない領域の結果は変わりうる。その領域が結果を左右するなら、拡散の近似をやめて、直接法（PR3 定理7.27）などで化学マスター方程式の道を作る。
+
+\subsection{平均と分散}
+
+\begin{meidai}[1次以下の傾向関数では平均と分散が一致する]\label{prop:08-clemoment}
+(H1) 傾向関数が$a_j(x)=w_j\cdot x+b_j$の形で、$\E\abs{X_0}^2<\infty$。(H2) 通常の条件をみたすフィルトレーションで、$X$はすべての$t$で定まる$\dd X=\sum_j\nu_ja_j(X)\,\dd t+\sigma(X)\,\dd W$の解で、道の上で$\sigma(X_t)\sigma(X_t)^{\top}=B(X_t)$である（反応ごとの雑音なら、すべての$a_j(X_t)\ge0$の解）。このとき$m(t)=\E X_t$、$\Sigma(t)=\Cov X_t$は、\cref{eq:04-mean,eq:04-cov}をみたす。\ \Shoumei
+\end{meidai}
+
+\begin{proof}
+$A=\sum\nu_jw_j^{\top}$、$b=\sum\nu_jb_j$とすると、ドリフトは$Ax+b$で、$\abs{\sigma(X)}^2=\mathrm{tr}\,B(X)=\sum_j\abs{\nu_j}^2a_j(X)\le c(1+\abs X)$である。$\tau_n=\inf\{t:\abs{X_t}\ge n\}$とし、伊藤の公式を$\abs{X_{t\wedge\tau_n}}^2$に使う。確率積分は被積分関数が有界なので平均$0$で、ドリフトの項は$c'(1+\abs X^2)$以下なので
+\[
+\E\abs{X_{t\wedge\tau_n}}^2\le\E\abs{X_0}^2+c'\int_0^t\bigl(1+\E\abs{X_{s\wedge\tau_n}}^2\bigr)\dd s.
+\]
+左辺は$\E\max(n^2,\abs{X_0}^2)$以下で有界だから、グロンウォールの不等式が使え、$n$によらない上界が出る。ファトゥの補題より$\sup_{t\le T}\E\abs{X_t}^2<\infty$。よって$\int_0^\cdot\sigma(X)\,\dd W$は2乗可積分なマルチンゲールで、平均をとれば$m'=Am+b$。$Y=X-m$は$\dd Y=AY\,\dd t+\sigma(X)\,\dd W$をみたすので$Y_t=e^{At}Y_0+\int_0^te^{A(t-s)}\sigma(X_s)\,\dd W_s$。第2項は$\mathcal F_0$を与えた条件付き平均が$0$なので、伊藤の等長性より
+\[
+\Sigma(t)=e^{At}\Sigma(0)e^{A^{\top}t}+\int_0^te^{A(t-s)}\,\E B(X_s)\,e^{A^{\top}(t-s)}\,\dd s.
+\]
+$\E B(X_s)=\sum_j\nu_j\nu_j^{\top}(w_j\cdot m(s)+b_j)$なので、微分して\cref{eq:04-cov}を得る。
+\end{proof}
+
+\noindent 条件(H2)の「解がずっと定まる」が大事である。上の$\sqrt{\delta X}$の形では、道が$0$を下回ると方程式が定まらなくなるので、この命題は適用できない。\cref{eq:08-cirx}の解には適用でき、平均と分散は\cref{prop:04-linear}と一致する。2次以上の傾向関数では方程式が閉じないので、CLEの平均とCMEの平均は一般に違う。
+
+%======================================================================
+\section{近似が破れる場面}\label{sec:08-limits}
+
+\subsection{長い時間：安定な平衡点でも}
+
+\cref{thm:08-kurtz,thm:08-clt}は、\emph{決めた有限の時間$T$}の主張である。反応速度式の平衡点が安定でも、$T$を$\Omega$とともに指数的に長くすると、結論は成り立たなくなる。例は感染症の\emphx{SISモデル}である。$N$人の集団で、感染者が$i$人のとき、率$\lambda i(N-i)/N$で1人増え（感染）、率$\delta i$で1人減る（回復して、また感染しうる状態に戻る）。$\Omega=N$、$z=i/N$として$f_1=\lambda z(1-z)$、$f_2=\delta z$で、反応速度式は$\varphi'=\lambda\varphi(1-\varphi)-\delta\varphi$である。$\lambda>\delta$なら$\varphi^*=1-\delta/\lambda>0$は安定である。
+
+\begin{meidai}[指数的に長い時間では絶滅している]\label{prop:08-ext}
+(H1) $\lambda>\delta>0$。(H2) $I^N$は上の率の連続時間マルコフ連鎖で、$I^N_0$は$\{0,\dots,N\}$の任意の値。(H3) $c>\log(1+\lambda/\delta)$。このとき$t_N=e^{cN}$について$\Prob(I^N_{t_N}=0)\to1$（$N\to\infty$）。\ \Shoumei
+\end{meidai}
+
+\noindent 証明で使うのは$\delta>0$と$\lambda\ge0$だけで、$\lambda>\delta$は使わない。$\lambda>\delta$は、反応速度式に安定な正の平衡点があるのに絶滅する、という場合を考えるために置く。
+
+\begin{proof}
+$h=2(1+\log N)/\delta$、$r=\delta/(\delta+\lambda)$とする。感染者が$i\ge1$人の状態から、「続く$i$回のジャンプがすべて回復で、その待ち時間の和が$h$以下」なら時刻$h$で$0$にいる。状態$k$から次が回復である確率は$\delta/(\delta+\lambda(N-k)/N)\ge r$なので、$i$回とも回復である確率は$r^N$以上である。そう条件づけると待ち時間は独立な指数分布で、状態$k$の率は$\delta k$以上だから、和の平均は$\sum_{k\le i}1/(\delta k)\le(1+\log N)/\delta$。マルコフの不等式より、和が$h$以下の確率は$1/2$以上。よって、どの状態からも$\Prob_i(I_h=0)\ge q_N=r^N/2$である（$0$は吸収状態）。マルコフ性（PR3 定理7.5）より$\Prob(I_{(n+1)h}>0)\le(1-q_N)\Prob(I_{nh}>0)$なので
+\[
+\Prob(I_{t_N}>0)\le(1-q_N)^{\lfloor t_N/h\rfloor}\le\exp(-q_N\lfloor t_N/h\rfloor).
+\]
+$q_Nt_N/h$は$e^{(c-\log(1/r))N}/\log N$の程度で、(H3)より$\infty$に発散する。
+\end{proof}
+
+\noindent 同じ$t_N$で$\varphi(t_N)\to\varphi^*>0$である（$\varphi(0)>0$のとき）。よって$\abs{I^N_{t_N}/N-\varphi(t_N)}\to\varphi^*\ne0$（確率収束）で、大数の法則の結論は$[0,t_N]$では成り立たない。定常分布は$\delta_0$だけで、感染が続いて見える間の分布は\emph{準定常分布}である（有限状態の場合は\cref{thm:10-qsd}で調べる。広い扱いは第2章の予定）。線形ノイズ近似の定常分布$\Normal(N\varphi^*,NV)$は、この長い時間の分布ではない。$c$の下限$\log(1+\lambda/\delta)$は、この粗い評価で得た値で、最良の指数ではない（境目になる指数は\cref{thm:10-conc}の$S_0=\log R_0-1+1/R_0$、$R_0=\lambda/\delta$である）。
+
+指数的という速さを数値で見る。$\lambda=2$、$\delta=1$で、感染者が$N/2$人の状態から絶滅するまでの平均時間$T_N$は、出生死滅の連鎖の初到達時間の式
+\[
+T_N=\sum_{i=1}^{N/2}D_i,\qquad D_N=\frac1{\mu_N},\quad D_i=\frac1{\mu_i}+\frac{\lambda_i}{\mu_i}D_{i+1}
+\]
+で厳密に計算できる。ここで$D_i$は$i$から$i-1$に初めて着く平均時間、$\lambda_i,\mu_i$は上向き・下向きの率である。漸化式は最初の1歩で場合分けして得る。状態$i$では平均$1/(\lambda_i+\mu_i)$だけ待ち、確率$\mu_i/(\lambda_i+\mu_i)$で目的の$i-1$に着く。確率$\lambda_i/(\lambda_i+\mu_i)$では$i+1$に移り、そこから$i$に戻り（平均$D_{i+1}$）、やり直す（平均$D_i$）。したがって
+\[
+D_i=\frac1{\lambda_i+\mu_i}+\frac{\lambda_i}{\lambda_i+\mu_i}\,(D_{i+1}+D_i),
+\]
+整理すると上の式になる。有限の状態の連鎖なので平均はすべて有限で、移項してよい。$\lambda_N=0$が$D_N=1/\mu_N$を与える。
+
+\begin{center}\small
+\captionof{table}{SISモデルの平均絶滅時間（$\lambda=2$、$\delta=1$、初期の感染者$N/2$人、時間の単位は$1/\delta$）}\label{tab:08-ext}
+\begin{tabular}{lrrrrr}
+\toprule
+$N$ & $10$ & $20$ & $40$ & $80$ & $160$ \\
+\midrule
+$T_N$ & $12.9$ & $68.0$ & $2.04\times10^3$ & $3.05\times10^6$ & $1.07\times10^{13}$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent $(\log T_N)/N$は、$N=40,80,160$で約$0.191$、$0.187$、$0.188$で、\cref{prop:08-ext}の粗い上界$\log3\approx1.10$よりずっと小さい（平均絶滅時間の指数は\cref{thm:10-ext}の$S_0$で、$R_0=2$では約$0.193$）。$N=20$では数十の時間で消えるのに、$N=160$では事実上消えない。同じモデルでも、$N$の大きさによって「絶滅する系」とも「定着する系」とも見える。
+
+\subsection{稀な出来事：裾の指数}
+
+1成分の出生死滅の連鎖（$\nu=\pm1$、率$\Omega f_+,\Omega f_-$）では、定常分布は詳細釣り合い$\pi_{n-1}\lambda_{n-1}=\pi_n\mu_n$（PR3 命題7.20。$\lambda_n,\mu_n$は上向き・下向きの率）で書ける。$n=\Omega z$として$\log(\pi_n/\pi_{n_0})$をリーマン和で見ると、$\pi_n\approx\exp\{-\Omega S(z)\}$の形で$S'(z)=\log(f_-/f_+)$である。一方、\cref{eq:08-cfpe}で確率の流れが$0$の解は
+\begin{equation}\label{eq:08-cledens}
+p(z)\propto\frac{1}{f_++f_-}\exp\Bigl\{-\Omega\int^z\frac{2(f_--f_+)}{f_-+f_+}\,\dd z\Bigr\}
+\end{equation}
+で、指数は$S'_{\mathrm{CLE}}=2(f_--f_+)/(f_-+f_+)$である。$u=\log(f_-/f_+)$と置けば$S'=u$、$S'_{\mathrm{CLE}}=2\tanh(u/2)=u-u^3/12+\cdots$で、$f_-=f_+$の近く（$u$が小さい所）では合うが、離れると指数が違う。指数が違えば、$\Omega$が大きいほど確率の比が指数的にずれる。したがって、CLEや\cref{eq:08-cfpe}で計算した絶滅までの時間や遷移の率を、そのままCMEの値の代わりにしてはいけない（\cref{enshu:08-C3}で具体例を計算する。1次元の一般の比較は\cref{prop:10-cle}）。
+
+\subsection{山が2つある場合と数値の比較}\label{sec:08-numerics}
+
+反応$\emptyset\rightleftarrows A$（$\kappa_1,\kappa_2$）と$2A\rightleftarrows3A$（$\kappa_3$で増え、$\kappa_4$で減る）の\emphx{シュレーグル型}の系\cite{schlogl1972}を考える（\cref{cex:04-schlogl}）。上向きと下向きの率は
+\[
+\lambda_n=\Omega\kappa_1+\frac{\kappa_3}{\Omega}n(n-1),\qquad\mu_n=\kappa_2n+\frac{\kappa_4}{\Omega^2}n(n-1)(n-2)
+\]
+で、説明用の値$(\kappa_1,\kappa_2,\kappa_3,\kappa_4)=(8,14,7,1)$をとる。反応速度式は$\varphi'=-(\varphi-1)(\varphi-2)(\varphi-4)$で、安定な平衡点が$1$と$4$、不安定な平衡点が$2$である。同じ分子が2個、3個の反応があるので$f^\Omega\ne f$だが、差は$O(1/\Omega)$で(C3)をみたす。
+
+比べるのは次の3つである。(1) CME：詳細釣り合いの積$\pi_n\propto\prod_{k\le n}\lambda_{k-1}/\mu_k$（大きい$n$で打ち切る。誤差は下の\cref{lem:08-trunc}で抑える）。(2) CLE：反応ごとの雑音の\cref{eq:08-cle}は、すべての傾向関数が非負の範囲でだけ定まる。この系では、$n$を実数$x$に替えると$\kappa_3x(x-1)/\Omega$が$0<x<1$で、$\kappa_4x(x-1)(x-2)/\Omega^2$が$1<x<2$で負になる。そこで雑音を1本にまとめ、拡散係数が$\lambda_x+\mu_x$（$\Omega\ge1$、$x\ge0$で正）の方程式を$x\ge0$で考える。これも、ここで加えた選択である。定常密度は、\cref{eq:08-cledens}を分子数$x$の形$p(x)\propto(\lambda_x+\mu_x)^{-1}\exp\int_0^x2(\lambda-\mu)/(\lambda+\mu)$で書いたものになる。\emph{$x=0$で反射させる}（流れ$0$を$x\ge0$で課す）。反射は近似の一部ではなく、ここで加えた選択である。(3) LNA：2つの安定な点のそれぞれで、\cref{eq:08-lyap}のガウス分布。$F'(1)=-3$、$B=f_++f_-=30$から$V=5$、$F'(4)=-6$、$B=240$から$V=20$で、分子数では$\Normal(\Omega,5\Omega)$と$\Normal(4\Omega,20\Omega)$である。
+
+\begin{hodai}[打ち切りの誤差]\label{lem:08-trunc}
+(H1) 正の重み$\pi_n$（$n\ge0$）が、ある$n_1$と$r<1$で、すべての$n\ge n_1$について$\pi_{n+1}\le r\,\pi_n$をみたす。このとき$\sum_{n>n_1}\pi_n\le\pi_{n_1}r/(1-r)$である。\ \Shoumei
+\end{hodai}
+
+\begin{proof}
+帰納法で$\pi_{n_1+k}\le r^k\pi_{n_1}$（$k\ge1$）。$k$について足すと等比級数になる。
+\end{proof}
+
+\noindent この系では$\pi_{n+1}/\pi_n=\lambda_n/\mu_{n+1}$で、$\lambda_n$は$n$の2次、$\mu_{n+1}$は3次の式だから、比は$0$に近づき、条件をみたす$n_1$がある。\texttt{check\_ch08.py}では$\Omega=10,40,160$のそれぞれで、$n_1=12\Omega$より先の比が$0.6$以下であることと、$n_1$の重みが全体の$10^{-12}$未満であることを確かめた（比は$n$が大きいほど小さくなる）。正規化した確率の打ち切り誤差は、この値の$r/(1-r)=1.5$倍以下である。
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=\linewidth]{第1版/figs/ch08_stationary.pdf}
+\caption{$\Omega=40$の定常分布（左は線形、右は対数の軸）。LNAは各平衡点の近くの1つの山しか表さない（面積はそれぞれ1）}\label{fig:08-stat}
+\end{figure}
+
+\begin{center}\small
+\captionof{table}{定常分布の比較（数値。$P(n<2\Omega)$は低い側の谷の確率）}\label{tab:08-num}
+\begin{tabular}{lrrrr}
+\toprule
+$\Omega$ & $10$ & $40$ & $160$ & $40$で$\pi_0$の比（CLE/CME） \\
+\midrule
+CMEの$P(n<2\Omega)$ & $0.7057$ & $0.5891$ & $0.1471$ & \\
+CLE（反射）、$0$から$2\Omega-\tfrac12$まで & $0.7056$ & $0.5891$ & $0.1471$ & $33$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent CMEの$P(n<2\Omega)$は$n\le2\Omega-1$の和なので、CLEの密度は半目ずらした$2\Omega-\tfrac12$まで積分して比べた（連続補正）。\cref{fig:08-stat}と\cref{tab:08-num}から分かること：
+\begin{itemize}
+\item LNAは、2つの山のどちらか一方しか表せず、重みの比も与えない。$\Omega$を大きくすると低い側の重みは$0.71$から$0.15$へ減っており、有限の時間についての\cref{thm:08-clt}（低い側から出れば低い側の近くにいる）とは別の話である。
+\item CLEは、中央の部分ではCMEによく合う。一方、左端の$n=0$では、確率の比が$\Omega=10,40,160$で$1.2$、$33$、約$1.4\times10^8$と急に大きくなる。指数が違うからである。
+\item この例の谷の重みがよく合うのは、遷移の通り道で$f_-/f_+$が$1$に近いからで、一般の性質ではない。
+\end{itemize}
+
+乱数を使う確かめの基準は実行の前に決めた（\texttt{verify/sim\_ch08.py}。反復の値の標準誤差$\SE$を使う）。(S1) $\Omega=2000$、低い側の平衡点から$T=0.5$まで直接法で4000回走らせた$\xi_\Omega(T)$の分散を、\cref{eq:08-V}の$V(T)=5(1-e^{-3})=4.751$と比べる（差が$3\SE+0.02V$以下）。(S2) $\Omega=10$で直接法の滞在時間の割合$P(n<20)$が厳密値と$3\SE$以内。(S3) CLEのオイラー・丸山法（反射、刻み$0.001$）の同じ量が、\cref{eq:08-cledens}の値と$3\SE+0.01$以内。結果はS1が$4.445$（$\SE=0.106$）、S2が$0.7051$（厳密値$0.7057$、$\SE=0.0017$）、S3が$0.7143$（密度の値$0.7131$、$\SE=0.0018$）で、すべて基準内だった。S3の「密度の値」は、模擬した道の条件$X<2\Omega$に合わせて$2\Omega$まで積分した値で、基準とともに実行前に決めたのでそのまま記録する。\cref{tab:08-num}の$0.7056$とは積分の切り点が半目違う。ただしS1の値は低めである。実行の後で行列指数により有限の$\Omega=2000$の厳密な分散（$\Omega$で割って$4.808$）を求めると、S1の値はそれより$3.4\,\SE$低い。シード1〜7の7通り（これは基準を決めた後の追加の確認）では$4.68$〜$4.86$で、偶然の外れと考えている。
+
+\noindent \emph{大数の法則とは矛盾しない}。低い側の$X_0^\Omega=\Omega$から出ると、\cref{thm:08-kurtz}より、固定した$T$の間は濃度が$1$の近くにとどまる。一方、定常分布は長い時間を経たあとの分布で、谷の間を何度も移った結果である。移るのに要する時間は$\Omega$とともに指数的に長くなるので、$t\to\infty$と$\Omega\to\infty$の順番を入れ替えると答えが変わる。$\Omega=40$の定常分布は低い側に$0.59$の重みをもつが、低い側から出た時刻$T$の分布は、$\Omega$が大きいほど低い側に集まる。
+
+\subsection{3つの近似が保つもの、保たないもの}
+
+\begin{center}\small
+\captionof{table}{3つの近似の比較（「保つ」は、書いた条件のもとで）}\label{tab:08-compare}
+\begin{tabular}{L{28mm}L{36mm}L{41mm}L{42mm}}
+\toprule
+性質 & 反応速度式 & 線形ノイズ近似 & 化学ランジュバン方程式 \\
+\midrule
+濃度の有限時間の挙動 & $\Omega\to\infty$で正しい（\cref{thm:08-kurtz}） & 同じ & 形式的な近似 \\
+$1/\sqrt\Omega$のゆらぎ & なし & $\Omega\to\infty$で正しい（\cref{thm:08-clt}） & 解の近くではLNAと同じ形（形式的） \\
+平均と共分散（傾向関数が1次以下） & 平均が厳密 & 厳密（\cref{prop:08-exact}） & 厳密。ただし解が定まる範囲で（\cref{prop:08-clemoment}） \\
+整数であること・非負 & 非負 & 保たない & 保たない。平方根が定義できないことがある \\
+分布の形 & 1点 & 1つの山のガウス分布 & 歪みや複数の山を表しうる \\
+稀な遷移・裾の指数 & なし & 誤る & 一般に誤る \\
+長い時間（$e^{c\Omega}$） & 誤る & 誤る & 指数が違う \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{pointbox}[この章の近似を使う前に確かめること]
+(1) すべての反応の率が$\Omega$に比例して大きいか（遺伝子のように個数が少ない成分があれば使えない、\cref{prop:08-switch}）。(2) 知りたい時間は、$\Omega$によらない有限の長さか。(3) 平衡点は1つか。(4) 知りたいのは中心の付近か、裾か。
+\end{pointbox}
+
+%======================================================================
+\section{演習}\label{sec:08-ex}
+
+\begin{enshu}\label{enshu:08-A1}\Nan{A}（目安10分。道具：\cref{def:08-family}）\quad
+反応$\emptyset\to A$（傾向関数$\Omega\kappa$）、$2A\to B$（$(k_1/\Omega)x_A(x_A-1)$）、$B\to2A$（$k_2x_B$）について、$f_j^\Omega$、$f_j$、反応速度式を書き、$\sup\abs{f_j^\Omega-f_j}$の大きさを$\{z_A\le c\}$で述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-A2}\Nan{A}（目安10分。道具：\cref{prop:08-cov}）\quad
+$\emptyset\to A$（$\Omega\kappa$）、$A\to\emptyset$（$\delta x$）で、$X_0=\Omega z_0$（整数）とする。線形ノイズ近似の平均$\Omega\varphi(t)$と分散$\Omega V(t)$を求め、$t\to\infty$の値を$\Po(\Omega\kappa/\delta)$と比べよ。
+\end{enshu}
+
+\needspace{7\baselineskip}
+\begin{enshu}\label{enshu:08-A3}\Nan{A}（目安10分。道具：\cref{def:08-cle}）\quad
+2つの状態の行き来$A\rightleftarrows B$（$A\to B$の傾向関数$k_1x_A$、逆は$k_2x_B$）で、$x_A+x_B=N$とする。$x=x_A$だけの化学ランジュバン方程式を1本の雑音で書け。すべての傾向関数が非負となる$x$の範囲はどこか。平均と分散の定常値を\cref{prop:08-clemoment}の式から求めよ（解がずっと定まると仮定する）。
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-A4}\Nan{A}（目安10分。道具：\cref{thm:08-lyap}）\quad
+\cref{reidai:08-two}の2段階モデルで、$\kappa=3$、$\delta_m=1$、$k_p=8$、$\delta_p=0.5$（説明用の値）とする。定常な共分散$V$の3つの成分と、タンパク質のファノ因子を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-B1}\Nan{B}（目安20分。道具：\cref{thm:08-kurtz}、\cref{prop:08-ext}）\quad
+SISモデルで$I^N_0=\lfloor Nz_0\rfloor$（$0<z_0\le1$）とする。(1) \cref{thm:08-kurtz}の4つの仮定を確かめ、結論を書け。(2) $\lambda=2$、$\delta=1$のとき、解$\varphi(t)$の$t\to\infty$の極限を書き、$t=e^{2N}$で$I^N_t/N$がどうなるかを理由とともに述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-B2}\Nan{B}（目安25分。道具：\cref{thm:08-lyap}）\quad
+$\emptyset\to A$（$\Omega\kappa$）と$2A\to\emptyset$（$(k/\Omega)x(x-1)$）について、安定な平衡点の定常なゆらぎの分散を求め、ファノ因子の線形ノイズ近似の値を示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-B3}\Nan{B}（目安25分。道具：\cref{thm:08-clt}、\cref{prop:04-linear}）\quad
+分裂$A\to2A$（傾向関数$\kappa x$）で$X_0=\Omega z_0$（整数）とする。\cref{thm:08-clt}の仮定を確かめ、極限$\xi$の分散$V(t)$を求めよ。$X_t$の分散の厳密な値と比べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-B4}\Nan{B}（目安30分。道具：\cref{prop:08-switch}、\cref{cor:05-moments}）\quad
+\cref{prop:08-switch}の系で、$G$が定常分布から出発して両側の時間に延ばせる定常な連鎖とし、$\Cov(G_s,G_t)=p(1-p)e^{-(k_{\mathrm{on}}+k_{\mathrm{off}})\abs{t-s}}$を使ってよい。定常な解$z_t=\kappa\int_0^\infty e^{-\delta u}G_{t-u}\,\dd u$の分散を求め、\cref{cor:05-moments}の分散を$\Omega^2$で割った極限と比べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-B5}\Nan{B}（目安15分。道具：\cref{thm:05-bd}、正規分布の付表）\quad
+$\Po(2)$の$\Prob(N=0)$と、LNAの$\Normal(2,2)$で$\Prob(-0.5<X\le0.5)$（連続補正）を求め、比べよ。また$\Prob(X\le-0.5)$も求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-C1}\Nan{C}（目安60分。道具：\cref{lem:08-poisson}、グロンウォールの不等式）\quad
+$f_j$は$\R^d_{\ge0}$で有界かつ大域的にリプシッツ連続（$f_j\le\bar f$、$F$の定数$L$）で、$f_j^\Omega=f_j$、$Z_0^\Omega=z_0$とする。$a_j^\Omega=\Omega f_j(x/\Omega)$が反応ネットワークになるとする。反応速度式の解が$[0,T]$にあるとき、
+\[
+\E\Bigl[\sup_{t\le T}\abs{Z^\Omega_t-\varphi(t)}^2\Bigr]\le\frac{C}{\Omega}
+\]
+となる定数$C$を$m,\abs{\nu_j},\bar f,L,T$で具体的に与え、証明せよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-C2}\Nan{C}（目安60分。道具：\cref{thm:08-lyap}、\cref{thm:04-product}）\quad
+変換の鎖$\emptyset\to A\to B\to\emptyset$（傾向関数$\Omega\kappa$、$cx_A$、$\delta x_B$）で、(1) 定常な$V$を求め、正定値かを述べよ。(2) 化学マスター方程式の定常分布を求め、$V$との関係と、$\Omega\to\infty$でのLNAとの違いを述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-C3}\Nan{C}（目安60分。道具：\cref{prop:08-cir}、詳細釣り合い）\quad
+$\emptyset\rightleftarrows A$（傾向関数$\Omega\kappa'$、$\delta x$）で$r=\kappa'/\delta$、$\rho=\Omega r$とする。(1) CMEの定常分布$\Po(\rho)$から、$n=\Omega y$での指数$S(y)=\lim\{-\Omega^{-1}\log\pi_{\lfloor\Omega y\rfloor}\}$を求めよ。(2) $x=0$で反射させたCLEの流れ$0$の密度を求め、指数$S_{\mathrm{CLE}}(y)$を、最小値が$0$になるように定数をとって求めよ。(3) $y=r$の周りで$S$と$S_{\mathrm{CLE}}$が3次まで一致することを示し、$y=0$の値を比べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-D1}\Nan{D}（目安は数時間以上。計算機を使う。道具：\cref{sec:08-numerics}）\quad
+\cref{sec:08-numerics}のシュレーグル型の系で、低い側の平衡点$n=\Omega$から出て、分子数が初めて$4\Omega$に達するまでの平均時間を、CME（出生死滅の初到達の式）と$0$で反射させたCLEで$\Omega=10,20,40,80$について計算し、$\log$の時間を$\Omega$に対して描け。$0$の境界の扱い（反射、切り上げなど）を変えた影響を調べよ。また、2つの傾き（指数）の差がどの程度かを積分で確かめよ。
+\end{enshu}
+
+\begin{summarybox}
+\begin{itemize}
+\item 密度依存型の族（傾向関数$\Omega f^\Omega_j(x/\Omega)$、$f_j^\Omega\to f_j$）で、$f_j$が局所リプシッツ連続、反応速度式の解が$[0,T]$にあり、初期濃度が収束すれば、濃度は$[0,T]$で解に一様に近づく。同じポアソン過程で作れば概収束、一般には確率収束である。
+\item さらに$f_j$が解の軌道の近くで$C^1$級、$f_j^\Omega-f_j=o(\Omega^{-1/2})$、初期のゆらぎが収束すれば、$\sqrt\Omega$倍したゆらぎは線形のSDEの解に近づく。
+\item 傾向関数が1次以下なら平均と共分散は厳密だが、分布はガウスとは限らない。
+\item 化学ランジュバン方程式は2条件を置いた近似で、負の値と平方根の問題があり、稀な出来事の指数は一般に違う。
+\item 遺伝子のように個数が少ない成分、長い時間、山が2つの分布では、近似の前提を確かめ直す。
+\end{itemize}
+\end{summarybox}
+
+\noindent\textbf{この章の訳語}\quad 系サイズ展開 system-size expansion、線形ノイズ近似 linear noise approximation、化学ランジュバン方程式 chemical Langevin equation、密度依存型 density dependent、傾向関数 propensity function、リヤプノフ方程式 Lyapunov equation、準定常分布 quasi-stationary distribution。
+
+\noindent\textbf{文献}\quad 密度依存型のマルコフ連鎖の大数の法則と中心極限定理はカーツによる\cite{kurtz1970,kurtz1971}。この主題の本は\cite{anderson2015}。化学ランジュバン方程式は\cite{gillespie2000}、負の値の問題を複素数に広げて扱う提案は\cite{schnoerr2014}。系サイズ展開は\cite{vankampen2007}。
+
+\begin{linkbox}
+\textbf{この冊}：第4章の時間変更の表現とモーメント方程式、第5章の厳密な解が土台である。\cref{ch:10}で、稀な遷移と絶滅の指数を扱う。\textbf{PR3}：第10章の演習10.D1の(1)は\cref{lem:08-fclt}、(2)は\cref{thm:08-clt}に当たる。\textbf{PR6}：第1章のクラマース・モヤル展開の打ち切り。\textbf{MB3}：二峰性と地形、区分的に決定論的なマルコフ過程。\textbf{PR4}：SDEと、リヤプノフ方程式。
+\end{linkbox}
