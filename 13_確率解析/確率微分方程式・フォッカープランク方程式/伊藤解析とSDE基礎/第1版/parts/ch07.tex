@@ -1,0 +1,818 @@
+\chapter{解けるSDEと変換法}\label{ch:07}
+
+\begin{goalbox}
+\begin{enumerate}
+\item 線形の確率微分方程式の解の公式を、仮定を付けて導き、平均と分散の方程式を立てられる。
+\item 係数行列が可換でないとき、指数関数の形の式が解になるとは限らない理由を説明できる。
+\item オルンシュタイン・ウーレンベック過程の遷移分布、定常分布、自己共分散を求め、多次元ではリヤプノフ方程式を使える。
+\item ブラウン橋を方程式の解として作り、条件つき分布との関係を述べられる。
+\item 拡散係数を1にする変数変換（ランペルティ変換）を、状態空間の条件を確かめて使える。
+\item CIR（コックス・インガーソル・ロス）過程のモーメントとロジスティックSDEの明示解を求められる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad この冊の第2章（伊藤積分）、第3章（伊藤の公式）、第6章（強解の存在と一意性）。第5章は、ストラトノビッチ型を扱う箇所で変換公式（\cref{thm:05-conv}）だけを使う。PR2（測度論的確率論）の第3章（独立性補題）、第6章（レヴィの連続性定理）、第9章（多次元正規分布）。PR3（確率過程とマルチンゲール）の第8章（ブラウン運動）、第9章（ブラウン橋）、第11章（最大不等式）、第12章（二次変分、レヴィの特徴づけ）。M5（常微分方程式・力学系）第7章の行列指数関数と安定性。
+
+\noindent\textbf{この章の位置}\quad 第6章は、解が書けなくても解があることを示した。この章は逆に、解が式で書ける方程式と、分布が計算できる方程式を集める。数理生物、物理、統計で最初に現れるモデルの多くがここに入る。また、第9章以降の数値解法を試すときの「答えの分かっている問題」になる。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{証明なしに使う定理（番号はそれぞれの冊のもの）}\label{tab:07-pre}
+\begin{tabular}{L{52mm}L{104mm}}
+\toprule
+番号 & この章で使う形 \\
+\midrule
+PR2 定理3.14 & 独立性補題：$X$が$\mathcal G$-可測で$Y$が$\mathcal G$と独立なら$\E[\varphi(X,Y)\mid\mathcal G]=\E[\varphi(x,Y)]\big|_{x=X}$（$\varphi$は可測、$\varphi(X,Y)$は可積分） \\
+PR2 定理6.20(b) & レヴィの連続性定理：特性関数が各点で収束し、極限が$0$で連続なら法則収束する \\
+PR2 定理9.2、9.9、9.11(a)(c) & 正規分布は平均と共分散で決まる。条件つき分布。ガウスベクトルの法則収束の極限と$L^2$極限はガウスベクトル \\
+PR2 補題2.14 & ボレル・カンテリの第1補題 \\
+PR3 11.9節、系8.9 & $d$次元の$(\mathcal F_t)$-ブラウン運動では、ベクトル$W_t-W_s$が$\mathcal F_s$と独立（定義）。$W_t/t\to0$ \\
+PR3 定理9.18、定義9.17 & ブラウン橋の定義と、$W_1$を与えたときの$W$の条件つき分布 \\
+PR3 定理11.5 & マルチンゲールの最大不等式 \\
+PR3 定理12.11 & レヴィの特徴づけ（PR3でも引用） \\
+M5 定理7.7 & $A$の固有値の実部がすべて負なら、定数$C,\lambda>0$で$\abs{e^{tA}x}\le Ce^{-\lambda t}\abs x$ \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+{\small
+\begin{longtable}{L{40mm}L{116mm}}
+\caption{この章の記号}\label{tab:07-symbols}\\
+\toprule
+記号 & 意味 \\
+\midrule
+\endfirsthead
+\toprule
+記号 & 意味（続き） \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\textbf{(A)} & $(\mathcal F_t)$は通常の条件をみたし、$W=(W^1,\dots,W^m)$は$m$次元の$(\mathcal F_t)$-ブラウン運動（第5、6章と同じ） \\
+$\xi$ & 初期値。$\mathcal F_0$-可測な有限の確率変数（ベクトル） \\
+$A,\alpha,B,\beta$ & \cref{sec:07-linear}では時刻の実数値関数。\cref{sec:07-matrix}以降の$A,B$は定数の行列 \\
+$\sigma$ & \cref{sec:07-matrix}と\cref{sec:07-stat}では$d\times m$定数行列、OU過程とブラウン橋では正の定数、\cref{sec:07-lamperti}では拡散係数の関数 \\
+$\Phi_t$ & 線形の方程式で$\alpha=\beta=0$、初期値$1$とした解（分布関数ではない） \\
+$\theta,\mu$ & OU過程の引き戻しの速さと水準（第3章の$\kappa,\nu$にあたる） \\
+$b$、$b_Y$ & \cref{sec:07-lamperti}では、元の方程式のドリフトと、変換後の$Y$のドリフト（\cref{sec:07-bridge}の$b$は終点の値） \\
+$\kappa,\mu,\nu$ & CIR過程の速さ、水準、雑音の強さ \\
+$r,K,\nu$ & ロジスティックSDEの増加率、環境収容力、雑音の強さ（$K$は第6章の定数とは別） \\
+$\Sigma(t)$、$\Sigma_\infty$ & 共分散行列とその定常値 \\
+$\pi$、$\varphi_\pi$ & \cref{sec:07-ou,sec:07-stat}では定常分布とその特性関数$\varphi_\pi(u)=\int e^{iu\transp x}\pi(\dd x)$。$\pi$は、$\sqrt{2\pi v}$や$\log(2\pi v)$では円周率、それ以外では定常分布 \\
+$F$、$D$、$E$ & ランペルティ変換、$X$の状態空間（開区間）、$Y=F(X)$の状態空間 \\
+$\circ\,\dd W$ & ストラトノビッチ型。$\circ$のない$\dd W$はすべて伊藤型 \\
+\end{longtable}
+}
+
+\section{何を「解ける」と呼ぶか}\label{sec:07-why}
+
+水中の微粒子の速度$V$は、速さに比例する抵抗と、分子の衝突による雑音を受ける。いちばん簡単なモデルは$\dd V=-\theta V\,\dd t+\sigma\,\dd W$（伊藤型）である。第6章の定理は、解がただ1つあることを教える。しかし知りたいのは、時刻$t$の速度の分布、長い時間の後の分布、速度の相関が消える速さである。これらは解の式があれば直接計算できる。
+
+この章でいう「解ける」には3つの段階がある。(1) 解が$W$の積分を含む式で書ける（線形の方程式）。(2) 変数を置き換えて扱いやすくする。ロジスティックモデルは(1)に帰着する。ランペルティ変換は雑音を加法的にし、変換後のドリフトが線形になれば(1)に帰着する。(3) 解の式はないが、モーメントや分布は計算できる（CIR過程）。どの段階でも、道具は微分方程式で学んだ積分因子、定数変化法、変数変換と同じで、違うのは伊藤の公式の2次の項が加わることだけである（\cref{fig:07-map}）。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[font=\small,>={Stealth[length=2mm]},
+ b/.style={draw,rounded corners=1pt,align=center,inner sep=3.5pt}]
+\node[b,thick,draw=bkblue] (L) at (0,0) {線形の方程式\\解の公式（\cref{thm:07-linear}）};
+\node[b] (G) at (-5.6,1.3) {OU過程\\（雑音が加法的）};
+\node[b] (B) at (-5.6,-1.3) {ブラウン橋\\（係数が時刻に依存）};
+\node[b] (Lo) at (5.6,1.3) {ロジスティック\\$1/X$が線形};
+\node[b] (La) at (5.6,-1.3) {ランペルティ変換\\拡散係数を$1$にする};
+\node[b] (C) at (0,-2.2) {CIR過程\\式はないがモーメントは閉じる};
+\draw[->] (L)--(G); \draw[->] (L)--(B); \draw[->] (Lo)--(L); \draw[dash dot,->] (La)--(L); \draw[dashed,->] (L)--(C);
+\end{tikzpicture}
+\caption{この章で扱う方程式と、線形の方程式との関係。実線は帰着、破線は方法（平均の方程式）だけが共通であること、一点鎖線は変換後のドリフトが線形になる場合に限って帰着することを示す。}
+\label{fig:07-map}
+\end{figure}
+
+\section{スカラー線形SDE}\label{sec:07-linear}
+
+雑音を受ける線形の量には2種類ある。速度のように、雑音が外から足される場合（加法的）と、株価や個体数のように、雑音が現在の量に比例する場合（乗法的）である。両方を含む方程式
+\begin{equation}\label{eq:07-linear}
+\dd X_t=\bigl(A(t)X_t+\alpha(t)\bigr)\dd t+\bigl(B(t)X_t+\beta(t)\bigr)\dd W_t,\qquad X_0=\xi
+\end{equation}
+（伊藤型、$d=m=1$）を解く。常微分方程式の定数変化法では、まず$\alpha=0$の解を求め、それを掛けた形で解を探す。ここでも同じで、$\alpha=\beta=0$、$\xi=1$の解は
+\begin{equation}\label{eq:07-Phi}
+\Phi_t=\exp\Bigl(\int_0^t\bigl(A(s)-\tfrac12B(s)^2\bigr)\dd s+\int_0^tB(s)\,\dd W_s\Bigr)
+\end{equation}
+である。$-\frac12B^2$は伊藤の公式の2次の項を打ち消すために要る。
+
+\noindent\textbf{式の見つけ方。}解を$X=\Phi U$の形に置き、$U$を$\dd U=g\,\dd t+h\,\dd W$の伊藤過程として、未知の$g,h$を決める。常微分方程式と違い、積の微分には共変分の項$\dd\langle\Phi,U\rangle=\Phi Bh\,\dd t$が加わるので、
+\[
+\dd(\Phi U)=\Phi U\,(A\,\dd t+B\,\dd W)+\Phi\,(g+Bh)\,\dd t+\Phi h\,\dd W .
+\]
+\cref{eq:07-linear}と比べると、$\dd W$の係数から$\Phi h=\beta$、$\dd t$の係数から$\Phi g+B\Phi h=\alpha$である。したがって$h=\Phi^{-1}\beta$、$g=\Phi^{-1}(\alpha-B\beta)$となる。これは式の候補を見つける計算で、正しいことは次の定理で確かめる。
+
+\begin{teiri}[線形SDEの解]\label{thm:07-linear}
+次を仮定する。(H1) (A)（$d=m=1$）。(H2) $A,\alpha,B,\beta:[0,\infty)\to\R$は$\omega$によらないボレル可測な関数で、各$[0,T]$で有界。(H3) $\xi$は$\mathcal F_0$-可測な有限の確率変数。このとき
+\begin{equation}\label{eq:07-sol}
+X_t=\Phi_t\Bigl\{\xi+\int_0^t\Phi_s^{-1}\bigl(\alpha(s)-B(s)\beta(s)\bigr)\dd s+\int_0^t\Phi_s^{-1}\beta(s)\,\dd W_s\Bigr\}
+\end{equation}
+は\cref{eq:07-linear}の強解であり、\cref{eq:07-linear}の解はこれと区別不能である。\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+\textbf{式が定義できること。}(H2)より、\cref{eq:07-Phi}の指数の中は連続な適合過程$Z$になる。$\Phi=e^Z$と$\Phi^{-1}=e^{-Z}$は連続で適合し、各$[0,T]$で道ごとに有界である。したがって$\Phi^{-1}\beta$は発展的可測で$\int_0^T\Phi_s^{-2}\beta(s)^2\,\dd s<\infty$となり、$\mathcal L^2_{\mathrm{loc}}$に入る。\cref{eq:07-sol}の中括弧を$U_t$と書くと、$U$は$U_0=\xi$の伊藤過程である（(H3)より$\xi$は$\mathcal F_0$-可測）。
+
+\textbf{方程式をみたすこと。}$Z$は$\dd Z=(A-\frac12B^2)\,\dd t+B\,\dd W$の伊藤過程だから、伊藤の公式（\cref{cor:03-itoproc}）より
+\[
+\dd\Phi=\Phi\,\dd Z+\tfrac12\Phi\,\dd\langle Z\rangle=\Phi\bigl(A\,\dd t+B\,\dd W\bigr).
+\]
+$\Phi$と$U$は連続セミマルチンゲールなので、(H1)の通常の条件のもとで積の公式（\cref{cor:03-product}）が使える。$\dd U=\Phi^{-1}(\alpha-B\beta)\,\dd t+\Phi^{-1}\beta\,\dd W$と結合則（\cref{prop:02-semi}）、$\dd\langle\Phi,U\rangle=\Phi B\cdot\Phi^{-1}\beta\,\dd t=B\beta\,\dd t$より
+\[
+\dd(\Phi U)=U\,\dd\Phi+\Phi\,\dd U+\dd\langle\Phi,U\rangle
+=X(A\,\dd t+B\,\dd W)+(\alpha-B\beta)\,\dd t+\beta\,\dd W+B\beta\,\dd t .
+\]
+$B\beta$の2つの項が消えて\cref{eq:07-linear}になる。$X_0=\Phi_0U_0=\xi$である。
+
+\textbf{強解と一意性。}$b(t,x)=A(t)x+\alpha(t)$、$\sigma(t,x)=B(t)x+\beta(t)$はボレル可測で、(H2)より$K_T=\sup_{t\le T}(\abs{A}+\abs{\alpha}+\abs{B}+\abs{\beta})$として、\cref{thm:06-main}の(H1)（大域リプシッツ）と(H2)（高々1次の増大）をみたす。(H3)の$\xi$は有限なので、\cref{cor:06-trunc}より、強解があり、道ごとの一意性が成り立つ。上で作った$X$は連続な適合過程の解だから、その強解と区別不能である。よって$X$は強解である。
+\end{proof}
+
+解の公式は2通りの結果に支えられている。式が解であることは伊藤の公式で確かめ、ほかに解がないことは第6章の一意性で示した。前者だけでは、式に書けない別の解がある可能性が残る。
+
+\begin{center}\small
+\captionof{table}{\cref{thm:07-linear}の仮定を、証明のどこで使ったか}\label{tab:07-where}
+\begin{tabular}{L{40mm}L{112mm}}
+\toprule
+仮定 & 使った場所 \\
+\midrule
+(H1) (A) & 確率積分の定義、伊藤の公式、積の公式 \\
+(H2) $\omega$によらない & $\Phi$が適合し、係数が$(t,x)$の関数になって第6章の定理が使える \\
+(H2) 有界性 & $\dd s$の積分と$\mathcal L^2_{\mathrm{loc}}$、大域リプシッツと高々1次の増大 \\
+(H3) $\mathcal F_0$-可測 & $U$が適合した伊藤過程になる、強解の一意性（\cref{cor:06-trunc}） \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{warnbox}
+\cref{eq:07-sol}の$\dd s$の積分の中は$\alpha-B\beta$である。常微分方程式の定数変化法をそのまま写して$\alpha$だけにすると、$B\beta\ne0$のとき誤る。引く項は、$\Phi$と$U$の共変分$B\beta\,\dd t$を打ち消すためにある。
+\end{warnbox}
+
+\begin{reidai}[補正の項を確かめる]\label{reidai:07-shift}
+(A)のもとで、$\dd X=(X+1)\,\dd W$、$X_0=\xi$（$\mathcal F_0$-可測で有限）を\cref{thm:07-linear}で解き、結果を別の方法で確かめよ。
+\end{reidai}
+\begin{kaitou}{reidai:07-shift}
+$A=\alpha=0$、$B=\beta=1$だから$\Phi_t=e^{W_t-t/2}$で、$X_t=\Phi_t\{\xi-\int_0^t\Phi_s^{-1}\,\dd s+\int_0^t\Phi_s^{-1}\,\dd W_s\}$。$\Phi^{-1}=e^{-W+t/2}$に伊藤の公式を使うと$\dd\Phi^{-1}=\Phi^{-1}(-\dd W+\dd t)$だから、中括弧は$\xi-(\Phi_t^{-1}-1)$になる。よって$X_t=(\xi+1)\Phi_t-1$。これは、$Y=X+1$が$\dd Y=Y\,\dd W$をみたすので$Y_t=(\xi+1)e^{W_t-t/2}$となること（\cref{prop:03-gbm}）と一致する。$\alpha-B\beta$の$-1$を落とすと、この答えにならない。
+\end{kaitou}
+
+\noindent\textbf{2つの特別な場合。}(i) $B=0$（雑音が加法的）なら$\Phi_t=\exp\int_0^tA$は$\omega$によらず、解は$\Phi_t\xi+\int_0^t(\Phi_t/\Phi_s)\alpha(s)\,\dd s+\int_0^t(\Phi_t/\Phi_s)\beta(s)\,\dd W_s$という、常微分方程式の定数変化法と同じ形になる。(ii) $\beta=0$で$\alpha\ge0$、$\xi>0$なら、\cref{eq:07-sol}の中括弧は正なので、すべての$t$で$X_t>0$である。$\beta\ne0$なら正値は保たれないことがある（OU過程）。
+
+\noindent\textbf{仮定を外すと。}(H2)の有界性を$A$についてだけ外し、$\alpha=B=\beta=0$、$\xi=0$、$A(t)=1/t$（$t>0$。$A(0)=0$）とする。方程式は$x(t)=\int_0^tx(s)/s\,\dd s$で、どの定数$c$でも$x(t)=ct$がみたす。解は無限個あり、一意性が壊れる。(H3)の$\mathcal F_0$-可測性だけを外し、$A=\alpha=\beta=0$、$B=1$、$\xi=W_1$（$\Phi_t=e^{W_t-t/2}$）とすると、$X=W_1\Phi_t$は$t<1$で適合しないので、定義6.1の解ではない。
+
+\noindent\textbf{係数がランダムな場合。}解の公式には、(H2)の「$\omega$によらない」は要らない。$A,\alpha,B,\beta$が発展的可測で、各$T$に対し$[0,T]\times\Omega$で有界なら、\cref{eq:07-sol}は\cref{eq:07-linear}の解（積分の方程式をみたす連続な適合過程）で、解はこれだけである\ \Shoumei{}。式が解であることは、定理の証明の最初の2段がそのまま通る。第6章の定理は係数が$(t,x)$の関数の場合を扱うので、一意性は直接示す。2つの解の差を$D$とすると$\dd D=D\,(A\,\dd t+B\,\dd W)$、$D_0=0$である。伊藤の公式より$\dd\Phi^{-1}=\Phi^{-1}\{(B^2-A)\,\dd t-B\,\dd W\}$で、$\dd\langle\Phi^{-1},D\rangle=-\Phi^{-1}B^2D\,\dd t$だから、積の公式より
+\[
+\dd(\Phi^{-1}D)=\Phi^{-1}D\,\bigl\{(B^2-A)\,\dd t-B\,\dd W+A\,\dd t+B\,\dd W-B^2\,\dd t\bigr\}=0 .
+\]
+よって$\Phi^{-1}D=0$、つまり$D=0$である。
+
+\begin{meidai}[平均と分散]\label{prop:07-moment}
+\cref{thm:07-linear}の(H1)--(H3)に(H4) $\E\xi^2<\infty$を加える。$m(t)=\E X_t$、$v(t)=\Var(X_t)$は
+\begin{equation}\label{eq:07-moment}
+m(t)=\E\xi+\int_0^t(Am+\alpha)\,\dd s,\qquad v(t)=\Var(\xi)+\int_0^t\bigl\{(2A+B^2)v+(Bm+\beta)^2\bigr\}\dd s
+\end{equation}
+をみたす。\ \Shoumei
+\end{meidai}
+\begin{proof}
+係数は高々1次の増大で(H4)があるから、\cref{prop:06-moment}（$p=2$）より$\E\sup_{t\le T}X_t^2<\infty$。よって$\E\int_0^T(BX+\beta)^2<\infty$で、\cref{eq:07-linear}の確率積分は平均$0$のマルチンゲールである。平均をとると第1式になる（$\dd s$の積分と期待値の交換は、$\E\sup\abs X<\infty$と(H2)からフビニの定理）。伊藤の公式より
+\[
+X_t^2=\xi^2+\int_0^t\bigl\{2X(AX+\alpha)+(BX+\beta)^2\bigr\}\dd s+\int_0^t2X(BX+\beta)\,\dd W .
+\]
+最後の積分は局所マルチンゲールである。平均が$0$であることを言うため、$\tau_n=\inf\{t:\abs{X_t}\ge n\}$で止める。$\{\abs\xi<n\}$の上では$s\le\tau_n$で$\abs{X_s}\le n$なので、指示関数$\ind_{\{\abs\xi<n\}}$（$\mathcal F_0$-可測。\cref{lem:06-F0}）を掛けた止めた積分は平均$0$である。$n\to\infty$とすると、残りの項は$\sup_{t\le T}X_t^2$の定数倍と定数の和で抑えられるので、優収束定理より$\E X_t^2=\E\xi^2+\int_0^t\E\{2X(AX+\alpha)+(BX+\beta)^2\}\dd s$。ここから$m^2=(\E\xi)^2+\int_0^t2m(Am+\alpha)$を引くと第2式になる。
+\end{proof}
+
+$A,\alpha,B,\beta$が連続なら、\cref{eq:07-moment}は$m'=Am+\alpha$、$v'=(2A+B^2)v+(Bm+\beta)^2$という常微分方程式である。分散の増え方には、$2A$による伸び縮み、乗法的な雑音の$B^2$、平均の位置での雑音の強さ$(Bm+\beta)^2$の3つが現れる。定数係数の$\beta=\alpha=0$では$m=e^{At}\E\xi$だが、$2A+B^2>0$なら、$A<0$で平均が$0$に向かっても分散は増える。
+
+\noindent 命題の(H4)を外し、$\xi$が有限でも$\E\xi^2=\infty$の場合、\cref{thm:07-linear}の解は変わらずあるが、分散の式（\cref{eq:07-moment}）は意味をもたない。存在と一意性に要る条件と、モーメントの計算に要る条件は別である。
+
+\Needspace{20\baselineskip}
+\begin{reidai}[移入のある量のばらつき]\label{reidai:07-immig}
+定数$a,b,x>0$と$\nu\ne0$に対し、$\dd X=(a-bX)\,\dd t+\nu X\,\dd W$、$X_0=x$を考える。一定の速さ$a$で補充され、率$b$で減り、率がゆらぐ量のモデルである。解が正であることを示し、$t\to\infty$の平均と分散を調べよ。
+\end{reidai}
+\begin{kaitou}{reidai:07-immig}
+$A=-b$、$\alpha=a$、$B=\nu$、$\beta=0$だから、\cref{thm:07-linear}より$\Phi_t=e^{-(b+\nu^2/2)t+\nu W_t}$、
+\[
+X_t=\Phi_t\Bigl(x+a\int_0^t\Phi_s^{-1}\,\dd s\Bigr)>0 .
+\]
+\cref{prop:07-moment}より$m'=a-bm$なので$m(t)=a/b+(x-a/b)e^{-bt}\to a/b$で、雑音の強さは平均に現れない。2次モーメント$q=\E X^2=v+m^2$は、\cref{eq:07-moment}から
+\[
+q'=(\nu^2-2b)\,q+2am .
+\]
+\textbf{$2b>\nu^2$}なら$q\to2a(a/b)/(2b-\nu^2)$で、分散は$v\to\dfrac{a^2\nu^2}{b^2(2b-\nu^2)}$。\textbf{$2b\le\nu^2$}なら$q'\ge2am\ge2a\min(x,a/b)>0$なので$q\to\infty$となり、分散は発散する。平均は有限の値に落ち着くのに、分散は落ち着かない。平均の方程式だけを見て「安定」と判断できない例である。
+\end{kaitou}
+
+\section{多次元：加法的な雑音}\label{sec:07-matrix}
+
+連成した振動子や、安定な平衡点の近くで線形化した反応系は、
+\begin{equation}\label{eq:07-vec}
+\dd X_t=\bigl(AX_t+f(t)\bigr)\dd t+\sigma\,\dd W_t,\qquad X_0=\xi
+\end{equation}
+の形になる。ここで$A$は$d\times d$定数行列、$\sigma$は$d\times m$定数行列、$f:[0,\infty)\to\R^d$は連続な非確率的関数、$\xi$は$\R^d$値で$\mathcal F_0$-可測である。分布を調べるには、非確率的な関数の確率積分の性質が要る。
+
+\begin{hodai}[非確率的な被積分関数の積分]\label{lem:07-wiener}
+(H1) (A)。(H2) $0\le s<t$で、$g,h:[s,t]\to\R^m$は$\omega$によらない区分的に連続な関数（$[s,t]$を有限個の区間に分けると、各区間の内部で連続で、両端で有限の極限をもつ）。$I(g)=\int_s^tg(u)\cdot\dd W_u=\sum_k\int_s^tg_k\,\dd W^k$とおく。このとき、(a) 有限個の$g^{(1)},\dots,g^{(n)}$について、$(I(g^{(1)}),\dots,I(g^{(n)}))$は$\mathcal F_s$と独立である。(b) このベクトルは平均$0$のガウスベクトルである。(c) $\E[I(g)I(h)]=\int_s^tg\cdot h\,\dd u$。\ \Shoumei
+\end{hodai}
+\begin{proof}
+(a)の$g^{(1)},\dots,g^{(n)}$（(c)では$g,h$）の区間の分け目をすべて含むように、$[s,t]$を$s=t_0<\dots<t_N=t$に分ける。$(t_{i-1},t_i]$で値$g(t_{i-1}+)$（右からの極限）をとる階段関数を$g^N$とすると、$I(g^N)=\sum_ig(t_{i-1}+)\cdot\Delta_iW$である。(H1)より、ベクトル$\Delta_iW$は$\mathcal F_{t_{i-1}}$と独立で（$m$次元の$(\mathcal F_t)$-ブラウン運動の定義。PR3 11.9節）、成分は独立な$\Normal(0,\Delta_i)$である。ここで$\Delta_i=t_i-t_{i-1}$。順に使うと、$\mathcal F_s,\Delta_1W,\dots,\Delta_NW$は独立になる。したがって$I(g^N)$は$\mathcal F_s$と独立で、いくつかの$g$の分を並べたものは独立な正規変数の線形写像なのでガウスベクトル、そして$\E[I(g^N)I(h^N)]=\sum_ig(t_{i-1}+)\cdot h(t_{i-1}+)\Delta_i$である。分割の幅を$0$にすると、(H2)の区分的な連続性から$g^N\to g$は有限個の分け目を除いて一様に収束するので$\int_s^t\abs{g^N-g}^2\,\dd u\to0$となり、等長性（\cref{thm:02-ito}(b)）より$I(g^N)\to I(g)$（$L^2$）。(c)は$L^2$の内積の連続性、(b)は PR2 定理9.11(c)、(a)は、$E\in\mathcal F_s$と$n$変数の有界連続な$\psi$で、$J^N=(I(g^{(1),N}),\dots,I(g^{(n),N}))$についての$\E[\ind_E\psi(J^N)]=\Prob(E)\E\psi(J^N)$の極限をとれば得られる。
+\end{proof}
+
+\Needspace{12\baselineskip}
+\begin{teiri}[加法的な雑音の線形SDE]\label{thm:07-vec}
+(H1) (A)。(H2) $A,\sigma$は定数行列、$f$は連続で$\omega$によらない。(H3) $\xi$は$\mathcal F_0$-可測で有限。このとき\cref{eq:07-vec}の強解は
+\begin{equation}\label{eq:07-vecsol}
+X_t=e^{At}\xi+\int_0^te^{A(t-u)}f(u)\,\dd u+\int_0^te^{A(t-u)}\sigma\,\dd W_u
+\end{equation}
+で、解はこれだけである（区別不能の意味）。さらに(H4) $\E\abs\xi^2<\infty$なら、$m(t)=\E X_t$、$\Sigma(t)=\Cov(X_t)$は
+\begin{equation}\label{eq:07-Sigma}
+m'=Am+f,\qquad\Sigma'=A\Sigma+\Sigma A\transp+\sigma\sigma\transp,
+\end{equation}
+\[
+\Sigma(t)=e^{At}\Sigma(0)e^{A\transp t}+\int_0^te^{Au}\sigma\sigma\transp e^{A\transp u}\,\dd u
+\]
+をみたし、$s\le t$で$\Cov(X_t,X_s)=e^{A(t-s)}\Sigma(s)$である。$\xi$が定数かガウスベクトルなら、$X$はガウス過程である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$Y_t=e^{-At}X_t$とおく。$e^{-At}$は微分可能で非確率的だから二次変分は$0$で、成分ごとの積の公式（(H1)、\cref{cor:03-product}）より、解$X$について
+\[
+\dd Y=-Ae^{-At}X\,\dd t+e^{-At}(AX+f)\,\dd t+e^{-At}\sigma\,\dd W=e^{-At}f\,\dd t+e^{-At}\sigma\,\dd W .
+\]
+$A$と$e^{-At}$は可換なので$AX$の項が消える。積分して$e^{At}$を掛けると\cref{eq:07-vecsol}になる（$e^{At}$は時刻$t$を止めれば定数行列なので、積分の中に入る）。(H2)と(H3)より、係数$Ax+f(t)$、$\sigma$は\cref{cor:06-trunc}の仮定をみたすので強解があり、道ごとの一意性が成り立つ。いま示したように、その解は\cref{eq:07-vecsol}に等しい。
+
+(H4)のもとで、\cref{lem:07-wiener}(a)より確率積分の項は$\xi$と独立で、平均は$0$である。よって$m(t)=e^{At}\E\xi+\int_0^te^{A(t-u)}f$、また\cref{lem:07-wiener}(c)より
+\[
+\Sigma(t)=e^{At}\Sigma(0)e^{A\transp t}+\int_0^te^{A(t-u)}\sigma\sigma\transp e^{A\transp(t-u)}\,\dd u .
+\]
+$u$を$t-u$に置き換えると本文の形になる。微分すると\cref{eq:07-Sigma}が得られる（第2項の微分は$e^{At}\sigma\sigma\transp e^{A\transp t}=\sigma\sigma\transp+A J+JA\transp$、$J$は第2項。これは被積分関数の微分$\frac{\dd}{\dd u}(e^{Au}\sigma\sigma\transp e^{A\transp u})$を$0$から$t$まで積分した式である）。自己共分散は、\cref{eq:07-vecsol}を時刻$s$から書き直すと
+\[
+X_t=e^{A(t-s)}X_s+\int_s^te^{A(t-u)}f\,\dd u+\int_s^te^{A(t-u)}\sigma\,\dd W_u
+\]
+で、最後の項が\cref{lem:07-wiener}(a)より$X_s$（$\mathcal F_s$-可測）と独立なことから従う。最後に、$\xi$がガウスとする。定数ベクトル$c_i\in\R^d$と時刻$0\le t_1<\dots<t_n$（$t_n>0$。$n=1$で$t_1=0$なら$X_0=\xi$）に対し、$\sum_ic_i\transp X_{t_i}$は、$\bigl(\sum_ic_i\transp e^{At_i}\bigr)\xi$と、非確率的な項と、確率積分$\int_0^{t_n}g(u)\cdot\dd W_u$の和である。ここで$g(u)\transp=\sum_i\ind_{\{u\le t_i\}}c_i\transp e^{A(t_i-u)}\sigma$は、区分的に連続である。\cref{lem:07-wiener}(a)、(b)より、この積分は$\mathcal F_0$と独立な正規変数なので、和は正規分布に従う。
+\end{proof}
+
+\cref{eq:07-Sigma}の第2式は、拡散の行列$\sigma\sigma\transp$が分散を作り、ドリフト$A$がそれを運ぶことを表す。$\sigma$そのものではなく$\sigma\sigma\transp$だけが分布に入る。(H4)の仮定を外すと$\Sigma(0)$が定義できないが、\cref{eq:07-vecsol}は成り立つ。$\xi$が正規分布でないとき（たとえば$\pm1$を確率$\frac12$ずつ）、$t=0$の$X_0$が正規でないので、$X$はガウス過程ではない。
+
+\begin{reidai}[雑音が片方にしか入らない振動子]\label{reidai:07-osc}
+$\dd X^1=X^2\,\dd t$、$\dd X^2=(-kX^1-\gamma X^2)\,\dd t+\nu\,\dd W$（$k,\gamma,\nu>0$、伊藤型）の共分散の方程式を書き、$\Sigma'=0$となる$\Sigma$を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:07-osc}
+$A=\begin{pmatrix}0&1\\-k&-\gamma\end{pmatrix}$、$\sigma=(0,\nu)\transp$。$\Sigma=\begin{pmatrix}p&q\\q&s\end{pmatrix}$とすると\cref{eq:07-Sigma}は
+\[
+p'=2q,\quad q'=s-kp-\gamma q,\quad s'=-2kq-2\gamma s+\nu^2 .
+\]
+右辺を$0$にすると$q=0$、$s=kp$、$2\gamma s=\nu^2$で、$\boldsymbol{p=\nu^2/(2\gamma k)}$、$\boldsymbol{s=\nu^2/(2\gamma)}$。雑音は速度にしか入らないが、位置の分散も正になる。
+\end{kaitou}
+
+\begin{reidai}[速度だけが雑音を受ける粒子]\label{reidai:07-iwm}
+抵抗のない粒子の位置と速度$\dd X^1=X^2\,\dd t$、$\dd X^2=\nu\,\dd W$（$\nu>0$）で、$X_0=0$とする。$(X^1_t,X^2_t)$の分布を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:07-iwm}
+$A=\begin{pmatrix}0&1\\0&0\end{pmatrix}$は$A^2=0$なので$e^{Au}=I+Au$、$e^{Au}\sigma=\nu(u,1)\transp$である。\cref{thm:07-vec}より、平均$0$のガウスベクトルで
+\[
+\Sigma(t)=\nu^2\int_0^t\begin{pmatrix}u^2&u\\u&1\end{pmatrix}\dd u=\nu^2\begin{pmatrix}t^3/3&t^2/2\\t^2/2&t\end{pmatrix}.
+\]
+行列式は$\nu^4t^4/12>0$で、$t>0$では2次元の密度をもつ。雑音は速度にしか入らないが、ドリフトを通じて位置にも伝わる。位置の標準偏差は$t^{3/2}$の速さで増え、位置と速度の相関係数は時刻によらず$\sqrt3/2$である。この「雑音がドリフトを通じてすべての方向に届く」性質が、\cref{sec:07-stat}の可制御性である。$\sigma=\nu(0,1)\transp$と$A\sigma=\nu(1,0)\transp$が平面を張る。
+\end{kaitou}
+
+\section{乗法的な雑音の行列の方程式}\label{sec:07-noncom}
+
+1次元の公式（\cref{eq:07-Phi}）を行列に写して、$\dd X=AX\,\dd t+BX\,\dd W$の解を$\exp\{(A-\frac12B^2)t+BW_t\}\xi$と書きたくなる。$A$と$B$が可換なら、これは正しい（\cref{prop:07-commute}）。可換でないと、一般には成り立たない（\cref{cex:07-noncom}）。
+
+\begin{meidai}[可換な場合]\label{prop:07-commute}
+(H1) (A)（$m=1$）。(H2) $A,B$は$d\times d$定数行列で$AB=BA$。(H3) $\xi$は$\R^d$値で$\mathcal F_0$-可測、有限。このとき$X_t=\exp\{(A-\frac12B^2)t+BW_t\}\xi$は、$\dd X=AX\,\dd t+BX\,\dd W$、$X_0=\xi$（伊藤型）のただ1つの解（区別不能の意味）で、強解である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$M=A-\frac12B^2$、$G(t,w)=e^{Mt+Bw}$とおく。(H2)より$M$と$B$は可換なので$G=e^{Mt}e^{Bw}$で、$\partial_tG=MG$、$\partial_wG=BG$、$\partial_{ww}G=B^2G$（$B$は$e^{Mt}$と可換）。$(t,w,z)\mapsto G(t,w)z$の各成分は滑らかで、$W$と、時刻によらない過程$\xi$（$\mathcal F_0$-可測なので連続セミマルチンゲール）に伊藤の公式（\cref{thm:03-multi}）を使う。$\xi$は変化しないので$\xi$の微分と共変分の項は消え、
+\[
+\dd X=(M+\tfrac12B^2)G\xi\,\dd t+BG\xi\,\dd W=AX\,\dd t+BX\,\dd W .
+\]
+一意性と強解であることは、線形の係数に\cref{cor:06-trunc}を使う（\cref{thm:07-linear}の証明の最後と同じ）。
+\end{proof}
+
+\begin{hanrei}[可換でないと成り立たない]\label{cex:07-noncom}
+$A=\begin{pmatrix}0&1\\0&0\end{pmatrix}$、$B=\begin{pmatrix}0&0\\1&0\end{pmatrix}$、$\xi=(1,0)\transp$とする。$AB\ne BA$で、(H1)、(H3)は成り立つ。$B^2=0$なので、候補の式は$Y_t=\exp(At+BW_t)\xi$である。
+\end{hanrei}
+
+\noindent\textbf{確認。}$N=At+BW_t=\begin{pmatrix}0&t\\W_t&0\end{pmatrix}$は$N^2=tW_tI$をみたすので、$u=tW_t$として、$e^N$の$(1,1)$成分は$C(u)=\sum_{n\ge0}u^n/(2n)!$である。$\E\sum_n\abs u^n/(2n)!\le\E e^{\sqrt{\abs u}}<\infty$なので和と期待値を交換でき、奇数次の項は対称性で消える。$\E u^{2k}=t^{2k}\E W_t^{2k}$は正だから
+\[
+\E Y^1_t=\E C(tW_t)=1+\frac{t^3}{24}+\cdots>1\qquad(t>0).
+\]
+一方、本当の解$X$は、係数が高々1次の増大なので\cref{prop:06-moment}より2次モーメントをもち、確率積分の平均は$0$になる。よって$m=\E X$は$m'=Am$、$m(0)=(1,0)\transp$をみたし、$m\equiv(1,0)\transp$、つまり$\E X^1_t=1$である。$Y$は解ではない。
+
+\medskip
+成分で書くと、この方程式は$\dd X^1=X^2\,\dd t$、$\dd X^2=X^1\,\dd W$で、解は逐次代入で作る近似列（各項は反復積分の和）の極限として表せる（\cref{thm:06-main}の証明）。分布の情報は、モーメントの方程式から取り出せる（\cref{enshu:07-C2}）。可換でない場合に候補の式の確かめ（\cref{prop:07-commute}の証明）が通らないのは、$e^{At+Bw}$の$w$についての微分が、一般には$Be^{At+Bw}$にならないからである。ただし、初期値しだいでは可換でなくても解になる。$A$は上のまま、$B=\mathrm{diag}(1,0)$、$\xi=(1,0)\transp$とすると$AB\ne BA$だが、候補の式は$e^{W_t-t/2}\xi$で、これは方程式をみたす。
+
+\section{オルンシュタイン・ウーレンベック過程}\label{sec:07-ou}
+
+\cref{sec:07-why}の速度の方程式に、戻る先の水準$\mu$を加えた
+\begin{equation}\label{eq:07-ou}
+\dd X_t=\theta(\mu-X_t)\,\dd t+\sigma\,\dd W_t\qquad(\text{伊藤型、}\theta>0,\ \sigma>0)
+\end{equation}
+を\emphx{オルンシュタイン・ウーレンベック過程}（OU過程）という。雑音は定数なので、ストラトノビッチ型と読んでも同じ過程になる（\cref{thm:05-conv}の補正項は$0$）。第2章と第3章（\cref{prop:03-ou}）で予告した性質を調べる。\cref{thm:07-vec}より、任意の$0\le s<t$で
+\begin{equation}\label{eq:07-oustep}
+X_t=\mu+(X_s-\mu)e^{-\theta(t-s)}+\sigma\int_s^te^{-\theta(t-u)}\,\dd W_u .
+\end{equation}
+
+\begin{teiri}[OU過程の遷移分布]\label{thm:07-trans}
+(H1) (A)（$d=m=1$）。(H2) $\theta,\sigma>0$と$\mu$は定数。(H3) $\xi$は$\mathcal F_0$-可測で有限。$\tau=t-s>0$、$v(\tau)=\sigma^2(1-e^{-2\theta\tau})/(2\theta)$とおく。このとき、有界ボレル関数$g$に対しa.s.で
+\[
+\E[g(X_t)\mid\mathcal F_s]=\int g\bigl(\mu+(X_s-\mu)e^{-\theta\tau}+\sqrt{v(\tau)}\,z\bigr)\phi(z)\,\dd z
+\]
+（$\phi$は標準正規密度）。すなわち、$\mathcal F_s$を与えたときの$X_t$の条件つき分布は$\Normal\bigl(\mu+(X_s-\mu)e^{-\theta\tau},v(\tau)\bigr)$で、現在の値$X_s$だけで決まる。\ \Shoumei
+\end{teiri}
+\begin{proof}
+\cref{eq:07-oustep}の確率積分$J$は、\cref{lem:07-wiener}より$\mathcal F_s$と独立で、平均$0$、分散$\int_s^te^{-2\theta(t-u)}\dd u$の正規分布に従う。よって$\sigma J\sim\Normal(0,v(\tau))$。$X_s$は$\mathcal F_s$-可測だから、独立性補題（PR2 定理3.14。(H1) $X_s$は可測、(H2) $\sigma J$は$\mathcal F_s$と独立、(H3) $g$は有界）より主張が従う。
+\end{proof}
+
+遷移分布は、時間間隔$\tau$の観測が1次の自己回帰モデル$X_{k+1}=\mu+e^{-\theta\tau}(X_k-\mu)+\sqrt{v(\tau)}\,Z_{k+1}$（$Z_k$は独立な$\Normal(0,1)$）になることを示す。これは近似ではないので、離散化の誤差なしに道を生成できる。$\tau$が小さいと$v(\tau)\approx\sigma^2\tau$、大きいと$v(\tau)\to\sigma^2/(2\theta)$である。
+
+\noindent\textbf{仮定を外すと。}(H1)のうち、$W$が$(\mathcal F_t)$-ブラウン運動であることを外す。$\mathcal F_t$を、$W_s$（$s\le t$）に加えて未来の値$W_1$も含むように大きくとる。$\mu=0$、$\xi=0$として\cref{eq:07-oustep}で$X_1=\sigma\int_0^1e^{-\theta(1-u)}\,\dd W_u$を定めると、$\E[X_1W_1]=\sigma(1-e^{-\theta})/\theta>0$である。定理の結論が$s=0$、$t=1$で成り立てば、条件つき分布が$\omega$によらないので$X_1$は$\mathcal F_0$と独立になり、$W_1$が$\mathcal F_0$-可測であることに反する。
+
+\begin{teiri}[定常分布]\label{thm:07-oustat}
+\cref{thm:07-trans}の(H1)、(H2)を仮定する。分布$\pi$が\emphx{定常分布}であるとは、$\xi\sim\pi$（$\mathcal F_0$-可測）の解で、すべての$t$で$X_t\sim\pi$となることをいう。このとき次が成り立つ。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $\Normal\bigl(\mu,\sigma^2/(2\theta)\bigr)$は定常分布で、定常分布はこれだけである。
+\item $\xi\sim\Normal(\mu,\sigma^2/(2\theta))$なら、$X$はガウス過程で、$\Cov(X_s,X_t)=\dfrac{\sigma^2}{2\theta}e^{-\theta\abs{t-s}}$。任意の$h\ge0$で$(X_{t+h})_{t\ge0}$と$(X_t)_{t\ge0}$の有限次元分布は等しい。
+\item $\xi=x$（定数）なら、$\Cov(X_s,X_t)=\dfrac{\sigma^2}{2\theta}\bigl(e^{-\theta\abs{t-s}}-e^{-\theta(t+s)}\bigr)$。
+\end{enumerate}
+(a)の定常分布の存在には、(A)の確率空間に$\pi$に従う$\mathcal F_0$-可測な$\xi$があることを使う。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(b)、(c)。\cref{thm:07-vec}より、$s\le t$で$\Cov(X_s,X_t)=e^{-\theta(t-s)}\Var(X_s)$、$\Var(X_s)=e^{-2\theta s}\Var(\xi)+v(s)$。$\Var\xi=\sigma^2/(2\theta)$なら$\Var X_s=\sigma^2/(2\theta)$で(b)の式、$\Var\xi=0$なら(c)の式になる。(b)の$\xi$では平均は$\mu$で一定、$X$はガウス過程、共分散は時刻の差だけで決まる。ガウスベクトルの分布は平均と共分散で決まる（PR2 定理9.2）から、時刻をずらしても有限次元分布は変わらない。これで(a)の存在も示された。
+
+(a)の一意性。$\pi$を定常分布とする（モーメントは仮定しない）。\cref{eq:07-oustep}（$s=0$）で、$\xi$と確率積分は独立だから
+\[
+\varphi_\pi(u)=\E e^{iuX_t}=e^{iu\mu(1-e^{-\theta t})}\,\varphi_\pi(ue^{-\theta t})\,e^{-u^2v(t)/2}.
+\]
+$t\to\infty$で、$\varphi_\pi(ue^{-\theta t})\to\varphi_\pi(0)=1$（特性関数は連続）、$v(t)\to\sigma^2/(2\theta)$。よって$\varphi_\pi(u)=\exp\bigl(iu\mu-u^2\sigma^2/(4\theta)\bigr)$で、$\pi=\Normal(\mu,\sigma^2/(2\theta))$。
+\end{proof}
+
+\cref{fig:07-ou}は、(c)の分散$v(t)$が定常値に近づく様子である。出発点の情報は平均では$e^{-\theta t}$、分散では$e^{-2\theta t}$の速さで失われる。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[font=\small,>={Stealth[length=2mm]}]
+\draw[->] (0,0)--(8.4,0) node[right]{$\theta t$}; \draw[->] (0,-0.1)--(0,3.4);
+\draw[dashed] (0,2.4)--(8,2.4) node[right]{定常値};
+\draw[thick,bkblue] plot[domain=0:4,samples=80] ({2*\x},{2.4*(1-exp(-2*\x))});
+\draw[thick,bkred] plot[domain=0:4,samples=80] ({2*\x},{3*exp(-\x)});
+\node[bkblue] at (2.6,1.8) {$2\theta v(t)/\sigma^2$};
+\node[bkred] at (5.4,0.75) {平均$-\mu$（出発点のずれ）};
+\foreach \k in {1,2,3,4} \draw (2*\k,0.06)--(2*\k,-0.06) node[below]{$\k$};
+\end{tikzpicture}
+\caption{固定した出発点から始めたOU過程の、平均のずれと分散。分散は定常値を$1$とした相対値。}
+\label{fig:07-ou}
+\end{figure}
+
+定常状態の自己相関$e^{-\theta\abs{t-s}}$は、$1/\theta$の時間で相関が$1/e$になることを示す。$\theta$は平均に戻る速さであると同時に、記憶の長さの逆数である。固定した出発点$x$から始めた解は定常ではないが、(c)の式は$s,t\to\infty$で(b)の式に近づく。
+
+\noindent\textbf{(H2)の$\theta>0$だけを外すと}定常分布はない。$\theta\le0$では、上と同じ式で$v(t)=\sigma^2\int_0^te^{-2\theta u}\dd u\to\infty$である。定常分布$\pi$があれば$\abs{\varphi_\pi(u)}\le e^{-u^2v(t)/2}$（$\abs{\varphi_\pi}\le1$）だから、$u\ne0$で$\varphi_\pi(u)=0$となり、$\varphi_\pi(0)=1$と連続性に反する。$\theta=0$はブラウン運動、$\theta<0$は水準$\mu$から離れる過程である。
+
+\Needspace{8\baselineskip}
+\begin{reidai}[等間隔の観測からの最尤推定]\label{reidai:07-mle}
+定常とは限らないOU過程を、時刻$0,h,2h,\dots,nh$で観測して値$x_0,\dots,x_n$を得た（$n\ge3$）。$X_0=x_0$を与えた条件つきの尤度で、$\theta,\mu,\sigma^2$の最尤推定量を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:07-mle}
+\textbf{確率モデル。}\cref{thm:07-trans}より、過去を与えたとき$X_{kh}\sim\Normal(c+\rho X_{(k-1)h},v)$で、$\rho=e^{-\theta h}\in(0,1)$、$c=\mu(1-\rho)$、$v=\sigma^2(1-\rho^2)/(2\theta)>0$。$(\theta,\mu,\sigma^2)$と$(c,\rho,v)$は1対1に対応する。\textbf{密度。}
+\[
+p(x_k\mid x_{k-1})=\frac1{\sqrt{2\pi v}}\exp\Bigl(-\frac{(x_k-c-\rho x_{k-1})^2}{2v}\Bigr).
+\]
+\textbf{尤度と対数尤度。}マルコフ性から尤度は$\prod_{k=1}^np(x_k\mid x_{k-1})$で、
+\[
+\ell(c,\rho,v)=-\frac n2\log(2\pi v)-\frac{S(c,\rho)}{2v},\qquad S(c,\rho)=\sum_{k=1}^n(x_k-c-\rho x_{k-1})^2 .
+\]
+\textbf{スコアと最大化。}$c,\rho$については$S$の最小化である。$x_-=(x_0,\dots,x_{n-1})$が定数でなければ$S$は狭義凸な2次式で、偏微分を$0$とおくと、$\bar x_-,\bar x_+$を$x_-$と$(x_1,\dots,x_n)$の平均として
+\[
+\hat\rho=\frac{\sum_k(x_{k-1}-\bar x_-)(x_k-\bar x_+)}{\sum_k(x_{k-1}-\bar x_-)^2},\qquad\hat c=\bar x_+-\hat\rho\,\bar x_- .
+\]
+$\hat v=S(\hat c,\hat\rho)/n>0$のとき、$v$の関数$\ell$は$\hat v$でただ1つの最大をとる（$\partial_v\ell=(S/v-n)/(2v)$の符号が$+$から$-$に変わる）。\textbf{推定量。}$0<\hat\rho<1$なら
+\[
+\boldsymbol{\hat\theta=-\frac{\log\hat\rho}h,\quad\hat\mu=\frac{\hat c}{1-\hat\rho},\quad\hat\sigma^2=\frac{2\hat\theta\,\hat v}{1-\hat\rho^2}}.
+\]
+$\hat\rho\le0$または$\hat\rho\ge1$なら、$\rho$についての最大化した対数尤度は$(0,1)$の端に向かって大きくなるので、$\theta>0$の範囲に最尤推定量はない。$h$を小さくすると$\rho$は$1$に近づき、$\theta$の推定は観測の総時間$nh$が長くないと安定しない。
+\end{kaitou}
+
+\section{多次元の定常分布}\label{sec:07-stat}
+
+\cref{eq:07-vec}で$f=0$とする。行列$A$が安定なら$e^{At}$は$0$に向かい、共分散は一定値に落ち着く。
+
+\begin{teiri}[定常分布とリヤプノフ方程式]\label{thm:07-lyap}
+(H1) (A)。(H2) $A$の固有値の実部はすべて負。$\sigma$は定数行列。定常分布は\cref{thm:07-oustat}と同じように定義する。このとき次が成り立つ。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $\Sigma_\infty=\int_0^\infty e^{Au}\sigma\sigma\transp e^{A\transp u}\,\dd u$は収束し、\emphx{リヤプノフ方程式}$A\Sigma+\Sigma A\transp+\sigma\sigma\transp=0$のただ1つの解である。
+\item $\dd X=AX\,\dd t+\sigma\,\dd W$の定常分布は$\Normal(0,\Sigma_\infty)$で、ほかにない（$\xi\sim\Normal(0,\Sigma_\infty)$が$\mathcal F_0$-可測にとれる確率空間で）。定常な解の自己共分散は$\Cov(X_{s+\tau},X_s)=e^{A\tau}\Sigma_\infty$（$\tau\ge0$）。
+\item 任意の有限な$\mathcal F_0$-可測な$\xi$から出発する解の分布は、$\Normal(0,\Sigma_\infty)$に法則収束する。\ \Shoumei
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+(a) (H2)と M5 定理7.7より$\abs{e^{Au}x}\le Ce^{-\lambda u}\abs x$なので、被積分関数の成分は$C'e^{-2\lambda u}$で抑えられ、積分は収束する。$\frac{\dd}{\dd u}(e^{Au}Qe^{A\transp u})=A(e^{Au}Qe^{A\transp u})+(e^{Au}Qe^{A\transp u})A\transp$（$Q=\sigma\sigma\transp$）を$0$から$\infty$まで積分すると$-Q=A\Sigma_\infty+\Sigma_\infty A\transp$。2つの解の差$S$は$AS+SA\transp=0$をみたすので、$e^{Au}Se^{A\transp u}$は微分が$0$で$S$に等しい。$u\to\infty$で左辺は$0$だから$S=0$。
+
+(b)、(c) $Z_t=\int_0^te^{A(t-u)}\sigma\,\dd W_u$は$\xi$と独立で$\Normal(0,\Sigma(t))$に従い、$\Sigma(t)=\int_0^te^{Au}Qe^{A\transp u}\dd u\to\Sigma_\infty$である（\cref{lem:07-wiener}、\cref{thm:07-vec}）。$X_t=e^{At}\xi+Z_t$の第1項は$0$に収束するので、$\varphi_{X_t}(u)=\E e^{iu\transp e^{At}\xi}\cdot e^{-u\transp\Sigma(t)u/2}\to e^{-u\transp\Sigma_\infty u/2}$（有界収束）。極限は$u=0$で連続だから、レヴィの連続性定理（PR2 定理6.20(b)）より$X_t$の分布は$\Normal(0,\Sigma_\infty)$に法則収束する。これで(c)が示された。定常分布$\pi$があれば左辺は$t$によらず$\varphi_\pi(u)$なので$\pi=\Normal(0,\Sigma_\infty)$。存在は、$\xi\sim\Normal(0,\Sigma_\infty)$なら$\Cov(X_t)=e^{At}\Sigma_\infty e^{A\transp t}+\Sigma(t)$で、これは$\int_t^\infty$と$\int_0^t$の和だから$\Sigma_\infty$に等しく、$X_t$は平均$0$のガウスだから。自己共分散は\cref{thm:07-vec}の$e^{A(t-s)}\Sigma(s)$に$\Sigma(s)=\Sigma_\infty$を入れる。
+\end{proof}
+
+(H2)は定常分布があるための必要条件だろうか。雑音がすべての方向に行き渡れば必要になる。行列$(\sigma,A\sigma,\dots,A^{d-1}\sigma)$の階数が$d$であるとき、$(A,\sigma)$は\emphx{可制御}（controllable）という。$\sigma\sigma\transp$が正則なら可制御である。
+
+\begin{teiri}[固有値の条件の必要性]\label{thm:07-necess}
+(H1) (A)。(H2) $(A,\sigma)$は可制御。(H3) $\dd X=AX\,\dd t+\sigma\,\dd W$が定常分布をもつ。このとき$A$の固有値の実部はすべて負である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+実部が非負の固有値$\lambda$があるとし、左固有ベクトル$w\in\C^d$（$w\transp A=\lambda w\transp$、$w\ne0$）をとる。$w\transp\sigma=0$なら、すべての$k$で$w\transp A^k\sigma=\lambda^kw\transp\sigma=0$となり、階数が$d$にならず(H2)に反する。よって$w\transp\sigma\ne0$。定常分布を$\pi$とする。$X_t=e^{At}\xi+Z_t$（$\xi\sim\pi$）で、$Z_t=\int_0^te^{A(t-u)}\sigma\,\dd W_u$は$\xi$と独立で$\Normal(0,\Sigma(t))$に従う（\cref{lem:07-wiener}。$A$の固有値の条件は使わない）。$X_t\sim\pi$だから$\varphi_\pi(z)=\E e^{iz\transp e^{At}\xi}\,e^{-z\transp\Sigma(t)z/2}$で、実ベクトル$z$に対し$\abs{\varphi_\pi(z)}\le e^{-z\transp\Sigma(t)z/2}$。$w=p+iq$（$p,q$は実）と書くと、$w\transp e^{Au}=e^{\lambda u}w\transp$より
+\[
+\int_0^t\bigl(\abs{p\transp e^{Au}\sigma}^2+\abs{q\transp e^{Au}\sigma}^2\bigr)\dd u=\int_0^t\abs{w\transp e^{Au}\sigma}^2\dd u=\abs{w\transp\sigma}^2\int_0^te^{2\,\mathrm{Re}\,\lambda\,u}\dd u\to\infty .
+\]
+左辺の2つの積分はどちらも$t$とともに増えるので、少なくとも一方は無限大に発散する。それを$z=p$（または$q$）とすると、すべての$c\ne0$で$z\transp\Sigma(t)z\cdot c^2\to\infty$となり$\varphi_\pi(cz)=0$。$c\to0$で$\varphi_\pi(0)=1$に反する（$z=0$なら積分は$0$なので、$z\ne0$である）。
+\end{proof}
+
+\noindent\textbf{(H2)だけを外すと}結論は成り立たない。$A=\mathrm{diag}(1,-1)$、$\sigma=(0,1)\transp$では、階数は$1$で可制御でない。しかし定常分布は存在する。$X^1_t=e^t\xi_1$で雑音が入らないので、$\xi_1=0$とすればいつも$0$、$X^2$は$\theta=1$、$\sigma=1$のOU過程である。よって$N(0,\mathrm{diag}(0,\frac12))$が定常分布で、固有値$1$は正である。定常分布では$\xi_1$と$e^t\xi_1$の分布が同じでなければならないから、これが唯一の定常分布でもある。\cref{reidai:07-osc}の振動子は$\sigma\sigma\transp$が退化しているが可制御で、固有値の実部は負であり、$\Sigma_\infty$は例題で求めた正則行列である。
+
+\begin{reidai}[雑音が下流に伝わる2段の系]\label{reidai:07-cascade}
+定数$a,c,k,\nu>0$に対し、$\dd X^1=-aX^1\,\dd t+\nu\,\dd W$、$\dd X^2=(kX^1-cX^2)\,\dd t$を考える。平衡点のまわりで線形化した、上流の量$X^1$が下流の量$X^2$を作る系の形である。定常共分散を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:07-cascade}
+固有値は$-a,-c$で負。$\sigma=(\nu,0)\transp$、$A\sigma=(-a\nu,k\nu)\transp$が平面を張るので可制御である。$\Sigma=\begin{pmatrix}p&q\\q&s\end{pmatrix}$のリヤプノフ方程式は
+\[
+-2ap+\nu^2=0,\qquad kp-(a+c)q=0,\qquad 2kq-2cs=0
+\]
+で、
+\[
+\boldsymbol{p=\frac{\nu^2}{2a},\quad q=\frac{k\nu^2}{2a(a+c)},\quad s=\frac{k^2\nu^2}{2ac(a+c)}}.
+\]
+下流には雑音が直接入らないが、ばらつく。$X^2$と$X^1$の相関係数は$q/\sqrt{ps}=\sqrt{c/(a+c)}$で、下流の応答が速い（$c$が大きい）ほど$1$に近い。
+\end{kaitou}
+
+\noindent\textbf{多次元の厳密な生成。}\cref{thm:07-vec}より、刻み$h$の遷移は$X_{t+h}=e^{Ah}X_t+\eta$（$\eta\sim\Normal(0,\Sigma(h))$は$X_t$と独立）である。(H2)のもとでは、$\Sigma_\infty=\Sigma(h)+\int_h^\infty e^{Au}\sigma\sigma\transp e^{A\transp u}\dd u$の積分で$u=h+u'$と置くと、
+\[
+\Sigma(h)=\Sigma_\infty-e^{Ah}\Sigma_\infty e^{A\transp h}
+\]
+が得られる。行列指数関数とリヤプノフ方程式を1回ずつ計算すれば、どんな刻みでも離散化の誤差なしに道を生成できる。
+
+定常分布は$A$を決めない。$A$と$A'$が違っても$\Sigma_\infty$が同じことがある（$A=-I+cR$、$R$は90度の回転、$\sigma=\sqrt2I$なら、どの$c$でも$\Sigma_\infty=I$）。違いは自己共分散$e^{A\tau}\Sigma_\infty$に現れる。データから力学を推定するには、同時刻の分布だけでは足りない。
+
+\begin{reidai}[同じ定常分布、違う動き]\label{reidai:07-rot}
+$R=\begin{pmatrix}0&1\\-1&0\end{pmatrix}$、$A=-I+cR$、$\sigma=\sqrt2\,I$とする。定常な解の自己共分散を求め、時間を逆にすると区別できることを確かめよ。
+\end{reidai}
+\begin{kaitou}{reidai:07-rot}
+固有値は$-1\pm ci$で実部は負。$R\transp=-R$より$A+A\transp=-2I$だから、$\Sigma=I$はリヤプノフ方程式$A+A\transp+2I=0$をみたし、\cref{thm:07-lyap}より$\Sigma_\infty=I$。$I$と$R$は可換なので
+\[
+\Cov(X_{s+\tau},X_s)=e^{A\tau}=e^{-\tau}\begin{pmatrix}\cos c\tau&\sin c\tau\\-\sin c\tau&\cos c\tau\end{pmatrix}.
+\]
+$\Cov(X^1_{s+\tau},X^2_s)=e^{-\tau}\sin c\tau$と$\Cov(X^2_{s+\tau},X^1_s)=-e^{-\tau}\sin c\tau$は、$c\ne0$なら一般に符号が違う。第1成分が先で第2成分が後という組と、その順序を入れ換えた組が違うので、定常でも時間を反転した過程は同じ分布でない。定常分布$\Normal(0,I)$には$c$がまったく現れない。
+\end{kaitou}
+
+\section{ブラウン橋}\label{sec:07-bridge}
+
+時刻$0$に$a$、時刻$T$に$b$にいると分かっている道を、途中でモデル化したい。離散時刻の観測の間を埋める場合がその典型である。次の方程式は、残り時間$T-t$が短いほど強く$b$へ引く。
+\begin{equation}\label{eq:07-bridge}
+\dd X_t=\frac{b-X_t}{T-t}\,\dd t+\sigma\,\dd W_t,\qquad X_0=a,\qquad 0\le t<T .
+\end{equation}
+
+\noindent\textbf{ドリフトの形の理由。}時刻$t$で位置$x$にいて、時刻$T$に$b$へ着くことが分かっているとする。$\sigma W$の場合、残りの増分$\Delta=\sigma(W_T-W_t)$を与えたときの短い増分$\sigma(W_{t+h}-W_t)$（$h<T-t$）は、PR2 定理9.9より、平均$\frac h{T-t}\Delta$、分散$\sigma^2h(1-\frac h{T-t})$の正規分布に従う。$\Delta=b-x$を入れると、平均は$h(b-x)/(T-t)$、分散は$\sigma^2h$に近い。残りの距離を残り時間で割った速さがドリフトになり、雑音の強さは変わらない。これは方程式の形を見つける計算で、解が条件つきの分布をもつことは次の定理の(d)で示す。
+
+\begin{teiri}[ブラウン橋の方程式]\label{thm:07-bridge}
+(H1) (A)（$d=m=1$）。(H2) $T>0$、$\sigma>0$、$a,b$は定数。このとき次が成り立つ。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $[0,T)$の上の解はただ1つで、$X_t=a+(b-a)\dfrac tT+\sigma(T-t)\displaystyle\int_0^t\frac{\dd W_s}{T-s}$。
+\item $X$はガウス過程で、$\E X_t=a+(b-a)t/T$、$0\le s\le t<T$で$\Cov(X_s,X_t)=\sigma^2s(T-t)/T$。
+\item a.s.で$t\uparrow T$のとき$X_t\to b$。
+\item $X_T=b$とおき、$X$の分布は、$\tilde X$をブラウン橋（PR3 定義9.17）として$a+(b-a)t/T+\sigma\sqrt T\,\tilde X_{t/T}$の分布に等しい。特に$a=0$、$\sigma=T=1$では、$W_1=b$を与えたときのブラウン運動の道の条件つき分布（PR3 定理9.18(c)）に等しい。\ \Shoumei
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+(a) 任意の$T'<T$について、$t\le T'$で$A(t)=-1/(T-t)$、$\alpha=b/(T-t)$、$B=0$、$\beta=\sigma$（$t>T'$では$0$）とすると、\cref{thm:07-linear}の(H2)をみたす。$\Phi_t=\exp\bigl(-\int_0^t\dd s/(T-s)\bigr)=(T-t)/T$。\cref{eq:07-sol}の$\dd s$の積分は$b\int_0^tT/(T-s)^2\,\dd s=bT\{1/(T-t)-1/T\}$で、$\Phi_t$を掛けると$bt/T$になる。$\Phi_ta=a(1-t/T)$、残る項は$\sigma(T-t)\int_0^t\dd W_s/(T-s)$である。$[0,T']$の解は、$t>T'$で定数$X_{T'}$に延ばすとこの係数の方程式の解になるので、一意性も\cref{thm:07-linear}から従う。$T'$は任意なので$[0,T)$全体で成り立つ。
+
+(b) $M_t=\int_0^t\dd W_s/(T-s)$とする。$0<t_1<\dots<t_n<T$と定数$c_i$に対し、$\sum_ic_iM_{t_i}=\int_0^{t_n}\sum_ic_i\ind_{\{u\le t_i\}}(T-u)^{-1}\,\dd W_u$で、被積分関数は区分的に連続である。よって\cref{lem:07-wiener}(b)より$M$は平均$0$のガウス過程で、\cref{lem:07-wiener}(a)、(c)より$s\le t$で$\Cov(M_s,M_t)=\int_0^s(T-u)^{-2}\dd u=1/(T-s)-1/T$（増分$M_t-M_s$は$\mathcal F_s$と独立）。これに$\sigma^2(T-s)(T-t)$を掛けると、$\sigma^2s(T-t)/T$になる。
+
+(c) $t_n=T(1-2^{-n})$、$Y_t=(T-t)M_t$とする。$t\in[t_n,t_{n+1}]$では$\abs{Y_t}\le(T-t_n)\abs{M_t}$。$M$は$L^2$マルチンゲールなので、PR3 定理11.5の最大不等式より、$\varepsilon>0$に対し
+\[
+\Prob\Bigl(\sup_{t_n\le t\le t_{n+1}}\abs{Y_t}>\varepsilon\Bigr)\le\frac{(T-t_n)^2\,\E M_{t_{n+1}}^2}{\varepsilon^2}\le\frac{(T2^{-n})^2}{\varepsilon^2}\cdot\frac{2^{n+1}}T=\frac{2T\,2^{-n}}{\varepsilon^2}.
+\]
+右辺は$n$について和が有限だから、ボレル・カンテリの補題より、a.s.で有限個の$n$を除いて$\sup_{[t_n,t_{n+1}]}\abs Y\le\varepsilon$。$\varepsilon=1/k$を全部考えて$Y_t\to0$、つまり$X_t\to b$。
+
+(d) 収束しない零集合では$X$を直線$a+(b-a)t/T$に置き換える（通常の条件のもとで適合性は保たれる）。$Z_u=\{X_{uT}-a-(b-a)u\}/(\sigma\sqrt T)$（$0\le u\le1$、$Z_1=0$）は道が連続な平均$0$のガウス過程で、(b)より$u\le u'$で$\Cov(Z_u,Z_{u'})=u(1-u')$。したがって PR3 定義9.17のブラウン橋である。道の空間$C[0,1]$の上の分布は有限次元分布で決まるので、$X$の分布は主張の形になる。$a=0$、$\sigma=T=1$では$X_t=Z_t+bt$で、PR3 定理9.18(c)の条件つき分布$\Prob(\tilde X+b\iota\in\cdot)$（$\iota(t)=t$）と一致する。
+\end{proof}
+
+条件つき分布との一致は\textbf{分布}の意味であって、道が同じという意味ではない。PR3 定理9.18の橋$W_t-tW_1$は、時刻$t$で未来の値$W_1$を使うので$(\mathcal F_t)$に適合しない。\cref{thm:07-bridge}の$X$は適合した過程である。方程式のドリフト$(b-x)/(T-t)$が、条件づけの効果を「現在の位置から目標を見る」形にしている。$a=b=0$、$\sigma=T=1$では$\Var X_t=t(1-t)$で、中央で最も大きい。また$\E\abs{b-X_t}$は$t\to T$で$\sqrt{T-t}$の程度だから、$\int_0^T\abs{b-X_t}/(T-t)\,\dd t<\infty$（a.s.）となり、積分の方程式は$t=T$まで成り立つ。
+
+\noindent\textbf{仮定を外すと。}(H2)の「$b$は定数」を外し、$b$を$\mathcal F_0$-可測な$\Normal(0,1)$の確率変数とする（そのような$b$がとれる確率空間で考える。$b$は$W$と独立である）。(a)の式は$\omega$ごとに\cref{eq:07-bridge}をみたすが、$a+(b-a)t/T$の$b$もゆらぐので、$\Var X_t=\sigma^2t(T-t)/T+t^2/T^2$となり、(b)の共分散の式は成り立たない。
+
+\Needspace{6\baselineskip}
+\begin{reidai}[観測の間を埋める]\label{reidai:07-mid}
+(1) 時刻$0$の値$a$と時刻$T$の値$b$が分かっている$\sigma W$型の道について、中央の時刻$T/2$の分布を求めよ。(2) $a=b=0$、$\sigma=T=1$のとき、時間平均$J=\int_0^1X_t\,\dd t$の分布を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:07-mid}
+(1) \cref{thm:07-bridge}(b)より$X_{T/2}\sim\Normal\bigl(\frac{a+b}2,\frac{\sigma^2T}4\bigr)$。平均は直線で結んだ値で、分散は、片側の情報しかない場合の$\sigma^2T/2$の半分である。(2) 道が連続だから、$J$はリーマン和$J_n$のa.s.の極限である。$J_n$は平均$0$の正規分布に従うので、PR2 定理9.11(a)より$J$も正規分布に従う。$\E\abs{X_sX_t}$は有界だから、フビニの定理で期待値と二重積分を交換でき、平均$0$で
+\[
+\Var J=\int_0^1\!\!\int_0^1(s\wedge t-st)\,\dd s\,\dd t=\frac13-\frac14=\boldsymbol{\frac1{12}} .
+\]
+同じ時間平均をブラウン運動でとると分散は$1/3$なので、終点を固定すると$1/4$に減る。
+\end{kaitou}
+
+\section{ランペルティ変換}\label{sec:07-lamperti}
+
+拡散係数が状態によると、数値解法の誤差が増え、尤度の計算も難しくなる。変数を置き換えて拡散係数を定数$1$にできれば、問題はドリフトだけになる。$Y=F(X)$に伊藤の公式を使うと$\dd W$の係数は$F'(X)\sigma(X)$だから、$F'=1/\sigma$と選ぶ。
+
+\begin{teiri}[ランペルティ変換]\label{thm:07-lamperti}
+次を仮定する。(H1) (A)（$d=m=1$）。(H2) $D=(l,r)$は開区間（$-\infty\le l<r\le\infty$）で、$b:D\to\R$は連続、$\sigma:D\to(0,\infty)$は$C^1$級。$x_0\in D$を固定し、$F(x)=\int_{x_0}^x\dd y/\sigma(y)$、$E=F(D)$（開区間）、
+\[
+b_Y(y)=\Bigl(\frac b\sigma-\frac{\sigma'}2\Bigr)\bigl(F^{-1}(y)\bigr)\qquad(y\in E)
+\]
+とおく。このとき、次が成り立つ。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $X$が$\dd X=b(X)\,\dd t+\sigma(X)\,\dd W$の解（伊藤型）で、a.s.ですべての$t$で$X_t\in D$なら、$Y=F(X)$は$E$の中にある$\dd Y=b_Y(Y)\,\dd t+\dd W$の解である。
+\item $Y$が$\dd Y=b_Y(Y)\,\dd t+\dd W$の解で、a.s.ですべての$t$で$Y_t\in E$なら、$X=F^{-1}(Y)$は$D$の中にある元の方程式の解である。\ \Shoumei
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+(H2)より$F\in C^2(D)$、$F'=1/\sigma>0$、$F''=-\sigma'/\sigma^2$で、$F$は狭義に増加するので逆関数$G=F^{-1}:E\to D$がある。(a) $X$は$D$から出ない連続セミマルチンゲールだから、開集合の上の伊藤の公式（\cref{thm:03-open}(b)）より
+\[
+\dd F(X)=\frac1{\sigma(X)}\bigl(b\,\dd t+\sigma\,\dd W\bigr)-\frac{\sigma'(X)}{2\sigma(X)^2}\sigma(X)^2\,\dd t=b_Y(F(X))\,\dd t+\dd W .
+\]
+(b) $G'=\sigma(G)$、$G''=\sigma'(G)\sigma(G)$で$G\in C^2(E)$。$Y$は$E$から出ないので同じ定理より
+\[
+\dd G(Y)=\sigma(G)\bigl(b_Y(Y)\,\dd t+\dd W\bigr)+\tfrac12\sigma'(G)\sigma(G)\,\dd t=b(G(Y))\,\dd t+\sigma(G(Y))\,\dd W.
+\]
+$b,\sigma$は連続で道は$D$の有界閉区間に各$[0,T]$で入るので、定義6.1(a)の積分は有限である。
+\end{proof}
+
+$F$は$x_0$の選び方で定数だけ変わる。一意性も移る。$D$の中の解の間の道ごとの一意性と、$E$の中の解の間の道ごとの一意性は同値である（\cref{fig:07-lamperti}）。実際、$E$の側で一意性が成り立つとし、$X,X'$を$D$の中の解で$X_0=X'_0$とする。(a)より$F(X),F(X')$は$E$の中の解で初期値が等しいから区別不能で、$F$は1対1なので$X,X'$も区別不能である。逆の向きは(b)と$F^{-1}$で同じになる。ここでの一意性は状態空間の中にとどまる解の間のもので、外へ出る解については何も言わない。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[font=\small,>={Stealth[length=2mm]},b/.style={draw,rounded corners=1pt,align=center,inner sep=4pt}]
+\node[b] (X) at (0,0) {$X_t\in D$\\$\dd X=b(X)\,\dd t+\sigma(X)\,\dd W$};
+\node[b] (Y) at (9,0) {$Y_t\in E$\\$\dd Y=b_Y(Y)\,\dd t+\dd W$};
+\draw[->] ([yshift=2mm]X.east) -- node[above]{$F=\int\dd x/\sigma$} ([yshift=2mm]Y.west);
+\draw[->] ([yshift=-2mm]Y.west) -- node[below]{$F^{-1}$} ([yshift=-2mm]X.east);
+\end{tikzpicture}
+\caption{ランペルティ変換。$X$が$D$から出ないこと、$Y$が$E$から出ないことは、定理の外で別に確かめる。}
+\label{fig:07-lamperti}
+\end{figure}
+
+\begin{reidai}[変換すると雑音だけになる]\label{reidai:07-sinh}
+$\dd X=\bigl(\tfrac12X+\sqrt{1+X^2}\bigr)\dd t+\sqrt{1+X^2}\,\dd W$、$X_0=x$（定数）を解け。
+\end{reidai}
+\begin{kaitou}{reidai:07-sinh}
+$D=\R$、$\sigma=\sqrt{1+x^2}>0$は$C^1$級、$F(x)=\mathrm{arsinh}\,x$（$x_0=0$）、$E=\R$である。$b/\sigma=x/(2\sqrt{1+x^2})+1$、$\sigma'/2=x/(2\sqrt{1+x^2})$だから$b_Y\equiv1$。$Y_t=\mathrm{arsinh}\,x+t+W_t$は$E=\R$から出ないので、\cref{thm:07-lamperti}(b)より
+\[
+\boldsymbol{X_t=\sinh(\mathrm{arsinh}\,x+t+W_t)}
+\]
+は解である。係数の$b,\sigma$は大域リプシッツかつ高々1次の増大なので（$\abs{\sigma'}\le1$、$\abs{b'}\le\frac32$）、\cref{thm:06-main}により解はこれだけである。
+\end{kaitou}
+
+\begin{reidai}[$Y$が$E$から出ると解が終わる]\label{reidai:07-exp}
+$\dd X=-\tfrac12e^{-2X}\,\dd t+e^{-X}\,\dd W$、$X_0=0$を解け。
+\end{reidai}
+\begin{kaitou}{reidai:07-exp}
+$D=\R$、$\sigma=e^{-x}$、$F(x)=e^x-1$（$x_0=0$）、$E=(-1,\infty)$。$b/\sigma=-\frac12e^{-x}$、$\sigma'/2=-\frac12e^{-x}$だから$b_Y=0$で、$Y=W$。$\eta=\inf\{t:W_t=-1\}$はa.s.に有限で、$t<\eta$では$X_t=\log(1+W_t)$である。実際、$\rho_k=\inf\{t:W_t\notin(-1+1/k,\,k)\}$（$k\ge2$）は\cref{thm:03-open}の$E$を内側から近似する集合を出る時刻で、$\rho_k\uparrow\eta$だから、同定理(a)を$F^{-1}(y)=\log(1+y)$に使うと、$\rho_k$で停止した方程式が成り立つ。$t\uparrow\eta$で$X_t\to-\infty$となり、解は爆発する（\cref{def:06-local}）。係数は局所リプシッツなので、爆発時刻までの解はこれだけである（\cref{thm:06-local}）。爆発の原因は、係数が$x\to-\infty$で指数的に増えることである。
+\end{kaitou}
+
+\noindent\textbf{(H2)の$\sigma>0$だけを外すと}変換は定義できなくなる。$D=\R$、$b=1$、$\sigma(x)=x$は連続性と$C^1$級をみたすが、$x=0$で$\sigma=0$である。$\dd X=\dd t+X\,\dd W$、$X_0=-1$の解は、\cref{thm:07-linear}より$X_t=\Phi_t\bigl(-1+\int_0^t\Phi_s^{-1}\dd s\bigr)$、$\Phi_t=e^{W_t-t/2}$である。$W_s/s\to0$（PR3 系8.9）より$\Phi_s^{-1}=e^{-W_s+s/2}\to\infty$なので、$\int_0^t\Phi^{-1}$はa.s.にいつか$1$を超える。解は$0$を負から正へ通り抜け、$F(x)=\int\dd x/x$の定義域を超える。$F(X)=\log\abs X$は通過の時刻で$-\infty$になり、すべての時刻の方程式にはならない。状態空間から出ないかどうかは、変換の前に確かめる事項である。(H2)の$C^1$級は、古典的な伊藤の公式で$F\in C^2$を使うための条件で、必要かどうかはこの章では調べていない。
+
+\noindent\textbf{よく使う形。}$\sigma$が状態に比例すれば対数、平方根に比例すれば平方根が変換になる（\cref{tab:07-lamperti}）。定数の倍率は$\dd W$の係数を$1$にそろえるためである。
+
+\begin{center}\small
+\captionof{table}{ランペルティ変換の例。定数は正とする}\label{tab:07-lamperti}
+\begin{tabular}{llll}
+\toprule
+元の方程式 & $D$ & $Y=F(X)$ & $Y$のドリフト$b_Y(y)$ \\
+\midrule
+幾何ブラウン運動$aX\,\dd t+\nu X\,\dd W$ & $(0,\infty)$ & $\nu^{-1}\log X$ & $a/\nu-\nu/2$ \\
+ロジスティック（\cref{sec:07-logistic}） & $(0,\infty)$ & $\nu^{-1}\log X$ & $r(1-e^{\nu y}/K)/\nu-\nu/2$ \\
+CIR（\cref{sec:07-cir}） & $(0,\infty)$ & $2\sqrt X/\nu$ & $\dfrac{4\kappa\mu-\nu^2}{2\nu^2y}-\dfrac{\kappa y}2$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+CIRの行は$x_0\to0$として定数を選んだ。$D=(0,\infty)$を使うには、解が$0$に到達しないことが要る。これは$2\kappa\mu\ge\nu^2$なら成り立つ（\cref{thm:07-cirex}、引用）。このとき$4\kappa\mu-\nu^2\ge\nu^2>0$で、ドリフトの$1/y$の項が$Y$を$0$から押し返す。拡散係数の扱いにくさは、ドリフトの特異性に移る。変換で問題がなくなるわけではない。
+
+\section{CIR過程}\label{sec:07-cir}
+
+金利や分子数のように負にならず、平均に戻り、ばらつきが値とともに大きくなる量には、\emphx{CIR過程}
+\begin{equation}\label{eq:07-cir}
+\dd X_t=\kappa(\mu-X_t)\,\dd t+\nu\sqrt{X_t^+}\,\dd W_t,\qquad X_0=\xi\ge0\qquad(\text{伊藤型、}\kappa,\mu,\nu>0)
+\end{equation}
+を使う（$x^+=\max(x,0)$）。拡散係数$\sqrt{x}$は$0$の近くでリプシッツ連続でないので、第6章の定理は使えない。存在と一意性は、この冊では証明せず引用する。
+
+平方根が現れる理由を、形式的に見ておく\ \Keishiki{}。大きさ$X$の集団が、独立な多数の寄与からできているとする。短い時間の変化量は独立な変化の和なので、その分散は寄与の個数、つまり$X$に比例する。したがって標準偏差は$\sqrt X$に比例する。環境がゆらぐ場合（全員が同じ雑音を受ける）は標準偏差が$X$に比例し、\cref{sec:07-logistic}の形になる。どちらの雑音かで、$0$の近くの振る舞いが違う。
+
+\begin{teiri}[CIR過程の解の性質]\label{thm:07-cirex}
+$\xi=x\ge0$（定数）、(A)（$d=m=1$）とする。このとき\cref{eq:07-cir}の強解があり、道ごとの一意性が成り立ち、解は$X_t\ge0$である。$2\kappa\mu\ge\nu^2$で$x>0$なら$0$に到達せず、$2\kappa\mu<\nu^2$なら到達する。定常分布は形状$2\kappa\mu/\nu^2$、率$2\kappa/\nu^2$のガンマ分布である。\ \Inyou
+\end{teiri}
+
+道ごとの一意性は\cite{yamada1971}、境界の振る舞いは\cite{feller1951}の扱う主題であり、金利のモデルとしての利用は\cite{cir1985}による。証明はPR5第1章（存在と一意性）と第4章（境界と定常分布）で扱う予定である。一方、モーメントは、解があれば伊藤の公式と平均の方程式だけで計算できる。
+
+\begin{teiri}[CIR過程のモーメント]\label{thm:07-cirmom}
+次を仮定する。(H1) (A)。(H2) $X$は\cref{eq:07-cir}の解（定義6.1）で、すべての$t$で$X_t\ge0$。(H3) $\E\xi^2<\infty$。このとき、$0\le s\le t$で
+\begin{align*}
+\E[X_t\mid\mathcal F_s]&=\mu+(X_s-\mu)e^{-\kappa(t-s)}\quad\text{(a.s.)},\\
+\E X_t&=\mu+(\E\xi-\mu)e^{-\kappa t},\\
+\Var(X_t)&=e^{-2\kappa t}\Var\xi+\frac{\nu^2\mu}{2\kappa}\bigl(1-e^{-2\kappa t}\bigr)+\frac{\nu^2(\E\xi-\mu)}{\kappa}\bigl(e^{-\kappa t}-e^{-2\kappa t}\bigr).\qquad\Shoumei
+\end{align*}
+\end{teiri}
+\begin{proof}
+係数$\kappa(\mu-x)$、$\nu\sqrt{x^+}$は高々1次の増大なので、(H3)と\cref{prop:06-moment}（$p=2$）より$\E\sup_{t\le T}X_t^2<\infty$。$Z_t=e^{\kappa t}(X_t-\mu)$に積の公式を使うと、$\dd Z=e^{\kappa t}\nu\sqrt{X_t}\,\dd W$（(H2)より$X^+=X$）で、ドリフトは消える。$\E\int_0^Te^{2\kappa t}\nu^2X_t\,\dd t<\infty$だから$Z$はマルチンゲールであり、第1式が従う。両辺の平均から第2式。また
+\[
+X_t-\mu=e^{-\kappa t}(\xi-\mu)+\nu\int_0^te^{-\kappa(t-s)}\sqrt{X_s}\,\dd W_s
+\]
+の確率積分$J_t$は、$\E[J_t\mid\mathcal F_0]=0$なので$\mathcal F_0$-可測な$\xi-\E\xi$と無相関である。$X_t-\E X_t=e^{-\kappa t}(\xi-\E\xi)+J_t$、等長性より
+\[
+\Var X_t=e^{-2\kappa t}\Var\xi+\nu^2\int_0^te^{-2\kappa(t-s)}\E X_s\,\dd s .
+\]
+第2式を入れて積分すると第3式になる。
+\end{proof}
+
+解は$0$に着いても、そこにとどまり続けることはない。有理数$a<a'$をとり、$\eta_a=\inf\{t\ge a:X_t\ne0\}$とする。$(a,a'\wedge\eta_a]$では被積分過程$\nu\sqrt{X_s}$が$0$なので、$\{\eta_a\ge a'\}$の上で区間$[a,a']$の確率積分の増分は$0$である（a.s.）。このとき積分の方程式の右辺の増分は$\kappa\mu(a'-a)>0$となり、左辺の増分$0$に反する。長さが正の区間は有理数を端点とする区間を含み、そのような区間は可算個である。
+
+定常分布の形状$q=2\kappa\mu/\nu^2$、率$2\kappa/\nu^2$のガンマ分布は、平均$\mu$、分散$\mu\nu^2/(2\kappa)$で、\cref{thm:07-cirmom}の$t\to\infty$の極限と一致する。$\xi=x$が定数のときは$\Var X_t=\frac{x\nu^2}\kappa(e^{-\kappa t}-e^{-2\kappa t})+\frac{\mu\nu^2}{2\kappa}(1-e^{-\kappa t})^2$と書き直せる。共分散は第1式より$\Cov(X_s,X_t)=e^{-\kappa(t-s)}\Var X_s$（$s\le t$）で、定常状態の自己相関はOU過程と同じ$e^{-\kappa\tau}$になる。自己相関が同じでも分布は違うので、2つの区別には高次の性質が要る。
+
+\noindent\textbf{仮定を外すと。}(H2)の$X_t\ge0$を外し、$\xi=x<0$（定数）とする。$X$が負の間は拡散係数が$0$なので、解は$t_0=\kappa^{-1}\log((\mu-x)/\mu)$まで$X_t=\mu+(x-\mu)e^{-\kappa t}$で、雑音を受けない（$t_0$より後は、\cref{thm:07-cirex}により$0$から出発する解をつなぐ）。したがって$0\le t\le t_0$で$\Var X_t=0$である。ところが定理の第3式の右辺は、$q=e^{-\kappa t}$とおくと$\frac{\nu^2}{2\kappa}(1-q)\{\mu+(2x-\mu)q\}$で、$t=t_0$では$\{\ \}=\mu x/(\mu-x)<0$だから負になる。
+
+\begin{reidai}[ずれが半分になる時刻のばらつき]\label{reidai:07-cirhalf}
+\cref{eq:07-cir}で$\kappa=1$、$\mu=2$、$\nu=1$、$X_0=5$とする。非負の解について、$\E X_t$が初期値と水準のちょうど中間になる時刻の$\Var X_t$と、$t\to\infty$の平均と分散を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:07-cirhalf}
+\cref{thm:07-cirex}より非負の解があり、$\E\xi^2=25<\infty$なので\cref{thm:07-cirmom}が使える。$\E X_t=2+3e^{-t}$が$7/2$になるのは$e^{-t}=1/2$、つまり$t=\log2$である。第3式は$\Var\xi=0$で$\Var X_t=\tfrac{\nu^2\mu}{2\kappa}(1-e^{-2t})+\tfrac{\nu^2(5-\mu)}{\kappa}(e^{-t}-e^{-2t})$だから、
+\[
+\Var X_{\log2}=1\cdot\frac34+3\cdot\frac14=\boldsymbol{\frac32}.
+\]
+$t\to\infty$では$\boldsymbol{\E X_t\to2}$、$\boldsymbol{\Var X_t\to1}$である。この時刻の分散は、長い時間の後の値より大きい。出発点が高く、雑音の強さ$\nu\sqrt X$が大きい時間を通るためである。
+\end{kaitou}
+
+次数$d=4\kappa\mu/\nu^2$が整数のときは、OU過程の2乗和から解を作れる。
+
+\begin{meidai}[OU過程の2乗和]\label{prop:07-square}
+(H1) (A)（$m=d$次元）。(H2) $Y^i$は$\dd Y^i=-\frac\kappa2Y^i\,\dd t+\frac\nu2\,\dd W^i$（定数の初期値$y_i$）の解。$X=\sum_i(Y^i)^2$とおく。このとき、ある$(\mathcal F_t)$-ブラウン運動$B$があって、$\dd X=\kappa(\mu-X)\,\dd t+\nu\sqrt X\,\dd B$、$\mu=d\nu^2/(4\kappa)$である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+伊藤の公式より$\dd X=\sum_i\{2Y^i\,\dd Y^i+\frac{\nu^2}4\dd t\}=(\frac{d\nu^2}4-\kappa X)\,\dd t+\nu\sum_iY^i\,\dd W^i$。$X>0$では$H^i=Y^i/\sqrt X$、$X=0$では$H=(1,0,\dots,0)$とおく。$H$は発展的可測で$\abs H=1$だから、$B=\sum_i\int H^i\,\dd W^i$は連続な局所マルチンゲールで、独立な成分は$\langle W^i,W^j\rangle=0$（$i\ne j$）なので$\langle B\rangle_t=\int_0^t\abs H^2\,\dd s=t$。レヴィの特徴づけ（PR3 定理12.11。$(\mathcal F_t)$は通常の条件をみたし、$B_0=0$）より$B$は$(\mathcal F_t)$-ブラウン運動である。$X=0$では$Y=0$なので、どちらの場合も$\sqrt X\,H^i=Y^i$。結合則より$\int\sqrt X\,\dd B=\sum_i\int Y^i\,\dd W^i$。
+\end{proof}
+
+\noindent\textbf{$d=1$の場合が示すこと。}$d=1$では$X=Y^2$、$\mu=\nu^2/(4\kappa)$で、$2\kappa\mu=\nu^2/2<\nu^2$である。$y_1>0$とする。どの$t>0$でも$Y_t$は分散が正の正規分布に従うので$\Prob(Y_t<0)>0$で、道は連続だから、$Y_t<0$なら$[0,t]$のどこかで$Y=0$になる。よって$X$は正の確率で$0$に到達する。\cref{thm:07-cirex}の条件$2\kappa\mu<\nu^2$の場合の振る舞いが、この特別な場合には確かめられた。一般の$2\kappa\mu<\nu^2$については、ここでは証明していない。
+
+ここで作った$B$は$Y$から作った雑音である。あらかじめ与えた$W$で駆動する強解を作ったのではない（弱い意味の解。PR5第1章）。
+
+\section{確率ロジスティックモデル}\label{sec:07-logistic}
+
+個体数$X$の増加率が環境の変動でゆらぐとする。増加率$r$を$r+\nu\dot W$に置き換え、伊藤型で解釈すると
+\begin{equation}\label{eq:07-logistic}
+\dd X_t=rX_t\Bigl(1-\frac{X_t}K\Bigr)\dd t+\nu X_t\,\dd W_t,\qquad X_0=x>0 .
+\end{equation}
+$Y=1/X$に形式的に伊藤の公式を使うと$\dd Y=\{(\nu^2-r)Y+r/K\}\,\dd t-\nu Y\,\dd W$で、線形になる。\cref{thm:07-linear}から式の形を読み取り、その式が解であることを直接確かめる。
+
+\begin{teiri}[ロジスティックSDEの解]\label{thm:07-logistic}
+(H1) (A)（$d=m=1$）。(H2) $r,K>0$、$\nu\in\R$は定数。(H3) 初期値$x>0$（定数）。$\Phi_t=\exp\{(r-\frac12\nu^2)t+\nu W_t\}$とおくと、
+\begin{equation}\label{eq:07-logsol}
+X_t=\frac{x\,\Phi_t}{1+\dfrac{rx}K\displaystyle\int_0^t\Phi_s\,\dd s}
+\end{equation}
+は、すべての$t$で$0<X_t\le x\Phi_t$となる強解であり、\cref{eq:07-logistic}の解（定義6.1）はこれと区別不能である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$U_t=\frac1x+\frac rK\int_0^t\Phi_s\,\dd s$は$C^1$級で$U\ge1/x>0$、$X=\Phi/U$である。$\dd\Phi=\Phi(r\,\dd t+\nu\,\dd W)$、$\dd(1/U)=-(r/K)\Phi U^{-2}\,\dd t$で、$1/U$は有界変動だから、積の公式より
+\[
+\dd X=\frac1U\,\dd\Phi+\Phi\,\dd\Bigl(\frac1U\Bigr)=X(r\,\dd t+\nu\,\dd W)-\frac rKX^2\,\dd t .
+\]
+$U\ge1/x$より$0<X\le x\Phi$。一意性は、係数が局所リプシッツで$b(0)=\sigma(0)=0$だから\cref{thm:06-local}の(L1)、(L2)をみたす。上の解はすべての時刻で定義される解なので局所解であり、\cref{thm:06-local}(b)より最大解に一致し、爆発しない。別の解$X'$も局所解だから、同じ理由で$X'$は最大解と一致する。強解であることは\cref{thm:06-local}(a)の$\mathcal G_t$-可測性による。
+\end{proof}
+
+\noindent\textbf{(H3)の$x>0$だけを外すと}爆発しうる。$x<0$では\cref{eq:07-logsol}の分母が$1-\frac{r\abs x}K\int_0^t\Phi$となる。$r>\nu^2/2$なら$\Phi_s\to\infty$（$W_s/s\to0$）で積分は発散するから、分母がa.s.に有限の時刻で$0$になり、$X\to-\infty$となる。$x=0$では$X\equiv0$である。
+
+\noindent\textbf{長い時間の後。}$r<\nu^2/2$なら、$0<X_t\le x\Phi_t\to0$（a.s.）で、個体群は絶滅に向かう（有限の時刻に$0$にはならない）。雑音のない$\nu=0$では必ず$K$に近づくから、ゆらぎが大きいと結論が変わる。同じモデルをストラトノビッチ型$\nu X\circ\dd W$と読むと、\cref{thm:05-conv}の補正項$\frac12\nu^2x$がドリフトに加わって、伊藤型の増加率が$r+\nu^2/2$になる。絶滅の条件は解釈で変わる（\cref{enshu:07-B4}）。どちらを使うかはモデルの問題で、数学では決まらない（\cref{sec:05-model}）。
+
+\begin{reidai}[対数の方程式]\label{reidai:07-log}
+\cref{eq:07-logistic}の解に対し、$\log X_t$の方程式を書け。
+\end{reidai}
+\begin{kaitou}{reidai:07-log}
+\cref{thm:07-logistic}より$X_t>0$なので、\cref{thm:07-lamperti}（$D=(0,\infty)$、$\sigma=\nu x$、$\nu>0$）と同じ計算、または\cref{thm:03-open}を$\log$に使うと
+\[
+\log X_t=\log x+\Bigl(r-\frac{\nu^2}2\Bigr)t-\frac rK\int_0^tX_s\,\dd s+\nu W_t .
+\]
+雑音が加法的になり、ドリフトは$X$の時間平均で抑えられる。
+\end{kaitou}
+
+\begin{reidai}[平均は雑音のない解より下にある]\label{reidai:07-mean}
+\cref{eq:07-logistic}の解の平均$m(t)=\E X_t$は、雑音のないロジスティック方程式の解$y(t)$（$y(0)=x$）以下であることを示せ。
+\end{reidai}
+\begin{kaitou}{reidai:07-mean}
+\cref{thm:07-logistic}より$0<X_t\le x\Phi_t$で、$\Phi$は$\dd\Phi=\Phi(r\,\dd t+\nu\,\dd W)$の解なので\cref{prop:06-moment}より各$p\ge2$で$\E\sup_{t\le T}\Phi_t^p<\infty$である。よって$\int X\,\dd W$はマルチンゲールで
+\[
+m(t)=x+\int_0^t\Bigl(r\,m(s)-\frac rK\E X_s^2\Bigr)\dd s .
+\]
+道は連続で優関数$(x\Phi)^2$があるので、被積分関数は連続で$m$は$C^1$級である。$\E X^2\ge m^2$より$m'\le rm(1-m/K)$。$m>0$だから$(1/m)'=-m'/m^2\ge -r/m+r/K$、つまり$(e^{rt}/m)'\ge(r/K)e^{rt}$。積分して
+\[
+\frac1{m(t)}\ge\frac{e^{-rt}}x+\frac{1-e^{-rt}}K=\frac1{y(t)} .
+\]
+よって$\boldsymbol{m(t)\le y(t)}$。右辺の非線形項があると、平均の方程式は$\E X^2$を含んで閉じない。雑音は平均を下げる向きに働く。
+\end{kaitou}
+
+\section{数値実験}\label{sec:07-num}
+
+OU過程では\cref{thm:07-trans}により、刻み$h$のまま誤差なく道を生成できる。陽的オイラー法$X_{k+1}=X_k+\theta(\mu-X_k)h+\sigma\Delta W_k$は、定常分散が$\frac{\sigma^2}{2\theta}\cdot\frac1{1-\theta h/2}$（$0<\theta h<2$）になる。調べたのは次の7つの量である。$\theta=\sigma=1$、$\mu=0$、$X_0=0$のOU過程の時刻$8$の分散を、厳密な遷移（$h=0.5$）とオイラー法（$h=0.5,0.125$）で求める（道$10^6$本ずつ）。雑音が速度にだけ入る振動子（\cref{reidai:07-osc}で$k=2$、$\gamma=\nu=1$）は、原点から出発したオイラー法（$h=0.05$、道$4\times10^5$本）の時刻$25$の分散$p$、$s$を、離散の連鎖の定常値と比べる（連続の方程式の値は$p=0.25$、$s=0.5$）。積分観測$I_t=\int_0^tX_s\,\dd s$（\cref{enshu:07-D1}）は、時刻$1$の$\Var I_1$と$\Cov(X_1,I_1)$を、厳密な遷移（$h=0.01$、道$4\times10^5$本）と台形則の積分で求め、連続の値と比べる。
+
+乱数の種は$20261226$で、\texttt{SeedSequence.spawn}で流れを分けた。合否の基準は実行の前に固定した。ずれが標準誤差の$z$倍以内で、標準誤差が理論値の$2\%$以下なら合格とする（$z$は比較の数$k=7$に対し両側$0.005/k$の点で、$z=3.384$）。結果は7つとも合格だった（\cref{tab:07-sim}、\cref{fig:07-sim}）。$95\%$信頼区間は、推定値$\pm1.96\times$標準誤差である。
+
+\Needspace{14\baselineskip}
+\begin{center}\small
+\captionof{table}{数値実験の結果（$\theta=\sigma=1$のOU過程、振動子、積分観測）}\label{tab:07-sim}
+\begin{tabular}{lccc}
+\toprule
+量 & 理論値 & 推定値 & 標準誤差 \\
+\midrule
+$\Var X_8$、厳密な遷移（$h=0.5$） & $0.50000$ & $0.50086$ & $0.00071$ \\
+$\Var X_8$、オイラー法（$h=0.5$） & $0.66667$ & $0.66673$ & $0.00094$ \\
+$\Var X_8$、オイラー法（$h=0.125$） & $0.53333$ & $0.53308$ & $0.00075$ \\
+振動子の位置の分散$p$（$h=0.05$） & $0.27813$ & $0.27792$ & $0.00062$ \\
+振動子の速度の分散$s$（$h=0.05$） & $0.56907$ & $0.56732$ & $0.00127$ \\
+$\Var I_1$ & $0.16809$ & $0.16836$ & $0.00038$ \\
+$\Cov(X_1,I_1)$ & $0.19979$ & $0.19969$ & $0.00053$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+オイラー法の偏りは道の数を増やしても消えず、$h$を小さくして初めて減る。$h=0.5$でも定常分散が$33\%$大きい。厳密な遷移が使える方程式は、こうした離散化の誤りを調べる基準になる。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{第1版/figs/ch07_sim.pdf}
+\caption{左：$a=0$、$b=1$、$\sigma=T=1$のブラウン橋の道（4本。分布が同じ$W_t-tW_1+t$で描いた。破線は平均$t$）。右：オイラー法の定常分散と刻み幅（実線は理論式、点は推定値、破線は厳密な値）。}
+\label{fig:07-sim}
+\end{figure}
+
+\begin{pointbox}[この章で証明したこと、引用したこと]
+\textbf{証明した}：\cref{thm:07-linear,thm:07-vec,thm:07-trans,thm:07-oustat,thm:07-lyap,thm:07-necess,thm:07-bridge,thm:07-lamperti,thm:07-cirmom,thm:07-logistic}、可換な場合と2乗和の構成。\textbf{引用した}：\cref{thm:07-cirex}（CIR過程の存在、一意性、境界、定常分布）とレヴィの特徴づけ。\textbf{文献}：線形の方程式は\cite{karatzas1991,oksendal2003}の扱う主題である。
+\end{pointbox}
+
+\Needspace{18\baselineskip}
+\begin{summarybox}
+(A)を仮定し、$\xi$は有限で$\mathcal F_0$-可測とする。方程式は断りがなければ伊藤型。
+\begin{itemize}
+\item 係数が$\omega$によらず各$[0,T]$で有界な線形SDEは、$\Phi_t$を使う公式をもち、解はそれだけ。$\dd s$の積分は$\alpha-B\beta$（\cref{thm:07-linear}）。$\E\xi^2<\infty$なら平均と分散の方程式（\cref{prop:07-moment}）。
+\item 定数係数の加法的雑音では$\Sigma'=A\Sigma+\Sigma A\transp+\sigma\sigma\transp$（$\E\abs\xi^2<\infty$）。$f=0$で$A$の固有値の実部がすべて負なら、定常分布は$\Normal(0,\Sigma_\infty)$ただ1つ。$(A,\sigma)$が可制御なら、この固有値の条件は定常分布があるために必要でもある。
+\item 乗法的雑音の行列の式$\exp\{(A-\frac12B^2)t+BW_t\}\xi$は$AB=BA$のときの解である。
+\item OU過程（$\theta>0$）の定常分布は$\Normal(\mu,\sigma^2/(2\theta))$、定常な自己共分散は$\frac{\sigma^2}{2\theta}e^{-\theta\abs{t-s}}$。
+\item ブラウン橋の方程式の解は、$t\to T$で$b$に届き、分布はブラウン橋を写したもの。
+\item $b$が連続、$\sigma>0$が$C^1$級で、解が開区間$D$から出ないなら、$F=\int\dd x/\sigma$で拡散係数を$1$にできる。
+\item CIR過程のモーメントは、非負の解と$\E\xi^2<\infty$から計算できる。ロジスティックSDEは正の初期値で正の明示解をもつ。
+\end{itemize}
+\textbf{訳語}：オルンシュタイン・ウーレンベック過程（Ornstein--Uhlenbeck process）、リヤプノフ方程式（Lyapunov equation）、可制御（controllable）、定常分布（stationary distribution）、ブラウン橋（Brownian bridge）、ランペルティ変換（Lamperti transform）。
+\end{summarybox}
+
+\Needspace{12\baselineskip}
+\section{演習}\label{sec:07-ex}
+
+解答はこの章の直後にある。断りがなければ(A)を仮定し、方程式は伊藤型、$d=m=1$とする。
+
+\begin{enshu}\label{enshu:07-A1}\Nan{A}（目安10分。道具：\cref{thm:07-linear,prop:07-moment}）\quad
+$\dd X=-X\,\dd t+e^{-t}\,\dd W$、$X_0=0$の解を求め、$\E X_t$と$\Var X_t$を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:07-A2}\Nan{A}（目安10分。道具：\cref{thm:07-trans}）\quad
+$\dd X=2(1-X)\,\dd t+\dd W$、$X_0=3$とする。$\E X_t$、$\Var X_t$と、$s<t$に対し$\mathcal F_s$を与えたときの$X_t$の条件つき分布を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:07-A3}\Nan{A}（目安10分。道具：\cref{thm:07-lamperti}）\quad
+$\dd X=\tfrac12X\,\dd t+\sqrt{1+X^2}\,\dd W$、$X_0=x$（定数）を解け。
+\end{enshu}
+
+\begin{enshu}\label{enshu:07-A4}\Nan{A}（目安15分。道具：\cref{thm:07-lyap}）\quad
+$A=\begin{pmatrix}-1&1\\0&-2\end{pmatrix}$、$\sigma$を$2\times2$単位行列とする。$\dd X=AX\,\dd t+\sigma\,\dd W$（$W$は2次元）の定常分布を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:07-B1}\Nan{B}（目安25分。道具：\cref{thm:07-linear,prop:07-moment}）\quad
+$\dd X=X\,\dd t+(X+2)\,\dd W$、$X_0=x$（定数）を解き、$\E X_t$と$\Var X_t$を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:07-B2}\Nan{B}（目安20分。道具：\cref{thm:07-bridge}、PR2 定理9.9、付表）\quad
+$\dd X=\dfrac{2-X}{2-t}\,\dd t+2\,\dd W$、$X_0=0$（$0\le t<2$）とする。(1) $\E X_t$、$\Var X_t$、$\Cov(X_1,X_{3/2})$を求めよ。(2) $X_1=y$を与えたときの$X_{3/2}$の条件つき分布を求めよ。(3) $\Prob(X_{3/2}>2\mid X_1=0)$を求めよ。(4) $X$の有限次元分布が、$t+2\bigl(W_t-\tfrac t2W_2\bigr)$（$0\le t<2$）のものと等しいことを示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:07-B3}\Nan{B}（目安25分。道具：\cref{thm:07-oustat}、PR2 定理9.9）\quad
+定常なOU過程（\cref{eq:07-ou}、$\theta,\sigma>0$、$X_0$は定常分布に従う）と$s<t$について、$(X_s,X_t)$と$(X_t,X_s)$が同じ分布をもつことを示し、$X_t$を与えたときの$X_s$の条件つき分布を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:07-B4}\Nan{B}（目安30分。道具：\cref{thm:05-conv,thm:07-logistic}）\quad
+$\dd X=rX(1-X/K)\,\dd t+\nu X\circ\dd W$（ストラトノビッチ型）、$X_0=x>0$、$r,K>0$を考える。解を式で書き、$t\to\infty$で$X_t\to0$となる事象の確率が$0$であることを示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:07-B5}\Nan{B}（目安25分。道具：\cref{thm:07-cirmom}）\quad
+\cref{eq:07-cir}（$\kappa,\mu,\nu>0$）の非負の解で、$X_0$が$\mathcal F_0$-可測、$\E X_0=\mu$、$\Var X_0=\mu\nu^2/(2\kappa)$であるとする。$\E X_t$、$\Var X_t$が$t$によらないことを示し、$\Corr(X_s,X_t)$を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:07-B6}\Nan{B}（目安25分。道具：\cref{thm:07-necess,thm:07-vec}）\quad
+$R=\begin{pmatrix}0&1\\-1&0\end{pmatrix}$とする。(1) $\dd X=RX\,\dd t+\dd W$（$W$は2次元）は定常分布をもたないことを示せ。(2) 雑音がない$\dd X=RX\,\dd t$では定常分布が無限個あることを示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:07-C1}\Nan{C}（目安60分。道具：\cref{thm:07-linear}、PR3 定理11.5、ボレル・カンテリの補題）\quad
+$\kappa>0$、$T>0$とする。$\dd X=-\dfrac{\kappa X}{T-t}\,\dd t+\dd W$、$X_0=0$（$t<T$）を解き、分散を求め、すべての$\kappa>0$で$t\uparrow T$のとき$X_t\to0$（a.s.）を示せ。
+\end{enshu}
+
+\Needspace{6\baselineskip}
+\begin{enshu}\label{enshu:07-C2}\Nan{C}（目安50分。道具：\cref{prop:06-moment}、伊藤の公式）\quad
+$\dd X^1=X^2\,\dd t$、$\dd X^2=X^1\,\dd W$、$(X^1_0,X^2_0)=(1,0)$を考える。(1) 解がただ1つあることと、平均を示せ。(2) 2次モーメント$p_{ij}(t)=\E[X^i_tX^j_t]$のみたす方程式を導け。(3) $p_{11}$を式で表し、$t\to\infty$での増え方を調べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:07-C3}\Nan{C}（目安60分。道具：\cref{thm:07-logistic,reidai:07-log}、強大数の法則）\quad
+$\dd X=rX(1-X/K)\,\dd t+\nu X\,\dd W$、$X_0=x>0$、$r,K>0$、$\nu\ne0$、$r>\nu^2/2$とする。a.s.で$\dfrac1t\displaystyle\int_0^tX_s\,\dd s\to K\Bigl(1-\dfrac{\nu^2}{2r}\Bigr)$を示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:07-D1}\Nan{D}（目安3時間。道具：\cref{thm:07-vec,lem:07-wiener}）\quad
+$\dd X=\theta(\mu-X)\,\dd t+\sigma\,\dd W$（$\theta,\sigma>0$）、$X_0=x$（定数）、$I_t=\int_0^tX_s\,\dd s$とする。
+(1) $(X_t,I_t)$の同時分布を求めよ。(2) $X_0$が定常分布に従う場合の共分散行列を求めよ。(3) 定常な場合に、区間ごとの積分$Y_k=\int_{(k-1)\Delta}^{k\Delta}X_s\,\dd s$の列の自己共分散を求めよ。(4) $Y_1,\dots,Y_n$だけから$\theta$を推定する方法を考え、数値で確かめよ。
+\end{enshu}

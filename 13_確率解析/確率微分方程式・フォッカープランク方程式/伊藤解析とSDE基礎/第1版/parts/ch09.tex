@@ -1,0 +1,890 @@
+\chapter{オイラー・丸山法と強収束、弱収束}\label{ch:09}
+
+\begin{goalbox}
+\begin{enumerate}
+\item オイラー・丸山法を書き下し、近似の道を厳密解と比べられる形（同じ$W$を使う、連続時間に延ばす）にできる。
+\item 強収束と弱収束の違いを、例を挙げて説明できる。
+\item 係数が大域リプシッツのとき強収束の次数$1/2$を証明でき、定数が刻み幅によらない理由を言える。
+\item 加法的雑音で次数が$1$に上がることと、一般には$1/2$から上がらないことを示せる。
+\item 後退方程式の解が滑らかであるという仮定のもとで、弱収束の次数$1$を1刻みごとの誤差から導ける。
+\item 平均二乗誤差を偏りと分散に分け、精度$\varepsilon$に必要な計算量が$\varepsilon^{-3}$になることを示せる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad この冊の第2章（伊藤積分、積分の局所化）、第3章（伊藤の公式、積の公式）、第6章（強解の存在と一意性、モーメント評価、グロンウォールの不等式）。第5章と第7章は例で使う。第8章の生成作用素$L$の記号を使うが、第8章の定理は弱収束の節の読み方にだけ関係する。PR1（測度論・ルベーグ積分）の単調収束定理、優収束定理、フビニの定理。第4章の結果は使わない。
+
+\noindent\textbf{この章の位置}\quad 第6章で解があることを示し、第7章で式で解ける方程式を集めた。大部分の方程式は式で解けないので、時間を刻んで数値的に解く。この章は、その近似が真の解にどれくらい近いかを、刻み幅の式で評価する。第5章では「離散時刻の更新で雑音が更新前の状態と独立なら伊藤型」と述べ、収束は後回しにした。第6章では超線形な係数で発散する実験を見た。この章でその2つに答える。高次の方法（ミルシュタイン法など）と発散の対策は第10章で扱う予定である。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{証明なしに使う定理（番号はこの冊のもの）}\label{tab:09-pre}
+\begin{tabular}{L{40mm}L{116mm}}
+\toprule
+番号 & この章で使う形 \\
+\midrule
+\cref{thm:06-main} & 大域リプシッツ、高々1次の増大、$\E\abs\xi^2<\infty$なら強解がただ1つあり、$\E\sup_{t\le T}\abs{X_t}^2<\infty$ \\
+\cref{prop:06-moment} & 高々1次の増大と$\E\abs\xi^p<\infty$（$p\ge2$）なら、解は$\E\sup_{t\le T}\abs{X_t}^p\le C(1+\E\abs\xi^p)$ \\
+\cref{lem:06-gronwall} & グロンウォールの不等式（有界な関数$u$について$u(t)\le\alpha+\beta\int_0^tu$なら$u(t)\le\alpha e^{\beta t}$） \\
+\cref{lem:06-mom} & 可予測な$H$で$\int_0^T\abs H^2\dd r<\infty$（a.s.）なら、$p\ge2$で確率積分の$p$次の上限の評価。$p=2$の定数は$4$ \\
+\cref{cor:03-multiproc,thm:03-multi,cor:03-product} & 伊藤過程の公式、多次元の伊藤の公式（連続セミマルチンゲール）、積の公式 \\
+\cref{thm:02-ito} & $\E\int_0^T\abs H^2\dd s<\infty$なら$\int H\,\dd W$はマルチンゲールで平均$0$ \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+{\small
+\begin{longtable}{L{40mm}L{116mm}}
+\caption{この章の記号}\label{tab:09-symbols}\\
+\toprule
+記号 & 意味 \\
+\midrule
+\endfirsthead
+\toprule
+記号 & 意味（続き） \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\textbf{(A)} & 第2章の仮定。$(\mathcal F_t)$は通常の条件をみたし、$W$は$m$次元の$(\mathcal F_t)$-ブラウン運動 \\
+$b,\sigma$ & $\R^d$上の係数。この章では、断らなければ時刻によらない。$\sigma(x)$は$d\times m$行列 \\
+$\abs{\cdot}$ & ベクトルはユークリッドの長さ、行列は成分の2乗和の平方根（第6章と同じ） \\
+$X$、$\xi$ & 解と初期値（$\mathcal F_0$-可測） \\
+$T$、$N$、$h=T/N$、$t_n=nh$ & 終わりの時刻、刻みの数、刻み幅、格子点 \\
+$\Delta W_n=W_{t_{n+1}}-W_{t_n}$ & ブラウン運動の増分 \\
+$Y_n$ & 格子点$t_n$でのオイラー・丸山法の値 \\
+$\bar Y_t$、$\eta(s)$ & 連続時間に延ばした近似と、$s$の直前の格子点（\cref{def:09-em}） \\
+$\bar\eta(s)=\eta(s)+h$ & $s$の直後の格子点 \\
+$e_t=X_t-\bar Y_t$ & 誤差の過程 \\
+$a=\sigma\sigma\transp$、$L^z$ & 拡散行列。$L^z$は係数を点$z$の値に固定した作用素（\cref{sec:09-weak}） \\
+$K$ & リプシッツ定数（増大の定数も兼ねる） \\
+$C$、$C_p$ & $h$によらない定数。行ごとに違う値でもよい \\
+$M$ & モンテカルロの道の数。第8章の$M^f$とは別 \\
+$\theta$ & 例と演習のドリフトの母数（OU過程など） \\
+$\mu_f$、$\hat\mu_f$、$m_h$ & 知りたい値$\E f(X_T)$、その推定量、近似の平均$\E f(Y_N)$（\cref{sec:09-cost}）。$\mu_f$はドリフトの係数$\mu$とは別 \\
+$\varepsilon$ & 目標の精度（\cref{sec:09-cost}） \\
+\end{longtable}
+}
+
+\section{2種類の誤差}\label{sec:09-why}
+
+常微分方程式$x'=b(x)$では、オイラー法$y_{n+1}=y_n+b(y_n)h$の誤差は、ふつう$h$に比例する。理由は2段で説明できる。(i) 1刻みの間の真の解は$x(t_{n+1})=x(t_n)+\int_{t_n}^{t_{n+1}}b(x(s))\,\dd s$で、$b(x(s))$を$b(x(t_n))$に置き換えた誤差は、$x(s)$が$h$の大きさしか動かないので$h\cdot h=h^2$の大きさである。(ii) これが$N=T/h$回積み重なって$h$の大きさになる。(ii)では、前の誤差が次の刻みで大きくなる倍率を$1+Ch$で抑える必要があり、そこでリプシッツ条件を使う。
+
+\noindent\textbf{常微分方程式の場合を数で見る。}$x'=x$、$x(0)=1$、$T=1$では$y_N=(1+h)^{N}$で、真の値は$e=2.7183$である。
+\begin{center}\small
+\begin{tabular}{lrrrr}
+\toprule
+$h$ & $1/4$ & $1/8$ & $1/16$ & $1/32$ \\
+\midrule
+$y_N=(1+h)^N$ & $2.4414$ & $2.5658$ & $2.6379$ & $2.6770$ \\
+誤差$e-y_N$ & $0.2769$ & $0.1525$ & $0.0804$ & $0.0413$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+\noindent 刻みを半分にすると誤差はほぼ半分になる（1次）。この表の誤差が、\cref{sec:09-sharp}の確率微分方程式の2乗誤差と同じ値になることを後で見る。
+
+確率微分方程式では(i)が変わる。増分$\Delta W_n$は平均$0$、分散$h$なので、大きさは$\sqrt h$の程度である。1刻みの間に解が$\sqrt h$動くので、係数を始点の値に固定した誤差も$\sqrt h$の大きさで、常微分方程式のときの$h$より大きい。ただしこの誤差は平均が$0$に近く、刻みをまたいで打ち消し合うことがある。どこまで打ち消し合うかで次数が決まる。
+
+さらに「近い」の意味が2つある。$Y'_T=-W_T$は$W_T$と同じ分布をもつので、どんな関数$f$でも$\E f(Y'_T)=\E f(W_T)$である。しかし道としては$\E\abs{W_T-Y'_T}^2=\E(2W_T)^2=4T$で、まったく近くない。分布だけが知りたい（期待値を計算する）のか、1本の道を追いたい（ある雑音の実現に対する応答を調べる）のかで、要求する精度が違う。
+
+\begin{teigi}[強収束と弱収束]\label{def:09-orders}
+格子の幅$h=T/N$の近似$Y_n$を考える。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $X$と$Y$を\textbf{同じ}$W$と$\xi$から作る。ある$C$と$\gamma>0$があって、すべての$h$で$\bigl(\E\max_{0\le n\le N}\abs{X_{t_n}-Y_n}^2\bigr)^{1/2}\le Ch^\gamma$となるとき、\emphx{強収束の次数}（strong order of convergence）が$\gamma$以上であるという。
+\item 関数の族$\mathcal G$のすべての$f$について、$C_f$があって$\abs{\E f(Y_N)-\E f(X_T)}\le C_fh^\beta$となるとき、$\mathcal G$に対する\emphx{弱収束の次数}（weak order of convergence）が$\beta$以上であるという。
+\end{enumerate}
+\end{teigi}
+
+\noindent 強収束では$X$と$Y$の同時分布が必要だが、弱収束は$X_T$と$Y_N$のそれぞれの分布だけで決まる。\cref{sec:09-strong}で見るように、強収束の次数$\gamma$があれば、リプシッツ連続な$f$への弱収束の次数も$\gamma$以上になる。逆は成り立たない。上の$-W_T$がその例である。なお、この「弱収束」は数値解析の言葉で、確率論の法則収束（PR2）とは、誤差の速さを問うところが違う。
+
+\section{オイラー・丸山法}\label{sec:09-em}
+
+\begin{teigi}[オイラー・丸山法と連続時間の補間]\label{def:09-em}
+(A)のもとで、$b:\R^d\to\R^d$、$\sigma:\R^d\to\R^{d\times m}$をボレル可測とし、$\xi$を$\mathcal F_0$-可測とする。$Y_0=\xi$とし、$n=0,\dots,N-1$で
+\begin{equation}\label{eq:09-em}
+Y_{n+1}=Y_n+b(Y_n)\,h+\sigma(Y_n)\,\Delta W_n
+\end{equation}
+と定める。これを\emphx{オイラー・丸山法}（Euler--Maruyama method）という。$s\in(t_n,t_{n+1}]$に対して$\eta(s)=t_n$（$\eta(0)=0$）、$Y_{\eta(s)}=Y_n$とし、$t\in[0,T]$で
+\begin{equation}\label{eq:09-interp}
+\bar Y_t=\xi+\int_0^tb(Y_{\eta(s)})\,\dd s+\int_0^t\sigma(Y_{\eta(s)})\,\dd W_s
+\end{equation}
+を\emphx{連続時間の補間}という。
+\end{teigi}
+
+\noindent 名前は丸山儀四郎の研究\cite{maruyama1955}にちなむ。$s\mapsto Y_{\eta(s)}$は、左端を除く区間で定数の左連続な適合過程なので可予測で、道ごとに有界だから、\cref{eq:09-interp}の積分は定義できる（\cref{thm:02-local}）。$t=t_n$を代入すると、区間$(t_k,t_{k+1}]$の積分は$b(Y_k)h+\sigma(Y_k)\Delta W_k$になるので、帰納的に$\bar Y_{t_n}=Y_n$である。格子点の間では
+\[
+\bar Y_t=Y_n+b(Y_n)(t-t_n)+\sigma(Y_n)(W_t-W_{t_n})\qquad(t\in[t_n,t_{n+1}])
+\]
+で、係数を始点で固定したまま、雑音は本当のブラウン運動を使う（\cref{fig:09-interp}）。補間は証明の道具であり、計算機で求めるのは格子点の値だけである。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=26mm,y=16mm,font=\small]
+\draw[->] (-0.1,0)--(3.35,0) node[right]{$t$};
+\foreach \i/\l in {0/t_0,1/t_1,2/t_2,3/t_3}{\draw (\i,0.04)--(\i,-0.04) node[below]{$\l$};\draw[dotted,gray] (\i,0)--(\i,2.4);}
+\draw[bkgray,thick] plot coordinates {(0,0.8)(0.15,1.02)(0.3,0.9)(0.45,1.25)(0.6,1.12)(0.75,1.45)(0.9,1.36)(1,1.6)(1.15,1.42)(1.3,1.7)(1.45,1.55)(1.6,1.93)(1.75,1.74)(1.9,2.05)(2,1.9)(2.15,2.15)(2.3,1.85)(2.45,1.98)(2.6,1.6)(2.75,1.72)(2.9,1.42)(3,1.55)};
+\draw[bkblue,very thick,dashed] plot coordinates {(0,0.8)(0.15,0.99)(0.3,0.86)(0.45,1.17)(0.6,1.03)(0.75,1.31)(0.9,1.2)(1,1.42)};
+\draw[bkblue,very thick,dashed] plot coordinates {(1,1.42)(1.15,1.22)(1.3,1.47)(1.45,1.29)(1.6,1.62)(1.75,1.4)(1.9,1.68)(2,1.51)};
+\draw[bkblue,very thick,dashed] plot coordinates {(2,1.51)(2.15,1.72)(2.3,1.38)(2.45,1.49)(2.6,1.08)(2.75,1.17)(2.9,0.83)(3,0.94)};
+\foreach \x/\y in {0/0.8,1/1.42,2/1.51,3/0.94}{\fill[bkblue] (\x,\y) circle (1.6pt);}
+\node[bkgray] at (0.55,1.75) {厳密解$X$};
+\node[bkblue] at (1.55,0.82) {補間$\bar Y$（点が$Y_n$）};
+\end{tikzpicture}
+\caption{オイラー・丸山法の模式図。各区間では係数を始点$Y_n$の値に固定し、雑音は厳密解と同じ$W$の道を使う。誤差は固定した係数の誤りから生じ、次の区間の始点に持ち越される。}
+\label{fig:09-interp}
+\end{figure}
+
+\noindent\textbf{1刻みの分布。}$Y_n$は$\mathcal F_{t_n}$-可測で、$\Delta W_n$は$\mathcal F_{t_n}$と独立な$\Normal(0,hI_m)$なので、$Y_n=y$という条件のもとで$Y_{n+1}$は
+\[
+\Normal\bigl(y+b(y)h,\;a(y)h\bigr),\qquad a=\sigma\sigma\transp,
+\]
+に従う。真の解の推移分布は一般に正規分布でなく、密度が式で書けないことが多い。これに対し近似の密度は、$a(y)$が正則なら書き下せる。母数$\theta$を含む係数$b_\theta,a_\theta$があり、等間隔の観測$x_0,\dots,x_n$（間隔$\Delta$）があるとき、積
+\[
+\prod_{i=0}^{n-1}\varphi_d\bigl(x_{i+1};\,x_i+b_\theta(x_i)\Delta,\;a_\theta(x_i)\Delta\bigr)
+\]
+（$\varphi_d(\cdot;\mu,V)$は$d$次元正規分布の密度）を\emphx{擬似尤度}という。真の尤度ではないので、$\Delta$を固定すると推定に偏りが残る。\cref{enshu:09-B3}で線形の場合を計算し、一般の推定理論はPR9で扱う。
+
+\noindent\textbf{例（手で1刻み）。}$\dd X=-2X\,\dd t+\dd W$、$Y_0=1$、$h=0.25$、乱数で$\Delta W_0=0.3$が出たとする。$Y_1=1+(-2)(1)(0.25)+0.3=0.8$。分布で言えば$Y_1\sim\Normal(0.5,\,0.25)$である。実際の計算では、標準正規乱数$Z$から$\Delta W_n=\sqrt h\,Z_n$を作る。
+
+\noindent\textbf{多次元の例。}雑音を受ける振動子$\dd Q=P\,\dd t$、$\dd P=-Q\,\dd t-P\,\dd t+\dd W$（第7章）は、$d=2$、$m=1$で、
+\[
+Q_{n+1}=Q_n+P_nh,\qquad P_{n+1}=P_n-(Q_n+P_n)h+\Delta W_n .
+\]
+$Q$の式には雑音が入らないが、$P$を通じて次の刻みから影響を受ける。$Q_0=1$、$P_0=0$、$h=0.5$、$\Delta W_0=0.2$、$\Delta W_1=-0.4$なら、$(Q_1,P_1)=(1,\,-0.3)$、$(Q_2,P_2)=(0.85,\,-1.05)$である。更新は、右辺をすべて\textbf{古い値}で計算してから代入する。$Q$を先に更新して、その新しい値を$P$の式に使うと、別の方法（陽的でない組み合わせ）になり、この章の定理の対象ではない。
+
+\noindent\textbf{実装の手順。}(1) $h=T/N$を決める。(2) $n=0,\dots,N-1$で、独立な標準正規乱数$Z_n\in\R^m$を作り、$\Delta W_n=\sqrt h\,Z_n$とする。(3) \eqref{eq:09-em}で更新する。(4) 期待値が目的なら道を独立に$M$本作り、$f(Y_N)$を平均する。$Z_n$の分散を$h$にしてしまう、あるいは$\sqrt h$を忘れるという誤りは、結果が刻み幅によって大きく変わるので、2つの刻み幅の結果を比べると見つけやすい。
+
+\noindent\textbf{道の結合。}同じ$W$の道に対して刻み$h$と$2h$の近似を比べるには、細かい増分を作ってから2つずつ足して粗い増分にする。$\Delta W^{(2h)}_n=\Delta W^{(h)}_{2n}+\Delta W^{(h)}_{2n+1}$である。粗い増分を新しく乱数で作ると、別の道を比べることになり、強収束の誤差は$0$に近づかない。
+
+\noindent\textbf{例（粗くする）。}$\dd X=X\,\dd W$、$X_0=1$、$h=1/4$で、4つの増分が$0.3,-0.1,0.2,0.4$だったとする。細かい近似は
+\[
+Y_4=1.3\times0.9\times1.2\times1.4=1.9656 .
+\]
+$h=1/2$の増分は$0.3+(-0.1)=0.2$と$0.2+0.4=0.6$で、$Y_2=1.2\times1.6=1.92$。厳密解は同じ道の$W_1=0.8$を使って$X_1=e^{W_1-1/2}=e^{0.3}=1.350$である。粗い近似と細かい近似は近いが、どちらも厳密解から離れることがある。1本の道では次数は見えず、多数の道の平均をとって初めて見える。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=22mm,y=10mm,font=\small]
+\draw[->] (-0.1,0)--(4.4,0) node[right]{$t$};
+\foreach \i in {0,1,2,3,4}{\draw (\i,0.05)--(\i,-0.05);}
+\node at (0,-0.65) {$0$}; \node at (2,-0.65) {$1/2$}; \node at (4,-0.65) {$1$};
+\foreach \i/\v in {0/0.3,1/-0.1,2/0.2,3/0.4}{\draw[fill=bkblue!30] (\i+0.1,0) rectangle (\i+0.9,\v*3);\pgfmathsetmacro{\yl}{\v>0 ? \v*3+0.25 : \v*3-0.25}\node at (\i+0.5,\yl) {$\v$};}
+\draw[bkorange,very thick] (0,0.6)--(2,0.6) node[midway,above=8mm]{$\Delta W^{(2h)}_0=0.2$};
+\draw[bkorange,very thick] (2,1.8)--(4,1.8) node[midway,above=1mm]{$\Delta W^{(2h)}_1=0.6$};
+\end{tikzpicture}
+\caption{道の結合。粗い刻みの増分（太線の高さ）は、細かい増分（棒の高さ）の和である。どの刻み幅の近似も、同じ$W$の道を使う。}
+\label{fig:09-couple}
+\end{figure}
+
+\section{強収束}\label{sec:09-strong}
+
+まず近似のモーメントが$h$によらず抑えられることを示す。定数が$h$によるなら、誤差の評価は刻みを細かくするほど悪くなる可能性があるので、この段階が要る。
+
+\begin{hodai}[近似のモーメント]\label{lem:09-mom}
+次を仮定する。(H1) (A)。$b,\sigma$はボレル可測で、$\abs{b(x)}+\abs{\sigma(x)}\le K(1+\abs x)$。(H2) $p\ge2$で、$\E\abs\xi^p<\infty$。このとき$T,K,p,d$だけで決まる$C_p$があって、すべての$h=T/N$で
+\[
+\E\Bigl[\sup_{t\le T}\abs{\bar Y_t}^p\Bigr]\le C_p\bigl(1+\E\abs\xi^p\bigr).\qquad\Shoumei
+\]
+\end{hodai}
+
+\begin{proof}
+\textbf{第1段（有限性）}。まず各$h$で左辺が有限であることを示す。$Y_0=\xi$は$p$次の積率をもつ。$Y_n$がもてば、$t\in[t_n,t_{n+1}]$で$\abs{\bar Y_t-Y_n}\le\abs{b(Y_n)}h+\abs{\sigma(Y_n)}\sup_{t_n\le t\le t_{n+1}}\abs{W_t-W_{t_n}}$である。右辺の上限は$\mathcal F_{t_n}$と独立で全ての次数の積率をもつので、(H1)より右辺の$p$次の平均は有限である。帰納法で$u(t)=\E\sup_{s\le t}\abs{\bar Y_s}^p$はすべての$t\le T$で有限で、$t$について非減少だから有界である。グロンウォールの不等式はこの有界性があって使える。
+
+\textbf{第2段（不等式）}。$\abs{a+b+c}^p\le3^{p-1}(\abs a^p+\abs b^p+\abs c^p)$と、ヘルダーの不等式$\abs{\int_0^sb\,\dd r}^p\le s^{p-1}\int_0^s\abs b^p\dd r$、そして\cref{lem:06-mom}（被積分過程$\sigma(Y_{\eta(r)})$は可予測で道ごとに有界。$p\ge2$）を\cref{eq:09-interp}に使うと
+\[
+u(t)\le3^{p-1}\Bigl(\E\abs\xi^p+t^{p-1}\int_0^t\E\abs{b(Y_{\eta(r)})}^p\dd r+K_pt^{p/2-1}\int_0^t\E\abs{\sigma(Y_{\eta(r)})}^p\dd r\Bigr).
+\]
+(H1)より$\abs{b(y)}^p,\abs{\sigma(y)}^p\le K^p2^{p-1}(1+\abs y^p)$で、$\eta(r)\le r$だから$\E\abs{Y_{\eta(r)}}^p\le u(r)$。$t\le T$なので、$T,K,p,d$だけで決まる定数$\alpha_0,\beta$で
+\[
+u(t)\le\alpha_0(1+\E\abs\xi^p)+\beta\int_0^tu(r)\,\dd r
+\]
+となる。\cref{lem:06-gronwall}より$u(T)\le\alpha_0e^{\beta T}(1+\E\abs\xi^p)$。定数は$h$によらない。
+\end{proof}
+
+\begin{teiri}[オイラー・丸山法の強収束]\label{thm:09-strong}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item （(A)と係数）$b,\sigma$は時刻によらず、すべての$x,y$で$\abs{b(x)-b(y)}+\abs{\sigma(x)-\sigma(y)}\le K\abs{x-y}$、$\abs{b(x)}+\abs{\sigma(x)}\le K(1+\abs x)$。
+\item $\xi$は$\mathcal F_0$-可測で$\E\abs\xi^2<\infty$。
+\item $X$は$X_0=\xi$の強解、$\bar Y$は\cref{def:09-em}の補間で、同じ$W$と$\xi$を使う。
+\end{enumerate}
+このとき$T,K,d,\E\abs\xi^2$だけで決まる$C$があって、すべての$h=T/N$で
+\begin{equation}\label{eq:09-strong}
+\E\Bigl[\sup_{t\le T}\abs{X_t-\bar Y_t}^2\Bigr]\le C\,h .
+\end{equation}
+とくに$\bigl(\E\max_{n\le N}\abs{X_{t_n}-Y_n}^2\bigr)^{1/2}\le\sqrt{C}\,h^{1/2}$で、強収束の次数は$1/2$以上である。\ \Shoumei
+\end{teiri}
+
+\noindent 2番目の条件$\abs{b(x)}+\abs{\sigma(x)}\le K(1+\abs x)$は、リプシッツ条件から$y=0$とおいて出る（定数を取り直す）。第6章と同じ書き方にそろえて、両方に同じ$K$を使う。
+
+\begin{proof}
+解$X$は\cref{thm:06-main}より存在してただ1つで、$\E\sup_{t\le T}\abs{X_t}^2<\infty$である（(H1)と(H2)が\cref{thm:06-main}の(H1)〜(H3)になる）。
+
+\textbf{第1段（1刻みの中の動き）}。$s\in(t_n,t_{n+1}]$で$\bar Y_s-\bar Y_{\eta(s)}=b(Y_n)(s-t_n)+\sigma(Y_n)(W_s-W_{t_n})$。$W_s-W_{t_n}$は$Y_n$と独立で$\E\abs{\sigma(Y_n)(W_s-W_{t_n})}^2=(s-t_n)\E\abs{\sigma(Y_n)}^2$（成分ごとに分散を足す）だから、$\abs{a+b}^2\le2\abs a^2+2\abs b^2$と(H1)の増大条件、\cref{lem:09-mom}（$p=2$）より
+\begin{equation}\label{eq:09-onestep}
+\E\abs{\bar Y_s-\bar Y_{\eta(s)}}^2\le2(h^2+h)\,\E\bigl[K^2(1+\abs{Y_n})^2\bigr]\le C_1h,
+\end{equation}
+$C_1=4K^2(T+1)\{1+C_2(1+\E\abs\xi^2)\}$。$C_1$は$h$によらない。
+
+\textbf{第2段（誤差の積み上げ）}。$e_t=X_t-\bar Y_t$は\cref{eq:09-interp}と方程式の差から
+\[
+e_t=\int_0^t\bigl(b(X_s)-b(Y_{\eta(s)})\bigr)\dd s+\int_0^t\bigl(\sigma(X_s)-\sigma(Y_{\eta(s)})\bigr)\dd W_s
+\]
+である（初期値の差は$0$）。$v(t)=\E\sup_{s\le t}\abs{e_s}^2$は、$X$と$\bar Y$の上限の2乗が可積分なので有限で非減少である。$\abs{a+b}^2\le2\abs a^2+2\abs b^2$、時間積分にコーシー・シュワルツの不等式、確率積分に\cref{lem:06-mom}（$p=2$、定数$4$。被積分過程$\sigma(X_s)-\sigma(Y_{\eta(s)})$は、連続な適合過程と左連続な適合過程から作るので可予測で、道ごとに有界）を使うと
+\[
+v(t)\le2t\int_0^t\E\abs{\Delta b_s}^2\dd s+8\int_0^t\E\abs{\Delta\sigma_s}^2\dd s,
+\]
+ただし$\Delta b_s=b(X_s)-b(Y_{\eta(s)})$、$\Delta\sigma_s$も同様である。(H1)のリプシッツ条件より$\abs{\Delta b_s},\abs{\Delta\sigma_s}\le K\abs{X_s-\bar Y_{\eta(s)}}$（$Y_{\eta(s)}=\bar Y_{\eta(s)}$）。そして
+\[
+\abs{X_s-\bar Y_{\eta(s)}}^2\le2\abs{e_s}^2+2\abs{\bar Y_s-\bar Y_{\eta(s)}}^2 .
+\]
+第1項は$2v(s)$以下、第2項の平均は\cref{eq:09-onestep}より$2C_1h$以下だから
+\[
+v(t)\le(2T+8)K^2\int_0^t\E\abs{X_s-\bar Y_{\eta(s)}}^2\dd s\le\beta\int_0^t\bigl(v(s)+C_1h\bigr)\dd s,\qquad\beta=4(T+4)K^2 .
+\]
+よって$v(t)\le\beta C_1Th+\beta\int_0^tv(s)\,\dd s$となる。$v$は有界だから\cref{lem:06-gronwall}より$v(T)\le\beta TC_1e^{\beta T}h$。右辺の定数$C=\beta TC_1e^{\beta T}$は$h$によらない。
+\end{proof}
+
+\noindent この証明の形は覚えておく価値がある。誤差は「係数の引数が$X_s$と$Y_{\eta(s)}$で違う」ことから生じる。その差を、今までの誤差$e_s$と、1刻みの中で近似が動いた分$\bar Y_s-\bar Y_{\eta(s)}$に分ける。前者はグロンウォールの不等式に送り、後者が次数を決める。定数$C$は$e^{\beta T}$を含むので、$T$や$K$が大きいと非常に大きくなる。定理は次数を述べるもので、特定の$h$での誤差の大きさの良い見積もりではない。
+
+\noindent\textbf{近似どうしの差も同じように抑えられる。}\cref{thm:09-strong}の(H1)のもとで、$\E\abs{\xi-\xi'}^2<\infty$をみたす2つの$\mathcal F_0$-可測な初期値$\xi,\xi'$から同じ$W$で作った近似$Y_n,Y'_n$では、差$D_n=Y_n-Y'_n$は
+\[
+D_{n+1}=D_n+\bigl(b(Y_n)-b(Y'_n)\bigr)h+\bigl(\sigma(Y_n)-\sigma(Y'_n)\bigr)\Delta W_n
+\]
+をみたす。$\Delta W_n$は$D_n$と独立で平均$0$だから、交差項の平均は消えて
+\[
+\E\abs{D_{n+1}}^2\le(1+Kh)^2\E\abs{D_n}^2+K^2h\,\E\abs{D_n}^2\le\bigl(1+(2K+K^2(1+T))h\bigr)\E\abs{D_n}^2 .
+\]
+繰り返すと$\E\abs{D_N}^2\le e^{(2K+K^2(1+T))T}\E\abs{\xi-\xi'}^2$で、定数は$h$によらない。初期値の小さな誤差は、刻みを細かくしても増幅され方が変わらない。この性質は、数値解析で\emphx{安定性}と呼ばれるものの1つである。長い時間$T\to\infty$まで安定かどうかは別の問題で、定数が$T$で指数的に増えるこの評価からは何も言えない（第10章で扱う予定）。
+
+\noindent\textbf{定数はどれくらい大きいか。}$\dd X=X\,\dd W$では$K=1$、$T=1$で、$\beta=20$である。定数$C$は$e^{20}$（約$5\times10^8$）を含む。一方、この方程式の実際の2乗誤差は\cref{prop:09-gbm}で計算でき、約$(e/2)h\approx1.36h$である。上からの評価が粗いのは、(i) 確率積分の上限の評価に定数$4$を使う、(ii) グロンウォールの不等式は誤差が毎回最大の速さで増える場合を数える、の2点による。誤差の大きさを知りたいときは、数値実験か、線形の場合の厳密な計算を使う。
+
+\noindent\textbf{例（仮定を確かめる）。}$\dd X=\sin X\,\dd t+\cos X\,\dd W$、$X_0=1$では、$\abs{\sin x-\sin y}\le\abs{x-y}$、$\cos$も同様なので$K=2$で(H1)が成り立ち、$\abs{\sin x}+\abs{\cos x}\le2$。$\xi=1$なので(H2)も成り立つ。よって$\E\max_n\abs{X_{t_n}-Y_n}^2\le Ch$である。上からの評価$\sqrt{Ch}$は、刻みを$1/4$にすると半分になる。実際の誤差がその割合で減ることまでは述べていない。
+
+\noindent\textbf{$\max$と$\sup$。}\eqref{eq:09-strong}は時刻の上限を期待値の中に入れた形なので、格子点の最大値はもちろん、格子点の間の補間の誤差も一度に抑える。ただし、補間は計算できない（間の$W$の値が要る）。計算できるのは、たとえば格子点の値を直線で結んだ過程である。解$X$とこの過程との差は、雑音が退化していなければ（たとえば$\sigma$が$0$でない定数なら）、一般に$\sqrt h$より速くは小さくならない。実際、$d=m=1$で$\sigma\ne0$が定数のとき、区間の中点$t_n+h/2$での差は
+\[
+\sigma\Bigl(W_{t_n+h/2}-\frac{W_{t_n}+W_{t_{n+1}}}2\Bigr)+(X_{t_n}-Y_n)+R_n,\qquad\bigl(\E R_n^2\bigr)^{1/2}\le Ch,
+\]
+と書ける（$b$のリプシッツ条件と2次の積率の有界性を使う）。第1項は$\mathcal F_{t_n}$と独立な$\Normal(0,\sigma^2h/4)$なので、差の二乗平均平方根は$\abs\sigma\sqrt h/2-Ch$以上である。道全体を近似したい場合は、この違いに注意する。
+
+\begin{kei}[弱収束の次数$1/2$と概収束]\label{cor:09-conseq}
+(H1)〜(H3)は\cref{thm:09-strong}のとおりとする。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $f:\R^d\to\R$がリプシッツ連続（定数$\ell$）なら、$\abs{\E f(Y_N)-\E f(X_T)}\le\ell\sqrt{Ch}$。
+\item 刻みを$h_k=T2^{-k}$（$k=1,2,\dots$）とし、すべて同じ$W$から作ると、$\max_n\abs{X_{t_n}-Y^{(k)}_n}\to0$（a.s.）。
+\end{enumerate}
+\hfill\Shoumei
+\end{kei}
+\begin{proof}
+(a) $\abs{f(y)}\le\abs{f(0)}+\ell\abs y$と\cref{lem:09-mom}より期待値は有限で、$\abs{\E f(Y_N)-\E f(X_T)}\le\ell\,\E\abs{Y_N-X_T}\le\ell\bigl(\E\abs{Y_N-X_T}^2\bigr)^{1/2}$。\cref{eq:09-strong}を使う。(b) 単調収束定理より
+\[
+\E\sum_{k=1}^\infty\max_n\abs{X_{t_n}-Y^{(k)}_n}^2=\sum_k\E\max_n\abs{\cdot}^2\le C\sum_kh_k=CT<\infty .
+\]
+したがって左の和はa.s.に有限で、項は$0$に近づく。
+\end{proof}
+
+\noindent(a)の例として、$f(y)=\max(y-1,0)$（オプションの支払い）は$\ell=1$のリプシッツ連続な関数で、角があっても次数$1/2$は保証される。(b)は、刻みを半分にしていく列では、道ごとにも近似が正しい値に近づくことを述べる。和の収束を使ったので、刻み$h_k$が速く小さくなる列が要る。任意の列$h\to0$でのa.s.収束は、この系では述べていない。
+
+\subsection{$p$次の誤差と道ごとの速さ}
+
+\cref{cor:09-conseq}(b)は、刻みを半分にしていく列に限っていた。2乗の誤差の和$\sum_N CT/N$が発散するからである。初期値の積率に余裕があれば、同じ証明を$p$乗で行うと、すべての$N$についての収束と速さが出る。
+
+\begin{teiri}[$p$次の強収束]\label{thm:09-strong-p}
+\cref{thm:09-strong}の(H1)、(H3)を仮定し、$p\ge2$で$\E\abs\xi^p<\infty$とする。このとき$T,K,d,m,p,\E\abs\xi^p$で決まる$C$があって、すべての$h=T/N$で
+\[
+\E\Bigl[\sup_{t\le T}\abs{X_t-\bar Y_t}^p\Bigr]\le C\,h^{p/2}.\qquad\Shoumei
+\]
+\end{teiri}
+\begin{proof}
+\textbf{1刻みの動き}。$s\in(t_n,t_{n+1}]$で$\bar Y_s-\bar Y_{\eta(s)}=b(Y_n)(s-t_n)+\sigma(Y_n)(W_s-W_{t_n})$。$W_s-W_{t_n}$は$Y_n$と独立で、$\Normal(0,(s-t_n)I_m)$に従うので$\E\abs{W_s-W_{t_n}}^p=c_{p,m}(s-t_n)^{p/2}$（$c_{p,m}$は標準正規ベクトルの長さの$p$次の積率）。$\abs{\sigma v}\le\abs\sigma\abs v$と(H1)の増大条件、\cref{lem:09-mom}より、$h\le T$に一様な$C_1$で$\E\abs{\bar Y_s-\bar Y_{\eta(s)}}^p\le C_1h^{p/2}$。
+
+\textbf{積み上げ}。$v(t)=\E\sup_{s\le t}\abs{e_s}^p$は、\cref{prop:06-moment}と\cref{lem:09-mom}より有限で非減少である。$\abs{a+b}^p\le2^{p-1}(\abs a^p+\abs b^p)$、時間積分にヘルダーの不等式、確率積分に\cref{lem:06-mom}を使うと
+\[
+v(t)\le2^{p-1}\Bigl(t^{p-1}\int_0^t\E\abs{\Delta b_s}^p\dd s+K_pt^{p/2-1}\int_0^t\E\abs{\Delta\sigma_s}^p\dd s\Bigr).
+\]
+リプシッツ条件と$\abs{X_s-\bar Y_{\eta(s)}}^p\le2^{p-1}(\abs{e_s}^p+\abs{\bar Y_s-\bar Y_{\eta(s)}}^p)$より、$T$までに一様な定数$\beta$で$v(t)\le\beta\int_0^t(v(s)+C_1h^{p/2})\dd s$。\cref{lem:06-gronwall}より$v(T)\le\beta TC_1e^{\beta T}h^{p/2}$。
+\end{proof}
+
+\begin{kei}[道ごとの収束の速さ]\label{cor:09-path}
+\cref{thm:09-strong}の(H1)、(H3)を仮定し、$\xi$がすべての$p\ge2$で$\E\abs\xi^p<\infty$をみたすとする。同じ$W$から$N=1,2,3,\dots$の近似$Y^{(N)}$を作る。このとき、任意の$\delta>0$に対し、a.s.に有限な確率変数$\Gamma_\delta$があって、すべての$N$で
+\[
+\max_{n\le N}\abs{X_{t_n}-Y^{(N)}_n}\le\Gamma_\delta\,h^{1/2-\delta}\qquad(h=T/N).\qquad\Shoumei
+\]
+\end{kei}
+\begin{proof}
+$D_N=\max_{n\le N}\abs{X_{t_n}-Y_n^{(N)}}$とする。$p\delta>1$となる$p\ge2$をとる。\cref{thm:09-strong-p}より$\E\bigl[(D_N/h^{1/2-\delta})^p\bigr]\le Ch^{p\delta}=C(T/N)^{p\delta}$。$p\delta>1$だから$N$について和は有限で、単調収束定理より$\sum_N(D_N/h^{1/2-\delta})^p<\infty$（a.s.）。$\Gamma_\delta=\bigl\{\sum_N(D_N/h^{1/2-\delta})^p\bigr\}^{1/p}$とすればよい。
+\end{proof}
+
+\noindent$\delta$を小さくするには大きい$p$が要り、定数$\Gamma_\delta$は大きくなる。「道ごとには次数がほぼ$1/2$」という主張で、$\delta=0$とは言っていない。
+
+\subsection{仮定を外すと}\label{sec:09-strong-cex}
+
+\begin{hanrei}[超線形のドリフトで2次の積率が発散する]\label{cex:09-blow}
+(H1)の大域リプシッツ性（と高々1次の増大）だけを外す。$d=m=1$、$\sigma=0$、$b(x)=-x^3$、$\xi\sim\Normal(0,1)$（$\mathcal F_0$-可測）、$T>0$とする。このとき、解は$X_t=\xi/\sqrt{1+2\xi^2t}$で$\abs{X_t}\le\abs\xi$だから$\E X_T^2\le1$である。ところがオイラー・丸山法（ここでは常微分方程式のオイラー法）では
+\[
+\E Y_N^2\to\infty\qquad(N\to\infty).
+\]
+\end{hanrei}
+\begin{proof}
+解の式は微分すれば確かめられる。$b$は局所リプシッツなので解はただ1つである。近似は$Y_{n+1}=Y_n(1-hY_n^2)$。$Z_n=\sqrt{h/2}\,\abs{Y_n}$とおくと$Z_{n+1}=Z_n\abs{1-2Z_n^2}$である。$Z_n\ge1$なら$2Z_n^2-1\ge Z_n^2$だから$Z_{n+1}\ge Z_n^3$。したがって$Z_0\ge2$なら$Z_N\ge2^{3^N}$である。$Z_0\ge2$は$\abs\xi\ge\sqrt{8/h}=a$と同じで、$h=T/N$より$a=\sqrt{8N/T}$。標準正規の密度$\phi$は$\abs x$が大きいほど小さいから、$\Prob(\abs\xi\ge a)\ge2\int_a^{a+1}\phi\ge2\phi(a+1)$。よって
+\[
+\E Y_N^2\ge\frac2h\,4^{3^N}\cdot2\phi(a+1).
+\]
+$\log$をとると、$3^N\log4$が$N$について指数的に増えるのに対し、$(a+1)^2/2$は$N$の1次でしか増えないので、右辺は無限大に発散する。
+\end{proof}
+
+\noindent ここで起こっているのは、「ごく小さい確率の事象の上で、近似が二重指数的に大きくなる」ことである。証明で使った事象$\{\abs\xi\ge\sqrt{8/h}\}$の確率は$e^{-4N/T}$程度と非常に小さいが、その上で$Y_N^2$は$4^{3^N}$の大きさ以上になるので、積率には勝つ。同じ現象は雑音のある方程式$\dd X=-X^3\,\dd t+\dd W$でも起こり、$\E\abs{Y_N}^p$が$h\to0$で発散することが知られている\cite{hutzenthaler2011}（この冊では証明しない）。第6章の\cref{sec:06-num}の実験の背景はこれである。対策は第10章で扱う予定である。
+
+
+\Needspace{8\baselineskip}
+\begin{warnbox}[数値実験では発散が見えないことがある]
+\cref{cex:09-blow}で$h=1/16$（たとえば$T=1$、$N=16$）とする。$\abs{Y_n}\le\sqrt{2/h}$なら$\abs{1-hY_n^2}\le1$なので、絶対値は増えない。発散が起こるのは$\abs\xi>\sqrt{2/h}=\sqrt{32}$のときだけで、その確率は$2e^{-16}\approx2.3\times10^{-7}$以下である。$10^5$本の標本にはほとんど現れないので、$\E Y_N^2$の推定値は穏やかに見える。それでも\cref{cex:09-blow}が示すように、期待値そのものは$N\to\infty$で限りなく大きくなる。大域リプシッツでない方程式では、推定値が安定して見えても収束の根拠にならない。
+\end{warnbox}
+
+\noindent\textbf{平方根型の係数。}第7章のCIR（コックス・インガーソル・ロス）過程$\dd X=\kappa(\vartheta-X)\,\dd t+\nu\sqrt X\,\dd W$（$\kappa,\vartheta,\nu>0$）では、$\sqrt x$は$0$の近くでリプシッツ連続でないので(H1)が成り立たない。それ以前に、オイラー・丸山法の値は負になりうる。$x>0$から1刻み進むと
+\[
+Y_1=x+\kappa(\vartheta-x)h+\nu\sqrt x\,\Delta W_0
+\]
+で、$\Delta W_0$は正規分布に従うから、どんな$h>0$でも$\Prob(Y_1<0)>0$である。負の値では次の$\sqrt{Y_1}$が定義できず、\eqref{eq:09-em}をそのままでは実行できない。$\sqrt{\max(Y_n,0)}$に置き換えるなどの修正は、この章の定理の対象外で、第10章で扱う予定である。
+
+\noindent\textbf{(H2)だけを外すと}。$d=1$、$b(x)=x$、$\sigma=0$、$\E\xi^2=\infty$とする。係数は(H1)をみたし、$X_T-Y_N=\xi\{e^T-(1+h)^N\}$で、括弧は正なので、どの$h$でも$\E\abs{X_T-Y_N}^2=\infty$である。
+
+\section{次数$1/2$はどこまで最良か}\label{sec:09-sharp}
+
+\cref{thm:09-strong}の次数は、証明の粗さでなく方法の限界であることを2つの例で示す。どちらも、雑音の係数が解に依存する（\emphx{乗法的雑音}）。
+
+\begin{meidai}[$\int W\,\dd W$の近似]\label{prop:09-wdw}
+$m=1$、$d=2$で$\dd X^1=\dd W$、$\dd X^2=X^1\,\dd W$、$X_0=0$とする。この係数は\cref{thm:09-strong}の(H1)(H2)をみたし、オイラー・丸山法では$Y^1_n=W_{t_n}$、$Y^2_n=\sum_{k<n}W_{t_k}\Delta W_k$で、
+\[
+\E\abs{X_T-Y_N}^2=\frac{Th}{2}\qquad(\text{すべての}h).\qquad\Shoumei
+\]
+\end{meidai}
+\begin{proof}
+係数は$\sigma(x)=(1,x_1)\transp$で、$\abs{\sigma(x)-\sigma(y)}=\abs{x_1-y_1}$だから(H1)をみたす。$X^2_t=\int_0^tW\,\dd W=\frac12(W_t^2-t)$（\cref{thm:03-ito1}）。$Y^1$は厳密なので、差は第2成分だけにある。恒等式$W_T^2=\sum_{k<N}\bigl(2W_{t_k}\Delta W_k+(\Delta W_k)^2\bigr)$から
+\[
+X^2_T-Y^2_N=\frac12\sum_{k<N}\bigl((\Delta W_k)^2-h\bigr).
+\]
+項は独立で平均$0$、分散は$\E(\Delta W_k)^4-h^2=2h^2$。よって平均二乗は$\frac14\cdot N\cdot2h^2=Th/2$。
+\end{proof}
+
+\noindent 強収束の次数は、ちょうど$1/2$である。ここで、$X^2_T$は$W_T$だけの関数なので、補正項$\frac12((\Delta W_k)^2-h)$を加える方法なら誤差は$0$になる。これがミルシュタイン法の考えで、第10章で扱う予定である。
+
+\begin{meidai}[幾何ブラウン運動]\label{prop:09-gbm}
+$\dd X=X\,\dd W$、$X_0=1$、$T=1$では、$h=1/N$で
+\[
+\E\abs{X_1-Y_N}^2=e-(1+h)^{N},\qquad\text{かつ}\quad e-(1+h)^N\ge\frac{11e}{72}\,h .\qquad\Shoumei
+\]
+\end{meidai}
+\begin{proof}
+\cref{prop:03-gbm}より$X_1=e^{W_1-1/2}=\prod_{k<N}e^{\Delta W_k-h/2}$、また$Y_N=\prod(1+\Delta W_k)$。$\Delta W_k\sim\Normal(0,h)$は独立なので、積の平均は因子の平均の積である。$\E X_1^2=\E e^{2W_1-1}=e$、$\E Y_N^2=(1+h)^N$。交差項は$\E\bigl[e^{\Delta-h/2}(1+\Delta)\bigr]$（$\Delta\sim\Normal(0,h)$）で、$\E e^{\Delta}=e^{h/2}$、$\E[\Delta e^\Delta]=he^{h/2}$だから$1+h$。よって$\E[X_1Y_N]=(1+h)^N$で、
+\[
+\E\abs{X_1-Y_N}^2=e-2(1+h)^N+(1+h)^N=e-(1+h)^N .
+\]
+下からの評価は、$h\ge0$で$\log(1+h)\le h-h^2/2+h^3/3$だから$N\log(1+h)\le1-h/2+h^2/3\le1-h/6$（$h\le1$）。したがって$e-(1+h)^N\ge e(1-e^{-h/6})$で、$0\le x\le1/6$なら$e^{-x}\le1-x+x^2/2$、$x=h/6$で$1-e^{-x}\ge h/6-h^2/72\ge11h/72$。
+\end{proof}
+
+\noindent$h=1/4$なら$e-(1.25)^4=0.277$、$h=1/8$なら$0.152$で、$h$を半分にすると誤差の2乗はほぼ半分になる。2乗誤差が$h$に比例するので、二乗平均平方根では$\sqrt h$である。
+
+\subsection{1刻みの誤差と、積み上がった誤差}
+
+なぜ同じ「オイラー型の更新」で次数が違うのかは、1刻みの誤差を見ると分かる。始点が同じ$x$から出発して、$1$刻みだけ進めた真の解と近似の差を\emphx{局所誤差}と呼ぶ。
+
+\noindent\textbf{乗法的雑音（$\dd X=X\,\dd W$）。}$x=1$で、局所誤差は$\delta=e^{\Delta-h/2}-(1+\Delta)$（$\Delta\sim\Normal(0,h)$）である。$\E\delta=1-1=0$で、
+\[
+\E\delta^2=\E e^{2\Delta-h}-2\,\E\bigl[e^{\Delta-h/2}(1+\Delta)\bigr]+\E(1+\Delta)^2=e^h-2(1+h)+(1+h)=e^h-1-h\approx\frac{h^2}2 .
+\]
+局所誤差の大きさは$h$（二乗平均の平方根）である。各区間の$\delta$は平均$0$で、区間ごとに独立な増分から作られるので、打ち消し合いはするが強め合いはしない。分散を足すと$N\cdot h^2/2=h/2$になり、大域的な二乗平均平方根は$\sqrt h$である。実際の値$e-(1+h)^N\approx(e/2)h$は、誤差がその後の解の伸びで$e$倍されたものである。
+
+\noindent\textbf{加法的雑音（OU（オルンシュタイン・ウーレンベック）過程$\dd X=-\theta X\,\dd t+\sigma\,\dd W$）。}同じ始点$x$からの局所誤差は
+\[
+X_h-Y_1=\bigl(e^{-\theta h}-1+\theta h\bigr)x+\sigma\int_0^h\bigl(e^{-\theta(h-s)}-1\bigr)\dd W_s
+\]
+で、2乗の平均は$\theta^4x^2h^4/4+\sigma^2\theta^2h^3/3$の程度である。雑音の部分の二乗平均平方根は$h^{3/2}$で、乗法的な場合の$h$より小さい。独立な寄与の分散を足すと$N\cdot h^3\sim h^2$になる。一方、第1項（$x$に比例する部分）は符号が揃うので、長さで足して$N\cdot h^2\sim h$になる。どちらも$h$の次数で、強収束が$1$次になる。これが\cref{thm:09-additive}の$A$（符号が揃う項）と$B$（打ち消し合う項）の内訳である。
+
+\begin{center}\small
+\begin{tabular}{lcc}
+\toprule
+ & 局所誤差の二乗平均平方根 & 大域誤差の二乗平均平方根 \\
+\midrule
+乗法的雑音（平均$0$の部分） & $h$ & $\sqrt h$ \\
+加法的雑音（平均$0$の部分） & $h^{3/2}$ & $h$ \\
+符号の揃う偏り（大きさ$h^2$） & $h^2$ & $h$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+\noindent 目安は「平均$0$で区間ごとに独立な誤差は$\sqrt N$倍、偏りは$N$倍で積み上がる」である。この目安は証明ではない。実際の定理では、誤差が前の誤差に依存するので、グロンウォールの不等式などで伝わり方を抑える。
+
+\begin{warnbox}[次数の覚え違い]
+「オイラー・丸山法は1次の方法」は誤りで、強収束は$1/2$次、弱収束は（条件つきで）$1$次である。雑音が加法的で$b$が十分滑らかなら強収束も$1$次になる（次の節）。乗法的雑音を含むとき、$\Delta W$だけを使う方法を工夫しても、$1/2$を超えない場合がある（第10章で扱う予定）。
+\end{warnbox}
+
+\section{加法的雑音：強収束の次数$1$}\label{sec:09-additive}
+
+雑音の係数が定数行列のときは、\cref{thm:09-strong}の第2段で$\Delta\sigma_s=0$となり、誤差は時間積分だけになる。それでも、証明を同じように進めると次数は$1/2$のままである。残りの誤差$\int(b(X_s)-b(X_{\eta(s)}))\dd s$の被積分は$\sqrt h$の大きさだからである。次数を上げるには、この積分の中で符号の打ち消しが起きることを使う。
+
+\begin{teiri}[加法的雑音の強収束]\label{thm:09-additive}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item (A)。$\sigma(x)=\Sigma$は定数の$d\times m$行列。
+\item $b\in C^2(\R^d;\R^d)$で、すべての$x$で$b$の微分（ヤコビ行列）の作用素ノルムは$L_1$以下、各成分$b_i$の2階微分の行列は$\abs{\nabla^2b_i(x)}\le L_2$。
+\item $\E\abs\xi^2<\infty$。
+\end{enumerate}
+このとき$h$によらない$C$があって$\E\max_{n\le N}\abs{X_{t_n}-Y_n}^2\le Ch^2$。\ \Shoumei
+\end{teiri}
+
+\noindent(H2)の1階の条件から$b$はリプシッツ連続なので、$\abs{b(x)}\le K(1+\abs x)$で、\cref{thm:06-main}より解$X$がただ1つある。
+
+\begin{proof}
+$X$は連続セミマルチンゲールで、$b_i\in C^2$だから\cref{thm:03-multi}より
+\[
+b_i(X_s)-b_i(X_{\eta(s)})=\int_{\eta(s)}^sLb_i(X_r)\,\dd r+\int_{\eta(s)}^sG_{i\cdot}(X_r)\,\dd W_r,
+\]
+ここで$Lb_i=\nabla b_i\cdot b+\frac12\mathrm{tr}(\Sigma\Sigma\transp\nabla^2b_i)$、$G(x)=(\text{$b$のヤコビ行列})\,\Sigma$である。(H2)より$\abs{G(x)}\le L_1\abs\Sigma$（有界）で、$\abs{Lb(x)}\le L_1\abs{b(x)}+\frac{\sqrt d}{2}\abs\Sigma^2L_2$（高々1次）。$\bar Y_t=\xi+\int_0^tb(Y_{\eta(s)})\dd s+\Sigma W_t$なので、雑音の項は$e_t=X_t-\bar Y_t$から消えて
+\[
+e_t=\int_0^t\bigl(b(X_{\eta(s)})-b(Y_{\eta(s)})\bigr)\dd s+\underbrace{\int_0^t\!\!\int_{\eta(s)}^sLb(X_r)\,\dd r\,\dd s}_{A(t)}+\underbrace{\int_0^t\!\!\int_{\eta(s)}^sG(X_r)\,\dd W_r\,\dd s}_{B(t)}
+\]
+（$\int_{\eta(s)}^s$の積分は$s$の関数として連続で可測である）。
+
+\textbf{$A$の評価}。$\abs{A(t)}\le\int_0^T\int_{\eta(s)}^s\abs{Lb(X_r)}\,\dd r\,\dd s$。右辺の2乗にコーシー・シュワルツの不等式を2回使うと、$T\int_0^T h\int_{\eta(s)}^s\abs{Lb(X_r)}^2\dd r\,\dd s$以下。(H3)と\cref{prop:06-moment}（$p=2$）より$m_L=\sup_{r\le T}\E\abs{Lb(X_r)}^2<\infty$なので、$\E\sup_t\abs{A(t)}^2\le T^2h^2m_L$。
+
+\textbf{$B$の評価}。ここが次数を上げる所である。区間$(t_k,t_{k+1}]$で$I_s=\int_{t_k}^sG(X_r)\,\dd W_r$（$I_{t_k}=0$）とする。確定的で有界変動な$s-t_{k+1}$と$I$に積の公式（\cref{cor:03-product}、二次共変分は$0$）を成分ごとに使うと
+\[
+(s-t_{k+1})I_s\Big|_{t_k}^{t_{k+1}}=\int_{t_k}^{t_{k+1}}I_s\,\dd s+\int_{t_k}^{t_{k+1}}(s-t_{k+1})\,G(X_s)\,\dd W_s .
+\]
+左辺は両端で$0$だから、$\int_{t_k}^{t_{k+1}}I_s\,\dd s=\int_{t_k}^{t_{k+1}}(\bar\eta(s)-s)\,G(X_s)\,\dd W_s$。$k$について足すと、格子点$t_n$で
+\[
+B(t_n)=\int_0^{t_n}(\bar\eta(s)-s)\,G(X_s)\,\dd W_s .
+\]
+右辺は確定的な重み$0\le\bar\eta(s)-s\le h$をもつ確率積分である。\cref{lem:06-mom}（$p=2$）より
+\[
+\E\max_{n\le N}\abs{B(t_n)}^2\le4\int_0^Th^2\,\E\abs{G(X_s)}^2\dd s\le4T\,L_1^2\abs\Sigma^2h^2 .
+\]
+もとの形$B=\int I_s\dd s$では$\E\abs{I_s}^2\le Ch$しか使えず$h$の次数にしかならないが、各区間の$I$を重み付きの1つの積分にまとめると、重みの$h$が2乗で出る。
+
+\textbf{積み上げ}。$v_n=\E\max_{k\le n}\abs{e_{t_k}}^2$は有限である。格子点では第1項は$h\sum_{k<n}(b(X_{t_k})-b(Y_k))$で、(H2)より各項の長さは$L_1\abs{e_{t_k}}$以下である。コーシー・シュワルツの不等式$\bigl(h\sum_{k<n}a_k\bigr)^2\le T\,h\sum_{k<n}a_k^2$と$\abs{a+b+c}^2\le3(\abs a^2+\abs b^2+\abs c^2)$より
+\[
+v_n\le\alpha+\beta h\sum_{k<n}v_k,\qquad\alpha=3\bigl(T^2m_L+4TL_1^2\abs\Sigma^2\bigr)h^2,\quad\beta=3TL_1^2 .
+\]
+\textbf{離散版のグロンウォールの不等式}：$S_n=\alpha+\beta h\sum_{k<n}v_k$とおくと$v_n\le S_n$で$S_{n+1}=S_n+\beta hv_n\le(1+\beta h)S_n$だから、$v_N\le S_N\le\alpha(1+\beta h)^N\le\alpha e^{\beta T}$。$\alpha$は$h^2$の定数倍なので主張が出る。
+\end{proof}
+
+\noindent\textbf{例。}$\dd X=-\sin X\,\dd t+\frac12\dd W$は$L_1=L_2=1$で(H2)をみたすので強収束の次数は$1$である（\cref{sec:09-num}で確かめる）。OU過程$\dd X=-\theta X\,\dd t+\sigma\,\dd W$も同じである。雑音が$0$なら、常微分方程式のオイラー法の1次という結果になる。
+
+\noindent\textbf{OU過程で誤差を確かめる。}$\dd X=-\theta X\,\dd t+\sigma\,\dd W$では、$X$と$Y$は同じ$W$の線形な関数として書ける。
+\[
+X_{t_n}=e^{-\theta t_n}\xi+\sigma\int_0^{t_n}e^{-\theta(t_n-s)}\,\dd W_s,\qquad Y_n=(1-\theta h)^n\xi+\sigma\int_0^{t_n}(1-\theta h)^{n-1-k(s)}\,\dd W_s,
+\]
+ここで$k(s)$は$s$を含む区間の番号である。2つの重みの差は$s$について一様に$h$の定数倍で抑えられるので、等長性から$\E(X_{t_n}-Y_n)^2\le Ch^2$が直接出る。\cref{thm:09-additive}は、この計算を非線形な$b$に広げたものである。
+
+\noindent\textbf{次数$1$は最良である。}$\dd X=\mu X\,\dd t+\dd W$、$X_0=x$で$x\mu\ne0$の場合、雑音の平均は$0$なので$\E[X_T-Y_N]=x\{e^{\mu T}-(1+\mu h)^N\}$で、これは$h$の大きさである。$\E\abs{X_T-Y_N}^2\ge\bigl(\E[X_T-Y_N]\bigr)^2$だから、次数$1$より速くはならない。
+
+\noindent\textbf{(H1)だけを外すと}。\cref{prop:09-wdw}の例では$b=0$は(H2)をみたし、$\xi=0$は(H3)をみたすが、$\sigma(x)=(1,x_1)\transp$が定数でなく、$\E\abs{e_T}^2=Th/2$は$h^2$の定数倍で抑えられない。
+
+\noindent(H2)の2階微分の有界性は、伊藤の公式で$Lb$を作る所で使った。「$b$がリプシッツ連続なら加法的雑音で必ず次数$1$」とは主張しない。この条件が必要かどうかは、この章では確かめていない。係数が時刻による場合や、$\Sigma$が時刻の関数の場合も、この定理には含まれない。
+
+\section{弱収束}\label{sec:09-weak}
+
+\subsection{まず式で解ける場合}
+
+$\dd X=\mu X\,\dd t+\sigma X\,\dd W$、$X_0=x$では、$f(y)=y$の場合は$\E Y_N=x(1+\mu h)^N$、$\E X_T=xe^{\mu T}$（\cref{prop:03-gbm}）である。$(1+\mu h)^{T/h}=e^{\mu T}\bigl(1-\tfrac12\mu^2Th+O(h^2)\bigr)$（$\log(1+\mu h)=\mu h-\mu^2h^2/2+O(h^3)$を使う）から
+\[
+\E Y_N-\E X_T=-\tfrac12x\mu^2Te^{\mu T}\,h+O(h^2).
+\]
+$x\mu\ne0$なら次数はちょうど$1$で、強収束の$1/2$より速い。$\E\abs{Y_N-X_T}^2$が$h$の大きさでも、差の\textbf{平均}は打ち消し合って$h$になる。$f(y)=y$の場合、$\mu=0$なら$\E Y_N=x$で誤差は$0$だが、$f(y)=y^2$では$\sigma\ne0$なら誤差が出る（$\E Y_N^2=x^2(1+\sigma^2h)^N$と$\E X_T^2=x^2e^{\sigma^2T}$が違う）。
+
+\noindent\textbf{局所と大域。}$f(y)=y^2$、$\mu=0$で、1刻みの平均の差は$\E Y_1^2-\E X_h^2=x^2(1+\sigma^2h-e^{\sigma^2h})\approx-x^2\sigma^4h^2/2$で、$h^2$の大きさである。これが$N=T/h$回積み上がって$h$になる。強収束と違い、$\sqrt h$の大きさの雑音の動きは平均をとると$0$になるので、残るのは$h^2$の偏りだけである。次の定理の証明は、この計算を一般の$f$と係数で行う。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[font=\small,>={Stealth[length=2mm]},
+ b/.style={draw,rounded corners=1pt,align=center,inner sep=4pt,text width=43mm}]
+\node[b,thick,draw=bkblue] (s) at (0,0) {\textbf{強収束}\\同じ$W$で道を比べる\\$\E\abs{X_T-Y_N}^2$};
+\node[b,thick,draw=bkorange] (w) at (7.6,0) {\textbf{弱収束}\\期待値だけを比べる\\$\abs{\E f(Y_N)-\E f(X_T)}$};
+\node[b] (s1) at (0,-2.0) {道の形、到達の有無、$W$の実現への応答を調べる};
+\node[b] (w1) at (7.6,-2.0) {価格、モーメント、定常分布の近くの平均を計算する};
+\draw[->] (s)--node[above]{$f$がリプシッツなら}(w);
+\draw[->] (s)--(s1); \draw[->] (w)--(w1);
+\end{tikzpicture}
+\caption{2つの収束。矢印の向きは\cref{cor:09-conseq}(a)の片方向で、逆は一般に成り立たない（$-W_T$の例）。}
+\label{fig:09-types}
+\end{figure}
+
+\noindent\textbf{強収束と弱収束を同じ例で比べる。}$\dd X=\mu X\,\dd t+\sigma X\,\dd W$、$X_0=1$、$T=1$では、\cref{prop:09-gbm}の計算と同じく独立な因子の積に分けて
+\[
+\E\abs{X_1-Y_N}^2=e^{2\mu+\sigma^2}-2\bigl\{e^{\mu h}(1+\mu h+\sigma^2h)\bigr\}^N+\bigl\{(1+\mu h)^2+\sigma^2h\bigr\}^N
+\]
+が成り立つ（交差項は$\E[e^{(\mu-\sigma^2/2)h+\sigma\Delta}(1+\mu h+\sigma\Delta)]=e^{\mu h}(1+\mu h+\sigma^2h)$）。$\mu=1$、$\sigma=0.5$で計算すると次の表になる。
+\begin{center}\small
+\begin{tabular}{lrrrr}
+\toprule
+$h$ & $1/4$ & $1/16$ & $1/64$ & $1/256$ \\
+\midrule
+強収束の誤差（二乗平均平方根） & $0.5722$ & $0.2087$ & $0.0801$ & $0.0357$ \\
+弱収束の誤差$e-(1+h)^N$（$f(y)=y$） & $0.2769$ & $0.0804$ & $0.0209$ & $0.0053$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+\noindent 刻みを$1/4$にすると、弱収束の誤差は$3.4$、$3.8$、$4.0$分の$1$になり（次数$1$）、強収束の誤差は$2.7$、$2.6$、$2.2$分の$1$になる。強収束では、粗い刻みでは偏り（$h$の大きさ）が目立ち、細かくなるほど雑音の部分（$\sqrt h$の大きさ）が主になって、比が$2$（次数$1/2$）に近づく。次数は$h\to0$の性質なので、粗い刻みの比だけから読むと誤る。
+
+\subsection{後退方程式による誤差の分解}
+
+一般の係数では$\E Y_N$を式で書けない。そこで、解の平均を表す関数$u(t,x)$を使う。$u(t,x)$は「時刻$t$に$x$にいる解の、$f(X_T)$の平均」にあたり、第8章の後退方程式
+\[
+\partial_tu+Lu=0,\quad u(T,x)=f(x),\qquad Lu=b\cdot\nabla u+\tfrac12\sum_{i,j}a_{ij}\,\partial_{ij}u
+\]
+をみたす。こうすると誤差は、$u(T,Y_N)-u(0,Y_0)$の平均という1つの量になり、刻みごとに分解できる。$u$が滑らかになるための$b,\sigma,f$の条件は、ここでは証明せず、仮定にする。
+
+\begin{teiri}[弱収束の次数$1$]\label{thm:09-weak}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item (A)。$b,\sigma\in C^2(\R^d)$は大域リプシッツ連続で、2階の微分は多項式の増大度をもつ（$\le C(1+\abs x^q)$）。
+\item $\xi$は$\mathcal F_0$-可測で、すべての$p\ge2$で$\E\abs\xi^p<\infty$。
+\item 関数$u:[0,T]\times\R^d\to\R$があって、$u$と$\partial_ju$、$\partial_{jk}u$はすべて$C^{1,2}$級で、$u$の$x$についての4階までの微分、$\partial_t$と$x$の2階までの微分の組は、$[0,T]\times\R^d$で$C(1+\abs x^q)$で抑えられる。
+\item $u$は$\partial_tu+Lu=0$と$u(T,\cdot)=f$をみたす。
+\end{enumerate}
+このとき、$h$によらない$C$があって、すべての$h=T/N$で$\abs{\E f(Y_N)-\E f(X_T)}\le Ch$。\ \Shoumei
+\end{teiri}
+
+\noindent(H1)より$b,\sigma$は高々1次の増大で、解がただ1つあり（\cref{thm:06-main}）、(H2)と\cref{prop:06-moment}、\cref{lem:09-mom}より$X$と$\bar Y$はすべての次数の上限の積率が$h$に一様に有限である。
+
+\begin{proof}
+\textbf{第0段}：$\E f(X_T)=\E u(0,\xi)$。$u(t,X_t)$に\cref{cor:03-multiproc}を使うと、(H4)より$\dd s$の項は$\partial_tu+Lu=0$となり、残りは$\int\nabla u\cdot\sigma(X_s)\,\dd W_s$。被積分は(H1)(H3)より多項式の増大度で、$X$の積率が有限なので$\E\int_0^T\abs{\sigma\transp\nabla u}^2\dd s<\infty$。よって平均$0$のマルチンゲールで（\cref{thm:02-ito}）、$t<T$で$\E u(t,X_t)=\E u(0,\xi)$。$t\uparrow T$で$u(t,X_t)\to f(X_T)$、$\abs{u(t,X_t)}\le C(1+\sup_s\abs{X_s}^q)$は可積分だから優収束定理より従う。
+
+\textbf{第1段}：和に分ける。$Y_0=\xi$、$u(T,Y_N)=f(Y_N)$だから
+\[
+\E f(Y_N)-\E f(X_T)=\sum_{n=0}^{N-1}\Bigl(\E u(t_{n+1},Y_{n+1})-\E u(t_n,Y_n)\Bigr).
+\]
+
+\textbf{第2段}：区間$[t_n,t_{n+1}]$の1項。$\bar Y$はこの区間で係数$b(Y_n)$、$\sigma(Y_n)$の伊藤過程だから、\cref{cor:03-multiproc}より
+\[
+u(t_{n+1},Y_{n+1})-u(t_n,Y_n)=\int_{t_n}^{t_{n+1}}\Bigl(\partial_tu+b(Y_n)\cdot\nabla u+\tfrac12\sum a_{ij}(Y_n)\partial_{ij}u\Bigr)(r,\bar Y_r)\,\dd r+(\text{確率積分}).
+\]
+確率積分の平均は、第0段と同じく積率の有限性から$0$である。(H4)より点$(r,\bar Y_r)$で$\partial_tu=-b(\bar Y_r)\cdot\nabla u-\frac12\sum a_{ij}(\bar Y_r)\partial_{ij}u$を代入すると、被積分は$\psi(r,\bar Y_r,Y_n)$となる。ここで
+\[
+\psi(t,y,z)=\sum_i\bigl(b_i(z)-b_i(y)\bigr)\partial_iu(t,y)+\frac12\sum_{i,j}\bigl(a_{ij}(z)-a_{ij}(y)\bigr)\partial_{ij}u(t,y).
+\]
+$\psi$は「固定した係数と、今の位置の係数の差」で、区間の始めでは$\psi(t_n,Y_n,Y_n)=0$である。
+
+\textbf{第3段}：$\E\psi(r,\bar Y_r,Y_n)=O(h)$。$y=\bar Y_r$が$Y_n$から離れるのは$\sqrt h$の大きさだが、その\textbf{平均}は$h$の大きさである。これを示すには$\psi$にもう一度伊藤の公式を使う。$Z_r=\bar Y_{r\wedge t_n}$は連続セミマルチンゲールで、$r\ge t_n$では$Z_r=Y_n$で動かない。(H1)(H3)より$\psi$は$(t,y,z)$の$C^{1,2}$級の関数なので、$2d$次元の過程$(\bar Y,Z)$に\cref{thm:03-multi}を使い（$r=T$となる最後の区間では$r<T$で示して$r\uparrow T$とする。第2段も同じ）、$r$と$t_n$の値を引くと、$Z$の動かない項は消えて
+\[
+\psi(r,\bar Y_r,Y_n)=\int_{t_n}^r\bigl(\partial_t\psi+L^{Y_n}\psi\bigr)(v,\bar Y_v,Y_n)\,\dd v+\int_{t_n}^r\nabla_y\psi(v,\bar Y_v,Y_n)\cdot\sigma(Y_n)\,\dd W_v .
+\]
+ここで$L^z\psi=b(z)\cdot\nabla_y\psi+\frac12\sum a_{ij}(z)\partial_{y_iy_j}\psi$。$\partial_t\psi$、$\nabla_y\psi$、$\nabla^2_y\psi$に現れるのは、$b$と$a$の2階までの微分と、$u$の$\partial_t\partial_x$、$\partial_t\partial_x^2$、4階までの$x$微分である。(H1)より$b$の1階の微分は有界、$a=\sigma\sigma\transp$の1階の微分は1次の増大度で、2階の微分は多項式の増大度をもつから、(H3)とあわせて
+\[
+\abs{(\partial_t\psi+L^{z}\psi)(v,y,z)}+\abs{\nabla_y\psi(v,y,z)\cdot\sigma(z)}\le C\bigl(1+\abs y^{q'}+\abs z^{q'}\bigr)
+\]
+となる$q'$がある。\cref{lem:09-mom}より右辺の2乗の平均は$v$と$h$に一様に有界なので、確率積分の平均は$0$、$\dd v$の積分の平均の絶対値は$C(r-t_n)$以下である。よって$\abs{\E\psi(r,\bar Y_r,Y_n)}\le C(r-t_n)$。
+
+\textbf{第4段}：第2段の式の平均をとり、フビニの定理で交換すると、1項の絶対値は$\int_{t_n}^{t_{n+1}}C(r-t_n)\,\dd r=Ch^2/2$以下。$N=T/h$項を足して$CTh/2$である。
+\end{proof}
+
+\noindent$1$刻みの誤差が$h^2$で、$N=T/h$個足して$h$になる。常微分方程式のオイラー法と同じ構造で、雑音の$\sqrt h$の動きは平均をとると消える。第3段で伊藤の公式を2回使ったことが、局所の計算の中身である。
+
+\noindent\textbf{簡単な場合で$\psi$を見る。}$b=0$で$d=m=1$なら$\psi(t,y,z)=\frac12\bigl(a(z)-a(y)\bigr)\partial_{yy}u(t,y)$である。区間の始め$y=z$では$0$で、$y$が$z$から離れると差が出る。$\E\psi(r,\bar Y_r,Y_n)$を調べるには、$y-z\approx\sigma(z)(W_r-W_{t_n})$を代入して1次まで展開すると$-\frac12a'(z)\sigma(z)(W_r-W_{t_n})\,\partial_{yy}u$となる。平均は$0$なので、残るのは2次の項で、$r-t_n$の大きさになる。第3段の伊藤の公式は、この展開を誤差の項の評価を含めて行う方法である。
+
+\noindent\textbf{例（仮定を確かめる）。}$\dd X=\mu X\,\dd t+\sigma X\,\dd W$、$X_0=x$（定数）、$f(y)=y^2$では、$b,a$は多項式で(H1)をみたし、$u(t,y)=y^2e^{(2\mu+\sigma^2)(T-t)}$が$\partial_tu+\mu y\partial_yu+\frac12\sigma^2y^2\partial_{yy}u=0$をみたす（代入すれば両辺が$0$）。$u$と微分は多項式の増大度なので(H3)も成り立つ。
+
+\noindent\textbf{大域リプシッツを外すと。}\cref{cex:09-blow}は、(H1)のうち大域リプシッツ性だけを外した例になる。$b=-x^3$は$C^2$級で2階の微分は多項式の増大度、$\xi\sim\Normal(0,1)$は(H2)をみたす。$u(t,x)=x^2/(1+2x^2(T-t))$は$\partial_tu-x^3\partial_xu=0$、$u(T,x)=x^2$をみたす。$x$と$T-t\ge0$の有理式で分母が$1$以上だから、すべての微分は多項式で抑えられ、(H3)(H4)も成り立つ。それでも$\E f(Y_N)=\E Y_N^2\to\infty$で、$\E f(X_T)\le1$との差は$0$に近づかない。
+
+\begin{supbox}[(H3)(H4)はいつ成り立つか]
+$u(t,x)=\E f(X^x_{T-t})$（$x$から出発した解の平均）が候補である。$b,\sigma,f$がともに滑らかで、$b,\sigma$の1階の微分が有界（大域リプシッツ）、高階の微分と$f$の微分が多項式の増大度をもつ、などの条件があれば、解を初期値について微分することでこの$u$が(H3)(H4)をみたす。証明はこの章ではしない。この主題の扱いは\cite{kloeden1992,talay1990}を参照。$f$が不連続（指示関数）な場合や、拡散行列が退化する場合は、この定理の仮定が成り立たないことがあり、別の議論が要る。仮定が成り立たないことは、次数が下がることを意味しない。
+\end{supbox}
+
+\noindent 道の汎関数（脱出時刻、最大値）の平均は$f(Y_N)$の形でないので、\cref{thm:09-weak}は使えない。第8章の実験では、脱出時刻の格子点だけの判定が$\sqrt h$の速さの偏りを示した。定常分布への長時間の誤差（\cref{sec:07-num}のOU過程の定常分散）も、$T$を固定する定理の外にある。
+
+\subsection{仮定をすべて証明できる場合：1次式の係数と多項式の$f$}
+
+(H3)(H4)を仮定のまま残さずに済む、大事な場合がある。
+
+\begin{meidai}[1次式の係数と多項式の$f$]\label{prop:09-affine}
+(H1) (A)。$b$と$\sigma$の各成分は$x$の1次式（定数項を含む）。(H2) $\xi$は$\mathcal F_0$-可測で、すべての$p\ge2$で$\E\abs\xi^p<\infty$。(H3) $f$は$\R^d$の多項式。このとき$\abs{\E f(Y_N)-\E f(X_T)}\le Ch$。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$f$の次数を$k$とし、次数$k$以下の多項式全体を$\mathcal P_k$とする。これは有限次元の線形空間である。$b_i$は1次式、$a_{ij}=(\sigma\sigma\transp)_{ij}$は2次以下の式なので、$g\in\mathcal P_k$に対し$b_i\partial_ig$と$a_{ij}\partial_{ij}g$は次数$k$以下である。よって$L$は$\mathcal P_k$から$\mathcal P_k$への線形写像$L_k$になる。$\mathcal P_k$の基底で$L_k$を行列で表し、
+\[
+u(t,\cdot)=e^{(T-t)L_k}f
+\]
+と定める。行列の指数関数は微分できて$\partial_tu=-L_ku=-Lu$、$u(T,\cdot)=f$である。$u$は$x$については次数$k$以下の多項式で、係数は$t$の滑らかな関数だから、すべての微分は$[0,T]$で多項式の増大度をもつ。1次式の係数は大域リプシッツで2階の微分は$0$である。よって\cref{thm:09-weak}の(H1)〜(H4)がすべて成り立つ。
+\end{proof}
+
+\noindent$\dd X=\mu X\,\dd t+\sigma X\,\dd W$、$f(y)=y^2$では$\mathcal P_2$の基底$1,y,y^2$に対し$L$は$1\mapsto0$、$y\mapsto\mu y$、$y^2\mapsto(2\mu+\sigma^2)y^2$で、$u(t,y)=y^2e^{(2\mu+\sigma^2)(T-t)}$となる。先の例で手で作った$u$と同じである。OU過程の平均と分散も、この命題の対象である（1次と2次の多項式）。一方、$f(y)=\max(y-1,0)$のような角のある$f$は対象外である。
+
+\noindent\textbf{仮定は必要条件ではない。}$\dd X=\dd W$では$Y_N=W_T$が厳密なので、$f$が指示関数のように不連続でも誤差は$0$である。(H3)の滑らかさは証明のために置いた十分条件で、なくても次数が保たれる場合がある。しかし、何も置かずに外すと次数は壊れる。
+
+\begin{hanrei}[不連続な$f$で誤差が減らない]\label{cex:09-nonsmooth}
+\cref{thm:09-weak}の(H3)の滑らかさが破れる例。$d=1$、$b(x)=x$、$\sigma=0$、$\xi=1$、$T=1$、$f=\ind_{[e,\infty)}$とする。このとき、どの$h=1/N$でも$\abs{\E f(Y_N)-\E f(X_1)}=1$である。
+\end{hanrei}
+\begin{proof}
+$Y_N=(1+h)^N$で、$\log(1+h)<h$だから$Y_N<e$、したがって$f(Y_N)=0$である。一方$X_1=e$だから$f(X_1)=1$。係数は大域リプシッツで滑らかであり、(H1)、(H2)をみたす。破れているのは、時刻$t$に$x$から出発した解の終点で$f$を測った$u(t,x)=f(xe^{1-t})=\ind_{\{x\ge e^t\}}$の滑らかさである。
+\end{proof}
+
+\noindent この例には雑音がない。拡散が一様に非退化なら、雑音が$f$の不連続をならすので、次数は保たれる。次は引用する。
+
+\begin{meidai}[一様に非退化な拡散と有界な$f$]\label{prop:09-bally}
+次を仮定する。(H1) (A)。$b,\sigma$は$C^\infty$級で、1階以上のすべての微分が有界。(H2) ある$\lambda>0$があって、すべての$x,v\in\R^d$で$v\transp a(x)v\ge\lambda\abs v^2$。(H3) 初期値$\xi=x\in\R^d$は定数で、$f:\R^d\to\R$は有界なボレル可測関数。このとき、$h$によらない定数$c_1$と$C$があって、すべての$h=T/N$で
+\[
+\abs{\E f(Y_N)-\E f(X_T)-c_1h}\le C\,h^2 .
+\]
+とくに、弱収束の次数は$1$以上である。\ \Inyou
+\end{meidai}
+\noindent 出典は\cite{bally1996}である。原典は(H2)より弱い条件（ヘルマンダー型の非退化性）で述べている。指示関数の$f$、つまり確率$\Prob(X_T\in B)$の計算も対象になる。
+
+\subsection{誤差の定数を見る}
+
+弱収束の定理は次数だけを述べる。定数の大きさは、解けるモデルで計算できる。$\dd X=\mu X\,\dd t+\sigma X\,\dd W$、$f(y)=y^2$では
+\[
+\E Y_N^2=x^2\bigl((1+\mu h)^2+\sigma^2h\bigr)^{N},\qquad\E X_T^2=x^2e^{(2\mu+\sigma^2)T}.
+\]
+$\log$を展開すると$N\log\{1+(2\mu+\sigma^2)h+\mu^2h^2\}=(2\mu+\sigma^2)T+\{\mu^2-\tfrac12(2\mu+\sigma^2)^2\}Th+O(h^2)$なので、
+\[
+\E Y_N^2-\E X_T^2=c_1h+O(h^2),\qquad c_1=x^2e^{(2\mu+\sigma^2)T}\,T\Bigl\{\mu^2-\tfrac12(2\mu+\sigma^2)^2\Bigr\}.
+\]
+$\mu=0$では$c_1=-\tfrac12x^2\sigma^4Te^{\sigma^2T}$で、近似は2次の積率を小さく見積もる。$T$や$\sigma$が大きいと$c_1$は$e^{\sigma^2T}$で増えるので、同じ精度に小さい$h$が必要になる。
+
+\noindent\Keishiki{}\ \textbf{局所誤差から$c_1$を読む。}第3段の式で$y=z$のとき$\psi=0$なので、1刻みの誤差の主要項は$\frac{h^2}{2}\E\bigl[(\partial_t\psi+L^{Y_n}\psi)(t_n,Y_n,Y_n)\bigr]$と考えられる。足し合わせると
+\[
+c_1=\frac12\int_0^T\E\bigl[(\partial_t\psi+L^{z}\psi)(t,y,z)\big|_{y=z=X_t}\bigr]\dd t .
+\]
+省いた操作は、$h^3$の剰余の評価と、$\E$の中の$Y_n$を$X_{t_n}$に置き換える誤差である。GBMで$\mu=0$の場合に確かめると、$u=y^2e^{\sigma^2(T-t)}$から$\psi=\sigma^2(z^2-y^2)e^{\sigma^2(T-t)}$で、$y=z$では$\partial_t\psi=0$、$L^z\psi=-\sigma^4z^2e^{\sigma^2(T-t)}$。$\E X_t^2=x^2e^{\sigma^2t}$を代入すると$c_1=-\tfrac12\sigma^4x^2Te^{\sigma^2T}$となり、上の直接の計算と一致する。
+
+\subsection{誤差の展開とリチャードソン外挿}
+
+係数と$f$が十分に滑らかなら、弱収束の誤差は$h$のべきに展開できる。次は引用で、この章では証明しない。
+
+\begin{meidai}[誤差の$h$展開]\label{prop:09-expansion}
+次を仮定する。(H1) (A)。$b,\sigma$は$C^\infty$級で、1階以上のすべての微分が有界。(H2) $f:\R^d\to\R$は$C^\infty$級で、$f$とそのすべての微分が多項式の増大度をもつ。(H3) $\xi$は$\mathcal F_0$-可測で、すべての$p\ge2$で$\E\abs\xi^p<\infty$。このとき、どの整数$k\ge1$についても、$h$によらない定数$c_1,\dots,c_k$があって、すべての$h=T/N$で
+\[
+\E f(Y_N)=\E f(X_T)+\sum_{j=1}^kc_jh^j+O(h^{k+1}).\qquad\Inyou
+\]
+\end{meidai}
+\noindent 出典は\cite{talay1990}である。$k=1$の場合を、刻み幅を明示して書くと
+\begin{equation}\label{eq:09-expansion}
+\E f(Y^{(h)}_N)=\E f(X_T)+c_1h+O(h^2)
+\end{equation}
+である。これが成り立てば、刻み$h$と$h/2$の結果を組み合わせて$h$の項を消せる。
+\[
+2\,\E f(Y^{(h/2)})-\E f(Y^{(h)})=2\Bigl(\E f(X_T)+\tfrac{c_1h}2\Bigr)-\bigl(\E f(X_T)+c_1h\bigr)+O(h^2)=\E f(X_T)+O(h^2).
+\]
+これを\emphx{リチャードソン外挿}という。\eqref{eq:09-expansion}が成り立たないのに使うと、$h$の項は消えず、かえって悪くなることもある。線形の例では展開を直接確かめられる（\cref{enshu:09-B4}）。
+
+\noindent\textbf{数値で見る。}$x'=x$のオイラー法$A(h)=(1+h)^{1/h}$（真の値$e=2.71828$）で外挿すると次のようになる。
+\begin{center}\small
+\begin{tabular}{lrr}
+\toprule
+ & 値 & 誤差$e-$値 \\
+\midrule
+$A(1/4)$ & $2.44141$ & $0.27688$ \\
+$A(1/8)$ & $2.56578$ & $0.15250$ \\
+$2A(1/8)-A(1/4)$ & $2.69016$ & $0.02812$ \\
+$A(1/16)$ & $2.63793$ & $0.08035$ \\
+$2A(1/16)-A(1/8)$ & $2.71007$ & $0.00821$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+\noindent 外挿値の誤差は$0.028$から$0.0082$へ約$3.4$分の$1$になり、$h^2$の次数（$4$分の$1$）に近づいていく。元の$A$の誤差は半分にしかならない。
+
+\section{モンテカルロ法と計算量}\label{sec:09-cost}
+
+$\mu_f=\E f(X_T)$を、独立な$M$本の近似の道で
+\[
+\hat\mu_f=\frac1M\sum_{i=1}^Mf\bigl(Y_N^{(i)}\bigr)
+\]
+と推定する。このとき、推定の誤差は2つの原因に分かれる。刻みの幅からくる偏りと、道の数からくるばらつきである。
+
+\begin{meidai}[平均二乗誤差の分解]\label{prop:09-mse}
+(H1) $Y^{(1)}_N,\dots,Y^{(M)}_N$は$Y_N$と同じ分布をもつ独立な確率変数。(H2) $\E f(Y_N)^2<\infty$。このとき
+\[
+\E(\hat\mu_f-\mu_f)^2=\underbrace{\bigl(\E f(Y_N)-\mu_f\bigr)^2}_{\text{偏り}^2}+\underbrace{\frac{\Var f(Y_N)}M}_{\text{分散}}.\qquad\Shoumei
+\]
+\end{meidai}
+\begin{proof}
+$m_h=\E f(Y_N)$とおくと$\hat\mu_f-\mu_f=(\hat\mu_f-m_h)+(m_h-\mu_f)$。$\E\hat\mu_f=m_h$なので交差項の平均は$0$で、独立性から$\E(\hat\mu_f-m_h)^2=\Var f(Y_N)/M$。
+\end{proof}
+
+\noindent\textbf{数で見る。}偏りの大きさが$0.02$、$\Var f(Y_N)=2$、$M=10^4$なら、偏り$^2=4\times10^{-4}$、分散$/M=2\times10^{-4}$で、平均二乗誤差は$6\times10^{-4}$（二乗平均平方根は約$0.0245$）である。ここで$M$を$100$倍にしても、誤差は偏りの$0.02$より小さくならない。先に偏りの大きさを見積もり、それに見合う$M$を選ぶ。
+
+\begin{teiri}[精度$\varepsilon$に必要な計算量]\label{thm:09-cost}
+1刻みの計算を1単位として、計算量を$MN=MT/h$とする。(H1) \cref{prop:09-mse}の仮定が各$h$で成り立つ。(H2) ある$c>0$、$\beta>0$、$V>0$、$h_0>0$があって、$h\le h_0$で$\abs{\E f(Y_N)-\mu_f}\le ch^\beta$、$\Var f(Y_N)\le V$。このとき、十分小さい$\varepsilon$について、平均二乗誤差を$\varepsilon^2$以下にする$h$と$M$があり、計算量は$C\varepsilon^{-2-1/\beta}$以下である。
+さらに(H3)ある$c',v>0$で$h\le h_0$のとき$\abs{\E f(Y_N)-\mu_f}\ge c'h^\beta$、$\Var f(Y_N)\ge v$ならば、この推定量$\hat\mu_f$では、$h\le h_0$の$h$と$M$をどう選んで平均二乗誤差を$\varepsilon^2$以下にしても、計算量は$c''\varepsilon^{-2-1/\beta}$以上である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+上から：$h$を$h\le(\varepsilon/(\sqrt2c))^{1/\beta}$をみたす$T/N$のうち最大のものにとる（$N=\lceil T(\sqrt2c/\varepsilon)^{1/\beta}\rceil$）。$\varepsilon$が小さければ$h\le h_0$で、偏り$^2\le\varepsilon^2/2$。$M=\lceil2V/\varepsilon^2\rceil$とすると分散$\le\varepsilon^2/2$。計算量は$MN\le(2V\varepsilon^{-2}+1)(T(\sqrt2c)^{1/\beta}\varepsilon^{-1/\beta}+1)\le C\varepsilon^{-2-1/\beta}$。下から：\cref{prop:09-mse}の2項はそれぞれ$\varepsilon^2$以下でなければならないので、$c'h^\beta\le\varepsilon$より$N=T/h\ge T(c'/\varepsilon)^{1/\beta}$、$v/M\le\varepsilon^2$より$M\ge v/\varepsilon^2$。積をとる。
+\end{proof}
+
+\noindent$\beta=1$（\cref{thm:09-weak}の弱次数）なら計算量は$\varepsilon^{-3}$の大きさで、精度を$10$倍にするには約$1000$倍の計算が要る。強収束の上からの評価だけを使えば$\beta=1/2$で$\varepsilon^{-4}$になる。外挿で$\beta=2$が使えれば$\varepsilon^{-5/2}$である。たとえば偏りが$h$、分散が$1$、$T=1$なら、定理の選び方は$h=\varepsilon/\sqrt2$、$M=2/\varepsilon^2$で、計算量は約$2.8\varepsilon^{-3}$である。$\varepsilon=10^{-1},10^{-2},10^{-3}$で、約$2.8\times10^3$、$2.8\times10^6$、$2.8\times10^9$刻みになる。道ごとに独立な$M$本の平均をとる限り、分散の$\varepsilon^{-2}$は消せない。この無駄を減らす方法として、複数の刻み幅を組み合わせるマルチレベル・モンテカルロ法がある\cite{giles2008}。偏りと分散の配分を最適にする議論は\cite{duffie1995}にある。いずれも、この章では扱わない。
+
+\subsection{信頼区間が覆うもの}
+
+$s^2$を$f(Y_N^{(i)})$の標本分散（sample variance）とする。$h$を固定して$0<\Var f(Y_N)<\infty$なら、中心極限定理とスルツキーの定理より、区間$\hat\mu_f\pm1.96\,s/\sqrt M$が$m_h=\E f(Y_N)$を含む確率は$M\to\infty$で$0.95$に近づく。覆うのは$m_h$であって、知りたい$\mu_f=\E f(X_T)$ではない。偏り$m_h-\mu_f$が標準誤差$\sqrt{\Var f(Y_N)/M}$の$r$倍のとき、$\mu_f$を含む確率は、正規近似で
+\[
+\Phi(1.96-r)-\Phi(-1.96-r)
+\]
+になる（$\Phi$は標準正規分布の分布関数）。付表より、$r=1$で約$0.83$、$r=2$で約$0.48$である。道の数だけを増やすと区間は狭くなるが、偏りは変わらないので$r$が大きくなり、区間はほぼ確実に$\mu_f$を外す。
+
+\noindent\textbf{共通乱数の効き方。}$f$がリプシッツ連続（定数$\ell$）で、\cref{thm:09-strong}の仮定が成り立つなら
+\[
+\Var\bigl(f(Y_N)-f(X_T)\bigr)\le\E\bigl(f(Y_N)-f(X_T)\bigr)^2\le\ell^2\,\E\abs{Y_N-X_T}^2\le\ell^2Ch .
+\]
+差の分散は$h$とともに小さくなる。偏りが$h$の大きさのとき、偏りを一定の相対精度で測る本数は、独立な推定では$h^{-2}$、対にした差では$h^{-1}$に比例する。強収束は、道に興味がないときにも、この形で役に立つ。実際の計算では$X_T$が分からないので、刻み$h$と$h/2$の近似を同じ$W$から作って差をとる。
+
+\noindent\textbf{分散の推定。}$V=\Var f(Y_N)$は分からないので、少ない本数の予備の計算で標本分散を求め、その値から$M$を決める。信頼区間の半幅は約$1.96\sqrt{V/M}$である。偏りの大きさは、刻みを半分にした結果との差から見積もる方法があるが、差が統計の誤差より小さいと何も言えない。
+
+\noindent\textbf{誤差の比較で注意すること。}偏りを数値で測るには、ばらつきの大きさ$\sqrt{\Var/M}$が偏りより十分小さくなければならない。同じ$W$で作った厳密解（または細かい刻みの解）との差$f(Y_N)-f(X_T)$の平均で偏りを推定すると、差の分散が小さいので、同じ$M$でもはるかに精度がよい。これを\emphx{共通乱数}による分散の削減という。実験B（\cref{sec:09-num}）で$h=1/64$の偏り$0.021$を$10\%$の相対標準誤差で測るには、標準誤差$0.0021$が要る。対にしない場合の標準偏差は約$1.4$なので$M\approx(1.4/0.0021)^2\approx4.4\times10^5$本、対にした差の標準偏差は約$0.077$なので$M\approx1.3\times10^3$本で足りる。
+
+\noindent\textbf{どの定理が使えるか。}次の表の順で仮定を確かめる。
+\begin{center}\small
+\begin{tabular}{L{58mm}L{46mm}L{48mm}}
+\toprule
+調べたい量 & 要る仮定 & 保証される次数 \\
+\midrule
+道そのもの（乗法的雑音） & 大域リプシッツ、$\E\abs\xi^2<\infty$ & $1/2$（\cref{thm:09-strong}） \\
+道そのもの（定数の雑音） & 上に加えて$b\in C^2$、微分が有界 & $1$（\cref{thm:09-additive}） \\
+滑らかな$f$の期待値 & \cref{thm:09-weak}の(H1)〜(H4) & $1$ \\
+有界な$f$の期待値（一様に非退化な拡散） & \cref{prop:09-bally}の(H1)〜(H3) & $1$（引用） \\
+超線形、平方根型の係数 & 定理の対象外 & この章では保証なし（第10章で扱う予定） \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{pointbox}[強収束と弱収束の使い分け]
+期待値の計算は弱収束の次数（滑らかな$f$で$1$）、道そのものや道の汎関数は強収束の次数（$1/2$、加法的雑音で$1$）を基準にする。どちらの定理も、係数の大域リプシッツ性と初期値の積率の仮定が必要である。
+\end{pointbox}
+
+\subsection{厳密解がないときの次数の推定}
+
+厳密解がない方程式では、刻み$h$と$h/2$の近似の差を使う。これが次数の推定に使えることは、次の命題で保証される。
+
+\begin{meidai}[刻みを半分にした差から]\label{prop:09-halving}
+(H1) \cref{thm:09-strong}の(H1)〜(H3)。(H2) ある$C>0$、$\gamma>0$があって、$T/h$が整数のすべての$h\in(0,h_0]$で、同じ$W$から作る終端の値$Y^h_T$、$Y^{h/2}_T$が$\bigl(\E\abs{Y_T^h-Y_T^{h/2}}^2\bigr)^{1/2}\le Ch^\gamma$をみたす。このとき、$h\le h_0$で
+\[
+\bigl(\E\abs{Y^h_T-X_T}^2\bigr)^{1/2}\le\frac{C}{1-2^{-\gamma}}\,h^\gamma .\qquad\Shoumei
+\]
+\end{meidai}
+\begin{proof}
+$\norm Z=(\E\abs Z^2)^{1/2}$と書く。$h_k=h2^{-k}$とする。三角不等式（ミンコフスキーの不等式）より
+\[
+\norm{Y_T^h-X_T}\le\sum_{k=0}^{J-1}\norm{Y_T^{h_k}-Y_T^{h_{k+1}}}+\norm{Y_T^{h_J}-X_T}\le Ch^\gamma\sum_{k=0}^{J-1}2^{-k\gamma}+\norm{Y_T^{h_J}-X_T}.
+\]
+$J\to\infty$とすると、\cref{thm:09-strong}より最後の項は$0$に近づく。
+\end{proof}
+
+\noindent つまり、差$Y^h-Y^{h/2}$の大きさが$h^\gamma$で減ることを確かめれば、真の解との誤差も同じ次数になる。ただし(H2)は\textbf{すべての}小さい$h$についての仮定である。数値実験で数個の$h$を調べるだけでは証明にならない。また、\cref{thm:09-strong}の(H1)、つまり解への収束が分かっていることが要る。収束を知らずに差だけを調べると、別の値に収束していても気づけない。
+
+\subsection{実装を検査する手順}
+
+数値解を使う前に、次の順に確かめるとよい。(1) 解が式で書ける線形の方程式（OU過程、幾何ブラウン運動）で、平均と分散を厳密な値と比べる。係数の写し間違いや、$\Delta W_n$の分散の間違いはここで出る。(2) 乱数の種と道の数を記録し、推定値に標準誤差を添える。(3) 刻みを半分にした結果を、同じ$W$の道から計算して差をとる。差が標準誤差より小さければ、この$M$では離散化の誤差は見えない。(4) $h$を半分にしたときの差の減り方が、約半分（弱収束と、加法的雑音の強収束）や約$1/\sqrt2$（乗法的雑音の強収束）より遅ければ、仮定が破れていないか（超線形、平方根型、不連続）を調べる。(5) 超線形の係数では、(3)の差が小さくても収束の根拠にはならない（\cref{cex:09-blow}の後の注意）。
+
+\section{数値実験}\label{sec:09-num}
+
+次の3つを調べた（計算機を使う。\texttt{python verify/sim\_ch09.py}で再実行できる）。乱数の種は$20261229$で、\texttt{SeedSequence.spawn}で実験ごと・かたまりごとに流れを分けた。同じ実験の中では、細かい増分を足し合わせて全部の刻み幅を作る（共通乱数）。実行環境はPython 3.12.5、NumPy 1.26.4である。
+\begin{enumerate}[label=(\Alph*),leftmargin=*]
+\item \textbf{強収束（乗法的）}：$\dd X=X\,\dd W$、$X_0=1$、$T=1$。厳密解$e^{W_1-1/2}$と比べる。$h=2^{-3},\dots,2^{-8}$、道$4\times10^5$本。理論値は\cref{prop:09-gbm}の$e-(1+h)^N$。
+\item \textbf{弱収束}：$\dd X=X\,\dd t+\tfrac12X\,\dd W$、$X_0=1$、$T=1$、$f(y)=y$。偏りを$Y_N-X_1$の平均（共通乱数）で推定する。$h=2^{-2},\dots,2^{-6}$、道$10^6$本。理論値は$(1+h)^N-e$。
+\item \textbf{強収束（加法的）}：$\dd X=-\sin X\,\dd t+\tfrac12\dd W$、$X_0=1$。厳密解はないので、$h=2^{-12}$の解を参照解にする。$h=2^{-3},\dots,2^{-7}$、道$2\times10^4$本。
+\end{enumerate}
+合否の基準は実行の前にスクリプトに固定した。AとBの11個の量で、理論値との差が標準誤差の$z=3.51$倍以内（両側$0.005/11$）。標準誤差は理論値の大きさの$10\%$以下（離散化の誤差より統計の誤差が十分小さいことの条件）。両対数の傾きは、Aの二乗平均平方根が$0.5\pm0.1$、Bの偏りの大きさとCの二乗平均平方根が$1\pm0.15$。傾きの標準誤差は、道を$10$組に分けて組ごとに回帰した傾きから求めた。結果はすべて合格した。
+
+\begin{center}\small
+\captionof{table}{実験AとBの結果（推定値、標準誤差、理論値。95\%信頼区間は推定値$\pm1.96\times$標準誤差）}\label{tab:09-sim}
+\begin{tabular}{lrrr}
+\toprule
+ & $h=1/8$ & $h=1/32$ & $h=1/64$ \\
+\midrule
+A：$\E(X_1-Y_N)^2$の推定値 & $0.1563$ & $0.0420$ & $0.0219$ \\
+\quad 標準誤差 & $0.0057$ & $0.0011$ & $0.0009$ \\
+\quad 理論値 & $0.1525$ & $0.0413$ & $0.0209$ \\
+B：偏りの推定値 & $-0.15275$ & $-0.04134$ & $-0.02093$ \\
+\quad 標準誤差 & $0.00032$ & $0.00012$ & $0.00008$ \\
+\quad 理論値 & $-0.15250$ & $-0.04129$ & $-0.02094$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{center}\small
+\captionof{table}{実験C（加法的雑音）の二乗平均平方根の誤差。参照解は$h=2^{-12}$の解}\label{tab:09-simc}
+\begin{tabular}{lrrrrr}
+\toprule
+$h$ & $1/8$ & $1/16$ & $1/32$ & $1/64$ & $1/128$ \\
+\midrule
+誤差 & $0.02589$ & $0.01262$ & $0.00621$ & $0.00308$ & $0.00151$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent 刻みを半分にすると誤差が約半分になる。2乗誤差の相対的な標準誤差は各$h$で約$1\%$である。
+
+傾きは、Aが$0.487$（標準誤差$0.003$）、Bが$0.934$（$0.001$）、Cが$1.024$（$0.001$）だった。Bが$1$より少し小さいのは、有限の$h$では$O(h^2)$の項が残るためで、理論値の式そのものの同じ刻みでの傾きも約$0.93$である。\cref{fig:09-sim}右は共通乱数の効果を示す。$h=1/64$では、厳密解と対にして差をとる推定の標準誤差は$0.00008$で、$Y_N$の平均だけから推定する場合（$0.0014$）の約$18$分の$1$である。数値の一致はこの設定での確認であり、定理の根拠は証明の方にある。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{第1版/figs/ch09_sim.pdf}
+\caption{左：二乗平均平方根の誤差と刻み幅（丸は乗法的雑音の実験A、実線は理論値。四角は加法的雑音の実験C、破線は傾き$1$）。右：弱収束の偏りの大きさ（点。棒は$\pm z$倍の標準誤差）と理論値（実線）、共通乱数あり・なしの標準誤差（三角、$\times$）。}
+\label{fig:09-sim}
+\end{figure}
+
+\Needspace{10\baselineskip}
+\begin{pointbox}[この章で証明したこと、引用したこと]
+\textbf{証明した}：\cref{thm:09-strong,thm:09-additive,thm:09-weak,thm:09-cost}、2つの下からの評価、超線形の発散の例、不連続な$f$の反例。\textbf{仮定にした}：\cref{thm:09-weak}の後退方程式の解の滑らかさ。\textbf{引用した}：誤差の$h$展開、一様に非退化な拡散で有界な$f$の弱次数、雑音のある超線形方程式の積率の発散、マルチレベル法。\textbf{後で扱う}：ミルシュタイン法などの高次の方法、安定性、超線形係数の対策（第10章で扱う予定）、擬似尤度の推定理論（PR9）。\textbf{文献}：この章の主題は\cite{kloeden1992,higham2001}で扱われる。
+\end{pointbox}
+
+\Needspace{22\baselineskip}
+\begin{summarybox}
+\begin{itemize}
+\item オイラー・丸山法は$Y_{n+1}=Y_n+b(Y_n)h+\sigma(Y_n)\Delta W_n$。比較には同じ$W$を使う。
+\item 係数が時刻によらず大域リプシッツ（と高々1次の増大）で$\E\abs\xi^2<\infty$なら、$\E\sup_{t\le T}\abs{X_t-\bar Y_t}^2\le Ch$（強収束$1/2$次）。$\int W\,\dd W$では等号$Th/2$で、これより速くはならない。
+\item 雑音が定数行列、$b\in C^2$で1階と2階の微分が有界、$\E\abs\xi^2<\infty$なら、格子点で$\E\max_n\abs{X_{t_n}-Y_n}^2\le Ch^2$（強収束$1$次）。
+\item $b,\sigma$が$C^2$で大域リプシッツ、2階微分が多項式増大、$\xi$がすべての積率をもち、後退方程式の解$u$が滑らかで多項式増大なら、$\abs{\E f(Y_N)-\E f(X_T)}\le Ch$（弱収束$1$次）。
+\item 大域リプシッツを外すと、超線形のドリフトでは$\E Y_N^2\to\infty$となることがある。
+\item $f$が不連続だと弱収束の誤差が減らないことがある。拡散が一様に非退化で係数が滑らか（1階以上の微分が有界）なら、定数の初期値と有界な$f$で次数$1$が保たれる（引用）。
+\item 平均二乗誤差$=$偏り$^2$ $+$ 分散$/M$。独立な$M$本の平均をとる推定量では、偏りが上下とも$h$の大きさで、$\Var f(Y_N)$が正の定数の間にあれば、平均二乗誤差を$\varepsilon^2$以下にする計算量は$\varepsilon^{-3}$の大きさ。
+\end{itemize}
+\textbf{訳語}：オイラー・丸山法（Euler--Maruyama method）、強収束（strong convergence）、弱収束（weak convergence）、収束の次数（order of convergence）、加法的雑音・乗法的雑音（additive / multiplicative noise）、擬似尤度（pseudo-likelihood）、リチャードソン外挿（Richardson extrapolation）。
+\end{summarybox}
+
+\section{演習}\label{sec:09-ex}
+
+解答はこの章の直後にある。断りがなければ(A)を仮定し、$W$はブラウン運動、$h=T/N$、$Y_n$はオイラー・丸山法の値とする。
+
+\begin{enshu}\label{enshu:09-A1}\Nan{A}（目安10分。道具：\cref{eq:09-em}）\quad
+$\dd X=-2X\,\dd t+\dd W$、$X_0=1$、$h=0.25$で、$\Delta W_0=0.3$、$\Delta W_1=-0.1$のとき、$Y_1,Y_2$を求めよ。また$Y_1=0.8$の条件のもとでの$Y_2$の分布を述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:09-A2}\Nan{A}（目安10分。道具：\cref{eq:09-em}と独立性）\quad
+$\theta>0$、$\sigma>0$、$\dd X=-\theta X\,\dd t+\sigma\,\dd W$、$X_0=0$で$0<\theta h<2$とする。$v_n=\E Y_n^2$の漸化式と$v_n$の式を求め、$t_n=T$を固定して$h\to0$とした$v_N$の極限を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:09-A3}\Nan{A}（目安10分。道具：\cref{thm:09-strong,thm:09-additive,prop:09-affine}）\quad
+次の方程式（$X_0=0$）のそれぞれについて、オイラー・丸山法の強収束の次数について何が保証されるかを、仮定を確かめて述べよ。(i) $\dd X=\sin X\,\dd t+\cos X\,\dd W$、(ii) $\dd X=-X^3\,\dd t+\dd W$、(iii) $\dd X=-\sin X\,\dd t+2\,\dd W$。
+
+また、(iv) $\dd X=-X\,\dd t+2\,\dd W$、$f(y)=y^2$について、$T>0$を固定したときの弱収束の誤差$\abs{\E f(Y_N)-\E f(X_T)}$に何が保証されるかを、仮定を確かめて述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:09-B1}\Nan{B}（目安20分）\quad
+$\dd X=\mu X\,\dd t$、$X_0=x>0$（$\mu\ne0$）にオイラー法を使う。$Y_N$を求め、$(Y_N-X_T)/h$の$h\to0$の極限を求めよ。$Y_N<X_T$がすべての$h$で成り立つことを、$\mu h>-1$の範囲で示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:09-B2}\Nan{B}（目安20分）\quad
+$T=1$で、偏りが$0.8h$、$\Var f(Y_N)=2$（どちらも$h$によらないとする）とする。平均二乗誤差を$\varepsilon^2=10^{-4}$以下にし、計算量$M/h$を最小にする$h$と$M$を、$h$を連続の変数とみて求めよ。次に$N=1/h$が整数になるように$N$と$M$を定め直せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:09-B3}\Nan{B}（目安30分）\quad
+$\theta_0>0$とし、$\dd X=-\theta_0X\,\dd t+\dd W$を定常状態$X_0\sim\Normal(0,1/(2\theta_0))$（$W$と独立）から観測する。観測の間隔は$\Delta>0$で、$X_{i\Delta}$（$i=0,\dots,n$）が得られる。(1) 係数$-\theta x$、分散$1$のオイラー・丸山の擬似尤度の最大点$\hat\theta$を求めよ（存在と最大性も確かめる）。(2) $\Delta$を固定し、母集団の量$g(\theta)=\E\bigl(X_\Delta-X_0+\theta X_0\Delta\bigr)^2$を最小にする$\theta^*$を求め、$\Delta\to0$での$\theta^*-\theta_0$の主要項を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:09-B4}\Nan{B}（目安25分）\quad
+$\mu\ne0$、$A(h)=(1+\mu h)^{T/h}$（$\mu h>-1$）とする。(1) $A(h)=e^{\mu T}+c_1h+O(h^2)$の$c_1$を求め、$2A(h/2)-A(h)=e^{\mu T}+O(h^2)$を示せ。(2) $U=f(\text{刻み$h/2$の近似の終点の値})$、$V=f(\text{刻み$h$の近似の終点の値})$（$\E U^2$、$\E V^2$は有限）とする。推定量$2U-V$の分散を書き、$U$と$V$を同じ$W$から作る理由を述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:09-C1}\Nan{C}（目安60分。10点）\quad
+$b,\sigma$が時刻にも依存し、すべての$s,t\in[0,T]$、$x,y$で
+\[
+\begin{gathered}\abs{b(t,x)-b(t,y)}+\abs{\sigma(t,x)-\sigma(t,y)}\le K\abs{x-y},\\\abs{b(t,x)-b(s,x)}+\abs{\sigma(t,x)-\sigma(s,x)}\le K(1+\abs x)\abs{t-s}^{1/2},\end{gathered}
+\]
+$\abs{b(t,x)}+\abs{\sigma(t,x)}\le K(1+\abs x)$をみたすとする。$\E\abs\xi^2<\infty$のもとで、$Y_{n+1}=Y_n+b(t_n,Y_n)h+\sigma(t_n,Y_n)\Delta W_n$の強収束の次数が$1/2$以上であることを示せ。モーメントの評価$\E\sup\abs{\bar Y_t}^2\le C$は、$h$に一様に成り立つことを述べた上で使ってよい。
+\end{enshu}
+
+\begin{enshu}\label{enshu:09-C2}\Nan{C}（目安60分。10点）\quad
+ストラトノビッチ型の方程式$\dd X=X\circ\dd W$、$X_0=1$、$T=1$の解は$e^{W_t}$である。ホイン法$Y_{k+1}=Y_k\bigl(1+\Delta W_k+\frac12(\Delta W_k)^2\bigr)$について、終点の誤差$\E(e^{W_1}-Y_N)^2$を$h=1/N$の式で書き、$O(h^2)$を示せ。さらに、$\E\max_{n\le N}(e^{W_{t_n}}-Y_n)^2=O(h^2)$（\cref{def:09-orders}の意味で強収束の次数が$1$以上）を示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:09-D1}\Nan{D}（目安数時間）\quad
+$\dd X=-\mathrm{sign}(X)\,\dd t+\dd W$、$X_0=0$（$\mathrm{sign}(0)=0$）にオイラー・丸山法を使うとき、強収束の次数はどうなるか。まず、この章のどの定理の仮定が成り立たないかを述べ、次に数値実験の計画を立てよ。
+\end{enshu}
