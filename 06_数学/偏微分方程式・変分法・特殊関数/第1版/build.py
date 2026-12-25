@@ -15,7 +15,7 @@ PARTS = WORK / "parts"
 OUT = WORK.parent / "偏微分方程式・変分法・特殊関数.tex"
 BUILD = WORK.parent / "build_out"  # lualatex は非ASCIIの出力先を扱えないため
 
-CHAPTERS = [3, 6, 10]  # 書けた章の番号を足していく
+CHAPTERS = [3, 6, 8, 10, 11, 13]  # 書けた章の番号を足していく
 
 ORDER = [
     "00_preamble.tex",

@@ -1,0 +1,547 @@
+\setcounter{chapter}{10}% 章番号を設計書に合わせる
+\chapter{ハミルトン・ヤコビ方程式}\label{ch:11}
+
+\begin{goalbox}
+\begin{enumerate}
+\item 特性曲線を解いて、ハミルトン・ヤコビ方程式の滑らかな解を作り、特性曲線が交わると滑らかな解がなくなる例を計算できる。
+\item 凸で超線形な関数のルジャンドル変換の性質を示し、ホップ・ラックスの公式がリプシッツ連続な解を与えることを証明できる。
+\item ほとんど至る所で方程式を満たすだけでは解が決まらないことを例で示し、粘性解の定義を使える。
+\item 小さい粘性と小さい雑音の極限で、この方程式がどう現れるかを説明し、どこまでが証明かを区別できる。
+\item 単調な差分法と中心差分の違いを、例で説明できる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad M1（多変数の微積分、逆関数定理、凸関数のイェンセンの不等式）、M5（常微分方程式の初期値問題）、この冊の\cref{ch:03}（\cref{thm:03-rep}の熱核による解）と\cref{ch:10}（変分法、\cref{thm:10-fw}）。PH4 第8章（凸共役）、M3 第6章（ラプラスの方法。例を1つ計算するときだけ）、PR6 第1章（前進方程式）。偏微分方程式の特性曲線は、この冊の第1章（未執筆）を読んでいなくても、\cref{sec:11-char}だけで足りる。
+
+\noindent\textbf{証明なしに使う事実}
+\begin{enumerate}[label=(K\arabic*),leftmargin=*]
+\item （ラデマッハーの定理）$\R^m$の開集合の上のリプシッツ連続な関数は、ほとんど至る所で全微分可能である\cite{evans2010}。\cref{thm:11-hl}(c)の「ほとんど至る所」にだけ使う。
+\item （M1。M1 第3章は未執筆）逆関数定理。$\R^n$全体で定義された有限な凸関数は連続である。$C^1$級の関数は、有界閉集合の上で、値と勾配がともに一様に近い$C^\infty$級の関数で近似できる。
+\item （M5 第3章、未執筆）ベクトル場が$C^1$級なら、初期値問題の解は局所的にただ1つあり、時刻と初期値について$C^1$級で、初期値で微分したものの時間微分は、時間微分を初期値で微分したものに等しい。
+\end{enumerate}
+ほかに、差分法の収束は引用する。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{この章の記号}\label{tab:11-symbols}
+\begin{tabular}{L{36mm}L{114mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$u(x,t)$、$u_t$、$\nabla u$ & 未知関数と、時間微分、$x$についての勾配。$x\in\R^n$、$t\ge0$ \\
+$H$、$L=H^*$ & ハミルトニアンと、その凸共役（\cref{sec:11-leg}）。$L$はPH4のラグランジアンにあたる \\
+$g$、$M$ & 初期値$u(x,0)=g(x)$と、そのリプシッツ定数 \\
+$X,P,Z$ & 特性曲線の位置、運動量、解の値。$y$は出発点 \\
+$\varphi$ & \cref{sec:11-visc,sec:11-eik}では試験関数。\cref{sec:11-noise}では曲線 \\
+$\varepsilon$ & \cref{sec:11-ch}では粘性の大きさ、\cref{sec:11-noise}では雑音の大きさ \\
+$W$、$V$ & $-\varepsilon\log p$（$p$は密度）と、その極限の候補 \\
+$S_T$、$a=\sigma\sigma\transp$ & 作用（\cref{ch:10}）と、拡散の係数行列 \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+$L$はこの章では凸共役で、生成作用素ではない。$p$は、\cref{sec:11-char,sec:11-leg}では運動量の変数、\cref{sec:11-noise}では確率密度である（そこでは$H(x,\xi)$と書いて区別する）。$D$は\cref{ch:03}では拡散係数だったので、勾配には$\nabla$を使う。$\Delta$は$x$についてのラプラシアンで、$\Delta x$、$\Delta t$は刻み幅である。
+
+\section{何を解と呼ぶか}\label{sec:11-intro}
+
+\emphx{ハミルトン・ヤコビ方程式}（Hamilton--Jacobi equation）は、未知関数の1階の導関数だけを含む非線形の方程式
+\begin{equation}\label{eq:11-hj}
+u_t+H(x,\nabla u)=0,\qquad u(x,0)=g(x)
+\end{equation}
+である。時間を含まない形は$H(x,\nabla u)=0$となる。解析力学では作用を終点の関数とみたもの（PH4 第12章、予定）、最適制御では最小の費用、確率論では小さい雑音の確率の指数部分が、この方程式に従う。
+
+難しさは、最も簡単な例で分かる。区間$(-1,1)$で$\abs{u'}=1$、$u(\pm1)=0$を解きたいとする。$u$を境界までの距離とみれば、答えは$u=1-\abs x$である。しかし$u$は$x=0$で微分できない。$C^1$級の解はない（$u(-1)=u(1)$なので、平均値の定理より$u'=0$となる点がある）。そこで「ほとんど至る所で方程式を満たせばよい」とすると、今度は解が無限個になる（\cref{sec:11-eik}）。時間のある方程式でも、滑らかな解が途中で壊れることがあり、その先を「ほとんど至る所の解」と呼ぶと1つに決まらない。この章では、まず特性曲線で滑らかな解を作り、次に壊れた後の解を最小化の公式で与え、最後にその公式を選び出す解の概念（粘性解）を定める。
+
+\section{特性曲線で滑らかな解を作る}\label{sec:11-char}
+
+\cref{eq:11-hj}を解くには、曲線$x=X(t)$に沿って$u$がどう変わるかを調べる。$P(t)=\nabla u(X(t),t)$とおき、$P$が$x$の動きだけで決まるように、$X$の速度を選ぶ。$u_t=-H(x,\nabla u)$を$x_i$で微分すると$u_{tx_i}+H_{x_i}+\sum_jH_{p_j}u_{x_jx_i}=0$となるので、$\dot X=\nabla_pH$と選べば、$\dot P_i=u_{x_it}+\sum_ju_{x_ix_j}\dot X_j=-H_{x_i}$となり、$u$の2階の導関数が消える。こうして
+\begin{equation}\label{eq:11-char}
+\dot X=\nabla_pH(X,P),\quad\dot P=-\nabla_xH(X,P),\quad \dot Z=P\cdot\nabla_pH(X,P)-H(X,P)
+\end{equation}
+を、$X(0)=y$、$P(0)=\nabla g(y)$、$Z(0)=g(y)$のもとで解く。これが\emphx{特性方程式}（characteristic equations）で、前の2つはPH4 第9章の定理9.6の正準方程式そのものである。
+
+\begin{teiri}[特性曲線による局所の古典解]\label{thm:11-char}
+(H1) $H:\R^n\times\R^n\to\R$は$C^2$級、(H2) $g:\R^n\to\R$は$C^2$級とする。$y_0\in\R^n$を任意にとる。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $\delta>0$と$y_0$の開近傍$N$があって、$N\times(-\delta,\delta)$の上に、\cref{eq:11-hj}を満たす$C^2$級の$u$がある。
+\item $(y_0,0)$の近くで\cref{eq:11-hj}を満たす$C^2$級の関数は、$(y_0,0)$の十分近くでは(a)の$u$と一致する。\ \Shoumei
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+(a) (H1)より\cref{eq:11-char}の右辺は$C^1$級、(H2)より初期値$(y,\nabla g(y))$は$y$について$C^1$級だから、(K3)より$y_0$の近くの$y$と小さい$\abs t$で解があり、$(t,y)$について$C^1$級である。写像$\Phi(t,y)=(t,X(t,y))$の$(0,y_0)$での微分は、左上が$1$、左下が$\nabla_pH$、右下が単位行列の下三角型で、正則である。逆関数定理より、$\Phi$は$(0,y_0)$の近くと$(0,y_0)$の近くとの$C^1$級の微分同相写像である。その像に含まれる$N\times(-\delta,\delta)$の上で、逆を$y=Y(x,t)$と書き、$u(x,t)=Z(t,Y(x,t))$とおく。$Y(x,0)=x$なので$u(x,0)=g(x)$である。
+
+鍵となるのは$\partial_{y_j}Z=P\cdot\partial_{y_j}X$である。$w_j=\partial_{y_j}Z-P\cdot\partial_{y_j}X$とおくと、$t=0$では$w_j=\partial_jg(y)-\nabla g(y)\cdot\bm e_j=0$である。$\dot Z$は(H1)より$y$について$C^1$級で、(K3)より時間と$y$の微分を入れ替えられるので
+\[
+\partial_tw_j=\partial_{y_j}(P\cdot\nabla_pH-H)-\dot P\cdot\partial_{y_j}X-P\cdot\partial_{y_j}\dot X .
+\]
+右辺を展開すると$\partial_{y_j}P\cdot\nabla_pH+P\cdot\partial_{y_j}(\nabla_pH)-\nabla_xH\cdot\partial_{y_j}X-\nabla_pH\cdot\partial_{y_j}P+\nabla_xH\cdot\partial_{y_j}X-P\cdot\partial_{y_j}(\nabla_pH)=0$となる。よって$w_j=0$である。
+
+恒等式$u(X(t,y),t)=Z(t,y)$を$y$で微分すると$\nabla u^{\top}D_yX=\nabla_yZ^{\top}=P^{\top}D_yX$である。$D_yX$は正則なので$\nabla u(X,t)=P$。$t$で微分すると$u_t+\nabla u\cdot\dot X=\dot Z$なので$u_t+P\cdot\nabla_pH=P\cdot\nabla_pH-H$、つまり$u_t=-H(X,P)$である。$x=X(t,y)$と書けば\cref{eq:11-hj}となる。$\nabla u=P(t,Y)$と$u_t=-H(x,\nabla u)$はともに$C^1$級なので、$u$は$C^2$級である。
+
+(b) $v$を$C^2$級の解とし、$\dot x=\nabla_pH(x,\nabla v(x,t))$、$x(0)=y$を解く（右辺は$C^1$級）。$p=\nabla v(x(t),t)$、$z=v(x(t),t)$とおくと、$v_t=-H(x,\nabla v)$を$x$で微分し、混合偏導関数の順序を入れ替えて
+\[
+\dot p=\nabla v_t+D^2v\,\dot x=-\nabla_xH-D^2v\,\nabla_pH+D^2v\,\nabla_pH=-\nabla_xH,
+\]
+$\dot z=v_t+\nabla v\cdot\dot x=p\cdot\nabla_pH-H$である。初期値は$(y,\nabla g(y),g(y))$だから、(K3)の一意性より$x=X$、$p=P$、$z=Z$である。$y$が$y_0$に近く$\abs t$が小さければ、この解は$v$の定義域に入っている。よって$v(X(t,y),t)=u(X(t,y),t)$で、(a)の$\Phi$が$(0,y_0)$の近くを覆うので、$v=u$となる。
+\end{proof}
+
+$H$が$p$だけの関数なら、$P$は一定で、特性曲線は直線$X=y+t\nabla H(\nabla g(y))$になり、$Z=g(y)+t\{\nabla g\cdot\nabla H(\nabla g)-H(\nabla g)\}$である。解が壊れる仕組みは、この形で見える。
+
+\begin{rei}[特性曲線が交わる]\label{ex:11-break}
+$n=1$、$H(p)=p^2/2$、$g(x)=-\sqrt{1+x^2}$とする。$g'(y)=-y/\sqrt{1+y^2}$なので
+\[
+X=y-\frac{ty}{\sqrt{1+y^2}},\qquad X_y=1-\frac{t}{(1+y^2)^{3/2}},\qquad Z=-\sqrt{1+y^2}+\frac{ty^2}{2(1+y^2)}.
+\]
+$t<1$では、どの$y$でも$X_y>0$で、$X(t,\cdot)$は$\R$の上の全単射である。したがって$\Phi$は$\R\times(-\infty,1)$全体で逆をもち、\cref{thm:11-char}(a)の構成がそのまま全域で使える。$t=1$で$y=0$の近くの特性曲線が詰まり、$t>1$では交わる（\cref{fig:11-char}(a)）。$t=2$で$x=0$に届く出発点は、$y/\sqrt{1+y^2}=y/2$を解いて$y=0,\pm\sqrt3$の3つである。それぞれ$Z$の値は、$y=0$で$-1$、$y=\pm\sqrt3$で$-2+\frac{2\cdot3}{2\cdot4}=-\frac54$になる。
+\end{rei}
+
+\begin{meidai}[滑らかな解は$t=1$を越えられない]\label{prop:11-break}
+\cref{ex:11-break}の問題は、$T>1$のとき、$\R\times[0,T)$の上の$C^2$級の解をもたない。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$v$をそのような解とする。$x(t)$を$\dot x=v_x(x,t)$、$x(0)=y$の解とすると、$p=v_x(x(t),t)$は\cref{thm:11-char}(b)の計算から$\dot p=0$を満たし、$p=g'(y)$で一定である。よって$x=y+tg'(y)=X(t,y)$は有界で、$[0,T)$全体で存在し、$v(X(t,y),t)=Z(t,y)$となる。$t\in(1,T)$では$X(t,y)=0$となるのは$y=0$と$y=\pm\sqrt{t^2-1}$で、$Z$の値は$-1$と$-\frac{t^2+1}{2t}$である。$t\ne1$なら$-\frac{t^2+1}{2t}<-1$なので、$v(0,t)$が2つの値をもつことになり、矛盾する。
+\end{proof}
+
+ここで(H1)、(H2)はどちらも満たされ、データも滑らかである。壊れるのは、滑らかな解が\textbf{全時間で}あることである。\cref{thm:11-char}は局所の主張で、その「局所」は省けない。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[name=A,width=0.47\linewidth,height=52mm,xmin=-3,xmax=3,ymin=0,ymax=2.5,xlabel={$x$},ylabel={$t$},ylabel style={rotate=-90},title={(a) 特性曲線},title style={font=\small},tick label style={font=\small}]
+\foreach \y in {-2.4,-1.8,-1.2,-0.6,0,0.6,1.2,1.8,2.4}{
+\edef\tmp{\noexpand\addplot[bkblue,thin,domain=0:2.5,samples=2] ({\y - x*\y/sqrt(1+\y*\y)},{x});}\tmp}
+\addplot[bkred,dashed] coordinates {(-3,1) (3,1)};
+\end{axis}
+\begin{axis}[at={(A.right of south east)},anchor=left of south west,width=0.49\linewidth,height=52mm,xmin=-1.6,xmax=1.6,ymin=-2.8,ymax=-0.8,xlabel={$x$},title={(b) $t=2$の値},title style={font=\small},tick label style={font=\small}]
+\addplot[bkgray,dashed,domain=-3.5:3.5,samples=300,variable=\s] ({\s-2*\s/sqrt(1+\s*\s)},{-sqrt(1+\s*\s)+\s*\s/(1+\s*\s)});
+\addplot[bkorange,very thick,domain=1.7320508:3.5,samples=80,variable=\s] ({\s-2*\s/sqrt(1+\s*\s)},{-sqrt(1+\s*\s)+\s*\s/(1+\s*\s)});
+\addplot[bkorange,very thick,domain=-3.5:-1.7320508,samples=80,variable=\s] ({\s-2*\s/sqrt(1+\s*\s)},{-sqrt(1+\s*\s)+\s*\s/(1+\s*\s)});
+\node[font=\small] at (axis cs:0,-1.62) {$-5/4$};
+\end{axis}
+\end{tikzpicture}
+\caption{$H=p^2/2$、$g=-\sqrt{1+x^2}$。(a) 特性曲線は$t=1$（破線）より後で交わる。(b) $t=2$で特性曲線が運ぶ値（灰の破線、折り返して3つの値をもつ）と、そのうちの最小値（橙、\cref{thm:11-hl}の公式）。最小値は$x=0$で角をもつ。}\label{fig:11-char}
+\end{figure}
+
+\cref{fig:11-char}(b)の橙の線が示すように、3つの値のうち一番小さいものを採れば、連続な関数が得られる。なぜ最小を採るのかは、特性曲線の値を書き直すと分かる。$H$が$p$だけの関数のとき、$q=\nabla H(p)$とおくと$p\cdot q-H(p)$は、次の節の$L(q)$である。したがって$Z=g(y)+tL\bigl(\frac{x-y}t\bigr)$となる。特性曲線は、この量が停留する（$y$で微分して$0$になる）出発点を集めたものである。
+
+\section{ルジャンドル変換の双対性}\label{sec:11-leg}
+
+PH4 第8章の定理8.4は、ヘッセ行列が正定値な$C^2$級の関数についての双対性を示した。ここでは、滑らかさを仮定せずに凸性と超線形性だけを使う形が要る。$H(p)=\abs p+\frac12\abs p^2$のような、折れ目のある$H$も扱いたいからである。凸共役は$H^*(q)=\sup_p\{q\cdot p-H(p)\}$である（PH4 定義8.2）。
+
+\begin{teiri}[凸で超線形な関数の双対性]\label{thm:11-leg}
+(H1) $H:\R^n\to\R$は凸、(H2) $H$は超線形（$\abs p\to\infty$で$H(p)/\abs p\to\infty$）とする。$L=H^*$とおくと、次が成り立つ。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $L$は有限で、上限はある$p$で達成される。
+\item $L$は凸で超線形である。
+\item $L^*=H$である。
+\item $p\cdot q=H(p)+L(q)$となるのは、$q\in\partial H(p)$のときで、そのときに限り、これは$p\in\partial L(q)$とも同値である（$\partial$は劣微分）。\ \Shoumei
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+(a) (H1)より$H$は連続である（(K2)）。$q\cdot p-H(p)\le\abs p\bigl(\abs q-H(p)/\abs p\bigr)$は、(H2)より$\abs p\to\infty$で$-\infty$になる。連続関数だから、上限は有界閉集合の上で達成される。(b) $L$はアフィン関数$q\mapsto q\cdot p-H(p)$の上限だから凸である。$R>0$に対し$p=Rq/\abs q$と選ぶと$L(q)\ge R\abs q-\max_{\abs p=R}H(p)$なので、$\liminf L(q)/\abs q\ge R$となる。(c) (H1)より$H$は有限で凸、連続だから下半連続でもあり、適正である。よってPH4 定理8.15（フェンシェル・モローの定理）より$H^{**}=H$、つまり$L^*=H$である。(d) $H$は適正で$H^{**}=H$だから、PH4 命題8.14の4つの条件が同値になり、主張の3つの条件はその中に含まれる。
+\end{proof}
+
+\noindent\textbf{例}：$H=\frac12p^{\top}Ap+b\cdot p$（$A$は正定値）なら$L=\frac12(q-b)^{\top}A^{-1}(q-b)$。$n=1$で$H=p^4/4$なら、$p^3=q$で上限をとり$L=\frac34\abs q^{4/3}$である。
+
+\begin{hanrei}[仮定を1つ外す]\label{cex:11-leg}
+\textbf{(H2)だけを外す}：$H=\abs p$（$n=1$、凸）では、$\abs q\le1$で$L=0$、$\abs q>1$で$L=\infty$となり、$L$は有限でなく、(a)が壊れる。\textbf{(H1)だけを外す}：$H=(p^2-1)^2$は超線形だが凸でない。$H^{**}$は$H$の凸包（PH4 定理8.17）で、$\abs p\le1$で$0$である。$H^{**}(0)=0\ne1=H(0)$で、(c)が壊れる。
+\end{hanrei}
+
+\section{ホップ・ラックスの公式}\label{sec:11-hl}
+
+$H$が$p$だけの関数のとき、\cref{sec:11-char}の最後の形を最小化した
+\begin{equation}\label{eq:11-hl}
+u(x,t)=\min_{y\in\R^n}\Bigl\{tL\Bigl(\frac{x-y}t\Bigr)+g(y)\Bigr\}\quad(t>0),\qquad u(x,0)=g(x)
+\end{equation}
+を\emphx{ホップ・ラックスの公式}（Hopf--Lax formula）という。以下、$L=H^*$で、次の仮定をおく：(H1) $H:\R^n\to\R$は凸で超線形、(H2) $g$は定数$M$でリプシッツ連続。
+
+\begin{hodai}[最小は近くの点でとられる]\label{lem:11-min}
+(H1)、(H2)のもとで、\cref{eq:11-hl}の最小値は存在し、最小点$y$はすべて$\abs{x-y}\le Rt$を満たす。$R$は$H$と$M$だけで決まる。\ \Shoumei
+\end{hodai}
+\begin{proof}
+\cref{thm:11-leg}より$L$は超線形で連続だから、$\abs q>R$で$L(q)>L(0)+M\abs q$となる$R$がある。$\abs{x-y}>Rt$なら、$q=(x-y)/t$として、(H2)より$tL(q)+g(y)\ge tL(q)+g(x)-Mt\abs q>tL(0)+g(x)$である。右辺は$y=x$での値なので、最小は$\abs{x-y}\le Rt$の中でとられる。そこは有界閉集合で、関数は$y$について連続だから、最小値がある。
+\end{proof}
+
+\begin{hodai}[時間を分ける（半群の性質）]\label{lem:11-semi}
+(H1)、(H2)のもとで、$u(\cdot,s)$は$M$リプシッツ連続で、$0\le s<t$に対し
+\begin{equation}\label{eq:11-semi}
+u(x,t)=\min_y\Bigl\{(t-s)L\Bigl(\frac{x-y}{t-s}\Bigr)+u(y,s)\Bigr\}
+\end{equation}
+が成り立つ。$z$が$u(x,t)$の最小点で$q=(x-z)/t$なら、$0<h\le t$で$u(x,t)=hL(q)+u(x-hq,t-h)$である。\ \Shoumei
+\end{hodai}
+\begin{proof}
+\textbf{リプシッツ性}。$y$が$u(x,s)$の最小点なら、$u(x',s)$の式に$y+x'-x$を代入して$u(x',s)\le sL\bigl(\frac{x-y}s\bigr)+g(y+x'-x)\le u(x,s)+M\abs{x'-x}$である。$x,x'$を入れ替えれば主張が出る。$s=0$は(H2)そのものである。
+
+\textbf{半群}。$s=0$は定義である。$s>0$とする。$u(\cdot,s)$はリプシッツ連続なので、\cref{lem:11-min}より右辺の最小値がある。$y$を任意にとり、$z'$を$u(y,s)$の最小点とする。
+\[
+\frac{x-z'}t=\Bigl(1-\frac st\Bigr)\frac{x-y}{t-s}+\frac st\cdot\frac{y-z'}s
+\]
+だから、$L$の凸性より$tL\bigl(\frac{x-z'}t\bigr)\le(t-s)L\bigl(\frac{x-y}{t-s}\bigr)+sL\bigl(\frac{y-z'}s\bigr)$。$g(z')$を加えると$u(x,t)\le(t-s)L\bigl(\frac{x-y}{t-s}\bigr)+u(y,s)$となり、左辺は右辺の最小値以下である。逆向き。$z$を$u(x,t)$の最小点、$y=\frac stx+\bigl(1-\frac st\bigr)z$とする。$\frac{x-y}{t-s}=\frac{y-z}s=\frac{x-z}t=q$なので
+\[
+(t-s)L(q)+u(y,s)\le(t-s)L(q)+sL(q)+g(z)=u(x,t).
+\]
+前半と合わせて、\cref{eq:11-semi}は$y$で最小が達成され、$u(x,t)=(t-s)L(q)+u(y,s)$である。$h=t-s$とおけば$y=x-hq$で、$h=t$の場合は$u(x,t)$の定義である。
+\end{proof}
+
+\begin{teiri}[ホップ・ラックスの公式]\label{thm:11-hl}
+(H1)、(H2)のもとで次が成り立つ。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $\abs{u(x,t)-u(x',t)}\le M\abs{x-x'}$。
+\item $C=\max\bigl\{\abs{\min H},\abs{\max_{\abs p\le M}H(p)}\bigr\}$とすると、$\abs{u(x,t)-u(x,s)}\le C\abs{t-s}$（$s,t\ge0$）。とくに$u$は$g$に一様に近づく。
+\item $u$が全微分可能な点$(x,t)$（$t>0$）では$u_t+H(\nabla u)=0$である。したがって、ほとんど至る所で方程式が成り立つ。\ \Shoumei
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+(a) \cref{lem:11-semi}で示した。(b) \cref{thm:11-leg}(c)より$L(0)=\sup_p\{-H(p)\}=-\min H$である。$s<t$とする。\cref{eq:11-semi}に$y=x$を入れると$u(x,t)\le u(x,s)+(t-s)L(0)$。一方、(a)より$u(y,s)\ge u(x,s)-M\abs{x-y}$なので
+\[
+u(x,t)\ge u(x,s)+(t-s)\inf_q\{L(q)-M\abs q\}
+\]
+である。$L(q)-M\abs q=\min_{\abs p\le M}\{L(q)-p\cdot q\}$で、$L(q)\ge p\cdot q-H(p)$だから、下限は$-\max_{\abs p\le M}H(p)$以上である。2つを合わせて主張が出る。
+
+(c) \textbf{上から}：任意の$q$と$h>0$について、\cref{eq:11-semi}より$u(x+hq,t+h)\le hL(q)+u(x,t)$である。$h$で割って$h\downarrow0$とすると$u_t+\nabla u\cdot q\le L(q)$。すべての$q$で成り立つので$u_t+\sup_q\{\nabla u\cdot q-L(q)\}\le0$、つまり\cref{thm:11-leg}(c)より$u_t+H(\nabla u)\le0$である。\textbf{下から}：$z$を$(x,t)$の最小点、$q=(x-z)/t$とする。\cref{lem:11-semi}より$\{u(x,t)-u(x-hq,t-h)\}/h=L(q)$で、$h\downarrow0$とすると$u_t+\nabla u\cdot q=L(q)$。よって$u_t=L(q)-\nabla u\cdot q\ge-H(\nabla u)$である。ほとんど至る所で全微分可能なことは、(a)、(b)のリプシッツ性と(K1)による。
+\end{proof}
+
+(a)、(b)で$u$がリプシッツ連続であること、(c)で方程式を満たすことが分かった。半群の性質（\cref{lem:11-semi}）は、(b)と(c)、そして次節の粘性解の性質を支える。
+
+\begin{rei}[手で計算する]\label{ex:11-huber}
+$n=1$、$H=p^2/2$、$L=q^2/2$とする。$g=\abs y$なら、$\frac{(x-y)^2}{2t}+\abs y$を最小にして
+\[
+h_t(x)=\begin{cases}x^2/(2t)&(\abs x\le t),\\\abs x-t/2&(\abs x>t).\end{cases}
+\]
+この例では、凸な角は丸くなる。$g=-\abs y$なら最小点は$y=x\pm t$（$x$の符号の向き）で$u=-\abs x-t/2$となり、凹な角は残ったままである。\cref{ex:11-break}の$t=2$、$x=0$では、\cref{eq:11-hl}の$y^2/4-\sqrt{1+y^2}$の停留点は$0,\pm\sqrt3$で、最小値は$y=\pm\sqrt3$の$-5/4$である。
+\end{rei}
+
+\begin{rei}[$H=\abs p$の場合（仮定の外）]\label{ex:11-abs}
+$H=\abs p$は超線形でなく、\cref{thm:11-hl}の仮定を満たさない。$L$は$\abs q\le1$で$0$、ほかで$\infty$なので、\cref{eq:11-hl}は$u=\min_{\abs{x-y}\le t}g(y)$になる。$g=\abs y$なら$u=\max\{\abs x-t,0\}$で、$\abs x>t$では$u_t+\abs{u_x}=-1+1=0$、$\abs x<t$では$u=0$である。この例では公式は方程式を解く。したがって、超線形性は\textbf{必要条件ではなく}、定理の証明に使う十分条件である。
+\end{rei}
+
+\begin{hanrei}[仮定を1つ外す]\label{cex:11-hl}
+\textbf{(H2)だけを外す}：$H=p^2/2$、$g=-y^2$（滑らかだがリプシッツ連続でない）では、$t<\frac12$で$u=-x^2/(1-2t)$だが、$t>\frac12$では下限が$-\infty$になる。\textbf{(H1)の凸性だけを外す}：$H=(p^2-1)^2$は超線形、$g=0$はリプシッツ連続である。$L=H^*$は超線形な凸関数で、$\min L=-L^*(0)=-H^{**}(0)=0$（\cref{cex:11-leg}）なので、\cref{eq:11-hl}は$u=0$を与える。しかし$u_t+H(u_x)=H(0)=1\ne0$である。公式は$H$を凸包に取り替えた方程式の解になる。
+\end{hanrei}
+
+公式は特性曲線の解と一致し、最小の作用でもある。
+
+\begin{meidai}[滑らかな解との一致と、最小の作用]\label{prop:11-agree}
+(H1)、(H2)を仮定し、$t>0$とする。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item さらに\jno{H3}を仮定する：$H$は$C^2$級で$D^2H$は正定値、$g$は$C^2$級で、$y\mapsto X(t,y)=y+t\nabla H(\nabla g(y))$は単射である。このとき、すべての$x$で$x=X(t,y)$となる$y$がただ1つあり、$u(x,t)$は\cref{eq:11-char}の値$Z(t,y)$に等しい。
+\item \jno{H3}を仮定しなくても、$u(x,t)$は、区分的に$C^1$級の曲線$\gamma:[0,t]\to\R^n$（$\gamma(t)=x$）の上での$\int_0^tL(\gamma'(s))\,\dd s+g(\gamma(0))$の最小値に等しい。\ \Shoumei
+\end{enumerate}
+\end{meidai}
+\begin{proof}
+(a) PH4 定理8.4より$L$は$C^2$級で$\nabla L=(\nabla H)^{-1}$である。\cref{lem:11-min}の最小点$y$では勾配が$0$なので、$-\nabla L\bigl(\frac{x-y}t\bigr)+\nabla g(y)=0$、つまり$(x-y)/t=\nabla H(\nabla g(y))$で、$x=X(t,y)$である。単射性より$y$はただ1つである。\cref{thm:11-leg}(d)より$L(\nabla H(p))=p\cdot\nabla H(p)-H(p)$なので、最小値は$Z(t,y)$に等しい。
+
+(b) $L$は有限な凸関数なので、イェンセンの不等式より$\int_0^tL(\gamma')\,\dd s\ge tL\bigl(\frac{x-\gamma(0)}t\bigr)$。右辺に$g(\gamma(0))$を加えると$u(x,t)$以上である。最小点$y$を始点とする等速の直線は、等号を与える。
+\end{proof}
+
+(b)は、\cref{ch:10}の作用の最小化を終点$(x,t)$の関数とみたのが、この方程式の解である、ということである。
+
+\section{ほとんど至る所の解と粘性解}\label{sec:11-visc}
+
+\subsection{ほとんど至る所で満たすだけでは決まらない}
+
+\begin{hanrei}[同じ初期値の別の解]\label{cex:11-ae}
+$H=p^2/2$、$g=0$の解として$u=0$がある。ところが$w=\min\{\abs x-t/2,0\}$もリプシッツ連続で$w(x,0)=0$を満たし、ほとんど至る所で方程式を満たす。実際、$0<\abs x<t/2$では$w=\abs x-t/2$で$w_t+\frac12w_x^2=-\frac12+\frac12=0$、$\abs x>t/2$では$w=0$である。$u$も$w$もリプシッツ連続で、初期値をとり、ほとんど至る所で方程式を満たす。公式の与える解は$u=0$のほうである。$w$の傾きの大きさは$1$で、\cref{thm:11-hl}(a)の評価（$g=0$なので$M=0$）を満たさない。
+\end{hanrei}
+
+「リプシッツ連続で、ほとんど至る所で満たす」では解は決まらない。$w$を取り除く条件を、$w$の形から考える。$w$は$x=0$で下に向いた角（凸な角）をもつ。粘性を少し足した方程式$u_t+H(\nabla u)=\frac\varepsilon2\Delta u$の解は、角を丸める。滑らかな$u_\varepsilon$と滑らかな関数$\varphi$の差が$(x_0,t_0)$で最大なら、$u_{\varepsilon t}=\varphi_t$、$\nabla u_\varepsilon=\nabla\varphi$、$\Delta u_\varepsilon\le\Delta\varphi$なので、$\varphi_t+H(\nabla\varphi)\le\frac\varepsilon2\Delta\varphi$となる。導関数を$\varphi$に移したこの不等式は、$\varepsilon\to0$で、$u$が微分できない点でも意味をもつ。
+
+\begin{teigi}[粘性解]\label{def:11-visc}
+$\Omega\subset\R^m$を開集合、$F:\Omega\times\R\times\R^m\to\R$を連続とし、$F(z,u,\nabla u)=0$を考える。連続な$u:\Omega\to\R$が\emphx{粘性劣解}（viscosity subsolution）であるとは、どの$z_0\in\Omega$と、$z_0$の近くで$C^1$級の$\varphi$で、$u-\varphi$が$z_0$で極大となるものについても、$F(z_0,u(z_0),\nabla\varphi(z_0))\le0$となることをいう（$\varphi$が$u$に上から触れる）。極小となるすべての$\varphi$で$F\ge0$なら\emphx{粘性優解}（supersolution）という。両方なら\emphx{粘性解}（viscosity solution）という。
+\end{teigi}
+
+\cref{eq:11-hj}では$z=(x,t)$、$F=\varphi_t+H(x,\nabla\varphi)$である。劣解の条件は「上から触れる関数の傾き」に、優解の条件は「下から触れる関数の傾き」に課す。角の向きによって、どちらかには触れる関数がないので、条件が空になる。\textbf{「両方向で同じ式」ではなく、角の向きごとに片方の不等式}を課していることが、$w$のような解を落とす仕組みである。\cref{cex:11-ae}の$w$は、$(0,t_0)$（$t_0>0$）で下から$\varphi=-t/2$が触れる（$w-\varphi=\abs x$が極小）が、$\varphi_t+\frac12\varphi_x^2=-\frac12<0$なので優解でない。
+
+\begin{meidai}[滑らかな解との整合]\label{prop:11-cons}
+(H1) $F$は連続とする。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $u$が$C^1$級で各点で$F(z,u,\nabla u)=0$を満たすなら、粘性解である。
+\item $u$が粘性解なら、$u$が全微分可能な点で$F(z,u,\nabla u)=0$が成り立つ。\ \Shoumei
+\end{enumerate}
+\end{meidai}
+\begin{proof}
+(a) $u-\varphi$が$z_0$で極大か極小なら$\nabla(u-\varphi)(z_0)=0$なので、$\nabla\varphi(z_0)=\nabla u(z_0)$を代入して$F=0$である。
+
+(b) $z_0=0$とし、$k(z)=u(z)-u(0)-\nabla u(0)\cdot z$とおく。$0<r\le r_0$で$\rho(r)=\sup_{0<\abs z\le r}\abs{k(z)}/\abs z$とする。$\rho$は増加し、全微分可能なので$r\downarrow0$で$0$に近づく。$\tilde\rho(r)=\frac1r\int_r^{2r}\rho(s)\,\dd s$は連続で$\rho(r)\le\tilde\rho(r)\le\rho(2r)$。$\psi(z)=\int_{\abs z}^{2\abs z}\tilde\rho(s)\,\dd s+\abs z^2$（$\psi(0)=0$）とおく。$\nabla\psi=\{2\tilde\rho(2\abs z)-\tilde\rho(\abs z)\}\frac z{\abs z}+2z$（$z\ne0$）は$z\to0$で$0$に近づき、$\psi(z)\le\abs z\rho(4\abs z)+\abs z^2$より原点での全微分も$0$なので、$\psi$は$C^1$級である。また$\tilde\rho(s)\ge\rho(s)\ge\rho(\abs z)$（$s\ge\abs z$）より$\psi(z)\ge\abs z\rho(\abs z)+\abs z^2\ge\abs{k(z)}+\abs z^2$。よって$k-\psi$は$0$で極大、$k+\psi$は$0$で極小である。$\varphi_\pm(z)=u(0)+\nabla u(0)\cdot z\pm\psi(z)$は$0$で傾き$\nabla u(0)$をもち、劣解と優解の定義をそれぞれ使うと$F\le0$と$F\ge0$が出る。
+\end{proof}
+
+(b)の逆は成り立たない。ほとんど至る所で$F=0$でも粘性解とは限らないことが、\cref{cex:11-ae}で分かる。
+
+\begin{meidai}[粘性を消した極限は粘性解]\label{prop:11-stab}
+(H1) $H$は連続、(H2) $u_\varepsilon\in C^2(\Omega)$（$\Omega\subset\R^n\times(0,\infty)$開）が$\partial_tu_\varepsilon+H(\nabla u_\varepsilon)=\frac\varepsilon2\Delta u_\varepsilon$を満たし、(H3) $\varepsilon\to0$で$u_\varepsilon\to u$（$\Omega$の有界閉集合の上で一様）とする。このとき$u$は$u_t+H(\nabla u)=0$の粘性解である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+劣解を示す。$u-\varphi$が$z_0$で極大とし、$z_0$中心の閉球$B$の上で最大とする。$\tilde\varphi=\varphi+\abs{z-z_0}^2$とすると、$u-\tilde\varphi$は$B$で$z_0$だけで最大になり、$\nabla\tilde\varphi(z_0)=\nabla\varphi(z_0)$である。(K2)で$\tilde\varphi$を$C^\infty$級の$\varphi_k$（値と勾配が$B$で一様に近づく）に近似する。(H3)より、$\varepsilon$を小さくすると$u_\varepsilon-\varphi_k$の$B$上の最大点は、$u-\varphi_k$の最大点$z_k$に（部分列で）近づき、$k\to\infty$で$z_k\to z_0$だから、$k$が大きいとき内点である。内点の最大点では$\nabla u_\varepsilon=\nabla\varphi_k$、$\partial_tu_\varepsilon=\partial_t\varphi_k$、$\Delta u_\varepsilon\le\Delta\varphi_k$なので、(H2)より
+\[
+\partial_t\varphi_k+H(\nabla\varphi_k)\le\tfrac\varepsilon2\Delta\varphi_k .
+\]
+$\varepsilon\to0$、次に$k\to\infty$とし、(H1)の連続性を使うと$\varphi_t(z_0)+H(\nabla\varphi(z_0))\le0$を得る。優解は不等号の向きを逆にして同じである。
+\end{proof}
+
+\subsection{ホップ・ラックスの公式は粘性解である}
+
+\begin{teiri}[公式は粘性解]\label{thm:11-hlv}
+$H$は凸で超線形、$g$はリプシッツ連続とする。このとき\cref{eq:11-hl}の$u$は、$\R^n\times(0,\infty)$で$u_t+H(\nabla u)=0$の粘性解で、$u(\cdot,0)=g$を連続にとる。\ \Shoumei
+\end{teiri}
+\begin{proof}
+連続性と初期値は\cref{thm:11-hl}(a)、(b)による。\textbf{劣解}：$u-\varphi$が$(x_0,t_0)$で極大とする。小さい$h>0$と任意の$q$で、\cref{eq:11-semi}より$u(x_0,t_0)\le hL(q)+u(x_0-hq,t_0-h)$。極大性より$\varphi(x_0,t_0)-\varphi(x_0-hq,t_0-h)\le u(x_0,t_0)-u(x_0-hq,t_0-h)\le hL(q)$である。$h$で割って$h\downarrow0$とすると$\varphi_t+q\cdot\nabla\varphi\le L(q)$で、$q$の上限をとると\cref{thm:11-leg}(c)より$\varphi_t+H(\nabla\varphi)\le0$。\textbf{優解}：$u-\varphi$が$(x_0,t_0)$で極小とする。\cref{lem:11-semi}の$q=(x_0-z)/t_0$を使うと$u(x_0,t_0)=hL(q)+u(x_0-hq,t_0-h)$で、極小性より$\varphi(x_0,t_0)-\varphi(x_0-hq,t_0-h)\ge u(x_0,t_0)-u(x_0-hq,t_0-h)=hL(q)$。$h\downarrow0$で$\varphi_t+q\cdot\nabla\varphi\ge L(q)$となるので、$\varphi_t+H(\nabla\varphi)\ge\varphi_t+q\cdot\nabla\varphi-L(q)\ge0$である。
+\end{proof}
+
+\begin{teiri}[粘性解の一意性]\label{thm:11-uniq}
+$H:\R^n\to\R$は連続、$g$は有界で一様連続とする。$\R^n\times[0,T]$の上の有界で一様連続な関数で、$\R^n\times(0,T)$で$u_t+H(\nabla u)=0$の粘性解、$u(\cdot,0)=g$となるものは、高々1つである。\ \Shoumei
+\end{teiri}
+鍵となるアイデアは変数を2倍にすることである\cite{crandalllions1983}。$u$と$v$は微分できないかもしれないので、$u(x,t)-v(y,s)$から$(x,t)$と$(y,s)$が離れることへの罰則を引いて最大化する。最大点では罰則の関数が$u$と$v$の試験関数になり、2つの不等式を引き算できる。$H$が$p$だけの関数なので、両方の$H$の中の勾配はほぼ同じになる。
+\begin{proof}
+$u$と$v$をそのような2つの関数とする。$u\le v$を示せば、入れ替えて$u=v$が出る。ある点$(x_1,t_1)$（$t_1<T$）で$\theta=u(x_1,t_1)-v(x_1,t_1)>0$だとする。$\sigma,\beta,\delta>0$をとり、$x,y\in\R^n$、$t\in[0,T)$、$s\in[0,T]$の上の
+\[
+\Psi=u(x,t)-v(y,s)-\frac{\abs{x-y}^2+(t-s)^2}{2\delta}-\frac\beta2\bigl(\abs x^2+\abs y^2\bigr)-\frac\sigma{T-t}
+\]
+を考える。まず$\sigma$を、次に$\beta$を小さくとると、$\delta$によらず$\Psi(x_1,t_1,x_1,t_1)>\theta/2$となる。$u,v$は有界で、$\abs x+\abs y\to\infty$や$t\to T$で$\Psi\to-\infty$だから、最大点$(\hat x,\hat t,\hat y,\hat s)$がある。$K=\sup\abs u+\sup\abs v$とすると、そこで$\Psi>0$なので
+\[
+\abs{\hat x-\hat y},\ \abs{\hat t-\hat s}\le\sqrt{2\delta K},\qquad\sqrt\beta\,\abs{\hat x}\le\sqrt{2K},\qquad T-\hat t\ge\sigma/K .
+\]
+\textbf{最大点は内部にある。}$\hat t=0$なら、$u(\hat x,0)=v(\hat x,0)$より最大値は$v(\hat x,0)-v(\hat y,\hat s)$以下で、$v$の一様連続性より$\delta\to0$で$0$に近づく。$\hat s=0$の場合も$u$の一様連続性で同じである。最大値は$\theta/2$より大きいので、$\delta$が小さければ$\hat t,\hat s>0$で、$\hat s\le\hat t+\sqrt{2\delta K}<T$でもある。この$\delta$は$\beta$によらずにとれる。
+
+\textbf{2つの不等式。}$p=(\hat x-\hat y)/\delta$、$q=(\hat t-\hat s)/\delta$とおく。$u-\varphi_1$が$(\hat x,\hat t)$で最大となる$\varphi_1$は$\frac{\abs{x-\hat y}^2+(t-\hat s)^2}{2\delta}+\frac\beta2\abs x^2+\frac\sigma{T-t}$で、$v-\varphi_2$が$(\hat y,\hat s)$で最小となる$\varphi_2$は$-\frac{\abs{\hat x-y}^2+(\hat t-s)^2}{2\delta}-\frac\beta2\abs y^2$である。劣解と優解の条件は
+\[
+q+\frac\sigma{(T-\hat t)^2}+H(p+\beta\hat x)\le0,\qquad q+H(p-\beta\hat y)\ge0
+\]
+となる。引き算すると$\sigma/T^2\le H(p-\beta\hat y)-H(p+\beta\hat x)$である。$\delta$を固定して$\beta\to0$とすると、$\abs p\le\sqrt{2K/\delta}$は有界で、$\beta\abs{\hat x},\beta\abs{\hat y}\le\sqrt{2K\beta}\to0$だから、$H$の有界閉集合の上の一様連続性より右辺は$0$に近づく。左辺は正の定数なので矛盾である。
+\end{proof}
+
+\cref{thm:11-hl}の$g$が有界なら、$g(x)+tL(0)\ge u\ge\inf g+t\min L$で$u$は有界、(a)、(b)より一様連続だから、この定理の意味で\cref{eq:11-hl}がただ1つの解である。$g$が有界でないときの一意性は、この章では扱わない。
+
+\section{アイコナール型の方程式}\label{sec:11-eik}
+
+冒頭の問題を解き直す。$\Omega=(-1,1)$、$F(p)=\abs p-1$で、$u\in C[-1,1]$、$u(\pm1)=0$とする。$\abs{\nabla u}=1$の形の方程式を\emphx{アイコナール方程式}（eikonal equation）という。
+
+\begin{teiri}[解の数]\label{thm:11-eik}
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item リプシッツ連続で、ほとんど至る所で$\abs{u'}=1$、$u(\pm1)=0$となる関数は無限個ある。
+\item $\abs{u'}-1=0$の粘性解で$u(\pm1)=0$となる連続関数は、$u=1-\abs x$だけである。
+\item 方程式を$1-\abs{u'}=0$と書くと、粘性解は$u=\abs x-1$だけになる。\ \Shoumei
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+(a) $k=1,2,\dots$について$u_k(x)=\min_{0\le j\le k}\abs{x-(-1+2j/k)}$は鋸の形で、傾きは$\pm1$、両端で$0$である。$k$が違えば$u_k$は違う（\cref{fig:11-saw}）。
+
+(b) \textbf{存在}：$x\ne0$では$u=1-\abs x$は$C^1$級の解なので\cref{prop:11-cons}(a)より条件を満たす。$x=0$で$u-\varphi$が極大なら$\varphi(x)-\varphi(0)\ge-\abs x$で、$x>0$と$x<0$で割って極限をとると$-1\le\varphi'(0)\le1$。よって$\abs{\varphi'(0)}-1\le0$である。極小となる$\varphi$は、$\varphi(x)-\varphi(0)\le-\abs x$から$\varphi'(0)\le-1$かつ$\varphi'(0)\ge1$となるので存在しない。
+
+\textbf{一意性}：$v$を条件を満たすものとする。下から：$0<\lambda<1$、$\eta>0$で$\varphi(x)=\lambda(1-\sqrt{x^2+\eta^2})$とおくと$\abs{\varphi'}<1$である。$v-\varphi$が内点で最小なら、優解の条件$\abs{\varphi'}\ge1$に反するので、最小は端でとる。端の値は$v-\varphi=-\lambda(1-\sqrt{1+\eta^2})\ge0$なので$v\ge\varphi$。$\eta\to0$、$\lambda\to1$として$v\ge1-\abs x$。上から：$\lambda>1$で$\varphi(x)=\lambda(x+1)$とおくと、$v-\varphi$は内点で最大をとれない（内点で最大なら、劣解の条件より$\lambda=\abs{\varphi'}\le1$でなければならない）。端の値は$0$と$-2\lambda$なので$v\le\lambda(x+1)$。同じく$v\le\lambda(1-x)$。$\lambda\downarrow1$で$v\le1-\abs x$である。
+
+(c) $v=-u$とおく。$u-\varphi$が極大であることと$v-(-\varphi)$が極小であることは同じで、条件$1-\abs{\varphi'}\le0$は$\abs{(-\varphi)'}-1\ge0$である。つまり$u$が$1-\abs{u'}=0$の劣解であることと$v$が$\abs{v'}-1=0$の優解であることは同値で、優解と劣解を入れ替えても同じである。(b)より$v=1-\abs x$である。
+\end{proof}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=42mm,y=28mm]
+\draw[->] (-1.1,0)--(1.15,0) node[right]{$x$};
+\draw[->] (0,-0.1)--(0,1.15) node[above]{$u$};
+\draw[bkblue,very thick] (-1,0)--(0,1)--(1,0);
+\draw[bkorange,thick] (-1,0)--(-0.5,0.5)--(0,0)--(0.5,0.5)--(1,0);
+\draw[bkgreen,thick,densely dashed] (-1,0)--(-0.75,0.25)--(-0.5,0)--(-0.25,0.25)--(0,0)--(0.25,0.25)--(0.5,0)--(0.75,0.25)--(1,0);
+\node[font=\small,bkblue] at (0.42,0.98) {$u_1=1-\abs x$};
+\node[font=\small,bkorange] at (0.72,0.55) {$u_2$};
+\node[font=\small,bkgreen] at (-0.82,0.42) {$u_4$};
+\node[font=\small] at (-1,-0.1) {$-1$};
+\node[font=\small] at (1,-0.1) {$1$};
+\end{tikzpicture}
+\caption{$\abs{u'}=1$をほとんど至る所で満たし、両端で$0$となる関数。粘性解は山が1つの$u_1$だけで、下向きの角をもつ$u_2$、$u_4$は優解でない。}\label{fig:11-saw}
+\end{figure}
+
+(c)が示すように、\textbf{方程式の符号を変えると粘性解は変わりうる}。$\abs{u'}=1$と$-\abs{u'}=-1$は、滑らかな解としては同じ式だが、粘性解としては違う問題である。どちらを解くかは、もとの物理や最適化（境界までの距離は最小化の値だから$\abs{u'}-1=0$）から決める。境界値を外すと、$u=1-\abs x+c$も解になり、一意でない。
+
+\section{小さい粘性の極限：コール・ホップ変換}\label{sec:11-ch}
+
+$H=\abs p^2/2$では、粘性を足した方程式が解ける。$w=e^{-u/\varepsilon}$とおくと、$w_t=-\frac{u_t}\varepsilon w$、$\Delta w=\bigl(\frac{\abs{\nabla u}^2}{\varepsilon^2}-\frac{\Delta u}\varepsilon\bigr)w$なので、$u_t+\frac12\abs{\nabla u}^2=\frac\varepsilon2\Delta u$は熱方程式$w_t=\frac\varepsilon2\Delta w$と同値になる。これを\emphx{コール・ホップ変換}（Cole--Hopf transformation）という\cite{cole1951}。
+
+\begin{teiri}[粘性を消すとホップ・ラックスの公式になる]\label{thm:11-ch}
+$g:\R^n\to\R$は$M$リプシッツ連続とする。$K_\varepsilon(z,t)=(2\pi\varepsilon t)^{-n/2}e^{-\abs z^2/(2\varepsilon t)}$として
+\[
+u_\varepsilon(x,t)=-\varepsilon\log\int_{\R^n}K_\varepsilon(x-y,t)\,e^{-g(y)/\varepsilon}\,\dd y
+\]
+とおくと、次が成り立つ。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $u_\varepsilon$は$\R^n\times(0,\infty)$で$C^\infty$級で、$u_t+\frac12\abs{\nabla u}^2=\frac\varepsilon2\Delta u$を満たし、$t\downarrow0$で$g(x)$に近づく。
+\item $\varepsilon\downarrow0$で$u_\varepsilon$は、$H=\abs p^2/2$の\cref{eq:11-hl}の$u$に、$\R^n\times(0,\infty)$の有界閉集合の上で一様に近づく。\ \Shoumei
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+(a) $\abs{g(y)}\le\abs{g(0)}+M\abs y$より、どんな$\alpha>0$でも$e^{-g(y)/\varepsilon}\le Ae^{\alpha\abs y^2}$（$A$は$\alpha,\varepsilon$による）である。\cref{thm:03-rep}を$D=\varepsilon/2$で使う。同定理の時間の上限は$1/(4D\alpha)$で、$\alpha$を小さくとればどんな$t$も含まれる。$w=\int K_\varepsilon e^{-g/\varepsilon}$は$C^\infty$級で熱方程式を満たし、正なので$\log w$が定まる。同定理(c)より$t\downarrow0$で$w\to e^{-g(x)/\varepsilon}$である。
+
+(b) $\Phi(y)=\frac{\abs{x-y}^2}{2t}+g(y)$、$m=u(x,t)=\min\Phi$とする。有界閉集合を$\abs x\le R_1$、$t_0\le t\le T$とする。$\varepsilon\le1$とする。\textbf{積分の上界}：$g(y)\ge g(x)-M\abs{x-y}$と$m\le\Phi(x)=g(x)$より、$\Phi-m\ge\frac{\abs{x-y}^2}{2T}-M\abs{x-y}$。$\Phi-m\ge0$と$1/\varepsilon\ge1$より
+\[
+\int e^{-\Phi/\varepsilon}\,\dd y\le e^{-m/\varepsilon}\int e^{-(\Phi-m)}\,\dd y\le C_1e^{-m/\varepsilon},\quad C_1=\int e^{-\abs z^2/(2T)+M\abs z}\,\dd z<\infty.
+\]
+\textbf{下界}：\cref{lem:11-min}より最小点$y_*$は$\abs{x-y_*}\le RT$にある。$0<\eta\le1$、$\abs{y-y_*}\le\eta$なら$\Phi(y)\le m+C_2\eta$（$C_2=(2RT+1)/(2t_0)+M$）なので、$\int e^{-\Phi/\varepsilon}\ge\omega_n\eta^ne^{-(m+C_2\eta)/\varepsilon}$（$\omega_n$は単位球の体積）。$u_\varepsilon=\frac{n\varepsilon}2\log(2\pi\varepsilon t)-\varepsilon\log\int e^{-\Phi/\varepsilon}$なので
+\[
+\abs{u_\varepsilon-m}\le\frac{n\varepsilon}2\abs{\log(2\pi\varepsilon t)}+\varepsilon\bigl(\abs{\log C_1}+\abs{\log(\omega_n\eta^n)}\bigr)+C_2\eta.
+\]
+右辺は$(x,t)$によらず、$\limsup_{\varepsilon\to0}$が$C_2\eta$以下である。$\eta$は任意なので一様収束が出る。
+\end{proof}
+
+(b)と\cref{prop:11-stab}を合わせると、\cref{thm:11-hlv}の$H=\abs p^2/2$の場合が、まったく別の道から確かめられる。
+
+\begin{reidai}[最小点が2つある点での近似の誤差]\label{reidai:11-lap}
+$n=1$、$g=-\sqrt{1+y^2}$、$t=2$、$x=0$で、$u_\varepsilon(0,2)$の$\varepsilon\to0$での1次の補正を求める。
+\end{reidai}
+\noindent\textbf{解}\quad $\Phi(y)=\frac{y^2}4-\sqrt{1+y^2}$の最小点は$\pm\sqrt3$で$\Phi=-\frac54$、$\Phi''=\frac12-(1+y^2)^{-3/2}=\frac12-\frac18=\frac38$である。半直線$[0,\infty)$と$(-\infty,0]$に分けて、M3 第6章の系6.8(1)（内点の最小点、$g=1$）を使う。その仮定（最小点の外で下に離れる、$C^2$級、可積分）は、ここでは成り立つ。2つの項を足して
+\[
+\int_{\R}e^{-\Phi/\varepsilon}\,\dd y\sim2\,e^{5/(4\varepsilon)}\sqrt{\frac{2\pi\varepsilon}{3/8}},\qquad u_\varepsilon(0,2)=-\frac54-\varepsilon\log\frac4{\sqrt3}+o(\varepsilon),
+\]
+である（$(4\pi\varepsilon)^{-1/2}$を掛けると$4/\sqrt3$になる）。常用対数表より$\log\frac4{\sqrt3}=2.3026\times(2\times0.3010-\frac12\times0.4771)=0.837$なので、$u_\varepsilon(0,2)\approx-1.25-0.837\,\varepsilon$。$\varepsilon=0.1$でこの近似は$-1.3337$で、積分を数値で求めた値$-1.3387$に近い。熱核の係数の$\varepsilon^{-1/2}$と積分の$\varepsilon^{1/2}$が打ち消すので、$\varepsilon\log\varepsilon$の項は現れない。$x=0$では対称性より$\partial_xu_\varepsilon=0$だが、極限の左右の傾きは$\pm\frac{\sqrt3}2$である。
+
+\section{小さい雑音の極限}\label{sec:11-noise}
+
+拡散$\dd X=b(X)\,\dd t+\sqrt\varepsilon\,\sigma(X)\,\dd W$（伊藤型）で、$a=\sigma\sigma\transp$とする。PR6 第1章の前進方程式は$\partial_tp=-\nabla\cdot(bp)+\frac\varepsilon2\sum_{i,j}\partial_{ij}(a_{ij}p)$である（同章の定理1.6は、$b\in C^1$、$a\in C^2$、密度$p\in C^{1,2}$などの仮定でこれを示す）。ハミルトニアンを
+\[
+H(x,\xi)=b(x)\cdot\xi+\tfrac12\xi^{\top}a(x)\xi
+\]
+とおく。
+
+\begin{meidai}[$-\varepsilon\log p$の方程式]\label{prop:11-W}
+(H1) $b$は$C^1$級、$a$は$C^2$級で対称、(H2) $p\in C^{1,2}$は正で前進方程式を満たすとする。$W=-\varepsilon\log p$、$(\operatorname{div}a)_j=\sum_i\partial_ia_{ij}$とおくと
+\begin{equation}\label{eq:11-W}
+\partial_tW+H(x,\nabla W)=\varepsilon\Bigl\{\nabla\cdot b+(\operatorname{div}a)\cdot\nabla W+\tfrac12\operatorname{tr}(aD^2W)\Bigr\}-\frac{\varepsilon^2}2\sum_{i,j}\partial_{ij}a_{ij}
+\end{equation}
+が成り立つ。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$p=e^{-W/\varepsilon}$から$\partial_tp=-\frac{p}\varepsilon W_t$、$\partial_ip=-\frac p\varepsilon\partial_iW$、$\partial_{ij}p=p\bigl(\frac{\partial_iW\partial_jW}{\varepsilon^2}-\frac{\partial_{ij}W}\varepsilon\bigr)$である。$-\nabla\cdot(bp)=p\bigl(-\nabla\cdot b+\frac{b\cdot\nabla W}\varepsilon\bigr)$。$a$の対称性より$\partial_{ij}(a_{ij}p)$の和は$\sum(\partial_{ij}a_{ij})p+2\sum(\partial_ia_{ij})\partial_jp+\sum a_{ij}\partial_{ij}p$なので、
+\[
+\frac\varepsilon2\sum\partial_{ij}(a_{ij}p)=p\Bigl\{\frac\varepsilon2\sum\partial_{ij}a_{ij}-(\operatorname{div}a)\cdot\nabla W+\frac{\nabla W^{\top}a\nabla W}{2\varepsilon}-\tfrac12\operatorname{tr}(aD^2W)\Bigr\}.
+\]
+2つを$\partial_tp$に等しいとおいて、両辺に$-\varepsilon/p$を掛けると\cref{eq:11-W}になる。
+\end{proof}
+
+\noindent\textbf{主要項}\ \Keishiki。定常密度では$\partial_tW=0$である。$W$が$\varepsilon\to0$である関数$V$に、2階の導関数まで有界なまま近づくと仮定すると、右辺は$0$になり、
+\begin{equation}\label{eq:11-stat}
+H(x,\nabla V)=b\cdot\nabla V+\tfrac12\nabla V^{\top}a\nabla V=0
+\end{equation}
+を得る。確かめていないのは、極限の存在、導関数の収束、$V$の微分可能性である。定常分布の$-\varepsilon\log p$の極限が準ポテンシャルになる十分条件は、PR6 第7章の定理が引用している。
+
+時間に依存する場合も同じで、時刻$t$で位置$x$に着く最小の作用を$V(x,t)$とすると、\Keishiki{} 直前の速度$q$で$V(x,t+h)\approx\min_q\{V(x-hq,t)+\frac h2(q-b)^{\top}a^{-1}(q-b)\}$とし、$h\to0$で$V_t+\sup_q\{q\cdot\nabla V-\frac12(q-b)^{\top}a^{-1}(q-b)\}=0$、つまり$V_t+H(x,\nabla V)=0$となる（この上限の計算は平方完成である）。$\frac12(q-b)^{\top}a^{-1}(q-b)$が$H$の凸共役で、\cref{ch:10}の作用の被積分関数である。
+
+\begin{meidai}[方程式の解は作用の下界]\label{prop:11-verif}
+(H1) $b$と$a$は連続で、$a(x)$は各点で対称な正定値行列、(H2) $V\in C^1$は\cref{eq:11-stat}を満たすとする。区分的に$C^1$級の曲線$\varphi:[0,T]\to\R^n$について、$\tfrac12\int_0^T(\dot\varphi-b)^{\top}a^{-1}(\dot\varphi-b)\,\dd t$（以下$S_T[\varphi]$）は
+\[
+S_T[\varphi]=V(\varphi(T))-V(\varphi(0))+\frac12\int_0^T(\dot\varphi-b-a\nabla V)^{\top}a^{-1}(\dot\varphi-b-a\nabla V)\,\dd t
+\]
+を満たす。とくに$S_T\ge V(\varphi(T))-V(\varphi(0))$で、等号は有限個の時刻を除いて$\dot\varphi=b+a\nabla V$のときに限る。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$r=\dot\varphi-b-a\nabla V$（$b,a,\nabla V$は$\varphi(t)$での値）とおくと$\dot\varphi-b=r+a\nabla V$で、
+\[
+\tfrac12(r+a\nabla V)^{\top}a^{-1}(r+a\nabla V)=\tfrac12r^{\top}a^{-1}r+r\cdot\nabla V+\tfrac12\nabla V^{\top}a\nabla V.
+\]
+右の2項に$r$の定義を入れると$\dot\varphi\cdot\nabla V-H(x,\nabla V)=\dot\varphi\cdot\nabla V$となる。(H2)より$\dot\varphi\cdot\nabla V=\frac{\dd}{\dd t}V(\varphi)$なので、積分すれば結果を得る。
+\end{proof}
+
+\noindent これは\cref{thm:10-fw}(a)の一般化である（$a=I$、$b=-\nabla U$、$V=2U$）。\cref{ch:10}の終わりで予告した、勾配でない場合の下限を与える関数は、\cref{eq:11-stat}の適切な解である。
+
+\textbf{解は1つではない。}勾配系$b=-\nabla U$、$a=I$では、$V=2\{U(x)-U(x_0)\}$が\cref{eq:11-stat}を満たす（$-2\abs{\nabla U}^2+2\abs{\nabla U}^2=0$）。しかし$V=0$も同じ方程式と$V(x_0)=0$を満たす。\textbf{方程式だけでは準ポテンシャルは決まらない}。\cref{prop:11-verif}から、$V(x_0)=0$の解はどれも$x_0$からの作用の下限より小さいか等しいので、求めたいのは大きいほうの解である。ここで$x_0$を$b(x_0)=0$の安定な点とする。$x_0$からの\emphx{準ポテンシャル}（quasi-potential）は、作用の下限
+\[
+V(x)=\inf\bigl\{S_T[\varphi]:T>0,\ \varphi(0)=x_0,\ \varphi(T)=x\bigr\}
+\]
+である（PR6 第7章と同じ定義。一般論はPR5 第11章と第12章（どちらも予定）で扱う）。非勾配系の例として、$\nabla U\cdot c=0$となる$c$を足した$b=-\nabla U+c$でも$V=2\{U-U(x_0)\}$が解になる（PR6 第7章の演習）。線形の系$b=Ax$（$A$の固有値の実部が負、$a$が正定値）の準ポテンシャルは$\frac12x^{\top}\Sigma^{-1}x$（$A\Sigma+\Sigma A^{\top}+a=0$）で、PR6 第7章の定理で示した。
+
+\noindent\textbf{例（$C^1$級でない準ポテンシャル）}：状態が円周上の角$\theta$（$2\pi$周期）で、$b=\frac12-\sin\theta$、$a=1$とする。$x_0=\pi/6$が安定な点、$5\pi/6$が不安定な点である。$\theta\in[\pi/6,13\pi/6]$に対し
+\[
+F(\theta)=\int_{\pi/6}^\theta2\max\{-b,0\}\,\dd r,\qquad B(\theta)=\int_{\theta-2\pi}^{\pi/6}2\max\{b,0\}\,\dd r
+\]
+とおくと、$V=\min\{F,B\}$である。$F$は正の向き、$B$は負の向きに回って$\theta$に着く費用にあたる。実際、角を実数に持ち上げ、$W'=2\max\{-b,0\}$（終点が$\pi/6$以上）または$W'=-2\max\{b,0\}$（終点が$\pi/6$未満）となる$W$をとると、どちらの$W$も\cref{eq:11-stat}を満たす$C^1$級の関数なので、\cref{prop:11-verif}より作用は$W$の増分以上である。何周もする道の増分はさらに大きい。逆に、正の向きには$\dot\varphi=\abs b$、負の向きには$\dot\varphi=-\abs b$に沿って進み（流れに逆らう所では$\dot\varphi=-b$で費用がかかり、流れに沿う所では$\dot\varphi=b$で費用が$0$）、平衡点の近くを短い区間でつなげば、費用は$F$または$B$にいくらでも近づく。
+
+$F$は$\theta\ge5\pi/6$で一定の値$F_*=2(\sqrt3-\pi/3)$をとる。$B$は$[5\pi/6,13\pi/6]$で狭義に減少し、$4\pi/3+2\sqrt3$（$>F_*$）から$0$になるので、$B(\theta_c)=F_*$となる$\theta_c\in(5\pi/6,13\pi/6)$がただ1つある。その近くで$V=\min\{F_*,B\}$なので、左の微分係数は$0$、右の微分係数は$-2b(\theta_c)<0$で、$V$は$\theta_c$で微分できない。2つの向きの費用が並ぶ点である。このような関数については\cref{eq:11-stat}を粘性解の意味で考えるが、この章ではそこまで扱わない。
+
+\section{差分法：単調なものを使う}\label{sec:11-num}
+
+$n=1$、$u_t+H(u_x)=0$を、格子$x_j=j\Delta x$、刻み$\Delta t$、$\lambda=\Delta t/\Delta x$で解く。時間は前進差分のまま、勾配を中心差分で置き換える方法（\emphx{中心差分}）は、勾配の近似が2次なので良さそうに見える（時間も含めた打ち切り誤差は1次）。しかしこの方法は単調（右辺が各$U$の非減少関数）でなく、粘性解に収束しないことがある（\cref{ex:11-central}）。次の\emphx{ラックス・フリードリヒス法}（Lax--Friedrichs scheme）は、拡散の項を足して単調にしたものである。
+\begin{equation}\label{eq:11-lf}
+U_j^{n+1}=U_j^n-\Delta t\,H\Bigl(\frac{U_{j+1}^n-U_{j-1}^n}{2\Delta x}\Bigr)+\frac{\alpha\lambda}2\bigl(U_{j+1}^n-2U_j^n+U_{j-1}^n\bigr).
+\end{equation}
+
+\begin{meidai}[単調性]\label{prop:11-mono}
+(H1) $H\in C^1$で、$\abs r\le M$で$\abs{H'(r)}\le\alpha$、(H2) $\alpha\lambda\le1$とする。すべての$j$で$\abs{U_{j+1}-U_j}\le M\Delta x$のとき、\cref{eq:11-lf}の右辺$G(U_{j-1},U_j,U_{j+1})$は、中心差分が$\abs r\le M$である範囲で、3つの引数のそれぞれについて非減少である。また、$\abs{U^{n+1}_{j+1}-U^{n+1}_j}\le M\Delta x$が保たれる。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$r=(U_{j+1}-U_{j-1})/(2\Delta x)$とすると、$\partial G/\partial U_j=1-\alpha\lambda\ge0$（(H2)）、$\partial G/\partial U_{j\pm1}=\frac\lambda2\{\alpha\mp H'(r)\}\ge0$（(H1)）。$\abs r\le M$の3つ組の集合は凸で、$(U_j,U_{j+1},U_{j+2})$と$(U_{j-1},U_j,U_{j+1})+M\Delta x$はともに属し、前者は成分ごとに後者以下である。2点を結ぶ線分に沿って単調性を使い、定数を加えると$G$も同じ定数だけ増えることから、$U^{n+1}_{j+1}\le U^{n+1}_j+M\Delta x$。逆向きも同じである。
+\end{proof}
+
+収束は次の形で引用する\ \Inyou\cite{crandalllions1984}。$H$は$p$だけの関数、$g$は有界で定数$M$のリプシッツ連続とする。差分法が
+\[
+U_j^{n+1}=U_j^n-\Delta t\,\hat H\Bigl(\frac{U_j^n-U_{j-1}^n}{\Delta x},\frac{U_{j+1}^n-U_j^n}{\Delta x}\Bigr)
+\]
+の形（差分の形）で、初期値を$U_j^0=g(j\Delta x)$とし、次を満たすとする。(i) $\hat H$は局所リプシッツ連続で、$\hat H(r,r)=H(r)$（整合性、consistency）。(ii) 差分商の大きさがすべて$M+1$以下の範囲で、右辺は各$U$の非減少関数（単調性）。(iii) $\lambda=\Delta t/\Delta x$は固定する。このとき$U_j^n$は粘性解に収束し、$0\le n\Delta t\le T$での誤差$\abs{U_j^n-u(j\Delta x,n\Delta t)}$は$C\sqrt{\Delta t}$以下である（$C$は$\Delta t$によらない）。ラックス・フリードリヒス法は$\hat H(r,s)=H\bigl(\frac{r+s}2\bigr)-\frac\alpha2(s-r)$にあたり、$H\in C^1$で、$\abs r\le M+1$で$\abs{H'(r)}\le\alpha$、$\alpha\lambda\le1$なら(i)、(ii)を満たす。証明の鍵は一意性と同じく変数を2倍にすることで、差分解と粘性解の差から$\abs{x-y}^2/(2\delta)$などの罰則を引いた関数の最大点で、差分解には単調性、$u$には粘性解の定義を使う。$\delta$を$\sqrt{\Delta t}$の程度にとると誤差の評価が出る。
+
+\begin{rei}[中心差分は粘性解に近づかない]\label{ex:11-central}
+\cref{ex:11-break}の初期値（$M=1$、$\alpha=1$）で、中心差分$U_j^{n+1}=U_j^n-\Delta tH\bigl(\frac{U_{j+1}^n-U_{j-1}^n}{2\Delta x}\bigr)$を使う。初期値は偶関数で、この方法は偶関数を偶関数に移すから、厳密な計算では$x=0$の中心差分はいつも$0$で、$U_0^n=g(0)-n\Delta tH(0)=-1$のままである。$t=2$の粘性解は$u(0,2)=-\frac54$（\cref{ex:11-huber}）なので、\textbf{刻みをいくら細かくしても誤差は$0.25$}である。
+\end{rei}
+
+数値実験では、\cref{ex:11-break}を$t=2$まで、$\Delta x=0.1,0.05,0.025,0.0125$、$\lambda=0.8$で解いた。実行の前に合格の条件を「ラックス・フリードリヒス法の$\abs x\le2$での最大誤差が半分にするたびに減り、両対数の傾きが$0.45$以上」「中心差分の$x=0$の誤差が、どの刻みでも$0.25$」と定めた。前者は満たした（最大誤差は順に$0.068$、$0.033$、$0.016$、$0.0080$で、傾き$1.03$）。後者は$\Delta x\ge0.025$では満たしたが、$\Delta x=0.0125$では満たさなかった。周りの値が大きくなって桁あふれし、$x=0$の値も非数になったためで、中心差分が不安定なことの表れである（\cref{fig:11-scheme}は$\Delta x=0.1$）。この初期値は有界でなく、$\alpha=1$では$[-2,2]$の範囲の単調性もないので（\cref{prop:11-mono}の$[-1,1]$の単調性はある）、引用した評価の仮定そのものではない。観測した約1次の速さは、保証の$\sqrt{\Delta t}$より速い。$\sqrt{\Delta t}$はこの仮定を満たすすべての場合に通用する上界で、個々の問題の誤差はより小さくてよい。この例の角は特性曲線が両側から集まる凹な角で、拡散の項の影響が角の近くの狭い幅にとどまるために約1次になった、と推測している（証明していない）。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.85\linewidth]{第1版/figs/ch11_scheme.pdf}
+\caption{\cref{ex:11-break}の$t=2$（$\Delta x=0.1$、$\lambda=0.8$）。ラックス・フリードリヒス法は粘性解に近く、中心差分は$x=0$で$-1$のまま取り残される。乱数は使っていない。}\label{fig:11-scheme}
+\end{figure}
+
+\begin{warnbox}
+\begin{itemize}
+\item 「ほとんど至る所で方程式を満たす」は、粘性解の定義ではない（\cref{cex:11-ae}）。
+\item 方程式の両辺の符号を変えると、粘性解は変わりうる（\cref{thm:11-eik}(c)）。
+\item \cref{eq:11-stat}を満たすだけの関数を、準ポテンシャルと呼んではならない（$V=0$も解である）。
+\item 特性曲線で作る解は、一般には局所のもの。全時間の解と思ってはならない。
+\end{itemize}
+\end{warnbox}
+
+\begin{linkbox}
+\textbf{この冊}：\cref{thm:03-rep}の熱核は\cref{sec:11-ch}で使った。\cref{ch:10}の作用と\cref{thm:10-fw}は\cref{prop:11-agree,prop:11-verif}につながる。第9章（保存則、予定）では、$v=u_x$が$v_t+H(v)_x=0$に従うことから、衝撃波の話になる。\textbf{ほかの冊}：PH4 第12章（予定）は、この方程式の完全解と変数分離を扱う。PR5 第11章と第12章（予定）は大偏差と準ポテンシャル、PR7 第II部第9章（予定）は確率的な最適制御の方程式を扱う。MB2 第10章のWKB（Wentzel–Kramers–Brillouin）近似に現れる方程式も、同じ型である。
+\end{linkbox}
+
+\begin{summarybox}
+\begin{itemize}
+\item $H\in C^2$、$g\in C^2$なら、特性方程式で局所の$C^2$級の解ができ、その近くの$C^2$級の解はただ1つ（\cref{thm:11-char}）。特性曲線が交わって、全時間の滑らかな解がなくなる例がある（\cref{prop:11-break}）。
+\item $H$が凸で超線形なら$L^*=H$（\cref{thm:11-leg}）。さらに$g$がリプシッツ連続なら、ホップ・ラックスの公式はリプシッツ連続で、ほとんど至る所で方程式を満たし、半群の性質をもつ（\cref{thm:11-hl}、\cref{lem:11-semi}）。
+\item $H$が凸で超線形、$g$がリプシッツ連続なら公式は粘性解で（\cref{thm:11-hlv}）、さらに$g$が有界なら有界一様連続な解の中でただ1つ（\cref{thm:11-uniq}）。
+\item $H=\abs p^2/2$で$g$がリプシッツ連続なら、粘性を消した極限が公式になる（\cref{thm:11-ch}）。
+\item 小さい雑音の主要項の方程式は形式的な導出で、解が複数ある。
+\item $H$が$p$だけの関数で初期値$g$が有界かつ$M$リプシッツ連続なら、差分の形で整合し、初期値を$U_j^0=g(j\Delta x)$とし、数値ハミルトニアンが局所リプシッツ連続で、差分商が$M+1$以下の範囲で単調な差分法は、$\lambda$を固定すると粘性解に収束し、誤差は$\sqrt{\Delta t}$の定数倍以下（引用）。中心差分はそうとは限らない（\cref{ex:11-central}）。
+\end{itemize}
+\textbf{訳語}：ハミルトン・ヤコビ方程式（Hamilton--Jacobi equation）、特性曲線（characteristic curve）、粘性解（viscosity solution）、粘性劣解（viscosity subsolution）、粘性優解（viscosity supersolution）、アイコナール方程式（eikonal equation）、コール・ホップ変換（Cole--Hopf transformation）、準ポテンシャル（quasi-potential）、ラックス・フリードリヒス法（Lax--Friedrichs scheme）。
+\end{summarybox}
+
+\section{演習}\label{sec:11-ex}
+
+\begin{enshu}\label{enshu:11-A1}\Nan{A}（目安10分。道具：\cref{thm:11-leg}）\quad
+$n=1$、$H(p)=\frac12p^2+\abs p$とする。(1) $H$が凸で超線形であることを確かめよ。(2) $L=H^*$を求めよ。(3) $g=0$のとき、\cref{eq:11-hl}の$u$を求め、方程式を満たすことを確かめよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:11-A2}\Nan{A}（目安10分。道具：\cref{eq:11-hl}、\cref{ex:11-huber}）\quad
+$n=1$、$H=p^2/2$、$g(y)=\min\{\abs y,1\}$とする。(1) $t>0$の$u(x,t)$を求めよ。(2) $0<t<2$と$t>2$で、それぞれ$u(\cdot,t)$が微分できない点をすべて求め、そこが上に向いた角か下に向いた角かを述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:11-B1}\Nan{B}（目安30分。道具：\cref{thm:11-char}、\cref{prop:11-break}の議論）\quad
+$n=1$、$H=p^4/4$、$g=-\sqrt{1+x^2}$とする。(1) 特性曲線を書き、$X_y=0$となる最初の時刻$t_*$を求めよ。(2) $\R\times[0,t_*)$の上の$C^2$級の解があること、$T>t_*$なら$\R\times[0,T)$の上の$C^2$級の解がないことを示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:11-B2}\Nan{B}（目安30分。道具：\cref{thm:11-eik}の証明）\quad
+$(-1,1)$で$\abs{u'}-1=0$、$u(-1)=0$、$u(1)=\alpha$とする。(1) $\abs\alpha\le2$のとき、連続な粘性解がただ1つあることを示し、その形を求めよ。(2) $\abs\alpha>2$のとき、リプシッツ連続でほとんど至る所で$\abs{u'}=1$を満たす解がないことを示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:11-B3}\Nan{B}（目安25分。道具：\cref{eq:11-stat}、\cref{prop:11-verif}、\cref{thm:10-fw}）\quad
+$n=1$、$b=-x$、$a=1$とする。(1) \cref{eq:11-stat}の$C^1$級の解で$V(0)=0$となるものをすべて求めよ。(2) それぞれについて\cref{prop:11-verif}の下界を述べ、$0$からの準ポテンシャルを決めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:11-C1}\Nan{C}（目安50分。10点。道具：\cref{eq:11-hl}、凹関数）\quad
+$H=\abs p^2/2$、$g$はリプシッツ連続とする。(1) $u(x+z,t)-2u(x,t)+u(x-z,t)\le\abs z^2/t$を示せ。(2) $f(x)=u(x,t)-\abs x^2/(2t)$が凹であることを示せ。(3) $n=1$で$u(\cdot,t)$が$x_1<x_2$で微分できるとき、$u_x(x_2,t)-u_x(x_1,t)\le(x_2-x_1)/t$を示せ。(4) \cref{cex:11-ae}の$w$が(1)を満たさないことを示し、$w$が$g=0$の公式の解でない理由を述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:11-C2}\Nan{C}（目安60分。10点。道具：\cref{prop:11-verif}、\cref{eq:11-stat}）\quad
+$x\in\R^2$、$c\ne0$、$b(x)=(-x_1-cx_2,\ cx_1-x_2)$、$a=I$とする。(1) $V=\abs x^2$が\cref{eq:11-stat}を満たすことを示せ。(2) $0$から$x$への曲線の$S_T$の下界を述べよ。(3) $\dot\varphi=b+\nabla V$を使い、下限が$\abs x^2$であることを示せ。(4) 逆向きの決定論の流れ$\dot\varphi=-b$で$0$（$t\to-\infty$）から$x$へ登ると、作用は$(1+c^2)\abs x^2$になることを示せ。(3)と違う理由を述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:11-D1}\Nan{D}（目安1日。計算機を使う。道具：\cref{eq:11-stat}、\cref{eq:11-char}）\quad
+$b=(-x_1+2x_2^2,\ -x_2-x_1x_2)$、$a=I$、$0$からの準ポテンシャル$V$を調べる。原点の近くで$V\approx x_1^2+x_2^2$である。$V$を数値で求め、$x_1^2+x_2^2$との差と、特性曲線が交わるかどうかを調べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:11-D2}\Nan{D}（目安半日。計算機を使う。道具：\cref{prop:11-mono}、\cref{eq:11-lf}）\quad
+$H=p^2/2$をラックス・フリードリヒス法で解くとき、誤差の次数が、初期値の滑らかさ、解が角をもつ前後、評価するノルムでどう変わるかを調べよ。また、引用した$\sqrt{\Delta t}$の保証に近い次数になる初期値を探せ。
+\end{enshu}
