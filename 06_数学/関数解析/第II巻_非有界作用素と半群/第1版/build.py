@@ -15,7 +15,7 @@ PARTS = WORK / "parts"
 OUT = WORK.parent / "関数解析II_非有界作用素と半群.tex"
 BUILD = WORK.parent / "build_out"  # lualatex は非ASCIIの出力先を扱えないため
 
-CHAPTERS = [10, 13]  # 書けた章の番号を足していく
+CHAPTERS = [10, 11, 12, 13]  # 書けた章の番号を足していく
 
 ORDER = [
     "00_preamble.tex",
