@@ -1,0 +1,651 @@
+\chapter{M推定・Z推定の一致性}\label{ch:09}
+
+\begin{goalbox}
+\begin{enumerate}
+\item 推定量を「目的関数の最大点」「推定方程式の解」として書き、一致性を、目的関数の収束と極限の関数の形の2つに分けて証明できる。
+\item コンパクトな母数集合の上の一様大数の法則と、ワルドの定理を、仮定を確かめて使える。
+\item 凹な目的関数では各点の収束で足りることを説明し、証明できる。
+\item 尤度方程式について言えること（一致する根の列が存在する）と、言えないこと（どの根か、大域最大点か）を区別できる。
+\item ネイマン・スコットの例、正規混合分布、ファーガソンの例で、尤度の最大化がうまくいかない理由を計算で示せる。モデルが誤っているときの極限（擬似真値）を求められる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad PR2 第4章（収束の種類、$o_p$）と第5章（大数の法則）。PR1 第5章（単調収束、優収束）と第6章（フビニの定理）。コンパクトな距離空間の性質（M7 第1章）。
+
+\noindent\textbf{既習の要約}\quad 一致性の定義と、平均二乗誤差が$0$に収束すれば一致性があることは、ノート「一致性」にある。最尤推定量の求め方はノート「最尤推定量」、カルバック・ライブラー情報量が非負であることはノート「カルバック・ライブラー情報量」にある。この章は、推定量が式で書けない場合にも使える一致性の証明を作る。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{この章の記号}\label{tab:09-symbols}
+\begin{tabular}{L{36mm}L{114mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$X_1,X_2,\dots$ & 確率空間$(\Omega,\mathcal F,P)$の上の、独立同分布な$(\mathcal X,\mathcal A)$値の確率変数 \\
+$P(\cdot)$、$Pf$ & 事象には確率、$\mathcal X$の上の関数には1観測の分布についての積分$Pf=\int f\,\dd P$。$\E f(X_1)$と同じ \\
+$\mathbb P_nf$ & 経験平均$\frac1n\sum_{i\le n}f(X_i)$ \\
+$(\Theta,d)$ & 母数の集合と、その上の距離。$B(\theta,r)=\{\theta'\in\Theta:d(\theta',\theta)<r\}$ \\
+$m_\theta$、$M_n$、$M$ & 1観測の目的関数、$M_n(\theta)=\mathbb P_nm_\theta$、$M(\theta)=Pm_\theta$ \\
+$\psi_\theta$、$\Psi_n$、$\Psi$ & 推定関数、$\Psi_n(\theta)=\mathbb P_n\psi_\theta$、$\Psi(\theta)=P\psi_\theta$ \\
+$\hat\theta_n$、$R_n$ & 推定量と、最大化の誤差（$R_n\ge0$は確率変数） \\
+$p_\theta$、$P_\theta$、$\mu$ & 密度、分布、$\sigma$有限な支配測度。$P_{\theta_0}$についての積分は、紛れがなければ$P$ \\
+$K(P,Q)$ & カルバック・ライブラー情報量 \\
+$P^*$ & 外確率（\cref{sec:09-mz}） \\
+$\varphi(x)$ & 標準正規分布の密度 \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\noindent\textbf{証明なしに使う定理}\quad
+\begin{enumerate}[label=(K\arabic*),leftmargin=*]
+\item PR2 定理5.10（大数の強法則。対ごとに独立で同分布、$\E\abs{X_1}<\infty$なら、標本平均は$\E X_1$にa.s.で収束する）と補題2.14（ボレル・カンテリの第1補題）。
+\item PR1 定理5.4（単調収束定理）、定理5.16（優収束定理）、定理6.12（フビニの定理）。
+\item コンパクトな距離空間では、開被覆から有限個を選べ、点列は収束する部分列をもち、可算な稠密部分集合がある（M7 第1章の定理1.22と命題1.24）。
+\item 正規分布の標本$Y_1,\dots,Y_m\sim\Normal(\mu,\sigma^2)$で、$\sum(Y_j-\bar Y)^2/\sigma^2$が自由度$m-1$の$\chisq$分布に従うこと（平均$m-1$、分散$2(m-1)$）。
+\end{enumerate}
+
+\section{推定量を最大点・零点として書く}\label{sec:09-mz}
+
+標本平均は式で書けるので、大数の法則から一致性がすぐに出る。ところが、コーシー分布の位置母数の最尤推定量や、ロジスティック回帰の最尤推定量は、式で書けない。分かっているのは「ある関数を最大にする点である」ことだけである。そこで、この性質だけから一致性を導きたい。
+
+\begin{teigi}[M推定量とZ推定量]\label{def:09-mz}
+各$\theta\in\Theta$に可測な$m_\theta:\mathcal X\to[-\infty,\infty)$があるとする。$M_n(\theta)=\mathbb P_nm_\theta$を目的関数という。$\Theta$値の$\hat\theta_n$（$X_1,\dots,X_n$から決まる）が
+\[
+M_n(\hat\theta_n)\ \ge\ \sup_{\theta\in\Theta}M_n(\theta)-R_n,\qquad R_n\to0\ \text{（確率収束）}
+\]
+をみたすとき、$\hat\theta_n$を\emphx{M推定量}（M-estimator）という。$\psi_\theta:\mathcal X\to\R^k$に対し、$\mathbb P_n\psi_{\hat\theta_n}\to0$（確率収束）をみたす$\hat\theta_n$を\emphx{Z推定量}（Z-estimator）という。
+\end{teigi}
+
+\noindent 誤差$R_n$を許すのは、数値計算では最大点が正確には求まらないし、最大点がないこともあるからである。$\Theta$値の確率変数（可測写像）であることは、定理では使わない（下の約束）。
+
+\begin{rei}\label{ex:09-mz}
+実数値の観測で、$m_\theta(x)=-(x-\theta)^2$なら$\hat\theta_n$は標本平均、$m_\theta(x)=-\abs{x-\theta}$なら標本中央値である。$m_\theta=\log p_\theta$（$p_\theta(x)=0$では$-\infty$）なら最尤推定量で、$m_\theta$が微分できて最大点が$\Theta$の内部にあれば、$\psi_\theta=\partial_\theta\log p_\theta$（スコア）のZ推定量にもなる。紛らわしいが、この形で定義されていないものに、ベイズ推定の事後平均がある。1観測ごとの関数の平均の最大点ではなく、事後分布の積分で定義される。
+\end{rei}
+
+\subsection*{上限の可測性の約束}
+以下では$\sup_\theta\abs{M_n(\theta)-M(\theta)}$のような、非可算個の確率変数の上限が現れる。これは一般には確率変数（$\mathcal F$-可測）とは限らない。$\Theta$が可分で、各$x$で$\theta\mapsto m_\theta(x)$が実数値の連続関数なら、$M$も連続である限り、可算な稠密部分集合の上の上限と一致するので可測である。それ以外の場合に備えて、集合$A\subset\Omega$に\emphx{外確率}
+\[
+P^*(A)=\inf\{P(B):A\subset B\in\mathcal F\}
+\]
+を使う。$P^*$は単調で（$A\subset A'$なら$P^*(A)\le P^*(A')$）、$P^*(A\cup A')\le P^*(A)+P^*(A')$である。可測な$A$では$P^*(A)=P(A)$である。可測とは限らない$Z_n\ge0$が確率収束で$0$に行くとは、すべての$\varepsilon>0$で$P^*(Z_n>\varepsilon)\to0$となることとする。この章の証明は、確率については単調性と劣加法性しか使わないので、この読み替えで成り立つ。
+
+\section{一致性定理}\label{sec:09-consis}
+
+大数の法則より、$\theta$を1つ止めれば$M_n(\theta)\to M(\theta)$である。では「$M_n$が各点で$M$に収束し、$M$の最大点が$\theta_0$だけなら、$M_n$の最大点は$\theta_0$に近づく」と言えるだろうか。言えない。\cref{fig:09-bump}のように、幅が縮みながら位置がずれる山があると、どの点を止めても山はいつか通り過ぎるのに、最大点は山の上に居続ける。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=9cm,y=1.35cm,every node/.style={font=\small}]
+\draw[->] (-0.03,0)--(1.08,0) node[right] {$\theta$};
+\draw[->] (0,-1.15)--(0,1.55);
+\draw[thick,dashed,bkgray] (0,0)--(1,-1) node[right] {$M(\theta)=-\theta$};
+\draw[thick,bkblue] (0,0)--(0.625,-0.625)--(0.75,1.25)--(0.875,-0.875)--(1,-1);
+\node[bkblue] at (0.68,1.25) {$M_2$};
+\draw[thick,bkred] (0.875,-0.875)--(0.9167,1.083)--(0.9583,-0.958);
+\node[bkred] at (0.98,1.0) {$M_6$};
+\draw (1,0.04)--(1,-0.04) node[above=2pt] {$1$};
+\fill (0,0) circle (2pt) node[left] {$\theta_0=0$};
+\end{tikzpicture}
+\caption{各点では$M_n(\theta)\to-\theta$だが、$M_n$の最大点は$1-\frac1{2n}$で、$\theta_0=0$から遠ざかる（\cref{cex:09-H1}の$M_2$と$M_6$）。}
+\label{fig:09-bump}
+\end{figure}
+
+\noindent これを防ぐのが、収束が$\theta$について一様であるという条件である。もう1つ、$\theta_0$から離れた点で$M$が最大値にいくらでも近づくことがあってはならない。
+
+\begin{teiri}[一致性定理]\label{thm:09-consis}
+$(\Theta,d)$を距離空間、$\theta_0\in\Theta$、$M:\Theta\to\R$を（ランダムでない）関数、$M_n$を$\Theta$の上の実数値または$-\infty$をとるランダムな関数で、$M_n(\theta_0)$は確率変数であるとする。次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $S_n=\sup_{\theta\in\Theta}\abs{M_n(\theta)-M(\theta)}\to0$（確率収束）。
+\item すべての$\varepsilon>0$で$\sup_{d(\theta,\theta_0)\ge\varepsilon}M(\theta)<M(\theta_0)$（空集合の上限は$-\infty$とする）。
+\item 確率変数$R_n\ge0$で$R_n\to0$（確率収束）となるものがあって、$M_n(\hat\theta_n)\ge M_n(\theta_0)-R_n$。
+\end{enumerate}
+このとき$d(\hat\theta_n,\theta_0)\to0$（確率収束）である。$S_n\to0$、$R_n\to0$がa.s.なら、結論もa.s.の収束になる。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$\varepsilon>0$をとる。$\{d(\theta,\theta_0)\ge\varepsilon\}$が空なら示すことはない。空でなければ、(H2)より$\eta=M(\theta_0)-\sup_{d(\theta,\theta_0)\ge\varepsilon}M(\theta)>0$である。$d(\hat\theta_n,\theta_0)\ge\varepsilon$なら
+\begin{align*}
+\eta&\le M(\theta_0)-M(\hat\theta_n)\\
+&=\{M(\theta_0)-M_n(\theta_0)\}+\{M_n(\theta_0)-M_n(\hat\theta_n)\}+\{M_n(\hat\theta_n)-M(\hat\theta_n)\}\\
+&\le S_n+R_n+S_n
+\end{align*}
+である。2行目の中央は(H3)で抑え、両端は(H1)の量で抑えた。ただし、この分解は$M_n(\theta_0)$と$M_n(\hat\theta_n)$がともに有限の場合のものである。どちらかが$-\infty$なら$S_n=\infty$なので、下の包含はそのまま成り立つ。よって$\{d(\hat\theta_n,\theta_0)\ge\varepsilon\}\subset\{2S_n+R_n\ge\eta\}$である。右の事象の外確率は(H1)と(H3)より$0$に行く。a.s.の場合は、$2S_n+R_n\to0$となる$\omega$では、大きい$n$で$d(\hat\theta_n,\theta_0)<\varepsilon$である。$\varepsilon$を$1/j$（$j\in\N$）にとれば、a.s.の収束が出る。
+\end{proof}
+
+\noindent\textbf{依存する事実}：三角不等式だけである。確率論は(H1)を確かめるところで使う。\textbf{使われる場所}：\cref{kei:09-ulln,kei:09-z}、\cref{enshu:09-A2}。証明の形（事象の包含）は、\cref{thm:09-wald,thm:09-concave}でも繰り返す。
+
+\begin{rei}[最小の例]\label{ex:09-mean}
+$X_i$は平均$\mu$、分散有限とし、$m_\theta(x)=-(x-\theta)^2$、$\Theta=[-c,c]$（$\abs\mu\le c$）とする。$M(\theta)=-(\theta-\mu)^2-\Var X_1$なので(H2)が成り立つ。また
+\[
+M_n(\theta)-M(\theta)=2\theta(\mathbb P_nx-\mu)-\{\mathbb P_nx^2-Px^2\}
+\]
+より$S_n\le2c\abs{\mathbb P_nx-\mu}+\abs{\mathbb P_nx^2-Px^2}\to0$（a.s.、(K1)）で、(H1)が成り立つ。
+\end{rei}
+
+仮定を1つずつ外すと、結論は壊れる。次の3つは、外した仮定のほかはすべて成り立つように作ってある。
+
+\begin{hanrei}[(H1)だけを外す]\label{cex:09-H1}
+$\Theta=[0,1]$、$\theta_0=0$、$M(\theta)=-\theta$とする。$h(u)=\max(0,1-\abs u)$として
+\[
+M_n(\theta)=-\theta+2h\Bigl(4n\Bigl(\theta-1+\frac1{2n}\Bigr)\Bigr)
+\]
+とおく（非ランダム）。山の台は$[1-\frac3{4n},1-\frac1{4n}]$なので、$\theta<1$では大きい$n$で、$\theta=1$ではすべての$n$で山の外にあり、$M_n(\theta)\to M(\theta)$である。(H2)は$\sup_{\theta\ge\varepsilon}(-\theta)=-\varepsilon<0$で成り立つ。$M_n$の最大点は$\hat\theta_n=1-\frac1{2n}$（値$1+\frac1{2n}$）で、(H3)も$R_n=0$で成り立つ。しかし$\hat\theta_n\to1\ne\theta_0$である。$S_n=2$なので、壊れているのは(H1)だけである。
+\end{hanrei}
+
+\begin{hanrei}[(H2)だけを外す]\label{cex:09-H2}
+$\Theta=\R$、$M_n=M$、$M(\theta)=-\theta^2/(1+\theta^4)$とする。最大点は$0$だけである。$S_n=0$で(H1)は成り立つ。$\hat\theta_n=n$は、$M_n(0)-M_n(n)=n^2/(1+n^4)\to0$より(H3)をみたす。しかし$\hat\theta_n\to\infty$である。$\sup_{\abs\theta\ge\varepsilon}M(\theta)=0=M(0)$で、(H2)だけが壊れている。
+\end{hanrei}
+
+\noindent (H3)を外せば、$\hat\theta_n$を$\theta_0$以外の定数にするだけで結論は壊れる。
+
+(H2)は「最大点がただ1つ」より強い。\cref{cex:09-H2}がその差である。ただしコンパクトな$\Theta$では同じになる。関数$f:\Theta\to[-\infty,\infty)$が\emphx{上半連続}（upper semicontinuous）とは、すべての$\theta$で$\limsup_{\theta'\to\theta}f(\theta')\le f(\theta)$となることをいう。値が下に跳ぶのは許さないが、その点だけ高いのは許す。
+
+\begin{meidai}[コンパクトなら最大点の一意性で足りる]\label{prop:09-sep}
+(H1) $\Theta$はコンパクト、(H2) $M:\Theta\to[-\infty,\infty)$は上半連続、(H3) $M(\theta_0)>-\infty$で、$\theta\ne\theta_0$なら$M(\theta)<M(\theta_0)$とする。このとき、すべての$\varepsilon>0$で$\sup_{d(\theta,\theta_0)\ge\varepsilon}M(\theta)<M(\theta_0)$である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$K=\{d(\theta,\theta_0)\ge\varepsilon\}$は、(H1)よりコンパクトである。空でないとし、$\theta_j\in K$を$M(\theta_j)\to\sup_KM$となるようにとる。部分列は$\theta^*\in K$に収束し、(H2)より$\sup_KM\le M(\theta^*)$である。$\theta^*\ne\theta_0$なので、(H3)より$M(\theta^*)<M(\theta_0)$である。
+\end{proof}
+
+\noindent\textbf{依存する事実}：(K3)。\textbf{使われる場所}：\cref{kei:09-ulln}。具体例は、$[-c,c]$の上の$M(\theta)=-(\theta-\mu)^2$である。コンパクト性を外した反例が\cref{cex:09-H2}である。同じ式で、$\Theta$を$[-c,c]$に制限すれば(H2)は回復する。
+
+推定方程式の場合は、$-\norm{\Psi_n(\theta)}$を目的関数と考えればよい（$\norm\cdot$はユークリッドノルム）。
+
+\begin{kei}[Z推定量の一致性]\label{kei:09-z}
+$(\Theta,d)$を距離空間、$\Psi:\Theta\to\R^k$を（ランダムでない）関数、$\Psi_n$を$\R^k$値のランダムな関数で、$\Psi_n(\theta_0)$は確率変数とする。(H1) $\sup_\Theta\norm{\Psi_n-\Psi}\to0$（確率収束）、(H2) $\Psi(\theta_0)=0$で、すべての$\varepsilon>0$で$\inf_{d(\theta,\theta_0)\ge\varepsilon}\norm{\Psi(\theta)}>0$、(H3) $\norm{\Psi_n(\hat\theta_n)}\le R_n$、$R_n\to0$（確率収束）。このとき$\hat\theta_n\to\theta_0$（確率収束）である。\ \Shoumei
+\end{kei}
+\begin{proof}
+$M_n=-\norm{\Psi_n}$、$M=-\norm\Psi$に\cref{thm:09-consis}を使う。$\bigl|\norm{\Psi_n}-\norm\Psi\bigr|\le\norm{\Psi_n-\Psi}$より定理の(H1)が、系の(H2)より定理の(H2)が出る。$M_n(\hat\theta_n)\ge-R_n\ge M_n(\theta_0)-R_n$（$M_n(\theta_0)\le0$）なので定理の(H3)も成り立つ。
+\end{proof}
+
+\noindent 例は、$\Theta=[-c,c]$、$\psi_\theta(x)=x-\theta$で、$\Psi_n(\theta)-\Psi(\theta)=\mathbb P_nx-\mu$が$\theta$によらないので(H1)が成り立ち、標本平均の一致性になる。(H2)で$\Psi$の零点がただ1つでも下限が$0$になる場合は壊れる。$\Psi_n=\Psi$、$\Psi(\theta)=\theta/(1+\theta^2)$（$\Theta=\R$）で$\hat\theta_n=n$とすればよい。
+
+母数が1次元で推定関数が単調なら、一様収束を調べなくてよい。
+
+\begin{meidai}[単調な推定方程式]\label{prop:09-mono}
+$\Theta\subset\R$を区間、$\theta_0$をその内点とする。次を仮定する。(H1) 各$x$で$\theta\mapsto\psi_\theta(x)$は広義単調減少。(H2) 各$\theta$で$\psi_\theta$は可積分。(H3) $\theta_0\pm\varepsilon\in\Theta$となるすべての$\varepsilon>0$で$\Psi(\theta_0-\varepsilon)>0>\Psi(\theta_0+\varepsilon)$。(H4) $\abs{\Psi_n(\hat\theta_n)}\le R_n$、$R_n\to0$（確率収束）。このとき$\hat\theta_n\to\theta_0$（確率収束）である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$\varepsilon>0$を$\theta_0\pm\varepsilon\in\Theta$となるようにとり、$\eta=\frac12\min\{\Psi(\theta_0-\varepsilon),-\Psi(\theta_0+\varepsilon)\}>0$とする（(H3)）。$\hat\theta_n\le\theta_0-\varepsilon$なら、(H1)より$\Psi_n(\theta_0-\varepsilon)\le\Psi_n(\hat\theta_n)\le R_n$である。$\hat\theta_n\ge\theta_0+\varepsilon$なら$\Psi_n(\theta_0+\varepsilon)\ge-R_n$である。よって
+\[
+\{\abs{\hat\theta_n-\theta_0}\ge\varepsilon\}\subset\{\Psi_n(\theta_0-\varepsilon)\le\eta\}\cup\{\Psi_n(\theta_0+\varepsilon)\ge-\eta\}\cup\{R_n>\eta\}.
+\]
+(H2)と(K1)より$\Psi_n(\theta_0\mp\varepsilon)$は$\Psi(\theta_0\mp\varepsilon)$にa.s.で収束し、その値は$2\eta$以上、$-2\eta$以下なので、右の3つの確率はどれも$0$に行く。
+\end{proof}
+
+\noindent 例は\cref{ex:09-mean}の$\psi_\theta(x)=x-\theta$（$\Theta=\R$でよい）である。\cref{enshu:09-B1}で、外れ値に強い推定量に使う。(H3)を外して$\Psi$がある区間で$0$になると、解がその区間のどこに来るかは決まらない。たとえば$\psi\equiv0$では、どの定数も解である。
+
+\section{一様大数の法則}\label{sec:09-ulln}
+
+\cref{thm:09-consis}の(H1)を確かめるには、大数の法則が$\theta$について一様に成り立つ必要がある。$\theta$が有限個なら、各点の法則を有限回使えば済む。コンパクトな$\Theta$を、目的関数があまり変わらない小さな球の有限個で覆って、有限個の場合に帰着させる。
+
+\begin{teiri}[一様大数の法則]\label{thm:09-ulln}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $\Theta$はコンパクトな距離空間である。
+\item 各$\theta$で$x\mapsto m_\theta(x)$は実数値の可測関数で、各$x$で$\theta\mapsto m_\theta(x)$は連続である。
+\item 可測な$F$で、すべての$\theta,x$について$\abs{m_\theta(x)}\le F(x)$、$PF<\infty$となるものがある（\emphx{包絡関数}）。
+\item $X_1,X_2,\dots$は独立同分布である。
+\end{enumerate}
+このとき$M(\theta)=Pm_\theta$は連続で、$\sup_{\theta\in\Theta}\abs{M_n(\theta)-M(\theta)}\to0$（a.s.）である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$w_r(x,\theta)=\sup_{\theta'\in B(\theta,r)}\abs{m_{\theta'}(x)-m_\theta(x)}$とおく。(H1)より$B(\theta,r)$は可算な稠密部分集合$D$をもち、(H2)の連続性より上限は$D$の上の上限と同じなので、$w_r(\cdot,\theta)$は可測である。(H2)より$r\downarrow0$で$w_r(x,\theta)\downarrow0$、(H3)より$0\le w_r\le2F$である。優収束定理より$Pw_r(\cdot,\theta)\to0$となる。$\theta'\in B(\theta,r)$なら$\abs{M(\theta')-M(\theta)}\le Pw_r(\cdot,\theta)$だから、$M$は連続である。
+
+$\eta>0$をとり、各$\theta$で$Pw_r(\cdot,\theta)<\eta$となる$r=r(\theta)$を選ぶ。(H1)より有限個の球$B_j=B(\theta_j,r(\theta_j))$（$j\le J$）が$\Theta$を覆う。$w_j=w_{r(\theta_j)}(\cdot,\theta_j)$と書くと、$\theta\in B_j$で
+\begin{align*}
+\abs{M_n(\theta)-M(\theta)}
+&\le\abs{M_n(\theta)-M_n(\theta_j)}+\abs{M_n(\theta_j)-M(\theta_j)}+\abs{M(\theta_j)-M(\theta)}\\
+&\le\mathbb P_nw_j+\abs{M_n(\theta_j)-M(\theta_j)}+Pw_j .
+\end{align*}
+右辺は$\theta$によらない。(H4)と(K1)を$w_j$と$m_{\theta_j}$（どちらも可積分）に使うと、a.s.に$\mathbb P_nw_j\to Pw_j<\eta$、$M_n(\theta_j)\to M(\theta_j)$である。$j$は有限個なので、$\limsup_n\sup_\Theta\abs{M_n-M}\le2\eta$（a.s.）となる。$\eta=1/k$（$k\in\N$）について除外する零集合を合わせればよい。
+\end{proof}
+
+\noindent\textbf{依存する事実}：(K1)、(K2)、(K3)。\textbf{使われる場所}：\cref{kei:09-ulln}、\cref{thm:09-cramer}。PR2 演習5.14（有界閉区間の母数）を、コンパクトな距離空間に広げたものである。
+
+\begin{rei}\label{ex:09-ulln}
+$\Theta=[-c,c]$、$m_\theta(x)=-\abs{x-\theta}+\abs x$とする。$\abs{m_\theta(x)}\le\abs\theta\le c$なので、$F=c$でよい。$X_1$に平均がなくても（コーシー分布でも）、一様大数の法則が成り立つ。$\abs x$を足しても最大点は変わらないので、これで中央値を扱える。
+\end{rei}
+
+各仮定の役割を、反例で確かめる。
+
+\begin{hanrei}[(H3)だけを外す]\label{cex:09-env}
+$\Theta=[0,\frac12]$、$X_i\sim U(0,1)$とする。$\theta>0$では$m_\theta$を、区間$[\theta,2\theta]$の外で$0$、中点$\frac{3\theta}2$で高さ$1/\theta$の三角形の関数とし、$m_0=0$とする。$x>0$を止めると$\theta<x/2$で$m_\theta(x)=0$なので、$m_\theta(x)$は$\theta$について連続である（$x=0$では恒等的に$0$）。$\theta>0$で$Pm_\theta=\frac12\cdot\theta\cdot\frac1\theta=\frac12$、$Pm_0=0$である。$X_{(1)}\le\frac34$のとき$\theta=\frac23X_{(1)}$をとると、最小の観測が山の頂上に来て
+\[
+M_n(\theta)\ge\frac1n\cdot\frac3{2X_{(1)}}
+\]
+である。$P(nX_{(1)}<1)=1-(1-\frac1n)^n\to1-e^{-1}>0$で、この事象では$M_n(\theta)-\frac12\ge1$だから、$\sup\abs{M_n-M}$は$0$に確率収束しない。包絡関数は$F(x)\ge m_{2x/3}(x)=\frac3{2x}$（$x\le\frac34$）をみたさねばならず、可積分でない。
+\end{hanrei}
+
+\begin{hanrei}[(H2)の連続性だけを外す]\label{cex:09-cont}
+有理数を端点とする区間の有限個の和で、長さが$\frac12$未満のものを$A_1,A_2,\dots$と番号付けする。$\Theta=\{0\}\cup\{1/k:k\in\N\}$（コンパクト）、$m_{1/k}=\ind_{A_k}$、$m_0=0$、$X_i\sim U(0,1)$とする。包絡関数は$1$である。どの$n$でも、標本はすべてある$A_k$に入る（各$X_i$を短い区間で覆う）。そのとき$M_n(1/k)=1$、$M(1/k)<\frac12$だから、$\sup\abs{M_n-M}\ge\frac12$である。
+\end{hanrei}
+
+\begin{hanrei}[(H1)のコンパクト性だけを外す]\label{cex:09-cos}
+$\Theta=[0,\infty)$、$X_i\sim U(0,1)$、$m_\theta(x)=\cos\theta x$とする。連続で、包絡関数は$1$である。$M(\theta)=\sin\theta/\theta$（$M(0)=1$）で、$\theta$が大きいと$0$に近い。一方、$Q\ge4$を整数とし、$\alpha_i=nX_i/(2\pi)$とおく。$[0,1)^n$を一辺$1/Q$の$Q^n$個の箱に分け、$Q^n+1$個の点$(\{k\alpha_1\},\dots,\{k\alpha_n\})$（$0\le k\le Q^n$、$\{\cdot\}$は小数部分）を入れると、2つは同じ箱に入る。その$k$の差を$q\ge1$とすると、どの$q\alpha_i$も整数から$1/Q$以内にある。よって$\theta=qn\ge n$で$M_n(\theta)\ge\cos(2\pi/Q)$となり
+\[
+\sup_{\theta\ge0}\abs{M_n(\theta)-M(\theta)}\ge\cos\frac{2\pi}Q-\frac1n\quad(\text{すべての}\ \omega).
+\]
+\end{hanrei}
+
+\noindent 独立性(H4)を外して$X_i=X_1$とすれば、$M_n(\theta)=m_\theta(X_1)$で、$M$に近づかない（$m_\theta$が定数でない限り）。
+
+\begin{kei}[コンパクトな場合の一致性]\label{kei:09-ulln}
+\cref{thm:09-ulln}の(H1)--(H4)に加えて、(H5) $M(\theta)=Pm_\theta$の最大点が$\theta_0$だけ、(H6) $M_n(\hat\theta_n)\ge M_n(\theta_0)-R_n$で$R_n\to0$（確率収束）とする。このとき$\hat\theta_n\to\theta_0$（確率収束）である。$R_n\to0$（a.s.）なら、a.s.で収束する。\ \Shoumei
+\end{kei}
+\begin{proof}
+\cref{thm:09-ulln}より\cref{thm:09-consis}の(H1)がa.s.の収束で成り立つ。$M$は連続なので、(H1)、(H5)と\cref{prop:09-sep}より定理の(H2)が出る。(H6)が定理の(H3)である。
+\end{proof}
+
+\noindent 例は\cref{ex:09-ulln}で、中央値が$[-c,c]$にただ1つあれば、$[-c,c]$の中で$\mathbb P_nm_\theta$を最大にする推定量は一致性をもつ。コンパクト性だけを外すと、\cref{cex:09-cos}では$\theta_0=0$が$M$のただ1つの最大点なのに、上の$\theta=qn$（$Q=n+3$で、そのような$q$の最小のものをとる）は、$M_n(0)-M_n(qn)\le1-\cos\frac{2\pi}{n+3}\to0$をみたしたまま無限に遠ざかる。ただし、これは近似的な最大点の列であり、$n\ge2$では正確な最大点はa.s.で$0$だけである。
+
+\section{最尤推定量とカルバック・ライブラー情報量}\label{sec:09-kl}
+
+最尤推定量では、極限の関数$M$の最大点が真の値$\theta_0$になるはずである。それを保証するのが次の不等式である。$m_\theta=\log p_\theta$とすると$Pm_{\theta_0}$が定まらないことがあるので、比の対数
+\[
+m_\theta(x)=\log\frac{p_\theta(x)}{p_{\theta_0}(x)}\in[-\infty,\infty)\qquad(p_{\theta_0}(x)>0)
+\]
+を使う。$\{p_{\theta_0}=0\}$は$P_{\theta_0}$の零集合なので、そこでは$m_\theta=0$と決める。観測はa.s.でこの集合に入らないから、$M_n$の最大点は尤度の最大点と同じである。
+
+\begin{hodai}[情報不等式]\label{lem:09-info}
+$p,q\ge0$は可測で、$\int p\,\dd\mu=1$、$\int q\,\dd\mu\le1$とする。$P$を密度$p$の分布とする。このとき$P\log(q/p)$は$[-\infty,0]$の値として定まり、$0$になるのは$q=p$（$\mu$-a.e.）のときに限る。\ \Shoumei
+\end{hodai}
+\begin{proof}
+$u\ge0$で$\log u\le u-1$（$\log0=-\infty$）で、等号は$u=1$だけである。$u=q/p$（$p>0$の上）とする。$(\log u)^+\le u$で$Pu=\int_{p>0}q\,\dd\mu\le1$だから、正の部分は可積分で、$P\log u$は定まる。そして
+\[
+P\log u\le Pu-1=\int_{p>0}q\,\dd\mu-1\le0 .
+\]
+$P\log u=0$なら、2つの不等号はどちらも等号である。$u-1-\log u\ge0$の積分が$0$なので$p>0$の上で$q=p$（a.e.）、すると$\int_{p>0}q=1$となり、$\int q\le1$から$p=0$の上で$q=0$（a.e.）である。
+\end{proof}
+
+\noindent $K(P,Q)=-P\log(q/p)\in[0,\infty]$が\emphx{カルバック・ライブラー情報量}（Kullback--Leibler divergence）である。$q$の積分が$1$未満でもよい形にしたのは、\cref{sec:09-wald}で母数集合を広げるときのためである。$\int q\le1$を外すと壊れる。$q=2p$なら$P\log(q/p)=\log2>0$である。
+
+モデルが\emphx{識別可能}（identifiable）とは、$\theta\ne\theta'$なら$P_\theta\ne P_{\theta'}$となることをいう。このとき$M(\theta)=-K(P_{\theta_0},P_\theta)$は$\theta_0$だけで最大値$0$をとる。たとえば指数分布（率$\lambda$）では
+\[
+M(\lambda)=\log\frac\lambda{\lambda_0}-\frac\lambda{\lambda_0}+1,
+\]
+で、$u=\lambda/\lambda_0$の関数$\log u-u+1$は$u=1$だけで$0$になる。識別できないと壊れる。たとえば$p_\theta$が$\theta^2$だけで決まるモデルで、$\theta_0\ne0$かつ$-\theta_0\in\Theta$なら、$M(\theta_0)=M(-\theta_0)$となり、\cref{thm:09-consis}の(H2)は成り立たない。
+
+\section{ワルドの定理}\label{sec:09-wald}
+
+\cref{kei:09-ulln}は最尤推定には使いにくい。$\log p_\theta$は、密度が$0$になる所で$-\infty$になり、包絡関数（両側の評価）がとれないからである。ところが、最大点を調べるには、遠くの点で$M_n$が\emph{大きくならない}ことだけ分かればよい。必要なのは上からの評価だけである。これがワルドの着想である\cite{wald1949}。
+
+\begin{teiri}[ワルドの定理]\label{thm:09-wald}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $X_1,X_2,\dots$は独立で、分布$P$に従う。
+\item $\Theta$はコンパクトな距離空間で、各$\theta$で$m_\theta:\mathcal X\to[-\infty,\infty)$は可測である。
+\item $\theta$によらない$P$の零集合$N$があり、$x\notin N$なら$\theta\mapsto m_\theta(x)$は上半連続である。
+\item 各$\theta$に半径$r_\theta>0$があり、$r=r_\theta/k$（$k\in\N$）で$U_r(x)=\sup_{\theta'\in B(\theta,r)}m_{\theta'}(x)$は（$N$の外で）可測、$PU_{r_\theta}^+<\infty$である。
+\item $\theta_0\in\Theta$があり、$M(\theta_0)>-\infty$、$\theta\ne\theta_0$なら$M(\theta)<M(\theta_0)$である。
+\item 確率変数$R_n\ge0$で$R_n\to0$（確率収束）となるものがあり、$M_n(\hat\theta_n)\ge M_n(\theta_0)-R_n$。
+\end{enumerate}
+このとき$\hat\theta_n\to\theta_0$（確率収束）である。$R_n\to0$がa.s.なら、結論もa.s.の収束である。\ \Shoumei
+\end{teiri}
+
+\noindent (H4)より$m_\theta^+$は可積分なので、$M(\theta)=Pm_\theta$は$[-\infty,\infty)$の値として定まる。(H5)は、$P$がモデルに入ることを仮定していない。このことは\cref{sec:09-miss}で使う。
+
+\begin{proof}
+\textbf{第1段（球を縮める）。}$\theta$を止め、$U_k=U_{r_\theta/k}$と書く。$x\notin N$では、(H3)の上半連続性より$U_k(x)\downarrow m_\theta(x)$である。実際$U_k\ge m_\theta$で、$c>m_\theta(x)$なら小さい球の上で$m_{\theta'}(x)\le c$となる。$f_k=U_1^+-U_k$は$[0,\infty]$値で単調に増え（(H4)より$U_1^+$はa.e.で有限）、単調収束定理より$Pf_k\to P(U_1^+-m_\theta)$である。$PU_1^+<\infty$なので、$PU_k=PU_1^+-Pf_k\to M(\theta)$となる（$-\infty$もありうる）。
+
+\textbf{第2段（有限被覆）。}$\varepsilon>0$とし、$K=\{\theta:d(\theta,\theta_0)\ge\varepsilon\}$とする。$K$が空なら示すことはない。$\theta\in K$では(H5)より$M(\theta)<M(\theta_0)$なので、第1段より小さい$r=r_\theta/k$で$PU_r<M(\theta_0)$となる。(H2)より$K$はコンパクトで、有限個の球$B_j$（$j\le J$）で覆える。対応する$U_r$を$U_j$と書く。さらに$U_j$は$-\infty$に近い値をとりうるので、下を切る。単調収束定理を$U_j^+-\max(U_j,-L)\ge0$に使うと$L\to\infty$で$P\max(U_j,-L)\to PU_j$だから、$V_j=\max(U_j,-L_j)$を$PV_j<M(\theta_0)$となるようにとれる。$V_j$は可積分である。
+
+\textbf{第3段。}$\theta\in B_j$なら$M_n(\theta)\le\mathbb P_nU_j\le\mathbb P_nV_j$（a.s.）である。よって(H6)より、a.s.を除いて
+\[
+\{d(\hat\theta_n,\theta_0)\ge\varepsilon\}\subset A_n=\Bigl\{M_n(\theta_0)-R_n\le\max_{j\le J}\mathbb P_nV_j\Bigr\}.
+\]
+$M(\theta_0)$は有限なので、(H1)と(K1)より$M_n(\theta_0)\to M(\theta_0)$、$\max_j\mathbb P_nV_j\to\max_jPV_j<M(\theta_0)$（a.s.）である。したがって$R_n\to0$が確率収束なら$P(A_n)\to0$、a.s.なら大きい$n$で$A_n$は起こらない。
+\end{proof}
+
+\noindent\textbf{依存する事実}：単調収束定理、(K1)、(K3)。\textbf{使われる場所}：\cref{kei:09-miss}、\cref{enshu:09-B4,enshu:09-C1,enshu:09-C2,enshu:09-C3}。なお、$x_i\notin N$なら$M_n$は上半連続なので、$\Theta$の上で最大値をとる。可測な選び方ができるかはここでは問わない（外確率で読む）。
+
+\subsection*{母数集合がコンパクトでないとき}
+$\Theta=\R$のような場合は、$\Theta$を含むコンパクトな距離空間$\bar\Theta$を作り、付け加えた点$\eta$では$m_\eta(x)=\limsup_{\theta\to\eta,\,\theta\in\Theta}m_\theta(x)$と定める。$\bar\Theta$の上で(H2)--(H5)を確かめれば、定理は$\bar\Theta$で使え、$\hat\theta_n\in\Theta$はそのまま(H6)をみたす。$\theta_0\in\Theta$への収束は、$\Theta$の上の収束と同じである。$\R$では$g(t)=t/(1+\abs t)$、$g(\pm\infty)=\pm1$とし、距離を$\abs{g(a)-g(b)}$とすればよい。コンパクト化が必要なのは、有限被覆を「無限の遠く」にも使うためである。遠くの点の近くでの上限$U$が可積分で、平均が$M(\theta_0)$より小さいことが、\cref{cex:09-cos}のような遠くの偽の山を防ぐ。
+
+\begin{reidai}[$-\infty$をとる目的関数]\label{reidai:09-unif}
+$X_i\sim U(0,\theta_0)$（$\theta_0>0$）、$p_\theta(x)=\theta^{-1}\ind_{[0,\theta]}(x)$、$\Theta=(0,\infty)$とする。最尤推定量の一致性を\cref{thm:09-wald}で示せ。
+\end{reidai}
+\begin{kaitou}{reidai:09-unif}
+$\bar\Theta=[0,\infty]$（距離は$g$で測る）とし、$x\in(0,\theta_0]$で考える（ほかは零集合）。$\theta\ge x$で$m_\theta(x)=\log(\theta_0/\theta)$、$\theta<x$で$m_\theta(x)=-\infty$、両端では$m_0=m_\infty=-\infty$である。$\theta=x$の点では左側の値が$-\infty$で、その点の値は高いので、上半連続である（(H3)）。全体の上限は$\log(\theta_0/x)$で、$P\log(\theta_0/x)=1$だから(H4)が成り立つ（球の上限も、球の下端と上端を使って$x$の式で書けるので可測である）。$M(\theta)$は、$\theta<\theta_0$では正の確率で$m_\theta=-\infty$なので$-\infty$、$\theta\ge\theta_0$では$\log(\theta_0/\theta)$で、$\theta_0$だけで最大になる（(H5)）。よって最尤推定量$X_{(n)}$はa.s.で$\theta_0$に収束する。
+\end{kaitou}
+
+\noindent 密度を$\ind_{(0,\theta)}$と書くと、$\theta=x$で値が$-\infty$になり、上半連続でなくなる。尤度の上限も達成されない。密度は零集合の上で書き直せるので、(H3)をみたす版を選ぶことが大切である。
+
+正規分布$\Normal(\theta,1)$の平均（$\Theta=\R$）も同じ方法で扱える。$m_\theta(x)=\frac12\{(x-\theta_0)^2-(x-\theta)^2\}$は$\theta\to\pm\infty$で$-\infty$、上限は$\frac12(x-\theta_0)^2$で可積分、$M(\theta)=-\frac12(\theta-\theta_0)^2$である。
+
+\subsection*{仮定を外すと}
+(H2)のコンパクト性だけを外した反例は\cref{cex:09-cos}である（$\theta_0=0$、$\Theta$の各点のまわりで$U\le1$）。(H3)だけを外すには、$\Theta=\{0\}\cup\{1/k\}\cup\{2\}$で、\cref{cex:09-cont}の$A_k$を使い、$m_{1/k}=\ind_{A_k}-\frac12$、$m_0=-\frac12$、$m_2=0$とする。$M$の最大点は$2$だけだが、$0$で上半連続でなく、標本をすべて含む$A_k$をとると$M_n(1/k)=\frac12>M_n(2)$である。このような$k$はいくらでも大きくとれるので、$\hat\theta_n\to0$にできる。
+
+最も大事なのは(H4)である。次の例は、有界閉区間の母数をもつ、密度が$\theta$について連続な識別可能モデルで、最尤推定量が一致しない。ファーガソンの例として知られる構成で\cite{ferguson1982}、以下の証明はここで与える。
+
+\begin{meidai}[ファーガソンの例]\label{prop:09-ferguson}
+$\Theta=[0,1]$、観測は$[-1,1]$の上とし、$c>2$、$\delta(\theta)=(1-\theta)\exp\{1-(1-\theta)^{-c}\}$（$\delta(1)=0$）とする。密度を
+\[
+f_\theta(x)=\frac{1-\theta}{\delta(\theta)}\Bigl(1-\frac{\abs{x-\theta}}{\delta(\theta)}\Bigr)^+ +\frac\theta2\quad(\theta<1),\qquad f_1(x)=\frac12
+\]
+とし、$X_i$は独立に$f_{\theta_0}$に従うとする。このとき真の値$\theta_0<1$が何であっても、最尤推定量は存在し、a.s.で$1$に収束する。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$\delta$は$[0,1)$で正で減少し、$\delta(0)=1$、$\delta(\theta)\le1-\theta$である。第1項は、中心$\theta$、半幅$\delta(\theta)$の三角形で、面積は$1-\theta$だから、$f_\theta$は密度である。$x\in[-1,1]$を止めると$\theta\mapsto f_\theta(x)$は連続である。$\theta=1$の近くでは、$x<1$なら三角形は$x$を含まず、$x=1$でも$\abs{1-\theta}\ge\delta(\theta)$なので第1項は$0$だからである。よって尤度は$[0,1]$で最大値をとる。
+
+\textbf{最大の観測は速く$1$に近づく。}$X_{(n)}=\max_{i\le n}X_i$とする。$\theta_0>0$では$f_{\theta_0}\ge\theta_0/2$より$P(X>1-t)\ge\theta_0t/2$、$\theta_0=0$では$f_0(x)=1-\abs x$より$P(X>1-t)=t^2/2$である。どちらも、小さい$t>0$で$P(X>1-t)\ge\kappa t^2$（$\kappa>0$は定数）となる。$\eta>0$に対し
+\[
+P(X_{(n)}\le1-\eta n^{-1/c})\le(1-\kappa\eta^2n^{-2/c})^n\le\exp(-\kappa\eta^2n^{1-2/c})
+\]
+で、$c>2$なので右辺の和は有限である。(K1)の補題2.14より、a.s.に大きい$n$で$n^{1/c}(1-X_{(n)})\le\eta$、すなわち$n^{-1}(1-X_{(n)})^{-c}\ge\eta^{-c}$となる。$\eta$は任意なので$n^{-1}(1-X_{(n)})^{-c}\to\infty$（a.s.）である。
+
+\textbf{尤度の比較。}$t_n=X_{(n)}$と書く。$0<t_n<1$のとき、$\theta=t_n$では最大の観測の密度が$\frac{1-t_n}{\delta(t_n)}+\frac{t_n}2\ge\exp\{(1-t_n)^{-c}-1\}$、ほかの観測の密度は$t_n/2$以上なので
+\[
+\frac1n\sum_{i\le n}\log f_{t_n}(X_i)\ge\frac{(1-t_n)^{-c}-1}n+\frac{n-1}n\log\frac{t_n}2\ \to\infty .
+\]
+一方、$\alpha<1$を止めると、$\theta\le\alpha$では$f_\theta\le1/\delta(\alpha)+\frac12$（定数）である。よって大きい$n$で、最大点は$\alpha$より大きい。$\alpha$は任意だから、$\hat\theta_n\to1$（a.s.）である。
+\end{proof}
+
+\noindent $m_\theta=\log(f_\theta/f_{\theta_0})$で\cref{thm:09-wald}の仮定を点検する。$N=\{\abs x=1\}$の外で$f_{\theta_0}>0$で、(H2)、(H3)は成り立つ。三角形の中心と半幅が$\theta$で決まるので識別可能で、\cref{lem:09-info}より(H5)も成り立つ（$M(\theta_0)=0$）。壊れているのは(H4)だけである。実際、$\theta=1$の球の上限は$\log f_x(x)-\log f_{\theta_0}(x)$以上で、$\log f_x(x)\ge(1-x)^{-c}-1$である。$x\to1$で$f_{\theta_0}(x)\ge\kappa'(1-x)$、$c>2$だから、この上限の正の部分は可積分でない。各点の密度がなめらかでも、尤度の山が「観測値の上」に立つと、最大点はそこに吸い寄せられる。
+
+\section{凹な目的関数：各点の収束で足りる}\label{sec:09-concave}
+
+\cref{fig:09-bump}の失敗は、目的関数に細い山があるから起こる。凹な関数には、そのような山は作れない。指数型分布族の対数尤度（自然母数）や、ロジスティック回帰の対数尤度は凹なので、この性質はよく使える。
+
+\begin{hodai}[凸関数の収束]\label{lem:09-convex}
+$C\subset\R^k$を開凸集合、$D=C\cap\Q^k$とする。$f_n,f:C\to\R$は凸で、すべての$d\in D$で$f_n(d)\to f(d)$とする。このとき$f$は連続で、すべてのコンパクト集合$K\subset C$で$\sup_K\abs{f_n-f}\to0$である。\ \Shoumei
+\end{hodai}
+\begin{proof}
+有理数$r>0$を、すべての$x\in K$で立方体$x+[-3r,3r]^k$が$C$に入るようにとる。$K$は有限個の$c_j+[-r,r]^k$（$c_j\in\Q^k$は$K$の点から各座標が$r$以内）で覆える。大きい立方体$Q_j=c_j+[-2r,2r]^k$は$C$に入り、頂点は有理点である。
+
+\textbf{一様な有界性。}凸関数の立方体の上の値は、頂点の値の最大値以下である。頂点の$f_n$の値は収束するので、定数$B_0$で$f_n,f\le B_0$（$Q_j$の上、すべての$n,j$）となる。下からは、$x\in Q_j$に対し$2c_j-x\in Q_j$と凸性$f_n(c_j)\le\frac12\{f_n(x)+f_n(2c_j-x)\}$より$f_n(x)\ge2f_n(c_j)-B_0$で、$f$も同じである。中心の値も収束するので、ある$B$で$\abs{f_n},\abs f\le B$となる。
+
+\textbf{共通のリプシッツ定数。}$g$を$f_n$か$f$とし、$x\ne y$を小さい立方体$c_j+[-r,r]^k$の点とする。$z=y+r(y-x)/\abs{y-x}$は$Q_j$に入り、$\lambda=\abs{y-x}/(r+\abs{y-x})$とおくと$y=\lambda z+(1-\lambda)x$である。凸性より
+\[
+g(y)-g(x)\le\lambda\{g(z)-g(x)\}\le\frac{2B}r\abs{y-x}.
+\]
+$x,y$を入れ替えても同じなので、$\abs{g(y)-g(x)}\le L\abs{y-x}$（$L=2B/r$）である。とくに$f$は連続である（$K$を1点にすればどの点でも言える）。
+
+\textbf{一様収束。}$\eta>0$に対し、各小立方体の有理点の有限集合$E_j$を、立方体のどの点も$E_j$の点から$\eta$以内にあるようにとる。$x$に近い$d\in E_j$をとると
+\[
+\abs{f_n(x)-f(x)}\le\abs{f_n(x)-f_n(d)}+\abs{f_n(d)-f(d)}+\abs{f(d)-f(x)}\le 2L\eta+\abs{f_n(d)-f(d)}.
+\]
+$E_j$は有限なので、$\limsup_n\sup_K\abs{f_n-f}\le2L\eta$である。
+\end{proof}
+
+\begin{teiri}[凹な目的関数の一致性]\label{thm:09-concave}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $\Theta\subset\R^k$は開凸集合で、各$n,\omega$で$M_n:\Theta\to\R$は凹、各$\theta$で$M_n(\theta)$は確率変数である。
+\item 各$\theta$で$M_n(\theta)\to M(\theta)\in\R$（確率収束）。
+\item $\theta\ne\theta_0$なら$M(\theta)<M(\theta_0)$（$\theta_0\in\Theta$）。
+\item 確率変数$R_n\ge0$で$R_n\to0$（確率収束）、$M_n(\hat\theta_n)\ge M_n(\theta_0)-R_n$。
+\end{enumerate}
+このとき$\hat\theta_n\to\theta_0$（確率収束）である。コンパクトな$K\subset\Theta$では$\sup_K\abs{M_n-M}\to0$（確率収束）である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$M_n$の凹性の不等式で確率収束の極限をとると、$M$も凹である。まず一様収束を示す。$D=\Theta\cap\Q^k=\{d_1,d_2,\dots\}$とする。番号の列$n'$を任意にとる。(H2)より、その中から$n_1<n_2<\cdots$を、$P\bigl(\max_{j\le l}\abs{M_{n_l}(d_j)-M(d_j)}>1/l\bigr)<2^{-l}$となるように選べる。ボレル・カンテリの第1補題より、a.s.にすべての$d_j$で$M_{n_l}(d_j)\to M(d_j)$である。そのような$\omega$で、$-M_{n_l}$と$-M$に\cref{lem:09-convex}を使うと、$S_{n_l}=\sup_K\abs{M_{n_l}-M}\to0$である（$S_n$は、連続関数の差の上限なので可測）。どの部分列も、a.s.で$0$に収束する部分列をもつので、$S_n\to0$（確率収束）である。そうでなければ、$P(S_n>\eta)\ge\eta'>0$となる部分列があり、上の選び方と矛盾する。
+
+次に一致性を示す。$\varepsilon>0$を、閉球$\bar B=\{\abs{\theta-\theta_0}\le\varepsilon\}$が$\Theta$に入るようにとり、$K=\bar B$とする。球面$S=\{\abs{\theta-\theta_0}=\varepsilon\}$はコンパクトで$M$は連続（\cref{lem:09-convex}）だから、(H3)より$\eta=M(\theta_0)-\max_SM>0$である。$S_n<\eta/4$かつ$R_n<\eta/4$の事象を考える。$\abs{\theta-\theta_0}>\varepsilon$の点$\theta$をとり、$t=\varepsilon/\abs{\theta-\theta_0}\in(0,1)$、$\theta_t=\theta_0+t(\theta-\theta_0)\in S$とする（\cref{fig:09-concave}）。(H1)の凹性より
+\[
+(1-t)M_n(\theta_0)+tM_n(\theta)\le M_n(\theta_t)\le M(\theta_t)+\frac\eta4\le M(\theta_0)-\frac{3\eta}4\le M_n(\theta_0)-\frac\eta2 .
+\]
+整理すると$t\{M_n(\theta)-M_n(\theta_0)\}\le-\eta/2$、つまり$M_n(\theta)\le M_n(\theta_0)-\eta/(2t)\le M_n(\theta_0)-\eta/2$である。$R_n<\eta/4$なので、(H4)より$\hat\theta_n$はこのような$\theta$ではない。したがって$\{\abs{\hat\theta_n-\theta_0}>\varepsilon\}\subset\{S_n\ge\eta/4\}\cup\{R_n\ge\eta/4\}$で、右の確率は$0$に行く。
+\end{proof}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=0.85,every node/.style={font=\small}]
+\draw[thick,bkblue] (0,0) circle (1.4);
+\fill (0,0) circle (1.8pt) node[below] {$\theta_0$};
+\fill (1.31,0.49) circle (1.8pt) node[below right] {$\theta_t$};
+\fill (3.93,1.47) circle (1.8pt) node[right] {$\theta$};
+\draw[thick] (0,0)--(3.93,1.47);
+\node[bkblue] at (-1.7,0.9) {$S$};
+\node[anchor=west,align=left] at (5.0,0.2) {線分の上で凹：\\球面の$\theta_t$で$\theta_0$より低ければ、\\その先の$\theta$はさらに低い};
+\end{tikzpicture}
+\caption{凹な関数では、球面の上の値を調べれば、外側のすべての点の値が抑えられる。$\Theta$がコンパクトでなくてもよい。}
+\label{fig:09-concave}
+\end{figure}
+
+\noindent\textbf{依存する事実}：\cref{lem:09-convex}、補題2.14（PR2）。\textbf{使われる場所}：\cref{reidai:09-expfam}、\cref{enshu:09-B2,enshu:09-B3}。
+
+\begin{reidai}[指数型分布族の最尤推定量]\label{reidai:09-expfam}
+$p_\eta(x)=\exp\{\eta^\top T(x)-A(\eta)\}$（$\mu$に関する密度）で、$\Theta\subset\R^k$は$\int e^{\eta^\top T}\,\dd\mu<\infty$となる$\eta$の集合の内部に含まれる開凸集合とし、$\eta\ne\eta'$なら$P_\eta\ne P_{\eta'}$とする。真の値$\eta_0\in\Theta$のもとで、最尤推定量は一致性をもち、尤度方程式が解をもつ確率は$1$に近づくことを示せ。
+\end{reidai}
+\begin{kaitou}{reidai:09-expfam}
+確率モデルは、$X_i$が独立に$p_{\eta_0}$に従う、である。対数尤度の$1/n$は$M_n(\eta)=\eta^\top\mathbb P_nT-A(\eta)$である。$A(\eta)=\log\int e^{\eta^\top T}\,\dd\mu$は、ヘルダーの不等式（PR1 定理8.7）から凸なので、$M_n$は凹である。$\eta_0$は内点だから、小さい$s$で$E_{\eta_0}e^{s^\top T}=\exp\{A(\eta_0+s)-A(\eta_0)\}<\infty$となり、$T$の各成分は可積分である。よって大数の法則から$M_n(\eta)\to M(\eta)=\eta^\top E_{\eta_0}T-A(\eta)$（a.s.）で、$M(\eta)-M(\eta_0)=P_{\eta_0}\log(p_\eta/p_{\eta_0})$である。\cref{lem:09-info}と識別可能性より、これは$\eta\ne\eta_0$で負である。\cref{thm:09-concave}の(H1)--(H3)が成り立ち、近似的な最大点は$\eta_0$に確率収束する。
+
+解の存在は、定理の証明から出る。閉球$\abs{\eta-\eta_0}\le\varepsilon$が$\Theta$に入るようにとると、$S_n<\eta_*/4$（$S_n$は閉球の上の$\abs{M_n-M}$の上限、$\eta_*=M(\eta_0)-\max_{\text{球面}}M>0$）の事象では、球の外の$M_n$は$M_n(\eta_0)$より小さい。このとき閉球の上の最大点は大域最大点で、球面の上にはない。$A$は$\Theta$で微分でき（PR1 定理5.29の積分記号下の微分。内点の近くでは指数関数が可積分な優関数を与える）、内点の最大点では$\nabla A(\eta)=\mathbb P_nT$が成り立つ。$M_n$が凹なので、解はすべて大域最大点である。
+\end{kaitou}
+
+\noindent 有限の$n$では解がないこともある。$\Bin(1,p)$の自然母数$\eta=\log\{p/(1-p)\}$では、観測がすべて$1$なら$M_n$は増加し続ける。その確率$p_0^n$は$0$に行く。
+
+\begin{rei}[中央値はいつでも一致する]\label{ex:09-median}
+$X_i$の分布関数を$F$とし、$\theta_0$で、すべての$\varepsilon>0$について$F(\theta_0-\varepsilon)<\frac12<F(\theta_0+\varepsilon)$とする。$m_\theta(x)=\abs x-\abs{x-\theta}$は$\theta$について凹で、$\abs{m_\theta}\le\abs\theta$だから、(K1)より(H2)が成り立つ。(H3)を確かめる。$\theta>\theta_0$では
+\[
+\abs{x-\theta}-\abs{x-\theta_0}=\int_{\theta_0}^\theta\{\ind_{\{x\le t\}}-\ind_{\{x>t\}}\}\,\dd t
+\]
+である（$x$が区間の左、中、右の3通りで確かめられる）。被積分関数は有界なので、フビニの定理より
+\[
+M(\theta_0)-M(\theta)=\int_{\theta_0}^\theta\{2F(t)-1\}\,\dd t>0
+\]
+（$t>\theta_0$で$F(t)>\frac12$）。$\theta<\theta_0$も同じである。よって標本中央値は、平均や分散がなくても一致性をもつ。
+\end{rei}
+
+\begin{hanrei}[凹性だけを外す]\label{cex:09-concave}
+$\Theta=\R$、$M(\theta)=-\theta^2$、$M_n(\theta)=-\theta^2+(n^2+1)\max(0,1-\abs{\theta-n})$とする。各点で$M_n\to M$、$M$の最大点は$0$だけである。しかし$M_n(n)=1>M_n(0)=0$で、最大点は$\abs{\theta-n}<1$にあり、無限に遠ざかる。
+\end{hanrei}
+
+\noindent (H3)を外して$M\equiv0$（$M_n\equiv0$）にすれば、どの$\hat\theta_n$も(H4)をみたす。
+
+\section{尤度方程式の根}\label{sec:09-cramer}
+
+微分して$0$と置く方法で得られるのは、尤度方程式$\sum_{i\le n}\nabla_\theta\log p_\theta(X_i)=0$の根である。根は複数ありうる。どんなことが言えるだろうか。
+
+\begin{teiri}[クラメールの定理（一致性）]\label{thm:09-cramer}
+$\Theta\subset\R^k$、$\theta_0$を$\Theta$の内点とし、$X_i$は独立に$p_{\theta_0}$に従う。閉球$\bar B=\{\abs{\theta-\theta_0}\le\delta_0\}\subset\Theta$と、$P_{\theta_0}$の零集合$N$があって、次が成り立つとする。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $x\notin N$なら$p_{\theta_0}(x)>0$で、$\bar B$を含むある開集合の上で$p_\theta(x)>0$、$\theta\mapsto\log p_\theta(x)$は$C^1$級。
+\item 可測な$H$で$PH<\infty$、$x\notin N$、$\theta\in\bar B$で$\abs{\log p_\theta(x)-\log p_{\theta_0}(x)}\le H(x)$となるものがある。
+\item $\theta\in\bar B$、$\theta\ne\theta_0$なら$P_\theta\ne P_{\theta_0}$。
+\end{enumerate}
+このとき、(a) すべての$\varepsilon>0$で、$\abs{\theta-\theta_0}<\varepsilon$に尤度方程式の根がある（外）確率は$1$に近づく。(b) 根の列$\hat\theta_n$で、$\hat\theta_n\to\theta_0$（確率収束）、$P(\hat\theta_n\text{が根})\to1$となるものがある。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(a) $\varepsilon<\delta_0$としてよい。$m_\theta=\log(p_\theta/p_{\theta_0})$（$N$の上では$0$）は、(H1)、(H2)より、コンパクトな球面$S_\varepsilon=\{\abs{\theta-\theta_0}=\varepsilon\}$の上で\cref{thm:09-ulln}の仮定をみたす。よって$\sup_{S_\varepsilon}\abs{M_n-M}\to0$（a.s.）で、$M$は連続である。(H3)と\cref{lem:09-info}より$S_\varepsilon$の上で$M<0$だから、$\max_{S_\varepsilon}M<0$である。$M_n(\theta_0)=0$なので
+\[
+P\Bigl(\max_{S_\varepsilon}M_n<0\Bigr)\ \to\ 1 .
+\]
+この事象では（$X_i\notin N$のとき）、閉球$\abs{\theta-\theta_0}\le\varepsilon$の上の$M_n$の最大点は、中心の値$0$より低い球面には来ない。内部の最大点では勾配が$0$である。
+
+(b) $\bar B$の中の根の集合は、(H1)の勾配の連続性より閉集合である。空でなければ$\theta_0$に最も近い根があるので、それを（複数あれば辞書式順序で最小のものを）$\hat\theta_n$とし、空なら$\hat\theta_n=\theta_0$とする。(a)の事象では$\abs{\hat\theta_n-\theta_0}<\varepsilon$で、$\hat\theta_n$は根である。
+\end{proof}
+
+\noindent\textbf{依存する事実}：\cref{thm:09-ulln}、\cref{lem:09-info}。\textbf{使われる場所}：第10章（漸近正規性）で、一致する根の極限分布を調べる。
+
+\begin{rei}\label{ex:09-cramer}
+指数分布（率$\lambda_0$）では、$\abs{\lambda-\lambda_0}\le\lambda_0/2$の上で$\abs{\log p_\lambda(x)-\log p_{\lambda_0}(x)}\le\log2+\lambda_0x/2$なので(H2)が成り立ち、(H1)は$\log p_\lambda(x)=\log\lambda-\lambda x$が$\lambda>0$で$C^1$級であること、(H3)は率が違えば分布が違うことから成り立つ。尤度方程式$n/\lambda=\sum x_i$の根はただ1つ$1/\bar X$で、(b)の根の列は、根である限りこの値に一致する。
+\end{rei}
+
+\noindent 一般に、根が確率$1$に近づく事象の上でただ1つなら、定理の根の列はその根と一致するので、「根を解く」という、$\theta_0$を使わない推定量が一致性をもつ。
+
+\begin{warnbox}[この定理が言っていないこと]
+(1) (b)の根の選び方は、未知の$\theta_0$を使っている。したがって\textbf{推定量としては使えない}。(2) その根が尤度の大域最大点だとは言っていない。(3) 根が複数あるとき、どれを選べばよいかも言っていない。使える形にするには、たとえば「根がただ1つ」である確率が$1$に近づくことを別に示す。そのときは、どんな根の選び方も一致性をもつ。
+\end{warnbox}
+
+\noindent ワルドの定理（\cref{thm:09-wald}）とは、結論の中身が違う。ワルドの定理は、コンパクトな母数集合（コンパクトにしたものでもよい）の上で、上半連続性、上側の可積分性、$M$の最大点の一意性などが成り立てば、目的関数の値が$M_n(\theta_0)-R_n$以上の点、つまり大域最大点や近似的な大域最大点はどれも$\theta_0$に収束する、と言う。クラメールの定理は、$\theta_0$が内点で対数密度がなめらかなときに、一致する根の列がある、と言うだけで、その根が大域最大点かは言わない。母数を制限しない\cref{prop:09-mix}の正規混合分布では、クラメールの定理は使えるが、ワルドの定理は使えない。
+
+\begin{reidai}[コーシー分布では根が3つになる]\label{reidai:09-cauchy}
+位置母数$\theta$のコーシー分布で、観測が$x_1=-a$、$x_2=a$（$a>1$）のとき、尤度方程式の根を調べよ。
+\end{reidai}
+\begin{kaitou}{reidai:09-cauchy}
+確率モデルは、$X_1,X_2$が独立に密度$p_\theta(x)=1/[\pi\{1+(x-\theta)^2\}]$に従う、である。尤度は$L(\theta)=\pi^{-2}/G(\theta)$で
+\[
+G(\theta)=\{1+(\theta+a)^2\}\{1+(\theta-a)^2\}=\theta^4-2(a^2-1)\theta^2+(a^2+1)^2
+\]
+である。$\ell'(\theta)=-G'(\theta)/G(\theta)$、$G'(\theta)=4\theta\{\theta^2-(a^2-1)\}$なので、根は$0$と$\pm\sqrt{a^2-1}$の3つである。$G$は$\pm\sqrt{a^2-1}$で最小、$0$で極大だから、\textbf{$0$は尤度の極小点}で、大域最大点は2つある。
+\end{kaitou}
+
+\begin{hanrei}[$\theta_0$が内点でない]\label{cex:09-boundary}
+$\Normal(\theta,1)$の平均で$\Theta=[0,\infty)$、$\theta_0=0$とする。$p_\theta$はすべての実数$\theta$で定義できるので、(H1)--(H3)は閉球$\abs\theta\le\delta_0$の上で成り立つ（$H(x)=\delta_0\abs x+\delta_0^2/2$）。外れているのは$\bar B\subset\Theta$（$\theta_0$が内点）だけである。根は$\Theta$の中で探すので、尤度方程式$\bar X=\theta$（$\theta=0$では右側の導関数）の根は$\bar X\ge0$のときだけあり、その確率は$\frac12$で$1$に近づかない。最尤推定量$\max(\bar X,0)$は一致性をもつが、$\bar X<0$では方程式の根ではない。
+\end{hanrei}
+
+\noindent (H1)の微分可能性を外すと方程式そのものが立たない。(H2)は(a)の一様収束に、(H3)は$M<0$に使った。(H3)が必要かどうかは確かめていない。
+
+\section{尤度の最大化がうまくいかないとき}\label{sec:09-fail}
+
+\subsection*{ネイマン・スコットの例：母数が観測と一緒に増える}
+
+\begin{meidai}[ネイマン・スコット\cite{neymanscott1948}]\label{prop:09-ns}
+$m\ge2$を固定し、$X_{ij}\sim\Normal(\mu_i,\sigma^2)$（$i\le n$、$j\le m$）は独立とする。$\mu_i$は未知の定数、$\sigma^2>0$が知りたい母数である。$\sigma^2$の最尤推定量$\hat\sigma^2_n$は、$n\to\infty$でa.s.に$\frac{m-1}m\sigma^2$に収束し、一致性をもたない。\ \Shoumei
+\end{meidai}
+\begin{proof}
+確率モデルは上の通りで、$X_{ij}$の密度は$(2\pi\sigma^2)^{-1/2}\exp\{-(x-\mu_i)^2/(2\sigma^2)\}$（$x\in\R$）である。尤度は$i,j$についての積で、対数尤度は
+\[
+\ell=-\frac{nm}2\log(2\pi\sigma^2)-\frac1{2\sigma^2}\sum_{i\le n}\sum_{j\le m}(x_{ij}-\mu_i)^2 .
+\]
+$\sigma^2$を止めると、$\mu_i$について各2次式は$\mu_i=\bar x_i$で最小になる。$s_n^2=(nm)^{-1}\sum_i\sum_j(x_{ij}-\bar x_i)^2$とおくと、残る関数は
+\[
+\ell_p(\sigma^2)=-\frac{nm}2\log(2\pi\sigma^2)-\frac{nms_n^2}{2\sigma^2},\qquad\frac{\dd\ell_p}{\dd\sigma^2}=\frac{nm}{2\sigma^4}(s_n^2-\sigma^2).
+\]
+$s_n^2>0$（a.s.）なので、$\sigma^2<s_n^2$で増加、$\sigma^2>s_n^2$で減少し、$\hat\sigma^2_n=s_n^2$が最大点である。$W_i=\sum_j(X_{ij}-\bar X_i)^2$は$\mu_i$によらない分布をもち、独立同分布で、(K4)より$\E W_i=(m-1)\sigma^2$である。大数の強法則より$\hat\sigma^2_n=\frac1{nm}\sum W_i\to\frac{m-1}m\sigma^2$（a.s.）。
+\end{proof}
+
+\noindent どこで理論が外れたかを見る。$\ell_p/(nm)$は、任意のコンパクトな$\sigma^2$の範囲で一様に
+\[
+M(\sigma^2)=-\frac12\log(2\pi\sigma^2)-\frac{(m-1)\sigma_0^2}{2m\sigma^2}
+\]
+に収束する（$\sigma_0^2$は真の値）。だから一様収束は壊れていない。壊れたのは、\textbf{極限の関数の最大点が真の値でない}ことである。母数の個数$n+1$が観測と一緒に増えるので、\cref{lem:09-info}の形（固定した次元の母数の、独立同分布の対数尤度）になっていない。最大化して消した$\mu_i$の推定誤差が、$n$を増やしても減らないのである。同じ理由で、$\sigma^2$のスコアに$\hat\mu_i$を代入したものの期待値は、真の値で$0$でない。
+
+自由度で割り直した$\tilde\sigma^2_n=\frac m{m-1}\hat\sigma^2_n$はa.s.で$\sigma^2$に収束する。(K4)より$\Var\hat\sigma^2_n=2(m-1)\sigma^4/(nm^2)$である。$m=2$では最尤推定量は真の値の半分、$m=5$では$\frac45$、$m=20$では$\frac{19}{20}$に向かう（\cref{tab:09-ns}）。
+
+\begin{table}[htbp]
+\centering\small
+\caption{$\sigma^2=1$、$n=2000$群、$1000$回の反復での$\hat\sigma^2_n$の平均（乱数の種は20261232）}\label{tab:09-ns}
+\begin{tabular}{rccc}
+\toprule
+$m$ & 極限$(m-1)/m$ & 反復の平均 & 標準誤差 \\
+\midrule
+2 & 0.5000 & 0.5001 & 0.0005 \\
+5 & 0.8000 & 0.7993 & 0.0004 \\
+20 & 0.9500 & 0.9502 & 0.0002 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\noindent 数値は、理論値と標準誤差の3倍以内で一致した。これは確かめであって、証明の代わりではない。
+
+\subsection*{正規混合分布：大域最大点がない}
+$p_{\mu,\sigma}(x)=\frac12\varphi(x)+\frac1{2\sigma}\varphi\bigl(\frac{x-\mu}\sigma\bigr)$（$\mu\in\R$、$\sigma>0$）とする。$\varphi$は$\Normal(0,1)$の密度である。
+
+\begin{meidai}[正規混合の尤度は有界でない]\label{prop:09-mix}
+どんな標本$x_1,\dots,x_n$でも、尤度の上限は$\infty$で、最尤推定量は存在しない。一方、真の値$(\mu_0,\sigma_0)$（$\sigma_0>0$）のまわりには、尤度方程式の一致する根の列がある。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$\mu=x_1$にとると、第1の観測の密度は$\frac1{2\sigma}\varphi(0)$以上で、ほかの観測の密度は$\frac12\varphi(x_i)>0$以上である。$\sigma\downarrow0$で尤度は$\infty$に発散する。各$(\mu,\sigma)$の尤度は有限なので、最大点はない。
+
+後半は\cref{thm:09-cramer}を使う。$\delta_0<\sigma_0$にとると、閉球の上で$\sigma\ge\sigma_-=\sigma_0-\delta_0>0$である。(H1)：$p>0$で、$\log p$は$(\mu,\sigma)$について$C^1$級。(H2)：$\frac12\varphi(x)\le p_{\mu,\sigma}(x)\le\frac12\varphi(0)(1+1/\sigma_-)$なので$\abs{\log p_{\mu,\sigma}(x)}\le C+x^2/2$（$C$は定数）で、$H(x)=2C+x^2$がとれ、混合分布は2次のモーメントをもつので可積分。(H3)：$p_{\mu,\sigma}$が定まれば、$2P-\Normal(0,1)=\Normal(\mu,\sigma^2)$から$\mu,\sigma$が定まる。
+\end{proof}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[declare function={g(\x)=exp(-\x*\x/2)/sqrt(2*pi);
+  term(\x,\m,\s)=ln(0.5*g(\x)+0.5*g((\x-\m)/\s)/\s);
+  ll(\m,\s)=term(-1.2,\m,\s)+term(-0.3,\m,\s)+term(0.4,\m,\s)+term(1.1,\m,\s)+term(2.5,\m,\s);}]
+\begin{axis}[width=12.5cm,height=5.4cm,xlabel={$\mu$},ylabel={対数尤度},domain=-2:3.5,samples=551,
+  legend style={font=\small,at={(0.02,0.98)},anchor=north west},tick label style={font=\footnotesize},ymax=-5]
+\addplot[thick,bkblue] {ll(x,0.6)};
+\addlegendentry{$\sigma=0.6$}
+\addplot[thick,bkred] {ll(x,0.02)};
+\addlegendentry{$\sigma=0.02$}
+\end{axis}
+\end{tikzpicture}
+\caption{5個の観測$-1.2,-0.3,0.4,1.1,2.5$の対数尤度を$\mu$の関数として描いたもの。$\sigma$を小さくすると、観測値の位置に細い山が立つ。$\sigma\to0$で山は限りなく高くなる（ゆっくり、$\log(1/\sigma)$の速さで）。}
+\label{fig:09-mix}
+\end{figure}
+
+\noindent\cref{thm:09-wald}の側から見ると、$\sigma\to0$の境界の点で、(H4)の上限が可積分にできない。\cref{fig:09-mix}の山は観測値の上にだけ立つので、真の値の近くの根（なだらかな山）とは区別できる。実際の計算では、$\sigma\ge c>0$と制限する（\cref{enshu:09-B5}）か、なだらかな山の根を選ぶ。
+
+\section{モデルが誤っているとき}\label{sec:09-miss}
+
+現実のデータは、モデルにぴったり従うことはない。それでも最尤推定量はどこかに向かうだろうか。データの分布$P$の密度を$g$とし、$m_\theta=\log(p_\theta/g)$（$g>0$の上。ほかは$0$）とすると、$M(\theta)=-K(P,P_\theta)$である。
+
+\begin{kei}[擬似真値への収束]\label{kei:09-miss}
+$X_i$は独立に分布$P$（密度$g$）に従い、モデル$\{p_\theta:\theta\in\Theta\}$は$P$を含まなくてよいとする。$\theta^*\in\Theta$があって$K(P,P_{\theta^*})<\infty$、$\theta\ne\theta^*$なら$K(P,P_\theta)>K(P,P_{\theta^*})$とし（\textbf{存在と一意性は仮定}）、$\Theta$、$m_\theta=\log(p_\theta/g)$、$R_n$、$\hat\theta_n$が\cref{thm:09-wald}の(H2)--(H4)、(H6)（$\theta_0$を$\theta^*$に読み替える）をみたすとする。このとき$\hat\theta_n\to\theta^*$（確率収束）である。\ \Shoumei
+\end{kei}
+\begin{proof}
+$M(\theta)=-K(P,P_\theta)$なので、仮定は\cref{thm:09-wald}の(H5)そのものである。(H1)は独立同分布から成り立つ。
+\end{proof}
+
+\noindent $\theta^*$を\emphx{擬似真値}（pseudo-true value）という。たとえば正規分布のモデル$\Normal(\mu,\sigma^2)$を、平均$\mu^*$、分散$\sigma^{*2}>0$の分布のデータに当てはめると
+\[
+P\log p_{\mu,\sigma^2}=-\frac12\log(2\pi\sigma^2)-\frac{\sigma^{*2}+(\mu-\mu^*)^2}{2\sigma^2}
+\]
+は$(\mu^*,\sigma^{*2})$だけで最大になる。最尤推定量$(\bar X,n^{-1}\sum(X_i-\bar X)^2)$は、大数の法則からこの点に向かう。凹で書けるモデルなら、\cref{thm:09-concave}が同じ役割をする。
+
+仮定した存在と一意性は、どちらも外れうる。$\Normal(\theta,1)$のモデルで$\Theta=[-2,-1]\cup[1,2]$、データが$\Normal(0,1)$だと、$K$を最小にするのは$\pm1$の2点である。最尤推定量は$\bar X$に最も近い$\Theta$の点で、$\bar X>0$なら$[1,2]$に、$\bar X<0$なら$[-2,-1]$に入る。$\bar X\sim\Normal(0,1/n)$なので、$P(\hat\theta_n>0)=P(\hat\theta_n<0)=\frac12$がすべての$n$で成り立つ。また$P(\hat\theta_n=1)=P(0<\bar X\le1)$と$P(\hat\theta_n=-1)=P(-1\le\bar X<0)$は、どちらも$\frac12$に近づく。したがって$\hat\theta_n$はどこにも確率収束しない。また$\Theta=(0,\infty)$、データが$\Normal(-1,1)$だと、$K$の下限は$\theta\to0$でしか達せられず、$\bar X\le0$なら最尤推定量は存在しない。
+
+\begin{linkbox}
+\textbf{この冊}：第10章は、一致性をもつ解の列のまわりで推定方程式をテイラー展開し、極限分布を求める。誤ったモデルでは、極限の分散は逆フィッシャー情報量でなく、サンドイッチの形になる。\textbf{PR2}：第5章で予告した「一様な大数の法則を使う最尤推定量の一致性」は、\cref{thm:09-ulln,kei:09-ulln}である。\textbf{PR1}：第9章の「対数尤度の平均が真の値で最大」は\cref{lem:09-info}で使った。\textbf{第III巻}：経験過程の章で、一様大数の法則を、もっと大きな関数の族に広げる。\textbf{文献}：M推定の一般論は\cite{vandervaart1998}、大標本論の入門は\cite{ferguson1996}。尤度方程式の根の議論はクラメール\cite{cramer1946}にさかのぼる。凸性を使う収束の議論はアンデルセンとギル\cite{andersengill1982}にもある。
+\end{linkbox}
+
+\begin{summarybox}
+\begin{itemize}
+\item 一致性は、一様収束$\sup_\Theta\abs{M_n-M}\to0$、$M$の最大点がよく分離していること、近似的な最大化、の3つから出る（\cref{thm:09-consis}）。各点の収束と最大点の一意性だけでは出ない。
+\item コンパクトな$\Theta$、各$x$で連続、可積分な包絡関数、独立同分布なら、一様大数の法則が成り立つ（\cref{thm:09-ulln}）。
+\item ワルドの定理は、独立同分布の観測で、上半連続と局所的な上側の可積分性、コンパクトな母数集合、$M(\theta_0)>-\infty$である最大点の一意性、近似的な最大化から一致性を出す。$-\infty$の値を許す（\cref{thm:09-wald}）。可積分性を外すと、なめらかな密度でも壊れる（\cref{prop:09-ferguson}）。
+\item 開凸集合の上の凹な$M_n$の近似的な最大点は、$M_n$の各点の確率収束と、極限$M$の最大点の一意性で一致性をもつ（\cref{thm:09-concave}）。
+\item 独立に$p_{\theta_0}$に従う観測で、$\theta_0$が内点で、なめらかさ、上下の可積分な評価、球の中の識別可能性があれば、一致する根の列が\emph{存在する}。どの根かは分からない（\cref{thm:09-cramer}）。
+\item 母数が観測と一緒に増えると一致性は壊れうる。正規混合は大域最大点をもたない。モデルが誤っていれば、行き先は擬似真値である（存在と一意性は別に仮定する）。
+\end{itemize}
+\end{summarybox}
+
+\needspace{12\baselineskip}
+\section{演習}\label{sec:09-ex}
+
+\noindent A は確認、B は標準、C は発展である。時間は目安である。
+
+\begin{enshu}\label{enshu:09-A1}\Nan{A}（目安10分。道具：\cref{lem:09-info}、\cref{prop:09-sep}の考え方）\quad
+指数分布（率$\lambda$、$\Theta=(0,\infty)$）で真の値を$\lambda_0$とする。$M(\lambda)=P_{\lambda_0}\log(p_\lambda/p_{\lambda_0})$を求め、すべての$\varepsilon>0$で$\sup_{\abs{\lambda-\lambda_0}\ge\varepsilon}M(\lambda)<0$を示せ。最尤推定量$1/\bar X$の一致性は、大数の法則からも示せる。示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:09-A2}\Nan{A}（目安10分。道具：\cref{thm:09-consis}の(H2)）\quad
+次の$M$は$\theta_0=0$で最大になる。\cref{thm:09-consis}の(H2)が成り立つか調べよ。(1) $\Theta=\R$、$M(\theta)=-\abs\theta/(1+\theta^2)$。(2) $\Theta=[-5,5]$で同じ式。(3) $\Theta=\R$、$M(\theta)=-\abs\theta/(1+\abs\theta)$。
+\end{enshu}
+
+\begin{enshu}\label{enshu:09-A3}\Nan{A}（目安10分。道具：\cref{kei:09-miss}の考え方）\quad
+$X_1,\dots,X_n$は独立に$U(0,2)$に従う。指数分布（率$\lambda>0$）のモデルを当てはめるときの擬似真値を求め、最尤推定量がそこに確率収束することを示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:09-A4}\Nan{A}（目安10分。道具：\cref{prop:09-ns}）\quad
+ネイマン・スコットの例で$m=3$、$\sigma^2=4$とする。(1) 最尤推定量$\hat\sigma^2_n$の確率収束の極限を求めよ。(2) 一致性をもつように直した推定量を作り、$n=200$のときの分散を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:09-B1}\Nan{B}（目安25分。道具：\cref{prop:09-mono}）\quad
+$\psi(u)=\max(-1,\min(1,u))$とする。$X_i-\theta_0$が原点について対称な分布で、$(-1,1)$の上で正の密度をもつとする（平均は存在しなくてよい）。$\sum_i\psi(X_i-\theta)=0$の解$\hat\theta_n$は一致性をもつことを示せ。解が存在することも示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:09-B2}\Nan{B}（目安30分。道具：\cref{thm:09-concave}、\cref{ex:09-median}の方法）\quad
+$\tau\in(0,1)$とし、$\rho_\tau(u)=u(\tau-\ind_{\{u<0\}})$とする。$X_i$の分布関数$F$は連続とする。$F(q)=\tau$をみたす$q$がただ1つのとき、$\sum_i\rho_\tau(X_i-\theta)$を最小にする$\hat\theta_n$は$q$に確率収束することを示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:09-B3}\Nan{B}（目安30分。道具：\cref{thm:09-concave}、\cref{lem:09-info}）\quad
+$(Z_i,Y_i)$は独立同分布で、$Z_i$は有界、$P(Z\ne0)>0$、$Y_i\in\{0,1\}$は$Z_i$を与えたとき$P(Y_i=1\mid Z_i)=e^{\beta_0Z_i}/(1+e^{\beta_0Z_i})$とする（$Z$の分布は$\beta$によらない）。ロジスティック回帰の最尤推定量は$\beta_0$に確率収束することを示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:09-B4}\Nan{B}（目安25分。道具：\cref{thm:09-wald}）\quad
+$X_i$は独立に密度$p_{\theta_0}$、$p_\theta(x)=e^{-(x-\theta)}\ind_{[\theta,\infty)}(x)$（$\theta\in\R$）に従う。最尤推定量がa.s.で$\theta_0$に収束することを、\cref{thm:09-wald}の仮定を確かめて示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:09-B5}\Nan{B}（目安25分。道具：\cref{kei:09-ulln}）\quad
+正規混合分布$\frac12\Normal(0,1)+\frac12\Normal(\mu,\sigma^2)$で、母数を$\Theta=[-A,A]\times[c,C]$（$0<c<C$）に制限する。真の値$(\mu_0,\sigma_0)\in\Theta$のとき、$\Theta$の上の最尤推定量は一致性をもつことを示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:09-C1}\Nan{C}（目安50分。道具：\cref{thm:09-wald}）\quad
+$X_i$は独立に、位置母数$\theta_0$のコーシー分布（密度$1/[\pi\{1+(x-\theta_0)^2\}]$）に従う。$\Theta=\R$の上の最尤推定量は存在し、どのように選んでもa.s.で$\theta_0$に収束することを示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:09-C2}\Nan{C}（目安60分。道具：\cref{thm:09-wald}、2個ずつの組）\quad
+$X_i$は独立に$\Normal(\mu_0,\sigma_0^2)$に従い、母数$(\mu,\sigma)\in\R\times(0,\infty)$を推定する。$m_\theta(x)=\log p_\theta(x)-\log p_{\theta_0}(x)$とする。
+(1) 母数集合をコンパクト化すると$(\mu,0)$という境界の点が加わる。その点のどんな近傍でも、$\sup_\theta m_\theta(x)$の正の部分は可積分にならないことを示せ（\cref{thm:09-wald}の(H4)が成り立たない）。
+(2) 観測を2個ずつの組$(X_1,X_2),(X_3,X_4),\dots$にすると、\cref{thm:09-wald}の仮定が成り立つことを示せ。
+(3) 偶数個の観測の最尤推定量がa.s.で$\theta_0$に収束することを示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:09-C3}\Nan{C}（目安40分。道具：\cref{thm:09-wald}、\cref{prop:09-ferguson}）\quad
+\cref{prop:09-ferguson}のモデルで、母数を$\Theta=[0,\alpha]$（$\alpha<1$）に制限し、真の値を$\theta_0\in[0,\alpha]$とする。最尤推定量はa.s.で$\theta_0$に収束することを示せ。$\alpha$を$1$に近づけると、どこで証明が壊れるかを述べよ。
+\end{enshu}

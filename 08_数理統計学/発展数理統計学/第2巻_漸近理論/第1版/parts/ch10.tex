@@ -1,0 +1,684 @@
+\chapter{漸近正規性とデルタ法}\label{ch:10}
+
+\begin{goalbox}
+\begin{enumerate}
+\item 推定量の誤差を1観測ごとの関数の平均に直し（漸近線形化）、影響関数から極限分布を読める。
+\item 推定方程式の解の漸近正規性を、仮定を確かめて示し、サンドイッチ分散の推定量が一致することを説明できる。
+\item クラメール型、局所リプシッツ型、単調な推定方程式の3つの条件を使い分けられる。
+\item モデルが誤っているときの分散$A^{-1}BA^{-\top}$とゴダンベ情報量を計算できる。
+\item 1次と2次のデルタ法、分散安定化変換を使える。漸近分散と分散の極限を区別できる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad \cref{ch:09}（一致性、一様大数の法則、尤度方程式の根）。PR2 第4章（分布収束、$o_p$、$O_p$、スラツキーの定理、デルタ法、一様可積分性）、第5章（大数の強法則）、第7章（ポートマントーの定理、連続写像定理）、第8章（多次元の中心極限定理）。PR1 第5章（優収束定理）と第8章（コーシー・シュワルツの不等式）。多変数のテイラーの定理。
+
+\noindent\textbf{既習の要約}\quad 1母数の最尤推定量の漸近正規性を、スコアのテイラー展開で導く計算はノート「漸近分布」にある。デルタ法の初等的な証明と例はノート「デルタ法」にある。この章は、母数が多次元の場合の剰余項と行列の逆の扱い、モデルが誤っている場合、滑らかでない場合を扱う。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{この章の記号（\cref{tab:09-symbols}に加える）}\label{tab:10-symbols}
+\begin{tabular}{L{36mm}L{114mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$\Theta\subset\R^k$、$\theta_0$ & 母数集合と、推定の目標の点（モデルが誤っているときは$\theta^*$） \\
+$\norm{\cdot}$ & ベクトルのユークリッドノルム。行列には作用素ノルム$\norm{C}=\sup_{\norm v=1}\norm{Cv}$ \\
+$\bar B$ & $\theta_0$を中心とする閉球$\{\norm{\theta-\theta_0}\le\delta_0\}$（第9章の開球$B(\theta,r)$と区別する） \\
+$\varphi$ & \textbf{影響関数}（第9章では正規密度に使った。この章の正規分布の分布関数は$\Phi$） \\
+$W_n$ & $\sqrt n\Psi_n(\theta_0)=n^{-1/2}\sum_{i\le n}\psi_{\theta_0}(X_i)$（最尤推定では$\psi=\dot\ell$） \\
+$A$、$B$ & 感度行列$A=-P\,\partial\psi_{\theta_0}/\partial\theta\transp$（$(j,a)$成分は$-P\,\partial\psi_{\theta_0,j}/\partial\theta_a$）、変動行列$B=P\psi_{\theta_0}\psi_{\theta_0}\transp$ \\
+$C^{-\top}$ & $(C\transp)^{-1}$ \\
+$\ell_\theta$、$\dot\ell_\theta$、$\ddot\ell_\theta$ & $\log p_\theta$、その勾配（スコア）とヘッセ行列 \\
+$I$ & $P\dot\ell_{\theta_0}\dot\ell_{\theta_0}\transp$（フィッシャー情報量行列） \\
+$\mathbb G_nf$ & $\sqrt n(\mathbb P_nf-Pf)$ \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+この章では、推定量$\hat\theta_n$は確率変数（可測）とする。極限分布を論じるには、$\hat\theta_n$自身の分布が要るからである。$\R^k$値の確率変数$Y_n$について、$Y_n=o_p(a_n)$、$O_p(a_n)$は、実数値の$\norm{Y_n}$についての意味（PR2 定義4.13）とする。
+
+\noindent\textbf{証明なしに使う定理}\quad
+\begin{enumerate}[label=(K\arabic*),leftmargin=*]
+\item PR2 定理5.10（大数の強法則）。行列値の関数には成分ごとに使う。
+\item PR2 定理8.20(b)（独立同分布で$\E\norm{Y_1}^2<\infty$なら$\sqrt n(\overline Y_n-\E Y_1)\xrightarrow{d}\Normal(0,\Cov Y_1)$）。
+\item PR2 定理7.4（ポートマントーの定理）、定理7.10（距離空間の連続写像定理）。
+\item PR2 定理4.15（スラツキーの定理）、定理4.17（1次元のデルタ法）、定理4.19（2次のデルタ法）、命題4.14（$O_p$と$o_p$の計算規則）。
+\item PR2 定理4.20（分布収束と期待値）、系1.22（指定した分布をもつ独立な確率変数の列の存在）。
+\item \cref{sec:10-lip}の定理だけで使う経験過程の2つの事実（そこで述べる）。
+\end{enumerate}
+
+\section{誤差を平均に直す：影響関数}\label{sec:10-lin}
+
+一致性は「誤差が$0$に近づく」と言うだけで、誤差の大きさは言わない。区間推定や検定には、誤差が$1/\sqrt n$の程度であること、そして$\sqrt n$倍した誤差の分布が要る。標本平均なら中心極限定理で済む。指数分布の率の最尤推定量$1/\bar X$はデルタ法で扱える。しかし、コーシー分布の位置の最尤推定量のように式で書けない推定量には、どちらも直接は使えない。そこで、どんな推定量も「標本平均と小さな誤差」に分解することを目標にする。
+
+\begin{teigi}[漸近線形な推定量と影響関数]\label{def:10-al}
+$\hat\theta_n\in\R^k$が$\theta_0$で\emphx{漸近線形}（asymptotically linear）であるとは、可測な$\varphi:\mathcal X\to\R^k$で$P\varphi=0$、$P\norm\varphi^2<\infty$となるものがあって
+\[
+\sqrt n(\hat\theta_n-\theta_0)=\frac1{\sqrt n}\sum_{i\le n}\varphi(X_i)+o_p(1)
+\]
+となることをいう。$\varphi$を\emphx{影響関数}（influence function）という。
+\end{teigi}
+
+\noindent 名前は、1つの観測$x$が推定値をおよそ$\varphi(x)/n$だけ動かすことによる。標本平均は$\varphi(x)=x-\mu$で、誤差の項は$0$である。標本分散（sample variance）$n^{-1}\sum(X_i-\bar X)^2$（4次のモーメントが有限とする）は
+\[
+n^{-1}\sum(X_i-\bar X)^2=n^{-1}\sum(X_i-\mu)^2-(\bar X-\mu)^2
+\]
+で、第2項は$O_p(1/n)$だから、$\varphi(x)=(x-\mu)^2-\sigma^2$の漸近線形な推定量である。当てはまらない例は、コーシー分布の標本平均である。$\bar X_n-\theta_0$の分布は$n$によらないので（PR2 反例5.5）、$\sqrt n$倍した誤差は確率的に有界でなく、どんな$\varphi$でも上の形にならない。紛らわしいのは、一様分布$U(0,\theta_0)$の最大値$X_{(n)}$である。誤差の大きさは$1/n$で、$\sqrt n(X_{(n)}-\theta_0)\to0$（確率収束）だから、定義には$\varphi=0$で当てはまる。しかし極限は1点$0$で、区間推定に使える分布は残らない（正しい速さは$n$で、極限は正規分布でない）。
+
+極限分布を出すには、行列を掛けたり小さな項を足したりしてよいことが要る。PR2 のスラツキーの定理は実数値の形なので、ベクトルの形をここで証明する。
+
+\begin{hodai}[行列のスラツキー]\label{lem:10-slutsky}
+(H1) $Z_n\xrightarrow{d}Z$（$\R^k$値）。(H2) $C_n$（$m\times k$の確率行列）と$b_n\in\R^m$は$Z_n$と同じ確率空間の上にあり、$C_n\to C$（定数行列）、$b_n\to0$（どちらも確率収束）。このとき$Z_n=O_p(1)$で、$C_nZ_n+b_n\xrightarrow{d}CZ$である。\ \Shoumei
+\end{hodai}
+\begin{proof}
+(H1)と(K3)の閉集合の条件より$\limsup_nP(\norm{Z_n}\ge M)\le P(\norm Z\ge M)$で、右辺は$M\to\infty$で$0$に行く。有限個の$n$は$M$を大きくすればよいので$Z_n=O_p(1)$である。(H2)より$e_n=(C_n-C)Z_n+b_n$は、$\norm{e_n}\le\norm{C_n-C}\norm{Z_n}+\norm{b_n}=o_p(1)$をみたす。$C_nZ_n+b_n=CZ_n+e_n$で、(K3)の連続写像定理より$CZ_n\xrightarrow{d}CZ$である。$f:\R^m\to[0,1]$を定数$\lambda$のリプシッツ連続な関数とすると
+\[
+\abs{\E f(CZ_n+e_n)-\E f(CZ_n)}\le\E\min(1,\lambda\norm{e_n})\to0
+\]
+（有界で、$\norm{e_n}\to0$が確率収束）。ポートマントーの定理の(b)より結論が出る。
+\end{proof}
+
+\begin{meidai}[影響関数から極限分布]\label{prop:10-al}
+(H1) $X_i$は独立に$P$に従う。(H2) $\hat\theta_n$は\cref{def:10-al}の意味で漸近線形。このとき$\sqrt n(\hat\theta_n-\theta_0)\xrightarrow{d}\Normal(0,P\varphi\varphi\transp)$である。また、影響関数は$P$-a.e.で1つに決まる。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(H1)、$P\varphi=0$、$P\norm\varphi^2<\infty$より、(K2)で$n^{-1/2}\sum\varphi(X_i)\xrightarrow{d}\Normal(0,P\varphi\varphi\transp)$である。(H2)の誤差は\cref{lem:10-slutsky}の$b_n$にする。一意性：$\varphi,\varphi'$がともに影響関数なら、差$d=\varphi-\varphi'$について$n^{-1/2}\sum d(X_i)=o_p(1)$で、その分布収束先は$0$である。一方(K2)より$\Normal(0,Pdd\transp)$にも収束する。PR2 補題4.3(b)を成分ごとに使うと$Pd_j^2=0$なので、$d=0$（$P$-a.e.）である。
+\end{proof}
+
+\noindent 例は標本平均で、$P\varphi\varphi\transp$は共分散行列である。仮定(H1)の独立性を外して$X_i=X_1$とすると、$n^{-1/2}\sum\varphi(X_i)=\sqrt n\,\varphi(X_1)$で、$\varphi\ne0$なら分布収束しない。
+
+\section{推定方程式の解の漸近正規性}\label{sec:10-z}
+
+\cref{def:09-mz}のZ推定量は、$\Psi_n(\hat\theta_n)\approx0$で決まる。$\hat\theta_n$が$\theta_0$の近くにあれば（一致性は\cref{sec:09-consis}で示す）、$\Psi_n$を$\theta_0$のまわりで1次式に置き換えられる（\cref{fig:10-linear}）。
+\[
+0\approx\Psi_n(\hat\theta_n)\approx\Psi_n(\theta_0)-A(\hat\theta_n-\theta_0).
+\]
+これを解けば$\hat\theta_n-\theta_0\approx A^{-1}\Psi_n(\theta_0)$で、右辺は標本平均である。証明の仕事は、2つの「$\approx$」の誤差が$1/\sqrt n$より小さいことを示すことである。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=2.3cm,y=1.6cm,every node/.style={font=\small}]
+\draw[->] (-0.3,0)--(3.4,0) node[right] {$\theta$};
+\draw[thick,bkblue] plot[domain=0.1:2.8,samples=60] (\x,{1.3-0.85*\x+0.25*(\x-1)*(\x-1)});
+\node[bkblue,right] at (0.3,1.45) {$\Psi_n(\theta)$};
+\draw[thick,dashed,bkred] (0.1,{0.45+0.85*0.9})--(2.2,{0.45-0.85*1.2});
+\node[bkred,left] at (2.05,-0.65) {傾き$-A_n$の接線};
+\draw[dotted] (1,0)--(1,0.45);
+\fill (1,0) circle (1.6pt) node[below] {$\theta_0$};
+\fill (1,0.45) circle (1.6pt) node[above right] {$\Psi_n(\theta_0)$（大きさ$n^{-1/2}$）};
+\fill[bkblue] (1.656,0) circle (1.6pt) node[above right] {$\hat\theta_n$};
+\fill[bkred] (1.529,0) circle (1.2pt);
+\end{tikzpicture}
+\caption{$\theta_0$での値と傾きから、根の位置が決まる。接線の根（赤）と本当の根（青）の差は、$(\hat\theta_n-\theta_0)^2$の程度である。}
+\label{fig:10-linear}
+\end{figure}
+
+\begin{teiri}[Z推定量の漸近正規性]\label{thm:10-z}
+$X_i$は独立に分布$P$に従う（$P$がモデルに入らなくてもよい）。次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $\theta_0$は$\Theta\subset\R^k$の内点で、$\bar B\subset\Theta$。各$\theta$で$\psi_\theta:\mathcal X\to\R^k$は可測で、$P$の零集合$N$の外の$x$では$\theta\mapsto\psi_\theta(x)$は$\bar B$を含む開集合の上で$C^2$級。
+\item 可測な$H$で$PH<\infty$、$x\notin N$、$\theta\in\bar B$、すべての$j,a,b$で$\abs{\partial^2\psi_{\theta,j}(x)/\partial\theta_a\partial\theta_b}\le H(x)$。
+\item $P\psi_{\theta_0}=0$、$P\norm{\psi_{\theta_0}}^2<\infty$。
+\item $\partial\psi_{\theta_0}/\partial\theta\transp$の成分は$P$-可積分で、$A$は正則。
+\item $\hat\theta_n\to\theta_0$（確率収束）、$\sqrt n\,\Psi_n(\hat\theta_n)=o_p(1)$。
+\end{enumerate}
+このとき$\sqrt n(\hat\theta_n-\theta_0)=A^{-1}W_n+o_p(1)$で
+\[
+\sqrt n(\hat\theta_n-\theta_0)\xrightarrow{d}\Normal\bigl(0,A^{-1}BA^{-\top}\bigr).
+\]
+すなわち影響関数は$\varphi=A^{-1}\psi_{\theta_0}$である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$h_n=\hat\theta_n-\theta_0$、$A_n=-\mathbb P_n\,\partial\psi_{\theta_0}/\partial\theta\transp$とおく。観測はa.s.で$N$に入らない。
+
+\textbf{第1段（展開と剰余項の一様な評価）。}$\theta\in\bar B$では、線分$[\theta_0,\theta]$が$\bar B$に含まれる。(H1)より各成分にテイラーの定理を使うと、線分上の点$\tilde\theta$があって
+\[
+\Psi_{n,j}(\theta)=\Psi_{n,j}(\theta_0)-(A_n(\theta-\theta_0))_j+\frac12\sum_{a,b}\frac{\partial^2\Psi_{n,j}(\tilde\theta)}{\partial\theta_a\partial\theta_b}(\theta-\theta_0)_a(\theta-\theta_0)_b .
+\]
+(H2)より最後の項の大きさは$\frac12\mathbb P_nH\,(\sum_a\abs{\theta_a-\theta_{0a}})^2\le\frac k2\mathbb P_nH\,\norm{\theta-\theta_0}^2$以下である。この上限は$\tilde\theta$の位置によらないので、$\tilde\theta$が確率変数かどうかを気にせず、$\theta=\hat\theta_n$を代入できる。$r_n=\Psi_n(\hat\theta_n)-\Psi_n(\theta_0)+A_nh_n$とおくと、$\hat\theta_n\in\bar B$のとき
+\begin{equation}\label{eq:10-rem}
+\norm{r_n}\le\varepsilon_n\norm{h_n},\qquad\varepsilon_n=\tfrac{k^{3/2}}2\,\mathbb P_nH\,\norm{h_n}.
+\end{equation}
+(K1)より$\mathbb P_nH\to PH$（a.s.）で、(H5)より$\norm{h_n}\to0$（確率収束）だから、$\varepsilon_n=o_p(1)$である。
+
+\textbf{第2段（行列の可逆性）。}(K1)と(H4)より$A_n\to A$（a.s.）である。正則な行列の全体は開集合で、逆行列をとる写像は連続だから、$c_0=\norm{A^{-1}}$とすると、事象
+\[
+E_n=\bigl\{\hat\theta_n\in\bar B,\ A_n\text{は正則},\ \norm{A_n^{-1}}\le2c_0,\ \varepsilon_n\le 1/(4c_0)\bigr\}
+\]
+の確率は$1$に行く。
+
+\textbf{第3段（$\sqrt n$の速さ）。}$\rho_n=\sqrt n\,\Psi_n(\hat\theta_n)$とする。定義を書き直すと
+\[
+A_n\sqrt nh_n=W_n-\rho_n+\sqrt n\,r_n .
+\]
+$E_n$の上では\cref{eq:10-rem}より
+\[
+\norm{\sqrt nh_n}\le2c_0\bigl(\norm{W_n}+\norm{\rho_n}+\varepsilon_n\norm{\sqrt nh_n}\bigr)\le2c_0(\norm{W_n}+\norm{\rho_n})+\tfrac12\norm{\sqrt nh_n},
+\]
+よって$\norm{\sqrt nh_n}\le4c_0(\norm{W_n}+\norm{\rho_n})$である。(H3)と(K2)より$W_n\xrightarrow{d}W\sim\Normal(0,B)$なので$W_n=O_p(1)$（\cref{lem:10-slutsky}）、(H5)より$\rho_n=o_p(1)$だから、$\sqrt nh_n=O_p(1)$である。すると$\norm{\sqrt nr_n}\le\varepsilon_n\norm{\sqrt nh_n}=o_p(1)$である。
+
+\textbf{第4段。}$A\sqrt nh_n=A_n\sqrt nh_n+(A-A_n)\sqrt nh_n=W_n+o_p(1)$となる。両辺に$A^{-1}$を掛けて1つ目の主張が出る。$A^{-1}W_n$に\cref{lem:10-slutsky}（$C_n=A^{-1}$、$b_n$は誤差）を使うと、極限は$A^{-1}W$で、その共分散は$A^{-1}BA^{-\top}$である。
+\end{proof}
+
+\noindent\textbf{依存する事実}：テイラーの定理、(K1)--(K3)。\textbf{使われる場所}：\cref{thm:10-cramer,kei:10-sand,kei:10-miss}、\cref{enshu:10-B3,enshu:10-B4,enshu:10-C2}。
+
+\begin{rei}[最小の例]\label{ex:10-mean}
+$\psi_\theta(x)=x-\theta$、$\E X_1=\theta_0$、$\Var X_1=\sigma^2<\infty$とする。2階微分は$0$（$H=0$）、$A=1$、$B=\sigma^2$、$\hat\theta_n=\bar X$で$\Psi_n(\hat\theta_n)=0$である。結論は中心極限定理そのものになる。
+\end{rei}
+
+仮定を1つだけ外すと、結論は壊れる。
+
+\begin{hanrei}[(H3)の2乗可積分性だけを外す]\label{cex:10-var}
+PR2 反例8.3の密度$\abs x^{-3}$（$\abs x\ge1$）をとり、$\psi_\theta(x)=x-\theta$、$\theta_0=0$とする。$P\psi_0=0$、$A=1$、$H=0$で、$\hat\theta_n=\bar X\to0$（a.s.）は根である。しかし$P\psi_0^2=\infty$で、同じ反例より$\sqrt n\,\bar X$は分布収束しない。
+\end{hanrei}
+
+\begin{hanrei}[(H4)の正則性だけを外す]\label{cex:10-singular}
+$X_i\sim\Normal(0,1)$、$\psi_\theta(x)=x-\theta^3$、$\theta_0=0$とする。2階微分$-6\theta$は有界、$P\psi_0=0$、$P\psi_0^2=1$、$\hat\theta_n=\bar X^{1/3}$は根で$0$に収束する。$A=3\theta_0^2=0$だけが外れている。$\sqrt n\,\bar X$は正確に$\Normal(0,1)$に従うので、$Z\sim\Normal(0,1)$として$n^{1/6}\hat\theta_n$は$Z^{1/3}$と同じ分布をもつ。速さは$n^{1/6}$で、極限は正規でなく、$\sqrt n\,\hat\theta_n$は分布収束しない。
+\end{hanrei}
+
+\begin{hanrei}[(H5)の「根の近さ」だけを弱める]\label{cex:10-root}
+\cref{ex:10-mean}で$\hat\theta_n=\bar X+n^{-1/4}$とする。一致性はあり、$\Psi_n(\hat\theta_n)=-n^{-1/4}\to0$である（\cref{def:09-mz}のZ推定量ではある）。しかし$\sqrt n\,\Psi_n(\hat\theta_n)=-n^{1/4}$は$0$に行かず、$\sqrt n(\hat\theta_n-\theta_0)$は分布収束しない。漸近分布には、一致性より細かい条件が要る。
+\end{hanrei}
+
+\noindent (H1)の内点の仮定を外すと、解が境界の外に出るところで方程式に解がなくなる（\cref{cex:09-boundary}）。このときは(H5)も同時に破れる。(H2)が必要かどうかは確かめていない。(H5)の一致性だけを外すと、次の例がある。$X_i$は独立に同じ分布に従い、平均$0$、分散有限とし、$\psi_\theta(x)=(x-\theta)(\theta-1)$、$\theta_0=0$とする。$\psi_0(x)=-x$だから$P\psi_0=0$、$P\psi_0^2<\infty$、$\partial_\theta\psi_\theta=x-2\theta+1$より$A=-1$は正則、2階微分は定数$-2$で、(H1)--(H4)が成り立つ。$\hat\theta_n\equiv1$は$\Psi_n(\hat\theta_n)=0$をみたすが、$\theta_0=0$に収束しない。
+
+\subsection*{サンドイッチ分散とその推定}
+極限の分散$A^{-1}BA^{-\top}$は、感度行列$A$を2枚のパンにして変動行列$B$を挟んだ形なので、\emphx{サンドイッチ分散}（sandwich variance）とよぶ。順序を$B^{-1}AB^{-1}$と書くと誤りである。$A$も$B$も未知なので、$\theta_0$を$\hat\theta_n$に、$P$を$\mathbb P_n$に置き換える。
+\[
+\hat A_n=-\mathbb P_n\frac{\partial\psi_{\hat\theta_n}}{\partial\theta\transp},\qquad
+\hat B_n=\mathbb P_n\psi_{\hat\theta_n}\psi_{\hat\theta_n}\transp,\qquad
+\hat V_n=\hat A_n^{-1}\hat B_n\hat A_n^{-\top}
+\]
+（$\hat A_n$が正則でないときは$\hat V_n=0$とする）。
+
+\begin{kei}[サンドイッチ推定量の一致性]\label{kei:10-sand}
+\cref{thm:10-z}の仮定(H1)--(H5)に加えて、(H6) 可測な$K$で$PK^2<\infty$、$x\notin N$、$\theta\in\bar B$で$\norm{\psi_\theta(x)-\psi_{\theta_0}(x)}\le K(x)\norm{\theta-\theta_0}$となるものがあるとする。このとき$\hat A_n\to A$、$\hat B_n\to B$、$\hat V_n\to A^{-1}BA^{-\top}$（どれも確率収束）である。さらに$c\in\R^k$が$c\transp A^{-1}BA^{-\top}c>0$をみたすなら
+\[
+\frac{\sqrt n\,c\transp(\hat\theta_n-\theta_0)}{\sqrt{c\transp\hat V_nc}}\xrightarrow{d}\Normal(0,1)
+\]
+（分母が$0$のときは左辺を$0$とする）。\ \Shoumei
+\end{kei}
+\begin{proof}
+$\hat\theta_n\in\bar B$の事象（確率は$1$に行く）で考え、$h_n=\hat\theta_n-\theta_0$とする。
+
+$\hat A_n$：(H2)と平均値の定理より、$\hat A_n-A_n$の各成分の大きさは$\sqrt k\,\mathbb P_nH\norm{h_n}$以下なので$o_p(1)$である。$A_n\to A$（a.s.）と合わせて$\hat A_n\to A$。
+
+$\hat B_n$：$\Delta=\psi_{\hat\theta_n}-\psi_{\theta_0}$とすると
+\[
+\psi_{\hat\theta_n}\psi_{\hat\theta_n}\transp-\psi_{\theta_0}\psi_{\theta_0}\transp=\Delta\psi_{\theta_0}\transp+\psi_{\theta_0}\Delta\transp+\Delta\Delta\transp .
+\]
+(H6)より、平均した差のノルムは$2\norm{h_n}\,\mathbb P_n(K\norm{\psi_{\theta_0}})+\norm{h_n}^2\,\mathbb P_nK^2$以下である。$P(K\norm{\psi_{\theta_0}})\le(PK^2)^{1/2}(P\norm{\psi_{\theta_0}}^2)^{1/2}<\infty$（(H3)、(H6)）なので(K1)で2つの経験平均は有限の値に収束し、差は$o_p(1)$である。$\mathbb P_n\psi_{\theta_0}\psi_{\theta_0}\transp\to B$（a.s.）と合わせて$\hat B_n\to B$。
+
+$\hat V_n$：逆行列と積は$A$の近くで連続である（(H4)）。最後の主張は、\cref{thm:10-z}と\cref{lem:10-slutsky}より$\sqrt n\,c\transp h_n\xrightarrow{d}\Normal(0,c\transp A^{-1}BA^{-\top}c)$で、分母が正の定数の平方根に確率収束するので、(K4)のスラツキーの定理による。
+\end{proof}
+
+\noindent これで、$c\transp\theta_0$の近似95\%信頼区間$c\transp\hat\theta_n\pm1.96\sqrt{c\transp\hat V_nc/n}$が作れる。\cref{ex:10-mean}では$\hat V_n=n^{-1}\sum(X_i-\bar X)^2$で、(H6)は$K=1$である。(H6)の2乗可積分性は$\hat B_n$の収束に使った。これが必要かは確かめていない。
+
+\section{最尤推定量の漸近正規性：クラメール型}\label{sec:10-cramer}
+
+最尤推定量は、$\psi_\theta=\dot\ell_\theta$のZ推定量である。モデルが正しいときは、感度行列と変動行列がどちらもフィッシャー情報量$I$になり、サンドイッチは$I^{-1}$に潰れる。
+
+\begin{teiri}[クラメール型の漸近正規性]\label{thm:10-cramer}
+$\Theta\subset\R^k$、$X_i$は独立に密度$p_{\theta_0}$（支配測度$\mu$）に従う。次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $\theta_0$は内点。$\bar B$を含む開集合$U$の$\theta$で、台$\{p_\theta>0\}$は共通の集合$S$で、$x\in S$では$\theta\mapsto\ell_\theta(x)$は$C^3$級。
+\item 可測な$H$で$P_{\theta_0}H<\infty$、$x\in S$、$\theta\in\bar B$で、$\ell_\theta(x)$の3階の偏導関数の大きさは$H(x)$以下。
+\item $\theta_0$での$p_\theta$の1階と2階の偏導関数は$S$の上で$\mu$-可積分で、$\int_S\nabla p_{\theta_0}\,\dd\mu=0$、$\int_S\nabla^2p_{\theta_0}\,\dd\mu=0$。
+\item $I=P_{\theta_0}\dot\ell_{\theta_0}\dot\ell_{\theta_0}\transp$は有限で正則。
+\item $\hat\theta_n\to\theta_0$（確率収束）で、$\hat\theta_n$が尤度方程式の根である確率は$1$に行く。
+\end{enumerate}
+このとき
+\[
+\sqrt n(\hat\theta_n-\theta_0)=I^{-1}\frac1{\sqrt n}\sum_{i\le n}\dot\ell_{\theta_0}(X_i)+o_p(1)\xrightarrow{d}\Normal(0,I^{-1}),
+\]
+また$-\mathbb P_n\ddot\ell_{\hat\theta_n}\to I$（確率収束）である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$\psi_\theta=\dot\ell_\theta$、$P=P_{\theta_0}$、$N=S^c$として\cref{thm:10-z}の仮定を確かめる。$P(S^c)=0$である。(H1)は本定理の(H1)より、(H2)は(H2)より出る。$\dot\ell_{\theta_0}=\nabla p_{\theta_0}/p_{\theta_0}$だから$P\dot\ell_{\theta_0}=\int_S\nabla p_{\theta_0}\,\dd\mu=0$（(H3)）で、(H4)の有限性と合わせて定理の(H3)が出る。次に
+\[
+\ddot\ell_{\theta_0}=\frac{\nabla^2p_{\theta_0}}{p_{\theta_0}}-\dot\ell_{\theta_0}\dot\ell_{\theta_0}\transp
+\]
+で、右辺の2項は本定理の(H3)、(H4)より$P$-可積分である。第1項の平均は$\int_S\nabla^2p_{\theta_0}\,\dd\mu=0$なので$P\ddot\ell_{\theta_0}=-I$、すなわち$A=I=B$で、(H4)より正則である（定理の(H4)）。根である事象の外では$\sqrt n\,\Psi_n(\hat\theta_n)\ne0$でありうるが、その確率は$0$に行くので$o_p(1)$である（定理の(H5)）。よって$A^{-1}BA^{-\top}=I^{-1}$となる。最後の主張は、\cref{kei:10-sand}の証明の$\hat A_n$の部分で、(H6)を使っていない。
+\end{proof}
+
+\noindent\textbf{依存する事実}：\cref{thm:10-z}、\cref{kei:10-sand}の証明の前半。\textbf{使われる場所}：\cref{reidai:10-normal,reidai:10-cauchy}、\cref{enshu:10-A1,enshu:10-B3}。$\int_S\nabla p=0$は、「スコアの平均は$0$」、$A=B$は「情報量の等式」である。$\theta$の近傍で$\norm{\nabla p_\theta}$と$\norm{\nabla^2p_\theta}$が可積分な関数で抑えられれば、優収束定理で$\int p_\theta\,\dd\mu=1$を微分できて(H3)が出る。
+
+(H5)の根の列は、\cref{thm:09-cramer}の条件があれば存在する。ただし、第9章の根の列が可測かは調べていないので、ここでは仮定にしている。根がただ1つの確率が$1$に行く場合や、\cref{enshu:10-C2}の構成では、可測性まで分かる。
+
+\begin{reidai}[正規分布の平均と分散の同時の極限]\label{reidai:10-normal}
+$X_i$は独立に$\Normal(\mu,v)$（$v>0$）に従う。最尤推定量$\hat\theta=(\bar X,\hat v)$、$\hat v=n^{-1}\sum(X_i-\bar X)^2$の極限分布を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:10-normal}
+確率モデルは$X_i$が独立に$\Normal(\mu,v)$、1観測の密度は$p_\theta(x)=(2\pi v)^{-1/2}e^{-(x-\mu)^2/(2v)}$、尤度は$\prod p_\theta(x_i)$である。対数尤度とスコアは
+\[
+\sum_i\ell_\theta(x_i)=-\frac n2\log(2\pi v)-\sum\frac{(x_i-\mu)^2}{2v},\qquad
+\dot\ell_\theta(x)=\Bigl(\frac{x-\mu}v,\ -\frac1{2v}+\frac{(x-\mu)^2}{2v^2}\Bigr)\transp .
+\]
+尤度方程式の解は$\mu=\bar x$、$v=\hat v$で、$\mu=\bar x$は各$v$で最大、そのあと$v$について$\hat v$の前後で増加から減少に変わるので最大点である。条件：$S=\R$は共通の台。$\theta_0$の近くの閉球で$v$は$0$から離れていて、3階の偏導関数は$x$の2次式の定数倍で抑えられる（(H2)）。$p$の微分は、$x$の多項式と指数関数の積で可積分な上界をもつので(H3)が成り立つ。$X-\mu$の3次と1次の中心モーメントは$0$、$\Var\{(X-\mu)^2\}=2v^2$なので
+\[
+I=\begin{pmatrix}1/v&0\\0&1/(2v^2)\end{pmatrix},\qquad\sqrt n\begin{pmatrix}\bar X-\mu\\\hat v-v\end{pmatrix}\xrightarrow{d}\Normal\Bigl(0,\begin{pmatrix}v&0\\0&2v^2\end{pmatrix}\Bigr).
+\]
+一致性（(H5)）は大数の法則から出る。2つの推定量は極限で独立である。
+\end{kaitou}
+
+\begin{reidai}[コーシー分布の位置]\label{reidai:10-cauchy}
+$X_i$が独立に密度$p_\theta(x)=1/[\pi\{1+(x-\theta)^2\}]$に従うとき、最尤推定量と標本中央値の漸近分散を比べよ。
+\end{reidai}
+\begin{kaitou}{reidai:10-cauchy}
+対数尤度$\sum\ell_\theta(x_i)=-n\log\pi-\sum\log\{1+(x_i-\theta)^2\}$は連続で$\theta\to\pm\infty$で$-\infty$になるので、最大点がある。\cref{enshu:09-C1}より、最大点はどれも$\theta_0$にa.s.で収束する。最小の最大点$\hat\theta_n$は、事象$\{\hat\theta_n\le t\}$が「$(-\infty,t]$での上限と全体の上限が等しい」であり、上限は有理数の上でとれるので可測である。$u=x-\theta$とすると$\dot\ell=2u/(1+u^2)$で、3階までの導関数は有界（$H$は定数）、$p$の1、2階の導関数は$(1+u^2)^{-1}$の定数倍で抑えられるので可積分で、$p$と$p'$が$u\to\pm\infty$で$0$に行くから積分は$0$である（(H3)）。情報量は、$u=\tan t$と置いて
+\[
+I=\frac1\pi\int_{-\infty}^{\infty}\frac{4u^2}{(1+u^2)^3}\,\dd u=\frac4\pi\int_{-\pi/2}^{\pi/2}\sin^2t\cos^2t\,\dd t=\frac12 .
+\]
+よって$\sqrt n(\hat\theta_n-\theta_0)\xrightarrow{d}\Normal(0,2)$である。中央値の漸近分散は、後の\cref{prop:10-median}で$1/\{4p_{\theta_0}(\theta_0)^2\}=\pi^2/4\approx2.47$となる。中央値は最尤推定量の約$2/2.47=0.81$倍の効率である。尤度方程式の根は複数ありうる（\cref{reidai:09-cauchy}）ので、(H5)をみたす根の選び方が要る。
+\end{kaitou}
+
+\subsection*{根が複数あるとき：1段階の推定量}
+尤度方程式の根が複数あると、「どの根か」が問題になる（\cref{reidai:09-cauchy}）。$\sqrt n$の速さをもつ簡単な推定量$\tilde\theta_n$（コーシー分布なら中央値）があれば、根を解かずに、そこからニュートン法を\emph{1回だけ}行えばよい。
+
+\begin{meidai}[1段階の推定量]\label{prop:10-onestep}
+\cref{thm:10-z}の(H1)--(H4)を仮定し（(H5)は要らない）、次を加える。(H5$'$) 確率変数$\tilde\theta_n$は$\sqrt n(\tilde\theta_n-\theta_0)=O_p(1)$をみたす。(H6$'$) 確率行列$\hat A_n$は$\hat A_n\to A$（確率収束）。$\hat A_n$が正則なら$\hat\theta_n=\tilde\theta_n+\hat A_n^{-1}\Psi_n(\tilde\theta_n)$、そうでなければ$\hat\theta_n=\tilde\theta_n$とする。このとき$\sqrt n(\hat\theta_n-\theta_0)=A^{-1}W_n+o_p(1)\xrightarrow{d}\Normal(0,A^{-1}BA^{-\top})$である。$\hat A_n=-\partial\Psi_n(\tilde\theta_n)/\partial\theta\transp$は(H6$'$)をみたす。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$\tilde h=\tilde\theta_n-\theta_0$とする。(H5$'$)より$\tilde h=o_p(1)$で、$\tilde\theta_n\in\bar B$の確率は$1$に行く。\cref{thm:10-z}の第1段の展開は$\bar B$のすべての点で成り立つので
+\[
+\sqrt n\,\Psi_n(\tilde\theta_n)=W_n-A_n\sqrt n\tilde h+\sqrt n\,r_n,\qquad\norm{\sqrt nr_n}\le\tfrac{k^{3/2}}2\mathbb P_nH\,\norm{\tilde h}\,\norm{\sqrt n\tilde h}=o_p(1).
+\]
+(H6$'$)と(H4)より$\hat A_n$が正則な確率は$1$に行き、その事象の上で
+\[
+\sqrt n(\hat\theta_n-\theta_0)=(\mathrm{Id}-\hat A_n^{-1}A_n)\sqrt n\tilde h+\hat A_n^{-1}(W_n+\sqrt nr_n)
+\]
+（$\mathrm{Id}$は単位行列）。$A_n\to A$なので$\mathrm{Id}-\hat A_n^{-1}A_n=o_p(1)$で、第1項は$o_p(1)$である。第2項は$A^{-1}W_n+o_p(1)$（$W_n=O_p(1)$）。最後の主張は、\cref{kei:10-sand}の証明の$\hat A_n$の部分と同じで、(H2)と$\tilde h=o_p(1)$から出る。
+\end{proof}
+
+\noindent 出発点の誤差は、$1$次の項で打ち消される。だから出発点の効率が悪くても、結果の漸近分散は根と同じになる。最尤推定では$\hat A_n$を$I(\tilde\theta_n)$にしてもよい（$I(\theta)$が$\theta_0$で連続なら(H6$'$)が成り立つ。スコア法とよぶ）。(H5$'$)を$\tilde h=o_p(1)$に弱めると、剰余$\sqrt n\,\norm{\tilde h}^2$が残ることがある。たとえば$\tilde h$が$n^{-1/8}$の速さなら、一般には打ち消せない。
+
+\begin{reidai}[コーシー分布の1段階の推定量]\label{reidai:10-onestep}
+位置母数のコーシー分布で、観測が$-2,-1,1,2,5$のとき、中央値からニュートン法を1回行え。
+\end{reidai}
+\begin{kaitou}{reidai:10-onestep}
+中央値は$1$で、$u_i=x_i-1$は$-3,-2,0,1,4$である。スコアは$\psi=2u/(1+u^2)$で、値は$-0.6$、$-0.8$、$0$、$1$、$8/17$、和は$0.0706$。$-\partial_\theta\psi=2(1-u^2)/(1+u^2)^2$は、順に$-0.16$、$-0.24$、$2$、$0$、$-0.104$で、和は$1.496$。よって$\hat\theta=1+0.0706/1.496\approx\boldsymbol{1.047}$。$\hat A=I=\frac12$を使うスコア法では$1+(0.0706/5)/0.5\approx1.028$で、どちらも漸近分散は$2$になる（$n=5$では近似の良さは言えない）。
+\end{kaitou}
+
+\begin{hanrei}[(H4)の正則性だけを外す]\label{cex:10-info}
+$X_i\sim\Normal(\theta^3,1)$、$\theta_0=0$とする。$\ell_\theta(x)=-(x-\theta^3)^2/2+$定数、$\ell_\theta'''(x)=6x-60\theta^3$で、(H1)、(H2)が成り立つ。$\theta=0$で$\partial_\theta p=\partial_\theta^2p=0$なので(H3)も成り立つ。$\theta^3$は$\theta$を決めるのでモデルは識別可能で、最尤推定量$\bar X^{1/3}$は一致する根である。しかし$I=0$で、\cref{cex:10-singular}と同じく$n^{1/6}\hat\theta_n$は$Z^{1/3}$の分布をもつ。なお$\hat\theta_n\equiv0$も尤度方程式の根だが、尤度を最大にしない。
+\end{hanrei}
+
+\begin{warnbox}[情報量の下限と読み違えない]
+$\sqrt n(\hat\theta_n-\theta_0)\to\Normal(0,I^{-1})$は、この推定量の極限を述べただけである。ほかの推定量の漸近分散が$I^{-1}$より小さくならないことは、ここからもクラメール・ラオの不等式からも出ない。それを正しい形で述べるのは第12章である。
+\end{warnbox}
+
+\section{滑らかでないとき}\label{sec:10-lip}
+
+ラプラス分布の位置の対数密度$-\abs{x-\theta}-\log2$は、$\theta=x$で微分できないので、\cref{thm:10-cramer}は使えない。それでも最尤推定量（標本中央値）は漸近正規である。滑らかさを「各$x$で微分できる」から「密度の平方根が$L^2$の意味で微分できる」に弱める。
+
+\begin{teigi}[二乗平均微分可能性]\label{def:10-dqm}
+モデルが$\theta_0$で\emphx{二乗平均微分可能}（differentiable in quadratic mean、DQM）であるとは、可測な$\dot\ell:\mathcal X\to\R^k$があって、$h\to0$で
+\[
+\int\Bigl(\sqrt{p_{\theta_0+h}}-\sqrt{p_{\theta_0}}-\frac12h\transp\dot\ell\sqrt{p_{\theta_0}}\Bigr)^2\dd\mu=o(\norm h^2)
+\]
+となることをいう。$I=P_{\theta_0}\dot\ell\dot\ell\transp$とおく。
+\end{teigi}
+
+\noindent 当てはまる例はラプラス分布の位置（\cref{ex:10-laplace}）である。当てはまらない例は一様分布$U(0,\theta)$である。$h>0$のとき区間$(\theta_0,\theta_0+h)$では$p_{\theta_0}=0$なので、被積分関数は$\dot\ell$の選び方によらず$p_{\theta_0+h}=1/(\theta_0+h)$になる。左辺は$h/(\theta_0+h)$以上で、$o(h^2)$でない。性質は第11章で詳しく調べる。ここで使うのは次の2つである。
+
+\begin{hodai}[スコアの平均と2乗可積分性]\label{lem:10-score}
+モデルが$\theta_0$でDQMなら、$P_{\theta_0}\norm{\dot\ell}^2<\infty$、$P_{\theta_0}\dot\ell=0$である。\ \Shoumei
+\end{hodai}
+\begin{proof}
+$h=te_j$（$e_j$は単位ベクトル、$t$は小さい）とする。$\sqrt{p_{\theta_0+h}}-\sqrt{p_{\theta_0}}\in L^2(\mu)$で、定義の残りも小さい$t$で$L^2(\mu)$に入るので、$\dot\ell_j\sqrt{p_{\theta_0}}\in L^2(\mu)$、つまり$P\dot\ell_j^2<\infty$である。また定義より$q_t=(\sqrt{p_{\theta_0+te_j}}-\sqrt{p_{\theta_0}})/t$は$L^2(\mu)$で$\frac12\dot\ell_j\sqrt{p_{\theta_0}}$に収束し、$s_t=\sqrt{p_{\theta_0+te_j}}+\sqrt{p_{\theta_0}}$は$2\sqrt{p_{\theta_0}}$に収束する。内積は連続だから$\int q_ts_t\,\dd\mu\to P\dot\ell_j$である。左辺は$\int(p_{\theta_0+te_j}-p_{\theta_0})\,\dd\mu/t=0$である。
+\end{proof}
+
+\begin{hodai}[対数尤度の平均の2次展開]\label{lem:10-quad}
+(H1) モデルは$\theta_0$でDQM。(H2) $\theta_0$の近傍$U$、$P_{\theta_0}$の零集合$N$、$PL^2<\infty$の可測な$L$があって、$x\notin N$、$\theta\in U$で$p_\theta(x)>0$、$m_\theta=\log(p_\theta/p_{\theta_0})$は$\abs{m_\theta(x)}\le L(x)\norm{\theta-\theta_0}$（$x\notin N$では$p_{\theta_0}(x)>0$）。このとき
+\[
+Pm_{\theta_0+h}=-\frac12h\transp Ih+o(\norm h^2)\qquad(h\to0).
+\]
+\end{hodai}
+\noindent\Shoumei
+\begin{proof}
+任意の$h_j\to0$（$h_j\ne0$）から、$u_j=h_j/\norm{h_j}\to u$となる部分列をとって示せば足りる。$t_j=\norm{h_j}$、$W=2\bigl(\sqrt{p_{\theta_0+h_j}/p_{\theta_0}}-1\bigr)$（$p_{\theta_0}>0$の上。添字$j$は省く）とする。DQMの残りを$\rho$とすると$\int\rho^2\,\dd\mu=o(t_j^2)$である。
+
+(i) $p_{\theta_0}>0$の上で$W/t_j-u_j\transp\dot\ell=2\rho/(t_j\sqrt{p_{\theta_0}})$だから、$W/t_j\to u\transp\dot\ell$（$L^2(P)$）で、$PW^2=h_j\transp Ih_j+o(t_j^2)$。
+
+(ii) $\int(\sqrt{p_{\theta_0+h_j}}-\sqrt{p_{\theta_0}})^2\dd\mu=2-2\int\sqrt{p_{\theta_0+h_j}p_{\theta_0}}\,\dd\mu=-PW$である。左辺は定義から$\int(\frac12h_j\transp\dot\ell\sqrt{p_{\theta_0}}+\rho)^2\dd\mu=\frac14h_j\transp Ih_j+o(t_j^2)$なので、$PW=-\frac14h_j\transp Ih_j+o(t_j^2)$。
+
+(iii) $m=2\log(1+W/2)$である。$R=m-W+W^2/4$とする。$\abs w\le1$では$\log$の級数より$\abs{2\log(1+w/2)-w+w^2/4}\le\abs w^3$である。$0<\varepsilon\le1$をとり、$E=\{\abs W>\varepsilon\}$とする。$E^c$では$\abs R\le\varepsilon W^2$。$E$では(H2)より$\abs m\le Lt_j$で、$\abs W\le W^2/\varepsilon$だから$\abs R\le Lt_j+(1/\varepsilon+1/4)W^2$。$P(E)\le PW^2/\varepsilon^2=O(t_j^2)$なので、コーシー・シュワルツより
+\[
+t_jP(L\ind_E)\le t_j\{P(L^2\ind_E)\}^{1/2}P(E)^{1/2}=o(t_j^2)
+\]
+（$P(E)\to0$と$PL^2<\infty$）。また(i)より$W^2/t_j^2$は$L^1$で収束するので、$P(W^2\ind_E)=o(t_j^2)$。よって$\limsup P\abs R/t_j^2\le\varepsilon\,u\transp Iu$で、$\varepsilon$は任意だから$PR=o(t_j^2)$。
+
+(iv) $Pm=PW-PW^2/4+PR$に(i)--(iii)を代入する。
+\end{proof}
+
+\begin{teiri}[局所リプシッツ型の漸近正規性]\label{thm:10-lip}
+$X_i$は独立に$p_{\theta_0}$に従う。次を仮定する。
+(H1) $\theta_0$は内点。
+(H2) $\theta_0$でDQMで、$I$は正則。
+(H3) $\theta_0$の近傍$U$、零集合$N$、$PL^2<\infty$の$L$があって、$x\notin N$、$\theta_1,\theta_2\in U$で$p_{\theta_i}(x)>0$、$\abs{\log p_{\theta_1}(x)-\log p_{\theta_2}(x)}\le L(x)\norm{\theta_1-\theta_2}$。
+(H4) $\hat\theta_n\to\theta_0$（確率収束）で、$\mathbb P_nm_{\hat\theta_n}\ge\sup_{\theta\in U}\mathbb P_nm_\theta-o_p(1/n)$。
+このとき
+\[
+\sqrt n(\hat\theta_n-\theta_0)=I^{-1}\frac1{\sqrt n}\sum_{i\le n}\dot\ell(X_i)+o_p(1)\xrightarrow{d}\Normal(0,I^{-1}).
+\]
+\end{teiri}
+\noindent\Houshin
+\begin{proof}[方針]
+次の2つは第19章の経験過程の理論（確率的同程度連続性と収束の速さの定理）から出る事実で、ここでは証明しない\cite{vandervaart1998}。(H1)--(H4)の下で
+\begin{enumerate}[label=(E\arabic*),leftmargin=*]
+\item $\hat h_n=\sqrt n(\hat\theta_n-\theta_0)=O_p(1)$。
+\item 確率変数$h_n=O_p(1)$に対し$\mathbb G_n\bigl[\sqrt n\,m_{\theta_0+h_n/\sqrt n}-h_n\transp\dot\ell\bigr]\to0$（確率収束）。
+\end{enumerate}
+残りは次のように完全に示せる。$W_n=n^{-1/2}\sum\dot\ell(X_i)$とする。$P\dot\ell=0$（\cref{lem:10-score}）と(E2)より
+\[
+n\,\mathbb P_nm_{\theta_0+h_n/\sqrt n}=h_n\transp W_n+nPm_{\theta_0+h_n/\sqrt n}+o_p(1)=h_n\transp W_n-\frac12h_n\transp Ih_n+o_p(1).
+\]
+2つ目の等号は\cref{lem:10-quad}で、$\norm h\le M$について一様な展開と$h_n=O_p(1)$を使う。これを$h_n=\hat h_n$（(E1)）と$h_n=g_n=I^{-1}W_n$（(K2)より$O_p(1)$）に使う。$\theta_0+g_n/\sqrt n$が$U$に入る確率は$1$に行くので、(H4)より
+\[
+\hat h_n\transp W_n-\tfrac12\hat h_n\transp I\hat h_n\ge\tfrac12W_n\transp I^{-1}W_n-o_p(1).
+\]
+左辺と右辺の差を平方完成すると$-\frac12(\hat h_n-g_n)\transp I(\hat h_n-g_n)\ge-o_p(1)$で、$I$は正定値（(H2)）だから$\hat h_n-g_n=o_p(1)$である。極限分布は\cref{prop:10-al}による。
+\end{proof}
+
+\begin{warnbox}[DQMと一致性だけでは足りない]
+DQMは$\theta_0$の1点での性質で、$\hat\theta_n$が$\theta_0$の近くでどう振る舞うかを一様には抑えない。(H3)のような、近傍全体での条件が要る。また(H4)の「最大化」がなければ、一致する推定量が何でも漸近正規になるわけではない。
+\end{warnbox}
+
+\begin{rei}[ラプラス分布]\label{ex:10-laplace}
+$p_\theta(x)=\frac12e^{-\abs{x-\theta}}$では、三角不等式より(H3)が$L=1$で成り立つ。DQMを確かめる。$\theta_0=0$としてよく、$d_h=\abs x-\abs{x-h}$とおくと$\sqrt{p_h}=\sqrt{p_0}\,e^{d_h/2}$、$\abs{d_h}\le\abs h$で、$x\ne0$なら$d_h/h\to\mathrm{sgn}\,x$である。$(e^{d_h/2}-1)/h-\frac12\mathrm{sgn}\,x$は有界で各$x\ne0$で$0$に行くので、有界収束定理よりDQMで、$\dot\ell(x)=\mathrm{sgn}\,x$、$I=1$となる。\cref{lem:10-quad}の結論も直接確かめられる。
+\[
+Pm_h=E(\abs X-\abs{X-h})=1-\abs h-e^{-\abs h}=-\frac{h^2}2+O(\abs h^3).
+\]
+標本中央値は尤度を最大にするので、(H4)をみたし、漸近分散は$1$である。この場合は(E1)、(E2)に頼らず、次の命題で完全に証明できる。
+\end{rei}
+
+\subsection*{単調な推定方程式}
+推定関数が母数について単調なら、滑らかさも経験過程の理論も要らない。\cref{prop:09-mono}の漸近分布版である。
+
+\begin{meidai}[単調な推定方程式の漸近正規性]\label{prop:10-mono}
+$\Theta\subset\R$は区間、$\theta_0$は内点とする。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $X_i$は独立に$P$に従い、各$x$で$\theta\mapsto\psi_\theta(x)$は広義単調減少。
+\item $\theta_0$の近くで$P\psi_\theta^2<\infty$、$\theta\to\theta_0$で$P(\psi_\theta-\psi_{\theta_0})^2\to0$。
+\item $\Psi(\theta)=P\psi_\theta$は$\Psi(\theta_0)=0$で、$\theta_0$で微分可能、$a=-\Psi'(\theta_0)>0$。
+\item 確率変数$\hat\theta_n$は、$\theta<\hat\theta_n$なら$\Psi_n(\theta)\ge0$、$\theta>\hat\theta_n$なら$\Psi_n(\theta)\le0$（$\theta\in\Theta$）をみたす。
+\end{enumerate}
+このとき$\sqrt n(\hat\theta_n-\theta_0)=W_n/a+o_p(1)\xrightarrow{d}\Normal(0,P\psi_{\theta_0}^2/a^2)$である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$\hat h=\sqrt n(\hat\theta_n-\theta_0)$、$t\in\R$を固定して$\theta_t=\theta_0+t/\sqrt n$とする。
+\[
+\sqrt n\,\Psi_n(\theta_t)-W_n=\mathbb G_n(\psi_{\theta_t}-\psi_{\theta_0})+\sqrt n\,\Psi(\theta_t).
+\]
+(H1)、(H2)より右辺の第1項の分散は$P(\psi_{\theta_t}-\psi_{\theta_0})^2$以下で$0$に行き、(H3)より第2項は$-at$に行く。よって$\sqrt n\,\Psi_n(\theta_t)=W_n-at+e_n(t)$、$e_n(t)=o_p(1)$である。(H2)、(K2)より$W_n\xrightarrow{d}\Normal(0,P\psi_{\theta_0}^2)$で$O_p(1)$である。
+
+$\hat h>M$なら(H4)より$\sqrt n\,\Psi_n(\theta_M)\ge0$、つまり$W_n+e_n(M)\ge aM$で、この確率は$M$を大きくすればいくらでも小さい。$\hat h<-M$も同様なので、$\hat h=O_p(1)$である。
+
+$\varepsilon>0$をとり、$\abs{\hat h}\le M$かつ$\hat h-W_n/a>2\varepsilon$とする。$\hat h$より小さい最大の格子点$t=j\varepsilon$（$j\in\Z$）は、$t\ge\hat h-\varepsilon$で、$W_n-at<-a\varepsilon$となる。一方$\hat h>t$と(H4)より$W_n-at+e_n(t)\ge0$なので$e_n(t)>a\varepsilon$である。格子点は有限個（$\abs t\le M+\varepsilon$）だから、この確率は$0$に行く。$\hat h-W_n/a<-2\varepsilon$も同様である。
+\end{proof}
+
+\begin{meidai}[標本中央値]\label{prop:10-median}
+$X_i$は独立で同じ分布に従い、その分布関数$F$は$F(m)=\frac12$をみたす点$m$で微分可能、$f=F'(m)>0$とする。$\hat m_n$を、順位が中央の観測（$n$が偶数なら中央の2つの間の任意の点で、可測にとる）とすると
+\[
+\sqrt n(\hat m_n-m)=\frac1{\sqrt n}\sum_{i\le n}\frac{\mathrm{sgn}(X_i-m)}{2f}+o_p(1)\xrightarrow{d}\Normal\Bigl(0,\frac1{4f^2}\Bigr).
+\]
+\end{meidai}
+\noindent\Shoumei
+\begin{proof}
+$\psi_\theta(x)=\mathrm{sgn}(x-\theta)$は$\theta$について単調減少で、$\hat m_n$は\cref{prop:10-mono}の(H4)をみたす。$F$は$m$で連続なので$P(X=m)=0$、$\abs{\psi_\theta-\psi_m}\le2$で$\theta$と$m$の間の$x$を除いて$0$だから(H2)が成り立つ。$\Psi(\theta)=1-F(\theta)-F(\theta-)$（$F(\theta-)$は左極限）で、$F$が$m$で微分可能なら$F(\theta-)$も$\frac12+f(\theta-m)+o(\theta-m)$なので、$\Psi'(m)=-2f$。$P\psi_m^2=1$である。
+\end{proof}
+
+\noindent ラプラス分布では$f=\frac12$で$1/(4f^2)=1=1/I$となり、\cref{ex:10-laplace}と一致する。$f>0$だけを外すとどうなるか。$F(m+u)=\frac12+\mathrm{sgn}(u)u^2$（$u$は$0$の近く）の分布では、$f=0$である。$n$が奇数の中央値では、$\theta=m+tn^{-1/4}$以下の観測の割合が$\frac12$以上という事象が$\{\hat m_n\le\theta\}$なので、割合に中心極限定理（三角配列、PR2 定理8.11）を使うと$P\bigl(n^{1/4}(\hat m_n-m)\le t\bigr)\to\Phi(2t\abs t)$となる。極限は正規でなく、$\sqrt n$の速さは失われる。
+
+\subsection*{3つの条件の比較}
+\begin{center}\small
+\begin{tabular}{L{27mm}L{45mm}L{30mm}L{40mm}}
+\toprule
+型 & 滑らかさ & 可積分性 & 証明の道具 \\
+\midrule
+クラメール型（\cref{thm:10-cramer}） & $\log p_\theta$が$C^3$級 & 3階微分の上界$H$が可積分 & テイラー展開、大数の法則 \\
+局所リプシッツ型（\cref{thm:10-lip}） & DQMと、$\theta$について局所リプシッツ & $PL^2<\infty$ & 経験過程（第19章） \\
+ドンスカー型 & $\{\psi_\theta:\norm{\theta-\theta_0}<\delta\}$が$P$-ドンスカー（第19章で定義）、$P\norm{\psi_\theta-\psi_{\theta_0}}^2\to0$、$\Psi$が微分可能で微分が正則 & $P\norm{\psi_{\theta_0}}^2<\infty$ & 経験過程。\Inyou\ 文献\cite{vandervaart1998} \\
+単調型（\cref{prop:10-mono}） & $\theta$について単調、$\Psi$が1点で微分可能 & $P\psi_\theta^2<\infty$（近傍） & チェビシェフの不等式。1次元に限る \\
+\bottomrule
+\end{tabular}
+\end{center}
+下の行ほど緩い、という関係ではない。それぞれが別の条件を使っている。滑らかで3階微分が抑えられるならクラメール型が手軽で、中央値や分位点は単調型で済む。
+
+\section{モデルが誤っているとき}\label{sec:10-miss}
+
+モデル$\{p_\theta\}$が真の分布$P$を含まないとき、最尤推定量の行き先は擬似真値$\theta^*$（\cref{kei:09-miss}）である。そのまわりの揺らぎは、\cref{thm:10-z}の$P$がモデルに入らなくてもよいことから、そのまま出る。
+
+\begin{kei}[誤ったモデルの最尤推定量]\label{kei:10-miss}
+$X_i$は独立に$P$に従う。$\psi_\theta=\dot\ell_\theta$、$\theta_0=\theta^*$として\cref{thm:10-z}の(H1)--(H5)が成り立つとする。このとき$A=-P\ddot\ell_{\theta^*}$、$B=P\dot\ell_{\theta^*}\dot\ell_{\theta^*}\transp$で
+\[
+\sqrt n(\hat\theta_n-\theta^*)\xrightarrow{d}\Normal(0,A^{-1}BA^{-1}).
+\]
+\end{kei}
+\noindent\Shoumei
+\begin{proof}
+\cref{thm:10-z}を適用する。$A$はヘッセ行列の平均なので対称である。
+\end{proof}
+
+\noindent モデルが正しく\cref{thm:10-cramer}の条件があれば$A=B=I$で、$I^{-1}$に戻る。モデルが誤っていると、一般には$A=B$が成り立たず、モデルから作る標準誤差$\sqrt{\hat A_n^{-1}/n}$は正しいとは限らない。誤っていても$A=B$となることはある。たとえば$\Normal(\theta,1)$を当てはめ、真の分布が$P(X=1)=P(X=-1)=\frac12$なら、$A=B=1$である。
+
+\begin{reidai}[過分散のデータにポアソンモデル]\label{reidai:10-pois}
+非負の整数値の$X_i$は独立で同じ分布に従い、平均$\mu>0$、分散$\sigma^2<\infty$とする（ポアソン分布とは限らない）。$\Po(\lambda)$を当てはめたときの漸近分布を求めよ。$n=100$、$\bar x=4$、$n^{-1}\sum(x_i-\bar x)^2=9$のとき、2通りの近似95\%区間を作れ。
+\end{reidai}
+\begin{kaitou}{reidai:10-pois}
+当てはめる確率関数は$p_\lambda(x)=e^{-\lambda}\lambda^x/x!$、尤度は$\prod p_\lambda(x_i)$、スコアは$\psi_\lambda(x)=x/\lambda-1$で、最尤推定量は$\bar X$（$\bar X>0$のとき。対数尤度は$\lambda$について凹）。擬似真値は、$P\log p_\lambda=-\lambda+\mu\log\lambda+$定数を最大にする$\lambda^*=\mu$である。$\partial\psi=-x/\lambda^2$、2階微分は$2x/\lambda^3$で$\lambda^*$の近くで$x$の定数倍、(H6)も$K$を$x$の定数倍にとれる。$A=\mu/\mu^2=1/\mu$、$B=P(X/\mu-1)^2=\sigma^2/\mu^2$だから
+\[
+\sqrt n(\bar X-\mu)\xrightarrow{d}\Normal(0,A^{-1}BA^{-1})=\Normal(0,\sigma^2).
+\]
+中心極限定理と同じ結果である。推定すると$\hat V_n=n^{-1}\sum(x_i-\bar x)^2$になる。モデルに基づく区間は$\bar x\pm1.96\sqrt{\bar x/n}=4\pm0.39$、サンドイッチの区間は$4\pm1.96\times0.3=4\pm0.59$である（1.96は付表の上側$2.5\%$点）。モデルに基づく区間は狭すぎる。仮に$\sigma^2=2\mu$なら、その被覆率の極限は$2\Phi(1.96/\sqrt2)-1\approx2\Phi(1.39)-1$で、付表の上側確率$0.0823$から約$0.84$になる。
+\end{kaitou}
+
+\subsection*{推定方程式そのものを選ぶ：ゴダンベ情報量}
+平均だけを正しく指定し、分布は指定しないことがある。回帰で$E(Y\mid Z)=\mu(Z;\beta)$だけを仮定し、重み$w$を選んで$\psi_\beta(z,y)=w(z)(y-\mu(z;\beta))$と置けば、正しい$\beta_0$で$P\psi_{\beta_0}=0$となる。分散の指定が誤っていても、$w$を変えても、この式は崩れない。変わるのは分散$A^{-1}BA^{-\top}$だけである。
+
+\begin{teigi}[ゴダンベ情報量]\label{def:10-godambe}
+$A$が正則、$B$が正則のとき、$G=A\transp B^{-1}A$を推定関数$\psi$の\emphx{ゴダンベ情報量}（Godambe information）という\cite{godambe1960}。$G^{-1}=A^{-1}BA^{-\top}$で、$k=1$では$A^2/B$である。
+\end{teigi}
+
+\noindent モデルが正しく$\psi=\dot\ell$なら$G=I$で、フィッシャー情報量の役割を推定方程式に広げた量になる。$\psi$に正則な定数行列$C$を掛けても$A$は$CA$、$B$は$CBC\transp$に変わるだけで$G$は変わらない（方程式の解も変わらない）。紛らわしいが当てはまらないのは、\cref{cex:10-singular}の推定関数である。$A=0$なので$A\transp B^{-1}A=0$は計算できるが、定義の条件（$A$が正則）をみたさず、その逆数は分散にならない。
+
+尤度を使わず、一部の周辺分布だけを掛け合わせた目的関数などを\emphx{擬似尤度}（pseudo-likelihood）という。そのスコアも推定関数なので、\cref{thm:10-z}の条件があれば、漸近分散は$G^{-1}$である（$B$が正則のとき）。経時データのように1人の測定値に相関がある場合は、1人分のベクトルを1つの観測$X_i$とする。人ごとの観測が独立で同じ分布に従うなら\cref{thm:10-z}がそのまま使え、$B$が人の中の相関を含む。測定回数が人ごとに違うときは、回数も確率変数として観測に含め、その組が同じ分布に従うと考える。回数や説明変数を決まった値として扱い、分布が人ごとに違う場合は、この定理はそのままは使えない。1人を1つの観測とするこの考えによる方法が\emphx{一般化推定方程式}（generalized estimating equations）である\cite{liangzeger1986}。$i$番目の人の測定値のベクトルを$Y_i$、説明変数を$Z_i$、平均を$\mu_i(\beta)=\mu(Z_i;\beta)$とし、
+\[
+\sum_{i\le n}D_i\transp V_i^{-1}\{Y_i-\mu_i(\beta)\}=0,\qquad D_i=\frac{\partial\mu_i(\beta)}{\partial\beta\transp}
+\]
+を解く。$V_i$は、$Z_i$と$\beta$から決まる形を解析者が選ぶ共分散行列（作業共分散行列）である。平均の指定が正しく$E(Y_i\mid Z_i)=\mu_i(\beta_0)$なら、積が可積分である限り、$V_i$が誤っていても$P\psi_{\beta_0}=0$である。分散はサンドイッチで推定する。$V_i$に含まれる相関の母数をデータから推定する場合は、ここでは扱わない。人数が少ないと$\hat B_n$は不安定である。
+
+\begin{linkbox}[生存時間解析とのつながり]
+SV2 第5章では、カプラン・マイヤー推定量の誤差をマルチンゲールの積分に直して漸近正規性を得る。これも漸近線形化の一種である。コックス回帰のロバスト分散は、この節のサンドイッチと同じ考えによる（SV1 第9章で扱う。理論は SV2 第7章の予定）。
+\end{linkbox}
+
+\section{デルタ法}\label{sec:10-delta}
+
+推定量$T_n$の関数$g(T_n)$の分布は、$g$を$\theta$の近くで1次式に直して読む（\cref{fig:10-delta}）。1次元の場合は PR2 定理4.17である。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=1.6cm,y=1.1cm,every node/.style={font=\small}]
+\draw[->] (0,0)--(4.4,0) node[right] {$t$};
+\draw[->] (0,0)--(0,3.6) node[above] {$g(t)$};
+\draw[thick,bkblue] plot[domain=0.25:4,samples=60] (\x,{1.6*sqrt(\x)});
+\draw[dashed,bkred] (0.9,{1.6*sqrt(2)+1.6/(2*sqrt(2))*(0.9-2)})--(3.4,{1.6*sqrt(2)+1.6/(2*sqrt(2))*(3.4-2)});
+\draw[thick] plot[domain=1.1:2.9,samples=60] (\x,{-1.45+0.75*exp(-(\x-2)*(\x-2)/0.18)});
+\draw[thick] plot[domain=1.55:2.98,samples=60] ({-0.9+0.75*exp(-(\x-2.263)*(\x-2.263)/0.058)},\x);
+\draw[dotted] (2,-0.7)--(2,2.263)--(0,2.263);
+\node[below right] at (2,0) {$\theta$};
+\node[right] at (3,-1.2) {$T_n$の分布（幅$\sigma/\sqrt n$）};
+\node[left] at (-0.5,3.2) {$g(T_n)$の分布（幅$\abs{g'(\theta)}\sigma/\sqrt n$）};
+\end{tikzpicture}
+\caption{$T_n$が$\theta$の近くに集まると、$g$はほぼ接線に見え、分布の幅は傾き$\abs{g'(\theta)}$倍になる。傾きが$0$なら、この近似は何も言わず、2次の項が要る。}
+\label{fig:10-delta}
+\end{figure}
+
+\begin{teiri}[多次元のデルタ法]\label{thm:10-delta}
+(H1) $T_n\in\R^k$、$r_n\to\infty$（$r_n>0$）で$r_n(T_n-\theta)\xrightarrow{d}W$。(H2) $g:\R^k\to\R^m$は可測で、$\theta$で微分可能（ヤコビ行列$Dg$）。このとき$r_n\{g(T_n)-g(\theta)\}=Dg\,r_n(T_n-\theta)+o_p(1)\xrightarrow{d}Dg\,W$である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(H2)より、$R(0)=0$とおくと$g(\theta+h)-g(\theta)-Dg\,h=R(h)\norm h$、$R(h)\to0$（$h\to0$）で、$R$は可測である。(H1)と\cref{lem:10-slutsky}（$C_n=$単位行列）より$r_n(T_n-\theta)=O_p(1)$で、$r_n\to\infty$なので$T_n-\theta=o_p(1)$。$R$は$0$で連続だから$R(T_n-\theta)=o_p(1)$で、残り$R(T_n-\theta)\,r_n\norm{T_n-\theta}$は$o_p(1)$である。$Dg\,r_n(T_n-\theta)$の極限は\cref{lem:10-slutsky}による。
+\end{proof}
+
+\noindent 漸近線形な$T_n$（影響関数$\varphi$）に使うと、$g(T_n)$の影響関数は$Dg\,\varphi$になる。合成の微分がそのまま影響関数の変換になるので、漸近分散は$Dg(P\varphi\varphi\transp)Dg\transp$である。
+
+\begin{reidai}[比の推定]\label{reidai:10-ratio}
+組$(X_i,Y_i)$は独立同分布で、$\E X=6$、$\E Y=3$、$\Var X=4$、$\Var Y=1$、$\Cov(X,Y)=1$とする。$R_n=\bar X/\bar Y$（$\bar Y=0$では$0$）の漸近分布と、$n=100$のときの標準誤差を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:10-ratio}
+$g(x,y)=x/y$（$y=0$では$0$）は$(6,3)$で微分可能で、$Dg=(1/y,\,-x/y^2)=(1/3,\,-2/3)$。漸近分散は
+\[
+Dg\begin{pmatrix}4&1\\1&1\end{pmatrix}Dg\transp=\frac49+\frac49-\frac49=\frac49 .
+\]
+よって$\sqrt n(R_n-2)\xrightarrow{d}\Normal(0,4/9)$、標準誤差は$\frac23/\sqrt{100}\approx0.067$である。共分散を落とすと$\frac89$となり、誤る。
+\end{kaitou}
+
+$Dg=0$の場合は、2次の項が必要である。
+
+\begin{meidai}[多次元の2次のデルタ法]\label{prop:10-delta2}
+\cref{thm:10-delta}の(H1)と、(H3) $g:\R^k\to\R$は可測で、$\theta$の近くで$C^2$級、$\nabla g(\theta)=0$。このとき、ヘッセ行列を$J=\nabla^2g(\theta)$として$r_n^2\{g(T_n)-g(\theta)\}\xrightarrow{d}\frac12W\transp JW$である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+テイラーの定理より、$\theta$の近くで$g(\theta+h)-g(\theta)=\frac12h\transp\nabla^2g(\tilde\theta)h$（$\tilde\theta$は線分上）。よって$\abs{g(\theta+h)-g(\theta)-\frac12h\transp Jh}\le\omega(\norm h)\norm h^2$で、$\omega(r)=\frac12\sup_{\norm{t-\theta}\le r}\norm{\nabla^2g(t)-J}\to0$（$r\to0$、(H3)）。$h=T_n-\theta=o_p(1)$を代入し、$r_n^2\norm h^2=O_p(1)$を使うと誤差は$o_p(1)$になる。$\frac12(r_nh)\transp J(r_nh)$は$r_nh$の連続関数なので、(K3)の連続写像定理を使う。
+\end{proof}
+
+\noindent\textbf{使い分け}：まず$Dg$を計算し、$0$でなければ1次、$0$なら2次を使う。$Dg$は$\theta$の値で変わる。たとえば$g(x,y)=xy$を独立な標本平均$(\bar X,\bar Y)$（分散$1$）に使うと、$(\mu_1,\mu_2)\ne(0,0)$では$\sqrt n(\bar X\bar Y-\mu_1\mu_2)\to\Normal(0,\mu_1^2+\mu_2^2)$だが、$(0,0)$では$n\bar X\bar Y\to Z_1Z_2$（独立な標準正規の積）で、正規でない。母数の値で極限の形が変わるので、区間推定では注意が要る。$g'(\theta)=0$の1次元の例は、ノート「デルタ法」と PR2 定理4.19にある。
+
+\subsection*{分散安定化変換}
+漸近分散$v(\theta)$が未知の$\theta$に依存すると、区間を作るのに推定値を代入する必要がある。$g'=v^{-1/2}$となる変換をすれば、分散が$1$になる。
+
+\begin{kei}[分散安定化]\label{kei:10-vst}
+(H1) $J$は開区間、$v:J\to(0,\infty)$は連続、$g$は$J$の上で$g'=v^{-1/2}$をみたし、$J$の外では可測に延長する。(H2) $\theta\in J$で$\sqrt n(T_n-\theta)\xrightarrow{d}\Normal(0,v(\theta))$。このとき$\sqrt n\{g(T_n)-g(\theta)\}\xrightarrow{d}\Normal(0,1)$である。\ \Shoumei
+\end{kei}
+\begin{proof}
+(H1)より$g$は$\theta$で微分可能で$g'(\theta)^2v(\theta)=1$。PR2 定理4.17の仮定（実数値の$T_n$、$r_n=\sqrt n\to\infty$、極限、$g$の可測性と微分可能性）はすべて(H1)、(H2)からみたされる。
+\end{proof}
+
+\noindent $g$は単調増加なので、$g(\theta)$の区間$g(T_n)\pm1.96/\sqrt n$を$g^{-1}$で戻せば$\theta$の区間になる。端点が$g$の値域を外れる場合は、値域の端で切る。ポアソン分布では$v(\lambda)=\lambda$で$g=2\sqrt\lambda$、指数分布の平均では$v=\theta^2$で$g=\log\theta$である。たとえば$n=25$、$\bar x=4$なら、$\sqrt{\lambda}$の区間は$\sqrt{4}\pm1.96/(2\cdot5)=2\pm0.196$で、2乗して$(3.25,4.82)$である。推定値を代入する区間$4\pm1.96\sqrt{4/25}=(3.22,4.78)$と少しずれ、非対称になる。$n$が小さく$\lambda$が小さいときは、どちらも被覆率が名目値からずれうる。
+
+\section{漸近分散と分散の極限は違う}\label{sec:10-var}
+
+$\sqrt n(\hat\theta_n-\theta)\to\Normal(0,v)$から$n\Var\hat\theta_n\to v$は出ない。分布収束は、確率の小さい場所の大きな値を見ないからである。
+
+\begin{meidai}[平均二乗誤差の下からの評価]\label{prop:10-liminf}
+(H1) $\sqrt n(\hat\theta_n-\theta)\xrightarrow{d}Z$。このとき$E Z^2\le\liminf_nnE(\hat\theta_n-\theta)^2$（値$\infty$も許す）。(H2) さらに$n(\hat\theta_n-\theta)^2$が一様可積分なら、$nE(\hat\theta_n-\theta)^2\to EZ^2$である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(H1)と連続写像定理より$n(\hat\theta_n-\theta)^2\xrightarrow{d}Z^2$で、PR2 定理4.20(a)、(b)を使う。
+\end{proof}
+
+\noindent 反対向きの含意（収束すれば一様可積分）は、非負の確率変数では PR2 定理4.20(c)から出る。つまり$n\,\mathrm{MSE}\to v$となるかどうかは、一様可積分性の問題である。十分条件は、$\sup_nE\abs{\sqrt n(\hat\theta_n-\theta)}^{2+\eta}<\infty$（$\eta>0$）である。
+
+\begin{hanrei}[一様可積分性だけを外す]\label{cex:10-var2}
+PR2 系1.22より、$([0,1),\mathcal B,\lambda_1)$の上に、独立な$U_0,X_1,X_2,\dots$で、$U_0\sim U(0,1)$で、$X_i$は同じ分布に従い、平均$\mu$、分散$\sigma^2\in(0,\infty)$となるものがある。$F_n=\{U_0<1/n\}$（確率$1/n$、標本と独立）とし
+\[
+\hat\theta_n=\bar X_n+n\ind_{F_n}
+\]
+とする。$U_0$は標本に含まれない乱数なので、これは乱数を使う推定量である。$P(\hat\theta_n\ne\bar X_n)=1/n\to0$より、$\sqrt n(\hat\theta_n-\mu)$の極限は$\bar X_n$と同じ$\Normal(0,\sigma^2)$である。しかも$F_n$は減少して$\bigcap F_n=\{U_0=0\}$だから、$\hat\theta_n\to\mu$（a.s.）である。一方、独立性より
+\[
+E(\hat\theta_n-\mu)=n\cdot\tfrac1n=1,\qquad E(\hat\theta_n-\mu)^2=\frac{\sigma^2}n+n^2\cdot\frac1n=\frac{\sigma^2}n+n\to\infty .
+\]
+偏りは$1$のまま、平均二乗誤差は発散し、分散は$\sigma^2/n+n-1$である。
+\end{hanrei}
+
+\noindent 同じことは自然な推定量でも起こる。正規標本の平均の逆数$1/\bar X_n$（$\mu\ne0$）は、デルタ法で漸近正規だが、期待値が存在しない（PR2 演習4.13）。漸近分散が小さいことは、有限の$n$で分散や偏りが小さいことを保証しない。また、各点$\theta$での極限は、$\theta$についての一様な近似の良さを言わない。第12章で扱うホッジスの推定量は、その例である。
+
+\section{数値実験：被覆率}\label{sec:10-sim}
+
+\cref{reidai:10-pois}の2つの区間を、$\mu=4$、$\sigma^2=8$の過分散データ（形状$4$、尺度$1$のガンマ分布の平均をもつポアソン混合）で比べる。合否の基準は、\texttt{verify/sim\_ch10.py}に、実行の前に書いた。反復$R=20000$、シード$20261233$、$n=500$で、(a) サンドイッチ区間の被覆率が$0.95$、モデルに基づく区間が極限値$2\Phi(1.96/\sqrt2)-1=0.834$から、それぞれモンテカルロ標準誤差の3倍以内。(b) 仮定を外した設定として、各値を5個ずつ繰り返したデータ（独立でない）で、独立と思って作ったサンドイッチ区間が極限値$2\Phi(1.96/\sqrt5)-1=0.619$から標準誤差の3倍以内。$n=20,100$は参考値で、合否に使わない。
+
+\begin{table}[htbp]
+\centering\small
+\caption{95\%区間の被覆率（かっこ内はモンテカルロ標準誤差）}\label{tab:10-sim}
+\begin{tabular}{rccc}
+\toprule
+$n$ & モデルに基づく & サンドイッチ & 同じ値を5個ずつ（サンドイッチ） \\
+\midrule
+$20$ & $0.823$（$0.003$） & $0.919$（$0.002$） & $0.490$（$0.004$） \\
+$100$ & $0.834$（$0.003$） & $0.940$（$0.002$） & $0.591$（$0.004$） \\
+$500$ & $0.831$（$0.003$） & $0.948$（$0.002$） & $0.617$（$0.003$） \\
+\midrule
+極限値 & $0.834$ & $0.950$ & $0.619$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\noindent $n=500$の3つの値は、前もって決めた基準をすべて満たした（極限値との差は順に標準誤差の$-1.4$倍、$-1.6$倍、$-0.6$倍）。差には、有限の$n$による近似の誤差も含まれうる。モデルに基づく区間の不足は、$n$を増やしても直らない。サンドイッチは$n=20$では名目の$0.95$より低く、小標本の保証はない。3列目は独立の仮定が崩れると、サンドイッチでも直らないことを示す。$5$個の繰り返しを1つの観測として扱う（人ごとにまとめる）のが正しい。
+
+\begin{linkbox}
+\textbf{この冊}：第11章でDQMの性質と局所漸近正規性を調べ、第12章で$I^{-1}$が最良である意味を述べる。第13章の3つの検定は、この章の漸近線形化を使う。\textbf{PR2}：第4章の予告「推定量の漸近分散と分散の極限の違い」は\cref{sec:10-var}、「分散安定化変換」は\cref{kei:10-vst}である。\textbf{第III巻}：\cref{thm:10-lip}の(E1)、(E2)を経験過程の章で証明する。\textbf{文献}：漸近正規性の一般論は\cite{vandervaart1998}、誤ったモデルの最尤推定はフーバー\cite{huber1967}とホワイト\cite{white1982}。
+\end{linkbox}
+
+\needspace{18\baselineskip}
+\begin{summarybox}
+\begin{itemize}
+\item 漸近線形な推定量は、$\sqrt n$倍の誤差が影響関数の和になり、漸近分散は$P\varphi\varphi\transp$である（独立同分布の観測のとき。\cref{prop:10-al}）。
+\item 推定方程式の解は、独立同分布の観測で、内点、$\psi_\theta$の$C^2$級と2階微分の可積分な上界、$P\psi=0$と$P\norm\psi^2<\infty$、1階微分の可積分性、$A$の正則性、一致性、$\sqrt n\Psi_n(\hat\theta_n)=o_p(1)$があれば、漸近分散$A^{-1}BA^{-\top}$をもつ（\cref{thm:10-z}）。$\psi_\theta$の局所リプシッツ性（上界が2乗可積分）を加えると、分散の推定量が一致する。
+\item 正しいモデルの最尤推定量は、独立に$p_{\theta_0}$に従う観測で、真値が内点、台が共通、3階微分の上界、積分と微分の交換、$I$の正則性、一致する根の列があれば、$\Normal(0,I^{-1})$（\cref{thm:10-cramer}）。
+\item 根が複数あるときは、$\sqrt n$の速さの推定量からニュートン法を1回行えばよい（\cref{thm:10-z}の(H1)--(H4)と、行列の一致性の下で。\cref{prop:10-onestep}）。
+\item 滑らかでないときは、独立同分布の観測で、内点、DQM、$I$の正則性、対数密度の局所リプシッツ性、一致性と近似的な最大化（\cref{thm:10-lip}。証明には経験過程が要る）、または単調な推定方程式の条件（\cref{prop:10-mono}）を使う。
+\item モデルが誤っていると、一般には$A=B$が成り立たず、モデルに基づく標準誤差は正しいとは限らない。
+\item デルタ法は、$Dg\ne0$なら1次、$Dg=0$なら2次を使う。分布収束から分散の収束は出ない（一様可積分性が要る）。
+\end{itemize}
+\end{summarybox}
+
+\needspace{12\baselineskip}
+\section{演習}\label{sec:10-ex}
+
+\noindent A は確認、B は標準、C は発展、D は研究への入口である。時間は目安である。付表の値は必要に応じて用いてよい。
+
+\begin{enshu}\label{enshu:10-A1}\Nan{A}（目安10分。道具：\cref{thm:10-cramer}）\quad
+$X_i$は独立に指数分布（率$\lambda>0$）に従う。最尤推定量の漸近分布を、条件を確かめて求めよ。$n=100$、$\bar x=2$のとき、$\lambda$の近似95\%信頼区間を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:10-A2}\Nan{A}（目安10分。道具：\cref{thm:10-delta}）\quad
+$X_i$は独立に成功確率$p\in(0,1)$のベルヌーイ試行とする。対数オッズ$\log\{p/(1-p)\}$の推定量の漸近分布を求めよ。$n=100$、成功$80$回のとき近似95\%信頼区間を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:10-A3}\Nan{A}（目安10分。道具：2次のデルタ法）\quad
+$X_i$は独立に$\Po(1)$に従う。$g(\lambda)=\lambda e^{-\lambda}$の推定量$g(\bar X)$について、$n\{g(\bar X)-g(1)\}$の極限分布を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:10-A4}\Nan{A}（目安10分。道具：\cref{kei:10-miss}）\quad
+$X_i$は独立に$U(0,2)$に従う。指数分布（率$\lambda$）を当てはめた最尤推定量$1/\bar X$の行き先（擬似真値）を$\lambda^*$とする。$\sqrt n(1/\bar X-\lambda^*)$の漸近分散をサンドイッチで求め、モデルを信じた場合の$\lambda^{*2}$と比べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:10-B1}\Nan{B}（目安25分。道具：\cref{prop:10-mono}）\quad
+$\psi(u)=\max(-1,\min(1,u))$とする。$X_i$は独立で同じ分布に従い、$e_i=X_i-\theta_0$は原点について対称で密度をもち、$P(\abs{e_1}<1)>0$とする。$\sum\psi(X_i-\theta)=0$の解（可測にとる）の漸近分布を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:10-B2}\Nan{B}（目安30分。道具：\cref{prop:10-mono}）\quad
+$\tau\in(0,1)$とする。$X_i$は独立で同じ分布に従い、その分布関数$F$は連続で、$F(q)=\tau$をみたす$q$がただ1つ、$F'(q)=f>0$とする。$\sum\rho_\tau(X_i-\theta)$（$\rho_\tau(u)=u(\tau-\ind_{\{u<0\}})$）の最小点（可測にとる）の漸近分布を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:10-B3}\Nan{B}（目安30分。道具：\cref{thm:10-cramer}）\quad
+$(Z_i,Y_i)$は独立同分布で、$P(Z=1)=P(Z=0)=\frac12$、$Y_i\in\{0,1\}$は$Z_i$を与えたとき$P(Y=1\mid Z)=e^{\beta Z}/(1+e^{\beta Z})$とする。ロジスティック回帰の最尤推定量が漸近正規であることを示し、$\beta=0$のときの漸近分散を求めよ。一致性は示さなくてよい。
+\end{enshu}
+
+\begin{enshu}\label{enshu:10-B4}\Nan{B}（目安30分。道具：\cref{kei:10-sand}）\quad
+$(Z_i,Y_i)$は独立同分布で、$P(Z=1)=P(Z=2)=\frac12$、$Y=\beta Z+e$、$E(e\mid Z)=0$、$E(e^2\mid Z)=Z^2$、$E e^4<\infty$とする。原点を通る最小2乗推定量$\hat\beta$の漸近分布をサンドイッチで求めよ。誤差の分散が一定だと思い、残差の2乗の平均$\hat\sigma^2=n^{-1}\sum(Y_i-\hat\beta Z_i)^2$を使って、$\hat\sigma^2/\sum Z_i^2$を$\hat\beta$の分散の推定量にした95\%区間を作る。この区間の被覆率の極限を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:10-B5}\Nan{B}（目安20分。道具：\cref{kei:10-vst}）\quad
+$X_i$は独立に平均$\theta>0$の指数分布に従う。分散安定化変換を求め、$n=25$、$\bar x=10$のときの$\theta$の近似95\%信頼区間を作れ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:10-B6}\Nan{B}（目安25分。道具：\cref{prop:10-liminf}の考え方）\quad
+\cref{cex:10-var2}の記号で、$\tilde\theta_n=\bar X_n+n^\alpha\ind_{F_n}$（$\alpha\in\R$）とする。$\sqrt n(\tilde\theta_n-\mu)$の極限分布が$\alpha$によらず$\Normal(0,\sigma^2)$であることを示し、$nE(\tilde\theta_n-\mu)^2$が$\sigma^2$に収束する$\alpha$をすべて求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:10-C1}\Nan{C}（目安50分。道具：\cref{def:10-godambe}、コーシー・シュワルツの不等式）\quad
+$(Z_i,Y_i)$は独立同分布で、$E(Y\mid Z)=\mu(Z;\beta_0)$、$\Var(Y\mid Z)=v(Z)$（$0<v<\infty$）とする。$\beta$は1次元で、$D(z)=\partial\mu(z;\beta_0)/\partial\beta$は$0$でない確率が正、$E[D^2/v]<\infty$とする。推定関数$w(z)(y-\mu(z;\beta))$（$E[w^2v]<\infty$、$E[wD]\ne0$）のうち、$A^{-1}BA^{-1}$が最小になる重み$w$を求めよ。ただし$A=E[wD]$を使ってよい。さらに、$\mu=e^{\beta z}$、$v=2\mu$のときの最適な推定方程式を書け。
+\end{enshu}
+
+\begin{enshu}\label{enshu:10-C2}\Nan{C}（目安60分。道具：縮小写像の原理）\quad
+\cref{thm:10-z}の(H1)--(H4)を仮定し、(H5)は仮定しない。確率が$1$に行く事象の上で、$\theta_0$の近くに$\Psi_n(\theta)=0$の根$\hat\theta_n$があり、可測にとれて、$\hat\theta_n\to\theta_0$（確率収束）かつ漸近正規であることを示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:10-C3}\Nan{C}（目安60分。道具：\cref{thm:10-delta}）\quad
+$(X_i,Y_i)$は独立に、相関係数$\rho\in(-1,1)$の2変量正規分布に従う。標本相関係数$r_n$の漸近分布を求めよ。それから分散安定化変換$z=\frac12\log\frac{1+r}{1-r}$を導き、$n=100$、$r_n=0.6$のときの$\rho$の近似95\%信頼区間を作れ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:10-D1}\Nan{D}（数時間以上。道具：\cref{kei:10-miss}）\quad
+定常なオルンシュタイン・ウーレンベック過程$\dd Y_t=-\theta(Y_t-\mu)\,\dd t+\sigma\,\dd W_t$を、長さ$\Delta$の区間ごとに積分した$X_i=\int_{(i-1)\Delta}^{i\Delta}Y_t\,\dd t$だけを観測する。$X_i$を独立な$\Normal(\Delta\mu,\tau^2)$と誤って$\mu$を推定するとき、この章のサンドイッチ分散（独立を前提にしたもの）と、$\sqrt n(\hat\mu-\mu)$の本当の漸近分散を比べよ。独立でない標本のための分散の推定量を1つ提案し、数値実験で確かめよ。
+\end{enshu}
