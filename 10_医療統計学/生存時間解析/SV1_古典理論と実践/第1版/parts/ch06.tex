@@ -1,0 +1,662 @@
+\chapter[パラメトリックモデル：ハザード形状の一覧]{パラメトリックモデル：\\ハザード形状の一覧}\label{ch:06}
+
+ある治療の試験で、患者を3年間追跡した。3年の時点で半数が生存している。費用と効果を比べるには、10年間の平均生存年数が要る。\cref{ch:04}のカプラン・マイヤー推定量は、追跡が終わった3年より先について何も言わない。先を語るには、ハザードの形について仮定を置き、有限個の母数をもつ分布を当てはめるしかない。これがパラメトリックモデルである。
+
+便利さの代わりに、危うさがある。3年までのデータにほぼ同じように合う二つの分布が、10年の時点では全く違う値を出すことがある。この章では、よく使う分布を「ハザードがどんな形になれるか」で整理し、どの形を選ぶと先の予測がどう決まるのかを調べる。
+
+\begin{goalbox}
+\begin{itemize}
+\item 主な生存時間分布について、母数の値ごとのハザードの形と、$t\to0$、$t\to\infty$ の挙動を言える。
+\item 密度の対数微分からハザードの形を判定する補題を証明し、ガンマ、対数正規、一般化ガンマ、逆ガウスの各分布に使える。
+\item 打ち切りのあるデータで、ワイブル分布の最尤推定量がいつ存在し、ただ一つに決まるかを証明できる。
+\item 区分指数モデルの尤度が、ポアソン回帰の尤度と定数倍だけ違うことを証明し、使い分けられる。
+\item コックス・スネル残差が何に従うかを、真の母数の場合と推定値を入れた場合に分けて言える。
+\item 追跡範囲の外への外挿が、モデルの仮定にどれだけ依存するかを説明できる。
+\end{itemize}
+\end{goalbox}
+
+\paragraph{前提}
+SV1 \cref{ch:02}（累積ハザード、累積ハザードによる変換）、\cref{ch:03}（ランダム打ち切りの尤度）、\cref{ch:04}（ノンパラメトリック推定量の一致性）。指数分布の打ち切り下の最尤推定と代表的な分布の定義は『医療統計学参考書』第9・10章と概念ノート『ハザード関数』を正本とし、ここでは繰り返さない。\cref{ch:05}の結果は使わない。
+
+\paragraph{記号}
+$T,C,\tilde T,\delta,\lambda,\Lambda,S$ は\cref{ch:02,ch:03}と同じである。この章の母数は、ここで定める意味で使う。
+
+\begin{center}\small
+\begin{tabular}{@{}L{0.30\linewidth}L{0.64\linewidth}@{}}
+\toprule
+記号 & 意味\\
+\midrule
+$f,\ \eta(t)=-f'(t)/f(t),\ \rho=S/f=1/\lambda$ & 密度、密度の対数微分の符号を変えたもの、ハザードの逆数\\
+$a,\ k$ & ワイブル分布の係数と形状（$\Lambda(t)=at^k$）。ゴンペルツの $a$ はハザードの初期値。$k$ はガンマと対数ロジスティックの形状にも使う\\
+$\theta$ & 尺度の母数（分布ごとに式で定める）。\cref{enshu:06-B5}と\cref{ch:08}ではハザード比に使う\\
+$\mu,\ \sigma$ & 対数時間の位置と尺度。逆ガウス分布では $\mu$ は平均\\
+$\nu,\ p,\ Q$ & 一般化ガンマ分布の母数（\cref{def:06-gg}）\\
+$D,\ t_{\max}$ & イベントの総数 $\sum_i\delta_i$、観測時間の最大値 $\max_i\tilde T_i$\\
+$\tau_m,\ E_{im},\ d_{im}$ & 区分指数モデルの区切り、個体 $i$ の区間 $m$ での観察時間とイベント指示\\
+$\kappa$ & \cref{prop:06-limit} では $Q^{-2}$、\cref{sec:06-rp} では節点（添字つき）\\
+$r_i$ & コックス・スネル残差。\cref{ch:08}の $r_i$（ハザードの倍率）とは別のもの\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+データの $\tilde T_i$ の実現値を、式の中では $t_i$ と書く。$\log$ は自然対数である。
+
+\paragraph{証明なしに使う定理}
+\cref{ch:02,ch:03,ch:04}の事実のうち (U8)（指数分布の和はガンマ分布）と (U10)（大数の強法則）のほかに、次を使う。
+\begin{description}[leftmargin=3.2em,style=sameline]
+\item[(V1)] ロピタルの定理（$0/0$ の形）と、中間値の定理。
+\item[(V2)] スターリングの公式：$x\to\infty$ で $\Gamma(x)=\sqrt{2\pi}\,x^{x-1/2}e^{-x}\{1+o(1)\}$。
+\item[(V3)] シェフェの補題：確率密度の列が、ほとんどすべての点で一つの確率密度に収束すれば、対応する分布はその分布に分布収束する（PR2 第7章）。
+\item[(V4)] $X\sim\Ga(\text{形状}\ \alpha,\text{率}\ 1)$ と $Y\sim\Ga(\text{形状}\ \beta,\text{率}\ 1)$ が独立なら、$X/(X+Y)\sim\Be(\alpha,\beta)$。
+\end{description}
+
+\section{追跡の外を語るには}\label{sec:06-shape}
+
+パラメトリックモデルを選ぶことは、ハザードの形の候補を選ぶことである。手術直後に危険が高くて次第に落ち着くのか、年齢とともに危険が増すのか、治療開始からしばらくして山を迎えるのか。形の言い方を先に決める。
+
+\begin{teigi}[ハザードの形]\label[teigi]{def:06-shape}
+$\lambda$ を $(0,\infty)$ の上の正の関数とする。定数なら\textbf{一定型}、狭義に増加（減少）するなら\textbf{単調増加型}（\textbf{単調減少型}）という。ある $t_0>0$ があって $(0,t_0]$ で狭義に増加し $[t_0,\infty)$ で狭義に減少するなら\textbf{山型}（単峰型）、逆に狭義に減少してから狭義に増加するなら\textbf{浴槽型}という。
+\end{teigi}
+
+$\lambda(t)=2t/(1+t^2)$ は、$t=1$ まで増えて後は減るので山型である。$\lambda(t)=2+\sin t$ は山と谷を繰り返すので、どれにも当たらない。\cref{fig:06-shapes}に四つの形を示す。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=72mm,height=46mm,xmin=0,xmax=5,ymin=0,ymax=2.2,
+  xlabel={$t$},ylabel={$\lambda(t)$},tick label style={font=\scriptsize},label style={font=\scriptsize},
+  title={\scriptsize 一定と単調},legend style={font=\tiny,draw=none,fill=none,at={(0.5,0.98)},anchor=north},legend columns=3]
+\addplot[thick,bkred,dashed,domain=0.06:5,samples=80]{0.5/sqrt(x)};
+\addplot[thick,bkblue,domain=0:5]{0.7};
+\addplot[thick,bkgreen,dashdotted,domain=0:5]{0.35*x};
+\legend{$k=0.5$,$k=1$,$k=2$}
+\end{axis}
+\begin{scope}[xshift=76mm]
+\begin{axis}[width=72mm,height=46mm,xmin=0,xmax=5,ymin=0,ymax=2.2,
+  xlabel={$t$},tick label style={font=\scriptsize},label style={font=\scriptsize},
+  title={\scriptsize 山型と浴槽型},legend style={font=\tiny,draw=none,fill=none,at={(0.5,0.98)},anchor=north},legend columns=2]
+\addplot[thick,bkblue,domain=0:5,samples=80]{2*x/(1+x*x)};
+\addplot[thick,bkorange,dashed,domain=0.04:5,samples=100]{0.4/sqrt(x)+0.05*x*x};
+\legend{山型,浴槽型}
+\end{axis}
+\end{scope}
+\end{tikzpicture}
+\caption{ハザードの四つの形。左はワイブル型の $\lambda\propto t^{k-1}$、右の山型は対数ロジスティック分布、浴槽型は二つのハザードの和の例である。}\label{fig:06-shapes}
+\end{figure}
+
+\section{主な分布}\label{sec:06-models}
+
+まず、$S$ が式で書けて、ハザードの形を微分だけで調べられる分布を並べる。母数はすべて正とし、ゴンペルツの $b$ だけは実数とする。
+
+\textbf{指数分布}は $\lambda=a$、$\Lambda=at$。\textbf{ワイブル分布}は $\Lambda(t)=at^k$、$\lambda(t)=akt^{k-1}$ で、$k<1$ なら単調減少（$\infty$ から $0$ へ）、$k=1$ なら指数分布、$k>1$ なら単調増加（$0$ から $\infty$ へ）である。『医療統計学参考書』の $\Lambda=(\gamma t)^\alpha$ とは、$a=\gamma^\alpha$、$k=\alpha$ で対応する。
+
+\textbf{ゴンペルツ分布}はハザードが時間の指数関数で、$\lambda(t)=ae^{bt}$ である。$b\ne0$ なら $\Lambda(t)=(a/b)(e^{bt}-1)$。$b>0$ なら単調増加（$a$ から $\infty$ へ）で、加齢による死亡の記述に使われる。$b=0$ なら指数分布。$b<0$ なら単調減少（$a$ から $0$ へ）で、このとき $\Lambda(t)\to a/\abs{b}<\infty$、
+\[
+\lim_{t\to\infty}S(t)=e^{-a/\abs b}>0
+\]
+となる。一部の人にはイベントが起こらない（$\Prob(T=\infty)>0$）分布である。\cref{ch:02}の意味で $T=\infty$ を許す。治癒を含むモデルの最も簡単な例になる。
+
+\textbf{対数ロジスティック分布}は $S(t)=\{1+(t/\theta)^k\}^{-1}$ で、$\log T$ がロジスティック分布に従う。
+
+\begin{meidai}[対数ロジスティックのハザード]\label[meidai]{prop:06-llog}\Shoumei\
+$x=t/\theta$ とおくと $\lambda(t)=(k/\theta)x^{k-1}/(1+x^k)$。$k\le1$ なら単調減少、$k>1$ なら山型で、頂点は $t=\theta(k-1)^{1/k}$。$t\to\infty$ では $\lambda(t)\to0$。$t\to0$ では、$k<1$ なら $\infty$、$k=1$ なら $1/\theta$、$k>1$ なら $0$ に近づく。
+\end{meidai}
+\begin{proof}
+$\lambda=-S'/S$ を計算すると式が出る。$x$ で微分すると
+\[
+\frac{\dd}{\dd x}\frac{x^{k-1}}{1+x^k}=\frac{x^{k-2}\{(k-1)-x^k\}}{(1+x^k)^2}.
+\]
+$k\le1$ なら分子は負である。$k>1$ なら $x^k<k-1$ で正、$x^k>k-1$ で負である。$t\to\infty$ では $\lambda(t)\sim k/t\to0$、$t\to0$ では $\lambda(t)\sim(k/\theta)x^{k-1}$。
+\end{proof}
+\noindent\textbf{依存}：微分のみ。\textbf{使われる場所}：\cref{tab:06-shape}、\cref{enshu:06-A2}、SV1 の加速モデルの章。
+
+\textbf{区分指数分布}は、区切り $0=\tau_0<\tau_1<\dots<\tau_{M-1}$（$\tau_M=\infty$）を決め、区間 $(\tau_{m-1},\tau_m]$ で $\lambda=\lambda_m>0$ とする（\cref{sec:06-pe}）。$t\to0$ で $\lambda_1$、$t\to\infty$ で $\lambda_M$ になる。区間を増やせば、どんな形の階段も作れる。
+
+\section{密度の対数微分からハザードの形を調べる}\label{sec:06-glaser}
+
+ガンマ分布や対数正規分布は、$S$ が不完全ガンマ関数や正規分布関数で書かれるので、$\lambda=f/S$ を直接微分しても符号が見えない。ところが密度の対数微分 $\eta=-f'/f$ は、ふつう短い式になる。$\eta$ の形から $\lambda$ の形を読む方法がある\cite{glaser1980}。
+
+鍵は次の恒等式である。$\rho=S/f=1/\lambda$ を微分すると $\rho'=\rho\eta-1$ となる。さらに、$\int_t^\infty\eta(u)f(u)\,\dd u=-\int_t^\infty f'(u)\,\dd u=f(t)$ を使うと、
+\begin{equation}
+\rho'(t)=\int_t^\infty\frac{f(u)}{f(t)}\{\eta(t)-\eta(u)\}\,\dd u .\label{eq:06-rho}
+\end{equation}
+右辺の符号は、$t$ より後で $\eta$ が $\eta(t)$ より大きいか小さいかで決まる。
+
+\begin{hodai}[$\eta$ によるハザードの形の判定]\label[hodai]{lem:06-glaser}\Shoumei\
+次を仮定する。(H1) $T$ は $(0,\infty)$ の上に、連続微分可能で正の密度 $f$ をもつ。(H2) $\eta=-f'/f$ は、ある $M>0$ より先の $[M,\infty)$ で単調である。このとき次が成り立つ。
+\begin{enumerate}[label=(\arabic*),leftmargin=2.6em]
+\item $\eta$ が $(0,\infty)$ で狭義に増加すれば、$\lambda$ は単調増加型。狭義に減少すれば、単調減少型。
+\item $\lim_{t\to\infty}\eta(t)=c\in[0,\infty]$ が存在し、$\lim_{t\to\infty}\lambda(t)=c$。
+\item $\eta$ が連続微分可能で、$(0,t^*)$ で $\eta'>0$、$(t^*,\infty)$ で $\eta'<0$ とする。このとき $\lambda$ は山型か単調減少型である。さらに $\lim_{t\to0}\lambda(t)=0$ なら山型である。
+\item $\eta$ が連続微分可能で、$(0,t^*)$ で $\eta'<0$、$(t^*,\infty)$ で $\eta'>0$ とする。このとき $\lambda$ は浴槽型か単調増加型である。さらに $\lim_{t\to0}\lambda(t)=\infty$ なら浴槽型である。
+\end{enumerate}
+\end{hodai}
+\begin{proof}
+\textbf{裾の準備。} (H2) より、$\eta$ の符号は十分大きい $t$ で変わらない。もし十分先で $\eta<0$ なら $f'=-\eta f>0$ で、正の関数 $f$ が増え続けるので $\int f=1$ に反する。よって十分先で $\eta\ge0$、すなわち $f$ は非増加である。可積分な非増加関数は $0$ に収束するので、$f(t)\to0$。また、十分先で $f'\le0$ なので $\int_t^\infty\abs{f'}<\infty$ で、$\int_t^\infty f'(u)\,\dd u=-f(t)$ となる。これで \cref{eq:06-rho} の導出が正当になる。実際、$S'=-f$ より $\rho'=-1-Sf'/f^2=\rho\eta-1$ で、$\int_t^\infty\eta f=f(t)$ だから
+\[
+\int_t^\infty\frac{f(u)}{f(t)}\{\eta(t)-\eta(u)\}\,\dd u=\eta(t)\frac{S(t)}{f(t)}-1=\rho'(t).
+\]
+
+(1) $\eta$ が狭義に増加すれば、\cref{eq:06-rho} の被積分関数は $u>t$ で負なので、$\rho'<0$。$\lambda=1/\rho$ は狭義に増加する。減少の場合は符号が逆になる。
+
+(2) 準備より十分先で $\eta\ge0$ かつ単調だから、極限 $c\in[0,\infty]$ がある。$S\to0$、$f\to0$、$S'=-f\ne0$ で、$f'/S'=\eta\to c$ だから、(V1) のロピタルの定理より $f/S\to c$（$c=\infty$ の場合も使える）。
+
+(3) $t\ge t^*$ では、$\eta$ は $[t,\infty)$ で狭義に減少するので、\cref{eq:06-rho} より $\rho'(t)>0$。$(0,t^*)$ では、$\rho'(t_0)=0$ となる点で $\rho''=\rho'\eta+\rho\eta'=\rho(t_0)\eta'(t_0)>0$ である。つまり $\rho'$ の零点では、$\rho'$ は必ず負から正へ変わる。零点が二つ $t_1<t_2$ あると仮定すると、$t_1$ の直後で $\rho'>0$ なので、$t_1$ の後で最初に $\rho'=0$ に戻る点 $t_3\le t_2$ があり、そこでは左側が正だから $\rho''(t_3)\le0$ となって矛盾する。よって零点は高々一つである。零点がなければ、$\rho'(t^*)>0$ と中間値の定理より $(0,t^*]$ で $\rho'>0$、全体で $\rho$ は増加し、$\lambda$ は単調減少型になる。零点 $t_0$ が一つあれば、そこで $\rho'$ は負から正へ変わるので、$\rho$ は減ってから増え、$\lambda$ は山型になる。$\lambda(0+)=0$ のとき単調減少は起こらない。正の減少関数の $0$ での極限は、その関数の値以上だからである。
+
+(4) (3) の不等号を逆にする。$t\ge t^*$ で $\rho'<0$ で、$(0,t^*)$ の零点では $\rho'$ は正から負へ変わる。零点がなければ $\lambda$ は単調増加、一つあれば浴槽型である。$\lambda(0+)=\infty$ なら単調増加は起こらない。
+\end{proof}
+\noindent\textbf{依存}：(V1)。\textbf{使われる場所}：\cref{prop:06-ln-ig,thm:06-gg}。
+
+\textbf{具体例。} ガンマ分布の密度は $f\propto t^{k-1}e^{-t/\theta}$ だから $\eta=(1-k)/t+1/\theta$ である。$k>1$ なら $\eta$ は狭義に増加し、$\lambda$ は単調増加で、$0$ から $1/\theta$ に近づく。$k<1$ なら単調減少で、$\infty$ から $1/\theta$ に近づく。$k=1$ は指数分布である。
+
+\textbf{仮定を外すと。} (3) から「$(t^*,\infty)$ で $\eta'<0$」だけを外す。$k>1$ のガンマ分布は、$(0,t^*)$ で $\eta'>0$ で $\lambda(0+)=0$ だが、先でも $\eta'>0$ で、$\lambda$ は山型でなく単調増加型である。$\lambda(0+)=0$ の条件を外したときに言えるのは、「山型か単調減少型」までである。実際に単調減少型になる例を挙げる。
+
+$\eta(t)=1+(t+0.9)e^{-t}$ をもつ密度 $f(t)=f(0+)\exp\{-\int_0^t\eta(s)\,\dd s\}$ を考える。$\eta'(t)=(0.1-t)e^{-t}$ だから、$\eta$ は $t^*=0.1$ まで増えて後は減り、$1$ に近づく。(3) の仮定は満たされる。ところが $\lambda$ は全体で減る。まず $f(0+)<1.9=\eta(0+)$ を示す。付表より $\eta(t)\le\eta(0.1)=1+e^{-0.1}<1.91$ で、$t\ge1$ では $\eta(t)\le\eta(1)=1+1.9e^{-1}<1.70$ である。よって
+\[
+\frac1{f(0+)}=\int_0^\infty e^{-\int_0^t\eta}\,\dd t\ge\int_0^1e^{-1.91t}\,\dd t+e^{-1.91}\int_0^\infty e^{-1.70u}\,\dd u=\frac1{1.91}+e^{-1.91}\Bigl(\frac1{1.70}-\frac1{1.91}\Bigr).
+\]
+付表より $e^{-1.91}=0.148$ なので、右辺は $0.533$ 以上で、$1/1.9=0.526$ より大きい。したがって $\rho'(0+)=\rho(0+)\eta(0+)-1=1.9/f(0+)-1>0$ である。$(0,0.1)$ に $\rho'$ の零点があれば、最初の零点では $\rho''\le0$ のはずだが、(3) の証明で見たとおり零点では $\rho''>0$ なので、矛盾する。$t\ge0.1$ でも (3) の証明より $\rho'>0$ である。よって $\rho$ は増加し、$\lambda$ は $\lambda(0+)=f(0+)$ から $1$ へ単調に減る。
+
+(H2) は裾の積分を使うための条件で、これが破れたときに結論がどうなるかは、この教材では調べていない。
+
+\begin{meidai}[対数正規分布と逆ガウス分布]\label[meidai]{prop:06-ln-ig}\Shoumei\
+(1) $\log T\sim\Normal(\mu,\sigma^2)$ の対数正規分布では、$\sigma$ がどんな値でも $\lambda$ は山型で、$t\to0$ でも $t\to\infty$ でも $0$ に近づく。
+
+(2) 密度
+\[
+f(t)=\sqrt{\frac{\phi}{2\pi t^3}}\exp\Bigl\{-\frac{\phi(t-\mu)^2}{2\mu^2t}\Bigr\}\qquad(\mu>0,\ \phi>0)
+\]
+の逆ガウス分布（inverse Gaussian distribution）では、$\lambda$ は山型で、$\lambda(0+)=0$、$\lambda(t)\to\phi/(2\mu^2)$。生存関数は、標準正規分布関数を $\Phi$ として
+\begin{equation}
+S(t)=\Phi\Bigl(\sqrt{\tfrac{\phi}{t}}\bigl(1-\tfrac t\mu\bigr)\Bigr)-e^{2\phi/\mu}\,\Phi\Bigl(-\sqrt{\tfrac{\phi}{t}}\bigl(1+\tfrac t\mu\bigr)\Bigr).\label{eq:06-igS}
+\end{equation}
+\end{meidai}
+\begin{proof}
+(1) $\log f=-\log t-(\log t-\mu)^2/(2\sigma^2)+\text{定数}$ より
+\[
+\eta(t)=\frac{\sigma^2+\log t-\mu}{\sigma^2t},\qquad\eta'(t)=\frac{1-\sigma^2-\log t+\mu}{\sigma^2t^2}.
+\]
+$t^*=e^{1+\mu-\sigma^2}$ の前で $\eta'>0$、後で $\eta'<0$ である。$t\to0$ では指数の中の $-(\log t)^2/(2\sigma^2)$ が勝って $f\to0$、$S\to1$ なので $\lambda\to0$。$t\to\infty$ では $\eta\to0$。\cref{lem:06-glaser} の (3) と (2) を使う。
+
+(2) $\log f$ を微分して
+\[
+\eta(t)=\frac3{2t}+\frac{\phi}{2\mu^2}-\frac{\phi}{2t^2},\qquad\eta'(t)=\frac{2\phi-3t}{2t^3}.
+\]
+$\eta'$ は $t=2\phi/3$ の前で正、後で負である。$t\to0$ で $f\to0$ なので $\lambda(0+)=0$、$t\to\infty$ で $\eta\to\phi/(2\mu^2)$。\cref{lem:06-glaser} の (3) と (2) を使う。
+
+\cref{eq:06-igS} を示す。$\alpha(t)=\sqrt{\phi/t}\,(1-t/\mu)$、$\beta(t)=-\sqrt{\phi/t}\,(1+t/\mu)$ とおく。$\alpha^2-\beta^2=-4\phi/\mu$ より、標準正規密度 $\varphi$ について $e^{2\phi/\mu}\varphi(\beta)=\varphi(\alpha)$。また $\alpha-\beta=2\sqrt{\phi/t}$ より $\alpha'-\beta'=-\sqrt{\phi}\,t^{-3/2}$。よって右辺の微分は $\varphi(\alpha)(\alpha'-\beta')=-f(t)$ である（$e^{(\ldots)}$ の定数は微分で変わらない）。$t\to0$ では $\alpha\to\infty$、$\beta\to-\infty$ で右辺は $1$ に近づく。$t\to\infty$ では $\alpha\to-\infty$、$\beta\to-\infty$ で $0$ に近づく。
+\end{proof}
+\noindent\textbf{依存}：\cref{lem:06-glaser}。\textbf{使われる場所}：\cref{tab:06-shape}、\cref{sec:06-extrap}、SV4 の初到達時刻。
+
+逆ガウス分布は、境界に向かって流れるブラウン運動が初めて境界に着く時刻の分布である。境界から離れる向きに流れるときは、到達しない確率が正になり、この式の分布ではない（SV4 で扱う）。
+
+対数正規分布のハザードは、必ず山を作って $0$ に下がる。\textbf{「年齢とともに危険が増え続ける」というデータには、母数をどう選んでも合わない}。当てはめの良さの指標が同じくらいでも、外挿では\cref{sec:06-extrap}のように違いが出る。
+
+\section{一般化ガンマ分布}\label{sec:06-gg}
+
+指数、ワイブル、ガンマは、一つの族にまとめられる。まとめると、どの簡単なモデルで足りるかを、尤度で比べられる。
+
+\begin{teigi}[一般化ガンマ分布]\label[teigi]{def:06-gg}
+$\theta,\nu,p>0$ として、密度
+\[
+f(t)=\frac{p}{\theta\,\Gamma(\nu/p)}\Bigl(\frac t\theta\Bigr)^{\nu-1}e^{-(t/\theta)^p}\qquad(t>0)
+\]
+をもつ分布を、一般化ガンマ分布（generalized gamma distribution）という\cite{stacy1962}。
+\end{teigi}
+
+$G=(T/\theta)^p$ と置き換えると、$G$ は形状 $\nu/p$、率 $1$ のガンマ分布に従う。これから $S(t)=\Prob\{G>(t/\theta)^p\}$ である。$p=1$ はガンマ分布（形状 $\nu$、尺度 $\theta$）、$\nu=p=k$ はワイブル分布（$a=\theta^{-k}$）、$\nu=p=1$ は指数分布である。\cref{fig:06-family}に包含関係を示す。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[font=\footnotesize,
+  n/.style={draw,rounded corners=1pt,inner sep=4pt,fill=bkblue!4},
+  m/.style={draw,rounded corners=1pt,inner sep=4pt,fill=bkorange!8},>=Stealth]
+\node[n] (gg) at (0,0) {一般化ガンマ $(\theta,\nu,p)$};
+\node[n] (w) at (-3.8,-1.6) {ワイブル};
+\node[n] (g) at (0,-1.6) {ガンマ};
+\node[n] (e) at (-1.9,-3.1) {指数};
+\node[m] (ln) at (4.6,-1.6) {対数正規};
+\draw[->] (gg)--(w) node[midway,left]{$\nu=p$};
+\draw[->] (gg)--(g) node[midway,right]{$p=1$};
+\draw[->] (w)--(e) node[midway,left]{$k=1$};
+\draw[->] (g)--(e) node[midway,right]{$\nu=1$};
+\draw[->,dashed] (gg)--(ln) node[midway,above,sloped]{極限 $Q\to0$};
+\end{tikzpicture}
+\caption{一般化ガンマ族の包含関係。実線は母数を固定して含むこと、破線は母数の極限として近づくことを表す。}\label{fig:06-family}
+\end{figure}
+
+\begin{teiri}[一般化ガンマのハザードの形]\label[teiri]{thm:06-gg}\Shoumei\
+\cref{def:06-gg} の分布のハザードは、次の五つの場合に分かれる。
+
+\begin{center}\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+母数 & 形 & $t\to0$ & $t\to\infty$\\
+\midrule
+$\nu=p=1$ & 一定 & $1/\theta$ & $1/\theta$\\
+$\nu\ge1,\ p\ge1$（上の行を除く） & 単調増加 & $\nu>1$ で $0$、$\nu=1$ で $f(0+)$ & $p>1$ で $\infty$、$p=1$ で $1/\theta$\\
+$\nu\le1,\ p\le1$（上の行を除く） & 単調減少 & $\nu<1$ で $\infty$、$\nu=1$ で $f(0+)$ & $p<1$ で $0$、$p=1$ で $1/\theta$\\
+$\nu<1,\ p>1$ & 浴槽型 & $\infty$ & $\infty$\\
+$\nu>1,\ p<1$ & 山型 & $0$ & $0$\\
+\bottomrule
+\end{tabular}
+\end{center}
+ここで $f(0+)=p/\{\theta\Gamma(1/p)\}$ は、$\nu=1$ のときの密度の $0$ での値である。
+\end{teiri}
+\begin{proof}
+$\eta(t)=(1-\nu)/t+(p/\theta^p)t^{p-1}$ だから、
+\begin{equation}
+t^2\eta'(t)=(\nu-1)+p(p-1)(t/\theta)^p.\label{eq:06-ggeta}
+\end{equation}
+右辺は $t$ について単調なので、$\eta$ は十分先で単調で、\cref{lem:06-glaser} の (H1), (H2) が成り立つ。また $\lambda(0+)=f(0+)$（$S(0+)=1$）で、$f\approx p\,(t/\theta)^{\nu-1}/\{\theta\Gamma(\nu/p)\}$ より、$\nu<1$ なら $\infty$、$\nu>1$ なら $0$ である。$t\to\infty$ の極限は、\cref{lem:06-glaser} の (2) により $\eta$ の極限に等しい。$p>1$ なら $(p/\theta^p)t^{p-1}\to\infty$、$p=1$ なら $1/\theta$、$p<1$ なら $0$ である。
+
+形は \cref{eq:06-ggeta} の符号で決まる。$\nu\ge1$ かつ $p\ge1$ で $\nu=p=1$ でなければ右辺は正なので単調増加（(1)）。$\nu\le1$ かつ $p\le1$ で $\nu=p=1$ でなければ負なので単調減少（(1)）。$\nu=p=1$ は指数分布である。$\nu<1$、$p>1$ では右辺は負から正へ一度だけ変わり、$\lambda(0+)=\infty$ なので、(4) より浴槽型。$\nu>1$、$p<1$ では正から負へ変わり、$\lambda(0+)=0$ なので、(3) より山型。
+\end{proof}
+\noindent\textbf{依存}：\cref{lem:06-glaser}。\textbf{使われる場所}：\cref{tab:06-shape}、\cref{enshu:06-A4}。
+
+\textbf{具体例。} $\nu=0.5$、$p=2$ なら浴槽型で、$\nu=3$、$p=0.5$ なら山型である。ワイブル（$\nu=p=k$）は二番目と三番目の行に入り、$k$ と $1$ の大小で増減が決まる。浴槽型と山型は、$\nu$ と $p$ が $1$ をはさんで別の側にあるときにだけ現れる。母数が二つしかないワイブルやガンマは、この二つの形を作れない。
+
+\subsection{対数正規は極限としてだけ含まれる}
+
+\begin{meidai}[対数正規への極限]\label[meidai]{prop:06-limit}\Shoumei\
+$\sigma>0$、$\mu$ を固定する。$Q\ne0$ に対し、$G\sim\Ga(\text{形状}\ Q^{-2},\text{率}\ 1)$ として $W_Q=\log(Q^2G)/Q$、$T_Q=e^{\mu+\sigma W_Q}$ とおく。このとき、$Q\to0$ で $T_Q$ は対数正規分布（$\log T\sim\Normal(\mu,\sigma^2)$）に分布収束する。$Q>0$ のとき、$T_Q$ は一般化ガンマ分布で、$p=Q/\sigma$、$\nu=1/(\sigma Q)$、$\theta=e^{\mu}Q^{2\sigma/Q}$ にあたる。どんな有限の母数の一般化ガンマ分布も、対数正規分布ではない。
+\end{meidai}
+\begin{proof}
+$\kappa=Q^{-2}$ と書く。$g=\kappa e^{Qw}$ と置換すると、$W_Q$ の密度は
+\[
+f_Q(w)=\abs Q\,\frac{g^{\kappa}e^{-g}}{\Gamma(\kappa)}=\frac{\abs Q\,\kappa^{\kappa}e^{-\kappa}}{\Gamma(\kappa)}\exp\{-\kappa(e^{Qw}-1-Qw)\}.
+\]
+(V2) より $\kappa^\kappa e^{-\kappa}/\Gamma(\kappa)=\sqrt{\kappa/(2\pi)}\,\{1+o(1)\}$ だから、前の因子は $1/\sqrt{2\pi}$ に近づく（$\abs Q\sqrt\kappa=1$）。指数の中は、各 $w$ で $e^{Qw}-1-Qw=Q^2w^2/2+O(\abs Q^3)$ より $-w^2/2$ に近づく。よって $f_Q(w)\to\varphi(w)$（標準正規密度）で、(V3) より $W_Q$ は $\Normal(0,1)$ に分布収束する。指数関数は連続だから、$T_Q$ も分布収束する。$Q>0$ なら $(T_Q/\theta)^{Q/\sigma}=G$ で、\cref{def:06-gg} の直後の変換に当てはまる。
+
+最後の主張を示す。対数正規の密度は、どんな $m$ についても $f(t)/t^m\to0$（$t\to0$）である。一般化ガンマの密度は $f(t)/t^{\nu-1}\to p/\{\theta^\nu\Gamma(\nu/p)\}>0$ である。二つは一致しない。
+\end{proof}
+\noindent\textbf{依存}：(V2)、(V3)。\textbf{使われる場所}：当てはめで母数 $Q$ を使う根拠（\cref{sec:06-extrap}）。
+
+ここで使った母数 $(\mu,\sigma,Q)$ はプレンティスの表し方\cite{prentice1974}で、$Q=1$ はワイブル、$Q=\sigma$ はガンマ、$Q=0$ を対数正規と定める。$Q<0$ では、$W_Q$ は $-W_{\abs Q}$ と同じ分布なので、$T_Q$ は $e^{2\mu}/T_{\abs Q}$ と同じ分布になる。$Q>0$ の分布を逆数で裏返したもので、\cref{def:06-gg} の形ではない。「対数正規は一般化ガンマの特別な場合である」という言い方は、この極限の意味に限る。尤度比検定で対数正規と一般化ガンマを比べるには $Q=0$ の点を含む表し方を使う。
+
+\section{スプライン型のモデル}\label{sec:06-rp}
+
+母数が二、三個の分布では、形が決まりすぎることがある。ロイストンとパーマーは、累積ハザードの対数を、対数時間の滑らかな曲線で表すことを提案した\cite{roystonparmar2002}。ワイブル分布では $\log\Lambda=\log a+k\log t$ が直線になる。これを曲げてよいようにする。
+
+\begin{teigi}[スプライン型のモデル]\label[teigi]{def:06-rp}
+$x=\log t$ とし、節点 $\kappa_{\min}=\kappa_0<\kappa_1<\dots<\kappa_q<\kappa_{q+1}=\kappa_{\max}$ を固定する。$j=1,\dots,q$ について $w_j=(\kappa_{\max}-\kappa_j)/(\kappa_{\max}-\kappa_{\min})$、
+\[
+v_j(x)=(x-\kappa_j)_+^3-w_j(x-\kappa_{\min})_+^3-(1-w_j)(x-\kappa_{\max})_+^3
+\]
+とおき（$(u)_+=\max(u,0)$）、$s(x)=\gamma_0+\gamma_1x+\sum_{j=1}^q\gamma_{j+1}v_j(x)$ として、$\Lambda(t)=e^{s(\log t)}$ とする。
+\end{teigi}
+
+\begin{meidai}[両端は直線]\label[meidai]{prop:06-rp}\Shoumei\
+(H1) すべての $x$ で $s'(x)>0$。このとき $\Lambda$ は分布の累積ハザードになり、$\lambda(t)=s'(\log t)\,e^{s(\log t)}/t$。また、$s$ は $x<\kappa_{\min}$ と $x>\kappa_{\max}$ で直線である。その傾きを $\gamma_{\mathrm L}$（$=\gamma_1$）、$\gamma_{\mathrm R}$ とすると、$t<e^{\kappa_{\min}}$ と $t>e^{\kappa_{\max}}$ では、$\lambda$ はワイブル型 $\gamma\,e^{c}t^{\gamma-1}$（$c$ は端の直線の切片）である。
+\end{meidai}
+\begin{proof}
+$x<\kappa_{\min}$ では $v_j=0$ で、$s$ は直線である。$x>\kappa_{\max}$ では、3次の係数は $1-w_j-(1-w_j)=0$。2次の係数は $3\{-\kappa_j+w_j\kappa_{\min}+(1-w_j)\kappa_{\max}\}$ で、$w_j\kappa_{\min}+(1-w_j)\kappa_{\max}=\kappa_{\max}-w_j(\kappa_{\max}-\kappa_{\min})=\kappa_j$ だから $0$ である。よって直線になる。直線の傾きは $s'$ の値なので、(H1) より $\gamma_{\mathrm L},\gamma_{\mathrm R}>0$ で、$x\to-\infty$ で $s\to-\infty$、$x\to\infty$ で $s\to\infty$。これと (H1) より、$\Lambda$ は $0$ から $\infty$ へ増加する。$\lambda=\Lambda'$ を合成関数の微分で求め、直線部分に $s=c+\gamma x$ を代入する。
+\end{proof}
+\noindent\textbf{依存}：微分のみ。\textbf{使われる場所}：\cref{tab:06-shape}、\cref{enshu:06-B4}。
+
+つまり、節点の外への外挿は、ワイブル型の仮定をしたのと同じである。端の傾き $\gamma_{\mathrm R}$ が $1$ より大きければハザードは先で増え続け、$1$ より小さければ減り続ける。中ほどは自由に曲がるが、外は自由ではない。(H1) は係数の値によっては破れるので、当てはめのときに確かめる。
+
+\section{ハザード形状の一覧}\label{sec:06-table}
+
+\begin{table}[htbp]
+\centering\footnotesize
+\caption{主な分布の生存関数とハザードの形（上）、累積ハザードとハザードの式（下）。$\mathrm{Ga}(x;k)=\Gamma(k)^{-1}\int_0^x u^{k-1}e^{-u}\dd u$ とおく。}\label{tab:06-shape}
+\begin{tabular}{@{}L{0.14\linewidth}L{0.34\linewidth}L{0.24\linewidth}L{0.20\linewidth}@{}}
+\toprule
+分布 & $S(t)$ & 形と母数 & $t\to0$／$t\to\infty$\\
+\midrule
+指数 & $e^{-at}$ & 一定 & $a$／$a$\\
+ワイブル & $e^{-at^k}$ & $k<1$ 減、$k=1$ 一定、$k>1$ 増 & $k<1$：$\infty$／$0$、$k=1$：$a$／$a$、$k>1$：$0$／$\infty$\\
+ゴンペルツ & $\exp\{-\Lambda(t)\}$ & $b<0$ 減、$b=0$ 一定、$b>0$ 増 & $a$／$b<0$ で $0$、$b=0$ で $a$、$b>0$ で $\infty$\\
+対数正規 & $\Phi\{(\mu-\log t)/\sigma\}$ & 常に山型 & $0$／$0$\\
+対数ロジスティック & $\{1+(t/\theta)^k\}^{-1}$ & $k\le1$ 減、$k>1$ 山 & $k<1$：$\infty$、$k=1$：$1/\theta$、$k>1$：$0$／$0$\\
+ガンマ & $1-\mathrm{Ga}(t/\theta;k)$ & $k<1$ 減、$k=1$ 一定、$k>1$ 増 & $k<1$：$\infty$、$k=1$：$1/\theta$、$k>1$：$0$／$1/\theta$\\
+一般化ガンマ & $1-\mathrm{Ga}((t/\theta)^p;\nu/p)$ & \cref{thm:06-gg} の五つ & \cref{thm:06-gg} の表\\
+区分指数 & $\exp\{-\Lambda(t)\}$ & 階段（任意の形） & $\lambda_1$／$\lambda_M$\\
+逆ガウス & \cref{eq:06-igS} & 常に山型 & $0$／$\phi/(2\mu^2)$\\
+スプライン型 & $\exp\{-e^{s(\log t)}\}$ & 節点の間は係数で曲がる。外はワイブル型 & $\gamma_{\mathrm L}<1$：$\infty$、$=1$：正の定数、$>1$：$0$／$\gamma_{\mathrm R}<1$：$0$、$=1$：正の定数、$>1$：$\infty$（$\gamma$ は端の傾き）\\
+\bottomrule
+\end{tabular}
+\medskip
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}L{0.17\linewidth}L{0.40\linewidth}L{0.37\linewidth}@{}}
+\toprule
+分布 & $\Lambda(t)$ & $\lambda(t)$\\
+\midrule
+指数 & $at$ & $a$\\
+ワイブル & $at^k$ & $akt^{k-1}$\\
+ゴンペルツ & $(a/b)(e^{bt}-1)$（$b=0$ では $at$） & $ae^{bt}$\\
+対数正規 & $-\log S(t)$ & $f(t)/S(t)$、$f$ は対数正規の密度\\
+対数ロジスティック & $\log\{1+(t/\theta)^k\}$ & $(k/\theta)x^{k-1}/(1+x^k)$、$x=t/\theta$\\
+ガンマ & $-\log S(t)$ & $f(t)/S(t)$、$f\propto t^{k-1}e^{-t/\theta}$\\
+一般化ガンマ & $-\log S(t)$ & $f(t)/S(t)$、$f$ は\cref{def:06-gg}\\
+区分指数 & $\sum_m\lambda_m\max\{0,\min(t,\tau_m)-\tau_{m-1}\}$ & $\lambda_m$（$\tau_{m-1}<t\le\tau_m$）\\
+逆ガウス & $-\log S(t)$ & $f(t)/S(t)$、$f$ は\cref{prop:06-ln-ig}\\
+スプライン型 & $e^{s(\log t)}$ & $s'(\log t)\,e^{s(\log t)}/t$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+すべての行の形と極限は、この章の\cref{prop:06-llog,lem:06-glaser,prop:06-ln-ig,thm:06-gg,prop:06-rp}と、$\Lambda$ の微分で示した（指数、ワイブル、ゴンペルツ、区分指数は式から直ちに分かる）。
+
+\section{打ち切りがあるときの最尤推定}\label{sec:06-mle}
+
+\paragraph{モデルと尤度}
+独立な組 $(T_i,C_i)$（$i=1,\dots,n$）で、各 $i$ で $T_i$ と $C_i$ が独立、$T_i$ は母数 $\psi$ の分布の密度 $f(t;\psi)$ と生存関数 $S(t;\psi)$ をもち、$C_i$ の分布は $\psi$ を含まないとする。これは\cref{thm:03-random}の仮定 (H1)〜(H4) で、$\tilde T_i$ は有限とする。\cref{thm:03-random}より、尤度は定数因子を除いて
+\begin{equation}
+\mathcal L(\psi)=\prod_{i=1}^nf(t_i;\psi)^{\delta_i}S(t_i;\psi)^{1-\delta_i}=\prod_{i=1}^n\lambda(t_i;\psi)^{\delta_i}e^{-\Lambda(t_i;\psi)},\label{eq:06-lik}
+\end{equation}
+対数尤度は $\ell(\psi)=\sum_i\delta_i\log\lambda(t_i;\psi)-\sum_i\Lambda(t_i;\psi)$ である。ゴンペルツの $b<0$ のように $\Prob(T=\infty)>0$ の場合は、$f$ を $(0,\infty)$ の上の（全積分が $1$ 未満の）密度と読む。$\Prob(T>c)$ は $T=\infty$ の分を含むので、打ち切られた人の寄与 $S(c)$ はそのまま使える。指数分布では $\hat a=D/\sum_it_i$ である（『医療統計学参考書』第10章）。
+
+一般の分布では、スコア $\partial\ell/\partial\psi=0$ を数値的に解く。正則条件のもとでは、$\hat\psi$ は漸近的に正規分布に従い、分散は観測情報量 $-\partial^2\ell/\partial\psi\partial\psi\transp$ の逆行列で推定する。関心のある一つの成分 $\psi_1$ だけを動かし、残りについて最大にした $\ell_p(\psi_1)=\max_{\psi_2}\ell(\psi_1,\psi_2)$ を\textbf{プロファイル対数尤度}（profile log-likelihood）という。$\{\psi_1:2\{\ell_p(\hat\psi_1)-\ell_p(\psi_1)\}\le3.84\}$ が近似的な95\%信頼区間になる（正則条件のもとでの尤度比の漸近分布による）。この章では漸近理論は証明しない\cite{kp2002}。
+
+\subsection{ワイブル分布の最尤推定量はいつ存在するか}
+
+$S=e^{-at^k}$ では、\cref{eq:06-lik} より
+\[
+\ell(a,k)=D\log a+D\log k+(k-1)\sum_i\delta_i\log t_i-a\sum_it_i^k .
+\]
+$k$ を固定すると $a$ について解けるので、$k$ だけの問題にできる。
+
+\begin{teiri}[ワイブルの打ち切り下の最尤推定]\label[teiri]{thm:06-weib}\Shoumei\
+(H1) すべての $t_i>0$。(H2) $t_i<t_{\max}$ を満たすイベント（$\delta_i=1$）が少なくとも一つある。このとき、$\ell(a,k)$ は $a>0,k>0$ の中にただ一つの最大点 $(\hat a,\hat k)$ をもつ。$\hat a=D/\sum_it_i^{\hat k}$ で、$\hat k$ はプロファイルスコア
+\begin{equation}
+g(k)=\frac Dk+\sum_i\delta_i\log t_i-D\,\frac{\sum_it_i^k\log t_i}{\sum_it_i^k}=0\label{eq:06-score}
+\end{equation}
+のただ一つの正の解である。(H2) は必要でもある。すなわち、(H1) のもとで (H2) が破れると最尤推定量はない。
+\end{teiri}
+\begin{proof}
+(H2) より $D\ge1$。$k$ を固定すると、$\partial\ell/\partial a=D/a-\sum t_i^k=0$ の解 $a_k=D/\sum t_i^k$ がただ一つの最大点である（$a\mapsto\ell$ は狭義凹で、$\log a$ の項があるので両端で $-\infty$）。代入して
+\[
+\ell_p(k)=\ell(a_k,k)=D\log D-D-D\log\sum_it_i^k+D\log k+(k-1)\sum_i\delta_i\log t_i .
+\]
+微分すると $\ell_p'=g$。重み $w_i(k)=t_i^k/\sum_lt_l^k$（和は $1$）による $\log t_i$ の平均を $\E_w$ と書くと $g(k)=D/k+\sum\delta_i\log t_i-D\,\E_w[\log t]$ で、商の微分により $\frac{\dd}{\dd k}\E_w[\log t]=\E_w[(\log t)^2]-\{\E_w[\log t]\}^2=\Var_w(\log t)\ge0$。よって
+\[
+g'(k)=-D/k^2-D\,\Var_w(\log t)<0 .
+\]
+すなわち $\ell_p$ は狭義凹で、$g$ は狭義に減少する。
+
+$k\to0$ では $\E_w[\log t]$ は有界なので $g\to\infty$。$k\to\infty$ では重みが $t_i=t_{\max}$ の人に集中して $\E_w[\log t]\to\log t_{\max}$ となり、
+\[
+g(k)\to\sum_i\delta_i\log t_i-D\log t_{\max}=-\sum_i\delta_i\log\frac{t_{\max}}{t_i}<0
+\]
+（(H2) より少なくとも一つの項が正）。$g$ は連続なので、中間値の定理より $g=0$ の解がただ一つあり、そこで $\ell_p$ は最大になる。任意の $(a,k)$ で $\ell(a,k)\le\ell_p(k)\le\ell_p(\hat k)$ で、等号は $k=\hat k$ かつ $a=a_{\hat k}$ のときだけである。
+
+必要性。$D=0$ なら $\ell=-a\sum t_i^k<0$ の上限 $0$ は達成されない。$D\ge1$ で全イベントが $t_{\max}$ で起きていれば、$\sum\delta_i\log t_i=D\log t_{\max}\ge D\,\E_w[\log t]$ より $g(k)\ge D/k>0$ で、$\ell_p$ は増え続ける。
+\end{proof}
+\noindent\textbf{依存}：\cref{eq:06-lik}、(V1)。\textbf{使われる場所}：\cref{reidai:06-weib}、\cref{enshu:06-B2,enshu:06-C1,enshu:06-C2}。
+
+イベントが二つ以上の異なる時刻で起きていれば、小さいほうが $t_{\max}$ より小さいので (H2) が成り立つ。打ち切りがないときは、全部のイベントが同じ時刻でなければよい。\textbf{(H2) を外す}と、たとえば打ち切り $2$ とイベント $5,5$ のデータでは、$t_{\max}=5$ で全イベントがそこにあるので $k\to\infty$ で尤度が増え続け、推定量がない。分布が一点 $5$ に集中していくことに相当する。
+
+情報量の逆行列の $k$ の成分は、$-1/\ell_p''(\hat k)$ に等しい。実際、$\ell_a(a_k,k)=0$ を $k$ で微分すると $a_k'=-\ell_{ak}/\ell_{aa}$ なので、$\ell_p''=\ell_{kk}-\ell_{ak}^2/\ell_{aa}$ で、これは $2\times2$ 行列の逆行列の公式の分母と一致する。だから $\hat k$ の標準誤差は $1/\sqrt{-g'(\hat k)}$ である。
+
+\begin{reidai}[ワイブルの当てはめを手で追う]\label[reidai]{reidai:06-weib}
+5人の生存時間（月、$+$ は打ち切り）が $1,\ 2^+,\ 3,\ 4,\ 6^+$ であった。個体は独立で、打ち切り時刻は生存時間と独立、打ち切りの分布は母数を含まないとする。ワイブル分布を当てはめる。$\hat k$ が $1.5$ と $2$ の間にあることを示し、$k=1.5$ からニュートン法を1回行え。
+\end{reidai}
+\begin{kaitou}{reidai:06-weib}
+$D=3$、イベントは $1,3,4$、$t_{\max}=6$ で (H2) が成り立つ。付表より $\log2=0.6931$、$\log3=1.0986$、$\log4=1.3863$、$\log6=1.7918$。$\sum\delta_i\log t_i=1.0986+1.3863=2.4849$。$k=2$ では $t^2=1,4,9,16,36$（和 $66$）で $\sum t^2\log t=99.35$、$g(2)=1.5+2.4849-3\times99.35/66=-0.531$。$k=1.5$ では $t^{1.5}=t\sqrt t=1,\ 2.828,\ 5.196,\ 8,\ 14.697$（和 $31.72$）で $\sum t^{1.5}\log t=45.09$ より
+\[
+g(1.5)=2+2.4849-3\times\frac{45.09}{31.72}=0.220>0 .
+\]
+よって $1.5<\hat k<2$。$k=1.5$ で $\sum t^{1.5}(\log t)^2=70.19$ なので $\Var_w=70.19/31.72-(45.09/31.72)^2=0.192$、$-g'(1.5)=3/2.25+3\times0.192=1.909$、
+\[
+k_1=1.5+\frac{0.220}{1.909}=\mathbf{1.62}.
+\]
+計算機で解くと $\hat k=1.623$、$\hat a=3/\sum t^{\hat k}=0.079$ である。$\hat k$ の標準誤差は $1/\sqrt{-g'(\hat k)}=0.77$ と大きく、5人の資料では $k=1$（指数分布）を否定できない。
+\end{kaitou}
+
+ガンマ、対数正規、一般化ガンマの打ち切り下の尤度には $S$ に不完全ガンマ関数や正規分布関数が入り、解を式で書けない。数値的に最大化する。最大点の存在や一意性は、この章では調べていない。
+
+\section{区分指数モデルとポアソン回帰}\label{sec:06-pe}
+
+ハザードの形を分布で決めたくないときは、区間ごとに定数とする。共変量 $z_i$ をもつ個体のハザードを、$t\in(\tau_{m-1},\tau_m]$ で
+\begin{equation}
+\lambda_i(t)=\lambda_m\,e^{\beta\transp z_i}\label{eq:06-pe}
+\end{equation}
+とする。個体 $i$ の区間 $m$ での観察時間と、イベント指示を
+\[
+E_{im}=\max\{0,\ \min(t_i,\tau_m)-\tau_{m-1}\},\qquad d_{im}=\delta_i\,\ind(\tau_{m-1}<t_i\le\tau_m)
+\]
+とおく。$E_{im}=0$ なら $d_{im}=0$ である。
+
+\begin{teiri}[区分指数とポアソン回帰]\label[teiri]{thm:06-pois}\Shoumei\
+(H1) 個体 $i$ のハザードが\cref{eq:06-pe}の形である。(H2) $\mathcal L$ は\cref{eq:06-lik}の右辺 $\prod_i\lambda_i(t_i)^{\delta_i}e^{-\Lambda_i(t_i)}$ とする。このとき、$E_{im}>0$ の組 $(i,m)$ について、$d_{im}$ が平均 $\mu_{im}=E_{im}\lambda_me^{\beta\transp z_i}$ の独立なポアソン分布に従う、という仮の模型の尤度を $\mathcal L_{\mathrm{Po}}$ とすると、
+\[
+\mathcal L_{\mathrm{Po}}(\lambda,\beta)=\mathcal L(\lambda,\beta)\times\prod_{E_{im}>0}E_{im}^{d_{im}}.
+\]
+右の積は母数を含まない。
+\end{teiri}
+\begin{proof}
+$d_{im}\in\{0,1\}$ なので $d_{im}!=1$ である。$\mathcal L_{\mathrm{Po}}=\prod\mu_{im}^{d_{im}}e^{-\mu_{im}}=\prod E_{im}^{d_{im}}\cdot\prod(\lambda_me^{\beta\transp z_i})^{d_{im}}\cdot\exp(-\sum_{i,m}E_{im}\lambda_me^{\beta\transp z_i})$。個体ごとにまとめる。$d_{im}$ が $1$ になるのはイベントの起きた区間だけなので、第2の積は $\prod_i\lambda_i(t_i)^{\delta_i}$。また $\sum_mE_{im}\lambda_me^{\beta\transp z_i}=\Lambda_i(t_i)$。よって残りは\cref{eq:06-lik}に等しい。
+\end{proof}
+\noindent\textbf{依存}：\cref{eq:06-lik}。\textbf{使われる場所}：\cref{reidai:06-pe}、\cref{enshu:06-A3,enshu:06-B5}。
+
+打ち切りの仮定は、この等式の証明には使わない。使うのは、$\mathcal L$ がデータの尤度であると言うためである。共変量を固定して\cref{thm:03-random}の仮定が成り立てばよい。\textbf{(H1) を外す}と、等式は成り立たなくなる。区間を $(0,\infty)$ の一つだけとし、ハザードが $\lambda(t)=t$ の一人が $t=2$ でイベントを起こしたとする。尤度は $\lambda(2)e^{-\Lambda(2)}=2e^{-2}$ である。一方、定数 $\lambda_1$ を使うポアソンの尤度を $E_{11}=2$ で割ると $\lambda_1e^{-2\lambda_1}$ で、その最大値は $1/(2e)$ である。$e<4$ より $1/(2e)<2e^{-2}$ だから、どんな $\lambda_1$ を選んでも一致しない。
+
+定数倍の違いなので、最尤推定量、観測情報量、尤度比統計量は一致する。ポアソン回帰のソフトウェアに、$d_{im}$ を応答、区間と共変量を説明変数、$\log E_{im}$ をオフセット（係数を $1$ に固定した項）として渡せばよい\cite{holford1980,lairdolivier1981}。同じ共変量をもつ人の群では、$D_{gm}=\sum d_{im}$、$E_{gm}=\sum E_{im}$ とまとめても、母数を含まない因子が変わるだけである。
+
+共変量がないときは $\hat\lambda_m=d_m/E_m$（$E_m>0$）である。$d_m=0$ の区間は $\hat\lambda_m=0$ となり、母数空間の端に来る。$E_m=0$ の区間の $\lambda_m$ は決まらない。
+
+$d_{im}$ は\textbf{本当に独立なポアソン分布に従うのではない}。同じ人の $d_{i1},d_{i2},\dots$ は高々一つしか $1$ にならない。$E_{im}$ も確率変数である。ポアソン回帰は同じ尤度をもつ計算の道具であり、推定量の分布のように、データの確率分布を使う議論を、ポアソン模型から借りてはならない。
+
+上の恒等式は、どんな区切りについても成り立つ代数的な等式である。ただし、推定として意味をもたせるには、区切りをデータを見ずに決める。たとえば、観測時間が最大の人がただ一人でイベントを起こしているとき、その時刻の直前に区切りを置いて最後の区間の幅を $\varepsilon$ にすると、その区間の $\hat\lambda$ は $1/\varepsilon$ になり、対数尤度は $\varepsilon\to0$ で際限なく大きくなる。区切りを尤度の最大化で決めてはならない。
+
+\begin{reidai}[二つの区間]\label[reidai]{reidai:06-pe}
+6人の生存時間（年）が $0.5,\ 1.2^+,\ 1.8,\ 2.5,\ 3^+,\ 4$ であった。個体は独立で、打ち切り時刻は生存時間と独立、打ち切りの分布は母数を含まないとする。区切りを2年とする区分指数モデルで、$\hat\lambda_1,\hat\lambda_2$、3年の生存確率を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:06-pe}
+区間 $(0,2]$：イベントは $0.5$ と $1.8$ の2件、観察時間は $0.5+1.2+1.8+2+2+2=9.5$ 人年。区間 $(2,\infty)$：イベントは $2.5$ と $4$ の2件、観察時間は $0.5+1+2=3.5$ 人年。よって $\hat\lambda_1=2/9.5=\mathbf{0.211}$、$\hat\lambda_2=2/3.5=\mathbf{0.571}$（年${}^{-1}$）。$\Lambda(3)=2\hat\lambda_1+\hat\lambda_2=0.421+0.571=0.992$ で、付表より $e^{-1}=0.3679$、$e^{0.008}=1.008$ だから $S(3)=0.3679\times1.008=\mathbf{0.371}$。
+\end{kaitou}
+
+\section{コックス・スネル残差}\label{sec:06-cs}
+
+当てはめたモデルが正しいかを調べたい。個体ごとに分布が違うので、観測時刻をそのまま比べても分からない。\cref{thm:02-exp1}は、累積ハザードで目盛りを付け替えると、どの分布も標準指数分布になると言っていた。これを残差にする。
+
+\begin{teigi}[コックス・スネル残差]\label[teigi]{def:06-cs}
+当てはめた累積ハザードを $\hat\Lambda_i$ とするとき、$r_i=\hat\Lambda_i(\tilde T_i)$ を個体 $i$ のコックス・スネル残差（Cox--Snell residual）という\cite{coxsnell1968}。
+\end{teigi}
+
+打ち切られた人の残差は、イベントが起きるより前の値なので、これも打ち切られた値として扱う。
+
+\begin{teiri}[真の母数の残差]\label[teiri]{thm:06-cs}\Shoumei\
+(H1) $T$ と $C$ は独立で、$C$ は $(0,\infty]$ に値をとる。(H2) $\Prob(T<\infty)=1$ で、$T$ の分布関数は連続である。$\Lambda$ を $T$ の累積ハザードとし（$\Lambda(\infty)=\infty$）、$X=\Lambda(T)$、$U=\Lambda(C)$ とおく。このとき $X\sim\Ex(1)$（率 $1$）で、$X$ と $U$ は独立である。さらに確率 $1$ で、$\Lambda(\tilde T)=\min(X,U)$、$\delta=\ind(X\le U)$ である。
+\end{teiri}
+\begin{proof}
+(H2) と\cref{thm:02-exp1}より $X\sim\Ex(1)$。$\Lambda$ は単調なので可測で、(H1) より $X=\Lambda(T)$ と $U=\Lambda(C)$ は独立。$\Lambda$ は非減少だから $\Lambda(\min(T,C))=\min(X,U)$。$T\le C$ なら $X\le U$ である。$T>C$ なら $X\ge U$ で、$X=U$ となる確率は、独立性より $\int\Prob(X=u)\,\dd\Prob_U(u)=0$（$u<\infty$ では指数分布が点に確率をもたず、$X<\infty$ なので $u=\infty$ の分も $0$）。よって $T>C$ なら確率 $1$ で $X>U$。
+\end{proof}
+\noindent\textbf{依存}：\cref{thm:02-exp1}。\textbf{使われる場所}：\cref{sec:06-cs}の残差のプロット。
+
+つまり、真の母数を使った $(r_i,\delta_i)$ は、\textbf{標準指数分布の右側打ち切り標本}になる。打ち切りの分布は $\Lambda(C)$ の分布である。だから、組 $(T_i,C_i)$ が独立で同じ分布に従えば、$(r_i,\delta_i)$ から作ったネルソン・アーレン推定量 $\hat H$ は、$\Prob\{\min(X,U)\ge x\}>0$ である $x$ で $x$ に概収束する。\cref{thm:04-consist}の仮定は、$(r_i,\delta_i)$ が独立で同じ分布（上の仮定）、イベントの分布が連続（$X$ は指数分布）、$x$ の直前まで観察される確率が正、$X$ と $U$ の独立（\cref{prop:03-random}より、独立打ち切りになる）で、すべて満たされる。共変量によって分布が違う場合は、この定理だけでは言えない。実際には $\hat\Lambda$ を推定して使い、直線から系統的にずれれば、当てはめたモデルが合っていないと疑う。
+
+\textbf{(H2) を外す}と、幾何分布では $\Lambda(T)$ は指数分布にならない（\cref{cex:02-exp1}）。\textbf{(H1) を外す}と、$T\sim\Ex(1)$、$C=T/2$ では $X=T$ は指数分布だが、全員 $\delta=0$、$\min(X,U)=T/2$ となり、打ち切り標本の形にならない。$U=T/2$ の分布は $\Ex(\text{率}\ 2)$ である。これと同じ分布の $U$ が $X$ と独立なら $\Prob(X\le U)=1/3$ になるはずだが、実際は $0$ である。
+
+\paragraph{推定値を入れると、正確ではなくなる}
+
+$\hat\Lambda$ を同じデータから推定すると、$r_i$ はもう独立な指数標本ではない。指数分布で打ち切りがない場合に、正確な分布が出る。
+
+\begin{meidai}[推定した指数分布の残差]\label[meidai]{prop:06-csplug}\Shoumei\
+(H1) $T_1,\dots,T_n$（$n\ge2$）は独立で、$\Ex(\text{率}\ \lambda)$ に従う。(H2) 打ち切りはなく、$\hat\lambda=1/\bar T$、$r_i=\hat\lambda T_i$ とする。このとき、$\sum_ir_i=n$ であり、$r_1/n\sim\Be(1,n-1)$、すなわち $\Prob(r_1>x)=(1-x/n)^{n-1}$（$0\le x<n$）。
+\end{meidai}
+\begin{proof}
+$r_i=nT_i/\sum_lT_l$ より和は $n$。$r_1/n=T_1/(T_1+\sum_{l\ge2}T_l)$ で、(U8) より $\lambda\sum_{l\ge2}T_l\sim\Ga(\text{形状}\ n-1,\text{率}\ 1)$ は $\lambda T_1$ と独立だから、(V4) で $\Be(1,n-1)$ になる。密度 $(n-1)(1-u)^{n-2}$ を積分する。
+\end{proof}
+\noindent\textbf{依存}：(U8)、(V4)。\textbf{使われる場所}：\cref{enshu:06-B3,enshu:06-C2}。
+
+$n$ が大きければ $(1-x/n)^{n-1}\to e^{-x}$ で指数分布に近づくが、有限の $n$ では違う。$n=5$ なら $\Prob(r_1>2)=0.6^4=0.130$（指数分布では $e^{-2}=0.135$）で、$r_1$ は $5$ を超えられない。打ち切りがある指数分布やワイブル分布でも、\cref{thm:06-weib}の $\hat a$ の式から $\sum_ir_i=\hat a\sum t_i^{\hat k}=D$ が恒等的に成り立つ。残差の和はイベント数に必ず一致するので、和の一致は当てはまりの証拠にならない。残差のプロットは、モデルの誤りを見つける道具であって、正しさの検定ではない。
+
+\section{モデルの選択と外挿}\label{sec:06-extrap}
+
+母数の数が違うモデルを比べるには、$\mathrm{AIC}=-2\ell(\hat\psi)+2\times(\text{母数の数})$ が小さいほうを選ぶ方法がある。包含関係にあるモデルは尤度比検定で比べられる。どちらも、\textbf{観測した範囲での当てはまり}しか測らない。
+
+\paragraph{二つの分布が観測範囲で似ているとき}
+$S(1)=0.8$、$S(3)=0.4$ を満たすワイブル分布と対数正規分布を作る。付表で解くと、ワイブルは $a=-\log0.8=0.223$、$k=\log\{-\log0.4/(-\log0.8)\}/\log3=1.286$、対数正規は $\Phi((0-\mu)/\sigma)=0.2$、$\Phi((\log3-\mu)/\sigma)=0.6$ より $\mu=0.844$、$\sigma=1.003$ である。\cref{fig:06-extrap}のとおり、3までは違いが小さく（$t=2$ で $0.580$ と $0.560$）、先で大きく開く。$t=10$ の生存確率は $0.013$ と $0.073$、平均は $2.97$ と $3.85$ である。データが3までしかなければ、二つを見分けるのは難しい。それでも、平均の差は約0.9年になる。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=110mm,height=55mm,xmin=0,xmax=10,ymin=0,ymax=1,xlabel={$t$（年）},ylabel={$S(t)$},
+  tick label style={font=\scriptsize},label style={font=\scriptsize},legend style={font=\scriptsize,draw=none}]
+\addplot[thick,bkorange,dashed] coordinates {(0,1)(0.25,0.963)(0.5,0.913)(1,0.800)(1.5,0.687)(2,0.580)(2.5,0.484)(3,0.400)(4,0.265)(5,0.171)(6,0.107)(7,0.066)(8,0.039)(9,0.023)(10,0.013)};
+\addplot[thick,bkblue] coordinates {(0,1)(0.25,0.987)(0.5,0.937)(1,0.800)(1.5,0.669)(2,0.560)(2.5,0.471)(3,0.400)(4,0.295)(5,0.223)(6,0.173)(7,0.136)(8,0.109)(9,0.089)(10,0.073)};
+\draw[gray,densely dotted] (axis cs:3,0)--(axis cs:3,1);
+\node[font=\scriptsize,gray,anchor=west] at (axis cs:3.05,0.9) {追跡の終わり};
+\legend{ワイブル,対数正規}
+\end{axis}
+\end{tikzpicture}
+\caption{$S(1)$ と $S(3)$ が一致するワイブル分布と対数正規分布。}\label{fig:06-extrap}
+\end{figure}
+
+\paragraph{外挿の実験}
+真の分布を対数ロジスティック $S(t)=\{1+(t/3)^{1.5}\}^{-1}$ とし、3年で追跡を打ち切り（途中の脱落は年 $0.05$ の率の指数分布）、$n=300$ の標本に六つのモデルを当てはめて、10年の境界内平均生存時間 $\mathrm{RMST}(10)=\int_0^{10}S(t)\,\dd t$ を推定した。反復は1000回、シード、合否の基準（正しいモデルの偏りが $\max(3\times\text{標準誤差},0.05)$ 年以下、当てはめの失敗が1\%以下など）は実行前に固定した。真の値は $4.09$ 年である。結果を\cref{tab:06-sim}と\cref{fig:06-sim}に示す。
+
+ここでの一般化ガンマは、\cref{prop:06-limit}の母数 $(\mu,\sigma,Q)$ で当てはめた。$Q$ は正負と $0$ の値をとれる（$Q=0$ は対数正規）ので、\cref{def:06-gg}より広く、対数正規を含む。計算では、$\abs Q<0.02$ の場合を対数正規の式に置き換えた。
+
+\begin{table}[htbp]
+\centering\small
+\caption{$\mathrm{RMST}(10)$ の推定（偏りのモンテカルロ標準誤差はいずれも $0.012$ 年以下）。AIC は、そのモデルの AIC が六つの中で最小になった割合。}\label{tab:06-sim}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+当てはめるモデル & 偏り（年） & 標準偏差 & $S(3)$ の平均 & AIC\\
+\midrule
+指数 & $-0.07$ & $0.24$ & $0.515$ & $0.3\%$\\
+ワイブル & $-0.53$ & $0.24$ & $0.494$ & $25.5\%$\\
+ゴンペルツ & $-0.80$ & $0.28$ & $0.497$ & $2.0\%$\\
+対数正規 & $+0.18$ & $0.26$ & $0.510$ & $25.4\%$\\
+対数ロジスティック（正しい） & $-0.01$ & $0.24$ & $0.499$ & $46.3\%$\\
+一般化ガンマ & $-0.24$ & $0.37$ & $0.499$ & $0.5\%$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.85\linewidth]{第1版/figs/ch06_extrap.pdf}
+\caption{当てはめた生存関数の、1000回の平均。縦線は追跡の終わり。}\label{fig:06-sim}
+\end{figure}
+
+三つのことが読める。第一に、$S(3)$ はどのモデルもほぼ同じ（真の値 $0.5$ との差は $0.015$ 以下）なのに、$\mathrm{RMST}(10)$ の偏りは $-0.80$ から $+0.18$ 年まで広がる。第二に、AIC は正しいモデルを選ぶとは限らない。半分以上の反復で、別のモデルが最小になった。第三に、母数が多いことは保険にならない。一般化ガンマは対数ロジスティックを含まないので偏りが残り、ばらつきは大きい。指数分布の偏りが小さいのは、この設定でたまたま上下の誤差が打ち消し合ったためと考えられ、指数分布を勧める根拠にはならない。
+
+この実験は一つの設定での結果で、どのモデルがいつも外挿に強いかを示すものではない。外挿を使うときは、形の仮定をデータの外に持ち出していることを明記し、複数のモデルの結果を並べて、医学の知識に照らして候補を絞る。
+
+\begin{warnbox}
+\begin{itemize}
+\item ハザードの形は母数の範囲で変わる。「対数ロジスティックは山型」は $k>1$ のときだけで、$k\le1$ では単調減少である。
+\item 対数正規は一般化ガンマに、母数の極限としてだけ含まれる。
+\item ワイブル分布の母数は書き方が複数ある（$at^k$、$(\gamma t)^\alpha$、尺度 $\theta$）。比例ハザードの係数と加速モデルの係数の対応は、符号だけでは決まらない（SV1 の加速モデルの章）。
+\item 区分指数の計算でポアソン回帰を使っても、イベント数がポアソン分布に従うわけではない。
+\item コックス・スネル残差が指数分布の打ち切り標本になるのは、真の母数を入れたときである。
+\end{itemize}
+\end{warnbox}
+
+\begin{linkbox}
+\textbf{使う}：\cref{thm:02-exp1,thm:03-random,thm:04-consist}。\textbf{先で使う}：加速モデルと比例ハザードモデルの章（ワイブル、対数ロジスティック）、コックスモデルの章（\cref{enshu:06-B5}では区分指数の基準ハザードを最大化で消した。\cref{thm:08-profile}は同じ考え方である）、SV4（ハザードの形を、潜在的な確率過程の初到達時刻から説明する）。
+\end{linkbox}
+
+\begin{summarybox}
+\begin{itemize}
+\item ハザードの形は、密度の対数微分 $\eta=-f'/f$ の形から読める。$\eta$ の裾が単調なら、$\eta$ の単調性は $\lambda$ に移り、$\lambda(\infty)=\eta(\infty)$。$\eta$ が一度だけ向きを変える場合は、$0$ の近くの $\lambda$ の値で山型・浴槽型を決める。
+\item 一般化ガンマは、ガンマとワイブルを含み、$\nu,p$ と $1$ の大小で五つの形に分かれる。対数正規は極限。
+\item ワイブルの最尤推定量がただ一つ存在する条件は、観測時間の最大値より小さい時刻のイベントがあること。
+\item 区分指数の尤度は、オフセット $\log E_{im}$ のポアソン回帰と定数倍の違いしかない。
+\item $T$ と $C$ が独立で、分布が連続なら、真の母数のコックス・スネル残差は標準指数分布の打ち切り標本。推定値を入れると正確ではない。
+\item 観測範囲の当てはまりは、外挿の正しさを保証しない。
+\end{itemize}
+\textbf{この章の訳語}：ハザードの形 hazard shape／山型 unimodal, hump-shaped／浴槽型 bathtub-shaped／一般化ガンマ分布 generalized gamma distribution／区分指数モデル piecewise exponential model／プロファイル尤度 profile likelihood／外挿 extrapolation／境界内平均生存時間 restricted mean survival time。
+\end{summarybox}
+
+\section{演習}\label{sec:06-enshu}
+
+数値は、四則演算・平方根と付表（指数・対数）で求める。使う道具は A だけに書いた。
+
+打ち切りのある資料では、ことわらない限り、個体は互いに独立で、打ち切り時刻は生存時間と独立（群があるときは群ごとに独立）、打ち切りの分布は母数を含まないとする。
+
+\begin{enshu}[\Nan{A} 使う道具：\cref{sec:06-models}。目安10分]\label{enshu:06-A1}
+ハザードが $\lambda(t)=0.2\,e^{-0.4t}$（$t$ は年）の分布を考える。(1) $\Lambda(t)$ と $S(t)$ を求めよ。(2) $\lim_{t\to\infty}S(t)$ を求め、その意味を述べよ。(3) 中央生存時間は定まるか。
+\end{enshu}
+
+\begin{enshu}[\Nan{A} 使う道具：\cref{prop:06-llog}。目安5分]\label{enshu:06-A2}
+$S(t)=\{1+(t/4)^2\}^{-1}$（$t$ は年）とする。(1) ハザードが最大になる時刻とそのときの値を求めよ。(2) 中央生存時間を求めよ。(3) $S(t)/\{1-S(t)\}$ を $t$ の式で表せ。
+\end{enshu}
+
+\begin{enshu}[\Nan{A} 使う道具：\cref{thm:06-pois}。目安10分]\label{enshu:06-A3}
+5人の生存時間（年、$+$ は打ち切り）が $1,\ 1.5^+,\ 3,\ 4^+,\ 5$ であった。区切りを2年とする区分指数モデルを当てはめる。(1) $\hat\lambda_1,\hat\lambda_2$ を求めよ。(2) 3年の生存確率を推定せよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{A} 使う道具：\cref{thm:06-gg}。目安10分]\label{enshu:06-A4}
+\cref{def:06-gg} の一般化ガンマ分布（$\theta=1$）で、次の $(\nu,p)$ のハザードの形と、$t\to0$、$t\to\infty$ の極限を答えよ。(a) $(2,1)$、(b) $(0.5,2)$、(c) $(3,0.5)$、(d) $(1,1)$。
+\end{enshu}
+
+\begin{enshu}[\Nan{B} 目安25分]\label{enshu:06-B1}
+ワイブル分布 $S(t)=e^{-at^2}$（形状 $2$ は既知）の打ち切り下の標本が、$2,\ 3^+,\ 4,\ 5^+,\ 6$（月）であった。打ち切りは $T$ と独立で、$a$ を含まない。(1) $a$ の最尤推定量を導け。(2) $\log a$ の標準誤差と、$a$ の近似95\%信頼区間を求めよ。(3) 中央生存時間の推定値と、近似95\%信頼区間を求めよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{B} 目安30分]\label{enshu:06-B2}
+形状も未知のワイブル分布 $S(t)=e^{-at^k}$ を次の四つのデータに当てはめる（$+$ は打ち切り）。(a) $1^+,\ 2^+,\ 3,\ 3$。(b) $3,\ 3,\ 5^+$。(c) $1^+,\ 2$。(d) $2,\ 7^+$。
+\begin{enumerate}[label=(\arabic*),leftmargin=2.6em]
+\item それぞれ、$(a,k)$ の最尤推定量があるかを答えよ。
+\item (b) で、$\hat k$ が $2$ と $3$ の間にあることを示せ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}[\Nan{B} 目安25分]\label{enshu:06-B3}
+指数分布を打ち切り下のデータ $1,\ 2^+,\ 3,\ 3^+,\ 6$（年）に当てはめた。(1) $\hat\lambda$ とコックス・スネル残差を求め、その和を確かめよ。(2) 残差についてのネルソン・アーレン推定値を、イベントの残差の値で求め、直線 $H(x)=x$ と比べよ。(3) この比較から、指数分布が正しいと結論できるか。理由を二つ述べよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{B} 目安30分]\label{enshu:06-B4}
+\cref{def:06-rp} で内部の節点が一つ（$q=1$）、$\kappa_{\min}=0$、$\kappa_1=1$、$\kappa_{\max}=2$ とする。
+\begin{enumerate}[label=(\arabic*),leftmargin=2.6em]
+\item $s'(x)$ を、三つの区間 $0\le x\le1$、$1\le x\le2$、$x\ge2$ で書け。
+\item $\gamma_1=1$ のとき、すべての $x$ で $s'(x)>0$ となる $\gamma_2$ の範囲を求めよ。
+\item $\gamma_1=1$、$\gamma_2=-0.2$ のとき、$t>e^2$ でのハザードは、増加するか減少するか。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}[\Nan{B} 目安25分]\label{enshu:06-B5}
+2群（$z=0,1$）に区分指数モデル $\lambda_m e^{\beta z}$（$m=1,2$）を当てはめる。区間ごと群ごとの人年とイベント数は次のとおりである。
+\begin{center}\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+ & \multicolumn{2}{c}{区間1} & \multicolumn{2}{c}{区間2}\\
+群 & 人年 & イベント & 人年 & イベント\\
+\midrule
+$z=0$ & 100 & 10 & 80 & 16\\
+$z=1$ & 50 & 8 & 40 & 14\\
+\bottomrule
+\end{tabular}
+\end{center}
+(1) $\beta$ を固定したときの $\hat\lambda_m(\beta)$ を求めよ。(2) $\theta=e^\beta$ の最尤推定値を求めよ。(3) $\log\theta$ の標準誤差と、ハザード比の95\%信頼区間を求めよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{C} 目安60分]\label{enshu:06-C1}
+ゴンペルツ分布 $\lambda(t)=ae^{bt}$（$a>0$、$b$ は実数）を打ち切り下のデータに当てはめる。$t_i>0$、$D\ge1$ とする。
+\begin{enumerate}[label=(\arabic*),leftmargin=2.6em]
+\item $\Lambda(t)=a\int_0^te^{bs}\dd s$ と表し、$b$ を固定したときの最尤推定量 $\hat a(b)$ を求めよ。
+\item $Y(s)=\#\{i:t_i\ge s\}$ とする。$b$ のプロファイル対数尤度が狭義に凹であることを示せ。
+\item $(a,b)$ の最尤推定量が存在してただ一つになるための必要十分条件を求めよ。
+\item 推定値が $\hat b<0$ のとき、何を意味するか。3年で追跡を終えた試験では、その解釈にどんな注意が要るか。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}[\Nan{C} 目安60分]\label{enshu:06-C2}
+コックス・スネル残差の有限標本の性質を調べる。
+\begin{enumerate}[label=(\arabic*),leftmargin=2.6em]
+\item 打ち切り下でワイブル分布の最尤推定をすると、残差の和は $D$ になることを示せ。
+\item 指数分布の独立な標本 $T_1,\dots,T_n$（$n\ge2$、打ち切りなし）の残差 $r_i=T_i/\bar T$ について、$\E[r_1]$、$\V[r_1]$、$\Cov(r_1,r_2)$ を求めよ。
+\item $n\to\infty$ で $r_1$ が標準指数分布に分布収束することを示せ。
+\item $n=10$ で $\Prob(r_1>3)$ を、指数分布の値と比べよ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}[\Nan{C} 目安50分]\label{enshu:06-C3}
+生存時間の分布は連続で、ハザード $\lambda$ をもつとする。観察時間の全部が $\tau$ 以下である打ち切りデータを考える。打ち切り時刻は $T$ と独立で、その分布は $\lambda$ によらないとする。
+\begin{enumerate}[label=(\arabic*),leftmargin=2.6em]
+\item 尤度が、$[0,\tau]$ の上のハザード $\lambda$ だけに依存することを示せ。
+\item $S(\tau)>0$ の生存関数の $[0,\tau]$ の部分を固定する。先のハザードを定数 $\lambda_*\ge0$ とした分布の平均生存時間を、$\mathrm{RMST}(\tau)$、$S(\tau)$、$\lambda_*$ で表せ。
+\item (2) から、このデータだけで平均生存時間が決まるかを論じよ。$\lambda_*$ を変えたときの平均の範囲を述べよ。
+\item $S(\tau)=0.5$、$\mathrm{RMST}(\tau)=2.3$ 年で、$\lambda_*=0.2,\ 0.1,\ 0.05$（年${}^{-1}$）のときの平均を求めよ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}[\Nan{D} 目安数時間以上]\label{enshu:06-D1}
+追跡期間より先への外挿で、モデルの選択が平均生存時間の推定に与える影響を調べる。自分で選んだ真の分布（少なくとも一つは、当てはめるモデルのどれにも含まれないもの）、追跡期間、打ち切りの仕組みで模擬実験を設計し、AIC で選ぶ方法、複数のモデルを平均する方法、追跡の先を外部の情報で固定する方法を比べよ。
+\end{enshu}

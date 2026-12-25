@@ -1,0 +1,537 @@
+\chapter{AFTモデルと比例ハザードモデル}\label{ch:07}
+
+新しい治療の効果を一言で伝えたい。言い方は少なくとも二つある。「治療は、どの時点でも死亡の危険を半分にする」と、「治療は、生きる時間を1.5倍に延ばす」である。前者は\textbf{比例ハザードモデル}、後者は\textbf{加速故障時間モデル}（accelerated failure time model、AFTモデル）の言い方である。二つは同じことを言っているのだろうか。
+
+指数分布なら同じになる。ハザードが $\lambda$ から $\lambda/2$ になれば、生存時間は分布の意味で2倍になる。しかし、この一致は分布の形に頼っている。どの形なら両方が言えて、どの形なら片方しか言えないのか。この章ではこれを、関数方程式を解いて決める。あわせて、二つのモデルの係数の換算、比例オッズモデルとの関係、打ち切りのあるデータでの推定を扱う。
+
+\begin{goalbox}
+\begin{itemize}
+\item AFTモデルを、生存関数、ハザード、分位点、対数時間の回帰という四つの形で書き換えられる。
+\item 比例ハザードとAFTが同時に成り立つのはワイブル分布に限る、という定理を証明し、共変量の値がどれだけあれば成り立つかを言える。二値の共変量だけでは、両立してもワイブルとは限らないことを、例で示せる。
+\item ワイブル回帰の二つの係数を、符号と尺度の母数を含めて換算できる。
+\item 比例オッズモデル、対数ロジスティックAFT、線形変換モデルの対応を計算で示せる。
+\item パラメトリックAFTの尤度を導き、最大点が高々一つであることを証明できる。
+\end{itemize}
+\end{goalbox}
+
+\paragraph{前提}
+SV1 \cref{ch:02}（累積ハザード）、\cref{ch:03}（ランダム打ち切りの尤度）、\cref{ch:05}（ログランク統計量の平均）、\cref{ch:06}（ワイブル、対数ロジスティック、対数正規の各分布）。部分尤度によるコックスモデルは\cref{ch:08}で扱う。この章の結果は\cref{ch:08}を使わない。ワイブルが二つのモデルを満たすことと線形変換の形は、概念ノート『Cox比例ハザードモデル』にもある。この章は、逆向きの「ワイブルに限る」を仮定をそろえて証明する。
+
+\paragraph{記号}
+$T,C,\tilde T,\delta,\lambda,\Lambda,S$ と $a,k,\mu,\sigma$ は\cref{ch:06}までと同じである。$F=1-S$ とする。ほかは次の意味で使う。
+
+\begin{center}\small
+\begin{tabular}{@{}L{0.30\linewidth}L{0.64\linewidth}@{}}
+\toprule
+記号 & 意味\\
+\midrule
+$Z,\ z,\ \mathcal Z,\ z_0$ & 時間によらない共変量、その値、値の集合、基準にする値\\
+$\beta,\ \gamma$ & 比例ハザード（比例オッズ）の係数と、AFTの係数。$\gamma>0$ は時間を延ばす\\
+$\theta=e^{\beta\transp(z-z_0)}$ & ハザード比またはオッズ比\\
+$S_0,\ \Lambda_0,\ O_0=F_0/S_0$ & 基準（$z=z_0$）の生存関数、累積ハザード、イベントのオッズ\\
+$\varepsilon$ & 対数時間の回帰の誤差。$\log T=\mu+\gamma\transp Z+\sigma\varepsilon$\\
+$\mathcal R,\ \mathbb G$ & 時間にかける倍率の集合と、$\log\mathcal R$ が生成する加法群（\cref{sec:07-both}）。\cref{ch:08}のリスク集合 $R_j$ とは別のもの\\
+$V,\ \varphi$ & \cref{thm:07-scaling} の単調関数と倍率の関数\\
+$g,\ \xi$ & 線形変換モデルの時間の変換と誤差（AFT では $\xi=\mu+\sigma\varepsilon$）\\
+$x_i,\ \alpha$ & $x_i=(1,Z_i\transp)\transp$、$\alpha=(\mu,\gamma\transp)\transp/\sigma$（\cref{sec:07-mle}）\\
+$A$ & \cref{prop:07-periodic} の振幅\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\paragraph{証明なしに使う定理}
+\cref{thm:03-random,thm:05-moments,thm:06-weib}のほかに、次を使う。(W1) 凸な開集合の上の $C^2$ 級関数は、ヘッセ行列がいたるところ負定値なら狭義凹で、最大点は高々一つである。凹な関数の停留点は最大点である。(W2) 条件付き独立：$T$ と $C$ が $Z$ を与えて独立なら、$Z$ を与えるごとに、$T$ の関数と $C$ の関数も独立である。
+
+\section{共変量の効き方は一つではない}\label{sec:07-two}
+
+対照群の生存時間が、尺度 $4$（年）、形状 $k=2$ の対数ロジスティック分布 $S_0(t)=1/\{1+(t/4)^2\}$ に従うとする。治療が、全員の生存時間を1.5倍にするとしよう。治療群の生存関数は $S_1(t)=\Prob(1.5\,T>t)=S_0(t/1.5)$、すなわち尺度が $6$ の対数ロジスティックである。\cref{prop:06-llog}より、二つのハザードは $\lambda_0(t)=2t/(16+t^2)$、$\lambda_1(t)=2t/(36+t^2)$ で、比は
+\[
+\frac{\lambda_1(t)}{\lambda_0(t)}=\frac{16+t^2}{36+t^2}
+\]
+となる。$t\to0$ で $4/9=0.444$、$t=4$ で $32/52=0.615$、$t=12$ で $160/180=0.889$ と、$1$ に近づいていく。時間を一定の倍率で延ばす治療は、ハザード比で見ると、効果が薄れていくように見える。どちらの要約を使うかは、言い方の好みではなく、データの構造についての仮定である。
+
+\begin{teigi}[比例ハザードとAFT]\label[teigi]{def:07-models}
+$T$ の $Z=z$ のもとでの生存関数を $S(t\mid z)$（$z\in\mathcal Z$）、$z_0\in\mathcal Z$ を基準の値とし、$S_0=S(\cdot\mid z_0)$、$\Lambda_0=-\log S_0$ とする。
+\begin{description}[leftmargin=4em,style=sameline]
+\item[(P)] \textbf{比例ハザードモデル}：$S(t\mid z)=\exp\{-\Lambda_0(t)\,e^{\beta\transp(z-z_0)}\}$。
+\item[(A)] \textbf{AFTモデル}：$S(t\mid z)=S_0\bigl(t\,e^{-\gamma\transp(z-z_0)}\bigr)$。
+\end{description}
+\end{teigi}
+
+この章の $\Lambda_0$ は $-\log S_0$ のことである。$S_0$ が連続なら\cref{def:02-Lambda}の累積ハザードと同じだが、$S_0$ に跳びがあると一致しない。
+
+(P) は $\Lambda$ の値を定数倍し、(A) は $\Lambda$ の引数を定数倍する。$S_0$ がハザードをもつ分布なら、(P) はハザードの定数倍と同じである。$e^{\gamma\transp(z-z_0)}$ を\textbf{時間比}（time ratio）、$e^{-\gamma\transp(z-z_0)}$ を\textbf{加速係数}という。文献によって加速係数はこの逆数を指すので、数値を読むときは、時間が延びる向きかどうかを確かめる。どちらの呼び方でも、(A) の形が定義である。\cref{fig:07-two}で、$S$ の曲線は、AFTでは横に、比例ハザードでは縦（$S$ のべき乗）に変形される。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=105mm,height=52mm,xmin=0,xmax=16,ymin=0,ymax=1.02,
+  xlabel={$t$（年）},ylabel={$S(t\mid z)$},tick label style={font=\scriptsize},label style={font=\scriptsize},
+  legend style={font=\scriptsize,draw=none,fill=none,at={(0.98,0.98)},anchor=north east}]
+\addplot[thick,bkgray,domain=0:16,samples=80]{1/(1+(x/4)^2)};
+\addplot[thick,bkblue,dashed,domain=0:16,samples=80]{1/(1+(x/8)^2)};
+\addplot[thick,bkred,dashdotted,domain=0:16,samples=80]{(1/(1+(x/4)^2))^0.5};
+\legend{基準 $S_0(t)$,AFT $S_0(t/2)$,比例ハザード $S_0(t)^{1/2}$}
+\draw[{Latex}-{Latex},bkblue] (axis cs:4,0.5)--(axis cs:8,0.5);
+\node[font=\scriptsize,bkblue] at (axis cs:6,0.45) {横に2倍};
+\end{axis}
+\end{tikzpicture}
+\caption{基準（尺度 $4$、形状 $k=2$ の対数ロジスティック）に、時間比2のAFTと、ハザード比 $1/2$ の比例ハザードを当てはめた生存関数。初めはAFTが上、後では比例ハザードが上になる。}\label{fig:07-two}
+\end{figure}
+
+\section{AFTモデルの四つの顔}\label{sec:07-aft}
+
+\begin{meidai}[AFTモデルの言い換え]\label[meidai]{prop:07-aft}\Shoumei\
+(H1) $z\in\mathcal Z$ ごとに、$T_z$ を分布が $S(\cdot\mid z)$ の正の有限な確率変数とし、$c_z=e^{-\gamma\transp(z-z_0)}$ とする。このとき次の (1)〜(3) は同値である。
+\begin{enumerate}[label=(\arabic*),leftmargin=2.6em]
+\item すべての $t>0$ と $z$ で $S(t\mid z)=S_0(c_zt)$。
+\item $\log T_z$ の分布は $\log T_{z_0}+\gamma\transp(z-z_0)$ の分布に等しい。
+\item すべての $p\in(0,1)$ と $z$ で、$p$ 分位点 $t_p(z)=\inf\{t:F(t\mid z)\ge p\}$ が $t_p(z)=t_p(z_0)/c_z$ を満たす。
+\end{enumerate}
+さらに (1) のもとで、$\E[T_z]=\E[T_{z_0}]/c_z$（両辺が $\infty$ の場合を含む）。$S_0$ がハザード $\lambda_0$ をもつ連続な分布なら、ハザードは $\lambda(t\mid z)=c_z\lambda_0(c_zt)$ である。
+\end{meidai}
+\begin{proof}
+$T'_z=T_{z_0}/c_z$ とおくと $\Prob(T'_z>t)=S_0(c_zt)$ である。(1) は $T_z$ と $T'_z$ の分布が同じことで、対数をとった (2) と同じである。(1) から (3) は、$F(t\mid z)=F_0(c_zt)$ より $\inf\{t:F_0(c_zt)\ge p\}=t_p(z_0)/c_z$。(3) から (1) は、分位点関数が分布を決める（$F(t)\ge p\iff t_p\le t$）ことによる。期待値は $T_z$ と $T'_z$ の分布が同じことから出る。ハザードは $-\frac{\dd}{\dd t}\log S_0(c_zt)=c_z\lambda_0(c_zt)$。
+\end{proof}
+\noindent\textbf{依存}：分位点の定義のみ。\textbf{使われる場所}：\cref{prop:07-convert}、\cref{enshu:07-A2}。
+
+(2) が回帰分析に一番近い。$\log T_{z_0}$ の分布を、位置 $\mu$ と尺度 $\sigma>0$ で $\mu+\sigma\varepsilon$ と書けば
+\begin{equation}
+\log T=\mu+\gamma\transp(Z-z_0)+\sigma\varepsilon,\qquad\varepsilon\ \text{は}\ Z\ \text{と独立}.\label{eq:07-loglin}
+\end{equation}
+以下では $z_0=0$ ととる。$\varepsilon$ の分布を決めると、基準の分布の族が決まる（\cref{tab:07-error}）。
+
+\begin{table}[htbp]
+\centering\small
+\caption{誤差 $\varepsilon$ の分布と基準の分布。極値分布は最小値型の $\Prob(\varepsilon>w)=\exp(-e^w)$ である。}\label{tab:07-error}
+\begin{tabular}{@{}lll@{}}
+\toprule
+$\varepsilon$ の分布 & $T$ の分布 & 母数の対応\\
+\midrule
+極値 & ワイブル $\Lambda_0=at^k$ & $k=1/\sigma$、$a=e^{-\mu/\sigma}$\\
+ロジスティック & 対数ロジスティック & $k=1/\sigma$、尺度 $e^\mu$\\
+標準正規 & 対数正規 & $\log T\sim\Normal(\mu,\sigma^2)$\\
+対数ガンマ & 一般化ガンマ（\cref{def:06-gg}） & \cref{ch:06}を参照\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+ワイブルの行は、$\Prob(T>t)=\Prob\bigl(\varepsilon>(\log t-\mu)/\sigma\bigr)=\exp\{-t^{1/\sigma}e^{-\mu/\sigma}\}$ で確かめられる。指数分布は $\sigma=1$ の場合である。
+
+\section{比例ハザードとAFTが両立する分布}\label{sec:07-both}
+
+ワイブルなら両立する。$\Lambda_0(t)=at^k$ とすると、AFTの累積ハザードは
+\[
+\Lambda_0\bigl(t\,e^{-\gamma\transp z}\bigr)=a t^k e^{-k\gamma\transp z}
+\]
+で、$\beta=-k\gamma$ の比例ハザードそのものである。問題は逆である。(P) と (A) が両方成り立つと、$c=e^{-\gamma\transp z}$ について
+\begin{equation}
+\Lambda_0(ct)=e^{\beta\transp z}\,\Lambda_0(t)\label{eq:07-fe}
+\end{equation}
+となる。「時間を $c$ 倍すると、累積ハザードが定数倍になる」。これを満たす単調な関数はどれだけあるだろうか。$c$ が一つの値しかとらなければ、情報は「$c$ 倍ごとの繰り返し」しかない。$c$ がたくさんあれば、強い制約になる。どれだけあれば十分かは、$\log c$ が作る加法群で決まる。
+
+\begin{hodai}[実数の加法部分群]\label[hodai]{lem:07-group}\Shoumei\
+$\R$ の加法部分群 $\mathbb G\ne\{0\}$ は、ある $d>0$ によって $d\Z$ に等しいか、$\R$ で稠密である。
+\end{hodai}
+\begin{proof}
+$d=\inf\{g\in\mathbb G:g>0\}$ とする。$d>0$ のとき、$d\notin\mathbb G$ とすると、$(d,2d)$ に $\mathbb G$ の元が二つ（$g_1>g_2$）とれ、$g_1-g_2\in\mathbb G$ が $(0,d)$ に入って矛盾する。よって $d\in\mathbb G$ である。$g\in\mathbb G$ に対し $g-d\lfloor g/d\rfloor$ は $[0,d)$ の元だから $0$ で、$\mathbb G=d\Z$。$d=0$ のときは、どんな $h>0$ にも $g\in\mathbb G\cap(0,h)$ があり、整数倍 $ng$ は間隔 $g<h$ で $\R$ に並ぶ。
+\end{proof}
+\noindent\textbf{依存}：下限の性質のみ。\textbf{使われる場所}：\cref{enshu:07-B4}（群が稠密であることの確認）。
+
+次の定理では、$\Lambda_0$ に限らず、後で比例オッズにも使えるように関数 $V$ について述べる。追跡期間が有限の場合のために、区間 $I=(0,\tau]$（$\tau=\infty$ なら $(0,\infty)$）で考える。
+
+\begin{teiri}[倍率で定数倍になる単調関数]\label[teiri]{thm:07-scaling}\Shoumei\
+次を仮定する。
+\begin{description}[leftmargin=3.2em,style=sameline]
+\item[(H1)] $V:I\to[0,\infty)$ は非減少である。
+\item[(H2)] $t\downarrow0$ で $V(t)\to0$。
+\item[(H3)] ある $t\in I$ で $V(t)>0$。
+\item[(H4)] $\mathcal R\subset(0,\infty)$ の各 $c$ に定数 $\varphi(c)>0$ があり、$t,ct\in I$ であるすべての $t$ で $V(ct)=\varphi(c)V(t)$。
+\item[(H5)] $\log\mathcal R$ が生成する加法群 $\mathbb G$ は $\R$ で稠密である。
+\end{description}
+このとき、ある $a>0$、$k>0$ があって、$I$ の上で $V(t)=a t^k$ である。また $\varphi(c)=c^k$（$c\in\mathcal R$）。
+\end{teiri}
+\begin{proof}
+\textbf{第1段（$V>0$）。} (H5) より $\mathcal R$ は $1$ 以外の元 $c$ をもつ。(H4) は $c$ を $1/c$ に、$\varphi$ を $1/\varphi(c)$ に替えても成り立つので、$c<1$ としてよい。$V$ が $0$ になる $t$ があるとし、そのような $t$ の上限を $t^*>0$ とする。$t^*<\tau$ なら、$t^*<t<\min\{\tau,t^*/c\}$ をとると $ct<t^*$ で、(H1) より $V(ct)=0$、(H4) より $V(t)=0$ となり、$t^*$ の定め方に反する。$t^*=\tau<\infty$ なら、$V(c\tau)=0$ と (H4) より $V(\tau)=0$ で、(H1) より $V\equiv0$ となる。$t^*=\tau=\infty$ なら、(H1) より $V\equiv0$ である。どちらも (H3) に反する。
+
+\textbf{第2段（加法的な形）。} $J=\{\log t:t\in I\}$（下に有界でない区間）の上で $h(x)=\log V(e^x)$ とおく。(H1) より $h$ は非減少である。実数 $u$ のうち、定数 $\psi(u)$ があって「$x,x+u\in J$ なら $h(x+u)=h(x)+\psi(u)$」となるものの全体を $U$ とする。(H4) より $\log\mathcal R\subset U$ で、$0\in U$、$u\in U$ なら $-u\in U$ である。$u,v\in U$ とする。$x,x+u+v\in J$ なら、$x+u$ か $x+v$ の少なくとも一方は $J$ に入る（$u,v>0$ なら $x+u<x+u+v$、$u\le0$ なら $x+u\le x$、$v\le0$ も同様）。$x+u\in J$ なら $h(x+u+v)=h(x+u)+\psi(v)=h(x)+\psi(u)+\psi(v)$、他方の場合も同じである。よって $U$ は加法群で、$\mathbb G\subset U$、$\psi$ は $\mathbb G$ の上で加法的である。$x$ を十分小さくとると $\psi(u)=h(x+u)-h(x)$ だから、(H1) より $\psi$ は非減少である。
+
+\textbf{第3段（線形性）。} $u_0\in\mathbb G$、$u_0>0$ をとり、$k=\psi(u_0)/u_0\ge0$ とする。$u\in\mathbb G$、$u\ge0$、自然数 $n$ に対し、$m=\lfloor nu/u_0\rfloor$ とおくと $mu_0\le nu<(m+1)u_0$ なので、単調性と加法性より $m\psi(u_0)\le n\psi(u)\le(m+1)\psi(u_0)$。$n$ で割って $n\to\infty$ とすれば $\psi(u)=ku$。$u<0$ は $\psi(-u)=-\psi(u)$ による。
+
+\textbf{第4段。} $x_0\in J$ を、$\tau<\infty$ なら $x_0=\log\tau$、$\tau=\infty$ なら $0$ とする。$x_0+u\in J$ である $u\in\mathbb G$ では $h(x_0+u)=h(x_0)+ku$。$x\in J$ が内点なら、(H5) より $x_0+u_1<x<x_0+u_2$（$x_0+u_2\in J$）となる $u_1,u_2\in\mathbb G$ がいくらでも近くにとれるので、(H1) ではさんで $h(x)=h(x_0)+k(x-x_0)$。$x=\log\tau$ では定義そのものである。よって $V(t)=a t^k$（$a>0$）。(H2) より $k>0$ である。$\varphi(c)=V(ct)/V(t)=c^k$。
+\end{proof}
+
+\noindent\textbf{依存}：実数の性質のみ。\textbf{使われる場所}：\cref{cor:07-weibull,cor:07-llog}、\cref{enshu:07-B4}。
+
+仮定の役割を見ておく。連続性は仮定していない。単調性と稠密性から結論として出る。累積ハザードはいつも非減少なので、(H1) は生存解析で外すことのない仮定であり、その反例は作らない。(H2) を外すと、定数関数 $V\equiv1$（どの $c$ でも $\varphi=1$）が (H1), (H3)〜(H5) を満たし、$k=0$ になる。これは $S_0(t)=e^{-1}$（$t>0$）という、時刻 $0$ で死亡するか永久に生きるかの分布にあたる。$\tau$ が有限でも結論は変わらない。追跡が $\tau$ で終わり、(P) と (A) の関係を追跡の中だけで仮定しても、$(0,\tau]$ の上の形はべき関数に決まる。$\tau$ より先の形は、何も決まらない。
+
+\begin{kei}[両立するのはワイブルに限る]\label[kei]{cor:07-weibull}\Shoumei\
+(H1) $z_0\in\mathcal Z$ で、すべての $z\in\mathcal Z$ と $t\in I$ で\cref{def:07-models}の (P) と (A) が成り立つ（(A) は $t\,e^{-\gamma\transp(z-z_0)}\in I$ の範囲で仮定すればよい）。(H2) $S_0(t)\to1$（$t\downarrow0$）。(H3) $I$ の上で $S_0>0$ で、$S_0\not\equiv1$。(H4) 数の集合 $\{\gamma\transp(z-z_0):z\in\mathcal Z\}$ が生成する加法群が稠密である。このとき、$I$ の上で $\Lambda_0(t)=at^k$（$a,k>0$）で、すべての $z\in\mathcal Z$ で $\beta\transp(z-z_0)=-k\,\gamma\transp(z-z_0)$ である。さらに $\{z-z_0:z\in\mathcal Z\}$ が $\R^p$ を張れば、$\beta=-k\gamma$。
+\end{kei}
+\begin{proof}
+$V=\Lambda_0=-\log S_0$ は、(H3) より有限で非減少、(H2) より $V(t)\to0$、(H3) より $0$ でない点がある。$c=e^{-\gamma\transp(z-z_0)}$ とおくと、$t,ct\in I$ で (A) より $S(t\mid z)=S_0(ct)$、(P) より $S(t\mid z)=\exp\{-\theta\Lambda_0(t)\}$ だから、$V(ct)=\theta V(t)$（$\theta=e^{\beta\transp(z-z_0)}>0$）。同じ $c$ を与える二つの $z$ は、$V>0$ の点があることから同じ $\theta$ を与えるので、$\varphi(c)=\theta$ が定まる。(H4) は\cref{thm:07-scaling}の (H5) である。よって $V(t)=at^k$、$\theta=c^k$、対数をとれば $\beta\transp(z-z_0)=-k\gamma\transp(z-z_0)$。
+\end{proof}
+\noindent\textbf{依存}：\cref{thm:07-scaling}。\textbf{使われる場所}：\cref{cor:07-llog}（証明）、\cref{sec:07-trans}。
+
+(H4) はいつ成り立つか。$\gamma\transp(z-z_0)$ のとる値が区間を含めば、生成する群は $\R$ 全体になる。たとえば、ほかの共変量を固定したまま、係数が $0$ でない年齢や用量が区間を連続的に動けばよい。連続に動く共変量があっても、その係数が $0$ なら、この理由は使えない。区間は短くてもかまわない。群は差と和で広がるからである。離散の値でも、$\gamma\transp(z-z_0)$ に比が無理数である二つの値があれば稠密になる（\cref{enshu:07-B4}）。反対に、二値の共変量では値が $\{0,d\}$ の二つで、群は $d\Z$ である。$\gamma=0$ なら群は $\{0\}$ で、そのとき\cref{eq:07-fe} は $\beta\transp z=0$ しか言わず、$\Lambda_0$ は何でもよい。
+
+\begin{meidai}[群が離散なら、べき関数でない解がある]\label[meidai]{prop:07-periodic}\Shoumei\
+(H1) $\mathbb G\subset d\Z$（$d>0$）。(H2) $k>0$ と、$0<A<k/(k+2\pi/d)$ を満たす $A$ をとる。このとき
+\[
+V(t)=t^k\Bigl\{1+A\sin\frac{2\pi\log t}{d}\Bigr\}
+\]
+は、$(0,\infty)$ で狭義に増加し、$t\to0$ で $0$、$t\to\infty$ で $\infty$、すべての $c\in\mathcal R$ で $V(ct)=c^kV(t)$ を満たし、べき関数でない。
+\end{meidai}
+\begin{proof}
+$w=2\pi\log t/d$ とする。$A<1$ より $V>0$ で、$(1-A)t^k\le V\le(1+A)t^k$ から両端の極限が出る。微分すると
+\[
+V'(t)=t^{k-1}\Bigl\{k(1+A\sin w)+\frac{2\pi A}{d}\cos w\Bigr\}\ge t^{k-1}\Bigl\{k-A\Bigl(k+\frac{2\pi}{d}\Bigr)\Bigr\}>0 .
+\]
+$c\in\mathcal R$ なら $\log c=nd$（$n\in\Z$）で、$\sin$ の引数は $2\pi n$ だけずれる。よって $V(ct)=c^kV(t)$。$V(t)/t^k$ は定数でないので、べき関数でない。
+\end{proof}
+\noindent\textbf{依存}：微分のみ。\textbf{使われる場所}：\cref{enshu:07-B2,enshu:07-B4,enshu:07-C2}。
+
+$V=\Lambda_0$ とすれば、これは $(0,\infty)$ に密度をもつ普通の生存時間分布である。\cref{thm:07-scaling}の仮定のうち (H5) だけが破れ、結論が壊れる。群が稠密かどうかが、ちょうど分かれ目である。
+
+\begin{rei}[二値共変量で両立するがワイブルでない]\label[rei]{ex:07-periodic}
+$d=\log2$、$k=1.4$、$A=0.3\log2/(2\pi)=0.0331$ とする。$A$ は上限 $1.4/(1.4+2\pi/\log2)=0.134$ より小さく、$\Lambda_0(t)=t^{1.4}\{1+A\sin(2\pi\log_2t)\}$ は単調に増加して $\Lambda_0(2t)=2^{1.4}\Lambda_0(t)$ を満たす。$z\in\{0,1\}$、$\gamma=-\log2$（生存時間が半分になる）とすると、$S(t\mid1)=S_0(2t)=\exp\{-2^{1.4}\Lambda_0(t)\}$ で、$\beta=1.4\log2$ の比例ハザードでもある。一方、$\Lambda_0(1.5t)/\Lambda_0(t)$ は $t=1$ で $1.734$、$t=\sqrt2$ で $1.794$ と一定でない（\cref{fig:07-ratio}）。二値の共変量のデータだけでは、二つのモデルが両立しても、分布がワイブルだとは言えない。
+\end{rei}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=105mm,height=46mm,xmin=0,xmax=3,ymin=0.93,ymax=1.11,
+  xlabel={$\log_2 t$},ylabel={$\Lambda_0(ct)/\{c^{1.4}\Lambda_0(t)\}$},tick label style={font=\scriptsize},label style={font=\scriptsize},
+  legend style={font=\scriptsize,draw=none,fill=none,at={(0.5,0.99)},anchor=north},legend columns=3]
+\addplot[thick,bkblue,domain=0:3]{1};
+\addplot[thick,bkred,dashed,domain=0:3,samples=150]{(1+0.0331*sin(360*(x+0.585)))/(1+0.0331*sin(360*x))};
+\addplot[thick,bkgreen,dashdotted,domain=0:3,samples=150]{(1+0.0331*sin(360*(x+0.5)))/(1+0.0331*sin(360*x))};
+\legend{$c=2$,$c=1.5$,$c=\sqrt2$}
+\end{axis}
+\end{tikzpicture}
+\caption{\cref{ex:07-periodic}の関数で、時間を $c$ 倍したときの累積ハザードの倍率を $c^{1.4}$ で割ったもの。$c=2$ では恒等的に $1$ だが、ほかの $c$ では時間とともに揺れる。}\label{fig:07-ratio}
+\end{figure}
+
+\section{係数の換算}\label{sec:07-conv}
+
+ワイブル回帰では、同じ当てはめを二通りに書ける。
+\[
+\text{比例ハザード形：}\ \Lambda(t\mid z)=a\,t^k e^{\beta\transp z},\qquad
+\text{AFT形：}\ \log T=\mu+\gamma\transp z+\sigma\varepsilon .
+\]
+\cref{tab:07-error}のワイブルの行で $\mu$ を $\mu+\gamma\transp z$ に置き換えると $\Lambda=\exp\{(\log t-\mu-\gamma\transp z)/\sigma\}$ だから、次の対応が出る。
+
+\begin{meidai}[ワイブル回帰の換算]\label[meidai]{prop:07-convert}\Shoumei\
+極値型の誤差をもつ\cref{eq:07-loglin}（$z_0=0$）の母数 $(\mu,\gamma,\sigma)$ と、比例ハザード形の $(a,\beta,k)$ は
+\begin{equation}
+k=\frac1\sigma,\qquad a=e^{-\mu/\sigma},\qquad\beta=-\frac\gamma\sigma=-k\gamma\label{eq:07-conv}
+\end{equation}
+で一対一に対応する。同じデータの最尤推定値も\cref{eq:07-conv}で移る。
+\end{meidai}
+\begin{proof}
+$\Lambda=\exp\{(\log t-\mu-\gamma\transp z)/\sigma\}=e^{-\mu/\sigma}t^{1/\sigma}e^{-\gamma\transp z/\sigma}$ を $at^ke^{\beta\transp z}$ と比べる。$\sigma>0$ の範囲で、この対応は逆に解ける。二つの尤度は同じ分布を別の母数で書いたものなので、一方を最大にする点は、他方を最大にする点に対応する。
+\end{proof}
+\noindent\textbf{依存}：\cref{prop:07-aft}。\textbf{使われる場所}：\cref{reidai:07-conv}、\cref{reidai:07-mle}、\cref{enshu:07-A1,enshu:07-B1,enshu:07-C1}。
+
+よくある間違いは二つある。一つは、符号を落として $\beta=\gamma/\sigma$ とすること。時間を延ばす治療（$\gamma>0$）は、ハザードを下げる（$\beta<0$）。もう一つは $\sigma$ で割り忘れることで、$\sigma=1$（指数分布）でなければ $\beta\ne-\gamma$ である。
+
+統計ソフト R の関数 \texttt{survreg}（\texttt{dist="weibull"}）の出力は AFT 形である。切片が $\mu$、係数が $\gamma$、\texttt{scale} が $\sigma$ で、形状母数は $k=1/\texttt{scale}$、\texttt{rweibull} の尺度は $e^{\text{線形予測子}}$ にあたる\cite{rsurvreg}。\texttt{scale} を形状母数と読み違えないこと。
+
+実際の出力で確かめる。\cref{reidai:07-mle}の8人のデータ（対照群 $2,3,5^+,6$、治療群 $4,6^+,8,10^+$）に、治療を $z$、形状を未知としてワイブル回帰を当てはめる。R 4.4.2（survival 3.8.3）で \texttt{survreg(Surv(t, d)\,\textasciitilde\,z, dist="weibull")} を実行した結果は、次のとおりである。
+\begin{center}\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+\texttt{(Intercept)} & \texttt{z} の係数 & \texttt{scale}\\
+\midrule
+$\hat\mu=1.6032$ & $\hat\gamma=0.6939$ & $\hat\sigma=0.4093$\\
+\bottomrule
+\end{tabular}
+\end{center}
+\cref{eq:07-conv}で換算すると、$\hat k=1/0.4093=2.443$、$\hat\beta=-0.6939/0.4093=-1.695$ で、付表より $\hat a=e^{-1.6032/0.4093}=0.0199$ である。比例ハザード形で書いた尤度を直接最大にしても、同じ $\hat k,\hat\beta,\hat a$ になる（数値計算で確かめた）。\cref{reidai:07-mle}は形状を $2$ に固定するので、$\beta$ の推定値が異なる。
+
+\paragraph{標準誤差}
+$s=\log\sigma$ として $(\hat\gamma,\hat s)$ の分散を $V_{\gamma\gamma},V_{ss}$、共分散を $V_{\gamma s}$ とする（$\gamma$ が一次元）。$\beta=-\gamma e^{-s}$ の偏微分は $\partial\beta/\partial\gamma=-1/\sigma$、$\partial\beta/\partial s=\gamma/\sigma$ なので、デルタ法より
+\begin{equation}
+\V(\hat\beta)\approx\frac{V_{\gamma\gamma}+\gamma^2V_{ss}-2\gamma V_{\gamma s}}{\sigma^2}.\label{eq:07-delta}
+\end{equation}
+$\sigma$ を定数とみて $V_{\gamma\gamma}/\sigma^2$ とするのは、$\sigma$ を推定している以上、一般には誤りである。
+
+\begin{reidai}[出力の換算]\label{reidai:07-conv}
+ワイブルAFTの出力が、切片 $\hat\mu=2.0$、治療の係数 $\hat\gamma=0.5$、\texttt{scale} $\hat\sigma=0.5$ で、$\hat\gamma$ の標準誤差が $0.2$、$\log\hat\sigma$ の標準誤差が $0.1$、両者の共分散が $0$ だった。(1) 形状母数とハザード比を求めよ。(2) 対照群と治療群の中央生存時間を求めよ。(3) ハザード比の95\%信頼区間を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:07-conv}
+(1) $\hat k=1/0.5=2$、$\hat\beta=-0.5/0.5=-1$、ハザード比は、付表より $e^{-1}=\mathbf{0.368}$。
+
+(2) 対照群は $\hat a t^2=\log2$、$\hat a=e^{-\hat\mu/\hat\sigma}=e^{-4}$ より $t=e^{2}\sqrt{\log2}$。付表より $e^2=7.389$、$\log2=0.6931$ だから $t=7.389\times0.8326=\mathbf{6.15}$。治療群は時間比 $e^{0.5}=1.649$（付表より）をかけて $\mathbf{10.14}$。
+
+(3) \cref{eq:07-delta} より $\V(\hat\beta)\approx(0.2^2+0.5^2\times0.1^2)/0.25=0.17$、標準誤差 $\sqrt{0.17}=0.412$。$\beta$ の区間は $-1\pm1.96\times0.412=(-1.808,\,-0.192)$。付表より $e^{-1.808}=0.164$、$e^{-0.192}=0.825$ で、ハザード比の区間は $\mathbf{(0.16,\ 0.83)}$。$\sigma$ の不確かさを無視すると標準誤差は $0.4$ になる。
+\end{kaitou}
+
+\section{比例オッズと対数ロジスティック}\label{sec:07-po}
+
+対数ロジスティックのAFTは、比例ハザードではなかった。代わりに、\textbf{イベントのオッズ}が定数倍になる。$S_0(t)=1/\{1+(t/e^\mu)^k\}$ なら $O_0=F_0/S_0=(t/e^\mu)^k$ で、AFT では $O(t\mid z)=O_0(te^{-\gamma\transp z})=e^{-k\gamma\transp z}O_0(t)$ となる。
+
+\begin{teigi}[比例オッズモデル]\label[teigi]{def:07-po}
+$O(t\mid z)=F(t\mid z)/S(t\mid z)$ について、$O(t\mid z)=e^{\beta\transp(z-z_0)}O_0(t)$ が成り立つモデルを\textbf{比例オッズモデル}（proportional odds model）という\cite{bennett1983}。
+\end{teigi}
+
+ここでの $\beta$ は「$t$ までにイベントが起こる」オッズの対数比で、正なら早く起こる。生存のオッズ $S/F$ の対数比を使う文献では、符号が逆になる。
+
+\begin{kei}[比例オッズとAFTが両立するのは対数ロジスティックに限る]\label[kei]{cor:07-llog}\Shoumei\
+(H1) すべての $z\in\mathcal Z$ と $t\in I$ で、$z_0$ を基準にした比例オッズと (A) が成り立つ（(A) は $t\,e^{-\gamma\transp(z-z_0)}\in I$ の範囲でよい）。(H2)〜(H4) は\cref{cor:07-weibull}の (H2)〜(H4) と同じとする。このとき、$I$ の上で $S_0(t)=1/(1+at^k)$（$a,k>0$）で、$\beta\transp(z-z_0)=-k\gamma\transp(z-z_0)$（$z\in\mathcal Z$）である。
+\end{kei}
+\begin{proof}
+$V=O_0$ は、(H3) の $S_0>0$ より有限で非減少、(H2) より $V(t)\to0$、$S_0\not\equiv1$ より $0$ でない点がある。$t,ct\in I$ で、(A) より $O(t\mid z)=V(ct)$、比例オッズより $O(t\mid z)=\theta V(t)$ だから、$V(ct)=\theta V(t)$。あとは\cref{cor:07-weibull}の証明と同じで、\cref{thm:07-scaling}より $V=at^k$、$\theta=c^k$。
+\end{proof}
+\noindent\textbf{依存}：\cref{thm:07-scaling}。\textbf{使われる場所}：\cref{sec:07-trans}、\cref{enshu:07-C2}。
+
+二値の共変量では、ここでも\cref{prop:07-periodic}の $V$ を $O_0$ にとれて、対数ロジスティックでない両立例ができる（\cref{enshu:07-C2}）。
+
+\begin{meidai}[比例オッズのハザード比は1に近づく]\label[meidai]{prop:07-pohr}\Shoumei\
+(H1) 比例オッズモデルが成り立つ。$\theta=e^{\beta\transp(z-z_0)}$ とする。(H2) $S_0$ は $[0,\infty)$ で連続、$(0,\infty)$ で連続微分可能で、$S_0(0)=1$、$S_0>0$、$t>0$ で $F_0'>0$。(H3) $t\to\infty$ で $S_0(t)\to0$。このとき、$t>0$ でのハザード比は
+\[
+\frac{\lambda(t\mid z)}{\lambda(t\mid z_0)}=\frac{\theta\{1+O_0(t)\}}{1+\theta O_0(t)}
+\]
+で、$t$ について単調に $\theta$（$t\to0$）から $1$（$t\to\infty$）まで変わる（$\theta=1$ なら恒等的に $1$）。
+\end{meidai}
+\begin{proof}
+$S=1/(1+O)$ より $\Lambda=\log(1+O)$ で、$\lambda=O'/(1+O)$。$O=\theta O_0$ を入れて比をとれば式が出る。右辺を $x=O_0$ の関数とみると、微分は $\theta(1-\theta)/(1+\theta x)^2$ で符号が一定である。(H2) より $O_0$ は連続で $0$ から狭義に増加し、(H3) より $\infty$ に発散するので、値は $\theta$ から $1$ へ動く。
+\end{proof}
+\noindent\textbf{依存}：微分のみ。\textbf{使われる場所}：\cref{enshu:07-A2}。
+
+\textbf{(H3) を外す}と極限は $1$ とは限らない。$S_0(t)=(1+e^{-t})/2$ は (H1), (H2) を満たし、$O_0(t)\to1$ である。$\theta=2$ ならハザード比は $2\times2/3=4/3$ に近づく。\cref{sec:07-two}の例は、$\theta=1.5^{-2}=4/9$ の比例オッズで、$t=0$ の $4/9$ から $1$ へ上がっていた。
+
+\section{線形変換モデル}\label{sec:07-trans}
+
+比例ハザード、比例オッズ、AFTは、一つの形の特別な場合である。時間をある増加関数 $g$ で変換すると、共変量について線形回帰になる、という形を\textbf{線形変換モデル}という。
+
+\begin{meidai}[線形変換モデル]\label[meidai]{prop:07-trans}\Shoumei\
+(H1) $g:(0,\infty)\to\R$ は連続で狭義に増加し、$\R$ の全体を値にとる。(H2) $g(T)=-\beta\transp Z+\xi$ で、$\xi$ は $Z$ と独立で、生存関数 $S_\xi(x)=\Prob(\xi>x)$ をもつ。このとき
+\begin{equation}
+S(t\mid z)=S_\xi\bigl(g(t)+\beta\transp z\bigr)\qquad(t>0)\label{eq:07-trans}
+\end{equation}
+で、次が成り立つ。
+\begin{enumerate}[label=(\arabic*),leftmargin=2.6em]
+\item $S_\xi(x)=\exp(-e^x)$（極値分布）なら、$\Lambda_0=e^{g}$ の比例ハザードである。逆に、比例ハザードで $\Lambda_0$ が連続で狭義に増加し、$t\to0$ で $0$、$t\to\infty$ で $\infty$ なら、$g=\log\Lambda_0$ と極値分布の $\xi$ で (H2) の形に書ける。
+\item $S_\xi(x)=1/(1+e^x)$（ロジスティック分布）なら、$O_0=e^g$ の比例オッズである。逆も、$O_0$ に (1) の $\Lambda_0$ と同じ条件をつけて成り立つ。
+\end{enumerate}
+\end{meidai}
+\begin{proof}
+(H1) より $T>t\iff g(T)>g(t)\iff\xi>g(t)+\beta\transp Z$ で、(H2) の独立性から\cref{eq:07-trans}が出る。極値分布を入れると $S(t\mid z)=\exp\{-e^{g(t)}e^{\beta\transp z}\}$、ロジスティックを入れると $O(t\mid z)=S^{-1}-1=e^{g(t)}e^{\beta\transp z}$ である。(1) の逆は、$g=\log\Lambda_0$ が (H1) を満たし、$\xi=g(T)+\beta\transp Z$ とおくと、$Z=z$ のもとで
+\[
+\Prob(\xi>x\mid Z=z)=\Prob\bigl(\Lambda_0(T)>e^{x-\beta\transp z}\bigr)=S\bigl(\Lambda_0^{-1}(e^{x-\beta\transp z})\mid z\bigr)=\exp(-e^x).
+\]
+右辺は $z$ によらないので、$\xi$ は $Z$ と独立で極値分布に従う。(2) の逆も同じ計算で、$\Prob(\xi>x\mid Z=z)=1/\{1+O(O_0^{-1}(e^{x-\beta\transp z})\mid z)\}=1/(1+e^x)$。
+\end{proof}
+\noindent\textbf{依存}：\cref{def:07-models,def:07-po}。\textbf{使われる場所}：\cref{enshu:07-A3}。
+
+(1) の逆で、$\Lambda_0$ の連続性だけを外すと成り立たない。$S_0(t)=e^{-t}$（$t<1$）、$S_0(t)=e^{-(t+1)}$（$t\ge1$）とする。$\Lambda_0=-\log S_0$ は狭義に増加して $0$ から $\infty$ まで動くが、$t=1$ で $1$ だけ跳ぶ。$\Lambda_0(T)$ は値 $2$ を確率 $\Prob(T=1)=e^{-1}-e^{-2}>0$ でとるので、指数分布ではない。そもそも (H1) の $g$ と極値分布の $\xi$ では、\cref{eq:07-trans}の右辺 $\exp(-e^{g(t)+\beta\transp z})$ が $t$ について連続なので、この $S_0$ は表せない。
+
+AFT は $g=\log$ と固定し、誤差の分布のほうを自由にしたものである（$\beta=-\gamma$）。整理すると次のようになる。
+\begin{center}\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+モデル & 変換 $g$ & 誤差の分布\\
+\midrule
+比例ハザード & 未知（$\log\Lambda_0$） & 極値分布に固定\\
+比例オッズ & 未知（$\log O_0$） & ロジスティックに固定\\
+AFT & $\log t$ に固定 & 未知\\
+ワイブル回帰 & $k\log t+\log a$ & 極値分布\\
+対数ロジスティック回帰 & $k\log t+\log a$ & ロジスティック\\
+\bottomrule
+\end{tabular}
+\end{center}
+表の下2行は、AFT（$g$ を $\log t$ の定数倍と定数の和にとれる）であり、同時に比例ハザードまたは比例オッズ（誤差の分布を固定）でもあるモデルである。\cref{cor:07-weibull,cor:07-llog}は、それぞれの仮定のもとで、AFT と比例ハザードの両立はワイブルに、AFT と比例オッズの両立は対数ロジスティックに限ることを示している。なお、打ち切りのあるデータで線形変換モデルを推定する方法は\cite{chengweiying1995}にある（この章では扱わない）。
+
+\paragraph{比例ハザードと比例オッズをつなぐ}
+個体ごとの見えない倍率 $U$ が、形状 $1/r$・率 $1/r$ のガンマ分布（平均 $1$、分散 $r>0$）に従い、$Z$ と独立で、$U$ を与えると比例ハザード $S(t\mid z,U)=\exp\{-U\Lambda_0(t)e^{\beta\transp z}\}$ が成り立つとする。ガンマ分布のラプラス変換 $\E[e^{-Us}]=(1+rs)^{-1/r}$ より
+\begin{equation}
+S(t\mid z)=\bigl\{1+r\,\Lambda_0(t)\,e^{\beta\transp z}\bigr\}^{-1/r}.\label{eq:07-frailty}
+\end{equation}
+これは $S_\xi(x)=(1+re^x)^{-1/r}$ の線形変換モデルである。$r=1$ で比例オッズ、$r\to0$ で比例ハザードになる。このような $U$ はフレイルティと呼ばれ、SV3 で扱う。
+
+\section{パラメトリックAFTの最尤推定}\label{sec:07-mle}
+
+\paragraph{モデルと尤度}
+$i=1,\dots,n$ で、共変量 $Z_i$ は定数とし、$\log T_i=\mu+\gamma\transp Z_i+\sigma\varepsilon_i$、$\varepsilon_i$ は独立で、密度 $f_\varepsilon$ と生存関数 $S_\varepsilon$ は母数を含まないとする。打ち切り時刻 $C_i$ は $T_i$ と独立で、その分布は母数を含まず、組 $(T_i,C_i)$ は $i$ について独立で $\tilde T_i<\infty$ とする。$w_i=(\log t_i-x_i\transp(\mu,\gamma)\transp)/\sigma$ とおくと、$T_i$ の密度と生存関数は
+\[
+f_i(t)=\frac{f_\varepsilon(w_i)}{\sigma t},\qquad S_i(t)=S_\varepsilon(w_i).
+\]
+\cref{thm:03-random}の尤度の形は、個体ごとに分布が違っても、各個体の寄与 $f_i^{\delta_i}S_i^{1-\delta_i}$ の積である（\cref{thm:03-random}の証明は個体ごとの計算で、$T_i$ が同じ分布であることを使っていない）。したがって対数尤度は
+\[
+\ell=\sum_{i=1}^n\Bigl[\delta_i\{\log f_\varepsilon(w_i)-\log\sigma-\log t_i\}+(1-\delta_i)\log S_\varepsilon(w_i)\Bigr].
+\]
+母数を $k=1/\sigma$、$\alpha=(\mu,\gamma\transp)\transp/\sigma$ に取り替えると、$w_i=k\log t_i-x_i\transp\alpha$ は $(k,\alpha)$ の\textbf{一次式}になる。これが下の定理の要点である。$g_i=\delta_i\log f_\varepsilon+(1-\delta_i)\log S_\varepsilon$ と書くと、スコアは
+\begin{equation}
+\frac{\partial\ell}{\partial k}=\frac Dk+\sum_ig_i'(w_i)\log t_i,\qquad
+\frac{\partial\ell}{\partial\alpha}=-\sum_ig_i'(w_i)\,x_i .\label{eq:07-score}
+\end{equation}
+
+\begin{teiri}[対数尤度の凹性]\label[teiri]{thm:07-concave}\Shoumei\
+(H1) すべての $t_i>0$。(H2) $f_\varepsilon>0$ で、$(\log f_\varepsilon)''<0$、$(\log S_\varepsilon)''<0$ がすべての点で成り立つ（どちらも $C^2$ 級）。(H3) $D=\sum_i\delta_i\ge1$。(H4) ベクトル $x_1,\dots,x_n$ は $\R^{p+1}$ を張る。このとき $\ell(k,\alpha)$ は $k>0$、$\alpha\in\R^{p+1}$ で狭義凹で、最大点は高々一つである。\cref{eq:07-score} を $0$ にする点があれば、それがただ一つの最大点である。
+\end{teiri}
+\begin{proof}
+定数項を除くと $\ell=D\log k+\sum_ig_i(w_i)$ で、$w_i$ は一次式だから、方向 $(v_k,v_\alpha)$ の2階微分は
+\[
+-\frac{Dv_k^2}{k^2}+\sum_ig_i''(w_i)\,(v_k\log t_i-x_i\transp v_\alpha)^2 .
+\]
+(H2) より $g_i''<0$ なので全部の項が $0$ 以下である。和が $0$ なら、(H3) より $v_k=0$、次に (H2) からすべての $i$ で $x_i\transp v_\alpha=0$、(H4) より $v_\alpha=0$。よってヘッセ行列は負定値で、(W1) より結論が出る。
+\end{proof}
+\noindent\textbf{依存}：(W1)。\textbf{使われる場所}：\cref{enshu:07-B1}。
+
+(H2) は三つの主な誤差で成り立つ。極値分布では $\log f_\varepsilon=w-e^w$、$\log S_\varepsilon=-e^w$ で、どちらも2階微分は $-e^w<0$。ロジスティック分布では $p=e^w/(1+e^w)$ として $-2p(1-p)$ と $-p(1-p)$。標準正規分布では $(\log f_\varepsilon)''=-1$ で、$h=f_\varepsilon/S_\varepsilon$ とすると $(\log S_\varepsilon)''=-h'=-h(h-w)$ である。$w\le0$ なら $h>0\ge w$、$w>0$ なら $S_\varepsilon(w)=\int_w^\infty f_\varepsilon<\int_w^\infty(x/w)f_\varepsilon(x)\,\dd x=f_\varepsilon(w)/w$ より $h>w$ である。したがって (H1), (H3), (H4) を満たすデータのワイブル、対数ロジスティック、対数正規の回帰では、解が見つかれば、それが最尤推定値である。初期値を変えて探し直す必要はない。母数 $(\gamma,\sigma)$ のままでは凹とは限らないが、最大点は一対一の対応で移る。
+
+(H2) は二つの2階微分が負になることを使う形で述べた十分条件で、これを外した反例は作っていない。\textbf{(H3) を外す}（$D=0$）と、狭義凹でなくなることがある。全員が $t_i=1$ で打ち切りなら、$w_i=-x_i\transp\alpha$ で、$\ell$ は $k$ によらない。また $D=0$ では、$\ell=\sum_i\log S_\varepsilon(w_i)<0$ で、$\alpha$ の第1成分（切片）を大きくすると $\ell$ は $0$ に近づくが届かないので、最大点そのものがない。
+
+\textbf{最大点の存在は別の問題である。}ワイブル回帰で $Z\in\{0,1\}$、$Z=1$ の群が全員打ち切りだとする。$D\ge1$ と (H4) は成り立つが、$\gamma$ にあたる $\alpha$ の成分を大きくするほど $-e^{w_i}$ が $0$ に近づいて $\ell$ が増えるので、最大点はない。これは\cref{ch:08}の単調尤度と同じ現象で、比例ハザード形では $\hat\beta\to-\infty$ にあたる。\textbf{(H4) を外す}と一意でなくなる。全員 $Z_i=1$ なら $x_i=(1,1)\transp$ で、$\ell$ は $\mu+\gamma$ だけで決まる。\cref{thm:06-weib}の条件が成り立つデータなら最大点は存在し、$\mu+\gamma$ が等しい点がすべて最大になる。
+
+\begin{reidai}[形状が既知の二群の推定]\label{reidai:07-mle}
+月数のデータがある（$+$ は打ち切り）。対照群：$2,3,5^+,6$。治療群：$4,6^+,8,10^+$。各群は $S(t)=e^{-a_zt^2}$（形状 $k=2$ は既知）とする。生存時間は個体ごとに独立で、打ち切りは独立かつ非情報的とする。$a_z$ の最尤推定値と、比例ハザード形の $\beta$、AFT形の $\gamma$ を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:07-mle}
+\textbf{モデル}：$T$ の分布は群 $z$ ごとに $S=e^{-a_zt^2}$、密度 $2a_zte^{-a_zt^2}$。打ち切りは独立で母数を含まない。\textbf{尤度}：\cref{thm:03-random}より
+\[
+\mathcal L=\prod_{z}\prod_{i\in z}(2a_zt_i)^{\delta_i}e^{-a_zt_i^2},\qquad\ell=\sum_z\Bigl\{D_z\log a_z-a_z\textstyle\sum_{i\in z}t_i^2\Bigr\}+\text{定数}.
+\]
+\textbf{スコア}：$D_z/a_z-\sum t_i^2=0$。2階微分 $-D_z/a_z^2<0$ なので、解は最大点である。対照群は $D_0=3$、$\sum t^2=4+9+25+36=74$、治療群は $D_1=2$、$\sum t^2=16+36+64+100=216$。したがって $\hat a_0=3/74=0.04054$、$\hat a_1=2/216=0.009259$。$\hat\beta=\log(\hat a_1/\hat a_0)=\log0.2284$。付表より $\log2.284=0.826$、$\log10=2.3026$ なので $\hat\beta=\mathbf{-1.477}$（ハザード比 $0.228$）。\cref{eq:07-conv} より $\hat\gamma=-\hat\beta/2=\mathbf{0.738}$、時間比は $\sqrt{\hat a_0/\hat a_1}=\sqrt{4.378}=\mathbf{2.09}$ で、治療群の時間は約2倍である。
+\end{kaitou}
+
+\section{分布を決めないAFT}\label{sec:07-semi}
+
+比例ハザードでは、部分尤度のおかげで $\Lambda_0$ を決めずに $\beta$ を推定できた（\cref{ch:08}）。AFT で誤差の分布を決めない場合（セミパラメトリックAFT）も、$\gamma$ を推定できるが、道具は違う。出発点は、真の $\gamma$ を使った残差が、群で共通の分布になることである。
+
+\begin{meidai}[真の係数の残差]\label[meidai]{prop:07-resid}\Shoumei\
+(H1) $\log T=\gamma\transp Z+\xi$ で、$\xi$ は $Z$ と独立。(H2) $Z$ を与えると $T$ と $C$ は独立。このとき $e=\log\tilde T-\gamma\transp Z$ は $\min(\xi,\ \log C-\gamma\transp Z)$ で、$\delta=\ind\{\xi\le\log C-\gamma\transp Z\}$ である。$Z$ を与えると $\xi$ と $\log C-\gamma\transp Z$ は独立で、$\xi$ の分布は $Z$ によらない。
+\end{meidai}
+\begin{proof}
+前半は $\min$ を移すだけである。$Z=z$ のもとで $\xi=\log T-\gamma\transp z$ は $T$ の関数、$\log C-\gamma\transp z$ は $C$ の関数なので、(H2) と (W2) より独立。(H1) より $\xi$ の分布は $z$ によらない。
+\end{proof}
+\noindent\textbf{依存}：(W2)。\textbf{使われる場所}：順位推定。
+
+候補 $b$ で残差 $e_i(b)=\log\tilde T_i-b\transp Z_i$ を作り、二群なら、$(e_i(b),\delta_i)$ のログランク統計量 $U(b)$（群1の観測数と期待数の差）を考える。$b=\gamma$ では、$\exp(e_i)$ は、生存時間 $e^{\xi_i}$ の分布が全員共通で、打ち切り時刻 $C_ie^{-\gamma\transp Z_i}$ がそれと独立な標本になる。正確には、$(Z_i,T_i,C_i)$ が $i$ について独立で、各個体が\cref{prop:07-resid}の (H1), (H2) を満たし、誤差 $\xi_i$ の分布が全員共通で連続、$T_i$ は有限とする。$Z_1,\dots,Z_n$ を与えて（群の割り付けを固定して）考えると、残差の組は\cref{thm:05-moments}の仮定（(K1), (K2)、重みは $1$ なので (K4)、生存関数は連続）をすべて満たす。したがって $\E[U(\gamma)\mid Z_1,\dots,Z_n]=0$ で、$\E[U(\gamma)]=0$ である。そこで $U(b)=0$ となる $b$ を推定値とする。これが\textbf{順位推定}である\cite{prentice1978,tsiatis1990}。$U(b)$ は残差の順位だけで決まるので、$b$ の階段関数になる。ちょうど $0$ になる点がないことがあり、符号が変わる点を推定値とする（\cref{enshu:07-B3}）。重みの選び方で効率が変わり、分散の推定には再抽出などの工夫が要る。
+
+もう一つの方法は、打ち切られた $\log T$ を、残差の分布（カプラン・マイヤー推定量）から求めた条件付き期待値で置き換え、最小2乗法を繰り返す\textbf{バックリー・ジェームズ法}（Buckley–James method）である\cite{buckleyjames1979}。どちらもこの章では漸近理論を扱わない。
+
+\section{どちらのモデルを使うか}\label{sec:07-choose}
+
+\paragraph{図で見る}
+共変量が二値なら、群ごとのカプラン・マイヤー推定量から $\log\{-\log\hat S\}$ を $\log t$ に対して描く。(P) は
+\[
+\begin{aligned}
+\text{(P)：}&\ \log\Lambda(t\mid1)=\log\Lambda_0(t)+\beta&&\text{（縦にずれる）},\\
+\text{(A)：}&\ \log\Lambda(t\mid1)=\log\Lambda_0(e^{\log t-\gamma})&&\text{（横にずれる）}
+\end{aligned}
+\]
+を意味する。直線で平行なら、縦にも横にもずれたと読めるので、ワイブルである（\cref{fig:07-logplot}）。曲線で、縦の間隔は狭まるのに横の間隔が一定なら、比例ハザードより AFT が合う兆しである。ただしこれは二値の場合の目安で、\cref{prop:07-periodic}のように、直線でなくても両立する形はある。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=70mm,height=46mm,xmin=0,xmax=3.2,ymin=-4,ymax=3,
+  xlabel={$\log t$},ylabel={$\log\Lambda(t\mid z)$},tick label style={font=\scriptsize},label style={font=\scriptsize},
+  title={\scriptsize ワイブル（$k=2$）}]
+\addplot[thick,bkgray,domain=0:3.2]{2*x-3};
+\addplot[thick,bkblue,dashed,domain=0:3.2]{2*x-4.4};
+\end{axis}
+\begin{scope}[xshift=74mm]
+\begin{axis}[width=70mm,height=46mm,xmin=0,xmax=3.2,ymin=-4,ymax=3,
+  xlabel={$\log t$},tick label style={font=\scriptsize},label style={font=\scriptsize},
+  title={\scriptsize 対数ロジスティック（$k=2$）}]
+\addplot[thick,bkgray,domain=0:3.2,samples=60]{ln(ln(1+exp(2*(x-ln(2)))))};
+\addplot[thick,bkblue,dashed,domain=0:3.2,samples=60]{ln(ln(1+exp(2*(x-ln(4)))))};
+\end{axis}
+\end{scope}
+\end{tikzpicture}
+\caption{時間比2の治療（破線）。ワイブルでは縦のずれ（$-k\log2$）とも横のずれ（$\log2$）とも読める。対数ロジスティックでは横のずれは一定だが、縦の間隔は時間とともに狭くなる。}\label{fig:07-logplot}
+\end{figure}
+
+\paragraph{共変量を落としたとき}
+二つのモデルは、大事な共変量を落としたときの振る舞いが違う。
+
+\begin{meidai}[AFTは独立な共変量を落としても形が保たれる]\label[meidai]{prop:07-omit}\Shoumei\
+(H1) $\log T=\gamma_1\transp Z_1+\gamma_2\transp Z_2+\xi$。(H2) $\xi$ は $(Z_1,Z_2)$ と独立。(H3) $Z_2$ は $Z_1$ と独立。このとき $\xi'=\gamma_2\transp Z_2+\xi$ は $Z_1$ と独立で、$\log T=\gamma_1\transp Z_1+\xi'$ は同じ係数 $\gamma_1$ のAFTである。
+\end{meidai}
+\begin{proof}
+(H2) と (H3) より $(Z_2,\xi)$ は $Z_1$ と独立なので、その関数 $\xi'$ も独立である。
+\end{proof}
+\noindent\textbf{依存}：独立性の定義。\textbf{使われる場所}：\cref{enshu:07-C1}。
+
+(H3) が成り立って $Z_2$ を落とすと、AFT の形と係数は保たれるが、誤差は $\xi$ から $\xi'$ に変わる。元がワイブル（$\xi$ が極値分布の定数倍と定数の和）でも、$\xi'$ は一般にはその形でないので、ワイブル回帰を当てはめ直すと誤ったモデルになる。
+
+\textbf{(H3) を外す}と、たとえば $Z_2=Z_1$ なら $\log T=(\gamma_1+\gamma_2)\transp Z_1+\xi$ で（$Z_1,Z_2$ は同じ次元とする）、誤差は $\xi$ のまま、係数が $\gamma_1+\gamma_2$ になる。一般の従属では、残る $\gamma_2\transp Z_2+\xi$ が $Z_1$ と独立とは限らず、AFT の形も保たれないことがある。
+
+打ち切りがある場合は、\cref{prop:07-resid}の (H2) にあたる条件が $Z_1$ だけを与えて成り立つ必要がある。打ち切りが $Z_2$ に左右されれば崩れる。
+
+比例ハザードの形は、独立な共変量を落とすと、一般には保たれない。落とした共変量の効果は、残る共変量と独立な倍率 $U$ とみなせる。$U$ が\cref{eq:07-frailty}のガンマ分布で、$\theta\ne1$ なら、集団のハザード比は $\theta(1+r\Lambda_0)/(1+r\theta\Lambda_0)$ となって時間とともに $1$ に近づき（$\Lambda_0\to\infty$ のとき）、比例ハザードではなくなる（\cref{enshu:07-C1}）。一方、比例性が残る特別な分布もある。$U$ が正安定分布（$\E[e^{-Us}]=\exp(-s^\alpha)$、$0<\alpha<1$。このような分布があることは証明なしに使う）なら、$S(t\mid z)=\exp\{-\Lambda_0(t)^\alpha\theta^{\alpha z}\}$ で比例ハザードのままである。ただし、ハザード比は $\theta$ から $\theta^\alpha$ に変わる。
+
+数値で確かめる。$\log T=0.5Z_1+0.5Z_2+0.5\varepsilon$（$\varepsilon$ は極値分布、$Z_1$ は確率 $1/2$ の二値、$Z_2$ は標準正規で独立、打ち切りなし）から $n=400$ の標本を $2000$ 回作った。比例ハザード形の係数は、両方の共変量について $-1$ である。$Z_2$ を落とすと、AFT の係数（$\log T$ の群平均の差）の平均は $0.499$（モンテカルロ標準誤差 $0.002$）で $0.5$ のままだった。コックスモデル（\cref{ch:08}）の $Z_1$ の係数の平均は、両方を入れると $-0.999$、$Z_2$ を落とすと $-0.638$（標準誤差はどちらも約 $0.002$）で、$0$ の側へ縮んだ。
+
+\paragraph{選ぶときの考え方}
+時間を延ばす割合を伝えるなら時間比、ある時点の危険の比を伝えるならハザード比が自然である。どちらも仮定なので、当てはまりを図と残差で確かめる。比例性が崩れたデータでの比例ハザードの係数は、SV1 の診断の章で扱う。
+
+\begin{warnbox}
+\begin{itemize}
+\item 係数の換算は $\beta=-\gamma/\sigma$。\texttt{survreg} の \texttt{scale} は $\sigma$（形状母数の逆数）である。
+\item 「比例ハザードとAFTが両立するのはワイブルだけ」は、時間の倍率 $\log c$ の生成する群が稠密なときの話である。二値の共変量だけでは言えない。
+\item 対数ロジスティックは AFT で比例オッズだが、比例ハザードではない。
+\end{itemize}
+\end{warnbox}
+
+\begin{linkbox}
+\textbf{使う}：\cref{thm:03-random,thm:05-moments,thm:06-weib}。\textbf{先で使う}：診断の章（比例ハザードが崩れた場合）、SV3（フレイルティ）、SV4（ハザードの形を潜在的な確率過程から説明する）。
+\end{linkbox}
+
+\begin{summarybox}
+\begin{itemize}
+\item AFT は $S(t\mid z)=S_0(te^{-\gamma\transp z})$ で、分位点と平均が時間比 $e^{\gamma\transp z}$ 倍になる。$\log T$ の回帰とも書ける。
+\item $V$ が非減少で $V(0+)=0$、どこかで正、倍率 $c\in\mathcal R$ で定数倍になり、$\log\mathcal R$ の生成する群が稠密なら、$V=at^k$。これから、この群が稠密で、$S_0(0+)=1$、追跡の範囲で $S_0>0$ かつ $S_0\not\equiv1$ なら、その範囲で、比例ハザードと AFT の両立はワイブル、比例オッズと AFT の両立は対数ロジスティックに限る。群が $d\Z$ なら、対数周期の反例がある。
+\item ワイブル回帰では $k=1/\sigma$、$\beta=-\gamma/\sigma$。
+\item 比例オッズのハザード比は、$S_0$ が正で $[0,\infty)$ で連続、$(0,\infty)$ で連続微分可能、$S_0(0)=1$、$F_0'>0$（$t>0$）、$S_0\to0$ なら、$\theta$ から $1$ へ単調に動く。
+\item 線形変換モデルで、誤差が極値分布なら比例ハザード、ロジスティックなら比例オッズ、変換を $\log$ に固定すると AFT。
+\item 誤差の対数密度と対数生存関数が狭義凹で、イベントが1件以上、$x_i$ が全空間を張れば、パラメトリックAFTの尤度は狭義凹で、最大点は高々一つである。存在は別に確かめる。
+\end{itemize}
+\textbf{この章の訳語}：加速故障時間モデル accelerated failure time model／時間比 time ratio／比例オッズモデル proportional odds model／線形変換モデル linear transformation model／順位推定 rank-based estimation／フレイルティ frailty。
+\end{summarybox}
+
+\section{演習}\label{sec:07-enshu}
+
+数値は、四則演算・平方根と付表（指数・対数）で求める。使う道具は A だけに書いた。
+
+\begin{enshu}[\Nan{A} 使う道具：\cref{eq:07-conv}。目安10分]\label{enshu:07-A1}
+ワイブルAFT $\log T=\mu+\gamma z+\sigma\varepsilon$ の推定値が $\mu=3.0$、$\gamma=-0.4$、$\sigma=0.8$（$z\in\{0,1\}$、$\varepsilon$ は $\Prob(\varepsilon>w)=\exp(-e^w)$ に従う）である。(1) 比例ハザード形 $\Lambda(t\mid z)=at^ke^{\beta z}$ の $k$、$\beta$、ハザード比を求めよ。(2) 時間比を求め、$z=0$ の中央生存時間を求めよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{A} 使う道具：\cref{prop:07-pohr,prop:07-aft}。目安10分]\label{enshu:07-A2}
+基準が $S_0(t)=1/\{1+(t/5)^2\}$ で、治療（$z=1$）が生存時間を2倍にするAFTモデルを考える。(1) 比例オッズモデルとみたときのオッズ比 $\theta$ を求めよ。(2) $t=5,10$ のハザード比を求めよ。(3) ハザード比が $1/2$ の時刻を求めよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{A} 使う道具：\cref{prop:07-trans}。目安10分]\label{enshu:07-A3}
+$\Lambda_0(t)=t^2/100$、$e^\beta=1/2$ の比例ハザードモデル（$z\in\{0,1\}$）を考える。(1) 線形変換モデル $g(T)=-\beta z+\xi$ の $g$ と $\xi$ の分布を書け。(2) $z=1$ の $\Prob(T>10)$ と中央生存時間を求めよ。(3) 同じ $g,\beta$ で $\xi$ がロジスティック分布の場合の同じ確率も求めよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{B} 目安30分]\label{enshu:07-B1}
+生存時間（月）のデータがある（$+$ は打ち切り）。対照群（$z=0$）：$2,3,5^+,8$。治療群（$z=1$）：$4,9^+,12,15^+$。各群の生存時間は指数分布（率 $\lambda_z$、平均 $1/\lambda_z$）に従い、打ち切りは独立で非情報的とする。(1) 確率モデルと尤度を書き、$\lambda_z$ の最尤推定量を求めて、最大であることを確かめよ。(2) 比例ハザード形の $\beta=\log(\lambda_1/\lambda_0)$ と、AFT形の $\gamma$ を推定せよ。(3) $\hat\beta$ の漸近分散を観測情報量から求め、ハザード比の近似95\%信頼区間を作れ。(4) 形状も未知として、同じデータに $z$ を共変量とするワイブル回帰 $\log T=\mu+\gamma z+\sigma\varepsilon$（$\Prob(\varepsilon>w)=\exp(-e^w)$）を当てはめる。$(k,\alpha)=\bigl(1/\sigma,\ (\mu,\gamma)\transp/\sigma\bigr)$ の対数尤度の最大点が高々一つであることを、仮定を確かめて示せ。母数 $(\mu,\gamma,\sigma)$ では何が言えるか。
+\end{enshu}
+
+\begin{enshu}[\Nan{B} 目安20分]\label{enshu:07-B2}
+$\lambda_0(t)=ae^{bt}$（$a>0$、$b>0$）のゴンペルツ分布を基準にする。$z\in\{0,1\}$ で、$z=1$ のハザードが $\theta\lambda_0(t)$（$\theta>0$、$\theta\ne1$）の比例ハザードモデルは、AFTモデルでもありうるか。
+\end{enshu}
+
+\begin{enshu}[\Nan{B} 目安25分]\label{enshu:07-B3}
+打ち切りのない4人のデータで、$z=0$ の生存時間が $1,4$、$z=1$ が $3,12$ である。$\log T=\gamma z+\xi$（$\xi$ は $z$ と独立で、分布は未知の連続分布）を考える。残差 $e_i(b)=\log T_i-bz_i$ のログランク統計量 $U(b)=\sum_{i}\{z_i-\bar z(e_i(b))\}$（$\bar z(e)$ は、残差が $e$ 以上の人の $z$ の平均）を、$r=e^b$ の区間ごとに計算し（残差が同じになる $r$ は除く）、$\gamma$ の順位推定値を求めよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{B} 目安30分]\label{enshu:07-B4}
+共変量が三つの値をとり、基準に対する生存時間の倍率（時間比）が次の場合を考える。(i) $1,2,4$。(ii) $1,2,3$。それぞれの場合に、比例ハザードモデルとAFTモデルが $(0,\infty)$ の上で両立し、$\Lambda_0$ が非減少で $\Lambda_0(0+)=0$、有限かつ恒等的に $0$ でないとする。$\Lambda_0$ はべき関数に限るか。限るなら証明し、限らないなら例を作れ。
+\end{enshu}
+
+\begin{enshu}[\Nan{C} 目安60分]\label{enshu:07-C1}
+$U$ は形状 $1/r$・率 $1/r$ のガンマ分布（$r>0$）に従い、二値の共変量 $Z$ と独立とする。$Z$ と $U$ を与えた生存関数を $\exp\{-U\Lambda_0(t)\theta^Z\}$（$\theta>0$、$\theta\ne1$）とする。$\Lambda_0$ は $(0,\infty)$ で連続微分可能で、$\Lambda_0'>0$、$\Lambda_0(0+)=0$、$\Lambda_0(t)\to\infty$ とする。
+(1) $U$ を観測できないときの $S(t\mid z)$ と、ハザード $\lambda(t\mid z)$ を求めよ。
+(2) ハザード比 $\lambda(t\mid1)/\lambda(t\mid0)$ を求め、単調性と $t\to0$、$t\to\infty$ の極限を調べよ。
+(3) $r=1$ で $\Lambda_0(t)=at^k$ のとき、周辺の分布が AFT であることを示し、時間の係数を $U$ がある場合の条件付きモデルのそれと比べよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{C} 目安60分]\label{enshu:07-C2}
+基準の生存関数 $S_0$ は連続で、$S_0(0)=1$、$S_0(t)>0$、$S_0(t)\to0$（$t\to\infty$）とする。(1) 二値の共変量で、比例ハザード（比 $h>0$）と比例オッズ（比 $\theta>0$）が両方成り立つのは $h=\theta=1$ の場合に限ることを示せ。(2) 時間比2の AFT と比例オッズ（イベントのオッズ比 $1/4$）が両立し、対数ロジスティックでない $S_0$ を作れ。(3) 時間比が $2$ と $3$ の二つの群と基準で、AFT と比例オッズが両立するなら、$S_0$ は対数ロジスティックであることを示せ。
+\end{enshu}

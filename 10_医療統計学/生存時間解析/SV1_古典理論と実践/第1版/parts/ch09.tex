@@ -1,0 +1,659 @@
+\chapter[コックスモデルの実用II：診断・時間依存共変量・非比例ハザード・少数イベント]{コックスモデルの実用II：\\診断・時間依存共変量・\\非比例ハザード・少数イベント}\label{ch:09}
+
+\cref{ch:08}では、8人のデータ
+\begin{equation}
+Z=1:\ 4,\ 9,\ 11^+,\ 15\qquad Z=0:\ 2,\ 5,\ 6^+,\ 12\label{eq:09-data}
+\end{equation}
+（\cref{eq:08-data}と同じ）にコックスモデルを当てはめ、$\hat\beta=\log\frac12$ を得た。この数は、どこまで信じてよいのだろうか。ハザード比が時間を通じて一定でなければ、$\frac12$ は何の値なのか。治療の途中で移植を受けた人は、どちらの群に入れるのか。片方の群に死亡が1件もなければ、何を報告するのか。この章は、当てはめた後に起こる四つの問いを順に扱う。
+
+\begin{goalbox}
+\begin{itemize}
+\item コックス・スネル、マルチンゲール、逸脱度、シェーンフェルド、スコアの各残差を計算し、恒等式（和が0になること）と、それぞれで分かることと分からないことを言える。
+\item 比例ハザードの検定を、時間とともに変わる係数のスコア検定として導ける。有意でないことが比例ハザードの証明にならない理由を説明できる。
+\item 外的と内的の時間依存共変量を区別し、生存確率の式が使える場合と使えない場合を分けられる。区間の形のデータを作り、immortal time bias を式で示せる。
+\item 比例ハザードでないとき $\hat\beta$ が近づく値の方程式を書き、打ち切りの分布で値が動くことを計算できる。
+\item イベントが少ないときの偏りと単調尤度を理解し、ファース補正で推定値が有限になる理由を説明できる。
+\end{itemize}
+\end{goalbox}
+
+\paragraph{前提}
+SV1 \cref{ch:08}（部分尤度、リスク集合、ブレスロー推定量、有限な最大点の条件、漸近分布）、\cref{ch:06}（コックス・スネル残差）、\cref{ch:02,ch:03}（累積ハザード、打ち切り）。部分尤度の計算は概念ノート『Cox比例ハザードモデル』を正本とする。計数過程のマルチンゲールによる漸近論は SV2 の第7章で扱う。
+
+\paragraph{記号}
+\cref{ch:08}の $Z_i,\beta,\lambda_0,\Lambda_0,t_j,d_j,R_j,D_j,W_j,E_j,V_j,\ell,U,\mathcal I$ をそのまま使う。倍率は $r_i=e^{\beta\transp Z_i}$ で、\cref{ch:06}の $r_i$（コックス・スネル残差）とは違う。
+
+\begin{center}\small
+\begin{tabular}{@{}L{0.32\linewidth}L{0.61\linewidth}@{}}
+\toprule
+記号 & 意味\\
+\midrule
+$Z_i(t)$、$r_i(t)=e^{\beta\transp Z_i(t)}$ & 時間依存共変量と倍率。$W_j,E_j,V_j$ は $r_i(t_j),Z_i(t_j)$ で作る\\
+$\hat A_i,\ \hat M_i,\ u_i$ & コックス・スネル残差、マルチンゲール残差、逸脱度残差\\
+$\hat y_j,\ \hat w_i$ & 時点 $t_j$ のシェーンフェルド残差、個体 $i$ のスコア残差\\
+$\beta(t),\ \theta(t)=e^{\beta(t)}$ & 時間とともに変わる係数と、ハザード比（2群）\\
+$s_0,s_1,e(\beta,t)$、$e_{\mathrm{tr}}(t)$、$\beta^*$ & $\hat\beta$ の極限に出る量（\cref{sec:09-nph}）\\
+$\ell_{\mathrm F}(\beta)$ & ファース補正した対数部分尤度（\cref{sec:09-firth}）\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\paragraph{証明なしに使う定理}
+\cref{ch:02}〜\cref{ch:05}と\cref{ch:08}の (U1)〜(U18) のほかに、(U19) 中間値の定理、平均値の定理、テイラーの定理（剰余項つき）、(U20) $\R^p$ の有界な点列は収束する部分列をもつこと（ボルツァーノ・ワイエルシュトラスの定理）を使う。
+
+\section{残差}\label{sec:09-resid}
+
+回帰分析の残差は「観測値と予測値の差」だった。打ち切りのある生存時間では、観測時刻と予測時刻の差は作れない。打ち切られた人の観測値は下限でしかないからである。代わりに使うのが、時間の目盛りを累積ハザードに付け替える\cref{thm:02-exp1}である。個人 $i$ の観測期間に、モデルがどれだけのイベントを「見込んでいたか」を数えれば、観測されたイベントの数（0か1）と比べられる。
+
+\begin{teigi}[三つの残差]\label[teigi]{def:09-resid}
+同時刻はブレスローの処理（\cref{eq:08-LB}）とし、$\hat\Lambda_0$ をブレスロー推定量、$\hat\beta$ を部分尤度の最大点とする。
+\begin{align*}
+\hat A_i&=\sum_{j:\,t_j\le\tilde T_i}\frac{d_j\,r_i(t_j)}{W_j}\quad(\text{コックス・スネル残差。}r_i,W_j\text{ は }\hat\beta\text{ の値}),\\
+\hat M_i&=\delta_i-\hat A_i\quad(\text{マルチンゲール残差}),\\
+u_i&=\operatorname{sign}(\hat M_i)\sqrt{-2\{\hat M_i+\delta_i\log(\delta_i-\hat M_i)\}}\quad(\text{逸脱度残差、deviance residual})
+\end{align*}
+とおく。$0\log0=0$ とする。共変量が時間によらなければ、$\hat A_i=\hat\Lambda_0(\tilde T_i)\,r_i$ である。
+\end{teigi}
+
+$\hat A_i$ は、その人が観察されている間に「モデルが見込んだイベント数」、$\hat M_i$ は「観測した数 $-$ 見込んだ数」である。$\hat M_i$ の名は、計数過程 $N_i(t)$ から補償過程を引いた $M_i(t)$（SV2）を、観測の終わりで評価して推定したものだという意味で、$M_i(t)$ の性質がそのまま $\hat M_i$ の性質になるわけではない。
+
+\begin{teiri}[マルチンゲール残差の恒等式]\label[teiri]{thm:09-mart}\Shoumei\
+(H1) $\hat\Lambda_0$ は、同じ $\beta$ と同じ $Z_i(t)$ で作ったブレスローの式 $\sum_{t_j\le t}d_j/W_j$ である。(H2) $Z_i(t)$ は各 $t_j$ で値が定まり、$R_j=\{i:\tilde T_i\ge t_j\}$ の全員が $W_j$ に入る。$\delta_i=1$ の人は $\tilde T_i$ が $t_j$ のどれかである。このとき、どの $\beta$ についても
+\[
+\sum_{i=1}^n\hat M_i(\beta)=0,\qquad\sum_{i=1}^n\sum_{j:\,t_j\le\tilde T_i}Z_i(t_j)\bigl(\ind\{i\in D_j\}-\frac{d_j r_i(t_j)}{W_j}\bigr)=U(\beta)
+\]
+が成り立つ。とくに $\hat\beta$ では右辺は $0$ で、$Z$ が時間によらなければ $\sum_iZ_i\hat M_i=0$ である。
+\end{teiri}
+\begin{proof}
+$\sum_i\hat A_i=\sum_j\frac{d_j}{W_j}\sum_{i\in R_j}r_i(t_j)=\sum_jd_j$（和の順序を入れ替え、(H2) より $\sum_{R_j}r_i(t_j)=W_j$）。(H2) より $\sum_i\delta_i=\sum_jd_j$ なので、第1式が出る。第2式の左辺は、同じく順序を入れ替えて
+\[
+\sum_j\Bigl\{\sum_{i\in D_j}Z_i(t_j)-\frac{d_j}{W_j}\sum_{i\in R_j}r_i(t_j)Z_i(t_j)\Bigr\}=\sum_j\Bigl\{\sum_{i\in D_j}Z_i(t_j)-d_jE_j\Bigr\},
+\]
+これは対数部分尤度 $\sum_j\{\sum_{D_j}\beta\transp Z_i(t_j)-d_j\log W_j\}$ の勾配、すなわち $U(\beta)$ である。$Z_i$ が時間によらなければ、左辺は $\sum_iZ_i(\delta_i-\hat A_i)$ である。
+\end{proof}
+
+\noindent\textbf{依存}：\cref{eq:08-breslow,eq:08-LB}。\textbf{使われる場所}：\cref{reidai:09-res}、\cref{enshu:09-A1,enshu:09-C3}。
+
+第1式は「見込みの合計はイベントの合計に一致する」、第2式は回帰の正規方程式 $\sum x_i e_i=0$ の対応物である。どちらも当てはまりがよいことの証拠にはならない。どんなモデルでも成り立つからである。仮定を外した例を作る。(H1) を外して、$\beta=0$ のモデルの $\hat\Lambda_0$ に、$\hat\beta=\log\frac12$ の倍率を掛けると、\cref{eq:09-data}では $\sum_i\hat A_i$ がイベント数 $6$ に一致しない。第2式で、$Z_i(t_j)$ を追跡の終わりの値 $Z_i(\tilde T_i)$ に取り替えると、$\hat\beta$ でも和が $0$ にならないことがある（\cref{enshu:09-C3}）。
+
+\begin{reidai}[8人の残差]\label{reidai:09-res}
+\cref{eq:09-data}の $\hat\beta=\log\frac12$ で、各人の $\hat A_i,\hat M_i,u_i$ を求め、和を確かめよ。
+\end{reidai}
+\begin{kaitou}{reidai:09-res}
+\cref{reidai:08-main}の $W_j$ は、$t=2,4,5,9,12,15$ で $6,5,4.5,2.5,1.5,0.5$ なので、$\hat\Lambda_0$ は順に $0.1667,\ 0.3667,\ 0.5889,\ 0.9889,\ 1.6556,\ 3.6556$。群1の人は、これに $\frac12$ を掛ける。
+\begin{center}\small
+\begin{tabular}{@{}lcccccccc@{}}
+\toprule
+$\tilde T_i$（群） & 2 (0) & 4 (1) & 5 (0) & $6^+$ (0) & 9 (1) & $11^+$ (1) & 12 (0) & 15 (1)\\
+\midrule
+$\hat A_i$ & 0.167 & 0.183 & 0.589 & 0.589 & 0.494 & 0.494 & 1.656 & 1.828\\
+$\hat M_i$ & 0.833 & 0.817 & 0.411 & $-0.589$ & 0.506 & $-0.494$ & $-0.656$ & $-0.828$\\
+$u_i$ & 1.385 & 1.326 & 0.487 & $-1.085$ & 0.630 & $-0.994$ & $-0.550$ & $-0.670$\\
+\bottomrule
+\end{tabular}
+\end{center}
+$\sum\hat M_i=0$、群1の和も $\sum_iZ_i\hat M_i=0$ である（\cref{thm:09-mart}）。$u_i$ の対数は付表を引く。たとえば $t=2$ の人は、付表より $\log0.1667=-1.7918$ なので、$u_i^2=-2(0.8333-1.7918)=1.917$。
+\end{kaitou}
+
+$\hat M_i$ は $1$ を超えないが、下には限りがない（長く生きた人は大きく負になる）ので、ゆがんだ分布になる。逸脱度残差はこれを対称に近づける変換で、次の意味がある。
+
+\begin{meidai}[逸脱度残差の意味]\label[meidai]{prop:09-dev}\Shoumei\
+(H1) 個体ごとに、見込み $A>0$ をもつ対数尤度 $\delta\log A-A$（\cref{enshu:08-C2}のポアソン尤度の1人分）を考える。(H2) $\delta\in\{0,1\}$。このとき、$A$ を自由にした最大値と、$A=\hat A$ の値の差の2倍は $-2\{\hat M+\delta\log(\delta-\hat M)\}\ge0$（$\hat M=\delta-\hat A$）で、$0$ になるのは $\hat A=\delta$ のときに限る。
+\end{meidai}
+\begin{proof}
+$\delta=1$ では $\log A-A$ の最大値は $A=1$ で $-1$。差の2倍は $2(\hat A-1-\log\hat A)=-2(\hat M+\log(1-\hat M))$。$\delta=0$ では $-A$ の上限は $A\downarrow0$ の $0$ で、差の2倍は $2\hat A=-2\hat M$。$x-1-\log x\ge0$（等号は $x=1$）と $\hat A\ge0$ より非負で、等号の条件も出る。$\hat A>0$ のとき（$\delta=1$ なら常にそうである）の計算であり、$\delta=0$、$\hat A=0$ では $u=0$ とする。
+\end{proof}
+
+\noindent\textbf{依存}：$\log x\le x-1$。\textbf{使われる場所}：\cref{reidai:09-res}。
+
+飽和モデル（個体ごとに自由な $A$）との比較という意味は、一般化線形モデルの逸脱度と同じである。ただし自由な母数が $n$ 個あるので、$\sum u_i^2$ を $\chisq$ 分布と比べることはできない。
+
+\subsection{コックス・スネル残差のプロットの弱さ}
+
+\cref{ch:06}の\cref{thm:06-cs}は、$T$ と $C$ が独立で $T$ の分布が連続なら、\emph{真の}累積ハザードを入れた $(\Lambda(\tilde T),\delta)$ が $\Ex(1)$ の打ち切り標本になることを示した（分布は個人によらず共通の場合）。そこで $(\hat A_i,\delta_i)$ のネルソン・アーレン推定値を、45度の直線と比べる。コックスモデルでは、この方法は誤ったモデルを見逃しやすい。$\hat\Lambda_0$ が、まさに $d_j/W_j$ の形で作られているからである。極端な場合が次である。
+
+\begin{meidai}[共変量がなければ直線は必ず当たる]\label[meidai]{prop:09-null}\Shoumei\
+(H1) 共変量を入れないモデル（$r_i=1$、$\hat\Lambda_0$ はネルソン・アーレン推定量、同時刻はあってよい）。このとき $(\hat A_i,\delta_i)$ から作るネルソン・アーレン推定量 $H$ は、イベントの残差の値 $x$ で $H(x)=x$ となる。データの分布が何であっても成り立つ。
+\end{meidai}
+\begin{proof}
+$\hat A_i=\hat\Lambda_0(\tilde T_i)$ で、$\hat\Lambda_0$ は $t_j$ で $d_j/n_j>0$ だけ跳び、区間 $[t_j,t_{j+1})$ で一定の非減少関数である。したがって $\hat A_i\ge\hat\Lambda_0(t_j)$ と $\tilde T_i\ge t_j$ は同値で、残差の値 $x_j=\hat\Lambda_0(t_j)$ でのリスク集合の人数は $n_j$、イベントの数は $d_j$ である（打ち切りで $[t_j,t_{j+1})$ にいる人は、残差が $x_j$ でもイベントではない）。$t_1$ より前に打ち切られた人は $\hat A_i=0<x_1$ で、どのリスク集合にも入らない。よって $H(x_j)=\sum_{k\le j}d_k/n_k=x_j$。
+\end{proof}
+
+\noindent\textbf{依存}：ネルソン・アーレン推定量の定義。\textbf{使われる場所}：残差プロットの解釈。
+
+共変量がないモデルが何も説明していなくても、直線からのずれは一つも出ない。(H1) を外して共変量を入れると、直線に乗るとは限らない。\cref{reidai:09-res}では、$x=0.167,0.183,0.494$ で $H=0.125,\,0.268,\,0.435$ となり、直線からずれる。8人では、このずれがモデルの誤りか偶然かは区別できない。\cref{prop:06-csplug}で見たように、残差の和がイベント数に一致するのも当てはまりと無関係な事実である。
+
+\subsection{共変量の関数形}
+
+$Z$ を1次で入れてよいかは、$\hat M_i$ を共変量に対して描いて調べる。その根拠を、まず理想の形で確かめる。
+
+\begin{meidai}[欠けた項の現れ方]\label[meidai]{prop:09-form}\Shoumei\
+(H1) $Z$ を与えると $T$ と $C$ は独立で、$T$ の累積ハザードは $\Lambda_0(t)e^{f(Z)}$（$\Lambda_0$ は密度をもつ）。(H2) 当てはめたモデルは $f$ を定数 $\bar f$ で置き換え、$\Lambda_0$ は真のものを使う。このとき $M=\delta-\Lambda_0(\tilde T)e^{\bar f}$ について
+\[
+\E[M\mid Z=z]=\bigl\{1-e^{\bar f-f(z)}\bigr\}\,\E[\delta\mid Z=z].
+\]
+\end{meidai}
+\begin{proof}
+$Z=z$ を与え、$\Lambda=\Lambda_0e^{f(z)}$、$\lambda$ をその密度、$G(s)=\Prob(C\ge s)$、$S=e^{-\Lambda}$ とする。(U4) より
+\[
+\E[\Lambda(\tilde T)]=\E\int_0^{\tilde T}\lambda(s)\,\dd s=\int_0^\infty\lambda(s)\,\Prob(\tilde T\ge s)\,\dd s=\int_0^\infty\lambda(s)S(s)G(s)\,\dd s.
+\]
+$\lambda S$ は $T$ の密度なので、右辺は $\int f_TG=\Prob(T\le C)=\E[\delta]$ である。よって $\E[\Lambda_0(\tilde T)e^{\bar f}]=e^{\bar f-f(z)}\E[\delta]$。
+\end{proof}
+
+\noindent\textbf{依存}：(U4)。\textbf{使われる場所}：\cref{enshu:09-B1}。
+
+\textbf{(H1) の独立性を外す}と、この式は壊れる。$f=\bar f=0$、$\Lambda_0(t)=t$、$T\sim\Ex(1)$、$C=T/2$ とすると、全員が打ち切られて $\delta=0$、$\tilde T=T/2$ なので、$\E[M]=-\frac12$ である。右辺は $0$ になる。当てはめたハザードが正しくても、打ち切りが状態に左右されれば、残差の平均は $0$ からずれる。
+
+$\Prob(T\le C\mid Z=z)>0$ なら $\E[\delta\mid z]>0$ なので、$\E[M\mid z]$ の符号は $f(z)-\bar f$ の符号と同じになる。$\hat M$ の平均の曲線が $z$ の2次の形に見えれば、$f$ に2乗の項が要ると読む。ただし本当に当てはめる $\hat\Lambda_0$ と $\hat\beta$ は推定量で、(H2) はそのまま成り立たない。これは\emph{形式的な}手がかりで、曲線の形は $\E[\delta\mid z]$（打ち切りの量）にも左右される。マルチンゲール残差による診断を扱う文献に\cite{therneau1990}がある。
+
+\section{シェーンフェルド残差と比例ハザード性}\label{sec:09-schoen}
+
+残差 $\hat M_i$ は個人の単位で、時間の情報を失う。比例性が崩れたかを調べるには、\emph{時点}の単位の残差が必要である。
+
+\begin{teigi}[シェーンフェルド残差]\label[teigi]{def:09-schoen}
+同時刻がないとする。時点 $t_j$ でイベントを起こした人を $i_j$ として、$\hat y_j=Z_{i_j}(t_j)-E_j(\hat\beta)$ をシェーンフェルド残差という（同時刻があるブレスローの処理では $\hat y_j=\sum_{i\in D_j}Z_i(t_j)-d_jE_j$ とまとめる）\cite{schoenfeld1982}。
+\end{teigi}
+
+\begin{teiri}[残差の和はスコア方程式]\label[teiri]{thm:09-schoen}\Shoumei\
+(H1) ブレスローの処理（同時刻がなければ部分尤度そのもの）。(H2) $\hat\beta$ は $U(\beta)=0$ の解（有限の最大点、\cref{thm:08-finite}の条件 (M) が成り立つ場合）。このとき $\sum_j\hat y_j=0$。
+\end{teiri}
+\begin{proof}
+(H1) より $\ell(\beta)=\sum_j\{\sum_{D_j}\beta\transp Z_i(t_j)-d_j\log W_j(\beta)\}$ で、$\nabla\log W_j=E_j$（$Z_i(t_j)$ は $\beta$ によらない定数）。よって $U(\beta)=\sum_j\hat y_j(\beta)$ で、(H2) より $\hat\beta$ で $0$ になる。
+\end{proof}
+
+\noindent\textbf{依存}：\cref{lem:08-lse}。\textbf{使われる場所}：\cref{sec:09-test}。
+
+したがって $\sum_j\hat y_j=0$ も、当てはまりとは無関係な恒等式である。調べるのは、$\hat y_j$ が時点とともに系統的に動くかである。\cref{eq:09-data}では、$E_j=\frac13,\frac25,\frac13,\frac35,\frac13,1$ なので、$\hat y_j=-\frac13,\ \frac35,\ -\frac13,\ \frac25,\ -\frac13,\ 0$ となる。最後の時点ではリスク集合が1人で、残差は必ず $0$ になり、情報をもたない。
+
+\textbf{(H2) を外す}と、和は $0$ でない。\cref{eq:09-data}で $\beta=0$ とすると、$\sum_j\hat y_j=U(0)=-0.821$ である（\cref{reidai:08-main}）。逆にいえば、この和の値は、$\beta=0$ のスコア検定の分子そのものである。タイをエフロンの処理にした場合は、残差の定義も係数に合わせて変える必要があり、この章では扱わない。
+
+\subsection{残差と時間とともに変わる係数}
+
+真のハザードが $\lambda_0(t)\exp\{\beta(t)\transp Z\}$（係数が時間とともに変わる）だとする。このとき、時点 $t_j$ でイベントを起こす人の共変量の平均は、真の $\beta(t_j)$ の重み $E_j(\beta(t_j))$ であって、定数の $\beta$ の重み $E_j(\beta)$ ではない。差を1次で展開すれば、係数の時間変化が残差から見える。
+
+\begin{meidai}[尺度化残差の平均]\label[meidai]{prop:09-scaled}\Houshin\
+(H1) 個体のハザードは $\lambda_0(t)e^{\beta(t)\transp Z_i(t)}$ で、\cref{thm:08-cond}のように、直前までの記録 $\mathcal H_j$ と時点 $t_j$ を与えると、$i_j$ は $R_j$ から $r_i=e^{\beta(t_j)\transp Z_i(t_j)}$ に比例する確率で選ばれる。(H2) $p=1$（共変量は1個）、$\abs{Z_i(t)-Z_l(t)}\le K$。(H3) $b$ を定数とし、$\Delta_j=\beta(t_j)-b$ とおく。このとき
+\begin{equation}
+\E\bigl[Z_{i_j}(t_j)-E_j(b)\bigm|\mathcal H_j,t_j\bigr]=V_j(b)\,\Delta_j+R_j',\qquad\abs{R_j'}\le\tfrac12K^3\Delta_j^2.
+\label{eq:09-exp}
+\end{equation}
+\end{meidai}
+\begin{proof}[証明の方針]
+左辺は $E_j(b+\Delta_j)-E_j(b)$ である。$E_j(\beta)=\frac{d}{d\beta}\log W_j(\beta)$ なので、$E_j'=V_j$、$E_j''$ はリスク集合の重みつき分布の3次中心モーメントである（\cref{lem:08-lse}の計算をもう一度微分する）。(U19) のテイラーの定理より、剰余は $\frac12\Delta_j^2E_j''(\xi)$ で、(H2) より $\abs{E_j''}\le K^3$。省いた段階は、(H1) で仮定した条件付き確率をハザード $\lambda_0(t)e^{\beta(t)Z}$ から導くこと（\cref{thm:08-cond}と同じ計算）と、$b$ に推定値 $\hat\beta$ を代入した後の誤差の評価である。
+\end{proof}
+
+\noindent\textbf{依存}：\cref{lem:08-lse}、(U19)。\textbf{使われる場所}：\cref{sec:09-test}。
+
+$V_j(b)>0$ の時点で\cref{eq:09-exp}を $V_j(b)$ で割ると、$\hat y_j/V_j$ の平均は、$b$ を基準にした係数のずれ $\Delta_j$ の1次近似になる。$\hat\beta$ を $b$ とし、$\hat\beta+\hat y_j/V_j(\hat\beta)$ を描けば $\beta(t_j)$ の粗い推定が得られる。$V_j$ はリスク集合が小さいと小さくなり、割り算が不安定になる。そこで $V_j$ を全時点の平均 $\bar V=\mathcal I(\hat\beta)/d$（$d$ はイベント数）で置き換えた
+\[
+\tilde s_j=\hat\beta+d\,\mathcal I(\hat\beta)^{-1}\hat y_j
+\]
+を尺度化シェーンフェルド残差と呼ぶ。Grambsch–Therneau が使う形である\cite{grambschtherneau1994,therneaugrambsch2000}。置き換えの条件は、$V_j(\hat\beta)$ が時点によらずほぼ一定であることで、$V_j=c_j\bar V$ なら $\tilde s_j$ の平均の中身は $\hat\beta+c_j\Delta_j$ になり、$\Delta_j$ の大きさが $c_j$ 倍にずれる。2群なら $V_j=p_j(1-p_j)$ なので、群の割合が追跡中に大きく変わる（片方の群が先に減る）データでは、この条件が破れる（\cref{enshu:09-C4}）。\cref{eq:09-data}では $\bar V=1.147/6=0.191$ だが、$V_j$ は $0.222,0.240$ と $0$ に分かれる。
+
+\paragraph{8人で尺度化する}
+\cref{eq:09-data}では、$d=6$、$\mathcal I(\hat\beta)=1.147$ なので $d/\mathcal I=5.233$ である。$\tilde s_j=-0.693+5.233\,\hat y_j$ は、時点 $2,4,5,9,12,15$ で
+\[
+-2.44,\quad 2.45,\quad -2.44,\quad 1.40,\quad -2.44,\quad -0.69
+\]
+となる。値の幅が $\hat\beta$ の大きさよりずっと大きいのは、2値の共変量では1件ごとの残差が「どちらの群の人か」で正負に分かれるからである。一つ一つの点を $\beta(t_j)$ の推定値と読んではいけない。多数の点をならした曲線の傾きを見るための座標である。最後の $-0.69$ は $\hat y_6=0$（リスク集合が1人）から来ており、何の情報ももたない。
+
+\subsection{比例ハザードの検定}\label{sec:09-test}
+
+残差と時点の関数 $g(t_j)$ の相関を見る方法は、係数を $\beta(t)=\beta+\gamma g(t)$ に広げたモデルのスコア検定として導ける。
+
+\begin{teiri}[比例性のスコア検定]\label[teiri]{thm:09-ph}\Shoumei\
+(H1) 共変量は1個で、同時刻はない。$g$ はデータより前に決めた時刻の関数で、ハザードを $\lambda_0(t)\exp\{(\beta+\gamma g(t))Z(t)\}$ とする。(H2) $\hat\beta$ は $\gamma=0$ での最大点。(H3) $J=\sum_jg_j^2V_j-(\sum g_jV_j)^2/\sum V_j>0$（$g_j=g(t_j)$、$V_j=V_j(\hat\beta)$）。
+\begin{enumerate}[label=(\arabic*),leftmargin=2.6em]
+\item $(\beta,\gamma)$ の $\gamma=0$ のスコア検定統計量は $(\sum_jg_j\hat y_j)^2/J$。
+\item すべての $V_j$ が同じ値 $\bar V$ ならば、これは
+\[
+\frac{\{\sum_j(g_j-\bar g)\hat y_j\}^2}{\bar V\sum_j(g_j-\bar g)^2}
+\]
+に等しい（$\bar g$ は $g_j$ の平均）。
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+(1) 共変量 $Z(t)$ と $g(t)Z(t)$ をもつコックスモデルなので、対数部分尤度は $\sum_j\{(\beta+\gamma g_j)Z_{i_j}(t_j)-\log W_j(\beta,\gamma)\}$、$W_j=\sum_{R_j}e^{(\beta+\gamma g_j)Z_i(t_j)}$。$\partial_\gamma\log W_j=g_jE_j$ なので、$\gamma=0$、$\beta=\hat\beta$ のスコアは $(\sum_j\hat y_j,\ \sum_jg_j\hat y_j)$ で、第1成分は\cref{thm:09-schoen}より $0$。情報行列は
+\[
+\begin{pmatrix}\sum V_j&\sum g_jV_j\\\sum g_jV_j&\sum g_j^2V_j\end{pmatrix},
+\]
+ブロック逆行列の公式から $\gamma$ の部分の逆数は $J$ である。(H3) より正則で、統計量は $(\text{スコアの}\gamma\text{成分})^2/J$。
+
+(2) $V_j=\bar V$ なら $J=\bar V\sum(g_j-\bar g)^2$。$\sum\hat y_j=0$ より $\sum g_j\hat y_j=\sum(g_j-\bar g)\hat y_j$。
+\end{proof}
+
+\noindent\textbf{依存}：\cref{thm:09-schoen,thm:08-finite}。\textbf{使われる場所}：\cref{enshu:09-C1}。
+
+(H3) を外す例は $g$ が定数の場合である。このとき $\gamma g$ は $\beta$ と区別できず、$J=0$ になる。(2) の「$V_j$ がすべて等しい」を外すと二つの式は一致しないことは、下の8人の値（$0.0076$ と $0.0046$）で分かる。
+
+(2) の形は、$\tilde s_j$ の $g_j$ への回帰の傾きの検定である。帰無仮説 $\gamma=0$ の下で統計量が自由度1の $\chisq$ 分布に近づくことは、\cref{thm:08-asym}と同じ種類の漸近論による（引用、\cite{grambschtherneau1994,andersengill1982}。証明は SV2 第7章）。$p$ 個の共変量では、共変量ごとと全体の検定に広げる。$g(t)$ の選び方は、$t$、$\log t$、順位、カプラン・マイヤー推定値の $1-\hat S(t)$ などがあり、結果は変わる。データから作る $g$ を使うときは、そのことを書く。\cref{eq:09-data}で $g(t)=t$ とすると $\sum g_j\hat y_j=-\frac13$、$J=14.71$ で、統計量は $0.0076$、定数の $V$ の形 (2) では $0.0046$ になる。どちらも何も検出しない。
+
+\begin{warnbox}[有意でないことは比例ハザードの証明ではない]
+(1) 統計量が測るのは $\gamma g(t)$ の方向のずれだけである。$g$ が単調なのに、$\beta(t)$ が中ほどで高く前後で低いという形のずれがあると、ずれを $g$ に射影した成分が $0$ になりうる。三つの時期の $g=-1,0,1$、各時期の $V_j$ とイベント数が同じで、$\beta(t)-\beta$ が $-c,2c,-c$ の場合、$\sum g\,(\beta(t)-\beta)=0$ で、\cref{eq:09-exp}の1次では検出力がない。(2) イベントが少なければ、本当に崩れていても有意にならない。残差の図と、推定値を期間ごとに分けた値をあわせて見る。
+\end{warnbox}
+
+\section{時間依存共変量}\label{sec:09-tvc}
+
+血圧、治療の中止、移植の実施のように、追跡の途中で変わる量がある。$Z_i$ を時点の関数 $Z_i(t)$ にして、ハザードを $\lambda_0(t)\exp\{\beta\transp Z_i(t)\}$ とする。部分尤度の各因子は「時点 $t_j$ でリスク集合にいる人の、\emph{その時点の}値」だけで決まるので、式はそのまま使える。ただし $t_j$ での値は、$t_j$ の直前までの情報で決まっていなければならない（左連続にとる）。死亡の後の検査値を使ってはいけない。この部分尤度が情報を正しく取り出すことの一般的な証明は、計数過程の可予測性を使う（引用、\cite{andersengill1982}。SV2 第7章）。\cref{thm:08-rank}の順位による導出は、この場合には使えない。
+
+\subsection{(start, stop] の形}
+
+変化を扱う実務の方法は、一人の追跡を、共変量が一定の区間に分け、区間の一つを1行にする形である。行 $k$ は、区間 $(a_k,b_k]$、値 $z_k$、区間の終わりにイベントがあったかの指示 $e_k$ をもつ。
+
+\begin{meidai}[区間の形は同じ尤度を与える]\label[meidai]{prop:09-split}\Shoumei\
+(H1) 各個体 $i$ の行の区間は互いに交わらず、和が $(0,\tilde T_i]$ である。(H2) 行の上で $Z_i(t)$ は定数 $z_k$ に等しい。(H3) イベントの指示は最後の行だけに $\delta_i$ を入れる。このとき、時点 $t_j$ のリスク集合を $\{k:a_k<t_j\le b_k\}$、値を $z_k$ とした部分尤度（ブレスローの処理）と、$Z_i(t_j)$ を使う部分尤度は一致する。
+\end{meidai}
+\begin{proof}
+$i\in R_j$（$\tilde T_i\ge t_j$）なら、(H1) より $t_j$ を含む行がちょうど1つあり、(H2) よりその値は $Z_i(t_j)$。$i\notin R_j$ なら $t_j$ を含む行はない。(H3) より、$t_j$ でイベントを起こした行は、$\tilde T_i=t_j$ の最後の行だけである。よって各 $t_j$ の因子の分子と分母が一致する。
+\end{proof}
+
+\noindent\textbf{依存}：なし。\textbf{使われる場所}：\cref{sec:09-immortal}、\cref{enshu:09-A2}。
+
+\paragraph{行を作る例}
+患者Aは3か月めに薬を始め、8か月で死亡した。患者Bは薬を始めず、2か月で死亡した。患者Cは最初から薬を使い、6か月で死亡した。行は次のようになる。
+\begin{center}\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+患者 & (start, stop] & $Z$（薬） & 死亡の指示\\
+\midrule
+A & $(0,3]$ & 0 & 0\\
+A & $(3,8]$ & 1 & 1\\
+B & $(0,2]$ & 0 & 1\\
+C & $(0,6]$ & 1 & 1\\
+\bottomrule
+\end{tabular}
+\end{center}
+時点 $t=2$ のリスク集合は、$2$ を含む行、すなわち A の1行め（値 $0$）、B の行（値 $0$）、C の行（値 $1$）で、B が死亡したので因子は $1/(\theta+2)$ である。$t=6$ では A の2行めと C の行（値はどちらも $1$）が残り、因子は $\theta/(\theta+\theta)=\frac12$、$t=8$ では A だけが残り、因子は $1$ になる。部分尤度は $\mathcal L=1/\{2(\theta+2)\}$ である。$t=6$ と $t=8$ の因子は $\theta$ によらないので、$\beta$ の情報をもつのは $t=2$ だけである。
+
+患者Aを最初から薬の群に入れると、$t=2$ の因子は $1/(2\theta+1)$ に変わり、部分尤度は $\mathcal L'=1/\{2(2\theta+1)\}$ になる。$\beta=0$ でのスコアは、$\mathcal L$ が $-\frac13$、$\mathcal L'$ が $-\frac23$ である。固定の分け方は、3か月まで生きて薬を始めた A を、2か月の時点から薬の群に数える。そのため薬の群の死亡の率が低く見える向き（$\theta$ が小さい側）にずれる。この3人の例は二つの尤度の違いを見るためのもので、どちらも $\theta\to0$ で大きくなり、有限の最尤推定値はない。
+
+(H1) を外し、行の区間が重なると、その人は分母で2回数えられる。区間は左を開き右を閉じる。こうすると、変化の時刻と同じ時刻にイベントがあるときは、変化の前の値が使われる。同じ人の行が複数あっても、各時点で寄与するのは1行だけなので、\cref{prop:09-split}の尤度には「行は独立」という仮定は要らない。ただし、\emph{分散の計算}を行の単位でサンドイッチ型にするときは、個体の単位でまとめる（\cref{sec:09-robust}）。
+
+\subsection{外的と内的}
+
+\begin{teigi}[外的・内的な時間依存共変量]\label[teigi]{def:09-ext}
+$\bar Z(t)=\{Z(s):0\le s\le t\}$ を時刻 $t$ までの履歴とする。どの $0<s\le t$ でも
+\[
+\Prob(s\le T<s+\dd s\mid T\ge s,\ \bar Z(s))=\Prob(s\le T<s+\dd s\mid T\ge s,\ \bar Z(t))
+\]
+が成り立つとき、$Z$ を外的（external）という。すなわち、$s$ より後の共変量の動きを知っても、$s$ でのイベントの起こりやすさは変わらない。そうでないものを内的（internal）という。内的共変量の典型は、生きている人でしか測れない量である\cite{kp2002}。
+\end{teigi}
+
+外的なのは、あらかじめ決まった投与計画、年齢 $z_0+t$、地域の大気の状態などである。血液検査の値、病状、移植を受けたかどうかは内的である。後の値を知ることは、その人が生きていたことを知ることだからである。区別が効くのは、予測である。
+
+\begin{teiri}[外的な共変量なら生存確率の式が使える]\label[teiri]{thm:09-ext}\Shoumei\
+(H1) $Z$ の経路 $\bar Z(t)=\bar z$ を与えた $T$ の条件付き分布が、各 $u\le t$ でのハザード $\lambda(u\mid\bar z(u))$ をもち、$\Lambda_{\bar z}(t)=\int_0^t\lambda(u\mid\bar z(u))\,\dd u<\infty$。このハザードは、経路の時刻 $u$ までの部分 $\bar z(u)$ だけで決まる（外的であること）。このとき
+\[
+\Prob(T>t\mid\bar Z(t)=\bar z)=\exp\{-\Lambda_{\bar z}(t)\}.
+\]
+\end{teiri}
+\begin{proof}
+経路 $\bar z$ を固定すると、$T$ の条件付き分布は $(0,t]$ で累積ハザード $\Lambda_{\bar z}$（連続）をもつ。$\Lambda_{\bar z}$ は非減少、$\Lambda_{\bar z}(0)=0$、有限でジャンプがないので、\cref{thm:02-corresp}により、この累積ハザードをもつ分布は $(0,t]$ でただ一つに決まり、\cref{cor:02-compare}の連続の場合から $S(u)=e^{-\Lambda_{\bar z}(u)}$ である。
+\end{proof}
+
+\noindent\textbf{依存}：\cref{thm:02-corresp,cor:02-compare}。\textbf{使われる場所}：\cref{enshu:09-B2}。
+
+コックスモデルなら $\Prob(T>t\mid\bar z)=\exp\{-\int_0^te^{\beta\transp z(u)}\,\dd\Lambda_0(u)\}$ で、\cref{eq:08-pred}の拡張になる。内的な共変量でこの式を使うと、誤った値になる。
+
+最も簡単な例は、時刻 $\tau$ で切り替わることが決まっている投与計画 $Z(u)=\ind\{u>\tau\}$ である。$\lambda_0$ が定数なら、$t>\tau$ で $\Prob(T>t)=\exp\{-\lambda_0\tau-\lambda_0e^\beta(t-\tau)\}$ になる。切り替えの前後で率を掛け替えればよい。
+
+\begin{hanrei}[内的な共変量：(H1) の外的性を外す]\label[hanrei]{cex:09-internal}
+人は健康な状態から出発し、率 $a$（時間あたり）で病気になる。死亡のハザードは、健康なら $\lambda_0$、病気なら $\lambda_1$。$Z(t)$ は病気の有無で、生きている間だけ観察される。「時刻 $t$ まで一度も病気が観察されなかった」人の集まりには、健康で生きている人と、健康なまま死亡した人が含まれる。したがって
+\[
+\Prob(T>t\mid Z(s)=0\text{（観察された範囲）})=\frac{e^{-(a+\lambda_0)t}}{e^{-(a+\lambda_0)t}+\frac{\lambda_0}{a+\lambda_0}\{1-e^{-(a+\lambda_0)t}\}}
+\]
+である。$a=0.5$、$\lambda_0=0.2$、$t=3$ では、付表の $e^{-2.1}=0.1225$ を使うと $0.328$ で、$\exp\{-\int_0^3\lambda_0\,\dd u\}=e^{-0.6}=0.549$ とは違う。ハザード $\lambda_0$ は正しい（病気になる前の死亡の率）が、$e^{-0.6}$ は「経路を病気なしに固定できる」場合の値で、観察された経路を条件にした確率ではない。一度も病気にならせない介入の下の生存確率を言いたければ、因果推論の仮定が必要である。生きていることを条件にすれば値が $1$ になるので、条件の意味が失われる。
+\end{hanrei}
+
+内的な共変量があっても、部分尤度による \emph{$\beta$ の推定}は、直前の値を条件とする率の回帰として意味をもつ。壊れるのは、経路を与えて将来の生存確率を読むことである。予測には、ある時点までの値で切って以後を予測するランドマーク法や、共変量の動きとイベントを同時にモデルにする Joint Model を使う（SV3）。
+
+\subsection{immortal time bias}\label{sec:09-immortal}
+
+追跡の途中で決まる治療を、最初から決まっていた群のように分けると、大きな偏りが出る。移植を受けるまでは、死ぬと移植を受けられないので、移植群に入る人は「移植の時点まで必ず生きていた」ことになる。この保証された生存期間を immortal time という\cite{suissa2008}。Stanford の心臓移植データ（R の \texttt{heart}/\texttt{jasa}）は、この問題の例としてよく挙げられる。このデータの解析を扱う文献に\cite{crowleyhu1977}がある。
+
+\Suuchi\ R の \texttt{survival} に入っている \texttt{heart}（103人、死亡75人、移植69人）で、二つの分け方を当てはめた。固定の群は、一度でも移植を受けた人を移植群にする。時間依存の形は、移植の前を $Z=0$、後を $Z=1$ の行に分ける。どちらも共変量は移植の有無だけで、同時刻はブレスローの処理である（\texttt{verify/jasa\_ch09.R}。R 4.4.2、survival 3.8.3）。
+\begin{center}\small
+\begin{tabular}{@{}lcc@{}}
+\toprule
+分け方 & ハザード比 & 95\%信頼区間\\
+\midrule
+固定の群 & $0.268$ & $(0.166,\ 0.432)$\\
+時間依存共変量 & $1.134$ & $(0.628,\ 2.046)$\\
+\bottomrule
+\end{tabular}
+\end{center}
+固定の群では移植で死亡の率が約4分の1になったように見えるが、時間依存の形ではその差は現れない。後者は年齢などを調整しておらず、区間も広いので、移植に効果がないことを示したわけではない。
+
+\begin{teiri}[効果がなくても大きく見える]\label[teiri]{thm:09-immortal}\Shoumei\
+(H1) 移植の待ち時間 $W\sim\Ex(\text{率}\ a)$。死亡の時間 $T$ は、移植まで率 $\lambda$、移植を受けた後は率 $\theta\lambda$（移植の後の残り時間が $\Ex(\text{率}\ \theta\lambda)$）。$W$、移植前の死亡の時間、移植後の残り時間は独立。(H2) 打ち切りはない。移植群は $W<T$、非移植群は $T\le W$ とし、各群の「死亡数÷生存時間の合計」の母集団版 $\Prob(\text{群})/\E[T\ind_{\text{群}}]$ を比べる。このとき
+\[
+\frac{\text{移植群の率}}{\text{非移植群の率}}=\frac{\theta\lambda}{a+\lambda+\theta\lambda}<1\qquad(\text{すべての }\theta>0).
+\]
+\end{teiri}
+\begin{proof}
+$W$ と移植前の死亡の時間 $T_0\sim\Ex(\lambda)$ の小さいほうは $\Ex(a+\lambda)$ で、どちらが先かと独立である（指数分布の性質）。よって $\Prob(W<T_0)=\frac a{a+\lambda}$、$W<T_0$ のとき $\E[W]=\frac1{a+\lambda}$、移植後の残り時間の平均は $\frac1{\theta\lambda}$ である。移植群の率は $1\big/(\frac1{a+\lambda}+\frac1{\theta\lambda})=\frac{\theta\lambda(a+\lambda)}{a+\lambda+\theta\lambda}$。非移植群は $T=\min(W,T_0)$ が $T_0<W$ の下で $\Ex(a+\lambda)$ なので率 $a+\lambda$。比を取れば式になり、分母は分子より大きい。
+\end{proof}
+
+指数分布の仮定は、比を式で閉じるために置いた。仮定を弱めた形（ハザードが時間とともに変わる場合）の大小関係は、この章では調べていない。
+
+\noindent\textbf{依存}：指数分布の競合の性質（(U4) で確かめられる）。\textbf{使われる場所}：\cref{enshu:09-B3}。
+
+$a=\lambda$、$\theta=1$（移植に効果がない）でも比は $\frac13$ になる。移植が有害（$\theta$ が大きい）でも、比は $1$ を超えない。\cref{fig:09-immortal}のように、移植群の人の移植前の時間を移植群の生存時間に数えるのが原因である。正しい扱いは、$Z(t)=\ind\{W<t\}$ の時間依存共変量である。(H1) の下で死亡のハザードは $Z(t)=0$ で $\lambda$、$1$ で $\theta\lambda$ なので、コックスモデル $\lambda_0(t)e^{\beta Z(t)}$ が $\lambda_0=\lambda$、$\beta=\log\theta$ で正しい。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=12mm,y=7mm,font=\footnotesize]
+\draw[->] (0,-0.3)--(9,-0.3) node[right]{月};
+\node[anchor=east] at (-0.1,2){群で分ける};
+\node[anchor=east] at (-0.1,0.6){時間依存};
+\draw[bkred,line width=3pt] (0,2)--(8,2);\fill[bkred] (8,2) circle (3pt);
+\node[above] at (4,2.1){移植群の生存時間として数える（誤り）};
+\draw[gray,line width=3pt] (0,0.6)--(3,0.6);
+\draw[bkred,line width=3pt] (3,0.6)--(8,0.6);\fill[bkred] (8,0.6) circle (3pt);
+\draw[densely dashed] (3,-0.3)--(3,1.7);
+\node[below] at (3,-0.3){移植 $W$};\node[below] at (8,-0.3){死亡 $T$};
+\node[above] at (1.5,0.7){$Z=0$ の期間};\node[above] at (5.5,0.7){$Z=1$ の期間};
+\end{tikzpicture}
+\caption{移植を受けた人の追跡。上の扱いは、移植前の「死ねなかった」期間を移植群に入れる。下の扱いは、その期間を非移植の時間に数える。}\label{fig:09-immortal}
+\end{figure}
+
+\section{比例ハザードでないときの $\hat\beta$}\label{sec:09-nph}
+
+比例性が崩れたデータで、定数の $\beta$ を当てはめたら、$\hat\beta$ は何を推定しているのだろうか。ハザード比の時間平均だと思いたくなるが、そうではない。スコア $U(\beta)/n$ は、各イベント時点の「実際の共変量 $-$ モデルの平均」を足して $n$ で割ったものなので、標本を大きくした極限は「時点ごとの差の、\emph{イベントが起こる頻度}で重みを付けた平均」になる。頻度には打ち切りの分布が入る。
+
+2値共変量（$Z\in\{0,1\}$、$\Prob(Z=1)=q$）で書く。$(T_i,C_i,Z_i)$ は独立で同じ分布、$Z$ を与えると $T$ と $C$ は独立、$T$ のハザードは $\lambda_z(t)$ とする。$G_z(t)=\Prob(C\ge t\mid Z=z)$、$S_z$ を生存関数とし、
+\[
+s_1(t)=q\,S_1G_1,\quad s_0(t)=(1-q)\,S_0G_0,\quad e(\beta,t)=\frac{e^\beta s_1}{e^\beta s_1+s_0},\quad e_{\mathrm{tr}}(t)=\frac{\lambda_1s_1}{\lambda_1s_1+\lambda_0s_0}
+\]
+とおく。$s_1(t)$ は「群1で、時刻 $t$ に観察中」である確率、$s_0(t)$ は群0についての同じ確率で、SV2 の $s^{(1)},s^{(0)}$ の $\beta=0$ の値は $s_1$ と $s_0+s_1$ になる。イベントの頻度は $\nu(\dd t)=(\lambda_1s_1+\lambda_0s_0)\,\dd t$。極限の方程式は
+\begin{equation}
+h(\beta)=\int_0^\tau\{e_{\mathrm{tr}}(t)-e(\beta,t)\}\,\nu(\dd t)=0.\label{eq:09-limit}
+\end{equation}
+
+\begin{teiri}[誤ったモデルの下の極限]\label[teiri]{thm:09-limit}\Inyou\
+上の設定で、$\tau$ は $\Prob(\tilde T\ge\tau)>0$ を満たし、\cref{eq:09-limit}がただ一つの解 $\beta^*$ をもつとする。このとき $\tau$ までのイベントを使う $\hat\beta$ は $\beta^*$ に確率収束する\cite{struthers1986}。
+\end{teiri}
+
+解の存在と一意性、そして比例ハザードが正しい場合の値は、証明できる。
+
+\begin{meidai}[極限の方程式の解]\label[meidai]{prop:09-limit}\Shoumei\
+(H1) 上の設定で、$\lambda_0,\lambda_1$ は $[0,\tau]$ で可積分。(H2) $s_1s_0>0$ となる $t$ のうち、$\lambda_1>0$ の時間の長さが正で、$\lambda_0>0$ の時間の長さも正。このとき (1) \cref{eq:09-limit}はただ一つの解をもつ。(2) $[0,\tau]$ で $\lambda_1=e^{\beta_0}\lambda_0$（比例ハザード）なら、$\beta^*=\beta_0$ で、打ち切りの分布 $G_z$ によらない。
+\end{meidai}
+\begin{proof}
+(1) $h'(\beta)=-\int_0^\tau e(1-e)\,\nu(\dd t)$。被積分は $s_1s_0>0$ で正、(H2) より $\nu$ はそこに正の重みをもつので、$h'<0$。(微分と積分は、被積分の微分が $\tfrac14$ 以下なので交換できる。(U3)) $\beta\to\infty$ で $e\to1$（$s_1>0$ の所）。(U3) の有界収束定理より $h(\beta)\to\int(e_{\mathrm{tr}}-\ind\{s_1>0\})\,\nu(\dd t)$。$s_1=0$ の所では $e_{\mathrm{tr}}=0$ なので、被積分は $s_1>0$ で $-(1-e_{\mathrm{tr}})\le0$ であり、$s_0>0$ かつ $\lambda_0>0$ の所で真に負である。(H2) より積分は負。$\beta\to-\infty$ では同様に $e\to\ind\{s_0=0\}$ で、極限は正。(U19) と単調性から解はただ一つ。(2) $\lambda_1=e^{\beta_0}\lambda_0$ なら $e_{\mathrm{tr}}=e(\beta_0,t)$（$\nu$ が正の重みをもつ所で）なので $h(\beta_0)=0$。(1) の一意性より $\beta^*=\beta_0$。
+\end{proof}
+
+\noindent\textbf{依存}：(U3)、(U19)。\textbf{使われる場所}：\cref{enshu:09-C2,enshu:09-B4}。
+
+(H2) を外すと、たとえば $\tau$ までにどの時点でも片方の群がいない（$s_1s_0=0$）とき、$h$ は $\beta$ によらず、解は決まらない。(2) には、モデルに入れるべき共変量がすべて入っていることが含まれる。独立な共変量を落とすと、比例ハザードの形は一般には保たれない（\cref{prop:07-omit}の後の段落）。
+
+\paragraph{計算例}
+$q=\frac12$、群0は $\lambda_0=1$、群1は $t\le1$ で $\lambda_1=0.5$、$t>1$ で $\lambda_1=2$（交差）とする。
+\begin{equation}
+e_{\mathrm{tr}}(t)=\frac{\lambda_1(t)e^{-\Lambda_1(t)}}{\lambda_1(t)e^{-\Lambda_1(t)}+e^{-t}},\qquad e(\beta,t)=\frac{e^{\beta}e^{-\Lambda_1(t)}}{e^\beta e^{-\Lambda_1(t)}+e^{-t}}\quad(G_0=G_1).\label{eq:09-ex}
+\end{equation}
+$\Lambda_1(t)=0.5t$（$t\le1$）、$0.5+2(t-1)$（$t>1$）である。$G_0=G_1$ は式から約分されて、$\nu(\dd t)$ の重みにだけ残る。打ち切りを変えて\cref{eq:09-limit}を数値で解くと（計算機による。\texttt{verify/check\_ch09.py}）
+\begin{center}\small
+\begin{tabular}{@{}lcc@{}}
+\toprule
+打ち切り & $\beta^*$ & ハザード比 $e^{\beta^*}$\\
+\midrule
+全員を $\tau=1$ で打ち切る & $-0.693$ & $0.500$\\
+全員を $\tau=2$ で打ち切る & $-0.122$ & $0.885$\\
+全員を $\tau=4$ で打ち切る & $-0.052$ & $0.950$\\
+打ち切り時刻が $\Ex(\text{率}\ 1)$ & $-0.372$ & $0.689$\\
+\bottomrule
+\end{tabular}
+\end{center}
+同じ薬、同じ真のハザードでも、追跡の長さと脱落の速さで「推定されるハザード比」は $0.50$ にも $0.95$ にもなる。$\tau=1$ の行は、追跡の範囲で比例ハザードが正しいので $\log\frac12$ に一致する（\cref{prop:09-limit}(2)）。
+
+まれなイベントでは、各時点のリスク集合の群の割合がほぼ $q$ のままなので、方程式が手で解ける（\cref{enshu:09-B4}）。区間の長さ $\Delta_k$ でハザード比が $\theta_k$ なら、$e^{\beta^*}$ は時間平均 $\sum\theta_k\Delta_k/\sum\Delta_k$ に近い。上の例の $\tau=4$ なら $1.625$ で、まれでない場合の $0.95$ と違う。まれでないと、時間がたつほど両群を合わせた観察中の人数が減ってイベントが減るので、後半（比 $2$）の重みが区間の長さに比べて小さくなる。群の割合の変化も加わるが、この例ではその影響は小さい（\cref{enshu:09-B4}の解答）。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.78\linewidth]{第1版/figs/ch09_limit.pdf}
+\caption{全員を $\tau$ で打ち切るときの極限 $\beta^*(\tau)$（実線）と、打ち切りが指数分布のときの極限（破線）。点は、$n=2000$、400回の実験の平均と3倍の標準誤差。}\label{fig:09-limit}
+\end{figure}
+
+\subsection{ロバスト分散}\label{sec:09-robust}
+
+$\mathcal I^{-1}$ を分散として使う根拠は、$\beta$ が真の値のときに $\V[U(\beta)]=\E[\mathcal I(\beta)]$（\cref{thm:08-cond}の仮定のもとで、\cref{prop:08-score}）が成り立つことだった。モデルが誤っていると、この等式の根拠がなくなる。同じ人の行が複数ある再発のデータや、施設の中で似た患者がいる場合も同じで、個体や施設の中の相関は $\mathcal I$ に反映されない。このとき情報量の逆数 $\mathcal I^{-1}$ は、一般には $\hat\beta$ の分散を表さない。$\hat\beta$ のまわりの展開から $\hat\beta-\beta^*\approx\mathcal I(\beta^*)^{-1}U(\beta^*)$ で、$U(\beta^*)$ の分散は、独立とみなせる単位ごとに寄与を足してから、その2乗（外積）の和で直接推定する。単位は、ふつうは個人で、施設の中に相関があれば施設である。まず個体の寄与を定める。
+
+\begin{teiri}[スコア残差の和]\label[teiri]{thm:09-score}\Shoumei\
+(H1) ブレスローの処理で、$Z_i(t)$ は各 $t_j$ で定まる。$\delta_i=1$ の人のイベント時刻は $t_j$ のどれかである。
+\[
+\hat w_i(\beta)=\delta_i\{Z_i(\tilde T_i)-E_{j(i)}\}-\sum_{j:\,t_j\le\tilde T_i}r_i(t_j)\{Z_i(t_j)-E_j\}\frac{d_j}{W_j}
+\]
+（$j(i)$ は $\tilde T_i=t_j$ となる番号）とおくと、どの $\beta$ でも $\sum_i\hat w_i(\beta)=U(\beta)$。
+\end{teiri}
+\begin{proof}
+第1項の和は $\sum_j\sum_{D_j}\{Z_i(t_j)-E_j\}=U(\beta)$。第2項の和は、順序を入れ替えると
+\[
+\sum_j\frac{d_j}{W_j}\sum_{i\in R_j}r_i(t_j)\{Z_i(t_j)-E_j\}=\sum_j\frac{d_j}{W_j}(W_jE_j-E_jW_j)=0
+\]
+である。
+\end{proof}
+
+\noindent\textbf{依存}：$E_j$ の定義。\textbf{使われる場所}：\cref{enshu:09-B5}。
+
+$\hat\beta$ では $\sum\hat w_i=0$ である。個体どうしが独立なら、サンドイッチ分散は
+\[
+\widehat{\mathrm{Var}}(\hat\beta)=\mathcal I(\hat\beta)^{-1}\Bigl(\sum_i\hat w_i\hat w_i\transp\Bigr)\mathcal I(\hat\beta)^{-1}.
+\]
+施設のような集まり $c$ の中に相関があり、集まりどうしが独立なら、$\hat w_c=\sum_{i\in c}\hat w_i$ を先に作り、中央の和を $\sum_c\hat w_c\hat w_c\transp$ にする。個体ごとに2乗してから足すと、同じ集まりの中の共分散が落ちる。この形は集まりの数が多いことに頼る。
+その根拠は、$U(\beta^*)=\sum_cw_c+o_p(\sqrt n)$（$w_c$ は独立な単位の寄与）という線形化である（方針。$e(\beta^*,t)$ を推定量 $E_n$ で置き換えた誤差が $o_p(\sqrt n)$ になることと $\mathcal I/n$ の収束を省いた。この主題を扱う文献に\cite{linwei1989}がある）。区間の形のデータでも、$\hat w_i$ を\emph{行}でなく\emph{個人}（またはその上の集まり）の単位で足してから2乗する。また、サンドイッチ分散は $\hat\beta$ の散らばりを測るもので、$\beta^*$ の意味は直さない。
+
+\paragraph{非比例ハザードへの対応}
+$\hat\beta$ の値を一つ報告する代わりに、次のどれかを使う。期間ごとの係数 $\beta(t)=\beta_1\ind\{t\le c\}+\beta_2\ind\{t>c\}$（$g$ を指示関数にした拡張）、比例でない共変量での層別（\cref{sec:08-strata}）、境界内平均生存時間（RMST）の差のようにモデルに頼らない要約（第11章で扱う予定）。
+
+\section{イベントが少ないとき}\label{sec:09-firth}
+
+部分尤度の漸近論は、イベントの数が大きいことに頼る。回帰係数の数に対してイベントが少ないと、(a) $\hat\beta$ が真値より大きい絶対値の側へ偏りやすく、(b) \cref{cex:08-mono}の単調尤度が現れる。経験的な目安として、説明変数1個あたり10件以上のイベント（events per variable、EPV）という数がよく挙げられる。EPV の影響を扱う研究に\cite{peduzzi1995}、この目安を調べ直した研究に\cite{vittinghoff2007}がある。目安であって定理ではない。
+
+\subsection{ファース補正}
+
+最尤推定の偏りの主要な項（$1/n$ の次数）を消すために、尤度に罰則を付ける。ファースの提案は、情報行列の行列式の平方根を掛けることである\cite{firth1993}。コックスモデルへの適用は\cite{heinzeschemper2001}による。
+\[
+\ell_{\mathrm F}(\beta)=\ell(\beta)+\tfrac12\log\det\mathcal I(\beta).
+\]
+偏りを消す理論はここでは引用し、有限の推定値が出ることを示す。先に、罰則が何をするかを、知っている模型で見る。
+
+\begin{rei}[二項分布のファース補正]\label[rei]{ex:09-binom}
+$X\sim\Bin(m,\pi)$、$\beta=\logit\pi$ とする。$\ell=x\beta-m\log(1+e^\beta)$、$\mathcal I=m\pi(1-\pi)$ なので
+\[
+\ell_{\mathrm F}=(x+\tfrac12)\beta-(m+1)\log(1+e^\beta)+\text{定数}
+\]
+（$\frac12\log\{\pi(1-\pi)\}=\frac12\beta-\log(1+e^\beta)$ を使った）。最大点は $\hat\pi=(x+\tfrac12)/(m+1)$ で、$x=0$ でも $\logit\hat\pi$ は有限になる。これは、成功と失敗を $\frac12$ ずつ加えて推定することに当たる。
+\end{rei}
+
+コックスの部分尤度は、各時点で「リスク集合から1人を選ぶ」という多項の抽選を重ねた形なので、罰則は、片方の群に1件もないときに、見えない端数のイベントを足すのに似た働きをする（厳密な対応ではない）。
+
+\begin{teiri}[ファース推定値は有限]\label[teiri]{thm:09-firth}\Shoumei\
+(H1) 同時刻はブレスローの処理で、$\beta\in\R^p$、$Z_i(t)$ は各イベント時点で定まる（時間とともに変わってもよい）。(H2) $\beta=0$ の情報行列 $\mathcal I(0)$ が正定値である。このとき、どの $\beta$ でも $\mathcal I(\beta)$ は正定値で、$\norm\beta\to\infty$ のとき $\ell_{\mathrm F}(\beta)\to-\infty$ となり、$\ell_{\mathrm F}$ は有限の最大点をもつ。
+\end{teiri}
+\begin{proof}
+$\mathcal I(\beta)=\sum_jd_jV_j(\beta)$ で、$V_j(\beta)$ は、$i\in R_j$ に重み $p_{ij}=r_i(t_j)/W_j>0$ を与えたときの $Z_i(t_j)$ の分散共分散行列である。ベクトル $a$ について $a\transp\mathcal I(\beta)a=0$ となるのは、どの $j$ でも $a\transp Z_i(t_j)$ が $R_j$ の上で一定のときに限り、この条件は $\beta$ によらない。よって (H2) から、どの $\beta$ でも $\mathcal I(\beta)$ は正定値で、$\ell_{\mathrm F}$ は連続である。
+
+また $D_j\subset R_j$ より $\prod_{D_j}r_i(t_j)\le W_j^{d_j}$ なので $\ell\le0$。$Z_i(t_j)$ は有限個の値しかとらないから、$\mathcal I(\beta)$ の成分は $\beta$ によらず有界である。
+
+$\det\mathcal I(\beta)\to0$（$\norm\beta\to\infty$）を示す。$\norm{\beta_n}\to\infty$ の任意の点列から、(U20) により $\beta_n/\norm{\beta_n}\to a$（$\norm a=1$）となる部分列を取る。$j$ を固定し、$m=\max_{i\in R_j}a\transp Z_i(t_j)$ とする。$a\transp Z_i(t_j)<m$ の人 $i$ と、値が $m$ の人 $k$ について、$p_{ij}/p_{kj}=\exp\{\beta_n\transp(Z_i(t_j)-Z_k(t_j))\}$ の指数は $\norm{\beta_n}$ と負の数に近づく量の積なので、$p_{ij}\to0$。分散は平均のまわりで2乗の期待値が最小になるから
+\[
+a\transp V_j(\beta_n)a\le\sum_{i\in R_j}p_{ij}\{a\transp Z_i(t_j)-m\}^2\to0.
+\]
+よって $a\transp\mathcal I(\beta_n)a\to0$ で、$\mathcal I(\beta_n)$ の最小固有値は $0$ に近づく。ほかの固有値は有界なので $\det\mathcal I(\beta_n)\to0$。どの点列もこのような部分列をもつので、$\det\mathcal I(\beta)\to0$ である。
+
+したがって $\ell_{\mathrm F}\le\frac12\log\det\mathcal I\to-\infty$。十分大きい閉球の外では $\ell_{\mathrm F}<\ell_{\mathrm F}(0)$ なので、球の上の最大値（(U16)）が全体の最大値である。
+\end{proof}
+
+\noindent\textbf{依存}：\cref{lem:08-lse}、(U16)、(U20)。\textbf{使われる場所}：\cref{enshu:09-A3,prop:09-firth-uniq,enshu:09-B6}。
+
+(H2) のもとでは、\cref{thm:08-finite}の条件 (M) が破れていても（単調尤度でも）、ファース推定値は有限である。(H2) を外すと、ある $a\ne0$ でどの $\beta$ でも $a\transp\mathcal I(\beta)a=0$ になり、$\det\mathcal I\equiv0$ で $\ell_{\mathrm F}$ は定義できない。$p=1$ なら、どのリスク集合でも共変量の値が一定の場合で、\cref{cex:08-mono}で $\ell$ が定数になるとして挙げた例がそうである。
+
+この定理は、最大点が\emph{ただ一つ}であることは言わない。実際、二つになることがある。群1に900人、群0に30人がいて、時刻1に群0の1人が死亡し、その直後に群1の899人が打ち切られ、時刻2に群1の残りの1人が死亡し、群0の残りはその後で打ち切られるとする。$\ell_{\mathrm F}$ は $\beta\approx-2.27$ と $\beta\approx2.24$ に同じ高さの極大をもつ（計算機による）。一方、共変量が時間によらない2値で、打ち切りも同時刻もなければ、最大点は一つに決まる（\cref{prop:09-firth-uniq}）。
+
+\begin{meidai}[打ち切りのない2値の共変量では、最大点は一つ]\label[meidai]{prop:09-firth-uniq}\Shoumei\
+(H1) 共変量は時間によらず、値は $0$ か $1$ である。(H2) 打ち切りがなく、観察時刻はすべて異なる。(H3) 両群に1人以上いる。このとき、どの $\beta\in\R$ でも $\ell_{\mathrm F}''(\beta)<0$ で、$\ell_{\mathrm F}$ の最大点はただ一つである。
+\end{meidai}
+\begin{proof}
+時刻の早い順に、$j$ 番目のイベントの直前の人数を $(n_{1j},n_{0j})$ とする。人数は増えないので、両群が残る時点は最初から続く $j=1,\dots,m$（$m\ge1$）である。$j>m$ のリスク集合は片方の群だけなので、尤度の因子は $\beta$ によらない。$j\le m$ で
+\[
+p_j=\frac{n_{1j}\theta}{n_{1j}\theta+n_{0j}},\quad k_j=p_j(1-p_j),\quad I=\mathcal I(\beta)=\sum_{j=1}^mk_j,\quad w_j=\frac{k_j}{I}\qquad(\theta=e^\beta)
+\]
+とおき、重み $w_j$ の平均と分散を $\E_w,\Var_w$ と書く。$\ell''=-I$ である。$p_j'=k_j$、$k_j'=k_j(1-2p_j)$、$(1-2p_j)^2=1-4k_j$ なので、$I'=\sum_jk_j(1-2p_j)$、$I''=\sum_jk_j(1-6k_j)$ となり、
+\[
+(\log I)''=\frac{I''}{I}-\Bigl(\frac{I'}{I}\Bigr)^2=1-6\E_w[k]-\{\E_w[1-2p]\}^2.
+\]
+ここで $\{\E_w[1-2p]\}^2=\E_w[(1-2p)^2]-\Var_w(1-2p)=1-4\E_w[k]-4\Var_w(p)$ だから、$(\log I)''=-2\E_w[k]+4\Var_w(p)$ で、
+\[
+\ell_{\mathrm F}''=-I-\E_w[k]+2\Var_w(p).
+\]
+
+残りは $\Var_w(p)$ の上からの評価である。$j<m$ とし、時点 $j$ から $j+1$ へ群1の人が1人抜けたとする（$n_1=n_{1j}\ge2$、$n_0=n_{0j}$）。
+\[
+p_j-p_{j+1}=\frac{\theta n_0}{(n_1\theta+n_0)\{(n_1-1)\theta+n_0\}},\qquad\frac{p_j-p_{j+1}}{k_j}=\frac{n_1\theta+n_0}{n_1\{(n_1-1)\theta+n_0\}}.
+\]
+右の分母から分子を引くと $n_1(n_1-2)\theta+(n_1-1)n_0>0$ なので、$0<p_j-p_{j+1}<k_j$ である。群0の人が抜けるときは、2群の名前を入れ替える（$\theta$ は $1/\theta$ に、$p_j$ は $1-p_j$ になり、$k_j$ は変わらない）。よって、どちらでも $\abs{p_{j+1}-p_j}<k_j$ である。
+
+$R=\max_{j\le m}p_j-\min_{j\le m}p_j$ とする。上の不等式を足して $R\le\sum_{j<m}k_j\le I$ で、また $R\le1$ である。分散は、区間の中点のまわりの2乗の平均を超えないので $\Var_w(p)\le R^2/4$。したがって $2\Var_w(p)\le R^2/2\le R/2\le I/2$ となり、
+\[
+\ell_{\mathrm F}''\le-\frac I2-\E_w[k]<0.
+\]
+最初のリスク集合に両群がいるので $\mathcal I(0)>0$ で、\cref{thm:09-firth}から最大点がある。$\ell_{\mathrm F}$ は狭義の凹関数なので、最大点はただ一つである。
+\end{proof}
+
+\noindent\textbf{依存}：\cref{thm:09-firth}。\textbf{使われる場所}：\cref{enshu:09-B6}。
+
+証明は、リスク集合が1人ずつ減ることを使っている。打ち切りがあると一度に何人も抜けるので、上の例のように極大が二つになりうる。共変量が3通り以上の値をとると、打ち切りがなくても二つになることがある（\cref{enshu:09-B6}）。反復計算は、出発点を変えて確かめる。
+
+$p=1$ の2群では
+\[
+\mathcal I(\beta)=\sum_j\frac{d_jn_{1j}n_{0j}\theta}{(n_{1j}\theta+n_{0j})^2},\qquad U_{\mathrm F}(\beta)=U(\beta)+\frac12\frac{\mathcal I'(\beta)}{\mathcal I(\beta)},\quad\mathcal I'=\sum_jd_jp_j(1-p_j)(1-2p_j)
+\]
+（$p_j=n_{1j}\theta/(n_{1j}\theta+n_{0j})$、$\theta=e^\beta$）を解けばよい。
+
+\begin{reidai}[群1にイベントがない試験]\label{reidai:09-firth}
+群0の4人が $1,2,3,5$ か月に死亡し、群1の4人は全員12か月で打ち切られた（\cref{enshu:08-C3}のデータ）。最尤推定値と、ファース推定値を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:09-firth}
+群1にイベントがなく、$\ell(\beta)=-\sum_{n_0=1}^4\log(4\theta+n_0)$ は $\beta\to-\infty$ で上限 $-\log24$ に近づき、最大点はない（$\hat\beta=-\infty$）。$\ell_{\mathrm F}(\beta)=\ell(\beta)+\frac12\log\sum_{n_0}\frac{4n_0\theta}{(4\theta+n_0)^2}$ は $\beta\to-\infty$ で $\frac12\beta$ の速さで下がり、数値で最大化すると $\theta=0.0524$、$\hat\beta_{\mathrm F}=-2.95$（計算機による）である。\cref{fig:09-firth}のように、罰則が発散を止める。
+\end{kaitou}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.72\linewidth,height=46mm,xlabel={$\beta$},ylabel={対数尤度},xmin=-8,xmax=2,ymin=-10,ymax=-2,
+  axis lines=left,tick label style={font=\small},label style={font=\small},
+  legend style={font=\footnotesize,draw=none,fill=none,at={(1.02,0.60)},anchor=west},legend cell align=left]
+\addplot[bkred,very thick,densely dashed,domain=-8:2,samples=90]{-ln(4*exp(x)+4)-ln(4*exp(x)+3)-ln(4*exp(x)+2)-ln(4*exp(x)+1)};
+\addlegendentry{$\ell(\beta)$}
+\addplot[bkblue,very thick,domain=-8:2,samples=120]{-ln(4*exp(x)+4)-ln(4*exp(x)+3)-ln(4*exp(x)+2)-ln(4*exp(x)+1)+0.5*ln(16*exp(x)/(4*exp(x)+4)^2+12*exp(x)/(4*exp(x)+3)^2+8*exp(x)/(4*exp(x)+2)^2+4*exp(x)/(4*exp(x)+1)^2)};
+\addlegendentry{$\ell_{\mathrm F}(\beta)$}
+\draw[densely dotted,bkblue] (axis cs:-2.95,-10)--(axis cs:-2.95,-3.6);
+\end{axis}
+\end{tikzpicture}
+\caption{\cref{reidai:09-firth}のデータ。$\ell$ は左へ行くほど上がり続けるが、$\ell_{\mathrm F}$ は $\beta=-2.95$ で最大になる。}\label{fig:09-firth}
+\end{figure}
+
+罰則は情報の量を反映するので、区間推定には、$\ell_{\mathrm F}$ の尤度比（プロファイル尤度）から作る区間を使う方法がある。ワルド区間は、単調尤度の近くでは当てにならない。
+
+\subsection{少数イベントの実験}
+
+\Suuchi\ 共変量5個を $\Be(0.3)$ の独立な2値とし、$\beta=(1,0.5,0,0,0)$、基準ハザード1の指数分布で、標本の大きさ $n=2d$、$d$ 番目の死亡で打ち切る。各 $d$ で5000回繰り返し、$\beta_1$（真値1）を推定した。合否の基準は実行前に固定した（\texttt{verify/sim\_ch09.py}）。「収束せず」は、単調尤度などで有限の推定値が出ない割合である。偏りのモンテカルロ標準誤差は、$d=10$ で最尤 $0.018$、ファース $0.016$、ほかは $0.008$ 以下である。被覆確率（名目95\%のワルド区間）の標準誤差は約 $0.004$。
+\begin{center}\small
+\begin{tabular}{@{}rrrrrrr@{}}
+\toprule
+ & \multicolumn{3}{c}{最尤} & \multicolumn{3}{c}{ファース}\\
+$d$ & 偏り & 被覆 & 収束せず & 偏り & 被覆 & 収束せず\\
+\midrule
+10 & $0.366$ & $0.919$ & $12.6\%$ & $0.266$ & $0.942$ & $0$\\
+25 & $0.096$ & $0.935$ & $0.02\%$ & $0.090$ & $0.942$ & $0$\\
+50 & $0.043$ & $0.945$ & $0$ & $0.044$ & $0.949$ & $0$\\
+100 & $0.025$ & $0.940$ & $0$ & $0.027$ & $0.942$ & $0$\\
+\bottomrule
+\end{tabular}
+\end{center}
+最尤の偏りは収束した回だけの値で、収束しない回（$d=10$ で8回に1回）を除いた条件つきの値である。推定できない（共変量の列がすべてのリスク集合で一定の）回は、$d=10$ の31回を別に数えた。ファースは $d=10$ でも偏りが残る。「偏りを消す」のは主要項だけで、5変数に10イベントでは足りない。$d\ge50$ では、二つの方法の偏りはほとんど同じである。
+
+\paragraph{非比例ハザードの実験}
+同じ $n=2000$、400回の実験で、\cref{eq:09-ex}の極限を確かめた。三つの打ち切り（$\tau=1$、$\tau=4$、指数分布）の $\hat\beta$ の平均は $-0.690$、$-0.054$、$-0.378$ で、$\beta^*=-0.693,-0.052,-0.372$ と標準誤差の3倍以内で合った。群1のハザードを常に $0.5$ にした対照では、三つとも $\log\frac12$ と合い、打ち切りで極限が動かない。サンドイッチ標準誤差の平均と、実験で観察した標準偏差の比は $0.98$ から $1.07$ だった。この設定ではモデルに基づく標準誤差との差は小さいが、いつもそうとは限らない。
+
+\begin{linkbox}[確率微分方程式への橋（飛ばしてよい）]
+ブラウン運動の知識を使う。この章の証明には使わない。
+
+\textbf{内的な共変量は、過程の離散観測である。}健康状態を表す過程 $X(t)$ があり、来院の時点 $s_1<s_2<\cdots$ でだけ測れるとする。(start, stop] の行に直前の測定値を持ち越すこと（$s_k<t\le s_{k+1}$ で $Z(t)=X(s_k)$ とする）は、$X$ の道を階段関数で置き換えることである。死亡の起こりやすさが時刻 $t$ の $X(t)$ で決まるなら、$X(s_k)$ の係数は $X(t)$ の係数と同じものではない。過程と観測を一緒にモデルにする話は、SV3 の Joint Model と SV4 第9章で扱う。
+
+\textbf{実験}（\Suuchi）。健康状態 $X(t)=x_0-t+B(t)$（$B$ は標準ブラウン運動）が初めて $0$ に着く時刻を死亡の時刻にする。これは平均 $x_0$、形状 $x_0^2$ の逆ガウス分布（\cref{prop:06-ln-ig}）に従う。群0は $x_0=2$、群1は $x_0=1$ とする。違いは出発点だけだが、真の対数ハザード比は $t=0.5,\,1.5,\,3$ で $1.73,\,0.36,\,0.13$ と下がり、比例ハザードではない。各群200人、打ち切りなしのデータを400回作り、群の指示1個を当てはめた（seed と合否の基準は実行前に固定。\texttt{verify/sim\_ch09\_bridge.py}）。
+
+$\hat\beta$ の平均は $0.855$ という一つの数になる。尺度化シェーンフェルド残差を $(0,1]$、$(1,2]$、$(2,\infty)$ の区切りで平均すると $1.47,\,0.42,\,0.27$ と下がり、$g(t)=\log t$ の検定（\cref{thm:09-ph}(1)）は400回すべてで棄却した。率が $1$ と $2$ の指数分布（比例ハザード）の対照では、区間の平均はどれも約 $0.69$（真値 $\log2$）で、棄却率は $5.5\%$ だった。区間の平均は真のハザード比の推定値そのものではないので、下がる傾向を読む。
+\end{linkbox}
+
+\begin{linkbox}
+コックスモデルの漸近理論（\cref{thm:08-asym,thm:09-ph}の分布）は SV2 の第7章で証明する。計数過程の言葉では、$\hat M_i$ は $N_i-\int Y_ie^{\beta Z_i}\,\dd\hat\Lambda_0$ の終点の値、$\hat w_i$ は $\int(Z_i-E)\,\dd\hat M_i$ である。内的共変量の予測とランドマーク法、Joint Model は SV3、比例性に頼らない RMST は第11章、必要なイベント数は第10章で扱う予定である。
+\end{linkbox}
+
+\begin{summarybox}
+\begin{itemize}
+\item $\hat A_i$ は見込みのイベント数、$\hat M_i=\delta_i-\hat A_i$。同じ $\beta$ のブレスロー推定量を使えば $\sum\hat M_i=0$、$\hat\beta$ では $\sum Z_i\hat M_i=0$（時間によらない $Z$）。どのモデルでも成り立つので、当てはまりの証拠ではない。
+\item ブレスローの処理では、シェーンフェルド残差の和は $U(\hat\beta)=0$。尺度化残差は、$V_j$ がほぼ一定なら、$\beta(t_j)$ の1次近似を与える。比例性の検定は、$\beta(t)=\beta+\gamma g(t)$ のスコア検定で、有意でないことは比例ハザードの証明ではない。
+\item 外的な共変量なら、経路を条件にした生存確率に $\exp(-\int\lambda)$ が使える。内的な共変量では使えない。途中で決まる治療は時間依存共変量にする。
+\item 比例ハザードでないとき、2値の共変量と条件付き独立打ち切りのもとで、$\hat\beta$ は\cref{eq:09-limit}の解（ただ一つのとき。引用）に近づき、打ち切りの分布で動く。分散はサンドイッチ型にする。
+\item $\beta=0$ の情報行列が正定値なら、共変量の個数によらずファース推定値は有限（最大点は一つとは限らない）。今回の実験では、イベントが少ないほど最尤の偏りが大きかった。
+\end{itemize}
+\textbf{この章の訳語}：マルチンゲール残差 martingale residual／逸脱度残差 deviance residual／スコア残差 score residual／外的 external／内的 internal／ロバスト分散 robust variance／単調尤度 monotone likelihood。
+\end{summarybox}
+
+\section{演習}\label{sec:09-enshu}
+
+数値は、四則演算・平方根と付表（指数・対数、正規分布、$\chi^2$ 分布）で求める。使う道具は A だけに書いた。
+
+\begin{enshu}[\Nan{A} 使う道具：\cref{def:09-resid,thm:09-mart}。目安10分]\label{enshu:09-A1}
+二つの群の生存時間（月、$+$ は打ち切り）が、群1（$Z=1$）は $2,\ 3,\ 4^+,\ 8^+$、群0（$Z=0$）は $5,\ 7,\ 10,\ 13$ である。$\lambda_0(t)e^{\beta Z}$ の当てはめで $\hat\beta=\log2$ を得た。各人のコックス・スネル残差とマルチンゲール残差を求め、和を確かめよ。2か月の群1の人と、8か月で打ち切られた群1の人の逸脱度残差も求めよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{A} 使う道具：\cref{prop:09-split}。目安10分]\label{enshu:09-A2}
+4人の移植の研究（時刻は月）で、(移植の時刻, 観察時刻, 死亡の指示) が $P_1=(4,6,1)$、$P_2=(\text{なし},3,1)$、$P_3=(\text{なし},9,0)$、$P_4=(1,5,1)$ とする。$Z(t)=1$ は移植後（時刻 $W$ の直後から）である。(1) (start, stop] の形の行を書け。(2) 部分尤度を $\theta=e^\beta$ で表せ。(3) 移植を「受けたかどうか」の固定した共変量で分けたときの部分尤度を書け。(4) $\beta=0$ のスコアを (2) と (3) で比べ、何が起こっているかを述べよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{A} 使う道具：\cref{thm:09-firth}。目安10分]\label{enshu:09-A3}
+ある時点のリスク集合に群1が $n_1$ 人、群0が $n_0$ 人おり（$n_1\ge1$）、この時点に群0の1人が死亡した。このデータだけのコックスモデルについて、(1) 最尤推定値、(2) $\ell_{\mathrm F}(\beta)$、(3) ファース推定値を求めよ（$\theta=e^\beta$ で答える）。
+\end{enshu}
+
+\begin{enshu}[\Nan{B} 目安25分]\label{enshu:09-B1}
+$Z$ は $-1,0,1$ の値をとり、$Z=z$ の人の死亡のハザードは $e^{z^2}$（一定）、打ち切り時刻は $Z$ と無関係な $\Ex(\text{率}\ 1)$ である。共変量を使わず $\Lambda_0(t)=t$ を当てはめた残差 $M=\delta-\tilde T$ について、$\E[M\mid Z=z]$ を各 $z$ で求め、曲線の形を述べよ。$\E[M\mid Z=z]$ を使うことの意味と限界も述べよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{B} 目安25分]\label{enshu:09-B2}
+\cref{cex:09-internal}の設定（健康の死亡率 $\lambda_0$、病気の死亡率 $\lambda_1$、発病率 $a$、$a+\lambda_0\ne\lambda_1$）で、(1) 時刻0に健康な人の生存確率 $\Prob(T>t)$ を求めよ。(2) 病気の有無が「あらかじめ決まった投与計画」のような外的な共変量（時刻 $\tau$ に切り替わる）である場合の $\Prob(T>t)$ を $t>\tau$ で求めよ。(3) 二つの式が違う理由を述べよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{B} 目安25分]\label{enshu:09-B3}
+移植を受けた後のハザードが $\theta\lambda$ の\cref{thm:09-immortal}の設定で、時刻 $s>0$ の時点で生存している人を、その時点までに移植を受けたかで二群に分け、時刻 $s$ 以後だけを比べる（ランドマーク法。移植の有無は時刻 $s$ の値で固定する）。$\theta=1$ のとき、二群の時刻 $s$ 以後の死亡のハザードは等しいことを示せ。$\theta\ne1$ のとき、この比較は何と何を比べているか。移植群の時刻 $s$ 以後のハザード、非移植群の時刻 $s$ 以後のハザードを求めよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{B} 目安25分]\label{enshu:09-B4}
+\cref{eq:09-limit}で、イベントがまれ（観察期間 $[0,\tau]$ でどの群も $S_z\approx1$）、打ち切りは全員 $\tau$ とする。$q=\frac12$、ハザードは $\lambda_0$ と $\lambda_1=\theta_k\lambda_0$（$\lambda_0$ 一定。区間 $k$ の長さは $\Delta_k$、$\theta_k$ は区間内で一定）とする。(1) $e_{\mathrm{tr}}$ と $e(\beta,t)$ の近似を書き、$e^{\beta^*}$ の近似が $\sum\theta_k\Delta_k/\sum\Delta_k$ になることを示せ。(2) $\theta_1=\frac12$（長さ1）、$\theta_2=2$（長さ $\tau-1$）で、$\tau=2,4,10$ の値を求めよ。(3) 本文の厳密な値 $0.885$（$\tau=2$）、$0.950$（$\tau=4$）と違う理由を述べよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{B} 目安25分]\label{enshu:09-B5}
+打ち切りのない4人の時刻と群が $(1,1),(2,0),(3,1),(4,0)$ である。$\beta=0$ で、(1) 各時点の $E_j$ と $d_j/W_j$、(2) 各人のスコア残差 $\hat w_i(0)$ と和、(3) モデルに基づく情報量 $\mathcal I(0)$、(4) モデル型のスコア検定 $U^2/\mathcal I$ と、ロバスト型 $U^2/\sum\hat w_i^2$ を求めよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{B} 目安25分]\label{enshu:09-B6}
+打ち切りも同時刻もない3人がいて、時間によらない共変量の値が、死亡の早い順に $0,\ 1,\ 20$ である。$\theta=e^\beta$ とする。(1) $\ell(\beta)$ と $\mathcal I(\beta)$ を $\theta$ で表せ。(2) $\theta=\frac13,\ \frac12,\ 1$ での $\ell_{\mathrm F}$ の値を小数第2位まで求めよ。(3) $\ell_{\mathrm F}$ が極大を二つ以上もつことを示せ。
+\end{enshu}
+
+\begin{enshu}[\Nan{C} 目安50分]\label{enshu:09-C1}
+\cref{eq:09-data}で、$g(t)=\ind\{t>5\}$ の比例性の検定を行う。(1) $\sum_jg_j\hat y_j$ を求めよ。(2) \cref{thm:09-ph}(1) の $J$ と統計量を求めよ。(3) 定数の $V$ の形 (2) の統計量を求め、比べよ。(4) 自由度1の $\chisq$ の上側5\%点と比べた結論と、この結論の限界を書け。
+\end{enshu}
+
+\begin{enshu}[\Nan{C} 目安60分]\label{enshu:09-C2}
+2値共変量で、$\lambda_1(t)=\theta(t)\lambda_0(t)$（$\lambda_0>0$、$\theta$ は狭義増加で連続）、$\Prob(Z=1)=q\in(0,1)$、群によらず全員を $\tau$ で打ち切る。$\beta^*(\tau)$ を\cref{eq:09-limit}の解とする。(1) $e_{\mathrm{tr}}(t)-e(\beta,t)$ の符号は $\theta(t)-e^\beta$ の符号と同じであることを示せ。(2) $\log\theta(0+)<\beta^*(\tau)<\log\theta(\tau)$ を示せ。(3) $\beta^*(\tau)$ は $\tau$ について狭義増加であることを示せ。
+\end{enshu}
+
+\begin{enshu}[\Nan{C} 目安60分]\label{enshu:09-C3}
+共変量が時間とともに変わる場合を考える。(1) \cref{enshu:09-A2}のデータで、追跡の終わりの値を使った和 $\sum_iZ_i(\tilde T_i)\hat M_i(\beta)$ が $U(\beta)-\dfrac1{\theta+3}$（$\theta=e^\beta$）に等しいことを示し、最尤推定値 $\hat\beta$ でこの和が $0$ でないことを結論せよ。$\beta=\log2$ の値も求めよ。(2) 正しい恒等式 $\sum_{i}\sum_{j:\,t_j\le\tilde T_i}Z_i(t_j)\,\dd\hat M_i(t_j)=U(\beta)$ を、$\dd\hat M_i(t_j)=\ind\{i\in D_j\}-r_i(t_j)d_j/W_j$ とおいて示し、$Z$ が時間によらないときに $\sum Z_i\hat M_i$ になることを確かめよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{C} 目安60分]\label{enshu:09-C4}
+2群の時点 $t_j$ で、$p=p_j(\beta)$ を群1の重みつき割合とする。$\beta(t_j)=b+\Delta$ とする。(1) $p_j(b+\Delta)-p_j(b)=p(1-p)\Delta+R$（$p=p_j(b)$）で、$\abs R\le\Delta^2/(12\sqrt3)$ を示せ。(2) 群の人数が $(n_1,n_0)=(1,9)$ と $(5,5)$ の二つの時点だけがあり、$b=0$ とする。各時点で、残差を $\bar V$ で割った値の期待値は、$\Delta$ の何倍になるか（1次の項で答えよ）。(3) 尺度化残差の図を読むときの注意を述べよ。
+\end{enshu}
