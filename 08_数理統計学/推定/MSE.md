@@ -6,7 +6,7 @@ tags:
   - バイアス分散分解
   - ミニマックス推定量
 created: 2026-10-22
-updated: 2026-10-26
+updated: 2026-12-25
 ---
 
 # MSE
@@ -51,13 +51,13 @@ $c$ について二次式を最小化すると $c=1/(n+1)$。分散の小さい 
 
 $T$ は母数 $\theta$ の推定量とし、$b=E_\theta T-\theta$ とおく。
 
-$
+$$
 \begin{aligned}
 E_\theta[(T-\theta)^2]
 &=E_\theta[(T-E_\theta T+b)^2]\\
 &=\operatorname{Var}_\theta(T)+b^2
 \end{aligned}
-$
+$$
 
 となる。交差項は $E_\theta[T-E_\theta T]=0$ で消える。**不偏でも分散が大きければMSEは大きい**ので、推定量の選択には分散との比較が必要。
 
@@ -144,9 +144,9 @@ $$
 >
 > $n\bar X/\theta\sim\operatorname{Ga}(n,1)$ より $E[\bar X/\theta]=1$、$E[\theta/\bar X]=n/(n-1)$（[[ガンマ関数]]の逆数モーメント）。リスクは
 >
-> $
+> $$
 > R(c)=c+\frac{n}{(n-1)c}-2,
-> $
+> $$
 >
 > で $\theta$ によらない。$R'(c)=0$ より $c=\sqrt{n/(n-1)}$。$n=5$ では $c=\sqrt5/2=1.118$、最小リスク $2c-2=\sqrt5-2=0.236$。損失が $d/\theta$ と $\theta/d$ について対称なので、不偏推定量（$c=1$、リスク $0.25$）は最適でない。
 
