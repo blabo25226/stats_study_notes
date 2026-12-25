@@ -15,7 +15,7 @@ PARTS = WORK / "parts"
 OUT = WORK.parent / "高度数理統計学I_有限標本の最適性.tex"
 BUILD = WORK.parent / "build_out"  # lualatex は非ASCIIの出力先を扱えないため
 
-CHAPTERS = [2, 3, 5]  # 書けた章の番号を足していく
+CHAPTERS = [1, 2, 3, 4, 5, 8]  # 書けた章の番号を足していく
 
 ORDER = [
     "00_preamble.tex",
