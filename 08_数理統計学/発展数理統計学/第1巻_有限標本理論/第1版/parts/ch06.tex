@@ -1,0 +1,821 @@
+\setcounter{chapter}{5}
+\chapter{決定理論}\label{ch:06}
+
+\begin{goalbox}
+\begin{enumerate}
+\item 推定量や判断の規則を、リスク関数で比べる枠組み（確率化した決定を含む）を述べ、許容性、ベイズ解、ミニマックスを区別できる。
+\item 事後リスクを最小にするとベイズ解が得られることを示し、ベイズ解の許容性とミニマックス性を、仮定を確かめて判定できる。
+\item 母数が有限個で損失が有限値のとき、リスクが有限な許容的な決定がベイズ解になることを、リスクの集合を分離する超平面で証明できる。
+\item スタインの等式を多次元で使い、$p\ge3$でジェームズ・スタイン推定量が$X$を優越することと、$p=1$で$X$が許容的であることを証明できる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad ST1 第2章（十分性、ラオ・ブラックウェル）。第5章（不偏推定）は比較の動機として読んであればよい。PR1 第4章（単調族定理）、第5章（収束定理）、第6章（トネリ、フビニの定理）、第10章（絶対連続関数）。PR2 第3章（正則条件付き分布）と第6章（ラプラス変換の一意性）。(K4)だけは M7 第6章（分離定理）を使う。
+
+\noindent\textbf{既習の要約}\quad 2乗損失ではベイズ推定量が事後平均になること（ノート「ベイズ推定と損失関数」）、リスクが一定のベイズ推定量がミニマックスになることと二項分布の例（ノート「MSE」）、正規平均の同時推定から縮小推定量が出る経験ベイズの計算（ノート「経験ベイズと階層ベイズ」）、1次元のスタインの等式（ノート「スタインの等式」）は学んだとする。この章では、それらに必要な可測性と可積分性の条件を明らかにし、ベイズ解と許容性・ミニマックスの関係を定理にする。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{この章の記号}\label{tab:06-symbols}
+\begin{tabular}{L{36mm}L{114mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$D$、$d$ & 決定（行動）の空間とその元。第5章の$\mathcal D_\tau$とは別 \\
+$L(\theta,d)$ & 損失。$[0,\infty]$に値をとる \\
+$\delta(x,\cdot)$ & 決定。$x$を見たときに$d$を選ぶ確率分布。確率化しないときは関数$\delta(x)$ \\
+$R(\theta,\delta)$ & リスク関数（損失の期待値） \\
+$\Pi$、$\Pi(\cdot\mid x)$ & 事前分布と事後分布。円周率の$\pi$と区別するため大文字にする \\
+$r(\Pi,\delta)$、$r(\Pi)$ & ベイズリスク$\int R(\theta,\delta)\,\Pi(\dd\theta)$と、その下限 \\
+$m$ & $X$の周辺分布$m(A)=\int P_\theta(A)\,\Pi(\dd\theta)$ \\
+$\rho(x,d)$ & 事後リスク。第1章の$\rho$（類似度）とは別 \\
+$p$、$X$、$\abs x$ & 正規平均の次元、$X\sim\Normal_p(\theta,I_p)$、ユークリッドノルム。二項分布の成功確率は$\theta$と書く \\
+$\varphi$ & 1次元の標準正規密度 \\
+$x_{-i}$ & $x\in\R^p$から第$i$座標を除いた組 \\
+$S$、$S^2$ & リスク集合（\cref{sec:06-complete}）と、不偏分散（除数$n-1$） \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\noindent\textbf{証明なしに使う定理}\quad
+\begin{enumerate}[label=(K\arabic*),leftmargin=*]
+\item PR1 定理4.18（関数版の単調族定理）、定理5.4（単調収束定理）、定理5.16（優収束定理）、定理6.11・6.12（トネリ、フビニの定理）。
+\item PR1 定理10.20（微積分の基本定理：絶対連続な関数は、ほとんど至る所で微分でき、導関数の積分で復元できる）。
+\item PR2 定理3.22（ポーランド空間に値をとる確率変数の正則条件付き分布の存在。PR2 では引用）、命題6.22（非負の確率変数のラプラス変換は分布を決める）。
+\item M7 定理6.24（ノルム空間の、交わらない2つの空でない凸集合の一方が開なら、0でない連続な線形汎関数で分けられる）。
+\item この冊の\cref{thm:02-rb}（ラオ・ブラックウェル）。
+\end{enumerate}
+
+\section{どの推定量も、全部の\texorpdfstring{$\theta$}{θ}で最良にはならない}\label{sec:06-intro}
+
+$X\sim\Normal(\theta,1)$を1つ観測して$\theta$を推定し、誤差の2乗の期待値で比べる。$X$そのもののリスクはどの$\theta$でも$1$である。いつも$0$と答える定数推定のリスクは$\theta^2$で、$\theta=0$の近くでは$X$よりずっと小さい。$X$を半分に縮めた$X/2$のリスクは$1/4+\theta^2/4$である。\cref{fig:06-curves}のように3本の曲線は交わり、どれか1つが他のすべての下にくることはない。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.78\linewidth,height=48mm,xlabel={$\theta$},ylabel={リスク},xmin=-2.5,xmax=2.5,ymin=0,ymax=2.5,
+  samples=101,legend style={at={(1.02,0.5)},anchor=west,font=\small}]
+\addplot[thick,bkblue,domain=-2.5:2.5]{1}; \addlegendentry{$X$}
+\addplot[thick,bkred,dashed,domain=-1.6:1.6]{x^2}; \addlegendentry{定数$0$}
+\addplot[thick,bkgreen,dashdotted,domain=-2.5:2.5]{0.25+0.25*x^2}; \addlegendentry{$X/2$}
+\end{axis}
+\end{tikzpicture}
+\caption{$X\sim\Normal(\theta,1)$の3つの推定量の平均二乗誤差。定数推定は$\abs\theta<1$で$X$に勝ち、$X/2$は$\abs\theta<\sqrt3$で$X$に勝つ。}\label{fig:06-curves}
+\end{figure}
+
+真の$\theta$は分からないので、曲線どうしを比べる規準が要る。第5章は、比べる相手を不偏推定量に限って、この問題を避けた。この章は相手を限らず、次の3つの比べ方をする。(1) 他のある規則にどの$\theta$でも負けているものは捨てる（\emphx{許容性}）。(2) $\theta$に重みをつけて平均する（\emphx{ベイズ}）。(3) 最も悪い$\theta$での値で比べる（\emphx{ミニマックス}）。
+
+\section{決定問題とリスク}\label{sec:06-def}
+
+推定だけでなく検定や選択も同じ形に書けるので、答えの集合$D$を一般の可測空間にする。答えは観測$x$の関数とは限らず、くじを引いて決めてもよい。第8章で検定の水準をちょうど$\alpha$にするのに確率化が要ったのと同じで、\cref{sec:06-complete}ではリスクの集合を凸にするために要る。
+
+3つの例を同じ形で書いておく。母数$\theta$の推定は、$D=\R$、$L(\theta,a)=(a-\theta)^2$である。仮説$\theta\in\Theta_0$の検定は、$D=\{0,1\}$（$1$が棄却）で、誤ったら損失$1$、正しければ$0$とする（0--1損失）。このときリスクは、$\Theta_0$の上では第1種の過誤の確率、外では第2種の過誤の確率である。いくつかの処置の中から1つを選ぶ問題では、$D$が処置の集合で、$L$は選んだ処置が最良の処置に比べてどれだけ劣るかになる。
+
+\begin{teigi}[決定問題]\label{def:06-problem}
+モデル$\{P_\theta:\theta\in\Theta\}$（$(\mathcal X,\mathcal A)$上）、可測空間$(D,\mathcal D)$、\emphx{損失関数}$L:\Theta\times D\to[0,\infty]$の組を決定問題という。$\Theta$には$\sigma$加法族があり、次を仮定する。
+\begin{enumerate}[label=(M\arabic*),leftmargin=*]
+\item どの$A\in\mathcal A$でも$\theta\mapsto P_\theta(A)$は可測である。
+\item $L$は$\Theta\times D$上で（積$\sigma$加法族について）可測である。
+\end{enumerate}
+\emphx{決定}（decision rule）とは、$\delta:\mathcal X\times\mathcal D\to[0,1]$で、各$x$で$\delta(x,\cdot)$が確率測度、各$C\in\mathcal D$で$x\mapsto\delta(x,C)$が可測なものをいう。可測な関数$d:\mathcal X\to D$は、$d(x)$に全質量をおく決定とみなす（確率化しない決定）。$\delta$の\emphx{リスク}は
+\[
+R(\theta,\delta)=\int_{\mathcal X}\int_DL(\theta,a)\,\delta(x,\dd a)\,P_\theta(\dd x)\in[0,\infty]
+\]
+である。決定の全体を$\Delta$と書く。
+\end{teigi}
+
+(M1)と(M2)は、$\theta$についてリスクを平均するために置く。$\Theta$が可算ですべての部分集合を可測とすれば、(M1)は自動的に成り立つ。(M1)が破れる例は次である。$\Theta=[0,1]$の非可測な部分集合$B$をとり、$\theta\in B$なら$X\sim\Normal(1,1)$、そうでなければ$X\sim\Normal(0,1)$とする。損失$a^2$で$d(x)=x$のリスクは$1+\ind_B(\theta)$となって可測でなく、事前分布で平均できない。
+
+\begin{rei}[くじを引くと最悪値が下がる]\label{ex:06-random}
+観測がなく、$\Theta=\{1,2\}$、$D=\{d_1,d_2\}$で、$d_i$は$\theta=i$なら損失$0$、そうでなければ$1$とする。確率化しない決定は2つで、リスクのベクトルは$(0,1)$と$(1,0)$、どちらも最悪値は$1$である。確率$t$で$d_1$を選ぶ決定のリスクは$(1-t,t)$で、$t=1/2$なら最悪値は$1/2$になる。ミニマックスを考えるなら、確率化した決定を含めるかどうかで答えが変わる。
+\end{rei}
+
+\begin{hodai}[リスクの可測性]\label{lem:06-meas}
+(H1) (M1)、(H2) (M2)、(H3) $\delta\in\Delta$とする。このとき$(\theta,x)\mapsto\int L(\theta,a)\,\delta(x,\dd a)$は可測で、$\theta\mapsto R(\theta,\delta)$も可測である。\ \Shoumei
+\end{hodai}
+\begin{proof}
+$g(\theta,a)=\ind_C(\theta)\ind_E(a)$なら$\int g(\theta,a)\delta(x,\dd a)=\ind_C(\theta)\delta(x,E)$は(H3)より可測である。このような長方形の全体は$\pi$系で、結論が成り立つ有界な$g$の全体はベクトル空間で、定数$1$を含み、単調な有界極限で閉じる（(K1)の単調収束定理）。単調族定理により有界可測な$g$で成り立ち、(H2)の$L$には$\min(L,n)\uparrow L$を使う。次に$h(\theta,x)\ge0$を可測とする。$h=\ind_C(\theta)\ind_A(x)$なら$\int h(\theta,x)P_\theta(\dd x)=\ind_C(\theta)P_\theta(A)$は(H1)より可測で、同じ手順で非負可測な$h$全体に広がる。
+\end{proof}
+
+\begin{teigi}[3つの比べ方]\label{def:06-criteria}
+$\delta'$が$\delta$を\emphx{優越}する（dominate）とは、すべての$\theta$で$R(\theta,\delta')\le R(\theta,\delta)$で、ある$\theta$で真の不等号が成り立つことをいう。$\delta$を優越する$\delta'\in\Delta$がないとき、$\delta$は\emphx{許容的}（admissible）であるという。$\Theta$上の確率測度$\Pi$（事前分布）に対し$r(\Pi,\delta)=\int R(\theta,\delta)\,\Pi(\dd\theta)$、$r(\Pi)=\inf_{\delta\in\Delta}r(\Pi,\delta)$と書き、$r(\Pi,\delta)=r(\Pi)$となる$\delta$を$\Pi$の\emphx{ベイズ解}という。$\sup_\theta R(\theta,\delta)=\inf_{\delta'}\sup_\theta R(\theta,\delta')$となる$\delta$を\emphx{ミニマックス}という。
+\end{teigi}
+
+$r(\Pi)=\infty$なら、すべての決定がベイズ解になり、ベイズ解という言葉は何も区別しない。そこで定理では$r(\Pi)<\infty$を仮定する。この仮定は、同じ値どうしを引き算する所で使う。
+
+\begin{rei}[許容的でない例]\label{ex:06-poisson}
+\cref{ex:05-poisson}の不偏推定量$(-1)^X$（$e^{-2\lambda}$の唯一の不偏推定量）は、$\ind_{\{X\text{が偶数}\}}$に優越されるので許容的でない。不偏性を課すと、許容的でない推定量しか残らないことがある。
+\end{rei}
+
+2乗損失$L(\theta,a)=\abs{a-g(\theta)}^2$（$D=\R^k$）では、確率化は不要である。$\int\abs a^2\delta(x,\dd a)<\infty$のとき（そうでない$x$では損失の積分が$\infty$）、平均$\bar\delta(x)=\int a\,\delta(x,\dd a)$をとると
+\begin{equation}\label{eq:06-nonrandom}
+\int\abs{a-g(\theta)}^2\delta(x,\dd a)=\abs{\bar\delta(x)-g(\theta)}^2+\int\abs{a-\bar\delta(x)}^2\delta(x,\dd a)
+\end{equation}
+なので、$\bar\delta$のリスクは$\delta$以下である（交差項は$\int(a-\bar\delta)\delta(x,\dd a)=0$で消える）。$\delta$のリスクがある$\theta$で有限なら、$P_\theta$-a.s.の$x$で$\int\abs a^2\delta(x,\dd a)<\infty$となる。
+
+\section{ベイズ解と事後リスク}\label{sec:06-post}
+
+事前分布があるとき、ベイズ解は$x$ごとに決められる。$(\theta,X)$の同時分布$Q(\dd\theta,\dd x)=\Pi(\dd\theta)P_\theta(\dd x)$を作り（\cref{lem:06-meas}の証明から定義できる）、$X$を見た後の$\theta$の分布で損失を平均すればよい。以下、$\Theta$はポーランド空間（$\R^k$の開集合、閉集合、有限集合はこれに当たる）で、$\sigma$加法族はボレル集合族とする。
+
+ベイズ解を定義のまま求めるには、すべての決定$\delta$にわたって二重積分$r(\Pi,\delta)$を最小にしなければならない。決定は関数（確率化すれば確率測度の族）なので、直接は扱いにくい。積分の順序を入れ替えて$x$を外側にすると、$x$ごとに$D$の上の最小化問題を解くだけでよくなる。そのために、同時分布を「$x$の周辺分布」と「$x$を見た後の$\theta$の分布」に分解する。
+
+\begin{hodai}[事後分布と同時分布の分解]\label{lem:06-disint}
+(H1) $\Theta$はポーランド空間、(H2) (M1)とする。このとき、確率測度$\Pi(\cdot\mid x)$で、各$C$で$x\mapsto\Pi(C\mid x)$が可測なもの（\emphx{事後分布}）があって、非負可測な$h$に対して、次の式が成り立つ。\ \Shoumei
+\[
+\int h\,\dd Q=\int_{\mathcal X}\int_\Theta h(\theta,x)\,\Pi(\dd\theta\mid x)\,m(\dd x).
+\]
+\end{hodai}
+\begin{proof}
+$\Omega=\Theta\times\mathcal X$、確率$Q$の上で、座標$\theta$を$\sigma(X)$で条件づける。(H1)と(K3)の定理3.22より、正則条件付き分布$\kappa((\theta,x),C)$がある。$\sigma(X)=\{\Theta\times A:A\in\mathcal A\}$なので、$\sigma(X)$-可測な$\kappa(\cdot,C)$は$\theta$によらない可測な$x$の関数で、これを$\Pi(C\mid x)$とする。条件付き確率の定義から$Q(C\times A)=\int_A\Pi(C\mid x)\,m(\dd x)$で、これは$h=\ind_{C\times A}$の場合の式である。単調族定理で非負可測な$h$に広がる。
+\end{proof}
+
+\noindent 密度があるときは、事後分布は見慣れた形になる。$P_\theta$が$\sigma$有限な$\mu$に密度$p_\theta(x)$をもち、$(\theta,x)\mapsto p_\theta(x)$が可測なら、$f(x)=\int p_\theta(x)\,\Pi(\dd\theta)$は$m$の密度で、$f(x)>0$の$x$では
+\begin{equation}\label{eq:06-bayes}
+\Pi(C\mid x)=\frac{\int_Cp_\theta(x)\,\Pi(\dd\theta)}{f(x)} .
+\end{equation}
+実際、トネリの定理で$Q(C\times A)=\int_A\int_Cp_\theta(x)\Pi(\dd\theta)\,\mu(\dd x)$となり、右辺を$f$で割って$f\,\dd\mu=\dd m$を掛ければよい（$f=0$の集合では内側の積分も$0$）。離散の場合は$\mu$を数え上げ測度とすれば同じ式である。
+
+\begin{teiri}[事後リスクの最小化]\label{thm:06-post}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $\Theta$はポーランド空間で、(M1)と(M2)が成り立つ。
+\item 可測な$d^*:\mathcal X\to D$があって、\emphx{事後リスク}$\rho(x,a)=\int L(\theta,a)\,\Pi(\dd\theta\mid x)$が、$m$-a.e.の$x$で、すべての$a\in D$について$\rho(x,d^*(x))\le\rho(x,a)$となる。
+\end{enumerate}
+このとき$d^*$は$\Pi$のベイズ解である。さらに(H3) $r(\Pi)<\infty$なら、任意のベイズ解$\delta$は、$m$-a.e.の$x$で、$\rho(x,\cdot)$が最小値$\rho(x,d^*(x))$をとる点の集合に全質量をおく。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$h(\theta,x)=\int L(\theta,a)\delta(x,\dd a)$は\cref{lem:06-meas}より可測で、同じ単調族の議論から$\rho(x,a)$も$(x,a)$について可測である。\cref{lem:06-disint}と、$x$を固定した2つの確率測度についてのトネリの定理（(H1)の(M2)）で
+\[
+r(\Pi,\delta)=\int h\,\dd Q=\int m(\dd x)\int\delta(x,\dd a)\,\rho(x,a).
+\]
+(H2)より内側の積分は$\rho(x,d^*(x))$以上なので$r(\Pi,\delta)\ge r(\Pi,d^*)$である。(H3)があれば$r(\Pi,d^*)=r(\Pi)<\infty$で、$\rho(x,d^*(x))<\infty$（$m$-a.e.）。ベイズ解$\delta$では
+\[
+0=r(\Pi,\delta)-r(\Pi,d^*)=\int m(\dd x)\int\delta(x,\dd a)\{\rho(x,a)-\rho(x,d^*(x))\}
+\]
+で、中身は非負なので、$m$-a.e.で$\delta(x,\cdot)$は$\rho(x,a)=\rho(x,d^*(x))$の点にしか質量をもたない。
+\end{proof}
+
+\begin{kei}[2乗損失]\label{cor:06-sq}
+(H1) \cref{thm:06-post}の(H1)、(H2) $L(\theta,a)=\abs{a-g(\theta)}^2$（$D=\R^k$、$g$は可測）、(H3) $\int\abs g^2\,\dd\Pi<\infty$とする。このとき事後平均$d^*(x)=\int g(\theta)\,\Pi(\dd\theta\mid x)$はベイズ解で、任意のベイズ解$\delta$は$m$-a.e.の$x$で$d^*(x)$に全質量をおく。\ \Shoumei
+\end{kei}
+\begin{proof}
+\cref{lem:06-disint}と(H3)より$\int m(\dd x)\int\abs g^2\Pi(\dd\theta\mid x)=\int\abs g^2\dd\Pi<\infty$なので、$m$-a.e.で事後の2次の積率が有限で$d^*(x)$が定まる（残りの$x$では$d^*=0$とする）。そこでは\cref{eq:06-nonrandom}と同じ分解で
+\[
+\rho(x,a)=\abs{a-d^*(x)}^2+\rho(x,d^*(x))
+\]
+となるので、最小点は$d^*(x)$だけである。また$d=0$の決定のベイズリスクが$\int\abs g^2\dd\Pi<\infty$なので$r(\Pi)<\infty$で、\cref{thm:06-post}が使える。
+\end{proof}
+
+誤差の大きさを$\theta$ごとに重みづけしたいこともある。たとえば$\theta$の大きい所では同じ誤差を軽く見るなら、$w(\theta)=1/\theta$を掛ける。このときのベイズ解は、事後平均ではなく重みつきの事後平均になる。
+
+\begin{kei}[重みつき2乗損失]\label{cor:06-weight}
+(H1) \cref{thm:06-post}の(H1)、(H2) $D=\R$、$g$は実数値の可測関数、$w:\Theta\to(0,\infty)$は可測で、$L(\theta,a)=w(\theta)(a-g(\theta))^2$、(H3) $\int w\,\dd\Pi$と$\int wg^2\,\dd\Pi$が有限とする。このとき
+\[
+d^*(x)=\frac{\int w(\theta)g(\theta)\,\Pi(\dd\theta\mid x)}{\int w(\theta)\,\Pi(\dd\theta\mid x)}
+\]
+はベイズ解で、任意のベイズ解は$m$-a.e.の$x$で$d^*(x)$に全質量をおく。\ \Shoumei
+\end{kei}
+\begin{proof}
+(H3)と\cref{lem:06-disint}より、$m$-a.e.の$x$で$A(x)=\int w\,\Pi(\dd\theta\mid x)$と$C(x)=\int wg^2\,\Pi(\dd\theta\mid x)$は有限で、(H2)の$w>0$より$A(x)>0$。コーシー・シュワルツの不等式で$B(x)=\int wg\,\Pi(\dd\theta\mid x)$も定まる。そこでは$\rho(x,a)=A a^2-2Ba+C=A(a-B/A)^2+C-B^2/A$なので最小点は$d^*=B/A$だけである（残りの$x$では$d^*=0$とする）。$d=0$の決定のベイズリスクは$\int wg^2\dd\Pi<\infty$だから$r(\Pi)<\infty$で、\cref{thm:06-post}を使う。
+\end{proof}
+
+\noindent (H3)が成り立たないと、この式が使えないことがある。\cref{enshu:06-B2}のように$w=1/\lambda$で$\int w\,\dd\Pi=\infty$となる事前分布では、$x=0$の事後で$\int w=\infty$になり、別に最小点を調べる必要がある。
+
+\begin{reidai}[二項分布とベータ事前分布]\label{reidai:06-beta}
+$X\sim\Bin(n,\theta)$、$\theta\in\Theta=[0,1]$、$\Pi=\Be(a,b)$（$a,b>0$）、2乗損失のベイズ解とそのリスクを求める。
+
+\noindent\textbf{解}：\cref{eq:06-bayes}の分子は$\theta^{a+x-1}(1-\theta)^{b+n-x-1}$に比例するので、事後分布は$\Be(a+x,b+n-x)$、ベイズ解はその平均$d(x)=(x+a)/(n+a+b)$である。$E_\theta X=n\theta$、$\Var_\theta X=n\theta(1-\theta)$から
+\begin{equation}\label{eq:06-binrisk}
+R(\theta,d)=\frac{n\theta(1-\theta)+\{a-(a+b)\theta\}^2}{(n+a+b)^2}.
+\end{equation}
+\end{reidai}
+
+\begin{reidai}[正規平均と正規事前分布]\label{reidai:06-normal}
+$X\sim\Normal_p(\theta,I_p)$、$\Pi_\tau=\Normal_p(0,\tau^2I_p)$、損失$\abs{a-\theta}^2$のベイズ解とベイズリスクを求める。
+
+\noindent\textbf{解}：\cref{eq:06-bayes}の分子の指数は
+\[
+-\tfrac12\abs{x-\theta}^2-\frac{\abs\theta^2}{2\tau^2}=-\frac{1+\tau^2}{2\tau^2}\Bigl\lvert\theta-\frac{\tau^2x}{1+\tau^2}\Bigr\rvert^2+(\theta\text{によらない項})
+\]
+なので、事後分布は$\Normal_p\bigl(\frac{\tau^2x}{1+\tau^2},\frac{\tau^2}{1+\tau^2}I_p\bigr)$である。ベイズ解は$d(x)=\tau^2x/(1+\tau^2)$、事後リスクは事後分散の和$p\tau^2/(1+\tau^2)$で$x$によらないので
+\[
+r(\Pi_\tau)=\frac{p\tau^2}{1+\tau^2}.
+\]
+\end{reidai}
+
+\begin{reidai}[0--1損失と尤度比]\label{reidai:06-test}
+$X\sim\Normal(\theta,1)$、$\theta\in\{-1,1\}$、$\Pi(\{1\})=w$（$0<w<1$）で、$\theta$の値を当てる（$D=\{-1,1\}$、外れたら損失$1$）。ベイズ解を求める。
+
+\noindent\textbf{解}：$a=1$の事後リスクは事後確率$\Pi(\{-1\}\mid x)$、$a=-1$の事後リスクは$\Pi(\{1\}\mid x)$なので、事後確率の大きいほうを答える。\cref{eq:06-bayes}より
+\[
+\frac{\Pi(\{1\}\mid x)}{\Pi(\{-1\}\mid x)}=\frac{w}{1-w}\cdot\frac{e^{-(x-1)^2/2}}{e^{-(x+1)^2/2}}=\frac{w}{1-w}\,e^{2x}
+\]
+だから、$x>c=\frac12\log\frac{1-w}{w}$なら$1$、$x<c$なら$-1$と答える。$x=c$は確率$0$でどちらでもよい。これは尤度比$e^{2x}$をしきい値$(1-w)/w$と比べる検定で、第8章のネイマン・ピアソン型になる。事前分布はしきい値だけを動かす。$w=1/2$なら$c=0$で、2つの誤り確率は対称性より等しく、ベイズ解のリスクが$\theta$によらないので、ミニマックスにもなる（\cref{cor:06-const}）。
+\end{reidai}
+
+\noindent\textbf{(H2)がないと}：$D=(0,1]$で$L(\theta,a)=a$なら、事後リスクは$a$で、下限$0$をとる$a$がない。$r(\Pi)=0$だが、ベイズ解は存在しない。
+
+\section{ベイズ解はいつ許容的か}\label{sec:06-adm}
+
+\cref{reidai:06-beta}のベイズ解は、ある$\theta$では$X/n$に負ける。それでも、どの決定もすべての$\theta$で同時にこれより良くはなれない。なぜなら、そうなれば平均してもこれより良くなり、ベイズ解の定義に反するからである。ただし「良くなる」のが$\Pi$で重みがない所だけなら矛盾は出ない。以下の3定理は、その穴を塞ぐ条件の違いである。
+
+\subsection*{ベイズ解がただ1つの場合}
+
+\begin{teiri}[一意なベイズ解は許容的]\label{thm:06-unique}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item (M1)と(M2)が成り立ち、$\delta_\Pi$は$\Pi$のベイズ解である。
+\item どのベイズ解$\delta$も、すべての$\theta\in\Theta$で$R(\theta,\delta)=R(\theta,\delta_\Pi)$をみたす。
+\end{enumerate}
+このとき$\delta_\Pi$は許容的である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$\delta$が$\delta_\Pi$を優越するとすると、すべての$\theta$で$R(\theta,\delta)\le R(\theta,\delta_\Pi)$なので、(H1)より$r(\Pi,\delta)\le r(\Pi,\delta_\Pi)=r(\Pi)$となり、$\delta$もベイズ解である。(H2)より2つのリスク関数は等しく、ある$\theta$で真に小さいことと矛盾する。
+\end{proof}
+
+ここでの「ただ1つ」は、リスク関数が同じという意味である。\cref{cor:06-sq}が与えるのは「$m$-a.e.の$x$で同じ」という一意性で、$P_\theta$のリスクが一致するには、$m$の零集合が$P_\theta$でも零集合でなければならない。
+
+\begin{meidai}[ほとんど確実な一意性からリスクの一意性へ]\label{prop:06-equiv}
+(H1) (M1)と(M2)が成り立つ。(H2) どのベイズ解も、$m$-a.e.の$x$で$\delta(x,\cdot)=\delta_\Pi(x,\cdot)$である。(H3) すべての$\theta$で$P_\theta\ll m$である。このとき\cref{thm:06-unique}の(H2)が成り立つ。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$\delta(x,\cdot)\ne\delta_\Pi(x,\cdot)$となる$x$は、ある$m$-零集合$N$に含まれる（(H2)）。(H3)より$P_\theta(N)=0$なので、$R(\theta,\delta)$と$R(\theta,\delta_\Pi)$を定める積分は$P_\theta$-a.e.で同じである。
+\end{proof}
+
+\noindent たとえば、すべての$P_\theta$が同じ零集合をもてば、$m(N)=0$はある$\theta$で$P_\theta(N)=0$を意味し、すべての$\theta$で(H3)が成り立つ。\cref{reidai:06-beta}では、$0<\theta<1$では$X$は$\{0,\dots,n\}$のすべての値をとり、$a,b>0$なので$m$はすべての点に正の質量をもつ。よって$m$-零集合は空集合だけで、端点$\theta=0,1$でも(H3)が成り立つ。\cref{cor:06-sq}の(H1)〜(H3)は$g(\theta)=\theta$（有界）で満たされるので、$(X+a)/(n+a+b)$は\textbf{すべての$a,b>0$で許容的}である。
+
+\subsection*{リスクが連続で、事前分布が全体に広がる場合}
+
+\begin{teiri}[連続なリスクと全体に広がる事前分布]\label{thm:06-open}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $\Theta$は$\R^k$の開集合で、(M1)と(M2)が成り立つ。
+\item $\Pi$は、$\Theta$の空でない開集合すべてに正の質量をおく。
+\item $R(\cdot,\delta_\Pi)$は有限な連続関数で、すべての$\theta$で$R(\theta,\delta)\le R(\theta,\delta_\Pi)$となる$\delta$のリスクも連続である。
+\item $\delta_\Pi$はベイズ解で、$r(\Pi)<\infty$である。
+\end{enumerate}
+このとき$\delta_\Pi$は許容的である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$\delta$が$\delta_\Pi$を優越し、$\theta_0$で$R(\theta_0,\delta)<R(\theta_0,\delta_\Pi)$とする。(H3)より差$R(\cdot,\delta_\Pi)-R(\cdot,\delta)$は非負の連続関数で$\theta_0$で正なので、ある$\varepsilon>0$と、(H1)より開球$U\subset\Theta$があって$U$上で$\ge\varepsilon$である。(H4)より$r(\Pi,\delta_\Pi)=r(\Pi)<\infty$で、$r(\Pi,\delta)\le r(\Pi,\delta_\Pi)$も有限だから引き算ができて
+\[
+r(\Pi)-r(\Pi,\delta)=\int(R(\theta,\delta_\Pi)-R(\theta,\delta))\,\Pi(\dd\theta)\ge\varepsilon\,\Pi(U).
+\]
+(H2)より右辺は正だから、$r(\Pi,\delta)<r(\Pi)$となり、$r(\Pi)$が下限であることに反する。
+\end{proof}
+
+(H3)は、有限の標本空間（二項分布など）や指数型分布族で、損失が$\theta$に連続なら、たいてい確かめられる。使う形を1つ証明しておく。
+
+\begin{hodai}[正規平均ではリスクは連続]\label{lem:06-cont}
+(H1) $X\sim\Normal(\theta,1)$（$\theta\in\R$）、2乗損失、(H2) すべての$\theta$で$R(\theta,\delta)<\infty$とする。このとき$R(\cdot,\delta)$は連続である。\ \Shoumei
+\end{hodai}
+\begin{proof}
+$\theta_0$を固定し、$\theta=\theta_0+s$（$\abs s\le1$）、$x=\theta_0+t$とする。$t\ge0$では$\varphi(x-\theta)/\varphi(x-\theta_0-2)=\exp\{t(s-2)-s^2/2+2\}\le e^2$で、$t<0$では$\theta_0-2$で同じ評価が成り立つ。また$\abs{a-\theta}^2\le2\abs{a-\theta_0\mp2}^2+18$である。よって被積分関数$\abs{a-\theta}^2\varphi(x-\theta)$は、$t$の符号に応じて$e^2(2\abs{a-\theta_0\mp2}^2+18)\varphi(x-\theta_0\mp2)$以下で、(H2)を$\theta_0\pm2$で使うとこの和は$\delta(x,\dd a)\,\dd x$について可積分である。(K1)の優収束定理で$R(\theta,\delta)$は$s=0$で連続である。
+\end{proof}
+
+\begin{hanrei}[(H3)の連続性だけを外す]\label{cex:06-disc}
+$\Theta=\R$で、$\theta\ne0$では$X\sim\Normal(\theta,1)$、$\theta=0$では$X=0$（確率$1$）とし、$\Pi=\Normal(0,1)$、2乗損失とする。$\Pi$は1点に質量をもたないので$m$は密度をもち、\cref{cor:06-sq}から$x/2$がベイズ解（$r(\Pi)=1/2$）である。$x=0$でだけ$5$に変えた$d'(x)$も$m$-a.e.で同じなのでベイズ解だが、$R(0,d')=25>0=R(0,x/2)$で、他の$\theta$ではリスクが等しいから、$d'$は許容的でない。(H1)、(H2)、(H4)は成り立つが、$R(\cdot,d')$は$\theta=0$で跳ぶ（$\theta\ne0$では$1/4+\theta^2/4$）ので(H3)が成り立たない。(M1)は$\theta=0$の1点を別に扱っても保たれる。
+\end{hanrei}
+
+\begin{hanrei}[(H2)だけを外す]\label{cex:06-support}
+$\Theta=(0,\infty)$、$X\sim\Unif(0,\theta)$、$\theta$の推定、$\Pi$は$1$の1点。$m=\Unif(0,1)$なので、$x<1$で$1$と答える決定はすべてベイズ解（$r(\Pi)=0$）で、$x\ge1$での値は自由である。$d_0(x)=\ind_{\{x<1\}}$と$d_1(x)=\max(1,x)$を比べる。$\theta\le1$では同じで、$\theta>1$では$x\in[1,\theta)$で$0\le\theta-x<\theta$なので$(x-\theta)^2<(0-\theta)^2$、すなわち$d_1$が$d_0$を優越する。2つの決定は局所有界なので、リスク$\theta^{-1}\int_0^\theta(d(x)-\theta)^2\dd x$は有限で連続である。一般の決定$\delta$は局所有界とは限らないが、すべての$\theta$でリスクが有限なら次のように連続になる。$a^2\le2(a-T)^2+2T^2$より、どの$T>0$でも
+\[
+\int_0^T\!\!\int a^2\,\delta(x,\dd a)\,\dd x\le 2T\,R(T,\delta)+2T^3<\infty
+\]
+である。よって$\int\abs a\,\delta(x,\dd a)$と$\int a^2\delta(x,\dd a)$は有界区間で可積分で、
+\[
+R(\theta,\delta)=\frac1\theta\int_0^\theta\!\!\int a^2\delta(x,\dd a)\,\dd x-2\int_0^\theta\!\!\int a\,\delta(x,\dd a)\,\dd x+\theta^2
+\]
+は$\theta>0$で連続である。したがって(H3)は成り立ち、外れているのは(H2)だけである。
+\end{hanrei}
+
+\subsection*{母数が可算個の場合}
+
+\begin{teiri}[全点に質量をもつ事前分布]\label{thm:06-count}
+(H1) $\Theta$は有限または可算で、(H2) すべての$\theta\in\Theta$で$\Pi(\{\theta\})>0$、(H3) $r(\Pi)<\infty$で$\delta_\Pi$はベイズ解とする。このとき$\delta_\Pi$は許容的である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(H1)より(M1)と(M2)の$\theta$についての可測性は自明である。$\delta$が$\delta_\Pi$を優越し$\theta_0$で真に小さいとすると、(H3)より$r(\Pi,\delta)\le r(\Pi,\delta_\Pi)<\infty$で、(H2)より
+\[
+r(\Pi,\delta_\Pi)-r(\Pi,\delta)=\sum_\theta\Pi(\{\theta\})\{R(\theta,\delta_\Pi)-R(\theta,\delta)\}\ge\Pi(\{\theta_0\})\{R(\theta_0,\delta_\Pi)-R(\theta_0,\delta)\}>0.
+\]
+これは$\delta_\Pi$がベイズ解であることに反する。
+\end{proof}
+
+\noindent ここには連続性も開集合も要らない。最小の例は$\Theta=\{1/4,3/4\}$の二項分布のベイズ解である（\cref{enshu:06-A2}）。
+
+\begin{hanrei}[(H2)だけを外す]\label{cex:06-unif}
+$\Theta=\{1,2\}$、$X\sim\Unif(0,\theta)$、2乗損失で$\theta$を推定し、$\Pi$は$\theta=1$に全質量をおく。$x<1$で$1$と答える決定はすべてベイズ解で$r(\Pi)=0<\infty$（(H1)と(H3)は成り立つ）。$x\ge1$では定数$c$と答えるとすると、$R(1,d_c)=0$、$R(2,d_c)=\frac12(1-2)^2+\frac12(c-2)^2=\frac12+\frac12(c-2)^2$である。$c=0$なら$R(2,d_0)=5/2$、$c=2$なら$R(2,d_2)=1/2$なので、$d_0$はベイズ解だが$d_2$に優越される。(H2)の$\theta=2$への質量だけが欠けている。
+\end{hanrei}
+
+\begin{warnbox}[ベイズ解は自動的に許容的ではない]
+台が偏った事前分布は、重みのない$\theta$での振る舞いを決めない。$r(\Pi)=\infty$のときは、どの決定もベイズ解になる（\cref{enshu:06-B6}）。許容性を言うには別の根拠が要る。たとえば\cref{thm:06-unique,thm:06-open,thm:06-count}のどれかの仮定を確かめる。
+\end{warnbox}
+
+\section{ミニマックス}\label{sec:06-minimax}
+
+ミニマックスを直接調べるには、すべての決定の$\sup_\theta R$を下から抑えなければならない。事前分布のベイズリスクは、その下界になる。平均は最大値を超えないからである。
+
+\begin{teiri}[ベイズリスクの極限とミニマックス]\label{thm:06-minimax}
+(H1) (M1)と(M2)が成り立つ。(H2) 事前分布の列$\Pi_j$があって$\lim_jr(\Pi_j)=\sup_\theta R(\theta,\delta_0)$（両辺が$\infty$でもよい）。このとき$\delta_0$はミニマックスである。\ \Shoumei
+\end{teiri}
+\begin{proof}
+任意の$\delta$と$j$で、(H1)の下で$\sup_\theta R(\theta,\delta)\ge r(\Pi_j,\delta)\ge r(\Pi_j)$。$j\to\infty$として(H2)より$\sup_\theta R(\theta,\delta)\ge\sup_\theta R(\theta,\delta_0)$。
+\end{proof}
+
+\begin{kei}[リスクが一定のベイズ解]\label{cor:06-const}
+(H1) (M1)と(M2)が成り立つ。(H2) $\delta_0$は$\Pi$のベイズ解で、(H3) すべての$\theta$で$R(\theta,\delta_0)=c$（定数）とする。このとき$\delta_0$はミニマックスである。\ \Shoumei
+\end{kei}
+\begin{proof}
+(H2)と(H3)より$r(\Pi)=r(\Pi,\delta_0)=c=\sup_\theta R(\theta,\delta_0)$。$\Pi_j=\Pi$として\cref{thm:06-minimax}を使う。
+\end{proof}
+
+\begin{reidai}[二項分布のミニマックス推定量]\label{reidai:06-binmm}
+$X\sim\Bin(n,\theta)$、$\theta\in[0,1]$、2乗損失。\cref{eq:06-binrisk}の分子の$\theta^2$の係数$(a+b)^2-n$と$\theta$の係数$n-2a(a+b)$が$0$になるのは$a=b=\sqrt n/2$で、このときリスクは
+\[
+R(\theta,d)=\frac{a^2}{(n+\sqrt n)^2}=\frac{1}{4(1+\sqrt n)^2}.
+\]
+よって$d(X)=(X+\sqrt n/2)/(n+\sqrt n)$は定数リスクのベイズ解で、\cref{cor:06-const}よりミニマックス、\cref{prop:06-equiv}の後の議論より許容的でもある。$X/n$の$\sup_\theta R=1/(4n)$はこれより大きいが、$\theta$が$0,1$の近くでは$X/n$が勝つ。
+\end{reidai}
+
+\begin{reidai}[正規平均の$X$はミニマックス]\label{reidai:06-xmm}
+$X\sim\Normal_p(\theta,I_p)$、損失$\abs{a-\theta}^2$。$X$のリスクはどの$\theta$でも$p$である。\cref{reidai:06-normal}の$\Pi_\tau$では$r(\Pi_\tau)=p\tau^2/(1+\tau^2)\to p$（$\tau\to\infty$）なので、\cref{thm:06-minimax}より\textbf{$X$はすべての次元$p$でミニマックス}である。定数リスクだが、どの事前分布のベイズ解でもない$X$に対して、ベイズ解の列で近づいた。
+\end{reidai}
+
+\noindent \cref{thm:06-minimax}の(H2)が成り立たないと、結論は出せない。二項分布の$X/n$は$\sup_\theta R=1/(4n)$だが、\cref{reidai:06-binmm}の定数リスクの推定量$d$の最悪値はこれより小さいので、$X/n$はミニマックスでない。このとき(H2)をみたす列はない。どの事前分布$\Pi$でも$r(\Pi)\le r(\Pi,d)=1/\{4(1+\sqrt n)^2\}<1/(4n)$なので、$r(\Pi_j)$は$1/(4n)$に近づけないからである。
+
+\subsection*{許容性とミニマックスをつなぐ2つの事実}
+
+許容性とミニマックスはどちらも他を含まないが、片方に条件を足すと、もう片方が出る。
+
+\begin{meidai}[許容性とミニマックス]\label{prop:06-link}
+(H1) $\delta_0$は許容的で、リスクは定数$c$とする。このとき$\delta_0$はミニマックスである。また、(H2) $\delta_1$はミニマックスで、どのミニマックスな決定も$\delta_1$と同じリスク関数をもつとする。このとき$\delta_1$は許容的である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(H1)の場合。$\delta_0$がミニマックスでないとすると、$\sup_\theta R(\theta,\delta)<c$となる$\delta$がある。すると\emph{すべての}$\theta$で$R(\theta,\delta)<c=R(\theta,\delta_0)$なので、$\delta$は$\delta_0$を優越し、許容性に反する。(H2)の場合。$\delta$が$\delta_1$を優越するなら$\sup_\theta R(\theta,\delta)\le\sup_\theta R(\theta,\delta_1)$なので$\delta$もミニマックスで、(H2)より2つのリスク関数は等しい。ある$\theta$で真に小さいことと矛盾する。
+\end{proof}
+
+\noindent (H1)の「リスクが定数」は省けない。定数推定量は許容的だが（\cref{enshu:06-B3}）、リスク$(a_0-\theta)^2$は定数でなく、上限が無限大でミニマックスでない。「許容的」も省けない。\cref{sec:06-var}の分散推定で損失を$(a/\sigma^2-1)^2$にすると、$cW$のリスクは$c^2(n^2-1)-2c(n-1)+1$で母数によらないが、$c=1/(n-1)$のリスクは$c=1/(n+1)$のリスクより大きいので、定数リスクであってもミニマックスではない。
+
+\section{母数が有限個の場合：リスク集合}\label{sec:06-complete}
+
+逆向きに、許容的な決定はベイズ解だろうか。母数が有限個$\theta_1,\dots,\theta_k$なら、決定はリスクのベクトル$(R(\theta_1,\delta),\dots,R(\theta_k,\delta))\in\R^k$として描ける。この点の全体$S$（全座標が有限なもの）を\emphx{リスク集合}という。
+
+\begin{teiri}[許容的な決定はベイズ解]\label{thm:06-complete}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $\Theta=\{\theta_1,\dots,\theta_k\}$で、$L$は有限値（$[0,\infty)$）である。
+\item $\delta_0$は許容的で、すべての$i$で$R(\theta_i,\delta_0)<\infty$である。
+\end{enumerate}
+このとき、$\delta_0$は、ある事前分布$\Pi$のベイズ解である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+\textbf{1（凸性）}\quad $\delta_1,\delta_2\in\Delta$と$0\le t\le1$で、$\delta_t(x,\cdot)=t\delta_1(x,\cdot)+(1-t)\delta_2(x,\cdot)$も決定で、積分の線形性から$R(\theta_i,\delta_t)=tR(\theta_i,\delta_1)+(1-t)R(\theta_i,\delta_2)$。よって$S$は凸である。確率化を許さなければ、ここは成り立たない。
+
+\textbf{2（分離）}\quad $y=(R(\theta_i,\delta_0))_i\in S$とし（(H2)）、開いた下側の象限$O=\{z:z_i<y_i\ (i=1,\dots,k)\}$を考える。$s\in S\cap O$があれば$s$を与える決定が$\delta_0$を優越するので、(H2)の許容性より$S\cap O=\emptyset$。$O$は空でない開凸集合、$S$は$y$を含む凸集合だから、(K4)より$0$でない$w\in\R^k$と定数$c$があって$w\cdot z<c\le w\cdot s$（$z\in O$、$s\in S$）となる。ここでは$S$が閉である必要はない。分ける相手を$O$（開）に選んだからである。
+
+\textbf{3（重みは非負）}\quad $z=y-\varepsilon(1,\dots,1)-te_i$（$\varepsilon>0$、$t>0$）は$O$の点である。$w_i<0$なら$t\to\infty$で$w\cdot z\to\infty$となり$w\cdot z<c$に反する。よって$w_i\ge0$。$w\ne0$なので$\Pi(\{\theta_i\})=w_i/\sum_jw_j$は確率測度である。
+
+\textbf{4（支持）}\quad $\varepsilon\downarrow0$（$t=0$）とすると$w\cdot y\le c$で、$c\le w\cdot s$と合わせて$w\cdot y\le w\cdot s$（$s\in S$）。すなわち、全座標のリスクが有限な$\delta$で$r(\Pi,\delta_0)\le r(\Pi,\delta)$。
+
+\textbf{5（リスクが無限の決定）}\quad $\Pi(\{\theta_j\})=0$の$j$で$R(\theta_j,\delta)=\infty$だが$r(\Pi,\delta)<\infty$という決定も比べなければならない。$M>0$に対し、$\delta$で$a$を選び、$\max_iL(\theta_i,a)\le M$ならそのまま使い、そうでなければ$\delta_0$で選び直す決定を$\delta_M$とする。
+\[
+R(\theta_i,\delta_M)=\int\!\!\int_{\{\max L\le M\}}L(\theta_i,a)\,\delta(x,\dd a)P_{\theta_i}(\dd x)+\int\delta(x,\{\max L>M\})\,\ell_i(x)\,P_{\theta_i}(\dd x)
+\]
+（$\ell_i(x)=\int L(\theta_i,a)\delta_0(x,\dd a)$）。第1項は$M$以下、第2項は$R(\theta_i,\delta_0)$以下なので$\delta_M$のリスクは有限である。よって$r(\Pi,\delta_0)\le r(\Pi,\delta_M)$。$\Pi(\{\theta_i\})>0$で$R(\theta_i,\delta)<\infty$の$i$では、(H1)より$\max_iL(\theta_i,a)<\infty$なので、第1項は単調収束で$R(\theta_i,\delta)$に、第2項は優収束（$\delta(x,\{\max L>M\})\to0$、優関数$\ell_i$）で$0$に行く。$r(\Pi,\delta)<\infty$ならこの条件が$\Pi(\{\theta_i\})>0$のすべての$i$で成り立ち、$r(\Pi,\delta_M)\to r(\Pi,\delta)$となる。よって$r(\Pi,\delta_0)\le r(\Pi,\delta)$。$r(\Pi,\delta)=\infty$なら自明である。
+\end{proof}
+
+\noindent\textbf{閉でなくてもよい}：たとえば$\Theta=\{\theta_1\}$、$D=(0,1]$、$L=a$なら$S=(0,1]$は閉でなく、許容的な決定はない。定理は、許容的な決定があるときに重みを与えるもので、存在は主張しない。
+
+\noindent\textbf{逆は成り立たない}：重み$w_i$が$0$になりうるので、ベイズ解がすべて許容的とは限らない（\cref{cex:06-unif}がその例）。全部の重みが正なら\cref{thm:06-count}で許容的である。
+
+\begin{reidai}[リスク集合を描く]\label{reidai:06-riskset}
+\cref{cex:06-unif}の問題（$\Theta=\{1,2\}$、$X\sim\Unif(0,\theta)$）で、許容的な決定を全部求める。
+
+\noindent\textbf{解}：2乗損失なので\cref{eq:06-nonrandom}より確率化は要らない。$x\ge1$は$\theta=2$でしか起こらないので$2$と答えるのが最良である。$x\in(0,1)$で答える値を$c(x)$とし、$\bar c=\int_0^1c(x)\,\dd x$とする。$R_1=\int_0^1(c-1)^2\ge(\bar c-1)^2$、$R_2=\frac12\int_0^1(c-2)^2\ge\frac12(\bar c-2)^2$（等号は$c$が定数のとき）なので、定数$c$だけを考えればよい。$[1,2]$の外の定数は端の値に直すと2つのリスクがともに下がる。$[1,2]$の中では$c$を増やすと$R_1$は増え$R_2$は減るので、互いに優越しない。よって$S$の下の境界のうち許容的な部分は
+\[
+\{(R_1,R_2)=((c-1)^2,\tfrac12(2-c)^2):1\le c\le2\},\quad\text{すなわち}\ \sqrt{R_1}+\sqrt{2R_2}=1
+\]
+である。事前分布$\Pi(\{1\})=w$のベイズ解は、$x\in(0,1)$で事後確率が$\theta=1$に$w:(1-w)/2$の比なので、\cref{cor:06-sq}から$c=2/(1+w)$となる。$0\le w\le1$で$c$は$2$から$1$まで動き、この部分の全体を尽くす（\cref{fig:06-riskset}）。$w=0$の端$c=2$と$w=1$の端$c=1$でも、$x\ge1$で$2$と答えればどちらも許容的である。
+\end{reidai}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.62\linewidth,height=52mm,xlabel={$R(1,\delta)$},ylabel={$R(2,\delta)$},xmin=0,xmax=1.3,ymin=0,ymax=0.8,
+  clip=true]
+\addplot[draw=none,fill=bkblue!12,domain=1:2.140175,samples=100,variable=\c]({(\c-1)^2},{0.5*(2-\c)^2})
+  -- (axis cs:1.3,0.8) -- (axis cs:0,0.8) -- cycle;
+\addplot[thin,bkblue,domain=2:2.140175,samples=20,variable=\c]({(\c-1)^2},{0.5*(2-\c)^2});
+\addplot[very thick,bkblue,domain=1:2,samples=80,variable=\c]({(\c-1)^2},{0.5*(2-\c)^2});
+\addplot[bkred,dashed,domain=0:0.45]{(1/6-0.5*x)/0.5};
+\fill[bkred] (axis cs:0.11111,0.22222) circle (2pt);
+\node[font=\small] at (axis cs:0.75,0.45) {$S$};
+\node[font=\small,anchor=west,bkred] at (axis cs:0.13,0.25) {$c=4/3$（$w=1/2$）};
+\end{axis}
+\end{tikzpicture}
+\caption{\cref{reidai:06-riskset}のリスク集合$S$の模式図（塗った部分）。下の境界のうち太線の部分（$1\le c\le2$の定数）が許容的な決定で（右側の細線は$c>2$の定数で、許容的でない）、破線は重み$(1/2,1/2)$の超平面$\tfrac12R_1+\tfrac12R_2=\text{一定}$。太線の部分の点では、重みが非負のこの形の直線が$S$を片側に残して接する。}\label{fig:06-riskset}
+\end{figure}
+
+\begin{hanrei}[(H1)の有限性だけを外す：許容的だがベイズ解でない]\label{cex:06-notbayes}
+$X\sim\Normal(\theta,1)$、$\theta\in\R$、2乗損失。$X$は許容的で（\cref{cor:06-xbar}）、リスクは$1$（有限）、損失も有限である。しかし$X$はどの事前分布$\Pi$のベイズ解でもない。ベイズ解だとすると$\int\rho(x,x)\,m(\dd x)=r(\Pi,X)\le1$なので、$m$-a.e.で事後分布の2次の積率が有限で、事後平均$\bar\theta(x)$が定まり、$\rho(x,x)=\rho(x,\bar\theta(x))+(x-\bar\theta(x))^2$である。$r(\Pi,X)\le r(\Pi,\bar\theta)$だから$\int(x-\bar\theta(x))^2m(\dd x)=0$、すなわち$\bar\theta(x)=x$（a.e.）となる。一方$m$の密度$f(x)=\int\varphi(x-\theta)\,\Pi(\dd\theta)$は、$\varphi'$が有界なので積分記号下で微分でき、$f'(x)=\int(\theta-x)\varphi(x-\theta)\Pi(\dd\theta)$。$f>0$で$\bar\theta(x)=x+f'(x)/f(x)$なので$f'=0$（a.e.）。$f'$は連続だから$f$は定数だが、密度の積分は$1$なので矛盾する。
+\end{hanrei}
+
+\noindent \textbf{完全類}：「どの決定も、ある組の中の決定に等しいか劣る」という組を完全類という。母数が有限個、損失が有限値で、$S$が閉集合なら、ベイズ解の全体は完全類である。これを示す。任意の$\delta$をとり、$F=\{i:R(\theta_i,\delta)<\infty\}$、$y=(R(\theta_i,\delta))_{i\in F}$とする。損失が有限値なので定数の決定のリスクはすべて有限で、$S$は空でない。$C=\{(z_i)_{i\in F}:z\in S\}+[0,\infty)^F$とおく。
+
+\emph{$F$が空か、$y\in C$の場合}：$T=\{z\in S:z_i\le y_i\ (i\in F)\}$は空でない閉集合である。座標は非負なので、$T$の上には座標の和を最小にする点$z^*$がある。$T$の点はどれも$\delta$以下のリスクをもち、$S$の中で$z^*$を優越する点があれば、それは$T$に入って和がより小さくなる。よって$z^*$を与える決定は許容的で（リスクが$\infty$になる座標をもつ決定は$z^*$を優越できない）、\cref{thm:06-complete}よりベイズ解である。これは$\delta$に等しいか、$\delta$を優越する。
+
+\emph{$F$が空でなく、$y\notin C$の場合}：$\delta$自身がベイズ解になる。$C$は凸で、ある点より各座標が大きい点をすべて含むので、内部は空でない。$y$は内部に属さないから、(K4)で1点$\{y\}$と$C$の内部を分けると、$0$でない$w\in\R^F$があって、すべての$c\in C$で$w\cdot y\le w\cdot c$となる。$C+[0,\infty)^F\subset C$なので$w_i\ge0$である。$w$を正規化した重みを$\{\theta_i:i\in F\}$に置いた事前分布を$\Pi$とすると、リスクがすべて有限な決定$\delta'$で$r(\Pi,\delta)\le r(\Pi,\delta')$となる。どこかでリスクが$\infty$の$\delta'$については、\cref{thm:06-complete}の証明の第5段と同じように、$\delta'$で$a$を選び、$\max_iL(\theta_i,a)>M$なら定数の決定で選び直す決定$\delta'_M$を作る。$\delta'_M$のリスクはすべて有限なので$r(\Pi,\delta)\le r(\Pi,\delta'_M)$である。$r(\Pi,\delta')<\infty$なら、第5段の収束の議論（定数の決定のリスクが有限であることを使う）より$r(\Pi,\delta'_M)\to r(\Pi,\delta')$となるので、$r(\Pi,\delta)\le r(\Pi,\delta')$である。
+
+母数が無限の一般の形（ベイズ解の列の極限を含む）は、ワルドに始まる理論で、本書では証明しない\ \Inyou\ \cite{wald1950,ferguson1967,lehmanncasella1998}。
+
+\section{スタインの等式}\label{sec:06-stein}
+
+ここから$X\sim\Normal_p(\theta,I_p)$、2乗損失$\abs{a-\theta}^2$（座標の誤差の和）を考える。$X$はミニマックス（\cref{reidai:06-xmm}）だが、$p\ge3$では許容的でない。これを示すには、縮めた推定量のリスクを$\theta$の知らないままで計算する道具が要る。交差項$E[(X-\theta)\cdot h(X)]$を、$h$の微分の期待値に直すスタインの等式である。
+
+\begin{hodai}[1次元のスタインの等式]\label{lem:06-stein1}
+(H1) $Z\sim\Normal(0,1)$、$X=\theta+Z$。(H2) $h:\R\to\R$は有界閉区間で絶対連続。(H3) $E\abs{h'(X)}<\infty$。このとき$E\abs{Z(h(X)-h(\theta))}\le E\abs{h'(X)}$で、$E\abs{Zh(X)}<\infty$、$E[(X-\theta)h(X)]=E[h'(X)]$。\ \Shoumei
+\end{hodai}
+\begin{proof}
+(H2)と(K2)より$h(\theta+z)-h(\theta)=\int_0^zh'(\theta+u)\,\dd u$。$z>0$の部分では、トネリの定理で順序を入れ替え、$\int_u^\infty z\varphi(z)\,\dd z=\varphi(u)$を使うと
+\[
+\int_0^\infty z\varphi(z)\int_0^z\abs{h'(\theta+u)}\,\dd u\,\dd z=\int_0^\infty\abs{h'(\theta+u)}\,\varphi(u)\,\dd u .
+\]
+$z<0$でも同じで（$\int_{-\infty}^u(-z)\varphi(z)\,\dd z=\varphi(u)$）、合わせて$E\abs{Z(h(X)-h(\theta))}\le E\abs{h'(X)}$で、(H3)より有限。よって絶対値を外してフビニの定理を使うと$E[Z(h(X)-h(\theta))]=E[h'(X)]$。$E\abs Z<\infty$、$EZ=0$だから$h(\theta)$の項は消え、$E\abs{Zh(X)}<\infty$。
+\end{proof}
+
+多次元では、$h:\R^p\to\R^p$の各成分を、その座標の方向にだけ微分する。$h(x)=x/\abs x^2$のように原点で定義できない関数も扱えるように、次の条件にする。
+
+\begin{teigi}[条件(W)]\label{def:06-W}
+ボレル可測な$h=(h_1,\dots,h_p)$が\emphx{条件(W)}をみたすとは、各$i$について、ルベーグ測度で見てほとんどすべての$x_{-i}$で、$t\mapsto h_i(x_{-i},t)$（第$i$座標に$t$を入れる）が有界閉区間で絶対連続であることをいう。
+\end{teigi}
+
+\noindent 偏導関数$\partial_ih_i$は、差分商の$\liminf_nn\{h_i(x+e_i/n)-h_i(x)\}$（有限でないときは$0$）とすれば可測で、(W)よりほとんど至る所で本来の偏導関数になる。
+
+\begin{teiri}[多次元のスタインの等式]\label{thm:06-stein}
+(H1) $X\sim\Normal_p(\theta,I_p)$。(H2) $h$は(W)をみたす。(H3) 各$i$で$E\abs{h_i(X)}<\infty$。(H4) 各$i$で$E\abs{\partial_ih_i(X)}<\infty$。このとき$(X_i-\theta_i)h_i(X)$は可積分で、次の等式が成り立つ。\ \Shoumei
+\[
+E[(X-\theta)\cdot h(X)]=E\Bigl[\sum_{i=1}^p\partial_ih_i(X)\Bigr].
+\]
+\end{teiri}
+\begin{proof}
+$i$を固定し、$h_i$を$g(t)=h_i(x_{-i},t)$と書く。$X_i$と$X_{-i}$は独立で、(H4)とフビニの定理より、ほとんどすべての$x_{-i}$で$E\abs{g'(X_i)}<\infty$（正規分布の零集合はルベーグ零集合と同じ）。(H2)と\cref{lem:06-stein1}より
+\[
+E\abs{(X_i-\theta_i)(g(X_i)-g(\theta_i))}\le E\abs{g'(X_i)}.
+\]
+残る$g(\theta_i)$の項を抑える。$\abs{t-\theta_i}\le1$では$\abs{g(\theta_i)}\le\abs{g(t)}+\int_{\theta_i-1}^{\theta_i+1}\abs{g'}$なので、$\varphi(t-\theta_i)$を掛けて積分し、区間の上で$\varphi(u-\theta_i)\ge\varphi(1)$を使うと、$c=\int_{-1}^1\varphi>0$として
+\[
+c\,\abs{g(\theta_i)}\le E\abs{g(X_i)}+\frac{c}{\varphi(1)}E\abs{g'(X_i)}.
+\]
+$x_{-i}$についても積分すると、(H3)、(H4)より$E\abs{h_i(X_{-i},\theta_i)}<\infty$で、$E\abs{(X_i-\theta_i)h_i(X)}<\infty$となる。よってフビニの定理が使え、$x_{-i}$ごとに\cref{lem:06-stein1}の等式を使ってから積分すれば$E[(X_i-\theta_i)h_i(X)]=E[\partial_ih_i(X)]$。$i$について加える。
+\end{proof}
+
+\noindent 最小の例は$h(x)=x-\theta$で、左辺は$E\abs{X-\theta}^2=p$、右辺は$\sum_i1=p$である。
+
+\noindent\textbf{(H2)は省けない}：$p=1$で$h=\ind_{(\theta,\infty)}$とすると、$h'=0$（a.e.）で(H3)、(H4)は成り立つが、左辺は$\int_0^\infty z\varphi(z)\,\dd z=\varphi(0)>0$である。ほとんど至る所で微分できるだけでは、跳びの寄与が落ちる。
+
+\noindent\textbf{(H3)は省けない}：$p=2$、$h=(e^{x_2^2},0)$は(W)をみたし$\partial_1h_1=0$だが、$E\abs{(X_1-\theta_1)e^{X_2^2}}=\infty$（$\int e^{t^2}\varphi(t-\theta_2)\,\dd t=\infty$）で左辺が定まらない。$\abs{\partial h}$の可積分性だけでは足りない。
+
+\begin{kei}[リスクの不偏推定]\label{cor:06-sure}
+(H1) $X\sim\Normal_p(\theta,I_p)$。(H2) $g$は(W)をみたす。(H3) $E\abs{g(X)}^2<\infty$。(H4) 各$i$で$E\abs{\partial_ig_i(X)}<\infty$。このとき$d(x)=x+g(x)$のリスクは次の式になる。\ \Shoumei
+\[
+R(\theta,d)=p+E_\theta\Bigl[\abs{g(X)}^2+2\sum_i\partial_ig_i(X)\Bigr].
+\]
+\end{kei}
+\begin{proof}
+$\abs{X-\theta+g}^2=\abs{X-\theta}^2+2(X-\theta)\cdot g+\abs g^2$で、$E\abs{X-\theta}^2=p$、(H3)より$E\abs{g_i}<\infty$なので、\cref{thm:06-stein}を$h=g$で使う。
+\end{proof}
+
+\noindent 右辺の角括弧に$p$を足した$p+\abs{g(x)}^2+2\sum\partial_ig_i(x)$は、$\theta$を含まないデータの関数で、期待値がリスクに等しい。これをリスクの不偏推定量という\cite{stein1981}。
+
+\begin{rei}[不偏推定量から係数を選ぶ]\label{ex:06-sure}
+$a$を定数とする$aX$は$g=-(1-a)x$で、$\partial_ig_i=-(1-a)$なので、\cref{cor:06-sure}の不偏推定量は
+\[
+\hat R(a,x)=p+(1-a)^2\abs x^2-2(1-a)p
+\]
+となる。$a$について最小にすると$1-a=p/\abs x^2$で、次の節の縮小の形がここにも現れる。ただし$a$をデータから選んだ後の$(1-p/\abs X^2)X$のリスクは$E\hat R(a,X)$ではない。$a$が$x$の関数になると$g$が変わるので、改めて$g$に公式を使わなければならない。
+\end{rei}
+
+\section{ジェームズ・スタイン推定量}\label{sec:06-js}
+
+\subsection*{縮める形はどこから来るか}
+
+$E_\theta\abs X^2=\abs\theta^2+p$なので、$X$は平均的に$\theta$より長い。そこで定数$a$を掛けた$aX$を考えると、リスクは$a^2p+(1-a)^2\abs\theta^2$で、最小点は
+\[
+a^*=\frac{\abs\theta^2}{\abs\theta^2+p}=1-\frac{p}{\abs\theta^2+p}.
+\]
+$\theta$を知らないので$a^*$は使えないが、分母の$\abs\theta^2+p$は$\abs X^2$で推定できる。こうして$(1-c/\abs X^2)X$という形が出る。定数$c$を$p$にするか$p-2$にするかは、$a$をデータから決めたことの影響まで計算しないと分からない。それがスタインの等式の役目である。$\theta=0$に近いほど$a^*$は小さく、得が大きいはずである。
+
+\subsection*{使う積率が有限になる次元}
+
+原点に向かって縮める量を$g(x)=-c\,x/\abs x^2$（$x\ne0$。$g(0)=0$）とすると、(H3)は$E\abs X^{-2}<\infty$を要る。次元で事情が変わる。
+
+\begin{meidai}[$x/\abs x^2$と次元]\label{prop:06-inv}
+$X\sim\Normal_p(\theta,I_p)$とする。(a) $p\ge3$なら$E\abs X^{-2}<\infty$で、$h(x)=x/\abs x^2$は(W)、(H3)、(H4)をみたし、
+\[
+\sum_i\partial_ih_i(x)=\frac{p-2}{\abs x^2}.
+\]
+(b) $p=2$なら$E\abs X^{-2}=\infty$。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(a) 密度は有界なので、$\abs x\ge1$の部分は$\abs x^{-2}\le1$で、$\abs x<1$では$\int\abs x^{-2}\dd x$が有限かどうかになる。殻$2^{-k-1}\le\abs x<2^{-k}$は体積が$(2^{1-k})^p$以下の立方体に入り、そこで$\abs x^{-2}\le4^{k+1}$なので、和は$4\cdot2^p\sum_k2^{-k(p-2)}<\infty$である。
+
+$x_{-i}\ne0$なら（$p\ge2$ではほとんどすべて）$t\mapsto t/(t^2+\abs{x_{-i}}^2)$は滑らかなので(W)。$\abs{h_i}\le1/\abs x$で$E\abs X^{-1}<\infty$。$x\ne0$で
+\[
+\partial_ih_i=\frac1{\abs x^2}-\frac{2x_i^2}{\abs x^4},\qquad\abs{\partial_ih_i}\le\frac1{\abs x^2}
+\]
+（$\abs{1-2x_i^2/\abs x^2}\le1$）なので(H4)。$i$について加えると$(p-2)/\abs x^2$。
+
+(b) 密度は$\abs x_\infty=\max(\abs{x_1},\abs{x_2})<1$で正の下界をもつ。$A_k=\{2^{-k-1}\le\abs x_\infty<2^{-k}\}$は面積$4\cdot4^{-k}-4^{-k}=3\cdot4^{-k}$で、そこで$\abs x^2\le2\cdot4^{-k}$なので$\int_{A_k}\abs x^{-2}\ge3/2$。和は発散する。
+\end{proof}
+
+\begin{teiri}[ジェームズ・スタイン]\label{thm:06-js}
+(H1) $X\sim\Normal_p(\theta,I_p)$、(H2) $p\ge3$、(H3) $0<c<2(p-2)$とする。このとき$d_c(x)=(1-c/\abs x^2)x$（$d_c(0)=0$）のリスクは
+\begin{equation}\label{eq:06-jsrisk}
+R(\theta,d_c)=p-\{2c(p-2)-c^2\}\,E_\theta\abs X^{-2}
+\end{equation}
+で、すべての$\theta$で$p$より小さい。よって$X$は許容的でない。右辺が最小になるのは$c=p-2$で、このときの$d_{p-2}$を\emphx{ジェームズ・スタイン推定量}$\delta^{\mathrm{JS}}$といい、そのリスクは次の式になる。\ \Shoumei
+\[
+R(\theta,\delta^{\mathrm{JS}})=p-(p-2)^2E_\theta\abs X^{-2}.
+\]
+\end{teiri}
+\begin{proof}
+$g=-c\,h$（$h=x/\abs x^2$）は(H2)と\cref{prop:06-inv}(a)より\cref{cor:06-sure}の仮定をみたす（$E\abs g^2=c^2E\abs X^{-2}<\infty$）。$\abs g^2=c^2/\abs x^2$、$\sum\partial_ig_i=-c(p-2)/\abs x^2$を代入すると\cref{eq:06-jsrisk}。(H3)より$2c(p-2)-c^2=c\{2(p-2)-c\}>0$で、$E\abs X^{-2}>0$。$c$の2次式の最大は$c=p-2$。$X=0$の確率は$0$なので$d_c(0)$の定め方はリスクに影響しない。
+\end{proof}
+
+\noindent\textbf{(H3)を外すと}：(H1)、(H2)の下で\cref{eq:06-jsrisk}の導出は任意の実数$c$で通るので、$c=2(p-2)$や$c=0$ではリスクは$p$に等しく、$c<0$や$c>2(p-2)$ではすべての$\theta$で$p$より大きい。縮め方が強すぎると、$X$より悪くなる。また$\abs x^2<c$では係数$1-c/\abs x^2$が負になり、$x$と反対の向きを答える。この部分を$0$に直すとさらに良くなる（\cref{enshu:06-B1}）。
+
+\cref{fig:06-factor}は、係数$1-c/\abs x^2$を$\abs x$の関数として描いたものである。$\abs x$が大きいと$1$に近く、ほとんど縮めない。$\abs x$が小さいと$-\infty$に行くが、原点の近くに$X$が落ちる確率が小さいので、$p\ge3$ではリスクは有限に収まる。これが\cref{prop:06-inv}の内容である。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.7\linewidth,height=42mm,xlabel={$\abs{x}$},ylabel={係数},xmin=0,xmax=5,ymin=-1.5,ymax=1.2,samples=120]
+\addplot[thick,bkblue,domain=0.9:5]{1-3/x^2};
+\addplot[very thick,bkred,dashed,domain=0:1.732]{0};
+\addplot[very thick,bkred,dashed,domain=1.732:5]{1-3/x^2};
+\addplot[gray,thin,domain=0:5]{1};
+\end{axis}
+\end{tikzpicture}
+\caption{$p=5$、$c=3$の縮小の係数$1-c/\abs x^2$（実線）と、負の部分を$0$にした正部分版（破線）。$\abs x<\sqrt3$で実線は負になる。}\label{fig:06-factor}
+\end{figure}
+
+\noindent ジェームズとスタインの定理\cite{jamesstein1961,stein1956}は、$p\ge3$で座標ごとに無関係な量の推定でも、まとめて縮めると\textbf{2乗誤差の合計}が下がると述べる。$X$はミニマックスなので、\cref{thm:06-js}の$d_c$もミニマックスで（$\sup_\theta R\le p$）、\textbf{ミニマックス性は許容性を含まない}。$\sup_\theta R(\theta,d_c)=p$は$\abs\theta\to\infty$で近づく（\cref{prop:06-mix}）。
+
+$\theta=0$では$\abs X^2\sim\chi^2_p$で、$\chi^2_p$の密度を使うと
+\[
+E\frac1{\chi^2_p}=\int_0^\infty\frac{x^{p/2-2}e^{-x/2}}{2^{p/2}\Gamma(p/2)}\dd x=\frac{\Gamma(p/2-1)2^{p/2-1}}{2^{p/2}\Gamma(p/2)}=\frac1{p-2},
+\]
+よって$R(0,\delta^{\mathrm{JS}})=p-(p-2)=2$で、$p$がいくら大きくても$2$である。一般の$\theta$では次の級数になる。
+
+\begin{meidai}[逆数の期待値]\label{prop:06-mix}
+$p\ge3$、$\lambda=\abs\theta^2$とする。$K\sim\Po(\lambda/2)$なら$\abs X^2$は、$K=k$の下で$\chi^2_{p+2k}$に従う確率変数と同じ分布をもち、
+\[
+E_\theta\abs X^{-2}=\sum_{k=0}^\infty e^{-\lambda/2}\frac{(\lambda/2)^k}{k!}\,\frac1{p-2+2k}.
+\]
+また$\lambda\to\infty$でこれは$0$に行く。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$X_i\sim\Normal(\theta_i,1)$の指数を平方完成すると$Ee^{-sX_i^2}=(1+2s)^{-1/2}\exp\{-s\theta_i^2/(1+2s)\}$（$s\ge0$）。独立だから$Ee^{-s\abs X^2}=(1+2s)^{-p/2}\exp\{-s\lambda/(1+2s)\}$。一方$\chi^2_{p+2k}$のラプラス変換は$(1+2s)^{-p/2-k}$で、ポアソン分布で混ぜると$(1+2s)^{-p/2}\exp\{-\lambda/2+\lambda/(2(1+2s))\}$になり、指数部は$-s\lambda/(1+2s)$に一致する。$s=n\in\N$で一致するので、(K3)の命題6.22より分布が一致する。これと$E(1/\chi^2_{p+2k})=1/(p-2+2k)$から級数が出る。$\lambda\to\infty$で$K\to\infty$（確率収束）なので、$1/(p-2+2K)\le1$と優収束（部分列）から$0$に行く。
+\end{proof}
+
+\noindent イェンセンの不等式より$E[1/(p-2+2K)]\ge1/(p-2+\lambda)$なので、$R(\theta,\delta^{\mathrm{JS}})\le p-(p-2)^2/(p-2+\abs\theta^2)$である。\cref{fig:06-jsfig}に、級数から計算した曲線を示す。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.74\linewidth]{第1版/figs/ch06_js_risk.pdf}
+\caption{$R(\theta,\delta^{\mathrm{JS}})/p$（$X$のリスクは常に$1$）。$\abs\theta=0$で$2/p$、$\abs\theta$が大きいと$1$に近づく。$p=1,2$では\cref{thm:06-js}が使えず、$p=2$では$c=p-2=0$で$\delta^{\mathrm{JS}}=X$である。}\label{fig:06-jsfig}
+\end{figure}
+
+\subsection*{分散と標本数がある場合、中心を変える場合}
+
+実際の問題では、各量を$n$回ずつ測り、分散は$1$ではない。尺度と平行移動で、同じ定理が使える。
+
+\begin{kei}[一般の尺度と中心]\label{cor:06-scale}
+(H1) $p\ge3$で、$Y\sim\Normal_p(\mu,v I_p)$（$v>0$は既知）、(H2) $\mu_0\in\R^p$はデータによらないベクトルとする。損失$\abs{a-\mu}^2$で
+\[
+d(y)=\mu_0+\Bigl(1-\frac{(p-2)v}{\abs{y-\mu_0}^2}\Bigr)(y-\mu_0)
+\]
+は$y$を優越し、リスクは$pv-(p-2)^2v^2E\abs{Y-\mu_0}^{-2}$である。\ \Shoumei
+\end{kei}
+\begin{proof}
+(H1)と(H2)より$X=(Y-\mu_0)/\sqrt v\sim\Normal_p(\theta,I_p)$、$\theta=(\mu-\mu_0)/\sqrt v$である。$d(Y)-\mu=\sqrt v\{\delta^{\mathrm{JS}}(X)-\theta\}$なので、$R(\mu,d)=v\,R(\theta,\delta^{\mathrm{JS}})=v\{p-(p-2)^2E\abs X^{-2}\}$。$E\abs X^{-2}=vE\abs{Y-\mu_0}^{-2}$を代入する。
+\end{proof}
+
+\noindent $n$回の平均なら$v=\sigma^2/n$である。中心$\mu_0$はどこに置いても優越するが、得が大きいのは真の$\mu$が$\mu_0$の近くにあるときである。過去の資料などから当たりをつけた点を中心にする理由がここにある。$\mu_0$をデータから選ぶ場合は(H2)が壊れるので、別に証明が要る（全体平均の場合は\cref{enshu:06-C3}で、次元が$1$つ減る）。$v$が未知の場合は、この系は使えない。
+
+
+\begin{reidai}[5つの平均を縮める]\label{reidai:06-data}
+5つの群でそれぞれ$n=4$個の独立な観測をとる。観測は$\Normal(\mu_i,4)$に従い、群の間も独立で、群平均は$y=(3,-1,2,0,1)$だった。過去の資料から$\mu_0=(1,1,1,1,1)$を中心にする。ジェームズ・スタイン推定値を求める。
+
+\noindent\textbf{解}：群平均は$\Normal(\mu_i,v)$、$v=4/4=1$である。$y-\mu_0=(2,-2,1,-1,0)$で$\abs{y-\mu_0}^2=10$、$p-2=3$なので、\cref{cor:06-scale}の係数は$1-3\cdot1/10=0.7$。よって
+\[
+d(y)=\mu_0+0.7\,(y-\mu_0)=(2.4,\,-0.4,\,1.7,\,0.3,\,1.0).
+\]
+中心と同じ値の第5群は動かず、離れた群ほど大きく動く。中心は観測を見る前に決めたものでなければ、この系の優越は保証されない。
+\end{reidai}
+
+\subsection*{合計は下がるが、座標ごとには悪くなる}
+
+\begin{meidai}[1つの座標のリスク]\label{prop:06-coord}
+(H1) $p\ge3$、$\theta=(t,0,\dots,0)$、$X\sim\Normal_p(\theta,I_p)$。$R_i=E(\delta^{\mathrm{JS}}_i(X)-\theta_i)^2$とする。このとき$t\to\infty$で
+\[
+R_1=1+\frac{p(p-2)}{t^2}+o(t^{-2}),\qquad R_j=1-\frac{2(p-2)}{t^2}+o(t^{-2})\quad(j\ge2).
+\]
+とくに十分大きい$t$で$R_1>1$（第1座標は$X_1$より悪い）で、$\sum_iR_i<p$である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$c=p-2$とし、$R_1=1-2cE[(X_1-t)X_1\abs X^{-2}]+c^2E[X_1^2\abs X^{-4}]$。$h=(x_1/\abs x^2,0,\dots,0)$は\cref{prop:06-inv}の証明で見たとおり\cref{thm:06-stein}の仮定をみたす。この$h$に同じ定理を使い、$\partial_1h_1=\abs x^{-2}-2x_1^2\abs x^{-4}$を代入すると
+\[
+R_1=1-2cE\abs X^{-2}+(4c+c^2)E[X_1^2\abs X^{-4}].
+\]
+$t^2E\abs X^{-2}\to1$と$t^2E[X_1^2\abs X^{-4}]\to1$を示す。$X=\theta+Z$と書く。$\abs X\ge t/2$の上では$t^2\abs X^{-2}\le4$で、各標本点で$t^2\abs X^{-2}\to1$、$X_1^2/\abs X^2\to1$（有界で$\le1$）なので優収束定理が使える。$\abs X<t/2$の上では$\abs{X-\theta}>t/2$で密度が$(2\pi)^{-p/2}e^{-t^2/8}$以下、また$x=tu$と置き換えて$\int_{\abs x<t/2}\abs x^{-2}\dd x=t^{p-2}\int_{\abs u<1/2}\abs u^{-2}\dd u<\infty$（\cref{prop:06-inv}(a)）なので、この部分の$t^2$倍は$0$に行く。$X_1^2\abs X^{-4}\le\abs X^{-2}$だから第2の量も同じ。よって
+\[
+R_1=1+\{-2c+4c+c^2\}/t^2+o(t^{-2})=1+c(c+2)/t^2+o(t^{-2}),
+\]
+$c(c+2)=p(p-2)$。合計は\cref{thm:06-js}と$t^2E\abs X^{-2}\to1$から$\sum R_i=p-(p-2)^2/t^2+o(t^{-2})$で、対称性より$R_2=\dots=R_p$なので
+\[
+R_j=\frac{\sum_iR_i-R_1}{p-1}=1-\frac{(p-2)^2+p(p-2)}{(p-1)t^2}+o(t^{-2})=1-\frac{2(p-2)}{t^2}+o(t^{-2}).
+\]
+\end{proof}
+
+\begin{pointbox}[縮小推定の読み方]
+ジェームズ・スタイン推定量が保証するのは、\textbf{分散既知の正規分布}、$p\ge3$、\textbf{2乗誤差の和}のリスクの改善だけである。個々の量（たとえば1つの病院の値）の推定は悪くなりうる。超母数をデータから推定するという経験ベイズの読み方は、ノート「経験ベイズと階層ベイズ」にある。
+\end{pointbox}
+
+\begin{reidai}[得と損の大きさ]\label{reidai:06-coord}
+$p=10$で、$\theta=0$と$\theta=(6,0,\dots,0)$のリスクを比べる。
+
+\noindent\textbf{解}：$\theta=0$では合計$2$、対称性から各座標$0.2$で、$X$の各座標$1$より大きく下がる。$\theta=(6,0,\dots,0)$では、\cref{prop:06-coord}の証明中の恒等式の積分を数値で計算すると（\texttt{verify/check\_ch06.py}と同じ求積）、第1座標は$R_1\approx2.41$、残りの各座標は$R_j\approx0.675$、合計は$8.49$である。合計は$10$より小さいが、値の飛び抜けた第1座標は、縮めないほうがよかった。\cref{prop:06-coord}の近似式$1+p(p-2)/t^2$は$t=6$では$3.22$で、この$t$では主要項だけでは粗い。
+\end{reidai}
+
+\subsection*{数値実験}
+
+\texttt{verify/sim\_ch06.py}は、$\theta=(t,0,\dots,0)$（$t=0,1,2,4$）で$\delta^{\mathrm{JS}}$の損失を$R=400\,000$回平均し、\cref{thm:06-js}と\cref{prop:06-mix}の値と比べる。合否の基準（全比較を合わせて、差が標準誤差の何倍まで）は、結果を見る前にファイルに書いた。$p\le4$では損失に$c^2/\abs X^2$が含まれ、$\abs X^{-4}$の期待値が無限大なので損失の分散が無限になる。そこで合否は$p=5,6,10$の12通りだけに課し、すべて基準内だった。$p=3,4$は参考値として表示するにとどめた（\cref{prop:06-mix}の級数は数値積分と別に照合した）。
+
+\section{\texorpdfstring{$p=1$}{p=1}で\texorpdfstring{$X$}{X}は許容的}\label{sec:06-one}
+
+$p=1$では\cref{thm:06-js}は使えない。$X$は固有の事前分布のベイズ解でないので（\cref{cex:06-notbayes}）、ベイズ解の列で近づける。事前分布を広げていくと$X$のベイズリスクと最小値の差が小さくなるが、それが「改良できる量」より速く小さくなればよい。
+
+\begin{teiri}[ブライスの判定法]\label{thm:06-blyth}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $\Theta$は$\R^k$の開集合で、(M1)と(M2)が成り立つ。
+\item $R(\cdot,\delta_0)$は有限な連続関数で、すべての$\theta$で$R(\theta,\delta)\le R(\theta,\delta_0)$となる$\delta$のリスクも連続である。
+\item 有限測度$\Pi_j$（$j=1,2,\dots$）で$r(\Pi_j,\delta_0)<\infty$、かつ空でない開集合$U\subset\Theta$のすべてで
+\[
+\frac{r(\Pi_j,\delta_0)-r(\Pi_j)}{\Pi_j(U)}\to0
+\]
+（$r$は$\Pi$が有限測度でも同じ式で定める）。分母は十分大きい$j$で正とする。
+\end{enumerate}
+このとき$\delta_0$は許容的である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$\delta$が$\delta_0$を優越すると、(H2)と(H1)より、ある開球$U$と$\varepsilon>0$があって$U$上で$R(\theta,\delta_0)-R(\theta,\delta)\ge\varepsilon$（\cref{thm:06-open}の証明と同じ）。(H3)の有限性から引き算ができ
+\[
+r(\Pi_j,\delta_0)-r(\Pi_j)\ge r(\Pi_j,\delta_0)-r(\Pi_j,\delta)\ge\varepsilon\,\Pi_j(U).
+\]
+$\Pi_j(U)$で割ると左辺は$0$に行くが、右辺は$\varepsilon$で矛盾。
+\end{proof}
+
+\begin{kei}[$p=1$の$X$は許容的]\label{cor:06-x1}
+$X\sim\Normal(\theta,1)$（$\theta\in\R$）、2乗損失で$d(x)=x$は許容的である。\ \Shoumei
+\end{kei}
+\begin{proof}
+(H1)は、$\Theta=\R$が開集合で、密度と損失が連続なので成り立つ。$R(\theta,X)=1$は有限で連続。$R(\cdot,\delta)\le1$の$\delta$は\cref{lem:06-cont}より連続なので(H2)。$\Pi_j=\Normal(0,j^2)$（確率測度）とする。$r(\Pi_j,X)=1$、\cref{reidai:06-normal}より$r(\Pi_j)=j^2/(1+j^2)$なので、差は$1/(1+j^2)$。$U$は区間$I=(\theta_0-\eta,\theta_0+\eta)$（$\eta>0$）を含み、
+\[
+\Pi_j(U)\ge\frac{2\eta}{\sqrt{2\pi}\,j}\exp\Bigl(-\frac{(\abs{\theta_0}+\eta)^2}{2j^2}\Bigr).
+\]
+比は$j/(1+j^2)$の定数倍以下で$0$に行く。\cref{thm:06-blyth}より許容的である。
+\end{proof}
+
+\begin{kei}[$n$個の標本の$\bar X$]\label{cor:06-xbar}
+$X_1,\dots,X_n$が独立に$\Normal(\theta,1)$（$\theta\in\R$）のとき、$\bar X$は許容的である。とくに$n=1$の$X$は許容的である。\ \Shoumei
+\end{kei}
+\begin{proof}
+$\delta$が$\bar X$を優越すると、$R(\theta,\delta)\le1/n$（有限）なので、\cref{eq:06-nonrandom}の平均$\bar\delta$はリスクがさらに小さいか等しい非確率化の推定量である。第2章の因子分解定理より$\bar X$は十分で、\cref{thm:02-rb}より、$\bar X$の関数$\eta(\bar X)$でリスクが$\bar\delta$以下のものがある。$Y=\sqrt n\,\bar X\sim\Normal(\sqrt n\theta,1)$で、$\sqrt n\,\eta(Y/\sqrt n)$は$\sqrt n\theta$の推定量としてリスクが$n$倍、$\le1$で、$\delta$が真に良い点では$1$より小さい。これは$Y$が許容的であること（\cref{cor:06-x1}）に反する。
+\end{proof}
+
+\noindent この方法は$p=2$には届かない。同じ正規事前分布では、差は$2/(1+j^2)$、$\Pi_j(U)$は$j^{-2}$の程度で、比は$0$に行かない。本書では$p=2$を証明せず、引用にとどめる（\cref{thm:06-p2}）。
+
+次元が効く理由は、数えると分かる。$\Pi_j=\Normal_p(0,j^2I_p)$では、固定した球の質量は$j^{-p}$の程度で、$X$のベイズリスクと最小値の差は$p/(1+j^2)$、つまり$j^{-2}$の程度である。判定法の比は$j^{p-2}$の程度になり、$p=1$だけが$0$に行く。$p=2$は境目で、正規の事前分布では比が定数に残る。
+
+\begin{teiri}[$p=2$と次元の境目]\label{thm:06-p2}
+$X\sim\Normal_p(\theta,I_p)$、2乗損失で、$X$は$p\le2$なら許容的、$p\ge3$なら許容的でない。\ \Inyou\ \cite{stein1956,brown1971}
+\end{teiri}
+
+\noindent $p=1$は\cref{cor:06-x1}、$p\ge3$は\cref{thm:06-js}で証明した。$p=2$はここでは証明しない。ブラウンは、単位共分散の正規平均の推定で、ある広い種類の（事前分布が固有でないものを含む）ベイズ推定量の許容性を、そこから作る拡散過程が再帰的かどうかと対応させた\cite{brown1971}（正確な条件は原論文）。$p$次元のブラウン運動が$p\le2$で再帰的、$p\ge3$で過渡的（transient）であること（確率過程の性質）と、上の境目が対応している。
+
+\section{分散の推定と、不偏分散の非許容性}\label{sec:06-var}
+
+縮小は平均だけの現象ではない。$X_1,\dots,X_n$（$n\ge2$）が独立に$\Normal(\mu,\sigma^2)$のとき、$\sigma^2$を$cW$（$W=\sum(X_i-\bar X)^2$）で推定し、2乗損失$(cW-\sigma^2)^2$で比べる。ノート「MSE」の計算より、リスクは$\sigma^4\{c^2(n^2-1)-2c(n-1)+1\}$で、$c=1/(n+1)$が最小である。
+
+\begin{meidai}[不偏分散は許容的でない]\label{prop:06-var}
+(H1) $X_1,\dots,X_n$（$n\ge2$）は独立に$\Normal(\mu,\sigma^2)$、$(\mu,\sigma^2)\in\R\times(0,\infty)$。(H2) 2乗損失。このとき$S^2=W/(n-1)$は$W/(n+1)$に優越される。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(H1)と(H2)の下で、上の式に$c=1/(n-1)$、$1/(n+1)$を入れると、リスクは$2\sigma^4/(n-1)$と$2\sigma^4/(n+1)$。$\sigma^2>0$なのですべての$(\mu,\sigma^2)$で後者が小さい。
+\end{proof}
+
+\noindent $S^2$は不偏推定量の中では最良（UMVUE）だが、決定全体では許容的でない。しかも$W/(n+1)$自身も、$\bar X$を利用する推定量にさらに優越される\cite{stein1964}\ \Inyou。
+
+\begin{linkbox}
+\textbf{この冊}：第5章は不偏推定に相手を限った。この章は限らないので、\cref{ex:05-poisson}の不偏推定量や$S^2$が許容的でないことが言える。第8章の検定関数は$[0,1]$値の確率化した決定で、0--1損失の決定問題として読める。\textbf{第II巻}：$\sqrt n$の尺度では、縮小推定は1点の近くでだけ有利になる（ホッジス推定量）。
+\end{linkbox}
+
+\begin{summarybox}
+\begin{itemize}
+\item 許容性は「どの$\theta$でも負ける相手がいないこと」、ベイズは事前分布の平均、ミニマックスは最悪値で比べる。どれも他を含まない。
+\item (M1)、(M2)の下で、$\Theta$がポーランド空間で、事後リスクを最小にする可測な$d^*$があれば、それはベイズ解である。$r(\Pi)<\infty$なら、ベイズ解はその最小点の集合にしか質量をおかない。
+\item ベイズ解の許容性は、(a) どのベイズ解も同じリスク関数（$m$-a.e.の一意性なら$P_\theta\ll m$を足す）、(b) $\Theta$が開集合・$\Pi$の台が全体・リスクが連続・$r(\Pi)<\infty$、(c) $\Theta$が可算・全点に正の質量・$r(\Pi)<\infty$、のどれかで言える。
+\item $\lim r(\Pi_j)=\sup_\theta R(\theta,\delta_0)$ならミニマックス。二項分布の定数リスクのベイズ解、正規平均の$X$がその例。
+\item $\Theta$が有限で損失が有限値なら、有限リスクの許容的な決定はベイズ解（リスク集合の分離）。無限のときは$X$（$p=1$）のような反例がある。
+\item $X\sim\Normal_p(\theta,I_p)$、2乗和損失で、$p\ge3$では$(1-c/\abs x^2)x$（$0<c<2(p-2)$）が$X$を優越する。$p=1$の$X$はブライスの方法で許容的。改善するのは合計だけである。
+\end{itemize}
+\end{summarybox}
+
+\begin{center}
+\small
+\captionof{table}{3つの比べ方の関係と、この章の例}\label{tab:06-relation}
+\begin{tabular}{L{48mm}L{32mm}L{66mm}}
+\toprule
+主張 & 成否 & 理由または反例 \\
+\midrule
+ベイズ解なら許容的 & 偽 & \cref{cex:06-support,cex:06-unif}、\cref{enshu:06-B6} \\
+一意な（リスクの意味で）ベイズ解は許容的 & 真 & \cref{thm:06-unique} \\
+許容的ならベイズ解 & $\Theta$有限・損失とリスクが有限なら真 & \cref{thm:06-complete}。無限なら\cref{cex:06-notbayes} \\
+定数リスクのベイズ解はミニマックス & 真 & \cref{cor:06-const} \\
+許容的ならミニマックス & 偽 & 定数推定量（\cref{enshu:06-B3}） \\
+ミニマックスなら許容的 & 偽 & $p\ge3$の$X$（\cref{thm:06-js}） \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent\textbf{文献}：決定理論はワルド\cite{wald1950}に始まり、ファーガソン\cite{ferguson1967}とレーマン・カセラ\cite{lehmanncasella1998}が教科書である。許容性の判定法はブライス\cite{blyth1951}、正規平均の非許容性はスタイン\cite{stein1956}とジェームズ・スタイン\cite{jamesstein1961}、リスクの不偏推定はスタイン\cite{stein1981}にある。指数型分布族の決定理論はブラウン\cite{brown1986}を参照。
+
+\section{演習}\label{sec:06-ex}
+
+\noindent A は確認、B は標準、C は発展、D は研究への入口である。時間は目安である。
+
+\begin{enshu}\label{enshu:06-A1}\Nan{A}（目安10分。道具：\cref{def:06-criteria}）\quad
+$X\sim\Po(\lambda)$（$\lambda>0$）の$\lambda$を$cX$（$c$は定数）で推定し、2乗損失をとる。リスクを求め、$c>1$と$c<0$の$cX$が許容的でないことを示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-A2}\Nan{A}（目安10分。道具：\cref{cor:06-sq}、\cref{thm:06-count}、\cref{cor:06-const}）\quad
+$X\sim\Bin(1,\theta)$、$\theta\in\{1/4,3/4\}$、事前分布は各$1/2$、2乗損失で$\theta$を推定する。ベイズ解、そのリスク、ベイズリスクを求め、許容的かつミニマックスであることを示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-A3}\Nan{A}（目安10分。道具：\cref{reidai:06-binmm}）\quad
+$n=25$の二項分布で、ミニマックス推定量とそのリスクを求め、$X/n$のリスクがそれより小さくなる$\theta$の範囲を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-A4}\Nan{A}（目安10分。道具：\cref{thm:06-js}）\quad
+$p=5$、$\theta=0$で、$d_c(x)=(1-c/\abs x^2)x$のリスクを$c$の式で表し、$c=1,3,6$の値を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-B1}\Nan{B}（目安30分。道具：\cref{thm:06-js}、対称性）\quad
+$p\ge3$、$0<c<2(p-2)$で、$X\sim\Normal_p(\theta,I_p)$とする。正部分版$d_c^+(x)=\max(0,1-c/\abs x^2)x$が$d_c$を優越することを示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-B2}\Nan{B}（目安25分。道具：\cref{thm:06-post,thm:06-minimax}）\quad
+$X\sim\Po(\lambda)$、$\lambda>0$、損失$(a-\lambda)^2/\lambda$とする。$X$がミニマックスであることを、ガンマ事前分布（形状$1$、尺度$\beta$）のベイズ解の列を使って示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-B3}\Nan{B}（目安20分。道具：\cref{thm:06-unique}、\cref{prop:06-equiv}）\quad
+$X\sim\Normal(\theta,1)$（$\theta\in\R$）の$\theta$の2乗損失の推定で、定数推定量$a_0$（どんな実数でもよい）は許容的であることを示せ。また、$X\sim\Unif(0,\theta)$（$\theta>0$）の$\theta$の推定では、定数$1$が許容的でないことを示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-B4}\Nan{B}（目安30分。道具：\cref{thm:06-complete,thm:06-count}、\cref{cor:06-const}）\quad
+$\Theta=\{\theta_1,\theta_2\}$、観測はなし、$D=\{d_1,d_2,d_3,d_4\}$で、$(L(\theta_1,d),L(\theta_2,d))$がそれぞれ$(0,4),(1,1),(4,0),(3,3)$とする。確率化した決定のうち許容的なものをすべて求め、それぞれがベイズ解となる事前分布を示せ。ミニマックスな決定も求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-B5}\Nan{B}（目安30分。道具：\cref{cor:06-sure}）\quad
+$X\sim\Normal_p(\theta,I_p)$で、$\lambda>0$を定数とし、各座標を$d_i(x)=\operatorname{sgn}(x_i)\max(\abs{x_i}-\lambda,0)$で推定する（軟しきい値）。$g=d-x$が\cref{cor:06-sure}の仮定をみたすことを確かめ、リスクの不偏推定量を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-B6}\Nan{B}（目安20分。道具：\cref{thm:06-open}の仮定の点検）\quad
+$X\sim\Normal(\theta,1)$、$\theta\in\R$、損失$L(\theta,a)=(a-\theta)^2+\theta^2$、$\Pi$はコーシー分布とする。$\Pi$は全体に広がりリスクは連続だが、ベイズ解$X+1$が許容的でないことを示せ。\cref{thm:06-open}のどの仮定が外れているか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-C1}\Nan{C}（目安50分。道具：\cref{cor:06-x1}、\cref{enshu:06-B3}、\cref{thm:06-unique}）\quad
+$X\sim\Normal(\theta,1)$（$\theta\in\R$）の$\theta$を$aX+b$（2乗損失）で推定する。許容的になる$(a,b)$をすべて定めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-C2}\Nan{C}（目安60分。道具：事後平均の最小性）\quad
+$X\sim\Bin(n,\theta)$（$\theta\in[0,1]$）で、$X/n$が2乗損失で許容的であることを示せ。$\theta=0,1$のリスクから出発せよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-C3}\Nan{C}（目安40分。道具：\cref{thm:06-js}、直交変換）\quad
+$X\sim\Normal_p(\theta,I_p)$、$p\ge4$、$\bar X=\sum X_i/p$とする。全体平均へ縮める$d(X)=\bar X\mathbf 1+\bigl(1-\frac{p-3}{\abs{X-\bar X\mathbf 1}^2}\bigr)(X-\bar X\mathbf 1)$が$X$を優越することを示し、リスクの式を求めよ（$\mathbf 1$は成分がすべて$1$のベクトル）。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-C4}\Nan{C}（目安60分。道具：\cref{thm:06-post,thm:06-minimax}）\quad
+$X_1,\dots,X_n$は独立に平均$\theta$（$\theta>0$）の指数分布に従い、損失は$(a/\theta-1)^2$とする。$T=\sum X_i$の定数倍$cT$の中でリスクを最小にする$c$を求め、その$cT$が決定全体でミニマックスであることを、逆ガンマ事前分布の列で示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-D1}\Nan{D}（目安は数時間以上。道具：\cref{thm:06-stein}、計算機実験）\quad
+$X_i\sim\Normal(\theta_i,\sigma_i^2)$（独立、$\sigma_i^2>0$は既知で、等しいとは限らない）の$p$次元で、損失$\sum(a_i-\theta_i)^2$を考える。第$i$成分が
+\[
+\Bigl(1-\frac{c}{\sum_jX_j^2/\sigma_j^2}\Bigr)X_i
+\]
+（$c$は定数）である推定量が$X$を優越する条件を、$\sigma_i^2$の散らばりと$c$について調べよ。また、散らばりが大きくてこの形では優越できないとき、ほかの縮め方を考えて比べよ。
+\end{enshu}
