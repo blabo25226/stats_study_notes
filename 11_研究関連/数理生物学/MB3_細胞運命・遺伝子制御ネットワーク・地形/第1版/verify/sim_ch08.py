@@ -113,12 +113,14 @@ def make_figure(fig_data):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    fig, axes = plt.subplots(1, 4, figsize=(11, 2.9))
+    plt.rcParams.update({"font.family": "Yu Gothic", "mathtext.fontset": "cm",
+                         "pdf.fonttype": 42, "axes.unicode_minus": False})
+    fig, axes = plt.subplots(1, 4, figsize=(7.6, 2.4))
     for j, (x, y) in enumerate(fig_data):
-        lab = "omega = +1" if j == 0 else "omega = -1"
+        lab = r"$\omega=+1$" if j == 0 else r"$\omega=-1$"
         ax = axes[j]
         ax.scatter(x[:, 0], x[:, 1], s=4, color="black")
-        ax.set_title(f"snapshot, {lab}", fontsize=10)
+        ax.set_title(f"1回の測定 {lab}", fontsize=11)
         ax = axes[2 + j]
         edges = np.linspace(-2.5, 2.5, 6)
         for a in range(5):
@@ -130,14 +132,14 @@ def make_figure(fig_data):
                     v = (y[m] - x[m]).mean(0)
                     ax.annotate("", xy=c + v, xytext=c,
                                 arrowprops=dict(arrowstyle="->", color="#A12A2A", lw=1.2))
-        ax.set_title(f"mean displacement, {lab}", fontsize=10)
+        ax.set_title(f"平均の移動 {lab}", fontsize=11)
     for ax in axes:
         ax.set_xlim(-3.2, 3.2)
         ax.set_ylim(-3.2, 3.2)
         ax.set_aspect("equal")
-        ax.set_xlabel("x1", fontsize=9)
-        ax.set_ylabel("x2", fontsize=9)
-        ax.tick_params(labelsize=8)
+        ax.set_xlabel(r"$x_1$", fontsize=11)
+        ax.set_ylabel(r"$x_2$", fontsize=11)
+        ax.tick_params(labelsize=9)
     fig.tight_layout()
     path = pathlib.Path(__file__).resolve().parent.parent / "figs" / "ch08_sim.pdf"
     fig.savefig(path)

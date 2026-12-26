@@ -325,5 +325,14 @@ close("lyap Q1", B1 @ Q1 + Q1 @ B1.T, -Q1, 1e-12)
 for t in (0.3, 2.0, 6.0):
     ok("sqrt3 bound", np.linalg.norm(linalg.expm(t * B1), 2) <= np.sqrt(3) * np.exp(-t / 2) + 1e-12)
 
+# 例題: s^2 (E g')^2 <= Var g(X) <= s^2 E g'^2, g=x^2
+for m, s in ((0.7, 0.5), (-2.0, 1.3)):
+    dens = lambda x: np.exp(-(x - m) ** 2 / (2 * s * s)) / np.sqrt(2 * np.pi * s * s)
+    E = lambda h: integrate.quad(lambda x: h(x) * dens(x), m - 12 * s, m + 12 * s)[0]
+    var = E(lambda x: x**4) - E(lambda x: x**2) ** 2
+    close("var X^2", var, 4 * m * m * s * s + 2 * s**4, 1e-8)
+    close("delta lower", s * s * E(lambda x: 2 * x) ** 2, 4 * m * m * s * s, 1e-8)
+    close("gauss PI upper", s * s * E(lambda x: 4 * x * x), 4 * m * m * s * s + 4 * s**4, 1e-8)
+
 print(f"total {N} checks, {len(FAIL)} failed")
 sys.exit(1 if FAIL else 0)

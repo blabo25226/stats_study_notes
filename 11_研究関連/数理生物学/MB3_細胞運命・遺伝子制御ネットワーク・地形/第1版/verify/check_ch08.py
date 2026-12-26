@@ -96,6 +96,17 @@ turn = xs[1:-1][sg[1:] != sg[:-1]]
 check("B2 extrema", len(turn) == 2 and abs(turn[0] - (9 - math.sqrt(41)) / 2) < 1e-3
       and abs(turn[1] - (9 + math.sqrt(41)) / 2) < 1e-3)
 check("B2 px decreasing", np.all(np.diff(xs ** (A - 1) * np.exp(-B * xs)) < 0))
+# A=1 の場合: B<1 なら p_Z だけに内部の極大、B>=1 ならどちらにもない
+zz = np.linspace(0, 6, 600001)
+for B1, has in ((0.5, True), (1.0, False), (2.0, False)):
+    pz1 = B1 * np.exp(-B1 * np.expm1(zz)) * np.exp(zz)
+    i = int(np.argmax(pz1))
+    check(f"A=1 B={B1}", (abs(zz[i] + math.log(B1)) < 1e-4) if has else i == 0)
+# A>1: p_Z の内部の極値は極大1つ
+for A1, B1 in ((2.0, 0.3), (1.5, 4.0)):
+    x1 = np.linspace(1e-4, 60, 600001)
+    sg1 = np.sign(np.diff((A1 - 1) * np.log(x1) - B1 * x1 + np.log1p(x1)))
+    check("A>1 one peak", int(np.sum(sg1[1:] != sg1[:-1])) == 1 and sg1[0] > 0 > sg1[-1])
 # 対数の平均の順序
 check("order", 0.5 * math.log(21) < math.log(9) and 10 > 8)
 check("order val", abs(0.5 * 3.0445 - 1.522) < 1e-3)
@@ -228,6 +239,13 @@ uT, sT = ss[0]
 tau = ts - T
 s_after = (sT + uT * tau) * np.exp(-tau)
 check("B4 max", abs(tau[np.argmax(s_after)] - T / (math.exp(T) - 1)) < 6e-3)
+# パルスの道は (u,s) を2回通らない: 同じ u で比べて 切り替え前の s/u < 切り替え後の s/u
+t_on = np.linspace(0.01, T - 1e-6, 2000)
+u_on = 1 - np.exp(-t_on)
+ratio_on = (u_on - t_on * np.exp(-t_on)) / u_on
+uTe, sTe = 1 - math.exp(-T), 1 - math.exp(-T) - T * math.exp(-T)  # 時刻 T の厳密な値
+ratio_off = sTe / uTe + np.log(uTe / u_on)  # u = uT e^{-tau}
+check("pulse no revisit", np.all(ratio_on < ratio_off))
 # 2つの集団
 rho2 = (1 * 1 + 3 * 1) / 2
 check("two pops", rho2 == 2 and 1.2 - rho2 < 0 < 1.2 - 1 and 2.5 - rho2 > 0 > 2.5 - 3)
@@ -261,7 +279,14 @@ check("B5 value", abs(2.7183 / (2 * 3.7183) - 0.3655) < 1e-4)
 # C2: 一様分布の格子版（順列の端）
 n = 2000
 u = (np.arange(n) + 0.5) / n
-check("C2 range", abs(np.mean((u - u) ** 2)) < 1e-12 and abs(np.mean((1 - u - u) ** 2) - 1 / 3) < 1e-6)
+check("C2 range", abs(np.mean((1 - u - u) ** 2) - 1 / 3) < 1e-6)
+m = 400
+g_ = (np.arange(m) + 0.5) / m
+cost = (g_[:, None] - g_[None, :]) ** 2
+for th_ in (0.0, 0.25, 0.5, 0.8, 1.0):
+    J_ = th_ * np.eye(m) / m + (1 - th_) * np.eye(m)[::-1] / m
+    check("C2 mixture", np.allclose(J_.sum(0), 1 / m) and np.allclose(J_.sum(1), 1 / m)
+          and abs((J_ * cost).sum() - (1 - th_) / 3) < 1e-5)
 check("C2 indep", abs(np.mean((u[:, None] - u[None, :]) ** 2) - 1 / 6) < 1e-6)
 
 # 正則化した費用の恒等式（離散版: 参照 mu(x)k(x,y)） ---------------------------------
@@ -367,7 +392,9 @@ P = u_[:, None] * K * v_[None, :]
 check("sinkhorn rho", abs(g @ P @ g - (math.sqrt(kap ** 2 + 4) - kap) / 2) < 1e-4)
 h_ = 0.05
 check("rho expansion", abs((math.sqrt(h_ ** 2 + 1) - h_) - math.exp(-h_)) < h_ ** 3 / 5)
-check("speed rei", abs((1 - math.exp(-3)) - (1 - math.exp(-2)) - 0.085) < 1e-3)
+x123 = [1 - math.exp(-t_) for t_ in (1, 2, 3)]
+check("speed rei pos", all(abs(a_ - b_) < 5e-4 for a_, b_ in zip(x123, (0.632, 0.865, 0.950))))
+check("speed rei", abs((x123[1] - x123[0]) - 0.233) < 5e-4 and abs((x123[2] - x123[1]) - 0.086) < 5e-4)
 
 # 混ぜた分子（m=100）の例: ex:08-cov の量が戻るか
 qs, pr, m_ = (0.05, 0.15), 0.5, 100
@@ -396,6 +423,24 @@ pc, mu_c, qc = 0.5, 30.0, 0.1
 EL = (1 - pc) * mu_c + pc * 2 * mu_c
 VL = (1 - pc) * mu_c ** 2 + pc * 4 * mu_c ** 2 - EL ** 2
 check("cell cycle fano", close(1 + qc * VL / EL, 1.5) and close(VL, pc * (1 - pc) * mu_c ** 2))
+
+# enshu:08-D2 の解答: 円周の上の L f = (w f')'/(2w), w = r^{2(1-theta)} の最初の固有値の組
+def circle_eigs(logr, theta, N=40, M=1024):
+    x = np.arange(M) / M
+    E = np.exp(2j * np.pi * np.outer(x, np.arange(-N, N + 1)))
+    w = np.exp(2 * (1 - theta) * logr(2 * np.pi * x))
+    B = (E.conj().T * w) @ E / M
+    D = E * (2j * np.pi * np.arange(-N, N + 1))
+    A = 0.5 * (D.conj().T * w) @ D / M
+    Li = np.linalg.inv(np.linalg.cholesky((B + B.conj().T) / 2))
+    return np.linalg.eigvalsh(Li @ A @ Li.conj().T)
+
+
+for th_ in (0.0, 0.5):
+    e1 = circle_eigs(lambda p: 0.6 * np.cos(p), th_)
+    e2 = circle_eigs(lambda p: 0.6 * np.cos(p) + 0.4 * np.cos(2 * p), th_)
+    check("circle pair stays double", abs(e1[2] - e1[1]) < 1e-8)
+    check("circle pair splits", e2[2] - e2[1] > 1)
 
 print("FAILED" if FAIL else "ALL OK", len(FAIL))
 sys.exit(1 if FAIL else 0)
