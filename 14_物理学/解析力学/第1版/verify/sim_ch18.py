@@ -266,7 +266,7 @@ def make_figures(best, refs, table_rows):
     mask = np.abs(2 * (x - x**3)) <= 0.95
     ax.plot(x[mask], -2 * (x - x**3)[mask], "r-", lw=1.8)
     ax.plot([-1, 0, 1], [0, 0, 0], "ko", ms=4)
-    ax.text(-0.62, 0.82, "$p=-2b(x)$", color="r")
+    ax.text(-0.22, 0.6, "$p=-2b(x)$", color="r")
     ax.text(1.12, 0.07, "$p=0$", color="b")
     ax.set_xlim(-1.55, 1.55)
     ax.set_ylim(-0.95, 0.95)

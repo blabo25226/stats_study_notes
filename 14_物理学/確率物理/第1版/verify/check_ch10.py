@@ -244,6 +244,19 @@ p0 = [0.5] + [0] * (g - 1) + [0.5] + [0] * (g - 1)
 pt = [1 / g] * g + [0] * g
 close(-Fneq(p0) + Fneq(pt), L2 - np.log(g))
 
+# 2つの熱浴の反例
+ph, pc = 1 / (1 + np.exp(2 / 4)), 1 / (1 + np.exp(1.0))
+close(ph, 0.3775, 1e-4)
+close(pc, 0.2689, 1e-4)
+close(ph * (1 - 2) + pc * (2 - 1), -0.1086, 1e-4)
+# 演習の数値
+close(W_ext(0.8, 0.2), L2 - h(0.2))
+close(h(0.2), 0.5004, 1e-4)
+close(8e9 * kT * L2, 2.30e-11, 1e-13)
+close(0.5 * L2, 0.347, 5e-4)
+close(-0.5 + 0.5 * L2, -0.153, 5e-4)
+close((L2 - h(0.2)) * kT, 7.98e-22, 5e-24)
+
 # ---- 7. 数値実験の理論値（sim_ch10.py と同じ値になること）
 from sim_ch10 import theory
 th = theory()

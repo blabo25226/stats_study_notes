@@ -3,6 +3,7 @@
 目的：ch02 の理論式（係数の平均2乗誤差 M(λ)、標本内の予測誤差 P(λ)、有効自由度 df(λ)、偏りの2乗）を
       モンテカルロと比べる。λ をデータから選ぶ規則の誤差を記録する。誤差の無相関を外すと結論が壊れることを見る。
 シード：20261226, 20261227, 20261228（計画行列は別のシード 7 で1回だけ作り、固定する）。
+      各シードから SeedSequence(seed).spawn で、実験ごとに独立な乱数列を分ける。
 反復数：経路の実験は1シードあたり N=200000、λを選ぶ実験は N=50000、1次元の規則は N=10^6。
 合格の基準（実行の前に固定）：
   (a) M, P, df：|推定 - 理論| <= z*SE かつ SE <= 0.02*|理論|。
@@ -53,10 +54,10 @@ def se(v):
     return v.std(ddof=1) / np.sqrt(len(v))
 
 
-def path(X, seed):
+def path(X, stream):
     n, p = X.shape
     G = X.T @ X
-    rng = np.random.default_rng(seed)
+    rng = np.random.default_rng(stream)
     mu = X @ BETA
     E = SIGMA * rng.standard_normal((N_PATH, n))
     Y = mu + E
@@ -78,11 +79,11 @@ def path(X, seed):
     return out
 
 
-def selected(X, seed):
+def selected(X, stream):
     """Cp 型の基準 T(λ)+2σ^2 df(λ)/n を最小にする λ を、標本ごとに格子から選ぶ。"""
     n, p = X.shape
     U, d, Vt = np.linalg.svd(X, full_matrices=False)
-    rng = np.random.default_rng(seed + 1000)
+    rng = np.random.default_rng(stream)
     Y = X @ BETA + SIGMA * rng.standard_normal((N_SEL, n))
     grid = np.concatenate([[0.0], np.logspace(-3, 3, 61)])
     z = Y @ U  # u_j^T y
@@ -104,7 +105,7 @@ def selected(X, seed):
     return (dc.mean(), se(dc), dp.mean(), se(dp), float(np.mean(dc > 0)))
 
 
-def corr_errors(seed):
+def corr_errors(stream):
     """n=p=2, X=diag(1,0.1), β=0, 誤差の相関 0.5。組み合わせ a=(30,-1)。"""
     X = np.diag([1.0, 0.1])
     lam, a = 0.01, np.array([30.0, -1.0])
@@ -113,7 +114,7 @@ def corr_errors(seed):
     M0 = np.linalg.inv(X) @ V @ np.linalg.inv(X).T
     Ml = A @ X.T @ V @ X @ A
     th = a @ (Ml - M0) @ a
-    rng = np.random.default_rng(seed + 2000)
+    rng = np.random.default_rng(stream)
     E = rng.multivariate_normal(np.zeros(2), V, size=N_PATH)
     e0 = E @ np.linalg.inv(X).T @ a
     el = E @ (A @ X.T).T @ a
@@ -121,8 +122,8 @@ def corr_errors(seed):
     return diff.mean(), se(diff), th
 
 
-def one_dim(seed, b):
-    rng = np.random.default_rng(seed + 3000 + int(b))
+def one_dim(stream, b):
+    rng = np.random.default_rng(stream)
     y = b + rng.standard_normal(N_ONE)
     loss = (y**3 / (1 + y**2) - b) ** 2
     th = integrate.quad(lambda t: (t**3 / (1 + t**2) - b) ** 2 * stats.norm.pdf(t - b),
@@ -174,7 +175,8 @@ def main():
     bad = []
     first = None
     for seed in SEEDS:
-        emp = path(X, seed)
+        s_path, s_sel, s_corr, s_one0, s_one5 = np.random.SeedSequence(seed).spawn(5)
+        emp = path(X, s_path)
         first = first or emp
         for lam, e in zip(LAMS, emp):
             t = theory(X, lam)
@@ -188,16 +190,16 @@ def main():
             print(f"seed {seed} lam {lam:>5}: M {e['M'][0]:.4f}/{t['M']:.4f}({e['M'][1]:.4f}) "
                   f"P {e['P'][0]:.4f}/{t['P']:.4f} df {e['df'][0]:.3f}/{t['df']:.3f}({e['df'][1]:.3f}) "
                   f"bias2 {e['bias2'][0]:.4f}/{t['bias2']:.4f} maxz {max(map(abs, zs)):.1f}")
-        m, s, th = corr_errors(seed)
+        m, s, th = corr_errors(s_corr)
         print(f"  corr: diff {m:.2f} theory {th:.2f} se {s:.2f}")
         if not (abs(m - th) <= z * s and m > 0):
             bad.append((seed, "corr", m, th, s))
-        for b in (0.0, 5.0):
-            m, s, th = one_dim(seed, b)
+        for b, stream in ((0.0, s_one0), (5.0, s_one5)):
+            m, s, th = one_dim(stream, b)
             print(f"  one-dim beta={b}: risk {m:.4f} quad {th:.4f} se {s:.4f}")
             if not (abs(m - th) <= z * s and s <= 0.02 * th):
                 bad.append((seed, "one", b, m, th, s))
-        dc, sc, dp, sp, frac = selected(X, seed)
+        dc, sc, dp, sp, frac = selected(X, s_sel)
         print(f"  selected-OLS: coef {dc:.4f}({sc:.4f}) pred {dp:.5f}({sp:.5f}) P(worse)={frac:.3f}")
     figure(X, first)
     print("failures:", bad)

@@ -354,3 +354,56 @@ if FAIL:
     print("FAILED", FAIL)
     sys.exit(1)
 print("check_ch07 (additions2): all passed")
+
+# --- レポーターを X とみなした速さ ---
+th, de, D = 1.0, 0.1, 0.5
+fD = (th * math.exp(-de * D) - de * math.exp(-th * D)) / (th - de)
+close("wrong f", fD, 0.9895, 1e-4)
+ta = -math.log(fD) / D
+close("wrong theta", [ta, th / ta], [0.021, 47.5], 2e-2)
+ok("below min", ta < min(th, de))
+for a, b, u in [(2.0, 0.7, 0.9), (0.5, 3.0, 2.0)]:
+    conv = math.exp(-a * u) + quad(lambda x: a * math.exp(-a * x) * math.exp(-b * (u - x)), 0, u)[0]
+    close("hypo surv", conv, (a * math.exp(-b * u) - b * math.exp(-a * u)) / (a - b))
+    small = 1e-4
+    fs = (a * math.exp(-b * small) - b * math.exp(-a * small)) / (a - b)
+    close("small D", -math.log(fs) / small, a * b * small / 2, 1e-3)
+if FAIL:
+    print("FAILED", FAIL)
+    sys.exit(1)
+print("check_ch07 (additions3): all passed")
+
+# --- 2回測る例題の最尤推定：数値の最大化と比較 ---
+from scipy.optimize import minimize
+for Y in [np.array([[1.0, 1.4], [3.0, 2.5], [0.2, 0.6], [2.2, 2.0]]), np.array([[1.0, 3.0], [2.5, 0.8], [1.2, 2.9]])]:
+    n = len(Y)
+    Mc, dc = Y.mean(1), Y[:, 0] - Y[:, 1]
+    S, T = ((Mc - Mc.mean()) ** 2).sum(), (dc**2).sum()
+    if S / n >= T / (4 * n):
+        s2, t2 = S / n - T / (4 * n), T / (2 * n)
+    else:
+        s2, t2 = 0.0, S / n + T / (4 * n)
+
+    def nll(z):
+        mu, a, b = z
+        C = a * np.ones((2, 2)) + b * np.eye(2)
+        r = Y - mu
+        return 0.5 * (n * np.linalg.slogdet(C)[1] + np.sum(r @ np.linalg.inv(C) * r))
+
+    res = minimize(nll, [Mc.mean(), 0.5, 0.5], bounds=[(None, None), (0, None), (1e-6, None)], method="L-BFGS-B", options={"ftol": 1e-15, "gtol": 1e-10})
+    close("rep2", [res.x[1], res.x[2]], [s2, t2], 1e-4)
+if FAIL:
+    print("FAILED", FAIL)
+    sys.exit(1)
+print("check_ch07 (additions4): all passed")
+
+# --- 復元の数値例と反例 ---
+th, de = 2 * math.log(2), math.log(2)
+fk = [(th * math.exp(-de * k) - de * math.exp(-th * k)) / (th - de) for k in range(4)]
+close("recover ex f", fk[1:], [0.75, 0.4375, 0.234375])
+close("recover ex p", np.linalg.solve([[fk[1], -fk[0]], [fk[2], -fk[1]]], [fk[2], fk[3]]), [0.75, 0.125])
+close("info split", [1 / 1.0, 2 / 10], [1, 0.2])
+if FAIL:
+    print("FAILED", FAIL)
+    sys.exit(1)
+print("check_ch07 (additions5): all passed")
