@@ -30,7 +30,7 @@ fx2 = sp.simplify(sp.diff(f2, x))
 check("d_x f on y=2x equals 6/(25x)", sp.simplify(fx2.subs(y, 2 * x) - sp.Rational(6, 25) / x) == 0)
 
 # 3.5 ex: f(x,y)=x^2 + xy の Df=(2a+b,a)
-check("Df of x^2+xy", sp.simplify(sp.diff(x**2 + x * y, y) - x) == 0)
+check("Df of x^2+xy", sp.diff(x**2 + x * y, x) == 2 * x + y and sp.diff(x**2 + x * y, y) == x)
 
 # 3.7 cex(Schwarz): f=xy(x^2-y^2)/(x^2+y^2)
 f3 = x * y * (x**2 - y**2) / (x**2 + y**2)
@@ -68,7 +68,6 @@ integ = sp.integrate((1 - tt) * quad, (tt, 0, 1))
 check("Taylor integral form for x^2 y", sp.expand(integ + 2 * hh1 + hh2 - ((1 + hh1)**2 * (1 + hh2) - 1)) == 0)
 
 # 3.15 ex ineq: operator norm of [[0,a],[b,0]] = max(|a|,|b|)
-rng = np.random.default_rng(0)  # 決定論的な格子点検査（乱数ではない目的で固定の格子を使う）
 worst = 0.0
 for a_ in np.linspace(-1, 1, 21):
     for b_ in np.linspace(-1, 1, 21):
@@ -143,7 +142,7 @@ for _ in range(3):
 err3 = max(abs(float(c)) for c in (ps[3] - xs))
 bound = q**3 / (1 - q) * max(abs(float(c)) for c in (ps[1] - ps[0]))
 check("B4 error bound (K3)", err3 <= bound)
-check("B4 q = max row sum", abs(max(0.3, 0.4) - q) < 1e-12)
+check("B4 q = max row sum", max(sum(abs(M[i, j]) for j in range(2)) for i in range(2)) == sp.Rational(2, 5))
 
 # C2: Phi'(1,2)=I, Phi(x,y)=(y,x) branch derivative
 Dxy = sp.Matrix([[-1, -1], [-2, -1]])
@@ -251,5 +250,18 @@ check("Taylor cex integration by parts", abs(val - (ff(hT) - ff(eT) - (hT - eT) 
 for e_ in [0.1, 0.9]:
     d_ = math.atan2(e_, -1) - math.atan2(-e_, -1)
     check(f"arg cex e={e_}", abs(d_ - (2 * math.pi - 2 * math.atan(e_))) < 1e-12 and d_ > 1.5 * math.pi > 2 * e_)
+
+# 3.11節の枠: 不動点での Dg_w の作用素ノルム max(|x2*|, |x1*|/2) と、表の比 0.039
+lim = max(abs(xs_[1]), abs(xs_[0]) / 2)
+Dg = np.array([[0, -xs_[1]], [-xs_[0] / 2, 0]])
+check("norm of Dg_w(x*) ~ 0.04", abs(np.linalg.norm(Dg, 2) - lim) < 1e-12 and abs(lim - 0.04) < 0.001
+      and abs(ec[5] / ec[4] - lim) < 0.002)
+
+# 図3.3の説明: ニュートン法の n=4,5 の誤差は倍精度の丸めの水準
+xr_ = np.zeros(2); er_ = []
+for _ in range(5):
+    xr_ = xr_ - np.linalg.solve(np.array([[1, xr_[1]], [xr_[0] / 2, 1]]), fmap(xr_) - w_)
+    er_.append(np.linalg.norm(xr_ - xs_))
+check("Newton n=4,5 at rounding level", er_[3] < 1e-16 and er_[4] < 1e-16)
 
 print("ALL CHECKS PASSED")
