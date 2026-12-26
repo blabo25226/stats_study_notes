@@ -301,5 +301,29 @@ rhs = integrate.quad(lambda x: -x * u0(x) * v0(x), -10, 11)[0]
 close("not symmetric in dx", lhs, rhs, 1e-5)
 ok("nonzero", abs(rhs) > 0.1)
 
+
+# 本文の例: 二重井戸の3番目の固有値は D→0 で |U''(0)|=1 の近くへ
+lam2 = [generator_eigs(lambda x: U(x) / kT, kT, -2.6, 2.6, 4000, k=4)[2] for kT in (0.05, 0.025, 0.0125)]
+print("third eigenvalue", np.round(lam2, 4))
+ok("lam2 -> 1", abs(lam2[2] - 1) < abs(lam2[1] - 1) < abs(lam2[0] - 1) and abs(lam2[2] - 1) < 0.1)
+# 区間の固有値 n^2 pi^2 + 1/4 (Lf=f''+f')
+ev = generator_eigs(lambda x: -x, 1.0, 0, 1, 2000, k=4)
+close("interval", ev, [0] + [n * n * np.pi**2 + 0.25 for n in (1, 2, 3)], 2e-3)
+# 密度の比のχ2距離 (OU, 初期 N(s,s^2)) を数値積分で
+th, s = 1.0, 1.0
+for t in (0.5, 1.0):
+    m = s * np.exp(-th * t)
+    h = lambda x: np.exp(m * x / s**2 - m * m / (2 * s * s))
+    val = integrate.quad(lambda x: (h(x) - 1) ** 2 * np.exp(-x * x / 2) / np.sqrt(2 * np.pi), -15, 15)[0]
+    close("chi2 OU", val, np.exp(m * m / s**2) - 1, 1e-9)
+    ok("chi2 bound", val <= np.exp(-2 * t) * (np.e - 1))
+close("chi2 t=1", [np.sqrt(np.exp(np.exp(-2)) - 1), np.sqrt(np.exp(-2) * (np.e - 1))], [0.381, 0.482], 5e-4)
+# ノルムの取り替え (gamma=1)
+B1 = np.array([[0.0, 1.0], [-1.0, -1.0]])
+Q1 = np.array([[2.0, -1.0], [-1.0, 2.0]])
+close("lyap Q1", B1 @ Q1 + Q1 @ B1.T, -Q1, 1e-12)
+for t in (0.3, 2.0, 6.0):
+    ok("sqrt3 bound", np.linalg.norm(linalg.expm(t * B1), 2) <= np.sqrt(3) * np.exp(-t / 2) + 1e-12)
+
 print(f"total {N} checks, {len(FAIL)} failed")
 sys.exit(1 if FAIL else 0)
