@@ -158,16 +158,19 @@ for p in (1, 1.5, 2, 4):
     lhs = I(lambda t: np.sin(pi * t) ** p, 0, 1) ** (1 / p)
     rhs = p ** (-1 / p) * I(lambda t: abs(pi * np.cos(pi * t)) ** p, 0, 1, [0.5]) ** (1 / p)
     true(lhs <= rhs, "p1")
-t = sm.symbols("t")
+from numpy.polynomial import Polynomial as P, Legendre
 for L, bc in [(1, "D"), (3, "D"), (1, "N"), (3, "N")]:
+    leg = [Legendre.basis(k, domain=[0, L]).convert(kind=P, domain=[-1, 1], window=[-1, 1]) for k in range(9)]
     if bc == "D":
-        basis = [t * (L - t) * sm.legendre(k, 2 * t / L - 1) for k in range(7)]
+        basis = [P([0, L, -1]) * leg[k] for k in range(7)]
     else:
-        basis = [sm.legendre(k, 2 * t / L - 1) for k in range(1, 9)]  # 平均0
-    Mm = np.array([[float(sm.integrate(sm.expand(f * g), (t, 0, L))) for g in basis] for f in basis])
-    Km = np.array([[float(sm.integrate(sm.expand(sm.diff(f, t) * sm.diff(g, t)), (t, 0, L))) for g in basis] for f in basis])
+        basis = leg[1:9]  # 平均0
+    integ = lambda q: q.integ()(L) - q.integ()(0)
+    Mm = np.array([[integ(f * g) for g in basis] for f in basis])
+    Km = np.array([[integ(f.deriv() * g.deriv()) for g in basis] for f in basis])
     lam = sl.eigh(Km, Mm, eigvals_only=True)[0]
     close(lam**-0.5, L / pi, 1e-5, "best constant")
+t = sm.symbols("t")
 # A4
 n2 = sm.integrate((t * (2 - t)) ** 2, (t, 0, 2))
 d2 = sm.integrate((2 - 2 * t) ** 2, (t, 0, 2))

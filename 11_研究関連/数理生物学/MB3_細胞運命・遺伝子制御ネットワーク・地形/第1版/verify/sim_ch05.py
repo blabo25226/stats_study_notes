@@ -21,6 +21,10 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
+plt.rcParams["font.family"] = ["Yu Gothic", "MS Gothic", "DejaVu Sans"]
+plt.rcParams["pdf.fonttype"] = 42
+plt.rcParams["axes.unicode_minus"] = False
+
 FIGS = pathlib.Path(__file__).resolve().parent.parent / "figs"
 C, S = 0.5, 4.0
 XA = (1 - np.sqrt(0.5)) / 2
@@ -124,7 +128,7 @@ def paths_figure():
     X, Y = np.meshgrid(np.linspace(-1.6, 1.6, 301), np.linspace(-0.9, 0.9, 201))
     Phi = X ** 4 / 2 - X ** 2 + Y ** 2
     ax.contour(X, Y, Phi, levels=[-0.45, -0.3, -0.15, 0.0, 0.2, 0.45, 0.75], colors="0.7", linewidths=0.7)
-    for P, color, ls, label in ((AB, "C3", "-", "A to B"), (-AB, "C0", "--", "B to A")):
+    for P, color, ls, label in ((AB, "C3", "-", "AからB"), (-AB, "C0", "--", "BからA")):
         ax.plot(P[:, 0], P[:, 1], color=color, ls=ls, lw=1.8, label=label)
         for frac in (0.3, 0.7):
             s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))])
@@ -158,14 +162,14 @@ def pdmp_figure(results):
     dV = V(0.5) - V(XA)
     dVD = np.interp(0.5, zs, VD)
     ks = np.linspace(3, 40, 75)
-    ax[1].semilogy(ks, [T_theory(k, 100000)[0] for k in ks], "k", label="integral formula")
+    ax[1].semilogy(ks, [T_theory(k, 100000)[0] for k in ks], "k", label="積分の式")
     ax[1].semilogy(ks, 6 * np.pi * np.exp(ks * dV), "k:", label=r"$6\pi e^{\kappa\Delta V}$")
     ax[1].semilogy(ks, 6 * np.pi * np.exp(ks * dVD), "C3--", label=r"$6\pi e^{\kappa\Delta V_D}$")
     for k in NPATH:
         m, se = results[k]
-        ax[1].errorbar(k, m, yerr=3 * se, fmt="o", color="C0", ms=4, label="simulation" if k == 5 else None)
+        ax[1].errorbar(k, m, yerr=3 * se, fmt="o", color="C0", ms=4, label="模擬" if k == 5 else None)
     ax[1].set_xlabel(r"$\kappa$")
-    ax[1].set_ylabel("mean time")
+    ax[1].set_ylabel("平均時間")
     ax[1].legend(fontsize=8)
     fig.tight_layout()
     fig.savefig(FIGS / "ch05_pdmp.pdf")

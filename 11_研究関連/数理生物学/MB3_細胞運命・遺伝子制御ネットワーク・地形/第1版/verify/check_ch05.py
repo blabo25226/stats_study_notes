@@ -454,4 +454,101 @@ for hh in (0.05, 0.3, 0.49):
     xh = np.sqrt(1 - np.sqrt(2 * hh))
     xx = np.linspace(-xh, 0, 1001)
     assert np.all(2 * U(xx) + 0.5 >= hh - 1e-12)
+# 化学ランジュバン方程式の峰（求積で密度を作る）と、ポアソン分布の最頻値
+for Om, k, d in ((10, 2.0, 1.0), (7, 1.3, 0.8)):
+    bb = lambda x: k - d * x
+    ss = lambda x: np.sqrt(k + d * x)
+    xs = argmax_density(bb, ss, k / d, -k / d + 1e-3, 3 * k / d, eps=1 / Om)
+    close(xs, k / d - 1 / (2 * Om), 1e-6, "CLE peak")
+    lam = Om * k / d
+    pm = np.cumprod(lam / np.arange(1, 200))
+    mode = int(np.argmax(np.concatenate([[1], pm])))
+    assert abs(mode - (lam - 0.5)) <= 0.5 + 1e-9, "Poisson mode"
+# コミッター（差分で後退方程式を解く）と極限
+from scipy.linalg import solve_banded
+
+
+def committor(Up, lo, hi, x, eps, n=40000):
+    z = np.linspace(lo, hi, n + 1)
+    h = z[1] - z[0]
+    zi = z[1:-1]
+    a = eps / 2 / h ** 2 + Up(zi) / (2 * h)
+    c_ = eps / 2 / h ** 2 - Up(zi) / (2 * h)
+    ab = np.zeros((3, n - 1))
+    ab[0, 1:] = c_[:-1]
+    ab[1, :] = -eps / h ** 2
+    ab[2, :-1] = a[1:]
+    rhs = np.zeros(n - 1)
+    rhs[-1] = -c_[-1]
+    q = np.concatenate([[0], solve_banded((1, 1), ab, rhs), [1]])
+    return np.interp(x, z, q)
+
+
+from scipy.stats import norm
+Up2 = lambda z: (z * z - 1) * (z - 0.25)
+curv = abs(2 * 0.25 * (0.25 - 0.25) + (0.25 ** 2 - 1))
+for zz in (-0.7, 0.0, 0.9):
+    errs_ = [abs(committor(Up2, -1, 1, 0.25 + zz * np.sqrt(e_), e_) - norm.cdf(zz * np.sqrt(2 * curv))) for e_ in (0.01, 0.0025, 0.000625)]
+    assert errs_[0] > errs_[1] > errs_[2] and errs_[2] < 0.02, ("committor", zz, errs_)
+kink = lambda z: np.where(z < 0, -1.0 * z, -4.0 * z)
+close(committor(kink, -1, 1, 0.0, 0.01), 2 / 3, 1e-3, "kink committor")
+# 待ち時間の変動係数
+for al, be in ((2.0, 2.0), (0.3, 5.0)):
+    a_, b_ = 1 / al, 1 / be
+    close((a_ ** 2 + b_ ** 2) / (a_ + b_) ** 2, (al ** 2 + be ** 2) / (al + be) ** 2, 1e-12, "series CV")
+for w_, al, be in ((0.5, 2.5, 0.625), (0.2, 1.0, 7.0)):
+    f0 = lambda t, p: t ** p * (w_ * al * np.exp(-al * t) + (1 - w_) * be * np.exp(-be * t))
+    m1 = quad(f0, 0, np.inf, args=(1,))[0]
+    m2 = quad(f0, 0, np.inf, args=(2,))[0]
+    close((m2 - m1 ** 2) / m1 ** 2, 1 + 2 * w_ * (1 - w_) * (1 / al - 1 / be) ** 2 / m1 ** 2, 1e-8, "mixture CV")
+close(np.sqrt(0.5), 0.71, 5e-3, "fig CV series")
+close(np.sqrt(1 + 0.5 * (0.4 - 1.6) ** 2), 1.31, 5e-3, "fig CV mix")
+av = np.array([1.0, 2 + np.sqrt(3)])
+close((6 * np.mean(av ** 2) - (2 * np.mean(av)) ** 2) / (2 * np.mean(av)) ** 2, 1.0, 1e-12, "CV one, not exponential")
+# 時間差の表
+for tau, val in ((0.1, 0.953), (0.5, 0.821), (1, 0.734), (3, 0.639), (10, 0.602)):
+    f = np.array([1, 1, -1, -1]) / 2
+    close(-np.log(f @ expm(tau * four(1)) @ f / (f @ f)) / tau, val, 6e-4, f"lag {tau}")
+# 回転する二重井戸の平均到達時間（中心差分の後退方程式、x>=1/2 で吸収）
+def T2(cc_, eps, nx=271, ny=321, xl=-2.2, xr=0.5, Ym=1.6):
+    xs = np.linspace(xl, xr, nx)[:-1]
+    ys = np.linspace(-Ym, Ym, ny)
+    hx, hy = (xr - xl) / (nx - 1), ys[1] - ys[0]
+    X, Y = np.meshgrid(xs, ys, indexing="ij")
+    bx = X - X ** 3 - 2 * cc_ * Y
+    by = -Y + 2 * cc_ * (X ** 3 - X)
+    m, N = xs.size, X.size
+    idx = np.arange(N).reshape(m, ny)
+    rows, cols, vals, diag = [], [], [], np.zeros(N)
+    for di, dj, h, bb in ((1, 0, hx, bx), (-1, 0, hx, -bx), (0, 1, hy, by), (0, -1, hy, -by)):
+        rate = eps / 2 / h ** 2 + bb / (2 * h)
+        rate = np.where(rate < 0, eps / 2 / h ** 2 + np.maximum(bb, 0) / h, rate)  # 負なら風上差分
+        inside = np.ones((m, ny), bool)
+        absorb = np.zeros((m, ny), bool)
+        if di == 1:
+            inside[-1, :] = False
+            absorb[-1, :] = True
+        if di == -1:
+            inside[0, :] = False
+        if dj == 1:
+            inside[:, -1] = False
+        if dj == -1:
+            inside[:, 0] = False
+        rows.append(idx[inside])
+        cols.append((idx + di * ny + dj)[inside])
+        vals.append(rate[inside])
+        diag += np.where(inside | absorb, rate, 0).ravel()
+    A = sp.diags(diag) - sp.csr_matrix((np.concatenate(vals), (np.concatenate(rows), np.concatenate(cols))), shape=(N, N))
+    w = sla.spsolve(A.tocsc(), np.ones(N))
+    return w[idx[np.argmin(abs(xs + 1)), ny // 2]]
+
+
+for eps, r05, r1 in ((0.2, 0.708, 0.454), (0.1, 0.700, 0.440)):
+    t0 = T2(0.0, eps)
+    close(T2(0.5, eps) / t0, r05, 6e-4, f"rotation 0.5 {eps}")
+    close(T2(1.0, eps) / t0, r1, 6e-4, f"rotation 1 {eps}")
+close(1 / np.sqrt(2), 0.707, 2e-4, "BR 0.5")
+close(1 / np.sqrt(5), 0.447, 3e-4, "BR 1")
+# c=0 は1次元の二重積分と一致する（差分法の確認）
+close(T2(0.0, 0.2) / mfpt_quad(U, -1, 0.5, 0.2, -2.6), 1.0, 0.01, "c=0 vs 1d")
 print("check_ch05: all assertions passed")

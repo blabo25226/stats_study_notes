@@ -333,6 +333,27 @@ for s in itertools.product(range(4), repeat=4):
                   for i in range(4) for j in range(4))
     chk("C3 equality", (abs(t - best) < 1e-12) == cond_eq)
 
+# ---- 仮定を外した例と端の場合
+s0, s1 = [1, 2, 3], [2, 3, 1]
+chk("auc dependent theta", sum((b > a) + .5 * (a == b) for a, b in zip(s0, s1)) / 3, 2 / 3)
+pts = [(0, 0)] + [(np.mean([x >= k for x in s0]), np.mean([x >= k for x in s1])) for k in (3, 2, 1)]
+chk("auc dependent area", sum((c - a) * (b + d) / 2 for (a, b), (c, d) in zip(pts, pts[1:])), 0.5)
+qm = np.array([0.2] * 5 + [0.8] * 5)
+ym = np.array([1, 1, 1, 1, 0, 1, 0, 0, 0, 0])
+chk("merged bin BS", np.mean((ym - qm) ** 2), 0.52)
+chk("merged bin formula", (qm.mean() - ym.mean()) ** 2 + ym.mean() * (1 - ym.mean()), 0.25)
+ll = lambda d, b: -sum(math.log1p(math.exp(-b * v)) for v in d)
+bs = np.linspace(-3, 3, 61)
+chk("temp nonpositive d", np.all(np.diff([ll([0, -1, -2], b) for b in bs]) < 0))
+chk("temp zero d", np.ptp([ll([0, 0], b) for b in bs]), 0)
+# 端の S(0,0)=G(0)（G(q)=sqrt(q)+1-q, 端で傾きが無限大の凹関数）
+G = lambda q: math.sqrt(q) + 1 - q
+dG = lambda q: 0.5 / math.sqrt(q) - 1
+chk("concave end S(0,q)", G(1e-12) - 1e-12 * dG(1e-12), G(0), 1e-5)
+for r in [0.01, 0.3, 0.9]:
+    for e in [0, 0.2, 0.5, 1]:
+        chk("concave tangent", G(r) + dG(r) * (e - r) >= G(e) - 1e-12)
+
 if FAIL:
     print(len(FAIL), "failures")
     sys.exit(1)
