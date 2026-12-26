@@ -549,6 +549,20 @@ for eps, r05, r1 in ((0.2, 0.708, 0.454), (0.1, 0.700, 0.440)):
     close(T2(1.0, eps) / t0, r1, 6e-4, f"rotation 1 {eps}")
 close(1 / np.sqrt(2), 0.707, 2e-4, "BR 0.5")
 close(1 / np.sqrt(5), 0.447, 3e-4, "BR 1")
+# 表05-rot の残りの列と、格子を半分にしたときの変化（本文は「最大で3%ほど」）
+for eps, r05, r1 in ((0.07, 0.698, 0.439), (0.05, 0.695, 0.439)):
+    t0 = T2(0.0, eps)
+    close(T2(0.5, eps) / t0, r05, 6e-4, f"rotation 0.5 {eps}")
+    close(T2(1.0, eps) / t0, r1, 6e-4, f"rotation 1 {eps}")
+half = []
+for eps in (0.2, 0.1, 0.07, 0.05):
+    fine = [T2(cc_, eps) for cc_ in (0.0, 0.5, 1.0)]
+    coarse = [T2(cc_, eps, nx=136, ny=161) for cc_ in (0.0, 0.5, 1.0)]
+    dT = [abs(g / f - 1) for f, g in zip(fine, coarse)]
+    dr = [abs((coarse[i] / coarse[0]) / (fine[i] / fine[0]) - 1) for i in (1, 2)]
+    print("half grid", eps, "T", [round(x, 4) for x in dT], "ratio", [round(x, 4) for x in dr])
+    half += dr
+assert 0.02 < max(half) < 0.035, max(half)
 # c=0 は1次元の二重積分と一致する（差分法の確認）
 close(T2(0.0, 0.2) / mfpt_quad(U, -1, 0.5, 0.2, -2.6), 1.0, 0.01, "c=0 vs 1d")
 print("check_ch05: all assertions passed")

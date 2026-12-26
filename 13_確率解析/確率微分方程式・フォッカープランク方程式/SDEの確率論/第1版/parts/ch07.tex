@@ -1,0 +1,557 @@
+\chapter{確率的安定性}\label{ch:07}
+
+\begin{goalbox}
+\begin{enumerate}
+\item 雑音で消える平衡点について、「確率安定」「確率的漸近安定」「$p$次モーメント指数安定」「概指数安定」を区別して述べ、どれからどれが出て、どれが出ないかを例で示せる。
+\item リヤプノフ関数$V$の$LV$の符号から安定性を証明し、原点で微分できない$V$がなぜ使えるかを説明できる。
+\item 線形の1次元の方程式で、道の指数$\mu-\sigma^2/2$とモーメントの指数を計算し、両者の関係を説明できる。
+\item 線形化による判定と、行列の系が雑音で安定になる例を、自分で計算できる。
+\item 平均が発散するのに道が$0$に収束するとき、標本平均が平均を再現するのに必要な標本数を見積もれる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad PR4（伊藤解析とSDE基礎。SDEは確率微分方程式）の第3章（伊藤の公式）、第5章（ストラトノビッチ型との変換）、第6章（強解、爆発時刻）。PR3（確率過程とマルチンゲール）の第11章（連続時間のマルチンゲール）。PR2（測度論的確率論）の第2章（ボレル・カンテリの補題）、第3章（条件付き期待値）。M1（微積分・線形代数）第10章のリヤプノフ方程式。常微分方程式の安定性とリヤプノフの直接法はM5 第7章、線形化はM5 第8章を読んでいると分かりやすい。
+
+\noindent\textbf{この章の位置}\quad 第4章は1次元の拡散が端に近づくかどうかを、第8章は定常分布とそこへの収束を扱う。この章が扱うのは、\textbf{雑音が平衡点で消える}場合に、平衡点の近くから出た解が近くにとどまるか、平衡点に近づくかである。このとき定常分布は平衡点に集中した分布（デルタ分布）を含むので、問うのは分布の形ではなく、道の行き先と速さである。常微分方程式の理論（M5）の確率版にあたる。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{証明なしに使う定理（番号はそれぞれの冊のもの）}\label{tab:07-pre}
+\begin{tabular}{L{50mm}L{106mm}}
+\toprule
+番号 & この章で使う形 \\
+\midrule
+PR4 定理6.13、系6.15、命題6.8 & 局所リプシッツ係数の最大解$(X,\zeta)$と爆発時刻。高々1次の増大なら爆発せず、モーメントが有限 \\
+PR4 定理3.7、定理3.10 & 伊藤の公式（全空間、開集合の上） \\
+PR4 補題6.4、補題6.3 & 確率積分のモーメント不等式（$p\ge2$）、グロンウォールの不等式 \\
+PR4 定理5.9 & ストラトノビッチ型と伊藤型の変換 \\
+PR3 定理11.9、定理11.12、定理11.22 & 非負の優マルチンゲールの収束、有界な停止時刻の任意停止、非負の局所マルチンゲールは優マルチンゲール \\
+PR2 補題2.14、定理3.11 & ボレル・カンテリの第1補題、条件付きイェンセンの不等式 \\
+M1 定理10.13 & 固有値の実部がすべて負の行列のリヤプノフ方程式 \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+{\small
+\begin{longtable}{L{34mm}L{122mm}}
+\caption{この章の記号}\label{tab:07-symbols}\\
+\toprule
+記号 & 意味 \\
+\midrule
+\endfirsthead
+\toprule
+記号 & 意味（続き） \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+$b$、$\sigma$、$a$、$W$ & ドリフト、$d\times m$の拡散係数、拡散行列$a=\sigma\sigma\transp$、$m$次元ブラウン運動 \\
+$\abs{\cdot}$ & ベクトルの長さ。行列には成分の2乗和の平方根 \\
+$X^x$、$\zeta$ & $x$から出る解と爆発時刻。$x$は明らかなとき省く \\
+$L$ & $LV=b\cdot\nabla V+\frac12\sum_{i,j}a_{ij}\partial_{ij}V$ \\
+$\tau_r$、$\rho_\delta$ & $\inf\{t<\zeta:\abs{X_t}\ge r\}$、$\inf\{t<\zeta:\abs{X_t}\le\delta\}$（空集合の下限は$\infty$） \\
+$V$、$m_\varepsilon$ & リヤプノフ関数、$m_\varepsilon=\min_{\abs y=\varepsilon}V(y)$ \\
+$\Lambda(p)$ & 線形の方程式の$p$次モーメントの指数（累積ハザードの$\Lambda$とは別） \\
+$\lambda_{\max}(Q)$、$\lambda_{\min}(Q)$ & 対称行列の最大、最小の固有値 \\
+$\eta$ & $\log V$の方法での減衰の率 \\
+$\nu$、$J$ & 回転の雑音の強さ、$90$度の回転の行列 \\
+$Z$ & 標準正規分布に従う確率変数（\cref{sec:07-sample}）。$\Phi$はその分布関数 \\
+\end{longtable}
+}
+
+\section{平均は増えるのに、道は0へ向かう}\label{sec:07-why}
+
+$\dd X_t=\frac14X_t\,\dd t+X_t\,\dd W_t$、$X_0=1$を考える。雑音がなければ$X_t=e^{t/4}$で、平衡点$0$から離れていく。雑音を入れた解は
+\begin{equation}\label{eq:07-gbm-intro}
+X_t=\exp\Bigl(-\frac t4+W_t\Bigr),\qquad \E[X_t]=e^{t/4}
+\end{equation}
+である（PR4 命題3.11）。$W_t/t\to0$（\cref{lem:07-lln}で示す）なので、ほとんどすべての道は$0$へ指数関数の速さで向かう。それでも平均は増え続ける（\cref{fig:07-paths}）。「$0$は安定か」という問いの答えは、道を見るか平均を見るかで逆になる。だから安定性は、何について述べるのかを決めて定義しなければならない。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.96\linewidth]{第1版/figs/ch07_paths.pdf}
+\caption{$\dd X=\frac14X\,\dd t+X\,\dd W$、$X_0=1$（縦軸は対数目盛）。(a)30本の道（灰色）、平均$e^{t/4}$（mean）と中央値$e^{-t/4}$（median）。(b)1000本の道の標本平均は、ある時刻から平均の理論値に追いつかなくなる（\cref{sec:07-sample}）。乱数のシードは固定してある。}
+\label{fig:07-paths}
+\end{figure}
+
+\noindent\textbf{基本の設定}\quad フィルトレーションは通常の条件をみたし、$W$は$m$次元のブラウン運動である。方程式は
+\begin{equation}\label{eq:07-sde}
+\dd X_t=b(X_t)\,\dd t+\sigma(X_t)\,\dd W_t,\qquad X_0=x\in\R^d\ \text{（定数）}
+\end{equation}
+で、次を仮定する。
+\begin{enumerate}[label=(S\arabic*),leftmargin=*]
+\item $b:\R^d\to\R^d$と$\sigma:\R^d\to\R^{d\times m}$は局所リプシッツ連続。
+\item $b(0)=0$、$\sigma(0)=0$。
+\end{enumerate}
+(S1)より、PR4 定理6.13の最大解$(X,\zeta)$がただ1つある（同じ$x$と$W$をもつ局所解と、定義される時刻の範囲で一致する）。$\zeta<\infty$なら$\abs{X_t}$は$\zeta$の手前で非有界になる。(S2)より$x=0$の解は$X\equiv0$である。これを\textbf{平衡点}$0$とよぶ。平衡点が$x_*$なら$X-x_*$を考えればよい。道は連続なので、下の定義に現れる集合はどれも事象である。
+
+\section{いくつもの「安定」}\label{sec:07-def}
+
+\begin{teigi}[安定性の5つの定義]\label{def:07-stab}
+(S1)(S2)のもとで、平衡点$0$について次のようにいう。
+\begin{enumerate}[label=(\Alph*),leftmargin=*]
+\item \emphx{確率安定}（stable in probability）：どの$\varepsilon>0$でも$\displaystyle\lim_{x\to0}\Prob\Bigl(\sup_{t<\zeta}\abs{X^x_t}\ge\varepsilon\Bigr)=0$。
+\item \emphx{確率的に漸近安定}：(A)に加えて$\displaystyle\lim_{x\to0}\Prob\bigl(\zeta=\infty,\ X^x_t\to0\bigr)=1$。
+\item \emphx{大域的に確率的漸近安定}：(A)に加えて、すべての$x$で$\Prob(\zeta=\infty,\ X^x_t\to0)=1$。
+\item \emphx{$p$次モーメント指数安定}（$p>0$）：定数$C,\lambda>0$があって、すべての$x$と$t\ge0$で$\zeta=\infty$（a.s.）かつ$\E\abs{X^x_t}^p\le C\abs x^pe^{-\lambda t}$。
+\item \emphx{概指数安定}（almost surely exponentially stable）：すべての$x$で$\zeta=\infty$（a.s.）かつ$\displaystyle\limsup_{t\to\infty}\frac1t\log\abs{X^x_t}<0$（a.s.。$\log0=-\infty$とする）。
+\end{enumerate}
+\end{teigi}
+
+(A)は「近くから出れば、大きい確率で\textbf{すべての時刻で}近くにとどまる」という性質で、時刻ごとの確率$\Prob(\abs{X_t}\ge\varepsilon)$が小さいことより強い。(B)(C)は行き先、(D)(E)は速さを述べる。(D)は平均についての、(E)は道についての主張である。(C)(D)(E)は大域的な性質で、局所的な版は\cref{sec:07-lin}で扱う。
+
+\textbf{定義に当てはまる例と当てはまらない例。}\quad \cref{eq:07-gbm-intro}の方程式は(E)をみたすが、$p=1$の(D)をみたさない。常微分方程式$\dot x_1=-x_2$、$\dot x_2=x_1$（$\sigma=0$）は、解が円を回るので(A)をみたすが(B)をみたさない。
+
+\section{原点に着かないことと、2つの判定法}\label{sec:07-lyap}
+
+常微分方程式では、$V$が解に沿って減る（$\dot V=b\cdot\nabla V\le0$）ことから安定性が出た（M5 定理7.3）。確率微分方程式では$V(X_t)$は道ごとには単調でない。そのかわり$LV\le0$なら$V(X_t)$は\textbf{平均として}減る、つまり優マルチンゲールになる。非負の優マルチンゲールは大きな値に届く確率が小さいので、これで(A)が出る。
+
+後で使う$V$は、$\abs x^p$（$p<1$）のように原点で微分できない。原点を避けて伊藤の公式を使うには、解が原点に着かないことが要る。
+
+\begin{hodai}[原点に有限の時刻で着かない]\label{lem:07-nohit}
+(S1)(S2)を仮定し、$x\ne0$とする。このとき確率$1$で、すべての$t<\zeta$で$X_t\ne0$である。\ \Shoumei
+\end{hodai}
+\begin{proof}
+$0<\delta<\abs x<n$とする。(S1)(S2)より、$\abs y\le n$で$\abs{b(y)}\le K\abs y$、$\abs{\sigma(y)}\le K\abs y$となる定数$K$がある。$V=\abs y^{-2}$を$y\ne0$で計算すると
+\[
+LV=-\frac{2\,y\cdot b}{\abs y^4}-\frac{\abs\sigma^2}{\abs y^4}+\frac{4\abs{\sigma\transp y}^2}{\abs y^6}\le\frac{2K+4K^2}{\abs y^2}=cV\qquad(c=2K+4K^2).
+\]
+$\theta=\rho_\delta\wedge\tau_n$とする。$s\le\theta$で$X_s$は$\delta\le\abs y\le n$にあるので、$e^{-cs}V(X_s)$に伊藤の公式を使える（下の\cref{lem:07-ito}）。ドリフトの部分は$e^{-cs}(LV-cV)\le0$だから、$\E\bigl[e^{-c(t\wedge\theta)}V(X_{t\wedge\theta})\bigr]\le\abs x^{-2}$である。事象$\{\rho_\delta\le t\wedge\tau_n\}$の上で左辺の中身は$e^{-ct}\delta^{-2}$以上なので
+\[
+\Prob(\rho_\delta\le t\wedge\tau_n)\le\delta^2e^{ct}\abs x^{-2}.
+\]
+$X$が$t\wedge\tau_n$までに$0$に着けば、どの$\delta$でも左の事象が起こる。$\delta\to0$として、その確率は$0$である。$t,n$を自然数の列で$\infty$にすればよい（$\tau_n$は$\zeta$に増加する）。
+\end{proof}
+
+\begin{hodai}[輪の形の領域での伊藤の公式]\label{lem:07-ito}
+(S1)を仮定する。$0\le\delta<r$、$K=\{\delta\le\abs y\le r\}$とし、$V$は$K$を含むある開集合で$C^2$級、$x$は$K$の内部の点、$\theta$は$X$が$K$の内部を出る時刻以下の停止時刻とする。定数$c$に対し
+\[
+e^{c(t\wedge\theta)}V(X_{t\wedge\theta})=V(x)+\int_0^{t\wedge\theta}e^{cs}(LV+cV)(X_s)\,\dd s+N_t
+\]
+で、$N_t=\int_0^t\ind_{\{s\le\theta\}}e^{cs}(\nabla V\transp\sigma)(X_s)\,\dd W_s$はマルチンゲールである。\ \Shoumei
+\end{hodai}
+\begin{proof}
+切り落とし関数を掛けて、$K$の近くで$V$に一致し、全空間で$C^2$級の関数$\widetilde V$を作る。停止した過程$X_{t\wedge\theta}=x+\int_0^t\ind_{\{s\le\theta\}}b(X_s)\,\dd s+\int_0^t\ind_{\{s\le\theta\}}\sigma(X_s)\,\dd W_s$は連続セミマルチンゲールで、$K$を出ない。$e^{ct}\widetilde V$にPR4 定理3.7を使えば式が出る。$N$の被積分過程は$[0,t]$で有界なので、$N$はマルチンゲールである。
+\end{proof}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=1.0,every node/.style={font=\small}]
+\fill[bkblue!10] (0,0) circle (2.0); \fill[white] (0,0) circle (0.55);
+\draw[bkblue,thick] (0,0) circle (2.0) (0,0) circle (0.55);
+\draw[bkred,thick] plot[smooth] coordinates {(0.9,0.5) (1.15,0.95) (0.6,1.15) (0.2,0.9) (-0.45,1.0) (-0.7,0.45) (-1.2,0.55) (-1.3,-0.1) (-0.9,-0.6) (-0.45,-0.33)};
+\fill (0.9,0.5) circle (1.6pt) node[right]{$x$}; \fill (0,0) circle (1.4pt) node[below]{$0$};
+\node at (1.75,-1.6) {$\abs y=\varepsilon$}; \node at (0.75,-0.55) {$\abs y=\delta$};
+\node[align=left,anchor=west] at (2.6,0.9) {外側に出る確率は\\$V(x)/m_\varepsilon$以下};
+\node[align=left,anchor=west] at (2.6,-0.5) {内側の円は$\delta\to0$で消す。\\道は$0$に着かないので、\\有限の時間では内側の円にも\\触れなくなる};
+\end{tikzpicture}
+\caption{判定法の証明の作り。$V$が微分できるのは原点の外だけなので、まず輪の中で止め、あとで内側の半径$\delta$を$0$にする。}
+\label{fig:07-annulus}
+\end{figure}
+
+\begin{teiri}[確率安定の判定]\label{thm:07-stab}
+(S1)(S2)に加えて、次を仮定する。$0<R\le\infty$、$B_R=\{\abs y<R\}$とする。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $V:B_R\to[0,\infty)$は連続で、$V(0)=0$、$y\ne0$で$V(y)>0$。
+\item $V$は$B_R\setminus\{0\}$で$C^2$級。
+\item $B_R\setminus\{0\}$で$LV\le0$。
+\end{enumerate}
+このとき$0$は確率安定である。さらに$0<\abs x<\varepsilon<R$なら$\displaystyle\Prob\Bigl(\sup_{t<\zeta}\abs{X_t}\ge\varepsilon\Bigr)\le\frac{V(x)}{m_\varepsilon}$。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$0<\delta<\abs x$とし、$\theta_\delta=\rho_\delta\wedge\tau_\varepsilon$、$Y^\delta_t=V(X_{t\wedge\theta_\delta})$とする。\cref{lem:07-ito}（$c=0$。(H2)を使う）と(H3)より、$Y^\delta$は「定数$+$非増加の過程$+$マルチンゲール」なので優マルチンゲールである。$\delta\to0$とする。$t\wedge\tau_\varepsilon<\zeta$である（$\tau_\varepsilon=\infty$なら$\zeta=\infty$となる。PR4 定理6.13(a)）。\cref{lem:07-nohit}より、道は$[0,t\wedge\tau_\varepsilon]$で$0$を通らないので、$\abs{X}$の最小値は正で、小さい$\delta$では$t\wedge\theta_\delta=t\wedge\tau_\varepsilon$となる。よって$Y^\delta_t\to Y_t=V(X_{t\wedge\tau_\varepsilon})$（a.s.）で、(H1)よりこれらは$\max_{\abs y\le\varepsilon}V$以下である。有界収束定理は条件付き期待値にも使えるので、$Y$も優マルチンゲールで、$\E Y_t\le V(x)$。
+
+$\{\tau_\varepsilon\le t\}$の上で$\abs{X_{\tau_\varepsilon}}=\varepsilon$だから$Y_t\ge m_\varepsilon$で、(H1)より$m_\varepsilon>0$である。よって$\Prob(\tau_\varepsilon\le t)\le V(x)/m_\varepsilon$。$t\to\infty$として不等式を得る。(H1)の連続性と$V(0)=0$より、$x\to0$で右辺は$0$になる。
+\end{proof}
+
+\begin{rei}[$V$が原点で微分できなくてよいことの効き目]\label{ex:07-power}
+$\dd X=\mu X\,\dd t+\sigma X\,\dd W$（1次元、$\sigma\ne0$）で$V=\abs x^p$とすると
+\[
+LV=p\Bigl(\mu+\frac{(p-1)\sigma^2}2\Bigr)\abs x^p.
+\]
+$\mu<\sigma^2/2$なら、$0<p<1-2\mu/\sigma^2$で$LV<0$となり、\cref{thm:07-stab}より$0$は確率安定である。$0<\mu<\sigma^2/2$では$p<1$でなければならず、$V$は原点で微分できない。原点を含めて$C^2$級の$V=x^2$では$LV=(2\mu+\sigma^2)x^2>0$で、判定できない。
+\end{rei}
+
+\textbf{仮定を1つ外すと}（残りはみな成り立つ）。
+\begin{itemize}
+\item (H1)の正値性を外す：$\dd X=X\,\dd t$、$V\equiv0$。$LV=0$だが、$x\ne0$の解は$xe^t$で、安定でない。
+\item (H1)の連続性を外す：同じ方程式で$V(0)=0$、$y\ne0$で$V(y)=1$。(H2)(H3)と正値性は成り立つ。
+\item (H3)を外す：同じ方程式で$V=x^2$。
+\item (S2)の$\sigma(0)=0$を外す：$\dd X=\dd W$、$V=\sqrt{\abs x}$。$b=0$で、$x\ne0$で$LV=\frac12V''=-\frac18\abs x^{-3/2}<0$だから(H1)--(H3)はみな成り立つ。それでも$x+W_t$は確率$1$で$\abs{x+W_t}\ge\varepsilon$となる。原点を通る道では、$V$の尖りのため伊藤の公式の形が崩れる。\cref{lem:07-nohit}が要る理由である。
+\end{itemize}
+
+\begin{teiri}[確率的漸近安定の判定]\label{thm:07-asy}
+\cref{thm:07-stab}の仮定(S1)(S2)(H1)(H2)に加えて、
+\begin{enumerate}[label=(H\arabic*),leftmargin=*,start=4]
+\item $B_R\setminus\{0\}$で$LV<0$。
+\end{enumerate}
+を仮定する。このとき$0$は確率的に漸近安定である。さらに、次の(H5)も成り立てば、$0$は大域的に確率的漸近安定である。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*,start=5]
+\item $R=\infty$で、$\abs y\to\infty$のとき$V(y)\to\infty$。\ \Shoumei
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+(H4)は(H3)を含むので、(A)は\cref{thm:07-stab}から出る。$0<\abs x<\varepsilon<R$とする。$0<\delta<\abs x$に対し$\theta=\rho_\delta\wedge\tau_\varepsilon$とする。$b,\sigma$が連続で(H2)より$LV$は$y\ne0$で連続だから、(H4)より$\delta\le\abs y\le\varepsilon$で$LV\le-\kappa$となる$\kappa>0$がある。\cref{lem:07-ito}の平均をとると$0\le\E V(X_{t\wedge\theta})\le V(x)-\kappa\,\E[t\wedge\theta]$。$t\to\infty$として$\E\theta\le V(x)/\kappa<\infty$、特に$\theta<\infty$（a.s.）である。
+
+したがって$\{\tau_\varepsilon=\infty\}$の上では、すべての$\delta=\abs x/k$で$\rho_\delta<\infty$となる。道は$0$を通らない（\cref{lem:07-nohit}）ので、有限の区間では$\abs X$の下限は正であり、$\liminf_{t\to\infty}\abs{X_t}=0$である。一方、$Y_t=V(X_{t\wedge\tau_\varepsilon})$は非負の優マルチンゲール（\cref{thm:07-stab}の証明）だから、a.s.で収束する（PR3 定理11.9(b)）。$\{\tau_\varepsilon=\infty\}$の上では$Y_t=V(X_t)$で、$\abs{X_t}\to0$となる時刻の列に沿って$V(X_t)\to0$だから、極限は$0$である。$0<\delta'\le\abs y\le\varepsilon$で$V$の下限は正なので、$V(X_t)\to0$から$X_t\to0$が出る。以上より
+\begin{equation}\label{eq:07-asy}
+\Prob(\zeta=\infty,\ X_t\to0)\ge\Prob(\tau_\varepsilon=\infty)\ge1-\frac{V(x)}{m_\varepsilon}.
+\end{equation}
+$x\to0$で右辺は$1$になる。(H5)があれば、$x\ne0$を固定して$\varepsilon\to\infty$とすると$m_\varepsilon\to\infty$だから、左辺は$1$である。$x=0$では明らかに成り立つ。
+\end{proof}
+
+\begin{reidai}[雑音のある3次の引き戻し]\label{reidai:07-cubic}
+$\dd X=(-X+X^3)\,\dd t+X\,\dd W$で、$0$は確率的に漸近安定か。
+
+\noindent\textbf{解}\quad (S1)(S2)は成り立つ。$V=x^2$とすると$LV=2x(-x+x^3)+x^2=-x^2+2x^4$で、$0<\abs x<1/\sqrt2$では負である。$R=1/\sqrt2$として(H1)(H2)(H4)が成り立つので、\cref{thm:07-asy}より\textbf{確率的に漸近安定}である。\cref{eq:07-asy}より、$\abs x<\varepsilon<R$なら、$0$に収束する確率は$1-x^2/\varepsilon^2$以上である。全域では$LV<0$でなく、この$V$では大域的な結論は出ない。
+\end{reidai}
+
+(H4)を(H3)に弱めると、回転$\dot x_1=-x_2$、$\dot x_2=x_1$（$V=\abs x^2$、$LV=0$）のように漸近安定でない例がある。(H5)の必要性は\cref{cex:07-atan}で見る。
+
+\section{速さ：モーメントと道}\label{sec:07-moment}
+
+\begin{teiri}[$p$次モーメント指数安定の判定]\label{thm:07-mom}
+(S1)(S2)に加えて、次を仮定する。定数$p,c,c_1,c_2>0$と、$\R^d\setminus\{0\}$で$C^2$級の関数$V$があって
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $y\ne0$で$c_1\abs y^p\le V(y)\le c_2\abs y^p$。
+\item $y\ne0$で$LV\le-cV$。
+\end{enumerate}
+このとき$\zeta=\infty$（a.s.）で、$\E\abs{X^x_t}^p\le(c_2/c_1)\abs x^pe^{-ct}$である。つまり(D)が成り立つ。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$x=0$は明らかである。$0<\delta<\abs x<n$、$\theta=\rho_\delta\wedge\tau_n$とする。\cref{lem:07-ito}と(H2)より$\E\bigl[e^{c(t\wedge\theta)}V(X_{t\wedge\theta})\bigr]\le V(x)$。$\delta\to0$とする。\cref{lem:07-nohit}より$X_{t\wedge\tau_n}\ne0$で、小さい$\delta$では$t\wedge\theta=t\wedge\tau_n$である。中身は$e^{ct}c_2n^p$以下なので、有界収束定理から$\E\bigl[e^{c(t\wedge\tau_n)}V(X_{t\wedge\tau_n})\bigr]\le V(x)$。(H1)より、$\{\tau_n\le t\}$の上で$V(X_{\tau_n})\ge c_1n^p$だから$\Prob(\tau_n\le t)\le V(x)/(c_1n^p)\to0$で、$\zeta=\infty$である。ファトゥの補題で$n\to\infty$として$e^{ct}\E V(X_t)\le V(x)$。(H1)の2つの不等式を使えば結論になる。
+\end{proof}
+
+\textbf{具体例。}\quad $\dd X=-X\,\dd t+X\,\dd W$で$V=\abs x^{3/2}$をとると、$LV=\frac32(-1+\frac14)V=-\frac98V$で、$\E\abs{X_t}^{3/2}\le\abs x^{3/2}e^{-9t/8}$（\cref{prop:07-gbm}より実は等号）。
+
+\textbf{仮定を1つ外すと。}\quad (H1)の下からの評価を外す：$\R^2$で$\dot x_1=-x_1$、$\dot x_2=0$、$V=x_1^2$。$V\le\abs x^2$と$LV=-2V$は成り立つが、$\abs{X_t}$は$\abs{x_2}$より小さくならない。(S2)の$\sigma(0)=0$を外す：$\dd X=-X\,\dd t+\dd W$、$V=\sqrt{\abs x}$。$x\ne0$で$LV=-\frac12V-\frac18\abs x^{-3/2}\le-\frac12V$となり、(H1)(H2)は成り立つ。しかし$X_t$の分布は$\Normal(xe^{-t},(1-e^{-2t})/2)$で、$\E\sqrt{\abs{X_t}}$は正の値に収束する。(H1)の上からの評価と(H2)の必要性は、ここでは調べていない（(H2)を$LV\le0$に弱めれば、回転が反例になる）。
+
+\begin{teiri}[高々1次の増大のもとで、モーメントから道へ]\label{thm:07-path}
+(S1)に加えて、次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item すべての$y$で$\abs{b(y)}+\abs{\sigma(y)}\le K\abs y$（これは(S2)を含む）。
+\item ある$p,\lambda,C>0$で、すべての$x$と$t\ge0$で$\E\abs{X^x_t}^p\le C\abs x^pe^{-\lambda t}$。
+\end{enumerate}
+このとき次が成り立つ。(a) a.s.で$\limsup_{t\to\infty}t^{-1}\log\abs{X_t}\le-\lambda/p$（(E)）。(b) 定数$C'$があって$\Prob(\sup_{t\ge0}\abs{X_t}\ge\varepsilon)\le C'\abs x^p/\varepsilon^p$。(c) $0$は大域的に確率的漸近安定である（(C)）。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(H1)より爆発せず、モーメントは有限である（PR4 系6.15、命題6.8）。$x\ne0$とする（$x=0$は明らか）。\cref{lem:07-nohit}より$X_n\ne0$である。鍵は、区間$[n,n+1]$の上限を$X_n$の大きさで抑えることである。
+
+\textbf{上限の評価。}\quad $q=\max(p,2)$、$F\in\mathcal F_n$とし、$G=\ind_F/\abs{X_n}$（$\mathcal F_n$-可測）、$\theta_k=\inf\{s\ge n:\abs{X_s}\ge k\abs{X_n}\}$、$U_s=GX_{s\wedge\theta_k}$とする。$\abs{U_s}\le k$である。$G$は時刻$n$で決まるので、$n$より後の積分の中に入れてよく
+\[
+U_s=GX_n+\int_n^s\ind_{\{r\le\theta_k\}}G\,b(X_r)\,\dd r+\int_n^s\ind_{\{r\le\theta_k\}}G\,\sigma(X_r)\,\dd W_r .
+\]
+(H1)より被積分過程の大きさは$K\abs{U_r}$以下で、$\abs{GX_n}=\ind_F$である。$u(s)=\E\sup_{n\le r\le s}\abs{U_r}^q$とおき、$\abs{\alpha+\beta+\gamma}^q\le3^{q-1}(\abs\alpha^q+\abs\beta^q+\abs\gamma^q)$、ヘルダーの不等式、PR4 補題6.4（定数$K_q$。$s-n\le1$）を使うと
+\[
+u(s)\le3^{q-1}\Bigl\{\Prob(F)+K^q(1+K_q)\int_n^su(r)\,\dd r\Bigr\}.
+\]
+グロンウォールの不等式より$u(n+1)\le C_q\Prob(F)$で、$C_q=3^{q-1}\exp\{3^{q-1}K^q(1+K_q)\}$は$n,k,F,x$によらない。$k\to\infty$として（単調収束）、$S_n=\sup_{n\le s\le n+1}\abs{X_s}/\abs{X_n}$は$\E[\ind_FS_n^q]\le C_q\Prob(F)$をみたす。$F$は任意なので$\E[S_n^q\mid\mathcal F_n]\le C_q$。$p\le q$と条件付きイェンセンの不等式（PR2 定理3.11）より$\E[S_n^p\mid\mathcal F_n]\le C_q^{p/q}$。よって(H2)から
+\begin{equation}\label{eq:07-sup}
+\E\Bigl[\sup_{n\le s\le n+1}\abs{X_s}^p\Bigr]=\E\bigl[\abs{X_n}^p\,\E[S_n^p\mid\mathcal F_n]\bigr]\le C_q^{p/q}C\abs x^pe^{-\lambda n}.
+\end{equation}
+
+\textbf{(a)}\ $0<\varepsilon'<\lambda$とする。マルコフの不等式と\cref{eq:07-sup}より、$\Prob(\sup_{[n,n+1]}\abs{X_s}^p>e^{-(\lambda-\varepsilon')n})\le\mathrm{const}\cdot e^{-\varepsilon'n}$で、和が有限である。ボレル・カンテリの補題（PR2 補題2.14）より、大きい$n$では$[n,n+1]$で$p\log\abs{X_s}\le-(\lambda-\varepsilon')n$。$s$で割って$n\to\infty$とし、$\varepsilon'$を有理数の列で$0$にする。\textbf{(b)}\ \cref{eq:07-sup}を$n$について加え、マルコフの不等式を使う。$C'=C_q^{p/q}C/(1-e^{-\lambda})$である。\textbf{(c)}\ (b)が(A)を、(a)がすべての$x$で$X_t\to0$を与える。
+\end{proof}
+
+\textbf{具体例}は上の$\dd X=-X\,\dd t+X\,\dd W$である（$K=2$、$p=\frac32$、$\lambda=\frac98$）。(H1)を外した版が成り立つかどうかは、この章では確かめていない。なお(D)は、小さい指数に引き継がれる。$0<q<p$なら、イェンセンの不等式より$\E\abs{X_t}^q\le(\E\abs{X_t}^p)^{q/p}\le C^{q/p}\abs x^qe^{-\lambda qt/p}$である。大きい指数には引き継がれない（\cref{sec:07-gbm}）。
+
+\section{\texorpdfstring{$\log V$}{log V}の方法：道の指数を直接押さえる}\label{sec:07-log}
+
+道の速さを知りたいなら、$\log\abs{X_t}$を直接調べるほうが鋭い。$\log V(X_t)$は「時間に比例して下がる部分」と「局所マルチンゲール」に分かれる。後者が$t$より遅く増えることを保証するのが次の補題である。
+
+\begin{hodai}[指数不等式と大数の法則]\label{lem:07-lln}
+$H$は$\R^m$値の発展的可測過程で、すべての$t$で$\int_0^t\abs{H_s}^2\dd s<\infty$（a.s.）とする。$N_t=\int_0^tH_s\cdot\dd W_s$、$\langle N\rangle_t=\int_0^t\abs{H_s}^2\dd s$とする。
+(a) $\alpha,\beta>0$、$T>0$なら$\Prob\bigl(\sup_{t\le T}\{N_t-\frac\alpha2\langle N\rangle_t\}\ge\beta\bigr)\le e^{-\alpha\beta}$。
+(b) さらに定数$M$で$\abs{H_s}^2\le M$なら、a.s.で$N_t/t\to0$。\ \Shoumei
+\end{hodai}
+\begin{proof}
+(a) $\mathcal Z_t=\exp(\alpha N_t-\frac{\alpha^2}2\langle N\rangle_t)$は、伊藤の公式より$\dd\mathcal Z=\alpha\mathcal Z\,H\cdot\dd W$をみたすので、非負の局所マルチンゲールで$\mathcal Z_0=1$、したがって優マルチンゲールである（PR3 定理11.22）。$\theta=\inf\{t:N_t-\frac\alpha2\langle N\rangle_t\ge\beta\}$は停止時刻で、有界な停止時刻の任意停止定理（PR3 定理11.12を$-\mathcal Z$に使う）より$\E\mathcal Z_{\theta\wedge T}\le1$。$\{\theta\le T\}$の上で$\mathcal Z_\theta=e^{\alpha\beta}$だから、主張が出る。
+
+(b) $M>0$としてよい。$\varepsilon>0$に対し$\alpha=\varepsilon/M$、$\beta=\varepsilon n$、$T=n$とし、(a)を$N$と$-N$に使う。失敗の確率は$2e^{-\varepsilon^2n/M}$以下で、$n$について和が有限である。ボレル・カンテリの補題より、大きい$n$では、すべての$t\le n$で$\abs{N_t}\le\frac\alpha2\langle N\rangle_t+\beta\le\frac{\varepsilon t}2+\varepsilon n$。$t\in[n-1,n]$、$n\ge2$なら$\abs{N_t}/t\le\frac\varepsilon2+\frac{\varepsilon n}{n-1}\le\frac{5\varepsilon}2$である。
+\end{proof}
+
+(b)の有界性を外すと成り立たない例：$H_s=s$では$N_t/t$は$\Normal(0,t/3)$に従い、$0$に近づかない。
+
+\begin{teiri}[$\log V$による概指数安定の判定]\label{thm:07-log}
+(S1)(S2)を仮定する。$V$は$\R^d\setminus\{0\}$で$C^2$級の正の関数で、$g=\sigma\transp\nabla V/V$（$\R^m$値）とおく。定数$p,c_1,c_2>0$、$M\ge0$があって、$y\ne0$で$\abs{g(y)}^2\le M$とする。$x\ne0$とする。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $y\ne0$で$V\ge c_1\abs y^p$、$\dfrac{LV}V-\dfrac{\abs g^2}2\le-\eta$（$\eta$は実数の定数）なら、$\zeta=\infty$で、$\displaystyle\limsup_{t\to\infty}\frac1t\log\abs{X_t}\le-\frac\eta p$（a.s.）。
+\item $\zeta=\infty$（a.s.）で、$y\ne0$で$V\le c_2\abs y^p$、$\dfrac{LV}V-\dfrac{\abs g^2}2\ge\eta'$なら、$\displaystyle\liminf_{t\to\infty}\frac1t\log\abs{X_t}\ge\frac{\eta'}p$（a.s.）。
+\end{enumerate}
+特に(a)で$\eta>0$なら$0$は概指数安定である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+道は$0$を通らない（\cref{lem:07-nohit}）ので、停止した過程$X_{\cdot\wedge\tau_n}$は$\R^d\setminus\{0\}$にある。$\partial_{ij}\log V=\partial_{ij}V/V-\partial_iV\partial_jV/V^2$に注意して、PR4 定理3.10を使うと
+\begin{equation}\label{eq:07-log}
+\log V(X_{t\wedge\tau_n})=\log V(x)+\int_0^{t\wedge\tau_n}\Bigl(\frac{LV}V-\frac{\abs g^2}2\Bigr)(X_s)\,\dd s+N_{t\wedge\tau_n},\qquad N_t=\int_0^t\ind_{\{s<\zeta\}}g(X_s)\cdot\dd W_s .
+\end{equation}
+被積分過程は適合で有界なので、$N$はすべての$t$で定義される。(a)では右辺が$\log V(x)-\eta(t\wedge\tau_n)+N_{t\wedge\tau_n}$以下である。$\{\zeta\le T\}$の上では、左辺は$t=T$で$\log V(X_{\tau_n})\ge\log c_1+p\log n\to\infty$となるが、右辺は$\log V(x)+\abs\eta T+\sup_{[0,T]}\abs N$で抑えられる。よって$\Prob(\zeta\le T)=0$。$n\to\infty$として$p\log\abs{X_t}\le\log V(x)-\log c_1-\eta t+N_t$。\cref{lem:07-lln}(b)より$N_t/t\to0$である。(b)は、\cref{eq:07-log}の不等号を逆にして同じように示せる。
+\end{proof}
+
+\textbf{具体例}は1次元の線形の方程式で、$V=\abs x$とすると$g=\sigma\sgn x$、$LV/V-g^2/2=\mu-\sigma^2/2$である。(a)(b)の両方が使え、指数が一致する。有界性$\abs g^2\le M$は\cref{lem:07-lln}(b)を使うために置いた。定理の結論に本当に必要かは確かめていない。なお$V=\abs x$では、(S1)(S2)から$\abs{\sigma(x)/x}$は原点の近くで自動的に有界で、条件になるのは遠方だけである。
+
+\section{定義どうしの関係}\label{sec:07-rel}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[>={Stealth[length=2mm]},every node/.style={font=\small},
+  box/.style={draw=bkblue,rounded corners=2pt,align=center,inner sep=4pt,minimum width=30mm}]
+\node[box] (D) at (0,1.6) {(D) $p$次モーメント\\指数安定};
+\node[box] (E) at (5.4,1.6) {(E) 概指数安定};
+\node[box] (C) at (0,-0.2) {(C) 大域的に\\確率的漸近安定};
+\node[box] (B) at (5.4,-0.2) {(B) 確率的に\\漸近安定};
+\node[box] (A) at (10.4,-0.2) {(A) 確率安定};
+\draw[->,thick] (C) -- (B); \draw[->,thick] (B) -- (A);
+\draw[->,thick,densely dashed] (D) -- node[above]{$(\ast)$} (E);
+\draw[->,thick,densely dashed] (D) -- node[left]{$(\ast)$} (C);
+\end{tikzpicture}
+\caption{含意。実線は定義から、破線の$(\ast)$は高々1次の増大$\abs b+\abs\sigma\le K\abs x$のもとで成り立つ（\cref{thm:07-path}）。}
+\label{fig:07-map}
+\end{figure}
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{成り立たない向きと、その反例}\label{tab:07-imp}
+\begin{tabular}{L{30mm}L{126mm}}
+\toprule
+成り立たない含意 & 反例 \\
+\midrule
+(A)$\Rightarrow$(B) & 回転$\dot x_1=-x_2$、$\dot x_2=x_1$ \\
+(B)$\Rightarrow$(C) & \cref{cex:07-atan} \\
+(C)$\Rightarrow$(E)、(D) & $\dot x=-x^3$。解は$x/\sqrt{1+2x^2t}$で、$0$へ$t^{-1/2}$の速さでしか近づかない \\
+(E)$\Rightarrow$(D) & \cref{cex:07-slow}（高々1次の増大をみたす） \\
+(D$_p$)$\Rightarrow$(D$_q$)、$q>p$ & \cref{prop:07-gbm}の線形の方程式 \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\noindent (E)$\Rightarrow$(A)と、増大の条件なしの(D)$\Rightarrow$(A)、(E)は、この章では調べていない。
+
+\begin{hanrei}[$V$が非有界でないと、大域的とは限らない]\label{cex:07-atan}
+$\dd X=\dfrac{X^3}{1+X^2}\,\dd t+X\,\dd W$を考える。(S1)(S2)と高々1次の増大が成り立つ。$x>0$で$s(x)=\arctan x$とすると$Ls=\frac{x^3}{(1+x^2)^2}-\frac{x^2}2\cdot\frac{2x}{(1+x^2)^2}=0$である。$V(x)=\sqrt{\arctan\abs x}$は、$x\ne0$で
+\[
+LV=-\frac{(s')^2x^2}{8s^{3/2}}=-\frac{x^2}{8(1+x^2)^2(\arctan\abs x)^{3/2}}<0
+\]
+（$x<0$は対称性による）。よって(H1)(H2)(H4)が$R=\infty$で成り立ち、$0$は確率的に漸近安定である。(H5)だけが成り立たない（$V\le\sqrt{\pi/2}$）。
+
+大域的でないことを示す。$x>0$とする。$X_t>0$（\cref{lem:07-nohit}）で、$s(X_t)=\arctan x+\int_0^t\frac{X_r}{1+X_r^2}\dd W_r$は有界なマルチンゲールだから、a.s.で極限$s_\infty\in[0,\pi/2]$をもち、$\E s_\infty=\arctan x$、$\E\int_0^\infty\frac{X_r^2}{(1+X_r^2)^2}\dd r\le(\pi/2)^2$である。もし$s_\infty\in(0,\pi/2)$なら$X_t\to\tan s_\infty>0$で、この積分は発散する。よって$s_\infty$は$0$か$\pi/2$で、
+\[
+\Prob(X_t\to0)=\Prob(s_\infty=0)=1-\frac{2\arctan x}\pi<1.
+\]
+\end{hanrei}
+
+\begin{hanrei}[道ごとの指数的な減衰は、平均の評価を与えない]\label{cex:07-slow}
+常微分方程式$\dot x=-x/(1+x^2)$（$\sigma=0$）を考える。解は$x\ne0$で$\frac{x(t)^2}2+\log\abs{x(t)}=\frac{x^2}2+\log\abs x-t$をみたすので、$\log\abs{x(t)}\le\frac{x^2}2+\log\abs x-t$で、$\limsup t^{-1}\log\abs{x(t)}\le-1$（(E)）。しかし$\frac{\dd}{\dd t}x^2=-2x^2/(1+x^2)\ge-2$だから、$t=x^2/4$では$x(t)^2\ge x^2/2$で、$\abs{x(t)}^p\ge2^{-p/2}\abs x^p$である。$C\abs x^pe^{-\lambda x^2/4}$は$\abs x$が大きいとこれより小さいので、どの$p>0$でも(D)は成り立たない。
+\end{hanrei}
+
+\section{線形の1次元の方程式}\label{sec:07-gbm}
+
+\begin{meidai}[道の指数とモーメントの指数]\label{prop:07-gbm}
+$\mu,\sigma$は実数、$\dd X=\mu X\,\dd t+\sigma X\,\dd W$、$x\ne0$とする。このとき
+\[
+\lim_{t\to\infty}\frac1t\log\abs{X_t}=\mu-\frac{\sigma^2}2\ \ \text{（a.s.）},\qquad\E\abs{X_t}^p=\abs x^pe^{\Lambda(p)t},\quad\Lambda(p)=p\mu+\frac{p(p-1)}2\sigma^2\quad(p>0).
+\]
+$\sigma\ne0$なら、(D)が成り立つのは$p<1-2\mu/\sigma^2$のとき、そのときに限る。(E)と確率的漸近安定は$\mu<\sigma^2/2$で成り立つ。\ \Shoumei
+\end{meidai}
+\begin{proof}
+解は$X_t=x\exp\{(\mu-\sigma^2/2)t+\sigma W_t\}$である（PR4 命題3.11）。$W_t/t\to0$（\cref{lem:07-lln}(b)、$H=1$）より第1式。$\E e^{p\sigma W_t}=e^{p^2\sigma^2t/2}$より第2式。(D)は$\Lambda(p)<0$と同じで、$p>0$では$\mu+(p-1)\sigma^2/2<0$と同じである。$\mu<\sigma^2/2$なら小さい$p$で(D)が成り立つので、\cref{thm:07-path}より確率的漸近安定（大域的）である。
+\end{proof}
+
+\noindent 2つの指数は
+\[
+\Lambda'(0)=\mu-\frac{\sigma^2}2
+\]
+で結ばれる。$\Lambda$は凸な2次式で$\Lambda(0)=0$、原点での傾きが道の指数、大きい$p$での値がまれな大きい道の効き目を表す（\cref{fig:07-moment}）。$p$を$0$に近づけると$p$次モーメントは$\E\abs{X_t}^p\approx1+p\,\E\log\abs{X_t}$となり、典型的な道を見るようになる。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=90mm,height=50mm,xlabel={$p$},ylabel={$\Lambda(p)$},domain=0:1.1,samples=60,axis lines=left,
+  legend style={font=\small,draw=none,at={(0.05,0.98)},anchor=north west},tick label style={font=\small}]
+\addplot[bkblue,thick]{-x/4+x^2/2};\addlegendentry{$\Lambda(p)$}
+\addplot[bkred,dashed]{-x/4};\addlegendentry{原点の接線$p(\mu-\sigma^2/2)$}
+\addplot[gray,thin]{0};
+\addplot[only marks,mark=*] coordinates {(0.5,0) (1,0.25)};
+\node[font=\small,anchor=south east] at (axis cs:0.5,0) {$p=\frac12$};
+\end{axis}
+\end{tikzpicture}
+\caption{$\mu=\frac14$、$\sigma=1$のモーメントの指数。$0<p<\frac12$で$p$次モーメントは減り、$p>\frac12$で増える。$p=1$の値は平均の指数$\mu=\frac14$である。}
+\label{fig:07-moment}
+\end{figure}
+
+\begin{center}\small
+\begin{tabular}{lccc}
+\toprule
+母数（$\sigma\ne0$） & 雑音なしの$0$ & 道（(E)） & $\E\abs{X_t}$ \\
+\midrule
+$\mu<0$ & 安定 & $0$へ & $0$へ \\
+$0<\mu<\sigma^2/2$ & 不安定 & $0$へ & 発散 \\
+$\mu>\sigma^2/2$ & 不安定 & 発散 & 発散 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{伊藤型とストラトノビッチ型。}\quad 2行目は「雑音が不安定な平衡点を安定にする」ように見える。しかしこれは伊藤型で書いたときの話である。$\dd X=\mu X\,\dd t+\sigma X\circ\dd W$は、伊藤型では$\dd X=(\mu+\sigma^2/2)X\,\dd t+\sigma X\,\dd W$である（PR4 定理5.9）。\cref{prop:07-gbm}の$\mu$を$\mu+\sigma^2/2$に替えると、道の指数は$\mu$である。\textbf{1次元の線形の方程式では}、ストラトノビッチ型の雑音は道の指数を変えない。なめらかな雑音の極限はストラトノビッチ型になる（PR4 定理5.12）ので、環境の揺らぎをモデル化するときは、どちらの型で$\mu$を測ったのかを決めておく必要がある。
+
+\section{2次元以上では、雑音で安定にできる}\label{sec:07-rot}
+
+行列の場合、ストラトノビッチ型でも安定化が起こる。$A=\mathrm{diag}(1,-3)$では、雑音のない解$(x_1e^t,x_2e^{-3t})$は$x_1\ne0$なら発散する。ここに回転の雑音を入れる。$J=\bigl(\begin{smallmatrix}0&-1\\1&0\end{smallmatrix}\bigr)$とする。
+
+\begin{meidai}[回転の雑音による安定化]\label{prop:07-rot}
+$\nu>0$、$\dd X=AX\,\dd t+\nu JX\circ\dd W$（$W$は1次元）とする。$c_\nu=2/\nu^2$、
+\[
+m(\kappa)=\int_0^{2\pi}\cos\varphi\,e^{\kappa\cos\varphi}\,\dd\varphi\Big/\int_0^{2\pi}e^{\kappa\cos\varphi}\,\dd\varphi
+\]
+とおくと、すべての$x\ne0$で、a.s.に$\displaystyle\lim_{t\to\infty}\frac1t\log\abs{X_t}=-1+2m(c_\nu)\le-1+\frac4{\nu^2}$。特に$\nu>2$なら$0$は大域的に確率的漸近安定で、概指数安定である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+\textbf{極座標。}\quad 伊藤型では$\dd X=(A-\frac{\nu^2}2I)X\,\dd t+\nu JX\,\dd W$である（$J^2=-I$）。係数が大域リプシッツの方程式$\dd\theta=-2\sin2\theta\,\dd t+\nu\,\dd W$を解き、$\rho_t=\int_0^t(-1+2\cos2\theta_s)\,\dd s$とおいて、$Y_t=\abs xe^{\rho_t}(\cos\theta_t,\sin\theta_t)\transp$を作る（$\theta_0$は$x$の角度）。伊藤の公式で$\dd Y_1=\abs xe^{\rho}\{\cos\theta\,\dd\rho-\sin\theta\,\dd\theta-\frac{\nu^2}2\cos\theta\,\dd t\}$を計算し、$(-1+2\cos2\theta)\cos\theta+2\sin2\theta\sin\theta=\cos\theta$を使うと$\dd Y_1=(1-\frac{\nu^2}2)Y_1\,\dd t-\nu Y_2\,\dd W$。$Y_2$も同じ形で$\dd Y_2=(-3-\frac{\nu^2}2)Y_2\,\dd t+\nu Y_1\,\dd W$となる。解の一意性より$X=Y$で、$t^{-1}\log\abs{X_t}$の極限は$\rho_t/t$の極限である。
+
+\textbf{時間平均。}\quad $\varphi=2\theta$は$\dd\varphi=-4\sin\varphi\,\dd t+2\nu\,\dd W$をみたし、生成作用素は$L_\varphi h=2\nu^2h''-4\sin\varphi\,h'$である。$w(\varphi)=e^{c_\nu\cos\varphi}$、$m=m(c_\nu)$とする。$L_\varphi h=\cos\varphi-m$を解こう。$w'=-c_\nu\sin\varphi\,w$なので$2\nu^2(wh')'=w\,L_\varphi h$である。そこで$G(\varphi)=\int_0^\varphi(\cos s-m)w(s)\,\dd s$とし、$h'=G/(2\nu^2w)$、$h(\varphi)=\int_0^\varphi h'$とする。$m$の定義より$G(2\pi)=0$で$G$は周期$2\pi$、また$(\cos s-m)w(s)$は偶関数だから$G$は奇関数である。したがって$h'$は周期$2\pi$の奇関数で、1周期の積分は$0$、つまり$h$も周期的で有界である。伊藤の公式より
+\[
+h(\varphi_t)-h(\varphi_0)=\int_0^t(\cos\varphi_s-m)\,\dd s+2\nu\int_0^th'(\varphi_s)\,\dd W_s,
+\]
+よって
+\begin{equation}\label{eq:07-rot}
+\rho_t=(-1+2m)t+2\{h(\varphi_t)-h(\varphi_0)\}-4\nu\int_0^th'(\varphi_s)\,\dd W_s .
+\end{equation}
+$h'$は有界なので、\cref{lem:07-lln}(b)より$\rho_t/t\to-1+2m$。
+
+\textbf{不等式。}\quad $m(0)=0$で、$m'(\kappa)$は密度$\propto e^{\kappa\cos\varphi}$のもとでの$\cos\varphi$の分散だから$0$以上$1$以下である。よって$m(\kappa)\le\kappa$。
+
+\textbf{確率安定。}\quad $\nu>2$なら$\lambda=1-2m>0$である。$N_t=-4\nu\int_0^th'(\varphi_s)\dd W_s$は$\langle N\rangle_t\le Mt$（$M$は$x$によらない）をみたす。\cref{lem:07-lln}(a)で$\alpha=2\lambda/M$とし$T\to\infty$とすると、確率$1-e^{-\alpha\beta}$以上で、すべての$t$で$N_t\le\beta+\lambda t$、したがって\cref{eq:07-rot}より$\rho_t\le4\max\abs h+\beta$。$\beta$を大きくとれば$\Prob(\sup_t\abs{X_t}\ge\varepsilon)$は、$\abs x\to0$で$e^{-\alpha\beta}$以下になる。$\beta$は任意だから$0$になる。
+\end{proof}
+
+たとえば$\nu=3$なら指数は$-5/9$以下である。雑音は道を回し続け、伸びる方向（指数$1$）と縮む方向（指数$-3$）を交互に通らせる。強い雑音では角度が一様に近づき、指数は平均$(1-3)/2=-1$に近づく（$m(c_\nu)\to0$）。行列式は$e^{t\,\mathrm{tr}A}$のままなので（\cref{enshu:07-B1}）、$\mathrm{tr}A>0$なら、このような雑音では安定にできない。
+
+\textbf{型を取り違えない。}\quad 同じ係数を伊藤型$\dd X=AX\,\dd t+\nu JX\,\dd W$で書くと、$\dd\abs X^2=(2X\cdot AX+\nu^2\abs X^2)\,\dd t$となり、雑音は道を外へ押し出す。
+
+\textbf{一般の定理。}\quad アーノルド、クラウエル、ヴィーフシュトゥッツは、常微分方程式$\dot x=(A+F(t))x$（$A$は$d\times d$の定数行列、$F$は平均$0$の強定常な行列値の雑音）について、最大リヤプノフ指数は$\mathrm{tr}A/d$以上であり、どの$\varepsilon>0$にも指数を$\mathrm{tr}A/d+\varepsilon$以下にする雑音があること、したがって$\dot x=Ax$をこのような雑音で安定にできるのは$\mathrm{tr}A<0$のとき、そのときに限ることを示した\ \Inyou\cite{arnold1983}。ここに書いたのは要旨で確かめた範囲で、本文は読んでいないので、雑音の可積分性などの細かい条件は原論文によること。要旨は白色雑音の場合にも拡張できると述べているが、その場合の仮定と主張は確かめていないので、ここでは定常な雑音の主張だけを引く。
+
+\section{線形化による判定}\label{sec:07-lin}
+
+非線形の方程式の$0$の近くは、線形の部分で判定できるか。常微分方程式では$\mathrm Df(0)$の固有値の実部がすべて負なら指数安定であった（M5 定理8.3）。確率の場合は、雑音の係数も線形化し、二次形式の$V$を使う。
+
+\begin{teiri}[線形化による局所の安定性]\label{thm:07-lin}
+(S1)(S2)に加えて、次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $b(y)=Ay+r(y)$、$\sigma(y)=[B_1y,\dots,B_my]+q(y)$で、$\abs y\le R_0$では$\abs{r(y)}+\abs{q(y)}\le C_0\abs y^2$。
+\item 正定値の対称行列$Q$があって$A\transp Q+QA+\sum_{k=1}^mB_k\transp QB_k=-I$。
+\end{enumerate}
+このとき$0$は確率的に漸近安定である。さらに$c=1/(2\lambda_{\max}(Q))$とすると
+\[
+\lim_{x\to0}\Prob\Bigl(\zeta=\infty,\ \limsup_{t\to\infty}\frac1t\log\abs{X_t}\le-\frac c2\Bigr)=1.\qquad\Shoumei
+\]
+\end{teiri}
+\begin{proof}
+$V=y\transp Qy$とする。(H1)(H2)より
+\[
+LV=y\transp\Bigl(A\transp Q+QA+\sum_kB_k\transp QB_k\Bigr)y+2y\transp Qr+\sum_k\{2(B_ky)\transp Qq_k+q_k\transp Qq_k\}\le-\abs y^2+C'\abs y^3
+\]
+（$q_k$は$q$の第$k$列。$\abs y\le\min(R_0,1)$で、$C'$は$Q,B_k,C_0$で決まる）。$R\le\min(R_0,1)$を$C'R\le\frac12$となるようにとると、$B_R$で$LV\le-\abs y^2/2\le-cV$。$V$は\cref{thm:07-asy}の(H1)(H2)(H4)をみたすので、確率的に漸近安定である。
+
+速さを示す。$\varepsilon<R$、$\abs x<\varepsilon$とする。\cref{lem:07-ito}（$\delta=0$。$V$は原点でも$C^2$級）より、$U_t=e^{c(t\wedge\tau_\varepsilon)}V(X_{t\wedge\tau_\varepsilon})$は非負の優マルチンゲールで、a.s.で有限な値に収束する（PR3 定理11.9(b)）。よって$\{\tau_\varepsilon=\infty\}$の上では$\lambda_{\min}(Q)\abs{X_t}^2\le V(X_t)\le e^{-ct}\sup_sU_s$で、$\sup_sU_s<\infty$だから$\limsup t^{-1}\log\abs{X_t}\le-c/2$。\cref{thm:07-stab}より$\Prob(\tau_\varepsilon=\infty)\ge1-V(x)/m_\varepsilon\to1$である。
+\end{proof}
+
+雑音の線形部分がない（$B_k=0$）なら、(H2)は$A$の固有値の実部がすべて負であれば成り立つ（M1 定理10.13を$A\transp$に使う）。雑音があるときの(H2)は、線形の系の2次モーメントが指数的に減ることを保証する条件（\cref{thm:07-mom}）で、道の指数が負というだけより強い。
+
+\begin{reidai}[2次の剰余をもつ例]\label{reidai:07-lin}
+$\dd X=(-X+X^2)\,\dd t+X\,\dd W$を調べる。$A=-1$、$B=1$で、$Q=q$の方程式は$-2q+q=-1$だから$q=1$。$r=x^2$は(H1)をみたす。よって$0$は確率的に漸近安定で、速さの定数は$c=\frac12$である。実際の線形部分の道の指数は$-\frac32$で、$-c/2=-\frac14$は控えめな評価である。この定理の結論は$x\to0$についてのもので、大域的な結論は出ない。
+\end{reidai}
+
+\textbf{仮定を1つ外すと。}\quad (H2)を外す：$\dot x=x^2$は$A=0$で、(H2)をみたす$q>0$がなく、$0$は不安定である。(H1)の剰余の次数を外す：$\dot x=-x+2x$（$A=-1$、$r=2x$）は(H2)をみたすが不安定である。
+
+\section{標本平均はなぜ平均を再現できないのか}\label{sec:07-sample}
+
+\cref{fig:07-paths}(b)を定量的に説明する。$\mu<\sigma^2/2$、$\sigma>0$、$X_0=1$の線形の方程式で、$X_t=\exp\{(\mu-\sigma^2/2)t+\sigma W_t\}$、$\E X_t=e^{\mu t}$である。
+
+\textbf{平均はどの道が作るか。}\quad $D_t=e^{\sigma W_t-\sigma^2t/2}$は平均$1$で、$X_t=e^{\mu t}D_t$と書ける。$D_t$を密度にして確率を取り替えた$Q$（$\dd Q=D_t\,\dd\Prob$）のもとでは、$W_t-\sigma t$が$\Normal(0,t)$に従う（ギルサノフの定理、\cref{thm:05-girsanov}。正規分布の密度の平行移動でも分かる）。したがって事象$F$に対して$\E[X_t\ind_F]=e^{\mu t}Q(F)$で、平均を作るのは$Q$のもとで典型的な道、つまり$W_t\approx\sigma t$の道である。$\Prob$のもとではその確率は指数的に小さい。
+
+\begin{meidai}[標本平均が平均の半分に届かない確率]\label{prop:07-sample}
+$X^{(1)},\dots,X^{(M)}$を$X_t$の独立な標本、$\bar X$をその平均とする。$k>0$に対し$F=\{W_t\ge\sigma t-k\sqrt t\}$、$p_t=\Prob(F)=\Prob(Z\ge\sigma\sqrt t-k)$とすると
+\[
+\Prob\Bigl(\bar X\ge\frac12e^{\mu t}\Bigr)\le Mp_t+2\,\Prob(Z\ge k).\qquad\Shoumei
+\]
+\end{meidai}
+\begin{proof}
+左の事象が起こるのは、どれかの標本が$F$に入るか、$F$に入らない部分の平均$\frac1M\sum X^{(i)}\ind_{F^c}^{(i)}$が$\frac12e^{\mu t}$以上のときである。前者の確率は$Mp_t$以下。後者は、$\E[X_t\ind_{F^c}]=e^{\mu t}Q(F^c)=e^{\mu t}\Prob(Z<-k)$とマルコフの不等式で$2\Prob(Z\ge k)$以下である。
+\end{proof}
+
+\begin{reidai}[必要な標本数]\label{reidai:07-sample}
+$\mu=\frac14$、$\sigma=1$、$t=25$で、$k=2$とする。付表より$\Prob(Z\ge3)=0.0013$、$\Prob(Z\ge2)=0.0228$だから、$M=100$では$\bar X\ge\frac12e^{\mu t}$となる確率は$100\times0.0013+2\times0.0228=0.1756$以下である。この確率を$0.5$以上にするには、少なくとも$M\ge(0.5-0.0456)/0.0013$、およそ$350$本が要る。これは必要条件であって、$350$本で足りるとはいえない。
+
+分散で見積もると、$\Var X_t=e^{2\mu t}(e^{\sigma^2t}-1)$なので、相対的な標準誤差$\sqrt{(e^{\sigma^2t}-1)/M}$を$0.1$にするには$M=100(e^{\sigma^2t}-1)$が要る。平均を担う道を一度でも引くのに要る数は$1/p_t$の程度で$e^{\sigma^2t/2}$の規模、分散による見積もりは$e^{\sigma^2t}$の規模で、どちらも$t$について指数的に増える。
+\end{reidai}
+
+$Q$から抽出して重み$1/D_t$を掛ける方法（重点サンプリング）では、$X_t/D_t=e^{\mu t}$は定数なので、分散が$0$になる。ただし、これは答えを知っている場合の理想の例である。
+
+乱数の実験（\texttt{sim\_ch07.py}。合否の基準とシードは実行の前に固定した）では、$t=36$、$M=1000$の標本平均を$400$回作り、半分に届いた割合は$0.025$で、\cref{prop:07-sample}の上界$0.077$以下であった。離散化の誤差はない（分布から直接抽出した）。
+
+\section{応用：環境の雑音を受ける個体群}\label{sec:07-bio}
+
+個体数$N$の増え方の率が環境で揺らぐモデル
+\begin{equation}\label{eq:07-logistic}
+\dd N=rN\Bigl(1-\frac NK\Bigr)\dd t+\sigma N\,\dd W,\qquad N_0=n>0\qquad(r,K,\sigma>0)
+\end{equation}
+を考える。
+
+\begin{reidai}[雑音による絶滅]\label{reidai:07-logistic}
+\cref{eq:07-logistic}の解は正のまま全時刻で定義され、$r<\sigma^2/2$ならa.s.で$\limsup t^{-1}\log N_t\le r-\sigma^2/2<0$、$r>\sigma^2/2$なら$\Prob(N_t\to0)=0$であることを示せ。
+
+\noindent\textbf{解}\quad 係数は(S1)(S2)をみたすので、\cref{lem:07-nohit}より$N_t>0$（$t<\zeta$）。$\log N$に伊藤の公式（PR4 定理3.10）を使うと
+\[
+\log N_t=\log n+\Bigl(r-\frac{\sigma^2}2\Bigr)t-\frac rK\int_0^tN_s\,\dd s+\sigma W_t\qquad(t<\zeta).
+\]
+右辺は有限の時間区間で上に有界だから、$N$は爆発しない。積分の項を落とし、$W_t/t\to0$を使えば前半が出る。後半：$N_t\to0$なら$t^{-1}\int_0^tN_s\dd s\to0$なので$t^{-1}\log N_t\to r-\sigma^2/2>0$となり、$N_t\to0$に反する。
+\end{reidai}
+
+雑音のないロジスティック方程式は、どの$r>0$でも$K$に近づく。環境の揺らぎが大きいと、平均の増加率$r$が正でも個体群は衰える。ただし$N_t$は有限の時刻では$0$にならない（\cref{lem:07-nohit}）。個体数が整数で、出生と死亡が偶然に起こる人口学的な雑音のモデルでは、有限の時刻で$0$になる。その絶滅までの時間の大きさは MB2 の第10章（定理10.7など）が扱う。感染症のモデルに環境の雑音を入れたものは\cref{enshu:07-C2}で調べる。決定論のモデルの分岐と閾値は MB1 の第7章（命題7.5など）にある。
+
+原点の近くで雑音が$\sqrt N$の大きさのモデル（たとえば$\dd N=rN\,\dd t+\sigma\sqrt N\,\dd W$）は(S1)をみたさず、\cref{lem:07-nohit}は使えない。(S1)を外すと実際に着きうることは、$\dot x=-\sgn x\sqrt{\abs x}$（$b(0)=0$、解は一意で、有限の時刻に$0$に着く）で分かる。
+
+\begin{linkbox}
+\textbf{M5}の第7章が予告した「$V$が正定値で$LV\le0$なら確率安定」は\cref{thm:07-stab}である（$V$の下からの条件は、正定値性で足りる）。第8章が予告した1次元の線形の方程式の指数は\cref{prop:07-gbm}である。ハスミンスキーとマオの本\cite{khasminskii2012,mao2007}がこの主題を詳しく扱う。安定でなく定常分布をもつ場合は第8章、雑音が小さいときに平衡点から抜け出す時間は第12章が扱う。
+\end{linkbox}
+
+\begin{summarybox}
+\begin{itemize}
+\item 平衡点で雑音が消える（$b(0)=0$、$\sigma(0)=0$、局所リプシッツ）とき、道は原点に有限の時刻で着かない。そのため$V$は原点の外で$C^2$級ならよい。
+\item 正定値で連続な$V$が、原点の外で$LV\le0$なら確率安定、$LV<0$なら確率的に漸近安定、さらに$V\to\infty$（$\abs x\to\infty$、全空間）なら大域的。
+\item $c_1\abs x^p\le V\le c_2\abs x^p$、$LV\le-cV$なら$p$次モーメント指数安定。高々1次の増大$\abs b+\abs\sigma\le K\abs x$があれば、そこから概指数安定と大域的な確率的漸近安定が出る。
+\item 道の指数は$\log V$で押さえる。線形の1次元では$\mu-\sigma^2/2$（ストラトノビッチ型なら$\mu$）。モーメントの指数の原点での傾きに等しい。
+\item 2次元以上では、跡が負の行列は回転の雑音で安定になりうる。線形化の判定には、二次形式の$V$がある（線形部分の平均2乗の安定性と、2次の剰余）。
+\item 平均が発散しても道が$0$に向かうとき、標本平均で平均を再現するには、時間について指数的に多い標本が要る。
+\end{itemize}
+\end{summarybox}
+
+\section{演習}\label{sec:07-ex}
+解答は章の直後にある。
+
+\begin{enshu}\label{enshu:07-A1}\Nan{A}（目安10分。道具：\cref{prop:07-gbm}）\quad
+$\dd X=0.06X\,\dd t+0.4X\,\dd W$、$X_0=1$とする。(1) $t^{-1}\log X_t$の極限を求めよ。(2) $\E X_t^p$が$t\to\infty$で$0$になる$p>0$の範囲を求めよ。(3) 同じ係数のストラトノビッチ型$\dd X=0.06X\,\dd t+0.4X\circ\dd W$では(1)の答えはどうなるか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:07-A2}\Nan{A}（目安15分。道具：\cref{thm:07-asy,thm:07-log}）\quad
+$\dd X=-X^3\,\dd t+X\,\dd W$を考える。(1) $V=x^2$では$0$の近くで$LV\le0$とならないことを示せ。(2) $0$は大域的に確率的漸近安定であることを示せ。(3) $x\ne0$で$\limsup t^{-1}\log\abs{X_t}\le-\frac12$を示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:07-A3}\Nan{A}（目安10分。道具：伊藤の公式）\quad
+$J=\bigl(\begin{smallmatrix}0&-1\\1&0\end{smallmatrix}\bigr)$、$x\ne0$とし、$\R^2$で伊藤型$\dd X=-X\,\dd t+\nu JX\,\dd W$を考える。$\abs{X_t}$を求め、$0$が概指数安定となる$\nu$の範囲を答えよ。同じ係数のストラトノビッチ型ではどうか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:07-B1}\Nan{B}（目安25分。道具：伊藤の公式）\quad
+$A$を$2\times2$の実行列、$J$を\cref{enshu:07-A3}の行列とし、$\dd\Phi=A\Phi\,\dd t+\nu J\Phi\circ\dd W$、$\Phi_0=I$とする。(1) $\det\Phi_t=e^{t\,\mathrm{tr}A}$を示せ。(2) $\mathrm{tr}A\ge0$なら、どの$\nu$でも「すべての初期値$x$で$\Phi_tx\to0$（a.s.）」とはならないことを示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:07-B2}\Nan{B}（目安30分。道具：\cref{thm:07-lin}）\quad
+雑音を受ける減衰振り子$\dd X=Y\,\dd t$、$\dd Y=(-\sin X-Y)\,\dd t+\sigma\sin X\,\dd W$の平衡点$(0,0)$が、$\sigma^2<2$なら確率的に漸近安定であることを示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:07-B3}\Nan{B}（目安20分。道具：\cref{prop:07-sample}）\quad
+$X_t=\exp(-\frac t4+W_t)$の独立な標本$100$本の平均$\bar X$を$t=25$で作る。(1) $\Prob(\bar X\ge\frac12\E X_t)$の上界を、$k=2$として求めよ。(2) $\bar X$の相対的な標準誤差を$0.1$にするのに必要な標本数の式を求めよ。(3) $W_t$の分布を平行移動した測度から抽出し、重みを掛ける推定量の分散を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:07-C1}\Nan{C}（目安50分。道具：\cref{thm:07-asy}、\cref{lem:07-ito}）\quad
+$\dd X=(\mu X+r(X))\,\dd t+(\sigma X+q(X))\,\dd W$（1次元）は(S1)(S2)をみたし、$0$の近くで$\abs{r(x)}+\abs{q(x)}\le C_0x^2$、$\sigma\ne0$とする。(1) $\mu<\sigma^2/2$なら$0$は確率的に漸近安定であることを示せ。(2) $\mu>\sigma^2/2$なら、すべての$x\ne0$で$\Prob(\zeta=\infty,\ X_t\to0)=0$であることを示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:07-C2}\Nan{C}（目安60分。道具：\cref{lem:07-nohit,lem:07-lln}）\quad
+感染している割合$I\in(0,1)$が$\dd I=\{\beta I(1-I)-\delta I\}\,\dd t+\sigma I(1-I)\,\dd W$、$I_0=i\in(0,1)$に従う（$\beta,\delta,\sigma>0$。\cite{gray2011}のモデルを参考にした）。(1) 解は全時刻で$(0,1)$にとどまることを示せ。(2) $\sigma^2\le\beta$かつ$\beta-\delta<\sigma^2/2$なら、$I_t$はa.s.で指数的に$0$に近づくことを示せ。(3) $\beta-\delta>\sigma^2/2$かつ$\sigma^2

@@ -1,0 +1,719 @@
+\setcounter{chapter}{27}
+\chapter{統計学における関数解析}\label{ch:28}
+
+ぼけた写真を元に戻す計算は、なぜ小さい雑音で壊れるのか。条件付き期待値と同じ図で、どこまで説明できるか。この章の問いはこれである。条件付き期待値は、確率変数を「ある情報で表せるもの全体」という閉部分空間へ垂直に下ろした点である。垂直に下ろす操作は長さを伸ばさないので、入力が少しずれても答えは少ししかずれない。一方、ぼけた写真を戻す計算は、ぼかす作用素 $A$ の方程式 $Ax=y$ を解くことで、射影ではなく「割り算」を含む。割る数がいくらでも $0$ に近づくため、雑音が何倍にも増幅される。
+
+具体例で見る。$(0,1)$ の上で、積分 $(Vx)(s)=\int_0^sx(t)\,dt$ を考える。$y=Vx$ から $x$ を求めるのは微分である。データに $\delta\sin(n\pi s)$ という小さい雑音が乗ると、微分した結果は $\delta n\pi\cos(n\pi s)$ だけずれる。$\delta$ がどんなに小さくても、$n$ を大きくすればずれはいくらでも大きくなる。
+
+この章では、射影の幾何（28.1〜28.6節）と、割り算の幾何（28.8節）を順に調べる。最後に、割り算を安定させる方法（チホノフ正則化）が、大きい空間の射影として書けることを見る。
+
+\begin{goalbox}
+\begin{enumerate}[leftmargin=1.8em]
+\item 条件付き期待値を $L^2$ の正射影として作り、$L^1$ へ広げられる。塔性と分散の分解を射影の幾何で説明できる。
+\item 再生核ヒルベルト空間を定義し、正定値の核から空間を作れる。representer定理と、カーネルリッジ回帰とガウス過程回帰の一致を証明できる。
+\item 連続な正定値核のガウス過程（固有値が無限個ある場合）の見本関数が、核の再生核ヒルベルト空間に入らないことを示せる。
+\item コンパクト作用素の逆問題で、ピカールの条件を両向きに証明し、なぜ雑音で壊れるかを特異値で説明できる。
+\item チホノフ正則化の一意な最小点、誤差評価、雑音 $\delta\to0$ での収束、ソース条件のもとでの収束率、不一致原理を、仮定をつけて使える。
+\end{enumerate}
+\end{goalbox}
+
+\paragraph{前提}
+第I巻（M7）の第1章（コンパクト距離空間）、第3章（射影定理、直交分解、リースの表現定理、ラックス・ミルグラムの定理）、第5章（$L^p$ 空間）、第7章（弱収束）、第8章（コンパクト作用素、特異値分解、スペクトル定理）。PR1（測度論）の収束定理とトネリの定理。PR2 の第1〜3章（独立性、条件付き期待値の定義）と第9章（ガウス系、ガウス過程）。行列の特異値分解は M1 第9章が有限次元版である。28.4節の例の1つではフーリエ変換（M3 第8章）も使う。第II巻の結果は使わない。
+
+\paragraph{この章が正本の主張と、ほかの冊が正本の主張}
+\begin{center}
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+この章が正本 & 条件付き期待値の $L^2$ 射影による構成（\cref{thm:28-ce2,thm:28-ce1}）、再生核ヒルベルト空間とムーア・アロンシャインの定理（\cref{thm:28-MA}）、representer定理（\cref{thm:28-representer}）、マーサーの定理（\cref{thm:28-mercer}、方針）、見本関数の定理（\cref{thm:28-paths}）、接空間への射影の幾何（\cref{prop:28-tangent}）、ピカールの条件（\cref{thm:28-picard}）、チホノフ正則化の評価と収束（\cref{thm:28-tikhonov,thm:28-error,thm:28-conv,thm:28-source,thm:28-discrepancy}） \\
+\midrule
+ほかの冊が正本 & 条件付き期待値の定義と性質（PR2 第3章）、ガウス系（PR2 第9章）、ラドン・ニコディムの定理（PR1 定理9.18）、接空間と有効限界の統計的な一般論（ST1 第23章、予定）、コンパクト作用素の特異値分解（M7 定理8.25）、アルゴリズムと実装（ML1） \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\paragraph{この章で注意する誤り}
+\begin{itemize}
+\item P15：第一種の方程式 $Ax=y$（$A$ がコンパクト）は、交代定理の扱う第二種の方程式 $(I-K)x=y$ と違い、値域が閉とは限らず、解が右辺に連続に依存しない。
+\item P30：無限次元の共分散核をもつガウス過程の見本関数は、その核の再生核ヒルベルト空間に属するとは考えてはいけない（\cref{thm:28-paths}）。
+\item P1、P2：無限次元では、有界な列に強収束する部分列があるとは限らない。弱収束を経由する（\cref{thm:28-discrepancy} の証明）。
+\end{itemize}
+
+\paragraph{この章の記号}
+この章のヒルベルト空間はすべて\textbf{実}である。内積 $\langle\cdot,\cdot\rangle$ とノルム $\norm\cdot$ は、どの空間のものかを添字で区別するか、前後の元で判断する。
+\begin{center}
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+記号 & 意味 \\
+\midrule
+$(\Omega,\mathcal F,\Prob)$、$\mathcal G,\mathcal H\subset\mathcal F$ & 確率空間と部分 $\sigma$ 加法族。$\E$ は期待値 \\
+$L^p(\mathcal G)$、$P_{\mathcal G}$ & $\mathcal G$ 可測な代表をもつ $L^p$ の元の全体、$L^2$ の $L^2(\mathcal G)$ への正射影 \\
+$X$、$K$、$K_x$、$\mathcal H_K$ & 集合、核 $K:X\times X\to\R$、$K_x=K(\cdot,x)$、再生核ヒルベルト空間（28.1節だけは $X$ は確率変数） \\
+$\mathsf K$、$\mathsf k(x)$、$c$ & グラム行列 $(K(x_i,x_j))$、ベクトル $(K(x,x_i))_i$、係数ベクトル \\
+$\rho$、$s^2$ & リッジの正則化定数、観測雑音の分散 \\
+$\mu$、$T_K$、$\lambda_j$、$e_j$ & $X$ の上の測度、積分作用素、その固有値と固有関数（28.5節） \\
+$A$、$\sigma_j$、$v_j$、$u_j$ & コンパクト作用素 $A\in\cK(H_1,H_2)$ と特異値・特異ベクトル（$Av_j=\sigma_ju_j$） \\
+$Q$、$x^\dagger$、$A^\dagger$ & $\overline{\ran A}$ への正射影、最小ノルム解、ムーア・ペンローズ逆 \\
+$y$、$y^\delta$、$\delta$、$\tau$ & 正しいデータ、雑音を含むデータ（$\norm{y^\delta-y}\le\delta$）、雑音の大きさ、不一致原理の定数（$\tau>1$） \\
+$\alpha$、$x_\alpha$、$x_\alpha^\delta$ & チホノフの正則化定数、$y$ と $y^\delta$ の正則化解 \\
+\bottomrule
+\end{tabularx}
+\end{center}
+$\cK$ はコンパクト作用素の全体である（M7 第8章の記号）。$\mathsf K$（行列）と $\cK$、$\mathcal H_K$（空間）と $\mathcal H$（$\sigma$ 加法族）は別である。$\cK$ の定義は M7 定義8.1。
+
+\paragraph{証明なしに使う事実}
+ほかの冊の定理は番号で引き、仮定をその場で確かめる。特に次の4つを繰り返し使う。
+\begin{enumerate}[label=(K\arabic*),leftmargin=2.8em]
+\item 射影定理と直交分解（M7 定理3.10、3.13）、リースの表現定理（M7 定理3.28）。閉部分空間 $M$ への正射影 $P_M$ は、$x-P_Mx\perp M$ となるただ1つの $M$ の元である。
+\item $H_1,H_2$ がヒルベルト空間、$A\in\cK(H_1,H_2)$ なら、特異値分解 $Ax=\sum_j\sigma_j\langle x,v_j\rangle u_j$ がある（M7 定理8.25）。$(v_j)$、$(u_j)$ は正規直交系で、$\sigma_1\ge\sigma_2\ge\cdots>0$、無限個なら $\sigma_j\to0$。
+\item $L^p$ の完備性と、$L^p$ で収束する列がほとんど至る所収束する部分列をもつこと（M7 定理5.6、PR1 定理7.9）。
+\item 弱収束：ヒルベルト空間の有界な列は弱収束する部分列をもつ（M7 定理7.22。ヒルベルト空間は回帰的）。ノルムは弱下半連続である（M7 系7.16）。
+\end{enumerate}
+
+% ======================================================
+\section{条件付き期待値を射影で作る}\label{sec:28-ce}
+
+PR2 第3章では、$\E[X\mid\mathcal G]$ を「$\mathcal G$ 可測で、すべての $G\in\mathcal G$ で $\E[W\ind_G]=\E[X\ind_G]$ となる $W$」と定義し、ラドン・ニコディムの定理で存在を示した。ここでは別の順で作る。2乗可積分な場合には $W$ は射影であり、存在は射影定理からすぐ出る。
+
+\begin{center}
+\begin{tikzpicture}[>=Stealth,scale=0.95]
+\fill[bkblue!8] (-0.5,0)--(5,0)--(6.3,1.5)--(0.8,1.5)--cycle;
+\node at (5.3,0.35) {\small $L^2(\mathcal G)$};
+\coordinate (O) at (0.8,0.45);
+\coordinate (W) at (3.4,0.9);
+\coordinate (X) at (3.4,3.0);
+\coordinate (Z) at (4.6,0.45);
+\draw[->,thick] (O)--(X) node[above]{$X$};
+\draw[->,thick,bkblue] (O)--(W) node[below right=-2pt]{\small $W=P_{\mathcal G}X$};
+\draw[dashed] (X)--(W) node[midway,right]{\small $X-W$};
+\draw (3.4,1.15)--(3.15,1.11)--(3.15,0.86);
+\fill (Z) circle(1.5pt) node[right]{\small $Z$};
+\draw[densely dotted] (X)--(Z);
+\end{tikzpicture}
+\captionof{figure}{$X$ から部分空間 $L^2(\mathcal G)$ に下ろした足が $W$。ほかの $Z\in L^2(\mathcal G)$ は $W$ より遠い。}\label{fig:28-proj}
+\end{center}
+
+$\mathcal F$ の零集合が $\mathcal G$ に入るとは限らない。そこで $L^2(\mathcal G)$ は、「$\mathcal G$ 可測な代表をもつ」$L^2$ の同値類の全体とする。
+
+\begin{hodai}\label{lem:28-closed}
+$\mathcal G\subset\mathcal F$ を部分 $\sigma$ 加法族、$1\le p<\infty$ とする。$L^p(\mathcal G)$ は $L^p(\mathcal F)$ の閉部分空間である。\Shoumei
+\end{hodai}
+\begin{proof}
+線形部分空間であることは、代表の和と定数倍が $\mathcal G$ 可測であることから分かる。$X_n\in L^p(\mathcal G)$（代表を $\mathcal G$ 可測にとる）が $L^p$ で $X$ に収束するとする。(K3) より部分列 $X_{n_k}$ が a.s.で $X$ に収束する。$Y$ を、$X_{n_k}$ が有限な極限をもつ点ではその極限、ほかでは $0$ と定める。収束する点の集合は $\mathcal G$ に入るので、$Y$ は $\mathcal G$ 可測で、$Y=X$ a.s.である。
+\end{proof}
+
+\begin{teiri}[条件付き期待値は正射影]\label{thm:28-ce2}
+(H1) $\mathcal G\subset\mathcal F$ は部分 $\sigma$ 加法族、(H2) $X\in L^2(\mathcal F)$ とする。$W=P_{\mathcal G}X$ の $\mathcal G$ 可測な代表は、すべての $G\in\mathcal G$ で $\E[W\ind_G]=\E[X\ind_G]$ を満たす。すなわち $W$ は $\E[X\mid\mathcal G]$ である。\Shoumei
+\end{teiri}
+\begin{proof}
+(H1) と\cref{lem:28-closed} より $L^2(\mathcal G)$ は閉だから、(H2) と (K1) より $X-W\perp L^2(\mathcal G)$ である。$\Prob$ は確率なので $\ind_G\in L^2(\mathcal G)$（$G\in\mathcal G$）で、$\E[(X-W)\ind_G]=0$。
+\end{proof}
+
+\noindent\textbf{例}\quad $\Omega=\{1,2,3,4\}$ に一様な確率を与え、$\mathcal G$ を $\{1,2\},\{3,4\}$ が生成する $\sigma$ 加法族とする。$X=(1,3,4,8)$ なら、$L^2(\mathcal G)$ はブロックごとに一定なベクトルで、射影はブロック平均 $W=(2,2,6,6)$ である。残差 $X-W=(-1,1,-2,2)$ は、どのブロックでも和が $0$ なので $L^2(\mathcal G)$ に直交する。
+
+\medskip
+(H2) を外して $X\in L^1$ だけにすると、$\norm{X-Z}$ はどの $Z\in L^2$ でも $\infty$ になりうるので、射影としては定義できない。例えば $\Omega=(0,1)$、ルベーグ測度、$X(\omega)=\omega^{-1/2}$ では $\E[X]=2$ だが $\E[X^2]=\infty$ で、定数 $c$ に対する $\E(X-c)^2$ はすべて $\infty$ である。それでも $\E[X\mid\{\emptyset,\Omega\}]=2$ はある。射影が長さを $L^1$ でも伸ばさないことを使えば、$L^1$ へ広げられる。
+
+\begin{teiri}[$L^1$ への拡張]\label{thm:28-ce1}
+(H1) $\mathcal G\subset\mathcal F$ は部分 $\sigma$ 加法族とする。有界線形作用素 $T:L^1(\mathcal F)\to L^1(\mathcal G)$ で、$L^2$ の上では $P_{\mathcal G}$ に一致するものがただ1つある。$T$ は $\norm{TX}_1\le\norm X_1$ を満たし、$TX$ はすべての $G\in\mathcal G$ で $\E[(TX)\ind_G]=\E[X\ind_G]$ を満たす。したがって $TX=\E[X\mid\mathcal G]$ a.s.である。\Shoumei
+\end{teiri}
+\begin{proof}
+まず $X\in L^2$ で $P_{\mathcal G}$ は順序を保つ。$X\ge0$ a.s.で $W=P_{\mathcal G}X$、$G=\{W<0\}\in\mathcal G$（$\mathcal G$ 可測な代表をとる）とする。\cref{thm:28-ce2} より $\E[W\ind_G]=\E[X\ind_G]\ge0$。一方 $W\ind_G\le0$ だから $W\ind_G=0$ a.s.で、$\Prob(G)=0$。線形性と $-\abs X\le X\le\abs X$ より $\abs{P_{\mathcal G}X}\le P_{\mathcal G}\abs X$。\cref{thm:28-ce2} で $G=\Omega$ とすると $\E P_{\mathcal G}\abs X=\E\abs X$ なので、
+\[
+\norm{P_{\mathcal G}X}_1\le\norm X_1\qquad(X\in L^2).
+\]
+次に $X\in L^1$ に $X_n=X\ind_{\{\abs X\le n\}}\in L^2$ をとる。優収束定理（優関数 $\abs X$）で $\norm{X_n-X}_1\to0$。上の不等式より $(P_{\mathcal G}X_n)$ は $L^1$ のコーシー列で、(K3) と\cref{lem:28-closed} より極限は $L^1(\mathcal G)$ にある。これを $TX$ とする。別の近似列 $X_n'\in L^2$ をとっても、$\norm{P_{\mathcal G}(X_n-X_n')}_1\le\norm{X_n-X_n'}_1\to0$ なので同じ極限になる。よって $T$ は線形で、$\norm{TX}_1\le\norm X_1$。$X\in L^2$ なら定数列で近似できるので $TX=P_{\mathcal G}X$。$G\in\mathcal G$ では
+\[
+\abs{\E[(TX-P_{\mathcal G}X_n)\ind_G]}\le\norm{TX-P_{\mathcal G}X_n}_1\to0
+\]
+と $\E[P_{\mathcal G}X_n\ind_G]=\E[X_n\ind_G]\to\E[X\ind_G]$ から等式が出る。$L^2$ は $L^1$ で稠密なので、有界な拡張は1つだけである。a.s.の一意性は PR2 命題3.3。
+\end{proof}
+
+この定理は、PR2 定理3.5 の存在の主張を、ラドン・ニコディムの定理を使わずに与える。性質（塔性、イェンセンの不等式など）は PR2 定理3.7、3.11 が正本である。ここでは、射影の幾何から直接読めるものを述べる。
+
+\begin{kei}[塔性と分散の分解]\label{cor:28-tower}
+(H1) $\mathcal H\subset\mathcal G\subset\mathcal F$ は部分 $\sigma$ 加法族とする。
+\begin{enumerate}[label=(\roman*),leftmargin=2.4em]
+\item $L^1$ の上で $T_{\mathcal H}T_{\mathcal G}=T_{\mathcal H}=T_{\mathcal G}T_{\mathcal H}$（$T$ は\cref{thm:28-ce1} の作用素）。
+\item (H2) $X\in L^2$、$Z\in L^2(\mathcal G)$、$W=P_{\mathcal G}X$ なら $\norm{X-Z}^2=\norm{X-W}^2+\norm{W-Z}^2$。特に $Z$ が定数 $\E X$ のとき $\Var X=\E(X-W)^2+\Var W$。
+\end{enumerate}\Shoumei
+\end{kei}
+\begin{proof}
+(i) $X\in L^2$ では、$L^2(\mathcal H)\subset L^2(\mathcal G)$ と (H1) より、$X-P_{\mathcal G}X$ は $L^2(\mathcal H)$ に直交する。よって $P_{\mathcal H}P_{\mathcal G}X=P_{\mathcal H}X$。$P_{\mathcal H}X\in L^2(\mathcal G)$ なので $P_{\mathcal G}P_{\mathcal H}X=P_{\mathcal H}X$。$T$ の連続性と $L^2$ の稠密性で $L^1$ に広がる。
+(ii) $X-W\perp L^2(\mathcal G)\ni W-Z$ にピタゴラスの定理を使う。$\E W=\E X$ なので2つ目も出る。
+\end{proof}
+
+上の例では $\Var X=6.5$、$\E(X-W)^2=2.5$、$\Var W=4$ である。塔性から包含 $\mathcal H\subset\mathcal G$ を外すと壊れる例は PR2 反例3.8 にある。
+
+\section{ラドン・ニコディムの定理}\label{sec:28-rn}
+
+PR1 定理9.18 は、ラドン・ニコディムの定理を、$L^2(\mu+\nu)$ の有界線形汎関数にリースの表現定理（(K1)）を使うフォン・ノイマンの方法で証明している。上の構成と合わせると、この2つは同じ道具（ヒルベルト空間の射影と表現定理）の別の使い方である。ここでは証明を繰り返さない。
+
+\section{最良線形予測とガウス系}\label{sec:28-blp}
+
+$\E[Y\mid X]$ は $X$ の任意の可測関数のうちで最もよい予測である。回帰分析では、$X$ の1次式に限った最良の予測を使うことが多い。これも射影である。実確率変数の族 $(Y_t)_{t\in T}\subset L^2$ に対し、$\{1,Y_t\}$ の有限線形結合の $L^2$ での閉包を $M$ とする。$P_MX$ を $X$（$\in L^2$）の\emphx{最良線形予測}という。$\mathcal G=\sigma(Y_t:t\in T)$ とすると $M\subset L^2(\mathcal G)$ なので、(K1) から
+\[
+\norm{X-P_MX}\ge\norm{X-P_{\mathcal G}X},
+\]
+等号は $P_MX=P_{\mathcal G}X$ のときに限る（$P_{\mathcal G}X$ が $L^2(\mathcal G)$ の中の一番近い点だから）。有限個の $Y$ なら、係数は正規方程式で決まる（PR2 補題9.8）。
+
+2つの予測が一致する代表的な場合が、ガウス系である。
+
+\begin{meidai}[ガウス系の予測]\label{prop:28-gauss}
+(H1) $X$ と $(Y_t)_{t\in T}$（$T\ne\emptyset$）を合わせた族はガウス系で、(H2) 平均はすべて $0$ とする。$\mathcal H_0$ を $(Y_t)$ の有限線形結合の $L^2$ での閉包とすると、$\E[X\mid\mathcal G]=P_{\mathcal H_0}X$ である。\Inyou
+\end{meidai}
+これは PR2 系9.12 である。(H1)(H2) はその仮定そのものである。\textbf{(H1) の同時ガウス性を外す反例}：$Y\sim\Normal(0,1)$、$X=Y^2-1$ とする。$\E X=0$、$\E[XY]=\E[Y^3-Y]=0$ なので、最良線形予測は $0$ である。ところが $\E[X\mid Y]=X$ である。平均の二乗誤差は、前者が $\E X^2=2$、後者が $0$ で、まったく違う。$Y$ は正規分布で (H2) も満たすが、$(X,Y)$ は同時ガウスでない。
+
+% ======================================================
+\section{再生核ヒルベルト空間}\label{sec:28-rkhs}
+
+データ $(x_i,y_i)$ に関数を当てはめるには、「$f$ の点 $x_i$ での値」が意味をもつ空間が要る。$L^2$ の元は零集合の上の値を変えても同じ元なので、点の値は決まらない。連続関数に $L^2$ のノルムを与えても、値は抑えられない。$x=1/2$ を中心に幅 $2/n$ の三角形の山 $f_n(t)=\max(0,1-n\abs{t-1/2})$ は $\norm{f_n}_{L^2}^2\le 2/(3n)\to0$ なのに $f_n(1/2)=1$ である。
+
+\begin{teigi}[再生核ヒルベルト空間]\label{def:28-rkhs}
+$X$ を空でない集合、$H$ を $X$ の上の実数値\textbf{関数}のなすヒルベルト空間（元は同値類でなく関数）とする。各 $x\in X$ で、評価 $f\mapsto f(x)$ が $H$ の有界線形汎関数のとき、$H$ を\emphx{再生核ヒルベルト空間}（reproducing kernel Hilbert space）という。$K:X\times X\to\R$ が、すべての $x$ で $K_x=K(\cdot,x)\in H$ かつ $f(x)=\langle f,K_x\rangle$（$f\in H$）を満たすとき、$K$ を $H$ の\emphx{再生核}（reproducing kernel）という。
+\end{teigi}
+
+対称な $K$ が、すべての $n$、$x_i\in X$、$a_i\in\R$ で $\sum_{i,j}a_ia_jK(x_i,x_j)\ge0$ を満たすとき、$K$ は\emphx{正定値}であるという（PR2 定義9.13 と同じ。和が $0$ になる $a\ne0$ があってもよい）。
+
+\begin{teiri}[再生核の存在と一意性]\label{thm:28-kernel}
+(H1) $H$ は $X$ の上の関数のヒルベルト空間、(H2) 各 $x$ の評価は有界とする。このとき再生核 $K$ がただ1つある。$K$ は対称で正定値であり、$\abs{f(x)}\le\norm f\,K(x,x)^{1/2}$、$\{K_x\}$ の有限線形結合は $H$ で稠密である。\Shoumei
+\end{teiri}
+\begin{proof}
+(H2) と (K1) のリースの定理（(H1) で $H$ は完備）より、各 $x$ で $f(x)=\langle f,k_x\rangle$ となる $k_x\in H$ がただ1つある。$K(y,x)=k_x(y)$ とおけば再生性をもつ。$K'$ も再生核なら $\langle f,K'_x-k_x\rangle=0$（すべての $f$）なので $K'_x=k_x$。対称性は $K(x,y)=K_y(x)=\langle K_y,K_x\rangle$ と内積の対称性。正定値性は $\sum a_ia_jK(x_i,x_j)=\norm{\sum a_iK_{x_i}}^2\ge0$。評価の不等式はコーシー・シュワルツで、$\norm{K_x}^2=K(x,x)$。$f$ がすべての $K_x$ に直交すれば $f(x)=0$ がすべての $x$ で成り立ち、$f=0$。よって直交補空間が $\{0\}$ で、稠密（M7 系3.14）。
+\end{proof}
+
+逆に、再生核があれば評価は有界である（$\abs{f(x)}\le\norm f\norm{K_x}$）。また、ノルム収束は各点収束を含み、$K(x,x)$ が有界な集合の上では一様収束する。
+
+\noindent\textbf{(H2) を外した例}\quad $H$ が関数の空間でヒルベルト空間でも、評価が有界とは限らない。$\ell^2$ の不連続な線形汎関数 $\varphi$（ハメル基底を使って作れる）をとり、集合 $X=\ell^2\cup\{\ast\}$ の上の関数 $f_a(b)=\langle a,b\rangle$（$b\in\ell^2$）、$f_a(\ast)=\varphi(a)$ を考える。$a\mapsto f_a$ は単射なので、$H=\{f_a:a\in\ell^2\}$ に $\norm{f_a}=\norm a$ を入れるとヒルベルト空間になる。しかし点 $\ast$ の評価は有界でない。ハメル基底の存在には選択公理を使う。
+
+\begin{rei}[$\min(s,t)$ の空間]\label{ex:28-min}
+$X=[0,1]$ で、$(Vh)(x)=\int_0^xh(t)\,dt$（$h\in L^2(0,1)$）とおき、$H_V=\{Vh\}$ に $\langle Vh,Vk\rangle=\int_0^1hk$ を入れる。$V$ は単射である。すべての $x$ で $Vh(x)=\langle h,\ind_{(0,x]}\rangle=0$ なら、$h$ は階段関数全体に直交し、階段関数は $L^2(0,1)$ で稠密（連続関数を一様に近似でき、M7 定理5.8）なので $h=0$ である。よって $H_V$ は $L^2(0,1)$ と同型なヒルベルト空間で、元は連続関数である。$\abs{Vh(x)}\le x^{1/2}\norm h$ なので評価は有界である。さらに $Vh(x)=\langle h,\ind_{(0,x]}\rangle=\langle Vh,V\ind_{(0,x]}\rangle$ で、$(V\ind_{(0,x]})(s)=\min(s,x)$ だから、再生核は $K(s,x)=\min(s,x)$ である。これは標準ブラウン運動の共分散である。
+\end{rei}
+
+\begin{rei}[$H^s(\R)$ は $s>1/2$ のときだけ再生核をもつ]\label{ex:28-sobolev}
+$s\ge0$ とし、$\mathcal F$ を $L^2$ のフーリエ変換（M3 定理8.19。$\hat f(\xi)=\int f(x)e^{-i\xi x}dx$）として、実数値 $f\in L^2(\R)$ で $\int(1+\xi^2)^s\abs{\mathcal Ff}^2d\xi<\infty$ となるものの全体を $H^s$、$\langle f,g\rangle_s=\frac1{2\pi}\int(1+\xi^2)^s\mathcal Ff\,\overline{\mathcal Fg}\,d\xi$ とする。
+
+$s>1/2$ のとき：コーシー・シュワルツより $\int\abs{\mathcal Ff}\le\bigl(\int(1+\xi^2)^{-s}\bigr)^{1/2}\bigl(\int(1+\xi^2)^s\abs{\mathcal Ff}^2\bigr)^{1/2}<\infty$。よって $\mathcal Ff\in L^1\cap L^2$ で、$f_0(x)=\frac1{2\pi}\int\mathcal Ff(\xi)e^{ix\xi}d\xi$ は連続で、M3 定理8.19(b)(d) より $f_0=f$ a.e.である。$H^s$ の元をこの連続な代表とすると、$\abs{f_0(x)}\le C\norm f_s$ となる。$f\mapsto(1+\xi^2)^{s/2}\mathcal Ff/\sqrt{2\pi}$ は $L^2$ の閉部分空間（$g(-\xi)=\overline{g(\xi)}$ を満たすもの）への等長な全単射なので $H^s$ は完備である。再生核は $\mathcal FK_x=e^{-ix\xi}(1+\xi^2)^{-s}$ で定まる $K_x$（$\int(1+\xi^2)^{-s}<\infty$ なので $H^s$ の元）で、$K(x,y)=\frac1{2\pi}\int e^{i\xi(x-y)}(1+\xi^2)^{-s}d\xi$。$s=1$ では $K(x,y)=\frac12e^{-\abs{x-y}}$ である（M3 例8.2(2)）。
+
+$s\le1/2$ のとき：$\abs{f(0)}\le C\norm f_s$ となる定数はない。$\mathcal Ff_R=(1+\xi^2)^{-s}\ind_{(-R,R)}$ の $f_R$ は実数値の連続関数で $H^s$ に入り、$I_R=\int_{-R}^R(1+\xi^2)^{-s}d\xi$ とすると $f_R(0)=I_R/2\pi$、$\norm{f_R}_s^2=I_R/2\pi$。比は $(I_R/2\pi)^{1/2}\to\infty$。特に $L^2=H^0$ は再生核ヒルベルト空間でない。
+\end{rei}
+
+\subsection{核から空間を作る}
+
+逆に、正定値の核を与えれば空間が1つ決まる。これがあると、特徴量を具体的に書かずに、核だけから関数の空間とノルムを指定できる。
+
+\begin{teiri}[ムーア・アロンシャイン\cite{Aronszajn1950}]\label{thm:28-MA}
+(H1) $X$ は空でない集合、(H2) $K:X\times X\to\R$ は対称、(H3) $K$ は正定値とする。このとき、$K$ を再生核にもつ $X$ の上の再生核ヒルベルト空間 $\mathcal H_K$ がただ1つある。\Shoumei
+\end{teiri}
+\begin{proof}
+\textbf{(1) 内積。}$H_0=\operatorname{span}\{K_x:x\in X\}$ とする。$f=\sum_ia_iK_{x_i}$、$g=\sum_jb_jK_{y_j}$ に $\langle f,g\rangle_0=\sum_{i,j}a_ib_jK(x_i,y_j)$ とおく。(H2) より右辺は $\sum_jb_jf(y_j)=\sum_ia_ig(x_i)$ と書ける。前の形は $f$ の表し方によらず、後の形は $g$ の表し方によらないので、定義は表し方によらない。双線形で対称、(H3) より $\langle f,f\rangle_0\ge0$。また $\langle f,K_x\rangle_0=f(x)$。
+
+\textbf{(2) 退化しないこと。}$\langle f+tg,f+tg\rangle_0\ge0$ が全ての実数 $t$ で成り立つ。$\langle g,g\rangle_0=0$ なら左辺は $t$ の1次式なので $\langle f,g\rangle_0=0$。よってコーシー・シュワルツが成り立ち、$\abs{f(x)}^2=\langle f,K_x\rangle_0^2\le\langle f,f\rangle_0K(x,x)$。$\langle f,f\rangle_0=0$ なら $f$ はすべての点で $0$ である。
+
+\textbf{(3) 完備化を関数の空間にする。}$\norm\cdot_0$ のコーシー列 $(f_n)\subset H_0$ は、(2) より各点でコーシー列なので極限 $f(x)$ をもつ。このような極限の全体を $\mathcal H_K$ とする。
+\emph{鍵となる事実}：コーシー列 $(f_n)$ が各点で $0$ に収束すれば $\norm{f_n}_0\to0$。実際 $\norm{f_n}_0\le B$ とし、$\varepsilon>0$ に対して $N$ を、$n\ge N$ で $\norm{f_n-f_N}_0<\varepsilon$ となるようにとる。$f_N=\sum_{i\le k}a_iK_{x_i}$ なら
+\[
+\norm{f_n}_0^2=\langle f_n-f_N,f_n\rangle_0+\langle f_N,f_n\rangle_0\le\varepsilon B+\sum_{i\le k}a_if_n(x_i)\to\varepsilon B.
+\]
+よって $\limsup\norm{f_n}_0^2\le\varepsilon B$、$\varepsilon$ は任意。
+
+\textbf{(4) 内積とヒルベルト性。}$f,g\in\mathcal H_K$ を、コーシー列 $(f_n),(g_n)$ の各点極限とし、$\langle f,g\rangle=\lim\langle f_n,g_n\rangle_0$ とおく。(2) と三角不等式より右辺は収束し、同じ極限をもつ別の列に替えても、差はコーシー列で各点で $0$ だから、(3) より値は変わらない。$\mathcal H_K$ は線形空間で $\langle\cdot,\cdot\rangle$ は双線形対称、$\langle f,f\rangle=0$ なら $\abs{f(x)}=\lim\abs{f_n(x)}\le\lim\norm{f_n}_0K(x,x)^{1/2}=0$。$H_0\subset\mathcal H_K$（定数列）で内積は一致し、$f-f_n$ は列 $(f_m-f_n)_m$ の極限なので $\norm{f-f_n}=\lim_m\norm{f_m-f_n}_0\to0$（$n\to\infty$）。したがって $H_0$ は稠密である。完備性：$\mathcal H_K$ のコーシー列 $(g_k)$ に、$\norm{g_k-h_k}<1/k$ となる $h_k\in H_0$ をとる。$(h_k)$ は $H_0$ のコーシー列で、その各点極限 $g\in\mathcal H_K$ に上の性質から $\norm{h_k-g}\to0$。よって $g_k\to g$。
+再生性は $\langle f,K_x\rangle=\lim\langle f_n,K_x\rangle_0=\lim f_n(x)=f(x)$。評価は有界になる。
+
+\textbf{(5) 一意性。}$G$ が再生核 $K$ をもつ空間なら、$H_0\subset G$ で内積は一致し（$\langle K_x,K_y\rangle_G=K(x,y)$）、\cref{thm:28-kernel} より $H_0$ は $G$ で稠密である。$f\in G$ を $f_n\in H_0$ で近似すると、$(f_n)$ はコーシー列で $f_n(x)\to f(x)$ だから $f\in\mathcal H_K$ でノルムも一致する。逆に $f\in\mathcal H_K$ の近似列は $G$ でもコーシー列で、その $G$ での極限 $g$ は $g(x)=\lim f_n(x)=f(x)$。よって $G=\mathcal H_K$ で内積も同じである。
+\end{proof}
+
+\noindent\textbf{例}\quad \cref{ex:28-min} の $H_V$ の再生核は $\min(s,t)$ なので、一意性から $\mathcal H_{\min}=H_V$ である。$X=\{1,\dots,n\}$ で $K$ が正定値行列なら、$\mathcal H_K=\R^n$ で $\norm f^2=f\transp K^{-1}f$ である（$f=Ka$ で $a\transp Ka$）。
+
+\noindent\textbf{反例}\quad (H3) を外す：$X=\{1,2\}$、$K=\begin{psmallmatrix}0&1\\1&0\end{psmallmatrix}$。対称だが、$K(1,1)=0$ なので再生核があれば $\norm{K_1}^2=0$、$K_1=0$ となり $K_1(2)=1$ に反する。(H2) を外す：$K=\begin{psmallmatrix}1&1\\0&1\end{psmallmatrix}$ は $a\transp Ka=a_1^2+a_1a_2+a_2^2\ge0$ だが対称でない。\cref{thm:28-kernel} より再生核は対称なので、どの空間の再生核にもならない。
+
+\subsection{representer定理とカーネルリッジ回帰}
+
+無限次元の $\mathcal H_K$ で最小化する問題が、有限個の係数の問題になる。理由は射影にある。データ点の値は、$V=\operatorname{span}\{K_{x_1},\dots,K_{x_n}\}$ への射影だけで決まる。$V$ に直交する成分は、値を変えずにノルムだけを増やす。
+
+\begin{teiri}[representer定理\cite{KimeldorfWahba1971,ScholkopfHerbrichSmola2001}]\label{thm:28-representer}
+(H1) $\mathcal H_K$ は再生核 $K$ をもつ空間、$x_1,\dots,x_n\in X$。(H2) $L:\R^n\to(-\infty,\infty]$ は任意の関数。(H3) $\Omega:[0,\infty)\to\R$ は単調非減少。$J(f)=L(f(x_1),\dots,f(x_n))+\Omega(\norm f)$ とおく。
+\begin{enumerate}[label=(\roman*),leftmargin=2.4em]
+\item すべての $f$ で $J(P_Vf)\le J(f)$。したがって $\inf_{\mathcal H_K}J=\inf_VJ$ で、$J$ の最小点があれば $V$ の中にも最小点がある。
+\item さらに (H4) $\Omega$ が\textbf{狭義}単調増加なら、$J$ の値が有限な最小点はすべて $V$ に属する。
+\end{enumerate}\Shoumei
+\end{teiri}
+\begin{proof}
+$V$ は有限次元で閉である。$f=p+q$、$p=P_Vf$、$q\perp V$ と分ける（(K1)）。$q(x_i)=\langle q,K_{x_i}\rangle=0$ なので $f(x_i)=p(x_i)$。また $\norm p\le\norm f$。(H3) より $\Omega(\norm p)\le\Omega(\norm f)$ で (i)。(ii) は、最小点 $f$ で $q\ne0$ なら $\norm p<\norm f$、(H4) と $J(f)<\infty$ より $J(p)<J(f)$ となり、最小性に反する。
+\end{proof}
+
+\cref{thm:28-representer} は最小点の\textbf{存在}は言わない。また (H4) を (H3) に弱めると、(ii) の結論は成り立たない。$K=\min$、$n=1$、$x_1=1/2$、$L(a)=(a-1)^2$、$\Omega(r)=\max(r-10,0)$ とする。$f_1=2K_{1/2}$ は $f_1(1/2)=1$ で $J(f_1)=0$。$q\perp V$、$q\ne0$（例えば $q(1/2)=0$ の小さい関数）を足しても $J=0$ だが、$V$ に入らない。(H3) をまったく外すと、(i) も壊れる。$\Omega(r)=(r-2)^2$、$L(a)=a^2$、上の $\min$ の核と $x_1=1/2$ では、$\norm f=2$ かつ $f(x_1)=0$ の $f$ があるので $\min J=0$ である。しかし $V=\operatorname{span}K_{x_1}$ の元 $f=cK_{x_1}$ では、$\kappa=K(x_1,x_1)=1/2$ として $J=c^2\kappa^2+(\abs c\sqrt\kappa-2)^2>0$ である。
+
+\begin{teiri}[カーネルリッジ回帰]\label{thm:28-krr}
+(H1) $\mathcal H_K$、$x_i\in X$、$y\in\R^n$。(H2) $\rho>0$ とする。
+\[
+J(f)=\sum_{i=1}^n(y_i-f(x_i))^2+\rho\norm f^2
+\]
+の最小点はただ1つあり、$\hat f=\sum_ic_iK_{x_i}$、$c=(\mathsf K+\rho I)^{-1}y$ である。\Shoumei
+\end{teiri}
+\begin{proof}
+$\mathsf K$ は対称で半正定値（\cref{thm:28-kernel}）なので、(H2) より $\mathsf K+\rho I$ は正定値で逆をもつ。$\hat f(x_i)=(\mathsf Kc)_i$ だから、残差は $y-\mathsf Kc=\rho c$。任意の $f=\hat f+h$ で展開すると
+\[
+J(f)=J(\hat f)-2\sum_i(y_i-\hat f(x_i))h(x_i)+2\rho\langle\hat f,h\rangle+\sum_ih(x_i)^2+\rho\norm h^2.
+\]
+第2項は $-2\rho\sum_ic_ih(x_i)$、第3項は $2\rho\sum_ic_i\langle K_{x_i},h\rangle=2\rho\sum_ic_ih(x_i)$ で打ち消し合う。残りは $h\ne0$ で正である。
+\end{proof}
+
+\begin{reidai}[2点の当てはめ]\label{reidai:28-krr}
+$K=\min$、$x=(1/4,3/4)$、$y=(1,1)$、$\rho=1/4$ のときの $\hat f$ と、各点の残差を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:28-krr}
+$\mathsf K=\begin{psmallmatrix}1/4&1/4\\1/4&3/4\end{psmallmatrix}$、$\mathsf K+\rho I=\begin{psmallmatrix}1/2&1/4\\1/4&1\end{psmallmatrix}$、行列式 $7/16$。逆行列は $\frac{16}7\begin{psmallmatrix}1&-1/4\\-1/4&1/2\end{psmallmatrix}$ なので $c=(12/7,4/7)$。$\hat f(t)=\frac{12}7\min(t,\frac14)+\frac47\min(t,\frac34)$ で、$\hat f(1/4)=4/7$、$\hat f(3/4)=6/7$。残差は $(3/7,1/7)=\rho c$ で、\cref{thm:28-krr} の証明の式と合う。
+\end{kaitou}
+
+\begin{center}
+\begin{tikzpicture}[x=7cm,y=2.6cm,>=Stealth]
+\draw[->] (0,0)--(1.08,0) node[right]{$t$};
+\draw[->] (0,0)--(0,1.15);
+\draw[thick,bkblue] (0,0)--(0.25,0.5714)--(0.75,0.8571)--(1,0.8571);
+\fill (0.25,1) circle(2pt) (0.75,1) circle(2pt);
+\draw[dashed] (0.25,0.5714)--(0.25,1) (0.75,0.8571)--(0.75,1);
+\node[left] at (0,1) {$1$};
+\foreach \p in {0.25,0.75} \draw (\p,0.03)--(\p,-0.03) node[below]{\small $\p$};
+\node[bkblue] at (0.55,0.62) {$\hat f$};
+\end{tikzpicture}
+\captionof{figure}{\cref{reidai:28-krr} の $\hat f$。$\min$ の核では、節点の間が1次式で、最後の節点より右は定数になる。点はデータ、破線は残差。}\label{fig:28-krr}
+\end{center}
+
+同じ式は、ガウス過程回帰にも現れる\cite{RasmussenWilliams2006}。
+
+\begin{teiri}[事後平均との一致]\label{thm:28-gp}
+(H1) $(f_t)_{t\in X}$ は平均 $0$、共分散 $K$ のガウス過程（PR2 定義9.13）。(H2) $\varepsilon_i\sim\Normal(0,s^2)$（$s^2>0$）は互いに独立で過程と独立、$Y_i=f_{x_i}+\varepsilon_i$。このとき、各 $x\in X$ で
+\[
+\E[f_x\mid Y]=\mathsf k(x)\transp(\mathsf K+s^2I)^{-1}Y\quad\text{a.s.},\qquad
+\E\bigl[(f_x-\E[f_x\mid Y])^2\bigr]=K(x,x)-\mathsf k(x)\transp(\mathsf K+s^2I)^{-1}\mathsf k(x).
+\]
+右の第1式を $Y=y$ で評価したものは、$\rho=s^2$ の\cref{thm:28-krr} の $\hat f(x)$ に等しい。\Shoumei
+\end{teiri}
+\begin{proof}
+$(f_x,f_{x_1},\dots,f_{x_n})$ は (H1) よりガウスベクトルで、(H2) より $\varepsilon$ はこれと独立なガウスベクトルである。したがって $(f_x,Y)$ は線形変換なので同時ガウス（PR2 系9.3）。$\Sigma_{YY}=\mathsf K+s^2I$ は正則で、$\Cov(f_x,Y)=\mathsf k(x)\transp$。PR2 定理9.9 の式\textemdash (H1) の同時ガウス性はいま確かめた\textemdash が2つの等式を与える。$\mathsf k(x)\transp c=\sum_ic_iK(x,x_i)=\hat f(x)$ である。
+\end{proof}
+
+一致するのは、各点 $x$ の事後平均（$x$ の関数としては $\mathcal H_K$ の元）である。事後分布からの\emph{見本}は、次の節で見るように、$\mathcal H_K$ の元ではないことが多い。
+
+% ======================================================
+\section{マーサーの定理とガウス過程}\label{sec:28-mercer}
+
+核を固有関数に分けると、$\mathcal H_K$ のノルムと、ガウス過程の見本の振る舞いが、数列の条件として読める。$X$ をコンパクト距離空間、$\mu$ を有限ボレル測度、$K$ を連続な正定値核とし、$T_Kf(x)=\int_XK(x,y)f(y)\,\mu(dy)$ とおく。$\mu$ が\emphx{台が全体}であるとは、空でない開集合の測度が正であることをいう。
+
+\begin{teiri}[マーサー\cite{Mercer1909}]\label{thm:28-mercer}
+(H1) $X$ はコンパクト距離空間、(H2) $K$ は連続で対称かつ正定値、(H3) $\mu$ は台が全体の有限ボレル測度とする。$T_K$ の正の固有値 $\lambda_1\ge\lambda_2\ge\cdots$ と、$L^2(\mu)$ の正規直交な固有関数 $e_j$（連続な代表をとる）があって、
+\[
+K(x,y)=\sum_j\lambda_je_j(x)e_j(y)
+\]
+は $X\times X$ で絶対かつ一様に収束する。\Houshin
+\end{teiri}
+\noindent\textbf{方針}\quad (a) $K\in L^2(\mu\otimes\mu)$ で $X$ は可算な開基をもつので $L^2(\mu)$ は可分（M7 定理5.11）で、、$T_K$ はヒルベルト・シュミット作用素でコンパクト（M7 命題8.29、定理8.28）。対称性で自己共役なので、M7 定理8.20 の固有値と固有関数がある。(b) (H2) から $\langle T_Kf,f\rangle\ge0$。よって $0$ でない固有値は正である。(c) $e_j=\lambda_j^{-1}T_Ke_j$ は、$K$ の一様連続性から連続な代表をもつ。(d) 残りの核 $R_n=K-\sum_{j\le n}\lambda_je_j\otimes e_j$ は連続で、$\langle R_nf,f\rangle\ge0$。(H3) により $R_n(x,x)\ge0$、すなわち $\sum_{j\le n}\lambda_je_j(x)^2\le K(x,x)$。(e) コーシー・シュワルツで級数は絶対収束し、和は $K$ と同じ作用素を定める連続な核で、(H3) により $K$ に等しい。(f) 対角線上の和は $K(x,x)$ で、ディニの定理により一様に収束し、コーシー・シュワルツで $X\times X$ でも一様になる。\par
+省いた段：(b) のリーマン和での確認、(d) の対角線の非負性の確認、(e) の極限の同定、(f) のディニの定理の適用。
+
+\noindent\textbf{反例}（(H3) を外す）\quad $X=[0,1]$、$K(s,t)=1+\min(s,t)$、$\mu=$ 点 $0$ のディラック測度。$T_Kf(x)=K(x,0)f(0)=f(0)$ の正の固有値は $1$ だけで、固有関数の連続な代表は $e\equiv1$。級数は $1$ だが、$K(1,1)=2$ である。連続性と正定値性と $\mu$ の有限性は満たされる。
+
+\begin{rei}[$\min$ の核]\label{ex:28-eig}
+$[0,1]$、ルベーグ測度、$K=\min$。$g=T_Kf$ は $g(s)=\int_0^st f(t)\,dt+s\int_s^1f(t)\,dt$ で、$g''=-f$、$g(0)=0$、$g'(1)=0$。固有方程式 $g=\lambda f$ を解くと
+\[
+\lambda_j=\frac1{(j-\frac12)^2\pi^2},\qquad e_j(t)=\sqrt2\sin\Bigl(\bigl(j-\tfrac12\bigr)\pi t\Bigr)\quad(j\ge1).
+\]
+$\sum_j\lambda_j=\frac4{\pi^2}\sum_j(2j-1)^{-2}=\frac4{\pi^2}\cdot\frac{\pi^2}8=\frac12=\int_0^1K(t,t)\,dt$ で、マーサーの定理の対角線の和と合う。
+\end{rei}
+
+\begin{meidai}[固有関数で書いた $\mathcal H_K$]\label{prop:28-rkhs-mercer}
+\cref{thm:28-mercer} の仮定 (H1)〜(H3) の下で、
+\[
+\mathcal H_K=\Bigl\{f=\sum_jc_j\sqrt{\lambda_j}e_j\ :\ \sum_jc_j^2<\infty\Bigr\},\qquad\norm f^2=\sum_jc_j^2,
+\]
+であり、$c_j=\langle f,e_j\rangle_{L^2(\mu)}/\sqrt{\lambda_j}$ である。\Shoumei
+\end{meidai}
+\noindent ここで固有関数は正の固有値のものだけである。
+\begin{proof}
+$\sum\abs{c_j\sqrt{\lambda_j}e_j(x)}\le\norm c\bigl(\sum\lambda_je_j(x)^2\bigr)^{1/2}\le\norm c\,K(x,x)^{1/2}$。\cref{thm:28-mercer} の一様収束から余りは一様に $0$ に向かい、$f$ は連続である。級数は $L^2(\mu)$ でも収束する（部分和の差のノルムの2乗は $\sum\lambda_jc_j^2\le\lambda_1\sum c_j^2$）ので、$\langle f,e_k\rangle=\sqrt{\lambda_k}c_k$。よって対応 $c\mapsto f$ は単射で、この集合に $\norm f=\norm c$ を入れた空間 $H$ はヒルベルト空間になる。$K_x=\sum_j\sqrt{\lambda_j}e_j(x)\cdot\sqrt{\lambda_j}e_j$ は、係数 $\sqrt{\lambda_j}e_j(x)$ が2乗和可能なので $H$ の元で、マーサーの展開より値は $K(\cdot,x)$。$\langle f,K_x\rangle=\sum c_j\sqrt{\lambda_j}e_j(x)=f(x)$。\cref{thm:28-MA} の一意性で $H=\mathcal H_K$。
+\end{proof}
+
+固有値が $0$ に近づくほど、$\mathcal H_K$ の元は $L^2$ の係数が速く減ることを要求される。では、同じ $K$ を共分散にもつガウス過程の見本は、この条件を満たすか。
+
+\begin{teiri}[見本関数は $\mathcal H_K$ に入らない]\label{thm:28-paths}
+(H1) \cref{thm:28-mercer} の仮定、(H2) $T_K$ の正の固有値は無限個、(H3) $(f_t)_{t\in X}$ は平均 $0$、共分散 $K$ のガウス過程、(H4) $(t,\omega)\mapsto f_t(\omega)$ は $\mathcal B(X)\otimes\mathcal F$ 可測とする。このとき
+\begin{enumerate}[label=(\roman*),leftmargin=2.4em]
+\item $Z_j=\lambda_j^{-1/2}\int_Xf_te_j(t)\,\mu(dt)$ は独立な標準正規確率変数である。
+\item $\sum_jZ_j^2=\infty$ a.s.である。
+\item ある零事象 $N$ があって、$\{\omega:f_\cdot(\omega)\in\mathcal H_K\}\subset N$ である。
+\item 各 $t$ で $\E\bigl[(f_t-\sum_{j\le n}\sqrt{\lambda_j}Z_je_j(t))^2\bigr]\to0$（カルーネン・レーベ展開）。
+\end{enumerate}\Shoumei
+\end{teiri}
+\begin{proof}
+(H4) とトネリの定理より $\E\int f_t^2\mu(dt)=\int K(t,t)\mu(dt)<\infty$。よって a.s.で道は $L^2(\mu)$ に入り、$Z_j$ がその上で定まる（残りでは $0$ とする）。$\E Z_j^2\le\lambda_j^{-1}\E\int f_t^2d\mu<\infty$。
+
+(i) $M$ を $\{f_t:t\in X\}$ の有限線形結合の $L^2(\Prob)$ での閉包とする。$Y\in M^\perp$ なら
+\[
+\E[YZ_j]=\lambda_j^{-1/2}\int\E[Yf_t]e_j(t)\,\mu(dt)=0.
+\]
+フビニの定理は、$\E\int\abs{Yf_te_j(t)}\,d\mu\le\norm Y\int K(t,t)^{1/2}\abs{e_j}\,d\mu<\infty$ により使える。よって $Z_j\in M^{\perp\perp}=M$（M7 定理3.13(iii)）。$M$ の元の $L^2$ での近似は線形結合で、ガウス過程なのでどの有限個もガウスベクトルである。PR2 定理9.11(c) より $(Z_1,\dots,Z_n)$ は平均 $0$ のガウスベクトル。共分散は、まず
+\[
+\E[f_tZ_k]=\lambda_k^{-1/2}\int K(t,s)e_k(s)\,\mu(ds)=\sqrt{\lambda_k}\,e_k(t)
+\]
+（$e_k$ の連続な代表ですべての $t$）、ついで $\E[Z_jZ_k]=\lambda_j^{-1/2}\sqrt{\lambda_k}\int e_ke_j\,d\mu=\delta_{jk}$。無相関な同時ガウスなので独立（PR2 定理9.6）。
+
+(ii) $A_j=\{\abs{Z_j}\ge1\}$ は独立で、確率は $j$ によらない正の数だから和は無限大。第2ボレル・カンテリの補題（PR2 補題2.16）で無限個の $j$ について $A_j$ が起こり、$\sum Z_j^2=\infty$。
+
+(iii) 道が $g=f_\cdot(\omega)\in\mathcal H_K$ なら、$g$ は連続で有界なので $Z_j(\omega)$ は上の積分で定まり、\cref{prop:28-rkhs-mercer} より $\sqrt{\lambda_j}Z_j(\omega)=\langle g,e_j\rangle=\sqrt{\lambda_j}c_j$ で $\sum Z_j^2=\norm g^2<\infty$。これは (ii) の零集合の上でしか起こらない。
+
+(iv) 展開して $\E[f_tZ_j]=\sqrt{\lambda_j}e_j(t)$ と $\E[Z_jZ_k]=\delta_{jk}$ を使うと、左辺は $K(t,t)-\sum_{j\le n}\lambda_je_j(t)^2$ で、\cref{thm:28-mercer} より $0$ に向かう。
+\end{proof}
+
+\noindent\textbf{例}\quad 標準ブラウン運動（共分散 $\min$、連続な道なので (H4) を満たす）は、\cref{ex:28-eig} より固有値が無限個あるから、道は確率 $1$ で $H_V$（導関数が2乗可積分な関数）に入らない。\par
+\noindent\textbf{反例}（(H2) を外す）\quad $K(s,t)=st$ は、$f_t=t\xi$（$\xi\sim\Normal(0,1)$）の共分散で、$(f_t)$ は (H1)(H3)(H4) を満たす。固有値は $1$ 個で、道 $\xi t$ はつねに $\mathcal H_K=\{ct\}$ に入る。
+
+この定理は、同じ核の $\mathcal H_K$ についての主張である。\emph{より大きな}再生核ヒルベルト空間に道が入る条件は別の問題で、ドリスコルの定理が扱う\cite{Driscoll1973}（ここでは使わない）。事後平均は滑らかな $\mathcal H_K$ の元だが、事後分布の見本はそうでない、という点に注意する。
+
+% ======================================================
+\section{セミパラメトリック推定の射影の幾何}\label{sec:28-semi}
+
+統計モデルの中で、推定したい量 $\psi(P)$ がどれだけ正確に推定できるかは、真の分布 $P$ の近くを動く方向（スコア関数）全体の形で決まる。$L^2_0(P)$ は平均 $0$ の $L^2(P)$ の元の全体で、$L^2(P)$ の閉部分空間である。$P$ を通る正則な部分モデルのスコアの張る空間の閉包を、\emphx{接空間}（tangent space）$\dot{\mathcal P}$ という。閉線形部分空間である。正則な部分モデルの定義と、分散の下限の定理は、ST1 第23章（予定）が扱う\cite{BKRW1993}。ここでは幾何だけを扱う。
+
+\begin{meidai}[影響関数の射影]\label{prop:28-tangent}
+(H1) $\dot{\mathcal P}$ は $L^2_0(P)$ の閉線形部分空間、(H2) 線形汎関数 $\ell:\dot{\mathcal P}\to\R$ は、ある $\varphi\in L^2_0(P)$ で $\ell(g)=\E[\varphi g]$ と書けるとする。このとき $\varphi_{\mathrm{eff}}=P_{\dot{\mathcal P}}\varphi$ は、$\dot{\mathcal P}$ の中で $\ell$ を表すただ1つの元である。$\ell$ を表す元の全体は $\varphi_{\mathrm{eff}}+\dot{\mathcal P}^\perp$ で、$\E\varphi^2=\E\varphi_{\mathrm{eff}}^2+\E(\varphi-\varphi_{\mathrm{eff}})^2$。\Shoumei
+\end{meidai}
+\begin{proof}
+$g\in\dot{\mathcal P}$ で $\E[(\varphi-\varphi_{\mathrm{eff}})g]=0$（(H1) と (K1)）なので、$\varphi_{\mathrm{eff}}$ も $\ell$ を表す。$\psi_1,\psi_2$ が $\ell$ を表せば、差は $\dot{\mathcal P}$ に直交し、両方が $\dot{\mathcal P}$ に入れば差は $0$。残りはピタゴラスの定理。
+\end{proof}
+
+影響関数の分散が推定量の漸近分散になるので、$\varphi_{\mathrm{eff}}$ の分散が下限になる、というのが ST1 で示す結果である。関心のある母数 $\theta$ のスコアを $S_\theta$、局外母数の接空間を $\Lambda$（閉）とすると、\emphx{有効スコア}（efficient score）は $S_\theta-P_\Lambda S_\theta$ で、そのノルムの2乗が有効情報量になる。
+
+\begin{rei}[補助変数を使う平均の推定]\label{ex:28-aux}
+観測は $(X,Z)$ で、$X\in L^2(P)$、$Z$ は有界、$\E Z=0$、$\E Z^2>0$ とする。「$\E Z=0$」は分かっているとする。推定したいのは $\psi=\E X$。有界な $g$ で $\E g=0$、$\E[gZ]=0$ となるものは、$P_t=(1+tg)P$（$\abs t$ が小さい）が確率分布で制約 $\E_{P_t}Z=0$ も保つので、部分モデルのスコアになる。接空間をこれらの閉包とする。閉包は $\{g\in L^2_0:\E[gZ]=0\}$ である（有界な近似 $g_n$ から $1$ と $Z$ の成分を引いても有界で、$g$ に収束する）。$\frac{d}{dt}\E_{P_t}X=\E[(X-\E X)g]$ なので $\varphi=X-\E X$ で、$Z$ の方向の成分を除いた
+\[
+\varphi_{\mathrm{eff}}=(X-\E X)-\frac{\E[XZ]}{\E Z^2}Z,\qquad
+\E\varphi_{\mathrm{eff}}^2=\Var X-\frac{\E[XZ]^2}{\E Z^2}.
+\]
+$\E[XZ]\ne0$ なら分散が小さくなる。実際の推定量は $\bar X-\hat c\bar Z$（$\hat c$ は係数の推定値）の形になる。これは分散減少法の1つ（制御変量）と同じ式である。
+\end{rei}
+
+閉性を外すと射影がないことがある（M7 反例3.11）。だから接空間は閉包で定義する。回帰の例は\cref{enshu:28-B6} にある。
+
+\section{関数データ解析}\label{sec:28-fda}
+
+説明変数が曲線 $X$（ヒルベルト空間 $H$ の元）のとき、線形回帰 $Y=\langle X,\beta\rangle+\varepsilon$ の係数 $\beta\in H$ を推定する。$X=\sum_j\sqrt{\lambda_j}\xi_jv_j$（$(v_j)$ は正規直交系、$\lambda_j>0$、$\sum\lambda_j<\infty$、$\xi_j$ は平均 $0$、分散 $1$、無相関）とし、$\varepsilon$ は平均 $0$、分散 $s^2$ で $X$ と独立とする。$\E\norm X^2=\sum\lambda_j<\infty$ で級数は a.s.に収束し、共分散作用素 $Ch=\E[\langle X,h\rangle X]=\sum\lambda_j\langle h,v_j\rangle v_j$ はコンパクトである（M7 命題8.7）。$\E[XY]=C\beta$ なので、$\beta$ は
+\[
+C\beta=g,\qquad g=\E[XY]
+\]
+の解である。これは第一種の方程式で、$\lambda_j$ が無限個あれば逆は有界でない（次節の\cref{prop:28-unbounded}）。また $\beta$ は $(\ker C)^\perp$ の成分しか決まらない。固有値 $\lambda_j$ が分かるとして $\hat\beta_j=\frac1{n\lambda_j}\sum_{i\le n}\langle X_i,v_j\rangle Y_i$（独立標本）とすると、雑音の部分 $\frac1{n\lambda_j}\sum\langle X_i,v_j\rangle\varepsilon_i$ の分散は $s^2/(n\lambda_j)$ で、$\lambda_j$ が小さい成分ほど大きい。何らかの正則化が要る。
+
+% ======================================================
+\section{非適切逆問題と正則化}\label{sec:28-inverse}
+
+方程式 $Ax=y$ が\emphx{適切}（well-posed。アダマールの意味）とは、解が存在し、一意で、右辺に連続に依存することをいう。そうでないものを\emphx{非適切}（ill-posed）という。逆問題の正則化の体系的な扱いは\cite{EnglHankeNeubauer1996}にある。この節では $A\in\cK(H_1,H_2)$ を考え、(K2) の特異系を使う。$x\in\ker A$ は $\langle x,v_j\rangle=0$（すべての $j$）と同値なので、$(v_j)$ は $(\ker A)^\perp$ の完全正規直交系である。また $u_j=Av_j/\sigma_j\in\ran A$ で、$\ran A\subset\overline{\operatorname{span}}\{u_j\}$ だから、$(u_j)$ は $\overline{\ran A}$ の完全正規直交系である。
+
+\subsection{逆が連続でないこと}
+
+\begin{meidai}[コンパクト作用素の逆は有界でない]\label{prop:28-unbounded}
+(H1) $A\in\cK(H_1,H_2)$、(H2) $\ran A$ が無限次元とする。このとき $\ran A$ は閉でなく、$A$ を $(\ker A)^\perp$ に制限した逆 $\ran A\to(\ker A)^\perp$ は有界でない。\Shoumei
+\end{meidai}
+\begin{proof}
+(H2) より $\sigma_j$ は無限個で、$\sigma_j\to0$（(K2)）。$\norm{v_j}=1$、$\norm{Av_j}=\sigma_j\to0$ なので、$y_j=Av_j\to0$ だが逆の値 $v_j$ は $0$ に向かわない。$\ran A$ が閉なら $A$ は有限階になる（M7 定理8.34。(H1) と閉値域を使う）ので、(H2) に反する。
+\end{proof}
+
+(H2) を外す（有限階）と、有限次元の間の線形写像の逆なので連続である。(H1) を外すと、恒等作用素は無限次元の閉じた値域をもち、逆も有界である。コンパクト性が「像が閉でない」原因で、雑音 $\delta u_j$ が $\delta/\sigma_j$ に増幅される。
+
+\subsection{ピカールの条件}
+
+\begin{teiri}[ピカールの条件]\label{thm:28-picard}
+(H1) $A\in\cK(H_1,H_2)$（特異系 $(\sigma_j,v_j,u_j)$）、(H2) $y\in H_2$ とする。$Ax=y$ が解けるのは、次の2つが両方成り立つときであり、そのときに限る。
+\[
+\text{(a) }y\in\overline{\ran A},\qquad\text{(b) }\sum_j\frac{\langle y,u_j\rangle^2}{\sigma_j^2}<\infty.
+\]
+このとき、$x^\dagger=\sum_j\sigma_j^{-1}\langle y,u_j\rangle v_j$ は解で、解の全体は $x^\dagger+\ker A$、$x^\dagger$ はノルム最小の解（ただ1つ）である。\Shoumei
+\end{teiri}
+\begin{proof}
+必要性：$Ax=y$ なら (a) は明らかで、$\langle y,u_j\rangle=\langle x,A^*u_j\rangle=\sigma_j\langle x,v_j\rangle$（(K2) の $A^*u_j=\sigma_jv_j$）だから、ベッセルの不等式より (b) の和は $\norm x^2$ 以下である。十分性：(b) より $x^\dagger$ の級数は収束する（M7 補題3.18）。$A$ は連続なので $Ax^\dagger=\sum\sigma_j\cdot\sigma_j^{-1}\langle y,u_j\rangle u_j=\sum\langle y,u_j\rangle u_j$。(a) と $(u_j)$ が $\overline{\ran A}$ の完全正規直交系であることより、これは $y$ である。解の集合は $x^\dagger+\ker A$ で、$x^\dagger\in(\ker A)^\perp$ だから $\norm{x^\dagger+w}^2=\norm{x^\dagger}^2+\norm w^2$。
+\end{proof}
+
+\textbf{(a) を外す反例}：$A$ を $\ell^2$ の上の $(Ax)_1=0$、$(Ax)_{k+1}=x_{k+1}/(k+1)$（$k\ge1$）とする。これはコンパクトで、$y=e_1$ はすべての $u_j=e_{j+1}$ に直交するので (b) の和は $0$ だが、解はない。(b) を外すと、$y_k=1/k$（$k\ge2$）は $\overline{\ran A}$ に入るが $x_k=1$ が必要で、$\ell^2$ にない。
+
+\textbf{例}\quad 冒頭の積分作用素 $V$ の特異系は、$v_j=\sqrt2\cos\bigl((j-\frac12)\pi t\bigr)$、$u_j=\sqrt2\sin\bigl((j-\frac12)\pi t\bigr)$、$\sigma_j=1/((j-\frac12)\pi)$ である（$Vv_j=\sigma_ju_j$ は直接の積分。$VV^*=T_{\min}$ は\cref{ex:28-eig}）。(b) は $\sum(j-\frac12)^2\pi^2\langle y,u_j\rangle^2<\infty$ で、$y=Vx$ の $x$ が $L^2$ であることと同値、すなわち $y\in H_V$。ピカールの条件は、ここでは $H_V$ のノルムが有限、である。
+
+\medskip
+(a) を満たさない $y$ も含めて、$\norm{Ax-y}$ を最小にする\emph{最小二乗解}を考える。これは、$y$ の $\overline{\ran A}$ への射影 $Qy$ について (b) が成り立つときに限り存在する。$\norm{Ax-y}^2=\norm{Ax-Qy}^2+\norm{(I-Q)y}^2$ なので、最小値を与える $x$ は $Ax=Qy$ の解である。そのうちノルム最小のものを $A^\dagger y$ と書き、定義域を $D(A^\dagger)=\{y:\sum_j\sigma_j^{-2}\langle y,u_j\rangle^2<\infty\}$ とする。これは M1 定理9.11 の最小ノルム最小二乗解の無限次元版である。
+
+\subsection{チホノフ正則化}
+
+割り算が不安定なら、大きい解に罰則を課す。$\alpha>0$ で
+\[
+J_\alpha(x)=\norm{Ax-y}^2+\alpha\norm x^2
+\]
+を最小にする。
+
+\begin{teiri}[チホノフの解]\label{thm:28-tikhonov}
+(H1) $A\in B(H_1,H_2)$、(H2) $\alpha>0$、$y\in H_2$ とする。$J_\alpha$ の最小点はただ1つあり、$x_\alpha=(A^*A+\alpha I)^{-1}A^*y$ である。\Shoumei
+\end{teiri}
+\begin{proof}
+$a(x,z)=\langle(A^*A+\alpha I)x,z\rangle$ は有界で、$a(x,x)=\norm{Ax}^2+\alpha\norm x^2\ge\alpha\norm x^2$。(H1)(H2) と M7 定理3.35（ラックス・ミルグラム）より、$(A^*A+\alpha I)x=A^*y$ はただ1つの解 $x_\alpha$ をもち、作用素は逆をもつ。$x=x_\alpha+h$ と置くと、交差項 $2\langle(A^*A+\alpha I)x_\alpha-A^*y,h\rangle$ が $0$ なので
+\[
+J_\alpha(x)=J_\alpha(x_\alpha)+\norm{Ah}^2+\alpha\norm h^2.
+\]
+$h\ne0$ なら右辺は大きい。
+\end{proof}
+
+\textbf{射影として}\quad $H_2\times H_1$ に積の内積を入れる。$M_\alpha=\{(Ax,\sqrt\alpha\,x):x\in H_1\}$ は、$\norm{(Ax,\sqrt\alpha x)}\ge\sqrt\alpha\norm x$ なので閉部分空間である。$J_\alpha(x)$ は $(y,0)$ と $(Ax,\sqrt\alpha x)$ の距離の2乗だから、$x_\alpha$ は $(y,0)$ の $M_\alpha$ への射影である。条件付き期待値と同じ図で、答えは入力に連続に依存する。$\alpha\to0$ で部分空間が傾いて $H_1$ の方向の制約が消えるとき、連続性の定数が悪くなる。定量的には次の式になる。
+
+特異系で書くと、$A^*y=\sum\sigma_j\langle y,u_j\rangle v_j$ なので
+\begin{equation}\label{eq:28-filter}
+x_\alpha=\sum_j\frac{\sigma_j}{\sigma_j^2+\alpha}\langle y,u_j\rangle v_j
+\end{equation}
+（右辺に $A^*A+\alpha I$ を施すと $A^*y$ になる）。$1/\sigma$ を $\sigma/(\sigma^2+\alpha)$ に取り替えた形である。
+
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[width=8.2cm,height=4.6cm,xlabel={$\sigma$},ylabel={増幅率},xmin=0,xmax=1,ymin=0,ymax=6,
+  legend style={font=\scriptsize,at={(0.98,0.97)},anchor=north east},samples=200,domain=0.005:1]
+\addplot[black,domain=0.167:1]{1/x}; \addlegendentry{$1/\sigma$}
+\addplot[bkblue,thick]{x/(x*x+0.01)}; \addlegendentry{$\alpha=0.01$}
+\addplot[bkred,dashed,thick]{x/(x*x+0.1)}; \addlegendentry{$\alpha=0.1$}
+\end{axis}
+\end{tikzpicture}
+\captionof{figure}{特異値 $\sigma$ の成分に掛かる倍率。$1/\sigma$ は $\sigma\to0$ で発散するが、チホノフの倍率は $\sigma=\sqrt\alpha$ で最大 $1/(2\sqrt\alpha)$ になる。}\label{fig:28-filter}
+\end{center}
+
+\begin{teiri}[誤差評価]\label{thm:28-error}
+(H1) $A\in\cK(H_1,H_2)$、(H2) $\alpha>0$、(H3) $y\in D(A^\dagger)$、$x^\dagger=A^\dagger y$、(H4) $\norm{y^\delta-y}\le\delta$ とする。$x_\alpha^\delta$ は $y^\delta$ の、$x_\alpha$ は $y$ のチホノフ解とする。
+\begin{enumerate}[label=(\roman*),leftmargin=2.4em]
+\item $\norm{x^\delta_\alpha-x_\alpha}\le\delta/(2\sqrt\alpha)$。
+\item $\norm{x_\alpha-x^\dagger}^2=\sum_j\Bigl(\frac{\alpha}{\sigma_j^2+\alpha}\Bigr)^2\langle x^\dagger,v_j\rangle^2\to0$（$\alpha\to0$）。
+\item $\norm{x^\delta_\alpha-x^\dagger}\le\dfrac\delta{2\sqrt\alpha}+\norm{x_\alpha-x^\dagger}$。
+\end{enumerate}\Shoumei
+\end{teiri}
+\begin{proof}
+(i) \cref{eq:28-filter} を差に使い、$g(\sigma)=\sigma/(\sigma^2+\alpha)$ とすると、ベッセルの不等式より
+\[
+\norm{x_\alpha^\delta-x_\alpha}^2=\sum g(\sigma_j)^2\langle y^\delta-y,u_j\rangle^2\le\sup_{\sigma>0}g(\sigma)^2\,\delta^2.
+\]
+$g'(\sigma)=(\alpha-\sigma^2)/(\sigma^2+\alpha)^2$ だから最大点は $\sigma=\sqrt\alpha$ で、最大値は $1/(2\sqrt\alpha)$（(H4) を使った）。
+(ii) $Qy=Ax^\dagger$ より、$\langle y,u_j\rangle=\langle Qy,u_j\rangle=\sigma_j\langle x^\dagger,v_j\rangle$。\cref{eq:28-filter} から $x_\alpha=\sum\frac{\sigma_j^2}{\sigma_j^2+\alpha}\langle x^\dagger,v_j\rangle v_j$。$x^\dagger\in(\ker A)^\perp$ は $v_j$ で展開できる（(H3)）ので差の式を得る。各項は係数が $1$ 以下で $0$ に向かい、$\sum\langle x^\dagger,v_j\rangle^2<\infty$ だから和の優収束定理で $0$ に向かう。(iii) は三角不等式。
+\end{proof}
+
+(iii) の2項は、逆向きに働く。第1項は $\alpha$ を小さくすると大きくなり、第2項（偏り）は小さくなる。
+
+\begin{teiri}[雑音が消えるときの収束]\label{thm:28-conv}
+(H1)(H3) は\cref{thm:28-error} と同じとする。正則化定数の選び方 $\alpha(\delta)>0$ が、(H5) $\alpha(\delta)\to0$、(H6) $\delta^2/\alpha(\delta)\to0$（$\delta\to0$）を満たすなら、
+\[
+\sup_{\norm{y^\delta-y}\le\delta}\norm{x^\delta_{\alpha(\delta)}-x^\dagger}\to0\qquad(\delta\to0).
+\]\Shoumei
+\end{teiri}
+\begin{proof}
+\cref{thm:28-error}(iii) の右辺は $\frac12\sqrt{\delta^2/\alpha(\delta)}+\norm{x_{\alpha(\delta)}-x^\dagger}$ で、(H6) と (H5) および (ii) で $0$ に向かう。右辺は $y^\delta$ によらない。
+\end{proof}
+
+$\ker A\ne\{0\}$ でも極限は最小ノルム解 $x^\dagger$ である。(H6) を外す例：$\sigma_j=1/j$ の対角作用素 $A$（$v_j=u_j=e_j$）で $y=0$、$\delta_j=1/j$、$\alpha=\delta_j^2$、$y^{\delta_j}=\delta_je_j$ とする。\cref{eq:28-filter} より $x_\alpha^\delta=\frac{\sigma_j\delta_j}{\sigma_j^2+\delta_j^2}e_j=\frac12e_j$ で、$x^\dagger=0$ に向かわない。(H5) は満たす。(H5) を外して $\alpha$ を固定すると、$\delta=0$ でも偏り $x_\alpha-x^\dagger$ が残る。
+
+\subsection{収束の速さと飽和}
+
+収束を速くするには、解 $x^\dagger$ の特異値の小さい成分が速く減っていることを仮定する。$\nu>0$、$w\in H_1$ に対し $(A^*A)^\nu w=\sum_j\sigma_j^{2\nu}\langle w,v_j\rangle v_j$ とおく。$x^\dagger=(A^*A)^\nu w$（\emphx{ソース条件}、source condition）は、$\langle x^\dagger,v_j\rangle=\sigma_j^{2\nu}\langle w,v_j\rangle$ の形を課す。
+
+\begin{teiri}[ソース条件のもとでの収束率]\label{thm:28-source}
+(H1) $A\in\cK(H_1,H_2)$、(H2) $0<\nu\le1$、(H3) $x^\dagger=(A^*A)^\nu w$（$w\in(\ker A)^\perp$）、$y=Ax^\dagger$、$\norm{y^\delta-y}\le\delta$ とする。$c_\nu=\nu^\nu(1-\nu)^{1-\nu}$（$c_1=1$）とすると
+\[
+\norm{x_\alpha-x^\dagger}\le c_\nu\alpha^\nu\norm w,
+\]
+$w\ne0$ で $\alpha=(\delta/\norm w)^{2/(2\nu+1)}$ と選ぶと
+\[
+\norm{x_\alpha^\delta-x^\dagger}\le\Bigl(\frac12+c_\nu\Bigr)\delta^{\frac{2\nu}{2\nu+1}}\norm w^{\frac1{2\nu+1}}.
+\]\Shoumei
+\end{teiri}
+\begin{proof}
+$x^\dagger\in(\ker A)^\perp$ で $y=Ax^\dagger$ なので、$x^\dagger=A^\dagger y$ で\cref{thm:28-error} が使える。(ii) の式は $\norm{x_\alpha-x^\dagger}^2=\sum\bigl(\frac{\alpha\sigma_j^{2\nu}}{\sigma_j^2+\alpha}\bigr)^2\langle w,v_j\rangle^2$。$\lambda=\sigma^2$ の関数 $\alpha\lambda^\nu/(\lambda+\alpha)$ を最大にする。$0<\nu<1$ では微分の符号は $\nu\alpha-(1-\nu)\lambda$ と同じで、最大点は $\lambda=\nu\alpha/(1-\nu)$、最大値は
+\[
+\frac{\alpha\lambda^\nu}{\lambda+\alpha}=(1-\nu)\Bigl(\frac{\nu\alpha}{1-\nu}\Bigr)^\nu=c_\nu\alpha^\nu.
+\]
+$\nu=1$ では $\alpha\lambda/(\lambda+\alpha)\le\alpha$。収束率は、(iii) の右辺に $\alpha$ を代入すると $\delta/(2\sqrt\alpha)=\frac12\delta^{2\nu/(2\nu+1)}\norm w^{1/(2\nu+1)}$、$c_\nu\alpha^\nu\norm w=c_\nu\delta^{2\nu/(2\nu+1)}\norm w^{1/(2\nu+1)}$。
+\end{proof}
+
+$\nu$ を大きくしても $\alpha^1$ より速くはならない。これは上界の欠点でなく、方法の性質である。
+
+\begin{meidai}[飽和]\label{prop:28-saturation}
+(H1) $A\in\cK(H_1,H_2)$、(H2) $x^\dagger\in(\ker A)^\perp$、$x^\dagger\ne0$、$y=Ax^\dagger$ とする。$\langle x^\dagger,v_j\rangle\ne0$ の $j$ に対し
+\[
+\liminf_{\alpha\to0}\frac{\norm{x_\alpha-x^\dagger}}\alpha\ge\frac{\abs{\langle x^\dagger,v_j\rangle}}{\sigma_j^2}>0.
+\]
+したがって偏りは $o(\alpha)$ にならない。\Shoumei
+\end{meidai}
+\begin{proof}
+\cref{thm:28-error}(ii) の和から1項だけ残すと $\norm{x_\alpha-x^\dagger}\ge\frac{\alpha}{\sigma_j^2+\alpha}\abs{\langle x^\dagger,v_j\rangle}$。$\alpha$ で割って $\alpha\to0$ とする。
+\end{proof}
+
+\begin{rei}[雑音を含む速さの飽和]\label{ex:28-sat}
+$\ell^2$ の $Av_k=u_k/k$（$v_k=u_k=e_k$）、$x^\dagger=e_1$ とする。$\nu$ をいくら大きくとってもソース条件は成り立つ。それでも、$0<\delta\le1$ ではどの $\alpha>0$ に対しても
+\[
+\sup_{\norm{y^\delta-y}\le\delta}\norm{x_\alpha^\delta-x^\dagger}\ge\frac15\delta^{2/3}.
+\]
+$\alpha\le1/4$ なら、$k=\lceil\alpha^{-1/2}\rceil\ge2$ とすると $\frac23\sqrt\alpha\le1/k\le\sqrt\alpha$ なので $g(1/k)\ge1/(3\sqrt\alpha)$。雑音 $\delta u_k$ の誤差は $e_k$ の方向、偏り $\alpha/(1+\alpha)\ge\frac45\alpha$ は $e_1$ の方向で直交するから
+\[
+\sup^2\ge\frac{16}{25}\alpha^2+\frac{\delta^2}{9\alpha}.
+\]
+右辺を $a\alpha^2+\frac b{2\alpha}+\frac b{2\alpha}$（$a=16/25$、$b=\delta^2/9$）と分けて相加・相乗平均を使うと $\ge3(ab^2/4)^{1/3}=3(0.16/81)^{1/3}\delta^{4/3}>0.36\,\delta^{4/3}$。$\alpha>1/4$ では偏りが $\alpha/(1+\alpha)>1/5\ge\delta^{2/3}/5$。どちらでも主張が成り立つ。
+\end{rei}
+
+$\nu\le1$ の\cref{thm:28-source} の最良の速さは $\nu=1$ の $\delta^{2/3}$ で、それ以上は、この例のように解が滑らかでも出ない。
+
+\subsection{不一致原理}
+
+実際には $\nu$ も $\norm w$ も分からない。雑音の大きさ $\delta$ だけが分かるとき、残差が雑音と同じ程度になる $\alpha$ を選ぶ。これが\emphx{不一致原理}（discrepancy principle）である。定数 $\tau>1$ を決めて、$\norm{Ax_\alpha^\delta-y^\delta}=\tau\delta$ となる $\alpha$ を使う。
+
+\begin{meidai}[$\alpha$ が決まる条件]\label{prop:28-discrepancy}
+(H1) $A\in\cK(H_1,H_2)$、(H2) $\norm{(I-Q)y^\delta}<\tau\delta<\norm{y^\delta}$ とする。$\norm{Ax_\alpha^\delta-y^\delta}=\tau\delta$ となる $\alpha>0$ がただ1つある。\Shoumei
+\end{meidai}
+\begin{proof}
+$b_j=\langle y^\delta,u_j\rangle$ とすると、\cref{eq:28-filter} より
+\[
+r(\alpha)^2:=\norm{Ax^\delta_\alpha-y^\delta}^2=\sum_j\Bigl(\frac\alpha{\sigma_j^2+\alpha}\Bigr)^2b_j^2+\norm{(I-Q)y^\delta}^2.
+\]
+(H2) より $\sum b_j^2=\norm{Qy^\delta}^2>0$。各係数は $\alpha$ の狭義単調増加で $\alpha\to0$ で $0$、$\alpha\to\infty$ で $1$。和の優収束で、$r$ は連続、狭義単調増加で、$r(0+)=\norm{(I-Q)y^\delta}$、$r(\infty)=\norm{y^\delta}$。中間値の定理。
+\end{proof}
+
+正しいデータ $y$ が $\overline{\ran A}$ に入り $\norm{y^\delta-y}\le\delta$ なら、$\norm{(I-Q)y^\delta}=\norm{(I-Q)(y^\delta-y)}\le\delta<\tau\delta$ は自動的に成り立つ。$\norm{y^\delta}\le\tau\delta$ のときは、雑音の水準で信号が見えないので、$x=0$ とする。
+
+\begin{teiri}[不一致原理の収束]\label{thm:28-discrepancy}
+(H1) $A\in\cK(H_1,H_2)$、(H2) $y\in\ran A$、$x^\dagger=A^\dagger y$、(H3) $\tau>1$ を固定する。$\delta_k\to0$、$\norm{y_k-y}\le\delta_k$、$\norm{y_k}>\tau\delta_k$ とし、$\alpha_k$ を\cref{prop:28-discrepancy} の値、$x_k=x_{\alpha_k}^{\delta_k}$ とする。このとき $\norm{x_k-x^\dagger}\to0$。\Shoumei
+\end{teiri}
+\begin{proof}
+$x_k$ は $J_{\alpha_k}$（データ $y_k$）の最小点だから、$J_{\alpha_k}(x_k)\le J_{\alpha_k}(x^\dagger)$。$r=\tau\delta_k$ と $\norm{Ax^\dagger-y_k}\le\delta_k$ より
+\[
+(\tau\delta_k)^2+\alpha_k\norm{x_k}^2\le\delta_k^2+\alpha_k\norm{x^\dagger}^2.
+\]
+(H3) より $\norm{x_k}\le\norm{x^\dagger}$。また $\norm{Ax_k-y}\le\tau\delta_k+\delta_k\to0$。部分列をどれでもとる。(K4) より、さらに部分列で $x_k\wto z$。$A$ は有界線形なので $Ax_k\wto Az$ で、$Ax_k\to y$ と合わせて $Az=y$。(K4) より $\norm z\le\liminf\norm{x_k}\le\norm{x^\dagger}$ で、最小ノルム解の一意性（\cref{thm:28-picard}）から $z=x^\dagger$。最後に
+\[
+\norm{x_k-x^\dagger}^2=\norm{x_k}^2-2\langle x_k,x^\dagger\rangle+\norm{x^\dagger}^2\le2\norm{x^\dagger}^2-2\langle x_k,x^\dagger\rangle\to0.
+\]
+どの部分列にも $x^\dagger$ に収束するさらなる部分列があるので、全体が収束する。
+\end{proof}
+
+上界を含む式は $y_k$ の選び方によらないので、$\delta\to0$ の列ならどれでも成り立つ。$x_k$ の弱極限を経由する点で、有界性だけでは強収束しない（P2）ことに注意する。この定理は速さを言わない。
+
+\subsection{数値微分}
+
+冒頭の問題に戻る。$g\in C^2(\R)$、$\abs{g''}\le M_2$ で、観測 $g^\delta$ は $\sup\abs{g^\delta-g}\le\delta$ を満たすとする。前進差分 $D_h g(x)=(g(x+h)-g(x))/h$（$h>0$）について、テイラーの定理より
+\begin{equation}\label{eq:28-diff}
+\abs{D_hg^\delta(x)-g'(x)}\le\frac{2\delta}h+\frac{M_2h}2.
+\end{equation}
+第1項は雑音、第2項は離散化の誤差で、誤差は $O(\delta/h+h)$ である。右辺は $h=2\sqrt{\delta/M_2}$（$M_2>0$）で最小値 $2\sqrt{M_2\delta}$ をとる。$h\to0$ では第1項が発散する。これは評価の粗さでなく、$g^\delta(x+h)-g(x+h)=\delta$、$g^\delta(x)-g(x)=-\delta$ の連続な雑音で、雑音の寄与はちょうど $2\delta/h$ になる。つまり $h$ は正則化定数の役割をもつ。
+
+\section{経験過程との接点}\label{sec:28-ep}
+
+この章では、核や作用素が決まった値だった。実際には、共分散作用素や積分核はデータから推定する。推定誤差を関数の族にわたって一様に抑える道具が経験過程で、ST1 が扱う。本章では使わない。
+
+% ======================================================
+\section{数値実験}\label{sec:28-num}
+
+乱数を使う実験はすべて\texttt{verify/sim\_ch28.py} にある。合否の基準は、スクリプトの冒頭に実行の前に書いた。なお、基準の棄却点の数値（$4.08$）は書き間違いで、コードは初めから規則どおりの値 $3.86$ を使っている。
+
+\paragraph{実験1（積分作用素の逆問題）}
+ガウス型の核 $\exp(-(s-t)^2/2w^2)/(\sqrt{2\pi}w)$（$w=0.03$）でぼかす。データは中点則2000分割で作り、逆解析は100分割で行う。離散化の食い違いは $\eta=2.1\times10^{-4}$ だった。雑音を大きさ $\delta$ のガウス雑音（各20回）とし、不一致原理（$\tau=1.1$、雑音の大きさを $\delta+\eta$ とする）で $\alpha$ を選んだ。
+\begin{center}
+\begin{tabular}{@{}lllll@{}}
+\toprule
+$\delta$ & $\alpha$（中央値） & 誤差（平均 $\pm$ 標準誤差） & 正則化なし（中央値） & 同じ格子で作ったデータ \\
+\midrule
+$10^{-2}$ & $1.5\times10^{-2}$ & $0.0490\pm0.0004$ & $4\times10^{13}$ & $0.0488$ \\
+$10^{-3}$ & $1.9\times10^{-3}$ & $0.0410\pm0.0001$ & $4\times10^{12}$ & $0.0402$ \\
+$10^{-4}$ & $5.1\times10^{-4}$ & $0.0391\pm0.0000$ & $4\times10^{11}$ & $0.0365$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+全60試行で\cref{thm:28-error}(iii) の不等式（離散系で、$\delta$ を $\delta+\eta$ とした形）と $\norm{x_\alpha^\delta}\le\norm{x^\dagger}$（\cref{thm:28-discrepancy} の証明の不等式）が成り立ち、誤差の平均は $\delta$ を下げるごとに、差の標準誤差の3倍を超えて下がった。下がり方が遅いのは、正解に跳びがあり、$A^*A$ の強いソース条件を満たさないためと考えられる（ここでは確かめていない）。正則化なしの解は、特異値が $10^{-16}$ 程度まであるので壊れる。\textbf{失敗条件}：データ作成と逆解析に同じ格子を使うと（表の右端）、誤差が小さめに出る。これは実力の過大評価である。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{第1版/figs/ch28_tikhonov.pdf}
+\caption{$\delta=10^{-3}$ の1回。左：誤差の $\alpha$ 依存（実線）、偏り（破線）、雑音の上界 $\delta_{\rm tot}/(2\sqrt\alpha)$（点線）。縦線は不一致原理の $\alpha$。右：復元。$\alpha=10^{-9}$ では雑音が増幅される（誤差 $2.1$）。}\label{fig:28-sim}
+\end{figure}
+
+\paragraph{実験2（カーネルリッジとガウス過程回帰）}
+核 $\exp(-\abs{s-t}/0.3)$、データ8点。$\mathcal H_K$ の座標で最小化を直接解いた値と事後平均の式は $10^{-8}$ 以内で一致した。また同時分布の標本40万組で、残差 $f(x^*)-m(Y)$ と $1$、$Y_i$ の直交性（45個の統計量、最大の絶対値 $2.99$）と、残差の分散と公式の値のずれ（5個、標準誤差の $0.97$ 倍以下）が、いずれも棄却点の内に収まった。対照として $\rho=2s^2$ の式を使うと最大 $10.0$ で外れる。これは、この検査が誤った式を見分けられることを示すだけで、定理の証明ではない。
+
+% ======================================================
+\begin{summarybox}
+\begin{enumerate}[leftmargin=1.8em]
+\item $X\in L^2$ の条件付き期待値は、$L^2(\mathcal G)$（$\mathcal G$ 可測な代表をもつ元の閉部分空間）への正射影である。$L^1$ 縮小性で $L^1$ へ広がる（\cref{thm:28-ce2,thm:28-ce1}）。
+\item 再生核ヒルベルト空間は、点の評価が有界な関数のヒルベルト空間で、再生核は一意。対称で正定値の核には、ただ1つの空間がある（\cref{thm:28-MA}）。
+\item representer定理：$\Omega$ が非減少なら最小点は（あれば）$V$ の中にもあり、狭義増加なら最小値が有限な最小点はすべて $V$ の中（\cref{thm:28-representer}）。$\rho>0$ のリッジ解は一意で、$s^2=\rho$ のガウス過程の事後平均と一致する（\cref{thm:28-krr,thm:28-gp}）。
+\item コンパクト距離空間、連続な正定値核、台が全体の有限測度で、マーサー展開（方針）。固有値が無限個あるガウス過程の道は、確率 $1$ で $\mathcal H_K$ に入らない（\cref{thm:28-paths}。道の同時可測性を仮定）。
+\item コンパクト作用素の無限次元の値域は閉でなく、逆は有界でない。$Ax=y$ が解けるのは $y\in\overline{\ran A}$ かつ $\sum\langle y,u_j\rangle^2/\sigma_j^2<\infty$ のときに限る。
+\item $\alpha>0$ のチホノフ解は一意で、$y\in D(A^\dagger)$ なら $\norm{x_\alpha^\delta-x^\dagger}\le\delta/(2\sqrt\alpha)+\norm{x_\alpha-x^\dagger}$。$\alpha\to0$ かつ $\delta^2/\alpha\to0$ で最小ノルム解へ収束。$\nu\le1$ のソース条件で $\delta^{2\nu/(2\nu+1)}$。偏りは $x^\dagger\ne0$ で $o(\alpha)$ にならない。
+\item 不一致原理は、$\norm{(I-Q)y^\delta}<\tau\delta<\norm{y^\delta}$ で $\alpha$ が一意に決まり、$y\in\ran A$、$\tau>1$ で収束する。
+\end{enumerate}
+\textbf{訳語}：条件付き期待値（conditional expectation）、再生核ヒルベルト空間（reproducing kernel Hilbert space）、接空間（tangent space）、有効スコア（efficient score）、影響関数（influence function）、特異値（singular value）、適切（well-posed）、非適切（ill-posed）、チホノフ正則化（Tikhonov regularization）、ソース条件（source condition）、不一致原理（discrepancy principle）。
+\end{summarybox}
+
+% ======================================================
+\section{演習}\label{sec:28-ex}
+
+難易度は A 確認、B 標準、C 院試・発展、D 研究への入口。ヒルベルト空間は実とする。
+
+\begin{enshu}\label{enshu:28-A1}\Nan{A}\ （道具：\cref{thm:28-ce2}。目安10分）\par\nobreak
+$\Omega=\{1,\dots,6\}$ に一様な確率を与え、$\mathcal G$ は分割 $\{1,2,3\},\{4,5,6\}$ が生成する。$X(\omega)=\omega$ の $\E[X\mid\mathcal G]$ を射影として求め、$\Var X$ の分解を確かめよ。
+\end{enshu}
+\begin{enshu}\label{enshu:28-A2}\Nan{A}\ （道具：\cref{thm:28-MA}。目安10分）\par\nobreak
+$X=\R$、$K(x,y)=1+xy$ の $\mathcal H_K$ はどんな関数の空間か。ノルムを求め、再生性を確かめよ。
+\end{enshu}
+\begin{enshu}\label{enshu:28-A3}\Nan{A}\ （道具：\cref{thm:28-krr}。目安10分）\par\nobreak
+$K=\min$、データ1点 $x_1=1/2$、$y_1=3$、$\rho=1/2$ のときの $\hat f$ と $J(\hat f)$ を求めよ。
+\end{enshu}
+\begin{enshu}\label{enshu:28-A4}\Nan{A}\ （道具：\cref{thm:28-picard}。目安10分）\par\nobreak
+$\ell^2$ で $Ae_j=e_j/j$ とする。$y_j=j^{-p}$ の $y$ が $\ell^2$ に入る $p$ と、$Ax=y$ が解ける $p$ を求めよ。
+\end{enshu}
+\begin{enshu}\label{enshu:28-A5}\Nan{A}\ （道具：\cref{thm:28-error}。目安5分）\par\nobreak
+$\alpha=0.01$ のチホノフの倍率の最大値と、そのときの $\sigma$ を求めよ。$\sigma=0.5$、$\alpha=0.25$ の成分の偏りは何割か。
+\end{enshu}
+
+\begin{enshu}\label{enshu:28-B1}\Nan{B}\ （道具：\cref{thm:28-kernel}、\cref{ex:28-min} の考え方。目安20分）\par\nobreak
+$x_1<\dots<x_n$（$x_1>0$、$x_n\le1$）、$y\in\R^n$ とする。$f(x_i)=y_i$ を満たす $f\in H_V$ の中で $\norm f$ を最小にするものが $\sum c_iK_{x_i}$（$c=\mathsf K^{-1}y$、$K=\min$）で、区分的に1次であることを示せ。最小ノルムの2乗を求めよ。
+\end{enshu}
+\begin{enshu}\label{enshu:28-B2}\Nan{B}\ （道具：\cref{thm:28-representer}。目安15分）\par\nobreak
+$J(f)=\max(0,1-f(x_1))+\lambda\norm f^2$（$\lambda>0$、$K(x_1,x_1)=\kappa>0$）の最小点を求めよ。
+\end{enshu}
+\begin{enshu}\label{enshu:28-B3}\Nan{B}\ （道具：\cref{thm:28-ce2}、\cref{thm:28-gp}。目安20分）\par\nobreak
+\cref{thm:28-gp} の事後分散は、$K(x,x)$ 以下で、データを1点増やすと増えないことを示せ。
+\end{enshu}
+\begin{enshu}\label{enshu:28-B4}\Nan{B}\ （道具：(K2) の特異系。目安20分）\par\nobreak
+$A\in\cK(H_1,H_2)$ で $x^\dagger\in(\ker A)^\perp$。観測 $\langle y^{\rm obs},u_j\rangle=\sigma_j\langle x^\dagger,v_j\rangle+\eta_j$、$\eta_j$ は平均 $0$、分散 $s^2$ で無相関とする。打ち切り解 $x_n=\sum_{j\le n}\sigma_j^{-1}\langle y^{\rm obs},u_j\rangle v_j$ の $\E\norm{x_n-x^\dagger}^2$ を求め、$\sigma_j=1/j$、$x^\dagger_j=j^{-2}$ のときの最適な $n$ の次数を調べよ。
+\end{enshu}
+\begin{enshu}\label{enshu:28-B5}\Nan{B}\ （道具：テイラーの定理。目安15分）\par\nobreak
+$g\in C^3$、$\abs{g'''}\le M_3$ の中心差分 $(g^\delta(x+h)-g^\delta(x-h))/2h$ の誤差を評価し、最適な $h$ と誤差の次数を求めよ。
+\end{enshu}
+\begin{enshu}\label{enshu:28-B6}\Nan{B}\ （道具：\cref{prop:28-tangent} と有効スコア。目安25分）\par\nobreak
+$Y=\theta Z_1+\beta Z_2+\varepsilon$、$\varepsilon\sim\Normal(0,1)$ は $(Z_1,Z_2)$ と独立、$\E Z_1^2,\E Z_2^2$ は有限で正、$(Z_1,Z_2)$ の分布は $(\theta,\beta)$ によらない。$\beta$ を局外母数とする $\theta$ の有効スコアと有効情報量を求めよ。
+\end{enshu}
+\begin{enshu}\label{enshu:28-B7}\Nan{B}\ （道具：\cref{eq:28-filter}、単調収束。目安20分）\par\nobreak
+$A\in\cK(H_1,H_2)$、$y\notin D(A^\dagger)$ なら $\norm{x_\alpha}\to\infty$（$\alpha\to0$）を示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:28-C1}\Nan{C}\ （道具：\cref{thm:28-mercer,prop:28-rkhs-mercer}。目安40分）\par\nobreak
+\cref{ex:28-eig} を使い、$\int\!\!\int_{[0,1]^2}\min(s,t)^2\,ds\,dt$ を2通りに計算して $\sum_{j\ge1}(2j-1)^{-4}$ を求めよ。また $h\in L^2$ について $\sum_j\langle Vh,e_j\rangle^2/\lambda_j=\int_0^1h^2$ を直接示せ。
+\end{enshu}
+\begin{enshu}\label{enshu:28-C2}\Nan{C}\ （道具：チェビシェフの不等式、ボレル・カンテリの第1補題（PR2 補題2.14）。目安40分）\par\nobreak
+標準ブラウン運動の道が $H_V$ に確率 $1$ で入らないことを、\cref{thm:28-paths} を使わず、$S_n=\sum_{k=1}^n(B_{k/n}-B_{(k-1)/n})^2$ を使って示せ。
+\end{enshu}
+\begin{enshu}\label{enshu:28-C3}\Nan{C}\ （道具：\cref{thm:28-source} の方法。目安50分）\par\nobreak
+$x^\dagger=A^*w$（$w\in\overline{\ran A}$）とする。$\norm{x_\alpha-x^\dagger}\le\frac12\sqrt\alpha\norm w$、$\norm{Ax_\alpha-Ax^\dagger}\le\alpha\norm w$ を示し、$\delta$ に対する $\norm{x_\alpha^\delta-x^\dagger}$ の最適な上界の次数を求めよ。
+\end{enshu}
+\begin{enshu}\label{enshu:28-C4}\Nan{C}\ （道具：\cref{thm:28-krr} の方法。目安40分）\par\nobreak
+定数項つきの $J(f,b)=\sum_i(y_i-b-f(x_i))^2+\rho\norm f^2$（$\rho>0$、$n\ge1$）の最小点がただ1つあり、$(\mathsf K+\rho I)c+b\ind=y$、$\ind\transp c=0$ で与えられることを示せ。
+\end{enshu}
+\begin{enshu}\label{enshu:28-C5}\Nan{C}\ （道具：\cref{prop:28-unbounded} の考え方。目安40分）\par\nobreak
+$A\in\cK(H_1,H_2)$ の値域は無限次元とする。どんな写像 $R:H_2\to H_1$（連続でなくてよい）でも、各 $\delta>0$ で
+\[
+\sup\bigl\{\norm{R y^\delta-x}:\norm x\le1,\ \norm{y^\delta-Ax}\le\delta\bigr\}\ge1
+\]
+であることを示せ。
+\end{enshu}
+\begin{enshu}\label{enshu:28-C6}\Nan{C}\ （道具：\cref{thm:28-source}、\cref{thm:28-picard}。目安50分）\par\nobreak
+$V$（冒頭の積分作用素）で、$x(t)=1$ はソース条件 $x\in\ran((V^*V)^\nu)$ をどの $\nu$ まで満たすか。特異値と係数の減り方から調べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:28-D1}\Nan{D}\ （道具：数値実験。目安数時間）\par\nobreak
+実験1で、雑音の大きさ $\delta$ を知らない場合の選び方（残差と解のノルムの両対数の曲線の角、一般化交差検証など）を、同じ正解と核で比べよ。
+\end{enshu}
+\begin{enshu}\label{enshu:28-D2}\Nan{D}\ （道具：数値実験。目安数時間）\par\nobreak
+実験1の正解を滑らかなものに替えて、$\delta$ と誤差の関係の傾きを推定し、$2/3$ の飽和が見えるかを調べよ。
+\end{enshu}
