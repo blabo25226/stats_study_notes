@@ -103,6 +103,8 @@ for (T1, T2), v_t, Q_t, fs_t, eta_t in [((1, 3), -0.0073, 0.718, -0.027, 7e-5), 
     near(two_temp(2.0, 1.0, T1, T2, K=28, H=36)[0], v, 1e-9, "2T convergence")
     fs = brentq(lambda f: two_temp(2.0, 1.0, T1, T2, f=f)[0], -0.1, 0.1, xtol=1e-9)
     near(fs, fs_t, 5e-4, "2T stall")
+    v, Q1, Q2, _ = two_temp(2.0, 1.0, T1, T2, f=fs)
+    near(max(Q1, Q2), {(1, 3): 0.716, (3, 1): 0.858}[(T1, T2)], 5e-4, "2T Q at stall")
     f = fs / 2
     v, Q1, Q2, _ = two_temp(2.0, 1.0, T1, T2, f=f)
     near(Q1 + Q2, f * v, 1e-9, "energy balance")
@@ -131,13 +133,19 @@ near(m_once(0.2, 0.2, 20), 0.130, 5e-4, "m_once")
 near(m_twice(0.2, 0.2, 20), 0.105, 5e-4, "m_twice")
 s = 0.3
 near(m_twice(0.2, s, 20), 0.190, 5e-4, "reidai m")
-fs = brentq(lambda ph: m_twice(0.2, s, 20, shift=-ph * s * s / 2), 0, 30)
-near(fs, 5.3, 0.05, "reidai stall")
-m = m_twice(0.2, s, 20, shift=-2.66 * s * s / 2)
-near(m, 0.0855, 5e-4, "reidai half")
-W = flash_input(0.2, s, 20, shift=-2.66 * s * s / 2)
-near(W, 7.8, 0.05, "reidai input")
-near(2.66 * m / W, 0.03, 0.002, "reidai eta")
+fs = brentq(lambda ph: m_twice(0.2, s, 20, load=ph), 0, 10)
+near(fs, 4.855, 0.005, "reidai stall")
+near(fs * kT / L, 1.0e-14, 1e-16, "stall force N")
+half = 2.43
+near(fs / 2, half, 0.005, "reidai half load")
+m = m_twice(0.2, s, 20, load=half)
+near(m, 0.0867, 1e-4, "reidai half")
+W = flash_input(0.2, s, 20, load=half)
+near(W, 7.7, 0.05, "reidai input")
+near(half * m / W, 0.027, 5e-4, "reidai eta")
+near(flash_mean_step(0.2, s), 0.249, 5e-4, "ideal s=0.3")
+near(flash_mean_step(0.2, s) / m_twice(0.2, s, 20), 1.31, 0.01, "over s=0.3")
+near(flash_mean_step(0.2, 0.2) / m_twice(0.2, 0.2, 20), 1.51, 0.01, "over s=0.2")
 D, tau = 0.44, (0.3 * 2) ** 2 / (2 * 0.44)
 near(tau, 0.41, 0.005, "tau")
 near(0.190 * 2 / (tau + 0.3), 0.53, 0.006, "reidai v")
@@ -155,6 +163,41 @@ for k, v_t, fs_t, P_t, eta_t in [(1, 0.051, 0.093, 0.56, 0.0021), (3, 0.039, 0.0
     near(fs / 2 * v / P, eta_t, 0.05 * eta_t, "2s eta")
     check(P >= fs / 2 * v, "P>=fv")
 near(two_state(0.0, 1.0, 1, 2, 0.3)[0], -0.3, 1e-12, "flat: v=-f")
+
+# 率が位置による場合（定理7.13の後の例）：U=3 cos x は対称でも、率が非対称なら流れる
+def two_state_rates(kon, koff, K=40):
+    n = np.arange(-K, K + 1)
+    N = len(n)
+    M = 8 * K
+    x = TWO_PI * np.arange(M) / M
+    conv = lambda f: (np.fft.fft(f) / M)[(n[:, None] - n[None, :]) % M]
+    gen = lambda b: -(1j * n)[:, None] * conv(b) - np.diag(n.astype(float) ** 2)
+    b1 = 3 * np.sin(x)
+    A = np.block([[gen(0 * x) - conv(kon(x)), conv(koff(x))],
+                  [conv(kon(x)), gen(b1) - conv(koff(x))]]).astype(complex)
+    rhs = np.zeros(2 * N, complex)
+    A[K] = 0
+    A[K, K] = A[K, N + K] = TWO_PI
+    rhs[K] = 1
+    ph = np.linalg.solve(A, rhs)
+    E = np.exp(1j * np.outer(x, n))
+    p0, p1 = (E @ ph[:N]).real, (E @ ph[N:]).real
+    check(min(p0.min(), p1.min()) > 0, "positive density (x-dependent rates)")
+    return float(np.sum(b1 * p1) * TWO_PI / M)
+
+
+one = lambda x: np.ones_like(x)
+near(two_state_rates(lambda x: 1 + 0.9 * np.sin(x), one), 0.139, 5e-4, "x-dependent rates")
+near(two_state_rates(one, one), 0.0, 1e-10, "constant rates, symmetric U")
+
+# 演習 B2：k=1、半分の負荷の収支と、U が定数の場合
+f_half = brentq(lambda f: two_state(3.0, 1.0, 1, 1, f)[0], 0, 0.5) / 2
+v, P, _ = two_state(3.0, 1.0, 1, 1, f_half)
+near(f_half, 0.0465, 5e-4, "B2 f")
+near(v, 0.0254, 1e-4, "B2 v")
+near(P - f_half * v, 0.557, 1e-3, "B2 dissipation")
+v, P, _ = two_state(0.0, 1.0, 1, 2, 0.3)
+near(P - 0.3 * v, 0.09, 1e-12, "B2 flat")
 
 # 演習
 near((1 + 4) / 2 * (1 + 0.25) / 2, 25 / 16, 1e-12, "A1")

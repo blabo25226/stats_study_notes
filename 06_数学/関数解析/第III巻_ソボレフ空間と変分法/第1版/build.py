@@ -15,7 +15,7 @@ PARTS = WORK / "parts"
 OUT = WORK.parent / "関数解析III_ソボレフ空間と変分法.tex"
 BUILD = WORK.parent / "build_out"  # lualatex は非ASCIIの出力先を扱えないため
 
-CHAPTERS = [16]  # 書けた章の番号を、章の番号順に足していく（第15章と第18〜22章は予定）
+CHAPTERS = [16, 17]  # 書けた章の番号を、章の番号順に足していく（第15章と第18〜22章は予定）
 
 ORDER = [
     "00_preamble.tex",

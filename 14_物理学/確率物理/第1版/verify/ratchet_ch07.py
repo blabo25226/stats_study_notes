@@ -102,6 +102,12 @@ def saw(x, alpha, U0):
     return np.where(y < alpha, U0 * y / alpha, U0 * (1 - y) / (1 - alpha))
 
 
+def saw(x, alpha, U0):
+    """のこぎり形（L=1）。0 で最低、alpha で最高 U0。"""
+    y = np.mod(x, 1.0)
+    return np.where(y < alpha, U0 * y / alpha, U0 * (1 - y) / (1 - alpha))
+
+
 def flash_input(alpha, s, U0, shift=0.0, kT=1.0):
     """1周期の入力仕事 E[U(点ける位置)] - k_BT（L=1、点ける直前の位置は shift + sZ）。"""
     f = lambda z: float(saw(shift + s * z, alpha, U0)) * np.exp(-z * z / 2) / np.sqrt(2 * np.pi)
@@ -111,26 +117,46 @@ def flash_input(alpha, s, U0, shift=0.0, kT=1.0):
     return sum(quad(f, a, b)[0] for a, b in zip(pts[:-1], pts[1:])) - kT
 
 
-def _spread(alpha, U0, m=40):
-    """谷底で釣り合った位置の広がり（正の側の長さ alpha/U0、負の側 (1-alpha)/U0 の指数分布）の求積点。"""
-    r, l = alpha / U0, (1 - alpha) / U0
+def _spread(alpha, U0, load=0.0, m=40):
+    """点いている谷で釣り合った位置の広がりの求積点（L=1、k_BT=1）。負荷 load=fL/k_BT があると、点いている間の
+    傾きは上りが U0/alpha+load、下りが U0/(1-alpha)-load になり、正の側の長さ r と負の側の長さ l はその逆数。
+    load < U0/(1-alpha) で使う。"""
+    r, l = 1 / (U0 / alpha + load), 1 / (U0 / (1 - alpha) - load)
     z, w = np.polynomial.laguerre.laggauss(m)
     keep = w > 1e-13
     z, w = z[keep], w[keep]
     return np.concatenate([r * z, -l * z]), np.concatenate([r * w, l * w]) / (r + l)
 
 
-def m_once(alpha, s, U0, shift=0.0):
-    """出発位置の広がりだけを入れた平均の歩み。"""
-    x, w = _spread(alpha, U0)
+def m_once(alpha, s, U0, load=0.0):
+    """出発位置の広がりだけを入れた平均の歩み。消している間のずれは -load s^2/2。"""
+    x, w = _spread(alpha, U0, load)
+    shift = -load * s * s / 2
     return float(sum(wi * flash_mean_step(alpha, s, shift + xi, 12) for xi, wi in zip(x, w)))
 
 
-def m_twice(alpha, s, U0, shift=0.0):
+def m_twice(alpha, s, U0, load=0.0):
     """出発位置の広がりと、山の頂上での行き先の揺れ（同じ分布の独立な写し）を入れた平均の歩み。"""
-    x, w = _spread(alpha, U0, 24)
+    x, w = _spread(alpha, U0, load, 24)
+    shift = -load * s * s / 2
     return float(sum(wi * wj * flash_mean_step(alpha, s, shift + xi + xj, 6)
                      for xi, wi in zip(x, w) for xj, wj in zip(x, w)))
+
+
+def flash_input(alpha, s, U0, load=0.0):
+    """1周期の入力仕事 E[U(点ける位置)] - E[U(消す位置)]（L=1、k_BT=1）。消す位置 X0 は点いている谷の
+    釣り合いの分布、点ける位置は X0 - load s^2/2 + sZ。"""
+    x, w = _spread(alpha, U0, load, 24)
+    shift = -load * s * s / 2
+
+    def on(x0):
+        f = lambda z: float(saw(x0 + shift + s * z, alpha, U0)) * np.exp(-z * z / 2) / np.sqrt(2 * np.pi)
+        kinks = sorted({(j + a - shift - x0) / s for j in range(-12, 13) for a in (0.0, alpha)
+                        if abs((j + a - shift - x0) / s) < 9})
+        pts = [-9] + kinks + [9]
+        return sum(quad(f, a, b)[0] for a, b in zip(pts[:-1], pts[1:]))
+
+    return float(sum(wi * (on(xi) - float(saw(xi, alpha, U0))) for xi, wi in zip(x, w)))
 
 
 # ---------- 2状態（点いている・消えている） ----------

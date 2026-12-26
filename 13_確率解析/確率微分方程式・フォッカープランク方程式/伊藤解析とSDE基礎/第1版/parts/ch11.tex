@@ -1,0 +1,657 @@
+\chapter{モンテカルロの効率化と厳密シミュレーション}\label{ch:11}
+
+\begin{goalbox}
+\begin{enumerate}
+\item 通常のモンテカルロ法とマルチレベル法の計算量を、弱収束の次数、水準差の分散の次数、費用の次数から見積もれる。
+\item リプシッツな汎関数で、オイラー・丸山法の分散の次数が$1$、ミルシュタイン法が$2$になる理由を示せる。
+\item 制御変量、対称変量、重点サンプリングを使い分け、それぞれが失敗する条件を言える。
+\item OU（オルンシュタイン・ウーレンベック）過程、幾何ブラウン運動、CIR（コックス・インガーソル・ロス）過程を、時間の刻みの誤差なしに引ける。
+\item ブラウン橋を使って、格子点の間の到達を数え直せる。
+\item ベスコスとロバーツの厳密アルゴリズムと、消滅の時刻の間引きがなぜ正確なのかを説明できる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad この冊の第3章（伊藤の公式、ベッセル過程）、第6章（強解の存在と一意性）、第7章（OU過程、CIR過程、ランペルティ変換）、第9章（オイラー・丸山法の強収束と弱収束、計算量）、第10章（ミルシュタイン法）。PR3（確率過程とマルチンゲール）の第6章（ポアソンランダム測度）、第9章（最大値の法則、ブラウン橋）。PR2（測度論的確率論）の第3章（独立性補題）、第6章（ラプラス変換の一意性）。PR5（SDEの確率論）の第1章（法則の一意性）と第5章（ギルサノフの定理）は、結果だけを使う。
+
+\noindent\textbf{この章の位置}\quad 第9章と第10章では、1本の道を作るときの誤差を調べた。実際に計算したいのは、多くの場合、期待値$\E f(X_T)$や確率である。そうすると誤差は2種類になる。刻みの誤差（偏り）と、道の本数が有限であることの誤差（分散）である。この章の最初の問いは\textbf{「誤差を$10$分の$1$にするのに、計算量は本当に$1000$倍要るのか」}である。答えは「素朴な方法では要る。工夫すれば$100$倍余りで済み、問題によっては刻みの誤差そのものを消せる」である。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{証明なしに使う定理（断りのない番号はこの冊のもの）}\label{tab:11-pre}
+\begin{tabular}{L{46mm}L{110mm}}
+\toprule
+番号 & この章で使う形 \\
+\midrule
+\cref{prop:09-mse,thm:09-cost} & 平均二乗誤差$=$偏り$^2$ $+$ 分散$/M$。刻みの偏りが上下とも$h$の大きさで分散が正の定数の間にあれば、計算量は$\varepsilon^{-3}$の大きさ \\
+\cref{thm:09-strong,thm:09-strong-p,thm:09-weak} & オイラー・丸山法の強収束（$\E\sup\abs{X-\bar Y}^2\le Ch$、$p$次は$Ch^{p/2}$）、滑らかな$f$の弱次数$1$ \\
+\cref{thm:10-milstein} & 1次元のミルシュタイン法は$\E\sup\abs{X-\bar Y}^2\le Ch^2$ \\
+\cref{thm:06-main} & 大域リプシッツの係数なら強解がただ1つあり、道ごとの一意性が成り立つ \\
+\cref{thm:03-time,prop:03-bessel,cor:03-inv} & 時間に依存する伊藤の公式。3次元ブラウン運動の原点からの距離$R$は$\dd R=\dd\beta+\dd t/R$をみたし、$1/R$は平均が減る \\
+\cref{cor:02-riemann} & 連続な適合過程の左端の和は伊藤積分に確率収束する \\
+\cref{thm:07-trans,thm:07-cirex} & OU過程の遷移分布。CIR過程の非負の解の存在（引用） \\
+PR2 定理3.14、命題6.22 & 独立性補題。非負の確率変数は$\E e^{-nX}$（$n\in\N$）で分布が決まる \\
+PR3 定理6.28、定理9.10、定理9.18 & ポアソンランダム測度の構成。最大値と終点の同時密度。$W_t-tW_1$は$W_1$と独立なブラウン橋 \\
+PR5 定理1.10、定理5.7、系5.11 & 道ごとの一意性と弱解の存在から法則の一意性。ギルサノフの定理。ノビコフの条件 \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+{\small
+\begin{longtable}{L{40mm}L{116mm}}
+\caption{この章の記号}\label{tab:11-symbols}\\
+\toprule
+記号 & 意味 \\
+\midrule
+\endfirsthead
+\toprule
+記号 & 意味（続き） \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\textbf{(A)} & 第2章の仮定。$(\mathcal F_t)$は通常の条件をみたし、$W$は$m$次元の$(\mathcal F_t)$-ブラウン運動 \\
+$X$、$Y$ & 解。近似や、測度を取り替えるための別の解には$Y$を使う \\
+$h_\ell=h_0 2^{-\ell}$、$N_\ell=T/h_\ell$ & 第$\ell$水準の刻み幅と刻みの数（$\ell=0,\dots,L$）。$L$は最も細かい水準の番号で、生成作用素ではない \\
+$P$、$P_\ell$ & 求めたい量（道の汎関数）と、水準$\ell$の近似 \\
+$M$、$M_\ell$ & 標本（道）の数 \\
+$V_\ell$、$C_\ell$ & $\Var(P_\ell-P_{\ell-1})$（$P_{-1}=0$）と、その1標本の費用 \\
+$\alpha,\beta,\gamma$ & 偏り、水準差の分散、費用の次数（\cref{thm:11-mlmc}） \\
+$\theta(t,y)$ & 重点サンプリングで加えるドリフトの方向（\cref{sec:11-is}）。OU過程の戻りの速さには使わない \\
+$\kappa,\vartheta,\nu$ & CIR過程の速さ、水準、雑音の大きさ（第10章と同じ。第7章の$\mu$が$\vartheta$） \\
+$B$ & 到達を調べる水準 \\
+$b$、$A$、$\varphi$ & \cref{sec:11-exact-br}では、単位の拡散係数をもつ方程式のドリフト、その原始関数、$\tfrac12(b^2+b')$ \\
+$n(y;m,v)$ & 平均$m$、分散$v$の正規分布の密度。$\Phi$は標準正規分布の分布関数 \\
+$C$、$c$ & 刻みや$\varepsilon$によらない定数。行ごとに違う値でもよい \\
+\end{longtable}
+}
+
+\section{誤差を10分の1にする値段}\label{sec:11-why}
+
+$\mu_f=\E f(X_T)$を、刻み幅$h$のオイラー・丸山法の道$M$本の平均$\hat\mu$で求める。\cref{prop:09-mse}より
+\[
+\E(\hat\mu-\mu_f)^2=\bigl(\E f(Y_N)-\mu_f\bigr)^2+\frac{\Var f(Y_N)}{M}
+\]
+である。偏りが$h$の大きさなら、誤差を$\varepsilon$にするには$h\sim\varepsilon$（刻みは$\varepsilon^{-1}$個）と$M\sim\varepsilon^{-2}$が必要で、計算量$MT/h$は$\varepsilon^{-3}$の大きさになる（\cref{thm:09-cost}）。$\varepsilon$を$1/10$にすると$1000$倍である。
+
+ここで無駄に見えるのは、\textbf{すべての道を細かい刻みで作っている}ことである。分散$\Var f(Y_N)$は刻みによらずほぼ同じなので、「平均的な大きさ」を知るだけなら粗い道で足りる。細かい刻みが必要なのは、粗い刻みと細かい刻みの\textbf{差}を知るためであり、同じブラウン運動から作った2つの道の差は小さい。この考えを段階的に使うのがマルチレベル法\cite{giles2008}である。
+
+\section{マルチレベル・モンテカルロ法}\label{sec:11-mlmc}
+
+水準$\ell=0,1,\dots,L$の刻み幅を$h_\ell=h_0 2^{-\ell}$とし、$P_\ell$を水準$\ell$の近似で計算した量とする（例えば$P_\ell=f(Y^\ell_{N_\ell})$）。$P_{-1}=0$とおくと、
+\begin{equation}\label{eq:11-telescope}
+\E P_L=\sum_{\ell=0}^{L}\E(P_\ell-P_{\ell-1})
+\end{equation}
+である。右辺の各項を、別々の標本の平均で推定する。$P_\ell$と$P_{\ell-1}$は\textbf{同じ}ブラウン運動から作る。\cref{fig:11-couple}はその様子である。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=17mm,y=10mm,>={Stealth[length=2mm]}]
+\draw[->] (0,0)--(6.5,0) node[right]{$t$};
+\draw[->] (0,0)--(0,3.0);
+\draw[bkblue,thick] plot coordinates {(0,1)(0.75,1.5)(1.5,1.2)(2.25,1.9)(3,1.6)(3.75,2.3)(4.5,1.9)(5.25,2.4)(6,2.2)};
+\draw[bkred,thick,dashed] plot coordinates {(0,1)(1.5,1.05)(3,1.45)(4.5,1.75)(6,2.0)};
+\foreach \x/\y in {0/1,0.75/1.5,1.5/1.2,2.25/1.9,3/1.6,3.75/2.3,4.5/1.9,5.25/2.4,6/2.2}{\fill[bkblue] (\x,\y) circle(1.4pt);}
+\foreach \x/\y in {0/1,1.5/1.05,3/1.45,4.5/1.75,6/2.0}{\fill[bkred] (\x,\y) circle(1.8pt);}
+\node[bkblue,above] at (5.25,2.45) {細かい道（刻み$h_\ell$）};
+\node[bkred,below right] at (4.5,1.5) {粗い道（刻み$2h_\ell$）};
+\draw[<->] (6.15,2.0)--(6.15,2.2) node[midway,right]{$P_\ell-P_{\ell-1}$};
+\end{tikzpicture}
+\caption{粗い道の増分は、細かい道の増分2つの和にする。2本は近く、差の分散が小さい。}\label{fig:11-couple}
+\end{figure}
+
+\begin{hodai}[マルチレベル推定量の平均二乗誤差]\label{lem:11-mse}
+次を仮定する。(H1) 各$\ell$で、$(P_\ell^{(i)},P_{\ell-1}^{(i)})$（$i=1,\dots,M_\ell$）は$(P_\ell,P_{\ell-1})$と同じ分布をもつ独立な組で、異なる$\ell$の標本も独立。(H2) $\E P_\ell^2<\infty$、$\E\abs P<\infty$。$\hat Y=\sum_{\ell=0}^L M_\ell^{-1}\sum_{i=1}^{M_\ell}(P^{(i)}_\ell-P^{(i)}_{\ell-1})$とおくと、$\E\hat Y=\E P_L$であり、
+\[
+\E(\hat Y-\E P)^2=(\E P_L-\E P)^2+\sum_{\ell=0}^L\frac{V_\ell}{M_\ell}.\qquad\Shoumei
+\]
+\end{hodai}
+\begin{proof}
+(H1)の同じ分布と(H2)より、各項の平均は$\E(P_\ell-P_{\ell-1})$で、\cref{eq:11-telescope}から$\E\hat Y=\E P_L$。(H1)の独立性より、分散は各標本の分散の和で$\sum_\ell V_\ell/M_\ell$になる（(H2)より有限）。$\E(\hat Y-\E P)^2=\Var\hat Y+(\E\hat Y-\E P)^2$である。
+\end{proof}
+
+次に、分散の予算$v$のもとで費用を最小にする標本の配り方を決める。
+
+\begin{hodai}[標本数の割り当て]\label{lem:11-alloc}
+$V_\ell\ge0$、$C_\ell>0$、$v>0$とし、$S=\sum_\ell\sqrt{V_\ell C_\ell}$とおく。正の実数$M_\ell$が$\sum_\ell V_\ell/M_\ell\le v$をみたすなら$\sum_\ell M_\ell C_\ell\ge S^2/v$。また、整数$M_\ell=\max\{1,\lceil v^{-1}\sqrt{V_\ell/C_\ell}\,S\rceil\}$は$\sum V_\ell/M_\ell\le v$をみたし、費用は$\sum M_\ell C_\ell\le S^2/v+\sum_\ell C_\ell$。\ \Shoumei
+\end{hodai}
+\begin{proof}
+コーシー・シュワルツの不等式より$S=\sum\sqrt{V_\ell/M_\ell}\sqrt{M_\ell C_\ell}\le(\sum V_\ell/M_\ell)^{1/2}(\sum M_\ell C_\ell)^{1/2}$で、第1の因子は$\sqrt v$以下だから下界が出る。整数の場合、$V_\ell>0$なら$M_\ell\ge v^{-1}\sqrt{V_\ell/C_\ell}\,S$より$V_\ell/M_\ell\le v\sqrt{V_\ell C_\ell}/S$。加えると$v$以下（$V_\ell=0$の項は$0$）。$M_\ell\le v^{-1}\sqrt{V_\ell/C_\ell}\,S+1$を費用の和に入れれば後半が出る。
+\end{proof}
+\noindent 切り上げから出る$\sum C_\ell$は、各水準で少なくとも1本は道を作る費用である。これを無視すると、次の定理の条件が見えなくなる。実数の最適な割り当ては$M_\ell\propto\sqrt{V_\ell/C_\ell}$で、分散が大きく安い水準ほど多くの道を使う。
+
+\begin{reidai}[割り当てを計算する]\label{reidai:11-alloc}
+3水準で$V=(1,\,0.04,\,0.01)$、$C=(1,\,4,\,16)$、$v=10^{-4}$とする。$\sqrt{V_\ell C_\ell}=(1,0.4,0.4)$だから$S=1.8$、$\sqrt{V_\ell/C_\ell}=(1,0.1,0.025)$で、$M=(18000,\,1800,\,450)$、費用は$18000+7200+7200=32400=S^2/v$である。分散は$1/18000+0.04/1800+0.01/450=10^{-4}$となる。粗い水準の道が$40$倍多いが、費用は水準の間でほぼ均等になっている。
+\end{reidai}
+
+\begin{teiri}[マルチレベル法の計算量（ジャイルズ）]\label{thm:11-mlmc}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item \cref{lem:11-mse}の(H1)、(H2)が、各$L$で成り立つように標本が作れる。
+\item （偏り）$\abs{\E P_\ell-\E P}\le c_1h_\ell^\alpha$（すべての$\ell\ge0$）。
+\item （分散）$V_\ell\le c_2h_\ell^\beta$（すべての$\ell\ge0$）。
+\item （費用）$C_\ell\le c_3h_\ell^{-\gamma}$。
+\item $\alpha,\beta,\gamma>0$で、$\alpha\ge\tfrac12\min(\beta,\gamma)$。
+\end{enumerate}
+このとき、$\varepsilon$によらない$c_4$があって、すべての$0<\varepsilon<e^{-1}$で、ある$L$と$M_\ell$をとると$\E(\hat Y-\E P)^2\le\varepsilon^2$で、費用$\sum M_\ell C_\ell$は
+\[
+c_4\,\varepsilon^{-2}\quad(\beta>\gamma),\qquad c_4\,\varepsilon^{-2}(\log\varepsilon)^2\quad(\beta=\gamma),\qquad c_4\,\varepsilon^{-2-(\gamma-\beta)/\alpha}\quad(\beta<\gamma)
+\]
+以下である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+\textbf{最も細かい水準。}$L=\max\{0,\lceil\alpha^{-1}\log_2(\sqrt2c_1h_0^\alpha/\varepsilon)\rceil\}$とすると$c_1h_L^\alpha\le\varepsilon/\sqrt2$で、(H2)より偏りの2乗は$\varepsilon^2/2$以下。また$L\ge1$なら、$L$は切り上げる前の値より$1$未満しか大きくないので$h_L^{-1}=2^L/h_0\le2(\sqrt2c_1/\varepsilon)^{1/\alpha}$、$L=0$なら$h_L=h_0$である。$\varepsilon<1$だから、どちらでも
+\begin{equation}\label{eq:11-hL}
+h_L^{-1}\le C\,\varepsilon^{-1/\alpha}.
+\end{equation}
+\textbf{標本数。}上界$v_\ell=c_2h_\ell^\beta$、$c_\ell=c_3h_\ell^{-\gamma}$に\cref{lem:11-alloc}を$v=\varepsilon^2/2$として使う。$M_\ell=\lceil 2\varepsilon^{-2}\sqrt{v_\ell/c_\ell}\,S\rceil$、$S=\sum_{\ell=0}^L\sqrt{v_\ell c_\ell}$とする。(H3)より$\sum V_\ell/M_\ell\le\sum v_\ell/M_\ell\le\varepsilon^2/2$で、\cref{lem:11-mse}から平均二乗誤差は$\varepsilon^2$以下。(H4)より費用は$\sum M_\ell C_\ell\le\sum M_\ell c_\ell\le2\varepsilon^{-2}S^2+\sum_\ell c_\ell$である。
+
+\textbf{切り上げの費用。}$\gamma>0$なので$\sum_{\ell\le L}h_\ell^{-\gamma}\le h_L^{-\gamma}/(1-2^{-\gamma})$。\cref{eq:11-hL}より$\sum c_\ell\le C\varepsilon^{-\gamma/\alpha}$である。
+
+\textbf{3つの場合。}$S=\sqrt{c_2c_3}\sum h_\ell^{(\beta-\gamma)/2}$。
+$\beta>\gamma$：公比が1より小さい等比級数で$S\le C$。(H5)は$\alpha\ge\gamma/2$なので$\gamma/\alpha\le2$で、$\sum c_\ell\le C\varepsilon^{-2}$。
+$\beta=\gamma$：$S=C(L+1)$。$\varepsilon<e^{-1}$では$\abs{\log\varepsilon}>1$で、$L+1\le C\abs{\log\varepsilon}$。(H5)より$\gamma/\alpha\le2$で切り上げの費用は$C\varepsilon^{-2}$以下。
+$\beta<\gamma$：$S\le C h_L^{-(\gamma-\beta)/2}\le C\varepsilon^{-(\gamma-\beta)/(2\alpha)}$で、$2\varepsilon^{-2}S^2\le C\varepsilon^{-2-(\gamma-\beta)/\alpha}$。(H5)は$\alpha\ge\beta/2$なので、$\gamma/\alpha=(\gamma-\beta)/\alpha+\beta/\alpha\le(\gamma-\beta)/\alpha+2$で、切り上げの費用も同じ次数に収まる。
+\end{proof}
+
+\noindent (H5)は切り上げの費用、つまり最も細かい水準の道を1本作る費用$h_L^{-\gamma}$が主役にならないための条件である。$\beta=\gamma=1$（オイラー・丸山法でリプシッツな$f$）では$\alpha\ge1/2$でよく、強収束の次数から自動的に出る（\cref{thm:11-lip}）。通常のモンテカルロ法は費用が$\varepsilon^{-2-\gamma/\alpha}$の大きさ（$\gamma=1$、$\alpha=1$なら$\varepsilon^{-3}$）なので、$\beta>0$なら定理の上界の次数はそれより小さい。
+
+\begin{hanrei}[(H5)だけを外す]\label{cex:11-alpha}
+$\xi_0,\xi_1,\dots$を独立な標準正規、$h_0=1$とし、$P=\sum_{k\ge0}h_k^{\beta/2}\xi_k$（$\beta>0$より$L^2$収束）、$P_\ell=h_\ell^\alpha+\sum_{k\le\ell}h_k^{\beta/2}\xi_k$、$C_\ell=h_\ell^{-\gamma}$とする。$\E P_\ell-\E P=h_\ell^\alpha$、$V_\ell=h_\ell^\beta$（$\ell=0$でも$1=h_0^\beta$）なので、(H1)〜(H4)は成り立つ。$\alpha=1/4$、$\beta=\gamma=1$とすると(H5)だけが破れる。この形の推定量で平均二乗誤差を$\varepsilon^2$以下にするには、\cref{lem:11-mse}より$h_L^\alpha\le\varepsilon$、つまり$h_L\le\varepsilon^4$が必要である。$M_L\ge1$だから費用は$C_L\ge\varepsilon^{-4}$で、定理の$\beta=\gamma$の形$\varepsilon^{-2}(\log\varepsilon)^2$では抑えられない。
+\end{hanrei}
+
+\section{分散の次数$\beta$を決めるもの}\label{sec:11-beta}
+
+水準差の分散$V_\ell$を小さくできるのは、粗い道と細かい道が同じ解に近いからである。強収束の次数がそのまま使える。
+
+\begin{teiri}[リプシッツな汎関数の分散の次数]\label{thm:11-lip}
+次を仮定する。(H1) \cref{thm:09-strong}の(H1)、(H2)（係数は大域リプシッツ、$\E\abs\xi^2<\infty$）。(H2) $F:C([0,T];\R^d)\to\R$は一様ノルムについて定数$K_F$のリプシッツ連続。(H3) $\bar Y^\ell$は刻み$h_\ell$の近似の連続時間の補間で、すべての水準で同じ$W$と$\xi$を使う。$P_\ell=F(\bar Y^\ell)$、$P=F(X)$とする。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item オイラー・丸山法では、$\abs{\E P_\ell-\E P}\le C h_\ell^{1/2}$、$V_\ell\le Ch_\ell$（$\beta=1$）。
+\item $d=m=1$で\cref{thm:10-milstein}の仮定(H1)〜(H3)をみたすなら、ミルシュタイン法の補間（\cref{eq:10-interp}）で$\abs{\E P_\ell-\E P}\le Ch_\ell$、$V_\ell\le Ch_\ell^2$（$\beta=2$）。\ \Shoumei
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+(H2)より$\abs{F(\varphi)}\le\abs{F(0)}+K_F\sup\abs\varphi$なので、解と近似の2次モーメントが有限なことから$P,P_\ell$は2乗可積分。(a) $\abs{P_\ell-P}\le K_F\sup_t\abs{\bar Y^\ell_t-X_t}$で、\cref{thm:09-strong}より$\E\abs{P_\ell-P}^2\le K_F^2Ch_\ell$。偏りはイェンセンの不等式で$\abs{\E(P_\ell-P)}\le(\E\abs{P_\ell-P}^2)^{1/2}$。$\ell\ge1$では$h_{\ell-1}=2h_\ell$で、
+\[
+V_\ell\le\E(P_\ell-P_{\ell-1})^2\le2\E(P_\ell-P)^2+2\E(P_{\ell-1}-P)^2\le6K_F^2C\,h_\ell .
+\]
+$V_0$は定数なので$c\,h_0$で抑えられる。(b) は\cref{thm:10-milstein}の$\E\sup\abs{X-\bar Y}^2\le Ch^2$を同じように使う。
+\end{proof}
+\noindent $F(\varphi)=f(\varphi(T))$（$f$はリプシッツ）なら、$P_\ell$は格子点の値$Y_N$だけから計算できる。道の最大値などでは、補間$\bar Y$の最大値は格子点の最大値ではないので、定理の$P_\ell$がそのまま計算できるとは限らない（\cref{sec:11-bridge}）。\cref{thm:11-mlmc}と合わせると、オイラー・丸山法では$\alpha\ge1/2$、$\beta=\gamma=1$となり(H5)が成り立つので、滑らかさを仮定せずに費用$\varepsilon^{-2}(\log\varepsilon)^2$が得られる。ミルシュタイン法なら$\beta=2>\gamma=1$で$\varepsilon^{-2}$である。\textbf{第10章で強収束の次数の高い方法を調べた理由の1つはここにある}。分散の次数が費用の次数を超えると、費用の上界から$\log$が消える。
+なお、多次元の非可換な雑音では、ミルシュタイン法に面積の項が要るので（\cref{thm:10-cc}）、(b)は1次元の結果である。
+
+\begin{hanrei}[同じ$W$を使うことだけを外す]\label{cex:11-indep}
+\cref{thm:11-lip}(a)の(H3)のうち、$P_\ell$と$P_{\ell-1}$に独立な2つのブラウン運動を使う。すると$\Var(P_\ell-P_{\ell-1})=\Var P_\ell+\Var P_{\ell-1}$となり、$L^2$収束より$\ell\to\infty$で$2\Var F(X)$に近づく。$F(X)$が定数でなければ正なので$\beta=0$で、水準に分ける意味はなくなる。
+\end{hanrei}
+
+不連続な$f$では、道が近くても値が$0$と$1$に分かれる。分かれるのは終点が境目の近くに来たときだけなので、次数は下がるが$0$にはならない。
+
+\begin{meidai}[不連続な指示関数の場合]\label{prop:11-ind}
+(H1) \cref{thm:09-strong-p}の仮定が、すべての$p\ge2$で成り立つ（$d=1$）。(H2) $X_T$は密度をもち、その密度は$\rho$以下。$f=\ind_{\{x\ge K\}}$とする。このとき、どの$p\ge2$でも$C_p$があって
+\[
+\E\bigl(f(Y^\ell_{N_\ell})-f(X_T)\bigr)^2\le C_p\,h_\ell^{p/(2(p+1))},\qquad V_\ell\le C_p'\,h_\ell^{p/(2(p+1))}.
+\]
+したがって$\beta$は$1/2$より少し小さいどの値にもとれる。\ \Shoumei
+\end{meidai}
+\begin{proof}
+値が違えば$\abs{X_T-K}\le\abs{Y^\ell-X_T}$である（$Y^\ell=Y^\ell_{N_\ell}$）。よって任意の$\delta>0$で、$\{f(Y^\ell)\ne f(X_T)\}\subset\{\abs{X_T-K}\le\delta\}\cup\{\abs{Y^\ell-X_T}>\delta\}$。(H2)より第1の確率は$2\rho\delta$以下、(H1)とマルコフの不等式より第2は$C h_\ell^{p/2}/\delta^p$以下。$\delta=h_\ell^{p/(2(p+1))}$とすれば2つは同じ大きさになる。左辺は指示関数の差の2乗なので確率そのものである。$V_\ell$は\cref{thm:11-lip}の証明と同じく2つの水準の誤差の和で抑える。
+\end{proof}
+
+\begin{hanrei}[密度の仮定(H2)を外す]\label{cex:11-dens}
+$\dd X=X\,\dd t$、$X_0=1$、$T=1$、$K=e$とする。(H1)は成り立つ。$X_1=e$は定数で密度がない。オイラー法は$Y_N=(1+h)^N<e$なので$f(Y_N)=0$、$f(X_1)=1$で、左辺はすべての$h$で$1$である。弱収束も成り立たない。
+\end{hanrei}
+
+\section{分散を減らす}\label{sec:11-vr}
+
+費用は分散に比例するので、平均を変えずに分散を減らせば得をする。マルチレベル法は「粗い道の結果を、安い近似値として引いておく」方法と言える。同じ考えの基本形が制御変量である。
+
+\begin{meidai}[制御変量]\label{prop:11-cv}
+(H1) $\E f^2,\E g^2<\infty$で、$\Var g>0$。(H2) $\mu_g=\E g$が分かっている。定数$c$に対し$Z_c=f-c(g-\mu_g)$とおくと$\E Z_c=\E f$で、$\Var Z_c$は$c^*=\Cov(f,g)/\Var g$で最小になる。$\Var f>0$なら最小値は$(1-\rho^2)\Var f$（$\rho$は相関係数）。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(H2)より$\E Z_c=\E f$。$\Var Z_c=\Var f-2c\Cov(f,g)+c^2\Var g$は$c$の下に凸な2次式で、(H1)の$\Var g>0$より$c^*$で最小。値は$\Var f-\Cov(f,g)^2/\Var g$である。
+\end{proof}
+\noindent $\mu_g$を同じ標本の平均で代用すると、$c$の項が打ち消し合って何も得られない。$c^*$は未知なので実際には推定する。同じ標本で推定すると偏りが入りうる。予備の独立な標本で推定すれば、$c$で条件をつけた期待値が$\E f$なので偏りはない。
+
+幾何ブラウン運動$\dd X=\tfrac12X\,\dd t+\tfrac12X\,\dd W$、$X_0=1$で$f=\max(X_1-1,0)$（$\E f=0.7012$、$\Var f=0.683$）を求めるとき、$g=X_1$（$\E X_1=e^{1/2}$）を制御変量にすると$c^*=0.933$、$\rho^2=0.983$で、分散は約$58$分の$1$になる（数値積分。\texttt{verify/check\_ch11.py}）。
+
+もう1つの安価な方法は、乱数$Z$とその符号を反転した$-Z$を組にする対称変量（antithetic variates）である。
+
+\begin{teiri}[対称変量の分散は増えない]\label{thm:11-anti}
+次を仮定する。(H1) $Z=(Z_1,\dots,Z_n)$の成分は独立で、各$Z_i$は$-Z_i$と同じ分布をもつ。(H2) $f:\R^n\to\R$は、各座標について単調（座標ごとに向きは違ってもよい）。(H3) $\E f(Z)^2<\infty$。このとき$\Cov(f(Z),f(-Z))\le0$であり、
+\[
+\Var\Bigl(\frac{f(Z)+f(-Z)}2\Bigr)\le\frac{\Var f(Z)}2 .
+\]
+右辺は独立な$2$回の評価の平均の分散である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+\textbf{ハリスの不等式。}独立な成分をもつ$Z$と、すべての座標について非減少で2乗可積分な$F,G$に対し$\E[F(Z)G(Z)]\ge\E F(Z)\,\E G(Z)$を、$n$についての帰納法で示す。$n=1$：$Z'$を$Z$の独立な写しとすると、単調性より$(F(Z)-F(Z'))(G(Z)-G(Z'))\ge0$で、期待値をとれば$2(\E FG-\E F\,\E G)\ge0$。$n$：$Z=(Z^-,Z_n)$と分ける。フビニの定理より、$Z_n$の法則に関してほとんどすべての$z$で$F(\cdot,z),G(\cdot,z)$は2乗可積分で、帰納法の仮定より$\E[F(Z^-,z)G(Z^-,z)]\ge\phi(z)\psi(z)$である。ここで$\phi(z)=\E F(Z^-,z)$、$\psi(z)=\E G(Z^-,z)$。$\phi,\psi$はそのような$z$の上で非減少で、イェンセンの不等式より$\phi(Z_n),\psi(Z_n)$は2乗可積分だから、$n=1$の場合が使える。独立性と合わせて
+\[
+\E FG\ge\E[\phi(Z_n)\psi(Z_n)]\ge\E\phi(Z_n)\,\E\psi(Z_n)=\E F\,\E G .
+\]
+
+\textbf{本体。}(H2)で非増加の座標は$Z_i$を$-Z_i$に置き換える。(H1)より独立性も分布も変わらないので、$f$はすべての座標で非減少としてよい。$F=f$、$G(z)=-f(-z)$はともに非減少で、(H1)の対称性より$f(-Z)$は$f(Z)$と同じ分布をもち2乗可積分。ハリスの不等式は$-\E f(Z)f(-Z)\ge-\E f(Z)\,\E f(-Z)$、すなわち$\Cov(f(Z),f(-Z))\le0$。最後の式は$\Var(\frac{f(Z)+f(-Z)}2)=\tfrac12\{\Var f(Z)+\Cov(f(Z),f(-Z))\}$から出る。
+\end{proof}
+
+\begin{hanrei}[単調性、独立性をそれぞれ外す]\label{cex:11-anti}
+(a) (H2)だけを外す。$n=1$、$Z$は標準正規、$f(z)=z^2$とすると$f(-Z)=f(Z)$で、2点の平均の分散は$\Var Z^2=2$となり、独立な2点の平均の分散$1$の$2$倍である。(b) (H1)の独立性だけを外す。$Z_2=-Z_1$（$Z_1$は標準正規、各$Z_i$は対称）、$f(z)=\max(z_1,z_2)$は各座標で非減少。このとき$f(Z)=f(-Z)=\abs{Z_1}$で、$\Cov=\Var\abs{Z_1}=1-2/\pi>0$である。
+\end{hanrei}
+
+幾何ブラウン運動の例では$X_1=e^{3/8+W_1/2}$が$W_1$の増加関数なので$f(X_1)$も単調で、対称変量の分散は独立な2点より$2.53$倍小さい。加法的な雑音のオイラー法も単調になる条件がある（\cref{enshu:11-C1}）。
+
+\section{重点サンプリング}\label{sec:11-is}
+
+\textbf{起こりにくい事象}は素朴な方法では観測できない。$p=\Prob(W_1\ge4)=3.17\times10^{-5}$を$M=10^5$本で数えると、当たりは平均$3$本である。そこで、事象が起こりやすくなるようにドリフトを加えて道を作り、その分を重みで戻す。
+
+\begin{teiri}[重点サンプリングは不偏である]\label{thm:11-is}
+$b,\sigma$は時刻によらず大域リプシッツで高々1次の増大をもち、$x\in\R^d$とする。$\theta:[0,T]\times\R^d\to\R^m$はボレル可測とし、$X$は$\dd X=b(X)\,\dd t+\sigma(X)\,\dd W$、$X_0=x$の解とする。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item (H1) $\theta$は有界。(H2) $\dd Y=\bigl(b(Y)+\sigma(Y)\theta(t,Y)\bigr)\dd t+\sigma(Y)\,\dd W$、$Y_0=x$に解$Y$がある。
+\[
+Z_T=\exp\Bigl(-\int_0^T\theta(s,Y_s)\cdot\dd W_s-\frac12\int_0^T\abs{\theta(s,Y_s)}^2\,\dd s\Bigr)
+\]
+とおくと、$C([0,T];\R^d)$の上の非負のボレル関数$F$に対し$\E[F(Y)Z_T]=\E F(X)$。
+\item （離散化した場合。$\theta$の有界性は要らない）$t_n=nh$、$\Delta W_n=W_{t_{n+1}}-W_{t_n}$、$\theta_n=\theta(t_n,Y_n)$として
+\[
+X_{n+1}=X_n+b(X_n)h+\sigma(X_n)\Delta W_n,\qquad Y_{n+1}=Y_n+\bigl(b(Y_n)+\sigma(Y_n)\theta_n\bigr)h+\sigma(Y_n)\Delta W_n,
+\]
+$X_0=Y_0=x$、$Z^h_N=\exp\bigl(-\sum_{n<N}\theta_n\cdot\Delta W_n-\frac h2\sum_{n<N}\abs{\theta_n}^2\bigr)$とおくと、非負のボレル関数$G$に対し$\E[G(Y_0,\dots,Y_N)Z^h_N]=\E G(X_0,\dots,X_N)$。\ \Shoumei
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+(a) $\theta_s=\theta(s,Y_s)$は連続な適合過程$Y$の関数なので発展的可測で、(H1)より有界。系5.11（PR5）のノビコフの条件より$\E Z_T=1$で、ギルサノフの定理（PR5 定理5.7、$\theta$を$-\theta$に読み替える）より、$\dd Q=Z_T\,\dd\Prob$のもとで$\widetilde W_t=W_t+\int_0^{t\wedge T}\theta_s\,\dd s$は$(\mathcal F_t)$-ブラウン運動である。$\sigma(Y)$は連続な適合過程だから、\cref{cor:02-riemann}より、左端の和$\sum\sigma(Y_{t_{i-1}})\Delta_i\widetilde W$は$Q$に関する確率で$\int\sigma(Y)\,\dd\widetilde W$に収束する。同じ和は$\sum\sigma(Y_{t_{i-1}})\Delta_iW+\sum\sigma(Y_{t_{i-1}})\int_{t_{i-1}}^{t_i}\theta\,\dd s$で、$\Prob$に関する確率で$\int\sigma(Y)\,\dd W+\int\sigma(Y)\theta\,\dd s$に収束する。$Z_T>0$なので$Q$と$\Prob$は同値で、同値な測度では確率収束の極限が一致する。よって$Q$のもとで$\dd Y=b(Y)\,\dd t+\sigma(Y)\,\dd\widetilde W$（$[0,T]$上）である。$T$より後は$\theta$を$0$として解を延ばす。係数は大域リプシッツで道ごとの一意性が成り立つので（\cref{thm:06-main}）、PR5 定理1.10(a)より法則の一意性が成り立ち、$Y$の$Q$のもとでの法則は$X$の法則に等しい。これが$\E[F(Y)Z_T]=\E_QF(Y)=\E F(X)$である。
+
+(b) $V\sim\Normal(0,hI)$と非負の$g$、定ベクトル$a$について、正規密度の平行移動より
+\begin{equation}\label{eq:11-shift}
+\E\bigl[g(V+ah)\,e^{-a\cdot V-\abs a^2h/2}\bigr]=\E g(V).
+\end{equation}
+（左辺の密度$n(v)$に$u=v+ah$を代入すると、$n(u-ah)e^{-a\cdot(u-ah)-\abs a^2h/2}=n(u)$となる。）$n$についての帰納法で、$\E[G(Y_{0:n})Z^h_n]=\E G(X_{0:n})$を示す。$n=0$は明らかに等しい（どちらも$G(x)$）。$n$から$n+1$：$Z^h_{n+1}=Z^h_n\,e^{-\theta_n\cdot\Delta W_n-\abs{\theta_n}^2h/2}$で、$\Delta W_n$は$\mathcal F_{t_n}$と独立、他の量は$\mathcal F_{t_n}$-可測である。独立性補題（非負なので単調収束で可積分性の条件は外れる）と\cref{eq:11-shift}より、$\mathcal F_{t_n}$で条件をつけた期待値は$Z^h_n\,G'(Y_{0:n})$、ここで$G'(y_{0:n})=\E G\bigl(y_{0:n},y_n+b(y_n)h+\sigma(y_n)\Delta W_n\bigr)$。帰納法の仮定を$G'$に使うと$\E G'(X_{0:n})=\E G(X_{0:n+1})$である。
+\end{proof}
+
+\noindent (b)は、実際の計算でそのまま使える。離散化した推定量は、オイラー・丸山法の期待値を偏りなく推定する。刻みの偏りはそのまま残る。(a)の有界性は十分条件で、次の例はこれを外すと壊れることを示す。
+
+\begin{hanrei}[$\theta$の有界性を外す]\label{cex:11-bessel}
+$d=m=1$、$b=0$、$\sigma=1$、$x=1$とし、$\theta(t,y)=1/y$とする。3次元ブラウン運動の原点からの距離$R_t=\abs{(1,0,0)+\tilde W_t}$は$\dd R=\dd\beta+\dd t/R$（$\beta$は1次元ブラウン運動、\cref{prop:03-bessel}）をみたし、$0$に当たらないので、$W=\beta$として$Y=R$が(H2)の解である。$Y$は$0$に当たらない（\cref{prop:03-nohit}）ので、$\log Y$に伊藤の公式（\cref{thm:03-open}）を使うと$\dd\log Y=\dd W/Y+\dd t/(2Y^2)$なので、$Z_T=1/Y_T$である。\cref{cor:03-inv}より$\E[Z_T\cdot1]=\E[1/R_T]<1$で、$F=1$に対する$\E F(X)=1$と一致しない（$T=1$で$\mathrm{erf}(1/\sqrt2)=0.683$。$R_T$の密度から積分で求めた）。直観的には、$0$に達する$X$の道が$Y$では一度も作られない。
+\end{hanrei}
+
+理想的なドリフトを使えば、分散は$0$になる。
+
+\begin{teiri}[分散が0になるドリフト]\label{thm:11-zero}
+$d=m=1$。(H1) $b,\sigma$は\cref{thm:11-is}のとおり。(H2) $g>0$はボレル関数で、$u\in C^{1,2}([0,T]\times\R)$は$u>0$、$\partial_tu+b\,\partial_xu+\tfrac12\sigma^2\partial_{xx}u=0$、$u(T,\cdot)=g$をみたす。(H3) $\E\int_0^T\sigma(X_t)^2\partial_xu(t,X_t)^2\,\dd t<\infty$。(H4) $\theta^*(t,y)=\sigma(y)\,\partial_xu(t,y)/u(t,y)$を使った\cref{thm:11-is}(a)の(H2)の方程式に解$Y$がある。このとき$u(0,x)=\E g(X_T)$で、\cref{thm:11-is}の$Z_T$を$\theta=\theta^*$で作ると
+\[
+g(Y_T)\,Z_T=u(0,x)\qquad\text{（a.s.）}.\qquad\Shoumei
+\]
+\end{teiri}
+\begin{proof}
+伊藤の公式（\cref{thm:03-time}）を$[0,T)$で使い$t\to T$とする（$u$は$t=T$まで滑らか）。(H2)の方程式よりドリフトが消えて$u(t,X_t)=u(0,x)+\int_0^t\sigma\,\partial_xu\,\dd W$で、(H3)より右辺はマルチンゲール。$t=T$の期待値をとると$u(0,x)=\E g(X_T)$（$g>0$）。
+
+次に$\log u(t,Y_t)$を計算する。$u>0$なので$\log u$は$C^{1,2}$級で、$\dd Y=(b+\sigma\theta^*)\,\dd t+\sigma\,\dd W$である。引数を略して$u_t=\partial_tu$などと書くと、
+\[
+\dd\log u=\Bigl\{\frac{u_t}u+(b+\sigma\theta^*)\frac{u_x}u+\frac{\sigma^2}2\Bigl(\frac{u_{xx}}u-\frac{u_x^2}{u^2}\Bigr)\Bigr\}\dd t+\sigma\frac{u_x}u\,\dd W .
+\]
+(H2)より$u_t/u=-bu_x/u-\tfrac12\sigma^2u_{xx}/u$を代入すると、$\dd t$の係数は$\sigma\theta^*u_x/u-\tfrac12\sigma^2u_x^2/u^2=\tfrac12(\theta^*)^2$。よって
+\[
+\log g(Y_T)-\log u(0,x)=\int_0^T\theta^*\,\dd W+\frac12\int_0^T(\theta^*)^2\,\dd s=-\log Z_T.
+\]
+\end{proof}
+
+\begin{reidai}[指数の汎関数]\label{reidai:11-zero}
+$X=x+W$、$g(y)=e^{\lambda y}$なら$u(t,y)=e^{\lambda y+\lambda^2(T-t)/2}$が(H2)をみたし、$\theta^*=\lambda$は定数で、(H3)は$\E e^{2\lambda X_t}$が有界なことから成り立つ。$Y=x+W+\lambda t$、$Z_T=e^{-\lambda W_T-\lambda^2T/2}$で、
+\[
+g(Y_T)Z_T=e^{\lambda(x+W_T+\lambda T)}e^{-\lambda W_T-\lambda^2T/2}=e^{\lambda x+\lambda^2T/2}=\E g(X_T).
+\]
+どの道でも同じ値なので、1本で正確な答えが出る。
+\end{reidai}
+\noindent もちろん$u$は求めたい答えを含むので、実際には近似の$u$から$\theta$を作る。理想のドリフトは$\theta^*=\sigma\,\partial_x\log u$の形で、「生き残る（事象が起こる）確率が大きい方向へ押す」ものである。指示関数$g=\ind_{\{y>a\}}$では$u(T,\cdot)$が$0$をとるので定理の仮定の外で、$\theta^*$は$T$の近くで非有界になる。
+
+\textbf{重みの分散は指数的に増えうる。}定数のドリフトの場合を正確に計算する。
+
+\begin{meidai}[定数のドリフトの2次モーメント]\label{prop:11-const}
+$x_0$を定数、$X=x_0+W$（$d=m=1$）、$\theta=c$（定数）、$Y=x_0+W+ct$とする。非負の汎関数$F$に対し
+\[
+\E\bigl[F(Y)^2Z_T^2\bigr]=e^{c^2T}\,\E F(x_0+W-c\,\cdot)^2 .\qquad\Shoumei
+\]
+\end{meidai}
+\begin{proof}
+$Z_T=e^{-cW_T-c^2T/2}$より$F(Y)^2Z_T^2=e^{c^2T}F(x_0+W+c\,\cdot)^2e^{-2cW_T-2c^2T}$。指数の部分はドリフト$2c$の重みなので、\cref{thm:11-is}(a)を$H(\omega)=F(\omega(\cdot)-c\,\cdot)^2$と$Y'=x_0+W+2ct$に使うと$\E[H(Y')Z'_T]=\E H(x_0+W)$で、$H(Y')=F(x_0+W+c\,\cdot)^2$だから主張が出る。
+\end{proof}
+
+$F=1$なら$\Var Z_T=e^{c^2T}-1$で、$T$について指数的に増える。重みの良し悪しを測る\textbf{有効標本数}（effective sample size）は
+\[
+\mathrm{ESS}=\frac{(\sum_iw_i)^2}{\sum_iw_i^2}
+\]
+で、$w_i=Z_T^{(i)}$なら大数の強法則より$\mathrm{ESS}/M\to(\E Z_T)^2/\E Z_T^2=e^{-c^2T}$（a.s.）。$c=4$、$T=1$では$e^{-16}$で、道は事実上すべて無駄になる。
+
+ところが$F=\ind_{\{X_T\ge a\}}$（$x_0=0$）では、\cref{prop:11-const}より2次モーメントは$e^{c^2T}\Phi\bigl(-(a+cT)/\sqrt T\bigr)$で、$a=4$、$T=1$、$c=4$では$e^{16}\Phi(-8)=5.53\times10^{-9}$。分散は$4.5\times10^{-9}$で、素朴な方法の$p(1-p)=3.17\times10^{-5}$の約$7000$分の$1$である。同じドリフトが、ある量には最悪で別の量には非常に良い。事象ごとの有効標本数は、$w_i$の代わりに$F_iw_i$を使って測る（$\mathrm{ESS}/M\to p^2/\E[F^2Z^2]=0.181$）。
+
+\begin{warnbox}[1つの方向に押すと失敗する例]
+両側の事象$\{\abs{W_1}\ge4\}$に同じドリフト$c=4$を使うと、\cref{prop:11-const}より2次モーメントは$e^{16}\{\Phi(-8)+\Phi(0)\}\approx4.4\times10^6$で、確率$6.3\times10^{-5}$に対して巨大になる。負の側の道は、押した方向と逆に行くのでほとんど作られず、作られたときの重みが非常に大きい。標本の分散は、その稀な道を引くまで小さく見える。
+\end{warnbox}
+
+\noindent\textbf{大偏差との関係。}雑音が小さい場合$\Prob(\sqrt\varepsilon W_1\ge a)$の指数は$-a^2/(2\varepsilon)$であり（PR5 第11章のシルダーの定理）、事象を起こす最も起こりやすい道は$0$から$a$への直線である。上の$c=a$の方向はこの直線の傾きに当たる。一般のSDEでは、同じようにコストを最小にする道（PH4 定理18.2が曲線に沿う最小の費用を与える）の向きにドリフトをとる方法が考えられるが、この章では効率を証明しない。上の両側の例のように、最小の道が2本ある場合には1本分のドリフトは失敗する。
+
+\section{厳密サンプリング}\label{sec:11-exact}
+
+遷移分布が分かる過程なら、刻みの偏りは消せる。
+
+\begin{meidai}[遷移を順に引けば格子点の分布は正確]\label{prop:11-chain}
+(H1) $X$は適合過程で$X_0=x$。(H2) 時刻$0=t_0<\dots<t_N$と、確率核$P_n(x,\cdot)$があって、有界ボレル関数$g$に対し$\E[g(X_{t_{n+1}})\mid\mathcal F_{t_n}]=\int g(y)\,P_n(X_{t_n},\dd y)$（a.s.）。このとき、$Z_0=x$、$Z_{n+1}$を$P_n(Z_n,\cdot)$から独立な一様乱数で引いた列は、$(X_{t_0},\dots,X_{t_N})$と同じ分布をもつ。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$n$まで同じ分布として、有界ボレル$G$に対し、$g(y)=G(x_{0:n},y)$に(H2)を使うと（単調族定理で$x_{0:n}$にも依存してよい）$\E G(X_{t_{0:n+1}})=\E G'(X_{t_{0:n}})$、$G'(x_{0:n})=\int G(x_{0:n},y)P_n(x_n,\dd y)$。$Z$でも引き方から同じ式が成り立つので、帰納法で一致する。
+\end{proof}
+
+\noindent\textbf{OU過程}では\cref{thm:07-trans}の記号で$X_{n+1}=\mu+(X_n-\mu)e^{-\theta h}+\sqrt{v(h)}\,\zeta_n$（$\zeta_n$は標準正規。ここの$\theta$はOU過程の速さ）。\textbf{幾何ブラウン運動}では\cref{prop:03-gbm}より$X_{n+1}=X_n\exp\bigl((\mu-\tfrac{\nu^2}2)h+\nu\sqrt h\,\zeta_n\bigr)$。OU過程の厳密な引き方は、ブラウン運動の増分$\Delta W$の関数ではない。同じブラウン運動で細かい道と結合するには、増分と積分$\int e^{-\theta(h-s)}\dd W_s$の同時正規分布を引く必要がある。
+
+CIR過程は正規分布では引けないが、非心カイ二乗分布で引ける。自由度$d>0$（整数でなくてよい）、非心度$\lambda\ge0$の非心カイ二乗分布は、$K\sim\Po(\lambda/2)$のもとで$\chi^2_{d+2K}$（形状$d/2+K$、率$1/2$のガンマ分布）に従う量の分布と定める。
+
+\begin{teiri}[CIR過程の遷移分布]\label{thm:11-cir}
+(H1) $\kappa,\vartheta,\nu>0$、$x\ge0$。(H2) $X$は$\dd X=\kappa(\vartheta-X)\,\dd t+\nu\sqrt X\,\dd W$、$X_0=x$の解で、$X_t\ge0$（存在は\cref{thm:07-cirex}の引用）。$\tau=t-s>0$、$c=\nu^2(1-e^{-\kappa\tau})/(4\kappa)$、$d=4\kappa\vartheta/\nu^2$とおく。このとき
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $u\ge0$で$\E[e^{-uX_t}\mid\mathcal F_s]=(1+2uc)^{-d/2}\exp\Bigl(-\dfrac{uX_se^{-\kappa\tau}}{1+2uc}\Bigr)$（a.s.）。
+\item $\mathcal F_s$を与えた$X_t$の条件付き分布は、$cG$の分布である。ここで$G$は自由度$d$、非心度$X_se^{-\kappa\tau}/c$の非心カイ二乗分布に従う。すなわち$K\sim\Po\bigl(X_se^{-\kappa\tau}/(2c)\bigr)$を引き、$G\sim\Ga(d/2+K,\text{率}\,1/2)$を引けばよい。\ \Shoumei
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+(a) $r\ge0$で
+\[
+\psi(r)=\frac{ue^{-\kappa r}}{1+2uc_r},\quad c_r=\frac{\nu^2(1-e^{-\kappa r})}{4\kappa},\quad\chi(r)=\frac d2\log(1+2uc_r)
+\]
+とおくと、$\psi(0)=u$、$\chi(0)=0$、$\psi'=-\kappa\psi-\nu^2\psi^2/2$、$\chi'=\kappa\vartheta\psi$（直接の微分で確かめられる）。$M_r=\exp\{-\chi(t-r)-\psi(t-r)X_r\}$（$s\le r\le t$）に伊藤の公式（\cref{thm:03-time}）を使うと、$\dd r$の係数は
+\[
+M_r\Bigl\{\chi'+\psi'X_r-\psi\,\kappa(\vartheta-X_r)+\frac{\nu^2}2\psi^2X_r\Bigr\}
+\]
+（$\chi',\psi',\psi$は$t-r$で評価）で、上の2式から$0$になる。よって$M$は局所マルチンゲールである。$\chi,\psi\ge0$と(H2)の$X_r\ge0$より$0\le M_r\le1$なので真のマルチンゲールで、$\E[M_t\mid\mathcal F_s]=M_s$。$M_t=e^{-uX_t}$、$M_s=\exp\{-\chi(\tau)-\psi(\tau)X_s\}$である。
+
+(b) $c=c_\tau$、$\lambda_s=X_se^{-\kappa\tau}/c$とする。定義の混合について、$\E e^{-ucG}=\E(1+2uc)^{-(d/2+K)}=(1+2uc)^{-d/2}\exp\bigl\{\tfrac{\lambda_s}2\bigl(\tfrac1{1+2uc}-1\bigr)\bigr\}$で、指数は$-u\lambda_sc/(1+2uc)$である。これは(a)の右辺に等しい。$Q(x,\cdot)$を、$X_s=x$としたときの$cG$の分布とする。(a)より$n\in\N$で$\E[e^{-nX_t}\mid\mathcal F_s]=\int e^{-ny}Q(X_s,\dd y)$。$A\in\mathcal F_s$（$\Prob(A)>0$）について、$\Prob(\cdot\mid A)$のもとでの$X_t$の法則と、$\Prob(\cdot\mid A)$で平均した$Q(X_s,\cdot)$は、すべての$\E e^{-nX}$が一致するので、PR2 命題6.22より同じ分布である。したがって有界ボレル$g$で$\E[\ind_Ag(X_t)]=\E[\ind_A\int g\,Q(X_s,\dd y)]$が成り立ち、条件付き期待値が得られる。
+\end{proof}
+
+\noindent 証明はフェラー条件$2\kappa\vartheta\ge\nu^2$を使っていない。$0$で反射する場合も非負の解なら同じ分布になる。密度の級数表示はPR6 定理3.9にある。$d$が正の整数のときは、$d$個の独立なOU過程の2乗和（\cref{prop:07-square}）でも引ける。\cref{prop:11-chain}と組み合わせると、任意の格子点で刻みの偏りのないCIR過程が作れる。
+
+\section{格子点の間の到達：ブラウン橋の補正}\label{sec:11-bridge}
+
+格子点だけを見ると、間で水準に触れて戻った道を見落とす（\cref{fig:11-bridge}）。両端の値を固定した間の道は\textbf{ブラウン橋}で、見落とした確率は式で書ける。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=14mm,y=13mm,>={Stealth[length=2mm]}]
+\draw[->] (0,0)--(6.3,0) node[right]{$t$};
+\draw[->] (0,0)--(0,2.3);
+\draw[bkred,thick] (0,1.8)--(6,1.8) node[right]{$B$};
+\draw[bkblue,thick] plot[smooth] coordinates {(0,0.6)(0.5,0.9)(1,0.8)(1.5,1.4)(2,1.2)(2.3,1.7)(2.6,2.0)(2.9,1.6)(3.2,1.4)(3.7,1.0)(4,1.3)(4.5,0.8)(5,1.1)(5.5,0.7)(6,0.9)};
+\foreach \x/\y in {0/0.6,2/1.2,4/1.3,6/0.9}{\fill (\x,\y) circle(1.8pt); \draw[dotted,bkgray] (\x,0)--(\x,\y);}
+\draw[<->] (2,0.2)--(4,0.2) node[midway,above]{1段$h$};
+\node[below,font=\small] at (2,0) {$x_n$};
+\node[below,font=\small] at (4,0) {$x_{n+1}$};
+\node[bkred,font=\small] at (2.7,2.2) {見落とし};
+\end{tikzpicture}
+\caption{格子点$x_n,x_{n+1}$はともに$B$より下でも、間では越えうる。}\label{fig:11-bridge}
+\end{figure}
+
+\begin{teiri}[ブラウン橋が水準を越える確率]\label{thm:11-bridge}
+(H1) $X_t=x+\mu t+\sigma W_t$（$0\le t\le h$、$\sigma>0$、$\mu$は定数）。(H2) $B>x$。$y\in\R$に対し
+\[
+p(x,y)=\exp\Bigl(-\frac{2(B-x)(B-y)}{\sigma^2h}\Bigr)\ (y<B),\qquad p(x,y)=1\ (y\ge B)
+\]
+とおくと、すべての$y$で$p$は$X_h=y$を与えたときの$\{\max_{t\le h}X_t\ge B\}$の条件付き確率である。すなわちボレル集合$D$で
+\[
+\Prob\bigl(\max_{t\le h}X_t\ge B,\ X_h\in D\bigr)=\int_Dp(x,y)\,n(y;x+\mu h,\sigma^2h)\,\dd y.\qquad\Shoumei
+\]
+\end{teiri}
+\begin{proof}
+$\beta_t=W_t-(t/h)W_h$とおくと$X_t=x+\frac th(X_h-x)+\sigma\beta_t$である。$\tilde W_s=W_{hs}/\sqrt h$はブラウン運動で$\beta_{hs}=\sqrt h(\tilde W_s-s\tilde W_1)$だから、PR3 定理9.18より$\beta$は$W_h$と独立である。独立性補題より、$X_h=y$を与えた条件付き確率は$q(y)=\Prob\bigl(\max_{t\le h}\{x+\tfrac th(y-x)+\sigma\beta_t\}\ge B\bigr)$で、$\mu$によらない。$q$は$y$について非減少（道が$y$とともに上がる）。そこで$\mu=0$として$q$を求める。$\mu=0$で$m=(B-x)/\sigma>0$、$z=(y-x)/\sigma<m$とすると、PR3 定理9.10(c)の密度を$r>m$で積分して
+\[
+\Prob\Bigl(\max_{t\le h}W_t\ge m,\ W_h\in\dd z\Bigr)=\Bigl[\int_m^\infty\frac{2(2r-z)}h\,n(2r-z;0,h)\,\dd r\Bigr]\dd z=n(2m-z;0,h)\,\dd z
+\]
+（$\frac{d}{dr}n(2r-z;0,h)=-\frac{2(2r-z)}h n(2r-z;0,h)$）。$W_h$の密度$n(z;0,h)$で割ると$\exp\{-((2m-z)^2-z^2)/(2h)\}=\exp\{-2m(m-z)/h\}$。よって$y<B$で$q(y)=p(x,y)$がほとんど至る所で成り立つ。$q$は非減少、$p(x,\cdot)$は連続かつ非減少なので、$y<B$の全点で一致する。$y\ge B$では終点がすでに$B$以上なので$q=1$である。
+\end{proof}
+
+\noindent これは\textbf{定数係数なら正確}な公式で、ドリフト$\mu$によらない。下の水準には、符号を反転して使う。
+
+\begin{kei}[格子点の列での到達]\label{kei:11-grid}
+(H1) $X_t=x+\mu t+\sigma W_t$（$0\le t\le T=Nh$、$\sigma>0$）、(H2) $B>x$。$\tau=\inf\{t:X_t\ge B\}$、$p_n=p(X_{t_n},X_{t_{n+1}})$とする。このとき
+\[
+\Prob(\tau>T\mid X_{t_1},\dots,X_{t_N})=\prod_{n=0}^{N-1}(1-p_n),
+\]
+ここで$X_{t_n}$か$X_{t_{n+1}}$が$B$以上の段では$p_n=1$。したがって$\prod(1-p_n)$の標本平均は$\Prob(\tau>T)$の不偏な推定量である。\ \Shoumei
+\end{kei}
+\begin{proof}
+$\beta^{(n)}_s=W_{t_n+s}-W_{t_n}-(s/h)\Delta W_n$（$0\le s\le h$）は第$n$区間の増分だけの関数で、区間ごとに独立（ブラウン運動の独立増分）であり、$\Delta W_n$とも独立である（\cref{thm:11-bridge}の証明）。よって$\beta^{(0)},\dots,\beta^{(N-1)}$は互いに独立で、$(\Delta W_0,\dots,\Delta W_{N-1})$とも独立である。格子点の値を与えることは増分を与えることと同じで、各区間の事象$\{\max_{[t_n,t_{n+1}]}X<B\}$は条件付きで独立になり、その確率は\cref{thm:11-bridge}より$1-p_n$である。道は連続なので$\{\tau>T\}=\{\max_{[0,T]}X<B\}$で、これらの事象の共通部分に等しい。
+\end{proof}
+
+\textbf{係数が変わる拡散では近似になる。}$\dd X=b(X)\,\dd t+\sigma(X)\,\dd W$（$\sigma>0$）では、オイラー・丸山法の補間$\bar Y_t=Y_n+b(Y_n)(t-t_n)+\sigma(Y_n)(W_t-W_{t_n})$が1段の中で定数係数なので、同じ議論から$\Prob(\max\bar Y<B\mid Y_0,\dots,Y_N)=\prod(1-p_n)$（$p_n$の$\sigma$は$\sigma(Y_n)$）が正確に成り立つ。$X$自身については近似である。
+
+\begin{hanrei}[定数の$\sigma$だけを外す]\label{cex:11-sigma}
+$\dd X=\tfrac12X\,\dd t+X\,\dd W$、$X_0=1$は$X_t=e^{W_t}$（\cref{prop:03-gbm}）。$h=1$、$X_1=1$、$B=1.2$とする。$\log X=W$なので正確な値は$\exp\{-2(\log1.2)^2\}=0.9357$である。係数を左端で止めて$\sigma=1$とすると$\exp(-2\times0.2^2)=0.9231$で一致しない。
+\end{hanrei}
+
+\noindent\textbf{生存時間の見方。}$\tau$は「閾値に達するまでの時間」（閾値モデル）で、生存関数は$S(t)=\Prob(\tau>t)$である。上の公式を$y$で積分すると$S$が閉じた形になる（\cref{enshu:11-B2}）。$\mu<0$では$S(\infty)>0$、すなわち一部の個体は事象が起こらない。打ち切りつきの観測の尤度はPR9 定理1.23が扱う。
+
+格子点の判定の誤差は$\sqrt h$の程度にしか減らない。$x=0$、$\mu=0.3$、$\sigma=1$、$B=1$、$T=1$の到達確率$\Prob(\tau\le1)$を3通りで求める（解析解は$0.41835$）。格子点だけの値は遷移の密度を数値積分した値、ブラウン橋の値は$10^6$本の\cref{kei:11-grid}による推定値（標準誤差$0.0005$）である。
+\begin{center}\small
+\begin{tabular}{lccc}
+\toprule
+$h$ & $1/4$ & $1/16$ & $1/64$ \\
+\midrule
+格子点だけ & $0.3012$ & $0.3512$ & $0.3827$ \\
+ブラウン橋の補正 & $0.4178$ & $0.4190$ & $0.4183$ \\
+解析解 & $0.4183$ & $0.4183$ & $0.4183$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+格子点だけの誤差は$0.117,0.067,0.036$で、刻みを$1/4$にするごとにほぼ半分になる（$\sqrt h$）。この偏りの主要項を水準のずらしで打ち消す方法が\cite{broadie1997}で、第8章の数値実験とPR6 第10章にも例がある。
+
+\section{ベスコスとロバーツの厳密アルゴリズム}\label{sec:11-exact-br}
+
+一般の拡散は遷移分布が分からない。それでも、拡散係数が$1$（\cref{thm:07-lamperti}の変換の後）でドリフトがある条件をみたせば、\textbf{刻みの誤差なしに}引ける\cite{beskos2005}。対象は$\dd Y=b(Y)\,\dd t+\dd W$、$Y_0=x$である。考え方は、ブラウン運動の道を提案し、ギルサノフの重みを受理確率にして棄却する、というものである。重みは道全体の積分を含むが、\textbf{積分を計算せずに、その指数の確率で判定できる}。
+
+\begin{hodai}[点のない確率]\label{lem:11-empty}
+$K\sim\Po(RT)$（$R>0$）、$K$と独立な点$(U_i,V_i)$は$[0,T]\times[0,R]$上の一様分布に独立に従い、$g:[0,T]\to[0,\infty)$はボレル関数とする。このとき$\Prob(\text{すべての}\ i\le K\ \text{で}\ V_i\ge g(U_i))=\exp\bigl(-\int_0^T\min(g(s),R)\,\dd s\bigr)$。\ \Shoumei
+\end{hodai}
+\begin{proof}
+$G=\int\min(g,R)\,\dd s$。1点が$V<g(U)$となる確率は$G/(RT)$。$K=k$の条件付き確率は$(1-G/(RT))^k$で、$\sum_ke^{-RT}(RT)^k(1-G/(RT))^k/k!=e^{-G}$。
+\end{proof}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=13mm,y=15mm,>={Stealth[length=2mm]}]
+\draw[->] (0,0)--(6.4,0) node[right]{$s$};
+\draw[->] (0,0)--(0,1.7);
+\draw[dashed,bkgray] (0,1.4)--(6,1.4) node[right]{$R$};
+\draw[dashed,bkgray] (6,0)--(6,1.4);
+\fill[bkblue!12] plot[domain=0:6,samples=80] (\x,{0.55+0.35*sin(\x*90)+0.1*sin(\x*230)})--(6,0)--(0,0)--cycle;
+\draw[very thick,bkblue] plot[domain=0:6,samples=80] (\x,{0.55+0.35*sin(\x*90)+0.1*sin(\x*230)});
+\foreach \p/\q in {0.5/1.15,1.7/1.25,2.9/0.7,3.8/1.0,4.6/0.85,5.4/1.2}{\fill (\p,\q) circle(1.8pt);}
+\node[bkblue] at (1.0,0.3) {$\varphi(\omega_s)-r$};
+\node[below,font=\small] at (6,0) {$T$};
+\end{tikzpicture}
+\caption{ポアソン点が曲線の下に1つもなければ受理する。積分を計算しなくても、その確率が$e^{-\text{面積}}$になる。必要な道の値は点の時刻の分だけである。}\label{fig:11-br}
+\end{figure}
+
+\begin{hodai}[有界な$\varphi$ならドリフトも有界]\label{lem:11-bdd}
+$b\in C^1(\R)$で、$\varphi=\tfrac12(b^2+b')$が$r\le\varphi\le r+R$をみたすなら、$\abs b\le\sqrt{2\max(r+R,0)}$で、$b'$は有界。\ \Shoumei
+\end{hodai}
+\begin{proof}
+$C=2\max(r+R,0)$とすると$b'\le C-b^2$。ある点$y_0$で$b(y_0)<-\sqrt C$とする。$u=-b$は$u'\ge u^2-C>0$をみたすので増加し、$y>y_0$で$u'\ge ku^2$（$k=1-C/u(y_0)^2>0$）。積分して$1/u(y)\le1/u(y_0)-k(y-y_0)$で、右辺は有限の$y$で負になり、$u>0$に矛盾。$b(y_0)>\sqrt C$の場合も、$v(s)=b(y_0-s)$が$v'\ge v^2-C>0$をみたして同じ矛盾になる。よって$\abs b\le\sqrt C$で、$b'=2\varphi-b^2$は有界。
+\end{proof}
+
+\begin{teiri}[厳密アルゴリズム]\label{thm:11-br}
+次を仮定する。(H1) $b\in C^1(\R)$。(H2) ある$r$と$R>0$があって$r\le\varphi\le r+R$。$A(y)=\int_0^yb$、$c_h=\int_\R\exp\bigl(A(y)-\tfrac{(y-x)^2}{2T}\bigr)\dd y$とおく。次の手順を受理されるまで繰り返す。
+\begin{enumerate}[label=(\arabic*),leftmargin=*]
+\item 終点$y$を密度$h(y)=c_h^{-1}\exp\{A(y)-(y-x)^2/(2T)\}$から引く。
+\item $K\sim\Po(RT)$、$U_i\sim\Unif(0,T)$、$V_i\sim\Unif(0,R)$を独立に引く。
+\item 時刻$U_i$（小さい順）で、$x$から$y$へのブラウン橋の値$\omega_{U_i}=x+\tfrac{U_i}T(y-x)+\beta_{U_i}$（$\beta$は$0$から$0$のブラウン橋）を引く。
+\item すべての$i$で$\varphi(\omega_{U_i})-r\le V_i$なら受理する。
+\end{enumerate}
+このとき$c_h<\infty$で、1回の受理確率は$p_a=\sqrt{2\pi T}\,e^{A(x)+rT}/c_h>0$。受理した後で残りの時刻をブラウン橋で埋めて得る道の法則は、$Y$の$[0,T]$上の法則に一致する。\ \Shoumei
+\end{teiri}
+\begin{proof}
+\textbf{仮定から出ること。}\cref{lem:11-bdd}より$b$は有界でリプシッツなので$Y$はただ1つ存在し（\cref{thm:06-main}）、$\abs{A(y)-A(x)}\le\sqrt C\abs{y-x}$より$c_h<\infty$。
+
+\textbf{重みの書き直し。}$b$は有界なリプシッツ関数なので、\cref{thm:11-is}(a)をドリフト$b$、拡散係数$1$（定理の$X$がここの$Y$）と$\theta=-b$に使える。定理の(H2)の方程式はドリフトが打ち消しあって解が$x+W$になり、
+\[
+\E F(Y)=\E\Bigl[F(x+W)\exp\Bigl(\int_0^Tb(x+W_s)\,\dd W_s-\frac12\int_0^Tb^2\,\dd s\Bigr)\Bigr].
+\]
+$A\in C^2$に伊藤の公式を使うと$A(x+W_T)-A(x)=\int b\,\dd W+\frac12\int b'\,\dd s$なので、指数は$A(x+W_T)-A(x)-\int_0^T\varphi(x+W_s)\,\dd s$である。
+
+\textbf{橋への分解。}$x+W_t=x+\tfrac tT W_T+\beta_t$で、$\beta$は$W_T$と独立（PR3 定理9.18と尺度の変換）。$W_T=y-x$の密度は$n(y;x,T)$なので、$\omega^y_t=x+\tfrac tT(y-x)+\beta_t$として
+\begin{align*}
+\E F(Y)&=e^{-A(x)-rT}\int_\R\frac{e^{A(y)-(y-x)^2/(2T)}}{\sqrt{2\pi T}}\,\E\Bigl[F(\omega^y)e^{-\int_0^T(\varphi(\omega^y_s)-r)\,\dd s}\Bigr]\dd y\\
+&=p_a^{-1}\,\E\Bigl[F(\omega^\zeta)\,e^{-\int_0^T(\varphi(\omega^\zeta_s)-r)\,\dd s}\Bigr],
+\end{align*}
+ここで$\zeta$は密度$h$で、$\beta$と独立。
+
+\textbf{受理の判定。}(H2)より$0\le\varphi-r\le R$なので、\cref{lem:11-empty}より、道$\omega^\zeta$を与えたときの受理確率は指数そのものである。$I$を受理の指示関数とすると$\E[F(\omega^\zeta)I]=p_a\,\E F(Y)$。$F=1$で$\Prob(I=1)=p_a$、割って$\E[F(\omega^\zeta)\mid I=1]=\E F(Y)$。繰り返しは独立なので、最初に受理した道の法則はこの条件付き分布である。
+\end{proof}
+
+\noindent \textbf{実装の注意。}受理の判定に要るのは点の時刻の値だけである。それ以外の時刻の値は、受理の後で、引いた点の値の間のブラウン橋で埋めればよい（受理は引いた値と$V_i$だけで決まる）。平均の試行回数は$1/p_a$、1回の点の数は平均$RT$で、$T$が長いと$p_a$が小さくなるので、区間を区切って順に引く（\cref{prop:11-chain}）。
+
+\begin{reidai}[$b=\sin y$]\label{reidai:11-sin}
+$\varphi=\tfrac12(\sin^2y+\cos y)$。$c=\cos y$として$\tfrac12(1-c^2+c)$は$c=-1$で$-\tfrac12$、$c=\tfrac12$で$\tfrac58$なので、$r=-\tfrac12$、$R=\tfrac98$。$A(y)=1-\cos y$。終点は、$\Normal(x,T)$の提案を確率$e^{-\cos y-1}$で受理して引ける（$h(y)\propto e^{-\cos y}n(y;x,T)$）。$x=1$、$T=1$では式の値$p_a=0.4011$で、数値実験の受理の割合$0.4006$と合う。
+\end{reidai}
+
+\begin{hanrei}[上の有界性、可積分性を外す]\label{cex:11-br}
+(a) $b(y)=-y$では$\varphi=(y^2-1)/2\ge-\tfrac12$だが上に有界でない。有限の$R$で打ち切ると受理する道の重みは$\exp\{-\int\min(\varphi-r,R)\,\dd s\}$になって$Y$（OU過程）と違う。極端な$R=0$なら常に受理し、終点は$h$すなわち$\exp(-y^2/2-(y-x)^2/(2T))$に比例する密度に従う。$x=0$、$T=1$でその分散は$0.5$で、OU過程の$(1-e^{-2})/2=0.432$と違う。
+(b) $b(y)=y$では$\varphi=(y^2+1)/2$が下に有界でも、$\exp\{y^2/2-(y-x)^2/(2T)\}$は$T\ge1$で可積分でなく、$h$が定義できない。(H2)の上界を外すと、この可積分性が自動では従わない。
+\end{hanrei}
+
+$\varphi$が下にだけ有界な場合には、道の最大値などを先に引いて点の高さを決める拡張が提案されている\cite{beskos2006}（原典を読んでいないので、仮定と主張はここに書かない）。
+
+\section{消滅の時刻の作り方}\label{sec:11-kill}
+
+生存時間では、潜在過程$X$が到達するのではなく、ハザード$k(X_t)$で「消滅」するモデルも使う（\cref{sec:11-bridge}の到達型では、$X$の道を見ていれば水準に近づく様子で到達が直前に分かる。消滅型は分からない）。指数分布の閾値$E\sim\Ex(1)$を使って$T=\inf\{t:\int_0^tk(X_s)\,\dd s\ge E\}$と作る（PR5 定理6.15）。積分を近似せずに$T$を作る方法が間引きである。
+
+\begin{teiri}[間引きによる消滅時刻]\label{thm:11-thin}
+(H1) $X=(X_t)_{0\le t\le T}$は連続な道をもつ$D\subset\R^d$値の過程。(H2) $k:D\to[0,\infty)$は連続で$k\le\bar K$。(H3) $\Pi$は$[0,T]\times[0,\bar K]$上の、面積を平均測度とするポアソンランダム測度で、$X$と独立。$T^*$を、$\Pi$の点$(s,v)$で$v\le k(X_s)$となる$s$の最小値（なければ$\infty$）とする。このとき$t\le T$で
+\[
+\Prob(T^*>t\mid X)=\exp\Bigl(-\int_0^tk(X_s)\,\dd s\Bigr).
+\]
+したがって$X$を与えた$T^*$の条件付き生存関数は、$[0,T]$の上で、指数閾値による消滅時刻のものと一致する。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$\Pi$はPR3 定理6.28(a)の方法で、$K\sim\Po(\bar KT)$個の一様な点として作れる。$X=\omega$を固定すると、集合$\{(s,v):s\le t,\ v\le k(\omega_s)\}$はボレル集合で面積は$\int_0^tk(\omega_s)\,\dd s$（(H1)と(H2)の連続性）。(H3)より$\Pi$は$X$と独立なので、点の数はこの面積を平均にもつポアソン分布で、$0$個の確率が指数である。$\{T^*>t\}$はこの$0$個の事象と一致する。指数閾値の時刻でも$\Prob(T>t\mid X)=\Prob(E>\int_0^tk(X_s)\,\dd s\mid X)$で、同じ値になる。
+\end{proof}
+\noindent 実行では、時刻を率$\bar K$のポアソン過程で作り（候補）、その時刻の$X$だけを引いて、確率$k(X_s)/\bar K$で消滅させる。$X$の遷移が正確に引けるなら（\cref{prop:11-chain}）、離散化の誤差はない。これは非斉次ポアソン過程の間引き法\cite{lewis1979}（PR3 定理6.7、例6.29）と同じ考えである。$k$が有界でないときは$X$の範囲を区切るか、離散化に戻る。
+
+\begin{hanrei}[上界(H2)を外す]\label{cex:11-thin}
+$k\equiv2$で$\bar K=1$とすると、確率$k/\bar K$が$1$を超え、最初の候補で必ず消滅するので$\Prob(T^*>t)=e^{-t}$となる。正しい値$e^{-2t}$と違う。
+\end{hanrei}
+
+\noindent\textbf{刻みの誤差の比較。}\Suuchi\ 3つの時刻の作り方の偏りを、決定論的な数値計算（乱数なし）で比べた。到達は上の$\mu=0.3$の例、消滅は$\dd X=-X\,\dd t+\dd W$、$X_0=1$、$k(x)=x^2$、$T=1$の生存確率$\E e^{-\int_0^1X_s^2\dd s}=0.547102$（$X$は厳密に引き、積分だけを和にする）である。
+\begin{center}\small
+\begin{tabular}{llcccc}
+\toprule
+判定の方法 & 次数 & $h=1/4$ & $1/16$ & $1/64$ & $1/256$ \\
+\midrule
+到達を格子点で判定（確率の偏り） & $O(\sqrt h)$ & $0.117$ & $0.067$ & $0.036$ & — \\
+消滅の積分を左端の和 & $O(h)$ & $4.2\times10^{-2}$ & $1.0\times10^{-2}$ & $2.6\times10^{-3}$ & $6.4\times10^{-4}$ \\
+消滅の積分を台形の和 & $O(h^2)$ & $4.4\times10^{-3}$ & $2.8\times10^{-4}$ & $1.7\times10^{-5}$ & $1.1\times10^{-6}$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+\noindent 次数の欄はこの例で観察したもので、証明した主張ではない。$k(x)=x^2$は有界でないので、この例には間引きは使えない。
+
+\section{数値実験}\label{sec:11-num}
+
+乱数実験は\texttt{verify/sim\_ch11.py}（シード$20261231$、\texttt{SeedSequence.spawn}で実験ごと・かたまりごとに流れを分ける）で、合否の基準は実行の前にスクリプトに固定し、すべて通った。離散化の誤差は理論値の式か決定論的な数値解との差、統計の誤差は標準誤差で分けている。
+
+\subsection{水準の分散の傾きと費用}
+
+$\dd X=\tfrac12X\,\dd t+\tfrac12X\,\dd W$、$X_0=1$、$T=1$。$h_\ell=2^{-\ell}$（$\ell\le9$）、各水準$2\times10^5$本で、同じ増分から細かい道と粗い道を作り、$l=3,\dots,9$の$\log_2V_\ell$の傾きから$\beta$を求めた（傾きの標準誤差は10組に分けて求めた）。
+\begin{center}\small
+\begin{tabular}{lcccc}
+\toprule
+ & 独立な道 & 指示$\ind_{\{X_1\ge1\}}$、オイラー & コール型、オイラー & コール型、ミルシュタイン \\
+\midrule
+推定した$\beta$ & $-0.07$ & $0.48\pm0.01$ & $0.986\pm0.003$ & $1.871\pm0.004$ \\
+理論・見込み & $0$ & $1/2$（\cref{prop:11-ind}） & $1$ & $2$（\cref{thm:11-lip}） \\
+\bottomrule
+\end{tabular}
+\end{center}
+合格の幅は$\pm0.15$で、ミルシュタイン法の$1.87$は幅の端に近い。\cref{thm:11-lip}は上界なので、有限の水準の傾きが次数より小さく見えても矛盾しない。独立な道の$\beta$が少し負なのは、$\Var P_\ell$が$\ell$とともに増えて、まだ極限に近づいている途中だからである。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.97\linewidth]{第1版/figs/ch11_sim.pdf}
+\caption{左：水準差の分散（縦軸は対数）。右：費用$\times\varepsilon^2$。通常の方法は$\varepsilon$を小さくすると増え、マルチレベル法はゆるやかである。}\label{fig:11-sim}
+\end{figure}
+
+コール型（厳密値$0.70116$）を同じ許容誤差$\varepsilon$で求めた。費用は作った刻みの総数、偏りは水準差の平均から推定し、通常の方法は同じ$L$を使う。通常の方法の費用は、分散の推定値から出した理論上の値で、実行していない。マルチレベル推定量は独立に$100$回作り、厳密値との2乗平均平方根の誤差（RMSE）を測った。合格の基準はRMSE$\le1.2\varepsilon$である。
+\begin{center}\small
+\begin{tabular}{lrrrr}
+\toprule
+$\varepsilon$ & $0.008$ & $0.004$ & $0.002$ & $0.001$ \\
+\midrule
+$L$ & $6$ & $7$ & $8$ & $8$ \\
+通常の方法の費用 & $1.3\times10^6$ & $1.1\times10^7$ & $8.8\times10^7$ & $3.5\times10^8$ \\
+マルチレベル法の費用 & $2.2\times10^5$ & $1.1\times10^6$ & $5.9\times10^6$ & $2.3\times10^7$ \\
+費用の比 & $6.2$ & $9.4$ & $15$ & $15$ \\
+RMSE$/\varepsilon$ & $0.96$ & $0.78$ & $0.76$ & $1.02$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+$\varepsilon$を$1/8$にしたとき、通常の方法の費用は約$260$倍、マルチレベル法は約$110$倍になった。最初の問いへの答えはこうなる。素朴な方法は、偏りを合わせて刻みも細かくするので$\varepsilon^{-3}$（$10$分の$1$で$1000$倍）、マルチレベル法はリプシッツな$f$で$\varepsilon^{-2}(\log\varepsilon)^2$（$100$倍余り）である。
+
+\subsection{重点サンプリング、厳密な抽出、その他}
+
+\begin{itemize}[leftmargin=*]
+\item $\Prob(W_1\ge4)$（真値$3.1671\times10^{-5}$）をドリフト$4$の重点サンプリング$10^5$本で推定すると$(3.184\pm0.021)\times10^{-5}$。事象の有効標本数は$1.8\times10^4$（$M$の$0.182$倍。理論$0.181$）。重み全体の有効標本数は$24$で、$\mathrm{ESS}/M=2.4\times10^{-4}$は理論の極限$e^{-16}\approx1.1\times10^{-7}$よりずっと大きい。重みの2乗の平均は非常にまれな大きい重みが担うので、有限の本数では小さく出て、有効標本数は大きく見積もられる。素朴な方法で同じ乱数を使うと当たりは$0$本だった。
+\item CIR（$\kappa=1$、$\vartheta=0.2$、$\nu=0.6$、$x=0.05$、$t=1$）を\cref{thm:11-cir}で$10^6$回引くと、平均$0.14473\pm0.00014$（理論$0.14482$）、分散$0.01859\pm0.00005$（理論$0.01857$）。
+\item $\dd Y=\sin Y\,\dd t+\dd W$、$Y_0=1$、$T=1$の厳密アルゴリズム（提案$10^6$回）は、$\E Y_1=1.7261\pm0.0017$、$\E Y_1^2=4.158\pm0.005$。後退方程式を差分で解いた値$1.7281$、$4.163$と合った。
+\item 間引きで作った$X$（OU、$X_0=1$）の$k(x)=\min(x^2,4)$の生存確率は$0.5472\pm0.0011$で、差分解$0.5474$と合った。
+\end{itemize}
+
+\Needspace{10\baselineskip}
+\begin{pointbox}[この章で証明したこと、引用したこと]
+\textbf{証明した}：マルチレベル法の誤差の分解・割り当て・計算量の定理、リプシッツな汎関数の分散の次数、指示関数の次数の下限の評価、制御変量と対称変量、重点サンプリングの不偏性と分散$0$のドリフト、遷移の順の抽出、CIRのラプラス変換、ブラウン橋の確率、厳密アルゴリズム、間引き。\textbf{引用した}：上に有界でない$\varphi$の厳密アルゴリズム、格子点判定の補正。\textbf{数値だけ}：消滅の積分の和の次数の表。
+\end{pointbox}
+
+\Needspace{26\baselineskip}
+\begin{summarybox}
+\begin{itemize}
+\item 偏り$\le c_1h^\alpha$、水準差の分散$\le c_2h^\beta$、費用$\le c_3h^{-\gamma}$、$\alpha\ge\tfrac12\min(\beta,\gamma)$なら、マルチレベル法の費用は$\beta>\gamma$で$\varepsilon^{-2}$、$\beta=\gamma$で$\varepsilon^{-2}(\log\varepsilon)^2$、$\beta<\gamma$で$\varepsilon^{-2-(\gamma-\beta)/\alpha}$以下。粗い道と細かい道は同じ$W$から作る。
+\item 大域リプシッツな係数と$\E\abs\xi^2<\infty$で、一様ノルムにリプシッツな汎関数ならオイラー・丸山法は$\beta=1$。1次元で\cref{thm:10-milstein}の仮定があればミルシュタイン法は$\beta=2$。指示関数は、強収束の$p$次の評価と終点の有界な密度があれば$\beta$が$1/2$にいくらでも近い。
+\item 対称変量は、成分が独立で対称、$f$が座標ごとに単調、2乗可積分なら分散を増やさない。
+\item 重点サンプリングは、有界な$\theta$（と解の存在）なら不偏。$u>0$が後退方程式の滑らかな解なら$\theta^*=\sigma\,\partial_x\log u$で分散$0$。定数のドリフトでは重みの分散が$e^{c^2T}-1$。事象が2方向にあるときは1方向のドリフトは失敗しうる。
+\item OU、幾何ブラウン運動、CIR（非心カイ二乗。ポアソン混合）は刻みの偏りなしに引ける。
+\item 定数係数のブラウン橋が$B$を越える確率は$\exp\{-2(B-x)(B-y)/(\sigma^2h)\}$（$x,y<B$）。係数が変わる拡散では、オイラー補間に対して正確で、解に対しては近似。
+\item $b\in C^1$、$\tfrac12(b^2+b')$が上下に有界なら、ベスコスとロバーツの方法で刻みの誤差なしに引ける。
+\item $k\le\bar K$で$X$が正確に引けるなら、間引きで消滅時刻が正確に作れる。
+\end{itemize}
+\textbf{訳語}：マルチレベル・モンテカルロ法（multilevel Monte Carlo）、制御変量（control variate）、対称変量（antithetic variates）、重点サンプリング（importance sampling）、有効標本数（effective sample size）、厳密サンプリング（exact simulation）、間引き（thinning）。
+\end{summarybox}
+
+\section{演習}\label{sec:11-ex}
+
+解答はこの章の直後にある。断りがなければ(A)を仮定し、$W$はブラウン運動とする。
+
+\begin{enshu}\label{enshu:11-A1}\Nan{A}（目安10分。道具：\cref{lem:11-alloc}）\quad
+3水準で$V=(1,\,0.09,\,0.01)$、$C=(1,\,9,\,25)$とする。推定量の分散を$v=10^{-4}$にする実数の標本数$M_\ell$と費用の最小値を求めよ。同じ分散を、費用$25$、分散$1$の最も細かい水準だけで得る費用と比べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:11-A2}\Nan{A}（目安10分。道具：\cref{prop:11-cv,thm:11-anti}）\quad
+$U$は$(0,1)$の一様分布に従い、$\E U^2$を推定する。(1) $U$を制御変量にする最適な$c$と、分散の減り方を求めよ。(2) 対称な組$\{U^2+(1-U)^2\}/2$の分散を求め、独立な2点の平均と比べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:11-B1}\Nan{B}（目安20分）\quad
+マルチレベル法で$\alpha=1$、$\gamma=1$とする。$\beta=\tfrac12,1,2$のそれぞれで、$\varepsilon$を$1/10$にしたとき費用（\cref{thm:11-mlmc}の上界の形、$\log$は無視しない）はおよそ何倍になるか。通常のモンテカルロ法（費用$\varepsilon^{-3}$）と比べよ。$\alpha=\tfrac14$、$\beta=1$では定理は使えるか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:11-B2}\Nan{B}（目安25分。道具：\cref{thm:11-bridge}）\quad
+$X_t=\mu t+\sigma W_t$（$\sigma>0$）、$B>0$、$\tau=\inf\{t:X_t\ge B\}$とする。$T>0$で$\Prob(\tau\le T)$を$\Phi$で表せ。$\mu<0$のとき$\lim_{T\to\infty}\Prob(\tau>T)$を求め、生存時間の言葉で解釈せよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:11-B3}\Nan{B}（目安25分。道具：\cref{prop:11-const}）\quad
+$p_a=\Prob(W_1\ge a)$（$a>0$）をドリフト$c\ge0$の重点サンプリングで推定する。(1) 2次モーメント$m_2(c)$を$\Phi$で表せ。(2) $m_2$を最小にする$c$がみたす方程式を導け。(3) $c=a$が$c=0$より良いことと$m_2(a)\le e^{-a^2}/2$を示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:11-B4}\Nan{B}（目安20分。道具：\cref{thm:11-cir}）\quad
+\cref{thm:11-cir}(b)の引き方から、$x=X_0$を定数として$\E X_t$と$\Var X_t$を計算せよ（条件付き期待値と分散の分解を使う）。
+\end{enshu}
+
+\begin{enshu}\label{enshu:11-C1}\Nan{C}（目安60分。10点）\quad
+$\dd X=\sin X\,\dd t+\dd W$、$X_0=x$、刻み$h=T/N\le1$のオイラー・丸山法の終点$Y_N$を考える。(1) $Y_N$が増分$(\Delta W_0,\dots,\Delta W_{N-1})$の各成分の非減少関数であることを示せ。(2) $f$が非減少で$\E f(Y_N)^2<\infty$のとき、対称変量の推定量$\{f(Y_N)+f(Y_N')\}/2$（$Y_N'$は増分の符号を反転した道）の分散が、独立な2本の平均の分散以下であることを示せ。(3) 制御変量$x+W_T$を使うときに必要な量と、その平均が分かるかを述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:11-C2}\Nan{C}（目安75分。10点）\quad
+$\dd Y=\tanh Y\,\dd t+\dd W$、$Y_0=x$を考える。(1) $\varphi=\tfrac12(b^2+b')$を求め、\cref{thm:11-br}の仮定を確かめて、受理の判定が常に成り立つようにとれることを述べよ。(2) $Y_T$の分布が2つの正規分布の混合であることを示せ。(3) $\E Y_T$を求めよ。
+\end{enshu}

@@ -40,22 +40,22 @@ U_tri = sp.Matrix([[1, 1], [sp.I, -sp.I]]) / sp.sqrt(2)
 T_tri = sp.simplify(U_tri.H * R * U_tri)
 check("例7.11 三角化の対角成分は ±i", sp.simplify(T_tri[1, 0]) == 0 and {sp.simplify(T_tri[0, 0]), sp.simplify(T_tri[1, 1])} == {sp.I, -sp.I} and sp.simplify(U_tri.H * U_tri) == sp.eye(2))
 
-# (4) 例 7.25、7.26 ジョルダン標準形（ランクと細胞の数）
+# (4) 例 7.28、反例 7.29 ジョルダン標準形（ランクと細胞の数）
 A725 = sp.Matrix([[2, 1, 0], [0, 2, 0], [0, 0, 3]])
-check("例7.25 g_2=1", 3 - (A725 - 2 * sp.eye(3)).rank() == 1)
-check("例7.25 d2-d1=1", (3 - ((A725 - 2 * sp.eye(3)) ** 2).rank()) - (3 - (A725 - 2 * sp.eye(3)).rank()) == 1)
+check("例7.28 g_2=1", 3 - (A725 - 2 * sp.eye(3)).rank() == 1)
+check("例7.28 d2-d1=1", (3 - ((A725 - 2 * sp.eye(3)) ** 2).rank()) - (3 - (A725 - 2 * sp.eye(3)).rank()) == 1)
 for eps in [sp.Rational(1, 100), sp.Rational(1, 10**6)]:
     Aeps = sp.Matrix([[0, eps], [0, 0]])
-    check("例7.26 rank A_eps=1 (eps=%s)" % eps, Aeps.rank() == 1 and (Aeps**2) == sp.zeros(2))
-check("例7.26 A_0 = 0 のランク", sp.zeros(2).rank() == 0)
+    check("反例7.29 rank A_eps=1 (eps=%s)" % eps, Aeps.rank() == 1 and (Aeps**2) == sp.zeros(2))
+check("反例7.29 A_0 = 0 のランク", sp.zeros(2).rank() == 0)
 
-# (5) 例 7.32 べき零ジョルダンブロックの摂動: 固有多項式 x^n - eps
+# (5) 例 7.35 べき零ジョルダンブロックの摂動: 固有多項式 x^n - eps
 for n in [2, 3, 4]:
     Bm = sp.zeros(n, n)
     for i in range(n - 1):
         Bm[i, i + 1] = 1
     Bm[n - 1, 0] = e
-    check("例7.32 χ = x^n - ε (n=%d)" % n, sp.expand((x * sp.eye(n) - Bm).det()) == sp.expand(x**n - e))
+    check("例7.35 χ = x^n - ε (n=%d)" % n, sp.expand((x * sp.eye(n) - Bm).det()) == sp.expand(x**n - e))
 eps_num = 1e-4
 for n in [2, 3, 4]:
     Bn = np.zeros((n, n))
@@ -63,14 +63,14 @@ for n in [2, 3, 4]:
         Bn[i, i + 1] = 1
     Bn[n - 1, 0] = eps_num
     mags = np.abs(np.linalg.eigvals(Bn))
-    check("例7.32 |λ|=ε^(1/n) (n=%d)" % n, np.allclose(mags, eps_num ** (1.0 / n), rtol=1e-8))
-check("例7.32 n=4, ε=1e-4 で |λ|=0.1", abs(eps_num ** 0.25 - 0.1) < 1e-12)
+    check("例7.35 |λ|=ε^(1/n) (n=%d)" % n, np.allclose(mags, eps_num ** (1.0 / n), rtol=1e-8))
+check("例7.35 n=4, ε=1e-4 で |λ|=0.1", abs(eps_num ** 0.25 - 0.1) < 1e-12)
 
-# (6) 例 7.34 ゲルシュゴリン: 円板と固有値
+# (6) 例 7.37 ゲルシュゴリン: 円板と固有値
 M34 = np.array([[4, 1, 0], [1, 0, 0.5], [0, 0.5, -3]])
 ev34 = sorted(np.linalg.eigvalsh(M34))
-check("例7.34 固有値 ∈ D3, D2, D1", abs(ev34[2] - 4.2379) < 1e-3 and abs(ev34[1] + 0.15298) < 1e-4 and abs(ev34[0] + 3.08492) < 1e-4)
-check("例7.34 円板 D1=[3,5] に1個", 3 <= ev34[2] <= 5 and not (3 <= ev34[1] <= 5))
+check("例7.37 固有値 ∈ D3, D2, D1", abs(ev34[2] - 4.2379) < 1e-3 and abs(ev34[1] + 0.15298) < 1e-4 and abs(ev34[0] + 3.08492) < 1e-4)
+check("例7.37 円板 D1=[3,5] に1個", 3 <= ev34[2] <= 5 and not (3 <= ev34[1] <= 5))
 
 # (7) 演習 B2 と行列 M
 M = sp.Matrix([[5, 1, 0], [1, 0, 1], [0, 1, -5]])
@@ -190,12 +190,12 @@ Ag = sp.Matrix([[2, 1, 1], [0, 2, 1], [0, 0, 3]])
 Mg = Ag - 2 * sp.eye(3)
 check("例: M^2=M^3", Mg**2 == sp.Matrix([[0, 0, 2], [0, 0, 1], [0, 0, 1]]) and Mg**3 == Mg**2)
 check("例: dim Ker M=1, dim Ker M^3=2", 3 - Mg.rank() == 1 and 3 - (Mg**3).rank() == 2)
-P2 = -(Ag - sp.eye(3)) * (Ag - 3 * sp.eye(3))
-P3 = Mg**2
+P1 = -(Ag - sp.eye(3)) * (Ag - 3 * sp.eye(3))
+P2 = Mg**2
 check("例: c1 q1 + c2 q2 = 1", sp.expand((x - 2) ** 2 - (x - 1) * (x - 3)) == 1)
-check("例: P2", P2 == sp.Matrix([[1, 0, -2], [0, 1, -1], [0, 0, 0]]))
-check("例: P2+P3=I, P2P3=0, 冪等", P2 + P3 == sp.eye(3) and P2 * P3 == sp.zeros(3) and P2**2 == P2 and P3**2 == P3)
-check("例: E_3 は (2,1,1)", (Ag - 3 * sp.eye(3)) * sp.Matrix([2, 1, 1]) == sp.zeros(3, 1) and P3.rank() == 1)
+check("例: P1", P1 == sp.Matrix([[1, 0, -2], [0, 1, -1], [0, 0, 0]]))
+check("例: P1+P2=I, P1P2=0, 冪等", P1 + P2 == sp.eye(3) and P1 * P2 == sp.zeros(3) and P1**2 == P1 and P2**2 == P2)
+check("例: E_3 は (2,1,1)", (Ag - 3 * sp.eye(3)) * sp.Matrix([2, 1, 1]) == sp.zeros(3, 1) and P2.rank() == 1)
 
 # (19) よくある誤りの例と、正規でない B_eps
 Ad = sp.diag(1, 0)

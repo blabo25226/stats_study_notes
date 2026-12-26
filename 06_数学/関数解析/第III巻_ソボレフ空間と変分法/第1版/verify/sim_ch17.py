@@ -22,6 +22,7 @@ import sys
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import matplotlib.ticker
 import numpy as np
 import scipy
 import scipy.sparse as sp
@@ -216,6 +217,9 @@ def main():
     ax[1].loglog(h2, eL[0] * (h2 / h2[0]) ** (2 / 3), "k--", lw=0.8, label="slope 2/3")
     ax[1].loglog(h2, eS[0] * h2 / h2[0], "k:", lw=0.8, label="slope 1")
     ax[1].set_title("2D, H1 seminorm")
+    for a, hs, names in ((ax[0], h[::2], ['1/8', '1/32', '1/128']), (ax[1], h2, ['1/8', '1/16', '1/32', '1/64'])):
+        a.set_xticks(hs, names)
+        a.xaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
     for a in ax:
         a.set_xlabel("h")
         a.set_ylabel("error")

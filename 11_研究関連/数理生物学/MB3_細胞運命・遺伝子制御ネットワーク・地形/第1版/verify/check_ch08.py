@@ -337,5 +337,59 @@ Cm = np.linalg.matrix_power(M, 50) @ S
 check("EM D", abs((Cm[1, 0] - Cm[0, 1]) - 0.59287) < 2e-5)
 check("cont D", abs(2 * math.exp(-0.5) * math.sin(0.5) - 0.5816) < 1e-4)
 
+# 追加の例: 積率の例題、全か無かの薄化、log(c+y)、正規どうしの正則化
+nbq = [math.comb(y, y) * (1 / 3) * (2 / 3) ** y for y in range(200)]  # NB(1, 2)
+m1 = sum(y * p for y, p in enumerate(nbq))
+m2 = sum(y * y * p for y, p in enumerate(nbq))
+check("moment reidai", close(m1, 2) and close(m2 - m1 ** 2, 6))
+mu_, q_ = 3.0, 0.4
+allnone = [q_ * pois(n, mu_) + (1 - q_) * (n == 0) for n in range(80)]
+m1 = sum(y * p for y, p in enumerate(allnone))
+m2 = sum(y * y * p for y, p in enumerate(allnone))
+check("all or none", close(m1, q_ * mu_) and close(m2 - m1 ** 2, q_ * mu_ + q_ * (1 - q_) * mu_ ** 2))
+for c, bigger_B in ((1.0, True), (10.0, True), (30.0, False)):
+    check("log c", (math.log(c + 8) > 0.5 * (math.log(c) + math.log(c + 20))) == bigger_B)
+for kap in (0.1, 1.0, 4.0):
+    rr = np.linspace(-0.999999, 0.999999, 2000001)
+    f = 1 - rr - kap / 2 * np.log(1 - rr ** 2)
+    check("gauss entropic rho", abs(rr[np.argmin(f)] - (math.sqrt(kap ** 2 + 4) - kap) / 2) < 1e-5)
+# 正規分布の周辺を離散化した正則化輸送（シンクホーン法）で同じ相関が出るか
+g = np.linspace(-6, 6, 601)
+w = np.exp(-g ** 2 / 2)
+w /= w.sum()
+kap = 0.5
+K = np.exp(-(g[:, None] - g[None, :]) ** 2 / (2 * kap))
+u_ = np.ones_like(g)
+for _ in range(3000):
+    v_ = w / (K.T @ u_)
+    u_ = w / (K @ v_)
+P = u_[:, None] * K * v_[None, :]
+check("sinkhorn rho", abs(g @ P @ g - (math.sqrt(kap ** 2 + 4) - kap) / 2) < 1e-4)
+h_ = 0.05
+check("rho expansion", abs((math.sqrt(h_ ** 2 + 1) - h_) - math.exp(-h_)) < h_ ** 3 / 5)
+check("speed rei", abs((1 - math.exp(-3)) - (1 - math.exp(-2)) - 0.085) < 1e-3)
+
+# 混ぜた分子（m=100）の例: ex:08-cov の量が戻るか
+qs, pr, m_ = (0.05, 0.15), 0.5, 100
+ES = sum(pr * m_ * q for q in qs)
+ES2 = sum(pr * (m_ * q * (1 - q) + (m_ * q) ** 2 - m_ * q) for q in qs)
+Eq_, Eq2_ = ES / m_, ES2 / (m_ * (m_ - 1))
+Vq_ = Eq2_ - Eq_ ** 2
+check("spike moments", close(Eq_, 0.1) and close(Eq2_, 0.0125) and close(ES2, 123.75))
+EN1, EN2 = 2 / Eq_, 4 / Eq_
+check("spike recover", close((2 - Vq_ * EN1 * EN2) / Eq2_, 0.0) and close((3 - (Eq_ - Eq2_) * EN1 - Vq_ * EN1 ** 2) / Eq2_, 20.0)
+      and close((8 - (Eq_ - Eq2_) * EN2 - Vq_ * EN2 ** 2) / Eq2_, 40.0))
+# 増殖を移動と読み違える例: 分位点の結合
+u = (np.arange(600000) + 0.5) / 600000
+X0 = (u > 0.5).astype(int)
+Y0 = (u > 2 / 3).astype(int)
+check("ot growth", close(np.mean((X0 == 1) & (Y0 == 0)), 1 / 6) and close(np.mean((X0 == 1) & (Y0 == 1)), 1 / 3))
+# 速さと齢の分布: 一定の速さ v と齢の密度 v p(v a) が同じ分布を与える
+T_ = 3.0
+vc = (1 - math.exp(-T_)) / T_
+a = np.linspace(0, T_, 200001)
+fa = vc / (T_ * (1 - vc * a))
+check("age free", abs(np.sum((fa[1:] + fa[:-1]) / 2) * (a[1] - a[0]) - 1) < 1e-6)
+
 print("FAILED" if FAIL else "ALL OK", len(FAIL))
 sys.exit(1 if FAIL else 0)

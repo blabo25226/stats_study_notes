@@ -180,9 +180,7 @@ mean = c * 2 * (d / 2 + EK)
 var = c * c * (4 * (d / 2 + EK) + 4 * EK)
 check("cir mean", close(mean, th + (x - th) * math.exp(-kap * t)))
 check("cir var", close(var, nu ** 2 * th / (2 * kap) * (1 - math.exp(-2 * kap * t))
-                       + nu ** 2 * (x - th) / kap * (math.exp(-kap * t) - math.exp(-2 * kap * t))
-                       + 0.0) or close(var, x * nu ** 2 / kap * (math.exp(-kap * t) - math.exp(-2 * kap * t))
-                                        + th * nu ** 2 / (2 * kap) * (1 - math.exp(-kap * t)) ** 2))
+                       + nu ** 2 * (x - th) / kap * (math.exp(-kap * t) - math.exp(-2 * kap * t))))
 check("cir var both", close(x * nu ** 2 / kap * (math.exp(-kap * t) - math.exp(-2 * kap * t))
                             + th * nu ** 2 / (2 * kap) * (1 - math.exp(-kap * t)) ** 2, var))
 
@@ -324,6 +322,18 @@ print("call: E=%.4f Var=%.4f cstar=%.4f rho2=%.4f factor=%.1f anti=%.2f" %
 check("call cv", abs(1 / (1 - cfx ** 2 / vf / vx) - 57.86) < 0.05 and abs(cfx / vx - 0.9325) < 5e-4)
 check("call anti", abs((vf / 2) / ((vf + ca) / 2) - 2.53) < 0.01)
 check("call value", abs(mf - 0.7012) < 1e-4)
+
+# ---- 13. 演習 A1・B3・C2 ----
+V3, C3 = np.array([1, 0.09, 0.01]), np.array([1, 9, 25.0])
+S3 = np.sum(np.sqrt(V3 * C3))
+M3 = S3 * np.sqrt(V3 / C3) / 1e-4
+check("A1", np.allclose(M3, [24000, 2400, 480]) and close(M3 @ C3, 57600) and close(2.5e5 / 57600, 4.34, 2e-3))
+for a in (0.5, 2.0, 4.0):
+    check("B3 ineq", math.exp(a * a) * Phi(-2 * a) <= math.exp(-a * a / 2) * Phi(-a))
+for x0, T in ((0.7, 1.5), (-1.2, 0.4)):
+    p_ = math.exp(x0) / (2 * math.cosh(x0))
+    check("C2 mean", close(p_ * (x0 + T) + (1 - p_) * (x0 - T), x0 + T * math.tanh(x0)))
+check("B1", close(100 * (3 / 2) ** 2, 225))
 
 print("checks:", count, "fails:", sorted(set(fails)))
 sys.exit(1 if fails else 0)

@@ -27,6 +27,13 @@ R1、R2 の結果：m=0.103〜0.105 のままで、離散化の誤りではな�
 行き先も揺れで決まる（左右の斜面の急さが違うので、分かれ目が平均で (1-2 alpha)/U0 だけずれる）ことを
 m_corr が落としていた。ずれを2回入れた式 m_2 を結果の後から導き、次を実行の前に決めた。
  R3 新しいシード7203、粒8000、dt=2.5e-5。合格：m_2 との差が 3%以内。
+
+負荷がある場合の追加（独立な検証で、m_2 が負荷による斜面の傾きの変化を落としていたことが分かった。
+式を直した後、次を実行の前に決めた）。alpha=0.2、U0=20、s=0.3（消す時間0.045）、負荷 fL=2.43 k_BT、
+粒8000、30周期、dt=2e-5。
+ S5 シード7301、点ける時間0.1（落ちきる）。合格：負荷を入れた傾きの式 m_2 との差が 5%以内。
+ S6 シード7302、点ける時間0.033（例題の0.3 s に当たる）。落ちきらない分の大きさを記録する（合否なし）。
+ S7 シード7401、負荷なし、点ける時間0.033、粒4000。記録する（合否なし）。
 """
 import os
 import sys
@@ -84,6 +91,27 @@ def s2(rng, alpha, N=2000, cycles=40, dt=1e-4, U0=20.0, t_on=0.1, t_off=0.02):
     k0 = np.floor(x + 1 - alpha)
     for _ in range(cycles):
         x = x + np.sqrt(2 * t_off) * rng.standard_normal(N)
+        x = on(x)
+    steps = (np.floor(x + 1 - alpha) - k0) / cycles
+    return steps.mean(), steps.std(ddof=1) / np.sqrt(N)
+
+
+def s5(rng, t_on, load=2.43, N=8000, cycles=30, dt=2e-5, U0=20.0, alpha=0.2, s=0.3):
+    x = np.zeros(N)
+    sq = np.sqrt(2 * dt)
+    up, down = -U0 / alpha - load, U0 / (1 - alpha) - load
+    t_off = s * s / 2
+
+    def on(x):
+        for _ in range(int(round(t_on / dt))):
+            y = x - np.floor(x)
+            x = x + np.where(y < alpha, up, down) * dt + sq * rng.standard_normal(N)
+        return x
+
+    x = on(x)
+    k0 = np.floor(x + 1 - alpha)
+    for _ in range(cycles):
+        x = x - load * t_off + np.sqrt(2 * t_off) * rng.standard_normal(N)
         x = on(x)
     steps = (np.floor(x + 1 - alpha) - k0) / cycles
     return steps.mean(), steps.std(ddof=1) / np.sqrt(N)
@@ -187,6 +215,14 @@ def main():
     m_2 = m_twice(0.2, 0.2, 20.0)
     a, se = s2_job((7203, 8000, 2.5e-5))
     print(f"  R3 seed 7203: m={a:.4f}+-{se:.4f} (m_2 {m_2:.4f}) {'PASS' if abs(a - m_2) <= 0.03 * m_2 else 'FAIL'}")
+    m_load = m_twice(0.2, 0.3, 20.0, load=2.43)
+    a, se = s5(np.random.default_rng(7301), 0.1)
+    print(f"  S5 seed 7301: m={a:.4f}+-{se:.4f} (m_2 {m_load:.4f}) {'PASS' if abs(a - m_load) <= 0.05 * m_load else 'FAIL'}")
+    ok &= abs(a - m_load) <= 0.05 * m_load
+    a, se = s5(np.random.default_rng(7302), 0.033)
+    print(f"  S6 seed 7302（点ける時間0.033）: m={a:.4f}+-{se:.4f}  (m_2 との比 {a / m_load:.3f})")
+    a, se = s5(np.random.default_rng(7401), 0.033, load=0.0, N=4000)
+    print(f"  S7 seed 7401（負荷なし、点ける時間0.033）: m={a:.4f}+-{se:.4f}")
     print("ALL PASS" if ok else "SOME FAILED（S2 の当初の基準の不合格は記録に残す）")
     sys.exit(0 if ok else 1)
 
