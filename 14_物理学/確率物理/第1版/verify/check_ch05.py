@@ -331,4 +331,61 @@ Q = (k_ - m_ * yy) ** 2 + g_**2 * yy
 close(yy[np.argmin(Q)], k_ / m_ - g_**2 / (2 * m_**2), 1e-5, name="C1 peak")
 close(4 * kt * g_ / Q.min(), 4 * kt * m_ / (g_ * (k_ - g_**2 / (4 * m_))), 1e-8, name="C1 height")
 
+# ---- 例題5.1の数値、破れの周波数の分布 ----
+S0 = 4 * kT * g / kap**2
+close(S0, 1.56e-16, 3e-3, name="Ex1 S0")
+close(D, 4.40e-13, 2e-3, name="Ex1 D")
+S1k = D / (np.pi**2 * (fc**2 + 1000.0**2))
+close(S1k, 4.46e-20, 3e-3, name="Ex1 S(1kHz)")
+close(S0 / S1k, 3500, 1e-2, name="Ex1 ratio")
+close(1 / (2 * (th * 0.002 - 1 + np.exp(-th * 0.002)) / (th * 0.002) ** 2) - 1, 0.073, 2e-2, name="blur kappa 7%")
+
+
+def _dev(w):
+    C, R_ = r_.spectra(w)
+    return C - R_
+
+
+tot = np.pi * (r_.heat_rate() - r_.vs**2)
+frac = lambda W: integrate.quad(_dev, 1e-6, W, limit=800)[0] / tot
+close(frac(3.0), 0.91, 1e-2, name="violation below 3")
+close(frac(r_.vs), 0.35, 2e-2, name="violation below vs")
+
+# ---- 演習B5・C3：ガウス求積で直接 ----
+zz, ww = np.polynomial.hermite_e.hermegauss(80)
+ww = ww / ww.sum()
+th_, Dn, gm, x0, t = 1.3, 0.9, 0.7, 0.8, 0.6
+kap_, mu_t = th_ * gm, x0 * np.exp(-th_ * t)
+var_t = Dn / th_ * (1 - np.exp(-2 * th_ * t))
+m2 = lambda eps: ww @ (mu_t + eps * (1 - np.exp(-th_ * t)) / kap_ + np.sqrt(var_t) * zz) ** 2
+# (X_t, W_t) の共分散から E[X_t^2 W_t]/(γ√(2D))
+cov_xw = np.sqrt(2 * Dn) * (1 - np.exp(-th_ * t)) / th_
+B5 = 2 * mu_t * cov_xw / (gm * np.sqrt(2 * Dn))
+close((m2(1e-5) - m2(-1e-5)) / 2e-5, B5, 1e-6, name="B5 direct")
+close(B5, 2 * x0 * np.exp(-th_ * t) * (1 - np.exp(-th_ * t)) / kap_, 1e-12, name="B5 form")
+k, s2, v0, s = 1.7, Dn / th_, 2.0, 0.4
+beta_ = 1 / (gm * Dn)
+vt = lambda u: s2 + (v0 - s2) * np.exp(-2 * th_ * u)
+
+
+def Ecorr(t_, s_):
+    """E[sin(k X_t) X_s] を2次元の求積で。"""
+    cov = np.array([[vt(t_), vt(s_) * np.exp(-th_ * (t_ - s_))], [vt(s_) * np.exp(-th_ * (t_ - s_)), vt(s_)]])
+    Lc = np.linalg.cholesky(cov)
+    a_, b_ = np.meshgrid(zz, zz, indexing="ij")
+    xt = Lc[0, 0] * a_
+    xs = Lc[1, 0] * a_ + Lc[1, 1] * b_
+    return np.sum(np.outer(ww, ww) * np.sin(k * xt) * xs)
+
+
+d = 1e-5
+phi_ = k / gm * np.exp(-k**2 * vt(t) / 2) * np.exp(-th_ * (t - s))
+diff = beta_ * (Ecorr(t, s + d) - Ecorr(t, s - d)) / (2 * d) - phi_
+close(diff, k / gm * np.exp(-k**2 * vt(t) / 2) * (1 - v0 / s2) * np.exp(-th_ * (t + s)), 1e-6, name="C3 (4)")
+# 定常な場合の応答を相関の微分で
+Est = lambda u: np.sum(np.outer(ww, ww) * np.sin(k * np.sqrt(s2) * (np.exp(-th_ * u) * np.meshgrid(zz, zz, indexing="ij")[0]
+                       + np.sqrt(1 - np.exp(-2 * th_ * u)) * np.meshgrid(zz, zz, indexing="ij")[1]))
+                       * np.sqrt(s2) * np.meshgrid(zz, zz, indexing="ij")[0])
+close(-beta_ * (Est(0.5 + d) - Est(0.5 - d)) / (2 * d), k / gm * np.exp(-k**2 * s2 / 2) * np.exp(-th_ * 0.5), 1e-6, name="C3 (2)")
+
 print(f"check_ch05: {N_OK} 件すべて一致")

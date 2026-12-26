@@ -1,0 +1,587 @@
+\setcounter{chapter}{4}
+\chapter{状態遷移の速度論}\label{ch:05}
+
+\begin{goalbox}
+\begin{itemize}[leftmargin=*]
+\item 雑音の強さが状態によるとき、定常密度の峰が決定論の平衡点からどちらへ、どれだけずれるかを計算できる。
+\item 状態が移る率を平均到達時刻の逆数として定義し、1次元の2つの井戸で率の式（クラマースの公式）と2状態の連鎖への縮約を、仮定を確かめて使える。
+\item 多次元の勾配系の公式に現れる谷の幅の比と、非勾配系で指数が準ポテンシャルになり行きと帰りの道が分かれることを説明できる。
+\item 遺伝子の切り替えを含む区分的決定論的マルコフ過程で、移るまでの平均時間とその指数を境界値問題から求められる。
+\item 有限個の状態のマルコフ連鎖で、遅い固有値と粗い状態の間の率の関係を述べ、まとめるとマルコフ性が失われる場合を示せる。
+\end{itemize}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad 微積分、線形代数、常微分方程式、伊藤型の確率微分方程式。MB3第3章（区分的決定論的マルコフ過程）と第4章（定常密度、準ポテンシャル）。平均到達時刻の公式とクラマースの公式はPR6（フォッカープランク方程式と拡散過程）第10章、脱出時間の指数はPR5（SDEの確率論）第12章の結果を引く。
+
+\section{何を調べるのか}\label{sec:05-intro}
+
+この章の問いは、\textbf{細胞は、どれくらいの時間で隣の状態へ移るのか。谷の深さを見れば分かるのか}である。\cref{ch:04}までで、状態を表す平衡点と、定常分布や準ポテンシャルから作る地形を扱った。地形には時間の尺度が入っていない（\cref{prop:04-timescale}）。分化（行き先の決まっていない\emphx{前駆細胞}が特定の型へ変わること）にかかる時間や、型が入れ替わる頻度を知るには、道が時間の中でどう動くかを調べる必要がある。
+
+いちばん単純な模型は、\cref{fig:05-two}の二重井戸$\dd X=-U'(X)\,\dd t+\sqrt\varepsilon\,\dd W$である。左の底$x_A$にいる状態は、雑音に揺られながら長い時間をそこで過ごし、まれに頂上$x_S$を越えて右の底$x_B$へ移る。測りたい量は、左から右へ移るまでの平均時間である。\textbf{頂上に着いた時刻では足りない}。頂上の点は、右へ下るか左へ戻るかがほぼ半々なので、頂上までの平均時間は、右の底までの平均時間のおよそ半分になる（\cref{thm:05-kramers}）。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=2.3cm,y=5cm,>={Stealth[length=2mm]}]
+\draw[->] (-1.75,-0.27)--(1.8,-0.27) node[right]{$x$};
+\draw[very thick,domain=-1.55:1.55,samples=80] plot (\x,{\x*\x*\x*\x/4-\x*\x/2});
+\fill (-1,-0.25) circle (1.6pt) node[below=3pt]{$x_A$};
+\fill (0,0) circle (1.6pt) node[above=2pt]{$x_S$};
+\fill (1,-0.25) circle (1.6pt) node[below=3pt]{$x_B$};
+\draw[<->,gray] (-0.35,-0.25)--(-0.35,0) node[midway,right]{\small$\Delta U$};
+\draw[->,bkred,thick] (-1,-0.17) to[bend left=35] node[above,pos=0.3]{\small$\approx T_{\mathrm K}/2$} (-0.05,0.05);
+\draw[->,bkblue,thick] (-0.95,0.12) to[bend left=25] node[above]{\small$\approx T_{\mathrm K}$} (1,-0.14);
+\end{tikzpicture}
+\caption{二重井戸と2種類の平均時間。頂上$x_S$までの時間は、反対側の底$x_B$までの時間の半分に近づく（\cref{thm:05-kramers}）。$T_{\mathrm K}$は\cref{eq:05-TK}の量である。}\label{fig:05-two}
+\end{figure}
+
+章の流れは次のとおりである。まず、雑音の強さが状態による場合に、定常分布の峰が平衡点からずれることを調べる。次に率を定義して1次元の公式を使い、多次元、非勾配系、遺伝子の切り替え（区分的決定論的マルコフ過程）、有限個の状態の連鎖へと進む。最後に、待ち時間のデータから何が言えるかを考える。
+
+\section{記号と、引いて使う事実}\label{sec:05-notation}
+
+雑音の規約はこの冊の$\dd X=b\,\dd t+\sqrt\varepsilon\,\sigma\,\dd W$、$a=\sigma\sigma\transp$である。PR6の拡散係数$D$は、$a$が単位行列のとき$D=\varepsilon/2$にあたる。
+
+\begin{table}[htbp]\centering\small
+\caption{この章の記号}\label{tab:05-symbols}
+\begin{tabular}{L{34mm}L{114mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$\tau_r$、$\tau_B$、$\tau$ & 点$r$や集合$B$に初めて着く時刻。$\E_x$は$x$から出たときの期待値 \\
+$k_{AB}$ & $A$から$B$へ移る率（\cref{def:05-rate}）。第3章の合成の速さ$k$とは別 \\
+$U$、$\Delta_A$、$\Delta U$ & ポテンシャルと障壁。$\Delta_A=2\{U(x_S)-U(x_A)\}$（\cref{thm:04-double}と同じ） \\
+$T_{\mathrm K}$ & クラマースの時間（\cref{eq:05-TK}） \\
+$K(x)$ & 2次元の例で$y$方向の谷の硬さ（\cref{sec:05-multi}） \\
+$\kappa$ & 切り替えの速さ（\cref{sec:05-pdmp}。\cref{ch:03}と同じ。第2章の$\kappa$とは別） \\
+$V(y)$、$V_A$ & $V$は第3章の切り替えの指数（\cref{sec:05-pdmp}）、$V_A$は準ポテンシャル（\cref{def:04-qp}）。別の量 \\
+$V_{\mathrm D}$ & 拡散近似の指数（\cref{sec:05-pdmp}） \\
+$q_{ij}$、$\pi$、$\lambda_1$ & 有限連鎖の遷移率、定常分布、最小の正の固有値（\cref{sec:05-msm}） \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+証明なしに使う事実は次のとおりである。番号は各冊の今の原稿のものである。
+\begin{center}\small
+\begin{tabular}{L{40mm}L{100mm}}
+\toprule
+事実 & 出どころ \\
+\midrule
+反射端と吸収端の二重積分公式 & PR6定理10.6 \\
+前因子と誤差（クラマースの公式） & PR6定理10.9 \\
+指数分布への近さ & PR6系10.12 \\
+対称な二重井戸の固有値 & PR6定理8.17 \\
+アイリング・クラマースの公式 & PR6定理10.14（引用） \\
+脱出問題の指数 & PR5定理12.26 \\
+ストラトノビッチ型と伊藤型の変換 & PR4定理5.9 \\
+容量と平均到達時間の関係 & \cite{begk2004}（\cref{sec:05-multi}で引用） \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{雑音の強さが状態によるとき}\label{sec:05-peaks}
+
+雑音の大きさは状態によって変わりうる。分子の数が多いほどゆらぎの絶対値が大きい、というのが典型である。このとき定常密度の峰は、雑音のない式$\dot x=b(x)$の平衡点からずれる。\cref{reidai:04-gamma}で見た例を一般化する。
+
+\begin{teiri}[定常密度の極値]\label{thm:05-peaks}
+次を仮定する。(H1) $I$は開区間、$b\in C^1(I)$、$\sigma\in C^2(I)$、$\sigma>0$。(H2) $\varepsilon>0$で、\cref{thm:04-oned}の流れのない密度$p=p_\varepsilon\propto\sigma^{-2}\exp\int 2b/(\varepsilon\sigma^2)$が$I$の上で積分できる。$g_\varepsilon=b-\varepsilon\sigma\sigma'$とおく。このとき次が成り立つ。\ \Shoumei
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $p'$の符号は$g_\varepsilon$の符号に等しい。特に、$p$の内部の極値点は$g_\varepsilon(x)=0$、すなわち$b(x)=\varepsilon\,\sigma(x)\sigma'(x)$の解に限られる。解$x_*$で$g_\varepsilon'(x_*)<0$なら峰（狭義の極大）、$g_\varepsilon'(x_*)>0$なら谷（狭義の極小）である。
+\item $x_0\in I$で$b(x_0)=0$、$b'(x_0)\ne0$とする。ある$\delta>0$と$\varepsilon_0>0$があり、$0<\varepsilon<\varepsilon_0$なら$g_\varepsilon$の零点は$[x_0-\delta,x_0+\delta]$にただ1つあって、
+\begin{equation}\label{eq:05-shift}
+x_*(\varepsilon)=x_0+\varepsilon\,\frac{\sigma(x_0)\sigma'(x_0)}{b'(x_0)}+o(\varepsilon)\qquad(\varepsilon\to0).
+\end{equation}
+\item コンパクトな区間$J\subset I$の上で、$b$の零点が有限個ですべて$b'\ne0$なら、$\varepsilon$が小さいとき$J$の中の$p$の極値点は(b)の点だけである（零点が$J$の端にあるときは、$J$を少し広げた区間で考える）。
+\end{enumerate}
+\end{teiri}
+
+\begin{proof}
+(a) \cref{thm:04-oned}より$\log p=-\log\sigma^2+\int2b/(\varepsilon\sigma^2)+$定数である。微分すると
+\[
+\frac{p'}{p}=-\frac{2\sigma'}{\sigma}+\frac{2b}{\varepsilon\sigma^2}=\frac{2}{\varepsilon\sigma^2}\,(b-\varepsilon\sigma\sigma'),
+\]
+で、$p>0$、$\sigma>0$だから符号が一致する。$g_\varepsilon'(x_*)<0$なら$x_*$の左で$g_\varepsilon>0$、右で$g_\varepsilon<0$となり、(a)の前半から$p$は増えてから減る。逆の場合も同じである。
+(b) $F(x,\varepsilon)=b(x)-\varepsilon\sigma(x)\sigma'(x)$は(H1)より$(x,\varepsilon)$の$C^1$級で、$F(x_0,0)=0$、$\partial_xF(x_0,0)=b'(x_0)\ne0$である。陰関数定理より、$x_0$の近くに$C^1$級の解$x_*(\varepsilon)$がただ1つあり、$x_*(0)=x_0$、$x_*'(0)=-\partial_\varepsilon F/\partial_xF=\sigma\sigma'(x_0)/b'(x_0)$である。$\delta$を小さくとれば$[x_0-\delta,x_0+\delta]$で一意になる。
+(c) 零点の近くの区間を(b)で除くと、残りはコンパクトで$\abs b\ge c>0$である。$\varepsilon\sup_J\abs{\sigma\sigma'}<c$なら$g_\varepsilon\ne0$である。
+\end{proof}
+
+$b'(x_0)<0$（安定な平衡点）なら、$g_\varepsilon'(x_*)<0$なので峰になる。\cref{eq:05-shift}は$x_*-x_0$が$-\varepsilon\sigma\sigma'(x_0)/\abs{b'(x_0)}$なので、\textbf{峰は雑音が小さい側へずれる}。復元する力$\abs{b'}$が弱いほど、ずれは大きい。$\sigma$が定数ならずれはない。
+
+\begin{hanrei}[$b'(x_0)\ne0$だけを外す]\label{cex:05-cubic}
+$I=\R$、$b=-x^3$、$\sigma=2+\tanh x$とする。(H1)は成り立ち、$\sigma$が$1$と$3$の間にあって$\int b/\sigma^2$が$\abs x\to\infty$で$-\infty$に向かうので(H2)も成り立つ。$x_0=0$で$b(0)=0$だが$b'(0)=0$である。峰の式$x^3=-\varepsilon\sigma\sigma'(x)$の解は$\sigma\sigma'(0)=2$より$x_*=-(2\varepsilon)^{1/3}\{1+o(1)\}$で、ずれは$\varepsilon$の1次ではなく$\varepsilon^{1/3}$の大きさになる。\cref{eq:05-shift}は成り立たない。
+\end{hanrei}
+
+\subsection{伊藤かストラトノビッチか、どの座標か}
+
+\begin{kei}[ストラトノビッチ型と座標の取り替え]\label{cor:05-strat}
+\cref{thm:05-peaks}の(H1)を仮定する。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item ストラトノビッチ型$\dd X=b\,\dd t+\sqrt\varepsilon\,\sigma\circ\dd W$は、伊藤型のドリフト$b+\frac\varepsilon2\sigma\sigma'$と同じ方程式である。この伊藤型のドリフトで(H2)が成り立てば、流れのない密度の極値点は$b=\frac\varepsilon2\sigma\sigma'$の解に限られる。
+\item 伊藤型の場合に、(H2)を仮定し、$y=h(x)$（$h\in C^2(I)$、$h'>0$）の座標で密度$p_Y(h(x))=p(x)/h'(x)$をとると、$p_Y$の極値点は
+\[
+b=\varepsilon\sigma\sigma'+\frac\varepsilon2\sigma^2\frac{h''}{h'}
+\]
+の解に限られる。$h=\log$では$b=\varepsilon\sigma\sigma'-\varepsilon\sigma^2/(2x)$である。
+\end{enumerate}
+\ \Shoumei
+\end{kei}
+
+\begin{proof}
+(a) PR4定理5.9の仮定は、$\sigma\in C^2$が(H1)、解が連続な適合過程で$I$にとどまること、ドリフトの局所可積分性である（ここでは$b$が連続なので、解が$I$にとどまるかぎり成り立つ）。変換後のドリフトは$\tilde b+\frac12\sqrt\varepsilon\sigma\,(\sqrt\varepsilon\sigma)'$で、$\frac\varepsilon2\sigma\sigma'$が足される。\cref{thm:05-peaks}(a)の$g$は$b+\frac\varepsilon2\sigma\sigma'-\varepsilon\sigma\sigma'$になる。
+(b) $(\log p_Y)$を$x$で微分すると$p'/p-h''/h'=\frac2{\varepsilon\sigma^2}(b-\varepsilon\sigma\sigma')-\frac{h''}{h'}$である。これを$0$とする。
+\end{proof}
+
+(b)の式は、座標を$y$に取り替えて伊藤の公式で得るドリフト$h'b+\frac\varepsilon2h''\sigma^2$と雑音$\sqrt\varepsilon h'\sigma$に\cref{thm:05-peaks}を当てても出る。
+
+\begin{reidai}\label{reidai:05-three}
+$x>0$で$\dd X=(1-X)\,\dd t+0.8\,X\,\dd W$（$\varepsilon=1$、$\sigma=0.8x$）とする。伊藤型の峰、ストラトノビッチ型の峰、$\log x$の座標の峰を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:05-three}
+$\sigma\sigma'=0.64x$、$b=1-x$、$b'=-1$である。流れのない密度は$x^{-2-2/0.64}e^{-2/(0.64x)}$の形で積分できる。伊藤型は$1-x=0.64x$より$x=1/1.64\approx0.610$。ストラトノビッチ型は$1-x=0.32x$より$x=1/1.32\approx0.758$（伊藤型のドリフトは$1-x+0.32x$で、積分できることは同じ形の密度$x^{-1-2/0.64}e^{-2/(0.64x)}$からわかる）。$\log x$の座標では$1-x=0.64x-0.32x$となり、$x=1/1.32$である。伊藤型の$y=\log x$の座標では雑音が定数$0.8$になるので、その峰は元の座標の平衡点$x=1$ではないが、ストラトノビッチ型の$x$の座標の峰と一致した。雑音が定数の座標に直すと、ずれの原因が$\sigma$の変化ではなくドリフトの補正に移る。\textbf{どの式で、どの座標の密度を見るかで峰の位置は変わる}。
+\end{kaitou}
+
+\subsection{雑音だけで峰が増える}
+
+ずれは位置を動かすだけではない。雑音が強いと、平衡点が1つのまま峰が2つになる。
+
+\begin{rei}[雑音が作る二峰性]\label{ex:05-genetic}
+$I=(0,1)$、$b(x)=\frac12-x$、$\sigma(x)=x(1-x)$とする。雑音のない式は$x=\frac12$だけを平衡点にもち、安定である。端では$\sigma=0$で、$b(0)>0$、$b(1)<0$なので内向きである。$u=x(1-x)$とおくと
+\[
+\int\frac{2b}{\varepsilon\sigma^2}\,\dd x=\frac1\varepsilon\int\frac{1-2x}{x^2(1-x)^2}\dd x=-\frac{1}{\varepsilon u}+\text{定数},\qquad p\propto u^{-2}e^{-1/(\varepsilon u)}
+\]
+で、端で$0$に急速に近づくので積分できる（(H1)、(H2)が成り立つ）。$\dfrac{\dd}{\dd u}\log p=\dfrac{1-2\varepsilon u}{\varepsilon u^2}$である。$u\in(0,\frac14]$なので、$\varepsilon\le2$なら$p$は$u$の増加関数で峰は$x=\frac12$の1つ、$\varepsilon>2$なら$u=1/(2\varepsilon)$を与える2点
+\[
+x=\tfrac12\pm\sqrt{\tfrac14-\tfrac1{2\varepsilon}}
+\]
+が峰になり、$x=\frac12$は谷になる。\textbf{決定論の平衡点は$\varepsilon$によらず1つ}で、二峰性は状態によって雑音の強さが違うことから生まれる。この仕組みは雑音が起こす相転移として知られる\cite{horsthemke1984}。二峰性を見て双安定だと結論できないことの、切り替え（\cref{sec:03-peaks}）とは別の理由である。
+\end{rei}
+
+\begin{warnbox}[「峰の位置が細胞の型」と読むとき]
+状態による雑音があると、定常分布の峰は平衡点と一致せず、数も変わりうる。どの雑音のモデル（伊藤かストラトノビッチか）、どの座標の密度かを先に決める。
+\end{warnbox}
+
+\section{率と2状態の連鎖}\label{sec:05-rate}
+
+2つの状態を行き来する過程を「率$k$で移る」と言うには、率を決める必要がある。定義には待ち時間の平均を使う。
+
+\begin{teigi}[遷移率]\label{def:05-rate}
+$X$は時間によらない係数の拡散過程で、点$x_A$、$x_B$は雑音のない式の2つの安定な平衡点とする。$\tau_B$を$x_B$に初めて着く時刻とし、$0<\E_{x_A}\tau_B<\infty$のとき
+\[
+k_{AB}=\frac1{\E_{x_A}\tau_B}
+\]
+を$A$から$B$への遷移率という。
+\end{teigi}
+
+例は二重井戸$U=x^4/4-x^2/2$の$x_A=-1$、$x_B=1$である。当てはまらないのは、頂上$x_S=0$までの到達時刻の逆数である。これは$2k_{AB}$に近い（\cref{thm:05-kramers}）。有限の雑音では待ち時間は指数分布でないので、率は平均だけを表す量である。
+
+\begin{teiri}[1次元の遷移率]\label{thm:05-kramers}
+次を仮定する。
+\begin{enumerate}[label=(W\arabic*),leftmargin=*]
+\item $U\in C^4(\R)$で、$U'$の零点は$x_A<x_S<x_B$の3つだけで、符号は順に$-,+,-,+$。
+\item $U''(x_A)>0$、$U''(x_S)<0$、$U''(x_B)>0$。
+\item $\abs x\to\infty$で$U\to\infty$で、ある$D_0>0$で$\int_\R e^{-U/D_0}\,\dd x<\infty$。
+\end{enumerate}
+$\dd X=-U'(X)\,\dd t+\sqrt\varepsilon\,\dd W$で、
+\begin{equation}\label{eq:05-TK}
+T_{\mathrm K}=\frac{2\pi}{\sqrt{U''(x_A)\,\abs{U''(x_S)}}}\,e^{\Delta_A/\varepsilon},\qquad\Delta_A=2\{U(x_S)-U(x_A)\}
+\end{equation}
+とおく。このとき$\varepsilon\to0$で次が成り立つ。\ \Shoumei
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $\E_{x_A}\tau_{x_B}=T_{\mathrm K}\{1+O(\varepsilon)\}$、すなわち$k_{AB}=T_{\mathrm K}^{-1}\{1+O(\varepsilon)\}$。
+\item $\E_{x_A}\tau_{x_S}=\frac12T_{\mathrm K}\{1+O(\sqrt\varepsilon)\}=\dfrac1{2k_{AB}}\{1+O(\sqrt\varepsilon)\}$。
+\item $k_{AB}\,\tau_{x_B}$は平均$1$の指数分布に分布収束する。
+\end{enumerate}
+\end{teiri}
+
+\begin{proof}
+PR6定理10.9を$D=\varepsilon/2$、$x_a=x_A$、$x_b=x_S$、$r=x_B$で使う。仮定を確かめる。(K1) $U\in C^4$で、$x\to-\infty$で$U\to\infty$、(W3)の可積分性がある。(K2) $U'(x_A)=0$、$U''(x_A)>0$で、(W1)より$U$は$(-\infty,x_A]$で減少、$[x_A,x_S]$で増加なので、$x\le x_S$、$x\ne x_A$で$U(x)>U(x_A)$。(K3) $U'(x_S)=0$、$U''(x_S)<0$。出発点の区間は$x_1<x_A<x_2<x_S$を$x_A$の近くにとれば、$[x_1,x_S)$で$U<U(x_S)$である。(K4) $x_B>x_S$で$U$は$[x_S,x_B]$で減少する。定理の(a)が$\E_{x_A}\tau_{x_B}$、(b)が$\E_{x_A}\tau_{x_S}$である（$T_{\mathrm K}$の$e^{\Delta U/D}$は$e^{\Delta_A/\varepsilon}$）。率の式は逆数をとる。(c)はPR6系10.12で、仮定は同じ(K1)〜(K4)である。
+\end{proof}
+
+$B$から$A$への率は、$U$を左右反転すれば同じ仮定が成り立つので、$T_{\mathrm K}$の$A$を$B$に替えた式になる。障壁の高さ$\Delta_A$が指数を決め、底と頂上の曲がり方が前因子を決める。$x_A$の底の深さそのものは入らない。
+
+\subsection{漸近式はどこまで使えるか}
+公式は$\varepsilon\to0$の式である。$U=x^4/4-x^2/2$（$\Delta_A=\frac12$、$U''(x_A)=2$、$\abs{U''(x_S)}=1$）で、平均時間の二重積分（PR6定理10.6の形の積分）を数値で計算して比べる。
+
+\begin{center}\small
+\captionof{table}{平均到達時間の二重積分と$T_{\mathrm K}$の比（数値）}\label{tab:05-kramers}
+\begin{tabular}{lccccc}
+\toprule
+指数$2\Delta U/\varepsilon=\Delta_A/\varepsilon$ & $2$ & $5$ & $8$ & $12.5$ & $20$ \\
+\midrule
+$\E_{-1}\tau_1/T_{\mathrm K}$ & $1.250$ & $1.107$ & $1.057$ & $1.034$ & $1.020$ \\
+$\E_{-1}\tau_0/T_{\mathrm K}$ & $0.561$ & $0.549$ & $0.528$ & $0.517$ & $0.510$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+指数が$2$では$25$\%ずれる。\textbf{障壁が低いとき、公式は使えない}。指数が$10$程度でも数\%のずれがある。$\E_{-1}\tau_0$が$T_{\mathrm K}/2$へ向かうのも\cref{thm:05-kramers}(b)のとおりである。
+
+\subsection{2状態の連鎖への縮約}
+
+長い時間の尺度では、細かい位置を忘れて「左か右か」だけを記録し、率$k_{AB}$、$k_{BA}$で行き来する2状態の連鎖とみなすことがある。まず連鎖の性質を調べる。
+
+\begin{meidai}[2状態の連鎖]\label{prop:05-two}
+(H1) $k_{AB},k_{BA}>0$。$Z_t\in\{A,B\}$は、$A$から$B$へ率$k_{AB}$、$B$から$A$へ率$k_{BA}$で移る連続時間マルコフ連鎖とする。$p(t)=P(Z_t=A)$、$\pi_A=k_{BA}/(k_{AB}+k_{BA})$、$\pi_B=1-\pi_A$とおく。このとき次が成り立つ。\ \Shoumei
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $p(t)-\pi_A=\{p(0)-\pi_A\}\,e^{-(k_{AB}+k_{BA})t}$。定常分布は$(\pi_A,\pi_B)$だけである。
+\item $\pi_A/\pi_B=k_{BA}/k_{AB}$。
+\end{enumerate}
+\end{meidai}
+\begin{proof}
+前進方程式は$p'=-k_{AB}p+k_{BA}(1-p)=-(k_{AB}+k_{BA})(p-\pi_A)$で、解くと(a)になる。定常なら$p'=0$から$p=\pi_A$。(b)は定義から。
+\end{proof}
+
+緩和の速さは2つの率の\emph{和}である。定常分布は率の\emph{比}だけを決める。和と比を合わせて初めて2つの率が分かる。拡散の側で対応するものは次のとおりである。
+
+\begin{meidai}[定常の重みと率の比]\label{prop:05-ratio}
+\cref{thm:05-kramers}の(W1)〜(W3)のもとで、$\mathrm p(x)\propto e^{-2U/\varepsilon}$を定常密度、$m_A=\int_{-\infty}^{x_S}\mathrm p$、$m_B=1-m_A$とする。このとき$\varepsilon\to0$で
+\[
+\frac{m_A}{m_B}=\frac{k_{BA}}{k_{AB}}\,\{1+o(1)\}.
+\]
+\ \Shoumei
+\end{meidai}
+\begin{proof}
+$m_A$の分子$\int_{-\infty}^{x_S}e^{-2(U-U(x_A))/\varepsilon}$を評価する。$x_A$の近く$\abs{x-x_A}\le\delta$では、PR6補題10.8(a)より$\sqrt{\pi\varepsilon/U''(x_A)}\,\{1+o(1)\}$である。それ以外の$x\le x_S$では$U-U(x_A)\ge c>0$なので、(W3)の可積分性（$\varepsilon/2\le D_0$）から、その部分は$e^{-c'/\varepsilon}$の程度で無視できる。$m_B$も同じで、
+\[
+\frac{m_A}{m_B}=\sqrt{\frac{U''(x_B)}{U''(x_A)}}\,e^{2\{U(x_B)-U(x_A)\}/\varepsilon}\{1+o(1)\}.
+\]
+\cref{thm:05-kramers}の(a)とその左右反転より、$k_{BA}/k_{AB}$も同じ主要項である（$\Delta_A-\Delta_B=2\{U(x_B)-U(x_A)\}$）。
+\end{proof}
+
+緩和の側はどうか。$U$が偶関数で、PR6定理8.17の仮定(W1)〜(W4)（$U\in C^\infty$、爆発しないこと、左右の尾の条件などを含む）のもとでは、生成作用素の最小の正の固有値が$2/T_{\mathrm K}\cdot\{1+o(1)\}$で、$k_{AB}+k_{BA}$と一致する。非対称な場合の同じ主張は、この章では証明していない。$U'=(x^2-1)(x-\frac14)$を差分法で離散化して固有値を求め、$k_{AB}+k_{BA}$で割ると、$\varepsilon=0.2,0.1,0.05,0.04$で$1.18,1.07,1.01,1.004$となり、1に近づく\ \Suuchi。
+
+\section{多次元：勾配系}\label{sec:05-multi}
+
+多次元では、谷の幅が前因子に入る。$\dd X=-\nabla\mathcal U(X)\,\dd t+\sqrt\varepsilon\,\dd W$（$a=I$）の公式を引用する。
+
+\begin{teiri}[アイリング・クラマースの公式]\label{thm:05-ek}
+次を仮定する（PR6定理10.14と同じで、$D=\varepsilon/2$、$V=\mathcal U$）。(H1) $\mathcal U$は滑らかで、遠方で十分速く大きくなる。(H2) 極小点はちょうど2つ$x_\ast$、$y_\ast$で、それらを隔てる鞍点$z_\ast$がただ1つある。(H3) $\nabla^2\mathcal U(x_\ast)$は正定値、$\nabla^2\mathcal U(z_\ast)$の固有値は1つだけ負（$\lambda_-$）で他は正。$\tau$を$y_\ast$を中心とする半径$\varepsilon/2$の球への到達時刻とする。このとき$\varepsilon\to0$で
+\[
+\E_{x_\ast}\tau=\frac{2\pi}{\abs{\lambda_-}}\sqrt{\frac{\abs{\det\nabla^2\mathcal U(z_\ast)}}{\det\nabla^2\mathcal U(x_\ast)}}\;e^{2\{\mathcal U(z_\ast)-\mathcal U(x_\ast)\}/\varepsilon}\{1+O(\varepsilon^{1/2}\abs{\log\varepsilon}^{3/2})\}.
+\]
+\ \Inyou\ \cite{berglund2013,begk2004}
+\end{teiri}
+
+1次元の式との違いは、行列式の比である。鞍点で谷が狭い（$\nabla^2\mathcal U(z_\ast)$の正の固有値が大きい）ほど行列式が大きく、平均時間は長い。これを2次元の具体例で確かめる。
+
+\subsection{分けられるポテンシャルでは幅の比は打ち消し合う}
+$\mathcal U(x,y)=U(x)+W(y)$なら、$X$の方程式は$Y$を含まない1次元の方程式なので、集合$\{x\ge r\}$への到達時間は1次元の\cref{thm:05-kramers}そのものである。行列式の比でも、$y$方向の$W''$が分子と分母で打ち消し合う。谷の幅が効くのは、\textbf{幅が場所によって違うとき}である。
+
+\subsection{幅が場所で変わる例：$\mathcal U=U(x)+K(x)y^2/2$}
+$K>0$は$y$方向の硬さで、$y$方向の谷の幅は$1/\sqrt{K(x)}$の程度である。$U=x^4/4-x^2/2$、$K(x)=1+3(1-x^2)^2/(1+x^4)$とすると、$K(\pm1)=1$、$K(0)=4$で、鞍点の幅は底の半分になる。\cref{thm:05-ek}を当てはめる。停留点は$\partial_y\mathcal U=K(x)y=0$より$y=0$で、そのとき$\partial_x\mathcal U=U'(x)=0$なので$(\pm1,0)$と$(0,0)$だけである。$y=0$では$K'$を含む項が消えて、ヘッセ行列は$(\pm1,0)$で$\mathrm{diag}(2,1)$、$(0,0)$で$\mathrm{diag}(-1,4)$である。よって$\abs{\lambda_-}=1$、行列式の比は$4/2=2$で、
+\[
+\E\tau\approx2\pi\sqrt2\,e^{1/(2\varepsilon)}=2\,T_{\mathrm K}^{(1)}.
+\]
+$T_{\mathrm K}^{(1)}=\sqrt2\,\pi e^{1/(2\varepsilon)}$は1次元の値で、\textbf{鞍点の幅が底の半分なので、平均時間は2倍}になる。この2倍は、次の量を使うと初等的に全部証明できる。
+
+集合$\{x\le l\}$と$\{x\ge r\}$の間の\emphx{容量}（capacity）を
+\[
+\mathrm{cap}=\inf_h\;\frac\varepsilon2\int_l^r\!\!\int_\R\abs{\nabla h}^2e^{-2\mathcal U/\varepsilon}\,\dd y\,\dd x
+\]
+とする。下限は、$[l,r]\times\R$で連続な$C^1$級の$h$で、$x=l$で$1$、$x=r$で$0$のものにわたる。電気回路の言い方では、抵抗の小さい部分ほど容量が大きい。
+
+\begin{teiri}[帯の容量の漸近]\label{thm:05-cap}
+次を仮定する。(H1) $U\in C^2[l,r]$、$K\in C[l,r]$で$K\ge K_{\min}>0$。(H2) $U$は$[l,r]$で最大値を内部の点$x_S$だけでとり、$U''(x_S)<0$。このとき$\mathcal U=U(x)+K(x)y^2/2$に対し、$\varepsilon\to0$で
+\[
+\mathrm{cap}=\frac\varepsilon2\sqrt{\frac{\abs{U''(x_S)}}{K(x_S)}}\;e^{-2U(x_S)/\varepsilon}\{1+o(1)\}.
+\]
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+$D=\varepsilon/2$とし、$e^{-\mathcal U/D}$と書く。\textbf{上から}。$h(x)=\int_x^re^{U/D}\sqrt K\big/\int_l^re^{U/D}\sqrt K$は条件をみたす。$\int_\R e^{-K(x)y^2/(2D)}\dd y=\sqrt{2\pi D/K(x)}$より
+\[
+D\!\int_l^r\!\!\int_\R h'^2e^{-\mathcal U/D}=D\sqrt{2\pi D}\int_l^rh'^2\frac{e^{-U/D}}{\sqrt K}\,\dd x=\frac{D\sqrt{2\pi D}}{\int_l^re^{U/D}\sqrt K\,\dd x}.
+\]
+\textbf{下から}。任意の$h$と$y$を固定すると、$\int_l^r\partial_xh\,\dd x=-1$なので、コーシー・シュワルツの不等式より
+\[
+1\le\Bigl(\int_l^r(\partial_xh)^2e^{-\mathcal U/D}\dd x\Bigr)\Bigl(\int_l^re^{\mathcal U/D}\dd x\Bigr).
+\]
+$\abs{\nabla h}^2\ge(\partial_xh)^2$なので、
+\[
+\mathrm{cap}\ge D\int_\R\frac{\dd y}{\int_l^re^{\mathcal U(x,y)/D}\dd x}=D\sqrt D\int_\R\frac{\dd z}{\int_l^re^{U(x)/D}e^{K(x)z^2/2}\,\dd x}
+\]
+（$y=\sqrt D\,z$と置換した）。\textbf{ラプラスの方法}。(H2)より、連続な正の$g$について$\int_l^re^{U/D}g=g(x_S)\,e^{U(x_S)/D}\sqrt{2\pi D/\abs{U''(x_S)}}\,\{1+o(1)\}$である。上の上界では$g=\sqrt K$とすると
+\[
+\mathrm{cap}\le D\sqrt{\frac{\abs{U''(x_S)}}{K(x_S)}}\,e^{-U(x_S)/D}\{1+o(1)\}.
+\]
+下界では、各$z$で$g=e^{Kz^2/2}$とすると、$D^{1/2}e^{U(x_S)/D}$を掛けた被積分関数は$\sqrt{\abs{U''(x_S)}/(2\pi)}\,e^{-K(x_S)z^2/2}$に収束する。$g\ge e^{K_{\min}z^2/2}$だから、その被積分関数は$C e^{-K_{\min}z^2/2}$以下で（$\int e^{U/D}$の漸近を使う）、優収束定理が使える。$\int e^{-K(x_S)z^2/2}\dd z=\sqrt{2\pi/K(x_S)}$より、下界も上界と同じ主要項になる。
+\end{proof}
+
+容量を平均時間に直すには、ポテンシャル論の式
+\[
+\E\tau\approx\frac{\int_{\{x<x_S\}}e^{-2\mathcal U/\varepsilon}\,\dd x\,\dd y}{\mathrm{cap}}
+\]
+を使う（\cite{begk2004}の方法。この式の証明は\textbf{この章では省いた}ので、ここからは引用である）。分母は\cref{thm:05-cap}（$l=x_A$、$r=x_B$）、分子は$y$を積分してから$x_A$のまわりのラプラスの方法で$\pi\varepsilon\,e^{-2U(x_A)/\varepsilon}/\sqrt{U''(x_A)K(x_A)}$になる。比をとると
+\[
+\E\tau\approx\frac{2\pi}{\sqrt{U''(x_A)\abs{U''(x_S)}}}\sqrt{\frac{K(x_S)}{K(x_A)}}\;e^{\Delta_A/\varepsilon}.
+\]
+1次元の式に、\textbf{谷の幅の比}$\sqrt{K(x_S)/K(x_A)}$（$=$底の幅$/$鞍の幅）が掛かる。これは\cref{thm:05-ek}の行列式の比と一致する。数値では、差分法で$\E_{(-1,0)}\tau$（$x\ge1$への到達）を解くと、$1$次元の値との比は$\Delta_A/\varepsilon=2.5,5,7.1,10$で$1.58,1.77,1.84,1.89$となり、2に近づく\ \Suuchi。$K\equiv1$では比は$1$である。
+
+\section{非勾配系：指数は準ポテンシャル、道は行きと帰りで違う}\label{sec:05-nongrad}
+
+ドリフトがどんな関数の勾配にもならないときは、障壁の高さ$\Delta U$がない。指数は準ポテンシャル$V_A$で決まる。
+
+\textbf{引用する事実}。\cref{ch:04}の$\dd X=b\,\dd t+\sqrt\varepsilon\,\sigma\,\dd W$で、PR5定理12.26は次の仮定のもとで$\lim\varepsilon\log\E_x\tau_D=\bar V=\min_{\partial D}V_{x_0}$を与える。(E1) 係数は有界でリプシッツ、$a$は一様に正定値。(E2) $D=\{g<0\}$は有界で境界は滑らか。(E3) $x_0\in D$は漸近安定な平衡点で、$\bar D$は吸引域に含まれる。(E4) $\partial D$で流れは内向き。(U) 大偏差原理の一様な評価（$\sigma$が定数なら成り立つ）。$D$の境界が\textbf{鞍点を通る場合は(E3)、(E4)が破れるので、この定理の対象ではない}。
+
+次の例で、指数と道を計算する。$\Phi(x,y)=2U(x)+y^2$（$U=x^4/4-x^2/2$）、$G=\begin{pmatrix}0&-1\\1&0\end{pmatrix}$、$c\ne0$とし、
+\begin{equation}\label{eq:05-rot}
+b=-\tfrac12\nabla\Phi+c\,G\nabla\Phi=\bigl(x-x^3-2cy,\;-y+2c(x^3-x)\bigr),\qquad\sigma=I.
+\end{equation}
+$\nabla\cdot(G\nabla\Phi)=0$で$\nabla\Phi\cdot G\nabla\Phi=0$なので、定常密度はどの$\varepsilon$でも$e^{-\Phi/\varepsilon}$（正規化）であり、確率流の速度は$cG\nabla\Phi\ne0$である（\cref{thm:04-verify}の直交分解の形）。停留点は$\nabla\Phi=0$の$(\pm1,0)$と$(0,0)$で、$b\cdot\nabla\Phi=-\frac12\abs{\nabla\Phi}^2\le0$だから、$\Phi$は雑音のない流れに沿って減る。
+
+\begin{meidai}[回転する二重井戸]\label{prop:05-rot}
+\cref{eq:05-rot}で$x_A=(-1,0)$、$D_h$を$\{\Phi+\frac12<h\}$の$x<0$の連結成分とする（$0<h<\frac12$）。$\Phi(x_A)=-\frac12$である。このとき次が成り立つ。\ \Shoumei
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $x<0$で$\Phi+\frac12<\frac12$の点では$V_A=\Phi+\frac12$。鞍点$S=(0,0)$では$V_A(S)=\frac12$。
+\item $\E_{x_A}\tau_{D_h}$は$\lim\varepsilon\log\E_{x_A}\tau_{D_h}=h$をみたす。したがって$x\ge\frac12$への到達時間$\tau$について$\liminf\varepsilon\log\E_{x_A}\tau\ge\frac12$。
+\item $\nabla\Phi\ne0$の点で、流れに沿う緩和の道$\dot z=b(z)$と、準ポテンシャルの最小の道$\dot z=b(z)+\nabla\Phi(z)$の接線は1次独立である。
+\end{enumerate}
+\end{meidai}
+\begin{proof}
+(a) $\Phi_0=\Phi+\frac12$、$D=\{\Phi_0<h'\}$の$x<0$の成分（$h'<\frac12$）で\cref{thm:04-verify,lem:04-g4}の仮定を確かめる。(G1) $b$は滑らか、$a=I$。(G2) $D$は有界で$x_A\in D$、$H(x,\nabla\Phi_0)=b\cdot\nabla\Phi_0+\frac12\abs{\nabla\Phi_0}^2=0$、$\Phi_0(x_A)=0$。(G3) $\partial D$で$\Phi_0=h'$。$D$内で停留点は$x_A$だけで（$S$は$\Phi_0=\frac12>h'$）$\Phi_0>0$、$\nabla\Phi_0\ne0$なので(G4)も成り立つ。よって$D$で$V_A=\Phi_0$。$h'$は$\frac12$にいくらでも近くとれ、$x<0$の$\Phi_0<\frac12$の点はどれかの$D$に入る。鞍点の値は$V_A$の連続性（\cref{lem:04-lip}）から出る。
+(b) (E1)は、$b$が有界でないので、$\bar D_h$で$b$に一致し有界でリプシッツな$\tilde b$に取り替える（PR5命題12.21。元の方程式の解があり、$\tau_{D_h}$まで一致する。元の解は、生成作用素を$\Phi$に当てた値$-\frac12\abs{\nabla\Phi}^2+\frac\varepsilon2\Delta\Phi$が上に有界で、$\Phi\to\infty$なので爆発しない）。(E2) $g=\Phi_0-h$で、$\partial D_h$では$\nabla\Phi\ne0$。(E3) $\Phi_0$は流れで減るので$\bar D_h$の点は$x_A$へ行く。(E4) $b\cdot\nabla g=-\frac12\abs{\nabla\Phi}^2<0$。(U) $\sigma$は定数。$x_0=x_A$から$\partial D_h$の点への準ポテンシャルは(a)より$h$なので$\bar V=h$。到達時刻$\tau$は、$x_A$を出て$D_h$を出た後なので$\tau\ge\tau_{D_h}$で、$\liminf\varepsilon\log\E\tau\ge h$。$h\uparrow\frac12$とする。
+(c) $g=\nabla\Phi\ne0$とする。$g$と$Gg$は直交して零でないので基底になる。この基底で$b=-\frac12g+cGg$、$b+g=\frac12g+cGg$の成分は$(-\frac12,c)$と$(\frac12,c)$で、行列式は$-c\ne0$。
+\end{proof}
+
+(b)の下界は示したが、\textbf{上界はここでは示していない}（境界が鞍点を通る場合を含む定理がこの冊にない）。(c)は、$x_A$から点$z$への最小の道と、$z$から$x_A$へ戻る道が、どの点でも向きが違うことを意味する。\cref{fig:05-paths}は$c=\frac12$の$A$と$B$の間の道を数値で描いたものである。行きは$x$軸の下を、帰りは上を通る（点対称の関係）。勾配系（$c=0$）では2本は重なる。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.78\linewidth]{第1版/figs/ch05_paths.pdf}
+\caption{\cref{eq:05-rot}（$c=1/2$）の行きと帰りの道。$A$から$B$の道は、$S$まで\cref{prop:05-rot}(c)の最小の道を登り、そこから流れ$b$で下る。帰りは点対称の道。灰色は$\Phi$の等高線。}\label{fig:05-paths}
+\end{figure}
+
+\section{切り替えのある過程：2つの井戸の間の時間}\label{sec:05-pdmp}
+
+\cref{ch:03}では、切り替えが速いとき定常密度の指数が拡散近似と一致しないことを示し、移る時間の指数は示さなかった。ここで答える。状態は$Y_t$（発現量）と$G_t\in\{0,1\}$で、$G=g$の間は$\dot Y=F_g(Y)$、$g$から$1-g$へ率$\lambda_g=\kappa\ell_g(Y)$で切り替わる（\cref{def:03-pdmp}）。分解の寿命を時間の単位にする。
+
+仮定は次のとおりである。第3章の(A1)、(A2)に加え、区間$[y_-,r]\subset I$で次をみたすとする。
+\begin{itemize}[leftmargin=*]
+\item[(P1)] $F_0,F_1$は$[y_-,r]$を含む開区間で$C^1$級で、$F_0(y_-)=0$、$F_0'(y_-)<0$、$F_1(y_-)>0$、$(y_-,r]$で$F_0<0<F_1$。
+\item[(P2)] $\ell_g$は$C^1$級で$0$以上、$\ell_0(y_-)>0$。
+\end{itemize}
+$y_-$では状態$0$（オフ）で発現量が下限に向かう。$\tau_r=\inf\{t:Y_t\ge r\}$は、$Y$が増えるのは状態$1$のときだけなので、状態$1$で起こる。
+\begin{equation}\label{eq:05-V}
+V'=\frac{\ell_1}{F_1}-\frac{\ell_0}{\abs{F_0}},\qquad g_0=\frac1{\abs{F_0}}+\frac1{F_1},\qquad W(y)=\int_{y_-}^yg_0(u)\,e^{\kappa\{V(y)-V(u)\}}\dd u
+\end{equation}
+とおく。$V$は\cref{sec:03-peaks}の指数（定常密度は$g_0e^{-\kappa V}$に比例）である。
+
+\begin{teiri}[平均到達時間の式]\label{thm:05-pdmp}
+(A1)、(A2)、(P1)、(P2)のもとで、$y\in(y_-,r]$と$g\in\{0,1\}$に対し、$T_g(y)=\E_{(y,g)}\tau_r<\infty$で
+\[
+T_1(y)=\int_y^r\frac{1+\kappa\ell_1W}{F_1}\,\dd z,\qquad T_0(y)=T_1(y)+W(y).
+\]
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+\textbf{(1) $W$の性質}。$y_-$の近くで$\ell_0\ge\ell_0(y_-)/2$、$\ell_1/F_1$は有界、$\abs{F_0}\to0$なので、ある$c_1>0$で$-V'\ge c_1/\abs{F_0}$、かつ$g_0\le C_1(-V')$である。$\int\dd u/\abs{F_0}=\infty$（$F_0$は1次の零点）なので$u\downarrow y_-$で$V(u)\to\infty$で、
+\[
+\int_{y_-}^zg_0e^{\kappa(V(z)-V(u))}\dd u\le C_1\int_{y_-}^z(-V'(u))\,e^{\kappa(V(z)-V(u))}\dd u\le\frac{C_1}\kappa .
+\]
+よって$W$は有限で有界、微分すると
+\begin{equation}\label{eq:05-Wode}
+W'=g_0+\kappa V'W .
+\end{equation}
+\textbf{(2) $T_g$が境界値問題を解くこと}。式の右辺を$f(y,g)$と書く。$f(\cdot,1)=T_1$は$T_1'=-(1+\kappa\ell_1W)/F_1$より
+\[
+F_1T_1'+\kappa\ell_1(f(\cdot,0)-T_1)=-(1+\kappa\ell_1W)+\kappa\ell_1W=-1 .
+\]
+$f(\cdot,0)=T_1+W$では、\cref{eq:05-Wode}と\cref{eq:05-V}より$T_1'+W'=1/\abs{F_0}-\kappa\ell_0W/\abs{F_0}$なので、
+\[
+F_0f'(\cdot,0)+\kappa\ell_0(T_1-f(\cdot,0))=(-1+\kappa\ell_0W)-\kappa\ell_0W=-1 .
+\]
+つまり$(y_-,r]$で生成作用素は$Lf=-1$。$T_1(r)=0$である。
+\textbf{(3) 確率表示}。$y>y_-$から出ると、$Y$は$y$より下に下がるのは状態$0$の間だけで、$F_0(u)\ge-L(u-y_-)$（$L$はリプシッツ定数）より、$[0,t]$で$Y_s\ge y_t=y_-+(y-y_-)e^{-Lt}>y_-$。したがって$s\le t\wedge\tau_r$で$Y_s\in[y_t,r]$。$f$は$[y_t,r]$で$C^1$級なので、$I$全体の$C^1$級関数$\tilde f$に延長して\cref{prop:03-dynkin}(b)を使うと、$M_s=\tilde f(Z_s)-\tilde f(Z_0)-\int_0^sL\tilde f(Z)$はマルチンゲールである。$\tau_r$は連続な適合過程$Y$の閉集合への到達時刻なので停止時刻で、有界な停止時刻$t\wedge\tau_r$での任意停止定理（PR3定理11.12。$M$は右連続）より
+\[
+\E f(Z_{t\wedge\tau_r})=f(y,g)-\E(t\wedge\tau_r).
+\]
+$f$は有界（$W$は有界、$F_1$は$[y_-,r]$で正の下限）なので$\E(t\wedge\tau_r)\le2\sup\abs f$で、単調収束より$\E\tau_r<\infty$。$t\to\infty$で$\tau_r<\infty$の道では$Z_{t\wedge\tau_r}\to(r,G_{\tau_r})$。時計の鳴る時刻がちょうど$\tau_r$になる確率は$0$なので$G_{\tau_r}=1$（a.s.）で、$f(r,1)=0$。有界収束定理より$\E f(Z_{t\wedge\tau_r})\to0$で、$f(y,g)=\E\tau_r$。
+\end{proof}
+
+\begin{hanrei}[(P2)の$\ell_0(y_-)>0$だけを外す]\label{cex:05-ell}
+$F_0=-y$、$F_1=1-y$、$y_-=0$、$\ell_0=sy^2$、$\ell_1=c+s(1-y)^2$（$c,s>0$）。(A1)、(A2)、(P1)、(P2)の非負性は成り立つ。状態$0$で$y_0$から出ると、切り替わらない確率は$\exp\{-\kappa s\int_0^\infty y_0^2e^{-2t}\dd t\}=e^{-\kappa sy_0^2/2}>0$で、その道は永久に$r>y_0$に着かない。$\E_{(y_0,0)}\tau_r=\infty$である。
+\end{hanrei}
+
+\subsection{指数と前因子}
+2つの井戸がある場合を考える。
+\begin{itemize}[leftmargin=*]
+\item[(P3)] $y_-<x_A<x_S<r$で、$V$は$(y_-,x_A]$で減少、$[x_A,x_S]$で増加、$[x_S,r]$で減少する（狭義）。$[y_-,r]$で$\ell_0+\ell_1>0$である。
+\end{itemize}
+$\bar F=(\ell_0F_1+\ell_1F_0)/(\ell_0+\ell_1)$は切り替えを平均した速度で、$V'$の符号は$\bar F$の符号の逆だから、$x_A$は$\dot y=\bar F$の安定な点、$x_S$は不安定な点である。$\Delta V=V(x_S)-V(x_A)$とおく。
+
+\begin{teiri}[切り替えの過程の移る時間]\label{thm:05-pdmp-exp}
+(A1)、(A2)、(P1)〜(P3)のもとで、$y\in(y_-,x_S)$、$g\in\{0,1\}$について次が成り立つ。\ \Shoumei
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $\kappa\to\infty$で$\kappa^{-1}\log\E_{(y,g)}\tau_r\to\Delta V$。
+\item さらに$V''(x_A)>0$、$V''(x_S)<0$なら
+\[
+\E_{(y,g)}\tau_r=\frac{2\pi\,\ell_1(x_S)\,g_0(x_A)}{F_1(x_S)\sqrt{V''(x_A)\,\abs{V''(x_S)}}}\;e^{\kappa\Delta V}\{1+o(1)\}.
+\]
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+\textbf{$W$の上界}。$z\in(y_-,x_A]$では$V(u)\ge V(z)$（$u\le z$）なので指数は$1$以下で、$u$が$y_-$に近い部分は\cref{thm:05-pdmp}の(1)の評価より$C_1/\kappa$以下、残りは$g_0$が有界。よって$W\le C$。$z\in[x_A,r]$では
+\[
+W(z)=e^{\kappa\{V(z)-V(x_A)\}}W(x_A)+\int_{x_A}^zg_0(u)e^{\kappa\{V(z)-V(u)\}}\dd u
+\]
+で、(P3)より$V(z)\le V(x_S)$、かつ$x_A\le u\le z$で$V(z)-V(u)\le\Delta V$（$u\le x_S$なら$V(u)\ge V(x_A)$、$u>x_S$なら$V(u)\ge V(z)$）。よって$(y_-,r]$で$W\le Ce^{\kappa\Delta V}$となり、\cref{thm:05-pdmp}より$T_g\le C(1+\kappa)e^{\kappa\Delta V}$。
+\textbf{下界}。$V'(x_S)=0$なので$\ell_1\abs{F_0}=\ell_0F_1$が$x_S$で成り立ち、(P3)の$\ell_0+\ell_1>0$と$\abs{F_0},F_1>0$から$\ell_1(x_S)>0$である。任意の$\eta>0$に対し小さい$\delta>0$をとると、$z\in[x_S-\delta,x_S]$（$y\le x_S-\delta$）、$u\in[x_A,x_A+\delta]$で$V(z)-V(u)\ge\Delta V-\eta$なので、$T_1(y)\ge c\,\kappa\,\delta^2e^{\kappa(\Delta V-\eta)}$。$T_0\ge T_1$である。これで(a)。
+(b) $T_1(y)=\int_y^r\dd z/F_1+\kappa\int_y^r\frac{\ell_1}{F_1}(z)W(z)\,\dd z$で第1項は有界。第2項を$u\le z$の$(u,z)$の積分と見ると、指数$V(z)-V(u)$が$\Delta V$に達するのは$(x_A,x_S)$の1点だけで、その近くの外では$\Delta V-\eta'$以下である（$y_-$の近くは上の評価で抑える）。$(x_A,x_S)$の近くでは積分が積に分かれ、ラプラスの方法（$u=x_A+s/\sqrt\kappa$などと置換して優収束）より
+\[
+\int e^{\kappa\{V(z)-V(x_S)\}}\frac{\ell_1}{F_1}\dd z\approx\frac{\ell_1}{F_1}(x_S)\sqrt{\frac{2\pi}{\kappa\abs{V''(x_S)}}},\qquad\int g_0e^{-\kappa\{V(u)-V(x_A)\}}\dd u\approx g_0(x_A)\sqrt{\frac{2\pi}{\kappa V''(x_A)}}.
+\]
+積に$\kappa e^{\kappa\Delta V}$を掛ける。$y<x_S$では$W(y)$は$e^{\kappa\Delta V}$に比べて小さいので、$T_0=T_1+W$も同じである。
+\end{proof}
+
+\begin{reidai}\label{reidai:05-pdmp}
+$F_g=g-y$、$\ell_0=c+sy^2$、$\ell_1=c+s(1-y)^2$（\cref{sec:03-peaks}の対称な族）で$c=\frac12$、$s=4$、$y_-=0$、$r=x_B$（右の安定な点）とする。移る時間の式を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:05-pdmp}
+$\bar F=0$は$y(1-y)=c/s=\frac18$と$y=\frac12$で、$x_A=(1-1/\sqrt2)/2\approx0.146$、$x_S=\frac12$、$x_B=1-x_A$である。$V=-c\log\{y(1-y)\}+sy(1-y)$（\cref{prop:03-peaks}の指数と同じ）で、$V''=c/y^2+c/(1-y)^2-2s$。$V''(x_A)=16$、$V''(x_S)=-4$。$g_0=1/\{y(1-y)\}$より$g_0(x_A)=8$、$\ell_1(x_S)/F_1(x_S)=1.5/0.5=3$。$\Delta V=V(\frac12)-V(x_A)=\{\frac12\log4+1\}-\{\frac12\log8+\frac12\}=\frac12(1-\log2)$（$\log2$は付表より$0.6931$。$\Delta V\approx0.1534$）。(P1)〜(P3)は、$F_0=-y$、$F_1=1-y$、$\ell_0(0)=\frac12>0$と$V'$の符号から成り立ち、$r=x_B<1$で$F_1>0$である。よって
+\[
+\E\tau_r\approx\frac{2\pi\cdot3\cdot8}{\sqrt{16\cdot4}}\,e^{\kappa\Delta V}=6\pi\,e^{\kappa(1-\log2)/2}.
+\]
+\cref{thm:05-pdmp}の式を数値積分した値との比は、$\kappa=10,20,40,80,160$で$1.21,1.15,1.07,1.03,1.01$となる\ \Suuchi。
+\end{kaitou}
+
+\subsection{拡散近似の指数は違う}
+\cref{eq:03-D}の拡散近似$\dd Y=\bar F\,\dd t+\sqrt{2D}\,\dd W$（$D$は$1/\kappa$の大きさ）の定常密度と時間の指数は
+\[
+V_{\mathrm D}'=-\frac{\bar F\,(\ell_0+\ell_1)}{\pi_0\pi_1\Delta^2},\qquad\Delta=F_1-F_0,\ \ \pi_g=\frac{\ell_{1-g}}{\ell_0+\ell_1}
+\]
+で与えられる（\cref{sec:03-peaks}と同じ）。上の例で$\Delta V_{\mathrm D}=V_{\mathrm D}(x_S)-V_{\mathrm D}(x_A)\approx0.1652$で、$\Delta V\approx0.1534$と違う（数値積分）。\textbf{移る時間の指数は、第3章の定常密度の指数$V$と一致し、拡散近似の$V_{\mathrm D}$ではない}。指数の差は小さく見えるが、$e^{\kappa(\Delta V_{\mathrm D}-\Delta V)}$は$\kappa=100$で約$3.3$倍、$\kappa=500$で約$360$倍になる。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\linewidth]{第1版/figs/ch05_pdmp.pdf}
+\caption{\cref{reidai:05-pdmp}の模型。左：指数$V-V(x_A)$（実線）と拡散近似$V_{\mathrm D}-V_{\mathrm D}(x_A)$（破線）。右：平均時間（\cref{thm:05-pdmp}の積分、実線）、漸近式（点線）、拡散近似の指数で作る同じ形の式（破線）。点は厳密な模擬の平均。}\label{fig:05-pdmp}
+\end{figure}
+
+\section{有限個の状態：粗い状態への縮約}\label{sec:05-msm}
+
+実験や計算では、連続な状態を有限個の箱に分けて、箱の間の移動だけを記録することが多い。分子動力学の分野では\emphx{マルコフ状態モデル}（Markov state model）と呼ばれる\cite{prinz2011}。ここでは有限の連続時間マルコフ連鎖$X$を考え、状態の集合$S$を2つの組$I$、$J=S\setminus I$にまとめる。
+
+\subsection{まとめるとマルコフ性は一般に失われる}
+
+\begin{teiri}[厳密にまとめられる十分条件]\label{thm:05-lump}
+(H1) $X$は有限集合$S$の上の生成行列$Q=(q_{ij})$の連続時間マルコフ連鎖。(H2) $S$の分割$S_1,\dots,S_m$があって、各$J\ne I$について$q_{iS_J}=\sum_{j\in S_J}q_{ij}$が$i\in S_I$によらない。$\hat q_{IJ}$をその値（$\hat q_{II}=-\sum_{J\ne I}\hat q_{IJ}$）とする。このとき、どの初期分布でも、$Z_t=$（$X_t$が属する組の番号）は生成行列$\hat Q$のマルコフ連鎖である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$C$を$S\times m$の行列で、$i\in S_J$のとき$C_{iJ}=1$、ほかは$0$とする。$(QC)_{iJ}=\sum_{j\in S_J}q_{ij}$は、$i\in S_I$、$I\ne J$なら$\hat q_{IJ}$、$I=J$なら行和が$0$なので$\hat q_{II}$である。よって$QC=C\hat Q$、帰納法で$Q^nC=C\hat Q^n$、$e^{tQ}C=Ce^{t\hat Q}$。$t_1<\dots<t_n<t_{n+1}$と組$J_1,\dots,J_{n+1}$に対し、$X$のマルコフ性より
+\[
+P(Z_{t_{n+1}}=J_{n+1}\mid X_{t_1},\dots,X_{t_n})=(e^{hQ}C)_{X_{t_n}J_{n+1}}=(e^{h\hat Q})_{Z_{t_n}J_{n+1}}\qquad(h=t_{n+1}-t_n).
+\]
+右辺は$Z_{t_1},\dots,Z_{t_n}$で決まるので、同じ式が$Z$の条件付き確率になる。
+\end{proof}
+
+\begin{hanrei}[(H2)だけを外す]\label{cex:05-lump}
+$S=\{1,2,3\}$で$1\leftrightarrow2\leftrightarrow3$の4つの率がすべて$1$の連鎖（定常分布は一様で詳細釣り合いも成り立つ）を、$I=\{1,2\}$、$J=\{3\}$にまとめる。$q_{13}=0$、$q_{23}=1$なので(H2)は破れる。$X_0=3$とし、$I$に入ったとき必ず状態$2$にいる。$I$にとどまる時間の生存関数を$S(t)$とすると、$\{1,2\}$に制限した行列$\bigl(\begin{smallmatrix}-1&1\\1&-2\end{smallmatrix}\bigr)$の指数で、$S(0)=1$、$S'(0)=-1$、$S''(0)=2$である。指数分布なら$S''(0)=S'(0)^2=1$でなければならない。2状態のマルコフ連鎖では滞在時間は指数分布なので、$Z$はマルコフ連鎖ではない。
+\end{hanrei}
+
+\subsection{まとめた率は緩和の速さの上界}
+
+\begin{teiri}[遅い固有値と粗い率]\label{thm:05-msm}
+次を仮定する。(H1) $X$は有限集合$S$の上の既約な連鎖で、定常分布$\pi$について詳細釣り合い$\pi_iq_{ij}=\pi_jq_{ji}$が成り立つ。(H2) $I$、$J=S\setminus I$は空でない。$-Q$の最小の正の固有値を$\lambda_1$とし、
+\[
+k_{IJ}=\frac{\sum_{i\in I}\sum_{j\in J}\pi_iq_{ij}}{\pi_I},\qquad\pi_I=\sum_{i\in I}\pi_i
+\]
+（$k_{JI}$も同様）とおく。このとき次が成り立つ。\ \Shoumei
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $\lambda_1\le k_{IJ}+k_{JI}$。
+\item 等号が成り立つのは、$q_{iJ}$が$i\in I$で一定、$q_{jI}$が$j\in J$で一定で、その和が$\lambda_1$に等しい場合に限る。このとき\cref{thm:05-lump}の仮定がみたされ、まとめた過程はマルコフ連鎖である。
+\item $f=\ind_I-\pi_I$、$\rho(\tau)=\langle f,e^{\tau Q}f\rangle_\pi/\langle f,f\rangle_\pi$（$\langle f,h\rangle_\pi=\sum\pi_if_ih_i$）とすると、$\rho(\tau)$は定常状態から時間$\tau$を隔てた2つの時点の$\ind_I$の相関である。$\tau>0$で$-\log\rho(\tau)/\tau$は$\lambda_1$以上で、$\tau$の非増加関数であり、$\tau\downarrow0$で$k_{IJ}+k_{JI}$に収束する。
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+詳細釣り合いより$Q$は$\langle\cdot,\cdot\rangle_\pi$で自己共役なので、固有値$0=\lambda_0<\lambda_1\le\lambda_2\le\cdots$（$-Q$の固有値、既約性より$0$は単純）と正規直交の固有ベクトル$\varphi_n$（$\varphi_0=1$）がある。$\mathcal E(f)=\langle f,-Qf\rangle_\pi=\frac12\sum_{ij}\pi_iq_{ij}(f_i-f_j)^2$である。
+(a) $f$は平均$0$で、$\mathcal E(f)=\sum_{i\in I,j\in J}\pi_iq_{ij}=\pi_Ik_{IJ}$、$\langle f,f\rangle=\pi_I\pi_J$。詳細釣り合いより$\pi_Ik_{IJ}=\pi_Jk_{JI}$なので、比は$k_{IJ}/\pi_J=k_{IJ}+k_{JI}$。$\lambda_1$は平均$0$の$f$の比の最小値だから$\lambda_1\le k_{IJ}+k_{JI}$。
+(b) 等号なら$f$は比の最小値を与えるので$-Qf=\lambda_1f$（固有展開で高い固有値の成分があれば比は大きくなる）。$i\in I$で$(-Qf)_i=\sum_{j\in J}q_{ij}(f_i-f_j)=q_{iJ}$、$\lambda_1f_i=\lambda_1\pi_J$。よって$q_{iJ}=\lambda_1\pi_J$で一定。$j\in J$も同様に$q_{jI}=\lambda_1\pi_I$で、和は$\lambda_1$。
+(c) $\E\bigl[f(X_0)f(X_\tau)\bigr]=\langle f,e^{\tau Q}f\rangle_\pi$なので$\rho$は相関である。$f=\sum_{n\ge1}c_n\varphi_n$と展開し、$w_n=c_n^2/\sum c^2$とすると$\rho(\tau)=\sum_{n\ge1}w_ne^{-\lambda_n\tau}\le e^{-\lambda_1\tau}$。これで$-\log\rho/\tau\ge\lambda_1$。$\ell(\tau)=\log\rho(\tau)$は指数の和の対数で凸（ヘルダーの不等式）、$\ell(0)=0$なので$\ell(\tau)/\tau$は非減少、つまり$-\ell/\tau$は非増加である。$\tau\downarrow0$の値は$-\ell'(0)=\sum w_n\lambda_n=\mathcal E(f)/\langle f,f\rangle$で、(a)の比になる。
+\end{proof}
+
+実務の意味は次のとおりである。箱の間の移動を数えて率$k_{IJ}$を作ると、緩和の速さを\textbf{速めに見積もる}。$\tau$を長くして相関の減り方から作る速さ$-\log\rho(\tau)/\tau$は、下がりながら$\lambda_1$に近づく（$f$が遅い固有ベクトルの成分をもつとき）。
+
+\begin{reidai}\label{reidai:05-msm}
+$S=\{1,2,3,4\}$で、$1\leftrightarrow2$と$3\leftrightarrow4$の率が$\alpha>0$、$2\leftrightarrow3$の率が$1$（すべて両向き同じ率）の連鎖を、$I=\{1,2\}$、$J=\{3,4\}$にまとめる。$k_{IJ}+k_{JI}$と$\lambda_1$を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:05-msm}
+定常分布は一様で、$k_{IJ}=\frac14\cdot1/\frac12=\frac12$、$k_{IJ}+k_{JI}=1$。固有ベクトルを$(u,v,-v,-u)$（左右で反対の形）とすると、$-Qf=\lambda f$は$\alpha(u-v)=\lambda u$、$\alpha(v-u)+2v=\lambda v$で、行列$\bigl(\begin{smallmatrix}\alpha&-\alpha\\-\alpha&\alpha+2\end{smallmatrix}\bigr)$の固有値$\lambda=\alpha+1\pm\sqrt{\alpha^2+1}$。小さい方$\lambda_1=\alpha+1-\sqrt{\alpha^2+1}$（左右で同じ形の固有値$0$、$2\alpha$は大きいか$0$）。$\alpha=10$で$0.950$、$\alpha=1$で$0.586$、$\alpha=0.1$で$0.095$。箱の中の混ざりが速い（$\alpha$が大きい）ほど$1$に近く、遅いと粗い率は大きく外れる。
+\end{kaitou}
+
+\section{待ち時間のデータから何が言えるか}\label{sec:05-bio}
+
+分化の待ち時間（ある操作をしてから型が変わるまでの時間）を多数の細胞で測って、ほぼ指数分布だったとする。率$k$が分かる。では、どんな仕組みで移ったのかは分かるだろうか。次のどれからも、近似的または厳密に指数分布が出る。
+
+\begin{itemize}[leftmargin=*]
+\item 雑音が小さく、谷を越える（\cref{thm:05-kramers}(c)）。
+\item 1つの確率的な分子の出来事（たとえばプロモーターが一度オンになること）が律速で、その後は速い。
+\item 雑音のない決定論の模型でも、細胞ごとの母数がばらつけば待ち時間は広く分布する（\cref{enshu:02-B4}は指数分布そのものにできる例である）。
+\end{itemize}
+
+率の値も仕組みを決めない。\cref{eq:05-TK}の$k$は「前因子$\times e^{-\Delta_A/\varepsilon}$」という1つの数で、障壁$\Delta_A$と雑音$\varepsilon$と曲がり方の組は無数にある。$(b,a)$を$(cb,ca)$に変えれば、地形は同じで率だけが$c$倍になる（\cref{prop:04-timescale}）。逆に形は仕組みを\emph{棄てる}ことには使える。2段階が同じ速さで直列に起こるなら待ち時間はガンマ分布で、指数分布ではない。$\E\tau$と$\Var\tau$の比（変動係数）は指数分布で$1$、直列の段数が増えると小さくなる。一方で、指数分布であることは「1段」の証拠にならない（1段だけが遅い場合も指数分布に近い）。観測できる範囲より長い待ち時間があれば、打ち切りが入る（SV1の扱い）。また、細胞が分裂する集団では、型の割合の時間変化は増殖の違いにも左右されるので、率の見積もりが偏る（MB3第7章（予定））。
+
+物理の反応速度の導出（流束を数える方法や、摩擦が小さい場合の公式）はPH7（確率物理）第6章にある。総説に\cite{hanggi1990}、元の仕事に\cite{kramers1940}がある。
+
+\section{演習}\label{sec:05-ex}
+
+\begin{enshu}\label{enshu:05-A1}\Nan{A}（目安10分。道具：\cref{thm:05-peaks,cor:05-strat}）\quad
+$x>0$で、$\dd X=(2-X)\,\dd t+\sqrt\varepsilon\,X\,\dd W$（$\varepsilon>0$）とする。伊藤型の定常密度の峰、同じ式をストラトノビッチ型とした場合の峰、伊藤型で$\log x$の座標の峰を求め、密度が積分できることを確かめよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:05-A2}\Nan{A}（目安10分。道具：\cref{prop:05-two}）\quad
+状態$A$から$B$へ率$0.2$（1/時間）、$B$から$A$へ率$0.3$（1/時間）の2状態の連鎖がある。定常の割合、緩和の速さ、$A$にいる確率と定常値の差が半分になる時間を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:05-A3}\Nan{A}（目安10分。道具：\cref{thm:05-kramers}）\quad
+$\dd X=(X-X^3)\,\dd t+\sqrt{0.05}\,\dd W$で、$X=-1$から$X=1$への平均到達時間の漸近式を求め、値を計算せよ。仮定を確かめること。
+\end{enshu}
+
+\begin{enshu}\label{enshu:05-A4}\Nan{A}（目安10分。道具：\cref{thm:05-ek}）\quad
+$\mathcal U=U(x)+K(x)y^2/2$、$U=x^4/4-x^2/2$、$K$は滑らかで$K(\pm1)=1$、$K(0)=9$、$K\ge1$で有界とする。$(-1,0)$からの移る時間の主要項は、$K\equiv1$の場合の何倍か。停留点を確かめて答えよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:05-B1}\Nan{B}（目安25分。道具：\cref{thm:05-peaks}）\quad
+$\dd X=-X\,\dd t+\sqrt\varepsilon\,\sigma(X)\,\dd W$（$x\in\R$）、$\sigma(x)^2=1+1/(1+x^2)$とする。定常密度が積分できることを示し、$\varepsilon$の値によって峰の数がどう変わるかを調べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:05-B2}\Nan{B}（目安20分。道具：\cref{thm:05-kramers,prop:05-ratio}、PR6定理8.17）\quad
+$U$は\cref{thm:05-kramers}の(W1)〜(W3)とPR6定理8.17の仮定をみたす偶関数とする。$\lambda_1$（生成作用素の最小の正の固有値）と$\E_{x_A}\tau_{x_S}$の積の$\varepsilon\to0$の極限を求め、定常の重みの比も答えよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:05-B3}\Nan{B}（目安30分。道具：\cref{thm:05-pdmp-exp}）\quad
+$F_g=g-y$、$\ell_0=c+sy^2$、$\ell_1=c+s(1-y)^2$で$c=1$、$s=16/3$、$y_-=0$、$r=x_B$（右の安定な点）とする。2つの安定な点と鞍点、$\Delta V$、移る時間の漸近式を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:05-B4}\Nan{B}（目安25分。道具：\cref{thm:05-lump}）\quad
+$S=\{1,2,3\}$で$q_{13}=a$、$q_{23}=a'$、$q_{31}=b$、$q_{32}=b'$、$q_{12}=q_{21}=u>0$（$a,a',b,b'>0$）の連鎖がある。$\{1,2\}$と$\{3\}$へのまとめが\cref{thm:05-lump}の仮定をみたす条件を求め、そのときの粗い連鎖の率を答えよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:05-B5}\Nan{B}（目安20分。道具：\cref{thm:05-msm}）\quad
+\cref{reidai:05-msm}の連鎖で$\rho(\tau)$を求め、$-\log\rho(\tau)/\tau$の$\tau\downarrow0$と$\tau\to\infty$の極限を答えよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:05-C1}\Nan{C}（目安60分。道具：\cref{thm:04-verify,lem:04-g4}、線形化）\quad
+$\Phi=(x^2-1)^2/2+2y^2$、$G=\begin{pmatrix}0&-1\\1&0\end{pmatrix}$、$b=-\frac12\nabla\Phi+cG\nabla\Phi$、$\sigma=I$とする。(1) $e^{-\Phi/\varepsilon}$を正規化した密度が定常密度で、流れが$0$でないことを示せ。(2) $x_A=(-1,0)$からの準ポテンシャルが、$x<0$で$\Phi-\Phi(x_A)<\frac12$の点では$\Phi-\Phi(x_A)$になることを示せ。(3) 原点の線形化の不安定な固有値を求め、$c=0$の場合と比べよ。(4) 緩和の道と最小の道の接線が1次独立になる点を述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:05-C2}\Nan{C}（目安50分。道具：最初の1歩の分解、固有値）\quad
+状態$A$、中間$M$、$B$の3状態で、$A\to M$と$B\to M$の率が$\alpha$、$M\to A$と$M\to B$の率が$\beta$とする。(1) $A$から$B$への平均到達時間$T_{AB}$と、$A$から$M$への平均到達時間$T_{AM}$を求めよ。(2) $\beta/\alpha\to\infty$で$T_{AM}/T_{AB}$の極限を求め、\cref{thm:05-kramers}の(a)、(b)との対応を述べよ。(3) $-Q$の固有値を求め、$\lambda_1$が$1/T_{AB}$の何倍に近づくかを調べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:05-D1}\Nan{D}（目安数時間以上。道具：数値実験）\quad
+\cref{eq:05-rot}の系で、$x=-1$から$x\ge\frac12$への平均到達時間$T(c)$を、複数の$\varepsilon$で数値的に求める。指数が$\frac12$に近づくかを確かめ、$T(c)/T(0)$の値を原点の線形化の固有値と比べて、前因子がどう変わるかの仮説を立てよ。
+\end{enshu}
+
+\begin{summarybox}
+\begin{itemize}[leftmargin=*]
+\item 1次元で$b\in C^1$、$\sigma\in C^2$、$\sigma>0$、流れのない密度が積分できるとき、伊藤型の峰は$b=\varepsilon\sigma\sigma'$の解で、$b'(x_0)\ne0$の平衡点の近くでは雑音の小さい側へ$O(\varepsilon)$ずれる。ストラトノビッチ型では$b=\frac\varepsilon2\sigma\sigma'$。雑音だけで峰が増える例がある。
+\item 率を平均到達時間の逆数とすると、2つの井戸が(W1)〜(W3)をみたす1次元では$k_{AB}\approx T_{\mathrm K}^{-1}$、頂上までは$1/(2k_{AB})$、障壁が低いと外れる。2状態の連鎖では緩和の速さは率の和、定常の重みの比は率の比である。
+\item 多次元の勾配系では行列式の比が前因子に入る。$\mathcal U=U(x)+K(x)y^2/2$では谷の幅の比$\sqrt{K(x_S)/K(x_A)}$である（容量の漸近は証明、平均時間への変換は引用）。
+\item 回転を加えた例では、指数は準ポテンシャルで（下界を証明）、行きと帰りの道は向きが違う。
+\item (A1)、(A2)、(P1)〜(P3)と$\ell_0+\ell_1>0$のもと、切り替えの過程の移る時間の指数は$\kappa\Delta V$（定常密度の指数）で、拡散近似の指数ではない。
+\item 有限の詳細釣り合いの連鎖で、2つにまとめた率の和は$\lambda_1$以上。まとめた過程がマルコフになるのは一般ではない。
+\item 率だけから仕組みは分からない。
+\end{itemize}
+\end{summarybox}
+
+\begin{linkbox}[ほかの章・冊との接続]
+前因子の一般論と初到達時刻はPR6第10章、脱出の指数と準ポテンシャルはPR5第12章、稀な遷移の分子数版はMB2第10章、物理の導出はPH7第6章。確率流とエントロピー生成はMB3第6章（予定）、増殖する集団は第7章（予定）で扱う。
+\end{linkbox}

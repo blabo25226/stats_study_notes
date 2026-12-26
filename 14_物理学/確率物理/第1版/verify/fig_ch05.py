@@ -74,7 +74,7 @@ ax.semilogy(f, P * 1e18, ".", ms=3, color="C0", label="200 Hz で記録した周
 ax.semilogy(ff, SD * 1e18, "k", lw=1, label="折り返しを入れた式 $S_\\Delta$")
 ax.semilogy(ff, S(ff) * 1e18, "--", color="C3", lw=1, label="連続時間の式 $S_x$")
 ax.set_xlabel("周波数 f (Hz)")
-ax.set_ylabel("nm$^2$/Hz")
+ax.set_ylabel("$S$ (nm$^2$/Hz)")
 ax.legend(frameon=False, fontsize=8)
 fig.tight_layout()
 fig.savefig(OUT / "fig05_alias.pdf")
