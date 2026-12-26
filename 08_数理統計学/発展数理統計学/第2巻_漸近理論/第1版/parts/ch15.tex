@@ -1,0 +1,623 @@
+\chapter{ベイズ推測の漸近論}\label{ch:15}
+
+\begin{goalbox}
+\begin{enumerate}
+\item 事後分布を同時分布の条件付き分布として定義し、ある主張が「事前分布で母数を混ぜた確率」「固定した$\theta_0$の下の確率」「局所母数$\theta_0+h/\sqrt n$の下の確率」のどれについてのものかを区別できる。
+\item ドゥーブの一致性定理をマルチンゲール収束定理から証明し、例外の母数の集合が何を意味するかを例で説明できる。
+\item シュワルツの定理の2つの仮定（カルバック・ライブラー台と一様一致検定）を確かめ、どちらを外しても事後分布が一致しないことがあると示せる。
+\item 1次元のベルンシュタイン・フォン・ミーゼスの定理を証明し、信用区間の被覆確率と点推定量の漸近分布を導ける。事後平均には何が余分に要るかを言える。
+\item 非正則なモデル、誤ったモデル、点に質量をもつ事前分布で、正規近似や頻度論との一致がどう崩れるかを計算できる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad \cref{ch:10}（\cref{lem:10-score}、\cref{kei:10-miss}）、\cref{ch:11}（\cref{thm:11-lan,thm:11-first,kei:11-lancont}、\cref{lem:11-mean}）。\cref{sec:15-ci}の注意で\cref{prop:12-alreg}を使う。PR1の第1章、第6章。PR2の第2章、第4章、第5章、第7章、第8章。PR3の第3章（マルチンゲールの収束）、第4章（吾妻・ヘフディングの不等式）、第5章（ランダムウォーク）。第I巻の第1章と第6章。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{この章の記号}\label{tab:15-symbols}
+\begin{tabular}{L{36mm}L{114mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$\Pi$、$\pi$ & 事前分布と、そのルベーグ密度（円周率も$\pi$と書くが、式の中の$\sqrt{2\pi}$だけである） \\
+$\Pi_n(\cdot\mid X^n)$ & $X^n=(X_1,\dots,X_n)$を観測した後の事後分布 \\
+$Q$、$m_n$ & 母数とデータの同時分布と、$X^n$の周辺密度 \\
+$P_0$、$p_0$ & $P_{\theta_0}$とその密度。$P_\theta^n$は$n$個の積、$P_\theta^\infty$は無限列の積 \\
+$P_{n,h}$ & $P_{\theta_0+h/\sqrt n}^n$（\cref{ch:11}と同じ） \\
+$K(\theta)$ & $P_0\log(p_0/p_\theta)$（カルバック・ライブラー情報量） \\
+$\dot\ell$、$I$、$\Delta_n$ & $\theta_0$でのスコア、1観測のフィッシャー情報量、$n^{-1/2}\sum_i\dot\ell(X_i)$ \\
+$h$ & $\sqrt n(\theta-\theta_0)$。事後分布の下では確率変数 \\
+$Z_n(h)$、$Y_n(h)$ & 尤度比$\prod_ip_{\theta_0+h/\sqrt n}(X_i)/p_0(X_i)$と、$\exp(h\Delta_n-h^2I/2)$。\cref{ch:11}の$L_n$は$Z_n(h_n)$ \\
+$M_n$ & この章では無限大にゆっくり行く数の列（\cref{ch:09}の目的関数$M_n$とは別） \\
+$\norm{P-Q}_{\mathrm{TV}}$ & 全変動$\sup_A\abs{P(A)-Q(A)}$（第I巻の定義1.8の$\mathrm{TV}(P,Q)$） \\
+$z_\alpha$ & 標準正規分布の下側$\alpha$点、$\Phi(z_\alpha)=\alpha$ \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\needspace{6\baselineskip}
+\noindent\textbf{証明なしに使う定理}
+\begin{enumerate}[label=(K\arabic*),leftmargin=*]
+\item 測度論：トネリの定理（PR1 定理6.11）、$\pi$-系の上で一致する有限測度の一意性（PR1 系1.21）、優収束定理（PR1 定理5.16）、ファトゥの補題（PR1 定理5.7）。
+\item 極限定理：大数の強法則（PR2 定理5.10）、中心極限定理（PR2 定理8.1）、ボレル・カンテリの第1補題（PR2 補題2.14）、分布収束と期待値（PR2 定理4.20）、シェフェの補題（PR2 補題7.7）。
+\item マルチンゲールと確率過程：レヴィの定理（PR3 定理3.13）、吾妻・ヘフディングの不等式（PR3 定理4.13）、対称な単純ランダムウォークの再帰性（PR3 例5.11、命題5.10）。
+\item 単射なボレル写像の像と逆写像の可測性（ルージン・スースリンの定理、\cite{kechris1995}）。\cref{thm:15-doob}の、(H4)がない場合にだけ使う。
+\end{enumerate}
+
+\section{2人の事前分布と、同じデータ}\label{sec:15-two}
+
+硬貨の表が出る確率$\theta$を、2人が推測する。Aは表が出にくいと思っていて、事前分布をベータ分布$\Be(2,8)$（平均$0.2$）にする。Bは出やすいと思っていて、$\Be(8,2)$（平均$0.8$）にする。$n$回投げて表が$S_n$回なら、事後分布はAが$\Be(2+S_n,\,8+n-S_n)$、Bが$\Be(8+S_n,\,2+n-S_n)$である。\cref{fig:15-two}は、表の割合がちょうど$0.3$になる場合を並べた。$n=0$では2つはほとんど重ならないが、$n=10$で近づき、$n=100$では両方とも$0.3$の近くの、形のよく似た山になる。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.36\linewidth,height=46mm,domain=0.001:0.999,samples=200,xmin=0,xmax=1,ymin=0,ymax=4,
+  title={$n=0$},xlabel={$\theta$},ylabel={密度},ylabel style={at={(axis description cs:-0.14,.5)}},tick label style={font=\scriptsize}]
+\addplot[bkblue,thick] {exp(1*ln(x)+7*ln(1-x)+4.276666)};
+\addplot[bkred,thick,densely dashed] {exp(7*ln(x)+1*ln(1-x)+4.276666)};
+\end{axis}
+\end{tikzpicture}\hfill
+\begin{tikzpicture}
+\begin{axis}[width=0.36\linewidth,height=46mm,domain=0.001:0.999,samples=200,xmin=0,xmax=1,ymin=0,ymax=5,
+  title={$n=10$、表3回},xlabel={$\theta$},tick label style={font=\scriptsize}]
+\addplot[bkblue,thick] {exp(4*ln(x)+14*ln(1-x)+10.970609)};
+\addplot[bkred,thick,densely dashed] {exp(10*ln(x)+8*ln(1-x)+13.630869)};
+\end{axis}
+\end{tikzpicture}\hfill
+\begin{tikzpicture}
+\begin{axis}[width=0.36\linewidth,height=46mm,domain=0.1:0.6,samples=200,xmin=0.1,xmax=0.6,ymin=0,ymax=10,
+  title={$n=100$、表30回},xlabel={$\theta$},tick label style={font=\scriptsize}]
+\addplot[bkblue,thick] {exp(31*ln(x)+77*ln(1-x)+66.965132)};
+\addplot[bkred,thick,densely dashed] {exp(37*ln(x)+71*ln(1-x)+71.589960)};
+\end{axis}
+\end{tikzpicture}
+\caption{事前分布の違う2人の事後密度。実線はA（事前分布$\Be(2,8)$）、破線はB（$\Be(8,2)$）。表の割合は$0.3$。横軸の範囲は右端の図だけ狭い。}
+\label{fig:15-two}
+\end{figure}
+
+この図には、別々の3つの主張が含まれている。(a) 事後分布は1点の近くに集まる（\emphx{一致性}）。(b) 集まるときの形は正規分布で、幅は$1/\sqrt n$の程度である（\emphx{ベルンシュタイン・フォン・ミーゼスの定理}）。(c) 事前分布の違いは、$n$が大きいと消える。どれも無条件には成り立たない。まず、事後分布とは何か、どの確率の下で「集まる」のかを決める。
+
+\section{事後分布と、3つの確率}\label{sec:15-setup}
+
+\textbf{設定。}$\Theta$は$\R^k$のボレル集合、$\Pi$は$\Theta$の上の確率分布とする。$P_\theta$（$\theta\in\Theta$）は可測空間$(\mathcal X,\mathcal A)$の上の確率分布で、$\sigma$有限な$\mu$に密度$p_\theta(x)$をもち、$(x,\theta)\mapsto p_\theta(x)$は可測とする。このとき、トネリの定理より$\theta\mapsto P_\theta(A)$は可測である。そこで、$(\theta,X_1,X_2,\dots)$の\emphx{同時分布}を
+\[
+Q(\dd\theta,\dd x)=\Pi(\dd\theta)\,P_\theta^\infty(\dd x),\qquad x=(x_1,x_2,\dots)
+\]
+で定める。$Q$の下では、母数も確率変数である。
+
+\begin{teigi}[事後分布]\label{def:15-post}
+各$x^n\in\mathcal X^n$に$\Theta$の上の確率分布$\Pi_n(\cdot\mid x^n)$が対応し、各ボレル集合$B$で$x^n\mapsto\Pi_n(B\mid x^n)$が可測で、すべての可測な$A\subset\mathcal X^n$について
+\[
+Q(\theta\in B,\ X^n\in A)=\int_A\Pi_n(B\mid x^n)\,Q(X^n\in\dd x^n)
+\]
+が成り立つとき、$\Pi_n$を\emphx{事後分布}という。
+\end{teigi}
+
+\noindent $\Pi_n(B\mid X^n)$は、条件付き確率$Q(\theta\in B\mid X_1,\dots,X_n)$の版で、$B$について確率分布になるように取ったものである。このような写像を\emphx{確率核}という。存在は第I巻の補題6.6（母数空間がポーランド空間の場合）で保証されるが、密度があるここでは式で書ける。
+
+\begin{meidai}[支配測度によるベイズの公式]\label{prop:15-bayes}
+上の設定で、$p_n(x^n\mid\theta)=\prod_{i\le n}p_\theta(x_i)$、$m_n(x^n)=\int_\Theta p_n(x^n\mid\theta)\,\Pi(\dd\theta)$とおく。$0<m_n(x^n)<\infty$の点では
+\begin{equation}\label{eq:15-bayes}
+\Pi_n(B\mid x^n)=\frac{\int_Bp_n(x^n\mid\theta)\,\Pi(\dd\theta)}{m_n(x^n)},
+\end{equation}
+それ以外の点では$\Pi_n=\Pi$と定めると、これは事後分布である。事後分布は、$X^n$の周辺分布で測って確率$0$の集合を除いてただ1つである。\ \Shoumei
+\end{meidai}
+\begin{proof}
+可測性はトネリの定理による。$X^n$の周辺分布は、トネリの定理より、$\mu^n$に関する密度$m_n$をもつ。$\int m_n\,\dd\mu^n=1$なので$m_n<\infty$（$\mu^n$-a.e.）で、$\{m_n=0\}$の周辺確率は$0$である。よって
+\[
+\int_A\Pi_n(B\mid x^n)\,m_n(x^n)\,\mu^n(\dd x^n)=\int_A\int_Bp_n(x^n\mid\theta)\,\Pi(\dd\theta)\,\mu^n(\dd x^n)=Q(\theta\in B,\ X^n\in A).
+\]
+一意性：2つの事後分布は、各$B$で周辺分布についてa.e.に等しい。$\R^k$のボレル集合族は可算個の集合からなる$\pi$-系で生成されるので、例外の集合を1つにまとめて、(K1)の一意性を使う。
+\end{proof}
+
+\noindent この章で$\Pi_n$と書くときは、いつも\cref{eq:15-bayes}の版を指す。固定した$\theta_0$の下で考えるので、版を決めておかないと「$P_0$の下の確率」が定まらないことがあるからである。
+
+\subsection*{どの確率の下の収束か}
+
+\noindent 事後分布$\Pi_n(\cdot\mid X^n)$は、データで決まるランダムな分布である。これが「収束する」と言うときは、$X^n$の分布を指定しなければならない。\cref{tab:15-three}の3つを区別する。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{3つの確率}\label{tab:15-three}
+\begin{tabular}{L{36mm}L{56mm}L{52mm}}
+\toprule
+確率 & 意味 & この章の結果 \\
+\midrule
+同時分布$Q$ & 母数を$\Pi$から引き、そのもとでデータを作る & \cref{thm:15-doob}（結論は$\Pi$-a.e.の$\theta$） \\
+固定した$P_0^\infty$ & 真の母数$\theta_0$は定数 & \cref{thm:15-schwartz,thm:15-bvm} \\
+局所母数$P_{n,h}$ & 真の母数が$\theta_0+h/\sqrt n$ & \cref{kei:15-bvm}(c)、\cref{kei:15-ci} \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\subsection*{非正則な事前分布}
+
+\noindent $\int\pi=\infty$の「密度」$\pi$（非正則な事前分布）でも、\cref{eq:15-bayes}の右辺の分母$\int p_n\pi\,\dd\theta$が有限で正なら、事後分布の形は書ける。しかし、分母が有限になる保証はない。$X_i\sim\Normal(\theta,1)$では、$\pi\equiv1$なら$n\ge1$でいつも有限である。$\pi(\theta)=e^{\theta^2}$では、指数部の$\theta^2$の係数が$1-n/2$なので、分母は$n\ge3$で有限、$n\le2$で無限大である。$\pi(\theta)=e^{\theta^4}$では、どの$n$でも無限大になる。以下の定理は$\Pi$が確率分布の場合のもので、非正則な事前分布に使うときは、事後分布が定まることと、遠くの母数の寄与が消えることを、別に確かめる必要がある。
+
+\section{ドゥーブの一致性定理}\label{sec:15-doob}
+
+「データが増えれば、母数の値が分かる」ことを、まず同時分布$Q$の下で示す。考え方はPR3の命題3.23と同じで、$\Pi_n(B\mid X^n)$はマルチンゲール$E_Q[\ind_B(\theta)\mid X_1,\dots,X_n]$だから収束する。PR3では「$\theta$はデータの無限列の関数として書ける」ことを仮定した。ここではそれを、\emphx{識別可能性}（$\theta\ne\theta'$なら$P_\theta\ne P_{\theta'}$）と可測性から導く。
+
+\begin{teiri}[ドゥーブの一致性定理]\label{thm:15-doob}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item \cref{sec:15-setup}の設定。
+\item $\mathcal A$は可算個の集合で生成される。
+\item モデルは識別可能である。
+\item $\Theta=\bigcup_mK_m$（$K_m$は有界閉集合の増大列）で、各$A\in\mathcal A$と各$m$について$\theta\mapsto P_\theta(A)$は$K_m$の上で連続である。
+\end{enumerate}
+このとき、$\Pi(\Theta_0)=1$となるボレル集合$\Theta_0$があって、すべての$\theta_0\in\Theta_0$で、$P_{\theta_0}^\infty$-a.s.に、$\theta_0$を含むすべての開集合$U$について$\Pi_n(U\mid X^n)\to1$である。(H4)を外しても、(K4)を使えば同じ結論が成り立つ。\ \Shoumei
+\end{teiri}
+\begin{proof}
+\textbf{第1段（母数をデータから復元する）。}(H2)より、$\mathcal A$を生成する可算な$\pi$-系$\{C_1,C_2,\dots\}$がとれる（生成する集合の有限個の共通部分の全体と$\mathcal X$）。
+\[
+T(\theta)=\bigl(P_\theta(C_1),P_\theta(C_2),\dots\bigr)\in[0,1]^{\N}
+\]
+とおく。$[0,1]^{\N}$には、成分ごとの収束を表す距離を入れる。$T(\theta)=T(\theta')$なら、(K1)の一意性より$P_\theta=P_{\theta'}$で、(H3)より$\theta=\theta'$である。つまり$T$は単射である。(H4)より$T$は有界閉集合$K_m$の上で連続かつ単射なので、像$T(K_m)$はコンパクトで、逆写像$T^{-1}\colon T(K_m)\to K_m$は連続である（逆が連続でなければ、$T(\theta_j)\to T(\theta)$なのに$\theta_j$が$\theta$に行かない列があり、$K_m$のコンパクト性で別の点$\theta'\ne\theta$に行く部分列がとれて、$T(\theta')=T(\theta)$に反する）。したがって、$T(\Theta)=\bigcup_mT(K_m)$はボレル集合で、$T^{-1}$はその上でボレル可測である。(H4)がなくても、$T$は単射なボレル写像なので、(K4)から同じことが言える。
+
+次に、
+\[
+F_j(x)=\limsup_{n\to\infty}\frac1n\sum_{i\le n}\ind_{C_j}(x_i),\qquad F=(F_1,F_2,\dots)
+\]
+はデータの列の可測な関数である。大数の強法則より、各$\theta$で$P_\theta^\infty(F=T(\theta))=1$である（可算個の$j$の例外を合わせる）。$\theta_*\in\Theta$を1つ固定し、$F\in T(\Theta)$なら$f=T^{-1}(F)$、そうでなければ$f=\theta_*$とおくと、$f$は可測で
+\[
+Q\bigl(\theta=f(X_1,X_2,\dots)\bigr)=\int_\Theta P_\theta^\infty\bigl(f=\theta\bigr)\,\Pi(\dd\theta)=1 .
+\]
+
+\textbf{第2段（マルチンゲール収束）。}$\mathcal F_n=\sigma(X_1,\dots,X_n)$とする。$\R^k$の開集合の可算な基$B_1,B_2,\dots$（中心と半径が有理数の開球）をとる。\cref{def:15-post}より$\Pi_n(B_j\mid X^n)=E_Q[\ind_{B_j}(\theta)\mid\mathcal F_n]$（$Q$-a.s.）である。$\ind_{B_j}(\theta)$は有界だから可積分で、レヴィの定理より、これは$E_Q[\ind_{B_j}(\theta)\mid\mathcal F_\infty]$にa.s.で収束する。第1段より$\ind_{B_j}(\theta)=\ind_{B_j}(f(X))$（$Q$-a.s.）で、右辺は$\mathcal F_\infty$-可測なので、極限は$\ind_{B_j}(\theta)$である。
+
+\textbf{第3段（$Q$から各$\theta_0$へ）。}
+\[
+N=\bigl\{(\theta,x):\text{ある}j\text{で}\ \theta\in B_j\ \text{かつ}\ \Pi_n(B_j\mid x^n)\not\to1\bigr\}
+\]
+は可測で、第2段より$Q(N)=0$である。$Q(N)=\int P_\theta^\infty(N_\theta)\,\Pi(\dd\theta)$（$N_\theta$は$\theta$での切り口）なので、$\Pi$-a.e.の$\theta_0$で$P_{\theta_0}^\infty(N_{\theta_0})=0$である。そのような$\theta_0$を集めて$\Theta_0$とする。$x\notin N_{\theta_0}$なら、$\theta_0$を含む開集合$U$に対して$\theta_0\in B_j\subset U$となる$j$があり、$\Pi_n(U\mid x^n)\ge\Pi_n(B_j\mid x^n)\to1$である。
+\end{proof}
+
+\noindent\textbf{(H4)の確かめ方。}各$x$で$\theta\mapsto p_\theta(x)$が連続なら、シェフェの補題より$\sup_A\abs{P_{\theta'}(A)-P_\theta(A)}\to0$（$\theta'\to\theta$）で、(H4)の連続性が成り立つ。指数分布の率、ポアソン分布の平均、正規分布の平均と分散などはこれに当たる（$\Theta$は開区間などでよい。有界閉集合の増大列の和になる）。
+
+\noindent\textbf{(H3)だけを外す}と結論が壊れる例は、PR3の反例3.24にある（$X_i\sim\Normal(\theta^2,1)$、$\theta=\pm1$）。
+
+\subsection*{「$\Pi$-a.e.の$\theta_0$」とは何か}
+
+\noindent この定理は、例外の集合$\Theta\setminus\Theta_0$が事前分布で測って$0$だと言うだけで、手元の特定の$\theta_0$については何も言わない。
+
+\begin{rei}[事前分布が質量を置かない母数]\label{ex:15-twopoint}
+$X_i$は成功確率$\theta\in(0,1)$のベルヌーイ試行で、事前分布は$\theta=\frac14$と$\frac34$に$\frac12$ずつとする。$\cref{thm:15-doob}$の仮定はすべて成り立ち、$\Theta_0=\{\frac14,\frac34\}$と取れる。では真の値が$\theta_0=\frac12$ならどうか。$S_n=\sum_{i\le n}X_i$として
+\[
+\frac{\Pi_n(\{3/4\}\mid X^n)}{\Pi_n(\{1/4\}\mid X^n)}=\frac{3^{S_n}}{3^{n-S_n}}=3^{2S_n-n}.
+\]
+$\theta_0=\frac12$の下で$2S_n-n$は対称な単純ランダムウォークなので、どの整数も無限回訪れる。したがって、$\Pi_n(\{\frac34\}\mid X^n)$の上極限は$1$、下極限は$0$である（a.s.）。事後分布は、いつまでも「ほぼ確実に$\frac34$」と「ほぼ確実に$\frac14$」の間を行き来する。
+\end{rei}
+
+\noindent 事前分布の\emphx{台}（その点のどの近傍にも正の確率を置く点の全体）に$\theta_0$が入っていても、まだ足りない。
+
+\begin{hanrei}[台のすべての点では言えない]\label{cex:15-jump}
+$\Theta=[0,1]$、事前分布は一様分布、$P_\theta=\Normal(g(\theta),1)$で、$\theta>0$では$g(\theta)=\theta$、$g(0)=5$とする。モデルは識別可能で、密度は$(x,\theta)$について可測である（$K_m=\{0\}\cup[1/m,1]$で\cref{thm:15-doob}の(H4)も成り立つ）。ところが$\theta_0=0$では、事後密度は$(0,1]$の上で$\exp\{-n(\bar X-\theta)^2/2\}$に比例し、$\bar X\to5$（a.s.）である。$0<\delta<1$と$\bar X>2$について、$\theta\le1-\delta$の部分の積分は$\exp\{-n(\bar X-1+\delta)^2/2\}$以下、$\theta\ge1-\delta/2$の部分の積分は$\frac\delta2\exp\{-n(\bar X-1+\delta/2)^2/2\}$以上である。2つの指数の差は$-n\frac\delta4\{2(\bar X-1)+\frac{3\delta}2\}$なので、比は$0$に行く。つまり事後分布は$\theta_0=0$から最も遠い$\theta=1$に集中する。$\theta_0=0$は台に入っているが、$\Theta_0$には入らない。
+\end{hanrei}
+
+\noindent 特定の$\theta_0$について言うには、$\theta_0$の近くのモデルの形を調べる必要がある。これがシュワルツの定理である。「ほとんどすべての$\theta_0$」と「この$\theta_0$」の違いは、実解析のa.e.収束と各点収束の違いと同じである。
+
+\section{検定と、シュワルツの定理}\label{sec:15-schwartz}
+
+\cref{cex:15-jump}では2つのことが起きていた。$\theta_0$に近い\textbf{分布}を与える母数に事前分布の質量がないことと、母数が遠いかどうかをデータから判断する手がかりである。この2つを別々の仮定にする。$U$を$\theta_0$を含むボレル集合とするとき、$\theta_0$と$U^c$を分ける\emphx{一様一致検定}とは、$X^n$の可測な関数$\phi_n\in[0,1]$の列で
+\begin{equation}\label{eq:15-tests}
+P_0^n\phi_n\to0,\qquad\sup_{\theta\in U^c}P_\theta^n(1-\phi_n)\to0
+\end{equation}
+となるものをいう。$\phi_n$は「$\theta_0$でない」と判定する確率で、第1種の誤りと第2種の誤りが、$U^c$の上で一様に消える。
+
+\begin{hodai}[誤りは指数の速さにできる]\label{lem:15-amplify}
+$\Theta_1\subset\Theta$とし、(H) \cref{eq:15-tests}（上限は$\Theta_1$の上）をみたす検定があるとする。このとき$c>0$と$n_0$と、値が$0$か$1$の検定$\psi_n$があって、$n\ge n_0$で$P_0^n\psi_n\le e^{-cn}$、$\sup_{\theta\in\Theta_1}P_\theta^n(1-\psi_n)\le e^{-cn}$となる。\ \Shoumei
+\end{hodai}
+\begin{proof}
+2つの誤りがともに$\frac14$未満になる$m$を固定する。$k=\lfloor n/m\rfloor$個の、長さ$m$の区画に$\phi_m$を当てた値を$Y_1,\dots,Y_k\in[0,1]$とし、$\psi_n$を「平均$\bar Y$が$\frac12$を超える」ことの指示関数とする。$Y_j$は独立同分布で、$\sum_{j\le r}(Y_j-EY_j)$は増分が長さ$1$の区間に入るマルチンゲールだから、吾妻・ヘフディングの不等式より$P(\bar Y-EY_1\ge\frac14)\le e^{-k/8}$である。$P_0$の下では$EY_1<\frac14$なので$P_0(\psi_n=1)\le e^{-k/8}$。$\theta\in\Theta_1$の下では$1-Y_j$に同じことを使い、$P_\theta(\psi_n=0)\le e^{-k/8}$。$n\ge m$なら$k\ge n/(2m)$なので、$c=1/(16m)$とできる。
+\end{proof}
+
+\begin{meidai}[コンパクトなら検定がある]\label{prop:15-compact}
+(H1) $\Theta$は$\R^k$の有界閉集合、(H2) モデルは識別可能、(H3) $\theta'\to\theta$で$\norm{P_{\theta'}-P_\theta}_{\mathrm{TV}}\to0$。このとき、各$\theta_0$と$\varepsilon>0$で、$U^c=\{\theta\in\Theta:\abs{\theta-\theta_0}\ge\varepsilon\}$に対する一様一致検定がある。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$\theta_1\in U^c$ごとに、(H2)より$\delta=\abs{P_{\theta_1}(A)-P_0(A)}>0$となる$A$がある。(H3)より、$\theta_1$のある近傍$V$で$\abs{P_\theta(A)-P_{\theta_1}(A)}<\delta/4$である。$U^c$はコンパクトだから（(H1)）、有限個の$V_1,\dots,V_J$で覆える。対応する$A_j,\delta_j$をとり、$\mathbb P_n(A)=n^{-1}\sum_i\ind_A(X_i)$として
+\[
+\phi_n=\max_{j\le J}\ind\bigl\{\abs{\mathbb P_n(A_j)-P_0(A_j)}>\delta_j/2\bigr\}
+\]
+とおく。$\mathbb P_n(A)$の分散は$\frac1{4n}$以下なので、チェビシェフの不等式より$P_0^n\phi_n\le\sum_j1/(n\delta_j^2)$。$\theta\in V_j\cap U^c$では$\abs{P_\theta(A_j)-P_0(A_j)}\ge\frac34\delta_j$だから、$\phi_n=0$なら$\abs{\mathbb P_n(A_j)-P_\theta(A_j)}\ge\delta_j/4$で、$P_\theta^n(1-\phi_n)\le4/(n\delta_j^2)$である。
+\end{proof}
+
+\begin{teiri}[シュワルツの定理]\label{thm:15-schwartz}
+\cref{sec:15-setup}の設定で、$X_1,X_2,\dots$は独立に$P_0=P_{\theta_0}$に従い、$U$は$\theta_0$を含むボレル集合とする。次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item すべての$\varepsilon>0$で$\Pi\bigl(\{\theta:K(\theta)<\varepsilon\}\bigr)>0$（\emphx{カルバック・ライブラー台}の条件）。
+\item $\theta_0$と$U^c$を分ける一様一致検定がある。
+\end{enumerate}
+このとき$\Pi_n(U^c\mid X^n)\to0$（$P_0^\infty$-a.s.）である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$p_0(X_i)>0$（a.s.）なので、\cref{eq:15-bayes}の分子と分母を$\prod p_0(X_i)$で割って
+\[
+\Pi_n(U^c\mid X^n)=\frac{N_n}{D_n},\qquad N_n=\int_{U^c}\prod_{i\le n}\frac{p_\theta}{p_0}(X_i)\,\Pi(\dd\theta),\quad D_n=\int_\Theta\prod_{i\le n}\frac{p_\theta}{p_0}(X_i)\,\Pi(\dd\theta)
+\]
+である（$0<D_n<\infty$となるとき。$D_n<\infty$はa.s.で、$D_n>0$は第1段から大きい$n$で従う）。
+
+\textbf{第1段（分母の下からの評価）：すべての$\beta>0$で$e^{n\beta}D_n\to\infty$（a.s.）。}$V=\{K<\beta/2\}$は(H1)より正の事前確率をもつ。$\theta\in V$では$K(\theta)<\infty$で、$\log t\le t-1$から$\log(p_\theta/p_0)$の正の部分も可積分なので、大数の強法則より$n^{-1}\sum_i\log(p_\theta/p_0)(X_i)\to-K(\theta)>-\beta/2$（a.s.）。トネリの定理より、a.s.の$(X_i)$では、$\Pi$-a.e.の$\theta\in V$でこの収束が成り立つ。そこで$e^{n\beta}\prod(p_\theta/p_0)(X_i)\to\infty$で、ファトゥの補題より
+\[
+\liminf_ne^{n\beta}D_n\ge\int_V\liminf_ne^{n\beta}\prod_{i\le n}\frac{p_\theta}{p_0}(X_i)\,\Pi(\dd\theta)=\infty .
+\]
+
+\textbf{第2段（分子の検定による評価）。}(H2)と\cref{lem:15-amplify}の$\psi_n$をとる。$E_0[g\prod(p_\theta/p_0)(X_i)]\le P_\theta^ng$（$g\ge0$）とトネリの定理より
+\[
+E_0\bigl[(1-\psi_n)N_n\bigr]\le\int_{U^c}P_\theta^n(1-\psi_n)\,\Pi(\dd\theta)\le e^{-cn}.
+\]
+マルコフの不等式より$P_0\{(1-\psi_n)N_n>e^{-cn/2}\}\le e^{-cn/2}$で、これは和が有限である。$P_0\psi_n\le e^{-cn}$も和が有限である。ボレル・カンテリの補題より、a.s.で、大きい$n$では$\psi_n=0$かつ$N_n\le e^{-cn/2}$となる。
+
+第1段で$\beta=c/4$とすると、大きい$n$で$\Pi_n(U^c\mid X^n)=N_n/D_n\le e^{-cn/2}e^{cn/4}=e^{-cn/4}$である。
+\end{proof}
+
+\noindent\textbf{最小の例。}$\Theta=[0,1]$、ベルヌーイ試行、一様事前分布。$\theta_0\in(0,1)$では$K(\theta)$は$\theta_0$で$0$になる連続関数なので(H1)が成り立ち、\cref{prop:15-compact}より(H2)も成り立つ。端の$\theta_0=0$でも$K(\theta)=-\log(1-\theta)$が小さい$\theta$の集合は正の確率をもつ。したがって、すべての$\theta_0\in[0,1]$で事後分布は一致する。\cref{ex:15-twopoint}の事前分布では、$\theta_0=\frac12$で$K$の最小値が正なので、(H1)だけが破れる（(H2)は、$\Theta=[0,1]$で\cref{prop:15-compact}を使えば成り立つ）。\cref{cex:15-jump}の$\theta_0=0$では$K(\theta)=(5-g(\theta))^2/2\ge8$（$\theta>0$）で(H1)が破れる。そこでは(H2)は成り立っている（$U=[0,\delta)$なら、$U^c$の平均$g(\theta)$は$1$以下で、標本平均が$3$より大きいかで分けられる）。
+
+次は、(H2)だけを外す。
+
+\begin{hanrei}[(H2)の検定だけを外す]\label{cex:15-curve}
+$\Theta=[-1,\infty)$、$P_\theta=\Normal(\gamma(\theta),E_2)$（2次元、$E_2$は単位行列）で
+\[
+\gamma(\theta)=\begin{cases}(\theta,0)&(-1\le\theta\le1),\\(0,1/\theta)&(\theta>1)\end{cases}
+\]
+とする。事前密度は$[-1,1]$で$\frac14$、$(1,\infty)$で$\frac14\theta^{-3/2}$（全体の積分は$1$）。$\theta_0=0$とする。モデルは識別可能で、$\theta_0$の近くでは1次元の正規分布の平均のモデルだから、(H1)の$K(\theta)=\theta^2/2$は正の確率で小さくなる。しかし$\theta\to\infty$で$P_\theta$は$P_0$に近づくので、$U=(-1,1)$に対する検定はない（どの$\phi_n$でも$\sup_{U^c}P_\theta(1-\phi_n)\ge\lim_{\theta\to\infty}P_\theta(1-\phi_n)=P_0(1-\phi_n)$）。
+
+事後分布はどうなるか。$Z=\sqrt n\bar X=(Z_1,Z_2)$は、$P_0$の下で正確に$\Normal(0,E_2)$に従う。尤度は$\exp\{-n\norm{\bar X-\gamma(\theta)}^2/2\}$に比例する。$\theta>\sqrt n$では$\sqrt n\norm{\gamma(\theta)}<1$なので、この範囲の積分（事前分布について）は
+\[
+e^{-(\norm Z+1)^2/2}\int_{\sqrt n}^\infty\tfrac14\theta^{-3/2}\dd\theta=\tfrac12n^{-1/4}e^{-(\norm Z+1)^2/2}
+\]
+以上である。一方、$[-1,1]$の積分は$\frac14\int_{-\infty}^\infty e^{-(Z_1-\sqrt n\theta)^2/2}\dd\theta\,e^{-Z_2^2/2}=\frac14\sqrt{2\pi/n}\,e^{-Z_2^2/2}$以下である。比（後者/前者）は$n^{-1/4}$の定数倍と$O_p(1)$の量の積だから、$0$に確率収束する。すなわち
+\[
+\Pi_n\bigl([-1,1]\mid X^n\bigr)\to0\qquad(P_0\text{の下で確率収束}).
+\]
+事後分布は$\theta_0$の近くから完全に離れ、大きな$\theta$に移る。\cref{thm:15-doob}とは矛盾しない。$\Pi(\{0\})=0$だからである。
+\end{hanrei}
+
+\section{ベルンシュタイン・フォン・ミーゼスの定理}\label{sec:15-bvm}
+
+一致性の次は、集まり方の形である。\cref{thm:11-lan}より、$\theta=\theta_0+h/\sqrt n$の尤度比は
+\[
+Z_n(h)\approx Y_n(h)=\exp\Bigl(h\Delta_n-\frac{I h^2}2\Bigr)=e^{\Delta_n^2/(2I)}\exp\Bigl\{-\frac I2\Bigl(h-\frac{\Delta_n}I\Bigr)^2\Bigr\}
+\]
+で、$h$の関数として正規分布$\Normal(\Delta_n/I,1/I)$の密度の形をしている。事前密度は$h$の目盛りではほぼ定数$\pi(\theta_0)$になる。だから$h$の事後分布はこの正規分布に近いはずである。
+
+問題は、\cref{thm:11-lan}が固定した$h$（正確には$h$に収束する列）についての近似だということである。事後分布の全変動には、すべての$h$にわたる積分が要る。そこで$h$の範囲を3つに分ける（\cref{fig:15-regions}）。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,every node/.style={font=\small}]
+\fill[bkgreen!12] (-2.2,0) rectangle (2.2,2.5);
+\fill[bkorange!12] (-5.3,0) rectangle (-2.2,2.5);
+\fill[bkorange!12] (2.2,0) rectangle (5.3,2.5);
+\fill[bkred!10] (-7.2,0) rectangle (-5.3,2.5);
+\fill[bkred!10] (5.3,0) rectangle (7.2,2.5);
+\draw[->] (-7.4,0)--(7.6,0) node[right] {$h$};
+\draw[thick,bkblue] plot[domain=-7:7,samples=120] (\x,{2.1*exp(-0.9*(\x-0.5)*(\x-0.5))});
+\foreach \x/\t in {-5.3/$-\varepsilon_1\sqrt n$,-2.2/$-M_n$,0/$0$,2.2/$M_n$,5.3/$\varepsilon_1\sqrt n$} {\draw (\x,0.08)--(\x,-0.08) node[below] {\t};}
+\node[align=center] at (0,2.95) {LANで正規密度に近似};
+\node[align=center] at (-3.75,2.95) {スコアの検定};
+\node[align=center] at (3.75,2.95) {スコアの検定};
+\node[align=center] at (-6.25,2.95) {仮定の検定};
+\node[align=center] at (6.25,2.95) {仮定の検定};
+\end{tikzpicture}
+\caption{証明で使う$h$の範囲。中央では尤度比そのものを調べ、外側では検定を使って事後確率が$0$に行くことだけを示す。}
+\label{fig:15-regions}
+\end{figure}
+
+\begin{teiri}[ベルンシュタイン・フォン・ミーゼス、1次元]\label{thm:15-bvm}
+\cref{sec:15-setup}の設定で$\Theta\subset\R$とし、次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $X_1,X_2,\dots$は独立に$P_0=P_{\theta_0}$に従い、$\theta_0$は$\Theta$の内点である。
+\item モデルは$\theta_0$でDQMで、$I>0$。
+\item $\Pi$は確率分布で、$\theta_0$のある近傍ではルベーグ密度$\pi$をもち、$\pi$は$\theta_0$で連続で$\pi(\theta_0)>0$。
+\item すべての$\varepsilon>0$で、$\theta_0$と$\{\theta\in\Theta:\abs{\theta-\theta_0}\ge\varepsilon\}$を分ける一様一致検定がある。
+\end{enumerate}
+このとき
+\[
+\Bigl\lVert\Pi_n\bigl(\sqrt n(\theta-\theta_0)\in\cdot\bigm|X^n\bigr)-\Normal\Bigl(\frac{\Delta_n}I,\frac1I\Bigr)\Bigr\rVert_{\mathrm{TV}}\to0\qquad(P_0\text{の下で確率収束}).\ \Shoumei
+\]
+\end{teiri}
+\begin{proof}
+$\pi_0=\pi(\theta_0)$、$\pi_n(h)=\pi(\theta_0+h/\sqrt n)$とおく。以下の確率と$o_p$はすべて$P_0$の下のものである。$\theta_0+h/\sqrt n\notin\Theta$では$Z_n(h)=0$とする。(H2)と\cref{lem:10-score}より$P_0\dot\ell=0$、$P_0\dot\ell^2=I<\infty$で、中心極限定理より$\Delta_n\xrightarrow{d}\Normal(0,I)$、とくに$\Delta_n=O_p(1)$である。
+
+\textbf{第1段（固定した$h$で、$L^1$の近さ）。}$h$を固定し、$G_n=\{\abs{\Delta_n}\le K\}$とする。\cref{thm:11-lan}より$\log Z_n(h)=\log Y_n(h)+o_p(1)$で、$\Delta_n=O_p(1)$なので$Z_n(h)-Y_n(h)=o_p(1)$である。また$\log Z_n(h)\xrightarrow{d}\Normal(-h^2I/2,h^2I)$で、極限の指数の期待値は$1$だから、\cref{thm:11-first}（$P_n=P_{n,0}$、$Q_n=P_{n,h}$）より$E_0Z_n(h)\to1$である。PR2 定理4.20(c)より$Z_n(h)$は一様可積分である。$\ind_{G_n}Y_n(h)\le e^{\abs hK}$は有界だから、$\ind_{G_n}\abs{Z_n(h)-Y_n(h)}$も一様可積分で、$0$に確率収束する。PR2 定理4.20(b)より
+\[
+E_0\bigl[\ind_{G_n}\abs{Z_n(h)-Y_n(h)}\bigr]\to0 .
+\]
+
+\textbf{第2段（広がる区間の上の積分）。}$\abs h\le M$（$M$は固定）では、上の期待値は$1+e^{MK}$以下である。優収束定理（$h$の積分）とトネリの定理より、$E_0\bigl[\ind_{G_n}\int_{-M}^M(1+\abs h)\abs{Z_n-Y_n}\,\dd h\bigr]\to0$。$P_0(G_n^c)$は$K$を大きくとればいくらでも小さいので
+\[
+R_n(M)=\int_{-M}^M(1+\abs h)\,\abs{Z_n(h)-Y_n(h)}\,\dd h=o_p(1)\qquad(\text{各}M).
+\]
+各$m\in\N$について、$n\ge N_m$なら$P_0(R_n(m)>1/m)<1/m$となる$N_1<N_2<\cdots$をとり、$N_m\le n<N_{m+1}$で$M_n=\min(m,n^{1/4})$とする。$R_n(M)$は$M$の増加関数だから$R_n(M_n)=o_p(1)$で、$M_n\to\infty$、$M_n/\sqrt n\to0$である。$C_n=[-M_n,M_n]$と書く。
+
+\textbf{第3段（事前密度を含めた形）。}$f_n(h)=Z_n(h)\pi_n(h)/\pi_0$、$g_n=Y_n$とする。(H3)と$M_n/\sqrt n\to0$より$\eta_n=\sup_{C_n}\abs{\pi_n/\pi_0-1}\to0$である。$\int_\R(1+\abs h)g_n\,\dd h=O_p(1)$（$g_n$は$e^{\Delta_n^2/(2I)}$と正規分布の形の積）なので
+\begin{equation}\label{eq:15-l1}
+\int_{C_n}(1+\abs h)\abs{f_n-g_n}\,\dd h\le\eta_n\int_{C_n}(1+\abs h)Z_n\,\dd h+R_n(M_n)=o_p(1).
+\end{equation}
+また$\int_{-1}^1g_n\ge2e^{-\abs{\Delta_n}-I/2}$なので、$a_n=\int_{C_n}f_n$、$b_n=\int_{C_n}g_n$は、確率が$1$に近づく事象の上で、$1/a_n=O_p(1)$、$1/b_n=O_p(1)$である。
+
+\textbf{第4段（遠くの事後確率）。}検定を作る。$\ell_L=\dot\ell\,\ind_{\{\abs{\dot\ell}\le L\}}$とし、$P_0(\dot\ell^2\ind_{\{\abs{\dot\ell}\le L\}})>I/2$となる$L$をとる。\cref{lem:11-mean}（$\varphi=\ell_L$は有界）より
+\[
+P_\theta\ell_L-P_0\ell_L=(\theta-\theta_0)\,P_0(\ell_L\dot\ell)+o(\abs{\theta-\theta_0})
+\]
+なので、$\varepsilon_1\in(0,1]$を小さくとると、$\abs{\theta-\theta_0}\le\varepsilon_1$で$\abs{P_\theta\ell_L-P_0\ell_L}\ge c_1\abs{\theta-\theta_0}$（$c_1=I/4$）であり、(H3)の$\pi$はこの範囲で有界（$\le B$）とできる。
+\[
+\omega_n=\ind\Bigl\{\abs{\mathbb P_n\ell_L-P_0\ell_L}\ge\sqrt{M_n/n}\Bigr\},\qquad\mathbb P_n\ell_L=\frac1n\sum_{i\le n}\ell_L(X_i)
+\]
+とおく。チェビシェフの不等式より$P_0^n\omega_n\le I/M_n\to0$。$M_n/\sqrt n\le\abs{\theta-\theta_0}\le\varepsilon_1$で$M_n\ge4/c_1^2$なら$\sqrt{M_n/n}\le c_1\abs{\theta-\theta_0}/2$なので、$\omega_n=0$なら$\abs{\mathbb P_n\ell_L-P_\theta\ell_L}\ge c_1\abs{\theta-\theta_0}/2$である。$\ell_L$は$[-L,L]$の値だから、吾妻・ヘフディングの不等式より$P_\theta^n(1-\omega_n)\le2\exp(-nc_1^2\abs{\theta-\theta_0}^2/(8L^2))$。$\abs{\theta-\theta_0}>\varepsilon_1$の範囲には、(H4)と\cref{lem:15-amplify}の$\psi_n$を使う。$\phi_n=\max(\omega_n,\psi_n)$は値が$0$か$1$で、$P_0^n\phi_n\to0$、ある$c>0$と大きい$n$で
+\begin{equation}\label{eq:15-exp}
+P_\theta^n(1-\phi_n)\le2\exp\bigl\{-cn\min(\abs{\theta-\theta_0}^2,1)\bigr\}\qquad\bigl(\abs{\theta-\theta_0}\ge M_n/\sqrt n\bigr)
+\end{equation}
+となる。
+
+分母は、$D_n=\int\prod(p_\theta/p_0)(X_i)\,\Pi(\dd\theta)$を$\abs{\theta-\theta_0}\le n^{-1/2}$に制限して
+\begin{equation}\label{eq:15-den}
+D_n\ge n^{-1/2}\int_{-1}^1Z_n(h)\pi_n(h)\,\dd h=n^{-1/2}\pi_0\int_{-1}^1f_n
+\end{equation}
+で、\cref{eq:15-l1}と第3段より$n^{-1/2}/D_n=O_p(1)$である。分子$N_n=\int_{\abs{\theta-\theta_0}>M_n/\sqrt n}\prod(p_\theta/p_0)(X_i)\,\Pi(\dd\theta)$については、\cref{thm:15-schwartz}の第2段と同じ計算と\cref{eq:15-exp}より
+\[
+E_0[(1-\phi_n)N_n]\le2B\int_{\abs{\theta-\theta_0}>M_n/\sqrt n}e^{-cn(\theta-\theta_0)^2}\dd\theta+2e^{-cn\varepsilon_1^2}
+=\frac{2B}{\sqrt n}\int_{\abs h>M_n}e^{-ch^2}\dd h+2e^{-cn\varepsilon_1^2}
+\]
+で、右辺は$o(n^{-1/2})$である。よって$(1-\phi_n)N_n/D_n=o_p(1)$。$P_0(\phi_n=1)\to0$と合わせて
+\[
+\Pi_n(h\notin C_n\mid X^n)=\frac{N_n}{D_n}=o_p(1).
+\]
+
+\textbf{第5段（全変動）。}事後分布と正規分布を$C_n$に制限して正規化したものを$\Pi_n^C,\mathrm N_n^C$とする。どの確率分布$R$でも$\norm{R-R(\cdot\mid C)}_{\mathrm{TV}}=R(C^c)$なので、
+\[
+\norm{\Pi_n^h-\mathrm N_n}_{\mathrm{TV}}\le\Pi_n^h(C_n^c)+\norm{\Pi_n^C-\mathrm N_n^C}_{\mathrm{TV}}+\mathrm N_n(C_n^c)
+\]
+（$\Pi_n^h$は$h$の事後分布、$\mathrm N_n=\Normal(\Delta_n/I,1/I)$）。第1項は第4段で、第3項は$\Delta_n=O_p(1)$と$M_n\to\infty$で$o_p(1)$である。$\Pi_n^C$の密度は$f_n/a_n$、$\mathrm N_n^C$の密度は$g_n/b_n$で、
+\[
+\frac12\int_{C_n}\Bigl\lvert\frac{f_n}{a_n}-\frac{g_n}{b_n}\Bigr\rvert\le\frac12\int_{C_n}\frac{\abs{f_n-g_n}}{a_n}+\frac12\int_{C_n}g_n\Bigl\lvert\frac1{a_n}-\frac1{b_n}\Bigr\rvert\le\frac{\int_{C_n}\abs{f_n-g_n}}{a_n}
+\]
+（$\abs{a_n-b_n}\le\int\abs{f_n-g_n}$を使った）。\cref{eq:15-l1}より右辺は$o_p(1)$である。
+\end{proof}
+
+\noindent 全変動は、生成元の可算な集合族の上の上限に等しいので、確率変数である。各仮定は、(H1)が独立性と内点（すべての$\abs h\le M_n$が$\Theta$に入る）、(H2)が第1段とスコアの検定、(H3)が第3段と第4段の上界$B$、(H4)が遠くの範囲で使われた。
+
+\noindent\textbf{例。}ベルヌーイ試行で$\Theta=[0,1]$、$\theta_0\in(0,1)$、事前分布がベータ分布$\Be(a,b)$なら、(H2)は$I=1/\{\theta_0(1-\theta_0)\}$、(H3)は密度が$\theta_0$で正で連続、(H4)は\cref{prop:15-compact}で成り立つ。$\Delta_n/I=\sqrt n(\bar X-\theta_0)$なので、結論は「$\theta$の事後分布はほぼ$\Normal(\bar X,\theta_0(1-\theta_0)/n)$」である。(H4)だけを外すと成り立たないことは、\cref{cex:15-curve}の母数を見ればよい。$\theta_0=0$は内点で、DQMと$I=1$、事前密度の連続性はそのままで、事後分布は$\abs h\le\sqrt n$の外へ出る。(H3)の$\pi(\theta_0)>0$を外す例は\cref{ex:15-twopoint}の事前分布、点の質量を置く例は\cref{sec:15-lindley}にある。
+
+\begin{kei}[中心の取り替え、2人の事前分布、局所対立仮説]\label{kei:15-bvm}
+\cref{thm:15-bvm}の(H1)--(H4)を仮定する。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item 推定量$\hat\theta_n$が$\sqrt n(\hat\theta_n-\theta_0)=\Delta_n/I+o_p(1)$（$P_0$の下）をみたすなら、$\bigl\lVert\Pi_n(\theta\in\cdot\mid X^n)-\Normal(\hat\theta_n,1/(nI))\bigr\rVert_{\mathrm{TV}}=o_p(1)$。
+\item (H3)と(H4)をみたす2つの事前分布の事後分布の全変動は$o_p(1)$。
+\item \cref{thm:15-bvm}の結論は、$P_{n,h}$の下の確率収束としても成り立つ。
+\end{enumerate}
+\ \Shoumei
+\end{kei}
+\begin{proof}
+(a) 1対1の変数変換は全変動を変えない。分散が同じ2つの正規分布の全変動は、平均の差が$0$に行けば$0$に行く（シェフェの補題）。三角不等式を使う。(b) 同じ正規分布を経由する。(c) \cref{thm:11-lan}の仮定は(H1)、(H2)なので、\cref{kei:11-lancont}より、$P_{n,0}$の下で$o_p(1)$の量は$P_{n,h}$の下でも$o_p(1)$である。
+\end{proof}
+
+\noindent (a)の$\hat\theta_n$の例は、\cref{thm:10-cramer}や局所リプシッツ型の定理（\cref{thm:10-lip}）の仮定をみたす最尤推定量である。このとき事後分布は近似的に$\Normal(\hat\theta_n,1/(nI))$で、\cref{fig:15-two}の2人はどちらもこの分布に近づく。(c)の下では中心$\Delta_n/I$は$\Normal(h,1/I)$に法則収束する（\cref{kei:11-al}）。
+
+\section{信用区間と点推定}\label{sec:15-ci}
+
+事後分布の$\alpha$分位点を$q_n(\alpha)=\inf\{t:\Pi_n(\theta\le t\mid X^n)\ge\alpha\}$とする。区間$[q_n(\alpha/2),q_n(1-\alpha/2)]$を\emphx{等裾の信用区間}という。信用区間は「データの下で$\theta$がそこにある事後確率」が$1-\alpha$の区間で、「固定した$\theta_0$を含む区間になる、データについての確率」（被覆確率）が$1-\alpha$とは限らない。漸近的には一致する。
+
+\begin{kei}[信用区間の被覆確率と事後中央値]\label{kei:15-ci}
+\cref{thm:15-bvm}の(H1)--(H4)を仮定し、$0<\alpha<1$とする。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $\sqrt n\{q_n(\alpha)-\theta_0\}=\Delta_n/I+z_\alpha/\sqrt I+o_p(1)$（$P_0$の下）。とくに事後中央値$q_n(1/2)$は$\sqrt n$の誤差が$\Delta_n/I+o_p(1)$で、$\Normal(0,1/I)$に法則収束する。
+\item 各$h\in\R$で$P_{n,h}\bigl\{q_n(\alpha/2)\le\theta_0+h/\sqrt n\le q_n(1-\alpha/2)\bigr\}\to1-\alpha$。
+\end{enumerate}
+\ \Shoumei
+\end{kei}
+\begin{proof}
+(a) $F_n(s)=\Pi_n(\sqrt n(\theta-\theta_0)\le s\mid X^n)$とする。\cref{thm:15-bvm}より$\sup_s\abs{F_n(s)-\Phi(\sqrt I(s-\Delta_n/I))}=o_p(1)$。$\eta>0$をとる。$s_\pm=\Delta_n/I+(z_\alpha\pm\eta)/\sqrt I$では$F_n(s_\pm)=\Phi(z_\alpha\pm\eta)+o_p(1)$で、$\Phi(z_\alpha-\eta)<\alpha<\Phi(z_\alpha+\eta)$だから、確率が$1$に近づく事象の上で$s_-\le\sqrt n(q_n(\alpha)-\theta_0)\le s_+$となる。
+
+(b) \cref{kei:11-lancont}より(a)の$o_p(1)$は$P_{n,h}$の下でも成り立つ。事象は
+\[
+z_{\alpha/2}+o_p(1)\le\sqrt I\,h-\Delta_n/\sqrt I\le z_{1-\alpha/2}+o_p(1)
+\]
+と書け（$z_{1-\alpha/2}=-z_{\alpha/2}$）、\cref{kei:11-al}より$P_{n,h}$の下で$\sqrt Ih-\Delta_n/\sqrt I\xrightarrow{d}\Normal(0,1)$である。
+\end{proof}
+
+\noindent (b)は、局所母数のどの固定した$h$でも被覆確率が$1-\alpha$に行くことを言う。(a)の中央値は影響関数が$\dot\ell/I$なので、\cref{prop:12-alreg}により正則（$\theta$が$n^{-1/2}$だけ動いても極限が変わらない）で、分散$1/I$は漸近有効な大きさである。
+
+\subsection*{事後平均には、裾の積分可能性が要る}
+
+全変動が$0$に行っても、平均は収束するとは限らない。事後分布の$w_n$の割合が、距離$d_n$の遠くに残っていれば、全変動は$w_n$程度しか変わらないのに、平均は$w_nd_n$ずれる。事後平均には、事前分布の裾の条件を足す。
+
+\begin{teiri}[事後平均]\label{thm:15-mean}
+\cref{thm:15-bvm}の(H1)--(H4)に加え、(H5) $\int_\Theta\abs\theta\,\Pi(\dd\theta)<\infty$を仮定する。このとき事後平均$\bar\theta_n=\int\theta\,\Pi_n(\dd\theta\mid X^n)$は、$P_0$の下で確率が$1$に近づく事象の上で定まり、
+\[
+\sqrt n(\bar\theta_n-\theta_0)=\frac{\Delta_n}I+o_p(1).\ \Shoumei
+\]
+\end{teiri}
+\begin{proof}
+$\int\abs\theta\,p_n(x^n\mid\theta)\,\Pi(\dd\theta)$は、(H5)より$\mu^n$で積分して有限なので、$\mu^n$-a.e.で有限である。$h$の事後平均を、\cref{thm:15-bvm}の証明の$C_n$の内と外に分ける。
+
+\textbf{外側。}\cref{eq:15-exp}の検定を使うと
+\[
+E_0\Bigl[(1-\phi_n)\int_{\abs{\theta-\theta_0}>M_n/\sqrt n}\sqrt n\abs{\theta-\theta_0}\prod_i\frac{p_\theta}{p_0}(X_i)\,\Pi(\dd\theta)\Bigr]
+\]
+は
+\[
+\frac{2B}{\sqrt n}\int_{\abs h>M_n}\abs he^{-ch^2}\dd h+2\sqrt n\,e^{-cn\varepsilon_1^2}\int\abs{\theta-\theta_0}\,\Pi(\dd\theta)=o(n^{-1/2})
+\]
+以下である（第2項で(H5)を使った）。$D_n$の下界\cref{eq:15-den}と$P_0(\phi_n=1)\to0$より、$E_n^{\mathrm{out}}=\int_{h\notin C_n}\abs h\,\Pi_n^h(\dd h)=o_p(1)$。
+
+\textbf{内側。}
+\[
+\Bigl\lvert\int_{C_n}\frac{hf_n}{a_n}-\int_{C_n}\frac{hg_n}{b_n}\Bigr\rvert\le\frac{\int_{C_n}\abs h\abs{f_n-g_n}}{a_n}+\frac{\int_{C_n}\abs hg_n}{b_n}\cdot\frac{\abs{a_n-b_n}}{a_n}=o_p(1)
+\]
+（\cref{eq:15-l1}の重み$1+\abs h$をここで使う）。$\int_{C_n}hg_n/b_n=\Delta_n/I+o_p(1)$（正規分布の裾の平均は$0$に行く）と、$\Pi_n^h(C_n)\to1$を合わせて、結論を得る。
+\end{proof}
+
+\begin{hanrei}[(H5)だけを外す]\label{cex:15-mean}
+$\Theta=[-1,\infty)$、$P_\theta=\Normal(g(\theta),1)$で、$\theta\in[-1,1]$では$g(\theta)=\theta$、$\theta>1$では$g(\theta)=2+1/\theta$とする。事前密度は\cref{cex:15-curve}と同じで、$\int_1^\infty\theta\cdot\theta^{-3/2}\dd\theta=\infty$だから平均がない。$\theta_0=0$では、(H1)--(H3)は成り立ち、(H4)も成り立つ（$\abs{\theta}\ge\varepsilon$なら$\abs{g(\theta)}\ge\min(\varepsilon,1)$なので、$\abs{\bar X}>\min(\varepsilon,1)/2$を判定にする）。したがって\cref{thm:15-bvm}の結論が成り立つ。しかし$\theta\to\infty$で尤度は$\exp\{-n(\bar X-2)^2/2\}>0$に近づき、事後分布の$\abs\theta$の積分は、すべての$n$とすべての標本で$\infty$である。事後平均は$+\infty$になる。
+\end{hanrei}
+
+\begin{pointbox}[ベイズの結果と頻度論の結果の対応]
+全変動の収束（\cref{thm:15-bvm}）から出るのは、分位点（\cref{kei:15-ci}）と、事後分布の有界な関数の積分である。平均や分散のような有界でない量には、裾の条件（\cref{thm:15-mean}の(H5)、\cref{enshu:15-C1}）が別に要る。
+\end{pointbox}
+
+\section{非正則な場合：一様分布}\label{sec:15-unif}
+
+$X_i$が$(0,\theta)$の一様分布に従うモデルは、DQMでない（\cref{cex:11-unif}）。事後分布の形も正規分布にならない。$p_n(x^n\mid\theta)=\theta^{-n}\ind_{\{\theta\ge x_{(n)}\}}$（$x_{(n)}$は最大値）だからである。
+
+\begin{meidai}[一様分布の事後分布]\label{prop:15-unif}
+(H1) $X_i$は独立に$(0,\theta_0)$の一様分布に従う。(H2) $\Pi$は$(0,\infty)$の上の確率分布で、$\theta_0$のある近傍ではルベーグ密度$\pi$をもち、$\pi$は$\theta_0$で連続で$\pi(\theta_0)>0$。$u=n(\theta-X_{(n)})$の事後分布は、$P_{\theta_0}^\infty$-a.s.に、平均$\theta_0$の指数分布に全変動で収束する。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$M=X_{(n)}$と書く。$M\to\theta_0$（a.s.）である（$P(M\le\theta_0-\eta)=(1-\eta/\theta_0)^n$は和が有限）。$\delta>0$を、$(\theta_0-2\delta,\theta_0+2\delta)$で$\pi$が正の下界と上界をもつように小さくとる。大きい$n$で$\theta_0-\delta<M\le\theta_0$である。$\theta\in[M,M+\delta]$の部分では、尤度に$M^n$を掛けると$(M/\theta)^n=(1+u/(nM))^{-n}$で、$0\le u\le n\delta$である。$\log(1+v)\ge v/(1+v)$より、$v=u/(nM)\le\delta/M$で$(1+v)^{-n}\le\exp\{-u/(M+\delta)\}\le\exp\{-u/(\theta_0+\delta)\}$。右辺は可積分で、$(1+u/(nM))^{-n}\to e^{-u/\theta_0}$、$\pi(M+u/n)\to\pi(\theta_0)$なので、優収束定理より、正規化していない事後密度
+\[
+r_n(u)=(1+u/(nM))^{-n}\,\pi(M+u/n)\,\ind_{\{u\le n\delta\}}
+\]
+は$\pi(\theta_0)e^{-u/\theta_0}$に$L^1$で収束する。残り（$\theta>M+\delta$）の尤度の積分は$\Pi$について$(M/(M+\delta))^n$以下である。これを$u$の目盛りに直すと$\dd\theta=\dd u/n$なので$n$倍になるが、$n(M/(M+\delta))^n\to0$である。したがって、正規化定数は$\pi(\theta_0)\theta_0$に収束し、遠くの事後確率は$0$に行き、密度の$L^1$収束から全変動の収束が出る。
+\end{proof}
+
+\noindent \cref{thm:15-bvm}と比べる。壊れるのは(H2)だけで、そのために3つのことが変わる。目盛りは$\sqrt n$でなく$n$、極限は指数分布、中心は「スコアの和」でなく台の端$X_{(n)}$（下から$\theta_0$に近づく）である。それでも信用区間の被覆確率は崩れない。$n(\theta_0-X_{(n)})/\theta_0$も率$1$の指数分布に収束するので、$u$の事後分布の分位点で作る区間$[M+a\hat\theta/n,\,M+b\hat\theta/n]$（$\hat\theta$は$\theta_0$の一致推定量で、たとえば$X_{(n)}$。$0\le a<b$）の被覆確率は$e^{-a}-e^{-b}$に行き、事後確率と一致する。これはこの例の形によるもので、非正則な問題で一般に一致するわけではない。
+
+\section{モデルが誤っている場合}\label{sec:15-miss}
+
+真の分布$P$がモデルに含まれないときも、\cref{eq:15-bayes}は計算できる。事後分布はどこに集まり、幅はどうなるか。集まる先は、\cref{kei:10-miss}の擬似真値$\theta^*$（$K$を最小にする点）が自然な候補である。幅は、推定量の分散と合わない。
+
+\begin{reidai}[分散を取り違えた正規モデル]\label{reidai:15-var}
+モデルは$X_i\sim\Normal(\theta,1)$、事前分布は$\Normal(0,\tau^2)$とする。真には$X_i\sim\Normal(\theta_0,4)$である。事後分布を求め、事後分布の分散と事後平均の分散を比べよ。事前分布が平坦な極限（$\tau\to\infty$）で、$95\%$信用区間の被覆確率を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:15-var}
+モデル上は$\bar X\mid\theta\sim\Normal(\theta,1/n)$が十分統計量なので、事後分布は
+\[
+\Normal\Bigl(\frac{n\bar X}{n+\tau^{-2}},\ \frac1{n+\tau^{-2}}\Bigr).
+\]
+事後分散は$1/(n+\tau^{-2})$（データによらない）。真の分布の下で$\bar X\sim\Normal(\theta_0,4/n)$なので、事後平均の分散は$\{n/(n+\tau^{-2})\}^2\cdot4/n$で、比は$4n/(n+\tau^{-2})\to4$。事後分布は推定のばらつきを$4$分の$1$に見積もる。$\tau\to\infty$では信用区間は$\bar X\pm1.96/\sqrt n$で、
+\[
+P\bigl(\abs{\bar X-\theta_0}\le1.96/\sqrt n\bigr)=P\Bigl(\abs Z\le\frac{1.96}2\Bigr)=2\Phi(0.98)-1=1-2\times0.1635=\mathbf{0.673}
+\]
+（付表より$1-\Phi(0.98)=0.1635$）。どの$n$でも$95\%$でなく約$67\%$である。
+\end{kaitou}
+
+\noindent 一般には次の形になる。$A=-P\,\partial_\theta^2\log p_{\theta^*}$（モデルの対数尤度の曲がり方）、$B=P(\partial_\theta\log p_{\theta^*})^2$とする。クレインとファン・デル・ファールトは、$\theta^*$がただ1つで、モデルの滑らかさ、検定、事前分布の条件をみたすとき、$\sqrt n(\theta-\theta^*)$の事後分布が、中心がデータで決まる正規分布（分散$1/A$）に全変動で近づくことを示した\cite{kleijnvandervaart2012}\ \Inyou。一方、最尤推定量の漸近分散はサンドイッチ分散$B/A^2$である（\cref{kei:10-miss}）。$A=B$（モデルが正しいときの情報量の等式）でなければ、2つは一致しない。上の例は$A=1$、$B=4$である。
+
+\subsection*{母数が無限次元の場合}
+
+\noindent \cref{thm:15-doob}の型の結論は、母数が関数や分布のような無限次元でも定式化できる。しかし、特定の$\theta_0$での一致性は、事前分布がその近くに広く質量を置いていても成り立たないことがある。ディアコニスとフリードマンは、誤差の分布が未知の位置の推定で、ディリクレ過程の事前分布を使うと事後分布が一致しない例を扱った\cite{diaconisfreedman1986}\ \Inyou。有限次元の定理の直観は、そのまま使えない。
+
+\section{ジェフリーズ・リンドレーのパラドックス}\label{sec:15-lindley}
+
+\cref{thm:15-bvm}は、事前分布が$\theta_0$の近くに密度をもつ場合の話である。仮説検定では$H_0\colon\theta=0$という1点に正の確率を置くので、(H3)が破れる。このとき$p$値とベイズの判断は、漸近的にも一致しない。
+
+$X_i\sim\Normal(\theta,1)$で、$H_1$では$\theta$に密度$\pi_1$の事前分布を置く。ベイズ因子は$\mathrm{BF}_{01}=m_0/m_1$（$m_j$は仮説$H_j$の下のデータの密度）で、十分統計量$\bar X$の密度の比になる。$z=\sqrt n\,\bar x$とする。
+
+\begin{meidai}[$z$を固定するとベイズ因子は$\sqrt n$の速さで大きくなる]\label{prop:15-lindley}
+(H) $\pi_1$は有界な密度で、$0$で連続で$\pi_1(0)>0$。$z$を固定し$\bar x=z/\sqrt n$とすると
+\[
+\mathrm{BF}_{01}=\frac{\sqrt n\,\varphi(z)}{\pi_1(0)}\{1+o(1)\},\qquad\varphi(z)=\frac{e^{-z^2/2}}{\sqrt{2\pi}}.\ \Shoumei
+\]
+\end{meidai}
+\begin{proof}
+$H_0$の下で$\bar X\sim\Normal(0,1/n)$なので、$m_0=\sqrt n\,\varphi(\sqrt n\bar x)=\sqrt n\,\varphi(z)$。$H_1$の下では
+\[
+m_1=\int\sqrt n\,\varphi\bigl(\sqrt n(\bar x-\theta)\bigr)\pi_1(\theta)\,\dd\theta=\int\varphi(z-v)\,\pi_1(v/\sqrt n)\,\dd v\quad(v=\sqrt n\theta).
+\]
+$\pi_1$は有界で$0$で連続だから、優収束定理より$m_1\to\pi_1(0)\int\varphi=\pi_1(0)$。比をとる。
+\end{proof}
+
+\noindent $\sqrt n$が出る場所は1つである。$H_0$の下の$\bar X$の密度は幅$1/\sqrt n$の山で高さが$\sqrt n$の程度、$H_1$の下の密度は幅が$\pi_1$で決まるので高さが定数の程度である。$p$値は$z$だけで決まるから、$z=1.96$（両側$p=0.05$）に保って$n\to\infty$とすると、ベイズ因子は$H_0$を支持する側に発散する。$\pi_1=\Normal(0,\tau^2)$なら$\bar X$の$H_1$の下の分布は$\Normal(0,\tau^2+1/n)$で、厳密に
+\[
+\mathrm{BF}_{01}=\sqrt{1+n\tau^2}\,\exp\Bigl\{-\frac{z^2}2\cdot\frac{n\tau^2}{1+n\tau^2}\Bigr\}
+\]
+である。$\tau=1$、$z=1.96$では、$n=100$で$\sqrt{101}=10.05$、指数は$1.9208\times100/101=1.902$、付表より$e^{1.902}=2.7183\times2.4596\times1.002=6.70$で、$\mathrm{BF}_{01}=\mathbf{1.50}$。$n=10000$では$100.0/6.82=\mathbf{14.7}$（付表より$e^{0.92}=2.5093$）。事前のオッズが$1$なら、$H_0$の事後確率は$1.50/2.50=0.60$から$14.7/15.7=0.94$へ増える。
+
+\noindent これは矛盾ではない。$p$値は「$H_0$の下でこれ以上の$\abs z$が出る確率」、事後確率は「$H_0$と$H_1$のどちらがデータをよく説明するか」で、問いが違う。また、$\theta=0$が真なら$z$は固定されず$\Normal(0,1)$に従い、$\mathrm{BF}_{01}\to\infty$（確率収束）となって$H_0$を正しく支持する。ベイズ因子の定義と使い方の初等的な説明は、既存ノート「ベイズ推定と損失関数」にある。
+
+\section{数値実験：全変動の減り方}\label{sec:15-sim}
+
+ベルヌーイ試行（$\theta_0=0.3$）で、\cref{thm:15-bvm}の全変動$T_n=\norm{\Pi_n-\Normal(\bar X,\theta_0(1-\theta_0)/n)}_{\mathrm{TV}}$と、2人の事前分布$\Be(2,8)$、$\Be(8,2)$の事後分布どうしの全変動$D_n$を調べた（\cref{kei:15-bvm}(b)）。事後分布はベータ分布なので、各標本で格子の上の数値積分により計算できる。シード20261238、$n$ごとに2000回の反復とし、\cref{thm:15-bvm}では速さは分からないが、この型のモデルでは誤差が$1/\sqrt n$の程度と予想して、次の合否の基準を結果を見る前に決めた。(C1) 平均の全変動（3つの事前分布それぞれと$D_n$）が$n$について単調に減る。(C2) $n=400,1600$で$T_n$と$D_n$の平均の比$n\to4n$が$[1.6,2.4]$に入る。(C3) 平均の相対標準誤差が$0.02$以下。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{平均の全変動（2000回）}\label{tab:15-sim}
+\begin{tabular}{rcccc}
+\toprule
+$n$ & $\Be(2,8)$ & $\Be(8,2)$ & 一様$\Be(1,1)$ & 2人の差$D_n$ \\
+\midrule
+25 & 0.212 & 0.584 & 0.0664 & 0.725 \\
+100 & 0.103 & 0.378 & 0.0311 & 0.465 \\
+400 & 0.0508 & 0.206 & 0.0155 & 0.253 \\
+1600 & 0.0252 & 0.105 & 0.0077 & 0.130 \\
+6400 & 0.0126 & 0.0529 & 0.0038 & 0.065 \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.66\linewidth]{第1版/figs/ch15_tv.pdf}
+\caption{全変動の平均（両対数目盛り）。破線は$n^{-1/2}$の傾き。}
+\label{fig:15-sim}
+\end{figure}
+
+3つの基準はすべて満たした。$n=400,1600$での比は$1.95$から$2.02$で、標準誤差の平均に対する比は最大$0.015$だった。全変動は$n$を4倍にするとほぼ半分になった。これは\cref{thm:15-bvm}の主張（$0$への収束）より強い速さの観察で、証明の代わりではない。偏った事前分布では$n=25$の全変動が大きく、正規近似を使うには事前分布の影響も見積もる必要がある。
+
+\section{演習}\label{sec:15-ex}
+
+\noindent A は確認、B は標準、C は発展である。時間は目安である。付表の値は必要に応じて用いてよい。
+
+\begin{enshu}\label{enshu:15-A1}\Nan{A}（目安10分。道具：\cref{thm:15-bvm,kei:15-bvm}）\quad
+成功確率$\theta$のベルヌーイ試行を独立に100回行い、40回成功した。事前分布は$\Be(2,2)$とする。事後分布と事後平均を求め、正規近似による$95\%$の信用区間を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:15-A2}\Nan{A}（目安10分。道具：\cref{thm:15-bvm}）\quad
+$X_i$は独立に率$\lambda$の指数分布に従い、事前密度は$e^{-\lambda}$（$\lambda>0$）とする。$n=64$、$\bar x=0.5$のとき、事後分布を求め、情報量$I(\lambda)$を使う正規近似の$95\%$信用区間を作れ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:15-A3}\Nan{A}（目安10分。道具：\cref{prop:15-lindley}の直後の厳密な式）\quad
+$X_i\sim\Normal(\theta,1)$で、$H_0\colon\theta=0$、$H_1\colon\theta\sim\Normal(0,1)$とする。$n=400$、$\bar x=0.1$のとき、両側$p$値と$\mathrm{BF}_{01}$を求め、事前のオッズが$1$のときの$H_0$の事後確率を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:15-B1}\Nan{B}（目安20分。道具：大数の強法則、ランダムウォーク）\quad
+\cref{ex:15-twopoint}のモデルと事前分布で、(1) 真の値が$0.6$のとき、事後分布はどうなるか。(2) 真の値が$0.5$のときはどうか。(3) $0.6$のときに集まる点は、どのような意味で$0.6$に近いか。$K(\theta)$の値を計算して答えよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:15-B2}\Nan{B}（目安25分。道具：\cref{eq:15-bayes}、\cref{prop:15-unif}）\quad
+$X_i$は$(0,\theta)$の一様分布に従い、事前「密度」を$1/\theta$（非正則）とする。(1) $n\ge1$で事後分布が定まることと、$P(\theta>t\mid x)=(x_{(n)}/t)^n$（$t\ge x_{(n)}$）を示せ。(2) $95\%$の片側の信用上限$t^*$を求め、被覆確率がちょうど$0.95$であることを示せ。(3) $n=50$、$x_{(n)}=2.0$で$t^*$を、厳密な式と指数分布の近似の両方で計算せよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:15-B3}\Nan{B}（目安30分。道具：\cref{kei:10-miss}）\quad
+モデルは率$\lambda$の指数分布、事前密度$e^{-\lambda}$。真には密度$4xe^{-2x}$（$x>0$）である。(1) 擬似真値$\lambda^*$、事後分布、事後分散の主要項を求めよ。(2) 最尤推定量$1/\bar X$の漸近分散を求めよ。(3) 正規近似の$95\%$信用区間（中心$1/\bar X$、分散は事後分散の主要項）の被覆確率の極限を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:15-B4}\Nan{B}（目安25分。道具：チェビシェフの不等式）\quad
+$X_i$は平均$\theta>0$のポアソン分布に従う。$\theta_0>0$と$\varepsilon>0$（$\varepsilon<\theta_0$）について、$\theta_0$と$\{\theta>0:\abs{\theta-\theta_0}\ge\varepsilon\}$を分ける一様一致検定を作り、誤りを評価せよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:15-B5}\Nan{B}（目安15分。道具：\cref{kei:15-ci}）\quad
+\cref{thm:15-bvm}の(H1)--(H4)の下で、真の母数が$\theta_0+h/\sqrt n$であるとき、$95\%$の等裾の信用区間が$\theta_0$を含む確率の極限を求めよ。$\sqrt I\,h=1$で数値を計算し、$\theta_0$の検定としての意味を述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:15-C1}\Nan{C}（目安50分。道具：\cref{thm:15-mean}の証明）\quad
+\cref{thm:15-bvm}の(H1)--(H4)に加えて$\int\theta^2\,\Pi(\dd\theta)<\infty$を仮定する。$n\Var(\theta\mid X^n)\to1/I$（$P_0$の下で確率収束）を示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:15-C2}\Nan{C}（目安45分。道具：\cref{thm:15-schwartz}、\cref{prop:15-compact}）\quad
+$\Theta$を$\R^k$の有界閉集合とする。モデルは識別可能で、密度$p_\theta(x)$はすべての$x$で正かつ$\theta$について連続、各$\theta_0$で$P_{\theta_0}\sup_{\theta\in\Theta}\abs{\log(p_\theta/p_{\theta_0})}<\infty$とする。事前分布は$\Theta$の点のどの近傍にも正の確率を置くとする。すべての$\theta_0\in\Theta$で、事後分布が一致することを示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:15-C3}\Nan{C}（目安50分。道具：\cref{prop:15-unif}の証明）\quad
+$X_i$は密度$e^{-(x-\theta)}\ind_{\{x\ge\theta\}}$に従い（$\theta\in\R$）、事前分布は確率分布で、真の値$\theta_0$の近くに$\theta_0$で連続で正の密度をもつ。$u=n(X_{(1)}-\theta)$の事後分布が、率$1$の指数分布に全変動で収束すること（a.s.）を示せ。片側の$95\%$信用下限の被覆確率の極限も求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:15-C4}\Nan{C}（目安40分。道具：大数の強法則）\quad
+母数が有限個$\theta_1,\dots,\theta_k$で、事前分布は各点に正の確率を置く。データは独立に分布$P_0$に従い（モデルに含まれるとは限らない）、密度$p_0$をもつ。$K_j=P_0\log(p_0/p_j)$はすべて有限で、最小になる$j^*$がただ1つとする。(1) $j\ne j^*$について$n^{-1}\log\{\Pi_n(\theta_j)/\Pi_n(\theta_{j^*})\}\to-(K_j-K_{j^*})$（a.s.）を示し、$\Pi_n(\theta_{j^*})\to1$を導け。(2) 最小になる点が2つあると何が起きるか、例を1つ挙げよ。
+\end{enshu}
+
+\begin{summarybox}
+\begin{itemize}
+\item 事後分布は同時分布$Q$の条件付き分布で、密度があれば\cref{eq:15-bayes}である。収束を言うときは、$Q$、固定した$P_0$、局所母数$P_{n,h}$のどれの下かを決める。
+\item ドゥーブ（\cref{thm:15-doob}）：可算生成、識別可能性、可測性（と連続性、または(K4)）の下で、事前分布で測って$\Pi$-a.e.の$\theta_0$で事後分布は一致する。特定の$\theta_0$については何も言わない。
+\item シュワルツ（\cref{thm:15-schwartz}）：カルバック・ライブラー台と一様一致検定があれば、その$\theta_0$で一致する。分母は大数の法則、分子は検定で抑える。
+\item BvM（\cref{thm:15-bvm}）：独立同分布、内点、DQM、$I>0$、事前密度の連続性と正値性、一様一致検定の下で、$\sqrt n(\theta-\theta_0)$の事後分布は$\Normal(\Delta_n/I,1/I)$に全変動で近づく。
+\item 信用区間の被覆確率は局所母数のもとで$1-\alpha$に行く。事後平均には、さらに$\int\abs\theta\,\Pi<\infty$が要る。
+\item 一様分布では指数分布型、誤ったモデルでは事後分散と推定量の分散がずれ、1点に質量を置く検定ではベイズ因子が$p$値と食い違う。
+\end{itemize}
+\textbf{訳語}：事後分布（posterior distribution）、ベイズ因子（Bayes factor）、一様一致検定（uniformly consistent test）、信用区間（credible interval）、被覆確率（coverage probability）、非正則な事前分布（improper prior）。
+\end{summarybox}
+
+\begin{linkbox}
+\textbf{この冊}：\cref{ch:12}の局所漸近ミニマックス定理の下界では、極限の実験の上で事後分布を使った。この章は、有限の$n$の事後分布が同じ形の正規分布に近づくことを示した。第16章（予定）の情報量規準BICは、周辺尤度$m_n$の漸近展開から出る。\textbf{第I巻}：ベイズ解と事後リスクは第6章にある。\textbf{文献}：シュワルツの定理は\cite{schwartz1965}、ドゥーブの定理は\cite{doob1949}、ルカムの初期の仕事は\cite{lecam1953}。教科書では\cite{vandervaart1998}。$p$値とベイズ因子の食い違いはリンドレー\cite{lindley1957}が論じた。
+\end{linkbox}
