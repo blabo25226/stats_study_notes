@@ -346,6 +346,9 @@ check("leak small c*a0 is not enough", leak_cdf(1e-3, 20.0, 1.0, 0.5) < 1e-3)
 conc = [leak_cdf(a0_, 1.0, 1.0, a0_ + 0.01) for a0_ in (1e-1, 1e-2, 1e-3, 1e-5)]
 check("leak a0 to 0 (c=1)", all(x < y for x, y in zip(conc, conc[1:])) and conc[-1] > 0.99)
 check("leak a0 to 0 (c=20)", leak_cdf(1e-12, 20.0, 1.0, 0.01) > 0.99)
+# 本文の数値（b=1, c=20 の P(Y<0.5)）
+check("leak text a0=1e-3", 0.5e-4 < leak_cdf(1e-3, 20.0, 1.0, 0.5) < 2e-4)
+check("leak text a0=1e-10", abs(leak_cdf(1e-10, 20.0, 1.0, 0.5) - 0.95) < 0.01)
 
 # 系の例題：自明な上界 1/4 は系の上界より小さい
 check("trivial bound", 8 * 801 / 100**2 > 0.25)
