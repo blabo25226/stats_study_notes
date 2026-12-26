@@ -1,0 +1,673 @@
+% ===== 第3章 実用的識別可能性とゆるいモデル =====
+\setcounter{chapter}{2}
+\chapter{実用的識別可能性とゆるいモデル}
+\label{ch:03}
+
+\begin{goalbox}
+\begin{itemize}[leftmargin=*]
+\item ガウス誤差の微分方程式モデルで、尤度からフィッシャー情報行列を導き、感度の方程式で計算できる。
+\item 情報行列の逆行列とクラメール・ラオの不等式が何を言い、何を言わないかを説明できる。
+\item プロファイル尤度を最大化で計算し、区間が両側で閉じる、片側に開く、両側に開く、の違いを読める。区間の確率の保証に必要な仮定を言える。
+\item 情報行列の固有値が何桁にも広がるモデル（ゆるいモデル、sloppy model）について、母数の測り方で変わる量と変わらない量を区別できる。
+\end{itemize}
+\end{goalbox}
+
+\noindent\textbf{前提}：第2章（構造的識別可能性）、常微分方程式（M5）、統計検定1級程度の数理統計。引く結果は、PR9第8章（情報行列と識別可能性、プロファイル尤度）、ST1の第5章（クラメール・ラオ）と第9、10、13章（漸近理論）、MB1第5章（酵素反応）である。第1章、第8章は予定で、要ることはこの章の中で述べる。
+
+第2章で調べたのは、誤差のないデータで母数が決まるかであった。実際のデータは有限個で誤差がある。構造的には識別可能でも、誤差の大きさに比べて出力がほとんど変わらない母数の動かし方があれば、推定値は大きく揺れる。この性質を\emphx{実用的識別可能性}（practical identifiability）の問題という。これはモデルだけでは決まらず、観測の時刻、誤差の大きさ、真の母数、得られたデータに依存する。
+
+\begin{table}[ht]
+\centering\small
+\caption{この章の記号}
+\label{tab:03-symbols}
+\begin{tabular}{L{40mm}L{112mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$\theta\in\Theta\subset\R^p$ & 未知の母数（$p$個） \\
+$y(t;\theta)$、$t_1,\dots,t_n$ & 誤差のない出力と観測の時刻 \\
+$f(\theta)$ & 出力を並べたベクトル$(y(t_1;\theta),\dots,y(t_n;\theta))^\top$。\cref{sec:03-sens}の$f(x,\theta)$は微分方程式の右辺 \\
+$Y=f(\theta)+\varepsilon$、$\sigma$ & データ。$\varepsilon\sim\Normal(0,\sigma^2E_n)$（$E_n$は単位行列）、$\sigma>0$は既知 \\
+$X=Df(\theta)$ & $n\times p$の\emphx{感度行列}。$X_{ij}=\partial y(t_i;\theta)/\partial\theta_j$ \\
+$I(\theta)$ & フィッシャー情報行列 \\
+$d(\psi)$、$q$ & 尤離度と区間の閾値（第2章の$q$は捕捉効率（capture efficiency）で、別の量） \\
+$A,k$ & 出力の大きさと速さ。$Ae^{-kt}$、$A(1-e^{-kt})$ \\
+$T$、$z=e^{-kT}$、$a=1+z$ & 観測の間隔と、それで書き直した母数 \\
+$s$、$\delta$、$\mu$ & 合成の速さ、分解の速さ、希釈の速さ（\cref{sec:03-ident}） \\
+$\eta$ & \cref{sec:03-sloppy}では2つの速さの差$k_2-k_1$ \\
+$m$、$P$、$r$ & \cref{sec:03-ident,sec:03-reduce}ではmRNAとタンパク質の量、タンパク質の合成の速さ。$P(\cdot)$は確率 \\
+$m$、$r$ & \cref{sec:03-coverage}では時刻の数と繰り返しの数。\cref{sec:03-sloppy}の表では$m$は項の数 \\
+$\varepsilon$ & 測定誤差。\cref{sec:03-reduce}の酵素反応だけはMB1の小さい量$E_0/(S_0+K_M)$ \\
+$\rho$ & \cref{sec:03-fisher,sec:03-param}では感度の2列の相関$I_{12}/\sqrt{I_{11}I_{22}}$（推定量の相関はその符号を変えたもの。第2章の$\rho=k/\delta$とは別。\cref{sec:03-reduce}のテレグラフモデルの小節だけは第2章の$\rho$） \\
+$\kappa_{\mathrm{on}},\kappa_{\mathrm{off}}$、$m_j$、$r_j$ & \cref{sec:03-reduce}のテレグラフモデルの小節だけで使う。$k_{\mathrm{on}}/\delta$、$k_{\mathrm{off}}/\delta$、階乗モーメントとその比$m_j/m_{j-1}$ \\
+$\mu_0$、$\mu$ & \cref{sec:03-fisher,sec:03-coverage}と演習では観測の平均ベクトル（$\mu_0=f(\theta_0)$）。上の行の希釈の速さとは別 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\noindent\textbf{証明せずに使う定理}。(Q1) 常微分方程式$\dot x=f(x,\theta)$の右辺が、$(x,\theta)$の開集合の上で$C^r$級（$r\ge1$）なら、解は時刻、初期値、母数の$C^r$級の関数で、解が区間$[0,T]$で存在する（初期値、母数）の組の集合は開いている\cite{coddington1955}。これは第2章の(Q1)に、初期値への依存と開集合の主張を加えた強い形である。ほかの冊の定理は、使う所で仮定を確かめる。
+
+\section{細長い谷}
+\label{sec:03-valley}
+
+遺伝子の働きを時刻$0$に始めると、mRNA（遺伝子の情報を写した分子）が増え始める。合成の速さを$s>0$、分解の速さを$k>0$とすると、量$m$は$\dot m=s-km$、$m(0)=0$に従い、$A=s/k$として
+\begin{equation}\label{eq:03-sat}
+m(t)=A\,(1-e^{-kt})
+\end{equation}
+である。$A$は長い時間がたったあとの量、$k$はそこへ近づく速さを表す。$m(t)$がわかれば$A=\lim_{t\to\infty}m(t)$と$k=m'(0)/A$が決まるので、第2章の意味で$(A,k)$は$(0,\infty)^2$の上で大域的に識別できる。ところが観測が立ち上がりの短い時間だけだと、$kt$が小さく$m(t)\approx Akt$で、データはほぼ積$Ak=s$だけを教える。
+
+\cref{fig:03-valley}は、$(A,k)=(10,0.5)$を真の値として、$t=0.1,0.2,\dots,0.8$で観測した場合である（$\sigma=0.05$、図では誤差を加えない値をデータにした）。左は対数尤度の下がり方の等高線で、曲線$Ak=5$に沿う細長い谷になる。右は、この谷の上の離れた3点が与える曲線で、観測した区間ではほとんど重なり、その外で大きく分かれる。この章は、この谷の長さと向きを数で表す。
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.98\linewidth]{第1版/figs/ch03_valley.pdf}
+\caption{左：$d(A,k)=\sum_i\{m_0(t_i)-A(1-e^{-kt_i})\}^2/\sigma^2$の等高線（$m_0$は真の曲線、点は真の値、破線は$Ak=5$）。右：谷の上の3点の曲線。灰色の帯が観測した区間}
+\label{fig:03-valley}
+\end{figure}
+
+\section{尤度、情報行列、クラメール・ラオ}
+\label{sec:03-fisher}
+
+\subsection*{確率モデルから尤度へ}
+
+推定の話は確率モデルから始める。時刻$t_i$の測定値を確率変数$Y_i=y(t_i;\theta)+\varepsilon_i$とし、$\varepsilon_i$は独立に$\Normal(0,\sigma^2)$とする。$\sigma$は既知とする。このとき$Y_i\sim\Normal(y(t_i;\theta),\sigma^2)$が独立なので、密度の積から尤度
+\[
+L(\theta)=(2\pi\sigma^2)^{-n/2}\exp\Bigl\{-\frac1{2\sigma^2}\abs{Y-f(\theta)}^2\Bigr\},\qquad
+\ell(\theta)=\log L(\theta)=-\frac1{2\sigma^2}\abs{Y-f(\theta)}^2+\text{定数}
+\]
+を得る。最尤推定は残差平方和（sum of squares）$\mathrm{RSS}(\theta)=\abs{Y-f(\theta)}^2$の最小化である。
+
+\begin{teiri}[ガウス誤差モデルの情報行列]\label{thm:03-fisher}
+(H1) $\Theta\subset\R^p$は開集合。(H2) 各$y(t_i;\cdot)$は$\Theta$上$C^1$級。(H3) $\varepsilon\sim\Normal(0,\sigma^2E_n)$で、$\sigma$は既知、法則は$\theta$によらない。このときスコアは$\nabla\ell(\theta)=\sigma^{-2}X^\top\{Y-f(\theta)\}$、$\E_\theta\nabla\ell(\theta)=0$で、
+\begin{equation}\label{eq:03-I}
+I(\theta):=\E_\theta\bigl[\nabla\ell\,\nabla\ell^\top\bigr]=\frac1{\sigma^2}X^\top X=\frac1{\sigma^2}\sum_{i=1}^n\nabla_\theta y(t_i;\theta)\,\nabla_\theta y(t_i;\theta)^\top
+\end{equation}
+である。$\operatorname{rank}I(\theta)=\operatorname{rank}X$で、$I(\theta)v=0$と$Xv=0$は同値である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(H2)より$\ell$を合成関数の微分で$\theta_j$について微分すると$\sigma^{-2}\sum_i\{Y_i-y(t_i;\theta)\}X_{ij}$になる。(H3)より$r=Y-f(\theta)$は平均$0$、共分散$\sigma^2E_n$なので、$\E\nabla\ell=0$、$\E[\nabla\ell\nabla\ell^\top]=\sigma^{-4}X^\top\E[rr^\top]X=\sigma^{-2}X^\top X$。(H1)は各点で全方向の微分が取れることに使った。$v^\top I v=\sigma^{-2}\abs{Xv}^2$だから$Iv=0$なら$Xv=0$で、逆は$I=\sigma^{-2}X^\top X$を$v$に掛けて出る。零空間が一致するので階数も一致する。
+\end{proof}
+
+行列の第$j$列は、母数$\theta_j$を少し動かしたときに$n$個の出力がどう変わるかである。列がすべて$0$でなくても、ある列がほかの列の1次結合に近ければ、その組み合わせの方向に母数を動かしても出力はほとんど変わらない。これが谷である。仮定の役割を見るため、(H3)だけを外し、分散が母数で変わる$Y\sim\Normal(0,\theta)$（$\theta>0$、$f\equiv0$）を考える。$f$は微分できて$X=0$だが、情報量は$1/(2\theta^2)>0$で、\cref{eq:03-I}は成り立たない。誤差の大きさが母数に依存するモデルには、別の計算が要る。
+
+\subsection*{分散の下限}
+
+情報行列の逆行列は、推定量の分散の下限を与える。これを使うには、微分と積分の交換を確かめる必要がある。
+
+\begin{meidai}[ガウス誤差モデルのクラメール・ラオ]\label{prop:03-cr}
+\cref{thm:03-fisher}の(H1)--(H3)に加え、次を仮定する。(H4) $I(\theta_0)$は正則。(H5) $\delta(Y)$は、$\theta_0$の近傍の$\theta$で$\E_\theta\delta=\tau(\theta)$をみたす。(H6) $\mu_0=f(\theta_0)$の$\R^n$での近傍にあるすべての$\mu$で、$Y\sim\Normal(\mu,\sigma^2E_n)$のとき$\E\,\delta(Y)^2<\infty$。このとき
+\begin{equation}\label{eq:03-cr}
+\Var_{\theta_0}\delta\ge\nabla\tau(\theta_0)^\top I(\theta_0)^{-1}\nabla\tau(\theta_0).
+\end{equation}
+とくに$\theta_j$の不偏推定量の分散は$[I(\theta_0)^{-1}]_{jj}$以上である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+ST1の命題5.18を使う。$\delta$の不偏性と分散の有限性は$\theta_0$の近くでしか仮定していないので、母数の集合$\Theta$を、(H5)が成り立ち$f(\theta)$が(H6)の近傍に入るような$\theta_0$の開近傍に取り替えて適用する。命題の仮定は、母数の集合が開（(H1)）、各座標方向で密度が微分できる（(H2)）、$f=1$と$f=\delta$について$\int fp_\theta$が積分記号下で微分できる、スコアが2乗可積分で$I$が正則（\cref{thm:03-fisher}、(H4)）である。交換を確かめる。$\varphi_\mu$を$\Normal(\mu,\sigma^2E_n)$の密度とする。$r>0$を小さくとる。すべての成分で$\abs{\mu_i-\mu_{0i}}\le r$なら、$e^{y_ih/\sigma^2}\le e^{y_ir/\sigma^2}+e^{-y_ir/\sigma^2}$（$\abs h\le r$）を成分ごとに使って
+\[
+\varphi_\mu(y)\le C\sum_{\epsilon\in\{-1,1\}^n}\varphi_{\mu_0+r\epsilon}(y)
+\]
+となる定数$C$がある。$\partial_{\mu_i}\varphi_\mu=\sigma^{-2}(y_i-\mu_i)\varphi_\mu$なので、$\abs{\delta\,\partial_{\mu_i}\varphi_\mu}$は$C'\abs{\delta(y)}(1+\abs y)\sum_\epsilon\varphi_{\mu_0+r\epsilon}(y)$で抑えられる。(H6)により各$\epsilon$で$\int\delta^2\varphi_{\mu_0+r\epsilon}<\infty$だから、コーシー・シュワルツの不等式でこの優関数は可積分である。よって優収束定理により、$\int\delta\varphi_\mu\dd y$は$\mu$について連続な偏導関数をもち、積分記号下で微分できる。$\mu=f(\theta)$（$f$は$C^1$級）との合成で$\theta$についても同じになる。$\delta=1$も同じである。
+\end{proof}
+
+\noindent (H6)は、$\delta$が有界か、高々多項式の増大をするなら成り立つ。
+
+下限の読み方には2つの注意がある。第1に、不偏推定量についての主張である。非線形なモデルの最尤推定量は一般に偏りをもつので、$[I^{-1}]_{jj}$を「分散の保証された下限」として読むことはできない。定数を返す推定量は分散が$0$である。第2に、逆行列の対角成分は、情報行列の対角成分の逆数より大きい。$\theta_j$と残りに$I$を分けると
+\begin{equation}\label{eq:03-schur}
+[I^{-1}]_{jj}=\frac1{I_{jj}-I_{j\cdot}\,I_{\cdot\cdot}^{-1}I_{\cdot j}}\ge\frac1{I_{jj}}
+\end{equation}
+（区分けした行列の逆の公式。証明は\cref{enshu:03-B2}）。右端は、ほかの母数が分かっている場合の下限である。ほかの母数を同時に推定すると下限は大きくなり、分母が$0$に近いほど大きくなる。
+
+\subsection*{細長い谷を数で見る}
+
+\cref{fig:03-valley}の設定（$A=10$、$k=0.5$、$t=0.1,\dots,0.8$、$\sigma=0.05$）で、母数を$(\log A,\log k)$にとる。対数にすると、母数の変化は相対的な変化になる。感度の列は$A\,\partial y/\partial A$と$k\,\partial y/\partial k$で、\cref{eq:03-I}から
+\[
+I\approx\begin{pmatrix}15028&12820\\12820&10958\end{pmatrix},\qquad\rho=\frac{I_{12}}{\sqrt{I_{11}I_{22}}}\approx0.999
+\]
+になる（検算スクリプト）。固有値はおよそ$2.6\times10^4$と$13$である。小さいほうの固有ベクトルは約$(0.65,-0.76)$で、$\log A$を増やして$\log k$を減らす向き、つまり谷の向き（$Ak$がほぼ一定）を指す。下限の標準偏差は$\sqrt{[I^{-1}]_{jj}}\approx0.18$と$0.21$で、$A$も$k$も約2割の不確かさがある。もう一方が既知なら$1/\sqrt{I_{jj}}\approx0.008$と$0.010$になる。同時に推定することで、20倍以上悪くなる。この倍率は$1/\sqrt{1-\rho^2}$である。
+
+情報行列は、真値の近くで尤離度の期待値がどう増えるかも表す。\cref{eq:03-quad}の形$v^\top Iv$は、固有ベクトルの向きに$v$をとると固有値に比例する。固有値が大きい向きは少し動いただけでデータと合わなくなり、小さい向きは大きく動いても合う。これが等高線の細長さで、軸の長さの比は固有値の比の平方根（約45）になる。
+
+\subsection*{不偏でなければ下限は破れる}
+
+\cref{prop:03-cr}の不偏の仮定を外した例を挙げる。$Y\sim\Normal(\theta,1)$を1回観測すると情報量は$1$で、不偏推定量の分散は$1$以上である。推定量$Y/2$の分散は$1/4$でこれより小さいが、期待値は$\theta/2$で偏っている。平均2乗誤差は$1/4+\theta^2/4$で、$\abs\theta<\sqrt3$では$Y$より小さく、遠くでは大きい。細長い谷のあるモデルでも、事前の値へ引き寄せる推定は分散を小さくできるが、その分は偏りになり、データが情報を増やしたわけではない。
+
+\subsection*{誤差の大きさも未知の場合}
+
+$\sigma^2$も推定するときは、$\ell=-\frac n2\log\sigma^2-\mathrm{RSS}(\theta)/(2\sigma^2)+\text{定数}$である。$\theta$と$\sigma^2$の混合の2階微分は$-X^\top\{Y-f(\theta)\}/\sigma^4$で、期待値が$0$になる。したがって情報行列は区分けして対角になり、$\theta$の部分は\cref{eq:03-I}のままである。尤度のほうは、$\sigma^2$を$\mathrm{RSS}(\theta)/n$で最大化すると$\ell=-\frac n2\log\mathrm{RSS}(\theta)+\text{定数}$になるので、尤離度は
+\[
+d(\psi)=n\log\frac{\inf_\eta\mathrm{RSS}(\psi,\eta)}{\inf_\theta\mathrm{RSS}(\theta)}
+\]
+に変わる（残差の最小が$0$でないとき）。データ点が少なく残差がほとんど$0$になる設計では、$\sigma$そのものが決まらない。この章では$\sigma$を既知として話を進める。
+
+\section{感度の方程式}
+\label{sec:03-sens}
+
+感度行列は出力を母数で微分したものである。出力が式で書けないときは、微分方程式を1組増やして計算する。
+
+\begin{teiri}[感度の方程式]\label{thm:03-sens}
+$\dot x=f(x,\theta)$、$x(0)=x_0(\theta)$、$y=h(x,\theta)$を考える。(H1) $f$は$x$と$\theta$の開集合の上で$C^1$級で、$x_0,h$も$C^1$級。(H2) $\theta_0$の解は$[0,T]$で存在する。このとき、$\theta_0$の近傍の$\theta$でも解は$[0,T]$で存在し、$Z(t)=\partial x(t;\theta)/\partial\theta$は
+\begin{equation}\label{eq:03-sens}
+\dot Z=\frac{\partial f}{\partial x}(x,\theta)\,Z+\frac{\partial f}{\partial\theta}(x,\theta),\qquad Z(0)=\frac{\partial x_0}{\partial\theta}(\theta)
+\end{equation}
+をみたす。出力の感度は$\partial y/\partial\theta=h_xZ+h_\theta$である。\ \Shoumei （(Q1)を引用する。）
+\end{teiri}
+\begin{proof}
+(Q1)より、初期値$\xi$と母数$\theta$をもつ解$\varphi(t,\xi,\theta)$は$C^1$級で、$[0,T]$で存在する$(\xi,\theta)$の集合は開いている。(H1)より$x_0$は連続で、(H2)より$(x_0(\theta_0),\theta_0)$はこの集合に入る。したがって$\theta_0$の近傍の$\theta$で解は$[0,T]$で存在し、$x(t;\theta)=\varphi(t,x_0(\theta),\theta)$は$(t,\theta)$の$C^1$級の関数である。解は
+\[
+x(t;\theta)=x_0(\theta)+\int_0^tf(x(s;\theta),\theta)\,\dd s
+\]
+をみたす。被積分関数の$\theta$微分$f_xZ+f_\theta$は、$[0,T]$と$\theta_0$を中心とする閉球の直積（コンパクト集合）で連続だから有界で、積分記号下で微分できる。よって$Z(t)=Dx_0(\theta)+\int_0^t\{f_x(x,\theta)Z+f_\theta(x,\theta)\}\dd s$。右辺の被積分関数は$s$について連続だから、$t$で微分して\cref{eq:03-sens}になる。出力は合成関数の微分である。
+\end{proof}
+
+\cref{eq:03-sat}の$\dot m=s-km$、$\theta=(s,k)$なら、$Z=(Z_s,Z_k)$は$\dot Z_s=-kZ_s+1$、$\dot Z_k=-kZ_k-m$、$Z(0)=0$をみたし、解くと
+\begin{equation}\label{eq:03-satsens}
+Z_s=\frac{1-e^{-kt}}k,\qquad Z_k=-\frac s{k^2}(1-e^{-kt})+\frac sk\,te^{-kt}
+\end{equation}
+である。$m=(s/k)(1-e^{-kt})$を直接微分した結果と一致する。母数を$(A,k)$に取ると$\partial m/\partial A=1-e^{-kt}$、$\partial m/\partial k=Ate^{-kt}$である。$kt$が小さいと$1-e^{-kt}\approx kt$なので、2つの列はほぼ$(k/A)$倍の関係になり、谷ができる。仮定(H1)の滑らかさを外すと、たとえば右辺が$\theta$について微分できない$\dot x=\abs\theta$では、$\theta=0$で$Z$が定義できない。
+
+\subsection*{2つの状態をもつ例と、計算の手順}
+
+mRNAとタンパク質の2段階の発現$\dot m=s-\delta m$、$\dot P=rm-\gamma P$（$P$はタンパク質の量、初期値は$0$）で、$\theta=(s,\delta,r,\gamma)$とする。$x=(m,P)$についての\cref{eq:03-sens}は
+\[
+\frac{\partial f}{\partial x}=\begin{pmatrix}-\delta&0\\r&-\gamma\end{pmatrix},\qquad
+\frac{\partial f}{\partial\theta}=\begin{pmatrix}1&-m&0&0\\0&0&m&-P\end{pmatrix}
+\]
+を使って、$2\times4$行列$Z$の8本の方程式になる。もとの2本と合わせた10本を一度に数値で解けば、観測の時刻での感度がまとめて得られる。母数の大きさが大きく違うときは、相対感度$\theta_j\,\partial y/\partial\theta_j$（対数の母数の感度）を比べると読みやすい。差分で$\partial y/\partial\theta_j$を近似する方法もあるが、刻みが小さすぎると微分方程式の数値解の誤差が割り算で拡大される。感度の方程式は、この刻みを選ばずに済む。
+
+2つの列が近いかどうかは、感度のグラフを重ねると分かる。定数倍でほぼ重なる2本があれば、その2母数は谷を作る。ただし3本以上の列の1次結合が$0$に近い場合は、2本ずつの比較では見つからないので、$X$の特異値を調べる。
+
+\section{情報行列と識別可能性}
+\label{sec:03-ident}
+
+有限個の時刻の観測では、識別可能性を、データの法則$\Normal(f(\theta),\sigma^2E_n)$についての性質として扱う（PR9の定義8.1）。これは$f$が単射かという問題で、第2章の「曲線全体から決まるか」より強い要求である。情報行列との関係はローゼンバーグの定理\cite{rothenberg1971}で、PR9の定理8.3にまとめられている。その主張は、(H1) $\Theta$が開集合、(H2) 密度が$\theta$の$C^1$級、(H3) $I(\theta)$が有限で連続、(H4) $\theta_0$の近くで$\operatorname{rank}I(\theta)$が一定（\emphx{正則な点}）のもとで、$\theta_0$で局所的に識別可能であることと$I(\theta_0)$が正則であることは同値、というものである。ガウス誤差モデルでは、$\Theta$が開で$f$が$C^1$級なら(H2)(H3)が成り立つので、確かめるのは(H4)だけである。正則な点の仮定は落とせない（$y=\theta^3$は$\theta=0$で情報量が$0$だが識別できる。PR9の反例8.4）。生物のモデルで、情報行列が正則でない2つの原因を分けておく。
+
+\subsection*{観測の設計が足りない場合}
+
+\cref{eq:03-sat}で$t_1$の1点だけを何回測っても、$y(t_1)=A(1-e^{-kt_1})$しか分からない。$X$は$1\times2$行列で階数は$1$、$\Theta=(0,\infty)^2$の全体で階数が一定なので、PR9の定理8.3の(b)によりどの点でも局所的に識別できない。出力を変えない動かし方は$(A,k)\mapsto\bigl(c/(1-e^{-k't_1}),k'\bigr)$（$c=y(t_1)$、$k'>0$）である。時刻をもう1つ足すと決まる（\cref{sec:03-two}）。曲線全体からは決まるので、これは観測の設計の問題である。
+
+\subsection*{構造的に決まらない場合}
+
+分裂して増える細胞では、分子は分解されなくても、細胞の体積が増えることで濃度が下がる。これを\emphx{希釈}という。分解の速さ$\delta$と希釈の速さ$\mu$の両方を母数にすると$\dot m=s-(\delta+\mu)m$となり、出力は$\delta+\mu$だけを通して$\delta,\mu$に依存する。$\delta,\mu$の感度の列は等しいので、どんな時刻を何点選んでも$\operatorname{rank}X\le2$（母数は$(s,\delta,\mu)$の3つ）で、$(\delta,\mu)\mapsto(\delta+\tau,\mu-\tau)$が出力を変えない。分けるには外の情報が要る。増殖の速さを別に測って$\mu$を与える、分解の速さ$\delta$を別の実験で測る、分裂を止めた条件（$\mu=0$。$\delta$は変わらないと仮定する）のデータを加える、などがある。
+
+\begin{warnbox}[情報行列が特異だと非識別、とは限らない]
+階数の不足が局所の非識別を意味するのは、近くで階数が一定のときである。1点だけの階数の低下は、$\theta^3$のように識別できる場合を含む（\cref{enshu:03-B4}に生物の例がある）。逆に、正則な点の局所の識別は、大域の識別を保証しない。第2章の経口投与のflip-flopは局所的には識別できるが、解が2つある。
+\end{warnbox}
+
+\subsection*{原因の切り分け}
+
+推定がうまくいかないとき、原因によって打つ手が違う。\cref{tab:03-causes}にまとめる。
+
+\begin{table}[ht]
+\centering\small
+\caption{母数が決まらない原因と、調べ方、打つ手}
+\label{tab:03-causes}
+\begin{tabular}{L{32mm}L{60mm}L{56mm}}
+\toprule
+原因 & 見え方 & 打つ手 \\
+\midrule
+構造的 & どの時刻、どの精度でも$X$の階数が足りない（正則な点の場合） & 別の量を測る、別の条件を足す、母数をまとめる \\
+設計の不足 & 今の時刻では階数が足りないが、時刻を足すと上がる & 観測の時刻や期間を変える \\
+実用的 & 階数は足りるが、固有値の小さい向きがある。$\sigma$を小さくすれば改善する & 測定を増やす、時刻を選び直す、外の情報を使う \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+区別には、データではなくモデルで調べるのがよい。仮の母数で誤差のない出力を作り、当てはめ直して同じ母数に戻るかを見る。戻らなければ、構造か設計に原因がある。戻っても、誤差を加えた繰り返しで大きく散るなら、実用的な問題である。ただし数値の当てはめで戻らなかっただけでは、非識別の証明にはならない（局所の最小に止まる場合がある）。
+
+\section{2時点の設計を最後まで解く}
+\label{sec:03-two}
+
+谷の形は、観測が2点の場合に全部計算できる。\cref{eq:03-sat}を$t=T,2T$で測り、$z=e^{-kT}\in(0,1)$と書くと
+\begin{equation}\label{eq:03-twomean}
+\E Y_1=b,\qquad\E Y_2=b\,(1+z),\qquad b=A(1-z)>0
+\end{equation}
+である（$1-z^2=(1-z)(1+z)$）。したがって$(A,k)$の全体$(0,\infty)^2$は、観測の平面の開いた扇形$C^\circ=\{(y_1,y_2):y_1>0,\ y_1<y_2<2y_1\}$に1対1で写る。データが扇形の中なら、最尤推定量は
+\begin{equation}\label{eq:03-mle}
+\hat z=\frac{Y_2}{Y_1}-1,\qquad\hat A=\frac{Y_1^2}{2Y_1-Y_2},\qquad\hat k=-\frac{\log\hat z}T
+\end{equation}
+で、当てはめの残差は$0$である。扇形の外なら、$(0,\infty)^2$の中に最尤推定量はない（残差の下限は境界の上でだけ近づく）。境界の直線$y_2=y_1$は$k\to\infty$に、$y_2=2y_1$は$k\to0$（$Ak$一定）に当たる。
+
+\subsection*{誤差の下限の式}
+
+感度行列は$\partial y(t)/\partial A=1-e^{-kt}$、$\partial y(t)/\partial k=Ate^{-kt}$で
+\[
+X=\begin{pmatrix}1-z&ATz\\1-z^2&2ATz^2\end{pmatrix},\qquad\det X=ATz(1-z)\{2z-(1+z)\}=-ATz(1-z)^2 .
+\]
+$z\in(0,1)$で$\det X\ne0$だから情報行列は正則で、$p=n=2$では$I^{-1}=\sigma^2X^{-1}X^{-\top}$である。$2\times2$の逆行列の公式から
+\begin{equation}\label{eq:03-se}
+[I^{-1}]_{kk}=\frac{\sigma^2\{1+(1+z)^2\}}{A^2T^2z^2(1-z)^2},\qquad
+[I^{-1}]_{AA}=\frac{\sigma^2(1+4z^2)}{(1-z)^4}
+\end{equation}
+を得る。$u=kT$が小さいと$1-z\approx u$で、$\sqrt{[I^{-1}]_{kk}}/k$も$\sqrt{[I^{-1}]_{AA}}/A$も$\sqrt5\,\sigma/(Au^2)$に近づく。立ち上がりの短い観測では相対誤差が$u^{-2}$で大きくなり、2つが同じ割合で悪くなる。これが谷である。$u$が大きすぎても$z\to0$で$[I^{-1}]_{kk}$が大きくなる。間の最良の間隔は、$\sqrt{[I^{-1}]_{kk}}$を$T$について最小にして求める。$T=u/k$を代入した$\sqrt{1+(1+z)^2}/\{uz(1-z)\}$（$z=e^{-u}$）を数値で最小にすると$u\approx1.57$になる（検算スクリプト）。最良の時刻は未知の$k$に依存するので、事前の値に基づいて選び、ずれを考える必要がある。実験計画の一般論は第8章（予定）で扱う。
+
+数で比べる。$A=1$、$\sigma=0.02$で、$k$の相対的な下限$\sqrt{[I^{-1}]_{kk}}/k$は\cref{eq:03-se}から次のようになる（$z=e^{-u}$の値は付表より）。
+\begin{center}\small
+\begin{tabular}{lcccc}
+\toprule
+$u=kT$ & $0.2$ & $0.5$ & $1.57$ & $3.0$ \\
+\midrule
+$\sqrt{[I^{-1}]_{kk}}/k$ & $1.40$ & $0.32$ & $0.12$ & $0.20$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+観測の回数も誤差も同じで、時刻の選び方だけで10倍以上の差が出る。$u=0.2$では下限の標準偏差が$k$そのものより大きい。早すぎる2点は、どちらもほぼ直線の部分にあって傾きしか教えない。遅すぎる2点は、どちらもほぼ定常値にあって$k$を教えない。片方を立ち上がりの途中に、もう片方を曲がったあとに置くと、2つの列の向きが分かれる。ここでは$t=2T$を$T$に連動させたが、2つの時刻を別々に選べばさらに良い設計がありうる。
+
+\subsection*{楕円の近似はどこで壊れるか}
+
+残差が$0$の最尤推定量$\hat\theta$のまわりでは、尤離度$d(\theta)=\{\mathrm{RSS}(\theta)-\mathrm{RSS}(\hat\theta)\}/\sigma^2$は楕円で近似できる。$f$が$C^1$級で$f(\hat\theta)=Y$なら、$f(\hat\theta+v)-Y=Xv+o(\abs v)$から
+\begin{equation}\label{eq:03-quad}
+d(\hat\theta+v)=v^\top I(\hat\theta)\,v+o(\abs v^2)\qquad(v\to0).
+\end{equation}
+これは\emph{近くで}の近似である。遠くでは事情が違う。2時点の場合、同時の領域$\{d\le q\}$は、観測の平面の円板$\abs{Y-(y_1,y_2)}\le\sigma\sqrt q$を\cref{eq:03-mle}で母数の平面に写したもので（\cref{fig:03-cone}）、円板が境界の直線に届けば、領域は有界でなくなる。
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[x=1.5cm,y=0.85cm]
+\fill[bkblue!8] (0,0)--(3.6,3.6)--(3.6,6.4)--(3.2,6.4)--cycle;
+\draw[-{Stealth}] (0,0)--(4.1,0) node[right]{$y_1$};
+\draw[-{Stealth}] (0,0)--(0,6.7) node[above]{$y_2$};
+\draw[thick,bkblue] (0,0)--(3.6,3.6) node[right]{$y_2=y_1$（$k\to\infty$）};
+\draw[thick,bkblue] (0,0)--(3.2,6.4) node[right]{$y_2=2y_1$（$k\to0$）};
+\draw[very thick,bkorange] (1.8,3.3) circle[x radius=0.35,y radius=0.62];
+\fill (1.8,3.3) circle(1.5pt) node[right]{$Y$};
+\draw[very thick,bkred,dashed] (2.6,3.9) circle[x radius=0.18,y radius=0.3];
+\end{tikzpicture}
+\caption{2時点の観測の平面（模式図）。扇形がモデルの与える平均の全体で、実線の円板がデータ$Y$のまわりの尤離度の領域。破線の小さい円は、直線に届かず領域が閉じる例である。円板が直線$y_2=2y_1$にかかると、$k$はいくら小さくてもよく、$A$はいくら大きくてもよい}
+\label{fig:03-cone}
+\end{figure}
+
+\begin{reidai}[閉じる区間と開く区間]\label{reidai:03-two}
+$T=1$として$(Y_1,Y_2)=(1.8,3.3)$を得た。(1) 最尤推定値を求めよ。(2) $\sigma=0.1$のとき、$k$の尤離度$d(k)=\min_A d(A,k)$が$q=3.84$（付表より$\chi^2_1$の上側5\%点）以下となる$k$の範囲を求め、ワルド型の区間$\hat k\pm1.96\sqrt{[I^{-1}]_{kk}}$と比べよ。(3) $\sigma=0.05$ではどうか。
+\end{reidai}
+\begin{kaitou}{reidai:03-two}
+(1) $\hat z=3.3/1.8-1=5/6$、$\hat A=1.8^2/(3.6-3.3)=10.8$、$\hat k=\log1.2=0.1823$（付表より）。(2) $k$を固定すると$a=1+z$が決まり、モデルは原点から向き$(1,a)$の半直線になる。$Y$と向きの内積は正なので、半直線までの距離は直線までの距離で、$\mathrm{RSS}$の最小値は$(Y_2-aY_1)^2/(1+a^2)$。全体の最小は$0$だから
+\begin{equation}\label{eq:03-dz}
+d(k)=\frac{(Y_2-aY_1)^2}{(1+a^2)\sigma^2},\qquad a=1+e^{-kT}.
+\end{equation}
+$d\le q$は$2$次の不等式$(Y_1^2-q\sigma^2)a^2-2Y_1Y_2a+(Y_2^2-q\sigma^2)\le0$である。$q\sigma^2=0.0384$を入れると$3.2016a^2-11.88a+10.8516\le0$で、根は$a=1.6256,\ 2.085$。$a$は$(1,2)$の中を動くので、$1.6256\le a<2$、$0.6256\le z<1$、すなわち$0<k\le-\log0.6256=0.469$（付表より）。$k$の区間は$0$の側に開く。ワルド型では\cref{eq:03-se}から$\sqrt{[I^{-1}]_{kk}}=0.1\sqrt{1+(11/6)^2}/(10.8\cdot\frac56\cdot\frac16)=0.139$で、区間は$(-0.09,\,0.46)$となる。ありえない負の値を含み、下端の$-0.09$は左右対称な形から機械的に出た数で、「$k\to0$まで、どんなに小さい$k$も排除できない」（区間が$0$の側に開いている）という事実を表していない。(3) $q\sigma^2=0.0096$で$3.2304a^2-11.88a+10.8804\le0$の根は$1.725,\ 1.953$。$z\in[0.725,0.953]$、$k\in[0.048,0.322]$で閉じる。
+\end{kaitou}
+
+\section{プロファイル尤度}
+\label{sec:03-profile}
+
+興味のある母数$\psi$ごとに、残りの母数$\eta$を尤度が最大になるように選び直したものを\emphx{プロファイル尤度}という。微分方程式モデルの識別可能性をこれで調べる方法は、生物の系でよく使われる\cite{raue2009}。PR9の定義8.17では、$\ell_p(\psi)=\sup_\eta\ell(\psi,\eta)$、$\hat\ell=\sup_\psi\ell_p(\psi)$、$d(\psi)=2\{\hat\ell-\ell_p(\psi)\}$、区間（集合）$C_q=\{\psi:d(\psi)\le q\}$とする。ガウス誤差モデルでは
+\[
+d(\psi)=\frac{\inf_\eta\mathrm{RSS}(\psi,\eta)-\inf_\theta\mathrm{RSS}(\theta)}{\sigma^2}.
+\]
+内側の$\eta$を固定値にするのではなく\emph{毎回}最適化する点が、尤度の断面との違いである。振幅が線形に入る場合は内側が解ける。
+
+\begin{hodai}[線形な振幅を消す]\label{lem:03-sep}
+$f=A\,g$（$g\in\R^n$、$g\ne0$）のとき$\abs{Y-Ag}^2$は$A=(Y\cdot g)/\abs g^2$で最小になり、最小値は$\abs Y^2-(Y\cdot g)^2/\abs g^2$である。$A>0$に限るときも、$Y\cdot g>0$ならこれが最小値である。\ \Shoumei
+\end{hodai}
+\begin{proof}
+$\abs{Y-Ag}^2=\abs g^2\bigl(A-(Y\cdot g)/\abs g^2\bigr)^2+\abs Y^2-(Y\cdot g)^2/\abs g^2$。第1項は$0$以上で、$A=(Y\cdot g)/\abs g^2$で$0$になる。
+\end{proof}
+
+\subsection*{減衰の速さと振幅の例}
+
+時刻$0,T,2T$で$y(t)=Ae^{-kt}$を測る（$A>0,k>0$）。$z=e^{-kT}\in(0,1)$と書くと$g(z)=(1,z,z^2)$で、指数関数の値が有理式になる。\cref{lem:03-sep}より、$Y_0+Y_1z+Y_2z^2>0$となる$z$では、プロファイルの残差平方和は
+\begin{equation}\label{eq:03-profz}
+R(z)=\abs Y^2-\frac{(Y_0+Y_1z+Y_2z^2)^2}{1+z^2+z^4}
+\end{equation}
+である（$Y_0+Y_1z+Y_2z^2\le0$なら、$A>0$の上の下限は$\abs Y^2$になる）。データが誤差のない値$Y=A_0(1,z_0,z_0^2)$（$0<z_0<1$）のときは、区間の形が完全に分かる。
+
+\begin{teiri}[区間の開き方]\label{thm:03-shape}
+(H1) 観測の時刻が$0,T,2T$。(H2) データが$Y=A_0(1,z_0,z_0^2)$（$A_0>0$、$0<z_0<1$）。(H3) $\sigma>0$は既知、母数は$A>0$、$z\in(0,1)$。このとき$d(z)=R(z)/\sigma^2$は$z\in(0,z_0)$で狭義に減少し、$(z_0,1)$で狭義に増加する。端の極限は
+\begin{equation}\label{eq:03-limits}
+d(0+)=\frac{A_0^2z_0^2(1+z_0^2)}{\sigma^2},\qquad d(1-)=\frac{2A_0^2(1-z_0)(1-z_0^3)}{3\sigma^2}
+\end{equation}
+である。したがって$C_q=\{z:d(z)\le q\}$は$z_0$を含む区間で、$z\to0$（$k\to\infty$）の側は$d(0+)>q$のときに限り閉じ、$z\to1$（$k\to0$）の側は$d(1-)>q$のときに限り閉じる。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$Y$はモデルの中にあるので$\inf\mathrm{RSS}=0$で$d=R/\sigma^2$。$N(z)=1+z_0z+z_0^2z^2$、$D(z)=1+z^2+z^4$とすると$R(z)=A_0^2\{D(z_0)-N(z)^2/D(z)\}$。$(N^2/D)'=N(2N'D-ND')/D^2$で、$N>0$。$a=z_0$として$\frac12(2N'D-ND')$を展開すると
+\[
+(a+2a^2z)(1+z^2+z^4)-(1+az+a^2z^2)(z+2z^3)
+=a+(2a^2-1)z+(a^2-2)z^3-az^4
+\]
+で、$z=a$を代入すると$0$になる。組立除法により
+\[
+a+(2a^2-1)z+(a^2-2)z^3-az^4=-(z-a)\,(az^3+2z^2+2az+1).
+\]
+後の因子は$z\ge0$で正だから、符号は$z<z_0$で正、$z>z_0$で負である。よって$N^2/D$は$z_0$まで増え、そのあと減り、$d$は逆になる。$z\to0$では$N^2/D\to1$で$D(z_0)-1=z_0^2(1+z_0^2)$。$z\to1$では$N(1)^2/D(1)=(1+a+a^2)^2/3$で、
+\[
+3(1+a^2+a^4)-(1+a+a^2)^2=2-2a-2a^3+2a^4=2(1-a)(1-a^3).
+\]
+区間の主張は単調性から出る。
+\end{proof}
+
+3つのデータで確かめる（$\sigma=1$、$q=3.84$）。(a) $Y=(10,5,2.5)$は$z_0=\frac12$、$A_0=10$で、$d(0+)=31.25$、$d(1-)=29.17$となり、両側とも閉じる。(b) $Y=(3,0.6,0.12)$は$z_0=0.2$、$A_0=3$で、$d(0+)=0.37$、$d(1-)=4.76$となり、$k$の大きい側だけが開く。(c) $Y=(2,1,0.5)$は(a)と同じ$z_0$だが、$A_0=2$で$d(0+)=1.25$、$d(1-)=1.17$となり、両側が開く。曲線の形は同じでも、誤差に対する信号の大きさで結論が変わる。$A_0/\sigma$が大きくなるにつれ、区間は閉じる。\cref{fig:03-profile}に描く。
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.82\linewidth,height=55mm,xlabel={$z=e^{-kT}$},ylabel={$d(z)$},xmin=0.001,xmax=0.999,ymin=0,ymax=12,
+ legend style={font=\scriptsize},legend pos=north east,samples=200,domain=0.001:0.999]
+\addplot[very thick,bkblue] {131.25-(10+5*x+2.5*x^2)^2/(1+x^2+x^4)};
+\addplot[very thick,bkorange,dashed] {9.3744-(3+0.6*x+0.12*x^2)^2/(1+x^2+x^4)};
+\addplot[very thick,bkred,densely dotted] {5.25-(2+x+0.5*x^2)^2/(1+x^2+x^4)};
+\addplot[thin,bkgray] {3.84};
+\legend{(a) 両側閉じる,(b) 片側開く,(c) 両側開く,$q=3.84$}
+\end{axis}
+\end{tikzpicture}
+\caption{3時点の減衰データのプロファイル尤離度（$\sigma=1$）。横軸の左端が$k\to\infty$、右端が$k\to0$}
+\label{fig:03-profile}
+\end{figure}
+
+\begin{pointbox}[区間の読み方]
+\cref{thm:03-shape}のように$d$が最小点の両側でそれぞれ単調な場合は、両端の値で読める。両端の値がともに$q$を超えれば、区間は両側で閉じる。片方が超えなければ、その向きに開き、端の値はデータから排除できない。両方とも超えなければ、母数の範囲の全体が区間に入る。$d$が単調でない場合は、端の値だけでは決まらない（中ほどの値が除かれ、区間が分かれることもある）ので、$d$の全体を図で見る。どの場合も、プロファイル尤度は\emph{得られたデータと設計}についての報告で、モデルの構造の判定ではない。構造的に非識別な$\psi$では、PR9の命題8.18により（尤度が法則を決める量だけを通して母数に依存し、$\psi$を区間内のどの値に変えても同じ量を作れるなら）$\ell_p$はその区間で一定になる。$d$が端で平らに見えるだけでは、構造的な非識別の証明にならない。(b)の平らな向きは$\sigma$を小さくすれば閉じる。
+\end{pointbox}
+
+\subsection*{断面とプロファイルは違う}
+
+残りの母数を固定して$\psi$だけを動かした尤度の\emph{断面}は、プロファイルと全く違う値になる。\cref{reidai:03-two}のデータ（$\sigma=0.1$、$\hat A=10.8$）で$k=0.1$を考える。$A=10.8$のままにすると平均は約$(1.03,1.96)$で、データ$(1.8,3.3)$から大きく外れ、断面の尤離度は約$240$になる。$A$を選び直すと（$A\approx18.4$）尤離度は約$0.36$で、この$k$は十分にありうる。断面を区間に使うと、$k$がよく決まっていると誤る。谷のあるモデルほど、断面とプロファイルの差は大きい。
+
+一般の非線形モデルでは、内側の最小化も数値で行う。手順は次のとおりである。まず全体の最適値$\hat\theta$を複数の初期値から求める。次に$\psi$を$\hat\psi$から少しずつ動かし、直前の$\eta$の解を初期値にして内側を解く。最後に$d(\psi)$が$q$を超える所を両側で探す。内側に局所の最小が複数あると、得られる$d$は本当の値より大きく、区間は狭く出る。いくつかの$\psi$で初期値を変えて解き直す。どこまで探しても$q$を超えないときは、「探した範囲では開いている」と書き、範囲の外については何も言わない。端の極限を式で調べられれば（\cref{thm:03-shape}のように）、結論が確かになる。
+
+\subsection*{同時の領域との違い}
+
+2つの母数を同時に含む領域は、$d(A,k)\le q_2$で、$q_2$は$\chisq_2$の上側点（5\%で$5.99$、付表より）である。これを$k$軸に射影すると、$\chisq_1$の点で作ったプロファイル区間より広くなる。射影はプロファイル尤離度が$q_2$以下の範囲と一致するからである（$\min_Ad(A,k)\le q_2$）。1つの母数についての主張には$\chisq_1$の点を、2つ同時の主張には$\chisq_2$の点を使う。
+
+\section{区間の確率の保証}
+\label{sec:03-coverage}
+
+$C_q$を「95\%の信頼区間」と呼ぶには、$P_{\theta_0}(\psi_0\in C_q)$が$0.95$に近いという根拠が要る。この確率は、真値を固定して実験を何度も繰り返したとき、そのつど作り直す区間が真値を含む割合である。手もとの1つの区間が真値を含む確率ではない。$q=3.84$は$\chi^2_1$の上側5\%点で、漸近理論による。ST1の定理13.4（ウィルクスの定理）を、減衰のモデルに適用する。
+
+\begin{teiri}[繰り返し測定でのプロファイル区間]\label{thm:03-wilks}
+(H1) 時刻$t_1,\dots,t_m$（$m\ge2$、相異なる）のそれぞれで独立に$r$回測り、$Y_{ij}\sim\Normal(A e^{-kt_i},\sigma^2)$（$\sigma$は既知）。(H2) 母数の集合は箱$\Theta=[A_-,A_+]\times[k_-,k_+]$（$0<A_-<A_+$、$0<k_-<k_+$）で、推定量は$\Theta$の上の最大化とする。(H3) 真値$\theta_0=(A_0,k_0)$は$\Theta$の内点。このとき$r\to\infty$で$d(k_0)\xrightarrow{d}\chisq_1$であり、$C_q$（$q$は$\chisq_1$の上側$\alpha$点）は$P_{\theta_0}(k_0\in C_q)\to1-\alpha$をみたす。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$X_j=(Y_{1j},\dots,Y_{mj})$（$j=1,\dots,r$）は独立同分布で$\Normal(\mu(\theta_0),\sigma^2E_m)$、$\mu(\theta)=(Ae^{-kt_i})$である。帰無仮説は$\Theta_0=\{(A,k_0)\}$で、$d(k_0)$は尤度比統計量である。ST1の定理13.4の仮定を順に確かめる。
+(H1の内点) (H3)による。
+(H2のスコア) スコア$\dot\ell=\sigma^{-2}D\mu^\top(x-\mu)$は平均$0$で、$I=\sigma^{-2}D\mu^\top D\mu$。$D\mu$の列$e^{-kt_i}$、$-At_ie^{-kt_i}$が1次従属なら$t_i$がすべて同じになる（$A>0$）ので、$I$は正則である。
+(H3の帰無仮説) $g(A)=(A,k_0)$は滑らかで階数$1$、$\theta_0$の近くの$\Theta_0$は$A_0$の近くの$g(A)$で書ける。
+(H4、H5) まず一致性。$M_r(\theta)=-\abs{\bar X-\mu(\theta)}^2/(2\sigma^2)$は、$\bar X\to\mu(\theta_0)$と$\Theta$のコンパクト性から$M(\theta)=-\abs{\mu(\theta_0)-\mu(\theta)}^2/(2\sigma^2)$に$\Theta$の上で一様に確率収束する。2つ以上の相異なる時刻では$\mu$は単射（$\mu_1/\mu_2=e^{-k(t_1-t_2)}$が$k$を、次に$A$を決める）なので、$M$は$\theta_0$でだけ最大で、コンパクト性から離れた点で値が一様に小さい。ST1の定理9.3の3つの仮定が成り立ち、$\hat\theta\to\theta_0$。同じ議論で、$k=k_0$に制限した最大化も$\hat A_0\to A_0$。内点への収束なので、尤度方程式の根となる確率は$1$に行く。次にST1の定理10.10の仮定は、内点（(H3)）、台が共通で$\ell$が$C^3$級、3階微分が$c_0+c_1\abs x$で抑えられる（箱の上で$\mu$の微分が有界）、密度の微分の可積分性と積分が$0$（ガウス密度と多項式の積）、$I$が正則、一致性、である。全体のモデルと$A$だけのモデルに使うと、$\sqrt r$の速さが出る。定理10.10の(H1)--(H4)が成り立つので、ST1の命題13.5(a)より(H4)が成り立つ。
+以上から定理13.4が使え、$k-l=2-1=1$で$d(k_0)\xrightarrow{d}\chisq_1$。$\{k_0\in C_q\}=\{d(k_0)\le q\}$で、$\chisq_1$の分布関数は連続である。
+\end{proof}
+
+この定理は、繰り返し数$r$が大きいときの主張である。仮定を1つ外すと何が起こるか。
+
+\textbf{内点の仮定(H3)を外す（境界）。}母数が端にあると極限の法則が変わることがある。定理の減衰モデルとは別の簡単な例で見る。$y=kt$（$k\ge0$）の真値$k=0$のように、平均が母数の非負の向きにだけ動くモデルでは、$d(0)$の法則は$\frac12\chisq_0+\frac12\chisq_1$（$\chisq_0$は$0$に集中した分布）になる（ST1の反例13.6）。$q=3.84$を使うと確率は$0.95$でなく$0.975$になり、区間は保守的になる。定理のモデルで$k_0$が端にある場合のような一般の扱いは、ST1の第14章の仮定の下で行う。
+
+\textbf{識別可能性を外す。}\cref{thm:03-wilks}の(H2)の$A_->0$を$A_-<0$に取り替えると、$A_0=0$が内点になる。このとき$k$は法則に現れず、情報行列は特異である。(H1)と(H3)は成り立ち、失われるのは識別可能性（と$I$の正則性）だけである。定理の証明は$I$の正則性を使うので、$d(k_0)$が$\chisq_1$に近づくとは言えなくなる。$k$を$(0,\infty)$全体で動かし、$A$を制限しない場合の法則は$r$によらず、$\chisq_1$からずれることを\cref{sec:03-sim}の数値で示す。ただし次の上からの抑えは常に成り立つ。
+
+\begin{meidai}[どんな真値でも成り立つ下限]\label{prop:03-bound}
+(H1) $Y=\mu+\sigma\xi\in\R^n$、$\xi\sim\Normal(0,E_n)$。(H2) $\psi_0$を固定したとき、モデルの平均は1次元の部分空間$\{Ag_0:A\in\R\}$（$g_0\ne0$）で、真の平均$\mu$はその中にある。このとき
+\[
+P\bigl(d(\psi_0)\le q\bigr)\ge P(\chisq_{n-1}\le q).
+\]
+\ \Shoumei
+\end{meidai}
+\begin{proof}
+$d(\psi_0)=\{\mathrm{RSS}(\psi_0)-\inf\mathrm{RSS}\}/\sigma^2\le\mathrm{RSS}(\psi_0)/\sigma^2$。(H2)より$\mu$は部分空間にあるので、$\mathrm{RSS}(\psi_0)$は$Y-\mu=\sigma\xi$の部分空間への射影の残差の2乗和で、$\sigma^2\chisq_{n-1}$に従う。
+\end{proof}
+
+振幅の符号を制限しない$n=3$の減衰の例では、$d(k_0)$は$\chisq_2$に従う量以下なので、$q$を$\chisq_2$の上側5\%点$5.99$（付表より）にとれば、真値が何であっても被覆確率は$95$\%以上になる。ただし区間はそのぶん広い。$n$が大きいとこの下限は役に立たない。
+
+2時点の飽和のモデルは、モデルの平均の全体が扇形という形なので、もっと強いことが言える。
+
+\begin{teiri}[2時点の設計の被覆確率の下限]\label{thm:03-cone}
+(H1) $(Y_1,Y_2)=\mu+\sigma\xi$、$\xi\sim\Normal(0,E_2)$。(H2) $\mu=c_0w_0$、$w_0=(1,a_0)/\sqrt{1+a_0^2}$、$1<a_0<2$、$c_0>0$。(H3) 尤離度を$d(a_0)=\{\mathrm{dist}(Y,R_0)^2-\mathrm{dist}(Y,C)^2\}/\sigma^2$とする。$R_0=\{cw_0:c\ge0\}$で、全体の最小は扇形の閉包$C=\{c(1,a):c\ge0,\,1\le a\le2\}$の上でとる。$q$を$\chisq_1$の上側$\alpha$点とすると
+\[
+P\bigl(d(a_0)\le q\bigr)\ge1-\alpha-\Phi\Bigl(-\frac{c_0}\sigma\Bigr)
+\]
+（$\Phi$は標準正規の分布関数）。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$n_0$を$w_0$に直交する単位ベクトルとする。$d(a_0)\le\mathrm{dist}(Y,R_0)^2/\sigma^2$である。$w_0\cdot Y=c_0+\sigma w_0\cdot\xi>0$のとき、半直線への最近点は直線への射影で、$\mathrm{dist}(Y,R_0)^2=(n_0\cdot Y)^2=\sigma^2(n_0\cdot\xi)^2$。$n_0\cdot\xi$と$w_0\cdot\xi$は独立な標準正規なので
+\[
+P(d\le q)\ge P\bigl((n_0\cdot\xi)^2\le q\bigr)\,P\bigl(w_0\cdot\xi>-c_0/\sigma\bigr)=(1-\alpha)\Bigl\{1-\Phi\Bigl(-\frac{c_0}\sigma\Bigr)\Bigr\},
+\]
+右辺は$1-\alpha-\Phi(-c_0/\sigma)$以上である。
+\end{proof}
+
+$\mu$が原点から$\sigma$の数倍離れていれば、谷の中で区間が開いていても、プロファイル区間の被覆確率はほぼ$1-\alpha$以上である。区間が有界でないことは、被覆の失敗ではなく、データの持つ情報が少ないことの正直な報告である。
+
+\section{ゆるいモデル（sloppy model）}
+\label{sec:03-sloppy}
+
+多くの生化学の反応系のモデルでは、情報行列の固有値が何桁にもわたり、対数の目盛りでほぼ等間隔に広がることが報告されている\cite{gutenkunst2007}。このようなモデルを\emphx{ゆるいモデル}（sloppy model）という。最小の例が指数関数の和
+\begin{equation}\label{eq:03-sum}
+y(t)=A_1e^{-k_1t}+A_2e^{-k_2t},\qquad A_1,A_2>0,\ 0<k_1<k_2
+\end{equation}
+である（順序$k_1<k_2$は、項の入れ替えという非識別を除くため）。2つの速さが近いと、片方の振幅を増やしてもう片方を減らしても曲線はほとんど変わらない。どれだけ難しいかは、行列式の零への近づき方で測れる。
+
+\begin{teiri}[近い2つの速さ]\label{thm:03-sum}
+(H1) $A_1,A_2>0$を固定し、$k_1=k$、$k_2=k+\eta$。(H2) 観測の時刻$t_1,\dots,t_n$は相異なり$n\ge4$。このとき母数$(A_1,k_1,A_2,k_2)$の情報行列は、$\eta\to0$で
+\begin{equation}\label{eq:03-det}
+\det I=\frac{A_1^2A_2^2\,\det(W^\top W)}{144\,\sigma^8}\,\eta^8+o(\eta^8),
+\end{equation}
+ここで$W=(g,g',g'',g''')$は$g(k)=(e^{-kt_i})_i$の$k$での$0$〜$3$階の導関数を並べた$n\times4$行列で、$\det(W^\top W)>0$。\ \Shoumei
+\end{teiri}
+\begin{proof}
+感度行列の列は$g(k)$、$A_1g'(k)$、$g(k+\eta)$、$A_2g'(k+\eta)$である。$A_1,A_2$を列から括り出し、行列式の値を変えない列の操作（ある列の定数倍を他の列に加える）を行う。テイラーの定理より
+\begin{align*}
+g(k+\eta)-g-\eta g'&=\eta^2a,&a&=\tfrac12g''+\tfrac\eta6g'''+O(\eta^2),\\
+g'(k+\eta)-g'&=\eta b,&b&=g''+\tfrac\eta2g'''+O(\eta^2).
+\end{align*}
+第3列、第4列を$\eta^2a$、$\eta b$に置き換え、第4列から第3列の$2/\eta$倍を引くと、第4列は$\eta(b-2a)=\eta^2\bigl(\tfrac16g'''+O(\eta)\bigr)$になる。よって列の操作で行列は$(g,g',\eta^2a,\eta^2c)$、$c=\tfrac16g'''+O(\eta)$となり、
+\[
+\det(X^\top X)=A_1^2A_2^2\,\eta^8\det(N^\top N),\quad N=(g,g',a,c)\to\Bigl(g,g',\tfrac12g'',\tfrac16g'''\Bigr).
+\]
+行列式は連続で、極限の行列は$W$の列を$1,1,\frac12,\frac16$倍したものだから、$\det(N^\top N)\to\det(W^\top W)/144$。$I=\sigma^{-2}X^\top X$から\cref{eq:03-det}を得る。$\det(W^\top W)>0$は$W$の列の1次独立性から出る。$g^{(j)}_i=(-t_i)^je^{-kt_i}$で、4つの時刻を選んだ小行列は、行に正の数を掛けたファンデルモンド行列であり、時刻が相異なるので正則である。
+\end{proof}
+
+$n=4$で時刻$0,T,2T,3T$なら、近似なしに書ける。$w_j=e^{-k_jT}$とすると列は$w_1^m$、$-A_1Tm\,w_1^m$、$w_2^m$、$-A_2Tm\,w_2^m$（$m=0,\dots,3$）で、合流型のファンデルモンド行列式から
+\[
+\abs{\det X}=A_1A_2T^2w_1w_2(w_1-w_2)^4
+\]
+となる。$w_1-w_2\approx Tw\eta$だから$\det X$は$\eta^4$、$\det I$は$\eta^8$で\cref{eq:03-det}と合う。速さの差が半分になると$\det I$は約$1/256$（$\det X$は約$1/16$）になる。\cref{thm:03-sum}の$\eta^8$という指数が、近い指数関数の分離の難しさを表している。
+
+\subsection*{なぜ区別できないのか}
+
+$\eta^8$の理由は展開で見える。2つの速さを$k_j=\kappa+\eta_j$（$\kappa$は固定した基準の値）と書くと
+\[
+y(t)=e^{-\kappa t}\Bigl(M_0-M_1t+\frac{M_2}2t^2-\frac{M_3}6t^3+\cdots\Bigr),\qquad M_i=A_1\eta_1^i+A_2\eta_2^i .
+\]
+データは$M_0,M_1,M_2,\dots$を通して母数を知る。$\eta_j$が小さいと$M_i$は$\eta^i$の大きさで、曲線への影響は次数が上がるほど小さい。母数は4個なので、少なくとも$M_3$までの4つが要る。$(A_1,\eta_1,A_2,\eta_2)\mapsto(M_0,M_1,M_2,M_3)$のヤコビ行列式の大きさは$A_1A_2(\eta_1-\eta_2)^4$で（合流型のファンデルモンド行列式）、2つの速さが重なると$4$乗で潰れる。情報行列の行列式はその2乗だから$8$乗になる。振幅の和$M_0$や、振幅で重みを付けた速さの平均（$\kappa=0$なら$M_1/M_0$）のような低い次数の量はよく決まり、差に関する量ほど決まりにくい。速さの和$k_1+k_2$は、決まりにくい振幅の差と速さの差を含むので、よくは決まらない。これが固有値の段々の正体である。
+
+次の\cref{tab:03-spec}は、$A_j=1$、速さ$1,2,4,\dots$の和を$t=0,0.25,\dots,5$（21点、$\sigma=1$）で観測するとき、母数の対数$(\log A_j,\log k_j)$について計算した情報行列の固有値である。
+
+\begin{table}[ht]
+\centering\small
+\caption{指数関数の和の情報行列の固有値（数値、検算スクリプト）}
+\label{tab:03-spec}
+\begin{tabular}{llll}
+\toprule
+項数$m$（母数$2m$） & 最大の固有値 & 最小の固有値 & 比 \\
+\midrule
+1 & $3.0$ & $0.52$ & $5.8$ \\
+2 & $4.6$ & $3.0\times10^{-4}$ & $1.5\times10^4$ \\
+3 & $5.5$ & $7.1\times10^{-6}$ & $7.8\times10^5$ \\
+4 & $6.2$ & $1.4\times10^{-7}$ & $4.5\times10^7$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection*{2つの指数関数の数値}
+
+$t=0,0.25,\dots,5$の21点、$\sigma=0.01$、$A_1=A_2=1$で下限の標準偏差$\sqrt{[I^{-1}]_{jj}}$を求める（検算スクリプト）。母数の順は$(A_1,k_1,A_2,k_2)$である。
+\begin{center}\small
+\begin{tabular}{lcccc}
+\toprule
+速さ$(k_1,k_2)$ & $A_1$ & $k_1$ & $A_2$ & $k_2$ \\
+\midrule
+$(1,2)$ & $0.39$ & $0.12$ & $0.38$ & $0.32$ \\
+$(1,1.2)$ & $20$ & $1.8$ & $20$ & $2.3$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+速さの差を$1$から$0.2$にすると、振幅の下限は約50倍になり、値$1$の振幅に対して標準偏差が$20$である。$\sigma=0.01$は初期値$y(0)=2$の$0.5$\%にすぎないのに、こうなる。一方で和$A_1+A_2=y(0)$は直接測れている。失われるのは「2つにどう分けるか」の情報で、感度の小さい向きは、$A_1$と$A_2$をほぼ逆向きに動かす向きになる。仮定(H1)の$A_j>0$を外して$A_2=0$にすると、$k_2$の感度の列$-A_2te^{-k_2t}$が消え、情報行列はどの$\eta$でも特異になる。(H2)の4点を3点に減らしても、母数が4つなので特異である。
+
+\section{母数の測り方と、変わらない量}
+\label{sec:03-param}
+
+固有値の広がりは、モデルの性質を表しているように見える。しかし母数の取り方で変わる。
+
+\begin{meidai}[母数の変換]\label{prop:03-congr}
+(H1) \cref{thm:03-fisher}の仮定。(H2) $\theta=h(\phi)$は、開集合の間の$C^1$級の写像で、$\phi_0$でヤコビ行列$J$が正則。このとき$\phi$の情報行列は$I_\phi=J^\top I_\theta J$（合同変換）で、(a) $\operatorname{rank}I_\phi=\operatorname{rank}I_\theta$。(b) $I_\theta$が正則なら、すべての関数$\tau$（$C^1$級）について$\nabla_\phi\tau^\top I_\phi^{-1}\nabla_\phi\tau=\nabla_\theta\tau^\top I_\theta^{-1}\nabla_\theta\tau$（$\theta_0=h(\phi_0)$での値）。\ \Shoumei
+\end{meidai}
+\begin{proof}
+合成関数の微分で$X_\phi=X_\theta J$。\cref{eq:03-I}より$I_\phi=J^\top I_\theta J$。(a) $J$は正則なので階数は変わらない。(b) $\nabla_\phi\tau=J^\top\nabla_\theta\tau$で、$I_\phi^{-1}=J^{-1}I_\theta^{-1}J^{-\top}$を代入すると$J$が打ち消し合う。
+\end{proof}
+
+\begin{teiri}[固有値の広がりは自由に変えられる]\label{thm:03-spectrum}
+(H1) $I$は$p$次の正定値対称行列。$\lambda_1,\dots,\lambda_p>0$を任意にとる。このとき線形な母数の取り替え$\theta=J\phi$（$J$は正則）で$J^\top IJ=\operatorname{diag}(\lambda_1,\dots,\lambda_p)$となるものがある。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$I$は正定値だから、対称で正定値の平方根$I^{1/2}$があって$I=I^{1/2}I^{1/2}$で、正則である。$J=I^{-1/2}\operatorname{diag}(\sqrt{\lambda_1},\dots,\sqrt{\lambda_p})$とおくと$J^\top IJ=\operatorname{diag}(\sqrt{\lambda_j})\,I^{-1/2}II^{-1/2}\operatorname{diag}(\sqrt{\lambda_j})=\operatorname{diag}(\lambda_j)$。
+\end{proof}
+
+すべての固有値を$1$にすることもできる。したがって、固有値の比$\lambda_{\max}/\lambda_{\min}$は、座標の取り方を言わなければモデルの性質ではない。仮定(H1)の正定値は落とせない。特異な$I$は、どんな正則な$J$でも特異のままである（\cref{prop:03-congr}(a)）。ふつうに使う取り替えは、もっと限られる。母数ごとの単位の変更は、対角行列$J=\operatorname{diag}(c_j)$（$c_j>0$）の合同変換である。このとき
+\[
+R=\operatorname{diag}(I)^{-1/2}\,I\,\operatorname{diag}(I)^{-1/2}
+\]
+は変わらない（$\operatorname{diag}(J^\top IJ)=J\operatorname{diag}(I)J$を代入すれば$J$が消える）。$p=2$なら$R$の非対角成分は$\rho=I_{12}/\sqrt{I_{11}I_{22}}$で、\cref{eq:03-schur}の倍率は$[I^{-1}]_{11}I_{11}=1/(1-\rho^2)$となる。また、母数の\emph{対数}を母数にすれば、単位の変更は定数の足し算になり、情報行列は単位によらない。固有値を報告するときは、母数の取り方（対数か、どの単位か）を必ず書き、固有値の図だけで結論しない。変わらない量は、階数と、\cref{prop:03-congr}(b)の予測の分散の下限である。
+
+\section{母数が決まらなくても決まる予測}
+\label{sec:03-pred}
+
+研究で本当に欲しいのは、母数ではなく予測や別の量であることが多い。母数が決まらなくても、予測が決まることがある。希釈の例（\cref{sec:03-ident}）では、$s$と$\delta+\mu$だけが曲線を決めるので、同じ条件のどの時刻の$m(t)$も決まる。一方、希釈を止めた（$\mu=0$の）細胞での曲線は決まらない。予測が決まるかどうかは、予測したい量が、識別できる量の関数かで決まる。
+
+雑音のある場合を、2時点の飽和モデルで見る。次の2つは対照的である。
+
+\begin{meidai}[内挿は閉じ、長時間の値は開く]\label{prop:03-pred}
+(H1) \cref{sec:03-two}の2時点の観測。同時の領域$\Theta_q=\{(A,k):\abs{Y-(y(T),y(2T))}^2\le q\sigma^2\}$が空でないとする。(a) $T<t^*<2T$の予測$y(t^*)$は、$\Theta_q$の上で区間$\bigl(Y_1-\sigma\sqrt q,\;Y_2+\sigma\sqrt q\bigr)$に入る。(b) 有限の時刻への外挿$t^*>2T$の予測は、$\Theta_q$の上で区間$\bigl(Y_2-\sigma\sqrt q,\;\frac{t^*}{2T}(Y_2+\sigma\sqrt q)\bigr)$に入る。(c) $\Theta_q$が$k\to0$の列を含む（$Y$と直線$y_2=2y_1$の距離が$\sigma\sqrt q$未満で、最近点の$y_1$座標が正）なら、長時間の値$A$は$\Theta_q$の上で上に有界でない。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(a) $m(t)$は$t$の増加関数だから$y(T)<y(t^*)<y(2T)$。$\Theta_q$の上で$\abs{Y_1-y(T)}\le\sigma\sqrt q$、$\abs{Y_2-y(2T)}\le\sigma\sqrt q$なので主張が出る。
+(b) $m(t)=A(1-e^{-kt})$は増加し、凹で$m(0)=0$なので、$m(t)/t$は$t>0$で増加しない。よって$y(2T)<y(t^*)\le\frac{t^*}{2T}y(2T)$で、(a)と同じ不等式を使う。
+(c) 直線$y_2=2y_1$上の最近点を$(v,2v)$（$v>0$）とする。$z_j\to1$（$z_j<1$）をとり$A_j=v/(1-z_j)$とおくと、平均は$(v,v(1+z_j))\to(v,2v)$で、距離の仮定が狭義なので大きい$j$で$\Theta_q$に入る。$A_j\to\infty$。
+\end{proof}
+
+予測の区間は、予測したい量を固定してプロファイル尤度を作ればよい。長時間の値$A$のプロファイルを1つ計算する。$A$を固定すると平均は$(A(1-z),A(1-z^2))$（$0<z<1$）で、$d(A)=\min_z\abs{Y-\cdot}^2/\sigma^2-\inf$。\cref{reidai:03-two}の$Y=(1.8,3.3)$、$\sigma=0.1$では、数値で最小化すると次のようになる（検算スクリプト）。$A=5,\,10.8,\,30,\,100,\,1000$の$d$はおよそ$4.7,\,0,\,0.81,\,1.5,\,1.8$で、$A\to\infty$の極限は直線までの距離の2乗$(2\cdot1.8-3.3)^2/(5\cdot0.01)=1.8$である。$q=3.84$を下回るので$A$の区間は上に開く。下の端は約$5.2$である。一方、$t^*=1.5$の予測は\cref{prop:03-pred}(a)より$(1.60,3.50)$の中に入る（実際の区間はもっと狭い）。有限の時刻への外挿も\cref{prop:03-pred}(b)により閉じるが、上からの抑えは$t^*/(2T)$に比例して広がる。閉じないのは、$t^*\to\infty$の極限である長時間の値$A$である。
+
+\subsection*{局所の近似で予測の不確かさを見積もる}
+
+予測$\tau(\theta)$の下限$\nabla\tau^\top I^{-1}\nabla\tau$を、\cref{fig:03-valley}の設定で比べる（検算スクリプト）。観測した区間の中の$y(0.4)\approx1.81$では標準偏差$0.024$（約$1.3$\%）、区間の外の$y(3)\approx7.77$では$0.70$（約$9$\%）、長時間の値$A=10$では$1.8$（約$18$\%）である。同じデータ、同じ母数の不確かさでも、予測する量によって10倍以上違う。勾配$\nabla\tau$が谷の向きに直交に近い量はよく決まり、谷の向きの成分をもつ量は決まらない。
+
+情報行列が特異な場合にも、同じ考えが使える。$\nabla\tau=X^\top c$と書ける量、つまり観測される出力の変化の1次結合で表せる量は、$Xv=0$の向きに動かしても1次の範囲で変わらない。希釈の例の定常値$s/(\delta+\mu)$はそのような量で、$\delta$そのものはそうでない。ただしこれは1次の近似での話で、大域の性質は、量が識別できる組み合わせの関数かで確かめる。
+
+\section{速い変数を消す、比にまとめる}
+\label{sec:03-reduce}
+
+決まらない方向があるときは、モデルを縮めて、決まる組み合わせだけを母数にする方法がある。速い変数を消す方法と、比にまとめる方法である。ただし縮める誤差が観測の誤差より十分小さいことを確かめる。
+
+\subsection*{酵素反応}
+
+MB1の第5章の酵素反応$E+S\rightleftharpoons C\to E+P$では、$S_0$、$E_0>0$、$C(0)=0$で、無次元の量$\sigma_E=S_0/K_M$、$\rho_E=k_2/(k_{-1}+k_2)$、$\varepsilon=E_0/(S_0+K_M)$を使う（記号はMB1の$\sigma,\rho$に添字を付けた）。MB1の定理5.5（$k_1,k_2>0$、$k_{-1}\ge0$、$S_0,E_0>0$、$C(0)=0$、$S(0)=S_0$）は、遅い時間$T=k_2E_0t/(S_0+K_M)$の縮約方程式の解$s_{\mathrm o}$について、すべての$t\ge0$で$\abs{(s+\varepsilon c)-s_{\mathrm o}}\le\varepsilon\{1+\rho_E+\rho_E(1+\sigma_E)^2\}$を与える。$P(0)=0$なら$P=S_0-S-C$なので、$P/S_0=1-(s+\varepsilon c)$なので、生成物の曲線と縮約モデルの曲線の差は同じ値で抑えられる。縮約モデルに現れるのは$k_2E_0$と$K_M$だけである。第2章の\cref{prop:02-enzyme}は出力全体から4定数が決まることを示したが、残り2つの情報は、高々この大きさの差にしか現れない。ガウス誤差では、2つの平均のベクトル$f,f'$の区別のしやすさは$\abs{f-f'}/\sigma$で決まる。$n$個の測定では$\abs{f-f'}$は各点の差の上界の$\sqrt n$倍以下である。したがって、$n$を測定の総数として、$\sqrt n\,\varepsilon\{1+\rho_E+\rho_E(1+\sigma_E)^2\}S_0$が測定の誤差$\sigma$より十分小さければ、データからは事実上決まらない。1点ごとの差が$\sigma$より小さくても、点が多ければ検出できることがあるので、$\sqrt n$が入る。$E_0\ll S_0$の条件で$k_1,k_{-1}$の推定が難しいのはこのためである。
+
+\subsection*{mRNAとタンパク質}
+
+遺伝子発現の2段階のモデル$\dot m=s-\delta m$、$\dot P=rm-\gamma P$（$m(0)=P(0)=0$、$s,r,\delta,\gamma>0$）で、タンパク質$P$だけを観測する。mRNAの分解がタンパク質より速い（$\delta\gg\gamma$）とき、速いmRNAを定常値$s/\delta$で置き換えた$\dot Q=rs/\delta-\gamma Q$、$Q(0)=0$が使われる。
+
+\begin{meidai}[速い変数の消去の誤差]\label{prop:03-reduce}
+上の初期条件で、すべての$t\ge0$で$0\le Q(t)-P(t)\le rs/\delta^2$。定常値$rs/(\delta\gamma)$との比は$\gamma/\delta$以下である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$m=(s/\delta)(1-e^{-\delta t})$なので、$e=Q-P$は$\dot e=-\gamma e+(rs/\delta)e^{-\delta t}$、$e(0)=0$をみたす。$e(t)=(rs/\delta)\int_0^te^{-\gamma(t-u)}e^{-\delta u}\dd u$は非負で、$e^{-\gamma(t-u)}\le1$より$(rs/\delta)\int_0^\infty e^{-\delta u}\dd u=rs/\delta^2$以下である。
+\end{proof}
+
+縮約後の母数は$(rs/\delta,\gamma)$の2つで、$r,s,\delta$は別々に現れない。$\delta$だけを動かすと定常値$rs/(\delta\gamma)$が変わるが、$rs/\delta$を一定に保ったまま$\delta$を動かす向き$(\delta,rs)\mapsto(\lambda\delta,\lambda rs)$（$\lambda>0$を固定）は、$\gamma/\delta$が小さいほど出力に効かない。縮約しないモデルでも、$P$は$\delta$と$\gamma$の入れ替えについて対称（$rs$は共通）なので、大域的には識別できない（第2章のflip-flopと同じ形、\cref{enshu:03-B5}）。テレグラフモデルのバースト極限（MB2の定理5.14）で、$k$と$k_{\mathrm{off}}$が比$k/k_{\mathrm{off}}$としてだけ残るのも同じ形の現象である。縮約は、決まらない量を消すのであって、情報を増やすのではない。
+
+\subsection*{テレグラフモデルのオフへの切り替えの速さ}
+
+この小節では第2章の記号を使う。$\kappa_{\mathrm{on}}=k_{\mathrm{on}}/\delta$、$\kappa_{\mathrm{off}}=k_{\mathrm{off}}/\delta$、$\rho=k/\delta$（感度の相関の$\rho$とは別）である。$m_j$は定常分布の$j$次の階乗モーメント（$m_0=1$）、$r_j=m_j/m_{j-1}$はその比で、mRNAの量$m$、翻訳の速さ$r$とは別である。
+
+第2章の\cref{prop:02-tele}では、有限の$k_{\mathrm{off}}$なら定常分布から$\kappa_{\mathrm{off}}$も理屈の上では決まる。復元の式は$r_1,r_2,r_3$の2階の差$\Delta=2r_2-r_1-r_3$で割る。$\bar b=k/k_{\mathrm{off}}$と$\kappa_{\mathrm{on}}$を固定すると
+\[
+\Delta=\frac{2\rho\,\kappa_{\mathrm{off}}}{\kappa_\Sigma(\kappa_\Sigma+1)(\kappa_\Sigma+2)}\approx\frac{2\bar b}{\kappa_{\mathrm{off}}}\qquad(\rho=\bar b\,\kappa_{\mathrm{off}},\ \kappa_\Sigma=\kappa_{\mathrm{on}}+\kappa_{\mathrm{off}},\ \kappa_{\mathrm{off}}\to\infty)
+\]
+となって$0$に近づく。$\kappa_{\mathrm{off}}$が大きいほど法則はバースト極限に近い。
+
+ただし、$\bar b$と$\kappa_{\mathrm{on}}$を固定したまま$\kappa_{\mathrm{off}}$を変えると、平均$m_1=\bar b\,\kappa_{\mathrm{on}}\kappa_{\mathrm{off}}/\kappa_\Sigma$も$1/\kappa_{\mathrm{off}}$の大きさで動き、これは$\Delta$と同じ大きさである。決まりにくいのは、$\kappa_{\mathrm{on}}$と$\bar b$も未知で、取り直せるからである。実際、$r_2/r_1=1+\kappa_{\mathrm{off}}/\{\kappa_{\mathrm{on}}(\kappa_\Sigma+1)\}$の第2項は、$\kappa_{\mathrm{on}}$が$0$から$\infty$まで増えるとき、$\infty$から$0$まで狭義に減少する。また$m_1=r_1$、$m_2=r_1r_2$である。そのため、$\kappa_{\mathrm{off}}$を別の値$\kappa'_{\mathrm{off}}>0$に変えても、正の$\kappa_{\mathrm{on}},\bar b$を取り直して$m_1,m_2$を厳密に一致させられる。違いは3次以上のモーメントにしか残らない。たとえば$r_3=2r_2-r_1-\Delta$のずれは$\Delta$の差で、$\kappa_{\mathrm{off}},\kappa'_{\mathrm{off}}$がともに大きいとき、ほぼ$2\bar b\,(1/\kappa_{\mathrm{off}}-1/\kappa'_{\mathrm{off}})$と小さい。このため、有限個の細胞のデータでは決まりにくいと見込まれる（情報行列による下限はここでは計算していない）。
+
+\subsection*{誤差の上界を数値にする}
+
+MB1の第5章の値の例（$K_M=5$、$S_0=5$、$E_0=0.05$、$\rho_E=0.2$）では、$\sigma_E=1$、$\varepsilon=0.005$で、上界は$\varepsilon\{1+0.2+0.2\cdot4\}=0.01$である。生成物の曲線と縮約モデルの曲線の差は、どの時刻でも$S_0$の$1$\%以下になる。生成物の測定誤差が$S_0$の$5$\%で、測定の総数$n$が数個なら、$\sqrt n\times1$\%は$5$\%より小さいので、縮約モデルで足り、4つの定数を別々に推定しようとしてもうまくいかない。測定の数が多い場合は、この上界だけからは区別できないとは言えない。上界なので差が実際にこの大きさになるとは限らず、区別できるとも言えない。
+
+\section{数値実験：被覆率}
+\label{sec:03-sim}
+
+2時点の飽和モデル（$A=1$、$\sigma=0.02$）で、$kT=0.2,\,0.5,\,1.0$の3設計について、データを$2\times10^5$組作り、$k$の区間の被覆率を数えた。ワルド型は$\hat k\pm1.96\sqrt{[I^{-1}(\hat\theta)]_{kk}}$で、データが扇形の外（最尤推定量がない）のときは「含まない」と数え、その割合も記録する。プロファイル型は$d(k_0)\le3.84$である。$z$を母数にしたワルド型（$\hat z\pm1.96\,\hat z\sqrt{[I^{-1}]_{kk}}$、$T=1$）も並べた。合否の基準は実行の前にスクリプトに固定した：3つの種$11,22,33$のすべてで、プロファイル型の被覆率が\cref{thm:03-cone}の下限から標準誤差の$4$倍を引いた値以上。ワルド型は理論がないので基準を置かず報告する。あわせて、減衰の3時点モデル（$t=0,1,2$で測り、$\sigma=1$。$A$の符号は制限せず、$z=e^{-k}\in[0,1]$の上で最大化する。調べる値は$z_0=0.5$）の$A_0=0$（$k$は法則に現れない）では、\cref{prop:03-bound}の下限から標準誤差の$4$倍を引いた値以上を基準にした。
+
+\begin{table}[ht]
+\centering\small
+\caption{$k$の区間の被覆率（$2\times10^5$回、種$11$。種$22,33$との差は$0.002$以内）。標準誤差は$0.0005$以下}
+\label{tab:03-sim}
+\begin{tabular}{llllll}
+\toprule
+$kT$ & $\abs\mu/\sigma$ & ワルド型（$k$） & ワルド型（$z$） & プロファイル型 & 最尤推定量なし \\
+\midrule
+$0.2$ & $19$ & $0.764$ & $0.725$ & $0.973$ & $0.230$ \\
+$0.5$ & $37$ & $0.954$ & $0.950$ & $0.949$ & $0.000$ \\
+$1.0$ & $54$ & $0.954$ & $0.950$ & $0.950$ & $0.000$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+基準はすべて合格した。$kT=0.2$の谷の設計では、約$23$\%のデータが扇形の外に出て、最尤推定量が存在しない。ワルド型はそのとき区間を作れず、被覆率は約$0.76$に落ちる。推定量があるデータに限れば割合は約$0.99$（$0.764/0.770$）だが、どのデータが除かれるかは観測してから決まるので、これは区間の保証ではない。母数を$z$にしたワルド型は値が違い、母数の取り方に依存する。プロファイル型は、\cref{thm:03-cone}の下限（この3設計では実質$0.95$）をモンテカルロ誤差の範囲で下回らない。$A_0=0$の減衰モデル（$k_0$は$e^{-k_0}=0.5$）では、$d(k_0)\le3.84$の割合は約$0.994$で、$\chisq_1$が与える$0.95$と一致しない。\cref{prop:03-bound}の下限$1-e^{-1.92}\approx0.853$（付表より）は満たすが、この下限はずっと低い。
+
+\Needspace{9\baselineskip}
+\section{演習}
+\label{sec:03-ex}
+
+母数はとくに断らないかぎり正の値をとる。誤差は独立な$\Normal(0,\sigma^2)$で、$\sigma$は既知とする。
+
+\begin{enshu}\label{enshu:03-A1}\Nan{A}（目安10分。道具：\cref{thm:03-fisher}）\quad
+$y(t)=Ae^{-kt}$を$t=0$と$t=T$で測る。情報行列を求め、$[I^{-1}]_{kk}$を$A,k,T,\sigma$で表せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-A2}\Nan{A}（目安10分。道具：\cref{thm:03-sens}）\quad
+$\dot x=-kx+u$、$x(0)=0$（$u$は既知の定数）の$k$と$u$についての感度の方程式を書き、$k$の感度を$t$の関数として解け。
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-A3}\Nan{A}（目安10分。道具：\cref{thm:03-shape}。付表の値を使う）\quad
+$y(t)=Ae^{-kt}$を$t=0,T,2T$で測り、$Y=(4,2,1)$、$\sigma=1$を得た。$k$の区間$C_q$は両側で閉じるか。$q$を$\chi^2_1$の上側5\%点にとる場合と上側1\%点にとる場合で答えよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-A4}\Nan{A}（目安10分。道具：\cref{sec:03-param}）\quad
+$I=\begin{psmallmatrix}4&3\\3&4\end{psmallmatrix}$とする。(1) 固有値の比と、$R$を求めよ。(2) 第2の母数の単位を変えて$\theta_2=\phi_2/10$とした場合の情報行列を求め、$R$が変わらないことを確かめよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-B1}\Nan{B}（目安20分。道具：\cref{reidai:03-two}の方法）\quad
+2時点の飽和モデル（$T=1$）で$(Y_1,Y_2)=(2,3)$、$\sigma=0.1$を得た。最尤推定値と、$k$の95\%のプロファイル区間を求めよ。区間は閉じるか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-B2}\Nan{B}（目安20分。道具：区分けした行列）\quad
+$p$次の正定値対称行列$I$を第1成分と残りに分け、$I=\begin{psmallmatrix}a&b^\top\\b&C\end{psmallmatrix}$とする。$[I^{-1}]_{11}=1/(a-b^\top C^{-1}b)$を示し、$[I^{-1}]_{11}\ge1/a$と、等号の条件を述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-B3}\Nan{B}（目安25分。道具：\cref{thm:03-fisher}）\quad
+ミカエリス・メンテン型の初速度$v(S)=VS/(K+S)$を基質濃度$S_1<S_2$の2点で測る。(1) $\det X$を求めよ。(2) $S_1,S_2$を同じ比で$0$に近づけると$\det X$はどの次数で小さくなるか。このとき何だけが決まるか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-B4}\Nan{B}（目安25分。道具：定義）\quad
+振幅が既知の$y(t)=e^{-k_1t}+e^{-k_2t}$を$t=T,2T$で測る。(1) $\det X$を求め、$k_1=k_2$で情報行列が特異になることを確かめよ。(2) $0<k_1\le k_2$の範囲で、点$k_1=k_2=k$は識別できるか。(3) このことは\cref{sec:03-ident}の注意とどう関係するか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-B5}\Nan{B}（目安25分。道具：直接計算、\cref{prop:03-reduce}）\quad
+\cref{sec:03-reduce}の2段階モデルで$\delta\ne\gamma$とする。(1) $P(t)$を求め、出力を変えない母数の動かし方をすべて述べよ。(2) $rs/(\delta\gamma)$は識別できるか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-C1}\Nan{C}（目安60分。道具：\cref{prop:03-bound}の考え方）\quad
+$Y=\mu+\sigma\xi\in\R^n$（$\xi\sim\Normal(0,E_n)$）とする。興味のある母数$\psi$を固定したとき、モデルの平均の全体が$p$次元の部分空間$V_\psi$（$p<n$）で、真の$\mu$が$V_{\psi_0}$にあるとする。(1) $P(d(\psi_0)\le q)\ge P(\chisq_{n-p}\le q)$を示せ。(2) $y=A_1e^{-k_1t}+A_2e^{-k_2t}$で、$\psi=(k_1,k_2)$にこれを使うと何が言えるか（この小問では$A_1,A_2$の符号を制限しない）。(3) この下限が$n$の大きいときに役に立たない理由を述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-C2}\Nan{C}（目安60分。道具：\cref{prop:03-congr}）\quad
+$2$次の正定値対称行列$M$を$R$（対角成分$1$、非対角成分$\rho$）の対角合同$DRD$（$D=\operatorname{diag}(1,c)$、$c>0$）とする。(1) $c$を動かして固有値の比$\lambda_{\max}/\lambda_{\min}$の最小値を求め、$c=1$で達することを示せ。(2) この最小値は何を表すか。(3) 対角でない$J$を許すとどうなるか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-D1}\Nan{D}（数時間以上。道具：\cref{thm:03-fisher}）\quad
+\cref{eq:03-sum}で観測の時刻を区間$[0,T]$から$6$点まで自由に選べるとする（同じ時刻を繰り返してもよい。$T$は自分で決めて明記する）。(a) $k_2$の分散の下限$[I^{-1}]_{k_2k_2}$を最小にする時刻を数値で探せ。(b) $t^*>T$を1つ決め、外挿の予測$y(t^*)$の下限を最小にする時刻と比べよ。(c) 真値がずれたときに(a)(b)の設計がどれだけ悪くなるかを調べよ。どの設計が「よい」かは目的と事前の範囲によるので、答えは1つではない。達成の目安は、3つの比較を数値の根拠つきで報告することである。
+\end{enshu}
+
+\begin{summarybox}
+\begin{itemize}[leftmargin=*]
+\item 実用的識別可能性は、設計、誤差、真値、データによる性質で、構造的識別可能性があっても悪くなりうる。
+\item ガウス誤差（$\sigma$が既知）のモデルでは$I=\sigma^{-2}X^\top X$（\cref{thm:03-fisher}）。感度は\cref{eq:03-sens}で求める。
+\item 正則な点では、局所の識別可能性と$I$の正則性は同値（PR9の定理8.3の仮定の下）。1点だけの階数の低下は非識別を意味しない。
+\item プロファイル尤離度が最小点の両側で単調なら、区間は端で$q$を超えるかで読む（\cref{thm:03-shape}は誤差のないデータの3時点の減衰）。単調でなければ全体を見る。$\chisq_1$の保証は繰り返し数が大きく内点で正則な場合のもので（\cref{thm:03-wilks}）、境界や非識別では変わる。
+\item 近い速さの指数関数は、行列式が差の$8$乗で小さくなる（\cref{thm:03-sum}、正の振幅、4点以上の相異なる時刻）。固有値の広がりは母数の取り方で変わる（\cref{thm:03-spectrum}）。階数と（$I$が正則なら）予測の分散の下限は変わらない（\cref{prop:03-congr}、$J$が正則な変換）。
+\item モデルを縮めるときは、誤差の大きさを確かめる（\cref{prop:03-reduce}）。
+\end{itemize}
+\end{summarybox}
