@@ -24,9 +24,9 @@ print("python", platform.python_version(), "numpy", np.__version__)
 SEEDS = (101, 202, 303)
 
 
-def exit_time(d, seed, n=20000, dt=4e-4, R=1.0, D=1.0):
+def exit_time(d, seed, n=20000, dt=4e-4, R=1.0, D=1.0, corr=0.5826):
     rng = np.random.default_rng(seed)
-    Rc2 = (R - 0.5826 * np.sqrt(2 * D * dt)) ** 2
+    Rc2 = (R - corr * np.sqrt(2 * D * dt)) ** 2
     x = np.zeros((n, d))
     alive = np.arange(n)
     t = np.zeros(n)
@@ -48,6 +48,12 @@ for d in (1, 2, 3):
     ok = abs(m - th) <= 3 * se + 0.01 * th
     print(f"(A) d={d}: mean={m:.4f} se={se:.4f} theory={th:.4f} per-seed={[round(float(r[0]), 4) for r in res]} {'OK' if ok else 'NG'}")
     assert ok
+
+# 失敗条件の確認: 補正を外すと、平均の時間が理論値より数%長く出る
+for d in (1, 2, 3):
+    m = np.mean([exit_time(d, s, corr=0.0)[0] for s in SEEDS])
+    print(f"(A, no correction) d={d}: mean={m:.4f} excess={(m * 2 * d - 1) * 100:.2f}%")
+    assert 0.02 < m * 2 * d - 1 < 0.06
 
 V, M, REP = 0.003, 2000, 20000
 for seed in SEEDS:

@@ -263,4 +263,22 @@ for mm_ in [1e-3, 1e-4]:
     Sxx = (Sinf - Et @ Sinf @ Et.T)[0, 0]
     ok(abs(Sxx - Th_ / kap_ * (1 - np.exp(-2 * kap_ * t / gam_))) < 20 * mm_, "C3 の極限")
 
+
+# ---- 9. 追加の本文の値 ----
+for r_, val in [(0.1, 0.048), (1, 0.368), (10, 0.900), (100, 0.990)]:
+    ok(abs(1 - (1 - np.exp(-r_)) / r_ - val) < 6e-4, "見かけの拡散係数")
+# 自由な粒子の平均二乗変位：分散の和が 2D(t-tau(1-e^{-t/tau}))
+for gg_, vth_, t_ in [(2.0, 1.5, 0.3), (0.5, 1.0, 4.0)]:
+    u_ = np.exp(-gg_ * t_)
+    lhs = (1 - u_)**2 / gg_**2 * vth_ + Sigma_free(gg_, vth_, t_)[0, 0]
+    ok(np.isclose(lhs, 2 * (vth_ / gg_) * (t_ - (1 - u_) / gg_)), "MSD")
+ok(np.isclose(np.sqrt(2 * 2.2e-13 * 2.3e-7), 3.2e-10, rtol=0.02), "球の各時刻の誤差")
+ok(np.isclose(np.sqrt(2 * 2.2e-13 * 2.3e-7 * np.log(1 / 2.3e-7)), 1.25e-9, rtol=0.05), "球の区間の目安")
+# ばねの定常状態の相関（例）：phi'(t) を常微分方程式の数値解と比べる
+sol = solve_ivp(lambda s_, z: [z[1], -z[1] - z[0]], (0, 3.6), [1, 0], t_eval=np.linspace(0.1, 3.6, 30), rtol=1e-11, atol=1e-13)
+ok(np.allclose(sol.y[1], -(2 / np.sqrt(3)) * np.exp(-sol.t / 2) * np.sin(np.sqrt(3) * sol.t / 2), atol=1e-8), "phi'")
+s0 = np.sqrt(5 / 3) - 1
+ok(np.isclose(s0, 0.291, atol=1e-3) and np.isclose(2 * s0**3 / 12, 0.0041, atol=1e-4), "s0 と下限")
+ok(np.isclose(Sigma_free(1.0, 1.0, s0)[0, 0], 0.013, atol=1e-3), "s0 での分散")
+ok(np.isclose(quad(w_B, -60, 60)[0], 1.2038, atol=1e-4), "図の規格化定数")
 print(f"check_ch12: すべて一致（{n_ok} 項目）")

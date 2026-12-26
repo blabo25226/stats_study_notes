@@ -8277,6 +8277,707 @@ C(t)=ae^{-\theta t}+be^{-t/\tau},\quad a=\frac{D_t}\theta+\frac{D_a}{\theta(1-\t
 \textbf{分かっていること}：$D_t>0$の分布は、水の打撃の正規分布と自己推進の分の畳み込みである（\cref{prop:11-var}の証明の分解）。分散は\cref{eq:11-var}で厳密。$D_r/\theta\to\infty$（向きがすぐ乱れる）では$v_0^2/D_r$を固定して正規分布に近い。$D_r/\theta\to0$では、自己推進の分は半径$R=v_0/\theta$の円周の上の一様分布になる。各成分の分散$\sigma^2=D_t/\theta$の正規分布との畳み込みは、$r$を中心からの距離として、$p(r)\propto e^{-(r^2+R^2)/(2\sigma^2)}I_0(rR/\sigma^2)$（$I_0(s)=1+s^2/4+\cdots$は円周の上の$e^{s\cos\varphi}$の平均）。原点の近くでは$p(r)/p(0)=1+r^2(R^2-2\sigma^2)/(4\sigma^4)+O(r^4)$なので、中央が谷になるのは$R>\sqrt2\,\sigma$、すなわち$v_0^2/(\theta D_t)>2$のときである。また$D_r>0$で向きが一様な定常状態では、$v_0^2/(\theta D_t)\le2$なら中央はつねに山である。$\theta=D_t=1$の単位で、自己推進の分を$Y$（打撃の分と独立、確率$1$で$\abs Y<v_0$）とすると、密度のラプラシアンは$\Delta p(0)=\E[(\abs Y^2-2)e^{-\abs Y^2/2}]/(2\pi)<0$で、回転対称性から中心の$r$についての2階微分も負になる。\textbf{この教材で確かめていないこと}：$v_0^2/(\theta D_t)>2$での境目の曲線の形。\textbf{達成の基準}：2つの無次元の量の格子で定常分布を数値で作り（フォッカープランク方程式の格子解法か、長い時間の模擬）、中央の密度の2階の微分の符号を、刻みと模擬の本数を変えても同じになる形で示す。\textbf{最初の一手}：$\theta=D_t=1$の単位にとり、小さい$D_r$の数値解で境目が$v_0^2=2$の近くになることを確かめてから、$D_r$を増やして境目の$v_0$を追う。
 \end{kaitou}
 
+% ===== ch12.tex =====
+\setcounter{chapter}{11}
+\chapter{計算実習と総括}\label{ch:12}
+
+\begin{goalbox}
+\begin{enumerate}
+\item 計算機で出した物理の量の誤差を、時間の刻み、標本の数、打ち切りの3つに分けて見積もれる。
+\item 線形の力の中の粒について、数値解法がもつ定常の広がりを式で出し、安定な刻みの範囲を言える。
+\item 障壁越えの時間、仕事からの自由エネルギー、まれな出来事の確率を、偏りを抑えて計算できる。
+\item この冊の12章を、粒の運動方程式、分布の方程式、道の確率の3つの見方で整理し、使った近似が壊れる例を挙げられる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad \cref{ch:02,ch:04,ch:06,ch:09}（ランジュバン方程式、流れ、平均初到達時刻、仕事の関係式）。総括の節は\cref{ch:01}から\cref{ch:11}の全部を引く。数値解法の理論はPR4の第9、10章が正本で、ここでは物理の量で確かめる課題を扱う。
+
+\noindent\textbf{この章の地図}\quad \cref{sec:12-phen}で誤差の分け方と全課題に共通の決まりを述べる。\cref{sec:12-trap,sec:12-inertia,sec:12-barrier,sec:12-work,sec:12-rare}が5つの課題である。\cref{sec:12-overview}で冊全体を整理する。
+
+\noindent\textbf{証明なしに使う事実}
+\begin{enumerate}[label=(K\arabic*),leftmargin=*]
+\item （PR4の定理2.10、定理3.7）短い時間$h$の揺れ$W_{t+h}-W_t$は、平均$0$、分散$h$の正規変数で、時刻$t$までのできごとと独立である。
+\item （PR4の定理9.4、定理9.12）係数が大域リプシッツ連続などの条件をみたすとき、オイラー・丸山法の道ごとの誤差は$\sqrt h$の程度（強収束の次数$1/2$）、平均の誤差は$h$の程度（弱収束の次数$1$）である。弱収束には、係数の滑らかさと、後ろ向き方程式の滑らかな解も仮定する。$x^4$型のエネルギーの力はリプシッツ連続でないので、そのままでは使えない。
+\item $\eta_n$が独立な標準正規ベクトルの漸化式$Z_{n+1}=\mathsf MZ_n+\mathsf G\eta_n$で、$\mathsf M$の固有値の絶対値がすべて$1$未満なら、定常分布はただ1つで、平均$0$の正規分布である。その共分散は$\Sigma=\mathsf M\Sigma\mathsf M\transp+\mathsf G\mathsf G\transp$をみたす。
+\item （\cref{thm:06-mfpt,thm:06-kramers,kei:06-top}、\cref{thm:09-crooks,kei:09-jarz,thm:09-trap}、PH6の命題5.17）平均初到達時刻の積分の式とクラマースの式、クルックスの関係式とジャルジンスキー等式、引かれる罠の仕事の分布、指数平均の推定量の偏り。
+\item （PR5の定理5.7）ギルサノフの定理：ドリフトを変えた道の確率は、元の確率に指数型の重みを掛けたものになる。
+\item （PR6の10.11節）ドリフトと拡散係数$D$が定数なら、時刻$0$と$h$の位置が境界から距離$u,v>0$の同じ側にあるとき、その間に境界に触れた条件つき確率は$\exp\{-uv/(Dh)\}$である。
+\end{enumerate}
+
+\begin{table}[!ht]
+\centering\small
+\caption{この章の記号}\label{tab:12-symbols}
+\begin{tabular}{L{34mm}L{119mm}}
+\toprule
+記号 & 意味（単位） \\
+\midrule
+$h$、$n$、$N$、$M$ & 時間の刻み（$\mathrm s$）、歩の番号、歩の数または1段の点の数、独立な標本の数。$M$は\cref{ch:11}の密度の差ではない \\
+$\eta_n$ & 独立な標準正規変数 \\
+$\theta=\kappa/\gamma$、$D=k_BT/\gamma$ & 罠に戻る速さ（$\mathrm{s^{-1}}$）、拡散係数（$\mathrm{m^2/s}$） \\
+$A$ & 多次元の線形の力の行列。ドリフトは$-Ax$（$\mathrm{s^{-1}}$） \\
+$\omega_0=\sqrt{\kappa/m}$、$g=\gamma/m$ & 振動の角速度、速度を忘れる速さ（どちらも$\mathrm{s^{-1}}$） \\
+$s_h$ & 数値解の終わりの値の標準偏差 \\
+$P_F$、$P_R$、$n_F$、$n_R$ & 順と逆の仕事の密度と回数。$\Delta\mathsf F$は自由エネルギーの差 \\
+$A_k$、$B$ & \cref{sec:12-rare}の段の集合と、打ち切りの集合。$B$はブラウン運動ではない \\
+$x$（\cref{sec:12-barrier,sec:12-rare}） & 谷の位置を$\pm1$にした無次元の位置。時間の単位は$a^2/D$（$a$は谷の位置までの距離） \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{現象：計算機の中の粒}\label{sec:12-phen}
+
+\cref{ch:05}では、光の罠（レーザー光を絞った点に小球が引き寄せられる装置）に捕まえた球の位置を、一定の時間間隔で記録した。計算機で同じことをするには、短い時間$h$ごとに、力で動く分と水の分子の打撃で動く分を足していく。一番簡単な形が\cref{ch:02}の\emphx{オイラー・丸山法}である。
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\footnotesize}]
+\begin{scope}
+\fill[bkred!18] (-1.6,1.3)--(-0.25,0)--(-1.6,-1.3)--(1.6,-1.3)--(0.25,0)--(1.6,1.3)--cycle;
+\draw[bkgray] (0,0) ellipse (0.85 and 0.55);
+\fill[bkorange!60] (0.3,0.12) circle (0.25);
+\draw[-{Stealth},thick] (0.3,0.12)--(-0.35,-0.05);
+\node[above] at (-0.2,0.55) {罠の中心へ戻す力};
+\node[below,align=center] at (0,-1.35) {装置：絞ったレーザー光と球};
+\end{scope}
+\begin{scope}[xshift=4.2cm]
+\draw[->] (0,-1.1)--(0,1.3) node[above] {位置};
+\draw[->] (0,0)--(5.6,0) node[right] {$t$};
+\draw[bkgray,thin] plot coordinates {(0,0.5)(0.2,0.7)(0.35,0.35)(0.5,0.6)(0.7,0.1)(0.85,0.35)(1,0.15)(1.2,-0.3)(1.35,-0.05)(1.55,-0.55)(1.75,-0.35)(2,-0.6)(2.2,-0.15)(2.4,-0.4)(2.6,0.1)(2.8,-0.05)(3,0.45)(3.2,0.3)(3.45,0.85)(3.65,0.55)(3.9,0.7)(4.1,0.2)(4.3,0.45)(4.5,-0.1)(4.75,0.2)(5,0.0)};
+\draw[bkblue,thick] (0,0.5)--(1,0.15)--(2,-0.6)--(3,0.45)--(4,0.5)--(5,0.0);
+\foreach \x/\y in {0/0.5,1/0.15,2/-0.6,3/0.45,4/0.5,5/0.0} {\fill[bkblue] (\x,\y) circle (0.06);}
+\draw[<->] (1,-0.9)--(2,-0.9) node[midway,below] {$h$};
+\node[above] at (3.3,0.95) {本当の道（灰色）と、計算が持つ点（青）};
+\end{scope}
+\end{tikzpicture}
+\caption{左は状況の模式図。右は、本当の道の細かい動きと、刻み$h$の計算がもつ点の関係（模式図）。点の間の動きは計算に残らない。}\label{fig:12-state}
+\end{figure}
+
+\noindent\textbf{何を無視するか}\quad 計算の中の粒は、方程式そのものに加えて、3つの意味で本物と違う。第1に、時間を$h$で区切る（\emphx{刻みの誤差}）。第2に、有限個の道の平均で期待値を置き換える（\emphx{標本の誤差}）。独立な道が$M$本なら、平均の標準誤差は（1本の値の標準偏差）$/\sqrt M$である。第3に、長い時間かかる道を途中で止める（\emphx{打ち切りの誤差}）。推定値を$\hat q_{h,M}$、刻み$h$の計算そのものがもつ値を$q_h$、知りたい値を$q$とすると
+\begin{equation}\label{eq:12-split}
+\hat q_{h,M}-q=(q_h-q)+(\hat q_{h,M}-q_h)
+\end{equation}
+で、第1項は$M$を増やしても減らず、第2項は$h$を小さくしても減らない（PR4の命題9.17は2乗平均の形）。この章の課題では、$q_h$を乱数なしで出せる場合を選び、2つの項を別々に確かめる。
+
+\textbf{全部の課題に共通の決まり。}\quad 理論値、合格の基準、失敗の条件は実行の前に書き、結果を見てから変えない。独立な乱数の種（シード）を3つ以上使い、\verb|numpy.random.default_rng|で作る。この章の実験は\texttt{verify/sim\_ch12.py}にまとめ、基準は、45個の比較のどれかが偶然に外れる確率が約$0.5\,\%$以下になるように、ずれを$3.87$標準誤差以内とし、標準誤差の上限も決めた。本文のコードはそのスクリプトの抜き出しで、\verb|numpy|を\verb|np|とし、\verb|scipy|の\verb|expit|と\verb|brentq|を読み込んで使う。結果は、3つのシードの全部の項目が合格した\ \Suuchi。数値の一致は、定理の証明の代わりにはならない。
+
+\section{課題1：罠の中の粒}\label{sec:12-trap}
+
+水中の半径$1\,\mathrm{\mu m}$の球を、ばね定数$\kappa=10^{-6}\,\mathrm{N/m}$の罠に入れる（\cref{reidai:04-num}と同じ程度の大きさ。説明用の値）。$\gamma=6\pi\mu r_0\approx1.9\times10^{-8}\,\mathrm{kg/s}$だから$\theta\approx53\,\mathrm{s^{-1}}$、$D\approx0.22\,\mathrm{\mu m^2/s}$で、位置の標準偏差は$\sqrt{k_BT/\kappa}\approx64\,\mathrm{nm}$である。オイラー・丸山法の定常分散は$D/\theta$の$1/(1-\theta h/2)$倍（\cref{thm:02-em}）で、$h=1\,\mathrm{ms}$なら$2.7\,\%$大きい。温度を$2.7\,\%$高く測ったのと同じ偏りで、標本を増やしても消えない。
+
+雑音を「今の歩と次の歩の平均」にすると、この偏りが消える。
+\begin{equation}\label{eq:12-lm}
+X_{n+1}=X_n-hAX_n+\sqrt{2Dh}\,\frac{\eta_n+\eta_{n+1}}2 .
+\end{equation}
+これは\emphx{ルイムクーラー・マシューズの方法}\cite{leimkuhler2013}（力$f(x)$では$-hAX_n$を$hf(X_n)$にする）である。隣の歩と雑音を分け合うので、$X_n$だけではマルコフ連鎖でない。組$(X_n,\eta_n)$がマルコフ連鎖になる。
+
+\begin{teiri}[中点の方法の定常分散]\label{thm:12-lm}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $\eta_0,\eta_1,\dots$は独立な$d$次元の標準正規ベクトルで、$X_0$は$\eta_1,\eta_2,\dots$と独立。
+\item $A$は正定値の対称行列、$D>0$。
+\item $A$の最大の固有値$\lambda_{\max}$について$h\lambda_{\max}<2$。
+\end{enumerate}
+このとき、$(X_n,\eta_n)$の定常分布はただ1つで、その$X$の分布は$\Normal(0,DA^{-1})$、つまり刻みによらず本来の定常分布である。また定常状態で$\E X_{n+1}X_n\transp=DA^{-1}(I-hA/2)$。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$c=\sqrt{Dh/2}$、$\mathsf M=I-hA$、$W_n=X_n-c\,\eta_n$とおく。\cref{eq:12-lm}は$X_{n+1}=\mathsf MX_n+c(\eta_n+\eta_{n+1})$だから
+\[
+W_{n+1}=\mathsf M(W_n+c\eta_n)+c\eta_n=\mathsf MW_n+c(I+\mathsf M)\eta_n .
+\]
+(H1)より$\eta_n$は$W_n$と独立である。(H2)、(H3)より$\mathsf M$の固有値は$(-1,1)$にあるので、(K3)より$W$の定常分布はただ1つで、その共分散$V$は$V=\mathsf MV\mathsf M+c^2(I+\mathsf M)^2$をみたす。$\mathsf M$は対称で$I+\mathsf M$と交換するから、解は$V=c^2(I+\mathsf M)(I-\mathsf M)^{-1}$。$X_n=W_n+c\eta_n$で2つは独立なので、定常状態の共分散は
+\[
+V+c^2I=c^2\{(I+\mathsf M)+(I-\mathsf M)\}(I-\mathsf M)^{-1}=2c^2(hA)^{-1}=DA^{-1}.
+\]
+$(X_n,\eta_n)=(W_n+c\eta_n,\eta_n)$の分布は$W_n$の分布で決まるので、一意性も従う。最後の式は、$\E X_{n+1}X_n\transp=\mathsf M\,\E X_nX_n\transp+c\,\E\eta_nX_n\transp$（$\eta_{n+1}$は$X_n$と独立）に$\E\eta_nX_n\transp=cI$を入れて、$\mathsf MDA^{-1}+c^2I=DA^{-1}(I-hA+hA/2)$。
+\end{proof}
+
+\noindent\textbf{なぜ「中点」か。}\quad オイラー・丸山法の列$Y_{n+1}=\mathsf MY_n+\sqrt{2Dh}\,\eta_n$の隣り合う2点の中点$(Y_n+Y_{n+1})/2$は、力が線形なら\cref{eq:12-lm}と同じ漸化式をみたす（辺々を足して$2$で割る）。非線形の力では同じにならない。
+
+\begin{hanrei}[(H2)の対称性を外す：回る力]\label{cex:12-rot}
+\cref{prop:04-rot}の回る力、$A=\theta\begin{pmatrix}1&c\\-c&1\end{pmatrix}$（$c\ne0$）をとる。$h\theta(1+c^2)<2$なら定常分布はあるが、オイラー・丸山法の定常共分散$sI$、$s=D/\{\theta(1-h\theta(1+c^2)/2)\}$と中点の関係から、\cref{eq:12-lm}の定常分散は
+\[
+\frac{D\,(1-h\theta/2)}{\theta\,\{1-h\theta(1+c^2)/2\}}
+\]
+で、本来の値$D/\theta$と違う。$\theta=D=1$、$h=0.2$、$c=2$では$1.8$になる。詳細釣り合いのない系（\cref{ch:04}）では、この方法も厳密でない。
+\end{hanrei}
+
+\noindent\textbf{(H3)の端。}\quad 1次元で$\theta h=2$なら$W_{n+1}=-W_n$で、対称な分布の$W_0$はどれも定常になり、定常分布は1つに決まらない。$\theta h>2$では定常分布がない。
+
+\textbf{合っているのは定常の分散だけである。}\quad 1次元（$A=\theta$）で、1歩の平均二乗変位は$2(D/\theta-\E X_{n+1}X_n)=Dh$となり、短い時間の本来の値$2Dh$の半分である。記録の隣り合う点の差から拡散係数を出すと（\cref{prop:01-mle}のように）半分の値が出る。長い時間の拡散は正しい（力がなければ$\Var(X_k-X_0)=2Dh(k-\tfrac12)$）。時間の相関を知りたいときは、OU過程の厳密な推移（PR4の命題3.12）を使う。
+
+\textbf{非線形の力。}\quad $U=x^4/4$、$D=1$で定常の$\E X^2$（正確な値$2\Gamma(3/4)/\Gamma(1/4)=0.67598$）を、乱数を使わない格子の計算で出すと（$|x|\le4.5$で切る）次のとおりである\ \Suuchi。中点の方法の偏りはずっと小さいが$0$でない。
+\begin{center}\small
+\begin{tabular}{lcc}
+\toprule
+偏り & $h=0.1$ & $h=0.05$ \\
+\midrule
+オイラー・丸山法 & $+0.0109$ & $+0.0049$ \\
+中点の方法 & $-0.0011$ & $-0.0002$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+{\footnotesize\begin{verbatim}
+def trap(h, n, M, rng, midpoint=False):  # theta = D = 1
+    x = np.zeros(M)
+    e = rng.standard_normal(M)
+    s = np.sqrt(2 * h)
+    for _ in range(n):
+        f = rng.standard_normal(M)
+        noise = (e + f) / 2 if midpoint else e
+        x += -h * x + s * noise
+        e = f
+    return x
+\end{verbatim}}
+
+\noindent\textbf{課題の結果}\quad $\theta=D=1$、$h=0.5$（偏りがよく見える大きさ）、$M=40000$。理論値は、オイラー型$4/3$、中点の方法$1$、オイラー型の中点$1$。期待する出力は、この値が標準誤差（約$0.5$から$0.7\,\%$）の範囲で出ることである。誤差の内訳は、オイラー型では刻み$+33\,\%$と標本、中点の方法では標本だけ（打ち切りは、$60$歩で初期値の影響が$0.5^{60}$になり無視できる）。失敗するのは、$\theta h\ge2$、力が非線形で厳密さを期待した場合、短い時間の差から速さを読む場合である。
+
+\subsection*{乱数を共有して差の誤差を減らす}
+
+刻みの影響を調べるには、$h$と$h/2$の2つの結果の差を見る。粗い計算の1歩の揺れに、細かい計算の2歩の揺れの和を使う（PR4の命題9.19）と、2つの道がほとんど重なり、差の分散が小さくなる。$\theta=D=1$、$X_0=0$、時刻$1$のオイラー・丸山法で、$X^2$の差の分散を漸化式で厳密に計算すると\ \Suuchi
+\begin{center}\small
+\begin{tabular}{lcc}
+\toprule
+$\Var(X_h^2-X_{h/2}^2)$ & $h=0.1$ & $h=0.05$ \\
+\midrule
+独立な乱数 & $3.31$ & $3.14$ \\
+共有した乱数 & $0.0042$ & $0.0010$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+である。$h=0.1$で約$780$分の$1$で、同じ標準誤差に要る道の数もその分だけ少ない。ただし、減り方は調べる量による。指示関数$1_{\{X>0\}}$の差の分散は$h=0.1$で$0.50$から$0.0085$で、約$60$分の$1$にとどまる。
+
+\section{課題2：慣性のある粒}\label{sec:12-inertia}
+
+質量を残した方程式（\cref{def:02-langevin}）で$U=\kappa x^2/2$とする。単位を$k_BT/m=1$にとり、位置$x$と速度$v$の1歩を2通りに作る。\emphx{BAOAB型}は、力で速度を半歩変える（B）、速度で位置を半歩進める（A）、摩擦と打撃を厳密に解く（O）、A、Bの順である\cite{leimkuhler2013}。\emphx{オイラー型}は、同じ時刻の値から$x$と$v$を1度に進める。
+
+{\footnotesize\begin{verbatim}
+def baoab(x, v, h, g, w2, rng):  # g = gamma/m, w2 = kappa/m, kT/m = 1
+    v = v - 0.5 * h * w2 * x
+    x = x + 0.5 * h * v
+    e = np.exp(-g * h)
+    v = e * v + np.sqrt(1 - e * e) * rng.standard_normal(x.size)
+    x = x + 0.5 * h * v
+    v = v - 0.5 * h * w2 * x
+    return x, v
+
+
+def euler(x, v, h, g, w2, rng):
+    xn = x + h * v
+    v = v - h * (w2 * x + g * v) + np.sqrt(2 * g * h) * rng.standard_normal(x.size)
+    return xn, v
+\end{verbatim}}
+
+\needroom{45mm}
+\begin{teiri}[調和の力のBAOAB型]\label{thm:12-baoab}
+次を仮定する。(H1) $\eta_n$は独立な標準正規変数。(H2) $\omega_0,g>0$で、$h\omega_0<2$。このとき、BAOAB型の定常分布はただ1つで、
+\[
+\Var x=\frac{k_BT}{\kappa},\qquad\Var v=\frac{k_BT}{m}\Bigl(1-\frac{h^2\omega_0^2}4\Bigr),\qquad\mathrm{Cov}(x,v)=0
+\]
+の正規分布である。1歩の行列の固有値の絶対値がすべて$1$未満になるのは、$h\omega_0<2$のときに限る。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$e=e^{-gh}$、$c=h\omega_0$とし、単位を$k_BT/m=1$、$\omega_0$は残す。雑音を除いた1歩の行列は、B、A、$\mathrm{diag}(1,e)$、A、Bの積で、行列式は$e$、跡は$(1+e)(1-c^2/2)$である。2次の行列の固有値の絶対値がすべて$1$未満であるのは、$\abs{\det}<1$かつ$\abs{\mathrm{tr}}<1+\det$のときである。(H2)の$g>0$から$e<1$で、残る条件は$\abs{1-c^2/2}<1$、つまり$0<c<2$である。よって(K3)より定常分布はただ1つある。次に、$\alpha=1/\omega_0^2$として、$\mathrm{diag}(\alpha,\,1-c^2/4)$が1歩で保たれることを確かめる。Bは$v$を$v-h\omega_0^2x/2$にするので、$\mathrm{Cov}=-h/2$、$\Var v=1$になる（$\Var x=\alpha$）。続くAで$x$は$x+hv/2$になり、$\Var x=\alpha-h^2/4$、$\mathrm{Cov}=-h/2+h/2=0$。Oは$\Var v=e^2+(1-e^2)=1$と$\mathrm{Cov}=0$を保つ。次のAで$\Var x=\alpha-h^2/4+h^2/4=\alpha$、$\mathrm{Cov}=h/2$。最後のBで$\mathrm{Cov}=h/2-h\omega_0^2\alpha/2=0$になり、$\Var v$は
+\[
+1-h\omega_0^2\cdot\frac h2+\frac{h^2\omega_0^4}4\alpha=1-\frac{c^2}2+\frac{c^2}4=1-\frac{c^2}4
+\]
+で、出発した値に戻る。
+\end{proof}
+
+\noindent \textbf{位置の定常分散は、刻みによらず正確}である。速度の分散は少し小さい。
+
+\begin{teiri}[調和の力のオイラー型]\label{thm:12-euler}
+(H1) $\eta_n$は独立な標準正規変数。(H2) $\omega_0,g>0$、かつ$\max(0,2gh-4)<h^2\omega_0^2<gh$。このとき定常分布はただ1つで、平均$0$の正規分布で
+\begin{equation}\label{eq:12-euler}
+\Var v=\frac{k_BT/m}{(1-h\omega_0^2/g)(1-gh/2+h^2\omega_0^2/4)},\qquad
+\Var x=\frac{\Var v}{\omega_0^2}\Bigl(1-\frac{gh}2+\frac{h^2\omega_0^2}2\Bigr),
+\end{equation}
+$\mathrm{Cov}(x,v)=-h\Var v/2$。(H2)の不等式は、固有値の絶対値がすべて$1$未満であることと同値である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$k_BT/m=1$とする。行列は$\begin{pmatrix}1&h\\-h\omega_0^2&1-gh\end{pmatrix}$で、行列式は$1-gh+h^2\omega_0^2$、跡は$2-gh$である。上の判定法を使うと、$\det<1$は$h^2\omega_0^2<gh$、$-\mathrm{tr}<1+\det$は$2gh-4<h^2\omega_0^2$になり、残り（$\mathrm{tr}<1+\det$と$\det>-1$）はこのとき成り立つ。定常の$a=\Var x$、$b=\mathrm{Cov}$、$d=\Var v$は、$a=a+2hb+h^2d$から$b=-hd/2$。$\mathrm{Cov}$の式$b=-h\omega_0^2a+(1-gh-h^2\omega_0^2)b+h(1-gh)d$に代入して整理すると$\omega_0^2a=d\,(1-gh/2+h^2\omega_0^2/2)$。$\Var v$の式$d=h^2\omega_0^4a-2h\omega_0^2(1-gh)b+(1-gh)^2d+2gh$に$a,b$を入れて$h$で割ると
+\[
+d\,\Bigl(g-h\omega_0^2\Bigr)\Bigl(2-gh+\frac{h^2\omega_0^2}2\Bigr)=2g
+\]
+となり、\cref{eq:12-euler}を得る。
+\end{proof}
+
+\noindent \textbf{小さい$h$での偏り}は、\cref{eq:12-euler}の比から$h\omega_0^2/g=h\theta$の1次である。$g\to0$（摩擦のない極限）では安定な刻みが$0$に縮む。摩擦も雑音もない$g=0$では、オイラー型は1歩ごとにエネルギー$\omega_0^2x^2+v^2$が$1+h^2\omega_0^2$倍に増え、BAOAB型は$h\omega_0<2$で有界に回る。
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=0.94\linewidth]{第1版/figs/fig12_phase.pdf}
+\caption{計算（\cref{thm:12-baoab,thm:12-euler}の式）。左は位置と速度の定常の広がり（$\Sigma$の2次形式が$1$の楕円）、右は摩擦と刻みの平面でのオイラー型の安定な範囲。}\label{fig:12-phase}
+\end{figure}
+
+\begin{meidai}[自由な粒：時間の進み方]\label{prop:12-free}
+(H1) $\kappa=0$、$g>0$、$v_0\sim\Normal(0,k_BT/m)$はすべての雑音と独立。このとき、BAOAB型の位置の広がりから決まる拡散係数は
+\[
+D_{\mathrm{num}}:=\lim_{n\to\infty}\frac{\Var(x_n-x_0)}{2nh}=D\,\frac{gh}2\coth\frac{gh}2 .\qquad\Shoumei
+\]
+\end{meidai}
+\begin{proof}
+$k_BT/m=1$。$\kappa=0$なら$x_{n+1}-x_n=(h/2)(v_n+v_{n+1})$で、$v_{n+1}=ev_n+\sqrt{1-e^2}\,\eta_n$は相関$e^{\abs{i-j}}$の定常な列である。和$\sum_{k<n}(v_k+v_{k+1})$は、端の項を除いて$2\sum v_k$で、その分散は$4n(1+e)/(1-e)+O(1)$だから、$\Var(x_n-x_0)=h^2n(1+e)/(1-e)+O(1)$。$D=1/g$と$(1+e)/(1-e)=\coth(gh/2)$を使う。
+\end{proof}
+
+\noindent \textbf{数を入れる。}\quad 水中の半径$1\,\mathrm{\mu m}$の球（密度$1.05\times10^3\,\mathrm{kg/m^3}$）は$m\approx4.4\times10^{-15}\,\mathrm{kg}$、$m/\gamma\approx2.3\times10^{-7}\,\mathrm s$、課題1の罠で$\omega_0\approx1.5\times10^4\,\mathrm{s^{-1}}$である。オイラー型の安定な刻みは約$4.7\times10^{-7}\,\mathrm s$以下で、緩和の時間$1/\theta\approx19\,\mathrm{ms}$を見るには数万歩以上が要る。BAOAB型は$h<1.3\times10^{-4}\,\mathrm s$で安定し、位置の分散は正確である。ただし$h=10^{-4}\,\mathrm s$では$gh\approx430$で、自由な粒の拡散は本来の約$210$倍になる。\textbf{定常の値が正しくても、時間の進み方は正しくない。}この球の時間の動きが知りたいなら、過減衰の方程式（\cref{sec:12-trap}）を使う。
+
+\noindent\textbf{課題の結果}\quad $\omega_0=1$、$g=2$、$h=0.5$、$M=40000$で、理論値はBAOAB型$\Var x=1$、$\Var v=0.9375$、オイラー型$\Var x=40/27\approx1.48$、$\Var v=64/27\approx2.37$。自由な粒（$g=4$、$h=1$、$200$歩）の拡散係数の比は、有限の歩数の和で厳密に計算した$2.069$（極限は$2\coth2\approx2.075$）。期待する出力はこれらで、失敗の条件は上の安定範囲の外である。誤差は刻み（オイラー型の$48\,\%$）と標本（約$0.7\,\%$）だけである。
+
+\section{課題3：障壁を越える平均の時間}\label{sec:12-barrier}
+
+2つの谷のある光の罠を粒が移る時間（\cref{ch:06}）を測る。無次元化して$D=1$、$U(x)=4k_BT(x^2-1)^2$（障壁の高さ$4k_BT$、谷は$x=\pm1$、頂上は$0$）とし、$x=-1$から出て初めて頂上$x=0$に着くまでの時間$T_0$を平均する。\cref{thm:06-mfpt}の2重積分は$\E T_0=8.486$を与える。クラマースの式の半分（\cref{kei:06-top}）は$7.58$で、障壁が$4k_BT$では約$11\,\%$小さい。例えば$a=0.2\,\mathrm{\mu m}$、$D=0.22\,\mathrm{\mu m^2/s}$（説明用の値）なら、時間の単位$a^2/D\approx0.18\,\mathrm s$で、約$1.5\,\mathrm s$である。
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\footnotesize},x=19mm,y=7mm]
+\draw[->] (-1.9,0)--(1.9,0) node[right] {$x$};
+\draw[thick] plot[domain=-1.5:1.5,samples=100] (\x,{2.6*(\x*\x-1)*(\x*\x-1)});
+\draw[dashed,bkred] (0,-0.3)--(0,3.9) node[above] {吸収の点（頂上）};
+\fill[bkblue] (-0.42,1.76) circle (2.2pt) node[left=2pt] {時刻$t_n$};
+\fill[bkblue] (-0.25,2.29) circle (2.2pt) node[above left] {時刻$t_{n+1}$};
+\draw[bkblue,thin] (-0.42,1.76) .. controls (-0.25,2.8) and (0.05,3.4) .. (0.14,2.55) .. controls (0.05,2.0) and (-0.15,2.9) .. (-0.25,2.29);
+\node[right,align=left] at (0.3,3.0) {刻みの間に頂上へ触れても、\\2つの時刻の点は手前側};
+\node[below] at (-1,0) {$-1$}; \node[below] at (1,0) {$1$};
+\end{tikzpicture}
+\caption{状況の模式図。格子の時刻だけを見ると、間で頂上に達した道を見落とす。}\label{fig:12-barrier}
+\end{figure}
+
+端を越えたかを格子の時刻だけで判定すると、間で触れて戻った道を見落とし、時間は長めに出る。\emphx{ブラウン橋の補正}は、歩の両端が手前にあるとき、(K6)の確率$\exp\{-uv/(Dh)\}$（$u,v$は頂上までの距離）で「触れた」とみなし、時刻を区間の中点とする。力が場所で変わる場合、(K6)もオイラー型のドリフトも近似である。
+
+{\footnotesize\begin{verbatim}
+def first_passage(h, M, rng, bridge, dU=4.0):  # D = 1, start -1, absorb x >= 0
+    x = -np.ones(M)
+    t = np.zeros(M)
+    alive = np.arange(M)
+    n = 0
+    while alive.size:
+        n += 1
+        y = x[alive]
+        z = y - h * 4 * dU * y * (y * y - 1) + np.sqrt(2 * h) * rng.standard_normal(y.size)
+        hit = z >= 0
+        if bridge:
+            p = np.exp(-np.maximum(-y, 0) * np.maximum(-z, 0) / h)
+            hit |= rng.random(y.size) < p
+        t[alive[hit]] = (n - 0.5) * h if bridge else n * h
+        x[alive] = z
+        alive = alive[~hit]
+    return t
+\end{verbatim}}
+
+\noindent 刻み$h$の計算がもつ平均は、乱数なしでも出せる。位置$x<0$から残りの時間の平均$\tau_h(x)$は
+\[
+\tau_h(x)=h+\int_{-\infty}^0k_h(x,y)\,\tau_h(y)\,\dd y,
+\]
+$k_h(x,\cdot)$は平均$x-hU'(x)$、分散$2h$の正規密度（補正ありでは、触れずに残る確率$1-e^{xy/h}$を掛ける）で、求積で解ける\ \Suuchi。
+\begin{center}\small
+\begin{tabular}{lcccc}
+\toprule
+$h$ & $0.01$ & $0.005$ & $0.0025$ & $0.00125$ \\
+\midrule
+格子点だけ & $9.852$ & $9.703$ & $9.430$ & $9.186$ \\
+ずれ & $+1.37$ & $+1.22$ & $+0.94$ & $+0.70$ \\
+橋の補正 & $7.726$ & $8.184$ & $8.358$ & $8.429$ \\
+ずれ & $-0.76$ & $-0.30$ & $-0.13$ & $-0.06$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+格子点だけのずれは、刻みを$1/8$にしても半分ほどにしかならない。大きさの見積もりは、頂上を$0.5826\sqrt{2h}$だけ外へずらした効果（\cite{broadie1997}の考え方。PR6の10.11節）に、$\partial\E T_0/\partial b=e^{\beta U(b)}\int_{-\infty}^be^{-\beta U}$（$b$は吸収の点）を掛けた約$21\sqrt h$である\ \Keishiki。実際の比（ずれ$/\sqrt h$）は$13.7,17.2,18.9,19.8$と、この値に近づいている。橋の補正のずれは小さく、この表では$h$の1次より少し速く減るが、粗い刻みでは$9\,\%$小さい。補正は「見落とし」だけを直し、力を区間の初めで固定する誤差は直さない。
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=0.56\linewidth]{第1版/figs/fig12_mfpt.pdf}
+\caption{平均到達時刻のずれの大きさ（乱数を使わない格子の計算）。点線と破線は傾きの目安。}\label{fig:12-mfpt}
+\end{figure}
+
+\noindent\textbf{課題の結果}\quad $h=0.005$、$M=20000$。理論値は刻みつきの$9.703$（格子点だけ）と$8.184$（補正）。標準誤差は約$0.7\,\%$（到達の時間は指数分布に近く、標準偏差が平均の程度。PR6の定理10.11は障壁が高い極限の主張）。期待する出力はこの2つの値が出ることである。内訳は、刻み（上の表の差）と標本で、打ち切りは全部の道を最後まで追うので$0$。失敗するのは、道を一定の時刻で打ち切って着いた道だけを平均した場合（\cref{enshu:12-B2}）と、刻みが谷の緩和の時間$1/U''(\pm1)=1/32$に比べて大きい場合である。
+
+\section{課題4：仕事の指数の平均と2方向の推定}\label{sec:12-work}
+
+\cref{thm:09-trap}の引かれる罠（$\kappa=\gamma=k_BT=1$）で、中心を速さ$v=3$で時間$t_f=1.5$だけ動かす。中心を動かすだけなので$\Delta\mathsf F=0$で、仕事$\mathcal W$は正規分布、$\E\mathcal W=9(0.5+e^{-1.5})$、付表より$e^{-1.5}=0.2231$だから$\E\mathcal W\approx6.51$、$\Var\mathcal W=2\E\mathcal W\approx13.0$である。ジャルジンスキー等式で$\Delta\mathsf F$を推定するときの偏りは\cref{sec:09-jarz}とPH6の命題5.17で調べた。必要な回数は$\Var(e^{-\beta\mathcal W})=e^{13}-1\approx4\times10^5$の程度より多く、$1000$回では足りない。
+
+逆の操作（中心を$vt_f$から$0$へ戻す。始めは中心が$vt_f$の平衡）の仕事$\mathcal W_R$も測ると、状況が変わる。クルックスの関係式は$P_F(w)=P_R(-w)\,e^{\beta(w-\Delta\mathsf F)}$なので、順の分布と、逆の分布の符号を変えたものは、$w=\Delta\mathsf F$で交わる（\cref{fig:12-work}）。
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\footnotesize}]
+\foreach \y/\lab/\dir in {1.0/順：中心を右へ引く/1,-1.0/逆：中心を左へ戻す/-1} {
+\draw[bkgray] (-0.3,\y-0.45)--(6.3,\y-0.45);
+\draw[thick] plot[domain=-0.55:0.55,samples=40] ({1+\x+1.5-1.5*\dir},{\y-0.4+2.2*\x*\x});
+\draw[thick,dashed,bkgray] plot[domain=-0.55:0.55,samples=40] ({1+\x+1.5+1.5*\dir},{\y-0.4+2.2*\x*\x});
+\fill[bkorange] ({2.5-1.5*\dir},\y-0.25) circle (0.13);
+\draw[-{Stealth},very thick,bkred] ({2.5-0.75*\dir},\y)--({2.5+0.55*\dir},\y);
+\node[right] at (6.4,\y) {\lab};
+}
+\node at (1,0.1) {中心$0$}; \node at (4,0.1) {中心$vt_f$};
+\end{tikzpicture}
+\caption{状況の模式図。順は左の平衡から、逆は右の平衡から始め、中心を決まった速さで動かす。実線は始めの罠、破線は終わりの罠。}\label{fig:12-protocol}
+\end{figure}
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=0.72\linewidth]{第1版/figs/fig12_work.pdf}
+\caption{順の仕事の密度と、逆の仕事の符号を変えた密度（式。引かれる罠の正規分布）。交点が$\Delta\mathsf F=0$。}\label{fig:12-work}
+\end{figure}
+
+密度の形を仮定せず、2方向の標本から$\Delta\mathsf F$を決める方法が\emphx{ベネットの受理比法}\cite{bennett1976}で、最尤法として導ける\cite{shirts2003}。順の回数$n_F$、逆の回数$n_R$の記録を全部集め、順の記録は値$w=\mathcal W$、逆の記録は値$w=-\mathcal W_R$とする。
+
+\textbf{確率モデル。}\quad 記録を1つでたらめに取り出し、向きを$J$とする。$P(J=F)=n_F/(n_F+n_R)$で、$J=F$なら$w$の密度は$P_F(w)$、$J=R$なら$P_R(-w)=P_F(w)e^{-\beta(w-\Delta\mathsf F)}$である。\textbf{条件つき確率。}\quad ベイズの定理より
+\[
+p(w;c):=P(J=F\mid w)=\frac{1}{1+(n_R/n_F)\,e^{-\beta(w-c)}},\qquad c=\Delta\mathsf F,
+\]
+で、未知の密度$P_F$は消える。傾き$\beta$が分かっているロジスティック回帰で、未知数は切片（$c$）だけである。\textbf{尤度}は、$F$の記録の$p$の積と$R$の記録の$1-p$の積、\textbf{対数尤度}は
+\[
+\ell(c)=\sum_{i\in F}\log p(w_i;c)+\sum_{j\in R}\log\{1-p(w_j;c)\}.
+\]
+\textbf{スコア}は、$\partial_cp=-\beta p(1-p)$より
+\begin{equation}\label{eq:12-score}
+\ell'(c)=-\beta\,g(c),\qquad g(c)=\sum_{i\in F}\{1-p(w_i;c)\}-\sum_{j\in R}p(w_j;c).
+\end{equation}
+
+\begin{teiri}[2方向の推定の解]\label{thm:12-bar}
+次を仮定する。(H1) 順と逆の仕事の密度があり、\cref{thm:09-crooks}の関係をみたす。(H2) $n_F\ge1$、$n_R\ge1$。このとき、上のモデルの対数尤度$\ell$は狭義の凹で、最大点は$g(c)=0$のただ1つの解である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(H1)から条件つき確率が上の形になる。\cref{eq:12-score}をもう一度微分すると$\ell''(c)=-\beta^2\sum_{\text{全記録}}p(1-p)<0$。$c\to-\infty$で全部の$p\to1$だから$g\to-n_R<0$、$c\to\infty$で$p\to0$だから$g\to n_F>0$（(H2)）。$g$は連続で狭義に増加するので零点はただ1つで、そこで$\ell$は最大になる。
+\end{proof}
+
+\noindent 一般のロジスティック回帰と違い、標本がどう分かれていても解がある。上のモデルは向きをでたらめにとる読み替えで、実験では$n_F,n_R$を決めて行うが、解く式は同じ$g(c)=0$を使う。標準誤差は、$g$の分散と傾きから
+\[
+\SE\approx\frac{\sqrt{n_F\widehat{\Var}_F(1-p)+n_R\widehat{\Var}_R(p)}}{\beta\sum_{\text{全記録}}p(1-p)}
+\]
+と見積もる（推定方程式の線形化。\ \Keishiki）。
+
+{\footnotesize\begin{verbatim}
+def works(n, rng, v=3.0, tf=1.5, K=150, reverse=False):  # kT = gamma = kappa = 1
+    dt = tf / K
+    a = np.exp(-dt)
+    s = np.sqrt(1 - a * a)
+    lam = v * dt * np.arange(K + 1)
+    if reverse:
+        lam = lam[::-1]
+    x = lam[0] + rng.standard_normal(n)
+    W = np.zeros(n)
+    for k in range(K):
+        if reverse:  # 逆: 先に緩和してから中心を動かす
+            x = lam[k] + a * (x - lam[k]) + s * rng.standard_normal(n)
+        W += 0.5 * ((x - lam[k + 1]) ** 2 - (x - lam[k]) ** 2)
+        if not reverse:
+            x = lam[k + 1] + a * (x - lam[k + 1]) + s * rng.standard_normal(n)
+    return W
+
+
+def jarzynski(W):  # beta = 1
+    m = W.min()
+    return m - np.log(np.mean(np.exp(-(W - m))))
+
+
+def bar(WF, WR):  # beta = 1
+    nF, nR = len(WF), len(WR)
+    off = np.log(nF / nR)
+    g = lambda c: np.sum(expit(-(WF - c + off))) - np.sum(expit(-WR - c + off))
+    lo = min(WF.min(), (-WR).min()) - 40
+    hi = max(WF.max(), (-WR).max()) + 40
+    c = brentq(g, lo, hi, xtol=1e-12)
+    pF = expit(WF - c + off)
+    pR = expit(-WR - c + off)
+    var_g = nF * np.var(1 - pF) + nR * np.var(pR)
+    slope = np.sum(pF * (1 - pF)) + np.sum(pR * (1 - pR))
+    return c, np.sqrt(var_g) / slope
+\end{verbatim}}
+
+\noindent コードの中心は$K=150$回に分けて跳ばし、間は厳密な推移で進める。逆は「緩和してから跳ぶ」順にする。こうすると離散の操作でもクルックスの関係式が厳密に成り立ち（\cref{thm:09-crooks}の道の比を1歩ずつ掛ける）、刻みの誤差は$\E\mathcal W$（離散では$6.5083$、連続では$6.5082$）にしか現れず、$\Delta\mathsf F=0$は変わらない。
+
+\begin{hanrei}[(H1)を外す：逆の実験を平衡から始めない]\label{cex:12-noeq}
+逆の実験を、中心$vt_f$の平衡ではなく、平均を$1$だけ大きくした分布から始める。逆の仕事は正規分布のまま、平均だけが変わり（離散の漸化式で$\delta=-2.32$だけ$-\mathcal W_R$の平均がずれる）、分散は同じである。回数が同じで、分散の同じ2つの正規分布の対称性から、標本を増やした極限の解は、2つの平均の中点$\delta/2=-1.16$になる（\cref{enshu:12-C1}）。$\Delta\mathsf F=0$から$1.16\,k_BT$ずれ、標本を増やしても消えない。
+\end{hanrei}
+
+\noindent\textbf{課題の結果}\quad $n_F=n_R=1000$の推定を$400$回繰り返す。理論値は$\Delta\mathsf F=0$。合格の基準は、$400$回の平均が$0$と標準誤差の範囲で合うことと、$400$回の標準偏差が1回ごとの$\SE$の平均と$15\,\%$以内で合うこと。結果は、平均$0.002,-0.006,-0.003$（3シード）、標準偏差約$0.12$で合格した。同じ順の標本$1000$個だけを使うジャルジンスキーの推定は、平均$0.65,0.60,0.57$（偏り）、標準偏差約$0.8$だった（合否には入れない）\ \Suuchi。誤差の内訳は、標本（2方向の推定）だけで、偏りは$1000$回では見えない大きさである。失敗するのは、\cref{cex:12-noeq}の場合と、順と逆の分布がほとんど重ならない場合（$p$がほぼ$0$か$1$になり、傾きが小さく標準誤差が大きい）である。
+
+\section{課題5：まれな出来事}\label{sec:12-rare}
+
+標本$M$本のうち当たりが$p$の割合で出る出来事の相対標準誤差は$\sqrt{(1-p)/(pM)}$で、$p=3\times10^{-5}$、$M=10^4$なら約$190\,\%$になる。当たりが出るように道を変え、後で重みで戻す方法と、道を段に分けて増やす方法がある。
+
+\subsection*{重みつきの標本}
+
+$\dd X=-X\,\dd t+\sqrt2\,\dd W$、$X_0=0$で$p=P(X_T\ge a)$を求める。$X_T$は分散$1-e^{-2T}$の正規変数で、$a=4$、$T=2$なら$p=2.71\times10^{-5}$である。歩$h$ごとに、ドリフトに操作$u_n$を足して$\tilde Q$の道を作る。元の計算の雑音は$\eta_n+m_n$（$m_n=u_n\sqrt{h/2}$）と書けるので、元と変えた道の密度の比は
+\begin{equation}\label{eq:12-weight}
+L=\prod_{n<N}\exp\Bigl(-m_n\eta_n-\frac{m_n^2}{2}\Bigr)
+\end{equation}
+である（連続の時間では(K5)の指数型の重み）。
+
+\begin{meidai}[重みつきの標本]\label{prop:12-is}
+(H1) $\eta_n$は独立な標準正規変数。(H2) $u_n$は、歩$n$より前の値だけで決まる。このとき、刻みの計算の道の任意の非負の関数$F$で$\E[F(\text{変えた道})\,L]=\E[F(\text{元の道})]$。\ \Shoumei
+\end{meidai}
+\begin{proof}
+最後の歩から順に積分する。(H2)より$\eta_0,\dots,\eta_{n-1}$を固定すると$m_n$は定数で、$\int\phi(\eta)\,e^{-m_n\eta-m_n^2/2}\,f(\eta+m_n)\,\dd\eta=\int\phi(\xi)\,f(\xi)\,\dd\xi$（$\phi$は標準正規密度、$\xi=\eta+m_n$）。$\xi_n$を元の計算の雑音とみなせばよい。
+\end{proof}
+
+\noindent (H2)を外す例。$1$歩で$u$を\emph{その歩の}雑音に比例させ$m=k\eta$とすると、$\E L=\E\,e^{-(k+k^2/2)\eta^2}=1/\abs{1+k}$で、$k\ne0,-2$では$1$でない。「必ず起こる出来事」の確率の推定が$1$にならない。
+
+操作の選び方は、「目標に終わるために必要な分だけ、余分な揺れを小さくする」のがよい。終わりの平均を$a$にし、$\sum m_n^2$を最小にすると、$u_n=a\,c_n/(h\sum c^2)$（$c_n=(1-h)^{N-1-n}$）である。このとき刻みの計算の終わりの値は$X_N=a+s_hZ$（$Z$は標準正規、$s_h^2=2h\sum c_n^2$）、重みは$L=e^{-kZ-k^2/2}$（$k=a/s_h$）になる。推定値$1_{\{Z\ge0\}}L$の平均は$\bar\Phi(k)$（$=p_h$、$\bar\Phi$は標準正規の上側確率）、2乗の平均は$e^{k^2}\bar\Phi(2k)$である（$\mathrm{e}^{-k^2}\E[e^{-2kZ};Z\ge0]$を平方完成する）。$k\approx4$で相対分散は約$4.6$（大きい$k$で$k\sqrt{\pi/2}$の程度）で、$M=10^4$の相対標準誤差は約$2\,\%$である。素の方法の$190\,\%$と比べる。
+
+\textbf{刻みの誤差。}\quad $h=0.01$では$p_h=2.83\times10^{-5}$で、連続の時間の$p=2.71\times10^{-5}$より約$5\,\%$大きい。まれな確率は指数の形なので、分散のわずかな違いが大きく効く。
+
+\subsection*{段に分けて増やす}
+
+障壁の頂上を越える道のように、途中の段階を順に通る出来事には、段に分けるのがよい。集合$A_1\supset A_2\supset\cdots\supset A_m$（目標は$A_m$）を選び、$A_k$に着くか打ち切りの集合$B$に着くまで走らせる。まず$N$本を出発点$y_0$から走らせ、$A_1$に着いた点を集める。次は、集めた点から重複を許してでたらめに$N$個を選び直して$A_2$を目指し、これを繰り返す。$n_k$を$k$段で着いた本数とし、推定値は$\hat p=\prod_{k=1}^m n_k/N$（どこかで$n_k=0$なら$0$）とする（\emphx{固定効果の段分け}。段を適応的に選ぶ版は\cite{cerou2007}）。
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\footnotesize},x=14mm,y=8mm]
+\foreach \y/\lab in {0/$B$,1.3/$A_1$の境,2.4/$A_2$の境,3.5/目標$A_3$の境} {\draw[bkgray,dashed] (0,\y)--(7,\y); \node[right] at (7,\y) {\lab};}
+\fill (0.3,0.55) circle (2pt) node[left] {$y_0$};
+\draw[bkblue] (0.3,0.55)--(0.7,0.2)--(1.1,0.0);
+\draw[bkblue] (0.3,0.55)--(0.8,0.9)--(1.2,0.6)--(1.6,1.3);
+\draw[bkblue] (0.3,0.55)--(0.6,0.7)--(1.0,0.3)--(1.4,0.0);
+\fill[bkblue] (1.6,1.3) circle (2pt);
+\draw[bkgreen] (1.6,1.3)--(2.1,1.0)--(2.6,0.4)--(3.0,0.0);
+\draw[bkgreen] (1.6,1.3)--(2.2,1.8)--(2.7,1.6)--(3.2,2.4);
+\draw[bkgreen] (1.6,1.3)--(2.0,1.6)--(2.4,0.9)--(2.8,0.0);
+\fill[bkgreen] (3.2,2.4) circle (2pt);
+\draw[bkorange] (3.2,2.4)--(3.8,1.6)--(4.4,0.8)--(4.8,0.0);
+\draw[bkorange] (3.2,2.4)--(3.9,2.9)--(4.5,2.6)--(5.2,3.5);
+\draw[bkorange] (3.2,2.4)--(3.6,2.0)--(4.2,1.2)--(4.5,0.0);
+\fill[bkorange] (5.2,3.5) circle (2pt);
+\node[above] at (3.5,3.65) {各段で当たった点から選び直して増やす};
+\end{tikzpicture}
+\caption{道の模式図。縦は進み具合（位置）。段ごとに、着いた点を出発点にする。}\label{fig:12-split}
+\end{figure}
+
+\needroom{45mm}
+\begin{teiri}[段分けの不偏性]\label{thm:12-split}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $(Y_n)$は時間的に一様なマルコフ連鎖（時刻が要るなら状態に入れる）で、走らせる道は互いに独立。
+\item $A_m\subset\cdots\subset A_1$で、$A_1\cap B=\emptyset$。
+\item どの出発点からも、$A_k$か$B$に着く時刻は有限（a.s.）。
+\item 段の集合、段の数$m$、1段の本数$N$は、計算の前に決める。
+\end{enumerate}
+このとき$\E\hat p=p:=P_{y_0}(\tau_{A_m}<\tau_B)$。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$Q_kf(y)=\E_y[f(Y_{\tau_{A_k}});\tau_{A_k}<\tau_B]$（$y\in A_k$なら$\tau_{A_k}=0$）とする。$\hat\gamma_k(f)=\bigl(\prod_{j<k}n_j/N\bigr)\frac1N\sum_{\text{当たり}}f(Z_i)$（$Z_i$は$k$段で着いた点）とおくと$\hat\gamma_m(1)=\hat p$。$k-1$段までの結果を固定する。$k$段の出発点は、着いた$n_{k-1}$個から一様に選び、(H1)のマルコフ性より以後の道は出発点だけで決まるので
+\[
+\E\Bigl[\frac1N\sum_{\text{当たり}}f(Z_i)\Bigm|k-1\text{段まで}\Bigr]=\frac1{n_{k-1}}\sum_{Z}Q_kf(Z).
+\]
+よって$\E[\hat\gamma_k(f)\mid\cdot\,]=\hat\gamma_{k-1}(Q_kf)$（$n_{k-1}=0$なら両辺$0$）。帰納法で$\E\hat\gamma_m(1)=Q_1Q_2\cdots Q_m1(y_0)$（(H4)より段は固定）。右辺は$p$に等しい。(H2)より$A_m$に着くには先に$A_1$に着く（$\tau_{A_1}\le\tau_{A_m}$）ので、強マルコフ性で$p=\E_{y_0}[P_{Y_{\tau_{A_1}}}(\tau_{A_m}<\tau_B);\tau_{A_1}<\tau_B]$となり、これを繰り返せばよい。(H3)はすべての走らせ方が終わることに使う。
+\end{proof}
+
+\begin{hanrei}[(H2)の入れ子を外す]\label{cex:12-nest}
+整数の対称な単純酔歩で、$y_0=0$、$B=\{2\}$、$A_1=\{1\}$、$A_2=\{-2\}$（$A_2\not\subset A_1$）とする。$p=P_0(\tau_{-2}<\tau_2)=1/2$である。しかし段分けは、1段で必ず$1$に着き、2段で$1$から$-2$へ$2$より先に着く確率$1/4$を掛けるので、$\E\hat p=1/4$になる。$0$から先に$-2$へ行く道を数えていない。
+\end{hanrei}
+
+{\footnotesize\begin{verbatim}
+def rare_ou(a, T, h, M, rng):  # P(X_T >= a), dX = -X dt + sqrt(2) dW, X_0 = 0
+    N = round(T / h)
+    c = (1 - h) ** np.arange(N)[::-1]
+    u = a * c / (h * np.sum(c**2))
+    x = np.zeros(M)
+    logw = np.zeros(M)
+    for n in range(N):
+        eta = rng.standard_normal(M)
+        m = u[n] * np.sqrt(h / 2)
+        x += h * (-x + u[n]) + np.sqrt(2 * h) * eta
+        logw += -m * eta - 0.5 * m * m
+    w = np.exp(logw) * (x >= a)
+    return w.mean(), w.std(ddof=1) / np.sqrt(M)
+
+
+def splitting(h, N, levels, x0, c, rng, dU=8.0):  # D = 1, c へ戻る前に levels[-1] へ
+    states = np.full(N, x0)
+    p = 1.0
+    for a in levels:
+        x = states.copy()
+        ok = x >= a  # 始めから次の段を越えている点は、そのまま成功
+        alive = np.flatnonzero(~ok)
+        while alive.size:
+            y = x[alive]
+            y = y - h * 4 * dU * y * (y * y - 1) + np.sqrt(2 * h) * rng.standard_normal(y.size)
+            x[alive] = y
+            ok[alive[y >= a]] = True
+            alive = alive[(y < a) & (y > c)]
+        n = ok.sum()
+        if n == 0:
+            return 0.0
+        p *= n / N
+        states = rng.choice(x[ok], N)
+    return p
+\end{verbatim}}
+
+\noindent コードの\verb|ok|の初めの行は、すでに次の段を越えている点を時刻$0$で成功にする（定理の$Q_k$の定め方）。この扱いを落とすと、定理とは違う計算になる。$\hat p$が不偏でも、$\log\hat p$は不偏でない（イェンセンの不等式）。不偏性は分散が小さいことを意味しない。段ごとに通る割合が同じくらいになるように段を置くと分散が小さい（\cref{enshu:12-C2}）。
+
+\noindent\textbf{課題の結果}\quad $U=8(x^2-1)^2$、$D=1$で、$x_0=-0.8$から出て$-1$へ戻る前に$0.8$に着く確率を、段$\{-0.65,-0.55,-0.4,-0.2,0.8\}$、$h=0.002$、$N=1000$、独立に$100$回で求める。理論値（刻みの連鎖の値。求積で計算）は$2.340\times10^{-4}$、連続の時間の値（尺度関数の積分の比。PR6の第10章）は$2.235\times10^{-4}$で、約$5\,\%$の違いが刻みの誤差である（両端の見落とし）。1回の推定の相対標準偏差は約$0.13$から$0.17$で、$100$回の平均の標準誤差は約$1.5\,\%$になる。重みつきの標本の理論値は$p_h=2.83\times10^{-5}$。期待する出力はこの2つの値で、3シードとも合格した\ \Suuchi。失敗するのは、段が粗すぎて$n_k=0$が出る場合、(H2)や(H4)を破る場合である。
+
+\section{総括：3つの見方と近似}\label{sec:12-overview}
+
+同じ水の中の粒の問題を、この冊は3つの見方で扱った。1本の道を作る\emphx{運動方程式}、道の集まりの密度を動かす\emphx{分布の方程式}、道どうしの重みを比べる\emphx{道の確率}である。表の番号は、そのもとの定理・定義で、仮定はそこに書かれているとおりである。
+
+\begin{table}[!ht]
+\centering\footnotesize
+\caption{12章の内容を3つの見方で並べる（空欄は、この冊で扱っていないもの）}\label{tab:12-views}
+\begin{tabular}{L{23mm}L{42mm}L{45mm}L{35mm}}
+\toprule
+章 & 運動方程式 & 分布の方程式 & 道の確率 \\
+\midrule
+1 ブラウン運動 & ランジュバンの平均二乗変位（\cref{prop:01-langevin}） & 酔歩の拡散極限（\cref{thm:01-rw}） & \\
+2 ランジュバン & 雑音の強さ、過減衰（\cref{thm:02-noise,thm:02-od}） & 定常分布（\cref{thm:02-noise}） & \\
+3 乗法的雑音 & 解釈の選び方（\cref{def:03-alpha,prop:03-jump}） & 流れ$0$の定常密度（\cref{thm:03-zero}） & 定常性と可逆性（\cref{thm:03-inv}） \\
+4 FP方程式 & & 2つの流れ、固有関数展開（\cref{thm:04-kk,thm:04-relax}） & 時間反転と流れ（\cref{prop:04-reverse}） \\
+5 揺動散逸 & 線形の力の応答（\cref{thm:05-force}） & 記録とスペクトル（\cref{thm:05-od}） & 相関と応答（\cref{thm:05-fdt}） \\
+6 障壁越え & 熱の揺れ & 平均初到達時刻（\cref{thm:06-mfpt}） & \\
+7 ラチェット & 切り替える力 & 定常の流れ（\cref{thm:07-flux}） & \\
+8 雑音が生む秩序 & 周期の信号と雑音 & 2状態の模型の周期解（\cref{thm:08-resp}） & \\
+9 確率熱力学 & 道ごとの仕事と熱（\cref{def:09-wq}） & 重みつき密度（\cref{thm:09-weight}） & 道の密度の比（\cref{thm:09-ratio,thm:09-crooks}） \\
+10 情報熱力学 & 測定と操作 & 平衡でない分布の自由エネルギー（\cref{thm:10-second}） & 測定つきの等式（\cref{thm:10-gje}） \\
+11 アクティブ & 3つの模型（\cref{def:11-models}） & 電信方程式（\cref{thm:11-telegraph}） & 時間反転の扱い（\cref{thm:11-ep}） \\
+12 計算 & 刻みの写像（\cref{thm:12-lm,thm:12-baoab}） & 定常の共分散（\cref{thm:12-euler}） & 重みと段分け（\cref{prop:12-is,thm:12-split}） \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[!ht]
+\centering\footnotesize
+\caption{この冊で使った主な近似と、壊れる例}\label{tab:12-approx}
+\begin{tabular}{L{27mm}L{45mm}L{73mm}}
+\toprule
+近似 & 使う所 & 壊れるとどうなるか（例） \\
+\midrule
+時間の尺度の分離（熱浴の揺れが記憶をもたない） & 白色の揺れの方程式（\cref{def:02-langevin}）。解釈の選び方は\cref{ch:03} & 摩擦に記憶がないのに揺れに色があると速度の分散が小さい（\cref{cex:02-nomemory}）。水の打撃以外の色つきの力があると揺動散逸の関係が破れる（\cref{cex:05-active}）。摩擦にも同じ記憶を入れれば、変数を足して扱える（\cref{prop:02-memory}） \\
+過減衰（速度を忘れる時間が短い） & \cref{ch:04}以降の多くの章。\cref{thm:06-kramers} & 初速が大きいと$m\to0$でも位置の差が残る（\cref{cex:02-kick}）。摩擦が弱いと障壁越えの速さは別の式になる（\cref{sec:06-weak}） \\
+温度が一様で熱浴が1つ & \cref{thm:05-fdt,thm:09-crooks,thm:10-second} & 2つの温度の抵抗では回路は平衡でない（\cref{cex:05-twoR}）。場所で温度が違うと、周期の力で定常の流れが出る（\cref{prop:07-bl}）。熱浴が2つでは第二法則の形$\E\mathcal W\ge\Delta\mathsf F$が破れる（\cref{cex:10-twobath}） \\
+弱い雑音（障壁が$k_BT$より十分高い） & クラマースの式（\cref{thm:06-kramers}の$\beta\to\infty$） & 有限の高さでは誤差が残る（\cref{sec:12-barrier}の$4k_BT$で約$11\,\%$）。同じ深さの谷が2つ並ぶと、仮定(H2)が破れ時間が2倍になる（\cref{cex:06-two}） \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{章のまとめ}\label{sec:12-summary}
+
+\noindent\textbf{このミクロの動きが、どのマクロの量になるか}\quad 計算の中の道の平均は、独立な粒の薄い懸濁液（液に散らばって浮かんだ状態）の濃度と対応する。平均到達時刻の逆数の半分は、障壁が高い極限では、2つの状態の間の移り変わりの速度定数になる（\cref{ch:06}、\cref{kei:06-top}）。速度定数は、濃度の時間変化として化学の実験で測れる量である。仕事の指数の平均は、平衡の自由エネルギーの差になる（\cref{kei:09-jarz}の仮定のもとで）。
+
+\begin{pointbox}[この章の要点]
+\textbf{数学で短縮できる点}：線形の力の数値解法は線形のマルコフ連鎖で、定常の共分散と安定な範囲は2次の行列で全部出る。2方向の推定は切片だけのロジスティック回帰である。\textbf{物理として新しい点}：数値解法は、温度や時間の進み方を変えた別の系を計算することがある。定常の値と時間の動きは、別に確かめる。
+\end{pointbox}
+
+\begin{pointbox}[次元・単位の確認]
+$\theta h$、$\omega_0h$、$gh$は無次元。$D=k_BT/\gamma$は$\mathrm{m^2/s}$で、\cref{eq:12-lm}の雑音$\sqrt{2Dh}$は長さである。$\exp\{-uv/(Dh)\}$の指数は無次元。\cref{sec:12-barrier,sec:12-rare}の無次元の位置は、$a$を単位とし、時間は$a^2/D$。
+\end{pointbox}
+
+\begin{pointbox}[実験的背景]
+光の罠の球の位置の記録と較正（\cref{ch:05}）、RNAの分子を引いて戻す実験で、順と逆の仕事の分布が交わる値から自由エネルギーの差を読む方法\cite{collin2005}。この章の数値は説明用で、実験のデータではない。
+\end{pointbox}
+
+\begin{pointbox}[極限と近似]
+$h\to0$でどの方法も本来の値に近づくことは、条件つきの定理（PR4の第9章）で、リプシッツでない力では別の注意が要る。強い摩擦$gh\to\infty$では、BAOAB型は刻み$\gamma h^2/(2m)$の中点の方法に一致し、時間の進みが$gh/2$倍になる。
+\end{pointbox}
+
+\begin{warnbox}[誤りやすい点]
+\begin{itemize}
+\item 定常の分布が正しい方法でも、時間の相関や拡散の速さが正しいとは限らない。
+\item 打ち切った道を捨てて平均すると、到達時間は短く出る。
+\item 指数の平均の推定は、標本を見た目の標準誤差で信用しない。重い裾の平均は、当たりが入るまで小さく出やすい。
+\item 不偏な推定は、分散が小さいことを意味しない。
+\end{itemize}
+\end{warnbox}
+
+\begin{summarybox}
+数値の誤差は、刻み、標本、打ち切りに分けて見積もる。線形の力では、中点の方法は過減衰の定常分散を、BAOAB型は位置の定常分散を厳密に保つが、時間の進み方は別である。境界の到達は見落としの偏り（$\sqrt h$の程度）があり、ブラウン橋で補う。仕事の指数の平均は2方向の推定で、まれな出来事は重みか段分けで扱う。この冊の章は、運動方程式、分布の方程式、道の確率の3つの見方でつながり、各近似には壊れる例がある。
+\end{summarybox}
+
+\needroom{40mm}
+\section*{演習}
+難易度は、A（確認、5〜10分）、B（標準、15〜30分）、C（発展、40〜90分）、D（研究への入口）。指数の値は付表による。$\eta_n$は独立な標準正規変数とする。
+
+\begin{enshu}[\Nan{A}]\label{enshu:12-A1}
+（目安8分。道具：\cref{thm:02-em,thm:12-lm}）$\theta=50\,\mathrm{s^{-1}}$の罠を刻み$h=2\,\mathrm{ms}$で計算する。オイラー・丸山法の定常分散の本来の値に対する比を求めよ。中点の方法で、1歩の平均二乗変位の本来の値に対する比を求めよ。
+\end{enshu}
+\begin{enshu}[\Nan{A}]\label{enshu:12-A2}
+（目安8分。道具：\cref{thm:12-baoab,thm:12-euler}）$\omega_0=10\,\mathrm{s^{-1}}$、$\gamma/m=4\,\mathrm{s^{-1}}$とする。$h=0.02\,\mathrm s$で2つの方法が安定かを調べ、位置と速度の定常分散の本来の値に対する比を求めよ。BAOAB型が安定な刻みの上限も求めよ。
+\end{enshu}
+\begin{enshu}[\Nan{A}]\label{enshu:12-A3}
+（目安5分。道具：ブラウン橋の確率）$D=1$、$h=0.01$で、吸収の点$b$の手前の$b-0.2$から$b-0.1$へ1歩で動いた。この間に$b$に触れた確率を求めよ（ドリフトは定数とする）。
+\end{enshu}
+\begin{enshu}[\Nan{B}]\label{enshu:12-B1}
+（目安25分。道具：定常な列の和の分散）自由な粒（$\kappa=0$）のBAOAB型で、定常な速度の列から$D_{\mathrm{num}}/D=(gh/2)\coth(gh/2)$を導け。$gh=2$の値を、付表の$e^2=7.389$で求めよ。
+\end{enshu}
+\begin{enshu}[\Nan{B}]\label{enshu:12-B2}
+（目安20分。道具：打ち切りのある指数分布の最尤推定）到達の時間が率$\lambda$の指数分布にしたがうと仮定し、$M$本を時刻$c$で打ち切る。$r\ge1$本が時刻$t_1,\dots,t_r\le c$に着き、残りは着かなかった。$1/\lambda$の最尤推定量を求め、$M=200$、$c=10$、$r=120$、$\sum t_i=480$で値を出せ。着いた道だけの平均と比べよ。
+\end{enshu}
+\begin{enshu}[\Nan{B}]\label{enshu:12-B3}
+（目安25分。道具：正規分布の平方完成）$Z\sim\Normal(0,1)$で$p=P(Z\ge k)$（$k>0$）を、$\Normal(m,1)$から標本を取る重みつきの推定で求める。推定値$1_{\{Z\ge k\}}\,e^{-mZ+m^2/2}$（$Z\sim\Normal(m,1)$）の2乗の平均を求めよ。$m=0,k,2k$の相対分散を書き、$k$が大きいときの$m=2k$の振る舞いを述べよ。
+\end{enshu}
+\begin{enshu}[\Nan{B}]\label{enshu:12-B4}
+（目安20分。道具：雑音の分け方）OU過程$\dd X=-\theta X\,\dd t+\sqrt{2D}\,\dd W$を、刻み$h$の1歩（粗い）と刻み$h/2$の2歩（細かい）で、同じ出発点$x$から進める。乱数を共有した場合の2つの値の差と、その分散を求めよ。独立な乱数の場合の差の分散と比べよ。
+\end{enshu}
+\begin{enshu}[\Nan{C}]\label{enshu:12-C1}
+（目安60分。道具：対数尤度の微分と対称性）(1) 本文のモデルから、スコア\eqref{eq:12-score}を導き、$n_F,n_R\ge1$なら解がただ1つあることを示せ。(2) $n_F=n_R$で、$w$が順の記録では$\Normal(c_0+d,s^2)$、逆の記録では$\Normal(c_0-d,s^2)$なら、$\E_F[1-p(w;c)]=\E_R[p(w;c)]$の解は$c=c_0$であることを示せ。(3) クルックスの関係式をみたす正規の仕事で、逆の記録の平均が$\delta$だけずれると解はどれだけ動くか。
+\end{enshu}
+\begin{enshu}[\Nan{C}]\label{enshu:12-C2}
+（目安60分。道具：二項分布の積率と凸関数）段$k$の成功の確率が出発点によらず$p_k$で、$n_k$が独立に二項分布$\Bin(N,p_k)$にしたがうとする。(1) $\hat p=\prod_kn_k/N$の平均と、相対分散$\Var\hat p/p^2$を求めよ（$p=\prod p_k$）。(2) $m$と$p$を固定したとき、相対分散を最小にする$p_1,\dots,p_m$を求めよ。
+\end{enshu}
+\begin{enshu}[\Nan{D}]\label{enshu:12-D1}
+（目安数時間以上。道具：数値実験）$U=x^4/4$、$D=1$で、中点の方法の定常の$\E X^2$の偏りが$h$の何次で減るかを、刻みを4通り以上変えて調べよ。乱数を使わない格子の計算と、乱数の実験の両方で確かめ、誤差を分けて報告せよ。
+\end{enshu}
+
+% ===== ch12_ans.tex =====
+\section{演習の解答}
+
+\begin{kaitou}{enshu:12-A1}
+$\theta h=0.1$。\cref{thm:02-em}より比は$1/(1-0.05)=1.053$。中点の方法の定常分散は本来の値で、1歩の平均二乗変位は$Dh$（\cref{thm:12-lm}の後の計算）。本来の値は$2(D/\theta)(1-e^{-\theta h})$で、付表より$e^{-0.1}=0.9048$だから、比は$\theta h/\{2(1-e^{-\theta h})\}=0.1/0.1904=0.525$。
+\end{kaitou}
+
+\begin{kaitou}{enshu:12-A2}
+$h\omega_0=0.2$、$gh=0.08$、$h\omega_0^2/g=0.5$。オイラー型の条件$0<0.04<0.08$（$2gh-4<0$）をみたすので安定、BAOAB型も$h\omega_0<2$で安定。オイラー型は\cref{eq:12-euler}より、速度の比$1/\{0.5\times(1-0.04+0.01)\}=2.06$、位置の比$0.98/0.485=2.02$。BAOAB型は位置の比$1$、速度の比$1-0.01=0.99$。BAOAB型の上限は$h<2/\omega_0=0.2\,\mathrm s$（オイラー型は$h<g/\omega_0^2=0.04\,\mathrm s$）。
+\end{kaitou}
+
+\begin{kaitou}{enshu:12-A3}
+$u=0.2$、$v=0.1$で$uv/(Dh)=2$。付表より$e^{-2}=0.135$。係数が定数なので(K6)の値は厳密である。
+\end{kaitou}
+
+\begin{kaitou}{enshu:12-B1}
+道具は定常な列の和の分散。$k_BT/m=1$とする。$x_n-x_0=(h/2)\sum_{k<n}(v_k+v_{k+1})=(h/2)\bigl(2\sum_{k=0}^nv_k-v_0-v_n\bigr)$。定常な列で$\mathrm{Cov}(v_i,v_j)=e^{\abs{i-j}}$（$e=e^{-gh}<1$）だから、$\Var\sum_{k=0}^nv_k=n\,(1+e)/(1-e)+O(1)$。端の項の寄与は$O(1)$なので、$\Var(x_n-x_0)=h^2n(1+e)/(1-e)+O(1)$。$2nh$で割り$n\to\infty$とすると$(h/2)(1+e)/(1-e)$。$D=1/g$で割り、$(1+e)/(1-e)=\coth(gh/2)$を使う。$gh=2$では$\coth1=(e^2+1)/(e^2-1)=8.389/6.389=1.313$で、比は$1.313$。
+\end{kaitou}
+
+\begin{kaitou}{enshu:12-B2}
+$\lambda$を未知数とする。\textbf{確率モデル}：$T\sim\mathrm{Exp}(\lambda)$（率）で、$\min(T,c)$と着いたかどうかを観測する。道は独立。\textbf{確率（密度）}：着いた道は$\lambda e^{-\lambda t_i}$、着かなかった道は$P(T>c)=e^{-\lambda c}$。\textbf{尤度}は$L(\lambda)=\lambda^re^{-\lambda S}$、$S=\sum_{i\le r}t_i+(M-r)c$。\textbf{対数尤度}$r\log\lambda-\lambda S$、\textbf{スコア}$r/\lambda-S$。2階微分は$-r/\lambda^2<0$（$r\ge1$）なので、最大点は$\hat\lambda=r/S$で、不変性より$1/\lambda$の最尤推定量は$S/r$。$S=480+80\times10=1280$で$S/r=10.7$。着いた道だけの平均は$480/120=4.0$で、長い時間の道を捨てたために$1/2$以下になる。$r=0$では最尤推定量はない。指数分布の仮定は障壁が高い場合の近似である（PR6の定理10.11）。
+\end{kaitou}
+
+\begin{kaitou}{enshu:12-B3}
+$\phi$を標準正規密度とする。2乗の平均は$\int_k^\infty\phi(z-m)\,e^{-2mz+m^2}\dd z$で、指数は$-(z-m)^2/2-2mz+m^2=-(z+m)^2/2+m^2$だから、$e^{m^2}\bar\Phi(k+m)$。平均はどの$m$でも$p=\bar\Phi(k)$。相対分散は$e^{m^2}\bar\Phi(k+m)/p^2-1$で、$m=0$は$1/p-1$、$m=k$は$e^{k^2}\bar\Phi(2k)/p^2-1$（大きい$k$で$k\sqrt{\pi/2}$の程度）、$m=2k$は$e^{4k^2}\bar\Phi(3k)/p^2-1$。$\bar\Phi(x)\approx\phi(x)/x$を使うと最後は$e^{k^2/2}\sqrt{2\pi}\,k/3$の程度で、指数的に悪くなる。参考に$k=3$では順に約$740$、$3.4$、$270$（計算機の値）。
+\end{kaitou}
+
+\begin{kaitou}{enshu:12-B4}
+道具は、細かい2歩の揺れの和が粗い1歩の揺れになること。$\Delta W_1,\Delta W_2$を分散$h/2$の独立な正規変数とする。粗い値は$(1-\theta h)x+\sqrt{2D}(\Delta W_1+\Delta W_2)$、細かい値は$(1-\theta h/2)^2x+\sqrt{2D}\{(1-\theta h/2)\Delta W_1+\Delta W_2\}$。差（細かい$-$粗い）は
+\[
+\frac{\theta^2h^2}{4}x-\frac{\theta h}2\sqrt{2D}\,\Delta W_1
+\]
+で、分散は$D\theta^2h^3/4$。独立な乱数では2つの分散の和$2Dh+Dh\{(1-\theta h/2)^2+1\}$で、小さい$h$で約$4Dh$。比は約$\theta^2h^2/16$で、刻みが小さいほど共有の効果が大きい。
+\end{kaitou}
+
+\begin{kaitou}{enshu:12-C1}
+(1) $p=1/(1+(n_R/n_F)e^{-\beta(w-c)})$より$\partial_cp=-\beta p(1-p)$。$\partial_c\log p=-\beta(1-p)$、$\partial_c\log(1-p)=\beta p$。足して$\ell'(c)=-\beta g(c)$。$g'(c)=\beta\sum p(1-p)>0$で、$g\to-n_R$（$c\to-\infty$）、$g\to n_F$（$c\to\infty$）。中間値の定理と単調性から解はただ1つ。
+
+(2) $n_F=n_R$なら$p=1/(1+e^{-\beta(w-c)})$。$c=c_0$で、$Z\sim\Normal(0,1)$として、左辺は$\E\,(1+e^{\beta(d+sZ)})^{-1}$、右辺は$w=c_0-d+sZ$より$\E\,(1+e^{-\beta(-d+sZ)})^{-1}=\E\,(1+e^{\beta(d-sZ)})^{-1}$。$-Z$は$Z$と同じ分布だから等しい。左辺$-$右辺は$c$の狭義の増加関数なので、解は$c_0$だけである。
+
+(3) $\Var\mathcal W=s^2$の正規の仕事がクルックスの関係式をみたすのは、順の記録が$\Normal(\Delta\mathsf F+\beta s^2/2,s^2)$、逆の記録が$\Normal(\Delta\mathsf F-\beta s^2/2,s^2)$のときである（密度の比が$e^{\beta(w-\Delta\mathsf F)}$になる）。逆の記録の平均を$\delta$ずらすと、(2)の$c_0$は2つの平均の中点$\Delta\mathsf F+\delta/2$、$d=(\beta s^2-\delta)/2$である。解は$\delta/2$だけ動く。
+
+\textbf{採点基準}（10点）：モデルと条件つき確率の設定2、スコアと単調性3、対称性の使い方3、ずれの量と結論2。
+\end{kaitou}
+
+\begin{kaitou}{enshu:12-C2}
+(1) $n_k$は独立だから$\E\hat p=\prod\E(n_k/N)=p$。$\E(n_k/N)^2=p_k^2+p_k(1-p_k)/N$なので、
+\[
+\frac{\Var\hat p}{p^2}=\prod_{k=1}^m\Bigl(1+\frac{1-p_k}{Np_k}\Bigr)-1 .
+\]
+(2) $t_k=-\log p_k$とおくと$\sum t_k=-\log p$は固定。$\log(1+\text{相対分散})=\sum_k\{\log(N-1+e^{t_k})-\log N\}$。$\psi(t)=\log(N-1+e^t)$は$\psi''=(N-1)e^t/(N-1+e^t)^2\ge0$で凸だから、イェンセンの不等式より$\sum\psi(t_k)\ge m\,\psi(\bar t)$。よって$p_k=p^{1/m}$で最小になる（$N\ge2$なら$\psi$は狭義に凸で最小点はただ1つ。$N=1$ではどの分け方も同じ）。この式は、成功の確率が出発点によらないという仮定に基づく。実際の段分けでは出発点に依り、段の間に相関も出る。
+
+\textbf{採点基準}（10点）：平均と2次の積率3、相対分散2、変数の取り替えと凸性3、結論と仮定の限界2。
+\end{kaitou}
+
+\begin{kaitou}{enshu:12-D1}
+\textbf{分かっていること}：線形の力では偏りが$0$（\cref{thm:12-lm}）。$U=x^4/4$の格子の計算では偏りが$h=0.1$で$-0.0011$、$h=0.05$で$-0.0002$で、刻みを半分にすると約$1/5$になる（\cref{sec:12-trap}の表）。\textbf{この教材では確かめていないこと}：$h\to0$の漸近の次数とその証明。\textbf{達成の判定}：刻みを4通り以上とり、格子の幅と範囲を2倍にしても偏りが変わらないことを確かめたうえで、両対数の傾きを区間つきで報告する。乱数の実験は、偏りが標準誤差の数倍になる刻みで、独立なシード3個以上。\textbf{最初の一手}：\texttt{verify/check\_ch12.py}の\texttt{lm\_quartic}で$h=0.2,0.1,0.05,0.025$を計算する。
+\end{kaitou}
+
 % ===== 99_bib.tex =====
 \begin{thebibliography}{99}
 \item[] {\small 「書誌確認」は、著者・題名・掲載誌または出版社・年を、2つの独立した情報源で確かめたもので、本文は読んでいない。「本文確認」は、この冊で引用した箇所を実際に読んで確かめたものである。}
@@ -8387,6 +9088,11 @@ C(t)=ae^{-\theta t}+be^{-t/\tau},\quad a=\frac{D_t}\theta+\frac{D_a}{\theta(1-\t
 \bibitem{cates2015} M. E. Cates, J. Tailleur, Motility-induced phase separation, \emph{Annual Review of Condensed Matter Physics} \textbf{6}, 219--244, 2015.（書誌確認。本文は読んでいない）
 \bibitem{buttinoni2013} I. Buttinoni, J. Bialké, F. Kümmel, H. Löwen, C. Bechinger, T. Speck, Dynamical clustering and phase separation in suspensions of self-propelled colloidal particles, \emph{Physical Review Letters} \textbf{110}, 238301, 2013.（書誌確認。本文は読んでいない）
 \bibitem{vicsek1995} T. Vicsek, A. Czirók, E. Ben-Jacob, I. Cohen, O. Shochet, Novel type of phase transition in a system of self-driven particles, \emph{Physical Review Letters} \textbf{75}, 1226--1229, 1995.（書誌確認。本文は読んでいない）
+% 第12章
+\bibitem{leimkuhler2013} B. Leimkuhler, C. Matthews, Rational construction of stochastic numerical methods for molecular sampling, \emph{Applied Mathematics Research eXpress} \textbf{2013}, 34--56, 2013.（書誌確認。本文は読んでいない）
+\bibitem{bennett1976} C. H. Bennett, Efficient estimation of free energy differences from Monte Carlo data, \emph{Journal of Computational Physics} \textbf{22}, 245--268, 1976.（書誌確認。本文は読んでいない）
+\bibitem{shirts2003} M. R. Shirts, E. Bair, G. Hooker, V. S. Pande, Equilibrium free energies from nonequilibrium measurements using maximum-likelihood methods, \emph{Physical Review Letters} \textbf{91}, 140601, 2003.（書誌確認。本文は読んでいない）
+\bibitem{cerou2007} F. Cérou, A. Guyader, Adaptive multilevel splitting for rare event analysis, \emph{Stochastic Analysis and Applications} \textbf{25}, 417--443, 2007.（書誌確認。本文は読んでいない）
 \end{thebibliography}
 
 \end{document}

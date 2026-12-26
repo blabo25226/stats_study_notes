@@ -239,4 +239,101 @@ for al in (0.05, 0.01):
     assert abs(mean_v(M_, m_, g0, al, b_, w) - th) < 0.2 * al * al, al
 assert abs(mean_v(M_, m_, g0, 0.0, b_, w)) < 1e-9
 assert abs(mean_v(2e-4, 1e-4, g0, 0.3, b_, w)) < 1e-4
+# ---- 例題の4段ごとの移動（図） ----
+from scipy.integrate import quad
+
+steps = [quad(lambda s: A_first(s, 10)[0], 10, 6)[0], quad(lambda s: A_first(6, s)[1], 10, 6)[0],
+         quad(lambda s: A_first(s, 6)[0], 6, 10)[0], quad(lambda s: A_first(10, s)[1], 6, 10)[0]]
+for got, want in zip(steps, (-0.011, 0.089, 0.089, -0.011)):
+    assert abs(got - want) < 5e-4, steps
+close(sum(steps), area, 1e-8)
+
+# ---- 演習A4, B5 ----
+close(20 * 4.14 / 8, 10.35, 1e-3)
+close(40 / 82.8, 0.48, 1e-2)
+close(rho * 1e-12 / (mu * taup), 4.5, 1e-9)
+
+# ---- 演習C3: 到達時刻の2次モーメントを後退方程式の差分で解く ----
+n_, R_, D_ = 1000, 1.3, 0.7
+h_ = 2 * R_ / n_
+xs = -R_ + h_ * np.arange(1, n_)
+Lap = (np.diag(-2 * np.ones(n_ - 1)) + np.diag(np.ones(n_ - 2), 1) + np.diag(np.ones(n_ - 2), -1)) * D_ / h_**2
+m1 = np.linalg.solve(Lap, -np.ones(n_ - 1))
+m2 = np.linalg.solve(Lap, -2 * m1)
+assert np.max(np.abs(m2 - (xs**4 - 6 * R_**2 * xs**2 + 5 * R_**4) / (12 * D_**2))) < 1e-4
+
+
+# ---- 演習D1: 計量と、同じ長さの正方形と楕円 ----
+def metric(L1, L2):
+    g = np.empty((2, 2))
+    for a, ea in enumerate(((1, 0), (0, 1))):
+        F_a = velocities(L1, L2, *ea)[1]
+        for b_, eb in enumerate(((1, 0), (0, 1))):
+            V_b = velocities(L1, L2, *eb)[0]
+            u_b = np.array([-(2 * eb[0] + eb[1]) / 3, (eb[0] - eb[1]) / 3, (eb[0] + 2 * eb[1]) / 3])
+            g[a, b_] = F_a @ (V_b + u_b)
+    return g
+
+
+G0 = metric(10, 10)
+close(G0[0, 0], 14.00, 1e-3)
+close(G0[0, 1], 6.38, 1e-3)
+om0 = 7 / 1200
+close(om0 / (4 * math.pi * math.sqrt(np.linalg.det(G0))), 3.73e-5, 2e-3)
+close(om0 / (16 * G0[0, 0]), 2.60e-5, 3e-3)
+ev, Q_ = np.linalg.eigh(G0)
+Gmh = Q_ @ np.diag(ev**-0.5) @ Q_.T
+
+
+def loop(path, n):
+    """path(s), s in [0,1) -> (L, dL/ds)。長さ、変位、振れ幅、min L。"""
+    length = X = amp = 0.0
+    lo = 1e9
+    for k in range(n):
+        L, dL = path((k + 0.5) / n)
+        length += math.sqrt(dL @ metric(*L) @ dL) / n
+        X += velocities(*L, *dL)[0] / n
+        amp = max(amp, np.abs(L - 10).max())
+        lo = min(lo, L.min())
+    return length, X, amp, lo
+
+
+def square(h):
+    P_ = np.array([(10 + h, 10 + h), (10 - h, 10 + h), (10 - h, 10 - h), (10 + h, 10 - h), (10 + h, 10 + h)], float)
+
+    def path(s):
+        i = int(4 * s)
+        return P_[i] + (4 * s - i) * (P_[i + 1] - P_[i]), 4 * (P_[i + 1] - P_[i])
+
+    return path
+
+
+def oval(R):
+    def path(s):
+        u = 2 * math.pi * s
+        return (10 + R * Gmh @ np.array([math.cos(u), math.sin(u)]),
+                2 * math.pi * R * Gmh @ np.array([-math.sin(u), math.cos(u)]))
+
+    return path
+
+
+from scipy.optimize import brentq
+
+for h, ell, Xs, Xe, amp_, ratio in ((1, 29.9, 0.0255, 0.0366, 1.43, 0.12), (2, 59.9, 0.105, 0.154, 2.86, 0.14)):
+    ls, xs_, _, _ = loop(square(h), 400)
+    R = brentq(lambda R: loop(oval(R), 100)[0] - ls, 0.7 * ls / (2 * math.pi), 1.2 * ls / (2 * math.pi))
+    le, xe, a_, lo = loop(oval(R), 400)
+    le2, xe2, _, _ = loop(oval(R), 800)
+    close(ls, ell, 2e-3)
+    close(xs_, Xs, 5e-3)
+    close(xe, Xe, 5e-3)
+    close(xe2, xe, 1e-4)
+    close(a_, amp_, 5e-3)
+    assert abs(1 / lo - ratio) < 5e-3, 1 / lo
+ls4, xs4, _, _ = loop(square(4), 400)
+close(ls4, 119.8, 1e-3)
+close(xs4, 0.483, 2e-3)
+R = brentq(lambda R: loop(oval(R), 100)[0] - ls4, 0.7 * ls4 / (2 * math.pi), 1.2 * ls4 / (2 * math.pi))
+close(loop(oval(R), 400)[2], 5.71, 3e-3)
+
 print("all checks passed", sys.version.split()[0], np.__version__)

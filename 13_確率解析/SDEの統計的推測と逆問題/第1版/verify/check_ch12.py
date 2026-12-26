@@ -301,6 +301,9 @@ for _ in range(200):
 chk("interpolation inequality", ok)
 
 chk("odd mode ratio", abs(np.exp(-9) / np.exp(-1) - 3.4e-4) < 1e-5 and abs(np.sqrt(0.25 / 1e4) - 0.005) < 1e-12)
+hs = np.linspace(0.01, 1.0, 100000)
+bd = 0.001 / hs + 3 * hs**2 / 6
+chk("reidai diff", abs(hs[bd.argmin()] - 0.1) < 1e-4 and abs(bd.min() - 0.015) < 1e-9)
 if fails:
     raise SystemExit(f"failed: {fails}")
 print("ALL OK")

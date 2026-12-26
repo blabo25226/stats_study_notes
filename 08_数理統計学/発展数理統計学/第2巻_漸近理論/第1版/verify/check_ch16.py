@@ -322,4 +322,15 @@ near(N.isf((1 - math.sqrt(0.95)) / 2), 2.24, 0.005, "K for two")
 near(1 - math.sqrt(0.95), 0.0253, 5e-5, "two tail")
 near(math.sqrt(0.02), 0.141, 5e-4, "big penalty threshold")
 near(math.sqrt(2), 1.41, 5e-3, "split width"); near(2.80 / 1.96, 1.43, 5e-3, "posi width")
+# 切断の端の近くでの条件つき区間（a=1）
+from scipy import optimize
+
+for y, L0, U0 in ((1.05, -72.74, 1.53), (1.5, -5.99, 3.31), (2.5, -0.34, 4.46), (4.0, 1.96, 5.96)):
+    def Fm(m, y=y):
+        return 1 - math.exp(special.log_ndtr(m - y) - special.log_ndtr(m - 1.0))
+
+    L = optimize.brentq(lambda m: Fm(m) - 0.975, -200, 20)
+    U = optimize.brentq(lambda m: Fm(m) - 0.025, -200, 20)
+    near(L, L0, 0.006, "cond L")
+    near(U, U0, 0.006, "cond U")
 print("check_ch16: all assertions passed")

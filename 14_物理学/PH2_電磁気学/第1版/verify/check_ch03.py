@@ -415,4 +415,28 @@ om = 1.9
 Msor = np.linalg.solve(Dg + om * Lw, (1 - om) * Dg - om * Up)
 close(np.linalg.det(Msor), (1 - om) ** (m * m), tol=1e-6, label="det SOR")
 
+# ---- 検証の指摘を受けて足した式 ----
+from scipy.special import j0, jn_zeros
+# 遠方の条件を外すと全電荷が変わる（psi_alpha）。動径成分だけなので面積を掛ける
+for al_ in (0.0, 0.4, 2.0):
+    psi_a = lambda r: 1.3 / r + al_ * (1 - 1.3 / r)
+    dpsi = (psi_a(1.3 + 1e-6) - psi_a(1.3 - 1e-6)) / 2e-6
+    close(-dpsi * 4 * PI * 1.3**2, 4 * PI * 1.3 * (1 - al_), tol=1e-6, label="psi_alpha charge")
+# 円筒の解：J0 の零点、ラプラシアン、上面の値
+a1 = jn_zeros(0, 1)[0]
+close(a1, 2.405, tol=1e-3, label="J0 zero")
+ac, Hc = 0.8, 1.1
+cyl = lambda p: j0(a1 * np.hypot(p[0], p[1]) / ac) * np.sinh(a1 * p[2] / ac) / np.sinh(a1 * Hc / ac)
+close(lap3(cyl, np.array([0.21, 0.13, 0.5]), 1e-4), 0.0, tol=1e-5, rel=False, label="cylinder harmonic")
+close(cyl(np.array([0.3, 0.0, Hc])), j0(a1 * 0.3 / ac), label="cylinder top")
+# 球の外のポアソン核は、反転した点の内側の核の b/r 倍（演習 D2 の戻し方）
+b_, r_ = 0.9, 2.1
+x_out = np.array([0.0, 0.0, r_])
+x_in = x_out * b_**2 / r_**2
+for th in (0.2, 1.3, 2.9):
+    y_ = b_ * np.array([np.sin(th), 0.0, np.cos(th)])
+    k_out = (r_**2 - b_**2) / (4 * PI * b_ * np.linalg.norm(x_out - y_) ** 3)
+    k_in = (b_**2 - np.dot(x_in, x_in)) / (4 * PI * b_ * np.linalg.norm(x_in - y_) ** 3)
+    close(k_out, k_in * b_ / r_, label="exterior kernel")
+
 print(f"check_ch03: {n_checks} checks passed")
