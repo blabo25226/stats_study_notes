@@ -209,7 +209,7 @@ PR2（測度論的確率論）、PR3（確率過程とマルチンゲール。�
 - ホイン法を雑音の項にも使うと、ストラトノビッチ型の解に近づく（$b,\sigma$ と1・2階の微分が有界で $E\lvert\xi\rvert^2<\infty$ なら、次数 $1/2$ 以上）。
 - $dX=\lambda X\,dt+\mu X\,dW$（$0<E\lvert\xi\rvert^2<\infty$）の平均二乗安定は $2\mathrm{Re}\,\lambda+\lvert\mu\rvert^2<0$、オイラー・丸山法では $\lvert1+\lambda h\rvert^2+\lvert\mu\rvert^2h<1$ である。平均二乗安定と、ほとんど確実な安定は違う。
 - 係数が局所リプシッツで解が爆発しなければ、オイラー・丸山法は確率収束する。それでも $dX=-X^3\,dt+dW$、$X_0=0$ では、すべての $p>0$ で $E\lvert Y_N\rvert^p\to\infty$ となる。
-- $\sigma$ が大域リプシッツ、$b$ が片側リプシッツで多項式増大、$\xi$ がすべてのモーメントをもてば、$b/(1+\sqrt h\,\lvert b\rvert)$ に飼いならしたオイラー法は次数 $1/2$ で強収束する。
+- $\sigma$ が大域リプシッツ、$b$ が片側リプシッツで、増分が $\lvert b(x)-b(y)\rvert\le K(1+\lvert x\rvert^q+\lvert y\rvert^q)\lvert x-y\rvert$ をみたし、$\xi$ がすべてのモーメントをもてば、$b/(1+\sqrt h\,\lvert b\rvert)$ に飼いならしたオイラー法は次数 $1/2$ で強収束する。
 - 平方根の変数の陰解法は、$4\kappa\vartheta>\nu^2$ なら常に正の値を保つ（収束先の導出は $2\kappa\vartheta\ge\nu^2$ の場合）。
 
 ## 第11章の要点
