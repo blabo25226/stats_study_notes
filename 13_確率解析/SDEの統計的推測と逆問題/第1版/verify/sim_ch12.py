@@ -276,6 +276,17 @@ def main():
     K = np.array([k[0] for k in kde])
     kmed = np.median(K, 0)
     s6 = kmed[0] >= 3 * kmed.min()
+    # 表に添える中央値の標準誤差（ブートストラップ、乱数は判定と別）
+    brng = np.random.default_rng(SEED + 1)
+
+    def med_se(v):
+        v = np.asarray(v)
+        return float(np.median(v[brng.integers(0, v.size, (4000, v.size))], axis=1).std(ddof=1))
+
+    sel = [n[0][n[1]] for n in nodes]
+    print(f"S5 median none={med[0]:.3f} SE={med_se(E[:, 0]):.3f} selected={med_sel:.3f} SE={med_se(sel):.3f}")
+    print(f"S6 median h=0.03 {kmed[0]:.3f} SE={med_se(K[:, 0]):.3f} best {kmed.min():.3f} "
+          f"SE={med_se(K[:, int(np.argmin(kmed))]):.3f}")
     print("S6 median RMSE h=(0.03,0.1,0.2,0.3)", np.round(kmed, 3), "OK" if s6 else "NG")
     ok &= bool(s6)
     plot(nodes[0], kde[0])

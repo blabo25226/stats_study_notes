@@ -303,5 +303,33 @@ for N in (1, 9):
 k = np.arange(1, 10**6 + 1, dtype=float)
 assert np.sum(k**-2) < 1.645 and np.sum(1 / k) > 14
 count += 1
+# ---- 例題1.2 ----
+ni, si = np.array([2, 4, 4.0]), np.array([6, 16, 28.0])
+th_ = si.sum() / ni.sum()
+U = si - ni * th_
+close(U, [-4, -4, 8])
+close((U**2).mean() / (ni.mean() ** 2 * 3), 0.96)
+close((U**2).sum() / ni.sum() ** 2, 0.96)
+ybar = si / ni
+close(ybar.mean(), 14 / 3)
+close(((ybar - ybar.mean()) ** 2).sum() / 9, 78 / 81)
+
+# ---- 反例1.16（仮定を1つずつ外す）: 母集団の量を和で計算 ----
+# (a) MAR を外す: pi_hat -> P(R=1)=1/2
+ERY = sum(0.5 * q * y for y, q in ((1, 0.75), (0, 0.25)))
+close(0.5 * 0.75 + 0.5 * 0.25, 0.5)
+close(ERY / 0.5, 0.75)
+# (b) モデルを外す: 母集団のスコアの根を二分法で
+score = lambda e: 0.5 * (1 * (0.75 - expit(e)) + 2 * (0.375 - expit(2 * e)))
+lo, hi = -3.0, 3.0
+for _ in range(100):
+    mid = (lo + hi) / 2
+    lo, hi = (mid, hi) if score(mid) > 0 else (lo, mid)
+close(lo, 0.0, 1e-9)
+close(0.5 * 0.75 * 1 / expit(lo * 1) + 0.5 * 0.375 * 0 / expit(lo * 2), 0.75)
+# (c) 有界性を外す: E[1+e^{2X}] の打ち切った積分が限りなく大きくなる
+trunc = [1 - np.exp(-L) + (np.exp(L) - 1) for L in (5, 10, 20)]
+assert trunc[0] < trunc[1] < trunc[2] and trunc[2] > 1e8
+count += 1
 print(f"OK: {count} checks")
 sys.exit(0)

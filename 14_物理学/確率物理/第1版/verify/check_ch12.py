@@ -96,6 +96,16 @@ for h in [0.05, 0.4, 1.0, 1.9, 2.1, 3.0]:
             close(C[0, 0], (1 - g * h / 2 + h * h / 2) / den, 1e-8, "euler x")
             close(C[0, 1], -h * C[1, 1] / 2, 1e-8)
 # 本文の数値
+M, _ = matrices(S.baoab, 2.5, 1.0, 1.0)
+close(min(np.linalg.eigvals(M).real), -2.26, 3e-3)
+# 強い摩擦: BAOAB は刻み tau = g h^2 / 2 の中点の方法と同じ漸化式（g h -> 大）
+h_, g_, w2_ = 0.3, 500.0, 1.0
+x, v, e0, e1 = 0.4, 0.9 * 1.0, 0.0, 0.0
+eta0, eta1 = 0.7, -1.1
+xv = S.baoab(np.array([x]), np.array([v]), h_, g_, w2_, Fixed(eta0))
+x2 = S.baoab(xv[0], xv[1], h_, g_, w2_, Fixed(eta1))[0][0]
+tau_ = g_ * h_**2 / 2
+close(x2, xv[0][0] - tau_ * (w2_ / g_) * xv[0][0] + np.sqrt(2 * (1 / g_) * tau_) * (eta0 + eta1) / 2, 1e-10, "BAOAB -> LM")
 close(S.TH["eul_x"], 40 / 27)
 close(S.TH["eul_v"], 64 / 27)
 M, Q = matrices(S.euler, 0.5, 2.0, 1.0)

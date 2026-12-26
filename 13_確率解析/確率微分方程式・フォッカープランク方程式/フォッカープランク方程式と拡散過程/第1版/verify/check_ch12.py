@@ -285,4 +285,10 @@ for eps_, val in [(0.01, 1.010), (0.1, 1.127), (0.25, 2.0)]:
     ok(abs((1 - np.sqrt(max(1 - 4 * eps_, 0))) / (2 * eps_) - val) < 6e-4, "固有値の比")
     root_ = max(np.roots([eps_, 1, 1]).real)
     ok(abs(-root_ - val) < 6e-4, "固有値の比（根の数値計算）")
+# 3つの読み方の定常密度 p_alpha = D^(alpha-1) exp(-beta U) は確率流 0
+x_, a_, be_ = sp.symbols("x a beta")
+D_, U_ = sp.Function("D")(x_), sp.Function("U")(x_)
+p_ = D_**(a_ - 1) * sp.exp(-be_ * U_)
+J_ = (-be_ * D_ * U_.diff(x_) + a_ * D_.diff(x_)) * p_ - (D_ * p_).diff(x_)
+ok(sp.simplify(J_ / p_) == 0, "p_alpha の確率流")
 print(f"check_ch12: すべて一致（{n_ok} 項目）")

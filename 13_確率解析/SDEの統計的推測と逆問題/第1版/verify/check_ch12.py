@@ -304,6 +304,43 @@ chk("odd mode ratio", abs(np.exp(-9) / np.exp(-1) - 3.4e-4) < 1e-5 and abs(np.sq
 hs = np.linspace(0.01, 1.0, 100000)
 bd = 0.001 / hs + 3 * hs**2 / 6
 chk("reidai diff", abs(hs[bd.argmin()] - 0.1) < 1e-4 and abs(bd.min() - 0.015) < 1e-9)
+# 演習12-A4（ノイマン条件）
+chk("A4 neumann", abs(0.1 * np.e - 0.272) < 5e-4 and abs(0.01 * np.exp(9 / 4) - 0.095) < 5e-4
+    and abs(7.3891 * 1.2840 - 9.49) < 5e-3)
+# 端ごとの部分密度: 差は偶数モードだけ、積分すると d_{r,k}
+ke = np.arange(1, 7)
+gk = np.random.default_rng(3).standard_normal(ke.size) / ke ** 3
+Dv, tv = 0.5, 0.05
+nu = Dv * pi ** 2 * ke ** 2
+
+
+def pdens(x, t):
+    return np.sum(np.exp(-nu * t) * gk * np.sqrt(2) * np.sin(ke * pi * x))
+
+
+hh = 1e-5
+j1 = -Dv * (pdens(1, tv) - pdens(1 - hh, tv)) / hh
+j0 = Dv * (pdens(hh, tv) - pdens(0, tv)) / hh
+f1 = np.sqrt(2) * pi * Dv * np.sum((-1.0) ** (ke + 1) * ke * gk * np.exp(-nu * tv))
+f0 = np.sqrt(2) * pi * Dv * np.sum(ke * gk * np.exp(-nu * tv))
+even = 2 * np.sqrt(2) * pi * Dv * np.sum((ke % 2 == 0) * ke * gk * np.exp(-nu * tv))
+chk("end flux", abs(j1 - f1) < 1e-6 and abs(j0 - f0) < 1e-6 and abs(f0 - f1 - even) < 1e-12)
+xq = (np.arange(20000) + 0.5) / 20000
+d1 = np.array([np.mean(xq * np.sqrt(2) * np.sin(k * pi * xq)) for k in ke])
+chk("end survival coef", np.allclose(d1, np.sqrt(2) * (-1.0) ** (ke + 1) / (ke * pi), atol=1e-7))
+# チホノフの偏りの上界（alpha=delta、sum lambda f^2 <= M^2）
+ok = True
+kk = np.arange(1, 400)
+for Tv in (0.01, 0.1):
+    lam_k = pi ** 2 * kk ** 2
+    sig = np.exp(-lam_k * Tv)
+    for al in (1e-2, 1e-4, 1e-8):
+        for k0 in range(1, 30):
+            f = np.zeros(kk.size)
+            f[k0 - 1] = 1 / np.sqrt(lam_k[k0 - 1])
+            bias2 = np.sum((al / (sig ** 2 + al) * f) ** 2)
+            ok &= bias2 <= al * np.sum(f ** 2) + 4 * Tv / np.log(1 / al) + 1e-15
+chk("tikhonov bias bound", ok)
 if fails:
     raise SystemExit(f"failed: {fails}")
 print("ALL OK")
