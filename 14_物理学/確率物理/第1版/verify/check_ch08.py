@@ -380,6 +380,34 @@ def main():
             y = -sinf + (y + sinf) * exp(-lp * H)
         check("ex C1 amplitude", abs(X1 / th - 1) < 1e-6 and abs(y - s[0]) < 1e-9, f"{X1:.5f} {th:.5f}")
 
+    # 14. 共通の環境の揺れ：Y = logit X のドリフト h_alpha と、同じ W を受ける2集団の差
+    xg = np.linspace(0.02, 0.98, 97)
+    ug, yg = xg * (1 - xg), np.log(xg / (1 - xg))
+    for al in (0.5, 0.8, 1.0):
+        s2 = 6.0
+        ito = (0.5 - xg + al * s2 * ug * (1 - 2 * xg)) / ug + 0.5 * s2 * (2 * xg - 1)
+        h = -np.sinh(yg) - (al - 0.5) * s2 * np.tanh(yg / 2)
+        check(f"logit drift alpha={al}", np.max(np.abs(ito - h)) < 1e-9)
+        rng = np.random.default_rng(14)
+        y, dt = np.array([-2.0, 2.0]), 1e-3
+        for _ in range(5000):
+            y = y + (-np.sinh(y) - (al - 0.5) * s2 * np.tanh(y / 2)) * dt + sqrt(s2 * dt) * rng.standard_normal()
+        check(f"common noise contraction alpha={al}", abs(y[1] - y[0]) <= 4 * exp(-5) * 1.01)
+    # 15. 演習 B5（停留点の挟み込み）と C3（前因子の補正を入れた極大）
+    def num(D):
+        w = exp(1 / D) / 10
+        return 2 * (-w / D ** 2) * (w - 0.5 * D) + 0.5 * (w + 1)
+    check("ex B5 signs", num(0.5) < 0 < num(0.6), f"{num(0.5):.3f} {num(0.6):.3f}")
+    c = 3 / 16
+    m = minimize_scalar(lambda v: -(v - c) ** 2 * exp(-v), bounds=(c, 30), method="bounded", options={"xatol": 1e-9})
+    check("ex C3 SNR max", abs(m.x - 35 / 16) < 1e-6)
+    q = 0.1 / (2 * K0)
+    vs = brentq(lambda v: q * q * exp(2 * v) * (v - 1 - c) - 1, 1 + c + 1e-12, 40)
+    m = minimize_scalar(lambda v: -(v - c) / sqrt(1 + q * q * exp(2 * v)), bounds=(c, 30), method="bounded",
+                        options={"xatol": 1e-9})
+    v0 = brentq(lambda v: q * q * exp(2 * v) * (v - 1) - 1, 1 + 1e-12, 40)
+    check("ex C3 response max", abs(m.x - vs) < 1e-5 and vs > v0, f"v*={vs:.3f} v0={v0:.3f}")
+
     print("failures:", check.fail)
     return check.fail
 

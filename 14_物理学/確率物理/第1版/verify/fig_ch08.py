@@ -19,6 +19,19 @@ plt.rcParams.update({"font.family": "Yu Gothic", "font.size": 9, "pdf.fonttype":
                      "axes.unicode_minus": False})
 
 
+def mean_path(A0, Om, D, dt, P, n, paths=4000, burn=5):
+    """慣らした後の多数の経路の平均（時刻の原点は力の周期の整数倍）。"""
+    rng = np.random.default_rng(82)
+    m = int(round(P / dt))
+    x = np.where(rng.random(paths) < 0.5, 1.0, -1.0)
+    out = np.empty(n)
+    for i in range(-burn * m, n):
+        if i >= 0:
+            out[i] = x.mean()
+        x += (x - x ** 3 + A0 * np.cos(Om * dt * i)) * dt + np.sqrt(2 * D * dt) * rng.standard_normal(paths)
+    return out
+
+
 def traj():
     A0, Om, dt, P = 0.1, 2 * np.pi / 150, 0.02, 150.0
     n = int(3 * P / dt)
@@ -32,6 +45,8 @@ def traj():
         for i in range(n - 1):
             x[i + 1] = x[i] + (x[i] - x[i] ** 3 + A0 * np.cos(Om * t[i])) * dt + z[i]
         a.plot(t[::5], x[::5], lw=0.5, color="C0")
+        if D == 0.11:
+            a.plot(t[::5], mean_path(A0, Om, D, dt, P, n)[::5], lw=1.4, color="k")
         a.plot(t, 1.6 * np.cos(Om * t), lw=0.9, color="C3", ls="--")
         a.set_title(lab, fontsize=9, loc="left")
         a.set_ylim(-2.3, 2.3)
@@ -54,7 +69,12 @@ def snr():
     fps = [fp_reference(D, Om, N=800) for D in Ds]
     As = np.array([A0 * f["chi_s"] for f in fps])
     Rs = np.array([(A0 * f["chi_s"]) ** 2 / (4 * f["S_s"]) for f in fps])
-    fig, ax = plt.subplots(1, 2, figsize=(6.6, 2.7))
+    fig, ax = plt.subplots(1, 3, figsize=(6.8, 2.5))
+    Dx = np.geomspace(0.02, 0.6, 80)
+    fx = [fp_reference(D, Om, N=800) for D in Dx]
+    ax[2].loglog(Dx, [(A0 * f["chi_x"]) ** 2 / (4 * f["S_x"]) for f in fx], color="C0")
+    ax[2].loglog(Dx, A0 ** 2 / (8 * Dx), ":", color="k")
+    ax[2].set_ylabel("位置 X の R と入力の値")
     ax[0].plot(Ds, A2, "--", color="C1", label="2状態模型（クラマースの率）")
     ax[0].plot(Ds, As, color="C0", label="二重井戸の線形応答")
     ax[1].plot(Ds, R2 * 1e4, "--", color="C1")

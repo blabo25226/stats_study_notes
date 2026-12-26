@@ -5,6 +5,7 @@ import numpy as np
 from scipy.integrate import quad, solve_ivp
 from scipy.linalg import expm
 from scipy.optimize import brentq, minimize_scalar
+from scipy.special import gamma as gamma_fn
 from scipy.stats import binom, gamma, ncx2, norm, poisson
 
 n_fail = 0
@@ -320,6 +321,96 @@ for restart in (True, False):
     res = minimize_scalar(lambda p: -crit(p, restart), bounds=(0.05, 0.95), method="bounded",
                           options={"xatol": 1e-9})
     close(f"C2 restart={restart}", res.x, p0, 1e-5)
+
+# ---- ガンマ事前分布（alpha=beta=1）と3時点の観測：事後分布は3つのガンマの混合 ----
+w = np.array([c_ * gamma_fn(1 + j) / 3 ** (1 + j) for j, c_ in ((1, 4), (2, 4), (3, 1))])
+w = w / w.sum()
+for v_, e_ in zip(w, (6 / 11, 4 / 11, 1 / 11)):
+    close("mix weight", v_, e_, 1e-12)
+dens = lambda l: np.exp(-3 * l) * l * (l + 2) ** 2
+close("mix mean", quad(lambda l: l * dens(l), 0, 60)[0] / quad(dens, 0, 60)[0], 28 / 33, 1e-8)
+
+# ---- 箱が1点 {2} のとき ----
+close("one-state pJ", expm(np.array([[-(2 * np.log(2) + 2 * np.log(2))]]))[0, 0], 1 / 16, 1e-12)
+close("one-state p", bd(2, 2, 2.0), 7 * np.exp(-1) / 8, 1e-12)
+
+# ---- 箱の大きさの表 ----
+k_, d_ = 2 * np.log(2), np.log(2)
+pe_ = (bd(1, 2, 2.0), bd(2, 1, 2.0))
+for K, row in ((3, (0.2107, 0.066, 0.853)), (4, (0.0597, 0.0050, 0.265)),
+               (6, (0.0025, 0.0000, 0.011)), (8, (0.0001, 0.0000, 0.0002))):
+    E = expm(Amat(k_, d_, K))
+    w_ = 1 - E.sum(axis=0)
+    gap_ = np.log(pe_[0] * pe_[1] / (E[1, 2] * E[2, 1]))
+    bnd_ = np.log1p(w_[2] / E[1, 2]) + np.log1p(w_[1] / E[2, 1])
+    print(f"boxtable K={K} w2={w_[2]:.6f} gap={gap_:.3e} bound={bnd_:.3e}")
+
+# ---- 離散観測のフィッシャー情報（定常、k=2, delta=1） ----
+
+
+def logp_row(k, d, x, D, ny=40):
+    p = np.exp(-d * D)
+    sv = binom.pmf(np.arange(x + 1), x, p)
+    born = poisson.pmf(np.arange(ny), k / d * (1 - p))
+    return np.convolve(sv, born)[:ny]
+
+
+def asym_var(D, k=2.0, d=1.0, h=1e-5):
+    I = np.zeros((2, 2))
+    for x in range(25):
+        px = poisson.pmf(x, k / d)
+        row = logp_row(k, d, x, D)
+        dk = (logp_row(k + h, d, x, D) - logp_row(k - h, d, x, D)) / (2 * h)
+        dd_ = (logp_row(k, d + h, x, D) - logp_row(k, d - h, x, D)) / (2 * h)
+        m_ = row > 1e-14
+        S = np.array([dk[m_], dd_[m_]])
+        I += px * (S / row[m_]) @ S.T
+    return D * np.diag(np.linalg.inv(I))
+
+
+for D, ek, ed in ((0.01, 2.051, 0.513), (0.1, 2.636, 0.658), (0.5, 8.027, 1.986), (1.0, 21.706, 5.345),
+                  (2.0, 108.838, 26.896), (3.0, 547.170, 136.135)):
+    vk, vd = asym_var(D)
+    print("fisher D=%g k %.3f delta %.3f" % (D, vk, vd))
+    close("fisher k", vk, ek, 2e-3 * ek)
+    close("fisher d", vd, ed, 2e-3 * ed)
+
+# ---- 二量体化の線形ノイズ近似（kappa=0.5, x0=2, Omega=1, t=1） ----
+kap_ = 0.5
+s_ = solve_ivp(lambda t, u: [-2 * kap_ * u[0] ** 2, -8 * kap_ * u[0] * u[1] + 4 * kap_ * u[0] ** 2],
+               (0, 1), [2.0, 0.0], rtol=1e-11, atol=1e-13)
+close("dimer phi", s_.y[0, -1], 2 / 3, 1e-8)
+close("dimer V", s_.y[1, -1], 104 / 243, 1e-8)
+close("dimer exact mean", 2 * np.exp(-1), 0.7358, 5e-5)
+close("dimer exact var", 4 * np.exp(-1) * (1 - np.exp(-1)), 0.930, 5e-4)
+
+# ---- 雑音つき観測の2歩（p=1/2, rho=2, R=1, y=(1,2), X0=2） ----
+S1 = 1.5 + 1
+m1 = 2 + 1.5 / S1 * (1 - 2)
+P1_ = 1.5 - 1.5 ** 2 / S1
+close("kf m1", m1, 1.4, 1e-12)
+close("kf P1", P1_, 0.6, 1e-12)
+close("kf pred m2 path", 0.5 * m1 + (2 - 0.5 * 2), 1.7, 1e-12)
+close("kf S2 path", 0.25 * P1_ + 1.5 + 1, 2.65, 1e-12)
+phi2_ = solve_ivp(lambda t, u: [2 * np.log(2) - np.log(2) * u[0],
+                                -2 * np.log(2) * u[1] + 2 * np.log(2) + np.log(2) * u[0]],
+                  (0, 1), [m1, P1_], rtol=1e-11, atol=1e-13).y[:, -1]
+close("kf restart mean", phi2_[0], 1.7, 1e-8)
+close("kf restart S", phi2_[1] + 1, 2.5, 1e-8)
+
+# ---- オイラー法の1歩が負になる確率 ----
+close("euler neg", norm.cdf(-2 * 0.5 / np.sqrt(2 * 0.5)), 0.1587, 5e-5)
+
+# ---- 正規閉包の式の形 ----
+for m_, V_ in ((3.0, 0.0), (1.5, 0.3), (2.2, 0.5)):
+    am = m_ * (m_ - 1) * (m_ - 2)
+    a1 = 3 * m_ ** 2 - 6 * m_ + 2
+    Ea_ = am + 3 * (m_ - 1) * V_
+    dm_ = -2 * Ea_
+    dV_ = 4 * Ea_ - 4 * (a1 * V_ + 3 * V_ ** 2)
+    ref = closure(0, (m_, V_))
+    close("closure dm", dm_, ref[0], 1e-10)
+    close("closure dV", dV_, ref[1], 1e-10)
 
 print("check_ch11:", "OK" if n_fail == 0 else f"{n_fail} failures")
 sys.exit(1 if n_fail else 0)

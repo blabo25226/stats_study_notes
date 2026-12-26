@@ -334,5 +334,81 @@ for m, s in ((0.7, 0.5), (-2.0, 1.3)):
     close("delta lower", s * s * E(lambda x: 2 * x) ** 2, 4 * m * m * s * s, 1e-8)
     close("gauss PI upper", s * s * E(lambda x: 4 * x * x), 4 * m * m * s * s + 4 * s**4, 1e-8)
 
+# ---- 独立レビュー後に足した内容 ----
+# 反例(定常でない): b = 1+x^2 - x/(1+x^2), f=arctan で Lf の下界
+xs = np.linspace(-50, 50, 200001)
+bb = 1 + xs**2 - xs / (1 + xs**2)
+Lf = bb / (1 + xs**2) - xs / (1 + xs**2) ** 2
+close("noninv Lf formula", Lf, 1 - 2 * xs / (1 + xs**2) ** 2, 1e-12)
+ok("noninv Lf>0.35", Lf.min() > 0.35 and Lf.min() >= 1 - 3 * np.sqrt(3) / 8 - 1e-12)
+pc = (bb - (-xs / (1 + xs**2))) / (np.pi * (1 + xs**2))
+close("noninv flux", pc, 1 / np.pi, 1e-12)
+ok("noninv E tau", np.pi / 0.35 < 9)
+# 固有関数の反例: W = 1/4 - V0
+for x0 in (-3.0, 0.0, 0.7, 5.0):
+    d1, d2 = x0 / np.sqrt(1 + x0**2), (1 + x0**2) ** -1.5
+    close("W exp tail", d1**2 / 4 - d2 / 2, 0.25 - 1 / (4 * (1 + x0**2)) - d2 / 2, 1e-12)
+ok("V0 integrable", np.isfinite(integrate.quad(lambda x: 1 / (4 * (1 + x * x)) + 0.5 * (1 + x * x) ** -1.5, -np.inf, np.inf)[0]))
+# 裾の命題: Phi=sqrt(1+x^2), R=1, delta=1/sqrt2 の定数を段の関数と多項式で確かめる
+Zt = integrate.quad(lambda x: np.exp(-np.sqrt(1 + x * x)), -np.inf, np.inf)[0]
+dens = lambda x: np.exp(-np.sqrt(1 + x * x)) / Zt
+const = 8 / 0.5 + 3 / dens(1.0)
+for f, df in ((lambda x: x, lambda x: 1.0), (lambda x: x**2, lambda x: 2 * x), (np.tanh, lambda x: 1 / np.cosh(x) ** 2)):
+    E = lambda h: integrate.quad(lambda x: h(x) * dens(x), -60, 60, limit=200)[0]
+    ok("tail PI", E(lambda x: f(x) ** 2) - E(f) ** 2 <= const * E(lambda x: df(x) ** 2))
+# 基底状態変換の形式の恒等式 int f'^2 p = int g'^2 + W g^2
+f = lambda x: np.exp(-(x - 0.4) ** 2) * np.sin(2 * x)
+g = lambda x: np.sqrt(dens(x)) * f(x)
+der = lambda F, x: (F(x + 1e-5) - F(x - 1e-5)) / 2e-5
+Wt = lambda x: x * x / (4 * (1 + x * x)) - 0.5 * (1 + x * x) ** -1.5
+close("form identity", integrate.quad(lambda x: der(f, x) ** 2 * dens(x), -9, 10)[0],
+      integrate.quad(lambda x: der(g, x) ** 2 + Wt(x) * g(x) ** 2, -9, 10)[0], 1e-7)
+# 演習 B9
+Z9 = integrate.quad(lambda x: np.exp(-x * x / 2 - x**4 / 4), -np.inf, np.inf)[0]
+m2, m4 = (integrate.quad(lambda x: x**k * np.exp(-x * x / 2 - x**4 / 4), -np.inf, np.inf)[0] / Z9 for k in (2, 4))
+close("B9 identity", m2 + m4, 1, 1e-9)
+ok("B9 var bounds", (np.sqrt(13) - 1) / 6 <= m2 <= (np.sqrt(5) - 1) / 2)
+lam9 = generator_eigs(lambda x: x * x / 2 + x**4 / 4, 1.0, -5, 5, 3000, k=2)[1]
+print("B9 var, lambda1", m2, lam9)
+ok("B9 lambda1", 1 <= lam9 <= 6 / (np.sqrt(13) - 1))
+# 演習 D2, D1: 最良の前因子
+def best_prefactor(kappa, c):
+    B = np.array([[1.0, c * np.sqrt(kappa)], [-c * np.sqrt(kappa), kappa]])
+    mu = min(np.linalg.eigvals(B).real)
+    ts = np.linspace(0, 25, 5001)
+    step = linalg.expm(-(ts[1]) * (B - mu * np.eye(2)))
+    M, best = np.eye(2), 1.0
+    for _ in ts[1:]:
+        M = step @ M
+        best = max(best, np.linalg.norm(M, 2))
+    return mu, best
+
+
+for kappa in (4.0, 0.25):
+    m, d = (1 + kappa) / 2, abs(kappa - 1) / 2
+    for c in (0.0, 0.5, 0.65, 0.8, 1.0, 1.25, 2.0, 5.0, 20.0):
+        w = abs(c) * np.sqrt(kappa)
+        if abs(w - d) < 1e-9:
+            continue
+        mu, best = best_prefactor(kappa, c)
+        if w < d:
+            close("D2 rate", mu, m - np.sqrt(d * d - w * w), 1e-9)
+            close("D2 pref below", best, d / np.sqrt(d * d - w * w), 2e-3)
+        else:
+            close("D2 rate", mu, m, 1e-9)
+            close("D2 pref above", best, np.sqrt((w + d) / (w - d)), 2e-3)
+ok("D1 range", best_prefactor(4, 0.66)[1] > 2 > best_prefactor(4, 0.64)[1] and best_prefactor(4, 1.24)[1] > 2 > best_prefactor(4, 1.26)[1])
+close("D1 ends", [3 * np.sqrt(3) / 8, 5 / 4], [0.6495, 1.25], 1e-4)
+# 演習 D3: gamma=2 の x の自己相関
+for t in (0.5, 1.0, 3.0):
+    close("D3 acf", linalg.expm(t * np.array([[0.0, 1], [-1, -2]]))[0, 0], (1 + t) * np.exp(-t), 1e-12)
+# 演習 D4: div(e^{-U/D} J grad U) = 0
+Ud = lambda x, y: (x * x - 1) ** 2 / 4 + y * y / 2
+F1 = lambda x, y: np.exp(-Ud(x, y) / 0.1) * y
+F2 = lambda x, y: -np.exp(-Ud(x, y) / 0.1) * (x**3 - x)
+for x0, y0 in ((0.3, 0.2), (-0.8, 0.5), (1.1, -0.3)):
+    h = 1e-5
+    close("D4 div", (F1(x0 + h, y0) - F1(x0 - h, y0)) / (2 * h) + (F2(x0, y0 + h) - F2(x0, y0 - h)) / (2 * h), 0, 1e-6)
+
 print(f"total {N} checks, {len(FAIL)} failed")
 sys.exit(1 if FAIL else 0)
