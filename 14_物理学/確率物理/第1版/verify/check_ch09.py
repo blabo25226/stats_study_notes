@@ -337,4 +337,31 @@ close(f3**2 / g3 / (kt1), 250.0, 1e-9, name="A3 rate")
 close((1.0e-6) ** 2 / 5.0e-13, 2.0, name="B5")
 # 本文の例：RNA の引き算
 close(110.3 - 23.8 - 23.7, 62.8, 1e-9, name="RNA")
+
+# 本文の例：v=3 um/s の平均の仕事と、仕事が負になる確率
+from scipy.stats import norm
+
+mu = g * (3e-6) ** 2 * (0.1 - tk * (1 - np.exp(-0.1 / tk))) / kT
+close(mu, 1.86, 3e-3, name="mean work v=3")
+close(norm.cdf(-np.sqrt(mu / 2)), 0.17, 2e-2, name="P(W<0)")
+
+# 演習 B1(2)：a=1 の往復と、同じ速さで時間 2 tau の片道（単位 gamma v^2 tau）
+close(2 * (1 - (1 - np.exp(-1))) - (1 - np.exp(-1)) ** 2, 0.336, 2e-3, name="B1 out and back")
+close(2 - (1 - np.exp(-2)), 1.135, 1e-3, name="B1 one way")
+
+# 演習 B2：生成率を数値積分した全生成（tau_kappa=1、単位 k_B）
+for r0 in (0.3, 2.5):
+    rt = lambda t: 1 + (r0 - 1) * np.exp(-2 * t)
+    total = integrate.quad(lambda t: (1 - rt(t)) ** 2 / rt(t), 0, 40)[0]
+    close(total, (r0 - 1 - np.log(r0)) / 2, 1e-8, name="B2 total production")
+
+# 演習 D1：X1 だけからの下限（theta=D=1、z=sin kX1）。真の値 2 omega^2 以下
+for om, k, ref in ((0, 0.95, 0.0), (1, 0.8, 0.050), (3, 0.95, 1.64), (10, 0.95, 28.5)):
+    V = (1 - np.exp(-2 * k * k)) / 2
+    Tz = integrate.quad(lambda t: np.exp(-k * k) * np.sinh(k * k * np.exp(-t) * np.cos(om * t)),
+                        0, 40, limit=800)[0]
+    low = max(V / np.sqrt(Tz) - np.sqrt(k * k * (1 + np.exp(-2 * k * k)) / 2), 0) ** 2
+    ok(low <= 2 * om**2 + 1e-12, "D1 bound below truth")
+    close(low, ref, 2e-2, 1e-12, name=f"D1 bound omega={om}")
+
 print(f"check_ch09: all {N_OK} assertions passed")
