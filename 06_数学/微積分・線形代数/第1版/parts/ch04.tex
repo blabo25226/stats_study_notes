@@ -1,0 +1,560 @@
+\chapter{極値と制約つき最適化}\label{ch:04}
+
+\begin{goalbox}
+\begin{enumerate}
+\item 停留点（$Df=0$）が極値とは限らないことを、例で示し、ヘッセ行列の定符号で判定できる。
+\item 2階の必要条件と十分条件を、半正定値と正定値の違いに注意して使い分けられる。
+\item 凸関数では、局所最小点が大域最小点になることを証明し、$C^2$ 級の関数の凸性をヘッセ行列で判定できる。
+\item 制約つきの極値問題で、ラグランジュの未定乗数法を陰関数定理から導き、制約の勾配が一次独立でない例で乗数が存在しないことを説明できる。
+\item 乗数を、制約の値を動かしたときの最適値の変化率として解釈し、包絡線定理を仮定つきで証明できる。
+\item 有界閉集合や無限遠での振る舞いから最大値・最小値の存在を示し、「存在、内部の候補、境界、比較」の順で答えを書ける。
+\item 多項分布の最尤推定量を、度数 $0$ の成分がある場合も含めて導ける。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad M1 \cref{ch:01}（有界閉集合の上の連続関数は最大値と最小値をとる、\cref{thm:01-compact}）と \cref{ch:03}（連鎖律 \cref{thm:03-chain}、積分剰余つきのテイラーの定理 \cref{thm:03-taylor}、陰関数定理 \cref{thm:03-impl}）。線形代数の基本として、行列の階数と正則性、対称行列の定符号（半正定値・正定値）の定義を使う。
+
+\noindent\textbf{この章の位置}\quad 統計では、尤度を最大にする母数、損失を最小にする推定量、制約つきの最適化が現れる。どれも「微分して $0$ とおく」だけでは足りない。停留点が極値でない場合、境界に最大点がある場合、制約の曲面の上で最適化する場合である。この章は、それぞれで何が言えて、何が言えないかを仮定つきで示す。ラグランジュの未定乗数法の証明は、第3章の陰関数定理を使う。統計・機械学習での使い方（凸最適化、KKT 条件の応用）は ML1 で扱う。
+
+\noindent\textbf{証明なしに使う事実}\quad この章では、次の事実を証明せずに使う。(K1)〜(K3) は前の章で証明済みである。(K4) は1変数の微分の講義で学ぶ事実で、本書では証明しない。
+\begin{enumerate}[label=(K\arabic*),leftmargin=*]
+\item （\cref{thm:01-compact}）空でない有界閉集合 $K\subset\R^n$ の上の連続関数は、$K$ 上で最大値と最小値をとる。
+\item （\cref{thm:03-chain}、\cref{thm:03-taylor}）連鎖律。$f\in C^2(U)$、$a\in U$、線分 $\{a+th:0\le t\le1\}\subset U$ なら、ある $\theta\in(0,1)$ があって
+\[
+f(a+h)=f(a)+Df(a)h+\tfrac12 H_f(a+\theta h)[h,h]
+\]
+が成り立つ。ここで $H_f(z)[h,h]=h^\top H_f(z)h$ である。
+\item （\cref{thm:03-impl}）陰関数定理。$F\in C^k$（$k\ge1$）、$F(x_0,y_0)=0$、$D_yF(x_0,y_0)$ が正則なら、局所的に $y=\varphi(x)$ と書け、$D\varphi=-(D_yF)^{-1}D_xF$ である。
+\item （平均値の定理の系）区間で連続な1変数の関数が、内部で微分可能で導関数が $0$ 以上（以下）なら、単調増加（単調減少）である。
+\end{enumerate}
+線形代数の事実（証明なし）：行列 $A$ の階数が $m$ なら、$A$ の $m$ 本の一次独立な列を選べる。$m$ 本の一次独立な行をもつ $m\times n$ 行列 $A$ について、$A^\top q=0$ なら $q=0$ である。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{この章の記号}\label{tab:04-symbols}
+\begin{tabular}{L{40mm}L{114mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$Df(a)$、$\nabla f(a)$ & $f$ の全微分（$1\times n$ 行列）と、その転置である勾配（$\nabla f=(Df)^\top$） \\
+$H_f(a)$、$H_f(a)[h,h]$ & ヘッセ行列 $(\partial_i\partial_jf(a))_{ij}$ と、二次形式 $h^\top H_f(a)h$ \\
+$B(a,r)$ & 中心 $a$、半径 $r$ の開球 \\
+$g=(g_1,\dots,g_m)$、$Dg(a)$ & 制約関数（$m$ 個）と、そのヤコビ行列（$m\times n$ 行列） \\
+$M$ 、$M_t$ & 制約の集合 $\{x:g(x)=0\}$。パラメータ $t$ を含むときは $M_t$ と書く \\
+$\lambda\in\R^m$ & ラグランジュの未定乗数（行ベクトル $\lambda^\top$ として使う） \\
+$L$、$H_L(a)$ & ラグランジュ関数 $L(x)=f(x)-\lambda^\top g(x)$ と、そのヘッセ行列 \\
+$T_a$ & 接空間 $\{v\in\R^n:Dg(a)v=0\}$ \\
+$C$ & 凸集合 \\
+$\succeq0$、$\succ0$ & 対称行列 $A$ が半正定値（$v^\top Av\ge0$）、正定値（$v^\top Av>0$、$v\ne0$） \\
+$V(t)$ & 最適値。制約の値 $t$ を動かしたときの、極小値の関数 \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\noindent 注意：$\lambda$ は、本章では固有値に使わない。$L$ はラグランジュ関数を表す。ただし、\cref{sec:04-mle}と\cref{enshu:04-B4}の $L(p)$ は尤度関数である。
+
+\section{極値と停留点}\label{sec:04-ext}
+
+1変数の関数では、$f'(a)=0$ は極値の必要条件であり、十分条件ではない。多変数では、さらに「どの方向に動いても $f$ が増えない」ことを確かめなければならない。
+
+\begin{teigi}[極小点、極大点]\label{def:04-local}
+$U\subset\R^n$ を開集合、$f:U\to\R$、$a\in U$ とする。ある $\delta>0$ があって、$x\in U\cap B(a,\delta)$ なら $f(x)\ge f(a)$ となるとき、$a$ を $f$ の\textbf{極小点}という。$x\ne a$ で不等号が狭義に成り立つときは\textbf{狭義の極小点}という。不等号を逆にしたものを\textbf{極大点}、極小点または極大点を\textbf{極値点}という。
+\end{teigi}
+
+\begin{rei}[停留点は極値とは限らない]\label{ex:04-saddle}
+$f(x,y)=x^2-y^2$ とする。$Df(0,0)=(0,0)$ である。$f(x,0)=x^2$ は $x=0$ で最小だが、$f(0,y)=-y^2$ は $y=0$ で最大である。$H_f(0,0)=\operatorname{diag}(2,-2)$ は不定符号なので、\cref{thm:04-second-nec}により $(0,0)$ は極小点ではなく、$-f$ に同じ定理を使えば極大点でもない。このような点を鞍点という。
+\end{rei}
+
+\subsection{1階の必要条件}
+
+\begin{teiri}[1階の必要条件]\label{thm:04-first}
+$U\subset\R^n$ を開集合、$f:U\to\R$、$a\in U$ とし、次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*,nosep]
+\item $f$ は $C^1$ 級である。
+\item $a$ は $f$ の極小点である。
+\end{enumerate}
+このとき $Df(a)=0$ である。\ \Shoumei
+\end{teiri}
+
+\noindent\textbf{依存する定理}：\cref{thm:03-chain}。\textbf{使われる場所}：\cref{thm:04-second-nec,thm:04-lagrange}。
+
+\begin{proof}
+$v\in\R^n$ を任意にとり、$\varphi(t)=f(a+tv)$ とおく。$|t|$ が小さいとき $a+tv\in U$ である。(H1) と連鎖律（\cref{thm:03-chain}）より、$\varphi$ は $t=0$ で微分可能で、$\varphi'(0)=Df(a)v$ である。(H2) より、ある $\delta>0$ があって、$|t|<\delta$ なら $\varphi(t)\ge\varphi(0)$ である。$t>0$ なら $\{\varphi(t)-\varphi(0)\}/t\ge0$ なので、極限 $\varphi'(0)\ge0$ を得る。$t<0$ なら同じ比は $\le0$ なので $\varphi'(0)\le0$ である。よって $Df(a)v=\varphi'(0)=0$ である。$v$ は任意なので $Df(a)=0$ である。
+\end{proof}
+
+\noindent $f$ の極大点は $-f$ の極小点なので、$f$ が $C^1$ 級なら、極大点でも $Df(a)=0$ である。
+
+\begin{hanrei}[$U$ が開集合という仮定を外す]\label{cex:04-interior}
+$f(x)=x$ を、開集合ではない $[0,\infty)$ の上で考える。$0$ は最小点だが、$f'(0)=1\ne0$ である。よって、\cref{thm:04-first}では $a$ が開集合 $U$ の内点であることが本質的である。
+\end{hanrei}
+
+\subsection{2階の必要条件と十分条件}
+
+2階の条件は、停留点の近くで $f$ がどう増えるかを見る。まず、1変数の場合を証明の中で使う。
+
+\begin{teiri}[2階の必要条件]\label{thm:04-second-nec}
+$U\subset\R^n$ を開集合、$f:U\to\R$、$a\in U$ とし、次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*,nosep]
+\item $f$ は $C^2$ 級である。
+\item $a$ は $f$ の極小点である。
+\item $Df(a)=0$ である。
+\end{enumerate}
+このとき、すべての $h\in\R^n$ について $H_f(a)[h,h]\ge0$ である。すなわち $H_f(a)$ は半正定値である。\ \Shoumei
+\end{teiri}
+
+\noindent\textbf{依存する定理}：\cref{thm:04-first}、\cref{thm:03-taylor}。\textbf{使われる場所}：\cref{thm:04-second-suf,thm:04-con-nec}、\cref{ex:04-saddle}。
+
+\begin{proof}
+$\delta>0$ を、$B(a,\delta)\subset U$ かつ (H2) の条件が $B(a,\delta)$ で成り立つようにとる。$h\in\R^n$ を固定し、$0<|t|<\delta/(|h|+1)$ とする。このとき $a+th\in B(a,\delta)$ で、線分もその中にある。テイラーの定理（\cref{thm:03-taylor}）と (H3) より、ある $\theta_t\in(0,1)$ があって
+\[
+f(a+th)-f(a)=\tfrac12t^2H_f(a+\theta_tth)[h,h]
+\]
+である。左辺は (H2) より $\ge0$ なので、$H_f(a+\theta_tth)[h,h]\ge0$（$t\ne0$）である。$t\to0$ とすると $a+\theta_tth\to a$ なので、$H_f$ の連続性（(H1)）から $H_f(a)[h,h]\ge0$ を得る。
+\end{proof}
+
+\begin{warnbox}[(H3) は (H1)、(H2) から従う]
+\cref{thm:04-first} より、$f\in C^1$ で $a$ が極小点なら $Df(a)=0$ である。したがって \cref{thm:04-second-nec} の (H3) は (H1)、(H2) から従い、仮定を外した反例は作れない。証明で $Df(a)=0$ を明示的に使うために仮定として残した。
+\end{warnbox}
+
+\begin{teiri}[2階の十分条件]\label{thm:04-second-suf}
+$U\subset\R^n$ を開集合、$f:U\to\R$、$a\in U$ とし、次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*,nosep]
+\item $f$ は $C^2$ 級である。
+\item $Df(a)=0$ である。
+\item $H_f(a)$ は正定値である。
+\end{enumerate}
+このとき $a$ は狭義の極小点である。\ \Shoumei
+\end{teiri}
+
+\noindent\textbf{依存する定理}：\cref{thm:03-taylor}、(K1)。\textbf{使われる場所}：\cref{thm:04-con-suf}、\cref{cex:04-semidef}。
+
+\begin{proof}
+単位球面 $S=\{h:|h|=1\}$ は有界閉集合なので、$h\mapsto H_f(a)[h,h]$ は $S$ 上で最小値 $c$ をとる（(K1)）。(H3) より $c>0$ である。二次形式の斉次性より $H_f(a)[h,h]\ge c|h|^2$ が全ての $h$ で成り立つ。
+
+$H_f$ は連続なので、$\delta>0$ を、$B(a,\delta)\subset U$ かつ $|z-a|<\delta$ なら $|\partial_i\partial_jf(z)-\partial_i\partial_jf(a)|\le c/(2n^2)$（全ての $i,j$）となるようにとる。$|z-a|<\delta$ なら、
+\[
+\bigl|H_f(z)[h,h]-H_f(a)[h,h]\bigr|\le\sum_{i,j}\frac{c}{2n^2}|h_i||h_j|\le\frac{c}{2n^2}\Bigl(\sum_i|h_i|\Bigr)^2\le\frac{c}{2n}|h|^2\le\frac c2|h|^2
+\]
+である（$\sum_i|h_i|\le\sqrt n|h|$ を使った）。よって $H_f(z)[h,h]\ge\frac c2|h|^2$ である。$0<|h|<\delta$ について、テイラーの定理と $Df(a)=0$ より
+\[
+f(a+h)-f(a)=\tfrac12H_f(a+\theta h)[h,h]\ge\tfrac c4|h|^2>0
+\]
+である。よって $a$ は狭義の極小点である。
+\end{proof}
+
+\begin{hanrei}[半正定値だけでは決まらない]\label{cex:04-semidef}
+$f(x,y)=x^2+y^4$ と $g(x,y)=x^2-y^4$ は、どちらも原点で $C^2$ 級で、停留点で、ヘッセ行列は $\operatorname{diag}(2,0)$ であり、半正定値である。ただし、(H3) の正定値は外れている。$f$ は $(0,0)$ で狭義の極小点である（$f(x,y)>0=f(0,0)$、$(x,y)\ne(0,0)$）。一方、$g(0,y)=-y^4<0$ なので、$g$ は $(0,0)$ で極小点ではない。よって、半正定値という条件だけからは極小かどうかが決まらない。
+\end{hanrei}
+
+\section{凸関数と大域的な最小}\label{sec:04-convex}
+
+局所最小点が大域最小点かどうかは、関数の形で決まる。凸関数は、その典型である。
+
+\begin{teigi}[凸集合、凸関数]\label{def:04-convex}
+$C\subset\R^n$ が\textbf{凸}であるとは、$x,y\in C$、$t\in[0,1]$ なら $(1-t)x+ty\in C$ となることをいう。凸集合 $C$ の上の関数 $f$ が\textbf{凸}であるとは、$x,y\in C$、$t\in[0,1]$ について
+\[
+f((1-t)x+ty)\le(1-t)f(x)+tf(y)
+\]
+となることをいう。
+\end{teigi}
+
+\begin{teiri}[凸関数の局所最小点と停留点]\label{thm:04-convex-min}
+$C\subset\R^n$ を凸集合、$f:C\to\R$ を凸関数、$a\in C$ とする。
+\begin{enumerate}[label=(\alph*),leftmargin=*,nosep]
+\item ある $\delta>0$ があって、$x\in C\cap B(a,\delta)$ なら $f(x)\ge f(a)$ が成り立つとする。このとき、すべての $x\in C$ について $f(x)\ge f(a)$ である。
+\item さらに $C$ が開集合で、$f$ が $C^1$ 級で、$Df(a)=0$ とする。このとき、すべての $x\in C$ について $f(x)\ge f(a)$ である。
+\end{enumerate}
+\ \Shoumei
+\end{teiri}
+
+\noindent\textbf{依存する定理}：(a) は定義だけ、(b) は\cref{thm:03-chain}。\textbf{使われる場所}：\cref{ex:04-convex}、\cref{enshu:04-C3}。
+
+\begin{proof}
+(a) $x\in C$ で $f(x)<f(a)$ とする。$t\in(0,1)$ とし $z_t=(1-t)a+tx\in C$ とおく。$|z_t-a|=t|x-a|$ なので、$t$ が十分小さければ $z_t\in B(a,\delta)$ である。凸性より
+\[
+f(z_t)\le(1-t)f(a)+tf(x)=f(a)+t\{f(x)-f(a)\}<f(a)
+\]
+となる。これは局所最小性に矛盾する。
+
+(b) $x\in C$ とし、$\varphi(t)=f(a+t(x-a))$ とおく。$C$ は凸な開集合なので、$\varphi$ は $[0,1]$ を含む開区間で定義され、$C^1$ 級である。$f$ の凸性より、$t\in(0,1]$ で $\varphi(t)\le(1-t)\varphi(0)+t\varphi(1)$、すなわち $\{\varphi(t)-\varphi(0)\}/t\le\varphi(1)-\varphi(0)$ である。$t\downarrow0$ とすると、左辺は連鎖律より $\varphi'(0)=Df(a)(x-a)=0$ に収束する。よって $0\le\varphi(1)-\varphi(0)=f(x)-f(a)$ である。
+\end{proof}
+
+\begin{hanrei}[凸集合でないと大域化できない]\label{cex:04-nonconvex}
+$C=[-1,0]\cup[1,2]$ は凸でない。$f$ は、$\R$ 上の凸関数 $x\mapsto x$ を $C$ に制限したものとする。$x=1$ の近くで $C$ の点は $x\ge1$ なので、$1$ は $C$ の中で局所最小点である。しかし $f(-1)=-1<1=f(1)$ なので、大域最小点ではない。
+
+次に、$C=\R$ は凸のままで、$f$ の凸性だけを外す。$f(x)=x^3-3x$ は $f''(x)=6x<0$（$x<0$）なので凸でない。$x=1$ は $f'(1)=0$、$f''(1)=6>0$ より局所最小点だが、$f(-3)=-18<-2=f(1)$ なので大域最小点ではない。
+\end{hanrei}
+
+\noindent 次の補題は、1変数の凸性を、2階導関数の符号で扱うためのものである。
+
+\begin{hodai}\label{lem:04-convex1}
+$J$ を開区間、$\varphi\in C^2(J)$ とする。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $[0,1]\subset J$ で、$[0,1]$ の上で $\varphi''\ge0$ なら、$\varphi$ は $[0,1]$ で凸である。
+\item $\varphi$ が $J$ で凸なら、各 $s\in J$ で $\varphi''(s)\ge0$ である。
+\end{enumerate}
+\end{hodai}
+
+\begin{proof}
+(a) $u(t)=(1-t)\varphi(0)+t\varphi(1)-\varphi(t)$（$t\in[0,1]$）とおく。$u(0)=u(1)=0$ で、$u'(t)=\varphi(1)-\varphi(0)-\varphi'(t)$ である。$\varphi''\ge0$ より $\varphi'$ は単調増加なので、$u'$ は単調減少である。$u$ の最小点を $c\in[0,1]$ とし、$u(c)<0$ と仮定する。$c\ne0,1$ なので $u'(c)=0$ である。$t<c$ なら $u'(t)\ge u'(c)=0$ なので、$u$ は $[0,c]$ で単調増加であり、$u(c)\ge u(0)=0$ となって矛盾する。よって $u\ge0$ である。これは、端点の組 $(0,1)$ についての凸性の不等式である。一般の $s,r\in[0,1]$ については、$\chi(\tau)=\varphi(s+\tau(r-s))$ とおく。$\chi$ は $[0,1]$ を含む開区間で $C^2$ 級で、$[0,1]$ の上で $\chi''(\tau)=(r-s)^2\varphi''(s+\tau(r-s))\ge0$ である。上で示した不等式を $\chi$ に使うと、$\tau\in[0,1]$ について $\varphi((1-\tau)s+\tau r)\le(1-\tau)\varphi(s)+\tau\varphi(r)$ となる。よって $\varphi$ は $[0,1]$ で凸である。
+
+(b) $h>0$ を十分小さくとると、$s\pm h\in J$ である。凸性より $\varphi(s)\le\frac12\{\varphi(s-h)+\varphi(s+h)\}$ である。一方、テイラーの定理（1変数）より $\varphi(s\pm h)=\varphi(s)\pm\varphi'(s)h+\frac12\varphi''(s)h^2+o(h^2)$ なので、
+\[
+\varphi(s+h)+\varphi(s-h)-2\varphi(s)=\varphi''(s)h^2+o(h^2)\ge0
+\]
+である。両辺を $h^2$ で割り、$h\to0$ とすると $\varphi''(s)\ge0$ を得る。
+\end{proof}
+
+\begin{teiri}[凸性とヘッセ行列]\label{thm:04-convex-hess}
+$U\subset\R^n$ を凸な開集合、$f\in C^2(U)$ とする。このとき、$f$ が $U$ 上で凸であることと、すべての $z\in U$ で $H_f(z)$ が半正定値であることは同値である。\ \Shoumei
+\end{teiri}
+
+\noindent\textbf{依存する定理}：\cref{lem:04-convex1}、\cref{thm:03-taylor}。\textbf{使われる場所}：\cref{ex:04-convex}、\cref{enshu:04-C3}。
+
+\begin{proof}
+(${\Leftarrow}$)\quad $x,y\in U$ とする。$U$ は凸な開集合なので、$\{t\in\R:x+t(y-x)\in U\}$ は $[0,1]$ を含む開区間である。これを $J$ とする。$J$ の上で $\varphi(t)=f(x+t(y-x))$ とおくと、$\varphi''(t)=H_f(x+t(y-x))[y-x,y-x]\ge0$ である。よって \cref{lem:04-convex1}(a) より $\varphi$ は $[0,1]$ で凸で、$f((1-t)x+ty)\le(1-t)f(x)+tf(y)$ を得る。
+
+(${\Rightarrow}$)\quad $z\in U$、$h\in\R^n$ を固定する。$\psi(t)=f(z+th)$ とおく。$U$ は凸な開集合なので、$J=\{t\in\R:z+th\in U\}$ は $0$ を含む開区間である。$\psi$ は $J$ で凸である（$f$ が凸で、$t\mapsto z+th$ は1次式だから）。\cref{lem:04-convex1}(b) より $\psi''(0)\ge0$ である。一方、$\psi''(0)=H_f(z)[h,h]$ なので、$H_f(z)$ は半正定値である。
+\end{proof}
+
+\begin{rei}[凸性の判定]\label{ex:04-convex}
+$f(x,y)=x^2+y^4$ の $H_f(x,y)=\operatorname{diag}(2,12y^2)$ は、すべての $(x,y)$ で半正定値である。よって $f$ は $\R^2$ で凸であり、$Df(0,0)=0$ なので、\cref{thm:04-convex-min}(b) により $(0,0)$ は大域最小点である。一方、$g(x,y)=x^2-y^4$ の $H_g=\operatorname{diag}(2,-12y^2)$ は $y\ne0$ で半正定値でないので、$g$ は凸でない。
+\end{rei}
+
+\section{制約つきの極値とラグランジュの未定乗数法}\label{sec:04-lag}
+
+制約 $g(x)=0$ の下で $f$ を動かすとき、$f$ の停留点は制約の曲面の上では意味を持たない場合が多い。たとえば、円 $x^2+y^2=1$ の上で $x+y$ の最大点は、$Df\ne0$ の点である。そこで、制約の接する方向だけで $f$ が停留することを、式で書く必要がある。
+
+\begin{teigi}[制約つきの極小点]\label{def:04-con-min}
+$U\subset\R^n$ を開集合、$f:U\to\R$、$g=(g_1,\dots,g_m):U\to\R^m$、$M=\{x\in U:g(x)=0\}$ とする。$a\in M$ が、$f$ の $M$ 上の\textbf{極小点}であるとは、ある $\delta>0$ があって、$x\in M\cap B(a,\delta)$ なら $f(x)\ge f(a)$ となることをいう。
+\end{teigi}
+
+\begin{teiri}[ラグランジュの未定乗数法]\label{thm:04-lagrange}
+$U\subset\R^n$ を開集合、$f,g_1,\dots,g_m:U\to\R$ とし、$M=\{x\in U:g(x)=0\}$ とする。$a\in M$ について、次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*,nosep]
+\item $f$、$g_1,\dots,g_m$ は $C^1$ 級である。
+\item $a$ は $f$ の $M$ 上の極小点である。
+\item $\operatorname{rank}Dg(a)=m$。すなわち、制約の勾配 $\nabla g_1(a),\dots,\nabla g_m(a)$ は一次独立である。
+\end{enumerate}
+このとき、$Df(a)=\lambda^\top Dg(a)$ をみたす $\lambda\in\R^m$ がただ1つ存在する。\ \Shoumei
+\end{teiri}
+
+\noindent\textbf{依存する定理}：\cref{thm:03-impl}、\cref{thm:04-first}、\cref{thm:03-chain}。\textbf{使われる場所}：\cref{ex:04-circle,cex:04-cusp,thm:04-con-nec,thm:04-con-suf,thm:04-env}。
+
+\begin{proof}
+(H3) より $m\le n$ である。$m=n$ のときは $Dg(a)$ が正則なので、$\lambda^\top=Df(a)\,Dg(a)^{-1}$ が $Df(a)=\lambda^\top Dg(a)$ をみたすただ1つのベクトルである。以下では $m<n$ とする。
+
+\textbf{第1段（座標の選び方）。}\quad (H3) より、$Dg(a)$ の一次独立な $m$ 本の列を選べる。座標の番号を付け替えても、(H1)〜(H3) と結論は変わらないので、最後の $m$ 本の列が一次独立だとしてよい。$x=(u,v)\in\R^{n-m}\times\R^m$、$a=(u_0,v_0)$ と書き、$D_vg(a)$（$m\times m$ 行列）が正則であるとする。$D_ug$、$D_vg$、$D_uf$、$D_vf$ は、$u$ と $v$ に関する偏微分の行列である。
+
+\textbf{第2段（陰関数定理）。}\quad (H1) と (H3) より、\cref{thm:03-impl}（$k=1$）を $F=g$ に使う。ある開近傍 $U_0\ni u_0$、$V_0\ni v_0$（$U_0\times V_0\subset U$）と、$C^1$ 級の $\varphi:U_0\to V_0$ があって、$\varphi(u_0)=v_0$、かつ $(u,v)\in U_0\times V_0$ について $g(u,v)=0\iff v=\varphi(u)$ が成り立つ。さらに $D\varphi(u_0)=-D_vg(a)^{-1}D_ug(a)$ である。$p(u)=(u,\varphi(u))$ とおくと、$p(u)\in M$（$u\in U_0$）、$p(u_0)=a$ である。
+
+\textbf{第3段（1変数化）。}\quad $F(u)=f(p(u))$（$u\in U_0$）とおく。$F$ は $C^1$ 級である（連鎖律）。(H2) より $\delta>0$ があって、$x\in M\cap B(a,\delta)$ なら $f(x)\ge f(a)$ である。$p$ は連続で $p(u_0)=a$ なので、$u_0$ の近傍で $p(u)\in B(a,\delta)$ となる。その $u$ について $p(u)\in M$ なので $F(u)\ge F(u_0)$ である。よって $u_0$ は $F$ の（$U_0\subset\R^{n-m}$ の）極小点で、\cref{thm:04-first}より $DF(u_0)=0$ である。
+
+\textbf{第4段（乗数の作り方）。}\quad 連鎖律より、$0=DF(u_0)=D_uf(a)+D_vf(a)D\varphi(u_0)=D_uf(a)-D_vf(a)D_vg(a)^{-1}D_ug(a)$ である。$\lambda^\top:=D_vf(a)D_vg(a)^{-1}$（$1\times m$）とおけば、$D_vf(a)=\lambda^\top D_vg(a)$ は定義から、$D_uf(a)=\lambda^\top D_ug(a)$ は上の式からわかる。よって $Df(a)=\lambda^\top Dg(a)$ である。
+
+\textbf{第5段（一意性）。}\quad $\lambda^\top Dg(a)=\mu^\top Dg(a)$ なら $(\lambda-\mu)^\top Dg(a)=0$ で、(H3) より $\lambda=\mu$ である。
+\end{proof}
+
+\noindent $f$ の $M$ 上の極大点は $-f$ の $M$ 上の極小点である。$-f$ に定理を使って乗数の符号を変えれば、極大点でも、$Df(a)=\lambda^\top Dg(a)$ をみたす $\lambda$ がただ1つ存在することがわかる（仮定は (H1) と (H3)）。
+
+\begin{rei}[円の上の $x+y$]\label{ex:04-circle}
+$f(x,y)=x+y$、$g(x,y)=x^2+y^2-1$ とする。$\nabla g=(2x,2y)$ は円の上で $0$ にならないので、(H3) が成り立つ。$Df=\lambda Dg$ より $1=2\lambda x$、$1=2\lambda y$ なので、$x=y$ で、$x^2+y^2=1$ から $x=y=\pm\frac1{\sqrt2}$ である。候補は2点で、$\lambda=\pm\frac1{\sqrt2}$ に対応する。円は有界閉集合なので、\cref{thm:01-compact} より $x+y$ は最大値と最小値をとる。候補のうち値の大きい方が最大、小さい方が最小である。よって最大値は $\sqrt2$（点 $(\frac1{\sqrt2},\frac1{\sqrt2})$）、最小値は $-\sqrt2$（点 $(-\frac1{\sqrt2},-\frac1{\sqrt2})$）である。
+\end{rei}
+
+\begin{hanrei}[制約の勾配が一次独立でない]\label{cex:04-cusp}
+$M=\{(x,y):y^2=x^3\}$、$f(x,y)=x$、$g(x,y)=y^2-x^3$ とする。$y^2=x^3\ge0$ なので $x\ge0$ で、$M$ 上で $f(x,y)\ge0=f(0,0)$ である。よって $(0,0)$ は $M$ 上の大域最小点である。しかし $Dg(0,0)=(-3x^2,2y)|_{(0,0)}=(0,0)$ で、(H3) が外れる。$Df(0,0)=(1,0)$ であり、$(1,0)=\lambda\cdot(0,0)$ をみたす $\lambda$ は存在しない。すなわち、(H3) を外すと、乗数は存在しない。曲線は $(0,0)$ で尖っている（\cref{fig:04-cusp}）。
+\end{hanrei}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[>=Stealth, scale=1.7]
+\draw[->] (-0.3,0) -- (1.5,0) node[right]{$x$};
+\draw[->] (0,-1.5) -- (0,1.5) node[above]{$y$};
+\draw[thick,bkblue,domain=-1.05:1.05,samples=120,variable=\t,smooth] plot ({\t*\t},{\t*\t*\t});
+\draw[dashed,bkgray] (-0.3,0) -- (1.5,0);
+\fill (0,0) circle (1.2pt) node[below left]{$(0,0)$};
+\node[bkblue,right] at (1.22,1.0) {$y^2=x^3$};
+\end{tikzpicture}
+\caption{$y^2=x^3$ の曲線（$x=t^2$、$y=t^3$）。原点では尖っている。$x$ の最小点は原点で、ここでは $\nabla g=0$ なので、乗数法は使えない。}
+\label{fig:04-cusp}
+\end{figure}
+
+\begin{warnbox}[(H3) は必要条件ではない]
+$Dg(a)$ の階数が $m$ でなくても、乗数が存在する場合はある。\cref{cex:04-cusp}と同じ $M$ の上で $f(x,y)=x^2$ とすると、原点は最小点で、$Df(0,0)=(0,0)=\lambda\,Dg(0,0)$ がどの $\lambda$ でも成り立つ（このとき $\lambda$ は1つに決まらない）。\cref{thm:04-lagrange}が述べるのは、(H3) の下で乗数が存在することだけである。
+\end{warnbox}
+
+\begin{warnbox}[不等式制約の KKT 条件（主張のみ）]
+\Inyou\ $f,g_i$ が $C^1$ 級で、$x$ が不等式制約 $g_i(x)\le0$ の下での極小点とする。$x$ で有効な制約（$g_i(x)=0$ となる制約）の勾配が一次独立なら、KKT 条件
+\[
+\mu_i\ge0,\qquad \mu_ig_i(x)=0,\qquad \nabla f(x)+\sum_i\mu_i\nabla g_i(x)=0
+\]
+をみたす $\mu$ がある \cite{nocedal2006}。勾配の一次独立のような仮定を制約想定という。制約想定が破れると、KKT 条件が成り立たないことがある。たとえば、$x^2\le0$ の下で $f(x)=x$ を最小にする点は $x=0$ だが、$\nabla f+\mu\nabla g=1+\mu\cdot0\ne0$ である。一方、制約想定は十分条件なので、破れても KKT 条件が成り立つことはある。同じ制約で $f(x)=x^2$ とすれば、$\nabla f(0)=0$ なので $\mu=0$ で成り立つ。本章では KKT 条件を証明しない。統計・機械学習での使い方は ML1 で扱う。
+\end{warnbox}
+
+\section{制約つきの2階条件}\label{sec:04-second-con}
+
+ラグランジュ関数 $L(x)=f(x)-\lambda^\top g(x)$ を定義する。$DL(a)=Df(a)-\lambda^\top Dg(a)=0$ なので、$a$ は $L$ の停留点である。制約の上の2階条件は、$L$ のヘッセ行列を接空間 $T_a$ の上で考えることで得られる。
+
+\begin{teigi}[ラグランジュ関数の2階微分と接空間]\label{def:04-lagr-hess}
+$f,g$ が $C^2$ 級で、$a\in M$、$\lambda$ が $Df(a)=\lambda^\top Dg(a)$ をみたすとする。$L(x)=f(x)-\lambda^\top g(x)$ とおき、$H_L(a)=H_f(a)-\sum_i\lambda_iH_{g_i}(a)$ と書く。$T_a=\{v\in\R^n:Dg(a)v=0\}$ を接空間とする。
+\end{teigi}
+
+\noindent 制約 $g$ の階数が $m$ なら $\dim T_a=n-m$ である。$T_a$ の上で $H_L(a)$ が正定値とは、$v\in T_a\setminus\{0\}$ について $v^\top H_L(a)v>0$ となることをいう。
+
+\begin{teiri}[制約つきの2階の必要条件]\label{thm:04-con-nec}
+$U\subset\R^n$ を開集合、$f,g_1,\dots,g_m:U\to\R$ を $C^2$ 級とし、$a\in M$ について、(H1) $a$ は $f$ の $M$ 上の極小点、(H2) $\operatorname{rank}Dg(a)=m$ とする。$\lambda$ を \cref{thm:04-lagrange} の乗数とする。このとき、すべての $v\in T_a$ について $v^\top H_L(a)v\ge0$ である。\ \Shoumei
+\end{teiri}
+
+\noindent\textbf{依存する定理}：\cref{thm:04-lagrange}、\cref{thm:03-impl}（$k=2$）、\cref{thm:04-second-nec}（$n=1$ の場合）。\textbf{使われる場所}：\cref{enshu:04-C3}。
+
+\begin{proof}
+$m=n$ のときは $T_a=\{0\}$ なので、主張は成り立つ。以下 $m<n$ とし、\cref{thm:04-lagrange}の証明と同じ座標 $x=(u,v)$、$a=(u_0,v_0)$ をとる。
+$v=(w,z)\in\R^{n-m}\times\R^m$ を $T_a$ の元とする。\cref{thm:03-impl}（$k=2$）より $\varphi$ は $C^2$ 級である。$Dg(a)v=D_ug(a)w+D_vg(a)z=0$ なので、$z=-D_vg(a)^{-1}D_ug(a)w=D\varphi(u_0)w$ である。$\gamma(t)=(u_0+tw,\ \varphi(u_0+tw))$ とおく。$\gamma$ は $C^2$ 級で、$\gamma(t)\in M$（$|t|$ が小さいとき）、$\gamma(0)=a$、$\gamma'(0)=v$ である。
+
+$\psi(t)=f(\gamma(t))$ とおく。$\gamma(t)\in M$ なので $g(\gamma(t))=0$ で、$\psi(t)=L(\gamma(t))$ である。$|t|$ が小さいとき $\gamma(t)\in M\cap B(a,\delta)$ なので、$\psi(t)\ge\psi(0)$ である。よって $\psi$ は $t=0$ で1変数の極小点である。$\psi\in C^2$ で、
+\[
+\psi'(t)=\nabla L(\gamma(t))\cdot\gamma'(t),\qquad \psi''(t)=\gamma'(t)^\top H_L(\gamma(t))\gamma'(t)+\nabla L(\gamma(t))\cdot\gamma''(t)
+\]
+である。$\nabla L(a)=0$ より $\psi'(0)=0$、$\psi''(0)=v^\top H_L(a)v$ である。1変数の2階の必要条件（\cref{thm:04-second-nec} で $n=1$ の場合）より $\psi''(0)\ge0$ なので、$v^\top H_L(a)v\ge0$ を得る。
+\end{proof}
+
+\begin{teiri}[制約つきの2階の十分条件]\label{thm:04-con-suf}
+$U\subset\R^n$ を開集合、$f,g_1,\dots,g_m:U\to\R$ を $C^2$ 級とし、$a\in M$ について、(H1) $\operatorname{rank}Dg(a)=m$、(H2) ある $\lambda$ について $Df(a)=\lambda^\top Dg(a)$、(H3) $H_L(a)$ は $T_a$ の上で正定値とする。このとき $a$ は $f$ の $M$ 上の狭義の極小点である。\ \Shoumei
+\end{teiri}
+
+\noindent\textbf{依存する定理}：\cref{thm:03-impl}（$k=2$）、\cref{thm:04-second-suf}。\textbf{使われる場所}：\cref{ex:04-line,ex:04-xy}、\cref{enshu:04-A2,enshu:04-B3,enshu:04-C3}。
+
+\begin{proof}
+(H1) より $m\le n$ である。$m=n$ のとき、$T_a=\{0\}$ で (H3) は何も要求しない。$g(a)=0$ なので $g(a+h)=Dg(a)h+o(|h|)$ で、$Dg(a)$ が正則なので $|h|\le c\,|Dg(a)h|$ となる定数 $c>0$ がある。よって $h\ne0$ が十分小さければ $g(a+h)\ne0$ である。すなわち $a$ の近くに $M$ の点は $a$ しかないので、$a$ は狭義の極小点である。以下 $m<n$ とし、\cref{thm:04-con-nec} と同じ座標 $x=(u,v)$ をとる。$\varphi$ を (H1) と陰関数定理（$k=2$）から得る。$p(u)=(u,\varphi(u))$、$F(u)=f(p(u))$ とおく。
+
+$F(u)=L(p(u))$ で、$\nabla L(a)=0$ なので、連鎖律より
+\[
+DF(u_0)=\nabla L(a)\cdot Dp(u_0)=0,\qquad D^2F(u_0)=Dp(u_0)^\top H_L(a)\,Dp(u_0)
+\]
+である（2階の項は $\nabla L(a)=0$ より消える）。$w\in\R^{n-m}\setminus\{0\}$ について $Dp(u_0)w=(w,D\varphi(u_0)w)$ は $T_a$ の元で $0$ でないので、$w^\top D^2F(u_0)w=(Dp(u_0)w)^\top H_L(a)(Dp(u_0)w)>0$ である。すなわち $D^2F(u_0)$ は正定値である。
+
+\cref{thm:04-second-suf}（$U_0\subset\R^{n-m}$ 上の $F$）より、ある $\varepsilon>0$ で $0<|u-u_0|<\varepsilon$ なら $F(u)>F(u_0)$ である。$\delta>0$ を、$B(a,\delta)\subset U_0\times V_0$ かつ $\delta\le\varepsilon$ なるようにとる。$x\in M\cap B(a,\delta)$ とすると、陰関数定理より $x=p(x_u)$（$x_u\in U_0$）と書け、$|x_u-u_0|\le|x-a|<\varepsilon$ である。$x\ne a$ なら $x_u\ne u_0$ なので、$f(x)=F(x_u)>F(u_0)=f(a)$ を得る。
+\end{proof}
+
+\begin{hanrei}[正定値は必要条件ではない]\label{cex:04-nonstrict}
+$f(x,y)=x^4+y$、$g(x,y)=y$ とする。$M=\{(x,0)\}$ であり、$f(x,0)=x^4$ は $x=0$ で狭義の最小である。$Df(0,0)=(0,1)=1\cdot Dg(0,0)$ なので $\lambda=1$ である。$H_L=H_f-H_g=\operatorname{diag}(12x^2,0)$ は $(0,0)$ で零行列で、接空間 $T=\{(w,0)\}$ の上で正定値ではない。よって、\cref{thm:04-con-suf}の (H3) は、狭義の極小であるための必要条件ではない。
+\end{hanrei}
+
+\begin{rei}[2次関数の例]\label{ex:04-line}
+$f(x,y)=x^2+y^2$、$g(x,y)=x+y-1$ とする。$Df=\lambda Dg$ より $(2x,2y)=\lambda(1,1)$ で、$x=y=\frac12$、$\lambda=1$ である。$H_L=2I$、$T=\{(w,-w)\}$ なので、$v=(w,-w)$ のとき $v^\top H_Lv=4w^2>0$ である。よって \cref{thm:04-con-suf} より $(\frac12,\frac12)$ は狭義の極小点である。
+\end{rei}
+
+\begin{rei}[$H_f$ が不定符号でも、制約の上では極大]\label{ex:04-xy}
+$f(x,y)=xy$、$g(x,y)=x+y-2$ とする。$(1,1)$ で $Df=(1,1)=\lambda Dg$ より $\lambda=1$ である。$f$ の停留点は原点だけで、$(1,1)$ は停留点ではない。$H_f=\begin{pmatrix}0&1\\1&0\end{pmatrix}$ は不定符号である。しかし、$H_L=H_f$ を $T=\{(w,-w)\}$ に制限すると、$v=(w,-w)$ のとき $v^\top H_Lv=-2w^2<0$ である。よって \cref{thm:04-con-suf} を $-f$ に使えば、$(1,1)$ は狭義の極大点である。直接には、$f(1+w,1-w)=1-w^2$ である。
+\end{rei}
+
+\section{包絡線定理と乗数の意味}\label{sec:04-env}
+
+ラグランジュ乗数は、制約の値を少し動かしたときに最適値がどれだけ変わるかを表す。以下では、制約の値 $t$ を含む一般の形で書く。$M_t=\{x:g(x,t)=0\}$ とし、$f(\cdot,t)$ の $M_t$ 上の極小点の値 $V(t)$ を調べる。
+
+\begin{teiri}[包絡線定理（乗数の意味）]\label{thm:04-env}
+$U\subset\R^n\times\R$ を開集合、$f:U\to\R$、$g=(g_1,\dots,g_m):U\to\R^m$ は $C^1$ 級とする。$J$ を開区間とし、$x:J\to\R^n$ が次をみたすとする。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*,nosep]
+\item $x$ は $C^1$ 級で、各 $t\in J$ で $(x(t),t)\in U$ かつ $g(x(t),t)=0$ である。
+\item 各 $t\in J$ で、$x(t)$ は $f(\cdot,t)$ の $M_t$ 上の極小点である。
+\item 各 $t\in J$ で $\operatorname{rank}D_xg(x(t),t)=m$ である。
+\end{enumerate}
+このとき、各 $t\in J$ について $D_xf(x(t),t)=\lambda(t)^\top D_xg(x(t),t)$ をみたす $\lambda(t)$ がただ1つ存在し、$V(t)=f(x(t),t)$ は $J$ で微分可能で、
+\[
+V'(t)=\partial_tf(x(t),t)-\lambda(t)^\top\partial_tg(x(t),t)
+\]
+が成り立つ。\ \Shoumei
+\end{teiri}
+
+\noindent\textbf{依存する定理}：\cref{thm:04-lagrange}、\cref{thm:03-chain}。\textbf{使われる場所}：\cref{ex:04-env-circle,cex:04-env,enshu:04-B1}、\cref{prop:04-selection}。
+
+\begin{proof}
+各 $t$ について \cref{thm:04-lagrange} を $f(\cdot,t)$、$g(\cdot,t)$ に使えば、$\lambda(t)$ の存在と一意性を得る（(H2)、(H3)）。
+
+$V(t)=f(x(t),t)$ の微分は、連鎖律より
+\[
+V'(t)=D_xf(x(t),t)\,x'(t)+\partial_tf(x(t),t)
+\]
+である。(H1) より $g(x(t),t)=0$ を $t$ で微分すると、$D_xg(x(t),t)x'(t)+\partial_tg(x(t),t)=0$ である。よって $D_xg\,x'=-\partial_tg$ である。乗数の式 $D_xf=\lambda^\top D_xg$ を使うと、$D_xf\,x'=\lambda^\top D_xg\,x'=-\lambda^\top\partial_tg$ なので、$V'(t)=\partial_tf-\lambda^\top\partial_tg$ を得る。
+\end{proof}
+
+\begin{rei}[円の半径を動かす]\label{ex:04-env-circle}
+$f(x,y)=x+y$、$g(x,y,c)=x^2+y^2-c$（$c>0$）とする。$M_c$ は半径 $\sqrt c$ の円で、$x+y$ の最小点は $x(c)=y(c)=-\sqrt{c/2}$ である。$V(c)=-\sqrt{2c}$ で、$V'(c)=-1/\sqrt{2c}$ である。一方、$D_xf=\lambda D_xg$ より $1=2\lambda x(c)$ なので $\lambda(c)=-1/\sqrt{2c}$ である。$\partial_cg=-1$ なので、\cref{thm:04-env} の式は $V'(c)=-\lambda(c)\cdot(-1)=\lambda(c)$ となり、一致する。すなわち乗数は、制約の値 $c$ を1単位増やしたときの最小値の変化率である。
+\end{rei}
+
+\begin{hanrei}[(H3) を外すと乗数がなく、公式が使えない]\label{cex:04-env}
+$f(x,t)=x$、$g(x,t)=(x-t)^2$ とする（$n=m=1$）。$M_t=\{t\}$ なので、$x(t)=t$ は $C^1$ 級で、各 $t$ で $M_t$ 上の極小点である。すなわち (H1) と (H2) は成り立つ。一方、$D_xg(x(t),t)=2(x(t)-t)=0$ なので (H3) が外れる。$D_xf=1$ なので、$D_xf=\lambda D_xg$ をみたす $\lambda$ はない。$V(t)=t$ は微分可能で $V'(t)=1$ だが、$\partial_tf=0$、$\partial_tg(x(t),t)=0$ なので、どの $\lambda$ を入れても $\partial_tf-\lambda\partial_tg=0\ne V'(t)$ である。
+\end{hanrei}
+
+\noindent $x(\cdot)$ が $C^1$ 級でないときは、$V$ が微分できないこともある。$f(x,c)=x$、$g(x,c)=x^3-c$ なら、$M_c=\{c^{1/3}\}$（実数の立方根）で $V(c)=c^{1/3}$ となり、$c=0$ で微分できない。この例では (H1) と (H3) の両方が $c=0$ で破れている。
+
+\noindent 次の定理は、(H1) の「$x(\cdot)$ が $C^1$ 級」という仮定が、解の枝 $x(\cdot)$ の連続性と2階の十分条件から出ることを示す。
+
+\begin{teiri}[最適解の $C^1$ 級性]\label{prop:04-selection}
+$U\subset\R^n\times\R$ を開集合、$f,g$ は $C^2$ 級とする。$(x_0,t_0)\in U$ で $g(x_0,t_0)=0$、$A=D_xg(x_0,t_0)$ の階数は $m$、$D_xf(x_0,t_0)=\lambda_0^\top A$ とする。$L_0(x)=f(x,t_0)-\lambda_0^\top g(x,t_0)$ の $T=\{v:Av=0\}$ 上のヘッセ行列 $H_{L_0}(x_0)$ は正定値とする。$x:(t_0-\eta,t_0+\eta)\to\R^n$ は連続で、$x(t_0)=x_0$、各 $t$ で $x(t)\in M_t$ は $f(\cdot,t)$ の $M_t$ 上の極小点とする。このとき、$t_0$ の近くで $x(\cdot)$ は $C^1$ 級であり、\cref{thm:04-env} の (H1) をみたす。\ \Shoumei
+\end{teiri}
+
+\noindent\textbf{依存する定理}：\cref{thm:03-impl}（$k=1$、$y=(x,\lambda)$ の場合）、\cref{thm:04-lagrange}、\cref{thm:04-con-suf}の線形代数の部分。\textbf{使われる場所}：\cref{thm:04-env}の (H1) の確認。本章の例と演習では $x(\cdot)$ が式で書けるので、この定理は使わない。$x(\cdot)$ が式で書けないときに使う。
+
+\begin{proof}
+$\Phi(x,\lambda,t)=(D_xf(x,t)-\lambda^\top D_xg(x,t),\ g(x,t))\in\R^n\times\R^m$ とおく。$\Phi$ は $C^1$ 級で、$\Phi(x_0,\lambda_0,t_0)=0$ である。$(x,\lambda)$ についてのヤコビ行列は
+\[
+K=\begin{pmatrix}H_{L_0}(x_0)&-A^\top\\ A&0\end{pmatrix}
+\]
+である。これが正則であることを示す。$K(p,q)=0$（$p\in\R^n$、$q\in\R^m$）とすると、$Ap=0$ なので $p\in T$ である。また $H_{L_0}p=A^\top q$ で、$p^\top H_{L_0}p=p^\top A^\top q=(Ap)^\top q=0$ である。$H_{L_0}$ は $T$ 上で正定値なので $p=0$ である。すると $A^\top q=0$ で、$A$ の階数が $m$ なので $q=0$ である。よって $K$ は単射で、正方行列なので正則である。
+
+陰関数定理（\cref{thm:03-impl}、$k=1$、変数 $t$ を $x$ の役、$(x,\lambda)$ を $y$ の役にする）より、$t_0$ の近傍 $J_0$ と、$(x_0,\lambda_0)$ の近傍で、$t\in J_0$ について $\Phi(\xi(t),\mu(t),t)=0$ をみたす唯一の解 $(\xi(t),\mu(t))$ があり、$\xi,\mu$ は $C^1$ 級である。
+
+一方、$x(t)$ は連続なので、$A(t)=D_xg(x(t),t)$ の階数は、$t$ が $t_0$ に近ければ $m$ である（小行列式の連続性）。$x(t)$ は $f(\cdot,t)$ の $M_t$ 上の極小点なので、\cref{thm:04-lagrange}より $\lambda(t)^\top A(t)=D_xf(x(t),t)$ をみたす $\lambda(t)$ がある。この式の両辺に右から $A(t)^\top(A(t)A(t)^\top)^{-1}$ を掛けると
+\[
+\lambda(t)^\top=D_xf(x(t),t)\,A(t)^\top(A(t)A(t)^\top)^{-1}
+\]
+となる。右辺は $t$ について連続で、$t=t_0$ では $\lambda_0^\top AA^\top(AA^\top)^{-1}=\lambda_0^\top$ である。よって $t\to t_0$ のとき $(x(t),\lambda(t))\to(x_0,\lambda_0)$ である。したがって、$t$ が $t_0$ に近ければ $(x(t),\lambda(t))$ は上の近傍に入る $\Phi=0$ の解なので、一意性より $x(t)=\xi(t)$、$\lambda(t)=\mu(t)$ である。よって $x$ は $t_0$ の近くで $C^1$ 級である。
+\end{proof}
+
+\section{最大値・最小値の決め方：存在、候補、境界、比較}\label{sec:04-proc}
+
+停留点や乗数法の候補は、極値の候補にすぎない。最大値・最小値を求めるには、存在を示し、候補と境界の値を比べる必要がある。
+
+\begin{teiri}[最大値・最小値の存在]\label{thm:04-exist}
+次が成り立つ。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $K\subset\R^n$ が空でない有界閉集合で、$f$ が $K$ 上で連続なら、$f$ の最大値と最小値が存在する。
+\item $M\subset\R^n$ が空でない閉集合で、$f:M\to\R$ が連続であり、$M$ 上で $|x|\to\infty$ のとき $f(x)\to\infty$ である（強圧的）なら、$f$ の最小値が存在する（$-f$ が強圧的なら、最大値が存在する）。
+\end{enumerate}
+\ \Shoumei
+\end{teiri}
+
+\noindent\textbf{依存する定理}：\cref{thm:01-compact}。\textbf{使われる場所}：\cref{ex:04-circle,reidai:04-tri,reidai:04-disk}、\cref{enshu:04-A2,enshu:04-B2}、\cref{enshu:04-C1}、\cref{enshu:04-C2}、\cref{enshu:04-C3}。
+
+\begin{proof}
+(a) は \cref{thm:01-compact} そのものである。(b) は、$x_1\in M$ をとり、$S=\{x\in M:f(x)\le f(x_1)\}$ とおく。$f$ は $M$ 上で連続で $M$ は閉集合なので、$S$ は閉集合である。強圧性より、ある $R$ があって、$x\in M$、$|x|>R$ なら $f(x)>f(x_1)$ なので、$S$ は有界である。よって $S$ は空でない有界閉集合で、(a) を $f|_S$ に使えば、$S$ 上で最小値 $f(x^*)$ をとる。$x^*\in S$ は $M$ 全体の最小点でもある（$x\notin S$ なら $f(x)>f(x_1)\ge f(x^*)$）。
+\end{proof}
+
+\begin{hanrei}[存在しない場合]\label{cex:04-noexist}
+$f(x)=\dfrac1{1+x^2}$（$x\in\R$）は連続で、$f(x)>0$、$f(x)\to0$（$|x|\to\infty$）である。したがって下限は $0$ だが、最小値は存在しない（最小値 $m$ があれば $m>0$ なので、$f(x)<m$ となる $x$ で矛盾する）。停留点は $x=0$ だけで、これは最大点である。この例では、$\R$ が有界閉集合でなく、$f$ が強圧的でないことが原因である。
+\end{hanrei}
+
+\begin{pointbox}[最大値・最小値を求める答案の型]
+\begin{enumerate}
+\item 存在：定義域が有界閉集合であることを示す。有界でない閉集合では、無限遠で $f\to\infty$（最小値）または $f\to-\infty$（最大値）を示す（\cref{thm:04-exist}）。
+\item 内部の候補：開集合の内点で微分できる点では $Df=0$。制約があるときは、$\operatorname{rank}Dg=m$ の点について \cref{thm:04-lagrange}の乗数の式と制約式を連立させる。$Dg$ の階数が $m$ 未満の点と、$f$ や $g$ が $C^1$ 級でない点は、乗数の式を使わずに別に候補に入れる。候補の重複は消す。
+\item 境界：境界を面（制約の式）ごとに分け、各面の内側について 1 と 2 を繰り返す。面どうしが交わる所（辺や頂点）も調べる。
+\item 比較：全部の候補の値を比べる。最大値と最小値の両方を求めるなら、両方について比べる。
+\end{enumerate}
+内部の候補だけで最大値と思い込むと、境界で大きい値を見落とす。
+\end{pointbox}
+
+\begin{reidai}[三角形の上の $xy(1-x-y)$]\label{reidai:04-tri}
+$T=\{(x,y):x\ge0,\ y\ge0,\ x+y\le1\}$ 上で、$f(x,y)=xy(1-x-y)$ の最大値と最小値を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:04-tri}
+\textbf{存在。}\quad $T$ は有界閉集合で、$f$ は連続なので、\cref{thm:04-exist}(a) より最大値と最小値が存在する。
+
+\textbf{内部の候補。}\quad 内部 $\{x>0,y>0,x+y<1\}$ で $f_x=y(1-2x-y)$、$f_y=x(1-x-2y)$ である。$x,y>0$ なので $2x+y=1$、$x+2y=1$ を得る。よって $x=y=\frac13$ で、$f=\frac1{27}$ である。
+
+\textbf{境界。}\quad 辺 $x=0$ と $y=0$ では $f=0$ である。辺 $x+y=1$ では $1-x-y=0$ なので $f=0$ である。頂点も含めて、境界の値はすべて $0$ である。
+
+\textbf{比較。}\quad $\frac1{27}>0$ なので、最大値は $\frac1{27}$（点 $(\frac13,\frac13)$）、最小値は $0$（境界上、たとえば $(0,0)$）である。最小値は境界で、内部の候補からは得られない。
+\end{kaitou}
+
+\begin{reidai}[円板の上の $x^2-xy+y^2$]\label{reidai:04-disk}
+$D=\{(x,y):x^2+y^2\le1\}$ 上で、$f(x,y)=x^2-xy+y^2$ の最大値と最小値を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:04-disk}
+\textbf{存在。}\quad $D$ は有界閉集合なので、最大値と最小値が存在する。
+
+\textbf{内部の候補。}\quad $Df=(2x-y,\ 2y-x)$ で、$D$ の内部で $Df=0$ なら $x=y=0$ である。$f(0,0)=0$ である。
+
+\textbf{境界。}\quad 円周 $g(x,y)=x^2+y^2-1=0$ 上では $\nabla g=(2x,2y)\ne0$ なので、乗数法が使える。$Df=\lambda\nabla g$ の成分を書くと $2x-y=2\lambda x$、$2y-x=2\lambda y$ である。第1式に $y$ を、第2式に $x$ を掛けて引くと、$2xy-y^2=2xy-x^2$ なので $x^2=y^2$ である。よって $y=x$ または $y=-x$ である。$y=x$ のとき $2x^2=1$ より $(x,y)=\pm(\frac1{\sqrt2},\frac1{\sqrt2})$ で、$f=\frac12$ である。$y=-x$ のとき $2x^2=1$ より $(x,y)=\pm(\frac1{\sqrt2},-\frac1{\sqrt2})$ で、$f=\frac32$ である。候補は合計4点である。
+
+\textbf{比較。}\quad 候補の値は $0$（原点）、$\frac12$（4点のうち2点）、$\frac32$（残りの2点）である。よって最大値は $\frac32$（点 $\pm(\frac1{\sqrt2},-\frac1{\sqrt2})$）、最小値は $0$（原点）である。
+\end{kaitou}
+
+\section{多項分布の最尤推定量}\label{sec:04-mle}
+
+最後に、統計での使い方を示す。確率の和が $1$ という制約つきで尤度を最大にする。さらに、度数が $0$ の成分があると、最大点が境界に来る。その場合の扱いを見る。まず、対数の不等式を示す。
+
+\begin{hodai}[対数の不等式]\label{lem:04-log}
+$x>0$ について $\log x\le x-1$ である。等号は $x=1$ のときだけ成り立つ。
+\end{hodai}
+
+\begin{proof}
+$h(x)=x-1-\log x$ とおく。$h'(x)=1-1/x$ なので、$h$ は $(0,1]$ で減少し、$[1,\infty)$ で増加する。よって $h(x)\ge h(1)=0$ で、等号は $x=1$ だけである。
+\end{proof}
+
+\begin{reidai}[多項分布の最尤推定]\label{reidai:04-mle}
+$n$ 回の独立な試行の各回が、$k$ 個の結果 $1,\dots,k$ のどれかに入る（$n\ge1$）。結果 $j$ の確率を $p_j$（$p_j\ge0$、$\sum_jp_j=1$）とし、$j$ に入った回数を $N_j$ とする。観測値が $(n_1,\dots,n_k)$（$\sum_jn_j=n$）のとき、$p=(p_1,\dots,p_k)$ の最尤推定量を求めよ。$k=3$、$n=10$、観測値 $(2,5,3)$ と $(2,0,8)$ の場合を計算せよ。
+\end{reidai}
+\begin{kaitou}{reidai:04-mle}
+\textbf{確率モデル。}\quad $(N_1,\dots,N_k)$ は多項分布 $\mathrm{Mult}(n,p)$ に従う。試行は独立で、各回の結果の確率は $p$ である。母数は $p$ で、母数空間は $S=\{p\in\R^k:p_j\ge0,\ \sum_jp_j=1\}$ である。
+
+\textbf{確率関数。}\quad 観測値 $(n_1,\dots,n_k)$ の確率は
+\[
+P(N=(n_1,\dots,n_k))=\frac{n!}{n_1!\cdots n_k!}\,p_1^{n_1}\cdots p_k^{n_k}
+\]
+である（ただし $0^0=1$ と約束する）。
+
+\textbf{尤度関数。}\quad $L(p)=C\prod_jp_j^{n_j}$（$C=n!/\prod_jn_j!$）である。
+
+\textbf{対数尤度。}\quad $J=\{j:n_j\ge1\}$ とおく。$p_j=0$ となる $j\in J$ があれば $L(p)=0$ である。$p_j>0$（$j\in J$）なら $\ell(p)=\log L(p)=\log C+\sum_{j\in J}n_j\log p_j$ である。$n_j=0$ の成分は $\ell$ に現れない。
+
+\textbf{最大化の確認。}\quad $\hat p_j=n_j/n$（$j\in J$）、$\hat p_j=0$（$j\notin J$）とおく。$\sum_{j\in J}\hat p_j=1$ である。$p\in S$ で $p_j>0$（$j\in J$）のとき、\cref{lem:04-log} より
+\[
+\ell(p)-\ell(\hat p)=\sum_{j\in J}n_j\log\frac{p_j}{\hat p_j}=n\sum_{j\in J}\hat p_j\log\frac{p_j}{\hat p_j}\le n\sum_{j\in J}\hat p_j\Bigl(\frac{p_j}{\hat p_j}-1\Bigr)=n\Bigl(\sum_{j\in J}p_j-1\Bigr)\le0
+\]
+である。最後の不等号は $\sum_{j\in J}p_j\le\sum_jp_j=1$ による。よって $\ell(p)\le\ell(\hat p)$ である。等号 $\ell(p)=\ell(\hat p)$ が成り立つには、途中の不等式がすべて等号でなければならない。\cref{lem:04-log}の等号条件から、すべての $j\in J$ で $p_j=\hat p_j$ である。このとき $\sum_{j\in J}p_j=1$ なので、$p_j=0$（$j\notin J$）となり、$p=\hat p$ である。$J$ の中に $p_j=0$ がある点では $L=0<L(\hat p)$ である。したがって、$\hat p$ が唯一の最尤推定値である。
+
+\textbf{内点の計算との関係。}\quad すべての $n_j\ge1$ なら $\hat p$ は $S$ の内点で、$\partial_j\ell=n_j/p_j$ より、乗数法で $n_j/p_j=\lambda$ を得る。和が $1$ なので $\lambda=n$ である。しかし $n_k=0$ があると、$\partial_k\ell=0$ なので、$n_j/p_j=\lambda$ と $0=\lambda$ が両立せず、内点の停留点は存在しない。最大点は境界 $p_k=0$ にある。
+
+\textbf{数値。}\quad $(2,5,3)$ なら $\hat p=(0.2,\ 0.5,\ 0.3)$ である。$(2,0,8)$ なら $\hat p=(0.2,\ 0,\ 0.8)$ で、$p_2=0$ が境界の最大点である。この計算に付表は使わない。
+\end{kaitou}
+
+\noindent\textbf{依存する定理}：\cref{lem:04-log}、\cref{thm:04-exist}（$S$ 上の最大の存在は、本文の不等式から直接わかる）。\textbf{使われる場所}：\cref{enshu:04-B4}。
+
+\section*{章末まとめ}
+\begin{summarybox}
+\begin{itemize}
+\item 停留点（$Df=0$）は候補にすぎない。極値かどうかは、2階の情報（$H_f$ の符号）で判定する。半正定値は必要条件、正定値は十分条件である（\cref{ex:04-saddle,cex:04-semidef}）。
+\item 凸関数では、局所最小点が大域最小点である。凸な開集合の上の $C^1$ 級の凸関数では、停留点も大域最小点である（\cref{thm:04-convex-min}）。$C^2$ 級の凸性は、凸な開集合でヘッセ行列の半正定値性と同値である（\cref{thm:04-convex-hess}）。ただし、凸性を仮定しない場合は局所最小が大域的でないことがある（\cref{cex:04-nonconvex}）。
+\item 制約つきの極値では、制約の勾配が一次独立（(H3)）なとき、乗数 $\lambda$ が存在して $Df=\lambda^\top Dg$ となる（\cref{thm:04-lagrange}）。(H3) を外すと乗数は存在しないことがある（\cref{cex:04-cusp}）。
+\item 制約つきの2階条件は、$H_L$ を接空間 $T_a$ に制限して調べる（\cref{thm:04-con-nec,thm:04-con-suf}）。$H_f$ そのものを見ると誤る（\cref{ex:04-xy}）。
+\item 乗数は、制約の値を動かしたときの最適値の変化率である（\cref{thm:04-env}）。解 $x(t)$ の $C^1$ 級性は、連続な解の枝をとれば、2階の十分条件から得られる（\cref{prop:04-selection}）。
+\item 最大値・最小値は、存在（有界閉集合、または強圧性）→内部の候補→境界→比較の順に決める。存在しないこともある（\cref{cex:04-noexist}）。
+\end{itemize}
+\textbf{訳語}：停留点（stationary point）、鞍点（saddle point）、ヘッセ行列（Hessian matrix）、半正定値（positive semidefinite）、正定値（positive definite）、凸関数（convex function）、ラグランジュの未定乗数法（method of Lagrange multipliers）、包絡線定理（envelope theorem）、強圧的（coercive）。
+\end{summarybox}
+
+\section{演習}\label{sec:04-ex}
+
+解答はこの章の直後にある。難易度は、A が確認、B が標準、C が院試・発展、D が研究の入口である。
+
+\begin{enshu}\label{enshu:04-A1}\Nan{A}（目安10分。道具：\cref{thm:04-first,thm:04-second-nec,thm:04-second-suf}）\quad
+$f(x,y)=x^3+y^3-3xy$ について、(1) 停留点をすべて求めよ。(2) 各停留点で $H_f$ を計算し、極小点、極大点、鞍点のどれかを判定せよ。(3) 極小点での $f$ の値を求めよ。
+\end{enshu}
+\begin{enshu}\label{enshu:04-A2}\Nan{A}（目安15分。道具：\cref{thm:04-lagrange,thm:04-con-suf}）\quad
+$f(x,y,z)=x^2+y^2+z^2$ を、制約 $x+2y+3z=6$ の下で最小化せよ。最小点と最小値を求め、最小であることを \cref{thm:04-exist} と2階条件で確かめよ。
+\end{enshu}
+\begin{enshu}\label{enshu:04-A3}\Nan{A}（目安15分。道具：\cref{thm:04-lagrange}）\quad
+$f(x,y)=x^2-y^2$ を、直線 $x+y=2$ の上で考える。(1) 乗数法の候補をすべて求めよ。(2) 直線の上で $f$ が最大値も最小値もとらないことを示せ。
+\end{enshu}
+\begin{enshu}\label{enshu:04-B1}\Nan{B}（目安25分。道具：\cref{thm:04-env}）\quad
+$V(c)=\min\{x^2+y^2:x+y=c\}$ を考える。(1) $V(c)$ と最小点 $(x(c),y(c))$ を求めよ。(2) 乗数 $\lambda(c)$ を求め、$V'(c)=\lambda(c)$ を、\cref{thm:04-env} の式から確かめよ。(3) (2) の確認で、制約の式の $c$ の係数の符号に注意して説明せよ。
+\end{enshu}
+\begin{enshu}\label{enshu:04-B2}\Nan{B}（目安25分。道具：\cref{thm:04-exist,thm:04-lagrange}）\quad
+$f(x,y)=xy$ の閉円板 $\{x^2+y^2\le1\}$ での最大値と最小値を求めよ。存在、内部の候補、境界、比較の順に書くこと。
+\end{enshu}
+\begin{enshu}\label{enshu:04-B3}\Nan{B}（目安25分。道具：\cref{thm:04-lagrange,thm:04-con-suf}）\quad
+$f(x,y)=x^2+y^2$ を、双曲線 $xy=1$ の上で考える。(1) 乗数法で候補を求めよ。(2) 候補で $H_L$ を計算し、接空間の上で正定値かどうかを判定せよ。(3) $f$ が双曲線の上で最小値をとることを示し、その値を求めよ。
+\end{enshu}
+\begin{enshu}\label{enshu:04-B4}\Nan{B}（目安25分。道具：\cref{reidai:04-mle}、\cref{lem:04-log}）\quad
+多項分布（$k=4$、$n=8$）で観測値 $(3,0,4,1)$ が得られた。(1) 尤度関数と対数尤度を書け。(2) 最尤推定量を求め、その最大性を、\cref{lem:04-log} を使って示せ。(3) $n_2=0$ の成分があるとき、内点の停留条件が解を持たないことを示せ。
+\end{enshu}
+\begin{enshu}\label{enshu:04-C1}\Nan{C}（目安60分。道具：\cref{thm:04-exist}、\cref{thm:04-lagrange}。10点）\quad
+$f(x,y)=\dfrac{xy}{x^2+y^2}$（$(x,y)\ne(0,0)$）について、次に答えよ。(1) $f(tx,ty)=f(x,y)$（$t>0$）を示し、これを使って $x f_x+y f_y=0$ を示せ（オイラーの恒等式）。(2) 単位円 $x^2+y^2=1$ の上の極値点では、ラグランジュの乗数が $0$、したがって $\nabla f=0$ となることを、(1) の恒等式を使って示せ。(3) $Q=\{x\ge0,\ y\ge0\}\setminus\{(0,0)\}$ 上で、$f$ の最大値と最小値を求めよ。単位円の $Q$ に入る部分で、内側の候補と端点の値を分けて調べること。
+\end{enshu}
+\begin{enshu}\label{enshu:04-C2}\Nan{C}（目安60分。道具：\cref{thm:04-exist}、\cref{thm:04-lagrange}。10点）\quad
+$n$ を正の整数とする。$x_1,\dots,x_n>0$ で $x_1x_2\cdots x_n=1$ のとき、$x_1+\cdots+x_n\ge n$ を示せ。最小値の存在を、制約集合のうち $x_1+\cdots+x_n\le n$ をみたす部分が有界閉集合であることから示し、その後で乗数法を使え。
+\end{enshu}
+\begin{enshu}\label{enshu:04-C3}\Nan{C}（目安60分。道具：\cref{thm:04-lagrange,thm:04-con-nec,thm:04-con-suf,thm:04-convex-hess,thm:04-convex-min}。10点）\quad
+$f(x,y)=2x^2+2xy+2y^2$ について、次に答えよ。(1) 単位円 $x^2+y^2=1$ の上での最大値と最小値を求めよ。(2) 最大点で \cref{thm:04-con-suf} の条件（接空間上の $H_L$ の符号）を確かめよ。最小点では \cref{thm:04-con-nec} の不等式が成り立つことを確かめよ。(3) $f$ が $\R^2$ で凸であることを示し、$\R^2$ 全体での最小値を求めよ。
+\end{enshu}

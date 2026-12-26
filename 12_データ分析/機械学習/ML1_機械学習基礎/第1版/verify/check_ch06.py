@@ -48,7 +48,7 @@ def cv_majority(y, folds):
     return wrong / len(y)
 
 
-# 一つ抜きの多数決（例と演習 B1）
+# 一つ抜きの多数決（例6.10）
 for n in (4, 6, 8, 10):
     ys = list(itertools.product((0, 1), repeat=n))
     loo = [(i,) for i in range(n)]
@@ -65,7 +65,7 @@ for n in (4, 6, 8, 10):
         V = sum((v - E) ** 2 for v in vals) / 16
         naive = sum(v * (1 - v) / (n - 1) for v in vals) / 16
         print("   n=4 values", sorted((str(v), vals.count(v)) for v in set(vals)), "Var", V, "naive", naive)
-        chk("B1 n=4: Var=5/32, naive=1/32", V == F(5, 32) and naive == F(1, 32))
+        chk("majority n=4: Var=5/32, naive=1/32", V == F(5, 32) and naive == F(1, 32))
 
 
 def maj_stats(n):
@@ -84,8 +84,10 @@ print("   n=40: E", float(E), "Var", float(V), "sd", sqrt(V), "E naive var", flo
       "P(CV=1)", comb(40, 20) / 2 ** 40)
 chk("majority n=40 values in text", E == F(1, 2) and round(sqrt(V), 3) == 0.194 and round(sqrt(naive), 3) == 0.074
     and round(comb(40, 20) / 2 ** 40, 3) == 0.125)
+# 雑音のラベルでも1回の CV は大きく下がる（6.8節：n=40 で1が4個）
+chk("majority n=40, k=4: CV=0.1", cv_majority([1] * 4 + [0] * 36, [(i,) for i in range(40)]) == F(1, 10))
 
-# 分け方を結果を見て決める反例（仮定 H3 を外す）
+# 分け方を結果を見て決める反例（仮定 H2 を外す）
 n = 4
 E = F(0)
 for y in itertools.product((0, 1), repeat=n):
@@ -165,7 +167,7 @@ for M, m in ((3, 2), (3, 3), (4, 2), (4, 4)):
     chk(f"duplicates M={M} m={m}: (m-1)/(2(n-1))", val == F(m - 1, 2 * (n - 1)))
 chk("duplicates values", F(9, 198) == F(9, 2 * 99) and F(9, 118) == F(10 - 1, 2 * (60 - 1)))
 
-# 同数のラベルを層化せずに分ける（演習 C2 の恒等式）
+# 同数のラベルを層化せずに分ける（命題6.21の恒等式）
 for n, m in ((4, 2), (6, 2), (6, 3), (8, 2), (6, 1)):
     te = tuple(range(m))
     Ny = n - m
@@ -205,9 +207,17 @@ chk("C1: E min = 5/16", close(np.mean(vals), 5 / 16))
 # 4つの標的（A1）
 chk("A1 numbers", close(1 + 1 / 100, 1.01) and close(1 + 1 / 80, 1.0125) and close(1 / 80 - 1 / 100, 0.0025))
 
-# C_p（例題と演習 A3）と AIC の関係
+# 演習 B4：大きさ6と4の2組（大きさ6の組は4個、大きさ4の組は6個で学習）
+chk("B4: 73/60 and 29/24", F(6, 10) * R(4) + F(4, 10) * R(6) == F(73, 60) and (R(4) + R(6)) / 2 == F(29, 24))
+
+
+# C_p（例題6.3と演習 A3）と AIC の関係
 def cp_table(n, s2, rows):
     return [(p, rss / n + 2 * s2 * p / n, rss / s2 - n + 2 * p) for p, rss in rows]
+
+
+ex = cp_table(40, 9.0, [(2, 400.0), (4, 340.0), (8, 318.0)])
+chk("example 6.3 values", np.allclose([a[1] for a in ex], [10.9, 10.3, 11.55]) and min(ex, key=lambda a: a[1])[0] == 4)
 
 
 t = cp_table(50, 4.0, [(2, 260.0), (3, 214.0), (4, 208.0), (6, 196.0)])

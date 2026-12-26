@@ -1,0 +1,736 @@
+\setcounter{chapter}{6}
+\chapter{確率予測・評価指標・較正}\label{ch:07}
+
+\begin{goalbox}
+\begin{enumerate}
+\item 予測した確率が「正しい」という意味（較正）を式で定義し、真の確率に一致することと区別できる。
+\item 確率を正直に答えることが最良になる採点規則を見分け、ブライアースコアを分解して読める。
+\item ROC曲線とAUCを計算し、AUCが何によって変わり、何を表さないかを説明できる。
+\item 有病率が違う場面への確率と閾値の直し方を、仮定を確かめたうえで使える。
+\item 較正の誤差の推定値が持つ偏りを知り、別のデータで較正をやり直せる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad 第1章（リスク、ベイズ規則、超過リスク）、第4章（ロジスティック回帰）、第6章（データリーク、評価に使うデータ）。条件付き期待値は PR2 第3章。『現代数理統計学の基礎』第2章から第7章の程度の数理統計学と線形代数。
+
+\noindent\textbf{証明なしに使う事実}\quad
+\begin{enumerate}[label=(K\arabic*),leftmargin=*]
+\item 第1章で証明した\cref{cor:01-binary}（費用つきの2値分類のベイズ規則）、\cref{prop:01-prob}（二乗損失と対数損失のベイズ規則）、\cref{cex:01-abs}。
+\item 条件付き期待値の性質：塔の性質と取り出し（PR2 第3章の定理3.7）、条件付きイェンセンの不等式（定理3.11）。実数値の確率変数を与えたときの条件付き分布の存在（定理3.21）。
+\item （引用、測度論）$\sigma(Q)$-可測な確率変数は、$Q$のボレル関数として書ける（ドゥーブ・ディンキンの補題）。2つの確率分布$\nu_0,\nu_1$は、測度$\mu=\nu_0+\nu_1$に関する密度をもつ（ラドン・ニコディムの定理、PR1）。
+\end{enumerate}
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{この章の記号}\label{tab:07-symbols}
+\begin{tabular}{L{34mm}L{118mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$(X,Y)\sim P$、$Y\in\{0,1\}$ & 新しい1点。$Y=1$を「陽性」（注目する出来事が起こる）と呼ぶ \\
+$\pi=P(Y=1)$ & 陽性の割合（有病率）。$\sqrt{2/\pi}$の形で現れる$\pi$だけは円周率 \\
+$\eta(x)$ & $P(Y=1\mid X=x)$ \\
+$\hat p$、$Q=\hat p(X)$ & 予測確率を返す式と、新しい1点での値。$\hat p$は別のデータで作り終えて固定したものとする \\
+$W=\E[Y\mid Q]=\rho(Q)$ & 予測が同じ値の人の中の陽性の割合。$\rho$を較正曲線という \\
+$S(y,q)$、$S(e,q)$ & 採点規則（小さいほどよい）と、$e\,S(1,q)+(1-e)S(0,q)$ \\
+$G$ & $G(e)=S(e,e)$。第6章の組$G_k$とは別 \\
+$s$、$S_1,S_0$、$\theta$ & スコア（順位をつける値）、陽性・陰性でのスコア（独立に取る）、AUC \\
+$t$、$c_{\mathrm{FP}},c_{\mathrm{FN}}$ & 判定の閾値と、2種類の誤りの費用 \\
+$\pi_{\mathrm{tr}}$、$w_1,w_0$ & 学習用の集団の陽性の割合、$w_1=\pi/\pi_{\mathrm{tr}}$、$w_0=(1-\pi)/(1-\pi_{\mathrm{tr}})$ \\
+$B$、$M$ & 予測値の区分（bin）の番号と、区分の数。第6章の$M$（患者の数）とは別 \\
+$\sigma(z)$、$z$、$\beta=1/T$ & ロジスティック関数$1/(1+e^{-z})$、$z=\logit\hat p$、温度$T$の逆数。$\sigma(Q)$は$Q$が生成する$\sigma$加法族 \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+この章で期待値$\E$を書くときは、断らない限り、\textbf{新しい1点$(X,Y)$についての平均}である。予測の式$\hat p$は固定して考える（学習用の標本を与えた条件のもとの値である）。
+
+\section{「80\%の確率で再発」が正しいとは}\label{sec:07-why}
+
+ある式が、1人の患者に「再発の確率は80\%」と答えた（架空の例で、診療の判断に使うものではない）。その患者は再発しなかった。この予測は間違いだろうか。80\%という答えは、再発しない確率が20\%あると言っているのだから、1回の結果とは矛盾しない。再発したとしても、99\%と答えた方がよかったのか、80\%でよかったのかは分からない。
+
+確かめられるのは、\textbf{同じように「80\%」と答えられた人を集めたとき}である。100人に80\%と答えて、約80人が再発すれば、言葉どおりの意味で正しい。60人しか再発しなければ、確率を高く言いすぎている。
+
+\cref{tab:07-data}は、100人分の架空のデータである。予測は5通りの値だけをとる。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{この章で使う架空のデータ}\label{tab:07-data}
+\begin{tabular}{lccccc|c}
+\toprule
+予測確率$v_k$ & 0.1 & 0.3 & 0.5 & 0.7 & 0.9 & 計 \\
+\midrule
+人数$n_k$ & 40 & 20 & 20 & 10 & 10 & 100 \\
+再発した人数 & 8 & 6 & 10 & 5 & 6 & 35 \\
+実際の割合$\bar y_k$ & 0.20 & 0.30 & 0.50 & 0.50 & 0.60 & 0.35 \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+\begin{axis}[name=rel,width=72mm,height=62mm,xmin=0,xmax=1,ymin=0,ymax=1,
+  xlabel={},ylabel={実際の割合},xtick={0.1,0.3,0.5,0.7,0.9},
+  label style={font=\small},tick label style={font=\footnotesize},
+  legend style={font=\footnotesize,at={(0.03,0.97)},anchor=north west,draw=none}]
+\addplot[dashed,gray,thick] coordinates {(0,0) (1,1)};
+\addlegendentry{一致の線}
+\addplot[bkblue,thick,mark=*] coordinates {(0.1,0.2) (0.3,0.3) (0.5,0.5) (0.7,0.5) (0.9,0.6)};
+\addlegendentry{\cref{tab:07-data}}
+\end{axis}
+\begin{axis}[at={(rel.below south west)},anchor=north west,yshift=-1mm,width=72mm,height=34mm,
+  xmin=0,xmax=1,ymin=0,ymax=45,ybar,bar width=5mm,
+  xlabel={予測確率},ylabel={人数},xtick={0.1,0.3,0.5,0.7,0.9},
+  label style={font=\small},tick label style={font=\footnotesize}]
+\addplot[fill=bkblue!35,draw=bkblue] coordinates {(0.1,40) (0.3,20) (0.5,20) (0.7,10) (0.9,10)};
+\end{axis}
+\end{tikzpicture}
+\caption{信頼性の図（上）と、予測の分布（下）。上の図の点が対角線の上にあれば、言った確率と実際の割合が合っている。下の棒は、それぞれの点が何人分かを示す。このデータは、低い予測では低すぎ、高い予測では高すぎる。}\label{fig:07-reliability}
+\end{figure}
+
+2つの図は対で読む。上の図だけでは、点を支える人数が分からない。下の図だけでは、当たっているかが分からない。
+
+\section{較正：言った確率と実際の割合}\label{sec:07-calib}
+
+\begin{teigi}[較正]\label{def:07-calib}
+$Y\in\{0,1\}$、$\hat p:\mathcal X\to[0,1]$を可測な関数とする（$\mathcal X$は$X$の値の空間）。
+\[
+\E[Y\mid\hat p(X)]=\hat p(X)\qquad(\text{a.s.})
+\]
+が成り立つとき、$\hat p$は分布$P$のもとで\emphx{較正されている}（calibrated）という。
+\end{teigi}
+
+\noindent$Q=\hat p(X)$が有限個の値しかとらなければ、この条件は、$P(Q=q)>0$であるすべての値$q$で$P(Y=1\mid Q=q)=q$となることと同じである。条件付けているのは$X$ではなく$Q$であることに注意する。「0.8と言われた人全体」の中の割合が0.8であればよく、その中の一人ひとりの確率が0.8である必要はない。また、較正は分布$P$に対する性質で、集団が変われば壊れうる（\cref{sec:07-shift}）。
+
+\begin{meidai}[真の確率との関係]\label{prop:07-tower}
+(H1) $Y\in\{0,1\}$、(H2) $\hat p$は\cref{def:07-calib}の可測な関数とし、$Q=\hat p(X)$、$W=\E[Y\mid Q]$とおく。このとき$W=\E[\eta(X)\mid Q]$（a.s.）である。特に、$Q=\eta(X)$（a.s.）なら$\hat p$は較正されている。\ \Shoumei
+\end{meidai}
+
+\begin{proof}
+(H2)より$Q$は$X$の可測な関数だから$\sigma(Q)\subset\sigma(X)$で、(H1)より$\E[Y\mid X]=\eta(X)$である。塔の性質(K2)により$\E[Y\mid Q]=\E[\E[Y\mid X]\mid Q]=\E[\eta(X)\mid Q]$。$Q=\eta(X)$（a.s.）なら$\eta(X)$はa.s.で$Q$に等しい有界な確率変数なので、右辺は$Q$である。
+\end{proof}
+
+\noindent$\hat p(X)=\eta(X)$（a.s.）という一致を、ここでは\emphx{強い意味の一致}と呼ぶ。逆向き、つまり較正されていれば強い意味で一致する、は成り立たない。
+
+\begin{hanrei}[較正されているが、真の確率ではない]\label{cex:07-const}
+$X$は確率$\frac12$ずつで$0,1$をとり、$\eta(0)=0.1$、$\eta(1)=0.7$とする。陽性の割合は$\pi=0.4$である。全員に$\hat p=0.4$と答える式は、$Q$が定数なので$\E[Y\mid Q]=\pi=0.4=Q$となり、較正されている。しかし$\eta(X)$とはどの人についても違う。このように、陽性の割合を全員に返す式は、いつでも較正されているが、人を区別する力（識別力）がない。較正は、予測の良さの片側にすぎない。
+\end{hanrei}
+
+説明変数が2つのときも同じことが起こる。重要な変数の一方を使わずに作った予測は、残した変数の値ごとの割合を正しく答えれば較正されるが、捨てた変数による違いは表せない。
+
+\section{採点規則}\label{sec:07-score}
+
+較正だけでは、\cref{cex:07-const}の式と真の確率を区別できない。そこで、1件ごとに点数をつけて平均する方法を考える。
+
+\begin{teigi}[採点規則、proper]\label{def:07-proper}
+結果$y\in\{0,1\}$と予測$q\in[0,1]$に値$S(y,q)\in[0,\infty]$を与える関数を\emphx{採点規則}（scoring rule）という。小さいほどよいとする（大きいほどよい向きで定義する文献もある）。真の確率が$e$のときの平均の点を
+\[
+S(e,q)=e\,S(1,q)+(1-e)\,S(0,q)\qquad(0\cdot\infty=0)
+\]
+と書く。すべての$e,q\in[0,1]$で$S(e,e)\le S(e,q)$のとき、$S$を\emphx{proper}という。さらに等号が$q=e$に限るとき\emphx{strictly proper}という。
+\end{teigi}
+
+\noindent properは「正直に答えて損をしない」、strictly properは「正直に答えるのがただ1つの最良」という意味である。
+
+\begin{teiri}[凹関数から作る採点規則]\label{thm:07-concave}
+次を仮定する。(H1) $G:[0,1]\to\R$は連続である。(H2) $G$は凹である。(H3) $G$は$(0,1)$で微分可能である。$q\in(0,1)$と$y\in\{0,1\}$で$S(y,q)=G(q)+G'(q)(y-q)$とおく。このとき、$q\in(0,1)$、$e\in[0,1]$について$S(e,q)=G(q)+G'(q)(e-q)\ge G(e)$で、$e\in(0,1)$なら$S(e,e)=G(e)$である。(H2)を「狭義の凹」に強めると、等号は$e=q$に限る。\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+$S(e,q)$は$e$の1次式の形$eS(1,q)+(1-e)S(0,q)$だから、代入して$G(q)+G'(q)(e-q)$になり、$S(e,e)=G(e)$も分かる。これは点$q$での接線の、$e$での値である。凹な関数は接線の下にあることを確かめる。$e\in(0,1)$、$0<\lambda\le1$で、(H2)より$G(q+\lambda(e-q))\ge(1-\lambda)G(q)+\lambda G(e)$、すなわち
+\[
+\frac{G(q+\lambda(e-q))-G(q)}{\lambda}\ge G(e)-G(q).
+\]
+$\lambda\downarrow0$とすると、(H3)より左辺は$G'(q)(e-q)$に収束するので、$G(e)\le G(q)+G'(q)(e-q)$。$e\in\{0,1\}$の場合は、(H1)より$e$を内側から近づけた極限として得る。
+
+狭義の凹で、$e\ne q$なのに等号が成り立ったとする。中点$m=(e+q)/2\in(0,1)$について、狭義の凹性より$G(m)>\{G(q)+G(e)\}/2=G(q)+G'(q)(m-q)$となり、いま示した接線の不等式（$e$を$m$にしたもの）に反する。
+\end{proof}
+
+\begin{kei}[ブライアーと対数]\label{cor:07-brierlog}
+次の2つは strictly proper である。\ \Shoumei
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item \emphx{ブライアースコア}（Brier score）$S(y,q)=(y-q)^2$。このとき$G(e)=e(1-e)$。
+\item \emphx{対数損失}（対数採点、log score）$S(1,q)=-\log q$、$S(0,q)=-\log(1-q)$。このとき$G(e)=-e\log e-(1-e)\log(1-e)$（$0\log0=0$）。
+\end{enumerate}
+\end{kei}
+
+\begin{proof}
+(a) $G(q)=q(1-q)$は(H1)〜(H3)を満たす狭義凹な関数で、$G'(q)=1-2q$。$G(q)+(1-2q)(1-q)=(1-q)^2$、$G(q)-(1-2q)q=q^2$だから、\cref{thm:07-concave}の$S$はブライアースコアになる。端の$q\in\{0,1\}$も含め、直接の計算$S(e,q)=(q-e)^2+e(1-e)$からも分かる。
+
+(b) $G$は$[0,1]$で連続で、$(0,1)$で$G''(q)=-1/\{q(1-q)\}<0$だから狭義凹、$G'(q)=\log\{(1-q)/q\}$。代入して$G(q)+G'(q)(1-q)=-\log q$、$G(q)-G'(q)q=-\log(1-q)$。よって$q\in(0,1)$については\cref{thm:07-concave}から従う。端の$q=0$では$S(1,0)=\infty$、$S(0,0)=0$なので、$S(e,0)$は$e>0$で$\infty>G(e)$、$e=0$で$0=G(0)$である。$q=1$も同様で、どの$e$でも$S(e,q)\ge G(e)=S(e,e)$、等号は$q=e$のときだけになる。
+\end{proof}
+
+\noindent 一人ひとりの点を平均した\textbf{母集団の値}$\E\,S(Y,\hat p(X))$が、この2つの採点では$\hat p=\eta$で最小になり、最小となるのは$\hat p(X)=\eta(X)$（a.s.）に限ることは、\cref{prop:01-prob}で証明した。\cref{thm:07-concave}は、同じ性質を持つ採点規則がほかにも作れることを示している（\cref{enshu:07-B1}の球面の採点はその一例）。
+
+\begin{hanrei}[絶対値の採点は proper でない]\label{cex:07-abs}
+$S(y,q)=\abs{y-q}$では$S(e,q)=e(1-q)+(1-e)q$で、$e=0.7$なら$0.7-0.4q$となる。正直に$q=0.7$と答えると$0.42$、$q=1$と言い切ると$0.30$で、言い切る方がよい（\cref{cex:01-abs}）。
+\end{hanrei}
+
+\begin{rei}[properだが strictly でない]\label{ex:07-notstrict}
+$S(y,q)$を、$q>\frac12$なら「陽性」と判定して外れれば1、当たれば0とする（0--1損失）。$e>\frac12$のとき、$q>\frac12$ならどの$q$でも$S(e,q)=1-e$で最小になる（$e\le\frac12$も同様）。正直な答えは最良の1つだが、唯一ではないので、確率を引き出せない。
+\end{rei}
+
+\subsection*{strictly proper でも、少数の結果では順位が入れ替わる}
+
+strictly proper は\textbf{平均}の性質である。手元の有限個の結果での点は、正直でない予測の方がよくなることがある。真の確率がどの人も$0.7$で結果が独立とする。$0.7$と答える式Aと、$0.9$と答える式Bを$n$人のブライアースコアの和で比べる。再発が$k$人なら、差（A引くB）は$k(0.09-0.01)+(n-k)(0.49-0.81)=0.4k-0.32n$なので、$k>0.8n$のときBの方がよい。$n=10$では$k\ge9$で、その確率は$10\times0.7^9\times0.3+0.7^{10}\approx0.149$である。10人で比べれば、約15\%の回で言いすぎの式が勝つ。
+
+採点の種類によって順位が変わることもある。2人とも再発したとき、予測が$(0.02,\,1)$の式Cと、$(0.3,\,0.3)$の式Dを比べる。ブライアースコアの平均はCが$0.4802$、Dが$0.49$でCがよい。対数損失の平均は、付表より$\log0.02=-3.9120$、$\log0.3=-1.2040$なので、Cが$1.956$、Dが$1.204$でDがよい。どちらも strictly proper だが、外れ方の重みが違う。
+
+\begin{warnbox}[対数損失と確率0]
+確率0と答えた出来事が1回でも起これば、対数損失の平均は$\infty$になる。これを避けるために予測を$[\varepsilon,1-\varepsilon]$に切り詰めて採点すると、proper ではあるが strictly proper でなくなる（$[0,\varepsilon]$の中の答えが区別できない）。切り詰めたかどうかと$\varepsilon$の値は、結果と一緒に書く。
+\end{warnbox}
+
+\section{ブライアースコアの分解}\label{sec:07-decomp}
+
+点が悪いとき、言った確率がずれているのか、人を区別できていないのかを知りたい。ブライアースコアは、この2つに分けられる。
+
+\begin{teiri}[マーフィーの分解]\label{thm:07-murphy}
+(H1) $(q_i,y_i)$（$i=1,\dots,n$）は$y_i\in\{0,1\}$のデータで、(H2) $q_i$は異なる値$v_1,\dots,v_K$だけをとる。$n_k=\#\{i:q_i=v_k\}$、$\bar y_k$を$q_i=v_k$の組の$y$の平均、$\bar y$を全体の平均とする。このとき
+\[
+\underbrace{\frac1n\sum_{i=1}^n(y_i-q_i)^2}_{\mathrm{BS}}
+=\underbrace{\sum_k\frac{n_k}{n}(v_k-\bar y_k)^2}_{\mathrm{REL}}
+-\underbrace{\sum_k\frac{n_k}{n}(\bar y_k-\bar y)^2}_{\mathrm{RES}}
++\underbrace{\bar y(1-\bar y)}_{\mathrm{UNC}}.
+\]
+確率的な仮定は要らない。\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+(H2)より和を値ごとの組に分ける。組$k$の中では、$y_i-\bar y_k$の和が0なので
+\[
+\sum_{q_i=v_k}(y_i-v_k)^2=n_k(v_k-\bar y_k)^2+\sum_{q_i=v_k}(y_i-\bar y_k)^2 .
+\]
+(H1)より$y_i^2=y_i$だから、最後の和は$n_k\bar y_k-n_k\bar y_k^2=n_k\bar y_k(1-\bar y_k)$。$w_k=n_k/n$とおくと$\sum_kw_k\bar y_k=\bar y$なので
+\[
+\sum_kw_k\bar y_k(1-\bar y_k)=\bar y-\sum_kw_k\bar y_k^2=\bar y-\bar y^2-\sum_kw_k(\bar y_k-\bar y)^2 .
+\]
+これらを足して$n$で割れば主張になる。
+\end{proof}
+
+\noindent$\mathrm{REL}$（reliability）は較正の誤差で、小さいほどよい。$\mathrm{RES}$（resolution、分解能）は、予測の値ごとに実際の割合がどれだけ違うかで、大きいほどよい。$\mathrm{UNC}$（uncertainty）は結果だけで決まり、予測の式によらない。
+
+\begin{reidai}[分解を手で計算する]\label{reidai:07-murphy}
+\cref{tab:07-data}で$\mathrm{BS}$、$\mathrm{REL}$、$\mathrm{RES}$、$\mathrm{UNC}$を求めよ。全員に$0.35$と答える式や、各値を実際の割合$\bar y_k$に置き換えた式と比べよ。
+\end{reidai}
+\begin{kaitou}{reidai:07-murphy}
+$v_k-\bar y_k$は順に$-0.1,0,0,0.2,0.3$なので
+\[
+\mathrm{REL}=0.4\times0.01+0+0+0.1\times0.04+0.1\times0.09=0.017.
+\]
+$\bar y_k-0.35$は順に$-0.15,-0.05,0.15,0.15,0.25$なので
+\[
+\mathrm{RES}=0.4\times0.0225+0.2\times0.0025+0.2\times0.0225+0.1\times0.0225+0.1\times0.0625=0.0225.
+\]
+$\mathrm{UNC}=0.35\times0.65=0.2275$。よって$\mathrm{BS}=0.017-0.0225+0.2275=0.222$。全員に$0.35$と答えると$\mathrm{REL}=\mathrm{RES}=0$で$\mathrm{BS}=0.2275$だから、この式の得は$0.0055$しかない。分解能で$0.0225$稼いだ分の大半を、較正のずれ$0.017$で失っている。各値を$\bar y_k$に置き換えれば$\mathrm{REL}=0$、$\mathrm{BS}=0.205$になる。ただし、これは割合を求めたのと同じデータで測った値で、楽観的である（第6章）。
+\end{kaitou}
+
+予測が連続な値をとるときは、母集団の形で同じ分解ができる。
+
+\begin{teiri}[母集団の分解]\label{thm:07-popdecomp}
+(H1) $Y\in\{0,1\}$、(H2) $\hat p:\mathcal X\to[0,1]$は可測とし、$Q=\hat p(X)$、$W=\E[Y\mid Q]$とおく。このとき
+\[
+\E(Y-Q)^2=\E(Q-W)^2-\Var(W)+\pi(1-\pi)
+\]
+で、さらに$\E(Y-Q)^2=\E(Q-W)^2+\E[(\eta(X)-W)^2]+\E[\eta(X)\{1-\eta(X)\}]$である。\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+$Y,Q,W$は$[0,1]$に値をとるので、以下の期待値はすべて有限である。$Y-Q=(Y-W)+(W-Q)$と分けて2乗する。$W-Q$は$\sigma(Q)$-可測だから、取り出し(K2)により$\E[(Y-W)(W-Q)\mid Q]=(W-Q)(\E[Y\mid Q]-W)=0$で、交差項の平均は0になる。次に(H1)より$Y^2=Y$なので
+\[
+\E[(Y-W)^2\mid Q]=W-2W^2+W^2=W(1-W),
+\]
+ゆえに$\E(Y-W)^2=\E W-\E W^2=\pi-\{\Var(W)+\pi^2\}$。これで第1式が出る。第2式には、\cref{prop:07-tower}の$W=\E[\eta(X)\mid Q]$を使う。$\eta=\eta(X)$と書くと、取り出しより$\E[\eta W]=\E[W\,\E[\eta\mid Q]]=\E W^2$なので
+\[
+\E[\eta(1-\eta)]+\E(\eta-W)^2=\E\eta-\E\eta^2+\E\eta^2-2\E W^2+\E W^2=\pi-\E W^2=\E(Y-W)^2 .
+\]
+\end{proof}
+
+\noindent$\E(Q-W)^2$が較正の誤差である。残り$\E[W(1-W)]=\pi(1-\pi)-\Var(W)$は\emphx{精緻さ}（refinement）と呼ばれ、予測値で人を分けた後に残る結果のばらつきを表す。第2式は、その中身を、予測値にまとめたせいで見えなくなった違い$\E(\eta-W)^2$と、説明変数を全部使っても消せないばらつき$\E[\eta(1-\eta)]$に分ける。
+
+\subsection*{区分にまとめると何が言えるか}
+
+予測が連続だと、同じ値の人がいないので、$\hat y_k$にあたる割合が計算できない。そこで$[0,1]$を区分に分け、区分ごとに予測の平均と実際の割合を比べる。区分の番号$B=b(Q)$は、有限個の値をとる$Q$の可測な関数とし、$\bar Q=\E[Q\mid B]$、$W_B=\E[Y\mid B]$とおく。
+
+\begin{meidai}[区分にまとめた量]\label{prop:07-bin}
+(H1) $Y\in\{0,1\}$、(H2) $Q\in[0,1]$、(H3) $B=b(Q)$（データの結果を見ずに決めた区分）とする。このとき次が成り立つ。\ \Shoumei
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $\E(\bar Q-W_B)^2\le\E(Q-W)^2$、$\E\abs{\bar Q-W_B}\le\E\abs{Q-W}$。
+\item $\Var(W_B)\le\Var(W)$。
+\item $\E(Y-Q)^2=\E(Y-\bar Q)^2+\E(Q-\bar Q)^2-2\,\E[(Q-\bar Q)(Y-W_B)]$。
+\end{enumerate}
+\end{meidai}
+
+\begin{proof}
+(H3)より$\sigma(B)\subset\sigma(Q)$で、塔の性質から$W_B=\E[W\mid B]$。(a) $\bar Q-W_B=\E[Q-W\mid B]$で、$u\mapsto u^2$と$u\mapsto\abs u$は凸だから、条件付きイェンセンの不等式の両辺の平均をとる。(b) $W_B=\E[W\mid B]$と$\E W_B=\E W=\pi$に、$u\mapsto(u-\pi)^2$の条件付きイェンセンを使う。(c) $Y-Q=(Y-\bar Q)-(Q-\bar Q)$を2乗する。交差項は$\E[(Y-\bar Q)(Q-\bar Q)]=\E[(Y-W_B)(Q-\bar Q)]+\E[(W_B-\bar Q)(Q-\bar Q)]$で、$W_B-\bar Q$は$\sigma(B)$-可測、$\E[Q-\bar Q\mid B]=0$だから、第2項は0である。
+\end{proof}
+
+\noindent$\E(Y-\bar Q)^2$は、区分ごとの値に置き換えた予測の点なので、有限個の値の分解（\cref{thm:07-murphy}の母集団版）がそのまま使える。しかし元の予測$Q$の点とは、(c)の残りの2項だけ違う。この2項の和の符号は、一般には決まらない。言えるのは、\textbf{母集団で}区分にまとめた較正の誤差と分解能は、どちらも元の値より大きくならないことである。大きく下回ることはある。$Q$が確率$\frac12$ずつで$0.2$、$0.8$をとり、$W$がそれぞれ$0.8$、$0.2$とする（予測が逆向き）。全体を1つの区分にすると$\bar Q=W_B=0.5$で誤差は0に見えるが、元の$\E(Q-W)^2$は$0.36$である。有限のデータから区分の割合を推定するときには、別に上向きの偏りが加わる（\cref{sec:07-ece}）。
+
+\section{ROC曲線とAUC}\label{sec:07-roc}
+
+判定は、スコア$s(X)$（予測確率でも、ほかの値でもよい）が閾値$t$を超えたら陽性、とする形が多い。$t$を1つに決めずに、全部の$t$での成績を見るのがROC曲線である。以下では$0<\pi<1$とし、$S_1$は$Y=1$のときの$s(X)$の分布に、$S_0$は$Y=0$のときの分布に従い、互いに独立とする。$\mathrm{TPR}(t)=P(S_1>t)$（\emphx{真陽性率}、感度、\emphx{再現率}）、$\mathrm{FPR}(t)=P(S_0>t)$（\emphx{偽陽性率}）とおく。
+
+\begin{teigi}[AUC]\label{def:07-auc}
+$\theta=P(S_1>S_0)+\frac12P(S_1=S_0)$を\emphx{AUC}（area under the curve、ROC曲線の下の面積）という。c統計量とも呼ぶ。
+\end{teigi}
+
+\noindent 陽性と陰性を1人ずつ無作為に選んだとき、陽性の人のスコアが高い確率（同点は半分）である。名前どおり面積になることを確かめる。
+
+\begin{teiri}[面積と順位]\label{thm:07-auc}
+(H1) スコアのとる値は有限個で、それを$a_1>a_2>\dots>a_m$とする。$F_k=P(S_0\ge a_k)$、$T_k=P(S_1\ge a_k)$、$F_0=T_0=0$とし、点$(F_0,T_0),\dots,(F_m,T_m)$を順に線分で結んだ折れ線をROC曲線とする。(H2) $S_1$と$S_0$は独立。このとき折れ線の下の面積は$\theta$に等しい。\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+(H1)より折れ線は$(0,0)$から$(1,1)$まで右または上へ進み、面積は台形の和
+\[
+\sum_{k=1}^m(F_k-F_{k-1})\,\frac{T_{k-1}+T_k}{2}
+\]
+である。$F_k-F_{k-1}=P(S_0=a_k)$。また$T_{k-1}=P(S_1>a_k)$、$T_k=P(S_1>a_k)+P(S_1=a_k)$だから、台形の高さの平均は$P(S_1>a_k)+\frac12P(S_1=a_k)$。よって面積は
+\[
+\sum_kP(S_0=a_k)\Bigl\{P(S_1>a_k)+\tfrac12P(S_1=a_k)\Bigr\}
+\]
+で、(H2)より$\theta$に等しい。同じ値に両方の群があると線分は斜めになり、その下の三角形が「同点は半分」にあたる。
+\end{proof}
+
+\begin{meidai}[マン・ホイットニー統計量]\label{prop:07-mw}
+データに陽性$n_1\ge1$人、陰性$n_0\ge1$人があり、スコアを$s_{1i}$、$s_{0j}$とする。$U=\sum_{i,j}\bigl[\ind_{\{s_{1i}>s_{0j}\}}+\frac12\ind_{\{s_{1i}=s_{0j}\}}\bigr]$とおく。経験分布の折れ線の下の面積は$\hat\theta=U/(n_1n_0)$である。また、全員を小さい順に並べ、同点には順位の平均（中間順位）を与えたときの陽性の順位の和を$R_1$とすると、$U=R_1-n_1(n_1+1)/2$である。\ \Shoumei
+\end{meidai}
+
+\begin{proof}
+前半は、\cref{thm:07-auc}を、陽性のスコアと陰性のスコアの経験分布（それぞれから独立に1つ引く）に使う。後半：陽性の人$i$の中間順位は、$1+\#\{\text{自分より小さい人}\}+\frac12\#\{\text{自分以外の同点の人}\}$である。このうち陰性を数えた部分を$i$について足すと$U$になる。残りは、陽性だけで順位をつけたときの中間順位で、その和は$1+2+\dots+n_1$である。
+\end{proof}
+
+\noindent$\hat\theta$は、順位和検定（ウィルコクソン、マン・ホイットニー）の統計量を$n_1n_0$で割ったものである（導出の要約は既存ノート「統計指標」にもある）。$(X_i,Y_i)$が独立で$P$に従えば、ラベルを与えた条件のもとで陽性と陰性のスコアは独立にそれぞれの分布に従うので、$n_1,n_0\ge1$のとき$\E[\hat\theta\mid Y_1,\dots,Y_n]=\theta$となる。
+
+\cref{tab:07-data}では、予測値ごとの陰性の人数が$32,14,10,5,4$なので、
+\[
+U=8\times16+6\times(32+7)+10\times(46+5)+5\times(56+2.5)+6\times(61+2)=1542.5,
+\]
+$\hat\theta=1542.5/(35\times65)\approx0.678$である。
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=70mm,height=66mm,xmin=0,xmax=1,ymin=0,ymax=1,
+  xlabel={偽陽性率 FPR},ylabel={真陽性率 TPR},
+  label style={font=\small},tick label style={font=\footnotesize}]
+\addplot[fill=bkblue!12,draw=none] coordinates {(0,0) (0.0615,0.1714) (0.1385,0.3143) (0.2923,0.6) (0.5077,0.7714) (1,1) (1,0)} -- cycle;
+\addplot[bkblue,thick,mark=*] coordinates {(0,0) (0.0615,0.1714) (0.1385,0.3143) (0.2923,0.6) (0.5077,0.7714) (1,1)};
+\addplot[dashed,gray] coordinates {(0,0) (1,1)};
+\node[font=\footnotesize] at (axis cs:0.6,0.3) {面積 $\approx0.678$};
+\node[font=\scriptsize,anchor=west] at (axis cs:0.30,0.57) {閾値 $0.4$};
+\end{axis}
+\end{tikzpicture}
+\caption{\cref{tab:07-data}の経験ROC曲線。予測値が5通りなので、線分は5本で、どれも斜め（同点がある）。破線は、順位をでたらめにつけた場合にあたる。}\label{fig:07-roc}
+\end{figure}
+
+\subsection{AUCが変わらない2つの操作}
+
+\begin{meidai}[AUCの不変性]\label{prop:07-invariant}
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $g$がスコアの値の範囲で\textbf{狭義}単調増加なら、$g(s(X))$のAUCとROC曲線の点は、$s(X)$のものと同じである。
+\item AUCとROC曲線は、$Y$を与えたときの$s(X)$の2つの条件付き分布だけで決まる。したがって、この2つが同じで$\pi$だけが違う集団では同じ値になる。
+\end{enumerate}
+\ \Shoumei
+\end{meidai}
+
+\begin{proof}
+(a) 狭義単調増加なら、$a>b$と$g(a)>g(b)$、$a=b$と$g(a)=g(b)$が同値なので、\cref{def:07-auc}の事象が変わらない。ROC曲線の点も、事象$\{S\ge a\}$が$\{g(S)\ge g(a)\}$に等しいから同じである。(b) 定義に$\pi$が現れない。
+\end{proof}
+
+\noindent(a)の「狭義」は落とせない。$g(q)=\ind_{\{q>0.4\}}$は単調増加だが、\cref{tab:07-data}の5つの値を2つにまとめ、AUCは$\{0.6+(1-19/65)\}/2\approx0.654$に下がる。(b)の条件付き分布が同じという仮定も大事で、軽症の患者が多い集団に移れば、陽性群のスコアの分布が変わりAUCも変わりうる。
+
+\subsection{適合率は有病率で変わる}
+
+陽性と判定された人のうち本当に陽性の割合$P(Y=1\mid s(X)>t)$を\emphx{適合率}（precision、陽性的中度）という。横軸を再現率、縦軸を適合率にした曲線を適合率・再現率の曲線という。
+
+\begin{meidai}[適合率と有病率]\label{prop:07-precision}
+$a=\mathrm{TPR}(t)$、$b=\mathrm{FPR}(t)$とし、$\pi a+(1-\pi)b>0$とする。適合率は
+\[
+\mathrm{PPV}=\frac{\pi a}{\pi a+(1-\pi)b}
+\]
+で、$a,b$を固定して$a>0$、$b>0$なら$\pi\in(0,1)$の狭義単調増加関数である。\ \Shoumei
+\end{meidai}
+
+\begin{proof}
+式はベイズの定理である。$a>0$なら$\mathrm{PPV}=a/\{a+b(1-\pi)/\pi\}$で、$(1-\pi)/\pi$は$\pi$の狭義単調減少関数、$b>0$だから分母は狭義に減る。
+\end{proof}
+
+\noindent$a=0.8$、$b=0.1$のとき、適合率は$\pi=0.5$で$0.889$、$\pi=0.1$で$0.471$、$\pi=0.01$で$0.075$である。感度も特異度も同じ判定が、まれな出来事では「陽性と出た人の9割以上が陰性」になる。順位をでたらめにつけた判定では$a=b$なので適合率は$\pi$になる。適合率の良し悪しは、この基準の値と比べて読む。
+
+\subsection{順位がよくても確率は正しくない}
+
+\begin{hanrei}[単調な変換は較正を壊す]\label{cex:07-cube}
+$Q$は確率$\frac12$ずつで$0.2$、$0.8$をとり、較正されているとする。$Q'=Q^3$は$0.008$、$0.512$をとる。\cref{prop:07-invariant}(a)よりAUCは同じだが、$\E[Y\mid Q']$は$0.2$と$0.8$のままなので、較正されていない。ブライアースコアは$\E[W(1-W)]=0.16$から、\cref{thm:07-popdecomp}により$0.16+\frac12(0.192^2+0.288^2)\approx0.220$に悪くなる。AUCが高いことは、予測確率を信じてよい根拠にならない。
+\end{hanrei}
+
+\begin{meidai}[順位を保って較正を保つ変換]\label{prop:07-only}
+(H1) $Q$は較正されている。(H2) $g:[0,1]\to[0,1]$は狭義単調増加。(H3) $g(Q)$も較正されている。このとき$g(Q)=Q$（a.s.）である。\ \Shoumei
+\end{meidai}
+
+\begin{proof}
+(H2)より$\{Q\le u\}=\{g(Q)\le g(u)\}$なので$\sigma(Q)\subset\sigma(g(Q))$。$g$は単調だから可測で、逆の包含も成り立つ。よって$\E[Y\mid g(Q)]=\E[Y\mid Q]$で、左辺は(H3)より$g(Q)$、右辺は(H1)より$Q$である。
+\end{proof}
+
+\noindent$g$が狭義単調でなければ結論は出ない。定数$g\equiv\pi$は$g(Q)$を較正されたままにするが、$g(Q)\ne Q$である。
+
+\section{費用と閾値、決定曲線}\label{sec:07-decision}
+
+確率を判定に変えるには費用が要る。誤って陽性とする費用を$c_{\mathrm{FP}}>0$、見逃しの費用を$c_{\mathrm{FN}}>0$、当たりの費用を0とする。$\eta(x)$が分かれば、$t=c_{\mathrm{FP}}/(c_{\mathrm{FP}}+c_{\mathrm{FN}})$を超えたら陽性とするのがベイズ規則である（\cref{cor:01-binary}）。手元にあるのが$Q$だけのときはどうか。
+
+\begin{meidai}[較正された予測の閾値]\label{prop:07-threshold}
+(H1) $Q=\hat p(X)$は較正されている。(H2) 費用は上のとおりとする。このとき、$Q$の値だけを使う判定$d(Q)$（$d:[0,1]\to\{0,1\}$可測）の中で、$d(q)=\ind_{\{q>t\}}$は費用の期待値を最小にする。\ \Shoumei
+\end{meidai}
+
+\begin{proof}
+\cref{cor:01-binary}を、説明変数を$X$ではなく$Q$にして使う。そのときの事後確率は$P(Y=1\mid Q=q)$（条件付き分布の存在は(K2)）で、(H1)より$Q$の分布についてほとんどすべての$q$で$q$に等しい。(H2)は同じ系の費用の仮定である。
+\end{proof}
+
+\noindent 仮定を外すと崩れる。\cref{cex:07-cube}の$Q'$で$t=0.6$とすると、$Q'>0.6$となる人はいないので全員陰性になる。元の$Q$なら$0.8$の群を陽性にでき、1人あたり$\frac12(0.8c_{\mathrm{FN}}-0.2c_{\mathrm{FP}})>0$（$t=0.6$では$c_{\mathrm{FP}}=1.5c_{\mathrm{FN}}$なので$0.25c_{\mathrm{FN}}$）だけ費用が少ない。また「$Q$だけを使う中で最良」であって、$X$を使える判定より良いわけではない（\cref{cex:07-const}の定数の予測は較正されているが、誰も区別できない）。
+
+\subsection*{純便益}
+
+費用の絶対値は決めにくいが、「再発の確率が何\%を超えたら追加の検査をするか」という閾値$t$なら決められることがある。$t=c_{\mathrm{FP}}/(c_{\mathrm{FP}}+c_{\mathrm{FN}})$を$c$について解くと$c_{\mathrm{FP}}/c_{\mathrm{FN}}=t/(1-t)$で、閾値を決めることは費用の比を決めることになる。
+
+\begin{teigi}[純便益と決定曲線]\label{def:07-nb}
+$0<t<1$と判定$d\in\{0,1\}$について
+\[
+\mathrm{NB}_d(t)=P(d=1,Y=1)-\frac{t}{1-t}\,P(d=1,Y=0)
+\]
+を\emphx{純便益}（net benefit）という。$t$を横軸にした曲線を\emphx{決定曲線}（decision curve）という。
+\end{teigi}
+
+\begin{meidai}[純便益と費用]\label{prop:07-nb}
+$c_{\mathrm{FP}}/c_{\mathrm{FN}}=t/(1-t)$のとき、「全員を陰性とする」場合の期待費用から判定$d$の期待費用を引いた値は$c_{\mathrm{FN}}\,\mathrm{NB}_d(t)$である。全員を陽性とする場合は$\mathrm{NB}=(\pi-t)/(1-t)$である。\ \Shoumei
+\end{meidai}
+
+\begin{proof}
+全員を陰性とすると費用は$c_{\mathrm{FN}}\pi$。判定$d$の費用は$c_{\mathrm{FP}}P(d=1,Y=0)+c_{\mathrm{FN}}P(d=0,Y=1)$で、$P(d=0,Y=1)=\pi-P(d=1,Y=1)$である。引いて$c_{\mathrm{FN}}$でくくる。全員陽性では$\pi-(1-\pi)t/(1-t)=(\pi-t)/(1-t)$。
+\end{proof}
+
+\noindent したがって、同じ$t$で純便益が大きい判定ほど、期待費用が小さい。$Q$が較正されていれば、\cref{prop:07-threshold}より、$\ind_{\{Q>t\}}$の純便益は「全員陰性」の0と「全員陽性」の$(\pi-t)/(1-t)$のどちらよりも小さくならない（どちらも$Q$の関数としての判定だからである）。較正されていない予測では、0を下回ることがある。\cref{fig:07-dca}で、\cref{tab:07-data}の予測は$t=0.6$で$0.11-0.09\times1.5=-0.025$となり、何もしないより悪い。
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=120mm,height=60mm,xmin=0,xmax=0.75,ymin=-0.06,ymax=0.36,
+  xlabel={閾値 $t$},ylabel={純便益},
+  label style={font=\small},tick label style={font=\footnotesize},
+  legend style={font=\footnotesize,draw=none},samples=25]
+\addplot[bkblue,thick,domain=0.001:0.1] {0.35-0.65*x/(1-x)};
+\addlegendentry{元の予測}
+\addplot[bkorange,thick,densely dashed,domain=0.001:0.2] {0.35-0.65*x/(1-x)};
+\addlegendentry{割合に直した予測}
+\addplot[gray,domain=0.001:0.41] {(0.35-x)/(1-x)};
+\addlegendentry{全員陽性}
+\addplot[black,dotted,thick,domain=0:0.75] {0};
+\addlegendentry{全員陰性}
+\addplot[bkblue,thick,domain=0.1:0.3,forget plot] {0.27-0.33*x/(1-x)};
+\addplot[bkblue,thick,domain=0.3:0.5,forget plot] {0.21-0.19*x/(1-x)};
+\addplot[bkblue,thick,domain=0.5:0.7,forget plot] {0.11-0.09*x/(1-x)};
+\addplot[bkblue,thick,domain=0.7:0.75,forget plot] {0.06-0.04*x/(1-x)};
+\addplot[bkorange,thick,densely dashed,domain=0.2:0.3,forget plot] {0.27-0.33*x/(1-x)};
+\addplot[bkorange,thick,densely dashed,domain=0.3:0.5,forget plot] {0.21-0.19*x/(1-x)};
+\addplot[bkorange,thick,densely dashed,domain=0.5:0.6,forget plot] {0.06-0.04*x/(1-x)};
+\addplot[bkorange,thick,densely dashed,domain=0.6:0.75,forget plot] {0};
+\end{axis}
+\end{tikzpicture}
+\caption{\cref{tab:07-data}の決定曲線。予測値が境目になる$t$で曲線は跳ぶ（跳びの縦線は描かない）。元の予測（実線）は、$t$が$0.55$を超えると図の右端まで0を下回る。各値を実際の割合に直した予測（破線）は、このデータの上では較正されているので、0と「全員陽性」を下回らない。}\label{fig:07-dca}
+\end{figure}
+
+決定曲線は「その$t$を使う人にとって、式を使う価値があるか」を示す。どの$t$が適切かは、曲線からは決まらない。臨床予測モデルとしての検証の手順は MS1 第17章（予定）で扱う。
+
+\section{有病率が違う場面への補正}\label{sec:07-shift}
+
+病気の人と健康な人を同数集めたデータで作った式は、有病率が5\%の場面では確率を高く言いすぎる。直せるのは、\textbf{各群の中の説明変数の分布が同じで、群の割合だけが違う}ときである。この状況をラベルシフト（label shift）や事前確率のずれという。
+
+\begin{teiri}[事前確率の補正]\label{thm:07-shift}
+次を仮定する。(H1) 学習の分布$P_{\mathrm{tr}}$と使う場面の分布$P$で、$Y=k$を与えた$X$の分布$\nu_k$（$k=0,1$）が同じ。(H2) $0<\pi_{\mathrm{tr}}<1$、$0<\pi<1$。$\eta_{\mathrm{tr}}$、$\eta$をそれぞれの事後確率、$w_1=\pi/\pi_{\mathrm{tr}}$、$w_0=(1-\pi)/(1-\pi_{\mathrm{tr}})$とする。このとき$P$の下でa.s.に
+\[
+\eta(X)=g(\eta_{\mathrm{tr}}(X)),\qquad g(e)=\frac{w_1e}{w_1e+w_0(1-e)} .
+\]
+オッズの形では
+\[
+\frac{\eta}{1-\eta}=\frac{\eta_{\mathrm{tr}}}{1-\eta_{\mathrm{tr}}}\times\frac{\pi/(1-\pi)}{\pi_{\mathrm{tr}}/(1-\pi_{\mathrm{tr}})}
+\]
+（両辺が$\infty$の場合を含む）。\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+(K3)より$\nu_k$は$\mu=\nu_0+\nu_1$に関する密度$f_k$をもつ。$P_{\mathrm{tr}}$では、「$Y$が確率$\pi_{\mathrm{tr}}$で1、その下で$X$の密度が$f_Y$」なので、$X$の密度は$m_{\mathrm{tr}}=\pi_{\mathrm{tr}}f_1+(1-\pi_{\mathrm{tr}})f_0$である。どの集合$A$でも$P_{\mathrm{tr}}(X\in A,Y=1)=\int_A\pi_{\mathrm{tr}}f_1\,\dd\mu$だから、$m_{\mathrm{tr}}>0$の所で$\eta_{\mathrm{tr}}=\pi_{\mathrm{tr}}f_1/m_{\mathrm{tr}}$、$1-\eta_{\mathrm{tr}}=(1-\pi_{\mathrm{tr}})f_0/m_{\mathrm{tr}}$。(H1)より$P$でも同じ$f_k$が使え、密度は$m=\pi f_1+(1-\pi)f_0$である。(H2)より$m>0$と$m_{\mathrm{tr}}>0$は同じ集合なので、$\eta_{\mathrm{tr}}$は$P$の下でも定まる。そこで
+\[
+w_1\eta_{\mathrm{tr}}+w_0(1-\eta_{\mathrm{tr}})=\frac{\pi f_1+(1-\pi)f_0}{m_{\mathrm{tr}}}=\frac{m}{m_{\mathrm{tr}}},\qquad w_1\eta_{\mathrm{tr}}=\frac{\pi f_1}{m_{\mathrm{tr}}}.
+\]
+比をとると$\pi f_1/m=\eta$になる。オッズの式は、比の分子と分母を分けて書いたものである。
+\end{proof}
+
+\begin{kei}[閾値と較正]\label{cor:07-shift}
+\cref{thm:07-shift}の(H1)(H2)を仮定する。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $0<t<1$で、$\eta(x)>t$と$\eta_{\mathrm{tr}}(x)>t'$は同値である。$t'=\dfrac{tw_0}{w_1(1-t)+tw_0}$。
+\item (H3) $Q=\hat p(X)$が$P_{\mathrm{tr}}$の下で較正されているなら、$g(Q)$は$P$の下で較正されている。AUCは$Q$と同じである。
+\end{enumerate}
+\ \Shoumei
+\end{kei}
+
+\begin{proof}
+(a) $g(e)>t\iff w_1e(1-t)>tw_0(1-e)\iff e>t'$。(b) $Q$は$X$の関数だから、$Y$を与えた$Q$の分布も2つの集団で同じで、(H1)が$X$を$Q$に替えて成り立つ。$Q$についての学習側の事後確率は(H3)より$Q$なので、\cref{thm:07-shift}より$P$の下で$\E[Y\mid Q]=g(Q)$。$g$は$[0,1]$で狭義単調増加（$g'(e)=w_1w_0/\{w_1e+w_0(1-e)\}^2>0$）だから$\sigma(g(Q))=\sigma(Q)$で、$\E[Y\mid g(Q)]=g(Q)$。AUCは\cref{prop:07-invariant}による。
+\end{proof}
+
+\noindent(b)では、$\hat p$が真の$\eta_{\mathrm{tr}}$である必要はない。逆に、学習の分布で較正されていない$\hat p$に補正をかけても、較正されるとは限らない。
+
+\begin{reidai}[補正の計算]\label{reidai:07-shift}
+$\pi_{\mathrm{tr}}=0.5$で学習し較正された予測が$0.8$の人について、\cref{thm:07-shift}の仮定のもとで、有病率$0.1$の場面の確率を求めよ。新しい場面で閾値$0.5$を使うことは、元の予測のどの閾値にあたるか。
+\end{reidai}
+\begin{kaitou}{reidai:07-shift}
+$w_1=0.2$、$w_0=1.8$。$g(0.8)=0.16/(0.16+0.36)=4/13\approx0.308$。$t'=0.5\times1.8/(0.2\times0.5+0.5\times1.8)=0.9$。元の確率が$0.8$の人は、新しい場面では陽性の方が少ない。
+\end{kaitou}
+
+\subsection*{過剰標本化の後の補正}
+
+区分の割合が偏るとき、少ない方を複製する（過剰標本化）か、多い方を間引いて学習することがある。各群の中で、$X$によらず無作為に複製や間引きをすれば、変わるのは割合だけなので、学習の分布は(H1)を満たす。予測確率を元の集団の確率として使うには、同じ式で$\pi_{\mathrm{tr}}$（加工後の割合）から$\pi$（元の割合）へ戻す。$\eta$が分かっていれば、費用の違いは閾値を$t$にするだけで扱えるので、再標本化が必ず要るわけではない。ロジスティック回帰では、この補正はオッズの定数倍、すなわち切片をずらすことにあたる。なお、有限個のデータを複製しても情報は増えず、複製は分割の後に学習用の組の中で行う（第6章）。
+
+\subsection*{補正してはいけない場合}
+
+\begin{hanrei}[説明変数の分布だけが変わる]\label{cex:07-covshift}
+$X$は2つの値$a,b$をとり、$\eta(a)=0.1$、$\eta(b)=0.7$はどちらの集団でも同じとする。学習の集団では$P(X=b)=0.5$で陽性の割合は$0.4$、使う場面では$P(X=b)=0.1$で割合は$0.16$になる。割合が違うからと補正すると、$w_1=0.4$、$w_0=1.4$で、$b$の人の確率は$0.28/(0.28+0.42)=0.4$になる。正しい値は$0.7$のままである。ここでは(H2)は成り立つが(H1)が破れている。実際、$P(X=b\mid Y=1)$は学習で$0.35/0.4=0.875$、使う場面で$0.07/0.16\approx0.44$と違う。
+\end{hanrei}
+
+\noindent 割合の違いを見ただけでは、どちらの型か分からない。「原因（病気）があって測定値が出る」という状況で患者と対照の集め方の比だけを変えたなら(H1)は自然だが、重症度の構成や測定の方法が違えば崩れる。$\pi$が分からないとき、ラベルのない新しいデータから推定する方法もある\cite{saerens2002}が、(H1)を仮定したうえでの推定である。
+
+\section{較正の誤差の指標 ECE と有限標本の偏り}\label{sec:07-ece}
+
+\cref{prop:07-bin}の区分$B\in\{1,\dots,M\}$を使い、$\mathrm{ECE}_b=\E\abs{W_B-\bar Q}=\sum_mP(B=m)\,\abs{\E[Y-Q\mid B=m]}$を区分にまとめた\emphx{期待較正誤差}（expected calibration error、ECE）という。データ$(q_i,y_i)$からの推定値は
+\[
+\widehat{\mathrm{ECE}}=\sum_{m=1}^M\frac{n_m}{n}\abs{\bar y_m-\bar q_m}=\frac1n\sum_{m=1}^M\Bigl\lvert\sum_{i:\,b(q_i)=m}(y_i-q_i)\Bigr\rvert .
+\]
+ECE は採点規則の点ではない。全員に$\pi$と答える式でも0になる。値は区分の切り方によって変わり、区分を細かく分け直すと$\abs{u+v}\le\abs u+\abs v$により$\widehat{\mathrm{ECE}}$は小さくならない。
+
+\begin{meidai}[上向きの偏り]\label{prop:07-ecebias}
+(H1) $(Q_i,Y_i)$（$i=1,\dots,n$）は独立で$(Q,Y)$と同じ分布、(H2) 区分はデータと無関係に決める。このとき$\E\,\widehat{\mathrm{ECE}}\ge\mathrm{ECE}_b$。\ \Shoumei
+\end{meidai}
+
+\begin{proof}
+$D_m=\sum_i\ind_{\{B_i=m\}}(Y_i-Q_i)$とおくと$\widehat{\mathrm{ECE}}=\sum_m\abs{D_m}/n$。$\E\abs{D_m}\ge\abs{\E D_m}$で、(H1)(H2)より$\E D_m=n\,\E[\ind_{\{B=m\}}(Y-Q)]=n\,P(B=m)\,\E[Y-Q\mid B=m]$である。
+\end{proof}
+
+\begin{teiri}[完全に較正されていても0にならない]\label{thm:07-ece}
+(H1) $Q$は較正されている。(H2) $(Q_i,Y_i)$は独立で$(Q,Y)$と同じ分布。(H3) $M$個の区分はデータと無関係に決める。このとき$\mathrm{ECE}_b=0$で、$\E\,\widehat{\mathrm{ECE}}\le\frac12\sqrt{M/n}$。さらに$P(0<Q<1)>0$なら$\E\,\widehat{\mathrm{ECE}}>0$である。\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+(H1)より$\E[Y-Q\mid Q]=0$で、$B$は$Q$の関数だから$\mathrm{ECE}_b=0$。(H1)(H2)より、$Q_1,\dots,Q_n$を与えると$Y_i$は独立で成功確率$Q_i$のベルヌーイ分布に従う。このとき(H3)より$D_m$の条件付き平均は0、条件付き分散は$V_m=\sum_{i:B_i=m}Q_i(1-Q_i)\le n_m/4$。イェンセンの不等式より$\E[\abs{D_m}\mid Q_1,\dots,Q_n]\le\sqrt{V_m}\le\sqrt{n_m}/2$で、コーシー・シュワルツの不等式より$\sum_m\sqrt{n_m}\le\sqrt{M\sum_mn_m}=\sqrt{Mn}$。$n$で割れば上界が出る。$0<Q_1<1$のとき（確率は正）、$Q_1$の入る区分では$V_m>0$なので$D_m$は0でない値を正の確率でとる。よって平均は正である。
+\end{proof}
+
+\noindent 大きさの感じをつかむために、区分の中の予測がすべて$q$で$n_m$件なら、$\abs{D_m}/n_m$は二項分布の割合と$q$の差の絶対値である。$q=0.5$、$n_m=10$での平均は
+\[
+\frac{1}{10}\cdot\frac{2(1\cdot5+10\cdot4+45\cdot3+120\cdot2+210\cdot1)}{1024}=\frac{1260}{10240}\approx0.123.
+\]
+$n_m$が大きいと、中心極限定理により約$\sqrt{2q(1-q)/(\pi n_m)}$である（この$\pi$は円周率）。$Q$が$0.05,0.15,\dots,0.95$の10の値を等しい確率でとって較正されているとき、区分を幅0.1の10個にすると、二項分布の計算で$\E\,\widehat{\mathrm{ECE}}$は$n=100$で約$0.100$、$n=1000$で約$0.032$になる。区分の数を変えると、$n=100$で1区分なら$0.040$、50区分なら$0.206$である（どれも、$Q$は区分の中点を等しい確率でとるとした）。「ECE が0.05だから少し較正がずれている」という読み方は、$n$と区分の数を見なければできない。
+
+\section{較正のやり直し}\label{sec:07-recal}
+
+順位はよいが確率がずれている式は、出力に変換をかけて直せる（\emphx{再較正}、recalibration）。変換も推定するので、\textbf{別のデータ（較正用）が要る}。学習に使ったデータでは式の当てはまりがよすぎ、最後の評価用のデータで変換を決めれば漏れになる（第6章）。以下では$0<\hat p<1$とし、$z=\logit\hat p$と書く。
+
+\begin{description}[leftmargin=*]
+\item[温度] $\hat p_T=\sigma(z/T)$、$T>0$（temperature scaling）。$T>1$で確率は$\frac12$に近づく。母数は1つ。
+\item[切片と傾き] $\sigma(a+bz)$。$z$を説明変数にしたロジスティック回帰である（プラットの方法と呼ばれる形）。
+\item[単調回帰] 予測値の非減少な階段関数を当てはめる（isotonic regression）。
+\end{description}
+
+\noindent 温度の変換は$z$の狭義単調増加関数なので、2値の場合、順位、AUC、ROC曲線は変わらない（\cref{prop:07-invariant}）。$z/T>0$と$z>0$は同じなので、閾値$\frac12$の判定も変わらない。ほかの閾値の判定は変わる。切片と傾きの変換は、$b>0$なら順位を保ち、$b<0$なら逆にし（AUCは$1-\theta$）、$b=0$なら全員が同点になる。3区分以上の温度の変換はこの章では扱わない。
+
+\subsection{温度の当てはめ}
+
+確率モデルは「較正用の$z_i$を与えると、$Y_i$は独立に成功確率$\sigma(\beta z_i)$のベルヌーイ分布に従う」（$\beta=1/T$）である。1件の確率関数は$\sigma(\beta z_i)^{y_i}\{1-\sigma(\beta z_i)\}^{1-y_i}$（$y_i\in\{0,1\}$）、尤度はその積、対数尤度は
+\[
+\ell(\beta)=\sum_i\bigl\{y_i\beta z_i-\log(1+e^{\beta z_i})\bigr\}=-\sum_i\log\bigl(1+e^{-\beta d_i}\bigr),\qquad d_i=(2y_i-1)z_i
+\]
+（2番目の等号は$y_i=0,1$のそれぞれで確かめる）。これは負の対数損失の和である。
+
+\begin{meidai}[温度の最尤推定量の存在]\label{prop:07-temp}
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $d_i>0$の$i$と$d_j<0$の$j$がともにあれば、$\ell$は$\beta\in\R$でただ1つの最大点$\hat\beta$をもつ。$\hat\beta>0$となる必要十分条件は$\ell'(0)=\sum_iz_i(y_i-\tfrac12)>0$である。
+\item すべての$d_i\ge0$で、どれかが正なら、$\ell$は狭義単調増加で最大点がない（$T\to0$）。
+\end{enumerate}
+\ \Shoumei
+\end{meidai}
+
+\begin{proof}
+$\ell'(\beta)=\sum_iz_i\{y_i-\sigma(\beta z_i)\}$、$\ell''(\beta)=-\sum_iz_i^2\sigma(\beta z_i)\{1-\sigma(\beta z_i)\}$で、どれかの$z_i\ne0$なら$\ell''<0$（狭義凹）。(a) $\beta\to\infty$で$d_j<0$の項が、$\beta\to-\infty$で$d_i>0$の項が$-\infty$になり、他の項は0以下だから、$\ell\to-\infty$。連続で狭義凹なので最大点はただ1つある。$\ell'$は狭義単調減少で$\ell'(\hat\beta)=0$だから、$\hat\beta>0\iff\ell'(0)>0$。(b) $-\log(1+e^{-\beta d})$は$d>0$で狭義単調増加、$d=0$で定数である。
+\end{proof}
+
+\noindent(a)で$\hat\beta\le0$になれば、$T>0$の範囲に最尤推定量はない（予測の向きが較正用データと合っていない）。切片と傾きの当てはめでは、切片についてのスコア方程式から$\sum_i(y_i-\hat p^{\mathrm{new}}_i)=0$、つまり較正用データの上で予測の平均と陽性の割合が一致する（最尤推定量が存在する場合。完全分離があると存在しない。第4章の\cref{prop:04-sep}）。温度には切片がないので、この一致は保証されない。
+
+\subsection{単調回帰}
+
+較正用データの予測値の異なるものを$x_1<\dots<x_K$、値$x_k$の件数を$\omega_k>0$、結果の平均を$\bar y_k$とする。非減少な値$m_1\le\dots\le m_K$で$\sum_j(y_j-m(q_j))^2$を最小にすることは、$\sum_k\omega_k(\bar y_k-m_k)^2$を最小にすることと同じである（差は$m$によらない）。
+
+\begin{teiri}[隣どうしをまとめる手順]\label{thm:07-pava}
+(H1) $\omega_k>0$。(H2) 制約は$m_1\le\dots\le m_K$。このとき次が成り立つ。\ \Shoumei
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item 最小点$\hat m$がただ1つある。
+\item $\bar y_i>\bar y_{i+1}$なら$\hat m_i=\hat m_{i+1}$。
+\item 「$\bar y_i>\bar y_{i+1}$となる隣があれば、2つを件数$\omega_i+\omega_{i+1}$、平均$(\omega_i\bar y_i+\omega_{i+1}\bar y_{i+1})/(\omega_i+\omega_{i+1})$の1つにまとめる」を繰り返し、非減少になったら止める。まとめた組の平均を組の全部に与えたものが$\hat m$である。
+\end{enumerate}
+\end{teiri}
+
+\begin{proof}
+(a) 制約を満たす集合は空でない閉凸集合で、目的関数は(H1)より狭義凸、$\norm m\to\infty$で$\infty$になる。(b) $\hat m_i<\hat m_{i+1}$と仮定する。(i) $\hat m_i<\bar y_i$なら、$\hat m_i$を$\min(\bar y_i,\hat m_{i+1})$に上げても(H2)は保たれ、第$i$項は真に減る。(ii) $\hat m_i\ge\bar y_i$なら$\hat m_{i+1}>\hat m_i\ge\bar y_i>\bar y_{i+1}$なので、$\hat m_{i+1}$を$\hat m_i$に下げると(H2)は保たれ、第$i+1$項が真に減る。どちらも最小性に反する。(c) (b)より、制約に$m_i=m_{i+1}=c$を加えても最小点は変わらない。このとき
+\[
+\omega_i(\bar y_i-c)^2+\omega_{i+1}(\bar y_{i+1}-c)^2=(\omega_i+\omega_{i+1})(\bar y-c)^2+\text{（$c$によらない量）}
+\]
+（$\bar y$はまとめた平均）だから、点が1つ少ない同じ形の問題になる。$K$は有限なので手順は止まり、止まったときは$m=\bar y$が(H2)を満たし、目的関数の値が0だから最小である。
+\end{proof}
+
+\noindent 小さい例を手で解く。予測値$0.1,0.2,0.35,0.5,0.6,0.7,0.8,0.9$の8人の結果が$0,1,0,0,1,1,0,1$だったとする。2番目から4番目の$1,0,0$は、$(1,0)\to\frac12$、$(\frac12,0)\to\frac13$（件数3）とまとまる。6、7番目の$(1,0)\to\frac12$、さらに5番目の1と$\frac12$で$(1,\frac12)\to\frac23$（件数3）になる。結果は
+\[
+0,\ \tfrac13,\tfrac13,\tfrac13,\ \tfrac23,\tfrac23,\tfrac23,\ 1
+\]
+である。組の中の値は、その組の陽性の割合なので、\textbf{較正用のデータの上では}予測と割合がぴったり合う。
+
+単調回帰は同点を作るので、AUCは変わりうる。この例では、較正用データ上のAUCは$11/16$から$13/16$に変わる。新しいデータでは、同点になった組の中の順位の情報が失われる。また、0や1の値が出るので、新しいデータの対数損失は$\infty$になりうる。新しい予測値$q$には、階段関数として、$q$以下の最大の$x_k$の値（$q<x_1$なら$m_1$）を与える。
+
+\section{数値で確かめる}\label{sec:07-sim}
+
+\texttt{verify/sim\_ch07.py}は、ECE の偏りと、再較正の方法の比較を行う。合否の基準は実行の前にスクリプトに書いた。乱数のシードは3本（NumPy の \texttt{SeedSequence} から独立な流れを作る）、値は反復の平均と標準誤差（SE）である。
+
+\subsection*{ECE の偏り}
+
+完全に較正された予測（$Y$は確率$Q$で1）を作り、幅0.1の10区分で ECE を推定した（各条件$3\times4000$回）。
+\begin{center}\small
+\begin{tabular}{lccc}
+\toprule
+$Q$の分布 & $n$ & 推定値の平均（SE） & 理論値 \\
+\midrule
+10の中点を等確率 & 100 & 0.1004（0.0002） & 0.1003 \\
+10の中点を等確率 & 1000 & 0.0317（0.0001） & 0.0316 \\
+$(0,1)$の一様分布 & 100 & 0.1004（0.0002） & 計算していない \\
+$(0,1)$の一様分布 & 1000 & 0.0315（0.0001） & 計算していない \\
+\bottomrule
+\end{tabular}
+\end{center}
+真の誤差は0なのに、100件では平均で約0.1になる。件数を10倍にしても約3分の1になるだけである。
+
+\subsection*{再較正の比較}
+
+真の確率を$\eta=\sigma(z^*)$、$z^*\sim\Normal(0,1.5^2)$とし、式の出力$z$が、場面Aでは$2z^*$（言いすぎ。温度$T=2$で直る）、場面Bでは$2z^*+1.5$（言いすぎと偏り。温度だけでは直らない）とした。較正用の$n_{\mathrm{cal}}$件で変換を当てはめ、固定した評価用の2万点で、超過ブライアー$\E(\hat p-\eta)^2$（予測の式のブライアースコアから、真の確率を答えたときの値を引いた量）を測った（各条件$3\times200$回）。
+\begin{center}\small
+\begin{tabular}{llccc}
+\toprule
+場面 & $n_{\mathrm{cal}}$ & 温度 & 切片と傾き & 単調回帰 \\
+\midrule
+A & 100 & 0.0015 & 0.0036 & 0.0112 \\
+A & 1000 & 0.0001 & 0.0003 & 0.0021 \\
+A & 5000 & 0.00003 & 0.00007 & 0.0007 \\
+B & 100 & 0.0179 & 0.0034 & 0.0107 \\
+B & 1000 & 0.0166 & 0.0003 & 0.0021 \\
+B & 5000 & 0.0164 & 0.00007 & 0.0007 \\
+\bottomrule
+\end{tabular}
+\end{center}
+SE はどれも0.0002以下である。変換の形が正しいとき（場面Aの温度）は、母数が少ない方法ほど誤差が小さい。形が合わない場面Bの温度は、件数を増やしても0.016の超過が残る。単調回帰は形を仮定しない分、件数が少ないと誤差が大きく、件数を増やすと減る。評価点のAUCは、温度では変わらず、単調回帰では平均で$n_{\mathrm{cal}}=100$のとき0.013、5000のとき0.001下がった。単調回帰が評価点に0か1の確率を与える割合は、100件で約19\%、5000件で約2\%だった。この回数では、対数損失は無限大になりうる。基準は、1回目の実行で全部満たした。実行環境は Python 3.12.5、NumPy 1.26.4、SciPy 1.13.1 である。結果はこの作り方の下のもので、どの方法がよいかの一般的な主張ではない。
+
+\section{結果を読むときの整理}\label{sec:07-report}
+
+4つの道具は、別の問いに答える。
+\begin{center}\small
+\begin{tabular}{L{36mm}L{62mm}L{54mm}}
+\toprule
+道具 & 答える問い & 答えないこと \\
+\midrule
+信頼性の図、ECE & 言った確率は割合と合うか & 人を区別できるか \\
+ROC曲線、AUC & 順位は正しいか & 確率の値が正しいか、判定の利益 \\
+ブライアー、対数損失 & 確率の予測として全体にどれだけよいか & ずれの原因（分解して調べる） \\
+決定曲線 & その閾値で使う価値があるか & どの閾値を選ぶべきか \\
+\bottomrule
+\end{tabular}
+\end{center}
+どれも手元の評価用データから求めた\textbf{推定値}で、不確かさを持つ。比べるときは同じデータで比べ、差の不確かさを示す。閾値や再較正の方法を評価用データを見て選べば、楽観が入る（第6章）。打ち切りのある生存時間のブライアースコアやc統計量は SV3 第13章（予定）で扱う。ロジスティック回帰の適合度の検定（ホスマー・レメショウ）は既存ノート「ロジスティック回帰」にあり、これは区分ごとの較正の検定である。
+
+\section{章末まとめ}
+\begin{summarybox}
+\begin{itemize}
+\item 較正は$\E[Y\mid\hat p(X)]=\hat p(X)$（a.s.）。$\hat p(X)=\eta(X)$なら較正されるが、逆は成り立たない。
+\item ブライアースコアと対数損失は strictly proper。これは平均の性質で、有限個の結果では順位が入れ替わりうる。
+\item 予測値が有限個なら$\mathrm{BS}=\mathrm{REL}-\mathrm{RES}+\mathrm{UNC}$。連続でも母集団で$\E(Q-W)^2-\Var W+\pi(1-\pi)$。
+\item AUCは順位の指標で、狭義単調増加の変換と、各群の中のスコアの分布を保つ有病率の変化では変わらない。適合率は有病率で変わる。
+\item 較正された予測なら、その値だけを使う判定のうち、閾値$c_{\mathrm{FP}}/(c_{\mathrm{FP}}+c_{\mathrm{FN}})$が最良（当たりの費用は0）。
+\item 各群の中の$X$の分布が同じで割合だけが違い、両方の割合が0と1の間なら、オッズに事前オッズの比を掛けて直せる。
+\item データが独立同分布で区分を先に決めるなら、ECE の推定値の平均は区分の母集団の値以上になる。さらに完全に較正され、$0<Q<1$となる確率が正なら、平均は正になる。
+\item 再較正は別のデータで行う。2値の温度の変換は順位を変えず、単調回帰は同点を作る。
+\end{itemize}
+\end{summarybox}
+
+\noindent\textbf{訳語}：較正（calibration）、採点規則（scoring rule）、ブライアースコア（Brier score）、対数損失（log loss）、精緻さ（refinement）、分解能（resolution）、適合率（precision）、再現率（recall）、決定曲線（decision curve）、純便益（net benefit）、期待較正誤差（expected calibration error）、再較正（recalibration）、単調回帰（isotonic regression）、事前確率のずれ（prior probability shift、label shift）。proper scoring rule と strictly proper は、日本語の訳が定まっていないので英語のまま使う。
+
+\begin{linkbox}
+\textbf{この冊}：第1章の\cref{prop:01-prob}と\cref{cor:01-binary}の続きで、第4章の代理損失の性質（classification-calibrated）とは別の「較正」を扱った。第6章で後に回した割合の補正は\cref{sec:07-shift}にある。予測の区間の保証は ML2 第13章（予定）。\textbf{既存のノート}：「統計指標」（混同行列、ROC曲線）、「ロジスティック回帰」、「判別分析」、「交差検証」。\textbf{ほかの冊}：臨床予測モデルの検証は MS1 第17章（予定）、打ち切りのある場合は SV3 第13章（予定）。\textbf{文献}：ブライアースコアは\cite{brier1950}、分解は\cite{murphy1973}、proper scoring rule の一般論は\cite{gneiting2007}、AUCと順位は\cite{bamber1975,hanley1982}、決定曲線は\cite{vickers2006}、事前確率の調整は\cite{saerens2002}、単調回帰の手順は\cite{ayer1955}、分類器への利用は\cite{zadrozny2002}、温度の変換は\cite{guo2017}、ECE の推定の問題は\cite{kumar2019}の主題である。これらは書誌を確かめただけで、本文は読んでいない。
+\end{linkbox}
+
+\section{演習}\label{sec:07-ex}
+\begin{enshu}\label{enshu:07-A1}\Nan{A}（目安8分。道具：\cref{cor:07-brierlog}）\quad
+4人の予測確率が$0.8,0.6,0.3,0.1$で、結果が順に$1,0,1,0$だった。ブライアースコアの平均と対数損失の平均を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:07-A2}\Nan{A}（目安10分。道具：\cref{prop:07-mw}）\quad
+陽性4人のスコアが$0.9,0.6,0.6,0.3$、陰性5人が$0.6,0.4,0.2,0.1,0.1$である。(1) AUCを組の数え上げと順位の和の両方で求めよ。(2) スコアが$0.5$を超えたら陽性とするときの再現率と適合率を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:07-A3}\Nan{A}（目安8分。道具：\cref{def:07-nb}）\quad
+見逃しの費用が誤って陽性とする費用の9倍である。1000人中200人が陽性の評価用データで、ある判定は真陽性180人、偽陽性240人だった。閾値$t$を求め、この判定と「全員陽性」の純便益を比べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:07-B1}\Nan{B}（目安20分。道具：\cref{def:07-proper}）\quad
+$y\in\{0,1\}$、$q\in[0,1]$について$S(y,q)=1-\dfrac{qy+(1-q)(1-y)}{\sqrt{q^2+(1-q)^2}}$（球面の採点）が strictly proper であることを示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:07-B2}\Nan{B}（目安20分。道具：\cref{thm:07-shift}）\quad
+陽性と陰性を同数ずつ集めたデータで学習し、その分布で較正された予測$\hat p$がある。使う場面の有病率は$0.02$で、各群の中の説明変数の分布は同じとする。(1) $\hat p=0.9$の人の使う場面での確率を求めよ。(2) 使う場面の確率が$0.2$を超える人を陽性とするには、$\hat p$の閾値をいくらにするか。(3) 別の場面を考える。学習の集団と使う集団の有病率が違うが、原因は年齢構成の違いで、年齢は説明変数の1つであり、説明変数を与えた確率$\eta(x)$はどちらの集団でも同じである。学習の分布で$\hat p=\eta$のとき、この補正をすべきか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:07-B3}\Nan{B}（目安20分。道具：\cref{thm:07-murphy}）\quad
+予測値$0.2,0.5,0.9$の人がそれぞれ$50,30,20$人いて、陽性は順に$5,18,16$人だった。$\mathrm{BS}$を分解し、予測値を各組の陽性の割合に置き換えたときの$\mathrm{BS}$を求めよ。後者を予測の性能として報告してよいか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:07-B4}\Nan{B}（目安20分。道具：\cref{thm:07-popdecomp}）\quad
+$Y\in\{0,1\}$、$Q\in[0,1]$とする。(1) $Q$が較正されていれば$\E[Y-Q]=0$と$\E[(Y-Q)Q]=0$が成り立つことを示せ。(2) $Q$が$0.2,0.5,0.8$を確率$\frac13$ずつでとり、$\E[Y\mid Q]$が順に$0.3,0.3,0.9$とする。(1)の2つの式が成り立つが較正されていないことを示し、$\E(Q-W)^2$と$\Var W$を求めよ（$W=\E[Y\mid Q]$）。
+\end{enshu}
+
+\begin{enshu}\label{enshu:07-B5}\Nan{B}（目安20分。道具：\cref{thm:07-pava,prop:07-mw}）\quad
+予測値が$0.1,0.2,\dots,0.7$の7人の結果が順に$1,0,0,1,0,1,1$である。非減少な値で二乗誤差の和を最小にする解を求め、当てはめの前後で、このデータの上のAUCを比べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:07-B6}\Nan{B}（目安15分。道具：\cref{thm:07-ece}の設定）\quad
+4件の予測がすべて$0.5$で、結果は独立に確率$0.5$で1になる。(1) 全体を1区分にしたときの$\E\,\widehat{\mathrm{ECE}}$を求め、\cref{thm:07-ece}の上界と比べよ。(2) 4件を、結果を見ずに決めた2件ずつの2区分に分けるとどうなるか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:07-C1}\Nan{C}（目安60分。道具：\cref{def:07-proper}）\quad
+$S$を proper な採点規則で、$G(e)=S(e,e)$が$[0,1]$で有限かつ有界とする。$Y\in\{0,1\}$、$Q$を$[0,1]$値の確率変数、$W=\E[Y\mid Q]$、$\pi=P(Y=1)$とし、$d(e,q)=S(e,q)-G(e)$とおく。
+\begin{enumerate}[label=(\arabic*),leftmargin=*]
+\item $\E\,S(Y,Q)=\E\,S(W,Q)$を示せ。
+\item $G$は凹であることを示せ。
+\item $\E\,S(Y,Q)=\E\,d(W,Q)-\{G(\pi)-\E\,G(W)\}+G(\pi)$の各項について、$\E\,d(W,Q)\ge0$と$G(\pi)-\E\,G(W)\ge0$を示せ。
+\item $S$が strictly proper のとき、2つの項が0になる条件をそれぞれ述べて示せ（$\E\,d(W,Q)$については有限な値の意味で考える）。
+\item 対数損失では第1の項がカルバック・ライブラー情報量の平均になることを示せ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:07-C2}\Nan{C}（目安50分。道具：\cref{thm:07-shift,thm:07-popdecomp}）\quad
+学習の分布では陽性の割合が$\frac12$で、予測$Q$は$0.2,0.8$を確率$\frac12$ずつでとり、較正されている。使う場面では、陽性の割合が$0.1$で、各群の中の説明変数の分布は同じとする。
+\begin{enumerate}[label=(\arabic*),leftmargin=*]
+\item $P(Q=0.8\mid Y=1)$と$P(Q=0.8\mid Y=0)$を求めよ。
+\item 使う場面の$Q$の分布と、$\E[Y\mid Q]$を求めよ。
+\item 使う場面で、補正前の$Q$と補正後の予測のブライアースコアを求め、差が何の量かを述べよ。
+\item 費用が等しい（$t=\frac12$）とき、「$Q>\frac12$なら陽性」と、補正後の予測に同じ閾値を使う判定の純便益を求めよ。
+\item AUCと、閾値$\frac12$（補正前の$Q$で）の適合率を、2つの場面で求めよ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:07-C3}\Nan{C}（目安60分。道具：\cref{def:07-auc}）\quad
+$X$は有限個の値をとり、$0<\pi<1$、$m(x)=P(X=x)>0$、$\eta(x)=P(Y=1\mid X=x)$とする。
+\begin{enumerate}[label=(\arabic*),leftmargin=*]
+\item どのスコア$s$についても、そのAUCは$\eta(X)$をスコアにしたときのAUC以下であることを示せ。
+\item 等号が成り立つ必要十分条件を求めよ。
+\item 較正された予測でAUCが最大のもの、較正されていないがAUCが最大のもの、較正されているがAUCが$\frac12$のものを、それぞれ1つ挙げよ。
+\end{enumerate}
+\end{enshu}
