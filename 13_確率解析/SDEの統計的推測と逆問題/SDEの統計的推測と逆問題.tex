@@ -250,7 +250,7 @@
 \end{titlepage}
 \frontmatter
 \chapter{この本について}
-確率微分方程式（SDE）の理論の多くは、係数が与えられたときに解がどう振る舞うかを調べる。この冊は逆向きの問いを扱う。得られたデータから、ドリフトや拡散係数の何が、どの精度で、どの仮定のもとで分かるのか。序章と全13章の予定で、いま書いてあるのは序章、第1章、第3章、第6章、第7章、第8章、第9章、第11章である。前半（序章から第5章）は道を直接観測できる場合、後半（第6章から第13章）は時間平均、雑音、1時点だけの観測と、識別可能性、逆問題を扱う。
+確率微分方程式（SDE）の理論の多くは、係数が与えられたときに解がどう振る舞うかを調べる。この冊は逆向きの問いを扱う。得られたデータから、ドリフトや拡散係数の何が、どの精度で、どの仮定のもとで分かるのか。序章と全13章の予定で、いま書いてあるのは序章、第1章、第3章、第6章、第7章、第8章、第9章、第11章、第12章である。前半（序章から第5章）は道を直接観測できる場合、後半（第6章から第13章）は時間平均、雑音、1時点だけの観測と、識別可能性、逆問題を扱う。
 
 読者には、微積分、線形代数、微分方程式と、統計検定1級程度の数理統計を学んでいることを想定する。確率解析はPR3とPR4の範囲を引用する。同じ証明は繰り返さず、「PR4 定理7.7」のように、冊の略号と番号で示す。番号のない引用は、まだ書いていない章への予告である。
 
@@ -6266,6 +6266,707 @@ $h(v)=\log v+v_0/v$は$v=v_0$で最小値$\log v_0+1$をとり、最後の項は
 \noindent\textbf{採点基準（10点）。}厳密な尤度と端の扱い2点、(2)の条件つき期待値と不等式3点、(3)3点、(4)不足している条件2点。
 \end{kaitou}
 
+% ===== ch12.tex =====
+% 第10章は後で書くので、章番号を 12 にそろえる
+\setcounter{chapter}{11}
+\providecommand{\ran}{\operatorname{Ran}}% 値域
+\chapter{逆問題としての一般論}\label{ch:12}
+
+ここまでの章では、モデルの母数を決めるとデータの法則が決まり、その逆向きに母数を推し量ってきた。この向きの違いを一般の形で整理するのがこの章である。母数からデータ（または、その法則）を計算する向きを\emphx{順問題}、データから母数を求める向きを\emphx{逆問題}という。順問題が簡単でも、逆問題は難しいことがある。最初の例で見る。
+
+長さ$1$の棒の両端を温度$0$に保ち、時刻$0$の温度分布$f$を与える。熱方程式$\partial_tu=\partial_x^2u$を解いて時刻$T=0.01$の温度分布を求めるのが順問題である。\cref{fig:12-heat}の左は、初期の形を2つ描いたものである。一方は$\sin\pi x$、他方はそれに細かい波$\tfrac12\sin8\pi x$を重ねた。右が時刻$T$の形で、2つは目で見分けられない。細かい波は、時間が経つと指数的に小さくなり、この例では$\tfrac12e^{-64\pi^2T}$（約$0.0009$）まで縮む。したがって、時刻$T$の形を少しでも誤差をもって測ると、初期の形の細かい波があったかどうかは分からない。
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[name=a,width=7.2cm,height=4.4cm,title={時刻$0$},xlabel={$x$},ymin=-0.6,ymax=1.6,xmin=0,xmax=1,samples=161,domain=0:1,legend style={font=\scriptsize,at={(0.5,0.04)},anchor=south}]
+\addplot[bkblue,thick]{sin(180*x)};\addlegendentry{$\sin\pi x$}
+\addplot[bkred]{sin(180*x)+0.5*sin(8*180*x)};\addlegendentry{波を重ねる}
+\end{axis}
+\begin{axis}[at={(a.south east)},xshift=1.3cm,width=7.2cm,height=4.4cm,title={時刻$T=0.01$},xlabel={$x$},ymin=-0.6,ymax=1.6,xmin=0,xmax=1,samples=161,domain=0:1]
+\addplot[bkblue,thick]{0.90601*sin(180*x)};
+\addplot[bkred,dashed]{0.90601*sin(180*x)+0.5*0.001806*sin(8*180*x)};
+\end{axis}
+\end{tikzpicture}
+\caption{熱方程式の順問題。左の2つの初期値は大きく違うが、右の時刻$0.01$の温度はほとんど同じになる（係数は$e^{-\pi^2\times0.01}$と$e^{-64\pi^2\times0.01}$）。}
+\label{fig:12-heat}
+\end{figure}
+
+この章の問いは次の4つである。データから母数が「決まる」とはどういうことで、「安定に決まる」とはどういうことか。安定でない問題には何を加えればよいか。フォッカープランク方程式（FP方程式）を順問題とする推定では、勾配をどう計算するか。到達時刻だけのデータからは何が言えるか。
+
+\begin{goalbox}
+\begin{enumerate}
+\item 順写像を書き下し、存在・一意性・連続性を、識別可能性と推定量の一致性に対応させて説明できる。
+\item 後退熱方程式が非適切であることを、特異値と固有関数展開で証明できる。
+\item 正則化と事前分布の対応を、有限次元の線形・正規の場合に全部計算でき、無限次元で崩れる点を指摘できる。
+\item FP方程式を順問題とする目的関数の勾配を、随伴方程式で計算できる。
+\item 合成データの作り方の誤り（inverse crime）と、正則化なしの推定の不安定を避けられる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad 序章、第8章（識別可能性）、第9章（周辺分布からの推測）。M7 第28章（コンパクト作用素の特異値分解、ピカールの条件、チホノフ正則化）。PR6 第1章、第4章（FP方程式、境界条件）、第10章（初到達時刻）。PR5 第5章（到達時刻の密度）。SV1 第3章（打ち切りの尤度）。MB6 第3章（常微分方程式の感度の方程式）。この冊の第2、4、5、10章の結果は使わない。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{この章の記号}\label{tab:12-symbols}
+\begin{tabular}{L{34mm}L{118mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$G$、$\Theta$、$Y$、$y$ & 順写像、母数の集合、データの空間、データ \\
+$H=L^2(0,1)$、$e_k(x)=\sqrt2\sin k\pi x$ & 状態の空間と、ディリクレ条件の固有関数 \\
+$D>0$、$\lambda_k=D\pi^2k^2$、$\sigma_k=e^{-\lambda_kT}$ & 熱伝導率（拡散係数。$a=2D$）、固有値、特異値 \\
+$A_T$ & 時刻$T$まで熱方程式を解く作用素 \\
+$\alpha$ & この章では正則化の強さ（ドリフトの母数には$\theta$を使う） \\
+$\delta$ & データの雑音の大きさ（第6章の露光幅とは別） \\
+$\xi_k$、$\eta$ & 独立な標準正規の列、観測の雑音 \\
+$\mu_0$、$\mu^y$、$\Phi(\theta;y)$、$Z(y)$ & 事前分布、事後分布、ポテンシャル（負の対数尤度）、正規化定数 \\
+$d_{\mathrm H}$ & ヘリンジャー距離（\cref{def:12-hellinger}） \\
+$[l,r]$、$b(x,\theta)$、$a(x)$ & 反射壁をもつ区間、ドリフト、拡散の係数 \\
+$p_\theta(t,x)$、$s=\partial_{\theta_j}p$、$u$ & 密度、感度、随伴変数 \\
+$\psi_k$、$\pi_{mk}$、$\Phi_m$ & 時刻$t_m$の観測のなめらかな区分、その確率、時刻ごとの目的関数の項 \\
+$S$、$\mu$、$\varsigma$、$\tau$ & 到達水準、ドリフト、拡散係数（\cref{sec:12-hit}の中だけ）、到達時刻 \\
+\bottomrule
+\end{tabular}
+\par\smallskip\raggedright 同じ字を別の意味で使う箇所がある。$\lambda_k$は固有値（ハザードではない）、$\mu_0$と$\mu^y$は測度、\cref{sec:12-hit}の$\mu$はドリフト、$p$は密度、$\psi_k$は区分である。
+\end{minipage}\end{center}
+
+\section*{証明なしに使う事実}
+ほかの章・冊の次の結果を引く。引用する箇所で仮定を確かめる。
+\begin{itemize}
+\item M7 定理8.2(iii)（コンパクト作用素のノルム極限はコンパクト）、M7 命題28.23（値域が無限次元のコンパクト作用素の逆は有界でない）、定理28.24（ピカールの条件）、定理28.25（チホノフの解）、定理28.27〜28.29（誤差、収束、収束の速さ）、定理28.33（不一致原理の収束）。
+\item PR6 定理4.2（区間の境界条件の対応）、定理4.4（吸収した過程の密度）。PR5 定理5.25（ドリフトの違う到達時刻の密度）。
+\item SV1 定理3.10（ランダム打ち切り下の尤度）。第8章の\cref{def:08-ident,thm:08-hit}、序章の\cref{hodai:00-same}。
+\item 大数の強法則と、単調収束定理・優収束定理。
+\end{itemize}
+
+% ======================================================
+\section{順問題と適切性}\label{sec:12-hadamard}
+
+\subsection{順写像}
+観測が何を見ているかを、母数の集合$\Theta$から観測の空間$Y$への写像$G$で書く。$G(\theta)$を母数$\theta$のときのデータ（雑音を除いた値、あるいはデータの法則）とする。データの法則を値にとる場合、$G(\theta)=P_\theta$である。第8章の\cref{def:08-ident}は、この$G$の単射性のことだった。定義を一般の形で書く。
+
+\begin{teigi}[適切性]\label{def:12-wellposed}
+$\Theta$と$Y$を距離空間、$G:\Theta\to Y$を写像とする。方程式$G(\theta)=y$が（アダマールの意味で）\emphx{適切}（well-posed）であるとは、次の3つが成り立つことをいう。(i) \emphx{存在}：すべての$y\in Y$に解がある。(ii) \emphx{一意}：解は高々1つである。(iii) \emphx{安定}：逆写像$G^{-1}:Y\to\Theta$が連続である。1つでも欠けるとき\emphx{非適切}（ill-posed）という。
+\end{teigi}
+
+当てはまる例は、$Y=\Theta=\R^p$で$G(\theta)=A\theta$（$A$は正則な行列）である。紛らわしいが当てはまらない例は、$A$がコンパクトで値域が無限次元の場合で、単射でも(iii)が成り立たない（M7 命題28.23）。行列で条件数が大きいのは\emphx{悪条件}であって非適切ではないので、区別する。
+
+3つの条件は、統計の言葉と次のように対応する。ただし、どれも対応であって同じ主張ではない。
+\begin{center}\small
+\begin{tabular}{L{22mm}L{58mm}L{66mm}}
+\toprule
+アダマール & 統計で対応するもの & 壊れるとどうなるか \\
+\midrule
+存在 & モデルが正しい（データの法則が$G(\Theta)$に入る） & 「一番近い$G(\theta)$」を選ぶ問題に変える（擬似尤度、最小二乗） \\
+一意 & 識別可能性（\cref{def:08-ident}） & 一致推定量がない（\cref{hodai:00-same}） \\
+安定 & $G(\theta)$の近くにあるデータから$\theta$の近くの値が出る（一致性の一部） & 一意でも推定量が真値に近づかないことがある（\cref{cex:12-noncompact}） \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{コンパクトな母数の集合では安定になる}
+安定性は、母数の集合を絞ると回復する。これは推定量の一致性の最も基本的な形である。
+
+\begin{teiri}[コンパクト性のもとでの安定性と一致性]\label{thm:12-stable}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $\Theta$はコンパクトな距離空間（距離$d_\Theta$）、$(Y,d)$は距離空間。
+\item $G:\Theta\to Y$は連続。
+\item $G$は単射。
+\end{enumerate}
+このとき(a) $G^{-1}:G(\Theta)\to\Theta$は連続である。(b) さらに(H4) $Y$値の確率変数の列$\hat y_n$が$\theta_0\in\Theta$に対し$d(\hat y_n,G(\theta_0))\to0$（確率収束）をみたし、(H5) $\hat\theta_n$は$d(G(\theta),\hat y_n)$を$\Theta$上で最小にする$\Theta$値の確率変数とする。このとき$\hat\theta_n\to\theta_0$（確率収束）である。漸近の枠組みは$n\to\infty$で、$\hat y_n$の作り方によらない。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(a) 閉集合$F\subset\Theta$の逆写像による逆像は$G(F)$である。$F$はコンパクト（(H1)）で、(H2)より$G(F)$はコンパクト、したがって$G(\Theta)$の中で閉じている。(H3)で逆写像が定まるので、閉集合の逆像が閉じ、$G^{-1}$は連続である。
+(b) $\theta_0$の任意の開近傍$U$をとる。$\Theta\setminus U$はコンパクトで、空でなければ$g(\theta)=d(G(\theta),G(\theta_0))$は(H2)より連続、(H3)より$\Theta\setminus U$上で正だから、最小値$\eta>0$をもつ（空なら$\hat\theta_n\in U$は自明である）。$\hat\theta_n$の最小性（(H5)）から$d(G(\hat\theta_n),\hat y_n)\le d(G(\theta_0),\hat y_n)$なので、三角不等式で
+\[
+g(\hat\theta_n)\le d(G(\hat\theta_n),\hat y_n)+d(\hat y_n,G(\theta_0))\le 2\,d(\hat y_n,G(\theta_0)).
+\]
+$\hat\theta_n\notin U$なら$g(\hat\theta_n)\ge\eta$だから$d(\hat y_n,G(\theta_0))\ge\eta/2$となる。(H4)よりその確率は$0$に向かう。
+\end{proof}
+
+(H5)の最小点は、(H1)(H2)のもとで各標本点ごとに存在する。可測な選び方があることは仮定に含めた。
+
+\begin{rei}[定常分散から拡散の大きさを戻す]\label{rei:12-ou}
+平均へ引き戻す係数$\kappa_0>0$が既知の定常なオルンシュタイン・ウーレンベック過程$\dd X=-\kappa_0X\,\dd t+\varsigma\,\dd W$では、定常分散は$\varsigma^2/(2\kappa_0)$である。$\Theta=[s_1,s_2]$（$0<s_1<s_2$）、$G(\varsigma)=\varsigma^2/(2\kappa_0)$は連続で単射だから、(H1)〜(H3)が成り立つ。定常分散の推定量$\hat y_n$が確率収束すれば、$\hat\varsigma_n$も確率収束する。
+\end{rei}
+
+次の反例は、(H1)だけを外すと識別できても安定に戻せないことを示す。これがこの章の中心の現象である。
+
+\begin{hanrei}[識別できるが安定に復元できない]\label{cex:12-noncompact}
+$\Theta=\{\theta\in\ell^2:\norm\theta\le1\}$、$Y=\ell^2$、$G(\theta)=(\theta_k/k)_{k\ge1}$とする。$\Theta$は閉球だがコンパクトでない（(H1)だけを外す）。$G$は連続で単射である。$\theta_0=0$、データを決定論的に$\hat y_n=G(e_n)=e_n/n$（$e_n$は第$n$座標だけが$1$の列）とする。$\norm{\hat y_n-G(\theta_0)}=1/n\to0$で(H4)が成り立ち、$\hat\theta_n=e_n$は$\norm{G(\theta)-\hat y_n}$を$0$にする唯一の点である。しかし$\norm{\hat\theta_n-\theta_0}=1$で、$0$に向かわない。$\theta$は識別できる（$G$は単射）が、データの小さいずれが母数の大きいずれになる。
+\end{hanrei}
+
+ほかの仮定を1つだけ外した場合も壊れる。(H3)を外すと、$\Theta=[-1,1]$、$G(\theta)=\theta^2$で、$\theta_0=1/2$のとき$\hat\theta_n=-1/2$も最小点になれる。(H2)を外すと、$\Theta=[0,1]$で$G(0)=1$、$0<\theta<1$では$G(\theta)=\theta$、$G(1)=0$とする。$G$は単射だが$1$の近くで不連続である。$\theta_0=0$、$\hat y_n=1-1/n$（$n\ge2$）とすると$\hat\theta_n=1-1/n$が最小点（距離$0$）で、$\hat y_n\to1=G(0)$なのに$\hat\theta_n\to1\ne0$となる。
+
+\begin{pointbox}[要点]
+識別できること（$G$が単射）と安定に復元できること（逆写像が連続）は別である。母数の集合をコンパクトに絞れば後者も得られるが、収束の速さは定まらない。速さは$G$の逆がどれだけ悪いかで決まる。
+\end{pointbox}
+
+% ======================================================
+\section{後退熱方程式}\label{sec:12-heat}
+
+冒頭の例を定理にする。境界条件は両端で温度$0$（ディリクレ条件）に固定する。$H=L^2(0,1)$、ノルムは$\norm\cdot=\norm\cdot_{L^2}$、$e_k(x)=\sqrt2\sin k\pi x$（完全正規直交系）、$\lambda_k=D\pi^2k^2$とする。$f=\sum f_ke_k$に対し、時刻$T>0$の解は
+\[
+u(T,\cdot)=A_Tf=\sum_{k\ge1}e^{-\lambda_kT}f_ke_k
+\]
+である（$t>0$では級数を項ごとに微分でき、$\partial_tu=D\partial_x^2u$と境界条件をみたす）。順問題は$f\mapsto A_Tf$、逆問題は$g=A_Tf$から$f$を求める\emphx{後退熱方程式}である（\cref{fig:12-map}）。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[font=\small,box/.style={draw,rounded corners,align=center,minimum height=12mm,inner sep=4pt}]
+\node[box,fill=bkblue!6] (f) at (0,0) {初期値$f$\\$f_k$};
+\node[box,fill=bkgreen!8] (g) at (6,0) {時刻$T$の値$g=A_Tf$\\$g_k=e^{-\lambda_kT}f_k$};
+\draw[-{Stealth},thick] ([yshift=2.5mm]f.east)--node[above]{順問題：$e^{-\lambda_kT}$を掛ける}([yshift=2.5mm]g.west);
+\draw[{Stealth}-,thick,bkred] ([yshift=-2.5mm]f.east)--node[below]{逆問題：$e^{\lambda_kT}$を掛ける}([yshift=-2.5mm]g.west);
+\end{tikzpicture}
+\caption{固有関数の係数で見ると、順問題は縮小、逆問題は拡大である。拡大の倍率は$k$とともに限りなく大きくなる。}
+\label{fig:12-map}
+\end{figure}
+
+\begin{teiri}[後退熱方程式の非適切性]\label{thm:12-heat}
+(H1) $D>0$、$T>0$は定数。(H2) 境界条件は上のディリクレ条件。このとき次が成り立つ。漸近の枠組みは使わない。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $A_T:H\to H$はコンパクトで単射な自己共役作用素で、特異値は$\sigma_k=e^{-\lambda_kT}$（左右の特異ベクトルはともに$e_k$）である。
+\item $g\in H$が$A_Tf=g$の解をもつのは、$\sum_ke^{2\lambda_kT}g_k^2<\infty$のときに限る。$g_k=1/k$の$g\in H$は解をもたない。
+\item どの$\varepsilon>0$と$M>0$にも、$\norm{A_Tf_1-A_Tf_2}\le\varepsilon$かつ$\norm{f_1-f_2}\ge M$となる$f_1,f_2$がある。
+\item したがって逆写像$\ran A_T\to H$は連続でなく、$A_Tf=g$は非適切である。
+\end{enumerate}\Shoumei
+\end{teiri}
+\begin{proof}
+(a) $\sigma_k>0$が$0$に向かう。$A_T$は対角作用素だから対称で有界（$\norm{A_Tf}\le\sigma_1\norm f$）、したがって自己共役である。$n$項で打ち切った作用素$A_T^{(n)}$は有限階で、$\norm{A_T-A_T^{(n)}}\le\sigma_{n+1}\to0$だから、M7 定理8.2(iii)（値の空間$H$はバナッハ空間）よりコンパクトである。$A_Tf=0$なら全ての$k$で$\sigma_kf_k=0$で、$\sigma_k>0$より$f=0$。
+(b) M7 定理28.24を使う。(H1)は(a)、(H2)は$g\in H$である。条件(a)の$g\in\overline{\ran A_T}$は、$e_k\in\ran A_T$が完全系をなすので全ての$g$で成り立つ。条件(b)は$\sum g_k^2/\sigma_k^2<\infty$で、主張の式である。$g_k=1/k$では$\sum g_k^2<\infty$だが、項$e^{2\lambda_kT}/k^2$は$\to\infty$だから和は発散する。
+(c) $k$を$\varepsilon e^{\lambda_kT}\ge M$となるように大きくとる（$\lambda_k\to\infty$なので可能）。$f_1=0$、$f_2=\varepsilon e^{\lambda_kT}e_k$とすると$\norm{A_Tf_2}=\varepsilon$、$\norm{f_2}=\varepsilon e^{\lambda_kT}\ge M$。
+(d) (c)で$\varepsilon=1/n$、$M=1$とすると、$g_n=A_Tf_{2,n}\to0$だが$\norm{f_{2,n}}\ge1$である。値域の無限次元性（M7 命題28.23の(H2)）は(a)の$e_k\in\ran A_T$から出るので、そこからも同じ結論が出る。
+\end{proof}
+
+(H1)の$T>0$を外して$T=0$とすると$A_0$は恒等作用素で、逆は連続である。非適切になるのは、時間が経って情報が失われるからである。
+
+\begin{reidai}[誤差の拡大率]\label{reidai:12-factor}
+$\lambda_kT=k^2/2$となるように$D,T$を選ぶ。$k=4$のモードだけに誤差$\varepsilon=10^{-3}$がデータに混ざると、初期値の誤差はいくらになるか。
+\end{reidai}
+\begin{kaitou}{reidai:12-factor}
+\cref{thm:12-heat}(a)より倍率は$e^{\lambda_4T}=e^{8}$である。付表より$e^2=7.3891$なので、$e^8=(e^2)^4=7.3891^4\approx2981$。初期値の誤差は$10^{-3}\times2981\approx2.98$で、初期値の大きさが$1$程度なら役に立たない。
+\end{kaitou}
+
+(c)の列は、母数に何の制限もない場合の話である。$f$が$\sum\lambda_kf_k^2\le M^2$（導関数の大きさが有界）をみたす範囲に限れば、\cref{thm:12-stable}の(H1)を満たす（この集合は$L^2$でコンパクトである。証明は有限個の成分のコンパクト性と尾の一様な小ささによる）。ただし安定性の速さは$1/\log(1/\varepsilon)$という非常に遅いものになる（\cref{enshu:12-C1}）。
+
+% ======================================================
+\section{正則化}\label{sec:12-reg}
+
+\subsection{M7 第28章の結果を熱方程式に当てる}
+割り算が不安定なので、解の大きさに罰則を付けて$J_\alpha(f)=\norm{A_Tf-g}^2+\alpha\norm f^2$（$\alpha>0$）を最小にする。これが\emphx{チホノフ正則化}で、係数で書くと
+\begin{equation}\label{eq:12-tik}
+f_\alpha=\sum_k\frac{\sigma_k}{\sigma_k^2+\alpha}g_ke_k
+\end{equation}
+である。$1/\sigma_k$を$\sigma_k/(\sigma_k^2+\alpha)$に取り替えた形で、倍率は$\sigma=\sqrt\alpha$で最大$1/(2\sqrt\alpha)$になる。$A_T$は\cref{thm:12-heat}(a)よりコンパクトで単射だから、M7 第28章の定理がそのまま使える。
+\begin{center}\small
+\begin{tabular}{L{40mm}L{106mm}}
+\toprule
+定理 & 熱方程式で言えること（仮定の確認） \\
+\midrule
+定理28.25（解） & $J_\alpha$の最小点はただ1つで\cref{eq:12-tik}（$A_T$は有界） \\
+定理28.27（誤差） & 真の$f^\dagger$と$g=A_Tf^\dagger$、$\norm{g^\delta-g}\le\delta$なら、$\norm{f_\alpha^\delta-f^\dagger}\le\delta/(2\sqrt\alpha)+\norm{f_\alpha-f^\dagger}$ \\
+定理28.28（収束） & $\alpha\to0$かつ$\delta^2/\alpha\to0$なら、データの誤差が$\delta$以内の最悪の場合でも$f_\alpha^\delta\to f^\dagger$ \\
+定理28.29（速さ） & $f^\dagger_k=\sigma_k^{2\nu}w_k$（$0<\nu\le1$、$\sum w_k^2<\infty$）なら誤差は$O(\delta^{2\nu/(2\nu+1)})$ \\
+定理28.33（不一致原理） & $\tau>1$を固定し、$\norm{g^\delta}>\tau\delta$なら残差が$\tau\delta$となる$\alpha$を使う。$\delta\to0$で$f_\alpha^\delta\to f^\dagger$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+定理28.33の\emphx{不一致原理}（discrepancy principle。「相違原理」とも訳される）は、残差が雑音の大きさと同じ程度になるように$\alpha$を選ぶ方法である。速さの条件（定理28.29）は、熱方程式では$f^\dagger_k$が$e^{-2\nu\lambda_kT}$の速さで減ることを要求する。これは非常に強い滑らかさで、普通の初期値は満たさない。満たさないとき、速さは$1/\log(1/\delta)$の程度にとどまる（\cref{enshu:12-C1}）。
+
+\subsection{雑音が確率的な場合}
+定理28.27〜28.33の$\delta$はノルムの上界だった。統計では、雑音は確率的で、ノルムが有限でないことが多い。係数ごとに
+\begin{equation}\label{eq:12-seq}
+y_k=\sigma_kf_k+\delta\,\xi_k,\qquad\xi_k\ (k\ge1)\ \text{は独立な}\Normal(0,1)
+\end{equation}
+とする（\emphx{白色雑音}の系列モデル。$\sum\delta^2\xi_k^2=\infty$ a.s.なので、雑音は$\ell^2$の元でない）。漸近は$\delta\to0$（雑音が小さくなる枠組み）である。
+
+\begin{meidai}[白色雑音での平均2乗誤差]\label{prop:12-white}
+(H1) $(f_k)\in\ell^2$。(H2) $\sigma_k>0$、$\sum_k\sigma_k^2<\infty$。(H3) データは\cref{eq:12-seq}。(H4) $\alpha>0$で$\hat f_k=\sigma_ky_k/(\sigma_k^2+\alpha)$。このとき$\hat f=(\hat f_k)$は$L^2$の意味で$\ell^2$に収束し、
+\begin{equation}\label{eq:12-mse}
+\E\norm{\hat f-f}^2=\sum_k\Bigl(\frac{\alpha}{\sigma_k^2+\alpha}\Bigr)^2f_k^2+\delta^2\sum_k\frac{\sigma_k^2}{(\sigma_k^2+\alpha)^2}.
+\end{equation}
+さらに$\alpha=\alpha(\delta)\to0$かつ$\delta/\alpha\to0$なら、$\E\norm{\hat f-f}^2\to0$（平均2乗収束）である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$\hat f_k-f_k=-\dfrac{\alpha}{\sigma_k^2+\alpha}f_k+\dfrac{\delta\sigma_k}{\sigma_k^2+\alpha}\xi_k$。第1項は決まった値、第2項は平均$0$だから、2乗の平均は2乗の和に分かれる。(H1)より第1項の2乗和は$\norm f^2$以下、(H2)より第2項の分散の和は$\delta^2\sum\sigma_k^2/\alpha^2<\infty$だから、部分和は$L^2(\Omega;\ell^2)$のコーシー列で、単調収束定理で\cref{eq:12-mse}が出る。偏り（第1の和）は、各項が$f_k^2$以下で、(H2)の$\sigma_k>0$より$\alpha\to0$で$0$に向かうので、優収束で$0$に向かう。分散は$\delta^2\sum\sigma_k^2/\alpha^2=(\delta/\alpha)^2\sum\sigma_k^2\to0$。
+\end{proof}
+
+$\delta/\alpha\to0$は十分条件で、必要ではない。熱方程式のように$\sigma_k$が指数的に減るときは、もっと緩い条件で足りることがある。しかし、ノルムで測る雑音の場合の条件$\delta^2/\alpha\to0$では一般に足りない。
+
+\begin{hanrei}[$\delta^2/\alpha\to0$だけでは足りない]\label{cex:12-white}
+$\sigma_k=1/k$（(H2)は成り立つ）、$f=0$、$\alpha=\delta^{3/2}$とする。$\alpha\to0$で$\delta^2/\alpha=\delta^{1/2}\to0$だが、$\delta/\alpha=\delta^{-1/2}\to\infty$（外すのは$\delta/\alpha\to0$だけである）。$k\le K=\lfloor\alpha^{-1/2}\rfloor$では$\sigma_k^2\ge\alpha$で$\sigma_k^2/(\sigma_k^2+\alpha)^2\ge k^2/4$だから、分散は$\delta^2\sum_{k\le K}k^2/4\ge\delta^2K^3/12$である。$K\approx\delta^{-3/4}$より右辺は$\delta^{-1/4}/12$の程度で発散する。
+\end{hanrei}
+
+\noindent 分散の和は、雑音の成分が「多いほど」大きくなる。決定論的な雑音$\norm{g^\delta-g}\le\delta$では、雑音の全体が$\delta$にまとまっていたので条件が緩かった。打ち切り番号を選ぶ方法の平均2乗誤差はM7 演習28.9で扱った。成分ごとに最良の$\alpha$は$\delta^2/f_k^2$で、これは真値を知らないと使えない（\cref{enshu:12-B3}）。
+
+% ======================================================
+\section{ベイズ逆問題}\label{sec:12-bayes}
+
+罰則は事前分布の対数の形をしている。この対応を正確に述べる。
+
+\subsection{有限次元の線形・正規の場合}
+\noindent\textbf{確率モデル}\quad $\theta\in\R^p$が未知で、データ$y\in\R^n$は$y=A\theta+\eta$、$\eta\sim\Normal(0,\Gamma)$。$A$は既知の$n\times p$行列、$\Gamma$は既知の正定値行列である。
+\noindent\textbf{密度と尤度}\quad $y$の密度は$\theta$を止めて$\Normal(A\theta,\Gamma)$の密度で、尤度は
+\[
+L(\theta)\propto\exp\Bigl\{-\frac12(y-A\theta)\transp\Gamma^{-1}(y-A\theta)\Bigr\}.
+\]
+\noindent\textbf{対数尤度とスコア}\quad $\ell(\theta)=\log L(\theta)$の勾配は$A\transp\Gamma^{-1}(y-A\theta)$、2階微分は$-A\transp\Gamma^{-1}A$である。
+\noindent\textbf{最大化}\quad 2階微分が非正定値なので$\ell$は凹で、スコアが$0$の点が最大点である。$A\transp\Gamma^{-1}A$が正則（$A$の列が独立）なら最尤推定値はただ1つの$\hat\theta=(A\transp\Gamma^{-1}A)^{-1}A\transp\Gamma^{-1}y$で、正則でなければ最大点は$\hat\theta+\ker A$の形の集合になる（識別できない方向）。
+
+\begin{teiri}[線形・正規の事後分布]\label{thm:12-gauss}
+(H1) 上の確率モデル。(H2) 事前分布は$\theta\sim\Normal(m_0,C_0)$、$C_0$は正定値。(H3) $\theta$と$\eta$は独立。このとき事後分布は$\Normal(m,C)$で
+\begin{equation}\label{eq:12-post}
+C=\bigl(A\transp\Gamma^{-1}A+C_0^{-1}\bigr)^{-1},\qquad m=C\bigl(A\transp\Gamma^{-1}y+C_0^{-1}m_0\bigr).
+\end{equation}
+\Shoumei
+\end{teiri}
+\begin{proof}
+(H2)(H3)より、$(\theta,y)$の同時密度は事前密度と尤度の積である。$y$を止めて$\theta$の関数とみると、指数の中の$-2$倍は
+\[
+\theta\transp(A\transp\Gamma^{-1}A+C_0^{-1})\theta-2\theta\transp(A\transp\Gamma^{-1}y+C_0^{-1}m_0)+c,
+\]
+$c$は$\theta$によらない。$C_0^{-1}$が正定値（(H2)）で$A\transp\Gamma^{-1}A$は非負定値だから係数行列は正定値で、$C$が定まる。これを$(\theta-m)\transp C^{-1}(\theta-m)+c'$と平方完成できる。事後密度はこれに比例するので$\Normal(m,C)$である。
+\end{proof}
+
+\begin{kei}[チホノフとの対応]\label{kei:12-tik}
+\cref{thm:12-gauss}の(H1)〜(H3)のもとで、$m$（事後平均であり最頻値）は
+\[
+\norm{\Gamma^{-1/2}(y-A\theta)}^2+\norm{C_0^{-1/2}(\theta-m_0)}^2
+\]
+の最小点である。とくに$\Gamma=\delta^2I$、$C_0=\varsigma_0^2I$、$m_0=0$なら、$\alpha=\delta^2/\varsigma_0^2$のチホノフ解である。\ \Shoumei
+\end{kei}
+\begin{proof}
+上の2次式は事後密度の指数の$-2$倍（定数を除く）で、事後密度は$m$で最大になる。$\Gamma=\delta^2I$などを代入して$\delta^2$を掛けると$\norm{y-A\theta}^2+(\delta^2/\varsigma_0^2)\norm\theta^2$になる。
+\end{proof}
+
+\begin{reidai}[2成分の事後分布]\label{reidai:12-post}
+$A=\mathrm{diag}(1,0.1)$、$\Gamma=0.01I$、事前分布は$\Normal(0,I)$、観測は$y=(0.9,0.05)$とする。事後平均と事後分散を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:12-post}
+\cref{eq:12-post}は対角で、成分ごとに$C_{ii}=1/(A_{ii}^2/0.01+1)$、$m_i=C_{ii}A_{ii}y_i/0.01$。第1成分は$C=1/101$、$m=90/101\approx0.891$。第2成分は$C=1/2$、$m=0.5\times0.5=0.25$。最尤推定値は$(0.9,0.5)$である。第2成分は、感度$0.1$が小さいので事後分散が事前分散$1$の半分にしか縮まず、事後平均は尤度だけの値$0.5$より$0$に寄る。
+\end{kaitou}
+
+$A$が零になる方向では、独立な事前分布のもとで事後分布は事前分布のままになる（\cref{meidai:08-bayes}の形）。事後分布が出ていても、データから分かったわけではない。
+
+\subsection{無限次元では見本が罰則の空間に入らない}
+熱方程式のように$\theta$が無限個の係数の場合、上の対応は半分しか成り立たない。
+
+\begin{meidai}[事後の見本はチホノフの罰則の空間に入らない]\label{prop:12-cm}
+(H1) 事前分布は$f_k\sim\Normal(0,c_k)$が独立で、$c_k>0$、$\sum c_k<\infty$。(H2) $\sigma_k>0$は有界で$\sigma_k^2c_k\to0$、$\sum\sigma_k^2c_k<\infty$。(H3) データは$y_k=\sigma_kf_k+\delta\xi_k$（$\delta>0$、$\xi_k$は$f$と独立な標準正規列）。$\mathcal H_c=\{h:\sum h_k^2/c_k<\infty\}$とする。このとき
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item 事後分布では$f_k$は独立で、$\Normal(m_k,v_k)$、$m_k=\dfrac{c_k\sigma_ky_k}{c_k\sigma_k^2+\delta^2}$、$v_k=\dfrac{c_k\delta^2}{c_k\sigma_k^2+\delta^2}$である。
+\item a.s.に$m\in\mathcal H_c$である。
+\item 事前の見本も、ほとんどすべての$y$についての事後の見本も、確率$1$で$\mathcal H_c$に入らない。
+\end{enumerate}\Shoumei
+\end{meidai}
+\begin{proof}
+(a) 組$(f_k,y_k)$は$k$について独立だから、$y$全体を与えた条件つき分布は各$k$の$y_k$を与えた分布の積である。1成分は\cref{thm:12-gauss}（$A=\sigma_k$、$\Gamma=\delta^2$、$C_0=c_k$）。
+(b) $\sum m_k^2/c_k=\sum c_k\sigma_k^2y_k^2/(c_k\sigma_k^2+\delta^2)^2\le\delta^{-4}\sum c_k\sigma_k^2y_k^2$。右辺の平均は$\delta^{-4}\sum c_k\sigma_k^2(\sigma_k^2c_k+\delta^2)$で、(H2)より有限である（$\sigma_k$は有界）。平均が有限な非負の和はa.s.で有限である。
+(c) 事前：$Z_k=f_k/\sqrt{c_k}$は独立な標準正規で、大数の強法則より$\frac1n\sum_{k\le n}Z_k^2\to1$（a.s.）だから$\sum Z_k^2=\infty$。事後：見本は$f_k=m_k+\sqrt{v_k}z_k$（$z_k$は$y$と独立な標準正規列）と書ける。$v_k/c_k=\delta^2/(c_k\sigma_k^2+\delta^2)\to1$（(H2)の$\sigma_k^2c_k\to0$）なので、ある番号から$v_k/c_k\ge1/2$で、$\sum v_kz_k^2/c_k\ge\frac12\sum z_k^2=\infty$（a.s.）。$m\in\mathcal H_c$（(b)）で、$\mathcal H_c$は線形空間だから、$m+\sqrt vz\in\mathcal H_c$なら$\sqrt vz\in\mathcal H_c$となり矛盾する。
+\end{proof}
+
+事後平均$m$は、$\sum_k(y_k-\sigma_kf_k)^2/\delta^2+\sum_kf_k^2/c_k$という形のチホノフの目的関数の成分ごとの最小点と一致する（\cref{kei:12-tik}を成分ごとに使う）。しかし、事後分布の見本はこの罰則が無限大になる場所にある。$\mathcal H_c$は\emphx{キャメロン・マーティン空間}と呼ばれる。同じ現象は、ガウス過程の見本が再生核の空間に入らないこととして、M7 定理28.19にある。無限次元にはルベーグ測度にあたるものがないので、「事後分布の最頻値」は密度の最大点としては定義できない。ここで言えるのは平均と分散である。
+
+\subsection{事後分布のデータに対する安定性}
+正則化の効果は、ベイズでは「事後分布がデータに対して連続に変わる」という形で現れる。測度の近さを測る量を決める。
+
+\begin{teigi}[ヘリンジャー距離]\label{def:12-hellinger}
+確率測度$\mu,\nu$がどちらもσ有限測度$\lambda$に関する密度をもつとき
+\[
+d_{\mathrm H}(\mu,\nu)^2=\frac12\int\Bigl(\sqrt{\tfrac{\dd\mu}{\dd\lambda}}-\sqrt{\tfrac{\dd\nu}{\dd\lambda}}\Bigr)^2\dd\lambda .
+\]
+\end{teigi}
+
+$0\le d_{\mathrm H}\le1$で、$\lambda$の選び方によらない。当てはまる例は同じ基準測度をもつ2つの正規分布（\cref{enshu:12-B2}）、紛らわしいが当てはまらない例は、有界な関数の期待値の差$|E_\mu g-E_\nu g|$である。後者は1つの$g$を固定した量で、距離ではないが、ヘリンジャー距離で上から抑えられる。$g$が$\mu$と$\nu$で2乗可積分なら、$\sqrt{p}+\sqrt q$を分けてシュワルツの不等式を使うと
+\begin{equation}\label{eq:12-expect}
+\abs{\E_\mu g-\E_\nu g}\le2\sqrt{\E_\mu g^2+\E_\nu g^2}\;d_{\mathrm H}(\mu,\nu).
+\end{equation}
+実際、$p,q$を密度とすると$|\int g(p-q)|=|\int g(\sqrt p+\sqrt q)(\sqrt p-\sqrt q)|$で、$\int g^2(\sqrt p+\sqrt q)^2\le2\int g^2(p+q)$、$\int(\sqrt p-\sqrt q)^2=2d_{\mathrm H}^2$である。
+
+事前分布$\mu_0$（可測空間$\Theta$上の確率測度）と、\emphx{ポテンシャル}（負の対数尤度）$\Phi:\Theta\times Y\to\R$で、事後分布を
+\[
+\frac{\dd\mu^y}{\dd\mu_0}(\theta)=\frac{e^{-\Phi(\theta;y)}}{Z(y)},\qquad Z(y)=\int e^{-\Phi(\theta;y)}\mu_0(\dd\theta)
+\]
+と定める。まず、ポテンシャルが違うだけの2つの事後分布を比べる。
+
+\begin{hodai}[2つのポテンシャルの比較]\label{hodai:12-two}
+(H1) $\Phi_1,\Phi_2:\Theta\to\R$は可測。(H2) $\abs{\Phi_i}\le M$。(H3) $\abs{\Phi_1-\Phi_2}\le\varepsilon$。$\mu_i$を$e^{-\Phi_i}/Z_i$を密度にもつ分布とすると、$C_M=\frac12\sqrt{e^{2M}+e^{4M}}$について$d_{\mathrm H}(\mu_1,\mu_2)\le C_M\,\varepsilon$。\ \Shoumei
+\end{hodai}
+\begin{proof}
+$f_i=e^{-\Phi_i/2}$とおくと$d_{\mathrm H}^2=\frac12\int(f_1/\sqrt{Z_1}-f_2/\sqrt{Z_2})^2\dd\mu_0$。$(a+b)^2\le2a^2+2b^2$で
+\[
+d_{\mathrm H}^2\le\int\frac{(f_1-f_2)^2}{Z_1}\dd\mu_0+\Bigl(\frac1{\sqrt{Z_1}}-\frac1{\sqrt{Z_2}}\Bigr)^2\int f_2^2\,\dd\mu_0 .
+\]
+(H2)より$Z_i\ge e^{-M}$。平均値の定理と(H2)(H3)より、$\abs{f_1-f_2}\le\frac12e^{M/2}\varepsilon$、$\abs{Z_1-Z_2}\le\int\abs{e^{-\Phi_1}-e^{-\Phi_2}}\dd\mu_0\le e^M\varepsilon$。第1項は$e^M\cdot\frac14e^M\varepsilon^2=\frac14e^{2M}\varepsilon^2$以下。第2項は$\int f_2^2\dd\mu_0=Z_2$なので
+\[
+Z_2\Bigl(\frac{\sqrt{Z_2}-\sqrt{Z_1}}{\sqrt{Z_1Z_2}}\Bigr)^2=\frac{(Z_2-Z_1)^2}{Z_1(\sqrt{Z_1}+\sqrt{Z_2})^2}\le\frac{e^{2M}\varepsilon^2}{e^{-M}\cdot4e^{-M}}=\frac14e^{4M}\varepsilon^2 .
+\]
+2つを足す。
+\end{proof}
+
+\begin{teiri}[データに対する安定性]\label{thm:12-stab}
+$Y$はノルム空間、$r>0$を固定し、$B_r=\{\norm y\le r\}$とする。(H1) 各$y\in B_r$で$\Phi(\cdot;y)$は可測。(H2) $\theta\in\Theta$、$y\in B_r$で$\abs{\Phi(\theta;y)}\le M$。(H3) $\abs{\Phi(\theta;y)-\Phi(\theta;y')}\le L\norm{y-y'}$（$\theta\in\Theta$、$y,y'\in B_r$）。このとき$y,y'\in B_r$で
+\[
+d_{\mathrm H}(\mu^y,\mu^{y'})\le C_ML\,\norm{y-y'}.
+\]
+データを固定するたびの主張で、漸近は考えない。\ \Shoumei
+\end{teiri}
+\begin{proof}
+\cref{hodai:12-two}を$\Phi_1=\Phi(\cdot;y)$、$\Phi_2=\Phi(\cdot;y')$に使う。(H1)は補題の(H1)、(H2)は(H2)、(H3)は$\varepsilon=L\norm{y-y'}$で補題の(H3)である。
+\end{proof}
+
+\begin{kei}[順問題の近似が事後分布に移る]\label{kei:12-approx}
+(H1) $\theta\mapsto G(\theta)$、$G_N(\theta)\in\R^n$は可測で$\norm{G(\theta)}\le B$、$\norm{G_N(\theta)}\le B$。(H2) $\sup_\theta\norm{G(\theta)-G_N(\theta)}\le\varepsilon_N$。(H3) 観測は$y=G(\theta)+\eta$、$\eta\sim\Normal(0,\gamma^2I)$で、$\norm y\le r$。$\mu^y$、$\mu_N^y$を$G$、$G_N$で作った事後分布とすると
+\[
+d_{\mathrm H}(\mu^y,\mu^y_N)\le C_M\frac{r+B}{\gamma^2}\varepsilon_N,\qquad M=\frac{(r+B)^2}{2\gamma^2}.
+\]
+\Shoumei
+\end{kei}
+\begin{proof}
+$\Phi=\norm{y-G(\theta)}^2/(2\gamma^2)$は$[0,M]$に入る（(H1)(H3)）。$\Phi_N$も同じである。差は
+\[
+\abs{\Phi-\Phi_N}=\frac{\abs{\norm{y-G}^2-\norm{y-G_N}^2}}{2\gamma^2}\le\frac{(r+B)\,\varepsilon_N}{\gamma^2}
+\]
+である。分子を和と差の積に分け、$\norm{y-G}+\norm{y-G_N}\le2(r+B)$と逆三角不等式を使った。\cref{hodai:12-two}を使う。
+\end{proof}
+
+同じ式は\cref{thm:12-stab}の(H2)(H3)にも使える。$G$が有界なら、$\Phi$は$B_r$で有界で、$y$について$L=(r+B)/\gamma^2$のリプシッツである。つまり、順写像$G$がどんなに悪くても（単射でなくても）、事後分布はデータについてリプシッツ連続である。事後平均の連続性は\cref{eq:12-expect}から従う。定数は$e^{2M}$で大きくなるので、雑音が小さい（$\gamma$が小さい）とこの評価は急に悪くなる。
+
+\begin{rei}[最小の具体例]\label{rei:12-stab}
+$\Theta=[-1,1]$、$\mu_0$は一様分布、$G(\theta)=\theta^2$、$\gamma=1$、$r=1$とする。$G$は単射でないが、$B=1$で\cref{thm:12-stab}の条件が成り立ち、$M=2$、$L=2$である。
+\end{rei}
+
+\begin{hanrei}[リプシッツ性(H3)だけを外す]\label{cex:12-step}
+$\Theta=[0,1]$、$\mu_0$は一様分布、$Y=\R$、$\Phi(\theta;y)=\ind\{\theta<y\}$とする。$\Phi$は可測で$\abs\Phi\le1$だが、$y$について各$\theta$で跳びをもち、(H3)は成り立たない。$\mu^y$は$\mu_0$に対し密度$p_y(\theta)=e^{-\ind\{\theta<y\}}/Z(y)$、$Z(y)=1-y(1-e^{-1})$をもつ。$y=1/2$と$y'=1/2+\Delta$（$0<\Delta\le0.1$）を比べると、$\theta\in[y,y')$では$\sqrt{p_y}=1/\sqrt{Z(y)}$と$\sqrt{p_{y'}}=e^{-1/2}/\sqrt{Z(y')}$である。付表より$e^{-1}=0.3679$なので、$Z(0.5)=0.6840$、$Z(0.6)=0.6207$、$\sqrt{p_y}-\sqrt{p_{y'}}\ge1.209-\sqrt{0.3679/0.6207}>0.43$となる。よって$d_{\mathrm H}^2\ge\frac12\Delta\times0.43^2$、すなわち$d_{\mathrm H}\ge0.3\sqrt\Delta$で、$d_{\mathrm H}/\Delta\to\infty$である。$d_{\mathrm H}\to0$（連続）だがリプシッツでない。
+\end{hanrei}
+
+(H2)は定理の形を簡単にするための仮定である。(H3)が成り立ち、ある$y_0\in B_r$で$0<\int e^{-\Phi(\theta;y_0)}\mu_0(\dd\theta)<\infty$なら、事前分布を$\dd\tilde\mu_0\propto e^{-\Phi(\cdot;y_0)}\dd\mu_0$に取り替え、$\tilde\Phi(\theta;y)=\Phi(\theta;y)-\Phi(\theta;y_0)$を使うと事後分布は変わらず、$\abs{\tilde\Phi}\le2Lr$が有界になる。したがって(H2)だけを外した反例は作らなかった。
+
+一般には$\Phi$が$\theta$の大きさに応じて増える場合も扱える。たとえば下から$-M_1(r,\norm\theta)$で抑え、リプシッツ定数を$M_2(r,\norm\theta)$とし、$\exp(M_1)(1+M_2^2)$が事前分布で可積分で、$\mu_0$が有界集合に正の確率をもつなら、同じ形の評価$d_{\mathrm H}(\mu^y,\mu^{y'})\le C(r)\norm{y-y'}$が成り立つ。これは引用である（Dashti・Stuartの講義録の仮定4.2と定理4.5。$\Phi$の連続性を仮定している）\cite{dashtistuart2015}。ベイズ逆問題の枠組みはStuartの総説\cite{stuart2010}、数値は\cite{kaipiosomersalo2005}、非線形の逆問題の理論は\cite{nickl2023}に詳しい。\Inyou
+
+% ======================================================
+\section{FP方程式を順問題とする推定}\label{sec:12-fp}
+
+\subsection{確率モデルと尤度}
+区間$[l,r]$の両端で反射する拡散$\dd X=b(X,\theta)\,\dd t+\sigma(X)\,\dd W+\text{（反射）}$を考える。$a=\sigma^2>0$で、拡散係数は既知とする。密度$p_\theta(t,x)$は前進方程式
+\begin{equation}\label{eq:12-fp}
+\partial_tp=-\partial_xJ,\qquad J=b\,p-\tfrac12\partial_x(a\,p),\qquad J(t,l)=J(t,r)=0,\qquad p(0,\cdot)=p_0
+\end{equation}
+をみたすとする。$J=0$は反射壁で、総確率が保存される。実際、$\frac{\dd}{\dd t}\int_l^rp\,\dd x=-[J]_l^r=0$である。第9章と同じく、観測は時刻$0<t_1<\dots<t_M$に、毎回別の個体を測る断面データとする。位置$x$の個体は確率$\psi_k(x)$で区分$k$に数える。$\psi_k\ge0$、$\sum_k\psi_k=1$、$\psi_k\in C^2[l,r]$、$\psi_k'(l)=\psi_k'(r)=0$とする（なめらかな区分けなら、後の随伴方程式がなめらかに解ける）。
+
+\noindent\textbf{確率モデル}\quad 時刻$t_m$に独立な$n_m$個体を測り、区分ごとの個数$(n_{mk})_k$を得る。時刻ごとも独立とする。
+\noindent\textbf{確率関数}\quad 1個体が区分$k$に入る確率は$\pi_{mk}(\theta)=\int\psi_k\,p_\theta(t_m,x)\,\dd x$で、$(n_{mk})_k$は多項分布$(n_m;\pi_{m\cdot})$に従う。
+\noindent\textbf{尤度と対数尤度}\quad $L(\theta)\propto\prod_{m,k}\pi_{mk}(\theta)^{n_{mk}}$、$\ell(\theta)=\sum_{m,k}n_{mk}\log\pi_{mk}(\theta)$（$\pi_{mk}>0$が必要である）。
+\noindent\textbf{最大化}\quad 目的関数$F=-\ell$を小さくする。$\Theta$がコンパクトで$\theta\mapsto p_\theta$が連続で$\pi_{mk}>0$なら$F$は最小値をもつ。開集合では存在は別に調べる。勾配がいる。
+
+一般に、$F(\theta)=\sum_{m=1}^M\Phi_m(\pi_m(\theta))$（$\Phi_m$は$C^1$級）の形を考える。最尤法は$\Phi_m(\pi)=-\sum_kn_{mk}\log\pi_k$である。
+
+\subsection{勾配は随伴方程式で計算できる}
+$\theta_j$で\cref{eq:12-fp}を微分すると、感度$s=\partial_{\theta_j}p$は
+\begin{equation}\label{eq:12-sens}
+\partial_ts=-\partial_x\bigl(J[s]+(\partial_{\theta_j}b)p\bigr),\qquad J[s]=bs-\tfrac12\partial_x(as),\qquad s(0,\cdot)=0
+\end{equation}
+をみたし、端で$J[s]+(\partial_{\theta_j}b)p=0$である。これはMB6 定理3.3の感度の方程式の偏微分方程式版である。ただし母数の個数だけこの方程式を解く必要がある。随伴は、逆向きの方程式を1回解くだけで全ての$j$の勾配を出す。
+
+\begin{meidai}[随伴による勾配]\label{prop:12-adjoint}
+次を仮定する。$\Theta\subset\R^q$は開集合。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $b(\cdot,\theta)\in C^1[l,r]$、$a\in C^2[l,r]$で$a>0$、$\partial_{\theta_j}b$が連続。
+\item 各$\theta\in\Theta$で\cref{eq:12-fp}の解$p_\theta\in C^{1,2}([0,T]\times[l,r])$があり（$T=t_M$）、$p_0$は$\theta$によらない。
+\item $s=\partial_{\theta_j}p_\theta$が存在し、$(\theta,t,x)$について連続で$(t,x)$について$C^{1,2}$級で、$\partial_t$、$\partial_x$、$\partial_{\theta_j}$の順を入れ替えられる。
+\item $\Phi_m$は$\pi_m(\theta)$の近くで$C^1$級。$r_m=\sum_k\partial_k\Phi_m(\pi_m)\,\psi_k$とおく。
+\item 関数$u$があって、各区間$(t_{m-1},t_m)$（$t_0=0$）で閉区間$[t_{m-1},t_m]$まで$C^{1,2}$級に延び、
+\[
+\partial_tu+L_\theta u=0,\quad L_\theta u=b\,\partial_xu+\tfrac a2\partial_x^2u,\quad \partial_xu(t,l)=\partial_xu(t,r)=0,
+\]
+\[
+u(t_M^+,\cdot)=0,\qquad u(t_m^-,\cdot)=u(t_m^+,\cdot)+r_m\qquad(m=M,\dots,1).
+\]
+\end{enumerate}
+このとき
+\begin{equation}\label{eq:12-grad}
+\partial_{\theta_j}F(\theta)=\int_0^{t_M}\!\!\int_l^r\partial_xu\;(\partial_{\theta_j}b)\;p_\theta\,\dd x\,\dd t .
+\end{equation}
+また各区間で$\int u\,p_\theta\,\dd x$は時間によらない。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(H2)(H3)(H4)より$\partial_{\theta_j}F=\sum_m\int r_m\,s(t_m,x)\,\dd x$である（$\pi_{mk}$の微分は有界な$[l,r]$上で積分と交換できる。$\partial_{\theta_j}p$は連続だからである）。区間$(t_{m-1},t_m)$で、(H3)(H5)の滑らかさと\cref{eq:12-sens}から
+\[
+\frac{\dd}{\dd t}\int_l^rus\,\dd x=\int(\partial_tu)s\,\dd x-\int u\,\partial_x\bigl(J[s]+b_\theta p\bigr)\,\dd x,\qquad b_\theta=\partial_{\theta_j}b .
+\]
+第2項を部分積分すると、端では$J[s]+b_\theta p=0$なので境界項が消えて$\int(\partial_xu)(J[s]+b_\theta p)\,\dd x$になる。$J[s]=bs-\frac12\partial_x(as)$を入れ、もう一度部分積分すると
+\[
+\int u_x\,bs\,\dd x-\frac12\bigl[u_x\,a\,s\bigr]_l^r+\frac12\int u_{xx}\,a\,s\,\dd x+\int u_x\,b_\theta\,p\,\dd x .
+\]
+ここで(H5)の$u_x=0$（両端）で$[u_xas]=0$である。$\int(\partial_tu)s\,\dd x$と合わせると、右辺は$\int(\partial_tu+L_\theta u)s\,\dd x+\int u_xb_\theta p\,\dd x$で、(H5)の方程式から第1項は$0$になる。区間で積分して$m$について足すと、左辺は
+\begin{align*}
+&\sum_{m=1}^M\Bigl(\int u(t_m^-)s(t_m)-\int u(t_{m-1}^+)s(t_{m-1})\Bigr)\\
+&\qquad=\sum_{m=1}^M\int\bigl(u(t_m^-)-u(t_m^+)\bigr)s(t_m)+\int u(t_M^+)s(t_M)-\int u(0^+)s(0).
+\end{align*}
+端の条件$u(t_M^+)=0$、$s(0)=0$（(H2)の$p_0$が$\theta$によらないこと）と跳びの条件から$\sum_m\int r_ms(t_m)$になる。これが$\partial_{\theta_j}F$である。最後の主張は、$s$の代わりに$p$を使う同じ計算（$b_\theta$の項が現れない）で$\frac{\dd}{\dd t}\int up=0$となることから出る。
+\end{proof}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[font=\small,x=3cm]
+\draw[-{Stealth}] (0,0)--(3.45,0) node[right]{$t$};
+\foreach \x/\l in {0/0,1/t_1,2/t_2,3/t_M}{\draw (\x,0.08)--(\x,-0.08) node[below]{$\l$};}
+\draw[-{Stealth},thick,bkblue] (0.05,0.55)--(2.95,0.55) node[midway,above]{前進：$p$を$p_0$から解く};
+\draw[{Stealth}-,thick,bkred] (0.05,-0.75)--(2.95,-0.75) node[midway,below]{後退：$u$を$u(t_M^+)=0$から解く};
+\foreach \x in {1,2,3}{\draw[bkred,thick] (\x,-0.95)--(\x,-0.55);\node[bkred,above] at (\x,-0.55) {$+r_m$};}
+\end{tikzpicture}
+\caption{前向きの密度と後ろ向きの随伴変数。随伴は終端の$0$から逆向きに解き、観測の時刻を通るたびに$r_m$だけ跳ぶ。}
+\label{fig:12-adjoint}
+\end{figure}
+
+\cref{fig:12-adjoint}が全体の流れである。$\partial_tu+Lu=0$はコルモゴロフの後退方程式で、これがFP方程式の随伴である。端の条件$\partial_xu=0$はPR6 定理4.2の場合R（反射）の「$J[p]=0$に対応する試験関数の条件$f'=0$」と同じである。(H5)の解があるためには、$r_m'$が両端で$0$である必要があり、上の区分けはそれを満たす。初期分布も母数によるときは、右辺に$\int u(0^+,x)\,\partial_{\theta_j}p_0(x)\,\dd x$が加わる（$s(0)=\partial_{\theta_j}p_0$となるからである）。
+
+\noindent\textbf{ラグランジュ関数による導き方}\quad $\mathcal L(\theta,p,u)=F(p)+\int_0^{t_M}\!\int u\,(-\partial_xJ_\theta[p]-\partial_tp)\,\dd x\,\dd t$を考え、$p$の変分が$0$になるように$u$を決めると(H5)の随伴方程式が出て、$\theta$の偏微分が\cref{eq:12-grad}になる。変分と微分の交換や、$p$の空間の選び方を確かめないので、これは形式的な導出である。\Keishiki\ 上の証明は、感度と随伴の内積の等式で、確かめた上で同じ式を出している。
+
+\begin{rei}[手で解ける例]\label{rei:12-adj}
+$[0,1]$で$D=a/2$、$\nu=D\pi^2$とする。$b(x,\theta)=\theta$、$p_0=1-\cos2\pi x$（両端で値と微分が$0$だから、どの$\theta$でも時刻$0$で境界条件$J=0$と合う）、観測は時刻$T$の$F=\int\cos\pi x\,p(T,x)\,\dd x$（$r_1=\cos\pi x$）。$\theta=0$では$u=e^{-\nu(T-t)}\cos\pi x$、$p=1-e^{-4\nu t}\cos2\pi x$である。\cref{eq:12-grad}は
+\[
+\partial_\theta F=-\pi\int_0^Te^{-\nu(T-t)}\int_0^1\sin\pi x\,p\,\dd x\,\dd t=-\int_0^Te^{-\nu(T-t)}\Bigl(2+\tfrac23e^{-4\nu t}\Bigr)\dd t,
+\]
+積分して$-2(1-e^{-\nu T})/\nu-\frac{2}{9\nu}e^{-\nu T}(1-e^{-3\nu T})$となる。\texttt{verify/check\_ch12.py}で、感度の方程式を差分で解いた値と一致することを確かめた。
+\end{rei}
+
+\begin{hanrei}[随伴の境界条件を外す]\label{cex:12-bc}
+\cref{rei:12-adj}と同じ状況で、観測を$F=\int x\,p(T,x)\,\dd x$にする。$u(t,x)=x$は$\partial_tu+Lu=0$（$\theta=0$）と終端の条件をみたすが、両端の$\partial_xu=0$をみたさない（外すのはこの境界条件だけである）。\cref{eq:12-grad}に入れると$\int_0^T\int p=T$になる。しかし、反射壁のある区間では平均の位置は壁で止まるので、正しい勾配は$T$より小さい（$D=1/\pi^2$、$T=1$で、差分による値は約$0.56$）。部分積分で残る$-\frac12[u_xas]$を無視したためである。
+\end{hanrei}
+
+\subsection{離散化してから微分する}
+計算機では区間をセルに分け、時間を刻む。流束を界面の式で書き、陰的オイラー法$p^{n+1}=p^n+\Delta t\,M_\theta p^{n+1}$で進める。$h$はセルの幅、$w=b\,h/D$、$B(w)=w/(e^w-1)$として、界面$i+1/2$の流束を
+\begin{equation}\label{eq:12-flux}
+J_{i+1/2}=\frac Dh\bigl(B(-w)p_i-B(w)p_{i+1}\bigr),\qquad D=a/2\ \text{定数}
+\end{equation}
+とする。これはチャン・クーパーの差分\cite{changcooper1970}の定数拡散の場合の形である。両端の流束は$0$とする。
+
+\begin{meidai}[保存と正値]\label{prop:12-scheme}
+(H1) $D>0$は定数、(H2) 両端の界面の流束は$0$。このとき$M_\theta$の列の和は$0$で、非対角の要素は非負である。したがってどの$\Delta t>0$でも$p^n\ge0$なら$p^{n+1}\ge0$で、$\sum_ip_i^{n+1}=\sum_ip_i^n$である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+各界面の流束は、左のセルから引いて右のセルに足されるので、列の和は$0$になる。$B(w)>0$なので、非対角は$B(\pm w)D/h^2\ge0$である。$N=I-\Delta t\,M_\theta$は、非対角が非正で、各列で$N_{ii}=1+\Delta t\sum_{j\ne i}(M_\theta)_{ji}>\sum_{j\ne i}\abs{N_{ji}}$だから、列についての狭義の対角優位で、正則な$\mathrm M$行列である。$N^{-1}\ge0$で正値が出る。列の和が$0$なので$\bm 1\transp N=\bm1\transp$、よって$\bm1\transp p^{n+1}=\bm1\transp p^n$。
+\end{proof}
+
+この離散モデルの目的関数の勾配は、\emphx{同じ行列の転置}で逆向きに計算すると厳密に得られる。
+
+\begin{meidai}[離散の随伴]\label{prop:12-disc}
+(H1) $p^{n+1}=Sp^n$、$S=(I-\Delta tM_\theta)^{-1}$が存在し、$M_\theta$は$\theta$について$C^1$級で$p^0$は$\theta$によらない。(H2) $F=\sum_{n=1}^Ng_n(p^n)$、$g_n$は$C^1$級。$\lambda^{N+1}=0$、$\lambda^n=\nabla g_n(p^n)+S\transp\lambda^{n+1}$（$n=N,\dots,1$）とする。このとき
+\[
+\partial_{\theta_j}F=\Delta t\sum_{n=1}^N(S\transp\lambda^n)\transp(\partial_{\theta_j}M_\theta)\,p^n .
+\]\Shoumei
+\end{meidai}
+\begin{proof}
+$p^n-\Delta tM_\theta p^n=p^{n-1}$を微分すると$dp^n=S(dp^{n-1}+\Delta t\,(dM)p^n)$（$dp^0=0$）。よって$dF=\sum_n\nabla g_n\transp dp^n$。$\nabla g_n=\lambda^n-S\transp\lambda^{n+1}$を代入し、$(S\transp\lambda^{n+1})\transp dp^n=(\lambda^{n+1})\transp S\,dp^n=(\lambda^{n+1})\transp(dp^{n+1}-S\Delta t(dM)p^{n+1})$を使うと、和が打ち消し合って$\sum_n(\lambda^n)\transp S\Delta t(dM)p^n$になる。
+\end{proof}
+
+一方、\cref{eq:12-grad}の連続の随伴を別の差分で解き、$u_x$を中心差分で近似して積分する方法（微分してから離散化する）は、一般にこの値と一致しない。両者の差は刻みを細かくすると小さくなるが、有限の刻みでは、最適化の停止条件が満たせなくなる原因になる。\texttt{verify/check\_ch12.py}では\cref{rei:12-adj}で2通りを比べ、粗い格子で差があることを確かめた。
+
+% ======================================================
+\section{合成データと不安定性}\label{sec:12-crime}
+
+\subsection{inverse crime}
+推定方法を試すには、真の母数からデータを作って推定する。このとき、データの生成と逆解析に同じ格子・同じ近似を使うと、離散化の誤差が打ち消し合い、実力より良い結果が出る。これを\emphx{inverse crime}という。\cref{sec:12-num}のE11で、雑音のないセルの確率をデータにすると、同じ格子（80セル）で作った場合の母数の誤差は$5\times10^{-9}$だが、細かい格子（800セル）で作った場合は$1.8\times10^{-2}$になる。前者は離散化の誤差がないかのように見せている。ただし後で見るように、個体数$500$の見本では母数の統計誤差（標準偏差約$0.1$）の方がずっと大きく、この誤りは表に出にくい。出にくいから安全なのではない。
+
+\subsection{密度の推定量を微分する}
+定常分布の見本があれば、反射壁をもつ区間の1次元では$J=0$なので$b=D\,p'/p$（$a=2D$定数）である（第9章）。これに核密度推定量$\hat p_h$を入れると$\hat b=D\hat p_h'/\hat p_h$となる。微分は細かい揺れを増幅するので、帯域幅$h$が小さいと発散する。M7 第28章の数値微分の節では、誤差$\delta$のある値の差分の誤差が$\delta/h$の程度で増えることを示した。E11の実験（\cref{sec:12-num}）では、$h=0.03$の誤差は、最も良い$h=0.1$の$5.7$倍だった。帯域幅が正則化の役割をもつ。
+
+\subsection{ドリフトを多数の母数で表す}
+ドリフトの形を知らないとき、節点の値で表すと母数が多くなり、不安定になる。罰則$\alpha\int(b'')^2\,\dd x$（差分では2階差分の2乗和）を足し、$\alpha$は独立な検証データの尤度で選ぶ。E11では結果を\cref{sec:12-num}に示す。
+
+% ======================================================
+\section{初到達時刻のデータからの推定}\label{sec:12-hit}
+
+到達時刻だけが分かるデータは、道の情報を1点に潰したものである。何が分かり、何が分からないかを2つの例で見る。
+
+\subsection{ドリフトと水準を尤度で推定する}
+\noindent\textbf{確率モデル}\quad 個体の量が$X_t=\mu t+\varsigma W_t$（$\mu\ge0$、$\varsigma>0$）で、水準$S>0$に初めて達する時刻$\tau$が観測の対象である。打ち切りの時刻$C$は$\tau$と独立で、$C$の分布は母数によらず$C<\infty$、観測は$(T_i,\delta_i)=(\min(\tau_i,C_i),\ind\{\tau_i\le C_i\})$で個体ごとに独立とする。
+\noindent\textbf{密度}\quad PR5 定理5.25を$x_0=S$、$X$を$S-\mu t-\varsigma W_t$（$W$の代わりに$-W$もブラウン運動）として使う（同定理の(H1)の$x_0>0$、(H2)の到達先が$0$を満たす）と
+\begin{equation}\label{eq:12-ig}
+f(t)=\frac{S}{\varsigma\sqrt{2\pi t^3}}\exp\Bigl\{-\frac{(S-\mu t)^2}{2\varsigma^2t}\Bigr\},\qquad\Prob(\tau<\infty)=1\quad(\mu\ge0).
+\end{equation}
+$\mu>0$なら逆ガウス分布（平均$S/\mu$、形状母数$S^2/\varsigma^2$）である。
+\noindent\textbf{尤度}\quad SV1 定理3.10の(H1)〜(H4)（独立、$\tau$と$C$の独立、密度$f$の存在、$C$の分布が母数によらない）が成り立つので、
+\begin{equation}\label{eq:12-lik}
+L\propto\prod_if(T_i)^{\delta_i}\,\mathrm{Sv}(T_i)^{1-\delta_i},\qquad\mathrm{Sv}(c)=\Prob(\tau>c)=1-\int_0^cf .
+\end{equation}
+打ち切られた個体の寄与は「その時刻まで到達していない」確率である。閉じた形の$\mathrm{Sv}$は\cref{enshu:12-B1}で確かめる。
+\noindent\textbf{識別}\quad $(S,\mu,\varsigma)$は$(cS,c\mu,c\varsigma)$（$c>0$）と同じ法則を与えるので、$a_1=S/\varsigma$と$b_1=\mu/\varsigma$しか決まらない（\cref{thm:08-hit}）。打ち切りがあっても、$f$がある区間$(0,c)$で分かれば$\log f(t)=\log a_1-\frac12\log(2\pi t^3)-\frac{a_1^2}{2t}+a_1b_1-\frac{b_1^2t}2$の$1/t$、定数、$t$の係数（3つの関数は区間で1次独立）から$a_1,b_1$（$\ge0$）が決まる。打ち切りで識別が失われることはない（打ち切りの時刻が確率$1$で$0$に近いのでない限り）。情報は減る。共変量を入れた回帰モデル（閾値回帰、生存時間解析の扱い）はSV4で扱う\cite{leewhitmore2006}。
+
+\subsection{到達時刻から初期分布を戻す（線形の逆問題）}
+両端$0,1$で吸収されるブラウン運動で、初期位置の密度$g\in C_c^\infty(0,1)$が未知とする。吸収の時刻$\tau$だけが観測される。$\nu_k=D\pi^2k^2$（$D=\sigma^2/2$）、$g_k=\int g\,e_k$、$c_k=\int_0^1e_k=\sqrt2(1-(-1)^k)/(k\pi)$とする。
+
+\begin{meidai}[到達時刻の分布と初期分布]\label{prop:12-init}
+(H1) $X_t=X_0+\sigma W_t$、$\sigma>0$、$X_0$は$\mathcal F_0$-可測で密度$g\in C_c^\infty(0,1)$。(H2) $\tau=\inf\{t:X_t\notin(0,1)\}$。このとき$t>0$で
+\[
+\Prob(\tau>t)=\sum_{k\ge1}e^{-\nu_kt}\,c_k\,g_k .
+\]
+とくに$g(x)$と$g(1-x)$は同じ$\tau$の分布を与える。\ \Shoumei
+\end{meidai}
+\begin{proof}
+PR6 定理4.4を使う。(H1)$b=0$、$\sigma$定数なので延長は自明である。(H2)$p(t,x)=\sum e^{-\nu_kt}g_ke_k(x)$は、$g\in C_c^\infty$より$g_k$が$k$の任意の冪より速く減るので、$[0,T]\times[0,1]$で滑らかで方程式と両端の$0$と$p(0)=g$をみたす。(H3)は$f\in C_c^\infty$に対し同じ級数が使える。よって定理4.4(a)の$f=1$で$\Prob(\tau>t)=\int p(t,y)\,\dd y$。一様収束で項ごとに積分して主張を得る。$c_k$は偶数の$k$で$0$、奇数の$k$で$g(1-x)$の係数$g_k(-1)^{k+1}=g_k$となるので、分布は同じである。
+\end{proof}
+
+偶数のモードは全く見えない（識別できない）。奇数のモードは係数$e^{-\nu_kt}$で急に小さくなるので、時刻の分布をわずかに誤って測ると大きく変わる（非適切）。識別できないことと安定でないことが同時に起こる例である（\cref{enshu:12-C2}）。
+
+% ======================================================
+\section{数値実験E11}\label{sec:12-num}
+\texttt{verify/sim\_ch12.py}に、設定と合否の基準を結果を見る前に書いた。モデルは$[-2,2]$の反射壁で、$D=0.5$、真のドリフト$b=2x-2x^3$（双安定ポテンシャル$U=(x^2-1)^2/2$）、初期分布は$\Normal(-1,0.04)$を区間で正規化したもの、観測は$t=0.25,0.5,1,2$に独立な$500$個体。データは800セル・刻み$0.001$で作り、逆解析は80セル・刻み$0.01$である。差分は\cref{eq:12-flux}、勾配は\cref{prop:12-disc}の随伴で、乱数のシードは$20261226$である。
+\begin{center}\small
+\begin{tabular}{L{62mm}L{68mm}L{16mm}}
+\toprule
+基準 & 結果 & 判定 \\
+\midrule
+総確率$\abs{h\sum p-1}<10^{-10}$、負にならない & $\le4\times10^{-14}$、負なし & 合格 \\
+随伴と中心差分の勾配の相対誤差$<10^{-5}$ & $5\times10^{-9}$ & 合格 \\
+$\theta=(2,2)$、100回で$\abs{\text{平均}-2}\le3\,\SE+0.1$ & $(1.990,1.991)$、$\SE\approx0.01$ & 合格 \\
+同じ格子の誤差$<10^{-4}$、細かい格子はその10倍超 & $5\times10^{-9}$と$1.8\times10^{-2}$ & 合格 \\
+罰則なしの誤差の中央値が、選んだ$\alpha$の2倍以上（20回） & $0.615$と$0.362$（比$1.7$） & \textbf{不合格} \\
+密度の微分で$h=0.03$の誤差が最小の3倍以上（100回） & $1.58$と$0.28$（比$5.7$） & 合格 \\
+\bottomrule
+\end{tabular}
+\end{center}
+5番目は基準を満たさなかった。$\alpha$の候補は$0,10^{-4},10^{-3},10^{-2},10^{-1},1$で、検証データの尤度は20回とも最小の正の値$10^{-4}$を選んだ。候補の端が選ばれたので、もっと小さい$\alpha$が良い可能性があるが、候補は変えていない。また、節点の値は$[-60,60]$に制限して最適化したので、罰則なしでも弱い制限はある。言えるのは、この設定では罰則なしの誤差が選んだ$\alpha$の約$1.7$倍だったことまでである。\cref{fig:12-fp}は1回の結果と、密度の微分の例である。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{第1版/figs/ch12_fp.pdf}
+\caption{左：ドリフトを17節点の折れ線で推定した1回（黒は真値、赤の破線は罰則なし、青は検証データで選んだ$\alpha$）。右：定常分布の見本$2000$個の核密度推定を微分した$\hat b$。帯域幅が小さいと激しく振れる（\texttt{verify/sim\_ch12.py}、シード$20261226$）。}
+\label{fig:12-fp}
+\end{figure}
+
+\section{方法の選び方}
+\begin{center}\small
+\begin{tabular}{L{44mm}L{102mm}}
+\toprule
+状況 & まず考えること \\
+\midrule
+母数が少ない & 尤度を書き、識別可能性（第8章）と情報行列を調べる。順問題の近似誤差と統計誤差の大きさを比べる \\
+母数が多い、または関数 & 正則化か事前分布を入れる。$\alpha$や事前分布の根拠を書き、感度を調べる \\
+順問題がPDE & 随伴で勾配を計算し、差分で検算する。総確率が保存される差分を使う \\
+到達時刻だけ & 潰れている量（尺度、対称性）を先に列挙する \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{summarybox}
+\begin{enumerate}[leftmargin=1.8em]
+\item 適切性は、解の存在、一意、連続の3条件である。コンパクトな母数の集合で$G$が連続かつ単射なら、逆写像は連続で、最小距離の推定量は一致する（\cref{thm:12-stable}）。コンパクト性を外すと、識別できても復元できないことがある。
+\item 後退熱方程式は、ディリクレ条件で$T>0$なら非適切で、特異値は$e^{-\lambda_kT}$である（\cref{thm:12-heat}）。
+\item チホノフ正則化は、線形・正規の有限次元では事後平均である。無限次元では平均は罰則の空間に入るが、見本は入らない（\cref{prop:12-cm}）。
+\item ポテンシャルが有界でデータについてリプシッツなら、事後分布はヘリンジャー距離でリプシッツである（\cref{thm:12-stab}）。
+\item 反射壁のあるFP方程式の目的関数の勾配は、後退方程式を終端$0$から観測の時刻で跳ばせて解けば、\cref{eq:12-grad}で得られる。解があって滑らかであることは仮定である（\cref{prop:12-adjoint}）。
+\item 到達時刻だけでは、尺度や対称性で決まらない量がある。打ち切りは尤度に生存確率の項として入る。
+\end{enumerate}
+\end{summarybox}
+
+\section{演習}
+\begin{enshu}\label{enshu:12-A1}\Nan{A}（目安10分。道具：\cref{thm:12-heat}）\quad $\lambda_kT=k^2/4$とする。モード$k$だけに混ざったデータの誤差が、初期値で$10$倍以上に拡大される最小の$k$を求めよ。
+\end{enshu}
+\begin{enshu}\label{enshu:12-A2}\Nan{A}（目安10分。道具：\cref{thm:12-gauss}）\quad $y=2\theta+\eta$、$\eta\sim\Normal(0,1)$、$\theta\sim\Normal(0,1)$、$y=3$を観測した。事後分布を求め、事後平均を与えるチホノフの$\alpha$と最尤推定値を答えよ。
+\end{enshu}
+\begin{enshu}\label{enshu:12-A3}\Nan{A}（目安15分。道具：\cref{prop:12-adjoint}）\quad $[0,1]$で$a=2D$定数、$b(x,\theta)=\theta x$、$p_0=1-\cos2\pi x$、$F(\theta)=\int\cos\pi x\,p(T,x)\,\dd x$とする。$\theta=0$での$\partial_\theta F$を随伴で求めよ。
+\end{enshu}
+\begin{enshu}\label{enshu:12-B1}\Nan{B}（目安30分。道具：微分して密度に戻す、\cref{eq:12-lik}）\quad $X_t=\mu t+\varsigma W_t$（$\mu\ge0$）の水準$S$への到達時刻$\tau$を考える。
+(1) $c>0$で
+\[
+H(c)=\Phi\Bigl(\frac{S-\mu c}{\varsigma\sqrt c}\Bigr)-e^{2\mu S/\varsigma^2}\,\Phi\Bigl(\frac{-S-\mu c}{\varsigma\sqrt c}\Bigr)
+\]
+（$\Phi$は標準正規分布関数）が$\Prob(\tau>c)$であることを示せ。
+(2) 全員が同じ時刻$c$で打ち切られ、誰も到達していないとき、尤度はどうなるか。最尤推定量は存在するか（$\mu\ge0$、$S/\varsigma$が未知）。
+\end{enshu}
+\begin{enshu}\label{enshu:12-B2}\Nan{B}（目安30分。道具：\cref{def:12-hellinger}、\cref{thm:12-gauss}）\quad
+(1) $\Normal(m_1,v)$と$\Normal(m_2,v)$のヘリンジャー距離が$d_{\mathrm H}^2=1-\exp\{-(m_1-m_2)^2/(8v)\}$であることを示せ。
+(2) $y=A\theta+\eta$（$\theta,y$は実数、$\eta\sim\Normal(0,\gamma^2)$、$\theta\sim\Normal(0,\tau_0^2)$）の事後分布で、$d_{\mathrm H}(\mu^y,\mu^{y'})\le K\abs{y-y'}$となる$K$を求めよ。
+\end{enshu}
+\begin{enshu}\label{enshu:12-B3}\Nan{B}（目安20分。道具：\cref{prop:12-white}）\quad 1成分$y=\sigma f+\delta\xi$（$\xi\sim\Normal(0,1)$、$\sigma>0$、$f\ne0$）で、$\hat f=\sigma y/(\sigma^2+\alpha)$の平均2乗誤差を最小にする$\alpha\ge0$を求め、$f$を知らずにこの$\alpha$を使えるかを述べよ。
+\end{enshu}
+\begin{enshu}\label{enshu:12-C1}\Nan{C}（目安50分。道具：固有関数展開、尾の評価）\quad \cref{sec:12-heat}の設定で、$f$が$\sum_k\lambda_kf_k^2\le M^2$をみたし、$\norm{A_Tf}\le\varepsilon<1$とする。
+(1) どの$N\ge1$でも$\norm f^2\le e^{2\lambda_NT}\varepsilon^2+M^2/\lambda_{N+1}$を示せ。
+(2) 定数$C$があって、十分小さい$\varepsilon$で$\norm f\le C(\log(1/\varepsilon))^{-1/2}$となることを示せ。
+\end{enshu}
+\begin{enshu}\label{enshu:12-C2}\Nan{C}（目安60分。道具：\cref{prop:12-init}、指数関数の和の一意性）\quad \cref{prop:12-init}の設定で、$g$が$g(1-x)=g(x)$をみたすとする。
+(1) すべての$t>0$の$\Prob(\tau>t)$から$g$が決まることを示せ。
+(2) データの小さい誤差が$g$の大きい誤差になる例を、$\sup_{t\ge0}$の差と$L^2$の差を使って作れ（$g$は密度で、$C_c^\infty$にとる）。
+\end{enshu}
+
+% ===== ch12_ans.tex =====
+\section{演習の解答}
+
+\begin{kaitou}{enshu:12-A1}
+\cref{thm:12-heat}(a)より倍率は$e^{\lambda_kT}=e^{k^2/4}$である。$e^{k^2/4}\ge10$は$k^2\ge4\log10$と同じで、付表より$\log10=2.3026$だから$k^2\ge9.2104$。$k=3$では$9<9.2104$なので、最小の$k$は$4$である。
+\end{kaitou}
+
+\begin{kaitou}{enshu:12-A2}
+$A=2$、$\Gamma=1$、$C_0=1$、$m_0=0$で、独立性は問題の設定に含まれる。\cref{eq:12-post}より$C=1/(4+1)=0.2$、$m=C\cdot2\cdot3=1.2$。事後分布は$\Normal(1.2,0.2)$である。\cref{kei:12-tik}で$\delta=\varsigma_0=1$だから$\alpha=1$。最尤推定値は$y/2=1.5$で、事後平均はそれより$0$に寄る。
+\end{kaitou}
+
+\begin{kaitou}{enshu:12-A3}
+\cref{prop:12-adjoint}を使う。$p_0=1-\cos2\pi x$は両端で値も微分も$0$だから、どの$\theta$でも境界条件と合う。仮定の解があるものとする。$\theta=0$では$\partial_tp=D\partial_x^2p$で$p=1-e^{-4\nu t}\cos2\pi x$（$\nu=D\pi^2$）。随伴は終端$r_1=\cos\pi x$で$r_1'=0$（両端）、$u=e^{-\nu(T-t)}\cos\pi x$。$\partial_\theta b=x$なので
+\[
+\partial_\theta F=-\pi\int_0^Te^{-\nu(T-t)}\int_0^1x\sin\pi x\,(1-e^{-4\nu t}\cos2\pi x)\,\dd x\,\dd t.
+\]
+$\int_0^1x\sin\pi x\,\dd x=1/\pi$、$\int_0^1x\sin\pi x\cos2\pi x\,\dd x=\frac12\int x(\sin3\pi x-\sin\pi x)=-1/(3\pi)$より内側の積分は$\frac1\pi\bigl(1+\frac13e^{-4\nu t}\bigr)$。よって
+\[
+\partial_\theta F=-\int_0^Te^{-\nu(T-t)}\Bigl(1+\tfrac13e^{-4\nu t}\Bigr)\dd t=-\frac{1-e^{-\nu T}}\nu-\frac{e^{-\nu T}(1-e^{-3\nu T})}{9\nu}.
+\]
+符号は負で、外向き（右）へ押す力が強くなると$\cos\pi x$の平均が下がることに合う。
+\end{kaitou}
+
+\begin{kaitou}{enshu:12-B1}
+(1) $z_1=(S-\mu c)/(\varsigma\sqrt c)$、$z_2=(-S-\mu c)/(\varsigma\sqrt c)$とする。$z_2^2=z_1^2+4\mu S/\varsigma^2$だから、標準正規密度$\varphi$について$e^{2\mu S/\varsigma^2}\varphi(z_2)=\varphi(z_1)$。また$z_1'-z_2'=-S/(\varsigma c^{3/2})$。よって
+\[
+H'(c)=\varphi(z_1)(z_1'-z_2')=-\frac{S}{\varsigma c^{3/2}}\varphi(z_1)=-f(c)
+\]
+（$f$は\cref{eq:12-ig}）。$c\downarrow0$では$z_1\to\infty$で第1項は$1$に、$z_2\to-\infty$で第2項は$\varphi(z_1)$に比例する大きさ（正規分布の裾の上界$\Phi(z)\le\varphi(z)/\abs z$）で$0$に向かう。したがって$H(c)=1-\int_0^cf=\Prob(\tau>c)$。
+
+(2) 尤度は$L=H(c)^n$。$a_1=S/\varsigma$、$b_1=\mu/\varsigma$を使うと$H(c)=\Phi((a_1-b_1c)/\sqrt c)-e^{2a_1b_1}\Phi((-a_1-b_1c)/\sqrt c)$。$H(c)=\Prob(\tau>c)<1$（$\tau$の密度が$(0,c)$で正）だから$L<1$である。$b_1$を固定して$a_1\to\infty$とすると第1項は$1$に向かい、第2項は(1)と同じ上界で$0$に向かうので$L\to1$。上限$1$は達成されず、最尤推定量は存在しない。到達を一度も見ていないデータは「水準は遠い」としか言わない。
+\end{kaitou}
+
+\begin{kaitou}{enshu:12-B2}
+(1) \cref{def:12-hellinger}を開くと$d_{\mathrm H}^2=1-\int\sqrt{p_1p_2}$。指数の中は$-\{(x-m_1)^2+(x-m_2)^2\}/(4v)=-(x-\bar m)^2/(2v)-(m_1-m_2)^2/(8v)$（$\bar m$は中点）なので、$\int\sqrt{p_1p_2}=e^{-(m_1-m_2)^2/(8v)}$。
+
+(2) \cref{eq:12-post}より事後分布は$\Normal(vAy/\gamma^2,v)$、$v=(A^2/\gamma^2+1/\tau_0^2)^{-1}$。分散は$y$によらず、平均の差は$v\abs A\abs{y-y'}/\gamma^2$。(1)と$1-e^{-x}\le x$より$d_{\mathrm H}\le\abs{m-m'}/\sqrt{8v}$だから
+\[
+d_{\mathrm H}(\mu^y,\mu^{y'})\le\frac{\abs A\sqrt v}{2\sqrt2\,\gamma^2}\abs{y-y'}.
+\]
+このポテンシャルは$\theta$について有界でないので\cref{thm:12-stab}の(H2)は成り立たないが、直接の計算で同じ形が出た。
+\end{kaitou}
+
+\begin{kaitou}{enshu:12-B3}
+平均2乗誤差は$R(\alpha)=(\alpha^2f^2+\delta^2\sigma^2)/(\sigma^2+\alpha)^2$（\cref{eq:12-mse}の1項）。微分すると
+\[
+R'(\alpha)=\frac{2\sigma^2(\alpha f^2-\delta^2)}{(\sigma^2+\alpha)^3}
+\]
+なので、$\alpha^*=\delta^2/f^2$で符号が負から正に変わり最小となる。値は$\delta^2f^2/(\sigma^2f^2+\delta^2)$。$\alpha^*$は未知の$f$に依存するので、そのままは使えない。$f$の大きさを事前分布で表す（$c=f^2$の役）と、\cref{prop:12-cm}の事後平均の形になる。
+\end{kaitou}
+
+\begin{kaitou}{enshu:12-C1}
+(1) $f=\sum f_ke_k$を$k\le N$と$k>N$に分ける。$k\le N$では$f_k=e^{\lambda_kT}(A_Tf)_k$で、$\lambda_k\le\lambda_N$より$\sum_{k\le N}f_k^2\le e^{2\lambda_NT}\norm{A_Tf}^2\le e^{2\lambda_NT}\varepsilon^2$。$k>N$では$\lambda_k\ge\lambda_{N+1}$より$\sum_{k>N}f_k^2\le\sum\lambda_kf_k^2/\lambda_{N+1}\le M^2/\lambda_{N+1}$。足す。
+
+(2) $N$を$\lambda_N\le\log(1/\varepsilon)/(2T)$をみたす最大の番号にする（$\varepsilon$が小さければ$N\ge1$）。すると$e^{2\lambda_NT}\varepsilon^2\le\varepsilon$で、最大性から$\lambda_{N+1}>\log(1/\varepsilon)/(2T)$。(1)より
+\[
+\norm f^2\le\varepsilon+\frac{2TM^2}{\log(1/\varepsilon)}.
+\]
+$\varepsilon\log(1/\varepsilon)\to0$なので、右辺は定数$C^2$により$C^2/\log(1/\varepsilon)$以下になる。
+
+\textbf{採点基準（10点）}：分割と低周波の評価（3点）、尾の評価に$\sum\lambda_kf_k^2$を使う（3点）、$N$の選び方と2つの不等式（3点）、結論（1点）。
+\end{kaitou}
+
+\begin{kaitou}{enshu:12-C2}
+(1) $g(1-x)=g(x)$なら偶数の$k$で$g_k=0$である。2つの対称な$g,g'$が同じ分布を与えるとし、$d_k=c_k(g_k-g'_k)$とおく（$\sum\abs{d_k}<\infty$）。\cref{prop:12-init}より$t>0$で$\sum_ke^{-\nu_kt}d_k=0$。$e^{\nu_1t}$を掛けて$t\to\infty$とすると、$k\ge2$の項は$\abs{d_k}$で抑えられて$0$に向かうので、優収束で$d_1=0$。同じ操作を順に繰り返すと、全ての$d_k=0$。奇数の$k$では$c_k\ne0$だから$g_k=g'_k$、偶数は両方$0$で、$(e_k)$の完全性と連続性から$g=g'$。
+
+(2) 対称な密度$g_0\in C_c^\infty(0,1)$をとり、$h_n=\frac12g_0\cos2\pi nx$、$g_n=(g_0+h_n)/(1+\int h_n)$とする。$g_0+h_n\ge0$で、$\int h_n\to0$（リーマン・ルベーグの補題）だから$g_n$は対称な密度である。生存確率の差を$\Delta_n(t)$とすると、$g_0+h_n$の分は$g_0$と$h_n$の和で、$h_n$の分は$t\ge0$で$\sum_ke^{-\nu_kt}c_kh_{n,k}$（$t=0$は$\int h_n$）である。任意の$K$で
+\[
+\sup_{t\ge0}\Bigl|\sum_ke^{-\nu_kt}c_kh_{n,k}\Bigr|\le\sum_{k\le K}\abs{c_kh_{n,k}}+\Bigl(\sum_{k>K}c_k^2\Bigr)^{1/2}\norm{h_n}.
+\]
+第1項は$h_{n,k}\to0$（$n\to\infty$、リーマン・ルベーグ）。第2項は$\sum c_k^2=\norm1^2=1$の尾と$\norm{h_n}\le\frac12\norm{g_0}$より$K$を大きくすれば一様に小さい。したがって$\sup_t\Delta_n(t)\to0$（正規化の因子は$1$に向かう）。一方$\norm{h_n}^2=\frac14\int g_0^2\cos^22\pi nx\to\frac18\norm{g_0}^2>0$で、$\norm{g_n-g_0}$は$0$に向かわない。
+
+\textbf{採点基準（10点）}：(1)偶数モードが消えることと和の一意性（4点）、(2)密度で対称な列の構成（3点）、データの差の一様な評価（2点）、$L^2$の差が残ること（1点）。
+\end{kaitou}
+
 % ===== 99_bib.tex =====
 \begin{thebibliography}{99}
 \bibitem{kutoyants2004} Yu. A. Kutoyants, \emph{Statistical Inference for Ergodic Diffusion Processes}, Springer, 2004.
@@ -6328,6 +7029,13 @@ $h(v)=\log v+v_0/v$は$v=v_0$で最小値$\log v_0+1$をとり、最後の項は
 \bibitem{fearnhead2014} P. Fearnhead, V. Giagos, C. Sherlock, Inference for reaction networks using the linear noise approximation, \emph{Biometrics}, 70(2), 457--466, 2014.
 \bibitem{schnoerr2017} D. Schnoerr, G. Sanguinetti, R. Grima, Approximation and inference methods for stochastic biochemical kinetics --- a tutorial review, \emph{J. Phys. A: Math. Theor.}, 50, 093001, 2017（arXiv:1608.06582）.
 \bibitem{wilkinson2018} D. J. Wilkinson, \emph{Stochastic Modelling for Systems Biology}, 3rd ed., CRC Press, 2018.
+\bibitem{engl1996} H. W. Engl, M. Hanke, A. Neubauer, \emph{Regularization of Inverse Problems}, Kluwer, 1996.
+\bibitem{kaipiosomersalo2005} J. Kaipio, E. Somersalo, \emph{Statistical and Computational Inverse Problems}, Springer, 2005.
+\bibitem{stuart2010} A. M. Stuart, Inverse problems: a Bayesian perspective, \emph{Acta Numerica}, 19, 451--559, 2010.
+\bibitem{dashtistuart2015} M. Dashti, A. M. Stuart, The Bayesian approach to inverse problems, arXiv:1302.6989v4, 2015.
+\bibitem{nickl2023} R. Nickl, \emph{Bayesian Non-linear Statistical Inverse Problems}, EMS Press, 2023.
+\bibitem{changcooper1970} J. S. Chang, G. Cooper, A practical difference scheme for Fokker--Planck equations, \emph{J. Comput. Phys.}, 6, 1--16, 1970.
+\bibitem{leewhitmore2006} M.-L. T. Lee, G. A. Whitmore, Threshold regression for survival analysis: modeling event times by a stochastic process reaching a boundary, \emph{Statist. Sci.}, 21(4), 501--513, 2006.
 \end{thebibliography}
 
 \end{document}

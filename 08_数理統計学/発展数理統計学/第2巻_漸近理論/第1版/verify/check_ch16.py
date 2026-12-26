@@ -236,6 +236,7 @@ near(ex, num, 1e-9, "A3 exact")
 ap = -0.5 * math.log(25) + 0.5 * math.log(2 * math.pi) + N.logpdf(0.4)
 near(ex, -1.706, 1e-3, "A3 ex")
 near(ap, -1.689, 1e-3, "A3 ap")
+near(1 - 0.995**10, 0.049, 5e-4, "A4 bonferroni")
 # B1
 e1 = integrate.quad(lambda t: t * 4 * t * math.exp(-2 * t), 0, np.inf)[0]
 e2 = integrate.quad(lambda t: t * t * 4 * t * math.exp(-2 * t), 0, np.inf)[0]
@@ -273,4 +274,44 @@ near(c4, 0.727, 1e-3, "C4")
 near(c5, 0.961, 1e-3, "C5")
 near(2 * N.sf(2.5), 0.0124, 5e-5, "C5 naive p")
 near(F(0.0, 2.5, 1.0), c5, 1e-12, "C5 F")
+# ---------- 追加の例: ポアソン2群、切り詰めたベルヌーイ、最大値の例題、リスクの図 ----------
+d = 50 * (3 * math.log(3 / 3.5) + 4 * math.log(4 / 3.5))
+near(d, 3.58, 0.006, "poisson groups")
+
+
+def bern_bias(n, th=0.3, de=0.05):
+    k = np.arange(n + 1)
+    pm = stats.binom.pmf(k, n, th)
+    xb = k / n
+    t = np.clip(xb, de, 1 - de)
+    ell = n * (xb * np.log(t) + (1 - xb) * np.log(1 - t))
+    nM = n * (th * np.log(t) + (1 - th) * np.log(1 - t))
+    return float(np.sum(pm * (ell - nM)))
+
+
+be = {n: bern_bias(n) for n in (50, 800, 20000)}
+print("BERNBIAS", {n: round(v, 4) for n, v in be.items()})
+near(be[20000], 1.0, 2e-3, "bern bias limit")
+near(math.exp(2.45), 7.389 * 1.568, 0.01, "bic weights")
+near(2 * (1 - N.cdf(0)), 1.0, 1e-12, "sanity")
+for y2, val, tol in ((1.0, 0.984, 1e-3), (2.7, 0.26, 0.015)):
+    near(1 - N.sf(2.8) / N.sf(y2), val, tol, "max2 example")
+near(1 - Phi(-0.586 - 0) + Phi(-3.414), 0.72, 0.002, "h=2 aic select")
+
+hs = np.linspace(0, 6, 1201)
+fig, ax = plt.subplots(figsize=(5.2, 3.0))
+ax.plot(hs, risk(hs, 2.0), color="#1F4E79", lw=1.6, label="AIC")
+ax.plot(hs, risk(hs, math.log(100)), color="#A12A2A", lw=1.6, ls="--", label="BIC n=100")
+ax.plot(hs, risk(hs, math.log(1e6)), color="#B35C00", lw=1.6, ls=":", label="BIC n=1e6")
+ax.axhline(1.0, color="gray", lw=0.8)
+ax.set_xlabel(r"$h$")
+ax.set_ylabel("risk")
+ax.legend(frameon=False, fontsize=8)
+fig.tight_layout()
+fig.savefig(FIGS / "ch16_risk.pdf", metadata={"CreationDate": None})
+plt.close(fig)
+wide = np.linspace(0, 30, 30001)
+print("MAXRISK AIC", round(float(np.max(risk(wide, 2.0))), 3), "BIC100", round(float(np.max(risk(wide, math.log(100)))), 3),
+      "BIC1e6", round(float(np.max(risk(wide, math.log(1e6)))), 3))
+
 print("check_ch16: all assertions passed")
