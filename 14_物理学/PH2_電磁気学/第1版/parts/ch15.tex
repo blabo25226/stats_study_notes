@@ -1,0 +1,766 @@
+\setcounter{chapter}{14}% 第4〜7章、第9〜14章は予定。章番号を設計書に合わせる
+\chapter{生物物理への接続：電解質・デバイ遮蔽・膜電位}\label{ch:15}
+
+\begin{goalbox}
+\begin{enumerate}
+\item 水の中のイオンの流れの式から、平衡ではボルツマンの因子が出ることを示し、ポアソン・ボルツマン方程式の仮定を言える。
+\item デバイ長を温度と濃度から計算し、点電荷や帯電した面の電位を、線形化できる範囲とできない範囲に分けて求められる。
+\item 1種類のイオンの平衡（ネルンスト電位）と、複数のイオンの流れがつり合う定常状態（静止膜電位）を区別し、ゴールドマン・ホジキン・カッツの式を導ける。
+\item 膜を充電するイオンの数を手で見積もり、細長い細胞の電位の広がり（ケーブル方程式）を解ける。
+\item 電気的中性の近似が$(\lambda_D/\ell)^2$を小さい量とする特異摂動であることと、この章の式が破れる条件を言える。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad PH2第1章（4本の式、電位、面での跳び、電荷の保存）、第3章（境界値問題の一意性）、第8章（抵抗、コンデンサー、分布定数の線路）、PH1第1章（次元解析、初期層）。数学はベクトル解析、常微分方程式、熱方程式。熱力学（PH3）は、$k_BT$がエネルギーの尺度であることと、ネルンストの式の別の導き方を引くだけである。第4〜7章と第9〜14章（予定）の事実で要るものは、この章の中で定義して理由を述べる。
+
+\noindent\textbf{この章の地図}\quad 第1章の4本の式のうち、磁場の時間変化は落とす（$\partial_t\vB$が効く長さの尺度は、ここで扱う細胞よりずっと大きい。第1章の準静的近似）。すると$\vE=-\nabla\phi$で、残るのはガウスの法則と電荷の保存である。そこに、イオンの流れの法則を足す。\cref{sec:15-water}で道具、\cref{sec:15-boltzmann}で平衡、\cref{sec:15-screen,sec:15-wall}で遮蔽、\cref{sec:15-nernst,sec:15-ghk,sec:15-pump}で膜を隔てた電位、\cref{sec:15-charge,sec:15-cable}で膜の容量とケーブル、\cref{sec:15-neutral}で中性の近似、\cref{sec:15-limits}で破れる条件、\cref{sec:15-num}で数値実験を扱う。
+
+\noindent\textbf{証明なしに使う事実}
+\begin{enumerate}[label=(K\arabic*),leftmargin=*]
+\item （第1章の\cref{prop:01-static}と\eqref{eq:01-int-div}）静電場は電位$\phi$で$\vE=-\nabla\phi$と書け、ガウスの法則に従う。
+\item （第1章の\cref{prop:01-jump}、\eqref{eq:01-continuity}）面電荷のある面では$\vE$の法線成分が跳ぶ。電荷は保存する。
+\item （第8章の\eqref{eq:08-cap}、\eqref{eq:08-line}）平行な板の容量は$\varepsilon A/d$。分布定数の線路の2本の式。
+\item ベクトル解析のグリーンの恒等式（M4の定理3.21）。熱方程式の熱核（M6の命題3.2）。
+\end{enumerate}
+
+\begin{table}[!ht]
+\centering\small
+\caption{この章の記号（冊の約束と\cref{tab:01-symbols}に足すもの）}\label{tab:15-symbols}
+\begin{tabular}{L{34mm}L{119mm}}
+\toprule
+記号 & 意味（SIの単位） \\
+\midrule
+$k_B$、$T$、$k_BT$ & ボルツマン定数（J/K）、温度（K）、熱のエネルギーの尺度（J） \\
+$n_i$、$c_i$ & イオン$i$の個数の密度（$\mathrm{m^{-3}}$）、モル濃度（mol/L）。$n_i=10^3N_Ac_i$ \\
+$z_i$、$D_i$ & イオンの価数（符号つき）、拡散係数（$\mathrm{m^2/s}$） \\
+$\vec\jmath_i$、$\vJ$ & イオン$i$の個数の流れの密度（$\mathrm{m^{-2}s^{-1}}$）、電流密度$e\sum z_i\vec\jmath_i$（$\mathrm{A/m^2}$） \\
+$\varepsilon=\varepsilon_r\varepsilon_0$ & 水や膜を連続な物質とみた誘電率（F/m）。$\varepsilon_w$が水、$\varepsilon_m$が膜 \\
+$\psi=e\phi/k_BT$、$U=eV/k_BT$ & 無次元の電位、無次元の膜電位 \\
+$V=\phi_{\text{内}}-\phi_{\text{外}}$ & 膜電位（V）。この章の$V$は電圧で、領域ではない \\
+$\lambda_D=\kappa^{-1}$、$\lambda_B$ & デバイ長、ビエルム長（m） \\
+$\sigma$、$\sigma_e$ & 面電荷密度（$\mathrm{C/m^2}$）、電気伝導率（S/m） \\
+$d$、$a$、$A$ & 膜の厚さ、球や円柱の半径、面積。$a$はPR6の拡散行列ではない \\
+$K_i$、$P_i$ & 水と膜の濃度の比（分配係数）、透過係数$K_iD_i/d$（m/s） \\
+$C_m$、$R_m$、$\rho_i$ & 膜の面積あたりの容量（$\mathrm{F/m^2}$）と抵抗（$\Omega\,\mathrm{m^2}$）、細胞の中の液の抵抗率（$\Omega$m） \\
+$\lambda$、$\tau$ & ケーブルの長さ定数（m）と時定数（s）。$\lambda_D$とは別 \\
+$\delta=\lambda_D/\ell$ & 小さい量（$\ell$は考える大きさ） \\
+$I_{\mathrm s}$、$I$ & イオン強度（mol/L）、電流（A） \\
+$N_A$ & アボガドロ定数（$\mathrm{mol^{-1}}$） \\
+$\mathcal G$、$\Theta$ & \cref{sec:15-pump}の自由エネルギー（J）、細胞の体積（$\mathrm{m^3}$） \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section*{はじめに：細胞の内と外の0.07ボルト}
+
+細胞の膜を挟んで電位を測ると、まわりの液より内側が低いことが多い。この章では、差の大きさ$0.07\,\mathrm V$（$70\,\mathrm{mV}$）を例にする（実際の値は細胞の種類と状態で違う。\cref{sec:15-ghk}では、仮定した濃度と透過係数からこの程度の値が出る）。乾電池の$1.5\,\mathrm V$より小さいが、膜はとても薄い（数nm。$1\,\mathrm{nm}=10^{-9}\,\mathrm m$）ので、膜の中の電場は$0.07/(3\times10^{-9})\approx2\times10^7\,\mathrm{V/m}$という大きさになる。
+
+電位の差は、膜の両側に正と負の電荷が分かれてたまることで生じる。水の中で電荷を運ぶのは\emphx{イオン}（電気を帯びた原子や分子。$\mathrm{Na^+}$、$\mathrm{K^+}$、$\mathrm{Cl^-}$など）である。\emph{0.07ボルトの差を作るには、どれだけのイオンが動けばよいのか。}答えは\cref{sec:15-charge}で出す。そのためには、水の中でイオンがどう動き、電位がどう決まるかを先に知る必要がある。
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small}]
+\fill[bkorange!10] (0,0) circle (1.9);
+\draw[line width=3pt,bkgray] (0,0) circle (1.9);
+\foreach \x/\y in {-0.9/0.8,0.3/1.1,1.0/0.2,-0.3/-0.2,-1.2/-0.5,0.5/-1.1}{\node[draw,circle,inner sep=1pt,bkred] at (\x,\y) {$+$};}
+\foreach \x/\y in {-0.2/0.6,0.8/-0.4,-0.8/0.1,0.1/-0.8,1.1/0.9}{\node[draw,circle,inner sep=1pt,bkblue] at (\x,\y) {$-$};}
+\foreach \x/\y in {-3.0/0.9,-2.8/-0.8,2.9/1.1,3.2/-0.6,2.4/-1.6,-2.4/1.7}{\node[draw,circle,inner sep=1pt,bkred] at (\x,\y) {$+$};}
+\foreach \x/\y in {-3.3/0.1,2.7/0.2,-2.6/-1.7,2.6/1.8}{\node[draw,circle,inner sep=1pt,bkblue] at (\x,\y) {$-$};}
+\node at (0,0.25) {細胞の中};
+\node at (-4.0,-1.2) {外の液};
+\node[anchor=west] (m) at (2.6,-2.2) {膜（厚さ数nm）};
+\draw[-{Stealth}] (m.west)--(1.35,-1.35);
+\draw[dashed] (0,1.0)--(0,2.6); \draw[dashed] (-4.0,1.8)--(-4.0,2.6); \draw (-4.0,2.6)--(-2.4,2.6); \draw (0,2.6)--(-1.6,2.6);
+\node[draw,circle,inner sep=2pt] at (-2,2.6) {$V$};
+\node[above] at (-2,2.95) {電圧計の読み：$V=\phi_{\text{内}}-\phi_{\text{外}}\approx-0.07\,\mathrm V$};
+\end{tikzpicture}
+\caption{状況の図（大きさは実物の比ではない）。細胞の中と外の液には、どちらにも正と負のイオンがある。}
+\label{fig:15-cell}
+\end{figure}
+
+\section{部品：水の中のイオン}\label{sec:15-water}
+
+\textbf{電解質。}\quad 食塩を水に溶かすと、$\mathrm{Na^+}$と$\mathrm{Cl^-}$に分かれて動き回る。このようにイオンに分かれて電流を流せる溶液を\emphx{電解質}という。イオンの量は、1リットルの中の粒の数を$N_A\approx6.02\times10^{23}$個を1molとして数えた\emphx{モル濃度}（mol/L）で表すことが多い。$1\,\mathrm{mol/L}=10^3\,\mathrm{mol/m^3}$だから、個数の密度は
+\begin{equation}\label{eq:15-molar}
+n=c\,[\mathrm{mol/L}]\times10^3\,\mathrm{L/m^3}\times N_A=6.022\times10^{26}\,c\quad(\mathrm{m^{-3}})
+\end{equation}
+である。電解質の全体は電気的に中性で、$\sum_iz_in_i=0$である。
+
+\textbf{水は電場を弱める。}\quad 水の分子は全体としては中性だが、酸素の側がわずかに負、水素の側がわずかに正に偏っている。正のイオンを置くと、まわりの水分子は負の側をイオンに向けて並ぶ（\cref{fig:15-water}）。分子の偏りが作る電場は、イオンの電場と反対向きである。その結果、水の中の電場は真空の中より弱くなる。弱まる割合を\emphx{比誘電率}$\varepsilon_r$という。分子の大きさよりずっと大きい長さで平均すれば、水は、$\varepsilon_0$を$\varepsilon_w=\varepsilon_r\varepsilon_0$に置き換えた一様な物質とみなせる（これはモデルである。物質の中の電場の一般論は第4章と第11章（予定））。このとき、自由に動く電荷の密度$\rho$と面電荷$\sigma$について
+\begin{equation}\label{eq:15-gauss}
+\nabla\cdot(\varepsilon\vE)=\rho,\qquad \vn\cdot\bigl(\varepsilon_2\vE_2-\varepsilon_1\vE_1\bigr)=\sigma
+\end{equation}
+が成り立つ。水の比誘電率は、温度$t$（℃）の関数として実験で
+\begin{equation}\label{eq:15-epsw}
+\varepsilon_r=87.740-0.40008\,t+9.398\times10^{-4}t^2-1.410\times10^{-6}t^3
+\end{equation}
+と当てはめられている\cite{malmberg1956}。$25\,{}^\circ$Cで$78.30$、$37\,{}^\circ$Cで$74.15$である。
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small}]
+\node[draw,circle,fill=bkred!20,minimum size=9mm] (c) at (0,0) {$+$};
+\foreach \ang in {0,60,120,180,240,300}{
+  \begin{scope}[rotate=\ang]
+  \draw[bkblue,line width=4pt,-{Stealth[length=6pt]}] (0.85,0)--(1.55,0);
+  \node at (0.95,0.22) {\scriptsize$-$}; \node at (1.55,0.22) {\scriptsize$+$};
+  \end{scope}}
+\draw[-{Stealth},bkred,thick] (2.0,0.4)--(3.6,0.4) node[midway,above] {イオンの作る電場};
+\draw[-{Stealth},bkblue,thick] (3.6,-0.4)--(2.6,-0.4) node[midway,below] {水分子の偏りの作る電場};
+\node[align=left,anchor=west] at (4.3,0) {合計は弱くなる\\（$\varepsilon_r\approx78$分の1）};
+\end{tikzpicture}
+\caption{状況の図。青い矢印は水分子の偏り（負の側から正の側へ）。実際の分子は熱でたえず向きを変え、平均としてこの向きに偏る。}
+\label{fig:15-water}
+\end{figure}
+
+\textbf{熱のかき混ぜ。}\quad 温度$T$の水の中のイオンは、水分子にぶつかられて、でたらめに動く。この運動のエネルギーの目安が$k_BT$である（$k_B=1.381\times10^{-23}\,\mathrm{J/K}$。$25\,{}^\circ$Cは$T=298.15\,\mathrm K$）。電荷$e$が電位の差$\phi$を移るときのエネルギーは$e\phi$である。2つが等しくなる電位
+\begin{equation}\label{eq:15-VT}
+\frac{k_BT}{e}=25.69\,\mathrm{mV}\ (25\,{}^\circ\mathrm C),\qquad26.73\,\mathrm{mV}\ (37\,{}^\circ\mathrm C)
+\end{equation}
+が、この章の電位の物差しになる。これより小さい電位は熱のかき混ぜに負け、大きい電位はイオンの並び方を大きく変える（定数は\cite{codata2022}）。
+
+\textbf{イオンの流れ。}\quad イオンの流れには2つの原因がある。1つは\emphx{拡散}で、でたらめに動く粒は、濃い所から薄い所へ正味で移る（PR6の拡散係数$D$。流れは$-D\nabla n$）。もう1つは\emphx{ドリフト}で、電場$\vE$に押されたイオンは、水の摩擦とつり合う速さ$z e\vE/\gamma$で流れる（$\gamma$は摩擦係数）。アインシュタインの関係$D=k_BT/\gamma$（PH7の定理1.5）を使うと、2つを足して次の形になる。
+
+\begin{housoku}[希薄な溶液のイオンの流れ（ネルンスト・プランクの式）]\label{housoku:15-np}
+溶液が薄く、全体が流れておらず、温度が一様なとき、イオン$i$の個数の流れの密度は
+\begin{equation}\label{eq:15-np}
+\vec\jmath_i=-D_i\Bigl(\nabla n_i+\frac{z_ie}{k_BT}\,n_i\nabla\phi\Bigr)=-D_i\bigl(\nabla n_i+z_in_i\nabla\psi\bigr),\qquad\psi=\frac{e\phi}{k_BT}.
+\end{equation}
+\end{housoku}
+
+これは、拡散の法則と摩擦の法則を合わせた\emph{構成の法則}（物質の中の実験的な関係）で、マクスウェル方程式からは出ない。濃い溶液やイオンより細いすき間では、合わなくなる。反応がなければイオンの個数は保存し（$\partial_tn_i+\nabla\cdot\vec\jmath_i=0$）、電位は\eqref{eq:15-gauss}で決まる。
+
+\begin{teigi}[ポアソン・ネルンスト・プランク系]\label{def:15-pnp}
+誘電率が一様な領域で、固定された電荷密度を$\rho_{\mathrm f}$とする。未知数$n_i$、$\phi$が
+\[
+\partial_tn_i+\nabla\cdot\vec\jmath_i=0,\qquad-\varepsilon\nabla^2\phi=e\sum_iz_in_i+\rho_{\mathrm f}
+\]
+（$\vec\jmath_i$は\eqref{eq:15-np}）をみたす系を、\emphx{ポアソン・ネルンスト・プランク系}という。
+\end{teigi}
+
+定義に当てはまる例は、壁のない一様な食塩水（$n_+=n_-=n$、$\phi$は定数）である。紛らわしいが当てはまらないのは、水が流れている溶液（流れの項が\eqref{eq:15-np}に足りない）である。
+
+\section{平衡：ボルツマンの因子}\label{sec:15-boltzmann}
+
+長く放っておいた溶液では、イオンはどこにも正味で流れない。この状態を、この章では\emphx{平衡}という。\eqref{eq:15-np}の左辺を$\bm0$にすると、濃度と電位の関係が出る。
+
+\begin{teiri}[流れがないときの濃度]\label{thm:15-boltzmann}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $\Omega\subset\R^3$は連結な開集合で、$\phi,n_i\in C^1(\Omega)$。
+\item 温度$T$は一定で、$D_i>0$（場所によってよい）。
+\item $\Omega$の各点で$\vec\jmath_i=\bm0$。
+\end{enumerate}
+このとき定数$B_i$があって
+\begin{equation}\label{eq:15-boltzmann}
+n_i(\vr)=B_i\,e^{-z_i\psi(\vr)}.
+\end{equation}
+さらに、$\Omega$が無限に遠くまで届き、そこで$\psi\to0$、$n_i\to n_i^\infty$なら$B_i=n_i^\infty$である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$\nabla\bigl(n_ie^{z_i\psi}\bigr)=e^{z_i\psi}\bigl(\nabla n_i+z_in_i\nabla\psi\bigr)$は、\eqref{eq:15-np}より$-e^{z_i\psi}\vec\jmath_i/D_i$に等しい。(H2)で$D_i>0$なので割れて、(H3)より$\bm0$である。(H1)の連結性より$n_ie^{z_i\psi}$は定数である。最後の主張は遠方の極限をとる。
+\end{proof}
+
+因子$e^{-z_ie\phi/k_BT}$を\emphx{ボルツマンの因子}という。正のイオン（$z>0$）は電位の低い所に多く集まる。電位が$k_BT/e$だけ低い所では、1価の正のイオンは$e\approx2.72$倍になる。
+
+\noindent\textbf{例}：重力の下の気体で高い所ほど薄くなるのと同じ形である。\textbf{反例}（(H1)の連結を外す）：イオンを通さない壁で分けた2つの部屋では、$B_i$が部屋ごとに違ってよい。\textbf{反例}（(H3)を外す）：$\phi=0$の1次元で$n=1+x$（$x\in(0,1)$）は流れ$-D\ne0$をもち、\eqref{eq:15-boltzmann}の形ではない。
+
+\textbf{確率過程との対応。}\quad 1個のイオンの位置は、$b$をドリフトとする確率微分方程式$\dd\bm X=b\,\dd t+\sqrt{2D}\,\dd\bm W$（$b=-z(De/k_BT)\nabla\phi$）に従い、その密度$p=n/N$（$N$は粒の数）の確率の流れは$\vec\jmath/N$である。したがって(H3)は確率の流れが$0$であることで、全空間で$\int e^{-z\psi}<\infty$（イオンを閉じ込める電位がある）の場合には、PR6の定理6.4の可逆な定常状態（詳細釣り合い）にあたる。そこでは$b$と$\sqrt{2D}$が大域リプシッツであることなどが仮定されている。電解質では遠方で$n\to n^\infty>0$なので、密度は確率に正規化できない。対応するのは方程式の形である。
+
+\section{ポアソン・ボルツマン方程式と遮蔽}\label{sec:15-screen}
+
+\subsection{方程式と仮定}
+
+電荷を水に入れると、まわりのイオンは、異符号のものが集まり、同符号のものが離れる。集まったイオンは電荷の電場を打ち消す。これを\emphx{遮蔽}という。集まり方は電位で決まり、電位は集まり方で決まる。\eqref{eq:15-boltzmann}を\eqref{eq:15-gauss}に入れれば、この2つが1本の式になる。
+
+\begin{teigi}[ポアソン・ボルツマン方程式]\label{def:15-pb}
+固定された電荷$\rho_{\mathrm f}$をもつ電解質で
+\begin{equation}\label{eq:15-pb}
+-\varepsilon\nabla^2\phi=e\sum_iz_in_i^\infty e^{-z_ie\phi/k_BT}+\rho_{\mathrm f},\qquad\sum_iz_in_i^\infty=0
+\end{equation}
+を\emphx{ポアソン・ボルツマン方程式}という。次の仮定に立つモデルである。
+\begin{itemize}
+\item \emph{熱平衡}：イオンの流れがない。
+\item \emph{平均場}：各イオンは、平均の電荷密度が作る電位の中にいるとみなす。イオンどうしの個々の配置の相関を無視する。
+\item \emph{点のイオン}：イオンの大きさを無視する。
+\item \emph{一様な誘電率}：水を一様な物質とみる。
+\item \emph{遠くで中性}：遠方で$\phi\to0$、$n_i\to n_i^\infty$。
+\end{itemize}
+\end{teigi}
+
+正と負が同じ価数$\pm1$で濃度が等しい（1:1の電解質）ときは、$\psi=e\phi/k_BT$を使って
+\begin{equation}\label{eq:15-sinh}
+\nabla^2\psi=\kappa^2\sinh\psi\quad(\rho_{\mathrm f}=0\text{の所}),\qquad\kappa^2=\frac{e^2}{\varepsilon k_BT}\sum_iz_i^2n_i^\infty
+\end{equation}
+になる（1:1なら$\sum z^2n=2n^\infty$）。次元は$\mathrm{C^2m^{-3}/(F\,m^{-1}\cdot J)=m^{-2}}$で合う。$\lambda_D=1/\kappa$を\emphx{デバイ長}という。\textbf{当てはまらない例}：電流が流れている電解質は、熱平衡の仮定に反するので、\eqref{eq:15-pb}は使えない。
+
+\subsection{線形化できる条件}
+
+$\abs{z_i\psi}\ll1$（すべての$i$）なら、$e^{-z\psi}\approx1-z\psi$と置き換えられる。1次の項は$\sum z_i^2n_i^\infty$を含み、定数項は中性の条件で消えて
+\begin{equation}\label{eq:15-dh}
+\nabla^2\psi=\kappa^2\psi,
+\end{equation}
+\emphx{デバイ・ヒュッケル近似}になる\cite{debyehuckel1923}。条件を電位で書けば$\abs{z_i\phi}\ll k_BT/e\approx26\,\mathrm{mV}$である。捨てた項の大きさは、正負の価数が対称な電解質（$\sum z_i^3n_i^\infty=0$）では相対値で$\psi^2/6$の程度、対称でないときは$\abs{\psi\sum z^3n}/(2\sum z^2n)$の程度で、$\psi$の1次になる。1:1で$\abs\psi=1$では、$\sinh1=1.175$（付表より$e=2.718$）で、右辺を約$15\%$小さく見積もる。
+
+\subsection{球のまわりの遮蔽された電位}
+
+\begin{teiri}[球の外の遮蔽された電位]\label{thm:15-screen}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $a>0$、$\kappa>0$で、$\phi\in C^2(r>a)\cap C^1(r\ge a)$は$r>a$で$\nabla^2\phi=\kappa^2\phi$をみたす。
+\item $r\to\infty$で、向きについて一様に$\phi\to0$。
+\item $r=a$で、(N) $\partial_r\phi=-q/(4\pi\varepsilon a^2)$（球の表面に総量$q$の一様な電荷があり、中に電場がない）、または(D) $\phi=\phi_0$（定数）。
+\end{enumerate}
+このとき解はただ1つで、(N)と(D)でそれぞれ
+\begin{equation}\label{eq:15-screened}
+\phi=\frac{q}{4\pi\varepsilon(1+\kappa a)}\,\frac{e^{-\kappa(r-a)}}{r},\qquad\phi=\phi_0\,\frac ar\,e^{-\kappa(r-a)}.\qquad\Shoumei
+\end{equation}
+\end{teiri}
+\begin{proof}
+\emph{存在}：球対称な$\phi$では$\nabla^2\phi=(r\phi)''/r$なので、$(r\phi)''=\kappa^2r\phi$、(H2)をみたすのは$r\phi=Ce^{-\kappa r}$である。(N)では$\phi'(a)=-Ce^{-\kappa a}(1+\kappa a)/a^2$から$C$が決まり、(D)は$C=\phi_0ae^{\kappa a}$。
+
+\emph{一意性}（球対称を仮定しない）：2つの解の差を$w$とする。(H1)より$\nabla^2w=\kappa^2w$、(H3)より$r=a$で$w\,\partial_rw=0$である。そこで
+\[
+\nabla^2(w^2)=2\abs{\nabla w}^2+2\kappa^2w^2\ge0.
+\]
+半径$s$の球面での$w^2$の平均を$M(s)$とする。$a<s_0<s$でガウスの定理を使うと
+\[
+4\pi\bigl(s^2M'(s)-s_0^2M'(s_0)\bigr)=\int_{s_0<r<s}\nabla^2(w^2)\,\dd^3r\ge0.
+\]
+(H1)の$C^1(r\ge a)$より、$s_0\downarrow a$で$s_0^2M'(s_0)\to a^2M'(a)$で、これは$w\partial_rw=0$より$0$である。よって$s^2M'(s)\ge0$で、$M$は減らない。$M\ge0$で、(H2)より$M(s)\to0$だから$M\equiv0$、すなわち$w=0$である。
+\end{proof}
+
+\noindent\textbf{例}：$a\to0$で\eqref{eq:15-screened}の第1式は$\phi=qe^{-\kappa r}/(4\pi\varepsilon r)$になる。水の中の点電荷の電位は、クーロンの電位に$e^{-r/\lambda_D}$が掛かったものである。$\kappa\to0$でクーロンの電位に戻る。\textbf{反例}（(H2)だけを外す）：$w=\bigl[(\kappa a+1)e^{\kappa(r-a)}+(\kappa a-1)e^{-\kappa(r-a)}\bigr]/r$は$\nabla^2w=\kappa^2w$と$\partial_rw(a)=0$をみたすが$0$でない。遠方で増える。
+
+\noindent\textbf{遮蔽の雲の電荷。}\quad 球の外のイオンの電荷密度は$\rho=-\varepsilon\kappa^2\phi$である。(N)の場合に全体を積分すると
+\[
+\int_{r>a}\rho\,\dd^3r=-\frac{\kappa^2q}{1+\kappa a}\int_a^\infty re^{-\kappa(r-a)}\,\dd r=-q.
+\]
+雲の電荷は、中心の電荷をちょうど打ち消す。$a\to0$では、半径$r$の球殻の中の電荷は$re^{-\kappa r}$に比例し、$r=\lambda_D$で最大になる。デバイ長は雲の大きさである（\cref{fig:15-cloud}）。
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small}]
+\node[draw,circle,fill=bkred!30,minimum size=7mm] at (0,0) {$q$};
+\draw[dashed] (0,0) circle (1.5); \node at (0,1.75) {半径$\lambda_D$};
+\foreach \x/\y in {0.6/0.3,-0.5/0.5,0.1/-0.65,-0.7/-0.3,0.55/-0.45,1.0/0.6,-1.0/0.2,0.2/1.0}{\node[draw,circle,inner sep=0.6pt,bkblue] at (\x,\y) {\scriptsize$-$};}
+\foreach \x/\y in {1.7/-0.7,-1.8/0.9,-1.5/-1.2,2.1/0.6,-2.4/-0.2,1.3/1.4,0.3/-1.7}{\node[draw,circle,inner sep=0.6pt,bkblue] at (\x,\y) {\scriptsize$-$};}
+\foreach \x/\y in {1.4/0.0,-1.2/1.2,-2.0/-0.8,2.4/-0.3,1.9/1.3,-0.3/-1.5,1.2/-1.3,-2.5/0.7}{\node[draw,circle,inner sep=0.6pt,bkred] at (\x,\y) {\scriptsize$+$};}
+\node[align=left,anchor=west] at (3.2,0) {中心の正の電荷のまわりは\\負のイオンがわずかに多い。\\遠くでは正負が同じ数};
+\end{tikzpicture}
+\caption{状況の図。平均の話で、個々のイオンはたえず入れ替わる。}
+\label{fig:15-cloud}
+\end{figure}
+
+\subsection{デバイ長の大きさ}
+
+\begin{reidai}[$25\,{}^\circ$Cの水のデバイ長]\label{reidai:15-debye}
+$T=298.15\,\mathrm K$、$\varepsilon_r=78.30$で、価数$z_i$のイオンの濃度を$c_i$（mol/L）とする。$I_{\mathrm s}=\frac12\sum_iz_i^2c_i$を\emphx{イオン強度}という。$\lambda_D$を求めよ。
+
+\noindent\textbf{解}\quad \eqref{eq:15-molar}より$\sum z^2n^\infty=2I_{\mathrm s}\times6.022\times10^{26}$。$\varepsilon k_BT=2.854\times10^{-30}$（SI）、$e^2=2.567\times10^{-38}$だから
+\begin{equation}\label{eq:15-debye}
+\lambda_D=\sqrt{\frac{\varepsilon k_BT}{2e^2\times6.022\times10^{26}\,I_{\mathrm s}}}=\frac{0.304\,\mathrm{nm}}{\sqrt{I_{\mathrm s}}}.
+\end{equation}
+\begin{center}\small
+\begin{tabular}{cccccc}
+\toprule
+$I_{\mathrm s}$（mol/L） & $0.001$ & $0.01$ & $0.1$ & $0.15$ & $1$ \\
+\midrule
+$\lambda_D$（nm） & $9.61$ & $3.04$ & $0.961$ & $0.784$ & $0.304$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+体の中の液に近い濃度$0.15\,\mathrm{mol/L}$（説明用の値）では$0.8\,\mathrm{nm}$で、水分子（直径約$0.3\,\mathrm{nm}$）数個分しかない。濃度を$100$倍にすると$\lambda_D$は$10$分の1になる。
+\end{reidai}
+
+もう1つの長さは、2つの単位電荷のクーロンのエネルギー$e^2/(4\pi\varepsilon r)$が$k_BT$に等しくなる距離$\lambda_B=e^2/(4\pi\varepsilon k_BT)$で、\emphx{ビエルム長}という。$25\,{}^\circ$Cの水で$\lambda_B=0.716\,\mathrm{nm}$である。$\kappa^2=4\pi\lambda_B\sum z_i^2n_i^\infty$と書ける。点電荷$ze$のまわりの$\psi=z\lambda_Be^{-r/\lambda_D}/r$は、$r=0.36\,\mathrm{nm}$、$0.15\,\mathrm{mol/L}$、$z=1$で約$1.3$（付表より$e^{-0.46}=0.63$）であり、イオンのすぐ近くでは線形化の条件がみたされない。
+
+\begin{warnbox}[平均場の近似は、体の塩の濃さでは小さい量をもたない]
+平均場の近似がよいのは、1個のイオンが多くのイオンと少しずつ相互作用するときで、目安は半径$\lambda_D$の球の中のイオンの数$\frac{4\pi}3\lambda_D^3\sum n_i^\infty$が大きいことである。$0.15\,\mathrm{mol/L}$の1:1の電解質では、これは約$0.37$で、$\lambda_B/\lambda_D$も約$0.91$である。どちらの比も$1$の程度なので、体の中の液にポアソン・ボルツマン方程式を使うときは、近似の良さを実験や分子の計算で確かめる必要がある。この冊では確かめていない。
+\end{warnbox}
+
+\section{帯電した面：電気二重層}\label{sec:15-wall}
+
+膜の表面や粘土、ガラスの表面は、水の中で電荷を帯びる。面の電荷と、それを打ち消すように集まる水の中のイオンを合わせて\emphx{電気二重層}という（\cref{fig:15-wall}）。第1章の薄い双極子の層と違い、片方の層は水の中に広がっている。面が平らで大きければ、電位は面からの距離$x$だけの関数になる。
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small}]
+\fill[bkgray!25] (-0.8,-1.6) rectangle (0,1.6);
+\draw[thick] (0,-1.6)--(0,1.6);
+\foreach \y in {-1.3,-0.8,-0.3,0.2,0.7,1.2}{\node[bkred] at (-0.25,\y) {$+$};}
+\foreach \x/\y in {0.3/1.1,0.35/0.5,0.3/-0.1,0.4/-0.7,0.3/-1.3,0.8/0.8,0.9/-0.4,1.2/0.1,1.5/-1.0,2.3/0.9}{\node[draw,circle,inner sep=0.6pt,bkblue] at (\x,\y) {\scriptsize$-$};}
+\foreach \x/\y in {1.6/0.5,2.5/-0.6,3.0/1.1,3.6/0.0,3.4/-1.2,4.3/0.7}{\node[draw,circle,inner sep=0.6pt,bkred] at (\x,\y) {\scriptsize$+$};}
+\foreach \x/\y in {2.0/-0.2,3.1/0.4,4.0/-0.6,4.6/0.1,2.9/-1.4}{\node[draw,circle,inner sep=0.6pt,bkblue] at (\x,\y) {\scriptsize$-$};}
+\draw[-{Stealth}] (0,-1.85)--(4.8,-1.85) node[right] {$x$};
+\node[above] at (-0.4,1.6) {壁}; \node[above] at (2.4,1.6) {電解質};
+\node[align=left,anchor=west] at (5.4,0.4) {面の近くは異符号のイオン\\が多い層（厚さ$\lambda_D$の程度）\\遠くは正負が同じ};
+\end{tikzpicture}
+\caption{状況の図。面の電荷密度を$\sigma>0$とした場合。}
+\label{fig:15-wall}
+\end{figure}
+
+\begin{teiri}[グイ・チャップマン解]\label{thm:15-gc}
+$\kappa>0$とし、次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $\psi\in C^2([0,\infty))$は$\psi''=\kappa^2\sinh\psi$をみたす。
+\item $x\to\infty$で$\psi\to0$。
+\item $\psi(0)=\psi_0$（面の電位）。
+\end{enumerate}
+このとき解はただ1つで、$\psi'=-2\kappa\sinh(\psi/2)$、
+\begin{equation}\label{eq:15-gc}
+\tanh\frac{\psi(x)}4=\tanh\frac{\psi_0}4\;e^{-\kappa x}
+\end{equation}
+である。$\psi$は$\psi_0$と同じ符号で、$\abs\psi$は単調に減る。\ \Shoumei
+\end{teiri}
+\begin{proof}
+式に$\psi'$を掛けると$\bigl(\tfrac12\psi'^2-\kappa^2\cosh\psi\bigr)'=0$。(H2)より$\psi''=\kappa^2\sinh\psi\to0$で、テイラーの公式$\psi(x+1)=\psi(x)+\psi'(x)+\psi''(\xi)/2$から$\psi'\to0$もわかる。定数を遠方で決めて
+\begin{equation}\label{eq:15-first}
+\psi'^2=2\kappa^2(\cosh\psi-1)=4\kappa^2\sinh^2(\psi/2).
+\end{equation}
+$\psi_0=0$なら$\psi'(0)=0$で、初期値問題の一意性より$\psi\equiv0$（式\eqref{eq:15-gc}のとおり）。$\psi_0\ne0$とする。どこかで$\psi=0$なら\eqref{eq:15-first}からそこで$\psi'=0$になり、$\psi\equiv0$となって$\psi_0\ne0$に反する。よって$\psi$は符号を変えない。すると\eqref{eq:15-first}の右辺は$0$にならず、$\psi'$も符号を変えない。(H2)で$\psi_0$から$0$に向かうので、$\psi'$は$-\psi_0$と同じ符号で、$\psi'=-2\kappa\sinh(\psi/2)$である。$u=\tanh(\psi/4)$とおくと
+\[
+u'=\frac{\psi'}{4\cosh^2(\psi/4)}=-\frac{\kappa\sinh(\psi/2)}{2\cosh^2(\psi/4)}=-\kappa\tanh(\psi/4)=-\kappa u
+\]
+なので$u=u(0)e^{-\kappa x}$。逆に\eqref{eq:15-gc}が$\psi''=\kappa^2\sinh\psi$をみたすことは、$\psi'=-2\kappa\sinh(\psi/2)$を微分して確かめられる。
+\end{proof}
+
+\noindent\textbf{例}：$\abs{\psi_0}\ll1$なら$\psi\approx\psi_0e^{-\kappa x}$で、線形化した解になる。\textbf{反例}（半無限の区間を有限の区間$[0,L]$に変える）：$\psi(0)=\psi_0\ne0$だけでは解は定まらない。\eqref{eq:15-gc}の制限も、同じ電荷の面が$x=L$に向かい合う$\psi'(L/2)=0$の解も、同じ$\psi(0)$をもちうる。区間の両端の条件が要る。(H2)は、実は(H1)の「$[0,\infty)$全体の解」から自動的に従う（\cref{enshu:15-C1}）。
+
+遠くでは$\psi\approx4\tanh(\psi_0/4)e^{-\kappa x}$である。$\psi_0$を大きくしても$4\tanh(\psi_0/4)\to4$で頭打ちになり、遠くから見た電位は最大でも$4k_BT/e\approx103\,\mathrm{mV}$の値を指数関数で減らしたものになる。
+
+\begin{teiri}[面の電荷と電位（グラハムの式）]\label{thm:15-grahame}
+\cref{thm:15-gc}の仮定に加えて、(H4) $x=0$の面に一様な電荷密度$\sigma$があり、壁の側の電場は$\bm0$で、1:1の電解質の密度が$n^\infty$とする。このとき
+\begin{equation}\label{eq:15-grahame}
+\sigma=\sqrt{8\varepsilon k_BTn^\infty}\,\sinh\frac{\psi_0}2,
+\end{equation}
+液の中のイオンの全電荷は面積あたり$-\sigma$で、面での濃度は$n_+(0)+n_-(0)=2n^\infty+\sigma^2/(2\varepsilon k_BT)$である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(H4)と\eqref{eq:15-gauss}より$\sigma=-\varepsilon\phi'(0)=-\varepsilon(k_BT/e)\psi'(0)$。\cref{thm:15-gc}より$\psi'(0)=-2\kappa\sinh(\psi_0/2)$で、$\kappa=e\sqrt{2n^\infty/(\varepsilon k_BT)}$を入れる。液の電荷は$\int_0^\infty\rho\,\dd x=-\varepsilon\int_0^\infty\phi''\,\dd x=\varepsilon\phi'(0)=-\sigma$。面では\eqref{eq:15-boltzmann}より$n_++n_-=2n^\infty\cosh\psi_0$で、$\cosh\psi_0-1=2\sinh^2(\psi_0/2)$を使う。
+\end{proof}
+
+\noindent\textbf{例}：線形化すると$\sigma\approx\varepsilon\kappa\phi_0$（$\phi_0=\psi_0k_BT/e$）で、面と距離$\lambda_D$の板のコンデンサーと同じである。\textbf{反例}（(H4)の壁の側の電場が$\bm0$という条件を外す）：壁の中に一定の電場$E_0\vn$があると、\eqref{eq:15-gauss}から$\sigma=-\varepsilon\phi'(0)-\varepsilon_{\mathrm s}E_0$となり（$\varepsilon_{\mathrm s}$は壁の誘電率）、\eqref{eq:15-grahame}とずれる。
+
+$\sinh(\psi_0/2)\ge\psi_0/2$（$\psi_0>0$）だから、同じ$\sigma$では、本当の$\psi_0$は線形化の値より小さい。
+
+\begin{reidai}[面の電荷が大きいとき]\label{reidai:15-gc}
+$\sigma=0.1\,\mathrm{C/m^2}$、$c=0.1\,\mathrm{mol/L}$（説明用の値）、$25\,{}^\circ$C。面の電位と面でのイオンの濃度を求め、$\sigma=0.5\,\mathrm{C/m^2}$ではどうなるかを述べよ。
+
+\noindent\textbf{解}\quad $\sqrt{8\varepsilon k_BTn^\infty}=0.0371\,\mathrm{C/m^2}$なので$\sinh(\psi_0/2)=2.70$、$\psi_0/2=\log(2.70+\sqrt{2.70^2+1})=1.72$（付表より$\log5.57=1.72$）。$\psi_0=3.44$で$\phi_0\approx88\,\mathrm{mV}$。線形化では$\psi_0=2\times2.70$、$\phi_0\approx139\,\mathrm{mV}$と大きく出る。対イオンの濃度は$0.1\times e^{3.44}\approx3.1\,\mathrm{mol/L}$（付表より$e^{3.44}=31$）。$\sigma=0.5\,\mathrm{C/m^2}$では$\sinh(\psi_0/2)=13.5$、$\psi_0=6.59$で濃度は約$73\,\mathrm{mol/L}$になる。水そのものの水分子の濃度（$1000/18.0\approx55.5\,\mathrm{mol/L}$）を超える。点のイオンという仮定が、ここで明らかに壊れる。
+\end{reidai}
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=0.95\linewidth]{第1版/figs/ch15_gc.pdf}
+\caption{分布の図。左は面からの距離$\kappa x$と電位$\psi$。実線が\eqref{eq:15-gc}、破線が線形化の解。右は$\psi_0=4$のときの2種類のイオンの濃度の比（対数目盛り）。counterionは面と異符号、co-ionは同符号のイオン。}
+\label{fig:15-gc}
+\end{figure}
+
+\section{膜を隔てた平衡：ネルンスト電位}\label{sec:15-nernst}
+
+\emphx{膜}は、細胞を包む厚さ数nmの油の層に、特定のイオンを通す通り道（\emphx{チャネル}）が埋まったものである（膜の生物物理はPH12（予定）で扱う）。まず1種類のイオン$i$だけを通す膜を考える。中と外の濃度$n_i^{\text{内}}$、$n_i^{\text{外}}$が違えば、イオンは濃い方から薄い方へ拡散する。イオンが電荷を運ぶので、すぐに電場ができて流れを止める。$\mathrm{K^+}$が中に多ければ、$\mathrm{K^+}$が外へ出て中が負になり、負の中が$\mathrm{K^+}$を引き戻す。
+
+\begin{meidai}[ネルンスト電位]\label{prop:15-nernst}
+膜の中の液と外の液を、イオン$i$が通れる領域$\Omega$がつなぎ、(H1) $\Omega$が連結で、(H2) そこで$\vec\jmath_i=\bm0$、(H3) 中と外の遠い所では電位と濃度が一様とする。このとき
+\begin{equation}\label{eq:15-nernst}
+V=\phi_{\text{内}}-\phi_{\text{外}}=E_i:=\frac{k_BT}{z_ie}\log\frac{n_i^{\text{外}}}{n_i^{\text{内}}}.\qquad\Shoumei
+\end{equation}
+\end{meidai}
+\begin{proof}
+\cref{thm:15-boltzmann}より$n_ie^{z_i\psi}$が$\Omega$で一定である。中と外で比べて$n_i^{\text{内}}e^{z_i\psi_{\text{内}}}=n_i^{\text{外}}e^{z_i\psi_{\text{外}}}$。対数をとる。
+\end{proof}
+
+熱力学の化学ポテンシャルから同じ式を出すのがPH3の命題8.11である。$E_i$をイオン$i$の\emphx{ネルンスト電位}という。$37\,{}^\circ$Cで、次の濃度（説明用の値）を使うと
+\begin{center}\small
+\begin{tabular}{lcccc}
+\toprule
+イオン & $z$ & 中（mmol/L） & 外（mmol/L） & $E$（mV） \\
+\midrule
+$\mathrm{K^+}$ & $+1$ & $140$ & $5$ & $-89.1$ \\
+$\mathrm{Na^+}$ & $+1$ & $12$ & $145$ & $+66.6$ \\
+$\mathrm{Cl^-}$ & $-1$ & $10$ & $110$ & $-64.1$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+である。向きを確かめると、$\mathrm{K^+}$は中が濃いので$E_{\mathrm K}<0$、$\mathrm{Na^+}$は外が濃いので$E_{\mathrm{Na}}>0$である。\textbf{反例}（(H2)を外す）：膜電位を$E_i$と違う値に保てば、イオン$i$は流れ続ける。\eqref{eq:15-nernst}は平衡の式で、定常状態の式ではない。
+
+\begin{table}[!ht]
+\centering\small
+\caption{平衡と定常状態の違い}\label{tab:15-eqness}
+\begin{tabular}{L{28mm}L{58mm}L{64mm}}
+\toprule
+& 平衡（ネルンスト） & 静止膜電位（定常状態） \\
+\midrule
+通れるイオン & 1種類（か、$E_i$がすべて等しい） & 複数で、$E_i$が違う \\
+条件 & 各イオンの流れ$j_i=0$ & 受動的な電流とポンプの電流の合計が$0$。個々の$j_i$は$0$でない \\
+維持 & エネルギーは要らない & ポンプがエネルギーを使い続ける \\
+式 & \eqref{eq:15-nernst}（濃度の比だけ） & \eqref{eq:15-ghk}（透過のしやすさに依存） \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{複数のイオンが透る膜：ゴールドマン・ホジキン・カッツの式}\label{sec:15-ghk}
+
+実際の膜はいくつかのイオンを少しずつ通す。膜の両側のイオンは、それぞれ勝手なネルンスト電位を目指すが、膜電位は1つしかない。落ち着く先は、電流の合計が$0$の状態である（電流が$0$でなければ電荷がたまり、膜電位が変わる。\cref{sec:15-charge}）。そこで、膜の中の1種類のイオンの流れを先に解く。膜に垂直に$x$をとり、$x=0$が中の面、$x=d$が外の面とする。定常状態では、個数の保存から流れ$j$は$x$によらない（中から外への向きを正とする）。膜の両面の濃度は、水の中の濃度の$K_i$倍（分配係数）とする。
+
+\begin{teiri}[膜を通る流れ]\label{thm:15-flux}
+次を仮定する。(H1) $\psi,n\in C^1([0,d])$で、$j=-D(n'+zn\psi')$は定数、$D>0$は定数。(H2) $n(0)=Kn^{\text{内}}$、$n(d)=Kn^{\text{外}}$。このとき
+\begin{equation}\label{eq:15-general}
+j=KD\,\frac{n^{\text{内}}e^{z\psi(0)}-n^{\text{外}}e^{z\psi(d)}}{\int_0^de^{z\psi(x)}\,\dd x}.
+\end{equation}
+さらに(H3) 膜の中の電場が一様（$\psi$は$x$の1次式）で$\psi(0)-\psi(d)=U$なら、$P=KD/d$を使って
+\begin{equation}\label{eq:15-ghkflux}
+j=P\,\frac{zU\bigl(n^{\text{内}}-n^{\text{外}}e^{-zU}\bigr)}{1-e^{-zU}}\qquad(U=0\text{では}P(n^{\text{内}}-n^{\text{外}})).\qquad\Shoumei
+\end{equation}
+\end{teiri}
+\begin{proof}
+(H1)より$(ne^{z\psi})'=e^{z\psi}(n'+zn\psi')=-(j/D)e^{z\psi}$。$0$から$d$まで積分すると$n(d)e^{z\psi(d)}-n(0)e^{z\psi(0)}=-(j/D)\int_0^de^{z\psi}$。(H2)を入れて\eqref{eq:15-general}。(H3)では$\psi(d)=0$にとってよく（定数を足しても\eqref{eq:15-general}は変わらない）、$\psi=U(1-x/d)$で$\int_0^de^{z\psi}=d\,(e^{zU}-1)/(zU)$。分子分母に$e^{-zU}$を掛ける。
+\end{proof}
+
+$U=0$（膜に電位差がない）なら流れは濃度の差に比例し、濃い中から外へ向かう。$j=0$となるのは$zU=\log(n^{\text{外}}/n^{\text{内}})$で、\eqref{eq:15-nernst}と一致する。電場が一様という(H3)は、膜の中のイオンがわずかで、電位を曲げないときの近似である\cite{goldman1943}。
+
+\begin{teiri}[電流が$0$になる膜電位]\label{thm:15-ghk}
+\eqref{eq:15-ghkflux}の流れをもつイオンがいくつかあり、すべて$P_i>0$、$n_i^{\text{内}},n_i^{\text{外}}>0$、$z_i\ne0$とする。電流密度$J(V)=e\sum_iz_ij_i$は$V$の狭義の増加関数で、$V\to\pm\infty$で$\pm\infty$となる。したがって$J(V)=0$の解はただ1つある。価数がすべて$\pm1$なら
+\begin{equation}\label{eq:15-ghk}
+V=\frac{k_BT}{e}\log\frac{\sum_{+}P_in_i^{\text{外}}+\sum_{-}P_in_i^{\text{内}}}{\sum_{+}P_in_i^{\text{内}}+\sum_{-}P_in_i^{\text{外}}}
+\end{equation}
+（$\sum_+$は$z=+1$、$\sum_-$は$z=-1$のイオン）。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$B(u)=u/(e^u-1)$（$B(0)=1$）とおくと、\eqref{eq:15-ghkflux}は$j=P\{n^{\text{内}}B(-u)-n^{\text{外}}B(u)\}$（$u=zU$）。$B'(u)=(e^u-1-ue^u)/(e^u-1)^2$の分子$g(u)$は$g(0)=0$、$g'(u)=-ue^u$だから、$u\ne0$で$g<0$（$B'(0)=-1/2$）。よって$B$は狭義の減少関数で、$j$は$u$の狭義の増加関数である。$zj$を$U$の関数とすると、$\dd(zj)/\dd U=z^2\,\dd j/\dd u>0$。$U\to\infty$で$zj\to\infty$（$z>0$では$B(-u)\to\infty$、$z<0$では$u\to-\infty$で$B(u)\to\infty$）、$U\to-\infty$でも同様に$-\infty$となる。和をとれば最初の主張を得る。価数$\pm1$では、正イオンの電流は$eP\,U(n^{\text{内}}-n^{\text{外}}e^{-U})/(1-e^{-U})$、負イオンは$eP\,U(n^{\text{外}}-n^{\text{内}}e^{-U})/(1-e^{-U})$になる（後者は分子分母に$-e^{-U}$を掛ける）。共通の$U/(1-e^{-U})>0$をくくって$0$とおくと
+\[
+\Bigl(\sum_+P_in_i^{\text{内}}+\sum_-P_in_i^{\text{外}}\Bigr)=e^{-U}\Bigl(\sum_+P_in_i^{\text{外}}+\sum_-P_in_i^{\text{内}}\Bigr).
+\]
+対数をとると\eqref{eq:15-ghk}になる。
+\end{proof}
+
+ここでの条件は、膜を横切る電流が受動的な流れだけである場合の式である。ポンプが正味の電荷を運ぶ（\cref{fig:15-pump}の$3:2$など）なら、定常状態では受動的な電流の合計がポンプの電流を打ち消す値になり、$0$ではない。\eqref{eq:15-ghk}は、ポンプの電流が個々の受動的な電流に比べて無視できる場合に使う。
+
+式\eqref{eq:15-ghk}を\emphx{ゴールドマン・ホジキン・カッツの式}という\cite{goldman1943,hodgkinkatz1949}。負のイオンは、中と外が入れ替わって入る。価数が$2$以上のイオンが混じると、分母が$1-e^{-zU}$とそろわず、対数1つの形にはならない。1価と2価だけなら$e^{-U}$の2次方程式になる（\cref{enshu:15-C2}）。
+
+\noindent\textbf{例}：$\mathrm{K^+}$だけなら\eqref{eq:15-ghk}は$E_{\mathrm K}$になる。$P_{\mathrm K}:P_{\mathrm{Na}}:P_{\mathrm{Cl}}=1:0.05:0.45$（説明用の値）と上の濃度では、分子$1\times5+0.05\times145+0.45\times10=16.75$、分母$140+0.05\times12+0.45\times110=190.1$で、付表より$\log(16.75/190.1)=-2.43$だから$V=26.73\times(-2.43)\approx-64.9\,\mathrm{mV}$。内側が負で$0.07\,\mathrm V$の程度になる。このとき$\mathrm{K^+}$は外へ、$\mathrm{Na^+}$は中へ流れ続ける。
+
+\textbf{反例}（(H3)の一様な電場を外す）：$\mathrm{K^+}$（中$140$、外$5$、$P=1$）と$\mathrm{Cl^-}$（中$10$、外$110$、$P=2$）だけの膜で、$\psi(x)=U(1-(x/d)^3)$とする。\eqref{eq:15-general}で電流$0$を数値的に解くと$V=-78.9\,\mathrm{mV}$で、一様な電場の$-71.3\,\mathrm{mV}$と違う。ただし、\emph{価数がすべて同じなら}、電流$0$の電位は電場の形によらない。\eqref{eq:15-general}の分母が共通で消えるからである（$D_i(x)$の比と$K_i$が一定の場合）。一様な電場の仮定が効くのは、価数の違うイオンが混じるときである。
+
+\textbf{並列の伝導の式との違い。}\quad 神経の教科書では、各イオンを電池$E_i$と抵抗の直列とみなし、$i_i=g_i(V-E_i)$（$g_i$は面積あたりのコンダクタンス）と置くことがある。電流の合計$0$から
+\begin{equation}\label{eq:15-parallel}
+V=\frac{\sum g_iE_i}{\sum g_i}
+\end{equation}
+となる。これは$g_i$が$V$によらないという別のモデルである。\eqref{eq:15-ghkflux}の流れは$V$の1次式ではないので、$g_i=ez_ij_i/(V-E_i)$と定義すると$g_i$は$V$と濃度に依存する。係数の比を$g$にも使うという勝手な置き換えをすると、上の例では\eqref{eq:15-parallel}が$-76.4\,\mathrm{mV}$を与え、\eqref{eq:15-ghk}の$-64.9\,\mathrm{mV}$と違う。$P_i$と$g_i$は別の量である。
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small}]
+\fill[bkgray!30] (0,-0.5) rectangle (11,0.5);
+\node at (10.2,0) {膜};
+\node[anchor=west] at (0,1.55) {外（$\mathrm{Na^+}$が多い）};
+\node[anchor=west] at (0,-1.55) {中（$\mathrm{K^+}$が多い）};
+\fill[white] (1.5,-0.5) rectangle (2.3,0.5); \draw (1.5,-0.5)--(1.5,0.5) (2.3,-0.5)--(2.3,0.5);
+\draw[-{Stealth},bkred,very thick] (1.9,-1.0)--(1.9,1.0) node[above] {$\mathrm{K^+}$};
+\fill[white] (3.9,-0.5) rectangle (4.7,0.5); \draw (3.9,-0.5)--(3.9,0.5) (4.7,-0.5)--(4.7,0.5);
+\draw[-{Stealth},bkblue,very thick] (4.3,1.0)--(4.3,-1.0) node[below] {$\mathrm{Na^+}$};
+\node at (3.1,0) {チャネル};
+\node[draw,rounded corners,fill=bkorange!25,minimum width=22mm,minimum height=13mm] (p) at (7,0) {ポンプ};
+\draw[-{Stealth},bkblue] (6.6,-1.1)--(6.6,1.3) node[above] {$3\,\mathrm{Na^+}$};
+\draw[-{Stealth},bkred] (7.4,1.1)--(7.4,-1.1) node[below] {$2\,\mathrm{K^+}$};
+\node[anchor=west] at (8.3,-1.5) {エネルギー（ATP）を使う};
+\end{tikzpicture}
+\caption{状況の図。チャネルを通る流れは濃度と電位の勾配に従い、ポンプはそれに逆らって戻す。$3:2$の比は、代表的なポンプについて仮定する値。}
+\label{fig:15-pump}
+\end{figure}
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=0.66\linewidth]{第1版/figs/ch15_iv.pdf}
+\caption{分布（関係）の図。\eqref{eq:15-ghkflux}の各イオンの電流と合計を、膜電位$V$の関数として描いた（$37\,{}^\circ$C、上の濃度と透過係数の比）。合計が$0$の点が$V\approx-65\,\mathrm{mV}$。}
+\label{fig:15-iv}
+\end{figure}
+
+\section{ポンプがなければ濃度の差は保てない}\label{sec:15-pump}
+
+静止膜電位では個々の流れが$0$でないので、放っておくと$\mathrm{K^+}$は出ていき、$\mathrm{Na^+}$は入り続ける。細胞の体積を$\Theta$、膜の面積を$A$、中のイオンの個数を$N_i$とし、外は大きな液で濃度が変わらないとする。膜電位は中に残った電荷$Q=e(\sum z_iN_i-Z)$（$Z$は固定された負の電荷などを表す定数）と膜の容量$C=C_mA$で$V=Q/C$である。
+
+\begin{teiri}[受動的な流れだけでは減り続ける量]\label{thm:15-free}
+次を仮定する。(H1) 中は一様で、$\dot N_i=-Aj_i$（流れは膜を通る分だけ。外向きが正）。(H2) 各$j_i$は、$z_ij_i(V-E_i)\ge0$で、等号は$V=E_i$のときだけ（\eqref{eq:15-ghkflux}は\cref{thm:15-ghk}の証明より、これをみたす。$E_i$は現在の濃度の\eqref{eq:15-nernst}）。(H3) 解は考える時間で$N_i>0$。このとき
+\[
+\mathcal G=k_BT\sum_iN_i\Bigl(\log\frac{N_i}{\Theta n_i^{\text{外}}}-1\Bigr)+\frac{Q^2}{2C}
+\]
+は
+\begin{equation}\label{eq:15-dGdt}
+\frac{\dd\mathcal G}{\dd t}=-A\sum_iez_ij_i\,(V-E_i)\le0
+\end{equation}
+をみたし、右辺が$0$となるのはすべての$j_i=0$のときだけである。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$\partial\mathcal G/\partial N_i=k_BT\log(N_i/(\Theta n_i^{\text{外}}))+z_ieQ/C=z_ie(V-E_i)$（\eqref{eq:15-nernst}で$n_i^{\text{内}}=N_i/\Theta$）。連鎖律と(H1)から\eqref{eq:15-dGdt}。(H2)より各項の符号が決まる。
+\end{proof}
+
+したがって、ポンプがなく$E_i$が互いに違うイオンが2つ以上透る膜は、定常状態を保てない。$\mathcal G$が減り続け、止まるのは全部の流れが$0$、つまりすべての透るイオンが$V=E_i$を共有する平衡だけである。ただし、個々の濃度の差が単調に減るとは限らない。$\mathcal G$は、濃度の差と電位をまとめた量である。水の出入り（浸透圧。PH3の命題8.10）はここでは無視した。\textbf{反例}（(H1)を外し、ポンプの項を足す）：$\dot N_i=-A(j_i+j_i^{\mathrm p})$で$j_i^{\mathrm p}=-j_i$なら$N_i$は定数で、流れがあるまま定常になる。
+
+定常状態で電流の合計が$0$でも各$j_i\ne0$であることは、PR6の定義7.1の非平衡定常状態、PH6の定義4.7の「エントロピー生成率が正の定常状態」の身近な例である。受動的な流れが毎秒熱にする量が$A\sum_iez_ij_i(V-E_i)>0$で、ポンプはこれ以上の仕事を続けて注がなければならない（\cref{enshu:15-C3}で数値を出す）。
+
+\section{膜の容量と、動かすイオンの数}\label{sec:15-charge}
+
+膜は油の薄い層で、両側を導体（電解質）で挟まれたコンデンサーである。\eqref{eq:08-cap}より面積あたりの容量は$C_m=\varepsilon_m/d$で、$\varepsilon_r=3$、$d=3\,\mathrm{nm}$（説明用の値）なら$C_m=8.9\times10^{-3}\,\mathrm{F/m^2}=0.89\,\mathrm{\mu F/cm^2}$。神経細胞で直接測った値$0.9\,\mathrm{\mu F/cm^2}$\cite{gentet2000}と同じ程度である。第1章の双極子の層の例（面に$\pm\sigma$）で述べた形で、中の面に$-\sigma$、外の面に$+\sigma$が、$\sigma=C_m\abs V$の大きさでたまる。向きは、中が負なら中の面に負の電荷である。
+
+この電荷は水の側の厚さ$\lambda_D$の層にある（\cref{fig:15-profile}）。水の中の電位の落ち方は、線形化すれば\cref{thm:15-grahame}より$\sigma\lambda_D/\varepsilon_w$で、膜の両側の電位差の$\sigma/C_m$に対する比は$C_m\lambda_D/\varepsilon_w=\varepsilon_m\lambda_D/(\varepsilon_wd)\approx0.01$（片側）である。$V$のほとんどは膜の中で落ちる。これで\cref{sec:15-ghk}で膜の両面の電位差を$V$としたことが正当化される（$C_m\lambda_D/\varepsilon_w\ll1$のとき）。
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small}]
+\draw[-{Stealth}] (-0.2,0)--(9.6,0) node[below] {$x$};
+\draw[-{Stealth}] (0,-2.4)--(0,0.8) node[right] {$\phi$};
+\fill[bkgray!20] (3.5,-2.2) rectangle (5.5,0.4);
+\node at (4.5,0.65) {膜};
+\draw[thick,bkblue] (0.2,-2.0)--(2.6,-2.0) .. controls (3.2,-2.0) and (3.4,-1.9) .. (3.5,-1.8) -- (5.5,-0.2) .. controls (5.6,-0.1) and (5.8,0) .. (6.4,0)--(9.0,0);
+\node[above] at (1.4,-2.0) {中の液：$\phi_{\text{内}}=V$};
+\node[above] at (7.8,0) {外の液：$0$};
+\draw[dashed] (2.6,-2.3)--(2.6,-1.9); \draw[dashed] (6.4,-0.3)--(6.4,0.2);
+\node at (3.0,-2.55) {$\sim\lambda_D$}; \node at (6.0,-0.6) {$\sim\lambda_D$};
+\end{tikzpicture}
+\caption{分布の図（電位。水の中の落ち方は実際の比より大きく描いた）。}
+\label{fig:15-profile}
+\end{figure}
+
+\begin{reidai}[0.07ボルトを作るイオンの数]\label{reidai:15-count}
+半径$a=10\,\mathrm{\mu m}$の球の細胞（$\abs V=70\,\mathrm{mV}$、$C_m=8.85\times10^{-3}\,\mathrm{F/m^2}$、中の$\mathrm{K^+}$濃度$140\,\mathrm{mmol/L}$。いずれも説明用の値）で、動かすイオンの数と、中の$\mathrm{K^+}$の数に対する割合を求めよ。
+
+\noindent\textbf{解}\quad 面積$A=4\pi a^2=1.26\times10^{-9}\,\mathrm{m^2}$、容量$C=C_mA=1.11\times10^{-11}\,\mathrm F$、電荷$Q=C\abs V=7.8\times10^{-13}\,\mathrm C$。個数は$Q/e\approx4.9\times10^6$個。中の体積は$4\pi a^3/3=4.19\times10^{-15}\,\mathrm{m^3}=4.19\times10^{-12}\,\mathrm L$で、$\mathrm{K^+}$は$0.14\times4.19\times10^{-12}\times6.02\times10^{23}\approx3.5\times10^{11}$個。割合は
+\[
+\frac{3C_m\abs V}{e\,a\,c\,N_A}\approx1.4\times10^{-5}.
+\]
+面積$\approx(16\,\mathrm{nm})^2$あたり1個の割合である。\textbf{答え}：内外の濃度はほとんど変わらない。膜電位を作るのはごくわずかのイオンで、$\mathrm{K^+}$の濃度差はそのまま残る。ただし、割合は$1/a$に比例するので、細い突起ほど大きくなる（\cref{enshu:15-B5}）。
+\end{reidai}
+
+これは\cref{thm:15-free}の「ポンプがなければ止まらない」と矛盾しない。膜電位はすぐに作れるが、濃度の差は、チャネルを通る流れが続くと時間をかけて失われる。PH3の命題8.11の「1個のイオンが移っても$\phi$は変わらない」という仮定は、この数の割合が小さいことで裏づけられる。
+
+\section{細長い細胞：ケーブル方程式}\label{sec:15-cable}
+
+神経の突起のように細長い細胞では、ある場所で膜電位を動かすと、中の液を電流が流れて隣に広がる。中の液は抵抗、膜は抵抗とコンデンサーの並列である（\cref{fig:15-cable}）。これは第8章の分布定数の線路で、インダクタンスを落としたものである。中の液の抵抗の元は、\cref{sec:15-neutral}のイオンの流れである。
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small}]
+\draw[fill=bkorange!12,rounded corners=2pt] (0,0) rectangle (10,1.0);
+\node at (0.9,0.5) {中の液};
+\foreach \x in {2,4,6,8}{
+ \draw (\x,0)--(\x,-0.2);
+ \draw (\x-0.45,-0.2)--(\x+0.45,-0.2);
+ \draw (\x-0.45,-0.2)--(\x-0.45,-0.35); \draw (\x-0.6,-0.35) rectangle (\x-0.3,-0.9); \draw (\x-0.45,-0.9)--(\x-0.45,-1.1);
+ \draw (\x+0.45,-0.2)--(\x+0.45,-0.55); \draw[thick] (\x+0.25,-0.55)--(\x+0.65,-0.55); \draw[thick] (\x+0.25,-0.7)--(\x+0.65,-0.7); \draw (\x+0.45,-0.7)--(\x+0.45,-1.1);
+ \draw (\x-0.45,-1.1)--(\x+0.45,-1.1); \draw (\x,-1.1)--(\x,-1.35);}
+\draw[thick] (0,-1.35)--(10,-1.35); \node[right] at (10,-1.35) {外の液（等電位）};
+\node[right] at (10,0.5) {$x\to$};
+\draw[-{Stealth},bkred] (2.5,0.5)--(3.5,0.5) node[midway,above] {$I(x)$};
+\end{tikzpicture}
+\caption{状況の図。膜の区間ごとに抵抗とコンデンサーが並列に入り、中の液は縦の抵抗である。}
+\label{fig:15-cable}
+\end{figure}
+
+中の液の抵抗は長さあたり$r_i=\rho_i/(\pi a^2)$（$\Omega$/m）、膜は長さあたりコンダクタンス$g=2\pi a/R_m$と容量$c=2\pi aC_m$をもつ。$V$を静止電位からのずれ、$I$を中を流れる軸の向きの電流とすると、\eqref{eq:08-line}で$L'=0$、$R'=r_i$、$G'=g$、$C'=c$を入れて$\partial_xV=-r_iI$、$\partial_xI=-gV-c\,\partial_tV$。$I$を消すと
+\begin{equation}\label{eq:15-cable}
+\tau\,\partial_tV=\lambda^2\,\partial_x^2V-V,\qquad\lambda=\sqrt{\frac{aR_m}{2\rho_i}},\qquad\tau=R_mC_m.
+\end{equation}
+これが\emphx{ケーブル方程式}（第8章の\cref{tab:08-line}のケーブルの型）である。前提は、(i) $a\ll\lambda$で中の電位が断面で一様、(ii) 外の液の抵抗が無視できる、(iii) インダクタンスが無視できる（$\omega L'/R'\ll1$）、(iv) 膜が静止電位の近くで線形な抵抗とコンデンサー、である。神経の信号を作るチャネルの非線形な働き\cite{hodgkinhuxley1952}は(iv)の外で、力学系の扱いはMB1（該当の章は予定）にまわす。
+
+\begin{meidai}[定常な解と入力抵抗]\label{prop:15-cable}
+$x>0$で$\lambda^2V''=V$、(H1) $V(0)=V_0$、(H2) $x\to\infty$で$V\to0$。このとき$V=V_0e^{-x/\lambda}$、$I(0)=V_0/(\lambda r_i)$で、入力抵抗は$R_{\mathrm{in}}=V_0/I(0)=r_i\lambda$である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+一般解は$Ae^{-x/\lambda}+Be^{x/\lambda}$で、(H2)より$B=0$、(H1)より$A=V_0$。$I=-V'/r_i$。
+\end{proof}
+\noindent\textbf{例}：$a=1\,\mathrm{\mu m}$、$R_m=2\,\Omega\,\mathrm{m^2}$、$\rho_i=1\,\Omega\,\mathrm m$（説明用の値）、$C_m=8.85\times10^{-3}\,\mathrm{F/m^2}$では$\lambda=1.0\,\mathrm{mm}$、$\tau=18\,\mathrm{ms}$、$R_{\mathrm{in}}\approx3.2\times10^8\,\Omega$である。\textbf{反例}（(H2)を外す）：$V=V_0\cosh(x/\lambda)$も(H1)をみたすが遠方で増える。
+
+時間の変化は、$V=e^{-t/\tau}w$とおくと$\partial_tw=D_c\,\partial_x^2w$（$D_c=\lambda^2/\tau=1/(r_ic)$）となり、熱方程式になる。$x=0$に電荷$Q_0$を瞬間に入れた解は、熱核を使って
+\begin{equation}\label{eq:15-pulse}
+V(x,t)=\frac{Q_0}{c}\,\frac{e^{-x^2/(4D_ct)}}{\sqrt{4\pi D_ct}}\,e^{-t/\tau}.
+\end{equation}
+全部の電荷$\int cV\,\dd x$は膜を漏れて$e^{-t/\tau}$で減る。場所$x$で電位が最大になる時刻は\cref{enshu:15-C4}で求める。
+
+\section{電気的中性の近似}\label{sec:15-neutral}
+
+膜や壁から$\lambda_D$より十分離れた所では、正と負のイオンの濃度はほぼ等しい。これを式で言う。1次元でなくてもよい。価数$\pm1$の2種のイオンで、長さを$\ell$、時間を$\ell^2/D_0$、濃度を$n_0$で無次元化し、$c_\pm=n_\pm/n_0$、$d_\pm=D_\pm/D_0$とする。\cref{def:15-pnp}は
+\begin{equation}\label{eq:15-pnpnd}
+\partial_tc_\pm=d_\pm\nabla\cdot(\nabla c_\pm\pm c_\pm\nabla\psi),\qquad\delta^2\nabla^2\psi=-\tfrac12(c_+-c_-),\qquad\delta=\frac{\lambda_D}{\ell}
+\end{equation}
+になる（$\lambda_D$は$n_0$を各イオンの密度として\eqref{eq:15-sinh}で定める）。最高階の係数$\delta^2$が小さいので、$\delta\to0$は\emphx{特異摂動}である（M5の定義11.1）。\textbf{外の解}（\Keishiki。$c_\pm$と$\psi$が$\delta$の滑らかな関数で展開できると仮定し、収束は示さない）では、$\delta^2\nabla^2\psi$を落として$c_+=c_-=c$。\eqref{eq:15-pnpnd}の2本を$d_\pm$で割って足すと$\psi$が消えて
+\begin{equation}\label{eq:15-neutral}
+\partial_tc=D_{\mathrm{eff}}\nabla^2c,\quad D_{\mathrm{eff}}=\frac{2d_+d_-}{d_++d_-};\qquad\nabla\cdot(c\nabla\psi)=-\beta\nabla^2c,\quad\beta=\frac{d_+-d_-}{d_++d_-}.
+\end{equation}
+後の式は、2本の差から出る、電流の発散が$0$という式（電流の連続）である。中性を仮定しても電位が決まるのは、電荷の式ではなく、電流の連続の式が$\psi$を定めるからである。
+
+\begin{meidai}[中性の近似での電位]\label{prop:15-potential}
+(H1) $\Omega$は有界で連結な、グリーンの恒等式（M4の定理3.21）が使える領域、$c\in C^1(\bar\Omega)$で$c>0$、$f\in C(\bar\Omega)$。(H2) 境界の法線の値$\partial_n\psi$が与えられている。このとき$\nabla\cdot(c\nabla\psi)=f$をみたす$\psi\in C^2(\bar\Omega)$は、定数を除いてただ1つである。\ \Shoumei
+\end{meidai}
+\begin{proof}
+2つの解の差$w$は$\nabla\cdot(c\nabla w)=0$、$\partial_nw=0$をみたす。$\int_\Omega c\abs{\nabla w}^2=\oint_{\partial\Omega}c\,w\,\partial_nw-\int_\Omega w\,\nabla\cdot(c\nabla w)=0$。(H1)の$c>0$より$\nabla w=\bm0$でである。
+\end{proof}
+\noindent\textbf{例}：濃度が一様（$c=1$）なら$\nabla^2\psi=0$で、電流密度は$\vJ=-\sigma_e\nabla\phi$、$\sigma_e=e^2n_0(D_++D_-)/(k_BT)$。これはオームの法則である。$0.15\,\mathrm{mol/L}$、$D_+=1.33\times10^{-9}$、$D_-=2.03\times10^{-9}\,\mathrm{m^2/s}$（説明用の値）では$\sigma_e\approx1.9\,\mathrm{S/m}$（薄い溶液の値で、濃い溶液の実測値との差はここでは確かめていない）。\textbf{反例}（$c>0$を外す）：$\Omega$の一部で$c=0$なら、そこの中の$\psi$は式に現れず、どんな値でもよい。
+
+1次元で電流が$0$（開いた回路）なら$c\,\psi'=-\beta c'$で、$\psi=-\beta\log c+$定数。濃度の違う2つの食塩水をつなぐと電位差が出る。これを\emphx{拡散電位}という（\cref{enshu:15-B4}）。
+
+\textbf{中性はどれほど速く戻るか。}\quad 一様な液のわずかな電荷の偏りは、次の式で消える。
+
+\begin{meidai}[電荷の緩和]\label{prop:15-relax}
+(H1) 2種の$\pm1$価のイオンで$D_+=D_-=D$、(H2) 一様な$n_0$からの小さいずれ$n_\pm=n_0+n'_\pm$を考え、2次の量を落とす。このとき電荷密度$\rho=e(n'_+-n'_-)$は
+\[
+\partial_t\rho=D\bigl(\nabla^2\rho-\kappa^2\rho\bigr),\qquad\kappa^2=\frac{2e^2n_0}{\varepsilon k_BT}.\qquad\Keishiki
+\]
+\end{meidai}
+\begin{proof}
+線形化した式は$\partial_tn'_\pm=D\bigl(\nabla^2n'_\pm\pm n_0\nabla^2\psi\bigr)$。引いて$e$を掛けると$\partial_t\rho=D\nabla^2\rho+2Den_0\nabla^2\psi$。\eqref{eq:15-gauss}より$\nabla^2\psi=-e\rho/(\varepsilon k_BT)$。
+\end{proof}
+フーリエ変換すると波数$k$の成分は$e^{-D(k^2+\kappa^2)t}$で消えるので、時間$\lambda_D^2/D$より長くは残らない。$D=10^{-9}\,\mathrm{m^2/s}$（説明用の値）、$\lambda_D=0.78\,\mathrm{nm}$では約$0.6\,\mathrm{ns}$である。これはチャネルを通る流れや膜電位の変化（msの程度）よりずっと速いので、中性の近似が使える時間の条件を与える。
+
+\textbf{境界層。}\quad 壁の近くでは$\nabla^2\psi$の項が落とせない。$X=x/\lambda_D$で引き伸ばすと\cref{thm:15-gc}の式になり、グイ・チャップマン解が内側の解である。外の解（一定の電位）とは、遠方$X\to\infty$でつながる。構造が最も簡単な形で見えるのは$\delta^2\psi''=\psi$（$0<x<1$、$\psi(0)=1$、$\psi(1)=0$）で、解は$\sinh((1-x)/\delta)/\sinh(1/\delta)$、内側の近似$e^{-x/\delta}$との差の最大はちょうど$e^{-1/\delta}$（$x=1$で）になる。PH1の命題1.9の初期層、M5の定理11.4の境界層と同じ構造である。
+
+\section{破れる条件}\label{sec:15-limits}
+
+この章のポアソン・ボルツマン方程式とネルンスト・プランクの式が合わなくなる条件を、確かめた範囲で挙げる。
+\begin{itemize}
+\item \textbf{面の電荷が大きい}：面での濃度が\cref{reidai:15-gc}のように水の濃度を超える。点のイオンの仮定が壊れる。大きさを取り入れた修正が提案されている\cite{kilic2007}。
+\item \textbf{多価のイオン}：相互作用の強さは$z^2\lambda_B$で大きくなり、平均場の近似の条件はさらに悪くなる。
+\item \textbf{体の塩の濃さ}：\cref{sec:15-screen}の注意のとおり、$\lambda_B/\lambda_D\approx1$である。
+\item \textbf{細いすき間}：幅が$\lambda_D$やイオンと水の大きさの程度では、水を一様な物質とする仮定と、拡散係数が一定という仮定も疑わしい。
+\end{itemize}
+さらに、膜と水の境界で誘電率が大きく違うことによる電荷の像の力は無視している。どの程度の誤差になるかは、実験や分子の計算と比べて決める問題で、この冊では確かめていない。一般的な扱いは\cite{israelachvili2011}がある。
+
+\section{数値実験：ポアソン・ボルツマン方程式をニュートン法で解く}\label{sec:15-num}
+
+無次元化（長さは$\lambda_D$）した$\psi''=\sinh\psi$を、$[0,20]$で、遠くの端$\psi=0$として、2次の中心差分で解く。合格の基準は実行の前に決めた（\texttt{verify/sim\_ch15.py}の冒頭）。未知数を並べたベクトルで$F(\psi)=M\psi+\sinh\psi-b=0$（$M$は差分の行列、$b\ge0$は面の条件）の形になる。
+
+\begin{meidai}[ニュートン法は発散しない]\label{prop:15-newton}
+(H1) $M$の非対角成分は非正で、$M+\mathrm{diag}(c)$は$c\ge1$（各成分）のとき非負の逆行列をもつ。(H2) $b\ge0$で、初期値$\psi^{(0)}\ge0$、解$\psi^*\ge0$がある。このときニュートン法の反復は、2回目以降$\psi^*$の上にあり単調に減って$\psi^*$に収束する。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$[0,\infty)$で$\sinh$は凸だから、$x,y\ge0$で$F(y)\ge F(x)+F'(x)(y-x)$（$F'(x)=M+\mathrm{diag}(\cosh x)$）。$x_1=x_0-F'(x_0)^{-1}F(x_0)$なら、$y=\psi^*$で$0\ge F(x_0)+F'(x_0)(\psi^*-x_0)=F'(x_0)(\psi^*-x_1)$。(H1)より$x_1\ge\psi^*\ge0$。次に$y=x_1$で$F(x_1)\ge F(x_0)+F'(x_0)(x_1-x_0)=0$。同じ式で$x_2\ge\psi^*$、また$x_2-x_1=-F'(x_1)^{-1}F(x_1)\le0$。帰納法で$\psi^*\le x_{k+1}\le x_k$。有界な単調列は収束し、極限は$F=0$をみたす。
+\end{proof}
+
+この型の面の条件（$\psi(0)=\psi_0>0$、または$-\psi'(0)=s>0$）で、行列は(H1)をみたす。だから、この問題でのニュートン法の失敗は発散ではなく、遅さと桁あふれである。最初の一歩（$0$を初期値にすると線形化した解）が解よりはるかに上に出ると、$\sinh\psi\approx\cosh\psi$なので、1回に約$1$ずつしか下がらない。
+
+\textbf{S1（離散化の誤差）。}\quad $\psi_0\in\{0.5,1,2,4,8\}$、格子幅$h=0.01,0.005,0.0025$。推定した収束次数は$1.97$〜$2.00$、$h=0.0025$の最大誤差は$5\times10^{-8}$（$\psi_0=0.5$）から$2.9\times10^{-4}$（$\psi_0=8$）で、基準（次数$2\pm0.2$、誤差$10^{-3}$未満）に合格した。面の傾きは\cref{thm:15-grahame}の$2\sinh(\psi_0/2)$と$1\%$以内で合った。
+
+\textbf{線形化の誤差}（式どうしの比較。$37$度の場合も無次元なので同じ）。
+\begin{center}\small
+\begin{tabular}{cccccc}
+\toprule
+$\psi_0$ & $0.5$ & $1$ & $2$ & $4$ & $8$ \\
+\midrule
+$\max\abs{\psi_{\mathrm{lin}}-\psi}/\psi_0$ & $0.2\%$ & $0.8\%$ & $3.1\%$ & $11\%$ & $29\%$ \\
+$\sigma_{\mathrm{lin}}/\sigma$（同じ$\psi_0$） & $0.990$ & $0.960$ & $0.851$ & $0.551$ & $0.147$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+電位の形はあまり外れなくても、面の電荷は大きく外れる。電荷は面の傾きで決まり、傾きは面の近くの強い非線形の層で大きくなるからである。
+
+\textbf{S3（失敗と回復）。}\quad 面の電荷を与える条件$-\psi'(0)=s$、$h=0.001$。A：線形化した解$se^{-x}$を初期値にした減速なしのニュートン法（50回まで）。B：$0$を初期値にし、修正量を各点で$[-2,2]$に切り詰める（200回まで）。
+\begin{center}\small
+\begin{tabular}{ccccc}
+\toprule
+$s$ & 正しい$\psi(0)=2\,\mathrm{arsinh}(s/2)$ & A & B（反復回数） & Bの相対誤差 \\
+\midrule
+$1$ & $0.962$ & 4回で収束 & 5 & $2\times10^{-7}$ \\
+$20$ & $6.00$ & 19回で収束 & 8 & $7\times10^{-6}$ \\
+$100$ & $9.21$ & 50回で打ち切り（値$50$） & 10 & $1\times10^{-4}$ \\
+$800$ & $13.37$ & 1回目で桁あふれ & 12 & $4\times10^{-3}$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+事前に書いた予想（$s\ge100$でAが失敗）は当たった。Bはすべて基準に合格した。$s=800$のBの誤差は、面の近くの層の厚さ（約$0.0025$）に$h=0.001$が足りないことによる離散化の誤差である。Bには\cref{prop:15-newton}の保証はなく、この範囲で収束したという観察である。
+
+\section{まとめ}\label{sec:15-sum}
+
+\begin{table}[!ht]
+\centering\small
+\caption{主な式の次元と極限の点検}\label{tab:15-check}
+\begin{tabular}{L{33mm}L{46mm}L{70mm}}
+\toprule
+式 & 次元 & 極限の確かめ \\
+\midrule
+\eqref{eq:15-np} & $\mathrm{m^{-2}s^{-1}}$ & $\nabla\phi=0$で拡散だけ。$\vec\jmath=0$で\eqref{eq:15-boltzmann} \\
+$\lambda_D$（\eqref{eq:15-sinh}） & $\mathrm m$ & $n^\infty\to0$または$T\to\infty$で大きくなる \\
+\eqref{eq:15-screened} & V & $\kappa\to0$でクーロンの電位 \\
+\eqref{eq:15-gc}、\eqref{eq:15-grahame} & 無次元、$\mathrm{C/m^2}$ & $\psi_0\to0$で$\sigma=\varepsilon\kappa\phi_0$ \\
+\eqref{eq:15-ghk} & V & 1種類だけなら\eqref{eq:15-nernst} \\
+\eqref{eq:15-cable} & $\lambda$はm、$\tau$はs & $c\to0$で定常な式、$x$一様で$e^{-t/\tau}$ \\
+\eqref{eq:15-neutral} & $D_{\mathrm{eff}}$は拡散係数 & $d_+=d_-$で$\beta=0$（拡散電位なし） \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{pointbox}[数学で短縮できる点]
+平衡は1行の勾配の計算、一意性は$\nabla^2(w^2)\ge0$、二重層は第1積分、流れは積分因子で解ける。新しい数学は要らない。
+\end{pointbox}
+\begin{pointbox}[物理として新しい点]
+電位は電荷の分布で決まり、電荷の分布は熱と電位で決まる。この自己整合がポアソン・ボルツマン方程式である。膜電位は少数の電荷で作られ、定常状態はエネルギーを使って保たれる。
+\end{pointbox}
+\begin{pointbox}[次元・単位と実験]
+$k_BT/e\approx26\,\mathrm{mV}$。$\lambda_D=0.304\,\mathrm{nm}/\sqrt{I_{\mathrm s}}$（$25\,{}^\circ$C）。膜の容量$0.9\,\mathrm{\mu F/cm^2}$の程度\cite{gentet2000}。
+\end{pointbox}
+\begin{pointbox}[極限と近似]
+線形化は$\abs{z\psi}\ll1$。中性は$\lambda_D/\ell\ll1$かつ時間が$\lambda_D^2/D$より長いとき。一様な電場は膜の中の電荷が少ないとき。平均場は半径$\lambda_D$の球に多くのイオンがいるとき（体の塩の濃さでは満たしにくい）。
+\end{pointbox}
+\begin{linkbox}[ほかの章・冊との接続]
+第3章の予告した遮蔽された方程式は\cref{thm:15-screen}、第8章の予告したケーブルは\cref{sec:15-cable}、第1章の二重層は\cref{sec:15-charge}。可逆な定常状態はPR6第6章、非平衡定常状態はPR6第7章とPH6第4章。膜とチャネルの詳細はPH12（予定）、神経の力学系はMB1（予定の章）。
+\end{linkbox}
+
+\begin{warnbox}[誤りやすい2つの点]
+(1) 静止膜電位は、ネルンストの式の平衡電位ではない。複数のイオンが透る膜の定常状態で、各イオンの流れは$0$でなく、ポンプが濃度差を保っている。(2) デバイ・ヒュッケルの電位は、電解質の中でいつでも使えるわけではない。$\abs{z\phi}$が$26\,\mathrm{mV}$の程度になる帯電した面の近くでは非線形の式が要り、その式も平均場の近似である。
+\end{warnbox}
+
+\begin{summarybox}
+\begin{itemize}
+\item 流れがなければ$n\propto e^{-z\psi}$。これを入れたポアソン方程式がポアソン・ボルツマン方程式。
+\item 遮蔽の長さは$\lambda_D=\sqrt{\varepsilon k_BT/(e^2\sum z^2n^\infty)}$。帯電面の電位は$\tanh(\psi/4)\propto e^{-\kappa x}$。
+\item 1種類のイオンの平衡はネルンスト、複数のイオンの電流$0$はGHK。後者は非平衡の定常状態。
+\item 0.07Vは、半径$10\,\mathrm{\mu m}$の細胞で約$5\times10^6$個のイオンで作れる。
+\item 細長い細胞では$\lambda=\sqrt{aR_m/2\rho_i}$の長さで電位が減る。
+\end{itemize}
+\noindent\textbf{訳語}：電解質（electrolyte）、比誘電率（relative permittivity）、遮蔽（screening）、デバイ長（Debye length）、電気二重層（electrical double layer）、膜電位（membrane potential）、平衡電位（equilibrium potential）、透過係数（permeability）、コンダクタンス（conductance）、拡散電位（diffusion potential）、電気的中性（electroneutrality）、ケーブル方程式（cable equation）。\textbf{文献}：二重層の古典\cite{gouy1910,chapman1913,grahame1947}、電解質の理論\cite{debyehuckel1923}。
+\end{summarybox}
+
+\section*{演習}
+
+\begin{enshu}\label{enshu:15-A1}\Nan{A}［見］（目安10分。道具：$\lambda_D$と$\lambda_B$）\quad
+$25\,{}^\circ$Cの水（$\lambda_B=0.72\,\mathrm{nm}$、$\lambda_D=0.304\,\mathrm{nm}/\sqrt{I_{\mathrm s}}$）で$0.15\,\mathrm{mol/L}$の1:1の電解質がある。DNAのらせんは、軸の長さ$0.34\,\mathrm{nm}$あたり2個の負の電荷（$-e$）をもつとする（説明用の値）。デバイ長、ビエルム長、隣り合う電荷の軸の方向の間隔を比べ、DNAの近くで線形化したポアソン・ボルツマン方程式が使えそうかを有効数字1桁で判定せよ。
+\end{enshu}
+\begin{enshu}\label{enshu:15-A2}\Nan{A}［計］（目安5分。道具：\cref{prop:15-nernst}）\quad
+$37\,{}^\circ$C（$k_BT/e=26.73\,\mathrm{mV}$）で、$\mathrm{Ca^{2+}}$の中の濃度が$1.0\times10^{-7}\,\mathrm{mol/L}$、外が$2.0\times10^{-3}\,\mathrm{mol/L}$である。膜が$\mathrm{Ca^{2+}}$だけを通すときの膜電位を求め、符号の理由を述べよ。
+\end{enshu}
+\begin{enshu}\label{enshu:15-A3}\Nan{A}［計］（目安10分。道具：\cref{prop:15-cable}）\quad
+半径$0.50\,\mathrm{\mu m}$の突起で、$R_m=1.0\,\Omega\,\mathrm{m^2}$、$\rho_i=2.0\,\Omega\,\mathrm m$、$C_m=8.85\times10^{-3}\,\mathrm{F/m^2}$とする。長さ定数、時定数、半無限の突起の入力抵抗を求めよ。
+\end{enshu}
+\begin{enshu}\label{enshu:15-B1}\Nan{B}［計］（目安25分。道具：第1積分）\quad
+価数$\pm z$（$z$は正の整数）が等しい濃度の電解質で、帯電した無限の平面のまわりの電位は、遠方で$0$、面で$\psi_0$（$\psi=e\phi/k_BT$）である。$\tanh(z\psi/4)=\tanh(z\psi_0/4)e^{-\kappa x}$（$\kappa^2=2z^2e^2n^\infty/(\varepsilon k_BT)$）を導け。
+\end{enshu}
+\begin{enshu}\label{enshu:15-B2}\Nan{B}［モ］（目安25分。道具：膜を通る流れ）\quad
+膜が$\mathrm{K^+}$と$\mathrm{Na^+}$だけを通し、膜の中の電場が一様でないかもしれないとする。定常状態で各イオンの流れは膜の中で一定、両面の濃度は中と外の濃度に共通の分配係数を掛けたもので、拡散係数は一定とする。(1) 電流の合計が$0$という条件から膜電位の式を導き、電位の形によらないことを示せ。(2) 中$140$と$12$、外$5$と$145$（mmol/L、順に$\mathrm K$、$\mathrm{Na}$）で$P_{\mathrm{Na}}/P_{\mathrm K}=0.05$、$37\,{}^\circ$Cの値を求めよ。
+\end{enshu}
+\begin{enshu}\label{enshu:15-B3}\Nan{B}［計］（目安25分。道具：\cref{thm:15-screen}）\quad
+水の中の半径$a$の球の表面に一様な電荷$q>0$があり、球の外は線形化したポアソン・ボルツマンの式に従う。(1) 表面の電位を求め、$\kappa a\ll1$と$\kappa a\gg1$の極限を述べよ。(2) 外のイオンの電荷のうち、$r<a+2\lambda_D$にある割合を$\kappa a$で表せ。(3) 線形化が使える条件を$q$で書け。
+\end{enshu}
+\begin{enshu}\label{enshu:15-B4}\Nan{B}［概］（目安20分。道具：中性の近似）\quad
+濃度$0.1\,\mathrm{mol/L}$と$0.01\,\mathrm{mol/L}$の食塩水を、電流が流れないようにつなぐ。$D_{\mathrm{Na}}=1.33\times10^{-9}$、$D_{\mathrm{Cl}}=2.03\times10^{-9}\,\mathrm{m^2/s}$、$25\,{}^\circ$C（$k_BT/e=25.69\,\mathrm{mV}$）とする。濃い側と薄い側の電位差を求め、どちらが高いかを理由とともに述べよ。また拡散の有効な係数を求めよ。
+\end{enshu}
+\begin{enshu}\label{enshu:15-B5}\Nan{B}［見］（目安20分。道具：膜の容量）\quad
+半径$0.50\,\mathrm{\mu m}$、長さ$100\,\mathrm{\mu m}$の円柱の突起で、$\abs V=70\,\mathrm{mV}$、$C_m=8.85\times10^{-3}\,\mathrm{F/m^2}$、中の$\mathrm{K^+}$を$140\,\mathrm{mmol/L}$とする（端は無視する）。動かすイオンの数と中の$\mathrm{K^+}$に対する割合を有効数字1桁で求め、半径$10\,\mathrm{\mu m}$の球の細胞（割合$1.4\times10^{-5}$）との違いを述べよ。
+\end{enshu}
+\begin{enshu}\label{enshu:15-C1}\Nan{C}［概］（目安50分。道具：第1積分）\quad
+$\kappa>0$とする。$\psi''=\kappa^2\sinh\psi$が$[0,\infty)$全体で解をもつならば、$x\to\infty$で$\psi\to0$となることを示せ。
+\end{enshu}
+\begin{enshu}\label{enshu:15-C2}\Nan{C}［計］（目安60分。道具：膜を通る流れ）\quad
+膜の中の電場は一様で、$\mathrm{K^+}$（$z=1$、透過係数$P_1$）と$\mathrm{Ca^{2+}}$（$z=2$、透過係数$P_2$）だけを通す。定常で電流が$0$の膜電位が$y=e^{-eV/k_BT}$の2次方程式の正の根で決まることを示し、正の根がただ1つであることを証明せよ。濃度は$\mathrm K$が中$140$、外$5$、$\mathrm{Ca}$が中$1\times10^{-4}$、外$2$（mmol/L）、$P_2/P_1=0.3$として、数値で$V$を求める手順を述べよ。
+\end{enshu}
+\begin{enshu}\label{enshu:15-C3}\Nan{C}［モ］（目安60分。道具：\cref{thm:15-free}）\quad
+定常状態の細胞で、ポンプが1サイクルで$3$個の$\mathrm{Na^+}$を外へ、$2$個の$\mathrm{K^+}$を中へ運ぶ（仮定）。受動的な流れはこれをちょうど打ち消すとする。膜電位$V=-70\,\mathrm{mV}$、$E_{\mathrm{Na}}=+66.6\,\mathrm{mV}$、$E_{\mathrm K}=-89.1\,\mathrm{mV}$、$37\,{}^\circ$Cで、(1) 受動的な流れが電流の合計を$0$にするかを調べ、(2) 1サイクルあたりポンプが少なくとも注ぐ必要のあるエネルギーを$k_BT$の単位で求めよ。
+\end{enshu}
+\begin{enshu}\label{enshu:15-C4}\Nan{C}［計］（目安45分。道具：熱核）\quad
+\eqref{eq:15-pulse}で、固定した$x\ne0$で$V$が最大になる時刻を求め、$\abs x\gg\lambda$での振る舞いを述べよ。また長さ$L$で端を封じた（端で電流$0$の）突起の定常状態の入力抵抗を求め、$L\to\infty$と$L\ll\lambda$の極限を調べよ。
+\end{enshu}
+\begin{enshu}\label{enshu:15-D1}\Nan{D}［モ］（目安は数時間以上）\quad
+\eqref{eq:15-pnpnd}の定常状態を1次元$0<x<1$で考える。$x=1$は大きな貯蔵庫（$c_\pm=1$、$\psi=0$）で、$x=0$の面は陰イオンを通さず（流れ$0$）、陽イオンだけを一定の流れ$J>0$で取り去る。面の電位は$\psi(0)=\psi_0$とする。$\delta\ll1$で外の解と内側の解を求め、接続して一様に近い近似を作れ。数値解と比べて誤差が$\delta$のどの次数かを調べよ。$J$を大きくすると近似がいつ悪くなるかも調べよ。
+\end{enshu}
+\begin{enshu}\label{enshu:15-D2}\Nan{D}［モ］（目安は数時間以上。計算機を使う）\quad
+電場が一様という仮定を外し、膜の中（厚さ$d$、誘電率$\varepsilon_m$）でポアソン・ネルンスト・プランク系の定常解を数値的に求め、電流と電圧の関係を\eqref{eq:15-ghkflux}と比べよ。膜の中のイオン濃度と$d$、$\varepsilon_m$を変え、どの無次元量が小さいときに一様な電場の近似がよいかを調べよ。
+\end{enshu}

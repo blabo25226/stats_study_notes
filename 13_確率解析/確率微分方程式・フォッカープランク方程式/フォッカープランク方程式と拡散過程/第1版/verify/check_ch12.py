@@ -297,4 +297,23 @@ ell_ = -bb_ * sp.sqrt(1 + xb_**2) + sp.log(1 + xb_**2) - sp.log(2 + xb_**2)
 ser_ = sp.expand(sp.series(ell_, xb_, 0, 6).removeO())
 ok(sp.simplify(ser_.coeff(xb_, 2) - (1 - bb_) / 2) == 0, "B3 の 2 次の係数")
 ok(sp.simplify(ser_.coeff(xb_, 4) - (bb_ / 8 - sp.Rational(3, 8))) == 0, "B3 の 4 次の係数")
+# 各時刻の2乗平均の上界（式 eq:12-ptwise）：F=-kx で (X,V,Y) の2次モーメントを解く
+for mm_, gam_, Th_, k_, v0_, xi_ in [(0.1, 1.0, 1.0, 2.0, 3.0, 0.0), (0.01, 2.0, 0.5, 1.0, 1.0, 0.7), (0.001, 1.0, 1.0, 2.0, 5.0, 0.0)]:
+    T_, tau_, D_c = 1.0, mm_ / gam_, Th_ / gam_
+    A = np.array([[0, 1, 0], [-k_ / mm_, -gam_ / mm_, 0], [0, 0, -k_ / gam_]])
+    b = np.array([0, np.sqrt(2 * gam_ * Th_) / mm_, np.sqrt(2 * D_c)])
+    z0 = np.array([xi_, v0_, xi_])
+    sol = solve_ivp(lambda s_, p_: (A @ p_.reshape(3, 3) + p_.reshape(3, 3) @ A.T + np.outer(b, b)).ravel(),
+                    (0, T_), np.outer(z0, z0).ravel(), method="Radau", t_eval=np.linspace(0, T_, 201), rtol=1e-9, atol=1e-12)
+    P = sol.y.reshape(3, 3, -1)
+    err = P[0, 0] - 2 * P[0, 2] + P[2, 2]
+    MT = np.exp(2 * k_ * T_ / gam_) * (abs(xi_) + 9.4 * np.sqrt(2 * D_c * T_) + tau_ * abs(v0_))
+    bound = 3 * np.exp(2 * k_ * T_ / gam_) * (tau_**2 * v0_**2 + (tau_ * k_ * MT / gam_)**2 + D_c * tau_)
+    ok(sol.success and err.max() <= bound, "各時刻の上界")
+# 自由な粒子で V0=c：E(X-Y)^2 = tau^2 c^2 (1-u)^2 + D tau (1-u^2), u=e^{-t/tau}
+for tau_, c_, t_ in [(0.1, 3.0, 0.5), (0.01, 2.0, 0.02)]:
+    u_, D_c = np.exp(-t_ / tau_), 0.8
+    var_ = 2 * D_c * quad(lambda s_: np.exp(-2 * (t_ - s_) / tau_), 0, t_)[0]
+    lhs = (tau_ * c_ * (1 - u_))**2 + var_
+    ok(np.isclose(lhs, (tau_ * c_ * (1 - u_))**2 + D_c * tau_ * (1 - u_**2)) and lhs <= tau_**2 * c_**2 + 2 * D_c * tau_, "固定した初速の各時刻")
 print(f"check_ch12: すべて一致（{n_ok} 項目）")
