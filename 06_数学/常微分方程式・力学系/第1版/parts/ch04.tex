@@ -1,0 +1,537 @@
+\setcounter{chapter}{3}% 第1〜3章が書けるまでの仮の設定。章番号を設計書に合わせる
+\chapter{連立線形系と行列指数関数}\label{ch:04}
+
+\begin{goalbox}
+\begin{enumerate}
+\item 係数と外力が連続な連立の線形系が、区間全体でただ1つの解をもつことを証明できる。
+\item 行列指数関数と遷移行列の性質を使い、$\exp\bigl(\int A\bigr)$が解になる場合とならない場合を区別できる。
+\item デュアメルの公式とリウヴィルの公式を証明し、使える。
+\item 定数の行列では、固有値の実部がすべて負であることと指数的な減衰が同値であると、証明つきで言える。
+\item 安定な系でも解がいったん大きくなる理由を、対称部分の固有値と非正規性で説明できる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad M1（線形代数、行列の固有値、第10章の行列指数関数）、微積分（一様収束、項別微分）。M7 第1章の縮小写像の原理（系1.18。\cref{thm:04-exist}で使う）。章末の囲みでは確率微分方程式（PR4 第7章）の書き方を使う。M5 第3章（存在と一意性。未執筆）は前提にしない。線形系に必要な分は、この章で証明する。
+
+\noindent\textbf{証明なしに使う事実}
+\begin{enumerate}[label=(K\arabic*),leftmargin=*]
+\item （微積分、M1 第10章）$\norm{F_k(t)}\le M_k$、$\sum_kM_k<\infty$なら、行列の級数$\sum F_k(t)$は絶対かつ一様に収束する。各項が$C^1$級で、導関数の級数も同じ条件をみたせば、項別に微分できる。連続関数の一様収束の極限は連続である。行列値の積分は成分ごとに定め、$\norm{\int F}\le\int\norm F$（上端が下端より大きいとき）である。
+\item （線形代数）複素正方行列には固有値がある（代数学の基本定理）。単位ベクトル$v$は、正規直交基底の最初のベクトルにできる。
+\item （線形代数の余因子の公式）可逆な複素行列$M$の逆行列は、余因子行列を$\det M$で割ったものである。したがって、複素行列に値をとる$M(t)$が$C^1$級で各$t$で可逆なら、$M^{-1}$の成分は、分母が$0$にならない$M$の成分の有理式なので$C^1$級である。$MM^{-1}=I$を微分すると$M'M^{-1}+M(M^{-1})'=0$で、$(M^{-1})'=-M^{-1}M'M^{-1}$を得る（実行列の場合は M1 第10章の定理10.4）。
+\item （M7 第1章の系1.18）空でない完備距離空間$X$からそれ自身への写像$T$で、ある$T^m$が縮小写像なら、$T$の不動点がただ1つある。
+\end{enumerate}
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{この章の記号}\label{tab:04-symbols}
+\begin{tabular}{L{38mm}L{112mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$\abs x$、$\norm M$ & ユークリッドノルムと作用素ノルム$\max_{\abs x=1}\abs{Mx}$。$\norm{MN}\le\norm M\norm N$ \\
+$A^*$ & 共役転置。実行列なら$A^\top$ \\
+$A$、$A(t)$、$f(t)$ & 係数の行列と外力。定数の場合と時間に依存する場合を区別する \\
+$\Phi(t,s)$ & 遷移行列（\cref{def:04-phi}） \\
+$\alpha(A)$ & 固有値の実部の最大値（スペクトル横座標） \\
+$\mu_2(A)$ & 対数ノルム。$\frac{A+A^*}2$の最大固有値。添字のない$\mu$は減衰の速さの定数 \\
+$C$、$\mu$ & $\norm{e^{tA}}\le Ce^{-\mu t}$の定数 \\
+$T$、$D$、$N$ & シューア分解の上三角行列$T=D+N$（$D$は対角、$N$は対角より上）。$N$は分子数ではない \\
+$J$ & 積分量を表す変数（\cref{sec:04-duhamel}の後半、演習4.7・4.11）。\cref{cex:04-jordan}ではジョルダン細胞、演習4.5・4.8では回転の行列$\begin{psmallmatrix}0&1\\-1&0\end{psmallmatrix}$ \\
+$\omega$ & \cref{sec:04-intro}では固有振動数、\cref{thm:04-logn}では$\mu_2(A)$ \\
+$M$ & 行列または定数。章の中の場所ごとに定める \\
+$N_m(t)$ & mRNAの本数（\cref{enshu:04-D1}の(3)） \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\section{安定な系なのに、いったん大きくなる}\label{sec:04-intro}
+
+次の系を考える。
+\begin{equation}\label{eq:04-ex}
+\dot x=Ax,\qquad A=\begin{pmatrix}-1&10\\0&-2\end{pmatrix}.
+\end{equation}
+固有値は$-1$と$-2$で、どちらも負である。下の行は$\dot x_2=-2x_2$だけで解けて$x_2(t)=e^{-2t}x_2(0)$となり、上の行に代入すれば
+\begin{equation}\label{eq:04-exsol}
+e^{tA}=\begin{pmatrix}e^{-t}&10(e^{-t}-e^{-2t})\\0&e^{-2t}\end{pmatrix}
+\end{equation}
+を得る。$x(0)=(0,1)^\top$から出る解は$(10(e^{-t}-e^{-2t}),e^{-2t})^\top$である。第1成分は$t=\log2$で$10(\frac12-\frac14)=2.5$まで増え、その後$0$に戻る。固有値がすべて負でも、長さが一度$2.5$倍を超えることがある（\cref{fig:04-portrait}）。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=1.35,every node/.style={font=\small},>={Stealth[length=2mm]}]
+\draw[->] (-3.1,0)--(3.35,0) node[right] {$x_1$}; \draw[->] (0,-1.3)--(0,1.55) node[above] {$x_2$};
+\draw[gray,densely dashed] (0,0) circle (1);
+\draw[bkred,very thick,domain=0:5,samples=150] plot ({10*(exp(-\x)-exp(-2*\x))},{exp(-2*\x)});
+\draw[bkred,very thick,domain=0:5,samples=150] plot ({-10*(exp(-\x)-exp(-2*\x))},{-exp(-2*\x)});
+\draw[bkblue,thick,domain=0:5,samples=80] plot ({exp(-\x)},{0});
+\draw[bkred,very thick,->] ({10*(exp(-0.22)-exp(-0.44))},{exp(-0.44)}) -- ({10*(exp(-0.25)-exp(-0.5))},{exp(-0.5)});
+\fill (0,1) circle (1.3pt) node[above right] {$x(0)=(0,1)$};
+\fill (2.5,0.25) circle (1.3pt); \node[anchor=west] at (2.3,0.6) {$t=\log 2$};
+\node[gray] at (-1.0,0.95) {単位円};
+\end{tikzpicture}
+\caption{\cref{eq:04-ex}の解。単位円の上の点から出ても、解は円の外に大きく出てから原点に戻る。}\label{fig:04-portrait}
+\end{figure}
+
+固有値は長い時間の振る舞いを決めるが、途中の大きさは決めない。この章では、まず解がただ1つあることと解の公式を整え、そのうえで「長い時間の減衰」（\cref{sec:04-decay}）と「途中の増加」（\cref{sec:04-transient}）を分けて調べる。高階の定数係数の方程式も、状態ベクトルにまとめれば$\dot x=Ax$の形になる。たとえば$y''+\gamma y'+\omega^2y=0$は$x=(y,y')^\top$で
+$A=\begin{psmallmatrix}0&1\\-\omega^2&-\gamma\end{psmallmatrix}$となる（\cref{enshu:04-A1}）。
+
+\section{解がただ1つあること、行列指数関数}\label{sec:04-exp}
+
+時間に依存する$A(t)$をもつ系$x'=A(t)x+f(t)$を最初から扱う。解が存在し、初期値で決まることが分かれば、後の公式はすべて「右辺が同じ方程式をみたし、初期値が同じだから一致する」という1つの方法で出る。
+
+\begin{teiri}[線形系の初期値問題]\label{thm:04-exist}
+(H1) $I\subset\R$は区間で、$A:I\to M_n(\C)$と$f:I\to\C^n$は連続である。(H2) $t_0\in I$、$x_0\in\C^n$。このとき、$x'=A(t)x+f(t)$、$x(t_0)=x_0$をみたす$C^1$級の関数$x:I\to\C^n$がただ1つある。$t_0$を含む$I$の部分区間$J$の上の$C^1$級の解は、この$x$の$J$への制限である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+まず$I$に含まれ$t_0$を含む有界閉区間$K$をとる。(H1)より$M=\max_K\norm{A(t)}<\infty$である。$K$上の$\C^n$値連続関数の全体$X$に、最大値ノルム$\norm x_\infty=\max_K\abs{x(t)}$を入れると、(K1)より完備である。
+\[
+(Tx)(t)=x_0+\int_{t_0}^t\{A(s)x(s)+f(s)\}\,\dd s
+\]
+は$X$から$X$への写像で、(H1)と微積分の基本定理より、$X$の元$x$が$K$上の$C^1$級の解であることと$Tx=x$であることは同じである。2つの$x,y\in X$について、
+\begin{equation}\label{eq:04-picard}
+\abs{(T^mx)(t)-(T^my)(t)}\le\frac{M^m\abs{t-t_0}^m}{m!}\norm{x-y}_\infty\qquad(m=0,1,2,\dots)
+\end{equation}
+が成り立つ。$m=0$は明らかで、$m$で成り立てば、$T^{m+1}x-T^{m+1}y=\int_{t_0}^tA(s)(T^mx-T^my)(s)\,\dd s$の長さは$\abs{\int_{t_0}^t M\cdot\frac{M^m\abs{s-t_0}^m}{m!}\,\dd s}\norm{x-y}_\infty$以下で、この積分が$\frac{M^{m+1}\abs{t-t_0}^{m+1}}{(m+1)!}$である。$K$の長さを$\ell$とすると$\frac{(M\ell)^m}{m!}\to0$なので、大きい$m$では$T^m$は縮小写像である。(K4)より$T$の不動点がただ1つある。
+
+$K$を$t_0$を含む任意の有界閉区間にとれる。大きい区間の解を小さい区間に制限したものは、小さい区間の解なので、一意性より一致する。よって$I$全体で1つの関数に貼り合わせられる。$J$上の解は、$J$に含まれる有界閉区間の上で上の一意性を使えば、$x$に一致する。
+\end{proof}
+
+\noindent\textbf{依存する事実}：(K1)、(K4)。\textbf{使われる場所}：この章の公式のすべて。非線形の場合は第3章（未執筆）の内容である。
+
+(H1)の連続性は結論に必要である。$n=1$で$A(t)=2/t$（$t\ne0$）、$A(0)=0$とし、$f=0$とする。$A$は$t=0$で連続でないだけで、ほかの仮定はすべて成り立つ。このとき$x(t)=ct^2$は、どの定数$c$でも$C^1$級で$x(0)=0$をみたし、$x'=A(t)x$をすべての$t$でみたす（$t=0$では両辺が$0$）。解が無限個ある。
+
+\textbf{行列指数関数}は、定数の行列$A$に対して$e^A=\sum_{k\ge0}A^k/k!$で定める（M1 第10章の定義10.5）。$\norm{A^k/k!}\le\norm A^k/k!$で右辺の和は$e^{\norm A}$なので、(K1)より級数は絶対収束し、$\abs t\le T$では一様に収束する。また$\norm{e^{tA}}\le e^{\abs t\norm A}$である。
+
+\begin{teiri}[行列指数関数]\label{thm:04-exp}
+(H1) $A,B\in M_n(\C)$とする。
+\begin{enumerate}[label=(\alph*),leftmargin=*,nosep]
+\item $\frac{\dd}{\dd t}e^{tA}=Ae^{tA}=e^{tA}A$で、$e^{0A}=I$。よって$x'=Ax$、$x(t_0)=x_0$の解は$e^{(t-t_0)A}x_0$である。
+\item (H2) $AB=BA$なら、$e^{t(A+B)}=e^{tA}e^{tB}$である。特に$e^{tA}$は可逆で、$(e^{tA})^{-1}=e^{-tA}$、$e^{(s+t)A}=e^{sA}e^{tA}$である。
+\end{enumerate}
+\Shoumei
+\end{teiri}
+\begin{proof}
+(a) 第$k$項の導関数は$At^{k-1}A^{k-1}/(k-1)!$で、$\abs t\le T$では$\norm A(T\norm A)^{k-1}/(k-1)!$以下である。和は有限なので(K1)より項別に微分でき、$A$を左にも右にもくくり出せる。解の一意性は\cref{thm:04-exist}による。
+
+(b) (H2)より$B$は$A^k$と可換なので、$e^{tA}B=Be^{tA}$である。$Y(t)=e^{tA}e^{tB}$とおくと、(a)より$Y'=Ae^{tA}e^{tB}+e^{tA}Be^{tB}=(A+B)Y$で、$Y(0)=I$である。$e^{t(A+B)}$も同じ方程式と初期値をみたすので、列ごとに\cref{thm:04-exist}を使えば一致する。残りは$B=-A$、および$sA$と$tA$が可換であることから出る。
+\end{proof}
+
+\noindent\textbf{依存する事実}：\cref{thm:04-exist}、(K1)。\textbf{使われる場所}：この章の全体。M1 第10章の定理10.6は、同じ主張を別の方法で示している。
+
+具体例として、$N=\begin{psmallmatrix}0&1\\0&0\end{psmallmatrix}$は$N^2=0$なので$e^{tN}=I+tN$であり、$\lambda I$と$N$は可換だから$e^{t(\lambda I+N)}=e^{\lambda t}\begin{psmallmatrix}1&t\\0&1\end{psmallmatrix}$である。対角行列の指数関数は、対角成分の指数関数を並べたものである。
+
+\begin{hanrei}[(H2)を外すと積の公式は壊れる]\label{cex:04-noncomm}
+$A=\begin{psmallmatrix}0&1\\0&0\end{psmallmatrix}$、$B=\begin{psmallmatrix}0&0\\1&0\end{psmallmatrix}$は$AB\ne BA$である。$A^2=B^2=0$より$e^Ae^B=\begin{psmallmatrix}2&1\\1&1\end{psmallmatrix}$となる。一方$(A+B)^2=I$なので
+$e^{A+B}=\begin{psmallmatrix}\cosh1&\sinh1\\\sinh1&\cosh1\end{psmallmatrix}$である。付表より$e=2.718$で、$\cosh1=1.543$、$\sinh1=1.175$となり、$e^Ae^B$と一致しない。
+\end{hanrei}
+
+$t=1$の等式$e^{A+B}=e^Ae^B$だけなら、$AB=BA$でなくても成り立つことがある。複素行列$A=\operatorname{diag}(0,2\pi i)$、$B=\begin{psmallmatrix}0&1\\0&2\pi i\end{psmallmatrix}$は$AB\ne BA$である（$(1,2)$成分が$0$と$2\pi i$）。しかし$B$と$A+B=\begin{psmallmatrix}0&1\\0&4\pi i\end{psmallmatrix}$は固有値が相異なるので対角化でき、固有値の指数はすべて$1$だから$e^B=e^{A+B}=I$、$e^A=I$となって、$e^{A+B}=e^Ae^B$が成り立つ。
+
+一方、(b)の結論$e^{t(A+B)}=e^{tA}e^{tB}$がすべての$t$で成り立つなら、$AB=BA$である。両辺を$t=0$で2回微分すると$(A+B)^2=A^2+2AB+B^2$となり、$BA=AB$が出るからである。つまり、この形の結論には(H2)が必要である。実際、上の例では$t=\frac12$で$e^{(A+B)/2}=I$だが、$e^{A/2}e^{B/2}=\begin{psmallmatrix}1&i/\pi\\0&1\end{psmallmatrix}$となり、一致しない。
+
+\section{遷移行列}\label{sec:04-phi}
+
+定数係数なら、時刻$s$の状態から時刻$t$の状態への写像は$e^{(t-s)A}$である。係数が時間で変わると、経過時間$t-s$だけでは決まらず、始点と終点の両方が要る。
+
+\begin{teigi}[遷移行列と基本行列]\label{def:04-phi}
+(H1) $A:I\to M_n(\C)$は連続とする。$s\in I$に対し、$\partial_t\Phi(t,s)=A(t)\Phi(t,s)$、$\Phi(s,s)=I$の解$\Phi(t,s)$を\emphx{遷移行列}（state transition matrix）という。列ごとに\cref{thm:04-exist}を使うと、ただ1つある。$\Psi'=A(t)\Psi$の行列値の解で、ある時刻に可逆なものを\emphx{基本行列}（fundamental matrix）という。
+\end{teigi}
+
+$\dot x=Ax$（定数）では$\Phi(t,s)=e^{(t-s)A}$である。行列の列が解であっても、すべての時刻で可逆でなければ基本行列とはいわない。たとえば$\Psi=(x(t),x(t))$は基本行列でない。
+
+\begin{teiri}[遷移行列の性質]\label{thm:04-phi}
+(H1) $A$は$I$で連続とし、$s,r,t\in I$とする。
+\begin{enumerate}[label=(\alph*),leftmargin=*,nosep]
+\item $x'=A(t)x$の解は$x(t)=\Phi(t,s)x(s)$をみたす。
+\item $\Phi(t,r)\Phi(r,s)=\Phi(t,s)$。$\Phi(t,s)$は可逆で、逆行列は$\Phi(s,t)$である。
+\item $\partial_s\Phi(t,s)=-\Phi(t,s)A(s)$。
+\item 基本行列$\Psi$に対し$\Phi(t,s)=\Psi(t)\Psi(s)^{-1}$。解の全体は$n$次元の線形空間である。
+\end{enumerate}
+\Shoumei
+\end{teiri}
+\begin{proof}
+(a) 両辺は$t$の関数として同じ方程式をみたし、$t=s$で$x(s)$なので、\cref{thm:04-exist}より一致する。(b) $\Phi(t,r)\Phi(r,s)$と$\Phi(t,s)$は、$t$について同じ方程式をみたし、$t=r$でともに$\Phi(r,s)$である。$t=s$とおくと$\Phi(s,r)\Phi(r,s)=I$である。(c) $\Phi(t,s)=\Phi(s,t)^{-1}$で、$\Phi(s,t)$は$s$の関数として$A(s)\Phi(s,t)$を導関数にもつので、(K3)より$\partial_s\Phi(t,s)=-\Phi(s,t)^{-1}A(s)\Phi(s,t)\Phi(s,t)^{-1}=-\Phi(t,s)A(s)$。(d) $\Psi$がある時刻$r$で可逆なら、$\Psi(t)$と$\Phi(t,r)\Psi(r)$は同じ方程式と初期値をもつので一致する。よって$\Psi(t)$はすべての$t$で可逆で、$\Psi(t)\Psi(s)^{-1}=\Phi(t,r)\Phi(r,s)=\Phi(t,s)$である。解$x$は$\Phi(t,r)x(r)$で、$x(r)\in\C^n$から解への対応は線形で1対1だから、次元は$n$である。
+\end{proof}
+
+\noindent\textbf{依存する事実}：\cref{thm:04-exist}、(K3)。\textbf{使われる場所}：\cref{thm:04-duhamel,thm:04-comm}、\cref{lem:05-shift,thm:05-floquet}（周期係数）。
+
+\subsection*{$\exp\bigl(\int A\bigr)$は解か}
+
+1次元なら$x'=a(t)x$の解は$\exp\bigl(\int_s^ta\bigr)x(s)$である。行列では、時刻の違う$A(t)$どうしが可換でなければ、この公式は一般に成り立たない。
+
+\begin{teiri}[可換な場合]\label{thm:04-comm}
+(H1) $A$は$I$で連続。(H2) すべての$u,v\in I$で$A(u)A(v)=A(v)A(u)$。このとき$\Phi(t,s)=\exp\bigl(\int_s^tA(u)\,\dd u\bigr)$である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$B(t)=\int_s^tA(u)\,\dd u$とおく。(H2)より$B(t)A(t)=\int_s^tA(u)A(t)\,\dd u=A(t)B(t)$である。したがって$\frac{\dd}{\dd t}B^k=\sum_{j=0}^{k-1}B^jAB^{k-1-j}=kAB^{k-1}$。有界閉区間では$\norm A\le M$、$\norm B\le M'$とできて、$\norm{kAB^{k-1}/k!}\le MM'^{k-1}/(k-1)!$の和は有限だから、(K1)より項別に微分できて$\frac{\dd}{\dd t}e^{B(t)}=A(t)e^{B(t)}$となる。$e^{B(s)}=I$なので、\cref{thm:04-exist}より結論を得る。
+\end{proof}
+
+\noindent\textbf{依存する事実}：(K1)、\cref{thm:04-exist}。\textbf{使われる場所}：\cref{enshu:04-B2}。
+
+$A(t)=a(t)I$や、$A(t)=a(t)B$（$B$は定数行列）は(H2)をみたす。なお(H2)は、$\Phi=\exp\int A$となるための十分条件として述べている。必要条件だとは主張していない。
+
+\begin{hanrei}[(H2)を外す]\label{cex:04-intA}
+$A(t)=\begin{pmatrix}1&0\\2t&0\end{pmatrix}$は連続だが、$A(t)A(s)=A(t)$なので$t\ne s$では可換でない。$x'=A(t)x$は$x_1'=x_1$、$x_2'=2tx_1$である。$x(0)=(1,0)^\top$なら$x_1=e^t$、$x_2(t)=2\int_0^tue^u\,\dd u=2\{(t-1)e^t+1\}$で、$x_2(1)=2$となる。$x(0)=(0,1)^\top$なら解は一定だから
+\[
+\Phi(1,0)=\begin{pmatrix}e&0\\2&1\end{pmatrix}.
+\]
+一方$M=\int_0^1A=\begin{psmallmatrix}1&0\\1&0\end{psmallmatrix}$は$M^2=M$なので$e^M=I+(e-1)M$、すなわち$\begin{psmallmatrix}e&0\\e-1&1\end{psmallmatrix}$である。付表より$e-1=1.718$で、$2$と違う。なお行列式はどちらも$e$で同じなので、行列式を比べただけではこの誤りは見つからない。
+\end{hanrei}
+
+\section{デュアメルの公式と、拡大した系}\label{sec:04-duhamel}
+
+外力$f$があるとき、時刻$s$から$s+\dd s$の間に加わる$f(s)\,\dd s$は、その後は外力のない系として時刻$t$まで運ばれる。これを足し合わせたものがデュアメルの公式（定数変化法）である。
+
+\begin{teiri}[デュアメルの公式]\label{thm:04-duhamel}
+(H1) $A$と$f$は$I$で連続。(H2) $t_0\in I$、$x_0\in\C^n$。このとき$x'=A(t)x+f(t)$、$x(t_0)=x_0$のただ1つの解は
+\begin{equation}\label{eq:04-duhamel}
+x(t)=\Phi(t,t_0)x_0+\int_{t_0}^t\Phi(t,s)f(s)\,\dd s
+\end{equation}
+である。特に$A$が定数なら$x(t)=e^{(t-t_0)A}x_0+\int_{t_0}^te^{(t-s)A}f(s)\,\dd s$。\ \Shoumei
+\end{teiri}
+\begin{proof}
+\cref{thm:04-phi}(b)より$\Phi(t,s)=\Phi(t,t_0)\Phi(t_0,s)$なので、\cref{eq:04-duhamel}の右辺は$\Phi(t,t_0)\{x_0+\int_{t_0}^t\Phi(t_0,s)f(s)\,\dd s\}$である。\cref{thm:04-phi}(c)より$\Phi(t_0,s)$は$s$で微分できるから連続で、(H1)と合わせて被積分関数は連続である。微分すると、積の微分より
+\[
+x'=A(t)x+\Phi(t,t_0)\Phi(t_0,t)f(t)=A(t)x+f(t),
+\]
+ここで\cref{thm:04-phi}(b)より$\Phi(t,t_0)\Phi(t_0,t)=I$を使った。$x(t_0)=x_0$も明らかで、一意性は\cref{thm:04-exist}による。
+\end{proof}
+
+(H1)の$f$の連続性は、積分を微分するところで使う。これを弱めた形は、この章では扱わない。
+
+\noindent\textbf{依存する事実}：\cref{thm:04-exist,thm:04-phi}。\textbf{使われる場所}：\cref{thm:04-block,thm:04-tri,thm:04-modes}、\cref{enshu:04-B1,enshu:04-B4,enshu:04-C2,enshu:04-D1}、PR4 第7章（線形の確率微分方程式）。
+
+\begin{reidai}[定数の外力]\label{reidai:04-const}
+$A=\begin{psmallmatrix}-1&0\\1&-2\end{psmallmatrix}$、$b=(1,0)^\top$とし、$x'=Ax+b$、$x(0)=0$を解け。$t=1$の値も求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:04-const}
+$A$は可逆だから、平衡点$x_*=-A^{-1}b$がある。$y=x-x_*$は$y'=Ay$をみたすので、$x(t)=x_*-e^{tA}x_*$である。$Ax_*=-b$を解くと$x_*=(1,\frac12)^\top$である。$x_1'=-x_1$、$x_2'=x_1-2x_2$を順に解くと$e^{tA}=\begin{psmallmatrix}e^{-t}&0\\e^{-t}-e^{-2t}&e^{-2t}\end{psmallmatrix}$なので
+\[
+x(t)=\Bigl(1-e^{-t},\ \tfrac12-e^{-t}+\tfrac12e^{-2t}\Bigr)^\top .
+\]
+$t=1$では、付表より$e^{-1}=0.3679$、$e^{-2}=0.1353$を引いて、$x(1)=(0.6321,\,0.1998)^\top$となる。
+\end{kaitou}
+
+この解は$A$が可逆でないと使えない。外力が定数のときは、状態に定数$1$を加えて外力を消すと、可逆性がいらなくなる。同じように、解の積分も状態に加えれば、行列指数関数1つで計算できる。拡大した行列の指数関数で積分を計算する方法を扱う文献に\cite{vanloan1978}がある（\cref{enshu:04-C2}はその形の1つである）。
+
+\begin{meidai}[拡大した系]\label{thm:04-block}
+(H1) $A\in M_n(\C)$、$b\in\C^n$、$C\in M_{m\times n}(\C)$とする。このとき
+\begin{gather*}
+\exp\Bigl(t\begin{pmatrix}A&b\\0&0\end{pmatrix}\Bigr)=\begin{pmatrix}e^{tA}&\int_0^te^{sA}b\,\dd s\\0&1\end{pmatrix},\qquad
+\exp\Bigl(t\begin{pmatrix}A&0\\C&0\end{pmatrix}\Bigr)=\begin{pmatrix}e^{tA}&0\\C\int_0^te^{sA}\,\dd s&I_m\end{pmatrix}.
+\end{gather*}
+\Shoumei
+\end{meidai}
+\begin{proof}
+左の式。$z=(x,u)^\top$の系は$x'=Ax+bu$、$u'=0$である。$z(0)=(x_0,u_0)$なら$u=u_0$で、\cref{thm:04-duhamel}より$x(t)=e^{tA}x_0+\int_0^te^{(t-s)A}b\,\dd s\,u_0$となる。積分変数を$t-s$に変えれば右上の成分を得る。右の式。$x'=Ax$、$J'=Cx$だから$x=e^{tA}x_0$、$J=J_0+C\int_0^te^{sA}x_0\,\dd s$である。どちらも、\cref{thm:04-exp}(a)より左辺を$z_0$に掛けたものが同じ解なので、すべての$z_0$で比べればよい。
+\end{proof}
+
+\noindent\textbf{依存する事実}：\cref{thm:04-exp,thm:04-duhamel}。\textbf{使われる場所}：\cref{enshu:04-B4,enshu:04-D1}、PR9 第6章（状態と積分の組の分布）、PR4 第7章。
+
+たとえば$x'=-\theta x$、$J'=x$では、$A=-\theta$、$C=1$で、右の式は$\begin{psmallmatrix}e^{-\theta t}&0\\(1-e^{-\theta t})/\theta&1\end{psmallmatrix}$になる。これはPR9 第6章の命題6.12で現れる、オルンシュタイン・ウーレンベック（OU）過程とその積分の平均の式である。
+
+\section{リウヴィルの公式}\label{sec:04-liouville}
+
+系が領域の体積をどう変えるかは、解を求めなくても係数の対角成分の和で分かる。
+
+\begin{teiri}[リウヴィルの公式]\label{thm:04-liouville}
+(H1) $A:I\to M_n(\C)$は連続。(H2) $X:I\to M_n(\C)$は$C^1$級で$X'=A(t)X$をみたす。このとき$t_0,t\in I$で
+\[
+\det X(t)=\det X(t_0)\,\exp\Bigl(\int_{t_0}^t\operatorname{tr}A(s)\,\dd s\Bigr).
+\]
+\Shoumei
+\end{teiri}
+\begin{proof}
+行列式は$\det X=\sum_\sigma\operatorname{sgn}\sigma\prod_{i=1}^nX_{i\sigma(i)}$である。各項に積の微分を使うと、$\frac{\dd}{\dd t}\det X=\sum_{i=1}^n\det X_{[i]}$となる。ここで$X_{[i]}$は、第$i$行だけを$X$の第$i$行の導関数に置き換えた行列である。(H2)より第$i$行の導関数は$\sum_ka_{ik}(t)\,(X\text{の第}k\text{行})$である。行列式は第$i$行について線形なので$\det X_{[i]}=\sum_ka_{ik}\det(\text{第}i\text{行を}X\text{の第}k\text{行にしたもの})$で、$k\ne i$の項は同じ行が2つあるので$0$である。よって$\det X_{[i]}=a_{ii}\det X$で、
+\[
+\frac{\dd}{\dd t}\det X(t)=\operatorname{tr}A(t)\,\det X(t).
+\]
+これは1次元の線形方程式で、(H1)より$\operatorname{tr}A$は連続だから、\cref{thm:04-exist}の一意性より主張の式が解である。
+\end{proof}
+
+\noindent\textbf{依存する事実}：\cref{thm:04-exist}。\textbf{使われる場所}：\cref{enshu:04-A2,enshu:04-C1}、\cref{prop:05-mult}(b)（特性乗数の積）、PH4のリウヴィルの定理の線形の場合。
+
+(H1)の連続性を外すと式は壊れる。\cref{thm:04-exist}の後の例$A(t)=2/t$（$A(0)=0$）では、$t<0$で$X=0$、$t\ge0$で$X=t^2$とした$X$が$C^1$級で$X'=AX$をみたし、$\det X(-1)=0$なのに$\det X(1)=1$である。この例では$\int_{-1}^{1}(2/s)\,\dd s$が広義積分として定まらない。どんな有限の値を指数に入れても、$\det X(-1)=0$なので右辺は$0$になり、左辺の$1$と合わない。
+
+$X$が可逆である必要はない。$X=\Phi(\cdot,t_0)$なら、$\det\Phi(t,t_0)=\exp\int_{t_0}^t\operatorname{tr}A$で、定数なら$\det e^{tA}=e^{t\operatorname{tr}A}$である（M1 第10章の定理10.8）。$\operatorname{tr}A(t)=0$なら体積が保たれる。
+
+\begin{warnbox}[体積が縮んでも、解は縮まないことがある]
+$A=\operatorname{diag}(1,-2)$は$\operatorname{tr}A=-1$で面積は$e^{-t}$に縮むが、$x_1(t)=e^tx_1(0)$は増える。行列式は固有値の積の情報で、個々の方向の伸び縮みは決めない。
+\end{warnbox}
+
+\section{固有値と指数的な減衰}\label{sec:04-decay}
+
+定数の$A$で、解が$0$に向かう速さを固有値で言いたい。対角化できれば$e^{tA}=Ve^{t\Lambda}V^{-1}$から分かるが、ジョルダン細胞があると$t e^{\lambda t}$の形が出る。行列を三角形にすれば、対角化できるかを場合分けせずに扱える。
+
+\begin{teigi}[スペクトル横座標とフルヴィッツ]\label{def:04-hurwitz}
+$A\in M_n(\C)$の固有値の実部の最大値を$\alpha(A)$と書く。$\alpha(A)<0$のとき、$A$は\emphx{フルヴィッツ}（Hurwitz）であるという（実行列の場合は M1 第10章の定義10.11）。
+\end{teigi}
+
+$\begin{psmallmatrix}-1&10\\0&-2\end{psmallmatrix}$はフルヴィッツで$\alpha=-1$である。$\begin{psmallmatrix}0&-1\\1&0\end{psmallmatrix}$は固有値$\pm i$で、$\alpha=0$なのでフルヴィッツでない。
+
+\begin{hodai}[シューア分解]\label{lem:04-schur}
+(H1) $A\in M_n(\C)$。このときユニタリ行列$U$で$T=U^*AU$が上三角行列となるものがある。$T$の対角成分は、$A$の固有値を重複度だけ並べたものである。$A$が正規（$A^*A=AA^*$）なら、$T$は対角行列である。\ \Shoumei
+\end{hodai}
+\begin{proof}
+$n$についての帰納法。$n=1$は明らかである。(K2)より固有値$\lambda$と単位固有ベクトル$v$があり、$v$を第1列とするユニタリ行列$U_1$がある。$U_1^*Av=\lambda U_1^*v=\lambda e_1$なので、$U_1^*AU_1=\begin{psmallmatrix}\lambda&*\\0&A_2\end{psmallmatrix}$となる。帰納法より$U_2^*A_2U_2$が上三角となるユニタリ$U_2$があり、$U=U_1\begin{psmallmatrix}1&0\\0&U_2\end{psmallmatrix}$とすればよい。$\det(zI-A)=\det(zI-T)=\prod_j(z-T_{jj})$より対角成分は固有値である。
+
+$A$が正規なら$T$も正規である。$(T^*T)_{11}=\abs{T_{11}}^2$で$(TT^*)_{11}=\sum_j\abs{T_{1j}}^2$だから、$T_{1j}=0$（$j\ge2$）である。第1行と第1列を除いた$(n-1)$次の行列も正規な上三角行列なので、帰納法で$T$は対角になる。
+\end{proof}
+
+\noindent\textbf{依存する事実}：(K2)。\textbf{使われる場所}：\cref{thm:04-tri,thm:04-modes,thm:04-logn,thm:04-normal}。M1 第10章の補題10.12は、同じ分解を事実として使っている。
+
+\begin{teiri}[三角形からの評価]\label{thm:04-tri}
+(H1) $A\in M_n(\C)$を\cref{lem:04-schur}で$A=UTU^*$、$T=D+N$（$D$は対角、$N$は対角より上だけ）と書く。このとき$t\ge0$で
+\begin{equation}\label{eq:04-tri}
+\norm{e^{tA}}\le e^{\alpha(A)t}\sum_{k=0}^{n-1}\frac{(t\norm N)^k}{k!}.
+\end{equation}
+\Shoumei
+\end{teiri}
+\begin{proof}
+$e^{tA}=Ue^{tT}U^*$で、ユニタリ行列はノルムを変えないから$\norm{e^{tA}}=\norm{e^{tT}}$である。$x(t)=e^{tT}x_0$は$x'=Dx+Nx$をみたすので、\cref{thm:04-duhamel}で$Nx$を外力とみると
+\[
+x(t)=e^{tD}x_0+\int_0^te^{(t-s)D}Nx(s)\,\dd s .
+\]
+右辺の$x(s)$にこの式をくり返し代入する。$m$回代入すると、$x(t)$は、$k=0,\dots,m-1$について$0\le s_k\le\dots\le s_1\le t$の上の積分
+\[
+\int e^{(t-s_1)D}N\,e^{(s_1-s_2)D}N\cdots N\,e^{s_kD}x_0\,\dd s_k\cdots\dd s_1
+\]
+を加え、さらに$e^{\cdot D}N$が$m$回並んで最後に$x(s_m)$が現れる残りの項を足したものになる。$e^{uD}N$は対角行列と「対角より上だけの行列」の積なので、また対角より上だけの行列である。そのような$n$次行列を$n$個掛けると$0$になるから、$m=n$で残りの項は消える。$u\ge0$では$\norm{e^{uD}}\le e^{\alpha(A)u}$で、指数の時間の合計は$t$、積分する単体の体積は$t^k/k!$なので、第$k$項の長さは$e^{\alpha t}\norm N^k(t^k/k!)\abs{x_0}$以下である。
+\end{proof}
+
+\noindent\textbf{依存する事実}：\cref{thm:04-duhamel,lem:04-schur}。\textbf{使われる場所}：\cref{thm:04-hurwitz}、\cref{enshu:04-C3}。
+
+固有値が重なって対角化できないときも、解の成分の形は次のように決まる。
+
+\begin{kei}[解の成分の形]\label{thm:04-modes}
+(H1) $A\in M_n(\C)$とする。このとき、$e^{tA}$の各成分と、$x'=Ax$のどの解の各成分も、$t^\nu e^{\lambda t}$（$\lambda$は$A$の固有値、$\nu$は$0$以上$n-1$以下の整数）の1次結合である。\ \Shoumei
+\end{kei}
+\begin{proof}
+\cref{lem:04-schur}より$e^{tA}=Ue^{tT}U^*$（$T$は上三角で、対角成分は$A$の固有値）なので、$y'=Ty$の解$y$の成分について示せばよい。第$j$成分$y_j$が、$t^\nu e^{\lambda t}$（$\lambda$は$T_{jj},\dots,T_{nn}$のどれか、$\nu\le n-j$）の1次結合であることを、$j=n$から順に示す。$y_n=e^{T_{nn}t}y_n(0)$は正しい。$j$より大きい番号で正しいとすると、$y_j'=T_{jj}y_j+g$、$g=\sum_{k>j}T_{jk}y_k$で、$g$は$s^\nu e^{\lambda s}$（$\nu\le n-j-1$）の1次結合である。\cref{thm:04-duhamel}より
+\[
+y_j(t)=e^{T_{jj}t}y_j(0)+\int_0^te^{T_{jj}(t-s)}g(s)\,\dd s .
+\]
+1つの項$g(s)=s^\nu e^{\lambda s}$の積分は$e^{T_{jj}t}\int_0^ts^\nu e^{(\lambda-T_{jj})s}\,\dd s$である。$\lambda=T_{jj}$なら、これは$\frac{t^{\nu+1}}{\nu+1}e^{\lambda t}$で、$\nu+1\le n-j$である。$\lambda\ne T_{jj}$なら、部分積分をくり返すと$\int_0^ts^\nu e^{cs}\,\dd s=p(t)e^{ct}-p(0)$（$c=\lambda-T_{jj}$、$p$は$\nu$次の多項式）となるので、積分の値は$p(t)e^{\lambda t}-p(0)e^{T_{jj}t}$である。どちらの場合も求める形になる。
+\end{proof}
+
+\noindent\textbf{依存する事実}：\cref{lem:04-schur,thm:04-duhamel}。\textbf{使われる場所}：PH1 第9章（連成振動の解の形）。
+
+\begin{teiri}[指数減衰の同値条件]\label{thm:04-hurwitz}
+(H1) $A\in M_n(\C)$。次の2つは同値である。
+\begin{enumerate}[label=(\alph*),leftmargin=*,nosep]
+\item $A$はフルヴィッツである。
+\item 定数$C\ge1$と$\mu>0$があって、すべての$t\ge0$で$\norm{e^{tA}}\le Ce^{-\mu t}$。
+\end{enumerate}
+さらに、(a)のとき、$0<\mu<-\alpha(A)$のどの$\mu$にも(b)の$C$がある。また、(b)の$\mu$は必ず$\mu\le-\alpha(A)$をみたす。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(a)から(b)と前半の追加。$\mu<-\alpha(A)$をとり、$\varepsilon=-\alpha(A)-\mu>0$とおく。\cref{eq:04-tri}より$\norm{e^{tA}}\le e^{-\mu t}\sum_{k<n}\frac{(t\norm N)^k}{k!}e^{-\varepsilon t}$である。$e^{\varepsilon t}\ge(\varepsilon t)^k/k!$だから、第$k$項は$(\norm N/\varepsilon)^k$以下で、$C=\sum_{k<n}(\norm N/\varepsilon)^k\ge1$ととればよい。
+
+(b)から後半の追加と(a)。固有値$\lambda$の固有ベクトル$v\ne0$をとると$e^{tA}v=e^{\lambda t}v$なので、$e^{t\operatorname{Re}\lambda}\abs v\le Ce^{-\mu t}\abs v$である。$t\to\infty$で矛盾しないためには$\operatorname{Re}\lambda\le-\mu$が要る。よって$\alpha(A)\le-\mu<0$である。
+\end{proof}
+
+\noindent\textbf{依存する事実}：\cref{thm:04-tri}。\textbf{使われる場所}：この節の漸近安定の言い換え、\cref{sec:04-transient}のリヤプノフ方程式の段落、\cref{enshu:04-A1,enshu:04-B1,enshu:04-B3,enshu:04-C3}。関連する結果：\cref{thm:07-lin}（実行列について、同じ内容をリヤプノフ方程式を通して扱う）。
+
+具体例は\cref{eq:04-ex}で、$\alpha=-1$なので、$\mu<1$のどの$\mu$にも定数がある。対角化できる$A=V\Lambda V^{-1}$では$\norm{e^{tA}}\le\norm V\norm{V^{-1}}e^{\alpha t}$なので、$\mu=-\alpha$そのものもとれる。$\norm V\norm{V^{-1}}$は$V$の条件数（M1 第9章の定義9.15）である。\cref{eq:04-ex}では固有ベクトル$(1,0)^\top$、$(-10,1)^\top$を並べた$V$の条件数が約$102$で、実際の最大の大きさ（次節で約$2.56$）よりかなり大きい見積もりになる。
+
+\begin{hanrei}[$\mu=-\alpha(A)$はとれないことがある]\label{cex:04-jordan}
+$J=\begin{psmallmatrix}-1&1\\0&-1\end{psmallmatrix}$は$\alpha=-1$でフルヴィッツだが、$e^{tJ}=e^{-t}\begin{psmallmatrix}1&t\\0&1\end{psmallmatrix}$で、$(1,2)$成分から$\norm{e^{tJ}}\ge te^{-t}$となる。$\norm{e^{tJ}}\le Ce^{-t}$なら$t\le C$がすべての$t$で成り立つはずで、矛盾する。
+\end{hanrei}
+
+また$C$は$1$にとれるとは限らない。\cref{eq:04-ex}では$t=\log2$で$(1,2)$成分が$2.5$なので、どんな$\mu>0$でも$C\ge2.5$が要る。
+
+逆に、フルヴィッツでなければ$0$に向かわない解がある。$\operatorname{Re}\lambda\ge0$の固有値の固有ベクトル$v$について$e^{\lambda t}v$の長さは$\abs v$以上なので、実行列なら実部か虚部の実の解の少なくとも一方は$0$に収束しない。$\alpha(A)=0$のとき解が有界かどうかは固有値だけでは決まらない（$\begin{psmallmatrix}0&1\\0&0\end{psmallmatrix}$では$t$で増える）。
+
+まとめると、定数の実行列$A$をもつ$x'=Ax$では、$A$がフルヴィッツであること、原点が漸近安定であること、原点が指数安定であること（どちらも\cref{def:07-stab}の意味）の3つは同じである。フルヴィッツなら\cref{thm:04-hurwitz}より$\abs{e^{tA}x}\le Ce^{-\mu t}\abs x$なので指数安定であり、指数安定なら漸近安定である。漸近安定なら、原点の近くから出た解は$0$に向かい、解は初期値について線形だから、すべての解が$0$に向かう。上で見たように、フルヴィッツでなければ$0$に向かわない解があるので、$A$はフルヴィッツである。
+
+\subsection*{時間に依存する系では、固有値では決まらない}
+
+\cref{thm:04-hurwitz}で$A$が定数という仮定を外すと、各時刻の固有値の実部がすべて負でも解が増えることがある。
+
+\begin{hanrei}[マーカス・山辺の例]\label{cex:04-mv}
+\[
+A(t)=\begin{pmatrix}-1+\frac32\cos^2t&1-\frac32\sin t\cos t\\[2pt]-1-\frac32\sin t\cos t&-1+\frac32\sin^2t\end{pmatrix}
+\]
+は連続で、どの$t$でも$\operatorname{tr}A(t)=-\frac12$、$\det A(t)=\frac12$なので、固有値は$\frac{-1\pm i\sqrt7}4$である。各時刻の行列はフルヴィッツで$\alpha=-\frac14$である。それでも$x(t)=e^{t/2}(-\cos t,\ \sin t)^\top$が解であること（代入すれば確かめられる）から、$\abs{x(t)}=e^{t/2}$は限りなく大きくなる\cite{markus1960}。外れている仮定は、$A$が定数であることだけである。
+\end{hanrei}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=0.55,every node/.style={font=\small},>={Stealth[length=2mm]}]
+\draw[->] (-2.2,0)--(7.2,0) node[right] {$x_1$}; \draw[->] (0,-5.6)--(0,3.2) node[above] {$x_2$};
+\draw[gray,densely dashed] (0,0) circle (1);
+\draw[bkred,very thick,domain=0:3.9269,samples=150] plot ({-exp(\x/2)*cos(deg(\x))},{exp(\x/2)*sin(deg(\x))});
+\draw[bkred,very thick,->] ({-exp(1.0)*cos(deg(2.0))},{exp(1.0)*sin(deg(2.0))}) -- ({-exp(1.05)*cos(deg(2.1))},{exp(1.05)*sin(deg(2.1))});
+\fill (-1,0) circle (2.4pt) node[above left] {$x(0)$};
+\node[bkred,anchor=west] at (3.6,2.4) {$\abs{x(t)}=e^{t/2}$};
+\end{tikzpicture}
+\caption{\cref{cex:04-mv}の解。各時刻で$A(t)$の固有値の実部は負だが、解は渦を巻きながら原点から遠ざかる。$0\le t\le\frac54\pi$を描いた。}\label{fig:04-mv}
+\end{figure}
+
+この例は、\cref{enshu:04-C1}で全部の解を書き下して調べる。$A(t)$の固有値は実数でないので、平面の中に向きをもつ固有ベクトルはない。原因は対称部分にある。$u(t)=(\cos t,-\sin t)^\top$とすると$\frac{A(t)+A(t)^\top}2=-I+\frac32u(t)u(t)^\top$で、固有値$\frac12$の固有ベクトル$u(t)$が解$-e^{t/2}u(t)$と一緒に回る。そのため解はいつも、長さが伸びる向きにある。固有値ではなく対称部分が瞬間の伸びを決めることは、\cref{sec:04-transient}で扱う。周期係数の系を一般に扱うのはフロケ理論（\cref{ch:05}）である。
+
+\section{途中の増加：対数ノルムと非正規性}\label{sec:04-transient}
+
+$\alpha(A)$は$t\to\infty$を決める。では$t=0$の近くの増減は何で決まるか。$\abs x^2$を解に沿って微分すると$\frac{\dd}{\dd t}\abs x^2=x^*(A+A^*)x$なので、$A$の対称部分が効く。
+
+\begin{teigi}[対数ノルム]\label{def:04-logn}
+$A\in M_n(\C)$に対し、エルミート行列$H=\frac{A+A^*}2$の最大固有値を$\mu_2(A)$と書き、$A$の\emphx{対数ノルム}（logarithmic norm）という。負の値もとるので、ノルムではない。一般のノルムに対する理論と歴史を扱う文献に\cite{soderlind2006}がある。
+\end{teigi}
+
+\cref{eq:04-ex}では$H=\begin{psmallmatrix}-1&5\\5&-2\end{psmallmatrix}$で、$\mu_2=\frac{-3+\sqrt{101}}2\approx3.52$と、固有値の$\alpha=-1$とは大きく違う。$A=-I$なら$\mu_2=-1=\alpha$である。
+
+\begin{teiri}[対数ノルムと$\norm{e^{tA}}$]\label{thm:04-logn}
+(H1) $A\in M_n(\C)$、$\omega=\mu_2(A)$とする。
+\begin{enumerate}[label=(\alph*),leftmargin=*,nosep]
+\item $t\ge0$で$\norm{e^{tA}}\le e^{\omega t}$。
+\item $\displaystyle\lim_{h\downarrow0}\frac{\norm{e^{hA}}-1}h=\omega$。
+\item 実数$c$について、すべての$t\ge0$で$\norm{e^{tA}}\le e^{ct}$となる必要十分条件は$c\ge\omega$。
+\item $\alpha(A)\le\omega$。
+\item ある$t>0$で$\norm{e^{tA}}>1$となる必要十分条件は$\omega>0$。
+\end{enumerate}
+\Shoumei
+\end{teiri}
+\begin{proof}
+(a) $H$は正規なので、\cref{lem:04-schur}より$H=U\operatorname{diag}(h_1,\dots,h_n)U^*$（$h_j$は実数）で、$y=U^*x$とすると$x^*Hx=\sum h_j\abs{y_j}^2\le\omega\abs x^2$である。$x=e^{tA}x_0$では$\frac{\dd}{\dd t}\abs x^2=x^*(A^*+A)x=2x^*Hx\le2\omega\abs x^2$なので、$e^{-2\omega t}\abs x^2$は増えない。
+
+(b) (a)より左辺の上極限は$\lim(e^{\omega h}-1)/h=\omega$以下である。下からは、$Hv=\omega v$となる単位ベクトル$v$をとると、$\abs{e^{hA}v}^2$の$h=0$での値は$1$、微分は$2v^*Hv=2\omega$だから、$\abs{e^{hA}v}=1+\omega h+o(h)$である。$\norm{e^{hA}}$はこれ以上なので、下極限も$\omega$以上である。
+
+(c) $c\ge\omega$なら(a)で足りる。逆に$\norm{e^{hA}}\le e^{ch}$なら、(b)の商は$(e^{ch}-1)/h$以下で、$h\downarrow0$で$\omega\le c$を得る。
+
+(d) 固有値$\lambda$の固有ベクトル$v$で$\abs{e^{tA}v}=e^{t\operatorname{Re}\lambda}\abs v$だから、(a)より$\operatorname{Re}\lambda\le\omega$である。
+
+(e) $\omega\le0$なら(a)より$\norm{e^{tA}}\le1$。$\omega>0$なら(b)より、小さい$h>0$で$\norm{e^{hA}}>1$である。
+\end{proof}
+
+\noindent\textbf{依存する事実}：\cref{thm:04-exp,lem:04-schur}。\textbf{使われる場所}：\cref{enshu:04-A3}。
+
+(c)は、定数$C=1$の評価$\norm{e^{tA}}\le e^{-\mu t}$が成り立つのは$\mu_2(A)\le-\mu$のときに限ることを言っている。$\mu_2(A)>0$で$\alpha(A)<0$なら、まず増えて、長い時間では減る。これが\emphx{過渡増幅}（transient growth）である。
+
+\begin{teiri}[正規行列には過渡増幅がない]\label{thm:04-normal}
+(H1) $A\in M_n(\C)$は正規（$A^*A=AA^*$）とする。このとき$t\ge0$で$\norm{e^{tA}}=e^{\alpha(A)t}$で、$\mu_2(A)=\alpha(A)$である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+\cref{lem:04-schur}より$A=UDU^*$（$D$は対角）。$e^{tA}=Ue^{tD}U^*$で、ユニタリ行列はノルムを変えないから$\norm{e^{tA}}=\max_j\abs{e^{tD_{jj}}}=e^{t\alpha(A)}$である。$\frac{A+A^*}2=U\operatorname{diag}(\operatorname{Re}D_{jj})U^*$なので、その最大固有値は$\alpha(A)$である。
+\end{proof}
+
+\noindent\textbf{依存する事実}：\cref{lem:04-schur}。\textbf{使われる場所}：\cref{enshu:04-A3}、\cref{enshu:04-C3}。
+
+実対称行列、反対称行列、直交行列は正規である。過渡増幅はフルヴィッツな行列では\textbf{非正規}なときにだけ起こる。ただし非正規なら必ず起こるわけではない。$B=\begin{psmallmatrix}-1&1\\0&-2\end{psmallmatrix}$は$BB^\top\ne B^\top B$だが、$\mu_2(B)=\frac{-3+\sqrt2}2<0$なので、$\norm{e^{tB}}\le1$である。$\norm{e^{tA}}$の最大値は固有値だけでは分からない。非正規な行列の振る舞いを扱う文献に\cite{trefethen2005}がある。\cref{fig:04-norm}は、3つの量を\cref{eq:04-ex}で比べたものである。$\norm{e^{tA}}$は$t=0.66$で最大値約$2.56$をとり、その後$e^{-t}$の定数倍（約$10$倍）の形で減る。$e^{\mu_2t}$は$t=0$の傾きだけを正しく与え、すぐに大きく外れる。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.82\linewidth]{第1版/figs/ch04_norm.pdf}
+\caption{\cref{eq:04-ex}の$\norm{e^{tA}}$（実線）、$e^{\alpha(A)t}$（破線）、$e^{\mu_2(A)t}$（点線）。縦軸は対数目盛り。右側では実線と破線が平行で、減る速さは$\alpha$で決まる。}\label{fig:04-norm}
+\end{figure}
+
+\subsection*{リヤプノフ方程式とのつながり}
+
+$A$が実行列でフルヴィッツなら、実対称な$Q$に対して$P=\int_0^\infty e^{tA^\top}Qe^{tA}\,\dd t$は収束し、$A^\top P+PA=-Q$のただ1つの解である（M1 第10章の定理10.13を$A^\top$に使う。収束は\cref{thm:04-hurwitz}で分かる）。$Q=I$なら$x^\top Px=\int_0^\infty\abs{e^{tA}x}^2\dd t$で、解が先で積み上げる大きさの総量である。\cref{eq:04-ex}では$P=\begin{psmallmatrix}1/2&5/3\\5/3&103/12\end{psmallmatrix}$となり、$x=(0,1)^\top$の総量$103/12\approx8.6$は、$x=(1,0)^\top$の総量$1/2$の17倍である。この$P$を使うリヤプノフ関数の判定は\cref{thm:07-lin}、定常分布の共分散はPR4 第7章の定理7.9で扱う。
+
+\section{数値で確かめる}\label{sec:04-num}
+
+理論値と合格の基準を先に決める。(1) \cref{cex:04-mv}の解を古典的な4次のルンゲ・クッタ法で$0\le t\le 2\pi$まで計算し、刻み幅$h=\pi/50,\pi/100,\pi/200$で終点の誤差を比べる。両対数の傾きは$4\pm0.2$なら合格とする。(2) \cref{eq:04-ex}の$e^{A}$を、オイラー法$(I+hA)^{1/h}$で$h=0.02,0.01,0.005$と近似し、誤差の傾きが$1\pm0.2$なら合格とする。実行した結果は、(1)の誤差が$5.9\times10^{-5}$、$3.7\times10^{-6}$、$2.3\times10^{-7}$（傾き$4.00$）、(2)が$0.019$、$0.0093$、$0.0046$（傾き$1.00$）で、どちらも合格である。コードは\texttt{verify/check\_ch04.py}にある。
+
+行列指数関数そのものの計算法を比較した文献に\cite{moler2003}がある。壊れる例も残す。(2)で$h=1.5$とすると$I+hA$の固有値は$-0.5$と$-2$になり、$\abs{-2}>1$なので$(I+hA)^k$は増え続ける。厳密な解は減衰するのに、数値解は発散する。過渡増幅と数値の不安定は、図の形が似ていても原因が違う。
+
+\begin{linkbox}[雑音を入れると]
+定数の実行列$A$をもつ$\dd X=\{AX+f(t)\}\,\dd t+\sigma\,\dd W$（$\sigma$は定数行列、$f$は連続で乱数を含まない、初期値$X_0$は$\mathcal F_0$-可測）の解は、\cref{eq:04-duhamel}に確率積分の項を足した
+\[
+X_t=e^{tA}X_0+\int_0^te^{(t-s)A}f(s)\,\dd s+\int_0^te^{(t-s)A}\sigma\,\dd W_s
+\]
+である（PR4 第7章の定理7.4）。$X_0$の2次モーメントが有限なら、平均は\cref{eq:04-duhamel}の式をみたし、共分散$\Sigma$は$\Sigma'=A\Sigma+\Sigma A^\top+\sigma\sigma^\top$をみたす。さらに$f=0$で$A$がフルヴィッツなら定常分布が存在し、その共分散は$\int_0^\infty e^{tA}\sigma\sigma^\top e^{tA^\top}\dd t$になる（定理7.9）。非正規性は定常分散も大きくすることがある。\cref{eq:04-ex}の$A$に$\sigma=I$を入れると定常分散の第1成分は$53/6\approx8.8$で、結合のない$\operatorname{diag}(-1,-2)$の$1/2$よりずっと大きい。
+
+行き先は、PR4 第7章（線形の確率微分方程式。上の2つの定理）、PR6 第6章・第7章（回転するOU過程など）、PR9 第6章（状態と積分の組の拡大した系）、PH7（ブラウン運動とランジュバン方程式の物理）、MB2 第8章の定理8.19（生化学反応の定常なゆらぎ）である。決定論の反応系の線形化はMB1第6章・第7章で扱う。
+\end{linkbox}
+
+\needspace{10\baselineskip}
+\section{演習問題}\label{sec:04-ex}
+
+解答は章の直後にある。目安の時間は、解答を見ずに書く時間である。
+
+\begin{enshu}\label{enshu:04-A1}\Nan{A}（目安10分。道具：\cref{thm:04-exp}、\cref{thm:04-hurwitz}）\quad
+$x''+2x'+x=0$、$x(0)=1$、$x'(0)=0$を$y=(x,x')^\top$の系にして、$e^{tA}$を求めて解け。$A$はフルヴィッツか。$\norm{e^{tA}}\le Ce^{-t}$となる定数$C$はあるか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:04-A2}\Nan{A}（目安10分。道具：\cref{thm:04-liouville}）\quad
+$x'=A(t)x$、$A(t)=\begin{psmallmatrix}\sin t&t\\1/(1+t^2)&1\end{psmallmatrix}$（$t\ge0$）の遷移行列について$\det\Phi(t,0)$を求めよ。$t\to\infty$で有界でない解があることを示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:04-A3}\Nan{A}（目安10分。道具：\cref{thm:04-logn,thm:04-normal}）\quad
+$A=\begin{psmallmatrix}-2&3\\0&-1\end{psmallmatrix}$と$B=\begin{psmallmatrix}-1&2\\-2&-1\end{psmallmatrix}$について、$\alpha$と$\mu_2$を求め、$\norm{e^{tA}}>1$となる$t>0$があるかを判定せよ。$B$についても同じ判定をし、$\norm{e^{tB}}$を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:04-B1}\Nan{B}（目安25分。道具：\cref{thm:04-duhamel,thm:04-hurwitz}）\quad
+$A$は$\norm{e^{tA}}\le Ce^{-\mu t}$（$t\ge0$、$\mu>0$）をみたす定数行列、$f:[0,\infty)\to\C^n$は連続とし、$x'=Ax+f(t)$を考える。
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item $\abs{f(t)}\le M$なら、$\abs{x(t)}\le Ce^{-\mu t}\abs{x(0)}+\frac{CM}\mu(1-e^{-\mu t})$を示せ。
+\item $f(t)\to0$（$t\to\infty$）なら、$x(t)\to0$を示せ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:04-B2}\Nan{B}（目安25分。道具：\cref{thm:04-comm,thm:04-exp}）\quad
+$a,b:[0,\infty)\to\R$は連続とし、$A(t)=a(t)I+b(t)J$、$J=\begin{psmallmatrix}0&1\\-1&0\end{psmallmatrix}$とする。
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item $\Phi(t,0)$を求めよ。
+\item すべての解が$t\to\infty$で$0$に向かう必要十分条件を$a$で表せ。
+\item $a(t)=-1/(1+t)$、$b(t)=1$のとき、解は$0$に向かうが指数的には減らないことを示せ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:04-B3}\Nan{B}（目安25分。道具：\cref{thm:04-exp,thm:04-hurwitz}）\quad
+$A=\begin{psmallmatrix}-1&4\\0&-1\end{psmallmatrix}$とする。
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item $e^{tA}$を求め、$\norm{e^{tA}}\le Ce^{-t}$となる$C$がないことを示せ。
+\item $\norm{e^{tA}}\le Ce^{-t/2}$がすべての$t\ge0$で成り立つ$C$を1つ与えよ。また、この不等式が成り立つ$C$は$8/e$以上であることを示せ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:04-B4}\Nan{B}（目安25分。道具：\cref{thm:04-block}、\cref{thm:04-duhamel}）\quad
+定数$k>0$、$\delta\ge0$に対し、$m'=k-\delta m$、$m(0)=m_0$、$J(t)=\int_0^tm(s)\,\dd s$とする。$z=(m,J,1)^\top$がみたす$z'=Mz$の$3$次行列$M$を書き、$J(t)$を$\delta>0$の場合と$\delta=0$の場合に分けて求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:04-C1}\Nan{C}（目安50分。道具：\cref{thm:04-liouville,thm:04-phi}）\quad
+\cref{cex:04-mv}の$A(t)$を考える。$R(t)=\begin{psmallmatrix}\cos t&\sin t\\-\sin t&\cos t\end{psmallmatrix}$とし、$y=R(t)^{-1}x$とおく。
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item $y$がみたす定数係数の系を求め、$\Phi(t,0)$を書け。
+\item すべての$t\ge0$で有界な解の初期値の全体を求め、そのとき解はどうふるまうか述べよ。
+\item $\det\Phi(t,0)$がリウヴィルの公式に合うことを確かめよ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:04-C2}\Nan{C}（目安50分。道具：\cref{thm:04-duhamel,thm:04-exp}）\quad
+$A,Q\in M_n(\R)$とし、$M=\begin{psmallmatrix}-A&Q\\0&A^\top\end{psmallmatrix}$、$e^{tM}=\begin{psmallmatrix}F_{11}&F_{12}\\F_{21}&F_{22}\end{psmallmatrix}$とする。
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item $F_{21}=0$、$F_{22}=e^{tA^\top}$、$F_{11}=e^{-tA}$を示し、$\Sigma(t)=\int_0^te^{sA}Qe^{sA^\top}\dd s$が$\Sigma(t)=F_{22}^\top F_{12}$と表せることを示せ。
+\item $\Sigma'=A\Sigma+\Sigma A^\top+Q$、$\Sigma(0)=0$を示せ。
+\item $n=1$、$A=-\theta<0$、$Q=\sigma^2$（$\sigma>0$は定数）で$\Sigma(t)$を求めよ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:04-C3}\Nan{C}（目安60分。道具：\cref{thm:04-tri,thm:04-hurwitz,thm:04-normal}）\quad
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item 固有値が$-1,-2$の実$2$次行列で、ある$t>0$で$\norm{e^{tA}}\ge100$となるものを作れ。固有値が同じ正規行列では、そのような$t$がないことを示せ。
+\item どの$A\in M_n(\C)$でも$\lim_{t\to\infty}\frac1t\log\norm{e^{tA}}=\alpha(A)$を示せ。
+\item $A$がフルヴィッツであることと、$\norm{e^{t_0A}}<1$となる$t_0>0$があることが同値であることを示せ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:04-D1}\Nan{D}（目安数時間以上）\quad
+定数$k_m,k_p,\delta_m,\delta_p>0$とする。mRNAの量$m$とタンパク質の量$p$が$m'=k_m-\delta_mm$、$p'=k_pm-\delta_pp$に従い、$J(t)=\int_0^tm(s)\,\dd s$とする。
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item $(m,p,J,1)$の4次元の線形系を書き、$\delta_m\ne\delta_p$、$m(0)=p(0)=0$のとき$m,p,J$を求めよ。
+\item (1)の初期値のもとで、$J(t)$の大きい$t$での形を求め、$J(t)$を測れば何の母数の組が分かるかを考察せよ。
+\item mRNAの本数$N_m(t)$が出生死滅過程（生成の率$k_m$、本数が$n$のときの分解の率$\delta_mn$）に従い、$N_m(0)=0$とする。ここからは$J(t)=\int_0^tN_m(s)\,\dd s$と読み替える。$J(t)$の分散がみたす微分方程式を導け。積分量の観測が、点の観測より母数の推定に役立つかは、この教材では答えを確かめていない。どんな数値実験で判定するか、基準を先に書いて計画せよ。
+\end{enumerate}
+達成の目安は、(1)の式を数値積分と照合し、(2)の結論に式の根拠があり、(3)の微分方程式をシミュレーションの標本分散（sample variance）と標準誤差の範囲で照合し、実験の基準を結果を見る前に固定したことである。最初の一手は、$(N_m,J)$の生成作用素を書き、$\E[N_mJ]$と$\E[J^2]$の方程式を立てることである。
+\end{enshu}
+
+\begin{summarybox}
+\begin{itemize}
+\item 係数と外力が区間で連続なら、線形系の初期値問題の解はその区間全体でただ1つある。遷移行列$\Phi(t,s)$が解を運び、外力があるときはデュアメルの公式になる。
+\item $e^{t(A+B)}=e^{tA}e^{tB}$は$AB=BA$なら成り立つ。$\Phi=\exp\int A$は、すべての時刻の$A$が可換なら成り立つ。どちらも可換でなければ一般に壊れる。
+\item 体積は$\det\Phi=\exp\int\operatorname{tr}A$で変わる（$A$は連続）。
+\item \textbf{定数}の$A$では、指数減衰と、固有値の実部がすべて負であることが同値である。速さは$-\alpha(A)$にいくらでも近くとれるが、ジョルダン細胞があると$-\alpha(A)$そのものはとれないことがある。時間に依存する$A(t)$では、各時刻の固有値では決まらない。
+\item 定数の$A$の解の各成分は、$t^\nu e^{\lambda t}$（$\lambda$は固有値、$\nu\le n-1$）の1次結合である。定数の実行列では、フルヴィッツであること、原点の漸近安定、指数安定は同じである。
+\item 定数の$A$で、ある$t>0$に$\norm{e^{tA}}>1$となるのは、対称部分の最大固有値$\mu_2(A)$が正のときに限る。フルヴィッツな正規行列では起こらない。増え方の最大値は$\mu_2(A)$だけでは決まらない。
+\end{itemize}
+\end{summarybox}

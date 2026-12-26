@@ -15,7 +15,7 @@ PARTS = WORK / "parts"
 OUT = WORK.parent / "常微分方程式・力学系.tex"
 BUILD = WORK.parent / "build_out"  # lualatex は非ASCIIの出力先を扱えないため
 
-CHAPTERS = [6, 7, 8, 10]  # 書けた章の番号を足していく
+CHAPTERS = [4, 5, 6, 7, 8, 10, 11]  # 書けた章の番号を足していく
 
 ORDER = [
     "00_preamble.tex",
