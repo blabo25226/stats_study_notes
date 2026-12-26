@@ -260,7 +260,7 @@
 \chapter{まえがき}
 この冊は、『現代数理統計学の基礎』第2章から第7章の程度の数理統計学と線形代数を知っていて、機械学習を初めて学ぶ人のための参考書である。機械学習の手法の多くは、統計学の回帰、判別、最尤法、ベイズ推定と同じ道具からできている。違いは、母数の値を当てることよりも、\textbf{まだ見ていないデータに対する予測の誤り}を小さくすることを目標に置く点にある。そこでこの冊では、機械学習の語が初めて出るところで、統計学の言葉に言い換えてから使う。
 
-全15章のうち、第1版のこの段階で収めるのは第1章と第2章である。第4章、第6章、第7章を続けて書き、ほかの章は予定である。章の番号は、書いた順ではなく全体の設計の順につける。書いていない章の結果が必要なときは、その場で短く補う。
+全15章のうち、第1版のこの段階で収めるのは第1章、第2章、第4章である。第6章と第7章を続けて書き、ほかの章は予定である。章の番号は、書いた順ではなく全体の設計の順につける。書いていない章の結果が必要なときは、その場で短く補う。
 
 \begin{center}\small
 \begin{tabular}{clcl}
@@ -1764,6 +1764,683 @@ $p\le3$で$\norm\beta\to\infty$とする。$\norm{b-\beta}\le\norm\beta/2$の上
 \noindent\textbf{採点基準（10点）}：推定量の形と$b$の分布2、系の仮定の確認3、偏微分と整理3、$p\ge4$を使う結論1、$p=1$との比較1。
 \end{kaitou}
 
+% ===== ch04.tex =====
+\setcounter{chapter}{3}
+\chapter[分類：ロジスティック回帰・判別分析・代理損失]{分類：ロジスティック回帰・\\判別分析・代理損失}\label{ch:04}
+
+\begin{goalbox}
+\begin{enumerate}
+\item 0--1損失の代わりに最小化する損失（代理損失）を、マージンの関数として書き、代表的な損失の母集団での最小点を求められる。
+\item 凸な代理損失が正しい判定を与える条件を証明し、ヒンジ損失とロジスティック損失について、代理損失の超過リスクから誤分類の超過リスクを上から抑える不等式を証明できる。
+\item ロジスティック回帰の負の対数尤度を確率モデルから導き、等しい共分散の正規モデル（線形判別分析）との関係と違いを説明できる。
+\item 完全分離で最尤推定量がないことと、L2罰則を付けた解が存在して一意になる条件を示せる。
+\item ニュートン法（重みつき最小二乗法）の1歩を手で計算し、ソフトマックスの母数が一意でないことを扱える。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad 第1章（リスク、ベイズ規則、超過リスク）。『現代数理統計学の基礎』第2章から第7章の程度の数理統計学と線形代数。第5章（最適化、予定）の知識は使わない。
+
+\noindent\textbf{証明なしに使う事実}\quad
+\begin{enumerate}[label=(K\arabic*),leftmargin=*]
+\item 実数上の凸関数は連続で、各点$a$に左微分$\varphi'_-(a)$と右微分$\varphi'_+(a)$があって$\varphi'_-(a)\le\varphi'_+(a)$となり、$s\in[\varphi'_-(a),\varphi'_+(a)]$ならすべての$t$で$\varphi(t)\ge\varphi(a)+s(t-a)$。
+\item 2回連続微分可能な関数は、ヘッセ行列がすべての点で半正定値なら凸で、正定値なら狭義凸である。狭義凸な関数の最小点は高々1つ。連続関数はコンパクト集合の上で最小値をとる。
+\item （M1）多変量正規分布の最尤推定（例題10.1）。
+\item （ST1-II）凹な目的関数の一致性（定理9.20）、クラメール型の漸近正規性（定理10.10）、多次元のデルタ法（定理10.22）。
+\item （数理統計）大数の法則、中心極限定理、スラツキーの定理。
+\end{enumerate}
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{この章の記号}\label{tab:04-symbols}
+\begin{tabular}{L{42mm}L{108mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$Y\in\{0,1\}$、$Z=2Y-1\in\{-1,1\}$ & 目的変数の2つの書き方。$Y=(1+Z)/2$ \\
+$\eta(x)$、$\eta$ & $\Prob(Y=1\mid X=x)$。条件ごとの計算では$[0,1]$の1つの数（第1章と同じ） \\
+$f(x)$、$c(x)$ & 実数値のスコアと、それから作る$\{0,1\}$値の判定 \\
+$m=z f(x)$ & マージン。この章の$m$は第1章の$m(x)=\E[Y\mid X=x]$ではない \\
+$\varphi$、$R_\varphi(f)$、$R_\varphi^*$ & 代理損失、そのリスク$\E\varphi(Zf(X))$（新しい1点についての平均）、その下限 \\
+$R(c)$、$R^*$ & 0--1損失のリスク$\Prob(c(X)\ne Y)$と、ベイズリスク \\
+$C_\eta(\alpha)$、$H(\eta)$、$H^-(\eta)$ & 条件つきの$\varphi$リスク、その下限、判定を誤る側に限った下限 \\
+$\Lambda(t)$、$\logit u$ & $1/(1+e^{-t})$と$\log\{u/(1-u)\}$。$\log$は自然対数 \\
+$\beta_0$、$\beta\in\R^d$、$\theta$ & 切片、傾き、$\theta=(\beta_0,\beta\transp)\transp$。$d$は説明変数の次元 \\
+$a_i=(1,x_i\transp)\transp$、$A$ & 切片を含めた説明変数のベクトルと、$a_i\transp$を並べた行列 \\
+$\lambda$、$J_\lambda$ & 罰則の強さと、罰則つきの目的関数（\cref{sec:04-sep}で定義） \\
+$\pi$、$\mu_0,\mu_1$、$\Sigma$ & 区分1の割合、区分ごとの平均、共分散行列 \\
+$\Delta$ & \cref{sec:04-eff}の2群の平均の距離 \\
+$V_\Delta$ & \cref{prop:04-are}で使う$\E\{\eta(X)(1-\eta(X))\}$（1つの数） \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\section{数えにくい誤りの代わりに何を減らすか}\label{sec:04-why}
+
+架空の例として、ある検査値$x$から、病気がある（$y=1$）かない（$y=0$）かを当てたいとする。実数の\emphx{スコア}$f(x)=\beta_0+\beta x$を作り、$f(x)>0$なら「ある」と判定する。学習用の標本の上の誤りの数を最小にする$(\beta_0,\beta)$を選びたいが、誤りの数は扱いにくい。$\beta_0$を少し動かしても、判定が入れ替わる観測がなければ値は変わらず、入れ替わる瞬間に1だけ跳ぶ。微分はほとんどの点で$0$で、どちらに動かせば減るのかを教えてくれない。凸でもない。
+
+そこで、誤りの数の代わりに、なめらかで凸な量を最小にすることを考える。問いは2つある。代わりに何を減らせばよいのか。そして、代わりのものを減らせば、誤りも減ると言えるのか。
+
+2値の目的変数は$Y\in\{0,1\}$と書くほかに、$Z=2Y-1\in\{-1,1\}$と書くと便利である。$z f(x)$を\emphx{マージン}（margin）という。$z f(x)>0$なら符号が合っていて、値が大きいほど余裕をもって当たっている。$z f(x)<0$なら誤りである。誤りは$m=zf(x)$の階段関数$\ind_{\{m\le0\}}$で数えられる（$m=0$は誤りの側に入れた）。これを別の関数$\varphi(m)$に取り替える。$\varphi$を\emphx{代理損失}（surrogate loss）という。
+
+\begin{teigi}[代理損失とそのリスク]\label{def:04-surr}
+$\varphi:\R\to[0,\infty)$を可測な関数とする。可測なスコア$f:S\to\R$に対し
+\[
+R_\varphi(f)=\E\,\varphi\bigl(Zf(X)\bigr),\qquad R_\varphi^*=\inf_fR_\varphi(f)
+\]
+とおく。期待値は新しい1点$(X,Y)$についてとり、下限は\textbf{すべての可測な}$f:S\to\R$にわたる。
+\end{teigi}
+
+この章でよく使うのは次の3つである。\emphx{ロジスティック損失}$\varphi(m)=\log(1+e^{-m})$、\emphx{ヒンジ損失}（hinge loss）$\varphi(m)=\max(0,1-m)$、\emphx{指数損失}$\varphi(m)=e^{-m}$。
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.78\linewidth,height=62mm,xmin=-2,xmax=2.5,ymin=0,ymax=3.4,
+xlabel={マージン $m=zf(x)$},ylabel={損失},legend pos=north east,legend cell align=left,
+legend style={font=\footnotesize},tick label style={font=\footnotesize},label style={font=\small},samples=150]
+\addplot[black,very thick] coordinates {(-2,1) (0,1)};
+\addlegendentry{0--1（$\ind_{\{m\le0\}}$）}
+\addplot[black,very thick,forget plot] coordinates {(0,0) (2.5,0)};
+\addplot[bkblue,thick,domain=-2:2.5] {ln(1+exp(-x))};
+\addlegendentry{ロジスティック（自然対数）}
+\addplot[bkblue,thick,dashed,domain=-2:2.5] {ln(1+exp(-x))/ln(2)};
+\addlegendentry{ロジスティック（底2）}
+\addplot[bkred,thick,domain=-2:2.5] {max(0,1-x)};
+\addlegendentry{ヒンジ}
+\addplot[bkgreen,thick,dotted,very thick,domain=-1.22:2.5] {exp(-x)};
+\addlegendentry{指数}
+\end{axis}
+\end{tikzpicture}
+\caption{マージンの関数としての損失。自然対数のロジスティック損失は$m=0$で$\log2<1$となり、0--1損失を下回る部分がある。2を底にした$\log_2(1+e^{-m})$は、どの$m$でも0--1損失以上になる。}\label{fig:04-loss}
+\end{figure}
+
+ヒンジ損失、指数損失、底2のロジスティック損失は$\varphi(m)\ge\ind_{\{m\le0\}}$をみたす（$m\le0$なら順に$1-m\ge1$、$e^{-m}\ge1$、$\log_2(1+e^{-m})\ge\log_22$）。期待値をとると、$f$の符号で判定する$c=\ind_{\{f>0\}}$の誤り率は$R(c)\le R_\varphi(f)$となる（$Y=1$で$f\le0$、$Y=0$で$f>0$のとき、どちらも$Zf\le0$）。しかし、\textbf{上から抑えるだけでは足りない}。$R_\varphi$を最小にした$f$で、右辺は$0$にならないのが普通で、左辺がその下限$R^*$に近いかどうかは、この不等式からは分からない。必要なのは、超過リスク$R(c)-R^*$を超過リスク$R_\varphi(f)-R_\varphi^*$で抑える不等式である。\cref{sec:04-excess}でそれを示す。
+
+\section{ロジスティック回帰：確率モデルからロジスティック損失へ}\label{sec:04-lr}
+
+代理損失の1つは、統計学ですでに使っている。説明変数$x_1,\dots,x_n\in\R^d$を与えた固定の値とし（条件付きの尤度）、$Y_1,\dots,Y_n$は独立で
+\[
+\Prob(Y_i=1)=\Lambda(\beta_0+x_i\transp\beta),\qquad\Lambda(t)=\frac1{1+e^{-t}}
+\]
+に従うとする。これが\emphx{ロジスティック回帰}で、未知母数は$\theta=(\beta_0,\beta)\in\R^{d+1}$である。同じことを$\logit\Prob(Y_i=1)=\beta_0+x_i\transp\beta$と書く。機械学習では$\Lambda$をシグモイド関数とよぶ。
+
+\begin{meidai}[負の対数尤度はロジスティック損失の和]\label{prop:04-nll}
+上のモデルで、$f_\theta(x)=\beta_0+x\transp\beta$、$z_i=2y_i-1$とおくと、観測値$y_1,\dots,y_n$の負の対数尤度は
+\[
+-\log L(\theta)=\sum_{i=1}^n\log\bigl(1+e^{-z_if_\theta(x_i)}\bigr).
+\]
+したがって最尤推定は、ロジスティック損失の経験リスクの（和の形の）最小化である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+\textbf{確率関数}は、$p_i=\Lambda(f_\theta(x_i))$として$p_i^{y_i}(1-p_i)^{1-y_i}$（$y_i\in\{0,1\}$）である。独立性より\textbf{尤度}は$L(\theta)=\prod_ip_i^{y_i}(1-p_i)^{1-y_i}$。ここで$1-\Lambda(t)=\Lambda(-t)$だから、1つの観測の寄与は、$y_i=1$なら$\Lambda(f_\theta(x_i))$、$y_i=0$なら$\Lambda(-f_\theta(x_i))$で、まとめて$\Lambda(z_if_\theta(x_i))$と書ける。$-\log\Lambda(m)=\log(1+e^{-m})$なので、対数をとって符号を変えれば主張の式になる。
+\end{proof}
+
+底を2にした損失は定数$1/\log2$倍なので、最小点は変わらない。深層学習などで\emphx{交差エントロピー損失}とよぶものは、この負の対数尤度のことである。スコアの方程式、情報行列、オッズ比の解釈は、ノート「ロジスティック回帰」にある。
+
+\section{母集団での最小点：何が推定されるのか}\label{sec:04-pop}
+
+データが十分に多いとき、代理損失の最小化は何に向かうのか。分布$P$を知っているとして$R_\varphi$を最小にする$f$を調べる。第1章と同じく、$x$ごとに分ければよい。$X=x$のもとで$Z=1$の確率は$\eta(x)$なので、スコアを$\alpha$にしたときの平均の損失は
+\[
+C_\eta(\alpha)=\eta\,\varphi(\alpha)+(1-\eta)\,\varphi(-\alpha),\qquad H(\eta)=\inf_{\alpha\in\R}C_\eta(\alpha)
+\]
+の$\eta=\eta(x)$の場合である。$H(\eta)\le C_\eta(0)=\varphi(0)$である。
+
+\begin{hodai}[条件ごとに分ける]\label{lem:04-cond}
+$Y\in\{0,1\}$、$\eta(x)$は第1章の\cref{lem:01-disint}の条件付き分布から定まる$\Prob(Y=1\mid X=x)$とする。$\varphi:\R\to[0,\infty)$は\textbf{連続}とする。このとき、可測な$f:S\to\R$について$R_\varphi(f)=\E\,C_{\eta(X)}(f(X))$であり、$R_\varphi^*=\E\,H(\eta(X))\le\varphi(0)$である。\ \Shoumei
+\end{hodai}
+\begin{proof}
+第1式は\cref{lem:01-disint}(b)を$h(x,y)=\varphi((2y-1)f(x))$に使ったものである。$C_\eta(f(x))\ge H(\eta)$だから$R_\varphi^*\ge\E H(\eta(X))$。逆向きには、最小に近い$f$を可測に作る必要がある。有理数を$q_1,q_2,\dots$と並べる。$\varphi$は連続だから$H(\eta)=\inf_kC_\eta(q_k)$で、特に$x\mapsto H(\eta(x))$は可測である。$\varepsilon>0$に対し、$C_{\eta(x)}(q_k)<H(\eta(x))+\varepsilon$となる最初の$k$の$q_k$を$f_\varepsilon(x)$とすると、$f_\varepsilon$は可測で、$R_\varphi(f_\varepsilon)\le\E H(\eta(X))+\varepsilon$。$\varepsilon$は任意なので等号が成り立つ。
+\end{proof}
+
+\begin{teiri}[3つの損失の母集団の最小点]\label{thm:04-min}
+$\eta\in[0,1]$とする。$C_\eta$の下限$H(\eta)$と最小点の全体は次のとおりである。
+\begin{center}\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{L{23mm}L{37mm}L{45mm}L{41mm}}
+\toprule
+損失 & $H(\eta)$ & $0<\eta<1$の最小点 & $\eta=1$、$\eta=0$の最小点 \\
+\midrule
+ロジスティック & $-\eta\log\eta-(1-\eta)\log(1-\eta)$ & $\logit\eta$だけ & ない（$\alpha\to\pm\infty$で$0$） \\
+指数 & $2\sqrt{\eta(1-\eta)}$ & $\tfrac12\logit\eta$だけ & ない（$\alpha\to\pm\infty$で$0$） \\
+ヒンジ & $2\min(\eta,1-\eta)$ & $\eta>\frac12$：$1$。$\eta<\frac12$：$-1$。$\eta=\frac12$：$[-1,1]$のすべて & $\eta=1$：$[1,\infty)$。$\eta=0$：$(-\infty,-1]$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+（$0\log0=0$とする。）\ \Shoumei
+\end{teiri}
+\begin{proof}
+\textbf{ロジスティック}：$\Lambda(-\alpha)=1-\Lambda(\alpha)$なので、$C_\eta(\alpha)=-\eta\log\Lambda(\alpha)-(1-\eta)\log(1-\Lambda(\alpha))$である。$0<\eta<1$では、これは表の$H(\eta)$とカルバック・ライブラー情報量$\mathrm{KL}(\eta\,\|\,\Lambda(\alpha))$（\cref{prop:01-prob}の記号）の和に等しい。KL は$0$以上で、$0$になるのは$\Lambda(\alpha)=\eta$のときだけだから、最小点は$\alpha=\logit\eta$だけである。$\eta=1$では$C_1(\alpha)=\log(1+e^{-\alpha})>0$で、$\alpha\to\infty$のとき$0$に近づくので、最小点はない。$\eta=0$は対称である。
+
+\textbf{指数}：$C_\eta(\alpha)=\eta e^{-\alpha}+(1-\eta)e^\alpha$。$0<\eta<1$なら相加平均と相乗平均の不等式から$C_\eta(\alpha)\ge2\sqrt{\eta(1-\eta)}$で、等号は$\eta e^{-\alpha}=(1-\eta)e^\alpha$、すなわち$e^{2\alpha}=\eta/(1-\eta)$のときだけである。端は$e^{\mp\alpha}>0$で下限$0$をとらない。
+
+\textbf{ヒンジ}：$C_\eta(\alpha)=\eta\max(0,1-\alpha)+(1-\eta)\max(0,1+\alpha)$は折れ線で、$\alpha\le-1$では$\eta(1-\alpha)$（傾き$-\eta$）、$-1\le\alpha\le1$では$1+(1-2\eta)\alpha$（傾き$1-2\eta$）、$\alpha\ge1$では$(1-\eta)(1+\alpha)$（傾き$1-\eta$）である。左の傾きは$0$以下、右の傾きは$0$以上なので、最小値は区間$[-1,1]$の端の値$C_\eta(1)=2(1-\eta)$と$C_\eta(-1)=2\eta$の小さいほうである。最小点の範囲は、傾きが$0$になる区間（$\eta=\frac12$では中央、$\eta=1$では右、$\eta=0$では左）を加えて、表のとおりになる。
+\end{proof}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.72\linewidth,height=54mm,xmin=0,xmax=1,ymin=-3,ymax=3,
+xlabel={$\eta=\Prob(Y=1\mid X=x)$},ylabel={最良のスコア},legend pos=north west,legend cell align=left,
+legend style={font=\footnotesize},tick label style={font=\footnotesize},label style={font=\small},samples=120]
+\addplot[bkblue,thick,domain=0.048:0.952] {ln(x/(1-x))};
+\addlegendentry{ロジスティック}
+\addplot[bkgreen,thick,dashed,domain=0.003:0.997] {0.5*ln(x/(1-x))};
+\addlegendentry{指数}
+\addplot[bkred,very thick] coordinates {(0,-1) (0.5,-1)};
+\addlegendentry{ヒンジ}
+\addplot[bkred,very thick,forget plot] coordinates {(0.5,1) (1,1)};
+\addplot[bkred,dotted,very thick,forget plot] coordinates {(0.5,-1) (0.5,1)};
+\end{axis}
+\end{tikzpicture}
+\caption{母集団で最良のスコア。ロジスティック損失と指数損失のスコアは$\eta$の単調な関数なので、$\eta$に戻せる。ヒンジ損失のスコアは$\eta$が$\frac12$のどちら側かしか残さない（点線は$\eta=\frac12$での最小点の区間）。}\label{fig:04-min}
+\end{figure}
+
+この表から、スコアが何を表すかが分かる。$0<\eta(X)<1$（a.s.）のとき、ロジスティック損失の最良のスコアは対数オッズ$\logit\eta$なので、$\Lambda(f(x))$が確率になる。指数損失では$\Lambda(2f(x))$が確率になる。ヒンジ損失では確率は戻らない。
+
+\begin{rei}[ヒンジ損失のスコアから確率は復元できない]\label{ex:04-hinge}
+$X$が1点$x$だけをとる2つの母集団を考える。第1の母集団は$\eta=0.6$、第2は$\eta=0.99$とする。どちらでも、ヒンジリスクを最小にするスコアは$f(x)=1$ただ1つである。同じスコアから、$0.6$と$0.99$を区別することはできない。したがって、スコアをどんな関数に通しても、確率を両方の母集団で正しく返すことはできない。ロジスティック損失なら、最良のスコアは$\log1.5$と$\log99$で、区別できる。
+\end{rei}
+
+\begin{warnbox}[シグモイドに通せば確率、ではない]
+サポートベクターマシン（第9章、予定）のスコア$s$を$\Lambda(s)=1/(1+e^{-s})$に通しても、確率にはならない。ヒンジ損失の母集団の最小点は$\eta$の情報を持たないからである。別に用意したデータで、スコアを確率に変換する式を推定する方法（プラットの方法とよばれる）はあるが、これは追加の当てはめである。
+\end{warnbox}
+
+\section{代理損失は正しい判定を与えるか}\label{sec:04-cc}
+
+$\eta>\frac12$なら最良の判定は$1$、つまりスコアは正であってほしい。そこで、\textbf{符号を誤ったスコアに限ると、$\varphi$リスクが必ず悪くなる}という性質を考える。
+\[
+H^-(\eta)=\inf\{C_\eta(\alpha):\alpha(2\eta-1)\le0\}
+\]
+とおく。$\alpha=0$は誤りの側に入れてある。
+
+\begin{teigi}[classification-calibrated]\label{def:04-cc}
+$\varphi:\R\to[0,\infty)$が、$\eta\ne\frac12$であるすべての$\eta\in[0,1]$で$H^-(\eta)>H(\eta)$をみたすとき、$\varphi$は\emphx{classification-calibrated}であるという。
+\end{teigi}
+
+\noindent これは代理損失の性質で、予測した確率が実際の頻度に合うという\emphx{較正}（calibration、第7章）とは別である。名前が似ているので、この冊では英語のまま使う。ヒンジ損失は定義に当てはまるが、\cref{ex:04-hinge}のとおり確率は戻らない。
+
+\begin{teiri}[凸な代理損失の判定条件]\label{thm:04-convex}
+次を仮定する。\textbf{(H1)}$\varphi:\R\to[0,\infty)$は凸である。このとき、$\varphi$が classification-calibrated であるための必要十分条件は、$\varphi$が$0$で微分可能で$\varphi'(0)<0$であることである。\ \Shoumei
+\end{teiri}
+\begin{proof}
+\textbf{十分性}。$\eta>\frac12$とする。$C_\eta$は(H1)より凸で、$0$で微分可能、$C_\eta'(0)=(2\eta-1)\varphi'(0)<0$である。(K1)より、$\alpha\le0$では$C_\eta(\alpha)\ge C_\eta(0)+C_\eta'(0)\alpha\ge C_\eta(0)$なので、$H^-(\eta)=C_\eta(0)$。一方、微分が負だから、十分小さい$\alpha>0$で$C_\eta(\alpha)<C_\eta(0)$となり、$H(\eta)<H^-(\eta)$。$\eta<\frac12$は$C_\eta(\alpha)=C_{1-\eta}(-\alpha)$から同じになる。
+
+\textbf{必要性}。$g_1=\varphi'_-(0)\le g_2=\varphi'_+(0)$とする（(H1)と(K1)）。$\eta>\frac12$を固定する。$H^-(\eta)\le C_\eta(0)$であり、$H(\eta)<H^-(\eta)$だから$H(\eta)<C_\eta(0)$。$\alpha\le0$では$C_\eta(\alpha)\ge H^-(\eta)>H(\eta)$なので、$C_\eta(\alpha_0)<H^-(\eta)\le C_\eta(0)$となる$\alpha_0>0$がある。凸関数の差分商は単調だから、$C_\eta$の$0$での右微分は$(C_\eta(\alpha_0)-C_\eta(0))/\alpha_0<0$以下である。$\alpha\mapsto\varphi(-\alpha)$の$0$での右微分は$-g_1$なので、
+\[
+\eta g_2-(1-\eta)g_1<0\qquad(\text{すべての }\eta>\tfrac12).
+\]
+$\eta\downarrow\frac12$とすると$(g_2-g_1)/2\le0$。$g_1\le g_2$と合わせて$g_1=g_2$、すなわち$\varphi$は$0$で微分可能である。このとき上の式は$(2\eta-1)\varphi'(0)<0$となり、$\varphi'(0)<0$を得る。
+\end{proof}
+
+ロジスティック損失（$\varphi'(0)=-\frac12$）、ヒンジ損失（$0$の近くで$1-m$、$\varphi'(0)=-1$）、指数損失（$\varphi'(0)=-1$）は、どれも条件をみたす。一方、条件のうち1つを外すと結論が崩れる。
+
+\begin{hanrei}[微分可能でない凸な損失]\label{cex:04-kink}
+$\varphi(m)=\max(1-2m,\;1-m/2,\;0)$とする。凸で、$m\le0$で$\varphi\ge1$だから0--1損失以上である。しかし$0$で左微分$-2$、右微分$-\frac12$で微分できない。$\eta=0.6$のとき、$C_\eta$の$0$での右微分は$0.6\times(-\frac12)-0.4\times(-2)=0.5>0$、左微分は$0.6\times(-2)-0.4\times(-\frac12)=-1<0$なので、最小点は$\alpha=0$だけである。最良の判定は$1$なのに、$\varphi$リスクを最小にするスコアは符号を示さない。$c=\ind_{\{f>0\}}$なら$0$と判定し、超過リスクは$2\eta-1=0.2$だが、$\varphi$の超過リスクは$0$である。上から0--1損失を抑えていても、正しい判定は得られない。
+\end{hanrei}
+
+\begin{hanrei}[傾きが負でない損失]\label{cex:04-square}
+$\varphi(m)=m^2$は凸で$0$で微分可能だが、$\varphi'(0)=0$である。$C_\eta(\alpha)=\alpha^2$は$\eta$によらず$\alpha=0$で最小で、$H^-=H=0$となる。
+\end{hanrei}
+
+\begin{hanrei}[凸でない損失]\label{cex:04-nonconvex}
+$\varphi(m)=(m^2-1)^2e^{-m}$は$0$以上で微分可能、$\varphi'(0)=-1<0$だが凸ではない（$\varphi(-1)=\varphi(1)=0<\varphi(0)=1$）。$C_\eta(-1)=C_\eta(1)=0$がすべての$\eta$で成り立つので、$H^-(\eta)=H(\eta)=0$となり、classification-calibrated でない。(H1)を外すと、$\varphi'(0)<0$だけでは足りない。
+\end{hanrei}
+
+\section{超過リスクの不等式}\label{sec:04-excess}
+
+ここが最初の問いへの答えである。判定は、スコアの符号に合わせて$c(x)\in\{0,1\}$を選ぶ。$f(x)=0$のときはどちらでもよいことにするため、次の形で仮定する。
+\begin{enumerate}[label=(A\arabic*),leftmargin=*]
+\item $Y\in\{0,1\}$、$\eta(x)=\Prob(Y=1\mid X=x)$。
+\item $f:S\to\R$と$c:S\to\{0,1\}$は可測。
+\item すべての$x$で$(2c(x)-1)f(x)\ge0$。
+\end{enumerate}
+第1章の\cref{cor:01-binary}（費用の等しい場合。(H1)は(A1)、(H2)は(A2)、(H3)は0--1損失）より、$c^*=\ind_{\{\eta>1/2\}}$として
+\begin{equation}\label{eq:04-excess01}
+R(c)-R^*=\E\bigl[\abs{2\eta(X)-1}\,\ind_{\{c(X)\ne c^*(X)\}}\bigr].
+\end{equation}
+$c(x)\ne c^*(x)$かつ$\eta(x)\ne\frac12$の点では、(A3)より$f(x)(2\eta(x)-1)\le0$、つまりスコアは誤りの側にある。したがって$C_\eta(f(x))\ge H^-(\eta)$である。
+
+\begin{teiri}[ヒンジ損失の超過リスク]\label{thm:04-hinge}
+(A1)から(A3)を仮定し、$\varphi(m)=\max(0,1-m)$とする。このとき
+\[
+R(c)-R^*\le R_\varphi(f)-R_\varphi^*.
+\]
+\Shoumei
+\end{teiri}
+\begin{proof}
+$\eta>\frac12$のとき、\cref{thm:04-min}の折れ線は$\alpha\le0$で傾きが負なので、$H^-(\eta)=C_\eta(0)=1$。$H(\eta)=2(1-\eta)$だから$H^-(\eta)-H(\eta)=2\eta-1$。対称性より、すべての$\eta$で$H^-(\eta)-H(\eta)=\abs{2\eta-1}$である。よって$c(x)\ne c^*(x)$の点では$C_{\eta}(f(x))-H(\eta)\ge\abs{2\eta-1}$（$\eta=\frac12$なら右辺は$0$で自明）、それ以外の点でも左辺は$0$以上である。すなわち、すべての$x$で
+\[
+C_{\eta(x)}(f(x))-H(\eta(x))\ge\abs{2\eta(x)-1}\,\ind_{\{c(x)\ne c^*(x)\}}.
+\]
+期待値をとる。左辺の期待値は、\cref{lem:04-cond}（ヒンジ損失は連続）より$R_\varphi(f)-R_\varphi^*$で（$R_\varphi^*\le\varphi(0)<\infty$なので引き算できる）、右辺は\cref{eq:04-excess01}である。
+\end{proof}
+
+ロジスティック損失では、条件つきの超過リスクは$\mathrm{KL}(\eta\,\|\,\Lambda(\alpha))$である。これと判定の誤りを結ぶのが次の不等式である。
+
+\begin{hodai}[ベルヌーイ分布のピンスカーの不等式]\label{lem:04-pinsker}
+$\eta\in[0,1]$、$q\in(0,1)$なら$\mathrm{KL}(\eta\,\|\,q)\ge2(\eta-q)^2$。\ \Shoumei
+\end{hodai}
+\begin{proof}
+$0<\eta<1$とし、$g(q)=\mathrm{KL}(\eta\,\|\,q)-2(\eta-q)^2$とおく。
+\[
+g'(q)=-\frac\eta q+\frac{1-\eta}{1-q}+4(\eta-q)=(q-\eta)\Bigl(\frac1{q(1-q)}-4\Bigr).
+\]
+$q(1-q)\le\frac14$なので括弧は$0$以上で、$g'$は$q<\eta$で$0$以下、$q>\eta$で$0$以上である。よって$g(q)\ge g(\eta)=0$。$\eta=1$では$g(q)=-\log q-2(1-q)^2$で、$g'(q)=-\{1-4q(1-q)\}/q\le0$、$g(q)\ge\lim_{q\to1}g(q)=0$。$\eta=0$は$q$と$1-q$を入れ替えれば同じである。
+\end{proof}
+
+\begin{teiri}[ロジスティック損失の超過リスク]\label{thm:04-logistic}
+(A1)から(A3)を仮定し、$\varphi(m)=\log(1+e^{-m})$（自然対数）とする。このとき
+\[
+R(c)-R^*\le\sqrt{2\,\{R_\varphi(f)-R_\varphi^*\}}.
+\]
+\Shoumei
+\end{teiri}
+\begin{proof}
+\cref{thm:04-min}の証明より、$0<\eta<1$では$C_\eta(\alpha)-H(\eta)=\mathrm{KL}(\eta\,\|\,\Lambda(\alpha))$で、$\eta\in\{0,1\}$でも両辺は$-\log\Lambda(\pm\alpha)$で一致する。$c(x)\ne c^*(x)$かつ$\eta\ne\frac12$なら、(A3)より$q=\Lambda(f(x))$は$\frac12$に関して$\eta$と反対側（$\frac12$を含む）にあるので、$\abs{\eta-q}\ge\abs{\eta-\frac12}$。\cref{lem:04-pinsker}より
+\[
+C_\eta(f(x))-H(\eta)\ge2\Bigl(\eta-\frac12\Bigr)^2=\frac{(2\eta-1)^2}2,
+\]
+すなわち$\abs{2\eta-1}\le\sqrt{2\{C_\eta(f(x))-H(\eta)\}}$。右辺を$\sqrt{2D(x)}$と書くと、\cref{eq:04-excess01}と$D\ge0$から$R(c)-R^*\le\E\sqrt{2D(X)}$。コーシー・シュワルツの不等式より$\E\sqrt{2D(X)}\le\sqrt{2\,\E D(X)}$で、\cref{lem:04-cond}より$\E D(X)=R_\varphi(f)-R_\varphi^*$である。
+\end{proof}
+
+\noindent\textbf{底と定数}\quad 底2の損失$\varphi_2=\varphi/\log2$では、超過リスクも$1/\log2$倍になるので、$R(c)-R^*\le\sqrt{2\log2\,\{R_{\varphi_2}(f)-R_{\varphi_2}^*\}}$である。定数は底とともに必ず書く。自然対数の定数$\sqrt2$は改良できない。$f=0$では超過リスクは$\mathrm{KL}(\eta\,\|\,\frac12)$で、$\eta=\frac12+\delta$とすると$\delta\to0$で$2\delta^2$に漸近し、判定の超過リスクは（$c=0$を選べば）$2\delta=\sqrt{2\times2\delta^2}$となるからである。
+
+\begin{hanrei}[判定がスコアの符号に合わない場合]\label{cex:04-sign}
+\cref{thm:04-hinge,thm:04-logistic}の(A3)は外せない。$X$が1点だけをとり、$\eta=1$とする。$f=1$、$c=0$は(A1)と(A2)をみたすが、$(2c-1)f=-1<0$である。ヒンジ損失では$R_\varphi(f)=\max(0,1-1)=0=R_\varphi^*$なのに、$R(c)-R^*=1$である。ロジスティック損失では、$c=0$のまま$f$を大きくすると$R_\varphi(f)-R_\varphi^*=\log(1+e^{-f})\to0$となるが、$R(c)-R^*=1$は変わらない。代理損失のリスクは$f$だけで決まるので、判定$c$を$f$の符号に合わせなければ、$c$の誤りは抑えられない。
+\end{hanrei}
+
+\begin{reidai}[3つの超過リスクを比べる]\label{reidai:04-excess}
+$X$は1点だけをとり、$\eta=0.8$とする。スコア$f=0$で、判定を$c=0$とする（(A3)をみたす）。0--1損失、ヒンジ損失、ロジスティック損失の超過リスクを求め、不等式を確かめよ。
+\end{reidai}
+\begin{kaitou}{reidai:04-excess}
+0--1損失は$\abs{2\eta-1}=0.6$。ヒンジ損失は$C_\eta(0)-2(1-\eta)=1-0.4=0.6$で、\cref{thm:04-hinge}は等号になる。ロジスティック損失は$\log2-H(0.8)$で、$H(0.8)=-0.8\log0.8-0.2\log0.2$。付表より$\log2=0.6931$、$\log4=1.3863$、$\log5=1.6094$なので、$\log0.8=\log4-\log5=-0.2231$、$\log0.2=-\log5=-1.6094$。よって$H=0.8\times0.2231+0.2\times1.6094=0.5004$で、超過は$0.6931-0.5004=0.1927$。$\sqrt{2\times0.1927}=\sqrt{0.3854}=0.6208\ge0.6$で、\cref{thm:04-logistic}が成り立つ。
+\end{kaitou}
+
+\subsection*{一般の凸な損失と、関数を制限したとき}
+
+classification-calibrated な$\varphi$には、$f$の符号に合う判定$c$（(A2)と(A3)をみたすもの）について$\psi(R(c)-R^*)\le R_\varphi(f)-R_\varphi^*$となる非減少の関数$\psi$で、$\psi(t)\to0$と$t\to0$が同じになるものがある\cite{bartlett2006}。\ \Inyou\ ヒンジ損失では$\psi(t)=t$、指数損失とロジスティック損失ではおよそ$t^2/2$の大きさである。これより、学習した式の列$f_n$が$R_\varphi(f_n)\to R_\varphi^*$をみたせば、$f_n$の符号に合う判定$c_n$（すべての$x$で$(2c_n(x)-1)f_n(x)\ge0$となる可測な判定）について$R(c_n)\to R^*$となる。学習した式のリスクは学習用の標本による確率変数なので、収束が確率収束なら、結論も確率収束である。
+
+ここで$R_\varphi^*$は\textbf{すべての可測な}$f$にわたる下限である。1次式のようにスコアの範囲を制限すると、範囲の中で$R_\varphi$を最小にしても、範囲の中で最良の判定になるとは限らない。
+
+\begin{hanrei}[制限したクラスの中の最小化]\label{cex:04-class}
+$X$は$1$か$10$で、$\Prob(X=1)=0.6$、$X=1$なら必ず$Y=1$、$X=10$なら必ず$Y=0$とする。スコアは切片のない1次式$f(x)=\beta x$に限り、$c=\ind_{\{f>0\}}$とする。クラスの中の判定は、$\beta>0$（すべて$1$と判定、誤り率$0.4$）か、$\beta\le0$（すべて$0$と判定、誤り率$0.6$）で、最良は$0.4$である。ロジスティックリスクは
+\[
+g(\beta)=0.6\,\varphi(\beta)+0.4\,\varphi(-10\beta),\qquad g'(0)=\varphi'(0)\,(0.6-0.4\times10)=1.7>0.
+\]
+$g$は凸で$\beta\to\pm\infty$で大きくなるから最小点があり、$g'(0)>0$なので最小点は$\beta<0$にある。こうして選んだ判定の誤り率は$0.6$で、クラスの中の最良より$0.2$悪い。ヒンジ損失と指数損失でも$g'(0)=\varphi'(0)(0.6-4)>0$となり、同じである。超過リスクの不等式は破れていない。$g$のクラス内の最小値は、$R_\varphi^*=0$より大きいからである。
+\end{hanrei}
+
+\begin{pointbox}[最初の問いへの答え]
+誤りの代わりに、凸で、$0$で微分可能かつ$0$での傾きが負の損失を減らせばよい。判定をスコアの符号に合わせれば、損失のリスクがすべての可測なスコアの中の下限に近づくとき、誤り率もベイズリスクに近づく。スコアの形を制限したときには、この保証はそのままでは使えない。
+\end{pointbox}
+
+\section{正規分布のモデルと線形判別}\label{sec:04-lda}
+
+ロジスティック回帰は$\eta(x)$の形だけを仮定する。一方、$X$の分布まで仮定して$\eta$を導くこともできる。$Y=1$の確率を$\pi\in(0,1)$、$Y=k$のもとで$X\sim\Normal_d(\mu_k,\Sigma_k)$（$\Sigma_k$は正定値）とし、その密度を$\phi_k$とする。ベイズの定理より$\eta(x)=\pi\phi_1(x)/\{\pi\phi_1(x)+(1-\pi)\phi_0(x)\}$で、
+\[
+\logit\eta(x)=\logit\pi+\log\frac{\phi_1(x)}{\phi_0(x)}.
+\]
+（実際、任意のボレル集合$B$で$\Prob(X\in B,Y=1)=\int_B\pi\phi_1=\int_B\eta\,\{\pi\phi_1+(1-\pi)\phi_0\}$なので、これは条件付き確率である。）
+
+\begin{meidai}[共分散と対数オッズの形]\label{prop:04-lda}
+上のモデルで、(a)$\Sigma_0=\Sigma_1=\Sigma$なら$\logit\eta(x)=\beta_0+x\transp\beta$で
+\[
+\beta=\Sigma^{-1}(\mu_1-\mu_0),\qquad\beta_0=\logit\pi-\tfrac12\bigl(\mu_1\transp\Sigma^{-1}\mu_1-\mu_0\transp\Sigma^{-1}\mu_0\bigr).
+\]
+(b)$\Sigma_0\ne\Sigma_1$なら、$\logit\eta$は2次の項が$\tfrac12x\transp(\Sigma_0^{-1}-\Sigma_1^{-1})x\ne0$の2次式で、1次式ではない。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$\log\phi_k(x)=-\tfrac12\log\det(2\pi_{\mathrm c}\Sigma_k)-\tfrac12(x-\mu_k)\transp\Sigma_k^{-1}(x-\mu_k)$（$\pi_{\mathrm c}$は円周率）。2つの差をとると、$x$の2次の項は$\tfrac12x\transp(\Sigma_0^{-1}-\Sigma_1^{-1})x$である。(a)では消え、残りを整理すると主張の式になる。(b)では$\Sigma_0^{-1}-\Sigma_1^{-1}$は$0$でない対称行列なので、$v\transp(\cdot)v\ne0$となる$v$があり、$t\mapsto\logit\eta(tv)$は$t^2$の項をもつ。
+\end{proof}
+
+\noindent(a)の境界$\beta_0+x\transp\beta=0$で判定するのが\emphx{線形判別分析}（linear discriminant analysis、LDA）、(b)が2次判別分析である。フィッシャーの基準による導き方と誤判別確率はノート「判別分析」にある。
+
+\begin{rei}[線形な対数オッズは正規性を意味しない]\label{ex:04-converse}
+$Y=k$のもとで$X$は率$\rho_k$の指数分布（平均$1/\rho_k$、$x>0$）とし、$\rho_0\ne\rho_1$とする。密度の比から$\logit\eta(x)=\logit\pi+\log(\rho_1/\rho_0)-(\rho_1-\rho_0)x$となり、$x$の1次式である。$X$は正規分布でない。つまりロジスティック回帰のモデルは、LDA のモデルより広い。
+\end{rei}
+
+LDA では、母数を\textbf{$(X,Y)$の同時分布の尤度}で推定する。観測$(x_i,y_i)$が独立で上のモデル(a)に従うとき、尤度は$\prod_i\pi^{y_i}(1-\pi)^{1-y_i}\phi_{y_i}(x_i)$である。両方の区分に観測があれば、$\pi$の部分と正規分布の部分に分かれて、$\hat\pi=n_1/n$、$\hat\mu_k$は区分$k$の標本平均、$\hat\Sigma=\frac1n\sum_i(x_i-\hat\mu_{y_i})(x_i-\hat\mu_{y_i})\transp$（正定値とする）となる。（$\hat\mu_k$は$\Sigma$が何であっても最適で、そのあとの$\Sigma$の最大化は(K3)と同じ形である。）これを\cref{prop:04-lda}に代入したのが LDA の$\hat\beta_0,\hat\beta$である。$\hat\Sigma$を$n-2$で割る流儀もあり、境界がわずかに変わる。
+
+一方、ロジスティック回帰は$x_i$を与えた$Y_i$の尤度だけを使う。同時分布の尤度は
+\[
+\prod_{i=1}^n\Prob(y_i\mid x_i)\times\prod_{i=1}^n\{\pi\phi_1(x_i)+(1-\pi)\phi_0(x_i)\}
+\]
+と分けられ、モデル(a)のもとでは後ろの因子にも$\beta$の情報がある。ロジスティック回帰は、これを捨てる代わりに、$X$の分布が何であっても使える。
+
+\section{正しいモデルでの効率と、誤ったときの偏り}\label{sec:04-eff}
+
+モデル(a)が正しければ、同時分布の尤度を使う LDA のほうが効率がよいはずである。どのくらい違うのか。エフロンは、正規・等共分散のモデルで、判定の誤り率を尺度にした漸近相対効率を計算した\cite{efron1975}。\ \Inyou\ 2群の割合が等しいとき、平均の距離（マハラノビス距離）$\Delta$に対する値は、論文の表では$\Delta=2$で$0.899$、$3$で$0.641$、$4$で$0.343$である。ここでは1次元の対称な場合に、境界の位置の漸近分散の比としてこれを証明する。
+
+\begin{meidai}[1次元の対称な場合の漸近相対効率]\label{prop:04-are}
+次を仮定する。(H1) $(X_i,Y_i)$は独立で、$\Prob(Y=1)=\frac12$。(H2) $Y=1$のもとで$X\sim\Normal(\Delta/2,1)$、$Y=0$のもとで$X\sim\Normal(-\Delta/2,1)$、$\Delta>0$は定数。推定では割合、2つの平均、分散をすべて未知とする。判定の境界は$x^*=-\beta_0/\beta$で、真の値は$0$である。LDA と最尤法のロジスティック回帰による推定値を$\hat x^*_{\mathrm L}$、$\hat x^*_{\mathrm R}$とすると、
+\[
+\sqrt n\,\hat x^*_{\mathrm L}\xrightarrow{d}\Normal\Bigl(0,\;1+\frac4{\Delta^2}\Bigr),\qquad
+\sqrt n\,\hat x^*_{\mathrm R}\xrightarrow{d}\Normal\Bigl(0,\;\frac1{\Delta^2V_\Delta}\Bigr),
+\]
+ここで$V_\Delta=\E\{\eta(X)(1-\eta(X))\}$、$\eta(x)=\Lambda(\Delta x)$。また、LDA の分散をロジスティック回帰の分散で割った比$(\Delta^2+4)V_\Delta$は$1$より小さい。\ \Shoumei
+\end{meidai}
+\begin{proof}
+\textbf{LDA}。両群に観測がある確率は$1$に近づく。そのとき$\hat x^*_{\mathrm L}=M_n-\hat\sigma^2\log(n_1/n_0)/(\bar X_1-\bar X_0)$、$M_n=(\bar X_1+\bar X_0)/2$である（\cref{prop:04-lda}(a)の$-\beta_0/\beta$に推定値を代入した）。大数の法則より$\hat\sigma^2\to1$、$\bar X_1-\bar X_0\to\Delta$（確率収束）。$T_n=\sqrt n\log(n_1/n_0)$は中心極限定理とデルタ法で$\Normal(0,4)$に収束する（$\logit$の$\frac12$での微分は$4$、$n_1/n$の分散は$1/(4n)$）。また、ラベルを与えると$\sqrt nM_n$は平均$0$、分散$v_n=\frac n4(1/n_1+1/n_0)$の正規分布で、$v_n\to1$。よって特性関数は
+\[
+\E\,e^{is\sqrt nM_n+itT_n}=\E\bigl[e^{itT_n}e^{-s^2v_n/2}\bigr]\to e^{-4t^2/2}\,e^{-s^2/2}
+\]
+となり、2つは漸近独立である。スラツキーの定理より$\sqrt n\,\hat x^*_{\mathrm L}=\sqrt nM_n-T_n/\Delta+o_p(1)$で、極限の分散は$1+4/\Delta^2$。
+
+\textbf{ロジスティック回帰}。真の値は$\theta_0=(0,\Delta)$（\cref{prop:04-lda}(a)）。1観測の対数尤度$\ell_\theta=\log\Lambda(z(\beta_0+\beta x))$は$\theta$について凹で、$\abs{\ell_\theta}\le\log2+\abs{\beta_0+\beta x}$より可積分である。大数の法則より平均対数尤度は各$\theta$で極限$M(\theta)=\E\ell_\theta$に収束し、$M(\theta_0)-M(\theta)=\E\,\mathrm{KL}(\eta(X)\,\|\,\Lambda(\beta_0+\beta X))$は、$X$が密度をもつので$\theta\ne\theta_0$なら正である。定理9.20の(H1)から(H3)が成り立つので、その定理と証明にあるとおり、$\theta_0$を中心とする閉円板の上で平均対数尤度は$M$に一様収束する。したがって確率が$1$に近づく事象の上で、円板の中心の値が周の値を上回り、凹性から円板の内部に大域的な最大点$\hat\theta$がある。円板はいくらでも小さくとれるので$\hat\theta\to\theta_0$（確率収束）。定理10.10の仮定は次のように確かめる。内点と滑らかさ（(H1)）は明らか、3階の微分は$\Lambda(1-\Lambda)\abs{1-2\Lambda}$に$\abs{(1,x)}$の3次の積を掛けた形で$(1+\abs x)^3$以下（(H2)）、確率関数の$\theta$の1階・2階の微分は$(1+\abs x)^2$の定数倍と$X$の密度の積で抑えられ、$y$について和をとると$0$（(H3)）、情報行列$I=\E\{w(X)(1,X)\transp(1,X)\}$（$w=\eta(1-\eta)>0$）は正定値（(H4)）、(H5)は上で示した。$X$の分布は$0$に関して対称で$w$は偶関数だから$\E\{wX\}=0$、$I$は対角で$(1,1)$成分は$V_\Delta$。$g(\beta_0,\beta)=-\beta_0/\beta$の$\theta_0$での勾配は$(-1/\Delta,0)$なので、定理10.22より分散は$1/(\Delta^2V_\Delta)$。
+
+\textbf{比が$1$より小さいこと}。上の展開から、2つの推定量はそれぞれ独立な項の平均$\frac1n\sum_i\psi(X_i,Y_i)+o_p(n^{-1/2})$で、$Z=2Y-1$、$c=\frac\Delta2+\frac2\Delta$として
+\[
+\psi_{\mathrm L}=X-cZ,\qquad\psi_{\mathrm R}=-\frac{Y-\eta(X)}{V_\Delta\Delta}
+\]
+である（$\psi_{\mathrm L}$は$M_n$の項$X-Z\Delta/2$と$-T_n/\Delta$の項$-2Z/\Delta$の和）。$\E[Y-\eta(X)\mid X]=0$より$\E[X(Y-\eta)]=0$、$\E[Z(Y-\eta)]=2\E[Y(Y-\eta)]=2V_\Delta$なので、$\E[\psi_{\mathrm L}\psi_{\mathrm R}]=2c/\Delta=1+4/\Delta^2=\E\psi_{\mathrm L}^2$。コーシー・シュワルツの不等式より$(\E\psi_{\mathrm L}^2)^2\le\E\psi_{\mathrm L}^2\,\E\psi_{\mathrm R}^2$、すなわち$\E\psi_{\mathrm L}^2\le\E\psi_{\mathrm R}^2$。等号なら$\psi_{\mathrm L}=\psi_{\mathrm R}$（a.s.）だが、右辺は有界で、左辺は有界でない。
+\end{proof}
+
+\noindent$\Delta=2$では$V_\Delta=\E\{\eta(1-\eta)\}$を数値積分して$V_\Delta=0.1124$、比は$8V_\Delta=0.899$となり、論文の表と一致する。同じ計算で$\Delta=0.5,1,1.5,2,2.5,3,3.5,4$の比は、順に$1.000$、$0.995$、$0.968$、$0.899$、$0.786$、$0.641$、$0.486$、$0.343$である。\ \Suuchi\ 2群が離れるほど（$\Delta$が大きいほど）、$X$の分布が持つ情報を捨てる損失が大きい。
+
+\subsection*{モデルが誤っているとき}
+
+\begin{reidai}[指数分布の2群を LDA で判別する]\label{reidai:04-exp}
+\cref{ex:04-converse}で$\pi=\frac12$、$\rho_1=1$、$\rho_0=3$とする。LDA の母数の確率極限を求め、境界と確率の予測を真の値と比べよ。
+\end{reidai}
+\begin{kaitou}{reidai:04-exp}
+群の平均は$\mu_1=1$、$\mu_0=\frac13$、群内の分散は$1$と$\frac19$である。大数の法則より$\hat\sigma^2$は両者の平均$\frac59$に、$\hat\beta$は$(1-\frac13)/\frac59=\frac65$に、$\hat\beta_0$は$-\frac65\cdot\frac{1+1/3}2=-\frac45$に確率収束する（$\hat\pi\to\frac12$で$\logit$の項は消える）。境界の極限は$x=\frac23$。真の対数オッズは$-\log3+2x$で、真の境界は$\frac12\log3=0.549$（付表より$\log3=1.0986$）である。判定のずれは小さいが、確率はずれる。$x=0$では真の値$\Lambda(-\log3)=\frac14$に対し LDA は$\Lambda(-0.8)$で、付表より$e^{0.8}=2.2255$なので$1/(1+2.2255)=0.310$。$x=2$では真の値が$\Lambda(4-\log3)$で、付表より$e^4=54.60$なのでオッズは$54.60/3=18.2$、確率は$18.2/19.2=0.948$。LDA は$\Lambda(1.6)$で、付表より$e^{1.6}=4.953$なので$4.953/5.953=0.832$。観測をいくら増やしても、この差は消えない。
+\end{kaitou}
+
+ロジスティック回帰のモデルは、この例では正しい。\cref{prop:04-are}の証明と同じ凹性の議論で、最尤推定量は真の母数に確率収束し、境界も$0.549$に近づく。ただし、LDA の仮定が破れていて、かつロジスティックのモデルは成り立つという場合の比較であって、両方のモデルが誤っているときには、どちらがよいかは分布による。
+
+\subsection*{数値実験}
+
+\cref{prop:04-are}を、$n=1000$の標本を2万回作って確かめる（シードは3つで、同じデータに両方の方法を当てる。$\hat x^*$の平均2乗誤差の比と、その対応を考えたモンテカルロの標準誤差を計算する。合格の基準は、理論値との差が標準誤差の4倍に有限標本の許容幅$0.03$を加えた値以下で、これは実行の前に決めた）。\cref{tab:04-sim}のとおり、両方の$\Delta$で合格した。モデルが誤る\cref{reidai:04-exp}の設定でも、$n=4000$、2000回の反復（同じ3シード）で、境界の平均は LDA が$0.666$から$0.668$、ロジスティック回帰が$0.549$から$0.550$となり（標準誤差は$0.001$以下）、事前に決めた基準（極限との差が標準誤差の4倍＋$0.01$以内）で合格した。
+
+\begin{table}[h]
+\centering\small
+\caption{境界の位置の平均2乗誤差の比（LDA／ロジスティック回帰）。$n=1000$、各シード2万回。}\label{tab:04-sim}
+\begin{tabular}{cccccc}
+\toprule
+$\Delta$ & 理論値 & シード1 & シード2 & シード3 & 標準誤差 \\
+\midrule
+2 & 0.899 & 0.905 & 0.900 & 0.893 & 0.004 \\
+3 & 0.641 & 0.643 & 0.642 & 0.640 & 0.006 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{完全分離と L2 罰則}\label{sec:04-sep}
+
+学習用の標本$(x_i,y_i)$（$i=1,\dots,n$）について、目的関数を
+\begin{equation}\label{eq:04-J}
+J_\lambda(\beta_0,\beta)=\sum_{i=1}^n\log\bigl(1+e^{-z_i(\beta_0+x_i\transp\beta)}\bigr)+\frac\lambda2\norm\beta^2
+\end{equation}
+とする。損失は\textbf{和}で、罰則には$\frac12$が付き、\textbf{切片$\beta_0$には罰則をかけない}。$\lambda=0$なら負の対数尤度である。scikit-learn の LogisticRegression の L2 罰則つきの目的関数は、$\lambda=1/C$とした\cref{eq:04-J}にあたる（版1.4.2で数値の一致を確かめた）。和を平均にしたり$\frac12$を落としたりすると$\lambda$の値の意味が変わる。
+
+ある$(\beta_0,\beta)$ですべての$i$が$z_i(\beta_0+x_i\transp\beta)>0$となるとき、標本は\emphx{完全分離}されているという。
+
+\begin{meidai}[完全分離では最尤推定量がない]\label{prop:04-sep}
+標本が完全分離されているなら、$J_0$の最小点はない。\ \Shoumei
+\end{meidai}
+\begin{proof}
+分離する$(b_0,b)$をとると、$t\to\infty$で$J_0(tb_0,tb)\to0$なので$\inf J_0=0$。一方、どの有限な母数でも各項は正だから$J_0>0$で、下限は達成されない。
+\end{proof}
+
+\noindent 分離されていても、判定の規則は得られる。発散するのは母数の大きさ、つまり確率を$0$か$1$に近づける強さである。完全分離でなくても、ある$\theta\ne0$ですべての$i$が$z_ia_i\transp\theta\ge0$となり、等号の観測があるとき、\emphx{準完全分離}という。このときも、$A$が列フルランクなら最尤推定量はない。$A\theta\ne0$なので不等号が$>$となる$i$があり、どの母数$\theta'$についても$J_0(\theta'+\theta)<J_0(\theta')$となるからである。分離と最尤推定量の存在の関係は\cite{albert1984}の主題である。
+
+\begin{teiri}[L2罰則つきの解の存在と一意性]\label{thm:04-ridge}
+\textbf{(H1)}$\lambda>0$、\textbf{(H2)}$n\ge1$とする。このとき$J_\lambda$の最小点が存在する必要十分条件は、\textbf{両方の区分の観測がある}ことである。存在するとき、最小点はただ1つである。\ \Shoumei
+\end{teiri}
+\begin{proof}
+\textbf{十分性}。$J_\lambda$は連続である。$M=J_\lambda(0,0)=n\log2$とし、水準集合$\{J_\lambda\le M\}$が有界であることを示す。$\frac\lambda2\norm\beta^2\le J_\lambda$と(H1)より$\norm\beta\le B=\sqrt{2M/\lambda}$。$\log(1+e^{-m})\ge-m$なので、$z_i=1$の観測$i$から$-(\beta_0+x_i\transp\beta)\le M$、すなわち$\beta_0\ge-M-\norm{x_i}B$。$z_j=-1$の観測$j$から$\beta_0\le M+\norm{x_j}B$。よって水準集合はコンパクトで（空でない）、(K2)より最小点がある。
+
+\textbf{必要性}。すべて$z_i=1$とする。$J_\lambda>0$である（和の各項が正）。$\beta=0$、$\beta_0\to\infty$で$J_\lambda\to0$なので下限は$0$で、達成されない。すべて$-1$でも同じである。
+
+\textbf{一意性}。$p_i=\Lambda(a_i\transp\theta)$とおくと、ヘッセ行列について、$v=(v_0,v_1)$に対し
+\[
+v\transp\nabla^2J_\lambda\,v=\sum_ip_i(1-p_i)(v_0+x_i\transp v_1)^2+\lambda\norm{v_1}^2.
+\]
+これが$0$なら、(H1)より$v_1=0$、すると$v_0^2\sum p_i(1-p_i)=0$で、$p_i\in(0,1)$と(H2)より$v_0=0$。ヘッセ行列は正定値なので、(K2)より狭義凸で、最小点は1つである。
+\end{proof}
+
+\noindent 説明変数の列が互いに従属でも、$d>n$でも、この定理は成り立つ。\textbf{仮定を外すと}：$\lambda=0$では分離で解がなくなり、$A$の列が従属なら解があっても一意でない。$\lambda>0$で切片にも罰則をかけると、片方の区分しかなくても解が存在して一意になるので、定理の必要条件は「切片に罰則をかけない」という目的関数の形によっている。
+
+\section{最適化：ニュートン法は重みつき最小二乗法}\label{sec:04-newton}
+
+$J_\lambda$の解は閉じた形で書けないので、反復で求める。$y=(y_i)$、$p=(p_i)$、$W=\mathrm{diag}(p_i(1-p_i))$、$D=\mathrm{diag}(0,1,\dots,1)$とすると、
+\[
+\nabla J_\lambda=A\transp(p-y)+\lambda D\theta,\qquad\nabla^2J_\lambda=A\transp WA+\lambda D.
+\]
+ヘッセ行列はすべての$\theta$で半正定値なので、$J_\lambda$は$\lambda\ge0$で凸である。\emphx{ニュートン法}は、今の点で2次近似した関数の最小点へ移る方法で、$\theta^{+}=\theta-(\nabla^2J_\lambda)^{-1}\nabla J_\lambda$である。
+
+\begin{meidai}[ニュートン法の1歩]\label{prop:04-irls}
+$A\transp WA+\lambda D$が正則なら（たとえば(H1)$\lambda>0$かつ$n\ge1$、または(H2)$\lambda=0$で$A$が列フルランク）、
+\[
+\theta^{+}=(A\transp WA+\lambda D)^{-1}A\transp Wu,\qquad u=A\theta+W^{-1}(y-p).
+\]
+$\theta^+$は$\frac12\sum_iW_{ii}(u_i-a_i\transp\theta')^2+\frac\lambda2\norm{\beta'}^2$を最小にする$\theta'$である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$H=A\transp WA+\lambda D$とおくと、
+\[
+\theta^+=H^{-1}\{H\theta-A\transp(p-y)-\lambda D\theta\}=H^{-1}\{A\transp WA\theta+A\transp(y-p)\}=H^{-1}A\transp Wu.
+\]
+後半は、重みつきの2次式を$\theta'$で微分して$0$とおくと$H\theta'=A\transp Wu$になることと、$H$が正定値（半正定値で正則）であることによる。
+\end{proof}
+
+重み$W_{ii}$と仮の目的変数$u_i$は毎回作り直すので、\emphx{反復再重み付き最小二乗法}（IRLS）とよぶ。$W_{ii}=p_i(1-p_i)$は$p_i$が$0$か$1$に近いと小さく、そこの観測の2次の情報は少ない。
+
+\begin{reidai}[1歩の手計算]\label{reidai:04-newton}
+$d=1$、$(x_i,y_i)=(-2,0),(-1,0),(0,1),(1,0),(2,1)$とする。$\theta=0$から$\lambda=0$と$\lambda=1.5$で1歩ずつ進め。
+\end{reidai}
+\begin{kaitou}{reidai:04-newton}
+$\theta=0$では$p_i=\frac12$、$W=\frac14I$。$x$の和は$0$なので$A\transp WA=\mathrm{diag}(5/4,\,10/4)$。$A\transp(y-p)$は、第1成分が$\sum y_i-2.5=-0.5$、第2成分が$\sum x_i(y_i-\tfrac12)=1+0.5+0-0.5+1=2$。$\theta=0$では$\theta^+=H^{-1}A\transp(y-p)$なので、
+\[
+\lambda=0:\ (\beta_0,\beta)=\Bigl(\frac{-0.5}{1.25},\frac2{2.5}\Bigr)=(-0.4,\;0.8),\qquad
+\lambda=1.5:\ (-0.4,\;0.5).
+\]
+罰則は傾きだけに$\lambda$を足すので、切片は同じで傾きだけが縮む。この標本では$\lambda=0$でも解があることを直接確かめられる。すべての$i$で$z_i(b_0+bx_i)\ge0$とすると、$x=-1,0$の観測から$0\le b_0\le b$、$x=1$の観測から$b_0+b\le0$なので、$b_0=b=0$である。そこで$\theta=(b_0,b)$と$g(\theta)=\max_i\{-z_i(b_0+bx_i)\}$をおくと、$g$は単位円の上で正の連続関数で、(K2)より正の最小値$\delta$をもつ。$J_0$の各項は正で$\log(1+e^{-m})\ge-m$だから、$J_0(\theta)\ge g(\theta)\ge\delta\norm\theta$（$g(t\theta)=tg(\theta)$、$t\ge0$）。よって$\{J_0\le J_0(0)\}$はコンパクトで、$J_0$は最小点をもつ。
+\end{kaitou}
+
+\begin{hanrei}[凸でもニュートン法は発散することがある]\label{cex:04-newton}
+切片だけのモデルで、$0$と$1$が同数の標本を使う。最尤推定量は$\beta_0=0$で存在し、目的関数は狭義凸である。1観測あたりの勾配は$p-\frac12$、2階微分は$p(1-p)$なので、更新は$\beta_0^+=\beta_0-(p-\tfrac12)/\{p(1-p)\}=\beta_0-\sinh\beta_0$となる（$p=\Lambda(\beta_0)$）。$\beta_0=3$から出発すると、$\sinh3=10.02$より次の値は$-7.02$、その次は約$+550$と、符号を変えながら大きくなる。実用の手続きは、目的関数が下がらないときに歩幅を縮める。
+\end{hanrei}
+
+\section{3つ以上の区分：ソフトマックス}\label{sec:04-softmax}
+
+区分が$K\ge3$個のときは、区分ごとのスコア$s_k(x)=\beta_{k0}+x\transp\beta_k$を作り
+\[
+p_k(x)=\Prob(Y=k\mid X=x)=\frac{e^{s_k(x)}}{\sum_{j=1}^Ke^{s_j(x)}}
+\]
+とする。これを\emphx{ソフトマックス}（softmax）といい、統計学の多項ロジスティック回帰である。確率モデルは$Y_i\mid x_i$が確率$(p_1(x_i),\dots,p_K(x_i))$のカテゴリ分布に独立に従うもので、尤度は$\prod_ip_{y_i}(x_i)$、負の対数尤度$\sum_i-\log p_{y_i}(x_i)$が交差エントロピー損失である。$-\log p_y$を$s$で微分すると$p_k-\ind_{\{y=k\}}$、2階微分の行列は$\mathrm{diag}(p)-pp\transp$で、$v\transp(\cdot)v$は確率$p_k$で値$v_k$をとる変数の分散だから$0$以上、よって損失は母数について凸である。
+
+\begin{meidai}[ソフトマックスの母数]\label{prop:04-softmax}
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item 2組の母数が、すべての$x\in\R^d$で同じ確率$p_k(x)$を与えるための必要十分条件は、共通の$(c_0,c)$があって、すべての$k$で$\beta'_{k0}=\beta_{k0}+c_0$、$\beta'_k=\beta_k+c$となることである。
+\item 傾きにだけ罰則$\frac\lambda2\sum_{k=1}^K\norm{\beta_k}^2$（$\lambda>0$）を付けた目的関数（損失は和）の最小点は、$\sum_k\beta_k=0$をみたす。
+\item (b)の最小点が存在する必要十分条件は、どの区分にも観測があることである（$n\ge1$）。
+\end{enumerate}
+\ \Shoumei
+\end{meidai}
+\begin{proof}
+(a) 十分性は、分子と分母に$e^{c_0+x\transp c}$がかかって消える。必要性は、$p_k/p_1=e^{s_k-s_1}$より、すべての$x$で$s_k'(x)-s_1'(x)=s_k(x)-s_1(x)$。1次式が$\R^d$全体で一致するので係数が一致し、$\beta'_k-\beta_k=\beta'_1-\beta_1=c$、切片も同じ。
+(b) 共通の$c$を引いても確率は変わらない（(a)）。$\sum_k\norm{\beta_k-c}^2$は$c=\frac1K\sum_k\beta_k$で真に最小になるので、平均が$0$でない点は最小点でない。
+(c) 必要性：区分$k$の観測がないと、どの有限な母数でも$\beta_{k0}$を下げると損失が真に減る（他の区分の確率が増える）。十分性：すべての切片から$\beta_{10}$を引いて$\beta_{10}=0$にしても、確率（(a)）と傾きは変わらないので、目的関数の値は同じである。そこで$\beta_{10}=0$の母数の中で最小点を探す。目的関数の値が$M$（母数$0$の値）以下の集合では、損失が非負なので$\frac\lambda2\sum_k\norm{\beta_k}^2\le M$となり、各$\norm{\beta_k}$は有界である。観測$i$（区分$k$）について$-\log p_k(x_i)\ge s_j(x_i)-s_k(x_i)$なので、$s_j(x_i)-s_k(x_i)\le M$。どの区分にも観測があるので、すべての組$(j,k)$で$\beta_{j0}-\beta_{k0}$が上から抑えられ、$\beta_{10}=0$より全切片が有界。連続関数の最小値の存在（(K2)）で最小点がある。
+\end{proof}
+
+$K=2$では$p_2=\Lambda(s_2-s_1)$で、$\beta=\beta_2-\beta_1$の2値ロジスティック回帰である。罰則つきでは、(b)より$\beta_1=-\beta/2$、$\beta_2=\beta/2$なので、$\frac\lambda2(\norm{\beta_1}^2+\norm{\beta_2}^2)=\frac\lambda4\norm\beta^2$。2値の\cref{eq:04-J}の罰則の強さでは$\lambda/2$にあたる。切片は(a)の自由度が残るので、$\beta_{10}=0$（基準の区分を決める）か$\sum\beta_{k0}=0$で固定する。
+
+\section{章末まとめ}
+
+\begin{summarybox}
+\begin{itemize}
+\item 代理損失は$\varphi(Zf(X))$の形で、0--1損失より大きいだけでは判定の正しさは保証されない。
+\item 母集団の最小点：ロジスティックは$\logit\eta$、指数は$\frac12\logit\eta$（$0<\eta<1$）、ヒンジは$\eta\ne\frac12$なら$2\eta-1$の符号（$0<\eta<1$）。ヒンジのスコアから確率は復元できない。
+\item 凸な$\varphi$が classification-calibrated であることと、$0$で微分可能かつ$\varphi'(0)<0$は同値。
+\item すべての可測なスコアの下限を基準にして、ヒンジでは$R(c)-R^*\le$超過$\varphi$リスク、自然対数のロジスティックでは$R(c)-R^*\le\sqrt{2\times\text{超過}\varphi\text{リスク}}$（$c$がスコアの符号に合う場合）。クラスを制限した最小化には使えない。
+\item 正規・等共分散のモデルなら対数オッズは1次式で、共分散が違えば2次式。逆に1次式の対数オッズは正規性を意味しない。モデルが正しければ LDA のほうが漸近的に効率がよく（本章の証明は1次元の対称な場合）、誤れば偏ることがある。
+\item $J_\lambda$（和の損失、$\frac\lambda2\norm\beta^2$、切片は罰則なし）は、$\lambda>0$で両区分に観測があるとき、またそのときに限り最小点をもち、一意。
+\item ニュートン法の1歩は重みつきの（罰則つき）最小二乗法。収束は保証されない。
+\item ソフトマックスの母数は共通の平行移動の分だけ一意でない。
+\end{itemize}
+\end{summarybox}
+
+\noindent\textbf{訳語}：代理損失（surrogate loss）、マージン（margin）、ロジスティック損失（logistic loss）、ヒンジ損失（hinge loss）、指数損失（exponential loss）、線形判別分析（linear discriminant analysis）、完全分離（complete separation）、ニュートン法（Newton's method）、反復再重み付き最小二乗法（iteratively reweighted least squares）。classification-calibrated とソフトマックス（softmax）は英語か片仮名で使う。
+
+\begin{linkbox}
+\textbf{この冊}：第1章の費用つきの分類（\cref{cor:01-binary}）と確率の予測（\cref{prop:01-prob}）を使った。費用と有病率が変わったときの閾値、確率の較正は第7章で扱う。サポートベクターマシン（第9章、予定）はヒンジ損失と2乗ノルムの罰則の組である。勾配ブースティング（第11章、予定）は指数損失やロジスティック損失を使う。\textbf{既存のノート}：「ロジスティック回帰」（尤度、スコア、IRLS、完全分離、適合度の検定）、「判別分析」（線形判別、2次判別、誤判別確率）、「統計指標」、「単・重回帰」。\textbf{ほかの冊}：ロジスティック回帰は指数型分布族の例である（ST1 第4章）。漸近論は ST1-II 第9章と第10章。\textbf{文献}：超過リスクの一般の不等式は\cite{bartlett2006}（技術報告版の定理を読んだ）、ロジスティック回帰と判別分析の効率は\cite{efron1975}（要約と効率の表の部分を読んだ）、最尤推定量の存在の条件は\cite{albert1984}（書誌のみ確認）、代理損失による確率の推定は\cite{zhang2004}（書誌のみ確認）の主題である。
+\end{linkbox}
+
+\section{演習}\label{sec:04-ex}
+
+\begin{enshu}\label{enshu:04-A1}\Nan{A}（目安10分。道具：\cref{thm:04-min}）\quad
+$X$は1点だけをとり、$\Prob(Y=1)=0.8$とする。$Z=2Y-1$、スコアを定数$\alpha$とする。損失$\log(1+e^{-Z\alpha})$、$e^{-Z\alpha}$、$\max(0,1-Z\alpha)$のそれぞれについて、平均の損失を最小にする$\alpha$と最小値を求め、最良の$\alpha$から$Y=1$の確率が分かるかを述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:04-A2}\Nan{A}（目安10分。道具：\cref{prop:04-lda}）\quad
+$\Prob(Y=1)=0.2$、$Y=0$のもとで$X\sim\Normal(0,1)$、$Y=1$のもとで$X\sim\Normal(2,1)$とする。$\logit\Prob(Y=1\mid X=x)$を$x$の式で表し、誤分類率を最小にする判定を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:04-A3}\Nan{A}（目安10分。道具：\cref{prop:04-irls}）\quad
+$(x_i,y_i)=(-1,0),(-1,1),(0,0),(1,1),(1,1)$とする。$\sum_i\log(1+e^{-z_i(\beta_0+\beta x_i)})+\frac14\beta^2$（$z_i=2y_i-1$）を、$(\beta_0,\beta)=(0,0)$から1回のニュートン法で更新せよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:04-B1}\Nan{B}（目安20分。道具：\cref{thm:04-hinge,cor:01-binary}）\quad
+$X$は$a,b$を確率$\frac12$ずつでとり、$\Prob(Y=1\mid X=a)=0.7$、$\Prob(Y=1\mid X=b)=0.4$とする。スコア$f(a)=-0.5$、$f(b)=-2$の符号で判定する。判定の誤り率の超過分と、ヒンジ損失のリスクの超過分を計算し、大小を比べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:04-B2}\Nan{B}（目安30分。道具：\cref{thm:04-convex,lem:04-cond}）\quad
+$\varphi(m)=\max(0,1-m)^2$とする。(1) classification-calibrated であることを示せ。(2) $C_\eta$の最小点と最小値を$\eta\in[0,1]$のすべてについて求めよ。(3) 可測な$f$と、すべての$x$で$(2c(x)-1)f(x)\ge0$となる可測な判定$c$について、$R(c)-R^*\le\sqrt{R_\varphi(f)-R_\varphi^*}$を示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:04-B3}\Nan{B}（目安25分。道具：\cref{prop:04-lda}）\quad
+$\Prob(Y=1)=\frac12$で、$Y=1$のもとで$X$は平均$4$のポアソン分布、$Y=0$のもとで平均$1$のポアソン分布とする。(1) $\logit\Prob(Y=1\mid X=x)$を求めよ。(2) 正規分布を仮定した線形判別分析の母数は、標本を増やすとどこに確率収束するか。(3) 2つの判定と、$x=5$での確率の予測を比べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:04-B4}\Nan{B}（目安25分。道具：\cref{prop:04-sep,thm:04-ridge}）\quad
+$(x_i,y_i)=(1,0),(2,0),(4,1),(5,1)$で、切片$\beta_0$と傾き$\beta$をもつロジスティックモデルを考える。(1) 最尤推定量が存在しないことを示せ。(2) $\lambda>0$で$\frac\lambda2\beta^2$を加えた目的関数の最小点がただ1つ存在することを述べ、その最小点が$\beta_0=-3\beta$をみたすことを示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:04-B5}\Nan{B}（目安20分。道具：\cref{prop:04-softmax}）\quad
+3区分で説明変数が1次元のソフトマックスの母数が、$(\beta_{k0},\beta_k)=(1,2),(0,-1),(-1,2)$（$k=1,2,3$）とする。(1) 切片は変えずに、確率を変えないで傾きの和を$0$にする母数を求めよ。(2) その母数と元の母数で、罰則$\frac12\sum\beta_k^2$の値を比べよ。(3) 区分$1$を基準にして切片と傾きを$0$にした母数を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:04-C1}\Nan{C}（目安50分。道具：\cref{thm:04-min,lem:04-cond}）\quad
+$\varphi(m)=e^{-m}$とする。可測な$f:S\to\R$と、すべての$x$で$(2c(x)-1)f(x)\ge0$となる可測な判定$c$について
+\[
+R(c)-R^*\le\sqrt{2\{R_\varphi(f)-R_\varphi^*\}}
+\]
+を証明せよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:04-C2}\Nan{C}（目安60分。道具：\cref{thm:04-ridge}）\quad
+両方の区分の観測がある標本について、$\lambda>0$とし、$J_\lambda$（\cref{eq:04-J}）の最小点を$(\beta_{0,\lambda},\beta_\lambda)$とする。(1) $\sum_i(y_i-\hat p_i)=0$（$\hat p_i$は最小点での確率）を示せ。(2) $\norm{\beta_\lambda}\le\sqrt{2n\log2/\lambda}$を示せ。(3) 標本が完全分離されているなら、$\lambda\downarrow0$で$\norm{\beta_\lambda}\to\infty$であることを示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:04-C3}\Nan{C}（目安60分。道具：\cref{thm:04-convex,lem:04-cond}）\quad
+$\varphi(m)=\max(1-2m,\,1-m/2,\,0)$とする。(1) $\eta\in[0,1]$のすべてについて$C_\eta$の最小点の全体を求めよ。(2) $\eta=0.7$で$X$が1点だけをとる母集団で、$\varphi$リスクを最小にするスコアから$c=\ind_{\{f>0\}}$で判定したときの誤り率の超過分を求めよ。(3) $t>0$で$\psi(t)>0$となる関数$\psi$で、すべての母集団と、$(2c-1)f\ge0$をみたすすべての可測な$f,c$について$\psi(R(c)-R^*)\le R_\varphi(f)-R_\varphi^*$が成り立つものはないことを示せ。
+\end{enshu}
+
+% ===== ch04_ans.tex =====
+\section{演習の解答}\label{sec:04-ans}
+
+\begin{kaitou}{enshu:04-A1}
+$\eta=0.8$の条件つきの損失$C_\eta(\alpha)$を最小にする。\cref{thm:04-min}は$\eta\in[0,1]$の全部で使える。
+\begin{center}\small
+\begin{tabular}{llll}
+\toprule
+損失 & 最小点 & 最小値 & $\Prob(Y=1)$ \\
+\midrule
+ロジスティック & $\logit0.8=\log4=1.3863$ & $H(0.8)=0.5004$ & $\Lambda(\alpha)=0.8$と分かる \\
+指数 & $\frac12\log4=0.6931$ & $2\sqrt{0.8\times0.2}=0.8$ & $\Lambda(2\alpha)=0.8$と分かる \\
+ヒンジ & $1$ & $2\times0.2=0.4$ & $\frac12$より大きいことだけ \\
+\bottomrule
+\end{tabular}
+\end{center}
+付表より$\log4=1.3863$、$\log5=1.6094$なので、$H(0.8)=-0.8(\log4-\log5)+0.2\log5=0.8\times0.2231+0.2\times1.6094=0.5004$。
+\end{kaitou}
+
+\begin{kaitou}{enshu:04-A2}
+分散が等しいので\cref{prop:04-lda}(a)で$\beta=(2-0)/1=2$、$\beta_0=\logit0.2-\frac12(4-0)=\log\frac14-2$。付表より$\log4=1.3863$なので$\logit\eta(x)=-3.386+2x$。0--1損失の最適な判定は$\eta(x)>\frac12$、すなわち$\mathbf{x>1.693}$のとき$1$である。$\pi=\frac12$なら境界は$1$だが、$Y=1$が少ないので右にずれる。
+\end{kaitou}
+
+\begin{kaitou}{enshu:04-A3}
+罰則$\frac14\beta^2$は\cref{eq:04-J}の$\lambda=\frac12$にあたる。$A$の列が従属でないので\cref{prop:04-irls}が使える。$\theta=0$では$p_i=\frac12$、$W=\frac14I$で、$\sum x_i=0$、$\sum x_i^2=4$なので$A\transp WA+\lambda D=\mathrm{diag}(1.25,\;1+0.5)$。$A\transp(y-p)$の第1成分は$3-2.5=0.5$、第2成分は$\sum x_i(y_i-\frac12)=0.5-0.5+0+0.5+0.5=1$。よって
+\[
+(\beta_0,\beta)=\Bigl(\frac{0.5}{1.25},\;\frac1{1.5}\Bigr)=\mathbf{(0.4,\;0.667)}.
+\]
+\end{kaitou}
+
+\begin{kaitou}{enshu:04-B1}
+$\eta(a)>\frac12$なのでベイズ規則は$a$で$1$、$b$で$0$。$f$は両方とも負なので$c=0$で、$a$だけが誤る。\cref{cor:01-binary}より$R(c)-R^*=\frac12\times\abs{2\times0.7-1}=\mathbf{0.2}$。ヒンジ損失は、$a$で$C_{0.7}(-0.5)=0.7\times1.5+0.3\times0.5=1.2$、下限$2\times0.3=0.6$、超過$0.6$。$b$で$C_{0.4}(-2)=0.4\times3+0.6\times0=1.2$、下限$0.8$、超過$0.4$。平均して$\mathbf{0.5}$。$0.2\le0.5$で\cref{thm:04-hinge}が成り立つ。$b$は判定が正しいのにヒンジの超過がある。スコアが$-2$と離れすぎているからである。
+\end{kaitou}
+
+\begin{kaitou}{enshu:04-B2}
+(1) $\varphi(m)=\max(0,1-m)^2$は凸で、$0$の近くで$(1-m)^2$だから微分可能で$\varphi'(0)=-2<0$。\cref{thm:04-convex}より classification-calibrated である。
+
+(2) $C_\eta(\alpha)=\eta\max(0,1-\alpha)^2+(1-\eta)\max(0,1+\alpha)^2$。$\alpha\in[-1,1]$では$\eta(1-\alpha)^2+(1-\eta)(1+\alpha)^2=(\alpha-(2\eta-1))^2+4\eta(1-\eta)$なので、区間内の最小点は$2\eta-1$で値は$4\eta(1-\eta)$。凸関数なので、$0<\eta<1$では内部の点$2\eta-1$が全体の唯一の最小点である。$\eta=1$では$C_1=\max(0,1-\alpha)^2$で、最小点は$[1,\infty)$、値$0$。$\eta=0$では$(-\infty,-1]$。どちらも$H(\eta)=4\eta(1-\eta)$。
+
+(3) $\eta>\frac12$では$C_\eta$の$0$での微分が負だから、$\alpha\le0$の下限は$H^-(\eta)=C_\eta(0)=1$で、$\eta<\frac12$も対称。$H^-(\eta)-H(\eta)=1-4\eta(1-\eta)=(2\eta-1)^2$。$c\ne c^*$の点ではスコアが誤りの側にある（(A3)）から$\abs{2\eta-1}\le\sqrt{C_\eta(f)-H(\eta)}$。\cref{cor:01-binary}の式とコーシー・シュワルツの不等式、\cref{lem:04-cond}（$\varphi$は連続）より
+\[
+R(c)-R^*\le\E\sqrt{C_{\eta(X)}(f(X))-H(\eta(X))}\le\sqrt{R_\varphi(f)-R_\varphi^*}.
+\]
+\end{kaitou}
+
+\begin{kaitou}{enshu:04-B3}
+(1) 密度の比は$\dfrac{e^{-4}4^x/x!}{e^{-1}1^x/x!}$で、$\logit\eta(x)=x\log4-3$（$x=0,1,2,\dots$）。$X$の値は整数だが、1次式の形である。
+(2) 群の平均は$4,1$、分散も$4,1$（ポアソン分布）。大数の法則より共通分散の推定値は$\frac{4+1}2=2.5$に、$\hat\beta$は$3/2.5=1.2$に、$\hat\beta_0$は$-1.2\times\frac{4+1}2=-3$に確率収束する（$\hat\pi\to\frac12$）。
+(3) 真の境界は$x=3/\log4$で、付表より$\log4=1.3863$だから$2.16$。LDA の極限の境界は$2.5$。$X$は整数なので、どちらも$x\le2$を$0$、$x\ge3$を$1$と判定し、\textbf{判定は同じ}。確率は違い、$x=5$では真の値が$\Lambda(5\log4-3)$。$e^{5\log4}=4^5=1024$、付表より$e^3=20.09$なので、オッズ$1024/20.09=50.97$、確率$50.97/51.97=0.981$。LDA は$\Lambda(3)=20.09/21.09=0.953$。
+\end{kaitou}
+
+\begin{kaitou}{enshu:04-B4}
+(1) $\beta_0=-3$、$\beta=1$とすると$z_i(\beta_0+\beta x_i)$は$2,1,1,2$ですべて正なので、完全分離されている。\cref{prop:04-sep}より最尤推定量はない。
+(2) 両方の区分があり$\lambda>0$なので、\cref{thm:04-ridge}より最小点はただ1つ。写像$(\beta_0,\beta)\mapsto(-\beta_0-6\beta,\;\beta)$を考える。観測を$x\mapsto6-x$、$y\mapsto1-y$で移すと、標本は同じ集合になる。移した母数のスコアは$-\beta_0-6\beta+\beta x=-\{\beta_0+\beta(6-x)\}$なので、点$x$でのマージン$z(-\beta_0-6\beta+\beta x)$は、点$6-x$の元のマージンに等しい。罰則は$\beta$だけで変わらない。よって目的関数の値は同じで、一意性から最小点はこの写像で動かない。$\beta_0=-\beta_0-6\beta$、すなわち$\mathbf{\beta_0=-3\beta}$。
+\end{kaitou}
+
+\begin{kaitou}{enshu:04-B5}
+(1) 傾きの平均は$(2-1+2)/3=1$。全部の傾きから引くと$(\beta_{k0},\beta_k)=(1,1),(0,-2),(-1,1)$。\cref{prop:04-softmax}(a)より確率は同じである。(a)により切片には任意の共通の定数を足せるが、問いのとおり変えていない。
+(2) 元は$\frac12(4+1+4)=4.5$、新しいほうは$\frac12(1+4+1)=3$で、和が$0$のほうが小さい（\cref{prop:04-softmax}(b)の理由と同じ）。
+(3) $(1,2)$を全部から引いて$(0,0),(-1,-3),(-2,0)$。
+\end{kaitou}
+
+\begin{kaitou}{enshu:04-C1}
+\textbf{設定}。指数損失は連続なので\cref{lem:04-cond}が使え、$R_\varphi^*=\E H(\eta(X))$、$H(\eta)=2\sqrt{\eta(1-\eta)}\le1$（\cref{thm:04-min}）。
+\textbf{誤りの側の下限}。$\eta>\frac12$なら$C_\eta'(0)=(2\eta-1)\varphi'(0)<0$で$C_\eta$は凸だから、$\alpha\le0$で$C_\eta(\alpha)\ge C_\eta(0)=1$。$\eta<\frac12$は対称。よって$H^-(\eta)=1$（$\eta\ne\frac12$）。
+\textbf{比較}。$\theta=2\eta-1$とおくと$H(\eta)=\sqrt{1-\theta^2}$で、
+\[
+H^-(\eta)-H(\eta)=1-\sqrt{1-\theta^2}=\frac{\theta^2}{1+\sqrt{1-\theta^2}}\ge\frac{\theta^2}2.
+\]
+\textbf{結論}。$c(x)\ne c^*(x)$かつ$\eta\ne\frac12$の点では、仮定$(2c-1)f\ge0$より$f(x)$は誤りの側にあるから、$D(x)=C_{\eta(x)}(f(x))-H(\eta(x))\ge(2\eta(x)-1)^2/2$、すなわち$\abs{2\eta(x)-1}\le\sqrt{2D(x)}$。\cref{cor:01-binary}の式より
+\[
+R(c)-R^*=\E\bigl[\abs{2\eta-1}\ind_{\{c\ne c^*\}}\bigr]\le\E\sqrt{2D(X)}\le\sqrt{2\,\E D(X)}=\sqrt{2\{R_\varphi(f)-R_\varphi^*\}}.
+\]
+$R_\varphi(f)=\infty$なら自明である。
+
+\textbf{採点基準}（10点）：$R_\varphi^*$を条件ごとの下限で表す（2点）。誤りの側の下限が$1$であることを理由つきで示す（3点）。$1-\sqrt{1-\theta^2}\ge\theta^2/2$（2点）。(A3)を使って点ごとの不等式にし、期待値とイェンセン（コーシー・シュワルツ）でまとめる（3点）。
+\end{kaitou}
+
+\begin{kaitou}{enshu:04-C2}
+両方の区分があり$\lambda>0$なので、\cref{thm:04-ridge}より最小点がある。
+(1) $J_\lambda$は微分可能で、最小点では$\beta_0$についての偏微分が$0$。\cref{sec:04-newton}の勾配の第1成分は$\sum_i(\hat p_i-y_i)$（切片には罰則がない）なので、$\sum_i(y_i-\hat p_i)=0$。
+(2) $J_\lambda(\theta_\lambda)\le J_\lambda(0)=n\log2$。損失の和は非負なので$\frac\lambda2\norm{\beta_\lambda}^2\le n\log2$。
+(3) 分離する$\theta^*$をとる。任意の$t>0$で$J_0(\theta_\lambda)\le J_\lambda(\theta_\lambda)\le J_\lambda(t\theta^*)=J_0(t\theta^*)+\frac{\lambda t^2}2\norm{\beta^*}^2$。$\lambda\downarrow0$で上極限をとり、次に$t\to\infty$とすると$J_0(\theta_\lambda)\to0$。もし$\lambda_k\downarrow0$の列で$\norm{\beta_{\lambda_k}}$が有界なら、各区分の観測があるので、$J_0\le1$（十分大きい$k$）から\cref{thm:04-ridge}の証明と同じく$\beta_{0,\lambda_k}$も有界。部分列が$\theta_\infty$に収束し、連続性から$J_0(\theta_\infty)=0$となるが、$J_0>0$に反する。よって$\norm{\beta_\lambda}\to\infty$。
+
+\textbf{採点基準}（10点）：(1) 切片に罰則がないことを使って勾配を$0$にする（2点）。(2) $\theta=0$との比較（2点）。(3) $\inf J_0=0$を使って$J_0(\theta_\lambda)\to0$（3点）、切片の有界性と部分列で矛盾を導く（3点）。
+\end{kaitou}
+
+\begin{kaitou}{enshu:04-C3}
+(1) $\varphi$は$m\le0$で$1-2m$、$0\le m\le2$で$1-m/2$、$m\ge2$で$0$の折れ線である。$C_\eta(\alpha)$の傾きは、$\alpha$の区間ごとに次のとおり。
+\begin{center}\small
+\begin{tabular}{ccccc}
+\toprule
+$\alpha$ & $(-\infty,-2)$ & $(-2,0)$ & $(0,2)$ & $(2,\infty)$ \\
+\midrule
+傾き & $-2\eta$ & $\frac12-\frac52\eta$ & $2-\frac52\eta$ & $2(1-\eta)$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+$C_\eta$は凸なので、傾きが負から正に変わる所が最小点である。$\eta=0$：傾きは$0,\frac12,2,2$なので$(-\infty,-2]$。$0<\eta<\frac15$：$\{-2\}$。$\eta=\frac15$：$[-2,0]$。$\frac15<\eta<\frac45$：$\{0\}$。$\eta=\frac45$：$[0,2]$。$\frac45<\eta<1$：$\{2\}$。$\eta=1$：$[2,\infty)$。
+(2) $\eta=0.7$の最小点は$0$だけで、$c=\ind_{\{f>0\}}=0$。超過分は$\abs{2\eta-1}=\mathbf{0.4}$。
+(3) (2)の母集団、$f=0$、$c=0$は$(2c-1)f\ge0$をみたし、$R_\varphi(f)-R_\varphi^*=0$で$R(c)-R^*=0.4$。不等式があれば$\psi(0.4)\le0$となり、$\psi(0.4)>0$に反する。\cref{thm:04-convex}の条件（$0$での微分可能性）だけが欠けている。
+
+\textbf{採点基準}（10点）：(1) 折れ線の傾きを区間ごとに出す（3点）、端の$\eta=0,1$と傾きが$0$になる$\eta=\frac15,\frac45$を含めて最小点の全体を書く（4点）。(2)（1点）。(3) 超過$\varphi$リスクが$0$で誤りの超過が正の例を示して矛盾を導く（2点）。
+\end{kaitou}
+
 % ===== 99_bib.tex =====
 \clearpage
 \begin{thebibliography}{99}
@@ -1800,9 +2477,21 @@ scikit-learn developers, \texttt{sklearn.linear\_model.Ridge}（公式の文書�
 \bibitem{sklearnenet}
 scikit-learn developers, \texttt{sklearn.linear\_model.ElasticNet}（公式の文書）, \url{https://scikit-learn.org/stable/modules/generated/sklearn.linear_model.ElasticNet.html}.
 
+\bibitem{bartlett2006}
+P. L. Bartlett, M. I. Jordan, J. D. McAuliffe, Convexity, classification, and risk bounds, \emph{Journal of the American Statistical Association} \textbf{101} (2006), 138--156.
+
+\bibitem{efron1975}
+B. Efron, The efficiency of logistic regression compared to normal discriminant analysis, \emph{Journal of the American Statistical Association} \textbf{70} (1975), 892--898.
+
+\bibitem{albert1984}
+A. Albert, J. A. Anderson, On the existence of maximum likelihood estimates in logistic regression models, \emph{Biometrika} \textbf{71} (1984), 1--10.
+
+\bibitem{zhang2004}
+T. Zhang, Statistical behavior and consistency of classification methods based on convex risk minimization, \emph{The Annals of Statistics} \textbf{32} (2004), 56--85.
+
 \end{thebibliography}
 
 \bigskip
-\noindent 上の文献は、著者、題名、誌名または出版社、年を2つの情報源で確かめた。本文は読んでいないので、定理の番号や頁は挙げない（雑誌論文の頁は書誌の一部である）。本書の証明は、これらに依存せず独立に書いた。ただし scikit-learn の2つの文書は、該当する頁の目的関数と引数の説明を読んだ（2026-12-26参照）。
+\noindent 上の文献は、著者、題名、誌名または出版社、年を2つの情報源で確かめた。本文は読んでいないので、定理の番号や頁は挙げない（雑誌論文の頁は書誌の一部である）。本書の証明は、これらに依存せず独立に書いた。ただし、バートレットらの論文は同じ著者の技術報告版の定義と定理を、エフロンの論文は要約と効率の表の部分を読んだ。scikit-learn の2つの文書は、該当する頁の目的関数と引数の説明を読んだ（2026-12-26参照）。
 
 \end{document}

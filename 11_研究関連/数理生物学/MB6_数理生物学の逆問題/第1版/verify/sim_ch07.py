@@ -14,11 +14,16 @@
     区間は log theta のワルド型（観測情報行列）。AR(1)は切片なしの回帰、区間は
     phi_hat +- 1.96 sqrt((1-phi_hat^2)/n) を theta に変換する。
 合否の基準（3つの種のすべてで）
-  実験1: 正しい区間の被覆率が 0.95 +- 4SE。点の観測の区間の被覆率が 0.5 未満。
-         点の観測の推定値の平均が 2/3 +- 4SE、正しい推定値の平均が 1 +- 4SE。
+  初めの版は理論値との比較を 4SE にしていた。独立検証の後（結果を見た後）に、設計書の 3SE にそろえ、
+  隣り合う増分の相関 1/4 の集計と、実験2を n=4000 にした実験2c を加えた。
+  実験1: 正しい区間の被覆率が 0.95 +- 3SE。点の観測の区間の被覆率が 0.5 未満。
+         点の観測の推定値の平均が 2/3 +- 3SE、正しい推定値の平均が 1 +- 3SE。
+         隣り合う増分の相関（反復をまとめた比）が 1/4 +- 3SE。
          点の観測の推定値の分散が (9n-1)/(9n^2) の 1 +- 0.05 倍。
   実験2: AR(1)の theta の平均が、PR9 定理6.10 の極限 theta_a から 0.02 以内。その区間の被覆率が 0.2 未満。
-         正しい推定の収束した割合が 0.99 以上、収束したものの被覆率が 0.95 +- 4SE、theta の平均が 1 +- 0.05。
+         正しい推定の収束した割合が 0.99 以上、収束したものの被覆率が 0.95 +- 3SE、theta の平均が 1 +- 0.05。
+         theta の平均と 1 の差が 3SE を超える場合は、最尤推定量の有限標本の偏りかを実験2cで調べる。
+  実験2c: n=4000（ほかは実験2と同じ）。theta の平均が 1 +- 3SE。
   実験1b: 基準は置かず、偏りと被覆率を報告する（理論値 E[s_hat]/s は計算して並べる）。
 失敗条件
   いずれかの基準を満たさなければ非0で終了する。
@@ -56,10 +61,13 @@ def exp1(seed, w):
     M = (2 / 3) * np.eye(N1) + (1 / 6) * (np.eye(N1, k=1) + np.eye(N1, k=-1))
     Minv = np.linalg.inv(M)
     s_naive = np.sum(D * D, axis=1) / N1
+    cross = np.sum(D[:, 1:] * D[:, :-1], axis=1) / (N1 - 1)
+    corr = cross.mean() / s_naive.mean()
+    se_corr = (cross - corr * s_naive).std(ddof=1) / np.sqrt(R1) / s_naive.mean()
     s_ml = np.einsum("ri,ij,rj->r", D, Minv, D) / N1
     lo, hi = N1 / chi2.ppf(0.975, N1), N1 / chi2.ppf(0.025, N1)
     cov = lambda s: np.mean((s * lo <= 1) & (1 <= s * hi))
-    return dict(m_naive=s_naive.mean(), v_naive=s_naive.var(ddof=1), m_ml=s_ml.mean(),
+    return dict(corr=corr, se_corr=se_corr, m_naive=s_naive.mean(), v_naive=s_naive.var(ddof=1), m_ml=s_ml.mean(),
                 se_naive=s_naive.std(ddof=1) / np.sqrt(R1), se_ml=s_ml.std(ddof=1) / np.sqrt(R1),
                 c_naive=cov(s_naive), c_ml=cov(s_ml))
 
@@ -76,12 +84,12 @@ def step_cov(th, s2, dt):
     return ph, (1 - ph) / th, qxx, qxj, qjj
 
 
-def simulate(rng):
+def simulate(rng, n):
     ph, h, qxx, qxj, qjj = step_cov(TH, SIG2, DT)
     L = np.linalg.cholesky(np.array([[qxx, qxj], [qxj, qjj]]))
     x = np.sqrt(SIG2 / (2 * TH)) * rng.standard_normal(R2)
-    Z = np.empty((R2, N2))
-    for i in range(N2):
+    Z = np.empty((R2, n))
+    for i in range(n):
         e = L @ rng.standard_normal((2, R2))
         Z[:, i] = (h * x + e[1]) / DT
         x = ph * x + e[0]
@@ -118,12 +126,12 @@ def derivs(p, Z, e=1e-4):
     return g, H
 
 
-def exp2(seed):
+def exp2(seed, n_obs=N2):
     rng = np.random.default_rng(np.random.SeedSequence(seed))
-    Z = simulate(rng)
+    Z = simulate(rng, n_obs)
     # 点の観測とみなす AR(1)
     ph = np.sum(Z[:, 1:] * Z[:, :-1], 1) / np.sum(Z[:, :-1] ** 2, 1)
-    n = N2 - 1
+    n = n_obs - 1
     half = 1.96 * np.sqrt((1 - ph**2) / n)
     th_w = -np.log(ph) / DT
     cov_w = np.mean((-np.log(ph + half) / DT <= TH) & (TH <= -np.log(ph - half) / DT))
@@ -135,7 +143,7 @@ def exp2(seed):
         step = np.stack([(H[:, 1, 1] * g[:, 0] - H[:, 0, 1] * g[:, 1]) / det,
                          (H[:, 0, 0] * g[:, 1] - H[:, 0, 1] * g[:, 0]) / det], 1)
         bad = ~((det > 0) & (H[:, 0, 0] < 0))
-        step[bad] = -g[bad] / N2
+        step[bad] = -g[bad] / n_obs
         p = p - np.clip(step, -0.5, 0.5)
     g, H = derivs(p, Z)
     det = H[:, 0, 0] * H[:, 1, 1] - H[:, 0, 1] ** 2
@@ -153,14 +161,17 @@ def main():
         a = list(ex.map(partial(exp1, w=1.0), S1))
         b = list(ex.map(partial(exp1, w=0.5), S1))
         c = list(ex.map(exp2, S2))
+        d = list(ex.map(partial(exp2, n_obs=4 * N2), S2))
     se_cov = np.sqrt(0.95 * 0.05 / R1)
     v_th = (9 * N1 - 1) / (9 * N1**2)
     for s, r in zip(S1, a):
         print(f"exp1 seed {s}: naive mean {r['m_naive']:.4f} (SE {r['se_naive']:.4f}) var/theory {r['v_naive']/v_th:.3f} "
-              f"cover {r['c_naive']:.4f} | exact mean {r['m_ml']:.4f} (SE {r['se_ml']:.4f}) cover {r['c_ml']:.4f}")
-        for name, cond in [("cov_ml", abs(r["c_ml"] - 0.95) <= 4 * se_cov), ("cov_naive", r["c_naive"] < 0.5),
-                           ("mean_naive", abs(r["m_naive"] - 2 / 3) <= 4 * r["se_naive"]),
-                           ("mean_ml", abs(r["m_ml"] - 1) <= 4 * r["se_ml"]),
+              f"cover {r['c_naive']:.4f} | exact mean {r['m_ml']:.4f} (SE {r['se_ml']:.4f}) cover {r['c_ml']:.4f} | "
+              f"adjacent corr {r['corr']:.4f} (SE {r['se_corr']:.4f})")
+        for name, cond in [("cov_ml", abs(r["c_ml"] - 0.95) <= 3 * se_cov), ("cov_naive", r["c_naive"] < 0.5),
+                           ("mean_naive", abs(r["m_naive"] - 2 / 3) <= 3 * r["se_naive"]),
+                           ("mean_ml", abs(r["m_ml"] - 1) <= 3 * r["se_ml"]),
+                           ("adj_corr", abs(r["corr"] - 0.25) <= 3 * r["se_corr"]),
                            ("var_naive", abs(r["v_naive"] / v_th - 1) <= 0.05)]:
             if not cond:
                 fail.append(f"exp1 {s} {name}")
@@ -179,10 +190,15 @@ def main():
         print(f"exp2 seed {s}: AR1 mean {r['m_w']:.4f} (SE {r['se_w']:.4f}) cover {r['c_w']:.3f} | "
               f"Kalman mean {r['m_c']:.4f} (SE {r['se_c']:.4f}) cover {r['c_c']:.3f} conv {r['ok']:.3f}")
         for name, cond in [("ar_mean", abs(r["m_w"] - th_a) <= 0.02), ("ar_cov", r["c_w"] < 0.2),
-                           ("conv", r["ok"] >= 0.99), ("kf_cov", abs(r["c_c"] - 0.95) <= 4 * se2),
+                           ("conv", r["ok"] >= 0.99), ("kf_cov", abs(r["c_c"] - 0.95) <= 3 * se2),
                            ("kf_mean", abs(r["m_c"] - TH) <= 0.05)]:
             if not cond:
                 fail.append(f"exp2 {s} {name}")
+    for s, r in zip(S2, d):
+        print(f"exp2c n=4000 seed {s}: AR1 mean {r['m_w']:.4f} (SE {r['se_w']:.4f}) | "
+              f"Kalman mean {r['m_c']:.4f} (SE {r['se_c']:.4f}) cover {r['c_c']:.3f} conv {r['ok']:.3f}")
+        if not (r["ok"] >= 0.99 and abs(r["m_c"] - TH) <= 3 * r["se_c"]):
+            fail.append(f"exp2c {s} kf_mean")
     if fail:
         print("FAIL:", fail)
         sys.exit(1)

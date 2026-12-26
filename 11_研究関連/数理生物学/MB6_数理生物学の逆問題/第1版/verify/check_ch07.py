@@ -159,6 +159,30 @@ for th, de in [(1.0, 0.3), (0.3, 1.0), (0.8, 0.8), (2.0, 5.0)]:
     mean = lambda th, de, mu: kap * mu / de
     var = lambda th, de: kap**2 * sg**2 / (2 * th * de * (th + de))
     close("swap", [mean(th, de, mu), var(th, de)], [mean(de, th, mu * th / de), var(de, th)])
+# theta=delta: (1,-1,-mu/theta0,0) の向きでは平均と自己共分散が1次で変わらない
+def law(th, de, mu):
+    a = [2.0 * mu / de, 2.0**2 * 1.1**2 / (2 * th * de * (th + de))]
+    for u in (0.3, 1.0, 2.5):
+        f = (1 + th * u) * math.exp(-th * u) if th == de else (th * math.exp(-de * u) - de * math.exp(-th * u)) / (th - de)
+        a.append(a[1] * f)
+    return np.array(a)
+
+
+t0, mu0, h = 0.8, 3.0, 1e-4
+d1 = (law(t0 + h, t0 - h, mu0 - h * mu0 / t0) - law(t0 - h, t0 + h, mu0 + h * mu0 / t0)) / (2 * h)
+ok("theta=delta null direction", np.max(np.abs(d1)) < 1e-5)
+close("theta=delta swap pair", law(t0 + 0.1, t0 - 0.1, mu0), law(t0 - 0.1, t0 + 0.1, mu0 * (t0 + 0.1) / (t0 - 0.1)))
+# オイラー近似でも tau=0 の予測誤差の分散 S_i は i>=2 で (kappa*Delta)^2 sigma^2 Delta 以上
+th, de, kap, sg, D = 1.0, 0.5, 1.5, 0.7, 0.2
+F = np.array([[1 - th * D, 0.0], [kap * D, 1 - de * D]])
+P = np.eye(2)
+H = np.array([0.0, 1.0])
+for i in range(1, 8):
+    Pp = F @ P @ F.T + np.diag([sg**2 * D, 0.0])
+    S = H @ Pp @ H
+    ok("euler S_i", S > 0 if i == 1 else S >= (kap * D) ** 2 * sg**2 * D * (1 - 1e-9))
+    K = Pp @ H / S
+    P = Pp - np.outer(K, H @ Pp)
 # R0=0 の分散の立ち上がり
 th, de, kap, sg = 1.0, 3.0, 1.5, 1.0
 v = sg**2 / (2 * th)
@@ -308,7 +332,7 @@ close("ex Q", Q, [[0.5411, 0.1735], [0.1735, 0.0782]], 2e-3)
 S = Q[1, 1] + 0.01
 K = Q[:, 1] / S
 close("ex m1", K * 0.5, [0.983, 0.443], 2e-3)
-close("ex P1", Q - np.outer(Q[:, 1], Q[:, 1]) / S, [[0.200, 0.020], [0.020, 0.0089]], 3e-2)
+close("ex P1", Q - np.outer(Q[:, 1], Q[:, 1]) / S, [[0.200, 0.020], [0.020, 0.0089]], 5e-4)
 close("ex Phi", expm(A)[1, 0], 0.3607, 1e-3)
 # 重み付き平均の分散
 th, de = 1.3, 0.4

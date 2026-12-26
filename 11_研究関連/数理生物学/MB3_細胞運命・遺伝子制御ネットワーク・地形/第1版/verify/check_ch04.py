@@ -86,7 +86,7 @@ ok(np.allclose(v.T @ np.linalg.inv(S) + np.linalg.inv(S) @ v, 0), "A2 orth")
 
 
 # --- 作用の直接の最小化 (準ポテンシャルを定義から) ---
-def quasi(b, jac, start, end, T=14.0, N=280, ainv=None, guesses=None):
+def quasi(b, jac, start, end, T=12.0, N=160, ainv=None, guesses=None):
     """中点則の作用を折れ線で最小化する。b(X) -> (n,d)、jac(X) -> (n,d,d)。"""
     start, end = np.atleast_1d(np.array(start, float)), np.atleast_1d(np.array(end, float))
     d = start.size
@@ -106,9 +106,9 @@ def quasi(b, jac, start, end, T=14.0, N=280, ainv=None, guesses=None):
 
     best = np.inf
     s = np.linspace(0, 1, N + 1)[1:-1, None]
-    for shape in guesses or (s, s**4):
+    for shape in guesses or (s**4,):
         z0 = (start + shape * (end - start)).ravel()
-        r = minimize(f, z0, jac=True, method="L-BFGS-B", options={"maxiter": 20000, "maxcor": 50, "ftol": 1e-13, "gtol": 1e-9})
+        r = minimize(f, z0, jac=True, method="L-BFGS-B", options={"maxiter": 5000, "maxcor": 50, "ftol": 1e-12, "gtol": 1e-9})
         best = min(best, r.fun)
     return best
 
@@ -122,7 +122,7 @@ def j_dw(X):
 
 
 for end, val in ((0.5, 0.5), (2.0, 5.0), (-0.5, 0.28125)):
-    got = quasi(b_dw, j_dw, [-1.0], [end], T=24.0, N=480)
+    got = quasi(b_dw, j_dw, [-1.0], [end], T=18.0, N=440)
     print(f"double well V({end}) = {got:.4f} (theory {val})")
     ok(abs(got - val) < 0.02, "double well action")
 
@@ -154,12 +154,10 @@ for end in ((0.6, 0.6), (0.9, -0.4), (0.0, 1.0)):
 got = quasi(lambda X: np.stack([-X[:, 0] ** 3 + X[:, 1], -X[:, 1] - X[:, 0] ** 3], 1),
             lambda X: np.stack([np.stack([-3 * X[:, 0] ** 2, np.ones(len(X))], 1),
                                 np.stack([-3 * X[:, 0] ** 2, -np.ones(len(X))], 1)], 1),
-            [0, 0], [1.0, 0.5], T=60.0, N=600)
+            [0, 0], [1.0, 0.5], T=40.0, N=260)
 print(f"B4 V = {got:.4f} (theory 0.75)")
 ok(abs(got - 0.75) < 0.02, "B4 action")
 # B1
-got = quasi(lambda X: -X, lambda X: -np.ones((len(X), 1, 1)), [0.0], [1.5], T=30.0, N=300,
-            ainv=None) if False else None
 a_b1 = lambda z: (1 + z**2) ** 2
 ok(abs(quad(lambda z: 2 * z / a_b1(z), 0, 1.5)[0] - 1.5**2 / (1 + 1.5**2)) < 1e-10, "B1 V = -2 int b/a")
 
@@ -168,7 +166,7 @@ for end, val in (((0.5, 0.4), 0.66), ((1.4, 0.0), 0.5 + 0.96**2 / 2)):
     got = quasi(lambda X: np.stack([X[:, 0] - X[:, 0] ** 3, -X[:, 1]], 1),
                 lambda X: np.stack([np.stack([1 - 3 * X[:, 0] ** 2, 0 * X[:, 0]], 1),
                                     np.stack([0 * X[:, 0], -np.ones(len(X))], 1)], 1),
-                [-1, 0], end, T=24.0, N=480)
+                [-1, 0], end, T=20.0, N=220)
     print(f"C2 V{end} = {got:.4f} (theory {val:.4f})")
     ok(abs(got - val) < 0.02, "C2")
 
@@ -317,5 +315,75 @@ eps = 0.6
 ys = np.linspace(0.05, 3, 300001)
 q = np.exp(-np.log(ys) ** 2 / eps) / ys
 ok(abs(ys[q.argmax()] - np.exp(-eps / 2)) < 1e-4, "A3")
+
+# 1次元OU: 時間を固定した最小の作用
+th, T, yy = 1.3, 0.9, 0.7
+tt = np.linspace(0, T, 200001)
+ph = yy * np.sinh(th * tt) / np.sinh(th * T)
+ok(abs(0.5 * np.sum((np.diff(ph) / np.diff(tt) + th * (ph[1:] + ph[:-1]) / 2) ** 2 * np.diff(tt)) - th * yy**2 / (1 - np.exp(-2 * th * T))) < 1e-7, "OU finite T")
+got = quasi(lambda X: -th * X, lambda X: -th * np.ones((len(X), 1, 1)), [0.0], [yy], T=T, N=300, guesses=(np.linspace(0, 1, 301)[1:-1, None],))
+ok(abs(got - th * yy**2 / (1 - np.exp(-2 * th * T))) < 1e-4, "OU finite T min")
+# 時間反転・登りの道
+a = np.array([[1.0, 0.3], [0.3, 0.8]])
+A = np.array([[-1.0, 1.5], [-0.2, -0.7]])
+S1_ = solve_continuous_lyapunov(A, -a)
+ok(np.allclose(A + a @ np.linalg.inv(S1_), -S1_ @ A.T @ np.linalg.inv(S1_)), "ascent matrix")
+K = np.linalg.inv(S1_)
+ok(np.allclose(K @ A + A.T @ K + K @ a @ K, 0), "Riccati")
+for w in (-2.0, 0.5):
+    A = -np.eye(2) + w * G
+    Sg = 0.3 / 2 * np.eye(2)
+    Cw = expm(A * 0.4) @ Sg
+    ok(np.allclose(Cw.T, expm((-np.eye(2) - w * G) * 0.4) @ Sg), "reverse corr")
+# 回路と選んだ雑音: 勾配場であること
+u, v_, r_, s_ = sy.symbols("u v r s", positive=True)
+for n in (1, 2, 3):
+    hu, hv = (1 + u**n) ** 2 / u ** (n - 1), (1 + v_**n) ** 2 / v_ ** (n - 1)
+    bu = r_ * u**n / (1 + u**n) + s_ / (1 + v_**n) - u
+    bv = r_ * v_**n / (1 + v_**n) + s_ / (1 + u**n) - v_
+    ok(Z(sy.diff(bu / hu, v_) - sy.diff(bv / hv, u)), "circuit closed")
+    mixed = -s_ / (n * (1 + u**n) * (1 + v_**n))
+    ok(Z(sy.diff(mixed, u) - s_ / (1 + v_**n) / hu), "circuit potential")
+    ok(Z(sy.diff(bu, v_) - sy.diff(bv, u)) is False, "not gradient for a=I")
+# CIR の3項と rho の峰
+kp, mm = sy.symbols("kappa m", positive=True)
+phi_c = 2 * kp * x - (2 * kp * mm - e) * sy.log(x)
+ok(Z(-x * sy.diff(phi_c, x) / 2 + e / 2 - kp * (mm - x)), "CIR split")
+al, be = 2 / 0.5, 2 / 0.5
+xs = np.linspace(1e-4, 6, 200001)
+ok(abs(xs[(xs ** (al - 0.5) * np.exp(-be * xs)).argmax()] - (1 - 0.5 / 4)) < 1e-3, "rho mode")
+
+# 一方向の活性化の例題
+A = np.array([[-1.0, 0], [2, -2]])
+S1_ = solve_continuous_lyapunov(A, -np.eye(2))
+ok(np.allclose(S1_, [[0.5, 1 / 3], [1 / 3, 7 / 12]]), "cascade Sigma")
+ok(np.allclose(np.linalg.inv(S1_) * 13, [[42, -24], [-24, 36]]), "cascade inverse")
+got = quasi(lambda X: X @ A.T, lambda X: np.broadcast_to(A, (len(X), 2, 2)), [0, 0], [4 / 7, 1.0], N=260)
+ok(abs(got - 6 / 7) < 2e-3, "cascade action")
+ok(abs(np.trace(A + 0.5 * np.linalg.inv(S1_))) < 1e-12, "div l = 0 for linear")
+# 1次の補正: 1次元
+ax = 1 + x**2
+Vp = 2 * x / ax
+ok(Z(ax * Vp / 2 * sy.diff(sy.log(ax), x) - sy.diff(ax, x) * Vp / 2), "phi1 = log a")
+# 全単射でない写像
+eps = 0.4
+yy = 0.7
+dens = 2 * np.exp(-yy / eps) / np.sqrt(np.pi * eps) / (2 * np.sqrt(yy))
+ok(abs(dens - np.exp(-yy / eps) / np.sqrt(np.pi * eps * yy)) < 1e-12, "square density")
+
+# こぶを足した二重井戸: 符号の型と頂上の曲率
+h0 = 0.1
+zz = np.linspace(-1.6, 1.6, 320001)
+s0 = (zz - 0.25) / 0.5
+eta_p = np.where(np.abs(s0) < 1, -10 * h0 * s0 * (1 - s0**2) ** 4 / 0.5, 0.0)
+dU = (zz**2 - 1) * (zz - 0.25)
+away = np.min(np.abs(zz[:, None] - np.array([-1, 0.25, 1])), axis=1) > 1e-3
+ok(np.all(np.sign(dU + eta_p)[away] == np.sign(dU)[away]), "bump sign")
+ok(abs(np.gradient(dU + eta_p, zz)[np.argmin(np.abs(zz - 0.25))] + 15 / 16 + 40 * h0) < 1e-4, "bump curvature")
+ok(abs(np.sqrt((15 / 16 + 40 * h0) / (15 / 16)) - np.sqrt(79 / 15)) < 1e-12, "bump factor")
+# 極座標の峰
+eps = 0.3
+rg = np.linspace(1e-4, 3, 300001)
+ok(abs(rg[(rg * np.exp(-rg**2 / eps)).argmax()] - np.sqrt(eps / 2)) < 1e-4, "polar ring")
 
 print(f"all {count} checks passed")

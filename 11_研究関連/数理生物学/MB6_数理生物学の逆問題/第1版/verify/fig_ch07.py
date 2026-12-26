@@ -86,7 +86,7 @@ ax.plot(t, 10.0 * zfast[:, 1] / kap, color="#1f4e79", lw=1.1, label="寿命が�
 ax.plot(t, 0.1 * zslow[:, 1] / kap, color="#a12a2a", lw=1.4, label="寿命が長い (δ=0.1)")
 ax.set_xlabel("時刻")
 ax.legend(fontsize=8, ncol=3, loc="upper center")
-ax.set_ylim(0, 20)
+ax.set_ylim(0, 25)
 fig.tight_layout()
 fig.savefig(FIGS / "ch07_reporter.pdf")
 print("saved", FIGS)

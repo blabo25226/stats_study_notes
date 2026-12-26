@@ -410,4 +410,53 @@ for kp_, km_ in ((10.0, 1.0), (2.0, 1.5), (5.0, 1e-9)):
     D1 = quad(lambda w: Sf(w) - 2 * X2(w) / w, 0, np.inf, limit=800)[0] / np.pi
     check("D1", D1, 2 / 9 * b2**2 / (a2**2 + b2**2), 1e-7)
 
+# D1: 一般の theta（qr の theta は本文の率の作り方）
+for kp, km in ((10.0, 1.0), (2.0, 5.0), (1.0, 1e-9), (3.0, 1.0)):
+    K_, d_ = kp + km, kp - km
+    a_, b_ = 1.5 * K_, np.sqrt(3) / 2 * d_
+    for th in (0.0, 0.3, 0.5, 1.0):
+        q1_ = u3 @ (qr(h, th) - qr(-h, th)) / (2 * h) / beta
+        check("D1 piQ1", q1_, np.array([K_, -(1 - th) * kp - th * km, -th * kp - (1 - th) * km]) / 3, 1e-6)
+        ph = lambda u: q1_ @ expm(u * qr(0)) @ e0
+        check("D1 phi", ph(0.13), 2 / 9 * np.exp(-a_ * 0.13) * (a_ * np.cos(b_ * 0.13) + (1 - 2 * th) * b_ * np.sin(b_ * 0.13)), 1e-6)
+        chi0_ = quad(ph, 0, 40 / a_, limit=400)[0]
+        check("D1 int", 2 / 9 - chi0_, 4 * th * d_**2 / (9 * (3 * K_**2 + d_**2)), 1e-6)
+# 跳びの過程のグリーン・久保：2経路の4状態
+ng = 4
+pig = rng.uniform(0.5, 2, ng)
+pig /= pig.sum()
+w0g, dg = np.zeros((2, ng, ng)), np.zeros((2, 2, ng, ng))
+for l in range(2):
+    S_ = rng.uniform(0.2, 1.5, (ng, ng))
+    w0g[l] = (S_ + S_.T) / 2 / pig[:, None]
+    np.fill_diagonal(w0g[l], 0)
+    for i in range(2):
+        D_ = rng.uniform(-1, 1, (ng, ng))
+        dg[i, l] = D_ - D_.T
+
+
+def gen_g(X):
+    w = sum(w0g[l] * np.exp((X[0] * dg[0, l] + X[1] * dg[1, l]) / 2) for l in range(2))
+    return w - np.diag(w.sum(1))
+
+
+def flux(X):
+    q = gen_g(X)
+    M_ = q.copy()
+    M_[:, -1] = 1
+    p = np.linalg.solve(M_.T, np.eye(ng)[-1])
+    return np.array([sum((p[:, None] * w0g[l] * np.exp((X[0] * dg[0, l] + X[1] * dg[1, l]) / 2) * dg[i, l]).sum()
+                         for l in range(2)) for i in range(2)])
+
+
+Qg = gen_g((0, 0))
+vg = [sum((w0g[l] * dg[i, l]).sum(1) for l in range(2)) for i in range(2)]
+proj = np.outer(np.ones(ng), pig)
+for i in range(2):
+    for j in range(2):
+        Mij = sum((pig[:, None] * w0g[l] * dg[i, l] * dg[j, l]).sum() for l in range(2))
+        integ = (pig * vg[i]) @ np.linalg.solve(proj - Qg, vg[j])
+        e_ = np.eye(2)[j] * h
+        check("GK L", (flux(e_)[i] - flux(-e_)[i]) / (2 * h), Mij / 2 - integ, 1e-7)
+
 print(f"all {n_ok} checks passed")

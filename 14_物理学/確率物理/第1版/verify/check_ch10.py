@@ -264,4 +264,74 @@ close(th["ER"], 1, 1e-12)
 assert abs(th["EexpW"] - 1) > 0.1
 for k, v in th.items():
     print(f"  theory {k} = {v:.6f}")
+# ---- 8. 査読後に足した内容の確認
+# 反例10-inwell の操作（L を大きくした準静的な値）
+L = 40.0
+F_start = -np.log(2 + 14 * np.exp(-L))
+F_end = -np.log(8 + 8 * np.exp(-L))
+close(F_end - F_start, -np.log(4), 1e-12)
+# 演習10-B5
+w1, w2, w3 = 0.1 * np.log(9), np.log(1.1), -0.01 * np.log(99)
+close(quad(lambda D: 1 / (1 + np.exp(D)), np.log(9), np.log(99))[0], w2)
+close(w1 + w2 + w3, h(0.1) - h(0.01))
+close(h(0.1) - h(0.01), 0.269, 5e-4)
+# 演習10-D1: 直線の操作の終点と、届くための条件
+from scipy.optimize import brentq
+De = brentq(lambda D: ramp(5.0, D)[0] - 0.01, 4.6, 40)
+close(De, 8.97, 0.01)
+assert 0.5 * np.exp(-3.9) > 0.01 > 0.5 * np.exp(-3.92)
+# 図10-heat の左端: 熱は nu t_f が約4で最大
+heats = [ramp(tf, np.log(99))[1] for tf in (0.01, 2, 3, 4, 6)]
+assert heats[0] < 0.02 and heats[1] < heats[2] < heats[3] > heats[4], heats
+# 10.9節の g の方程式
+def g_solve(e, D, TF, with_I, weighted=True):
+    m = 0
+    jump = np.array([0.0, D])
+    p = np.array([1 - e, e])
+    start = np.where(p > 0, 0.5, 0.0) if with_I else p
+    def f(t, y):
+        E = np.array([0.0, D * (1 - t / TF)])
+        pi = np.exp(-E) / np.exp(-E).sum()
+        dE = np.array([0.0, -D / TF])
+        return pi * y.sum() - y - dE * y
+    return solve_ivp(f, (0, TF), start * np.exp(-jump), rtol=1e-12, atol=1e-14).y[:, -1].sum()
+
+
+close(g_solve(0.1, np.log(9), 2.0, True), 1, 1e-9)
+close(g_solve(0.1, np.log(9), 2.0, False), th["EexpW"], 1e-9)
+close(g_solve(0.0, 2.0, 2.0, True), th["ER0"], 1e-9)
+# 演習10-C3: 離散の時間の模型（3状態、3段、測定は1段目の後）
+rng = np.random.default_rng(7)
+def metro(E, K):
+    T = K * np.minimum(1, np.exp(-(E[None, :] - E[:, None])))
+    np.fill_diagonal(T, 0)
+    np.fill_diagonal(T, 1 - T.sum(1))
+    return T
+
+
+A = rng.uniform(0, 0.5, (3, 3)); K = (A + A.T) / 2
+E0, E1 = rng.normal(0, 1, 3), rng.normal(0, 1, 3)
+Em = rng.normal(0, 1, (2, 2, 3))
+P = np.array([[0.7, 0.3], [0.2, 0.8], [1.0, 0.0]])
+pj = gibbs(E0)[0] @ metro(E1, K)
+pm = pj @ P
+lhs = lhsW = chi = G = 0.0
+for m in range(2):
+    E = [E0, E1, Em[m, 0], Em[m, 1]]
+    dF = gibbs(E[3])[1] - gibbs(E0)[1]
+    for x0, x1, x2, x3 in np.ndindex(3, 3, 3, 3):
+        x = (x0, x1, x2, x3)
+        path = np.prod([metro(E[k], K)[x[k - 1], x[k]] for k in (1, 2, 3)])
+        work = sum(E[k][x[k - 1]] - E[k - 1][x[k - 1]] for k in (1, 2, 3))
+        PF = gibbs(E0)[0][x0] * path * P[x1, m]
+        PR = pm[m] * gibbs(E[3])[0][x3] * np.prod([metro(E[k], K)[x[k], x[k - 1]] for k in (1, 2, 3)])
+        if PF > 0:
+            lhs += PF * np.exp(-(work - dF) - np.log(P[x1, m] / pm[m]))
+            lhsW += PF * np.exp(-(work - dF))
+        else:
+            chi += PR
+        G += PR * P[x1, m] / pm[m]
+close(lhs, 1 - chi)
+close(lhsW, G)
+assert chi > 0
 print("ALL OK")

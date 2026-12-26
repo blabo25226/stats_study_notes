@@ -15,7 +15,7 @@ PARTS = WORK / "parts"
 OUT = WORK.parent / "細胞運命・遺伝子制御ネットワーク・地形.tex"
 BUILD = WORK.parent / "build_out"  # lualatex は非ASCIIの出力先を扱えないため
 
-CHAPTERS = [2, 3]  # 書けた章の番号を足していく
+CHAPTERS = [2, 3, 4]  # 書けた章の番号を足していく
 
 ORDER = [
     "00_preamble.tex",
