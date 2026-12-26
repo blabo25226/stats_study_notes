@@ -85,13 +85,13 @@ close([np.sqrt(v_mu), np.sqrt(v_fix), np.sqrt(v_iid)], [0.5002, 0.015, 0.01581],
 close(np.sqrt(2 / 3), 0.8165, 1e-4)
 close(0.75 * np.sqrt(2 / 3), 0.612, 1e-3)
 
-# ---- 系1.10: 2点分布の全列挙 ----
+# ---- 系1.9: 2点分布の全列挙 ----
 K = 4
 dist = [(-1.0, 0.5), (1.0, 0.5)]
 ev = sum(p * np.sum((np.array(v) - np.mean(v)) ** 2) / K**2 for v, p in enum_moments(dist, K))
 close(ev, (K - 1) / K * 1.0 / K)
 
-# ---- 例1.8 と 例1.14 ----
+# ---- 例1.7 と 例1.14 ----
 atoms = [((1, np.array([1.0])), 0.5), ((3, np.array([0.0, 0.0, 0.0])), 0.5)]
 
 
@@ -225,6 +225,25 @@ V, A, _ = sandwich(lambda y, z: np.array([(y - z[1]) ** 3 - z[0], y - z[1]]), np
 close(A[0, 1], 3 * mk[2], 1e-4)
 close(V[0, 0], mk[6] - mk[3] ** 2 - 6 * mk[2] * mk[4] + 9 * mk[2] ** 3, 1e-3)
 
+# ---- 演習 B2(b) の例外: {-1,0,1} の一様分布では mu を推定しても分散が同じ ----
+vals3 = np.array([-1.0, 0.0, 1.0])
+m2_, m4_, m6_ = (np.mean(vals3**k) for k in (2, 4, 6))
+close(m4_, 1.5 * m2_**2)
+atoms = [(y, 1 / 3) for y in vals3]
+V, A, _ = sandwich(lambda y, z: np.array([(y - z[1]) ** 3 - z[0], y - z[1]]), np.array([0.0, 0.0]), atoms)
+close(A[0, 1], 3 * m2_, 1e-4)
+close([V[0, 0], m6_], [2 / 3, 2 / 3], 1e-4)
+
+# ---- 反例1.11: U_eta が theta を含むと式(影響関数)の分散が合わない ----
+atoms = [((y, z), 0.25) for y in (-1.0, 3.0) for z in (0.0, 4.0)]
+EY, EZ, vy, vz = 1.0, 2.0, 4.0, 4.0
+V, A, B = sandwich(lambda o, t: np.array([o[0] + t[1] - t[0], o[1] + t[0] / 2 - t[1]]),
+                   np.array([2 * (EY + EZ), EY + 2 * EZ]), atoms)
+close(A, [[1, -1], [-0.5, 1]], 1e-5)
+close(V[0, 0], 4 * (vy + vz), 1e-5)
+Gam = A[0, 1] / A[1, 1]
+close((B[0, 0] - 2 * Gam * B[0, 1] + Gam**2 * B[1, 1]) / A[0, 0] ** 2, vy + vz, 1e-5)
+
 # ---- 演習 B3 ----
 ev = np.array([10, 20, 30, 40.0])
 p = ev.sum() / 400
@@ -299,7 +318,7 @@ for N in (1, 9):
             for e, pe in enum_moments([(-3.0, 0.5), (3.0, 0.5)], N))
     close(v, sb2 + s2 / N)
 
-# ---- 反例1.9 の分散の条件: E N は有限、E N^2 は発散（部分和） ----
+# ---- 反例1.8 の分散の条件: E N は有限、E N^2 は発散（部分和） ----
 k = np.arange(1, 10**6 + 1, dtype=float)
 assert np.sum(k**-2) < 1.645 and np.sum(1 / k) > 14
 count += 1
@@ -314,7 +333,7 @@ ybar = si / ni
 close(ybar.mean(), 14 / 3)
 close(((ybar - ybar.mean()) ** 2).sum() / 9, 78 / 81)
 
-# ---- 反例1.16（仮定を1つずつ外す）: 母集団の量を和で計算 ----
+# ---- 反例1.17（仮定を1つずつ外す）: 母集団の量を和で計算 ----
 # (a) MAR を外す: pi_hat -> P(R=1)=1/2
 ERY = sum(0.5 * q * y for y, q in ((1, 0.75), (0, 0.25)))
 close(0.5 * 0.75 + 0.5 * 0.25, 0.5)
@@ -331,5 +350,13 @@ close(0.5 * 0.75 * 1 / expit(lo * 1) + 0.5 * 0.375 * 0 / expit(lo * 2), 0.75)
 trunc = [1 - np.exp(-L) + (np.exp(L) - 1) for L in (5, 10, 20)]
 assert trunc[0] < trunc[1] < trunc[2] and trunc[2] > 1e8
 count += 1
+
+# ---- 演習1.D1: オイラー法の中心の偏りは Δ の程度 ----
+theta, s2 = 1.7, 0.8
+for D in (1e-2, 1e-3):
+    bias_th = -np.expm1(-theta * D) / D - theta
+    bias_s = s2 * (-np.expm1(-2 * theta * D)) / (2 * theta * D) - s2
+    close(bias_th / D, -theta**2 / 2, 2 * theta**3 * D / 6)
+    close(bias_s / D, -s2 * theta, 2 * s2 * theta**2 * D)
 print(f"OK: {count} checks")
 sys.exit(0)

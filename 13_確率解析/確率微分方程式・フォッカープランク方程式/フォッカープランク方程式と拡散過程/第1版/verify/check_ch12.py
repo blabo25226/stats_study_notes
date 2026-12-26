@@ -273,7 +273,7 @@ for gg_, vth_, t_ in [(2.0, 1.5, 0.3), (0.5, 1.0, 4.0)]:
     lhs = (1 - u_)**2 / gg_**2 * vth_ + Sigma_free(gg_, vth_, t_)[0, 0]
     ok(np.isclose(lhs, 2 * (vth_ / gg_) * (t_ - (1 - u_) / gg_)), "MSD")
 ok(np.isclose(np.sqrt(2 * 2.2e-13 * 2.3e-7), 3.2e-10, rtol=0.02), "球の各時刻の誤差")
-ok(np.isclose(np.sqrt(2 * 2.2e-13 * 2.3e-7 * np.log(1 / 2.3e-7)), 1.25e-9, rtol=0.05), "球の区間の目安")
+ok(np.isclose(np.sqrt(2 * 2.2e-13 * 2.3e-7 * np.log(1 / 2.3e-7)), 1.24e-9, rtol=0.01), "球の区間の目安（本文は有効2桁で1.2e-9）")
 # ばねの定常状態の相関（例）：phi'(t) を常微分方程式の数値解と比べる
 sol = solve_ivp(lambda s_, z: [z[1], -z[1] - z[0]], (0, 3.6), [1, 0], t_eval=np.linspace(0.1, 3.6, 30), rtol=1e-11, atol=1e-13)
 ok(np.allclose(sol.y[1], -(2 / np.sqrt(3)) * np.exp(-sol.t / 2) * np.sin(np.sqrt(3) * sol.t / 2), atol=1e-8), "phi'")
@@ -291,4 +291,10 @@ D_, U_ = sp.Function("D")(x_), sp.Function("U")(x_)
 p_ = D_**(a_ - 1) * sp.exp(-be_ * U_)
 J_ = (-be_ * D_ * U_.diff(x_) + a_ * D_.diff(x_)) * p_ - (D_ * p_).diff(x_)
 ok(sp.simplify(J_ / p_) == 0, "p_alpha の確率流")
+# B3：beta=1 では原点の 2 階微分が 0、x^4 の係数 beta/8-3/8 で極大
+xb_, bb_ = sp.symbols("xb bb")
+ell_ = -bb_ * sp.sqrt(1 + xb_**2) + sp.log(1 + xb_**2) - sp.log(2 + xb_**2)
+ser_ = sp.expand(sp.series(ell_, xb_, 0, 6).removeO())
+ok(sp.simplify(ser_.coeff(xb_, 2) - (1 - bb_) / 2) == 0, "B3 の 2 次の係数")
+ok(sp.simplify(ser_.coeff(xb_, 4) - (bb_ / 8 - sp.Rational(3, 8))) == 0, "B3 の 4 次の係数")
 print(f"check_ch12: すべて一致（{n_ok} 項目）")

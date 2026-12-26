@@ -279,5 +279,21 @@ L, D1, t3 = 1000.0, 1.0, 1.0
 res = optimize.minimize_scalar(lambda x: t3 + T_search(np.exp(x), t3, L, D1), bounds=(-8, 8), method="bounded")
 close(np.exp(res.x), t3, 0.02)
 
+# 演習 B5 と本文: 時間の比 1/(2 sqrt(f(1-f)))
+for f_ in (0.87, 0.99):
+    t1, t3 = f_, 1 - f_
+    close((t1 + t3) / np.sqrt(t1) / (2 * np.sqrt(t3)), 1 / (2 * np.sqrt(f_ * (1 - f_))), 1e-12)
+close(1 / (2 * np.sqrt(0.87 * 0.13)), 1.49, 3e-3)
+close(1 / (2 * np.sqrt(0.99 * 0.01)), 5.03, 3e-3)
+for f_ in ((2 - np.sqrt(3)) / 4, (2 + np.sqrt(3)) / 4):
+    close(1 / (2 * np.sqrt(f_ * (1 - f_))), 2.0, 1e-12)
+
+# 定理(受容体)(i): 更新報酬の中心極限定理の分散とデルタ法
+for a, b in ((1.0, 1.0), (3.0, 0.5), (0.2, 4.0)):
+    p = a / (a + b)
+    v = ((1 - p) ** 2 / b**2 + p**2 / a**2) / (1 / a + 1 / b)
+    close(v, 2 * p * (1 - p) / (a + b), 1e-12)
+    close(v / (p * (1 - p)) ** 2, 2 / (a * (1 - p)), 1e-12)
+
 print("check_ch02: all assertions passed")
 print("monitor ratio", {k: round(v, 4) for k, v in r.items()})

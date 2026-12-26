@@ -23,8 +23,9 @@ for C, lab, st, col in ((np.eye(2), "正確な値", "-", "k"), (np.diag([1, 1 - 
                         (eul, "オイラー型", "-.", "C3")):
     e = np.linalg.cholesky(C) @ circ
     axs[0].plot(e[0], e[1], st, color=col, label=lab, lw=1.2)
-axs[0].set_aspect("equal", adjustable="datalim")
-axs[0].set_ylim(-2.1, 2.9)
+axs[0].set_aspect("equal", adjustable="box")
+axs[0].set_xlim(-2.2, 2.2)
+axs[0].set_ylim(-2.0, 2.7)
 axs[0].set_xlabel(r"位置 $x$（$\sqrt{k_BT/\kappa}$）")
 axs[0].set_ylabel(r"速度 $v$（$\sqrt{k_BT/m}$）")
 axs[0].set_title(r"定常の広がり（$h\omega_0=0.5$、$\gamma h/m=1$）", fontsize=8.5)

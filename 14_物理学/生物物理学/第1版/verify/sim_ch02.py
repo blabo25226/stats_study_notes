@@ -2,7 +2,8 @@
 
 実行の前に固定した設定
   シード 301, 302, 303（SeedSequence(seed) から実験ごとに子を作る）
-  合否: |3シードの平均 - 理論値| <= 3*標準誤差（シード間の平均の標準誤差は各シードの推定の標準誤差から合成） + 理論値の3%
+  合否: |3シードの平均 - 理論値| <= 3*標準誤差 かつ 標準誤差 <= 理論値の2%（標準誤差は各シードの推定の標準誤差から合成）
+        （はじめは理論値の3%の余裕があった。検証の指摘を受け、結果を見た後で厳しくした）
   (A) 吸収して数える球: D=r0=c=1。時刻(0,1]に吸収される数の平均。理論 4*pi*(1+2/sqrt(pi))。
       出発点は球殻 0<r-1<7 に重みつきで置く。刻み 1/200、刻みの間の通過は平面の橋で補正。各シード 200000 本。
   (B) 受容体1つ: k+c=k-=1、T=200、各シード4000回。濃度の推定の相対分散。
@@ -108,7 +109,7 @@ def main():
         if th is None:
             print(f"{name}: seeds {[round(float(v), 4) for v in vals]} mean {mean:.4f} se {se:.4f}")
             continue
-        passed = abs(mean - th) <= 3 * se + 0.03 * th
+        passed = abs(mean - th) <= 3 * se and se <= 0.02 * th
         ok &= bool(passed)
         print(f"{name}: theory {th:.5f} seeds {[round(float(v), 5) for v in vals]} mean {mean:.5f} se {se:.5f} {'pass' if passed else 'FAIL'}")
     print("numpy", np.__version__, "python", sys.version.split()[0])

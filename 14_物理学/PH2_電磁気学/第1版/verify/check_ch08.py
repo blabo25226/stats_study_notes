@@ -147,6 +147,8 @@ close(xs, 0.018780, 1e-4)
 Qn = np.sqrt(99) / xs
 close(Qn, 530, 2e-3)
 close(w0 * L / Qn, 2.26, 5e-3)
+gain = lambda R: 1 / (1 + (w0 * L / R * xs) ** 2)
+true(gain(2.26) <= 0.01 and gain(2.2) <= 0.01 and gain(2.3) > 0.01, "R upper bound")
 close(f0 / Qn, 1.80e3, 5e-3)
 
 
@@ -246,5 +248,29 @@ M = 2 * np.eye(N) - np.eye(N, k=1) - np.eye(N, k=-1)
 M[-1, -1] = 1
 lam = np.linalg.eigvalsh(M)[0] * N**2  # R=C=1
 close(1 / lam, 4 / np.pi**2, 5e-3, "ladder slowest")
+
+# 8.8節：温度の違う R1 と (R2 直列 C2) の並列。枝ごとの寄与の和と T_eff の式
+for w, teff in [(1e-4, 300.0), (1.0, 1000 / 3), (1e4, 350.0)]:
+    R1 = R2 = C2 = 1.0
+    T1, T2 = 300.0, 400.0
+    Z2 = R2 + 1 / (1j * w * C2)
+    Zt = 1 / (1 / R1 + 1 / Z2)
+    S = abs(Zt / R1) ** 2 * T1 * R1 + abs(Zt / Z2) ** 2 * T2 * R2  # 4k_B を除く
+    close(S / Zt.real, teff, 1e-6, "two temperatures")
+
+# 演習 D1：梯子の t_half と拡散の級数解。差は約 1/N、N=40,80 の外挿で 1e-3 以内
+def t_half_ladder(n):
+    A = 2 * np.eye(n) - np.eye(n, k=1) - np.eye(n, k=-1)
+    A[-1, -1] = 1
+    lam, U = np.linalg.eigh(A * n**2)
+    cf = U.T @ np.ones(n)
+    return brentq(lambda t: 0.5 - U[-1] @ (np.exp(-lam * t) * cf), 1e-3, 3, xtol=1e-12)
+
+
+m = np.arange(200)
+t_lim = brentq(lambda t: 0.5 - np.sum(4 / ((2 * m + 1) * np.pi) * (-1.0) ** m * np.exp(-((2 * m + 1) ** 2) * np.pi**2 * t / 4)), 0.05, 3, xtol=1e-12)
+d40, d80 = t_half_ladder(40) - t_lim, t_half_ladder(80) - t_lim
+close(d40 / d80, 2.0, 5e-3, "1/N")
+true(d80 > 1e-3 and abs(2 * d80 - d40) < 1e-3, "extrapolation")
 
 print(f"check_ch08: {n_checks} checks passed")

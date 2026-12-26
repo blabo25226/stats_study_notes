@@ -333,4 +333,21 @@ for y, L0, U0 in ((1.05, -72.74, 1.53), (1.5, -5.99, 3.31), (2.5, -0.34, 4.46), 
     U = optimize.brentq(lambda m: Fm(m) - 0.025, -200, 20)
     near(L, L0, 0.006, "cond L")
     near(U, U0, 0.006, "cond U")
+# 演習16-C1(3): rho=0.9, c=z, gamma=1.5 の被覆率の上界（付表の丸め値と厳密値）
+g0, rho0 = 1.5, 0.9
+m0 = rho0 * g0 / math.sqrt(1 - rho0**2)
+in0 = Phi(Z - g0) - Phi(-Z - g0)
+first0 = in0 * (Phi(Z - m0) - Phi(-Z - m0))
+near(m0, 3.097, 5e-4, "C1 m")
+near(in0, 0.677, 1e-3, "C1 keep")
+near(first0, 0.086, 1e-3, "C1 first")
+near(1 - in0, 0.323, 1e-3, "C1 include")
+assert cover(g0, rho0, Z)[0] <= first0 + 1 - in0 < 0.41
+print(f"C1 exact={cover(g0, rho0, Z)[0]:.4f} bound={first0 + 1 - in0:.4f}")
+# 演習16-B1: E[lambda_hat]=2n/(2n-1) から期待値は n/(2n-1)
+for n in (1, 3, 20):
+    v1 = integrate.quad(lambda g: n * (2 * n / g - 1) * stats.gamma.pdf(g, 2 * n), 0, np.inf)[0]
+    near(v1, n / (2 * n - 1), 1e-7, "B1 exact bias")
+# 予備検定の分解の表示値
+near(0.223 * 0.224 + 0.777 * 0.0294, PP, 5e-4, "pretest display")
 print("check_ch16: all assertions passed")
