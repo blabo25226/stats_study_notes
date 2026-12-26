@@ -173,7 +173,7 @@ check("series", close(pC - pF, sum(-2 * d**k / k for k in range(3, 80, 2)), 1e-1
 check("A3 numbers", abs((pC - pF) - 0.0986) < 1e-4 and abs(-(2 / 3) * d**3 - (2 / 5) * d**5 - 0.0958) < 1e-4)
 SC = quad(np.log, 1, 3)[0]
 SF = quad(lambda s: 2 * (s - 1) / (s + 1), 1, 3)[0]
-check("Poisson S", close(SC, 3 * np.log(3) - 2) and close(SF, 4 - 4 * np.log(2)) and abs(SC - 1.296) < 5e-4 and abs(SF - 1.227) < 5e-4)
+check("Poisson S", close(SC, 3 * np.log(3) - 2) and close(SF, 4 - 4 * np.log(2)) and abs(SC - 1.296) < 5e-4 and abs(SF - 1.2274) < 5e-4)
 check("ratio 900", 850 < np.exp(100 * (SC - SF)) < 1000)
 # C2
 SC2 = quad(lambda s: np.log(3 / (1 + s)), 0, 2)[0]
@@ -215,6 +215,35 @@ for z in [-2.0, -1.3, -0.5, 0.0, 0.7, 1.5, 2.0, 2.6]:
     glued = min(4.5 + Vfrom(-1, z), Vfrom(2, z))
     check(f"glue {z}", abs(phi - glued) < 1e-6)
 check("V(-1,2)", abs(Vfrom(-1, 2) - 5 / 6) < 1e-6)
+
+# 追加の演習 18-B5：一定の流れ b=(1,0) の準ポテンシャル r - y1
+for y1, y2 in [(0.0, 1.0), (-0.7, 0.4), (1.2, -0.5)]:
+    r = np.hypot(y1, y2)
+    p1, p2 = y1 / r - 1, y2 / r
+    check("B5 H=0", abs(p1 + 0.5 * (p1**2 + p2**2)) < 1e-12)
+    N = 200
+    s_ = np.linspace(0, 1, N + 1)
+    v = np.array([y1, y2]) / r  # 最適な道は速さ 1、時間 r
+    check("B5 action", close(0.5 * np.sum((v - np.array([1.0, 0.0])) ** 2) * r, r - y1))
+
+# 追加の演習 18-C3：組み立てた道の作用が gamma/(2 sigma^2) に近づく（m=1, gamma=0.5, sigma=1）
+gm, dl = 0.5, 1e-3
+Ud = lambda u: (u * u - 1) ** 2 / 4
+dU = lambda u: u**3 - u
+t_ = np.linspace(0, 1, 2001)
+def cubic_action(c0, c1, c2, c3):
+    q = c0 + c1 * t_ + c2 * t_**2 + c3 * t_**3
+    qd = c1 + 2 * c2 * t_ + 3 * c3 * t_**2
+    qdd = 2 * c2 + 6 * c3 * t_
+    f = (qdd + gm * qd + dU(q)) ** 2 / 2
+    return float(np.sum(f[1:] + f[:-1]) * (t_[1] - t_[0]) / 2)
+climb = 2 * gm * (Ud(dl) - Ud(1.0))
+bridge = cubic_action(-dl, 0.0, 6 * dl, -4 * dl)
+damp = solve_ivp(lambda t, z: [z[1], -gm * z[1] - dU(z[0])], (0, 80), [dl, 0.0], rtol=1e-10, atol=1e-12)
+z, zd = damp.y[0, -1], damp.y[1, -1]
+last = cubic_action(z, zd, 3 * (1 - z) - 2 * zd, -2 * (1 - z) + zd)
+check("C3 converge", abs(z - 1) < 1e-3 and abs(zd) < 1e-3)
+check("C3 total", abs(climb + bridge + last - gm / 2) < 1e-4)
 
 # 13. 演習の数値
 th, sg = 0.7, 1.4

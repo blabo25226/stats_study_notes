@@ -386,4 +386,17 @@ eps = 0.3
 rg = np.linspace(1e-4, 3, 300001)
 ok(abs(rg[(rg * np.exp(-rg**2 / eps)).argmax()] - np.sqrt(eps / 2)) < 1e-4, "polar ring")
 
+# reidai:04-noise  雑音の配分 a=diag(al, be)
+A_n = np.array([[-1.0, 0.0], [2.0, -2.0]])
+for al, be in [(1.0, 1.0), (4.0, 1.0), (1.0, 4.0)]:
+    a_n = np.diag([al, be])
+    K_n = np.kron(np.eye(2), A_n) + np.kron(A_n, np.eye(2))
+    S_n = np.linalg.solve(K_n, -a_n.reshape(-1)).reshape(2, 2)
+    Si = np.linalg.inv(S_n)
+    x1 = -Si[0, 1] / Si[0, 0]
+    z = np.array([x1, 1.0])
+    ok(np.allclose(S_n, [[al / 2, al / 3], [al / 3, al / 3 + be / 4]]), "noise Sigma")
+    ok(abs(x1 - 4 * al / (4 * al + 3 * be)) < 1e-12, "noise argmin")
+    ok(abs(0.5 * z @ Si @ z - 6 / (4 * al + 3 * be)) < 1e-12, "noise value")
+
 print(f"all {count} checks passed")

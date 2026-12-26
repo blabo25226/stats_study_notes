@@ -222,17 +222,25 @@ def make_figures(best, refs, table_rows):
     import matplotlib.pyplot as plt
 
     FIGS.mkdir(exist_ok=True)
-    plt.rcParams.update({"font.size": 9, "mathtext.fontset": "cm"})
+    plt.rcParams.update({"font.size": 9, "mathtext.fontset": "cm", "pdf.fonttype": 42,
+                         "font.family": ["Yu Gothic", "Meiryo", "MS Gothic"],
+                         "axes.unicode_minus": False})
 
     fig, ax = plt.subplots(1, 2, figsize=(6.4, 2.7))
     X, Y = np.meshgrid(np.linspace(-1.45, 0.45, 200), np.linspace(-0.75, 0.75, 160))
     V = 2 * ((X**2 - 1) ** 2 / 4 + Y**2 / 2)
     ax[0].contour(X, Y, V, levels=[0.05, 0.15, 0.3, 0.5, 0.7], colors="0.7", linewidths=0.6)
     up, rev = refs["up"][0], refs["rev"][0]
-    ax[0].plot(up[:, 0], up[:, 1], "r-", lw=1.4, label="cheapest climb")
-    ax[0].plot(rev[:, 0], rev[:, 1], "b:", lw=1.4, label="reversed relaxation")
+    ax[0].plot(up[:, 0], up[:, 1], "r-", lw=1.4, label="安い登り道")
+    ax[0].plot(rev[:, 0], rev[:, 1], "b:", lw=1.4, label="下る道の時間反転")
+    for path, col in ((up, "r"), (rev, "b")):
+        # 矢印は谷から峠へ（path は峠から谷へ並んでいる）
+        k = int(np.argmax(path[:, 0] < -0.5))
+        j = int(np.argmax(path[:, 0] < -0.56))
+        ax[0].annotate("", xy=path[k], xytext=path[j],
+                       arrowprops={"arrowstyle": "-|>", "color": col, "lw": 1.2})
     p = best["nonlinear"]
-    ax[0].plot(p[::12, 0], p[::12, 1], "ko", ms=2.2, label="minimized points")
+    ax[0].plot(p[::12, 0], p[::12, 1], "ko", ms=2.2, label="最小化で得た点")
     ax[0].plot([-1, 0], [0, 0], "k+", ms=7)
     ax[0].set_xlim(-1.45, 0.3)
     ax[0].set_ylim(-0.6, 0.9)
@@ -244,13 +252,14 @@ def make_figures(best, refs, table_rows):
     se = [r[3] for r in table_rows]
     sd = [r[4] for r in table_rows]
     ax[1].errorbar(eps, mean, yerr=sd, fmt="none", ecolor="0.7", capsize=2)
-    ax[1].errorbar(eps, mean, yerr=se, fmt="ko", ms=4, capsize=3, label="mean (bar: SE, gray: SD)")
-    ax[1].axhline(refs["up"][1], color="r", lw=1, label="cheapest climb")
-    ax[1].axhline(refs["rev"][1], color="b", ls=":", lw=1.2, label="reversed relaxation")
+    ax[1].errorbar(eps, mean, yerr=se, fmt="ko", ms=4, capsize=3, label="平均（黒の棒は標準誤差、灰色は標準偏差）")
+    ax[1].axhline(refs["up"][1], color="r", lw=1, label="安い登り道")
+    ax[1].axhline(refs["rev"][1], color="b", ls=":", lw=1.2, label="下る道の時間反転")
+    ax[1].set_ylim(-0.52, 0.58)
     ax[1].set_xlim(0.05, 0.17)
     ax[1].set_xlabel(r"$\varepsilon$")
-    ax[1].set_ylabel("$x_2$ at $x_1=-0.5$")
-    ax[1].legend(fontsize=7)
+    ax[1].set_ylabel("$x_1=-0.5$ での $x_2$")
+    ax[1].legend(fontsize=6.5, loc="upper left")
     fig.tight_layout()
     fig.savefig(FIGS / "ch18_num.pdf")
     plt.close(fig)
@@ -268,8 +277,18 @@ def make_figures(best, refs, table_rows):
     mask = np.abs(2 * (x - x**3)) <= 0.95
     ax.plot(x[mask], -2 * (x - x**3)[mask], "r-", lw=1.8)
     ax.plot([-1, 0, 1], [0, 0, 0], "ko", ms=4)
-    ax.text(-0.22, 0.6, "$p=-2b(x)$", color="r")
-    ax.text(1.12, 0.07, "$p=0$", color="b")
+    # 太い線の上の向き。p=0 では dx/dt=b、p=-2b では dx/dt=-b
+    for xc, curve, col in [(u, c, k) for c, k, us in (("zero", "b", (-1.3, -0.5, 0.5, 1.3)),
+                                                      ("climb", "r", (-1.14, -0.5, 0.5, 1.14)))
+                           for u in us]:
+        f = (lambda s: 0.0) if curve == "zero" else (lambda s: -2 * (s - s**3))
+        d = np.sign(xc - xc**3) * (1 if curve == "zero" else -1) * 0.04
+        ax.annotate("", xy=(xc + d, f(xc + d)), xytext=(xc - d, f(xc - d)), zorder=5,
+                    arrowprops={"arrowstyle": "-|>", "color": col, "lw": 1.5, "mutation_scale": 13,
+                                "shrinkA": 0, "shrinkB": 0})
+    box = {"facecolor": "white", "edgecolor": "none", "pad": 1.0}
+    ax.text(-0.2, 0.62, "$p=-2b(x)$", color="r", bbox=box, zorder=6)
+    ax.text(1.17, -0.14, "$p=0$", color="b", bbox=box, zorder=6)
     ax.set_xlim(-1.55, 1.55)
     ax.set_ylim(-0.95, 0.95)
     ax.set_xlabel("$x$")

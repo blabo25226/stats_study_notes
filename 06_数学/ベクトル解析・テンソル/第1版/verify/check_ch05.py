@@ -148,6 +148,15 @@ rot = np.array([J[2, 1] - J[1, 2], J[0, 2] - J[2, 0], J[1, 0] - J[0, 1]])
 close(d_num(alpha(F), p, [u, v]), np.dot(rot, np.cross(u, v)), msg="d alpha = beta rot")
 close(d_num(beta(F), p, [u, v, w]), np.trace(J) * np.linalg.det(np.array([u, v, w])), msg="d beta = div")
 
+# 平面の形（定理の (b)）：d(P dx1 + Q dx2) と d j_F
+F2 = lambda x: np.array([sin(x[0] * x[1]) + x[0] ** 2, exp(x[0]) * cos(x[1])])
+p2 = np.array([0.4, -0.3])
+u2, v2 = vecs(2, 2)
+J2 = jac(F2, p2)
+vol2 = np.linalg.det(np.array([u2, v2]))
+close(d_num({(0,): lambda x: F2(x)[0], (1,): lambda x: F2(x)[1]}, p2, [u2, v2]), (J2[1, 0] - J2[0, 1]) * vol2, msg="d 1-form = rot (R^2)")
+close(d_num({(1,): lambda x: F2(x)[0], (0,): lambda x: -F2(x)[1]}, p2, [u2, v2]), np.trace(J2) * vol2, msg="d j_F = div (R^2)")
+
 # 積の公式（次数1と1）
 w1 = alpha(F)
 G = lambda x: np.array([x[1], x[2] * x[0], sin(x[0])])

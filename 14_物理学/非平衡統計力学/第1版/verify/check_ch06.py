@@ -398,6 +398,23 @@ for _ in range(2000):
     sigma_e, seeb = Lm[0, 0], Lm[0, 1] / Lm[0, 0]
     kappa = Lm[1, 1] - Lm[0, 1] ** 2 / Lm[0, 0]
     close(sigma_e * seeb**2 / (kappa + cph), zt, 1e-7)
+# (3)：最大の区間の端は、2次式 h の2根（和と積の式）。出発点を変えた数値の最大化で確かめる
+from scipy.integrate import quad
+from scipy.optimize import minimize
+for pw, b_ in ((0, 0.1), (1, 0.5), (2, 0.05)):
+    def mom(lo, hi):
+        return [quad(lambda x: x**(pw + n) * np.exp(-x) / (1 + np.exp(-x)) ** 2, lo, hi,
+                     epsabs=0, epsrel=1e-12)[0] for n in range(3)]
+    def neg(v):
+        m0, m1, m2 = mom(np.exp(v[0]), np.exp(v[0]) + np.exp(v[1]))
+        return -np.log(m1**2 / (m0 * (m2 + b_)))
+    for start in ((-1.0, 0.0), (0.5, 1.5)):
+        r = minimize(neg, start, method="Nelder-Mead",
+                     options={"xatol": 1e-9, "fatol": 1e-14, "maxiter": 4000})
+        lo, hi = np.exp(r.x[0]), np.exp(r.x[0]) + np.exp(r.x[1])
+        m0, m1, m2 = mom(lo, hi)
+        close(lo + hi, 2 * (m2 + b_) / m1, 1e-5)
+        close(lo * hi, (m2 + b_) / m0, 1e-5)
 # ---- 反例 6.c2（(C2) だけを外す）
 c_ = 0.7
 Mr = np.array([[1, c_], [-c_, 1]])
