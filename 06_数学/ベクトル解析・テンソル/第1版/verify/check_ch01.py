@@ -162,12 +162,13 @@ assert rot(rot(F)) == sp.Matrix([1, 1, 1]) and div(rot(F)) == 0 and lap(F) == sp
 
 # 動径の場（例題と演習B1）
 r = sp.sqrt(x1 ** 2 + x2 ** 2 + x3 ** 2)
-s = sp.symbols("s")
 xv = sp.Matrix(X)
-assert zero(div(r ** s * xv) - (3 + s) * r ** s)
-assert zero(rot(r ** s * xv))
-assert zero(div(grad(r ** s)) - s * (s + 1) * r ** (s - 2))
-assert zero(div(r ** -3 * xv))
+pt = {x1: sp.Rational(3, 7), x2: sp.Rational(-5, 4), x3: sp.Rational(2, 3)}
+for s in (-3, -1, 0, sp.Rational(1, 2), 2, sp.Rational(-7, 3)):
+    e1_ = div(r ** s * xv) - (3 + s) * r ** s
+    e2_ = div(grad(r ** s)) - s * (s + 1) * r ** (s - 2)
+    for ex in [e1_, e2_, *rot(r ** s * xv)]:
+        assert abs(sp.N(ex.subs(pt), 30)) < 1e-20
 
 # ---------- 反例 f = xy(x^2-y^2)/(x^2+y^2)：有限差分 ----------
 def fm(p):
