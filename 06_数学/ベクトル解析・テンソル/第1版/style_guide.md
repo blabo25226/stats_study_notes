@@ -15,4 +15,4 @@
 - 内積は $a\cdot b$、外積は $a\times b$。回転は $\nabla\times F$、発散は $\nabla\cdot F$、ラプラシアンは $\Delta$。
 - 線積分は $\int_\gamma F\cdot\dd r$、面を貫く量（流束）は $\int_S F\cdot n\,\dd S$。閉曲線と境界は $\oint$。
 - 確率の収支の流れは $J=bp-\frac12\nabla\cdot(ap)$（PR6 と同じ）。
-- 書けた章だけを収める。`chNN.tex` の先頭で `\setcounter{chapter}{NN-1}` とし、章番号を設計書に合わせる。`build.py` の `CHAPTERS` に番号を足す。
+- 全6章がそろっている。章番号は `build.py` の `CHAPTERS` の順で付くので、`chNN.tex` の先頭で章カウンタは設定しない。
