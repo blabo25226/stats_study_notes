@@ -9,6 +9,7 @@ T_n = TV(Be(a+S, b+n-S), N(S/n, theta0(1-theta0)/n))、D_n = TV(事後 Be(2,8), 
 (C2) n = 400, 1600 で、4つの量の平均の比 (n の値)/(4n の値) が [1.6, 2.4]。
 (C3) すべての平均で SE/平均 <= 0.02。
 合否を外れたら、そのまま記録し、シードや基準は変えない。
+実行環境：Windows、Python 3.12.5、NumPy 1.26.4、SciPy 1.13.1、Matplotlib 3.8.4。
 """
 import pathlib
 import sys

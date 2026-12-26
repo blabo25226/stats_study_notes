@@ -27,12 +27,14 @@ close("lnB(8,2)", -special.betaln(8, 2), 4.276666, 1e-5)
 for (a, b), (p, q) in {(2, 8): (1, 7), (8, 2): (7, 1), (5, 15): (4, 14), (11, 9): (10, 8), (32, 78): (31, 77), (38, 72): (37, 71)}.items():
     check("exponent", (a - 1, b - 1) == (p, q))
 
-# ベイズの公式：有限の場合に同時確率の条件付きと一致
-thetas, prior, n = [0.2, 0.7], [0.3, 0.7], 3
-for s in range(n + 1):
-    joint = [pr * t ** s * (1 - t) ** (n - s) for t, pr in zip(thetas, prior)]
-    post = [j / sum(joint) for j in joint]
-    close("bayes", sum(post), 1, 1e-12)
+# ベイズの公式の数値積分と、ベータ事後分布 Be(a+s, b+n-s)（15.1節、演習A1）の照合
+for a, b, nn, s in [(2, 8, 10, 3), (8, 2, 100, 30), (2, 2, 100, 40)]:
+    kern = lambda t: t ** s * (1 - t) ** (nn - s) * stats.beta.pdf(t, a, b)
+    mode = (a + s - 1) / (a + b + nn - 2)
+    mn = integrate.quad(kern, 0, 1, points=[mode], epsabs=0)[0]
+    for t in (0.2, 0.35, 0.5):
+        num = integrate.quad(kern, 0, t, epsabs=0, limit=200)[0] / mn
+        close("bayes", num, stats.beta.cdf(t, a + s, b + nn - s), 1e-7)
 
 # 非正則な事前分布 e^{theta^2}：指数部の theta^2 の係数
 for m in (1, 2, 3):
@@ -87,8 +89,19 @@ for nn in (20, 200, 2000):
     e = np.exp(-u / th0) / th0
     tvs.append(0.5 * np.trapz(np.abs(d - e), u))
 check("uniform TV", tvs[0] > tvs[1] > tvs[2] and tvs[2] < 0.01)
-# 一様分布の等裾区間の被覆確率 e^{-a}-e^{-b}
-close("exp coverage", math.exp(math.log(0.975)) - math.exp(math.log(0.025)), 0.95, 1e-12)
+# 一様分布の区間 [M+aM/n, M+bM/n] の被覆確率（有限の n の厳密な式）と極限 e^{-a}-e^{-b}
+a_, b_ = -math.log(0.975), -math.log(0.025)
+errs = [abs((nn / (nn + a_)) ** nn - (nn / (nn + b_)) ** nn - 0.95) for nn in (10 ** 2, 10 ** 4, 10 ** 6)]
+check("uniform coverage", errs[0] > errs[1] > errs[2] and errs[2] < 1e-5)
+# 系15.12(a)：正規分布 N(c, 1/I) の下側 alpha 分位点は c - z_alpha/sqrt(I)（z_alpha は上側の点）
+for al in (0.025, 0.5, 0.9):
+    close("quantile sign", stats.norm.ppf(al, 0.7, 0.5), 0.7 - stats.norm.isf(al) * 0.5, 1e-12)
+# 演習A2の検定：Y=1{X>1/l0} の確率は e^{-l/l0} で、単調に減る
+l0 = 1.7
+for lam in (0.5, 1.7, 4.0):
+    close("A2 test", stats.expon.sf(1 / l0, scale=1 / lam), math.exp(-lam / l0), 1e-12)
+# 演習B2(3)：(1+s/(n x_max))^{-n} -> e^{-s/theta0}
+close("B2 limit", (1 + 3.0 / (10 ** 7 * 2.0)) ** -(10 ** 7), math.exp(-3.0 / 2.0), 1e-6)
 
 # BvM の中心と分散：正規の平均、事前 N(0,tau^2) の全変動は減る
 prev = 1
@@ -156,8 +169,12 @@ for th in [0.2, 1.0, 1.5]:
     check("B4 lower", stats.poisson.sf(math.ceil(n_ * (th0 - eps / 2)) - 1, n_ * th) <= bound)
 # B5
 close("B5", stats.norm.cdf(0.96) - stats.norm.cdf(-2.96), 0.830, 5e-4)
-# C1：正規モデルでは n Var = n/(n+tau^-2) -> 1
-close("C1", 10 ** 6 / (10 ** 6 + 1), 1, 1e-5)
+# C1：ベルヌーイとベータ事前分布で n Var(theta|X) -> theta0(1-theta0) = 1/I
+errs = []
+for nn in (10 ** 2, 10 ** 4, 10 ** 6):
+    s = round(0.3 * nn)
+    errs.append(abs(nn * stats.beta.var(2 + s, 8 + nn - s) - 0.21))
+check("C1", errs[0] > errs[1] > errs[2] and errs[2] < 1e-5)
 # C3：ずれた指数分布、事前 N(0,1)
 th0 = 0.3
 prev = 1
