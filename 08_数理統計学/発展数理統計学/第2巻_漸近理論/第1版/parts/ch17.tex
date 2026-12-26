@@ -1,0 +1,576 @@
+\chapter{確率過程の統計的推測}\label{ch:17}
+
+\begin{goalbox}
+\begin{enumerate}
+\item 独立でない観測でも、スコアがマルチンゲールになることと情報量の大数の法則があれば、最尤推定量の漸近正規性が出ることを、仮定を確かめて証明できる。
+\item 観測した二次変分、条件つきの情報量、観測情報量の3つを区別し、どれがどの役を持つかを言える。
+\item LAN、LAMN、LAQの定義を述べ、包含関係と、観測情報量で規格化した量が正規になる条件を説明できる。
+\item 有限状態の既約なマルコフ連鎖の推移確率の最尤推定量を導き、漸近分布を証明できる。
+\item オルンシュタイン・ウーレンベック過程の引き戻しの係数の推定が、真の値の符号でLAN、LAQ、LAMNに分かれることを示せる。
+\item 観測期間を固定して細かく観測しても、ドリフトは分からず、拡散係数は分かることを説明できる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad \cref{ch:10}（\cref{lem:10-slutsky}）、\cref{ch:11}（LAN、contiguity、第3補題）。PR2の第4章、第7章から第9章。PR3の第3章（収束定理、大数の強法則）、第4章（マルチンゲール中心極限定理）、第5章（マルコフ連鎖）、第8章（ブラウン運動）、第11章（収束定理）、第12章（二次変分、連続版の中心極限定理、安定収束）。PR4の第2章と第3章（伊藤積分、伊藤の公式）。PR9の第0章と第1章（尤度、固定した期間の観測）。\cref{sec:17-count}だけはSV2の第2章と第3章も使う。
+
+\needspace{6\baselineskip}
+\noindent\textbf{証明なしに使う定理}（番号は各冊のもの。仮定は使う所で確かめる）
+\begin{enumerate}[label=(K\arabic*),leftmargin=*]
+\item マルチンゲール中心極限定理（PR3 定理4.14）、連続版（PR3 定理12.21）。
+\item 有限状態を含む可算状態のマルコフ連鎖の不変測度、定常分布、エルゴード定理（PR3 定理5.13、5.14、5.24、命題5.10）。
+\item マルチンゲールの収束定理（PR3 定理11.9）、大数の強法則（PR3 定理3.21）。
+\item ブラウン運動のスケーリング（PR3 定理8.8）と二乗和（PR3 定理8.14）。ウィーナー積分の分布（PR4 定理2.13）、伊藤積分の等長性（PR4 定理2.10）。
+\item 尤度の公式と最尤推定量（PR9 定理1.5、1.19）、固定した期間のドリフト（PR9 系1.10）。
+\item 計数過程の$[M]$と$\langle M\rangle$（SV2 定理3.3）、レボレドの定理（SV2 定理3.18）。
+\end{enumerate}
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{この章の記号}\label{tab:17-symbols}
+\begin{tabular}{L{36mm}L{114mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$X_{<k}$、$\mathcal F_k$ & $(X_0,\dots,X_{k-1})$と、$\sigma(X_0,\dots,X_k)$ \\
+$p_{\theta,k}(y\mid x_{<k})$ & $X_{<k}=x_{<k}$を与えた$X_k$の条件つき密度 \\
+$\ell_n(\theta)$、$\xi_k$、$S_n$ & 対数尤度、$k$番目のスコア$\nabla\log p_{\theta_0,k}$、その和（\cref{ch:10}の$\Delta_n$は$S_n/\sqrt n$） \\
+$\langle S\rangle_n$、$[S]_n$、$H_n(\theta)$ & 条件つきの情報量、観測した二次変分、観測情報量$-\nabla^2\ell_n(\theta)$（\cref{def:17-info}） \\
+$I$、$I(\theta)$ & 1観測あたりの情報量の極限（\cref{ch:10}の$I_\theta$にあたる） \\
+$\delta_n$、$\Delta_n$、$J_n$ & \cref{sec:17-lamn}の速さの行列、規格化したスコア、規格化した情報量 \\
+$n_{ij}$、$n_i$、$\pi$ & マルコフ連鎖の推移の回数、状態$i$にいた回数、定常分布 \\
+$X_t$、$\kappa$、$\sigma$、$a$ & \cref{sec:17-ou}の過程$\dd X=-\kappa X\,\dd t+\sigma\,\dd W$。$a=-\kappa_0>0$（$\kappa_0<0$のとき） \\
+$M_T$、$A_T$ & $\int_0^TX\,\dd W$と$\int_0^TX_t^2\,\dd t$（PR9の$S_T$がここの$A_T$。$S$はスコアに使う） \\
+$N$、$Y_i$、$\lambda_0$ & \cref{sec:17-count}の計数過程、リスク指標、基準の強度 \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\noindent この章では、どの確率の列の下の収束かを毎回書く。$P_{\theta_0}$の下の収束と、$P_{\theta_0+\delta_nh}$の下の収束は別の主張である。
+
+\section{独立でなくなると何が残るか}\label{sec:17-score}
+
+遺伝子の状態を一定の間隔で記録する、株価を追う、分子の数を追う。どの場合も、次の観測はそれまでの観測に依存する。\cref{ch:10}の漸近正規性の証明は「独立で同じ分布」を仮定していた。独立を捨てると、何が壊れて何が残るのか。
+
+まず尤度を作る。$X_0,X_1,\dots,X_n$を順に観測し、$X_0$の分布は母数によらないとする。同時密度は条件つき密度の積に分解できるので、母数の関数としての尤度は（母数によらない因子を除いて）
+\[
+L_n(\theta)=\prod_{k=1}^np_{\theta,k}(X_k\mid X_{<k}),\qquad\ell_n(\theta)=\sum_{k=1}^n\log p_{\theta,k}(X_k\mid X_{<k})
+\]
+となる。スコアも和$S_n=\sum_{k\le n}\xi_k$になる。独立同分布では$\xi_k$が独立で平均$0$だった。独立でないとき、残るのは「\emphx{過去を与えた条件つき}の平均が$0$」という性質である。
+
+\begin{center}\small
+\begin{tabular}{L{28mm}L{52mm}L{62mm}}
+\toprule
+ & 独立同分布（\cref{ch:10}） & この章 \\
+\midrule
+スコア & $S_n=\sum\dot\ell(X_k)$ & $S_n=\sum\xi_k$ \\
+中心化 & $E\,\dot\ell(X_k)=0$ & $E[\xi_k\mid\mathcal F_{k-1}]=0$ \\
+分散の大きさ & $\mathrm{Var}\,S_n=nI$ & $\langle S\rangle_n=\sum E[\xi_k\xi_k\transp\mid\mathcal F_{k-1}]$ \\
+大数の法則 & $\frac1n\sum\dot\ell\dot\ell\transp\to I$ & $\langle S\rangle_n/n\to I$ \\
+中心極限定理 & 独立同分布のもの & マルチンゲール中心極限定理 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+右の列の2つの条件（中心化と情報量の大数の法則）が成り立てば、\cref{ch:10}とほぼ同じ式で漸近正規性が出る。
+
+\begin{teiri}[スコアはマルチンゲール]\label{thm:17-score}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $\Theta\subset\R^d$は開集合、$\theta_0\in\Theta$。$X_0$の分布は母数によらない。各$k\ge1$で、$X_{<k}=x_{<k}$を与えた$X_k$の条件つき分布は、$\sigma$有限な測度$\mu$に関する密度$p_{\theta,k}(y\mid x_{<k})$をもち、$(y,x_{<k})$について可測である。
+\item $\theta_0$の近傍の閉球$U$があって、すべての$k$、$x_{<k}$、$y$で$\theta\mapsto p_{\theta,k}(y\mid x_{<k})$は$U$を含む開集合で連続微分可能で、$U$の上で$\abs{\nabla_\theta p_{\theta,k}(y\mid x_{<k})}\le g_k(y\mid x_{<k})$、$\int g_k(y\mid x_{<k})\,\mu(\dd y)<\infty$となる$g_k$がある。
+\item $\xi_k=\nabla\log p_{\theta_0,k}(X_k\mid X_{<k})$（密度が$0$の点では$\xi_k=0$とする）は$E_{\theta_0}\abs{\xi_k}^2<\infty$。
+\end{enumerate}
+このとき$P_{\theta_0}$の下で、$(S_n)$は$(\mathcal F_n)$に関する2乗可積分なマルチンゲールで$S_0=0$である。さらに、次の(H4)があれば$E[\xi_k\xi_k\transp\mid\mathcal F_{k-1}]=E[-\nabla^2\log p_{\theta_0,k}\mid\mathcal F_{k-1}]$（a.s.）である。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*,resume]
+\item $U$の上の$\theta$で、集合$\{y:p_{\theta,k}(y\mid x_{<k})>0\}$は$\theta$によらない。$p_{\theta,k}$は2回連続微分可能で、$\abs{\nabla^2_\theta p_{\theta,k}}\le g_{2k}$、$\int g_{2k}\,\dd\mu<\infty$。$\nabla^2\log p_{\theta_0,k}(X_k\mid X_{<k})$は可積分である。
+\end{enumerate}
+\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+$p=p_{\theta_0,k}(\cdot\mid x_{<k})$と略す。$\nabla p$は差分の商の極限なので可測である。$\theta_0$は$U$の内点で$p_\theta\ge0$だから、$p(y)=0$の点では$p_\theta(y)$は$\theta_0$で最小値をとり、$\nabla p(y)=0$である。よって条件つき密度を使って
+\[
+E[\xi_k\mid X_{<k}=x_{<k}]=\int_{\{p>0\}}\frac{\nabla p}{p}\,p\,\dd\mu=\int\nabla p\,\dd\mu=\nabla_\theta\int p_{\theta,k}\,\dd\mu\Big|_{\theta_0}=\nabla 1=0 .
+\]
+3つ目の等号は、(H2)の優関数$g_k$と平均値の定理から、優収束定理で微分と積分を交換できることによる（最初の積分の可積分性は(H3)とコーシー・シュワルツの不等式から出る）。$S_n$は$\mathcal F_n$可測で、(H3)より2乗可積分、$E[S_n\mid\mathcal F_{n-1}]=S_{n-1}+E[\xi_n\mid\mathcal F_{n-1}]=S_{n-1}$である。
+
+(H4)の下では、$\{p>0\}$の上で$\nabla^2\log p=\nabla^2p/p-(\nabla p/p)(\nabla p/p)\transp$。$\{p=0\}$の上では、(H4)の「台が$\theta$によらない」から$p_\theta=0$（$\theta\in U$）で$\nabla^2p=0$である。よって$\int_{\{p>0\}}\nabla^2p\,\dd\mu=\int\nabla^2p\,\dd\mu=\nabla^2\int p_{\theta,k}\,\dd\mu=0$となり、条件つき平均をとると主張が出る。
+\end{proof}
+
+\noindent\textbf{最小の例}。$X_k$が過去を与えて平均$\theta c_k$のポアソン分布に従い、$c_k\in\{1,2\}$が過去の関数だとする。$\log p=X_k\log(\theta c_k)-\theta c_k-\log X_k!$なので$\xi_k=X_k/\theta-c_k$、$E[\xi_k\mid\mathcal F_{k-1}]=c_k-c_k=0$である。$c_k$は過去の観測で決まってよい。
+
+\begin{hanrei}[(H2)の微分可能性だけを外す]\label{cex:17-unif}
+$X_k$が独立に$U(0,\theta)$に従うとする。密度$\theta^{-1}\ind_{\{0<y<\theta\}}$は、$y$が$\theta_0$の近くのとき$\theta$で微分できない（台が動くので(H2)が壊れる）。観測した$X_k$の点では微分できて$\xi_k=-1/\theta_0$となり、$E\abs{\xi_k}^2<\infty$で(H1)と(H3)は成り立つが、$E\,\xi_k=-1/\theta_0\ne0$である。スコアの和はマルチンゲールではない。
+\end{hanrei}
+
+\begin{teigi}[2つの二次変分と観測情報量]\label{def:17-info}
+\cref{thm:17-score}の(H1)--(H3)の下で、次の3つを区別する。
+\emphx{観測した二次変分}$[S]_n=\sum_{k\le n}\xi_k\xi_k\transp$。
+\emphx{条件つきの情報量}（可予測二次変分）$\langle S\rangle_n=\sum_{k\le n}E_{\theta_0}[\xi_k\xi_k\transp\mid\mathcal F_{k-1}]$。
+\emphx{観測情報量}$H_n(\theta)=-\nabla^2\ell_n(\theta)$。
+\end{teigi}
+
+\noindent $[S]_n$はデータから起きた通りに足したもの、$\langle S\rangle_n$は各時点で次の観測をする前に見込んだものを足したものである。(H3)の下で$S_nS_n\transp-\langle S\rangle_n$と$S_nS_n\transp-[S]_n$はどちらもマルチンゲールで、期待値は同じになる。(H4)があれば$E H_n(\theta_0)$もそれに等しい。しかし確率変数としては違う。上のポアソンの例では
+\[
+\langle S\rangle_n=\sum\frac{c_k}{\theta_0},\qquad H_n(\theta_0)=\sum\frac{X_k}{\theta_0^2},\qquad[S]_n=\sum\Bigl(\frac{X_k}{\theta_0}-c_k\Bigr)^2
+\]
+である。以下の中心極限定理が仮定するのは、\textbf{条件つきの情報量$\langle S\rangle_n$}の大数の法則である。$H_n$や$[S]_n$は、規格化や区間の作成に使うが、同じ極限をもつことを別に確かめる必要がある。
+
+\begin{teiri}[多次元のマルチンゲール中心極限定理]\label{thm:17-mclt}
+各$n$で、$(\xi_{nk},\mathcal F_{nk})_{1\le k\le k_n}$は$\R^d$値の確率変数とフィルトレーションで、次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $\xi_{nk}$は$\mathcal F_{nk}$可測、2乗可積分で$E[\xi_{nk}\mid\mathcal F_{n,k-1}]=0$。
+\item $V_n=\sum_kE[\xi_{nk}\xi_{nk}\transp\mid\mathcal F_{n,k-1}]$が定数行列$V$に確率収束する。
+\item すべての$\varepsilon>0$で$\sum_kE[\abs{\xi_{nk}}^2\ind_{\{\abs{\xi_{nk}}>\varepsilon\}}\mid\mathcal F_{n,k-1}]\to0$（確率収束。リンデベルグの条件）。
+\end{enumerate}
+このとき$\sum_k\xi_{nk}\xrightarrow{d}\Normal_d(0,V)$である。\ \Shoumei （$d=1$で$V>0$の場合はPR3 定理4.14の引用。）
+\end{teiri}
+
+\begin{proof}
+クラメール・ウォルドの方法（PR2 定理8.19）より、すべての$t\in\R^d$で$\sum_kt\transp\xi_{nk}\xrightarrow{d}\Normal(0,t\transp Vt)$を示せばよい。$\eta_{nk}=t\transp\xi_{nk}$は(H1)をみたし、$\sum E[\eta_{nk}^2\mid\mathcal F_{n,k-1}]=t\transp V_nt\to t\transp Vt$。$t\ne0$のとき$\abs{\eta_{nk}}>\varepsilon$なら$\abs{\xi_{nk}}>\varepsilon/\abs t$で$\eta_{nk}^2\le\abs t^2\abs{\xi_{nk}}^2$だから、リンデベルグの条件も(H3)から出る。$t\transp Vt>0$ならPR3 定理4.14である。
+
+$t\transp Vt=0$の場合は、定理4.14の仮定$v>0$をみたさないので直接示す。$v_k=\sum_{j\le k}E[\eta_{nj}^2\mid\mathcal F_{n,j-1}]$は$\mathcal F_{n,k-1}$可測（可予測）である。$\gamma>0$に対し$\tau=\min\{k:v_{k+1}>\gamma\}$（なければ$k_n$）は停止時刻で、止めた和$\sum_{k\le\tau}\eta_{nk}$の2乗の期待値は$E\,v_\tau\le\gamma$である。$\{v_{k_n}\le\gamma\}$の上では$\tau=k_n$なので
+\[
+P\Bigl(\abs{\textstyle\sum_{k\le k_n}\eta_{nk}}>\eta\Bigr)\le\frac{\gamma}{\eta^2}+P(v_{k_n}>\gamma).
+\]
+$v_{k_n}\to0$より、$\limsup\le\gamma/\eta^2$で、$\gamma$は任意だから確率収束で$0$になる。
+\end{proof}
+
+\begin{hanrei}[(H3)のリンデベルグの条件だけを外す]\label{cex:17-lind}
+$R$を$\pm1$を確率$\frac12$ずつでとる変数、$e_2,\dots,e_n$を標準正規とし、すべて独立とする。$\xi_{n1}=R/\sqrt2$、$\xi_{nk}=e_k/\sqrt{2(n-1)}$（$k\ge2$）。(H1)は成り立ち、$V_n=\frac12+\frac12=1$で(H2)も成り立つ。しかし$\varepsilon<1/\sqrt2$では$E[\xi_{n1}^2\ind_{\{\abs{\xi_{n1}}>\varepsilon\}}]=\frac12$が残る。和の分布は$R/\sqrt2+\Normal(0,\frac12)$で、特性関数$\cos(t/\sqrt2)\,e^{-t^2/4}$は$t=\pi/\sqrt2$で$0$になる。正規分布の特性関数は$0$にならないので、極限は正規でない。分散の収束だけでは、1つの大きな項を排除できない。
+\end{hanrei}
+
+\section{最尤推定量の漸近正規性}\label{sec:17-mle}
+
+\begin{teiri}[独立でない観測の最尤推定量]\label{thm:17-mle}
+$\theta_0\in\Theta$は内点とし、\cref{thm:17-score}の(H1)--(H3)を仮定する（$\xi_k$、$S_n$はそこで定めたもの）。さらに次を仮定する。
+\begin{enumerate}[label=(A\arabic*),leftmargin=*]
+\item 閉球$B=\{\abs{\theta-\theta_0}\le\delta_0\}\subset\Theta$があって、$P_{\theta_0}$-a.s.に$\ell_n$は$B$の上で2回連続微分可能である。
+\item $\langle S\rangle_n/n\to I$（$P_{\theta_0}$の下の確率収束）で、$I$は正定値の定数行列。
+\item すべての$\varepsilon>0$で$\frac1n\sum_{k\le n}E[\abs{\xi_k}^2\ind_{\{\abs{\xi_k}>\varepsilon\sqrt n\}}\mid\mathcal F_{k-1}]\to0$（確率収束）。
+\item $B$の上の連続な決定論的な行列値関数$I(\cdot)$で$I(\theta_0)=I$となるものがあって、$\sup_{\theta\in B}\norm{H_n(\theta)/n-I(\theta)}\to0$（$P_{\theta_0}$の下の確率収束）。
+\end{enumerate}
+このとき次が成り立つ。すべて$P_{\theta_0}$の下の主張である。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $S_n/\sqrt n\xrightarrow{d}\Normal(0,I)$。
+\item $B$を小さくとり直すと、確率が$1$に行く事象の上で$\nabla\ell_n(\theta)=0$の解が$B$にただ1つあり、これを含む可測な推定量$\hat\theta_n$がとれて$\hat\theta_n\to\theta_0$（確率収束）。
+\item $\theta_0$に確率収束し、確率が$1$に行く事象の上で$\nabla\ell_n(\tilde\theta_n)=0$をみたす可測な$\tilde\theta_n$は、どれも$\sqrt n(\tilde\theta_n-\theta_0)=I^{-1}S_n/\sqrt n+o_p(1)\xrightarrow{d}\Normal(0,I^{-1})$。
+\item このとき$H_n(\tilde\theta_n)/n\to I$（確率収束）。
+\end{enumerate}
+\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+(a)は\cref{thm:17-mclt}を$\xi_{nk}=\xi_k/\sqrt n$に使う。(H1)は\cref{thm:17-score}、(H2)は(A2)、(H3)は(A3)である。
+
+(b) $\lambda>0$を$I$の最小固有値とする。$I(\cdot)$の連続性より、$\delta_0$を小さくとり直して$B$の上で$I(\theta)$の最小固有値が$3\lambda/4$以上とする。事象$E_n=\{\sup_B\norm{H_n/n-I(\cdot)}<\lambda/4\}$は(A4)より確率が$1$に行き、$E_n$の上では$B$の中で$H_n/n$の最小固有値が$\lambda/2$以上、つまり$\ell_n$は$B$で狭義凹である。$0<\delta\le\delta_0$と$\abs u=\delta$に対し、テイラーの定理（積分形の剰余）より
+\[
+\ell_n(\theta_0+u)-\ell_n(\theta_0)=u\transp S_n-u\transp\Bigl[\int_0^1(1-t)H_n(\theta_0+tu)\,\dd t\Bigr]u\le\delta\abs{S_n}-\frac{n\lambda\delta^2}{4}.
+\]
+(a)より$S_n/n\to0$（確率収束）だから、確率が$1$に行く事象$E_n\cap\{\abs{S_n}/n<\lambda\delta/4\}$の上で右辺は負である。そこでは$\ell_n$の半径$\delta$の球の上の最大点は内部にあり、方程式$\nabla\ell_n=0$をみたす。$B$での狭義凹性より、$B$の中の解はこれ1つで、$B$の上の最大点である。推定量は、$B$の有限の格子の上の最大点を格子を細かくしながら選び、座標ごとの上極限をとれば可測で、$E_n$の上では最大点に一致する。$\delta$は任意なので一致性が出る。
+
+(c) 確率が$1$に行く事象の上で$\tilde\theta_n\in B$かつ$0=S_n-\bar H_n(\tilde\theta_n-\theta_0)$、$\bar H_n=\int_0^1H_n(\theta_0+t(\tilde\theta_n-\theta_0))\,\dd t$である。(A4)と$I(\cdot)$の連続性、一致性より$\bar H_n/n\to I$（確率収束）。$I$は正則だから$\bar H_n$も確率が$1$に行く事象で正則で
+\[
+\sqrt n(\tilde\theta_n-\theta_0)=(\bar H_n/n)^{-1}\,S_n/\sqrt n .
+\]
+\cref{lem:10-slutsky}を$Z_n=S_n/\sqrt n$、$C_n=(\bar H_n/n)^{-1}$に使う。(d)は(A4)と$I(\cdot)$の連続性である。
+\end{proof}
+
+\noindent (c)は「一致する根」についての主張である。尤度方程式に複数の根があるときは、\cref{ch:10}と同じく、どの根かを別に選ぶ必要がある。$\hat\theta_n$が漸近正規なら、(d)より$H_n(\hat\theta_n)^{-1}$の対角成分が分散の推定量になり、ワルド型の区間が作れる。
+
+\begin{rei}[1次の自己回帰]\label{ex:17-ar}
+$X_0=0$、$X_k=\theta X_{k-1}+e_k$、$e_k\sim\Normal(0,1)$は独立、$\abs\theta<1$とする。過去を与えた$X_k$は$\Normal(\theta X_{k-1},1)$なので、尤度は$\prod_{k\le n}\varphi(X_k-\theta X_{k-1})$、$\ell_n(\theta)=$定数$-\frac12\sum(X_k-\theta X_{k-1})^2$。スコアは$\sum X_{k-1}(X_k-\theta X_{k-1})$、2階微分は$-\sum X_{k-1}^2$で凹だから、$\hat\theta=\sum X_{k-1}X_k/\sum X_{k-1}^2$が最大点である。
+
+仮定を確かめる。(H1)--(H3)は正規密度の性質と$E X_{k-1}^2\le1/(1-\theta^2)$から出る。$\xi_k=X_{k-1}e_k$、$\langle S\rangle_n=H_n=\sum X_{k-1}^2$で、(A1)は明らかに$\ell_n$が2次式であることによる。(A2)と(A4)には$\frac1n\sum X_{k-1}^2\to1/(1-\theta^2)$が要る。$X_k^2=\theta^2X_{k-1}^2+2\theta X_{k-1}e_k+e_k^2$を$k=1,\dots,n$で足すと
+\[
+(1-\theta^2)\sum_{k\le n}X_{k-1}^2=-X_n^2+2\theta\sum_{k\le n}X_{k-1}e_k+\sum_{k\le n}e_k^2 .
+\]
+両辺を$n$で割る。$E X_n^2/n\to0$、$E(\frac1n\sum X_{k-1}e_k)^2=\frac1{n^2}\sum E X_{k-1}^2\to0$（交差項は$0$）、$\frac1n\sum e_k^2\to1$（大数の法則）だから、右辺は$1$に確率収束する。(A3)は$E[\xi_k^2\ind_{\{\abs{\xi_k}>\varepsilon\sqrt n\}}\mid\mathcal F_{k-1}]\le E[\xi_k^4\mid\mathcal F_{k-1}]/(\varepsilon^2n)=3X_{k-1}^4/(\varepsilon^2n)$で、$E X^4$は有界（$X_{k-1}$は分散が有界な正規変数）なので、和を$n$で割ると$0$に行く。よって\cref{thm:17-mle}より
+\[
+\sqrt n(\hat\theta_n-\theta)\xrightarrow{d}\Normal(0,1-\theta^2)\qquad(P_\theta\text{の下}).
+\]
+$\abs\theta$が$1$に近いほど分散は小さくなる。$\abs\theta=1$では$\sum X_{k-1}^2/n$が収束せず、この定理は使えない（\cref{sec:17-ou}の$\kappa=0$が連続時間の対応物である）。
+\end{rei}
+
+\begin{rei}[情報量の極限が定数でないとき]\label{ex:17-mix}
+$X_0=W$が$1$か$4$を確率$\frac12$ずつでとり、$X_k=\theta+\sqrt W\,e_k$（$e_k$は独立な標準正規で、$W$とも独立）とする。$W$の分布は$\theta$によらず、観測できる。このとき$\xi_k=(X_k-\theta)/W$、$\langle S\rangle_n=H_n=n/W$である。(H1)--(H3)、(A1)、(A3)（$\abs{\xi_k}\le\abs{e_k}$で正規の裾）は成り立ち、$\sup_\theta\abs{H_n/n-1/W}=0$だが、極限$1/W$は定数でないので(A2)と(A4)の「定数（決定論的）」だけが壊れる。最尤推定量は$\bar X_n$で
+\[
+\sqrt n(\bar X_n-\theta)=\sqrt W\cdot\frac1{\sqrt n}\sum e_k
+\]
+は、どの$n$でも分散$1$と$4$の正規分布を半々に混ぜた分布である。正規分布ではない（4次モーメントと分散の2乗の比は$3\times\frac{1+16}2\big/(\frac52)^2=4.08\ne3$）。一方、$\sqrt{H_n}\,(\bar X_n-\theta)=\frac1{\sqrt n}\sum e_k$は正確に標準正規である。観測した情報量で割ると正規に戻る。この現象は次の節で一般化する。
+\end{rei}
+
+\section{LAN、LAMN、LAQ}\label{sec:17-lamn}
+
+母数を$\theta_0+\delta_nh$と少しだけ動かしたときの対数尤度比の形が、推定と検定の極限を決める。\cref{ch:11}のLANは、比が正規分布をもつ確率変数の1次式と定数の2次式になる場合だった。\cref{ex:17-mix}のように情報量がランダムな場合も同じ枠で扱いたい。
+
+\begin{teigi}[LAQ、LAMN、LAN]\label{def:17-laq}
+$\theta_0\in\Theta$は内点、$\delta_n$は$0$に行く正則な$d\times d$行列、$P_{n,h}$はデータの$\theta_0+\delta_nh$の下の分布、$L_n=\dd P_{n,h}/\dd P_{n,0}$（\cref{def:11-lr}の意味）とする。$\R^d$値の$\Delta_n$と対称な行列$J_n$があって、各$h\in\R^d$で
+\begin{equation}\label{eq:17-laq}
+\log L_n=h\transp\Delta_n-\tfrac12h\transp J_nh+o_p(1)\qquad(P_{n,0}\text{の下}),
+\end{equation}
+$(\Delta_n,J_n)$は$P_{n,0}$の下で$(\Delta,J)$に同時に分布収束し、$J$はa.s.に正定値とする。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item すべての$h$で$E\exp(h\transp\Delta-\frac12h\transp Jh)=1$なら、\emphx{局所漸近2次}（LAQ、locally asymptotically quadratic）という。
+\item $\Delta=J^{1/2}Z$（$Z\sim\Normal(0,I_d)$は$J$と独立）なら、\emphx{局所漸近混合正規}（LAMN）という。
+\item (b)で$J=I$が定数行列なら、\emphx{局所漸近正規}（LAN）である。
+\end{enumerate}
+\end{teigi}
+
+\noindent (b)はPR9 定義0.7と同じである。ここでは$J$を正定値に限る（\cref{def:11-lan}のLANは退化した$I$も許す）。(a)の積分の条件は、極限でも尤度比の平均が$1$になることを求めていて、次に見るcontiguityに必要である。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small}]
+\draw[bkgray,fill=bkgray!8] (0,0) ellipse (6.2 and 2.3);
+\draw[bkblue,fill=bkblue!8] (-0.7,-0.2) ellipse (4.3 and 1.6);
+\draw[bkgreen,fill=bkgreen!12] (-1.8,-0.35) ellipse (2.2 and 0.95);
+\node at (-1.8,-0.15) {LAN（$J$は定数）};
+\node[bkgreen] at (-1.8,-0.65) {OU、$\kappa>0$};
+\node at (1.95,0.2) {LAMN};
+\node[bkblue] at (1.95,-0.35) {OU、$\kappa<0$};
+\node at (4.55,0.55) {LAQ};
+\node at (4.6,0) {OU、$\kappa=0$};
+\end{tikzpicture}
+\caption{3つの局所構造の包含関係と、\cref{sec:17-ou}の例。内側ほど強い性質で、LANはLAMNの、LAMNはLAQの特別な場合である。}
+\label{fig:17-nest}
+\end{figure}
+
+\begin{meidai}[包含関係とcontiguity]\label{prop:17-incl}
+(a) \cref{def:17-laq}の記号の下で、LAN $\Rightarrow$ LAMN $\Rightarrow$ LAQである。(b) LAQなら$P_{n,0}$と$P_{n,h}$は互いにcontiguousで、$P_{n,0}$の下で$o_p(1)$の量は$P_{n,h}$の下でも$o_p(1)$である。\ \Shoumei
+\end{meidai}
+
+\begin{proof}
+(a) LAN $\Rightarrow$ LAMNは定義の特別な場合である。LAMNなら、$J$を与えた条件つきで$h\transp J^{1/2}Z\sim\Normal(0,h\transp Jh)$なので、正規分布の積率母関数より$E[\exp(h\transp J^{1/2}Z-\frac12h\transp Jh)\mid J]=1$。平均をとれば(a)の条件が出る（非負だからトネリの定理が使える）。
+
+(b) \cref{eq:17-laq}と連続写像定理より、$P_{n,0}$の下で$L_n\xrightarrow{d}V=\exp(h\transp\Delta-\frac12h\transp Jh)$で、$EV=1$だから\cref{thm:11-first}より$P_{n,h}\triangleleft P_{n,0}$。$V>0$（a.s.）だから\cref{kei:11-sub}(b)より$P_{n,0}\triangleleft P_{n,h}$。後半はcontiguityの定義を$\{\abs{Y_n}>\varepsilon\}$に使う。
+\end{proof}
+
+\begin{teiri}[LAMNの下の推定量]\label{thm:17-lamn}
+次を仮定する。(H1) $\theta_0$でLAMN（\cref{def:17-laq}(b)）。(H2) 可測な$\hat\theta_n$が$\delta_n^{-1}(\hat\theta_n-\theta_0)=J_n^{-1}\Delta_n+o_p(1)$（$P_{n,0}$の下。$J_n$が正則でないときは$J_n^{-1}=0$とする）。このとき、すべての$h\in\R^d$で、$\theta_h=\theta_0+\delta_nh$と置くと$P_{n,h}$の下で
+\[
+\bigl(\delta_n^{-1}(\hat\theta_n-\theta_h),J_n\bigr)\xrightarrow{d}(J^{-1/2}Z,J),\qquad J_n^{1/2}\delta_n^{-1}(\hat\theta_n-\theta_h)\xrightarrow{d}\Normal(0,I_d).
+\]
+ここで$(J,Z)$は(H1)の極限と同じ分布で、$Z$は$J$と独立である。\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+$L_n=\exp(h\transp\Delta_n-\frac12h\transp J_nh+o_p(1))$だから、$P_{n,0}$の下で$((\Delta_n,J_n),L_n)$は$((\Delta,J),V)$に同時に分布収束する。\cref{prop:17-incl}よりcontiguousなので、\cref{thm:11-third}（第3補題の一般形）より、$P_{n,h}$の下で$(\Delta_n,J_n)$は分布$R(B)=E[\ind_B(\Delta,J)V]$に収束する。$R$を計算する。$\Delta=J^{1/2}Z$で$V=\exp\{(J^{1/2}h)\transp Z-\frac12\abs{J^{1/2}h}^2\}$。$J$を固定すると、標準正規の密度に$e^{a\transp z-\abs a^2/2}$を掛けると平均$a$の正規密度になるから、$E[g(J^{1/2}Z,J)\,V\mid J]=E[g(J^{1/2}(Z+J^{1/2}h),J)\mid J]$。よって$R$は$(J^{1/2}Z+Jh,\,J)$の分布で、\emphx{$J$の分布は変わらない}。
+
+したがって$P_{n,h}$の下で$(\Delta_n-J_nh,J_n)\xrightarrow{d}(J^{1/2}Z,J)$。(H2)の$o_p(1)$は\cref{prop:17-incl}より$P_{n,h}$の下でも$o_p(1)$で、$\delta_n^{-1}(\hat\theta_n-\theta_h)=J_n^{-1}(\Delta_n-J_nh)+o_p(1)$（$J_n$が正則な事象の上。その確率は$1$に行く）。$J$が正定値なので$(u,A)\mapsto(A^{-1}u,A)$と$(u,A)\mapsto A^{-1/2}u$は極限の分布のある所で連続であり、連続写像定理と\cref{lem:10-slutsky}で結論が出る。
+\end{proof}
+
+\noindent\textbf{なぜ同時収束が要るか。}$\Delta_n$と$J_n$がそれぞれ分布収束するだけでは、$J_n^{-1/2}\Delta_n$の極限は決まらない（PR3 反例12.28）。LAMNの定義が同時収束を含むのはこのためである。実際に確かめる道は、\emphx{安定収束}を使う道である。$\Delta_n$が$J$を可測にする$\sigma$加法族に関して$J^{1/2}Z$に安定収束し（PR3 定義12.25）、$J_n$が$J$に確率収束すれば、組が収束する（PR3 定理12.26）。連続局所マルチンゲールでは、PR3 定理12.29がその形の中心極限定理を与える。
+
+\cref{thm:17-mle}の仮定は、LANになるのにも十分である。
+
+\begin{kei}[独立でない観測のLAN]\label{kei:17-lan}
+\cref{thm:17-mle}の仮定をすべてみたし、各$h$で$n$が大きいとき$\theta_0+h/\sqrt n$で密度が定義されているとする。このとき$\delta_n=I_d/\sqrt n$で$\theta_0$はLANで、$\Delta_n=S_n/\sqrt n$、$J_n=I$（定数行列）である。さらに\cref{thm:17-mle}(c)の$\tilde\theta_n$は、$P_{n,h}$の下で$\sqrt n(\tilde\theta_n-\theta_0-h/\sqrt n)\xrightarrow{d}\Normal(0,I^{-1})$（正則推定量）。\ \Shoumei
+\end{kei}
+
+\begin{proof}
+$X_0$の分布は母数によらないので、尤度比は$\exp\{\ell_n(\theta_0+h/\sqrt n)-\ell_n(\theta_0)\}$である（$P_{n,0}$-a.s.）。$u=h/\sqrt n$で\cref{thm:17-mle}の証明の展開を使うと、$\ell_n(\theta_0+u)-\ell_n(\theta_0)=h\transp S_n/\sqrt n-h\transp[\int_0^1(1-t)H_n(\theta_0+tu)/n\,\dd t]h$。(A4)と$I(\cdot)$の連続性より積分は$I/2$に確率収束する。$S_n/\sqrt n=O_p(1)$なので$J_n=I$と置き換えた\cref{eq:17-laq}が成り立ち、\cref{thm:17-mle}(a)より$\Delta_n\to\Normal(0,I)$。後半は\cref{thm:17-lamn}を$J=I$、(H2)を\cref{thm:17-mle}(c)として使う。
+\end{proof}
+
+\section{有限状態のマルコフ連鎖}\label{sec:17-markov}
+
+状態の集合$E=\{1,\dots,m\}$をとる遷移行列$P=(p_{ij})$のマルコフ連鎖$X_0,\dots,X_n$を観測して、$P$を推定する。遺伝子のオン・オフ、品質の良・不良などがその例である。
+
+\subsection*{尤度と最尤推定量}
+\textbf{確率モデル。}$X_0$の分布は$P$によらない（たとえば固定した状態）。$X_t$の$X_{<t}$を与えた条件つき分布は$(p_{X_{t-1}1},\dots,p_{X_{t-1}m})$である。母数は、各行が確率分布である$m\times m$行列$P$全体。
+
+\textbf{確率関数と尤度。}1ステップの確率は$p_{X_{t-1}X_t}$なので、$i$から$j$への推移の回数を$n_{ij}=\sum_{t=1}^n\ind_{\{X_{t-1}=i,\,X_t=j\}}$、$n_i=\sum_jn_{ij}$（$t=0,\dots,n-1$で$i$にいた回数）とおくと
+\[
+L_n(P)=\prod_{t=1}^np_{X_{t-1}X_t}=\prod_{i,j}p_{ij}^{n_{ij}},\qquad\ell_n(P)=\sum_{i,j}n_{ij}\log p_{ij}\quad(0\log0=0).
+\]
+
+\textbf{最大化。}行ごとに分かれる。$n_i>0$として$\hat p_{ij}=n_{ij}/n_i$と置くと、$\log x\le x-1$より、どの確率分布$(p_{ij})_j$（$\hat p_{ij}>0$のすべての$j$で$p_{ij}>0$のもの。それ以外は尤度が$0$）でも
+\[
+\sum_{j:\hat p_{ij}>0}\hat p_{ij}\log\frac{p_{ij}}{\hat p_{ij}}\le\sum_{j:\hat p_{ij}>0}(p_{ij}-\hat p_{ij})\le0 .
+\]
+よって行$i$の寄与$n_i\sum_j\hat p_{ij}\log p_{ij}$は$p_{i\cdot}=\hat p_{i\cdot}$で最大になる。等号は最初の不等式で$p_{ij}=\hat p_{ij}$（$\hat p_{ij}>0$）、第2の不等式で$\hat p_{ij}=0$の$j$に$p_{ij}=0$のときだけなので、最大点は1つである。$n_i=0$の行は尤度に現れないので、最尤推定量はその行では定まらない（任意に定める）。
+
+\begin{teiri}[推移確率の最尤推定量]\label{thm:17-markov}
+次を仮定する。(H1) $(X_t)$は有限集合$E$上の、遷移行列$P$のマルコフ連鎖（PR3 定義5.1）。(H2) $P$は既約である。非周期性は仮定しない。このとき定常分布$\pi$がただ1つあって$\pi_i>0$で、どの初期分布でも次が成り立つ。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $n_i/n\to\pi_i$、$n_{ij}/n\to\pi_ip_{ij}$、$\hat p_{ij}\to p_{ij}$（すべてa.s.）。
+\item $\sqrt n(\hat p_{ij}-p_{ij})_{i,j}\xrightarrow{d}\Normal(0,\Sigma)$。$\Sigma$は行についてブロック対角で、行$i$のブロックは$(\operatorname{diag}(p_{i\cdot})-p_{i\cdot}p_{i\cdot}\transp)/\pi_i$である。
+\item $i$ごとに$\sqrt{n_i}(\hat p_{i\cdot}-p_{i\cdot})\xrightarrow{d}\Normal(0,\operatorname{diag}(p_{i\cdot})-p_{i\cdot}p_{i\cdot}\transp)$で、異なる行の極限は独立である。
+\end{enumerate}
+\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+\textbf{定常分布。}有限で既約なので、すべての状態が再帰的である（PR3 命題5.10(c)）。状態$k$を固定すると、PR3 定理5.13(a)の$\gamma^k$は不変測度で各成分は正で有限だから、$E$が有限なので総和で割れば定常分布になる。一意性と$\pi_i>0$はPR3 定理5.14である。
+
+\textbf{(a)} PR3 定理5.24（エルゴード定理。(H1)既約、(H2)定常分布、(H3)$f=\ind_{\{i\}}$は有界）より$n_i/n\to\pi_i>0$。$n_{ij}$については、組$(X_{t-1},X_t)$が$\{(i,j):p_{ij}>0\}$の上の連鎖になる。この連鎖の遷移は$(i,j)\to(j,l)$が確率$p_{jl}$で、$P$が既約だから既約で、定常分布は$\pi_ip_{ij}$（直接代入で確かめられる）。定理5.24より$n_{ij}/n\to\pi_ip_{ij}$。$p_{ij}=0$なら$n_{ij}=0$（a.s.）なので同じ式が成り立つ。$\hat p_{ij}=(n_{ij}/n)/(n_i/n)\to p_{ij}$。
+
+\textbf{(b)} $\xi_t$を成分$\xi_t^{ij}=\ind_{\{X_{t-1}=i\}}(\ind_{\{X_t=j\}}-p_{ij})$のベクトルとする。マルコフ性より$E[\xi_t\mid\mathcal F_{t-1}]=0$で、$\sum_{t\le n}\xi_t^{ij}=n_{ij}-n_ip_{ij}$。条件つき共分散は
+\[
+E[\xi_t^{ij}\xi_t^{kl}\mid\mathcal F_{t-1}]=\ind_{\{X_{t-1}=i\}}\,\delta_{ik}\,(\delta_{jl}p_{ij}-p_{ij}p_{il}).
+\]
+$i\ne k$では、同じ時刻に$X_{t-1}$が$i$でも$k$でもあることはないので正確に$0$である。$\frac1n\sum_{t\le n}E[\xi_t\xi_t\transp\mid\mathcal F_{t-1}]$の$(ij,kl)$成分は(a)の$n_i/n\to\pi_i$より$\delta_{ik}\pi_i(\delta_{jl}p_{ij}-p_{ij}p_{il})$に行く。また$\abs{\xi_t}^2\le2$なので、$n>2/\varepsilon^2$なら$\ind_{\{\abs{\xi_t}>\varepsilon\sqrt n\}}=0$で、リンデベルグの条件は自動的に成り立つ。\cref{thm:17-mclt}より$n^{-1/2}\sum\xi_t\xrightarrow{d}\Normal(0,V)$。$\sqrt n(\hat p_{ij}-p_{ij})=(n^{-1/2}\sum\xi_t^{ij})/(n_i/n)$だから、\cref{lem:10-slutsky}より$\Sigma_{ij,il}=\pi_i(\delta_{jl}p_{ij}-p_{ij}p_{il})/\pi_i^2$。
+
+\textbf{(c)} $\sqrt{n_i}=\sqrt n\sqrt{n_i/n}$と(a)、\cref{lem:10-slutsky}より。異なる行の極限は、同時正規で共分散が$0$だから独立である（PR2 定理9.6）。
+\end{proof}
+
+\noindent 有限の$n$では行どうしは独立でない。どの状態を何回訪れるかが、過去の結果で決まるからである。漸近的には独立になる。非周期性が要らないのは、証明で使うのが時間平均の収束（定理5.24）であって、$p^{(n)}_{ij}$の収束ではないからである。たとえば$1\to2$（確率$p$）、$1\to3$（確率$1-p$）、$2\to1$、$3\to1$の周期$2$の連鎖でも、$\pi_1=\frac12$で$\sqrt n(\hat p_{12}-p)\to\Normal(0,2p(1-p))$となる（\cref{sec:17-sim}で数値でも見る）。
+
+\begin{hanrei}[(H2)の既約性だけを外す]\label{cex:17-absorb}
+$E=\{1,2\}$、$p_{11}=p_{12}=\frac12$、$p_{22}=1$、$X_0=1$とする。(H1)は成り立つ。状態$1$にいる回数$n_1$は、初めて$2$へ移るまでの回数で、$n$を増やしてもa.s.に有限の値に止まる（$n_1=k$の確率は$2^{-k}$）。$\hat p_{11}=(n_1-1)/n_1$（$n$が大きいとき）は$\frac12$に近づかない。どんな推定量を使っても、行$1$の情報は増えない。
+\end{hanrei}
+
+\begin{reidai}[遺伝子のオン・オフ]\label{reidai:17-gene}
+2状態の連鎖を観測して、推移の回数が$n_{11}=36$、$n_{12}=12$、$n_{21}=12$、$n_{22}=40$（$n=100$）だった。$p_{12}$と、定常分布の$\pi_1$の95\%信頼区間を作れ。
+\end{reidai}
+
+\begin{proof}[解]
+$n_1=48$、$n_2=52$、$\hat a=\hat p_{12}=12/48=0.25$、$\hat b=\hat p_{21}=12/52=0.2308$。$p_{12}$の標準誤差は$\sqrt{0.25\times0.75/48}=0.0625$で、区間は$0.25\pm1.96\times0.0625=(0.128,\,0.373)$（付表より上側$2.5\%$点$1.96$）。
+
+$\pi_1=b/(a+b)$（$a=p_{12}$、$b=p_{21}$）には、多次元のデルタ法（\cref{thm:10-delta}）を使う。勾配は$(-b,a)/(a+b)^2$で、\cref{thm:17-markov}(c)より2つの行の推定量は漸近独立だから
+\[
+\widehat{\mathrm{Var}}(\hat\pi_1)=\Bigl(\frac{\hat b}{(\hat a+\hat b)^2}\Bigr)^2\frac{\hat a(1-\hat a)}{n_1}+\Bigl(\frac{\hat a}{(\hat a+\hat b)^2}\Bigr)^2\frac{\hat b(1-\hat b)}{n_2}.
+\]
+$\hat a+\hat b=0.4808$、$\hat\pi_1=0.48$。代入すると$(-0.998)^2\times0.003906+(1.082)^2\times0.003414=0.00789$、標準誤差は$0.0888$で、区間は$(0.306,0.654)$。独立な100回の観測なら標準誤差は$\sqrt{0.48\times0.52/100}=0.050$である。同じ状態が続きやすい連鎖（$\hat p_{11}=0.75$）では情報が少なくなる。
+\end{proof}
+
+\begin{kei}[母数をもつ有限状態の連鎖]\label{kei:17-param}
+次を仮定する。(P1) $D\subset E\times E$は固定で、$\theta\in\Theta$（開集合、$\Theta\subset\R^d$）で$p_{ij}(\theta)>0$は$(i,j)\in D$のとき、$p_{ij}(\theta)=0$はそれ以外のとき。(P2) 各$p_{ij}(\cdot)$は2回連続微分可能で、$P(\theta_0)$は既約。(P3) $I=\sum_i\pi_i\sum_{j:(i,j)\in D}p_{ij}\,(\nabla\log p_{ij})(\nabla\log p_{ij})\transp$（$\theta_0$で評価）が正定値。(P4) $X_0$の分布は$\theta$によらない。このとき\cref{thm:17-mle}の仮定はすべて成り立ち、一致する根の列が存在し、$\sqrt n(\hat\theta_n-\theta_0)\xrightarrow{d}\Normal(0,I^{-1})$（$P_{\theta_0}$の下）で、LANである。\ \Shoumei
+\end{kei}
+
+\begin{proof}
+(H1)は連鎖の尤度から、(H2)と(H3)は(P2)と有限性からよい（$\nabla p_{ij}$は閉球の上で有界、$\nabla\log p_{ij}$は有界）。台が$D$で固定されるので(H4)もよい。(A1)は(P2)。(A2)：$E[\xi_t\xi_t\transp\mid\mathcal F_{t-1}]=\sum_jp_{X_{t-1}j}(\nabla\log p_{X_{t-1}j})(\nabla\log p_{X_{t-1}j})\transp$は$X_{t-1}$だけの有界な関数なので、エルゴード定理より平均は$I$に行く。(A3)は$\xi_t$が有界だから自動的。(A4)：$H_n(\theta)/n=-\sum_{(i,j)\in D}(n_{ij}/n)\nabla^2\log p_{ij}(\theta)$で、$n_{ij}/n\to\pi_ip_{ij}(\theta_0)$（\cref{thm:17-markov}(a)）と$\nabla^2\log p_{ij}(\theta)$の閉球上の連続性・有界性より一様に収束する。極限$I(\theta)$は$\theta$について連続で、$\theta_0$での値は\cref{thm:17-score}の後半の等式から$I$である。\cref{thm:17-mle}と\cref{kei:17-lan}が使える。
+\end{proof}
+
+\noindent 一般の状態空間のマルコフ過程では、$\frac1n\sum f(X_t,X_{t-1})$の大数の法則（エルゴード性）と、$\nabla\log p_\theta$の可積分性・一様な制御があれば同じ筋で進む。\Houshin 省くのは、条件つき密度の微分と積分の交換、(A3)、(A4)の一様収束の確認で、モデルごとに違う。
+
+\section{オルンシュタイン・ウーレンベック過程の3つの場合}\label{sec:17-ou}
+
+次の連続時間の過程を$[0,T]$で\emphx{すべて}観測する。
+\[
+\dd X_t=-\kappa X_t\,\dd t+\sigma\,\dd W_t,\qquad X_0=x_0\ (\text{定数}),
+\]
+$\sigma>0$は既知、$\kappa\in\R$が未知である。$\kappa>0$なら引き戻しのある定常な振る舞い、$\kappa=0$ならブラウン運動、$\kappa<0$なら爆発的に遠ざかる。同じ式なのに、推定の漸近論は3通りになる。PR9 定理1.19（$\theta=\kappa$）より、最尤推定量と対数尤度の2次の形は
+\[
+\hat\kappa_T=-\frac{\int_0^TX\,\dd X}{A_T},\qquad A_T=\int_0^TX_t^2\,\dd t>0\ \text{(a.s.)}.
+\]
+真の値$\kappa_0$の下では$\dd X=-\kappa_0X\,\dd t+\sigma\,\dd W$を代入して$\hat\kappa_T-\kappa_0=-\sigma M_T/A_T$、$M_T=\int_0^TX\,\dd W$である。$\kappa_0$から$\kappa_0+u$への対数尤度比は、剰余なしに
+\begin{equation}\label{eq:17-ou-llr}
+\log\frac{\dd P_{\kappa_0+u}}{\dd P_{\kappa_0}}=u\Bigl(-\frac{M_T}{\sigma}\Bigr)-\frac{u^2}{2}\frac{A_T}{\sigma^2}
+\end{equation}
+となる（PR9 定理1.5の式を2つの母数で引き算する）。右辺の$-M_T/\sigma$はスコアで、二次変分は$A_T/\sigma^2$である。連続な道では、観測した二次変分と条件つきの情報量が一致し（PR3 定理12.5）、\cref{def:17-info}の区別は生じない。だから問題は、速さ$\delta_T$をうまく選んで
+\[
+\Delta_T=-\delta_TM_T/\sigma,\qquad J_T=\delta_T^2A_T/\sigma^2
+\]
+が極限をもつかだけである。このとき$\delta_T^{-1}(\hat\kappa_T-\kappa_0)=J_T^{-1}\Delta_T$が正確に成り立つ。
+
+\begin{teiri}[引き戻し係数の推定の3つの場合]\label{thm:17-ou}
+(H1) $X$は上の確率微分方程式の解で、$x_0$は定数、$\sigma>0$は既知。(H2) 道$(X_t)_{t\le T}$を観測し、$T\to\infty$とする。収束は$P_{\kappa_0}$の下のものである。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $\kappa_0>0$：$\delta_T=T^{-1/2}$でLAN（$I=1/(2\kappa_0)$）。$\sqrt T(\hat\kappa_T-\kappa_0)\xrightarrow{d}\Normal(0,2\kappa_0)$。
+\item $\kappa_0=0$：$\delta_T=1/T$でLAQだがLAMNでない。$x_0=0$なら、$B$を標準ブラウン運動として、\emphx{すべての$T$で}
+\[
+T\hat\kappa_T\overset{d}{=}\frac{1-B_1^2}{2\int_0^1B_s^2\,\dd s}
+\]
+（右辺の分布は$T$にも$\sigma$にもよらない）。$x_0\ne0$では$T\to\infty$で右辺に分布収束する。
+\item $\kappa_0<0$（$a=-\kappa_0$）：$\delta_T=e^{-aT}$でLAMNで、$J=Z_\infty^2/(2a\sigma^2)$、$Z_\infty\sim\Normal(x_0,\sigma^2/(2a))$。$m=x_0\sqrt{2a}/\sigma$、$Y\sim\Normal(0,1)$、$\zeta\sim\Normal(0,1)$（独立）として
+\[
+e^{aT}(\hat\kappa_T-\kappa_0)\xrightarrow{d}\frac{2a\,\zeta}{\abs{m+Y}}.
+\]
+特に$x_0=0$なら$e^{aT}(\hat\kappa_T-\kappa_0)/(2a)$はコーシー分布$\mathrm{C}(0,1)$に収束する。
+\end{enumerate}
+(a)と(c)では$\sqrt{A_T}(\hat\kappa_T-\kappa_0)/\sigma\xrightarrow{d}\Normal(0,1)$である。3つの場合とも$\hat\kappa_T\to\kappa_0$（確率収束）。\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+\textbf{(a)} 伊藤の公式（PR4 定理3.4）より$X_T^2=x_0^2-2\kappa_0A_T+2\sigma M_T+\sigma^2T$。よって
+\[
+\frac{A_T}{T}=\frac{\sigma^2}{2\kappa_0}+\frac{x_0^2-X_T^2}{2\kappa_0T}+\frac{\sigma M_T}{\kappa_0T}.
+\]
+遷移分布より$E X_T^2=x_0^2e^{-2\kappa_0T}+\sigma^2(1-e^{-2\kappa_0T})/(2\kappa_0)$は有界である（PR4 定理7.7）。等長性（PR4 定理2.10。$E\int_0^TX^2<\infty$）より$E M_T^2=\int_0^TE X_t^2\,\dd t\le CT$で、$M_T/T\to0$（$L^2$収束）。よって$A_T/T\to\sigma^2/(2\kappa_0)$（確率収束）。
+
+中心極限定理：$T_n\to\infty$の列をとり、$M^n_t=T_n^{-1/2}\int_0^{tT_n}X\,\dd W$、フィルトレーション$(\mathcal F_{tT_n})$とおく。$M^n$は連続な局所マルチンゲールで$M^n_0=0$、$\langle M^n\rangle_t=A_{tT_n}/T_n\to t\sigma^2/(2\kappa_0)$（すべての$t\ge0$。上の結果を$tT_n$に使う。$t=0$は明らか）。極限は決定論的で連続なので、PR3 定理12.21の(H1)、(H2)がみたされ、$M^n_1=M_{T_n}/\sqrt{T_n}\xrightarrow{d}\Normal(0,\sigma^2/(2\kappa_0))$。跳びのない道なので、リンデベルグ条件にあたるものは要らない。よって$\Delta_T=-M_T/(\sigma\sqrt T)\to\Normal(0,1/(2\kappa_0))$、$J_T\to1/(2\kappa_0)$で、定数$J_T$の極限をもつLANである。$\sqrt T(\hat\kappa_T-\kappa_0)=\Delta_T/J_T\to\Normal(0,2\kappa_0)$。
+
+\textbf{(b)} $X_t=x_0+\sigma W_t$である。$B_s=W_{sT}/\sqrt T$は標準ブラウン運動（PR3 定理8.8(b)）で、$c_T=x_0/(\sigma\sqrt T)$とおくと$X_{sT}/(\sigma\sqrt T)=c_T+B_s$。伊藤の公式より$X_T^2=x_0^2+2\sigma M_T+\sigma^2T$なので
+\[
+\Delta_T=-\frac{M_T}{\sigma T}=-\frac{(c_T+B_1)^2-c_T^2-1}{2},\qquad J_T=\frac{A_T}{\sigma^2T^2}=\int_0^1(c_T+B_s)^2\,\dd s .
+\]
+右辺は1本の$B$と定数$c_T$の連続な関数で、$c_T\to0$。$x_0=0$なら分布は$T$によらない。一般には、$B$を固定して$c_T\to0$とする概収束から、分布収束する。極限は$\Delta=(1-B_1^2)/2$、$J=\int_0^1B^2>0$（a.s.）で、$\hat\kappa_T\cdot T=J_T^{-1}\Delta_T$から主張の式が出る。
+
+LAQ：$\Delta=-\int_0^1B\,\dd B$（伊藤の公式）なので、$\exp(h\Delta-h^2J/2)=\exp\{-h\int_0^1B\,\dd B-\frac{h^2}2\int_0^1B^2\,\dd s\}$は、$[0,1]$上で$\kappa=h$の過程とブラウン運動の尤度比である（PR9 定理1.5。$b_0=0$、$b_1=-hx$、$\sigma=1$）。尤度比の期待値は$1$だから、(a)の条件が成り立つ。
+
+LAMNでない：$(\Delta,J)$の分布は一意に定まるので、もしLAMNなら$\Delta\overset{d}{=}\sqrt J\,Z$（$Z$は$J$と独立な標準正規）で、$P(\Delta>0)=\frac12$になるはずである。実際には$P(\Delta>0)=P(B_1^2<1)=2\Phi(1)-1=0.6826$（付表より$\Phi(1)=0.8413$）で、$\frac12$でない。速さを定数倍に変えても、この確率は変わらない。
+
+\textbf{(c)} $Z_t=e^{-at}X_t$は、伊藤の公式（PR4 定理3.6）より$\dd Z=\sigma e^{-at}\,\dd W$、つまり$Z_t=x_0+\sigma\int_0^te^{-as}\,\dd W_s$である。これは$E Z_t^2\le x_0^2+\sigma^2/(2a)$のマルチンゲールなので、$Z_t\to Z_\infty$（a.s.、PR3 定理11.9(a)）。$E(Z_t-Z_\infty)^2\le\liminf_{s\to\infty}E(Z_t-Z_s)^2\le\sigma^2e^{-2at}/(2a)$（ファトゥの補題）で$L^2$収束もする。$Z_t\sim\Normal(x_0,\sigma^2(1-e^{-2at})/(2a))$（PR4 定理2.13）だから、$Z_\infty\sim\Normal(x_0,\sigma^2/(2a))$で、$P(Z_\infty=0)=0$。
+
+情報量：$X_t=e^{at}Z_t$なので$e^{-2aT}A_T=\int_0^Te^{-2au}Z_{T-u}^2\,\dd u$（$t=T-u$）。$Z$の道は連続で極限をもつから有界で、優収束定理より$e^{-2aT}A_T\to Z_\infty^2\int_0^\infty e^{-2au}\,\dd u=Z_\infty^2/(2a)$（a.s.）。
+
+スコア：$e^{-aT}M_T=\int_0^Te^{-a(T-t)}Z_t\,\dd W_t$を
+\[
+e^{-aT}M_T=R_1+R_2+Z_{T/2}\,G_T,\qquad G_T=\int_{T/2}^Te^{-a(T-t)}\,\dd W_t
+\]
+と分ける。$R_1=\int_0^{T/2}e^{-a(T-t)}Z_t\,\dd W_t$は、等長性より$E R_1^2\le(x_0^2+\sigma^2/(2a))\,e^{-aT}/(2a)\to0$。$R_2=\int_{T/2}^Te^{-a(T-t)}(Z_t-Z_{T/2})\,\dd W_t$は、$E(Z_t-Z_{T/2})^2\le\sigma^2e^{-aT}/(2a)$（$t\ge T/2$）より$E R_2^2\le\sigma^2e^{-aT}/(4a^2)\to0$。最後の項は、$Z_{T/2}$が$\mathcal F_{T/2}$可測なので積分の外に出せる。$G_T$は$\mathcal F_{T/2}$と独立な$\Normal(0,(1-e^{-aT})/(2a))$である。独立だから$(Z_{T/2},G_T)$の特性関数は積で、$(Z_\infty,G)$（$G\sim\Normal(0,1/(2a))$は$Z_\infty$と独立）の特性関数に行く。連続写像定理と\cref{lem:10-slutsky}より
+\[
+(\Delta_T,J_T)\xrightarrow{d}\Bigl(-\frac{Z_\infty G}{\sigma},\frac{Z_\infty^2}{2a\sigma^2}\Bigr)
+\]
+（$J_T$と$Z_{T/2}^2/(2a\sigma^2)$の差は$0$に確率収束する）。$\zeta=-\mathrm{sgn}(Z_\infty)\sqrt{2a}\,G$と置くと、$Z_\infty$を与えた条件つき分布が$\Normal(0,1)$なので$Z_\infty$と独立で、$-Z_\infty G/\sigma=\sqrt J\,\zeta$。LAMNである。
+
+推定量：$e^{aT}(\hat\kappa_T-\kappa_0)=J_T^{-1}\Delta_T\to\zeta/\sqrt J=\sqrt{2a}\,\sigma\zeta/\abs{Z_\infty}$。$Z_\infty\overset{d}{=}\sigma(m+Y)/\sqrt{2a}$なので、これは$2a\zeta/\abs{m+Y}$である。$x_0=0$なら$\zeta/\abs Y$は$\zeta/Y$と同じ分布（$\zeta$は対称）で、独立な標準正規の比はコーシー分布である。
+
+\textbf{共通の結論。}(a)、(c)はLANとLAMNなので\cref{thm:17-lamn}（$h=0$）が使え、$J_T^{1/2}\delta_T^{-1}(\hat\kappa_T-\kappa_0)=\sqrt{A_T}(\hat\kappa_T-\kappa_0)/\sigma\to\Normal(0,1)$。一致性は、どの場合も$\delta_T^{-1}(\hat\kappa_T-\kappa_0)$が分布収束し$\delta_T\to0$だからである。
+\end{proof}
+
+\noindent (a)の分散$2\kappa_0$は、フィッシャー情報量$T/(2\kappa_0)$の逆数である。速い引き戻し（大きい$\kappa$）ほど、道が$0$の近くに集まって$X^2$が小さく、情報が少ない。(b)の極限は、単位根の自己回帰に対するディッキー・フラーの分布\cite{dickeyfuller1979}の連続時間版で、正規分布ではない。(c)の速さは指数的で、遠くへ逃げた1本の道が大量の情報を持つが、その量は道の出発直後のゆらぎ（$Z_\infty$）で決まり、長く観測しても平均化されない。離散時間の対応物は爆発的な自己回帰のコーシー極限\cite{white1958}である。PR9の定理の番号で言えば、(a)の定理はPR9の第2章で扱う予定の内容で、ここで証明した。
+
+\cref{thm:17-lamn}より、(a)と(c)では、$\kappa_0+\delta_Th$の下でも規格化した誤差の極限の分布は同じになる。(b)ではそうならない（\cref{enshu:17-C1}）。信頼区間$\hat\kappa\pm1.96\,\sigma/\sqrt{A_T}$は、(a)と(c)で漸近的に95\%の被覆率をもつが、(b)の近くでは使えない。
+
+\begin{reidai}[1本の道から]\label{reidai:17-ou}
+$\sigma=1$、$x_0=0$の道を$T=50$まで観測して、$A_T=24$、$X_T=0.6$だった。$\kappa>0$として$\kappa$の近似95\%区間を2通り作れ。
+\end{reidai}
+\begin{proof}[解]
+$\int_0^TX\,\dd X=(X_T^2-x_0^2-\sigma^2T)/2$だから$\hat\kappa=(50-0.36)/(2\times24)=1.034$。\cref{thm:17-ou}(a)の分散$2\kappa/T$を推定すると標準誤差は$\sqrt{2\times1.034/50}=0.203$。観測情報量$A_T$を使うと$\sigma/\sqrt{A_T}=1/\sqrt{24}=0.204$。区間はそれぞれ$1.034\pm1.96\times0.203=(0.635,1.433)$、$(0.634,1.434)$（付表より$1.96$）。$\kappa>0$の場合は両者が漸近的に一致する。
+\end{proof}
+
+\section{期間を固定して細かく観測する}\label{sec:17-infill}
+
+$T$を固定し、$t_k=kT/n$で$X_{t_k}$を観測して$n\to\infty$とする。観測点を増やせば何でも分かる気がするが、そうではない。
+
+\begin{meidai}[ドリフトは分からず、拡散係数は分かる]\label{prop:17-infill}
+(H1) $\dd X=-\kappa X\,\dd t+\sigma\,\dd W$、$X_0=x_0$は定数、$\kappa\in\R$と$\sigma>0$は未知の定数。(H2) $T>0$は固定で、データは$(X_{t_k})_{k\le n}$。このとき次が成り立つ。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $\kappa$の一致推定量（確率収束）はない。$\sigma$を既知としてもない。
+\item $\hat\sigma^2_n=\sum_{k=1}^n(X_{t_k}-X_{t_{k-1}})^2/T$は、すべての$(\kappa,\sigma)$で$\sigma^2$に確率収束する。
+\end{enumerate}
+\ \Shoumei
+\end{meidai}
+
+\begin{proof}
+(a) $\sigma$を固定する。PR9 定理1.5（$I=\R$、$\sigma$は正の定数、ドリフト$-\kappa x$は局所リプシッツで爆発しない）より、違う$\kappa_0,\kappa_1$の$C[0,T]$上の法則は互いに絶対連続である。PR9 系1.10（(H1)法則が同値で$g(\theta)=\theta$の値が違う、(H2)データは道の可測な関数）より一致推定量はない。理由は短い。$\hat\kappa_n\to\kappa_0$（$P_{\kappa_0}$の下の確率収束）なら、$P_{\kappa_1}\ll P_{\kappa_0}$だから$P_{\kappa_1}$の下でも同じ確率収束が起き、$\kappa_1$への一致性に反する。
+
+(b) $\kappa=0$なら$X_t=x_0+\sigma W_t$で、$\hat\sigma^2_n=\sigma^2\sum(\Delta_kW)^2/T$はPR3 定理8.14(a)より$L^2$で$\sigma^2$に行く。一般の$\kappa$では、(a)と同じく$P_{\kappa,\sigma}\ll P_{0,\sigma}$である。$P_{0,\sigma}(\abs{\hat\sigma^2_n-\sigma^2}>\varepsilon)\to0$なので、絶対連続性より同じ事象の$P_{\kappa,\sigma}$確率も$0$に行く。
+\end{proof}
+
+\noindent ギルサノフの定理が教えるのは、ドリフトの違いは1本の道では「区別できないほど重なった」法則しか作らず、拡散係数の違いは二次変分で完全に分かれる（特異になる、PR9 定理1.11）という対比である。ドリフトを知るには$T\to\infty$が要る（\cref{thm:17-ou}）。なお$\kappa$を推定する量が有限の$n$で作れないという意味ではない。有限の$T$では分散が$0$に行かないのである。
+
+\section{計数過程との関係}\label{sec:17-count}
+
+事象が起きた時刻を観測する生存時間解析では、独立性の仮定を使わなくても、同じ筋が働く。詳しい理論はSV2の第2章と第3章（尤度と中心極限定理）、第7章（コックスのモデル）にある。ここでは1次元の強度の定数倍モデルを要約する。
+
+\begin{meidai}[強度の定数倍の推定]\label{prop:17-count}
+次を仮定する。(H1) $(N_1,\dots,N_n)$は多変量計数過程（同時に跳ばない）で、真の母数$\theta_0>0$の下で$N_i$の補償過程は$\theta_0\int_0^\cdot Y_i\lambda_0$である。(H2) $\lambda_0$は決定論的で$\int_0^\tau\lambda_0<\infty$、$Y_i$は可予測で$0$か$1$。(H3) $R_n(t)=\int_0^t\sum_iY_i\lambda_0\,\dd s$がすべての$t\le\tau$で$R_n(t)/n\to r(t)$（確率収束）で、$r$は連続で非減少な決定論的関数、$r(\tau)>0$。このとき$N_\bullet=\sum N_i$、$\hat\theta_n=N_\bullet(\tau)/R_n(\tau)$（$R_n(\tau)>0$のとき）は
+\[
+\sqrt n(\hat\theta_n-\theta_0)\xrightarrow{d}\Normal\bigl(0,\theta_0/r(\tau)\bigr).
+\]
+\ \Shoumei
+\end{meidai}
+
+\begin{proof}
+尤度$\sum_i\{\int\log(\theta\lambda_0)\,\dd N_i-\theta\int Y_i\lambda_0\}$のスコアは$N_\bullet/\theta-R_n$で、真の値では$M/\theta_0$（$M=N_\bullet-\theta_0R_n$）である（SV2 命題2.21）。同時に跳ばないので$N_\bullet$は計数過程で補償過程は連続な$\theta_0R_n$、SV2 定理3.3より$M$は局所二乗可積分マルチンゲールで$[M]=N_\bullet$、$\langle M\rangle=\theta_0R_n$である。$M^{(n)}=M/\sqrt n$に、SV2 定理3.18を使う。(H1)はこれでよく、(H2)の跳びの条件は、跳びが$1/\sqrt n$なので$n>\varepsilon^{-2}$で左辺が$0$になる。(H3)は$\langle M^{(n)}\rangle(t)=\theta_0R_n(t)/n\to\theta_0r(t)$。よって$M(\tau)/\sqrt n\to\Normal(0,\theta_0r(\tau))$で、$[M^{(n)}](\tau)=N_\bullet(\tau)/n\to\theta_0r(\tau)$（確率収束）も出る。$\sqrt n(\hat\theta_n-\theta_0)=(M(\tau)/\sqrt n)/(R_n(\tau)/n)$に\cref{lem:10-slutsky}を使う。
+\end{proof}
+
+\noindent スコアの観測した二次変分は$N_\bullet/\theta_0^2$（観測情報量と同じ）、条件つきの二次変分は$R_n/\theta_0$である。$\hat\theta$を代入すると両者は一致する。生存時間で$\lambda_0\equiv1$なら$\hat\theta=$（死亡数）$/$（総観察時間）で、分散の推定は$\hat\theta^2/N_\bullet$になる。個体の独立性は(H3)の大数の法則にだけ現れる。
+
+\section{数値実験}\label{sec:17-sim}
+
+\verb|verify/sim_ch17.py|で、$\sigma=1$、$x_0=0$、$\kappa\in\{1,0,-0.5\}$の道を正確な遷移分布で生成し（$\int X^2$だけは台形公式で近似）、\cref{thm:17-ou}の規格化した誤差を調べた。シードは$20261240$、反復数は条件ごとに$20000$回である。合否の基準はスクリプトの冒頭に、結果を見る前に固定した。\cref{fig:17-hist}に分布と極限を示す。$\kappa=1$（$T=100$）の$\sqrt{T/(2\kappa)}(\hat\kappa-\kappa)$は標準正規と比べる。$\kappa=-0.5$（$T=16$）の$e^{aT}(\hat\kappa-\kappa)/(2a)$はコーシー分布$\mathrm C(0,1)$と比べる。$\kappa=0$の$T\hat\kappa$は、$T=10$と$T=100$で同じ分布になる。$P(T\hat\kappa>0)$は理論の$0.6826$に対し、それぞれ$0.6795$と$0.6873$だった（標準誤差$0.0033$）。$\kappa=-0.5$では$P(\abs W\le1)=0.498$（理論$0.5$）、$P(\abs W\le3)=0.792$（理論$0.795$）だった。$\kappa=1$では$T$が有限なので偏り（$\hat\kappa$が大きめに出る）が残り、$P(Z\le0)=0.469$（理論$0.5$）のように分布が右にずれる。事前の基準は、この有限の$T$の誤差として$0.05$の余裕を見込んでいた。余裕がなければ、標準誤差（約$0.003$）に比べて差は大きすぎる。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{第1版/figs/ch17_ou.pdf}
+\caption{OU過程の引き戻し係数の推定量の規格化した誤差。左から$\kappa=1$、$0$、$-0.5$。実線は標準正規とコーシーの密度（中央の図には極限の密度の閉じた形がないので、$T=10$と$T=100$の2つの分布を重ねる）。}
+\label{fig:17-hist}
+\end{figure}
+
+\section{演習}\label{sec:17-ex}
+
+\begin{enshu}\label{enshu:17-A1}\Nan{A}（目安10分。道具：\cref{thm:17-markov}）\quad
+2状態のマルコフ連鎖（推移確率はすべて正）を観測して、推移の回数が$n_{11}=30$、$n_{12}=10$、$n_{21}=10$、$n_{22}=30$だった。$p_{12}$の最尤推定値と近似95\%区間を求めよ。定常分布の$\pi_1$の近似95\%区間も求めよ。
+\end{enshu}
+\begin{enshu}\label{enshu:17-A2}\Nan{A}（目安10分。道具：\cref{thm:17-ou}）\quad
+$\dd X=-\kappa X\,\dd t+\dd W$、$X_0=0$、$\kappa>0$を$T=100$まで観測して、$\int_0^TX^2\,\dd t=52$、$X_T=-0.4$だった。$\kappa$の最尤推定値と、近似95\%区間を2通り求めよ。
+\end{enshu}
+\begin{enshu}\label{enshu:17-A3}\Nan{A}（目安10分。道具：\cref{def:17-info}）\quad
+過去を与えた$X_k$が平均$\theta c_k$のポアソン分布に従い、$c_k>0$は過去の観測の関数とする（$\theta>0$）。最尤推定量、$\langle S\rangle_n$、$H_n(\theta)$を求めよ。
+\end{enshu}
+\begin{enshu}\label{enshu:17-B1}\Nan{B}（目安25分。道具：\cref{thm:17-mle}、\cref{thm:17-markov}）\quad
+$X_0=0$で、過去を与えた$X_k$が平均$\theta(1+\ind_{\{X_{k-1}>0\}})$のポアソン分布に従う。$Y_k=\ind_{\{X_k>0\}}$が2状態のマルコフ連鎖であることを示し、$\sqrt n(\hat\theta_n-\theta)$の極限の分布を求めよ。$\theta=\log 2$ではいくつか。
+\end{enshu}
+\begin{enshu}\label{enshu:17-B2}\Nan{B}（目安30分。道具：\cref{thm:17-markov}、条件つきの議論）\quad
+状態$0,a_1,a_2,b_1,b_2$の連鎖を$X_0=0$から観測する。$0$からは確率$\frac12$ずつで$a_1$か$b_1$に移り（この確率は$\theta$によらない）、$a_1,a_2$では確率$\theta$で同じ状態に留まり$1-\theta$でもう一方に移る。$b_1$では確率$\theta$で$b_1$に留まり$1-\theta$で$b_2$に移り、$b_2$からは必ず$b_1$に戻る（$0<\theta<1$）。最尤推定量と、$\sqrt n(\hat\theta_n-\theta)$の極限を求めよ。観測情報量で規格化するとどうなるか。
+\end{enshu}
+\begin{enshu}\label{enshu:17-B3}\Nan{B}（目安25分。道具：\cref{kei:17-lan}、\cref{ex:17-ar}）\quad
+1次の自己回帰（$X_0=0$、誤差は標準正規、$\abs{\theta_0}<1$）で、$\theta=\theta_0$を$\theta>\theta_0$に対して検定する。$\sqrt n(\hat\theta_n-\theta_0)/\sqrt{1-\theta_0^2}>1.645$で棄却する検定の、$\theta=\theta_0+h/\sqrt n$の下の検出力の極限を求めよ。$\theta_0=0.6$、$h=2$ではいくつか。
+\end{enshu}
+\begin{enshu}\label{enshu:17-B4}\Nan{B}（目安30分。道具：\cref{thm:17-ou}）\quad
+$\dd X=-\kappa X\,\dd t+\dd W$、$X_0=0$を$T=8$まで観測して、$\int_0^TX^2\,\dd t=900$、$X_T=30$だった。$\kappa<0$として$\hat\kappa$を求め、(1) 観測情報量で規格化した近似95\%区間、(2) $e^{aT}$の速さのコーシー極限による近似95\%区間を作って比べよ（$a$は推定値で代える）。
+\end{enshu}
+\begin{enshu}\label{enshu:17-C1}\Nan{C}（目安60分。道具：\cref{thm:17-ou}(b)、PR9 定理1.5）\quad
+$x_0=0$、真の値を$\kappa=h/T$（$h$は定数）とする。
+\begin{enumerate}[label=(\arabic*),leftmargin=*]
+\item $Y_s=X_{sT}/(\sigma\sqrt T)$（$0\le s\le1$）が、$\kappa=h$、$\sigma=1$のOU過程（$Y_0=0$）であることを示せ。
+\item $T\hat\kappa_T-h$の分布が$T$によらないことを示せ。
+\item $J=\int_0^1Y^2\,\dd s$の期待値を$h$の関数として求め、$\kappa=0$の$J$の分布とは違うことを示せ。このことは、観測情報量による規格化について何を意味するか。
+\end{enumerate}
+\end{enshu}
+\begin{enshu}\label{enshu:17-C2}\Nan{C}（目安60分。道具：\cref{ex:17-ar}、\cref{thm:10-delta}）\quad
+定数$\Delta>0$で、$\dd X=-\kappa X\,\dd t+\sigma\,\dd W$（$\kappa>0$、$X_0=0$）を$t=k\Delta$（$k\le n$）で観測する。$\sigma$は未知とする。
+\begin{enumerate}[label=(\arabic*),leftmargin=*]
+\item $X_k=X_{k\Delta}$が$X_k=\phi X_{k-1}+e_k$、$e_k\sim\Normal(0,v)$（独立）となる$\phi$と$v$を求めよ。$(\phi,v)$の最尤推定量を書け。
+\item $\sqrt n(\hat\phi-\phi)$の極限を示し、$\hat\kappa=-\log\hat\phi/\Delta$の漸近分布を求めよ。
+\item 期間$T=n\Delta$あたりの分散$\sqrt T(\hat\kappa-\kappa)$を、連続観測の$2\kappa$と比べよ。
+\end{enumerate}
+\end{enshu}
+\begin{enshu}\label{enshu:17-C3}\Nan{C}（目安60分。道具：\cref{thm:17-markov}、\cref{kei:17-lan}）\quad
+2状態のマルコフ連鎖で推移確率はすべて正とする。帰無仮説$H_0:p_{11}=p_{21}$（次の状態が現在の状態によらない）を考える。
+\begin{enumerate}[label=(\arabic*),leftmargin=*]
+\item $H_0$の下で$\sqrt n(\hat p_{11}-\hat p_{21})$の極限を求め、2乗の形の検定統計量を作れ。
+\item 回数が$n_{11}=36$、$n_{12}=12$、$n_{21}=12$、$n_{22}=40$のとき、水準5\%で検定せよ。
+\item $p_{11}=q+h/\sqrt n$、$p_{21}=q$の局所対立仮説の下の極限を求めよ。
+\end{enumerate}
+\end{enshu}
+\begin{enshu}\label{enshu:17-D1}\Nan{D}（数時間以上。道具：マルチンゲール、乱数実験）\quad
+$X_k=\theta X_{k-1}+e_k$で真の値が$\theta=1$のとき、$n(\hat\theta_n-1)$と$\sqrt{\sum X_{k-1}^2}\,(\hat\theta_n-1)$の分布を乱数実験で調べ、\cref{thm:17-ou}(b)の連続時間の極限と比べよ。一致することの証明には何が要るかを整理せよ。
+\end{enshu}
+\begin{enshu}\label{enshu:17-D2}\Nan{D}（数時間以上。道具：分枝過程、\cref{thm:17-mclt}）\quad
+分枝過程$X_k=\sum_{i\le X_{k-1}}\zeta_{ki}$（$\zeta$は独立で平均$m>1$のポアソン分布、$X_0=1$）で、$\hat m=\sum_{k\le n}X_k/\sum_{k\le n}X_{k-1}$の漸近分布を、生き残る事象の上で調べよ。情報量がランダムになる理由を述べ、条件つきの情報量で規格化した極限を予想して、実験で確かめよ。
+\end{enshu}
+\begin{enshu}\label{enshu:17-D3}\Nan{D}（数時間以上。道具：乱数実験）\quad
+$\kappa$の符号が分からないとき、$\hat\kappa\pm1.96\,\sigma/\sqrt{A_T}$の被覆率を$\kappa$と$T$を動かして調べよ。$\kappa=h/T$の領域で何が起き、すべての$\kappa$で一様に使える区間をどう作れるかを考えよ。
+\end{enshu}
+
+\section*{章末まとめ}
+\addcontentsline{toc}{section}{章末まとめ}
+\begin{summarybox}
+\begin{itemize}
+\item 独立性の代わりに、スコアがマルチンゲール（密度の微分と積分の交換、2乗可積分性の下）であり、条件つきの情報量$\langle S\rangle_n/n$が定数の正定値行列$I$に収束し、リンデベルグ条件と観測情報量の一様な収束が成り立てば、一致する根は漸近正規になる。
+\item 中心極限定理の仮定に使うのは条件つきの情報量で、観測した二次変分と観測情報量は、同じ極限を別に確かめて使う。
+\item 情報量の極限がランダム（LAMN）でも、$(\Delta_n,J_n)$の同時収束があれば、観測情報量で規格化した誤差は正規になる。LAQでは一般にならない。
+\item 有限状態の既約なマルコフ連鎖の$\hat p_{ij}=n_{ij}/n_i$は漸近正規で、行どうしは漸近独立。非周期性は要らない。
+\item OU過程の連続観測（$\sigma$既知、初期値が定数）は、$\kappa>0$で$\sqrt T$のLAN、$\kappa=0$で$T$のLAQ、$\kappa<0$で$e^{\abs\kappa T}$のLAMN。
+\item 期間を固定すると、ドリフトは一致推定できず、定数の拡散係数は一致推定できる。
+\end{itemize}
+\textbf{訳語}：局所漸近2次（locally asymptotically quadratic）、局所漸近混合正規（local asymptotic mixed normality）、可予測二次変分（predictable quadratic variation）、安定収束（stable convergence）、充填漸近（infill asymptotics）、単位根（unit root）。
+\end{summarybox}
+
+\noindent\textbf{第9章から第17章の定理の使い分け}
+\begin{center}\small
+\begin{tabular}{L{52mm}L{60mm}L{36mm}}
+\toprule
+状況 & 使う定理 & 極限の型 \\
+\midrule
+推定量が真の値に近づくか & \cref{thm:09-consis,thm:09-wald,thm:09-concave} & 確率収束 \\
+滑らかで内点、独立同分布 & \cref{thm:10-z,thm:10-cramer,thm:10-lip} & 正規（サンドイッチ） \\
+少し動かした母数の下の分布や検出力 & \cref{thm:11-lan,thm:11-third-normal} & 平行移動した正規 \\
+推定量の最良性 & \cref{thm:12-conv,thm:12-lam} & 分散の下限 \\
+仮説検定（内点） & \cref{thm:13-wilks,thm:13-local} & $\chi^2$、非心$\chi^2$ \\
+境界、消える母数、台が動く、遅い速さ & \cref{thm:14-cone,thm:14-mixture,thm:14-support,thm:14-cuberate} & 正規でない \\
+事後分布の近似 & \cref{thm:15-schwartz,thm:15-bvm} & 事後分布が正規 \\
+モデルの選択と選択後の推論 & \cref{thm:16-bias,thm:16-laplace,thm:16-select} & 目的で異なる \\
+独立でない観測 & \cref{thm:17-mle,thm:17-markov} & 正規 \\
+情報量がランダム、非定常 & \cref{thm:17-lamn,thm:17-ou} & 混合正規、非正規 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{linkbox}
+\textbf{この冊}：\cref{ch:11}の\cref{cex:11-dep}は、独立性を外すだけではLANが保てない例である。この章の条件（情報量の大数の法則）が欠けていた。\cref{enshu:11-D1}の$\kappa>0$のOU過程は、\cref{thm:17-ou}(a)の証明で解ける。\textbf{ほかの冊}：PR3 演習4.14の(1)は\cref{thm:17-score}、(2)は\cref{ex:17-ar}である。拡散過程の推定はPR9、計数過程はSV2。\textbf{文献}：マルチンゲールの極限定理は\cite{hallheyde1980}、マルコフ連鎖の推測は\cite{andersongoodman1957}、拡散過程は\cite{kutoyants2004}、LAQの枠組みは\cite{lecamyang2000}。
+\end{linkbox}

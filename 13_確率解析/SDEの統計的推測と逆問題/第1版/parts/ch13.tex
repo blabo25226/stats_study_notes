@@ -1,0 +1,387 @@
+\providecommand{\kon}{k_{\mathrm{on}}}
+\providecommand{\koff}{k_{\mathrm{off}}}
+\chapter{ケーススタディ}\label{ch:13}
+
+この章は新しい理論を作る章ではない。これまでの章の結果を使い、1つの問題を最初から最後まで通して解く。問題は「遺伝子がオンとオフを切り替えながらmRNAを作る」というモデルの4つの率を、データから推定することである。同じモデルでも、データの取り方で分かることは大きく違う。細胞を1回ずつ壊して数えると、分子数の分布が手に入るが、速さは分からない。1つの細胞を顕微鏡で撮り続けると時間の情報が入るが、見えるのは露光中の平均に雑音が乗った値で、しかも分子1個あたりの明るさが分からない。この章では、計算を始める前にそれぞれで何が決まるかを予想し、次に合成データで確かめ、最後に近似やモデルが間違っているときに何が起こるかを調べる。
+
+\begin{goalbox}
+\begin{enumerate}
+\item 問い、確率モデル、観測の条件、合格の基準、失敗の条件を、推定の前に表にできる。
+\item 観測の条件ごとに、識別できる量を定理と短い計算で予想できる。
+\item 露光中の平均を観測するときの尤度を、正規近似と有限状態射影の2通りで計算し、違いを説明できる。
+\item 推定値、標準誤差、被覆率をモンテカルロの誤差つきで報告し、近似やモデルの誤りを見つける手順を組める。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad 序章（漸近の枠組みの表）、第6章（区間平均の観測）、第7章（隠れマルコフモデル、カルマンフィルタ、粒子フィルタ）、第8章（識別可能性、プロファイル尤度）、第11章（モーメント方程式、有限状態射影）。MB2 第5章（テレグラフモデル）、第7章（有限状態射影）。PR3 第7章（ギレスピー法の正しさ）。第2・4・5・10章の結果は使わない。生物学の詳細（どの遺伝子か、蛍光の像から数値を作る前処理など）は扱わない。実データを扱う側の正本はMB6である。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{この章の記号}\label{tab:13-symbols}
+\begin{tabular}{L{36mm}L{118mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$X_t=(G_t,N_t)$ & 遺伝子の状態$G_t\in\{0,1\}$（$1$がオン）とmRNAの数$N_t$ \\
+$\kon,\koff,k,\delta$ & オンになる率、オフになる率、オンのときの合成率、1分子の分解率 \\
+$\alpha=\kon/\delta$、$\beta=\koff/\delta$、$\rho=k/\delta$ & 比。$c=\alpha+\beta$、$p=\alpha/c$（オンである定常確率） \\
+$\Delta$、$w$、$n$ & コマの間隔、露光の時間（$0<w\le\Delta$）、コマ数 \\
+$\bar A_i$、$Y_i$ & $[i\Delta-w,i\Delta]$での$N$の平均と、観測値$\kappa\bar A_i+\varepsilon_i$ \\
+$\kappa$、$\omega$ & 分子1個あたりの明るさ（倍率）、加法的な雑音の標準偏差（既知とする） \\
+$M$ & 1時点の観測で数える細胞の数 \\
+$\lambda_a<\lambda_b$、$A_a,A_b$ & 自己共分散の2つの指数の速さと係数（\cref{prop:13-second}） \\
+$J$、$Q_J$、$\tau_J$ & 有限の箱$\{0,1\}\times\{0,\dots,K\}$、箱に切り詰めた生成行列、箱を出る時刻 \\
+\bottomrule
+\end{tabular}
+\par\smallskip\raggedright $\delta$は分解率で、第6章の露光幅$\delta$はこの章では$w$と書く。$k$は合成率で、番号の添字には使わない。$J$を前の章の被覆率の区間と混同しないこと。
+\end{minipage}\end{center}
+
+\section*{証明なしに使う事実}
+ほかの章と冊の次の結果を引く。仮定は、使う所で確かめる。
+\begin{itemize}
+\item MB2 定理5.8（テレグラフモデルの定常分布の一意性と有限の階乗モーメント）、系5.9（階乗モーメント、平均、分散）、定理5.11（定常分布のベータ混合）、定理5.14（バースト極限）、命題5.23（検出の漏れ）。
+\item PR3 定理7.27（直接法、すなわちギレスピー法は正しい）。
+\item 第8章の命題8.16（1時点の分布が決める量）、命題8.19（$\beta$は片側に開く）、定義8.17（プロファイル尤度）。
+\item 第11章の命題11.7（傾向関数が1次以下ならモーメントは閉じる）。第7章の命題7.6（前向き計算）、定理7.7（カルマンフィルタ）、定理7.13（粒子フィルタの不偏性）。
+\end{itemize}
+
+\section{問いと設定}\label{sec:13-setup}
+\subsection{なぜこのモデルにするか}
+遺伝子の切り替えを表すモデルには、ここで使うテレグラフモデルのほかに、産物が自分の合成を促して2つの安定な状態をもつモデルがある。この章では前者を選ぶ。理由は3つある。第1に、傾向関数がすべて1次以下なので、平均と自己共分散が式で書け（\cref{prop:11-closed}）、何が決まるかを手計算で予想できる。自己促進のモデルは2次の項が入り、この手が使えない。第2に、有限状態射影で尤度を計算でき（第11章）、近似と比べる基準が持てる。第3に、第8章で1時点の分布の識別可能性を調べてある。遺伝子の切り替えが遅いと分布が二峰になる（MB2 例5.12）ので、正規分布の近似が合わない例も同じモデルの中で作れる。
+
+モデルは次の4つの反応である。$G$は遺伝子の状態、$N$はmRNAの数である。
+\[
+G:0\xrightarrow{\ \kon\ }1,\quad G:1\xrightarrow{\ \koff\ }0,\quad N\to N+1\ \text{（率}kG\text{）},\quad N\to N-1\ \text{（率}\delta N\text{）}.
+\]
+観測の前に、時刻$0$で定常分布から始まっていると仮定する（MB2 定理5.8により定常分布はただ1つある）。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[font=\small,>={Stealth},
+ st/.style={draw=bkblue,rounded corners,minimum width=15mm,minimum height=8mm},
+ ob/.style={draw=bkorange,rounded corners,align=center,minimum height=12mm,text width=42mm}]
+\node[st] (off) at (0,0) {$G=0$};
+\node[st] (on) at (2.6,0) {$G=1$};
+\node[st,draw=bkgreen] (n) at (5.6,0) {mRNA $N$};
+\draw[->] (off) to[bend left=25] node[above]{$\kon$} (on);
+\draw[->] (on) to[bend left=25] node[below]{$\koff$} (off);
+\draw[->] (on) -- node[above]{$k$} (n);
+\draw[->] (n.east) -- node[above]{$\delta N$} ++(1.5,0) node[right]{分解};
+\node[ob] (s) at (1.6,-2.3) {(S) 細胞$M$個を1回ずつ数える\\ $N$の分布だけ};
+\node[ob] (t) at (7.2,-2.3) {(T) 1つの細胞を撮り続ける\\ $Y_i=\kappa\bar A_i+\varepsilon_i$};
+\draw[->,bkgray] (n.south) -- (s.north);
+\draw[->,bkgray] (n.south) -- (t.north);
+\node[bkgray] at (4.4,-3.55) {(B) は、(S)の細胞と(T)の細胞が別々で、両方を使う};
+\end{tikzpicture}
+\caption{テレグラフモデルと、この章で比べる3つの観測条件。}
+\label{fig:13-model}
+\end{figure}
+
+\subsection{推定の前に決めること}
+\cref{tab:13-plan}を、計算を始める前に固定した。合格の基準は、数値実験のスクリプトの冒頭にも同じものを書いてある。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{ケーススタディの計画（計算の前に固定する）}\label{tab:13-plan}
+\begin{tabular}{L{25mm}L{127mm}}
+\toprule
+項目 & 内容 \\
+\midrule
+問い & 4つの率（と、比、時間の尺度）のうち、観測の条件ごとに何が、どの精度で推定できるか。 \\
+確率モデル & 上のテレグラフモデル。定常分布から始める。 \\
+(S) 1時点 & 独立な$M=500$個の細胞の$N$を1回ずつ正確に数える（倍率$1$、検出の漏れなし）。 \\
+(T) 時系列 & 1つの細胞の$n=200$コマ。$\Delta=0.5$、露光$w=0.25$、$\omega=2$は既知、$\kappa$は未知。 \\
+(B) 両方 & (S)の細胞と(T)の細胞は別の細胞。 \\
+推定したい量 & 率そのもの$(\kon,\koff,k,\delta)$、比$(\alpha,\beta,\rho)$、時間の尺度$\delta$、倍率$\kappa$。 \\
+主設定の真値 & $\kon=1$、$\koff=2$、$k=12$、$\delta=1$、$\kappa=2$（時間の単位はmRNAの寿命）。 \\
+遅い切替 & $\kon=\koff=0.15$、ほかは同じ（定常分布が二峰）。 \\
+合格の基準 & 生成した分子数の平均と分散が理論値と合う。真値が識別できると予想した母数の95\%区間の被覆率が、(S)で$0.92$以上$0.975$以下（反復500）、(T)(B)で$0.88$以上$0.99$以下（反復100）。 \\
+失敗の条件 & 箱を広げる、積分の刻みを細かくすると尤度が$10^{-4}$より大きく変わる。最適化が終わらない反復が5\%を超える。起きたら結果を使わない。 \\
+結論の範囲 & この設定の合成データについてだけ。生物について何かを言うものではない。 \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+遅い切替の設定は、正規の近似が合わない場合を見るために入れる。そこでは被覆率が基準を外れても、そのまま記録する。
+
+\section{計算の前の予想}\label{sec:13-predict}
+\subsection{1時点の分布だけ}
+(S)の条件では、\cref{meidai:08-tele}がそのまま使える。仮定は、(H1) 4つの率が正であること、(H2) 独立な細胞の$N$を定常分布から観測することで、どちらもこの章の計画がみたす。結論は、識別できるのは比$(\alpha,\beta,\rho)$で、4つの率は共通の倍率だけ決まらない、である。時間の尺度$\delta$は決まらない。これは尤度の形から来る制限で、細胞を何個数えても変わらない。
+
+正確に数えることは重要な仮定である。分子を一部だけ検出する測定では、検出の割合が$\rho$と区別できない（MB2 命題5.23）。また、(S)で定常分布を正規分布で近似すると、残るのは平均と分散の2つの数だけで、3つの比は決まらない。近似のしかたで失われる情報がある。
+
+\subsection{時系列の2次の量}
+時系列の尤度を計算する前に、平均と自己共分散（2次の量）が何を決めるかを調べる。正規分布の近似で使えるのはこの量だけである。
+
+\begin{meidai}[2次の量で決まる組]\label{prop:13-second}
+漸近の枠組みは使わない（母数の写像の性質である）。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $X=(G,N)$は$\kon,\koff,k,\delta>0$のテレグラフモデルで、定常分布から始まる。
+\item $Y_i=\kappa\bar A_i+\varepsilon_i$。$0<w\le\Delta$、$\kappa>0$、$\varepsilon_i$は$X$と独立で、平均$0$、分散$\omega^2$の独立な列。
+\item $c=(\kon+\koff)/\delta\ne1$で、次の$B_1\ne0$。
+\end{enumerate}
+$p=\kon/(\kon+\koff)$、$\rho=k/\delta$とし、$B_2=-\rho^2p(1-p)/(c^2-1)$、$B_1=\rho p+\rho^2p(1-p)\,c/(c^2-1)$とおく。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $\E Y_i=\kappa\rho p$。$g(x)=(e^x-1)(1-e^{-x})/x^2$、$v(x)=2(x-1+e^{-x})/x^2$とすると、ずれ$h\ge1$の自己共分散と分散は
+\begin{equation}\label{eq:13-acov}
+\Cov(Y_i,Y_{i+h})=\kappa^2\sum_{\lambda\in\{\delta,c\delta\}}B_\lambda\,g(\lambda w)\,e^{-\lambda h\Delta},\qquad
+\Var Y_i=\kappa^2\sum_\lambda B_\lambda v(\lambda w)+\omega^2
+\end{equation}
+である（$B_\delta=B_1$、$B_{c\delta}=B_2$）。
+\item $\Delta,w$は既知とする。平均と、すべての$h\ge1$の自己共分散が同じになる母数$(\kon,\koff,k,\delta,\kappa)$（$\kappa>0$）のうち、$c<1$のものはちょうど1つある。\cref{eq:13-acov}の2つの指数の速さを$\lambda_a<\lambda_b$、$\kappa^2B_\lambda$を$A_a,A_b$と書くと、$c>1$のものは$A_b<0$のときちょうど1つ、$A_b>0$のとき1つもない。
+\item $\kappa$が既知か、$(\alpha,\beta,\rho)$が既知なら、(b)の母数はただ1つになる。
+\end{enumerate}
+\Shoumei
+\end{meidai}
+\begin{proof}
+\textbf{(a)}　傾向関数は$(g,n)$の1次以下で、状態空間$\{0,1\}\times\Z_{\ge0}$で非負である。出発点が決まった値なら\cref{prop:11-closed}の(H2)はみたされ、定常分布から始めるときは、MB2 定理5.8(b)より$N$の階乗モーメントがすべて有限なので、やはりみたされる。$f=g$と$f=n$に同命題を使うと、状態$(G_t,N_t)$を与えた条件つき平均は、$\tau\ge0$後に
+\[
+\E[G_{t+\tau}\mid\mathcal F_t]=p+(G_t-p)e^{-c\delta\tau},\qquad
+\frac{\dd}{\dd\tau}\E[N_{t+\tau}\mid\mathcal F_t]=k\,\E[G_{t+\tau}\mid\mathcal F_t]-\delta\,\E[N_{t+\tau}\mid\mathcal F_t]
+\]
+をみたす（$\mathcal F_t$は時刻$t$までの道の情報で、マルコフ性（PR3 定理7.5）を使った）。2番目を解くと
+\[
+\E[N_{t+\tau}\mid\mathcal F_t]=e^{-\delta\tau}N_t+\rho p(1-e^{-\delta\tau})+\rho\,(G_t-p)\,\frac{e^{-c\delta\tau}-e^{-\delta\tau}}{1-c}\quad(c\ne1).
+\]
+定常分布では$\E N=\rho p$（MB2 系5.9）。$f=ng$に\cref{prop:11-closed}を使い、定常では期待値が時間によらないので$\E[Lf]=0$とおくと、$0=\kon\E N-(\kon+\koff+\delta)\E[NG]+kp$となり、$\Cov(N,G)=\rho p(1-p)/(c+1)$を得る。MB2 系5.9の分散は$\Var N=\rho p+\rho^2p(1-p)/(c+1)$である。条件つき平均に$N_t-\rho p$を掛けて期待値をとると
+\[
+C(\tau):=\Cov(N_t,N_{t+\tau})=\Var N\,e^{-\delta\tau}+\rho\,\Cov(N,G)\,\frac{e^{-c\delta\tau}-e^{-\delta\tau}}{1-c}=B_1e^{-\delta\tau}+B_2e^{-c\delta\tau}
+\]
+である。$\E Y_i=\kappa\E\bar A_i=\kappa\rho p$。$h\ge1$なら$w\le\Delta$より2つの露光の窓は重ならず、$\varepsilon$の独立性から$\Cov(Y_i,Y_{i+h})=\kappa^2\Cov(\bar A_i,\bar A_{i+h})$である。$N$は非負で2次モーメントが有限なので、積分と期待値を入れ替えてよく、
+\[
+\Cov(\bar A_i,\bar A_{i+h})=\frac1{w^2}\int_{-w}^0\!\int_{-w}^0C(h\Delta+t-s)\,\dd s\,\dd t .
+\]
+$e^{-\lambda(h\Delta+t-s)}$の積分は2つの1重積分の積になり、$e^{-\lambda h\Delta}(e^{\lambda w}-1)(1-e^{-\lambda w})/(\lambda w)^2=g(\lambda w)e^{-\lambda h\Delta}$。分散は$\abs{t-s}$の積分で$v$になる。
+
+\textbf{(b)}　(H3)より$\kappa^2B_1g(\delta w)\ne0$、$B_2\ne0$で、$r=e^{-\delta\Delta}\ne s=e^{-c\delta\Delta}$である。数列$z_h=ar^h+bs^h$（$a,b\ne0$、$r\ne s$）の組$\{(r,a),(s,b)\}$は、$h=1,2,3,4$の値で決まる（公比の違う等比数列は1次独立である）。$c'=1$の母数は$(a'+b'h)r^h$（$b'\ne0$）の形の共分散を与え、$B_1'=0$の母数は指数が1つだけの共分散を与えるので、どちらも$z_h$とは一致しない。よって、同じ共分散の母数は$c'\ne1$、$B_1'\ne0$で、2つの速さ$\lambda_a<\lambda_b$と係数$A_a,A_b$が共通である。$g$の値は速さで決まるので、$A_a,A_b$もデータで決まる。残るのは、どちらの速さを$\delta$とするかである。
+
+$M=\E Y=\kappa\rho p$とする。$\delta$を1つ決めると$c\delta$がもう一方の速さで、$A_{c\delta}=\kappa^2B_2=-M^2(1-p)/\{p(c^2-1)\}$と$B_1+cB_2=\rho p$から
+\[
+\frac{1-p}{p}=-\frac{A_{c\delta}(c^2-1)}{M^2},\qquad\kappa=\frac{A_\delta+cA_{c\delta}}{M},\qquad\rho=\frac{M}{\kappa p}
+\]
+となる。つまり各割り当てで解は高々1つで、$0<p<1$と$\kappa>0$が必要十分である。$\kappa=(\lambda_aA_a+\lambda_bA_b)/(\delta M)$と書き直せるので、$S=\lambda_aA_a+\lambda_bA_b$が正かどうかはどちらの割り当てでも同じで、真の母数があるので$S>0$である。
+$c<1$の割り当て（$\delta=\lambda_b$）では$A_{c\delta}=A_a$で、条件は$A_a>0$である。$A_a$は真値が$c>1$なら$\kappa^2B_1>0$、$c<1$なら$\kappa^2B_2>0$なので、つねに成り立つ。$c>1$の割り当て（$\delta=\lambda_a$）では$A_{c\delta}=A_b$で、条件は$A_b<0$である。
+
+\textbf{(c)}　2つの解があるとき、片方は$c<1$、他方は$c>1$で、$\kappa$の比は$\lambda_b/\lambda_a\ne1$、$c=\alpha+\beta$は$1$の反対側にある。よって$\kappa$か$(\alpha,\beta,\rho)$を与えれば1つに決まる。
+\end{proof}
+
+\noindent\textbf{読み方。}テレグラフモデルの切り替えが分解より速い（$c>1$）とき、2次の量が同じになる別の母数が必ずある。その母数は、時間の速さ$\delta$と$c\delta$（切り替えの速さの和）を入れ替えたもので、切り替えが分解より遅い。逆に$c<1$のときは、$B_1<0$なら同じことが起こる。正規分布の尤度は、平均と共分散だけで決まるので、この2つを区別できない。
+
+\begin{reidai}[主設定のもう1つの解]\label{reidai:13-mirror}
+主設定では平均$M=8$、速さ$\lambda_a=1$と$\lambda_b=3$の係数が$A_a=64$、$A_b=-16$である。2つの解を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:13-mirror}
+$c>1$の解は$\delta=1$、$c=3$で、$(1-p)/p=16\times8/64=2$より$p=1/3$、$\kappa=(64-3\times16)/8=2$、$\rho=8/(2/3)=12$である。これは真値である。$c<1$の解は$\delta=3$、$c=1/3$で、係数は$A_{c\delta}=A_a=64$。$(1-p)/p=64\times(8/9)/64=8/9$より$p=9/17$、$\kappa=(-16+64/3)/8=2/3$、$\rho=8/\{(2/3)(9/17)\}=68/3$。率に直すと
+\[
+\kon=\tfrac9{17}\approx0.53,\quad\koff=\tfrac8{17}\approx0.47,\quad k=68,\quad\delta=3,\quad\kappa=\tfrac23 .
+\]
+真値と平均も共分散も同じである。分子は3倍小さく光り、数は3倍近く多く、合成は速く、分解は3倍速い。
+\end{kaitou}
+
+\noindent\textbf{仮定を外すと。}(H2)の「$\varepsilon_i$が独立」だけを外すと、例えば$\varepsilon_i$が速さ$\lambda$で減衰する正規の定常列なら、共分散に3つ目の指数が加わり、どれが遺伝子のものか決まらなくなる。(H3)の$B_1\ne0$を外した場合は、指数が1つしか見えず、母数は決まらない。
+
+\subsection{厳密な尤度と、両方を使う場合}
+厳密な法則では、3次以上の量が使える。$\E Y$と共分散が同じでも、$N$の分布は異なるので、(T)の厳密な尤度は2つの解を区別するかもしれない。ただし、これを一般に示す定理は本書にはない。この章では数値で確かめる（\cref{sec:13-main}）。(B)の条件では、\cref{prop:13-second}(c)の$(\alpha,\beta,\rho)$が(S)の分布で識別できる（\cref{meidai:08-tele}）ので、2次の量だけでも母数は一意になる。予想をまとめると\cref{tab:13-predict}である。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{計算の前の予想：条件ごとに識別できる量（定常、モデルが正しいとき）}\label{tab:13-predict}
+\begin{tabular}{L{38mm}L{32mm}L{30mm}L{52mm}}
+\toprule
+条件 & 比$(\alpha,\beta,\rho)$ & 時間の尺度$\delta$ & 率と倍率$\kappa$ \\
+\midrule
+(S) 正確な数え & 決まる（命題8.16） & 決まらない & 率は共通の倍率を除く。$\kappa$は対象外 \\
+(T) 正規の擬似尤度 & 2通りまで & 2通りまで & 2通りまで（命題13.1） \\
+(T) 厳密な尤度 & 予想：決まる（未証明） & 予想：決まる & 予想：決まる \\
+(B) 両方 & 決まる & 決まる（命題13.1） & 決まる \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\noindent\textbf{倍率について。}平均だけでは$\kappa\rho p$という積しか決まらない。$\kappa$が分かるのは、分子の合成と分解のゆらぎが「分子の数の分だけ」出る（共分散に$\kappa\cdot\E Y$の項が現れる）というモデルの構造を使っているからである。この構造が誤っている、あるいはゆらぎの大きさが自由な母数になる近似（\cref{meidai:08-noise}の例）では、倍率は決まらない。
+
+\section{合成データ}\label{sec:13-data}
+合成データは、推定で使う近似（正規近似、有限状態射影）とは別の方法で作る。直接法（ギレスピー法）は、状態が$x$のとき平均$1/a_0(x)$の指数分布の待ち時間の後に、反応$j$を確率$a_j(x)/a_0(x)$で起こす（$a_0$は全反応の率の和）。PR3 定理7.27により、これはモデルの道を正確に作る。露光の平均は、跳びで区切られた区間ごとの$N$と長さの積を足して厳密に計算する。出発は$(0,0)$とし、時間$40$だけ走らせてから記録を始める。切り替えの和の速さは主設定で$3$、遅い切替で$0.3$で、$0.3$でも$e^{-0.3\times40}=e^{-12}$なので、出発点の影響は小さい。次に、各コマの平均に$\kappa$を掛けて$N(0,\omega^2)$の雑音を加える。倍率$\kappa$と雑音$\omega$は、生物ではなく装置の性質である。1時点の条件は、出発から同じ時間走らせた$500$個の細胞の$N$である。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{第1版/figs/ch13_data.pdf}
+\caption{1組目の合成データ。左は1つの細胞の時系列$Y_i$（上が主設定、下が遅い切替）、右は$500$個の細胞の分子数の割合と、テレグラフモデルの当てはめ（点と線）、同じ平均と分散の正規密度（破線）。下の右の分布は$0$付近と$10$付近に2つの山があり、正規分布では表せない。}
+\label{fig:13-data}
+\end{figure}
+
+乱数の種は$20261313$から条件ごとに分けた。生成器の確認（$20$万個の細胞）では、主設定の平均は理論値$4$に対して⟨G1M⟩、分散は$12$に対して⟨G1V⟩、遅い切替の平均は理論値$6$に対して⟨G1SM⟩、分散は⟨G1ST⟩に対して⟨G1SV⟩であった。どれも理論値と標準誤差の$3.3$倍以内で一致した。
+
+\section{尤度を作る}\label{sec:13-lik}
+順序は、確率モデル、観測の密度、尤度、対数尤度、最大化の確認である。モデルは\cref{sec:13-setup}のとおりである。
+
+\subsection{1時点の分布の尤度}
+観測は独立な$M$個の$N_1,\dots,N_M$で、密度はベータ混合（MB2 定理5.11）の
+\[
+\pi(n)=\E\Bigl[e^{-\rho\Phi}\frac{(\rho\Phi)^n}{n!}\Bigr],\qquad\Phi\sim\Be(\alpha,\beta)
+\]
+である。$(0,1)$の積分はベータの重みのガウス・ヤコビ求積で計算する。尤度は$\prod_j\pi(N_j)$、対数尤度は$\sum_n(\text{$n$の細胞の数})\log\pi(n)$で、$(\log\alpha,\log\beta,\log\rho)$について数値で最大化し、最大点のヘッセ行列から漸近的な標準誤差を作る。最尤推定量の漸近正規性の定理（ST1 定理10.10など）の仮定をこの尤度で確かめることはしていないので、区間の性能は被覆率の実験で調べる。
+
+\subsection{正規の擬似尤度（線形の近似）}
+(T)の観測$Y_1,\dots,Y_n$の平均と共分散は\cref{eq:13-acov}で正確に分かる。分布を正規とみなした
+\[
+\ell_{\mathsf G}(\theta)=-\tfrac12(y-m_\theta)\transp\Sigma_\theta^{-1}(y-m_\theta)-\tfrac12\log\det\Sigma_\theta-\tfrac n2\log2\pi
+\]
+を使う（$\Sigma_\theta$は$|i-j|$だけで決まるテプリッツ行列）。これは\emphx{正規の擬似尤度}で、第11章の線形ノイズ近似のように、状態を正規分布の線形な系で置き換えるのと同じである。傾向関数が1次以下なので、平均と共分散に近似の誤差はない（命題11.7）。違うのは分布の形だけである。同じ値は、平均と共分散が一致する正規の状態空間モデル（状態$(G-p,\,N-\rho p,\,\int(N-\rho p)\,\dd s)$）の\cref{thm:07-kalman}のカルマンフィルタでも計算できる。実装ではテプリッツ行列のコレスキー分解を使った（一致は$\texttt{verify/check\_ch13.py}$で確かめた）。
+
+\subsection{有限状態射影とフーリエ積分による厳密な尤度}
+$Y_i$は窓の中の道全体の関数なので、第11章の\cref{prop:11-fsp-hidden}の仮定「観測の密度が時刻$t_i$の状態だけで決まる」はみたされない。代わりに、道の切り詰めと特性関数を使う。
+
+\begin{meidai}[露光中の平均の尤度]\label{prop:13-fsp}
+漸近の枠組みは使わない（固定した母数と有限個の観測の計算である）。(H1) \cref{prop:13-second}の(H1)、箱$J=\{0,1\}\times\{0,\dots,K\}$。(H2) $\varepsilon_i\iid\Normal(0,\omega^2)$で$X$と独立、$0<w\le\Delta$。$\mu$を定常分布の$J$への制限、$t_n=n\Delta$、$\varphi_\omega$を$\Normal(0,\omega^2)$の密度、$\bar A_w=w^{-1}\int_0^wN_s\,\dd s$とし、
+\[
+L^J=\E\Bigl[\prod_{i=1}^n\varphi_\omega(y_i-\kappa\bar A_i)\,\ind\{t_n<\tau_J\}\Bigr]
+\]
+とする。$Q_J$は、$J$の中の率を非対角に、外へ出る率も含めた全部の率の和に負号をつけたものを対角に並べた行列、$D_J=\mathrm{diag}(n)$である。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $L^J=\mu\transp\prod_{i=1}^n\bigl\{e^{(\Delta-w)Q_J}H(y_i)\bigr\}\mathbf 1$。$H(y)_{xx'}=\E_x[\varphi_\omega(y-\kappa\bar A_w)\ind\{X_w=x',\,w<\tau_J\}]$。
+\item $H(y)=\dfrac1{2\pi}\displaystyle\int_\R e^{-iuy}e^{-\omega^2u^2/2}M(u)\,\dd u$、$M(u)=\exp\bigl\{w\bigl(Q_J+iu\tfrac\kappa wD_J\bigr)\bigr\}$。
+\item 任意の$h>0$で$\dfrac h{2\pi}\displaystyle\sum_{j\in\Z}e^{-ijhy}e^{-\omega^2j^2h^2/2}M(jh)=\sum_{m\in\Z}H(y+2\pi m/h)$。
+\item 正しい尤度を$L$とすると$0\le L-L^J\le(2\pi\omega^2)^{-n/2}\,\Prob(\tau_J\le t_n)$。
+\end{enumerate}
+\Shoumei
+\end{meidai}
+\begin{proof}
+\textbf{(a)}　(H2)より、道を与えると$Y_i$は独立な$\Normal(\kappa\bar A_i,\omega^2)$なので、$L=\E\prod_i\varphi_\omega(y_i-\kappa\bar A_i)$で、$L^J$は箱を出ない道に制限した値である。時刻$(i-1)\Delta$、$i\Delta-w$でマルコフ性（PR3 定理7.5）を順に使う。$(i-1)\Delta$から$i\Delta-w$までの「箱を出ない」遷移は$e^{(\Delta-w)Q_J}$（MB2 定理7.3）、窓の間の重みつきの遷移は$H(y_i)$で、最後に終わりの状態を足す。
+
+\textbf{(b)}　正規密度の反転公式$\varphi_\omega(y-z)=\frac1{2\pi}\int e^{-iu(y-z)}e^{-\omega^2u^2/2}\,\dd u$に$z=\kappa\bar A_w$を入れる。被積分関数の絶対値は$e^{-\omega^2u^2/2}$以下で可積分なので、期待値と積分を入れ替えられる。残るのは$m(s)_{xx'}=\E_x[e^{iv\int_0^sN_r\dd r}\ind\{X_s=x',\,s<\tau_J\}]$（$v=u\kappa/w$、$s=w$）である。$q_x$を$x$から出る率の和とし、最初の跳びの時刻$T\sim$指数$(q_x)$とその行き先で分ける（直接法。PR3 定理7.27）。$T>s$なら寄与は$e^{ivn_xs}\ind\{x=x'\}$、$T=r\le s$で$J$の中の$y$へ跳べば$e^{ivn_xr}m(s-r)_{yx'}$、外へ出れば$0$である。変数を$r\to s-r$と置き換えて
+\[
+m(s)_{xx'}=e^{-(q_x-ivn_x)s}\Bigl[\ind\{x=x'\}+\sum_{y\in J,\,y\ne x}q_{xy}\int_0^se^{(q_x-ivn_x)r}m(r)_{yx'}\,\dd r\Bigr].
+\]
+$\abs{m}\le1$なので右辺の積分は連続で、$m$は連続、したがって微分できて$m'=(Q_J+ivD_J)m$、$m(0)=I$となる。解は行列の指数関数である。
+
+\textbf{(c)}　$F=H(\cdot)_{xx'}$は、$[0,\kappa K]$の値だけをとる$Z=\kappa\bar A_w$（箱を出ない事象の上）に$\varphi_\omega$を畳み込んだものである。$P=2\pi/h$とおくと$G(y)=\sum_mF(y+mP)$は、正規密度の裾が速く減るので微分も込めて一様に収束し、周期$P$の滑らかな関数になる。そのフーリエ係数は$\frac1P\int_0^PG(y)e^{ijhy}\dd y=\frac1P\int_\R F(y)e^{ijhy}\dd y=\frac1Pe^{-\omega^2j^2h^2/2}M(jh)_{xx'}$で、和が絶対収束するので、$G(y)=\sum_j(\text{係数})e^{-ijhy}$が成り立つ。$1/P=h/2\pi$を代入する。
+
+\textbf{(d)}　$L-L^J=\E[\prod_i\varphi_\omega\,\ind\{\tau_J\le t_n\}]$で、$\varphi_\omega\le(2\pi\omega^2)^{-1/2}$。
+\end{proof}
+
+計算は、(a)の前向き再帰を命題7.6と同じように正規化しながら回すだけである。(c)の左辺を$\abs j\le J_{\max}$で打ち切ると、誤差は各成分で$\frac h{2\pi}\sum_{\abs j>J_{\max}}e^{-\omega^2j^2h^2/2}$以下（$\abs{M_{xx'}}\le1$による）、$y+2\pi m/h$（$m\ne0$）の項は正の誤差になる。(d)の上界は観測の回数$n$が多いと非常に緩いので、実際の計算では箱を$10$広げて値が変わらないことも確かめた。これは上界の証明ではない。実装では$K=\lceil\rho+5.5\sqrt\rho+1\rceil$（$26$以上$70$以下）とし、周期$2\pi/h$を$\kappa K+11\omega$以上、$\abs u\le5.2/\omega$で打ち切った。
+
+厳密な尤度が正しく組めたかは、別の方法でも確かめた。跳びを直接法で進める粒子フィルタ（多項リサンプリング。第7章の\cref{thm:07-pf}により尤度の不偏推定量）を、主設定の最初の$25$コマで粒子$4000$個、$40$回実行した。比$\hat L/L$の平均は⟨PF⟩で、$1$と一致する。粒子フィルタは$\ell$の値に⟨PFSD⟩程度のばらつきをもつので、このままでは最大化に向かない。
+
+\subsection{両方のデータを合わせる}
+別々の細胞なら、2つの観測は独立なので、尤度は積になる。
+\[
+L_{\mathsf B}(\kon,\koff,k,\delta,\kappa)=L_{\mathsf T}(\kon,\koff,k,\delta,\kappa)\times L_{\mathsf S}(\alpha,\beta,\rho).
+\]
+\textbf{同じ細胞なら、この積は使えない。}撮り終えた直後にその細胞を壊して$N_{t_n}=y_{\mathsf s}$と数えた場合、観測の密度は$(Y_1,\dots,Y_n,N_{t_n})$の同時密度で、\cref{prop:13-fsp}(a)の最後の行列積で、終わりの状態を分子数が$y_{\mathsf s}$のものだけ残して足せばよい。$Y_n$と$N_{t_n}$は独立でないので、$L_{\mathsf T}\times\pi(y_{\mathsf s})$は同時密度ではない。1組目のデータ（主設定、真値の母数）で、$\kappa\bar A_{200}$に近い値を足すと、$\log$の同時密度は周辺の和より⟨SAME⟩だけ大きい。これは、$y_{\mathsf s}$が時系列の終わりと整合していることを示す。同じ細胞の時系列と終点は、独立な2つの証拠として数えてはならない。
+
+最大化は、$\log$母数について、コマごと（(B)では細胞ごとも）のスコアの外積で情報を近似する準ニュートン法で行った。出発点は、実際の解析では正規の擬似尤度の2つの解の両方を試す。反復実験では真値を出発点にした（どちらの解に行くかを調べる目的ではないため）。標準誤差は最大点での数値ヘッセ行列から作る。
+
+\section{主設定の結果}\label{sec:13-main}
+\subsection{2つの解が本当に区別できないか}
+1組目のデータで、正規の擬似尤度の最大点⟨GEST⟩と、そこから\cref{prop:13-second}で作ったもう1つの解⟨GMIR⟩の対数尤度は、数値の丸めの範囲で一致した。厳密な尤度は、2つ目の点で⟨EXMIR⟩だけ低い。2つ目の点から厳密な尤度を最大化すると、⟨EXFM⟩であった。この1組では、2次の量で区別できない2つの解を、厳密な分布は区別している。これは数値の確認で、一般の定理ではない。
+
+\cref{fig:13-profile}は$\delta$のプロファイル対数尤度（定義8.17）である。$\delta$を固定してほかの4つを最大化した。正規の擬似尤度（破線）には、$\delta=1$と$\delta=3$の同じ高さの2つの山がある。厳密な尤度（実線）と(B)（点線）は、$\delta=1$の近くの山がずっと高い。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{第1版/figs/ch13_profile.pdf}
+\caption{1組目のデータの$\delta$のプロファイル対数尤度（各曲線の最大値を$0$にそろえた）。左は主設定、右は遅い切替。水平の線は$-1.92$（正則な1母数なら$95\%$の目安）。(S)だけの場合は、$\delta$を動かしても対数尤度が変わらないので描いていない。}
+\label{fig:13-profile}
+\end{figure}
+
+(S)のプロファイルは描くまでもない。$\delta$を動かしても$(\alpha,\beta,\rho)$を固定すれば分布は同じなので、\cref{meidai:08-flat}により完全に平坦である。
+
+\subsection{推定値、標準誤差、被覆率}
+\cref{tab:13-S,tab:13-T}がモンテカルロの結果である。表の「SE（中央値）」は各反復で最大点のヘッセ行列から計算した$\log$母数の標準誤差の中央値、「ばらつき」は反復の間の$\log$推定値の標準偏差である。2つが近ければ、標準誤差の式は役に立つ。被覆率のモンテカルロ標準誤差は、$\sqrt{p(1-p)/R}$（$R$は反復数）で、$R=500$なら約$0.01$、$R=100$なら約$0.022$である。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{(S)：$500$個の細胞の分布だけ（主設定、$R=500$）}\label{tab:13-S}
+\begin{tabular}{lccccc}
+\toprule
+母数（真値） & 推定値の中央値 & ばらつき & SE（中央値） & 被覆率 \\
+\midrule
+⟨TABS⟩
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{(T)と(B)の推定（主設定、$R=100$）。(T)厳密と(B)は同じ時系列を使う}\label{tab:13-T}
+\begin{tabular}{llcccc}
+\toprule
+母数（真値） & 条件 & 中央値 & ばらつき & SE & 被覆率 \\
+\midrule
+⟨TABT⟩
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+(S)の比は、被覆率が基準の中にある。ただし$\beta$と$\rho$の推定は大きくばらつく。$\beta$が大きいほど、定常分布が$\beta\to\infty$の負の二項分布に近く、情報が弱くなる（\cref{meidai:08-open}）。(T)の時系列だけでは、$\kappa$と$k$が強く結びついて、相対標準誤差が大きい。(B)では、(S)が比を固定するので、$k$と$\kappa$の誤差が大きく減る。⟨MAINNOTE⟩
+
+\section{遅い切替：線形の近似が合わない場合}\label{sec:13-slow}
+$\kon=\koff=0.15$では、遺伝子は分解の時間の$6$倍以上オンやオフにとどまり、$N$の定常分布は二峰になる。$c=0.3<1$で$B_1=6-10.8/0.91<0$なので、\cref{prop:13-second}の2つの解がある（もう1つは$\delta=0.3$、$c=10/3$）。\cref{fig:13-profile}の右のとおり、正規の擬似尤度には同じ高さの山が2つある。(S)の正規近似は分布の形を表せない。結果を\cref{tab:13-slow}にまとめる。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{遅い切替：正規の擬似尤度と厳密な尤度（$R=200$と$100$）。正規は真値の側の解}\label{tab:13-slow}
+\begin{tabular}{llcccc}
+\toprule
+母数（真値） & 条件 & 中央値 & ばらつき & SE & 被覆率 \\
+\midrule
+⟨TABSL⟩
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+⟨SLOWNOTE⟩
+
+\section{モデルが違うとき}\label{sec:13-wrong}
+実際の細胞では、合成率が細胞ごとに違うことが多い。合成データで、1時点の細胞の$k$をそれぞれ独立に、平均$12$、変動係数約$0.32$（形状$10$のガンマ分布）から取り、映画の細胞は$k=12$のままにして、テレグラフモデルを当てはめる。モデルには「細胞ごとに$k$が違う」という仮定がないので、余分なばらつきは切り替えに割り当てられる。
+
+(S)の結果は、$\alpha,\beta,\rho$の中央値が⟨XMED⟩（真値は$1,2,12$）、95\%区間の被覆率が⟨XCOV⟩で、区間はほとんど真値を含まない。それでも、当てはまりの良さを見るピアソンのカイ二乗統計量（期待度数が$5$以上になるように級をまとめ、自由度は級の数$-4$）が有意水準$5\%$で棄却する割合は⟨XPEAR⟩にすぎない。分布の形は、余分なばらつきをテレグラフモデルの中でほぼ吸収できるのである。
+
+ずれを見つける手がかりは、別の種類のデータである。(T)の推定と(S)の推定で、共通の比$(\alpha,\beta,\rho)$の食い違いを、差$d$とそれぞれの分散の和$V$から$d\transp V^{-1}d$として計算し、自由度$3$のカイ二乗分布の上側$5\%$点（付表より$7.815$）と比べた（依存データなのでこの閾値は参考の線である）。超える割合は、モデルが正しいときに⟨DCOR⟩、合成率がばらつくときに⟨DEXT⟩であった。⟨XNOTE⟩
+
+\section{結論と限界}\label{sec:13-concl}
+この設定の合成データについて、次のことが分かった。
+\begin{itemize}
+\item 1時点の分布からは比だけが推定でき、率の速さは分からない。予想（命題8.16）どおりである。
+\item 1つの細胞の時系列は速さの情報を含むが、2次の量（正規の近似）には2つの解がある（\cref{prop:13-second}）。厳密な分布が区別するかは、本書では数値で確かめた範囲だけである。
+\item 別々の細胞の1時点と時系列を合わせると、解は一意になり、合成率と倍率の誤差が大きく減る。合わせ方は、独立な細胞なら積、同じ細胞なら同時密度である。
+\item 合成率が細胞ごとに違うと、1時点の分布の推定は偏るが、分布の当てはまりの検定では気づきにくい。違う種類のデータの食い違いを調べる。
+\end{itemize}
+生物学の結論は出していない。実データでは、ここで仮定した定常性、独立な雑音、分子を全部数えること、合成率と分解率が一定であること、mRNAの寿命が指数分布であることを、それぞれ確かめる必要がある。蛍光の像から$Y_i$を作る手順と、生物の側の詳細はMB6を参照する。
+
+\section{自分の問題に当てはめる手順}\label{sec:13-howto}
+\begin{center}\begin{minipage}{\linewidth}\small
+\begin{enumerate}[leftmargin=*]
+\item \textbf{問いを書く}。推定したい量を、率そのもの、比、時間の尺度、倍率に分ける。
+\item \textbf{確率モデルを書く}。状態、反応、率、初期分布。観測は、何をどの時刻に、どんな雑音と平均をとって見るかを式にする。
+\item \textbf{観測の条件ごとに識別できる量を予想する}。母数の組を変えても観測の法則が変わらない方向を探す（共通の倍率、時間の速さの入れ替え、倍率と数の交換）。平均と共分散の式から始める（命題11.7、命題13.1）。プロファイルの平坦さは非識別の証明ではない（定義8.17の注意）。
+\item \textbf{合格の基準と失敗の条件を、結果を見る前に書く}。何を超えたら結果を使わないかも書く。
+\item \textbf{合成データを、推定と別の方法で作る}。跳ぶ量ならギレスピー法、連続量なら刻みを推定より細かくする。
+\item \textbf{尤度を作る}。密度、尤度、対数尤度、最大化の確認の順に書く。近似を使うなら、どの量が正確で、何が近似かを言う。
+\item \textbf{計算を確かめる}。別の方法（粒子フィルタ、手計算の小さい例）と比べる。箱と刻みを変える。
+\item \textbf{プロファイルと標準誤差}。出発点を複数にする。閾値$\chisq$は、境界、非識別、依存データでは保証がない。
+\item \textbf{反復して被覆率を出す}。モンテカルロの標準誤差を付ける。
+\item \textbf{仮定を1つ壊した実験をする}。当てはまりの検定と、違う種類のデータの食い違いの両方を見る。
+\item \textbf{結論の範囲を書く}。合成データの結論と、対象についての結論を分ける。
+\end{enumerate}
+\end{minipage}\end{center}
+
+\begin{summarybox}
+\begin{itemize}
+\item テレグラフモデルは、定常な1時点の分布（正確な数え）では比$(\alpha,\beta,\rho)$まで決まる（4つの率が正、定常分布から独立に観測する場合。命題8.16）。
+\item 定常な時系列（$0<w\le\Delta$、雑音は独立、$c\ne1$、$B_1\ne0$）の平均と自己共分散では、$c<1$の解が1つ、$A_b<0$ならば$c>1$の解がもう1つある。$\kappa$か比が分かれば1つになる（\cref{prop:13-second}）。
+\item 露光中の平均の尤度は、有限状態射影と特性関数で計算できる（\cref{prop:13-fsp}。定常分布から始まり、雑音が独立な正規の場合）。
+\item 独立な細胞のデータは尤度の積になる。同じ細胞のデータは同時密度を作る。
+\item 当てはまりの検定に通っても、モデルが正しいとは限らない。
+\end{itemize}
+\end{summarybox}
+
+\section{演習}
+\begin{enshu}\label{enshu:13-A1}\Nan{A}（目安10分。道具：\cref{prop:13-second}）\quad
+テレグラフモデルから露光中の平均を観測する。$g$による補正を済ませた自己共分散が、速さ$0.3$の係数$A_a=158.24$、速さ$1$の係数$A_b=-23.47$、平均が$M=12$であった。$c<1$と$c>1$の2つの解の$(\delta,c,\kappa)$を求めよ（値は小数第1位まで）。
+\end{enshu}
+\begin{enshu}\label{enshu:13-A2}\Nan{A}（目安10分。道具：二項分布の標準誤差）\quad
+95\%区間の被覆率を$R=100$回の反復で調べ、$0.91$であった。モンテカルロ標準誤差を求め、$0.95$との違いが標準誤差の何倍かを述べよ。
+\end{enshu}
+\begin{enshu}\label{enshu:13-B1}\Nan{B}（目安25分。道具：同時分布の連鎖律）\quad
+離散時間の隠れマルコフモデルで、状態$X_0,X_1,\dots,X_n$がマルコフ連鎖、観測$Y_i$は$X_i$を与えると独立である。同じ個体の観測$Y_1,\dots,Y_n$と状態の測定$X_n=s$の尤度を前向きの再帰で書け。2状態、$X_0$が一様、推移行列が$\bigl(\begin{smallmatrix}0.9&0.1\\0.1&0.9\end{smallmatrix}\bigr)$、$Y_1$が状態と同じ値を確率$0.8$で返すとき（$n=1$）、$Y_1=1$、$X_1=1$の尤度と、独立とみなした積$P(Y_1=1)P(X_1=1)$を比べよ。
+\end{enshu}
+\begin{enshu}\label{enshu:13-C1}\Nan{C}（目安50分。道具：MB2 定理5.11、階乗モーメント、\cref{meidai:08-tele}）\quad
+定常なテレグラフモデルの細胞で、合成率の比$\rho$が細胞ごとに独立に、形状$s$、平均$\bar\rho$のガンマ分布に従う（切り替えと分解は共通）。(1) 分子数の階乗モーメント$m_j=\E[N(N-1)\cdots(N-j+1)]$（$j=1,2,3$）を求めよ。(2) $s=10$、$\alpha=1$、$\beta=2$、$\bar\rho=12$のとき、比$r_j=m_j/m_{j-1}$（$m_0=1$）を求めよ。(3) これに、同じ$r_1,r_2,r_3$をもつテレグラフモデルを当てはめた$(\alpha',\beta',\rho')$を求めよ。
+\end{enshu}

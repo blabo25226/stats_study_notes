@@ -325,8 +325,8 @@ def contrib_exact(logth, y):
     """時刻ごとの負の対数尤度と重み（1）。範囲外は None。"""
     th = np.exp(logth)
     kon, koff, k, delta, kappa = th
-    if not (0.01 < kon < 40 and 0.01 < koff < 40 and 0.5 < k < 120 and 0.05 < delta < 12
-            and 0.2 < kappa < 10 and k / delta < 45):
+    if not (0.005 < kon < 80 and 0.005 < koff < 80 and 0.5 < k < 200 and 0.02 < delta < 20
+            and 0.1 < kappa < 15 and k / delta < 55):
         return None
     return -Exact(th).contrib(y), np.ones(len(y))
 
@@ -384,7 +384,11 @@ def fit(fc, x0, maxiter=40):
         S = np.empty((len(cur[0]), d))
         for i, e in enumerate(np.eye(d)):
             nxt = fc(x + h * e)
-            S[:, i] = (nxt[0] - cur[0]) / h
+            if nxt is None:                      # 探索範囲の端では後ろ向き差分
+                nxt = fc(x - h * e)
+                S[:, i] = (cur[0] - nxt[0]) / h
+            else:
+                S[:, i] = (nxt[0] - cur[0]) / h
         g = S.T @ cur[1]
         if np.max(np.abs(g)) < 0.02:
             break

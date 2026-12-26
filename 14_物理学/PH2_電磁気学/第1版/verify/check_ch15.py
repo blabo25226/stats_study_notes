@@ -339,6 +339,14 @@ Vdiff = -beta * VT * np.log(0.1 / 0.01) * 1e3
 close(Vdiff, 12.3, 5e-3)
 close(2 * Dp * Dm / (Dp + Dm), 1.607e-9, 2e-3)
 
+# 伝導率（0.15 mol/L）と、B3の割合を数値積分で
+sig_e = e**2 / kT * 0.15 * 1000 * NA * (Dp + Dm)
+close(sig_e, 1.9, 1e-2)
+for ka in [0.1, 1.0, 5.0]:
+    f = lambda s_: (ka + s_) * np.exp(-s_)
+    frac = quad(f, 0, 2)[0] / quad(f, 0, np.inf)[0]
+    close(frac, (ka * (1 - np.exp(-2)) + 1 - 3 * np.exp(-2)) / (1 + ka), 1e-9)
+
 # ---- 1次元の境界層の例（delta^2 psi''=psi）
 for d_ in [0.3, 0.1, 0.05]:
     xx = np.linspace(0, 1, 20001)
