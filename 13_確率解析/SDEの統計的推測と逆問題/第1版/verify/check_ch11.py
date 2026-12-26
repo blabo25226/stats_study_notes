@@ -169,7 +169,7 @@ ok("hidden bound", 0 <= alb.sum() - al.sum() <= wt)
 w1 = 1 - E.sum(axis=0)
 ok("w accumulate", wt <= 3 * w1.max() + 1e-12)
 
-# ---- 定理11.2 の確認用の恒等式：テレグラフの gamma ----
+# ---- 定理11.3・11.4 の確認用の恒等式：テレグラフの gamma ----
 kon, koff, kk, dd = 0.5, 1.0, 8.0, 1.0
 pon = kon / (kon + koff)
 close("var on", kon / (1 - pon), 0.75, 1e-12)
@@ -473,6 +473,30 @@ for N_, val, tol in ((100, 50, 1), (400, 1.7, 0.05)):
 ks = np.arange(101)
 pm = binom.pmf(ks, 100, 0.2)
 close("pf second moment", np.sum(pm * (ks / 100) ** 2), 0.04 + 0.2 * 0.8 / 100, 1e-12)
+
+# ---- 命題11.6の後：箱の大きさと不足量（出生死滅 rho=2, delta=1） ----
+def box_matrix(K, k=2.0, d=1.0):
+    A = np.zeros((K + 1, K + 1))
+    for x in range(K + 1):
+        A[x, x] = -(k + d * x)
+        if x < K:
+            A[x + 1, x] = k
+        if x > 0:
+            A[x - 1, x] = d * x
+    return A
+
+
+for t_, K_ in ((10, 8), (100, 10), (1000, 12), (10000, 13)):
+    w_now = 1 - expm(box_matrix(K_) * t_)[:, 0].sum()
+    w_prev = 1 - expm(box_matrix(K_ - 1) * t_)[:, 0].sum()
+    ok(f"min box t={t_}", w_now <= 0.01 < w_prev)
+for K_, val, tol in ((8, 0.26, 5e-3), (40, 0.050, 5e-4)):
+    close("max box deficit", max(1 - expm(box_matrix(K_)).sum(axis=0)), val, tol)
+
+# ---- 演習11.C1(3)：(rho, delta) の情報行列の逆の rho 成分 ----
+for rho_, d_, T_ in ((2.0, 1.0, 3.0), (0.7, 2.5, 0.4)):
+    info = np.array([[(1 + d_ * T_) / rho_, T_], [T_, 2 * rho_ * T_ / d_]])
+    close("full mle var", np.linalg.inv(info)[0, 0], rho_ / (1 + d_ * T_ / 2), 1e-10)
 
 print("check_ch11:", "OK" if n_fail == 0 else f"{n_fail} failures")
 sys.exit(1 if n_fail else 0)
