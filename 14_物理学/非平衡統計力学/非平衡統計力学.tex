@@ -274,7 +274,7 @@
 3 & 詳細釣り合いと可逆性 & 9 & ボルツマン方程式とH定理（予定） \\
 4 & エントロピー生成と非平衡定常状態 & 10 & 流体力学極限と輸送係数（予定） \\
 5 & ゆらぎの定理と熱力学的不確定性関係 & 11 & 射影演算子法と一般化ランジュバン方程式（予定） \\
-6 & 不可逆過程の熱力学と相反関係（予定） & 12 & 粗視化の総括と隠れた自由度（予定） \\
+6 & 不可逆過程の熱力学と相反関係 & 12 & 粗視化の総括と隠れた自由度（予定） \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -3719,6 +3719,751 @@ $0\to1$の成分は$3\cdot(1/3)^u+1\cdot3^u$、$1\to0$の成分は$1\cdot3^u+3\c
 \textbf{達成の判定}：候補の最小値を、出発点を変えた複数回の最適化で再現し、$2$を下回らないこと（下回れば実装の誤り）を確かめる。\textbf{最初の一手}：傾けた行列$\mathsf N(z)$の最大固有値の1、2階の数値微分で長時間の平均と分散を出し、$N=3,4$で率の対数を変数にして最小化する。
 \end{kaitou}
 
+% ===== ch06.tex =====
+\chapter{不可逆過程の熱力学とオンサーガーの相反関係}\label{ch:06}
+
+\begin{goalbox}
+\begin{enumerate}
+\item 局所平衡の仮定と保存則から、エントロピーが作られる速さを「流れ$\times$力」の和に直し、力を読み取れる。
+\item 線形の法則$J=LX$で、第二法則が$L$に課す条件と、課さない条件を区別できる。
+\item 相反関係$L_{ij}=L_{ji}$を、どの仮定から出るかを言って証明でき、時間反転で符号が変わる変数や磁場があるときの形を書ける。
+\item ゼーベック効果とペルティエ効果の係数が$\Pi=T\mathcal S$で結ばれる理由を説明できる。
+\item エントロピー生成が最小になる点が定常状態と一致するための条件を言い、外れる例を計算できる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad \cref{ch:01,ch:03,ch:04,ch:05}。PH1第2章（運動方程式）。PH3第3章（エントロピー、第二法則）、第4章（基本関係式、化学ポテンシャル）。PH5第1章（等確率の原理）、第2章（$S=k_B\log W$）。PH7第4章（流れ）。数学は線形代数、ベクトル解析、PR4第7章（線形の確率微分方程式）、PR6第7章（線形の系の可逆条件）である。
+
+\noindent\textbf{この章の地図}\quad \cref{sec:06-exp}で現象を見る。\cref{sec:06-local,sec:06-balance}で場所ごとの温度と、流れと力を定め、\cref{sec:06-linear,sec:06-change}で線形の法則の一般的な性質を調べる。\cref{sec:06-markov,sec:06-onsager,sec:06-ou,sec:06-casimir,sec:06-drude}が相反関係、\cref{sec:06-thermo,sec:06-level}が熱電効果、\cref{sec:06-min}が最小エントロピー生成、\cref{sec:06-num}が数値実験である。
+
+\noindent\textbf{証明なしに使う事実}
+\begin{enumerate}[label=(K\arabic*),leftmargin=*]
+\item （PH3の定義4.4）平衡にある系のエントロピー$S(U,V,N)$は$\dd S=\dd U/T+P\,\dd V/T-\mu\,\dd N/T$をみたす。$\mu$は化学ポテンシャル（粒子1個を加えるときの自由エネルギーの増え方）である。
+\item （PH5第1章、第2章）孤立した系の平衡では、許されるミクロ状態はすべて等しい確率をもち、$S=k_B\log W$である（$W$は状態の数）。
+\item （PR4の定理7.9）行列$\mathsf M$の固有値の実部がすべて正で$\sigma$が定数行列なら、$\dd\alpha=-\mathsf M\alpha\,\dd t+\sigma\,\dd W$の定常分布は$\Normal(0,\mathsf C)$で、$\mathsf C$は$\mathsf M\mathsf C+\mathsf C\mathsf M\transp=\sigma\sigma\transp$のただ1つの解である。定常な解では$\E[\alpha(t)\mid\alpha(0)]=e^{-\mathsf Mt}\alpha(0)$（$t\ge0$）。
+\item （PR6の定理7.10）(K3)の仮定のもとで、定常な解が可逆であることと$\mathsf M\mathsf C=\mathsf C\mathsf M\transp$は同値である。
+\item 行列の指数関数$e^{-\mathsf Mt}$の各成分は$t$の整関数なので、区間の上で$0$なら全体で$0$である。
+\end{enumerate}
+
+\begin{table}[!ht]
+\centering\small
+\caption{この章の記号（\cref{tab:05-symbols}と違うものを含む）}\label{tab:06-symbols}
+\begin{tabular}{L{36mm}L{117mm}}
+\toprule
+記号 & 意味（単位） \\
+\midrule
+$T$、$\mu$、$\tilde\mu$ & 場所ごとの温度（K）、化学ポテンシャル（J）、電気化学ポテンシャル$\tilde\mu=\mu+q\phi$（J）。$\mu$は粘性率ではない \\
+$q$、$e$、$\phi$ & 粒子1個の電荷（C。電子は$q=-e$、$e=1.602\times10^{-19}\,\mathrm C$）、電位（V）。$q$は\cref{ch:05}の逆過程の初期分布ではない \\
+$u$、$n$、$s$ & 単位体積あたりのエネルギー、粒子の数、エントロピー \\
+$\bm J_u$、$\bm J_n$、$\bm J_q$、$\bm J_s$ & エネルギー、粒子、熱、エントロピーの流れ（単位面積、単位時間あたり） \\
+$\dot s_{\mathrm i}$、$\dot\Sigma$ & 単位体積あたりのエントロピー生成率（$\mathrm{J/(K\,s\,m^3)}$）と、全体の生成率（$\mathrm{J/(K\,s)}$） \\
+$J_i$、$X_i$、$\mathsf L$ & 流れ、力、線形の係数の行列。単位は組ごとに違う。$X$はこの章では$k_B$を含む（\cref{ch:05}の無次元の力の$k_B$倍） \\
+$\alpha$、$\mathsf C$、$\mathsf C(t)$、$g$ & 平衡からのずれの変数、その共分散、$\E[\alpha(t)\alpha(0)\transp]$、エントロピーの曲がり方の行列 \\
+$\mathsf M$、$\sigma$、$W$ & 緩和の行列（$\mathrm{s^{-1}}$）、雑音の係数の行列、ブラウン運動（(K2)の$W$は状態の数）。$\mathsf M$は\cref{ch:05}の傾けた行列ではない \\
+$\bm B$、$\mathsf E$ & 磁場（T）、時間反転の偶奇を並べた対角行列$\mathrm{diag}(\epsilon_1,\dots)$、$\epsilon_i=\pm1$ \\
+$\bm j$、$\sigma_e$、$\kappa$ & 電流密度（$\mathrm{A/m^2}$）、電気伝導率（$\mathrm{S/m}$）、熱伝導率（$\mathrm{W/(m\,K)}$） \\
+$\mathcal S$、$\Pi$ & ゼーベック係数（V/K。ふつう$S$と書くが、エントロピーと区別する）、ペルティエ係数（V） \\
+$\tau_D$ & ドルーデの模型の緩和時間（s）。\cref{ch:05}の観測時間$\tau$とは別 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{熱が電気を押し、電気が熱を運ぶ}\label{sec:06-exp}
+
+金属の線の中には、自由に動ける電子がある。電子は1個が電荷$-e$を持つ。電荷の量の単位はC（クーロン）で、1秒に1 Cが通る電流が1 A（アンペア）である。電荷を1 C動かすと1 Jの仕事をもらえるような高さの差を1 V（ボルト）といい、その高さを\emphx{電位}という。水が高い所から低い所へ流れるように、正の電荷は電位の高い所から低い所へ押される。
+
+2種類の金属A、Bの線をつないで輪にし、Bの途中を切って電圧計をはさむ（\cref{fig:06-couple}の左）。2つの継ぎ目の温度が同じなら、電圧は出ない。片方を温めると電圧が出る。これを\emphx{ゼーベック効果}といい、この組を\emphx{熱電対}という。温度計として広く使われる。銅とコンスタンタン（銅とニッケルの合金）の熱電対（T型）では、片方の継ぎ目が$0\,{}^\circ\mathrm C$、もう片方が$100\,{}^\circ\mathrm C$のとき、電圧は$4.279\,\mathrm{mV}$である（米国の標準の研究所の基準表\cite{nisttc}）。
+
+今度は温度をそろえたまま、電池で電流を流す（右）。すると一方の継ぎ目はまわりから熱を吸って冷え、もう一方は熱を出して温まる。電流の向きを逆にすると、冷える継ぎ目と温まる継ぎ目が入れ替わる。これが\emphx{ペルティエ効果}で、小さい冷却器に使われる。抵抗による発熱（ジュール熱）は電流の向きによらないので、それとは別の現象である。
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small},wa/.style={line width=2.2pt,bkorange},wb/.style={line width=2.2pt,bkblue}]
+\draw[wa] (0,0)--(1.0,1.5)--(3.8,1.5)--(4.8,0);
+\draw[wb] (0,0)--(1.0,-1.3)--(2.0,-1.3); \draw[wb] (2.8,-1.3)--(3.8,-1.3)--(4.8,0);
+\node[draw,circle,fill=white,inner sep=1pt] at (2.4,-1.3) {V};
+\fill[bkred] (0,0) circle (0.13); \fill[bkgray] (4.8,0) circle (0.13);
+\node[above left] at (0,0) {$T+\Delta T$}; \node[above right] at (4.8,0) {$T$};
+\node[above] at (2.4,1.5) {金属A}; \node[below] at (1.0,-1.3) {金属B};
+\node at (2.4,0) {(a) 温度差から電圧};
+\begin{scope}[xshift=7.6cm]
+\draw[wa] (0,0)--(1.0,1.5)--(3.8,1.5)--(4.8,0);
+\draw[wb] (0,0)--(1.0,-1.3)--(2.0,-1.3); \draw[wb] (2.8,-1.3)--(3.8,-1.3)--(4.8,0);
+\draw[thick] (2.2,-1.0)--(2.2,-1.6); \draw[line width=3pt] (2.55,-1.15)--(2.55,-1.45);
+\node[below] at (2.4,-1.6) {電池};
+\fill[bkblue] (0,0) circle (0.13); \fill[bkred] (4.8,0) circle (0.13);
+\draw[-{Stealth},thick,bkblue] (-0.9,0)--(-0.15,0); \node[above] at (-0.55,0) {熱};
+\draw[-{Stealth},thick,bkred] (4.95,0)--(5.7,0); \node[above] at (5.35,0) {熱};
+\draw[-{Stealth},thick] (1.6,1.8)--(3.2,1.8) node[midway,above] {電流};
+\node at (2.4,0) {(b) 電流から冷却と発熱};
+\end{scope}
+\end{tikzpicture}
+\caption{状況の図。(a)ゼーベック効果。(b)ペルティエ効果（どちらの継ぎ目が冷えるかは金属の組と電流の向きで決まる）。}
+\label{fig:06-couple}
+\end{figure}
+
+2つの効果の大きさは別々の実験で測る。ゼーベック側は「温度差$1\,\mathrm K$あたりの電圧」$\mathcal S$、ペルティエ側は「電流$1\,\mathrm A$あたりに継ぎ目が吸う熱」$\Pi$である。実験では$\Pi=T\mathcal S$が成り立つ。ケルビンが19世紀に述べたので\emphx{ケルビンの関係式}という。この章の問いは次の4つである。
+\begin{enumerate}
+\item 別々に見える2つの効果の大きさは、なぜ同じ数で決まるのか（\cref{sec:06-thermo}）。
+\item 同じ型の関係は、ほかの組み合わせでも成り立つのか（\cref{sec:06-markov,sec:06-onsager}）。
+\item 第二法則だけから出るのか。出ないなら、何が要るのか（\cref{sec:06-linear,sec:06-onsager}）。
+\item 定常状態は「エントロピーの生成が一番小さい状態」なのか（\cref{sec:06-min}）。
+\end{enumerate}
+
+\section{局所平衡}\label{sec:06-local}
+
+温度や化学ポテンシャルは、平衡にある系に対して定めた量である。ところが、片端を熱した棒は全体としては平衡でなく、「棒の温度」という1つの数はない。それでも私たちは、棒の各点に温度計を当てて温度を測る。これを正当化するのが次の仮定である。
+
+\begin{teigi}[局所平衡の仮定]\label{def:06-local}
+系を小さい区画に分ける。各区画は、多数の粒子を含むほど大きく、その中で量がほとんど変わらないほど小さいとする。各時刻で、各区画のエントロピーは、その区画のエネルギーと粒子の数の関数として、平衡のときと同じ関数で与えられる。このとき区画ごとに(K1)の$T$と$\mu$が決まる。これを\emphx{局所平衡}（local equilibrium）の仮定という。
+\end{teigi}
+
+これは定理ではなく、系についての仮定である。成り立つ目安は、\cref{tab:01-levels}の流体の段と同じ時間と長さの差である。平均自由行程（分子が次の衝突まで進む距離）$\lambda_{\mathrm{mfp}}$、区画の大きさ$\ell$、温度などが変わる長さ$L$が
+\[
+\lambda_{\mathrm{mfp}}\ll\ell\ll L
+\]
+と分かれ、時間でも、区画の中が平衡に近づく時間（緩和時間）が、量が変わる時間よりずっと短いことである。
+
+\begin{reidai}[空気の区画]\label{reidai:06-cell}
+$300\,\mathrm K$、$1.0\times10^5\,\mathrm{Pa}$の窒素では、数密度$n=2.41\times10^{25}\,\mathrm{m^{-3}}$、平均自由行程$6.8\times10^{-8}\,\mathrm m$、衝突の間隔$1.4\times10^{-10}\,\mathrm s$である（\cref{reidai:01-coll}）。$1\,\mathrm{cm}$の間に$100\,\mathrm K$の温度差があるとき、一辺$\ell=1\,\mathrm{\mu m}$の立方体の区画を調べよ。
+\end{reidai}
+
+\noindent\textbf{解}\quad 区画の分子は$n\ell^3=2.4\times10^7$個で、数の相対的なゆらぎは$1/\sqrt{n\ell^3}\approx2\times10^{-4}$である。$\ell$は平均自由行程の約15倍で、温度が変わる長さ$1\,\mathrm{cm}$の1万分の1である。区画の両側の温度差は$0.01\,\mathrm K$で、$300\,\mathrm K$に比べて非常に小さい。条件は満たされる。ただし、区画の温度の瞬間の値のゆらぎ（相対的に$10^{-4}$の程度）は、隣の区画との差より大きい。局所平衡で扱う温度は、区画や時間についての平均である。
+
+区画の大きさと平均自由行程が同じ程度になると、この仮定は崩れる。薄い気体を、平均自由行程よりずっと小さい穴でつないだ2つの容器に入れると、穴を通る分子は衝突せずに飛び抜ける。穴の中には局所平衡の温度も圧力もない。穴を単位時間に通る分子の数は、PH5の例題1.1の壁に当たる分子の数と同じ式で、$p/\sqrt T$（$p$は圧力）に比例する。そのため温度の違う2つの容器は、圧力が等しくない状態でつり合う。この場合は、穴の中を区画に分けず、2つの容器を直接つなぐ模型にする（\cref{sec:06-level}はその型である）。
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small}]
+\shade[left color=bkred!45,right color=bkblue!30] (0,0) rectangle (10,1.2);
+\draw[thick] (0,0) rectangle (10,1.2);
+\foreach \x in {1,...,9}{\draw[bkgray,thin] (\x,0)--(\x,1.2);}
+\node[left] at (0,0.6) {熱い端}; \node[right] at (10,0.6) {冷たい端};
+\draw[thick,fill=white,fill opacity=0.6] (4,0) rectangle (5,1.2);
+\node at (4.5,0.6) {$T,\mu$};
+\draw[{Stealth}-{Stealth}] (4,-0.25)--(5,-0.25) node[midway,below] {$\ell$};
+\draw[{Stealth}-{Stealth}] (0,-0.85)--(10,-0.85) node[midway,below] {$L$（量が変わる長さ）};
+\draw[-{Stealth},thick] (2.9,1.45)--(4.0,1.45) node[midway,above] {入る流れ};
+\draw[-{Stealth},thick] (5.0,1.45)--(6.1,1.45) node[midway,above] {出る流れ};
+\end{tikzpicture}
+\caption{状況の図。棒を区画に分け、区画ごとに温度と化学ポテンシャルを持たせる。区画の中身は、両側の面を通る流れだけで増減する。}
+\label{fig:06-cells}
+\end{figure}
+
+\section{エントロピーの収支から、流れと力を読む}\label{sec:06-balance}
+
+止まっている媒質（固体や、流れのない液体）を考える。区画の中のエネルギーと粒子の数は、面を通って出入りするだけで、ひとりでに増減しない。これが\emphx{保存則}で、単位面積を単位時間に通る量を$\bm J_u$、$\bm J_n$とすると
+\begin{equation}\label{eq:06-cons}
+\frac{\partial u}{\partial t}+\nabla\cdot\bm J_u=0,\qquad\frac{\partial n}{\partial t}+\nabla\cdot\bm J_n=0
+\end{equation}
+と書ける。荷電粒子では、時間によらない電位$\phi$の中の位置エネルギー$q\phi$も$u$と$\bm J_u$に含める。
+
+\begin{meidai}[局所的なエントロピーの収支]\label{prop:06-balance}
+(H1) 媒質は止まっていて体積が変わらず、\cref{eq:06-cons}が成り立つ。$\phi$は時間によらない。(H2) 局所平衡（\cref{def:06-local}）。(H3) $u,n,T,\mu,\bm J_u,\bm J_n$は$C^1$級で$T>0$。このとき
+\begin{gather}
+\frac{\partial s}{\partial t}+\nabla\cdot\bm J_s=\dot s_{\mathrm i},\qquad\bm J_s=\frac{\bm J_u-\tilde\mu\,\bm J_n}{T},\label{eq:06-sbal}\\
+\dot s_{\mathrm i}=\bm J_u\cdot\nabla\frac1T+\bm J_n\cdot\nabla\Bigl(-\frac{\tilde\mu}{T}\Bigr).\label{eq:06-sprod}
+\end{gather}
+\Shoumei
+\end{meidai}
+
+\begin{proof}
+1段目。(H2)と(K1)を単位体積あたりに書く。区画の平衡のエントロピーは、位置エネルギーを除いた内部エネルギー$u-q\phi n$と$n$の関数なので、$\dd s=\dd(u-q\phi n)/T-\mu\,\dd n/T$。(H1)より$\phi$は時間で変わらないから$\partial_ts=(1/T)\,\partial_tu-(\tilde\mu/T)\,\partial_tn$である。
+2段目。(H1)の保存則を代入して$\partial_ts=-(1/T)\nabla\cdot\bm J_u+(\tilde\mu/T)\nabla\cdot\bm J_n$。
+3段目。積の微分$\nabla\cdot(f\bm J)=f\nabla\cdot\bm J+\bm J\cdot\nabla f$を、$f=1/T$と$f=\tilde\mu/T$に使う（(H3)）。
+\[
+\partial_ts=-\nabla\cdot\frac{\bm J_u}{T}+\bm J_u\cdot\nabla\frac1T+\nabla\cdot\frac{\tilde\mu\bm J_n}{T}-\bm J_n\cdot\nabla\frac{\tilde\mu}{T}.
+\]
+発散の項を左辺に集めると\cref{eq:06-sbal}になる。
+\end{proof}
+
+\cref{eq:06-sbal}の読み方は、「区画のエントロピーは、流れ込む分$-\nabla\cdot\bm J_s$と、区画の中で作られる分$\dot s_{\mathrm i}$で増える」である。\cref{eq:06-sprod}は、流れに決まった量を掛けた和の形をしている。流れ$J_i$の相手の量$X_i$を\emphx{熱力学的な力}（thermodynamic force）と呼び、$\dot s_{\mathrm i}=\sum_iJ_iX_i$となる組を\emphx{共役}な組という（ここでの「力」はニュートンの力ではない）。エネルギーの流れの力は$\nabla(1/T)$で、冷たい側を向く。粒子の流れの力は$-\nabla(\tilde\mu/T)$で、温度が一様なら$\tilde\mu$の低い側を向く。全体の生成率は$\dot\Sigma=\int\dot s_{\mathrm i}\,\dd V$である。第二法則は、$\dot s_{\mathrm i}\ge0$を各点で要求する（局所平衡の区画に当てはめた実験の法則で、\cref{prop:06-balance}から出るのではない）。
+
+次元を確かめる。$[\bm J_u]=\mathrm{J\,m^{-2}s^{-1}}$、$[\nabla(1/T)]=\mathrm{K^{-1}m^{-1}}$なので、積は$\mathrm{J\,K^{-1}m^{-3}s^{-1}}$で$\dot s_{\mathrm i}$の単位になる。$\tilde\mu/T$はJ/K、$\bm J_n$は$\mathrm{m^{-2}s^{-1}}$で、こちらも合う。
+
+\section{線形の法則と、第二法則が言えること}\label{sec:06-linear}
+
+力が0なら流れも0である（平衡）。力が小さいとき、流れを力の1次式で近似する。
+\begin{equation}\label{eq:06-linear}
+J_i=\sum_jL_{ij}X_j,\qquad J=\mathsf LX.
+\end{equation}
+これは\emphx{線形の法則}というモデルで、テイラー展開の1次の項だけを残したものである。対角成分はよく知られた法則になる。\emphx{フーリエの法則}は熱の流れ$\bm J_q=-\kappa\nabla T=\kappa T^2\,\nabla(1/T)$で、$L=\kappa T^2$。温度が一様なときの\emphx{オームの法則}は電流密度$\bm j=q\bm J_n=\sigma_e\bm E$（$\bm E=-\nabla(\tilde\mu/q)$。電圧計が読むのは$\tilde\mu/q$の差である）で、$-\nabla(\tilde\mu/T)=q\bm E/T$より$L=\sigma_eT/q^2$。このとき$\dot s_{\mathrm i}=\bm j\cdot\bm E/T$は、単位体積のジュール熱$\bm j\cdot\bm E$を温度で割ったものである。非対角成分$L_{ij}$（$i\ne j$）が、ある力が別の流れを生む\emphx{交差効果}を表す。温度差で物質が動く現象（ソレー効果）や、濃度差で熱が流れる現象（デュフール効果）もこの形である。
+
+\begin{teiri}[第二法則が$\mathsf L$に課す条件]\label{thm:06-psd}
+(H1) $J=\mathsf LX$（$\mathsf L$は実の$n\times n$行列）。(H2) 力$X$は$0$の近くのすべてのベクトルを取れる。(H3) そのすべてで$\sum_iJ_iX_i\ge0$。このとき対称部分$\mathsf L_s=(\mathsf L+\mathsf L\transp)/2$は半正定値である。反対称部分$\mathsf L_a=(\mathsf L-\mathsf L\transp)/2$は$\sum_iJ_iX_i$に現れず、(H3)は$\mathsf L_a$に何の条件も課さない。\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+$X\transp\mathsf L_aX$は実数なので転置しても同じで、$\mathsf L_a\transp=-\mathsf L_a$から$X\transp\mathsf L_aX=-X\transp\mathsf L_aX=0$。よって$J\cdot X=X\transp\mathsf LX=X\transp\mathsf L_sX$（(H1)）。(H3)より、$0$の近くの$X$で右辺は非負である。任意の$v\in\R^n$は、小さい$c>0$で$cv$がその近くに入る（(H2)）から、$v\transp\mathsf L_sv=c^{-2}(cv)\transp\mathsf L_s(cv)\ge0$。$\mathsf L_a$を変えても$X\transp\mathsf LX$は変わらないので、後半も出る。
+\end{proof}
+
+2成分で$\mathsf L=\begin{pmatrix}a&b\\c&d\end{pmatrix}$なら、条件は$a\ge0$、$d\ge0$、$4ad\ge(b+c)^2$である。交差効果は、対角の効果に比べて大きくなりすぎることはできない。しかし$b$と$c$の差については何も言わない。\textbf{(H2)を外す}と結論は壊れる。$\mathsf L=\mathrm{diag}(1,-1)$でも、装置の制約で$X_2=0$しか作れなければ、すべての可能な$X$で$J\cdot X=X_1^2\ge0$である。
+
+\section{流れと力の組を取り替える}\label{sec:06-change}
+
+流れの選び方は1通りではない。エネルギーの流れ$\bm J_u$の代わりに、熱の流れ$\bm J_q=\bm J_u-\tilde\mu\bm J_n$を使うこともできる。組を取り替えたとき、$\mathsf L$の対称性はどうなるか。
+
+\begin{teiri}[組の取り替え]\label{thm:06-change}
+(H1) $J=\mathsf LX$。(H2) $\mathsf A$は正則行列で、新しい流れを$J'=\mathsf AJ$、新しい力を$X'=\mathsf A^{-\top}X$とする。このとき$J'\cdot X'=J\cdot X$で、$J'=\mathsf L'X'$、$\mathsf L'=\mathsf A\mathsf L\mathsf A\transp$。よって$\mathsf L'$が対称であることと$\mathsf L$が対称であることは同値で、対称部分の半正定値性も保たれる。\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+$J'\cdot X'=(\mathsf AJ)\transp\mathsf A^{-\top}X=J\transp X$。(H1)、(H2)より$J'=\mathsf A\mathsf LX=\mathsf A\mathsf L\mathsf A\transp X'$。$\mathsf L'^{\top}=\mathsf A\mathsf L\transp\mathsf A\transp$で、$\mathsf A$が正則だから$\mathsf L'^{\top}=\mathsf L'$と$\mathsf L\transp=\mathsf L$は同値。対称部分は$\mathsf A\mathsf L_s\mathsf A\transp$である。
+\end{proof}
+
+点ごとに書いた式なので、$\mathsf A$は場所の$\tilde\mu$などに依存してよい。熱の流れへの取り替えは、$J'=(J_q,J_n)$、$J_q=J_u-\tilde\mu J_n$で、対応する力は$X'=\bigl(\nabla(1/T),\,-\nabla\tilde\mu/T\bigr)$になる（$\nabla(\tilde\mu/T)=\tilde\mu\nabla(1/T)+\nabla\tilde\mu/T$を\cref{eq:06-sprod}に入れれば直接に確かめられる）。
+
+力を流れと合わせて取り替えないと、対称性は失われる。
+\begin{hanrei}[(H2)を外す：力を取り替えない]\label{cex:06-nonconj}
+$\mathsf L=\begin{pmatrix}2&1\\1&2\end{pmatrix}$、$\mathsf A=\mathrm{diag}(1,2)$とし、流れは$J'=\mathsf AJ$、力は$X'=X$のままにする。$J'=\mathsf A\mathsf LX'$で$\mathsf A\mathsf L=\begin{pmatrix}2&1\\2&4\end{pmatrix}$は対称でない。このとき$J'\cdot X'$は$J\cdot X$と違うので、エントロピー生成の式にならない。
+\end{hanrei}
+
+それなら「$\dot s_{\mathrm i}=J'\cdot X'$が成り立つ組なら何でもよい」かというと、そうではない。
+\begin{hanrei}[和が合っていても対称でない組]\label{cex:06-sum}
+$\mathsf L=\mathsf I$（単位行列）、$\mathsf N=\begin{pmatrix}0&1\\-1&0\end{pmatrix}$とし、$J'=J$、$X'=X+\mathsf NJ$とする。$\mathsf N$は反対称で$J\transp\mathsf NJ=0$だから、どの$X$でも$J'\cdot X'=J\cdot X$である。しかし$X'=(\mathsf I+\mathsf N)X$なので
+\[
+\mathsf L'=(\mathsf I+\mathsf N)^{-1}=\frac12\begin{pmatrix}1&-1\\1&1\end{pmatrix}
+\]
+で、対称でない。
+\end{hanrei}
+したがって「エントロピー生成が$\sum J_iX_i$と書ける」だけでは、相反関係の条件として足りない。流れと力のどちらを基準にするかを決める必要がある。次の2つの節の証明では、流れは状態の量の変化の速さ$J_i=\dot\alpha_i$（または跳び移りで数えた量）、力はエントロピーの微分$X_i=\partial S/\partial\alpha_i$（または率の比に現れる量）である。この組と、\cref{thm:06-change}の定数行列による取り替えで得られる組に、相反関係が成り立つ。
+
+\section{相反関係（ア）：跳び移りの模型}\label{sec:06-markov}
+
+有限状態の跳び移りの模型では、相反関係は\cref{thm:05-onsager}で証明した。仮定は(L1)「状態は有限、跳びは両向き、既約、率は時間によらない」と、(L2)「経路$\ell$ごとに$\log\{w^\ell_{xy}(X)/w^\ell_{yx}(X)\}=G_x-G_y+\sum_iX_id^i_{xy\ell}$、$d^i_{yx\ell}=-d^i_{xy\ell}$」である。$d^i_{xy\ell}$はその跳びで量$i$が進む量、$X_i$はそこでは無次元である。結論は$L_{ij}=D_{ij}/2=L_{ji}$で、$D_{ij}$は平衡（$X=0$）で数えた量の共分散の増える速さである。
+
+この章の単位に直す。定常状態では、\cref{def:04-ep}の対数のうち分布の比$\log(p_x/p_y)$の部分は、足すと0になる（各状態で流れの出入りがつり合う）。そこで、状態の組を辺ごとに1回ずつ数えて正味の流れを$J^\ell_{xy}=\pi_xw^\ell_{xy}-\pi_yw^\ell_{yx}$と書くと、$\dot\Sigma=k_B\sum J^\ell_{xy}\log(w^\ell_{xy}/w^\ell_{yx})$である。(L2)を入れると$G_x-G_y$の項も同じ理由で打ち消し合い、
+\[
+\dot\Sigma=\sum_i J_i\,(k_BX_i),\qquad J_i=\sum J^\ell_{xy}d^i_{xy\ell}=\sum_{x\ne y,\ell}\pi_xw^\ell_{xy}d^i_{xy\ell}
+\]
+となる（右の和は順序のついた組すべて。$d$の反対称性で2つは等しい）。これは\cref{thm:05-onsager}(b)の流れである。したがって共役な力は$k_BX_i$で、この章の係数は\cref{thm:05-onsager}の$L$を$k_B$で割ったものになる。対称性は変わらない。
+
+この結果は、\textbf{力が0で経路ごとの詳細釣り合いが成り立つ有限状態の模型}についてのものである。力が0でない非平衡定常状態のまわりで展開すると、一般には対称にならない（\cref{cex:05-noneq}）。
+
+\section{相反関係（イ）：ゆらぎの減衰から}\label{sec:06-onsager}
+
+オンサーガーの元の議論\cite{onsager1931,onsager1931b}は、平衡の系が自分で起こすゆらぎを使う。平衡にある系でも、ある量、たとえば左半分のエネルギーは、平均のまわりでわずかに揺れる。ずれが偶然大きくなれば、そのあと平均へ戻っていく。外から作ったずれが戻るのが不可逆過程だから、偶然のずれの戻り方を調べれば、不可逆過程の係数が分かる。
+
+平均からのずれを$\alpha=(\alpha_1,\dots,\alpha_n)$とする。(K2)より、孤立した系でずれが$\alpha$である確率は、その$\alpha$を持つ状態の数$W(\alpha)$に比例し、$e^{S(\alpha)/k_B}$に比例する（アインシュタインのゆらぎの式）。$\alpha=0$は$S$の最大点なので、小さいずれでは
+\begin{equation}\label{eq:06-S}
+S(\alpha)=S(0)-\tfrac12\alpha\transp g\,\alpha
+\end{equation}
+（$g$は対称正定値）と2次で近似でき、分布は$\Normal(0,k_Bg^{-1})$になる。$\alpha$を0へ戻そうとする力は$X=\partial S/\partial\alpha=-g\alpha$である。
+
+次の仮定を置く。
+\begin{enumerate}[label=(O\arabic*),leftmargin=*]
+\item $\alpha(t)$は定常な確率過程で、$\E\alpha=0$、共分散$\mathsf C=\E[\alpha(0)\alpha(0)\transp]$は有限で正定値。
+\item $\mathsf C=k_Bg^{-1}$（ゆらぎの大きさがエントロピーの曲がり方で決まる）。
+\item \emphx{回帰仮説}：ある$t_0\ge0$と行列$\mathsf M$があって、$t\ge t_0$で$\E[\alpha(t)\mid\alpha(0)]=e^{-\mathsf Mt}\alpha(0)$。$\mathsf M$は、巨視的な緩和の法則$\dot\alpha=-\mathsf M\alpha$の行列と同じである。
+\item \emphx{時間反転の対称性}：$t\ge t_0$で$\E[\alpha_i(0)\alpha_j(t)]=\E[\alpha_i(t)\alpha_j(0)]$。
+\end{enumerate}
+(O3)は「偶然のずれは、平均として、外から作ったずれと同じ法則で減る」という主張で、定理ではない。(O4)は、時刻を裏返しても符号が変わらない量（位置、エネルギー、濃度など）で、磁場がないときに、力学の可逆性から出る（\cref{prop:06-rev}）。$t_0>0$を許すのは、分子の運動の時間より短いところでは(O3)の指数関数の形が成り立たないからである。
+
+\begin{teiri}[相反関係]\label{thm:06-onsager}
+(O1)〜(O4)のもとで、$\mathsf L=\mathsf Mg^{-1}=\mathsf M\mathsf C/k_B$とおくと、巨視的な法則は$\dot\alpha=\mathsf LX$（$X=-g\alpha$）と書け、$\mathsf L=\mathsf L\transp$で、$\mathsf L$は半正定値である。\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+$\mathsf LX=-\mathsf Mg^{-1}g\alpha=-\mathsf M\alpha$なので前半は定義の書き換えで、(O2)より$\mathsf Mg^{-1}=\mathsf M\mathsf C/k_B$。$t\ge t_0$で、(O3)と条件付き期待値の性質から
+\[
+\mathsf C(t)=\E[\alpha(t)\alpha(0)\transp]=\E\bigl[\E[\alpha(t)\mid\alpha(0)]\,\alpha(0)\transp\bigr]=e^{-\mathsf Mt}\mathsf C.
+\]
+(O4)は$\mathsf C(t)$が対称行列だという主張なので、$e^{-\mathsf Mt}\mathsf C=\mathsf Ce^{-\mathsf M\transp t}$（$t\ge t_0$）。(K5)より両辺の差はすべての$t$で0で、$t=0$で微分すると$\mathsf M\mathsf C=\mathsf C\mathsf M\transp$。(O2)、(O1)より$\mathsf L$は対称である。
+
+半正定値性。定常性(O1)から$\E[\alpha(t)\alpha(t)\transp]=\mathsf C$。$\alpha(t)$から条件付き期待値を引いた残りの共分散は非負なので、$t\ge t_0$で
+\[
+0\preceq\mathsf C-e^{-\mathsf Mt}\mathsf Ce^{-\mathsf M\transp t}=\mathsf C-e^{-2\mathsf Mt}\mathsf C
+\]
+（等号は上で示した対称性）。$\mathsf K=\mathsf C^{-1/2}\mathsf M\mathsf C^{1/2}$は$\mathsf C^{-1/2}(\mathsf M\mathsf C)\mathsf C^{-1/2}$に等しいので対称で、両側から$\mathsf C^{-1/2}$を掛けると$\mathsf I-e^{-2\mathsf Kt}\succeq0$。$\mathsf K$の固有値$k$はみな$1-e^{-2kt}\ge0$、つまり$k\ge0$をみたす。よって$\mathsf M\mathsf C=\mathsf C^{1/2}\mathsf K\mathsf C^{1/2}\succeq0$。
+\end{proof}
+
+ガウス分布を使ったのは(O2)を出す所だけで、証明が使うのは2次のモーメントである。正定値性は第二法則を仮定せず、定常性から出た。
+
+\begin{rei}[2成分]\label{ex:06-two}
+$g=k_B\mathsf I$、$\mathsf M=\begin{pmatrix}2&1\\1&2\end{pmatrix}\mathrm{s^{-1}}$なら$\mathsf C=\mathsf I$で、$\mathsf C(t)=e^{-\mathsf Mt}$は対称。$\mathsf L=\mathsf M/k_B$も対称である。
+\end{rei}
+\begin{hanrei}[(O4)だけを外す：回りながら戻る]\label{cex:06-rot}
+$g=k_B\mathsf I$、$\mathsf M=\begin{pmatrix}1&c\\-c&1\end{pmatrix}$（$c\ne0$）とし、$\alpha$を$\dd\alpha=-\mathsf M\alpha\,\dd t+\sqrt2\,\dd W$の定常な解とする。(K3)より$\mathsf M+\mathsf M\transp=2\mathsf I$だから$\mathsf C=\mathsf I$で、(O1)〜(O3)は成り立つ。$\mathsf C(t)=e^{-\mathsf Mt}$は$e^{-t}$倍の回転で対称でなく、$\mathsf L=\mathsf M/k_B$も対称でない。
+\end{hanrei}
+\begin{hanrei}[(O2)だけを外す：力の定義がゆらぎと合わない]\label{cex:06-g}
+$\mathsf M=\mathrm{diag}(1,2)$、$\mathsf C=\mathsf I$なら、(O4)は成り立つ。ところが$g$を$k_B\mathsf C^{-1}$でなく$k_B\begin{pmatrix}2&1\\1&2\end{pmatrix}$と取って力を$X=-g\alpha$とすると、$\mathsf Mg^{-1}=\frac1{3k_B}\begin{pmatrix}2&-1\\-2&4\end{pmatrix}$は対称でない。
+\end{hanrei}
+
+(O3)を外すと、巨視的な法則の行列とゆらぎの相関を結ぶものがなくなり、主張が述べられない。また、$\alpha(t)$が時間について滑らかな力学の量なら、定常性と(O4)から$\mathsf C'(0)=0$となり、(O3)を$t_0=0$で仮定すると$\mathsf M=0$しか許されない。$t_0>0$が本質的である。
+
+局所平衡の流体や固体の輸送係数（熱伝導率など）にこの定理を使うには、区画のゆらぎが(O1)〜(O4)をみたすと仮定する。これは定理の当てはめ方についての仮定で、\cref{prop:06-balance}からは出ない。
+
+\section{線形の確率微分方程式では、相反関係は可逆性である}\label{sec:06-ou}
+
+\cref{thm:06-onsager}の仮定が全部成り立つ具体的な模型が、線形の確率微分方程式
+\begin{equation}\label{eq:06-ou}
+\dd\alpha=-\mathsf M\alpha\,\dd t+\sigma\,\dd W
+\end{equation}
+である（ゆらぎを白色の雑音で表す。PH7第2章）。
+
+\begin{meidai}[可逆性と$\mathsf L$の対称性]\label{prop:06-ou}
+(H1) $\mathsf M$の固有値の実部はすべて正。(H2) $\sigma$は定数の行列で、(K3)の$\mathsf C$は正定値。$g=k_B\mathsf C^{-1}$、$\mathsf L=\mathsf Mg^{-1}$、$\mathsf D=\sigma\sigma\transp/2$（拡散行列）とする。定常な解について次は同値である。(i) 可逆。(ii) $\mathsf L=\mathsf L\transp$。(iii) $\mathsf L=\mathsf D/k_B$。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(H1)、(H2)は(K3)、(K4)の仮定である。(K4)より(i)は$\mathsf M\mathsf C=\mathsf C\mathsf M\transp$と同値で、$\mathsf L=\mathsf M\mathsf C/k_B$だから(ii)と同じ。(K3)の$\mathsf M\mathsf C+\mathsf C\mathsf M\transp=2\mathsf D$に、(ii)の$\mathsf C\mathsf M\transp=\mathsf M\mathsf C$を入れると$\mathsf M\mathsf C=\mathsf D$、つまり(iii)。$\mathsf D$は対称なので(iii)から(ii)が出る。
+\end{proof}
+
+(iii)は、\emph{減り方の係数は、揺れの強さで決まる}という形をしている。跳び移りの模型の$L=D/2$（\cref{thm:05-onsager}。そこの$D$は分散の増える速さで、ここの$2\mathsf D$にあたる）と同じ関係である。一般の場合の揺動散逸定理は第7章（予定）で扱う。可逆でないとき、$\mathsf L$の対称部分は$\mathsf D/k_B$のままで（(K3)を$\mathsf L$で書くと$\mathsf L+\mathsf L\transp=2\mathsf D/k_B$）、反対称部分は確率の回る流れを表す。\cref{cex:06-rot}はこの例である。
+
+\section{速度のような変数と磁場}\label{sec:06-casimir}
+
+時間を逆にすると、速度や運動量は符号が変わる。磁場があるときは、さらに注意がいる。\emphx{磁場}$\bm B$は磁石や電流のまわりにある場で、速度$\bm v$で動く電荷$q$に力$q\bm v\times\bm B$（\emphx{ローレンツ力}）を及ぼす。単位はT（テスラ）である。これは実験の法則である。力が速度に垂直なので仕事をせず、粒子の道を曲げるだけである。運動を録画して逆に再生すると、速度の向きは逆になるが加速度は変わらない。$m\bm a=q\bm v\times\bm B$が逆再生でも成り立つには、$\bm B$の向き（磁場を作る電流の向き）も逆にしなければならない。
+
+\begin{meidai}[時間反転から出る相関の対称性]\label{prop:06-rev}
+次を仮定する。(T1) 磁場$\bm B$ごとに相空間の流れ$\Phi^{\bm B}_t$があり、$\Phi^{\bm B}_t$と速度の裏返し$\Theta$は体積$\lambda$を保ち、$\Theta^2=\mathrm{id}$、$\Theta\Phi^{\bm B}_t\Theta=\Phi^{-\bm B}_{-t}$。(T2) 確率密度$\rho_{\bm B}$は$\Phi^{\bm B}_t$で不変で、$\rho_{\bm B}(\Theta z)=\rho_{-\bm B}(z)$。(T3) 量$\alpha_i$は$\alpha_i(\Theta z)=\epsilon_i\alpha_i(z)$（$\epsilon_i=\pm1$）をみたし、2乗可積分。このとき、磁場$\bm B$の平衡の平均$\E_{\bm B}$について
+\[
+\E_{\bm B}[\alpha_i(t)\alpha_j(0)]=\epsilon_i\epsilon_j\,\E_{-\bm B}[\alpha_j(t)\alpha_i(0)].
+\]
+\Shoumei
+\end{meidai}
+\begin{proof}
+左辺は$\int\alpha_i(\Phi^{\bm B}_tz)\alpha_j(z)\rho_{\bm B}(z)\,\dd\lambda(z)$。$z=\Theta w$と置き換える（(T1)より体積は保たれる）。(T1)から$\Phi^{\bm B}_t\Theta w=\Theta\Phi^{-\bm B}_{-t}w$なので、(T2)、(T3)より左辺は$\epsilon_i\epsilon_j\int\alpha_i(\Phi^{-\bm B}_{-t}w)\alpha_j(w)\rho_{-\bm B}(w)\,\dd\lambda=\epsilon_i\epsilon_j\E_{-\bm B}[\alpha_i(-t)\alpha_j(0)]$。(T2)の不変性（定常性）で時刻を$t$だけずらすと$\E_{-\bm B}[\alpha_i(0)\alpha_j(t)]$になる。
+\end{proof}
+$\bm B=0$で$\epsilon_i=1$なら、これは(O4)である（\cref{thm:03-micro}は領域の指示関数の場合）。一般の場合、相反関係は次の形になる。
+
+\begin{teiri}[オンサーガー・カシミールの相反関係]\label{thm:06-casimir}
+(C1) $\bm B$と$-\bm B$のそれぞれで(O1)〜(O3)が成り立つ（$\mathsf C,g,\mathsf M$は$\bm B$に依存してよい）。(C2) $t\ge t_0$で$\mathsf C_{\bm B}(t)=\mathsf E\,\mathsf C_{-\bm B}(t)\transp\mathsf E$。このとき$\mathsf L(\bm B)=\mathsf M(\bm B)g(\bm B)^{-1}$は
+\begin{equation}\label{eq:06-casimir}
+L_{ij}(\bm B)=\epsilon_i\epsilon_j\,L_{ji}(-\bm B).
+\end{equation}
+\Shoumei
+\end{teiri}
+\begin{proof}
+(O3)より$t\ge t_0$で$\mathsf C_{\bm B}(t)=e^{-\mathsf M(\bm B)t}\mathsf C(\bm B)$。(C2)は
+\[
+e^{-\mathsf M(\bm B)t}\mathsf C(\bm B)=\mathsf E\,\mathsf C(-\bm B)\,e^{-\mathsf M(-\bm B)\transp t}\,\mathsf E.
+\]
+($\mathsf C$は対称。)両辺は$t$の整関数なので(K5)よりすべての$t$で等しい。$t=0$で$\mathsf C(\bm B)=\mathsf E\mathsf C(-\bm B)\mathsf E$、$t=0$での微分で$\mathsf M(\bm B)\mathsf C(\bm B)=\mathsf E\{\mathsf M(-\bm B)\mathsf C(-\bm B)\}\transp\mathsf E$。(O2)より$\mathsf M\mathsf C=k_B\mathsf L$なので\cref{eq:06-casimir}になる。
+\end{proof}
+名前はオンサーガーと、符号の違う変数を扱ったカシミール\cite{casimir1945}にちなむ。回転する系では、コリオリの力が磁場と同じ役をするので、回転の角速度も裏返す。
+
+\begin{rei}[減衰する振動子：$\epsilon$が違う組]\label{ex:06-osc}
+ばね定数$k$、質量$m$、抵抗の係数$\gamma$の粒が水の中で揺れる（PH7第2章）。$\dd x=v\,\dd t$、$m\,\dd v=(-kx-\gamma v)\,\dd t+\sqrt{2\gamma k_BT}\,\dd W$。$\alpha=(x,v)$は$\epsilon=(1,-1)$である。粒と水を合わせた全体のエントロピーは、粒の持つエネルギー$(kx^2+mv^2)/2$を$T$で割った分だけ下がるので、$g=\mathrm{diag}(k/T,m/T)$、$\mathsf C=\mathrm{diag}(k_BT/k,k_BT/m)$。行列は$\mathsf M=\begin{pmatrix}0&-1\\k/m&\gamma/m\end{pmatrix}$で、
+\[
+\mathsf L=\mathsf Mg^{-1}=\begin{pmatrix}0&-T/m\\T/m&\gamma T/m^2\end{pmatrix}.
+\]
+$L_{xv}=-L_{vx}$で、\cref{eq:06-casimir}の$\epsilon_x\epsilon_v=-1$に合う。反対称部分はばねの振動（エネルギーを失わない往復）を表し、エントロピーを作るのは対称部分$\gamma T/m^2$だけである。実際、$X_v=-mv/T$より$X\transp\mathsf LX=\gamma v^2/T$で、抵抗が水に出す熱の速さ$\gamma v^2$を$T$で割ったものになる。
+\end{rei}
+
+PH4第16章は、過減衰の運動$\bm v=\mathsf c^{-1}(-\nabla U)$の摩擦の行列$\mathsf c$が対称であることを仮定にしていた。座標$\alpha$が時間反転で符号を変えず、磁場も回転もないなら、\cref{thm:06-onsager}がその根拠になる。温度一定の環境では系と環境の全エントロピーの変化は$-U/T$（と定数）で$X=-\nabla U/T$、$\mathsf L=T\mathsf c^{-1}$だからである（$U$が2次で、揺れを含む運動が(O1)〜(O4)をみたすとする）。磁場があるときは$\mathsf c(\bm B)=\mathsf c(-\bm B)\transp$に変わる。
+
+\section{磁場の中の電気伝導}\label{sec:06-drude}
+
+金属や半導体の中の電流の、簡単な模型が\emphx{ドルーデの模型}である。荷電粒子（電荷$q$、質量$m$）は、電位の勾配から力$q\bm E$を、磁場から$q\bm v\times\bm B$を受け、まわりとの衝突で速度に比例する抵抗$-m\bm v/\tau_D$を受けるとする。$\bm E$を\emphx{電場}といい、温度と数密度が一様なときは$\bm E=-\nabla\phi$である。PH1の運動方程式は
+\[
+m\frac{\dd\bm v}{\dd t}=q(\bm E+\bm v\times\bm B)-\frac{m\bm v}{\tau_D}.
+\]
+電流が定常なら左辺は0である。磁場を$z$軸の向き（大きさ$B$）、電場を$xy$面内にとり、$h=qB\tau_D/m$とおくと、$v_x=(q\tau_D/m)E_x+h v_y$、$v_y=(q\tau_D/m)E_y-hv_x$。これを解いて$\bm j=nq\bm v$を作ると
+\begin{equation}\label{eq:06-drude}
+\begin{pmatrix}j_x\\j_y\end{pmatrix}=\frac{\sigma_0}{1+h^2}\begin{pmatrix}1&h\\-h&1\end{pmatrix}\begin{pmatrix}E_x\\E_y\end{pmatrix},\qquad\sigma_0=\frac{nq^2\tau_D}{m}.
+\end{equation}
+\cref{sec:06-linear}と同じく$\mathsf L=(T/q^2)\times$（この行列）である。$B$を$-B$にすると$h$の符号が変わるので、$L_{xy}(B)=\frac{T\sigma_0}{q^2}\frac{h}{1+h^2}=L_{yx}(-B)$で、\cref{eq:06-casimir}（$\epsilon_x\epsilon_y=1$。電流の2成分はどちらも速度である）に合う。$B\ne0$なら$L_{xy}(B)\ne L_{yx}(B)$で、単純な対称性は成り立たない。ジュール熱$\bm j\cdot\bm E=\sigma_0|\bm E|^2/(1+h^2)$には反対称部分が現れない。
+
+$y$方向に電流が流れ出られない板では、$j_y=0$から$E_y=hE_x$という横向きの電場ができ、$j_x=\sigma_0E_x$となる（\emphx{ホール効果}。\cref{fig:06-hall}）。大きさの感覚として、電子で$\tau_D=2.5\times10^{-14}\,\mathrm s$（説明用の値）、$B=1\,\mathrm T$、$m=9.11\times10^{-31}\,\mathrm{kg}$なら、$\abs h=4.4\times10^{-3}$で、曲がりは小さい。ドルーデの模型は相反関係の形に合うことを示す1つの例で、相反関係の証明ではない。
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small}]
+\draw[thick,fill=bkgray!10] (0,0) rectangle (7,2.4);
+\foreach \x in {0.8,2.4,4.0,5.6}{\foreach \y in {0.6,1.8}{\node[bkpurple] at (\x,\y) {$\odot$};}}
+\node[bkpurple,right] at (7.2,2.1) {$\odot$：磁場（紙面から手前向き）};
+\fill[bkblue] (4.8,1.2) circle (0.12); \node[right] at (4.9,1.2) {電子};
+\draw[-{Stealth},thick,bkblue] (4.65,1.2) .. controls (3.8,1.2) and (3.4,1.1) .. (2.9,0.75);
+\draw[-{Stealth},thick] (2.6,-0.35)--(4.4,-0.35) node[midway,below] {電流$j_x$（電子は逆向きに動く）};
+\node at (-0.45,1.2) {$E_x$};
+\draw[-{Stealth},thick,bkred] (-0.2,1.2)--(0.5,1.2);
+\node[bkred,right] at (7.2,0.9) {上下の縁に電荷がたまり、};
+\node[bkred,right] at (7.2,0.4) {横向きの電場$E_y$ができる};
+\end{tikzpicture}
+\caption{状況の図。磁場は動く電荷を横へ曲げる。曲がった電荷が縁にたまり、その電場が曲がりを打ち消すと定常になる。}
+\label{fig:06-hall}
+\end{figure}
+
+\section{熱電効果とケルビンの関係式}\label{sec:06-thermo}
+
+一様な金属の線で、粒子は電子（$q=-e$）とする。流れと力の組は、\cref{sec:06-change}の熱の流れを使い、粒子の流れを電流$\bm j=q\bm J_n$にする（定数倍の取り替え）。
+\[
+(\bm j,\;\bm E_{\mathrm m}/T),\qquad(\bm J_q,\;\nabla(1/T)=-\nabla T/T^2),\qquad\bm E_{\mathrm m}=-\nabla(\tilde\mu/q).
+\]
+$\bm E_{\mathrm m}$は電圧計が読む電位の下り坂である。線形の法則は
+\begin{equation}\label{eq:06-te}
+\bm j=L_{11}\frac{\bm E_{\mathrm m}}{T}-L_{12}\frac{\nabla T}{T^2},\qquad\bm J_q=L_{21}\frac{\bm E_{\mathrm m}}{T}-L_{22}\frac{\nabla T}{T^2}.
+\end{equation}
+4つの係数を、実験で測る量に対応させる。
+\begin{itemize}
+\item 温度が一様なとき$\bm j=\sigma_e\bm E_{\mathrm m}$なので、$\sigma_e=L_{11}/T$。
+\item 電流を流さないとき（$\bm j=0$）、$\bm E_{\mathrm m}=\mathcal S\nabla T$。これが\emphx{ゼーベック係数}で、$\mathcal S=L_{12}/(L_{11}T)$（電位の差は$\Delta(\tilde\mu/q)=-\mathcal S\,\Delta T$）。
+\item 温度が一様なとき、電流が熱を運び$\bm J_q=\Pi\bm j$。これが\emphx{ペルティエ係数}で、$\Pi=L_{21}/L_{11}$。
+\item $\bm j=0$のときの熱伝導率は、$\bm J_q=-\kappa\nabla T$で、$\kappa=(L_{22}-L_{12}L_{21}/L_{11})/T^2$。
+\end{itemize}
+
+\begin{meidai}[ケルビンの関係式]\label{prop:06-kelvin}
+(H1) \cref{eq:06-te}が成り立ち、$L_{11}>0$。(H2) $L_{12}=L_{21}$。このとき$\Pi=T\mathcal S$である。(H1)だけなら、$\Pi=T\mathcal S$は$L_{12}=L_{21}$と同値である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+上の対応から$\Pi=L_{21}/L_{11}$、$T\mathcal S=L_{12}/L_{11}$なので、$\Pi-T\mathcal S=(L_{21}-L_{12})/L_{11}$である。
+\end{proof}
+
+(H2)の根拠は\cref{thm:06-onsager}である。電流と熱の流れは、どちらも時間を逆にすると符号が変わる流れで、対応する状態の量（電荷とエネルギーのずれ）は$\epsilon=1$だから、磁場がなければ対称になる。ただし、定理を金属の局所の係数に当てはめることは、\cref{sec:06-onsager}の末尾で述べた仮定である。相反関係の実験による検証は、総説\cite{miller1960}にまとめられている。理論の側の整理はキャレン\cite{callen1948}と\cite{degroot1962}にある。
+
+第二法則は(H2)を与えない。\cref{thm:06-psd}の条件は$4L_{11}L_{22}\ge(L_{12}+L_{21})^2$で、たとえば$L_{11}=L_{22}=2$、$L_{12}=1.5$、$L_{21}=0.5$（単位は省く）はこれをみたすが、$\Pi\ne T\mathcal S$である。熱力学だけでは出ない予言が、ミクロの時間反転から出ている。
+
+\subsection{電子が運ぶエントロピー}
+
+\cref{eq:06-te}を$\mathcal S,\Pi,\kappa$で書き直すと$\bm j=\sigma_e(\bm E_{\mathrm m}-\mathcal S\nabla T)$、$\bm J_q=\Pi\bm j-\kappa\nabla T$である。(H2)のもとで、エントロピーの流れは
+\[
+\bm J_s=\frac{\bm J_q}{T}=\mathcal S\,\bm j-\frac{\kappa}{T}\nabla T=q\mathcal S\,\bm J_n-\frac{\kappa}{T}\nabla T.
+\]
+温度が一様なら、流れる電子1個がエントロピー$q\mathcal S$を運んでいる。$\mathcal S$は、電荷1 Cあたりに運ばれるエントロピーである。これが\cref{sec:06-exp}の問いへの答えの絵である。ペルティエ効果では、継ぎ目で電子が別の金属へ移り、運べるエントロピーが変わるので、差の分の熱$T\,\Delta(q\mathcal S)$を吸うか出すかする。ゼーベック効果では、温度差があると電子の拡散に偏りができ（向きは物質による）、定常ではその偏りを電位の差が打ち消す。
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small}]
+\fill[bkorange!20] (0,0) rectangle (5,1.2); \fill[bkblue!15] (5,0) rectangle (10,1.2);
+\draw[thick] (0,0) rectangle (10,1.2); \draw[thick] (5,0)--(5,1.2);
+\node at (1.0,1.45) {金属A}; \node at (9.0,1.45) {金属B};
+\foreach \x in {0.8,2.2,3.6,6.0,7.4,8.8}{\fill[bkblue] (\x,0.55) circle (0.13); \draw[-{Stealth},bkblue] (\x+0.15,0.55)--(\x+0.75,0.55);}
+\foreach \x in {0.8,2.2,3.6}{\node[bkred,font=\scriptsize] at (\x,0.92) {$s_{\mathrm A}$};}
+\foreach \x in {6.0,7.4,8.8}{\node[bkred,font=\scriptsize] at (\x,0.92) {$s_{\mathrm B}$};}
+\draw[-{Stealth},very thick,bkred] (5,-0.9)--(5,-0.1) node[midway,right] {$s_{\mathrm B}>s_{\mathrm A}$なら、まわりから熱$T(s_{\mathrm B}-s_{\mathrm A})$（電子1個あたり）};
+\end{tikzpicture}
+\caption{状況の図。電子（青）がAからBへ流れる（電流は逆向き）。$s_{\mathrm A}=q\mathcal S_{\mathrm A}$は金属Aで電子1個が運ぶエントロピー。大きさや符号は説明用である。}
+\label{fig:06-electron}
+\end{figure}
+
+\subsection{継ぎ目、熱電対、トムソン熱}
+
+継ぎ目では、粒子の数とエネルギーが保存し、局所平衡で$\tilde\mu$と$T$が連続だとする。定常状態で、電流$I$が金属Aから金属Bへ流れるとする。エネルギーの流れは$J_u=J_q+(\tilde\mu/q)j=(\Pi+\tilde\mu/q)j$なので、継ぎ目がまわりから受け取る熱の速さは、出る流れから入る流れを引いた
+\[
+\dot Q=(\Pi_{\mathrm B}-\Pi_{\mathrm A})I=T(\mathcal S_{\mathrm B}-\mathcal S_{\mathrm A})I
+\]
+である。正なら冷える。熱電対（\cref{fig:06-couple}(a)）の開いた端の電圧は、電流が0で$\Delta(\tilde\mu/q)=-\int\mathcal S\,\dd T$を一周足して、大きさ$\abs{\int_{T_1}^{T_2}(\mathcal S_{\mathrm A}-\mathcal S_{\mathrm B})\,\dd T}$になる。電圧は2つの金属の差で決まり、線の途中の温度の分布によらない（各金属が一様なとき）。
+
+\begin{reidai}[T型熱電対の数値]\label{reidai:06-tc}
+基準表\cite{nisttc}では、T型の電圧は$0\,{}^\circ\mathrm C$との温度差に対して$0\,{}^\circ\mathrm C$の近くで約$39\,\mathrm{\mu V/K}$、$100\,{}^\circ\mathrm C$の近くで約$46\,\mathrm{\mu V/K}$で増える。$0\,{}^\circ\mathrm C$の継ぎ目で$1\,\mathrm A$を流すときの吸熱の大きさと、$100\,{}^\circ\mathrm C$までの平均の係数を求めよ。
+\end{reidai}
+\noindent\textbf{解}\quad $\abs{\mathcal S_{\mathrm A}-\mathcal S_{\mathrm B}}=39\,\mathrm{\mu V/K}$、$T=273.15\,\mathrm K$なので$\abs{\Pi_{\mathrm A}-\Pi_{\mathrm B}}=1.07\times10^{-2}\,\mathrm V$、吸熱（または発熱）は$\abs{\dot Q}=1.07\times10^{-2}\,\mathrm W$。平均は$4.279\,\mathrm{mV}/100\,\mathrm K=42.8\,\mathrm{\mu V/K}$。差の$39\,\mathrm{\mu V/K}$を電子1個のエントロピーの差に直すと$e\times39\,\mathrm{\mu V/K}=6.2\times10^{-24}\,\mathrm{J/K}=0.45\,k_B$である（$k_B/e=86.2\,\mathrm{\mu V/K}$）。
+
+$\mathcal S$が温度で変わると、一様な金属の中でも熱の出入りがある。定常で$\nabla\cdot\bm j=0$のとき、単位体積から取り去るべき熱は$-\nabla\cdot\bm J_u=-\nabla\cdot\bm J_q+\bm E_{\mathrm m}\cdot\bm j$で、$\Pi=T\mathcal S$と$\bm E_{\mathrm m}=\bm j/\sigma_e+\mathcal S\nabla T$を入れると
+\begin{equation}\label{eq:06-thomson}
+-\nabla\cdot\bm J_u=\frac{\abs{\bm j}^2}{\sigma_e}-T\frac{\dd\mathcal S}{\dd T}\,\bm j\cdot\nabla T+\nabla\cdot(\kappa\nabla T).
+\end{equation}
+順に、ジュール熱、\emphx{トムソン熱}（電流の向きで符号が変わる）、熱伝導である。トムソン係数$T\,\dd\mathcal S/\dd T$が$\mathcal S$で決まることを、第2のケルビンの関係式という。\cref{prop:06-kelvin}の(H2)のもとで、エントロピー生成率は
+\begin{equation}\label{eq:06-tediss}
+\dot s_{\mathrm i}=\frac{\abs{\bm j}^2}{\sigma_eT}+\kappa\frac{\abs{\nabla T}^2}{T^2}
+\end{equation}
+となる（$\bm J_q\cdot\nabla(1/T)+\bm j\cdot\bm E_{\mathrm m}/T$に代入すると、$\bm j\cdot\nabla T$の項が打ち消し合う）。熱電の結合そのものは散逸を作らず、電気抵抗と熱伝導が作る。
+
+\section{1つの準位で作る熱電素子}\label{sec:06-level}
+
+相反関係を、ミクロの率から直接計算できる模型で確かめる。\cref{sec:03-ldb}の2つの熱浴の2状態系を広げ、熱浴を粒子のため池（\emphx{粒子だめ}）にもする。エネルギー$\varepsilon$の席が1つあり、粒子が入っている（状態1）か空（状態0）かである。左右の粒子だめ$\ell=\mathrm L,\mathrm R$は温度$T_\ell$と化学ポテンシャル$\mu_\ell$をもつ（\cref{fig:06-level}）。
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small}]
+\fill[bkred!20] (0,0) rectangle (1.6,2.2); \fill[bkblue!18] (3.6,0) rectangle (5.2,2.2);
+\node[draw,circle,thick,minimum size=9mm] (d) at (2.6,1.1) {席};
+\node at (0.8,1.6) {左の};\node at (0.8,1.2) {粒子だめ}; \node at (0.8,0.5) {$T_{\mathrm L},\mu_{\mathrm L}$};
+\node at (4.4,1.6) {右の};\node at (4.4,1.2) {粒子だめ}; \node at (4.4,0.5) {$T_{\mathrm R},\mu_{\mathrm R}$};
+\draw[{Stealth}-{Stealth},thick] (1.65,1.1)--(d); \draw[{Stealth}-{Stealth},thick] (d)--(3.55,1.1);
+\node at (2.6,-0.35) {(a) 装置};
+\begin{scope}[xshift=7.4cm]
+\draw[->] (0,0)--(0,2.5) node[above] {エネルギー};
+\fill[bkred!30] plot[smooth,domain=0:2.3,variable=\y] ({1.5/(1+exp((\y-1.0)/0.28))},\y) -- (0,2.3) -- (0,0) -- cycle;
+\fill[bkblue!30] (3.9,0) -- plot[smooth,domain=0:2.3,variable=\y] ({3.9-1.5/(1+exp(min((\y-0.75)/0.1,8)))},\y) -- (3.9,2.3) -- cycle;
+\draw[very thick] (1.55,1.35)--(2.35,1.35) node[midway,above] {$\varepsilon$};
+\draw[dashed,bkred] (0,1.0)--(1.5,1.0) node[right=-2pt,font=\scriptsize] {$\mu_{\mathrm L}$};
+\draw[dashed,bkblue] (2.4,0.75)--(3.9,0.75) node[right,font=\scriptsize] {$\mu_{\mathrm R}$};
+\node[font=\scriptsize] at (0.7,2.2) {$f_{\mathrm L}$}; \node[font=\scriptsize] at (3.2,2.2) {$f_{\mathrm R}$};
+\node at (1.95,-0.35) {(b) 準位と占有の割合};
+\end{scope}
+\end{tikzpicture}
+\caption{(a)は状況の図、(b)はエネルギーの図。色の幅は、各粒子だめでそのエネルギーの席が埋まっている割合$f_\ell$を表す。温度が高い側は、境目がなだらかになる。}
+\label{fig:06-level}
+\end{figure}
+
+粒子が粒子だめ$\ell$から席に入ると、(K1)より粒子だめのエントロピーは$-(\varepsilon-\mu_\ell)/T_\ell$だけ変わる。局所詳細釣り合い（\cref{def:03-ldb}）を仮定すると、率の比は$w^\ell_{01}/w^\ell_{10}=e^{-(\varepsilon-\mu_\ell)/k_BT_\ell}$である。この比をみたす率として
+\[
+w^\ell_{01}=\gamma_\ell f_\ell,\qquad w^\ell_{10}=\gamma_\ell(1-f_\ell),\qquad f_\ell=\frac1{e^{(\varepsilon-\mu_\ell)/k_BT_\ell}+1}
+\]
+をとる（$\gamma_\ell>0$は定数で、摩擦係数ではない。この形はモデルの仮定である）。定常状態では\cref{prop:03-two}と同じ計算で、左から右への粒子の流れは
+\[
+J_n=G\,(f_{\mathrm L}-f_{\mathrm R}),\qquad G=\frac{\gamma_{\mathrm L}\gamma_{\mathrm R}}{\gamma_{\mathrm L}+\gamma_{\mathrm R}},
+\]
+エネルギーの流れは$J_u=\varepsilon J_n$である。エントロピー生成率は$\dot\Sigma=J_uX_u+J_nX_n$で、$X_u=1/T_{\mathrm R}-1/T_{\mathrm L}$、$X_n=\mu_{\mathrm L}/T_{\mathrm L}-\mu_{\mathrm R}/T_{\mathrm R}$（\cref{prop:06-balance}の力を、2つの粒子だめの差にしたもの）。
+
+\begin{meidai}[1準位の熱電素子]\label{prop:06-level}
+基準の$(T,\mu)$の近くで、$(J_n,J_u)=\mathsf L(X_n,X_u)$の係数は
+\begin{equation}\label{eq:06-levelL}
+\mathsf L=\frac{G\,f(1-f)}{k_B}\begin{pmatrix}1&\varepsilon\\\varepsilon&\varepsilon^2\end{pmatrix}
+\end{equation}
+（$f$は基準での値）で、対称、$\det\mathsf L=0$である。さらに粒子の電荷を$q$とすると、$\mathcal S=(\varepsilon-\mu)/(qT)$、$\Pi=(\varepsilon-\mu)/q=T\mathcal S$で、電流が0のときの熱の流れは0である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$y_\ell=(\varepsilon-\mu_\ell)/k_BT_\ell$とすると$f_\ell=1/(e^{y_\ell}+1)$で$\dd f/\dd y=-f(1-f)$。$y_{\mathrm L}-y_{\mathrm R}=-(\varepsilon X_u+X_n)/k_B$なので、1次で$f_{\mathrm L}-f_{\mathrm R}=f(1-f)(X_n+\varepsilon X_u)/k_B$。$J_u=\varepsilon J_n$と合わせて\cref{eq:06-levelL}になる。行列式は$\varepsilon^2-\varepsilon^2=0$。電荷については、$J_n=0$は$y_{\mathrm L}=y_{\mathrm R}$、つまり$(\varepsilon-\mu)/T$が両側で同じことで、微分すると$\dd\mu=-(\varepsilon-\mu)\,\dd T/T$。定義$\mathcal S=-\Delta(\mu/q)/\Delta T$より$\mathcal S=(\varepsilon-\mu)/(qT)$。熱の流れは$J_q=J_u-\mu J_n=(\varepsilon-\mu)J_n$なので$\Pi=J_q/(qJ_n)=(\varepsilon-\mu)/q$で、$J_n=0$なら$J_q=0$。
+\end{proof}
+
+この模型は\cref{thm:05-onsager}の形をしている。右を基準にすると、左の率の比の対数は$-(\varepsilon-\mu)/k_BT+(X_n+\varepsilon X_u)/k_B$で、(L2)の$d$は左の跳びで$(1,\varepsilon)$、右で$(0,0)$である。同じ\cref{eq:06-levelL}が、平衡での数えた量の共分散の半分としても出る（\cref{sec:06-num}で確かめる）。
+
+$\det\mathsf L=0$は、粒子が1個運ぶたびにエネルギーが必ず$\varepsilon$だけ運ばれ、2つの流れが比例し合うことを表す。これを\emphx{強い結合}という。このとき電流を0にすると熱も流れず（$\kappa=0$）、散逸せずにエントロピーを運べる。$T_{\mathrm L}>T_{\mathrm R}$、$\varepsilon>\mu_{\mathrm L}$とする。熱い左から粒子が化学ポテンシャルの高い右へ移る向きのまま$J_n\to0$にすると、得る仕事$\mu_{\mathrm R}-\mu_{\mathrm L}$と受け取る熱$\varepsilon-\mu_{\mathrm L}$の比は$1-T_{\mathrm R}/T_{\mathrm L}$（カルノーの効率）に近づくが、仕事の速さは0に近づく。複数の準位があると、この比例は崩れる（\cref{enshu:06-B3}）。
+
+数値の例（説明用の値）。$T=300\,\mathrm K$、$\varepsilon-\mu=2k_BT$、電子（$q=-e$）なら$\mathcal S=-2k_B/e=-172\,\mathrm{\mu V/K}$、$\Pi=-51.7\,\mathrm{mV}$。
+
+\section{最小エントロピー生成の定理}\label{sec:06-min}
+
+電圧をかけた抵抗の回路では、各接点の電位は、回路全体の発熱が最小になる値に落ち着くように見える。これはどこまで正しいか。力$X$が、固定した部分と自由に変われる部分$y$で$X=X_0+\mathsf Ky$と書けるとする（$\mathsf K$は行列、$y\in\R^m$）。$y$に共役な流れは$\mathsf K\transp J$である（回路では、接点から出る電流の和になる）。
+
+\begin{teiri}[最小エントロピー生成]\label{thm:06-min}
+(M1) $J=\mathsf LX$で、$\mathsf L$は$y$によらない定数行列。(M2) $\mathsf L=\mathsf L\transp$。(M3) $\mathsf L$は半正定値。$F(y)=(X_0+\mathsf Ky)\transp\mathsf L(X_0+\mathsf Ky)$（$=\dot\Sigma$）とする。このとき$F$は最小値をもち、$y$が最小点であることと$\mathsf K\transp J=0$は同値である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(M1)、(M2)より$\nabla_yF=\mathsf K\transp(\mathsf L+\mathsf L\transp)X=2\mathsf K\transp J$。(M3)より2階微分$2\mathsf K\transp\mathsf L\mathsf K$は半正定値で$F$は凸だから、最小点は$\nabla_yF=0$の点に限り、逆にその点はすべて最小点である。存在：$\mathsf K\transp\mathsf L\mathsf Kv=0$なら$v\transp\mathsf K\transp\mathsf L\mathsf Kv=0$で、(M2)、(M3)より$\mathsf L\mathsf Kv=0$。よって$v\transp\mathsf K\transp\mathsf LX_0=0$。つまり$\mathsf K\transp\mathsf LX_0$は対称行列$\mathsf K\transp\mathsf L\mathsf K$の零空間に直交するので、$\mathsf K\transp\mathsf L\mathsf Ky=-\mathsf K\transp\mathsf LX_0$に解がある。
+\end{proof}
+
+自由な力に共役な流れが0である状態は、その流れで変わる量（接点の電荷など）がもう変わらない定常状態である。定理は「この条件の下で、定常状態は$\dot\Sigma$が最小の点」と言う。時間が進むにつれて$\dot\Sigma$が減ることは、この定理の主張ではない。
+
+\begin{reidai}[5本の抵抗の回路]\label{reidai:06-circuit}
+\cref{fig:06-bridge}の回路で、点Aの電位を$1\,\mathrm V$、点Bを$0$に固定し、$T=300\,\mathrm K$とする（値は説明用）。接点1、2の電位$a,b$（V）と$\dot\Sigma$を求めよ。
+\end{reidai}
+\noindent\textbf{解}\quad 抵抗$R_k$を流れる電流は$I_k=\Delta V_k/R_k$、力は$X_k=\Delta V_k/T$で、$L=\mathrm{diag}(T/R_k)$は(M1)〜(M3)をみたす。$\dot\Sigma=\sum_k(\Delta V_k)^2/(R_kT)$を$a,b$で最小にする条件は、各接点の電流の和が0（キルヒホッフの法則）
+\[
+\frac{1-a}{1}=\frac a2+\frac{a-b}{1},\qquad\frac{1-b}{2}+\frac{a-b}{1}=\frac b1
+\]
+で、解は$a=4/7$、$b=3/7$。発熱の合計は$\frac{9+8+8+9+1}{49}=\frac57\,\mathrm W$で、$\dot\Sigma=\frac57/300=2.38\times10^{-3}\,\mathrm{J/(K\,s)}$。
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small},r/.style={draw,fill=white,inner sep=2pt}]
+\coordinate (A) at (0,0); \coordinate (P) at (3,1.1); \coordinate (Qp) at (3,-1.1); \coordinate (Bp) at (6,0);
+\draw[thick] (A)--(P) node[midway,r] {$1\,\Omega$};
+\draw[thick] (A)--(Qp) node[midway,r] {$2\,\Omega$};
+\draw[thick] (P)--(Bp) node[midway,r] {$2\,\Omega$};
+\draw[thick] (Qp)--(Bp) node[midway,r] {$1\,\Omega$};
+\draw[thick] (P)--(Qp) node[midway,r] {$1\,\Omega$};
+\foreach \p in {A,P,Qp,Bp}{\fill (\p) circle (0.07);}
+\node[left] at (A) {A：$1\,\mathrm V$}; \node[right] at (Bp) {B：$0\,\mathrm V$}; \node[above] at (P) {1}; \node[below] at (Qp) {2};
+\end{tikzpicture}
+\caption{状況の図。抵抗の回路。$\Omega$（オーム）は抵抗の単位で、$1\,\Omega=1\,\mathrm{V/A}$。}
+\label{fig:06-bridge}
+\end{figure}
+
+仮定を1つずつ外す。
+\begin{hanrei}[(M2)を外す]\label{cex:06-minsym}
+$\mathsf L=\begin{pmatrix}1&1\\-1&1\end{pmatrix}$は定数で、対称部分は$\mathsf I$で半正定値である。$X_1=1$を固定し$y=X_2$を自由にすると、$\dot\Sigma=1+y^2$の最小点は$y=0$だが、共役な流れ$J_2=-X_1+X_2$が0になるのは$y=1$である。
+\end{hanrei}
+(M3)を外して$\mathsf L=\mathrm{diag}(1,-1)$とすると、$F=1-y^2$に最小値がない。(M1)の「定数」を外す例は、熱伝導でいちばん身近に現れる。
+
+\begin{meidai}[(M1)を外す：$\kappa$が一定の棒]\label{prop:06-rod}
+長さ$\ell$、断面積$A$の棒の両端の温度を$T_1$（$x=0$）、$T_2$（$x=\ell$）に固定し、$\kappa$は定数とする（$T_1\ne T_2$、$r=T_2/T_1$）。定常の温度分布は直線だが、$\dot\Sigma[T]=\kappa A\int_0^\ell(T'/T)^2\dd x$を最小にするのは指数の形$T(x)=T_1r^{x/\ell}$で、
+\[
+\frac{\dot\Sigma[\text{直線}]}{\min\dot\Sigma}=\frac{(r-1)^2}{r\,(\log r)^2}>1.
+\]
+\Shoumei
+\end{meidai}
+\begin{proof}
+定常の熱伝導方程式$(\kappa T')'=0$の解は直線である。$\dot\Sigma$の式は、$\dot s_{\mathrm i}=\bm J_q\cdot\nabla(1/T)$に$\bm J_q=-\kappa\nabla T$を入れて積分したものである。$w=\log T$とおくと$\dot\Sigma=\kappa A\int_0^\ell w'^2\dd x$で、両端の$w$は固定される。コーシー・シュワルツの不等式より$(\log r)^2=\bigl(\int_0^\ell w'\dd x\bigr)^2\le\ell\int_0^\ell w'^2\dd x$で、等号は$w'$が定数（指数の形）のときに限る。直線では$T'=(T_2-T_1)/\ell$で、$\int_0^\ell T^{-2}\dd x=\ell/(T_1T_2)$なので$\dot\Sigma=\kappa A(T_2-T_1)^2/(\ell T_1T_2)=\kappa A(r-1)^2/(\ell r)$。比が1より大きいのは、直線は指数の形でないからである。
+\end{proof}
+$r=2$では比は$0.5/0.6931^2=1.041$（付表より$\log2=0.6931$）。$h=\log r$とおくと比は$\{2\sinh(h/2)/h\}^2\approx1+h^2/12$で、温度差が小さい極限では1に近づく。理由は、エネルギーの流れの係数$L=\kappa T^2$が温度に依存し、(M1)が成り立たないことである。逆に$L$が定数の物質（$\kappa=L/T^2$）なら、定常の分布は$1/T$が直線で、\cref{thm:06-min}のとおり$\dot\Sigma$が最小になる。直線からのずれは、温度差の比$\abs{r-1}$が小さいと2次の小ささである。「定常状態はエントロピー生成が最小」は一般の原理ではなく、(M1)〜(M3)の下の定理である。
+
+\section{数値実験：応答とゆらぎで\texorpdfstring{$L$}{L}を測る}\label{sec:06-num}
+
+\cref{sec:06-level}の席を2つ（$\varepsilon_1=1$、$\varepsilon_2=3$。単位は$k_BT$）並べ、席どうしは影響しないとする。基準は$\mu=0$、$\gamma_{\mathrm L}=\gamma_{\mathrm R}=1\,\mathrm{s^{-1}}$で、$k_B=T=1$の単位を使う。理論の係数は$\mathsf L=\sum_kG f_k(1-f_k)\begin{pmatrix}1&\varepsilon_k\\\varepsilon_k&\varepsilon_k^2\end{pmatrix}$である。左の粒子だめから席に入った粒子の正味の数$\Phi_n$と、運ばれたエネルギー$\Phi_u$を、時間$\tau=10\,\mathrm s$のあいだ数える。測るのは2つである。(a) 平衡で$\Cov(\Phi_i,\Phi_j)/(2\tau)$。(b) 力の片方だけを$\pm0.3$にかけた定常状態からの応答の中心差分$\{\E\Phi_i(+)-\E\Phi_i(-)\}/(2\tau\times0.3)$。$J_n$の$X_u$への応答と、$J_u$の$X_n$への応答が、相反関係で等しいはずの2つの量である。
+
+\noindent\textbf{実行前に決めた条件}\quad シード$60601,60602,60603$、各条件で$10^5$本。比べる値は有限の$\tau$と有限の力の厳密な値（(a)は傾けた行列の行列指数関数、(b)は非線形の定常の流れ）。合格の基準は、すべての比較で理論値との差が標準誤差の$3.5$倍以内、かつ非対角成分の標準誤差が理論値の$3\,\%$以下。失敗の例として、力を$X_u=0.8$にすると、応答の差分を力で割った値が$L$から基準を超えてずれることを示す。
+
+\begin{center}\small
+\begin{tabular}{lccc}
+\toprule
+量（$J_n$の行と$J_u$の行の非対角） & 厳密な値 & 3シードの値の範囲 & 線形の係数$L_{nu}$ \\
+\midrule
+(a) $\Cov(\Phi_n,\Phi_u)/(2\tau)$ & $0.1744$ & $0.1741$〜$0.1746$ & $0.1661$ \\
+(b) $J_n$の$X_u$への応答 & $0.1724$ & $0.1719$〜$0.1733$ & $0.1661$ \\
+(b) $J_u$の$X_n$への応答 & $0.1665$ & $0.1650$〜$0.1669$ & $0.1661$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+最初の実行（上の条件）では、18個の比較のうち1つ（シード$60602$の$J_u$の応答）が$3.51$倍で、基準をわずかに超えた。そこで、2回目を実行する前にシードを$60611,60612,60613$、本数を4倍と決めて、同じ基準で1回だけ実行した。表は2回目の値で、すべて基準をみたした。
+
+表の厳密な値が$L_{nu}$と少し違うのは、(a)では$\tau$が有限だから、(b)では力が有限だからである。特に(b)の2つは厳密な値どうしが$0.1724$と$0.1665$で違う。相反関係は力が0の極限の係数の対称性で、有限の力の応答が等しいという主張ではない。仮定を外した設定として力を$X_u=0.8$にすると、(b)の$J_n$の応答は$0.206$（厳密な値も$0.206$）になり、$L_{nu}$から標準誤差の160倍ほどずれる。線形の法則の外である。
+
+\section{まとめ}\label{sec:06-sum}
+
+\subsection*{このミクロの動きが、どのマクロの量になるか}
+
+電子や分子が1個ずつ跳び移る動きを、時間と空間でならすと、$J$という流れになる。跳びの率の比の対数は、粒子だめどうしの温度と化学ポテンシャルの差、つまり力$X$になる。平衡で勝手に起こる跳びの数のばらつき（共分散の増える速さ）が、電気伝導率や熱電の係数$L$になる。跳び1回の時間反転の対称性が、$L$の対称性、つまりゼーベックとペルティエという2つの実験の数が一致することになる。そして1個の電子が運ぶエネルギーと粒子の組が、マクロには「電子1個が運ぶエントロピー」$q\mathcal S$として残る。
+
+\subsection*{ほかの章・冊との接続}
+\begin{linkbox}[予告への答えと、この先]
+\cref{thm:05-onsager}の相反関係を物理の単位に直したのが\cref{sec:06-markov}である。PH4第16章が仮定した摩擦の行列の対称性は\cref{thm:06-onsager}と\cref{thm:06-casimir}の後の段落で答えた。PH5第3章が例に挙げた、両端の温度が違う金属の棒は\cref{prop:06-rod}で扱った。$L$を時間相関の積分で表す一般の式（グリーン・久保の公式）と揺動散逸定理は第7章（予定）、輸送係数をボルツマン方程式から計算するのは第10章（予定）で扱う。
+\end{linkbox}
+
+\subsection*{数学で短縮できる点と、物理として新しい点}
+\begin{pointbox}[短縮できる点と新しい点、単位と実験]
+\textbf{数学で短縮できる点}：第二法則の条件は2次形式の半正定値性、(イ)の相反関係は共分散行列の対称性を$t=0$で微分した式、最小の定理は凸な2次関数の最小化である。
+
+\textbf{物理として新しい点}：局所平衡という仮定で非平衡の場に熱力学を当てはめること。交差効果の係数が対称になるという、第二法則だけからは出ない予言。その根拠がミクロの時間反転にあること。
+
+\textbf{次元と単位}：$J_iX_i$の和は$\mathrm{J/(K\,s\,m^3)}$。$\mathcal S$はV/K、$\Pi=T\mathcal S$はV、$\Pi I$はW。$k_B/e=86.2\,\mathrm{\mu V/K}$がゼーベック係数の目安。
+
+\textbf{実験的背景}：熱電対\cite{nisttc}、ペルティエ冷却、ホール効果。相反関係の実験の検討は\cite{miller1960}。
+\end{pointbox}
+\begin{supbox}[極限と近似]
+\textbf{力が小さい}：線形の法則は力の1次までで、大きい力では$\mathsf L$が力に依存し、\cref{thm:06-onsager,thm:06-min}は使えない。\textbf{平均自由行程が長い}：局所平衡が崩れ、勾配で書く式は使えない。\textbf{磁場なし}：$\mathsf L(\bm B=0)$は$\epsilon$が同じ組で対称、違う組で反対称。\textbf{$h\to\infty$}（強い磁場）：\cref{eq:06-drude}の対角成分は$\sigma_0/h^2$、非対角は$\sigma_0/h$で小さくなる。\textbf{強い結合}：$\det\mathsf L=0$では$\kappa=0$。
+\end{supbox}
+\begin{summarybox}
+\begin{itemize}
+\item 局所平衡と保存則から$\dot s_{\mathrm i}=\bm J_u\cdot\nabla(1/T)-\bm J_n\cdot\nabla(\tilde\mu/T)$。
+\item 力が自由に取れるなら、第二法則は$\mathsf L$の対称部分の半正定値性を与える。反対称部分には何も言わない。
+\item 相反関係は、平衡のゆらぎの時間反転対称性と、ゆらぎが巨視的な法則で減るという仮定から出る。流れと力の組の選び方が合っている必要がある。
+\item 速度のような量と磁場があれば$L_{ij}(\bm B)=\epsilon_i\epsilon_jL_{ji}(-\bm B)$。
+\item 熱電効果では$\Pi=T\mathcal S$。$\mathcal S$は電荷1 Cあたりに運ぶエントロピー。
+\item $\mathsf L$が定数で対称・半正定値なら、定常状態は$\dot\Sigma$の最小点。そうでなければ一般には違う。
+\end{itemize}
+\noindent\textbf{訳語}：局所平衡（local equilibrium）、熱力学的な力（thermodynamic force）、交差効果（cross effect）、相反関係（reciprocal relations）、回帰仮説（regression hypothesis）、ゼーベック効果（Seebeck effect）、ペルティエ効果（Peltier effect）、トムソン熱（Thomson heat）、強い結合（tight coupling）、最小エントロピー生成（minimum entropy production）。
+\end{summarybox}
+
+\section*{演習}
+
+\begin{enshu}\label{enshu:06-A1}\Nan{A}（目安10分。道具：\cref{prop:06-balance}）\quad
+長さ$0.5\,\mathrm m$、断面積$1.0\times10^{-4}\,\mathrm{m^2}$の棒の両端を$400\,\mathrm K$と$300\,\mathrm K$に保つ。熱伝導率は$\kappa=400\,\mathrm{W/(m\,K)}$で一定（説明用の値）。定常状態の熱の速さと、全体のエントロピー生成率を、$\int\dot s_{\mathrm i}\,\dd V$と、両端の熱源のエントロピー変化の2通りで求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-A2}\Nan{A}（目安10分。道具：\cref{thm:06-psd}）\quad
+$\mathsf L=\begin{pmatrix}4&a\\b&1\end{pmatrix}$で、すべての力$X$で$J\cdot X\ge0$となる$a,b$の条件を求めよ。相反関係$a=b$を加えるとどうなるか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-A3}\Nan{A}（目安10分。道具：\cref{sec:06-thermo}）\quad
+金属A、Bのゼーベック係数の差$\mathcal S_{\mathrm A}-\mathcal S_{\mathrm B}=40\,\mathrm{\mu V/K}$が温度によらないとする（説明用の値）。(1) 継ぎ目の温度が$300\,\mathrm K$と$500\,\mathrm K$の熱電対の電圧の大きさ。(2) $300\,\mathrm K$の継ぎ目で、電流$2\,\mathrm A$をBからAへ流すとき、継ぎ目がまわりから受け取る熱の速さ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-A4}\Nan{A}（目安10分。道具：\cref{thm:06-change}）\quad
+$J=\mathsf LX$、$\mathsf L=\begin{pmatrix}3&1\\1&2\end{pmatrix}$。新しい流れを$J'_1=J_1$、$J'_2=J_2-2J_1$とする。(1) 共役な力$X'$と$\mathsf L'$を求め、対称性と正定値性を確かめよ。(2) 力を$X$のままにすると行列はどうなるか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-B1}\Nan{B}（目安25分。道具：\cref{prop:06-ou}）\quad
+$\dd\alpha=-\mathsf M\alpha\,\dd t+\sigma\,\dd W$で、$\mathsf M=\begin{pmatrix}3&1\\c&2\end{pmatrix}$、定常な共分散が$\mathsf C=\mathrm{diag}(2,1)$となるように雑音を選ぶ。(1) $\sigma\sigma\transp$を$c$で表し、$0\le c\le1$で正定値であることを確かめよ。(2) 可逆になる$c$と、そのときの$\mathsf L$（$k_B=1$）を求めよ。(3) $c=0$で$g=\mathsf C^{-1}$として$\mathsf L$を対称部分と反対称部分に分け、$X\transp\mathsf LX$にどちらが効くかを述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-B2}\Nan{B}（目安30分。道具：\cref{eq:06-te,eq:06-thomson}）\quad
+長さ$\ell$、断面積$A$の素子で、$\sigma_e,\kappa,\mathcal S$は定数とする。冷たい端$x=0$を温度$T_{\mathrm c}$、熱い端$x=\ell$を$T_{\mathrm h}$に保つ。電流$I$を$x=0$から$x=\ell$の向きに流し、$\mathcal S>0$なら冷たい端で熱が吸われる向きに定める（$\bm J_q=T\mathcal S\bm j-\kappa\nabla T$）。(1) 定常の温度分布を解き、冷たい端から素子が吸う熱の速さ（$A$と$x=0$での熱の流れの積。導線の側の熱は無視する）が$q_{\mathrm c}=\mathcal ST_{\mathrm c}I-\frac12RI^2-K(T_{\mathrm h}-T_{\mathrm c})$（$R=\ell/(\sigma_eA)$、$K=\kappa A/\ell$）であることを示せ。(2) 作れる温度差の最大は$\frac12ZT_{\mathrm c}^2$（$Z=\mathcal S^2/(RK)$）であることを示し、$\mathcal S=4\times10^{-4}\,\mathrm{V/K}$、$R=0.01\,\Omega$、$K=0.005\,\mathrm{W/K}$、$T_{\mathrm c}=250\,\mathrm K$で求めよ（説明用の値）。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-B3}\Nan{B}（目安25分。道具：\cref{prop:06-level}）\quad
+\cref{sec:06-level}の席を、エネルギー$\varepsilon_1\ne\varepsilon_2$の2つにし、独立とする。(1) $\mathsf L$を$g_k=G_kf_k(1-f_k)>0$で表し、$\det\mathsf L>0$を示せ。(2) 電流が0でも熱が流れること（$\kappa>0$）を示し、$\kappa$を$g_k,\varepsilon_k$で表せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-B4}\Nan{B}（目安20分。道具：\cref{thm:06-min}の考え方）\quad
+熱を伝える係数がどちらも$K$（定数、熱の速さは$K\times$温度差）の2本の棒を直列につなぎ、両端を$T_1,T_2$に保つ。中の接点の温度を$T_{\mathrm m}$とする。(1) 定常の$T_{\mathrm m}$を求めよ。(2) 全体のエントロピー生成率を$T_{\mathrm m}$の関数として書き、最小にする$T_{\mathrm m}$を求めよ。(3) 2つが違う理由を述べ、$T_1\to T_2$で差がどう小さくなるかを調べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-C1}\Nan{C}（目安60分。道具：\cref{thm:06-casimir}、(K3)、(K4)）\quad
+電荷$q$、質量$m$の粒が、温度$T$の水の中で$z$向きの磁場$B$の下を動く。面内の速度$\bm v$は$m\,\dd\bm v=(q\,\bm v\times\bm B-\gamma\bm v)\,\dd t+\sqrt{2\gamma k_BT}\,\dd W$に従う。(1) 定常分布が$\Normal(0,(k_BT/m)\mathsf I)$であることを示せ。(2) $\alpha=\bm v$、$g=(m/T)\mathsf I$として$\mathsf L(B)$を求め、$L_{xy}(B)=L_{yx}(-B)$を確かめよ。(3) 定常な解が可逆になるのはいつか。$\mathsf C_B(t)=\mathsf C_{-B}(t)\transp$を示せ。(4) 一定の力$q\bm E$を加えた平均の速度の定常値が、\cref{eq:06-drude}の形（$\tau_D=m/\gamma$）であることを示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-C2}\Nan{C}（目安60分。道具：\cref{def:04-ep}）\quad
+有限状態で、率が$w_{xy}=w^0_{xy}e^{Xd_{xy}/2}$（$d_{yx}=-d_{xy}$、$w^0$は分布$\pi^0>0$と詳細釣り合いをみたし、既約）。分布を$p=\pi^0(1+h)$とする。(1) $\dot\Sigma(p)$を、$X,h$が小さいときの2次の項まで求めよ。(2) その2次式を$\sum_x\pi^0_xh_x=0$の下で最小にする$h$が、定常分布の1次の項であることを示せ。(3) 2状態を2本の経路で結び、経路1は$w_{01}=4$、$w_{10}=1$、経路2は$w_{01}=w_{10}=1$（$\mathrm{s^{-1}}$）とする。定常分布は$\dot\Sigma(p)$を最小にしないことを、定常分布での微分の符号で示せ。最小点の$p_1$は定常の値より大きいか小さいか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-D1}\Nan{D}（目安は数時間以上。道具：\cref{enshu:06-B3}、計算機）\quad
+独立な席がいくつもある熱電素子の性能は、無次元の数$ZT=\sigma_e\mathcal S^2T/(\kappa+\kappa_{\mathrm{ph}})$で表される。$\kappa_{\mathrm{ph}}$は電子以外（格子の振動）の熱伝導率である。(1) 重み$g_k$の分布での$\varepsilon-\mu$の平均と分散を使って$ZT$を表せ。(2) 席のエネルギーと重みの決め方で$ZT$をどこまで大きくできるか、$\kappa_{\mathrm{ph}}=0$と$>0$で調べよ。
+\end{enshu}
+
+% ===== ch06_ans.tex =====
+\section{演習の解答}
+
+\begin{kaitou}{enshu:06-A1}
+熱の速さは$\dot Q=\kappa A\,\Delta T/\ell=400\times1.0\times10^{-4}\times100/0.5=8.0\,\mathrm W$。定常なので温度は直線で、棒のどの断面も同じ$\dot Q$が通る。$\dot s_{\mathrm i}=\kappa T'^2/T^2$を積分すると$\dot\Sigma=\kappa A(\Delta T/\ell)^2\int_0^\ell T^{-2}\dd x=\kappa A(\Delta T)^2/(\ell\cdot400\cdot300)=1/150=6.7\times10^{-3}\,\mathrm{J/(K\,s)}$。熱源の側では、熱い熱源が$\dot Q/400$を失い、冷たい熱源が$\dot Q/300$を得るので$\dot Q(1/300-1/400)=8/1200$で一致する（定常の棒のエントロピーは変わらない）。
+\end{kaitou}
+
+\begin{kaitou}{enshu:06-A2}
+$J\cdot X=X\transp\mathsf L_sX$で$\mathsf L_s=\begin{pmatrix}4&(a+b)/2\\(a+b)/2&1\end{pmatrix}$。対角は正なので条件は$4-(a+b)^2/4\ge0$、つまり$\abs{a+b}\le4$。差$a-b$には条件がない。$a=b$なら$\abs a\le2$。
+\end{kaitou}
+
+\begin{kaitou}{enshu:06-A3}
+(1) $\abs{\int(\mathcal S_{\mathrm A}-\mathcal S_{\mathrm B})\dd T}=40\,\mathrm{\mu V/K}\times200\,\mathrm K=8.0\,\mathrm{mV}$。(2) 電流がBからAへ流れるので$\dot Q=(\Pi_{\mathrm A}-\Pi_{\mathrm B})I=T(\mathcal S_{\mathrm A}-\mathcal S_{\mathrm B})I=300\times40\times10^{-6}\times2=0.024\,\mathrm W$。正なので継ぎ目はまわりから熱を受け取る（冷える向き）。
+\end{kaitou}
+
+\begin{kaitou}{enshu:06-A4}
+(1) $\mathsf A=\begin{pmatrix}1&0\\-2&1\end{pmatrix}$で$\mathsf A^{-\top}=\begin{pmatrix}1&2\\0&1\end{pmatrix}$。よって$X'_1=X_1+2X_2$、$X'_2=X_2$。$\mathsf L'=\mathsf A\mathsf L\mathsf A\transp=\begin{pmatrix}3&-5\\-5&10\end{pmatrix}$は対称で、$3>0$、行列式$30-25=5>0$より正定値（行列式は$\det\mathsf L=5$と同じ）。(2) $J'=\mathsf A\mathsf LX=\begin{pmatrix}3&1\\-5&0\end{pmatrix}X$で、対称でない。$J'\cdot X$は$J\cdot X$と違う。
+\end{kaitou}
+
+\begin{kaitou}{enshu:06-B1}
+(1) 定常の共分散の式(K3)より$\sigma\sigma\transp=\mathsf M\mathsf C+\mathsf C\mathsf M\transp=\begin{pmatrix}12&1+2c\\1+2c&4\end{pmatrix}$。$12>0$、行列式$48-(1+2c)^2\ge39>0$。$\mathsf M$の固有値は、跡$5>0$、行列式$6-c>0$から実部が正なので、(K3)が使える。
+(2) 可逆$\Leftrightarrow\mathsf M\mathsf C$が対称（\cref{prop:06-ou}）。$\mathsf M\mathsf C=\begin{pmatrix}6&1\\2c&2\end{pmatrix}$より$c=1/2$で、$\mathsf L=\begin{pmatrix}6&1\\1&2\end{pmatrix}$。これは$\sigma\sigma\transp/2$に等しい。
+(3) $\mathsf L=\begin{pmatrix}6&1\\0&2\end{pmatrix}$の対称部分は$\begin{pmatrix}6&\frac12\\\frac12&2\end{pmatrix}$、反対称部分は$\begin{pmatrix}0&\frac12\\-\frac12&0\end{pmatrix}$。$X\transp\mathsf LX$には対称部分だけが効く（\cref{thm:06-psd}の計算）。
+\end{kaitou}
+
+\begin{kaitou}{enshu:06-B2}
+(1) 定常では取り去る熱が0（断面の外へ熱を逃がさない）なので、\cref{eq:06-thomson}で$\mathcal S$一定とすると$\kappa T''+j^2/\sigma_e=0$（$j=I/A$）。境界条件を入れて
+\[
+T(x)=T_{\mathrm c}+(T_{\mathrm h}-T_{\mathrm c})\frac x\ell+\frac{j^2}{2\sigma_e\kappa}x(\ell-x).
+\]
+$q_{\mathrm c}=A\{\mathcal ST_{\mathrm c}j-\kappa T'(0)\}$に$T'(0)=(T_{\mathrm h}-T_{\mathrm c})/\ell+j^2\ell/(2\sigma_e\kappa)$を入れると$\mathcal ST_{\mathrm c}I-K(T_{\mathrm h}-T_{\mathrm c})-RI^2/2$。ジュール熱の半分が冷たい端へ戻る。
+(2) $q_{\mathrm c}\ge0$なので$T_{\mathrm h}-T_{\mathrm c}\le(\mathcal ST_{\mathrm c}I-RI^2/2)/K$。右辺は$I=\mathcal ST_{\mathrm c}/R$で最大値$\mathcal S^2T_{\mathrm c}^2/(2RK)=ZT_{\mathrm c}^2/2$をとる。数値は$Z=1.6\times10^{-7}/5\times10^{-5}=3.2\times10^{-3}\,\mathrm{K^{-1}}$、$I=10\,\mathrm A$、最大の温度差は$100\,\mathrm K$。$\mathcal S,R,K$を定数としたモデルの値である。
+\end{kaitou}
+
+\begin{kaitou}{enshu:06-B3}
+(1) 2つの席は独立なので流れは足し算で、\cref{prop:06-level}より$\mathsf L=\frac1{k_B}\sum_kg_k\begin{pmatrix}1&\varepsilon_k\\\varepsilon_k&\varepsilon_k^2\end{pmatrix}$。$\det\mathsf L=\{(g_1+g_2)(g_1\varepsilon_1^2+g_2\varepsilon_2^2)-(g_1\varepsilon_1+g_2\varepsilon_2)^2\}/k_B^2=g_1g_2(\varepsilon_1-\varepsilon_2)^2/k_B^2>0$。
+(2) $J_n=0$では$X_n=-(L_{12}/L_{11})X_u$で、$J_u=(\det\mathsf L/L_{11})X_u$。$J_n=0$なら熱の流れ$J_q=J_u-\mu J_n$は$J_u$に等しい。小さい温度差では$X_u=1/T_{\mathrm R}-1/T_{\mathrm L}\approx\Delta T/T^2$（$\Delta T=T_{\mathrm L}-T_{\mathrm R}$）なので
+\[
+\kappa=\frac{J_q}{\Delta T}=\frac{\det\mathsf L}{L_{11}T^2}=\frac{g_1g_2(\varepsilon_1-\varepsilon_2)^2}{k_B(g_1+g_2)T^2}>0.
+\]
+（ここの$\kappa$は素子全体の熱を伝える係数で、単位はW/K。）電流が0でも、片方の席は右向き、もう片方は左向きに粒子を通し、エネルギーの差だけが運ばれる。
+\end{kaitou}
+
+\begin{kaitou}{enshu:06-B4}
+(1) 定常では$K(T_1-T_{\mathrm m})=K(T_{\mathrm m}-T_2)$で$T_{\mathrm m}=(T_1+T_2)/2$。
+(2) 各棒は熱$Q$を温度の高い側から低い側へ運び、$Q(1/T_{\text{低}}-1/T_{\text{高}})$を作る。足して整理すると
+\[
+\dot\Sigma=K\Bigl\{\frac{T_1+T_2}{T_{\mathrm m}}+T_{\mathrm m}\Bigl(\frac1{T_1}+\frac1{T_2}\Bigr)-4\Bigr\}.
+\]
+$T_{\mathrm m}$で微分して0とおくと$T_{\mathrm m}=\sqrt{T_1T_2}$（2階微分は正）。
+(3) 力$1/T_{\text{低}}-1/T_{\text{高}}$に対する係数は$KT_{\text{高}}T_{\text{低}}$で、$T_{\mathrm m}$によって変わる。\cref{thm:06-min}の(M1)の「定数」が成り立たない。$T_2=T_1(1+\delta)$では、相加平均と相乗平均の差は$T_1\delta^2/8$の程度で、2次の小ささである。
+\end{kaitou}
+
+\begin{kaitou}{enshu:06-C1}
+(1) $\dd\bm v=-\mathsf M\bm v\,\dd t+\sigma\,\dd\bm W$で、$\mathsf M=\frac1m\begin{pmatrix}\gamma&-qB\\qB&\gamma\end{pmatrix}$、$\sigma\sigma\transp=(2\gamma k_BT/m^2)\mathsf I$。$\mathsf M$の固有値$(\gamma\pm iqB)/m$の実部は正。$\mathsf C=(k_BT/m)\mathsf I$は$\mathsf M\mathsf C+\mathsf C\mathsf M\transp=(k_BT/m)(\mathsf M+\mathsf M\transp)=\sigma\sigma\transp$をみたすので、(K3)の一意性より定常分布はこの正規分布。
+(2) $g=(m/T)\mathsf I=k_B\mathsf C^{-1}$で、$\mathsf L(B)=\mathsf Mg^{-1}=\frac T{m^2}\begin{pmatrix}\gamma&-qB\\qB&\gamma\end{pmatrix}$。$L_{xy}(B)=-qBT/m^2$、$L_{yx}(-B)=q(-B)T/m^2$で等しい。
+(3) (K4)より可逆$\Leftrightarrow\mathsf M\mathsf C=\mathsf C\mathsf M\transp\Leftrightarrow\mathsf M$が対称$\Leftrightarrow qB=0$。一方、$\mathsf M(-B)=\mathsf M(B)\transp$なので$\mathsf C_{-B}(t)\transp=\{(k_BT/m)e^{-\mathsf M(B)\transp t}\}\transp=\mathsf C_B(t)$。磁場を裏返せば時間反転の対称性がある。
+(4) 平均$\bar{\bm v}$は$\dot{\bar{\bm v}}=-\mathsf M\bar{\bm v}+q\bm E/m$に従う。定常値は$0=q(\bm E+\bar{\bm v}\times\bm B)-\gamma\bar{\bm v}$の解で、$\gamma=m/\tau_D$と置くと\cref{sec:06-drude}の方程式と同じになる。よって$\bar{\bm v}=\frac{q\tau_D/m}{1+h^2}\begin{pmatrix}1&h\\-h&1\end{pmatrix}\bm E$で、$\bm j=nq\bar{\bm v}$が\cref{eq:06-drude}である。
+
+\textbf{採点基準}（10点）：$\mathsf M$と雑音の共分散の符号を含む設定2点、定常分布と固有値の確認2点、$\mathsf L$と相反関係2点、可逆の判定と$\mathsf C_B(t)$2点、定常の速度2点。
+\end{kaitou}
+
+\begin{kaitou}{enshu:06-C2}
+(1) 辺ごとに$c_e=\pi^0_xw^0_{xy}=\pi^0_yw^0_{yx}$とする。$p_xw_{xy}=c_e(1+h_x)(1+Xd_{xy}/2+\cdots)$、$p_yw_{yx}=c_e(1+h_y)(1-Xd_{xy}/2+\cdots)$なので、差は1次で$c_e(h_x-h_y+Xd_{xy})$、対数の比は1次で$h_x-h_y+Xd_{xy}$。\cref{def:04-ep}より
+\[
+\dot\Sigma(p)=k_B\sum_ec_e(h_x-h_y+Xd_{xy})^2+O((\abs X+\abs h)^3).
+\]
+(2) ラグランジュの未定乗数$\lambda_{\mathrm c}$を使うと、各$x$で$2\sum_yc_{xy}(h_x-h_y+Xd_{xy})=\lambda_{\mathrm c}\pi^0_x$。$x$について足すと左辺は反対称性で0なので$\lambda_{\mathrm c}=0$。残る式$\sum_yc_{xy}(h_x-h_y+Xd_{xy})=0$は、各状態から出る流れの和が0（定常条件）の1次の式である。2次式は$h$の定数のずれを除いて狭義に凸（既約）で、制約がそのずれを決めるので、解はただ1つ。これは\cref{thm:06-min}の形である（力$X_e=h_x-h_y+Xd_{xy}$、定数の係数$c_e$）。
+(3) 定常では$5p_0=2p_1$で$p_1=5/7$。$a_\ell=p_0w^{(\ell)}_{01}$、$b_\ell=p_1w^{(\ell)}_{10}$とおくと、$\dot\Sigma/k_B=\sum_\ell(a_\ell-b_\ell)\log(a_\ell/b_\ell)$の$p_1$による微分は
+\[
+-\sum_\ell(w^{(\ell)}_{01}+w^{(\ell)}_{10})\log\frac{a_\ell}{b_\ell}-\sum_\ell(a_\ell-b_\ell)\Bigl(\frac1{p_0}+\frac1{p_1}\Bigr).
+\]
+定常では$\sum_\ell(a_\ell-b_\ell)=0$で第2項は0、$a_1/b_1=8/5$、$a_2/b_2=2/5$だから、微分は$-5\log\frac85-2\log\frac25$。$(8/5)^5(2/5)^2=1.677\ldots>1$なので微分は負である。$(a-b)\log(a/b)$は$(a,b)$の凸関数なので$\dot\Sigma$は$p_1$の凸関数で、最小点は$5/7$より大きい。
+
+\textbf{採点基準}（10点）：2次の展開3点、制約と未定乗数の扱い2点、定常条件との一致と一意性2点、(3)の微分の計算と符号2点、凸性から向きを言う1点。
+\end{kaitou}
+
+\begin{kaitou}{enshu:06-D1}
+\textbf{分かっている部分}：$\Delta_k=\varepsilon_k-\mu$、$w_k=G_kf_k(1-f_k)$、$\bar\Delta$と$V$を重み$w_k$についての$\Delta$の平均と分散とする。\cref{enshu:06-B3}と同じく$\mathsf L$を（粒子、熱）の組で書くと$\frac1{k_B}\sum w_k\begin{pmatrix}1&\Delta_k\\\Delta_k&\Delta_k^2\end{pmatrix}$で、
+\[
+ZT=\frac{\bar\Delta^2}{V+k_BT^2\kappa_{\mathrm{ph}}/\sum_kw_k}.
+\]
+$\kappa_{\mathrm{ph}}=0$では、準位が1つ（$V=0$）なら$ZT$は無限大である。$\kappa_{\mathrm{ph}}>0$では上限がある。$P=\sum w_k$、$Q_1=\sum w_k\Delta_k$、$R_2=\sum w_k\Delta_k^2$、$c=k_BT^2\kappa_{\mathrm{ph}}$とおくと$ZT=Q_1^2/(PR_2-Q_1^2+cP)$で、コーシー・シュワルツの不等式$PR_2\ge Q_1^2$より$ZT\le Q_1^2/(cP)\le R_2/c$。$x_k=\Delta_k/k_BT$とすると
+\[
+ZT\le\frac{k_B}{\kappa_{\mathrm{ph}}}\sum_kG_k\,\frac{x_k^2e^{x_k}}{(e^{x_k}+1)^2}\le\frac{0.439\,k_B\sum_kG_k}{\kappa_{\mathrm{ph}}}.
+\]
+最後の関数は$x\tanh(x/2)=2$、つまり$\abs x\approx2.40$で最大である（値は計算機で求めた）。結合の和$\sum G_k$を固定すると、すべての席を$\varepsilon-\mu=2.40\,k_BT$（または$-2.40\,k_BT$にそろえて同じ側）に置けば上限に届く。
+\textbf{この教材で確かめていない部分}：結合$G_k$がエネルギーによって決まっている場合（どのエネルギーにも自由に置けない）や、席どうしに相互作用がある場合。
+\textbf{達成の判定}：仮定した制約のもとで上限を証明するか、出発点を変えた数値の最大化が同じ値に達することを示す。\textbf{最初の一手}：$G(\varepsilon)$を$\varepsilon$のべきにして、区間$[\varepsilon_-,\varepsilon_+]$の席だけを残したときの$ZT$を区間の端について最大化する。
+\end{kaitou}
+
 % ===== 99_bib.tex =====
 \begin{thebibliography}{99}
 \item[] {\small 「書誌確認」は、著者・題名・掲載誌または出版社・年を、2つの独立した情報源で確かめたもので、本文は読んでいない。「本文確認」は、この冊で引用した箇所を実際に読んで確かめたものである。}
@@ -3775,6 +4520,12 @@ $0\to1$の成分は$3\cdot(1/3)^u+1\cdot3^u$、$1\to0$の成分は$1\cdot3^u+3\c
 \bibitem{seifert2005} U. Seifert, Entropy production along a stochastic trajectory and an integral fluctuation theorem, \emph{Physical Review Letters} \textbf{95}, 040602, 2005.（書誌確認。本文は読んでいない）
 \bibitem{wang2002} G. M. Wang, E. M. Sevick, E. Mittag, D. J. Searles, D. J. Evans, Experimental demonstration of violations of the second law of thermodynamics for small systems and short time scales, \emph{Physical Review Letters} \textbf{89}, 050601, 2002.（書誌確認。本文は読んでいない）
 \bibitem{zwanzig1954} R. W. Zwanzig, High-temperature equation of state by a perturbation method. I. Nonpolar gases, \emph{The Journal of Chemical Physics} \textbf{22}, 1420--1426, 1954.（書誌確認。本文は読んでいない）
+\bibitem{onsager1931b} L. Onsager, Reciprocal relations in irreversible processes. II, \emph{Physical Review} \textbf{38}, 2265--2279, 1931.（書誌確認。本文は読んでいない）
+\bibitem{casimir1945} H. B. G. Casimir, On Onsager's principle of microscopic reversibility, \emph{Reviews of Modern Physics} \textbf{17}, 343--350, 1945.（書誌確認。本文は読んでいない）
+\bibitem{callen1948} H. B. Callen, The application of Onsager's reciprocal relations to thermoelectric, thermomagnetic, and galvanomagnetic effects, \emph{Physical Review} \textbf{73}, 1349, 1948.（書誌確認。本文は読んでいない）
+\bibitem{miller1960} D. G. Miller, Thermodynamics of irreversible processes. The experimental verification of the Onsager reciprocal relations, \emph{Chemical Reviews} \textbf{60}, 15--37, 1960.（書誌確認。本文は読んでいない）
+\bibitem{degroot1962} S. R. de Groot, P. Mazur, \emph{Non-Equilibrium Thermodynamics}, North-Holland, 1962（Dover版1984）.（書誌確認。本文は読んでいない）
+\bibitem{nisttc} National Institute of Standards and Technology, \emph{NIST ITS-90 Thermocouple Database}, NIST Standard Reference Database 60.（本文確認。T型の表を読んだ）
 \end{thebibliography}
 
 \end{document}
