@@ -281,4 +281,8 @@ s0 = np.sqrt(5 / 3) - 1
 ok(np.isclose(s0, 0.291, atol=1e-3) and np.isclose(2 * s0**3 / 12, 0.0041, atol=1e-4), "s0 と下限")
 ok(np.isclose(Sigma_free(1.0, 1.0, s0)[0, 0], 0.013, atol=1e-3), "s0 での分散")
 ok(np.isclose(quad(w_B, -60, 60)[0], 1.2038, atol=1e-4), "図の規格化定数")
+for eps_, val in [(0.01, 1.010), (0.1, 1.127), (0.25, 2.0)]:
+    ok(abs((1 - np.sqrt(max(1 - 4 * eps_, 0))) / (2 * eps_) - val) < 6e-4, "固有値の比")
+    root_ = max(np.roots([eps_, 1, 1]).real)
+    ok(abs(-root_ - val) < 6e-4, "固有値の比（根の数値計算）")
 print(f"check_ch12: すべて一致（{n_ok} 項目）")

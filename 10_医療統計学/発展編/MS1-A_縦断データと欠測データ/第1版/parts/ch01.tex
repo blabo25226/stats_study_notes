@@ -1,0 +1,476 @@
+\setcounter{chapter}{0}
+\chapter{推定対象・推定方程式・漸近の単位}\label{ch:01}
+
+4つの病院で、患者を1万人ずつ調べた研究がある。これは4万人の研究だろうか、それとも4病院の研究だろうか。答えは、何を知りたいかで変わる。「この4病院の患者の平均」が知りたいなら、4万人が効く。「病院というものの母集団での平均」が知りたいなら、情報を持つのは主に4病院である。この章は、この区別を式にし、この冊の全部の手法を読むための共通の道具を用意する。道具は3つある。推定対象を先に書くこと、推定量を推定方程式の解として書き影響関数を読むこと、そして何を無限大にする漸近論なのかを毎回言うことである。
+
+\begin{goalbox}
+\begin{enumerate}
+\item estimand、推定量、推定値を区別し、同じデータから違う推定対象が定まる例を作れる。
+\item クラスタを1つの観測とみて、サンドイッチ分散が使える条件を述べられる。
+\item 局外母数の推定を含めた推定方程式（積み上げ推定方程式）から、影響関数と漸近分散を計算できる。
+\item 局外母数の推定が漸近分散に影響しない条件を述べ、影響する例と影響しない例を計算できる。
+\item 欠測、因果、縦断の問題で、データから確かめられない仮定と、モデルの仮定を分けて書ける。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad 微積分、線形代数、統計検定1級の数理統計（大数の法則、中心極限定理、最尤推定）。ST1（高度数理統計学）第9章（M推定量の一致性）と第10章（漸近正規性）。以下で使う定理は(K1)から(K6)に書き出すので、ST1を読んでいなくても追える。既存参考書の欠測の章（逆確率重みづけの恒等式）。
+
+\noindent\textbf{この章の記号}
+\begin{center}\small
+\begin{tabular}{@{}lL{0.72\linewidth}@{}}
+\toprule
+記号 & 意味\\
+\midrule
+$K$、$i$ & クラスタ数と番号。漸近論では$K\to\infty$（そうでないときは毎回書く）\\
+$N_i$、$n$ & クラスタ$i$の大きさ（確率変数のときは$N_i$、全部同じ定数なら$n$）\\
+$O_i$ & クラスタ$i$の観測の全体\\
+$b_i$、$\sigma_b^2$、$\varepsilon_{ij}$、$\sigma^2$ & 変量切片とその分散、残差とその分散。$\rho=\sigma_b^2/(\sigma_b^2+\sigma^2)$は級内相関\\
+$\theta$、$\eta$ & 知りたい母数（$p$次元）と局外母数（$q$次元）。添字$0$は真の値（推定方程式の根）\\
+$U(o;\theta)$ & 推定関数（ST1の$\psi_\theta$と同じもの）\\
+$A$、$B$ & $A=-\E[\partial U/\partial\theta\transp]$、$B=\E[UU\transp]$（どれも$\theta_0$で）\\
+$\varphi$ & 影響関数\\
+$R$、$\pi(x;\eta)$ & 観測されたら$1$の指示変数と、その確率のモデル（この章の$\pi$は観測確率）\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent\textbf{証明なしに使う事実}
+\begin{enumerate}[label=(K\arabic*),leftmargin=*]
+\item （ST1 定理10.4、ST1 系10.9）下の\cref{thm:01-z}と、サンドイッチ推定量の一致性。
+\item （ST1 定理9.3、定理9.10）一様大数の法則（コンパクトな母数集合、連続、可積分な包絡関数）と、M推定量の一致性（一様収束と、最大点が十分に離れていること）。
+\item （ST1 補題9.16）情報不等式。2つの分布の対数の比の平均は0以下で、0なら2つは一致する。
+\item （PR2 定理5.10、定理8.20）大数の強法則（独立同分布、期待値が有限）と、多次元の中心極限定理（独立同分布、2次の積率が有限）。
+\item （M1 命題8.30、定理3.25）ブロック行列の逆行列と、陰関数定理。
+\item 条件つき期待値の性質（塔性）。
+\end{enumerate}
+
+\section{estimandと推定量の区別}\label{sec:01-estimand}
+
+冒頭の研究を、いちばん簡単なモデルで書く。病院$i$の患者$j$の測定値を
+\begin{equation}\label{eq:01-ri}
+Y_{ij}=\mu+b_i+\varepsilon_{ij},\qquad i=1,\dots,K,\ j=1,\dots,n
+\end{equation}
+とする。$b_i$は病院ごとのずれ、$\varepsilon_{ij}$は患者ごとのずれである。$\mu$は病院の母集団で平均した値である。「この$K$病院での平均」は$\mu+\bar b$（$\bar b=K^{-1}\sum_ib_i$）で、$\mu$とは違う。どちらを知りたいかは、データを見る前に決めることで、データは教えてくれない。
+
+\begin{teigi}[estimandと推定量]\label[teigi]{def:01-estimand}
+\emphx{estimand}（推定対象）は、何を知りたいかを、母集団（データを生む分布）の量として定めたものである。\emphx{推定量}（estimator）はデータの関数で、estimandの値を当てるために使う。データを入れて出た数が\emphx{推定値}（estimate）である。
+\end{teigi}
+
+\noindent 当てはまる例は、\cref{eq:01-ri}の$\mu$（病院の母集団の平均）である。紛らわしいが当てはまらない例は、$\bar Y$（全患者の平均）で、これは推定量である。条件つきの対象$\mu+\bar b$は、病院を取り直すと値が変わる。$b$で条件づけた分布の母数とみれば、これもestimandになる。治療効果の研究では、対象集団、治療、変数、中間事象の扱い、要約指標を組で定める（ICH E9(R1)\cite{iche9r1}。既存参考書の研究デザインの章に要素の一覧がある）。
+
+\begin{meidai}[平均の分散の分解]\label[meidai]{prop:01-var}
+\cref{eq:01-ri}で次を仮定する。(H1) $b_1,\dots,b_K$は独立同分布で$\E b_i=0$、$\Var b_i=\sigma_b^2<\infty$。(H2) $\varepsilon_{ij}$は独立同分布で$\E\varepsilon_{ij}=0$、$\Var\varepsilon_{ij}=\sigma^2<\infty$、すべての$b_i$とも独立。(H3) どのクラスタも大きさは$n$。このとき$\sigma_b^2+\sigma^2>0$なら、次が成り立つ。
+\begin{enumerate}[label=(\alph*)]
+\item $\E\bar Y=\mu$で、$\Var\bar Y=\dfrac{\sigma_b^2}{K}+\dfrac{\sigma^2}{Kn}=\dfrac{\sigma_b^2+\sigma^2}{Kn}\{1+(n-1)\rho\}$。
+\item $\E[\bar Y\mid b]=\mu+\bar b$で、$\E[(\bar Y-\mu-\bar b)^2\mid b]=\dfrac{\sigma^2}{Kn}$（$b=(b_1,\dots,b_K)$）。
+\end{enumerate}
+\ \Shoumei
+\end{meidai}
+\begin{proof}
+(H3)より$\bar Y=\mu+\bar b+\bar\varepsilon$で、$\bar\varepsilon=(Kn)^{-1}\sum_{i,j}\varepsilon_{ij}$である。$\bar b,\bar\varepsilon$は(H1)(H2)より2乗可積分である。(a) 平均$0$の独立な変数の和なので$\Var\bar b=\sigma_b^2/K$、$\Var\bar\varepsilon=\sigma^2/(Kn)$、(H2)の独立性から$\bar b$と$\bar\varepsilon$の共分散は$0$である。後の形は、$\sigma_b^2=\rho(\sigma_b^2+\sigma^2)$、$\sigma^2=(1-\rho)(\sigma_b^2+\sigma^2)$を代入して$n\rho+1-\rho=1+(n-1)\rho$とまとめる。(b) (H2)より$\bar\varepsilon$は$b$と独立なので、$\E[\bar\varepsilon\mid b]=0$、$\E[\bar\varepsilon^2\mid b]=\sigma^2/(Kn)$である。
+\end{proof}
+
+\noindent 依存：独立な変数の分散の加法性、(K6)。使われる場所：第2章の作業相関、第3章の混合モデル。(H2)のうち「$\varepsilon$と$b$の独立」だけを外すと、$\Cov(\bar b,\bar\varepsilon)$の項が残る。たとえば$\varepsilon_{ij}$を独立同分布（分散$\sigma^2$）とし、$b_i=n^{-1}\sum_j\varepsilon_{ij}$とする。$b_i$は独立同分布で平均$0$、分散$\sigma_b^2=\sigma^2/n$で、残りの仮定はすべて成り立つ。このとき$\bar Y=\mu+2\bar\varepsilon$で、$\Var\bar Y=4\sigma^2/(Kn)$となる。(a)の式の値は$\sigma_b^2/K+\sigma^2/(Kn)=2\sigma^2/(Kn)$で、合わない。
+
+\begin{reidai}[4病院、1万人ずつ]\label[reidai]{reidai:01-hosp}
+$K=4$、$n=10000$、$\sigma_b^2=1$、$\sigma^2=9$とする。estimandが$\mu$のときと$\mu+\bar b$のときの、$\bar Y$の標準誤差を比べよ。4万人を独立とみなした標準誤差も求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:01-hosp}
+$\rho=1/10$である。estimandが$\mu$なら、\cref{prop:01-var}(a)より
+$\Var\bar Y=\frac14+\frac9{40000}=0.250225$で、標準誤差は$\sqrt{0.250225}=0.5002$である。estimandが$\mu+\bar b$なら(b)より$\Var=9/40000=0.000225$で、標準誤差は$0.015$である。4万人を独立とみなすと$\Var=10/40000=0.00025$で、標準誤差$0.0158$となる。
+\end{kaitou}
+
+\noindent\cref{reidai:01-hosp}の$\mu$に対する分散は、独立とみなした値の$0.250225/0.00025=1000.9$倍である。これは$1+(n-1)\rho=1+9999/10$にあたり、\emphx{設計効果}（design effect）とよぶ。独立な観測なら何人分かという\emphx{有効な標本の大きさ}は$40000/1000.9\approx39.96$人である。$n$をいくら増やしても$K/\rho=40$人を超えない（\cref{fig:01-se}）。estimandが$\mu+\bar b$なら$n$がそのまま効く。冒頭の問いの答えは、estimandを決めると定まる。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.78\linewidth,height=5.2cm,xmode=log,ymode=log,xmin=1,xmax=100000,ymin=0.004,ymax=3,
+  xlabel={1病院あたりの患者数 $n$},ylabel={標準誤差},legend style={font=\small,at={(0.03,0.03)},anchor=south west},
+  grid=major,grid style={gray!20}]
+\addplot[thick,bkblue,domain=1:100000,samples=80] {sqrt(0.25+9/(4*x))};
+\addlegendentry{$\mu$（病院の母集団の平均）}
+\addplot[thick,bkred,dashed,domain=1:100000,samples=80] {sqrt(9/(4*x))};
+\addlegendentry{$\mu+\bar b$（この4病院の平均）}
+\addplot[gray,densely dotted,domain=1:100000] {0.5};
+\node[font=\small,gray] at (axis cs:20000,0.75) {$\sigma_b/\sqrt K=0.5$};
+\end{axis}
+\end{tikzpicture}
+\caption{$K=4$、$\sigma_b^2=1$、$\sigma^2=9$のときの$\bar Y$の標準誤差。$\mu$を相手にすると$0.5$より小さくならない。}
+\label{fig:01-se}
+\end{figure}
+
+\section{M推定量とサンドイッチ分散}\label{sec:01-mest}
+
+多くの推定量は、方程式$\sum_{i=1}^KU(O_i;\theta)=0$の解である。目的関数の最大化で定まる\emphx{M推定量}に対し、方程式の解で定まるものを\emphx{Z推定量}ともいう（ST1 定義9.1）。この冊では、まとめてM推定とよぶ。$U$を\emphx{推定関数}とよぶ。標本平均は$U(y;\theta)=y-\theta$、最尤推定量は$U$を対数尤度の微分（スコア）にしたものである。真の値$\theta_0$は、母集団の方程式$\E U(O;\theta_0)=0$の根として定める。これはモデルが正しくなくても意味をもつ。
+
+推定量の振る舞いは、和の形で読むと分かりやすい。$\hat\theta$が
+\begin{equation}\label{eq:01-al}
+\sqrt K(\hat\theta-\theta_0)=\frac1{\sqrt K}\sum_{i=1}^K\varphi(O_i)+o_P(1),\qquad\E\varphi=0,\ \E\norm\varphi^2<\infty
+\end{equation}
+と書けるとき、$\hat\theta$は\emphx{漸近線形}（asymptotically linear）、$\varphi$を\emphx{影響関数}（influence function）という（ST1 定義10.1）。このとき中心極限定理とスラツキーの定理から、$\sqrt K(\hat\theta-\theta_0)$は$\Normal(0,\E[\varphi\varphi\transp])$に分布収束し、$\varphi$はほとんど至るところ1つに決まる（ST1 命題10.3）。標準誤差の計算は、$\varphi$の2次の積率の計算になる。
+
+推定方程式では、$\varphi=A^{-1}U$である。根拠は、$\theta_0$のまわりの1次の展開で、次のように見える。\Houshin
+\[
+0\approx\frac1{\sqrt K}\sum_iU(O_i;\hat\theta)\approx\frac1{\sqrt K}\sum_iU(O_i;\theta_0)-A\sqrt K(\hat\theta-\theta_0).
+\]
+\noindent 省いた段階は、展開の剰余項が$o_P(1)$であることと、$-K^{-1}\sum\partial U$を$A$に置き換える誤差である。厳密な形は次の定理で、証明はST1にある。
+
+\begin{teiri}[Z推定量の漸近正規性。ST1 定理10.4]\label[teiri]{thm:01-z}
+$O_i$は独立同分布とする。次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $\theta_0$は$\Theta\subset\R^p$の内点で、閉球$\bar B\subset\Theta$が$\theta_0$を中心にある。各$\theta$で$U(\cdot;\theta)$は可測で、確率$0$の集合の外の$o$では$\theta\mapsto U(o;\theta)$は$\bar B$を含む開集合の上で$C^2$級。
+\item $\E H(O)<\infty$となる可測な$H$があり、$\bar B$上で$U$のすべての2階偏微分の絶対値が$H(o)$以下。
+\item $\E U(O;\theta_0)=0$、$\E\norm{U(O;\theta_0)}^2<\infty$。
+\item $\partial U(O;\theta_0)/\partial\theta\transp$の成分は可積分で、$A$は正則。
+\item $\hat\theta\to\theta_0$（確率収束）、$K^{-1/2}\sum_iU(O_i;\hat\theta)=o_P(1)$。
+\end{enumerate}
+このとき\cref{eq:01-al}が$\varphi=A^{-1}U(\cdot;\theta_0)$で成り立ち、$\sqrt K(\hat\theta-\theta_0)\xrightarrow{d}\Normal(0,A^{-1}BA^{-\top})$である。\ \Inyou
+\end{teiri}
+
+\noindent 極限の分散$A^{-1}BA^{-\top}$を\emphx{サンドイッチ分散}（sandwich variance）という。$A$と$B$を標本平均で置き換えた$\hat V$は、ST1 系10.9の追加条件（$\bar B$上で$\norm{U(o;\theta)-U(o;\theta_0)}\le L(o)\norm{\theta-\theta_0}$、$\E L^2<\infty$）の下で$A^{-1}BA^{-\top}$に確率収束する。したがって標準誤差は$\sqrt{\hat V_{aa}/K}$である。(H5)の一致性は別に確かめる必要がある。解が複数ある場合や、解が存在しない標本がある場合は、どの根をとるかを指定する（ST1 定理9.23など）。
+
+\begin{rei}\label[rei]{ex:01-mean}
+$U=y-\theta$で$\Var Y<\infty$なら、$A=1$、$B=\Var Y$、$\varphi=y-\theta_0$である。$\hat V=K^{-1}\sum(Y_i-\bar Y)^2$となる。
+\end{rei}
+
+\section{クラスタ化したデータの漸近}\label{sec:01-cluster}
+
+縦断データでは、同じ人の測定は独立でない。それでも、\cref{thm:01-z}はそのまま使える。観測の単位をクラスタ全体にすればよい。$O_i=(N_i,Z_{i1},\dots,Z_{iN_i})$（$Z_{ij}$は1回の測定。応答と共変量の組でよい）とし、クラスタの中の依存には何の仮定も置かない。必要なのは、クラスタどうしが独立同分布であることと、クラスタの大きさが抑えられることである。
+
+\begin{teiri}[クラスタを1つの観測とみる]\label[teiri]{thm:01-cluster}
+$p$次元の推定関数を$U(o;\theta)=w(n)\sum_{j=1}^nu(z_j;\theta)$とする。次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $O_1,\dots,O_K$は独立同分布で、$N_i\in\{1,\dots,m\}$（$m$は定数）。$w(1),\dots,w(m)$は定数。
+\item $\theta_0$は$\Theta\subset\R^p$の内点で、閉球$\bar B\subset\Theta$が$\theta_0$を中心にある。$u:\R^d\times\Theta\to\R^p$は、各$\theta$で$z$について可測、各$z$で$\theta$について$\bar B$を含む開集合の上で$C^2$級。
+\item 可測な$h$があり、$\bar B$上で$u$の2階偏微分の絶対値が$h(z)$以下で、$\E\sum_{j\le N}h(Z_j)<\infty$。
+\item $\E\sum_{j\le N}\norm{u(Z_j;\theta_0)}^2<\infty$で、$\E U(O;\theta_0)=0$。
+\item $\E\sum_{j\le N}\norm{\partial u(Z_j;\theta_0)/\partial\theta\transp}<\infty$で、$A=-\E[\partial U(O;\theta_0)/\partial\theta\transp]$は正則。
+\item $\hat\theta\to\theta_0$（確率収束）、$K^{-1/2}\sum_iU(O_i;\hat\theta)=o_P(1)$。
+\end{enumerate}
+このとき$K\to\infty$で$\sqrt K(\hat\theta-\theta_0)\xrightarrow{d}\Normal(0,A^{-1}BA^{-\top})$、$B=\E[U(O;\theta_0)U(O;\theta_0)\transp]$であり、影響関数は$\varphi=A^{-1}U(\cdot;\theta_0)$である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+観測の空間を、大きさ$n=1,\dots,m$ごとの$\{n\}\times(\R^d)^n$の直和にする。これは可測空間で、(H1)より$O_i$はその上の独立同分布の変数である。\cref{thm:01-z}の仮定を順に確かめる。(\cref{thm:01-z}の(H1)) (H2)より、各片の上で$U(\cdot;\theta)$は可測、$\theta$について$C^2$級（有限和）。(同(H2)) (H3)より$H(o)=\max_n\abs{w(n)}\sum_{j\le n}h(z_j)$が2階偏微分を抑え、$\E H<\infty$。(同(H3)) 平均$0$は(H4)。コーシー・シュワルツの不等式より
+\[
+\norm{U}^2=w(n)^2\Bigl\|\sum_{j\le n}u_j\Bigr\|^2\le w(n)^2\,n\sum_{j\le n}\norm{u_j}^2\le\Bigl(\max_nw(n)^2\Bigr)m\sum_{j\le n}\norm{u_j}^2
+\]
+なので、(H1)の有界性と(H4)より$\E\norm U^2<\infty$。(同(H4)) 1階微分も有限和だから、(H5)より可積分で$A$は正則。(同(H5)) は(H6)。
+\end{proof}
+
+\noindent 依存：\cref{thm:01-z}。使われる場所：\cref{thm:01-stack}、第2章のGEE。漸近の単位は\textbf{観測の総数$\sum_iN_i$ではなくクラスタ数$K$}である。$\sum N_i$が大きくても、$K$が小さければこの定理は何も保証しない。具体例は\cref{eq:01-ri}で$N_i=n$（固定）、$u=y-\theta$、$w=1$の場合である。このとき$U_i=n(\bar Y_i-\mu)$で、$\bar Y_i=n^{-1}\sum_jY_{ij}$は独立同分布で分散$\sigma_b^2+\sigma^2/n$だから、$\sqrt K(\bar Y-\mu)\xrightarrow{d}\Normal(0,\sigma_b^2+\sigma^2/n)$となる。
+
+\begin{meidai}[クラスタの数を固定して大きくする]\label[meidai]{prop:01-fixK}
+\cref{prop:01-var}の(H1)(H2)の下で、$K$を固定し$n\to\infty$とすると$\bar Y\to\mu+\bar b$（a.s.）である。したがって$\sigma_b^2>0$なら$\bar Y$は$\mu$の一致推定量ではない。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$\bar\varepsilon=K^{-1}\sum_{i=1}^K\bigl(n^{-1}\sum_{j=1}^n\varepsilon_{ij}\bigr)$で、各$i$の内側の平均は(K4)の大数の強法則（(H2)より独立同分布で$\E\abs\varepsilon<\infty$）によって$0$にa.s.で収束する。よって$\bar Y=\mu+\bar b+\bar\varepsilon\to\mu+\bar b$。a.s.の収束は確率収束を含み、確率収束の極限はa.s.で1つなので、$\bar Y\to\mu$が確率収束するには$\bar b=0$がa.s.で必要である。$\Var\bar b=\sigma_b^2/K>0$だから、これは成り立たない。
+\end{proof}
+
+\noindent 使われる場所：第3章の分散成分の推定。$n\to\infty$（密な測定）と$K\to\infty$は別の漸近論である。$K$を固定すると、病院のずれの分散$\sigma_b^2$を$K$個の値から推定することになる。たとえば$b_i$が正規で$n=\infty$（$\bar Y_i=\mu+b_i$が分かる）でも、不偏分散$s^2$について$(K-1)s^2/\sigma_b^2$は自由度$K-1$のカイ二乗分布に従う。相対的な標準偏差は$\sqrt{2/(K-1)}$で、$K=4$なら$0.82$である。$\sigma_b^2$の推定は、患者を何万人増やしても良くならない。
+
+\subsection*{クラスタの大きさが結果と関係するとき}
+
+クラスタの大きさが確率変数のときは、推定対象がいくつも現れる。
+
+\begin{rei}[大きさが情報をもつ]\label[rei]{ex:01-size}
+病院が2種類あって、半々の確率で選ばれる。小さい病院は患者1人で、測定値の平均は$1$。大きい病院は患者3人で、各人の平均は$0$である。患者ごとに$u=y-\theta$を足す推定方程式（$w=1$）の根は、$\E\sum_j(Y_j-\theta)=0$より$\theta=\E[\sum_jY_j]/\E N=(\tfrac12\cdot1+\tfrac12\cdot0)/2=1/4$である。これは「患者を1人選んだときの平均」にあたる。病院ごとの平均を使う推定方程式（$w(n)=1/n$）の根は、$\E[\bar Y_i]=1/2$で、「病院を1つ選んだときの、その病院の平均」にあたる。どちらの推定量も一致性をもつが、対象が違う。各測定の平均が大きさ$N$によらず同じ値$\mu$なら、2つの対象はどちらも$\mu$で一致する。
+\end{rei}
+
+\begin{hanrei}[大きさに上限がない]\label[hanrei]{cex:01-unbounded}
+\cref{thm:01-cluster}の(H1)の$N_i\le m$だけを外す。$N_i$は$\Prob(N=n)=c\,n^{-3}$（$c$は規格化定数）に従い、$b_i\sim\Normal(0,1)$は$N_i$と独立、すべての$j$で$Y_{ij}=b_i$とする。$u=y-\theta$、$w=1$で、残りの仮定は成り立つ。(H2)(H3)は$u$が$\theta$の1次式なので$h=0$でよい。(H4)は$\E\sum_{j\le N}u(Y_j;0)^2=\E[Nb^2]=\E N<\infty$（$\E N=c\sum n^{-2}$）で、$\E U(O;0)=\E[Nb]=0$。(H5)は$A=\E N>0$。(H6)は、$\hat\theta=\sum N_ib_i/\sum N_i$が方程式を正確に解き、大数の強法則より$\to\E[Nb]/\E N=0$（a.s.）で満たされる。ところが$\E\norm U^2=\E[N^2b^2]=\E N^2=c\sum1/n=\infty$で、\cref{thm:01-z}の(H3)が壊れる。実際、$N_1,\dots,N_K$で条件づけると$\sqrt K\hat\theta$は平均$0$、分散$v_K=(K^{-1}\sum N_i^2)/(K^{-1}\sum N_i)^2$の正規分布である。分母は$(\E N)^2$に収束する。分子は、任意の定数$M$について大数の強法則より$\liminf K^{-1}\sum N_i^2\ge\E\min(N^2,M)$で、右辺は$M\to\infty$で$\infty$になる。よって$v_K\to\infty$（a.s.）。任意の$c_0>0$で$\Prob(\abs{\sqrt K\hat\theta}\le c_0)=\E[\Prob(\abs{\Normal(0,v_K)}\le c_0\mid v_K)]\to0$（有界収束定理）となり、$\sqrt K\hat\theta$はどんな分布にも分布収束しない。
+\end{hanrei}
+
+\noindent 有界性は$\E\norm U^2<\infty$を保証するために使う。有界でなくても、$\E\norm U^2<\infty$などを直接確かめられれば、\cref{thm:01-z}は使える。
+
+\subsection*{サンドイッチ分散と少数クラスタ}
+
+\begin{kei}[等しい大きさの場合の分散推定]\label[kei]{kei:01-smallK}
+$\bar Y_1,\dots,\bar Y_K$は独立同分布で、平均$\mu$、分散$\tau^2<\infty$とする。$\hat\mu=K^{-1}\sum\bar Y_i$の分散は$\tau^2/K$である。$\hat\mu$をZ推定量（$U=\bar y-\mu$）とみたサンドイッチ推定量$\hat V/K=K^{-2}\sum(\bar Y_i-\hat\mu)^2$の期待値は、$\dfrac{K-1}{K}\cdot\dfrac{\tau^2}{K}$である。\ \Shoumei
+\end{kei}
+\begin{proof}
+$\sum(\bar Y_i-\hat\mu)^2=\sum(\bar Y_i-\mu)^2-K(\hat\mu-\mu)^2$の期待値は$K\tau^2-\tau^2=(K-1)\tau^2$である。$K^2$で割る。
+\end{proof}
+
+\noindent 使われる場所：第2章の少数クラスタ補正。$K=4$では平均で$3/4$倍に小さく出るうえ、分散推定量自身のばらつきも大きい（正規の場合、相対的な標準偏差は上の$0.82$の$3/4$倍で約$0.61$）。$\bar Y_i$が正規なら、$s^2=\sum(\bar Y_i-\hat\mu)^2/(K-1)$を使った$(\hat\mu-\mu)/\sqrt{s^2/K}$は自由度$K-1$の$t$分布に従う。$K=4$の両側95\%点は、付表より$t_3(0.025)=3.182$で、正規分布の$1.960$よりずっと大きい。
+
+\verb|verify/sim_ch01.py|（シード20261226、反復20万、正規の場合、$n=10000$）で、95\%信頼区間の被覆確率を調べた。区間は3種類で、患者を全部独立とみた区間、サンドイッチ分散と$1.960$、$s^2/K$と$t_{K-1}$点である。理論値は、後の2つが$\Prob(\abs{t_{K-1}}\le1.960\sqrt{(K-1)/K})$と$0.95$である（計算機で計算した値）。合格の基準は、実行前に「理論値との差がモンテカルロ標準誤差の3倍以内」と決めた。
+
+\begin{center}\small
+\begin{tabular}{lcccc}
+\toprule
+区間 & $K=4$理論 & $K=4$実験 & $K=40$理論 & $K=40$実験\\
+\midrule
+患者を独立とみる & --- & $0.0492$ & --- & $0.0494$\\
+サンドイッチ、$1.960$ & $0.8118$ & $0.8120$ & $0.9398$ & $0.9405$\\
+$s^2/K$、$t_{K-1}$点 & $0.950$ & $0.9495$ & $0.950$ & $0.9507$\\
+\bottomrule
+\end{tabular}
+\end{center}
+\noindent モンテカルロ標準誤差はどれも$0.0009$以下で、後の2行の4つの値はすべて基準を満たした。失敗した反復はない。患者を独立とみた区間は、$K$を増やしても名目の95\%に近づかない。理論値は書けないので、合否の判定には使わない。
+
+\section{積み上げ推定方程式}\label{sec:01-stack}
+
+推定関数に局外母数$\eta$が入るとき、$\eta$も同じデータから推定することが多い。たとえば、欠測のある平均を逆確率重みづけで推定するとき、観測確率$\pi(x;\eta)$の$\eta$はデータから推定する。重みを推定したことは、$\hat\theta$の標準誤差に響くだろうか。2つの推定関数を縦に並べて、まとめて\cref{thm:01-z}を適用すると答えが出る。これを\emphx{積み上げ推定方程式}（stacked estimating equations）という\cite{stefanskiboos2002}。
+
+\begin{teiri}[積み上げ推定方程式の影響関数]\label[teiri]{thm:01-stack}
+推定関数を$U=(U_\theta(o;\theta,\eta),\,U_\eta(o;\eta))$（$U_\eta$は$\theta$を含まない）とし、$(\hat\theta,\hat\eta)$が次をみたすとする。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $O_i$は独立同分布（クラスタなら$O_i$はクラスタ全体）。
+\item $U$は$(\theta_0,\eta_0)$で\cref{thm:01-z}の(H1)--(H4)をみたす（$\E U=0$、$\E\norm U^2<\infty$、$A$は正則）。
+\item $(\hat\theta,\hat\eta)\to(\theta_0,\eta_0)$（確率収束）で、$K^{-1/2}\sum_iU(O_i;\hat\theta,\hat\eta)=o_P(1)$。
+\end{enumerate}
+$A_{\theta\theta}=-\E[\partial U_\theta/\partial\theta\transp]$、$A_{\theta\eta}=-\E[\partial U_\theta/\partial\eta\transp]$、$A_{\eta\eta}=-\E[\partial U_\eta/\partial\eta\transp]$とおく。このとき$A_{\theta\theta},A_{\eta\eta}$は正則で、$\Gamma=A_{\theta\eta}A_{\eta\eta}^{-1}$とすると$\hat\theta$の影響関数は
+\begin{equation}\label{eq:01-ifstack}
+\varphi_\theta=A_{\theta\theta}^{-1}\{U_\theta-\Gamma U_\eta\},\qquad V_\theta=A_{\theta\theta}^{-1}\Var(U_\theta-\Gamma U_\eta)A_{\theta\theta}^{-\top}
+\end{equation}
+（$U$は$(\theta_0,\eta_0)$で評価する）で、$\sqrt K(\hat\theta-\theta_0)\xrightarrow{d}\Normal(0,V_\theta)$である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(H1)--(H3)より、\cref{thm:01-z}の(H1)--(H5)がすべて成り立つので、$(\hat\theta,\hat\eta)$の影響関数は$A^{-1}U$である。$U_\eta$は$\theta$によらないので$\partial U_\eta/\partial\theta\transp=0$、したがって
+\[
+A=\begin{pmatrix}A_{\theta\theta}&A_{\theta\eta}\\0&A_{\eta\eta}\end{pmatrix}
+\]
+は上三角のブロック行列で、$\det A=\det A_{\theta\theta}\det A_{\eta\eta}\ne0$だから、2つのブロックは正則である。(K5)のブロック行列の逆行列（左下が$0$なので、そのシューア補行列は$A_{\eta\eta}$で正則）から
+\[
+A^{-1}=\begin{pmatrix}A_{\theta\theta}^{-1}&-A_{\theta\theta}^{-1}A_{\theta\eta}A_{\eta\eta}^{-1}\\0&A_{\eta\eta}^{-1}\end{pmatrix}.
+\]
+$A^{-1}U$の上の$p$行が\cref{eq:01-ifstack}の$\varphi_\theta$である。分散は$\E[\varphi_\theta\varphi_\theta\transp]$で、$\E U=0$から共分散行列の形になる。分布収束は\cref{thm:01-z}の結論の$\theta$の部分である。
+\end{proof}
+
+\noindent 依存：\cref{thm:01-z}、(K5)。使われる場所：\cref{kei:01-orth,thm:01-ipw}、第2章の作業相関、第6章の重みつき推定方程式、MS1-Bの二重ロバスト推定（予定）。
+
+\begin{kei}[直交性]\label[kei]{kei:01-orth}
+\cref{thm:01-stack}の(H1)--(H3)に加えて(H4) $A_{\theta\eta}=0$とする。このとき$\varphi_\theta=A_{\theta\theta}^{-1}U_\theta(o;\theta_0,\eta_0)$で、$V_\theta=A_{\theta\theta}^{-1}\E[U_\theta U_\theta\transp]A_{\theta\theta}^{-\top}$である。$\eta$を$\eta_0$に固定して$U_\theta$だけを解く推定量も、\cref{thm:01-z}の条件をみたすなら同じ漸近分散をもつ。\ \Shoumei
+\end{kei}
+\begin{proof}
+$\Gamma=0$を\cref{eq:01-ifstack}に入れる。固定した場合は\cref{thm:01-z}の$A,B$が$A_{\theta\theta}$と$\E[U_\theta U_\theta\transp]$になる。
+\end{proof}
+
+\noindent つまり、直交していれば、$\eta$の推定は1次の漸近分散に響かない。(H4)は十分条件で、必要ではない。$Y=W-Z/2$（$W,Z$は独立で、平均と分散をもつ）、$\theta=\E Y+\E Z$、$U_\theta=Y+\eta-\theta$、$U_\eta=Z-\eta$とすると、$A_{\theta\theta}=1$、$A_{\theta\eta}=-1\ne0$、$A_{\eta\eta}=1$である。$\Gamma=-1$で、$\Var(U_\theta-\Gamma U_\eta)=\Var(Y+Z)=\Var(W+Z/2)=\Var W+\Var Z/4$、また$\Var Y=\Var W+\Var Z/4$である。$\eta$を固定した場合の分散$\Var Y$と一致するが、$A_{\theta\eta}\ne0$である。
+
+直交性には幾何の意味がある。$\eta$をずらしたとき、推定対象そのものがどう動くかを表しているからである。
+
+\begin{meidai}[局外母数をずらすと推定対象はどう動くか]\label[meidai]{prop:01-shift}
+$\Psi(\theta,\eta)=\E U_\theta(O;\theta,\eta)$が$(\theta_0,\eta_0)$の近くで$C^1$級で、(H1) $\Psi(\theta_0,\eta_0)=0$、(H2) $(\theta_0,\eta_0)$で期待値と微分が交換できて$\partial\Psi/\partial\theta\transp=-A_{\theta\theta}$、$\partial\Psi/\partial\eta\transp=-A_{\theta\eta}$、(H3) $A_{\theta\theta}$は正則とする。このとき$\eta_0$の近くに、$\Psi(\theta(\eta),\eta)=0$をみたす$C^1$級の$\theta(\eta)$があり、$D\theta(\eta_0)=-A_{\theta\theta}^{-1}A_{\theta\eta}$である。特に$A_{\theta\eta}=0$は、$D\theta(\eta_0)=0$と同値である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(K5)の陰関数定理を$F(\eta,\theta)=\Psi(\theta,\eta)$に使う。$F$は$C^1$、(H1)より$F=0$、(H3)より$D_\theta F=-A_{\theta\theta}$は正則である。定理の(c)より$D\theta=-(D_\theta F)^{-1}D_\eta F=-(-A_{\theta\theta})^{-1}(-A_{\theta\eta})$。$A_{\theta\theta}^{-1}$は正則なので、$D\theta(\eta_0)=0$と$A_{\theta\eta}=0$は同値である。
+\end{proof}
+
+\noindent 使われる場所：\cref{ex:01-weight}、MS1-Bのネイマン直交性（予定）。
+
+\subsection*{影響しない例と、影響する例}
+
+\begin{rei}[重みの中の相関の母数]\label[rei]{ex:01-weight}
+クラスタ平均に重み$w(n;\eta)=n/\{1+(n-1)\eta\}$をつけた推定関数$U_\theta=w(N;\eta)(\bar Y-\theta)$を考える（$\eta$は交換可能な作業相関。第2章で使う形）。$0<\eta<1$として、$A_{\theta\eta}$がいつ$0$になるかを調べる。$\partial U_\theta/\partial\eta=\partial_\eta w(N;\eta)(\bar Y-\theta)$だから、$A_{\theta\eta}=-\E\bigl[\partial_\eta w(N;\eta_0)\{\E(\bar Y\mid N)-\theta_0\}\bigr]$である。大きさが情報をもたない（$\E[\bar Y\mid N]=\theta_0$）なら$A_{\theta\eta}=0$で、$\eta$の推定の仕方は漸近分散に影響せず、対象$\theta_0$も$\eta$によらない。
+
+大きさが情報をもつと事情が変わる。\cref{ex:01-size}の2種類の病院では、$w(1;\eta)=1$、$w(3;\eta)=3/(1+2\eta)$で、根は
+\[
+\theta(\eta)=\frac{w(1;\eta)\cdot1+w(3;\eta)\cdot0}{w(1;\eta)+w(3;\eta)}=\frac{1+2\eta}{4+2\eta}
+\]
+となる。$\eta=0$なら患者ごとの平均$1/4$、$\eta\to1$なら病院ごとの平均$1/2$になる。作業相関の選び方が推定対象を変える。\cref{prop:01-shift}の式も同じ値を与える。$\eta=0$で$A_{\theta\theta}=\E w=(1+3)/2=2$、$\partial_\eta w(3;0)=-6$より$A_{\theta\eta}=-\tfrac12(-6)(0-\tfrac14)=-3/4$で、$-A_{\theta\theta}^{-1}A_{\theta\eta}=3/8$である。一方、$\theta'(\eta)=6/(4+2\eta)^2$も$\eta=0$で$3/8$になる。
+\end{rei}
+
+\begin{teiri}[観測確率を推定すると漸近分散は大きくならない]\label[teiri]{thm:01-ipw}
+$X_i\in\R^q$、$Y_i$、$R_i\in\{0,1\}$とし、観測するのは$(X_i,R_i,R_iY_i)$である。$\pi(x;\eta)=1/(1+e^{-x\transp\eta})$とする。次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $(X_i,Y_i,R_i)$は独立同分布。
+\item MAR：$R$と$Y$は$X$を与えると独立。
+\item モデルが正しい：$\Prob(R=1\mid X)=\pi(X;\eta_0)$。
+\item ある定数$M$で$\norm X\le M$（a.s.）。
+\item $\E Y^2<\infty$。
+\item $I=\E[\pi(1-\pi)XX\transp]$（$\pi=\pi(X;\eta_0)$）は正則。
+\item $\hat\eta$はロジスティック回帰の最尤推定量。
+\end{enumerate}
+$\theta=\E Y$に対し、$\tilde\theta=K^{-1}\sum R_iY_i/\pi(X_i;\eta_0)$、$\hat\theta=K^{-1}\sum R_iY_i/\pi(X_i;\hat\eta)$とおく。このとき、確率が$1$に近づく事象の上で$\hat\eta$は存在して1つに定まり、$\hat\eta\to\eta_0$、$\hat\theta\to\theta$（確率収束）である。さらに
+\[
+V_{\mathrm{known}}=\E\Bigl[\frac{Y^2}{\pi}\Bigr]-\theta^2,\qquad V_{\mathrm{est}}=V_{\mathrm{known}}-C\,I^{-1}C\transp,\qquad C=\E[(1-\pi)m(X)X\transp]
+\]
+（$m(X)=\E[Y\mid X]$）で、$\sqrt K(\tilde\theta-\theta)\xrightarrow{d}\Normal(0,V_{\mathrm{known}})$、$\sqrt K(\hat\theta-\theta)\xrightarrow{d}\Normal(0,V_{\mathrm{est}})$である。したがって$V_{\mathrm{est}}\le V_{\mathrm{known}}$である。\ \Shoumei
+\end{teiri}
+
+\noindent\textbf{確率モデルと最尤推定量}\quad $X$を与えると$R_i$は独立にベルヌーイ分布$\Bin(1,\pi(X_i;\eta))$に従う。確率関数は$\pi^r(1-\pi)^{1-r}$（$r\in\{0,1\}$）、尤度は$\prod\pi(X_i;\eta)^{R_i}\{1-\pi(X_i;\eta)\}^{1-R_i}$である。対数尤度は$\ell_K=\sum\{R_iX_i\transp\eta-\log(1+e^{X_i\transp\eta})\}$、スコアは$\sum X_i\{R_i-\pi(X_i;\eta)\}$である。2階微分は$-\sum\pi(1-\pi)X_iX_i\transp$で非正なので、$\ell_K$は凹である。$\sum X_iX_i\transp$が正定値なら強い意味で凹で、最大点は（あれば）1つである。
+
+\begin{proof}
+\textbf{(1) $\hat\eta$の一致性。}$\eta_0$を中心とする閉球$\Theta_r$の上で、$M_K(\eta)=\ell_K(\eta)/K$を考える。最大点$\hat\eta_r\in\Theta_r$は、$M_K$が連続で$\Theta_r$がコンパクトなので存在する（複数あれば$0$とする。下で示すように、これは確率が$0$に近づく事象の上だけである。一意な最大点は、有理点上の上限の比較で書けるので可測である）。被積分関数の絶対値は$M(\abs{\eta_0}+r)\cdot2+\log2$以下なので、(K2)の一様大数の法則より$\sup_{\Theta_r}\abs{M_K-\mathcal M}\to0$（a.s.）で、$\mathcal M(\eta)=\E[\pi_0X\transp\eta-\log(1+e^{X\transp\eta})]$（$\pi_0=\pi(X;\eta_0)$。(H3)を使った）。$\mathcal M(\eta_0)-\mathcal M(\eta)$は、各$X$でのベルヌーイ分布$\pi_0$と$\pi(X;\eta)$の対数の比の平均の期待値で、(K3)より非負、$0$なら$X\transp(\eta-\eta_0)=0$（a.s.）である。このとき$c=\eta-\eta_0$で$c\transp Ic=\E[\pi(1-\pi)(X\transp c)^2]=0$となるから、(H6)より$c=0$。$\mathcal M$は連続なので、$\abs{\eta-\eta_0}\ge\varepsilon$の部分で$\sup\mathcal M<\mathcal M(\eta_0)$である。よって(K2)の一致性定理より$\hat\eta_r\to\eta_0$（確率収束）。$\hat\eta_r$が球の内部にあれば、スコアは$0$で、凹性から$\R^q$全体の最大点である。(H6)より$\E[XX\transp]$は正定値（$\pi(1-\pi)\le1/4$なので$I\le\E[XX\transp]/4$）なので、(K4)より$K^{-1}\sum X_iX_i\transp$は確率が$1$に近づく事象の上で正定値で、最大点は1つである。
+
+\textbf{(2) $\hat\theta$の一致性。}$1/\pi(x;\eta)=1+e^{-x\transp\eta}$なので、$\eta\in\Theta_r$では$\abs{1/\pi(x;\eta)-1/\pi(x;\eta_0)}\le c_1\abs{\eta-\eta_0}$（$c_1$は$M,r,\eta_0$で決まる定数。(H4)より）。よって$\abs{\hat\theta-\tilde\theta}\le c_1\abs{\hat\eta-\eta_0}K^{-1}\sum\abs{Y_i}\to0$。$\tilde\theta$は(H5)より大数の法則で$\E[RY/\pi]$に収束する。(H2)(H3)より$\E[RY/\pi]=\E[\E(R\mid X)\E(Y\mid X)/\pi]=\E Y=\theta$（既存参考書の欠測の章の恒等式）。(H4)より$\pi$は$0$と$1$から離れた値をとり（\emphx{正値性}）、$1/\pi$は有界である。
+
+\textbf{(3) 積み上げ推定方程式。}$U_\theta=ry/\pi(x;\eta)-\theta$、$U_\eta=x\{r-\pi(x;\eta)\}$とする。$U_\theta=ry(1+e^{-x\transp\eta})-\theta$は$(\theta,\eta)$について$C^2$級で、2階偏微分は(H4)より$c_2\abs{ry}$以下、$U_\eta$の2階偏微分は有界である。よって$H=c_3(\abs{y}+1)$が(H2)を満たす。$\norm U^2$は$c_4(y^2+1)$以下で(H5)より可積分。$\E U_\theta=0$は(2)、$\E U_\eta=\E[X(R-\pi)]=0$は(H3)。$A_{\theta\theta}=1$、$A_{\eta\eta}=I$（正則、(H6)）、
+\[
+A_{\theta\eta}=-\E\Bigl[\frac{\partial U_\theta}{\partial\eta\transp}\Bigr]=\E[RY e^{-X\transp\eta_0}X\transp]=\E\Bigl[RY\frac{1-\pi}{\pi}X\transp\Bigr]=\E[(1-\pi)m(X)X\transp]=C
+\]
+（最後は(H2)より$\E[RY\mid X]=\pi m$）。(1)(2)から$(\hat\theta,\hat\eta)\to(\theta,\eta_0)$で、確率が$1$に近づく事象の上で推定方程式は正確に解けている。よって\cref{thm:01-stack}が使える。
+
+\textbf{(4) 分散。}$\Gamma=CI^{-1}$。$B_{\eta\eta}=\E[XX\transp(R-\pi)^2]=I$。$R^2=R$と$\E[(R-\pi)X]=0$より
+\[
+B_{\theta\eta}=\E\Bigl[\Bigl(\frac{RY}{\pi}-\theta\Bigr)(R-\pi)X\transp\Bigr]=\E\Bigl[RY\frac{1-\pi}{\pi}X\transp\Bigr]=C.
+\]
+\emphx{$A_{\theta\eta}=B_{\theta\eta}$}が鍵である。$B_{\theta\theta}=\E[RY^2/\pi^2]-\theta^2=V_{\mathrm{known}}$（(H2)(H3)より$\E[RY^2\mid X]=\pi\E[Y^2\mid X]$）。したがって
+\[
+\Var(U_\theta-\Gamma U_\eta)=B_{\theta\theta}-\Gamma B_{\theta\eta}\transp-B_{\theta\eta}\Gamma\transp+\Gamma B_{\eta\eta}\Gamma\transp=V_{\mathrm{known}}-CI^{-1}C\transp.
+\]
+$I$は正定値なので$CI^{-1}C\transp\ge0$。$A_{\theta\theta}=1$より、これが$V_{\mathrm{est}}$である。$\tilde\theta$は独立同分布の平均だから、(K4)より分散$B_{\theta\theta}=V_{\mathrm{known}}$で漸近正規。
+\end{proof}
+
+\noindent 依存：\cref{thm:01-stack}、(K2)--(K4)。使われる場所：第6章、MS1-Bの逆確率重みづけ（予定）。$U_\theta-\Gamma U_\eta$は、$U_\theta$を局外母数のスコアの張る空間へ直交射影して引いた残り（内積は$\E[fg]$）である。$A_{\theta\eta}=B_{\theta\eta}$なので引く量が射影の係数にちょうど一致し、残りの分散は元より大きくならない。真の確率を知っていても、推定した重みを使う方が漸近分散は大きくならない。この現象は、最尤推定量の影響関数が射影の形をしていることから出る結果である\cite{henmieguchi2004,luncefordavidian2004}。同じことを$\hat\eta$が別の方法で作られた場合にも言えるとは限らない。
+
+\begin{hanrei}[最尤推定量でない推定量を使う]\label[hanrei]{cex:01-ipw}
+\cref{thm:01-ipw}の(H7)だけを外す。$X\in\{1,2\}$（確率半々）、$\eta_0=0$（$\pi=1/2$）、$Y=m(X)$で$m(1)=-1$、$m(2)=1$とする。$\theta=0$である。(H1)--(H6)は成り立つ（$Y$は$X$の関数なのでMAR、$\abs X\le2$、$Y^2=1$、$I=\E[X^2/4]=5/8$）。$\eta$は最尤推定量のスコア$\sum X(R-\pi)$ではなく、$\sum_i\{R_i-\pi(X_i\eta)\}=0$の根$\check\eta$で推定する。この方程式は$\eta$について単調減少で、$\E[R-\pi(X\eta)]$は$\eta=0$で$0$の真に単調な関数なので、大数の法則より根は確率が$1$に近づく事象の上で存在して$0$に収束する。\cref{thm:01-stack}の(H2)も$A_{\eta\eta}=\E[\pi(1-\pi)X]=3/8\ne0$で成り立つ。このとき$C=\E[(1-\pi)m(X)X]=\tfrac14$、$\Gamma=C/A_{\eta\eta}=2/3$、$B_{\theta\theta}=\E[Y^2/\pi]=2$、$B_{\theta\eta}=\E[(1-\pi)m]=0$、$B_{\eta\eta}=1/4$。したがって
+\[
+V=B_{\theta\theta}-2\Gamma B_{\theta\eta}+\Gamma^2B_{\eta\eta}=2+\frac49\cdot\frac14=\frac{19}9>2=V_{\mathrm{known}}
+\]
+で、真の値を使うより分散が大きい。最尤推定量なら$V_{\mathrm{est}}=2-C^2/I=2-\tfrac1{16}\cdot\tfrac85=1.9$である。
+\end{hanrei}
+
+\noindent この3つの分散を\verb|verify/sim_ch01.py|で確かめた（$K=2000$、反復10万、シード20261227）。$K\times$標本分散は、真の値、最尤推定量、上の別の推定量の順に$2.005$、$1.909$、$2.121$で、理論値は$2$、$1.9$、$2.111$である。分散のモンテカルロ標準誤差は約$0.009$で、実行前に決めた基準（理論値との差が標準誤差の3倍以内）を3つとも満たした。根を数値で解けなかった反復は0件である。
+
+\begin{warnbox}[重みの推定を無視した標準誤差]
+重みを定数とみた標準誤差（$\hat V_{\mathrm{known}}$型）は、\cref{thm:01-ipw}の状況では大きめ（保守的）になる。しかし、(H7)を外した\cref{cex:01-ipw}では逆に小さめになる。「重みの推定を無視すれば安全」とは言えない。
+\end{warnbox}
+
+\section{欠測・因果・縦断を1つの図で見る}\label{sec:01-picture}
+
+この冊と次の分冊で扱う3つの問題は、同じ形をしている。本来欲しいデータの一部だけが観測される（\cref{fig:01-map}）。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[font=\small,cell/.style={draw,minimum width=9mm,minimum height=6mm,anchor=center},
+ obs/.style={cell,fill=bkblue!18},mis/.style={cell,fill=white,text=bkred}]
+% panel 1
+\begin{scope}[shift={(0,0)}]
+\node[font=\small\bfseries] at (0.9,1.05) {縦断};
+\foreach \j/\h in {0/$Y_1$,1/$Y_2$,2/$Y_3$} \node at (\j*0.9,0.55) {\h};
+\foreach \i in {0,1,2} \foreach \j in {0,1,2} \node[obs] at (\j*0.9,-\i*0.6) {};
+\node[align=center,font=\footnotesize] at (0.9,-2.15) {行＝1人（クラスタ）\\ 行の中は独立でない};
+\end{scope}
+% panel 2
+\begin{scope}[shift={(4.6,0)}]
+\node[font=\small\bfseries] at (0.9,1.05) {欠測};
+\foreach \j/\h in {0/$Y_1$,1/$Y_2$,2/$Y_3$} \node at (\j*0.9,0.55) {\h};
+\foreach \i/\j in {0/0,0/1,0/2,1/0,1/1,2/0} \node[obs] at (\j*0.9,-\i*0.6) {};
+\foreach \i/\j in {1/2,2/1,2/2} \node[mis] at (\j*0.9,-\i*0.6) {?};
+\node[align=center,font=\footnotesize] at (0.9,-2.15) {$R=1$の所だけ見える\\ 途中で脱落する};
+\end{scope}
+% panel 3
+\begin{scope}[shift={(9.2,0)}]
+\node[font=\small\bfseries] at (0.7,1.05) {因果};
+\foreach \j/\h in {0/$Y(1)$,1.55/$Y(0)$} \node at (\j*0.9,0.55) {\h};
+\node[obs] at (0,0) {}; \node[mis] at (1.395,0) {?};
+\node[mis] at (0,-0.6) {?}; \node[obs] at (1.395,-0.6) {};
+\node[obs] at (0,-1.2) {}; \node[mis] at (1.395,-1.2) {?};
+\node[align=center,font=\footnotesize] at (0.7,-2.15) {行ごとに片方だけ見える\\ 治療$A$が見える方を決める};
+\end{scope}
+\draw[-{Stealth},thick,bkpurple] (2.6,-0.6) -- (4.0,-0.6);
+\draw[-{Stealth},thick,bkpurple] (7.2,-0.6) -- (8.6,-0.6);
+\end{tikzpicture}
+\caption{色の付いた欄が観測される。欠測では$R$が、因果では治療$A$が、どの欄を見せるかを決める。}
+\label{fig:01-map}
+\end{figure}
+
+\noindent 欠測の逆確率重みづけの恒等式$\E[RY/\pi(X)]=\E Y$は、置き換え$R\to A$、$Y\to Y(1)$、$\pi(X)\to e(X)=\Prob(A=1\mid X)$（傾向スコア）で、因果の式になる。必要な条件は、一致性（$A=1$なら観測値$Y=Y(1)$）、条件つき交換可能性（$Y(1)$と$A$は$X$を与えると独立）、正値性（$e(X)>0$）、$\E\abs{Y(1)}<\infty$である。このとき$AY=AY(1)$だから
+\[
+\E\Bigl[\frac{AY}{e(X)}\Bigr]=\E\Bigl[\frac{AY(1)}{e(X)}\Bigr]=\E\Bigl[\frac{\E[A\mid X,Y(1)]\,Y(1)}{e(X)}\Bigr]=\E Y(1).
+\]
+縦断では、同じ人の行の中の依存がある。欠測のある縦断データは、前の2つの問題が同時に起こる場合である。
+
+\noindent 仮定は2種類に分けて書く。データの分布だけでは否定できない\textbf{識別の仮定}と、モデルと正則条件の\textbf{推定の仮定}である。
+
+\begin{center}\small
+\captionof{table}{識別の仮定（データから確かめられないもの）}\label{tab:01-ident}
+\begin{tabular}{L{20mm}L{68mm}L{54mm}}
+\toprule
+問題 & 仮定 & 何が確かめられないか\\
+\midrule
+欠測 & MAR（$R$と$Y$は$X$を与えると独立） & 欠けた$Y$の分布\\
+欠測 & 正値性（$\Prob(R=1\mid X)>0$） & 母集団で$0$でないこと\\
+因果 & 一致性、条件つき交換可能性、正値性 & 観測されない$Y(a)$、未測定交絡\\
+クラスタ & estimandを$\mu$とするなら、クラスタは母集団からの無作為標本 & 抽出の仕組み（研究の記録で確かめる）\\
+\bottomrule
+\end{tabular}
+
+\smallskip
+\captionof{table}{推定の仮定（モデルと正則条件）}\label{tab:01-est}
+\begin{tabular}{L{40mm}L{100mm}}
+\toprule
+仮定 & この章でどこに使うか\\
+\midrule
+クラスタの独立同分布、大きさの有界性 & \cref{thm:01-cluster}\\
+滑らかさ、可積分性、$A$の正則性 & \cref{thm:01-z,thm:01-stack}\\
+観測確率（傾向スコア）のモデルが正しい、最尤推定 & \cref{thm:01-ipw}\\
+$K\to\infty$ & すべての漸近分散の式\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{使えない場面}\label{sec:01-limits}
+
+\begin{itemize}
+\item \textbf{クラスタが少ない。}4病院の研究で病院の母集団を語るとき、漸近論は$K\to\infty$なので、$K=4$では近似が悪い。サンドイッチ分散は平均的に小さく出る（\cref{kei:01-smallK}）。
+\item \textbf{クラスタが互いに独立でない。}同じ医師が複数の病院を担当する、地域の流行が共通する、などの場合は(H1)が壊れ、分散の式は使えない。
+\item \textbf{大きさに上限がなく、裾が重い。}\cref{cex:01-unbounded}。大きい病院が少数あって結果を左右するときは、$\E\norm U^2<\infty$を疑う。
+\item \textbf{母数が境界にある。}分散成分が$0$かどうかの検定などでは、内点の仮定(H1)が壊れる（ST1第13、14章、この冊の第3章で扱う予定）。
+\item \textbf{局外母数が有限次元でない。}観測確率を機械学習で推定するときは\cref{thm:01-stack}が使えない（MS1-Bで扱う予定）。
+\item \textbf{識別できない。}MNAR（欠けた値そのものが欠けやすさに効く）では、推定方程式を工夫しても対象は定まらない。仮定を動かす感度分析が要る（第6章の予定）。
+\end{itemize}
+
+\begin{summarybox}
+\begin{itemize}
+\item estimandを先に決める。クラスタのある研究では、「クラスタの母集団」と「調べたクラスタ」、「患者ごと」と「クラスタごと」の違いを書く。
+\item クラスタを1つの観測とみれば、独立同分布のM推定の理論が使える。仮定は、クラスタの独立同分布と、大きさの有界性（または$\E\norm U^2<\infty$）と、\cref{thm:01-z}の正則条件である。漸近の単位は$K$。
+\item 積み上げ推定方程式の影響関数は$A_{\theta\theta}^{-1}(U_\theta-A_{\theta\eta}A_{\eta\eta}^{-1}U_\eta)$（$U_\eta$が$\theta$を含まないとき）。$A_{\theta\eta}=0$なら局外母数の推定は1次の漸近分散に響かない（十分条件）。
+\item ロジスティックの観測確率を最尤推定すると、MAR・正しいモデル・有界な$X$などの下で、IPW推定量の漸近分散は真の確率を使う場合以下になる。推定法を変えるとこの結論は成り立たないことがある。
+\item 識別の仮定と推定の仮定は別の表に書く。
+\end{itemize}
+\end{summarybox}
+
+\section{演習}\label{sec:01-ex}
+
+Aは定義や定理を1回当てはめる問題、Bは道具を選ぶ問題、Cは証明や構成をする問題、Dは答えが1つに決まらない問題である。
+
+\begin{enshu}\label[enshu]{enshu:01-A1}\Nan{A}（目安10分。道具：\cref{thm:01-z}）\quad
+$(X_i,Y_i)$は独立同分布で2次の積率をもち、$\E X=2$、$\E Y=6$、$\Var X=1$、$\Var Y=9$、$\Cov(X,Y)=1.5$である。$\theta=\E Y/\E X$を$\hat\theta=\bar Y/\bar X$で推定する。$\hat\theta$を推定方程式の解として書き、影響関数と漸近分散を求めよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:01-A2}\Nan{A}（目安10分。道具：\cref{prop:01-var}）\quad
+25の施設から16人ずつ調べる。$Y_{ij}=\mu+b_i+\varepsilon_{ij}$、$b_i,\varepsilon_{ij}$は平均$0$ですべて独立、$\Var b_i=2$、$\Var\varepsilon_{ij}=18$である。全体の平均$\bar Y$の分散、有効な標本の大きさ（独立な観測なら何人分か）、施設の数を固定して$16$を大きくしたときの分散の極限を求めよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:01-A3}\Nan{A}（目安10分。道具：\cref{ex:01-size}の考え方）\quad
+クラスタの大きさ$N$は確率$2/3$で$2$、確率$1/3$で$8$である。$N$を与えたときの各測定値の平均は、$N=2$なら$3$、$N=8$なら$6$である。「クラスタを1つ選んでその平均を取る」estimandと、「測定を1つ選ぶ」estimand（$\E\sum_jY_j/\E N$）を求めよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:01-B1}\Nan{B}（目安25分。道具：\cref{thm:01-stack}）\quad
+$X\in\{0,1\}$（確率半々）、治療$A\in\{0,1\}$は$\Prob(A=1\mid X=0)=1/4$、$\Prob(A=1\mid X=1)=1/2$。潜在結果$Y(1)$は$X$を与えると$A$と独立で、$\E[Y(1)\mid X=x]=2,4$（$x=0,1$）、$\Var(Y(1)\mid X=x)=1$である。観測は$(X,A,AY(1))$の独立な$K$組。$\theta=\E Y(1)$を$\hat\theta=K^{-1}\sum A_iY_i/\hat e(X_i)$で推定する。ここで$\hat e(x)$は$X=x$の群で$A=1$の割合である。$(\theta,e_0,e_1)$の積み上げ推定方程式を書き、影響関数を求め、真の$e(x)$を使う場合と漸近分散を比べよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:01-B2}\Nan{B}（目安20分。道具：\cref{thm:01-stack,kei:01-orth}）\quad
+$Y_i$は独立同分布で6次の積率をもち、平均$\mu$、分散$\sigma^2>0$、中心積率$\mu_k=\E(Y-\mu)^k$とする。$\mu$を$\bar Y$で推定してから、(a) 分散$\sigma^2$を$K^{-1}\sum(Y_i-\bar Y)^2$で、(b) $\mu_3$を$K^{-1}\sum(Y_i-\bar Y)^3$で推定する。それぞれの影響関数を求め、$\mu$の推定が漸近分散に影響するか判定せよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:01-B3}\Nan{B}（目安20分。道具：\cref{thm:01-cluster,kei:01-smallK}）\quad
+4つの病院で100人ずつ調べ、イベントが$10,20,30,40$件起きた。患者単位の割合$p$をクラスタを単位に推定する。$\hat p$と、サンドイッチ分散による標準誤差、全員を独立とみた標準誤差を求め、両者の比の2乗を求めよ。さらに$K/(K-1)$倍の補正をした標準誤差と、自由度$3$の$t$分布を使った95\%信頼区間を求めよ（病院ごとの割合は独立同分布とする）。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:01-B4}\Nan{B}（目安20分。道具：\cref{prop:01-shift}）\quad
+\cref{ex:01-weight}の重み$w(n;\eta)=n/\{1+(n-1)\eta\}$を使う。$N$は確率半々で$2$か$4$で、$\E[\bar Y\mid N=2]=1$、$\E[\bar Y\mid N=4]=3$とする。根$\theta(\eta)$を$\eta=0,1/2,1$で求め、$\theta'(\eta)$を求めよ。$\eta=0$で\cref{prop:01-shift}の式と一致することを確かめよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:01-C1}\Nan{C}（目安50分。道具：\cref{thm:01-stack,kei:01-orth,prop:01-shift}）\quad
+$g(z)=z/\sqrt{1+z^2}$とし、$\theta$を$\E g\{(Y-\theta)/\eta_0\}=0$の根とする。$\eta>0$は$\theta$を使わずに別の推定方程式から推定される尺度で、$\hat\eta\to\eta_0$とする。$Y$は2次の積率をもつ。
+(a) $Y$の分布が$\theta_0$について対称なら、$U_\theta=g\{(y-\theta)/\eta\}$で$A_{\theta\eta}=0$になることを示し、$A_{\theta\theta}>0$を確かめよ。
+(b) $\eta_0=1$で、$Y$は確率$4/7$で$-3/4$、確率$3/7$で$4/3$をとる。$\theta_0=0$を確かめ、$A_{\theta\eta}$と$A_{\theta\theta}$を求め、$\eta$を少し変えたときの根の変化率$D\theta(1)$を求めよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:01-C2}\Nan{C}（目安50分。道具：\cref{thm:01-ipw}の式と直交射影）\quad
+\cref{thm:01-ipw}の(H1)--(H7)を仮定する。共変量を$X=(X_1\transp,X_2\transp)\transp$に分け、真の$\eta_0$の第2の部分が$0$であるとする。小さいモデル（$X_1$だけで最尤推定）の漸近分散$V_1$、大きいモデル（$X$全部）の漸近分散$V_2$、真の確率の$V_{\mathrm{known}}$について、$V_2\le V_1\le V_{\mathrm{known}}$を示せ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:01-C3}\Nan{C}（目安60分。道具：\cref{thm:01-cluster}とコーシー・シュワルツの不等式）\quad
+$Y_{ij}=\mu+b_i+\varepsilon_{ij}$（$b,\varepsilon$は平均$0$で独立、分散$\sigma_b^2>0,\sigma^2>0$）で、$N_i\in\{1,\dots,m\}$は$(b,\varepsilon)$と独立とする。$\hat\mu_w=\sum w(N_i)\bar Y_i/\sum w(N_i)$（$w>0$）の漸近分散を求めよ。漸近分散を最小にする$w$を求め、$\sigma_b^2=1$、$\sigma^2=9$、$N=1$と$N=9$が半々のときの$w\equiv1$、$w(n)=n$、最適な$w$の漸近分散を比べよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:01-D1}\Nan{D}（目安数時間）\quad
+$K$人のそれぞれについて、個人差のあるドリフトをもつOU過程$\dd X_i(t)=-\beta_i(X_i(t)-\alpha_i)\,\dd t+\sigma\,\dd W_i(t)$を、時刻$\Delta,2\Delta,\dots,n\Delta$で観測する（$\beta_i>0$。$(\alpha_i,\beta_i,W_i,X_i(0))$は個人ごとに独立同分布）。離散観測の推定関数（たとえば遷移密度のスコア）について、「クラスタ」にあたるものは何か、$K$、$n$、$\Delta$のどれを無限大や$0$にすると何が推定できるかを論じよ。
+\end{enshu}

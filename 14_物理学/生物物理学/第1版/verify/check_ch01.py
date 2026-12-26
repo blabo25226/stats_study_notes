@@ -278,9 +278,14 @@ def metric(L1, L2):
 G0 = metric(10, 10)
 close(G0[0, 0], 14.00, 1e-3)
 close(G0[0, 1], 6.38, 1e-3)
-om0 = 7 / 1200
-close(om0 / (4 * math.pi * math.sqrt(np.linalg.det(G0))), 3.73e-5, 2e-3)
-close(om0 / (16 * G0[0, 0]), 2.60e-5, 3e-3)
+# 中心での回転 dA2/dL1 - dA1/dL2 を、展開しない 3x3 の中心差分で求める
+e_ = 1e-4
+om0 = (velocities(10 + e_, 10, 0, 1)[0] - velocities(10 - e_, 10, 0, 1)[0]
+       - velocities(10, 10 + e_, 1, 0)[0] + velocities(10, 10 - e_, 1, 0)[0]) / (2 * e_)
+close(om0, 6.30e-3, 1e-3)
+close(om0 / (7 / 1200), 1.08, 2e-3)
+close(om0 / (4 * math.pi * math.sqrt(np.linalg.det(G0))), 4.03e-5, 2e-3)
+close(om0 / (16 * G0[0, 0]), 2.81e-5, 3e-3)
 ev, Q_ = np.linalg.eigh(G0)
 Gmh = Q_ @ np.diag(ev**-0.5) @ Q_.T
 
@@ -318,6 +323,12 @@ def oval(R):
 
 
 from scipy.optimize import brentq
+
+# 小さい道の dX/l^2 が、上の小振幅の値と一致する
+for path_, lim in ((square(0.05), om0 / (16 * G0[0, 0])),
+                   (oval(0.3), om0 / (4 * math.pi * math.sqrt(np.linalg.det(G0))))):
+    l_, x_, _, _ = loop(path_, 400)
+    close(x_ / l_**2, lim, 2e-3)
 
 for h, ell, Xs, Xe, amp_, ratio in ((1, 29.9, 0.0255, 0.0366, 1.43, 0.12), (2, 59.9, 0.105, 0.154, 2.86, 0.14)):
     ls, xs_, _, _ = loop(square(h), 400)
