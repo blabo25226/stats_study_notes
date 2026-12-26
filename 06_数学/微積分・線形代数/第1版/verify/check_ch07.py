@@ -95,7 +95,9 @@ check("A2 S^-1 A S = diag(1+2i,1-2i)", sp.simplify(Sx.inv() * A2 * Sx) == sp.dia
 
 # (10) 演習 A3
 N3 = sp.Matrix([[0, 1], [0, 0]])
-check("A3(2) N0^2=0（B^2=N0 の反例の本文は証明で示す）", (N3**2) == sp.zeros(2))
+b11, b12, b21, b22 = sp.symbols("b11 b12 b21 b22")
+Bg = sp.Matrix([[b11, b12], [b21, b22]])
+check("A3(2) B^2=N0 の解はない", sp.solve(list(Bg**2 - N3), [b11, b12, b21, b22], dict=True) == [])
 A3 = sp.Matrix([[0, -1], [1, 0]])
 check("A3(3) A^2=-I", A3**2 == -sp.eye(2))
 check("A3(3) A^4=I", A3**4 == sp.eye(2))
@@ -113,7 +115,9 @@ check("B3 (I-A)Sn = I（近似）", np.allclose((np.eye(2) - Ab) @ Sn, np.eye(2)
 check("B3 逆行列と一致", np.allclose(np.linalg.inv(np.eye(2) - Ab), Sn, atol=1e-12))
 
 # (12) 演習 B4
-check("B4(1) det(A)^2 = det(-I) = -1 は3次で不可能（符号）", (-1) ** 3 == -1)
+G = sp.Matrix(3, 3, sp.symbols("g0:9"))
+check("B4(1) det(G^2)=det(G)^2（3次）", sp.expand((G**2).det() - G.det() ** 2) == 0)
+check("B4(1) det(-I_3)=-1", (-sp.eye(3)).det() == -1)
 
 # (13) 演習 C2: x^m - 1 は重根をもたない（m=1..12）
 for m in range(1, 13):
@@ -150,5 +154,61 @@ for delta in [1e-2, 1e-4, 1e-6]:
     # 基準: 対称（正規）行列では d(spec(A+E), spec A) <= ||E||_2 （Weyl の不等式）。ここでは 10 δ を許容値とする
     tol = 10 * delta * np.linalg.norm(E0, 2)
     check("連続性 δ=%g: 距離 %.2e <= %.2e" % (delta, dd, tol), dd <= tol)
+
+# (16) 定理の個数の式: 行列の階数から d_k と n_{λ,l} を計算する
+def block_counts(A, lam):
+    n_ = A.rows
+    M_ = A - lam * sp.eye(n_)
+    d = [n_ - (M_**k).rank() if k else 0 for k in range(n_ + 2)]
+    return {l: (d[l] - d[l - 1]) - (d[l + 1] - d[l]) for l in range(1, n_ + 1)}
+
+
+c = block_counts(J_B1, 2)
+check("B1 n_{2,1}=1, n_{2,2}=1, n_{2,l}=0 (l>=3)", c == {1: 1, 2: 1, 3: 0, 4: 0})
+check("B1 固有値1の細胞は大きさ1が1個", block_counts(J_B1, 1) == {1: 1, 2: 0, 3: 0, 4: 0})
+check("A1 固有値2の細胞は大きさ2が1個", block_counts(A1, 2) == {1: 0, 2: 1, 3: 0})
+Aeps = sp.Matrix([[0, sp.Rational(1, 100)], [0, 0]])
+check("反例: A_eps の Ker の次元は 1, 2", [2 - (Aeps**k).rank() for k in (1, 2)] == [1, 2])
+check("反例: A_eps の細胞は大きさ2が1個", block_counts(Aeps, 0) == {1: 0, 2: 1})
+
+
+# (17) 演習 B2 の円板: 行列から中心と半径を計算する
+def disks(A):
+    return [(A[i, i], sum(abs(A[i, j]) for j in range(A.cols) if j != i)) for i in range(A.rows)]
+
+
+dk = disks(M)
+check("B2 中心と半径", dk == [(5, 1), (0, 2), (-5, 1)])
+check("B2 円板は互いに交わらない", all(abs(a - b) > r + s for (a, r), (b, s) in itertools.combinations(dk, 2)))
+evM = np.linalg.eigvalsh(np.array(M.tolist(), dtype=float))
+check("B2 各円板に1個", all(sum(abs(v - float(a)) <= float(r) for v in evM) == 1 for a, r in dk))
+check("ゲルシュゴリンの図の円板", disks(sp.Matrix([[4, 1, 0], [1, 0, sp.Rational(1, 2)], [0, sp.Rational(1, 2), -3]]))
+      == [(4, 1), (0, sp.Rational(3, 2)), (-3, sp.Rational(1, 2))])
+
+# (18) 広義固有空間と射影の例
+Ag = sp.Matrix([[2, 1, 1], [0, 2, 1], [0, 0, 3]])
+Mg = Ag - 2 * sp.eye(3)
+check("例: M^2=M^3", Mg**2 == sp.Matrix([[0, 0, 2], [0, 0, 1], [0, 0, 1]]) and Mg**3 == Mg**2)
+check("例: dim Ker M=1, dim Ker M^3=2", 3 - Mg.rank() == 1 and 3 - (Mg**3).rank() == 2)
+P2 = -(Ag - sp.eye(3)) * (Ag - 3 * sp.eye(3))
+P3 = Mg**2
+check("例: c1 q1 + c2 q2 = 1", sp.expand((x - 2) ** 2 - (x - 1) * (x - 3)) == 1)
+check("例: P2", P2 == sp.Matrix([[1, 0, -2], [0, 1, -1], [0, 0, 0]]))
+check("例: P2+P3=I, P2P3=0, 冪等", P2 + P3 == sp.eye(3) and P2 * P3 == sp.zeros(3) and P2**2 == P2 and P3**2 == P3)
+check("例: E_3 は (2,1,1)", (Ag - 3 * sp.eye(3)) * sp.Matrix([2, 1, 1]) == sp.zeros(3, 1) and P3.rank() == 1)
+
+# (19) よくある誤りの例と、正規でない B_eps
+Ad = sp.diag(1, 0)
+check("tr の例: f(A)=diag(1,-1)", 2 * Ad - Ad.trace() * sp.eye(2) == sp.diag(1, -1))
+for n_ in (2, 4):
+    Bm = sp.zeros(n_, n_)
+    for i in range(n_ - 1):
+        Bm[i, i + 1] = 1
+    Bm[n_ - 1, 0] = e
+    ep = sp.Symbol("epsilon")
+    Br = Bm.subs(e, sp.Symbol("p", positive=True))
+    p_ = sp.Symbol("p", positive=True)
+    check("B_eps B_eps^* (n=%d)" % n_, Br * Br.T == sp.diag(*([1] * (n_ - 1) + [p_**2])))
+    check("B_eps^* B_eps (n=%d)" % n_, Br.T * Br == sp.diag(*([p_**2] + [1] * (n_ - 1))))
 
 print("all checks passed")

@@ -166,4 +166,23 @@ V = x ** (-p)
 LV = (mu_ * x + r) * V.diff(x) + (s * x + qq) ** 2 / 2 * V.diff(x, 2)
 assert sp.simplify(LV - p * V * (-mu_ - r / x + (p + 1) / 2 * (s + qq / x) ** 2)) == 0
 
+# 例題（長さの2乗では判定できない行列）：式の Q と数値解を比べる
+for s_ in [0.0, 0.8, 1.3]:
+    A_ = np.array([[-1, 4], [0, -1.0]])
+    al = 1 - s_**2 / 2
+    op = np.kron(A_.T, np.eye(2)) + np.kron(np.eye(2), A_.T) + s_**2 * np.eye(4)
+    Qn = np.linalg.solve(op, -np.eye(2).ravel()).reshape(2, 2)
+    Qf = np.array([[1 / (2 * al), 1 / al**2], [1 / al**2, 1 / (2 * al) + 4 / al**3]])
+    assert np.allclose(Qn, Qf) and np.all(np.linalg.eigvalsh(Qf) > 0)
+    close(np.linalg.det(Qf), 1 / (4 * al**2) + 1 / al**4)
+    assert -1 - s_**2 / 2 <= -1 / (2 * np.linalg.eigvalsh(Qf)[-1])
+assert np.allclose(np.linalg.eigvalsh(np.array([[-2, 4], [4, -2.0]])), [-6, 2])
+# 尺度関数による V：LV=0 を差分商で確かめる
+from scipy.integrate import quad as _q
+V_ = lambda y: _q(lambda z: z**2 * np.exp(-z**2), 0, abs(y), epsabs=1e-14, epsrel=1e-14)[0]
+for x_ in [0.4, 1.1]:
+    close(Lnum(V_, lambda y: -y + y**3, lambda y: y, x_, h=1e-3), 0.0, 1e-4)
+assert [round(1 / norm.sf(v)) for v in (0, 2, 3)][:2] == [2, 44]
+close(1 / 0.0013, 770, 2e-2)
+
 print("check_ch07: all assertions passed")

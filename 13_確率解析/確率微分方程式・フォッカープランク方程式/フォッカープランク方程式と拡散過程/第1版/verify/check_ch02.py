@@ -246,4 +246,48 @@ ok(True, "C1: r(y) <= y^-(delta+1)/2")
 for y, val in ((0.0, 0.500), (0.5, 0.988), (1.2, 0.159)):
     q = quad(lambda x: norm.pdf(y - x, 0, 0.2), 0, 1, points=[min(max(y, 0), 1)])[0]
     ok(abs(q - val) < 6e-4, f"uniform smoothing y={y}")
+# ---- S(t) = P(t<zeta) と P(t<tau_5) の差: 端を R=7, 10 に広げ、差が 1/R^2 に比例するとして外挿 ----
+S7 = survival(7.0, dx=0.004, dt=0.001)
+S10 = survival(10.0, dx=0.002, dt=0.001)
+for t, val, tol in zip((0.5, 1, 2, 4), (0.976, 0.690, 0.266, 0.038), (6e-4,) * 4):
+    ext = S10[t] + (S10[t] - S7[t]) * (1 / 100) / (1 / 49 - 1 / 100)
+    print("S(t) extrapolated", t, round(float(ext), 4))
+    assert S5[t] < S7[t] < S10[t] < ext and abs(ext - val) < tol, (t, ext)
+ok(True, "S(t) row of table (R-extrapolation)")
+
+# ---- 95% 信頼区間の半幅 (M = 100000) ----
+for s_, hw in ((0.9724, 0.0010), (0.6891, 0.0029), (0.2663, 0.0027), (0.0394, 0.0012),
+               (0.9705, 0.0010), (0.6792, 0.0029), (0.2630, 0.0027)):
+    assert abs(1.96 * np.sqrt(s_ * (1 - s_) / 1e5) - hw) < 6e-5, s_
+ok(1.96 * np.sqrt(0.25 / 1e5) <= 0.0031, "95% CI half widths")
+
+# ---- cex:02-cubic-noise: X^x_t <= 3 M_t + 2/sqrt(t)、x について単調（後退オイラー法） ----
+n_t, dt_ = 2000, 1e-3
+x0 = np.array([1.0, 10.0, 100.0, 1e3, 1e4])
+for _ in range(20):
+    Wp = np.concatenate([[0], np.cumsum(np.sqrt(dt_) * rng.standard_normal(n_t))])
+    X = x0.copy()
+    Mt = 0.0
+    for k in range(1, n_t + 1):
+        rhs_ = X + Wp[k] - Wp[k - 1]
+        Z_ = rhs_.copy()
+        for _it in range(60):  # z + dt z^3 = rhs をニュートン法で解く
+            Z_ -= (Z_ + dt_ * Z_**3 - rhs_) / (1 + 3 * dt_ * Z_**2)
+        X = Z_
+        Mt = max(Mt, abs(Wp[k]))
+        assert np.all(np.diff(X) >= -1e-12)
+        if k % 100 == 0:
+            assert np.all(X <= 3 * Mt + 2 / np.sqrt(k * dt_)), (k, X)
+ok(True, "cubic with noise: monotone in x and uniformly bounded")
+
+# ---- cex:02-tych: |g^(k)(s)| <= k! (10/s)^k と円周上の Re z^-2 >= 1/(2 s^2) ----
+zs = 1 + 0.1 * np.exp(1j * np.linspace(0, 2 * np.pi, 2001))
+ok(np.all((zs**-2).real >= 0.5) and 0.21 / 0.81 < 0.5, "Tychonoff: circle estimate")
+ss_ = sy.symbols("s", positive=True)
+gk = sy.exp(-1 / ss_**2)
+for k in range(9):
+    for sv in (0.2, 0.5, 1, 3, 20):
+        assert abs(float(gk.subs(ss_, sy.Rational(str(sv))).evalf(30))) <= float(sy.factorial(k)) * (10 / sv) ** k
+    gk = sy.diff(gk, ss_)
+ok(True, "Tychonoff: derivative bound (k<=8)")
 print("ALL PASS")

@@ -1,0 +1,904 @@
+\setcounter{chapter}{16}
+\chapter{楕円型境界値問題の弱解と変分法}\label{ch:17}
+
+力が不連続に掛かった弦や膜の形は、2回微分できない。それでも方程式の解と呼ぶには、どう言い直せばよいか。これがこの章の最初の問いである。両端を固定した長さ $1$ の弦に、左半分だけ一様な力を掛ける。高さ $u$ は
+\[
+-u''=f,\qquad u(0)=u(1)=0,\qquad f=\ind_{(0,1/2)}
+\]
+で決まると考える。右辺が $x=\frac12$ で跳ぶので、$u''$ は $\frac12$ で定まらない。それでも、左右で別々に解き、$\frac12$ で高さと傾きがつながるようにすると
+\begin{equation}\label{eq:17-load}
+u(x)=\begin{cases}\dfrac38x-\dfrac12x^2&(0\le x\le\frac12),\\[2mm]\dfrac18(1-x)&(\frac12\le x\le1)\end{cases}
+\end{equation}
+が得られる。$x=\frac12$ で両側の値は $\frac1{16}$、両側の傾きは $-\frac18$ で、$u$ は $C^1$ 級だが $C^2$ 級ではない（\cref{fig:17-load}）。方程式を各点で要求する限り、この $u$ は解ではない。ところが、方程式の両辺に試験関数 $\varphi\in C_c^\infty(0,1)$ を掛けて積分し、部分積分を1回だけ行った式
+\begin{equation}\label{eq:17-loadweak}
+\int_0^1u'\varphi'\,\dd x=\int_0^1f\varphi\,\dd x
+\end{equation}
+には $u''$ が現れない。\cref{eq:17-load}の $u$ はこの式を満たす。実際、$(0,\frac12)$ と $(\frac12,1)$ に分けて部分積分すると、$\frac12$ に出る2つの境界の項は $u'$ の連続性で打ち消し合う。この章では、\cref{eq:17-loadweak}の形を「解」の定義にする。これを\emphx{弱解}（weak solution）という。定義を緩めると、解があるか、ただ1つか、実はどれほど滑らかか、を改めて調べなければならない。この章はその3つに順に答える。
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=4.2cm,y=1cm]
+\begin{scope}
+\draw[->](-0.05,0)--(1.15,0) node[right]{$x$};
+\draw[->](0,-0.2)--(0,1.4) node[above]{$f$};
+\draw[very thick,bkred](0,1)--(0.5,1);
+\draw[very thick,bkred](0.5,0)--(1,0);
+\draw[dashed](0.5,0)--(0.5,1);
+\node[below] at (0.5,0){$\frac12$};\node[below] at (1,0){$1$};\node[left] at (0,1){$1$};
+\end{scope}
+\begin{scope}[xshift=5.6cm]
+\draw[->](-0.05,0)--(1.15,0) node[right]{$x$};
+\draw[->](0,-0.2)--(0,1.4) node[above]{$u$};
+\draw[very thick,bkblue,domain=0:0.5,samples=30] plot(\x,{16*(0.375*\x-0.5*\x*\x)});
+\draw[very thick,bkblue](0.5,1)--(1,0);
+\draw[dashed](0.5,0)--(0.5,1);
+\node[below] at (0.5,0){$\frac12$};\node[below] at (1,0){$1$};\node[left] at (0,1){$\frac1{16}$};
+\end{scope}
+\end{tikzpicture}
+\caption{不連続な力（左）と、弦の形（右）。$u$ の傾きは連続だが、2階の導関数は $\frac12$ で $-1$ から $0$ に跳ぶ}\label{fig:17-load}
+\end{figure}
+
+\begin{goalbox}
+\begin{enumerate}[leftmargin=1.8em]
+\item ディリクレ、ノイマン、ロビンの境界値問題を弱い形に書き直し、滑らかな場合に元の問題と同じであることを示せる。
+\item ラックス・ミルグラムの定理とゴルディングの不等式を使って、弱解の存在と一意性を判定できる。
+\item 強圧的でない場合に、フレドホルムの交代定理で解ける条件を書ける。対称な場合は、固有値の列、固有関数の正規直交基底、min-max の公式、エネルギー最小との同値を使える。
+\item ガレルキン法の誤差をセアの補題で評価し、1次元の有限要素法の収束の次数を導ける。
+\item 係数がリプシッツ連続なら弱解が内部で $H^2$ に入ることを差分商で示し、凹角のある領域では境界まで $H^2$ にならないことを説明できる。
+\item 弱解に対する最大値原理を、仮定を付けて使える。
+\end{enumerate}
+\end{goalbox}
+
+\paragraph{前提}
+第16章（ソボレフ空間）。M7-I の第3章（射影定理、リースの表現定理、ラックス・ミルグラムの定理）、第4章（有界逆写像定理）、第7章（弱収束）、第8章（コンパクト作用素とフレドホルムの交代定理）。測度論は PR1 の収束定理。使い道の節では M4 第3章（グリーンの恒等式）と PR6 第10章（平均の脱出時間）を参照する。
+
+\paragraph{この章で注意する誤り}
+\begin{itemize}
+\item P21：「$H^1$ の関数は連続である」。2次元以上では偽なので、境界の値や各点の不等式は、トレースか $H^1_0$ への所属で述べる（\cref{sec:17-max}）。
+\item P23：「$H^1\subset L^2$ はいつもコンパクト」。交代定理と固有値の列には、領域の有界性（$H^1$ では境界の正則性も）が要る（\cref{cex:17-wholeline}）。
+\item P24：ポアンカレの不等式には、境界値 $0$ か平均 $0$ の条件と、領域の条件の両方が要る（\cref{cex:17-compat}）。
+\item P25：「ラックス・ミルグラムの定理には対称性が要る」「ゴルディングの不等式があれば一意に解ける」。どちらも誤り（\cref{thm:17-dir}、\cref{cex:17-resonance}）。
+\item P26：「$f\in L^2$ なら弱解は $H^2$」。内部では係数がリプシッツなら正しいが、境界までは領域の条件が要る（\cref{cex:17-corner}）。
+\end{itemize}
+
+\paragraph{この章の記号}
+$\Omega$ は $\R^n$ の空でない開集合で、有界性、連結性、境界の正則性は主張ごとに書く。関数は複素数値を許し、内積 $\langle u,v\rangle=\int_\Omega u\bar v\,\dd x$ は第1変数について線形である。
+\begin{center}
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+記号 & 意味 \\
+\midrule
+$\norm u$、$\norm u_{H^1}$ & $L^2(\Omega)$ のノルムと、$\norm u_{H^1}^2=\norm u^2+\norm{\nabla u}^2$。$\norm\cdot_2$ とも書く \\
+$A=(a_{ij})$、$b=(b_i)$、$c$ & 実数値の有界可測な係数。$(A\xi)_i=\sum_ja_{ij}\xi_j$ \\
+$\theta$ & 楕円性の定数（$\xi\transp A\xi\ge\theta\abs\xi^2$） \\
+$\Lambda$、$b_\infty$、$c_\infty$ & $A(x)$ の行列ノルム、$\abs{b(x)}$、$\abs{c(x)}$ の本質的上限。$c^-_\infty$ は $\max(-c,0)$ の本質的上限 \\
+$a(u,v)$、$a^*(u,v)$ & \cref{eq:17-form} の形式と、$a^*(u,v)=\overline{a(v,u)}$。$A$ の成分 $a_{ij}$ とは引数の有無で区別する \\
+$M$、$\alpha$ & 形式の有界性の定数と強圧性の定数 \\
+$C_P$ & ポアンカレ定数（$\norm u\le C_P\norm{\nabla u}$、$u\in H^1_0(\Omega)$） \\
+$\gamma u$ & 境界へのトレース（第16章）。摩擦係数などの意味では使わない \\
+$\kappa$ & ロビンの条件の境界の係数 \\
+$\nu$、$\dd S$ & 外向き単位法線と、境界の面積要素 \\
+$u^+$、$u^-$ & $\max(u,0)$、$\max(-u,0)$ \\
+\bottomrule
+\end{tabularx}
+\end{center}
+$\lambda$ は固有値、$\mu$ はずらしの定数（\cref{sec:17-fred} 以降）、$h$ は差分の幅と要素の長さに使う。$\alpha$ は強圧性の定数のほか、\cref{sec:17-reg} の角の問題では指数 $\pi/\omega$ に使い、その場で断る。
+
+\paragraph{証明なしに使う事実}
+次は番号で引用し、証明し直さない。
+\begin{enumerate}[label=(K\arabic*),leftmargin=2.6em]
+\item PR1：優収束定理（定理5.16）、フビニの定理（定理6.12）、ディンキンの $\pi$-$\lambda$ 定理（定理1.18）。
+\item M7：射影定理（定理3.10）、リースの表現定理（定理3.28）、ラックス・ミルグラムの定理（定理3.35）、完全正規直交系の条件（定理3.19）、三角関数系の完全性（命題3.22）、有界逆写像定理（定理4.9）、$L^p$ のヘルダーの不等式と a.e. 収束する部分列（定理5.2、定理5.6）、弱極限のノルム（命題7.2）、有界列の弱収束する部分列（系7.23）、コンパクト作用素の基本性質（定理8.2）、フレドホルムの交代定理（定理8.15）、コンパクト自己共役作用素のスペクトル定理（定理8.20）。
+\item 第16章：\cref{lem:16-fund,prop:16-complete,lem:16-comm,lem:16-const,thm:16-ac,thm:16-1d,thm:16-ms,cor:16-embed,thm:16-rellich,thm:16-p1,thm:16-p2,thm:16-best,cor:16-rect}、零拡張（\cref{prop:16-zero}）、グリーンの公式（\cref{thm:16-green}）、$H^{-1}$（\cref{def:16-hm1}）。
+\item このほかの引用：有界なリプシッツ領域のトレース（\cref{thm:16-bdtrace}。有界性と核が $H^1_0$ であること）と、\cref{thm:17-bdreg,thm:17-schauder,thm:17-weyl,thm:17-simple}。$H^1$ の場合の\cref{thm:16-rellich}は、第16章で引用した拡張定理（\cref{thm:16-ext}）を使っている。
+\end{enumerate}
+
+% ======================================================
+\section{弱定式化}\label{sec:17-weak}
+
+\subsection{方程式と形式}
+
+考える方程式は、2階の楕円型方程式
+\begin{equation}\label{eq:17-L}
+Lu:=-\nabla\cdot(A\nabla u)+b\cdot\nabla u+cu=f\qquad(x\in\Omega)
+\end{equation}
+である。$A=I$（単位行列）、$b=0$、$c=0$ なら、ポアソン方程式 $-\Delta u=f$ になる。弦と同じように、両辺に $\bar v$ を掛けて積分し、主要部だけを1回部分積分した式を考える。そこに現れるのが、次の形式である。
+\begin{equation}\label{eq:17-form}
+a(u,v)=\int_\Omega\Bigl((A\nabla u)\cdot\overline{\nabla v}+(b\cdot\nabla u)\,\bar v+c\,u\,\bar v\Bigr)\dd x .
+\end{equation}
+$a(u,v)$ は $u$ について線形、$v$ について共役線形である。1階微分しか使わないので、$u,v\in H^1(\Omega)$ で意味をもつ。
+
+\begin{pointbox}[係数の仮定 (E)]
+この章で\textbf{仮定 (E)} というときは、次の2つを指す。
+\begin{itemize}
+\item[(E1)] $a_{ij},b_i,c$ は $\Omega$ の上の実数値の有界可測関数である。$A$ の対称性は仮定しない。
+\item[(E2)] \emphx{一様楕円性}（uniform ellipticity）：定数 $\theta>0$ があって、a.e. の $x$ とすべての $\xi\in\R^n$ で $\xi\transp A(x)\,\xi\ge\theta\abs\xi^2$ である。
+\end{itemize}
+\end{pointbox}
+
+$A$ が実行列なので、複素ベクトル $\zeta=\xi+i\eta$ でも $\operatorname{Re}\,(A\zeta)\cdot\bar\zeta=\xi\transp A\xi+\eta\transp A\eta\ge\theta\abs\zeta^2$ となる。楕円性を複素数値の関数にそのまま使えるのは、この等式による。
+
+\begin{hodai}[形式の有界性]\label{lem:17-bdd}
+(H1) (E1) が成り立つとする。$u,v\in H^1(\Omega)$ で $\abs{a(u,v)}\le M\norm u_{H^1}\norm v_{H^1}$（$M=\Lambda+b_\infty+c_\infty$）。\Shoumei
+\end{hodai}
+\begin{proof}
+(H1) とコーシー・シュワルツの不等式より、$\abs{a(u,v)}\le\Lambda\norm{\nabla u}\norm{\nabla v}+b_\infty\norm{\nabla u}\norm v+c_\infty\norm u\norm v$。$\norm{\nabla u}$、$\norm u$ はどれも $\norm u_{H^1}$ 以下である。
+\end{proof}
+
+$F\in H^{-1}(\Omega)$ は $H^1_0(\Omega)$ の上の\emph{線形}な汎関数である（\cref{def:16-hm1}）。$a(u,v)$ は $v$ について共役線形なので、右辺には $F(\bar v)$ を置く。$v\mapsto F(\bar v)$ は共役線形で、$\norm{\bar v}_{H^1}=\norm v_{H^1}$ より同じノルム $\norm F_{-1}$ をもつ。$f\in L^2(\Omega)$ なら $F(\bar v)=\int_\Omega f\bar v$ である。
+
+\begin{teigi}[ディリクレ問題の弱解]\label{def:17-dir}
+仮定 (E) のもとで、$F\in H^{-1}(\Omega)$ とする。$u\in H^1_0(\Omega)$ が
+\begin{equation}\label{eq:17-weakD}
+a(u,v)=F(\bar v)\qquad(v\in H^1_0(\Omega))
+\end{equation}
+を満たすとき、$u$ を $Lu=F$、$u|_{\partial\Omega}=0$ の\emphx{弱解}という。境界値が $g$ の場合は、$g$ を内部に延ばした $G\in H^1(\Omega)$ を与え、$u-G\in H^1_0(\Omega)$ で\cref{eq:17-weakD}を満たすものを弱解という。
+\end{teigi}
+
+冒頭の\cref{eq:17-load}は $H^1_0(0,1)$ に入り、弱解である。一方、$(0,1)$ の上の階段関数 $\ind_{(0,1/2)}$ は弱微分をもたない（\cref{reidai:16-abs}と同じ理由）ので、$H^1$ に入らず、弱解の候補にもならない。定義の中の「境界値 $0$」は、各点の値ではなく、\emphx{空間 $H^1_0$ に入ること}で表している。
+
+次の補題は、この章で何度も使う。
+
+\begin{hodai}[コンパクトな台をもつ関数]\label{lem:17-compact}
+(H1) $u\in H^1(\Omega)$、(H2) コンパクト集合 $K\subset\Omega$ があって、$K$ の外で $u=0$（a.e.）とする。このとき $u\in H^1_0(\Omega)$ である。\Shoumei
+\end{hodai}
+\begin{proof}
+$\varepsilon$ が $K$ と $\partial\Omega$ の距離の半分より小さいとする。$u_\varepsilon=\rho_\varepsilon*u$（$u$ は $\Omega$ の外で $0$ とする）は、(H2) より台が $K$ の $\varepsilon$ 近傍に入るので、$C_c^\infty(\Omega)$ の元である。$K$ の $\varepsilon$ 近傍の上では\cref{lem:16-comm}より $\partial_ju_\varepsilon=\rho_\varepsilon*\partial_ju$ で、その外の点の近くでは両辺とも $0$ である。軟化子の近似（M7 定理5.21）より $u_\varepsilon\to u$、$\partial_ju_\varepsilon\to\partial_ju$（$L^2$）である。
+\end{proof}
+
+\subsection{古典解と弱解}
+
+定義を緩めた以上、滑らかな場合に元の問題と同じであることを確かめる必要がある。部分積分を1行ずつ書く。$\Omega$ が有界でリプシッツ境界、$A\in C^1(\overline\Omega)$、$u\in C^2(\overline\Omega)$ とする。ベクトル場 $w=A\nabla u$ は $C^1$ 級である。グリーンの公式（\cref{thm:16-green}）を $w_i$ と $\bar v$（$v\in H^1(\Omega)$）に使うと
+\[
+\int_\Omega(\partial_iw_i)\,\bar v=-\int_\Omega w_i\,\overline{\partial_iv}+\int_{\partial\Omega}w_i\,\overline{\gamma v}\,\nu_i\,\dd S .
+\]
+$i$ について加えて符号を変えると、$-\int(\nabla\cdot w)\bar v=\int w\cdot\overline{\nabla v}-\int_{\partial\Omega}(w\cdot\nu)\overline{\gamma v}$ となる。両辺に $\int(b\cdot\nabla u+cu)\bar v$ を加えれば
+\begin{equation}\label{eq:17-green}
+\int_\Omega(Lu)\,\bar v\,\dd x=a(u,v)-\int_{\partial\Omega}\bigl((A\nabla u)\cdot\nu\bigr)\,\overline{\gamma v}\,\dd S .
+\end{equation}
+この式が、弱定式化のすべての出発点である。境界の項は、\emph{$v$ の境界値}と\emph{$u$ の法線方向の流れ $(A\nabla u)\cdot\nu$} の積である。どちらを $0$ にするかで、境界条件の扱いが分かれる。
+
+\begin{meidai}[古典解と弱解：ディリクレ]\label{prop:17-classD}
+(H1) $\Omega$ は有界でリプシッツ境界の開集合、(H2) 仮定 (E)、$a_{ij}\in C^1(\overline\Omega)$、$b_i,c\in C(\overline\Omega)$、(H3) $f\in C(\overline\Omega)$、(H4) $u\in C^2(\overline\Omega)$ とする。このとき、「$\Omega$ で $Lu=f$、$\partial\Omega$ で $u=0$」と、「$u$ は\cref{def:17-dir}の意味の弱解（$F(\bar v)=\int f\bar v$）」は同値である。\Shoumei
+\end{meidai}
+\begin{proof}
+（古典解 $\Rightarrow$ 弱解）$u\in C(\overline\Omega)\cap H^1(\Omega)$ で境界値が $0$ だから、(H1) と\cref{thm:16-bdtrace}より $\gamma u=0$、したがって $u\in H^1_0(\Omega)$ である。$v\in C_c^\infty(\Omega)$ では\cref{eq:17-green}の境界の項が消え、$a(u,v)=\int f\bar v$。両辺は $v$ について $H^1$ ノルムで連続なので（\cref{lem:17-bdd}）、$v\in H^1_0$ に延びる。
+\par（弱解 $\Rightarrow$ 古典解）$v\in C_c^\infty(\Omega)$ をとると、\cref{eq:17-green}より $\int(Lu-f)\bar v=0$ である。\cref{lem:16-fund}より $Lu=f$（a.e.）で、(H2)〜(H4) より両辺は連続だから、すべての点で等しい。次に $u\in H^1_0$ なので $\gamma u=0$（\cref{thm:16-bdtrace}）、$u$ は $\overline\Omega$ で連続なので $\gamma u=u|_{\partial\Omega}$ である。よって $u|_{\partial\Omega}$ は面積要素について a.e. で $0$ である。リプシッツ境界の相対開集合は正の面積をもつから、連続な $u|_{\partial\Omega}$ はすべての点で $0$ である。
+\end{proof}
+
+ノイマンとロビンの場合には、境界の関数についての基本補題が要る。
+
+\begin{hodai}[境界の基本補題]\label{lem:17-bdfund}
+(H1) $\Omega$ は有界でリプシッツ境界の開集合、(H2) $h\in L^2(\partial\Omega)$、(H3) すべての $\varphi\in C_c^\infty(\R^n)$ で $\int_{\partial\Omega}h\,\varphi\,\dd S=0$ とする。このとき $h=0$（a.e.）である。\Shoumei
+\end{hodai}
+\begin{proof}
+$E\subset\partial\Omega$ を閉集合とし、$\psi_m(x)=\max(0,1-m\operatorname{dist}(x,E))$ とおく。$\psi_m$ はコンパクトな台をもつ連続関数なので、軟化子で一様に近似できる。(H1) より面積は有限で、(H2) より $h\in L^1(\partial\Omega)$ だから、(H3) は $\varphi=\psi_m$ でも成り立つ。$m\to\infty$ で $\psi_m\to\ind_E$（$\partial\Omega$ の各点で）、$\abs{h\psi_m}\le\abs h$ なので、優収束定理より $\int_Eh\,\dd S=0$ である。閉集合の全体は $\pi$-系で $\partial\Omega$ のボレル集合族を生成し、$\int_Eh=0$ を満たすボレル集合の全体は $\lambda$-系である。$\pi$-$\lambda$ 定理より、すべてのボレル集合で $\int_Eh=0$、したがって $h=0$。
+\end{proof}
+
+\begin{meidai}[古典解と弱解：ロビンとノイマン]\label{prop:17-classN}
+\cref{prop:17-classD}の (H1)〜(H4) に加え、(H5) $\kappa,g\in C(\partial\Omega)$（$\kappa$ は実数値）とする。このとき、次は同値である。\Shoumei
+\begin{enumerate}[label=(\alph*),leftmargin=2.4em]
+\item $\Omega$ で $Lu=f$、$\partial\Omega$ で $(A\nabla u)\cdot\nu+\kappa u=g$（法線は a.e. の点で定まるので、a.e. で）。
+\item すべての $v\in H^1(\Omega)$ で
+\begin{equation}\label{eq:17-weakR}
+a(u,v)+\int_{\partial\Omega}\kappa\,u\,\overline{\gamma v}\,\dd S=\int_\Omega f\bar v\,\dd x+\int_{\partial\Omega}g\,\overline{\gamma v}\,\dd S .
+\end{equation}
+\end{enumerate}
+\end{meidai}
+\begin{proof}
+(a)$\Rightarrow$(b)：\cref{eq:17-green}の左辺は $\int f\bar v$、境界の項の $(A\nabla u)\cdot\nu$ は $g-\kappa u$ なので、移項すると\cref{eq:17-weakR}になる。(b)$\Rightarrow$(a)：まず $v\in C_c^\infty(\Omega)$ をとると境界の積分はすべて消え、\cref{prop:17-classD}と同じく $Lu=f$ がすべての点で成り立つ。次に $v=\varphi|_\Omega$（$\varphi\in C_c^\infty(\R^n)$、実数値）をとる。\cref{eq:17-green}の $a(u,v)$ を\cref{eq:17-weakR}に代入し、$\int(Lu)\bar v=\int f\bar v$ を引くと
+\[
+\int_{\partial\Omega}\bigl((A\nabla u)\cdot\nu+\kappa u-g\bigr)\varphi\,\dd S=0 .
+\]
+かっこの中は有界なので $L^2(\partial\Omega)$ に入り、\cref{lem:17-bdfund}より $0$（a.e.）である。
+\end{proof}
+
+\begin{pointbox}[本質的な境界条件と自然な境界条件]
+ディリクレの条件 $u=0$ は、解を探す空間 $H^1_0$ と試験関数の両方に\emph{先に課す}。これを\emphx{本質的境界条件}（essential boundary condition）という。ノイマンとロビンの条件は、空間には課さない。試験関数を $H^1$ 全体にとると、\cref{eq:17-weakR}から\emph{自動的に出る}。これを\emphx{自然境界条件}（natural boundary condition）という。ロビンの $\kappa u$ は形式の側に、$g$ は右辺の側に入る。
+\end{pointbox}
+
+$\Omega=(0,1)$、$A=1$ では、\cref{eq:17-weakR}の境界の積分は両端の値の和 $\kappa_0u(0)\bar v(0)+\kappa_1u(1)\bar v(1)$ で、条件は $-u'(0)+\kappa_0u(0)=g_0$、$u'(1)+\kappa_1u(1)=g_1$ である（外向き法線は $0$ で $-1$、$1$ で $+1$）。
+
+弱い形は、係数が跳ぶ場合にも、そのまま意味をもつ。
+
+\begin{reidai}[材質が変わる弦]\label{reidai:17-jump}
+$(0,1)$ で $p=1$（$x<\frac12$）、$p=2$（$x>\frac12$）とし、$\int_0^1p\,u'v'=0$（$v\in H^1_0$）、$u(0)=0$、$u(1)=1$ を解け。
+\end{reidai}
+\begin{kaitou}{reidai:17-jump}
+境界値は $G(x)=x$ で与え、$u-x\in H^1_0(0,1)$ とする。試験関数を $C_c^\infty(0,1)$ にとると、$pu'$ の弱微分が $0$ である。\cref{lem:16-const}より $pu'=q$（定数、a.e.）で、$u'=q/p$。\cref{thm:16-ac}より $u(1)-u(0)=\int_0^1u'=q\bigl(\frac12+\frac14\bigr)=1$ だから $q=\frac43$。よって
+\[
+u(x)=\tfrac43x\quad(x\le\tfrac12),\qquad u(x)=\tfrac23+\tfrac23\bigl(x-\tfrac12\bigr)\quad(x\ge\tfrac12).
+\]
+傾き $u'$ は $\frac12$ で $\frac43$ から $\frac23$ に跳ぶが、\emph{流れ} $pu'$ は連続である。弱い形は、この接続条件を自分で含んでいる。$p$ が微分できないので、$-(pu')'=0$ を $-pu''-p'u'=0$ と展開してはいけない。
+\end{kaitou}
+
+% ======================================================
+\section{存在と一意性}\label{sec:17-LM}
+
+\subsection{ディリクレ問題：強圧的な場合}
+
+\cref{eq:17-weakD}は「形式 $a$ が汎関数を表す」という式なので、ラックス・ミルグラムの定理（M7 定理3.35）の出番である。要るのは、有界性（\cref{lem:17-bdd}で済んだ）と\emphx{強圧性}（coercivity）$\operatorname{Re}a(u,u)\ge\alpha\norm u_{H^1}^2$ である。楕円性は主要部を下から抑えるが、$b$ と $c$ の項は負になりうる。ポアンカレの不等式で、その負の分を主要部に吸収する。
+
+$\Omega$ が有界なら、\cref{thm:16-p1}より $\norm u\le C\norm{\nabla u}$（$u\in H^1_0$）となる定数があり、その最小のものを $C_P$ とする。$x_1$ 方向の幅が $\ell$ なら $C_P\le\ell/\sqrt2$ である。
+
+\begin{teiri}[ディリクレ問題の弱解]\label{thm:17-dir}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=2.8em]
+\item $\Omega$ は有界な開集合である（境界の正則性は問わない）。
+\item 仮定 (E) が成り立つ。
+\item $\delta:=\theta-b_\infty C_P-c^-_\infty C_P^2>0$。
+\end{enumerate}
+このとき、各 $F\in H^{-1}(\Omega)$ に対し、\cref{eq:17-weakD}の弱解 $u\in H^1_0(\Omega)$ がただ1つあり、$\norm u_{H^1}\le\norm F_{-1}/\alpha$（$\alpha=\delta/(1+C_P^2)$）である。$F$ が実数値（実数値の $v$ で実数）なら $u$ は実数値である。\Shoumei
+\end{teiri}
+\begin{proof}
+ラックス・ミルグラムの定理の仮定を1つずつ確かめる。$H=H^1_0(\Omega)$ は $H^1(\Omega)$ の閉部分空間なので、\cref{prop:16-complete}よりヒルベルト空間である。有界性は (H2) と\cref{lem:17-bdd}である。強圧性：(E2) と上の等式より主要部は $\theta\norm{\nabla u}^2$ 以上で、(H1) よりポアンカレの不等式が使えるので
+\[
+\operatorname{Re}a(u,u)\ge\theta\norm{\nabla u}^2-b_\infty\norm{\nabla u}\,\norm u-c^-_\infty\norm u^2\ge\delta\norm{\nabla u}^2 .
+\]
+$\norm u_{H^1}^2\le(1+C_P^2)\norm{\nabla u}^2$ と (H3) より $\operatorname{Re}a(u,u)\ge\alpha\norm u_{H^1}^2$。右辺の $v\mapsto F(\bar v)$ は共役線形で、ノルムは $\norm F_{-1}$ である。よって一意な解があり、評価が成り立つ。$F$ が実数値なら、係数が実なので、\cref{eq:17-weakD}の複素共役をとると $\bar u$ も解である。一意性より $\bar u=u$。
+\end{proof}
+
+$b=0$、$c\ge0$ なら (H3) は自動的に成り立つ。$A$ が対称でなくてよいことは証明から分かる（P25）。境界値 $G$ がある場合は、$w=u-G$ について $a(w,v)=F(\bar v)-a(G,v)$ を解けばよい。右辺は\cref{lem:17-bdd}より $v$ について有界な共役線形汎関数なので、(H1)〜(H3) のもとで弱解がただ1つある。
+
+(H3) の $b_\infty C_P$ の条件は、大きい流れ $b$ を許さない。$b$ が微分できるときは、符号を使って緩められる。
+
+\begin{meidai}[流れの項の符号]\label{prop:17-div}
+(H1) $\Omega$ は有界な開集合、(H2) 仮定 (E)、(H3) $b\in C^1(\Omega)^n$ で $b$ と $\nabla\cdot b$ は有界、(H4) a.e. で $c-\frac12\nabla\cdot b\ge0$ とする。このとき $\operatorname{Re}a(u,u)\ge\theta\norm{\nabla u}^2$（$u\in H^1_0$）で、\cref{thm:17-dir}の結論が $\alpha=\theta/(1+C_P^2)$ で成り立つ。\Shoumei
+\end{meidai}
+\begin{proof}
+$u\in C_c^\infty(\Omega)$ では $\partial_j\abs u^2=2\operatorname{Re}\bigl((\partial_ju)\bar u\bigr)$ なので、部分積分して
+\[
+\operatorname{Re}\int_\Omega(b\cdot\nabla u)\bar u=\frac12\int_\Omega b\cdot\nabla\abs u^2=-\frac12\int_\Omega(\nabla\cdot b)\abs u^2 .
+\]
+両端の式は (H3) より $u$ について $H^1$ ノルムで連続なので、$u\in H^1_0$ で成り立つ。これと (E2)、(H4) より強圧性が出る。(H1) を使うのはポアンカレの不等式である。あとは\cref{thm:17-dir}の証明と同じである。
+\end{proof}
+
+\cref{thm:17-dir}の仮定を外すと何が起きるかを見る。
+
+\begin{hanrei}[有界でない領域（(H1) を外す）]\label{cex:17-wholeline}
+$\Omega=\R$、$A=1$、$b=c=0$ とする。(H2) は成り立ち、$b_\infty=c^-_\infty=0$ である。$f\in C_c^\infty(\R)$ を $f\ge0$、$\int f=1$ にとる。$u\in H^1(\R)=H^1_0(\R)$ が $\int u'\bar v'=\int f\bar v$ を満たすとすると、$u'$ の弱微分は $-f\in L^2$ だから $u'\in H^1(\R)$ で、\cref{thm:16-1d}(iii) より $x\to\pm\infty$ で $u'\to0$。\cref{thm:16-ac}より $0=u'(\infty)-u'(-\infty)=-\int f=-1$ となり矛盾する。弱解はない。壊れたのはポアンカレの不等式（強圧性）である。
+\end{hanrei}
+
+\begin{hanrei}[退化した係数（一様楕円性を外す）]\label{cex:17-degenerate}
+$\Omega=(0,1)$、$a_{11}(x)=x$、$b=c=0$、$f=1$ とする。$x>0$ では $a_{11}>0$ だが、下限 $\theta>0$ はない（(E2) だけが破れる）。$u\in H^1_0(0,1)$ が $\int x\,u'\bar v'=\int\bar v$ を満たすとすると、$xu'+x$ の弱微分は $0$ なので、\cref{lem:16-const}より $u'=-1+C/x$ である。$u'\in L^2(0,1)$ には $C=0$ が必要で、$u=-x+D$ となる。$u(0)=0$ なら $D=0$ だが、すると $u(1)=-1\neq0$。弱解はない。
+\end{hanrei}
+
+\subsection{ノイマンとロビン}
+
+ノイマン問題では定数を足しても勾配が変わらないので、$H^1$ の上の強圧性は望めない。$-\nabla\cdot(A\nabla u)=f$、$(A\nabla u)\cdot\nu=g$ の弱い形は、\cref{eq:17-weakR}で $b=c=\kappa=0$ としたもの
+\begin{equation}\label{eq:17-weakN}
+\int_\Omega(A\nabla u)\cdot\overline{\nabla v}\,\dd x=\int_\Omega f\bar v\,\dd x+\int_{\partial\Omega}g\,\overline{\gamma v}\,\dd S\qquad(v\in H^1(\Omega))
+\end{equation}
+である。定数 $v=1$ を入れると左辺は $0$ になるから、$\int_\Omega f+\int_{\partial\Omega}g=0$ でなければ解はない。これを\emphx{適合条件}（compatibility condition）という。
+
+\begin{teiri}[ノイマン問題]\label{thm:17-neumann}
+次を仮定する。(H1) $\Omega$ は有界でリプシッツ境界の開集合、(H2) $\Omega$ は連結、(H3) $A$ は (E) を満たし、$b=c=0$、(H4) $f\in L^2(\Omega)$、$g\in L^2(\partial\Omega)$。このとき、\cref{eq:17-weakN}の解 $u\in H^1(\Omega)$ があるのは、$\int_\Omega f+\int_{\partial\Omega}g\,\dd S=0$ のときに限る。このとき $\int_\Omega u=0$ の解がただ1つあり、解の全体はそれに定数を足したものである。\Shoumei
+\end{teiri}
+\begin{proof}
+必要性は $v=1$ で済んでいる。十分性を示す。$V_0=\{v\in H^1(\Omega):\int_\Omega v=0\}$ は、$v\mapsto\int v$ が (H1) の有界性より連続なので閉部分空間、したがってヒルベルト空間である。(H1)、(H2) より平均 $0$ のポアンカレの不等式（\cref{thm:16-p2}、$p=2$）$\norm v\le C\norm{\nabla v}$ が $V_0$ で成り立ち、(E2) と合わせて $\operatorname{Re}a(v,v)\ge\theta\norm{\nabla v}^2\ge\theta(1+C^2)^{-1}\norm v_{H^1}^2$。右辺の汎関数 $F(v)=\int f\bar v+\int_{\partial\Omega}g\,\overline{\gamma v}$ は、(H4) とトレースの有界性（\cref{thm:16-bdtrace}）より有界で共役線形である。ラックス・ミルグラムの定理より、$a(u,v)=F(v)$（$v\in V_0$）となる $u\in V_0$ がただ1つある。一般の $v\in H^1$ は $v=v_0+m$（$m$ は定数、$v_0\in V_0$）と分かれ、適合条件より $F(m)=\bar m\bigl(\int f+\int g\bigr)=0$、また $a(u,m)=0$ なので、\cref{eq:17-weakN}が成り立つ。2つの解の差 $w$ は $a(w,w)=0$ を満たすから $\nabla w=0$ で、(H2) と\cref{lem:16-const}より定数である。定数を足しても解であることは明らかである（$\nabla$ が変わらない）。
+\end{proof}
+
+\begin{hanrei}[適合条件と連結性]\label{cex:17-compat}
+(i) $(0,1)$ で $f=1$、$g=0$ とすると、$v=1$ で $0=1$ となり解はない。古典的に見ても、$-u''=1$ と $u'(0)=0$ から $u'(1)=-1\ne0$ である。(ii) 連結性 (H2) だけを外す。$\Omega=(0,1)\cup(2,3)$ は有界でリプシッツ境界、$f=1$（左）、$f=-1$（右）、$g=0$ とすると $\int f=0$ である。しかし $v=\ind_{(0,1)}$ は $\Omega$ の上で滑らかで $H^1(\Omega)$ に入り、左辺は $0$、右辺は $1$ になる。解はない。適合条件は、連結成分ごとに要る。
+\end{hanrei}
+
+\begin{teiri}[ロビン問題]\label{thm:17-robin}
+次を仮定する。(H1) $\Omega$ は有界でリプシッツ境界、(H2) $\Omega$ は連結、(H3) $A$ は (E) を満たし、$b=0$、$c\ge0$、(H4) $\kappa\in L^\infty(\partial\Omega)$、$\kappa\ge0$、(H5) $\int_\Omega c+\int_{\partial\Omega}\kappa\,\dd S>0$。このとき、各 $f\in L^2(\Omega)$、$g\in L^2(\partial\Omega)$ に対し、\cref{eq:17-weakR}の解 $u\in H^1(\Omega)$ がただ1つある。\Shoumei
+\end{teiri}
+\begin{proof}
+形式は $a_\kappa(u,v)=a(u,v)+\int_{\partial\Omega}\kappa\,\gamma u\,\overline{\gamma v}$ で、(H1)、(H4) とトレースの有界性より $H^1$ の上で有界である。強圧性を背理法で示す。成り立たないとすると、$\norm{u_m}_{H^1}=1$ で $\operatorname{Re}a_\kappa(u_m,u_m)\to0$ となる列がある。(E2)、(H3)、(H4) よりどの項も非負で、
+\[
+\operatorname{Re}a_\kappa(u_m,u_m)\ge\theta\norm{\nabla u_m}^2+\int_\Omega c\abs{u_m}^2+\int_{\partial\Omega}\kappa\abs{\gamma u_m}^2 .
+\]
+(H1) よりレリッヒの定理（\cref{thm:16-rellich}(ii)）が使えて、部分列は $L^2$ で $u$ に収束する。$\nabla u_m\to0$ だから、この部分列は $H^1$ のコーシー列で、$u_m\to u$（$H^1$）、$\nabla u=0$。(H2) より $u$ は定数 $k$ で、$\norm u_{H^1}=1$ より $k\ne0$。$c$ は有界で $\gamma$ は連続なので、極限をとると $\abs k^2\bigl(\int_\Omega c+\int_{\partial\Omega}\kappa\bigr)=0$ となり (H5) に反する。右辺は\cref{thm:17-neumann}の $F$ と同じく有界なので、ラックス・ミルグラムの定理が使える。
+\end{proof}
+
+(H5) を外した $\kappa=0$、$c=0$ はノイマン問題で、\cref{cex:17-compat}(i) のとおり解がないことがある。
+
+\subsection{ゴルディングの不等式}
+
+(H3) のような小ささがないと、強圧性は一般に失われる。それでも、$L^2$ の量を少し足せば回復する。
+
+\begin{teiri}[ゴルディングの不等式]\label{thm:17-garding}
+(H1) $\Omega$ は開集合（有界でなくてよい）、(H2) 仮定 (E) とする。$u\in H^1(\Omega)$ で
+\[
+\operatorname{Re}a(u,u)\ge\frac\theta2\norm u_{H^1}^2-\mu_0\norm u^2,\qquad\mu_0=\frac{b_\infty^2}{2\theta}+c^-_\infty+\frac\theta2 .
+\]
+\Shoumei
+\end{teiri}
+\begin{proof}
+(E2) と (E1) より $\operatorname{Re}a(u,u)\ge\theta\norm{\nabla u}^2-b_\infty\norm{\nabla u}\norm u-c^-_\infty\norm u^2$。ヤングの不等式 $b_\infty xy\le\frac\theta2x^2+\frac{b_\infty^2}{2\theta}y^2$ を使うと、右辺は $\frac\theta2\norm{\nabla u}^2-\bigl(\frac{b_\infty^2}{2\theta}+c^-_\infty\bigr)\norm u^2$ 以上である。$\frac\theta2\norm{\nabla u}^2=\frac\theta2\norm u_{H^1}^2-\frac\theta2\norm u^2$ を代入する。
+\end{proof}
+
+\begin{kei}[ずらした方程式]\label{cor:17-shift}
+(H1) 仮定 (E)、(H2) $\mu\ge\mu_0$ とする。$V$ を $H^1(\Omega)$ の閉部分空間とすると、各有界な共役線形汎関数 $F:V\to\C$ に対し、$a(u,v)+\mu\langle u,v\rangle=F(v)$（$v\in V$）となる $u\in V$ がただ1つある。\Shoumei
+\end{kei}
+\begin{proof}
+形式 $a_\mu(u,v)=a(u,v)+\mu\langle u,v\rangle$ は有界で、\cref{thm:17-garding}と (H2) より $\operatorname{Re}a_\mu(u,u)\ge\frac\theta2\norm u_{H^1}^2$。$V$ はヒルベルト空間なので、ラックス・ミルグラムの定理が使える。
+\end{proof}
+
+領域の有界性も、境界の正則性も要らない。つまり $L+\mu$ はいつでも解ける。しかし、\emph{$L$ そのもの}が解けるかどうかは、ゴルディングの不等式からは分からない（P25）。それを調べるのが\cref{sec:17-fred}である。その前に、対称な場合の別の見方を述べる。
+
+% ======================================================
+\section{対称な場合：ディリクレ原理}\label{sec:17-dirichlet}
+
+冒頭の弦では、解はエネルギーを最小にする形であった。これが一般に言えるのは、形式が\emph{エルミート}（$a(u,v)=\overline{a(v,u)}$）のときである。\cref{eq:17-form}では、$A$ が対称、$b=0$ なら成り立つ。
+
+\begin{teiri}[ディリクレ原理]\label{thm:17-dirichlet}
+次を仮定する。(H1) $V$ は $H^1(\Omega)$ の閉部分空間、(H2) $a$ は $V$ の上で有界でエルミート、(H3) 強圧的 $a(v,v)\ge\alpha\norm v_{H^1}^2$、(H4) $F$ は $V$ の上の有界な共役線形汎関数。
+\[
+J(v)=\frac12a(v,v)-\operatorname{Re}F(v)\qquad(v\in V)
+\]
+とする。このとき、$a(u,v)=F(v)$（$v\in V$）の解 $u$ は $J$ のただ1つの最小点で、
+\begin{equation}\label{eq:17-energy}
+J(v)-J(u)=\frac12a(v-u,v-u).
+\end{equation}
+\Shoumei
+\end{teiri}
+\begin{proof}
+(H1)〜(H4) とラックス・ミルグラムの定理より解 $u$ がある。$w=v-u$ とおく。(H2) より $a(u+w,u+w)=a(u,u)+2\operatorname{Re}a(u,w)+a(w,w)$ だから、
+\[
+J(u+w)=J(u)+\operatorname{Re}\bigl(a(u,w)-F(w)\bigr)+\frac12a(w,w),
+\]
+第2項は解の式より $0$ である。これが\cref{eq:17-energy}で、(H3) より右辺は $w\ne0$ なら正なので、最小点は $u$ だけである。
+\end{proof}
+
+逆向きは、解の存在を使わずに言える。$u$ が $J$ の最小点なら、実数 $t$ について $J(u+tw)-J(u)=t\operatorname{Re}(a(u,w)-F(w))+\frac{t^2}2a(w,w)\ge0$ だから、$t$ の1次の係数は $0$ である。$w$ を $iw$ に取り替えると虚部も $0$ になる。こうして、最小点は弱解である。「最小化して得られる方程式」が弱い形そのものであり、M7-II 第11章で予告した変分法の出発点になる。\cref{eq:17-energy}は、エネルギーの差が解からの距離の2乗であることを示す。\cref{sec:17-galerkin}の誤差評価は、これを使う。
+
+\begin{hanrei}[エルミート性を外す]\label{cex:17-nonherm}
+$(0,1)$、$V=H^1_0$、$a(u,v)=\int(u'\bar v'+u'\bar v)$、$F(v)=\int\bar v$ とする（方程式は $-u''+u'=1$）。\cref{prop:17-div}の計算で $b=1$、$\nabla\cdot b=0$ だから $\operatorname{Re}a(v,v)=\norm{v'}^2$ で、(H1)、(H3)、(H4) は成り立つ。しかし $J(v)=\frac12\operatorname{Re}a(v,v)-\operatorname{Re}\int\bar v=\frac12\norm{v'}^2-\int\operatorname{Re}v$ の最小点は $-u''=1$ の解 $x(1-x)/2$ である。一方、方程式の解は $u=x-(e^x-1)/(e-1)$ で、$u''=-e^x/(e-1)$ は定数でないから一致しない。非対称な部分は $J$ の値に現れず、最小化では見えない。
+\end{hanrei}
+
+\begin{hanrei}[強圧性を外す]\label{cex:17-nocoer}
+$(0,1)$、$a(u,v)=\int(u'\bar v'-\lambda u\bar v)$（$\lambda>\pi^2$、$\lambda\ne(k\pi)^2$）はエルミートで有界だが強圧的でない。$v=t\sin\pi x$ では $J(v)=\frac{t^2}4(\pi^2-\lambda)-\operatorname{Re}F(v)$ で、$t\to\infty$ で $-\infty$ に行く。$J$ に最小点はないのに、方程式には解がある（\cref{thm:17-alt}）。解は $J$ の停留点だが、最小点ではない。
+\end{hanrei}
+
+% ======================================================
+\section{強圧的でない場合：フレドホルムの交代定理}\label{sec:17-fred}
+
+$-u''-\lambda u=f$ のように、強圧性がないときは何が起きるか。有限次元の連立方程式 $Bx=y$ では、「解がただ1つ」か「$Bx=0$ に非自明な解があり、$y$ が条件を満たすときだけ解がある」かのどちらかである。$\Omega$ が有界なら、楕円型の問題もこの二分法に従う。鍵は、解の作用素がコンパクトになることである。
+
+この節と次の節では、$V$ を次のどちらかとする。
+\begin{itemize}
+\item[(D)] $\Omega$ は有界な開集合で、$V=H^1_0(\Omega)$、形式は\cref{eq:17-form}。
+\item[(R)] $\Omega$ は有界でリプシッツ境界の開集合で、$V=H^1(\Omega)$、形式は\cref{eq:17-form}に $\int_{\partial\Omega}\kappa\,\gamma u\,\overline{\gamma v}$（$\kappa\in L^\infty(\partial\Omega)$、$\kappa\ge0$。$\kappa=0$ がノイマン）を足したもの。以下この和も $a$ と書く。
+\end{itemize}
+(R) で足す項は $v=u$ で非負なので、\cref{thm:17-garding}の不等式はそのまま成り立つ。また、有界性はトレースの有界性から出る。
+
+\begin{hodai}[解の作用素]\label{lem:17-solop}
+(H1) (D) か (R) で仮定 (E)、(H2) $\mu\ge\mu_0$ とする。$f\in L^2(\Omega)$ に対し、$a(u,v)+\mu\langle u,v\rangle=\langle f,v\rangle$（$v\in V$）の解を $K_\mu f=u$ とする。このとき、
+\begin{enumerate}[label=(\roman*),leftmargin=2.4em]
+\item $K_\mu:L^2(\Omega)\to L^2(\Omega)$ はコンパクトである。
+\item $K_\mu^*g$ は、$a^*(w,v)+\mu\langle w,v\rangle=\langle g,v\rangle$（$v\in V$）の解 $w$ である。
+\end{enumerate}
+\Shoumei
+\end{hodai}
+\begin{proof}
+(i) \cref{cor:17-shift}より解はただ1つで、$v=u$ とすると $\frac\theta2\norm u_{H^1}^2\le\operatorname{Re}\langle f,u\rangle\le\norm f\,\norm u_{H^1}$ だから、$\norm{K_\mu f}_{H^1}\le(2/\theta)\norm f$。よって $K_\mu$ は $L^2$ から $V$ への有界作用素である。$V$ から $L^2$ への埋め込みは、(D) では\cref{thm:16-rellich}(i)、(R) では(ii) よりコンパクトである（$p=2$、$q=2<p^*$ 。$n\le2$ では $q<\infty$）。コンパクト作用素と有界作用素の合成はコンパクトである（M7 定理8.2）。
+\par(ii) $a^*$ は $a$ と同じ型の形式で、$\operatorname{Re}a^*(u,u)=\operatorname{Re}a(u,u)$ だから、同じ $\mu$ で解 $w$ がただ1つある。$u=K_\mu f$ とする。$u$ の式で $v=w$ とすると $\langle f,w\rangle=a(u,w)+\mu\langle u,w\rangle$。$w$ の式で $v=u$ とし、複素共役をとると $\langle u,g\rangle=a(u,w)+\mu\langle u,w\rangle$。よって $\langle K_\mu f,g\rangle=\langle f,w\rangle$ で、$w=K_\mu^*g$ である。
+\end{proof}
+
+形式 $a^*$ を部分積分の式で書くと、$a^*(u,v)=\int\bigl((A\transp\nabla u)\cdot\overline{\nabla v}+u\,b\cdot\overline{\nabla v}+c\,u\bar v\bigr)$（(R) では境界の項を足す）である。滑らかな場合には、方程式 $L^*w=-\nabla\cdot(A\transp\nabla w)-\nabla\cdot(bw)+cw$ の弱い形にあたる。これを\emphx{形式的随伴}という。
+
+$\lambda\in\C$ に対し、次の2つの空間をおく。
+\[
+N_\lambda=\{u\in V:a(u,v)=\lambda\langle u,v\rangle\ (v\in V)\},\qquad N_\lambda^*=\{w\in V:a(v,w)=\lambda\langle v,w\rangle\ (v\in V)\}.
+\]
+$N_\lambda$ は斉次な問題 $Lu=\lambda u$ の解、$N^*_\lambda$ は随伴の問題 $L^*w=\bar\lambda w$ の解の全体である。
+
+\begin{teiri}[交代定理]\label{thm:17-alt}
+(H1) (D) か (R) で仮定 (E)、(H2) $\lambda\in\C$、$f\in L^2(\Omega)$ とする。
+\begin{enumerate}[label=(\roman*),leftmargin=2.4em]
+\item $\dim N_\lambda=\dim N^*_\lambda<\infty$。
+\item 方程式
+\begin{equation}\label{eq:17-alt}
+a(u,v)-\lambda\langle u,v\rangle=\langle f,v\rangle\qquad(v\in V)
+\end{equation}
+が解 $u\in V$ をもつのは、すべての $w\in N^*_\lambda$ で $\int_\Omega f\bar w=0$ のときに限る。解の全体は、1つの解に $N_\lambda$ の元を足したものである。
+\item $N_\lambda=\{0\}$ なら、すべての $f\in L^2$ で解がただ1つあり、$\norm u\le C_\lambda\norm f$（$C_\lambda$ は $f$ によらない）。
+\end{enumerate}
+\Shoumei
+\end{teiri}
+\begin{proof}
+$\mu\ge\mu_0$ を $\mu+\lambda\ne0$ となるようにとり、$K=K_\mu$、$T=(\mu+\lambda)K$ とする。(H1) と\cref{lem:17-solop}より $T$ はコンパクトである。\cref{eq:17-alt}は $a(u,v)+\mu\langle u,v\rangle=\langle f+(\mu+\lambda)u,v\rangle$ と書けるので、$u=K(f+(\mu+\lambda)u)$、すなわち
+\[
+(I-T)u=Kf
+\]
+と同値である（右辺の形から $u\in V$ は自動的に従う）。同じ書き直しを $a^*$ と $\bar\lambda$ にすると、$N_\lambda=\ker(I-T)$、$N^*_\lambda=\ker(I-T^*)$（$T^*=\overline{(\mu+\lambda)}K^*$）である。(i) はフレドホルムの交代定理（M7 定理8.15(iii)）。(ii)：同じ定理の(i) より $\ran(I-T)=\ker(I-T^*)^\perp$ だから、解があるのは $\langle Kf,w\rangle=0$（$w\in N^*_\lambda$）のときに限る。$w\in N^*_\lambda$ なら $w=\overline{(\mu+\lambda)}K^*w$ なので、$K^*w=w/\overline{(\mu+\lambda)}$ で、$\langle Kf,w\rangle=\langle f,K^*w\rangle=\langle f,w\rangle/(\mu+\lambda)$。よって条件は $\langle f,w\rangle=0$ と同じである。解の全体の形は線形性から出る。(iii)：$N_\lambda=\{0\}$ なら定理8.15(ii) より $I-T$ は全単射で、有界逆写像定理（M7 定理4.9）より逆が有界である。$\norm u\le\norm{(I-T)^{-1}}\,\norm K\,\norm f$。
+\end{proof}
+
+この定理が、\cref{sec:17-LM}の「ただ1つ解ける」と、解けない場合の条件の両方を与える。存在を示したければ、\emph{斉次な問題の解が $0$ しかないこと}を示せばよい。\cref{sec:17-max}では、最大値原理でこれを行う。
+
+\begin{hanrei}[ゴルディングの不等式だけでは足りない]\label{cex:17-resonance}
+$(0,1)$ で $-u''-\pi^2u=f$、$u(0)=u(1)=0$ を考える（(D)、$c=-\pi^2$）。\cref{thm:17-garding}は成り立つが、$\sin\pi x$ が斉次な問題の解なので、強圧性はない。形式はエルミートだから $N^*_0=N_0$ で、$N_0$ は $\sin\pi x$ の定数倍である。$u\in N_0$ なら $u'$ の弱微分は $-\pi^2u\in L^2$ なので、\cref{thm:16-ac}より $u''=-\pi^2u$ が区間の端まで（連続な代表元で）成り立ち、解は $C_1\sin\pi x+C_2\cos\pi x$ の形で、$u(0)=0$ から $C_2=0$ となる。\cref{thm:17-alt}より、解があるのは $\int_0^1f(x)\sin\pi x\,\dd x=0$ のときに限る。$f=1$ では解がなく、解がある場合も $\sin\pi x$ の定数倍だけ不定である。
+\end{hanrei}
+
+\begin{reidai}[解ける条件と解]\label{reidai:17-reson}
+$-u''-\pi^2u=\cos\pi x$、$u(0)=u(1)=0$ を解け。
+\end{reidai}
+\begin{kaitou}{reidai:17-reson}
+$\int_0^1\cos\pi x\sin\pi x\,\dd x=\frac12\int_0^1\sin2\pi x=0$ なので解がある。$u_p=-\frac{x\sin\pi x}{2\pi}$ とおくと、$u_p''=-\cos\pi x+\frac\pi2x\sin\pi x$ だから $-u_p''-\pi^2u_p=\cos\pi x$。$u_p(0)=u_p(1)=0$。解の全体は $u=u_p+t\sin\pi x$（$t\in\C$）である。\textbf{検算}\quad $f=1$ なら $\int_0^1\sin\pi x=2/\pi\ne0$ で、同じ方法では解けない。実際 $u=-\pi^{-2}+C_1\cos\pi x+C_2\sin\pi x$ の境界条件は $C_1=\pi^{-2}$ と $C_1=-\pi^{-2}$ を同時に要求する。
+\end{kaitou}
+
+\begin{hanrei}[領域の有界性を外す（コンパクト性がない）]\label{cex:17-continuum}
+$\Omega=\R$、$a(u,v)=\int u'\bar v'$、$\lambda=1$ とする。$N_1=N_1^*=\{0\}$ である（$-u''=u$ の解 $C_1\cos x+C_2\sin x$ が $L^2(\R)$ に入るのは $0$ だけ）。ところが $f=\ind_{(-1,1)}$ では解がない。$u\in H^1$ が解なら $u''=-u-f\in L^2$ なので $u\in H^2(\R)$ で、フーリエ変換すると $(\xi^2-1)\mathcal Fu=\mathcal Ff$（\cref{lem:16-four}）。$\mathcal Ff(\xi)=\sqrt{2/\pi}\,\sin\xi/\xi$ は $\xi=1$ で $0$ でないから、$\mathcal Fu=\mathcal Ff/(\xi^2-1)$ は $1$ の近くで2乗可積分でない。「$N_\lambda=\{0\}$ ならば必ず解ける」は、解の作用素がコンパクトであることに依っていた。
+\end{hanrei}
+% ======================================================
+\section{固有値問題と min-max 原理}\label{sec:17-eigen}
+
+膜の固有振動数や、熱が冷める速さは、$Lu=\lambda u$ の固有値で決まる。対称な場合には、固有関数が $L^2(\Omega)$ の正規直交基底になり、固有値は変分の式で表される。
+
+\begin{teiri}[固有値と固有関数]\label{thm:17-eigen}
+次を仮定する。(H1) (D) か (R) で仮定 (E)、(H2) $A$ は対称で $b=0$（したがって $a$ はエルミート）。このとき、実数の列 $\lambda_1\le\lambda_2\le\cdots\to\infty$（重複度の回数だけ並べる）と、$L^2(\Omega)$ の完全正規直交系 $(e_k)_{k\ge1}\subset V$ があって
+\[
+a(e_k,v)=\lambda_k\langle e_k,v\rangle\qquad(v\in V)
+\]
+が成り立つ。$a(u,v)=\lambda\langle u,v\rangle$（$v\in V$）が $0$ でない解をもつ $\lambda$ は、$\lambda_k$ のどれかである。\Shoumei
+\end{teiri}
+\begin{proof}
+$\mu\ge\mu_0$ をとり、$K=K_\mu$ とする。(H2) より $a^*=a$ なので、\cref{lem:17-solop}より $K$ はコンパクトで自己共役である。$u=Kf$ の式で $v=u$ とすると $\langle f,u\rangle=a(u,u)+\mu\norm u^2\ge\frac\theta2\norm u_{H^1}^2$ だから $\langle Kf,f\rangle\ge0$ で、$\langle Kf,f\rangle=0$ なら $u=0$、すると $\langle f,v\rangle=0$（$v\in V$）となる。$V$ は $C_c^\infty(\Omega)$ を含み、$C_c^\infty(\Omega)$ は $L^2$ で稠密（M7 系5.22）だから $f=0$。よって $\ker K=\{0\}$ で、$K$ の固有値はすべて正である。スペクトル定理（M7 定理8.20）の(iii) より、固有ベクトル $(e_k)$ は $L^2$ の完全正規直交系で、$L^2(\Omega)$ は無限次元だから無限個あり、固有値 $\kappa_k>0$ は大きい順に並べて $\kappa_k\to0$ である。$Ke_k=\kappa_ke_k$ より $e_k\in V$ で、解の式から $a(e_k,v)=(\kappa_k^{-1}-\mu)\langle e_k,v\rangle$。$\lambda_k=\kappa_k^{-1}-\mu$ は増加し $\infty$ に行く。最後の主張：$a(u,v)=\lambda\langle u,v\rangle$ なら、$v=e_k$ でエルミート性を使うと $\lambda\langle u,e_k\rangle=a(u,e_k)=\overline{a(e_k,u)}=\lambda_k\langle u,e_k\rangle$。$\lambda\ne\lambda_k$ がすべての $k$ で成り立てば、$\langle u,e_k\rangle=0$ で $u=0$ となる。
+\end{proof}
+
+固有関数は、エネルギーの内積 $a_\mu(u,v)=a(u,v)+\mu\langle u,v\rangle$ でも直交する。$\tilde e_k=e_k/\sqrt{\lambda_k+\mu}$ は $a_\mu(\tilde e_j,\tilde e_k)=\delta_{jk}$ を満たす。さらに完全である。$v\in V$ が全ての $\tilde e_k$ に $a_\mu$ で直交すれば $0=a_\mu(e_k,v)=(\lambda_k+\mu)\langle e_k,v\rangle$ で、$\lambda_k+\mu=\kappa_k^{-1}>0$ だから $v$ は $L^2$ で $(e_k)$ に直交し、$v=0$。$a_\mu$ は $H^1$ の内積と同値なので、完全正規直交系の条件（M7 定理3.19）が使える。したがって $v_k=\langle v,e_k\rangle$ と書くと、
+\begin{equation}\label{eq:17-expand}
+a(v,v)=\sum_{k\ge1}\lambda_k\abs{v_k}^2,\qquad\norm v^2=\sum_{k\ge1}\abs{v_k}^2\qquad(v\in V).
+\end{equation}
+
+\begin{teiri}[min-max 原理]\label{thm:17-minmax}
+\cref{thm:17-eigen}の (H1)、(H2) のもとで、$k\ge1$ について
+\[
+\lambda_k=\min_{\substack{S\subset V\\\dim S=k}}\ \max_{v\in S,\ v\ne0}\frac{a(v,v)}{\norm v^2}.
+\]
+とくに $\lambda_1=\min_{v\in V,\,v\ne0}a(v,v)/\norm v^2$ で、最小を与える $v$ は固有値 $\lambda_1$ の固有関数である。\Shoumei
+\end{teiri}
+\begin{proof}
+$S_k=\operatorname{span}(e_1,\dots,e_k)$ では\cref{eq:17-expand}より $a(v,v)=\sum_{j\le k}\lambda_j\abs{v_j}^2\le\lambda_k\norm v^2$ で、$v=e_k$ で等号。よって右辺は $\lambda_k$ 以下である。逆に、$\dim S=k$ なら、$v\mapsto(v_1,\dots,v_{k-1})$ の核が $S$ の中にあり（次元の数え上げ）、$0$ でない $v$ がとれる。この $v$ では $a(v,v)=\sum_{j\ge k}\lambda_j\abs{v_j}^2\ge\lambda_k\norm v^2$。$k=1$ の等号は $\sum(\lambda_j-\lambda_1)\abs{v_j}^2=0$、すなわち $v$ の成分が $\lambda_j=\lambda_1$ のものだけのときである。
+\end{proof}
+
+これは M7 定理8.22を形式の言葉に直したもの（$\lambda_k=1/\kappa_k-\mu$）で、証明は展開\cref{eq:17-expand}だけで済む。変分の式は、固有値の比較に使える。
+\begin{itemize}
+\item \emph{領域}：$\Omega\subset\Omega'$（有界な開集合）で、ディリクレ・ラプラシアンの固有値は $\lambda_k(\Omega')\le\lambda_k(\Omega)$。零拡張（\cref{prop:16-zero}）により $H^1_0(\Omega)$ の $k$ 次元部分空間は $H^1_0(\Omega')$ の部分空間で、比の値が変わらないからである。
+\item \emph{境界条件}：$\Omega$ が有界リプシッツなら、ノイマンの固有値はディリクレの固有値以下である（$H^1_0\subset H^1$ で比は同じ）。
+\item \emph{係数}：$c\le c'$（a.e.）なら $\lambda_k(c)\le\lambda_k(c')$。比が $v$ ごとに大きくなるからである。
+\end{itemize}
+
+\begin{reidai}[区間と長方形]\label{reidai:17-rect}
+(1) $H^1_0(0,1)$ の上の $a(u,v)=\int u'\bar v'$ の固有値と固有関数を全部求めよ。(2) $R=(0,a)\times(0,b)$ の上の $-\Delta$（ディリクレ）の固有値を書け。(3) $u=x(1-x)$ で $(0,1)$ の $\lambda_1$ の上界を出せ。
+\end{reidai}
+\begin{kaitou}{reidai:17-rect}
+(1) $e_k=\sqrt2\sin k\pi x$ は $H^1_0$ に入り、部分積分で $a(e_k,v)=(k\pi)^2\langle e_k,v\rangle$。$(e_k)$ は $L^2(0,1)$ の完全正規直交系である（$f\in L^2(0,1)$ を $(-1,1)$ に奇関数として延ばし、M7 命題3.22を長さ $2$ の区間に使うと、余弦の係数は $0$ になる）。よって\cref{thm:17-eigen}より、固有値は $(k\pi)^2$（$k\ge1$）で尽きる。もし他の固有値があれば、その固有関数はすべての $e_k$ に直交して $0$ になる。
+\par(2) 同じく、$e_{jk}=\frac2{\sqrt{ab}}\sin\frac{j\pi x}a\sin\frac{k\pi y}b$ が $L^2(R)$ の完全正規直交系（2つの区間の系の積。フビニの定理で直交性と完全性が分かる）で、固有値は $\pi^2(j^2/a^2+k^2/b^2)$。最小値は $\pi^2(a^{-2}+b^{-2})$ で、\cref{cor:16-rect}の最良定数の逆数の2乗と一致する。
+\par(3) $\int_0^1(1-2x)^2=\frac13$、$\int_0^1x^2(1-x)^2=\frac1{30}$ なので比は $10$。$\pi^2=9.8696\dots$ より大きく、min-max の式のとおり上界になる。
+\end{kaitou}
+
+固有値の増え方の速さは、次が知られている。
+
+\begin{teiri}[ワイルの漸近則]\label{thm:17-weyl}
+$\Omega\subset\R^n$ を有界な開集合で境界が滑らか、$\lambda_k$ を $-\Delta$ のディリクレ固有値とする。$\omega_n$ を $\R^n$ の単位球の体積とすると、$\lambda$ 以下の固有値の個数は $\lambda\to\infty$ で
+\[
+\#\{k:\lambda_k\le\lambda\}\sim\frac{\omega_n\abs\Omega}{(2\pi)^n}\,\lambda^{n/2}.
+\]
+\Inyou
+\end{teiri}
+\noindent 文献は \cite{Ivrii} の解説と \cite{Frank}（境界の仮定を大きく弱めた場合を扱うと要旨に述べる。どちらも本文は検討していない）。$n=1$、$\Omega=(0,L)$ では $\lambda_k=(k\pi/L)^2$ で、個数は $\sim L\sqrt\lambda/\pi$（$\omega_1=2$）となり、式と合う。固有値の密度は領域の体積で決まり、形には最初の項では依らない。
+
+% ======================================================
+\section{ガレルキン法とセアの補題}\label{sec:17-galerkin}
+
+弱解は無限次元の空間で定まる。計算機で解くには、有限次元の部分空間 $V_h\subset V$ の中で弱い形を解く。
+\begin{equation}\label{eq:17-galerkin}
+u_h\in V_h,\qquad a(u_h,v_h)=F(v_h)\quad(v_h\in V_h).
+\end{equation}
+これを\emphx{ガレルキン法}（Galerkin method）という。$V_h$ の基底 $\varphi_1,\dots,\varphi_N$ をとり $u_h=\sum_jc_j\varphi_j$ とすると、$\sum_ja(\varphi_j,\varphi_i)\,c_j=F(\varphi_i)$ という連立1次方程式になる。誤差はどれほどか。
+
+\begin{teiri}[セアの補題]\label{thm:17-cea}
+(H1) $V$ はヒルベルト空間、(H2) $a$ は半双線形で有界（定数 $M$）、(H3) 強圧的（定数 $\alpha$）、(H4) $F$ は有界な共役線形汎関数、(H5) $V_h$ は $V$ の有限次元部分空間。このとき\cref{eq:17-galerkin}の解 $u_h$ はただ1つで、$u$ を $a(u,v)=F(v)$（$v\in V$）の解とすると
+\[
+\norm{u-u_h}_V\le\frac M\alpha\inf_{v_h\in V_h}\norm{u-v_h}_V .
+\]
+(H6) さらに $a$ がエルミートなら、定数は $\sqrt{M/\alpha}$ に改まる。\Shoumei
+\end{teiri}
+\begin{proof}
+(H5) の $V_h$ は閉部分空間でヒルベルト空間なので、(H2)〜(H4) とラックス・ミルグラムの定理より $u$ と $u_h$ がそれぞれただ1つある。$v=v_h\in V_h$ として2つの式を引くと、\emphx{ガレルキン直交性}
+\[
+a(u-u_h,v_h)=0\qquad(v_h\in V_h)
+\]
+が出る。$e=u-u_h$ とおき、$v_h\in V_h$ を任意にとる。$u_h-v_h\in V_h$ なので $a(e,u-u_h)=a(e,u-v_h)$（直交性で $a(e,u_h-v_h)=0$）。よって (H3)、(H2) より
+\[
+\alpha\norm e^2\le\operatorname{Re}a(e,e)=\operatorname{Re}a(e,u-v_h)\le M\norm e\,\norm{u-v_h}.
+\]
+$\norm e$ で割り（$e=0$ なら主張は自明）、$v_h$ の下限をとる。(H6) のときは、$a$ は内積で、直交性より $a(u-v_h,u-v_h)=a(e,e)+a(u_h-v_h,u_h-v_h)\ge a(e,e)$。$\alpha\norm e^2\le a(e,e)\le a(u-v_h,u-v_h)\le M\norm{u-v_h}^2$。
+\end{proof}
+
+\begin{pointbox}[セアの補題の読み方]
+誤差の大きさは、「$V_h$ の中で $u$ にどれほど近い関数があるか」と定数 $M/\alpha$ で決まる。前者は近似の問題で、後者は方程式の性質である。流れの強い $-\varepsilon u''+u'=f$（$\varepsilon$ が小さい）では $M/\alpha$ が $1/\varepsilon$ の大きさになり、刻みが粗いと解が振動する（\cref{enshu:17-D1}）。
+\end{pointbox}
+
+強圧性を外すと、もとの問題が解けても、ガレルキン法が失敗することがある。
+
+\begin{hanrei}[強圧性を外す（(H3)）]\label{cex:17-galerkin}
+$V=\R^2$、$a(u,v)=u_1v_2+u_2v_1$ とする。$a$ は有界で、$F(v)=v_2$ に対する解 $u=(1,0)$ はただ1つある（$a$ が可逆）。しかし $a(u,u)=2u_1u_2$ は $u=(1,0)$ で $0$ だから強圧的でない。$V_h=\{(t,0)\}$ では $a(u_h,v_h)=0$ となり、\cref{eq:17-galerkin}の右辺 $F(v_h)$ も $v_h$ が $(s,0)$ なら $0$ で、$u_h$ が定まらない。右辺を $F(v)=v_1$ にすると $u_h$ が存在しない。
+\end{hanrei}
+
+\subsection{1次元の有限要素法}
+
+$(0,1)$ を長さ $h=1/N$ の区間に分け、連続で各区間の上で1次式となり、両端で $0$ となる関数の空間を $V_h$ とする（$V_h\subset H^1_0$）。節点 $x_j=jh$ で $u$ と同じ値をとる区分1次の関数を $I_hu$ と書く。
+
+\begin{meidai}[補間の誤差]\label{prop:17-interp}
+(H1) $u\in H^2(0,1)$ とする。$\norm{(u-I_hu)'}\le(h/\pi)\norm{u''}$、$\norm{u-I_hu}\le(h/\pi)^2\norm{u''}$。\Shoumei
+\end{meidai}
+\begin{proof}
+$e=u-I_hu$ は各区間 $J=(x_j,x_{j+1})$ の両端で $0$ だから、$\int_Je'=0$。(H1) より $e'|_J\in H^1(J)$ で $(e')'=u''$。区間の最良定数（\cref{thm:16-best}(ii)）より $\norm{e'}_{L^2(J)}\le(h/\pi)\norm{u''}_{L^2(J)}$。また $e|_J\in H^1_0(J)$ なので、\cref{thm:16-best}(i) より $\norm{e}_{L^2(J)}\le(h/\pi)\norm{e'}_{L^2(J)}$。2乗して $J$ について加える。
+\end{proof}
+
+\begin{teiri}[1次元の収束の次数]\label{thm:17-fem}
+(H1) $p\in C^1[0,1]$、$p\ge p_0>0$、(H2) $q\in L^\infty(0,1)$、$q\ge0$、(H3) $f\in L^2(0,1)$ とする。$a(u,v)=\int(pu'\bar v'+qu\bar v)$、$F(v)=\int f\bar v$ の弱解 $u\in H^1_0$ と、$V_h$ のガレルキン解 $u_h$ に対し、$h$ によらない定数 $C$ があって
+\[
+\norm{u-u_h}_{H^1}\le Ch\norm f,\qquad\norm{u-u_h}\le Ch^2\norm f .
+\]
+\Shoumei
+\end{teiri}
+\begin{proof}
+(H1)、(H2) より $a$ は有界で強圧的（$\operatorname{Re}a(u,u)\ge p_0\norm{u'}^2$ と\cref{thm:16-p1}）なので、$u$ と $u_h$ があり、$\norm u_{H^1}\le C\norm f$。次に $u\in H^2$ を示す。試験関数を $C_c^\infty$ にとると $P=pu'$ の弱微分は $qu-f\in L^2$ なので $P\in H^1(0,1)$ である。$P$ の連続な代表元は絶対連続（\cref{thm:16-ac}）で、$1/p$ は (H1) より $C^1$ 級だから、積 $u'=P/p$ も絶対連続で、導関数 $(qu-f)/p-Pp'/p^2$ は $L^2$ に入る。再び\cref{thm:16-ac}より $u'\in H^1$ で、$u''=(qu-f-p'u')/p$ と $\norm u_{H^1}\le C\norm f$ から $\norm{u''}\le C\norm f$。$H^1$ の誤差は、\cref{thm:17-cea}で $v_h=I_hu$ とし、\cref{prop:17-interp}を使う。$L^2$ の誤差は双対性で示す。$e=u-u_h$ に対し、$a(v,w)=\langle v,e\rangle$（$v\in H^1_0$）の解 $w$ をとる。$a$ はエルミートなので $w$ は同じ型の方程式の解（右辺 $e$）で、上の議論より $\norm{w''}\le C\norm e$。ガレルキン直交性 $a(e,I_hw)=0$ より
+\[
+\norm e^2=a(e,w)=a(e,w-I_hw)\le M\norm e_{H^1}\norm{w-I_hw}_{H^1}\le C'h\norm e_{H^1}\norm e .
+\]
+最後の評価は\cref{prop:17-interp}と $\norm{w''}\le C\norm e$ による。両辺を $\norm e$ で割り、$H^1$ の評価を代入する。
+\end{proof}
+
+この双対性の技法を\emphx{オーバン・ニッチェの方法}という。$L^2$ の誤差が $H^1$ の誤差より1次よいのは、随伴の問題の解が $H^2$ に入ることによる。なお $p=1$、$q=0$ では、$a(u-I_hu,v_h)=\sum_Jv_h'|_J\int_J(u-I_hu)'=0$ より $u_h=I_hu$、つまり節点の値は厳密である（右辺の積分を正確に計算した場合）。
+
+\begin{reidai}[1個の基底]\label{reidai:17-hat}
+$-u''=1$、$u(0)=u(1)=0$ を $h=\frac12$ の有限要素法で解け。
+\end{reidai}
+\begin{kaitou}{reidai:17-hat}
+$V_h$ の基底は、$x=\frac12$ で $1$、両端で $0$ の折れ線 $\varphi$ の1つである。$\int\varphi'^2=4$、$\int\varphi=\frac12$ なので $4c=\frac12$、$c=\frac18$。厳密解 $x(1-x)/2$ の中点の値は $\frac18$ で、上の節点の厳密さと合う。$H^1$ の誤差は $\int(u'-u_h')^2=2\int_0^{1/2}(\frac12-x-\frac14)^2=\frac1{48}$ である。
+\end{kaitou}
+
+\subsection{数値実験：次数を確かめる}\label{sec:17-num}
+
+\cref{thm:17-fem}の次数を、厳密解を知っている問題で確かめる。$-((1+x)u')'+u=f$ で $u=\sin\pi x$ となるように $f$ を決め、$h=1/8,1/16,\dots,1/128$ で計算した（コードは \texttt{verify/sim\_ch17.py}）。合否の基準は実行の前に書いた。最後の2段階で、$H^1$ の半ノルムの誤差の観測次数が $0.95$〜$1.05$、$L^2$ の誤差が $1.90$〜$2.10$、剛性・質量の行列と荷重の数値積分を3点と6点のガウス積分に取り替えたときの誤差の相対差が $1\%$ 以下。結果は、観測次数が $H^1$ で $1.000$、$L^2$ で $2.000$、相対差は $10^{-4}$ より小さく、すべて基準を満たした（\cref{fig:17-fem}）。数値積分の誤差が次数に影響していないことも分かる。次数を「誤差の値」1つで判断してはいけない。細かい刻みでの\emph{比}を見る。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.93\linewidth]{figs/ch17_fem.pdf}
+\caption{左：1次元の有限要素法の誤差（両対数）。$H^1$ は傾き $1$、$L^2$ は傾き $2$。右：\cref{sec:17-reg}のL字領域と、正方形（対照）の $H^1$ の誤差}\label{fig:17-fem}
+\end{figure}
+
+% ======================================================
+\section{正則性}\label{sec:17-reg}
+
+弱解は $H^1$ の元として作った。係数とデータがよければ、もっと滑らかになるだろうか。区間では $-u''=f\in L^2$ から $u\in H^2$ がすぐ出る。多次元では、\emph{1つの方向の}2階微分を、まとめた $\Delta u$ から取り出さなければならない。道具は差分商である。
+
+\subsection{差分商}
+
+$e_k$ を第 $k$ 座標の単位ベクトルとし、$D_k^hu(x)=(u(x+he_k)-u(x))/h$（$h\ne0$）を\emphx{差分商}（difference quotient）という。開集合 $U$ の閉包がコンパクトで $\Omega$ に入るとき $U\subset\subset\Omega$ と書き、$d=\operatorname{dist}(U,\partial\Omega)$（$\Omega=\R^n$ なら $\infty$）とする。
+
+\begin{hodai}[差分商と弱微分]\label{lem:17-dq}
+(H1) $U\subset\subset\Omega$ または $U=\Omega=\R^n$、(H2) $0<\abs h<d$ とする。
+\begin{enumerate}[label=(\roman*),leftmargin=2.4em]
+\item $u\in H^1(\Omega)$ なら $\norm{D_k^hu}_{L^2(U)}\le\norm{\partial_ku}_{L^2(\Omega)}$。
+\item (H3) $u\in L^2(\Omega)$ で、定数 $C$ があって十分小さい $h\ne0$ すべてで $\norm{D_k^hu}_{L^2(U)}\le C$ なら、$U$ の上に弱微分 $\partial_ku\in L^2(U)$ があり、$\norm{\partial_ku}_{L^2(U)}\le C$。
+\end{enumerate}
+\Shoumei
+\end{hodai}
+\begin{proof}
+(i) メイヤーズ・セリンの定理（\cref{thm:16-ms}）より $u_m\in C^\infty(\Omega)\cap H^1(\Omega)$ を $u_m\to u$（$H^1$）にとる。(H2) より $x\in U$ と $0\le t\le1$ で $x+the_k\in\Omega$ だから、$D_k^hu_m(x)=\int_0^1\partial_ku_m(x+the_k)\,\dd t$。コーシー・シュワルツの不等式とトネリの定理より
+\[
+\int_U\abs{D_k^hu_m}^2\le\int_0^1\int_U\abs{\partial_ku_m(x+the_k)}^2\dd x\,\dd t\le\norm{\partial_ku_m}_{L^2(\Omega)}^2 .
+\]
+$h$ を固定すると $u\mapsto D_k^hu$ は $L^2(\Omega)$ から $L^2(U)$ へ連続なので、$m\to\infty$ とする。
+\par(ii) (H3) と系7.23（M7）より、$h_m\to0$ の列で $D_k^{h_m}u\rightharpoonup w$（$L^2(U)$）となる。$\varphi\in C_c^\infty(U)$ と十分小さい $h$ で、変数をずらすと $\int_U(D_k^hu)\varphi=-\int_\Omega u\,D_k^{-h}\varphi$ である。$D_k^{-h}\varphi\to\partial_k\varphi$（一様に、台は固定のコンパクト集合）だから、$m\to\infty$ で $\int_Uw\varphi=-\int_Uu\,\partial_k\varphi$。よって $w=\partial_ku$ で、$\norm w\le\liminf\norm{D_k^{h_m}u}\le C$（M7 命題7.2(iii)）。
+\end{proof}
+
+\begin{hodai}[リプシッツ係数との積]\label{lem:17-lip}
+(H1) $U$ は開球、(H2) $a$ は $\overline U$ を含むより大きい開球の上でリプシッツ定数 $L_a$ の関数、(H3) $g\in H^1(U)$ とする。このとき $a$ の $U$ 上の弱微分は $\abs{\partial_ka}\le L_a$（a.e.）を満たし、$ag\in H^1(U)$ で $\partial_k(ag)=(\partial_ka)g+a\,\partial_kg$ である。\Shoumei
+\end{hodai}
+\begin{proof}
+$a$ を $U$ の小さい近傍の上で軟化して $a_\varepsilon=\rho_\varepsilon*a$ とする。$\abs{a_\varepsilon(x+te_k)-a_\varepsilon(x)}\le L_a\abs t$ なので $\abs{\partial_ka_\varepsilon}\le L_a$ で、$a_\varepsilon\to a$ は一様である。$L^2(U)$ の球 $\{\abs w\le L_a\}$ は凸で閉じているから弱閉で、$\partial_ka_\varepsilon$ の弱収束する部分列の極限 $w$ も $\abs w\le L_a$。$\int a\,\partial_k\varphi=\lim\int a_\varepsilon\partial_k\varphi=-\lim\int(\partial_ka_\varepsilon)\varphi=-\int w\varphi$ だから $w=\partial_ka$。積は、\cref{lem:16-leibniz}を $a_\varepsilon$（$U$ の上で有界な導関数をもつ $C^\infty$）と $g$ に使い、$\int a_\varepsilon g\,\partial_k\varphi=-\int(g\,\partial_ka_\varepsilon+a_\varepsilon\partial_kg)\varphi$ で $\varepsilon\to0$ とする。$\partial_ka_\varepsilon=\rho_\varepsilon*\partial_ka\to\partial_ka$（$L^2(U)$。\cref{lem:16-comm}と M7 定理5.21）である。
+\end{proof}
+
+\subsection{内部の $H^2$ 正則性}
+
+\begin{teiri}[内部の $H^2$ 正則性]\label{thm:17-reg}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=2.8em]
+\item $\Omega$ は開集合（有界でなくてよく、境界の条件もない）。
+\item 仮定 (E)、さらに $A$ の成分はリプシッツ連続 $\abs{a_{ij}(x)-a_{ij}(y)}\le L_A\abs{x-y}$。
+\item $f\in L^2(\Omega)$。
+\item $u\in H^1(\Omega)$ で、すべての $v\in C_c^\infty(\Omega)$ に対し $a(u,v)=\int f\bar v$。
+\end{enumerate}
+このとき、任意の $U\subset\subset\Omega$ で $u\in H^2(U)$、
+\[
+\norm u_{H^2(U)}\le C\bigl(\norm f_{L^2(\Omega)}+\norm u_{H^1(\Omega)}\bigr)
+\]
+（$C$ は $n,\theta,\Lambda,L_A,b_\infty,c_\infty$ と $U,\Omega$ で決まる）。さらに $U$ の上で a.e. に $Lu=f$ が成り立つ。\Shoumei
+\end{teiri}
+\begin{proof}
+\textbf{準備。}$b,c$ の項を右辺に移し、$g=f-b\cdot\nabla u-cu$ とおく。(H2)、(H3) より $g\in L^2$、$\norm g\le\norm f+(b_\infty+c_\infty)\norm u_{H^1}$ で、(H4) は
+\[
+\int_\Omega(A\nabla u)\cdot\overline{\nabla v}=\int_\Omega g\,\bar v\qquad(v\in H^1_0(\Omega))
+\]
+となる（両辺は $H^1$ ノルムで連続なので $C_c^\infty$ から $H^1_0$ に延びる）。開集合 $W$ を $U\subset\subset W\subset\subset\Omega$ にとり、$\zeta\in C_c^\infty(W)$ を $0\le\zeta\le1$、$U$ の上で $\zeta=1$ とする。$Z=\max\abs{\nabla\zeta}$ とし、$\abs h$ は、$\operatorname{supp}\zeta$ と $W$ の外との距離、$W$ と $\partial\Omega$ の距離のどちらの半分より小さいとする。$D=D_k^h$、$p=Du$ と書く。
+\par\textbf{試験関数。}$v=-D_k^{-h}(\zeta^2p)$ とする。$\zeta^2p$ は $\operatorname{supp}\zeta$ に台をもつ $H^1$ の関数で、$v$ の台は $W$ の中のコンパクト集合に入る。\cref{lem:17-compact}より $v\in H^1_0(\Omega)$ である。差分商は弱微分と交換するので $\nabla v=-D_k^{-h}\nabla(\zeta^2p)$。和の部分積分 $\int w\,(-D_k^{-h}z)=\int(Dw)z$（$z$ の台が小さいとき。変数をずらすだけ）より
+\[
+\int(A\nabla u)\cdot\overline{\nabla v}=\int D(A\nabla u)\cdot\overline{\nabla(\zeta^2p)}.
+\]
+$D(A\nabla u)=A^h\,D\nabla u+(DA)\nabla u$（$A^h(x)=A(x+he_k)$）、$D\nabla u=\nabla p$、$\nabla(\zeta^2p)=\zeta^2\nabla p+2\zeta p\,\nabla\zeta$ である。$Q=\zeta\nabla p$ と書くと、左辺は
+\[
+\int(A^hQ)\cdot\bar Q+2\int(A^hQ)\cdot\nabla\zeta\,\bar p+\int\bigl((DA)\nabla u\bigr)\cdot\zeta\,\bigl(\bar Q+2\bar p\,\nabla\zeta\bigr).
+\]
+\textbf{下からの評価。}第1項の実部は (E2) より $\theta\norm Q^2$ 以上。第2項は $2\Lambda Z\norm Q\,\norm p_{L^2(W)}$ 以下。(H2) より $\abs{DA}$ の各成分は $L_A$ 以下で、行列ノルムは $nL_A$ 以下だから、第3項は $nL_A\norm{\nabla u}\bigl(\norm Q+2Z\norm p_{L^2(W)}\bigr)$ 以下。\cref{lem:17-dq}(i)（$U$ を $W$ に）より $\norm p_{L^2(W)}\le\norm{\partial_ku}\le\norm{\nabla u}$。
+\par\textbf{右辺。}$\zeta^2p$ は零拡張で $H^1(\R^n)$ の元だから、\cref{lem:17-dq}(i)（$\Omega=\R^n$）より $\norm{D_k^{-h}(\zeta^2p)}\le\norm{\partial_k(\zeta^2p)}\le\norm Q+2Z\norm{\nabla u}$。
+\par\textbf{まとめ。}$B=\norm g+\norm{\nabla u}$ とおくと、上の評価は $\theta\norm Q^2\le C_1\norm QB+C_2B^2$（$C_1,C_2$ は $\Lambda,Z,n,L_A$ で決まる）の形になる。2次の不等式を解いて $\norm Q\le C_3B$（$C_3=(C_1+\sqrt{C_1^2+4\theta C_2})/(2\theta)$）。$U$ では $\zeta=1$ なので
+\[
+\norm{D_k^h\,\partial_ju}_{L^2(U)}=\norm{\partial_jp}_{L^2(U)}\le\norm Q\le C_3B
+\]
+が、小さい $h$ すべてで成り立つ。\cref{lem:17-dq}(ii) を $\partial_ju\in L^2(\Omega)$ に使うと $\partial_k\partial_ju\in L^2(U)$。すべての $j,k$ で成り立つので $u\in H^2(U)$ で、評価が出る。
+\par\textbf{方程式。}閉包が $U$ に入る開球 $B$ をとる。$\partial_ju\in H^1(B)$ で、少し大きい球も $\Omega$ の中にあるので、\cref{lem:17-lip}より $a_{ij}\partial_ju\in H^1(B)$ である。$v\in C_c^\infty(B)$ で部分積分して $\int_B\bigl(-\nabla\cdot(A\nabla u)-g\bigr)\bar v=0$。\cref{lem:16-fund}より $-\nabla\cdot(A\nabla u)=g$、すなわち $Lu=f$ が $B$ で a.e. に成り立つ。$U$ はこのような球の可算個で覆える。
+\end{proof}
+
+差分商の方法は「微分してエネルギー評価をする」操作を、微分できないと分かる前の関数に対して行うものである。評価に $U\subset\subset\Omega$ が要るのは、試験関数の台を内部に保つためである。係数がより滑らかで $f\in H^m$ なら、微分した方程式に同じ議論を繰り返して $H^{m+2}$ が得られる（この教材では扱わない）。
+
+\begin{hanrei}[リプシッツ連続を外す（(H2)）]\label{cex:17-lip}
+\cref{reidai:17-jump}の $u$ は、$f=0$ の弱解で、係数 $p$ は有界で楕円的だが不連続である。$u'$ は $\frac12$ で跳ぶので、$\frac12$ を含むどの区間でも $u'$ は弱微分をもたず（\cref{prop:16-jump}）、$u\notin H^2$。$f\in L^2$ を外した場合も失敗する。冒頭の弦を1点で引く $F=2\delta_{1/2}\in H^{-1}$ では、解が折れ線 $\min(x,1-x)$ で、やはり $H^2$ でない。
+\end{hanrei}
+
+\subsection{境界までの正則性と古典解}
+
+内部の正則性は、境界の近くでは成り立たないことがある。境界まで言うには、次の形の条件が要る。
+
+\begin{teiri}[境界までの $H^2$ 正則性]\label{thm:17-bdreg}
+$\Omega$ を有界な開集合で、境界が $C^{1,1}$ 級か、または凸であるとする。$A$ は対称で $\overline\Omega$ の上でリプシッツ連続かつ (E2)、$b,c$ は有界とする。$f\in L^2(\Omega)$ と $u\in H^1_0(\Omega)$ が $a(u,v)=\int f\bar v$（$v\in H^1_0$）を満たすなら、$u\in H^2(\Omega)$ で $\norm u_{H^2}\le C(\norm f+\norm u_{H^1})$。\Inyou
+\end{teiri}
+\noindent 文献は \cite{Grisvard}（凸な領域と $C^{1,1}$ 境界の領域を扱う本）と \cite{GilbargTrudinger}。どちらも本文は読んでいない。
+
+これと\cref{thm:17-reg}から、第16章の終わりで予告した定義域が書ける。任意の開集合で、ディリクレ・ラプラシアンの定義域は $D=\{u\in H^1_0:\Delta u\in L^2\}$ であった。\cref{thm:17-reg}（$A=I$）より $u\in D$ は内部では $H^2$ で、$\Omega$ が有界で $C^{1,1}$ 境界か凸なら、\cref{thm:17-bdreg}より $D=H^2(\Omega)\cap H^1_0(\Omega)$ である（逆向きの $\supset$ は定義から）。では、そうでない領域ではどうか。
+
+\begin{teiri}[シャウダー評価と古典解]\label{thm:17-schauder}
+$0<\beta<1$、$\Omega$ は有界で境界が $C^{2,\beta}$ 級、$a_{ij}=a_{ji},b_i,c\in C^{0,\beta}(\overline\Omega)$ で楕円的、$c\ge0$ とする。$Lu=-\sum a_{ij}\partial_i\partial_ju+\sum b_i\partial_iu+cu$ の形の方程式で、$f\in C^{0,\beta}(\overline\Omega)$ と $g\in C^{2,\beta}(\overline\Omega)$ に対し、$Lu=f$、$u|_{\partial\Omega}=g$ の解 $u\in C^{2,\beta}(\overline\Omega)$ がただ1つある。\Inyou
+\end{teiri}
+\noindent 文献は \cite{GilbargTrudinger}。$L^2$ の理論が弱微分で解を作るのに対し、この定理はヘルダー空間の中で古典解を直接作る。
+
+\begin{hanrei}[凹角（境界の条件を外す）]\label{cex:17-corner}
+$\pi<\omega<2\pi$、$\alpha=\pi/\omega$（この項だけの記号）とする。$\Omega$ は有界でリプシッツ境界の開集合で、$\Omega\cap\{\abs x<1\}=S_\omega=\{0<r<1,\ 0<\theta<\omega\}$（原点が角の頂点。\cref{fig:17-corner}のL字領域は $\omega=3\pi/2$）とする。$\chi\in C^\infty(\R)$ を $r\le\frac12$ で $1$、$r\ge\frac34$ で $0$ とし、
+\[
+s=r^\alpha\sin\alpha\theta,\qquad u=\chi(r)\,s\quad(\text{$S_\omega$ の外では $0$}).
+\]
+$\tfrac12<\alpha<1$ で、$s$ は $z^\alpha$ の虚部なので $S_\omega$ で調和である。$u$ は $\Omega$ で $C^\infty$（原点は $\Omega$ に入らない）、$\overline\Omega$ で連続で、$\theta=0,\omega$ と $r\ge\frac34$ で $0$。また $\abs{\nabla s}=\alpha r^{\alpha-1}$ より
+\[
+\int_{S_\omega}\abs{\nabla s}^2=\alpha^2\omega\int_0^1r^{2\alpha-2}\,r\,\dd r=\frac{\alpha\,\omega}2<\infty,
+\]
+だから $u\in H^1(\Omega)$ で、トレース（\cref{thm:16-bdtrace}）より $u\in H^1_0(\Omega)$。$\Delta u=s\,\Delta\chi+2\chi'\partial_rs$ なので
+\[
+f:=-\Delta u=-\Bigl(\chi''+\frac{1+2\alpha}{r}\chi'\Bigr)r^\alpha\sin\alpha\theta
+\]
+は $\frac12\le r\le\frac34$ にだけ台をもち有界、$f\in L^2$。$u$ は内部で滑らかだから $v\in C_c^\infty$ に対し $\int\nabla u\cdot\nabla v=\int fv$ で、稠密性より $u$ は $-\Delta u=f$ の弱解である。
+\par ところが $u\notin H^2(\Omega)$。$r<\frac12$ では $u=s$ で、ヘッセ行列 $H$ について $\abs{H}_F\ge\abs{e_r\transp He_r}=\abs{\partial_r^2s}=\alpha(1-\alpha)r^{\alpha-2}\abs{\sin\alpha\theta}$ だから
+\[
+\int_{r<1/2}\abs H_F^2\ge\alpha^2(1-\alpha)^2\int_0^\omega\sin^2\alpha\theta\,\dd\theta\int_0^{1/2}r^{2\alpha-3}\,\dd r=\infty
+\]
+（$2\alpha-3<-1$）。有界性・リプシッツ境界・定数係数・$f\in L^2$ はすべて満たし、凸性と $C^{1,1}$ だけが欠けている。$u$ は $D$ に入るが $H^2$ に入らないので、この領域では $D\ne H^2\cap H^1_0$ である。$\omega=\pi$（半円、凸）では $s=r\sin\theta=x_2$ で滑らかになる。
+\end{hanrei}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[scale=1.55]
+\fill[bkblue!10](-1,-1)--(0,-1)--(0,0)--(1,0)--(1,1)--(-1,1)--cycle;
+\draw[very thick](-1,-1)--(0,-1)--(0,0)--(1,0)--(1,1)--(-1,1)--cycle;
+\draw[->](0.28,0) arc (0:270:0.28);
+\node at (-0.42,0.42){$\omega=\frac{3\pi}2$};
+\fill(0,0) circle(0.04) node[below right]{原点};
+\node at (-0.55,-0.55){$\Omega$};
+\draw[dashed](0.62,0) arc (0:270:0.62);
+\node[font=\small] at (0.72,0.45){$S_\omega$};
+\end{tikzpicture}
+\caption{凹角をもつL字領域。角の近くで解は $r^{2/3}\sin(2\theta/3)$ の形になり、勾配が無限大になる}\label{fig:17-corner}
+\end{figure}
+
+数値実験では、L字領域 $(-1,1)^2\setminus([0,1]\times[-1,0])$ で $u=r^{2/3}\sin(2\theta/3)$（調和）を境界値に与えて解き、直角二等辺三角形の一様な1次要素で $h=1/8,1/16,1/32,1/64$ の $H^1$ の誤差を測った。基準は実行の前に、L字の観測次数が $0.60$〜$0.73$（予想は $\alpha=2/3$）、対照の正方形で $0.95$〜$1.05$ と定めた。結果は、最後の2段階の観測次数がL字で $0.66$、正方形で $1.00$ で、基準を満たした（\cref{fig:17-fem}右）。誤差が $h^{2/3}$ でしか減らないのは、$u$ が $H^2$ でなく、補間の誤差が角の近くで大きく残るためである。刻みを一様に細かくするより、角へ寄せて細かくする方法が有効と考えられる（\cref{enshu:17-D2}）。
+
+% ======================================================
+\section{弱最大値原理}\label{sec:17-max}
+
+熱源がなければ温度は境界で最大になる。古典的な最大値原理（M6 定理3.7は放物型）は、2回微分できる解の各点の議論である。弱解は各点の値をもたないかもしれないので（P21）、「切断」を試験関数にする。
+
+\subsection{切断の微分}
+
+\begin{hodai}[合成の微分]\label{lem:17-chain}
+(H1) $u\in H^1(\Omega)$ は実数値、(H2) $G\in C^1(\R)$ で $G'$ は有界、$G(0)=0$ とする。$G(u)\in H^1(\Omega)$ で $\partial_jG(u)=G'(u)\,\partial_ju$。\Shoumei
+\end{hodai}
+\begin{proof}
+$u_m\in C^\infty(\Omega)\cap H^1$（実数値）を $u_m\to u$（$H^1$）にとる（\cref{thm:16-ms}）。部分列をとると $u_m\to u$、$\partial_ju_m\to\partial_ju$（a.e.）で、優関数になる $L^2$ の関数もとれる（M7 定理5.6）。(H2) より $\abs{G(u_m)-G(u)}\le\max\abs{G'}\,\abs{u_m-u}$ なので $G(u_m)\to G(u)$（$L^2$。$G(0)=0$ より $G(u)\in L^2$）。また $G'(u_m)\partial_ju_m-G'(u)\partial_ju=G'(u_m)(\partial_ju_m-\partial_ju)+(G'(u_m)-G'(u))\partial_ju\to0$（$L^2$）。第2項は優収束定理による。$G(u_m)$ の弱微分は $G'(u_m)\partial_ju_m$ なので、\cref{prop:16-complete}(i) より結論が出る。
+\end{proof}
+
+\begin{hodai}[正の部分]\label{lem:17-plus}
+(H1) $u\in H^1(\Omega)$ は実数値とする。$u^+\in H^1(\Omega)$ で $\nabla u^+=\ind_{\{u>0\}}\nabla u$。また a.e. で $\nabla u=\ind_{\{u\ne0\}}\nabla u$（水準集合の上で勾配は $0$）。\Shoumei
+\end{hodai}
+\begin{proof}
+$G_\varepsilon(t)=\sqrt{t^2+\varepsilon^2}-\varepsilon$（$t>0$）、$0$（$t\le0$）とおく。$G_\varepsilon\in C^1$ で $0\le G_\varepsilon'\le1$、$G_\varepsilon(0)=0$、$0\le G_\varepsilon(t)\le t^+$。\cref{lem:17-chain}より $G_\varepsilon(u)\in H^1$。$\varepsilon\to0$ で $G_\varepsilon(u)\to u^+$、$G'_\varepsilon(u)\nabla u\to\ind_{\{u>0\}}\nabla u$（どちらも $L^2$、優収束定理）。\cref{prop:16-complete}(i) より第1の主張。$u^-=(-u)^+$ なので $\nabla u^-=-\ind_{\{u<0\}}\nabla u$。$\nabla u=\nabla u^+-\nabla u^-=\ind_{\{u\ne0\}}\nabla u$。
+\end{proof}
+
+\begin{hodai}[切断は $H^1_0$ を保つ]\label{lem:17-trunc}
+(H1) $u\in H^1_0(\Omega)$ は実数値、(H2) $M\ge0$ とする。$(u-M)^+\in H^1_0(\Omega)$ で $\nabla(u-M)^+=\ind_{\{u>M\}}\nabla u$。\Shoumei
+\end{hodai}
+\begin{proof}
+$w\mapsto G_\varepsilon(w-M)$ は、(H2) より $G_\varepsilon(-M)=0$ なので\cref{lem:17-chain}の型で、$\nabla G_\varepsilon(u-M)=G'_\varepsilon(u-M)\nabla u$。(H1) より実数値の $u_m\in C_c^\infty$ を $u_m\to u$（$H^1$）にとると、$G_\varepsilon(u_m-M)$ は台が $\operatorname{supp}u_m$ に入る $C^1$ 級の関数で、\cref{lem:17-compact}より $H^1_0$ に入る。\cref{lem:17-chain}の証明と同じ論法で、部分列について $G_\varepsilon(u_m-M)\to G_\varepsilon(u-M)$（$H^1$）。$H^1_0$ は閉じているので $G_\varepsilon(u-M)\in H^1_0$。$\varepsilon\to0$ で $G_\varepsilon(u-M)\to(u-M)^+$（$H^1$）だから、再び閉性で結論が出る。勾配の式は\cref{lem:17-plus}の証明と同じ極限である。
+\end{proof}
+
+境界の値は、点ごとではなく「$(u-M)^+\in H^1_0$」で表す。これを\emphx{$\partial\Omega$ の上で $u\le M$} という。$u\in C(\overline\Omega)\cap H^1(\Omega)$、$\Omega$ 有界、$M\ge0$ なら、境界の各点で $u\le M$ のとき、この意味でも成り立つ。実際、$(u-M-\varepsilon)^+$ は、$\overline\Omega$ の一様連続性より境界の近くで $0$ なので\cref{lem:17-compact}より $H^1_0$ に入り、$\varepsilon\downarrow0$ で $(u-M)^+$ に $H^1$ で収束する（\cref{lem:17-plus}の勾配の式と優収束定理）。
+
+\subsection{最大値原理}
+
+\begin{teiri}[弱最大値原理]\label{thm:17-max}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=2.8em]
+\item $\Omega$ は有界な開集合である。
+\item 仮定 (E)（$b$ は大きくてよい）。
+\item a.e. で $c\ge0$。
+\item $u\in H^1(\Omega)$ は実数値の\emphx{弱劣解}、すなわちすべての $v\in H^1_0(\Omega)$、$v\ge0$ で $a(u,v)\le0$。
+\item 定数 $M\ge0$ があって $(u-M)^+\in H^1_0(\Omega)$。
+\end{enumerate}
+このとき $u\le M$（a.e.）である。\Shoumei
+\end{teiri}
+\begin{proof}
+結論が偽だとする。$\sigma=\operatorname{ess\,sup}u$（$\infty$ もありうる）は $M$ より大きい。$M\le k<\sigma$ に対し $w_k=(u-k)^+$ とする。$w_k=\bigl((u-M)^+-(k-M)\bigr)^+$ なので、(H5) と\cref{lem:17-trunc}より $w_k\in H^1_0$ で、$k<\sigma$ より $w_k\ne0$。ポアンカレの不等式（(H1)）より $\nabla w_k\ne0$。$w_k\ge0$ を試験関数にする。$\nabla w_k=\ind_{\{u>k\}}\nabla u$ なので $(A\nabla u)\cdot\nabla w_k=(A\nabla w_k)\cdot\nabla w_k$、$b\cdot\nabla u\,w_k=b\cdot\nabla w_k\,w_k$。$w_k>0$ では $u>k\ge0$ で、(H3) より $c\,u\,w_k\ge0$。よって (H4)、(E2) より
+\[
+\theta\norm{\nabla w_k}^2\le-\int(b\cdot\nabla w_k)w_k\le b_\infty\norm{\nabla w_k}\,\norm{w_k}_{L^2(\Gamma_k)},\qquad\Gamma_k=\{u>k,\ \nabla u\ne0\}.
+\]
+$b_\infty=0$ なら $\nabla w_k=0$ となり矛盾する。$b_\infty>0$ とする。有界な $\Omega$ では、ある $q>2$ と $S_q$ で $\norm w_q\le S_q\norm{\nabla w}$（$w\in H^1_0$）である（$n\ge3$ は\cref{cor:16-embed}(i) の $p=2$、$q=2^*$。$n=2$ は同じ系の $p=\frac32$、$q=6$ と $\norm{\nabla w}_{3/2}\le\abs\Omega^{1/6}\norm{\nabla w}_2$。$n=1$ は区間に零拡張して\cref{thm:16-1d}）。ヘルダーの不等式より $\norm{w_k}_{L^2(\Gamma_k)}\le\abs{\Gamma_k}^{1/2-1/q}\norm{w_k}_q\le\abs{\Gamma_k}^{1/2-1/q}S_q\norm{\nabla w_k}$。代入して $\norm{\nabla w_k}^2>0$ で割ると
+\[
+\abs{\Gamma_k}\ge\Bigl(\frac\theta{b_\infty S_q}\Bigr)^{1/(1/2-1/q)}>0 .
+\]
+右辺は $k$ によらない。ところが $k\uparrow\sigma$ で $\Gamma_k$ は減少し、$\bigcap\Gamma_k=\{u\ge\sigma,\ \nabla u\ne0\}$。$\sigma=\infty$ ならこれは空、$\sigma<\infty$ なら $\{u=\sigma,\nabla u\ne0\}$ で、\cref{lem:17-plus}を $u-\sigma\in H^1(\Omega)$（(H1)）に使うと測度 $0$。$\abs\Omega<\infty$ なので $\abs{\Gamma_k}\to0$ となり矛盾する。
+\end{proof}
+
+\begin{kei}[一意性・存在・比較]\label{cor:17-unique}
+(H1) $\Omega$ は有界な開集合、(H2) 仮定 (E)、$c\ge0$ とする。
+\begin{enumerate}[label=(\roman*),leftmargin=2.4em]
+\item $c\ge0$ なら、$b$ の大きさによらず、各 $f\in L^2(\Omega)$ に対し\cref{eq:17-weakD}の弱解がただ1つある。
+\item $f\ge0$（a.e.）なら解は $u\ge0$。$f_1\le f_2$ なら $u_1\le u_2$。
+\end{enumerate}
+\Shoumei
+\end{kei}
+\begin{proof}
+(i) $N_0=\{0\}$ を示せば、\cref{thm:17-alt}(iii)（(D)、(H1)、(H2)）より存在と一意性が出る。$u\in N_0$ の実部と虚部はそれぞれ（係数が実なので）$a(u,v)=0$ を満たし、$u\in H^1_0$ なので $M=0$ で (H5) を満たす。\cref{thm:17-max}を $\pm u$ に使って $u=0$。
+\par(ii) $-u$ は $a(-u,v)=-\int f\bar v\le0$（$v\ge0$）を満たす劣解で、$(-u)^+\in H^1_0$。\cref{thm:17-max}より $-u\le0$。比較は差に使う。
+\end{proof}
+
+(i) は、\cref{prop:17-div}の符号の条件も使わない存在の結果である。強圧性がなくても、ゴルディングの不等式（コンパクト性）と最大値原理（一意性）を組み合わせれば解ける。
+
+\begin{hanrei}[$c\ge0$ と $M\ge0$ を外す]\label{cex:17-maxc}
+(i) (H3) だけを外す。$(0,1)$ で $-u''-\pi^2u=0$ の解 $u=\sin\pi x$ は、境界で $0$（$M=0$）なのに内部で $1$ になる。(ii) (H5) の $M\ge0$ だけを外す。$-u''+u=0$、$u(0)=u(1)=-1$（$c=1\ge0$）の解は $u=-\cosh(x-\frac12)/\cosh\frac12$ で、境界の値 $-1$ より内部の値の方が大きい（$x=\frac12$ で $-1/\cosh\frac12>-1$）。非負の $c$ は解を $0$ へ引き戻すので、負の境界値では最大値原理は「$0$ 以下」までしか言えない。
+\end{hanrei}
+
+\subsection{最小固有値の固有関数}
+
+\begin{meidai}[非負の固有関数]\label{prop:17-abs}
+(H1) (D) で仮定 (E)、$A$ は対称、$b=0$ とする。実数値の固有関数 $u$（固有値 $\lambda_1$）に対し、$\abs u\in H^1_0$ も固有値 $\lambda_1$ の固有関数である。\Shoumei
+\end{meidai}
+\begin{proof}
+\cref{lem:17-trunc}（$M=0$）より $u^\pm\in H^1_0$ で $\abs u=u^++u^-$。\cref{lem:17-plus}より $\nabla\abs u=\ind_{\{u>0\}}\nabla u-\ind_{\{u<0\}}\nabla u$ なので、$a(\abs u,\abs u)=a(u,u)$、$\norm{\abs u}=\norm u$。$\abs u$ は\cref{thm:17-minmax}の最小値を与えるから、固有関数である。
+\end{proof}
+
+\begin{teiri}[最小固有値の単純性]\label{thm:17-simple}
+\cref{prop:17-abs}の仮定に加えて $\Omega$ が連結なら、$\lambda_1$ の固有空間は1次元で、固有関数は a.e. で $\Omega$ 上正にとれる。\Inyou
+\end{teiri}
+\noindent 文献は \cite{GilbargTrudinger}（本文は読んでいない）。鍵は、非負の固有関数が $0$ にならないこと（ハルナックの不等式）で、これは本章では示さない。連結性を外すと破れる。$\Omega=(0,1)\cup(2,3)$ では、各区間の $\sin$ が独立な固有関数で、$\lambda_1=\pi^2$ の固有空間は2次元である。
+
+% ======================================================
+\section{使い道}\label{sec:17-app}
+
+\paragraph{弦・膜・定常の熱}
+張力 $T(x)$ の弦や膜に単位長さ（面積）あたりの力 $f$ を掛けたつり合いは $-\nabla\cdot(T\nabla u)=f$ で、固定した端がディリクレ、自由な端がノイマンである。熱伝導率 $k$ の物体の定常温度は $-\nabla\cdot(k\nabla u)=f$（$f$ は発熱の密度）で、ニュートンの冷却の法則 $-k\,\partial_\nu u=h_c(u-u_{\mathrm{ext}})$（$h_c$ は熱伝達率）はロビンの条件である。$h_c>0$ なら\cref{thm:17-robin}で解はただ1つあり、断熱（$h_c=0$）なら、発熱の総量が $0$ でないと定常状態がない（\cref{thm:17-neumann}の適合条件）。材質が跳ぶと\cref{reidai:17-jump}のように流れが連続になる。
+
+\paragraph{平均の脱出時間}
+領域の中の拡散 $X$ が初めて境界に着く時刻 $\tau$ の平均 $T(x)=E_x\tau$ は、生成作用素 $\mathcal L=b\cdot\nabla+\frac12\sum(\sigma\sigma\transp)_{ij}\partial_i\partial_j$ で $\mathcal LT=-1$、$T|_{\partial G}=0$ を解いて得る。これを正当化するのが PR6 定理10.3で、設定は PR6 第10章の設定(S)、解 $T$ は $C^2(G)\cap C(\bar G)$ にあって有界、という仮定が要る。ブラウン運動で $G=(0,1)$ なら $-\frac12T''=1$ の解 $T=x(1-x)$ が仮定を満たし、$E_x\tau=x(1-x)$ である。\cref{thm:17-schauder}の条件で解が滑らかになれば、弱解の理論から求めた解にも、この定理を使える。
+
+\paragraph{非可逆な拡散作用素と強圧性}
+$\R^2$ の確率微分方程式 $\dd X=(-X+\kappa_1 RX)\,\dd t+\sqrt2\,\dd W$（$Rx=(-x_2,x_1)$。$\kappa_1$ は回転の強さ）の定常分布は $N(0,I)$ だが、確率の流れが $0$ でなく、可逆でない。正方形 $D=(-R,R)^2$ を出るまでの量は、$\lambda\ge0$ と $\mathcal L=\Delta+(-x+\kappa_1Rx)\cdot\nabla$ で
+\[
+\lambda u-\mathcal Lu=f\quad(D),\qquad u|_{\partial D}=0
+\]
+の形の問題になる。
+
+\begin{reidai}[重みをつけた強圧性]\label{reidai:17-nonrev}
+上の問題を $H^1_0(D)$ の弱い形にし、密度 $p(x)=e^{-\abs x^2/2}$ を重みにした場合と重みのない場合で、強圧性を調べよ。
+\end{reidai}
+\begin{kaitou}{reidai:17-nonrev}
+\textbf{重みつき。}$\nabla p=-xp$ なので $\mathcal Lu=p^{-1}\nabla\cdot(p\nabla u)+\kappa_1Rx\cdot\nabla u$。両辺に $p\bar v$ を掛けて部分積分すると、
+\[
+a(u,v)=\int_D\bigl(\nabla u\cdot\overline{\nabla v}-\kappa_1(Rx\cdot\nabla u)\bar v+\lambda u\bar v\bigr)p\,\dd x=\int_Df\bar vp\,\dd x .
+\]
+$D$ の上で $p$ は正の定数で上下から抑えられるので、$H^1_0(D)$ はそのままヒルベルト空間として使える。1階の項 $B(u,v)=\int(Rx\cdot\nabla u)\bar vp$ は、$\nabla\cdot(pRx)=(\nabla p)\cdot Rx+p\,\nabla\cdot Rx=-p\,x\cdot Rx+0=0$ より
+\[
+B(u,v)+\overline{B(v,u)}=\int_Dp\,Rx\cdot\nabla(u\bar v)=0
+\]
+（$C_c^\infty$ で部分積分し、稠密性で延ばす）。すなわち $B$ は反エルミートで、$\operatorname{Re}B(u,u)=0$。よって $\operatorname{Re}a(u,u)=\int(\abs{\nabla u}^2+\lambda\abs u^2)p$ で、\emph{どんな $\kappa_1$ でも}強圧的である（$\lambda=0$ でもポアンカレの不等式と $p\ge e^{-R^2}$ から）。一方 $a(u,v)\ne\overline{a(v,u)}$（$\kappa_1\ne0$）なので、非対称である。$\lambda=1$ なら $\alpha=1$、$\abs{Rx}\le\sqrt2R$ より $M\le1+\sqrt2\abs{\kappa_1}R$ で、ガレルキン法の定数 $M/\alpha$ は回転とともに大きくなる。
+\par\textbf{重みなし。}$a_0(u,v)=\int\bigl(\nabla u\cdot\overline{\nabla v}+((x-\kappa_1Rx)\cdot\nabla u)\bar v+\lambda u\bar v\bigr)$。$\nabla\cdot(x-\kappa_1Rx)=2$ なので\cref{prop:17-div}の計算より $\operatorname{Re}a_0(u,u)=\norm{\nabla u}^2+(\lambda-1)\norm u^2$。$D$ の最小固有値は $\pi^2/(2R^2)$（\cref{reidai:17-rect}の $a=b=2R$）で、$\lambda=0$ では $R>\pi/\sqrt2$ のとき、$u=\cos\frac{\pi x_1}{2R}\cos\frac{\pi x_2}{2R}$ で $\operatorname{Re}a_0(u,u)<0$。強圧的でない。
+\par\textbf{結論。}$v\mapsto pv$ は $H^1_0(D)$ の全単射で $a_0(u,pv)=a(u,v)$ が成り立つ（$\nabla(p\bar v)=p\nabla\bar v-xp\bar v$ の第2項が $x\cdot\nabla u$ の項と打ち消し合う）。右辺も同じなので2つの弱い形は同じ解をもつ。強圧性は方程式だけでなく、\emph{どの内積で測るか}に依る。重みなしで解けないように見えても、定常分布を重みにすれば解ける。
+\end{kaitou}
+
+この例の $p$ は定常分布の密度（定数倍を除く）で、非対称性はすべて1階の反エルミートの部分に集まる。全空間では定数が解に残り（$\lambda=0$）、定常分布についてのポアンカレの不等式と平均 $0$ の条件が要る。これを扱うのが、M7 第24章（予定。フォッカープランク方程式の関数空間）と第25章（予定。ポアソン方程式）である。
+
+% ======================================================
+\begin{summarybox}
+\begin{enumerate}[leftmargin=1.8em]
+\item 弱解は $a(u,v)=F(\bar v)$ で定める。ディリクレ条件は空間 $H^1_0$ に課し、ノイマン・ロビン条件は試験関数を $H^1$ 全体にすると自然に出る。$C^1$ 係数・リプシッツ境界の有界領域で $u\in C^2(\overline\Omega)$ なら、古典解と同値（\cref{prop:17-classD}、\cref{prop:17-classN}）。
+\item 有界な開集合で、実数値の有界可測な係数、一様楕円性、$b_\infty C_P+c^-_\infty C_P^2<\theta$ なら、ディリクレ問題の弱解は各 $F\in H^{-1}$ にただ1つ。$A$ の対称性は要らない（\cref{thm:17-dir}）。
+\item ノイマン問題は、有界・連結・リプシッツの領域で $\int f+\int g=0$ のときに限り解け、解は定数だけ不定（\cref{thm:17-neumann}）。
+\item 有界で一様楕円なら $L+\mu$（$\mu$ 大）はいつでも解ける（\cref{thm:17-garding}）。有界領域では、$N_\lambda=\{0\}$ なら一意に解け、そうでなければ随伴の核に直交する右辺だけが解ける（\cref{thm:17-alt}）。
+\item $A$ が対称で $b=0$ なら解はエネルギー最小（強圧性が要る）。有界領域では固有関数が $L^2$ の正規直交基底で、固有値は min-max で表される（\cref{thm:17-dirichlet}、\cref{thm:17-eigen}、\cref{thm:17-minmax}）。
+\item セアの補題：強圧的なら誤差は最良近似の $M/\alpha$ 倍以内（対称なら $\sqrt{M/\alpha}$）。1次元の1次要素は $H^1$ で $O(h)$、$L^2$ で $O(h^2)$（$p\in C^1$、$q\ge0$ の場合）。
+\item 係数がリプシッツなら $H^1$ の弱解は内部で $H^2$（\cref{thm:17-reg}）。境界まで言うには凸か $C^{1,1}$ 境界が要る（引用）。凹角では破れる（\cref{cex:17-corner}）。
+\item 有界領域で $c\ge0$、境界で $u\le M$（$M\ge0$）の弱劣解は $u\le M$。そのため $c\ge0$ なら $b$ が大きくてもディリクレ問題は一意に解ける（\cref{thm:17-max}、\cref{cor:17-unique}）。
+\end{enumerate}
+\textbf{訳語}：弱解（weak solution）、一様楕円性（uniform ellipticity）、強圧性（coercivity）、本質的境界条件・自然境界条件（essential・natural boundary condition）、適合条件（compatibility condition）、差分商（difference quotient）、弱劣解（weak subsolution）、ガレルキン法（Galerkin method）。
+\end{summarybox}
+
+% ======================================================
+\section{演習}\label{sec:17-ex}
+
+\begin{enshu}\label{enshu:17-A1}\Nan{A}\ （道具：\cref{prop:17-classN}。目安10分）\par\nobreak
+$(0,1)$ で $-(pu')'+qu=f$、$u(0)=0$、$p(1)u'(1)+\kappa u(1)=g$ の弱い形を、解を探す空間と試験関数の空間を明記して書け（$p\in C^1$ 正、$q,f$ 連続、$\kappa\ge0$、$g$ は実数）。
+\end{enshu}
+\begin{enshu}\label{enshu:17-A2}\Nan{A}\ （道具：\cref{thm:16-best}。目安10分）\par\nobreak
+$H^1_0(0,1)$ の上の $a(u,v)=\int(u'\bar v'+cu\bar v)$（$c$ は実定数）が強圧的になる $c$ の全体を求めよ。
+\end{enshu}
+\begin{enshu}\label{enshu:17-A3}\Nan{A}\ （道具：\cref{thm:17-neumann}。目安10分）\par\nobreak
+$-u''=x-k$（$0<x<1$）、$u'(0)=u'(1)=0$ が解をもつ定数 $k$ を求め、$\int_0^1u=0$ の解を求めよ。
+\end{enshu}
+\begin{enshu}\label{enshu:17-A4}\Nan{A}\ （道具：\cref{thm:17-cea}。目安15分）\par\nobreak
+$-u''=1$、$u(0)=u(1)=0$ を $V_h=\operatorname{span}(\sin\pi x)$ のガレルキン法で解け。$\int_0^1\abs{u'-u_h'}^2$ を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:17-B1}\Nan{B}\ （道具：\cref{thm:17-robin}、\cref{thm:17-dirichlet}。目安20分）\par\nobreak
+$-u''=1$ を $(0,1)$ で、$-u'(0)+\kappa u(0)=0$、$u'(1)+\kappa u(1)=0$（$\kappa>0$）のもとで解け。$\kappa\to0$ と $\kappa\to\infty$ で何が起きるかを述べ、ノイマン問題とディリクレ問題の結果と照らせ。
+\end{enshu}
+\begin{enshu}\label{enshu:17-B2}\Nan{B}\ （道具：\cref{prop:17-div}。目安20分）\par\nobreak
+$b$ を実定数とし、$-u''+bu'=f$、$u(0)=u(1)=0$（$f\in L^2(0,1)$）を考える。どんな $b$ でも弱解がただ1つあることを示せ。また $e^{-bx}$ を掛けると対称な形になることを示し、最小化の形を書け。
+\end{enshu}
+\begin{enshu}\label{enshu:17-B3}\Nan{B}\ （道具：\cref{thm:17-alt}。目安25分）\par\nobreak
+$-u''-\pi^2u=f$、$u'(0)=u'(1)=0$ が解をもつ $f\in L^2(0,1)$ の条件を求めよ。$f=x-\frac12$ は条件を満たすか。
+\end{enshu}
+\begin{enshu}\label{enshu:17-B4}\Nan{B}\ （道具：\cref{thm:17-eigen}、\cref{thm:17-minmax}。目安25分）\par\nobreak
+$V=\{u\in H^1(0,1):u(0)=0\}$、$a(u,v)=\int u'\bar v'$ の固有値と固有関数をすべて求め、ディリクレ固有値との大小を述べよ。
+\end{enshu}
+\begin{enshu}\label{enshu:17-B5}\Nan{B}\ （道具：\cref{thm:17-minmax}。目安15分）\par\nobreak
+$0\le q(x)\le Q$（可測）とする。$-u''+qu$（ディリクレ、$(0,1)$）の $k$ 番目の固有値 $\lambda_k$ が $(k\pi)^2\le\lambda_k\le(k\pi)^2+Q$ を満たすことを示せ。
+\end{enshu}
+\begin{enshu}\label{enshu:17-B6}\Nan{B}\ （道具：\cref{cor:17-unique}。目安25分）\par\nobreak
+$\Omega$ を半径 $R$ の球に含まれる有界な開集合とし、$T\in H^1_0(\Omega)$ を $-\Delta T=2$ の弱解とする。a.e. で $0\le T\le(R^2-\abs x^2)/n$ を示せ。
+\end{enshu}
+\begin{enshu}\label{enshu:17-B7}\Nan{B}\ （道具：\cref{thm:17-cea}と完全正規直交系。目安25分）\par\nobreak
+$-u''=f$、$u(0)=u(1)=0$（$f\in L^2$）を $V_N=\operatorname{span}(\sin k\pi x:k\le N)$ のガレルキン法で解くとき、$\int_0^1\abs{u'-u_N'}^2\le\norm f^2/((N+1)\pi)^2$ を示せ。
+\end{enshu}
+\begin{enshu}\label{enshu:17-B8}\Nan{B}\ （道具：\cref{cex:17-corner}の計算。目安20分）\par\nobreak
+$\pi<\omega<2\pi$、$s=r^{\pi/\omega}\sin(\pi\theta/\omega)$ とする。2階の導関数が扇形 $\{r<\frac12,0<\theta<\omega\}$ で $p$ 乗可積分になる $p\ge1$ の範囲を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:17-C1}\Nan{C}\ （道具：\cref{thm:17-alt}。目安60分）\par\nobreak
+$-u''+u'=f$、$u'(0)=u'(1)=0$（$f\in L^2(0,1)$、実数値）を弱い形で考える。斉次な問題と随伴の問題の解をすべて求め、解がある $f$ の条件を書き、その条件の下で解を構成せよ。
+\end{enshu}
+\begin{enshu}\label{enshu:17-C2}\Nan{C}\ （道具：\cref{thm:17-dirichlet}。目安60分）\par\nobreak
+$(0,1)$ で $-u''=1$、$-u'(0)+\kappa u(0)=0$、$u'(1)=0$（$\kappa>0$）とする。形式 $\int u'\bar v'+\kappa u(0)\bar v(0)$ の強圧性を定数つきで示し、解 $u_\kappa$ を求め、$\kappa\to\infty$ で混合問題（$u(0)=0$、$u'(1)=0$）の解に $H^1$ で収束する速さを調べよ。
+\end{enshu}
+\begin{enshu}\label{enshu:17-C3}\Nan{C}\ （道具：M7 定理3.10。目安60分）\par\nobreak
+$\Omega$ を有界な開集合、$\psi\in H^1_0(\Omega)$、$f\in L^2(\Omega)$ を実数値とし、$K=\{v\in H^1_0(\Omega):v\text{ は実数値で }v\ge\psi\}$ とする。$J(v)=\frac12\int\abs{\nabla v}^2-\int fv$ を $K$ 上で最小にする $u$ がただ1つあり、$\int\nabla u\cdot\nabla(v-u)\ge\int f(v-u)$（$v\in K$）で特徴づけられることを示せ。
+\end{enshu}
+\begin{enshu}\label{enshu:17-C4}\Nan{C}\ （道具：\cref{thm:17-minmax}。目安60分）\par\nobreak
+$h=1/N$ の区分1次の有限要素空間 $V_h$（両端 $0$）で、$\int u_h'v_h'=\lambda\int u_hv_h$（$v_h\in V_h$）の固有値 $\lambda_1^h\le\dots\le\lambda_{N-1}^h$ を求め、$\lambda_k^h\ge(k\pi)^2$ を示せ。
+\end{enshu}
+\begin{enshu}\label{enshu:17-C5}\Nan{C}\ （道具：\cref{lem:17-dq}。目安70分）\par\nobreak
+$f\in L^2(\R^n)$ に対し $u\in H^1(\R^n)$ が $\int(\nabla u\cdot\overline{\nabla v}+u\bar v)=\int f\bar v$（$v\in H^1$）を満たすとする。$u\in H^2(\R^n)$ で $\sum_{i,j}\norm{\partial_i\partial_ju}^2+2\norm{\nabla u}^2+\norm u^2=\norm f^2$ を示せ。
+\end{enshu}
+\begin{enshu}\label{enshu:17-C6}\Nan{C}\ （道具：\cref{thm:16-green}、\cref{lem:17-bdfund}。目安60分）\par\nobreak
+$\Omega=(-1,1)^n$ を $x_1=0$ で $\Omega_-,\Omega_+$ に分け、$a=a_\pm$（正の定数）とする。$u\in H^1_0(\Omega)$ で、$u|_{\Omega_\pm}$ が $C^2(\overline{\Omega_\pm})$ の関数に一致するとする。$\int a\nabla u\cdot\nabla v=\int fv$（$v\in H^1_0$、$f\in C(\overline\Omega)$）は、$\Omega_\pm$ で $-a_\pm\Delta u=f$、かつ $x_1=0$ の上で $a_+\partial_1u_+=a_-\partial_1u_-$ と同値であることを示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:17-D1}\Nan{D}\ （目安数時間）\par\nobreak
+$-\varepsilon u''+u'=1$、$u(0)=u(1)=0$ を1次要素のガレルキン法で解く。\textbf{分かっていること}：$M/\alpha$ は $\varepsilon$ が小さいほど大きくなる。$h\gg\varepsilon$ では解が節点ごとに振動する。\textbf{調べること}：振動が起きる $h/\varepsilon$ の境を行列の固有値の符号から導き、数値と照らす。風上差分に当たる安定化を入れたときの誤差の次数を測る。\textbf{達成の基準}：境の式の導出と、$\varepsilon=10^{-1},10^{-2},10^{-3}$ の誤差の表。\textbf{最初の一手}：差分方程式の特性方程式を解く。
+\end{enshu}
+\begin{enshu}\label{enshu:17-D2}\Nan{D}\ （目安数時間）\par\nobreak
+L字領域で、節点を原点へ寄せた格子（半径 $r$ で要素の大きさを $h\,r^{1-\beta}$ に比例させる）を作り、$H^1$ の誤差の次数が $1$ に戻る $\beta$ を数値で調べよ。\textbf{分かっていること}：一様格子では次数が $2/3$ に落ちる。\textbf{この教材では確かめていないこと}：格子の寄せ方と次数の定量的な関係。\textbf{達成の基準}：$\beta$ ごとの観測次数の表と、次数が $0.95$ 以上になる $\beta$ の報告。\textbf{最初の一手}：三角形の分割を原点からの輪で作る。
+\end{enshu}

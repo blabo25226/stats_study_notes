@@ -254,7 +254,7 @@
 
 読者は、微積分、線形代数、常微分方程式と確率を学んでいて、生物学は高校で学んだ程度を想定する。生物の語は、初めて出る所で説明する。
 
-全8章の予定で、書けた章から収める。章番号は、収めた順ではなく、冊全体の構成の番号である。この版に収めたのは第2〜5章で、ほかの章は予定である。
+全8章の予定で、書けた章から収める。章番号は、収めた順ではなく、冊全体の構成の番号である。この版に収めたのは第2〜5章と第8章で、第1、6、7章は予定である。
 
 \begin{center}\small
 \captionof{table}{章の構成}
@@ -269,7 +269,7 @@
 5 & 状態遷移の速度論 \\
 6 & 非平衡性：確率流・エントロピー生成・振動（予定） \\
 7 & 細胞集団の動力学（予定） \\
-8 & 単一細胞データの数理と限界（予定） \\
+8 & 単一細胞データの数理と限界 \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -309,6 +309,7 @@ M4 & ベクトル解析・テンソル解析入門 \\
 M5 & 常微分方程式・力学系 \\
 M7 & 関数解析 \\
 PR2 & 測度論的確率論 \\
+MB6 & 数理生物学の逆問題 \\
 PR3 & 確率過程・マルチンゲール \\
 PR4 & 伊藤解析とSDE基礎 \\
 PR5 & SDEの確率論 \\
@@ -3813,6 +3814,823 @@ T(0,0)=\frac2\varepsilon\int_{-1}^{1/2}e^{2U(x)/\varepsilon}\int_{-\infty}^xe^{-
 である（PR6定理10.7で$g=1$、$r=\frac12$とした式）。次に同じ模擬を$c=\frac12$で走らせ、比$T(\frac12,0)/T(0,0)$を表の値と比べる。指数の見積もりは、離散化した作用の最小化でも別に確かめる。
 \end{kaitou}
 
+% ===== ch08.tex =====
+\setcounter{chapter}{7}
+\chapter{単一細胞データの数理と限界}\label{ch:08}
+
+\begin{goalbox}
+\begin{itemize}[leftmargin=*]
+\item 分子の一部だけが数えられるとき、観測値の分布から何が決まり、何が決まらないかを証明つきで述べられる。
+\item 対数変換や総数による正規化が、峰の数・平均の順序・相関を変えることを、手で計算できる例で示せる。
+\item 1回の測定で得た分布が、流れの向き、時間の尺度、増殖の有無を決めないことを示し、どの仮定を足せば決まるかを言える。
+\item RNA velocity の式と、2時点の分布の対応づけ（最適輸送）と、拡散写像の擬時間が、それぞれ何を仮定しているかを説明できる。
+\item 測定の種類ごとに、決まる量、決まらない量、必要な仮定を表にできる。
+\end{itemize}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad 微積分、線形代数、常微分方程式、確率（条件付き期待値、母関数、独立性）、伊藤型の確率微分方程式。MB3第4章（定常密度と確率流）。MB2第5章（分子数の分布と二項薄化）、PR2第6章（分布の一意性）、PR6第7章（定常分布）の結果を番号で引く。第5章の結果は使わないので、第4章の後にすぐ読める。MB3第6章と第7章は予定で、まだ書かれていない。増殖する集団の式は、この章で使う範囲だけをここで導く。
+
+\section{何を調べるのか}\label{sec:08-intro}
+
+遺伝子が働くときは、まずDNAの配列がRNAに写し取られる。これを\emphx{転写}という。タンパク質の設計図になるRNAが\emphx{mRNA}である。\emphx{単一細胞RNA配列決定}は、細胞を1個ずつに分け、それぞれの中のmRNAを遺伝子ごとに数える測定である。得られるのは、細胞を行、遺伝子を列にした非負の整数の表である。この測定は細胞を壊すので、同じ細胞を2回測ることはできない。
+
+それでも、この種のデータから、細胞がどう変化していくかを読み取りたい。受精卵から体の各部の細胞ができる途中には、まだ型が決まっていない\emphx{前駆細胞}があり、特定の型へ変わっていく（\emphx{分化}）。1回の測定で、途中の段階の細胞がたくさん写っていれば、道筋が見えるのではないか。この章の最初の問いはこうである。\textbf{1回だけ測った多数の細胞の状態から、細胞がどちらへ動いているかを言えるか。}
+
+第4章の回転するOU過程（\cref{reidai:04-rot}）を思い出すと、答えは簡単ではない。平面の上で
+\begin{equation}\label{eq:08-rot}
+\dd X_t=(-I+\omega G)X_t\,\dd t+\sqrt2\,\dd W_t,\qquad G=\begin{pmatrix}0&-1\\1&0\end{pmatrix}
+\end{equation}
+を考える。定常分布は$\omega$によらず標準正規分布$\Normal(0,I)$である。$\omega=1$の系では細胞は左回りに、$\omega=-1$の系では右回りに流れているのに、1回の測定で得られる点の散らばりは同じになる（\cref{fig:08-two}）。以下では、この「分布が同じなら区別できない」という事実を、測定の誤差、増殖、時間の尺度、細胞どうしの対応づけのそれぞれについて調べる。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[>={Stealth[length=2mm]},scale=0.95]
+\foreach \cx/\d/\lab in {0/1/{$\omega=1$（左回り）},6.4/-1/{$\omega=-1$（右回り）}} {
+\begin{scope}[xshift=\cx cm]
+\draw[gray!50] (0,0) circle (0.7); \draw[gray!50] (0,0) circle (1.4);
+\foreach \a/\r in {10/0.5,55/1.2,100/0.3,140/0.9,185/1.5,230/0.6,275/1.1,330/0.8,20/1.7,80/0.8,160/0.45,300/0.35,250/1.45}
+  \fill (\a:\r) circle (1.3pt);
+\foreach \a in {0,90,180,270}
+  \draw[->,very thick,bkred] (\a:1.9) arc (\a:\a+\d*50:1.9);
+\node at (0,-2.45) {\lab};
+\end{scope}}
+\node at (3.2,0) {\large 同じ点の分布};
+\end{tikzpicture}
+\caption{流れの向きが逆の2つの系（\cref{eq:08-rot}）。黒い点は1回の測定で得る細胞、赤い矢印は測定に写らない流れ。2つの系の点の分布は同じである。}\label{fig:08-two}
+\end{figure}
+
+章は次の順に進む。まず測定そのもの（分子の一部だけを数える）と、数値の加工（対数変換、正規化）を調べる。次に、定常な分布が力学を決めないことを、流れ・時間・増殖の3つについて示し、決まるための仮定を与える。そのうえで、決まらない部分を補おうとする3つの方法、RNA velocity、時点間の対応づけ、擬時間を調べる。最後に、測定の種類ごとのまとめと数値実験を置く。
+
+\section{この章の記号と、引いて使う事実}\label{sec:08-notation}
+
+雑音の書き方はこの冊の規約$\dd X=b\,\dd t+\sqrt\varepsilon\,\sigma\,\dd W$、$a=\sigma\sigma\transp$で、定常密度と確率流$J$は\cref{def:04-stat}と\cref{eq:04-J}のとおりである。\cref{eq:08-rot}は$\varepsilon=2$、$a=I$にあたる。
+
+\begin{center}\small
+\captionof{table}{この章の記号}\label{tab:08-symbols}
+\begin{tabular}{L{30mm}L{118mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$N$、$Y$ & 細胞の中の分子の数と、そのうち測定で数えられた数 \\
+$q$ & 1分子が数えられる確率（\emphx{捕捉効率}、capture efficiency）。$q_\varepsilon$（第5章）とは別 \\
+$\Lambda$ & ポアソン分布の平均になる、非負の確率変数 \\
+$F(Y)$ & ファノ因子$\Var Y/\E Y$ \\
+$g(x)$、$\lambda$ & 増殖率（分裂の率から死の率を引いたもの）と、集団全体の増える率 \\
+$u$、$s$、$\alpha,\beta,\gamma$ & 未成熟と成熟のmRNAの量と、合成、スプライシング、分解の係数（\cref{sec:08-velocity}）。$\gamma$は文献の記号で、この冊の$\delta_m$（mRNAの分解速度）にあたる。摩擦係数ではない \\
+$\omega$、$G$ & 回転の速さと、90度回転の行列 \\
+$\pi$ & 2つの分布の結合（\cref{sec:08-coupling}） \\
+$r(x)$、$\eta$ & データの密度と、拡散写像の核の幅（\cref{sec:08-dmap}） \\
+$h$ & 2回の測定の間隔 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+証明なしに使う事実は次のとおりである。番号は各冊の今の原稿のものである。
+\begin{center}\small
+\captionof{table}{引いて使う事実}
+\begin{tabular}{L{56mm}L{90mm}}
+\toprule
+事実 & 出どころ \\
+\midrule
+二項薄化の母関数 & MB2（確率的数理生物学）第5章「厳密に解けるモデル」命題5.23 \\
+積率母関数の一意性 & PR2（測度論的確率論）第6章「特性関数」系6.24 \\
+定常分布になる十分条件 & PR6（フォッカープランク方程式と拡散過程）第7章命題7.3 \\
+割合がばらつくときのファノ因子 & MB6（数理生物学の逆問題）第7章命題7.11 \\
+回転の速さと周辺分布・相関 & MB6第7章命題7.14 \\
+代謝標識と分解の速さ & MB6第7章命題7.15 \\
+定常なレポーターの記録 & MB6第7章定理7.8 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{分子の一部だけを数える}\label{sec:08-capture}
+
+細胞の中のmRNAがすべて数えられるわけではない。調製の途中で失われる分子があり、しかも数えられる割合は細胞ごとに違う。単一細胞の測定の技術的なばらつきの主な原因として、分子を抜き取ることによる偶然のばらつきと、細胞ごとの読み取りの効率の違いが挙げられている\cite{grun2014}。いちばん簡単な模型は、$N$個の分子のそれぞれが、独立に確率$q$で数えられるというものである。これを\emphx{二項薄化}という。$N$を与えたとき$Y$は二項分布$\Bin(N,q)$に従う。
+
+母関数で書くと扱いやすい。$G_N(z)=\E z^N$とおくと、MB2命題5.23より、$N$と独立な同じ確率$q$の薄化では$\E z^Y=G_N(1-q+qz)$である。
+
+\subsection{ポアソン混合は薄化で形を保つ}
+
+遺伝子の働き方は細胞ごとに違うので、分子の数は「平均$\Lambda$が細胞ごとに違うポアソン分布」で表すことが多い。$\Lambda\ge0$を確率変数とし、$\Lambda$を与えたとき$N$が$\Po(\Lambda)$に従うとき、$N$の分布を\emphx{ポアソン混合}という。$\Lambda$が定数ならポアソン分布、ガンマ分布なら負の二項分布、定数倍したベータ分布ならテレグラフモデルの定常分布（MB2の定理5.8）である。
+
+\begin{teiri}[ポアソン混合と薄化]\label{thm:08-mix}
+次を仮定する。(H1) $\Lambda\ge0$は確率変数で、$N\mid\Lambda\sim\Po(\Lambda)$。(H2) $q\in(0,1]$は定数で、$(N,\Lambda)$を与えた$Y$は$\Bin(N,q)$。このとき次が成り立つ。\ \Shoumei
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $Y$の分布は、平均が$q\Lambda$のポアソン混合である。
+\item 非負の確率変数$M,M'$について、平均$M$と$M'$のポアソン混合が同じ分布なら、$M$と$M'$は同じ分布に従う。
+\item したがって$Y$の分布から決まるのは$M=q\Lambda$の分布だけである。どの$q'\in(0,1]$についても、$\Lambda'=M/q'$を平均にもつポアソン混合を割合$q'$で薄化すると、同じ$Y$の分布になる。
+\end{enumerate}
+\end{teiri}
+
+\begin{proof}
+(a) ポアソン分布の母関数は$\E[z^N\mid\Lambda]=e^{\Lambda(z-1)}$（$0\le z\le1$）である。MB2命題5.23の式は$\Lambda$を与えた条件のもとでも使える（薄化は$N$と独立な硬貨投げである）。$z$を$1-q+qz$に置き換えて、
+\[
+\E[z^Y\mid\Lambda]=e^{\Lambda(1-q+qz-1)}=e^{q\Lambda(z-1)} .
+\]
+これは平均$q\Lambda$のポアソン分布の母関数である。母関数は非負の整数値の分布を決めるので、$Y\mid\Lambda\sim\Po(q\Lambda)$で、(a)が出る。
+
+(b) $M$の平均をもつポアソン混合の母関数は、$\abs z\le1$で$\E z^Y=\E e^{(z-1)M}$である（$\E e^{(\abs z-1)M}\le1$なので、和と期待値を交換できる）。分布が同じなら母関数が等しいので、$\E e^{(z-1)M}=\E e^{(z-1)M'}$が$\abs z<1$で成り立つ。$z=0$から$c=\E e^{-M}=\E e^{-M'}=\Prob(Y=0)>0$である。そこで、$M$の分布に重み$e^{-m}/c$を掛けた分布をもつ確率変数$M_*$を考える（$M'$から$M'_*$も同じ）。全体の重みは$1$で、$\abs z<1$について
+\[
+\E e^{zM_*}=\E\bigl[e^{zM}e^{-M}\bigr]/c=\E e^{(z-1)M}/c .
+\]
+よって$M_*$と$M'_*$の積率母関数は、$\abs z<1$で有限で一致する。PR2系6.24より$M_*$と$M'_*$は同じ分布に従う。重みを$c\,e^{m}$で戻して、$M$と$M'$の分布も等しい。
+
+(c) (a)と(b)より$Y$の分布と$M$の分布は1対1に対応する。$q'$と$\Lambda'=M/q'$では$q'\Lambda'=M$なので、(a)より同じ$Y$の分布になる。
+\end{proof}
+
+(c)が、この章の最初の限界である。\textbf{捕捉効率と合成の量は、分布からは分けられない}。MB2命題5.23は、テレグラフモデルと負の二項分布についてこれを示していた。\cref{thm:08-mix}は、平均がどんな分布をもつポアソン混合でも同じであること、そして分からなくなるのがちょうど$q$の分だけであることを述べる。
+
+\begin{reidai}\label{reidai:08-nb}
+$\Lambda$が形状$2$、率$1/5$のガンマ分布（平均$10$）に従うとする。(1) $q=0.1$のときの$Y$の分布を求めよ。(2) $q=0.05$で同じ$Y$の分布を与える$\Lambda$の分布を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:08-nb}
+(1) \cref{thm:08-mix}(a)より、平均$M=0.1\Lambda$のポアソン混合である。$\Lambda\sim\Ga(2,\text{率}\,1/5)$を$0.1$倍すると$M\sim\Ga(2,\text{率}\,2)$（平均$1$）になる。ガンマ混合のポアソン分布は負の二項分布で、平均$\E M=1$、分散$\E M+\Var M=1+1/2=1.5$、$\Prob(Y=0)=\E e^{-M}=(2/3)^2=4/9$である。(2) $\Lambda'=M/0.05=20M$なので、$\Lambda'\sim\Ga(2,\text{率}\,1/10)$（平均$20$）。「平均$10$分子の細胞を$10\%$数えた」のか「平均$20$分子の細胞を$5\%$数えた」のかは、$Y$をいくら多くの細胞で集めても区別できない。
+\end{kaitou}
+
+\textbf{族を狭めると決まることもある}。(c)の「どの$q'$でもよい」は、平均の分布$\Lambda$に何の制限も置かないから言える。たとえば$N$が確実に$n$個（分布が1点）と分かっている族では$Y\sim\Bin(n,q)$で、$Y$の取りうる最大値$n$と平均$nq$から$n$と$q$が決まる。反対に、$N$の分布に何の制限も置かなければ、$(N,q)=(Y,1)$がいつでも同じ観測を与える。\textbf{識別できるかどうかは、どの族を仮定するかで変わる}。
+
+\subsection{割合が細胞ごとに違うとき}
+
+数えられる割合$q$が細胞ごとに違うと、分散に余分な項が加わり、しかも\textbf{無関係な2つの遺伝子の間に相関が生まれる}。$q$は1つの細胞の中のすべての遺伝子に共通に効くので、たくさん数えられた細胞では、どの遺伝子の数も大きくなるからである。
+
+\begin{teiri}[薄化の分散の分解]\label{thm:08-var}
+遺伝子$G_0$個の分子数のベクトル$N=(N_1,\dots,N_{G_0})$と、割合$q\in(0,1]$（確率変数）について、次を仮定する。(H1) $\E N_i^2<\infty$。(H2) $q$は$N$と独立。(H3) $(N,q)$を与えたとき、$Y_1,\dots,Y_{G_0}$は独立で$Y_i\sim\Bin(N_i,q)$。このとき$\E Y=\E q\,\E N$で、
+\begin{equation}\label{eq:08-cov}
+\Cov(Y)=\E[q(1-q)]\,\mathrm{diag}(\E N)+\E[q^2]\,\Cov(N)+\Var q\,(\E N)(\E N)\transp .
+\end{equation}
+\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+$(N,q)$を与えた条件付きで、(H3)より$\E Y_i=qN_i$、$\Cov(Y_i,Y_j)=\ind_{\{i=j\}}N_iq(1-q)$である。全分散（共分散）の公式$\Cov(Y)=\E[\Cov(Y\mid N,q)]+\Cov(\E[Y\mid N,q])$を使う。$Y_i\le N_i$と(H1)より、すべての量は有限である。第1項は(H2)より対角成分が$\E[q(1-q)]\E N_i$。第2項は$\Cov(qN_i,qN_j)$で、(H2)より
+\[
+\E[q^2]\E[N_iN_j]-(\E q)^2\E N_i\E N_j=\E[q^2]\Cov(N_i,N_j)+\{\E q^2-(\E q)^2\}\E N_i\E N_j .\qedhere
+\]
+\end{proof}
+
+\cref{eq:08-cov}の対角成分を$\E Y_i$で割ると、MB6命題7.11のファノ因子の式$F(Y_i)-1=(\E q^2/\E q)\{F(N_i)-1\}+(\Var q/\E q)\,\E N_i$になる。非対角成分は、$N_i$と$N_j$が独立でも$\Var q\,\E N_i\E N_j>0$になる。
+
+\begin{rei}[独立な遺伝子が相関する]\label{ex:08-cov}
+$N_1\sim\Po(20)$、$N_2\sim\Po(40)$は独立、$q$は$0.05$か$0.15$を確率$1/2$ずつとる。$\E q=0.1$、$\Var q=0.0025$、$\E q^2=0.0125$。\cref{eq:08-cov}より$\Cov(Y_1,Y_2)=0.0025\times20\times40=2$、$\Var Y_1=0.0875\times20+0.0125\times20+0.0025\times400=3$、$\Var Y_2=3.5+0.5+4=8$。相関係数は$2/\sqrt{24}\approx0.41$である。分子の側には何の関係もないのに、観測では正の相関が出る。
+\end{rei}
+
+\begin{hanrei}[(H2)だけを外す]\label{cex:08-qdep}
+$N_1$は$1$か$3$を確率$1/2$ずつとり、$q$は$N_1=1$なら$1$、$N_1=3$なら$1/3$とする（(H1)、(H3)は成り立つ）。条件付きの平均$qN_1$はいつも$1$なので$\E Y_1=1$だが、$\E q\,\E N_1=(2/3)\times2=4/3$である。\cref{thm:08-var}の平均の式は壊れる。たくさん分子をもつ細胞（大きい細胞）ほど数えられる割合が下がる、という関係があると起こる。
+\end{hanrei}
+
+\begin{warnbox}
+平均$1$、分散$1.5$という負の二項分布への当てはまりは、転写がまとまって起こる（バースト）証拠ではない。$q$のばらつき（\cref{thm:08-var}）や、細胞ごとの平均のばらつき（\cref{thm:08-mix}）でも同じ形になる。MB2の反例5.21、反例5.22も参照。
+\end{warnbox}
+
+\section{値を加工すると何が変わるか}\label{sec:08-transform}
+
+分子の数は遺伝子や細胞で桁が違うので、解析の前に加工することが多い。よく使うのは、$1$を足して対数をとる変換$z=\log(1+y)$と、細胞ごとの総数で割る\emphx{正規化}である。どちらも単調な、あるいは自然な操作に見えるが、分布の形、平均の順序、相関を変えうる。対数変換後のデータの主成分分析が、にせの構造を生みうることも指摘されている\cite{townes2019}。
+
+\subsection{対数変換と峰の数}
+
+連続な量$X>0$が密度$p_X$をもつとき、$Z=\log(1+X)$の密度は、変数変換より$p_Z(z)=p_X(e^z-1)\,e^z$である。$e^z$の因子が掛かるので、峰の位置だけでなく、数も変わる。第4章の\cref{reidai:04-gamma}で見た座標依存性と同じことである。
+
+\begin{meidai}[対数変換で峰が増える]\label{prop:08-logpeak}
+$X$が形状$A$、率$B$のガンマ分布$\Ga(A,\text{率}\,B)$（平均$A/B$）に従うとする。(H1) $0<A<1$、(H2) $A>B>0$、(H3) $(A-B)^2>4B(1-A)$。このとき$p_X$は$(0,\infty)$で狭義単調減少で内部の峰をもたないが、$p_Z$は、$z=0$の右側で発散するほかに、内部の極大を1つもつ。\ \Shoumei
+\end{meidai}
+
+\begin{proof}
+$\log p_X=(A-1)\log x-Bx+\text{定数}$で、(H1)より微分$(A-1)/x-B$は負である。$x=e^z-1$とおくと$\dd x/\dd z=1+x$なので、
+\[
+\frac{\dd}{\dd z}\log p_Z=(1+x)\Bigl(\frac{A-1}x-B\Bigr)+1=\frac{-Bx^2+(A-B)x-(1-A)}{x}.
+\]
+分子の2次式は、(H3)より判別式が正で、(H2)と(H1)より2根の和$(A-B)/B$と積$(1-A)/B$が正だから、2つの正の根$x_1<x_2$をもつ。符号は$x<x_1$で負、$x_1<x<x_2$で正、$x>x_2$で負である。よって$p_Z$は$x_1$で極小、$x_2$で極大をとる。$z\downarrow0$では$p_X\to\infty$、$e^z\to1$なので発散する。
+\end{proof}
+
+数え上げの$Y$は整数値なので、$\log(1+Y)$は値の目盛りを付け替えるだけで、各点の確率は変わらない。峰の数が変わって見えるのは、等しい幅の区間で作った度数の図（ヒストグラム）では、区間にまとめられる整数の個数が変換の前後で違うからである。変換を使った図で「集団が2つに分かれた」と読むときは、元の目盛りでも確かめる。
+
+\subsection{平均の順序、分散、相関}
+
+対数は凹なので、イェンセンの不等式より$\E\log(1+X)\le\log(1+\E X)$で、等号は$X$が定数のときだけである。差はばらつきが大きいほど大きいので、\textbf{平均の大小が入れ替わる}。
+
+\begin{reidai}\label{reidai:08-order}
+集団Aでは、ある遺伝子の数が半分の細胞で$0$、半分で$20$。集団Bではすべての細胞で$8$。数の平均と$\log(1+Y)$の平均を比べよ。
+\end{reidai}
+\begin{kaitou}{reidai:08-order}
+数の平均はAが$10$、Bが$8$で、Aが大きい。対数の平均は、付表より$\log21=\log3+\log7=1.0986+1.9459=3.0445$、$\log9=2.1972$。Aは$3.0445/2=1.522$、Bは$2.197$で、Bが大きい。対数の平均を比べて「Bで発現が高い」と言っても、分子の平均の大小は逆である。
+\end{kaitou}
+
+分散の大小の傾向も変わる。ポアソン分布では、数の分散は平均$\mu$と等しく、$\mu$とともに増える。対数をとった後はそうならない。
+
+\begin{meidai}[対数をとったポアソン変数の分散]\label{prop:08-logvar}
+$Y\sim\Po(\mu)$とする。$v(\mu)=\Var\log(1+Y)$は、$\mu\to0$でも$\mu\to\infty$でも$0$に収束する。$\mu>0$で$v(\mu)>0$なので、$v$は$\mu$の単調な関数ではない。\ \Shoumei
+\end{meidai}
+
+\begin{proof}
+分散は任意の定数$c$に対して$\E(\cdot-c)^2$以下である。$\mu\to0$では$c=0$とする。$0\le\log(1+y)\le y$より$v(\mu)\le\E Y^2=\mu+\mu^2\to0$。$\mu\to\infty$では$c=\log(1+\mu)$とする。平均値の定理より$\abs{\log(1+y)-\log(1+\mu)}\le\abs{y-\mu}/\{1+\min(y,\mu)\}$である。事象$\{Y\ge\mu/2\}$の上では右辺は$\abs{Y-\mu}/(1+\mu/2)$以下で、2乗の期待値は$\mu/(1+\mu/2)^2\to0$。事象$\{Y<\mu/2\}$の上では$\abs{\log(1+Y)-\log(1+\mu)}\le\log(1+\mu)$で、チェビシェフの不等式より$\Prob(Y<\mu/2)\le\Prob(\abs{Y-\mu}>\mu/2)\le4/\mu$。寄与は$4\{\log(1+\mu)\}^2/\mu\to0$。$\mu>0$では$Y$は定数でないので$v(\mu)>0$である。
+\end{proof}
+
+「ばらつきの大きい遺伝子を選ぶ」という操作は、変換の前後で違う遺伝子を選ぶことになる。
+
+相関係数は、各変数の1次式の変換では変わらないが、対数のような曲がった変換では符号まで変わる。
+
+\begin{reidai}\label{reidai:08-corr}
+2つの遺伝子の数$(Y_1,Y_2)$が$(0,0)$、$(3,30)$、$(30,4)$を確率$1/3$ずつとるとする。$(Y_1,Y_2)$の共分散と、$(\log(1+Y_1),\log(1+Y_2))$の共分散の符号を調べよ。
+\end{reidai}
+\begin{kaitou}{reidai:08-corr}
+数では$\E Y_1=11$、$\E Y_2=34/3$、$\E Y_1Y_2=(0+90+120)/3=70$で、$\Cov=70-11\times34/3=-164/3<0$。対数では、付表より$\log4=1.3863$、$\log31=3.4340$、$\log5=1.6094$。$\E\log(1+Y_1)=(1.3863+3.4340)/3=1.6068$、$\E\log(1+Y_2)=(3.4340+1.6094)/3=1.6811$。積の平均は$(1.3863\times3.4340+3.4340\times1.6094)/3=3.4290$。$\Cov=3.4290-1.6068\times1.6811=0.728>0$。標準偏差は正なので、相関係数は数では負、対数では正である。
+\end{kaitou}
+
+\subsection{総数で割る}
+
+細胞ごとの数え上げの効率の違いを打ち消すために、各遺伝子の数を細胞の総数$T=\sum_iY_i$で割ることがある。得られるのは\emphx{構成比}$R_i=Y_i/T$（$T>0$の細胞）である。構成比は和が$1$なので、1つの遺伝子が増えると、ほかの遺伝子の値は変わらなくても下がる。分子数が$(10,10)$の細胞と$(30,10)$の細胞では、2番目の遺伝子の数は同じ$10$なのに、構成比は$1/2$から$1/4$になる。
+
+\begin{meidai}[独立なポアソン変数の構成比]\label{prop:08-multi}
+(H1) $Y_1,\dots,Y_{G_0}$は独立で$Y_i\sim\Po(\lambda_i)$、$\Lambda_0=\sum_i\lambda_i>0$。このとき$T\sim\Po(\Lambda_0)$で、$t\ge1$について$T=t$を与えた$(Y_1,\dots,Y_{G_0})$は、多項分布（回数$t$、確率$\lambda_i/\Lambda_0$）に従う。特に、構成比の条件付き分布は比$\lambda_i/\Lambda_0$だけで決まり、すべての$\lambda_i$を同じ定数倍しても変わらない。\ \Shoumei
+\end{meidai}
+
+\begin{proof}
+和が$t$の非負整数の組$y$について、$\Prob(Y=y)=\prod_ie^{-\lambda_i}\lambda_i^{y_i}/y_i!=\{e^{-\Lambda_0}\Lambda_0^t/t!\}\cdot\{t!/\prod_iy_i!\}\prod_i(\lambda_i/\Lambda_0)^{y_i}$。第1の因子を$y$について足し合わせると$\Prob(T=t)$になるので、$T\sim\Po(\Lambda_0)$で、第2の因子が条件付き確率である。
+\end{proof}
+
+構成比には、総量の情報（細胞全体で転写が増えたのか）が残らない。\cref{prop:08-multi}は条件付き分布の形を述べているが、$T$の分布は$\Lambda_0$で変わるので、$t$を混ぜた後の構成比の分布は$\Lambda_0$にもよる。
+
+相関はさらに直接に変わる。
+
+\begin{meidai}[和が一定だと相関が負になる]\label{prop:08-closure}
+(H1) $G_0\ge2$個の非負の確率変数$X_1,\dots,X_{G_0}$は交換可能（並べ替えても同時分布が同じ）。(H2) $\Prob(T>0)>0$で、$T>0$の条件の下で$R_1=X_1/T$は定数でない。このとき、$T>0$の条件の下で、相異なる$i,j$について$\Corr(R_i,R_j)=-1/(G_0-1)$である。\ \Shoumei
+\end{meidai}
+
+\begin{proof}
+事象$\{T>0\}$は並べ替えで変わらないので、条件を付けた後も$R$は交換可能である。$0\le R_i\le1$なので分散は有限で、$v=\Var R_1>0$、$c=\Cov(R_1,R_2)$とおくと、すべての$i\ne j$で同じ値になる。$\sum_iR_i=1$は定数なので$0=\Var\sum_iR_i=G_0v+G_0(G_0-1)c$。よって$c/v=-1/(G_0-1)$。
+\end{proof}
+
+たとえば独立で同じ分布の2遺伝子では、数の相関は$0$なのに、構成比の相関は$-1$である。\textbf{加工した後の相関を、遺伝子の間の調節の証拠とするには、加工が作る相関を差し引く必要がある}。
+
+\section{定常密度は力学を決めない}\label{sec:08-drift}
+
+測定の誤差がなく、分子の数が無限に多い細胞について分布が完全に分かったとしよう。それでも力学は決まらない。この節では、細胞が増えも死にもしない定常な集団を考える。
+
+\subsection{流れを足しても定常密度は同じ}
+
+\cref{prop:04-family}は、同じ定常密度$p$をもつドリフトが、$\nabla\cdot w=0$をみたす流れ$w$の分だけ自由であることを述べた。$b$が$p$を定常密度にもてば、$b'=b+w/p$も定常密度にもつ。実際、$b'p=bp+w$なので、確率流は$J'=J+w$で、$\nabla\cdot J'=0$である。ただし、ここで言う\emphx{定常密度}は方程式の解という意味で、それに従って出発した過程がいつまでも$p$に従う（定常分布である）ことは、別に確かめる必要がある（\cref{sec:04-def}）。次の定理は、定常分布のままでいられる十分条件を与える。
+
+\begin{teiri}[同じ定常分布をもつ系の族]\label{thm:08-family}
+$\R^d$で次を仮定する。(H1) $b$と$\sigma$は大域リプシッツ、$b\in C^1$、$a=\sigma\sigma\transp$は$C^2$級で2階の偏導関数が有界。(H2) $p>0$は$C^2$級の確率密度で、$(b,a)$について$L^*p=0$。(H3) $\nabla\log p$は$C^1$級で、偏導関数が有界。このとき、定数の交代行列$K$（$K\transp=-K$）ごとに、ドリフト
+\[
+b_K=b+\varepsilon\,K\,\nabla\log p
+\]
+をもつ系も、$p$を定常分布にもつ。\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+PR6命題7.3の仮定を$b_K$について確かめる。PR6の拡散行列は、この冊の$\varepsilon a$である。(H1)、(H3)より$b_K$は$C^1$級で、$b$は大域リプシッツ、$\nabla\log p$は偏導関数が有界だから大域リプシッツなので、$b_K$も大域リプシッツである。$a$の条件は(H1)である。残りは$L_K^*p=0$である。$L_K^*p=L^*p-\varepsilon\nabla\cdot(pK\nabla\log p)$で、$pK\nabla\log p=K\nabla p$。$\nabla\cdot(K\nabla p)=\sum_{ij}K_{ij}\partial_{ij}p$は、$K$が交代で$\partial_{ij}p$が対称なので$0$になる。よって$L_K^*p=L^*p=0$で、PR6命題7.3から$p\,\dd x$は定常分布である。
+\end{proof}
+
+$p=$標準正規密度、$b=-x$、$a=I$、$\varepsilon=2$とすると$\nabla\log p=-x$で、$b_K=-x-2Kx$となる。$K=-(\omega/2)G$が\cref{eq:08-rot}である。$d\ge2$なら0でない交代行列があるので、流れの向きと速さは分布から決まらない。非定数の交代行列$R(x)$を使う一般の形はPR6命題7.4にある（定常分布になることは別に確かめる）。
+
+\begin{hanrei}[大域リプシッツだけを外す]\label{cex:08-blow}
+\cref{thm:08-family}の$K=0$の場合は「(H1)、(H2)のもとで$p$は定常分布」であり、(H3)を使わない。\cref{sec:04-def}の反例（定常密度だが定常分布でない）は、この場合の(H1)のうち$b$の大域リプシッツ性だけを外した例である。$d=1$、$b=1+x^2$、$a=1$で、$p$は正の$C^2$級の確率密度で$L^*p=0$を満たす。しかし解は有限の時間で無限大へ飛ぶことがあり、$p$は定常分布でない。定常密度の式を満たすことだけから「この系の細胞集団はこの分布になる」と言ってはならない。1次元では交代行列が$0$しかないので、定常な流れは定数だけで、$0$でない定数の流れ$w$を足すと$w/p$が$p$の裾で急に大きくなる。
+\end{hanrei}
+
+\subsection{時間の尺度}
+
+\cref{prop:04-timescale}は、$(b,a)$を$(cb,ca)$に替えても定常密度が変わらないことを述べた（$c>0$）。これは、同じ過程を$c$倍の速さで再生したものにあたる。分子数の模型でも同じで、すべての率を同じ定数倍しても定常分布は変わらない（MB6命題2.23）。\textbf{定常状態の1回の測定は時計を持たない。}速さを知るには、時間の情報が要る。
+
+定常でなければ話は変わる。時刻$0$で分子が0個で、率$k$で作られ率$\delta$で分解するなら、時刻$t$の数は平均$k(1-e^{-\delta t})/\delta$のポアソン分布で、時刻が既知の2回の分布から$(k,\delta)$が決まる（MB6の例題7.4）。定常性という仮定は、時間の情報を捨てる代わりに式を簡単にする。
+
+\subsection{増殖と流れは区別できない}\label{sec:08-growth}
+
+分化の途中の細胞は分裂もするし、死ぬものもある。増える速さが状態$x$によるとき、密度の偏りは、流れのせいかもしれないし、増え方の違いのせいかもしれない。状態$x$の細胞が単位時間に1個あたり$g(x)$の割合で増える（分裂の率から死の率を引いた値）とする。分裂した細胞の状態は親と同じとする。第4章と同じように、コンパクトな台をもつ滑らかな$f$について、細胞の数の密度$n(t,x)$を考える。$f$の値の合計$\int f\,n\,\dd x$は、状態の移動で$\int(Lf)n$、増え方で$\int fg\,n$だけ変わるので、
+\begin{equation}\label{eq:08-growth}
+\partial_tn=L^*n+g\,n,\qquad L^*n=-\nabla\cdot(bn)+\frac\varepsilon2\sum_{ij}\partial_{ij}(a_{ij}n).
+\end{equation}
+\ \Keishiki（細胞の数の平均をとる操作、密度の存在と滑らかさは確かめていない。厳密な扱いはMB3第7章（予定）が正本とする。）
+
+全体の数は指数関数で増えるので、割合の分布$p=n/\int n$に注目する。$n=e^{\lambda t}p$の形の解は、
+\begin{equation}\label{eq:08-eigen}
+L^*p+(g-\lambda)p=0,\qquad\lambda=\int g\,p\,\dd x
+\end{equation}
+を満たす（後者の式は、前者を積分し、無限遠で流れがないことを使う）。以下では$g$を、状態空間全体で$gp$が積分できる連続な関数とする。
+
+\begin{teiri}[増殖があると見せかけられる流れ（1次元）]\label{thm:08-growth}
+次を仮定する。(H1) $a>0$は$\R$の$C^2$級の関数、$p>0$は$C^2$級の確率密度、$g$は連続で$\int\abs g\,p<\infty$。(H2) $\lambda=\int gp$。$b_0=\varepsilon(ap)'/(2p)$、$G_g(x)=\int_{-\infty}^x(g-\lambda)p\,\dd y$、$b_g=b_0+G_g/p$とおく。このとき
+\[
+n(t,x)=e^{\lambda t}p(x)
+\]
+は、ドリフト$b_g$、増え方$g$の\cref{eq:08-growth}の解であり、$n(t,x)=p(x)$は、ドリフト$b_0$、増え方$0$の解である。$g$が定数でなければ$b_g\ne b_0$である。さらに$G_g(x)\to0$（$x\to\pm\infty$）である。\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+(H1)より$b_0$は$C^1$級、$G_g$は$C^1$級で$G_g'=(g-\lambda)p$である（$\lambda$は(H2)の値）。$b_gp=b_0p+G_g=\frac\varepsilon2(ap)'+G_g$なので、
+\[
+L_g^*p=-(b_gp)'+\frac\varepsilon2(ap)''=-G_g'=-(g-\lambda)p .
+\]
+よって$\partial_t(e^{\lambda t}p)=\lambda e^{\lambda t}p=e^{\lambda t}\{L_g^*p+gp\}$で、\cref{eq:08-growth}が成り立つ。$g=0$なら$\lambda=0$、$G_0=0$で$b_g=b_0$となり、同じ計算で$L^*_{b_0}p=0$。$g$が定数でなければ$g-\lambda$は恒等的に$0$でないので、$G_g\ne0$（$G_g'=(g-\lambda)p$が$0$でない点がある）で$b_g\ne b_0$である。$\int(g-\lambda)p=0$より$G_g(+\infty)=0$、$G_g(-\infty)=0$は定義から。
+\end{proof}
+
+定理が述べるのは方程式の解であることだけで、同じ初期値から出る解がほかにないことや、別の初期値からこの形に近づくことは扱わない。
+
+\begin{rei}[増え方を無視すると引き戻す先を誤る]\label{ex:08-shift}
+$\varepsilon=2$、$a=1$、$p$は標準正規密度、$g=g_0+\kappa x$（$g_0,\kappa$は定数）とする。$\lambda=g_0$、$G_g(x)=\kappa\int_{-\infty}^x y\,p(y)\,\dd y=-\kappa p(x)$なので、$b_g=-x-\kappa$である。$b_0=-x$。増え方を無視すると、観測した分布（平均$0$）から「ドリフトは$-x$で、中心は$0$」と結論するが、本当の系は$-\kappa$へ引き戻していて、値の大きい側の細胞がよく増えるので分布の中心が$0$に戻っている。$n(t,x)=e^{g_0t}p(x)$が厳密な解であることは、直接代入して確かめられる。
+\end{rei}
+
+多次元でも、$g-\lambda$を発散にもつベクトル場を足せば同じことが起こるが、その場の存在と性質は次元ごとに調べる必要があり、この章では扱わない。
+
+\subsection{何を仮定すれば決まるか}
+
+決まらないことを述べたので、次は決まる条件を述べる。自由な成分は「流れ$w$」と「時間の尺度」と「増え方」であった。勾配の形（回る流れがない）、雑音が既知（時間の尺度が固定される）、増え方が既知、の3つを仮定すると、ドリフトは1つに決まる。
+
+\begin{teiri}[ドリフトが決まる条件]\label{thm:08-ident}
+$\R^d$で、$a=I$、$\varepsilon>0$は既知とする。$p>0$は$C^1$級の確率密度（観測から分かる）、$g$は連続で$gp$が積分できる関数（既知）、$\lambda=\int gp$とする。ドリフトの候補$b$について、次を仮定する。(H1) 勾配の形：$b=-\nabla U$、$U\in C^1$。(H2) 定常性：$J=bp-\frac\varepsilon2\nabla p$が、すべての$f\in C_c^\infty(\R^d)$で$\int J\cdot\nabla f\,\dd x=-\int(g-\lambda)fp\,\dd x$を満たす（$\nabla\cdot J=(g-\lambda)p$の弱い形）。(H3) $\int\abs J\,\dd x<\infty$。このとき、(H1)〜(H3)を満たす$b$は高々1つである。\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+2つの候補$b_1=-\nabla U_1$、$b_2=-\nabla U_2$をとり、$h=U_2-U_1$、$F=J_1-J_2=(b_1-b_2)p=p\nabla h$とおく。(H2)より$\int F\cdot\nabla f=0$、(H3)より$\int\abs F<\infty$である。$F$は連続なので、この等式は、$f$を軟化子で滑らかにして近似することで、コンパクトな台をもつ$C^1$級の$f$にも成り立つ。切り落としの関数$\chi_R$（$\chi_R\in C_c^1$、$0\le\chi_R\le1$、$\abs x\le R$で$1$、$\abs x\ge2R$で$0$、$\abs{\nabla\chi_R}\le C/R$、$R$について単調非減少。原点からの距離の非増加関数を引き伸ばせばよい）をとり、$f=\chi_R\arctan h$を代入すると、
+\[
+\int\chi_R\,\frac{p\,\abs{\nabla h}^2}{1+h^2}\,\dd x=-\int\arctan h\;F\cdot\nabla\chi_R\,\dd x .
+\]
+右辺の絶対値は$(\pi/2)(C/R)\int\abs F\,\dd x$以下で、$R\to\infty$で$0$に収束する。左辺の被積分関数は非負で$R$とともに増えるので、単調収束により$\int p\abs{\nabla h}^2/(1+h^2)=0$である。$p>0$で被積分関数は連続だから$\nabla h=0$が全点で成り立ち、$b_1=b_2$となる。
+\end{proof}
+
+定理は「高々1つ」を述べる。存在は別である。$g=0$の場合、$b=\frac\varepsilon2\nabla\log p$が$U=-\frac\varepsilon2\log p$の形で(H1)、(H2)、(H3)（$J=0$）を満たすので、これがその1つである。
+
+\begin{hanrei}[(H3)だけを外す]\label{cex:08-J}
+\cref{cex:08-blow}の$d=1$の例は、$b=1+x^2$が勾配の形$-U'$、$U=-x-x^3/3$で、$p$は正の$C^1$級の定常密度（$g=0$）だから、(H1)、(H2)を満たす。流れは定数$J=1/Z\ne0$なので$\int\abs J=\infty$で、(H3)だけが破れる。このとき$b=\frac\varepsilon2(\log p)'$ではない（$J$が$0$でないから）。同じ$p$を与える勾配の形のドリフトが2つある。
+\end{hanrei}
+
+\begin{hanrei}[(H1)だけを外す]\label{cex:08-rot}
+\cref{eq:08-rot}の$\omega\ne0$の系は、$J=\omega Gx\,p$が積分でき、定常の式(H2)を満たすが、$b=(-I+\omega G)x$は勾配の形でない。$\omega=0$の系と同じ$p$を与える。
+\end{hanrei}
+
+\begin{hanrei}[増え方が既知という条件だけを外す]\label{cex:08-g}
+\cref{ex:08-shift}の2つの系（$b_0=-x$、$g=g_0$）と（$b_g=-x-\kappa$、$g=g_0+\kappa x$）は、どちらも勾配の形で$J$が積分でき、同じ$p$を与える。$g$が違うだけである。
+\end{hanrei}
+
+雑音の大きさ$\varepsilon$を知らないと、たとえば$b=-\theta x$では定常密度は$\Normal(0,\varepsilon/(2\theta))$で、$\theta$と$\varepsilon$の比しか決まらない。\textbf{分布から力学を推定する方法は、ここに挙げた仮定のどれか（か別の形の仮定）を、明示するか暗に置いている}。どれを置くかで結果が変わることは、たとえば単一の測定に整合する力学が複数あることを示した研究\cite{weinreb2018}でも指摘されている。
+
+\section{RNA velocity}\label{sec:08-velocity}
+
+1回の測定に時間の向きを持ち込む工夫が\emphx{RNA velocity}である\cite{lamanno2018}。多くの遺伝子のmRNAは、できた直後には余分な部分（イントロン）を含み、後で切り取られる。この切り取りを\emphx{スプライシング}という。配列を読むと、切り取り前の\emphx{未成熟}な分子と、切り取り後の\emphx{成熟}した分子を区別できることがある。未成熟が多ければ合成が増えている途中、少なければ減っている途中、と読むのである。
+
+遺伝子ごとに、未成熟の量$u$と成熟の量$s$が
+\begin{equation}\label{eq:08-velo}
+\dot u=\alpha-\beta u,\qquad\dot s=\beta u-\gamma s
+\end{equation}
+に従うとする。$\alpha\ge0$は合成の速さ、$\beta>0$はスプライシングの速さ、$\gamma>0$は成熟mRNAの分解の速さである（$\gamma$は文献の記号で、この冊の$\delta_m$にあたる）。$\dot s$の値を「速度」と呼んで、細胞がこれから$s$をどう変えるかの予測に使う。
+
+\begin{meidai}[解と定常の比]\label{prop:08-sol}
+(H1) $\alpha\ge0$と$\beta,\gamma>0$は定数、初期値$(u_0,s_0)$は非負。$v=u_0-\alpha/\beta$、$w=s_0-\alpha/\gamma$とする。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $\beta\ne\gamma$なら$u(t)=\alpha/\beta+ve^{-\beta t}$、$s(t)=\alpha/\gamma+we^{-\gamma t}+\dfrac{\beta v}{\gamma-\beta}\bigl(e^{-\beta t}-e^{-\gamma t}\bigr)$。$\beta=\gamma$なら$s(t)=\alpha/\gamma+(w+\beta vt)e^{-\beta t}$。
+\item $t\to\infty$で$(u,s)\to(\alpha/\beta,\alpha/\gamma)$で、定常の点は直線$u=(\gamma/\beta)s$の上にある。
+\end{enumerate}
+\ \Shoumei
+\end{meidai}
+
+\begin{proof}
+$V=u-\alpha/\beta$は$\dot V=-\beta V$を満たすので$V=ve^{-\beta t}$。$S=s-\alpha/\gamma$は$\dot S=\beta u-\gamma s=\beta V-\gamma S$を満たす。これは$(Se^{\gamma t})'=\beta ve^{(\gamma-\beta)t}$と書けるので、積分して$\beta\ne\gamma$なら$Se^{\gamma t}=w+\beta v(e^{(\gamma-\beta)t}-1)/(\gamma-\beta)$、$\beta=\gamma$なら$w+\beta vt$になる。(b) 指数の項はすべて$0$に収束する（$te^{-\beta t}\to0$）。定常の点の比は$(\alpha/\beta)/(\alpha/\gamma)=\gamma/\beta$。
+\end{proof}
+
+\subsection{定常の比から決まるもの}
+
+速度を$\beta$で割ると$\dot s/\beta=u-(\gamma/\beta)s$なので、$\gamma/\beta$が分かれば、速度の符号と、同じ遺伝子の中の大きさの比較ができる。定常の点はすべて直線$u=(\gamma/\beta)s$の上にあるので、定常状態にある細胞の$(u,s)$から比$\gamma/\beta$が推定できる。しかし$\beta$自体は決まらない。
+
+\begin{meidai}[時間の単位は決まらない]\label{prop:08-time}
+$\alpha(t)$を非負で局所可積分な関数、$\beta,\gamma>0$を定数とし、$(u,s)$を\cref{eq:08-velo}の解とする。$c>0$とし、$\tilde\alpha(t)=c\,\alpha(ct)$、$\tilde\beta=c\beta$、$\tilde\gamma=c\gamma$とする。\ \Shoumei
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $(\tilde u,\tilde s)(t)=(u(ct),s(ct))$は、同じ初期値で$(\tilde\alpha,\tilde\beta,\tilde\gamma)$の解である。特に平面$(u,s)$の軌道（点の集合）は変わらず、速度$\dot s$は$c$倍になる。
+\item 遺伝子$1,\dots,m$がそれぞれ別の定数$c_1,\dots,c_m$で変換されると、定常値と各遺伝子の相図は変わらないまま、速度の\emph{向き}$(\dot s_1,\dots,\dot s_m)$が変わる。
+\end{enumerate}
+\end{meidai}
+
+\begin{proof}
+(a) $\frac{\dd}{\dd t}u(ct)=c\{\alpha(ct)-\beta u(ct)\}=\tilde\alpha(t)-\tilde\beta u(ct)$。$s$も同じ。(b) (a)を遺伝子ごとに使う。定常値$\alpha/\beta,\alpha/\gamma$は$c_i$で約分される。速度は成分ごとに$c_i$倍になる。
+\end{proof}
+
+2遺伝子で速度が$(1,1)$のとき、$c_1=1$、$c_2=5$なら$(1,5)$になる。高次元の平面に速度の矢印を描く図は、遺伝子ごとの時間の単位$c_i$を何かの仮定で固定している。捕捉効率が未成熟と成熟で違えば、観測の比は$(q_u/q_s)\cdot(\gamma/\beta)$になり、$\gamma/\beta$もそのままは決まらない（\cref{thm:08-mix}の薄化を$u$と$s$にそれぞれ使う）。
+
+\subsection{符号を誤る例}
+
+上の$\dot s/\beta=u-(\gamma/\beta)s$は、$\alpha$がどう変わっても成り立つ。誤りが起こるのは、$\gamma/\beta$を「定常状態にある」という仮定で推定するところである。分化の途中の細胞は、定常状態にないことが多い。
+
+\begin{teiri}[誘導の途中の細胞から比を推定する]\label{thm:08-induce}
+(H1) 時刻$0$まで$u=s=0$で、$t>0$では$\alpha>0$を定数として\cref{eq:08-velo}に従う。(H2) 時刻$0<t_1<\cdots<t_n$（$n\ge2$）の細胞の$(u_k,s_k)$が測れたとし、直線$u=\hat\rho s$を原点を通る最小2乗法で当てはめる。$\hat\rho=\sum u_ks_k/\sum s_k^2$。このとき(a) $u(t)/s(t)$は$t$について狭義単調減少で、$\gamma/\beta$より大きい。(b) $\gamma/\beta<u_n/s_n<\hat\rho$。(c) したがって最後の細胞では、推定した速度$u_n-\hat\rho s_n$は負だが、真の速度$\dot s(t_n)$は正である。\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+(a) $u(t)=(\alpha/\beta)(1-e^{-\beta t})$、$s(t)=\int_0^t\beta u(\tau)e^{-\gamma(t-\tau)}\dd\tau$（$\dot s+\gamma s=\beta u$を解く）。$\sigma=t-\tau$と置くと
+\[
+\frac{s(t)}{u(t)}=\beta\int_0^te^{-\gamma\sigma}\,\frac{u(t-\sigma)}{u(t)}\,\dd\sigma,\qquad\frac{u(t-\sigma)}{u(t)}=\frac{1-e^{-\beta(t-\sigma)}}{1-e^{-\beta t}}=1-\frac{(e^{\beta\sigma}-1)e^{-\beta t}}{1-e^{-\beta t}} .
+\]
+$\sigma>0$を固定すると、比は$t$（$\ge\sigma$）について増加する。積分の範囲も$t$とともに広がるので、$s/u$は狭義に増加し、$u/s$は狭義に減少する。$t\to\infty$で$u/s\to\gamma/\beta$（\cref{prop:08-sol}(b)）だから、有限の$t$では$\gamma/\beta$より大きい。
+(b) $\hat\rho=\sum_ks_k^2(u_k/s_k)/\sum_ks_k^2$は、比$u_k/s_k$の重みつき平均である。(a)より最後の比がただ1つの最小で、$n\ge2$なので$\hat\rho>u_n/s_n$。下からの不等式は(a)。
+(c) $u_n-\hat\rho s_n=s_n(u_n/s_n-\hat\rho)<0$。真の速度は$\dot s=\beta s\,(u/s-\gamma/\beta)>0$。
+\end{proof}
+
+\begin{reidai}\label{reidai:08-induce}
+$\alpha=\beta=\gamma=1$で、$t=1,2$の2つの細胞から$\hat\rho$を作り、$t=2$の細胞の速度の推定値と真の値を比べよ。
+\end{reidai}
+\begin{kaitou}{reidai:08-induce}
+\cref{prop:08-sol}より$u=1-e^{-t}$、$s=1-e^{-t}-te^{-t}$。付表より$e^{-1}=0.3679$、$e^{-2}=0.1353$。$t=1$で$u=0.6321$、$s=0.2642$、$t=2$で$u=0.8647$、$s=0.5941$。$\hat\rho=(0.6321\times0.2642+0.8647\times0.5941)/(0.2642^2+0.5941^2)=1.610$。$t=2$の推定の速度は$0.8647-1.610\times0.5941=-0.092$だが、真の速度は$u-s=0.271>0$。成熟の量は増えているのに、減っていると判定される。
+\end{kaitou}
+
+定常状態にいる細胞を混ぜて推定すればよい、と思うかもしれないが、集団が2つあると今度は別の形で誤る。集団Aでは$\gamma/\beta=1$、集団Bでは$\gamma/\beta=3$とする。定常状態の点を、Aは$(u,s)=(1,1)$、Bは$(3,1)$の細胞で代表して、まとめて$\hat\rho=(1\cdot1+3\cdot1)/(1+1)=2$と推定する。すると定常のAは速度$\hat v=u-\hat\rho s=-1$、定常のBは$+1$と判定される。止まっている2つの集団が、逆向きに動いているように見える。さらに、誘導の途中のA（$(u,s)=(1.2,1)$、真の速度は正）は$\hat v=-0.8$、減っている途中のB（$(2.5,1)$、真の速度は負）は$\hat v=+0.5$で、どちらも符号が逆になる。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=5cm,y=4cm,>={Stealth[length=2mm]}]
+\draw[->] (0,0)--(1.15,0) node[right]{$s$};
+\draw[->] (0,0)--(0,1.15) node[above]{$u$};
+\draw[dashed,thick] (0,0)--(1.1,1.1) node[right]{$u=(\gamma/\beta)s$};
+\draw[very thick,bkblue,domain=0:6,samples=60,variable=\t] plot ({1-exp(-\t)-\t*exp(-\t)},{1-exp(-\t)});
+\draw[very thick,bkred,domain=0:6,samples=60,variable=\t] plot ({(1+\t)*exp(-\t)},{exp(-\t)});
+\draw[densely dotted,thick] (0,0)--(0.7,1.127) node[right]{$\hat\rho=1.61$（\cref{reidai:08-induce}）};
+\fill (0.2642,0.6321) circle (1.5pt) node[left]{\small$t=1$};
+\fill (0.5941,0.8647) circle (1.5pt) node[above left]{\small$t=2$};
+\node[bkblue] at (0.27,0.93) {\small 増える途中};
+\node[bkred] at (0.78,0.18) {\small 減る途中};
+\end{tikzpicture}
+\caption{$\alpha=\beta=\gamma=1$の相図。青は$\alpha=1$を入れた後（$u$が先に増える）、赤は定常状態から$\alpha=0$にした後（$u$が先に減る）。破線より上は$\dot s>0$、下は$\dot s<0$である。点線は、定常でない2点から推定した傾きで、破線より急になる。}\label{fig:08-phase}
+\end{figure}
+
+\cref{fig:08-phase}のように、増える途中と減る途中は$(u,s)$の平面で別の道を通る。同じ$s$でも$u$の値で向きが違うことが、この方法の手がかりである。$\alpha$の切り替わる時刻と率を遺伝子ごとに尤度で推定し、定常の仮定を外す方法もある\cite{bergen2020}。ただし、その模型の仮定（率が一定、切り替えの型など）は残る。仮定と手続きに結果がどれだけ左右されるかは、批判的な検討がある\cite{gorin2022}。
+
+\section{時点の違う分布を対応づける}\label{sec:08-coupling}
+
+細胞を壊す測定でも、実験を時刻を変えて繰り返せば、時刻$0$の細胞の分布$\mu$と、時刻$h$の分布$\nu$が得られる。知りたいのは、時刻$0$で状態$x$の細胞が時刻$h$にどこにいるかである。しかし2つの分布は、別の細胞から来ている。対応は次の\emphx{結合}で表される。$\pi$が$\mu$と$\nu$の\emphx{結合}であるとは、$\pi$が組$(x,y)$の分布で、$x$の周辺分布が$\mu$、$y$の周辺分布が$\nu$であることをいう。
+
+\begin{meidai}[結合は無数にある]\label{prop:08-many}
+(H1) $\mu$と$\nu$は、どちらも1点に集中していない分布とする。このとき$\mu$と$\nu$の結合は無数にある。\ \Shoumei
+\end{meidai}
+
+\begin{proof}
+(H1)より$0<\mu(A)<1$、$0<\nu(B)<1$の集合$A,B$がある。$\abs\theta\le1$に対して
+\[
+\pi_\theta(\dd x\,\dd y)=\bigl\{1+\theta(\ind_A(x)-\mu(A))(\ind_B(y)-\nu(B))\bigr\}\mu(\dd x)\,\nu(\dd y)
+\]
+とおく。括弧の中の$(\ind_A-\mu(A))(\ind_B-\nu(B))$は絶対値が$1$以下なので、密度は非負である。$y$について積分すると$\int(\ind_B-\nu(B))\dd\nu=0$より第2項が消えて$\mu$になる。$x$についても同じ。よって$\pi_\theta$は結合である。$\pi_\theta(A\times B)=\mu(A)\nu(B)+\theta\,\mu(A)\{1-\mu(A)\}\nu(B)\{1-\nu(B)\}$は$\theta$ごとに違う。
+\end{proof}
+
+分布の列がすべて分かっても同じである。\cref{eq:08-rot}の系は、すべての時刻で周辺分布が$\Normal(0,I)$で、$\omega$を変えると細胞の対応が変わる（MB6命題7.14）。\textbf{対応はデータから出るのではなく、仮定から出る}。よく使う仮定が、\emphx{最適輸送}、つまり、移動の費用の合計が最も小さい結合を選ぶことである。時間変化のある単一細胞データを解析する方法にも使われている\cite{schiebinger2019}。
+
+\subsection{1次元の二乗の費用}
+
+費用を$\abs{y-x}^2$とすると、1次元では答えがはっきり書ける。分布関数を$F(x)=\mu((-\infty,x])$、$G(y)=\nu((-\infty,y])$とし、分位点関数を$F^{-1}(w)=\inf\{x:F(x)\ge w\}$（$0<w<1$）とする。$U$を$(0,1)$の一様乱数として、$(F^{-1}(U),G^{-1}(U))$の分布を\emphx{分位点の結合}という。小さい順に小さい順を対応させる結合である。
+
+\begin{teiri}[1次元の最適輸送]\label{thm:08-ot}
+(H1) $\mu,\nu$は$\R$の上の分布で、2次モーメントが有限。このとき、分位点の結合は、$\E(Y-X)^2$をすべての結合の中で最小にし、最小を与える結合はそれだけである。\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+$\E(Y-X)^2=\E X^2+\E Y^2-2\E XY$で、初めの2項は周辺分布だけで決まる。よって$\E XY$を最大にすればよい。結合$(X,Y)$の分布関数を$H(x,y)=\Prob(X\le x,Y\le y)$とする。$(X',Y')$を$(X,Y)$の独立な複製とすると、$2\Cov(X,Y)=\E(X-X')(Y-Y')$である。$X-X'=\int_{\R}(\ind_{\{X'\le x\}}-\ind_{\{X\le x\}})\dd x$を使うと、積は
+\[
+(X-X')(Y-Y')=\iint(\ind_{\{X'\le x\}}-\ind_{\{X\le x\}})(\ind_{\{Y'\le y\}}-\ind_{\{Y\le y\}})\,\dd x\,\dd y .
+\]
+絶対値の2重積分は$\abs{X-X'}\abs{Y-Y'}$で、(H1)よりその期待値は有限なので、フビニの定理で期待値と積分を交換できる。被積分関数の期待値は$2\{H(x,y)-F(x)G(y)\}$なので、
+\begin{equation}\label{eq:08-hoeff}
+\Cov(X,Y)=\iint\{H(x,y)-F(x)G(y)\}\,\dd x\,\dd y .
+\end{equation}
+右辺の$F,G$は周辺分布で決まるので、$H$を大きくすればよい。常に$H(x,y)\le\min\{F(x),G(y)\}$である。分位点の結合では$F^{-1}(U)\le x$と$U\le F(x)$が同値なので、$H(x,y)=\Prob(U\le F(x),U\le G(y))=\min\{F(x),G(y)\}$で、上限が達成される。
+一意性。最大を与える結合では$\iint\{\min(F,G)-H\}=0$で、被積分関数は非負だから、ほとんどすべての$(x,y)$で$H=\min(F,G)$である。$H$と$\min(F,G)$はどちらも各変数について右連続なので、全点で等しい。分布関数が同じ結合は同じである。
+\end{proof}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=1.2cm,y=0.9cm]
+\foreach \dx/\title/\lab in {0/{分位点の結合}/a,6/{逆順の結合}/b} {
+\begin{scope}[xshift=\dx cm]
+\node at (1.5,3.6) {\title};
+\foreach \k/\y in {0/2.7,1/1.5,2/0.3} {\fill (0,\y) circle (2.2pt) node[left]{\small $x=\k$};}
+\foreach \k/\v/\y in {1/1/2.7,3/3/1.5,5/5/0.3} {\fill (3,\y) circle (2.2pt) node[right]{\small $y=\v$};}
+\end{scope}}
+\draw[thick] (0,2.7)--(3,2.7) (0,1.5)--(3,1.5) (0,0.3)--(3,0.3);
+\begin{scope}[xshift=6cm]
+\draw[thick] (0,2.7)--(3,0.3) (0,1.5)--(3,1.5) (0,0.3)--(3,2.7);
+\end{scope}
+\end{tikzpicture}
+\caption{同じ2つの分布（各点の重みは$1/3$）の2つの結合。左の平均の二乗費用は$14/3$、右は$10$である。どちらも周辺分布は同じで、データはどちらも排除しない。}\label{fig:08-coupling}
+\end{figure}
+
+「最小の費用」は、数学的な選び方であって、細胞の振る舞いについての主張ではない。2種類の細胞が入れ替わる系、たとえば$X_0$が$0,1$を半々にとり$X_h=1-X_0$となる系では、周辺分布は変わらないので、最適輸送は「誰も動かなかった」と答える。また費用を$\abs{y-x}$に替えると、一意性さえ失われる。$\mu$が$\{0,1\}$の一様、$\nu$が$\{1,2\}$の一様なら、$0\to1,1\to2$と$0\to2,1\to1$の費用はどちらも平均$1$である（\cref{thm:08-ot}の二乗の費用では前者だけが最小）。増殖がある場合は、2つの分布の差は移動と増減の両方で生じるので、周辺分布を固定した結合では表せない。増え方を別に与えるか推定する必要があり、\cref{sec:08-growth}の不定性が再び現れる。
+
+\subsection{エントロピー正則化とシュレーディンガー橋}
+
+最適輸送を数値で解くときは、結合が独立な結合$\mu\otimes\nu$から離れる度合い（相対エントロピー$H(\pi\mid\mu\otimes\nu)=\int\log\frac{\dd\pi}{\dd(\mu\otimes\nu)}\,\dd\pi$）を罰則に足すことが多い。この正則化は、雑音をもつ参照の運動と関係する。
+
+\begin{meidai}[正則化した費用の意味]\label{prop:08-ent}
+$\R^d$で、(H1) $\mu,\nu$は2次モーメントが有限、(H2) $\nu$は密度$\rho_\nu$をもち$\int\rho_\nu\abs{\log\rho_\nu}<\infty$とする。$k(x,y)=(2\pi\varepsilon h)^{-d/2}e^{-\abs{y-x}^2/(2\varepsilon h)}$を、分散$\varepsilon h$のブラウン運動の推移密度とする。結合$\pi$で$H(\pi\mid\mu\otimes\nu)<\infty$のものについて、
+\[
+H\bigl(\pi\,\big|\,\mu\otimes k\bigr)=\frac1{\varepsilon h}\Bigl\{\int\frac{\abs{y-x}^2}{2}\,\dd\pi+\varepsilon h\,H(\pi\mid\mu\otimes\nu)\Bigr\}+c_0 .
+\]
+$\mu\otimes k$は$\mu(\dd x)k(x,y)\dd y$を表し、$c_0$は$\pi$によらない定数である。\ \Shoumei
+\end{meidai}
+
+\begin{proof}
+$\pi$は$\mu\otimes\nu$に絶対連続なので、$\mu\otimes k$に対する密度は$\frac{\dd\pi}{\dd(\mu\otimes\nu)}\cdot\frac{\rho_\nu(y)}{k(x,y)}$である。対数は$\log\frac{\dd\pi}{\dd(\mu\otimes\nu)}+\log\rho_\nu(y)+\frac{\abs{y-x}^2}{2\varepsilon h}+\frac d2\log(2\pi\varepsilon h)$。第1項は仮定より可積分（負の部分は$x\log x\ge-1/e$で抑えられる）。第2項は$y$の周辺分布が$\nu$なので$\int\log\rho_\nu\,\dd\nu$で、(H2)より有限。第3項は(H1)より有限。$\pi$で積分すると、$\int\log\rho_\nu\,\dd\nu+\frac d2\log(2\pi\varepsilon h)$が定数$c_0$である。
+\end{proof}
+
+よって正則化した最適輸送を解くことは、参照の運動$\mu\otimes k$に最も近い結合を選ぶことと同じである。\textbf{経路の言葉に直すと}、\emphx{シュレーディンガー橋}の問題になる。参照のブラウン運動の法則$R$に対して、時刻$0$と$h$の分布が$\mu,\nu$である経路の法則$P$で、$H(P\mid R)$を最小にするものを選ぶ問題である。\ \Houshin エントロピーは、両端の結合の分と、両端を固定した途中の道の分に分かれる。途中は参照の橋（ブラウン橋）をとれば追加の費用がないので、残るのは両端の結合の問題、つまり上の命題の左辺の最小化になる（省いた段：分解の式の証明、最小の存在と一意性。詳しくは\cite{leonard2014}）。ここでの$\varepsilon$は参照の運動の雑音の大きさで、解析する人が決める。$\varepsilon$を変えると、対応は最適輸送に近い形から独立に近い形まで変わる。$\varepsilon$の値も仮定の一部である。
+
+\section{拡散写像と擬時間}\label{sec:08-dmap}
+
+時間の情報がない1回の測定に、細胞の並び順を付ける手法を考える。データの点を「近い点ほど移りやすい」ランダムウォークでつなぎ、その固有関数で細胞の位置を表すのが\emphx{拡散写像}である\cite{coifmanlafon2006}。分化の順序づけにも使われる\cite{haghverdi2016}。ここで注意するのは、ランダムウォークは解析する側が作ったもので、細胞の動きそのものではないことである。では、その極限は何か。
+
+\subsection{密度の補正と極限の作用素}
+
+データが密度$r$に従う点だとする。幅$\eta$のガウスの核$k_\eta(x,y)=e^{-\abs{x-y}^2/(2\eta)}$をとり、$q_\eta(x)=\int k_\eta(x,y)r(y)\,\dd y$を局所的な密度の推定量とする。指数$\theta\in[0,1]$で密度の偏りを割り引いた核
+\[
+k^{(\theta)}_\eta(x,y)=\frac{k_\eta(x,y)}{q_\eta(x)^\theta\,q_\eta(y)^\theta},\qquad(P_\eta f)(x)=\frac{\int k^{(\theta)}_\eta(x,y)f(y)r(y)\,\dd y}{\int k^{(\theta)}_\eta(x,y)r(y)\,\dd y}
+\]
+を考える。$P_\eta f(x)$は、点$x$から1回移った先の$f$の期待値（データが無限に多い極限）である。\emphx{正規化の指数}$\theta$が極限を変える。
+
+\begin{teiri}[拡散写像の極限の作用素]\label{thm:08-dmap}
+(H1) $r$は$\R^d$の上の$C^4$級の正の関数で、各座標について周期$1$（トーラス上の密度）。(H2) $f$は同じく$C^4$級で周期$1$。(H3) $\theta\in\R$。このとき、$\eta\downarrow0$で、$x$について一様に
+\[
+\frac{(P_\eta f)(x)-f(x)}{\eta}=\frac12\Delta f(x)+(1-\theta)\,\nabla\log r(x)\cdot\nabla f(x)+O(\eta).
+\]
+\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+記号として、$Z$を$d$次元の標準正規の確率変数とし、$(\Phi_\eta\varphi)(x)=\E\,\varphi(x+\sqrt\eta Z)$とする。$\int k_\eta(x,y)\varphi(y)\,\dd y=(2\pi\eta)^{d/2}(\Phi_\eta\varphi)(x)$である。まず、$\varphi$が$C^4$級で4階までの導関数が有界なら、一様に
+\begin{equation}\label{eq:08-taylor}
+\Phi_\eta\varphi=\varphi+\frac\eta2\Delta\varphi+R_\eta,\qquad\abs{R_\eta}\le C\eta^2,
+\end{equation}
+が成り立つ。$\varphi(x+\sqrt\eta Z)$を4次までのテイラー展開で書くと、奇数次の項は$Z$の対称性で期待値が$0$になり、2次の項は$\E Z_iZ_j=\delta_{ij}$から$\frac\eta2\Delta\varphi$、剰余は$C\eta^2\E\abs Z^4$で抑えられる。$C$は$\varphi$の4階の導関数の上限だけで決まる。
+
+(H1)の$r$と4階までの導関数は、周期性から有界で、$r\ge r_{\min}>0$である。$q_\eta=(2\pi\eta)^{d/2}\Phi_\eta r$で、定数の因子は$P_\eta$の分子と分母で打ち消される。$m_\eta=\Phi_\eta r$と書き直すと、$m_\eta\ge r_{\min}$で、微分は畳み込みと交換できるので、$m_\eta$の4階までの導関数は$r$のもので一様に抑えられ、\cref{eq:08-taylor}より$m_\eta=r+O(\eta)$である（導関数についても同じ）。$q_\eta(x)^{-\theta}$は分子と分母で約分されるので、$w_\eta=r\,m_\eta^{-\theta}$と置くと
+\[
+P_\eta f=\frac{\Phi_\eta(f\,w_\eta)}{\Phi_\eta w_\eta}.
+\]
+$w_\eta$と$fw_\eta$の4階までの導関数は$\eta$について一様に有界だから、\cref{eq:08-taylor}が一様な定数で使えて、
+\[
+P_\eta f=\frac{fw_\eta+\frac\eta2\Delta(fw_\eta)+O(\eta^2)}{w_\eta+\frac\eta2\Delta w_\eta+O(\eta^2)}
+=f+\frac\eta2\,\frac{\Delta(fw_\eta)-f\,\Delta w_\eta}{w_\eta}+O(\eta^2)
+=f+\frac\eta2\bigl(\Delta f+2\nabla f\cdot\nabla\log w_\eta\bigr)+O(\eta^2).
+\]
+最後に$\nabla\log w_\eta=\nabla\log r-\theta\,\nabla\log m_\eta=(1-\theta)\nabla\log r+O(\eta)$である。
+\end{proof}
+
+極限の作用素は、拡散$\dd X=(1-\theta)\nabla\log r\,\dd t+\dd W$（この冊の規約で$\varepsilon=1$）の生成作用素である。$\theta=0$は$\Delta/2+\nabla\log r\cdot\nabla$、$\theta=1/2$は定常密度が$r$になる拡散、$\theta=1$はラプラシアン（密度の影響が消え、図形の形だけが残る）になる。一般に、この拡散の定常密度は、積分できるとき$r^{2(1-\theta)}$に比例する。この対応は、ナドラーらの結果\cite{nadler2006}（$r=e^{-U}$と置くと生成作用素が$\Delta-2(1-\theta)\nabla U\cdot\nabla$になり、時間の尺度が$2$倍違う）と一致する。有限個の点からの推定の収束は、この定理の外である。
+
+\textbf{境界があると形が変わる}。周期性（境界がないこと）を外すと、展開に$\sqrt\eta$の項が現れる。$[0,1]$の一様な$r$で$\theta=0$、左端$x=0$で$f(y)=y$とすると、$P_\eta f(0)=\E[\sqrt\eta\abs Z;\sqrt\eta\abs Z\le1]/\Prob(\sqrt\eta\abs Z\le1)$は$\sqrt{2\eta/\pi}\,\{1+o(1)\}$で、$(P_\eta f(0)-f(0))/\eta$は$\eta\to0$で発散する。端にある細胞（分化の始まりや終わり）では、式をそのまま使えない。
+
+\textbf{現れるのは可逆な拡散だけ}。極限の作用素は、密度$r^{2(1-\theta)}$を重みにして対称である。つまり定常状態で時間を逆にしても変わらない拡散に対応する。\cref{eq:08-rot}の$\omega\ne0$の系の定常分布を$r$にして同じ式を作ると（周期性の仮定は外れるので形式的な対応である）、$\theta=1/2$では$\frac12(\Delta-x\cdot\nabla)$となり、時間の尺度を除いて$\omega=0$の系の生成作用素になる。回る向きは残らない。
+
+\subsection{擬時間は時間ではない}
+
+データの点に順序を表す数$\tau(x)$を付けたものを\emphx{擬時間}と呼ぶ。拡散写像の第1固有関数の値がよく使われる。擬時間が本当の時間の単調な関数になるには、条件が要る。
+
+\begin{meidai}[状態の関数が時間の順序にならない条件]\label{prop:08-pseudo}
+状態の道$x(t)$について、$t_1<t_2$で$x(t_1)=x(t_2)$となるものがあれば、状態だけの関数$\tau$で、$\tau(x(t))$が$t$の狭義の増加関数になるものはない。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$\tau(x(t_1))=\tau(x(t_2))$なので狭義の増加にならない。
+\end{proof}
+
+当たり前に見えるが、大切である。周期的に変化する状態（細胞周期）や、一度増えて元に戻る反応（パルス）では、\textbf{どんな順序づけの方法でも時間順にできない}。$\alpha$を一時的に入れる\cref{fig:08-phase}の道は、$s$だけを見ると行きと帰りで同じ値を通るので$s$の関数では順序づけられないが、$(u,s)$を両方使うと区別できる。
+
+逆に、順序が合っていても、時間の長さは合わない。1次元で、状態が$\dot x=v(x)>0$に従って進むとする。
+
+\begin{meidai}[齢が一様なら分位点が時間になる]\label{prop:08-age}
+(H1) $v$は正の連続関数、$x(t)$は$x(0)=x_0$を出る$\dot x=v(x)$の解で$[0,T]$で定義される。(H2) 細胞は同じ道を通り、観測した細胞の齢$A$（出発からの時間）は$[0,T]$の一様分布に従う。このとき$X=x(A)$の分布関数$F$は$F(x(t))=t/T$を満たし、密度は$p(x)=1/\{T\,v(x)\}$である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(H1)より$x(t)$は狭義増加なので$\Prob(X\le x(t))=\Prob(A\le t)=t/T$。$t$で微分すると$p(x(t))\,v(x(t))=1/T$。
+\end{proof}
+
+つまり、同じ道を一方向に進み、齢が一様で、増殖も死もないなら、分布の分位点$F(x)$が時間になる。密度の高い所は、ゆっくり通る所である。齢が一様でないと（増える集団では若い細胞が多い。MB3第7章（予定）で扱う）、この対応は崩れる。拡散写像の座標は、$F$の単調な関数になったとしても$F$の1次式とは限らないので、\textbf{擬時間の差は時間の差ではない}。さらに、固有関数は符号を自由に変えられるので、向きは外から決める。
+
+\section{測定の種類ごとのまとめ}\label{sec:08-table}
+
+\cref{tab:08-data}に、測定の種類ごとに、原理的に決まる量、決まらない量、決めるために要る仮定をまとめる。測定の名前を手法の名前に置き換えず、何を記録するかで分類した。\emphx{系譜追跡}は、DNAに入れた目印（バーコード）を子孫が受け継ぐことで、どの細胞が同じ祖先をもつかを調べる方法、\emphx{代謝標識}は、一定の時間だけ合成中のRNAに目印を取り込ませる方法、\emphx{生細胞の観察}は、蛍光で光る目印を使って同じ細胞を顕微鏡で追い続ける方法である。
+
+{\small
+\begin{longtable}{L{27mm}L{40mm}L{40mm}L{36mm}}
+\caption{測定の種類ごとに決まる量と決まらない量}\label{tab:08-data}\\
+\toprule
+測定 & 決まる量 & 決まらない量 & 要る仮定（根拠） \\
+\midrule
+\endfirsthead
+\toprule
+測定 & 決まる量 & 決まらない量 & 要る仮定（根拠） \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+1回の測定（定常、増殖なし） & 状態の分布。数え上げでは、ポアソン混合の平均$q\Lambda$の分布 & $q$と$\Lambda$の分離、流れの向きと速さ、時間の尺度 & 勾配形、雑音が既知、流れが可積分（\cref{thm:08-mix,thm:08-family,thm:08-ident}） \\
+1回の測定（増殖あり） & 状態の分布 & 流れと増え方の分離 & 増え方が既知（\cref{thm:08-growth,thm:08-ident}） \\
+未成熟と成熟を区別 & 定常の比$\gamma/\beta$（捕捉効率が同じ場合） & $\beta$、遺伝子間の時間の単位 & 率が一定、定常の細胞があること（\cref{prop:08-time,thm:08-induce}） \\
+時刻を変えた別々の細胞（時系列） & 各時刻の分布。定常でなく時刻が既知なら速さも決まりうる（MB6例題7.4） & 細胞の対応（結合）、回転する流れ & 対応の仮定。最適輸送など（\cref{prop:08-many,thm:08-ot}、MB6命題7.14） \\
+系譜追跡と状態の測定 & 同じ祖先をもつ細胞の状態の組の分布\cite{weinrebKlein2020} & 同じ細胞の2時点の状態 & 兄弟の細胞が独立に同じ模型に従うなどの仮定 \\
+代謝標識 & 分解の速さ（定常な平均）\cite{battich2020} & 捕捉効率（古い分子の割合には現れない）、状態の間の移り方 & 定常、標識が分解や検出に影響しないこと（MB6命題7.15） \\
+生細胞の観察 & 同じ細胞の時間の相関。2つの緩和の速さの組（定常、レポーターのモデル） & 観測しない量、どちらの速さがどの過程か & レポーターの観測の模型（MB6定理7.8） \\
+\end{longtable}
+}
+
+系譜追跡で同じ細胞の2時点の状態が得られないのは、測定が細胞を壊すからである。兄弟の一方を早く、他方を遅く測った組は同じ細胞の組ではないので、\cref{prop:08-many}と同じく、対応には模型の仮定が要る。
+
+表の「決まらない量」は、挙げた仮定を置かないときのことである。複数の測定を組み合わせれば、決まる量は増える。推定の一般論（尤度と識別可能性）はMB6の第2、3、7章にある。
+
+\section{数値実験：1回の測定と2回の測定}\label{sec:08-num}
+
+\cref{eq:08-rot}で$\omega=+1$と$\omega=-1$の2つの系の細胞を計算機で作り、区別できるかを調べる。$X_0=0$から時刻$5$まで、オイラー・丸山法（刻み$0.01$と$0.005$）で進める。時刻$5$の点を1回の測定の標本とし、さらに$\Delta=0.5$だけ進めた点を同じ細胞の2回目の測定とする。細胞の数は$n=50,200,800$、各条件で$400$回繰り返し、乱数の流れを分けた3つの種で実験した。
+
+\textbf{実行前に固定した判定}は次の5つである（スクリプトの冒頭にも同じ文を書いた）。(A) 1回の測定の検定（角度4区分と半径2区分の8区分の表に対する$\chi^2$検定、有意水準$0.01$）の棄却の割合は、$0.01+3\sqrt{0.01\times0.99/400}=0.0249$以下。(B) 2回の測定の検定（$D=X_1(t)X_2(t+\Delta)-X_2(t)X_1(t+\Delta)$の平均の差の$z$検定、水準$0.01$）の棄却の割合は、$0.9$以上。(C) 対照として、雑音の強さを$1.5$倍にした系を、$n=800$の1回の測定の検定が$0.9$以上の割合で棄却する。(D) $D$の平均は、刻み$h$のオイラー法の厳密な値$\E D=2v_hr^m\sin m\phi$から、標準誤差の$3.5$倍以内。ここで$r e^{i\phi}=1-h+i\omega h$、$m=\Delta/h$、$v_h=2h/(1-r^2)$。標準誤差は$\abs{\E D}$の$2\%$以下。(E) (A)〜(D)は、刻みが$0.01$でも$0.005$でも成り立つ。
+
+\textbf{結果}。3つの種と2つの刻みのすべてで、(A)〜(E)の判定を満たした（割合のモンテカルロ標準誤差は、水準の近くで約$0.005$）。刻み$0.005$でも、1回の測定の棄却は$0.005$〜$0.013$、2回の測定は$0.988$以上、対照は$0.925$〜$0.948$である。刻み$0.01$の結果を\cref{tab:08-sim}に示す。$D$の平均は、$\omega=+1$、刻み$0.01$で$0.593$〜$0.597$（標準誤差$0.0023$、オイラー法の厳密値$0.5929$、連続の系の値$2e^{-1/2}\sin\frac12=0.5816$）、刻み$0.005$で$0.585$〜$0.589$（厳密値$0.5872$）だった。刻みを半分にすると、厳密値と連続の値の差は約半分になる。
+
+\begin{table}[htbp]\centering\small
+\caption{2つの系を区別できた割合（400回、有意水準$0.01$、刻み$0.01$、3つの種の範囲）。対照は雑音の強さを変えた系}\label{tab:08-sim}
+\begin{tabular}{C{22mm}C{42mm}C{42mm}}
+\toprule
+細胞の数$n$ & 1回の測定で棄却 & 2回の測定で棄却 \\
+\midrule
+50 & $0.000$〜$0.010$ & $0.988$〜$0.995$ \\
+200 & $0.000$〜$0.010$ & $1.000$ \\
+800 & $0.008$〜$0.010$ & $1.000$ \\
+\midrule
+対照（800） & $0.948$〜$0.950$ & --- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+1回の測定では、細胞の数を増やしても棄却の割合は水準の近くにとどまる。2回の測定では、50細胞でもほぼ必ず区別できる。離散化の偏りは、定常分散の式$v_h=1/(1-h(1+\omega^2)/2)$から$h=0.01$で約$1\%$で、$\omega=\pm1$で同じなので、区別には影響しない。\cref{fig:08-sim}は、ある1回の標本と、各区画の平均の移動を示す。
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=\linewidth]{第1版/figs/ch08_sim.pdf}
+\caption{左の2枚は時刻$5$の800細胞（$\omega=+1$と$-1$）。右の2枚は、同じ細胞の$0.5$後の移動を区画ごとに平均した矢印。点の分布は似ているが、矢印は逆向きに回る。}\label{fig:08-sim}
+\end{figure}
+
+この実験は、1回の測定で区別できないことの\emph{証明ではない}。区別できないのは、2つの系の分布が同じだという\cref{thm:08-family}の帰結で、実験は式とコードを点検するためのものである。
+
+\section{演習}\label{sec:08-ex}
+
+\begin{enshu}\label{enshu:08-A1}\Nan{A}（目安8分。道具：\cref{thm:08-mix}）\quad
+$\Lambda$が$1$か$9$を確率$1/2$ずつとり、$N\mid\Lambda\sim\Po(\Lambda)$、$q=0.3$で薄化した$Y$について、$\E Y$、$\Var Y$、$\Prob(Y=0)$を求めよ。$\Prob(Y=0)$は式で書き、付表を使って値を出せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-A2}\Nan{A}（目安8分。道具：定義のみ）\quad
+3つの遺伝子の分子数が、状態Aで$(5,10,35)$、状態Bで$(25,10,35)$である。それぞれの総数を$100$にそろえる正規化をした値を求め、2番目と3番目の遺伝子の値が、数が変わっていないのにどう変わるかを述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-A3}\Nan{A}（目安8分。道具：\cref{prop:08-sol}）\quad
+定常状態の細胞が$(u,s)=(2,8)$に並ぶ遺伝子がある。別の細胞が$(u,s)=(1,6)$なら、$\dot s$の符号はどうなるか。$\dot s$の値は決まるか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-A4}\Nan{A}（目安10分。道具：\cref{thm:08-ot}）\quad
+$\mu$は$\{0,1,2\}$の一様分布、$\nu$は$\{1,3,5\}$の一様分布とする。二乗の費用$\E(Y-X)^2$の最小値と、順序を逆にした対応の値を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-B1}\Nan{B}（目安20分。道具：\cref{thm:08-var}）\quad
+分子数$N_1,N_2$が独立でポアソン分布$\Po(\mu_1),\Po(\mu_2)$に従い、割合$q$は$N$と独立な確率変数で、平均$\bar q$、分散$\sigma_q^2>0$とする。$Y_1,Y_2$の相関係数を求め、$\mu_1=\mu_2=\mu\to\infty$での極限を答えよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-B2}\Nan{B}（目安20分。道具：\cref{prop:08-logpeak}の方法）\quad
+$X$が形状$1/2$、率$1/20$のガンマ分布に従うとする。$X$と$Z=\log(1+X)$の密度の極値をすべて求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-B3}\Nan{B}（目安25分。道具：\cref{thm:08-growth}）\quad
+$\varepsilon=2$、$a=1$、$p$を標準正規密度とし、増え方を$g=g_0+\kappa(x^2-1)$（$\kappa$は定数）とする。$p$が定常な割合の分布になる1次元のドリフト$b_g$を求め、$\kappa>-1$のときと$\kappa<-1$のときの違いを述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-B4}\Nan{B}（目安25分。道具：\cref{prop:08-sol}）\quad
+$\beta=\gamma=1$。$u(0)=s(0)=0$から、$0<t<T$では$\alpha=1$、$t\ge T$では$\alpha=0$とする。$t\ge T$で$s$が最大になる時刻を求め、そのときまで$\dot s>0$であることを示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-B5}\Nan{B}（目安25分。道具：\cref{prop:08-many,prop:08-ent}）\quad
+$\mu=\nu$を$\{0,1\}$の一様分布とする。(1) 結合を1つの母数$\theta=\pi(0,0)$で表し、二乗の費用を$\theta$で書け。(2) 費用に$\eta_0H(\pi\mid\mu\otimes\nu)$（$\eta_0>0$）を足した量を最小にする$\theta$を求め、$\eta_0\to0$と$\eta_0\to\infty$の極限を答えよ。(3) $\eta_0=1$の値を付表を使って出せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-C1}\Nan{C}（目安50分。道具：定常の式の積分、\cref{thm:08-ident}の考え方）\quad
+1次元で$a$と$\varepsilon$と$g$が既知、$a>0$、$p>0$は$C^2$級の確率密度、$\lambda=\int gp$とする。$b$を$C^1$級で$(ap)\in C^2$、定常の式$-(bp)'+\frac\varepsilon2(ap)''+(g-\lambda)p=0$を満たすものとする。(1) このような$b$の全体を求めよ。(2) $x\to-\infty$で流れ$J=bp-\frac\varepsilon2(ap)'$が$0$に近づくものは1つだけであることを示せ。(3) $g=0$、$a=1$、$\varepsilon=2$、$p$が標準正規密度のとき、(1)の全体を書き、流れが$0$でない系が定常分布でないと言える理由を述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-C2}\Nan{C}（目安45分。道具：\cref{thm:08-ot}の証明の式）\quad
+$\mu=\nu$を$(0,1)$の一様分布とする。(1) $\E(Y-X)^2$が取りうる値の範囲を、結合の全体にわたって求めよ。(2) その範囲のすべての値が実現できることを示せ。(3) 独立な結合の値を求め、分位点の結合との差を答えよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-D1}\Nan{D}（目安数時間以上。道具：数値実験、\cref{prop:08-ent}）\quad
+\cref{eq:08-rot}の系で、時刻$t$と$t+h$の標本から、二乗の費用の最適輸送（エントロピー正則化つき）で対応を作り、真の条件つき平均$\E[X_{t+h}\mid X_t=x]=e^{-h}R(\omega h)x$（$R(\alpha)$は角$\alpha$の回転）とのずれを調べよ。$\omega=0$から出発し、$\omega$、$h$、正則化の強さを変えて、どこで対応が役に立つかの仮説を立てよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-D2}\Nan{D}（目安数時間以上。道具：数値実験、\cref{thm:08-dmap}）\quad
+点が円周の上に一様でない密度で分布するとき、拡散写像の固有ベクトルは、$\theta=0,1/2,1$でそれぞれ何を表すか。擬時間（第1固有ベクトルの値）が、点が円周を回る順序を表せないことを数値で確かめ、何次元の座標を使えば角度が復元できるかを調べよ。
+\end{enshu}
+
+\begin{summarybox}
+\begin{itemize}[leftmargin=*]
+\item 章の問い「1回の測定で動く向きが言えるか」への答えは、\textbf{仮定を置かなければ言えない}。同じ定常密度をもち流れが違う系がある。
+\item 割合$q$が定数の薄化では、平均$\Lambda$の分布に制限を置かないポアソン混合の観測分布から決まるのは$q\Lambda$の分布だけである。$q$がばらつき、分子数と独立なら、分散に$\Var q\,(\E N)^2$の項が加わり、独立な遺伝子にも正の相関が生じる。
+\item 対数変換は、条件を満たすガンマ分布で峰を増やし、集団の平均の順序や相関の符号も変えうる。総数で割ると、総量の情報が落ち、交換可能な$G_0$遺伝子では相関が$-1/(G_0-1)$になる。
+\item 大域リプシッツなどの条件（\cref{thm:08-family}の(H1)〜(H3)）のもとでは、定数の交代行列の分だけドリフトを変えても定常分布は同じである。定常密度の式を満たすだけでは、定常分布とは限らない。
+\item 時間の尺度、1次元では増え方の違いも、定常密度からは決まらない。$a=I$で$\varepsilon$と増え方が既知、ドリフトが勾配の形で、流れが可積分なら、ドリフトは高々1つに決まる。
+\item RNA velocity は、率が一定の\cref{eq:08-velo}のもとで$\dot s/\beta=u-(\gamma/\beta)s$を使う。定常状態の仮定で$\gamma/\beta$を推定すると、定常でない細胞で符号を誤りうる。$\beta$は定常のデータから決まらない。
+\item 時点の違う分布の対応は一意でない。1次元の二乗の費用の最適輸送は分位点の結合に一意に決まるが、それは仮定である。
+\item 境界のない場合、拡散写像の核の極限は$\frac12\Delta+(1-\theta)\nabla\log r\cdot\nabla$で、可逆な拡散の生成作用素である。擬時間は時間ではない。
+\end{itemize}
+\end{summarybox}
+
+\begin{linkbox}[ほかの章・冊との接続]
+分子数の厳密な分布と薄化はMB2第5章、定常分布と確率流の分解はPR6第7章、観測の模型と識別可能性はMB6第2章、第3章、第7章。定常密度と地形の関係は本冊の\cref{ch:04}。増殖する集団の式はMB3第7章（予定）、非平衡の量（エントロピー生成）はMB3第6章（予定）が正本である。
+\end{linkbox}
+
+% ===== ch08_ans.tex =====
+\clearpage
+\section{演習の解答}\label{sec:08-ans}
+
+\begin{kaitou}{enshu:08-A1}
+\cref{thm:08-mix}(a)より、$Y$は平均$0.3\Lambda$（$0.3$か$2.7$）のポアソン混合である。$\E\Lambda=5$、$\Var\Lambda=16$だから、$\E Y=0.3\times5=1.5$、$\Var Y=\E(0.3\Lambda)+\Var(0.3\Lambda)=1.5+0.09\times16=2.94$。$\Prob(Y=0)=(e^{-0.3}+e^{-2.7})/2$。付表より$e^{-0.3}=0.7408$、$e^{-2.7}=e^{-2}e^{-0.7}=0.1353\times0.4966=0.0672$なので、約$0.404$である。検算：$q=1$なら$\E Y=5$、$\Var Y=5+16=21$で、混合ポアソン分布の形に一致する。
+\end{kaitou}
+
+\begin{kaitou}{enshu:08-A2}
+状態Aの総数は$50$なので2倍して$(10,20,70)$。状態Bの総数は$70$なので$100/70$倍して$(250/7,100/7,50)\approx(35.7,14.3,50.0)$。分子数は2番目が$10$、3番目が$35$のまま変わらないのに、正規化した値は$20\to14.3$、$70\to50$と下がる。総数を固定すると、1つの遺伝子の増加が、ほかの遺伝子の減少に見える。
+\end{kaitou}
+
+\begin{kaitou}{enshu:08-A3}
+定常の点の比は$\gamma/\beta=u/s=2/8=1/4$（\cref{prop:08-sol}(b)）。$\dot s=\beta\{u-(\gamma/\beta)s\}=\beta(1-6/4)=-0.5\beta<0$。符号は負と決まるが、$\beta$が分からないので値は決まらない。前提は、$(2,8)$の細胞が定常状態にあり、$\beta,\gamma$がすべての細胞で共通で、捕捉効率が未成熟と成熟で同じことである。
+\end{kaitou}
+
+\begin{kaitou}{enshu:08-A4}
+2次モーメントは有限なので\cref{thm:08-ot}より、小さい順に対応させる$0\to1$、$1\to3$、$2\to5$が最小で、値は$(1+4+9)/3=14/3$。逆順$0\to5$、$1\to3$、$2\to1$は$(25+4+1)/3=10$。
+\end{kaitou}
+
+\begin{kaitou}{enshu:08-B1}
+$N_1,N_2$が独立でポアソンなので$\Cov(N)=\mathrm{diag}(\mu_1,\mu_2)$。\cref{thm:08-var}の仮定(H1)〜(H3)が成り立つ（(H3)は薄化の定義）。非対角は$\Cov(Y_1,Y_2)=\sigma_q^2\mu_1\mu_2$。対角は
+\[
+\Var Y_i=\{\bar q-\E q^2\}\mu_i+\E q^2\,\mu_i+\sigma_q^2\mu_i^2=\bar q\mu_i+\sigma_q^2\mu_i^2 .
+\]
+よって
+\[
+\Corr(Y_1,Y_2)=\frac{\sigma_q^2\mu_1\mu_2}{\sqrt{(\bar q\mu_1+\sigma_q^2\mu_1^2)(\bar q\mu_2+\sigma_q^2\mu_2^2)}} .
+\]
+$\mu_1=\mu_2=\mu\to\infty$で$\sigma_q^2\mu^2/(\bar q\mu+\sigma_q^2\mu^2)\to1$。分子の数に関係がなくても、平均の大きい遺伝子どうしは完全に相関するように見える。検算：$\sigma_q^2=0$なら$0$。
+\end{kaitou}
+
+\begin{kaitou}{enshu:08-B2}
+$A=1/2$、$B=1/20$。$\log p_X$の微分は$-1/(2x)-1/20<0$なので、$p_X$は単調減少で内部の極値はない。\cref{prop:08-logpeak}の仮定は$0<A<1$、$A>B$、$(A-B)^2=0.2025>4B(1-A)=0.1$で満たされる。証明の式から$\dd\log p_Z/\dd z$の分子は$-0.05x^2+0.45x-0.5$で、$0$にすると$x^2-9x+10=0$、$x=(9\pm\sqrt{41})/2$。よって$p_Z$は$z=\log(1+(9-\sqrt{41})/2)$で極小、$z=\log(1+(9+\sqrt{41})/2)$で極大をとる。$\sqrt{41}\approx6.403$より$x\approx1.298,\;7.702$である。
+\end{kaitou}
+
+\begin{kaitou}{enshu:08-B3}
+$\lambda=\int gp=g_0+\kappa(\E X^2-1)=g_0$。$G_g(x)=\kappa\int_{-\infty}^x(y^2-1)p(y)\,\dd y$。$p'=-yp$より$(-yp)'=(y^2-1)p$なので$G_g=-\kappa xp$。$b_0=-x$（$\varepsilon=2$、$a=1$）だから
+\[
+b_g=b_0+G_g/p=-(1+\kappa)x .
+\]
+$\kappa>-1$では中心$0$へ引き戻すドリフトで、増え方を考えない1細胞の定常分布は$\Normal(0,1/(1+\kappa))$である。$\kappa<-1$ではドリフトは中心から\emph{押し出す}向きで、1細胞の過程$\dd X=\abs{1+\kappa}X\,\dd t+\sqrt2\,\dd W$には定常分布がない。それでも集団の割合の式には解$p$がある。中心の細胞がよく増え、外へ逃げる細胞より速く増えるからである（$g=g_0+\kappa(x^2-1)$は$x=0$で最大）。定常な割合の分布は、1細胞の定常分布とは別のものである。
+\end{kaitou}
+
+\begin{kaitou}{enshu:08-B4}
+\cref{prop:08-sol}で$\beta=\gamma=1$、初期値$0$とすると、$t<T$で$u=1-e^{-t}$、$s=1-e^{-t}-te^{-t}$。$\dot s=u-s=te^{-t}>0$（$t>0$）。$t=T$で$u_T=1-e^{-T}$、$s_T=1-e^{-T}-Te^{-T}$。$\tau=t-T$とおくと、$\alpha=0$なので$u=u_Te^{-\tau}$、$s=(s_T+u_T\tau)e^{-\tau}$で、
+\[
+\dot s=u-s=(u_T-s_T-u_T\tau)e^{-\tau}=(Te^{-T}-u_T\tau)e^{-\tau}.
+\]
+$\tau<\tau_*=Te^{-T}/(1-e^{-T})=T/(e^T-1)$で正、$\tau>\tau_*$で負なので、$s$は$t=T+\tau_*$で最大になる。それまで$\dot s>0$である（$0<t<T$も正）。$\alpha$を止めた後もしばらく成熟の量は増え続ける。検算：$T\to0$で$\tau_*\to1$。このとき初めの量は小さいが、$u$が$s$より多い状態から出るので、$s$の最大は時定数$1/\beta$の所にくる。
+\end{kaitou}
+
+\begin{kaitou}{enshu:08-B5}
+(1) $\pi(0,0)=\theta$なら、周辺分布の条件から$\pi(0,1)=\pi(1,0)=1/2-\theta$、$\pi(1,1)=\theta$で、$0\le\theta\le1/2$。費用は$\E(Y-X)^2=\Prob(X\ne Y)=1-2\theta$。\cref{prop:08-many}の族の1つの母数での表示である。
+
+(2) $\mu\otimes\nu$の各点は$1/4$なので
+\[
+H=2\theta\log(4\theta)+(1-2\theta)\log(2-4\theta).
+\]
+目的の関数を$\theta$で微分すると$-2+\eta_0\cdot2\log\dfrac{2\theta}{1-2\theta}$。$H$は狭義凸なので、$0$になる点が最小である。$2\theta/(1-2\theta)=e^{1/\eta_0}$より
+\[
+\theta_*=\frac{e^{1/\eta_0}}{2(1+e^{1/\eta_0})}.
+\]
+$\eta_0\to0$で$\theta_*\to1/2$（$Y=X$の最適輸送）、$\eta_0\to\infty$で$\theta_*\to1/4$（独立な結合）。
+
+(3) 付表より$e=2.7183$なので、$\theta_*=2.7183/(2\times3.7183)=0.3655$。
+\end{kaitou}
+
+\begin{kaitou}{enshu:08-C1}
+(1) 定常の式は$\{bp-\frac\varepsilon2(ap)'\}'=(g-\lambda)p$である。左の括弧が流れ$J$なので、積分して$J(x)=G(x)+C$。$G(x)=\int_{-\infty}^x(g-\lambda)p\,\dd y$（$gp$は積分できるので$G$は定義される）。$b$について解くと
+\[
+b=\frac{\varepsilon(ap)'}{2p}+\frac{G+C}p\qquad(C\in\R).
+\]
+逆にこの$b$は定常の式を満たす。$g$が連続なら$b$は$C^1$級である。
+(2) $G(x)\to0$（$x\to-\infty$）なので$J\to C$。$J\to0$は$C=0$と同値である。
+(3) $b=-x+C/p=-x+C\sqrt{2\pi}\,e^{x^2/2}$。$C\ne0$では$p$は定常分布でない。$x$を$-x$に替えると$C$の符号が変わるだけなので$C>0$とする。$L$を大きくとると、$x\ge L-1$で$b(x)\ge x^2$である。$X_0\ge L$（$p>0$なので正の確率）で、$[0,1]$上で$\abs{\sqrt2W}\le1$（正の確率、$X_0$と独立）とする。$Y=X-\sqrt2W$は$Y'=b(Y+\sqrt2W)$を満たし、$Y\ge L$の間は$X\ge Y-1\ge L-1$だから$Y'\ge(Y-1)^2>0$である。よって$Y$は$L$以上にとどまり、$z=Y-1$は$z'\ge z^2$、$z(0)\ge L-1\ge2$を満たす。$z'\ge z^2$の解は時刻$1/z(0)\le1/2$までに無限大へ飛ぶ。したがって正の確率で解はすべての時刻では定義できず、$p$は定常分布でない。
+
+\medskip\noindent\textbf{採点基準}（10点）：定常の式を流れの形に書き直す2点、積分して全体を求め、逆も確かめる3点、(2)の境界の条件2点、(3)の爆発の議論3点（確率が正の事象を作り、比較の不等式を立てる。「$b$が大きいので爆発する」だけなら1点）。
+\end{kaitou}
+
+\begin{kaitou}{enshu:08-C2}
+(1) $\E(Y-X)^2=\E X^2+\E Y^2-2\E XY=\frac23-2\E XY$。$\Cov$の式\cref{eq:08-hoeff}より、$\E XY$は$H(x,y)$を各点で大きくすれば大きくなる。任意の結合で
+\[
+\max\{F(x)+G(y)-1,0\}\le H(x,y)\le\min\{F(x),G(y)\}
+\]
+（下からは$\Prob(X\le x,Y\le y)\ge\Prob(X\le x)+\Prob(Y\le y)-1$）。上は$(U,U)$、下は$(U,1-U)$で達成される。$\E XY$の最大は$\E U^2=1/3$、最小は$\E U(1-U)=1/6$。よって$\E(Y-X)^2$の範囲は$[0,\,1/3]$。
+(2) $\theta\in[0,1]$で、確率$\theta$で$(U,U)$、確率$1-\theta$で$(U,1-U)$をとる結合の周辺分布は一様で、$\E(Y-X)^2=(1-\theta)\times\frac13$。$\theta$を動かせば$[0,1/3]$のすべての値が出る。
+(3) 独立な結合では$\E(Y-X)^2=2\Var U=1/6$。分位点の結合（$0$）との差は$1/6$である。
+
+\medskip\noindent\textbf{採点基準}（10点）：費用を$\E XY$に帰着2点、下側と上側の$H$の評価とその達成4点、混合で中間の値を実現2点、独立の値2点。
+\end{kaitou}
+
+\begin{kaitou}{enshu:08-D1}
+\textbf{分かっていること}。定常状態では2つの周辺分布が同じ$\Normal(0,I)$なので、正則化のない二乗の費用の最適輸送は恒等写像（誰も動かない）である。真の条件つき平均は$e^{-h}R(\omega h)x$で、$\omega$が変わると回る。したがって定常の分布では、最適輸送はどの$\omega$でも同じ対応を返し、回転は原理的に現れない。正則化を入れるとガウス分布どうしの結合になり、対応は縮んだ恒等写像の形になる（回転は現れない）。\textbf{未知の部分}は、定常でない分布（たとえば偏った初期分布）から出発したときに、どの程度対応が役立つかである。\textbf{達成の基準}は、初期分布と$h$と$\omega$を指定して、真の条件つき平均との2乗誤差を複数の乱数の種で報告し、誤差が小さくなる条件の仮説を述べること。\textbf{最初の一手}は、初期分布を$\Normal((2,0),0.1I)$にして、$\omega=0$で$h$を変えて誤差を測る。
+\end{kaitou}
+
+\begin{kaitou}{enshu:08-D2}
+\textbf{分かっていること}。円周上では、\cref{thm:08-dmap}の周期の条件が使えて、点が多く核の幅が小さい極限の作用素は$\frac12\partial_\phi^2+(1-\theta)(\log r)'\partial_\phi$である。$\theta=1$は密度の影響がなく、固有関数は$\cos\phi,\sin\phi$の組になる（固有値が2重）。密度$r$を$\theta\ne1$で扱うと固有値の重複は一般に解ける。\textbf{順序}は、\cref{prop:08-pseudo}より、1つの座標では円周を一周する順序を表せない（連続な関数は円周の上で単調になれない）。2つの座標$(\cos\phi,\sin\phi)$に当たる固有ベクトルの組なら角度が復元できる。\textbf{達成の基準}は、角度の誤差を点の数と$\eta$と$\theta$の関数として報告すること。\textbf{最初の一手}は、$r\propto e^{0.6\cos\phi}$の点を400個とり、固有ベクトルの第2と第3を平面に描く。
+\end{kaitou}
+
 % ===== 99_bib.tex =====
 \begin{thebibliography}{99}
 \bibitem{huang2007} S. Huang, Y.-P. Guo, G. May, T. Enver, Bifurcation dynamics in lineage-commitment in bipotent progenitor cells, \emph{Developmental Biology}, 305 (2007), 695--713.（書誌と要旨を確かめた。本文は読んでいない。）
@@ -3834,6 +4652,19 @@ T(0,0)=\frac2\varepsilon\int_{-1}^{1/2}e^{2U(x)/\varepsilon}\int_{-\infty}^xe^{-
 \bibitem{hanggi1990} P. Hänggi, P. Talkner, M. Borkovec, Reaction-rate theory: fifty years after Kramers, \emph{Reviews of Modern Physics}, 62 (1990), 251--341.（書誌と要旨を確かめた。本文は読んでいない。）
 \bibitem{kramers1940} H. A. Kramers, Brownian motion in a field of force and the diffusion model of chemical reactions, \emph{Physica}, 7 (1940), 284--304.（書誌だけを確かめた。本文は読んでいない。）
 \bibitem{bouchetreygner2016} F. Bouchet, J. Reygner, Generalisation of the Eyring--Kramers transition rate formula to irreversible diffusion processes, \emph{Annales Henri Poincaré}, 17 (2016), 3499--3532.（書誌と要旨を確かめ、公開原稿の式と仮定の部分を確かめた。証明は読んでいない。）
+\bibitem{grun2014} D. Grün, L. Kester, A. van Oudenaarden, Validation of noise models for single-cell transcriptomics, \emph{Nature Methods}, 11 (2014), 637--640.（書誌と要旨を確かめた。本文は読んでいない。）
+\bibitem{townes2019} F. W. Townes, S. C. Hicks, M. J. Aryee, R. A. Irizarry, Feature selection and dimension reduction for single-cell RNA-Seq based on a multinomial model, \emph{Genome Biology}, 20 (2019), 295.（書誌と要旨を確かめた。本文は読んでいない。）
+\bibitem{weinreb2018} C. Weinreb, S. Wolock, B. K. Tusi, M. Socolovsky, A. M. Klein, Fundamental limits on dynamic inference from single-cell snapshots, \emph{Proceedings of the National Academy of Sciences of the United States of America}, 115 (2018), E2467--E2476.（書誌と要旨を確かめた。本文は読んでいない。）
+\bibitem{lamanno2018} G. La Manno, R. Soldatov, A. Zeisel et al., RNA velocity of single cells, \emph{Nature}, 560 (2018), 494--498.（書誌と要旨を確かめた。本文は読んでいない。）
+\bibitem{bergen2020} V. Bergen, M. Lange, S. Peidli, F. A. Wolf, F. J. Theis, Generalizing RNA velocity to transient cell states through dynamical modeling, \emph{Nature Biotechnology}, 38 (2020), 1408--1414.（書誌と要旨を確かめた。本文は読んでいない。）
+\bibitem{gorin2022} G. Gorin, M. Fang, T. Chari, L. Pachter, RNA velocity unraveled, \emph{PLOS Computational Biology}, 18 (2022), e1010492.（書誌と要旨を確かめた。本文は読んでいない。）
+\bibitem{schiebinger2019} G. Schiebinger, J. Shu, M. Tabaka et al., Optimal-transport analysis of single-cell gene expression identifies developmental trajectories in reprogramming, \emph{Cell}, 176 (2019), 928--943.（書誌と要旨を確かめた。本文は読んでいない。）
+\bibitem{leonard2014} C. Léonard, A survey of the Schrödinger problem and some of its connections with optimal transport, \emph{Discrete and Continuous Dynamical Systems}, 34 (2014), 1533--1574.（書誌と要旨を確かめた。本文は読んでいない。）
+\bibitem{coifmanlafon2006} R. R. Coifman, S. Lafon, Diffusion maps, \emph{Applied and Computational Harmonic Analysis}, 21 (2006), 5--30.（書誌と要旨を確かめた。本文は読んでいない。）
+\bibitem{nadler2006} B. Nadler, S. Lafon, R. R. Coifman, I. G. Kevrekidis, Diffusion maps, spectral clustering and reaction coordinates of dynamical systems, \emph{Applied and Computational Harmonic Analysis}, 21 (2006), 113--127.（公開されている本文のうち、密度の補正を扱う第4節を読んだ。）
+\bibitem{haghverdi2016} L. Haghverdi, M. Büttner, F. A. Wolf, F. Buettner, F. J. Theis, Diffusion pseudotime robustly reconstructs lineage branching, \emph{Nature Methods}, 13 (2016), 845--848.（書誌と要旨を確かめた。本文は読んでいない。）
+\bibitem{weinrebKlein2020} C. Weinreb, A. Rodriguez-Fraticelli, F. D. Camargo, A. M. Klein, Lineage tracing on transcriptional landscapes links state to fate during differentiation, \emph{Science}, 367 (2020), eaaw3381.（書誌と要旨を確かめた。本文は読んでいない。）
+\bibitem{battich2020} N. Battich, J. Beumer, B. de Barbanson et al., Sequencing metabolically labeled transcripts in single cells reveals mRNA turnover strategies, \emph{Science}, 367 (2020), 1151--1156.（書誌と要旨を確かめた。本文は読んでいない。）
 \end{thebibliography}
 
 \end{document}
