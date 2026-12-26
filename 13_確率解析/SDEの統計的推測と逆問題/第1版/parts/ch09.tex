@@ -1,0 +1,769 @@
+% 章番号を 9 にそろえる
+\setcounter{chapter}{8}
+\chapter{周辺分布からの推測}\label{ch:09}
+
+細胞の中の分子の量は、1個の細胞を壊して測ることが多い。壊した細胞はもう追えないから、手に入るのは「ある時刻に、細胞の集団がどう散らばっていたか」、つまり\emphx{周辺分布}だけである。1個の細胞がどう動いたかという道の情報はない。この章の問いは、周辺分布だけから、動きの法則のどこまでが分かるかである。
+
+最初に、極端な例を見ておく。2次元の確率微分方程式（SDE）
+\begin{equation}\label{eq:09-rot}
+\dd X_t=(-X_t+\nu GX_t)\,\dd t+\sqrt{2D}\,\dd W_t,\qquad G=\begin{pmatrix}0&-1\\1&0\end{pmatrix}
+\end{equation}
+は、原点へ引き戻す力$-x$と、原点のまわりを角速度$\nu$で回す力$\nu Gx$をもつ。\cref{fig:09-rot}の上の段は、定常状態で別々の500個を1回ずつ測った散布図、下の段は1個を追い続けた道である。上の段は$\nu=0$でも$\nu=4$でも同じに見える。実際には見た目が似ているだけでなく、分布が完全に同じである（\cref{rei:09-rotstat}）。下の段では違いがはっきり出る。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.78\linewidth]{第1版/figs/ch09_rot.pdf}
+\caption{回転しない系（左、$\nu=0$）と回転する系（右、$\nu=4$）。$D=0.5$。上は定常分布からの500点（同じ乱数なので点も同じ）、下は1個体の道（丸が出発点、四角が終点）。乱数の種は20261241（\texttt{verify/sim\_ch09.py}）。}
+\label{fig:09-rot}
+\end{figure}
+
+この章では、まず1時点の分布（定常分布）から何が決まるかを1次元と多次元で調べ、次に、いくつもの時刻の周辺分布が分かる場合へ進む。そこでの答えは「ドリフトのうち、勾配場の向きの成分だけが決まる」である。最後に、細胞の増殖と死滅がある場合、雑音の大きさが場所で変わる場合、最適輸送で道を組み立て直す方法の限界を見る。
+
+\begin{goalbox}
+\begin{enumerate}
+\item 定常分布から決まるドリフトと拡散の関係を書き下し、決まらない量（時間の尺度、発散のない流れ）を挙げられる。
+\item 定常フォッカープランク方程式をみたすことと、定常分布であることを区別できる。
+\item 周辺分布の時系列が決めるのは、ドリフトの$L^2(\mu_t)$での勾配場の閉包への射影であることを証明できる。
+\item 勾配型のドリフトでは道の法則の密度がどんな形になるかを導け、なぜそれが特別かを言える。
+\item 増殖・死滅があるときに何が追加で決まらなくなるかを、総数が測れる場合と測れない場合に分けて言える。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad 序章（\cref{tab:00-frames}の枠組み、\cref{prop:00-snap}）と第8章（\cref{def:08-ident}の識別可能性）。PR4 第3、6、7章（伊藤の公式、強解、線形SDE）、PR5 第3章から第5章（強マルコフ性、1次元の拡散、ギルサノフの定理）、PR6 第1、5、7章（フォッカープランク方程式、定常状態、確率流の分解）、MB2 第5章（出生死滅過程）。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{この章の記号}\label{tab:09-symbols}
+\begin{tabular}{L{37mm}L{115mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$b$、$\sigma$、$a=\sigma\sigma\transp$ & ドリフト、雑音の係数、拡散行列 \\
+$D$ & 雑音が$\sqrt{2D}\,\dd W$の場合の定数（$a=2DE_d$）。$E_d$は単位行列 \\
+$p_{\mathrm s}$、$\mu_t$、$p_t$ & 定常密度、時刻$t$の周辺分布、その密度 \\
+$J$ & 確率流$bp-\frac12\nabla\cdot(ap)$（PR6と同じ。第8章で回転行列に使った$J$は、この章では$G$と書く） \\
+$\nu$、$G$ & 回転の角速度、\cref{eq:09-rot}の行列（観測雑音の$\omega$とは別） \\
+$m(\dd t\,\dd x)=\mu_t(\dd x)\,\dd t$ & 時刻と場所の上の測度（$\mathfrak m$は1次元拡散の速度測度（speed measure）、$m_t$は平均） \\
+$\mathcal H_t$、$\Pi_t$ & $L^2(\mu_t;\R^d)$での勾配場の閉包と、その上への直交射影（\cref{sec:09-marg}） \\
+$\mathcal G$、$\Pi$ & 同じものを$L^2(m;\R^d)$で考えたもの \\
+$\Psi$ & ドリフト$-\nabla\Psi$のポテンシャル \\
+$P$、$R$、$H(Q\mid R)$ & 道の空間の確率、相対エントロピー（\cref{sec:09-path}） \\
+$g$、$\rho_t$ & 増殖の率（正味）、細胞の数密度（\cref{sec:09-growth}） \\
+$k,\delta$、$\lambda=k/\delta$ & 出生死滅過程の生成と分解の率（\cref{sec:09-marg}） \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\section*{証明なしに使う事実}
+\begin{itemize}
+\item PR4 定理3.7（多次元の伊藤の公式）、定理6.10（大域リプシッツ係数の強解）、定理2.23（確率積分の確率収束についての連続性）。
+\item PR4 定理7.4と定理7.9：加法的な雑音の線形SDEはガウス過程の解をもち、平均と共分散は$m'=Am$、$\Sigma'=A\Sigma+\Sigma A\transp+a$をみたす（初期値が定数か正規の場合）。$A$の固有値の実部がすべて負なら、定常分布は$A\Sigma+\Sigma A\transp+a=0$の解を共分散とする正規分布$\Normal(0,\Sigma)$だけである。
+\item PR5 定理3.8：係数が開区間で局所リプシッツで、解が端に着かなければ、強マルコフ性(M)が成り立つ。PR5 系3.5は大域リプシッツの場合である。
+\item PR5 定理5.7（ギルサノフの定理）と系5.11（ノビコフの条件）。
+\item PR6 定理5.6：1次元で、各点から出る解があり、速度測度$\mathfrak m$が有限とする。定常分布があれば尺度関数（scale function）は$s(l+)=-\infty$、$s(r-)=\infty$をみたす。逆にこの条件と(M)があれば、$\mathfrak m/\mathfrak m(I)$がただ1つの定常分布である。
+\item PR6 系5.3：$a>0$、$ap\in C^1$、$J$が定数、$p\ge0$で、$s(l+)=-\infty$、$s(r-)=\infty$なら$J=0$。
+\item PR6 命題7.3：$b,\sigma$が大域リプシッツ、$b\in C^1$、$a\in C^2$で2階の偏導関数が有界のとき、$L^*p=0$をみたす$C^2$級の確率密度$p$は定常分布を与える。
+\item PR6 定理7.12（回転するオルンシュタイン・ウーレンベック（OU）過程）、MB2 定理5.6（出生死滅過程の時刻$t$の分布）。
+\item 解析と確率の標準的な事実：$[0,1]$の両端で$0$の連続関数は、$\sin n\pi x$の有限和で一様に近似できる（フェイェールの定理）。周辺分布を固定した結合の全体は弱収束についてコンパクトで、相対エントロピーは弱収束について下半連続である。
+\end{itemize}
+ここで$L^*p=-\sum_i\partial_i(b_ip)+\frac12\sum_{ij}\partial_{ij}(a_{ij}p)=-\nabla\cdot J$で、$L^*p=0$が定常フォッカープランク方程式である（PR6）。この章の定理と命題は、ほとんどがデータの量を無限大にする漸近の結果ではなく、\textbf{法則そのものについての主張}である。漸近の枠組み（\cref{tab:00-frames}）が関わる所では、その都度書く。
+
+\section{1次元の定常分布から分かること}\label{sec:09-one}
+定常状態の細胞を大量に測れば、定常密度$p_{\mathrm s}$はいくらでも正確に分かる（独立な標本の経験分布は、真の分布に概収束する。\cref{tab:00-frames}の(F6)で、各細胞を1回だけ測る場合）。そこで$p_{\mathrm s}$そのものが与えられたとして、何が決まるかを調べる。1次元で区間$I=(l,r)$の上の方程式$\dd X=b(X)\,\dd t+\sqrt{a(X)}\,\dd W$を考える。確率流は$J=bp-\frac12(ap)'$で、$J(x)$は点$x$を右向きに通り抜ける確率の正味の速さである。定常なら$J$は場所によらない定数になる。定数が$0$でなければ、確率が一方向に流れ続けている（円周の上ならあり得る）。壁や届かない端があれば流れは$0$になる。
+
+\begin{teiri}[流れがなければ、ドリフトは密度と拡散で決まる]\label{thm:09-flux}
+次を仮定する。(H1) $b$と$a$は$I$で連続で、$a>0$。(H2) $p$は$I$の上の正の確率密度で、$ap$は$C^1$級、$J=bp-\frac12(ap)'$は定数。(H3) 次のどちらかが成り立つ。(H3a) 尺度関数$s$（$s'(x)=\exp(-\int_{x_0}^x2b/a)$）が$s(l+)=-\infty$、$s(r-)=\infty$をみたす。(H3b) どちらか一方の端で$J\to0$（反射する壁）。このとき$J=0$で、次が成り立つ。\ \Shoumei
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $p$と$a$が分かれば、$b=\dfrac{(ap)'}{2p}$と決まる。
+\item $p$と$b$が分かれば、$a(x)p(x)=a(x_1)p(x_1)+2\displaystyle\int_{x_1}^xb\,p$。$a$は定数$a(x_1)p(x_1)$の分だけ決まらない。1点（または端の極限）で$ap$の値が分かれば$a$が決まる。
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+(H3a)の場合、(H1)、(H2)、$p\ge0$が成り立つのでPR6 系5.3より$J=0$。(H3b)の場合、(H2)より$J$は定数で、ある端での極限が$0$なので$J=0$。どちらでも$(ap)'=2bp$である。(a)は両辺を$2p>0$で割る（(H2)の正値性）。(b)は$(ap)'=2bp$を$x_1$から$x$まで積分する。右辺の$bp$は(H1)、(H2)より連続である。
+\end{proof}
+\noindent\textbf{読み方。}$p_{\mathrm s}$が与えるのは、$b$と$a$の間の1本の関係式$2bp=(ap)'$である。$a$を知っていれば$b$が決まる。逆向きは少し弱い。$b$を知っていても、$a$には積分定数が残る。「定常分布からは$b$と$a$の一方しか決まらない」という言い方は、この定数の条件を足して初めて正しい。
+
+\noindent\textbf{生存者だけの断面に当てはめると誤る。}区間$(0,1)$の両端で吸収されるブラウン運動を考える。$X_t=X_0+W_t$（$\sigma=1$、真のドリフトは$0$、$X_0\in(0,1)$は$W$と独立）で、$\tau$を端に達する時刻とする。時刻$t$に測れるのは生き残った細胞だけなので、手に入るのは$\tau>t$の下での$X_t$の分布である。$f_n(x)=\sin n\pi x$は両端で$0$で$f_n''/2=-(n^2\pi^2/2)f_n$だから、伊藤の公式より$e^{n^2\pi^2t/2}f_n(X_{t\wedge\tau})$はマルチンゲールで、
+\[
+\E[f_n(X_t);\tau>t]=e^{-n^2\pi^2t/2}\,\E f_n(X_0)\qquad(n=1,2,\dots).
+\]
+$c_n=2\,\E f_n(X_0)$とおくと、$t>0$で級数$u(t,x)=\sum_nc_ne^{-n^2\pi^2t/2}\sin n\pi x$は一様に収束し、$\int_0^1uf_n\,\dd x$は上の式の右辺に等しい。$(0,1)$の上の有限な測度は$f_n$の積分で決まるので、$u$が生き残りの部分の密度である。$\abs{\sin n\pi x}\le n\sin\pi x$と$\abs{c_n}\le2$より
+\[
+\abs{e^{\pi^2t/2}u(t,x)-c_1\sin\pi x}\le\sin\pi x\sum_{n\ge2}2n\,e^{-(n^2-1)\pi^2t/2}\to0
+\]
+で、$c_1>0$だから、生存者の密度は長時間で$p(x)=\frac\pi2\sin\pi x$に近づく。$X_0$の密度が初めから$p$なら、どの$t$でも生存者の密度は$p$のままで、定常に見える。この$p$と$a=1$に\cref{thm:09-flux}(a)の公式を当てると$b=p'/(2p)=\frac\pi2\cot\pi x$となり、真のドリフト$0$と違う。壊れているのは仮定である。真の$b=0$では$J=-p'/2=-(\pi^2/4)\cos\pi x$が定数でなく（(H2)）、尺度$s(x)=x$は端で有限で、$J$はどちらの端でも$0$にならない（(H3a)、(H3b)）。場所ごとに細胞が死んで取り除かれるので、流れが一定にならない。しかも$\dd X=\frac\pi2\cot\pi X\,\dd t+\dd W$は、誰も死なないのに$p$を定常分布にもつ（$\int\dd x/p$は両端で発散し、\cref{meidai:09-real}の条件をみたす。端に着かないことと(M)は\cref{rei:09-diffa}と同じくPR6 定理5.6(a)とPR5 定理3.8による）。生存者の断面だけでは、この2つは区別できない。
+
+\begin{rei}[同じドリフトと同じ定常分布で、拡散が違う]\label{rei:09-diffa}
+$p=\Normal(0,1)$の密度、$b=-x$とする。$K\ge0$に対し$a_K(x)=2+Ke^{x^2/2}$とおくと、$a_Kp=2p+K/\sqrt{2\pi}$だから$(a_Kp)'=2p'=-2xp=2bp$で、流れは$0$である。$K=0$はOU過程$\dd X=-X\,\dd t+\sqrt2\,\dd W$である。$K>0$でも、$a_Kp$は有界で$0$から離れているので尺度$s'\propto1/(a_Kp)$は両端の積分が発散し、速度測度は$p$に比例して有限である。$b$と$\sqrt{a_K}$は局所リプシッツなので、PR6 定理5.6(a)より解は爆発せず、PR5 定理3.8より(M)が成り立つ。よってPR6 定理5.6(b)より、$\Normal(0,1)$は$\dd X=-X\,\dd t+\sqrt{a_K(X)}\,\dd W$のただ1つの定常分布である。$b$と$p$が同じで$a$が違うSDEが、$K$の数だけある。
+\end{rei}
+\begin{hanrei}[(H3)だけを外す：円周の上の流れ]\label{cex:09-circle}
+$I=(0,2\pi)$の両端をつないだ円周で$b=1$、$a=2$とする。一様な密度$p=1/(2\pi)$は$J=bp-\frac12(ap)'=1/(2\pi)$が定数で、(H1)、(H2)をみたす。$s'(x)=e^{-x}$なので$s$は両端で有限で、$J$はどの端でも$0$にならず、(H3)だけが成り立たない。このとき$b=1$は$(ap)'/(2p)=0$と違う。一様分布だけを見ても、粒子が回っているかは分からない。
+\end{hanrei}
+
+\begin{reidai}\label{reidai:09-cir}
+正の値をとる量の定常分布が、形状$3$、率$2$のガンマ分布$p(x)=4x^2e^{-2x}$だった。拡散係数が$a(x)=x$と分かっているとして、流れが$0$のドリフトを求め、それが定常分布になることを確かめよ。$a(x)=2x$ならどうなるか。
+\end{reidai}
+\begin{kaitou}{reidai:09-cir}
+\cref{thm:09-flux}(a)より$b=(ap)'/(2p)$。$ap=4x^3e^{-2x}$の微分は$(12x^2-8x^3)e^{-2x}$なので
+\[
+b(x)=\frac{(12x^2-8x^3)e^{-2x}}{8x^2e^{-2x}}=\frac32-x .
+\]
+コックス・インガーソル・ロス（CIR）過程$\dd X=(3/2-X)\,\dd t+\sqrt X\,\dd W$である。$1/(ap)=e^{2x}/(4x^3)$の積分は$0$の近くでも$\infty$の近くでも発散し、$b,\sqrt a$は$(0,\infty)$で局所リプシッツで端に着かないので、\cref{meidai:09-real}より$p$が定常分布である。$a=2x$では$b=3-2x$で、時間の進み方が2倍になった同じ定常分布のモデルである（\cref{meidai:09-scale}）。定常分布のデータは、この2つを区別しない。
+\end{kaitou}
+
+\subsection{密度の誤差はドリフトで拡大される}
+\cref{thm:09-flux}(a)は「決まる」と言うだけで、「安定に推定できる」とは言っていない。$b=a'/2+(a/2)(\log p)'$には密度の微分が入る。簡単のため$a$を定数とし、真の密度$p$から少しだけずれた$p_{\eta,k}=p\,(1+\eta\sin kx)/Z_{\eta,k}$（$0<\eta<1$、$Z_{\eta,k}$は正規化定数）を考える。対応するドリフトの差は
+\begin{equation}\label{eq:09-illposed}
+b_{\eta,k}(x)-b(x)=\frac a2\,\frac{\eta k\cos kx}{1+\eta\sin kx}
+\end{equation}
+である。密度の相対的な誤差は高々$2\eta/(1-\eta)$程度で$k$によらないのに、ドリフトの誤差の大きさは$x=0$で$a\eta k/2$になり、$k$を大きくするといくらでも大きくなる。標本から密度を推定すると細かい凹凸が必ず残るから、$\log\hat p$をそのまま微分してはいけない。$b$を$\theta$の有限次元の族に限る（パラメトリックな推定）か、滑らかさの罰則を置く必要がある。この「識別はできるが不安定」という性質は逆問題の非適切性で、第12章（予定）の主題である。識別可能性（第8章）と、有限の標本で精度よく推定できることは別である。
+
+\subsection{方程式をみたすことと、定常分布であること}
+\cref{thm:09-flux}(a)を逆向きに使うと、どんな$a>0$にも$b=(ap)'/(2p)$を作れて、$p$は$J=0$の定常方程式をみたす。しかし、それでそのSDEの定常分布が$p$になるわけではない。
+\begin{meidai}[実際に定常分布になる条件]\label{meidai:09-real}
+(H1) $p$は$I$の上の正の確率密度、$a>0$で、$a$と$p$は$C^1$級。$b=(ap)'/(2p)$とし、$\sigma=\sqrt a$とする。(H2) 各点から出るSDEの解があり（爆発時刻まで）、(M)が成り立つ。このとき、$p$がこのSDEの定常分布であることと
+\begin{equation}\label{eq:09-nonexp}
+\int_l^{x_0}\frac{\dd x}{a(x)p(x)}=\infty,\qquad\int_{x_0}^r\frac{\dd x}{a(x)p(x)}=\infty
+\end{equation}
+は同値である。成り立つとき定常分布は$p$だけである。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$2b/a=(ap)'/(ap)$より、$s'(x)=(ap)(x_0)/(a(x)p(x))$、$\mathfrak m'(x)=2/(a s')=2p(x)/(ap)(x_0)$である。よって$\mathfrak m(I)<\infty$で、$\mathfrak m/\mathfrak m(I)$の密度は$p$、\cref{eq:09-nonexp}は$s(l+)=-\infty$、$s(r-)=\infty$と同じである。PR6 定理5.6(b)の2つの主張から従う。
+\end{proof}
+\begin{hanrei}[\cref{eq:09-nonexp}を外す：方程式は解けるが定常分布でない]\label{cex:09-explode}
+$p=\Normal(0,1)$の密度、$a=e^{x^2}$とすると$b=(ap)'/(2p)=xe^{x^2}/2$で、$J=0$の定常方程式は成り立つ。しかし$1/(ap)=\sqrt{2\pi}\,e^{-x^2/2}$は両端で積分できる。$\int_\R1/(ap)<\infty$から尺度関数は両端で有限で、速度測度は$p$に比例して有限である。定常分布があれば尺度は両端で発散するはずなので（PR6 定理5.6(b)の前半。(M)は要らない）、このSDEに定常分布はない。$p$は方程式の解にすぎない。
+\end{hanrei}
+
+\subsection{時間の尺度は定常分布に残らない}
+\begin{meidai}[速さを$c$倍にしても定常分布は同じ]\label{meidai:09-scale}
+定数$c>0$をとる。$d$次元で考える。\ \Shoumei
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $p$が$(b,a)$の定常方程式$L^*p=0$をみたせば、$(cb,ca)$の定常方程式もみたす。
+\item (H) $X$がフィルトレーション$(\mathcal F_t)$（通常の条件）で$\dd X=b(X)\,\dd t+\sigma(X)\,\dd W$を$[0,\infty)$で解き（$b,\sigma$は連続）、すべての$t$で$X_t\sim\pi$とする。このとき$Y_t=X_{ct}$は、$\dd Y=cb(Y)\,\dd t+\sqrt c\,\sigma(Y)\,\dd\widetilde W$の解で、すべての$t$で$Y_t\sim\pi$である。
+\end{enumerate}
+\end{meidai}
+\begin{proof}
+(a) $L^*$は$(b,a)$について線形なので、$(cb,ca)$の$L^*p$は$c$倍になる。
+(b) $Y_t\sim\pi$は定義から明らかである（$Y_t=X_{ct}$）。$\widetilde W_t=c^{-1/2}W_{ct}$は$(\mathcal F_{ct})$についてのブラウン運動で、$Y$は$(\mathcal F_{ct})$に適合する連続過程である。ドリフトの項は、$s=cu$と置換して$\int_0^{ct}b(X_s)\,\dd s=\int_0^tcb(Y_u)\,\dd u$。雑音の項は$\int_0^{ct}H_s\,\dd W_s=\sqrt c\int_0^tH_{cu}\,\dd\widetilde W_u$（$H=\sigma(X)$）が要る。$H$が単過程なら両辺は同じ有限和である。一般の連続な適合過程$H$には、単過程$H^{(n)}$で$\int_0^{ct}\abs{H^{(n)}-H}^2\,\dd s\to0$（確率収束）となるものをとる。右辺の被積分の差も$c\int_0^t\abs{H^{(n)}_{cu}-H_{cu}}^2\,\dd u=\int_0^{ct}\abs{H^{(n)}-H}^2\,\dd s\to0$なので、PR4 定理2.23より両辺の極限が一致する。
+\end{proof}
+(b)は、解の存在や一意性の条件を足さなくてよい。元の定常な解があれば、時計を速めるだけで新しい解ができる。定常分布を何個の細胞で測っても、$c$は分からない。定数$c$でなく場所による$c(x)$を掛けると、この不変性はなくなる。1次元で$J=0$なら$p\propto\mathfrak m'\propto e^{\int2b/a}/a$なので、$(cb,ca)$では$2b/a$が変わらず$a$が$c$倍になって、密度は$p/c$に比例する形に変わる。$b$だけを$c$倍しても変わる（OU過程の定常分散は$\sigma^2/(2c\theta)$）。
+
+\begin{rei}[出生死滅モデル]\label{rei:09-bdstat}
+分子が率$k$で作られ、1個あたり率$\delta$で分解される。化学ランジュバン方程式は$b=k-\delta x$、$a=k+\delta x$で、定常密度は$X+\lambda$が形状$4\lambda$、率$2$のガンマ分布になる形である（$\lambda=k/\delta$。PR6 命題5.16）。反応の回数を数える連鎖（MB2 定理5.6）では定常分布は$\Po(\lambda)$である。どちらも$\lambda$だけを含み、$(k,\delta)$と$(ck,c\delta)$を区別できない。\cref{meidai:09-scale}の形である。
+\end{rei}
+
+\subsection{推定の順序の例：出生死滅の定常分布}
+定常状態の細胞で分子の数を数える場合を、尤度の順に書いておく。\textbf{確率モデル}は、独立な$n$個の細胞の数$N_i$がそれぞれ$\Po(\lambda)$（$\lambda=k/\delta>0$、MB2 定理5.6）に従うこと、\textbf{確率関数と尤度}は$\Prob(N_i=m)=e^{-\lambda}\lambda^m/m!$の積、\textbf{対数尤度とスコア}は
+\[
+\ell(\lambda)=-n\lambda+\sum_iN_i\log\lambda-\sum_i\log N_i!,\qquad\ell'(\lambda)=-n+\frac{\sum_iN_i}\lambda
+\]
+である。$\sum N_i>0$なら$\ell''<0$で$\hat\lambda=\bar N$が\textbf{最大点}で、$\sum N_i=0$なら上限は$\lambda\to0$にあって最尤推定値はない。大数の法則より$\hat\lambda\to\lambda$（概収束、(F6)）。$k$と$\delta$を分ける尤度は作れない。$(k,\delta)$の尤度は$k/\delta$を通してしか母数に依存せず、$k/\delta$が一定の曲線の上で平坦である（第8章の構造的な非識別）。
+
+\section{多次元の定常分布：回る流れは見えない}\label{sec:09-multi}
+多次元の定常方程式は$\nabla\cdot J=0$で、$J=0$とは限らない。$J$に、湧き出しのない流れを足しても方程式は崩れない。
+\begin{meidai}[発散のない流れの不定性]\label{meidai:09-divfree}
+(H1) $b\in C^1(\R^d)$、$a=\sigma\sigma\transp\in C^2(\R^d)$。(H2) $p\in C^2$は正の確率密度で$L^*p=0$。(H3) $\tilde J\in C^1(\R^d;\R^d)$は$\nabla\cdot\tilde J=0$。$\tilde b=b+\tilde J/p$とおく。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $p$は$(\tilde b,a)$の定常方程式もみたす。\ \Shoumei
+\item さらに(H4)$\tilde b$と$\sigma$が大域リプシッツで、$a$の2階の偏導関数が有界なら、$p$は$\dd X=\tilde b\,\dd t+\sigma\,\dd W$の定常分布になる。\ \Shoumei （PR6 命題7.3）
+\end{enumerate}
+\end{meidai}
+\begin{proof}
+(a) $L^*_{\tilde b}p=L^*_bp-\nabla\cdot\bigl((\tilde J/p)p\bigr)=0-\nabla\cdot\tilde J=0$。(H2)の正値性より$\tilde J/p$は定義でき、$C^1$級である。(b) $\tilde b\in C^1$で、(H4)と合わせてPR6 命題7.3の仮定がすべて成り立つ。
+\end{proof}
+$\tilde J$の具体的な作り方には、交代行列の場$R(x)$を使う$\tilde J=\nabla\cdot(Rp)$がある（PR6 命題7.4）。$d\ge2$ではこうした流れが無数にある。$b$のほうは、定常分布を同じに保ったまま大きく変えられる。
+
+\begin{rei}[正規でない分布での回る流れ]\label{rei:09-stream}
+$d=2$で$p\propto e^{-U}$、$a=2E_2$とする。$b_0=-\nabla U$なら$J=0$である。等高線に沿う向きの$c\,G\nabla U$（$c\in\R$）を足した$b_c=-\nabla U+cG\nabla U$は、$\nabla\cdot(G\nabla U\,p)=(\nabla\cdot G\nabla U)p-(G\nabla U\cdot\nabla U)p=0$なので同じ定常方程式をみたす（第1項は混合偏導関数が打ち消し合い、第2項は$G$が反対称だから$0$）。二山の地形$U=(x_1^2-1)^2/4+x_2^2/2$では、$c\ne0$のとき、方程式の上では、定常密度を変えないまま左右の山のまわりを回る確率流が加わることになる。ここでは$G\nabla U$が多項式で大域リプシッツでないので、定常分布であることは\cref{meidai:09-divfree}(b)では言えず、爆発しないことと定常な解の存在を別に確かめる必要がある。この例は方程式についての主張にとどめる。
+\end{rei}
+
+\begin{hanrei}[(H4)の大域リプシッツを外す]\label{cex:09-unbounded}
+1次元で$p=\Normal(0,1)$の密度、$b=-x$、$a=2$、$\tilde J=3/\sqrt{2\pi}$（定数なので$\nabla\cdot\tilde J=0$）とすると、$\tilde b=-x+3e^{x^2/2}$である。(a)は成り立つが、$\tilde b$は大域リプシッツでなく、(b)の結論も壊れる。実際、$\dd X=\tilde b(X)\,\dd t+\sqrt2\,\dd W$が定常な解をもつとする。$f=\arctan x$に伊藤の公式を使うと
+\[
+f(X_t)-f(X_0)=\int_0^th(X_s)\,\dd s+\sqrt2\int_0^tf'(X_s)\,\dd W_s,\quad h(x)=\frac{-x+3e^{x^2/2}}{1+x^2}-\frac{2x}{(1+x^2)^2}.
+\]
+$x\le0$では$h>0$は明らかで、$x>0$でも$3e^{x^2/2}\ge3+\frac32x^2>x+1\ge x+\frac{2x}{1+x^2}$だから、$h>0$がどこでも成り立つ。$f'$は有界なので確率積分の平均は$0$、定常性より$\E f(X_t)=\E f(X_0)$である。よって$\E\int_0^th(X_s)\,\dd s=0$となり、$h>0$に反する。定常な解はなく、$p$は方程式の解であって定常分布ではない。
+\end{hanrei}
+
+\begin{rei}[回転するOU過程]\label{rei:09-rotstat}
+\cref{eq:09-rot}で$p_{\mathrm s}=\Normal(0,DE_2)$の密度をとると、$\nu=0$のとき$J=0$で、$\nu Gx\,p_{\mathrm s}$の発散は$\nu(\mathrm{tr}\,G)p_{\mathrm s}+\nu(Gx)\cdot\nabla p_{\mathrm s}=0$である（$\mathrm{tr}\,G=0$、$\nabla p_{\mathrm s}=-xp_{\mathrm s}/D$は$Gx$に直交する）。$\tilde b=-x+\nu Gx$は線形なので(H4)も成り立ち、どの$\nu$でも定常分布は$\Normal(0,DE_2)$である（固有値$-1\pm i\nu$の実部が負だから、定常分布はこれだけ。PR4 定理7.9）。定常な確率流は$J_{\mathrm s}=\nu Gx\,p_{\mathrm s}$である。
+
+一方、時刻の違う2点の関係には$\nu$が現れる。$Z=X/\sqrt D$は、拡散の定数を1にした回転するOU過程だから、PR6 定理7.12より、定常な解では$\tau\ge0$で$\E X_{t+\tau}X_t\transp=De^{-\tau}R_{\nu\tau}$（$R_\varphi$は角$\varphi$の回転）。とくに
+\begin{equation}\label{eq:09-cross}
+\E[X_1(t)\,X_2(t+\tau)]=De^{-\tau}\sin\nu\tau .
+\end{equation}
+同じ細胞を2回測れれば$\nu$が見えるが、別の細胞を1回ずつ測るのでは見えない。
+\end{rei}
+
+線形の系では、不定性の全体が書ける。
+\begin{kei}[同じ正規の定常分布をもつ線形SDE]\label{kei:09-linear}
+(H) $\Sigma$と$a=\sigma\sigma\transp$は正定値の$d$次の対称行列。$\Normal(0,\Sigma)$が$\dd X=AX\,\dd t+\sigma\,\dd W$の定常分布であるような実行列$A$は
+\begin{equation}\label{eq:09-linear}
+A=\Bigl(Q-\frac a2\Bigr)\Sigma^{-1}\qquad(Q\transp=-Q)
+\end{equation}
+の全体である。$Q$は任意で、$d(d-1)/2$個の自由度がある。\ \Shoumei
+\end{kei}
+\begin{proof}
+定常なら$X_0\sim\Normal(0,\Sigma)$の解の共分散は$t$によらず$\Sigma$だから、PR4 定理7.4より$A\Sigma+\Sigma A\transp+a=0$。$Q=A\Sigma+a/2$とおくと$Q+Q\transp=0$で\cref{eq:09-linear}になる。逆に\cref{eq:09-linear}なら$A\Sigma+\Sigma A\transp+a=Q+Q\transp=0$。$A$の固有値の実部が負であることを示す。$A\transp y=\lambda y$（$y\ne0$は複素ベクトル）として$y^*$と$y$で挟むと、$A$が実なので$(\bar\lambda+\lambda)\,y^*\Sigma y=-y^*ay$。$\Sigma,a$が正定値だから$\mathrm{Re}\,\lambda<0$。よってPR4 定理7.9より、定常分布は$\Normal(0,\Sigma)$だけである。
+\end{proof}
+$d=1$では$Q=0$で、$a$が分かれば$A$が決まる（\cref{thm:09-flux}と一致する）。$d=2$では回転の強さにあたる1つの数が自由に残る。
+
+\section{周辺分布の時系列から分かること}\label{sec:09-marg}
+定常状態でなく、分化の途中のように分布が時間とともに変わるなら、情報は増えるだろうか。まず、状態が有限個の場合で考えると見通しがよい。状態$i$の確率を$\pi_i(t)$、状態$i$から$j$への遷移率を$q_{ij}$とすると、
+\[
+\pi_i'(t)=-\sum_{j\ne i}F_{ij}(t),\qquad F_{ij}=\pi_iq_{ij}-\pi_jq_{ji}
+\]
+である。$F_{ij}$は辺$ij$を通る正味の流れである。分布の時系列が与えるのは、各状態から出ていく流れの合計$\sum_jF_{ij}$だけで、個々の辺の$F_{ij}$ではない。\cref{fig:09-cycle}のように状態が輪になっていれば、すべての辺に同じ量$c$を足しても（$F_{12},F_{23},F_{31}$に$c$を足しても）、出入りの合計は変わらない。輪を回る流れは分布に現れない。一方、各辺の流れが2つの状態のポテンシャルの差で決まる（勾配型）と仮定すれば、輪を回る成分は禁じられ、合計から流れが決まる。これから見る結果は、この「辺の流れと節点の出入り」の関係を連続の空間で書いたものである。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[>=Stealth,state/.style={circle,draw,thick,minimum size=8mm,fill=bkblue!8}]
+\node[state] (a) at (0,0) {1};
+\node[state] (b) at (2.6,0) {2};
+\node[state] (c) at (1.3,2.0) {3};
+\draw[->,thick] (a) -- node[below] {$F_{12}+c$} (b);
+\draw[->,thick] (b) -- node[right] {$F_{23}+c$} (c);
+\draw[->,thick] (c) -- node[left] {$F_{31}+c$} (a);
+\node[right,align=left] at (4.6,1.0) {状態1の出入り\\$\pi_1'=F_{31}-F_{12}$\\（$c$は打ち消し合う）};
+\end{tikzpicture}
+\caption{3状態の輪。すべての辺の正味の流れに同じ$c$を足しても、各状態の確率の変化は同じ。}
+\label{fig:09-cycle}
+\end{figure}
+
+連続の空間に戻る。\cref{fig:09-snap}のように、時刻ごとに違う細胞を測る設定を考える。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=0.82,>=Stealth]
+\draw[->] (0,0) -- (10.4,0) node[right] {$t$};
+\foreach \t/\m in {1/0.7,4/1.3,7/1.8}{
+  \draw[dashed,bkgray] (\t,0) -- (\t,3.3);
+  \foreach \dx/\dy in {-0.25/0.3,0.1/-0.35,0.3/0.1,-0.1/-0.1,0.05/0.45,-0.3/-0.4,0.2/0.55}{
+    \fill[bkblue] (\t+\dx,\m+\dy) circle (2pt);}
+}
+\draw[bkred,thick,dashed] (1,0.6) .. controls (2.5,2.2) and (5,0.3) .. (7,2.1);
+\node[bkred,right] at (7.4,2.6) {道は見えない};
+\node[below] at (1,0) {$t_1$};
+\node[below] at (4,0) {$t_2$};
+\node[below] at (7,0) {$t_3$};
+\end{tikzpicture}
+\caption{時刻ごとに別の細胞を測る。分かるのは各時刻の散らばり（点）で、1個の細胞の道（破線）は分からない。}
+\label{fig:09-snap}
+\end{figure}
+
+雑音を加法的で大きさ$D>0$が既知の
+\begin{equation}\label{eq:09-sde}
+\dd X_t=b(t,X_t)\,\dd t+\sqrt{2D}\,\dd W_t\qquad(0\le t\le T)
+\end{equation}
+とし、$X_t$の分布を$\mu_t$と書く。データは、すべての$t\in[0,T]$の$\mu_t$が正確に分かるという理想の場合を考える。実際には有限個の時刻と有限個の細胞しかないので、ここで決まらないものは実際にも決まらない。
+\begin{hodai}[周辺分布がみたす式]\label{hodai:09-weak}
+$b$はボレル可測で$\int_0^T\E\abs{b(t,X_t)}^2\,\dd t<\infty$とし、$X$は\cref{eq:09-sde}の解（連続な適合過程）とする。このとき、すべての$f\in C_c^\infty(\R^d)$と$t\in[0,T]$で
+\begin{equation}\label{eq:09-weak}
+\int f\,\dd\mu_t=\int f\,\dd\mu_0+\int_0^t\!\!\int\bigl(b(s,x)\cdot\nabla f(x)+D\Delta f(x)\bigr)\mu_s(\dd x)\,\dd s .
+\end{equation}
+\ \Shoumei
+\end{hodai}
+\begin{proof}
+PR4 定理3.7より
+\[
+f(X_t)=f(X_0)+\int_0^t\bigl(b\cdot\nabla f+D\Delta f\bigr)(s,X_s)\,\dd s+\sqrt{2D}\int_0^t\nabla f(X_s)\cdot\dd W_s .
+\]
+$\nabla f$は有界なので確率積分は真のマルチンゲールで平均$0$である。$\abs{b\cdot\nabla f}\le C\abs b$は仮定より$\dd t\times\Prob$で可積分だから、平均と時間の積分を交換して\cref{eq:09-weak}を得る。
+\end{proof}
+\cref{eq:09-weak}は、フォッカープランク方程式の弱形式である（PR6 定義1.3）。$b$は$\nabla f$と内積をとる形でしか現れない。$b$に$\nabla f$すべてと直交する部分を足しても、右辺は変わらない。これがこの章の中心の事実である。これを正確にするために、次の空間を用意する。$m(\dd t\,\dd x)=\mu_t(\dd x)\,\dd t$（$t\mapsto\mu_t(B)$はボレル可測とする）とし、
+\[
+\mathcal H_t=\overline{\{\nabla f:f\in C_c^\infty(\R^d)\}}\subset L^2(\mu_t;\R^d),
+\]
+\[
+\mathcal G=\overline{\mathrm{span}\{g(t)\nabla f(x):g\in C([0,T]),\ f\in C_c^\infty\}}\subset L^2(m;\R^d)
+\]
+とする（上線は閉包）。$\Pi_t$、$\Pi$はそれぞれへの直交射影である。$\mathcal H_t$の元は、勾配場の極限で、勾配場でなくても「勾配らしい」ベクトル場まで含む。時刻ごとに射影すればよいのに$\mathcal G$を使うのは、$(t,x)$について可測な関数を得るためである。$\Pi v$は$L^2(m)$の元なので自動的に可測で、次の補題により時刻ごとの射影と一致する。
+
+\begin{hodai}[時刻ごとの射影]\label{hodai:09-slice}
+$v\in L^2(m;\R^d)$とする。ほとんどすべての$t$で$v(t,\cdot)\in L^2(\mu_t)$で、$(\Pi v)(t,\cdot)=\Pi_tv(t,\cdot)$。\ \Shoumei
+\end{hodai}
+\begin{proof}
+前半はフビニの定理による。可算個の$f_k\in C_c^\infty$を、どの$f\in C_c^\infty$にも、台が共通のコンパクト集合に入り$f_{k_j},\nabla f_{k_j},D^2f_{k_j}$が一様に$f,\nabla f,D^2f$に収束する部分列があるようにとる（$C_c^\infty(\{\abs x<n\})$は可分な距離空間$C^2(\{\abs x\le n\})$の部分集合なので、$C^2$ノルムで稠密な可算部分集合をもつ）。$\mu_t$は確率だから、この収束は$L^2(\mu_t)$の収束を与え、$\mathcal H_t$は$\{\nabla f_k\}$の張る空間の閉包である。
+
+(i) 残差$w=v-\Pi v$は$\mathcal G$に直交するので、各$k$とすべての$g\in C([0,T])$で$\int_0^Tg(t)\bigl[\int w(t,x)\cdot\nabla f_k(x)\,\mu_t(\dd x)\bigr]\dd t=0$。角括弧はコーシー・シュワルツより$t$について可積分で、すべての連続関数との積の積分が$0$の可積分関数はほとんど至る所$0$である。$k$は可算個なので、1つの零集合を除いて、すべての$k$で角括弧が$0$、つまり$w(t,\cdot)\perp\mathcal H_t$。
+
+(ii) $\Pi v\in\mathcal G$だから、$g_j(t)\nabla f_j(x)$の有限和$h_n$で$h_n\to\Pi v$（$L^2(m)$）となるものがある。$\int_0^T\norm{h_n(t)-(\Pi v)(t)}_{L^2(\mu_t)}^2\,\dd t\to0$なので、部分列をとれば、ほとんどすべての$t$で$h_n(t)\to(\Pi v)(t)$（$L^2(\mu_t)$）。$h_n(t)$は$\nabla f$の形の関数なので$(\Pi v)(t)\in\mathcal H_t$。
+
+(i)と(ii)から、$v(t)=(\Pi v)(t)+w(t)$は$\mathcal H_t$とその直交補空間への分解である。
+\end{proof}
+
+\begin{teiri}[周辺分布が決めるのは、勾配場の閉包への射影だけ]\label{thm:09-proj}
+次を仮定する。(H1) $D>0$は定数で既知。(H2) $(\mu_t)_{t\in[0,T]}$は$\R^d$の確率の族（$t$について可測）で、$b\in L^2(m)$について\cref{eq:09-weak}をみたす。(H3) $b'\in L^2(m)$はボレル可測。このとき次が成り立つ。\ \Shoumei （漸近の枠組みは使わない）
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $b'$が同じ$(\mu_t)$と$D$で\cref{eq:09-weak}をみたすことと、ほとんどすべての$t$で$\Pi_tb'(t,\cdot)=\Pi_tb(t,\cdot)$であることは同値である。
+\item $b^*=\Pi b$は\cref{eq:09-weak}をみたす。\cref{eq:09-weak}をみたす$b'$は$\norm{b'}^2_{L^2(m)}=\norm{b^*}^2+\norm{b'-b^*}^2$をみたし、$b^*$は$\norm{b'}$を最小にするただ1つの元である。
+\item したがって、$(\mu_t)$と$D$から決まるドリフトの情報は$\Pi b$だけで、$\Pi b$は$(\mu_t)$と$D$から一意に定まる。
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+(a) (H2)の式と$b'$の式の差をとると（(H1)より$D$の項は消える）、$b'$が式をみたすことは、すべての$f$と$t$で$\int_0^t\int(b'-b)\cdot\nabla f\,\dd\mu_s\,\dd s=0$と同じである。可積分な関数の不定積分が恒等的に$0$であることは、その関数がほとんど至る所$0$であることと同じだから、各$f$で$\int(b'-b)(s)\cdot\nabla f\,\dd\mu_s=0$（a.e. $s$）。\cref{hodai:09-slice}の証明の$f_k$についてまとめると、1つの零集合を除いて全$k$で成り立ち、一様収束の近似で全$f$に広がる。これは$(b'-b)(s)\perp\mathcal H_s$、つまり$\Pi_s(b'-b)(s)=0$である。逆向きは、この直交性を$s$で積分する。
+(b) \cref{hodai:09-slice}より$(\Pi b)(t)=\Pi_tb(t)$で、射影は2回かけても変わらないから$\Pi_t(\Pi b)(t)=\Pi_tb(t)$。(a)より$\Pi b$は式をみたす。$b'$が式をみたせば(a)と\cref{hodai:09-slice}より$\Pi b'=\Pi b=b^*$で、$b'-b^*\perp\mathcal G$。ピタゴラスの等式から後半が出る。
+(c) 式をみたす$b'$はすべて$\Pi b'=b^*$だから、$b^*$はデータだけから定まる。
+\end{proof}
+\noindent\textbf{見えない成分の形。}$\mu_t$が密度$p_t>0$をもつとする。$v\in L^2(\mu_t;\R^d)$が$\mathcal H_t$に直交するとは、すべての$f\in C_c^\infty$で$\int v\cdot\nabla f\,p_t\,\dd x=0$、つまり超関数の意味で$\nabla\cdot(vp_t)=0$ということである（コーシー・シュワルツより$vp_t$は可積分である）。$w=vp_t$とおけば$v=w/p_t$で$\nabla\cdot w=0$となる。だから(a)より、$b'\in L^2(m)$が同じ弱形式をみたすのは、ほとんどすべての$t$で$b'-b=w_t/p_t$、$\nabla\cdot w_t=0$と書けるときである。周辺分布に現れないのは、密度で割った発散のない流れであり、分解$b=\Pi_tb+(b-\Pi_tb)$は、ベクトル解析のヘルムホルツ分解に重み$p_t$を付けたものにあたる。定常な場合の\cref{meidai:09-divfree}の$\tilde J/p$も、この形である。
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=0.85,>=Stealth]
+\draw[thick,bkblue] (-0.5,0) -- (7.2,0) node[right] {$\mathcal H_t$（勾配場の閉包）};
+\draw[->,thick,bkgreen] (0,0) -- (3.6,0);
+\node[bkgreen,anchor=south west] at (3.68,0.04) {$\Pi_tb$：データで決まる};
+\draw[->,thick,bkred] (0,0) -- (3.6,2.2) node[midway,above left] {$b$};
+\draw[->,thick,bkgray] (0,0) -- (3.6,-1.5) node[right] {$b'$（同じ周辺分布）};
+\draw[dashed] (3.6,2.2) -- (3.6,-1.5);
+\draw (3.6,0.28) -- (3.32,0.28) -- (3.32,0);
+\end{tikzpicture}
+\caption{\cref{thm:09-proj}の模式図（$L^2(\mu_t)$を平面で描く）。$\mathcal H_t$への射影が同じドリフトは、同じ\cref{eq:09-weak}をみたす。直交する成分はデータに現れない。}
+\label{fig:09-proj}
+\end{figure}
+
+\noindent\textbf{仮定を外すとどうなるか。}(H1)の$D$が既知という仮定を外すと、$\nabla\log p_t\in L^2(m)$の場合には、ドリフトの射影すら決まらない（\cref{meidai:09-D}）。(H3)の$b'\in L^2(m)$を外すと、比べる相手の射影が定義できない。実際、1次元の直線で$b=-x$、$D=1$、$p$が標準正規の密度のとき、$b'=b+c/p$（$c\ne0$）は$\int(c/p)f'p=c\int f'=0$なので同じ弱形式の式をみたすが、$b'\notin L^2(p)$である。可積分性の条件が、\cref{kei:09-1d}の結論を支えている。(H2)の「同じ$(\mu_t)$」を一部の時刻に減らすと、結論は壊れる（\cref{cex:09-finite}）。
+
+\noindent\textbf{方程式の主張と、SDEの主張。}(a)の「$b'$も\cref{eq:09-weak}をみたす」は、方程式についての主張である。ドリフト$b'$のSDEに同じ周辺分布の解があると言うには、さらに解の存在と、弱形式の解の一意性が要る（\cref{cex:09-unbounded}のように、方程式の解が過程の分布でないことがある）。逆に、ドリフト$b'$の解が実際に周辺分布$\mu_t$をもち、$b'\in L^2(m)$なら、\cref{hodai:09-weak}より$\Pi b'=\Pi b$が必ず成り立つ。
+
+\subsection{勾配場が含まれるための条件}
+$\Pi_tb$と$b$の違いを調べるには、与えられた勾配場$\nabla\varphi$が$\mathcal H_t$に入るかを判定したい。$\varphi$は台がコンパクトでないので、切り落として近似する。このとき切り落としの境目の項（部分積分の境界項にあたる）が消える条件が要る。
+\begin{hodai}[勾配場の閉包に入る条件]\label{hodai:09-cut}
+$\mu$は$\R^d$の確率、$\varphi\in C^1(\R^d)$、$\nabla\varphi\in L^2(\mu)$で、$R\to\infty$のとき$R^{-2}\int_{R\le\abs x\le2R}\varphi^2\,\dd\mu\to0$とする。このとき$\nabla\varphi$は$\nabla f$（$f\in C_c^\infty$）の$L^2(\mu)$での閉包に入る。\ \Shoumei
+\end{hodai}
+\begin{proof}
+$\chi\in C_c^\infty$を$0\le\chi\le1$、$\abs x\le1$で$1$、$\abs x\ge2$で$0$にとり、$\varphi_R=\chi(x/R)\varphi$とする。$\varphi_R\in C_c^1$で、これを軟化子と畳み込んだ$f\in C_c^\infty$の勾配は$\nabla\varphi_R$に一様に（台は共通のコンパクト集合で）収束するから、$\nabla\varphi_R$は閉包に入る。
+\[
+\nabla\varphi_R-\nabla\varphi=(\chi(x/R)-1)\nabla\varphi+R^{-1}(\nabla\chi)(x/R)\,\varphi .
+\]
+第1項は優収束定理で$L^2(\mu)$の$0$に収束し、第2項の2乗の積分は$(\sup\abs{\nabla\chi})^2R^{-2}\int_{R\le\abs x\le2R}\varphi^2\,\dd\mu\to0$。
+\end{proof}
+$\abs\varphi\le C(1+\abs x)$なら、条件はどの確率$\mu$でも成り立つ。$\abs\varphi\le C(1+\abs x^2)$なら、$\int\abs x^2\,\dd\mu<\infty$があれば成り立つ（左辺は$R\ge1$で定数倍の$\int_{\abs x\ge R}\abs x^2\,\dd\mu$以下）。2次のポテンシャルはこれに入る。
+
+\begin{kei}[勾配型なら決まる]\label{kei:09-grad}
+\cref{thm:09-proj}の仮定で、$b,b'$が同じ$(\mu_t)$をもち、どちらも$\mathcal G$の元（ほとんどすべての$t$で$b(t)\in\mathcal H_t$）なら、$m$-a.e.で$b=b'$。\ \Shoumei
+\end{kei}
+\begin{proof}
+$b=\Pi b=\Pi b'=b'$。
+\end{proof}
+$b(t,x)=-\nabla\Psi(t,x)$で$\Psi(t,\cdot)$が\cref{hodai:09-cut}の条件をみたせば$b(t)\in\mathcal H_t$である。ただし、$b=b'$が分かるのは$\mu_t$が重みをもつ所だけである。$\mu_t$の密度が連続で至る所正なら、連続な$b,b'$はすべての点で一致する。
+
+\begin{kei}[定常な場合]\label{kei:09-stat}
+(H) $p_{\mathrm s}\in C^1$は正の確率密度で、$\log p_{\mathrm s}$は\cref{hodai:09-cut}の条件をみたす（$\mu=p_{\mathrm s}\,\dd x$）。時間によらない$b\in L^2(p_{\mathrm s})$が$\mu_t\equiv\mu$で\cref{eq:09-weak}をみたすなら、$\Pi_{\mathrm s}b=D\nabla\log p_{\mathrm s}$（$\Pi_{\mathrm s}$は$\mathcal H$への射影）。\ \Shoumei
+\end{kei}
+\begin{proof}
+$b_0=D\nabla\log p_{\mathrm s}$は$\int(b_0\cdot\nabla f+D\Delta f)p_{\mathrm s}=D\int(\nabla p_{\mathrm s}\cdot\nabla f+p_{\mathrm s}\Delta f)=0$（$f$は台がコンパクトなので部分積分の境界項はない）より\cref{eq:09-weak}をみたす。\cref{hodai:09-cut}より$b_0\in\mathcal H$。\cref{thm:09-proj}(a)より$\Pi_{\mathrm s}b=\Pi_{\mathrm s}b_0=b_0$。
+\end{proof}
+回転するOU過程では、$D\nabla\log p_{\mathrm s}=-x$で、射影は回転の力$\nu Gx$を取り除く。\cref{sec:09-one,sec:09-multi}の話は、この系の定常の場合である。
+
+\subsection{線形・正規の場合の射影を計算する}
+\cref{thm:09-proj}の射影は抽象的に見えるが、正規分布と線形のドリフトでは行列の計算になる。
+\begin{meidai}[正規分布での射影]\label{meidai:09-gauss}
+$\mu=\Normal(0,\Sigma)$（$\Sigma$は正定値）、$B$を$d$次の実行列とする。$\mathcal H$（$\mu$の勾配場の閉包）への$Bx$の射影は$Mx$で、$M$は
+\begin{equation}\label{eq:09-gaussproj}
+M\Sigma+\Sigma M=B\Sigma+\Sigma B\transp
+\end{equation}
+のただ1つの対称解である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+右辺を$C$とする（対称）。直交行列$U$で$\Sigma=U\,\mathrm{diag}(s_1,\dots,s_d)\,U\transp$（$s_i>0$）と対角化し、$\widetilde M=U\transp MU$、$\widetilde C=U\transp CU$とおくと、$\Sigma M+M\Sigma=C$は成分ごとの式$(s_i+s_j)\widetilde M_{ij}=\widetilde C_{ij}$になる。$s_i+s_j>0$なので解はただ1つで、$C$が対称だから$M$も対称である。$Mx=\nabla(x\transp Mx/2)$で、2次の関数と有限な2次の積率があるので\cref{hodai:09-cut}より$Mx\in\mathcal H$。残り$w=(B-M)x$が直交することを示す。$Q=(B-M)\Sigma$とおくと\cref{eq:09-gaussproj}より$Q+Q\transp=0$。密度を$p$とすると$\nabla p=-\Sigma^{-1}xp$で
+\[
+\nabla\cdot(wp)=p\,\bigl\{\mathrm{tr}(Q\Sigma^{-1})-x\transp\Sigma^{-1}Q\Sigma^{-1}x\bigr\}.
+\]
+反対称な$Q$と対称な$\Sigma^{-1}$の積の跡は$0$、2次形式の行列$\Sigma^{-1}Q\Sigma^{-1}$は反対称だから、右辺は$0$である。$f\in C_c^\infty$では部分積分の境界項はなく、$\int w\cdot\nabla f\,p=-\int f\,\nabla\cdot(wp)=0$。
+\end{proof}
+
+\begin{rei}[分布が丸くなければ、回転の一部が見える]\label{rei:09-aniso}
+$\Sigma=\mathrm{diag}(s_1,s_2)$、$B=\nu G$とする。$B\Sigma+\Sigma B\transp$の対角成分は$0$、非対角成分は$\nu(s_1-s_2)$である。対称な$M$の$M\Sigma+\Sigma M$の非対角成分は$(s_1+s_2)M_{12}$だから、
+\begin{equation}\label{eq:09-kappa}
+\Pi(\nu Gx)=\nu\,\frac{s_1-s_2}{s_1+s_2}\,\begin{pmatrix}x_2\\x_1\end{pmatrix}.
+\end{equation}
+これはポテンシャル$\nu\kappa x_1x_2$（$\kappa=(s_1-s_2)/(s_1+s_2)$）の勾配である。回転は、丸い分布（$s_1=s_2$）では完全に見えず、細長い分布では、長い軸が傾いていく変化として一部が見える。見えない残りは$\nu Gx-\Pi(\nu Gx)$で、楕円の等高線に沿って回る流れである。
+
+回転するOU過程に当てはめる。$X_0\sim\Normal(0,\Sigma_0)$なら\cref{thm:09-proj}の周辺分布は$\Normal(0,\Sigma_t)$で、PR4 定理7.4の式と$e^{At}=e^{-t}R_{\nu t}$より
+\[
+\Sigma_t=DE_2+e^{-2t}R_{\nu t}(\Sigma_0-DE_2)R_{\nu t}\transp .
+\]
+$\Sigma_0$の固有値が違えば、楕円の主軸が角$\nu t$だけ回るので、すべての時刻の分布は$\nu$を決める。$\Sigma_0$が単位行列の定数倍なら$\Sigma_t$は丸いままである（次の\cref{rei:09-radial}）。「周辺分布からは回転が分からない」は、分布の対称性に依る言明であって、一般の主張ではない。一般に言えるのは\cref{thm:09-proj}の射影の形だけである。
+\end{rei}
+
+\subsection{1次元の直線と、回転}
+射影の性質を整理してから、例に進む。$\Pi_t$は直交射影だから、$\Pi_tb$は「$L^2(\mu_t)$の意味で$b$に一番近い勾配らしい場」である。最小二乗法で観測$y$を列空間へ射影すると残差は列空間に直交し、当てはまるのは射影の部分だけになる。それと同じ構造で、残差$b-\Pi_tb$は周辺分布のデータに何も影響しない。
+1次元の直線の上では、$D$が分かっていれば勾配場でない成分はそもそもない。
+\begin{kei}[1次元では決まる]\label{kei:09-1d}
+$d=1$で、$\mu=p\,\dd x$、$p$は$\R$で正の連続な確率密度なら、$\mathcal H=L^2(p)$。したがって\cref{thm:09-proj}の仮定で、ほとんどすべての$t$で$\mu_t$がこの形なら、$\Pi b=b$で、周辺分布は$b$を$m$-a.e.で決める。\ \Shoumei
+\end{kei}
+\begin{proof}
+$h\in L^2(p)$がすべての$f\in C_c^\infty$で$\int hf'p\,\dd x=0$をみたすとする。$u=hp$はコーシー・シュワルツより可積分である。積分が$1$の$\rho\in C_c^\infty$を固定すると、どの$\psi\in C_c^\infty$にも$\psi-(\int\psi)\rho=f'$となる$f\in C_c^\infty$があるので、$\int u\psi=c\int\psi$（$c=\int u\rho$）。よって$u=c$（a.e.。$u-c$を軟化子と畳み込んだものは至る所$0$で、局所$L^1$で$u-c$に収束する）。$\int h^2p=c^2\int1/p<\infty$である。一方、$(2n)^2=(\int_{-n}^n1)^2\le\int_{-n}^np\int_{-n}^n1/p$より$\int_{-n}^n1/p\ge4n^2\to\infty$だから$c=0$。つまり$h=0$である。
+\end{proof}
+\cref{cex:09-unbounded}の$\tilde b-b=\tilde J/p$が\cref{kei:09-1d}に反しないのは、$\tilde J/p$が$L^2(p)$に入らないからである。\cref{cex:09-circle}の円周では$\int1/p$が有限で、定数の流れは勾配場と直交する。区間の形が違うと話が変わる。
+
+\begin{rei}[同じ周辺分布の列をもつ2つのSDE]\label{rei:09-radial}
+\cref{eq:09-rot}で、定常でない初期分布$X_0\sim\Normal(0,v_0E_2)$（$W$と独立、$v_0\ne D$）から出発する。線形なので解はガウス過程で、平均は$0$、共分散は$\Sigma'=A\Sigma+\Sigma A\transp+2DE_2$（$A=-E_2+\nu G$）をみたす。$\Sigma=v_tE_2$を入れると$A(v_tE_2)+(v_tE_2)A\transp=-2v_tE_2$なので、方程式は$v'=-2v+2D$になり、常微分方程式の解の一意性より
+\begin{equation}\label{eq:09-radial}
+\mu_t=\Normal(0,v_tE_2),\qquad v_t=D+(v_0-D)e^{-2t}.
+\end{equation}
+これは$\nu$によらない。時間とともに分布が変わっても、$\nu$は分からない。$\nu=0$は勾配型（$b=-x$）、$\nu\ne0$は勾配型でない（$\partial_1b_2-\partial_2b_1=2\nu$）。\cref{thm:09-proj}の言葉では、$Gx$は$Gx\cdot\nabla f$を$\mu_t$で積分すると$0$なので$\mathcal H_t$に直交し、$\Pi_t(-x+\nu Gx)=-x$である。勾配型という仮定がなければ残りは決まらず、仮定を置けば$\nu=0$が選ばれる。仮定の当否はデータからは確かめられない。
+
+初期分布の回転対称性は効いている。$X_0$の平均$m_0\ne0$なら、$m_t=e^{-t}R_{\nu t}m_0$が回り、$\nu$が見える。
+\end{rei}
+
+\subsection{雑音の大きさと時間の尺度}
+\begin{meidai}[$D$が未知なら、$D$は決まらない]\label{meidai:09-D}
+(H1) $(b,D)$と$(\mu_t)$が\cref{eq:09-weak}をみたし、$b\in L^2(m)$。(H2) $\mu_t=p_t\,\dd x$で、$p_t>0$は$x$について$C^1$級、$\nabla\log p_t\in L^2(m)$。このとき、どの$D'>0$にも、$b'=b+(D'-D)\nabla\log p_t$が$D'$と組んで同じ$(\mu_t)$で\cref{eq:09-weak}をみたす。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$p_t$は$C^1$級で$f$の台がコンパクトだから、$\int(\nabla p_t\cdot\nabla f+p_t\Delta f)=0$である。よって
+\[
+\int(b'\cdot\nabla f+D'\Delta f)p_t=\int(b\cdot\nabla f+D\Delta f)p_t+(D'-D)\int(\nabla p_t\cdot\nabla f+p_t\Delta f)
+\]
+の右辺の第2項は$0$で、$b'\in L^2(m)$である。
+\end{proof}
+したがって、$\int_0^T\!\int\abs{\nabla\log p_t}^2p_t\,\dd x\,\dd t<\infty$なら、ドリフトを$L^2(m)$の中で自由にとるとき、周辺分布は雑音の大きさを何も教えない。
+
+\noindent\textbf{(H2)の$\nabla\log p_t\in L^2(m)$を外すと。}$d=1$で、原点から出るブラウン運動（$b=0$、$D=1$、$X_0=0$）を考えると、$\mu_t=\Normal(0,2t)$で
+\[
+\int_0^T\!\!\int\abs{\partial_x\log p_t}^2p_t\,\dd x\,\dd t=\int_0^T\frac{\dd t}{2t}=\infty .
+\]
+このとき$D$は周辺分布から決まる。$b'\in L^2(m)$と$D'>0$が同じ$(\mu_t)$で\cref{eq:09-weak}をみたすとする。$f$に$x^2/2$を遠くで切り落とした関数の列（切り落としは\cref{hodai:09-cut}の証明の$\chi(x/R)$。$\abs{f'}\le C\abs x$、$f''$は有界）を入れる。$(b,1)$と$(b',D')$の式を比べると、ほとんどすべての$s$で$\int(b'(s)f'+D'f'')\,\dd\mu_s=\int f''\,\dd\mu_s$である。$R\to\infty$とすると、優収束定理より$\int x\,b'(s,x)\,\mu_s(\dd x)+D'=1$となる。コーシー・シュワルツより$(1-D')^2\le2s\,\norm{b'(s)}^2_{L^2(\mu_s)}$である。$D'\ne1$なら$\norm{b'(s)}^2\ge(1-D')^2/(2s)$の積分が発散して$b'\in L^2(m)$に反するので、$D'=1$である。時間によらない勾配型に限るなど、ドリフトの形を制限すると状況が変わる。
+
+\begin{meidai}[OU過程の過渡の分布]\label{meidai:09-ou}
+$\dd X=-\theta X\,\dd t+\sqrt{2D}\,\dd W$（$\theta,D>0$は未知）、$X_0\sim\Normal(m_0,v_0)$（$W$と独立、$m_0,v_0$は既知）とする。$X_t\sim\Normal(m_t,v_t)$で
+\[
+m_t=m_0e^{-\theta t},\qquad v_t=\frac D\theta+\Bigl(v_0-\frac D\theta\Bigr)e^{-2\theta t}.
+\]
+(a) $m_0\ne0$なら、1つの時刻$t>0$の分布が$(\theta,D)$を決める。(b) $m_0=0$かつ$v_0\ne D/\theta$なら、2つの時刻$0<t_1<t_2$の分布が決める。(c) $m_0=0$かつ$v_0=D/\theta$（定常）なら、どれだけ多くの時刻でも$D/\theta$しか決まらない。\ \Shoumei
+\end{meidai}
+\begin{proof}
+平均と分散の式はPR4 定理7.4の線形の方程式$m'=-\theta m$、$v'=-2\theta v+2D$の解である。(a) $m_t/m_0=e^{-\theta t}$から$\theta$、次に$v_t-v_0e^{-2\theta t}=(D/\theta)(1-e^{-2\theta t})$から$D$が出る。(b) $S=D/\theta$とおくと$v_t-v_0=(S-v_0)(1-e^{-2\theta t})$で、$S\ne v_0$だから$v_{t_1}\ne v_0$、
+\[
+\frac{v_{t_2}-v_0}{v_{t_1}-v_0}=\frac{1-e^{-2\theta t_2}}{1-e^{-2\theta t_1}}=:r(\theta).
+\]
+$h(x)=x/(e^x-1)$は$x>0$で狭義に減少し（\cref{prop:00-snap}の証明）、$(\log r)'(\theta)=\{h(2\theta t_2)-h(2\theta t_1)\}/\theta<0$。よって$r$から$\theta$が定まり、$S$は$v_{t_1}$から定まる。別の母数で$S=v_0$とすると$v_t\equiv v_0$になり、観測$v_{t_1}\ne v_0$に合わない。(c) 分布は$\Normal(0,S)$のまま動かない。
+\end{proof}
+定常でない状態から出発することが、時間の尺度をデータに持ち込む。(b)で$v_0$が未知なら、条件はさらに増える（3つの時刻が要る）。
+
+\begin{rei}[出生死滅過程]\label{rei:09-bd}
+MB2 定理5.6より、分子数$0$から始めた出生死滅過程は、時刻$t$で$\Po(\lambda(1-e^{-\delta t}))$（$\lambda=k/\delta$）に従う。1つの時刻の分布が与えるのは$\lambda(1-e^{-\delta t})$という1つの数で、$(k,\delta)$の2つは決まらない。定常分布$\Po(\lambda)$と時刻$t$の分布を組にすれば、$\lambda$、次に$\delta=-t^{-1}\log(1-\lambda_t/\lambda)$（$\lambda_t=\lambda(1-e^{-\delta t})$）が決まる。\cref{meidai:09-ou}(a)のOU過程で1時点で足りたのは、平均と分散という2つの数があり、かつ$v_0$が既知だったからである。定常分布だけからは、どちらのモデルでも比（$\lambda$または$D/\theta$）しか決まらない（\cref{rei:09-bdstat}）。
+\end{rei}
+
+\begin{reidai}\label{reidai:09-mle}
+独立な細胞100個を時刻$1$で測り、$\dd X=-\theta X\,\dd t+\sqrt{2D}\,\dd W$、$X_0\sim\Normal(4,1)$（既知）を仮定して、標本平均$\bar x=2$、平均との差の2乗の平均$\hat v=1.75$を得た。$\theta,D$の最尤推定値を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:09-mle}
+\textbf{確率モデル}は、各細胞の値$X_i$（$i=1,\dots,n$）が独立に$\Normal(m_1,v_1)$に従い、\cref{meidai:09-ou}より$m_1=4e^{-\theta}$、$v_1=D/\theta+(1-D/\theta)e^{-2\theta}$である。\textbf{密度と尤度}は
+\[
+L(\theta,D)=\prod_{i=1}^n(2\pi v_1)^{-1/2}\exp\Bigl(-\frac{(x_i-m_1)^2}{2v_1}\Bigr),
+\]
+\textbf{対数尤度}は
+\[
+\ell=-\frac n2\log(2\pi v_1)-\frac{\sum_i(x_i-m_1)^2}{2v_1}.
+\]
+$(m_1,v_1)$についての\textbf{スコア}は$\partial_{m}\ell=\sum(x_i-m)/v$、$\partial_v\ell=-n/(2v)+\sum(x_i-m)^2/(2v^2)$で、これらを$0$にする点は$\hat m=\bar x$、$\hat v$である。\textbf{最大化の確認}：各$v$で$m=\bar x$が最大を与え、そのとき$\ell$は$v$について$v<\hat v$で増加、$v>\hat v$で減少するので、$(\bar x,\hat v)$が最大である。$(\theta,D)\mapsto(m_1,v_1)$は単射で（\cref{meidai:09-ou}(a)）、最大点がその像にあれば、それを戻した値が最尤推定値である。$e^{-\hat\theta}=\bar x/4=1/2$より、付表の$\log2=0.6931$を使って$\hat\theta=0.6931$。$e^{-2\hat\theta}=1/4$だから
+\[
+\hat D=\hat\theta\,\frac{\hat v-e^{-2\hat\theta}\cdot1}{1-e^{-2\hat\theta}}=\hat\theta\cdot\frac{1.75-0.25}{0.75}=2\hat\theta=1.386 .
+\]
+$\hat D>0$なので像の中にある。$0<\bar x/4<1$と$\hat v>(\bar x/4)^2$が崩れる標本では、最尤推定値は存在しない（像は開集合で、その中の最大点は尤度の停留点$(\bar x,\hat v)$に限るからである）。(F6)の枠組みでは、大数の法則で$\bar x\to m_1$、$\hat v\to v_1$（概収束）なので、写像の連続性より$(\hat\theta,\hat D)$は真の値に概収束する。
+\end{kaitou}
+
+\subsection{射影を当てはめる：有限次元の勾配型モデル}
+\cref{thm:09-proj}は「何が決まるか」の定理である。ポテンシャルを有限個の関数の組み合わせに限ると、同じ構造が連立1次方程式になり、推定の手順が見える。関数$\varphi_1,\dots,\varphi_K$を選び、$\Psi_\theta=\sum_k\theta_k\varphi_k$とおく。弱形式の試験関数に、同じ$\varphi_j$を使う。
+\begin{meidai}[周辺分布の積分で書ける正規方程式]\label{meidai:09-normal}
+次を仮定する。(H1) $X$は\cref{eq:09-sde}の解で、$\int_0^TE\abs{b(t,X_t)}^2\dd t<\infty$、$E\abs{X_0}^2<\infty$。(H2) $\varphi_j\in C^2(\R^d)$で、定数$C$があって$\abs{\nabla\varphi_j(x)}\le C(1+\abs x)$、$\abs{\Delta\varphi_j(x)}\le C$。
+\[
+\Lambda_{jk}=\int_0^T\!\!E[\nabla\varphi_j(X_t)\cdot\nabla\varphi_k(X_t)]\,\dd t,\qquad
+r_j=D\int_0^T\!\!E\,\Delta\varphi_j(X_t)\,\dd t-\big\{E\varphi_j(X_T)-E\varphi_j(X_0)\big\}
+\]
+とおく。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $b=-\nabla\Psi_{\theta^*}$なら$\Lambda\theta^*=r$である。$\Lambda$が正則なら$\theta^*=\Lambda^{-1}r$と決まる。
+\item $b$がこの形でなくても、$\Lambda$が正則なら、$-\sum_k(\Lambda^{-1}r)_k\nabla\varphi_k$は$b$の$\operatorname{span}\{\nabla\varphi_k\}$への$L^2(m)$の直交射影である。
+\end{enumerate}
+\end{meidai}
+\begin{proof}
+(H1)より$E\sup_{t\le T}\abs{X_t}^2<\infty$である（$b$の項はコーシー・シュワルツ、雑音の項はブラウン運動の最大値の2次の積率で抑える）。伊藤の公式で
+\[
+\varphi_j(X_T)-\varphi_j(X_0)=\int_0^T\big(b\cdot\nabla\varphi_j+D\,\Delta\varphi_j\big)\dd t+\sqrt{2D}\int_0^T\nabla\varphi_j(X_t)\cdot\dd W_t .
+\]
+(H2)より$E\int_0^T\abs{\nabla\varphi_j(X_t)}^2\dd t<\infty$なので確率積分の平均は$0$で、ほかの項も可積分である。平均をとると$\int_0^TE[b\cdot\nabla\varphi_j]\,\dd t=-r_j$となる。左辺は$L^2(m)$の内積$\langle b,\nabla\varphi_j\rangle$である。(a)は$b=-\sum_k\theta^*_k\nabla\varphi_k$を入れれば出る。(b)：射影$\sum_kc_k\nabla\varphi_k$は、残差が各$\nabla\varphi_j$と直交する条件$\Lambda c=(\langle b,\nabla\varphi_j\rangle)_j=-r$で決まる。
+\end{proof}
+$\Lambda$と$r$に現れるのは、各時刻の平均$E[\,\cdot\,(X_t)]$だけである。同じ細胞を追う必要はない。$\Lambda$が正則でないのは、ある$v\ne0$で$\sum_kv_k\nabla\varphi_k=0$（$m$-a.e.）となる場合で、このとき$\theta$の$v$方向は、このデータからは決まらない。$\varphi_2=\varphi_1+{}$定数と選ぶのが最小の例である。
+
+最小の例は$d=1$、$\varphi=x^2/2$、$b=-\theta x$である。$m_2(t)=E X_t^2$と書くと
+\[
+\theta=\frac{DT-\{m_2(T)-m_2(0)\}/2}{\int_0^Tm_2(t)\,\dd t}
+\]
+である。$d=2$の\cref{eq:09-rot}で$\varphi=\abs x^2/2$をとると、$x\cdot Gx=0$なので、(b)の射影の係数は$\nu$によらず$1$になる。
+
+実際のデータでは、平均を各時刻の標本平均に、時間の積分を測定時刻の上の和に置き換える。2つの誤差は別のものである。時刻を固定して細胞を増やせば、標本平均は大数の法則で収束するが、時間の積分の近似の誤差は残る。$D=1$、$\theta=1$、$m_2(0)=5$では$m_2(t)=1+4e^{-2t}$で、付表の$e^{-2}=0.1353$より$m_2(1)=1.541$である。時刻$0,1$だけで積分を台形公式$(5+1.541)/2=3.271$にすると、細胞が無限にあっても推定値の極限は$2.729/3.271=0.834$で、真の値$1$と違う。積分を正確に$1+2(1-e^{-2})=2.729$とすれば$1$になる。時刻の間隔の設計は、細胞の数とは別に決めなければならない。
+
+\subsection{有限個の時刻しかないとき}
+\cref{thm:09-proj}は、すべての時刻の分布が分かるという仮定を使う。有限個の時刻だけでは、勾配型で$D$が既知でも決まらない。
+\begin{hanrei}[すべての時刻という条件を外す]\label{cex:09-finite}
+$d=1$、$D=1$、時刻$0$と$1$の分布がともに$\Normal(0,1)$と観測されたとする。$v_0=v_1=1$をみたす正の$C^1$級の関数$v_t$を任意にとり、$\alpha_t=(v'_t-2)/(2v_t)$、$b(t,x)=\alpha_tx$とする。これは勾配型（$\Psi=-\alpha_tx^2/2$）で、線形なので解は正規分布で分散は$v'=2\alpha v+2$をみたし、$v_t$がその解である。$X_0\sim\Normal(0,1)$から出発すれば、時刻$0,1$の分布はどの$v_t$でも$\Normal(0,1)$である。$v_t\equiv1$（OU過程、$b=-x$）と$v_t=1+\sin\pi t$では、$b$はまったく違う。
+\end{hanrei}
+有限個の時刻の場合は、時刻の間をどう埋めるかという仮定が本質になる。JKO（ジョルダン・キンダーレーラー・オットー）スキームや最適輸送は、そのような仮定の1つである。回転についても同じことが起こる。\cref{rei:09-aniso}で時刻$0,\Delta$だけを測ると、$R_{(\nu+\pi/\Delta)\Delta}=-R_{\nu\Delta}$なので$\Sigma_\Delta$は変わらず、$\nu$は$\pi/\Delta$を法としてしか決まらない（第8章の固定間隔の不定性と同じ型）。
+
+\section{勾配型ドリフトと道の法則}\label{sec:09-path}
+\cref{kei:09-grad}は「勾配型」を仮定すれば決まると言う。勾配型が特別なのは、\cref{thm:09-factor}の条件のもとで、道の法則の密度が端点の値と各時刻の位置だけで書けるからである。道の空間$C([0,T];\R^d)$の上で、$X_0\sim\mu_0$（$W$と独立）をもつ$X_0+\sqrt{2D}\,W$の法則を$R$とする。
+
+式の形は、時間を刻むと予想できる。刻み$\delta t$のオイラー近似では、1歩の密度の比は、平均$x-\nabla\Psi\,\delta t$と$x$の正規分布（分散$2D\,\delta t$）の比で、$\Delta X=X_{t+\delta t}-X_t$として
+\[
+\log\frac{\text{比の分子}}{\text{比の分母}}=-\frac{\nabla\Psi\cdot\Delta X}{2D}-\frac{\abs{\nabla\Psi}^2}{4D}\delta t .
+\]
+$\Psi(X_{t+\delta t})-\Psi(X_t)\approx\nabla\Psi\cdot\Delta X+\frac12\Delta X\transp(D^2\Psi)\Delta X+\partial_t\Psi\,\delta t$で、$\Delta X\Delta X\transp\approx2D\,\delta t\,E_d$だから、$\nabla\Psi\cdot\Delta X$を$\Psi$の差に置き換えて歩を足し合わせると、差が望遠鏡のように打ち消し合い、両端の値と、各時刻の位置の関数に$\delta t$を掛けた和だけが残る。下の定理は、この形式的な計算を確率積分で正確にしたものである。
+
+\begin{teiri}[勾配型ドリフトの道の密度]\label{thm:09-factor}
+
+次を仮定する。(H1) $\Psi$は$[0,T']\times\R^d$（$T'>T$）で$C^{1,2}$級。(H2) $\abs{\nabla\Psi}\le K$で、$\nabla\Psi$は$x$についてリプシッツ連続（定数は$t$によらない）。$\mu_0$は任意の確率とし、$P$を$\dd X=-\nabla\Psi(t,X)\,\dd t+\sqrt{2D}\,\dd W$、$X_0\sim\mu_0$の解の法則とする。このとき$P\sim R$（互いに絶対連続）で、
+\begin{equation}\label{eq:09-factor}
+\frac{\dd P}{\dd R}=\exp\Bigl(-\frac{\Psi(T,X_T)-\Psi(0,X_0)}{2D}+\int_0^TV(t,X_t)\,\dd t\Bigr),
+\end{equation}
+\[
+V=\frac{\partial_t\Psi}{2D}+\frac{\Delta\Psi}2-\frac{\abs{\nabla\Psi}^2}{4D}.
+\]
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+ある確率$R_0$の下で$X_0\sim\mu_0$とブラウン運動$B$を独立にとり、$X=X_0+\sqrt{2D}\,B$とする。フィルトレーションは$X_0$と$B$が生成するものを通常の条件をみたすように広げる。$\theta_s=-\nabla\Psi(s,X_s)/\sqrt{2D}$は連続な適合過程で(H2)より有界だから、ノビコフの条件（PR5 系5.11）が成り立ち、$Z=\mathcal E(\int\theta\cdot\dd B)$は$\E Z_T=1$をみたす。PR5 定理5.7より、$\dd Q=Z_T\,\dd R_0$の下で$\widetilde W=B-\int_0^\cdot\theta\,\dd s$はブラウン運動で、$X=X_0+\sqrt{2D}\,\widetilde W-\int_0^\cdot\nabla\Psi(s,X_s)\,\dd s$、すなわち$X$は目的のSDEの解である。$Z_0=1$で$Z$はマルチンゲールだから、$Q$の下でも$X_0\sim\mu_0$である。
+
+解の法則はただ1つである。雑音が加法的なので、各連続な道$w$と初期値$x_0$について積分方程式$x(t)=x_0+w(t)-\int_0^t\nabla\Psi(s,x(s))\,\dd s$は(H2)のリプシッツ性よりただ1つの解$\Gamma(x_0,w)$をもち、$\Gamma$は（ピカールの反復の極限なので）可測である。解は$X=\Gamma(X_0,\sqrt{2D}\,\widetilde W)$と書けて、法則は$(X_0,\widetilde W)$の法則の像である。$\widetilde W$は$Q$の下で同じフィルトレーションについてのブラウン運動で、$X_0$は時刻$0$で可測だから、両者は独立である。よって$Q$の下の$X$の法則は$P$である。
+
+次に$Z_T$を道で書く。$R_0$の下で$\dd X=\sqrt{2D}\,\dd B$、$\dd\langle X^i,X^j\rangle=2D\delta_{ij}\,\dd t$なので、伊藤の公式（PR4 定理3.7。(H1)より使える）で
+\[
+\Psi(T,X_T)-\Psi(0,X_0)=\int_0^T(\partial_t\Psi+D\Delta\Psi)\,\dd t+\int_0^T\nabla\Psi\cdot\dd X .
+\]
+一方、$\log Z_T=\int_0^T\theta\cdot\dd B-\frac12\int_0^T\abs\theta^2\,\dd t=-\frac1{2D}\int_0^T\nabla\Psi\cdot\dd X-\frac1{4D}\int_0^T\abs{\nabla\Psi}^2\,\dd t$。上の式で確率積分を消すと、$\log Z_T$は\cref{eq:09-factor}の指数に等しい。これは道$X$の可測な関数$F(X)$である。よって$P(A)=Q(X\in A)=\E_{R_0}[\ind_A(X)F(X)]=\int_AF\,\dd R$。$F>0$なので$P\sim R$である。
+\end{proof}
+\noindent\textbf{なぜ周辺分布で決まるのか。}指数の中は、出発点の関数、終点の関数、各時刻の位置の関数の時間積分だけである。こうした形の量の期待値は、周辺分布だけで決まる。勾配型でないドリフトでは、$\int b(X)\cdot\dd X$がこの形に直せず、周辺分布に現れない確率積分が残る。回転の$b=\nu Gx$なら$\int b\cdot\dd X$は、道が原点のまわりで掃く面積（PR6 定理7.12(c)）の$2\nu$倍である。実際に期待値が周辺分布だけで決まらないことは、\cref{rei:09-radial}で確かめられる。確率積分$\int_0^TGX\cdot\dd X$で、$\dd W$の部分の平均は$0$、$GX\cdot X=0$、$\abs{GX}^2=\abs X^2$なので
+\[
+\E\int_0^TGX_t\cdot\dd X_t=\nu\int_0^T\E\abs{X_t}^2\,\dd t=2\nu\int_0^Tv_t\,\dd t .
+\]
+周辺分布は$\nu$によらないのに、この量は$\nu$に比例する。同じ個体を追えば測れ、別々の個体の断面からは測れない量である。
+
+\begin{rei}[道の尤度で推定する]\label{rei:09-logcosh}
+$\Psi_\theta(x)=\theta\log\cosh x$（$\theta\in\R$、$d=1$）は、$\abs{\Psi_\theta'}=\abs{\theta\tanh x}\le\abs\theta$で(H2)をみたし、ドリフトは$-\theta\tanh x$である。\textbf{確率モデル}は$\dd X=-\theta\tanh X\,\dd t+\sqrt{2D}\,\dd W$（$D$は既知）を区間$[0,T]$で連続に観測すること、\textbf{密度}は\cref{eq:09-factor}の$\dd P_\theta/\dd R$で、\textbf{対数尤度}は
+\[
+\ell(\theta)=-\frac{\theta}{2D}\log\frac{\cosh X_T}{\cosh X_0}+\int_0^T\Bigl(\frac{\theta}{2\cosh^2X_t}-\frac{\theta^2\tanh^2X_t}{4D}\Bigr)\dd t
+\]
+である。\textbf{スコア}は$\ell'(\theta)$で、$\theta$の1次式、$\ell''=-\int_0^T\tanh^2X_t\,\dd t/(2D)<0$（道が$0$にずっと留まる確率は$0$）なので、$\ell'=0$の解
+\[
+\hat\theta_T=\frac{D\int_0^T\cosh^{-2}X_t\,\dd t-\log(\cosh X_T/\cosh X_0)}{\int_0^T\tanh^2X_t\,\dd t}
+\]
+が\textbf{最大点}で最尤推定量である。確率積分は、\cref{thm:09-factor}の伊藤の公式で消えている。尤度の形が「端点と時間積分」だけなのは、勾配型だからである（大きい$T$での漸近的な挙動は、この章では扱わない）。
+\end{rei}
+
+\subsection{相対エントロピー最小化による特徴づけ}
+2つの確率$Q$と$R$の\emphx{相対エントロピー}は、$Q\ll R$のとき$H(Q\mid R)=\int\log(\dd Q/\dd R)\,\dd Q$、そうでないとき$\infty$である。$H\ge0$で、$0$は$Q=R$のときだけである。周辺分布が同じ道の法則のうち、雑音だけの過程$R$に一番近いもの（$H$が一番小さいもの）を選ぶという考え方がある。\cref{thm:09-factor}の形の密度をもつ$P$は、この最小化の解になっていそうである。実際、次の定理が知られている。
+\begin{teiri}[Lavenantらの定理]\label{thm:09-lavenant}
+状態空間$\mathcal X$を境界のないコンパクトな滑らかなリーマン多様体とする（トーラスなど）。$\tau>0$、$\mu_0$は一様分布に対して$H(\mu_0\mid\mathrm{vol})<\infty$、$\Psi\in C^2([0,1]\times\mathcal X)$とし、$P$を$\dd X=-\nabla\Psi\,\dd t+\sqrt\tau\,\dd B$、$X_0\sim\mu_0$の法則、$W^\tau$を拡散$\tau$の可逆なウィーナー測度（初期分布が一様）とする。\ \Inyou
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item すべての$t$で$R_t=P_t$となる道の法則$R$について$H(P\mid W^\tau)\le H(R\mid W^\tau)$で、等号は$R=P$のときに限る。
+\item 時点の個数$N$の列で時刻が$[0,1]$で稠密になり、各時刻で$P_t$からの独立な標本（時刻間も独立、各時刻1個以上）が与えられるとする。標本の経験分布を熱流で時間$h$だけぼかした分布へのあてはめの項と$H(R\mid W^\tau)$（重み$\lambda$）の和を最小にする$R$は、まず$N\to\infty$とし、次に$\lambda\to0$、$h\to0$とすると、確率$1$で$P$に狭義収束（法則の収束）する。
+\end{enumerate}
+\end{teiri}
+定理の番号は、arXiv版ではTheorem 2.1と2.3である\cite{lavenant2024}（掲載誌版との違いと、定理の証明は確かめていない）。本書の$2D$が$\tau$にあたる。\textbf{範囲に注意する。}状態空間はコンパクトで境界がなく、$\R^d$のままの\cref{eq:09-sde}はこの定理の外である。(b)の極限は順番に取る反復の極限で、時点と標本を同時に増やすときの速さは与えない。勾配型でないドリフトの系には、(a)は適用できない。有界な勾配の場合に(a)と同じ最小性を\cref{thm:09-factor}から直接示すのは難しくない（\cref{enshu:09-C2}）。時刻が両端の2つだけの場合の最小化はシュレーディンガーの橋の問題と呼ばれる。
+
+\subsection{JKOスキーム}
+勾配型で時間によらない$\Psi$のフォッカープランク方程式は、周辺分布の列を、隣の分布から順に最小化で作る形に書ける。$h>0$を時間の刻み、$\mathcal P_2$を2次の積率が有限で密度をもつ確率とし、
+\begin{equation}\label{eq:09-jko}
+\rho_{k+1}=\arg\min_{\rho\in\mathcal P_2}\Bigl\{\frac{W_2^2(\rho_k,\rho)}{2h}+\int\Psi\rho+D\int\rho\log\rho\Bigr\}
+\end{equation}
+とする。$W_2^2(\mu,\nu)=\inf\E\abs{X-Y}^2$（$X\sim\mu$、$Y\sim\nu$の組の作り方すべてについて）は\emphx{ワッサーシュタイン距離}の2乗である。これを\emphx{JKOスキーム}という。ジョルダン、キンダーレーラー、オットーは、適当な条件のもとで$h\to0$とするとき、$\rho_k$をつなげたものがフォッカープランク方程式の解に収束することを示した\cite{jko1998}（条件の正確な形は本書では確かめていない。\ \Inyou）。
+
+1次元の$\Psi=\theta x^2/2$（$\theta>0$）、$\rho_k=\Normal(m,s^2)$で、正規分布の中だけで最小化してみる。まず$X\sim\Normal(m,s^2)$と$Y\sim\Normal(m',s'^2)$では$\E(X-Y)^2=(m-m')^2+s^2+s'^2-2\Cov(X,Y)\ge(m-m')^2+(s-s')^2$（$\abs{\Cov}\le ss'$）で、$Y=m'+(s'/s)(X-m)$で等号となる。だから$W_2^2=(m-m')^2+(s-s')^2$。また$\int\rho\log\rho=-\log s'-\frac12\log(2\pi e)$。よって最小化するのは
+\[
+\frac{(m'-m)^2+(s'-s)^2}{2h}+\frac\theta2(m'^2+s'^2)-D\log s'+\text{定数}
+\]
+で、$m'$と$s'>0$について狭義凸である。微分を$0$にすると
+\[
+m'=\frac m{1+\theta h},\qquad(1+\theta h)s'^2-ss'-Dh=0,\qquad s'=\frac{s+\sqrt{s^2+4Dh(1+\theta h)}}{2(1+\theta h)} .
+\]
+\noindent\textbf{最小化が方程式になる理由}（形式的導出。\ \Keishiki）。最小点$\rho_{k+1}$を、点を$\epsilon\xi(x)$だけ少し動かした分布に置き換えて、\cref{eq:09-jko}の中身の1次の変化が$0$になる条件を書く。最適な組が写像$S$（$\rho_{k+1}$の点$x$を$\rho_k$の点$S(x)$に対応させる）で書けるとすると
+\[
+\int\Bigl\{\frac{x-S(x)}h+\nabla\Psi+D\nabla\log\rho_{k+1}\Bigr\}\cdot\xi\,\rho_{k+1}\,\dd x=0\quad(\text{すべての}\xi)
+\]
+となる。よって$(x-S(x))/h=-\nabla\Psi-D\nabla\log\rho_{k+1}$。左辺は1歩の平均の速度で、$h\to0$で速度場$v=-\nabla\Psi-D\nabla\log\rho$になり、連続の方程式$\partial_t\rho+\nabla\cdot(\rho v)=0$が\cref{eq:09-weak}と同じ式を与える。確かめていない操作は、写像$S$の存在と滑らかさ、$\Psi$と$\rho\log\rho$の項の微分と積分の交換、部分積分の境界項である。
+
+$h\to0$で$(m'-m)/h\to-\theta m$、$(s'-s)/h\to-\theta s+D/s$となり、$v=s^2$について$v'=-2\theta v+2D$、つまりOU過程の式に戻る。JKOスキームは周辺分布だけを使う。ここでは$\Psi$と$D$を与えて分布を作ったが、逆にデータの分布の列から$\Psi$を当てはめる方法もある。Hashimotoら\cite{hashimoto2016}は、拡散の大きさが既知でポテンシャルが時間によらない場合に、可逆な過程という条件が、断面の標本から力学を復元するための十分条件になることを論じている。これと別に、Waddington-OT\cite{schiebinger2019}は、$\Psi$を推定せず、隣り合う時刻の分布の間の結合を正則化した最適輸送で作ってつなぐ方法である（この2つの説明は、原論文の本文で確かめていない）。
+
+\section{増殖と死滅があるとき}\label{sec:09-growth}
+細胞は測る間に分裂し、死ぬ。数密度$\rho_t(x)$（積分すると細胞の総数の期待値）が、移動・雑音・正味の増殖率$g$で
+\begin{equation}\label{eq:09-growth}
+\partial_t\rho=-\nabla\cdot(b\rho)+D\Delta\rho+g\rho
+\end{equation}
+に従うとする（ここではこの方程式から出発する）。連続の方程式$\partial_t\rho+\nabla\cdot(\rho v)=0$にはなかった項$g\rho$は、スカラーの関数1つ分の自由度を持ち込む。
+
+\begin{meidai}[増殖とドリフトの交絡]\label{meidai:09-growth}
+(H1) $\rho$は$[0,T]\times\R^d$で正の$C^{1,2}$級の関数で、$D>0$は既知。(H2) $\rho$が$(b,g)$で\cref{eq:09-growth}をみたす（$b$は$x$について$C^1$級、$b,g$は連続）。\ \Shoumei
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item どんな$\tilde b$（$x$について$C^1$級で連続）にも、$\tilde g=\bigl(\partial_t\rho+\nabla\cdot(\tilde b\rho)-D\Delta\rho\bigr)/\rho$とおけば、$\rho$は$(\tilde b,\tilde g)$で\cref{eq:09-growth}をみたす。
+\item さらに総数$M_t=\int\rho_t\,\dd x$が観測でき、$M_t$が微分可能で$M'_t=\int\partial_t\rho$、$\int\Delta\rho=\int\nabla\cdot(b\rho)=0$（境界で流れが消える）なら、$\int g_t\rho_t\,\dd x/M_t=M'_t/M_t$。増殖率の集団平均は決まる。
+\item 総数が測れず、正規化した$p_t=\rho_t/M_t$だけが分かる場合（$0<M_t<\infty$で$C^1$級、\cref{eq:09-growth}の平均が(b)の条件をみたす）、
+\[
+\partial_tp=-\nabla\cdot(bp)+D\Delta p+(g-\bar g_t)p,\qquad\bar g_t=\int g\,p_t .
+\]
+任意の連続な$c(t)$について、$g$と$g+c(t)$は同じ$p_t$を与える。
+\end{enumerate}
+\end{meidai}
+\begin{proof}
+(a)は$\tilde g$の定義そのもので、(H1)の正値性で割れる。(b) \cref{eq:09-growth}を積分して、境界の条件で2つの項を消すと$M'=\int g\rho$。(c) $\partial_tp=\partial_t\rho/M-pM'/M$に\cref{eq:09-growth}と(b)の式$M'/M=\bar g_t$を入れる。$g$を$g+c$にすると、$\tilde\rho=\rho\exp(\int_0^tc)$が$(b,g+c)$で\cref{eq:09-growth}をみたし、正規化すると同じ$p$になる。
+\end{proof}
+(a)は、場所ごとの移動と増殖が、密度の変化をどちらにでも受け持てることを言う。1次元で定常な$\rho=\Normal(0,1)$の密度、$D=1$、$b=-x$、$g=0$の場合を考えると、$\tilde b=-x+h(x)$には$\tilde g=(h\rho)'/\rho=h'-xh$が対応する。$h=xe^{-x^2}$なら
+\[
+\tilde g=e^{-x^2}(1-3x^2)
+\]
+で、$\tilde b$は大域リプシッツ、$\tilde g$は有界である。どちらの組も同じ$\rho$を定常解にする。しかも1次元では$\tilde b$も勾配型なので、勾配型の仮定でも区別できない。増殖率を有界と仮定するだけでは足りない。
+
+時間とともに総数が変わる場合も同じである。$\rho_t=e^{rt}p$（$p$は$\Normal(0,1)$の密度）は、$(b,g)=(-x,r)$で\cref{eq:09-growth}（$D=1$）をみたし、$(-x+h,\;r+h'-xh)$でもみたす。総数から分かるのは$g$の$\rho_t$による平均$r$で、両者で一致する（$\E[h'(Z)-Zh(Z)]=0$。$Z$は標準正規）。
+
+$g$が分かっていれば、\cref{eq:09-growth}は$b$について1次式で、弱形式は$\int b\cdot\nabla f\,\rho_t$の値を決める。\cref{thm:09-proj}と同じ理屈で、$\Pi b$が決まる。1次元の定常な場合は式で書ける。$\rho>0$が$C^2$級で$\rho,\ g\rho$が可積分、端$x\to-\infty$で流れ$b\rho-D\rho'$が$0$に近づくなら、定常な式$(b\rho-D\rho')'=g\rho$を積分して
+\begin{equation}\label{eq:09-gflux}
+b(x)=D\frac{\rho'(x)}{\rho(x)}+\frac{1}{\rho(x)}\int_{-\infty}^xg(y)\rho(y)\,\dd y
+\end{equation}
+を得る。右の端でも流れが$0$なら$\int g\rho=0$が必要である。第2項は、増殖で生まれた細胞がどちらへ流れ出るかを表す。$g$を$g+\delta g$に取り違えると、推定される$b$は$\int_{-\infty}^x\delta g\,\rho/\rho(x)$だけずれる。このずれは、分母の小さい裾で大きくなることがある。たとえば$\int\delta g\,\rho\ne0$なら右の裾で発散し、$\rho$が標準正規の密度で$\delta g=x^2-1$ならずれは$-x$である。増殖率の仮定の誤りは、移動の推定の誤りにそのまま移る。
+
+Weinrebら\cite{weinreb2018}は、1時点の細胞の分布にはそれを生む動きがいくつもあることを指摘し、何が復元できないかと、一意にするために要る仮定を論じた（原論文の本文は確かめていない）。\textbf{データ解析の注意。}細胞の分布の時系列から、どの細胞がどの運命をたどるかは決まらない。増殖率の外部の情報（細胞周期の指標、系譜の追跡）や回転のないという仮定は、置いた仮定として明記する。
+
+\section{雑音が場所で変わると、$-\log p_{\mathrm s}$はポテンシャルでない}\label{sec:09-mult}
+加法的な雑音の勾配系$b=-\nabla U$では$-\log p_{\mathrm s}=U/D+\text{定数}$である。これは「定常分布の山が、力の安定な点を示す」という直感を支える。雑音の大きさが場所で変わるとこれは壊れる。1次元で$J=0$なら\cref{thm:09-flux}より
+\begin{equation}\label{eq:09-mult}
+-\log p_{\mathrm s}=\log a-\int\frac{2b}{a}+\text{定数}
+\end{equation}
+である。右辺の第1項と、第2項の割り算が、ポテンシャルとの違いになる。
+\begin{rei}[力の井戸は1つ、分布の山は2つ]\label{rei:09-mult}
+$b(x)=-x$（$U=x^2/2$、井戸は原点の1つ）、$a(x)=2h(x)$、$h(x)=1+3e^{-x^2}$とする。$b$と$\sqrt a$は大域リプシッツで、$J=0$の解$p\propto h^{-1}\exp(-\int_0^xy/h)$は正規分布と同じ速さで遠くで減り、$\int1/(ap)=\infty$が両端で成り立つので、\cref{meidai:09-real}（(M)はPR5 系3.5）より$p$は定常分布である。\cref{eq:09-mult}の微分は
+\[
+\frac{\dd}{\dd x}(-\log p)=\frac{h'+x}{h}=\frac{x\,(1-6e^{-x^2})}{h}
+\]
+なので、$x=0$で$-\log p$は\emph{極大}、$x=\pm\sqrt{\log6}$で極小になる。付表の$\log6=1.7918$より極小は$x=\pm1.339$で、$p$は山が2つである（\cref{fig:09-mult}）。中央は雑音が大きいので、粒子は素早く通り抜けて長く留まらない。この例の密度は閉じた形に書ける。$u=y^2$と置換すると$\int_0^xy/h=\frac12\log\{(e^{x^2}+3)/4\}$で、$h=(e^{x^2}+3)e^{-x^2}$だから
+\[
+p(x)\propto\frac{e^{x^2}}{(e^{x^2}+3)^{3/2}} .
+\]
+$t=e^{x^2}$の関数$t/(t+3)^{3/2}$は$t=6$で最大で、$p$の山と原点の高さの比は$(6/27)/(1/8)=16/9$である。
+
+解釈も結果を変える。同じ式の雑音をストラトノビッチの意味で読むと、伊藤の形のドリフトは$-x+a'/4=-x+h'/2$になる（PR6 命題1.13の変換）。このとき$-\log p$の微分は$(h'/2+x)/h=x(1-3e^{-x^2})/h$で、極小は$\pm\sqrt{\log3}$に移る（密度は$e^{x^2/2}/(e^{x^2}+3)$に比例し、山と原点の比は$2/\sqrt3$）。二山であることは変わらないが、位置が違う。$p_{\mathrm s}$の山を決定論の安定な点と読むことはできない。小さい雑音の極限で比べる量（準ポテンシャル）はPR5 第12章が扱う予定である。
+\end{rei}
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{第1版/figs/ch09_mult.pdf}
+\caption{\cref{rei:09-mult}。左：$h(x)$。中：ポテンシャル$U=x^2/2$（実線）と$-\log p$（破線。最小値を$0$にそろえた）。右：定常密度$p$。}
+\label{fig:09-mult}
+\end{figure}
+
+\needspace{22\baselineskip}
+\section{まとめの表：どの仮定で何が決まるか}\label{sec:09-table}
+この章の結果を、仮定と一緒に\cref{tab:09-summary}にまとめる。右の欄は、同じ行の仮定をすべて置いた場合の話で、1つでも外すと結論が変わり得る。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{仮定と、決まる量}\label{tab:09-summary}
+\begin{tabular}{L{55mm}L{58mm}L{38mm}}
+\toprule
+データと仮定 & 決まるもの & 根拠 \\
+\midrule
+1次元の定常密度、流れ$0$、$a$が既知 & $b$ & \cref{thm:09-flux} \\
+1次元の定常密度、流れ$0$、$b$が既知 & $a$（積分定数を除く） & \cref{thm:09-flux} \\
+1次元の定常密度のみ、流れ$0$、$b,a$とも未知 & 関係式$2bp=(ap)'$だけ。時間の尺度は決まらない & \cref{meidai:09-scale} \\
+多次元の定常密度、$a$が既知 & $b$は発散のない流れの分だけ自由 & \cref{meidai:09-divfree} \\
+全時刻の周辺分布、$D$が既知の加法的雑音、$b\in L^2(m)$ & $\Pi_tb$（勾配場の閉包への射影） & \cref{thm:09-proj} \\
+同じく、勾配型の$b$（$b_t\in\mathcal H_t$） & $b$（$\mu_t$の上で） & \cref{kei:09-grad} \\
+全時刻の周辺分布、$D$が未知、$b\in L^2(m)$は自由、$\nabla\log p_t\in L^2(m)$ & $D$は決まらない & \cref{meidai:09-D} \\
+OU過程の非定常な分布、初期分布が既知 & $\theta,D$（条件つき） & \cref{meidai:09-ou} \\
+増殖がある（$g$が自由） & $b$は決まらない。総数が測れ境界で流れが消えれば$g$の平均 & \cref{meidai:09-growth} \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\section{数値実験E7と、最適輸送の限界}\label{sec:09-num}
+
+隣り合う時刻の分布をつなぐ方法に、\emphx{エントロピー正則化した最適輸送}がある。同じ重み$r_i>0$（$\sum_ir_i=1$）の$n$点$x_i$の間で、費用$C_{ij}$と$\varepsilon>0$を与え、周辺が両方$r$の行列$P$（$P_{ij}\ge0$、行の和と列の和が$r$）の中で
+\begin{equation}\label{eq:09-ot}
+\sum_{ij}C_{ij}P_{ij}+\varepsilon\sum_{ij}P_{ij}\log P_{ij}
+\end{equation}
+を最小にする。$\varepsilon$が大きいほどぼやける。反復の形はラグランジュの未定乗数から出る。行の和と列の和の条件に乗数$f_i,g_j$を付けて$P_{ij}$で微分して$0$にすると、$C_{ij}+\varepsilon(\log P_{ij}+1)-f_i-g_j=0$より
+\[
+P_{ij}=u_i\,K_{ij}\,v_j,\qquad K_{ij}=e^{-C_{ij}/\varepsilon},\quad u_i=e^{f_i/\varepsilon-1},\ v_j=e^{g_j/\varepsilon}.
+\]
+行の和を合わせるには$u=r/(Kv)$、列の和を合わせるには$v=r/(K\transp u)$（割り算は成分ごと）とする。これを交互に繰り返すのがシンクホーンの反復で\cite{cuturi2013}、$K_{ij}>0$なので分母は正である。収束の速さは$\varepsilon$が小さいほど遅くなる。最適な$P$は費用を小さくする向きの偏りとエントロピーの釣り合いで決まるので、出力は費用の選び方に依存する。費用$\abs{x-y}^2$は「細胞は時間内に遠くへは動かない」という仮定を表し、これはデータから出たものではない。
+
+
+\begin{meidai}[同じ分布の間の輸送は対称]\label{meidai:09-sym}
+$C_{ij}=C_{ji}$、両方の周辺が同じ$r$なら、\cref{eq:09-ot}の最小点$P$はただ1つで対称である。したがって$\sum_{ij}P_{ij}(x_{i1}x_{j2}-x_{i2}x_{j1})=0$。\ \Shoumei
+\end{meidai}
+\begin{proof}
+条件をみたす$P$の全体は空でないコンパクトな凸集合で、目的の関数は（$0\log0=0$として）連続で、$t\log t$が狭義凸だから狭義凸である。最小点はただ1つ。$P\transp$も条件をみたし、$C$の対称性より値が同じなので$P\transp=P$。和の中身は$i,j$の入れ替えで符号が変わるから、対称な$P$との積の和は$0$である。
+\end{proof}
+\noindent\textbf{連続な分布の場合。}$\mu,\nu$を$\R^d$の2次の積率が有限な確率とし、周辺が$\mu,\nu$の結合$\pi$の上で
+\begin{equation}\label{eq:09-otc}
+\int\abs{x-y}^2\,\pi(\dd x\,\dd y)+\varepsilon\,H(\pi\mid\mu\otimes\nu)
+\end{equation}
+を最小にする（$H$は\cref{sec:09-path}の相対エントロピー。有限個の点では、\cref{eq:09-ot}と定数だけ違う）。結合の全体はコンパクトで、2つの項は下半連続なので最小点がある。$\pi=\mu\otimes\nu$で値は有限で、密度$\dd\pi/\dd(\mu\otimes\nu)$について$t\log t$が狭義凸だから、最小点はただ1つである。$\mu=\nu$なら、$x$と$y$を入れ替えた結合も同じ値をもつので、最小点は対称で、$d=2$では$\int(x_1y_2-x_2y_1)\,\dd\pi=0$となる。
+
+定常分布の\cref{rei:09-rotstat}では、時刻$0$と$\Delta$の分布が同じなので、母集団の水準（\cref{eq:09-otc}）でこの方法は回転の量を$0$と答える。真の値は\cref{eq:09-cross}より$\E[X_1(0)X_2(\Delta)-X_2(0)X_1(\Delta)]=2De^{-\Delta}\sin\nu\Delta$で、$0$とは限らない。有限の標本でも、時刻ごとに別の細胞を測れば、2つの標本は独立な$\Normal(0,DE_2)$で、その法則は$\nu$によらない。だから、どんな統計量も、どの$\nu$でも同じ分布をもつ。また、2つの標本の第2成分の符号をそろって反転しても標本の法則は変わらず、費用も変わらないので輸送の行列は同じで、回転の量だけが符号を変える。よって回転の量の平均は$0$である。これは方法の良し悪しではなく、データに情報がないことの帰結である。
+
+\textbf{実験E7。}$D=0.5$。$\nu\in\{0,2,7\}$で定常共分散と時差の相互モーメントを確かめ、$\Delta=0.5$で$\nu=1$と$1+2\pi/\Delta$の遷移行列を比べ、$\nu=2$で独立な標本の間の正則化最適輸送（$\varepsilon=0.5$、$300$点、$200$回）と、同じ個体を追った対の回転の量を比べる。OU過程は厳密な遷移分布で生成した（シード$20261240$）。合否の基準は実行の前に\texttt{verify/sim\_ch09.py}に書き、すべて満たした。
+
+\begin{center}\small
+\captionof{table}{E7の結果（SEは標準誤差）}\label{tab:09-e7}
+\begin{tabular}{lccc}
+\toprule
+量 & 理論値 & 推定値 & SE \\
+\midrule
+$\E[X_1(t)X_2(t+0.4)]$、$\nu=0$ & 0 & 0.0012 & 0.0011 \\
+同、$\nu=2$ & 0.2404 & 0.2415 & 0.0012 \\
+同、$\nu=7$ & 0.1123 & 0.1135 & 0.0011 \\
+回転の量（同じ個体の対、$\nu=2$） & 0.5104 & 0.5068 & 0.0033 \\
+回転の量（最適輸送、独立な標本） & 0 & $-0.0005$ & 0.0004 \\
+\bottomrule
+\end{tabular}
+\end{center}
+リヤプノフ方程式の解と$DE_2$の差は$10^{-16}$以下、$\nu=1$と$1+2\pi/\Delta$の遷移行列の差は$4\times10^{-16}$以下だった。後者は、固定間隔の観測では$\nu$が$2\pi/\Delta$の整数倍だけ決まらないこと（\cref{rei:08-rot}）を、同じ個体を追っても残る不定性として示している。
+
+\begin{summarybox}
+\begin{itemize}
+\item 1次元で流れが$0$（境界条件から出る）なら、$2bp=(ap)'$。$a$が分かれば$b$が決まる。$b$が分かっても$a$は積分定数だけ自由（\cref{thm:09-flux}）。
+\item 定常方程式を解く密度が定常分布になるには、爆発しない条件などが要る（\cref{meidai:09-real}、\cref{cex:09-explode,cex:09-unbounded}）。
+\item $(b,a)$を定数倍しても定常分布は同じ。多次元では発散のない流れ$\tilde J/p$を足せる（\cref{meidai:09-scale,meidai:09-divfree}）。
+\item 雑音の大きさ$D$が既知でドリフトが$L^2(m)$に入るなら、周辺分布の時系列が決めるのは、ドリフトの勾配場の閉包への射影だけ（\cref{thm:09-proj}）。$D$が未知でドリフトが$L^2(m)$の中で自由、かつ$\nabla\log p_t\in L^2(m)$なら、$D$も決まらない（\cref{meidai:09-D}）。
+\item 生存者だけの断面に流れ$0$の公式を当てると、ドリフトを誤る（\cref{sec:09-one}の両端吸収の例）。
+\item ポテンシャルが滑らかで勾配が有界かつリプシッツの勾配型なら、道の密度（雑音だけの過程に対するもの）は、端点の関数と、各時刻の位置の関数の時間積分で書ける（\cref{thm:09-factor}）。勾配型は観測から確かめられない仮定である（\cref{rei:09-radial}）。
+\item 増殖の項があると、移動と増殖はさらに分けられない。総数が測れ、境界で流れが消えるなら、増殖率の集団平均が決まる（\cref{meidai:09-growth}）。
+\item 雑音が場所で変わると$-\log p_{\mathrm s}$はポテンシャルでない（\cref{rei:09-mult}）。同じ分布の間の最適輸送は対称で、回転を作らない（\cref{meidai:09-sym}）。
+\end{itemize}
+訳語：marginal distribution 周辺分布、probability flux 確率流、relative entropy 相対エントロピー、optimal transport 最適輸送、Wasserstein distance ワッサーシュタイン距離、scheme スキーム。
+\end{summarybox}
+
+\section{演習}
+\begin{enshu}\label{enshu:09-A1}\Nan{A}（目安10分。道具：\cref{thm:09-flux}、\cref{meidai:09-real}）\quad
+$(0,\infty)$の上の$\dd X=b(X)\,\dd t+\sqrt{2X}\,\dd W$の定常密度が$p(x)=xe^{-x}$で、流れは$0$とする。$b$を求め、実際に定常分布になる条件\cref{eq:09-nonexp}を確かめよ。$a=2cx$（$c>0$）とした場合はどうなるか。
+\end{enshu}
+\begin{enshu}\label{enshu:09-A2}\Nan{A}（目安10分。道具：\cref{kei:09-linear}）\quad
+2次元の$\dd X=AX\,\dd t+\sqrt2\,\dd W$の定常分布が$\Normal(0,\mathrm{diag}(1,2))$である。あり得る実行列$A$をすべて書け。
+\end{enshu}
+\begin{enshu}\label{enshu:09-A3}\Nan{A}（目安10分。道具：\cref{eq:09-growth}）\quad
+1次元で$D=1$、数密度が定常な$\Normal(0,1)$の密度$\rho$に比例するとする。$b=-2x$と組になる増殖率$g$を求め、$\int g\rho=0$を確かめよ。
+\end{enshu}
+\begin{enshu}\label{enshu:09-B1}\Nan{B}（目安20分。道具：\cref{meidai:09-ou}）\quad
+$\dd X=-\theta X\,\dd t+\sqrt{2D}\,\dd W$で$X_0\sim\Normal(0,5)$。時刻$1$と$2$の分散が$3$と$2$だった。$\theta$と$D$を求めよ。
+\end{enshu}
+\begin{enshu}\label{enshu:09-B2}\Nan{B}（目安25分。道具：\cref{thm:09-flux,meidai:09-real}）\quad
+$b(x)=-x$、$a(x)=2(1+x^2)$の定常密度を求め、$\abs X\le1$の定常確率を求めよ。$-\log p_{\mathrm s}$と$U=x^2/2$を比べ、定常分布の分散が有限かを判定せよ。
+\end{enshu}
+\begin{enshu}\label{enshu:09-B3}\Nan{B}（目安20分。道具：JKOスキーム\cref{eq:09-jko}）\quad
+$\Psi=x^2/2$、$D=1$、$h=0.5$、$\rho_0=\Normal(3,4)$として、正規分布の中で\cref{eq:09-jko}を1回行え。OU過程の厳密な$m_{0.5},v_{0.5}$と比べよ。
+\end{enshu}
+\begin{enshu}\label{enshu:09-B4}\Nan{B}（目安20分。道具：\cref{meidai:09-sym}）\quad
+2点$x_1,x_2$、両方の周辺が$(1/2,1/2)$、費用が$C_{11}=C_{22}=0$、$C_{12}=C_{21}=c>0$のとき、\cref{eq:09-ot}の最小点を具体的に求めよ。$\varepsilon\to0$と$\varepsilon\to\infty$の極限も述べよ。
+\end{enshu}
+\needspace{6\baselineskip}
+\begin{enshu}\label{enshu:09-C1}\Nan{C}（目安60分。道具：線形SDE、\cref{thm:09-proj}）\quad
+\cref{eq:09-rot}を考える。(1) 定常分布を求め、それが$\nu$によらないことを示せ。(2) 定常な解で$\E[X_1(t)X_2(t+\tau)]$（$\tau\ge0$）を求めよ。(3) 定常な解を間隔$\Delta$で観測するとき、観測の法則が同じになる$\nu'$をすべて求めよ。(4) $X_0\sim\Normal(0,v_0E_2)$のとき、すべての時刻の周辺分布が$\nu$によらないことを示せ。
+\end{enshu}
+\begin{enshu}\label{enshu:09-C2}\Nan{C}（目安60分。道具：\cref{thm:09-factor}）\quad
+\cref{thm:09-factor}の仮定に加えて、$\partial_t\Psi$と$\Delta\Psi$が有界で、$\int\abs x\,\mu_0(\dd x)<\infty$とする。
+$Q$を道の空間の確率で、すべての$t$で$X_t$の分布が$P$と同じで、$H(Q\mid R)<\infty$とする。$H(Q\mid R)=H(Q\mid P)+H(P\mid R)$を示し、$P$が最小で、等号は$Q=P$のときに限ることを結論せよ。
+\end{enshu}
+\begin{enshu}\label{enshu:09-C3}\Nan{C}（目安40分。道具：伊藤の公式、\cref{thm:09-flux,meidai:09-real}）\quad
+区間$(0,1)$の両端で吸収される$\dd X=\dd W$を考える。$X_0$の密度は$\frac\pi2\sin\pi x$、$\tau$は端に達する時刻とする。(1) $\Prob(\tau>t)$と、$\tau>t$の下での$X_t$の密度を求めよ。(2) その密度と$a=1$を流れ$0$の公式に入れて得るドリフトを求めよ。(3) 真のドリフト$0$の確率流を計算し、\cref{thm:09-flux}のどの仮定が壊れているかを述べよ。(4) (2)のドリフトをもつ死滅のないSDEが同じ密度を定常分布にもつことを確かめ、断面のデータに何を足せば2つを区別できるかを述べよ。
+\end{enshu}
+\begin{enshu}\label{enshu:09-D1}\Nan{D}（数時間。計算機を使う）\quad
+\cref{eq:09-rot}から時刻$0$と$\Delta$の独立な標本を作り、時刻$0$の標本を$x_i$、時刻$\Delta$の標本を$y_j$（各$n$個、重みは$1/n$）、費用を$\abs{x_i-y_j}^2$として、シンクホーンの反復で輸送の行列$P$を求め、回転の量$\sum_{ij}P_{ij}(x_{i1}y_{j2}-x_{i2}y_{j1})$を$\nu$、$\varepsilon$、$n$を変えて調べよ。定常でない初期分布（$\Normal((2,0),0.5E_2)$など）にすると何が変わるか。どんな追加の測定があれば$\nu$が決まるかを、理由とともに述べよ。
+\end{enshu}

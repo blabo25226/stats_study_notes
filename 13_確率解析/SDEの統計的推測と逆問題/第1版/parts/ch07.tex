@@ -1,0 +1,833 @@
+% 第4章と第5章は後で書くので、章番号を 7 にそろえる
+\setcounter{chapter}{6}
+\chapter{状態空間モデルとフィルタリング}\label{ch:07}
+
+知りたい量が直接は測れず、それに雑音や変形が加わった記録だけが手に入ることは多い。遺伝子が転写中かどうかは見えず、蛍光の明るさが見える。分子の濃度は見えず、露光のあいだの光の量が見える。第6章では、この「直接は見えない」場合のうち、線形で正規のものを1つ扱い、拡大した状態を使って尤度を計算した。この章ではその計算を一般の形にする。扱う問いは2つである。観測の列から、各時刻の隠れた状態をどう推し量るか。そして、母数の尤度をどう計算し、事後分布からどう標本を取るか。
+
+答えは段階を踏む。まず、隠れた状態がマルコフ過程で、観測が各時刻の状態だけから条件つき独立に決まる、という形を定める。この形なら、予測と更新を交互に繰り返すことで、状態の分布が1時刻ずつ計算できる。この計算に現れる積分が、有限個の状態なら和になり、線形で正規なら平均と分散の更新になる。どちらでもないときは、乱数で作った粒子で積分を近似する。粒子で計算した尤度は近似だが、その期待値はちょうど尤度に一致する。この性質だけから、粒子の数が少なくても正しい事後分布を不変にするマルコフ連鎖モンテカルロ法（MCMC）が作れる。最後に、尤度を計算せずに模擬データとの比較で推測する方法と、その限界を見る。
+
+\begin{goalbox}
+\begin{enumerate}
+\item 状態空間モデルの予測、更新、平滑化の再帰式を、どの等号で条件つき独立を使ったかを言いながら導ける。
+\item 有限状態の前向き計算を、桁落ちを防ぐ正規化つきで実行できる。
+\item カルマンフィルタを導き、尤度を予測誤差に分解して計算できる。
+\item 粒子フィルタの尤度推定量が不偏であることを証明し、対数尤度は不偏でないことを説明できる。
+\item 不偏な尤度推定量を使うメトロポリス・ヘイスティングス法が、正しい事後分布を不変にする理由を説明できる。
+\item 近似ベイズ計算と合成尤度が、何を目標分布にしているかを言える。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad 第6章。PR2 第3章（条件付き期待値、独立性補題、密度がある場合の条件付き期待値）と第9章（多次元正規分布）。PR3 第5章（マルコフ連鎖、メトロポリス・ヘイスティングス核）。PR4 第7章（線形確率微分方程式）。この冊の第2章、第4章、第5章の結果は使わない。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{この章の記号}\label{tab:07-symbols}
+\begin{tabular}{L{36mm}L{116mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$T$ & 観測の回数（時刻は$t=0,1,\dots,T$）。第1章などの$T$（観測期間の長さ）とは別 \\
+$X_t$、$Y_t$、$y_{1:t}$ & 隠れた状態、観測、観測値の列$(y_1,\dots,y_t)$ \\
+$p_0$、$f_t$、$g_t$ & 初期密度、遷移密度、観測の密度。$\mu$（状態）と$\nu$（観測）は基準の測度（$\nu$は回転の角速度とは別） \\
+$\alpha_t$、$\hat\alpha_t$、$c_t$ & 前向きの量、正規化した前向きの量、正規化の定数（ドリフトの母数$\alpha$とは別） \\
+$B_t(x)$ & $p(y_{t+1:T}\mid X_t=x)$ \\
+$m_t$、$P_t$ / $m_{t|s}$、$P_{t|s}$ & フィルタの平均と共分散 / $y_{1:s}$を使った平均と共分散 \\
+$F_t$、$H_t$、$Q_t$、$R_t$ & 線形ガウスの遷移の行列、観測の行列、状態の雑音と観測雑音の共分散行列 \\
+$v_t$、$S_t$、$K_t$、$G_t$ & 予測誤差（新息）、その共分散行列、カルマンゲイン、平滑化の係数行列 \\
+$c_t$、$d_t$（\cref{sec:07-kalman}） & 線形モデルの状態と観測の式の切片（この$c_t$は前向き計算の正規化の定数とは別） \\
+$\varphi_r(\cdot;m,S)$ & 平均$m$、共分散行列$S$の$r$次元正規密度（添字と引数のある$\varphi_1$、$\varphi_r$、$\varphi_k$は密度で、下の$\varphi$とは別） \\
+$N$、$w_t^i$、$\bar w_t$、$\hat w_t^i$ & 粒子の数、重み、重みの平均、正規化した重み（ブラウン運動$W$とは別） \\
+$a_t^i$、$\hat L_N$、$L$ & 親の番号、尤度の推定量、尤度 \\
+$\theta$ & オルンシュタイン・ウーレンベック（OU）過程の平均回帰の速さ。\cref{sec:07-pmmh,sec:07-abc}では一般の母数（多次元でもよい） \\
+$\pi$、$q$、$\lambda$ & 事前密度、提案の密度、母数の空間の基準の測度（ハザードの$\lambda$とは別） \\
+$h$、$\varphi$ & $\Delta$だけ先へ進むときの$h=(1-e^{-\theta\Delta})/\theta$、OU過程の$e^{-\theta\Delta}$（第6章の$\phi$と同じ量） \\
+$\omega$、$s$ & 観測雑音の標準偏差、\cref{sec:07-pmmh}の対数尤度の誤差の標準偏差 \\
+$Z$、$R$、$s$、$V$ & この表にない意味でも使うときは、その場で定義する（$Z$は規格化定数など、$R$は受理の比、$s$は要約統計量、$V$は分散） \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\section*{証明なしに使う事実}
+\begin{itemize}
+\item PR2 定理3.14（独立性補題）：$U$が$\mathcal G$-可測、$V$が$\mathcal G$と独立で、$\varphi(U,V)$が可積分なら、$\E[\varphi(U,V)\mid\mathcal G]=\Phi(U)$、$\Phi(u)=\E\varphi(u,V)$。
+\item PR2 命題3.18：$(X,Y)$が$\sigma$有限な測度の積に関する密度$p(x,y)$をもち、$h(X)$が可積分なら、$\E[h(X)\mid Y]$は$\int h(x)p(x,y)\mu(\dd x)/p(y)$で与えられる。
+\item PR2 系9.3と定理9.6：独立なガウスベクトルを並べるとガウスベクトルで、その1次変換もガウスベクトルである。並べたものがガウスベクトルで共分散が$0$なら独立である。
+\item PR3 定義5.28と定理5.29：メトロポリス・ヘイスティングス核は、目標の分布と詳細釣り合いをみたし、それを不変にする。
+\item PR4 定理7.4と補題7.3：加法的な雑音の線形SDEの解の表示と、確定的な被積分関数の確率積分が正規で、過去と独立になること。
+\end{itemize}
+
+\section{雑音の向こうの状態を1刻みだけ推し量る}\label{sec:07-intro}
+遺伝子の転写が止まっている（$X=0$）か、動いている（$X=1$）かを考える。装置が測るのは蛍光の明るさで、暗い（$Y=0$）か明るい（$Y=1$）かの2値だとする。時刻$1$刻みのあいだに、止まっていた遺伝子は確率$0.2$で動き出し、動いていた遺伝子は確率$0.4$で止まる。明るいと記録する確率は、止まっていれば$0.1$、動いていれば$0.7$である（背景光と、転写の産物がすぐには光らないことを表す）。最初は$\Prob(X_0=1)=0.5$とし、時刻$1$に「明るい」が観測された。$X_1=1$の確率はいくらか。
+
+まず、観測を見る前に状態を\emphx{予測}する。$X_0$で場合分けして
+\[
+\Prob(X_1=1)=0.5\times0.2+0.5\times0.6=0.4,\qquad\Prob(X_1=0)=0.6 .
+\]
+次に、観測を見て\emphx{更新}する。ベイズの定理より、同時確率は$\Prob(X_1=1,Y_1=1)=0.4\times0.7=0.28$、$\Prob(X_1=0,Y_1=1)=0.6\times0.1=0.06$で、和は$\Prob(Y_1=1)=0.34$である。よって
+\[
+\Prob(X_1=1\mid Y_1=1)=\frac{0.28}{0.34}=\frac{14}{17}\approx0.82 .
+\]
+明るい観測を1回見ただけで、動いている確率は$0.4$から$0.82$に上がる。同時に、$\Prob(Y_1=1)=0.34$は、この観測値の確率、すなわち尤度の1因子である。予測、更新、尤度の3つが1回の計算でそろった。時刻$2$では、更新した分布$14/17$を出発点に同じことを繰り返す。この章の計算は、すべてこの形の繰り返しである。
+
+\section{状態空間モデルと3つの再帰}\label{sec:07-model}
+上の例で使った約束は2つある。次の状態の確率は今の状態だけで決まること（マルコフ性）と、観測の確率はその時刻の状態だけで決まることである。後者があるから、$\Prob(X_1=1,Y_1=1)$を$0.4\times0.7$と書けた。これを一般の形で定める。状態や観測が実数でも離散でも同じ式になるように、基準の測度$\mu$（状態の空間）、$\nu$（観測の空間）に関する密度で書く。離散なら$\mu$は数え上げの測度で、積分は和である。
+
+\begin{teigi}[状態空間モデル]\label{def:07-ssm}
+状態の空間と観測の空間を$\sigma$有限な測度$\mu$、$\nu$をもつ可測空間とする。$p_0(x_0)$は確率密度、$f_t(x'\mid x)$は各$x$で$x'$の確率密度、$g_t(y\mid x)$は各$x$で$y$の確率密度で、どれも変数の組について可測とする。$(X_0,\dots,X_T,Y_1,\dots,Y_T)$の密度が
+\begin{equation}\label{eq:07-joint}
+p(x_{0:T},y_{1:T})=p_0(x_0)\prod_{t=1}^Tf_t(x_t\mid x_{t-1})\,g_t(y_t\mid x_t)
+\end{equation}
+のとき、これを\emphx{状態空間モデル}（state space model）という。状態の列が有限個の値をとるマルコフ連鎖の場合を\emphx{隠れマルコフモデル}（hidden Markov model）という。
+\end{teigi}
+
+\cref{eq:07-joint}の形は、状態がマルコフであることと、状態の列を与えると観測が互いに独立で、$Y_t$の分布が$X_t$だけで決まること（\emphx{条件つき独立}）の両方を表している（\cref{fig:07-ssm}）。観測の列そのものは、一般にはマルコフではない。第6章の区間平均がその例である。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[font=\small,>={Stealth},
+  s/.style={circle,draw=bkblue,minimum size=10mm,inner sep=0pt},
+  o/.style={rectangle,draw=bkred,minimum size=8mm}]
+\foreach \i/\x in {0/0,1/3,2/6,3/9}{\node[s] (x\i) at (\x,1.6) {$X_\i$};}
+\foreach \i/\x in {1/3,2/6,3/9}{\node[o] (y\i) at (\x,0) {$Y_\i$};}
+\draw[->] (x0)--node[above]{$f_1$}(x1); \draw[->] (x1)--node[above]{$f_2$}(x2); \draw[->] (x2)--node[above]{$f_3$}(x3);
+\draw[->] (x1)--node[right]{$g_1$}(y1); \draw[->] (x2)--node[right]{$g_2$}(y2); \draw[->] (x3)--node[right]{$g_3$}(y3);
+\node[anchor=west] at (10,1.6) {隠れた状態};
+\node[anchor=west] at (10,0) {観測};
+\end{tikzpicture}
+\caption{状態空間モデル。矢印は「右または下の量の分布が、矢印の元だけで決まる」ことを表す。$Y_t$へ向かう矢印は$X_t$からの1本だけである。}
+\label{fig:07-ssm}
+\end{figure}
+
+\subsection{この形に当てはまるものと、当てはまらないもの}
+\noindent\textbf{当てはまる例。}OU過程を間隔$\Delta$で雑音つきに観測する$Y_t=X_{t\Delta}+\varepsilon_t$（$\varepsilon_t$は独立で過程とも独立）は、$f_t$がOU過程の遷移密度、$g_t$が正規密度の状態空間モデルである。
+
+\noindent\textbf{当てはまらない例。}第6章の区間平均に雑音を加えた観測$Y_t=J_t/\Delta+\varepsilon_t$（$\varepsilon_t\sim\Normal(0,\omega^2)$は独立で過程とも独立、$\omega>0$）で、状態を区間の終わりの値$X_{t\Delta}$だけにすると当てはまらない。$J_t$の条件つき分布は、区間の両端の値の両方に依存する。\cref{meidai:06-step}の正規性から
+\[
+\E[J_t\mid X_{(t-1)\Delta},X_{t\Delta}]=hX_{(t-1)\Delta}+\frac{Q_{XJ}}{Q_{XX}}(X_{t\Delta}-\varphi X_{(t-1)\Delta}),\qquad\frac{Q_{XJ}}{Q_{XX}}=\frac{1-\varphi}{\theta(1+\varphi)}
+\]
+で、$X_{(t-1)\Delta}$の係数は$h-\varphi h/(1+\varphi)=h/(1+\varphi)\ne0$である。したがって$X_{t\Delta}$を与えても$Y_t$は$X_{(t-1)\Delta}$によるので、$g_t(y\mid x_t)$の形には書けない。状態を$(X_{t\Delta},J_t)$に広げれば当てはまる。
+
+\noindent\textbf{状態を広げると当てはまる例。}観測雑音に相関のある成分があり、$Y_t=X_t+\varepsilon_t+\zeta_t$、$\varepsilon_t=\rho\varepsilon_{t-1}+\xi_t$（$\varepsilon_0,\xi_1,\zeta_1,\xi_2,\zeta_2,\dots$は互いに独立な平均$0$の正規で分散は正、全体として$X$と独立）とする。状態を$X_t$だけにすると、$\rho\ne0$では観測が条件つき独立にならず当てはまらない。状態を$(X_t,\varepsilon_t)$に広げれば、$X$がマルコフのとき状態はマルコフで、$g_t(y\mid x,e)$は平均$x+e$、分散$\Var(\zeta_t)$の正規密度になる。$\zeta_t$がない場合は、$Y_t$が状態の決まった関数なので密度$g_t$がなく、\cref{def:07-ssm}の形では扱えない（分布で書く形への拡張が要る）。ただし線形で正規なら、\cref{thm:07-kalman}は予測誤差の共分散が正則である限りそのまま使える。第6章でも、状態の選び方で当てはまるかが決まる。何を状態に含めるかは、モデルを作る人が決める。
+
+\subsection{予測と更新}
+次の3つの分布を区別する。$y_{1:t-1}$を与えた$X_t$の分布（\emphx{予測}）、$y_{1:t}$を与えた$X_t$の分布（\emphx{フィルタ}、filtering distribution）、全部の観測$y_{1:T}$を与えた$X_t$の分布（\emphx{平滑化}、smoothing distribution）である。$p(y_{1:t})$は$y_{1:t}$の周辺密度、条件つき密度は同時密度と周辺密度の比とする。$0<p(y_{1:t})<\infty$がすべての$t$で成り立つ観測列の全体を$A$と書く。$p(y_{1:t})=0$となる観測列の確率は$\int_{\{p=0\}}p\,\dd\nu^t=0$で、密度は積分が$1$だから$p(y_{1:t})=\infty$も零集合でしか起きない。よって$\Prob(Y_{1:T}\in A)=1$である。こうして作った条件つき密度で積分した量は、PR2 命題3.18より条件付き期待値の版になる。
+
+\begin{meidai}[予測・更新・尤度の再帰]\label{prop:07-filter}
+枠組みは$T$が有限の場合（漸近は考えない）。(H1) モデルは\cref{def:07-ssm}の形。(H2) $y_{1:T}\in A$。このとき$t=1,\dots,T$について、
+\begin{align}
+p(x_t\mid y_{1:t-1})&=\int f_t(x_t\mid x_{t-1})\,p(x_{t-1}\mid y_{1:t-1})\,\mu(\dd x_{t-1}),\label{eq:07-predict}\\
+p(y_t\mid y_{1:t-1})&=\int g_t(y_t\mid x_t)\,p(x_t\mid y_{1:t-1})\,\mu(\dd x_t),\label{eq:07-marg}\\
+p(x_t\mid y_{1:t})&=\frac{g_t(y_t\mid x_t)\,p(x_t\mid y_{1:t-1})}{p(y_t\mid y_{1:t-1})},\label{eq:07-update}
+\end{align}
+（$t=1$では$p(x_0\mid y_{1:0})=p_0(x_0)$）。尤度は$L=p(y_{1:T})=\prod_{t=1}^Tp(y_t\mid y_{1:t-1})$である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+まず、時刻$t$までの変数の密度が
+\[
+p(x_{0:t},y_{1:t})=p_0(x_0)\prod_{s\le t}f_s(x_s\mid x_{s-1})\,g_s(y_s\mid x_s)
+\]
+であることを確かめる。\cref{eq:07-joint}を$y_T$、$x_T$の順に積分すると、$\int g_T\,\nu(\dd y_T)=1$、$\int f_T\,\mu(\dd x_T)=1$（すべて非負なのでトネリの定理で順序は自由）だから、最後の因子の組が消える。これを$t+1$まで繰り返す。
+
+次に\cref{eq:07-predict}。$(x_{0:t},y_{1:t-1})$の密度は、上の式で$g_t$を$y_t$について積分した
+\[
+p(x_{0:t},y_{1:t-1})=p(x_{0:t-1},y_{1:t-1})\,f_t(x_t\mid x_{t-1})
+\]
+である。\textbf{この等号が「$X_{t-1}$を与えると、$X_t$は過去の観測によらない」}を表す。$x_{0:t-2}$を積分して$p(y_{1:t-1})$で割り、$x_{t-1}$を積分すれば\cref{eq:07-predict}になる。
+
+更新では、同じ積分の操作から
+\[
+p(x_t,y_{1:t})=p(x_t,y_{1:t-1})\,g_t(y_t\mid x_t)
+\]
+が成り立つ。\textbf{この等号が「$X_t$を与えると、$Y_t$は過去の観測によらない」}を表す。両辺を$p(y_{1:t-1})$で割ると
+\[
+p(x_t\mid y_{1:t})\,p(y_t\mid y_{1:t-1})=g_t(y_t\mid x_t)\,p(x_t\mid y_{1:t-1}),
+\]
+ここで$p(y_t\mid y_{1:t-1})=p(y_{1:t})/p(y_{1:t-1})$である。$x_t$で積分すると左辺の$p(x_t\mid y_{1:t})$の積分が$1$なので\cref{eq:07-marg}を得て、割れば\cref{eq:07-update}になる。$p(y_{1:T})$は比の積$\prod p(y_{1:t})/p(y_{1:t-1})$である（$p(y_{1:0})=1$）。
+\end{proof}
+\noindent\textbf{具体例。}\cref{sec:07-intro}は、$t=1$で$p(x_1\mid y_{1:0})=(0.6,0.4)$、$p(y_1)=0.34$、$p(x_1\mid y_1)=(3/17,14/17)$である。
+
+2つの操作の役割は違う。予測\cref{eq:07-predict}は、前の時刻の分布を遷移密度で混ぜ合わせる操作で、状態が動くぶん分布は広がりやすい。更新\cref{eq:07-update}は、観測の密度$g_t$を掛けて正規化する操作で、観測と合う状態の重みを増やす。分母$p(y_t\mid y_{1:t-1})$は正規化の定数であると同時に、尤度の$t$番目の因子である。また、次の時刻の計算に必要な過去の情報は、フィルタ分布$p(x_{t-1}\mid y_{1:t-1})$だけである。観測が何個たまっても、保存するのは状態の空間の上の関数1つでよい。
+
+\subsection{平滑化}
+時刻$t$の状態には、後の観測も情報を持つ。後ろから順に計算する。
+
+\begin{meidai}[平滑化の再帰]\label{prop:07-smooth}
+(H1)、(H2)は\cref{prop:07-filter}と同じ。$t=T-1,\dots,0$について
+\begin{equation}\label{eq:07-smooth}
+p(x_t\mid y_{1:T})=p(x_t\mid y_{1:t})\int\frac{f_{t+1}(x_{t+1}\mid x_t)\,p(x_{t+1}\mid y_{1:T})}{p(x_{t+1}\mid y_{1:t})}\,\mu(\dd x_{t+1})
+\end{equation}
+（分母が$0$の$x_{t+1}$は積分から除く。$p(x_0\mid y_{1:0})=p_0$）。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$B_{t+1}(x_{t+1})=p(y_{t+2:T}\mid x_{t+1})$、すなわち\cref{eq:07-joint}の$t+2$以降の因子を$x_{t+2:T}$で積分したものとする（$t=T-1$なら$1$）。これは$x_t$を含まない。同時密度を$x$の残りで積分すると
+\[
+p(x_t,x_{t+1},y_{1:T})=p(x_t,y_{1:t})\,f_{t+1}(x_{t+1}\mid x_t)\,g_{t+1}(y_{t+1}\mid x_{t+1})\,B_{t+1}(x_{t+1}).
+\]
+ここで、後の観測は$x_{t+1}$を通してだけ$x_t$とつながることを使っている。$G(x_{t+1})=g_{t+1}(y_{t+1}\mid x_{t+1})B_{t+1}(x_{t+1})\,p(y_{1:t})/p(y_{1:T})$とおくと
+\[
+p(x_t,x_{t+1}\mid y_{1:T})=p(x_t\mid y_{1:t})f_{t+1}(x_{t+1}\mid x_t)G(x_{t+1}).
+\]
+$x_t$で積分すると、\cref{eq:07-predict}より$p(x_{t+1}\mid y_{1:T})=p(x_{t+1}\mid y_{1:t})\,G(x_{t+1})$である。$p(x_{t+1}\mid y_{1:t})>0$の所では$G$を割り算で表して上の式に入れる。$p(x_{t+1}\mid y_{1:t})=0$の所では、$\int p(x_t\mid y_{1:t})f_{t+1}\mu(\dd x_t)=0$より$p(x_t\mid y_{1:t})f_{t+1}=0$（$\mu$-a.e.）なので、同時密度も$0$である。$x_{t+1}$で積分すると\cref{eq:07-smooth}になる。
+\end{proof}
+
+予測、更新、平滑化のどれも、状態の空間の積分が1回ずつ必要である。これを正確に実行できるのは、状態が有限個の場合と、線形で正規の場合（と、少数の特別な場合）である。その前に、条件つき独立を外すと何が起きるかを見ておく。
+
+\begin{hanrei}[観測の雑音が共有されると、再帰は誤る]\label{cex:07-common}
+$X_0=X_1=X_2$は一様な$\{0,1\}$値（遷移は恒等）、$Z$は確率$1/4$で$1$、それ以外は$0$の独立な変数とし、$Y_t=X_t+Z$（$\bmod 2$）とする。各時刻の$(X_t,Y_t)$の組を見ると、$\Prob(Y_t=x\mid X_t=x)=3/4$、状態はマルコフである。外れるのは条件つき独立だけで、$X$を与えても$Y_1$と$Y_2$は同じ$Z$を通して結びつく。$Y_1=Y_2$がいつも成り立つので$\Prob(Y_1=0,Y_2=0)=\Prob(Y_1=0)=1/2$である。一方、\cref{prop:07-filter}の再帰が計算する値は$\frac12\{(3/4)^2+(1/4)^2\}=5/16$で、一致しない。
+\end{hanrei}
+
+\subsection{事象の有無も観測である}
+細胞の分裂や死のような事象も、観測の中に入れられる。時刻$t$の記録が、「事象が起きたか」$d_t\in\{0,1\}$と、起きていないときの測定値$z_t$の組だとする。状態が$x$の細胞がその刻みで死ぬ確率を$h_d(x)$、生きている細胞の測定値の密度を$q(z\mid x)$とすると、
+\[
+g_t(y_t\mid x)=h_d(x)\ \ (d_t=1),\qquad g_t(y_t\mid x)=\{1-h_d(x)\}\,q(z_t\mid x)\ \ (d_t=0)
+\]
+とおけば、同じ再帰がそのまま使える（死んだ後は記録を終える）。
+
+\begin{rei}[生き残ったという情報]\label{rei:07-event}
+\cref{sec:07-intro}で状態を「健康」$0$、「ストレス下」$1$と読み替え、予測が$(0.5,0.5)$、死亡の確率が$h_d=(0.05,0.4)$とする。「この刻みを生き延びた」という情報だけで、更新は$(0.475,0.3)$を正規化した$(0.613,0.387)$になる。さらに明るい（$q(1\mid 0)=0.1$、$q(1\mid1)=0.7$）と測れば$(0.0475,0.21)$を正規化した$(0.184,0.816)$になる。生存の因子を忘れて測定値だけで更新すると$(0.125,0.875)$で、健康な確率を小さく見積もる。生き残った細胞の記録をそのまま「普通の細胞の記録」とみなすことは、この因子を捨てることである。
+\end{rei}
+
+事象を含む生存モデルとしての使い方はSV4（予定）で扱う。連続時間で事象の列を観測するフィルタはPR7で扱う予定である。
+
+\section{有限個の状態：前向き計算}\label{sec:07-discrete}
+状態が$\{1,\dots,K\}$の値をとり、遷移確率$P_{ij}$が時刻によらないとする。尤度を定義どおりに書くと
+\[
+L=\sum_{x_0,\dots,x_T}p_0(x_0)\prod_{t=1}^TP_{x_{t-1}x_t}\,g_t(y_t\mid x_t)
+\]
+で、和の項は$K^{T+1}$個ある。$K=2$、$T=100$でも$10^{30}$を超える。しかし、$x_0$の和は最初の2因子だけに、$x_1$の和はその次の因子だけに関わるので、内側から順に和をとれる。
+\[
+\alpha_t(j)=p(y_{1:t},X_t=j)
+\]
+とおくと、$\alpha_0(j)=p_0(j)$で、和の順序の入れ替えから次が出る。
+
+\begin{meidai}[前向き計算と正規化]\label{prop:07-forward}
+(H1) $K$状態の隠れマルコフモデル。(H2) $y_{1:T}$で、すべての$t$について$\sum_j\alpha_t(j)>0$。このとき
+\[
+\alpha_t(j)=g_t(y_t\mid j)\sum_{i=1}^K\alpha_{t-1}(i)P_{ij},\qquad L=\sum_{j=1}^K\alpha_T(j)
+\]
+で、計算量は$O(TK^2)$である。さらに、$\hat\alpha_0=p_0$から
+\[
+a_t(j)=g_t(y_t\mid j)\sum_i\hat\alpha_{t-1}(i)P_{ij},\qquad c_t=\sum_ja_t(j),\qquad\hat\alpha_t(j)=\frac{a_t(j)}{c_t}
+\]
+と定めると、$\hat\alpha_t(j)=\Prob(X_t=j\mid y_{1:t})$、$c_t=p(y_t\mid y_{1:t-1})$、$\alpha_t=c_1\cdots c_t\,\hat\alpha_t$、$\log L=\sum_{t=1}^T\log c_t$が成り立つ。\ \Shoumei
+\end{meidai}
+\begin{proof}
+定義の式を$t$まで書き、$x_t=j$を固定して残りの和をとる。$x_{t-1}=i$を固定した内側の和は$\alpha_{t-1}(i)$そのもので、残りの因子は$P_{ij}g_t(y_t\mid j)$である。$i$で加えて再帰式を得る。$L=p(y_{1:T})=\sum_j\alpha_T(j)$。和は各時刻で$K\times K$回の掛け算なので$O(TK^2)$である。
+
+正規化した量については、$\alpha_{t-1}=c_1\cdots c_{t-1}\hat\alpha_{t-1}$を帰納法の仮定とすると、再帰式より$\alpha_t=c_1\cdots c_{t-1}a_t=c_1\cdots c_t\,\hat\alpha_t$である（(H2)より$c_t>0$）。$\sum_j\hat\alpha_t(j)=1$だから$\sum_j\alpha_t(j)=c_1\cdots c_t=p(y_{1:t})$で、$c_t=p(y_{1:t})/p(y_{1:t-1})$、$\hat\alpha_t(j)=\alpha_t(j)/p(y_{1:t})$が出る。最後の式は$L=c_1\cdots c_T$の対数である。
+\end{proof}
+
+正規化をするのは、$\alpha_t$が$t$とともに指数的に小さくなるためである。たとえば1刻みの因子がおよそ$0.3$で$T=2000$なら$L\approx10^{-1046}$で、倍精度の浮動小数点数の下限（およそ$10^{-308}$）より小さく、そのまま計算すると$0$になる。$\hat\alpha_t$は確率分布なので下限に達することがなく、尤度の対数は$\log c_t$の和で復元できる。
+
+平滑化は\cref{prop:07-smooth}の積分が和になる。$\hat\alpha_t$（フィルタ）と予測$\pi_{t+1}(j)=\sum_i\hat\alpha_t(i)P_{ij}$を保存しておき、$\gamma_T=\hat\alpha_T$から$\gamma_t(i)=\hat\alpha_t(i)\sum_jP_{ij}\gamma_{t+1}(j)/\pi_{t+1}(j)$（$\pi_{t+1}(j)=0$の項は除く）と後ろへ進む。
+
+\noindent\textbf{後ろ向きの計算。}同じ量は、後ろ向きの確率$B_t(i)=p(y_{t+1:T}\mid X_t=i)$からも作れる。$B_T=1$で、次の時刻の状態で場合分けし、条件つき独立を使うと
+\[
+B_t(i)=\sum_jP_{ij}\,g_{t+1}(y_{t+1}\mid j)\,B_{t+1}(j),\qquad p(y_{1:T},X_t=i)=\alpha_t(i)B_t(i).
+\]
+2つめの式は、$X_t=i$を与えると$y_{t+1:T}$が$y_{1:t}$と独立になることを表す。桁落ちを防ぐには$\hat B_t=B_t/(c_{t+1}\cdots c_T)$を使うと、$\hat B_t(i)=\sum_jP_{ij}g_{t+1}(y_{t+1}\mid j)\hat B_{t+1}(j)/c_{t+1}$、$\gamma_t(i)=\hat\alpha_t(i)\hat B_t(i)$となる。\cref{reidai:07-hmm}の観測では、$t=2$の「動」で$\hat B_2=(0.4\times0.9+0.6\times0.3)/c_3=0.54/0.567=0.952$で、$\gamma_2=0.887\times0.952=0.845$と一致する。
+
+\noindent\textbf{母数の推定。}遷移確率や観測の確率が母数$\vartheta$を含むとき、\textbf{確率モデル}は上の隠れマルコフモデル、\textbf{確率関数}は$p_\vartheta(y_{1:T})$、\textbf{尤度}はそれを$\vartheta$の関数とみた$L(\vartheta)$、\textbf{対数尤度}は$\sum_t\log c_t(\vartheta)$である。\textbf{スコア}は$\partial_\vartheta a_t$を再帰の式の微分で計算し、$\partial c_t=\sum_j\partial a_t(j)$、$\partial\hat\alpha_t=(\partial a_t-\hat\alpha_t\,\partial c_t)/c_t$、$\partial\log L=\sum_t\partial c_t/c_t$となる。\textbf{最大化}は数値的に行うか、EMアルゴリズム（正本は既存の教材）を使う。尤度に局所的な最大点が複数ありうること、状態の番号を入れ替えても尤度が同じになることに注意する（番号の入れ替えは第8章の識別可能性の問題である）。
+
+\begin{reidai}[2状態、3時点]\label{reidai:07-hmm}
+\cref{sec:07-intro}のモデルで観測が$y_{1:3}=(1,1,0)$（明るい、明るい、暗い）だった。$\alpha_t$、$c_t$、尤度、フィルタと平滑化の「動いている」確率を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:07-hmm}
+$t=1$は\cref{sec:07-intro}の計算で$\alpha_1=(0.06,\;0.28)$（止、動の順）、$c_1=0.34$、$\hat\alpha_1=(3/17,14/17)$。$t=2$の予測は$\pi_2(\text{動})=\frac{3}{17}\times0.2+\frac{14}{17}\times0.6=\frac9{17}$、$\pi_2(\text{止})=\frac8{17}$。$a_2=(\frac8{17}\times0.1,\ \frac9{17}\times0.7)$で$c_2=7.1/17=0.4176$、$\hat\alpha_2(\text{動})=63/71=0.8873$。$t=3$の予測は$\pi_3(\text{動})=\frac8{71}\times0.2+\frac{63}{71}\times0.6=\frac{39.4}{71}=0.5549$。「暗い」の確率は$(0.9,0.3)$だから$a_3=(28.44/71,\ 11.82/71)$、$c_3=40.26/71=0.5670$、$\hat\alpha_3(\text{動})=0.2936$。正規化しない量は$\alpha_2=(0.016,0.126)$、$\alpha_3=(0.05688,0.02364)$で、尤度は$L=\alpha_3(\text{止})+\alpha_3(\text{動})=0.08052=c_1c_2c_3$である。平滑化は$\gamma_3=\hat\alpha_3$から
+\[
+\gamma_2(\text{動})=0.8873\Bigl(0.4\cdot\frac{0.7064}{0.4451}+0.6\cdot\frac{0.2936}{0.5549}\Bigr)=0.845,\qquad\gamma_1(\text{動})=0.897 .
+\]
+時刻$2$の確率は、フィルタの$0.887$が、後で「暗い」を見たことで$0.845$に下がる。一方、時刻$1$は、次の時刻の「明るい」を見て$0.824$から$0.897$に上がる。
+\end{kaitou}
+
+\section{線形で正規の場合：カルマンフィルタ}\label{sec:07-kalman}
+状態が実数のベクトルで、次の状態も観測も1次式に正規雑音を加えた形なら、予測もフィルタも正規分布になる。分布全体の代わりに、平均と共分散行列だけを更新すればよい。この更新が\emphx{カルマンフィルタ}（Kalman filter。原論文は\cite{kalman1960}、教科書は\cite{sarkka2013}）である。第6章の\cref{meidai:06-kalman}は、状態$(X,J)$が2次元の場合にこの計算をした。ここで次元によらない形を示す。
+
+モデルは
+\begin{equation}\label{eq:07-lg}
+X_t=F_tX_{t-1}+c_t+\eta_t,\qquad Y_t=H_tX_t+d_t+\varepsilon_t\quad(t=1,\dots,T)
+\end{equation}
+で、$X_t\in\R^k$、$Y_t\in\R^r$、$F_t,H_t$は行列、$c_t,d_t$はベクトルとする。どれも確率変数ではない（母数に依存してよい）。記号を
+\begin{equation}\label{eq:07-kf}
+\begin{gathered}
+m_{t|t-1}=F_tm_{t-1}+c_t,\quad P_{t|t-1}=F_tP_{t-1}F_t\transp+Q_t,\\
+v_t=Y_t-H_tm_{t|t-1}-d_t,\quad S_t=H_tP_{t|t-1}H_t\transp+R_t,\quad K_t=P_{t|t-1}H_t\transp S_t^{-1},\\
+m_t=m_{t|t-1}+K_tv_t,\qquad P_t=P_{t|t-1}-K_tS_tK_t\transp
+\end{gathered}
+\end{equation}
+とする（$m_0,P_0$は初期分布の平均と共分散）。$v_t$を\emphx{新息}（innovation）または\emphx{予測誤差}という。
+
+式の意味は、状態も観測も1次元で$H=1$の場合を見るとよい。$m_t=(1-K_t)m_{t|t-1}+K_ty_t$、$K_t=P_{t|t-1}/(P_{t|t-1}+R_t)$で、フィルタの平均は予測と新しい観測の加重平均である。予測が不確か（$P_{t|t-1}$が大きい）なら観測を重く、観測の雑音が大きい（$R_t$が大きい）なら予測を重くする。一般の次元では、$K_t$は予測誤差$v_t$に状態の誤差を回帰したときの係数（共分散を$v_t$の分散で割ったもの）になっている。観測から取り出せる新しい情報が$v_t$だけだから、状態の平均はその分だけ直せばよい。
+
+\begin{teiri}[カルマンフィルタ]\label{thm:07-kalman}
+枠組みは$T$が有限の場合（漸近は考えない）。(H1) \cref{eq:07-lg}が成り立つ。(H2) $X_0,\eta_1,\dots,\eta_T,\varepsilon_1,\dots,\varepsilon_T$は独立で、$X_0\sim\Normal(m_0,P_0)$、$\eta_t\sim\Normal(0,Q_t)$、$\varepsilon_t\sim\Normal(0,R_t)$（$P_0,Q_t,R_t$は非負定値なら特異でもよい）。(H3) すべての$t$で$S_t$は正則。このとき
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $Y_{1:t-1}$を与えた$X_t$の条件つき分布は$\Normal(m_{t|t-1},P_{t|t-1})$、$Y_{1:t}$を与えた条件つき分布は$\Normal(m_t,P_t)$である。
+\item $v_1,\dots,v_T$は独立で、$v_t\sim\Normal(0,S_t)$である。
+\item $(Y_1,\dots,Y_T)$の密度は、$\varphi_r(\cdot;0,S)$を$r$次元の正規密度として
+\begin{equation}\label{eq:07-ped}
+p(y_{1:T})=\prod_{t=1}^T\varphi_r(v_t;0,S_t)
+\end{equation}
+である（\emphx{予測誤差分解}）。
+\end{enumerate}
+\Shoumei
+\end{teiri}
+\begin{proof}
+$X_t=m_t+e_t$と分け、「$m_t$は$Y_{1:t}$の1次式（と定数）、$e_t\sim\Normal(0,P_t)$は$Y_{1:t}$と独立」を$t$の帰納法で示す。$t=0$は(H2)で$m_0$は定数、$e_0=X_0-m_0$である。$t-1$まで成り立つとする。$e_{t-1}$と$Y_{1:t-1}$は$X_0$、$\eta_{1:t-1}$、$\varepsilon_{1:t-1}$で作られるので、(H2)より$\eta_t,\varepsilon_t$はこれらと独立である。(H1)より
+\[
+X_t=\underbrace{F_tm_{t-1}+c_t}_{m_{t|t-1}}+\underbrace{(F_te_{t-1}+\eta_t)}_{e_{t|t-1}},\qquad v_t=H_te_{t|t-1}+\varepsilon_t .
+\]
+$e_{t|t-1}\sim\Normal(0,P_{t|t-1})$は$Y_{1:t-1}$と独立で（帰納法の仮定と(H2)、PR2 系9.3）、組$(e_{t|t-1},v_t)$は独立なガウスベクトルの1次変換だからガウスベクトルで、$Y_{1:t-1}$と独立である。共分散は$\Cov(e_{t|t-1},v_t)=P_{t|t-1}H_t\transp$、$\Var(v_t)=S_t$。(H3)より$K_t$が定義できる。$e_t=e_{t|t-1}-K_tv_t$とおくと$X_t=m_t+e_t$で、$K_tS_t=P_{t|t-1}H_t\transp$から
+\[
+\Cov(e_t,v_t)=P_{t|t-1}H_t\transp-K_tS_t=0,
+\]
+\[
+\Var(e_t)=P_{t|t-1}-P_{t|t-1}H_t\transp K_t\transp-K_tH_tP_{t|t-1}+K_tS_tK_t\transp=P_{t|t-1}-K_tS_tK_t\transp=P_t .
+\]
+$(e_t,v_t)$はガウスベクトルなので、PR2 定理9.6より$e_t$と$v_t$は独立である。組$(e_t,v_t)$は$Y_{1:t-1}$とも独立だから、$e_t$、$v_t$、$Y_{1:t-1}$は互いに独立で、$e_t$は$\sigma(Y_{1:t-1},v_t)=\sigma(Y_{1:t})$と独立である（$m_{t|t-1}$が$Y_{1:t-1}$の関数なので2つの$\sigma$加法族は一致する）。帰納法が進む。
+
+(a) PR2 定理3.14を$X_t=m_t+e_t$（$m_t$は$\sigma(Y_{1:t})$-可測、$e_t$は独立）に使うと、条件つき分布は$\Normal(m_t,P_t)$。予測の分布も$X_t=m_{t|t-1}+e_{t|t-1}$から同じく出る。(b) $v_t$は$Y_{1:t-1}$と独立で$\Normal(0,S_t)$。$v_1,\dots,v_{t-1}$は$Y_{1:t-1}$の関数だから、順に使えば全体の独立性を得る。(c) $y_t=v_t+H_tm_{t|t-1}(y_{1:t-1})+d_t$という対応は、時刻の順に三角形の形をしているので、1対1で、ヤコビ行列式の絶対値は$1$である。$v$の密度が$\prod\varphi_r(v_t;0,S_t)$だから、$y$の密度は\cref{eq:07-ped}になる。
+\end{proof}
+
+(H2)の独立性は、$e_{t|t-1}$と$v_t$が過去の観測と独立になることと、ガウス性を結ぶことに使った。(H3)は$K_t$の定義と、$v_t$の密度の存在に使う。$R_t$が正定値なら(H3)は自動的に成り立つ。雑音のない観測（$R_t=0$）でも、$S_t$が正則ならよい（第6章の$\omega=0$がそうである）。$P_t$の式は$P_t=(I-K_tH_t)P_{t|t-1}(I-K_tH_t)\transp+K_tR_tK_t\transp$（\emphx{ジョセフ形式}）とも書ける。引き算のないこの形は、丸め誤差があっても非負定値を保ちやすい。実際、添字を省いて$P=P_{t|t-1}$と書くと、$HPH\transp+R=S$より
+\begin{align*}
+(I-KH)P(I-KH)\transp+KRK\transp
+&=P-KHP-PH\transp K\transp+K(HPH\transp+R)K\transp\\
+&=P-KHP-PH\transp K\transp+KSK\transp
+\end{align*}
+で、$PH\transp=KS$（したがって$HP=SK\transp$）を使うと、中の2項はどちらも$KSK\transp$になり、$P-KSK\transp$が残る。
+
+\begin{reidai}[2刻みを手で計算する]\label{reidai:07-kf}
+$k=r=1$で$X_t=0.5X_{t-1}+\eta_t$、$\eta_t\sim\Normal(0,0.75)$、$Y_t=X_t+\varepsilon_t$、$\varepsilon_t\sim\Normal(0,1)$、$X_0\sim\Normal(0,1)$とする。観測が$y_1=2$、$y_2=1$のとき、フィルタの平均と分散、尤度を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:07-kf}
+$t=1$：$m_{1|0}=0$、$P_{1|0}=0.25+0.75=1$、$v_1=2$、$S_1=2$、$K_1=1/2$、$m_1=1$、$P_1=1-0.25\times2=0.5$。$t=2$：$m_{2|1}=0.5$、$P_{2|1}=0.125+0.75=0.875$、$v_2=1-0.5=0.5$、$S_2=1.875$、$K_2=0.875/1.875=7/15$、$m_2=0.5+\frac{7}{15}\times0.5=11/15\approx0.733$、$P_2=0.875\times\frac{8}{15}=7/15$。尤度は\cref{eq:07-ped}より
+\[
+L=\frac{1}{2\pi\sqrt{2\times1.875}}\exp\Bigl\{-\frac12\Bigl(\frac{2^2}{2}+\frac{0.5^2}{1.875}\Bigr)\Bigr\}.
+\]
+定常分布（$X_0$の分散$1$）から始めたので、$P_{t|t-1}$は$1$から減り、観測を1つ見るごとに状態の分散が小さくなる。
+\end{kaitou}
+
+\subsection{予測誤差でモデルを点検し、先を予測する}
+\cref{thm:07-kalman}(b)は推定の道具にもなる。$S_t$の平方根$S_t^{1/2}$で標準化した$\tilde v_t=S_t^{-1/2}v_t$は、モデルが正しく、母数が真の値なら、独立な$\Normal(0,I_r)$である。したがって、$\tilde v_t$の平均が$0$から外れる、分散が$1$から外れる、隣り合う時刻の相関が残る、といったことは、モデルのどこかが誤っている証拠になる。たとえば状態が常に$0$（$m_0=0$、$P_0=0$、$Q=0$）で、観測の雑音の分散が真には$R^*$なのに$R$としてフィルタを回すと、$S_t=R$、$v_t=Y_t$なので、$\E[v_t^2/S_t]=R^*/R$となり、雑音を小さく見積もれば$1$を超える。逆は言えない。$\tilde v_t$が点検に通っても、別のモデルが同じ性質をもつことがある。また、推定した母数を代入した$\tilde v_t$は、厳密には独立でない。\cref{reidai:07-kf}では$\tilde v_1=2/\sqrt2\approx1.41$、$\tilde v_2=0.5/\sqrt{1.875}\approx0.37$である。
+
+観測がない先の時刻の予測は、更新を飛ばせばよい。$\tau$刻み先の状態は、$y_{1:t}$を与えると正規分布で、平均と共分散は$s=t+1,\dots,t+\tau$の順に
+\[
+m_{s\mid t}=F_sm_{s-1\mid t}+c_s,\qquad P_{s\mid t}=F_sP_{s-1\mid t}F_s\transp+Q_s\qquad(m_{t\mid t}=m_t,\ P_{t\mid t}=P_t)
+\]
+で求まる（未来の雑音は$Y_{1:t}$と独立なので、\cref{thm:07-kalman}の証明の予測の段と同じ）。1次元で$F=\varphi$、$\abs{\varphi}<1$、$c=0$なら、$m_{t+\tau\mid t}=\varphi^{\tau}m_t$、$P_{t+\tau\mid t}=\varphi^{2\tau}P_t+Q(1-\varphi^{2\tau})/(1-\varphi^2)$で、$\tau$を大きくすると定常分布に戻る。\cref{reidai:07-kf}では$m_{4\mid2}=0.25\times11/15\approx0.18$、$P_{4\mid2}=0.0625\times7/15+0.9375\approx0.97$である。
+
+\subsection{長く観測したときの分散}
+係数が時刻によらない1次元の場合、$P_{t|t-1}$は一定の値に近づき、ゲインもほぼ一定になる。
+\begin{meidai}[定常ゲイン]\label{prop:07-steady}
+(H1) \cref{thm:07-kalman}の(H1)、(H2)で$k=r=1$、$F_t=\varphi$、$H_t=1$、$Q_t=Q>0$、$R_t=R>0$。$p_t=P_{t|t-1}$とする。このとき$p_{t+1}=f(p_t)$、$f(p)=\varphi^2\frac{pR}{p+R}+Q$で、$t\to\infty$で$p_t$は方程式$p=f(p)$のただ1つの正の解$p^\ast$に収束する。ゲインは$K^\ast=p^\ast/(p^\ast+R)$に収束する。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$P_t=p_tR/(p_t+R)$だから$p_{t+1}=\varphi^2P_t+Q=f(p_t)$。$p=f(p)$は$p^2+\{R(1-\varphi^2)-Q\}p-QR=0$と同じで、2つの解の積が$-QR<0$なので正の解はただ1つである。$p_1=\varphi^2P_0+Q\ge Q>0$。$f$は$[0,\infty)$で単調増加で$f(p)\le\varphi^2R+Q$、$f(0)=Q>0$である。$g(p)=f(p)-p$は$p<p^\ast$で正、$p>p^\ast$で負になる（$g(0)>0$、$g(p)\to-\infty$、零点は$p^\ast$だけ）。$p_1<p^\ast$なら$p_1<f(p_1)=p_2\le f(p^\ast)=p^\ast$で、帰納法により$p_t$は単調増加で$p^\ast$以下。$p_1>p^\ast$なら同様に単調減少で$p^\ast$以上。いずれも収束し、$f$の連続性から極限は$p=f(p)$の正の解$p^\ast$である。
+\end{proof}
+収束の速さは
+\[
+f(p)-f(p^\ast)=\frac{\varphi^2R^2(p-p^\ast)}{(p+R)(p^\ast+R)}
+\]
+で分かる。$c_t=d_t=0$なら、定常な状態では$m_t=(1-K^\ast)\varphi m_{t-1}+K^\ast y_t$で、過去の観測の重みが指数的に減る平均になる。\cref{reidai:07-kf}の値（$\varphi=0.5$、$Q=0.75$、$R=1$）では$p^\ast=\sqrt{0.75}\approx0.866$で、$p_1=1$、$p_2=0.875$、$p_3\approx0.867$と2歩でほぼ定常になる。\cref{thm:06-arma}のように区間平均の列がARMA(1,1)になることも、定常ゲインのフィルタの形から理解できる。
+
+\noindent\textbf{尤度から最大化まで。}母数$\vartheta$が$F_t,H_t,Q_t,R_t,c_t,d_t,m_0,P_0$に入るときは、次の順で考える。\textbf{確率モデル}は\cref{eq:07-lg}と(H2)。\textbf{密度}は\cref{thm:07-kalman}(c)。\textbf{尤度}は観測値を固定して$\vartheta$の関数とみた$L(\vartheta)=\prod_t\varphi_r(v_t(\vartheta);0,S_t(\vartheta))$。\textbf{対数尤度}は
+\[
+\ell(\vartheta)=-\frac12\sum_{t=1}^T\bigl\{r\log(2\pi)+\log\det S_t+v_t\transp S_t^{-1}v_t\bigr\},
+\]
+\textbf{スコア}は$\vartheta$の成分ごとに
+\[
+\partial\ell=-\frac12\sum_t\bigl\{\mathrm{tr}(S_t^{-1}\partial S_t)-v_t\transp S_t^{-1}(\partial S_t)S_t^{-1}v_t+2(\partial v_t)\transp S_t^{-1}v_t\bigr\}
+\]
+で、$\partial v_t$と$\partial S_t$は\cref{eq:07-kf}を$\vartheta$で微分した再帰で求まる。一般には式で解けないので\textbf{最大化}は数値的に行い、求めた点でのヘッセ行列が負定値であることを確かめる。最大点の存在と、$T\to\infty$での一致性と漸近分布は、この章では示さない。式で解ける場合を\cref{enshu:07-C2}で扱う。
+
+\subsection{仮定を外すと}
+\begin{hanrei}[初期分布が正規でないと、フィルタの平均は条件付き期待値でない]\label{cex:07-gauss}
+(H2)のうち$X_0$の正規性だけを外す。$T=1$、$k=r=1$、$F=1$、$Q=0$、$H=1$、$R=1$で、$X_0$は$\pm1$を確率$1/2$ずつとる（平均$0$、分散$1$は$m_0=0$、$P_0=1$と同じ）。再帰は$m_1=y_1/2$を返すが、ベイズの定理より
+\[
+\E[X_1\mid Y_1=y]=\frac{e^{-(y-1)^2/2}-e^{-(y+1)^2/2}}{e^{-(y-1)^2/2}+e^{-(y+1)^2/2}}=\tanh y
+\]
+である。$y=2$では$m_1=1$に対し$\tanh2\approx0.96$。$Y_1$の密度も、2つの正規密度の混合であり、$\Normal(0,2)$ではない。再帰が与える$y/2$は、観測の1次式のうち平均2乗誤差を最小にするもの（最良線形予測）である。実際、$X_1=X_0$、$\E X_1=\E Y_1=0$、$\E Y_1^2=2$、$\E[X_1Y_1]=1$より
+\[
+\E(X_1-aY_1-b)^2=1-2a+2a^2+b^2
+\]
+で、最小は$a=1/2$、$b=0$である。一般のモデルでの同じ性質は、この章では示さない。
+\end{hanrei}
+(H3)を外す例。状態が1次元で、雑音のない同じ装置を2台並べた$H=(1,1)\transp$、$R=0$では$S=P_{1|0}HH\transp$の階数が$1$以下になり、観測は直線$y^1=y^2$の上にしかない。平面の密度はないので\cref{eq:07-ped}は意味を持たない（重複した観測を1つに直せばよい）。
+
+\subsection{第6章の場合との対応}
+第6章の\cref{meidai:06-kalman}は、\cref{thm:07-kalman}の特別な場合である。区間の終わりの状態と区間の積分を並べた$U_t=(X_{t\Delta},J_t)\transp$を状態にとる。\cref{meidai:06-step}より、$\varphi=e^{-\theta\Delta}$、$h=(1-\varphi)/\theta$として
+\[
+F=\begin{pmatrix}\varphi&0\\h&0\end{pmatrix},\quad H=\Bigl(0,\ \frac1\Delta\Bigr),\quad R=\omega^2,\quad Q=\begin{pmatrix}Q_{XX}&Q_{XJ}\\Q_{XJ}&Q_{JJ}\end{pmatrix},\quad m_0=0,\ P_0=\mathrm{diag}(v,0)
+\]
+である（$v$は第6章の定常分散で、新息$v_t$とは別）。$F$の第2列は$0$だから$P_0$の$J$の成分は結果に入らない。$P_{t-1}$の$(X,X)$成分を$P$と書くと、$P_{t|t-1}$の4成分は$\varphi^2P+Q_{XX}$、$\varphi hP+Q_{XJ}$（非対角の2つ）、$h^2P+Q_{JJ}$で、$S=(h^2P+Q_{JJ})/\Delta^2+\omega^2$、$K$の$X$成分は$(\varphi hP+Q_{XJ})/(\Delta S)$となり、\cref{meidai:06-kalman}の$S_i,K_i,m_i,P_i$と一致する。\cref{thm:06-arma}のARMA(1,1)は、定常で雑音のない場合の$Y$の法則を別の形で書いたものである。
+
+\subsection{初期分布の扱い}\label{sec:07-init}
+\cref{eq:07-kf}を始めるには$m_0,P_0$が要る。扱いは3通りある。
+\begin{description}[leftmargin=2em]
+\item[定常分布] 定数の行列$F,Q$で、$F$の固有値の絶対値がすべて$1$未満なら、$P=FPF\transp+Q$の解は$P=\sum_{k\ge0}F^kQ(F\transp)^k$だけである（級数は$\norm{F^k}$が指数的に減るので収束する。2つの解の差$D$は$D=F^kD(F\transp)^k\to0$）。$m_0=(I-F)^{-1}c$と合わせて、系が長く動いていた場合を表す。
+\item[既知] 実験の始めに状態を決めているなら$m_0=x_0$、$P_0=0$。
+\item[拡散初期値（diffuse initialization）] 何も分からないことを、$P_0=\kappa I$で$\kappa\to\infty$として表す。
+\end{description}
+拡散初期値では、尤度そのものが$0$に近づくことに注意する。
+\begin{meidai}[1次元の拡散初期値]\label{prop:07-init}
+(H1) \cref{thm:07-kalman}の(H1)と(H2)で$k=r=1$、$F_t=\varphi\ne0$、$H_t=1$、$R_t=R>0$、$Q_t=Q\ge0$、$c_t=d_t=0$。(H2) $X_0\sim\Normal(m_0,\kappa)$。このとき$\kappa\to\infty$で$m_1\to y_1$、$P_1\to R$、$\sqrt\kappa\,\varphi_1(v_1;0,S_1)\to1/(\abs\varphi\sqrt{2\pi})$。また$y_2,\dots,y_T$の$y_1$を与えた条件つき密度は、$(m_1,P_1)=(y_1,R)$から始めた再帰の$\prod_{t\ge2}\varphi_1(v_t;0,S_t)$に収束する。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$P_{1|0}=\varphi^2\kappa+Q\to\infty$、$S_1=P_{1|0}+R$、$K_1=P_{1|0}/S_1\to1$。$m_1=\varphi m_0+K_1(y_1-\varphi m_0)\to y_1$、$P_1=(1-K_1)P_{1|0}=K_1R\to R$。密度は$\sqrt{\kappa/(2\pi S_1)}\exp\{-v_1^2/(2S_1)\}$で、$S_1/\kappa\to\varphi^2$、指数は$0$に近づく。条件つき密度は$\prod_{t\ge2}\varphi_1(v_t;0,S_t)$で、$t\ge2$の量は$(m_1,P_1)$の連続な関数（$S_t\ge R>0$）だから、極限を代入できる。
+\end{proof}
+したがって、対数尤度の比較には、$y_1$を条件とした尤度を使う。定数の$-\log\abs\varphi$の項を含むかどうかで結論が変わることがあるので、どの尤度を使ったかを書く。定常分布から始めた尤度と、拡散初期値の条件つき尤度は、違う確率モデルの量で、値をそのまま比べない。
+
+\subsection{線形SDEの厳密な離散化}
+連続時間の線形SDEを時刻$t_k$で見ると、\cref{eq:07-lg}の形になる。オイラー近似は要らない。
+\begin{meidai}[線形SDEの厳密な離散化]\label{prop:07-linear}
+(H1) PR4の仮定(A)（通常の条件をみたすフィルトレーションとブラウン運動）。$\dd X=(AX+b)\,\dd t+\sigma\,\dd W$、$A,\sigma$は定数行列、$b$は定数ベクトル、$X_0$は$\mathcal F_0$-可測。(H2) $0=t_0<t_1<\dots<t_T$、$\Delta_k=t_k-t_{k-1}$。このとき
+\[
+X_{t_k}=F_kX_{t_{k-1}}+c_k+\eta_k,\quad F_k=e^{A\Delta_k},\quad c_k=\int_0^{\Delta_k}e^{As}b\,\dd s,\quad Q_k=\int_0^{\Delta_k}e^{As}\sigma\sigma\transp e^{A\transp s}\,\dd s
+\]
+で、$\eta_k\sim\Normal(0,Q_k)$、$X_0,\eta_1,\dots,\eta_T$は独立である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+PR4 定理7.4の表示を$t_k$と$t_{k-1}$で書き、$e^{At_k}=e^{A\Delta_k}e^{At_{k-1}}$と積分区間の分割を使うと
+\[
+X_{t_k}=e^{A\Delta_k}X_{t_{k-1}}+\int_{t_{k-1}}^{t_k}e^{A(t_k-u)}b\,\dd u+\int_{t_{k-1}}^{t_k}e^{A(t_k-u)}\sigma\,\dd W_u .
+\]
+定数行列は確率積分の外に出せる。第2項は$s=t_k-u$で$c_k$になる。第3項を$\eta_k$とおく。被積分関数は連続で確定的だから、PR4 補題7.3より$\eta_k$は$\mathcal F_{t_{k-1}}$と独立な平均$0$の正規ベクトルで、共分散は$Q_k$。$X_0,\eta_1,\dots,\eta_{k-1}$は$\mathcal F_{t_{k-1}}$-可測なので、順に使うと全体の独立性を得る。
+\end{proof}
+$Q_k$は特異でもよい（\cref{thm:07-kalman}が使うのは$S_t$の正則性だけである）。拡散が一部の成分にしか入らないSDEでも、$A$が雑音を全成分に伝えれば$Q_k$は正定値になることがある。観測が$y_k=HX_{t_k}+\varepsilon_k$の形なら、$\varepsilon_k$が独立でSDEとも独立である限り、\cref{thm:07-kalman}がそのまま使える。第6章の区間平均は、\cref{prop:07-linear}で状態に積分を加えた場合にあたる。
+
+\begin{reidai}[OU過程の点の観測]\label{reidai:07-ou}
+$\dd X=-X\,\dd t+\dd W$（定常な初期値）を時刻$0.5$で$Y_1=X_{0.5}+\varepsilon$、$\varepsilon\sim\Normal(0,0.25)$と観測して$y_1=1$を得た。厳密な離散化と、刻み1個のオイラー法で、フィルタの平均を比べよ。
+\end{reidai}
+\begin{kaitou}{reidai:07-ou}
+定常分散は$0.5$。厳密な離散化は\cref{prop:07-linear}より$F=e^{-0.5}$、$Q=(1-e^{-1})/2$で、付表より$e^{-0.5}\approx0.6065$、$e^{-1}\approx0.3679$だから$F=0.6065$、$Q=0.3161$。$P_{1|0}=0.6065^2\times0.5+0.3161=0.5$、$S_1=0.75$、$K_1=2/3$で、$m_1=2/3\approx0.667$、$P_1=1/6$。オイラー法では$F=1-0.5=0.5$、$Q=0.5$で、$P_{1|0}=0.25\times0.5+0.5=0.625$、$K_1=0.625/0.875=0.714$、$m_1=0.714$。オイラー法は1歩先の予測の分散を$0.5$から$0.625$に膨らませるので、観測を重く見る（オイラー法の連鎖自体の定常分散は$0.5/(1-0.25)=2/3$で、これも$0.5$より大きい）。刻みを細かくすれば厳密な値に近づく。
+\end{kaitou}
+
+\subsection{固定区間の平滑化}
+平滑化も正規の場合は平均と共分散の更新で済む\cite{rauch1965}。
+\begin{meidai}[ラウチ・タン・ストリーベルの平滑化]\label{prop:07-rts}
+(H1) \cref{thm:07-kalman}の(H1)から(H3)。(H2) $t=0,\dots,T-1$で$P_{t+1|t}$は正則。$G_t=P_tF_{t+1}\transp P_{t+1|t}^{-1}$とし、$m_{T|T}=m_T$、$P_{T|T}=P_T$から
+\[
+m_{t|T}=m_t+G_t(m_{t+1|T}-m_{t+1|t}),\qquad P_{t|T}=P_t+G_t(P_{t+1|T}-P_{t+1|t})G_t\transp
+\]
+と後ろへ進むと、$Y_{1:T}$を与えた$X_t$の条件つき分布は$\Normal(m_{t|T},P_{t|T})$である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+\cref{thm:07-kalman}の証明の記号で$X_t=m_t+e_t$、$X_{t+1}=m_{t+1|t}+F_{t+1}e_t+\eta_{t+1}$である。$\rho_t=e_t-G_t(F_{t+1}e_t+\eta_{t+1})$とおくと
+\[
+\Cov(\rho_t,F_{t+1}e_t+\eta_{t+1})=P_tF_{t+1}\transp-G_tP_{t+1|t}=0 .
+\]
+$e_t,\eta_{t+1}$は$Y_{1:t}$と独立なので、ガウス性から$\rho_t$、$F_{t+1}e_t+\eta_{t+1}$、$Y_{1:t}$は互いに独立である。$Y_{t+1:T}$は$X_{t+1}$と$\eta_{t+2:T}$、$\varepsilon_{t+1:T}$で決まり、後の2つは上のすべてと独立だから、$\rho_t$は$(X_{t+1},Y_{1:T})$と独立である。そこで
+\[
+X_t=m_t+G_t(X_{t+1}-m_{t+1|t})+\rho_t,\qquad\Var(\rho_t)=P_t-G_tP_{t+1|t}G_t\transp .
+\]
+後ろからの帰納法で、$X_{t+1}=m_{t+1|T}+e_{t+1|T}$、$e_{t+1|T}\sim\Normal(0,P_{t+1|T})$は$Y_{1:T}$と独立とする（$t+1=T$は\cref{thm:07-kalman}）。$e_{t+1|T}$は$(X_{t+1},Y_{1:T})$の関数なので$\rho_t$と独立で、$\rho_t$、$e_{t+1|T}$、$Y_{1:T}$は互いに独立である。代入すると
+\[
+X_t=\underbrace{m_t+G_t(m_{t+1|T}-m_{t+1|t})}_{m_{t|T}}+\underbrace{G_te_{t+1|T}+\rho_t}_{\text{$Y_{1:T}$と独立}},
+\]
+分散は$G_tP_{t+1|T}G_t\transp+P_t-G_tP_{t+1|t}G_t\transp=P_{t|T}$。PR2 定理3.14で条件つき分布を得る。
+\end{proof}
+\cref{reidai:07-kf}の数値では$G_1=0.5\times0.5/0.875=2/7$で、$m_{1|2}=1+\frac27\Bigl(\frac{11}{15}-\frac12\Bigr)=\frac{16}{15}$、$P_{1|2}=\frac12+\frac4{49}\Bigl(\frac7{15}-\frac78\Bigr)=\frac7{15}$となる。後の観測$y_2$を知ると、時刻$1$の分散は$0.5$から$0.467$に下がる。
+
+\section{粒子フィルタ}\label{sec:07-particle}
+状態の遷移や観測が非線形だと、\cref{eq:07-predict}と\cref{eq:07-update}の積分は式で計算できない。状態の次元が小さければ格子の上の数値積分でもよいが、次元とともに点の数が指数的に増える。代わりに、分布を乱数の点（\emphx{粒子}、particle）で表す。最も簡単な方法（\emphx{ブートストラップ粒子フィルタ}、bootstrap particle filter。原型は\cite{gordon1993}）は、\cref{sec:07-intro}の予測と更新を、標本に置き換えたものである。
+\begin{enumerate}[label=\textbf{手順\arabic*.},leftmargin=*]
+\item $x_0^i$（$i=1,\dots,N$）を$p_0$から独立に取り、$\hat w_0^i=1/N$とする。
+\item $t=1,\dots,T$について、(i) 親の番号$a_t^i$を、確率$\hat w_{t-1}^j$で$j$となるように独立に$N$回選ぶ（\emphx{多項リサンプリング}、multinomial resampling）。(ii) $x_t^i$を$f_t(\cdot\mid x_{t-1}^{a_t^i})$から独立に取る。(iii) 重み$w_t^i=g_t(y_t\mid x_t^i)$、平均$\bar w_t=\frac1N\sum_iw_t^i$、正規化$\hat w_t^i=w_t^i/\sum_jw_t^j$を作る。
+\item $\hat L_N=\prod_{t=1}^T\bar w_t$を返す。ある時刻で$\sum_jw_t^j=0$になったら、そこで止めて$\hat L_N=0$とする。
+\end{enumerate}
+重みの大きい粒子が多くの子を残し、小さい粒子は消える（\cref{fig:07-pf}）。$\bar w_t$は$p(y_t\mid y_{1:t-1})$の近似で、$\sum_i\hat w_t^i\phi(x_t^i)$はフィルタの期待値$\E[\phi(X_t)\mid y_{1:t}]$の近似である。どちらも$N\to\infty$で真の値に近づくことが知られている（収束の定理は\cite{chopin2020}で扱われる。この章では使わず、証明しない）。
+
+\noindent\textbf{対数の領域で計算する。}重みは非常に小さい数になりうるので、実装では$\ell_t^i=\log w_t^i$を持ち、$M_t=\max_i\ell_t^i$を使って
+\[
+\log\bar w_t=M_t+\log\Bigl\{\frac1N\sum_ie^{\ell_t^i-M_t}\Bigr\},\qquad\hat w_t^i=\frac{e^{\ell_t^i-M_t}}{\sum_je^{\ell_t^j-M_t}}
+\]
+と計算する。指数の引数は$0$以下で、少なくとも1つは$0$なので、和は$0$にならない。\cref{prop:07-forward}の正規化と同じ考え方で、尤度の対数は$\sum_t\log\bar w_t$である。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[font=\small,>={Stealth},
+  p/.style={circle,draw=bkblue,fill=bkblue!30,inner sep=0pt},
+  q/.style={circle,draw=bkblue,fill=white,inner sep=0pt}]
+\foreach \y/\s in {3.0/3.6mm,2.3/1.4mm,1.6/2.6mm,0.9/1.2mm,0.2/5.0mm}{\node[p,minimum size=\s] at (0,\y) {};}
+\node[align=center] at (0,3.75) {$x_{t-1}^j$と$\hat w_{t-1}^j$\\[-2pt]（大きさが重み）};
+\foreach \y in {3.0,2.55,2.1,0.55,0.2}{\node[q,minimum size=3mm] at (4,\y) {};}
+\node[align=center] at (4,3.75) {(i) 重みに比例して\\[-2pt]親を選ぶ};
+\draw[->,bkgray] (0.35,3.0)--(3.8,3.0); \draw[->,bkgray] (0.35,3.0)--(3.8,2.55);
+\draw[->,bkgray] (0.35,1.6)--(3.8,2.1); \draw[->,bkgray] (0.35,0.2)--(3.8,0.55); \draw[->,bkgray] (0.35,0.2)--(3.8,0.2);
+\foreach \y in {3.15,2.7,1.8,0.9,0.1}{\node[q,minimum size=3mm] at (7.4,\y) {};}
+\draw[->] (4.2,3.0)--(7.2,3.15); \draw[->] (4.2,2.55)--(7.2,2.7); \draw[->] (4.2,2.1)--(7.2,1.8);
+\draw[->] (4.2,0.55)--(7.2,0.9); \draw[->] (4.2,0.2)--(7.2,0.1);
+\node[align=center] at (7.4,3.75) {(ii) $f_t$で1歩\\[-2pt]進める};
+\foreach \y/\s in {3.15/1.4mm,2.7/2.2mm,1.8/4.8mm,0.9/3.4mm,0.1/1.2mm}{\node[p,minimum size=\s] at (10.8,\y) {};}
+\foreach \y in {3.15,2.7,1.8,0.9,0.1}{\draw[->,bkred] (7.6,\y)--(10.5,\y);}
+\node[align=center] at (10.8,3.75) {(iii) $g_t(y_t\mid x)$\\[-2pt]で重みを付ける};
+\end{tikzpicture}
+\caption{粒子フィルタの1刻み。同じ親を2回選ぶことがあるので、重みの大きい粒子は子を多く残す。}
+\label{fig:07-pf}
+\end{figure}
+
+\subsection{尤度の推定量は不偏である}
+\begin{teiri}[粒子フィルタの尤度推定量の不偏性]\label{thm:07-pf}
+枠組みは$T$と$N$が有限の場合（漸近は考えない）。(H1) \cref{def:07-ssm}のモデルで、$y_{1:T}$を固定する。$g_t(y_t\mid x)$は非負で有限の可測関数。(H2) 上の手順のとおり、多項リサンプリングを毎時刻行い、$x_t^i$を$f_t$から取る。(H3) $L=p(y_{1:T})<\infty$（重みの積の平均が有限）。このとき、すべての$N\ge1$で
+\[
+\E[\hat L_N]=L .
+\]
+\Shoumei
+\end{teiri}
+\begin{proof}
+関数$B_t$を、$B_T=1$、
+\[
+B_{t-1}(x)=\int f_t(x'\mid x)\,g_t(y_t\mid x')\,B_t(x')\,\mu(\dd x')\quad(t=T,\dots,1)
+\]
+と定める。$[0,\infty]$値の可測関数である。$B_{t-1}(x)$は、状態$x$から出発して残りの観測$y_{t:T}$が出る密度で、トネリの定理から$\int p_0B_0\,\dd\mu=L$となる。(H3)より$B_0$は$p_0$の下でほとんどいたるところ有限である。
+
+時刻$t$までに使った乱数（$x_0,a_1,x_1,\dots,a_t,x_t$）が作る$\sigma$加法族を$\mathcal G_t$とし、
+\[
+\Phi_t=\Bigl(\prod_{s=1}^t\bar w_s\Bigr)\sum_{j=1}^N\hat w_t^jB_t(x_t^j)=\Bigl(\prod_{s<t}\bar w_s\Bigr)\frac1N\sum_{i=1}^Nw_t^iB_t(x_t^i),\qquad\Phi_0=\frac1N\sum_iB_0(x_0^i)
+\]
+とおく（途中で止まった後は$\Phi_t=0$）。非負だから期待値も条件付き期待値も定まる。$\Phi_T=\bigl(\prod_{s\le T}\bar w_s\bigr)\sum_j\hat w_T^j=\hat L_N$である。次に$\E[\Phi_t\mid\mathcal G_{t-1}]=\Phi_{t-1}$を示す。時刻$t-1$で止まっていた場合は両辺とも$0$である。そうでないとき、$\mathcal G_{t-1}$を与えると、(H2)より$a_t^i$は確率$\hat w_{t-1}^j$で$j$となり、$x_t^i$は$f_t(\cdot\mid x_{t-1}^{a_t^i})$に従う。よって
+\[
+\E\bigl[w_t^iB_t(x_t^i)\bigm|\mathcal G_{t-1}\bigr]=\sum_j\hat w_{t-1}^j\int f_t(x'\mid x_{t-1}^j)g_t(y_t\mid x')B_t(x')\mu(\dd x')=\sum_j\hat w_{t-1}^jB_{t-1}(x_{t-1}^j).
+\]
+右辺は$i$によらないので、$i$で平均しても同じ値である。これに$\mathcal G_{t-1}$-可測な$\prod_{s<t}\bar w_s$を掛けると$\Phi_{t-1}$になる。
+
+そこで、条件付き期待値を時刻の後ろから順に外す。
+\[
+\E[\hat L_N]=\E[\Phi_T]=\E[\Phi_{T-1}]=\dots=\E[\Phi_0]=\frac1N\sum_i\int p_0B_0\,\dd\mu=L.
+\]
+\end{proof}
+\noindent\textbf{具体例。}\cref{reidai:07-hmm}のモデルと観測では、$\hat L_N$の取りうる値と確率を数え上げると、$N=1,2,3$のどれでも$\E\hat L_N=0.08052$である（\texttt{verify/check\_ch07.py}）。$N=1$、$T=1$なら$\hat L_1=g(y_1\mid x_1)$で、$x_1$は確率$0.4$で「動」だから$0.4\times0.7+0.6\times0.1=0.34=p(y_1)$である。
+
+\begin{rei}[1回の実行を手で追う]\label{rei:07-trace}
+\cref{reidai:07-hmm}のモデルで$y_{1:2}=(1,1)$、$N=3$とする。乱数の結果、$x_0$から進んだ$t=1$の粒子が$x_1=($動, 止, 止$)$になったとする。重みは$w_1=(0.7,0.1,0.1)$、$\bar w_1=0.3$、$\hat w_1=(7/9,1/9,1/9)$。親を重みに比例して3回選んで$(1,1,3)$になったとすると、親の状態は（動、動、止）である。そこから進んで$x_2=($動, 止, 止$)$になれば、$w_2=(0.7,0.1,0.1)$、$\bar w_2=0.3$で、$\hat L_3=0.3\times0.3=0.09$である。厳密な値$L=0.142$より小さいが、別の乱数の結果では大きくなり、平均すれば$0.142$になる。重みの大きい「動」の粒子が親に2回選ばれている。
+\end{rei}
+
+\noindent\textbf{この証明が使った性質。}使ったのは、時刻$t-1$の粒子$j$から子が平均で$N\hat w_{t-1}^j$個生まれることと、各子が親の遷移密度$f_t$に従って進むことの2つである。この2つだけで足りることを系にしておく。
+\begin{kei}[子の数の期待値が重みに比例するリサンプリング]\label{kei:07-resample}
+\cref{thm:07-pf}の(H1)、(H3)を仮定する。時刻$t$の手順(i)で、粒子$j$の子の数$N_t^j\ge0$（整数、$\sum_jN_t^j=N$）を、$\E[N_t^j\mid\mathcal G_{t-1}]=N\hat w_{t-1}^j$となるように決め、(ii)では子の数が決まった後、各子を親の$f_t$から独立に取る。このとき$\E\hat L_N=L$。\ \Shoumei
+\end{kei}
+\begin{proof}
+\cref{thm:07-pf}の証明のうち、変わるのは$\E[\Phi_t\mid\mathcal G_{t-1}]$の計算だけである。子の数を与えると、親$j$の子は$f_t(\cdot\mid x_{t-1}^j)$から取るので、$\frac1N\sum_i\E[w_t^iB_t(x_t^i)\mid\mathcal G_{t-1},N_t]=\frac1N\sum_jN_t^jB_{t-1}(x_{t-1}^j)$である。$N_t$について条件付き期待値をとると$\sum_j\hat w_{t-1}^jB_{t-1}(x_{t-1}^j)$になる。
+\end{proof}
+多項リサンプリングは$N_t$が多項分布の場合である。\emphx{系統的リサンプリング}（systematic resampling）は、一様乱数$U$を1つだけ取り、点$(U+k)/N$（$k=0,\dots,N-1$）のうち、区間$[\hat w^1+\dots+\hat w^{j-1},\ \hat w^1+\dots+\hat w^j)$に入る個数を$N^j$とする。ずらし量が一様なので、長さ$\ell$の区間に入る点の個数の期待値は$N\ell$であり、系の条件を満たす。子の数のばらつきは多項の場合より小さくできるが、尤度の分散が必ず小さくなることはここでは示していない。
+
+\begin{hanrei}[重みを使わずに親を選ぶと不偏でない]\label{cex:07-uniform}
+\cref{thm:07-pf}の仮定のうち、親を選ぶ確率が重みに比例することだけを外し、親を一様（確率$1/N$）に選ぶ。\cref{reidai:07-hmm}のモデルで$y_{1:2}=(1,1)$、$N=2$とする。$p(y_1,y_2)=0.142$、$p(y_1)=0.34$、$p(y_2)=0.316$である。時刻$t$の$i$番目の粒子の重みを$w_t^i$と書くと
+\[
+\E\hat L_2=\E[\bar w_1\bar w_2]=\frac1{N^2}\sum_{k=1}^N\sum_{i=1}^N\E[w_1^kw_2^i]
+\]
+である。時刻$2$の粒子$i$の親は時刻$1$の粒子のどれかで、それが$k$番目である確率は$1/N$である。親が$k$番目なら$w_1^k$と$w_2^i$は同じ道の重みで、$\E[w_1^kw_2^i]=p(y_1,y_2)$。親が別の粒子なら2つは独立な道の重みで、$\E[w_1^kw_2^i]=p(y_1)\,p(y_2)$。よって$N=2$では
+\[
+\E\hat L_2=\frac12p(y_1,y_2)+\frac12p(y_1)\,p(y_2)=0.1247\ne0.142 .
+\]
+$N=1$では親が1つしかないので差は出ない。リサンプリングをせずに$\prod_t\bar w_t$を作っても、同じ$0.1247$になる（このとき不偏なのは$\frac1N\sum_i\prod_tg_t(y_t\mid x_t^i)$で、別の式である）。
+\end{hanrei}
+
+\noindent\textbf{適応的なリサンプリング。}実際の実装は、重みのばらつきが大きいときだけリサンプリングすることが多い（有効標本サイズ$1/\sum_j(\hat w^j)^2$が閾値を下回るとき、など）。この場合、リサンプリングしない時刻では粒子が重みを持ち越す。持ち越した正規化重みを$W_{t-1}^i$（直前にリサンプリングした場合は$1/N$）とすると、尤度の各時刻の因子は単純な平均$\bar w_t$から加重平均$\sum_iW_{t-1}^ig_t(y_t\mid x_t^i)$に変わり、推定量はその積になる。\cref{thm:07-pf}の証明は、毎時刻リサンプリングすることを使っているので、そのままは当てはまらない。適応的な場合の性質は\cite{chopin2020}のような文献で別に扱う必要がある。
+
+\begin{kei}[対数尤度の推定量は下に偏る]\label{kei:07-log}
+\cref{thm:07-pf}の(H1)から(H3)に加え、$L>0$とする。このとき$\E[\log\hat L_N]\le\log L$（$\log0=-\infty$）で、等号は$\Prob(\hat L_N=L)=1$のときに限る。\ \Shoumei
+\end{kei}
+\begin{proof}
+$z\ge0$に対し$\log z\le\log L+(z-L)/L$で、等号は$z=L$のときだけである。$z=\hat L_N$を代入して期待値をとると、右辺の期待値は\cref{thm:07-pf}より$\log L$になる。左辺の正の部分は右辺で抑えられるので期待値は定まる。等号なら非負の差の期待値が$0$なので、$\hat L_N=L$がa.s.に成り立つ。
+\end{proof}
+\cref{reidai:07-hmm}の観測で、$\E\log\hat L_N-\log L$は$N=1,2,3$に対し$-1.09$、$-0.61$、$-0.40$である。したがって粒子フィルタの対数尤度は、値をそのまま母数の間で比べたり、$N$の違う計算の間で比べたりしない。$Z=\log(\hat L_N/L)$が、平均$-s^2/2$、分散$s^2$の正規分布にほぼ従うなら（不偏性$\E e^Z=1$と両立する形）、偏りは$-s^2/2$である。$T$が大きいと$\log(\hat L_N/L)$は正規分布に近づき、$N$を$T$に比例させれば分散は一定に保てるという結果がある（\cite{berard2014}。正則性の仮定の下の定理で、この章では使わない）。
+
+\subsection{なぜリサンプリングするのか}
+リサンプリングしなくても、道を丸ごと$N$本作り、各道の$\prod_tg_t$を平均すれば不偏な推定量になる。違いは分散にある。状態が時刻ごとに独立な場合なら、2つの分散を正確に比べられる。
+\begin{meidai}[分散の増え方]\label{prop:07-var}
+(H1) $X_1,X_2,\dots$は独立で同じ分布（遷移密度が親の状態によらない）、$g_t=g$は時刻によらず、$0<\E g(X)$、$\E g(X)^2<\infty$。$V_g=\Var\{g(X)\}/\{\E g(X)\}^2$とする。このとき
+\[
+\frac{\Var(\hat L_N)}{L^2}=\Bigl(1+\frac{V_g}N\Bigr)^T-1,\qquad\frac{\Var(\hat L_N^{\text{道}})}{L^2}=\frac{(1+V_g)^T-1}N .
+\]
+ここで$\hat L_N^{\text{道}}=\frac1N\sum_i\prod_tg(x_t^i)$はリサンプリングしない推定量である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$L=\{\E g\}^T$。遷移が親によらないので、粒子フィルタの各時刻の粒子は、親の選び方に関係なく独立な同じ分布の標本になる。よって$\bar w_1,\dots,\bar w_T$は独立で、$\E\bar w_t=\E g$、$\E\bar w_t^2=(\E g)^2(1+V_g/N)$。積の2次モーメントは2次モーメントの積だから第1式。第2式は、1本の道の$\prod_tg$の2次モーメントが$\{(\E g)^2(1+V_g)\}^T$で、独立な$N$本の平均の分散がその分散の$1/N$であることから出る。
+\end{proof}
+\cref{reidai:07-hmm}の観測の密度（$g=0.7$か$0.1$、確率$0.4$と$0.6$）では$\E g=0.34$、$\E g^2=0.202$、$V_g\approx0.747$である。$T=50$、$N=100$では、粒子フィルタの相対分散は約$0.45$なのに、道を丸ごと作る方法は約$1.3\times10^{10}$になる。$V_g/N$が小さければ$(1+V_g/N)^T-1\approx V_gT/N$で、\textbf{粒子数は観測の長さに比例させる}という経験則が出る。状態が前の状態に依存する場合は、この式が成り立つとは限らない。数値実験E8（$n=25$に固定）でも、対数尤度の分散はおよそ$1/N$に比例した。$n$を変えた実験はしていない。
+
+\subsection{リサンプリングの代償：親が減る}
+分散を抑える代わりに、リサンプリングは過去の粒子の種類を減らす。
+\begin{meidai}[1回の多項リサンプリングで残る親の数]\label{prop:07-ancestor}
+(H1) 正規化した重み$\hat w^1,\dots,\hat w^N$を固定する。(H2) 親を、この確率で独立に$N$回選ぶ。このとき、少なくとも1回選ばれる粒子の数$D$は
+\[
+\E D=\sum_{j=1}^N\bigl\{1-(1-\hat w^j)^N\bigr\}\le N\Bigl\{1-\Bigl(1-\frac1N\Bigr)^N\Bigr\}
+\]
+をみたし、重みがすべて$1/N$のときに右辺と等しい。\ \Shoumei
+\end{meidai}
+\begin{proof}
+粒子$j$が一度も選ばれない確率は$(1-\hat w^j)^N$だから、指示関数の和の期待値をとると等式が出る。$w\mapsto1-(1-w)^N$は$[0,1]$で凹なので、平均に対するイェンセンの不等式から$\frac1N\sum_j\{1-(1-\hat w^j)^N\}\le1-(1-\frac1N)^N$である。
+\end{proof}
+$N$が大きいと右辺は約$(1-e^{-1})N\approx0.632N$である（付表より$e^{-1}\approx0.3679$）。重みが均一でも、1回で3分の1余りの粒子は子を残さない。時刻$T$の粒子の親をたどると、時刻$s$の祖先の種類は、$s$を過去にさかのぼるほど減ることはあっても増えない（子の親は1つだからである）。そのため、$\hat L_N$やフィルタの推定はうまくいっていても、親をたどって作る平滑化の推定は、古い時刻ほど少数の値に頼ることになる。平滑化には、後ろ向きに重みを計算し直す方法などを使う\cite{chopin2020}。
+
+\subsection{提案分布を選ぶ}
+(ii)で$f_t$から取る代わりに、観測を見てから状態を提案してもよい。
+\begin{kei}[提案分布を使う場合]\label{kei:07-prop}
+\cref{thm:07-pf}の(H1)、(H3)のもとで、(ii)で$x_t^i$を密度$q_t(\cdot\mid x_{t-1}^{a_t^i})$（$y_t$に依存してよい）から取り、重みを$w_t^i=f_t(x_t^i\mid x_{t-1}^{a_t^i})g_t(y_t\mid x_t^i)/q_t(x_t^i\mid x_{t-1}^{a_t^i})$とする。$f_tg_t>0$の所で$q_t>0$（$\mu$-a.e.）なら、$\E\hat L_N=L$である。\ \Shoumei
+\end{kei}
+\begin{proof}
+\cref{thm:07-pf}の証明で変わるのは1行だけで、
+\[
+\E[w_t^iB_t(x_t^i)\mid\mathcal G_{t-1}]=\sum_j\hat w_{t-1}^j\int_{\{q_t>0\}}q_t\frac{f_tg_t}{q_t}B_t\,\mu(\dd x')=\sum_j\hat w_{t-1}^jB_{t-1}(x_{t-1}^j)
+\]
+となる（条件より$q_t=0$の所では$f_tg_t=0$）。
+\end{proof}
+観測雑音が小さいと、$f_t$から取った粒子のほとんどは$g_t$が非常に小さい所に落ち、重みが少数の粒子に集まる（\emphx{重みの退化}、weight degeneracy）。1刻みの正規分布の例で分散を計算する。
+
+\begin{meidai}[観測雑音が小さいときの重みの退化]\label{prop:07-degen}
+(H1) $X\sim\Normal(0,1)$、$Y=X+\varepsilon$、$\varepsilon\sim\Normal(0,\omega^2)$は独立。(H2) $T=1$で、$x^i$を$X$の分布から独立に取るブートストラップ法。このとき$\hat L_N/L$の分散は
+\[
+\frac{\Var(\hat L_N)}{L^2}=\frac1N\Bigl\{\frac{1+\omega^2}{\omega\sqrt{2+\omega^2}}\exp\Bigl(\frac{y^2}{1+\omega^2}-\frac{y^2}{2+\omega^2}\Bigr)-1\Bigr\}
+\]
+で、$\omega\to0$で$e^{y^2/2}/(\sqrt2\,N\omega)$の大きさになる。\ \Shoumei
+\end{meidai}
+\begin{proof}
+重みは$g(x)=\varphi_1(y-x;0,\omega^2)$で、$\hat L_N$は$N$個の独立な平均だから$\Var(\hat L_N)/L^2=(\E g^2/L^2-1)/N$。$L=\E g=\varphi_1(y;0,1+\omega^2)$（$Y$の密度）。$g^2=\frac{1}{2\omega\sqrt\pi}\varphi_1(y-x;0,\omega^2/2)$だから$\E g^2=\frac1{2\omega\sqrt\pi}\varphi_1(y;0,1+\omega^2/2)$。比を整理すると式になる。$\omega\to0$では$\{\cdot\}$の第1項が$e^{y^2/2}/(\sqrt2\,\omega)$に近づく。
+\end{proof}
+$y=1$の場合、$N\Var(\hat L_N)/L^2$は$\omega=1,\,0.1,\,0.01$で約$0.36$、$11$、$116$である。同じ精度を保つには$N$を$1/\omega$に比例して増やす必要があり、状態が$d$次元で同じ形なら$\omega^{-d}$に比例する（成分ごとの積になるため）。\cref{kei:07-prop}で$q_t$を$p(x_t\mid x_{t-1},y_t)$にすると、重みは$p(y_t\mid x_{t-1})$になり$x_t$の引き直しによるばらつきが消える。この1刻みの例では重みは定数$p(y)$で、分散は$0$である。線形で正規ならこの提案は式で書ける。非線形のSDEでは、次の観測値へ向かうように作った提案（\emphx{橋型の提案}）を使う。その設計はこの章では扱わない（第5章で扱う予定である）。
+
+\subsection{線形な観測なら提案が式で書ける}
+状態の遷移が非線形でも、1刻みの雑音が正規で観測が1次式なら、観測を見た後の提案は正規分布になる。SDEをオイラー法で1刻み進めるモデル（平均$x+b(x)\Delta$、共分散$a(x)\Delta$）はこの形である。
+\begin{meidai}[観測を見た1刻みの提案]\label{prop:07-adapt}
+(H1) $x$を固定するごとに、$X'\sim\Normal(\mu(x),\Sigma(x))$、$Y=HX'+\varepsilon$、$\varepsilon\sim\Normal(0,R)$は$X'$と独立。(H2) $S(x)=H\Sigma(x)H\transp+R$は正則。このとき、$K(x)=\Sigma(x)H\transp S(x)^{-1}$として
+\[
+p(x'\mid x,y)=\varphi_k\bigl(x';\mu+K(y-H\mu),\ \Sigma-KSK\transp\bigr),\qquad p(y\mid x)=\varphi_r(y;H\mu,S)
+\]
+（$\Sigma-KSK\transp$が特異なら、第1の分布は密度でなく正規分布として読む）。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$x$を固定して、\cref{thm:07-kalman}を$T=1$、$m_0=\mu(x)$、$P_0=\Sigma(x)$、$F=I$、$Q=0$、$c=d=0$に使う。予測は$\Normal(\mu,\Sigma)$、更新が第1式、新息$y-H\mu\sim\Normal(0,S)$が第2式である。
+\end{proof}
+\cref{kei:07-prop}の重みは$w_t^i=p(y_t\mid x_{t-1}^{a_t^i})$で、粒子をどこに提案したかによらない。OU過程を点で観測する例では$p(y\mid x)=\varphi_1(y;\varphi x,Q+\omega^2)$で、$\omega\to0$でも分散$Q>0$が残る。ブートストラップ法の重み$\varphi_1(y;x',\omega^2)$が幅$\omega$の狭い山になるのと対照的である。SDEの1区間を何刻みにも分けるときは、次の観測値へ向かうように各刻みの提案を作る（橋型の提案）。その設計と重みの比は第5章の予定で扱う。
+
+\begin{rei}[非線形の1刻み]\label{rei:07-well}
+2つの安定点をもつSDE\ $\dd X=(X-X^3)\,\dd t+\dd W$をオイラー法で1刻み$\Delta=0.5$進め、$Y=X'+\varepsilon$、$\varepsilon\sim\Normal(0,0.04)$と観測する。今の状態が$x=0.5$なら、予測は$\mu=0.5+(0.5-0.125)\times0.5=0.6875$、$\Sigma=0.5$である。$y=-0.5$を観測すると、$S=0.54$、$K=0.5/0.54=0.926$で、提案は平均$0.6875-0.926\times1.1875=-0.412$、分散$0.5-0.926^2\times0.54=0.037$の正規分布になる。ブートストラップ法は平均$0.6875$、分散$0.5$の分布から粒子を取るので、ほとんどの粒子が観測から離れた所に落ちる。観測を見た提案では、粒子が観測の近くに集まり、重みは$\varphi_1(-0.5;0.6875,0.54)$で粒子を引いた値に依存しない。これはオイラー法で離散化したモデルについての式で、もとのSDEの遷移密度についての式ではない。
+\end{rei}
+
+\section{擬似周辺法と粒子周辺MCMC}\label{sec:07-pmmh}
+母数$\theta$の事後分布$\pi(\theta\mid y)\propto\pi(\theta)L(\theta)$から標本を取りたい。$L(\theta)$が計算できればメトロポリス・ヘイスティングス法（PR3 定義5.28）でよい。非線形の状態空間モデルでは$L$が計算できないが、\cref{thm:07-pf}の不偏な推定量はある。$L(\theta)$の代わりに$\hat L$を使うと、誤差が受理の判定に入る。それでも、条件を守れば、正しい事後分布を不変にする連鎖が得られる。
+
+推定量を、母数と乱数$u$の関数$\hat L(\theta,u)$と書く。$u$は、推定量を作るのに使う乱数すべてで、密度$m_\theta(u)$（基準の測度$\rho$）に従うとする。
+
+\begin{teiri}[擬似周辺法]\label{thm:07-pm}
+枠組みは固定したデータと母数の空間（漸近は考えない）。(H1) 母数の空間は$\sigma$有限な測度$\lambda$をもつ可測空間、事前密度は$\pi$。$u$の空間は$\sigma$有限な$\rho$をもち、$m_\theta$は確率密度、$m_\theta(u)$と$\hat L(\theta,u)\ge0$は可測。(H2) $\pi(\theta)>0$の$\theta$で$\int\hat L(\theta,u)m_\theta(u)\rho(\dd u)=L(\theta)$。(H3) $0<Z=\int\pi L\,\dd\lambda<\infty$。(H4) 提案$q(\theta,\theta')$は$\lambda$に関する確率密度で可測。このとき
+\[
+\bar\pi(\theta,u)=\frac{\pi(\theta)\,m_\theta(u)\,\hat L(\theta,u)}{Z}
+\]
+について次が成り立つ。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $\bar\pi$は確率密度で、$\theta$の周辺分布は事後分布$\pi(\theta\mid y)=\pi(\theta)L(\theta)/Z$である。
+\item 状態$(\theta,u)$で、$\theta'\sim q(\theta,\cdot)$と新しい$u'\sim m_{\theta'}$を作り、確率
+\[
+\min\Bigl\{1,\ \frac{\pi(\theta')\,\hat L(\theta',u')\,q(\theta',\theta)}{\pi(\theta)\,\hat L(\theta,u)\,q(\theta,\theta')}\Bigr\}
+\]
+（分母が$0$のときは$1$）で$(\theta',u')$へ移り、そうでなければ$(\theta,u)$にとどまる連鎖は、$\bar\pi$を不変にする。
+\end{enumerate}
+\Shoumei
+\end{teiri}
+\begin{proof}
+(a) $\bar\pi\ge0$で、トネリの定理と(H2)より$\int\bar\pi(\theta,u)\rho(\dd u)=\pi(\theta)L(\theta)/Z$。これを$\theta$で積分すると(H3)より$1$で、同じ式が$\theta$の周辺密度である。
+
+(b) 状態の空間は母数と$u$の組で、基準の測度は$\lambda\otimes\rho$（$\sigma$有限）。提案$\bar q\bigl((\theta,u),(\theta',u')\bigr)=q(\theta,\theta')\,m_{\theta'}(u')$は可測で積分が$1$だから、$\bar\pi$と$\bar q$でPR3 定義5.28の核が作れる。その受理確率は
+\[
+\frac{\bar\pi(\theta',u')\,\bar q\bigl((\theta',u'),(\theta,u)\bigr)}{\bar\pi(\theta,u)\,\bar q\bigl((\theta,u),(\theta',u')\bigr)}=\frac{\pi(\theta')m_{\theta'}(u')\hat L'\,q(\theta',\theta)\,m_\theta(u)}{\pi(\theta)m_\theta(u)\hat L\,q(\theta,\theta')\,m_{\theta'}(u')}
+\]
+と$1$の小さいほうである（$\hat L=\hat L(\theta,u)$、$\hat L'=\hat L(\theta',u')$）。分母が正のときは$m_\theta(u),m_{\theta'}(u')>0$だから、$m$の因子が約されて(b)の比になる。$m_{\theta'}(u')=0$の$u'$は提案されない。$m_\theta(u)>0$で分母が$0$になるのは$\pi(\theta)\hat L q(\theta,\theta')=0$の場合で、このとき両方の受理確率は$1$である。したがって、2つの核が違いうるのは$m_\theta(u)=0$の状態$(\theta,u)$だけで、その集合の$\bar\pi$の確率は$0$である。PR3 定理5.29より、このメトロポリス・ヘイスティングス核は$\bar\pi$を不変にする。不変性は核を$\bar\pi$で積分した式だから、(b)の連鎖も$\bar\pi$を不変にする。
+\end{proof}
+鍵は、$\hat L$を単独に扱わず、$u$も含めた状態に移すことである。推定誤差の分布は$m_\theta$の中にあり、比を作ると約される。ゆえに$\hat L$の誤差がどんなに大きくても、周辺分布は事後分布のままである。受理した$\hat L$の値は、次の反復でもそのまま使う。
+
+\begin{reidai}[有限の場合を確かめる]\label{reidai:07-exact}
+\cref{reidai:07-hmm}のモデルで、母数$\theta\in\{1,2\}$を事前確率$1/2$ずつとする。$\theta=1$は元のモデル、$\theta=2$は明るさの確率を$\Prob(Y=1\mid X)=0.1,\,0.9$（止、動）に替えたものである。$y_{1:2}=(1,1)$のとき事後分布を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:07-exact}
+$\theta=1$では$L(1)=0.142$。$\theta=2$では予測は同じで$c_1=0.6\times0.1+0.4\times0.9=0.42$、$\alpha_1=(0.06,0.36)$、$\alpha_2=(0.1\times0.192,\;0.9\times0.228)=(0.0192,0.2052)$で$L(2)=0.2244$。よって$\pi(\theta=1\mid y)=0.142/(0.142+0.2244)=0.388$、$\pi(\theta=2\mid y)=0.612$。$N=2$の粒子フィルタの$\hat L$は有限個の値しかとらないので、$(\theta,\hat L)$の連鎖の遷移行列を作れる。不変分布の$\theta$の周辺を計算すると、この値に一致する（\texttt{verify/check\_ch07.py}）。
+\end{kaitou}
+
+\begin{hanrei}[推定値を毎回作り直すと、不変分布が変わる]\label{cex:07-recompute}
+受理の判定で、現在の状態の$\hat L(\theta,u)$を毎回新しい$u$で作り直すと、(b)の連鎖ではなくなる。$\theta\in\{1,2\}$、事前確率は等しく$L(1)=L(2)=1$（真の事後分布は$1/2$ずつ）、$\theta=1$の推定量は常に$1$、$\theta=2$では$0$か$2$を確率$1/2$ずつとする（不偏）。提案は常に他方の$\theta$。作り直す方法では、$1\to2$は$u'$の値が$2$なら受理、$0$なら棄却で確率$1/2$。$2\to1$は、作り直した現在の値が$0$なら（分母が$0$なので）確率$1$で、$2$なら確率$1/2$で受理して、合わせて$3/4$。不変分布は$\pi_1\cdot\frac12=\pi_2\cdot\frac34$から$(3/5,2/5)$で、$1/2$ずつではない。(H2)は成り立っている。崩れたのは「現在の値を持ち続ける」ことである。
+\end{hanrei}
+(H2)の不偏性も必要である。$\E[\hat L(\theta,u)]=c(\theta)L(\theta)$となる推定量なら、同じ計算から目標は$\pi L c$に比例する分布になる。$c$が$\theta$によらない定数のときに限り、影響がなくなる。
+
+\noindent\textbf{不変と収束は別である。}\cref{thm:07-pm}は$\bar\pi$が不変であることだけを示す。PR3 定理5.31（状態の空間が可算生成の場合）では、連鎖が$\varphi$-既約なら、$\bar\pi$に関してほとんどすべての出発点で、$\bar\pi$で可積分な関数の時間平均がその期待値にa.s.収束する（非周期性は要らない）。分布が$\bar\pi$に近づくことには、さらに非周期性が要る。すべての出発点で分布が近づくというには、ハリス再帰性も加える。不変でも収束しない例は PR3 反例5.30にある。$\hat L$が大きくずれて上に出た状態では、次の提案が受理されにくく、同じ所に長くとどまる。事前や提案の台が足りなければ、不変でも一部の母数にしか行かない。これらは個々のモデルで確かめる必要があり、ここでは証明しない。
+
+たとえば母数が$\{1,2,3\}$で、提案が$1$と$2$の間の行き来しか作らないと、$\bar\pi$は不変でも、$1$か$2$から出発した連鎖は$3$を一度も訪れず、事後確率$\pi(3\mid y)$は標本からは読めない。\cref{reidai:07-exact}で提案を必ず他方の母数にすると、$N=2$の$\hat L$はどの値も正、拒否も起こるので、有限個の状態の連鎖として既約で非周期的であることを確かめられる（PR3 定理5.21の収束定理が使える）。
+
+\begin{kei}[粒子周辺メトロポリス・ヘイスティングス法]\label{kei:07-pmmh}
+(H1) $\pi(\theta)>0$の各$\theta$で、\cref{def:07-ssm}のモデル$p_0^\theta,f_t^\theta,g_t^\theta$が与えられ、変数と$\theta$の組について可測で、$g_t^\theta(y_t\mid\cdot)$は有限、$L(\theta)<\infty$。(H2) $\hat L$は\cref{thm:07-pf}の手順、またはその(ii)を\cref{kei:07-prop}に替えたもの（提案$q_t^\theta$も可測で、\cref{kei:07-prop}の条件をみたす）で作る。(H3) \cref{thm:07-pm}の(H3)、(H4)。このとき、任意の粒子数$N\ge1$で、粒子フィルタの乱数を$u$とした\cref{thm:07-pm}(b)の連鎖は$\bar\pi$を不変にし、$\bar\pi$の$\theta$の周辺は事後分布$\pi(\theta\mid y)$である。\ \Shoumei
+\end{kei}
+\begin{proof}
+$u=(x_0,a_1,x_1,\dots,a_T,x_T)$（各$x_t$、$a_t$は$N$個の組）とし、$\rho$を状態の成分では$\mu$、親の番号の成分では数え上げの測度とした積測度とする。手順が途中で止まる場合にも$u$の長さをそろえるため、$\sum_jw_{t-1}^j=0$の時刻から後は$\hat w_{t-1}^j=1/N$と定めて手順を続ける（このとき$\hat L=\prod_t\bar w_t$は$0$のままで、推定量の値は変わらない。$t=1$では$\hat w_0^j=1/N$である）。$u$の密度は
+\[
+m_\theta(u)=\prod_{i=1}^Np_0^\theta(x_0^i)\prod_{t=1}^T\prod_{i=1}^N\hat w_{t-1}^{a_t^i}\,f_t^\theta(x_t^i\mid x_{t-1}^{a_t^i})
+\]
+である（提案を使う場合は$f_t^\theta$の代わりに$q_t^\theta$。重みは$q_t^\theta=0$の所では$0$と定める）。これは$(\theta,u)$について可測で、後ろの時刻の変数から順に積分すれば、$\rho$に関する確率密度である。$\hat L(\theta,u)=\prod_t\bar w_t$も可測である。$\pi(\theta)=0$の$\theta$では、$m_\theta$を勝手な確率密度、$\hat L=0$と定める。\cref{thm:07-pf}（または\cref{kei:07-prop}）より、\cref{thm:07-pm}の(H2)の不偏性が成り立つので、\cref{thm:07-pm}を使う。
+\end{proof}
+これが\emphx{粒子周辺メトロポリス・ヘイスティングス法}（particle marginal Metropolis–Hastings、PMMH）である。\cite{andrieu2010}はこれを含む粒子MCMCを与え、状態の道も同時に標本にする方法を示した。不偏な推定量を使う擬似周辺法の一般論は\cite{andrieurob2009}にある。
+
+\noindent\textbf{PMMHの手順。}実装は次の順になる。(1) $\theta$の初期値を決め、粒子フィルタを1回動かして$\hat L$を作る。(2) 提案$\theta'$を作る。(3) $\theta'$で粒子フィルタを\textbf{新しい乱数で}動かし、$\hat L'$を作る。(4) 対数で$\log U<\log\pi(\theta')+\log\hat L'+\log q(\theta',\theta)-\log\pi(\theta)-\log\hat L-\log q(\theta,\theta')$なら（$U$は$(0,1)$の一様乱数）、$(\theta',\hat L')$に置き換える。そうでなければ$(\theta,\hat L)$を\textbf{そのまま}残す。(2)に戻る。
+
+\noindent\textbf{離散化を挟むと目標が変わる。}潜在過程がSDEで、(ii)をオイラー・丸山法（PR4）で進めると、粒子フィルタが推定するのは\emphx{離散化したモデル}の尤度$L_M$（$M$は1区間の分割数）である。\cref{thm:07-pf}はそのモデルに対してそのまま成り立つので、PMMHの連鎖が不変にするのは、$\theta$の周辺が$\pi L_M$に比例する分布で、元のSDEの事後分布ではない。$N$を増やしても差は消えない。OU過程$\dd X=-\theta X\,\dd t+\dd W$を時刻$1,\dots,10$で雑音$\Normal(0,0.25)$つきに観測した固定の10個の値$(0.8,\,1.1,\,0.4,\,-0.2,\,-0.9,\,-0.5,\,0.1,\,0.7,\,0.9,\,0.3)$で、$\theta$に$(0.1,1.9)$の一様事前分布を置くと、線形なので$L$も$L_M$もカルマンフィルタで正確に計算できる（初期分布はどちらも厳密な定常分布にした）。
+\begin{center}\small
+\begin{tabular}{lccccc}
+\toprule
+分割数$M$ & 1 & 2 & 4 & 16 & 厳密 \\
+\midrule
+$\theta$の事後平均 & 0.744 & 1.122 & 1.178 & 1.195 & 1.198 \\
+$\Prob(\theta<0.5\mid y)$ & 0.304 & 0.109 & 0.084 & 0.075 & 0.073 \\
+\bottomrule
+\end{tabular}
+\end{center}
+刻みを粗くすると事後分布は大きくずれる。$M$を変えて結果が動かないことを確かめる必要がある。
+
+\subsection{推定量の誤差は受理を減らす}
+推定量の誤差があると、連鎖は動きにくくなる。これは次の形で言える。
+\begin{meidai}[受理率は厳密な連鎖を超えない]\label{prop:07-less}
+(H1) \cref{thm:07-pm}の(H1)から(H4)。(H2) $\theta,\theta'$は$\pi L>0$の値で、$R=\dfrac{\pi(\theta')L(\theta')q(\theta',\theta)}{\pi(\theta)L(\theta)q(\theta,\theta')}$は有限とする。定常状態で$\theta$にいる（$u$が$\bar\pi$の条件つき分布$m_\theta\hat L/L$に従う）とき、$\theta'$を提案した場合の受理確率の平均は、厳密な尤度を使う連鎖の受理確率$\min(1,R)$以下である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$V=\hat L(\theta,u)/L(\theta)$、$V'=\hat L(\theta',u')/L(\theta')$とする。$u$が$m_\theta V$に従い、$u'$が$m_{\theta'}$に従うとき、受理確率は$\min(1,RV'/V)$だから、その平均は
+\[
+\int\!\!\int m_\theta(u)\,V\,m_{\theta'}(u')\,\min\Bigl(1,\frac{RV'}{V}\Bigr)\rho(\dd u)\rho(\dd u')=\E\bigl[\min(V,RV')\bigr]
+\]
+（右辺の期待値は$u\sim m_\theta$、$u'\sim m_{\theta'}$の独立な組についてのもの。$V=0$の$u$は定常状態の確率が$0$で、右辺の$\min$も$0$なので両辺の値は同じ）。$\min(a,b)\le a$と$\min(a,b)\le b$から$\E\min(V,RV')\le\min(\E V,R\,\E V')=\min(1,R)$。最後に$\E V=\E V'=1$（不偏性）を使った。
+\end{proof}
+等号は、$V,RV'$の大小がほぼ確実に一定のときだけ成り立つ。たとえば$V=V'=1$（厳密な尤度）なら等号である。誤差が大きいと$V$と$V'$がばらつき、$\min$の平均は$\min(1,R)$より小さくなる。\cref{reidai:07-exact}の有限の連鎖でも数え上げて確かめた。下の理想化は、この差の大きさを正規分布の場合に計算する。
+
+\subsection{粒子数をどう選ぶか}
+$N$を増やすと$\hat L$の誤差が減って連鎖の動きは良くなるが、1回の反復の計算は$N$に比例して重くなる。受理の判定に入る誤差の大きさを、次の理想化で調べる。
+
+\begin{meidai}[理想化した受理率]\label{prop:07-accept}
+(H1) $Z=\log(\hat L(\theta,u)/L(\theta))$の法則が$\theta$によらず$\Normal(-s^2/2,s^2)$（$s>0$）。(H2) 提案は厳密な尤度の比が常に$1$となるもの（$\pi(\theta)L(\theta)q(\theta,\theta')$が$\theta,\theta'$について対称）。このとき、定常状態での(b)の受理確率は$2\Phi(-s/\sqrt2)$である（$\Phi$は標準正規の分布関数）。\ \Shoumei
+\end{meidai}
+\begin{proof}
+定常状態では$(\theta,u)$が$\bar\pi$に従う。$u$の$m_\theta$からの密度に$e^{Z}=\hat L/L$を掛けたものだから、現在の$Z$の密度は$\varphi_1(z;-s^2/2,s^2)e^z=\varphi_1(z;s^2/2,s^2)$である。新しい$Z'$は$\Normal(-s^2/2,s^2)$で$Z$と独立。(H2)より比は$e^{Z'-Z}$で、$W=Z'-Z\sim\Normal(-s^2,2s^2)$。$\E\min(1,e^W)=\Prob(W>0)+\E[e^W;W\le0]$。$e^w\varphi_1(w;-s^2,2s^2)=\varphi_1(w;s^2,2s^2)$なので、第2項は$\Normal(s^2,2s^2)$が$0$以下になる確率$\Phi(-s/\sqrt2)$で、第1項も同じ値である。
+\end{proof}
+$s=0.5,\,1,\,1.7$で約$0.72$、$0.48$、$0.23$になる。誤差が大きいと受理率が下がる。
+
+実際の指針は、次の仮定つきの結果を引く。\cite{doucet2015}は、(1) $Z$の分布が$\theta$によらないこと、(2) $Z\sim\Normal(-s^2/2,s^2)$で、$s^2$が$N$に反比例し、計算量が$N$に比例すること、を仮定して、計算時間（非効率の大きさに1回の計算の費用を掛けた量）の上界を最小にする$s$を調べた。厳密な尤度を使う連鎖がもともと効率的なら$s\approx1.0$、非効率なら$\approx1.7$で、ふつうどちらか分からないので$\approx1.2$を選ぶことを勧めている。対数尤度の分散を$1$前後にする指針はこの仮定の下のものである。別の仮定（次元の大きい極限でのランダムウォーク提案）では\cite{sherlock2015}が分散$\approx3.3$、受理率$\approx7\%$を最適とした。仮定が違えば数値が変わるので、実際には対数尤度の分散を事後分布の中心の点で繰り返し測り、連鎖の自己相関を見て確かめる。
+
+\section{尤度を使わない方法}\label{sec:07-abc}
+データを模擬することはできても、尤度も不偏な推定量も作れないモデルがある。そのときは模擬データと実データを要約統計量で比べる。
+
+\subsection{近似ベイズ計算}
+\emphx{近似ベイズ計算}（approximate Bayesian computation、ABC）は、$\theta\sim\pi$を取り、模擬データ$y^\ast\sim p_\theta$を作り、要約統計量$s(y^\ast)$が実データの$s=s(y)$に近いほど大きい重み$K(s(y^\ast)-s)$を付ける。目標分布は
+\[
+\pi_{\mathrm{ABC}}(\theta)\propto\pi(\theta)\,\E_\theta\bigl[K(s(Y^\ast)-s)\bigr]
+\]
+である。$\hat L=K(s(y^\ast)-s)$は$\E_\theta K$の不偏推定量だから、\cref{thm:07-pm}を$L(\theta)=\E_\theta K$に使えば、これを使うMCMCは$\pi_{\mathrm{ABC}}$を不変にする。動的な系への適用は\cite{toni2009}で扱われる。
+
+\begin{meidai}[正規分布の核をもつABCの目標]\label{prop:07-abc}
+(H1) $s(Y)\mid\theta\sim\Normal(\mu(\theta),V)$（1次元、$V>0$）。(H2) $K(z)=\varphi_1(z;0,\delta_K^2)$。このとき
+\[
+\E_\theta K(s(Y^\ast)-s)=\varphi_1(s;\mu(\theta),V+\delta_K^2)
+\]
+で、$\pi_{\mathrm{ABC}}$は、分散が$V+\delta_K^2$の観測$s$を得たときの事後分布である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$s(Y^\ast)\sim\Normal(\mu,V)$と、独立な$\Normal(0,\delta_K^2)$との和の密度を$s$で評価した値が左辺で、和は$\Normal(\mu,V+\delta_K^2)$である。
+\end{proof}
+\noindent\textbf{計算の費用。}最も単純な方法は、$K$を幅$\delta$の区間の指示関数にして、$\abs{s(y^\ast)-s}\le\delta$の模擬だけを採用する棄却法である。$s(Y^\ast)$の（事前分布で平均した）密度$p$が$s$で連続なら、採用の確率は$2\delta\,p(s)+o(\delta)$なので、幅を半分にすると同じ数の標本を得る費用が約2倍になる。要約が$d$次元なら$\delta^d$に比例するので、次元が増えると急に難しくなる。これが、要約を小さい次元にまとめたくなる理由であり、同時に情報を落とす理由である。
+
+たとえば$\theta\sim\Normal(0,1)$、$s=\bar Y\sim\Normal(\theta,1/10)$（$n=10$）なら、\cref{prop:07-abc}から$\pi_{\mathrm{ABC}}$は分散$(0.1+\delta_K^2)/(1.1+\delta_K^2)$の正規分布である。$\delta_K=0,\,0.1,\,0.5,\,1$で、分散は$0.091$、$0.099$、$0.259$、$0.524$となる。$\delta_K$を雑音の標準偏差$\sqrt{0.1}\approx0.32$より十分小さくしないと、事後分布は実際よりかなり広い。
+
+幅$\delta_K$が0でないと、雑音を余分に加えた事後分布になる。幅を小さくすれば消えるが、模擬データが$s$に近づく確率が下がり計算が重くなる。さらに、要約統計量が十分でなければ、幅を$0$にしても全データの事後分布にはならない。
+
+\begin{rei}[十分でない要約統計量]\label{rei:07-abc}
+$Y_1,\dots,Y_n$は$\Normal(0,1/\xi)$に独立に従い、精度$\xi$の事前分布は$\Ga(1,\text{率}1)$（平均$1$）とする。データは$y=(1,-2,2,-1)$（$n=4$、$\sum y_i^2=10$、$\bar y=0$）。全データの事後分布は$\Ga(1+\frac n2,\text{率}\,1+\frac{\sum y_i^2}{2})=\Ga(3,\text{率}6)$（平均$0.5$）である。要約を標本平均$s=\bar y$にすると、$\bar Y\mid\xi\sim\Normal(0,1/(n\xi))$の密度は$\xi^{1/2}e^{-n\xi\bar y^2/2}$に比例するので、幅を$0$にした目標は$\Ga(\frac32,\text{率}1)$（平均$1.5$）である。$\bar y$は$\xi$の情報をほとんど持たないからで、要約の選び方が結果を決める。
+\end{rei}
+
+\subsection{合成尤度}
+\emphx{合成尤度}（synthetic likelihood、\cite{wood2010}）は、$s(Y)\mid\theta$を$\Normal(\mu_\theta,\Sigma_\theta)$で近似し、$\mu_\theta,\Sigma_\theta$を各$\theta$で$M$回の模擬から推定して正規密度に代入する。代入した密度は、一般に不偏な推定量ではないので\cref{thm:07-pm}は使えない。1次元で分散$V$が既知なら、模擬平均$\hat\mu\sim\Normal(\mu,V/M)$を代入した期待値は
+\[
+\E\bigl[\varphi_1(s;\hat\mu,V)\bigr]=\varphi_1\Bigl(s;\mu,V\Bigl(1+\frac1M\Bigr)\Bigr)
+\]
+（\cref{prop:07-abc}と同じ計算）で、分散が水増しされる。$M$が有限のまま$\hat\mu$を擬似周辺法に入れれば、目標はこの水増ししたほうの事後分布である。分散も推定すればさらに複雑になる。$M$を変えて確かめる。
+
+\section{数値実験E8}\label{sec:07-num}
+\cref{thm:07-pf}と\cref{kei:07-log}を、厳密な尤度が分かる場合で確かめる。潜在過程は$\dd X=-\theta X\,\dd t+\sigma\,\dd W$（定常な初期値）、観測は区間平均に雑音を加えた$Y_t=J_t/\Delta+\varepsilon_t$で、$\theta=0.8$、$\sigma=1.1$、$\Delta=0.3$、$\omega=0.5$、$n=25$。系列は1本に固定し、粒子フィルタの乱数だけを繰り返す。$(X,J)$は\cref{meidai:06-step}の厳密な分布で進め、$L$はカルマンフィルタで計算する。シードは$20261226$で、合否の基準は実行前に\texttt{verify/sim\_ch07.py}に固定した。(C1) $\hat L_N/L$の平均が$1$から標準誤差の4倍以内で、標準誤差が$0.02$以下。(C2) $N=100,400$で対数の差の平均が有意に負。(C3) $\Var(\log\hat L_N)$の$N=400$と$1600$の比が$3$から$5$。(C4) $N=1600$のフィルタ平均がカルマンの値と二乗平均で$0.05$以内。
+\begin{center}\small\setlength{\tabcolsep}{5pt}
+\begin{tabular}{cccccc}
+\toprule
+$N$ & 反復 & $\hat L_N/L$の平均（SE） & $\log\hat L_N-\log L$の平均（SE） & $\Var(\log\hat L_N)$（SE） & $N\,\Var(\log\hat L_N)/n$ \\
+\midrule
+100 & 4000 & 1.0201（0.0089） & $-0.1174$（0.0083） & 0.278（0.006） & 1.11 \\
+400 & 2000 & 0.9953（0.0058） & $-0.0382$（0.0058） & 0.067（0.002） & 1.07 \\
+1600 & 1000 & 0.9982（0.0040） & $-0.0097$（0.0040） & 0.016（0.001） & 1.03 \\
+\bottomrule
+\end{tabular}
+\end{center}
+4つの基準はすべて満たした（C3の比は$4.17$、C4の差は$0.016$）。尤度の平均は$1$と合い、対数の平均は負である。$-\Var(\log\hat L_N)/2$は$N=100$で$-0.14$、$N=400$で$-0.033$で、観測した偏りと同じ大きさである。$N\,\Var(\log\hat L_N)/n$がほぼ一定で$1$に近いので、この設定（$n=25$）では$\Var(\log\hat L_N)\approx25/N$である。$n$を変えた実験はしていないので、$n$への依存はここからは分からない。\cref{fig:07-sim}の右のように、$N$が小さいと$\hat L_N/L$の分布は右に長い裾を引く。
+
+仮定を外した範囲として、合否を付けずに$\omega=0.2,\,0.05$（系列は作り直した）で$N=100$を$1000$回調べた。$\Var(\log\hat L_N)$は$1.25$と$44.8$で、$\omega=0.05$では$\hat L_N/L$の中央値が$0.055$、最大が約$98$になった。不偏性は定理として成り立つが、この分散では平均の確認に使える標本にならず、実際に平均は$0.88$にとどまった。
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.98\linewidth]{第1版/figs/ch07_pf.pdf}
+\caption{E8の1本の系列（$\theta=0.8$、$\sigma=1.1$、$\Delta=0.3$、$\omega=0.5$、シード$20261226$）。左は観測（丸）とカルマンのフィルタ平均（線）、$N=100$の粒子フィルタの平均（×印）。右は$\hat L_N/L$のヒストグラム（$N=100$は灰色、$N=1600$は線）。右の図は$3$以下の範囲を描いている。}
+\label{fig:07-sim}
+\end{figure}
+
+\section{どの方法を選ぶか}\label{sec:07-choose}
+この章の方法を、何が厳密で、何が近似かで並べると次のようになる。
+\begin{center}\small
+\begin{tabular}{L{30mm}L{42mm}L{38mm}L{34mm}}
+\toprule
+方法 & 使える条件 & 厳密なもの & 費用（1回の尤度） \\
+\midrule
+前向き計算 & 状態が$K$個 & 尤度、フィルタ、平滑化 & $O(TK^2)$ \\
+カルマンフィルタ & 線形、独立な正規、$S_t$が正則 & 尤度、フィルタ、平滑化 & $T$に比例 \\
+粒子フィルタ & $f_t$から模擬でき、$g_t$が計算できる & 尤度の推定量が不偏（対数は偏る） & $O(TN)$ \\
+PMMH & 上の不偏な推定量 & 事後分布を不変にする（離散化したモデルならそのモデルの） & 1反復が$O(TN)$ \\
+近似ベイズ計算 & 模擬できるだけでよい & 目標分布$\pi_{\mathrm{ABC}}$（事後分布ではない） & 採用の確率が$\delta^d$に比例 \\
+\bottomrule
+\end{tabular}
+\end{center}
+表の上の行が使えるなら、下の行を使う必要はない。線形で正規の部分を含むモデルでは、その部分をカルマンフィルタで積分して残りだけを粒子にすると、分散が減ることが多い（この章では扱わない）。下の行ほど仮定は緩いが、答えが何の厳密な値なのかを、毎回確かめる必要がある。
+
+\begin{linkbox}[この章で扱わないことと接続]
+連続時間の非線形フィルタ（ザカイ方程式、クシュナー・ストラトノビッチ方程式）は扱わない。PR7で扱う予定である。事象を観測に入れた連続時間のフィルタも同じである。EMアルゴリズムによる最尤推定は既存の教材を正本とする。識別できる量の見きわめは第8章で扱う。反応ネットワークのジャンプ過程とカルマンによる推測は第11章で扱う予定である。
+\end{linkbox}
+
+\begin{summarybox}
+\begin{itemize}
+\item 状態がマルコフで、観測が各時刻の状態だけから条件つき独立に決まるとき、予測と更新を繰り返して、フィルタ、尤度、平滑化が求まる。条件つき独立がなければ再帰は誤る（\cref{prop:07-filter,cex:07-common}）。
+\item 有限状態では和の順序を入れ替えて$O(TK^2)$になる。正規化の定数の対数の和が対数尤度である（\cref{prop:07-forward}）。
+\item 線形で、初期値と雑音が独立な正規で、予測誤差の共分散$S_t$が正則なら、平均と共分散の更新だけで済み、尤度は予測誤差の正規密度の積になる（\cref{thm:07-kalman}）。
+\item 多項リサンプリングを毎時刻行う粒子フィルタは、$L<\infty$なら任意の$N\ge1$で$\E\hat L_N=L$。対数は下に偏る（\cref{thm:07-pf,kei:07-log}）。数値実験E8は長さ$n=25$の系列だけで、系列の長さへの依存は調べていない。
+\item 不偏な推定量の値を状態に含めて持ち続ければ、擬似周辺法は事後分布を不変にする。収束には別の条件が要る（\cref{thm:07-pm}）。離散化したモデルを使えば目標は離散化モデルの事後分布になる。
+\item 近似ベイズ計算は、幅と要約統計量の分だけ目標分布が変わる（\cref{prop:07-abc,rei:07-abc}）。
+\end{itemize}
+訳語：filtering フィルタリング、smoothing 平滑化、innovation 新息（予測誤差）、particle filter 粒子フィルタ、resampling リサンプリング、pseudo-marginal 擬似周辺法、synthetic likelihood 合成尤度。
+\end{summarybox}
+
+\section{演習}
+\begin{enshu}\label{enshu:07-A1}\Nan{A}（目安10分。道具：\cref{prop:07-filter}）\quad
+状態$X_t\in\{0,1\}$のマルコフ連鎖で、$0\to1$の確率$0.1$、$1\to0$の確率$0.5$、$\Prob(X_0=1)=0.3$とする。観測$Y_t\in\{0,1\}$は$\Prob(Y_t=1\mid X_t=0)=0.2$、$\Prob(Y_t=1\mid X_t=1)=0.9$で条件つき独立とする。$Y_1=1$を観測した。$\Prob(X_1=1)$（観測前）、$p(y_1)$、$\Prob(X_1=1\mid Y_1=1)$を求めよ。
+\end{enshu}
+\begin{enshu}\label{enshu:07-A2}\Nan{A}（目安10分。道具：\cref{thm:07-kalman}）\quad
+$X_1=0.8X_0+\eta$、$\eta\sim\Normal(0,0.72)$、$X_0\sim\Normal(0,2)$、$Y_1=X_1+\varepsilon$、$\varepsilon\sim\Normal(0,0.5)$で、$X_0,\eta,\varepsilon$は独立とする。$y_1=3$のとき、$Y_1$の分散、$X_1$の条件つき平均と分散を求めよ。
+\end{enshu}
+\begin{enshu}\label{enshu:07-A3}\Nan{A}（目安10分。道具：\cref{kei:07-log}）\quad
+尤度の推定量$\hat L$が、$1.5L$と$0.5L$の値を確率$1/2$ずつとる（$L>0$）。$\E\hat L$と$\E\log\hat L-\log L$を求め、$\hat L$が不偏でも$\log\hat L$が不偏でないことを確かめよ。
+\end{enshu}
+\begin{enshu}\label{enshu:07-B1}\Nan{B}（目安25分。道具：\cref{prop:07-filter}、平方完成）\quad
+$X_t=\varphi X_{t-1}+\eta_t$、$\eta_t\sim\Normal(0,Q)$、$Y_t=X_t+\varepsilon_t$、$\varepsilon_t\sim\Normal(0,R)$（$Q>0$、$R>0$、$X_0\sim\Normal(m_0,P_0)$、$P_0>0$、すべて独立）とする。(1) $X_{t-1}$の$y_{1:t-1}$を与えた分布が$\Normal(m,P)$のとき、予測と更新の密度を平方完成して、$X_t$の予測の分布と、フィルタの分布を求めよ。(2) 予測の分散$p=P_{t|t-1}$が定常（次の時刻も同じ）なら$p^2+\{R(1-\varphi^2)-Q\}p-QR=0$を満たすことを示し、$\varphi=0.5$、$Q=0.75$、$R=1$で正の解を求めよ。
+\end{enshu}
+\begin{enshu}\label{enshu:07-B2}\Nan{B}（目安20分。道具：\cref{thm:07-kalman,prop:07-init}）\quad
+状態が時間によらず一定で、$X_t=X_0\sim\Normal(m_0,P_0)$（$P_0>0$）、$Y_t=X_0+\varepsilon_t$、$\varepsilon_t\sim\Normal(0,R)$（$R>0$）は$X_0$と独立で互いに独立とする。(1) $P_t^{-1}=P_0^{-1}+t/R$を示し、$m_t$を求めよ。(2) $t\ge1$で、$P_0\to\infty$のとき$m_t$と$P_t$はどうなるか。
+\end{enshu}
+\begin{enshu}\label{enshu:07-B3}\Nan{B}（目安25分。道具：\cref{thm:07-pf}の手順）\quad
+$X\in\{0,1\}$で$\Prob(X=1)=0.01$、$Y$は$X$を確率$e$（$0<e<1/2$）で反転させたもので、$y=1$を観測した。$X$の分布から$x^i$を独立に取る$N$粒子の1刻みの推定量$\hat L_N=\frac1N\sum_i\Prob(Y=1\mid x^i)$について、(1) $\Var(\hat L_N)/L^2$を$e$の式で表せ。(2) $e=0.1$と$0.01$で値を比べ、なぜ$e$が小さいと必要な$N$が増えるかを述べよ。
+\end{enshu}
+\begin{enshu}\label{enshu:07-B4}\Nan{B}（目安20分。道具：\cref{prop:07-smooth}）\quad
+$\{0,1\}$の値をとる状態$X_0,X_1,\dots$はマルコフ連鎖で、$0\to1$の確率が$0.2$、$1\to0$の確率が$0.4$、$\Prob(X_0=1)=0.5$とする。時刻$t=1,2,3$の観測は明るいか暗いかの2値で、状態を与えると条件つき独立であり、明るい確率は$X_t=0$で$0.1$、$X_t=1$で$0.7$である。観測$y_{1:3}$は（暗、明、明）だった。フィルタ$\Prob(X_2=1\mid y_{1:2})$、予測$\Prob(X_3=1\mid y_{1:2})$、$\Prob(X_3=1\mid y_{1:3})$を求め、平滑化の式から$\Prob(X_2=1\mid y_{1:3})$を計算せよ。
+\end{enshu}
+\begin{enshu}\label{enshu:07-C1}\Nan{C}（目安50分。道具：帰納法、条件付き期待値）\quad
+\cref{thm:07-pf}の手順と仮定を使う。$L>0$とし、$\phi\ge0$は有界な可測関数とする。(1) $\E\bigl[\hat L_N\sum_j\hat w_T^j\phi(x_T^j)\bigr]=L\,\E[\phi(X_T)\mid y_{1:T}]$を示せ。(2) 正規化した量$\sum_j\hat w_T^j\phi(x_T^j)$の期待値は$\E[\phi(X_T)\mid y_{1:T}]$と一般には一致しないことを、$N=1$、$T=1$、\cref{enshu:07-B4}のモデルで明るい観測をし、$\phi(x)=x$とした場合で確かめよ。
+\end{enshu}
+\begin{enshu}\label{enshu:07-C2}\Nan{C}（目安60分。道具：\cref{thm:07-kalman}、最尤法の6段階）\quad
+1次元の$X_t=\varphi X_{t-1}+c+\eta_t$、$Y_t=X_t+\varepsilon_t$で、$X_0\sim\Normal(m_0,P_0)$と雑音は\cref{thm:07-kalman}の(H2)を満たし$R>0$、$\varphi,Q,R,m_0,P_0$は既知、定数$c$だけが未知とする。(1) $S_t,K_t$が$c$にも観測値にもよらないことを示せ。(2) 新息が$v_t(c)=v_t(0)-c\,a_t$と書けることを示し、$a_t$の再帰を与えよ。(3) 確率モデル、密度、尤度、対数尤度、スコア、最大化の順に$c$の最尤推定量を求めよ。
+\end{enshu}
+\begin{enshu}\label{enshu:07-D1}\Nan{D}（数時間以上。道具：\cref{prop:07-accept}、計算機実験）\quad
+粒子数と受理率の関係を調べる。\cref{prop:07-accept}の理想化では受理率は$2\Phi(-s/\sqrt2)$で、$s^2\approx c/N$なら$N$で決まる。\cref{sec:07-num}の線形ガウスのモデル（系列長$n$）で、$c$を数値で求め、$\theta$のランダムウォーク提案のPMMHを実装して受理率と有効標本サイズを$N$の関数として調べよ。理想化との差は、提案が厳密な比を$1$にしないことと、$s$が$\theta$に依存することのどちらから来るか。厳密なカルマン尤度を使う連鎖と比べて答えること。
+\end{enshu}

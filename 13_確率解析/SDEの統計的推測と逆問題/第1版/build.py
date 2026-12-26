@@ -15,7 +15,7 @@ PARTS = WORK / "parts"
 OUT = WORK.parent / "SDEの統計的推測と逆問題.tex"
 BUILD = WORK.parent / "build_out"  # lualatex は非ASCIIの出力先を扱えないため
 
-CHAPTERS = [0, 1, 3, 6]  # 書けた章の番号を足していく
+CHAPTERS = [0, 1, 3, 6, 7, 8, 9]  # 書けた章の番号を足していく
 
 ORDER = [
     "00_preamble.tex",
