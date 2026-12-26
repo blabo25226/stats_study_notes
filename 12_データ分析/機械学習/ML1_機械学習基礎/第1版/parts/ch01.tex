@@ -1,0 +1,647 @@
+\setcounter{chapter}{0}
+\chapter{予測問題とリスク}\label{ch:01}
+
+\begin{goalbox}
+\begin{enumerate}
+\item 損失、リスク、ベイズ規則、超過リスクを定義し、それぞれの期待値が何について平均をとったものかを言える。
+\item 二乗損失、費用つきの分類、絶対損失、分位点損失のベイズ規則を導ける。
+\item 超過リスクを、推定誤差と近似誤差に分ける式と、偏り・分散に分ける式を区別して使える。
+\item 0--1損失では、二乗損失と同じ形の加法分解が成り立たないことを、数値の例で説明できる。
+\item 学習に使ったデータで測った損失が楽観的になる理由を、最小二乗法で計算して示せる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad 『現代数理統計学の基礎』第2章から第7章の程度の数理統計学と線形代数。条件付き期待値は PR2 第3章。機械学習の知識は要らない。
+
+\noindent\textbf{証明なしに使う事実}\quad
+\begin{enumerate}[label=(K\arabic*),leftmargin=*]
+\item （PR1）単調収束定理（定理5.4）、トネリの定理（定理6.11）、フビニの定理、$\pi$-$\lambda$定理（定理1.18）、ドゥーブ・ディンキンの補題（定理4.25）、分布関数から確率測度を作る定理（定理3.12）。
+\item （PR2 第3章）条件付き期待値の定義と基本の性質（定理3.7）、直交分解（命題3.6）、$\E[Y\mid X=x]$の意味（命題3.17）、独立性補題（定理3.14）、実数値の確率変数の正則条件付き分布の存在（定理3.21）。
+\item （線形代数）直交射影の行列$H$は$H\transp=H=H^2$をみたし、$\operatorname{tr}H$は射影先の次元である。分割した行列の逆行列の公式。
+\item （数理統計）$Z_1,\dots,Z_\nu$が独立に$\Normal(0,1)$に従うとき$\sum Z_i^2\sim\chisq_\nu$で、$\nu\ge3$なら$\E[1/\chisq_\nu]=1/(\nu-2)$。
+\end{enumerate}
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{この章の記号}\label{tab:01-symbols}
+\begin{tabular}{L{40mm}L{110mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$(X,Y)$、$P$ & 新しい1点（説明変数と目的変数）と、その分布 \\
+$S$、$\mathcal A_Y$ & $X$の値の空間と、予測の値の集合（$\R$のボレル部分集合） \\
+$D_n=((X_i,Y_i))_{i=1}^n$ & 学習用の標本。新しい1点とは独立 \\
+$\ell(y,a)$ & 真の値が$y$で予測が$a$のときの損失（対数尤度ではない） \\
+$f$、$\hatf=\hatf(\cdot;D_n)$ & 固定した予測の式と、標本から作った予測の式 \\
+$R(f)$、$R^*$ & リスクと、ベイズリスク（すべての可測な$f$にわたる下限） \\
+$R_n(f)$ & 経験リスク（学習用の標本の上の損失の平均） \\
+$\kappa(x,B)$ & $X=x$を与えたときの$Y\in B$の条件付き確率 \\
+$m(x)$、$\eta(x)$、$\eta_j(x)$ & $\E[Y\mid X=x]$、$\Prob(Y=1\mid X=x)$、$\Prob(Y=j\mid X=x)$ \\
+$\mathcal F$ & 予測の式の集合（仮説の集合）。この章では$\sigma$加法族ではない \\
+$\bar f$ & 学習用の標本について平均した予測$\E[\hatf(x;D_n)]$ \\
+$\sigma^2$ & 雑音の分散 \\
+$\tau$ & 分位点の水準（$0<\tau<1$） \\
+$p$、$H$ & 回帰係数の個数（切片を含めれば、それも数える）と、射影の行列$X(X\transp X)^{-1}X\transp$ \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+$X$は確率変数を表すほか、\cref{sec:01-optimism}では説明変数の行列も表す。どちらの意味かはそのつど書く。\cref{sec:01-bv}の$p(x)$は確率で、回帰係数の個数$p$とは別である。
+
+\section{何を決めれば、よい予測が決まるか}\label{sec:01-risk}
+
+手元に$n$組のデータ$(x_i,y_i)$があり、そこから2つの予測の式を作ったとする。1つは直線で、もう1つは$n$個の点をすべて通る曲がりくねった曲線である。どちらがよいか。「データに合うほうがよい」と答えれば曲線が勝つが、知りたいのは手元の点の説明ではなく、次に来る$x$に対する$y$の予測である。そこで、決めるべきことが3つある。(1) 次の点はどこから来るか（分布$P$）。(2) 外れ方をどう数えるか（損失$\ell$）。(3) 何について平均するか。この章の内容は、この3つをきちんと決めることである。\cref{fig:01-flow}は登場するものの関係を表す。
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[>={Stealth[length=2mm]},every node/.style={font=\small},
+box/.style={draw=bkblue,rounded corners=2pt,fill=bkblue!5,align=center,minimum height=9mm,inner sep=4pt}]
+\node[box] (P) at (0,0) {母集団の分布 $P$};
+\node[box] (D) at (4.4,1.2) {学習用の標本 $D_n$};
+\node[box] (L) at (10,1.2) {予測の式 $\hatf=\hatf(\cdot;D_n)$};
+\node[box] (N) at (4.4,-1.2) {新しい1点 $(X,Y)$};
+\node[box] (V) at (10,-1.2) {損失 $\ell(Y,\hatf(X))$};
+\draw[->] (P.north east) -- (D.west) node[midway,above,sloped] {抽出};
+\draw[->] (P.south east) -- (N.west) node[midway,below,sloped] {抽出};
+\draw[->] (D) -- (L) node[midway,above] {学習};
+\draw[->] (L) -- (V) node[midway,right] {$X$で予測};
+\draw[->] (N) -- (V) node[midway,below] {$Y$と比べる};
+\end{tikzpicture}
+\caption{予測問題の登場人物。$D_n$と新しい1点$(X,Y)$は独立である。}\label{fig:01-flow}
+\end{figure}
+
+機械学習では、説明変数$X$を\emphx{特徴量}（feature）、目的変数$Y$を\emphx{ラベル}（label）や出力、$D_n$を\emphx{訓練データ}（training data）とよぶ。$Y$が数値の問題を回帰、有限個の区分の問題を分類という。
+
+\begin{teigi}[損失とリスク]\label{def:01-risk}
+$X$は可測空間$S$に、$Y$は$\R$に値をとり、$(X,Y)\sim P$とする。予測の値の集合$\mathcal A_Y$を$\R$のボレル部分集合とする。可測な$\ell:\R\times\mathcal A_Y\to[0,\infty]$を\emphx{損失関数}（loss function）、可測な$f:S\to\mathcal A_Y$を\emphx{予測の式}（または決定関数）という。$Y$が有限個の値しかとらないときは、ほかの$y$での$\ell$は$0$とおく（確率$0$の場合なので、リスクは変わらない）。
+\[
+R(f)=\E\bigl[\ell(Y,f(X))\bigr]\in[0,\infty]
+\]
+を$f$の\emphx{リスク}（risk）という。期待値は\textbf{新しい1点$(X,Y)$について}とる。$R^*=\inf_fR(f)$（下限は可測な$f:S\to\mathcal A_Y$の全体）を\emphx{ベイズリスク}、下限を達成する$f^*$を\emphx{ベイズ規則}（Bayes rule）という。$R^*<\infty$のとき、$R(f)-R^*$を$f$の\emphx{超過リスク}（excess risk）という。
+\end{teigi}
+
+\begin{rei}\label{ex:01-loss}
+回帰では\emphx{二乗損失}$\ell(y,a)=(y-a)^2$や\emphx{絶対損失}$\abs{y-a}$を使う。2値の分類（$Y\in\{0,1\}$、$\mathcal A_Y=\{0,1\}$）で、当たれば$0$、外れれば$1$とする$\ell(y,a)=\ind_{\{y\ne a\}}$を\emphx{0--1損失}という。このとき$R(f)=\Prob(f(X)\ne Y)$は誤分類率である。紛らわしいが損失でない例：対数尤度は大きいほどよい量なので、符号を変えて使う。また、決定係数のように標本全体で計算する指標は、1点ごとの$\ell(y,a)$の平均の形ではない。
+\end{rei}
+
+\begin{warnbox}[「ベイズ規則」は事前分布の話ではない]
+ここでのベイズ規則は、分布$P$を知っている場合の最良の予測の式である。母数に事前分布を置いて求める推定量（ST1 第6章のベイズ解）とは、「分布が分かっていれば、条件ごとに平均の損失を最小にすればよい」という計算の形が同じで、対象が違う。
+\end{warnbox}
+
+\subsection*{学習した式のリスク：3つの平均}
+
+実際の予測の式は標本から作る。標本$d=((x_i,y_i))_{i=1}^n$と点$x$に予測値を対応させる可測な写像$\hatf:(x,d)\mapsto\hatf(x;d)\in\mathcal A_Y$を\emphx{学習の手順}（learning algorithm）という。統計学でいえば、値が関数である推定量である。
+
+\begin{meidai}[学習した式のリスク]\label{prop:01-learn}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $\hatf$は学習の手順、$\ell$は\cref{def:01-risk}の損失である。
+\item $D_n$は新しい1点$(X,Y)$と独立である。
+\end{enumerate}
+$d$を固定したときのリスクを$\Phi(d)=R(\hatf(\cdot;d))$とおく。このとき$\Phi$は可測で
+\[
+\E[\Phi(D_n)]=\E\bigl[\ell(Y,\hatf(X;D_n))\bigr]
+\]
+が$[0,\infty]$で成り立つ。以下、$R(\hatf)$は確率変数$\Phi(D_n)$を表す。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(H2)より、$(D_n,(X,Y))$の分布は、それぞれの分布の積$P_D\otimes P$である。$(d,x,y)\mapsto\ell(y,\hatf(x;d))$は(H1)より非負で可測だから、トネリの定理より、$\Phi(d)=\int\ell(y,\hatf(x;d))\,P(\dd x,\dd y)$は可測で、$\int\Phi\,\dd P_D$は右辺の期待値に等しい。
+\end{proof}
+
+したがって、同じ「リスク」でも平均の取り方が違う量が並ぶ（\cref{tab:01-three}）。どれを指すかを毎回確かめる。$D_n$に同じ分布$P$からの独立な標本を使うかどうかは、命題ごとに仮定する。
+
+\begin{table}[h]
+\centering\small
+\caption{平均の取り方が違う4つの量}\label{tab:01-three}
+\begin{tabular}{L{30mm}L{56mm}L{60mm}}
+\toprule
+量 & 何について平均するか & 値の性質 \\
+\midrule
+$R(f)$（$f$は固定） & 新しい1点$(X,Y)$ & 定数 \\
+$R(\hatf)$ & 新しい1点だけ（$D_n$は固定） & $D_n$で変わる確率変数 \\
+$\E[R(\hatf)]$ & 新しい1点と$D_n$の両方 & 学習の手順の性能を表す定数 \\
+$R_n(f)$（\cref{sec:01-erm}） & 平均しない。$D_n$の上の損失の平均 & $D_n$で変わる確率変数 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{pointbox}[統計学の決定理論との対応]
+ST1 の定義6.1では、母数$\theta$、決定$a$、損失$L(\theta,a)$を考え、データについて平均した$R(\theta,\delta)$をリスクとよんだ。ここで$\theta$を分布$P$、決定を予測の式$f$、損失を$L(P,f)=R_P(f)$（$R_P$は分布$P$の下の$R$）とすれば、ST1 のリスクは$\E_P[R_P(\hatf)]$にあたる。機械学習の「リスク」は、ST1 の言葉では「損失」に近い。
+\end{pointbox}
+
+\section{ベイズ規則}\label{sec:01-bayes}
+
+$P$を知っているとする。$R(f)$を最小にするには、$x$ごとに別々に予測値$a$を選べばよい。$X=x$である人たちの中では$f(x)$は1つの値だから、その中での平均の損失を最小にする$a$を選べば、全体の平均も最小になるはずである。この考えを式にするために、「$X=x$の中での$Y$の分布」を用意する。
+
+\begin{hodai}[条件付き分布による分解]\label{lem:01-disint}
+(H1) $X$は可測空間$(S,\mathcal S)$に、$Y$は$\R$に値をとる。このとき、次をみたす$\kappa:S\times\mathcal B(\R)\to[0,1]$がある。(a) $x$ごとに$\kappa(x,\cdot)$は確率測度、$B$ごとに$x\mapsto\kappa(x,B)$は可測である。(b) 可測な$h:S\times\R\to[0,\infty]$に対し$\E[h(X,Y)]=\E\bigl[\int h(X,y)\,\kappa(X,\dd y)\bigr]$。\ \Shoumei
+\end{hodai}
+\begin{proof}
+(H1)と(K2)より、$\sigma(X)$を与えたときの$Y$の正則条件付き分布$\kappa^\omega$がある。各有理数$q$で$\kappa^\omega((-\infty,q])$は$\sigma(X)$-可測だから、ドゥーブ・ディンキンの補題より可測な$g_q:S\to[0,1]$を使って$g_q(X)$と書ける。$x$のうち、$q\mapsto g_q(x)$が次のどれかを破るものの全体を$N$とする：単調非減少、$g_q=\inf_{r>q,\,r\in\Q}g_r$、$\lim_{k\to\infty}g_{-k}=0$、$\lim_{k\to\infty}g_k=1$。条件は可算個なので$N\in\mathcal S$である。$\kappa^\omega$はどの$\omega$でも確率測度だから、$g_q(X(\omega))=\kappa^\omega((-\infty,q])$がすべての$q$で成り立つ$\omega$（ほとんどすべて）では$X(\omega)\notin N$である。よって$\Prob(X\in N)=0$。$x\notin N$では分布関数$t\mapsto\inf_{q>t}g_q(x)$の定める確率測度を、$x\in N$では点$0$の上の確率測度を$\kappa(x,\cdot)$とする。$\kappa(x,B)$が$x$について可測な$B$の全体は$\lambda$系で、半直線$(-\infty,t]$を含むので、$\pi$-$\lambda$定理よりすべてのボレル集合を含む。また$\Prob$-a.s.で$\kappa(X,\cdot)$と$\kappa^\omega$は有理点の分布関数が一致するので、同じ測度である。
+
+(b) $h=\ind_{A\times B}$（$A\in\mathcal S$、$B\in\mathcal B(\R)$）では、条件付き確率の定義から$\Prob(X\in A,Y\in B)=\E[\ind_A(X)\kappa(X,B)]$である。長方形は$\pi$系だから、$\pi$-$\lambda$定理で$\mathcal S\otimes\mathcal B(\R)$の指示関数に広がる（このとき$\int h(x,y)\kappa(x,\dd y)$の$x$についての可測性も同時に出る）。一般の非負の$h$は、単関数の増加列と単調収束定理で得る。
+\end{proof}
+
+以下、$r(x,a)=\int\ell(y,a)\,\kappa(x,\dd y)$を、$x$における予測値$a$の\emphx{条件つきリスク}という。(b)の証明と同じ理由で$r$は$(x,a)$について可測である。
+
+\begin{teiri}[条件ごとの最小化]\label{thm:01-point}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $X,Y,\mathcal A_Y,\ell$は\cref{def:01-risk}のとおりである。
+\item 可測な$f^*:S\to\mathcal A_Y$と、$\Prob(X\in N)=0$の集合$N$があって、$x\notin N$では、すべての$a\in\mathcal A_Y$について$r(x,f^*(x))\le r(x,a)$である。
+\end{enumerate}
+このとき(a) $f^*$はベイズ規則で、$R^*=\E[r(X,f^*(X))]$である。(b) さらに$R^*<\infty$なら、可測な$f$の超過リスクは$\E[r(X,f(X))-r(X,f^*(X))]$で、$R(f)=R^*$となるのは$r(X,f(X))=r(X,f^*(X))$（a.s.）のときに限る。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(a) \cref{lem:01-disint}(b)を$h(x,y)=\ell(y,f(x))$（非負で可測）に使うと、$R(f)=\E[r(X,f(X))]$である。(H2)より$r(X,f(X))\ge r(X,f^*(X))$（a.s.）なので、$R(f)\ge R(f^*)$。(b) $R^*<\infty$だから$r(X,f^*(X))$は可積分で、引き算ができる（$R(f)=\infty$でもよい）。差は非負なので、期待値が$0$なのは、差がa.s.で$0$のときに限る。
+\end{proof}
+
+\noindent(H2)の$f^*$は、条件つきリスクの最小点が$x$ごとに存在し、しかも$x$の可測な関数として選べるという主張である。これは自動的には従わないので、以下では損失ごとに$f^*$を具体的に作る。
+
+\subsection*{二乗損失：条件付き期待値}
+
+\begin{teiri}[二乗損失]\label{thm:01-sq}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $\E[Y^2]<\infty$である。
+\item $\ell(y,a)=(y-a)^2$、$\mathcal A_Y=\R$で、$f:S\to\R$は可測である。
+\end{enumerate}
+$m(x)$を$\E[Y\mid X=x]$の版とする。このとき、$[0,\infty]$で
+\begin{equation}\label{eq:01-sq}
+R(f)=\E\bigl[(Y-m(X))^2\bigr]+\E\bigl[(f(X)-m(X))^2\bigr]
+\end{equation}
+である。よって$m$はベイズ規則で、$R^*=\E[\Var(Y\mid X)]$、超過リスクは$\E[(f(X)-m(X))^2]$であり、$R(f)=R^*$となるのは$f(X)=m(X)$（a.s.）のときに限る。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(H1)より$\E[m(X)^2]<\infty$である（PR2 命題3.6）。$\E[f(X)^2]<\infty$の場合は、同じ命題の(H1)が$\E[Y^2]<\infty$、(H2)が「$Z=f(X)$は$\sigma(X)$-可測で2乗可積分」なので、直交分解がそのまま\cref{eq:01-sq}になる。$\E[f(X)^2]=\infty$の場合、$Y$と$m(X)$が2乗可積分だから、$Y-f(X)$と$f(X)-m(X)$はどちらも2乗可積分でなく、両辺とも$\infty$である。残りの主張は\cref{eq:01-sq}の第2項が非負であることから出る。$\E[(Y-m(X))^2]=\E[\Var(Y\mid X)]$は条件付き分散の定義と塔性による。
+\end{proof}
+
+\noindent 第1項は、$P$を知っていても減らせないばらつきで、\emphx{雑音}とよぶ。第2項は、$f$が$m$からずれた分である。ずれの2乗が現れ、交差項が消えるのは、$Y-m(X)$が$X$のどの関数とも直交するからである。
+
+\begin{rei}\label{ex:01-sq}
+$X\sim\Unif(-1,1)$、$\varepsilon$は$X$と独立で平均$0$、分散$\sigma^2$、$Y=X^2+\varepsilon$とする。$\E[Y^2]<\infty$で、$m(x)=x^2$、$R^*=\sigma^2$。定数$f=c$の超過リスクは$\E[(c-X^2)^2]=(c-\frac13)^2+\Var(X^2)=(c-\frac13)^2+\frac4{45}$で、定数の中では$c=\frac13$が最良だが、超過リスクは$0$にならない。
+\end{rei}
+
+\begin{hanrei}[(H1)を外す]\label{cex:01-sq}
+$X\sim\Unif(0,1)$、$\varepsilon$は$X$と独立で密度$\abs t^{-3}$（$\abs t\ge1$）をもつとし、$Y=X+\varepsilon$とする。$\E\abs\varepsilon=2$だが$\E[\varepsilon^2]=2\int_1^\infty t^{-1}\,\dd t=\infty$である。どの定数$c$でも$\E[(\varepsilon+c)^2]=\infty$なので、$X$と$\varepsilon$の独立性とトネリの定理より、どの$f$でも$R(f)=\infty$である。$m(x)=x$はあるが、$m+5$も下限$R^*=\infty$を達成し、「ベイズ規則は$m$に限る」は壊れる。超過リスク$\infty-\infty$も定義できない。
+\end{hanrei}
+
+\subsection*{分類：事後確率と費用}
+
+$Y$が区分のときは、数値の大小ではなく、どの区分かの当たり外れが問題になる。病気の有無の予測（以下の医療の例はすべて架空で、診断の手順を示すものではない）では、見落としと、誤った陽性では悪さが違う。そこで、真の区分$j$のときに行動$a$をとる\emphx{費用}$c(j,a)$を決める。行動の集合は区分の集合と違ってもよい（「判定を保留する」を加えるなど）。
+
+\begin{teiri}[費用つきの分類]\label{thm:01-cost}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $Y$は$\{1,\dots,K\}$に値をとる。$\eta_j(x)=\kappa(x,\{j\})$とおく。
+\item 行動の集合は$\mathcal A_Y=\{1,\dots,J\}$で、費用$c(j,a)$は$[0,\infty)$の値である。損失は$\ell(y,a)=c(y,a)$。
+\end{enumerate}
+$r(x,a)=\sum_{j=1}^Kc(j,a)\,\eta_j(x)$を最小にする$a$のうち最も小さいものを$f^*(x)$とする。このとき$f^*$は可測なベイズ規則で、$R^*=\E[\min_ar(X,a)]<\infty$、可測な$f$の超過リスクは$\E[r(X,f(X))-\min_ar(X,a)]$である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$\{f^*=a\}=\bigcap_{b<a}\{r(\cdot,a)<r(\cdot,b)\}\cap\bigcap_{b>a}\{r(\cdot,a)\le r(\cdot,b)\}$は、(H1)の$\eta_j$の可測性より可測な集合なので、$f^*$は可測である。条件つきリスクは(H2)より上の有限和$r(x,a)$で、$f^*$はすべての$x$でこれを最小にするから、\cref{thm:01-point}の(H2)が$N=\emptyset$で成り立つ。費用は有限個の有限な値なので$R^*<\infty$で、同じ定理の(b)が使える。
+\end{proof}
+
+\noindent$c(j,a)=\ind_{\{j\ne a\}}$（$J=K$）なら$r(x,a)=1-\eta_a(x)$なので、ベイズ規則は\textbf{条件付き確率が最大の区分}を選ぶことで、$R^*=1-\E[\max_j\eta_j(X)]$である。
+
+\begin{kei}[2値分類の超過リスク]\label{cor:01-binary}
+次を仮定する。(H1) $Y$は$\{0,1\}$に値をとり、$\eta(x)=\kappa(x,\{1\})$とする。(H2) $f:S\to\{0,1\}$は可測である。(H3) 誤って$1$とする費用$c_{\mathrm{FP}}>0$、誤って$0$とする費用$c_{\mathrm{FN}}>0$で、当たりの費用は$0$である。$t=c_{\mathrm{FP}}/(c_{\mathrm{FP}}+c_{\mathrm{FN}})$とおくと、$f^*(x)=\ind_{\{\eta(x)>t\}}$はベイズ規則で
+\begin{equation}\label{eq:01-binary}
+R(f)-R^*=(c_{\mathrm{FP}}+c_{\mathrm{FN}})\,\E\bigl[\abs{\eta(X)-t}\,\ind_{\{f(X)\ne f^*(X)\}}\bigr]
+\end{equation}
+である。特に0--1損失では$t=\frac12$で、$R(f)-R^*=\E\bigl[\abs{2\eta(X)-1}\,\ind_{\{f(X)\ne f^*(X)\}}\bigr]$。\ \Shoumei
+\end{kei}
+\begin{proof}
+$r(x,0)=c_{\mathrm{FN}}\eta(x)$、$r(x,1)=c_{\mathrm{FP}}(1-\eta(x))$で、$r(x,1)-r(x,0)=-(c_{\mathrm{FP}}+c_{\mathrm{FN}})(\eta(x)-t)$である。$\eta>t$のとき$1$が真に小さく、$\eta\le t$のとき$0$が最小である（同点は$0$）。これは\cref{thm:01-cost}の$f^*$である。(H2)の$f$が$f^*$と違う点では、$r(x,f(x))-r(x,f^*(x))=\abs{r(x,1)-r(x,0)}$、同じ点では$0$なので、同じ定理の超過リスクの式が\cref{eq:01-binary}になる。
+\end{proof}
+
+\noindent\cref{eq:01-binary}は、超過リスクが「間違える確率」そのものではないことを示す。$\eta(x)$が閾値$t$に近い点では、どちらを選んでも損失はほとんど変わらない。難しいのは$\eta\approx t$の点だが、そこで間違えても害は小さい。
+
+\begin{hanrei}[費用が等しくないのに閾値$\frac12$を使う]\label{cex:01-cost}
+$\eta(x)=0.3$（定数）、$c_{\mathrm{FN}}=4$、$c_{\mathrm{FP}}=1$とする。$t=0.2<0.3$なので$f^*=1$で、$R^*=1\times0.7=0.7$である。「確率の大きい区分を選ぶ」規則は$f=0$で、リスクは$4\times0.3=1.2$になる。閾値$\frac12$が最良なのは$c_{\mathrm{FP}}=c_{\mathrm{FN}}$のときである。
+\end{hanrei}
+
+\subsection*{絶対損失と分位点損失}
+
+予約の必要数を決める問題では、足りないときの損害が余ったときの損害より大きい。この非対称な悪さを表すのが\emphx{分位点損失}（pinball loss）
+\[
+\ell(y,a)=\rho_\tau(y-a),\qquad\rho_\tau(u)=u\,(\tau-\ind_{\{u<0\}})\qquad(0<\tau<1)
+\]
+である。$u>0$（予測が低すぎる）なら$\tau u$、$u<0$なら$(1-\tau)\abs u$になる。$\rho_{1/2}(u)=\abs u/2$なので、絶対損失は$\tau=\frac12$の場合の2倍である。
+
+\begin{teiri}[分位点損失のベイズ規則]\label{thm:01-quant}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $\E\abs Y<\infty$である。
+\item $0<\tau<1$、$\mathcal A_Y=\R$、$\ell(y,a)=\rho_\tau(y-a)$である。
+\end{enumerate}
+$F(x,t)=\kappa(x,(-\infty,t])$、$q_L(x)=\inf\{t:F(x,t)\ge\tau\}$、$q_U(x)=\inf\{t:F(x,t)>\tau\}$とおく（$\int\abs y\,\kappa(x,\dd y)=\infty$の零集合の上では$q_L=q_U=0$とする）。このとき、ほとんどすべての$x$で$r(x,a)$を最小にする$a$の全体は閉区間$[q_L(x),q_U(x)]$である。$q_L$はベイズ規則で、$R^*<\infty$、可測な$f$がベイズ規則となるのは$f(X)\in[q_L(X),q_U(X)]$（a.s.）のときに限る。密度の存在は仮定しない。\ \Shoumei
+\end{teiri}
+\begin{proof}[証明（全文は\cref{enshu:01-C1}の解答）]
+鍵は、$a<b$に対する等式
+\begin{equation}\label{eq:01-pinball}
+r(x,b)-r(x,a)=\int_a^b\bigl(F(x,t)-\tau\bigr)\,\dd t
+\end{equation}
+である。被積分関数は$t<q_L$で負、$[q_L,q_U)$で$0$、$t>q_U$で正なので、$r(x,\cdot)$は減少、一定、増加の順に変わる。あとは$q_L$の可測性を示し、\cref{thm:01-point}を使う。
+\end{proof}
+
+\noindent$[q_L,q_U]$の点を分布$\kappa(x,\cdot)$の\emphx{$\tau$分位点}といい、$\tau=\frac12$なら中央値である。区間の幅が正になるのは、$F(x,\cdot)$が高さ$\tau$で平らになるときである。たとえば$Y$が確率$\frac12$ずつで$0$と$1$をとれば、$[0,1]$のすべての点が中央値で、絶対損失のベイズ規則は1つに定まらない。
+
+(H1)を外してコーシー分布を考えると、分位点はあるが、どの$a$でも$\E\rho_\tau(Y-a)=\infty$である。この場合は、損失の差$\rho_\tau(y-a)-\rho_\tau(y)$（絶対値は$\abs a$以下）を損失に使えば比較できる。
+
+\section{損失を変えると、最良の予測が変わる}\label{sec:01-skew}
+
+所得、医療費、待ち時間のような量は、大きいほうへ長く裾を引く。このとき平均、中央値、高い分位点は大きく離れる。
+
+\begin{reidai}[右に長い分布]\label{reidai:01-exp}
+$X$はなく、$Y$は率$1$の指数分布（平均$1$）とする。二乗損失、絶対損失、$\tau=0.9$の分位点損失のそれぞれで、最良の定数$a$とリスクを求め、比べる。
+
+\noindent\textbf{解}：$\E Y^2=2<\infty$なので\cref{thm:01-sq}より、二乗損失の最良は$a=\E Y=1$、最小値は$\Var Y=1$。分布関数は$F(t)=1-e^{-t}$（$t\ge0$）で狭義に増加するので、\cref{thm:01-quant}の区間は1点である。中央値は$e^{-a}=\frac12$から$a=\log2$、$0.9$分位点は$e^{-a}=0.1$から$a=\log10$。付表より$\log2=0.6931$、$\log10=2.3026$である。
+
+$a\ge0$に対し$\E(Y-a)_+=\int_a^\infty(y-a)e^{-y}\,\dd y=e^{-a}$、$(a-y)_+=a-y+(y-a)_+$より$\E(a-Y)_+=a-1+e^{-a}$である。よって
+\[
+\E(Y-a)^2=1+(1-a)^2,\quad\E\abs{Y-a}=a-1+2e^{-a},\quad\E\rho_{0.9}(Y-a)=e^{-a}+0.1\,(a-1).
+\]
+付表より$e^{1}=2.7183$だから$e^{-1}=0.3679$。$e^{-\log2}=0.5$、$e^{-\log10}=0.1$である。3つの予測をそれぞれの損失で測ると次の表になる。
+\begin{center}
+\begin{tabular}{lccc}
+\toprule
+予測 & 二乗損失 & 絶対損失 & 分位点損失（$\tau=0.9$） \\
+\midrule
+平均 $1$ & $\mathbf{1}$ & $0.736$ & $0.368$ \\
+中央値 $0.693$ & $1.094$ & $\mathbf{0.693}$ & $0.469$ \\
+$0.9$分位点 $2.303$ & $2.697$ & $1.503$ & $\mathbf{0.230}$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+各列の最小は対角に並ぶ。「どの予測がよいか」は、損失を決めないと決まらない。
+\end{reidai}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.72\linewidth,height=45mm,xmin=0,xmax=4,ymin=0,ymax=1.18,
+axis lines=left,xlabel={$y$},ylabel={密度},tick label style={font=\footnotesize},label style={font=\footnotesize}]
+\addplot[bkblue,thick,domain=0:4,samples=80]{exp(-x)};
+\draw[dashed,bkorange,thick] (axis cs:0.693,0) -- (axis cs:0.693,0.95) node[above,font=\scriptsize,xshift=-4mm]{中央値};
+\draw[dashed,bkgreen,thick] (axis cs:1,0) -- (axis cs:1,0.82) node[above,font=\scriptsize,xshift=3mm]{平均};
+\draw[dashed,bkred,thick] (axis cs:2.303,0) -- (axis cs:2.303,0.55) node[above,font=\scriptsize]{$0.9$分位点};
+\end{axis}
+\end{tikzpicture}
+\caption{指数分布（平均$1$）と、3つの損失それぞれの最良の予測。}\label{fig:01-skew}
+\end{figure}
+
+損失は、問題の側から決めるものである。平均の費用の合計が要るなら二乗損失（条件付き平均）、典型的な値が要るなら絶対損失、足りないことを避けたいなら高い分位点が合う。計算が楽だからという理由で二乗損失を選ぶと、知らないうちに「平均を予測する」と決めたことになる。
+
+\section{関数のクラスと経験リスク最小化}\label{sec:01-erm}
+
+$P$は分からないので、$R(f)$は計算できない。手元の標本で置き換えるのが自然である。
+
+\begin{teigi}[経験リスクと経験リスク最小化]\label{def:01-erm}
+$R_n(f)=\frac1n\sum_{i=1}^n\ell(Y_i,f(X_i))$を$f$の\emphx{経験リスク}（empirical risk）という。和ではなく平均で、罰則の項はまだ付けない。可測な予測の式の集合$\mathcal F$（\emphx{仮説の集合}、hypothesis class）を決め、$\hatf\in\mathcal F$で$R_n(\hatf)=\min_{f\in\mathcal F}R_n(f)$となるものを選ぶ方法を\emphx{経験リスク最小化}（empirical risk minimization、ERM）という。
+\end{teigi}
+
+\noindent$\hatf(\cdot;d)$の選び方を決め、$(x,d)$について可測になるようにしたものが学習の手順である。最小点は、ないことも（定数$a>0$の全体を$\mathcal F$とし、二乗損失で$y_i$がすべて$0$の場合）、複数あることもある。統計学では、ERM はM推定量（ST1-II の定義9.1）の1つである。モデルが正しいことは仮定しないので、目標は「真の母数」ではなく、$\mathcal F$の中でリスク$R$を小さくする式になる。
+
+最尤法もこの形である。$Y_i\in\{0,1\}$について、$X_i=x_i$を与えたとき$Y_i$は独立に確率$q_\theta(x_i)$のベルヌーイ分布に従う、というモデルをとる。確率関数は$q_\theta(x_i)^{y}\{1-q_\theta(x_i)\}^{1-y}$（$y\in\{0,1\}$）、尤度は$L(\theta)=\prod_iq_\theta(x_i)^{y_i}\{1-q_\theta(x_i)\}^{1-y_i}$である。したがって$-\frac1n\log L(\theta)$は、\emphx{対数損失}
+\[
+\ell(y,q)=-y\log q-(1-y)\log(1-q)\qquad(q\in[0,1],\ 0\log0=0)
+\]
+の経験リスクで、尤度の最大化は ERM である。同様に、分散を固定した正規分布の誤差のモデルでは、最尤法は二乗損失の ERM になる。
+
+\subsection*{なぜクラスを制限するか}
+
+\begin{rei}[制限しないと経験リスクは役に立たない]\label{ex:01-interp}
+$X$の分布が連続で（どの1点の確率も$0$）、学習用の標本は同じ分布からの独立な標本、二乗損失、$\mathcal F$がすべての可測な関数とする。$f(X_i)=Y_i$、それ以外の点で$f(x)=0$とすれば（$X_i$は確率$1$で互いに異なる）、$R_n(f)=0$である。しかし新しい$X$が$X_i$のどれかに一致する確率は$0$なので、$R(f)=R(0)=\E[Y^2]$で、データを何も使わない予測と同じになる。
+\end{rei}
+
+\begin{rei}[どの分布にも勝つ学習法はない：小さい場合]\label{ex:01-nfl}
+$X$は$\{1,\dots,N\}$上の一様分布、$Y=g(X)$（雑音なし、$g$の値は$0,1$）、損失は0--1損失とする。真の$g$を$2^N$通りの中から一様に選んで平均すると、どんな学習の手順でも、平均のリスクは$\frac12(1-1/N)^n$以上になる。実際、標本に現れない点$x$では、$g(x)$は標本と独立に確率$\frac12$ずつなので、どう予測しても誤る確率は$\frac12$である。$x$が$n$個の観測のどれとも違う確率は$(1-1/N)^n$である。$N=4$、$n=2$なら$\frac{9}{32}$を下回れない。観測していない点について何か言えるのは、$g$の範囲にあらかじめ何かを仮定するからである。$\mathcal F$の選択は、この仮定である。
+\end{rei}
+
+\subsection*{推定誤差と近似誤差}
+
+$\mathcal F$を制限すると、2種類の失敗が起こる。$\mathcal F$にそもそもよい式がないことと、$\mathcal F$の中のよい式を標本から選び損なうことである。
+
+\begin{meidai}[推定誤差と近似誤差]\label{prop:01-est}
+次を仮定する。(H1) $\inf_{f\in\mathcal F}R(f)<\infty$。(H2) 学習の手順は、どの標本$d$でも$\hatf(\cdot;d)\in\mathcal F$である。このとき
+\begin{equation}\label{eq:01-est}
+R(\hatf)-R^*=\underbrace{\Bigl\{R(\hatf)-\inf_{f\in\mathcal F}R(f)\Bigr\}}_{\text{推定誤差}}+\underbrace{\Bigl\{\inf_{f\in\mathcal F}R(f)-R^*\Bigr\}}_{\text{近似誤差}}
+\end{equation}
+で、2つの項はどちらも非負である。推定誤差は$D_n$で変わる確率変数、近似誤差は定数である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(H1)より$R^*\le\inf_{\mathcal F}R<\infty$なので、$\inf_{\mathcal F}R$を引いて足せる。(H2)より$R(\hatf)\ge\inf_{\mathcal F}R$で、推定誤差は非負（値$\infty$もありうる）。近似誤差が非負なのは、下限をとる範囲が$\mathcal F$より広いからである。
+\end{proof}
+
+\begin{hanrei}[(H2)を外す]\label{cex:01-est}
+$X$は$\{-1,0,1\}$上の一様分布、$Y=X^2$、二乗損失、$\mathcal F$は1次式$a+bx$の全体とする。(H1)は成り立ち、$\inf_{\mathcal F}R=\frac29$（\cref{reidai:01-fit}で計算する）。手順が$\mathcal F$の外の式$x^2$を返すと$R(\hatf)=0$で、「推定誤差」は$-\frac29$と負になる。
+\end{hanrei}
+
+$\mathcal F$を大きくすると、近似誤差は増えない。一方、推定誤差は大きくなりやすい。この釣り合いが、モデル選択（第6章）の問題である。推定誤差の大きさを$\mathcal F$の複雑さで抑える理論は、第13章で扱う。
+
+\section{偏り・分散分解}\label{sec:01-bv}
+
+\cref{eq:01-est}は1つの標本$D_n$ごとの分解で、損失は何でもよい。これとは別に、二乗損失では、$D_n$についても平均した量を分解できる。同じ$x$でも標本を取り直すと$\hatf(x;D_n)$は揺れる。その中心と揺れに分ける。
+
+\begin{teiri}[偏り・分散分解]\label{thm:01-bv}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $\E[Y^2]<\infty$、損失は二乗損失である。
+\item $D_n$は新しい1点$(X,Y)$と独立である。
+\item $\E[\hatf(X;D_n)^2]<\infty$である。
+\end{enumerate}
+$\E[\hatf(x;D_n)^2]<\infty$となる$x$で$\bar f(x)=\E[\hatf(x;D_n)]$、$V(x)=\Var(\hatf(x;D_n))$とおく（それ以外では$0$）。このとき
+\begin{equation}\label{eq:01-bv}
+\E[R(\hatf)]=\underbrace{R^*}_{\text{雑音}}+\underbrace{\E\bigl[(\bar f(X)-m(X))^2\bigr]}_{\text{偏り}^2}+\underbrace{\E[V(X)]}_{\text{分散}}.
+\end{equation}
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+$d$を固定して、$f=\hatf(\cdot;d)$に\cref{thm:01-sq}を使うと（(H1)）、$R(\hatf(\cdot;d))=R^*+\int(\hatf(x;d)-m(x))^2\,P_X(\dd x)$である。(H2)より\cref{prop:01-learn}が使え、$D_n$の分布$P_D$で積分できる。右辺は非負の関数の積分なので、トネリの定理で順序を換えて
+\[
+\E[R(\hatf)]=R^*+\int\E\bigl[(\hatf(x;D_n)-m(x))^2\bigr]\,P_X(\dd x).
+\]
+同じ定理と(H2)(H3)より$\int\E[\hatf(x;D_n)^2]\,P_X(\dd x)<\infty$なので、ほとんどすべての$x$で$\hatf(x;D_n)$は2乗可積分で、そこでは「平均2乗誤差＝偏り$^2$＋分散」から$\E[(\hatf(x;D_n)-m(x))^2]=(\bar f(x)-m(x))^2+V(x)$となる。$\bar f$と$V$の可測性は、正の部分と負の部分に分けてトネリの定理を使えば分かる。
+\end{proof}
+
+\noindent 1つの$x$の上の分解は、統計学で推定量の平均2乗誤差を偏りと分散に分ける式（ノート「MSE」）と同じである。ここでの推定の対象は$m(x)$で、それを$X$についても平均している。
+
+\begin{hanrei}[(H2)を外す]\label{cex:01-leak}
+$X$を1点とし、$Y\sim P$の平均を$\mu$、分散を$\sigma^2>0$とする。新しい$Y$そのものを見てしまう手順、つまり$D_1=Y$、$\hatf=D_1$を考える。(H1)(H3)は成り立つが、実際に被る損失$(Y-\hatf)^2$は常に$0$である。\cref{eq:01-bv}の右辺は$\sigma^2+0+\sigma^2=2\sigma^2$で、一致しない。学習に答えが混じること（データリーク、第6章）は、この分解の前提を壊す。
+\end{hanrei}
+
+\subsection*{2つの分解は項が対応しない}
+
+「偏りは近似誤差、分散は推定誤差」と言い換えたくなるが、一般には等しくない。
+
+\begin{meidai}[偏りと近似誤差]\label{prop:01-bias}
+\cref{thm:01-bv}の(H1)〜(H3)に加えて、(H4) すべての$d$で$\hatf(\cdot;d)\in\mathcal F$、(H5) 平均の式$\bar f$も（$P_X$の零集合を除いて）$\mathcal F$の元に一致する、とする。このとき偏り$^2$は近似誤差以上で
+\[
+\E[R(\hatf)]-\inf_{\mathcal F}R=\text{分散}+(\text{偏り}^2-\text{近似誤差}).
+\]
+左辺は推定誤差の平均である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(H1)と\cref{thm:01-sq}より、近似誤差は$\inf_{f\in\mathcal F}\E[(f(X)-m(X))^2]$である。(H5)より$f=\bar f$がこの下限の候補なので、偏り$^2$はこれ以上である。(H3)(H4)より$\inf_{\mathcal F}R<\infty$で、\cref{eq:01-bv}の両辺から$\inf_{\mathcal F}R=R^*+\text{近似誤差}$を引けばよい。
+\end{proof}
+
+(H5)は、$\mathcal F$が有限個の関数$\varphi_j$（$\E\varphi_j(X)^2<\infty$）の1次結合の全体で、$\hatf=\sum_j\hatbeta_j\varphi_j$の係数が$\E\abs{\hatbeta_j}<\infty$をみたせば成り立つ（$\bar f=\sum_j\E[\hatbeta_j]\varphi_j$）。
+
+\begin{hanrei}[(H5)を外す]\label{cex:01-conv}
+$X$を1点、$Y$は平均$0$、分散$\sigma^2$の連続で対称な分布とする。$\mathcal F=\{-1,+1\}$（定数2つ）、$n=1$で$\hatf=\mathrm{sign}(Y_1)$（$Y_1$は$Y$と独立に同じ分布）とする。(H1)〜(H4)は成り立つ。$\bar f=0\notin\mathcal F$なので偏り$^2=0$だが、近似誤差は$\inf_{c=\pm1}c^2=1$である。
+\end{hanrei}
+
+\subsection*{2次の真の関数に直線を当てはめる}
+
+\begin{reidai}[2つの分解を全部計算する]\label{reidai:01-fit}
+$X$は$\{-1,0,1\}$上の一様分布、$Y=X^2+\varepsilon$、$\varepsilon$は$X$と独立で平均$0$、分散$\sigma^2$とする。同じ分布からの独立な$n=2$点に、$\mathcal F=\{a+bx\}$の最小二乗法で直線を当てはめる。2点の$x$が同じときは傾きが決まらないので、定数（$y$の平均）を当てはめる。
+
+\noindent\textbf{解}：真の関数は$m(x)=x^2$、$R^*=\sigma^2$。$\mathcal F$の中の最良の式は、$\E(a+bX-X^2)^2=\E(a-X^2)^2+b^2\E X^2$（$\E X=\E X^3=0$）より$a=\E X^2=\frac23$、$b=0$で、近似誤差は$\Var(X^2)=\frac23-\frac49=\frac29$である。
+
+2点の$x$の組は、雑音を$0$としたときの当てはめ$g(x)$を決める。雑音の分は、当てはめに$\varepsilon_1,\varepsilon_2$の1次式として加わる。$\E\varepsilon_i=0$なので、$x$を固定した平均には寄与せず、分散にだけ寄与する。
+\begin{center}
+\begin{tabular}{ccccc}
+\toprule
+$x$の組 & 確率 & $g(x)$ & 雑音の分の分散（新しい$x$について平均） \\
+\midrule
+$\{-1,0\}$ & $2/9$ & $-x$ & $7\sigma^2/3$ \\
+$\{0,1\}$ & $2/9$ & $x$ & $7\sigma^2/3$ \\
+$\{-1,1\}$ & $2/9$ & $1$ & $5\sigma^2/6$ \\
+$\{-1,-1\}$、$\{1,1\}$ & 各$1/9$ & $1$ & $\sigma^2/2$ \\
+$\{0,0\}$ & $1/9$ & $0$ & $\sigma^2/2$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+雑音の分は、2点$u\ne v$を通る直線が$\varepsilon_u(x-v)/(u-v)+\varepsilon_v(x-u)/(v-u)$だけずれるので、分散は$\sigma^2\{(x-v)^2+(x-u)^2\}/(u-v)^2$、$x$について平均すると$\sigma^2(\frac43+u^2+v^2)/(u-v)^2$である。同じ$x$の2点では、ずれは$(\varepsilon_1+\varepsilon_2)/2$で、分散は$\sigma^2/2$である。
+
+\textbf{偏り}：$\bar f(x)=\frac29(-x)+\frac29x+\frac29+\frac29+0=\frac49$で、定数になる。偏り$^2=\E(\frac49-X^2)^2=\Var(X^2)+(\frac23-\frac49)^2=\frac29+\frac4{81}=\frac{22}{81}$。
+
+\textbf{分散}：$g$の分は、$\E g(x)^2=\frac29x^2+\frac29x^2+\frac29+\frac29=\frac49(x^2+1)$から$\bar f^2=\frac{16}{81}$を引き、$x$で平均して$\frac49\cdot\frac53-\frac{16}{81}=\frac{44}{81}$。雑音の分は$\sigma^2\bigl(\frac29\cdot\frac73\cdot2+\frac29\cdot\frac56+\frac39\cdot\frac12\bigr)=\frac{25}{18}\sigma^2$。
+
+よって$\E[R(\hatf)]=\sigma^2+\frac{22}{81}+\bigl(\frac{44}{81}+\frac{25}{18}\sigma^2\bigr)=\frac{22}{27}+\frac{43}{18}\sigma^2$。推定誤差の平均は、これから$\sigma^2+\frac29$を引いて$\frac{16}{27}+\frac{25}{18}\sigma^2$である。$\sigma^2=\frac14$のときの値を\cref{tab:01-two}に示す。
+\end{reidai}
+
+\begin{table}[h]
+\centering\small
+\caption{\cref{reidai:01-fit}の2つの分解（$\sigma^2=\frac14$）。合計は同じでも、項は対応しない。}\label{tab:01-two}
+\begin{tabular}{lc@{\qquad}lc}
+\toprule
+推定誤差と近似誤差（の平均） & 値 & 偏り・分散分解 & 値 \\
+\midrule
+雑音 $R^*$ & $0.250$ & 雑音 $R^*$ & $0.250$ \\
+近似誤差 & $0.222$ & 偏り$^2$ & $0.272$ \\
+推定誤差の平均 & $0.940$ & 分散 & $0.890$ \\
+\midrule
+合計 $\E[R(\hatf)]$ & $1.412$ & 合計 $\E[R(\hatf)]$ & $1.412$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+偏り$^2$が近似誤差より$\frac4{81}$大きいのは、平均の式$\bar f=\frac49$が、$\mathcal F$の中の最良の式$\frac23$と違うからである（\cref{fig:01-fit}）。最小二乗法を少ない標本に使うと、標本について平均しても最良の直線にならない。$\mathcal F$が1次式全体なので\cref{prop:01-bias}の(H5)は成り立ち、不等号の向きはそのとおりである。
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[x=26mm,y=24mm]
+\draw[->] (-1.35,0) -- (1.4,0) node[right]{\small $x$};
+\draw[->] (0,-1.05) -- (0,1.35) node[above]{\small $y$};
+\draw[bkblue,very thick,domain=-1.15:1.15,samples=50] plot (\x,{\x*\x});
+\draw[bkgray,thin] (-1,1) -- (1,-1);
+\draw[bkgray,thin] (-1,-1) -- (1,1);
+\draw[bkgray,thin] (-1.15,1) -- (1.15,1);
+\draw[bkred,very thick,dashed] (-1.15,0.444) -- (1.15,0.444);
+\draw[bkgreen,very thick] (-1.15,0.667) -- (1.15,0.667);
+\foreach \a in {-1,0,1} \fill[bkblue] (\a,{\a*\a}) circle (1.5pt);
+\node[font=\scriptsize,bkblue,right] at (1.15,1.32) {$m(x)=x^2$};
+\node[font=\scriptsize,bkgreen,right] at (1.16,0.69) {最良の直線 $2/3$};
+\node[font=\scriptsize,bkred,right] at (1.16,0.42) {平均の式 $\bar f=4/9$};
+\node[font=\scriptsize,bkgray,right] at (1.16,-0.98) {当てはめ（雑音なし）};
+\end{tikzpicture}
+\caption{細い線は2点から当てはめた式（定数$0$は横軸に重なる）。その平均$\bar f$は、最良の直線より下にある。}\label{fig:01-fit}
+\end{figure}
+
+\subsection*{0--1損失では、分散が増えるとリスクが下がることがある}
+
+分類では、学習の手順の返す区分が標本によって変わる。0--1損失でも\cref{eq:01-bv}のように「偏り＋分散」と足せるだろうか。
+
+\begin{meidai}[2値分類の平均のリスク]\label{prop:01-zeroone}
+次を仮定する。(H1) $Y$は$\{0,1\}$値で、損失は0--1損失。(H2) $D_n$は$(X,Y)$と独立。(H3) $\hatf(x;d)\in\{0,1\}$。$p(x)=\Prob(\hatf(x;D_n)=1)$、$f^*=\ind_{\{\eta>1/2\}}$とし、最も出やすい予測$\bar y(x)=\ind_{\{p(x)>1/2\}}$、そこからのばらつき$V(x)=\Prob(\hatf(x;D_n)\ne\bar y(x))$をとる。このとき
+\[
+\E[R(\hatf)]-R^*=\E\Bigl[\abs{2\eta(X)-1}\cdot\bigl\{V(X)\ind_{\{\bar y=f^*\}}+(1-V(X))\ind_{\{\bar y\ne f^*\}}\bigr\}\Bigr]
+\]
+（右辺の$\bar y$、$f^*$は$X$での値）である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(H1)(H3)より、$d$ごとに\cref{cor:01-binary}を$f=\hatf(\cdot;d)$に使える。(H2)より\cref{prop:01-learn}が使え、$D_n$について積分して順序を換えると（非負なのでトネリ）、超過リスクの平均は$\E[\abs{2\eta(X)-1}\,q(X)]$、$q(x)=\Prob(\hatf(x;D_n)\ne f^*(x))$である。$\bar y=f^*$なら$q=V$、$\bar y\ne f^*$なら、値が2つなので$q=1-V$である。
+\end{proof}
+
+\noindent 最も出やすい予測が正しい点では、分散はリスクを増やす。誤っている点では、分散は\textbf{引き算}になる。たとえば$\eta=0.9$（正しい区分は$1$）で、手順が標本によらず$0$を返す（$p=0$、$V=0$）と、リスクは$0.9$である。同じく$\bar y=0$のまま、確率$p=0.4$で$1$を返すように揺らすと、$V=0.4$に増えるが、リスクは$\eta(1-p)+(1-\eta)p=0.9\times0.6+0.1\times0.4=0.58$に下がる。
+
+ただし、予測値$0,1$を数とみなせば、0--1損失は二乗損失と同じ値なので、平均$p$を中心にした分解$\E(Y-\hatf)^2=\eta(1-\eta)+(p-\eta)^2+p(1-p)$は成り立つ（上の例では$0.09+0.25+0.24=0.58$）。壊れるのは、区分である$\bar y$を中心にして、偏りと分散を足す形の分解である。対数損失には、中心の取り方を変えた分解がある（\cref{enshu:01-B4}）。0--1損失の場合を含む分解の一般的な扱いは\cite{friedman1997,domingos2000}の主題である。
+
+\section{学習に使ったデータは楽観する}\label{sec:01-optimism}
+
+ERM は$R_n$を小さくするように$\hatf$を選ぶので、$R_n(\hatf)$を$\hatf$の性能の見積もりにすると、甘くなる。
+
+\begin{meidai}[経験リスクの楽観]\label{prop:01-erm}
+次を仮定する。(H1) 各$(X_i,Y_i)$は新しい1点と同じ分布$P$に従い、$D_n$は新しい1点と独立である。(H2) 学習の手順は$\hatf\in\mathcal F$で、どの標本でも$R_n(\hatf)=\min_{\mathcal F}R_n$。このとき
+\[
+\E[R_n(\hatf)]\le\inf_{f\in\mathcal F}R(f)\le\E[R(\hatf)].
+\]
+\ \Shoumei
+\end{meidai}
+\begin{proof}
+どの$f\in\mathcal F$でも、(H2)より$R_n(\hatf)\le R_n(f)$である。期待値をとると、(H1)の「同じ分布」から$\E[R_n(f)]=R(f)$なので$\E[R_n(\hatf)]\le R(f)$。$f$について下限をとる。右の不等式は、すべての標本で$\hatf\in\mathcal F$だから$R(\hatf)\ge\inf_{\mathcal F}R$であることと、\cref{prop:01-learn}による。
+\end{proof}
+
+\begin{hanrei}[(H2)または(H1)を外す]\label{cex:01-erm}
+$X$を1点、$Y$を確率$\frac12$の$0,1$、0--1損失、$\mathcal F=\{0,1\}$（定数）とする。((H2)を外す) $n=1$で、経験リスクを最小でなく最大にする$\hatf=1-Y_1$をとると、$R_n(\hatf)=1$、$R(\hatf)=\frac12$で、左の不等式が壊れる。((H1)を外す) 学習用の$Y_i$は確率$\frac12$の$0,1$のまま、新しい$Y$は常に$0$とし、$\mathcal F=\{0\}$（定数$0$だけ）とする。(H2)は成り立つが、$\E[R_n(0)]=\frac12$、$\inf_{\mathcal F}R=0$で、左の不等式が壊れる。
+\end{hanrei}
+
+\subsection*{最小二乗法での大きさ}
+
+楽観の大きさは、最小二乗法なら厳密に計算できる。説明変数を固定し、\textbf{同じ$x_i$}で新しい応答を取り直したときの誤差を考える。
+
+\begin{teiri}[固定した説明変数での楽観]\label{thm:01-fixed}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $y=\mu+\varepsilon$。$\mu\in\R^n$は定数、$\E\varepsilon=0$、$\E[\varepsilon\varepsilon\transp]=\sigma^2I_n$。
+\item 新しい応答$y'=\mu+\varepsilon'$で、$\varepsilon'$は$\varepsilon$と同じ1次・2次の積率をもち、$\E[\varepsilon'\varepsilon\transp]=0$。
+\item $X$は定数の$n\times p$行列で階数$p$。予測は$\hat y=Hy$。
+\end{enumerate}
+訓練誤差$T=\frac1n\norm{y-\hat y}^2$と、標本内予測誤差$\mathrm{Err}_{\mathrm{in}}=\frac1n\E\norm{y'-\hat y}^2$は
+\[
+\E T=\frac{\norm{(I-H)\mu}^2}n+\sigma^2\Bigl(1-\frac pn\Bigr),\qquad\mathrm{Err}_{\mathrm{in}}=\frac{\norm{(I-H)\mu}^2}n+\sigma^2\Bigl(1+\frac pn\Bigr)
+\]
+で、差は$2\sigma^2p/n$である。正規性も、$\mu=X\beta$（線形モデルが正しい）も仮定しない。\ \Shoumei
+\end{teiri}
+\begin{proof}
+定数の行列$A$について、(H1)より$\E\norm{A\varepsilon}^2=\operatorname{tr}(A\,\E[\varepsilon\varepsilon\transp]A\transp)=\sigma^2\operatorname{tr}(AA\transp)$である。(H3)と(K3)より$H$は階数$p$の直交射影なので、$\operatorname{tr}H=p$、$\operatorname{tr}(I-H)=n-p$である。
+
+$y-\hat y=(I-H)\mu+(I-H)\varepsilon$で、交差項の期待値は$\E\varepsilon=0$から$0$。よって$\E\norm{y-\hat y}^2=\norm{(I-H)\mu}^2+\sigma^2(n-p)$。
+
+$y'-\hat y=(I-H)\mu+\varepsilon'-H\varepsilon$で、$(I-H)\mu$との交差項は平均$0$から消え、$\E[\varepsilon'^\top H\varepsilon]=\operatorname{tr}(H\,\E[\varepsilon\varepsilon'^\top])=0$（(H2)）。よって$\E\norm{y'-\hat y}^2=\norm{(I-H)\mu}^2+\E\norm{\varepsilon'}^2+\E\norm{H\varepsilon}^2=\norm{(I-H)\mu}^2+\sigma^2(n+p)$。
+\end{proof}
+
+\noindent 切片を含むなら、$p$にその分も数える。$\mu=X\beta$で誤差が正規分布の、ふつうの正規線形モデルでは、最初の項は$0$である。当てはめの自由度$p$が大きいほど訓練誤差は下がり、楽観は大きくなる。$\sigma^2$を推定して$T+2\hat\sigma^2p/n$で比べる方法が、$C_p$基準や AIC の考え方である（第6章）。
+
+\begin{hanrei}[誤差の無相関を外す]\label{cex:01-corr}
+$n\ge2$、$X=\ind_n$（切片だけ、$p=1$）、$\varepsilon=z\ind_n$、$\varepsilon'=z'\ind_n$（$z,z'$は独立で平均$0$、分散$\sigma^2$）とする。各成分の分散は$\sigma^2$で、(H2)の$\E[\varepsilon'\varepsilon\transp]=0$と(H3)は成り立つが、(H1)の成分間の無相関だけが成り立たない。$y-\hat y=0$なので$T=0$、$\mathrm{Err}_{\mathrm{in}}=\E(z'-z)^2=2\sigma^2$。差は$2\sigma^2$で、$2\sigma^2/n$ではない。
+\end{hanrei}
+
+実際の予測では、次の点の$x$も新しい。説明変数が無作為の場合は、楽観はさらに大きい。
+
+\begin{teiri}[無作為な説明変数での予測誤差]\label{thm:01-random}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $x_0,x_1,\dots,x_n$は独立に$p$次元正規分布$\Normal_p(0,\Sigma)$に従い、$\Sigma$は正定値。
+\item $y_i=x_i\transp\beta+\varepsilon_i$（$i=0,\dots,n$）で、$\varepsilon_i$は独立同分布、平均$0$、分散$\sigma^2$、すべての$x_i$と独立。
+\item $n\ge p+2$。
+\end{enumerate}
+$x_1,\dots,x_n$を行に並べた行列を$X$、$y=(y_1,\dots,y_n)\transp$とし、$\hatbeta=(X\transp X)^{-1}X\transp y$（切片はなし）とする。このとき$X$は確率$1$で階数$p$で
+\[
+\mathrm{Err}_{\mathrm{out}}=\E(y_0-x_0\transp\hatbeta)^2=\sigma^2\Bigl(1+\frac{p}{n-p-1}\Bigr),\qquad\E T=\sigma^2\Bigl(1-\frac pn\Bigr).
+\]
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+$X=Z\Sigma^{1/2}$と書くと、(H1)より$Z$の成分は独立な$\Normal(0,1)$である。第$j$列$z_j$を除く$p-1$列の張る空間は$n-1$次元以下で、$z_j$はそれらと独立な$n$次元の正規ベクトルなので、確率$1$でその空間に入らない。よって(H3)の下で階数は$p$である。$T$については、$X$を固定すると\cref{thm:01-fixed}の(H1)が$\mu=X\beta$で成り立つので（(H2)）、$\E[T\mid X]=\sigma^2(1-p/n)$。
+
+$\mathrm{Err}_{\mathrm{out}}$では、$y_0-x_0\transp\hatbeta=\varepsilon_0-x_0\transp(X\transp X)^{-1}X\transp\varepsilon$である。$\varepsilon_0$は他と独立で平均$0$なので交差項は消える。$X,x_0$を固定して$\varepsilon$で平均し（(H2)、独立性補題）、次に$x_0$で平均すると（(H1)より$x_0$は$X$と独立で$\E x_0x_0\transp=\Sigma$）、非負の量だけなので
+\[
+\mathrm{Err}_{\mathrm{out}}=\sigma^2+\sigma^2\,\E\bigl[x_0\transp(X\transp X)^{-1}x_0\bigr]=\sigma^2+\sigma^2\,\E\operatorname{tr}\bigl(\Sigma(X\transp X)^{-1}\bigr)=\sigma^2+\sigma^2\,\E\operatorname{tr}W,
+\]
+$W=(Z\transp Z)^{-1}$となる。分割した逆行列の公式より、$W$の対角成分は$W_{jj}=1/\norm{(I-H_{-j})z_j}^2$（$H_{-j}$は他の列の張る空間への射影、$p=1$なら$0$）である。他の列を固定すると、$z_j$は独立な標準正規ベクトルで、射影$I-H_{-j}$の階数は$n-p+1$だから、$\norm{(I-H_{-j})z_j}^2\sim\chisq_{n-p+1}$。(H3)より自由度は$3$以上で、(K4)より$\E W_{jj}=1/(n-p-1)$。$j$について加える。
+\end{proof}
+
+\noindent$\mathrm{Err}_{\mathrm{out}}-\E T=\sigma^2\{p/(n-p-1)+p/n\}$は、固定した説明変数の場合の$2\sigma^2p/n$より大きい。$n$が$p$に比べて大きければ2つはほぼ同じだが、$p$が$n$に近づくと$\mathrm{Err}_{\mathrm{out}}$は急に大きくなる。たとえば$n=20$、$p=10$では、$\E T=0.5\sigma^2$なのに$\mathrm{Err}_{\mathrm{out}}=\frac{19}9\sigma^2$である（$p$が$n$を超える領域は第14章）。切片を加えた場合の式は\cref{enshu:01-C2}で扱う。
+
+\subsection*{保留したデータで測る}
+
+楽観は、学習と評価に同じデータを使うことから来る。別のデータを取っておけば消える。これを\emphx{保留法}（hold-out）という。
+
+\begin{meidai}[保留したデータの平均]\label{prop:01-holdout}
+次を仮定する。(H1) 評価用の$(X'_j,Y'_j)$（$j=1,\dots,M$）は独立に$P$に従い、学習用の標本$D$と独立である。(H2) 予測の式$\hatf=\hatf(\cdot;D)$は$D$だけから作り、$\E[\ell(Y,\hatf(X;D))^2]<\infty$（$(X,Y)\sim P$は$D$と独立）。$\widehat R=\frac1M\sum_j\ell(Y'_j,\hatf(X'_j))$とすると
+\[
+\E[\widehat R\mid D]=R(\hatf),\qquad\Var(\widehat R\mid D)=\frac{v(D)}M\qquad(\text{a.s.}),
+\]
+$v(d)=\Var\bigl(\ell(Y,\hatf(X;d))\bigr)$である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(H1)より評価用の標本は$D$と独立なので、独立性補題より、$D$を与えた条件付き期待値は、$D=d$と固定して評価用の標本で平均すればよい（(H2)より必要な可積分性がある）。固定した$d$では、$\ell(Y'_j,\hatf(X'_j;d))$は独立同分布で、平均$R(\hatf(\cdot;d))$、分散$v(d)$だから、標本平均の平均と分散の公式が使える。
+\end{proof}
+
+\noindent$\widehat R$は、\textbf{いま手元にある}式$\hatf$のリスクの不偏推定である。0--1損失なら$v=R(1-R)\le\frac14$なので、標準誤差は$1/(2\sqrt M)$以下になる。$R(\hatf)$ではなく$\E[R(\hatf)]$（手順の性能）を知りたいときや、データを分けるのが惜しいときに使う交差検証は、第6章で扱う。
+
+\section{確率の予測と判定を分ける}\label{sec:01-prob}
+
+\cref{cor:01-binary}のベイズ規則は、$\eta(x)$を閾値$t$と比べるだけである。$t$は費用だけで決まり、$\eta$は費用に関係しない。そこで、まず確率$q(x)\in[0,1]$を予測し、判定は後で費用に応じて行う、という2段階に分けられる。確率の予測そのものを評価する損失が要る。
+
+\begin{meidai}[確率の予測のベイズ規則]\label{prop:01-prob}
+(H1) $Y$は$\{0,1\}$値、予測の値の集合は$[0,1]$で、損失は二乗損失$(y-q)^2$か対数損失とする。このとき$q=\eta$はベイズ規則で、可測な$q:S\to[0,1]$の超過リスクは、二乗損失では$\E(q(X)-\eta(X))^2$、対数損失では$\E\,K(\eta(X),q(X))$である。ここで
+\[
+K(e,q)=e\log\frac eq+(1-e)\log\frac{1-e}{1-q}
+\]
+は2つのベルヌーイ分布のカルバック・ライブラー情報量である。どちらも$R(q)=R^*$となるのは$q(X)=\eta(X)$（a.s.）のときに限る。\ \Shoumei
+\end{meidai}
+\begin{proof}
+二乗損失は\cref{thm:01-sq}である（$Y$は有界で$m=\eta$。$\eta\in[0,1]$なので、予測を$[0,1]$に限っても同じである）。対数損失では、$r(x,q)-r(x,\eta(x))=K(\eta(x),q)$である。$\log u\le u-1$（等号は$u=1$だけ）を使うと、$0<e<1$、$0<q<1$で$-K(e,q)=e\log\frac qe+(1-e)\log\frac{1-q}{1-e}\le(q-e)+(e-q)=0$、等号は$q=e$のときだけである。$e\in\{0,1\}$や$q\in\{0,1\}$の端は、$0\log0=0$の約束で直接確かめられる（$q$が端にあって$e\ne q$なら$K=\infty$）。よって\cref{thm:01-point}の(H2)が$f^*=\eta$で成り立ち、$r(x,\eta(x))\le\log2$より$R^*<\infty$である。
+\end{proof}
+
+\begin{hanrei}[損失を絶対損失に替える]\label{cex:01-abs}
+確率の予測を$\abs{y-q}$で評価すると、$r(x,q)=\eta(1-q)+(1-\eta)q$は$q$の1次式なので、$\eta\ne\frac12$なら最小点は$q=\ind_{\{\eta>1/2\}}$である。$\eta=0.7$の人に$q=1$と答えるのが最良になり、確率は回復できない。
+\end{hanrei}
+
+真の確率を正直に答えることが、ただ1つの最良になる損失を\emphx{厳密に適正な}（strictly proper）採点規則という。二乗損失（ブライアースコア）と対数損失はその例である。予測した確率が実際の頻度と合っているかを調べること（較正）は、順位が正しいかどうかとは別の問題で、第7章で扱う。
+
+\begin{summarybox}
+\begin{itemize}
+\item リスクは新しい1点についての平均。学習した式のリスク$R(\hatf)$は確率変数で、$\E[R(\hatf)]$は標本についても平均したもの（\cref{tab:01-three}）。
+\item ベイズ規則は条件つきリスクを$x$ごとに最小にする。二乗損失（$\E Y^2<\infty$）では条件付き平均、絶対損失・分位点損失（$\E\abs Y<\infty$）では条件付き分位点（区間のことがある）、費用が有限の分類では費用の条件付き平均が最小の行動。
+\item 推定誤差＋近似誤差は標本ごとの分解（$\hatf\in\mathcal F$）。偏り$^2$＋分散は、二乗損失で標本について平均した分解。項は一般に対応しない。
+\item ERM の訓練誤差の平均は、同じ分布の下で$\inf_{\mathcal F}R$以下。最小二乗法の固定した説明変数では、楽観は$2\sigma^2p/n$（誤差が無相関で等分散の場合）。無作為な正規の説明変数（切片なし、$n\ge p+2$）では$\sigma^2\{p/(n-p-1)+p/n\}$。
+\item 確率の予測は厳密に適正な損失で評価し、判定の閾値は費用から決める。
+\end{itemize}
+\end{summarybox}
+
+\noindent\textbf{訳語}：損失関数（loss function）、リスク（risk）、ベイズ規則（Bayes rule）、超過リスク（excess risk）、経験リスク最小化（empirical risk minimization）、仮説の集合（hypothesis class）、推定誤差（estimation error）、近似誤差（approximation error）、偏り・分散分解（bias--variance decomposition）、分位点損失（pinball loss）、保留法（hold-out）、厳密に適正な採点規則（strictly proper scoring rule）。
+
+\begin{linkbox}
+\textbf{この冊}：第2章は\cref{thm:01-fixed,thm:01-random}の楽観を Ridge で減らす。第4章は0--1損失の代わりに使う損失を調べる。第6章は\cref{prop:01-holdout}から交差検証へ進み、第7章は\cref{prop:01-prob}から較正へ進む。\textbf{既存のノート}：「MSE」（偏りと分散）、「単・重回帰」、「回帰診断と変数選択」（射影とてこ比）、「交差検証」、「ロジスティック回帰」、「判別分析」、「統計指標」、「ベイズ推定と損失関数」。\textbf{ほかの冊}：条件付き期待値は PR2 第3章、決定理論は ST1 第6章、M推定は ST1-II 第9章。\textbf{文献}：この章の主題は\cite{hastie2009,devroye1996}で扱われる。分位点損失を回帰に使う方法は\cite{koenker1978}、偏りと分散の釣り合いは\cite{geman1992}、予測誤差の楽観と共分散の関係は\cite{efron2004}の主題である。これらの文献は書誌を確かめただけで、本文は読んでいない。
+\end{linkbox}
+
+\section{演習}\label{sec:01-ex}
+
+\begin{enshu}\label{enshu:01-A1}\Nan{A}（目安10分。道具：\cref{thm:01-sq,thm:01-quant}）\quad
+$Y$は$1,2,3,10$をそれぞれ確率$0.4,0.3,0.2,0.1$でとる。二乗損失、絶対損失、$\tau=0.9$の分位点損失のそれぞれについて、リスクを最小にする定数$a$をすべて求め、最小値を計算せよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:01-A2}\Nan{A}（目安10分。道具：\cref{cor:01-binary}）\quad
+$X$は$a,b,c$を確率$0.5,0.3,0.2$でとり、$Y\in\{0,1\}$で$\Prob(Y=1\mid X=x)$は順に$0.05,0.3,0.8$である。$Y=1$を$0$とする費用は$9$、$Y=0$を$1$とする費用は$1$、当たりは$0$とする。ベイズ規則とベイズリスクを求め、閾値を$\frac12$にした規則のリスクと比べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:01-A3}\Nan{A}（目安10分。道具：\cref{prop:01-holdout}）\quad
+学習用の標本とは独立な$400$個の評価用の観測で、固定した分類の式が$60$回誤った。(1) 誤分類率の推定値と、その標準誤差の推定値を求めよ。(2) 真の誤分類率が何であっても標準誤差が$0.01$以下になる評価用の標本の大きさを求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:01-B1}\Nan{B}（目安20分。道具：\cref{thm:01-cost}）\quad
+$Y\in\{1,\dots,K\}$で、正しい区分を答える費用は$0$、誤る費用は$1$、判定を保留する費用は$d\in(0,1)$とする。ベイズ規則を$\eta_j(x)$で表せ。また、$d$がどの範囲なら、分布によらず、保留を一度も選ばないベイズ規則があるか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:01-B2}\Nan{B}（目安25分。道具：\cref{prop:01-erm,prop:01-learn}）\quad
+(1) $Y,Y_1,\dots,Y_n$は独立同分布で平均$\mu$、分散$\sigma^2$とする。定数の予測$\mathcal F=\R$、二乗損失の ERM について、$\E[R_n(\hatf)]$、$\E[R(\hatf)]$とその差を求めよ。(2) $Y$が確率$\frac12$の$0,1$、$\mathcal F=\{0,1\}$、0--1損失、$n=3$の ERM について、同じ3つを求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:01-B3}\Nan{B}（目安25分。道具：\cref{thm:01-bv,prop:01-bias}）\quad
+$Y,Y_1,\dots,Y_n$は独立同分布で平均$\mu$、分散$\sigma^2>0$、二乗損失とする。定数の予測$\hatf=c\bar Y$（$c$は定数、$\bar Y$は$Y_1,\dots,Y_n$の平均、$\mathcal F=\R$）について、雑音、偏り$^2$、分散、近似誤差、推定誤差の平均を求めよ。$\E[R(\hatf)]$を最小にする$c$を求め、そのままでは使えない理由を述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:01-B4}\Nan{B}（目安30分。道具：\cref{prop:01-prob,prop:01-learn}）\quad
+$\Prob(Y=1)=\eta\in(0,1)$とし、学習用の標本と$Y$は独立、予測の確率$\hat q=1/(1+e^{-\hat\theta})$（$\E\abs{\hat\theta}<\infty$）とする。$\bar\theta=\E\hat\theta$、$\bar q=1/(1+e^{-\bar\theta})$とおく。対数損失について、$\E[R(\hat q)]-R^*=K(\eta,\bar q)+\E\,K(\bar q,\hat q)$を示せ（$K$は\cref{prop:01-prob}のもの）。
+\end{enshu}
+
+\begin{enshu}\label{enshu:01-C1}\Nan{C}（目安60分。道具：\cref{thm:01-point}、\cref{lem:01-disint}、フビニの定理）\quad
+\cref{thm:01-quant}の仮定の下で、次を示せ。分布の密度は仮定しない。(1) 条件つきリスクが有限な$x$と$a<b$について$r(x,b)-r(x,a)=\int_a^b(F(x,t)-\tau)\,\dd t$。(2) $r(x,\cdot)$の最小点の全体は$[q_L(x),q_U(x)]$である。(3) $q_L$は可測で、ベイズ規則である。可測な$f$がベイズ規則となる必要十分条件を求めよ。(4) 絶対損失ではどうなるか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:01-C2}\Nan{C}（目安60分。道具：\cref{thm:01-fixed,thm:01-random}の証明）\quad
+(1) $y=\mu+\varepsilon$、$y'=\mu+\varepsilon'$で、$\E\varepsilon=\E\varepsilon'=0$、各成分の分散は$\sigma^2$、$\E[\varepsilon\varepsilon\transp]=\E[\varepsilon'\varepsilon'^\top]=\sigma^2I_n$で、$\varepsilon'$は$\varepsilon$と独立とする。予測$\hat y=g(y)$（$\E\norm{g(y)}^2<\infty$）について、$\frac1n\E\norm{y'-\hat y}^2-\frac1n\E\norm{y-\hat y}^2=\frac2n\sum_i\Cov(y_i,\hat y_i)$を示せ。(2) $\hat y=Sy$（$S$は定数の行列）のとき、差を$S$で表せ。(3) 各点の予測を、その点自身を含む$k$個の点の$y$の平均とする（どの点を使うかは説明変数だけで決める）。差を求め、$k=1$の場合を説明せよ。(4) \cref{thm:01-random}で、切片を加えて$y_i=\alpha+x_i\transp\beta+\varepsilon_i$を最小二乗法で当てはめる。$x_0,\dots,x_n$は独立に$\Normal_q(\nu,\Sigma)$（$\Sigma$は正定値）、$\varepsilon_i$は独立同分布で平均$0$、分散$\sigma^2$、すべての$x_i$と独立、$n\ge q+3$とする。$\mathrm{Err}_{\mathrm{out}}=\sigma^2(1+\frac1n)\frac{n-2}{n-q-2}$を示せ。
+\end{enshu}
