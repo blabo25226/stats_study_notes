@@ -5361,6 +5361,640 @@ $-v_s(F)$に等しいのは$\int_0^Le^{-\beta Fz}\{C(z)-C(L-z)\}\dd z=0$のと�
 \textbf{分かっていること}：深い谷の極限は、$\alpha=0.2$、$\beta U_0=20$では$\E K$を、$s=0.2L$で約5割、$s=0.3L$で約3割過大に見積もる（\cref{sec:07-flash}）。\cref{reidai:07-flash}の条件では、点ける時間を長いとした効率は約$2.7\,\%$である。2状態の模型で$fv_s\le\mathcal P$（\cref{prop:07-eff}）。\textbf{この教材で確かめていないこと}：最適な形と時間、到達できる効率の上限。\textbf{達成の判定基準}：固定した量（$D,L$、深さの上限など）を明記し、最適値が出発点を3通り以上変えても再現し、理想化の式ではなく軌道の実験（刻みを2通り）で効率が確かめられること。\textbf{最初の一手}：$\alpha$と$s$の2変数の格子で、補正を入れた式（\texttt{ratchet\_ch07.py}の\texttt{m\_twice}と\texttt{flash\_input}。引数\texttt{load}が$fL/(k_BT)$）の効率を調べる。
 \end{kaitou}
 
+% ===== ch08.tex =====
+\chapter{雑音が生む秩序}\label{ch:08}
+
+\begin{goalbox}
+\begin{enumerate}
+\item 二重井戸を2状態の模型に直し、弱い周期の力への応答を、1次の範囲で誤差の大きさまで付けて解ける。
+\item スペクトルの線の強さと背景を分け、信号対雑音比を定義して計算できる。どの量が、どの条件で雑音の強さについて極大をもつかを量ごとに言える。
+\item 興奮する系の「待ち時間と一周の時間」の模型で、間隔のばらつきがある雑音の強さで最小になる仕組みと、模型の限界を説明できる。
+\item 掛け算で入る雑音が定常密度の山の数を変える例を全部計算し、それが解釈の規約と変数の取り方に依存すること、熱力学の相転移ではないことを言える。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad \cref{ch:02,ch:03,ch:04,ch:05,ch:06}（ランジュバン方程式、解釈の規約、定常密度、スペクトルと揺動散逸定理、クラマースの式）。PH3第1〜4章、PH5第3章（カノニカル分布）。PH6第2章（跳び移りの模型とマスター方程式）。数学はPR4（伊藤解析）第2〜6章とPR6第5章を使う。
+
+\noindent\textbf{この章の地図}\quad \cref{sec:08-exp}で現象を見る。\cref{sec:08-model,sec:08-resp}で模型を立てて解き、\cref{sec:08-spec,sec:08-max}で線の強さと背景、極大の条件を調べ、\cref{sec:08-num,sec:08-lab}で数値と実験を見る。\cref{sec:08-cr}は周期の信号がない場合、\cref{sec:08-nit}は雑音が掛け算で入る場合、\cref{sec:08-switch}は双安定な回路との関係である。
+
+\noindent\textbf{短い時間の揺れ}\quad 標準ブラウン運動$W_t$の短い時間$\Delta t$の増分は、\emph{平均が$0$、分散が$\Delta t$で、直前までの様子と独立}な正規変数である。$\dd X=b\,\dd t+\sigma\,\dd W$は、この増分を足し合わせた積分方程式（伊藤型）の略記である。
+
+\noindent\textbf{証明なしに使う事実}
+\begin{enumerate}[label=(K\arabic*),leftmargin=*]
+\item （PR4の定理6.13、定理6.14）係数が局所リプシッツ連続な方程式には爆発までの解がただ1つあり、$V\ge0$、$\abs x\to\infty$で$V\to\infty$、$LV\le cV$となる関数があれば爆発しない。
+\item （PR6の定理5.6）区間の上の方程式で、尺度関数が両端で発散し、速度測度の全体が有限なら（解の設定と強マルコフ性のもとで）、定常分布はただ1つで、速度測度を正規化したものである。
+\item （\cref{prop:03-conv}）$\alpha$解釈の方程式$\dd X=\tilde b\,\dd t+\sigma\circ_\alpha\dd W$は、伊藤型の$\dd X=(\tilde b+\alpha\sigma\sigma')\,\dd t+\sigma\,\dd W$と同じである。
+\item （\cref{thm:06-kramers}）高い障壁を越える率はクラマースの式で近似できる。
+\end{enumerate}
+
+\begin{table}[!ht]
+\centering\small
+\caption{この章の記号}\label{tab:08-symbols}
+\begin{tabular}{L{40mm}L{113mm}}
+\toprule
+記号 & 意味（単位） \\
+\midrule
+$U(x)$、$\Delta U$、$\pm d$ & 二重井戸の位置エネルギー、障壁の高さ（$\mathrm J$）、谷の底の位置（$\mathrm m$） \\
+$A_0$、$\Omega$、$f_\Omega=\Omega/2\pi$ & 駆動の力の振幅（$\mathrm N$）、角周波数（$\mathrm{rad/s}$）、周波数（$\mathrm{Hz}$） \\
+$D=k_BT/\gamma$、$v=\beta\Delta U$ & 雑音の強さ（$\mathrm{m^2/s}$）、障壁の高さと$k_BT$の比。速度ではない \\
+$\varepsilon=\beta A_0d$ & 駆動の相対的な強さ（無次元） \\
+$k$、$k_0$、$k_{\pm}(t)$、$\lambda=2k$ & 駆動のない遷移率とその前因子、駆動のある遷移率、緩和の速さ（$\mathrm{s^{-1}}$）。$\lambda$はハザードではない \\
+$\sigma_t\in\{\pm1\}$、$s(t)=\E\sigma_t$ & 右の谷か左の谷か、その平均。$\sigma$は\cref{sec:08-nit}では雑音係数 \\
+$A$、$P_{\mathrm{line}}=A^2/2$ & 平均の位置の振れ幅（$\mathrm m$）、線の強さ（$\mathrm{m^2}$） \\
+$S_{\mathrm N}(\omega)$、$\mathsf R$ & 背景の両側スペクトル（$\mathrm{m^2\,s}$）、信号対雑音比（$\mathrm{Hz}$） \\
+$T_{\mathrm w}$、$T_{\mathrm c}$、$\tau$、CV & 待ち時間、一周の時間、その平均（$\mathrm s$）、変動係数。$T$単独は温度 \\
+$X$、$\alpha$、$a=\sigma^2x^2(1-x)^2$、$u=x(1-x)$ & \cref{sec:08-nit}の割合、解釈の規約、拡散係数の2倍、補助の量 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{現象：雑音を足すと信号が見えやすくなる}\label{sec:08-exp}
+
+雑音はふつう、信号の邪魔をするものである。ところが、雑音を\emph{足す}ことで、弱い信号が出力に現れやすくなる装置がある。\textbf{雑音を足すと信号が見えやすくなることがあるのはなぜか。}これがこの章の最初の問いである。
+
+前の章までの道具で絵が描ける。深さの同じ2つの谷をもつ二重井戸に、粒が1個ある（\cref{ch:06}）。そこに、左右に交互に押す弱い周期の力を加える。力が弱いので、雑音がなければ粒は元の谷の中で少し揺れるだけで、隣の谷へは行かない。力は右の谷を深くしたり浅くしたりするだけである（\cref{fig:08-tilt}）。
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\footnotesize}]
+\foreach \x/\f/\t in {0/0.35/左へ押す,5/0/力が0,10/-0.35/右へ押す} {
+  \begin{scope}[shift={(\x,0)}]
+    \draw[thick,domain=-1.55:1.55,samples=60] plot (\x,{1.1*(\x*\x-1)*(\x*\x-1)+\f*\x});
+    \node at (0,-1.0) {\t};
+  \end{scope}}
+\fill[bkorange] (-1.05,-0.25) circle (0.12);
+\fill[bkorange] (3.98,0.12) circle (0.12);
+\fill[bkorange] (11.05,-0.25) circle (0.12);
+\draw[-{Stealth},thick,bkred] (-0.3,1.75) -- (-1.1,1.75);
+\draw[-{Stealth},thick,bkred] (9.7,1.75) -- (10.5,1.75);
+\node at (-1,-0.62) {左の谷}; \node at (1,-0.62) {右の谷};
+\end{tikzpicture}
+\caption{二重井戸の位置エネルギー（状況の模式図。縦がエネルギー、横が位置）。周期の力は、ある時刻には左の谷を深く、半周期後には右の谷を深くする。}
+\label{fig:08-tilt}
+\end{figure}
+
+雑音の強さを3通りに変えた軌道が\cref{fig:08-traj}である。\emph{弱い}雑音では、粒はほぼ左の谷に居続け、出力に現れるのは谷の中の小さい揺れだけである。\emph{中くらい}では、粒はときどき谷を移り、移るのは行き先の谷が深い時間帯に偏る。出力は力の周期を大きな振れ幅でなぞり始める。\emph{強い}雑音では、力の向きに関係なく何度も往復し、周期は雑音に埋もれる。弱い力だけでは越えられない障壁を雑音が越えさせ、力はどちら向きに越えやすいかを偏らせる。この現象を\emphx{確率共鳴}（stochastic resonance）という。この仕組みは\cite{benzi1981}で提案され、はじめは氷期の周期の説明に使われた（\cite{gammaitoni1998}がこの経緯と全体を扱う）。
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=0.9\linewidth]{第1版/figs/fig08_traj.pdf}
+\caption{二重井戸の軌道（計算。説明用の値：$\dd X=(X-X^3+0.1\cos\Omega t)\,\dd t+\sqrt{2D}\,\dd W$、周期$150$）。赤の破線は力の時間変化を示す目印で、大きさは拡大してある。}
+\label{fig:08-traj}
+\end{figure}
+
+確率共鳴は「雑音がいつも助ける」という意味ではない。どの量を測るか、雑音が何を変えるかによっては、雑音は邪魔になるだけである（\cref{sec:08-max}）。
+
+\section{二重井戸を2状態の模型にする}\label{sec:08-model}
+
+\textbf{二重井戸の模型}は、\cref{eq:02-od}の過減衰の式に周期の力を足した
+\begin{equation}\label{eq:08-dw}
+\dd X_t=\frac1\gamma\bigl(-U'(X_t)+A_0\cos\Omega t\bigr)\dd t+\sqrt{2D}\,\dd W_t,\qquad U(x)=\Delta U\Bigl(\frac{x^2}{d^2}-1\Bigr)^2
+\end{equation}
+である。係数は局所リプシッツで、$V=1+x^2$は$LV\le cV$をみたすので、(K1)より解はすべての時刻で存在する。
+
+この方程式をそのまま解くことはできない。そこで次の3つを無視する。
+
+\begin{enumerate}
+\item \textbf{谷の中の細かい位置。}粒は大部分の時間を谷の底の近くで過ごす。$x$を「右の谷（$\sigma=+1$、位置$+d$）」か「左の谷（$\sigma=-1$、位置$-d$）」だけにまとめる。越える途中の時間は短いとして捨てる。
+\item \textbf{駆動の速さ。}力は、谷の中で位置がなじむ時間$\gamma/U''(d)=\gamma d^2/(8\Delta U)$より、ゆっくり変わるとする（$\Omega\,\gamma d^2/(8\Delta U)\ll1$）。このとき各瞬間の力を固定した位置エネルギー$U-A_0x\cos\Omega t$に、\cref{thm:06-kramers}の率を当てはめる。これを\emphx{断熱近似}という。
+\item \textbf{率の形の細部。}力は障壁の高さを$\mp A_0d\cos\Omega t$だけ変える（右向きの力は左から右への障壁を$A_0d$だけ下げる）。前因子の変化は小さいとして捨てる（大きさは\cref{prop:08-pref}）。
+\end{enumerate}
+
+すると、左から右へ、右から左への率は
+\begin{equation}\label{eq:08-rates}
+k_{\mathrm{LR}}(t)=k\,e^{\varepsilon\cos\Omega t},\qquad k_{\mathrm{RL}}(t)=k\,e^{-\varepsilon\cos\Omega t},\qquad \varepsilon=\frac{A_0d}{k_BT}=\frac{A_0d}{\gamma D},
+\end{equation}
+\begin{equation}\label{eq:08-k}
+k=k_0\,e^{-\beta\Delta U},\qquad k_0=\frac{4\sqrt2\,\Delta U}{2\pi\gamma d^2}
+\end{equation}
+となる（$k_0$は\cref{eq:06-rate}の前因子で、温度によらない）。$\varepsilon$は、力が谷の間でする仕事$A_0d$を$k_BT$で割った無次元の量である。同じ力でも、雑音が強いほど相対的な効き目は小さくなることに注意する。
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\footnotesize}]
+\node[draw,thick,circle,minimum size=12mm] (L) at (0,0) {$-d$};
+\node[draw,thick,circle,minimum size=12mm] (R) at (5,0) {$+d$};
+\draw[-{Stealth},thick] (L) to[bend left=28] node[above] {$k\,e^{+\varepsilon\cos\Omega t}$} (R);
+\draw[-{Stealth},thick] (R) to[bend left=28] node[below] {$k\,e^{-\varepsilon\cos\Omega t}$} (L);
+\node at (0,-1.05) {左の谷}; \node at (5,-1.05) {右の谷};
+\end{tikzpicture}
+\caption{2状態の模型（状態と率の図。位置の図ではない）。片方の率が大きいとき、もう片方は小さい。}
+\label{fig:08-two}
+\end{figure}
+
+\begin{teigi}[2状態の模型]\label{def:08-two}
+$\sigma_t\in\{+1,-1\}$が、率\eqref{eq:08-rates}で跳び移る過程（PH6の定義2.2のマスター方程式で、率が時間による場合）を\emphx{駆動された2状態模型}という。出力は$x_t=d\,\sigma_t$とする。
+\end{teigi}
+
+2状態の率の方程式による確率共鳴の理論は\cite{mcnamara1989}が詳しく調べている。
+
+\section{確率の1次の応答}\label{sec:08-resp}
+
+\begin{teiri}[平均の周期解と1次の応答]\label{thm:08-resp}
+次を仮定する。(H1) $\sigma_t$は\cref{def:08-two}の模型。(H2) $k>0$、$\Omega>0$、$\varepsilon\ge0$。$s(t)=\E\sigma_t$とする。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $s'=-a(t)s+b(t)$、$a=2k\cosh u$、$b=2k\sinh u$（$u=\varepsilon\cos\Omega t$）。
+\item 周期$2\pi/\Omega$の解がただ1つあり、どの初期値の解もこれに指数的に近づく。以下$s$はこの解とする。$\abs s\le\tanh\varepsilon$。
+\item $\lambda=2k$として
+\begin{equation}\label{eq:08-s}
+s(t)=\frac{\varepsilon\lambda}{\sqrt{\lambda^2+\Omega^2}}\cos(\Omega t-\varphi)+r(t),\qquad\tan\varphi=\frac\Omega\lambda,
+\end{equation}
+\[
+\sup_t\abs{r(t)}\le(\cosh\varepsilon-1)\tanh\varepsilon+\sinh\varepsilon-\varepsilon=O(\varepsilon^3).
+\]
+\end{enumerate}
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+(a) 右の谷にいる確率を$p$とすると、マスター方程式は$p'=k_{\mathrm{LR}}(1-p)-k_{\mathrm{RL}}p$である。$s=2p-1$を代入すると、$s'=(k_{\mathrm{LR}}-k_{\mathrm{RL}})-(k_{\mathrm{LR}}+k_{\mathrm{RL}})s$となり、\eqref{eq:08-rates}で(a)を得る。
+(b) 2つの解の差$\delta$は$\delta'=-a\delta$で、$a\ge2k>0$なので指数的に消える。1周期後の値は初期値の一次式で傾きが$1$未満だから、不動点がただ1つあり、周期解である。$s'=-a(s-\tanh u)$なので、周期解の最大の点では$s=\tanh u$、最小の点でも同じで、$\abs s\le\tanh\varepsilon$。
+(c) $s_1=\operatorname{Re}\{\varepsilon\lambda e^{-i\Omega t}/(\lambda-i\Omega)\}$は$s_1'=-\lambda s_1+\lambda\varepsilon\cos\Omega t$の周期解で、\eqref{eq:08-s}の主項である。$r=s-s_1$は
+\[
+r'=-\lambda r-(a-\lambda)s+\lambda(\sinh u-u).
+\]
+$0\le a-\lambda\le\lambda(\cosh\varepsilon-1)$、$\abs s\le\tanh\varepsilon$、$\abs{\sinh u-u}\le\sinh\varepsilon-\varepsilon$。周期解$r$の最大と最小の点で$r'=0$なので、$\abs r$は右辺の残り2項の大きさを$\lambda$で割った値以下である。
+\end{proof}
+
+\noindent\textbf{読み方。}\quad 応答の振れ幅$\varepsilon\lambda/\sqrt{\lambda^2+\Omega^2}$は2つの因子の積である。$\varepsilon$は「力が率をどれだけ偏らせるか」で、雑音が強いほど小さい。$\lambda/\sqrt{\lambda^2+\Omega^2}$は「跳び移りが力の変化についていけるか」で、雑音が強いほど（$\lambda$が大きいほど）$1$に近い。$\lambda\gg\Omega$なら遅れずに追い（$\varphi\approx0$）、$\lambda\ll\Omega$なら力が変わる間にほとんど移らず、振れは小さく$\varphi\approx\pi/2$だけ遅れる。\textbf{雑音は、追いつかせる働きと、偏りを薄める働きの両方を持つ。}
+
+\begin{rei}
+$\lambda=1\,\mathrm{s^{-1}}$、$\Omega=1\,\mathrm{rad/s}$、$\varepsilon=0.1$なら、振れ幅は$0.1/\sqrt2=0.0707$、遅れは$\varphi=\pi/4$、時間にして$\pi/4\,\mathrm s$である。定理の上界は、$(\cosh\varepsilon-1)\tanh\varepsilon\approx5.0\times10^{-4}$と$\sinh\varepsilon-\varepsilon\approx1.7\times10^{-4}$の和$6.7\times10^{-4}$で、主項の約$1\,\%$である。
+\end{rei}
+
+捨てた前因子の変化は、次の大きさである。
+
+\begin{meidai}[前因子の力への依存]\label{prop:08-pref}
+(H1) $U$は\eqref{eq:08-dw}の4次の二重井戸。(H2) 傾いた$U-Fx$の左の谷$x_{\mathrm L}(F)$と頂上$x_0(F)$に、\cref{eq:06-rate}の右辺を当てはめた値を$k_{\mathrm{LR}}(F)$とする。このとき
+\[
+\frac{\dd}{\dd F}\log k_{\mathrm{LR}}(F)\Big|_{F=0}=\frac{d}{k_BT}\Bigl(1-\frac{3}{16\,\beta\Delta U}\Bigr).\qquad\Shoumei
+\]
+\end{meidai}
+\begin{proof}
+指数の中$\Delta U(F)=U(x_0)-Fx_0-U(x_{\mathrm L})+Fx_{\mathrm L}$の$F$微分は、停留点で$U'-F=0$なので$-(x_0-x_{\mathrm L})$で、$F=0$で$-d$。前因子の対数は$\frac12\log\{U''(x_{\mathrm L})\abs{U''(x_0)}\}$で、停留点の移動は$x_{\mathrm L}'=1/U''(x_{\mathrm L})$、$x_0'=1/U''(x_0)$。$U'''(0)=0$、$U'''(-d)=-24\Delta U/d^3$、$U''(-d)=8\Delta U/d^2$だから、微分は$\frac12U'''(-d)/U''(-d)^2=-3d/(16\Delta U)$。合わせると主張の式になる。
+\end{proof}
+
+\noindent つまり$\varepsilon$の実効の値は$\varepsilon\{1-3/(16v)\}$（$v=\beta\Delta U$）で、$v=2$で約$9\,\%$小さい。以下の定理は\eqref{eq:08-rates}の模型についてのもので、この補正は入れていない。
+
+\section{スペクトルの線の強さと背景}\label{sec:08-spec}
+
+平均$s(t)$は周期的に揺れるので、記録の周波数分布（\cref{ch:05}）を見ると、駆動の周波数に\textbf{鋭い線}が立ち、そのまわりは跳び移りの不規則さが作る\textbf{なだらかな背景}になる。線の立つ周波数は力の周波数だけで決まり、線の高さは雑音で変わる。駆動される系では相関が出発の時刻にもよるので、1周期の中の出発の時刻について平均する。
+
+\begin{teiri}[相関は周期の部分と減る部分に分かれる]\label{thm:08-corr}
+\cref{thm:08-resp}の仮定のもと、周期解の状態（$\E\sigma_t=s(t)$）で、$\tau\ge0$に対し
+\begin{equation}\label{eq:08-corr}
+\E[\sigma_{t+\tau}\sigma_t]=s(t+\tau)\,s(t)+\bigl(1-s(t)^2\bigr)\exp\Bigl(-\int_t^{t+\tau}a(u)\,\dd u\Bigr).\qquad\Shoumei
+\end{equation}
+\end{teiri}
+\begin{proof}
+$m(\tau)=\E[\sigma_{t+\tau}\mid\sigma_t]$は、\cref{thm:08-resp}(a)の導き方がそのまま使えて$m'=-a\,m+b$、$m(0)=\sigma_t$をみたす。$m-s(t+\tau)$は右辺の$b$が消えた式の解なので、$m(\tau)=s(t+\tau)+(\sigma_t-s(t))\,e^{-\int_t^{t+\tau}a}$。これに$\sigma_t$を掛けて平均すると、$\E[\sigma_t]=s(t)$、$\sigma_t^2=1$より\eqref{eq:08-corr}になる。
+\end{proof}
+
+出発の時刻$t$で1周期平均し、$\tau<0$は偶関数として延ばした相関を$C(\tau)=C_{\mathrm{line}}(\tau)+C_{\mathrm N}(\tau)$と分ける。$C_{\mathrm{line}}$は$d^2\langle s(t+\tau)s(t)\rangle_t$、$C_{\mathrm N}$は残りである。一意な周期解は$s(t+\pi/\Omega)=-s(t)$をみたすので、$s$の倍音は奇数だけである。\cref{eq:08-s}の第1の倍音を$A/d$（$A=d\,\varepsilon\lambda/\sqrt{\lambda^2+\Omega^2}+O(\varepsilon^3)$）とすると、$C_{\mathrm{line}}$の角周波数$\Omega$の成分は$(A^2/2)\cos\Omega\tau$である。これをフーリエ変換すると、$\pm\Omega$にデルタの形の線が立ち、強さの合計（$\int S\,\dd\omega/2\pi$での分）は
+\begin{equation}\label{eq:08-line}
+P_{\mathrm{line}}=\frac{A^2}2=\frac{d^2\varepsilon^2\lambda^2}{2(\lambda^2+\Omega^2)}+O(\varepsilon^4)
+\end{equation}
+である。背景は、$\abs{C_{\mathrm N}(\tau)-d^2e^{-\lambda\abs\tau}}\le d^2e^{-\lambda\abs\tau}\{\tanh^2\varepsilon+\lambda\abs\tau(\cosh\varepsilon-1)\}$（$0\le s^2\le\tanh^2\varepsilon$、$\lambda\le a\le\lambda\cosh\varepsilon$による）で、右辺は$\tau$で積分できて$O(\varepsilon^2)$なので、両側のスペクトルは
+\begin{equation}\label{eq:08-bg}
+S_{\mathrm N}(\omega)=\frac{2d^2\lambda}{\lambda^2+\omega^2}+O(\varepsilon^2).
+\end{equation}
+\cref{eq:08-corr}で$\tau=0$とすると全分散$d^2$になる。つまり周期の部分$C_{\mathrm{line}}(0)$と背景$C_{\mathrm N}(0)$の和は$d^2$で、周期の部分が立つぶんだけ背景が減る。
+
+\begin{teigi}[信号対雑音比]\label{def:08-snr}
+駆動の周波数の線の強さ$P_{\mathrm{line}}$を、同じ周波数の背景の片側スペクトル$S_{x}^{\mathrm N}(f_\Omega)=2S_{\mathrm N}(\Omega)$（$\mathrm{m^2/Hz}$）で割った$\mathsf R=P_{\mathrm{line}}/S_x^{\mathrm N}(f_\Omega)$（単位$\mathrm{Hz}$）を、この章の\emphx{信号対雑音比}という。帯域の幅$\Delta f$（通る周波数の幅）で測る比は$\mathsf R/\Delta f$で、無次元になる。
+\end{teigi}
+
+\noindent 定義は文献や装置でそろっていない（両側を使うもの、デシベルで表すものがある）。比べるときは定義を確かめる。長さ$\mathcal T$の記録では$\Delta f\approx1/\mathcal T$なので、記録を長くすれば線はいくらでも背景から浮き出る。$\mathsf R$はその速さである。
+
+\begin{kei}[2状態模型の信号対雑音比]\label{kei:08-snr}
+\cref{thm:08-resp}の仮定のもとで
+\begin{equation}\label{eq:08-snr}
+\mathsf R=\frac{\varepsilon^2\lambda}{8}\bigl(1+O(\varepsilon^2)\bigr)=\frac{\varepsilon^2k}{4}\bigl(1+O(\varepsilon^2)\bigr).\qquad\Shoumei
+\end{equation}
+\end{kei}
+\begin{proof}
+\cref{eq:08-line,eq:08-bg}から$\mathsf R=\dfrac{d^2\varepsilon^2\lambda^2}{2(\lambda^2+\Omega^2)}\Big/\dfrac{4d^2\lambda}{\lambda^2+\Omega^2}=\dfrac{\varepsilon^2\lambda}8$。
+\end{proof}
+
+\noindent\textbf{駆動の周波数$\Omega$が消える。}線の強さも背景の高さも同じ形で$\Omega$によるので、比では打ち消し合う。これは偶然ではない。雑音が熱なら、揺動散逸定理が同じ理由を与える。
+
+\begin{meidai}[熱の雑音では比が感受率で書ける]\label{prop:08-fdt}
+次を仮定する。(H1) 駆動のない系の平衡の背景が$S_{\mathrm N}(\Omega)=(2k_BT/\Omega)\operatorname{Im}\chi(\Omega)>0$をみたす（\cref{thm:05-fdt}の結論）。(H2) 駆動の1次の応答は、平均の振れ幅$A=A_0\abs{\chi(\Omega)}$。このとき1次の範囲で
+\[
+\mathsf R=\frac{P_{\mathrm{line}}}{2S_{\mathrm N}(\Omega)}=\frac{\Omega\,A_0^2\abs{\chi}^2}{8k_BT\operatorname{Im}\chi}.\qquad\Shoumei
+\]
+\end{meidai}
+\begin{proof}
+$P_{\mathrm{line}}=A_0^2\abs\chi^2/2$を$2S_{\mathrm N}=4k_BT\operatorname{Im}\chi/\Omega$で割る。
+\end{proof}
+
+\noindent 2状態模型では$\chi=(d^2/k_BT)\,\lambda/(\lambda-i\Omega)$で、$\abs\chi^2/\operatorname{Im}\chi=d^2\lambda/(k_BT\,\Omega)$となり、\cref{eq:08-snr}が出る。
+
+\section{どの量が、どの雑音の強さで最大か}\label{sec:08-max}
+
+雑音の強さ$D$を変えると$v=\beta\Delta U=\Delta U/(\gamma D)$が逆向きに変わり、$\varepsilon=(A_0d/\Delta U)\,v$、$k=k_0e^{-v}$である。実験で温度を変える代わりに、外から白色の力を足して$D$を増やすことも多い。
+
+\begin{teiri}[応答の振れ幅は1つの雑音の強さで最大]\label{thm:08-amp}
+次を仮定する。(H1) $\varepsilon=(A_0d/\Delta U)v$。(H2) $k=k_0e^{-v}$で$k_0$は$v$によらない。(H3) $A$は\cref{eq:08-line}の1次の値$A=d\varepsilon\lambda/\sqrt{\lambda^2+\Omega^2}$。このとき、$A$は$v\in(0,\infty)$の関数として$v\to0$と$v\to\infty$で$0$で、ただ1点$v^*$で最大になる。$v^*>1$は
+\begin{equation}\label{eq:08-vstar}
+q^2e^{2v}(v-1)=1,\qquad q=\frac{\Omega}{2k_0}
+\end{equation}
+の解で、このとき$2k(v^*)=\Omega\sqrt{v^*-1}$である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$\lambda=2k_0e^{-v}$なので$A=(A_0d^2/\Delta U)\,g(v)$、$g(v)=v/\sqrt{1+q^2e^{2v}}$。$w=q^2e^{2v}$として$(\log g)'=1/v-w/(1+w)$。これが正であることは$w(v-1)<1$と同じである。$v\le1$では左辺は$0$以下で正。$v>1$では$h(v)=q^2e^{2v}(v-1)$は$0$から$\infty$まで狭義に増える。よって$g$は$h(v^*)=1$となるただ1点まで増え、そこから減る。$g\to0$の両端は式から分かる。$w=1/(v^*-1)$を$2k/\Omega=1/\sqrt w$に入れて最後の式を得る。
+\end{proof}
+
+\begin{meidai}[信号対雑音比は$\beta\Delta U=2$で最大]\label{prop:08-snr}
+\cref{thm:08-amp}の(H1)、(H2)のもとで、1次の値$\mathsf R=\varepsilon^2k/4=(A_0d/\Delta U)^2\,k_0\,v^2e^{-v}/4$は、$v=2$だけで最大になる。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$(v^2e^{-v})'=v(2-v)e^{-v}$。
+\end{proof}
+
+2つの極大は別の場所にある（\cref{tab:08-vstar}）。応答の振れ幅の極大は駆動の周波数とともに動き、信号対雑音比の極大は動かない。
+
+\begin{table}[!ht]
+\centering\small
+\caption{応答の振れ幅が最大になる$v^*$（無次元の井戸$\Delta U=\frac14$、$d=\gamma=1$。$k_0=1/(\sqrt2\pi)$、$D=1/(4v)$）。信号対雑音比の極大はつねに$v=2$（$D=0.125$）。}\label{tab:08-vstar}
+\begin{tabular}{cccccc}
+\toprule
+$\Omega$ & $0.001$ & $0.01$ & $0.1$ & $0.5$ & $2$ \\
+\midrule
+$v^*$ & $5.37$ & $3.38$ & $1.69$ & $1.09$ & $1.01$ \\
+$D^*$ & $0.047$ & $0.074$ & $0.148$ & $0.229$ & $0.248$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\noindent ただし、$v$が$1$前後の行は、クラマースの式（\cref{ch:06}では$\beta\Delta U=2$で約$2$割の誤差）も断熱近似も疑わしい範囲である。表は模型の性質であり、二重井戸の厳密な値ではない。
+
+\begin{hanrei}[(H1)を外す：雑音が力の効き目を薄めない]\label{cex:08-eps}
+率が$k=k_0e^{-v}$のままで、$\varepsilon$が$v$によらない定数の場合（信号が障壁の高さではなく前因子を変え、$k_{\pm}=k\,e^{\pm\varepsilon\cos\Omega t}$で$\varepsilon$が固定）には、$A=d\varepsilon\lambda/\sqrt{\lambda^2+\Omega^2}$も$\mathsf R=\varepsilon^2k/4$も、雑音が強いほど（$v$が小さいほど）増え続け、有限の雑音の強さに極大はない。
+\end{hanrei}
+
+\begin{hanrei}[(H2)を外す：雑音が率を変えない]\label{cex:08-rate}
+跳び移りが雑音以外の仕組みで起き、$k$が定数で$\varepsilon\propto v$だけが残る場合、$A\propto v$、$\mathsf R\propto v^2$は雑音を強くすると\emph{単調に減る}。雑音は邪魔になるだけである。
+\end{hanrei}
+
+\noindent この模型では、\textbf{雑音が障壁越えを速くする（$k$を増やす）ことと、同じ雑音が力の効き目を薄める（$\varepsilon$を減らす）ことが競合して}、途中に最良点ができる。どちらか一方を外した上の2例には、最良点がない。
+
+\subsection*{待ち時間と半周期}
+
+駆動がないとき、次の跳びまでの時間は平均$1/k$の指数分布に従う。駆動があるときは、滞在時間の分布に、駆動の半周期の奇数倍の付近の山が現れることが知られている（この章では導かない。この主題は\cite{gammaitoni1998,gammaitoni1995}が扱う）。平均の待ち時間$1/k$が半周期$\pi/\Omega$に等しい、すなわち$k=\Omega/\pi$という条件は、この滞在時間の分布の話の\emph{目安}である。\textbf{信号対雑音比が最大になる条件ではない}（\cref{prop:08-snr}の極大は$\Omega$によらず$v=2$である）。応答の振れ幅の極大とも一般には一致しない。$2k=(2/\pi)\Omega$を\cref{eq:08-vstar}の$2k=\Omega\sqrt{v-1}$と比べると、両立するのは$v=1+4/\pi^2\approx1.41$となる特定の$\Omega$だけである。
+
+\subsection*{入力より良くなるわけではない}
+
+「雑音を足すと出力の信号対雑音比が上がる」は、「出力が入力より良くなる」とは違う。入力の側では、力の信号$A_0\cos\Omega t$（線の強さ$A_0^2/2$）が、熱の揺れの力（両側スペクトル$2\gamma k_BT$、片側はその2倍）に埋もれているので、入力の比は$\mathsf R_{\mathrm{in}}=A_0^2/(8\gamma k_BT)$である。2状態模型では
+\[
+\frac{\mathsf R}{\mathsf R_{\mathrm{in}}}=\frac{2kd^2}{D}.
+\]
+4次の井戸にクラマースの率を使うと、右辺は$1.80\,ve^{-v}$で、最大でも$0.66$である。二重井戸の線形応答を数値で解いた値でも、調べた$0.02\le D\le0.6$で出力は入力を超えなかった（\cref{sec:08-num}の無次元の井戸、$\Omega=0.1$）。
+
+\subsection*{例題：光の罠の二重井戸}
+
+\begin{reidai}\label{reidai:08-trap}
+\cref{reidai:06-trap}と同じ光の罠で、障壁を$\Delta U=4k_BT$にし、$d=200\,\mathrm{nm}$、$\gamma=9.42\times10^{-9}\,\mathrm{kg/s}$、$D=4.40\times10^{-13}\,\mathrm{m^2/s}$、温度$300\,\mathrm K$（$k_BT=4.14\times10^{-21}\,\mathrm J$）とする。周波数$0.1\,\mathrm{Hz}$の力を$\varepsilon=0.2$になる強さで加える。力の振幅、率、平均の位置の振れ幅、信号対雑音比、$1000\,\mathrm s$の記録での比を求めよ。
+
+\textbf{解}：$A_0=\varepsilon k_BT/d=0.2\times4.14\times10^{-21}/2\times10^{-7}=4.1\times10^{-15}\,\mathrm N$（約$4\,\mathrm{fN}$）。$\Delta U/(\gamma d^2)=4D/d^2=4\times4.40\times10^{-13}/(4\times10^{-14})=44\,\mathrm{s^{-1}}$で、$k_0=4\sqrt2\times44/(2\pi)=39.6\,\mathrm{s^{-1}}$。付表より$e^{-4}=0.01832$なので$k=0.725\,\mathrm{s^{-1}}$、$\lambda=1.45\,\mathrm{s^{-1}}$。$\Omega=2\pi\times0.1=0.628\,\mathrm{rad/s}$。$\sqrt{\lambda^2+\Omega^2}=\sqrt{2.103+0.395}=1.581$で、$A=200\times0.2\times1.45/1.581=36.7\,\mathrm{nm}$。$\mathsf R=\varepsilon^2\lambda/8=0.04\times1.45/8=7.3\times10^{-3}\,\mathrm{Hz}$。$\mathcal T=1000\,\mathrm s$では$\Delta f=10^{-3}\,\mathrm{Hz}$なので、線は背景の約$7.3$倍になる。
+
+谷の中の応答$A_0/U''(d)=A_0d^2/(8\Delta U)=\varepsilon d/32=1.25\,\mathrm{nm}$は、跳び移りの応答の約$30$分の1である。平均の待ち時間$1/k=1.38\,\mathrm s$は半周期$5\,\mathrm s$より短いので、この周波数では粒は力にほぼついていける（遅れ$\tan\varphi=\Omega/\lambda=0.43$）。
+\end{reidai}
+
+\section{二重井戸で測る}\label{sec:08-num}
+
+2状態模型が二重井戸をどれだけよく表すかを、次の3つで比べた（\texttt{verify/sim\_ch08.py}）。(i) \eqref{eq:08-dw}を無次元（$\gamma=d=1$、$\Delta U=\frac14$、$\Omega=0.1$、$A_0=0.02$）で積分した記録の線、(ii) クラマースの率の2状態模型を乱数で走らせた記録の線、(iii) 二重井戸のフォッカープランク作用素を格子で解いた1次の線形応答（クラマースの式を使わない）。$D$は6通り、シード3個で各$8000$本、時間刻みと合格の基準は実行前にスクリプトに書いた。二重井戸では、谷の中の揺れを除くために$\operatorname{sign}(X)$の線も測った。
+
+\begin{table}[!ht]
+\centering\small
+\caption{駆動の周波数の線の強さ$P_{\mathrm{line}}$（$10^{-3}$。括弧は末尾の桁の標準誤差）と信号対雑音比（$10^{-4}$）。二重井戸は$\operatorname{sign}X$。「式」は2状態が\cref{eq:08-line}、二重井戸は格子の線形応答。}\label{tab:08-sim}
+\begin{tabular}{cccccccc}
+\toprule
+$D$ & $\beta\Delta U$ & 2状態：式 & 2状態：測定 & 井戸：線形応答 & 井戸：測定 & 井戸/2状態 & 井戸の$\mathsf R$（測定） \\
+\midrule
+$0.08$ & $3.13$ & $1.18$ & $1.18(3)$ & $0.79$ & $0.81(2)$ & $0.67$ & $1.10$ \\
+$0.10$ & $2.50$ & $2.40$ & $2.37(5)$ & $1.59$ & $1.58(4)$ & $0.66$ & $1.29$ \\
+$0.125$ & $2.00$ & $3.46$ & $3.35(7)$ & $2.35$ & $2.30(6)$ & $0.68$ & $1.36$ \\
+$0.18$ & $1.39$ & $3.45$ & $3.42(7)$ & $2.46$ & $2.41(6)$ & $0.71$ & $1.31$ \\
+$0.25$ & $1.00$ & $2.35$ & $2.32(6)$ & $1.70$ & $1.67(5)$ & $0.73$ & $1.11$ \\
+$0.40$ & $0.63$ & $1.07$ & $1.09(4)$ & $0.79$ & $0.79(3)$ & $0.74$ & $0.81$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\noindent\Suuchi{} 測定は、18通りの比較すべてで基準（振れ幅の差が標準誤差の$3.5$倍以内かつ標準誤差が値の$5\,\%$以下、背景の差が標準誤差の$3.5$倍＋$2\,\%$以内）をみたした。一方、\textbf{2状態模型の線の強さは二重井戸より3〜5割大きい。}これは模型の誤差である。$\beta\Delta U=3$でも、クラマースの率は実際の率より$1$割以上大きく、\cref{prop:08-pref}の前因子の補正が効き目を約$6\,\%$減らす。$\beta\Delta U\lesssim1$の行は、そもそも模型の使える範囲の外である。一方、極大をもつという定性的な形と、その位置の目安（井戸の$\mathsf R$の最大は$D\approx0.128$、模型は$0.125$）は一致した。
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=0.95\linewidth]{第1版/figs/fig08_snr.pdf}
+\caption{線の振れ幅$A$と信号対雑音比$\mathsf R$を雑音の強さに対して描いた（$\Omega=0.1$、$A_0=0.02$）。破線が2状態模型（\cref{thm:08-resp,kei:08-snr}）、実線が二重井戸（$\operatorname{sign}X$）の線形応答。点は測定で、□が2状態模型、○が二重井戸。}
+\label{fig:08-snr}
+\end{figure}
+
+\begin{warnbox}[位置$X$そのものを見ると話が変わる]
+二重井戸の$X$（$\operatorname{sign}X$ではない）には、谷の中の小さい応答も含まれる。雑音が非常に弱いと跳びが起きず、線形の系（1つの谷）と同じになり、比は入力の値$A_0^2/(8\gamma k_BT)$に近づいて\emph{大きくなる}（雑音も小さいから）。実際、数値で解くと、$\mathsf R$は$D$を小さくするほど入力の値に近づき、$D\approx0.056$で谷、$D\approx0.128$で山を持った。$X$を見るなら、$D\approx0.128$の山は\emph{局所の}最大にすぎない。どの量を出力と呼ぶかを決めずに「最適な雑音の強さ」とは言えない。
+\end{warnbox}
+
+\section{実験}\label{sec:08-lab}
+
+\textbf{シュミットトリガ回路}は、2つの出力の電圧をもつ電子回路である。入力の電圧が上のしきい値$V_+$を超えると出力は「高」に切り替わり、下のしきい値$V_-$を下回ると「低」に戻る。間では、直前の出力を保つ（\cref{fig:08-schmitt}）。2つのしきい値がずれているので、2つの状態と、その間を雑音で越える仕組みがそろう。弱い周期の信号に雑音を足して入力すると、出力の信号対雑音比が雑音のある強さで最大になることが報告された\cite{fauve1983}。この回路には谷の中の揺れがないので、\cref{def:08-two}に近いが、率の形はクラマースの式とは異なる。
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\footnotesize}]
+\draw[-{Stealth}] (-3,0) -- (3.2,0) node[right] {入力電圧};
+\draw[-{Stealth}] (0,-1.5) -- (0,1.7) node[above] {出力電圧};
+\draw[thick,bkblue] (-2.8,-1) -- (1.2,-1) -- (1.2,1) -- (2.8,1);
+\draw[thick,bkred] (2.8,1) -- (-1.2,1) -- (-1.2,-1);
+\draw[-{Stealth},thick,bkblue] (0.0,-1) -- (0.5,-1);
+\draw[-{Stealth},thick,bkred] (0.5,1) -- (0.0,1);
+\node[below] at (1.2,-1.1) {$V_+$}; \node[below] at (-1.2,-1.1) {$V_-$};
+\node[left] at (-2.8,-1) {低}; \node[right] at (2.8,1) {高};
+\end{tikzpicture}
+\caption{シュミットトリガの入力と出力の関係（状況の模式図）。$V_-$と$V_+$の間では、どちらの出力もとりうる。}
+\label{fig:08-schmitt}
+\end{figure}
+
+\textbf{ザリガニの機械受容器}は、水の動きを感じて神経の信号（短い電気のパルス。以下「発火」）を出す感覚の毛とその細胞である。弱い周期の刺激に外から雑音を加えて、機械受容細胞で確率共鳴を示したという報告がある\cite{douglass1993}。この章は原論文の全文を読んでいないので、数値は引かない。受容器が本当にこの雑音を利用して生きているかは、別の問題で、この実験だけからは言えない。
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\footnotesize}]
+\draw[fill=bkgray!15] (0,0) rectangle (2.6,0.35);
+\draw[thick] (1.3,0.35) .. controls (1.35,1.0) and (1.55,1.4) .. (1.8,1.75);
+\node[right] at (1.85,1.75) {感覚の毛};
+\node[below] at (1.3,0) {皮膚（尾の先）};
+\draw[-{Stealth},thick,bkblue] (-0.9,1.2) -- (0.7,1.2);
+\draw[-{Stealth},thick,bkblue] (0.7,0.9) -- (-0.9,0.9);
+\node[above,align=center] at (-0.6,1.25) {水の弱い周期の動き\\＋雑音};
+\draw[-{Stealth},thick] (2.6,0.2) -- (4.0,0.2);
+\node[above] at (3.3,0.2) {神経};
+\foreach \x in {4.2,4.55,5.45,5.7,6.6} {\draw (\x,0.2) -- (\x,0.9);}
+\draw (4.1,0.2) -- (7.0,0.2);
+\node[below] at (5.5,0.15) {出力：発火の並び};
+\end{tikzpicture}
+\caption{感覚の毛の実験の模式図。水の動きが毛を揺らし、細胞が発火する。発火の並びのスペクトルで、刺激の周波数の線を調べる。}
+\label{fig:08-cray}
+\end{figure}
+
+\noindent 確率共鳴の理論と実験の全体は総説\cite{gammaitoni1998}にある。
+
+\section{コヒーレンス共鳴}\label{sec:08-cr}
+
+周期の信号がまったくなくても、雑音の強さによって出力が「規則的」になったり乱れたりすることがある。\textbf{興奮する系}とは、ふだんは休みの状態にあり、引き金（小さな閾値）を越えると決まった道筋を一周して休みに戻る系である（神経の発火がその代表。\cref{fig:08-excite}）。引き金は雑音が引く。雑音が弱いと引き金はめったに越えないので、発火の間隔はばらばらの待ち時間になる。雑音を強くすると待ち時間は短くなり、間隔は一周の時間が主になって\emph{そろう}。さらに強くすると一周の道筋そのものが乱れて、また不ぞろいになる。この現象を\emphx{コヒーレンス共鳴}という。興奮する系の代表的な方程式（フィッツヒュー・南雲の模型）で、雑音のある強さで発火の並びが最もそろうことと、待ち時間と一周の時間が雑音に違う仕方でよることによる説明が\cite{pikovsky1997}にある。
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\footnotesize}]
+\draw[thick] (0,0) circle (1.3);
+\fill[bkblue] (-1.3,0) circle (0.1); \node[right] at (-1.15,-0.1) {休み};
+\draw[very thick,bkred] (-1.12,0.66) -- (-0.82,0.45); \node[left] at (-1.0,0.85) {引き金};
+\draw[-{Stealth},thick,bkorange] (70:1.3) arc (70:20:1.3);
+\node[right] at (1.4,0.3) {決まった時間$\tau$の一周（発火）};
+\draw[-{Stealth},decorate] (-1.55,-0.35) .. controls (-1.75,-0.1) and (-1.6,0.15) .. (-1.5,0.35);
+\node[left] at (-1.75,-0.55) {雑音で揺れる};
+\end{tikzpicture}
+\caption{興奮する系の状況の模式図。引き金を越えるまでが待ち時間、越えた後の一周が一周の時間である。}
+\label{fig:08-excite}
+\end{figure}
+
+発火の間隔を$T_{\mathrm{int}}=T_{\mathrm w}+T_{\mathrm c}$と書く。規則性は変動係数（標準偏差$\div$平均）$\mathrm{CV}$で測る。小さいほどそろっている。雑音の強さを$D$とする。
+
+\begin{teiri}[間隔の変動係数は途中で最小]\label{thm:08-cv}
+次を仮定する。(H1) 発火の間隔は独立同分布で、$T_{\mathrm{int}}=T_{\mathrm w}+T_{\mathrm c}$、$T_{\mathrm w}$と$T_{\mathrm c}$は独立。(H2) $T_{\mathrm w}$は平均$m(D)>0$の指数分布で、$m$は連続、$D\to0$で$m\to\infty$、$D\to\infty$で有限の値に近づく。(H3) $T_{\mathrm c}$の平均は$D$によらず$\tau>0$で、分散は$\tau^2g(D)$。$g\ge0$は連続で、$D\to0$で$g\to0$、$D\to\infty$で$g\to\infty$。このとき、$w=m/\tau$として
+\begin{equation}\label{eq:08-cv}
+\mathrm{CV}(D)^2=\frac{w(D)^2+g(D)}{(w(D)+1)^2}
+\end{equation}
+は、$D\to0$で$1$に、$D\to\infty$で$\infty$に近づき、ある$D^*\in(0,\infty)$で最小値$<1$をとる。\ \Shoumei
+\end{teiri}
+\begin{proof}
+独立な和なので平均は$m+\tau$、分散は$m^2+\tau^2g$で\eqref{eq:08-cv}を得る。$\mathrm{CV}^2-1=(g-2w-1)/(w+1)^2$。$D\to0$で$w\to\infty$、$g\to0$なので$\mathrm{CV}\to1$で、十分小さい$D$では$\mathrm{CV}<1$である。$D\to\infty$で$w$は有界、$g\to\infty$なので$\mathrm{CV}\to\infty$。小さい$D_1$で$\mathrm{CV}(D_1)<1$とし、$D\to0$と$D\to\infty$の近くでは$\mathrm{CV}>\mathrm{CV}(D_1)$となる範囲を除くと、残りの閉区間で連続な$\mathrm{CV}$が最小値をとり、それは$\mathrm{CV}(D_1)<1$以下である。
+\end{proof}
+
+\noindent 例として、引き金を障壁越えと見て$m=e^{b/D}/r_0$（$b$は障壁にあたる定数、$r_0$は試みの頻度。粒の半径の$r_0$とは別）、一周は、進んだ道のり$\varphi_t=t/\tau+\sqrt{2cD}\,W_t$が$1$に達するまでの時間とする。初到達の時間は逆ガウス分布に従い、平均$\tau$、分散$2cD\tau^3$である（$g=\eta D$、$\eta=2c\tau$）。無次元で$b=1$、$r_0\tau=10$、$\eta=0.5$とすると、\cref{fig:08-cv}の実線のように$D^*\approx0.59$で$\mathrm{CV}\approx0.50$が最小になる。
+
+\begin{hanrei}[(H3)の「$g\to\infty$」を外す：一周の時間が揺れない]\label{cex:08-fixed}
+$g\equiv0$、$m(D)$が単調に減るなら、$\mathrm{CV}=w/(w+1)=1/(1+\tau/m)$は$D$を増やすほど単調に減り、有限の$D$に最小はない（\cref{fig:08-cv}の破線）。雑音を強くするほど「そろう」という結論は、一周の道筋を壊さないという仮定から来ている。
+\end{hanrei}
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=0.6\linewidth]{第1版/figs/fig08_cv.pdf}
+\caption{発火の間隔の変動係数（\cref{eq:08-cv}の式。説明用の母数）。}
+\label{fig:08-cv}
+\end{figure}
+
+\noindent\textbf{模型の限界。}(1) 間隔が独立（(H1)）とした。回復の遅い変数があると、直前の間隔が次に影響する。(2) 引き金の前後で状態が2つに分かれるとした。雑音が強いと休みと一周の区別がつかなくなり、待ち時間も一周も定義しにくくなる。(3) $T_{\mathrm c}$の揺れを$D$に比例させたのは仮定である。実際の神経や化学反応の系では、模型が合うかどうかを間隔のデータで確かめる必要がある。興奮の仕組みは後の冊（PH12、予定）で扱う。
+
+\section{雑音誘起転移：掛け算の雑音が山の数を変える}\label{sec:08-nit}
+
+ここまでの雑音は、状態によらず一定の強さで足されていた。雑音の強さが状態に依存すると（\emphx{乗法的雑音}。\cref{ch:03}）、定常分布の\emph{形}が変わることがある。
+
+例として、割合$X\in(0,1)$（2種類の型のうち型Aの割合）を考える。両向きの突然変異が同じ速さで起こり、平均を$\frac12$へ戻す。それに、年ごとに変わる環境のせいで、型Aが有利になったり不利になったりする揺れが加わる。揺れの効き目は、片方しかいないとき（$X=0,1$）には消えるので、大きさは$X(1-X)$に比例するとする。時間の単位を突然変異の速さでとると
+\begin{equation}\label{eq:08-gene}
+\dd X_t=\Bigl(\tfrac12-X_t\Bigr)\dd t+\sigma\,X_t(1-X_t)\circ_\alpha\dd W_t
+\end{equation}
+である（\emphx{遺伝の模型}。雑音誘起転移の理論は\cite{horsthemke1984}が扱う）。$\alpha$は解釈の規約（\cref{def:03-alpha}）で、雑音がどんな極限から来たかで決まり、方程式だけからは決まらない。
+
+伊藤型の定常密度の山（極大）は、$J=bp-\frac12(ap)'=0$（\cref{ch:04}）の式から、$p'/p=(2b-a')/a$が$0$になる点、すなわち
+\begin{equation}\label{eq:08-mode}
+b(x)=\tfrac12a'(x)
+\end{equation}
+を解けば分かる（PR6第5章の記号）。ドリフトが0になる点ではない。雑音の強さが場所で違うと、\textbf{強く揺れる場所からは早く出て行き、弱く揺れる場所に溜まる}ので、山はドリフトの平衡点からずれる。
+
+\begin{teiri}[遺伝の模型の定常密度と山]\label{thm:08-gene}
+次を仮定する。(H1) $0\le\alpha\le1$、$\sigma^2>0$。(H2) \cref{eq:08-gene}を伊藤型に直した式の解が、どの出発点$x\in(0,1)$にもあり、強マルコフ性をもつ（PR5第4章の設定(D)と(M)）。このとき、\cref{eq:08-gene}の定常分布はただ1つで、密度は
+\begin{equation}\label{eq:08-p}
+p_\alpha(x)\propto\bigl[x(1-x)\bigr]^{-2(1-\alpha)}\exp\Bigl(-\frac{1}{\sigma^2x(1-x)}\Bigr).
+\end{equation}
+山は、$\sigma^2\le\sigma_{\mathrm c}^2=2/(1-\alpha)$では$x=\frac12$の1つで、$\sigma^2>\sigma_{\mathrm c}^2$では2つ
+\[
+x_\pm=\frac12\Bigl(1\pm\sqrt{1-\frac{2}{(1-\alpha)\sigma^2}}\Bigr)
+\]
+である。$\alpha=1$では$\sigma_{\mathrm c}=\infty$とする。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(K3)より伊藤型の式は、ドリフト$b_\alpha=\frac12-x+\alpha a'/2$、拡散$a=\sigma^2u^2$（$u=x(1-x)$）になる。$2b_\alpha/a=(1-2x)/(\sigma^2u^2)+\alpha a'/a$で、$\dd(-1/u)/\dd x=(1-2x)/u^2$を使って積分すると、尺度関数の密度は$s'=a^{-\alpha}e^{1/(\sigma^2u)}$、速度測度の密度は$2/(as')\propto a^{\alpha-1}e^{-1/(\sigma^2u)}$である。$s'$は両端で指数的に発散するので$s(0+)=-\infty$、$s(1-)=\infty$。速度測度は指数の項で両端が抑えられ有限である。(H2)と合わせて、(K2)より定常分布は速度測度の正規化で、\eqref{eq:08-p}になる。$\log p_\alpha=-2(1-\alpha)\log u-1/(\sigma^2u)$の$u$微分は$(1-2(1-\alpha)\sigma^2u)/(\sigma^2u^2)$で、$u<u^*=1/\{2(1-\alpha)\sigma^2\}$で正、$u>u^*$で負。$u$は$x=\frac12$で最大値$\frac14$をとる単峰なので、$u^*\ge\frac14$なら$p$は$x=\frac12$だけで最大、$u^*<\frac14$なら$x(1-x)=u^*$の2点で最大で、その間の$x=\frac12$は極小になる。
+\end{proof}
+
+\noindent \textbf{読み方。}$\sigma=0$なら$X$は$\frac12$に落ち着く。雑音を強くしていくと、まず山が広がり、$\sigma_{\mathrm c}$を超えると\emph{平均$\frac12$の両側に}2つの山ができる。1回の記録は、どちらか片側の近くに長くいてから反対側へ移る。平均は対称性からどの$\sigma$でも$\frac12$のままである。$\frac12$を「典型の値」と呼ぶと間違える。伊藤型では$\sigma^2=2$、ストラトノビッチ型では$\sigma^2=4$が境目で、$\alpha=1$では山は分かれない（\cref{fig:08-gene}）。\textbf{同じ式の字面でも、解釈の規約で結論が変わる。}
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=0.98\linewidth]{第1版/figs/fig08_gene.pdf}
+\caption{遺伝の模型の定常密度（\cref{eq:08-p}の計算）。(a) 伊藤型は$\sigma^2=6$で2つの山。(b) $\alpha=1$は分かれない。(c) 伊藤型の同じ分布を$y=\log\{x/(1-x)\}$で見ると、境目が$\sigma^2=4$になる。}
+\label{fig:08-gene}
+\end{figure}
+
+\begin{meidai}[変数を取り替えると山の数が変わる]\label{prop:08-logit}
+\cref{thm:08-gene}の仮定で、$Y=\log\{X/(1-X)\}$の密度の山は、$\alpha\ge\frac12$ではどの$\sigma$でも$y=0$の1つ、$\alpha<\frac12$では$\sigma^2>4/(1-2\alpha)$のときに2つになる。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$\dd x/\dd y=u$なので$p_Y=p_\alpha\,u\propto u^{2\alpha-1}e^{-1/(\sigma^2u)}$（密度の座標の取り替えはMB3の定理4.23と同じ）。$u=1/\{4\cosh^2(y/2)\}$は$\abs y$について減る。$u$微分は$\{1+(2\alpha-1)\sigma^2u\}/(\sigma^2u^2)$を因子に持つ。$\alpha\ge\frac12$なら正で、$u$が最大の$y=0$が唯一の山。$\alpha<\frac12$では、$1+(2\alpha-1)\sigma^2/4<0$すなわち$\sigma^2>4/(1-2\alpha)$なら、途中の$u=1/\{(1-2\alpha)\sigma^2\}$で最大になる。
+\end{proof}
+
+\noindent 密度の山は「面積の小さい区間に確率がどれだけ詰まっているか」を表すので、区間の長さの測り方を変えれば山も動く。物理的に意味のある座標を先に決めてから山を数える。
+
+\begin{meidai}[境目で何も特別なことは起きない]\label{prop:08-smooth}
+\cref{thm:08-gene}の仮定のもと、有界な可測関数$f$について、$\E_{\sigma}f(X)$は$\sigma^2>0$で何回でも微分できる。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$\lambda=1/\sigma^2$として$\E f=\int f\,u^{-2(1-\alpha)}e^{-\lambda/u}\dd x\big/\int u^{-2(1-\alpha)}e^{-\lambda/u}\dd x$。$\lambda$の$n$回微分は被積分関数に$u^{-n}$を掛けたもので、$\lambda$が$(0,\infty)$の中の有界閉区間にあれば、指数の項のために有界である。優収束定理で積分の下で微分でき、分母は正である。
+\end{proof}
+
+\begin{warnbox}[相転移と呼ぶ前に]
+雑音誘起\emph{転移}は、定常密度の山の数が母数で変わる、という分布の\emph{形}の話である。粒は1個、系は有限で、$\sigma_{\mathrm c}$で期待値は滑らかなまま（\cref{prop:08-smooth}）、自由エネルギーの特異性もない。熱力学の相転移（多数の要素と熱力学極限が必要）ではない。
+\end{warnbox}
+
+\section{双安定と遺伝子スイッチ}\label{sec:08-switch}
+
+2つの谷をもつ二重井戸の代わりに、2つの安定な状態をもつ化学反応や遺伝子の回路でも、同じ形の問いが立つ。たがいに相手を抑える2つの遺伝子が作る双安定な回路はMB3第2章（定理2.15など）にあり、雑音で2つの状態の間を移る率と地形はMB3第4章で扱う。ただし、\textbf{定常分布が二峰でも、双安定とは限らない。}遺伝子の切り替えが遅いと、フィードバックがまったくなくても2つの山ができる（MB3の例3.9）。雑音の掛かり方でも山は増える（\cref{thm:08-gene}）。逆に、双安定でも山が1つのこともある（MB3の例3.10）。細胞の二峰の測定を見たとき、どの仕組みかはデータと模型の比較なしには決められない。また、遺伝子の回路は一般に勾配系でないので、\cref{thm:08-amp,prop:08-snr}の率の形をそのまま使うことはできない。
+
+\section{章のまとめ}\label{sec:08-summary}
+
+\begin{pointbox}[この章の要点]
+\textbf{数学で短縮できる点}：2状態の模型は1階の線形の常微分方程式で、相関も同じ式から厳密に出る。山の数は$\log p$の微分の符号。\textbf{物理として新しい点}：雑音が障壁越えの速さを上げることと力の効き目を薄めることが競合する。線と背景を分けて測る。出力の量と雑音の種類を決めないと「最適な雑音」は定まらない。
+\end{pointbox}
+
+\begin{pointbox}[次元・単位の確認]
+$\varepsilon=A_0d/(k_BT)$は無次元。$k,\lambda,\Omega,\mathsf R$は$\mathrm{s^{-1}}$（$\mathsf R$は$\mathrm{Hz}$）。$P_{\mathrm{line}}$は$\mathrm{m^2}$、$S$は$\mathrm{m^2\,s}$。$\mathrm{CV}$は無次元。\cref{eq:08-gene}の時間は突然変異の速さで無次元にしたので、$\sigma^2$も無次元である。
+\end{pointbox}
+
+\begin{pointbox}[実験的背景]
+シュミットトリガ回路\cite{fauve1983}、ザリガニの機械受容細胞\cite{douglass1993}。いずれも書誌と要旨・二次の記述を確かめた範囲で引いた。
+\end{pointbox}
+
+\begin{pointbox}[極限と近似]
+$D\to0$：跳びが起きず、2状態の応答は$0$（$X$を見れば谷の中の線形応答が残る）。$D\to\infty$：$\varepsilon\to0$で応答は$0$。$\Omega\to0$：応答は$\varepsilon$（平衡の静的な偏り）。$\Omega\gg\lambda$：$\varepsilon\lambda/\Omega$で、遅れは$\pi/2$。使える範囲は、$\beta\Delta U\gg1$（クラマース）、$\Omega\ll U''(d)/\gamma$（断熱）、$\varepsilon\ll1$（1次）。3つが同時に成り立たないときは模型の値を目安以上に使わない。
+\end{pointbox}
+
+\begin{warnbox}[誤りやすい点]
+\begin{itemize}
+\item 応答の振れ幅の極大と、信号対雑音比の極大は、別の雑音の強さで起こる。前者は$\Omega$による。
+\item 「平均の待ち時間＝半周期」は滞在時間の分布の目安で、信号対雑音比の極大の条件ではない。
+\item 出力の比は雑音を足すと良くなることがある。それでも、4次の井戸のクラマースの率を使った2状態模型では入力の比を超えない。
+\item 乗法的雑音の山の数は、解釈の規約と変数の取り方で変わる。相転移ではない。
+\end{itemize}
+\end{warnbox}
+
+\begin{summarybox}
+弱い周期の力を加えた二重井戸は、2状態の模型にすると解ける。振れ幅は$d\varepsilon\lambda/\sqrt{\lambda^2+\Omega^2}$、信号対雑音比は$\varepsilon^2\lambda/8$で、雑音の強さについて極大をもつが、位置は量ごとに違う。待ち時間と一周の時間の和で間隔の変動係数が最小になり、掛け算の雑音は定常密度の山の数を変える。どれも「雑音がいつも助ける」という話ではなく、雑音が何を変えるかで決まる。
+\end{summarybox}
+
+\noindent\textbf{このミクロの動きが、どのマクロの量になるか}\quad 同じ力を受ける独立な$N$個の素子の出力を足すと、線の振れ幅は$N$倍、背景は$N$倍（分散の足し算）なので、信号対雑音比は$N\mathsf R$になる。多数の素子をまとめた電流の総和が、実験で測るマクロの量である。ただし、雑音が素子の間で共通なら、足しても背景は平均されず、この利得は得られない。割合$X$の模型では、多数の集団を同時に見たときの割合の分布（ヒストグラム）が$p_\alpha$に当たる。
+
+\noindent\textbf{この章の外}\quad 線形応答を超える強い駆動、滞在時間の分布の解析、色のある雑音は扱わなかった。向きをもって自分で動く粒の整流は第11章（予定）で扱う。
+
+\noindent\textbf{訳語}：確率共鳴（stochastic resonance）、信号対雑音比（signal-to-noise ratio）、コヒーレンス共鳴（coherence resonance）、興奮性（excitability）、雑音誘起転移（noise-induced transition）、乗法的雑音（multiplicative noise）、断熱近似（adiabatic approximation）。
+
+\section*{演習}
+難易度は、A（確認、5〜10分）、B（標準、15〜30分）、C（発展、40〜90分）、D（研究への入口）。指数の値は付表による。以下、\cref{def:08-two}の2状態模型は、状態$\sigma\in\{\pm1\}$が左右の谷を表し、左から右の率が$k\,e^{\varepsilon\cos\Omega t}$、右から左が$k\,e^{-\varepsilon\cos\Omega t}$で、出力は$x=d\sigma$である。
+
+\begin{enshu}[\Nan{A}]\label{enshu:08-A1}
+（目安7分。道具：\cref{thm:08-resp}）2状態模型で$k=0.5\,\mathrm{s^{-1}}$、$\Omega=1\,\mathrm{rad/s}$、$\varepsilon=0.1$、$d=200\,\mathrm{nm}$とする。定常な周期の状態での平均の出力$\E x_t$の振れ幅と、力$\cos\Omega t$に対する時間の遅れを、$\varepsilon$の1次で求めよ。
+\end{enshu}
+\begin{enshu}[\Nan{A}]\label{enshu:08-A2}
+（目安8分。道具：\cref{thm:08-gene}）$\dd X=(\frac12-X)\dd t+\sigma X(1-X)\circ_\alpha\dd W$で、$\sigma^2=3$とする。$\alpha=0$（伊藤型）と$\alpha=\frac12$（ストラトノビッチ型）について、定常密度の山の数と位置を求めよ。
+\end{enshu}
+\begin{enshu}[\Nan{A}]\label{enshu:08-A3}
+（目安8分。道具：\cref{thm:08-cv}の式）発火の間隔が、平均$w\tau$の指数分布に従う待ち時間と、平均$\tau$、分散$g\tau^2$の独立な一周の時間の和であるとする。$(w,g)=(9,0.25),(1,0.5),(0.2,2)$で変動係数を求め、どの条件が最もそろっているかを答えよ。
+\end{enshu}
+\begin{enshu}[\Nan{A}]\label{enshu:08-A4}
+（目安10分。道具：\cref{kei:08-snr}）$d=200\,\mathrm{nm}$、$\gamma=9.42\times10^{-9}\,\mathrm{kg/s}$、$T=300\,\mathrm K$（$k_BT=4.14\times10^{-21}\,\mathrm J$）の2状態模型で、$k=0.725\,\mathrm{s^{-1}}$、$\varepsilon=A_0d/(k_BT)=0.2$とする。出力の信号対雑音比$\mathsf R$と、入力の比$A_0^2/(8\gamma k_BT)$を計算し、比べよ。$\mathsf R$は、駆動の周波数の線の強さを背景の片側スペクトルで割った量である。
+\end{enshu}
+\begin{enshu}[\Nan{B}]\label{enshu:08-B1}
+（目安20分。道具：\cref{prop:08-fdt}）駆動のない2状態模型（両向きの率$k$）の平均は、率が一定の力$F$で$k\,e^{\pm Fd/(k_BT)}$になるとする。小さい力$F\cos\Omega t$への感受率$\chi(\Omega)$を求め、背景のスペクトル$S_{\mathrm N}=2d^2\lambda/(\lambda^2+\Omega^2)$（$\lambda=2k$、両側）との関係$S_{\mathrm N}=(2k_BT/\Omega)\operatorname{Im}\chi$を確かめ、信号対雑音比を$\chi$から導け。
+\end{enshu}
+\begin{enshu}[\Nan{B}]\label{enshu:08-B2}
+（目安30分。道具：2状態の周期解）左右が非対称な2状態模型で、左から右の率が$k_1e^{\varepsilon\cos\Omega t}$、右から左が$k_2e^{-\varepsilon\cos\Omega t}$とする。$\varepsilon$の1次で、平均$\E\sigma_t$の振れ幅と信号対雑音比$\mathsf R$（\textup{上の定義}。背景は$\varepsilon=0$の定常な値でよい）を求めよ。$k_1=k_2$の場合と比べよ。
+\end{enshu}
+\begin{enshu}[\Nan{B}]\label{enshu:08-B3}
+（目安25分。道具：定常密度と山の条件）増え方が揺れる集団の模型$\dd x=(rx-x^2)\,\dd t+\sigma x\circ_\alpha\dd W$（$x>0$、$r>0$、$\sigma>0$）で、$\alpha=0,\frac12$の定常密度（解の強マルコフ性は仮定してよい）と、それが存在する条件を求め、山の位置と、山が$x=0$に移る条件を調べよ。
+\end{enshu}
+\begin{enshu}[\Nan{B}]\label{enshu:08-B4}
+（目安20分。道具：\cref{thm:08-amp,prop:08-snr}）$k=k_0e^{-v}$、$\varepsilon\propto v$（$v=\beta\Delta U$）の2状態模型で、応答の振れ幅が最大の$v$と、信号対雑音比が最大の$v$が一致するような駆動の角周波数$\Omega$を$k_0$で表せ。$k_0=1/(\sqrt2\pi)$の場合の値を求めよ。このとき$1/k$は半周期の何倍か。
+\end{enshu}
+\begin{enshu}[\Nan{C}]\label{enshu:08-C1}
+（目安60分。道具：区分ごとの常微分方程式とフーリエ係数）2状態模型の率を、余弦の代わりに方形波にする。長さ$H$の半周期は、左から右が$ke^{\varepsilon}$、右から左が$ke^{-\varepsilon}$、次の半周期は入れ替わる。(1) 周期解$\E\sigma_t$を$\varepsilon$の大きさを問わず厳密に求めよ。(2) 角周波数$\pi/H$の成分の振れ幅を求めよ。(3) $\varepsilon\to0$と$\varepsilon\to\infty$、および$H\to\infty$の極限を調べよ。
+\end{enshu}
+\begin{enshu}[\Nan{C}]\label{enshu:08-C2}
+（目安60分。道具：密度の座標の取り替え）\cref{eq:08-gene}の定常密度\eqref{eq:08-p}を、座標$z$（$\dd z/\dd x=\{x(1-x)\}^{-m}$、$m$は実数）で見る。$z$の密度の山が1つか2つかを、$m$、$\alpha$、$\sigma^2$で場合分けせよ。$m=0,1$で本文の結果を確かめ、$m=2$の結論を述べよ。
+\end{enshu}
+\begin{enshu}[\Nan{D}]\label{enshu:08-D1}
+（目安数時間以上。道具：数値実験）二重井戸\eqref{eq:08-dw}で、線形応答を超える強さの駆動（$\varepsilon\sim1$）にすると、出力$\operatorname{sign}X$の信号対雑音比を最大にする雑音の強さは、弱い駆動の値からどう変わるか。
+\end{enshu}
+
+% ===== ch08_ans.tex =====
+\needroom{40mm}
+\section{演習の解答}
+
+\begin{kaitou}{enshu:08-A1}
+$\lambda=2k=1\,\mathrm{s^{-1}}$。\cref{thm:08-resp}(c)より$\E x_t\approx d\,\dfrac{\varepsilon\lambda}{\sqrt{\lambda^2+\Omega^2}}\cos(\Omega t-\varphi)$。振れ幅は$200\times0.1/\sqrt2=14.1\,\mathrm{nm}$。$\tan\varphi=\Omega/\lambda=1$なので$\varphi=\pi/4$、時間の遅れは$\varphi/\Omega=\pi/4=0.785\,\mathrm s$。
+\end{kaitou}
+
+\begin{kaitou}{enshu:08-A2}
+$\sigma^2=3$。$\alpha=0$では$\sigma_{\mathrm c}^2=2<3$なので山は2つで、$x_\pm=\frac12(1\pm\sqrt{1-2/3})$、すなわち$0.211$と$0.789$。$x=\frac12$は谷である。$\alpha=\frac12$では$\sigma_{\mathrm c}^2=4>3$なので山は$x=\frac12$の1つ。
+\end{kaitou}
+
+\begin{kaitou}{enshu:08-A3}
+$\mathrm{CV}=\sqrt{w^2+g}/(w+1)$。順に$\sqrt{81.25}/10=0.901$、$\sqrt{1.5}/2=0.612$、$\sqrt{2.04}/1.2=1.19$。2番目が最もそろっている。待ち時間が長すぎれば指数分布の乱れが、短すぎれば一周の時間の乱れが効く。
+\end{kaitou}
+
+\begin{kaitou}{enshu:08-A4}
+$\mathsf R=\varepsilon^2k/4=0.04\times0.725/4=7.3\times10^{-3}\,\mathrm{Hz}$。$A_0=\varepsilon k_BT/d=4.14\times10^{-15}\,\mathrm N$、$A_0^2=1.71\times10^{-29}$、$8\gamma k_BT=8\times9.42\times10^{-9}\times4.14\times10^{-21}=3.12\times10^{-28}$なので$\mathsf R_{\mathrm{in}}=0.055\,\mathrm{Hz}$。比は$\mathsf R/\mathsf R_{\mathrm{in}}=0.13$で、出力は入力より約$7.6$分の1である。2状態への置き換えで捨てた情報の分が失われる。
+\end{kaitou}
+
+\begin{kaitou}{enshu:08-B1}
+感受率は、力$F_0\cos\Omega t$への平均の応答を$\operatorname{Re}\{\chi F_0e^{-i\Omega t}\}$と書いた$\chi$である。率が$ke^{\pm Fd/(k_BT)}$なので$s=\E\sigma$は$s'=2k\sinh(Fd/k_BT)-2k\cosh(Fd/k_BT)\,s$で、$F$の1次で$s'=-\lambda s+\lambda Fd/(k_BT)$。$x=ds$から
+\[
+\chi=\frac{d^2}{k_BT}\frac{\lambda}{\lambda-i\Omega},\qquad\operatorname{Im}\chi=\frac{d^2}{k_BT}\frac{\lambda\Omega}{\lambda^2+\Omega^2}.
+\]
+よって$(2k_BT/\Omega)\operatorname{Im}\chi=2d^2\lambda/(\lambda^2+\Omega^2)=S_{\mathrm N}$。\cref{prop:08-fdt}の式に$\abs\chi^2=d^4\lambda^2/\{(k_BT)^2(\lambda^2+\Omega^2)\}$を入れると$\mathsf R=A_0^2d^2\lambda/\{8(k_BT)^2\}=\varepsilon^2\lambda/8$。
+\end{kaitou}
+
+\begin{kaitou}{enshu:08-B2}
+$\lambda=k_1+k_2$。$s'=(k_{\mathrm{LR}}-k_{\mathrm{RL}})-(k_{\mathrm{LR}}+k_{\mathrm{RL}})s$を$\varepsilon$の1次で書くと、$\varepsilon=0$の値$s_0=(k_1-k_2)/\lambda$のまわりで
+\[
+s_1'=-\lambda s_1+\varepsilon\cos\Omega t\,\{\lambda-(k_1-k_2)s_0\},\qquad\lambda-(k_1-k_2)s_0=\frac{4k_1k_2}{\lambda}.
+\]
+振れ幅は$4\varepsilon k_1k_2/(\lambda\sqrt{\lambda^2+\Omega^2})$。$\varepsilon=0$の背景は、分散$1-s_0^2=4k_1k_2/\lambda^2$、相関$\propto e^{-\lambda\abs\tau}$なので$S_{\mathrm N}=d^2(4k_1k_2/\lambda^2)\,2\lambda/(\lambda^2+\Omega^2)$。線の強さは$d^2\times$振れ幅$^2/2$で
+\[
+\mathsf R=\frac{P_{\mathrm{line}}}{2S_{\mathrm N}}=\frac{\varepsilon^2k_1k_2}{2(k_1+k_2)}.
+\]
+$k_1=k_2=k$では$\varepsilon^2k/4$で本文と一致する。和$\lambda$を固定すると積$k_1k_2$は$k_1=k_2$で最大なので、左右の非対称（偏った谷）は比を下げる。
+\end{kaitou}
+
+\begin{kaitou}{enshu:08-B3}
+$a=\sigma^2x^2$。$\alpha=0$では$b=rx-x^2$で、流れ$0$の式$p\propto a^{-1}\exp\int2b/a$から$p\propto x^{2r/\sigma^2-2}e^{-2x/\sigma^2}$。$x=0$の近くで積分できるのは$2r/\sigma^2-2>-1$、すなわち$\sigma^2<2r$で、このときガンマ分布である。尺度関数の密度$x^{-2r/\sigma^2}e^{2x/\sigma^2}$は両端で発散するので、(K2)の条件もみたす。山は、$\sigma^2<r$では$p'=0$から$x=r-\sigma^2$。$r\le\sigma^2<2r$では指数$2r/\sigma^2-2\le0$で密度は単調に減り、山は$x=0$の端になる（$\sigma^2>r$では密度が$0$で発散する）。$\sigma^2\ge2r$では定常分布がない。$\alpha=\frac12$ではドリフトが$\sigma^2x/2$だけ増えて$p\propto x^{2r/\sigma^2-1}e^{-2x/\sigma^2}$、$r>0$ならつねに存在し、山は$\sigma^2<2r$で$x=r-\sigma^2/2$、$\sigma^2\ge2r$で$x=0$の端。同じ式の字面でも境目が2倍違う。
+\end{kaitou}
+
+\begin{kaitou}{enshu:08-B4}
+信号対雑音比の極大は$v=2$（\cref{prop:08-snr}）。応答の極大の式\cref{eq:08-vstar}に$v=2$を入れると$q^2e^4=1$、$q=e^{-2}$なので$\Omega=2k_0e^{-2}$（$=2k(2)$）。$v^*$はただ1つなので、この$\Omega$で一致する。$k_0=1/(\sqrt2\pi)$なら$2k_0=0.450$、付表より$e^{-2}=0.1353$なので$\Omega=0.0609$。このとき$1/k=2/\Omega$、半周期は$\pi/\Omega$で、比は$2/\pi=0.64$倍。「待ち時間＝半周期」にはならない。
+\end{kaitou}
+
+\begin{kaitou}{enshu:08-C1}
+(1) 前半では$s'=-\lambda'(s-s_\infty)$、$\lambda'=2k\cosh\varepsilon$、$s_\infty=\tanh\varepsilon$。後半は$s_\infty$の符号が逆。周期解はただ1つ（\cref{thm:08-resp}(b)と同じ理由）で、式の対称性から$s(t+H)=-s(t)$。$s(t)=s_\infty+(s(0)-s_\infty)e^{-\lambda't}$と$s(H)=-s(0)$から$s(0)=-s_\infty\tanh(\lambda'H/2)$、
+\[
+s(t)=s_\infty\Bigl[1-\Bigl(1+\tanh\frac{\lambda'H}{2}\Bigr)e^{-\lambda't}\Bigr]\quad(0\le t\le H).
+\]
+(2) $\Omega=\pi/H$。反対称性より振れ幅は$X_1=\abs{\frac2H\int_0^Hs\,e^{i\Omega t}\dd t}$。$\int_0^He^{i\Omega t}=2i/\Omega$、$\int_0^He^{(i\Omega-\lambda')t}=(1+e^{-\lambda'H})/(\lambda'-i\Omega)$、$(1+\tanh(\lambda'H/2))(1+e^{-\lambda'H})=2$より、積分は$2is_\infty\lambda'/\{\Omega(\lambda'-i\Omega)\}$。よって
+\[
+X_1=\frac4\pi\tanh\varepsilon\,\frac{\lambda'}{\sqrt{\lambda'^2+\Omega^2}},
+\]
+出力の振れ幅は$dX_1$。(3) $\varepsilon\to0$：$\frac{4\varepsilon}{\pi}\lambda/\sqrt{\lambda^2+\Omega^2}$（方形波の第1成分$4\varepsilon/\pi$への1次の応答）。$\varepsilon\to\infty$：$4/\pi$（出力が力に完全に従う方形波の第1成分）。$H\to\infty$：$(4/\pi)\tanh\varepsilon$（各半周期で平衡の偏り$\tanh\varepsilon$に達する）。
+
+\textbf{採点（10点）}：周期の解の設定と反対称性$2$、方程式を区分ごとに解き$s(0)$を決める$3$、フーリエ係数の計算$3$、3つの極限$2$。
+\end{kaitou}
+
+\begin{kaitou}{enshu:08-C2}
+$\dd z/\dd x=u^{-m}$（$u=x(1-x)$）は正なので$z$は$x$の単調な関数で、$p_Z=p_\alpha\,u^m\propto u^{-(2-2\alpha-m)}e^{-1/(\sigma^2u)}$。$n=2-2\alpha-m$とおくと、$\log p_Z$の$u$微分は$-n/u+1/(\sigma^2u^2)$。$n\le0$なら常に正で、$u$が最大の$x=\frac12$だけが山。$n>0$なら$u^*=1/(n\sigma^2)$で最大で、$u^*<\frac14$すなわち$\sigma^2>4/n$のとき山は2つ、そうでなければ1つ。$m=0$では$\sigma^2>2/(1-\alpha)$（$\alpha<1$）で\cref{thm:08-gene}、$m=1$では$\sigma^2>4/(1-2\alpha)$（$\alpha<\frac12$）で\cref{prop:08-logit}に一致する。$m=2$では$n=-2\alpha\le0$なので、どの$\alpha$と$\sigma$でも山は1つ。\textbf{座標の選び方だけで「2つの山」を消せる}。
+
+\textbf{採点（10点）}：密度の取り替え$2$、$u$の関数に直し微分$3$、$n$の符号と$\frac14$による場合分け$3$、$m=0,1,2$の確認$2$。
+\end{kaitou}
+
+\begin{kaitou}{enshu:08-D1}
+\textbf{分かっていること}：弱い駆動では、2状態模型の$\mathsf R$は$\beta\Delta U=2$で最大（\cref{prop:08-snr}）、二重井戸の$\operatorname{sign}X$は$D\approx0.128$（無次元、$\Omega=0.1$。\cref{sec:08-num}）。方形波の2状態なら強い駆動でも振れ幅は厳密に出る（\cref{enshu:08-C1}）。\textbf{この教材で確かめていないこと}：正弦波の強い駆動での$\mathsf R$の最大の位置と、その$\Omega$依存。\textbf{達成の基準}：$\varepsilon=0.25,0.5,1,2$の4通りで、$\mathsf R(D)$を$D$6点以上、独立なシード3個で測り、標準誤差$5\,\%$以内で最大の位置を示す。背景の定義（線を除いた幅の取り方）を書く。\textbf{最初の一手}：2状態模型は\cref{thm:08-corr}の式が$\varepsilon$を問わず厳密なので、まず周期解を数値で解いて背景と線を計算し、その後で二重井戸の測定と比べる。
+\end{kaitou}
+
 % ===== ch09.tex =====
 \setcounter{chapter}{8}% 第7、8章は未執筆。章番号を設計書に合わせる
 \chapter{確率熱力学}\label{ch:09}
@@ -6955,6 +7589,14 @@ P_F=\pi_0(x_0)\prod_{k=1}^nT^m_k(x_{k-1},x_k)\,p(m\mid x_j),\qquad P_R=p(m)\,\pi
 \bibitem{reimann2002} P. Reimann, Brownian motors: noisy transport far from equilibrium, \emph{Physics Reports} \textbf{361}, 57--265, 2002.（書誌確認。本文は読んでいない）
 \bibitem{rousselet1994} J. Rousselet, L. Salome, A. Ajdari, J. Prost, Directional motion of Brownian particles induced by a periodic asymmetric potential, \emph{Nature} \textbf{370}, 446--448, 1994.（書誌確認。要旨の要約を確かめ、本文は読んでいない）
 \bibitem{smoluchowski1912} M. v. Smoluchowski, Experimentell nachweisbare, der üblichen Thermodynamik widersprechende Molekularphänomene, \emph{Physikalische Zeitschrift} \textbf{13}, 1069--1080, 1912.（書誌確認。本文は読んでいない）
+\bibitem{benzi1981} R. Benzi, A. Sutera, A. Vulpiani, The mechanism of stochastic resonance, \emph{Journal of Physics A: Mathematical and General} \textbf{14}, L453--L457, 1981.（書誌確認。要旨の要約を確かめ、本文は読んでいない）
+\bibitem{douglass1993} J. K. Douglass, L. Wilkens, E. Pantazelou, F. Moss, Noise enhancement of information transfer in crayfish mechanoreceptors by stochastic resonance, \emph{Nature} \textbf{365}, 337--340, 1993.（書誌確認。要旨の要約を確かめ、本文は読んでいない）
+\bibitem{fauve1983} S. Fauve, F. Heslot, Stochastic resonance in a bistable system, \emph{Physics Letters A} \textbf{97}, 5--7, 1983.（書誌確認。内容は後の文献の記述で確かめ、本文は読んでいない）
+\bibitem{gammaitoni1995} L. Gammaitoni, F. Marchesoni, S. Santucci, Stochastic resonance as a bona fide resonance, \emph{Physical Review Letters} \textbf{74}, 1052--1055, 1995.（書誌確認。本文は読んでいない）
+\bibitem{gammaitoni1998} L. Gammaitoni, P. Hänggi, P. Jung, F. Marchesoni, Stochastic resonance, \emph{Reviews of Modern Physics} \textbf{70}, 223--287, 1998.（書誌確認。本文は読んでいない）
+\bibitem{horsthemke1984} W. Horsthemke, R. Lefever, \emph{Noise-Induced Transitions: Theory and Applications in Physics, Chemistry, and Biology}, Springer, 1984.（書誌確認。本文は読んでいない）
+\bibitem{mcnamara1989} B. McNamara, K. Wiesenfeld, Theory of stochastic resonance, \emph{Physical Review A} \textbf{39}, 4854--4869, 1989.（書誌確認。要旨の要約を確かめ、本文は読んでいない）
+\bibitem{pikovsky1997} A. S. Pikovsky, J. Kurths, Coherence resonance in a noise-driven excitable system, \emph{Physical Review Letters} \textbf{78}, 775--778, 1997.（書誌確認。要旨の要約を確かめ、本文は読んでいない）
 \end{thebibliography}
 
 \end{document}

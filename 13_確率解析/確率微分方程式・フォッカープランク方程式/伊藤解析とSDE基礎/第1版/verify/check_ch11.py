@@ -370,5 +370,17 @@ for xv in (-2.0, 0.3, 5.0):
     bx = xv / 2 + sg * math.sin(math.asinh(xv))
     check("lamperti example", close(bx / sg - sp / 2, math.sin(math.asinh(xv))))
 
+# ---- 15. 信頼区間の例、試行の例 ----
+m_ = (1 + 1 / 16) ** 8
+sd_ = math.sqrt(((1 + 1 / 16) ** 2 + 0.25 / 8) ** 8 - m_ ** 2)
+check("ci example", abs(m_ - 1.6242) < 5e-5 and abs(m_ - math.exp(0.5) + 0.0246) < 5e-5
+      and abs(sd_ - 0.80) < 0.005 and abs(1.96 * sd_ / 1000 - 0.0016) < 5e-5)
+phr = lambda y: 0.5 * (math.sin(y) ** 2 + math.cos(y)) + 0.5
+check("trial example", abs(phr(1.5) - 1.033) < 5e-4 and abs(phr(-1) - 1.12) < 5e-3 and abs(phr(2.5) - 0.278) < 1e-3)
+for kp, h_ in ((1.3, 0.2), (0.4, 1.5)):
+    v_i = integrate.quad(lambda s_: math.exp(-2 * kp * (h_ - s_)), 0, h_)[0]
+    c_i = integrate.quad(lambda s_: math.exp(-kp * (h_ - s_)), 0, h_)[0]
+    check("ou joint", close(v_i, (1 - math.exp(-2 * kp * h_)) / (2 * kp)) and close(c_i, (1 - math.exp(-kp * h_)) / kp))
+
 print("checks:", count, "fails:", sorted(set(fails)))
 sys.exit(1 if fails else 0)

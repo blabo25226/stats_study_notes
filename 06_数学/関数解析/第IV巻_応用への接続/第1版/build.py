@@ -15,7 +15,7 @@ PARTS = WORK / "parts"
 OUT = WORK.parent / "関数解析IV_応用への接続.tex"
 BUILD = WORK.parent / "build_out"  # lualatex は非ASCIIの出力先を扱えないため
 
-CHAPTERS = [28]
+CHAPTERS = [24, 28]
 
 ORDER = [
     "00_preamble.tex",

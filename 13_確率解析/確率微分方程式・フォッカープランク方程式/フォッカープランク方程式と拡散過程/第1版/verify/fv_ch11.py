@@ -133,4 +133,15 @@ def draw():
             ax.set_xlim(0, 100)
             if i == 0:
                 ax.set_title(f"σ = {s}")
-           
+                ax.set_ylim(-0.05, 1.1)
+            else:
+                ax.set_xlabel("t")
+            if j == 0:
+                ax.set_ylabel(name)
+    axes[0][0].legend(fontsize=8, loc="lower left")
+    fig.tight_layout()
+    fig.savefig(pathlib.Path(__file__).resolve().parent.parent / "figs" / "ch11_closure.pdf")
+
+
+if __name__ == "__main__":
+    main()
