@@ -253,6 +253,24 @@ ok("G", np.allclose(G(s1, s1), [1.3, 0]) and np.allclose(G(s1, s2), [0, 0])
 # クラーク・キャメロンの数値
 ok("CC numbers", abs(math.sqrt(0.01) / 2 - 0.05) < 1e-12 and abs(math.sqrt(0.005) - 0.071) < 5e-4)
 
+# 例題: 可換な雑音の更新は、行列指数の1段と h^{3/2} の誤差で合う (刻みを 1/100 にすると差は約 1/1000)
+J_ = np.array([[0.0, -1.0], [1.0, 0.0]])
+nu_, c_ = 0.8, 1.1
+errs = []
+for h_ in (1e-2, 1e-4):
+    d1, d2 = 0.7 * math.sqrt(h_), -1.3 * math.sqrt(h_)
+    rot = np.array([[math.cos(c_ * d2), -math.sin(c_ * d2)], [math.sin(c_ * d2), math.cos(c_ * d2)]])
+    ex = math.exp(nu_ * d1 - (nu_ ** 2 - c_ ** 2) * h_ / 2) * rot
+    mil = (1 + nu_ * d1 + (nu_ ** 2 * (d1 ** 2 - h_) - c_ ** 2 * (d2 ** 2 - h_)) / 2) * np.eye(2) \
+        + (c_ * d2 + nu_ * c_ * d1 * d2) * J_
+    errs.append(np.abs(ex - mil).max())
+ok("commute reidai", 500 < errs[0] / errs[1] < 2000)
+# 例題: 硬い方程式
+ok("stiff h*", abs(99 / 2500 - 0.0396) < 1e-12 and math.ceil(2500 / 99) == 26)
+for th_, val in ((0.5, 0.45), (1.0, 1.2 / 121)):
+    num = (1 - (1 - th_) * 10) ** 2 + 0.2
+    ok("stiff R", abs(num / (1 + th_ * 10) ** 2 - val) < 1e-12)
+
 print(f"check_ch10: {n_ok} 項目すべて合格")
 # 例題 10: ミルシュタイン法の括弧の式
 for d in (-3.0, -1.2, 0.0, 0.7):

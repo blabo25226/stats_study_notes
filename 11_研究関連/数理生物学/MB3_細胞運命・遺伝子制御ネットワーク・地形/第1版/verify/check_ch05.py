@@ -94,7 +94,7 @@ def mfpt_fd(Uf, a, r, eps, lo, n=4000):
     return np.interp(a, z, T)
 
 
-table = {2: (1.250, 0.561), 5: (1.107, 0.549), 8: (1.057, 0.528), 12.5: (1.034, 0.517), 20: (1.020, 0.510)}
+table = {2: (1.250, 0.561), 5: (1.107, 0.549), 8: (1.057, 0.528), 25 / 3: (1.054, 0.527), 12.5: (1.034, 0.517), 20: (1.020, 0.510)}
 for L, (r1, r0) in table.items():
     eps = 0.5 / L
     TK = np.sqrt(2) * np.pi * np.exp(L)
@@ -303,16 +303,19 @@ close((V(0.5 + h) - 2 * V(0.5) + V(0.5 - h)) / h ** 2, -4, 1e-4, "V'' S")
 
 
 def T_formula(k, start, r, cc=0.5, s=4.0, n=400001):
-    y = np.linspace(0, r, n)
-    q = (y * (1 - y)) ** (k * cc - 1) * np.exp(-k * s * y * (1 - y))
-    I = cumulative_trapezoid(q, y, initial=0)
-    W = np.zeros(n)
-    W[1:] = np.exp(k * (-cc * np.log(y[1:] * (1 - y[1:])) + s * y[1:] * (1 - y[1:]))) * I[1:]
-    W[0] = 1 / (k * cc)
+    """定理の積分式。W は V(x_A) からの差の指数と対数の積算で作り、桁あふれを避ける。"""
+    y = np.linspace(0, r, n)[1:]
+    Vf = lambda z: -cc * np.log(z * (1 - z)) + s * z * (1 - z)
+    V0 = Vf(start)
+    logq = -np.log(y * (1 - y)) - k * (Vf(y) - V0)
+    inc = np.logaddexp(logq[1:], logq[:-1]) + np.log((y[1] - y[0]) / 2)
+    first = -np.log(k * cc) - k * (Vf(y[0]) - V0)  # y->0 で W->1/(k cc)
+    W = np.exp(k * (Vf(y) - V0) + np.logaddexp.accumulate(np.concatenate([[first], inc])))
     f = (1 + k * (cc + s * (1 - y) ** 2) * W) / (1 - y)
-    i = np.searchsorted(y, start)
-    T1 = np.trapz(f[i:], y[i:])
-    return T1 + W[i], T1
+    ya = np.concatenate([[start], y[y > start]])
+    fa = np.interp(ya, y, f)
+    T1 = np.sum((fa[1:] + fa[:-1]) * np.diff(ya)) / 2
+    return T1 + np.interp(start, y, W), T1
 
 
 def T_bvp(k, start, r, n=20000):
@@ -410,7 +413,7 @@ for trial in range(300):
     assert lam <= kIJ + kJI + 1e-9, "lambda1 bound"
     f = I - pi[I].sum()
     rates = []
-    for tau in (1e-5, 0.1, 0.5, 2.0):
+    for tau in (1e-4 / np.abs(np.diag(Q)).max(), 0.1, 0.5, 2.0):
         rho = (pi * f) @ expm(tau * Q) @ f / ((pi * f) @ f)
         if rho > 1e-10:
             rates.append(-np.log(rho) / tau)
@@ -439,4 +442,16 @@ for al, be in ((1.0, 3.0), (2.0, 50.0)):
     close(ev[2], al + 2 * be, 1e-9, "C2 lambda2")
 # 演習 A2, B2 の定数
 close(2 * 0.6931, 1.386, 1e-3, "A2")
+# 変動係数（同じ率の n 段の直列は 1/sqrt(n)）
+for n in (1, 2, 5):
+    mean, var = n / 0.7, n / 0.7 ** 2
+    close(np.sqrt(var) / mean, 1 / np.sqrt(n), 1e-12, "CV of series")
+# まとめの反例: 定常分布から出しても I の滞在は状態2から始まる（3 から I に出る率は 3->2 だけ）
+Qc = np.array([[-1.0, 1, 0], [1, -2, 1], [0, 1, -1]])
+assert Qc[2, 0] == 0 and Qc[2, 1] == 1
+# 回転する二重井戸の E2 で使う不等式: -x_h<=x<0 では Phi_0>=h
+for hh in (0.05, 0.3, 0.49):
+    xh = np.sqrt(1 - np.sqrt(2 * hh))
+    xx = np.linspace(-xh, 0, 1001)
+    assert np.all(2 * U(xx) + 0.5 >= hh - 1e-12)
 print("check_ch05: all assertions passed")

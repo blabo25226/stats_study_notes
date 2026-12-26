@@ -187,8 +187,31 @@ def ece_exact(n, M):
     return tot / n
 
 
-vals = [ece_exact(100, 10), ece_exact(1000, 10), ece_exact(100, 1), ece_exact(100, 50)]
-chk("ece exact", vals, [0.100, 0.032, 0.040, 0.206], 5e-4)
+vals = [ece_exact(100, 10), ece_exact(1000, 10)]
+chk("ece exact", vals, [0.100, 0.032], 5e-4)
+
+
+def ece_merged(n, M):
+    """Q は10の中点を等確率（固定）。区分だけを M 個にまとめる。1件の寄与の分布を畳み込む。"""
+    tot = 0.0
+    for m in range(M):
+        p = np.zeros(41)  # (Y-Q)*20 の分布（添字 20 が 0）
+        for j in range(10):
+            a = 2 * j + 1
+            if j * M // 10 == m:
+                p[40 - a] += 0.1 * a / 20
+                p[20 - a] += 0.1 * (1 - a / 20)
+            else:
+                p[20] += 0.1
+        L = 40 * n + 1
+        size = 1 << L.bit_length()
+        d = np.fft.irfft(np.fft.rfft(p, size) ** n, size)[:L]
+        tot += np.abs(np.arange(L) - 20 * n) @ d / 20
+    return tot / n
+
+
+chk("ece merged", [ece_merged(100, M) for M in (1, 2, 5)], [0.033, 0.046, 0.071], 5e-4)
+chk("ece merged = exact at M=10", ece_merged(100, 10), vals[0])
 chk("ece exact 6digits", vals[:2], [0.100325, 0.031624], 5e-7)
 chk("ece bound", vals[0] <= 0.5 * math.sqrt(10 / 100))
 
