@@ -1,0 +1,916 @@
+\setcounter{chapter}{14}
+\chapter{数値解法}\label{ch:15}
+
+\begin{goalbox}
+\begin{enumerate}
+\item フォッカープランク方程式を流束の形で離散化し、質量の収支が和の計算だけで成り立つことを示せる。
+\item 半離散の解が非負に保たれる条件を係数の符号で判定し、中心差分がいつ負の確率を出すかを説明できる。
+\item シャーフェッター・ガンメル流束を導き、定常解を格子点で厳密に保つことと、2次の精度を証明できる。
+\item 陽解法の時間刻みの条件を導き、陰解法が刻みによらず非負性を保つことを証明できる。
+\item 安定性と整合性（consistency）から収束を証明し、時間と空間の誤差を分けて測れる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad PR4 第9章（オイラー・丸山法）。この冊の第3章（明示解）、第4章（境界条件と確率流）、第5章（定常解）、第8章（固有値）、第10章（平均到達時刻）。PR5 第6章（消滅（killing）つきの拡散）。線形代数では、行列指数関数$e^{tQ}=\sum_n(tQ)^n/n!$と対称行列の対角化を使う。常微分方程式と偏微分方程式の数値解法の一般論は前提にせず、この章で必要な分はここで証明する。
+
+\noindent\textbf{この章の位置}\quad 第3章の明示解は、係数が特別な形のときに限られる。それ以外の方程式は計算機で解く。このとき、数値解が「確率の密度らしさ」を失わないことが大事になる。この章は1次元の方程式を主に扱い、どの性質がどの離散化で保たれるかを証明する。拡散過程の道を乱数で作る方法は PR4 第9章が受け持ち、ここでは密度を格子の上で解く方法と比べる。推定の尤度計算に使う話は PR9 で扱う予定である。
+
+\needspace{65mm}
+\noindent\textbf{証明なしに使う事実}
+\begin{center}\small
+\begin{longtable}{L{12mm}L{100mm}L{38mm}}
+\caption{この章で証明なしに使う事実}\\
+\toprule
+番号 & 内容 & 出所 \\
+\midrule
+\endfirsthead
+\toprule
+番号 & 内容 & 出所 \\
+\midrule
+\endhead
+(F1) & 係数が連続で$a>0$の区間で、流れが定数の定常解の一般形 & \cref{thm:05-general} \\
+(F2) & オルンシュタイン・ウーレンベック（OU）過程の密度と、エルミート多項式による展開。両端吸収と定数ドリフトの固有関数展開 & \cref{eq:03-oudens}、\cref{thm:03-mehler,thm:03-eigen} \\
+(F3) & OU過程（定常密度$\pi$）の固有値は$n\theta$で、固有関数$\mathrm{He}_n/\sqrt{n!}$（定常分布を標準正規にした座標）は$L^2(\pi)$の完全正規直交系 & \cref{sec:08-ou} \\
+(F4) & 左端のない場合の、到達時刻の平均の二重積分 & \cref{thm:10-natural} \\
+(F5) & 消滅つきの拡散で、生存・流出・消滅の確率の和が$1$ & PR5 命題6.20 \\
+\bottomrule
+\end{longtable}
+\end{center}
+
+\begin{center}\small
+\begin{longtable}{L{34mm}L{116mm}}
+\caption{この章の記号}\label{tab:15-symbols}\\
+\toprule
+記号 & 意味 \\
+\midrule
+\endfirsthead
+\toprule
+記号 & 意味 \\
+\midrule
+\endhead
+$b$、$a$、$D$ & ドリフト、拡散係数$a=\sigma^2>0$、$D=a/2$。1次元で解釈は伊藤 \\
+$p$、$J$ & 密度と確率流。$\partial_tp=-\partial_xJ-kp$、$J=bp-\partial_x(Dp)$ \\
+$q$、$\Phi$、$\beta$ & $q=Dp$、$\Phi(x)=-\int^x b/D\,\dd y=-\int^x2b/a\,\dd y$、$\beta=b/D=-\Phi'$。この章の$\Phi$は正規分布の分布関数ではない \\
+$k$ & 消滅の率（$\ge0$） \\
+$[l,r]$、$N$、$h$ & 計算する区間、セルの数、セルの幅$h=(r-l)/N$ \\
+$x_i$、$x_{i+1/2}$ & セルの中心$l+(i-\frac12)h$と、面$l+ih$ \\
+$P_i$、$\Delta t$、$P^n$ & セル$i$の密度の近似値、時間の刻み、時刻$t_n=n\Delta t$の近似 \\
+$J_{i+1/2}$ & 面$x_{i+1/2}$の数値流束（右向きが正） \\
+$\rho_i$、$\mu_{i+1}$ & セル$i$から$i+1$へ、$i+1$から$i$へ移る率（第8章の定常密度の$\rho$とは別） \\
+$Q$、$\kappa_j$ & $P'=QP$の行列、列$j$から失われる率$\kappa_j=-\sum_iQ_{ij}$ \\
+$\Phi_i$、$D_i$、$\Delta\Phi_i$ & $\Phi(x_i)$、$D(x_i)$、$\Phi_{i+1}-\Phi_i$ \\
+$B(z)$ & $z/(e^z-1)$、$B(0)=1$ \\
+$\norm v_1$ & $h\sum_i\abs{v_i}$（この章では$h$を掛けた和） \\
+$\theta$ & 時間の離散化の重み（\cref{sec:15-converge}）。OU過程の戻る速さも$\theta$と書き、そのつど断る \\
+$T$、$T_{\Delta t}$ & 計算を終える時刻と、陽解法の1ステップの行列$I+\Delta t\,Q$ \\
+$\mathcal T_j$ & セル$j$から吸収されるまでの平均時間（離散の平均到達時刻）。$\mathcal T$はそれを並べたベクトル \\
+$x_*$ & 区間$[x_i,x_{i+1}]$の中点 \\
+$\eta$、$\eta_h$ & 粒子法の実験で比べる確率と、そのオイラー・丸山法での値 \\
+\bottomrule
+\end{longtable}
+\end{center}
+
+\section{負の確率が出る}\label{sec:15-neg}
+
+深い二重井戸の中で雑音を受ける粒を考える。$U(x)=x^4/4-x^2/2$、$\Phi=U/0.1$、$D=1$とする。つまり$\dd X=-\Phi'(X)\,\dd t+\sqrt2\,\dd W$である。区間$[-3.05,3.05]$を幅$h=0.1$の61個のセルに分け、$x=1.5$を中心とする1セルに全部の確率を置く（そのセルの密度は$1/h=10$）。両端から確率は出ないとする。
+
+空間の微分をいちばん素直な中心差分で置き換え、時間を小さな刻みで進める。すると、始めて少し後の時刻$t\approx0.0054$で、密度の最小値が約$-0.185$になる（\cref{fig:15-neg}左）。確率の密度が負になった。時間の刻みを$1/10$にしても最小値はほとんど変わらないので、原因は時間の進め方ではなく空間の離散化にある。右の図は、同じ格子で、面を通る流れの作り方だけを\cref{sec:15-sg}の方法に替えたもので、負の値は出ない\ \Suuchi。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{第1版/figs/ch15_negative.pdf}
+\caption{$t=0.0054$の数値解（$x\in[0.6,2.4]$の部分）。左は中心差分で、赤い棒が負の値。右は指数適合（\cref{sec:15-sg}）。図中の英語は、central differenceが中心差分、exponential fittingが指数適合}\label{fig:15-neg}
+\end{figure}
+
+この例から、数値解法に求めることが3つ出てくる。第1に\textbf{質量}（全確率）が保たれること。第2に\textbf{非負性}が保たれること。第3に、時間がたった先の\textbf{定常解}が正しいことである。中心差分はこの例で質量は保つ（\cref{thm:15-mass}）が、第2と第3を破る。この章は、3つを構造として保つ離散化を作り、そのうえで誤差を測る。
+
+\section{流束の形の有限体積法}\label{sec:15-fv}
+
+方程式は$\partial_tp=-\partial_xJ-kp$、$J=bp-\partial_x(Dp)$である。これをセル$[x_{i-1/2},x_{i+1/2}]$の上で積分すると
+\[
+\frac{\dd}{\dd t}\int_{x_{i-1/2}}^{x_{i+1/2}}p\,\dd x=-\bigl(J(t,x_{i+1/2})-J(t,x_{i-1/2})\bigr)-\int_{x_{i-1/2}}^{x_{i+1/2}}kp\,\dd x .
+\]
+セルの確率の増減は、左の面から入る量と右の面から出る量の差と、消滅の量で決まる。\textbf{有限体積法}は、この形をそのまま離散化する。$P_i$をセルの密度の近似とし、各面に\emphx{数値流束}$J_{i+1/2}$を1つずつ決めて
+\begin{equation}\label{eq:15-semi}
+\frac{\dd P_i}{\dd t}=-\frac{J_{i+1/2}-J_{i-1/2}}{h}-k_iP_i\qquad(i=1,\dots,N),\qquad k_i=k(x_i)
+\end{equation}
+とする。時間はまだ連続なので、これを\emphx{半離散}の方程式という。大事なのは、面$x_{i+1/2}$の流束がセル$i$の「出る量」とセル$i+1$の「入る量」の\textbf{同じ数}であることである。
+
+\begin{teiri}[質量の収支]\label{thm:15-mass}
+(H1) $P_1,\dots,P_N$は微分できて、\cref{eq:15-semi}をみたす。面の値$J_{1/2},\dots,J_{N+1/2}$は任意の実数（時間の関数）でよい。このとき
+\begin{equation}\label{eq:15-mass}
+\frac{\dd}{\dd t}\,h\sum_{i=1}^NP_i=J_{1/2}-J_{N+1/2}-h\sum_{i=1}^Nk_iP_i .
+\end{equation}
+とくに、両端で$J_{1/2}=J_{N+1/2}=0$かつ$k=0$なら、全質量$h\sum P_i$は時間によらない。\ \Shoumei
+\end{teiri}
+\begin{proof}
+\cref{eq:15-semi}に$h$を掛けて$i=1,\dots,N$で加える（(H1)）。$\sum_{i=1}^N(J_{i+1/2}-J_{i-1/2})$は隣り合う項が打ち消し合い、$J_{N+1/2}-J_{1/2}$だけが残る。
+\end{proof}
+
+この定理は流束の中身を何も使わない。だから中心差分も指数適合も、流束の形に書けば質量を保つ。時間を離散にしても同じである。$P^{n+1}-P^n=\Delta t\,F$（$F$は\cref{eq:15-semi}の右辺を$P^n$、$P^{n+1}$、あるいはその重みつき平均で作ったもの）なら、同じ和の計算で$h\sum P^{n+1}-h\sum P^n$が端の流束と消滅の項の$\Delta t$倍になる。
+
+\textbf{反例（流束の形を外す）}。$-\partial_x(bp)$を$-b\,\partial_xp-b'p$と展開して、各セルで別々に差分すると、打ち消し合いが起こらない。$h=1$の5セル、中心$x_i=-2,-1,0,1,2$、$b(x)=x^3$、$P=(0,0,1,0,0)$とし、$-b(x_i)(P_{i+1}-P_{i-1})/2-b'(x_i)P_i$（端の外は端のセルと同じ値）で時間微分を作る。値は$(0,\,0.5,\,0,\,0.5,\,0)$で、和は$1\ne0$である。拡散がなくても、質量が勝手に増えている。確率を中央に置いたので、端の扱いは結果に関係しない。流束の形$-(b_{i+1}P_{i+1}-b_{i-1}P_{i-1})/2$なら和は$0$になる。内側のセル$j$に置いた確率が和に与える係数は$(b_{j+1}-b_{j-1})/(2h)-b'(x_j)$なので、$b$が1次式なら内側では偶然打ち消し合う。流束の形でなければ、打ち消し合いは一般には保証されない。
+
+\subsection{$P_i$は何の近似か}
+
+$P_i$は「セルの平均」とも「中心の値」とも読める。滑らかな解ではこの2つの差は$h^2$の大きさである。$p$が$C^4$級なら、中心のまわりのテイラー展開で1次と3次の項は積分すると消えて
+\[
+\frac1h\int_{x_{i-1/2}}^{x_{i+1/2}}p\,\dd x=p(x_i)+\frac{h^2}{24}p''(x_i)+O(h^4).
+\]
+だから2次までの方法を作るかぎり、どちらと読んでもよい。この章の収束の定理は、中心の値$p(t,x_i)$との差で述べる。4次以上の方法を作るときは、この区別を無視できない。
+
+\subsection{$D$を微分の外に出さない}
+
+拡散係数が場所で変わるとき、流束は$J=bp-\partial_x(Dp)$で、$D$は微分の\textbf{内側}にある。これを$J=bp-D\,\partial_xp$と離散化すると、$-D'p$の項が落ちる。ドリフトがない場合で比べると分かりやすい。正しい定常解は$\partial_x(Dp)=0$より$p\propto1/D$で、粒は拡散の弱い所に長くとどまる。面の流束を$-D_{i+1/2}(P_{i+1}-P_i)/h$（$D_{i+1/2}>0$は面での$D$）とした離散化は、質量も非負性も保つのに、定常解は一定の値になる。流束の形、非負性、質量の3つを検査しても、この誤りは見つからない。定常解の検査（\cref{sec:15-verify}のV3）が要る理由である。$q=Dp$を変数にして流束を作れば、$q$が一定の状態が自然に定常になる。
+
+\subsection{境界の置き方}
+
+反射する端では流れが$0$なので、面の値をそのまま$J_{1/2}=0$（または$J_{N+1/2}=0$）とする。吸収する端では$p=0$である。この値は\textbf{セルの面に置く}。右端$r$が吸収なら、面$r$で$q=0$とし、最後のセルの中心$x_N$から面までの距離$h/2$の上で流束を作る（\cref{fig:15-grid}）。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=20mm,y=10mm,>={Stealth[length=2mm]}]
+\draw[thick] (0,0)--(5,0);
+\foreach \x in {0,1,2,3,4,5}{\draw[thick] (\x,-0.15)--(\x,0.15);}
+\foreach \x/\l in {0.5/1,1.5/2,2.5/3,3.5/{N-1},4.5/N}{\fill (\x,0) circle(1.6pt); \node[below,font=\small] at (\x,-0.15) {$x_{\l}$};}
+\draw[->,bkblue,thick] (0.75,0.55)--(1.25,0.55) node[midway,above,font=\small] {$J_{3/2}$};
+\draw[->,bkblue,thick] (1.75,0.55)--(2.25,0.55) node[midway,above,font=\small] {$J_{5/2}$};
+\draw[->,bkred,thick] (4.75,0.55)--(5.25,0.55) node[right,font=\small] {$J_{N+1/2}$};
+\node[font=\small,align=center] at (0,1.1) {反射\\$J_{1/2}=0$};
+\node[font=\small,align=center,bkred] at (5.1,1.3) {吸収\\面で$q=0$};
+\draw[<->] (4.5,-0.85)--(5,-0.85) node[midway,below,font=\small] {$h/2$};
+\draw[<->] (1,-0.85)--(2,-0.85) node[midway,below,font=\small] {$h$};
+\node[font=\small] at (3,0.3) {$\cdots$};
+\end{tikzpicture}
+\caption{セルと面。値$P_i$は中心に、流束は面に置く。吸収の端は面に置き、中心からの距離は$h/2$}\label{fig:15-grid}
+\end{figure}
+
+無限の区間の問題は、大きな有界の区間に打ち切って解く。第4章の\cref{sec:04-artificial}で述べたとおり、これは元の模型にない境界を足すことである。反射で打ち切ると\cref{thm:15-mass}より質量は保たれるが、本当は外にあった確率を内側に置くぶん解がずれる。吸収で打ち切ると、区間の外に一度でも出た道の確率が失われる。どちらの場合も、区間を広げて結果が変わらないことを確かめる。定常に近いOU過程（定常分散$\frac12$）を$[-6,6]$に打ち切る本章の実験では、端は平均から8標準偏差より遠く、打ち切りの影響は離散化の誤差よりずっと小さい（\cref{sec:15-verify}で打ち切りのない厳密な密度と比べる）。
+
+\section{非負性と中心差分}\label{sec:15-positivity}
+
+境界の流束と消滅を入れると、\cref{eq:15-semi}は$P'=QP$の形になる。どの面の流束も$J_{i+1/2}=h(\rho_iP_i-\mu_{i+1}P_{i+1})$と書くことにする。$\rho_i$はセル$i$から右へ、$\mu_{i+1}$はセル$i+1$から左へ移る率である。
+
+\begin{teigi}[保存形の差分行列]\label{def:15-sub}
+$N$次の実行列$Q$が\emphx{劣保存}であるとは、(M1) $i\ne j$で$Q_{ij}\ge0$、(M2) 各列で$\kappa_j=-\sum_iQ_{ij}\ge0$、をみたすことをいう。すべての$\kappa_j=0$なら\emphx{保存}であるという。
+\end{teigi}
+
+劣保存行列は、連続時間のマルコフ連鎖の推移率の行列を転置したものである。粒が率$Q_{ij}$でセル$j$から$i$へ移り、率$\kappa_j$で消えると思えばよい。例は、どのセルでも同じ$\rho=\mu=D/h^2$をもつ純拡散で、反射端の列は$\kappa=0$、吸収端の列は$\kappa>0$になる。紛らわしいが当てはまらない例は、\cref{fig:15-neg}の中心差分の行列で、(M2)は成り立つが(M1)が破れる。(M1)は非負性にちょうど対応する。
+
+\begin{teiri}[半離散の非負性]\label{thm:15-positive}
+(H1) $Q$は$N$次の実行列。このとき次の2つは同値である。
+\ \Shoumei
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item すべての$P_0\ge0$（成分ごと）とすべての$t\ge0$で、$e^{tQ}P_0\ge0$。
+\item $i\ne j$で$Q_{ij}\ge0$（(M1)）。
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+(b)$\Rightarrow$(a)：$c>0$を大きくとると$Q+cI$の成分はすべて非負である（対角以外は(b)、対角は$c$が大きいから）。非負の行列の冪の和$e^{t(Q+cI)}$は非負で、$e^{tQ}=e^{-ct}e^{t(Q+cI)}$（$cI$はどの行列とも可換）も非負である。
+
+(a)$\Rightarrow$(b)：$i\ne j$で$Q_{ij}<0$とする。$P_0=e_j$（第$j$成分だけ$1$）では、$i\ne j$より$(e^{tQ}e_j)_i=tQ_{ij}+O(t^2)$で、小さい$t>0$で負になる。
+\end{proof}
+
+\subsection{中心差分とセルペクレ数}
+
+面の流束を作る素直な方法は、面の値を両隣の平均、微分を差で置き換えることである。$q=Dp$と書くと$J=\beta q-q'$なので
+\begin{equation}\label{eq:15-central}
+J_{i+1/2}=\beta_{i+1/2}\frac{q_i+q_{i+1}}2-\frac{q_{i+1}-q_i}h,\qquad q_i=D_iP_i,\qquad\beta_{i+1/2}=-\frac{\Delta\Phi_i}h
+\end{equation}
+とする。これを\emphx{中心差分}という。$\beta_{i+1/2}$は区間$[x_i,x_{i+1}]$での$\beta$の平均である。整理すると
+\[
+\rho_i=\frac{D_i}{h^2}\Bigl(1-\frac{\Delta\Phi_i}2\Bigr),\qquad\mu_{i+1}=\frac{D_{i+1}}{h^2}\Bigl(1+\frac{\Delta\Phi_i}2\Bigr).
+\]
+$\abs{\Delta\Phi_i}=\abs{\beta_{i+1/2}}h$は、1セルの幅でドリフトが運ぶ量と拡散が広げる量の比で、\emphx{セルペクレ数}という。$a$が定数でドリフトが定数$b$なら$\abs b\,h/D=\abs b\,h/(a/2)$である。
+
+\begin{meidai}[中心差分の非負性]\label{prop:15-central}
+(H1) 反射端で$k\ge0$とし、$Q$は\cref{eq:15-central}の中心差分の行列、$D_i>0$。このとき、すべての非負の初期値で半離散の解が非負であるための必要十分条件は、すべての面で$\abs{\Delta\Phi_i}\le2$である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$Q$の対角以外の成分は、$Q_{i+1,i}=\rho_i$、$Q_{i,i+1}=\mu_{i+1}$と$0$だけである（(H1)、端の面の流束は$0$）。$D>0$なので、両方が非負であることは$-2\le\Delta\Phi_i\le2$と同値である。\cref{thm:15-positive}を使う。
+\end{proof}
+
+条件が破れると「非負の初期値の\textbf{ある}もの」で負になる。どの初期値でも負になるわけではない。定常解を見ると壊れ方がはっきりする。反射端の定常解はすべての面で流束が$0$なので（\cref{thm:15-stationary}の証明と同じ）、中心差分では$\rho_iP_i=\mu_{i+1}P_{i+1}$、すなわち$D$が定数なら
+\[
+\frac{P_{i+1}}{P_i}=\frac{1-\Delta\Phi_i/2}{1+\Delta\Phi_i/2}
+\]
+である。定数ドリフトでセルペクレ数が$4$（$\Delta\Phi=-4$）なら比は$-3$で、定常解は符号が交互になる。
+
+逆に$\abs{\Delta\Phi_i}\le2$なら非負性は保たれ、\cref{sec:15-converge}で見るとおり滑らかな解では2次の精度をもつ。深い井戸でこれを守るには$h$を非常に小さくする必要がある。\cref{sec:15-neg}の例の$\max\abs{\Delta\Phi_i}$は約$22.7$である。
+
+\begin{rei}[2セルで中心差分が負になる]\label{rei:15-two}
+反射端の2セルで$D$が定数、$\Delta\Phi_1=-4$とし、$\alpha=D/h^2$とおく。中心差分の率は$\rho_1=\alpha(1+2)=3\alpha$、$\mu_2=\alpha(1-2)=-\alpha$で
+\[
+Q=\alpha\begin{pmatrix}-3&-1\\3&1\end{pmatrix},\qquad Q^2=-2\alpha\,Q .
+\]
+2つ目の式は掛けて確かめられる。これより$Q^n=(-2\alpha)^{n-1}Q$なので、級数をまとめると
+\[
+e^{tQ}=I+\frac{1-e^{-2\alpha t}}{2\alpha}\,Q .
+\]
+右のセルから出発する$P_0=(0,1)$では、$c=(1-e^{-2\alpha t})/2$として$P(t)=(-c,\,1+c)$である。すべての$t>0$で左のセルが負になり、$t\to\infty$で$(-\frac12,\frac32)$に近づく。和はつねに$1$で、質量の検査は通ってしまう。指数適合なら$\rho_1=\alpha B(-4)$、$\mu_2=\alpha B(4)$がともに正で、解は非負のままである。
+\end{rei}
+
+\section{シャーフェッター・ガンメル流束}\label{sec:15-sg}
+
+中心差分は、面の近くで$q$を直線とみなした。ドリフトが強いと本当の解は指数関数のように急に変わるので、直線の近似が悪い。そこで、セルの中心から中心までの間で\textbf{流れが一定の定常問題}を厳密に解き、その流れを数値流束にする。これをシャーフェッター・ガンメル流束という\cite{scharfettergummel1969}。このような指数型の重みをもつ方法を\textbf{指数適合}の差分という。
+
+\begin{teiri}[区間の定数流]\label{thm:15-sg}
+$z=-\beta h$とする。(H1) 長さ$h$の区間$[x_i,x_{i+1}]$で$\beta$は定数。(H2) $q$は$C^1$級で、$J=\beta q-q'$は定数、$q(x_i)=q_i$、$q(x_{i+1})=q_{i+1}$。このとき
+\begin{equation}\label{eq:15-sgflux}
+J=\frac{B(z)\,q_i-B(-z)\,q_{i+1}}h,\qquad B(z)=\frac z{e^z-1},\quad B(0)=1 .
+\end{equation}
+また、どの$q_i,q_{i+1}$にも、(H2)をみたす$(q,J)$がただ1組ある。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$x_i=0$としてよい。$q'=\beta q-J$は(H1)より定数係数の1階線形方程式で、$(e^{-\beta x}q)'=-Je^{-\beta x}$と書ける。$0$から$h$まで積分すると、$\beta\ne0$なら
+\[
+e^{-\beta h}q_{i+1}-q_i=J\,\frac{e^{-\beta h}-1}{\beta},\qquad\text{すなわち}\qquad e^zq_{i+1}-q_i=-Jh\,\frac{e^z-1}{z}=-\frac{Jh}{B(z)} .
+\]
+よって$J=B(z)(q_i-e^zq_{i+1})/h$で、$B(z)e^z=B(-z)$（直接の計算）より\cref{eq:15-sgflux}を得る。$\beta=0$なら$q_{i+1}=q_i-Jh$で、$B(0)=1$の\cref{eq:15-sgflux}と一致する。逆に、この$J$を使って$q(x)=e^{\beta x}(q_i-J\int_0^xe^{-\beta y}\dd y)$と定めれば(H2)をみたし、方程式の解は$q(0)$と$J$で決まるので1組である。
+\end{proof}
+
+一般の$\beta$では、区間の平均値$\bar\beta=-\Delta\Phi_i/h$を$\beta$とする。すなわち$z=\Delta\Phi_i$で
+\[
+J_{i+1/2}=\frac{B(\Delta\Phi_i)\,D_iP_i-B(-\Delta\Phi_i)\,D_{i+1}P_{i+1}}h,\qquad\rho_i=\frac{D_iB(\Delta\Phi_i)}{h^2},\quad\mu_{i+1}=\frac{D_{i+1}B(-\Delta\Phi_i)}{h^2}
+\]
+となる。$D$が定数で$J=-D(\partial_xp+p\,\partial_x\Phi)$の形なら、$J_{i+1/2}=\frac Dh\{B(\Delta\Phi_i)P_i-B(-\Delta\Phi_i)P_{i+1}\}$である。
+
+\textbf{チャン・クーパー法との関係}（$D$が定数の場合）。チャン・クーパー法\cite{changcooper1970}は、面の値を両隣の重みつき平均$\delta_iP_i+(1-\delta_i)P_{i+1}$にとり、重み$\delta_i$を離散の定常解が正しくなるように選ぶ。$z=\Delta\Phi_i$とすると、$J=-D(\partial_xp+p\,\partial_x\Phi)$の面の流束は
+\[
+\frac{hJ_{i+1/2}}D=-z\{\delta_iP_i+(1-\delta_i)P_{i+1}\}-(P_{i+1}-P_i)=(1-z\delta_i)P_i-\{1+z(1-\delta_i)\}P_{i+1}
+\]
+である。流れが$0$のとき$P_{i+1}/P_i=e^{-z}$となる条件$1-z\delta_i=e^{-z}\{1+z(1-\delta_i)\}$を解くと、$z\ne0$で
+\[
+\delta_i=\frac1z-\frac1{e^z-1}
+\]
+になる（$z\to0$の極限は$\frac12$）。このとき$1-z\delta_i=B(z)$、$1+z(1-\delta_i)=z+B(z)=B(-z)$なので（\cref{hodai:15-B}(b)）、指数適合の流束と一致する。$D$が場所で変わる場合の両者の関係は、この章では確かめていない。
+
+\textbf{手で比べる}。なぜ中心差分が負の値を出すのかは、隣のセルが空の状況を考えると分かる。$q_i=1$、$q_{i+1}=0$なら、本当の流れは右向き（正）のはずである。指数適合の流束は$B(z)/h>0$で、いつも右向きになる。中心差分の流束は
+\[
+\beta\,\frac{1+0}2-\frac{0-1}h=\frac{1-z/2}h\qquad(z=\Delta\Phi_i=-\beta h)
+\]
+で、$z>2$（左向きの強いドリフト）だと\textbf{負}になる。空のセル$i+1$からさらに確率を持ち出す向きなので、そのセルの密度は負に落ちる。$z=\pm4$の値を並べると次のとおりである（付表より$e^4=54.598$。$B(4)=0.0746$、$B(-4)=4.0746$）。
+\begin{center}\small
+\begin{tabular}{llll}
+\toprule
+$z$ & ドリフトの向き & 指数適合の$hJ$ & 中心差分の$hJ$ \\
+\midrule
+$-4$ & 右 & $4.07$ & $3$ \\
+$0$ & なし & $1$ & $1$ \\
+$4$ & 左 & $0.0746$ & $-1$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+指数適合の値は、$\beta$が一定という仮定のもとで\cref{thm:15-sg}の定常問題の厳密な流れである。
+
+吸収の端も同じ式で作る。右端では区間$[x_N,r]$（幅$h/2$）で$q(r)=0$として、$J_{N+1/2}=\frac{B(\Phi(r)-\Phi_N)\,q_N}{h/2}$、したがって列$N$の失われる率に$\kappa^+=2D_NB(\Phi(r)-\Phi_N)/h^2$が加わる。左端では$q(l)=0$から$J_{1/2}=-\frac{B(\Phi(l)-\Phi_1)\,q_1}{h/2}$で、$\kappa^-=2D_1B(\Phi(l)-\Phi_1)/h^2$となる。
+
+\begin{hodai}[$B$の性質]\label{hodai:15-B}
+すべての実数$z$で次が成り立つ。(a) $B(z)>0$で、$B$は非増加。(b) $B(-z)=B(z)+z=e^zB(z)$。(c) $0\le\frac{B(z)+B(-z)}2-1\le\frac{z^2}{12}$。\ \Shoumei
+\end{hodai}
+\begin{proof}
+(a) $z$と$e^z-1$は同じ符号なので$B>0$。$z\ne0$で$B'(z)=\{e^z(1-z)-1\}/(e^z-1)^2$で、$e^{-z}\ge1-z$より$e^z(1-z)\le1$だから$B'\le0$。$B$は$0$で連続なので全体で非増加。(b) $B(-z)=-z/(e^{-z}-1)=ze^z/(e^z-1)=e^zB(z)$で、$e^zB(z)-B(z)=z$。(c) $x=z/2$とおくと(b)の計算から$\frac{B(z)+B(-z)}2=x\coth x$で、$x$の偶関数である。$x>0$で$\sinh x>0$を掛けると、示すのは$0\le x\cosh x-\sinh x\le\frac{x^2}3\sinh x$。冪級数で
+\[
+x\cosh x-\sinh x=\sum_{n\ge1}\frac{2n}{(2n+1)!}x^{2n+1},\qquad\frac{x^2}3\sinh x=\sum_{n\ge1}\frac{2n(2n+1)}{3\,(2n+1)!}x^{2n+1}
+\]
+となり、$n\ge1$で$1\le(2n+1)/3$なので、項ごとに不等式が成り立つ。
+\end{proof}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.62\linewidth,height=48mm,xlabel={$z$},xmin=-6,xmax=6,ymin=0,ymax=6.5,legend style={at={(0.5,0.97)},anchor=north,font=\small},tick label style={font=\small},samples=81]
+\addplot[bkblue,thick,domain=-6:6]{abs(x)<0.001?1:x/(exp(x)-1)};
+\addplot[bkred,thick,dashed,domain=-6:6]{abs(x)<0.001?1:-x/(exp(-x)-1)};
+\legend{$B(z)$,$B(-z)$}
+\end{axis}
+\end{tikzpicture}
+\caption{$B(\pm z)$。どちらもつねに正で、$z$が大きいと片方は$0$に、もう片方は$\abs z$に近づく}\label{fig:15-B}
+\end{figure}
+
+\cref{hodai:15-B}(a)より$\rho_i>0$、$\mu_{i+1}>0$である。どんなに強いドリフトでも、指数適合の行列は劣保存で、\cref{thm:15-positive}より半離散の解は非負に保たれる。極限の形を見ると仕組みが分かる。$z=\Delta\Phi_i\to-\infty$（右へ強く流れる）では$B(z)\approx\abs z$、$B(-z)\approx0$で、$J\approx\bar\beta q_i$となる。流れの\textbf{上流}の値だけを使う\emphx{風上差分}である。$z\to0$では中心差分に近づく。指数適合は、この2つをセルペクレ数に応じてつなぐ。
+
+\subsection{定常解と流れの向き}
+
+\begin{teiri}[離散の定常解]\label{thm:15-stationary}
+(H1) 両端は反射（端の流束は$0$）。(H2) $k=0$。(H3) $D_i>0$で、流束は指数適合、$\Phi_i=\Phi(x_i)$は正確な値。このとき$QP=0$の解はちょうど
+\begin{equation}\label{eq:15-boltz}
+P_i=C\,\frac{e^{-\Phi_i}}{D_i}\qquad(C\text{は定数})
+\end{equation}
+で、全質量$h\sum P_i=1$の定常解はただ1つである。また$g_i=q_ie^{\Phi_i}$とおくと、任意の$P$で
+\begin{equation}\label{eq:15-gflux}
+J_{i+1/2}=-\frac{B(\Delta\Phi_i)\,e^{-\Phi_i}}h\,(g_{i+1}-g_i).
+\end{equation}
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+\cref{eq:15-gflux}は、\cref{hodai:15-B}(b)より$B(z)q_i-B(-z)q_{i+1}=B(z)(q_i-e^zq_{i+1})=B(z)e^{-\Phi_i}(g_i-g_{i+1})$（$z=\Delta\Phi_i$）。$QP=0$とする。(H2)より\cref{eq:15-semi}は$J_{i+1/2}=J_{i-1/2}$で、(H1)の$J_{1/2}=0$から順にすべての面の流束が$0$である。\cref{eq:15-gflux}の係数は正（\cref{hodai:15-B}(a)）なので$g_{i+1}=g_i$、すなわち$g$は定数で、\cref{eq:15-boltz}になる。逆に$g$が定数ならすべての流束が$0$で$QP=0$。質量の条件は$C$を1つに決める。
+\end{proof}
+
+\cref{eq:15-gflux}は、流れが$g$の大きいほうから小さいほうへ向くことを示す。連続の場合の$J=-e^{-\Phi}(qe^\Phi)'$と同じ形である。そして\cref{eq:15-boltz}は、\cref{thm:05-general}の$J=0$の定常解$p\propto e^{-\Phi}/D$を格子点で\textbf{定数倍を除いて正確に}与える。ずれは正規化の定数だけで、これは$\int e^{-\Phi}/D$を中点の和で近似した誤差である。
+
+\textbf{反例（(H1)を外す）}。右端を吸収にする（$k=0$、指数適合は変えない）と、$QP=0$の解は$P=0$だけである。流束は一定で$J_{1/2}=0$から全部$0$になり、右端の流束$h\kappa^+P_N=0$（$\kappa^+>0$）から$P_N=0$、\cref{eq:15-gflux}を左へたどって$P=0$となる。定常分布はなく、質量は減り続ける。
+
+\subsection{定常解に近づくこと}
+
+定常解が正しくても、時間を進めた解がそこへ向かわなければ意味がない。指数適合では、ずれの大きさが時間とともに必ず減ることを示せる。
+
+\begin{meidai}[離散の緩和]\label{prop:15-relax}
+(H1) 両端は反射、$k=0$、流束は指数適合、$D_i>0$。(H2) $\pi_i\propto e^{-\Phi_i}/D_i$を$h\sum\pi_i=1$となるようにとり、$P'=QP$、$h\sum P_i(0)=1$とする。$v_i=P_i/\pi_i$、$H(t)=h\sum_i(P_i-\pi_i)^2/\pi_i$とおく。このとき
+\begin{equation}\label{eq:15-dissip}
+\frac{\dd H}{\dd t}=-2h\sum_{i=1}^{N-1}\pi_i\rho_i\,(v_{i+1}-v_i)^2\le0 .
+\end{equation}
+さらに$N\ge2$で、$-Q$の$0$でない最小の固有値を$\gamma_h>0$とすると、$H(t)\le e^{-2\gamma_ht}H(0)$である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+\cref{hodai:15-B}(b)より$\pi_i\rho_i=\pi_{i+1}\mu_{i+1}$なので、流束は$J_{i+1/2}=h\,\pi_i\rho_i(v_i-v_{i+1})$と書ける。$F_i=J_{i+1/2}/h$とおくと$(QP)_i=F_{i-1}-F_i$、$F_0=F_N=0$（(H1)）。$H=h\sum(v_i-1)^2\pi_i$を微分して
+\[
+H'=2h\sum_{i=1}^N(v_i-1)(F_{i-1}-F_i)=2h\sum_{i=1}^{N-1}F_i\,(v_{i+1}-v_i)
+\]
+（番号をずらして和をまとめる。部分積分の離散版で、端の項は$F_0=F_N=0$で消える）。$F_i$を代入して\cref{eq:15-dissip}を得る。
+
+後半。$\pi_i\rho_i=\pi_{i+1}\mu_{i+1}$は詳細釣り合いだから、\cref{prop:15-cn}(b)の証明より、$Q$は内積$\sum v_iw_i/\pi_i$に関して対称で、固有値は$0$以下である。固有値$0$の固有ベクトルは\cref{thm:15-stationary}より$\pi$の定数倍だけである。$P-\pi$は$\sum(P_i-\pi_i)\pi_i/\pi_i=0$（質量が保たれる。(H2)と\cref{thm:15-mass}）より$\pi$に直交するので、固有値が$-\gamma_h$以下の固有ベクトルだけで展開される。各成分は$e^{-\gamma_ht}$倍以上の速さで減る。
+\end{proof}
+
+$H$は$\chi^2$型の距離で、\cref{eq:15-dissip}は「隣どうしの比$v$に差がある限り減る」と読める。$\gamma_h$は第8章の\cref{thm:08-gap}の隙間の離散版である。二重井戸のように$\gamma_h$が非常に小さいと、数値解が正しくても定常に近づくまで長い時間がかかる。途中の解を定常解と取り違えないために、時間を延ばして値が変わらないことを確かめるか、$QP=0$を直接解く。
+
+\subsection{2次の整合性}
+
+\begin{teiri}[流束の2次精度]\label{thm:15-consist}
+(H1) 区間$[x_i,x_{i+1}]$で$q\in C^3$、$\beta\in C^2$。$x_*$をその中点とし、$M_j=\max\abs{q^{(j)}}$、$M_\beta=\max\abs\beta$、$N_2=\max\abs{\beta''}$とする。$z=\Delta\Phi_i=-\int_{x_i}^{x_{i+1}}\beta$と$q$の正確な値を使った指数適合の流束$J_h$は、$J(x_*)=\beta(x_*)q(x_*)-q'(x_*)$に対し
+\[
+\abs{J_h-J(x_*)}\le h^2\Bigl(\frac{M_\beta M_2}8+\frac{N_2M_0}{24}+\frac{M_\beta^2M_1}{12}+\frac{M_3}{24}\Bigr).
+\]
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+$c(z)=\frac{B(z)+B(-z)}2$、$\bar\beta=-z/h$とおく。\cref{hodai:15-B}(b)より$B(z)=c-z/2$、$B(-z)=c+z/2$なので
+\[
+J_h=\frac{(c-z/2)q_i-(c+z/2)q_{i+1}}h=\bar\beta\,\frac{q_i+q_{i+1}}2-c(z)\,\frac{q_{i+1}-q_i}h .
+\]
+(H1)のテイラー展開で、$\bar q=(q_i+q_{i+1})/2$は$\abs{\bar q-q(x_*)}\le M_2h^2/8$、差分商は$\abs{(q_{i+1}-q_i)/h-q'(x_*)}\le M_3h^2/24$、平均値は$\abs{\bar\beta-\beta(x_*)}\le N_2h^2/24$。また$\abs{\bar\beta}\le M_\beta$で、\cref{hodai:15-B}(c)より$\abs{c-1}\le\bar\beta^2h^2/12$、差分商の絶対値は平均値の定理より$M_1$以下。これらを
+\[
+J_h-J(x_*)=\bar\beta(\bar q-q(x_*))+(\bar\beta-\beta(x_*))q(x_*)-(c-1)\frac{q_{i+1}-q_i}h-\Bigl(\frac{q_{i+1}-q_i}h-q'(x_*)\Bigr)
+\]
+の各項に使う。
+\end{proof}
+
+この評価は$h$が小さいことを仮定しないが、右辺の定数は$M_\beta^2$を含むので、強いドリフトでは$h$を小さくしないと意味をもたない。定常解の厳密さ（\cref{thm:15-stationary}）と非負性は、誤差の大きさと別の性質である。粗い格子で非負でも、正確とは限らない。
+
+\section{陽解法と安定条件}\label{sec:15-explicit}
+
+時間もいちばん素直に進めるなら$P^{n+1}=P^n+\Delta t\,QP^n=(I+\Delta t\,Q)P^n$である。これを\emphx{陽解法}という。非負性は行列$T_{\Delta t}=I+\Delta t\,Q$の成分の符号で決まる。
+
+\begin{teiri}[陽解法の非負性と安定性]\label{thm:15-explicit}
+(H1) $Q$は劣保存。(H2) $\Delta t\max_j\abs{Q_{jj}}\le1$。$T_{\Delta t}=I+\Delta t\,Q$とする。このとき次が成り立つ。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $T_{\Delta t}$の成分は非負で、$P\ge0$なら$T_{\Delta t}P\ge0$。
+\item 任意の実ベクトル$P$で$\norm{T_{\Delta t}P}_1\le\norm P_1$。$P\ge0$で$Q$が保存なら、質量は変わらない。
+\item すべての成分が正のベクトル$\pi$が$Q\pi=0$をみたすなら、$\max_i\abs{(T_{\Delta t}P)_i/\pi_i}\le\max_i\abs{P_i/\pi_i}$。
+\item $u\in\R^N$で$\max_i\abs{(T_{\Delta t}^\top u)_i}\le\max_i\abs{u_i}$。
+\end{enumerate}
+また(H1)のもとで、(H2)が破れると$T_{\Delta t}P\ge0$でない非負の$P$がある。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(a) 対角以外は(M1)、対角は$1+\Delta tQ_{jj}\ge0$（(H2)）。(b) $T_{\Delta t}$の列$j$の和は$1-\Delta t\,\kappa_j\le1$（(M2)）で、(a)よりこの和は成分の絶対値の和である。よって$\sum_i\abs{(T_{\Delta t}P)_i}\le\sum_j\abs{P_j}\sum_i(T_{\Delta t})_{ij}\le\sum_j\abs{P_j}$。質量は列の和が$1$であることによる。(c) $v=P/\pi$と書くと$(T_{\Delta t}P)_i/\pi_i=\sum_j((T_{\Delta t})_{ij}\pi_j/\pi_i)v_j$。重み$(T_{\Delta t})_{ij}\pi_j/\pi_i$は非負（(a)）で、$j$について和をとると$(T_{\Delta t}\pi)_i/\pi_i=1$。重みつき平均の絶対値は最大値を超えない。(d) $T_{\Delta t}^\top$の行の和は$T_{\Delta t}$の列の和で$1$以下、成分は非負だから、同じく$\abs{\sum_jT_{ji}u_j}\le\max\abs u$。最後の主張：$\Delta t\abs{Q_{jj}}>1$なら（$Q_{jj}\le0$は(M1)、(M2)から出る）$(T_{\Delta t}e_j)_j=1+\Delta tQ_{jj}<0$。
+\end{proof}
+
+(a)と(b)は、非負で和が$1$以下の係数で平均をとるという、同じ事実から出る。$T_{\Delta t}$を繰り返しても同じ不等式が保たれるので、何ステップ進めても誤差は大きくならない。これが\emphx{安定性}である。(d)の$u^{n+1}=T_{\Delta t}^\top u^n$は後退方程式（出発点の関数）の離散化で、こちらは普通の最大値が増えない。
+
+指数適合の内側のセルでは$\abs{Q_{ii}}=\rho_i+\mu_i$なので、$D$が定数なら条件は
+\begin{equation}\label{eq:15-cfl}
+\frac{D\,\Delta t}{h^2}\,\max_i\bigl\{B(\Delta\Phi_i)+B(-\Delta\Phi_{i-1})\bigr\}\le1
+\end{equation}
+である（端の列は該当する項だけを残し、吸収端は$2B$の項に替える）。ドリフトがなければ$B=1$で、内側は$\Delta t\le h^2/(2D)=h^2/a$となる。定数ドリフトなら$B(z)+B(-z)=2c(z)\ge2$が$\abs z$とともに増える（$c(z)=x\coth x$、$x=z/2$で、$x>0$での導関数は$(\sinh x\cosh x-x)/\sinh^2x\ge0$）ので、ドリフトが強いほど条件は厳しい。ドリフトが場所によるときは、井戸の底のように両隣へ出にくいセルでは条件がゆるみ、全体の刻みはいちばん厳しいセルで決まる。
+
+\textbf{数で見る}。\cref{sec:15-neg}の格子では、指数適合の$\max\abs{Q_{jj}}$は約$2273$で、陽解法の刻みは$\Delta t\le4.4\times10^{-4}$でなければならない。時刻$1$まで進めるには約$2300$ステップかかる。格子を半分の幅にすると、拡散の部分の$D/h^2$は$4$倍になる。$N$に比例するセルの数とあわせ、手間は、拡散が支配する細かい格子ではおよそ$N^3$に比例する。刻みの条件は精度ではなく安定性から来るので、解がほとんど変化しない長い時間でも同じ刻みを使い続けることになる。
+
+\begin{warnbox}[吸収の端では刻みがさらに小さくなる]
+吸収の端のセルは、面までの距離が$h/2$なので、ドリフトがない場合も列の率が$\rho+\kappa^+=D/h^2+2D/h^2=3D/h^2$になる。$\Delta t\le h^2/a$は内側と反射の端の条件で、吸収の端がある格子では$\Delta t\le h^2/(3D)=2h^2/(3a)$が必要である（\cref{enshu:15-B2}）。
+\end{warnbox}
+
+\textbf{反例（最大値ノルムは密度では使えない）}。(c)の重み$\pi$を外すと、密度の最大値は増えることがある。$\Phi=4x^2$（$D=1$、$[-1,1]$、$N=20$、反射端、指数適合）で、一様な密度$P=\frac12$から(H2)の限界の刻みで進めると、中央に集まって最大値は$0.5$から$1.12$に増える。ドリフトが確率を寄せ集めるのだから当然で、安定性の測り方は$L^1$ノルムか$\pi$で割った最大値を使う。
+
+\section{陰解法とM行列}\label{sec:15-implicit}
+
+刻みの条件$\Delta t=O(h^2)$は、細かい格子で重い。右辺を新しい時刻の値で作る\emphx{陰解法}
+\begin{equation}\label{eq:15-implicit}
+(I-\Delta t\,Q)\,P^{n+1}=P^n
+\end{equation}
+は、毎ステップ連立1次方程式を解くかわりに、刻みの条件がいらない。1次元の流束の形なら行列は3重対角で、解く手間は$N$に比例する。対角以外の成分が$0$以下で、逆行列の成分がすべて$0$以上の行列を\emphx{M行列}という。$I-\Delta tQ$がM行列であることを直接示す。
+
+\begin{teiri}[陰解法の非負性]\label{thm:15-mmatrix}
+(H1) $Q$は劣保存。$\Delta t>0$は任意とし、$A=I-\Delta t\,Q$とする。このとき次が成り立つ。
+\ \Shoumei
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $A$は可逆で、$A^{-1}$の成分はすべて非負（$A$はM行列）。
+\item 任意の実ベクトル$f$で$\norm{A^{-1}f}_1\le\norm f_1$。
+\item $v=A^{-1}f$は$\sum_j(1+\Delta t\,\kappa_j)v_j=\sum_if_i$をみたす。
+\item すべての成分が正の$\pi$が$Q\pi=0$をみたすなら、$\max_i\abs{v_i/\pi_i}\le\max_i\abs{f_i/\pi_i}$。
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+$A$の対角以外は$A_{ij}=-\Delta tQ_{ij}\le0$（(M1)）で、各列について
+\begin{equation}\label{eq:15-dom}
+A_{jj}-\sum_{i\ne j}\abs{A_{ij}}=\sum_iA_{ij}=1+\Delta t\,\kappa_j\ge1
+\end{equation}
+（(M2)）。これを列の\textbf{狭義の対角優位}という。任意の$v$で、三角不等式から
+\[
+\sum_i\Bigl\lvert\sum_jA_{ij}v_j\Bigr\rvert\ge\sum_i\Bigl(A_{ii}\abs{v_i}-\sum_{j\ne i}\abs{A_{ij}}\abs{v_j}\Bigr)=\sum_j\abs{v_j}\Bigl(A_{jj}-\sum_{i\ne j}\abs{A_{ij}}\Bigr)\ge\sum_j\abs{v_j} .
+\]
+$\norm{Av}_1\ge\norm v_1$なので$A$は単射で、正方行列だから可逆、(b)が出る。非負性：$Av=f\ge0$とし、$S=\{i:v_i<0\}$が空でないとする。$S$の行を加えると
+\[
+\sum_{i\in S}f_i=\sum_{j\in S}v_j\sum_{i\in S}A_{ij}+\sum_{j\notin S}v_j\sum_{i\in S}A_{ij}.
+\]
+$j\in S$なら$\sum_{i\in S}A_{ij}$は対角と一部の非正の成分の和で、\cref{eq:15-dom}の左辺以上だから$\ge1$、$v_j<0$を掛けて負。$j\notin S$なら$\sum_{i\in S}A_{ij}\le0$、$v_j\ge0$を掛けて$\le0$。右辺は負、左辺は非負で矛盾する。よって$S$は空、すなわち$A^{-1}$は非負の$f$を非負に写し、(a)が出る。(c)は$Av=f$の全成分の和と\cref{eq:15-dom}。(d) $A\pi=\pi$より$A^{-1}\pi=\pi$。$M=\max\abs{f/\pi}$とすると$-M\pi\le f\le M\pi$で、非負の$A^{-1}$を掛けて$-M\pi\le v\le M\pi$。
+\end{proof}
+
+(a)は刻みがどんなに大きくても成り立つ。ただし非負であることは精度を意味しない。時間の誤差は1次で、大きな刻みは過渡的な形をなまらせる。
+
+\textbf{反例（(M1)を外す）}。\cref{rei:15-two}の中心差分の行列$Q=\alpha\begin{pmatrix}-3&-1\\3&1\end{pmatrix}$は、各列の和が$0$で(M2)をみたすが、(M1)をみたさない。$s=\alpha\,\Delta t$とおくと
+\[
+(I-\Delta t\,Q)^{-1}=\frac1{1+2s}\begin{pmatrix}1-s&-s\\3s&1+3s\end{pmatrix}
+\]
+で、$(1,2)$成分はどの$s>0$でも負である。したがって$P^0=(0,1)$から陰解法で1ステップ進めると、刻みによらず左のセルが負になる。
+
+\subsection{3重対角の方程式の解き方}
+
+陰解法の1ステップは、3重対角の方程式$Av=f$を解くことである。上から順に未知数を消去すると、対角の値（ピボット）は
+\begin{equation}\label{eq:15-pivot}
+d_1=A_{11},\qquad d_i=A_{ii}-\frac{A_{i,i-1}A_{i-1,i}}{d_{i-1}}\quad(i\ge2)
+\end{equation}
+になり、右辺は$g_1=f_1$、$g_i=f_i-(A_{i,i-1}/d_{i-1})g_{i-1}$と変わる。最後に下から$v_N=g_N/d_N$、$v_i=(g_i-A_{i,i+1}v_{i+1})/d_i$で解く。これがトーマス法で、手間は$N$に比例する。途中で$0$で割らないことと、非負性が保たれることは、次のように確かめられる。
+
+\begin{meidai}[ピボットは正]\label{prop:15-thomas}
+(H1) $Q$は劣保存で3重対角、$A=I-\Delta tQ$、$\Delta t>0$。このとき$d_i\ge1+\abs{A_{i+1,i}}$（$i<N$）、$d_N\ge1$である。また$f\ge0$なら、すべての$g_i$と$v_i$は非負である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$A_{N+1,N}=0$と約束し、$i$の帰納法で示す。\cref{eq:15-dom}は、3重対角では$A_{ii}\ge1+\abs{A_{i-1,i}}+\abs{A_{i+1,i}}$と読める（(H1)）。$i=1$はこれそのものである。$d_{i-1}\ge1+\abs{A_{i,i-1}}$とする。$A_{i,i-1}$と$A_{i-1,i}$は$0$以下なので積は非負で
+\[
+\frac{A_{i,i-1}A_{i-1,i}}{d_{i-1}}=\abs{A_{i-1,i}}\,\frac{\abs{A_{i,i-1}}}{d_{i-1}}\le\abs{A_{i-1,i}} .
+\]
+よって$d_i\ge A_{ii}-\abs{A_{i-1,i}}\ge1+\abs{A_{i+1,i}}$。$g_i=f_i+(\abs{A_{i,i-1}}/d_{i-1})g_{i-1}$は非負の量の和で、$v_i=(g_i+\abs{A_{i,i+1}}v_{i+1})/d_i$も同じである。
+\end{proof}
+
+引き算がピボットにしか現れず、その下限が$1$なので、丸め誤差で符号が変わる心配も小さい。行の入れ替え（ピボット選択）は要らない。
+
+消滅があるときは、$Q$の対角に$-k_i$を入れて\cref{eq:15-implicit}を使えば、消滅の項も陰的に扱うことになり、非負性が自動で保たれる。収支は次のようになる。
+
+\begin{meidai}[生存・流出・消滅の収支]\label{prop:15-balance}
+(H1) $Q$は指数適合の流束と消滅率$k_i\ge0$、反射または吸収の端から作った行列。(H2) $P^0\ge0$で$h\sum P^0_i=1$、$P^n$は\cref{eq:15-implicit}で作る。$S^n=h\sum_iP^n_i$、$\kappa^{\mathrm{out}}_j=\kappa_j-k_j$（吸収端への流出の率。反射端では$0$）とし
+\[
+O^n=\sum_{m=1}^n\Delta t\,h\sum_j\kappa^{\mathrm{out}}_jP^m_j,\qquad K^n=\sum_{m=1}^n\Delta t\,h\sum_jk_jP^m_j
+\]
+とおく。このとき$P^n\ge0$、$S^n$は非増加で、すべての$n$で$S^n+O^n+K^n=1$。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(H1)より$Q$は劣保存で（\cref{hodai:15-B}(a)、$k\ge0$）、非負性は\cref{thm:15-mmatrix}(a)。\cref{thm:15-mmatrix}(c)を$v=P^{m}$、$f=P^{m-1}$に使い$h$を掛けると$S^m+\Delta t\,h\sum_j\kappa_jP^m_j=S^{m-1}$。第2項は非負なので$S$は非増加で、$\kappa_j=\kappa^{\mathrm{out}}_j+k_j$と分けて$m=1,\dots,n$で加える。
+\end{proof}
+
+これは、拡散過程の「生存＋流出＋消滅$=1$」（PR5 命題6.20）の離散版である。離散の側では丸め誤差を除いて厳密に成り立つので、プログラムの検査に向く。ただし収支が合うことは、生存確率の値が正しいことを意味しない。
+
+\section{クランク・ニコルソン法}\label{sec:15-cn}
+
+時間の誤差を2次にするには、新旧の平均で右辺を作る。
+\begin{equation}\label{eq:15-cn}
+\Bigl(I-\frac{\Delta t}2Q\Bigr)P^{n+1}=\Bigl(I+\frac{\Delta t}2Q\Bigr)P^n .
+\end{equation}
+これをクランク・ニコルソン法という\cite{cranknicolson1947}。左辺の逆行列は\cref{thm:15-mmatrix}より非負だが、右辺の行列が負の成分をもちうる。
+
+\begin{meidai}[クランク・ニコルソン法の非負性と安定性]\label{prop:15-cn}
+(H1) $Q$は劣保存。
+\ \Shoumei
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $\Delta t\max_j\abs{Q_{jj}}\le2$なら、\cref{eq:15-cn}は非負性を保ち、$\norm{P^{n+1}}_1\le\norm{P^n}_1$。
+\item (H2) すべての成分が正の$\pi$があって、すべての$i,j$で$\pi_jQ_{ij}=\pi_iQ_{ji}$とする。このとき任意の$\Delta t>0$で、$\norm v_\pi^2=\sum_iv_i^2/\pi_i$は増えない。
+\end{enumerate}
+\end{meidai}
+\begin{proof}
+(a) 右辺の行列は$I+\frac{\Delta t}2Q$で、\cref{thm:15-explicit}(a)(b)を刻み$\Delta t/2$で使えば、非負で$L^1$ノルムを増やさない。左辺の逆は\cref{thm:15-mmatrix}(a)(b)。
+
+(b) $\Pi=\mathrm{diag}(\pi_i)$とし、$S=\Pi^{-1/2}Q\,\Pi^{1/2}$とおく。(H2)より$S_{ij}=\pi_i^{-1/2}Q_{ij}\pi_j^{1/2}$は$i,j$について対称である。$Q$の固有値は$S$の固有値で実数になる。正の固有値$\nu$と固有ベクトル$v$があったとすると、$0<\Delta s<1/\nu$で$(I-\Delta sQ)^{-1}v=v/(1-\Delta s\,\nu)$は$v$より大きくなり、\cref{thm:15-mmatrix}(b)に反する。よって$\nu\le0$。\cref{eq:15-cn}は$S$の固有ベクトルの向きに分けると、成分に$g=(1+\Delta t\,\nu/2)/(1-\Delta t\,\nu/2)$を掛ける操作で、$\nu\le0$なら$-1<g\le1$。$\norm v_\pi$は$\Pi^{-1/2}v$のユークリッドの長さなので、増えない。
+\end{proof}
+
+(H2)は、隣どうしだけを結ぶ流束の行列で$\rho_i,\mu_i>0$なら、$\pi_{i+1}/\pi_i=\rho_i/\mu_{i+1}$と定めて成り立つ（指数適合は常にこれをみたす）。(b)は安定だが非負ではない、という組み合わせを許す。$\Delta t$が大きいと$g$は$-1$に近づき、速く減るはずの成分が符号を変えながらほとんど残る。
+
+3つの方法の違いは、1つの固有ベクトルの成分がどう変わるかを見ると整理できる。$Qv=\nu v$（$\nu\le0$）の成分は、厳密には1ステップで$e^{z}$倍（$z=\nu\Delta t$）になる。陽解法は$1+z$倍、陰解法は$1/(1-z)$倍、クランク・ニコルソン法は$(1+z/2)/(1-z/2)$倍である（\cref{fig:15-amp}）。$z$が$0$に近ければ、陽解法と陰解法は$e^z$と$z^2$の項で、クランク・ニコルソン法は$z^3$の項で初めてずれる。$z$が大きな負の値だと、陽解法は絶対値が$1$を超えて発散し、陰解法は$0$に近づき、クランク・ニコルソン法は$-1$に近づく。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.66\linewidth,height=52mm,xlabel={$z=\nu\Delta t$},xmin=-8,xmax=0,ymin=-1.6,ymax=1.2,legend pos=outer north east,legend style={font=\small},tick label style={font=\small},samples=81]
+\addplot[black,thick,domain=-8:0]{exp(x)};
+\addplot[bkred,dashed,thick,domain=-2.6:0]{1+x};
+\addplot[bkblue,thick,dotted,domain=-8:0]{1/(1-x)};
+\addplot[bkgreen,thick,dashdotted,domain=-8:0]{(1+x/2)/(1-x/2)};
+\addplot[bkgray,thin,domain=-8:0]{-1};
+\legend{厳密$e^z$,陽解法,陰解法,CN}
+\end{axis}
+\end{tikzpicture}
+\caption{1ステップの倍率。横の細い線は$-1$。CNはクランク・ニコルソン法}\label{fig:15-amp}
+\end{figure}
+
+\cref{sec:15-neg}の格子で、1つのセルに集めた初期値から$20$ステップ進めたときの最小値は次のとおりである\ \Suuchi。
+\begin{center}\small
+\begin{tabular}{llll}
+\toprule
+$\Delta t$ & $0.001$ & $0.01$ & $0.1$ \\
+\midrule
+陰解法 & $0$ & $0$ & $0$ \\
+クランク・ニコルソン法 & $0$ & $-1.6\times10^{-4}$ & $-7.7$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+$\Delta t=0.001$は$\Delta t\max\abs{Q_{jj}}\approx2.3$で\cref{prop:15-cn}(a)の条件をわずかに超えるが、負の値は出ていない。条件が十分条件であることの例である。
+
+\begin{rei}[3セルの純拡散]\label{rei:15-cn3}
+反射端をもつ3セルの純拡散では
+\[
+Q=\alpha\begin{pmatrix}-1&1&0\\1&-2&1\\0&1&-1\end{pmatrix},\qquad\alpha=\frac D{h^2},\qquad s=\alpha\,\Delta t .
+\]
+固有ベクトルは$(1,1,1)$、$(1,0,-1)$、$(1,-2,1)$で、固有値は$0,-\alpha,-3\alpha$。初期値$e_2=\frac13(1,1,1)-\frac13(1,-2,1)$を1ステップ進めると、中央の値は$\frac13+\frac23g_3$、$g_3=(2-3s)/(2+3s)$である。これが負になるのは$g_3<-\frac12$、すなわち$s>2$。端の初期値$e_1$では、端の値は$\frac13+\frac12g_2+\frac16g_3$（$g_2=(2-s)/(2+s)$）で、分母を払うと$s^2-4s-4>0$、すなわち$s>2+2\sqrt2$のとき負になる。残りの成分は、同じ固有ベクトルの分解から、すべての$s\ge0$で非負である。右端の初期値$e_3$は左右を入れ替えた$e_1$と同じである。したがって、この行列がすべての非負の初期値で非負性を保つのは、ちょうど$s\le2$のときである。\cref{prop:15-cn}(a)の条件は$s\le1$で、十分条件だが必要ではない。陽解法の限界は$s\le\frac12$である。
+\end{rei}
+
+\section{安定性と整合性から収束へ}\label{sec:15-converge}
+
+非負性や質量が正しくても、解が正しいとは限らない。誤差が$h,\Delta t\to0$で消えることを示すには、2つのものがいる。1つは、厳密解を式に入れたときの残りが小さいこと（\emphx{整合性}）。もう1つは、その残りが後のステップで拡大されないこと（\emphx{安定性}）である。
+
+時間の離散化を$\theta$法
+\begin{equation}\label{eq:15-theta}
+(I-\theta\Delta t\,Q)\,P^{n+1}=\bigl(I+(1-\theta)\Delta t\,Q\bigr)P^n
+\end{equation}
+でまとめる（$\theta=1$が陰解法、$\frac12$がクランク・ニコルソン法）。$A=I-\theta\Delta tQ$、$B_\theta=I+(1-\theta)\Delta tQ$とする。厳密解の格子点の値を並べたベクトルを$u(t)$（$u_i=p(t,x_i)$）、\textbf{空間の打ち切り誤差}を$\tau(t)=u'(t)-Qu(t)$とする（第10章の到達時刻の$\tau$とは別）。
+
+\begin{teiri}[安定性と整合性から収束]\label{thm:15-lax}
+(H1) $\norm\cdot$は$\R^N$のノルムで、$\theta\in\{\frac12,1\}$、$m$はそれぞれ$2,1$とする。(H2) $A$は可逆で、誘導されるノルムで$\norm{A^{-1}}\le1$、$\norm{A^{-1}B_\theta}\le1$。(H3) $u\in C^{m+1}([0,T];\R^N)$。このとき$t_n=n\Delta t\le T$で
+\[
+\norm{P^n-u(t_n)}\le\norm{P^0-u(0)}+t_n\Bigl(\sup_{[0,T]}\norm{\tau}+C_m\,\Delta t^m\sup_{[0,T]}\norm{u^{(m+1)}}\Bigr),\quad C_1=\tfrac12,\ C_2=\tfrac1{12}.
+\]
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+$r^n=Au(t_{n+1})-B_\theta u(t_n)$とおくと、$e^n=P^n-u(t_n)$は\cref{eq:15-theta}より$e^{n+1}=A^{-1}B_\theta e^n-A^{-1}r^n$をみたす。(H2)より$\norm{e^{n+1}}\le\norm{e^n}+\norm{r^n}$。$Qu=u'-\tau$を代入すると
+\[
+r^n=\bigl[u(t_{n+1})-u(t_n)-\Delta t\{\theta u'(t_{n+1})+(1-\theta)u'(t_n)\}\bigr]+\Delta t\{\theta\tau(t_{n+1})+(1-\theta)\tau(t_n)\}.
+\]
+第2項のノルムは$\Delta t\sup\norm\tau$以下。第1項は、$\theta=1$なら$-\int_{t_n}^{t_{n+1}}(s-t_n)u''(s)\,\dd s$で、ノルムは$\frac12\Delta t^2\sup\norm{u''}$以下。$\theta=\frac12$なら台形公式の誤差$-\frac12\int_{t_n}^{t_{n+1}}(s-t_n)(t_{n+1}-s)u'''(s)\,\dd s$で、ノルムは$\frac1{12}\Delta t^3\sup\norm{u'''}$以下（(H3)。どちらも部分積分で確かめる）。$n$回加える。
+\end{proof}
+
+(H2)が安定性で、$\norm\cdot_1$なら陰解法は任意の$\Delta t$（\cref{thm:15-mmatrix}(b)）、クランク・ニコルソン法は$\Delta t\max\abs{Q_{jj}}\le2$（\cref{prop:15-cn}(a)の証明）で成り立つ。詳細釣り合い（\cref{prop:15-cn}の(H2)）があれば、$\norm\cdot_\pi$では、\cref{prop:15-cn}(b)の固有値の分解から両方が任意の$\Delta t$で成り立つ。右辺の2つの項は、空間の誤差と時間の誤差が別々に効くことを示している。
+
+時間の離散化をしない半離散の解についても、同じ形の評価が成り立つ。空間の誤差だけを取り出すのに使える。
+
+\begin{meidai}[半離散の誤差]\label{prop:15-semierr}
+(H1) $Q$は劣保存。(H2) $u\in C^1([0,T];\R^N)$で$\tau=u'-Qu$。(H3) $P'=QP$。このとき$0\le t\le T$で
+\[
+\norm{P(t)-u(t)}_1\le\norm{P(0)-u(0)}_1+\int_0^t\norm{\tau(s)}_1\,\dd s .
+\]
+\ \Shoumei
+\end{meidai}
+\begin{proof}
+$e=P-u$は$e'=Qe-\tau$をみたすので、定数変化法で$e(t)=e^{tQ}e(0)-\int_0^te^{(t-s)Q}\tau(s)\,\dd s$。$e^{tQ}=\lim_{n\to\infty}(I-\frac tnQ)^{-n}$（固定した有限次元の行列では成り立つ）で、\cref{thm:15-mmatrix}(b)より$(I-\frac tnQ)^{-n}$は$L^1$ノルムを増やさない。極限でも$\norm{e^{tQ}v}_1\le\norm v_1$である。これと三角不等式から結論が出る。
+\end{proof}
+
+\begin{reidai}[誤差を手で計算する]\label{reidai:15-cos}
+$[0,1]$、反射端、$b=0$、$D=\frac12$、$p(0,x)=1+\cos\pi x$とする。厳密解は$p=1+e^{-D\pi^2t}\cos\pi x$である。離散化した解と、空間の誤差の次数を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:15-cos}
+$v_i=\cos\pi x_i$、$x_i=(i-\frac12)h$とする。内側では$v_{i-1}-2v_i+v_{i+1}=2(\cos\pi h-1)v_i$で、$\cos\pi h-1=-2\sin^2(\pi h/2)$。端でも、$x_0=-h/2$の値は$\cos(-\pi h/2)=v_1$なので、反射端の行は同じ式になる（右端も同様）。よって$Qv=-\lambda_hv$、$\lambda_h=\frac{4D}{h^2}\sin^2\frac{\pi h}2$で、定数のベクトルは$Q\mathbf 1=0$をみたすから
+\[
+P_i(t)=1+e^{-\lambda_ht}\cos\pi x_i .
+\]
+$\sin z=z-z^3/6+O(z^5)$より$\lambda_h=D\pi^2\bigl(1-\frac{\pi^2h^2}{12}+O(h^4)\bigr)$で、誤差$(e^{-\lambda_ht}-e^{-D\pi^2t})\cos\pi x_i$は$h^2$の大きさである。$\lambda_h<D\pi^2$だから、数値解の山は厳密な解より遅く消える。$t=0.2$で$\norm{P-u}_1$を計算すると、$N=10,20,40,80$で$1.9\times10^{-3}$、$4.8\times10^{-4}$、$1.2\times10^{-4}$、$3.0\times10^{-5}$となり、$h$を半分にするごとにほぼ$1/4$になる。陰解法で時間も離散にすると、$e^{-\lambda_ht_n}$が$(1+\lambda_h\Delta t)^{-n}$に替わるだけなので、時間の誤差$O(\Delta t)$が別の項として加わることも直接分かる。
+\end{kaitou}
+
+\begin{kei}[反射端の指数適合は空間2次]\label{kei:15-second}
+(H1) 両端は反射で、$D>0$は連続、$\Phi\in C^4[l,r]$、$k\ge0$は連続。流束は指数適合。(H2) $p$は$J(t,l)=J(t,r)=0$をみたす厳密解で、$q=Dp$と$\partial_x$の4階までの微分が$[0,T]\times[l,r]$で連続、$\partial_t^{m+1}p$も連続。(H3) $P^0=u(0)$。(H4) $\theta=1$、または$\theta=\frac12$かつ$\Delta t\max\abs{Q_{jj}}\le2$。このとき$h,\Delta t,N$によらない$C$があって、$t_n\le T$で$\norm{P^n-u(t_n)}_1\le C(h^2+\Delta t^m)$。\ \Shoumei
+\end{kei}
+\begin{proof}
+\cref{thm:15-lax}を$\norm\cdot_1$で使う。定理の安定性の仮定は、この系の(H4)と行列の劣保存性（\cref{hodai:15-B}(a)、$k\ge0$）から、\cref{thm:15-mmatrix}(b)と\cref{thm:15-explicit}(b)で出る。定理の滑らかさの仮定は(H2)から出る。$\norm{u^{(m+1)}}_1\le(r-l)\sup\abs{\partial_t^{m+1}p}$。残りは$\norm\tau_1=O(h^2)$である。$e_{i+1/2}$を「正確な値を入れた流束$J_h$」と$J(x_{i+1/2})$の差とすると、方程式$\partial_tp=-\partial_xJ-kp$を引いて
+\[
+\tau_i=\frac{e_{i+1/2}-e_{i-1/2}}h+\Bigl[\frac{J(x_{i+1/2})-J(x_{i-1/2})}h-\partial_xJ(x_i)\Bigr].
+\]
+角括弧は$J\in C^3$（(H1)、(H2)）より$h^2\max\abs{\partial_x^3J}/24$以下。$e_{i+1/2}$を$h$で展開する。\cref{thm:15-consist}の証明の各項は、(H1)、(H2)の滑らかさから中点$x_*$で$\bar q-q=\frac{h^2}8q''+O(h^3)$、$\bar\beta-\beta=\frac{h^2}{24}\beta''+O(h^3)$、$c-1=\frac{h^2}{12}\beta^2+O(h^3)$、差分商$-q'=\frac{h^2}{24}q'''+O(h^3)$となり
+\[
+e_{i+1/2}=h^2E(x_*)+O(h^3),\qquad E=\frac{\beta q''}8+\frac{\beta''q}{24}-\frac{\beta^2q'}{12}-\frac{q'''}{24}.
+\]
+$E$は$C^1$級なので、内側のセルでは$e_{i+1/2}-e_{i-1/2}=O(h^3)$で、$\tau_i=O(h^2)$。端のセル$i=1,N$では、端の面の流束が厳密に$0=J$なので片方の$e$が$0$で、$\tau_i=O(h)$にとどまる。それでも$\norm\tau_1=h\sum\abs{\tau_i}$は、内側$N$個以下の$O(h^2)$と端の2個の$h\cdot O(h)$の和で、$O(h^2)$である。
+\end{proof}
+
+端のセルでは打ち切り誤差が1次に落ちるのに、全体は2次のままである。$L^1$ノルムがセルの幅の重みをもつことと、安定性が効いている。中心差分も、同じ仮定に$h$が小さく$\abs{\Delta\Phi_i}\le2$を加えれば同様に2次である（面の流束の誤差が滑らかに展開できることを、直線の補間のテイラー展開で確かめればよい）。
+
+\subsection{吸収の端も2次である}
+
+吸収の端では事情が違う。面での$J_h=B(\Phi(r)-\Phi_N)q_N/(h/2)$は、区間$[x_N,r]$の流束なので、\cref{thm:15-consist}（幅$h/2$、$q(r)=0$）より区間の\textbf{中点}$r-h/4$の$J$を$O(h^2)$で近似する。面の値$J(r)$との差$\delta=J_h-J(r)$は$O(h)$で、端のセルの$\tau_N$は$O(1)$になる。$\norm\tau_1$は$O(h)$にしかならず、\cref{thm:15-lax}をそのまま使うと1次の評価しか出ない。ところが数値では2次の収束が出る。理由は、端のすぐそばで生じた誤差は、ほとんどがすぐに吸収されて、広がる前に消えるからである。「セル$N$から吸収されるまでの平均時間が$O(h)$」という形で、これを証明できる。
+
+\begin{teiri}[吸収端でも空間2次]\label{thm:15-supra}
+次を仮定する。(H1) 左端は反射、右端は吸収で面に置き、流束は指数適合。$D>0$は連続、$\Phi\in C^4[l,r]$、$k=0$。(H2) $p$は$J(t,l)=0$、$p(t,r)=0$をみたす厳密解で、$q=Dp$と$\partial_x$の4階までの微分が$[0,T]\times[l,r]$で連続、$\partial_t^2p$も連続。(H3) $P^0=u(0)$、$P^n$は陰解法で作る。このとき、ある$h_0>0$と$h,\Delta t$によらない$C$があって、$h\le h_0$、$t_n\le T$で$\norm{P^n-u(t_n)}_1\le C(h^2+\Delta t)$。\ \Shoumei
+\end{teiri}
+\begin{proof}
+\textbf{打ち切り誤差を分ける}。$e_{N+1/2}=\delta(t)$で、(H1)、(H2)より$\abs{\delta(t)}\le C_1h$。打ち切り誤差から端の流束の誤差を抜き出して$\tau=\tau^{\mathrm r}+\frac{\delta}h\,\bm e_N$（$\bm e_N$は第$N$成分だけ$1$のベクトル）と書く。$\tau^{\mathrm r}$は、右端の流束の誤差を$0$とした残りなので、\cref{kei:15-second}の証明と同じく内側で$O(h^2)$、両端のセルで$O(h)$であり、$\norm{\tau^{\mathrm r}}_1\le C_2h^2$。
+
+\textbf{誤差の式}。$\varepsilon^n=P^n-u(t_n)$、$A=I-\Delta tQ$とする。\cref{thm:15-lax}の証明と同じ計算で、時間の離散化の残り$\zeta^m=u(t_m)-u(t_{m-1})-\Delta t\,u'(t_m)$（$\norm{\zeta^m}_1\le C_3\Delta t^2$）を使って$\varepsilon^m=A^{-1}\varepsilon^{m-1}-A^{-1}\bigl(\zeta^m+\Delta t\,\tau(t_m)\bigr)$。$\varepsilon^0=0$から繰り返すと
+\[
+\varepsilon^n=-\sum_{m=1}^nA^{-(n-m+1)}\bigl(\zeta^m+\Delta t\,\tau^{\mathrm r}(t_m)\bigr)-\sum_{m=1}^n\Delta t\,A^{-(n-m+1)}\bm e_N\,\frac{\delta(t_m)}h .
+\]
+第1の和の$L^1$ノルムは、\cref{thm:15-mmatrix}(b)より$n(C_3\Delta t^2+\Delta t\,C_2h^2)\le T(C_3\Delta t+C_2h^2)$以下である。
+
+\textbf{端の項}。$A^{-1}$の成分は非負なので、第2の和の$L^1$ノルムは
+\[
+\max_t\abs{\delta(t)}\;\mathbf 1^\top\Bigl(\Delta t\sum_{j=1}^{n}A^{-j}\Bigr)\bm e_N
+\]
+以下（$\norm\cdot_1$の$h$と$\delta/h$の$h$が打ち消す）。$Q$は可逆で（\cref{thm:15-stationary}の後の反例の計算）、$A^{-j}\to0$（\cref{prop:15-mfpt}の証明で示すとおり$Q$の固有値$\nu$はすべて負の実数で、$Q$は対角化できる。$A^{-1}$の固有値は$1/(1-\Delta t\,\nu)$）だから、$(I-A^{-1})^{-1}=(-\Delta tQ)^{-1}A$を使って
+\[
+\Delta t\sum_{j=1}^\infty A^{-j}=\Delta t\,A^{-1}(I-A^{-1})^{-1}=(-Q)^{-1}.
+\]
+すべての項が非負なので、有限の和はこれ以下である。$\mathcal T^\top=\mathbf 1^\top(-Q)^{-1}$は\cref{prop:15-mfpt}の平均到達時刻で、端の項は$\max\abs\delta\cdot\mathcal T_N$以下になる。
+
+\textbf{$\mathcal T_N$の大きさ}。$\pi_i=e^{-\Phi_i}/D_i$とする。内側の流束は$\pi$を動かさないので$Q\pi=-\kappa^+\pi_N\bm e_N$である。$Q^\top\mathcal T=-\mathbf 1$に左から$\pi^\top$を掛けると$(Q\pi)^\top\mathcal T=-\sum_j\pi_j$、すなわち
+\[
+\mathcal T_N=\frac{\sum_j\pi_j}{\kappa^+\pi_N}=h\cdot\frac{h\sum_j\pi_j}{2D_NB(\Phi(r)-\Phi_N)\,\pi_N}.
+\]
+$h\to0$で$B(\Phi(r)-\Phi_N)\to1$、$h\sum\pi_j$は有界、$D_N\pi_N=e^{-\Phi_N}$は正の定数以上なので、$h\le h_0$で$\mathcal T_N\le C_4h$。よって端の項は$C_1C_4h^2$以下である。
+\end{proof}
+
+$\mathcal T_N=O(h)$は、面から$h/2$の所から出た粒が、平均して時間$O(h)$で吸収されることを言っている（大部分の道はすぐ吸収されるが、$h$に比例する確率で区間の奥まで入って長く残るので、平均は拡散の時間$h^2$ではなく$h$の大きさになる）。端の誤差の源は大きさ$O(h)$の流束で、それが時間$O(h)$しか残らないので、全体への影響は$O(h^2)$になる。距離を$h$にする誤りでは$\delta$が$O(1)$になり、同じ見積もりが$O(h)$を与えて、数値の1次と合う。
+
+両端が吸収のときも結論は同じである。左の吸収の率を足した行列を$Q'$、足した対角行列を$K\ge0$とすると$(-Q')^{-1}=(-Q)^{-1}-(-Q)^{-1}K(-Q')^{-1}$で、右辺の引く項の成分は非負だから、$(-Q')^{-1}$の成分は$(-Q)^{-1}$以下である。よって端の平均到達時刻は大きくならない。左端にも同じ議論を使う。消滅$k\ge0$を入れても同じ理由で成り立つ。クランク・ニコルソン法については、この証明の非負性の部分が使えないので、ここでは証明していない（\cref{sec:15-verify}の数値では2次である）。
+
+\textbf{反例（安定性を外す）}。反射端の純拡散で、陽解法を$D\Delta t/h^2=0.6$で進める。整合性は変わらないが、(H2)が破れる。固有値は$-\frac{4D}{h^2}\sin^2\frac{k\pi}{2N}$（$k=0,\dots,N-1$）で、$k=N-1$の成分の倍率は$h\to0$で$1-4\times0.6=-1.4$に近づく。初期値がこの成分を含み、その大きさが$h$の何乗か以上（ある定数$C>0$と$s$で$Ch^s$以上）であるとする。時刻を固定するとステップ数は$h^{-2}$に比例して増えるので、倍率の絶対値の$n$乗は$h$のどの冪よりも速く大きくなり、誤差は発散する。成分がもっと速く小さくなる初期値（ちょうど$0$の場合を含む）では厳密な計算では発散しないこともあるが、丸め誤差がこの成分に入る。
+
+\textbf{反例（整合性を外す）}。$D$の代わりに$2D$を使った指数適合は、劣保存で、陰解法は安定である。しかし$\tau$は$0$に近づかず、数値解は別の方程式の解に収束する。非負性、質量、安定性の検査はすべて通るので、厳密解との比較が欠かせない。
+
+\begin{pointbox}[ラックスの同値定理]
+線形の適切な初期値問題を整合的な差分で解くとき、収束と安定性は同値である。これがラックスの同値定理である\cite{laxrichtmyer1956}。\cref{thm:15-lax}はその片方向（安定なら収束）を、この章の問題で必要な形にして証明した。逆向き（すべての初期値で収束するなら安定）は、関数解析の一様有界性の原理を使うので、ここでは引用にとどめる。
+\end{pointbox}
+
+\section{ほかの方法}\label{sec:15-other}
+
+\subsection{スペクトル法}
+
+固有関数（または似た直交系）の有限個の和で解を表す方法を\emphx{スペクトル法}という。OU過程$\dd X=-X\,\dd t+\sqrt2\,\dd W$（定常分布は標準正規の密度$\pi$）では、\cref{thm:03-mehler}の展開を$n\le M$で打ち切ったものがそれである。$X_0=x_0$から
+\[
+p_M(t,y)=\pi(y)\sum_{n=0}^M\frac{e^{-nt}}{n!}\,\mathrm{He}_n(x_0)\,\mathrm{He}_n(y).
+\]
+各項は前進方程式の厳密な解なので、時間の誤差はない。$n\ge1$の$\mathrm{He}_n\pi$は積分が$0$だから、質量も正確に$1$である。しかし非負性は保たれない。$x_0=2$、$t=0.1$（厳密な密度の最大値は約$0.94$）の値は次のとおりである\ \Suuchi。
+\begin{center}\small
+\begin{tabular}{llllll}
+\toprule
+$M$ & $5$ & $10$ & $20$ & $40$ & $80$ \\
+\midrule
+$\min_yp_M$ & $-0.26$ & $-0.18$ & $-0.037$ & $-0.0061$ & $-0.00007$ \\
+$\max_y\abs{p_M-p}$ & $0.36$ & $0.19$ & $0.058$ & $0.0071$ & $0.00011$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+時刻が大きいほど$e^{-nt}$で高い項が消え、少ない項数で足りる。始まってすぐの鋭い密度は苦手である。固有関数が式で書けない一般の係数では、固有値問題そのものを数値で解くことになる。
+
+打ち切りの誤差は、この例では式で書ける。$p/\pi=\sum_ne^{-nt}\mathrm{He}_n(x_0)\mathrm{He}_n/n!$で、$\mathrm{He}_n/\sqrt{n!}$は$L^2(\pi)$の完全正規直交系（\cref{sec:08-ou}）だから、$t>0$で
+\begin{equation}\label{eq:15-specerr}
+\int_{\R}\frac{(p_M-p)^2}{\pi}\,\dd y=\sum_{n>M}\frac{e^{-2nt}\,\mathrm{He}_n(x_0)^2}{n!} .
+\end{equation}
+さらに、コーシー・シュワルツの不等式と$\int\pi=1$より、$\int\abs{p_M-p}\,\dd y$はこの右辺の平方根以下である。左辺が$t>0$で有限なのは、$p$の分散$1-e^{-2t}$が$\pi$の分散の2倍より小さく、$p^2/\pi$が可積分だからである。右辺の各項には$e^{-2nt}$が掛かるので、$t$が小さいと多くの項が効き、$x_0$が中心から遠いと$\mathrm{He}_n(x_0)$が大きくなる。$t\downarrow0$で解が点に集まるという\cref{sec:03-table}の明示解の性質が、有限個の和では表せないことの定量的な形である。
+
+\textbf{フーリエ型}。係数が定数なら、三角関数が固有関数になる。$[0,1]$で$b=0$、両端が反射なら
+\[
+p_M(t,x)=c_0+\sum_{n=1}^Mc_n\,e^{-Dn^2\pi^2t}\cos n\pi x,\qquad c_0=\int_0^1p_0\,\dd x,\quad c_n=2\int_0^1p_0\cos n\pi x\,\dd x
+\]
+とおく。各項は$\partial_tp=D\,\partial_x^2p$と両端の$\partial_xp=0$をみたすので、時間の誤差はない。$n\ge1$の余弦は積分が$0$だから、質量は正確に$c_0$である。\cref{reidai:15-cos}の初期値$1+\cos\pi x$では、$M\ge1$で厳密な解そのものになる。非負性はこちらも保たれない。全確率を$x=0$の1点に置くと$c_0=1$、$c_n=2$で、$M=1$なら$p_1(t,1)=1-2e^{-D\pi^2t}$となり、$t<(\log2)/(D\pi^2)$で負である。周期境界で$b,D$が定数なら、$e^{2\pi inx}$（$\abs n\le M$）を使い、$n$番目の係数に$e^{-(4\pi^2n^2D+2\pi inb)t}$を掛ける。係数が場所で変わると波数の違う成分が混ざるので、係数の常微分方程式を連立して解く。
+
+\subsection{有限要素法と粒子法}
+
+\emphx{有限要素法}（ガラーキン法）は、解を区分的な1次関数などの和で表し、方程式を試験関数に対して成り立たせる。1次元の等間隔の区分1次要素で$b,D$が定数なら、節点$i$の行は
+\[
+\frac h6(\dot p_{i-1}+4\dot p_i+\dot p_{i+1})=D\,\frac{p_{i+1}-2p_i+p_{i-1}}h-b\,\frac{p_{i+1}-p_{i-1}}2
+\]
+となる。右辺は中心差分の右辺の$h$倍である。左辺の行列を対角にまとめた形は中心差分と一致するので、\cref{prop:15-central}と同じ条件で非負性を失う。移流が強い問題では、風上の向きに重みをつける安定化が要る。多次元の曲がった領域を扱えるのが長所である。
+
+区分1次要素の行の係数は直接計算できる。節点$i$で$1$、隣の節点で$0$の折れ線を$\varphi_i$とすると、弱形式$\int\dot p\,\varphi_i=\int(bp-Dp')\varphi_i'$に$p=\sum_jp_j\varphi_j$を入れればよい。内側の節点では、$\int\varphi_j\varphi_i$は$j=i$で$2h/3$、$j=i\pm1$で$h/6$、$\int\varphi_j'\varphi_i'$は$j=i$で$2/h$、$j=i\pm1$で$-1/h$、$\int\varphi_j\varphi_i'$は$j=i\mp1$で$\pm1/2$、$j=i$で$0$である。
+
+\emphx{粒子法}は、確率微分方程式（SDE）の道を多数作り（PR4 第9章のオイラー・丸山法、PR4 定義9.2など）、その分布で密度を近似する。非負性と質量は作り方から自動で保たれ、次元が高くても使える。かわりに統計の誤差が$1/\sqrt{M}$（$M$は道の数）でしか減らず、密度の形は推定の平滑化に左右される。
+
+粒子から密度を作るときは、区画に入った数を数える（ヒストグラム）。$X_1,\dots,X_M$が独立で密度$p$に従い、$p$が$C^2$級で$\abs p\le M_0$、$\abs{p''}\le M_2$とする。中心$c$、幅$w$の区画$I$に入る割合を$w$で割った$\hat p$の平均は$\int_Ip/w$、分散は$P(X\in I)\{1-P(X\in I)\}/(Mw^2)$である。中心のまわりの対称性で1次の項が消えるので
+\[
+E\bigl[(\hat p-p(c))^2\bigr]\le\Bigl(\frac{M_2w^2}{24}\Bigr)^2+\frac{M_0}{Mw} .
+\]
+第1項（偏りの2乗）は区画を狭くすると減り、第2項（分散）は増える。上界を最小にする幅は$w\propto M^{-1/5}$で、平均2乗誤差は$M^{-4/5}$の大きさになる。平均の推定の$M^{-1}$より遅く、次元$d$ではさらに遅くなる。区画の中心以外の点では偏りが$w$の1次になり、もっと遅い。粒子法でオイラー・丸山法を使うと、これに時間の離散化の偏りが加わる。
+
+\begin{center}\small
+\begin{tabular}{L{30mm}L{58mm}L{60mm}}
+\toprule
+方法 & 長所 & 短所 \\
+\midrule
+有限体積法（指数適合） & 質量、非負性、定常解が構造として保たれる。低次元で速い & 次元が増えると格子の点が$N^d$で増える。2次の精度まで \\
+有限要素法 & 領域の形が自由。高次の要素が使える & 非負性は一般に保たれない。移流優位で安定化が要る \\
+スペクトル法 & 滑らかな解で誤差が非常に速く減る。固有関数が分かれば時間の誤差なし & 非負でない。鋭い密度、複雑な係数や領域が苦手 \\
+粒子法 & 非負と質量が自動。高次元で使える。実装が簡単 & 統計誤差が遅くしか減らない。まれな事象が苦手 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{粒子法との比較の実験}
+
+$\dd X=-X\,\dd t+\dd W$、$X_0=1$、$\eta=P(X_1>\frac12)$を比べた。厳密には$X_1\sim\Normal(e^{-1},(1-e^{-2})/2)$で$\eta=0.420374$である。オイラー・丸山法の$Y_n$も正規分布に従い、平均$(1-h)^n$、分散$h\sum_{k<n}(1-h)^{2k}$が分かるので、離散化の誤差$\eta_h-\eta$を厳密に計算でき、推定値$-\eta_h$が純粋な統計誤差になる。合格の基準（3つの刻みすべてで統計誤差が標準誤差の$3.5$倍以内）、シード$20261226$、道の数$M=400000$は、実行の前に\texttt{verify/sim\_ch15.py}に書いた\ \Suuchi。95\%信頼区間（推定値$\pm1.96\times$標準誤差）は後から加えた。
+\begin{center}\small
+\begin{tabular}{llllll}
+\toprule
+$h$ & 推定値 & 95\%信頼区間 & 離散化の誤差$\eta_h-\eta$ & 統計の誤差 & 標準誤差 \\
+\midrule
+$0.2$ & $0.40371$ & $[0.4022,\,0.4052]$ & $-0.0170$ & $+0.0004$ & $0.0008$ \\
+$0.1$ & $0.41132$ & $[0.4098,\,0.4128]$ & $-0.0084$ & $-0.0006$ & $0.0008$ \\
+$0.05$ & $0.41592$ & $[0.4144,\,0.4174]$ & $-0.0042$ & $-0.0003$ & $0.0008$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+結果は合格だった。3つの区間はどれも$\eta_h$を含む。厳密に計算した離散化の誤差は$h$にほぼ比例し（$h=0.025$の値$-0.0021$を加えた4段階の両対数回帰の傾きは$1.01$）、$h=0.05$でも標準誤差の約5倍ある。弱い意味の1次（PR4 定理9.12）と同じ形だが、指示関数は定理の滑らかさの仮定の外なので、ここでは観察である。同じ量を指数適合の有限体積法（$[-6,6]$、$x=\frac12$が面になる格子、時刻$0.2$の厳密な密度から）で求めると、誤差は$N=120$で$+0.00057$、$N=240$で$+0.00014$だった。この1次元の例では、格子の方法のほうがはるかに正確である。
+
+\section{2次元への広げ方と非対角の拡散}\label{sec:15-2d}
+
+2次元でも、セルの4つの面に流束を置けば\cref{thm:15-mass}と同じ打ち消し合いで質量が保たれる。拡散行列$a$が対角なら、各方向に1次元の指数適合を使うと隣への率がすべて正になり、\cref{thm:15-positive}から非負性も保たれる。非対角の成分があると話が変わる。
+
+具体的には、格子$(i,j)$のセルに$P_{ij}$を置き、$x$方向の面には$x$方向の指数適合の流束、$y$方向の面には$y$方向の流束を置く。$\dd P_{ij}/\dd t=-(J^x_{i+1/2,j}-J^x_{i-1/2,j})/h_x-(J^y_{i,j+1/2}-J^y_{i,j-1/2})/h_y$を全部のセルで加えると、向きごとに打ち消し合う。行列$Q$は2つの1次元の行列を重ねたもので、対角以外は非負、列の和は端の反射で$0$になる。
+
+定数の$a=\begin{pmatrix}1&c\\c&1\end{pmatrix}$（$0<\abs c<1$）で、混合微分$c\,\partial_{xy}p$を中心差分$c\{p_{++}-p_{+-}-p_{-+}+p_{--}\}/(4h^2)$で置くと、斜めの4つの隣の係数は$\pm c/(4h^2)$で、そのうち2つは負である。(M1)が破れるので、ある非負の初期値で負の値が出る。
+
+斜めの隣を片側だけ使う7点の形にすると直せる場合がある。$c=a_{12}>0$なら、東西に$(a_{11}-a_{12})/(2h^2)$、南北に$(a_{22}-a_{12})/(2h^2)$、北東と南西に$a_{12}/(2h^2)$の係数を置く（中心は和の符号を変えた値）。2次の展開で$\frac12a_{11}\partial_{xx}+a_{12}\partial_{xy}+\frac12a_{22}\partial_{yy}$になり、$a_{12}\le\min(a_{11},a_{22})$なら隣の係数はすべて非負である。しかし$a=\begin{pmatrix}4&1.5\\1.5&1\end{pmatrix}$は正定値だがこの条件をみたさず、南北の係数が負になる。より遠い隣を使う工夫はあるが、この章では扱わない。次元が$4$以上になると、格子の点の数$N^d$のために格子の方法自体が使いにくく、粒子法や低ランクの近似に頼ることになる。
+
+\section{検証の方法}\label{sec:15-verify}
+
+数値のプログラムは、答えの分かる場合で検査してから使う。次の7つの検査と合格の基準を、\texttt{verify/check\_ch15.py}の冒頭に書いてから走らせた。ただしV2の対照の値$-0.1$は、設計の段階の値を再現する試し計算を見た後で決めた。さらに後から、収束次数は「4段階以上の$h$（または$\Delta t$）の両対数回帰の傾きが、理論値から$0.15$以内」という条件も加えた。表の次数はこの傾きである。V5はこの条件で当初は不合格だったので、経緯を表の後に書く。
+\begin{center}\small
+\begin{longtable}{L{26mm}L{62mm}L{60mm}}
+\caption{7つの検査}\label{tab:15-verify}\\
+\toprule
+検査 & 合格の基準 & 結果 \\
+\midrule
+\endfirsthead
+\toprule
+検査 & 合格の基準 & 結果 \\
+\midrule
+\endhead
+V1 質量 & 反射端・消滅なしで$\abs{h\sum P-1}\le10^{-10}$ & 中心差分も指数適合も合格 \\
+V2 非負性 & 指数適合は$\min P\ge-10^{-14}$。中心差分（\cref{sec:15-neg}の格子）は$\min P<-0.1$（対照） & 指数適合は$0$以上（陰解法は$\Delta t=100$でも）。中心差分は$-0.185$ \\
+V3 定常解 & ボルツマン分布で指数適合の流束$\le10^{-12}$。第5章の密度との$L^1$誤差の次数$1.8$〜$2.2$ & 流束$2.3\times10^{-15}$（中心差分は$0.21$）。次数$2.00$ \\
+V4 収束次数 & 空間$1.8$〜$2.2$、時間は陰解法$0.85$〜$1.15$、クランク・ニコルソン$1.8$〜$2.2$ & 空間$2.00$、時間$0.99$と$2.00$ \\
+V5 平均到達時刻 & 第10章の二重積分との誤差の次数$1.8$〜$2.2$、相対誤差$\le10^{-3}$ & 次数$1.96$（細かい4段階。当初の4段階では$1.80$）、相対誤差$6\times10^{-7}$ \\
+V6 固有値 & OU過程の固有値$1,2,3$の誤差の次数$\ge1.8$ & 次数$1.97$〜$1.99$ \\
+V7 収支 & $\abs{S+O+K-1}\le10^{-10}$、$S$は非増加 & $10^{-14}$以下で合格 \\
+\bottomrule
+\end{longtable}
+\end{center}
+\textbf{V3}は、二重井戸$\Phi=4U$、$D=1$で調べた。$[-3,3]$では端の密度がほぼ$0$で正規化の中点の和が非常に正確になり、次数を測れない。そこで端にも密度が残る区間$[-1.2,0.9]$で測った（$N=21,42,84,168$）。この2つの区間は、最初から検算のプログラムに入れた。
+
+\textbf{V4}では空間と時間を分ける。空間の誤差は、時間の刻みを十分小さくして$N$を4段階に変える。時間の誤差は、同じ格子の半離散の解（行列指数関数で計算）を基準にして$\Delta t$を4段階に変えると、空間の誤差が混ざらない。OU過程$\dd X=-X\,\dd t+\dd W$、$X_0=1$を、厳密な密度から時刻$0.5\to1.5$、区間$[-6,6]$で解いた。$N=60,120,240,480$の$L^1$誤差は指数適合が$3.66\times10^{-3}$、$9.10\times10^{-4}$、$2.27\times10^{-4}$、$5.68\times10^{-5}$、中心差分がその約$1.9$倍だった（\cref{fig:15-order}）。このドリフトは穏やかで、密度のある範囲ではセルペクレ数が$2$よりずっと小さいので、両者の差は小さい（$N=60$では端の近くで$2$を少し超えるが、そこの密度はほぼ$0$である）。指数適合の利点は、強いドリフトと粗い格子で出る。両端吸収（定数ドリフト$1$、区間$(0,1)$、\cref{thm:03-eigen}）では$N=20$〜$160$で次数$2.00$、吸収の流束の距離を$h$にする誤りを入れると$0.99$になった。
+
+\textbf{厳密解がないとき}。格子の幅を$3$分の1ずつにすると、粗い格子の中心は細かい格子の中心に含まれる。誤差が$u_h=u+Ch^2+o(h^2)$の形に展開できると仮定すれば、$u_h-u_{h/3}=\frac89Ch^2+o(h^2)$なので、隣り合う2つの差の比の$\log_3$が次数を与える。上のOU過程を$N=60,180,540$で解くと、差の$L^1$ノルムは$3.25\times10^{-3}$と$3.60\times10^{-4}$で、次数は$2.00$になった。さらに$N=1620$を加えると次の差は$3.99\times10^{-5}$で、3つの差の回帰でも次数は$2.00$である。この方法は、解が正しい方程式に収束していることまでは保証しない（\cref{sec:15-converge}の整合性の反例でも次数は出る）。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{第1版/figs/ch15_order.pdf}
+\caption{左は空間の誤差（$h$に対して）。右は時間の誤差（$\Delta t$に対して、$N=240$）。図中の英語は、space errorが空間の誤差、time error (same h)が同じ格子で測った時間の誤差、exp.\ fittingが指数適合、centralが中心差分、implicitが陰解法、Crank--Nicolsonがクランク・ニコルソン法、slope 1、slope 2が傾き1、2の参考線}\label{fig:15-order}
+\end{figure}
+
+平均到達時刻の離散版が、なぜ$Q^\top\mathcal T=-\mathbf 1$で計算できるのかを確かめておく。
+
+\begin{meidai}[離散の平均到達時刻]\label{prop:15-mfpt}
+(H1) $Q$は指数適合で、左端が反射、右端が吸収、$k=0$。$\mathcal T_j=\int_0^\infty h\sum_iP_i(t)\,\dd t$（$P(0)=e_j/h$から出る半離散の解）とする。このとき積分は有限で、$\mathcal T=(\mathcal T_j)$は$Q^\top\mathcal T=-\mathbf 1$をみたし、この方程式の解はただ1つである。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$Qv=0$とすると、\cref{thm:15-stationary}の反例の計算（左端から流束が$0$、右端の流出が$0$）より$v=0$なので、$Q$は可逆である。\cref{prop:15-cn}(b)の証明より$Q$は実の固有値をもつ対称行列に相似で、固有値は$0$以下、可逆なので負である。よって$e^{tQ}\to0$（指数的）で、$\int_0^\infty e^{tQ}\,\dd t=-Q^{-1}$（$\frac{\dd}{\dd t}e^{tQ}=Qe^{tQ}$を積分する）。$h\sum_iP_i(t)=\sum_i(e^{tQ})_{ij}$だから$\mathcal T_j=\sum_i(-Q^{-1})_{ij}$、すなわち$\mathcal T^\top=-\mathbf 1^\top Q^{-1}$。転置して$Q^\top\mathcal T=-\mathbf 1$。$Q^\top$も可逆なので解は1つである。
+\end{proof}
+
+セルの番号を状態とするマルコフ連鎖で言えば、$\mathcal T_j$はセル$j$から吸収されるまでの平均時間そのものである。連続の問題の「生存確率を時間で積分すると平均到達時刻」という関係が、そのまま行列で成り立っている。
+
+吸収の端の置き方の影響は、表にすると分かりやすい（$L^1$誤差）。
+\begin{center}\small
+\begin{tabular}{llllll}
+\toprule
+$N$ & $20$ & $40$ & $80$ & $160$ & 次数 \\
+\midrule
+面まで$h/2$（正しい） & $7.3\times10^{-4}$ & $1.8\times10^{-4}$ & $4.6\times10^{-5}$ & $1.1\times10^{-5}$ & $2.00$ \\
+距離を$h$とする（誤り） & $4.0\times10^{-2}$ & $2.0\times10^{-2}$ & $1.0\times10^{-2}$ & $5.1\times10^{-3}$ & $0.99$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+誤りのほうも格子を細かくすれば厳密解に近づくので、「細かくすると値が落ち着く」という確認だけでは見つからない。次数が期待と違うことが手がかりになる。
+
+\textbf{V5}は、後退側の離散方程式$Q^\top\mathcal T=-\mathbf 1$（\cref{enshu:15-C1}）で平均到達時刻を求める。二重井戸$U=x^4/4-x^2/2$、$D=\frac14$で$-1$から出て$0$で吸収し、左は$-3$の近くで反射させた。\cref{thm:10-natural}の二重積分の値は$5.7434$である。格子は$h=2/(2k+1)$にとり、次数は実際の$h$の比で計算した。当初の$k=10,20,40,80$の誤差は$2.0\times10^{-3}$、$6.7\times10^{-4}$、$1.9\times10^{-4}$、$5.1\times10^{-5}$で、回帰の傾きは$1.80$だった。理論値$2$とのずれ$0.20$は$0.15$を超えるので、上の条件では不合格である。隣り合う次数は$1.61$、$1.84$、$1.92$と細かくするほど$2$に近づくので、粗い格子がまだ$h^2$の振る舞いになっていないと考えた。そこで$k=160,320$を足した。誤差は$1.3\times10^{-5}$、$3.3\times10^{-6}$（隣り合う次数は$1.96$、$1.98$）で、細かい4段階の回帰の傾きは$1.96$となり条件をみたす。ただし、これは結果を見てから格子の組を変えた判定である。\textbf{V6}の固有値は、$N=30$で$0.948,1.848,2.702$、$N=240$で$0.9992,1.9975,2.9950$だった（厳密には$1,2,3$、\cref{sec:08-ou}）。\textbf{V7}は、両端吸収に消滅率$k=1$と$k=4x^2$を入れて確かめた。定数の消滅では、厳密解が$e^{-t}$を掛けるだけであることも照合した（$L^1$誤差$9\times10^{-6}$）。
+
+\section{コード}\label{sec:15-code}
+
+この章の計算の中心は次の関数で、\texttt{verify/fv\_ch15.py}と同じものである。\texttt{operator}は$\Phi$、$D$、区間、セルの数から$Q$を作り、\texttt{march}は$\theta$法で時間を進める。陽解法は$P\leftarrow P+\Delta t\,QP$の1行でよい。
+
+{\footnotesize
+\begin{verbatim}
+import numpy as np
+import scipy.sparse as sp
+from scipy.sparse.linalg import splu
+
+def bern(z):                      # B(z) = z / (exp(z) - 1), B(0) = 1
+    z = np.asarray(z, float)
+    out = np.asarray(1.0 - z / 2)
+    big = np.abs(z) > 1e-8
+    with np.errstate(over="ignore"):
+        out[big] = z[big] / np.expm1(z[big])
+    return out
+
+def operator(Phi, D, l, r, N, scheme="sg", ends=("refl", "refl"), kill=None):
+    """dP/dt = Q P for dp/dt = -dJ/dx - k p,  J = -(D p)' - D p Phi'."""
+    h = (r - l) / N
+    x = l + h * (np.arange(N) + 0.5)
+    Dx, dP = D(x) * np.ones(N), np.diff(Phi(x))
+    if scheme == "sg":            # J_{i+1/2} = lam[i] P[i] - mu[i] P[i+1]
+        lam = Dx[:-1] * bern(dP) / h
+        mu = Dx[1:] * bern(-dP) / h
+    else:                         # central difference
+        lam = Dx[:-1] * (1 - dP / 2) / h
+        mu = Dx[1:] * (1 + dP / 2) / h
+    diag = np.zeros(N)
+    diag[:-1] -= lam / h
+    diag[1:] -= mu / h
+    out = np.zeros((2, N))        # outflow rates through the two ends
+    if ends[0] == "abs":          # absorbing face at distance h/2
+        out[0, 0] = 2 * Dx[0] * bern(Phi(np.array([l])) - Phi(x[:1]))[0] / h**2
+    if ends[1] == "abs":
+        out[1, -1] = 2 * Dx[-1] * bern(Phi(np.array([r])) - Phi(x[-1:]))[0] / h**2
+    k = np.zeros(N) if kill is None else kill(x) * np.ones(N)
+    diag -= out[0] + out[1] + k
+    Q = sp.diags([lam / h, diag, mu / h], [-1, 0, 1], format="csc")
+    return x, h, Q, out, k
+
+def march(Q, P, dt, steps, theta=1.0):
+    """(I - theta dt Q) P_new = (I + (1 - theta) dt Q) P_old."""
+    I = sp.identity(Q.shape[0], format="csc")
+    A = splu((I - theta * dt * Q).tocsc())
+    R = (I + (1 - theta) * dt * Q).tocsr()
+    for _ in range(steps):
+        P = A.solve(R @ P)
+    return P
+\end{verbatim}
+}
+\texttt{lam}と\texttt{mu}は本文の$h\rho_i$と$h\mu_{i+1}$である。\texttt{Phi}は配列を受け取る関数、\texttt{D}と\texttt{kill}は配列か定数を返す関数にする。
+
+使い方の例を1つ挙げる。$\Phi=x^4-2x^2$、$D=1$の二重井戸を、一様な密度から陰解法で時刻$10$まで進める。
+
+{\footnotesize
+\begin{verbatim}
+Phi = lambda x: x**4 - 2 * x**2
+x, h, Q, out, k = operator(Phi, lambda x: 1.0, -2.5, 2.5, 100)
+P = march(Q, np.ones(100) / 5, 0.01, 1000)
+pe = np.exp(-Phi(x)); pe /= h * pe.sum()
+print(h * P.sum(), P.min() > 0, h * np.abs(P - pe).sum())
+\end{verbatim}
+}
+出力は質量$1$（丸め誤差の範囲）、\texttt{True}、誤差$10^{-10}$未満である。最後の値が小さいのは、この井戸が浅く緩和が速いことと、指数適合の定常解が\cref{thm:15-stationary}の形になることによる。連続の定常密度との差ではなく、同じ中点の和で正規化した格子の値との差を見ていることに注意する。
+
+\begin{summarybox}
+\textbf{流束の形}にすると、面の流束を何にしても質量の収支が和の打ち消し合いで成り立つ。吸収の端は面に置き、中心からの距離は$h/2$。\textbf{非負性}：半離散の解がすべての非負の初期値で非負であることは、$Q$の対角以外が非負であることと同値。反射端の中心差分では、$D>0$のもとで全部の面の$\abs{\Delta\Phi_i}\le2$と同値。\textbf{指数適合}は強いドリフトでも率が正で、反射端・消滅なし・正確な$\Phi_i$なら離散の定常解は$e^{-\Phi_i}/D_i$に比例し、滑らかな$q,\beta$で流束は2次。\textbf{時間}：劣保存な$Q$で、陽解法は$\Delta t\max\abs{Q_{jj}}\le1$で非負かつ$L^1$安定、陰解法は任意の$\Delta t$で非負かつ$L^1$安定。クランク・ニコルソン法は$\Delta t\max\abs{Q_{jj}}\le2$なら非負（十分条件）。詳細釣り合いがあれば重みつき$L^2$で任意の$\Delta t$で安定だが、非負とは限らない。\textbf{収束}：安定性と整合性から出る。反射端の指数適合は、滑らかな解に対し$L^1$で$O(h^2+\Delta t^m)$（陰解法$m=1$、クランク・ニコルソン法$m=2$は刻みの条件つき）。吸収端の指数適合も、陰解法では$h$が小さければ$O(h^2+\Delta t)$（端の誤差は時間$O(h)$で吸収されて消える）。クランク・ニコルソン法の吸収端の2次は数値で見ただけである。
+
+\textbf{訳語}：有限体積法（finite volume method）、数値流束（numerical flux）、セルペクレ数（cell Péclet number）、風上差分（upwind difference）、指数適合（exponential fitting）、陽解法・陰解法（explicit / implicit method）、M行列（M-matrix）、整合性（consistency）、安定性（stability）、打ち切り誤差（truncation error）、スペクトル法（spectral method）、有限要素法（finite element method）、粒子法（particle method）。
+\end{summarybox}
+
+\section{演習}\label{sec:15-ex}
+
+\begin{enshu}\label{enshu:15-A1}\Nan{A}（目安8分。道具：\cref{eq:15-cfl}）\quad
+$b=4$、$D=0.5$、$h=0.5$とする。(1) セルペクレ数と中心差分の非負性を調べよ。(2) 指数適合の陽解法で、内側のセルが非負を保つ$\Delta t$の上限を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:15-A2}\Nan{A}（目安8分。道具：\cref{thm:15-mass,thm:15-explicit}）\quad
+反射端の3セル（$h=1$）で、率が$\rho_1=2$、$\mu_2=1$、$\rho_2=1$、$\mu_3=1$とする。行列$Q$を書き、$P^0=(0,1,0)$を$\Delta t=0.25$の陽解法で1ステップ進め、質量と非負性を確かめよ。この刻みは非負性の条件をみたすか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:15-A3}\Nan{A}（目安10分。道具：\cref{eq:15-implicit,eq:15-cn}）\quad
+2セルで$Q=\begin{pmatrix}-1&1\\1&-1\end{pmatrix}$、$P^0=(1,0)$とする。$\Delta t=2$で、陰解法とクランク・ニコルソン法の1ステップ後を求めよ。厳密な半離散の解と比べて、どこがおかしいかを述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:15-B1}\Nan{B}（目安20分。道具：\cref{thm:15-stationary}）\quad
+$D=1$、$b=4$の定数ドリフトで、$[0,1]$を$N=8$に分ける（反射端）。(1) 指数適合の定常解の隣り合う比を求め、連続の定常密度と比べよ。(2) 中心差分の比を求めて比べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:15-B2}\Nan{B}（目安20分。道具：\cref{thm:15-explicit}）\quad
+ドリフトなし、$D$が定数で、$(0,1)$の両端が吸収、セルは$N\ge2$個とする。(1) 各列の$\abs{Q_{jj}}$を求めよ。(2) 陽解法が非負性を保つ必要十分な$\Delta t$の範囲を求めよ。(3) $\Delta t=h^2/(2D)$では何が起こるか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:15-B3}\Nan{B}（目安25分。道具：\cref{thm:15-explicit}）\quad
+反射端の2セルで$\rho_1=1$、$\mu_2=\frac14$、$\Delta t=0.5$とする。(1) $Q\pi=0$をみたし、$\pi_1+\pi_2=1$となる$\pi$を求めよ。(2) $P=(\frac12,\frac12)$を陽解法で1ステップ進め、普通の最大値と$P_i/\pi_i$の最大値の変化を調べよ。(3) $T_{\Delta t}^\top$（$T_{\Delta t}=I+\Delta t\,Q$）が普通の最大値を増やさない理由を述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:15-B4}\Nan{B}（目安30分。実装。道具：\cref{sec:15-code}のコード）\quad
+\cref{sec:15-neg}の問題（$\Phi=(x^4/4-x^2/2)/0.1$、$D=1$、$[-3.05,3.05]$、$N=61$、$x=1.5$のセルに$10$、反射端）を、中心差分と指数適合で解け。陽解法の刻みは$\Delta t=4\times10^{-6}$、$20000$ステップとする。各ステップの最小値の最小、最後の質量、ボルツマン分布$e^{-\Phi_i}$を入れた流束の最大の絶対値（$e^{-\Phi_i}$の最大で割る）を報告せよ。期待される出力と、合格の基準も書け。
+\end{enshu}
+
+\begin{enshu}\label{enshu:15-B5}\Nan{B}（目安30分。実装。道具：\cref{thm:15-lax}）\quad
+$\dd X=-X\,\dd t+\dd W$、$X_0=1$を、厳密な密度から時刻$0.5\to1.5$、区間$[-6,6]$（両端は反射、初期値はセルの中心の値）で指数適合とクランク・ニコルソン法（$\Delta t=2.5\times10^{-4}$）で解き、$N=60,120,240,480$の$L^1$誤差と次数を求めよ。次に$N=240$で、半離散の解（行列指数関数）を基準に、陰解法とクランク・ニコルソン法の$\Delta t=0.1,0.05,0.025,0.0125$の次数を求めよ。合格の基準を先に書け。
+\end{enshu}
+
+\begin{enshu}\label{enshu:15-C1}\Nan{C}（目安50分。10点）\quad
+指数適合で、左端が反射、右端が吸収、$k=0$の行列$Q$を考える。(1) $Q^\top\mathcal T=-\mathbf 1$（右辺は全成分が$-1$）の解が
+\[
+\mathcal T_i=\sum_{k=i}^N\frac{h\sum_{j\le k}\pi_j}{\pi_k\lambda_k},\qquad\pi_j=\frac{e^{-\Phi_j}}{D_j},\quad\lambda_k=h\rho_k\ (k<N),\quad\lambda_N=h\kappa^+
+\]
+であることを示せ。(2) $D$が定数で$\Phi\in C^2[l,r]$のとき、$x_i\to x$となる$i$をとると、$h\to0$で$\mathcal T_i$が$\int_x^r\frac{e^{\Phi(y)}}D\int_l^ye^{-\Phi(z)}\,\dd z\,\dd y$に収束することを示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:15-C2}\Nan{C}（目安50分。10点。実装を含む）\quad
+指数適合の劣保存行列$Q$（両端吸収、$k\ge0$）のクランク・ニコルソン法で、$\bar P^m=(P^m+P^{m-1})/2$とする。(1) $S^n+\sum_{m\le n}\Delta t\,h\sum_j\kappa_j\bar P^m_j=S^0$を示せ。(2) $S^n$が非増加となる十分条件を与えよ。(3) 条件が破れて非増加でなくなる例を1セルで作れ。(4) $(0,1)$、$D=\frac12$、$\Phi=-2x$、$k=4x^2$、$N=50$で実装し、陰解法と収支の残差を比べよ。初期値は$x=0.29$のセル（第15セル）に$1/h$を置き、$\Delta t=0.01$で$60$ステップ進める。
+\end{enshu}
