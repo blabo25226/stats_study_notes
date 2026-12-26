@@ -391,5 +391,11 @@ a = np.linspace(0, T_, 200001)
 fa = vc / (T_ * (1 - vc * a))
 check("age free", abs(np.sum((fa[1:] + fa[:-1]) / 2) * (a[1] - a[0]) - 1) < 1e-6)
 
+# 細胞周期の混合の例
+pc, mu_c, qc = 0.5, 30.0, 0.1
+EL = (1 - pc) * mu_c + pc * 2 * mu_c
+VL = (1 - pc) * mu_c ** 2 + pc * 4 * mu_c ** 2 - EL ** 2
+check("cell cycle fano", close(1 + qc * VL / EL, 1.5) and close(VL, pc * (1 - pc) * mu_c ** 2))
+
 print("FAILED" if FAIL else "ALL OK", len(FAIL))
 sys.exit(1 if FAIL else 0)

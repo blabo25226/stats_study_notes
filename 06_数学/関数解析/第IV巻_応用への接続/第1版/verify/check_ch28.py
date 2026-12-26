@@ -414,5 +414,49 @@ for m in [1, 2, 4, 8, 16]:
     errs.append(np.linalg.norm(block_project(X_, np.full(16, 1 / 16), bl) - X_))
 ok("C7 monotone", all(a_ >= b_ - 1e-12 for a_, b_ in zip(errs, errs[1:])) and errs[-1] < 1e-12)
 
+# D2: 不一致原理の最悪の雑音(対角の例 sigma_k=1/k, x=e_1)。誤差/sqrt(delta) が下から抑えられる
+for k in [10, 100, 1000]:
+    d, tau = 1.0 / k**2, 1.1
+    res = lambda a: np.hypot(a / (1 + a), a * d / (d + a))
+    lo, hi = 1e-14, 1.0
+    for _ in range(200):
+        mid = np.sqrt(lo * hi)
+        lo, hi = (mid, hi) if res(mid) < tau * d else (lo, mid)
+    errk = d**1.5 / (d + lo) - 0.0  # x_k=0
+    err1 = lo / (1 + lo)
+    ok(f"D2 worst case k={k}", np.hypot(errk, err1) / np.sqrt(d) > 0.3)
+
+# B4: 打ち切り番号の最適値は floor(s^{-1/3})
+for s_ in [0.3, 0.01, 3e-4]:
+    n_ = np.arange(0, 400)
+    j_ = np.arange(1, 200001, dtype=float)
+    tail = np.concatenate([np.cumsum((j_**-4)[::-1])[::-1]])
+    F = np.array([s_**2 * n * (n + 1) * (2 * n + 1) / 6 + tail[n] for n in n_])
+    ok(f"B4 optimal n s={s_}", int(n_[np.argmin(F)]) == int(np.floor(s_ ** (-1 / 3))))
+
+# D4: 一個抜き残差の公式と、tau^2 を消去した周辺尤度
+Xd = np.sort(rng.uniform(size=7))
+Kd = np.exp(-np.abs(Xd[:, None] - Xd[None, :]) / 0.3)
+yd = rng.normal(size=7)
+rho_ = 0.2
+Mi = np.linalg.inv(Kd + rho_ * np.eye(7))
+loo = []
+for i in range(7):
+    m_ = np.arange(7) != i
+    c_ = np.linalg.solve(Kd[np.ix_(m_, m_)] + rho_ * np.eye(6), yd[m_])
+    loo.append(yd[i] - Kd[i, m_] @ c_)
+ok("D4 loo formula", np.allclose(loo, (Mi @ yd) / np.diag(Mi)))
+that = yd @ Mi @ yd / 7
+
+
+def ll(t2):
+    S = t2 * (Kd + rho_ * np.eye(7))
+    return -0.5 * np.linalg.slogdet(S)[1] - 0.5 * yd @ np.linalg.solve(S, yd)
+
+
+ok("D4 tau2 maximizer", ll(that) > ll(that * 1.01) and ll(that) > ll(that * 0.99))
+close("D4 profile likelihood", ll(that),
+      -3.5 * np.log(that) - 0.5 * np.linalg.slogdet(Kd + rho_ * np.eye(7))[1] - 3.5)
+
 print(f"{N} checks, {len(FAIL)} failed")
 sys.exit(1 if FAIL else 0)

@@ -140,9 +140,11 @@ assert sp.solve(-2 * q + q + 1, q) == [1]
 
 # 標本数の例題。付表の値（4桁）と正確な値の両方で
 assert round(norm.sf(3), 4) == 0.0013 and round(norm.sf(2), 4) == 0.0228
-close(100 * 0.0013 + 2 * 0.0228, 0.1756, 1e-12)
-assert 100 * norm.sf(3) + 2 * norm.sf(2) < 0.19
-assert 340 < (0.5 - 2 * 0.0228) / 0.0013 < 360
+assert norm.sf(3) <= 0.00135 and norm.sf(2) <= 0.02285
+close(100 * 0.00135 + 2 * 0.02285, 0.1807, 1e-12)
+assert 100 * norm.sf(3) + 2 * norm.sf(2) <= 0.1807
+assert int(np.ceil((0.5 - 2 * 0.02285) / 0.00135)) == 337
+assert 740 < 1 / 0.00135 and 1 / 0.00125 <= 800 + 1e-9
 # 期待値の分解 E[X; F^c] = e^{mu t} P(Z<-k)
 t, k = 25.0, 2.0
 w = t - k * np.sqrt(t)  # sigma=1
@@ -183,6 +185,24 @@ V_ = lambda y: _q(lambda z: z**2 * np.exp(-z**2), 0, abs(y), epsabs=1e-14, epsre
 for x_ in [0.4, 1.1]:
     close(Lnum(V_, lambda y: -y + y**3, lambda y: y, x_, h=1e-3), 0.0, 1e-4)
 assert [round(1 / norm.sf(v)) for v in (0, 2, 3)][:2] == [2, 44]
-close(1 / 0.0013, 770, 2e-2)
+
+# (H1)の上からの評価を外した反例：V=|x|exp(x^2/2) で LV=-V
+for x_ in pts:
+    V_ = lambda y: abs(y) * np.exp(y * y / 2)
+    close(Lnum(V_, lambda y: -y / (1 + y * y), lambda y: 0, x_), -V_(x_))
+    assert V_(x_) >= abs(x_)
+    # (H2)を外した例：xdot=x, V=x^2
+    close(Lnum(lambda y: y * y, lambda y: y, lambda y: 0, x_), 2 * x_**2)
+    # V=|x| の g=sigma V'/V（線形では sigma、演習7.2では 1）
+    close(x_ * (abs(x_ + 1e-6) - abs(x_ - 1e-6)) / 2e-6 / abs(x_), 1.0)
+# 演習B3(3)：N(t,t) から抽出して重みを掛けた値は定数 e^{t/4}
+t = 25.0
+for w_ in [10.0, 25.0, 40.0]:
+    ratio = norm.pdf(w_, 0, np.sqrt(t)) / norm.pdf(w_, t, np.sqrt(t))
+    close(np.log(ratio), -w_ + t / 2, 1e-9)
+    close(np.log(ratio) - t / 4 + w_, t / 4, 1e-9)
+# 乱数実験の割合の95%信頼区間
+half = 1.96 * np.sqrt(0.025 * 0.975 / 400)
+assert round(0.025 - half, 3) == 0.01 and round(0.025 + half, 3) == 0.04
 
 print("check_ch07: all assertions passed")

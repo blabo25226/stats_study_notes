@@ -335,5 +335,40 @@ for x0, T in ((0.7, 1.5), (-1.2, 0.4)):
     check("C2 mean", close(p_ * (x0 + T) + (1 - p_) * (x0 - T), x0 + T * math.tanh(x0)))
 check("B1", close(100 * (3 / 2) ** 2, 225))
 
+# ---- 14. 追加の例題 ----
+def gbm_diff2(h, mu=0.5, nu=0.5):
+    cc, dd, n = 1 + mu * h, 1 + 2 * mu * h, round(1 / (2 * h))
+    return (cc ** 2 + nu ** 2 * h) ** (2 * n) - 2 * (cc ** 2 * dd + 2 * cc * nu ** 2 * h) ** n + (dd ** 2 + 2 * nu ** 2 * h) ** n
+
+
+# ガウス・エルミート求積で1段の3つの期待値を別に確かめる
+zz, ww = np.polynomial.hermite_e.hermegauss(8)
+ww = ww / ww.sum()
+h_ = 0.125
+f1 = (1 + 0.5 * h_ + 0.5 * math.sqrt(h_) * zz)
+fine = np.outer(f1, f1)
+coarse = 1 + h_ + 0.5 * math.sqrt(h_) * (zz[:, None] + zz[None, :])
+W2 = np.outer(ww, ww)
+vals = [(W2 * fine ** 2).sum(), (W2 * fine * coarse).sum(), (W2 * coarse ** 2).sum()]
+check("gbm exact diff", close(vals[0] ** 4 - 2 * vals[1] ** 4 + vals[2] ** 4, gbm_diff2(0.125)))
+d8, d32, d128 = gbm_diff2(1 / 8), gbm_diff2(1 / 32), gbm_diff2(1 / 128)
+print("gbmV:", d8, d32, d128, d8 / d32, d32 / d128)
+check("gbmV", abs(d8 - 0.0135) < 5e-5 and abs(d32 - 0.00347) < 5e-6 and abs(d128 - 0.000858) < 5e-7)
+check("anti exp", close((math.e ** 2 - math.e + 1 - math.e) / 2, (math.e - 1) ** 2 / 2))
+for a, p_ref, plain, isr in ((2, 2.28e-2, .066, .015), (3, 1.35e-3, .27, .018), (4, 3.17e-5, 1.78, .021)):
+    p_ = Phi(-a)
+    m2_ = math.exp(a * a) * Phi(-2 * a)
+    r1, r2 = math.sqrt(p_ * (1 - p_) / 1e4) / p_, math.sqrt((m2_ - p_ ** 2) / 1e4) / p_
+    print("IS table a=%d p=%.3e plain=%.4f is=%.4f" % (a, p_, r1, r2))
+    check("is table", abs(p_ / p_ref - 1) < 5e-3 and abs(r1 - plain) < 0.006 and abs(r2 - isr) < 6e-4)
+c1 = 0.09 * (1 - math.exp(-1))
+check("cir step", abs(c1 - 0.0569) < 5e-5 and abs(0.05 * math.exp(-1) / c1 - 0.323) < 5e-4
+      and abs(c1 * (20 / 9 + 0.05 * math.exp(-1) / c1) - (0.2 + (0.05 - 0.2) * math.exp(-1))) < 1e-12)
+check("bridge example", abs((1 - math.exp(-2)) * (1 - math.exp(-1.6)) - 0.690) < 5e-4)
+for xv in (-2.0, 0.3, 5.0):
+    sg, sp = math.sqrt(1 + xv * xv), xv / math.sqrt(1 + xv * xv)
+    bx = xv / 2 + sg * math.sin(math.asinh(xv))
+    check("lamperti example", close(bx / sg - sp / 2, math.sin(math.asinh(xv))))
+
 print("checks:", count, "fails:", sorted(set(fails)))
 sys.exit(1 if fails else 0)

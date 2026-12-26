@@ -383,6 +383,8 @@ def figure(res):
     e = [r["eps"] for r in res["mlmc"]]
     ax[1].loglog(e, [r["cost_std"] * r["eps"] ** 2 for r in res["mlmc"]], "o-", ms=3.5, lw=1, label="standard MC")
     ax[1].loglog(e, [r["cost"] * r["eps"] ** 2 for r in res["mlmc"]], "^-", ms=3.5, lw=1, label="multilevel")
+    ax[1].set_xticks(e, [f"{v:g}" for v in e])
+    ax[1].xaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
     ax[1].set_xlabel("tolerance eps")
     ax[1].set_ylabel("cost x eps^2")
     ax[1].legend(fontsize=7)

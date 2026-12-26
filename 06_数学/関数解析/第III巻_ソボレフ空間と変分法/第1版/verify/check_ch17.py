@@ -295,6 +295,26 @@ d = 1e-4
 lapT = (Tb(rr + d) - 2 * Tb(rr) + Tb(rr - d)) / d ** 2 + (Tb(rr + d) - Tb(rr - d)) / (2 * d * rr)
 check("B6 barrier", close(-lapT, 2, 1e-5))
 
+# 演習 D1: M = sqrt(eps^2 + 1/(4 pi^2))（P1 の離散化）、特性根の符号は h=2eps で変わる
+N = 300
+I1 = np.eye(N - 1)
+S = N * (2 * I1 - np.eye(N - 1, k=1) - np.eye(N - 1, k=-1))
+C = 0.5 * (np.eye(N - 1, k=1) - np.eye(N - 1, k=-1))
+Li = np.linalg.inv(np.linalg.cholesky(S))
+for eps in (0.1, 0.001):
+    Md = np.linalg.norm(Li @ (eps * S + C) @ Li.T, 2)
+    check(f"D1 M eps={eps}", close(Md, np.sqrt(eps ** 2 + 1 / (4 * np.pi ** 2)), 1e-4))
+for ratio in (0.5, 1.8, 2.2, 10.0):
+    P = ratio / 2
+    r = max(np.roots([1 / ratio - 0.5, -2 / ratio, 1 / ratio + 0.5]), key=lambda z: abs(z - 1))
+    check(f"D1 root h/eps={ratio}", close(r, (1 + P) / (1 - P), 1e-8) and (r.real < 0) == (ratio > 2))
+
+# 例: -u''+beta u'=0 の解は境界の値の間にある
+xs = np.linspace(0, 1, 101)
+for beta in (-10.0, 3.0, 30.0):
+    um = np.expm1(beta * xs) / np.expm1(beta)
+    check(f"max example beta={beta}", um.min() >= 0 and um.max() <= 1 + 1e-12 and np.all(np.diff(um) > 0))
+
 # 平均の脱出時間
 x, U = fd1d(10, p=lambda x: 0.5 + 0 * x)
 check("mean exit time x(1-x)", close(U, x * (1 - x), 1e-10))
