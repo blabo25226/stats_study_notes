@@ -1,0 +1,171 @@
+"""第17章の本文と解答の数値・恒等式・有限の例を確かめる。不一致なら非0で終わる。"""
+import math
+
+import numpy as np
+
+n_ok = 0
+
+
+def chk(cond, label):
+    global n_ok
+    assert cond, label
+    n_ok += 1
+
+
+def near(a, b, tol, label):
+    chk(abs(a - b) <= tol, f"{label}: {a} vs {b}")
+
+
+def Phi(x):
+    return 0.5 * (1 + math.erf(x / math.sqrt(2)))
+
+
+def stationary(P):
+    m = len(P)
+    A = np.vstack([P.T - np.eye(m), np.ones(m)])
+    b = np.zeros(m + 1)
+    b[-1] = 1
+    return np.linalg.lstsq(A, b, rcond=None)[0]
+
+
+rng = np.random.default_rng(20261241)
+
+# AR(1) の恒等式
+th, n = 0.7, 500
+e = rng.standard_normal(n)
+X = np.zeros(n + 1)
+for k in range(1, n + 1):
+    X[k] = th * X[k - 1] + e[k - 1]
+lhs = (1 - th**2) * np.sum(X[:-1]**2)
+rhs = -X[n]**2 + 2 * th * np.sum(X[:-1] * e) + np.sum(e**2)
+near(lhs, rhs, 1e-8, "AR identity")
+
+# リンデベルグの反例: 特性関数の零点
+t = math.pi / math.sqrt(2)
+near(math.cos(t / math.sqrt(2)) * math.exp(-t * t / 4), 0, 1e-15, "cf zero")
+
+# 情報量がランダムな例: 尖度
+ratio = 3 * (1 + 16) / 2 / 2.5**2
+near(ratio, 4.08, 1e-12, "kurtosis")
+
+# スコアの恒等式 (ポアソン): E xi = 0, E xi^2 = -E d2
+for theta, c in [(0.7, 1), (1.3, 2)]:
+    lam = theta * c
+    ks = np.arange(0, 80)
+    pm = np.array([math.exp(-lam + k * math.log(lam) - math.lgamma(k + 1)) for k in ks])
+    xi = ks / theta - c
+    near(pm @ xi, 0, 1e-10, "E xi")
+    near(pm @ xi**2, c / theta, 1e-10, "info")
+    near(pm @ (ks / theta**2), c / theta, 1e-10, "obs info mean")
+
+# マルコフ連鎖: 条件つき共分散と Sigma、周期2の例
+p = 0.3
+P = np.array([[0, p, 1 - p], [1, 0, 0], [1, 0, 0]])
+pi = stationary(P)
+near(pi[0], 0.5, 1e-12, "pi1 periodic")
+near(p * (1 - p) / pi[0], 2 * p * (1 - p), 1e-12, "var periodic")
+chk(np.allclose(np.linalg.matrix_power(P, 2) @ P, P), "period 2")
+for i in range(3):
+    V = np.diag(P[i]) - np.outer(P[i], P[i])
+    near(np.linalg.eigvalsh(V).min(), 0, 1e-12, "cov psd")
+# 対の連鎖の定常分布 pi_i p_ij
+Q = np.array([[0.75, 0.25], [0.2, 0.8]])
+pq = stationary(Q)
+states = [(i, j) for i in range(2) for j in range(2)]
+T = np.array([[Q[j, l] if k == j else 0 for (k, l) in states] for (i, j) in states])
+mu = np.array([pq[i] * Q[i, j] for i, j in states])
+near(np.abs(mu @ T - mu).max(), 0, 1e-12, "pair chain")
+
+# 最尤の最大性 (Gibbs)
+nij = np.array([36, 12])
+ph = nij / nij.sum()
+best = nij @ np.log(ph)
+for q in rng.uniform(0.01, 0.99, 200):
+    chk(nij @ np.log([q, 1 - q]) <= best + 1e-12, "gibbs")
+
+# 例題: 遺伝子
+a, b = 12 / 48, 12 / 52
+near(math.sqrt(a * (1 - a) / 48), 0.0625, 1e-12, "se p12")
+near(1.96 * 0.0625, 0.1225, 1e-12, "half")
+near(b / (a + b), 0.48, 1e-12, "pi1")
+v = (b / (a + b)**2)**2 * a * (1 - a) / 48 + (a / (a + b)**2)**2 * b * (1 - b) / 52
+near(v, 0.00789, 2e-5, "var pi1")
+near(math.sqrt(v), 0.0888, 1e-4, "se pi1")
+lam = 1 - a - b
+near(v, 0.48 * 0.52 * (1 + lam) / (1 - lam) / 100, 1e-12, "closed form")
+near(0.48 - 1.96 * math.sqrt(v), 0.306, 1e-3, "ci lo")
+near(0.48 + 1.96 * math.sqrt(v), 0.654, 1e-3, "ci hi")
+
+# OU: 例題、対数尤度比の恒等式
+kh = (50 - 0.36) / 48
+near(kh, 1.034, 5e-4, "kappa hat")
+near(math.sqrt(2 * kh / 50), 0.203, 1e-3, "se1")
+near(1 / math.sqrt(24), 0.204, 1e-3, "se2")
+near(kh - 1.96 * 0.203, 0.635, 2e-3, "ci")
+near(2 * Phi(1) - 1, 0.6826, 2e-4, "P delta>0")
+
+# C1: E J の式
+for h in (1.0, -0.5, 2.0):
+    s = (np.arange(200000) + 0.5) / 200000
+    num = np.mean((1 - np.exp(-2 * h * s)) / (2 * h))
+    near(num, (math.exp(-2 * h) + 2 * h - 1) / (4 * h * h), 1e-8, "EJ")
+near((math.exp(-2) + 1) / 4, 0.284, 1e-3, "EJ1")
+
+# A1, A2
+near(math.sqrt(.1875 / 40), 0.0685, 1e-4, "A1 se")
+near(0.25 - 1.96 * 0.0685, 0.116, 1e-3, "A1 lo")
+near(math.sqrt(2 * .1875 / 40), 0.0968, 1e-4, "A1 se pi")
+near(0.5 - 1.96 * 0.0968, 0.310, 1e-3, "A1 pi lo")
+near((100 - 0.16) / 104, 0.960, 1e-3, "A2")
+near(math.sqrt(1.92 / 100), 0.139, 1e-3, "A2 se1")
+near(1 / math.sqrt(52), 0.139, 1e-3, "A2 se2")
+
+# B1: theta = log 2
+th = math.log(2)
+Y = np.array([[math.exp(-th), 1 - math.exp(-th)], [math.exp(-2 * th), 1 - math.exp(-2 * th)]])
+near(stationary(Y)[1], 2 / 3, 1e-12, "B1 pi")
+near(th / (1 + 2 / 3), 0.416, 1e-3, "B1 var")
+
+# B2: b 連鎖の定常分布
+for t in (0.2, 0.6, 0.9):
+    R = np.array([[t, 1 - t], [1, 0]])
+    near(stationary(R)[0], 1 / (2 - t), 1e-12, "B2 pi")
+
+# B3
+near(Phi(2 / 0.8 - 1.645), 0.80, 0.005, "B3 power")
+
+# B4
+k4 = (8 - 900) / 1800
+near(k4, -0.496, 5e-4, "B4 kappa")
+near(k4 - 1.96 / 30, -0.561, 1e-3, "B4 lo")
+near(k4 + 1.96 / 30, -0.430, 1e-3, "B4 hi")
+ah = -k4
+half = 2 * ah * math.exp(-ah * 8) * 12.706
+near(half, 0.240, 2e-3, "B4 half")
+near(k4 - 0.240, -0.736, 1e-3, "B4 lo2")
+near(2 / math.pi * math.atan(12.706), 0.95, 1e-4, "cauchy quantile")
+
+# C2
+for k in (0.3, 1.0, 3.0):
+    for d in (1.0, 0.1, 0.001):
+        ph = math.exp(-k * d)
+        near((1 - ph**2) / (ph**2 * d**2), math.expm1(2 * k * d) / d**2, 1e-6 / d**2, "C2 var")
+        chk(math.expm1(2 * k * d) / d >= 2 * k, "C2 ineq")
+
+# C3
+W = (0.75 - 12 / 52)**2 / (0.48 * 0.52 * (1 / 48 + 1 / 52))
+near(W, 26.96, 0.02, "C3 W")
+for q in (0.2, 0.7):
+    near(q * (1 - q) / q + q * (1 - q) / (1 - q), 1, 1e-12, "C3 var")
+
+# 実験の結果ファイルの確認(sim_ch17.py の出力)
+import json
+import pathlib
+res = json.loads(pathlib.Path(__file__).with_name("sim_ch17_result.json").read_text(encoding="utf-8"))
+chk(all(r["ok"] for r in res["rows"]), "sim")
+val = {r["label"]: round(r["p"], 4) for r in res["rows"]}
+for label, want in [("k0 T=10", 0.6795), ("k0 T=100", 0.6873), ("k1 P(Z<=0)", 0.4692),
+                    ("km P(|W|<=1)", 0.4976), ("km P(|W|<=3)", 0.792)]:
+    near(val[label], want, 6e-4, "text " + label)
+
+print("check_ch17: OK", n_ok)
