@@ -398,4 +398,39 @@ for _ in range(2000):
     sigma_e, seeb = Lm[0, 0], Lm[0, 1] / Lm[0, 0]
     kappa = Lm[1, 1] - Lm[0, 1] ** 2 / Lm[0, 0]
     close(sigma_e * seeb**2 / (kappa + cph), zt, 1e-7)
+# ---- 反例 6.c2（(C2) だけを外す）
+c_ = 0.7
+Mr = np.array([[1, c_], [-c_, 1]])
+assert np.abs(expm(-Mr * 0.8) - expm(-Mr * 0.8).T).max() > 0.1
+close([Mr[0, 1], Mr[1, 0]], [c_, -c_])
+
+# ---- 演習 B5
+cc, Kc, Ta, Tb = 3.0, 0.7, 400.0, 250.0
+sol5 = solve_ivp(lambda s, y: [-Kc * (y[0] - y[1]) / cc, Kc * (y[0] - y[1]) / cc,
+                               Kc * (y[0] - y[1]) ** 2 / (y[0] * y[1])], (0, 60), [Ta, Tb, 0], rtol=1e-11, atol=1e-13)
+Tbar = (Ta + Tb) / 2
+close(sol5.y[2, -1], cc * np.log(Tbar**2 / (Ta * Tb)), 1e-7)
+Sf = lambda al: cc * np.log(Tbar + al / cc) + cc * np.log(Tbar - al / cc)
+g5 = -(Sf(1.0) - 2 * Sf(0.0) + Sf(-1.0))
+close(g5, 2 / (cc * Tbar**2), 1e-3)
+close((2 * Kc / cc) / (2 / (cc * Tbar**2)), Kc * Tbar**2)
+
+# ---- 演習 C3（乱数の行列。E=diag(1,-1,1)）
+E3 = np.diag([1.0, -1, 1])
+for _ in range(20):
+    B = rng.normal(size=(3, 3))
+    Cm = B @ B.T + np.eye(3)
+    S = rng.normal(size=(3, 3))
+    Dm = S @ S.T + 0.1 * np.eye(3)
+    Am = rng.normal(size=(3, 3))
+    Am = Am - Am.T
+    Mm = (Dm + Am) @ np.linalg.inv(Cm)
+    Cp = E3 @ Cm @ E3
+    Lp_ = E3 @ (Mm @ Cm).T @ E3
+    Mp = Lp_ @ np.linalg.inv(Cp)
+    for tt in (0.3, 1.1):
+        close(expm(-Mp * tt) @ Cp, E3 @ (expm(-Mm * tt) @ Cm).T @ E3, 1e-7)
+    close(sym(Lp_), E3 @ Dm @ E3, 1e-7)
+    close((Lp_ - Lp_.T) / 2, -E3 @ Am @ E3, 1e-7)
+
 print("check_ch06: all assertions passed")

@@ -260,7 +260,7 @@
 \chapter{まえがき}
 この冊は、『現代数理統計学の基礎』第2章から第7章の程度の数理統計学と線形代数を知っていて、機械学習を初めて学ぶ人のための参考書である。機械学習の手法の多くは、統計学の回帰、判別、最尤法、ベイズ推定と同じ道具からできている。違いは、母数の値を当てることよりも、\textbf{まだ見ていないデータに対する予測の誤り}を小さくすることを目標に置く点にある。そこでこの冊では、機械学習の語が初めて出るところで、統計学の言葉に言い換えてから使う。
 
-全15章のうち、第1版のこの段階で収めるのは第1章である。第2章、第4章、第6章、第7章を続けて書き、ほかの章は予定である。章の番号は、書いた順ではなく全体の設計の順につける。書いていない章の結果が必要なときは、その場で短く補う。
+全15章のうち、第1版のこの段階で収めるのは第1章と第2章である。第4章、第6章、第7章を続けて書き、ほかの章は予定である。章の番号は、書いた順ではなく全体の設計の順につける。書いていない章の結果が必要なときは、その場で短く補う。
 
 \begin{center}\small
 \begin{tabular}{clcl}
@@ -714,10 +714,11 @@ $X$を1点とし、$Y\sim P$の平均を$\mu$、分散を$\sigma^2>0$とする�
 「偏りは近似誤差、分散は推定誤差」と言い換えたくなるが、一般には等しくない。
 
 \begin{meidai}[偏りと近似誤差]\label{prop:01-bias}
-\cref{thm:01-bv}の(H1)〜(H3)に加えて、(H4) すべての$d$で$\hatf(\cdot;d)\in\mathcal F$、(H5) 平均の式$\bar f$も（$P_X$の零集合を除いて）$\mathcal F$の元に一致する、とする。このとき偏り$^2$は近似誤差以上で、次の等式が成り立つ。左辺は推定誤差の平均である。\ \Shoumei
+\cref{thm:01-bv}の(H1)〜(H3)に加えて、(H4) すべての$d$で$\hatf(\cdot;d)\in\mathcal F$、(H5) 平均の式$\bar f$も（$P_X$の零集合を除いて）$\mathcal F$の元に一致する、とする。このとき偏り$^2$は近似誤差以上で
 \[
 \E[R(\hatf)]-\inf_{\mathcal F}R=\text{分散}+(\text{偏り}^2-\text{近似誤差}).
 \]
+左辺は推定誤差の平均である。\ \Shoumei
 \end{meidai}
 \begin{proof}
 (H1)と\cref{thm:01-sq}より、近似誤差は$\inf_{f\in\mathcal F}\E[(f(X)-m(X))^2]$である。(H5)より$f=\bar f$がこの下限の候補なので、偏り$^2$はこれ以上である。(H3)(H4)より$\inf_{\mathcal F}R<\infty$で、\cref{eq:01-bv}の$\E[R(\hatf)]$とその分解の式の両方から$\inf_{\mathcal F}R=R^*+\text{近似誤差}$を引けばよい。
@@ -821,11 +822,10 @@ $\{0,0\}$ & $1/9$ & $0$ & $\sigma^2/2$ \\
 ERM は$R_n$を小さくするように$\hatf$を選ぶので、$R_n(\hatf)$を$\hatf$の性能の見積もりにすると、甘くなる。
 
 \begin{meidai}[経験リスクの楽観]\label{prop:01-erm}
-次を仮定する。(H1) 各$(X_i,Y_i)$は新しい1点と同じ分布$P$に従い、$D_n$は新しい1点と独立である。(H2) 学習の手順は$\hatf\in\mathcal F$で、どの標本でも$R_n(\hatf)=\min_{\mathcal F}R_n$。このとき
+次を仮定する。(H1) 各$(X_i,Y_i)$は新しい1点と同じ分布$P$に従い、$D_n$は新しい1点と独立である。(H2) 学習の手順は$\hatf\in\mathcal F$で、どの標本でも$R_n(\hatf)=\min_{\mathcal F}R_n$。このとき次の不等式が成り立つ。\ \Shoumei
 \[
 \E[R_n(\hatf)]\le\inf_{f\in\mathcal F}R(f)\le\E[R(\hatf)].
 \]
-\ \Shoumei
 \end{meidai}
 \begin{proof}
 どの$f\in\mathcal F$でも、(H2)より$R_n(\hatf)\le R_n(f)$である。期待値をとると、(H1)の「同じ分布」から$\E[R_n(f)]=R(f)$なので$\E[R_n(\hatf)]\le R(f)$。$f$について下限をとる。右の不等式は、すべての標本で$\hatf\in\mathcal F$だから$R(\hatf)\ge\inf_{\mathcal F}R$であることと、\cref{prop:01-learn}による。
@@ -1095,6 +1095,656 @@ y_0-\hat\alpha-x_0\transp\hatbeta=\varepsilon_0-\bar\varepsilon-(x_0-\bar x)\tra
 \medskip\noindent\textbf{採点基準（10点）}：(1) 3点（独立性を使う箇所を明示）。(2) 1点。(3) 2点。(4) 誤差の分解2点、$S_c$と$x_0-\bar x$の分布と独立性2点。
 \end{kaitou}
 
+% ===== ch02.tex =====
+\setcounter{chapter}{1}
+\chapter{線形回帰の予測的見方と Ridge}\label{ch:02}
+
+\begin{goalbox}
+\begin{enumerate}
+\item 説明変数どうしが似ているとき、最小二乗法の係数の分散が大きくなる理由を、特異値で説明できる。
+\item Ridge の解が$\lambda>0$ならただ1つであることと、各方向を$d_j^2/(d_j^2+\lambda)$倍に縮めることを使える。
+\item 偏り、共分散、係数の平均2乗誤差、予測の誤差を分けて書き、小さい$\lambda$が最小二乗法より良くなる条件を証明できる。
+\item 有効自由度を共分散から導き、第1章の楽観の式につなげられる。
+\item Ridge の解を、正規の事前分布のもとの事後分布として読める。そのとき何が一致し、何が一致しないかを言える。
+\item 切片、尺度、双対の形、ソフトウェアの引数の換算を扱える。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad 『現代数理統計学の基礎』第2章から第7章の程度の数理統計学と線形代数。第1章（リスク、固定した説明変数での楽観）。特異値分解と擬似逆行列は M1 第9章、スタインの等式は ST1 第6章。
+
+\noindent\textbf{証明なしに使う事実}\quad
+\begin{enumerate}[label=(K\arabic*),leftmargin=*]
+\item （M1 定理9.2、特異値分解）実$n\times p$行列$X$の階数を$r$とすると、直交行列$U=(u_1,\dots,u_n)$、$V=(v_1,\dots,v_p)$と$d_1\ge\dots\ge d_r>0$があって$X=\sum_{j=1}^rd_ju_jv_j\transp$。
+\item （M1 定理9.10、9.11）擬似逆行列は$X^+=\sum_{j\le r}d_j^{-1}v_ju_j\transp$で、$X^+y$は$\norm{y-X\beta}$を最小にする$\beta$のうち$\norm\beta$が最小のただ1つのもの。
+\item （M1 定理9.18）任意の$n\times p$行列$X$、$y\in\R^n$、$\lambda>0$に対し、$\norm{y-X\beta}^2+\lambda\norm\beta^2$を最小にする$\beta$はただ1つで$(X\transp X+\lambda I)^{-1}X\transp y=\sum_{j\le r}\frac{d_j}{d_j^2+\lambda}(u_j\transp y)v_j$。また$\lambda\downarrow0$で$(X\transp X+\lambda I)^{-1}X\transp\to X^+$で、$r\ge1$なら差の作用素ノルムは$\lambda/\{d_r(d_r^2+\lambda)\}$である。
+\item （ST1 補題6.23、系6.26）スタインの等式と、リスクの不偏推定。使う所で仮定を書く。
+\item （ノート「ガウス・マルコフの定理」）$y=X\beta+\varepsilon$、$\E\varepsilon=0$、$\E[\varepsilon\varepsilon\transp]=\sigma^2I$、$X$が列フルランクのとき、任意の$a$について$a\transp\hatbeta_0$（$\hatbeta_0$は最小二乗推定量）は、$y$の線形関数で不偏な$a\transp\beta$の推定量の中で分散が最小である。
+\end{enumerate}
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{この章の記号（第1章と違う意味のものを含む）}\label{tab:02-symbols}
+\begin{tabular}{L{40mm}L{110mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$X$、$y$ & 固定した（無作為でない）$n\times p$の説明変数の行列と、$n$次の目的変数のベクトル \\
+$p$ & 罰則をかける係数の個数（切片は数えない。第1章の$p$は切片を含めた個数だった） \\
+$\beta$、$\sigma^2$ & 真の係数（未知の定数）と、誤差の分散（$\sigma^2>0$） \\
+$\lambda$ & 罰則の強さ \\
+$G$、$A_\lambda$ & $X\transp X$と、$(G+\lambda I)^{-1}$ \\
+$\hatbeta_\lambda$ & Ridge の推定量。$\hatbeta_0$は最小二乗推定量 \\
+$d_j$、$u_j$、$v_j$、$r$ & 特異値、左と右の特異ベクトル、階数。$j>r$では$d_j=0$とする \\
+$\alpha_j$ & $v_j\transp\beta$（真の係数の$j$番目の方向の成分） \\
+$S_\lambda$ & $XA_\lambda X\transp$。第1章の$S$（$X$の値の空間）とは別 \\
+$M(\lambda)$、$P(\lambda)$ & 係数の平均2乗誤差、標本内の予測の誤差（\cref{thm:02-mse}） \\
+$\mathrm{df}(\lambda)$ & 有効自由度 \\
+$\tau^2$ & 事前分布の分散。第1章の$\tau$（分位点の水準）とは別 \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+この章の期待値と分散は、特に断らない限り、\textbf{固定した$X$のもとでの誤差$\varepsilon$（学習用の応答$y$）について}とる。新しい1点や新しい応答について平均するときは、そのつど書く。目的関数は\textbf{和}の形で書き、$1/2$は付けない。
+
+\section{説明変数が似ていると、係数はなぜ暴れるのか}\label{sec:02-why}
+
+身長の測定値を2台の器械でとり、両方を説明変数にして何かを予測するとしよう。2つの値はほとんど同じなので、「1台目の係数を大きくして2台目を小さくする」と「その逆」は、当てはめ値をほとんど変えない。データは2つの係数の\textbf{和}はよく決めるが、\textbf{差}はほとんど決めない。
+
+この様子を数式にする。$n\times2$の$X$の2つの列の長さがどちらも$1$で、内積が$\rho$（$\abs\rho<1$）とする。このとき$G=X\transp X$は対角成分が$1$、非対角成分が$\rho$の行列で、固有ベクトルは$(1,1)/\sqrt2$（固有値$1+\rho$）と$(1,-1)/\sqrt2$（固有値$1-\rho$）である。$\E\varepsilon=0$、$\E[\varepsilon\varepsilon\transp]=\sigma^2I$なら、最小二乗推定量の共分散行列は$\sigma^2G^{-1}$で、各係数の分散は$\sigma^2/(1-\rho^2)$になる。$\rho=0.98$なら$1-\rho^2=0.0396$で、分散は$25.25\sigma^2$である（似ていない場合の25倍）。分散が大きいのは$(1,-1)$の向きで、そこでは$\sigma^2/(1-\rho)=50\sigma^2$になる。これは回帰診断でいう多重共線性である（ノート「回帰診断と変数選択」の分散拡大要因）。
+
+残差平方和は$\norm{y-X\beta}^2=\norm{y-X\hatbeta_0}^2+(\beta-\hatbeta_0)\transp G(\beta-\hatbeta_0)$と書けるので、$\beta$の平面の等高線は、$\hatbeta_0$を中心とする細長い楕円である（\cref{fig:02-ellipse}）。長い向きは$(1,-1)$で、そこに沿って$\beta$を大きく動かしても、残差平方和はほとんど増えない。それなら、残差を少しだけ増やしてもよいことにして、原点に近い$\beta$を選ぶとよいのではないか。この考えが Ridge である。
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[x=20mm,y=20mm,>={Stealth[length=2mm]}]
+\draw[->] (-0.9,0) -- (3.0,0) node[right]{\small $\beta_1$};
+\draw[->] (0,-1.55) -- (0,1.35) node[above]{\small $\beta_2$};
+\draw[bkblue,thin,rotate around={-45:(2,-0.8)}] (2,-0.8) ellipse (1.007 and 0.231);
+\draw[bkblue,thin,rotate around={-45:(2,-0.8)}] (2,-0.8) ellipse (1.732 and 0.397);
+\draw[bkgray,dashed] (0,0) circle (1.277);
+\draw[bkred,very thick,domain=0:0.97,samples=60,variable=\t]
+  plot ({(0.8485*1.9/(1.9+\t/(1-\t)) + 1.9799*0.1/(0.1+\t/(1-\t)))*0.7071},
+        {(0.8485*1.9/(1.9+\t/(1-\t)) - 1.9799*0.1/(0.1+\t/(1-\t)))*0.7071});
+\fill[bkblue] (2,-0.8) circle (1.6pt) node[right,font=\scriptsize]{最小二乗$\hatbeta_0$};
+\fill[bkred] (1.270,-0.130) circle (1.6pt);
+\draw[bkred,thin] (1.270,-0.130) -- (1.75,0.55) node[right,font=\scriptsize]{$\hatbeta_\lambda$（$\lambda=0.1$）};
+\fill (0,0) circle (1pt) node[below left,font=\scriptsize]{原点};
+\end{tikzpicture}
+\caption{2つの係数の平面。$G$の非対角成分が$0.9$、$\hatbeta_0=(2,-0.8)$の場合。楕円は残差平方和の等高線、破線は原点中心の円。太い線は$\lambda$を$0$から大きくしたときの$\hatbeta_\lambda$の動きで、$\lambda=0.1$で円と楕円が接する点にある。}\label{fig:02-ellipse}
+\end{figure}
+
+\section{線形回帰を予測の式として見る}\label{sec:02-pred}
+
+回帰の授業では、ふつう「$\E[Y\mid X=x]=x\transp\beta$が正しい」と仮定して$\beta$を推定する。予測の問題として見るなら、この仮定はなくてもよい。1次式を使うと決めた上で、リスクが最も小さい1次式を目標にすればよい。第1章の言葉では、仮説の集合$\mathcal F=\{x\mapsto x\transp b\}$の中の最良の式である。
+
+\begin{meidai}[最良の1次の予測]\label{prop:02-blp}
+この命題では$(X,Y)$を新しい1点の確率変数（$X$は$p$次のベクトル）とする。(H1) $\E[Y^2]<\infty$、$\E\norm X^2<\infty$。(H2) $\Sigma_0=\E[XX\transp]$は正定値。このとき$b^*=\Sigma_0^{-1}\E[XY]$はただ1つのリスク最小の1次式の係数で、どの$b\in\R^p$でも
+\[
+\E(Y-X\transp b)^2=\E(Y-X\transp b^*)^2+(b-b^*)\transp\Sigma_0(b-b^*).
+\]
+\ \Shoumei
+\end{meidai}
+\begin{proof}
+(H1)とコーシー・シュワルツの不等式より$\E\norm{XY}<\infty$で、$\Sigma_0$も有限である。$e=Y-X\transp b^*$とおくと、(H2)より$\E[Xe]=\E[XY]-\Sigma_0b^*=0$。$Y-X\transp b=e-X\transp(b-b^*)$の2乗の期待値をとると、交差項は$-2(b-b^*)\transp\E[Xe]=0$で消える。第2項は(H2)より$b\ne b^*$で正である。
+\end{proof}
+
+\noindent 学習した係数$\hatbeta$を固定すれば、この式から超過リスクが係数の誤差の$\Sigma_0$重みで出る。1次式でよく表せない分$\E(Y-X\transp b^*)^2$は、どの$\hatbeta$でも減らせない（第1章の近似誤差と雑音）。(H2)を外し、$X$の2つの成分が常に等しい場合は、$b^*$の差の方向が自由になって一意でなくなる（残りの式は成り立つ）。
+
+固定した$X$でも同じことが言える。$y=\mu+\varepsilon$（$\mu\in\R^n$は任意の定数のベクトル、$\E\varepsilon=0$、$\E[\varepsilon\varepsilon\transp]=\sigma^2I$）で、$X$が列フルランクなら$\beta^*=(X\transp X)^{-1}X\transp\mu$が$\norm{\mu-Xb}$を最小にする係数で、$\mu=X\beta^*+\rho$、$X\transp\rho=0$と分かれる。Ridge の解は$y$を$X\transp y=G\beta^*+X\transp\varepsilon$を通してしか使わないので、\textbf{以下の係数についての結果は、線形モデルが正しくなくても、$\beta$を$\beta^*$に読み替えて成り立つ。}予測の誤差には、どの$\lambda$でも同じ定数$\norm\rho^2/n$が加わる。以下では式を短くするために、$\mu=X\beta$の形で書く。
+
+\section{Ridge の定義と一意性}\label{sec:02-def}
+
+\begin{teigi}[Ridge 回帰]\label{def:02-ridge}
+$\lambda\ge0$に対し、目的関数
+\[
+J_\lambda(\beta)=\norm{y-X\beta}^2+\lambda\norm\beta^2
+\]
+を考える。$\lambda>0$のとき、これを最小にする$\hatbeta_\lambda$を\emphx{Ridge 推定量}（ridge estimator、リッジ推定量）という。残差の2乗は平均でなく\textbf{和}で、$1/2$は付けず、この式には切片がない（切片は\cref{sec:02-intercept}で加え、罰則をかけない）。
+\end{teigi}
+
+\noindent$\lambda\norm\beta^2$は係数の大きさに対する\emphx{罰則}（penalty）で、罰則を加えて解を安定させることを\emphx{正則化}（regularization）という。数値解析ではチホノフ正則化とよぶ（M1 第9章）。
+
+\begin{meidai}[Ridge の解と円の上の意味]\label{prop:02-sol}
+(H1) $X$は$n\times p$の実行列、$y\in\R^n$。(H2) $\lambda>0$。このとき$J_\lambda$の最小点はただ1つで、
+\begin{equation}\label{eq:02-sol}
+\hatbeta_\lambda=(X\transp X+\lambda I)^{-1}X\transp y=\sum_{j=1}^r\frac{d_j}{d_j^2+\lambda}(u_j\transp y)\,v_j.
+\end{equation}
+さらに$\hatbeta_\lambda$は、球$\{\beta:\norm\beta\le\norm{\hatbeta_\lambda}\}$の上で残差平方和$\norm{y-X\beta}^2$を最小にする。$X$の階数は何でもよい。\ \Shoumei
+\end{meidai}
+\begin{proof}
+前半は(K3)そのもので、仮定は(H1)と(H2)である。後半は、$\norm\beta\le\norm{\hatbeta_\lambda}$の$\beta$について$J_\lambda(\hatbeta_\lambda)\le J_\lambda(\beta)$を移項すると
+\[
+\norm{y-X\beta}^2\ge\norm{y-X\hatbeta_\lambda}^2+\lambda\bigl(\norm{\hatbeta_\lambda}^2-\norm\beta^2\bigr)\ge\norm{y-X\hatbeta_\lambda}^2
+\]
+となる（(H2)の$\lambda>0$を使う）。
+\end{proof}
+
+\noindent これが\cref{fig:02-ellipse}の接点の意味である。なお、球の半径を先に決めると対応する$\lambda$があるか、という逆向きの主張はここでは扱わない。
+
+\begin{rei}[同じ列が2つある]\label{ex:02-dup}
+$x\in\R^n$（$x\ne0$）を2列並べた$X=(x,x)$では$r=1$、$d_1^2=2\norm x^2$、$v_1=(1,1)/\sqrt2$である。\cref{eq:02-sol}より$\hatbeta_\lambda=\dfrac{x\transp y}{2\norm x^2+\lambda}(1,1)\transp$で、2つの係数は等分される。最小二乗（$\lambda=0$）では$\beta_1+\beta_2$だけが決まり、解は無数にある。(H2)を外すと一意性が壊れる例である（(H1)は成り立つ）。
+\end{rei}
+
+\subsection*{$\lambda$を動かしたときの道筋}
+
+\cref{fig:02-ellipse}の太い線は、$\lambda$を動かしたときの解の道筋（\emphx{解の経路}、regularization path）である。\cref{eq:02-sol}から、$v_j$の向きは互いに直交するので
+\begin{equation}\label{eq:02-norm}
+\norm{\hatbeta_\lambda}^2=\sum_{j=1}^r\frac{d_j^2\,(u_j\transp y)^2}{(d_j^2+\lambda)^2}
+\end{equation}
+となる。各項の分母は$\lambda$とともに増えるので、$X\transp y\ne0$（どれかの$u_j\transp y$が$0$でない）なら、解の長さは$\lambda>0$で狭義に減り、$\lambda\to\infty$で$0$に近づく。$X\transp y=0$なら、どの$\lambda>0$でも解は$0$である。道筋は原点に向かうが、直線とは限らない。\cref{fig:02-ellipse}のように曲がるのは、方向ごとに縮む速さ$d_j^2/(d_j^2+\lambda)$が違うからである。$\lambda$が小さいうちは、小さい$d_j$の方向だけが先に縮み、大きい$d_j$の方向はほとんど動かない。経路の途中で、ある成分の符号が変わったり、絶対値が一時的に大きくなったりすることもある。成分ごとに単調に縮むとは言えないが、長さ$\norm{\hatbeta_\lambda}$は単調に減る。
+
+\subsection*{特異値で見た縮め方}
+
+(K1)の方向ごとに見ると、当てはめ値は
+\begin{equation}\label{eq:02-fit}
+X\hatbeta_\lambda=\sum_{j=1}^r\frac{d_j^2}{d_j^2+\lambda}(u_j\transp y)\,u_j
+\end{equation}
+になる（\cref{eq:02-sol}に$X=\sum_kd_ku_kv_k\transp$を掛け、$v_k\transp v_j$が$k=j$だけ$1$であることを使う）。最小二乗の当てはめ値は、係数がすべて$1$の$\sum_{j\le r}(u_j\transp y)u_j$である。Ridge は各方向を$d_j^2/(d_j^2+\lambda)$倍に縮める。$d_j^2$が$\lambda$より大きい方向（データがよく散らばる方向）はほとんど残り、$d_j^2$が$\lambda$より小さい方向（\cref{fig:02-ellipse}の$(1,-1)$の向き）は強く抑えられる。$y$が無作為でも、この式はどの$y$についても成り立つ代数の式である。
+
+\begin{reidai}[小さな行列で縮め方を追う]\label{reidai:02-small}
+$X$の行が$(2,2)$、$(1,0)$、$(0,1)$で、$y=(4,3,1)\transp$とする。最小二乗の解と$\lambda=1$の Ridge の解を求め、方向ごとの縮め方を確かめよ。
+
+\noindent\textbf{解}：$G=X\transp X$は対角成分が$5$、非対角成分が$4$で、$X\transp y=(11,9)\transp$である。固有ベクトルは$v_1=(1,1)\transp/\sqrt2$（$d_1^2=9$）と$v_2=(1,-1)\transp/\sqrt2$（$d_2^2=1$）。$2\times2$の逆行列の公式から
+\[
+\hatbeta_0=\frac19\begin{pmatrix}5&-4\\-4&5\end{pmatrix}\begin{pmatrix}11\\9\end{pmatrix}=\begin{pmatrix}19/9\\1/9\end{pmatrix},\qquad
+\hatbeta_1=\frac1{20}\begin{pmatrix}6&-4\\-4&6\end{pmatrix}\begin{pmatrix}11\\9\end{pmatrix}=\begin{pmatrix}1.5\\0.5\end{pmatrix}.
+\]
+方向ごとに見る。2つの係数の平均$(\beta_1+\beta_2)/2$（$v_1$の向き）は$10/9$から$1.0$へ、差の半分$(\beta_1-\beta_2)/2$（$v_2$の向き）は$1$から$0.5$へ移る。倍率は順に$9/10$と$1/2$で、$d_j^2/(d_j^2+1)$に一致する。残差平方和は$16/9\approx1.78$から$2.5$に増えるが、目的関数$J_1$は$6.25$から$5.0$に減る（$J_1(\hatbeta_1)=2.5+1\times2.5$）。
+\end{reidai}
+
+\section{偏り、分散、平均2乗誤差}\label{sec:02-mse}
+
+ここから確率モデルを置く。
+\begin{equation}\label{eq:02-model}
+y=X\beta+\varepsilon,\qquad\E\varepsilon=0,\qquad\E[\varepsilon\varepsilon\transp]=\sigma^2I_n\quad(\sigma^2>0).
+\end{equation}
+$X$と$\beta$は固定で、正規性は仮定しない。誤差は互いに\textbf{無相関で等分散}であればよい。
+
+\begin{teiri}[偏り、共分散、平均2乗誤差]\label{thm:02-mse}
+(H1) モデル\cref{eq:02-model}が成り立つ。(H2) $\lambda>0$。$v_1,\dots,v_p$は(K1)の$V$の列で、$\alpha_j=v_j\transp\beta$とする。このとき
+\begin{align}
+\text{偏り}\quad b_\lambda&=\E\hatbeta_\lambda-\beta=-\lambda A_\lambda\beta=-\sum_{j=1}^p\frac{\lambda\alpha_j}{d_j^2+\lambda}v_j,\label{eq:02-bias}\\
+\Cov(\hatbeta_\lambda)&=\sigma^2A_\lambda GA_\lambda=\sigma^2\sum_{j=1}^p\frac{d_j^2}{(d_j^2+\lambda)^2}v_jv_j\transp,\label{eq:02-cov}\\
+M(\lambda)&=\E\norm{\hatbeta_\lambda-\beta}^2=\sum_{j=1}^p\frac{\lambda^2\alpha_j^2+\sigma^2d_j^2}{(d_j^2+\lambda)^2},\label{eq:02-M}\\
+P(\lambda)&=\frac1n\E\norm{X\hatbeta_\lambda-X\beta}^2=\frac1n\sum_{j=1}^rd_j^2\,\frac{\lambda^2\alpha_j^2+\sigma^2d_j^2}{(d_j^2+\lambda)^2}.\label{eq:02-P}
+\end{align}
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+(H2)より$A_\lambda$があり、$\hatbeta_\lambda=A_\lambda X\transp y$は$y$の1次式である。(H1)の$\E\varepsilon=0$より$\E\hatbeta_\lambda=A_\lambda G\beta=A_\lambda(G+\lambda I-\lambda I)\beta=\beta-\lambda A_\lambda\beta$。偏りからの揺れは$\hatbeta_\lambda-\E\hatbeta_\lambda=A_\lambda X\transp\varepsilon$なので、(H1)の$\E[\varepsilon\varepsilon\transp]=\sigma^2I$より$\Cov(\hatbeta_\lambda)=\sigma^2A_\lambda X\transp XA_\lambda$。
+
+(K1)の$V$は直交行列で、$Gv_j=d_j^2v_j$（$j>r$では$d_j=0$）だから、$A_\lambda v_j=v_j/(d_j^2+\lambda)$である。$\beta=\sum_j\alpha_jv_j$と$G=\sum_jd_j^2v_jv_j\transp$を代入すると、\cref{eq:02-bias,eq:02-cov}の和の形が出る。平均2乗誤差は$\E\norm{\hatbeta_\lambda-\beta}^2=\norm{b_\lambda}^2+\operatorname{tr}\Cov(\hatbeta_\lambda)$で、$v_j$が正規直交だから\cref{eq:02-M}になる。\cref{eq:02-P}は、$\E\norm{X(\hatbeta_\lambda-\beta)}^2=\E[(\hatbeta_\lambda-\beta)\transp G(\hatbeta_\lambda-\beta)]$で、$v_j$の向きの成分が重み$d_j^2$を受けることから出る。
+\end{proof}
+
+\noindent\cref{eq:02-M}は M1 の定理9.19の式と同じものである（階数が落ちる方向$j>r$の項は$\alpha_j^2$になる）。第2項は分散で、$\lambda$を増やすと減る。第1項は偏りの2乗で、$\lambda$を増やすと増える。
+
+\subsection*{係数の誤差と予測の誤差は違う}
+
+\cref{eq:02-M,eq:02-P}を比べると、予測の誤差には方向ごとの重み$d_j^2$が掛かっている。データが散らばらない方向（小さい$d_j$）の係数は大きく揺れるが、その方向の$x$はデータの中にほとんど現れないので、同じ$x_i$での予測にはあまり響かない。\cref{sec:02-why}の$\rho=0.98$（$d_1^2=1.98$、$d_2^2=0.02$）、$\sigma=1$、$\beta=(1,1)$（$\alpha_1=\sqrt2$、$\alpha_2=0$）で計算すると次のようになる。
+
+\begin{center}\small
+\begin{tabular}{lcc}
+\toprule
+ & 係数の誤差$M(\lambda)$ & 標本内の予測の誤差$nP(\lambda)$ \\
+\midrule
+最小二乗（$\lambda=0$） & $1/1.98+1/0.02=50.51$ & $2$ \\
+Ridge（$\lambda=0.5$） & $2.48/2.48^2+0.02/0.52^2=0.477$ & $1.98\times0.4032+0.02\times0.074=0.800$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+\noindent ここで$2.48/2.48^2=0.4032$、$0.02/0.52^2=0.074$である。係数の誤差は100分の1になるが、予測の誤差は2.5分の1である。新しい点$x_0$での予測$x_0\transp\hatbeta_\lambda$の誤差は、$x_0$が$v_2$の向きを多く含むほど、係数の誤差の性質に近づく。
+
+式の形に慣れるため、\cref{reidai:02-small}の$X$（$d_1^2=9$、$d_2^2=1$）でも計算する。$\sigma=1$、$\beta=(1,1)\transp$（$\alpha_1=\sqrt2$、$\alpha_2=0$）とすると、$\lambda=1$で
+\[
+M(1)=\frac{1\times2+9}{10^2}+\frac{0+1}{2^2}=0.11+0.25=0.36,\quad nP(1)=9\times0.11+1\times0.25=1.24.
+\]
+最小二乗では$M(0)=1/9+1=1.11$、$nP(0)=2$である。$M(1)$のうち偏りの分は$\lambda^2\alpha_1^2/10^2=0.02$だけで、残りは分散である。
+
+新しい点が無作為の場合も同じ式で書ける。$x_0$が学習用の$y$と独立で$\E[x_0x_0\transp]=\Sigma_0$（有限）なら、新しい応答$y_0=x_0\transp\beta+\varepsilon_0$（$\varepsilon_0$は平均$0$、分散$\sigma^2$で、$x_0$、$y$と独立）の予測誤差は$\E(y_0-x_0\transp\hatbeta_\lambda)^2=\sigma^2+\operatorname{tr}(\mathsf M_\lambda\Sigma_0)$である（$\mathsf M_\lambda=\E[(\hatbeta_\lambda-\beta)(\hatbeta_\lambda-\beta)\transp]$）。予測の誤差は、$\Sigma_0$で重みを付けた係数の誤差である。
+
+\section{少し縮めると、最小二乗法より良くなる}\label{sec:02-improve}
+
+$\lambda$を増やすと分散は減り、偏りは増える。$\lambda=0$の近くでは、分散の減り方が$\lambda$の1次なのに、偏りの2乗の増え方は$\lambda$の2次である。そこで、$X$が列フルランクなら、どの$\beta$でも十分小さい$\lambda$では得をすると予想できる。予想を確かめるには、行列$\mathsf M_\lambda=\E[(\hatbeta_\lambda-\beta)(\hatbeta_\lambda-\beta)\transp]$を$\lambda=0$の値$\sigma^2G^{-1}$と比べればよい。$A_\lambda$を両側からくくり出すと、比べる相手は簡単な行列になる。これが証明の中心の計算である。
+
+\begin{teiri}[小さい$\lambda$は最小二乗法を改善する]\label{thm:02-better}
+(H1) モデル\cref{eq:02-model}が成り立つ。(H2) $X$の階数は$p$である。(H3) $\lambda>0$かつ$\lambda\norm\beta^2\le2\sigma^2$。$\mathsf M_\lambda=\E[(\hatbeta_\lambda-\beta)(\hatbeta_\lambda-\beta)\transp]$とおくと、$\mathsf M_0-\mathsf M_\lambda$は正定値行列である。したがって、任意の$a\ne0$について$\E(a\transp\hatbeta_\lambda-a\transp\beta)^2<\E(a\transp\hatbeta_0-a\transp\beta)^2$。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(H2)より$G$は正定値で、$\hatbeta_0=G^{-1}X\transp y$と$\mathsf M_0=\sigma^2G^{-1}$がある。\cref{thm:02-mse}（(H1)）と$\mathsf M_\lambda=\Cov+b_\lambda b_\lambda\transp$より
+\[
+\mathsf M_\lambda=A_\lambda\bigl(\sigma^2G+\lambda^2\beta\beta\transp\bigr)A_\lambda.
+\]
+$A_\lambda^{-1}=G+\lambda I$なので$\mathsf M_0=A_\lambda\,\sigma^2(G+\lambda I)G^{-1}(G+\lambda I)\,A_\lambda=A_\lambda\,\sigma^2(G+2\lambda I+\lambda^2G^{-1})A_\lambda$である。引くと
+\[
+\mathsf M_0-\mathsf M_\lambda=\lambda A_\lambda\bigl\{2\sigma^2I+\sigma^2\lambda G^{-1}-\lambda\beta\beta\transp\bigr\}A_\lambda.
+\]
+中かっこの行列を$Q$とする。$v\ne0$について、コーシー・シュワルツの不等式$(\beta\transp v)^2\le\norm\beta^2\norm v^2$と(H3)より
+\[
+v\transp Qv\ge(2\sigma^2-\lambda\norm\beta^2)\norm v^2+\sigma^2\lambda\,v\transp G^{-1}v\ge\sigma^2\lambda\,v\transp G^{-1}v>0.
+\]
+$A_\lambda$は対称で可逆だから、$\lambda A_\lambda QA_\lambda$も正定値である。最後の主張は$\E(a\transp(\hatbeta_\lambda-\beta))^2=a\transp\mathsf M_\lambda a$による。
+\end{proof}
+
+\noindent $a$をいろいろに選ぶと、同じ$\lambda$で次の3つがすべて得られる。
+\begin{enumerate}[label=(\roman*),leftmargin=*]
+\item 係数の誤差：対角成分を加えて$M(\lambda)<M(0)$。
+\item 任意の新しい点$x_0\ne0$での予測：$\E(x_0\transp\hatbeta_\lambda-x_0\transp\beta)^2<\E(x_0\transp\hatbeta_0-x_0\transp\beta)^2$。$x_0$が無作為で、学習用の$y$と独立なら、$x_0$の分布についても平均できる。
+\item 標本内の予測：$a$を$X$の各行にして加えると、$P(\lambda)<P(0)$。
+\end{enumerate}
+つまり、予測の誤差でも同じ結論になる。$\beta=0$なら、(H3)はすべての$\lambda>0$で成り立つ。
+
+(H3)は$\lambda\le2\sigma^2/\norm\beta^2$と書ける。雑音$\sigma^2$が大きいほど、また係数が小さい（信号が弱い）ほど、保証される$\lambda$の範囲は広い。係数の大きさが雑音に比べて大きければ、保証されるのはごく小さい$\lambda$だけである。なお$\norm\beta$は列の単位に依存するので、この範囲の意味は尺度の選び方とともに決まる（\cref{sec:02-intercept}）。
+
+方向ごとには、もっと正確な条件が出る。\cref{eq:02-M}の$j$番目の項を$M_j(\lambda)$とする（$d_j>0$の方向）。
+\begin{kei}[方向ごとの条件と右微分]\label{cor:02-comp}
+(H1) モデル\cref{eq:02-model}が成り立つ。(H2) $d_j>0$。このとき、$\lambda>0$で次が成り立つ。
+\begin{enumerate}[label=(\alph*),leftmargin=*,nosep]
+\item $M_j'(\lambda)=2d_j^2(\lambda\alpha_j^2-\sigma^2)/(d_j^2+\lambda)^3$。
+\item $M_j(\lambda)<M_j(0)$となるのは$\lambda(\alpha_j^2-\sigma^2/d_j^2)<2\sigma^2$のとき、そのときに限る。
+\end{enumerate}
+さらに(H3) $X$の階数が$p$なら、$M$と$P$の$\lambda=0$での右微分は
+\[
+M'(0+)=-2\sigma^2\sum_{j=1}^pd_j^{-4}<0,\qquad P'(0+)=-\frac{2\sigma^2}n\sum_{j=1}^pd_j^{-2}<0.
+\]
+\ \Shoumei
+\end{kei}
+\begin{proof}
+(a) $M_j(\lambda)=(\lambda^2\alpha_j^2+\sigma^2d_j^2)/(d_j^2+\lambda)^2$を微分すると、分子は$2\lambda\alpha_j^2(d_j^2+\lambda)-2(\lambda^2\alpha_j^2+\sigma^2d_j^2)=2d_j^2(\lambda\alpha_j^2-\sigma^2)$、分母は$(d_j^2+\lambda)^3$になる。
+
+(b) 通分すると$M_j(\lambda)-M_j(0)=\dfrac{\lambda\{\lambda(\alpha_j^2d_j^2-\sigma^2)-2\sigma^2d_j^2\}}{d_j^2(d_j^2+\lambda)^2}$で、$\lambda>0$なので符号は中かっこで決まる。
+
+右微分は、(a)の式が$[0,\infty)$で連続なので$\lambda=0$で$M_j'=-2\sigma^2/d_j^4$。(H3)ならすべての方向で$d_j>0$で、和をとる。$P$は重み$d_j^2/n$を掛ける。
+\end{proof}
+
+\noindent 右微分は$\beta$を含まず、常に負である。$p=1$でも負なので、「直交していない」ことは改善の理由ではない。改善が大きいのは$\sum d_j^{-4}$が大きい、つまり小さい特異値があるときである。また$\alpha_j^2\le\norm\beta^2$だから、(b)の条件は$\lambda\norm\beta^2\le2\sigma^2$なら成り立つ（\cref{thm:02-better}の(H3)と合う）。十分条件であって必要条件ではない。\cref{fig:02-mse}は$p=1$、$d^2=1$、$\sigma=1$、$\beta=2$の場合で、$M(\lambda)=(4\lambda^2+1)/(1+\lambda)^2$である。$\lambda<2/3$で最小二乗より小さく、$\lambda=\sigma^2/\beta^2=1/4$で最小になる。\cref{thm:02-better}の十分条件は$\lambda\le1/2$である。
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.72\linewidth,height=44mm,xmin=0,xmax=2,ymin=0.5,ymax=2,
+axis lines=left,xlabel={$\lambda$},ylabel={$M(\lambda)$},tick label style={font=\footnotesize},label style={font=\footnotesize}]
+\addplot[bkblue,thick,domain=0:2,samples=100]{(4*x^2+1)/(1+x)^2};
+\addplot[bkgray,dashed,domain=0:2]{1};
+\draw[bkred,dashed] (axis cs:0.5,0.5) -- (axis cs:0.5,1.3) node[above,font=\scriptsize,xshift=-9mm]{定理の範囲の端$1/2$};
+\draw[bkgreen,dashed] (axis cs:0.6667,0.5) -- (axis cs:0.6667,1.55) node[above,font=\scriptsize,xshift=10mm]{改善の限界$2/3$};
+\end{axis}
+\end{tikzpicture}
+\caption{$p=1$、$\beta=2$の平均2乗誤差。破線の水平線は最小二乗の値$1$。}\label{fig:02-mse}
+\end{figure}
+
+\subsection*{仮定を外すと}
+
+\begin{hanrei}[(H3)を外す]\label{cex:02-large}
+上の$p=1$、$d^2=1$、$\sigma=1$、$\beta=2$で$\lambda=1$とする（(H1)(H2)は成り立つ。$\lambda\norm\beta^2=4>2$）。$M(1)=5/4>1=M(0)$で、悪くなる。一般に$\lambda>0$を固定して$\beta=tv_1$（$t\to\infty$）とすると$M(\lambda)\to\infty$だが、$M(0)$は$\beta$によらない。\textbf{どの$\beta$でも最小二乗法に勝つ固定した$\lambda>0$はない。}
+\end{hanrei}
+
+\begin{hanrei}[(H2)を外す]\label{cex:02-rank}
+\cref{ex:02-dup}の$X=(x,x)$では、最小二乗の解は一意でないので、(K2)の最小ノルム解$X^+y$を$\hatbeta_0$とする。$a=(1,-1)\transp$について$a\transp X^+y=0=a\transp\hatbeta_\lambda$がいつも成り立つので、$a$の向きの誤差は両方とも$(a\transp\beta)^2$で同じである。「正定値」が壊れ、等しくなる向きがある（(H1)と(H3)は成り立つ）。
+\end{hanrei}
+
+\begin{hanrei}[(H1)の無相関だけを外す]\label{cex:02-corr}
+$n=p=2$、$X$は対角成分$1,0.1$の対角行列、$\beta=0$で、誤差の分散はどちらも$1$、共分散は$0.5$とする（$\E\varepsilon=0$、$X$は階数$2$、$\lambda\norm\beta^2=0$）。$a=(30,-1)\transp$、$\lambda=0.01$のとき、$e_\lambda=a\transp\hatbeta_\lambda$の2乗の平均と$e_0=a\transp\hatbeta_0$の2乗の平均の差は
+\[
+\E e_\lambda^2-\E e_0^2\approx58.8>0.
+\]
+計算は次のとおりである。$\hatbeta_0=(\varepsilon_1,10\varepsilon_2)\transp$、$\hatbeta_\lambda=(\varepsilon_1/1.01,\,5\varepsilon_2)\transp$なので、$e_0=30\varepsilon_1-10\varepsilon_2$、$e_\lambda=(30/1.01)\varepsilon_1-5\varepsilon_2$である。$\E e_0^2=900+100-2\times30\times10\times0.5=700$、$\E e_\lambda^2=(30/1.01)^2+25-(30/1.01)\times5=758.7\ldots$。相関があると、ある組み合わせ$a\transp\beta$の誤差は Ridge で大きくなる。これは「任意の$a$」の結論が壊れる例で、係数の誤差$M$が大きくなるという主張ではない。
+\end{hanrei}
+
+\subsection*{ガウス・マルコフの定理と矛盾しないか}
+
+(K5)は、\textbf{不偏な}線形推定量の中で最小二乗法の分散が最小だと言っている。Ridge は$y$の線形関数だが、\cref{eq:02-bias}より$\beta\ne0$なら一般に偏りがあり、比較の相手に入らない。改善は、偏りを許して分散を減らす交換から来る。改善の量と範囲は未知の$\beta$と$\sigma^2$に依存する。$\beta$が大きい場合、固定した$\lambda$はむしろ悪くする（\cref{cex:02-large}）。
+
+\section{$\lambda$をデータから選ぶと}\label{sec:02-choose}
+
+\cref{thm:02-better}は、$\lambda$を$y$を見る前に決めた場合の結果である。実際には、データから$\hat\lambda$を選ぶ。このとき$\hatbeta_{\hat\lambda}$は$y$の線形関数でなく、同じ結論がそのまま成り立つとは言えない。
+
+最も簡単な場合で確かめる。$p=1$、$X$を1列$x=(1)$（$n=1$）、$\sigma=1$とし、$y\sim\Normal(\beta,1)$を1つ観測する。\cref{cor:02-comp}(a)の最適値$\lambda^*=\sigma^2/\beta^2$の$\beta$を$y$で置き換えて$\hat\lambda=1/y^2$とすると（$y=0$では推定値を$0$とする）、推定量は
+\[
+\hatbeta_{\hat\lambda}=\frac{y}{1+1/y^2}=\frac{y^3}{1+y^2}
+\]
+である。最小二乗推定量は$y$で、その平均2乗誤差は$1$である。
+
+\begin{meidai}[データで選んだ$\lambda$はいつも改善するとは限らない]\label{prop:02-plugin}
+上の設定で、平均2乗誤差$R(\beta)=\E(\hatbeta_{\hat\lambda}-\beta)^2$は、$R(0)<1$かつ$R(5)>1$である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$\beta=0$では、$y\ne0$で$\abs{y^3/(1+y^2)}<\abs y$なので$R(0)<\E y^2=1$。
+
+$\beta=5$。$g(y)=-y/(1+y^2)$とおくと推定量は$y+g(y)$である。$g$は微分可能で$g,g'$は有界だから、ST1 の補題6.23の仮定（$Z=y-\beta\sim\Normal(0,1)$、$g$は有界閉区間で絶対連続、$\E\abs{g'(y)}<\infty$）が成り立ち、$\E[(y-\beta)g(y)]=\E g'(y)$。よって
+\[
+R(\beta)=1+2\E[(y-\beta)g(y)]+\E g(y)^2=1+\E\bigl[g^2+2g'\bigr](y)=1+\E\,h(y),\qquad h(y)=\frac{3y^2-2}{(1+y^2)^2}.
+\]
+$h\ge-2$で、$y^2\ge2/3$なら$h\ge0$である。$4\le y\le6$では$3y^2-2\ge1+y^2$なので$h\ge1/(1+y^2)\ge1/37$。$y=5+Z$だから$\Prob(4\le y\le6)=\Prob(\abs Z\le1)\ge0.68$（付表より$0.6826$）。$y^2<2/3$の範囲は$\abs y<1$に含まれ、その確率は$\Prob(Z<-4)$以下である。$\Prob(Z<-4)\le e^{-8}$（$\E e^{-4Z}=e^8$にマルコフの不等式を使う）で、$e>2.7$より$e^{-8}<0.001$。したがって
+\[
+\E\,h(y)\ge\frac{0.68}{37}-2\times0.001>0.
+\]
+\end{proof}
+
+\noindent 同じ$R(\beta)$を数値積分で求めると次のようになる（これは数値の確認で、証明ではない）。
+\begin{center}\small
+\begin{tabular}{lcccccc}
+\toprule
+$\beta$ & $0$ & $1$ & $2$ & $3$ & $5$ & $10$ \\
+\midrule
+$R(\beta)$ & $0.467$ & $0.784$ & $1.182$ & $1.245$ & $1.119$ & $1.030$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+\noindent$\beta$が小さいと得が大きく、中くらいで最も損をし、大きいと最小二乗の値$1$に近づく。固定した$\lambda$（\cref{cex:02-large}では誤差がいくらでも大きくなる）と違い、この選び方は大きい観測では$\hat\lambda=1/y^2$が小さくなって、ほとんど縮めなくなる。
+
+この反例は、この\textbf{1つの選び方}（$p=1$）が$\beta=5$で最小二乗法より悪いことを示すだけである。データで$\lambda$を選ぶ方法がすべて悪い、とは言えない。実際、直交した$p\ge4$では、ある選び方がどの$\beta$でも最小二乗法より良い（\cref{enshu:02-C2}）。スタイン現象（ST1 第6章）と同じ仕組みである。
+
+\section{有効自由度と楽観}\label{sec:02-df}
+
+最小二乗法では、当てはめの自由度は係数の個数$p$で、第1章の楽観は$2\sigma^2p/n$だった。Ridge は係数の個数が同じでも当てはめを抑えるので、自由度はもっと小さいはずである。当てはめ値$\hat y_i$が自分の観測$y_i$にどれだけ引きずられるか、という共分散で測る。
+
+\begin{teigi}[有効自由度]\label{def:02-df}
+当てはめ値$\hat y=g(y)$（$\E\norm{g(y)}^2<\infty$）と、モデル$y=\mu+\varepsilon$（$\E\varepsilon=0$、$\E[\varepsilon\varepsilon\transp]=\sigma^2I$）に対し
+\[
+\mathrm{df}=\frac1{\sigma^2}\sum_{i=1}^n\Cov(\hat y_i,y_i)
+\]
+を\emphx{有効自由度}（effective degrees of freedom）という。
+\end{teigi}
+
+\begin{teiri}[線形な当てはめの自由度と楽観]\label{thm:02-df}
+(H1) $y=\mu+\varepsilon$、$\mu\in\R^n$は定数、$\E\varepsilon=0$、$\E[\varepsilon\varepsilon\transp]=\sigma^2I$。(H2) 新しい応答$y'=\mu+\varepsilon'$で、$\varepsilon'$は$\varepsilon$と同じ1次・2次の積率をもち、$\E[\varepsilon'\varepsilon\transp]=0$。(H3) $\hat y=Sy$で、$S$は定数の行列。このとき$\mathrm{df}=\operatorname{tr}S$で、訓練誤差$T=\frac1n\norm{y-\hat y}^2$と$\mathrm{Err}_{\mathrm{in}}=\frac1n\E\norm{y'-\hat y}^2$は
+\[
+\mathrm{Err}_{\mathrm{in}}-\E T=\frac{2\sigma^2}n\,\mathrm{df}.
+\]
+Ridge（$S_\lambda=XA_\lambda X\transp$、$X$は固定、$\lambda>0$）では
+\begin{equation}\label{eq:02-df}
+\mathrm{df}(\lambda)=\sum_{j=1}^r\frac{d_j^2}{d_j^2+\lambda}.
+\end{equation}
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+(H1)(H3)より$\hat y-\E\hat y=S\varepsilon$で、$\sum_i\Cov(\hat y_i,y_i)=\E[\varepsilon\transp S\varepsilon]=\operatorname{tr}(S\E[\varepsilon\varepsilon\transp])=\sigma^2\operatorname{tr}S$。
+次に$y-\hat y=(I-S)\mu+(I-S)\varepsilon$なので、交差項は(H1)で消え、$\E\norm{y-\hat y}^2=\norm{(I-S)\mu}^2+\sigma^2\operatorname{tr}\{(I-S)(I-S)\transp\}$。また$y'-\hat y=(I-S)\mu+\varepsilon'-S\varepsilon$で、(H2)より交差項は消え、$\E\norm{y'-\hat y}^2=\norm{(I-S)\mu}^2+n\sigma^2+\sigma^2\operatorname{tr}(SS\transp)$。差をとると$\sigma^2\{n+\operatorname{tr}SS\transp-\operatorname{tr}(I-S)(I-S)\transp\}=2\sigma^2\operatorname{tr}S$。\cref{eq:02-df}は、\cref{eq:02-fit}から$S_\lambda=\sum_{j\le r}\frac{d_j^2}{d_j^2+\lambda}u_ju_j\transp$なので、トレースをとればよい。
+\end{proof}
+
+\noindent$\mathrm{df}(\lambda)$は$\lambda\downarrow0$で$r$（最小二乗の自由度）、$\lambda\to\infty$で$0$で、$r\ge1$なら狭義に減る。\cref{thm:02-df}の$\lambda=0$、$r=p$の場合が、第1章の\cref{thm:01-fixed}の$2\sigma^2p/n$である。$\mu=X\beta$（線形モデルが正しい）は仮定していない。$\sigma^2$を知っていれば、$T+2\sigma^2\mathrm{df}(\lambda)/n$は、\textbf{固定した$\lambda$の}$\mathrm{Err}_{\mathrm{in}}$の不偏な見積もりである（第6章の$C_p$の考え方）。\cref{sec:02-why}の$d^2=(1.98,0.02)$、$\lambda=0.5$では、$\mathrm{df}=1.98/2.48+0.02/0.52=0.798+0.038=0.837$で、係数は2つでも自由度は1未満である。
+
+$S_\lambda$の対角成分$(S_\lambda)_{ii}=\sum_{j\le r}\frac{d_j^2}{d_j^2+\lambda}u_{ij}^2$（$u_{ij}$は$u_j$の第$i$成分）は、$\Cov(\hat y_i,y_i)/\sigma^2$に等しい。$y_i$を$1$だけ動かすと当てはめ値$\hat y_i$がどれだけ動くかを表す量で、回帰診断の\emphx{てこ比}を Ridge に広げたものである。\cref{reidai:02-small}の$X$で$\lambda=1$なら、$\mathrm{df}(1)=9/10+1/2=1.4$で、最小二乗の$2$から$0.6$だけ減る。この例の$\mathrm{Err}_{\mathrm{in}}-\E T$は$2\sigma^2\times1.4/3$になる。
+
+この基準を\cref{reidai:02-small}で計算する（$\sigma^2=1$は既知とする）。$\lambda=0$では$T=16/27\approx0.59$、罰則の項は$2\times2/3\approx1.33$で、和は$1.93$。$\lambda=1$では$T=2.5/3\approx0.83$、罰則の項は$2\times1.4/3\approx0.93$で、和は$1.77$である。訓練誤差は$\lambda=1$のほうが大きいが、基準の値は小さい。訓練誤差だけで選ぶと、いつも$\lambda=0$が選ばれる（$T$は$\lambda$について減らない）。$3$点の小さな例なので、この順序は1つの標本の上のもので、真の誤差の大小を示すものではない。
+
+\begin{hanrei}[(H1)の無相関を外す]\label{cex:02-dfcorr}
+$n=2$、$S$は対角成分と非対角成分がすべて$1/2$の行列（平均で当てはめる）、$\mu=0$、$\varepsilon=z(1,1)\transp$（$\Var z=\sigma^2$）、$\varepsilon'$は$\varepsilon$と独立で同じ分布とする。(H2)(H3)は成り立つ。$\hat y=y$なので$T=0$、$\mathrm{Err}_{\mathrm{in}}=\frac12\E\norm{\varepsilon'-\varepsilon}^2=2\sigma^2$。一方$2\sigma^2\operatorname{tr}S/n=\sigma^2$である。
+\end{hanrei}
+
+\begin{hanrei}[(H3)を外す：データで選んだ$\lambda$]\label{cex:02-dfselect}
+\cref{prop:02-plugin}の推定量$\hat y=y^3/(1+y^2)$では、ST1 の補題6.23を$g=\hat y$に使う（$\hat y'$は有界）と$\mathrm{df}=\Cov(y,\hat y)=\E\hat y'(y)$で、$\hat y'=(y^4+3y^2)/(1+y^2)^2$である。これに対し、選んだ$\hat\lambda$を固定したつもりの$\operatorname{tr}S_{\hat\lambda}$は$y^2/(1+y^2)=(y^4+y^2)/(1+y^2)^2$である。差は$\E[2y^2/(1+y^2)^2]>0$なので、選ぶことに使った分の自由度が数え落とされる。
+\end{hanrei}
+
+\section{正規の事前分布と事後分布}\label{sec:02-bayes}
+
+Ridge の罰則$\lambda\norm\beta^2$は、ベイズ推定の事前分布の対数の形をしている。モデルから順に確かめる。
+
+\emphx{確率モデル}：$\sigma^2>0$と$\tau^2>0$は既知の定数、$X$は固定とする。$\beta$は$\Normal_p(0,\tau^2I)$に従う確率変数で、$\beta$を与えたとき$y\sim\Normal_n(X\beta,\sigma^2I)$である。\emphx{密度}は
+\[
+p(y\mid\beta)=(2\pi\sigma^2)^{-n/2}\exp\Bigl(-\frac{\norm{y-X\beta}^2}{2\sigma^2}\Bigr),\quad\pi(\beta)=(2\pi\tau^2)^{-p/2}\exp\Bigl(-\frac{\norm\beta^2}{2\tau^2}\Bigr).
+\]
+$y$を固定して$\beta$の関数とみたのが\emphx{尤度}$L(\beta)=p(y\mid\beta)$で、事後密度は$\pi(\beta\mid y)\propto L(\beta)\pi(\beta)$である。
+
+\begin{teiri}[事後分布と Ridge]\label{thm:02-post}
+(H1) 上の尤度（正規誤差、$\sigma^2$既知）。(H2) 事前分布は$\Normal_p(0,\tau^2I)$。$\lambda=\sigma^2/\tau^2$とおく。このとき
+\[
+\beta\mid y\sim\Normal_p\bigl(\hatbeta_\lambda,\;\sigma^2A_\lambda\bigr).
+\]
+したがって事後平均と事後最頻値（MAP 推定値）は、どちらも Ridge の解$\hatbeta_\lambda$である。$X$の階数は何でもよい。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(H1)(H2)より
+\[
+L(\beta)\pi(\beta)\propto\exp\Bigl\{-\frac1{2\sigma^2}\bigl(\norm{y-X\beta}^2+\lambda\norm\beta^2\bigr)\Bigr\}=\exp\Bigl\{-\frac{J_\lambda(\beta)}{2\sigma^2}\Bigr\}.
+\]
+$\lambda>0$なので\cref{prop:02-sol}の$\hatbeta_\lambda$があり、$(G+\lambda I)\hatbeta_\lambda=X\transp y$をみたす。$J_\lambda(\hatbeta_\lambda+h)$を展開すると$h$の1次の項は$-2h\transp\{X\transp y-(G+\lambda I)\hatbeta_\lambda\}=0$なので
+\begin{equation}\label{eq:02-square}
+J_\lambda(\beta)=J_\lambda(\hatbeta_\lambda)+(\beta-\hatbeta_\lambda)\transp(G+\lambda I)(\beta-\hatbeta_\lambda).
+\end{equation}
+よって事後密度は$\exp\{-(\beta-\hatbeta_\lambda)\transp(G+\lambda I)(\beta-\hatbeta_\lambda)/(2\sigma^2)\}$に比例し、これは平均$\hatbeta_\lambda$、共分散$\sigma^2A_\lambda$の正規分布の密度の形である。正規分布では平均と最頻値が一致する。
+\end{proof}
+
+\noindent$\lambda=\sigma^2/\tau^2$は、事前分布が狭い（$\tau^2$が小さい）か、雑音が大きいほど大きい。\cref{thm:02-post}が言うのは、\textbf{点}の一致（平均と最頻値が Ridge の解）であって、事後分布の\textbf{幅}が Ridge の解の揺れと一致するのではない。\cref{eq:02-cov}の共分散と比べると
+\[
+\sigma^2A_\lambda=\underbrace{\sigma^2A_\lambda GA_\lambda}_{\text{固定した$\beta$での推定量の共分散}}+\sigma^2\lambda A_\lambda^2
+\]
+である（$A_\lambda(G+\lambda I)A_\lambda=A_\lambda$による）。右辺の第2項は偏りの分で、$\beta$を事前分布で平均したときの偏りの2乗$\lambda^2A_\lambda\E[\beta\beta\transp]A_\lambda=\lambda^2\tau^2A_\lambda^2=\sigma^2\lambda A_\lambda^2$にちょうど等しい。つまり事後分散は、固定した$\beta$の平均2乗誤差を事前分布で平均した値である。
+
+\cref{reidai:02-small}の数値（$\sigma^2=\tau^2=1$、$\lambda=1$）では、事後分布は平均$(1.5,0.5)\transp$、共分散$A_1$（対角成分$0.3$、非対角成分$-0.2$）の正規分布である。一方、固定した$\beta$での推定量の共分散$A_1GA_1=A_1-\lambda A_1^2$は、対角成分$0.17$、非対角成分$-0.08$になる。$\beta_1$の事後標準偏差$\sqrt{0.3}\approx0.55$は、推定量の標準偏差$\sqrt{0.17}\approx0.41$より大きい。2つは別の量についての幅である。
+
+このため、事後分布の$95\%$の区間（信用区間）は、\textbf{固定した$\beta$についての}$95\%$信頼区間ではない。$p=1$、$d^2=\sigma^2=\tau^2=1$（$\lambda=1$）では、事後分布は$\Normal(y/2,1/2)$、区間は$y/2\pm1.96/\sqrt2$で、$\beta$を含むのは$\abs{y-2\beta}\le1.96\sqrt2=2.77$のときである。$y=\beta+Z$だから、条件は$\abs{Z-\beta}\le2.77$になる。付表より、$\beta=0$では確率$0.994$、$\beta=3$では$\Prob(0.23\le Z\le5.77)\approx0.41$である。事前分布の中心の近くでは大きすぎ、遠くではまったく足りない。
+
+\begin{hanrei}[(H2)の平均$0$を外す]\label{cex:02-mean}
+事前分布を$\Normal_p(\mu_0,\tau^2I)$（$\mu_0\ne0$）にすると、事後分布の平均は$A_\lambda(X\transp y+\lambda\mu_0)$で、$A_\lambda X\transp y$とは$\lambda A_\lambda\mu_0\ne0$だけ違う。指数の中が$\norm{y-X\beta}^2+\lambda\norm{\beta-\mu_0}^2$になり、$\beta-\mu_0$について\cref{eq:02-square}の計算をすれば分かる。
+\end{hanrei}
+
+\noindent 事前分布を正規でないものに替えると、平均と最頻値は一般に一致しない。ラプラス事前分布の最頻値は Lasso の解に対応するが、事後分布は疎でない（第3章、予定）。
+
+\section{切片と尺度、ソフトウェア}\label{sec:02-intercept}
+
+\subsection*{切片には罰則をかけない}
+
+切片$\beta_0$を入れ、罰則は傾きだけにかける。$\bar y$を$y$の平均、$\bar x$を$X$の各列の平均のベクトル、$\tilde y=y-\bar y\ind$、$\tilde X=X-\ind\bar x\transp$（中心化）とする。
+
+\begin{meidai}[切片があるときの Ridge]\label{prop:02-intercept}
+(H1) $X$は$n\times p$の行列、$y\in\R^n$。(H2) $\lambda>0$。このとき$\norm{y-\beta_0\ind-X\beta}^2+\lambda\norm\beta^2$を最小にする$(\beta_0,\beta)$はただ1つで
+\[
+\beta=(\tilde X\transp\tilde X+\lambda I)^{-1}\tilde X\transp\tilde y,\qquad\beta_0=\bar y-\bar x\transp\beta.
+\]
+\ \Shoumei
+\end{meidai}
+\begin{proof}
+$\beta$を固定すると、$y-\beta_0\ind-X\beta=(\tilde y-\tilde X\beta)-c\ind$、$c=\beta_0-\bar y+\bar x\transp\beta$と書ける。$\tilde y$と$\tilde X$の各列は和が$0$なので交差項は消え、$\norm{\cdot}^2=\norm{\tilde y-\tilde X\beta}^2+nc^2$となる。$c=0$のときだけ最小で、残りは$\tilde y,\tilde X$についての\cref{prop:02-sol}（(H1)(H2)）である。
+\end{proof}
+
+$n=3$、$x=(1,2,3)\transp$、$y=(2,3,7)\transp$、$\lambda=2$で計算する。$\bar x=2$、$\bar y=4$、$\tilde x=(-1,0,1)$、$\tilde y=(-2,-1,3)$なので$\tilde x\transp\tilde x=2$、$\tilde x\transp\tilde y=5$、傾きは$5/(2+2)=1.25$、切片は$4-1.25\times2=1.5$である。ここで切片にも罰則をかけると、解くのは
+\[
+\begin{pmatrix}5&6\\6&16\end{pmatrix}\begin{pmatrix}b_0\\b_1\end{pmatrix}=\begin{pmatrix}12\\29\end{pmatrix},\qquad b_0=\frac9{22},\ \ b_1=\frac{73}{44}\approx1.66
+\]
+（$n+\lambda=5$、$\sum x_i=6$、$\sum x_i^2+\lambda=16$）。$y$の全部に$10$を足すと、罰則をかけない式では切片が$11.5$になるだけで傾きは変わらない。罰則をかけた式では傾きが$193/44\approx4.39$に変わる。\textbf{原点の位置を変えただけで傾きが変わる}のは望ましくないので、切片には罰則をかけない。
+
+\subsection*{尺度を変えると解が変わる}
+
+最小二乗法の当てはめ値は、列の単位を変えても変わらないが、Ridge は変わる。上の$x$を$c$倍（単位を変える）した$x'=cx$では、傾きは$\beta'=c\,\tilde x\transp\tilde y/(c^2\tilde x\transp\tilde x+\lambda)$で、元の単位の傾き$c\beta'$は$c^2\cdot5/(2c^2+2)$になる。$c=10$なら$500/202\approx2.48$で、$c=1$の$1.25$と違う（最小二乗は$2.5$）。一般に、$X$の列に正の数を並べた対角行列$D$を掛けた$XD$の Ridge は、元の$X$で罰則を$\lambda\,\beta\transp D^{-2}\beta$にした式と同じである。そこで、ふつうは各列を\emphx{標準化}（standardization：平均を引き、標準偏差で割る）してから当てはめる。標準偏差の除数（$n$か$n-1$か）も解に影響するので、書いておく。平均と標準偏差は学習用の標本だけから計算する（評価用のデータを混ぜると、第6章のデータリークになる）。
+
+\subsection*{ソフトウェアの引数との換算}
+
+目的関数の書き方はソフトウェアごとに違う。scikit-learn の公式の文書\cite{sklearnridge,sklearnenet}は、\texttt{Ridge(alpha)}を$\norm{y-Xw}^2+\texttt{alpha}\,\norm w^2$、\texttt{ElasticNet(alpha, l1\_ratio)}を
+\[
+\frac{1}{2n}\norm{y-Xw}^2+\texttt{alpha}\cdot\texttt{l1\_ratio}\,\norm w_1+\frac12\,\texttt{alpha}\,(1-\texttt{l1\_ratio})\norm w^2
+\]
+としている（$\norm w_1=\sum_j\abs{w_j}$）。本章の$\lambda$は\texttt{Ridge}の\texttt{alpha}そのものである。\texttt{l1\_ratio}$=0$の\texttt{ElasticNet}の式に$2n$を掛けると$\norm{y-Xw}^2+n\,\texttt{alpha}\,\norm w^2$になるので、\textbf{同じ解を得るには\texttt{ElasticNet}の\texttt{alpha}を$\lambda/n$とする}。上の例（$n=3$、$\lambda=2$）では\texttt{Ridge(alpha=2)}と\texttt{ElasticNet(alpha=2/3, l1\_ratio=0)}が傾き$1.25$、切片$1.5$を与えることを、手元の版（1.4.2）で確かめた。なお文書は、\texttt{l1\_ratio}が$0.01$以下の場合、\texttt{alpha}の列を自分で与えない限り信頼できないと注意している。同じように、平均の形$\frac1n\norm{y-X\beta}^2+\kappa\norm\beta^2$を使う文献の$\kappa$は、$\lambda=n\kappa$にあたる。
+
+\section{双対の形と、$p>n$}\label{sec:02-dual}
+
+遺伝子の発現量のように、説明変数の個数$p$が観測の数$n$よりずっと大きいと、$p\times p$行列$G+\lambda I$を作るのは重い。$n\times n$行列だけで解く形がある。
+
+\begin{teiri}[双対の形と$\lambda\downarrow0$の極限]\label{thm:02-dual}
+(H1) $X$は$n\times p$の行列、$y\in\R^n$。(H2) $\lambda>0$。このとき
+\begin{equation}\label{eq:02-dual}
+\hatbeta_\lambda=X\transp(XX\transp+\lambda I_n)^{-1}y.
+\end{equation}
+また$\lambda\downarrow0$で$\hatbeta_\lambda\to X^+y$（最小二乗の解のうちノルム最小のもの）である。さらに$X$の階数が$n$なら$XX\transp$は可逆で、$X^+y=X\transp(XX\transp)^{-1}y$は$X\beta=y$をみたす。\ \Shoumei
+\end{teiri}
+\begin{proof}
+行列の積の結合法則から$(X\transp X+\lambda I_p)X\transp=X\transp(XX\transp+\lambda I_n)$である。(H2)より両側の行列$X\transp X+\lambda I_p$と$XX\transp+\lambda I_n$は正定値で可逆なので、左から$(X\transp X+\lambda I_p)^{-1}$、右から$(XX\transp+\lambda I_n)^{-1}$を掛けると$X\transp(XX\transp+\lambda I_n)^{-1}=(X\transp X+\lambda I_p)^{-1}X\transp$となる。\cref{prop:02-sol}より\cref{eq:02-dual}が出る。極限は(K3)（$\lambda\downarrow0$で$A_\lambda X\transp\to X^+$）と(K2)による。階数$n$なら$XX\transp$は可逆で、\cref{eq:02-dual}の右辺は$\lambda\downarrow0$で$X\transp(XX\transp)^{-1}y$に収束し、$X$を掛けると$y$になる。
+\end{proof}
+
+\noindent$p>n$で階数が$n$なら、$\lambda\downarrow0$の極限は訓練データを\textbf{完全に当てはめる}解のうち最も小さいものである（この性質が予測に何をもたらすかは第14章、予定）。\cref{eq:02-dual}で当てはめ値は$K(K+\lambda I)^{-1}y$（$K=XX\transp$）で、$X$は内積の行列$K$の形でしか現れない。新しい点$x_0$の予測も$(Xx_0)\transp(K+\lambda I)^{-1}y$である。この性質は、第9章（予定）のカーネル法の入口になる。
+
+\begin{hanrei}[(H2)を外す]\label{cex:02-dual}
+\cref{ex:02-dup}の$X=(x,x)$で$n\ge2$とすると$XX\transp=2xx\transp$は階数$1$なので、$\lambda=0$の$(XX\transp)^{-1}$はなく、\cref{eq:02-dual}の右辺は定義できない。(H1)は成り立つ。
+\end{hanrei}
+
+\subsection*{データを足して最小二乗法にする}
+
+$p$次の単位行列の$\sqrt\lambda$倍を$X$の下に、$p$個の$0$を$y$の下に並べた$X_a$、$y_a$を作ると$\norm{y_a-X_a\beta}^2=J_\lambda(\beta)$である。$\lambda>0$なら$X_a$の列は一次独立なので、Ridge はふつうの最小二乗法として、QR分解などの安定な方法で解ける（M1 第9章の定理9.17が、正規方程式は条件数が2乗になって不利だと示している）。$X_a\transp X_a=G+\lambda I$の固有値は$d_j^2+\lambda$なので、$\lambda$を足すと最大固有値と最小固有値の比が小さくなる。
+
+\subsection*{Lasso との違い}
+
+罰則を$\lambda\sum_j\abs{\beta_j}$に替えたものが\emphx{Lasso}である。$G=I$の場合、Ridge は各係数を$1/(1+\lambda)$倍に縮めるだけだが、Lasso は小さい係数をちょうど$0$にする（ノート「回帰診断と変数選択」で場合分けが計算されている）。どの係数が残るか、解がいつ一意かは第3章（予定）で扱う。
+
+\section{数値で確かめる}\label{sec:02-sim}
+
+$n=40$、$p=4$の固定した$X$を1回作った（2組の列がそれぞれ強く相関し、$d_j^2\approx79.1,48.7,7.16,1.05$）。$\beta=(1,-0.5,0.5,0.5)$、$\sigma=1$の正規誤差で、シード3個、各$20$万回の繰り返しを行い、$\lambda\in\{0,0.1,0.5,1,4,16,64\}$で$M$、$P$、$\mathrm{df}$、偏りの2乗を理論式と比べた。基準は、「推定値と理論値の差が標準誤差の$4.04$倍以内（同時に$93$個を判定するための幅）」と「標準誤差が理論値の$2\%$以内」で、実行の前に決めた。すべて基準内だった（プログラムは\texttt{verify/sim\_ch02.py}）。\cref{fig:02-sim}では、点（モンテカルロ、1つ目のシード）は曲線（理論）に重なる。
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.95\linewidth]{第1版/figs/ch02_path.pdf}
+\caption{$\lambda$を動かしたときの係数の誤差と標本内の予測の誤差（両軸は対数）。水平の線は最小二乗の値。}\label{fig:02-sim}
+\end{figure}
+
+係数の誤差は$\lambda=0$で$1.126$、$\lambda=1$で$0.645$まで下がり、$\lambda=64$では$1.186$と最小二乗より大きい。\cref{thm:02-better}が保証する範囲は$\lambda\le2/\norm\beta^2\approx1.14$だが、実際にはもっと大きい$\lambda$（$16$でも$1.002$）まで改善した。予測の誤差は$\lambda=4$で$0.076$（最小二乗は$0.100$）まで下がり、$\lambda=64$で$0.307$になる。どちらの曲線の最小点も未知の$\beta$で決まる。
+
+データから選ぶ場合も見た。$T+2\sigma^2\mathrm{df}(\lambda)/n$が最小の$\lambda$を$61$点の格子と$0$から選ぶと、3つのシードのすべてで、係数の誤差の平均は最小二乗より$0.14$から$0.15$小さかった（対応のある差の標準誤差約$0.004$）。ただし約$55\%$の標本では、その標本の誤差は最小二乗より大きかった。これはこの設定の記録で、一般の性質ではない（合否の基準は付けていない）。\cref{cex:02-corr}の相関した誤差の場合も同じ実験で、$a\transp\hatbeta$の2乗誤差の差は理論値$58.75$と標準誤差の範囲で合った。
+
+\begin{summarybox}
+\begin{itemize}
+\item Ridge は$\norm{y-X\beta}^2+\lambda\norm\beta^2$の最小点（和の形、切片には罰則なし）。$\lambda>0$なら$X$の階数によらず一意で、特異値の方向ごとに$d_j^2/(d_j^2+\lambda)$倍に縮める。
+\item 誤差が平均$0$、無相関、等分散で$X$が列フルランクなら、$\lambda\norm\beta^2\le2\sigma^2$の$\lambda>0$で、最小二乗法より任意の$a\transp\beta$の平均2乗誤差が小さい。$\lambda=0$での右微分は負である。改善の範囲は未知の$\beta$と$\sigma^2$に依存し、固定した$\lambda$はどの$\beta$でも勝つわけではない。
+\item データで選んだ$\lambda$がいつも改善するとは言えない（反例）。直交$p\ge4$では改善する選び方がある。
+\item 固定した$S$の線形な当てはめでは$\mathrm{df}=\operatorname{tr}S$で、楽観は$2\sigma^2\mathrm{df}/n$（誤差が無相関・等分散）。
+\item 正規誤差と$\Normal(0,\tau^2I)$の事前分布では、事後平均と最頻値は$\lambda=\sigma^2/\tau^2$の Ridge の解。事後分布の幅は、固定した$\beta$の信頼区間ではない。
+\item 列の単位を変えると解が変わる。$p>n$では双対の形を使い、$\lambda\downarrow0$で最小ノルムの最小二乗解になる。
+\end{itemize}
+\end{summarybox}
+
+\noindent\textbf{訳語}：Ridge（リッジ）回帰（ridge regression）、罰則（penalty）、正則化（regularization）、縮小（shrinkage）、有効自由度（effective degrees of freedom）、事後最頻値（MAP）、信用区間（credible interval）、標準化（standardization）、多重共線性（multicollinearity）、最小ノルム解（minimum norm solution）。
+
+\begin{linkbox}
+\textbf{この冊}：第1章の\cref{thm:01-fixed}の楽観を Ridge で$2\sigma^2\mathrm{df}/n$に減らす（\cref{thm:02-df}）。偏り$^2$が増える分とのつり合いは\cref{thm:02-mse}で決まる。第1章の\cref{enshu:01-B3}の定数の縮小は、$X=\ind_n$の Ridge である。$\lambda$の選び方は第6章、Lasso は第3章（予定）。\textbf{既存のノート}：「ガウス・マルコフの定理」、「単・重回帰」、「回帰診断と変数選択」、「MSE」、「ベイズ推定と損失関数」。\textbf{ほかの冊}：特異値分解と擬似逆行列は M1 第9章、スタインの等式と縮小推定量は ST1 第6章。\textbf{文献}：Ridge を提案した論文は\cite{hoerl1970}、平均2乗誤差の改善を行列の形で扱う研究は\cite{theobald1974}である。いずれも書誌を確かめただけで本文は読んでおらず、この章の証明は独立に書いた。自由度と予測誤差の関係は\cite{efron2004}の主題である。
+\end{linkbox}
+
+\section{演習}\label{sec:02-ex}
+
+\begin{enshu}\label{enshu:02-A1}\Nan{A}（目安10分。道具：\cref{prop:02-sol,thm:02-df}）\quad
+$G=X\transp X$が対角成分$4,1/4$の対角行列で、$X\transp y=(8,1)\transp$とする（切片はない）。$\lambda=0$と$\lambda=1$の解、$\lambda=1$の有効自由度を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:02-A2}\Nan{A}（目安10分。道具：\cref{thm:02-dual}）\quad
+$n=1$、$X=(1,2,2)$（$p=3$）、$y=9$とする。$\lambda>0$の Ridge の解を双対の形で求め、$\lambda\downarrow0$の極限を求めよ。極限が$X\beta=y$の解のうちノルム最小であることを示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:02-A3}\Nan{A}（目安10分。道具：\cref{def:02-ridge}、\cref{prop:02-intercept}）\quad
+(1) $n=50$で、$\frac1{2n}\norm{y-X\beta}^2+\frac a2\norm\beta^2$（$a=0.04$）を最小にする解は、本章のどの$\lambda$の解か。(2) $\frac1n\norm{y-X\beta}^2+\kappa\norm\beta^2$（$\kappa=0.04$）の場合はどうか。(3) 切片に罰則をかけない Ridge で、$p=2$、$\bar x=(3,-1)\transp$、$\bar y=10$、傾き$(2,0.5)\transp$のとき、切片を求め、点$x=(4,1)\transp$の予測値を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:02-B1}\Nan{B}（目安20分。道具：\cref{prop:02-sol,thm:02-mse}）\quad
+$X=(x,x)$（$x\ne0$、$x\transp x=s$）とし、\cref{eq:02-model}が成り立つとする。(1) $\hatbeta_\lambda$（$\lambda>0$）を求め、$\lambda\downarrow0$の極限が最小ノルムの最小二乗解であることを示せ。(2) $\beta_1+\beta_2$の推定量$a\transp\hatbeta_\lambda$（$a=(1,1)\transp$）の平均2乗誤差を求めよ。(3) $\beta_1-\beta_2$の推定はどうなるか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:02-B2}\Nan{B}（目安25分。道具：\cref{thm:02-mse,cor:02-comp}）\quad
+\cref{eq:02-model}の下で、$G=d^2I_p$（$d>0$）とする。$M(\lambda)$を$\norm\beta$で表し、最小にする$\lambda^*$と最小値を求めよ（$\beta\ne0$）。$p\ge3$のとき、$\lambda^*$は\cref{thm:02-better}の(H3)をみたすか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:02-B3}\Nan{B}（目安20分。道具：$X_a$の作り方、\cref{prop:02-sol}）\quad
+$G=X\transp X$の固有値の最大値を$a$、最小値を$b$（$b\ge0$）とする。(1) $\lambda>0$で、$X_a\transp X_a$の最大固有値と最小固有値の比を求め、$\lambda$を増やすと減る（$a>b$のとき）ことを示せ。(2) $a=100$、$b=0.01$で、この比が$101$以下になる最小の$\lambda$を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:02-B4}\Nan{B}（目安30分。道具：\cref{thm:02-mse}）\quad
+\cref{eq:02-model}で$p=2$、$G$の対角成分が$1$、非対角成分が$\rho$（$0<\rho<1$）とする。$x_0=(1,1)\transp$と$x_1=(1,-1)\transp$で、$x\transp\hatbeta_\lambda$の分散を求め、$\lambda>0$が分散を何倍にするかを比べよ。$\rho\to1$でどちらが大きく減るか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:02-B5}\Nan{B}（目安30分。道具：\cref{prop:02-intercept,prop:02-sol}）\quad
+$D$を対角成分が正の対角行列とする。(1) $XD$の Ridge の解$\gamma$（$\lambda>0$）に対し、$\beta=D\gamma$が$\norm{y-X\beta}^2+\lambda\beta\transp D^{-2}\beta$の最小点であることを示せ。(2) $\lambda=0$の最小二乗の当てはめ値は$D$によらないことを示せ。(3) $x=(0,1,2)\transp$、$y=(1,2,6)\transp$で切片ありの Ridge（$\lambda=2$）を、$x$をそのまま使う場合と、$x$を$10$倍した場合で求め、$x=3$での予測値を比べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:02-C1}\Nan{C}（目安50分。道具：\cref{thm:02-post}、\cref{eq:02-square}）\quad
+\cref{thm:02-post}の確率モデルで、$x_0$を固定し、$y_0=x_0\transp\beta+\varepsilon_0$、$\varepsilon_0\sim\Normal(0,\sigma^2)$は$(\beta,\varepsilon)$と独立とする。(1) $y_0\mid y$の分布（事後予測分布）を求めよ。(2) 2乗誤差$\E(\beta-T(y))\transp(\beta-T(y))$（$\beta$と$y$の両方で平均）を最小にする$T$は$\hatbeta_\lambda$で、最小値は$\sigma^2\operatorname{tr}A_\lambda$であることを示せ。(3) $X$が列フルランクのとき、この値は最小二乗の$\sigma^2\operatorname{tr}G^{-1}$より小さいことを示せ。(4) \cref{thm:02-better}との違いを述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:02-C2}\Nan{C}（目安60分。道具：ST1 の系6.26）\quad
+$X$は$n\times p$で$X\transp X=I_p$、$y=X\beta+\varepsilon$、$\varepsilon\sim\Normal_n(0,I)$、$p\ge4$とする。$b=X\transp y$に対し、$\hat\lambda=p/\norm b^2$（$b=0$では推定量を$0$とする）とする。(1) Ridge の解$\hatbeta_{\hat\lambda}$を$b$で表せ。(2) すべての$\beta$で$\E\norm{\hatbeta_{\hat\lambda}-\beta}^2<p$（最小二乗の値）を示せ。(3) $p=1$では同じ形の選び方が悪くなることがある。\cref{prop:02-plugin}との関係を述べよ。
+\end{enshu}
+
+% ===== ch02_ans.tex =====
+\section{演習の解答}\label{sec:02-ans}
+
+\begin{kaitou}{enshu:02-A1}
+$G=\mathrm{diag}(4,1/4)$なので、\cref{eq:02-sol}の行列の形から各成分ごとに解ける。$\lambda=0$では$\hatbeta_0=(8/4,\,1/(1/4))\transp=\mathbf{(2,4)\transp}$。$\lambda=1$では$\hatbeta_1=(8/5,\,1/(5/4))\transp=\mathbf{(1.6,0.8)\transp}$。特異値の2乗は$4$と$1/4$なので、\cref{eq:02-df}より$\mathrm{df}=4/5+(1/4)/(5/4)=0.8+0.2=\mathbf1$。検算：係数は$0.8$倍と$0.2$倍になり、和が自由度になる。
+\end{kaitou}
+
+\begin{kaitou}{enshu:02-A2}
+$XX\transp=1+4+4=9$。\cref{eq:02-dual}より$\hatbeta_\lambda=X\transp\dfrac9{9+\lambda}=\mathbf{\dfrac9{9+\lambda}(1,2,2)\transp}$で、$\lambda\downarrow0$の極限は$\mathbf{(1,2,2)\transp}$。実際$X(1,2,2)\transp=9=y$である。$X\beta=9$の解は$(1,2,2)\transp+h$（$Xh=0$）と書け、$h$は$(1,2,2)$に直交するので、$\norm{(1,2,2)\transp+h}^2=9+\norm h^2$。よって$h=0$が最小である。
+\end{kaitou}
+
+\begin{kaitou}{enshu:02-A3}
+(1) 目的関数に$2n$を掛けても最小点は変わらず、$\norm{y-X\beta}^2+na\norm\beta^2$になる。$\boldsymbol{\lambda=na=2}$。(2) $n$を掛けると$\norm{y-X\beta}^2+n\kappa\norm\beta^2$で、$\boldsymbol{\lambda=n\kappa=2}$。(3) \cref{prop:02-intercept}より$\beta_0=\bar y-\bar x\transp\beta=10-(3\times2+(-1)\times0.5)=\mathbf{4.5}$。予測値は$4.5+4\times2+1\times0.5=\mathbf{13}$。
+\end{kaitou}
+
+\begin{kaitou}{enshu:02-B1}
+(1) \cref{ex:02-dup}の計算より$\hatbeta_\lambda=\dfrac{x\transp y}{2s+\lambda}(1,1)\transp$。$\lambda\downarrow0$で$\dfrac{x\transp y}{2s}(1,1)\transp$。最小二乗の解は$\beta_1+\beta_2=x\transp y/s$をみたす全体で、和を固定したとき$\beta_1^2+\beta_2^2$は$\beta_1=\beta_2$で最小だから、これは最小ノルム解である。
+
+(2) $a\transp\hatbeta_\lambda=2x\transp y/(2s+\lambda)$。$x\transp y=s(\beta_1+\beta_2)+x\transp\varepsilon$で$\Var(x\transp\varepsilon)=\sigma^2s$。平均は$2s(\beta_1+\beta_2)/(2s+\lambda)$、偏りは$-\lambda(\beta_1+\beta_2)/(2s+\lambda)$、分散は$4\sigma^2s/(2s+\lambda)^2$なので
+\[
+\mathrm{MSE}=\frac{\lambda^2(\beta_1+\beta_2)^2+4\sigma^2s}{(2s+\lambda)^2}.
+\]
+(3) $\hatbeta_\lambda$の2成分は等しいので、差の推定値はいつも$0$で、平均2乗誤差は$(\beta_1-\beta_2)^2$になる。2つの列が同じなら、データは差についての情報を持たない（$\beta$を$(t,-t)$だけ動かしても$X\beta$が変わらない）。
+\end{kaitou}
+
+\begin{kaitou}{enshu:02-B2}
+\cref{eq:02-M}ですべての$d_j=d$なので
+\[
+M(\lambda)=\frac{\lambda^2\norm\beta^2+p\sigma^2d^2}{(d^2+\lambda)^2},\qquad M'(\lambda)=\frac{2d^2(\lambda\norm\beta^2-p\sigma^2)}{(d^2+\lambda)^3}.
+\]
+導関数は負から正に一度だけ変わるので、$\boldsymbol{\lambda^*=p\sigma^2/\norm\beta^2}$。代入すると分子は$p\sigma^2(p\sigma^2+d^2\norm\beta^2)/\norm\beta^2$、分母は$(d^2\norm\beta^2+p\sigma^2)^2/\norm\beta^4$なので
+\[
+M(\lambda^*)=\frac{p\sigma^2\norm\beta^2}{d^2\norm\beta^2+p\sigma^2}.
+\]
+これは$M(0)=p\sigma^2/d^2$より小さい。$\lambda^*\norm\beta^2=p\sigma^2$は、$p\ge3$なら$2\sigma^2$より大きいので、(H3)をみたさない。(H3)は十分条件にすぎない。
+\end{kaitou}
+
+\begin{kaitou}{enshu:02-B3}
+(1) $X_a\transp X_a=G+\lambda I$の固有値は、$G$の固有値に$\lambda$を足したものなので、比は$\dfrac{a+\lambda}{b+\lambda}$。$\lambda$で微分すると$(b-a)/(b+\lambda)^2$で、$a>b$なら負である。(2) $(100+\lambda)/(0.01+\lambda)\le101$は$100+\lambda\le1.01+101\lambda$、つまり$\boldsymbol{\lambda\ge0.9899}$。
+\end{kaitou}
+
+\begin{kaitou}{enshu:02-B4}
+$G$の固有ベクトルは$v_1=(1,1)/\sqrt2$（$d_1^2=1+\rho$）、$v_2=(1,-1)/\sqrt2$（$d_2^2=1-\rho$）で、$x_0=\sqrt2v_1$、$x_1=\sqrt2v_2$である。\cref{eq:02-cov}より
+\[
+\Var(x_0\transp\hatbeta_\lambda)=\frac{2\sigma^2(1+\rho)}{(1+\rho+\lambda)^2},\qquad\Var(x_1\transp\hatbeta_\lambda)=\frac{2\sigma^2(1-\rho)}{(1-\rho+\lambda)^2}.
+\]
+$\lambda=0$の値で割ると、順に$\Bigl(\dfrac{1+\rho}{1+\rho+\lambda}\Bigr)^2$と$\Bigl(\dfrac{1-\rho}{1-\rho+\lambda}\Bigr)^2$になる。$d/(d+\lambda)$は$d$について増加するので、$x_1$の向き（小さい固有値）の分散のほうが大きく減る。$\rho\to1$では前者は$\{2/(2+\lambda)\}^2$、後者は$0$に近づく。
+\end{kaitou}
+
+\begin{kaitou}{enshu:02-B5}
+(1) $\gamma$は$\norm{y-XD\gamma}^2+\lambda\norm\gamma^2$の最小点である（\cref{prop:02-sol}）。$D$は可逆なので$\beta=D\gamma$は1対1の置き換えで、$\norm\gamma^2=\beta\transp D^{-2}\beta$。よって$\beta$は述べられた式の最小点である。(2) $\lambda=0$では当てはめ値は$y$の、列空間への直交射影である。$XD$と$X$の列空間は同じなので、当てはめ値は変わらない。(3) $\bar x=1$、$\bar y=3$、$\tilde x=(-1,0,1)\transp$、$\tilde y=(-2,-1,3)\transp$で$\tilde x\transp\tilde x=2$、$\tilde x\transp\tilde y=5$。そのままでは傾き$5/4=1.25$、切片$3-1.25=1.75$、$x=3$の予測は$\mathbf{5.5}$。$10$倍した$x'$では、$\bar x'=10$、傾き$50/202$、切片$3-500/202=106/202$で、$x'=30$の予測は$(106+1500)/202=\mathbf{1606/202\approx7.95}$。最小二乗の予測$8$に近い。単位を大きくすると（数値を大きくすると）罰則が相対的に弱くなる。
+\end{kaitou}
+
+\begin{kaitou}{enshu:02-C1}
+(1) \cref{thm:02-post}より$\beta\mid y\sim\Normal_p(\hatbeta_\lambda,\sigma^2A_\lambda)$（$\lambda=\sigma^2/\tau^2$）。$\varepsilon_0$は$(\beta,y)$と独立だから、$y_0=x_0\transp\beta+\varepsilon_0$は$y$を与えると独立な2つの正規の和で
+\[
+y_0\mid y\sim\Normal\bigl(x_0\transp\hatbeta_\lambda,\ \sigma^2(1+x_0\transp A_\lambda x_0)\bigr).
+\]
+(2) $y$を与えると$\beta$の分散は有限なので、非負の量の条件付き期待値として
+\[
+\E\bigl[\norm{\beta-T(y)}^2\mid y\bigr]=\sigma^2\operatorname{tr}A_\lambda+\norm{\hatbeta_\lambda-T(y)}^2\ge\sigma^2\operatorname{tr}A_\lambda.
+\]
+塔性でさらに平均する。等号は$T(y)=\hatbeta_\lambda$（a.s.）のときだけである。(3) 列フルランクなら、$\beta$を固定した最小二乗の誤差は$\sigma^2\operatorname{tr}G^{-1}$で$\beta$によらない。
+\[
+\operatorname{tr}G^{-1}-\operatorname{tr}A_\lambda=\sum_{j=1}^p\Bigl(\frac1{d_j^2}-\frac1{d_j^2+\lambda}\Bigr)>0.
+\]
+(4) \cref{thm:02-better}は固定した$\beta$（$\lambda\norm\beta^2\le2\sigma^2$の範囲）ごとの比較である。(3)は事前分布で$\beta$を平均した比較で、$\tau^2$（つまり$\lambda$）が何でも成り立つが、個々の$\beta$については何も言わない（大きい$\beta$では Ridge が悪くなりうる。\cref{cex:02-large}）。
+\medskip
+
+\noindent\textbf{採点基準（10点）}：事後分布の根拠と独立性の確認2、事後予測分布2、条件付き期待値の分解と等号の条件3、トレースの比較2、固定した$\beta$との違い1。
+\end{kaitou}
+
+\begin{kaitou}{enshu:02-C2}
+(1) $X\transp X=I$なので$\hatbeta_\lambda=b/(1+\lambda)$。$\hat\lambda=p/\norm b^2$を代入すると
+\[
+\hatbeta_{\hat\lambda}=\frac{\norm b^2}{\norm b^2+p}\,b=b+g(b),\qquad g(b)=-\frac{p\,b}{\norm b^2+p}.
+\]
+$b=0$でもこの式は$0$になる。(2) $b=\beta+X\transp\varepsilon$、$X\transp\varepsilon\sim\Normal_p(0,I)$なので$b\sim\Normal_p(\beta,I_p)$。最小二乗の誤差は$\E\norm{b-\beta}^2=p$である。ST1 の系6.26の仮定を確かめる。(H1)は今述べた。(H2)は分母が$p$以上なので$g$は滑らかで条件(W)をみたす。(H3)は、$r=\norm b^2$として$\norm g^2=p^2r/(r+p)^2\le p/4$。(H4)は$\partial_ig_i=-p\{(r+p)^{-1}-2b_i^2(r+p)^{-2}\}$が有界だから成り立つ。よって$\E\norm{\hatbeta_{\hat\lambda}-\beta}^2=p+\E[\norm g^2+2\sum_i\partial_ig_i]$。和をとると$\sum_i\partial_ig_i=-p\{p(r+p)^{-1}-2r(r+p)^{-2}\}$で、
+\[
+\norm g^2+2\sum_i\partial_ig_i=\frac{p^2r-2p^2(r+p)+4pr}{(r+p)^2}=-\frac{p\{(p-4)r+2p^2\}}{(r+p)^2}.
+\]
+$p\ge4$では分子の中かっこは正なので、この式は常に負である。したがって誤差は$p$より真に小さい。
+(3) $p=1$では推定量は$b^3/(b^2+1)$で、\cref{prop:02-plugin}のものと同じである。$\beta=5$で最小二乗より悪い。(2)の議論は$p-4<0$では成り立たない。$p=2,3$で同じ選び方がどうなるかは、この解答では調べていない。
+\medskip
+
+\noindent\textbf{採点基準（10点）}：推定量の形と$b$の分布2、系の仮定の確認3、偏微分と整理3、$p\ge4$を使う結論1、$p=1$との比較1。
+\end{kaitou}
+
 % ===== 99_bib.tex =====
 \clearpage
 \begin{thebibliography}{99}
@@ -1119,9 +1769,21 @@ T. Hastie, R. Tibshirani, J. Friedman, \emph{The Elements of Statistical Learnin
 \bibitem{koenker1978}
 R. Koenker, G. Bassett, Jr., Regression quantiles, \emph{Econometrica} \textbf{46} (1978), 33--50.
 
+\bibitem{hoerl1970}
+A. E. Hoerl, R. W. Kennard, Ridge regression: biased estimation for nonorthogonal problems, \emph{Technometrics} \textbf{12} (1970), 55--67.
+
+\bibitem{theobald1974}
+C. M. Theobald, Generalizations of mean square error applied to ridge regression, \emph{Journal of the Royal Statistical Society, Series B} \textbf{36} (1974), 103--106.
+
+\bibitem{sklearnridge}
+scikit-learn developers, \texttt{sklearn.linear\_model.Ridge}（公式の文書）, \url{https://scikit-learn.org/stable/modules/generated/sklearn.linear_model.Ridge.html}.
+
+\bibitem{sklearnenet}
+scikit-learn developers, \texttt{sklearn.linear\_model.ElasticNet}（公式の文書）, \url{https://scikit-learn.org/stable/modules/generated/sklearn.linear_model.ElasticNet.html}.
+
 \end{thebibliography}
 
 \bigskip
-\noindent 上の文献は、著者、題名、誌名または出版社、年を2つの情報源で確かめた。本文は読んでいないので、定理の番号や頁は挙げない（雑誌論文の頁は書誌の一部である）。本書の証明は、これらに依存せず独立に書いた。
+\noindent 上の文献は、著者、題名、誌名または出版社、年を2つの情報源で確かめた。本文は読んでいないので、定理の番号や頁は挙げない（雑誌論文の頁は書誌の一部である）。本書の証明は、これらに依存せず独立に書いた。ただし scikit-learn の2つの文書は、該当する頁の目的関数と引数の説明を読んだ（2026-12-26参照）。
 
 \end{document}

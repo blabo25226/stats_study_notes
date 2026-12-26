@@ -87,6 +87,16 @@ check("mode 1/3", abs(yy[np.argmax(stats.beta(2, 3).pdf(yy))] - 1 / 3) < 0.002)
 # 端の確率（本文の数値）
 check("P(<.1) .9", abs(stats.beta(0.9, 0.9).cdf(0.1) - 0.115) < 5e-4)
 check("P(<.1) .1", abs(stats.beta(0.1, 0.1).cdf(0.1) - 0.406) < 5e-4)
+# 表「形と重さ」の全12値
+for a_, b_, lo, mid, hi in ((0.1, 0.1, 0.406, 0.187, 0.406), (0.9, 0.9, 0.115, 0.771, 0.115),
+                            (0.5, 2.0, 0.459, 0.538, 0.004), (3.0, 2.0, 0.004, 0.944, 0.052)):
+    d = stats.beta(a_, b_)
+    for val, ref in ((d.cdf(0.1), lo), (d.cdf(0.9) - d.cdf(0.1), mid), (d.sf(0.9), hi)):
+        check(f"weights {a_},{b_}", abs(val - ref) <= 5e-4)
+# 例題の平衡点（c=1/2, s=4）
+for ys, ref in ((0.5 - np.sqrt(2) / 4, 0.146), (0.5 + np.sqrt(2) / 4, 0.854)):
+    r_ = (0.5 + 4 * ys**2) / (0.5 + 4 * ys**2 + 0.5 + 4 * (1 - ys) ** 2) - ys
+    check("hill equilibria", abs(r_) < 1e-12 and abs(ys - ref) < 5e-4)
 
 # 結合の上界 r(t) の閉じた形
 for nu in (0.5, 1.0, 3.0):
@@ -302,6 +312,45 @@ check("leak weak form", abs(integrate.quad(g, a0, 1, limit=300)[0]) < 1e-6)
 pb, v = 0.4, 0.04
 nu = pb * (1 - pb) / v - 1
 check("moment ex", close(nu, 5) and close(pb * nu, 2) and close((1 - pb) * nu, 3))
+
+# 漏れ+フィードバックの例：漏れ a0 の効き方は c が大きいほど小さく、小さい c では a0 の近くに集まる
+def leak_cdf(a0_, c_, b_, t):
+    """(y-a0)^{c a0-1}(1-y)^{b-1}e^{cy} の分布関数。"""
+    if t <= a0_:
+        return 0.0
+    k = c_ * a0_
+    full = integrate.quad(lambda y: np.exp(c_ * (y - 1)), a0_, 1,
+                          weight="alg", wvar=(k - 1, b_ - 1), limit=200)[0]
+    mid = 0.5 * (a0_ + 1)
+    s = min(t, mid)
+    part = integrate.quad(lambda y: (1 - y) ** (b_ - 1) * np.exp(c_ * (y - 1)), a0_, s,
+                          weight="alg", wvar=(k - 1, 0), limit=200)[0]
+    if t > mid:
+        part += integrate.quad(lambda y: (y - a0_) ** (k - 1) * (1 - y) ** (b_ - 1) * np.exp(c_ * (y - 1)),
+                               mid, t, limit=200)[0]
+    return part / full
+
+
+for bb in (0.5, 1.0, 3.0):
+    diffs = []
+    for c_ in (1.0, 5.0, 20.0):
+        diffs.append(max(abs(leak_cdf(0.05, c_, bb, t) - leak_cdf(0.2, c_, bb, t))
+                         for t in np.linspace(0.051, 0.999, 200)))
+    check("leak effect decreases in c", diffs[0] > diffs[1] > diffs[2])
+for a0_ in (0.05, 0.2):
+    check("leak small c", leak_cdf(a0_, 1e-3, 1.0, a0_ + 0.01) > 0.98)
+    check("leak large c", leak_cdf(a0_, 200.0, 1.0, 0.9) < 1e-3)
+
+# 系の例題：自明な上界 1/4 は系の上界より小さい
+check("trivial bound", 8 * 801 / 100**2 > 0.25)
+
+# 演習 D1：率に r(-F0), rF1 を足すと、定常密度は同じで、オフ→オンの回数は (1/Z) int r h だけ増える
+hh_ = lambda y: y**2 * (1 - y) ** 3  # alpha=2, beta=3 の h
+Z_ = integrate.quad(lambda y: hh_(y) * (1 / (1 - y) + 1 / y), 0, 1)[0]
+rr_ = lambda y: 0.5 + y
+p0_ = lambda y: hh_(y) / (Z_ * y)
+inc = integrate.quad(lambda y: ((2 + rr_(y) * y) - 2) * p0_(y), 0, 1)[0]
+check("D1 count", inc > 0 and close(inc, integrate.quad(lambda y: rr_(y) * hh_(y), 0, 1)[0] / Z_))
 
 # 例題の上界、速い切り替えのポアソン極限
 check("bound ex", close(2/100, 0.02) and abs(0.25/101 - 0.00248) < 1e-5 and close(8*801/100**2, 0.6408))

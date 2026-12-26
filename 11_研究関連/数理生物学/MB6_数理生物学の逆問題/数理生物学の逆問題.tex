@@ -2053,6 +2053,754 @@ d(\psi)=\frac r{\sigma^2}\Bigl\{\mathrm{dist}(\bar Y,V_\psi)^2-\inf_{\psi'}\math
 答えは1つに決まらないので、模範解答は置かず、要点を述べる。\textbf{分かっていること}：$X$の列は\cref{thm:03-fisher}の感度で、$[I^{-1}]_{jj}$は局所の下限である（\cref{prop:03-cr}の仮定の下で、不偏推定量について）。母数は4個なので、相異なる時刻が3つ以下だと$X$の階数は足りず、情報行列は特異になる。したがって相異なる時刻は4点以上要る。(b)で$t^*>T$とするのは、$t^*$で観測できると、全部を$t^*$で測る設計でも$y(t^*)$が推定でき、その情報行列は特異で$[I^{-1}]$が定義できないからである（数値では、この設計が最良になる例がある）。$t^*>T$なら、相異なる時刻が3つ以下の設計では$y(t^*)$も$k_2$も推定できないので、特異な設計は候補から外れる。理由は次のとおりである。感度の1次結合$f(t)=(a+bt)e^{-k_1t}+(c+dt)e^{-k_2t}$は、恒等的に$0$でなければ零点が高々3個（ロルの定理）、$d=0$なら高々2個である。前者から、$t^*$と観測の3時点の感度のベクトルは1次独立で、$y(t^*)$の勾配は3時点の感度で表せない。また3時点で$0$になる$f\ne0$は$d\ne0$なので、$k_2$の方向も3時点の感度で表せない。\textbf{分かっていないこと}：この教材では最適な時刻を求めていない。\textbf{達成の判定}：(a)と(b)の時刻、下限の値、真値を$\pm20$\%ずらしたときの下限の比を、数値と根拠つきで示す。\textbf{最初の一手}：$6$点を$[0,T_{\max}]$の格子から選び、$\det I$と$[I^{-1}]_{k_2k_2}$を計算して、多数の初期値で最適化する。解が同じ時刻に重なることがある点に注意する。
 \end{kaitou}
 
+% ===== ch07.tex =====
+% ===== 第7章 潜在過程・積分観測・スナップショット =====
+\setcounter{chapter}{6}
+\chapter{潜在過程・積分観測・スナップショット}
+\label{ch:07}
+
+\begin{goalbox}
+\begin{itemize}[leftmargin=*]
+\item 観測の仕方（点の観測、露光中の平均、蓄積、分子の計数、検出限界、細胞を壊して測る）を、潜在過程と観測の式に分けて書き、尤度を確率モデルから導ける。
+\item 露光中の平均や蓄積を点の値とみなすと、何が何倍に狂うかを計算できる。
+\item 蓄積型のレポーターと潜在過程の組を線形の状態空間モデルに直し、カルマンフィルタの尤度に必要な行列をすべて書ける。
+\item 寿命の長いレポーター、定常のスナップショット、低い捕捉効率が消す情報を言え、それを取り戻す追加のデータを選べる。
+\item 1つの細胞の中のゆらぎと細胞の間の違いを、時間の相関から分けられる。
+\end{itemize}
+\end{goalbox}
+
+\noindent\textbf{前提}：常微分方程式と行列指数関数（M1、M5）、統計検定1級程度の数理統計、第2章の識別可能性の言い方。引く結果は、PR9の第6章（区間平均の観測）、第7章（状態空間モデル）、第9章（時刻ごとの分布だけのデータ）、MB2の第5章（テレグラフモデル）と第9章（ゆらぎの分解）である。第1、4、5、6、8章は予定なので、そこから要ることは、この章の中で述べる。
+
+\begin{table}[ht]
+\centering\small
+\caption{この章の記号}
+\label{tab:07-symbols}
+\begin{tabular}{L{40mm}L{112mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$\vartheta\in\Theta$ & 未知の母数全体と、その範囲（第2章の$\theta$。この章の$\theta$はOU過程の速さ） \\
+$X_t$ & 直接は見えない\emphx{潜在過程}（latent process） \\
+$Y_i$、$\varepsilon_i$、$\tau$ & $i$番目の観測値、観測の誤差（$\Normal(0,\tau^2)$）、その標準偏差 \\
+$\Delta$、$w$ & 観測の間隔、露光の時間（露光幅。$0<w\le\Delta$） \\
+$\bar X_i$、$D_i$ & 区間$[i\Delta-w,i\Delta]$での$X$の平均、増分$\bar X_{i+1}-\bar X_i$ \\
+$\theta,\mu,\sigma$ & OU過程$\dd X=-\theta(X-\mu)\dd t+\sigma\,\dd W$の速さ、平均、ノイズの強さ。$v=\sigma^2/(2\theta)$は定常分散 \\
+$R_t$、$\kappa,\delta$ & レポーターの量、潜在量あたりの作る速さ、レポーターが分解する速さ（寿命は$1/\delta$） \\
+$N$、$Y$、$q$ & 細胞内の分子の数、数えられた数、捕捉効率（capture efficiency。分子が検出される確率） \\
+$F(\cdot)$ & ファノ因子$\Var/\E$ \\
+$G_t$、$k_{\mathrm{on}},k_{\mathrm{off}}$ & 遺伝子のオフ$0$とオン$1$の状態、切り替わる率 \\
+$\pi_1$、$\lambda$ & $k_{\mathrm{on}}/(k_{\mathrm{on}}+k_{\mathrm{off}})$、$e^{-(k_{\mathrm{on}}+k_{\mathrm{off}})\Delta}$ \\
+$\psi(a)$ & $\int_0^\Delta e^{-as}\dd s$。$a\ne0$なら$(1-e^{-a\Delta})/a$、$\psi(0)=\Delta$ \\
+$Z$ & \cref{sec:07-cell}では細胞ごとの水準。\cref{sec:07-reporter}の$\mathbf Z_t=(X_t,R_t)^\top$は2次元の状態 \\
+$\ell$ & 検出限界 \\
+$m$ & \cref{sec:07-reporter}では定常レポーターの平均$\kappa\mu/\delta$。\cref{sec:07-snap}では分子の数の平均$m(t)$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\noindent\textbf{証明せずに使う定理}。ほかの冊の次の結果を、仮定を使う所で確かめて引く。
+\begin{enumerate}[label=(U\arabic*),leftmargin=*]
+\item PR9の定理6.3（時間平均の増分）、補題6.2（重み）、命題6.5（平均の列はマルコフでない）、系6.6（露光幅$w$の増分）、命題6.4（その最尤推定）、命題6.14（区間平均のカルマンフィルタ）、定理6.10（AR(1)を当てはめた極限）。
+\item PR9の定理6.19（観測誤差と実現分散）、命題6.23（誤差があるときの情報量）、命題6.24（露光と誤差の両方）。
+\item PR9の定理7.7（カルマンフィルタ）、命題7.11（線形確率微分方程式の厳密な離散化）、命題7.6（隠れマルコフモデルの前向き計算）。
+\item PR9の命題9.6（定常分布と時間の尺度）、命題9.8（定常分布と回る流れ）、命題9.31（増殖とドリフトの交絡）。
+\item MB2の定理5.6（出生死滅過程の時刻$t$の分布）、命題5.23（捕捉効率との交絡）、定理9.7（2つのレポーターによる分解）。
+\end{enumerate}
+
+\section{1本の道と点の群れ}
+\label{sec:07-intro}
+
+細胞の中のmRNA（遺伝子の情報を写し取った分子）の数は、時間とともに揺れる。もし1つの細胞を追い続けられれば、1本の道が得られる。ところが多くの測定は細胞を壊すので、同じ細胞を2回測れない。時刻$t_1$に測る細胞と時刻$t_2$に測る細胞は別である。こうして得られるのは、時刻ごとに違う細胞を測った点の群れである（\emphx{スナップショット}）。\cref{fig:07-intro}がその対で、同じ模型から作ったのに、左には「ある時刻に多い細胞は少し後も多い」という情報があり、右にはない。
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.98\linewidth]{第1版/figs/ch07_intro.pdf}
+\caption{同じ出生死滅の模型（合成の率$20$、分解の率$1$、時刻$0$で$0$個。説明用の値）から作ったデータ。左：1つの細胞の分子数の道。右：時刻$1,2,4,6$に、毎回別の$40$個の細胞を壊して数えた値（横にわずかにずらして打った）。黒の線は平均$20(1-e^{-t})$}
+\label{fig:07-intro}
+\end{figure}
+
+生きたまま追える場合でも、直接見えるのは知りたい量そのものではないことが多い。蛍光顕微鏡は、\emphx{露光}（カメラが光を集める時間）の間に来た光を足し合わせる。遺伝子の働きを光る目印のタンパク質（\emphx{レポーター}）で測ると、目印は作られてからしばらく残るので、今の働きではなく過去の働きの蓄積が見える。分子を数える実験では、細胞の中の分子の一部しか検出されない。
+
+この章の道具はただ1つで、観測を2段に分けて書くことである。まず潜在過程$X_t$の法則を母数$\vartheta$で決め、次に$X$を与えたときの観測$Y$の法則を決める。尤度は$Y$の密度を$\vartheta$の関数とみたもので、$X$について積分して作る。時刻ごとの状態と観測が次の\emphx{状態空間モデル}（PR9の定義7.1）の形になれば、再帰で計算できる。状態の列$X_0,\dots,X_n$がマルコフ連鎖で、$Y_i$は$X_i$を与えるとほかと独立、というモデルである。
+\[
+p(x_{0:n},y_{1:n})=p_0(x_0)\prod_{i=1}^nf_\vartheta(x_i\mid x_{i-1})\,g_\vartheta(y_i\mid x_i),\qquad
+L(\vartheta)=\int p(x_{0:n},y_{1:n})\,\dd x_{0:n}.
+\]
+観測が区間の平均や蓄積なら、平均や蓄積そのものを状態に加えて、この形に直す。
+
+この順に書くと、何を仮定したかが目に見える。$f_\vartheta$を選ぶことは生物の仕組みについての仮定、$g_\vartheta$を選ぶことは測定装置についての仮定である。結果が合わないときに、どちらを疑うかを分けられる。たとえば1時点だけなら$L(\vartheta)=\int g_\vartheta(y\mid x)\,p_\vartheta(x)\,\dd x$で、潜在の分布$p_\vartheta$を測定の核$g_\vartheta$でぼかした密度になる。ぼかし方の幅と潜在の広がりがどちらもわからないと、データから2つを分けられない。この章の多くの混ざりは、この形から出てくる。
+
+\Needspace{14\baselineskip}
+\noindent\textbf{観測の仕方の一覧}。章で扱う6つを、先に並べる。「決まる量」は代表的な場合で、仮定は各節に書く。
+
+\begin{table}[ht]
+\centering\footnotesize
+\caption{観測の仕方ごとの定式化}
+\label{tab:07-obs}
+\begin{tabular}{L{15mm}L{34mm}L{30mm}L{34mm}L{29mm}}
+\toprule
+観測 & 潜在過程と観測の式 & 尤度の形 & 決まる量の例 & よくある誤り \\
+\midrule
+点の観測 & $Y_i=X_{i\Delta}+\varepsilon_i$ & 状態空間モデル。線形・正規ならカルマンフィルタ & ブラウン運動＋誤差：$\sigma^2\Delta$と$\tau^2$（隣り合う増分の共分散） & 誤差を無視して二乗変分をそのまま使う \\
+露光中の平均 & $Y_i=\bar X_i+\varepsilon_i$、状態に$\int X$を加える & 同上（拡大した状態） & $w$が既知なら$\sigma^2$と$\tau^2$ & 点の値とみなす（増分の分散が$1-w/(3\Delta)$倍） \\
+蓄積 & $\dd R=(\kappa X-\delta R)\dd t$、$Y_i=R_{i\Delta}+\varepsilon_i$ & 状態$(X,R)$の線形系 & 定常なら$\{\theta,\delta\}$（順序は不明）& レポーターの速さを潜在過程の速さと読む \\
+分子の計数 & $Y\mid N\sim\Bin(N,q)$ & $N$の法則を$q$で薄めた混合 & バースト極限では$q\bar b$（$\bar b$はバーストの大きさの平均） & 過分散をすべて生物の性質とする \\
+検出限界 & $X<\ell$は「未満」 & 密度と確率$P(X<\ell)$の積 & 件数を記録すれば$\ell$以上の分布と未満の確率 & $\ell/2$で埋める、未満の細胞を捨てる \\
+時刻ごとのスナップショット & $Y_c\sim g(\cdot\mid X^{(c)}_{t_j})$、細胞$c$は独立 & 周辺分布の積 & 定常なら比だけ。過渡なら時間の単位も & 時間の相関や遷移の向きまで読む \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection*{検出限界のある観測}
+
+装置がある値$\ell$未満を区別できないとき、値の代わりに「$\ell$未満」と記録する。生存時間解析の左打ち切りと同じ形である。
+
+\begin{meidai}[検出限界のある尤度]\label{prop:07-censor}
+(H1) $X_1,\dots,X_n$は独立で、同じ密度$f(\cdot;\vartheta)$をもつ。(H2) $\ell$は固定した既知の定数。(H3) $X_i\ge\ell$ならその値を、$X_i<\ell$なら記号$*$を記録し、どの個体も記録に残る。このとき記録の尤度は、$\mathcal O=\{i:X_i\ge\ell\}$として
+\[
+L(\vartheta)=\prod_{i\in\mathcal O}f(x_i;\vartheta)\cdot\Bigl(\int_{-\infty}^\ell f(x;\vartheta)\,\dd x\Bigr)^{n-\abs{\mathcal O}}.
+\]
+\Shoumei
+\end{meidai}
+
+\begin{proof}
+記録$Y_i$は$*$か$[\ell,\infty)$の実数である。$*$に点測度$1$、$[\ell,\infty)$にルベーグ測度を与えた測度$\nu$を考える。可測な$B\subset[\ell,\infty)$に対して$\Prob(Y_i\in B)=\Prob(X_i\in B)=\int_Bf$、$\Prob(Y_i=*)=\Prob(X_i<\ell)=\int_{-\infty}^\ell f$だから、$Y_i$の$\nu$に関する密度は$y\ge\ell$で$f(y)$、$y=*$で$\int_{-\infty}^\ell f$である。(H1)より$Y_i$は独立なので、積をとる。
+\end{proof}
+
+(H3)の「どの個体も記録に残る」を外し、$\ell$未満の細胞がデータから消えると、尤度は$f(x_i;\vartheta)/\Prob(X\ge\ell)$の積（\emphx{切断}）になる。たとえば$X$が平均$1/\lambda$の指数分布なら、残った値は$\ell+$（同じ指数分布）の法則に従い、平均は$\ell+1/\lambda$である。これを打ち切りの式（未満の件数$0$）で最大化すると$\hat\lambda=1/\bar x\to\lambda/(1+\lambda\ell)$となり、$\lambda$を小さく見積もる。未満の値を$\ell/2$で埋める方法も、一般には最尤推定量ではない。打ち切りの尤度の最大化は\cref{enshu:07-B1}で扱う。
+
+\section{露光中の平均を点の値とみなすと何が狂うか}
+\label{sec:07-expo}
+
+細胞膜の上を拡散する分子を、蛍光の輝点として追う実験を考える。分子の位置の1つの座標を$X_t=X_0+\sigma W_t$（$W$は標準ブラウン運動、拡散係数は$\mathcal D=\sigma^2/2$）とする。$i$枚目の画像は露光幅$w$の間の光を集めるので、輝点の中心は区間平均$\bar X_i$に近いと考える。これはモデルの仮定である。PR9の系6.6（$X=X_0+\sigma W$、$0<w\le\Delta$）より、増分$D_i$は平均$0$の正規列で、
+\begin{equation}\label{eq:07-expo}
+\Var D_i=\sigma^2\Bigl(\Delta-\frac w3\Bigr),\qquad\Cov(D_i,D_{i+1})=\frac{\sigma^2w}6,\qquad\Cov(D_i,D_{i+k})=0\ (k\ge2)
+\end{equation}
+である。特に$w=\Delta$（露光していない時間がない）なら、分散は$\tfrac23\sigma^2\Delta$、隣との相関は$1/4$である（PR9の定理6.3）。点の値とみなすモデルは、増分が独立な$\Normal(0,\sigma^2\Delta)$だと言っている。
+
+\noindent\textbf{なぜ$2/3$と$1/4$なのか}。$w=\Delta$の場合に、増分を1つの伊藤積分として書くと理由が見える。区間$i$の平均は$W$を区間の上で平均したもので、部分積分により$D_i=\sigma\int h_i(s)\,\dd W_s$となる。ここで$h_i$は、$(i-1)\Delta$で$0$、$i\Delta$で$1$、$(i+1)\Delta$で$0$となる三角形の関数である（PR9の補題6.2の重み）。伊藤積分の等長性より
+\[
+\Var D_i=\sigma^2\int h_i^2=2\sigma^2\int_0^\Delta\Bigl(\frac x\Delta\Bigr)^2\dd x=\frac23\sigma^2\Delta,\qquad\Cov(D_i,D_{i+1})=\sigma^2\int_0^\Delta\Bigl(1-\frac x\Delta\Bigr)\frac x\Delta\,\dd x=\frac{\sigma^2\Delta}6 .
+\]
+隣どうしが相関するのは、三角形が1区間分重なるからである。重ならない$D_i$と$D_{i+2}$は独立になる。点の値の増分なら重みは幅$\Delta$の長方形で、分散は$\sigma^2\Delta$、重なりはない。平均化は、各区間の中の細かい動きを捨てる操作なので、増分は小さく滑らかになる。
+
+この列$\bar X_i$はマルコフでもない（PR9の命題6.5）。$\bar X_{i-1}$を知ると、区間$i$の前半の動きの手がかりが増えるからである。したがって、平均の列をそのまま状態にして尤度を作ることはできず、区間の中の積分や値を状態に加える必要がある。これが\cref{sec:07-reporter}の拡大の理由である。
+
+\begin{meidai}[点の値とみなす推定量の行き先]\label{prop:07-naive}
+(H1) $X=X_0+\sigma W$、$\sigma>0$。(H2) 観測は区間平均$\bar X_i$（誤差なし）、$0<w\le\Delta$。点の値とみなした最尤推定量$\hat s_{\mathrm{pt}}=(n\Delta)^{-1}\sum_{i=1}^nD_i^2$は$s=\sigma^2$を
+\[
+\E\,\hat s_{\mathrm{pt}}=\Bigl(1-\frac w{3\Delta}\Bigr)s
+\]
+に見積もる。さらに$w=\Delta$なら$\Var\hat s_{\mathrm{pt}}=(9n-1)s^2/(9n^2)$である。\ \Shoumei
+\end{meidai}
+
+\begin{proof}
+期待値は\cref{eq:07-expo}の分散を$n$個加えて$n\Delta$で割る。分散は、平均$0$の正規ベクトル$(U,V)$で$\Cov(U^2,V^2)=2\Cov(U,V)^2$（回帰分解$V=aU+e$、$e$は$U$と独立、から直接確かめられる）を使う。$w=\Delta$で$R_0=\tfrac23s\Delta$、$R_1=\tfrac16s\Delta$とすると
+\[
+\Var\sum_iD_i^2=2\bigl\{nR_0^2+2(n-1)R_1^2\bigr\}=s^2\Delta^2\Bigl\{\frac{8n}9+\frac{n-1}9\Bigr\}=\frac{(9n-1)s^2\Delta^2}{9}.
+\]
+$(n\Delta)^2$で割る。
+\end{proof}
+
+\noindent\textbf{生物の数値で}。画像の間隔$\Delta=30$ミリ秒で、露光も$w=30$ミリ秒なら、拡散係数は$2/3$倍に見える。$w=10$ミリ秒でも$1-10/90=8/9$倍である（値は説明用）。偏りは画像を何枚撮っても消えない。区間推定はもっと危ない。独立な増分のモデルは$\hat s_{\mathrm{pt}}$の分散を$2s_{\mathrm{pt}}^2/n$（$s_{\mathrm{pt}}=2s/3$）と考えるが、実際の分散は\cref{prop:07-naive}より約$s^2/n$である。区間は真の値から離れた所に、狭く作られる（\cref{sec:07-sim}で被覆率を数える）。正しい尤度は、\cref{eq:07-expo}の共分散行列$sM$をもつ多変量正規分布で、$w=\Delta$なら最尤推定量は$D^\top M^{-1}D/(n\Delta)$、$n\hat s/s\sim\chisq_n$である（PR9の命題6.4）。
+
+定常なOU過程では、区間平均の分散は瞬間の値の分散$v$の$2(x-1+e^{-x})/x^2$倍（$x=\theta\Delta$、$w=\Delta$）である（PR9の定理6.9(a)）。$x=1$なら$2e^{-1}=0.736$倍（付表より$e^{-1}=0.3679$）で、ゆらぎの大きさも小さく見える。
+
+仮定(H1)の「ドリフトがなく拡散係数が一定」を外すと、倍率は同じ式では書けない。OU過程の区間平均に点の値の回帰$\bar X_{i+1}\approx\phi\bar X_i$を当てはめると、$\theta\Delta$が小さいとき$\theta$は約$2/3$倍に見積もられる（PR9の定理6.10(d)。定常、$w=\Delta$、$n\to\infty$）。
+
+\subsection*{観測誤差があるときの二乗変分}
+
+次に露光がなく、点の値に誤差が加わる$Y_i=X_{i\Delta}+\varepsilon_i$（$i=0,\dots,n$、$T=n\Delta$を固定）を考える。$\varepsilon_i$は独立で$X$と独立な$\Normal(0,\tau^2)$とする。PR9の定理6.19(a)（$\E X_t^2<\infty$、誤差は無相関で$X$と独立）より
+\begin{equation}\label{eq:07-rv}
+\E\sum_{i<n}(Y_{i+1}-Y_i)^2=\sigma^2T+2n\tau^2
+\end{equation}
+である。細かく測るほど$n$が増え、右辺は発散する。これは悪いのがデータではなく、誤差を無視した推定量だということを示す。実際、増分$\Delta_iY=Y_{i+1}-Y_i$は
+\[
+\Var\Delta_iY=\sigma^2\Delta+2\tau^2,\qquad\Cov(\Delta_iY,\Delta_{i+1}Y)=-\tau^2
+\]
+で、隣どうしの共分散に$\tau^2$が現れる（PR9の定理6.19(b)、ブラウン運動の増分は無相関）。だから$\sigma^2\Delta=\Var+2\Cov$と分けられる。正しい尤度を使うと、情報量は細かくするほど増える。PR9の命題6.23（$\tau$が既知、$T=1$）では、$\sigma^2$の情報量は$\sqrt n$の速さで増える。もっと一般に、次が成り立つ。
+
+数値で見ると、$\sigma^2=1$、$T=1$、$\tau=0.1$なら、\cref{eq:07-rv}は$n=100$で$3$、$n=10^4$で$201$である。真の値$1$に対して、細かく測るほど外れが大きくなる。
+
+\begin{meidai}[観測を足すと情報量は減らない]\label{prop:07-info}
+(H1) $(Y^{(1)},Y^{(2)})$の密度$p_s(y_1,y_2)>0$が母数$s$（開区間の実数）で微分できる。(H2) $Y^{(1)}$の周辺密度$p_{1,s}(y_1)=\int p_s\,\dd y_2$で、微分と積分を交換できる。(H3) 全体のスコア$S=\partial_s\log p_s$が2乗可積分。このとき$Y^{(1)}$だけの情報量は全体の情報量以下である。\ \Shoumei
+\end{meidai}
+
+\begin{proof}
+(H2)より周辺のスコアは
+\[
+S_1(y_1)=\frac{\int\partial_sp_s\,\dd y_2}{p_{1,s}(y_1)}=\int\frac{\partial_sp_s}{p_s}\cdot\frac{p_s}{p_{1,s}}\,\dd y_2=\E[S\mid Y^{(1)}=y_1]
+\]
+である。(H3)より条件付き期待値の直交分解$\E S^2=\E S_1^2+\E(S-S_1)^2$が使え、$\E S_1^2\le\E S^2$。
+\end{proof}
+
+誤差が時刻ごとに独立なら、間隔を半分にした格子の記録は、もとの格子の記録を部分として含む（増分でいえば、粗い増分は細かい増分の和で、正則な線形変換によって座標の一部にできる）。よって\cref{prop:07-info}より情報量は減らない（正規で共分散が正則なので(H1)--(H3)は成り立つ）。部分でない格子どうし（間隔$0.3$と$0.2$など）は、この命題では比べられない。露光もあるときは、PR9の命題6.24（$\varepsilon_i$は平均$0$、分散$\tau^2$で無相関、$X$と独立）より
+\[
+\Var D_i=\sigma^2\Bigl(\Delta-\frac w3\Bigr)+2\tau^2,\qquad\Cov(D_i,D_{i+1})=\frac{\sigma^2w}6-\tau^2
+\]
+で、$\sigma^2\Delta=\Var D_i+2\Cov$は$w$が何でも同じだが、正規の誤差のとき法則は$\sigma^2\Delta$と$\sigma^2w/6-\tau^2$だけで決まる。露光幅を知らなければ、露光の効果と誤差は分けられない（\cref{enshu:07-B5}）。
+
+\section{蓄積するレポーターの状態空間モデル}
+\label{sec:07-reporter}
+
+知りたい量$X_t$（たとえば遺伝子の転写の活性）に比例してレポーターが作られ、レポーターは一定の割合で分解されるとする。量$R_t$は
+\begin{equation}\label{eq:07-rep}
+\dd X=-\theta(X-\mu)\,\dd t+\sigma\,\dd W,\qquad\dd R=(\kappa X-\delta R)\,\dd t
+\end{equation}
+に従う。$\theta,\sigma,\kappa>0$、$\delta\ge0$とする。$X$をOU過程にするのは、平均に戻る揺らぎの最も簡単なモデルだからである。$X$は負にもなるので、量そのものではなく、平均のまわりで揺れる活性の近似と読む。$\delta=0$ならレポーターは分解せず、$R$は$\kappa\int X$になる。2つ目の式を解くと$R_t=e^{-\delta t}R_0+\kappa\int_0^te^{-\delta(t-s)}X_s\,\dd s$で、\emph{過去の$X$を指数の重みで積み上げた量}である。MB2の第5章で定常分布を作ったときの平均も同じ形だった。
+
+状態$\mathbf Z=(X,R)^\top$は線形の確率微分方程式$\dd\mathbf Z=(A\mathbf Z+b)\dd t+\Sigma\,\dd W$に従う。
+\[
+A=\begin{pmatrix}-\theta&0\\\kappa&-\delta\end{pmatrix},\qquad b=\begin{pmatrix}\theta\mu\\0\end{pmatrix},\qquad\Sigma=\begin{pmatrix}\sigma\\0\end{pmatrix}.
+\]
+ノイズは$X$の式にしかない（拡散が退化している）。それでも1刻み先の$\mathbf Z$の共分散行列は正則になり、尤度が作れる。
+
+\begin{teiri}[レポーターの厳密な離散化と尤度]\label{thm:07-disc}
+(H1) \cref{eq:07-rep}で$\theta,\sigma,\kappa>0$、$\delta\ge0$、$W$は標準ブラウン運動（通常の条件をみたすフィルトレーション）。(H2) $\mathbf Z_0\sim\Normal(m_0,P_0)$は$W$と独立で$\mathcal F_0$-可測。(H3) 観測は$Y_i=R_{i\Delta}+\varepsilon_i$（$i=1,\dots,n$）、$\varepsilon_i$は独立な$\Normal(0,\tau^2)$（$\tau\ge0$）で$(\mathbf Z_0,W)$と独立。このとき
+\[
+\mathbf Z_i=\Phi\mathbf Z_{i-1}+c+\eta_i,\qquad\eta_i\sim\Normal(0,Q)\ \text{は独立},\qquad Y_i=H\mathbf Z_i+\varepsilon_i,\quad H=(0,1),
+\]
+で、$\phi=e^{-\theta\Delta}$、$g(s)=(e^{-\delta s}-e^{-\theta s})/(\theta-\delta)$（$\theta=\delta$なら$s\,e^{-\theta s}$）とすると
+\[
+\Phi=\begin{pmatrix}\phi&0\\\kappa g(\Delta)&e^{-\delta\Delta}\end{pmatrix},\qquad c=\begin{pmatrix}\mu(1-\phi)\\\theta\mu\kappa\int_0^\Delta g\end{pmatrix},\qquad Q=\sigma^2\begin{pmatrix}\int_0^\Delta e^{-2\theta s}&\kappa\int_0^\Delta e^{-\theta s}g\\\kappa\int_0^\Delta e^{-\theta s}g&\kappa^2\int_0^\Delta g^2\end{pmatrix}\dd s .
+\]
+さらに$(Y_1,\dots,Y_n)$の尤度は、PR9の定理7.7のカルマンフィルタの予測誤差分解で計算できる。\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+まず$e^{As}=\begin{psmallmatrix}e^{-\theta s}&0\\\kappa g(s)&e^{-\delta s}\end{psmallmatrix}$を確かめる。$s=0$で単位行列であり、$\theta\ne\delta$のとき
+\[
+\kappa g'(s)=\kappa\frac{\theta e^{-\theta s}-\delta e^{-\delta s}}{\theta-\delta}=\kappa e^{-\theta s}-\delta\kappa g(s)
+\]
+で、これは$A$の第2行と$e^{As}$の第1列の積である。ほかの成分は明らかに微分方程式をみたし、行列の微分方程式$M'=AM$、$M(0)=I$の解はただ1つである。$\theta=\delta$でも$g=se^{-\theta s}$は$g'=e^{-\theta s}-\theta g$をみたす。
+
+PR9の命題7.11の仮定（定数の$A,b,\Sigma$、$\mathcal F_0$-可測な初期値）は(H1)(H2)でみたされるので、$\mathbf Z_i=e^{A\Delta}\mathbf Z_{i-1}+\int_0^\Delta e^{As}b\,\dd s+\eta_i$で、$\eta_i\sim\Normal(0,Q)$は$\mathbf Z_0$と合わせて独立、$Q=\int_0^\Delta e^{As}\Sigma\Sigma^\top e^{A^\top s}\dd s$である。$e^{As}\Sigma=\sigma(e^{-\theta s},\kappa g(s))^\top$と$e^{As}b$の第1列を使えば、上の式になる。
+
+尤度について、PR9の定理7.7の仮定は、(H1) 状態空間モデルが線形の形、(H2) $\mathbf Z_0,\eta_i,\varepsilon_i$が独立な正規、(H3) 予測誤差の分散$S_i=HP_{i\mid i-1}H^\top+\tau^2$が正則、である。最初の2つは上と(H3)でみたされる。$P_{i\mid i-1}=\Phi P_{i-1}\Phi^\top+Q$なので$S_i\ge Q_{22}+\tau^2$で、$s>0$では$g(s)>0$（分子と分母の符号がそろう）だから$Q_{22}>0$。よって$S_i>0$である。
+\end{proof}
+
+積分はすべて$\psi(a)=\int_0^\Delta e^{-as}\dd s$で書ける。$\theta\ne\delta$なら
+\begin{gather*}
+\int_0^\Delta g=\frac{\psi(\delta)-\psi(\theta)}{\theta-\delta},\qquad\int_0^\Delta e^{-\theta s}g=\frac{\psi(\theta+\delta)-\psi(2\theta)}{\theta-\delta},\\
+\int_0^\Delta g^2=\frac{\psi(2\delta)-2\psi(\theta+\delta)+\psi(2\theta)}{(\theta-\delta)^2},\qquad\int_0^\Delta e^{-2\theta s}=\psi(2\theta).
+\end{gather*}
+$\delta=0$では$\psi(0)=\Delta$とする。このとき$\kappa=1,\mu=0$なら、$Q$はPR9の命題6.12（値と区間積分の1刻みの共分散）と一致する。$\theta$と$\delta$が近いと分母が小さく桁落ちするので、数値では行列指数関数を直接計算する。母数について$e^{A\Delta}$を微分して最適化する場合の式は、M1の第10章にある。露光中の平均を測るなら、状態に$\int R$を加えて3次元にすれば同じ手順で進む。
+
+$\delta=0$で誤差がなければ、$R$の差分は$\kappa\int X$の区間の値そのものなので、区間平均の観測（PR9の命題6.14）と同じになる。$\kappa,\mu,\sigma$はどんな観測でも分けられない。$(\kappa,\mu,\sigma)\mapsto(\kappa/c,c\mu,c\sigma)$（$c>0$）は、$X$を$c$倍して$\kappa$を$1/c$倍することなので、$R$の法則を変えない（PR9の命題6.25。同命題は定常な$X$と定数の$R_0$で述べている）。
+
+\noindent\textbf{数値で行列を作る方法}。状態を広げると、閉じた式を手で作るのは大変になる。次の補題は、1つの行列指数関数から$\Phi=e^{A\Delta}$と$Q$の両方を取り出す。
+
+\begin{hodai}[区分けした行列の指数関数]\label{lem:07-vanloan}
+(H1) $A$は$d$次の定数行列、$S$は$d$次の対称行列、$\Delta>0$。$2d$次の行列$M=\begin{psmallmatrix}-A&S\\0&A^\top\end{psmallmatrix}$について、$e^{M\Delta}=\begin{psmallmatrix}B_{11}&B_{12}\\0&B_{22}\end{psmallmatrix}$とおくと
+\[
+B_{22}^\top=e^{A\Delta},\qquad B_{22}^\top B_{12}=\int_0^\Delta e^{As}Se^{A^\top s}\dd s .
+\]
+\Shoumei
+\end{hodai}
+
+\begin{proof}
+$E(t)=e^{Mt}$は$E'=ME$、$E(0)=I$をみたす。ブロックごとに書くと$E_{22}'=A^\top E_{22}$なので$E_{22}(t)=e^{A^\top t}$、$E_{12}'=-AE_{12}+SE_{22}$、$E_{12}(0)=0$。$G(t)=e^{At}E_{12}(t)$を微分すると$G'=e^{At}(AE_{12}+E_{12}')=e^{At}Se^{A^\top t}$である。$G(0)=0$だから$G(\Delta)=\int_0^\Delta e^{As}Se^{A^\top s}\dd s$で、$G(\Delta)=(E_{22}(\Delta))^\top E_{12}(\Delta)$。
+\end{proof}
+
+$S=\Sigma\Sigma^\top$をとれば$Q$が得られる。定数項$c$は、状態に定数$1$を加えた$\begin{psmallmatrix}A&b\\0&0\end{psmallmatrix}$の指数関数の右上のブロックである。区間平均も観測するなら、$\dd J=R\,\dd t$を加えた3次元の$A$に同じ手順を使い、観測のたびに$J$を$0$に戻す（戻すことは、$J$の行と列を$0$にする線形の操作である）。
+
+\begin{reidai}[1刻みの予測と更新を手で計算する]\label{reidai:07-kal}
+$\kappa=\sigma=1$、$\mu=0$、$\theta=\log2$、$\delta=2\log2$、$\Delta=1$、$\mathbf Z_0=0$（$m_0=0$、$P_0=0$）、$\tau=0.1$とし、$Y_1=0.5$を観測した。$\Phi,Q$と、$Y_1$を見た後の$\mathbf Z_1$の平均と共分散を求めよ。付表の$\log2=0.6931$を使う。
+\end{reidai}
+\begin{kaitou}{reidai:07-kal}
+$\phi=e^{-\log2}=0.5$、$e^{-\delta}=0.25$、$g(1)=(0.25-0.5)/(\theta-\delta)=0.25/0.6931=0.3607$である。$\Phi=\begin{psmallmatrix}0.5&0\\0.3607&0.25\end{psmallmatrix}$で、$c=0$（$\mu=0$）。$Q$には$\psi(a)=(1-e^{-a})/a$の4つの値がいる。$\psi(2\theta)=0.75/1.3862=0.5411$、$\psi(\theta+\delta)=0.875/2.0793=0.4208$、$\psi(2\delta)=0.9375/2.7724=0.3382$である。$\theta-\delta=-0.6931$なので
+\begin{gather*}
+Q_{11}=\psi(2\theta)=0.5411,\qquad Q_{12}=\frac{\psi(\theta+\delta)-\psi(2\theta)}{\theta-\delta}=0.1735,\\
+Q_{22}=\frac{\psi(2\delta)-2\psi(\theta+\delta)+\psi(2\theta)}{(\theta-\delta)^2}=0.0782 .
+\end{gather*}
+分子は打ち消し合うので、手計算では丸め誤差が大きくなる。4桁で計算すると$Q_{22}$の3桁目は動く。$\mathbf Z_0$が定数なので予測の平均は$0$、共分散は$Q$である。$S_1=Q_{22}+\tau^2=0.0882$、予測誤差$v_1=0.5$、ゲイン$K_1=(Q_{12},Q_{22})^\top/S_1=(1.967,0.887)^\top$。更新すると
+\[
+m_1=K_1v_1=\begin{pmatrix}0.983\\0.443\end{pmatrix},\qquad P_1=Q-\frac{(Q_{12},Q_{22})^\top(Q_{12},Q_{22})}{S_1}=\begin{pmatrix}0.200&0.020\\0.020&0.0089\end{pmatrix}.
+\]
+レポーターの値は見えていても、$X_1$の分散は$0.541$から$0.200$まで下がるだけで、$0$にはならない。レポーターは過去の$X$の積み上げなので、今の$X$は完全には決まらない。尤度への寄与は、$\Normal(0,S_1)$の密度を$v_1$で評価した値である。これを時刻の順に掛けていくのが予測誤差分解である。
+\end{kaitou}
+
+\section{寿命が長いと速い変動が消える}
+\label{sec:07-life}
+
+$\delta>0$とする。\cref{eq:07-rep}の定常状態を調べる。
+
+\begin{teiri}[定常状態のレポーター]\label{thm:07-stat}
+(H1) \cref{thm:07-disc}の(H1)で、$\delta>0$。(H2) $\mathbf Z_0\sim\Normal(m_{\mathrm s},P_{\mathrm s})$で$W$と独立。ここで
+\[
+m_{\mathrm s}=\begin{pmatrix}\mu\\\kappa\mu/\delta\end{pmatrix},\quad P_{\mathrm s}=\begin{pmatrix}v&\kappa v/(\theta+\delta)\\\kappa v/(\theta+\delta)&V\end{pmatrix},\quad V=\frac{\kappa^2v}{\delta(\theta+\delta)},\quad v=\frac{\sigma^2}{2\theta}.
+\]
+$P_{\mathrm s}$は行列式が$\kappa^2v^2\theta/\{\delta(\theta+\delta)^2\}>0$で正定値である。このとき$\mathbf Z_t\sim\Normal(m_{\mathrm s},P_{\mathrm s})$がすべての$t$で成り立ち、$u\ge0$で$\Cov(R_{t+u},R_t)=Vf(u)$、
+\begin{equation}\label{eq:07-f}
+f(u)=\frac{\theta e^{-\delta u}-\delta e^{-\theta u}}{\theta-\delta}\qquad(\theta=\delta\text{なら}(1+\theta u)e^{-\theta u}).
+\end{equation}
+\Shoumei
+\end{teiri}
+
+\begin{proof}
+$m_{\mathrm s}$は$Am_{\mathrm s}+b=0$をみたす。$P_{\mathrm s}$はリヤプノフ方程式$AP+PA^\top+\Sigma\Sigma^\top=0$をみたす。実際、$(1,1)$成分は$-2\theta v+\sigma^2=0$、$(1,2)$成分は$\kappa v-(\theta+\delta)\kappa v/(\theta+\delta)=0$、$(2,2)$成分は$2\kappa\cdot\kappa v/(\theta+\delta)-2\delta V=0$である。\cref{thm:07-disc}の離散化（刻みを$t$とする）より$\mathbf Z_t$は正規で、平均$e^{At}m_{\mathrm s}+\int_0^te^{As}b$と共分散$e^{At}P_{\mathrm s}e^{A^\top t}+\int_0^te^{As}\Sigma\Sigma^\top e^{A^\top s}$をもつ。$t$で微分すると、平均は$e^{At}(Am_{\mathrm s}+b)=0$、共分散は$e^{At}(AP_{\mathrm s}+P_{\mathrm s}A^\top+\Sigma\Sigma^\top)e^{A^\top t}=0$で、時刻によらない。
+
+$u\ge0$では$\mathbf Z_{t+u}=e^{Au}\mathbf Z_t+(\text{定数})+(\mathbf Z_t\text{と独立な項})$だから、$\Cov(\mathbf Z_{t+u},\mathbf Z_t)=e^{Au}P_{\mathrm s}$。その$(2,2)$成分は$\kappa g(u)\cdot\kappa v/(\theta+\delta)+e^{-\delta u}V=V\{\delta g(u)+e^{-\delta u}\}$で、$g$を代入すると\cref{eq:07-f}になる。
+\end{proof}
+
+\noindent\textbf{速い変動の消え方}。$\mu\ne0$とする。相対的なばらつき（変動係数の2乗）を比べると
+\[
+\frac{\Var R/(\E R)^2}{\Var X/(\E X)^2}=\frac{\delta}{\theta+\delta}.
+\]
+寿命$1/\delta$が、$X$の相関の時間$1/\theta$より長いほど、揺らぎはならされて見えなくなる。$\theta=1$で$\delta=0.1$なら比は$1/11$、$\delta=10$なら$10/11$である（\cref{fig:07-rep}）。周波数でみると、入力$\kappa\sin\omega t$に対する$\dot R=\kappa\sin\omega t-\delta R$の定常な応答の振幅は$\kappa/\sqrt{\delta^2+\omega^2}$で、$\omega\gg\delta$の成分ほど小さくなる。定常過程の自己共分散のフーリエ変換（パワースペクトル）は、\cref{eq:07-f}から直接計算できて
+\[
+\int_{-\infty}^\infty Vf(\abs u)e^{-\mathrm i\omega u}\dd u=\frac{V}{\theta-\delta}\Bigl\{\frac{2\theta\delta}{\delta^2+\omega^2}-\frac{2\delta\theta}{\theta^2+\omega^2}\Bigr\}=\frac{\kappa^2}{\delta^2+\omega^2}\cdot\frac{\sigma^2}{\theta^2+\omega^2}
+\]
+（$\theta\ne\delta$）。右辺は、$X$のスペクトル$\sigma^2/(\theta^2+\omega^2)$に、レポーターの低域通過$\kappa^2/(\delta^2+\omega^2)$を掛けたものである。
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.98\linewidth]{第1版/figs/ch07_reporter.pdf}
+\caption{同じ潜在過程$X$（$\theta=1$、$\mu=10$、$\sigma=3$）から作ったレポーター。縦軸は$\delta R/\kappa$（定常平均が$\mu$になる尺度）。寿命の短い場合（$\delta=10$）は$X$にほぼ追随し、寿命の長い場合（$\delta=0.1$）は速い揺れが消える。値は説明用}
+\label{fig:07-rep}
+\end{figure}
+
+\noindent\textbf{重み付き平均として見る}。定常な$R$は、過去にさかのぼって$\delta R_t/\kappa=\int_0^\infty\delta e^{-\delta s}X_{t-s}\,\dd s$と書ける。重み$\delta e^{-\delta s}$は積分すると$1$で、重みの半分は直前の長さ$\log2/\delta$の時間に集まる。だから$R$は、ほぼ寿命の長さの間の$X$の平均を見ている。分散は、$\Cov(X_{t-s},X_{t-r})=ve^{-\theta\abs{s-r}}$を2重に積分して
+\[
+\Var\frac{\delta R_t}\kappa=v\delta^2\int_0^\infty\!\!\int_0^\infty e^{-\delta(s+r)}e^{-\theta\abs{s-r}}\,\dd s\,\dd r=2v\delta^2\int_0^\infty e^{-2\delta r}\,\dd r\int_0^\infty e^{-(\delta+\theta)u}\,\dd u=\frac{v\delta}{\delta+\theta}
+\]
+となり（$s=r+u$と置き換え、$s>r$と$s<r$の2つを同じ値にした。非負なので順序を交換できる）、上の比と一致する。平均化の時間に、独立とみなせる$X$の値が約$\theta/\delta$個入るので、分散がその分だけ小さくなる、と読める。この読み方は大まかな目安で、厳密な比は上の式である。
+
+\noindent\textbf{2つの速さが入れ替わる}。\cref{eq:07-f}は$\theta$と$\delta$を入れ替えても変わらない。定常なレポーターの記録だけでは、どちらがレポーターの寿命かが分からない。次の定理が、記録から決まる量を完全に述べる。
+
+\begin{teiri}[定常なレポーターの記録で決まる量]\label{thm:07-ident}
+(H1) \cref{thm:07-stat}の(H1)(H2)。(H2') 観測は$Y_k=R_{k\Delta}+\varepsilon_k$（$k=0,\dots,K$）、$\varepsilon_k$は独立な$\Normal(0,\tau^2)$で$(\mathbf Z_0,W)$と独立。母数の範囲は$\theta,\delta,\kappa,\sigma>0$、$\mu\in\R$、$\tau\ge0$。$m=\kappa\mu/\delta$とおく。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $(Y_0,\dots,Y_K)$の法則は、$(m,V,\tau^2,\{\theta,\delta\})$で決まる。$\{\theta,\delta\}$は順序のない組である。
+\item $\tau=0$と分かっていて$K\ge3$なら、法則は$(m,V,\{\theta,\delta\})$を決める（大域的に）。
+\item $\tau$が未知で$K\ge4$なら、法則は$(m,V,\tau^2,\{\theta,\delta\})$を決める（大域的に）。
+\end{enumerate}
+\Shoumei
+\end{teiri}
+
+\begin{proof}
+(a) 観測は正規で、平均は$m$、共分散は$\gamma_0=V+\tau^2$、$\gamma_k=Vf(k\Delta)$（$k\ge1$）である。$f$は$\theta,\delta$の入れ替えで変わらない。
+
+(b)(c) $z_1=e^{-\delta\Delta}$、$z_2=e^{-\theta\Delta}$、$f_k=f(k\Delta)$とおく。$\theta\ne\delta$なら$f_k=az_1^k+a'z_2^k$（$a=\theta/(\theta-\delta)$、$a'=-\delta/(\theta-\delta)$、$a+a'=1$）、$\theta=\delta$なら$f_k=(1+k\theta\Delta)z_1^k$である。どちらも$p_1=z_1+z_2$、$p_2=z_1z_2$として漸化式
+\[
+f_{k+2}=p_1f_{k+1}-p_2f_k\qquad(k\ge0)
+\]
+をみたす（$z_1,z_2$が$z^2-p_1z+p_2=0$の根で、重根の場合も同じ）。さらに
+\[
+f_kf_{k+2}-f_{k+1}^2=\begin{cases}aa'(z_1z_2)^k(z_1-z_2)^2&(\theta\ne\delta),\\-(\theta\Delta)^2z_1^{2k+2}&(\theta=\delta)\end{cases}
+\]
+は$0$でない（$\theta\ne\delta$では$aa'\ne0$かつ$z_1\ne z_2$）。
+
+(b) $f_0=1$なので$f_1,f_2,f_3$は$\gamma_k/\gamma_0$として分かる。$k=0,1$の漸化式は$(p_1,p_2)$の連立1次方程式で、係数行列の行列式は$f_0f_2-f_1^2\ne0$を符号を除いたものである。よって$p_1,p_2$がただ1つに決まる。$V=\gamma_0$。
+
+(c) $\gamma_0$は$\tau^2$を含むので使わない。$k=1,2$の漸化式に$V$を掛けると$\gamma_3=p_1\gamma_2-p_2\gamma_1$、$\gamma_4=p_1\gamma_3-p_2\gamma_2$で、行列式は$V^2(f_1f_3-f_2^2)$の符号を除いたもの、$0$でない。$p_1,p_2$が決まったら、$k=0$の漸化式$\gamma_2=p_1\gamma_1-p_2V$を解いて$V=(p_1\gamma_1-\gamma_2)/p_2$（$p_2>0$）、$\tau^2=\gamma_0-V$。
+
+どちらの場合も$\{z_1,z_2\}$は$z^2-p_1z+p_2=0$の根で、$\{\delta,\theta\}=\{-\log z_1/\Delta,-\log z_2/\Delta\}$。
+\end{proof}
+
+\noindent\textbf{何が混ざるか}。定理から、記録を変えない母数の動かし方が2つある。
+\[
+(\kappa,\mu,\sigma)\mapsto\Bigl(\frac\kappa c,c\mu,c\sigma\Bigr),\qquad(\theta,\delta,\mu)\mapsto\Bigl(\delta,\theta,\mu\frac\theta\delta\Bigr).
+\]
+2つ目は$m=\kappa\mu/\delta$と$V=\kappa^2\sigma^2/\{2\theta\delta(\theta+\delta)\}$をともに変えない。$\theta\ne\delta$では、$\kappa$を知っていても$(\theta,\delta,\mu,\sigma)$の解は2組あり、局所的には識別できるが大域的には識別できない。$\delta$が別の実験で分かれば$\theta$が決まる（$\kappa$も分かれば$\mu,\sigma$も決まる）。$\theta=\delta$の点（測度$0$）では2組が一致し、順序の問題は起こらない。また$\delta\ll\theta$では$f(u)\approx e^{-\delta u}$となり、$\theta$の情報は係数$a'=-\delta/(\theta-\delta)$の小さな項にしか残らない。構造的には識別できても、実用的には決まりにくい（第3章の意味で）。
+
+\begin{hanrei}[定常性(H2)だけを外す]\label{cex:07-induce}
+$X$は定常のまま、レポーターを時刻$0$で空にする（$R_0=0$。光で消す操作などを想定する）。すると$\E X_s=\mu$と交換の定理（$\E\abs{X_s}$が有界で有限区間）から
+\[
+\E R_t=\kappa\int_0^te^{-\delta(t-s)}\E X_s\,\dd s=\frac{\kappa\mu}\delta(1-e^{-\delta t}).
+\]
+$\mu\ne0$なら、平均の時間経過$\E R_t/\E R_\infty=1-e^{-\delta t}$が$\delta$だけで決まり、上の入れ替えは成り立たなくなる。非定常な記録は、定常の記録が区別できない2つの速さを区別する。
+\end{hanrei}
+
+\section{分子を数える実験}
+\label{sec:07-count}
+
+細胞の中の分子の数$N$は、実験では全部は数えられない。分子ごとに確率$q$で検出されるとすると、数えた数$Y$は$N$を与えると二項分布$\Bin(N,q)$に従う（\emphx{薄化}、thinning）。$q$は細胞ごとに違うこともあるので、確率変数にしておく。
+
+\begin{meidai}[薄化の平均とファノ因子]\label{prop:07-thin}
+(H1) $N$は非負の整数値で$\E N^2<\infty$、$\E N>0$。(H2) $q\in(0,1]$は確率変数で、$N$と独立。(H3) $(N,q)$を与えた$Y$は$\Bin(N,q)$。このとき$\E Y=\E q\,\E N$で
+\[
+F(Y)-1=\frac{\E q^2}{\E q}\,\{F(N)-1\}+\frac{\Var q}{\E q}\,\E N .
+\]
+\Shoumei
+\end{meidai}
+
+\begin{proof}
+(H3)より$\E[Y\mid N,q]=qN$、$\Var(Y\mid N,q)=Nq(1-q)$。塔の性質と(H2)より$\E Y=\E q\,\E N$。全分散の公式より
+\begin{align*}
+\Var Y&=\E[Nq(1-q)]+\Var(qN)\\
+&=\E N(\E q-\E q^2)+\E q^2(\Var N+(\E N)^2)-(\E q)^2(\E N)^2\\
+&=\E q\,\E N+\E q^2(\Var N-\E N)+\Var q\,(\E N)^2.
+\end{align*}
+$\E Y$で割って$1$を引く。
+\end{proof}
+
+$q$が定数なら$F(Y)-1=q\{F(N)-1\}$で、過分散は$q$倍に縮む。$F(N)=5$でも$q=0.1$なら$F(Y)=1.4$である。第2章の\cref{prop:02-burst}で見たとおり、バースト（短い時間にまとまって作られる）の極限の負の二項分布では、薄化は平均の大きさ$\bar b$を$q\bar b$に置き換え、$\bar b$と$q$は$(\bar b,q)\mapsto(\bar b/c,cq)$で混ざる（MB2の命題5.23の(H1)(H2)：$N$は非負整数、検出は独立で成功確率$q$が同じ、を満たす場合）。一方、第2項は、$N$がポアソン分布（$F(N)=1$）でも、$q$が細胞ごとに違うだけで過分散が出ることを言う。これは生物のバーストではなく、測定の性質である。
+
+分布の全体は母関数で書ける。$q$が定数なら、$N$を与えた$\E[z^Y\mid N]=(1-q+qz)^N$なので、$\E z^Y=G_N(1-q+qz)$である（$G_N(z)=\E z^N$）。$N$が$\Po(\lambda)$なら$G_N(z)=e^{\lambda(z-1)}$で$Y\sim\Po(q\lambda)$、$N$が母関数$(1-\bar b(z-1))^{-\alpha}$の負の二項分布なら$Y$は$(1-q\bar b(z-1))^{-\alpha}$になる。どちらも分布の型は保たれ、母数が$q$倍される。だから、型を見ただけでは$q$は分からない。反対に、$q$が細胞ごとに違うと、$\E z^Y=\E\,G_N(1-q+qz)$という混合になり、型そのものが変わる。
+
+仮定(H2)の独立性だけを外すと、平均の式から壊れる。$N$が$1,3$を確率$1/2$ずつとり、$q=1/N$なら、$\E q=2/3$、$\E N=2$で積は$4/3$だが、$\E Y=\E[qN]=1$である。$q$を測るには、数の分かった人工の分子を混ぜて検出率を調べる、などの追加の実験が要る。
+
+\section{見えないオン・オフの状態}
+\label{sec:07-hmm}
+
+遺伝子の調節領域（プロモーター）がオンのときだけ転写が起こるとする（テレグラフモデル）。状態$G_t\in\{0,1\}$は直接は見えず、$i\Delta$の時刻の目印の信号$Y_i$が、そのときの状態に応じて出るとする。$G$は率$k_{\mathrm{on}}$（$0\to1$）、$k_{\mathrm{off}}$（$1\to0$）の連続時間マルコフ連鎖で、$p(t)=\Prob(G_t=1)$は$p'=k_{\mathrm{on}}(1-p)-k_{\mathrm{off}}p$に従う。これを解くと$p(t)=\pi_1+(p(0)-\pi_1)e^{-(k_{\mathrm{on}}+k_{\mathrm{off}})t}$なので、間隔$\Delta$の遷移確率行列は、行を現在の状態$0,1$として
+\begin{equation}\label{eq:07-P}
+P=\begin{pmatrix}1-\pi_1(1-\lambda)&\pi_1(1-\lambda)\\(1-\pi_1)(1-\lambda)&\pi_1+(1-\pi_1)\lambda\end{pmatrix}.
+\end{equation}
+尤度は、PR9の命題7.6の前向き計算で作る。初期分布$p_0$から、$j$について順に
+\[
+a_i(j)=g(y_i\mid j)\sum_{k}\hat\alpha_{i-1}(k)P_{kj},\quad c_i=\sum_ja_i(j),\quad\hat\alpha_i(j)=a_i(j)/c_i,\qquad L=\prod_{i=1}^nc_i
+\]
+とする（$\hat\alpha_0=p_0$。仮定は、状態が有限個の隠れマルコフモデルで、各段で$c_i>0$）。$\hat\alpha_i$は$y_1,\dots,y_i$を見たときの状態の確率である。
+
+\noindent\textbf{前向き計算がなぜ正しいか}。$a_i(j)$は、同時確率$\Prob(G_{i\Delta}=j,Y_i=y_i\mid y_1,\dots,y_{i-1})$である。1つ前の状態$k$で分けると、$\Prob(G_{i\Delta}=j,G_{(i-1)\Delta}=k\mid y_{1:i-1})=\hat\alpha_{i-1}(k)P_{kj}$（次の状態は、今の状態を与えれば過去の観測と独立）で、観測は今の状態だけに依存するので$g(y_i\mid j)$を掛ける。$j$で足すと$c_i=\Prob(Y_i=y_i\mid y_{1:i-1})$で、積$c_1\cdots c_n$が尤度になる。すべての道を足す定義どおりの計算は$2^{n+1}$本の道が要るが、前向き計算は時刻あたり$4$回の掛け算と足し算で済む。長い記録では、桁落ちを防ぐために$c_i$で割った$\hat\alpha_i$を持ち運ぶ。
+
+\begin{reidai}[2状態、3時刻を手で計算する]\label{reidai:07-hmm}
+$P=\begin{psmallmatrix}0.8&0.2\\0.4&0.6\end{psmallmatrix}$（$\pi_1=1/3$、$\lambda=0.4$に当たる）、$p_0$は定常分布$(2/3,1/3)$、信号は$0$か$1$で$\Prob(Y=1\mid G=0)=0.1$、$\Prob(Y=1\mid G=1)=0.8$。観測$(1,1,0)$の尤度と、各時刻でのオンの確率を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:07-hmm}
+$i=1$：予測は$p_0P=(2/3,1/3)$。$a_1=(\tfrac23\cdot0.1,\ \tfrac13\cdot0.8)=(1/15,4/15)$、$c_1=1/3$、$\hat\alpha_1=(0.2,0.8)$。
+$i=2$：予測は$(0.2\cdot0.8+0.8\cdot0.4,\ 0.2\cdot0.2+0.8\cdot0.6)=(0.48,0.52)$。$a_2=(0.048,0.416)$、$c_2=0.464$、$\hat\alpha_2=(3/29,26/29)$。
+$i=3$：予測は$(12.8/29,\ 16.2/29)$。$y_3=0$だから$a_3=(12.8\cdot0.9/29,\ 16.2\cdot0.2/29)=(11.52/29,\ 3.24/29)$、$c_3=14.76/29$。
+尤度は$L=c_1c_2c_3=\tfrac13\cdot0.464\cdot14.76/29=0.07872$（$0.464=29\cdot0.016$）。オンの確率は順に$0.8$、$26/29\approx0.897$、$3.24/14.76\approx0.220$である。
+\end{kaitou}
+
+母数は信号の相関から決まる。これは尤度の最大化の前に確かめておくことである。
+
+\noindent\textbf{露光中にも状態が切り替わる場合}。(H2)の形が崩れる理由は、信号が区間$[i\Delta-w,i\Delta]$の占有の割合$A_i=w^{-1}\int_{i\Delta-w}^{i\Delta}G_t\,\dd t$に依存するからである。定常な$G$は$\Cov(G_s,G_r)=\pi_1(1-\pi_1)e^{-k\abs{s-r}}$（$k=k_{\mathrm{on}}+k_{\mathrm{off}}$。遷移確率の式から）をもつので、2重積分して
+\[
+\Var A_i=\frac{2\pi_1(1-\pi_1)}{w^2}\int_0^w(w-u)e^{-ku}\dd u=\pi_1(1-\pi_1)\,\frac{2(kw-1+e^{-kw})}{(kw)^2}
+\]
+となる（有界なので期待値と積分は交換できる）。露光が切り替えより短ければ（$kw\to0$）瞬間の値の分散$\pi_1(1-\pi_1)$に戻る。長ければ（$kw\to\infty$）$0$に近づき、信号はいつも平均$\pi_1$の付近になって、状態を区別できない。因子は区間平均の拡散の場合と同じ形である。この場合は、状態を$G$だけにせず、$(G_{i\Delta},A_i)$の同時分布を持つ形に広げる（$A_i$は連続値で、前向き計算の和が積分になる）。
+
+\noindent\textbf{数値で}。$g_0=0.1$、$g_1=0.8$で、信号の平均が$\Prob(Y=1)=0.31$、隣の信号の共分散が$0.04116$だったとする。平均の式$g_0+(g_1-g_0)\pi_1$から$\pi_1=0.3$。\cref{prop:07-hmm-ident}の証明の共分散の式より$\lambda=0.04116/(0.49\times0.3\times0.7)=0.4$。$\Delta=1$なら$k_{\mathrm{on}}+k_{\mathrm{off}}=-\log0.4=0.9163$（付表より$\log4=1.3863$、$\log10=2.3026$）で、$k_{\mathrm{on}}=0.275$、$k_{\mathrm{off}}=0.641$である。実際のデータでは、平均と共分散はばらつくので、これは推定の出発値に使い、最後は前向き計算の尤度を最大化する。$\lambda$の推定が$0$以下になる場合は、間隔が切り替えに比べて長すぎる。
+
+\begin{meidai}[2状態の切り替えの識別]\label{prop:07-hmm-ident}
+(H1) $G$は率$k_{\mathrm{on}},k_{\mathrm{off}}>0$の定常な2状態の連鎖。(H2) $G$の道を与えると$Y_i$は独立で、$Y_i\in\{0,1\}$は$G_{i\Delta}$だけに依存し、$\Prob(Y_i=1\mid G_{i\Delta}=j)=g_j$。(H3) $g_0,g_1$は既知で$g_0\ne g_1$。このとき$(Y_1,Y_2)$の法則は$(k_{\mathrm{on}},k_{\mathrm{off}})$を$(0,\infty)^2$の上で大域的に決める。\ \Shoumei
+\end{meidai}
+
+\begin{proof}
+$d=g_1-g_0$とおくと$\E[Y_i\mid G]=g_0+dG_{i\Delta}$。定常性より$\Prob(G=1)=\pi_1$だから$\E Y_1=g_0+d\pi_1$で、$\pi_1$が決まる。(H2)の条件付き独立から$\E[Y_1Y_2\mid G]=(g_0+dG_\Delta)(g_0+dG_{2\Delta})$なので
+\[
+\Cov(Y_1,Y_2)=d^2\Cov(G_\Delta,G_{2\Delta})=d^2\pi_1\{\pi_1+(1-\pi_1)\lambda\}-d^2\pi_1^2=d^2\pi_1(1-\pi_1)\lambda .
+\]
+$d\ne0$、$\pi_1\in(0,1)$なので$\lambda$が決まる。$\lambda\in(0,1)$から$k_{\mathrm{on}}+k_{\mathrm{off}}=-\log\lambda/\Delta$、$k_{\mathrm{on}}=\pi_1(k_{\mathrm{on}}+k_{\mathrm{off}})$。
+\end{proof}
+
+(H3)の$g_0\ne g_1$を外すと、信号は状態と無関係になり、母数は何も分からない。1時点だけ（スナップショット）なら$\pi_1=k_{\mathrm{on}}/(k_{\mathrm{on}}+k_{\mathrm{off}})$しか決まらず、$(k_{\mathrm{on}},k_{\mathrm{off}})\mapsto(ck_{\mathrm{on}},ck_{\mathrm{off}})$が法則を変えない。信号が露光中の状態の平均に依存すると(H2)の形でなくなり、状態を区間の占有時間まで広げる必要がある。\cref{fig:07-ssm}に、状態空間モデルの形と、観測が区間に依存する形を比べた。
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[s/.style={circle,draw,minimum size=8mm,inner sep=0pt},o/.style={rectangle,draw,fill=black!6,minimum size=7mm,inner sep=1pt},>=Stealth]
+\node[s] (a) at (0,1.4) {$G_1$};\node[s] (b) at (2,1.4) {$G_2$};\node[s] (c) at (4,1.4) {$G_3$};
+\node[o] (ya) at (0,0) {$Y_1$};\node[o] (yb) at (2,0) {$Y_2$};\node[o] (yc) at (4,0) {$Y_3$};
+\draw[->] (a)--(b);\draw[->] (b)--(c);
+\draw[->] (a)--(ya);\draw[->] (b)--(yb);\draw[->] (c)--(yc);
+\node at (2,-0.8) {\small 点の信号：状態空間モデル};
+\node[s] (x0) at (7,1.4) {$\mathbf Z_0$};\node[s] (x1) at (9.4,1.4) {$\mathbf Z_1$};\node[s] (x2) at (11.8,1.4) {$\mathbf Z_2$};
+\node[o] (z1) at (9.4,0) {$Y_1$};\node[o] (z2) at (11.8,0) {$Y_2$};
+\draw[->] (x0)--(x1);\draw[->] (x1)--(x2);
+\draw[->] (x1)--(z1);\draw[->] (x2)--(z2);
+\node at (9.4,2.3) {\small $\mathbf Z_i=(X,\ R\ \text{または}\int X)$を状態にする};
+\node at (9.4,-0.8) {\small 蓄積・露光：状態を広げて同じ形にする};
+\end{tikzpicture}
+\caption{状態空間モデルの依存関係。矢印は「条件として決まる」向きで、丸が見えない状態、四角が観測}
+\label{fig:07-ssm}
+\end{figure}
+
+\section{スナップショット：時刻ごとに違う細胞}
+\label{sec:07-snap}
+
+スナップショットの尤度は、時刻ごとの周辺分布の積である。積になる理由を書いておく。
+
+\begin{meidai}[スナップショットの尤度]\label{prop:07-snap}
+(H1) 細胞$c=1,\dots,M$の道$X^{(c)}$は独立で、同じ法則（母数$\vartheta$）の過程である。(H2) どの細胞をどの時刻$t_{j(c)}$に測るかは、道と独立に決める。(H3) 測定はその細胞だけに影響し、ほかの細胞の道や観測の雑音を変えない。観測$Y_c$は$X^{(c)}_{t_{j(c)}}$を与えると密度$g_\vartheta(y\mid x)$をもち、雑音は細胞ごとに独立。このとき
+\[
+L(\vartheta)=\prod_{c=1}^M\int g_\vartheta(y_c\mid x)\,P_\vartheta\bigl(X_{t_{j(c)}}\in\dd x\bigr).
+\]
+\Shoumei
+\end{meidai}
+
+\begin{proof}
+(H2)で$j(c)$を与えて固定してよい。$(X^{(c)}_{t_{j(c)}},Y_c)$の組は、(H1)(H3)より$c$ごとに独立である。$Y_c$の密度は、$X^{(c)}_{t_{j(c)}}$の分布で$g_\vartheta$を積分したもの（混合分布）で、独立な変数の同時密度はその積である。
+\end{proof}
+
+(H1)の独立性だけを外し、同じ培養皿の細胞が共通の環境$E$を持つとする。$X=E+U$、$\Var E=\Var U=1$で$U$は細胞ごとに独立なら、$n$細胞の平均の分散は$1+1/n$で、積の尤度が言う$2/n$ではない。細胞を増やしても$E$のばらつきは消えない。(H2)を外して、生き残った細胞だけを測る場合も、積の尤度は成り立たない（\cref{prop:07-censor}の切断と同じ形の補正が要る）。
+
+\begin{reidai}[過渡のスナップショットは時間の単位を決める]\label{reidai:07-bd}
+分子が率$k$で作られ、1個ずつ率$\delta$で分解する。時刻$0$で$0$個なら、MB2の定理5.6（$k,\delta>0$）より$N_t$は平均$m(t)=k(1-e^{-\delta t})/\delta$のポアソン分布である。時刻$t,2t$のスナップショットの分布は、$(k,\delta)$を$(0,\infty)^2$の上で決めるか。
+\end{reidai}
+\begin{kaitou}{reidai:07-bd}
+ポアソン分布の母数は分布で決まるので$m(t),m(2t)$が決まる。$m(2t)/m(t)=(1-e^{-2\delta t})/(1-e^{-\delta t})=1+e^{-\delta t}$から$\delta$が、次に$m(t)$から$k$が決まる。大域的に識別できる。時刻が分かっていることが効いている。一方、定常状態のスナップショットは$N\sim\Po(k/\delta)$で、比$k/\delta$しか決まらない。
+\end{kaitou}
+
+\subsection*{時間の単位}
+
+連続時間マルコフ連鎖の生成行列を$\mathsf Q$とする。速さをすべて$c>0$倍した連鎖の生成行列は$c\mathsf Q$で、推移確率は$e^{c\mathsf Qt}=e^{\mathsf Q(ct)}$（有限個の状態の場合）である。だから、$c\mathsf Q$の時刻$t$の分布は、$\mathsf Q$の時刻$ct$の分布と同じになる。測った時刻が分かっていれば$c$は区別できる（\cref{reidai:07-bd}）。しかし、細胞の「時刻」が分からず、並び順だけを推定する方法（疑似時間）では、時刻の尺度がそのまま未知になる。定常な分布は$t\to\infty$の極限なので、$c$を全く含まない。
+
+\subsection*{同じスナップショットで違う動き}
+
+時間の単位よりも深刻なのは、動きの向きや道すじが違っても、すべての時刻の周辺分布が同じになる場合である。
+
+\begin{meidai}[回転の速さは周辺分布では決まらない]\label{prop:07-rot}
+(H1) $c\in\R$に対して、$X_t\in\R^2$が$\dd X=(-I+cJ)X\,\dd t+\sqrt2\,\dd W$（$J=\begin{psmallmatrix}0&-1\\1&0\end{psmallmatrix}$、$W$は2次元の標準ブラウン運動）に従う。(H2) $X_0\sim\Normal(0,I)$で$W$と独立。このとき(a) すべての$t$で$X_t\sim\Normal(0,I)$（$c$によらない）。(b) $u\ge0$で$\Cov(X_{t+u},X_t)=e^{-u}R(cu)$、$R(\alpha)=\begin{psmallmatrix}\cos\alpha&-\sin\alpha\\\sin\alpha&\cos\alpha\end{psmallmatrix}$。(c) 間隔$\Delta>0$の時系列$X_0,X_\Delta,\dots,X_{n\Delta}$（$n\ge1$）の法則は、$c$と$c'=c+2\pi k/\Delta$（$k$は整数）で一致し、$\abs{c}<\pi/\Delta$の範囲では$c$が大域的に決まる。\ \Shoumei
+\end{meidai}
+
+\begin{proof}
+$A=-I+cJ$とおく。PR9の命題7.11（定数の係数、$\mathcal F_0$-可測な初期値。(H1)(H2)でみたされる）より$X_t$は正規で、$J^\top=-J$なので$A+A^\top+2I=0$で、$\Normal(0,I)$はリヤプノフ方程式をみたす。\cref{thm:07-stat}の証明と同じ計算で、共分散は$e^{At}Ie^{A^\top t}+2\int_0^te^{As}e^{A^\top s}\dd s$で、$t$で微分すると$e^{At}(A+A^\top+2I)e^{A^\top t}=0$、平均は$0$である。これが(a)。$I$と$J$は可換で$e^{cJu}=R(cu)$（$J^2=-I$からべき級数で）だから$e^{Au}=e^{-u}R(cu)$で、$\Cov(X_{t+u},X_t)=e^{Au}$が(b)。(c) 系列は正規なマルコフ連鎖で、法則は初期分布$\Normal(0,I)$と遷移$X_{i\Delta}\mid X_{(i-1)\Delta}\sim\Normal(e^{-\Delta}R(c\Delta)X_{(i-1)\Delta},(1-e^{-2\Delta})I)$で決まる。$R(c\Delta)$は$c\Delta$を$2\pi$で割った余りで決まるので$c'$と一致する。逆に$(X_0,X_\Delta)$の共分散から$R(c\Delta)$が分かり、$\abs{c\Delta}<\pi$なら$c\Delta$が1つに決まる。
+\end{proof}
+
+$c=0$は1方向に戻るだけの動き、$c\ne0$は回りながら戻る動きで、スナップショットはこの違いを全く見ない。これは細胞の状態の地形を作るときの問題で、PR9の例9.11にも現れる。一方(c)は、時系列があっても、間隔より速い回転は間隔の整数倍の回転と区別できないこと（\emphx{折り返し}、aliasing）を言う。測る間隔は、知りたい最も速い動きより短くする必要がある。
+
+定常なスナップショットでは一般に、時間の単位が決まらない（$p$が$(b,a)$の定常分布なら$(cb,ca)$の定常分布でもある：PR9の命題9.6(a)）。流れの向きも、発散のない流れを足せば変わるので決まらない（PR9の命題9.8(a)。$b$が$C^1$級、$a$と正の定常密度$p$が$C^2$級、足す流れが$C^1$級で発散なしのとき、同じ$p$が定常方程式をみたす。定常分布になるには同命題(b)の条件が要る）。細胞が分裂して増える場合は、増殖率を自由にすれば、どのドリフトでも同じ密度の列を作れる（PR9の命題9.31。拡散係数は既知、密度が正で滑らかな場合）。では何を追加すればよいか。
+
+\begin{table}[ht]
+\centering\small
+\caption{スナップショットで混ざるものと、解く追加のデータ}
+\label{tab:07-resolve}
+\begin{tabular}{L{47mm}L{50mm}L{55mm}}
+\toprule
+混ざるもの & 定常なスナップショットで決まる量 & 解く追加のデータ \\
+\midrule
+全速度の共通の倍（$k,\delta,k_{\mathrm{on}},\dots$） & 速さの比 & 誘導後の過渡の時系列、代謝の標識 \\
+バーストの大きさ$\bar b$と捕捉効率$q$ & $q\bar b$ & 検出率の分かる分子、$q$の別測定 \\
+回る流れ、遷移の向き & 周辺分布 & 同じ細胞の時系列、系譜の追跡 \\
+増殖と状態の移り変わり & 正規化した分布 & 細胞の総数の測定、系譜の追跡 \\
+細胞内の揺らぎと細胞間の違い & 分散の合計 & 同じ細胞の時系列（\cref{sec:07-cell}）、2つのレポーター \\
+切り替えと細胞ごとの違い & 分布の形 & 時系列、誘導の応答 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\noindent\emphx{系譜の追跡}は、分裂した娘細胞を親とつないで追うことをいう。\emphx{代謝の標識}は、ある時刻から作られた分子に化学的な目印が付く材料を細胞に与え、目印の有無で「新しい分子」と「古い分子」を分ける方法である\cite{herzog2017}。新旧の比から分解の速さが決まる。
+
+\begin{meidai}[代謝の標識で分解の速さが決まる]\label{prop:07-label}
+(H1) 分子の数の平均$\E N_t$が時間によらず正で有限（定常）。(H2) 各分子は、ほかと独立に率$\delta$で分解する。(H3) 時刻$0$から$T$の間に作られた分子だけが標識され、標識は分解に影響しない。(H4) 検出は、標識の有無によらず確率$q>0$で独立。このとき時刻$T$に数える古い分子$Y_{\mathrm{old}}$と全体$Y_{\mathrm{old}}+Y_{\mathrm{new}}$について
+\[
+\frac{\E Y_{\mathrm{old}}}{\E(Y_{\mathrm{old}}+Y_{\mathrm{new}})}=e^{-\delta T}.
+\]
+\Shoumei
+\end{meidai}
+
+\begin{proof}
+時刻$0$にある分子$N_0$個は、時刻$T$に各々確率$e^{-\delta T}$で残り（(H2)）、(H3)より標識されない。残った数の平均は$\E N_0e^{-\delta T}$で、時刻$T$の全分子の平均は(H1)より$\E N_T=\E N_0$。(H4)より古い分子と全分子の平均はともに$q$倍されるので、比に$q$が現れない。
+\end{proof}
+
+(H1)の定常性だけを外し、時刻$0$で$N_0=0$にすると、どの$\delta$でも古い分子はなく、比は$0$である。分解の速さは分からない。この命題は、定常なスナップショットの「比しか決まらない」を、1回の追加の操作で破る例である。比に$q$が現れないことが利点である。
+
+\section{細胞ごとに母数が違うとき}
+\label{sec:07-cell}
+
+同じ培養の細胞でも、大きさや分子の装置の量が違う（外因性の違い）。これと、1つの細胞の中の時間の揺らぎは、1回の測定の分散ではどちらも足されて現れる。$X_t=Z+U_t$とする。$Z$は細胞ごとに固定した水準、$U_t$はその細胞の中の揺らぎである。全分散の公式より
+\[
+\Var X_t=\E\Var(X_t\mid Z)+\Var\E[X_t\mid Z]=v_U+v_Z .
+\]
+
+\begin{teiri}[細胞内と細胞間を時間の相関で分ける]\label{thm:07-split}
+(H1) $U$は平均$0$、分散$v_U>0$で、$\Cov(U_t,U_{t+u})=v_Ue^{-\theta\abs u}$（$\theta>0$、全細胞で共通）の定常過程。(H2) $Z$は分散$v_Z\ge0$で、$U$と独立。このとき$C(u)=\Cov(X_t,X_{t+u})=v_Z+v_Ue^{-\theta u}$（$u\ge0$）で、$\Delta>0$について$C(0),C(\Delta),C(2\Delta)$は$(v_Z,v_U,\theta)$を大域的に決める。\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+(H2)より$\Cov(Z+U_t,Z+U_{t+u})=\Var Z+\Cov(U_t,U_{t+u})$。$\phi=e^{-\theta\Delta}\in(0,1)$とし、$C_k=C(k\Delta)$とおくと
+\[
+C_0-C_1=v_U(1-\phi)>0,\qquad C_1-C_2=v_U\phi(1-\phi).
+\]
+比から$\phi=(C_1-C_2)/(C_0-C_1)$、次に$v_U=(C_0-C_1)/(1-\phi)$、$v_Z=C_0-v_U$。$\theta=-\log\phi/\Delta$。
+\end{proof}
+
+\noindent\textbf{2つの時刻では足りない}。$C_0,C_1$だけなら、$v_U'=(C_0-C_1)/(1-\phi')$、$v_Z'=C_0-v_U'$と置けば、$v_Z'\ge0$となる$\phi'\in(0,C_1/C_0]$（$C_1>0$の場合）のすべてが同じ共分散を与える。$\theta$が小さくて観測の間に揺らぎがほとんど変わらないと、$v_U$と$v_Z$は数値的に分けにくい。
+
+\noindent\textbf{推定するときの注意}。$M$個の細胞を同じ3時刻で測れば、$C(k\Delta)$は細胞についての平均$\hat C(k\Delta)=M^{-1}\sum_c(X^{(c)}_{t}-\bar X_t)(X^{(c)}_{t+k\Delta}-\bar X_{t+k\Delta})$で推定でき、定理の式に代入すれば$(v_Z,v_U,\theta)$の推定値になる。ただし式は差の比なので、$\phi$が$1$に近いと不安定である。たとえば$\phi=0.95$なら$v_U=(C_0-C_1)/(1-\phi)$で差の誤差が$20$倍に広がり、$\phi$自体も2つの小さい差の比なので大きく揺れる。測る間隔は、揺らぎが実際に目に見えて変わる長さにとる（$\theta\Delta$が$1$の程度）。同じ細胞を長く追った1本の記録では、時間平均の周りの共分散は$v_Ue^{-\theta u}$の推定になり、$v_Z$はその細胞の水準に吸収されて消える。$v_Z$は、細胞の間を比べないと分からない。
+
+(H1)の「全細胞で$\theta$が共通」だけを外すと、公式は誤る。$v_Z=1$、$v_U=2$で、$e^{-\theta\Delta}$が$0.8$と$0.2$の細胞が半々なら、$C_0=3$、$C_1=2$、$C_2=1.68$で、定理の式は$\phi=0.32$、$v_U\approx1.47$、$v_Z\approx1.53$を返し、真の$v_Z=1$と違う。相関は指数関数の混合で、1つの指数では書けない。一方、同じ分散をもつ静的なモデル$X_t=Z$（$v_U=0$）とOU過程（$v_Z=0$）は、どの時刻のスナップショットでも同じ分布（正規で平均と分散が同じ場合）になり、時系列の相関だけが区別する。2つのレポーターを同じ細胞で測る方法は、MB2の定理9.7が扱う。これは、ある条件のもとで1回の測定の共分散から内と外を分ける方法\cite{swain2002}である。
+
+\section{観測モデルを書く手順と、組み合わせた例}
+\label{sec:07-recipe}
+
+これまでの部品は、次の順に組み合わせる。(1) 潜在過程を書き、母数とその範囲を決める。(2) 観測の式を書き、何が独立で何が共通かを決める。(3) 観測の確率（密度）を導く。(4) 尤度にする。(5) 何が決まるかを確かめてから最大化する。(3)の前に(5)を考えると、推定に失敗してから原因を探すより早い。
+
+\begin{reidai}[誘導後の2時刻のスナップショットと捕捉効率]\label{reidai:07-combo}
+遺伝子を時刻$0$に働かせる。分子は率$k$で作られ、1個ずつ率$\delta$で分解し、時刻$0$には$0$個である。時刻$1$と$2$に、それぞれ$n$個の別の細胞を壊して数え、各分子は確率$q$で独立に検出される。検出数の平均は時刻$1$で$2$、時刻$2$で$3$だった。尤度を書き、推定値を求め、$(k,\delta,q)$の何が決まるかを述べよ。
+\end{reidai}
+\begin{kaitou}{reidai:07-combo}
+(1) 潜在過程：$N_t$は出生死滅過程で、MB2の定理5.6（$k,\delta>0$、$N_0=0$）より$N_t\sim\Po(m(t))$、$m(t)=k(1-e^{-\delta t})/\delta$。(2) 観測：$Y\mid N\sim\Bin(N,q)$。$q$は全細胞で共通で$N$と独立、細胞は互いに独立。(3) 薄化の母関数$G_N(1-q+qz)=\exp\{qm(t)(z-1)\}$より$Y\sim\Po(\lambda_t)$、$\lambda_t=qm(t)$。(4) 2群の観測$y_{1c},y_{2c}$の尤度は\cref{prop:07-snap}（(H1)--(H3)をみたす）より
+\[
+L(k,\delta,q)=\prod_{t\in\{1,2\}}\prod_{c=1}^n\frac{\lambda_t^{y_{tc}}}{y_{tc}!}e^{-\lambda_t},
+\]
+$\ell=\sum_t(n\bar y_t\log\lambda_t-n\lambda_t)+\text{定数}$。$\lambda_1,\lambda_2$を自由な母数と見ると、$\bar y_t>0$なら$\hat\lambda_t=\bar y_t$が唯一の最大点である。(5) 母数は$(qk,\delta)$を通してしか現れない。$\lambda_2/\lambda_1=1+e^{-\delta}=1.5$から$\hat\delta=\log2=0.6931$（付表）。$\lambda_1=qk(1-e^{-\delta})/\delta=2$から$\widehat{qk}=2\delta/0.5=2.773$。比$\lambda_2/\lambda_1$は$q$を含まないので$\delta$は$q$を知らなくても決まるが、$q$と$k$は$(q,k)\mapsto(q/c,ck)$で混ざる。推定値は比が$(1,2)$の外に出ると存在しない。
+\end{kaitou}
+
+\section{数値実験：正しい尤度と誤った尤度}
+\label{sec:07-sim}
+
+\cref{sec:07-expo}の2つの例を乱数で確かめた。実験1はブラウン運動の区間平均（$s=\sigma^2=1$、$\Delta=w=1$、$n=100$）で、点の値とみなす尤度の区間$[n\hat s_{\mathrm{pt}}/\chi^2_{0.975},\ n\hat s_{\mathrm{pt}}/\chi^2_{0.025}]$と、正しい尤度（PR9の命題6.4）の区間を比べた。実験2は定常OU過程（$\theta=1$、$\sigma^2=2$、$\Delta=0.5$、$n=1000$）の区間平均で、点の値の回帰から$\theta$を読む方法と、カルマンフィルタの尤度（PR9の命題6.14、雑音なし）を比べた。反復は順に$2\times10^4$回と$1000$回、種はそれぞれ3個（$101,202,303$と$11,22,33$）である。合否の基準は、スクリプトに実行の前に書いた（正しい区間の被覆率が$0.95\pm4$標準誤差、誤った区間の被覆率が実験1で$0.5$未満、実験2で$0.2$未満、など）。
+
+\begin{table}[ht]
+\centering\small
+\caption{推定値の平均と95\%区間の被覆率（3つの種の範囲）。標準誤差は被覆率で実験1が$0.002$、実験2が約$0.007$、平均で$0.001$（実験1）と$0.003$以下（実験2）}
+\label{tab:07-sim}
+\begin{tabular}{L{40mm}L{40mm}L{25mm}L{35mm}}
+\toprule
+ & 推定値の平均 & 真の値 & 被覆率 \\
+\midrule
+実験1：点の値とみなす$\hat s$ & $0.666$--$0.667$ & $1$ & $0.218$--$0.220$ \\
+実験1：正しい尤度 & $0.999$--$1.000$ & $1$ & $0.948$--$0.953$ \\
+実験2：点の値の回帰$\hat\theta$ & $0.640$--$0.644$ & $1$ & $0.000$ \\
+実験2：カルマンの尤度 & $1.003$--$1.008$ & $1$ & $0.934$--$0.948$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+基準はすべて合格した。実験2の点の値の回帰の極限は$\theta_{\mathrm a}=0.639$（PR9の定理6.10。$n\to\infty$、$\Delta$固定）で、観測した平均に近い。失敗条件の実験として、実験1で真の露光幅を$\Delta/2$にし、正しい側が$\Delta$と仮定すると、推定値の平均は約$1.37$（\cref{eq:07-expo}から計算した値$1.365$）、被覆率は約$0.38$になった。正しい尤度の「正しさ」は、露光幅を知っていることに依存する。
+
+\Needspace{9\baselineskip}
+\section{演習}
+\label{sec:07-ex}
+
+数値が要るときは、付表の値を使う。母数はとくに断らないかぎり正の値をとる。
+
+\begin{enshu}\label{enshu:07-A1}\Nan{A}（目安10分。道具：\cref{prop:07-naive}）\quad
+拡散する分子の位置を$\Delta=0.5$秒間隔、露光$w=0.2$秒で追った。点の値とみなして拡散係数が$2.6\ \mu\mathrm{m}^2/$秒と推定された（拡散係数は$\sigma^2/2$）。観測の誤差はないとする。正しい拡散係数の推定値は何か。
+\end{enshu}
+
+\begin{enshu}\label{enshu:07-A2}\Nan{A}（目安10分。道具：\cref{prop:07-thin}）\quad
+数えたmRNAの数の平均が$3$、分散が$4.2$で、捕捉効率$q=0.2$はすべての細胞で同じと分かっている。真の数$N$の平均とファノ因子を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:07-A3}\Nan{A}（目安10分。道具：前向き計算）\quad
+\cref{reidai:07-hmm}の設定で、観測$(0,1)$の尤度を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:07-A4}\Nan{A}（目安10分。道具：\cref{thm:07-stat}）\quad
+$\theta=2$、$\delta=0.5$、$\kappa=3$、$\mu=10$（単位は任意）の定常なレポーターについて、平均と、相対的なばらつきの比$\{\Var R/(\E R)^2\}/\{\Var X/(\E X)^2\}$を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:07-B1}\Nan{B}（目安25分。道具：\cref{prop:07-censor}）\quad
+$X_i$が率$\lambda$の指数分布（独立）で、検出限界$\ell$未満は「未満」と記録する。$n$個のうち$m$個が値$x_i\ (\ge\ell)$をもつ。最尤推定量が存在してただ1つになる条件を求め、尤度方程式を書け。
+\end{enshu}
+
+\begin{enshu}\label{enshu:07-B2}\Nan{B}（目安20分。道具：\cref{reidai:07-bd}）\quad
+分子が$0$個から作られ始める出生死滅のモデルで、時刻$1$と$2$に別々の細胞を測り、平均がそれぞれ$4$と$6$だった。$(k,\delta)$の推定値を求め、同じ平均$6$の定常なスナップショットだけでは何が分かるかを述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:07-B3}\Nan{B}（目安20分。道具：\cref{thm:07-split}）\quad
+$\Delta=2$時間で$C(0)=10$、$C(\Delta)=7$、$C(2\Delta)=5.5$だった。(1) $v_Z,v_U,\theta$を求めよ。(2) $C(2\Delta)$を知らないとき、同じ$C(0),C(\Delta)$を与える$(v_Z,v_U,\phi)$の全体を述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:07-B4}\Nan{B}（目安20分。道具：\cref{prop:07-thin}）\quad
+$N$が平均$10$のポアソン分布、捕捉効率が細胞ごとに$0.1$と$0.3$の半々（$N$と独立）の場合の$F(Y)$を求めよ。このデータに負の二項分布を当てはめて「バーストがある」と結論してよいか。区別する実験を1つ挙げよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:07-B5}\Nan{B}（目安20分。道具：PR9の命題6.24）\quad
+$X=\sigma W$を$\Delta=1$で観測し、誤差と露光がある。増分の分散が$1.6$、隣どうしの共分散が$-0.2$だった。(1) $\sigma^2$を求めよ。(2) 露光幅が$w=0.6$と分かっている場合の$\tau^2$を求めよ。(3) $w\in(0,1]$が未知の場合、$\tau^2$の取りうる範囲を述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:07-C1}\Nan{C}（目安60分。道具：\cref{thm:07-stat,thm:07-ident}）\quad
+定常なレポーターのモデル\cref{eq:07-rep}で、$\tau=0$とする。(1) $(\theta,\delta,\kappa,\mu,\sigma)$と$(\delta,\theta,\kappa,\mu\theta/\delta,\sigma)$が、任意の有限個の時刻の$R$の同時分布を変えないことを示せ。(2) $\kappa$が既知のとき、定常な記録から何が決まるか。(3) $R_0=0$にし、$X$は定常なまま観測すると、(1)の入れ替えが成り立たなくなることを示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:07-C2}\Nan{C}（目安60分。道具：\cref{prop:07-label}、ポアソン分布の分割）\quad
+定常な出生死滅モデル（$N_0\sim\Po(k/\delta)$）で、時刻$0$から$T$まで標識し、時刻$T$に$n$細胞を測る。検出確率は$q$（標識の有無によらず分子ごとに独立）。(1) 検出された古い分子$O_c$と新しい分子$M_c$が独立なポアソン分布になることを示せ。(2) $\delta$の最尤推定量と、それが存在しない場合を述べよ。(3) $q$と$k$について分かることを述べよ。(4) $T=2$、合計$\sum O_c=30$、$\sum M_c=70$の推定値を計算せよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:07-D1}\Nan{D}（数時間以上。道具：\cref{thm:07-disc}）\quad
+露光幅$w$と間隔$\Delta$を選べる。全露光時間の合計に上限があり、露光中の平均の誤差の分散は露光時間に反比例するとする。\cref{thm:07-disc}のような拡大した状態空間モデルの尤度で、$\theta$の情報量が大きくなる$(w,\Delta)$を数値で探せ。どれを上限にするか、真値の範囲、レポーターの寿命は自分で決めて明記する。達成の目安は、2つ以上の真値で、情報量の比較と、実験を作り直した乱数データでの確認を報告することである。
+\end{enshu}
+
+\begin{summarybox}
+\begin{itemize}[leftmargin=*]
+\item 観測は潜在過程と観測の式の2段で書き、尤度は潜在過程について積分して作る（\cref{tab:07-obs}）。
+\item ブラウン運動の区間平均を点の値とみなすと、誤差がなければ拡散係数は$1-w/(3\Delta)$倍になる（\cref{prop:07-naive}）。観測誤差を無視した二乗変分は、細かく測るほど大きくなる。正しい尤度では、格子を含む形で細かくすれば情報量は減らない（\cref{prop:07-info}）。
+\item 蓄積するレポーターは状態$(X,R)$の線形系で、尤度はカルマンフィルタで計算できる（\cref{thm:07-disc}）。
+\item 定常なレポーターの等間隔の記録は、2つの速さの組を順序なしに決める（\cref{thm:07-ident}。$\tau$が既知の$0$なら$4$時点、未知なら$5$時点以上）。非定常な操作が順序を決める。
+\item 薄化は過分散を縮め、捕捉効率のばらつきは過分散を作る（\cref{prop:07-thin}）。
+\item 定常なスナップショットは速さの比しか決めず、時系列、代謝の標識（定常性が必要、\cref{prop:07-label}）、系譜が足りない情報を足す。
+\item 細胞内と細胞間の分散は、共通の相関時間と指数の相関の仮定の下で、3時刻の共分散で分けられる（\cref{thm:07-split}）。
+\end{itemize}
+\end{summarybox}
+
+\begin{linkbox}
+状態が多い化学反応の尤度が計算できる場合は第5章（予定）、できない場合は第6章（予定）。分布の地形や遷移の向きの限界は、MB3の第8章（予定）。2状態の遺伝子の定常分布はMB2の第5章、ゆらぎの分解はMB2の第9章にある。先行ノート「確率的遺伝子発現の数理」の第8節は、この章と同じ主題を、研究の計画の形でまとめている。
+\end{linkbox}
+
+\noindent\textbf{文献}。露光中の動きと位置の誤差が追跡の解析に与える影響は\cite{savin2005,berglund2010}、時間で集めたデータのカルマンフィルタは\cite{folia2018}、スナップショットから動きを推定する限界は\cite{weinreb2018}にある。これらは書誌を確かめた文献で、本章の定理と同じ仮定を述べたものではない。
+
+% ===== ch07_ans.tex =====
+\clearpage
+\section{演習の解答}
+\label{sec:07-ans}
+
+\begin{kaitou}{enshu:07-A1}
+\cref{prop:07-naive}より、点の値とみなした推定値は期待値で$1-w/(3\Delta)=1-0.2/1.5=13/15$倍である。$\mathcal D$は$s=\sigma^2$の定数倍なので同じ倍率がかかる。補正した値は$2.6\times15/13=3.0\ \mu\mathrm{m}^2/$秒である（誤差がないという仮定を使った。誤差があると$2\tau^2$の項が足される）。
+\end{kaitou}
+
+\begin{kaitou}{enshu:07-A2}
+$q$は定数で$N$と独立なので、\cref{prop:07-thin}より$\E Y=q\,\E N$、$F(Y)-1=q\{F(N)-1\}$。$F(Y)=4.2/3=1.4$から$F(N)=1+0.4/0.2=3$。$\E N=3/0.2=15$。
+\end{kaitou}
+
+\begin{kaitou}{enshu:07-A3}
+$i=1$：予測は$(2/3,1/3)$、$y_1=0$より$a_1=(\tfrac23\cdot0.9,\tfrac13\cdot0.2)=(0.6,1/15)$、$c_1=2/3$、$\hat\alpha_1=(0.9,0.1)$。$i=2$：予測は$(0.9\cdot0.8+0.1\cdot0.4,\ 0.9\cdot0.2+0.1\cdot0.6)=(0.76,0.24)$、$a_2=(0.76\cdot0.1,0.24\cdot0.8)=(0.076,0.192)$、$c_2=0.268$。尤度は$\tfrac23\times0.268=67/375\approx0.1787$。
+\end{kaitou}
+
+\begin{kaitou}{enshu:07-A4}
+\cref{thm:07-stat}の定常の平均は$\kappa\mu/\delta=3\times10/0.5=60$。比は$\delta/(\theta+\delta)=0.5/2.5=0.2$である。
+\end{kaitou}
+
+\begin{kaitou}{enshu:07-B1}
+道具は\cref{prop:07-censor}で、$f(x)=\lambda e^{-\lambda x}$、$\Prob(X<\ell)=1-e^{-\lambda\ell}$。$S=\sum x_i$（値のある$m$個）とおくと
+\[
+\ell(\lambda)=m\log\lambda-\lambda S+(n-m)\log(1-e^{-\lambda\ell}),\qquad\ell'(\lambda)=\frac m\lambda-S+\frac{(n-m)\ell}{e^{\lambda\ell}-1}
+\]
+（左辺の$\ell(\lambda)$は対数尤度、右辺の$\ell$は検出限界）。$m\ge1$なら、$\ell'$は狭義に減少し、$\lambda\to0$で$+\infty$、$\lambda\to\infty$で$-S\le-m\ell<0$。連続だから零点がただ1つあり、そこで最大になる。$m=0$なら尤度$(1-e^{-\lambda\ell})^n$は$\lambda$とともに増え、上限$1$に達しないので最尤推定量はない。よって条件は$m\ge1$（少なくとも1個の値がある）で、尤度方程式は$\ell'(\lambda)=0$である。
+\end{kaitou}
+
+\begin{kaitou}{enshu:07-B2}
+$m(t)=k(1-e^{-\delta t})/\delta$で$m(2)/m(1)=1+e^{-\delta}=1.5$。$e^{-\delta}=0.5$、$\delta=\log2=0.6931$（付表より）。$k=m(1)\delta/(1-e^{-\delta})=4\times0.6931/0.5=5.545$。ポアソン分布で2群が独立なら、群ごとの平均が$m(1),m(2)$の最尤推定値で、比が$(1,2)$に入るので、母数の変換の不変性からこれが$(k,\delta)$の最尤推定値である。定常なスナップショットで平均$6$なら、分かるのは$k/\delta=6$だけである。
+\end{kaitou}
+
+\begin{kaitou}{enshu:07-B3}
+(1) \cref{thm:07-split}より$\phi=(7-5.5)/(10-7)=0.5$、$v_U=3/0.5=6$、$v_Z=10-6=4$、$\theta=-\log0.5/2=0.6931/2=0.3466$（付表より$\log2$）。(2) $v_U'=3/(1-\phi)$、$v_Z'=10-3/(1-\phi)$で、$v_Z'\ge0$は$\phi\le0.7=C(\Delta)/C(0)$。$\theta>0$は$\phi<1$を要し、$\phi\in(0,0.7]$のすべてが同じ$C(0),C(\Delta)$を与える。$\phi=0.7$で$v_Z'=0$、$\phi\to0$で$v_Z'\to7$、$v_U'\to3$である。
+\end{kaitou}
+
+\begin{kaitou}{enshu:07-B4}
+$\E q=0.2$、$\E q^2=(0.01+0.09)/2=0.05$、$\Var q=0.05-0.04=0.01$。$F(N)=1$なので\cref{prop:07-thin}より$F(Y)=1+\Var q\,\E N/\E q=1+0.01\times10/0.2=1.5$。$\E Y=2$、$\Var Y=3$である。$Y$の法則は平均$1$と$3$のポアソン分布の半々の混合で、負の二項分布ではない。それでも平均と分散は負の二項分布で合わせられる（$r=\mu^2/(\Var-\mu)=4$）。過分散だけを根拠に「バーストがある」とは言えない。区別するには、数の分かった人工の分子を混ぜて細胞ごとの検出率を測る、または同じ細胞の時系列をとる。
+\end{kaitou}
+
+\begin{kaitou}{enshu:07-B5}
+PR9の命題6.24より$R_0=\sigma^2(\Delta-w/3)+2\tau^2$、$R_1=\sigma^2w/6-\tau^2$（$\Delta=1$）。(1) $R_0+2R_1=\sigma^2$なので$\sigma^2=1.6-0.4=1.2$。(2) $\tau^2=\sigma^2w/6-R_1=0.12+0.2=0.32$。確かめると$R_0=1.2\times0.8+0.64=1.6$。(3) $\tau^2=0.2w+0.2$なので$(0.2,\,0.4]$。このとき$R_0=1.2(1-w/3)+0.4w+0.4=1.6$が恒等式で、$w$が変わっても2つの共分散は同じである。正規の誤差なら法則全体が同じで、$w$と$\tau^2$は分けられない。
+\end{kaitou}
+
+\begin{kaitou}{enshu:07-C1}
+(1) \cref{thm:07-stat}より、定常な$R$は正規過程で、平均$m=\kappa\mu/\delta$、共分散$\Cov(R_s,R_t)=Vf(\abs{t-s})$。有限個の時刻の同時分布は$m,V,f$で決まる。入れ替えた母数$(\delta,\theta,\kappa,\mu',\sigma)$（$\mu'=\mu\theta/\delta$）の定常モデルでは（初期値もそのモデルの定常分布にとる）、平均は$\kappa\mu'/\theta=\kappa\mu/\delta=m$、分散は$\kappa^2\sigma^2/\{2\delta\theta(\delta+\theta)\}=V$、$f$は$\theta,\delta$について対称。よって分布は同じである。
+
+(2) 平均から$\kappa\mu/\delta=m$、分散$V$、相関関数$f$から$\{\theta,\delta\}$が決まる（たとえば$f''(0)=-\theta\delta$、$f'''(0)=\theta\delta(\theta+\delta)$。等間隔の格子なら\cref{thm:07-ident}）。$\kappa$が既知なら、$\sigma^2=2V\theta\delta(\theta+\delta)/\kappa^2$は対称な式なので決まる。一方$\mu=m\delta/\kappa$は、どちらを$\delta$とするかで2通りである。
+
+(3) $R_0=0$で$X$が定常なら、$\E R_t=\kappa\mu(1-e^{-\delta t})/\delta$（\cref{cex:07-induce}）。入れ替えた母数では$\kappa\mu'(1-e^{-\theta t})/\theta=(\kappa\mu/\delta)(1-e^{-\theta t})$で、$\mu\ne0$、$\theta\ne\delta$なら異なる。$\mu=0$でも分散が区別する。$R_t=\kappa\int_0^te^{-\delta(t-s)}X_s\,\dd s$で、$\Cov(X_s,X_r)=ve^{-\theta\abs{s-r}}$は連続で$s=r$で$v$だから、$t\to0$で$\Var R_t/t^2\to\kappa^2v=\kappa^2\sigma^2/(2\theta)$。入れ替えた母数では$\kappa^2\sigma^2/(2\delta)$で、$\theta\ne\delta$なら異なる。よって非定常な記録では入れ替えは成り立たない。
+
+採点基準（10点）：(1) 正規過程の法則が平均と共分散で決まること2点、$m,V,f$の不変2点。(2) 決まる量3点（うち$\sigma$が決まることと$\mu$の2通り）。(3) 平均の計算2点、$\mu=0$の扱い1点。
+\end{kaitou}
+
+\begin{kaitou}{enshu:07-C2}
+(1) 時刻$0$の分子数は$\Po(k/\delta)$で、各分子は独立に確率$p=e^{-\delta T}$で残る。ポアソン分布の薄化は、母関数$\E z^{\Bin(N_0,p)}=\E(1-p+pz)^{N_0}=\exp\{(k/\delta)p(z-1)\}$より$\Po(kp/\delta)$である。$0$から作られた分子は、MB2の定理5.6を$N_0=0$で使って$\Po\{k(1-p)/\delta\}$で、時刻$0$にあった分子と独立に作られ消える。検出は分子ごとに独立で確率$q$だから、同じ母関数の計算で$O_c\sim\Po(\lambda p)$、$M_c\sim\Po(\lambda(1-p))$（$\lambda=qk/\delta$）で、独立である。
+
+(2) 確率モデルは、$n$細胞が独立で、各細胞の$(O_c,M_c)$が上の分布。尤度は
+\[
+L(\lambda,p)=\prod_{c=1}^n\frac{(\lambda p)^{O_c}}{O_c!}e^{-\lambda p}\cdot\frac{(\lambda(1-p))^{M_c}}{M_c!}e^{-\lambda(1-p)}\ \propto\ \lambda^{O+M}e^{-n\lambda}\;p^{O}(1-p)^{M}
+\]
+（$O=\sum O_c$、$M=\sum M_c$）。$\lambda$の因子と$p$の因子に分かれる。$O,M\ge1$なら、$\lambda$は$(O+M)/n$、$p$は$O/(O+M)\in(0,1)$で各々ただ1つの最大点をもつ（対数をとると凹）。よって$\hat\delta=-T^{-1}\log\{O/(O+M)\}$。$O=0$なら$p^O(1-p)^M$の上限は$p\to0$（$\delta\to\infty$）にあり、$M=0$なら$p\to1$（$\delta\to0$）にあり、どちらも$\delta\in(0,\infty)$に最尤推定量はない。$O=M=0$では$\lambda\to0$が上限で、$p$は何も決まらない。
+
+(3) データの法則は$\lambda=qk/\delta$と$\delta$だけに依存する。$(q,k)\mapsto(q/c,ck)$（$q/c\le1$）で法則は変わらない。$\delta$は$q$に無関係に決まる。
+
+(4) $p=30/100=0.3$、$\hat\delta=-\log0.3/2=1.2040/2=0.602$（付表より$\log3=1.0986$、$\log10=2.3026$）。
+
+採点基準（10点）：独立なポアソン分布の導出3点、尤度と最大点3点、存在しない場合2点、$q$と$k$1点、数値1点。
+\end{kaitou}
+
+\begin{kaitou}{enshu:07-D1}
+答えは設定の置き方で変わるので、要点を述べる。\textbf{分かっていること}：尤度は\cref{thm:07-disc}の形（露光中の平均なら状態に$\int X$を加える）で、情報量は予測誤差分解の式を母数で微分して数値で求められる。$w$を大きくすると誤差の分散は小さくなるが、速い変動は平均されて消える。$\Delta$を小さくすると観測の数は増えるが、隣どうしの相関が強くなる。\textbf{分かっていないこと}：この教材では最適な$(w,\Delta)$を求めていない。\textbf{達成の判定}：2つ以上の真値で、情報量の比較と、乱数で作った実験を作り直した推定値の分散の一致（モンテカルロの誤差つき）を報告する。\textbf{最初の一手}：$\tau^2=c/w$と置き、$\Delta$と$w\le\Delta$の格子で、\cref{thm:07-disc}の行列を計算して情報量を並べる。
+\end{kaitou}
+
 % ===== 99_bib.tex =====
 \begin{thebibliography}{99}
 \addcontentsline{toc}{chapter}{参考文献}
@@ -2069,6 +2817,12 @@ d(\psi)=\frac r{\sigma^2}\Bigl\{\mathrm{dist}(\bar Y,V_\psi)^2-\inf_{\psi'}\math
 \bibitem{mityagin2020} B. S. Mityagin, The zero set of a real analytic function, \emph{Math. Notes}, 107(3), 529--530, 2020.
 \bibitem{raue2009} A. Raue, C. Kreutz, T. Maiwald, J. Bachmann, M. Schilling, U. Klingm\"uller, J. Timmer, Structural and practical identifiability analysis of partially observed dynamical models by exploiting the profile likelihood, \emph{Bioinformatics}, 25(15), 1923--1929, 2009.
 \bibitem{gutenkunst2007} R. N. Gutenkunst, J. J. Waterfall, F. P. Casey, K. S. Brown, C. R. Myers, J. P. Sethna, Universally sloppy parameter sensitivities in systems biology models, \emph{PLoS Comput. Biol.}, 3(10), e189, 2007.
+\bibitem{savin2005} T. Savin, P. S. Doyle, Static and dynamic errors in particle tracking microrheology, \emph{Biophys. J.}, 88(1), 623--638, 2005.
+\bibitem{berglund2010} A. J. Berglund, Statistics of camera-based single-particle tracking, \emph{Phys. Rev. E}, 82, 011917, 2010.
+\bibitem{folia2018} M. M. Folia, M. Rattray, Trajectory inference and parameter estimation in stochastic models with temporally aggregated data, \emph{Stat. Comput.}, 2018, doi:10.1007/s11222-017-9779-x.
+\bibitem{weinreb2018} C. Weinreb, S. Wolock, B. K. Tusi, M. Socolovsky, A. M. Klein, Fundamental limits on dynamic inference from single-cell snapshots, \emph{Proc. Natl. Acad. Sci. USA}, 115(10), E2467--E2476, 2018.
+\bibitem{herzog2017} V. A. Herzog et al., Thiol-linked alkylation of RNA to assess expression dynamics, \emph{Nature Methods}, 14, 1198--1204, 2017.
+\bibitem{swain2002} P. S. Swain, M. B. Elowitz, E. D. Siggia, Intrinsic and extrinsic contributions to stochasticity in gene expression, \emph{Proc. Natl. Acad. Sci. USA}, 99(20), 12795--12800, 2002.
 \end{thebibliography}
 
 \end{document}

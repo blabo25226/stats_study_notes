@@ -312,4 +312,19 @@ for u in (rot(psi), sp.Matrix([x1 * x2, x2 ** 2 + x3, sp.sin(x1) * x3])):
         assert sp.simplify(div(conv) - E2 + w.dot(w) / 2) == 0
 assert sp.simplify(div(rot(psi))) == 0
 
+# ---------- 1.7節：定常な密度が同じで、ドリフトが違う例 ----------
+t, s = sp.symbols("t s", positive=True)
+Rm = sp.Matrix([[0, -1], [1, 0]])
+Ac = -sp.eye(2) / 2 + c * Rm
+rotm = sp.Matrix([[sp.cos(c * t), -sp.sin(c * t)], [sp.sin(c * t), sp.cos(c * t)]])
+eAt = sp.exp(-t / 2) * rotm
+assert sp.simplify(eAt.diff(t) - Ac * eAt) == sp.zeros(2) and eAt.subs(t, 0) == sp.eye(2)
+cov = sp.simplify(eAt * eAt.T)
+assert cov == sp.exp(-t) * sp.eye(2)
+assert sp.simplify(cov + cov.subs(t, s).applyfunc(lambda v: sp.integrate(v, (s, 0, t))) - sp.eye(2)) == sp.zeros(2)
+drift = list(Ac * sp.Matrix([x1, x2]))
+Jou = flux(drift, sp.eye(2), pg)
+assert sp.simplify(Jou[0] + c * x2 * pg) == 0 and sp.simplify(Jou[1] - c * x1 * pg) == 0
+assert sp.simplify(sp.diff(Jou[0], x1) + sp.diff(Jou[1], x2)) == 0
+
 print("check_ch01: all passed")
