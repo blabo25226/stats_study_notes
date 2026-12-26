@@ -1,0 +1,676 @@
+\setcounter{chapter}{2}
+\chapter{遺伝子スイッチングの確率モデル}\label{ch:03}
+
+\begin{goalbox}
+\begin{itemize}[leftmargin=*]
+\item 遺伝子のオン・オフが偶然に切り替わり、その間は発現量が微分方程式で動く過程を、切り替えの時刻から組み立てて説明できる。
+\item 生成作用素の積分が$0$になることと定常分布であることの関係を証明でき、切り替え率が定数のときの定常分布がベータ分布であることと、ただ1つであることを示せる。
+\item 分布の山の数と、決定論のモデルの安定な平衡点の数が別の量であることを、両向きの例で示せる。
+\item 切り替えが速い極限の微分方程式と、そこからのゆらぎの大きさを、誤差の次数つきで述べられる。
+\item フィードバックがある場合の定常密度を流れが$0$という条件から作り、使える条件を確かめられる。
+\end{itemize}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad 常微分方程式の解の存在と一意性（M5第7章）、指数分布とポアソン過程（PR3第6章）、条件付き期待値と法則収束（PR2第3、4、7章）。分子の数の分布のモデル（テレグラフモデル）はMB2第5章、有限状態射影はMB2第7章。2章の結果は使わない。
+
+\section{何を調べるのか}\label{sec:03-intro}
+
+遺伝子の読み出しを始める場所を\emphx{プロモーター}という。プロモーターが読み出せる状態（オン）と読み出せない状態（オフ）を偶然の時刻に行き来する、というモデルがよく使われる。\cref{ch:02}の回路の式には、この偶然がなかった。この章では、切り替えの偶然を残し、産物の量$x$は量が多いとみて連続な量で表す。遺伝子の状態を$G_t\in\{0,1\}$（$1$がオン）とすると、
+\[
+\frac{\dd x_t}{\dd t}=kG_t-\delta x_t
+\]
+である。$k$はオンのときの合成の速さ、$\delta$は分解の率である。切り替えの時刻と時刻の間では$x$はふつうの微分方程式に従い、偶然は切り替えの時刻にだけ入る。このような過程を\emphx{区分的決定論的マルコフ過程}（piecewise deterministic Markov process、PDMP）という。\cref{fig:03-path}に道の例を示す。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=1.35cm,y=1cm,>={Stealth[length=2mm]}]
+\draw[->] (0,2.6)--(7.5,2.6) node[right]{$t$};
+\draw[->] (0,2.6)--(0,3.6) node[above]{$G_t$};
+\draw[very thick,bkred] (0,3.3)--(1.2,3.3) (1.2,2.6)--(2.6,2.6) (2.6,3.3)--(3.2,3.3) (3.2,2.6)--(3.9,2.6) (3.9,3.3)--(6.0,3.3) (6.0,2.6)--(7.2,2.6);
+\foreach \t in {1.2,2.6,3.2,3.9,6.0} {\draw[densely dotted,gray] (\t,0)--(\t,3.3);}
+\node[left] at (0,3.3){$1$};
+\draw[->] (0,0)--(7.5,0) node[right]{$t$};
+\draw[->] (0,0)--(0,2.2) node[above]{$\delta x_t/k$};
+\draw[dashed,gray] (0,2)--(7.2,2) node[right]{$1$};
+\begin{scope}[y=2cm]
+\draw[very thick,bkblue,domain=0:1.2,smooth] plot (\x,{1-0.85*exp(-\x)});
+\draw[very thick,bkblue,domain=1.2:2.6,smooth] plot (\x,{0.744*exp(-(\x-1.2))});
+\draw[very thick,bkblue,domain=2.6:3.2,smooth] plot (\x,{1-0.817*exp(-(\x-2.6))});
+\draw[very thick,bkblue,domain=3.2:3.9,smooth] plot (\x,{0.552*exp(-(\x-3.2))});
+\draw[very thick,bkblue,domain=3.9:6.0,smooth] plot (\x,{1-0.726*exp(-(\x-3.9))});
+\draw[very thick,bkblue,domain=6.0:7.2,smooth] plot (\x,{0.911*exp(-(\x-6.0))});
+\end{scope}
+\begin{scope}[shift={(9.0,0)},x=0.8cm,y=2cm]
+\draw[->] (0,0)--(0,1.1) node[above]{$y$};
+\draw[->] (0,0)--(1.9,0) node[right]{密度};
+\draw[very thick,bkgreen,domain=0.04:0.96,samples=80] plot ({0.318/sqrt(\x*(1-\x))},\x);
+\end{scope}
+\end{tikzpicture}
+\caption{左上は遺伝子の状態、左下は発現量$y=\delta x/k$。オンの間は$1$へ、オフの間は$0$へ指数関数の弧で近づく。右は、切り替えが遅い場合の定常密度（$\mathrm{Be}(1/2,1/2)$）を縦向きに描いたもの。}\label{fig:03-path}
+\end{figure}
+
+問いは3つある。長い時間の後の$x$の分布は何か。分布に山が2つあることは何を意味するか。切り替えが非常に速いとき、\cref{ch:02}のような微分方程式は正当化されるか。
+
+\section{この章の記号と、証明なしに使う事実}\label{sec:03-notation}
+
+時間は$\delta t$を新しい$t$にとって$\delta=1$とし、$y=\delta x/k$を使う。切り替え率（単位時間は分解の寿命）は$\lambda_0(y)$（オフからオン）、$\lambda_1(y)$（オンからオフ）で、定数の場合は$\alpha=k_{\mathrm{on}}/\delta$、$\beta=k_{\mathrm{off}}/\delta$である（MB2第5章と同じ。先行ノートの$\kappa_{\mathrm{on}},\kappa_{\mathrm{off}}$にあたる）。
+
+\begin{center}\small
+\captionof{table}{この章の記号}\label{tab:03-symbols}
+\begin{tabular}{L{40mm}L{108mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$G_t$、$Y_t$、$Z_t=(Y_t,G_t)$ & 遺伝子の状態、発現量$\delta x/k$、その組 \\
+$I=[y_-,y_+]$ & $Y_t$がとどまる閉区間 \\
+$F_g(y)$、$\lambda_g(y)$ & 状態$g$のときの$y$の速度、状態$g$を抜ける率。フィードバックがなければ$F_g=g-y$で率は定数。\cref{ch:02}の固有値$\lambda_\pm$とは別 \\
+$\varphi_g^t y$ & $\dot y=F_g(y)$の$y$から出る解 \\
+$\alpha,\beta$、$\nu=\alpha+\beta$、$p=\alpha/\nu$ & 定数の切り替え率、その和（MB2の$c$）、オンの定常確率 \\
+$\kappa$ & 切り替えの速さの倍率（$\lambda_g=\kappa\ell_g$） \\
+$\rho=k/\delta$ & 分子数で数えるときの、常にオンの定常平均（MB2と同じ） \\
+$m$ & $Y$の定常密度。\cref{ch:02}の$a=b$の値とは別 \\
+$Lf$ & 生成作用素（\cref{eq:03-L}） \\
+$c,s$ & \cref{sec:03-peaks}の対称な族の定数 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+証明せずに使う事実は次のとおりである。ポアソン過程の構成と性質（PR3定義6.3、定理6.7）、独立性補題（PR2定理3.14）、グロンウォールの不等式（PR4補題6.3）、ドゥーブの$L^2$不等式（PR3定理3.3(b)）、ポートマントーの定理（PR2定理7.4）、ストーン・ワイエルシュトラスの定理（M7定理1.35）、テレグラフモデルの定常分布とそのベータ混合表示（MB2定理5.8、5.11）、常微分方程式の解の一意性と初期値についての微分可能性（M5第7章、第5章の補題）。区分的決定論的マルコフ過程の一般的な定義と性質は\cite{davis1984}に始まる。切り替えを含む過程の一般論はPR7（予定）で扱う。
+
+\section{区分的決定論的マルコフ過程の構成}\label{sec:03-pdmp}
+
+率が$y$によるとき、次の切り替えまでの待ち時間は指数分布ではない。そこで、一定の率$\bar\Lambda$で鳴る時計を用意し、鳴るたびに確率$\lambda_g/\bar\Lambda$で切り替えることにする。こうすると構成が簡単になる。次の2つを仮定する。
+
+\begin{itemize}[leftmargin=*]
+\item[(A1)] $F_0,F_1$は$I$を含む開区間で$C^1$級で、$F_g(y_-)\ge0$、$F_g(y_+)\le0$（$g=0,1$）。
+\item[(A2)] $\lambda_0,\lambda_1$は$I$を含む開区間で$C^1$級で、$I$の上で$0$以上。
+\end{itemize}
+(A1)より$\dot y=F_g(y)$の$I$から出る解は$I$を出ない（定義の後で確かめる）。$y\mapsto\varphi_g^ty$は$C^1$級で、有限時間$t\le T$で$\abs{\partial_y\varphi_g^ty}\le C_T$である。
+
+\noindent 不変性の理由を書いておく。$y$が$I$の中にあり、解が上端を超えるとする。超える直前の最後の時刻$s$で$y_s=y_+$である。$F_g(y_+)=0$なら、$y_+$は平衡点で、解の一意性から以後も$y_+$にとどまるので超えない。$F_g(y_+)<0$なら、$s$の直後は$y$が減るので超えない。(A1)は$F_g(y_+)\le0$なので、どちらかである。下端も同じである。切り替わっても$y$は連続だから、状態を何回切り替えても$I$を出ない。
+
+\begin{teigi}[区分的決定論的マルコフ過程]\label{def:03-pdmp}
+$\bar\Lambda>0$を$\max_I\lambda_g$以上にとる。$E_1,E_2,\dots$を率$1$の指数分布に従う変数、$U_1,U_2,\dots$を$(0,1)$の一様分布に従う変数とし、すべて独立で初期値$Z_0$とも独立とする。時計の鳴る時刻を$T_k=(E_1+\dots+E_k)/\bar\Lambda$とする。$T_k$の間では$G$は一定で、$Y$は$\dot y=F_G(y)$に従う。時刻$T_k$で、$U_k\le\lambda_G(Y_{T_k})/\bar\Lambda$なら$G$を$1-G$に変え、そうでなければ変えない。$G$は右連続にとる。こうして定まる$Z_t=(Y_t,G_t)$を、速度$F_g$、率$\lambda_g$の\emphx{区分的決定論的マルコフ過程}という。
+\end{teigi}
+
+$T_k$は率$\bar\Lambda$のポアソン過程の出来事の時刻なので、有限時間の間の回数は有限で、$Z_t$はすべての$t$で定まる。$Z_t$は$(Z_0,E,U)$の可測な関数である（回数ごとに分ければ、解の写像と示性関数の合成である）。率が定数なら、状態$g$で実際に切り替わる鳴り方は、ポアソン過程の間引き（PR3定理6.7）により率$\lambda_g$のポアソン過程になり、待ち時間は平均$1/\lambda_g$の指数分布である。当てはまる例は$F_g=g-y$、$I=[0,1]$で、このとき(A1)は端で$F_0(0)=0$、$F_1(0)=1$、$F_0(1)=-1$、$F_1(1)=0$から成り立つ。当てはまらない例は$F_1=1+y^2$で、解が有限時間で発散し、有界な$I$にとどまらない。
+
+\subsection{次の切り替えまでの時間}
+定義の時計は作り方の都合である。観測できるのは、実際に切り替わる時刻である。その分布は、生存時間解析のハザードと同じ形になる。
+
+\begin{meidai}[次の切り替えまでの時間]\label{prop:03-hazard}
+(A1)、(A2)の下で、$Z_0=(y,g)$とし、最初に切り替わる時刻を$\tau$とする。このとき
+\[
+S(t,y):=\Prob(\tau>t)=\exp\Bigl\{-\int_0^t\lambda_g(\varphi_g^sy)\,\dd s\Bigr\}.
+\]
+$\tau$は、ハザード$\lambda_g(\varphi_g^sy)$をもつ生存時間である。右辺は時計の率$\bar\Lambda$によらない。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$y_s=\varphi_g^sy$、$q_s=\lambda_g(y_s)/\bar\Lambda$とする。最初に鳴る時刻$T_1$で分ける。$T_1>t$ならまだ切り替わらない。$T_1=s\le t$では、確率$1-q_s$で切り替わらずに$y_s$にいて、その後は$(E_2,U_2,E_3,\dots)$で作られる。これは$(E_1,U_1)$と独立で$(E_1,U_1,E_2,\dots)$と同じ法則をもつので、$y_s$から出直すのと同じである（独立性補題）。よって
+\[
+S(t,y)=e^{-\bar\Lambda t}+\int_0^t\bar\Lambda e^{-\bar\Lambda s}(1-q_s)\,S(t-s,y_s)\,\dd s .
+\]
+右辺の形の方程式をみたす有界な解は、\cref{thm:03-crit}の第3段と同じ議論でただ1つである。候補$S^*(t,y)=\exp\{-\int_0^t\lambda_g(y_r)\,\dd r\}$を入れる。$y_s$から時間$t-s$の積分は$\int_s^t\lambda_g(y_r)\,\dd r$だから、$S^*(t-s,y_s)=S^*(t,y)/S^*(s,y)$である。$E(s)=e^{-\bar\Lambda s}/S^*(s,y)$とおくと$E'(s)=-\bar\Lambda(1-q_s)E(s)$なので、右辺は
+\[
+e^{-\bar\Lambda t}+S^*(t,y)\int_0^t\bigl(-E'(s)\bigr)\dd s=e^{-\bar\Lambda t}+S^*(t,y)\{1-E(t)\}=S^*(t,y).
+\]
+\end{proof}
+
+この命題から、道を作る別の方法が出る。率$1$の指数分布の変数$E$を引き、$\int_0^\tau\lambda_g(\varphi_g^sy)\,\dd s=E$となる$\tau$まで流れに沿って進み、そこで切り替える。率が定数なら$\tau=E/\lambda_g$で、平均$1/\lambda_g$の指数分布である。率が量による例では、$\lambda_0(y)=cy$、$F_0=-y$なら$\Prob(\tau>t)=\exp\{-cy(1-e^{-t})\}$で、$t\to\infty$でも$e^{-cy}>0$が残る。産物が減ると、オンに戻る率も減るので、戻らない道がある。
+
+\begin{reidai}\label{reidai:03-path}
+$F_g=g-y$で、$y_0=0.2$からオンで始め、時間$1$の後にオフになり、さらに時間$0.5$の後にオンに戻った。2つの切り替えの時刻での$y$を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:03-path}
+オンの間は$y=1-(1-y_0)e^{-t}$なので、$y(1)=1-0.8e^{-1}$。付表より$e^{-1.00}=0.3679$で、$y(1)=1-0.8\times0.3679=0.7057$。続くオフの間は$y(1)e^{-s}$なので、付表より$e^{-0.50}=0.6065$を使って$0.7057\times0.6065=0.4280$。区間の長さが分かれば、道は指数関数だけで書ける。
+\end{kaitou}
+
+\subsection{生成作用素}
+関数$f(y,g)$で、各$g$について$y$の$C^1$級関数であるものを考え、
+\begin{equation}\label{eq:03-L}
+Lf(y,g)=F_g(y)\,\partial_yf(y,g)+\lambda_g(y)\{f(y,1-g)-f(y,g)\}
+\end{equation}
+とおく。第1項は流れによる変化、第2項は切り替えによる変化の期待値である。$u(t,z)=\E[f(Z_t)\mid Z_0=z]$（定義は$Z_0=z$として作った過程の期待値）と書く。$\mathcal F_s$を$Z_0$と、時刻$s$までの時計と一様変数が生成する情報とする。
+
+\begin{hodai}[マルコフ性]\label{lem:03-markov}
+(A1)、(A2)の下で、有界可測な$f$と$s,t\ge0$に対し$\E[f(Z_{s+t})\mid\mathcal F_s]=u(t,Z_s)$（a.s.）。より一般に、時刻$s$以後の道$(Z_{s+r})_{r\ge0}$の有界可測な汎関数$H$の条件付き期待値は、$Z_0=z$から出る道の$H$の期待値に$z=Z_s$を代入したものである。\ \Shoumei
+\end{hodai}
+\begin{proof}
+時刻$s$より後の時計の鳴る時刻は、ポアソン過程の独立増分と定常増分（PR3定義6.3）から、$\mathcal F_s$と独立な率$\bar\Lambda$のポアソン過程になり、後で使う一様変数も新しい独立なものである。$Z_{s+t}$は、$Z_s$と、この新しい時計と一様変数から、定義と同じ規則で作られる。$Z_s$は$\mathcal F_s$可測で、新しい乱数は$\mathcal F_s$と独立だから、独立性補題より結論が出る。道全体も$Z_s$と新しい乱数の同じ可測な関数なので、汎関数$H$についても同じである。
+\end{proof}
+
+\begin{meidai}[ディンキンの公式]\label{prop:03-dynkin}
+(A1)、(A2)の下で、$f(\cdot,g)\in C^1(I)$とする。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $\E f(Z_t)=\E f(Z_0)+\int_0^t\E\,Lf(Z_s)\,\dd s$。
+\item $M_t=f(Z_t)-f(Z_0)-\int_0^tLf(Z_s)\,\dd s$は$(\mathcal F_t)$に関するマルチンゲールで、
+\[
+\E M_t^2=\E\int_0^t\lambda_{G_s}(Y_s)\{f(Y_s,1-G_s)-f(Y_s,G_s)\}^2\,\dd s .
+\]
+\end{enumerate}
+\ \Shoumei
+\end{meidai}
+\begin{proof}
+(a) 道に沿って、$f(Z_t)-f(Z_0)$は、流れの部分$\int_0^tF_{G_s}\partial_yf\,\dd s$と、時刻$T_k\le t$での跳び$\Delta_k$の和に分かれる。$\Delta_k$は、切り替わったときに$f(y,1-g)-f(y,g)$、そうでなければ$0$である（$(y,g)=Z_{T_k-}$）。$U_k$はそれより前の乱数と独立なので、$h(z)=\lambda_g(y)\{f(y,1-g)-f(y,g)\}$とおくと$\E[\Delta_k\ind_{\{T_k\le t\}}]=\bar\Lambda^{-1}\E[h(Z_{T_k-})\ind_{\{T_k\le t\}}]$である。
+次に$T_{k-1}$までの情報を固定する。そこからの待ち時間$\tau=E_k/\bar\Lambda$は独立な指数分布なので、残り時間$r=t-T_{k-1}>0$と$z=Z_{T_{k-1}}$に対し（流れに沿う$h$の値を$h(\varphi^sz)$と書く）
+\[
+\E\bigl[h(\varphi^\tau z)\ind_{\{\tau\le r\}}\bigr]=\int_0^rh(\varphi^sz)\bar\Lambda e^{-\bar\Lambda s}\,\dd s=\bar\Lambda\int_0^rh(\varphi^sz)\Prob(\tau>s)\,\dd s=\bar\Lambda\,\E\int_0^{\tau\wedge r}h(\varphi^sz)\,\dd s .
+\]
+よって$\E[\Delta_k\ind_{\{T_k\le t\}}]=\E\int_{T_{k-1}\wedge t}^{T_k\wedge t}h(Z_s)\,\dd s$である。$k$について加える。$\abs{\Delta_k}$は有界で、$t$までの鳴る回数の平均は$\bar\Lambda t<\infty$なので、和と期待値は交換できる。右辺の和は$\E\int_0^th(Z_s)\,\dd s$になり、流れの部分と合わせて(a)を得る。
+
+(b) $M_t$は有界で$\mathcal F_t$可測である。\cref{lem:03-markov}の後半より、$\mathcal F_s$の下で$s$より後の道は$Z_s$から出る過程と同じ法則なので、$\E[M_t-M_s\mid\mathcal F_s]$は$z=Z_s$での$\E_zM_{t-s}$であり、(a)より$0$である。次に$h>0$を小さくし、$Z_0=z$での$v(h,z)=\E_zM_h^2$を調べる。$\Gamma(z)=\lambda_g(y)\{f(y,1-g)-f(y,g)\}^2$とおく。$M_h$の積分の項は$O(h)$で、$\E_z\abs{f(Z_h)-f(z)}=O(h)$（鳴らなければ流れだけ、鳴る確率は$\bar\Lambda h$以下）なので、$v(h,z)=\E_z(f(Z_h)-f(z))^2+O(h^2)$。右辺の期待値は$\E_zf^2(Z_h)-f^2(z)-2f(z)\{\E_zf(Z_h)-f(z)\}$で、(a)を$f^2$と$f$に使うと$\int_0^h\E_z[Lf^2(Z_s)-2f(z)Lf(Z_s)]\,\dd s$である。$s\to0$で、$\E_z\,Lf^2(Z_s)\to Lf^2(z)$、$\E_zLf(Z_s)\to Lf(z)$は$z$について一様である（鳴る確率が$\bar\Lambda s$以下で、鳴らなければ$\abs{Y_s-y}\le Cs$、かつ$Lf,Lf^2$は各$g$で一様連続）。また直接の計算で$Lf^2-2fLf=\Gamma$である。よって$v(h,z)=h\,\Gamma(z)+o(h)$が$z$について一様に成り立つ。マルチンゲールの増分は直交するので、$t_i=it/n$、$h=t/n$とすると、\cref{lem:03-markov}より
+\[
+\E M_t^2=\sum_{i<n}\E\,v(h,Z_{t_i})=\sum_{i<n}h\,\E\,\Gamma(Z_{t_i})+t\cdot o(1)\ \to\ \int_0^t\E\,\Gamma(Z_s)\,\dd s .
+\]
+最後の収束は、$\Gamma$が有界で、各$s$で$Z$が跳ぶ確率が$0$なので$s\mapsto\E\Gamma(Z_s)$が連続であることによる。
+\end{proof}
+
+\section{定常分布の判定と前進方程式}\label{sec:03-criterion}
+
+\begin{teiri}[定常分布の判定]\label{thm:03-crit}
+(H1) (A1)、(H2) (A2)、(H3) $\pi$は$I\times\{0,1\}$の確率分布。このとき、次の2つは同値である。
+\begin{enumerate}[label=(\roman*),leftmargin=*]
+\item $\pi$は定常分布である（$Z_0\sim\pi$ならすべての$t$で$Z_t\sim\pi$）。
+\item すべての$g$で$C^1$級の$f$に対し$\int Lf\,\dd\pi=0$。
+\end{enumerate}
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+(i)$\Rightarrow$(ii)。$\E f(Z_t)$は$t$によらないので、\cref{prop:03-dynkin}(a)より$\int_0^t\int Lf\,\dd\pi\,\dd s=0$。
+
+(ii)$\Rightarrow$(i)。鍵は、$f$が$C^1$級なら$u(t,\cdot)$も$C^1$級で、$\partial_tu=Lu$となることである。これを4段で示す。
+
+\textbf{第1段}（最初の鳴り方で分ける）。$q_g(y)=\lambda_g(y)/\bar\Lambda$とおく。最初に鳴る時刻$T_1$より前には切り替わらない。$T_1$より後の道は、$T_1$での状態と、$(E_1,U_1)$と独立で同じ法則をもつ$(E_2,U_2,\dots)$から作られる。$T_1$と$U_1$で条件を付けて独立性補題を使うと、$y_s=\varphi_g^sy$として
+\begin{align}
+u(t,y,g)&=e^{-\bar\Lambda t}f(y_t,g)\notag\\
+&\quad+\int_0^t\bar\Lambda e^{-\bar\Lambda s}\bigl[q_g(y_s)u(t-s,y_s,1-g)+\{1-q_g(y_s)\}u(t-s,y_s,g)\bigr]\dd s .\label{eq:03-renew}
+\end{align}
+
+\textbf{第2段}（$C^1$級の解を作る）。\cref{eq:03-renew}の右辺で$u$を$w$に置き換えた値を$K[w]$と書く。$w_0=0$、$w_{n+1}=K[w_n]$とする。$w_n$が$t,y$について連続で$\partial_yw_n$も連続なら、(A1)、(A2)より$w_{n+1}$もそうである。$[0,T]$で$d_n(t)=\sup\abs{w_{n+1}-w_n}$、$e_n(t)=\sup\abs{\partial_yw_{n+1}-\partial_yw_n}$（時刻$t$までと$I$の全体の上限）とおく。$q_g$は$\bar\Lambda$で割った$C^1$級関数で、$\abs{\partial_y\varphi_g^sy}\le C_T$だから、微分した式の各項を抑えて、定数$C$により$d_n+e_n\le C\int_0^t(d_{n-1}+e_{n-1})\,\dd s$となる。帰納法で$d_n+e_n\le A(Ct)^n/n!$となり、$w_n$は$\partial_yw_n$ごと一様に収束する。極限$w$は$w=K[w]$を満たし、$C^1$級である。
+
+\textbf{第3段}（一意性）。$u$も$w$も有界な解なので、差$d(t)=\sup_{s\le t,z}\abs{u-w}$は単調増加（したがって可測）で有界であり、\cref{eq:03-renew}より$d(t)\le\bar\Lambda\int_0^td(s)\,\dd s$。グロンウォールの不等式より$d=0$で、$u=w$は$C^1$級である。
+
+\textbf{第4段}（方程式）。$r=t-s$と置き換え、$H(r,y)=q_g(y)u(r,y,1-g)+\{1-q_g(y)\}u(r,y,g)$とすると
+\[
+u(t,y,g)=e^{-\bar\Lambda t}f(\varphi_g^ty,g)+\int_0^t\bar\Lambda e^{-\bar\Lambda(t-r)}H(r,\varphi_g^{t-r}y)\,\dd r .
+\]
+作用素$D=\partial_t-F_g(y)\partial_y$を考える。$\partial_t\varphi_g^ty=F_g(y)\,\partial_y\varphi_g^ty$（$\varphi^t\varphi^hy=\varphi^{t+h}y$を$h=0$で微分する）なので、どんな$C^1$級の$k$でも$D[k(\varphi_g^ty)]=0$である。$H$は$y$で$C^1$級、$r$で連続なので積分の下で微分でき、
+\[
+Du=-\bar\Lambda e^{-\bar\Lambda t}f(\varphi_g^ty,g)+\bar\Lambda H(t,y)-\bar\Lambda\int_0^t\bar\Lambda e^{-\bar\Lambda(t-r)}H(r,\varphi_g^{t-r}y)\,\dd r=\bar\Lambda\{H(t,y)-u(t,y,g)\},
+\]
+すなわち$\partial_tu=F_g\partial_yu+\lambda_g\{u(t,y,1-g)-u\}=Lu(t,\cdot)$である。
+
+以上より、$[0,T]$で$\partial_tu$は有界で、積分記号の下で微分できて$\frac{\dd}{\dd t}\int u(t,z)\,\pi(\dd z)=\int Lu(t,\cdot)\,\dd\pi=0$（(ii)を$f=u(t,\cdot)$に使う）。よって$\int u(t,\cdot)\,\dd\pi=\int f\,\dd\pi$。左辺は$Z_0\sim\pi$のときの$\E f(Z_t)$である。$C^1$級の関数は$C(I)$で稠密（ストーン・ワイエルシュトラス）なので、$Z_t\sim\pi$である。
+\end{proof}
+
+この定理で、(ii)の形は確かめやすい。(ii)$\Rightarrow$(i)は定常分布であることの\textbf{証明}の道具になる。次の\cref{sec:03-forward}の密度の式は、(ii)を密度で書いたものに当たるが、そちらは密度の滑らかさを仮定する。(H1)、(H2)の$C^1$級の仮定を1つだけ外すと同値が壊れる例は、ここでは作っていない。これらが必要条件かどうかは確かめていない。
+
+\subsection{前進方程式（収支の式）}\label{sec:03-forward}
+状態$g$にいて$y$が区間$[a,b]$にある確率の変化は、両端を通る流れと、状態の入れ替わりからなる。密度を$p_g(t,y)$、流れを$J_g=F_gp_g$とすると
+\[
+\frac{\dd}{\dd t}\int_a^bp_g\,\dd y=J_g(a)-J_g(b)+\int_a^b(\lambda_{1-g}p_{1-g}-\lambda_gp_g)\,\dd y .
+\]
+$b\to a$とすれば2本の移流方程式が得られる。これを正確に言うと次のようになる。
+
+\begin{meidai}[2本の移流方程式]\label{prop:03-forward}
+(H1) (A1)、(A2)、(H2) $Z_t$の法則が$\Prob(Y_t\in A,G_t=g)=\int_Ap_g(t,y)\,\dd y$と書け、$p_g$は$(0,\infty)\times(y_-,y_+)$で$C^1$級。このとき$(y_-,y_+)$の上で
+\begin{equation}\label{eq:03-adv}
+\partial_tp_g+\partial_y(F_gp_g)=\lambda_{1-g}p_{1-g}-\lambda_gp_g\qquad(g=0,1).
+\end{equation}
+\ \Shoumei
+\end{meidai}
+\begin{proof}
+$\psi$を$(y_-,y_+)$にコンパクトな台をもつ$C^1$級関数、$f(y,g')=\psi(y)\ind_{\{g'=g\}}$とする。$Lf$は$g'=g$で$F_g\psi'-\lambda_g\psi$、$g'=1-g$で$\lambda_{1-g}\psi$なので、\cref{prop:03-dynkin}(a)を$t$で微分すると$\int\psi\,\partial_tp_g=\int\{F_g\psi'p_g-\lambda_g\psi p_g+\lambda_{1-g}\psi p_{1-g}\}\,\dd y$（台がコンパクトで$p_g$が$C^1$級なので微分を中に入れられる）。右辺の第1項を部分積分すれば$-\int\psi\,\partial_y(F_gp_g)$で、境界の項は$\psi$の台から$0$である。$\psi$は任意で両辺は連続なので、\cref{eq:03-adv}が出る。
+\end{proof}
+
+(H2)は自動ではない。$Z_0=(y_0,1)$（1点）とすると、時刻$t$まで時計が鳴らなければ$Y_t=\varphi_1^ty_0$で、この確率は$e^{-\bar\Lambda t}$以上である。$Y_t$は1点に正の確率をもち、密度がない。\cref{eq:03-adv}は、点の質量を含む場合には弱い形（\cref{prop:03-dynkin}(a)）で読む。
+
+次の\cref{fig:03-balance}は、この収支を図にしたものである。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[>={Stealth[length=2mm]},box/.style={draw,thick,minimum width=34mm,minimum height=9mm}]
+\node[box,fill=bkred!8] (on) at (0,1.8) {オン：$y\in[a,b]$の確率};
+\node[box,fill=bkblue!8] (off) at (0,0) {オフ：$y\in[a,b]$の確率};
+\draw[->,thick] (-4,1.8)--node[above]{$J_1(a)$}(on.west);
+\draw[->,thick] (on.east)--node[above]{$J_1(b)$}(4,1.8);
+\draw[<-,thick] (-4,0)--node[above]{$J_0(a)$}(off.west);
+\draw[<-,thick] (off.east)--node[above]{$J_0(b)$}(4,0);
+\draw[->,thick] ([xshift=-10mm]off.north)--node[left]{$\int_a^b\lambda_0p_0$}([xshift=-10mm]on.south);
+\draw[->,thick] ([xshift=10mm]on.south)--node[right]{$\int_a^b\lambda_1p_1$}([xshift=10mm]off.north);
+\end{tikzpicture}
+\caption{区間$[a,b]$の収支。横の矢印は流れ$J_g=F_gp_g$（$g=1$では右向き、$g=0$では実際の動きは左向きで$J_0<0$）、縦の矢印は状態の入れ替わり。}\label{fig:03-balance}
+\end{figure}
+
+\section{定常分布はベータ分布}\label{sec:03-beta}
+
+フィードバックがない場合、$F_g=g-y$、$I=[0,1]$、$\lambda_0=\alpha$、$\lambda_1=\beta$である。
+
+\begin{teiri}[定常分布]\label{thm:03-beta}
+(H1) $\alpha>0$、(H2) $\beta>0$とする。$m$を$\Be(\alpha,\beta)$の密度$m(y)=y^{\alpha-1}(1-y)^{\beta-1}/B(\alpha,\beta)$とし、$\pi$を$p_1=y\,m(y)$、$p_0=(1-y)\,m(y)$で定める。このとき$\pi$は定常分布で、$\Prob(G=1)=p$、$Y$は$\Be(\alpha,\beta)$、$G=1$の下の$Y$は$\Be(\alpha+1,\beta)$、$G=0$の下では$\Be(\alpha,\beta+1)$である。\ \Shoumei
+\end{teiri}
+
+\noindent\textbf{見つけ方}\ \Keishiki（滑らかな定常密度があると仮定する）。\cref{eq:03-adv}の左の$\partial_t$を$0$とし、2本を足すと$\frac{\dd}{\dd y}(F_0p_0+F_1p_1)=0$、すなわち全体の確率の流れ$(1-y)p_1-yp_0$が定数である。端を越える確率はないはずなので$0$とおくと$yp_0=(1-y)p_1$で、$m=p_0+p_1$により$p_1=ym$、$p_0=(1-y)m$となる。$g=0$の式は$\frac{\dd}{\dd y}(yp_0)=\alpha p_0-\beta p_1$で、$q=y(1-y)m$とすると$q'=\{\alpha(1-y)-\beta y\}m$、よって$q'/q=\alpha/y-\beta/(1-y)$。これを解くと$q=Cy^\alpha(1-y)^\beta$で、$m$はベータ密度になる。この計算は候補を与えるだけで、定常であることの証明は次のように行う。
+
+\begin{proof}
+$f(\cdot,g)\in C^1[0,1]$に対し、$f_g=f(\cdot,g)$と書くと
+\begin{align*}
+\int Lf\,\dd\pi&=\int_0^1\Bigl\{[-yf_0'+\alpha(f_1-f_0)](1-y)m+[(1-y)f_1'+\beta(f_0-f_1)]\,ym\Bigr\}\dd y\\
+&=\int_0^1\Bigl\{q\,(f_1-f_0)'+(f_1-f_0)\,q'\Bigr\}\dd y,\qquad q=y(1-y)m=\frac{y^\alpha(1-y)^\beta}{B(\alpha,\beta)} .
+\end{align*}
+ここで$q'=\{\alpha(1-y)-\beta y\}m$で、(H1)、(H2)より$q'$は積分でき、$q(0)=q(1)=0$である。よって$\int Lf\,\dd\pi=[q(f_1-f_0)]_0^1=0$。\cref{thm:03-crit}より定常である。$p_0+p_1=m$、$\int p_1=\int ym=p$、$ym\propto y^\alpha(1-y)^{\beta-1}$から残りが従う。
+\end{proof}
+
+もとの単位では、$x=(k/\delta)Y=\rho Y$である。$\E Y=p$、$\Var Y=p(1-p)/(\nu+1)$（$\nu=\alpha+\beta$）である。
+
+\begin{reidai}\label{reidai:03-basic}
+$\alpha=2$、$\beta=3$のとき、オンの確率、$Y$の平均と分散、密度の峰の位置を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:03-basic}
+$\nu=5$、$p=2/5=0.4$。$\E Y=0.4$、$\Var Y=0.4\times0.6/6=0.04$（標準偏差$0.2$）。$m\propto y(1-y)^2$で$(\log m)'=1/y-2/(1-y)=0$から$y=1/3$。平均$0.4$とは違う。
+\end{kaitou}
+
+\subsection{時刻$t$の平均}
+定常分布に近づく途中の平均も、\cref{prop:03-dynkin}(a)から出る。$f=g$と$f=y$を使うと、$e_1(t)=\E G_t$と$e_2(t)=\E Y_t$は
+\[
+e_1'=\alpha(1-e_1)-\beta e_1=\nu(p-e_1),\qquad e_2'=e_1-e_2
+\]
+を満たす。$G_0=0$、$Y_0=0$なら$e_1=p(1-e^{-\nu t})$で、定数変化法により、$\nu\ne1$では
+\[
+\E Y_t=p\Bigl\{1-\frac{\nu e^{-t}-e^{-\nu t}}{\nu-1}\Bigr\}
+\]
+である。小さい$t$では$\E Y_t\approx\alpha t^2/2$で、遺伝子がオンになってから産物がたまるまでの2段の遅れが見える。$\nu$が大きいと$\E Y_t\approx p(1-e^{-t})$で、平均化された式の解と同じになる。平均は$t\to\infty$で$p$に近づくが、分布の形（次の節）は平均からは分からない。
+
+\subsection{定常でない候補はどこで落ちるか}
+判定の定理は、誤った候補を落とすのにも使える。$p_1$と$p_0$を入れ替えた候補$p_1=(1-y)m$、$p_0=ym$を考える。$f(y,g)=y$に対して$\int Lf\,\dd\pi=\Prob(G=1)-\E Y$である。入れ替えた候補では$\Prob(G=1)=1-p$、$\E Y=p$なので、$\alpha=\beta$（$p=\frac12$）ではこの検査は通る。$f(y,g)=gy$を使うと、$\int Lf\,\dd\pi=\int\{g(1-y)+\alpha(1-g)y-\beta gy\}\dd\pi$で、$\alpha=\beta$では$\E[G(1-Y)]+\alpha(\E[(1-G)Y]-\E[GY])$になる。入れ替えた候補では$\E[G(1-Y)]=\E(1-Y)^2$、$\E[(1-G)Y]=\E Y^2$、$\E[GY]=\E Y(1-Y)$なので、対称な$m$では$\E Y^2+\alpha(\E Y^2-\E Y+\E Y^2)=(1+2\alpha)\E Y^2-\alpha/2$となる。$\alpha=\beta=1$（$m$は一様分布）で$3\times\frac13-\frac12=\frac12\ne0$だから、定常でない。1つの試験関数が通っても、定常とは言えない。
+
+\section{ただ1つであることと、定常分布への収束}\label{sec:03-unique}
+
+定常分布がただ1つであることを、\textbf{同じ切り替えを使った結合}で示す。定数の率では、時計を率$\nu=\alpha+\beta$で鳴らし、鳴るたびに、確率$p$で$G=1$、確率$1-p$で$G=0$に\emph{設定する}としてよい。状態$0$から$1$に変わる率は$\nu p=\alpha$、$1$から$0$は$\nu(1-p)=\beta$で、\cref{def:03-pdmp}と法則が同じである。この作り方では、最初に鳴った後の$G$は出発点によらない。これが、遺伝子の状態をそろえる段階である。切り替えの間では$Y_{t}=G+(Y_{s}-G)e^{-(t-s)}$なので、状態が同じ2本の道の差は$e^{-(t-s)}$倍になる。
+
+\begin{teiri}[一意性と収束]\label{thm:03-unique}
+(H1) $\alpha>0$、(H2) $\beta>0$とする。定常分布は\cref{thm:03-beta}の$\pi$だけである。さらに、$y$について定数$\ell$のリプシッツ連続な$f$と、任意の初期分布$\mu$に対し
+\begin{equation}\label{eq:03-conv}
+\abs{\E_\mu f(Z_t)-\int f\,\dd\pi}\le\ell\,r(t)+2\sup\abs f\,e^{-\nu t},\quad r(t)=e^{-\nu t}+\int_0^t\nu e^{-\nu s}e^{-(t-s)}\,\dd s\to0 .
+\end{equation}
+したがって$Z_t$は$\pi$に法則収束する。\ \Shoumei
+\end{teiri}
+\begin{proof}
+2つの出発点$z=(y,g)$、$z'=(y',g')$の過程を、同じ鳴る時刻と同じ設定で作る。最初に鳴る時刻$\tau$は平均$1/\nu$の指数分布に従い、$t\ge\tau$で$G_t=G'_t$である。$t\ge\tau$では$Y,Y'$は同じ$G$で$\dot y=G-y$に従うので、$\abs{Y_t-Y'_t}=e^{-(t-\tau)}\abs{Y_\tau-Y'_\tau}\le e^{-(t-\tau)}$。$t<\tau$では$\abs{Y_t-Y'_t}\le1$。よって$\E\abs{Y_t-Y'_t}\le r(t)$。$G_t\ne G'_t$となるのは$t<\tau$のときに限るので、$\abs{u(t,z)-u(t,z')}\le\ell\,r(t)+2\sup\abs f\,\Prob(\tau>t)$。$t\ge0$で$r(t)\to0$（$r$の積分は$\nu\ne1$なら$\nu(e^{-t}-e^{-\nu t})/(\nu-1)$、$\nu=1$なら$te^{-t}$）。$\E_\mu f(Z_t)-\int f\,\dd\pi=\iint\{u(t,z)-u(t,z')\}\,\mu(\dd z)\,\pi(\dd z')$（$\pi$は定常だから$\int u(t,\cdot)\,\dd\pi=\int f\,\dd\pi$）なので\cref{eq:03-conv}が出る。$\mu$を定常分布にとると左辺は$t$によらず、右辺は$0$に行くので$\int f\,\dd\mu=\int f\,\dd\pi$。リプシッツ連続な関数の積分は分布を決める（\cref{sec:03-notation}のポートマントー）ので$\mu=\pi$。収束も同じ定理から従う。
+\end{proof}
+
+\noindent 仮定の両方を外すと一意性は壊れる。$\alpha=\beta=0$では$G$が変わらないので、$(Y,G)=(0,0)$と$(1,1)$の点がどちらも定常である。片方だけ、たとえば$\alpha=0$（$\beta>0$）では、定常分布は点$(0,0)$だけでただ1つだが、$\Be(0,\beta)$という式は意味を失う。$\alpha>0$はベータ密度が定まるために要る。
+
+\section{分布の形は力学の形を表さない}\label{sec:03-shape}
+
+\subsection{形の分類}
+$(0,1)$の内部で密度が極大になる点を\emphx{内部の峰}と呼ぶ。端に向かって密度が無限大になることを\emphx{端の発散}、端で有限の値をとりそこが片側の極大になることを\emphx{端の極大}と呼ぶ。$(\log m)'=(\alpha-1)/y-(\beta-1)/(1-y)$の符号から次の表が出る。
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{$\Be(\alpha,\beta)$の形}\label{tab:03-shape}
+\begin{tabular}{L{34mm}L{110mm}}
+\toprule
+母数 & 形 \\
+\midrule
+$\alpha<1$、$\beta<1$ & 両端で発散し、内部で1回谷になる。内部の峰はない \\
+$\alpha<1\le\beta$ & 単調減少。$0$で発散 \\
+$\beta<1\le\alpha$ & 単調増加。$1$で発散 \\
+$\alpha=1$、$\beta>1$（$\beta=1$、$\alpha>1$） & 端$0$（端$1$）に有限の極大をもつ単調な形 \\
+$\alpha=\beta=1$ & 一様 \\
+$\alpha>1$、$\beta>1$ & 内部の峰が1つ、$y=(\alpha-1)/(\alpha+\beta-2)$ \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=10cm,height=5cm,xmin=0,xmax=1,ymin=0,ymax=3.2,xlabel={$y$},ylabel={密度},
+legend style={at={(1.02,1)},anchor=north west,font=\small,draw=none},samples=120,domain=0.004:0.996]
+\addplot[bkblue,very thick]{1/(3.14159265*sqrt(x*(1-x)))}; \addlegendentry{$\Be(\frac12,\frac12)$}
+\addplot[bkred,very thick,dashed]{0.75*x^(-0.5)*(1-x)}; \addlegendentry{$\Be(\frac12,2)$}
+\addplot[bkgreen,very thick,dotted]{1}; \addlegendentry{$\Be(1,1)$}
+\addplot[bkorange,very thick]{12*x^2*(1-x)}; \addlegendentry{$\Be(3,2)$}
+\end{axis}
+\end{tikzpicture}
+\caption{ベータ密度の4つの形。切り替えが分解より遅い（$\alpha,\beta<1$）と両端に偏り、速いと内部の峰になる。}\label{fig:03-shape}
+\end{figure}
+
+端の発散は、そこに確率が集まっていることを必ずしも意味しない。$\alpha=\beta=0.9$では端で発散するが、$\Prob(Y<0.1)\approx0.115$で、一様分布の$0.1$とほぼ同じである。一方$\alpha=\beta=0.1$では$\Prob(Y<0.1)\approx0.406$になる（値は数値計算）。「二峰」と言うときは、端の発散なのか内部の峰なのかと、そのまわりの重さを区別する。また、座標を変えると端の発散は消えうる。$z=\log y$の密度は$m(e^z)e^z\propto e^{\alpha z}(1-e^z)^{\beta-1}$で、$\beta\le1$なら単調増加となり、$y=0$に対応する峰は現れない。$z$の側では峰は$z=0$（$y=1$）の1つだけである。
+
+\subsection{二峰性は双安定性の証拠ではない}
+
+\begin{rei}[フィードバックがないのに二峰]\label{ex:03-mono}
+$\alpha=\beta=0.5$の定常密度は両端に偏る（\cref{fig:03-shape}）。一方、率を平均した方程式$\dot y=p-y$（$p=1/2$、\cref{sec:03-fast}で正当化する）の平衡点は$1/2$の1つで、安定である。自己活性化も相互抑制もない線形の系である。分子数で数えた場合の同じ現象はMB2の例5.12にある。
+\end{rei}
+
+逆向きも成り立たない。双安定な決定論のモデルをもつ系の定常分布が、峰を1つしかもたないことがある。
+
+\begin{rei}[双安定なのに一峰]\label{ex:03-uni}
+MB2の例題10.3の出生死滅過程は、率$\lambda_n=\Omega f_+(n/\Omega)$、$\mu_n=n$（$f_+(x)=0.1+2x^2/(1+x^2)$）をもつ。速度の式$\dot x=f_+(x)-x$の平衡点は約$0.137$、$0.5$、$1.463$で、両側の2点が安定である。系の大きさを$\Omega=1$にとると、定常分布は$\pi_{n+1}/\pi_n=\lambda_n/(n+1)$を満たす。$\lambda_0=0.1<1$、$\lambda_1=1.1<2$、$n\ge2$で$\lambda_n<2.1<n+1$なので、$\pi_n$は$n$について単調減少で、峰は$n=0$の1つだけである。
+\end{rei}
+
+\begin{warnbox}[二峰性と双安定性]
+分布の峰の数は、確率の項（切り替えの遅さ、分子の少なさ）と座標の取り方にも左右される。安定な平衡点の数は決定論の式の性質で、どちらからもう一方も結論できない。データの分布が二峰でも、それだけでは自己活性化などの仕組みがあるとは言えない。
+\end{warnbox}
+
+\subsection{数値の例：形と重さ}
+$\Be(\alpha,\beta)$の形と、区間の重さを並べると次のようになる。
+\begin{center}\small
+\captionof{table}{形と重さ（数値計算）}\label{tab:03-weights}
+\begin{tabular}{lccc}
+\toprule
+$(\alpha,\beta)$ & $\Prob(Y<0.1)$ & $\Prob(0.1\le Y\le0.9)$ & $\Prob(Y>0.9)$ \\
+\midrule
+$(0.1,0.1)$ & $0.406$ & $0.187$ & $0.406$ \\
+$(0.9,0.9)$ & $0.115$ & $0.771$ & $0.115$ \\
+$(0.5,2)$ & $0.459$ & $0.538$ & $0.004$ \\
+$(3,2)$ & $0.004$ & $0.944$ & $0.052$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+同じ「両端で発散」でも、$(0.1,0.1)$は多くの細胞が端の近くにあり、$(0.9,0.9)$では大部分が中ほどにある。峰の有無より、区間の重さのほうがデータの要約として安定である。
+
+\section{分子の数を数えるモデルとの関係}\label{sec:03-telegraph}
+
+MB2第5章のテレグラフモデルでは、分子数$N_t$がオンの間に率$k=\rho\delta$で1個ずつ増え、率$\delta N_t$で減る。この定常分布は、ある$\Phi\sim\Be(\alpha,\beta)$を使って$\pi(g,n)=\E\bigl[\Phi^g(1-\Phi)^{1-g}\,w_n(\rho\Phi)\bigr]$と書ける（MB2定理5.11。$w_n(\mu)$はポアソン分布の確率）。つまり、先に$\Phi$を引き、遺伝子の状態を確率$\Phi$でオンにし、$N$を平均$\rho\Phi$のポアソン分布から引くと、定常状態の$(G,N)$と同じ法則になる。$(G,\Phi)$の法則は、\cref{thm:03-beta}の$\pi$そのものである。
+
+\begin{teiri}[大きい合成率の極限]\label{thm:03-tele}
+(H1) $\alpha,\beta>0$を固定する。(H2) $(G,N)$はMB2定理5.8のテレグラフモデルの定常分布に従う（合成率$\rho$、分解率$1$の時間の単位）。このとき$\rho\to\infty$で$(G,N/\rho)$は$\pi$（\cref{thm:03-beta}の$(G,Y)$）に法則収束し、$y$について定数$\ell$のリプシッツ連続な$f$に対し$\abs{\E f(G,N/\rho)-\int f\,\dd\pi}\le\ell/\sqrt\rho$である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+上の構成で$(G,\Phi,N)$を作る。$(G,\Phi)$の法則は$\Prob(G=1,\Phi\in A)=\int_Aym$で$\pi$と一致する。$\Phi$を固定すると$N$は平均$\rho\Phi$のポアソン分布なので$\E[(N/\rho-\Phi)^2\mid\Phi]=\Phi/\rho\le1/\rho$。よって$\abs{\E f(G,N/\rho)-\E f(G,\Phi)}\le\ell\,\E\abs{N/\rho-\Phi}\le\ell/\sqrt\rho$。法則収束はポートマントーの定理(b)から従う。
+\end{proof}
+
+\noindent (H1)の「固定」を外し、$\alpha=\beta=\rho$とすると、$\E(N/\rho-\frac12)^2=\E\Phi/\rho+\Var\Phi=\frac1{2\rho}+\frac1{4(2\rho+1)}\to0$なので、$N/\rho$は$\frac12$に確率収束し、固定した形のベータ分布にはならない。切り替えも速くする極限は別である（\cref{sec:03-fast}）。
+
+分散は$\Var N=\E N+\rho^2\Var\Phi$と2つに分かれ、ファノ因子は
+\[
+\frac{\Var N}{\E N}=1+\frac{\rho\beta}{\nu(\nu+1)}
+\]
+である。第1項がポアソンのゆらぎ、第2項が切り替えのゆらぎで、PDMPの分散$\rho^2\Var Y$は後者である。ファノ因子が$1$を超えることは、バースト（まとまった合成）の証拠ではない。細胞ごとの速さの違いだけでも$1$を超える（MB2反例5.21、5.22）。
+
+\subsection{道の水準の関係と、極限の順序}
+\cref{thm:03-tele}は定常分布の比較だった。道そのものの関係はMB2命題8.9にある。仮定は、遺伝子が率定数の2状態の連鎖であること、合成の率が$\Omega\kappa G_t$で分解が1分子あたり率$\delta$であること、分子数が独立な単位ポアソン過程で作られること、初期値が$X_0^\Omega/\Omega\to z_0$（a.s.）であることである。$\Omega=\rho$、$\kappa=\delta=1$、$X_0^\rho=\lfloor\rho y_0\rfloor$とすれば4つともこの章の定数の率の場合に当てはまり、任意の$T$で$\sup_{t\le T}\abs{N_t/\rho-Y_t}\to0$（a.s.）となる。$Y$は同じ$G$の道で作ったPDMPである。分子の数が多ければ、合成と分解の偶然は消え、切り替えの偶然だけが残る。
+
+2つの極限「分子が多い」と「切り替えが速い」は別の操作である。先に切り替えを速くすると、結果はまったく違う。
+
+\begin{meidai}[切り替えだけを速くする]\label{prop:03-fastpoisson}
+(H1) $p\in(0,1)$と$\rho>0$を固定し、$\alpha=p\nu$、$\beta=(1-p)\nu$とする。$\nu\to\infty$で、定常なテレグラフモデルの分子数$N$は、平均$\rho p$のポアソン分布に法則収束する。\ \Shoumei
+\end{meidai}
+\begin{proof}
+MB2定理5.11より$\Prob(N=n)=\E\,w_n(\rho\Phi)$、$\Phi\sim\Be(p\nu,(1-p)\nu)$である。$\E\Phi=p$、$\Var\Phi=p(1-p)/(\nu+1)\to0$なので$\Phi\to p$（確率収束）。$w_n(\rho\,\cdot)$は$[0,1]$で有界連続だから$\E\,w_n(\rho\Phi)\to w_n(\rho p)$である。
+\end{proof}
+
+このときファノ因子$1+\rho(1-p)/(\nu+1)$は$1$に近づく。切り替えが速ければ、分子数の分布は、合成が常に平均の速さ$\rho p$で起こる場合と区別できない。これは\cref{sec:03-fast}の平均化の分子数版である。先に$\rho\to\infty$をとってから$\nu\to\infty$とすると$N/\rho$が$p$に集まり、結果は矛盾しないが、ゆらぎの大きさの比（合成の分$\rho p$と切り替えの分$\rho^2p(1-p)/(\nu+1)$）は$\rho/\nu$で決まる。データのゆらぎがどちらに由来するかは、この比に依存する。
+
+\subsection{分子が$0$個の確率はゆっくり収束する}
+\cref{thm:03-tele}は分布の収束で、点の確率は別に見る必要がある。連続な$Y$は$\Prob(Y=0)=0$だが、分子数のモデルでは$\Prob(N=0)=\E e^{-\rho\Phi}>0$である。$t=\rho y$と置き換えると
+\[
+\E e^{-\rho\Phi}=\frac{\rho^{-\alpha}}{B(\alpha,\beta)}\int_0^\rho t^{\alpha-1}\Bigl(1-\frac t\rho\Bigr)^{\beta-1}e^{-t}\,\dd t .
+\]
+$t<\rho/2$の部分は優収束定理により$\Gamma(\alpha)$に近づく（$\beta<1$でも$(1-t/\rho)^{\beta-1}\le2^{1-\beta}$）。$t\ge\rho/2$の部分は、$e^{-\rho/2}$と$\rho$の多項式の積で抑えられる。よって
+\[
+\Prob(N=0)\sim\frac{\Gamma(\alpha+\beta)}{\Gamma(\beta)}\,\rho^{-\alpha}\qquad(\rho\to\infty)
+\]
+である。$\alpha$が小さいと、合成率を$100$倍にしても$\Prob(N=0)$は$100^{-\alpha}$倍にしかならない。オフの時間が長い遺伝子では、分子が$0$個の細胞は合成が強くても残る。
+
+\section{切り替えが速い極限}\label{sec:03-fast}
+
+切り替えが分解よりずっと速いと、遺伝子は短い間に何度もオン・オフを繰り返し、$Y$は速度の平均で動くと期待できる。率を$\lambda_g=\kappa\,\ell_g$（$\kappa$を大きくする）とし、$\ell_0+\ell_1\ge\ell_{\min}>0$とする。
+\[
+\pi_1(y)=\frac{\ell_0(y)}{\ell_0(y)+\ell_1(y)},\quad\pi_0=1-\pi_1,\qquad\bar F=\pi_0F_0+\pi_1F_1
+\]
+とおく。$\pi_1$は、$y$を止めたときのオンの定常確率である。平均の方程式$\dot{\bar y}=\bar F(\bar y)$の$\bar y_0=y_0$から出る解と比べる。
+
+\begin{teiri}[速い切り替えの極限]\label{thm:03-fast}
+(H1) (A1)、(H2) $\ell_g$は$C^1$級で$0$以上（(A2)）、(H3) $\ell_0+\ell_1\ge\ell_{\min}>0$（$I$の上で）。$Y^\kappa_0=y_0$とすると、任意の$T>0$に対し定数$C_T$があって、$\kappa\ge1$と初期の$G_0$によらず
+\[
+\E\sup_{t\le T}\abs{Y^\kappa_t-\bar y_t}^2\le\frac{C_T}{\kappa}.
+\]
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+$\Delta=F_1-F_0$とすると$Y_t-y_0=\int_0^t\{F_0(Y)+G\Delta(Y)\}=\int_0^t\bar F(Y)\,\dd s+R_t$、$R_t=\int_0^t(G_s-\pi_1(Y_s))\Delta(Y_s)\,\dd s$である。$\varphi=\Delta/(\ell_0+\ell_1)$は(H3)と$C^1$性から$C^1$級である。$f(y,g)=\varphi(y)g$に\cref{eq:03-L}を使うと、$g=0,1$のどちらでも$Lf=gF_1(y)\varphi'(y)-\kappa\{g-\pi_1(y)\}\Delta(y)$となる。\cref{prop:03-dynkin}(b)の$M_t=f(Z_t)-f(Z_0)-\int_0^tLf$により
+\[
+R_t=\frac1\kappa\Bigl[\int_0^tG_sF_1\varphi'(Y_s)\,\dd s-\varphi(Y_t)G_t+\varphi(Y_0)G_0+M_t\Bigr].
+\]
+$M_t$の分散は\cref{prop:03-dynkin}(b)より$\E M_T^2\le\kappa\max(\ell_0,\ell_1)\sup\varphi^2\,T$（$\lambda_{G}=\kappa\ell_G$）。右連続なマルチンゲールには、2進分点でのドゥーブの不等式（PR3定理3.3(b)）と単調収束により$\E\sup_{t\le T}M_t^2\le4\,\E M_T^2$。$C_1=\sup\abs{F_1\varphi'}$、$c=\sup\abs\varphi$とすると$\sup_{t\le T}\abs{R_t}\le\kappa^{-1}(C_1T+2c+\sup\abs M)$である。$\bar F$の$I$上のリプシッツ定数を$L_F$とすると、$e_t=Y_t-\bar y_t$は$\abs{e_t}\le L_F\int_0^t\abs{e_s}\,\dd s+\sup_{s\le t}\abs{R_s}$を満たすので、グロンウォールより$\sup_{t\le T}\abs{e_t}\le e^{L_FT}\sup_{t\le T}\abs{R_t}$。2乗して$(a+b)^2\le2a^2+2b^2$を使えば
+\[
+\E\sup\abs e^2\le\frac{2e^{2L_FT}}{\kappa^2}\Bigl\{(C_1T+2c)^2+4\kappa\max\ell_g\,c^2T\Bigr\}.
+\]
+$\kappa\ge1$なので右辺は$C_T/\kappa$である。
+\end{proof}
+
+\noindent 使われる場所：\cref{ch:02}のような平均の微分方程式の根拠。$F_g=g-y$で$\ell_0(y)=a+cy^n$、$\ell_1$が定数なら$\pi_1$はヒル型の関数になり、$\dot y=\pi_1(y)-y$が得られる。ヒル型の速度の式は、速い切り替えの極限として読める。結論は$Y$についてで、$G$自体は収束しない（$\Var G_t$は小さくならない）。
+
+\needspace{14\baselineskip}
+\begin{reidai}\label{reidai:03-hill}
+$\ell_0=c+sy^2$、$\ell_1=c+s(1-y)^2$（$c=\frac12$、$s=4$）、$F_g=g-y$のとき、速い極限の式の平衡点を求め、安定性を判定せよ。
+\end{reidai}
+\begin{kaitou}{reidai:03-hill}
+$\pi_1(y)=\ell_0/(\ell_0+\ell_1)$で、$\dot y=\pi_1(y)-y$の右辺の分子は$\ell_0(1-y)-\ell_1y=(1-2y)\{c-sy(1-y)\}$である。零点は$y=\frac12$と、$y(1-y)=c/s=\frac18$の2点$y=\frac12\pm\frac{\sqrt2}4$、すなわち約$0.146$と$0.854$である。分母は正なので、右辺の符号は分子の符号で、$y$が$0$から順に正、負、正、負と変わる。よって両側の2点が安定、$\frac12$は不安定である。$\pi_1$は$y$の増加関数で、ヒル型の形の切り替わりを示す。
+\end{kaitou}
+
+\cref{thm:03-fast}の証明の要は、$\varphi=\Delta/(\ell_0+\ell_1)$に対する試験関数$\varphi(y)g$である。切り替えの部分だけを見ると$Lf$が「現在の状態と平均の差」$g-\pi_1$になるように$f$を選んだ（ポアソン方程式を解くやり方である）。ゆらぎが$\int(g-\pi_1)\Delta\,\dd s$に集まり、それを「$1/\kappa$倍の小さい項」と「分散が$\kappa$倍のマルチンゲールの$1/\kappa$倍」に直すので、全体が$1/\sqrt\kappa$になる。定数の率では$\varphi=1/\nu$である。
+
+\begin{hanrei}[(H3)だけを外す]\label{cex:03-gap}
+$F_g=g-y$、$I=[0,1]$、$\ell_0=\ell_1=\{\max(0,\abs{y-\frac12}-0.1)\}^2$とする。(H1)と(H2)は成り立つが、$\abs{y-\frac12}\le0.1$で両方の率が$0$なので(H3)は成り立たない。$\pi_1=\frac12$は率が正の所で定まり、平均の式は連続に延ばして$\dot{\bar y}=\frac12-\bar y$で、$y_0=\frac12$なら$\bar y\equiv\frac12$。一方$G_0=1$なら、$\abs{Y-\frac12}\le0.1$の間は切り替わらないので、$t\le\log1.25$で$Y_t=1-\frac12e^{-t}$となり、$t=\log1.25$で$Y=0.6$になる。どんな$\kappa$でも$\sup_{t\le T}\abs{Y_t-\bar y_t}\ge0.1$（$T\ge\log1.25$）である。
+\end{hanrei}
+
+定数の率では定数まで書ける。
+
+\begin{kei}[定数の率の誤差]\label{kei:03-linear}
+(H1) $F_g=g-y$、$y_0\in[0,1]$、(H2) $\alpha,\beta>0$は定数。$\bar y_t$は$\dot{\bar y}=p-\bar y$の解。このとき任意の$G_0$で、すべての$t$で$\E(Y_t-\bar y_t)^2\le2/\nu$、任意の$T$で$\E\sup_{t\le T}(Y_t-\bar y_t)^2\le8(4\nu T+1)/\nu^2$である。\ \Shoumei
+\end{kei}
+\begin{proof}
+$e_t=Y_t-\bar y_t$は$\dot e=(G-p)-e$、$e_0=0$なので$e_t=\int_0^te^{-(t-s)}(G_s-p)\,\dd s$。\cref{sec:03-unique}の構成から、$s\le r$で$\E[G_r-p\mid\mathcal F_s]=e^{-\nu(r-s)}(G_s-p)$（$(s,r]$で鳴らなければそのまま、鳴れば平均$0$）。よって$\abs{\E(G_s-p)(G_r-p)}\le e^{-\nu\abs{r-s}}$で、
+\[
+\E e_t^2\le2\int_0^te^{-(t-r)}\int_0^re^{-\nu(r-s)}e^{-(t-s)}\,\dd s\,\dd r\le\frac2\nu\int_0^te^{-(t-r)}\,\dd r\le\frac2\nu .
+\]
+上限については、$R_t=\int_0^t(G_s-p)\,\dd s$とする。$M_t=G_t-G_0+\nu R_t$は\cref{prop:03-dynkin}(b)の$f=g$のマルチンゲールで、$\E M_T^2\le\E\int_0^T\lambda_{G_s}\,\dd s\le\nu T$。$\abs{R_t}\le(1+\abs{M_t})/\nu$である。部分積分より$e_t=R_t-\int_0^te^{-(t-s)}R_s\,\dd s$なので$\abs{e_t}\le2\sup_{s\le t}\abs{R_s}$。ドゥーブより$\E\sup\abs{e}^2\le\frac4{\nu^2}\E(1+\sup\abs M)^2\le\frac8{\nu^2}(1+4\nu T)$。
+\end{proof}
+
+\begin{reidai}\label{reidai:03-bound}
+$\alpha=\beta=50$、$Y_0=p=\frac12$とする。\cref{kei:03-linear}の上界と、定常状態の分散の厳密な値を比べよ。
+\end{reidai}
+\begin{kaitou}{reidai:03-bound}
+$\nu=100$。時刻を固定した上界は$2/\nu=0.02$、定常分散は$p(1-p)/(\nu+1)=0.25/101=0.00248$である。上界は約$8$倍大きい。上界は任意の$G_0$とすべての$t$で成り立つように粗く評価したからで、次数$1/\nu$は正しいが係数は最良ではない。$T=2$の上限の上界は$8(4\nu T+1)/\nu^2=8\times801/10000=0.64$で、$\abs{Y-\bar y}\le1$という自明な上界$1$と比べてあまり情報がない。
+\end{kaitou}
+
+\section{次の補正：ゆらぎの大きさ}\label{sec:03-noise}
+
+\cref{kei:03-linear}は誤差が$O(1/\sqrt\nu)$だと言う。その係数は、定常状態では厳密にわかる。\cref{thm:03-beta}より$\Var Y=p(1-p)/(\nu+1)$である。一方、遺伝子の定常な偶然の積分$R_t=\int_0^t(G_s-p)\,\dd s$の分散は、$\Cov(G_s,G_r)=p(1-p)e^{-\nu\abs{r-s}}$を積分して
+\[
+\Var R_t=2p(1-p)\Bigl[\frac t\nu-\frac{1-e^{-\nu t}}{\nu^2}\Bigr]
+\]
+となる。$\nu\Var R_t\to2p(1-p)t$なので、$\sqrt\nu R_t$の分散は、拡散係数が$p(1-p)$のブラウン運動$\sqrt{2p(1-p)}W_t$の分散に近づく。過程としての収束は示していない。これから予想される近似が、拡散近似
+\[
+\dd\tilde Y_t=(p-\tilde Y_t)\,\dd t+\sqrt{\frac{2p(1-p)}{\nu}}\,\dd W_t
+\]
+\ \Keishiki で、その定常分散は$p(1-p)/\nu$である。厳密な値との比は$\nu/(\nu+1)$で、相対誤差は$1/\nu$である。
+
+\subsection{なぜ$D=\pi_0\pi_1\Delta^2/\Lambda$なのか}
+速度の偶然の部分は$\Delta(G-\pi_1)$で、その分散は$\pi_0\pi_1\Delta^2$である。$y$を止めると、遺伝子の相関は率$\Lambda=\lambda_0+\lambda_1$で指数的に消える。ブラウン運動の拡散係数は速度の共分散の時間積分（グリーン・久保の式）で与えられ、
+\[
+\int_0^\infty\pi_0\pi_1\Delta^2e^{-\Lambda t}\,\dd t=\frac{\pi_0\pi_1\Delta^2}{\Lambda}
+\]
+となる。切り替えが速いほど相関時間$1/\Lambda$が短く、雑音は小さい。合成量が大きく$\Delta=F_1-F_0$が大きいほど雑音は大きい。次の計算は、$y$によって率も変わる場合に同じ係数が出ることを、収支の式から確かめる。
+
+\subsection{$y$による率の場合の拡散係数}
+\ \Keishiki（密度の滑らかさ、漸近展開の収束は確かめていない）。$m=p_0+p_1$とし、$p_1=\pi_1m+w$と分ける。\cref{eq:03-adv}の2本を足すと$\partial_tm=-\partial_yJ$、$J=F_0p_0+F_1p_1=\bar Fm+\Delta w$。$p_1$の式は$\lambda_0p_0-\lambda_1p_1=-(\lambda_0+\lambda_1)w$を使うと$(\lambda_0+\lambda_1)w=-\partial_tp_1-\partial_y(F_1p_1)$になる。率が大きいので$w$は小さく、右辺では$p_1\approx\pi_1m$、$\partial_tm\approx-\partial_y(\bar Fm)$としてよい。$F_1=\bar F+\pi_0\Delta$に注意して整理すると
+\[
+w\approx-\frac{\partial_y(\pi_0\pi_1\Delta\,m)+\pi_1'\bar F\,m}{\lambda_0+\lambda_1}.
+\]
+よって$J\approx b(y)m-\partial_y\{D(y)m\}$の形になり、ゆらぎの係数（拡散係数）は
+\begin{equation}\label{eq:03-D}
+D(y)=\frac{\pi_0\pi_1\Delta^2}{\lambda_0+\lambda_1}=\frac{\lambda_0\lambda_1\,(F_1-F_0)^2}{(\lambda_0+\lambda_1)^3}
+\end{equation}
+で、$b=\bar F\{1-\Delta\pi_1'/\Lambda\}+\pi_0\pi_1\Delta\,(\Delta/\Lambda)'$（$\Lambda=\lambda_0+\lambda_1$）である。定数の率と$F_g=g-y$では$D=\alpha\beta/\nu^3=p(1-p)/\nu$となり、上と一致する。$D$は切り替えが速いほど小さく、$O(1/\kappa)$である。これは、率の大きい切り替えの雑音が、$\sqrt{2D}\,\dd W$の形の雑音として残ることを意味する。物理の平均化の一般論はPH7（確率物理）の後の章とPR6の予定の章が扱う。
+
+\section{フィードバックがある場合の定常密度}\label{sec:03-feedback}
+
+産物が自分の遺伝子の切り替え率を変えるとき、$\lambda_g$は$y$による。1次元で2状態の場合は、流れが$0$という条件から閉じた形が作れる。次の形の区間$I$を考える。
+\begin{itemize}[leftmargin=*]
+\item[(B1)] (A1)が成り立ち、$(y_-,y_+)$で$F_0<0<F_1$。$F_1(y_+)=0$、$F_1'(y_+)<0$、$F_0(y_+)<0$、$F_0(y_-)=0$、$F_0'(y_-)<0$、$F_1(y_-)>0$。
+\item[(B2)] (A2)が成り立ち、$\lambda_0(y_-)>0$、$\lambda_1(y_+)>0$。
+\end{itemize}
+
+\begin{teiri}[フィードバックのある定常密度]\label{thm:03-feedback}
+(B1)、(B2)の下で、$y_*\in(y_-,y_+)$を止め$h(y)=\exp\Bigl\{-\int_{y_*}^y\bigl(\lambda_0/F_0+\lambda_1/F_1\bigr)\dd s\Bigr\}$とする。$h(1/F_1+1/\abs{F_0})$は$(y_-,y_+)$で積分でき、その積分を$Z$とすると、$p_1=h/(ZF_1)$、$p_0=h/(Z\abs{F_0})$は定常分布である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+上の端の近くでは、$F_1(y)\approx\abs{F_1'(y_+)}(y_+-y)$で$\lambda_1\to\lambda_1(y_+)>0$なので、ある$a>0$があって$\lambda_1/F_1\ge a/(y_+-y)$。$\lambda_0/F_0$は有界である。よって$h\le C(y_+-y)^a$で、$h\to0$、かつ$h/F_1\le C'(y_+-y)^{a-1}$は積分できる。下の端も(B1)、(B2)の$y_-$の条件から同じである。これで$Z<\infty$で$h\to0$（両端）。次に、$h'=h\,(\lambda_0/(-F_0)-\lambda_1/F_1)$なので、$C^1$級の$f$に対し
+\[
+\int Lf\,\dd\pi=\frac1Z\int_{y_-}^{y_+}\Bigl\{h(f_1'-f_0')+(f_1-f_0)\,h\Bigl(\frac{\lambda_0}{-F_0}-\frac{\lambda_1}{F_1}\Bigr)\Bigr\}\dd y=\frac1Z\Bigl[h(f_1-f_0)\Bigr]_{y_-}^{y_+}=0 .
+\]
+\cref{thm:03-crit}より定常である。
+\end{proof}
+
+\noindent この定理は定常分布の存在を与える。一意性は示していない。率がすべての点で正の場合の定常分布の一意性と全変動収束は、流れの向きについての条件の下で研究されている\cite{benaim2015}。$\Be$の場合（\cref{thm:03-beta}）はこの公式で$h=Cy^\alpha(1-y)^\beta$になる。
+
+\begin{hanrei}[(B2)の$\lambda_0(y_-)>0$だけを外す]\label{cex:03-zero}
+$F_g=g-y$、$I=[0,1]$、$\lambda_0=cy$（$c>0$）、$\lambda_1=b>0$とする。(B1)と$\lambda_1(1)>0$は成り立つが、$\lambda_0(0)=0$である。このとき$h'/h=c-b/(1-y)$で$h=e^{cy}(1-y)^b$は$h(0)=1$をもち、$p_0=h/y$は$0$で積分できない。流れが$0$の候補は密度にならない。実際、点$(0,0)$は定常である（$F_0(0)=0$かつ切り替わらない）。オフになった$Y$は$0$へ減るので、再びオンになる率$cY$もゼロに向かい、そのまま二度とオンにならないことがある（\cref{enshu:03-B4}）。
+\end{hanrei}
+
+\subsection{自己活性化だけがある場合}
+相互抑制の半分、自己活性化だけを考える。$F_g=g-y$で、$\lambda_0=\kappa(c+sy^2)$、$\lambda_1=\kappa b$（$b,c,s>0$）とする。(B2)は$\lambda_0(0)=\kappa c>0$、$\lambda_1(1)=\kappa b>0$で成り立つ。$h'/h=\kappa\{c/y+sy-b/(1-y)\}$を積分して$h=y^{\kappa c}(1-y)^{\kappa b}e^{\kappa sy^2/2}$、
+\[
+m(y)\propto y^{\kappa c-1}(1-y)^{\kappa b-1}e^{\kappa sy^2/2}
+\]
+である。内部の停留点は$\kappa\{(c+sy^2)(1-y)-by\}=1-2y$の根である。$\kappa\to\infty$で右辺が無視でき、根は速い極限の式$\dot y=\pi_1(y)-y$の平衡点に近づく。$\pi_1=(c+sy^2)/(c+b+sy^2)$はヒル型で、$s>4b$で$c$が十分小さいと平衡点は3つになり、低い状態と高い状態の双安定になる。一方$\kappa$が小さいと$\kappa c<1$、$\kappa b<1$で両端が発散し、速い極限が単安定であっても二峰になる。母数の組ごとに、どちらの仕組みで峰が出ているかを確かめる必要がある。
+
+\subsection{台が領域の一部になる}
+$y$の取りうる値は$y\ge0$全体でも、定常分布の台は、速度の平衡点で決まる区間に縮むことがある。オフでも少し作る遺伝子（漏れ）で$F_g=a_g-y$、$0<a_0<a_1$なら、(B1)の区間は$[a_0,a_1]$で、外から出発してもいつかは区間の近くに入る。\cref{cex:03-zero}のように、端の率が$0$なら台が1点に退化する。$\lambda_0(0)=0$と$\lambda_1(1)=0$の両方が成り立つと、点$(0,0)$と点$(1,1)$の両方が定常で、一意でない。
+
+\subsection{漏れとフィードバックの両方がある例}
+オフでも少し作る自己活性化の遺伝子を考える。$0<a_0<1$として、$F_0=a_0-y$、$F_1=1-y$、$\lambda_0=c\,y$、$\lambda_1=b$（$b,c>0$）とする。(B1)の区間は$I=[a_0,1]$で、$\lambda_0(a_0)=ca_0>0$、$\lambda_1(1)=b>0$だから(B2)も成り立つ。$h$は
+\[
+\frac{h'}h=\frac{\lambda_0}{y-a_0}-\frac{\lambda_1}{1-y}=c+\frac{ca_0}{y-a_0}-\frac b{1-y}
+\]
+を積分して$h=(y-a_0)^{ca_0}(1-y)^b e^{cy}$、定常密度は
+\[
+m(y)\propto h\Bigl(\frac1{1-y}+\frac1{y-a_0}\Bigr)\propto(y-a_0)^{ca_0-1}(1-y)^{b-1}e^{cy}
+\]
+である。漏れがないとき（$a_0=0$）は\cref{cex:03-zero}で、密度は作れなかった。漏れが少しでもあれば（$a_0>0$）定常密度があるが、$ca_0$が小さいと$y=a_0$の近くに重みが集まる。自己活性化の強い遺伝子ほど、漏れの大きさが定常分布を大きく左右する。台は$[a_0,1]$で、$y<a_0$には定常状態では確率がない。
+
+\section{切り替えの速さと峰の数}\label{sec:03-peaks}
+
+同じ速度の式でも、切り替えの速さで峰の数が変わる。$F_g=g-y$で、率を
+\[
+\lambda_0=\kappa(c+sy^2),\qquad\lambda_1=\kappa\{c+s(1-y)^2\}\qquad(c,s>0)
+\]
+とする。$y\leftrightarrow1-y$の対称性をもつ。$c>0$が自発的な切り替え、$s$が自己活性化と自己抑制の強さである。
+
+\begin{meidai}[峰の数の分類]\label{prop:03-peaks}
+(H1) $c,s,\kappa>0$。定常密度は$m(y)\propto\{y(1-y)\}^{\kappa c-1}e^{-\kappa s\,y(1-y)}$で、次のように分かれる。(i) $\kappa c\le1$のとき、内部の峰はなく、両端が峰（$\kappa c<1$で発散、$\kappa c=1$で有限の極大）。(ii) $0<c-1/\kappa<s/4$のとき、内部の峰が2つで、$y(1-y)=(c-1/\kappa)/s$の2点。(iii) $c-1/\kappa\ge s/4$のとき、内部の峰が$y=\frac12$の1つ。一方、速い極限の式$\dot y=\pi_1(y)-y$の安定な平衡点は、$c<s/4$なら2つ、$c\ge s/4$なら1つ（$y=\frac12$）である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(B1)、(B2)は$\lambda_0(0)=\lambda_1(1)=\kappa c>0$から成り立つ。$h'/h=\lambda_0/y-\lambda_1/(1-y)$を積分すると$h\propto\{y(1-y)\}^{\kappa c}\exp\{\kappa s(y^2+(1-y)^2)/2\}\propto\{y(1-y)\}^{\kappa c}e^{-\kappa s\,y(1-y)}$で、$m=h(1/y+1/(1-y))=h/\{y(1-y)\}$である。$v=y(1-y)$は$(0,\frac12)$で増加し、$(0,\frac14]$をとる。$\frac{\dd}{\dd v}\log m=(\kappa c-1)/v-\kappa s=\kappa(c-1/\kappa-sv)/v$なので、$(0,\frac12)$での$m'$の符号は$c-1/\kappa-sv$の符号である。(i)では常に負、(ii)では$v<v_*=(c-1/\kappa)/s$で正、その後は負、(iii)では$sv<s/4\le c-1/\kappa$で正。対称性から(i)〜(iii)が出る。速い極限は$(\lambda_0+\lambda_1)(\pi_1-y)=\lambda_0(1-y)-\lambda_1y=\kappa(1-2y)(c-sv)$の符号で決まる。$c<s/4$では$v=c/s$の2点と$\frac12$の3つの平衡点があり、両側が安定。$c\ge s/4$では$\frac12$だけである。
+\end{proof}
+
+内部の峰の位置は$c$ではなく$c-1/\kappa$で決まり、切り替えが遅いほど速い極限の平衡点からずれる。このずれは、状態依存の雑音が峰を固定点から動かすことと同じ種類の現象である。\cref{fig:03-compare}は、$s=4$で、$c=2$（速い極限は単安定）の$\kappa=0.25,0.7,8$と、$c=0.5$（双安定）の$\kappa=8$を、次の3つで比べる。分子数を数えるモデル（化学マスター方程式、chemical master equation、CME。合成率$\Omega$、$\Omega=60$。定常分布は有限状態射影（MB2第7章）で数値的に解き、切る位置を広げても全変動の差が$10^{-8}$未満であることを確かめた）、PDMP（閉じた形）、速い極限の安定な平衡点（赤の破線）。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\linewidth]{第1版/figs/ch03_compare.pdf}
+\caption{定常分布の比較。灰色はCME（$n/\Omega$のヒストグラム）、青はPDMPの密度、赤の破線は速い極限の安定な平衡点。(a)$c=2$、$\kappa=0.25$。(b)$c=2$、$\kappa=0.7$。(c)$c=2$、$\kappa=8$。(d)$c=0.5$、$\kappa=8$。$s=4$。}\label{fig:03-compare}
+\end{figure}
+
+(b)は、速い極限が単安定でもPDMPに内部の峰が2つある例である。(c)の$\kappa=8$では峰は1つになる。CMEは分子が少ないゆらぎを含むので、PDMPより広がり、また合成の雑音が量に比例するので、対称性$y\leftrightarrow1-y$が崩れる（低い側の峰が高い）。CMEはこの分解の雑音を含むため、PDMPと一致するのは$\Omega\to\infty$の極限である（定数の率では\cref{thm:03-tele}で示した。率が$y$によるこの場合の極限は、この章では示していない）。
+
+\subsection{速い切り替えでも、稀な遷移は拡散近似では表せない}
+\cref{thm:03-feedback}の式で$\lambda_g=\kappa\ell_g$とおくと、$m\propto(1/F_1+1/\abs{F_0})e^{-\kappa V}$で、$V'=\ell_1/F_1-\ell_0/\abs{F_0}=-\bar F(\ell_0+\ell_1)/(\abs{F_0}F_1)$である（$\bar F(\ell_0+\ell_1)=\ell_0F_1+\ell_1F_0$）。一方、\cref{eq:03-D}の拡散近似の定常密度の指数は$V_{\mathrm D}'=-\bar F(\ell_0+\ell_1)/(\pi_0\pi_1\Delta^2)$である。$\bar F=0$の点では$\abs{F_0}=\pi_1\Delta$、$F_1=\pi_0\Delta$なので$\abs{F_0}F_1=\pi_0\pi_1\Delta^2$となり、$V'=V_{\mathrm D}'=0$で$V''=V_{\mathrm D}''$である。平衡点の近くのガウス型のゆらぎは一致するが、離れた所では$V\ne V_{\mathrm D}$で、2つの井戸の間の移りやすさの指数$\kappa V$を拡散近似では正しく出せない（\cref{enshu:03-C2}で定数の率の場合を厳密に比べる）。準ポテンシャルと脱出の理論はPR5第12章、遷移率はMB3第5章（予定）で扱う。
+
+\section{定常分布から何が分かるか}\label{sec:03-ident}
+
+データとして、定常状態の多数の細胞の$y=\delta x/k$（あるいは分子数）が得られたとする。\cref{thm:03-beta}の母数について何が分かるだろうか。
+
+\begin{meidai}[定常分布は時間の尺度を含まない]\label{prop:03-scale}
+(H1) $k_{\mathrm{on}},k_{\mathrm{off}},\delta,k>0$とする。(1) 4つの率をすべて$s>0$倍しても、$x$の定常分布は変わらない。(2) $\rho=k/\delta$が既知なら、$Y=x/\rho$の定常分布は$(\alpha,\beta)$を一意に定める。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(1) \cref{thm:03-beta}の定常分布は$\alpha=k_{\mathrm{on}}/\delta$、$\beta=k_{\mathrm{off}}/\delta$と$\rho$だけで決まり、どれも$s$倍で変わらない。(2) $p=\E Y=\alpha/(\alpha+\beta)$、$\Var Y=p(1-p)/(\alpha+\beta+1)$なので
+\[
+\nu=\alpha+\beta=\frac{p(1-p)}{\Var Y}-1,\qquad\alpha=p\nu,\qquad\beta=(1-p)\nu
+\]
+と解ける。$0<\Var Y<p(1-p)$はこの定常分布で常に成り立つ。
+\end{proof}
+
+観測した平均$\bar y$と分散$s_y^2$で置き換えれば、$\hat\nu=\bar y(1-\bar y)/s_y^2-1$、$\hat\alpha=\bar y\hat\nu$、$\hat\beta=(1-\bar y)\hat\nu$がモーメント推定量である（$s_y^2<\bar y(1-\bar y)$のときだけ正になる）。これは統計検定でおなじみのベータ分布のモーメント法そのもので、前提は定常性と、細胞が独立で、母数が共通なことである。
+
+\begin{reidai}\label{reidai:03-moment}
+多数の細胞で$\bar y=0.4$、$s_y^2=0.04$だった。定常モデルを仮定して$\alpha,\beta$を推定せよ。分解率が$\delta=0.5$（1/時間）と別の実験で分かっているとき、切り替え率を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:03-moment}
+$\hat\nu=0.4\times0.6/0.04-1=5$、$\hat\alpha=2$、$\hat\beta=3$。$\hat k_{\mathrm{on}}=\hat\alpha\delta=1.0$、$\hat k_{\mathrm{off}}=\hat\beta\delta=1.5$（1/時間）。定常分布だけからは$\delta$が決まらないので、ここで外の情報が要った。
+\end{kaitou}
+
+時間の尺度は、同じ細胞を追う時系列か、細胞間の相関の時間依存から分かる。\cref{enshu:03-B2}の自己共分散は、分解の時間$1/\delta$と切り替えの時間$1/(k_{\mathrm{on}}+k_{\mathrm{off}})$の両方の指数をもつので、時間の単位が決まる。一方、(2)の推定にはモデルの仮定が全部入っている。分子数の観測では、ポアソンのゆらぎ（\cref{sec:03-telegraph}）、測定で分子を取りこぼす効率（MB2命題5.23は、取りこぼしと合成の速さが区別できないことを示す）、細胞ごとの母数の違い、細胞周期が同じ分散に入る。ファノ因子や分散が大きいことだけから切り替えの存在を結論できない。MB3第8章（予定）がこの識別の問題を扱う。
+
+\section{数値実験}\label{sec:03-num}
+
+\cref{thm:03-beta,thm:03-fast,thm:03-feedback}を、切り替えの時刻を直接作る方法（時間刻みなし）で確かめた。基準は実行前に決め、独立な3つの乱数の流れ（元のシード$20261226$）を使った（\texttt{verify/sim\_ch03.py}）。(1) $\alpha=0.5$、$\beta=1.5$の$\E Y,\E Y^2,\Prob(Y<0.1)$（時刻$12$）はベータ分布の値と標準誤差の範囲で一致した。(2) 固定刻みで近似すると、定常分散は厳密値$0.0625$でなく、刻み$0.05$で$0.0615$、$0.025$で$0.0620$（この離散の連鎖の分散は式で出せ、数値はその値と一致した）。刻みを半分にすると偏りは約半分になった。(3) $p=0.3$、$\nu=10,40,160$の$\E e_T^2$は厳密値と一致し、$\E\sup e^2\cdot\nu$は$0.46$、$0.61$、$0.68$で、上界の範囲にあった。(4) 対称な族の$c=2$、$s=4$、$\kappa=0.7$で$\E(Y-\frac12)^2$と$\Prob(Y<0.2)$が一致した。一致は証明の代わりではなく、誤りを探すための検査である。
+
+\section{演習}\label{sec:03-ex}
+
+\begin{enshu}\label{enshu:03-A1}\Nan{A}（目安5分。道具：\cref{thm:03-beta}）\quad
+遺伝子は率$k_{\mathrm{on}}=1$でオフからオンに、率$k_{\mathrm{off}}=3$でオンからオフに切り替わり、産物は$\dot x=10G-x$（分解率$\delta=1$）に従う。定常状態の$x$の平均と標準偏差を求め、分布の形（峰と発散）を述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-A2}\Nan{A}（目安10分。道具：\cref{tab:03-shape}）\quad
+$k_{\mathrm{on}}=0.5$、$k_{\mathrm{off}}=2$、$\delta=1$の定常分布の形を述べよ。$\delta$を$2$倍にすると形はどう変わるか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-A3}\Nan{A}（目安10分。道具：\cref{sec:03-telegraph}の分散の分解）\quad
+$\alpha=0.5$、$\beta=1.5$、$\rho=40$の定常なテレグラフモデルで、分子数$N$の平均、ファノ因子、切り替えに由来する分散を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-A4}\Nan{A}（目安5分。道具：定常分散）\quad
+$p=1/4$とする。定常状態の$Y$の標準偏差を$0.05$以下にする$\nu$の範囲を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-B1}\Nan{B}（目安20分。道具：ベータ分布の平均）\quad
+\cref{thm:03-beta}の定常状態で、$\E[Y\mid G=1]-\E[Y\mid G=0]$を求め、$\Cov(G,Y)$を$p$と$\nu$で表せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-B2}\Nan{B}（目安30分。道具：$\E[G_s-p\mid\mathcal F_0]$、定数変化法）\quad
+定常状態の$Y$の自己共分散$C(t)=\Cov(Y_0,Y_t)$（$\nu\ne1$）を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-B3}\Nan{B}（目安20分。道具：\cref{thm:03-beta}、変数の置き換え）\quad
+漏れのある遺伝子で、オフのとき$\dot y=a_0-y$、オンのとき$\dot y=a_1-y$（$0\le a_0<a_1$）、率は定数$\alpha,\beta>0$とする。定常分布を求め、台と$y$の平均と分散を述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-B4}\Nan{B}（目安30分。道具：生存確率の積分）\quad
+$\dot y=G-y$、$\lambda_0(y)=cy$、$\lambda_1=b$（$c,b>0$）とする。(1) 流れが$0$の定常密度の候補を書き、密度にならないことを示せ。(2) 点$(y,g)=(0,0)$が定常であることを示せ。(3) 率を$\lambda_0(y)=cy^2$に変えたとき、時刻$0$にオフで$y_0$の細胞が二度とオンにならない確率を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-B5}\Nan{B}（目安20分。道具：\cref{thm:03-feedback}）\quad
+$\dot y=G-y$、率$\lambda_0=\kappa\ell_0(y)$、$\lambda_1=\kappa\ell_1(y)$（(B2)を満たす）の定常密度$m$の内部の停留点が満たす式を作り、定数の率の場合に\cref{tab:03-shape}の峰の位置を得ることを確かめよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-C1}\Nan{C}（目安60分。道具：\cref{thm:03-crit}の必要性、帰納法、モーメントによる分布の決定）\quad
+定数の率$\alpha,\beta>0$、$\dot y=G-y$の任意の定常分布$\mu$について、$a_n=\E_\mu Y^n$、$b_n=\E_\mu[GY^n]$の漸化式を$\int Lf\,\dd\mu=0$から作り、$a_n=\prod_{i=0}^{n-1}(\alpha+i)/(\alpha+\beta+i)$を示せ。これを使って定常分布がただ1つであることの別の証明を与えよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-C2}\Nan{C}（目安90分。道具：ガンマ分布による表示、中心極限定理、スターリングの公式）\quad
+$\alpha=p\nu$、$\beta=(1-p)\nu$（$0<p<1$固定）とする。(1) $\sqrt\nu\,(Y-p)$が$\nu\to\infty$で$\mathrm N(0,p(1-p))$に法則収束することを示せ。(2) $0<y<1$で$-\nu^{-1}\log m_\nu(y)$の極限を求めよ。(3) \cref{sec:03-noise}の拡散近似の定常密度で同じ極限を求め、比べよ。スターリングの公式$\log\Gamma(x)=x\log x-x+O(\log x)$は使ってよい。
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-D1}\Nan{D}（目安数時間以上。道具：\cref{thm:03-feedback}、計算機実験）\quad
+定常状態の$y$の分布だけから、フィードバックの率$\lambda_0(y),\lambda_1(y)$をどこまで決められるかを調べよ。同じ定常密度を与える$(\lambda_0,\lambda_1)$の組を作り、時系列のどんな量を加えれば区別できるかを考えよ。
+\end{enshu}
+
+\begin{summarybox}
+\begin{itemize}[leftmargin=*]
+\item 切り替えの時刻にだけ偶然が入り、間は微分方程式に従う過程がPDMPである。$I$が不変で、$F_g,\lambda_g$が$C^1$級なら、生成作用素は流れと切り替えの和で、定常分布は「すべての$C^1$級$f$で$\int Lf=0$」と同値である。
+\item 定数の率$\alpha,\beta>0$（$F_g=g-y$）では、定常分布は$\Be(\alpha,\beta)$でただ1つであり、どの初期分布からも法則収束する。分子数のモデルは、合成率が大きい極限（$\alpha,\beta$固定）でこれに収束する。
+\item 二峰性と双安定性は、どちら向きにも含意しない。端の発散と内部の峰は区別する。
+\item (A1)が成り立ち、率が$\lambda_g=\kappa\ell_g$で$\ell_g$が$0$以上の$C^1$級、$\ell_0+\ell_1\ge\ell_{\min}>0$なら、有限時間で平均の方程式に$L^2$で$O(\kappa^{-1/2})$の誤差で近づく。ゆらぎの係数は$\lambda_0\lambda_1(F_1-F_0)^2/(\lambda_0+\lambda_1)^3$（形式的導出）で、定数の率では定常分散$p(1-p)/(\nu+1)$と首位の次数で一致する。
+\item 1次元の2状態では、(B1)、(B2)の下で定常密度が流れ$0$の式で書ける。端で率が$0$だと密度がなくなることがある。
+\end{itemize}
+\end{summarybox}
+
+\begin{linkbox}[ほかの章・冊との接続]
+分子数のモデルはMB2第5章、有限状態射影はMB2第7章、分子が多い極限とPDMPはMB2第8章の命題8.9（オン・オフは平均化されない）、稀な遷移はMB2第10章とPR5第11、12章にある。地形の定義はMB3第4章（予定）、状態の間の遷移の速さは第5章（予定）で扱う。非平衡の切り替えの熱力学は\cite{faggionato2009}が扱う。切り替えの雑音と有限分子数の雑音を含む近似は\cite{kepler2001}にある。
+\end{linkbox}
