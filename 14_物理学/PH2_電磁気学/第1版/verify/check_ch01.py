@@ -181,4 +181,50 @@ x, t, h = 0.2, 0.5, 1e-5
 close((f(x + h - t) - f(x - h - t)) / (2 * h), -(f(x - t - h) - f(x - t + h)) / (2 * h), 1e-8)
 assert f(0.5) == 0 and f(x - t) != 0
 
+# 反例(H3): 面の上下で一様な接線電場。長方形の周回積分は0でなく、円柱の流束は0
+a_, L_ = 0.7, 1.3
+assert np.isclose(abs(-a_ * L_ - a_ * L_), 2 * a_ * L_)
+assert np.allclose(np.cross([0, 0, 1], np.array([-a_, 0, 0]) - np.array([a_, 0, 0])), [0, -2 * a_, 0])
+assert abs(integrate.quad(lambda th: -a_ * np.cos(th), 0, 2 * np.pi)[0]) < 1e-12
+
+
+# 演習1.10: 導体を入れた板の間。厳密解、差分法、1%の境界
+def err_exact(a, b):
+    Kl = a * np.sqrt(1 + 1j / b)
+    xi = np.linspace(0, 1, 2001)
+    return np.max(np.abs(np.sin(Kl * xi) / np.sin(Kl) - xi))
+
+
+def fd_solution(a, b, n):
+    h = 1.0 / n
+    K2 = a * a * (1 + 1j / b)
+    M = np.diag(np.full(n - 1, -2 / h**2 + K2)) + np.diag(np.full(n - 2, 1 / h**2), 1) + np.diag(np.full(n - 2, 1 / h**2), -1)
+    rhs_ = np.zeros(n - 1, complex)
+    rhs_[-1] = -1 / h**2
+    return np.arange(1, n) * h, np.linalg.solve(M, rhs_)
+
+
+for a, b in ((0.39, 100), (0.33, 1), (0.04, 0.01), (1.0, 0.1)):
+    Kl = a * np.sqrt(1 + 1j / b)
+    es = []
+    for n in (50, 100):
+        xi, F = fd_solution(a, b, n)
+        es.append(np.max(np.abs(F - np.sin(Kl * xi) / np.sin(Kl))))
+    assert es[1] < 1e-3 and 1.8 < np.log2(es[0] / es[1]) < 2.2, (a, b, es)
+for b in (1e-3, 1e-2, 0.1, 1.0, 10.0, 100.0):
+    lo, hi = 1e-5, 1.5
+    for _ in range(50):
+        mid = 0.5 * (lo + hi)
+        lo, hi = (mid, hi) if err_exact(mid, b) < 0.01 else (lo, mid)
+    approx = np.sqrt(0.09 * np.sqrt(3)) * (1 + 1 / b**2) ** -0.25
+    close(lo, approx, 0.02)
+    # 境界の外側（大きい a）に誤差1%以下の離れた領域がないことを格子で確かめる
+    assert all(err_exact(a, b) > 0.01 for a in np.linspace(1.02 * lo, 10, 400))
+assert all(err_exact(a, 1e8) > 0.01 for a in np.linspace(0.41, 10, 400))
+close(np.sqrt(0.09 * np.sqrt(3)), 0.39, 0.02)
+close(np.sqrt(0.06), 0.245, 0.01)
+
+# 身近な大きさ（神経）と例の直線の解
+close(4e-7 * np.pi * 1 * 2 * np.pi * 1e3 * 1, 8e-3, 0.02)
+
 print("check_ch01: all passed")

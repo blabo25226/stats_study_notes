@@ -32,6 +32,8 @@ for ax, T, h in ((axs[0], 20, 0.02), (axs[1], 400, 0.05)):
     ax.plot(0, 0, "ko", ms=3)
     ax.set_title(f"時間 {T}")
     ax.set_aspect("equal", "datalim")
+    ax.set_xlabel(r"$x\,/\,(v_0/D_r)$")
+    ax.set_ylabel(r"$y\,/\,(v_0/D_r)$")
 axs[0].legend(frameon=False, fontsize=7)
 fig.tight_layout()
 fig.savefig(OUT / "fig11_traj.pdf")

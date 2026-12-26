@@ -130,12 +130,13 @@ def main():
     ok &= p1 > 1e3 and p2 <= 2
 
     figs = pathlib.Path(__file__).resolve().parent.parent / "figs"
+    plt.rcParams.update({"font.family": "Yu Gothic", "pdf.fonttype": 42})
     fig, ax = plt.subplots(figsize=(6.0, 2.5))
-    ax.semilogy(ts, np.maximum(good, 1e-17), label="rho updated by the discrete continuity equation")
-    ax.semilogy(ts, np.maximum(bad, 1e-17), "--", label="rho frozen (continuity violated)")
-    ax.set_xlabel("t")
-    ax.set_ylabel("max |div E - rho|")
-    ax.set_ylim(1e-17, 1e3)
+    ax.semilogy(ts, np.maximum(good, 1e-17), label=r"$\rho$を差分の連続の式で更新")
+    ax.semilogy(ts, np.maximum(bad, 1e-17), "--", label=r"$\rho=0$のまま（連続の式を破る）")
+    ax.set_xlabel(r"時刻 $t$")
+    ax.set_ylabel(r"$\max\,|\nabla\cdot E-\rho|$（差分）")
+    ax.set_ylim(1e-17, 1e2)
     ax.legend(fontsize=7)
     fig.tight_layout()
     fig.savefig(figs / "ch01_gauss.pdf")

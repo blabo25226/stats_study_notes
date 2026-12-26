@@ -248,5 +248,51 @@ Lphi = Q @ x
 chk("bdry interior Lphi=0", Lphi[1:-1], np.zeros(n - 2), 1e-6)
 chk("bdry term", -2 * np.mean(x * Lphi), 1, 1e-2)
 
+# thm:25-response の後の例（一様な引き直し）: 格子で定常分布を直接解いて主要項と比べる
+n = 200
+x = (np.arange(n) + 0.5) / n
+b_, g_ = np.sin(3 * x) + x, x**2
+lead = -np.mean(b_ * (g_ - g_.mean()))
+for d in [1e-4, -1e-4]:
+    Q = (1 + d * b_)[:, None] * (np.full((n, n), 1 / n) - np.eye(n))
+    chk("redraw response", (stat(Q) @ g_ - g_.mean()) / d, lead, 1e-4)
+
+# thm:25-initial の後の例: N(m, s^2) の密度が L^2(N(0,v)) に入る条件 s^2 < 2v
+v, m, s = 1.0, 0.7, 1.2
+l2 = integrate.quad(lambda y: np.exp(-(y - m)**2 / s**2 + y**2 / (2 * v)) * np.sqrt(2 * np.pi * v)
+                    / (2 * np.pi * s**2), -60, 60)[0]
+closed = np.sqrt(v) / s**2 * np.sqrt(1 / (2 * (1 / s**2 - 1 / (2 * v)))) * np.exp(-m**2 / s**2 + m**2 / s**4 / (1 / s**2 - 1 / (2 * v)))
+chk("initial density L2", l2, closed, 1e-6)
+
+# 演習 D3 の手引き: U=cos x、エルミート関数とフーリエ級数で -L phi = v を解き、大きい摩擦の値を見る
+def kramers(gam, K=12, N=12):
+    ks = np.arange(-K, K + 1)
+    nk = len(ks)
+    dx = np.diag(1j * ks)
+    up = np.zeros((nk, nk))  # exp(ix) を掛ける行列
+    for i in range(nk - 1):
+        up[i + 1, i] = 1
+    dU = -(up - up.T) / 2j  # U' = -sin x
+    L = np.zeros((N * nk, N * nk), complex)
+    for j in range(N):  # He_j(v)/sqrt(j!) の係数
+        sl = slice(j * nk, (j + 1) * nk)
+        L[sl, sl] += -gam * j * np.eye(nk)
+        if j + 1 < N:
+            nx = slice((j + 1) * nk, (j + 2) * nk)
+            # v d_x - U' d_v
+            L[nx, sl] += np.sqrt(j + 1) * dx
+            L[sl, nx] += np.sqrt(j + 1) * (dx - dU)
+    rhs = np.zeros(N * nk, complex)
+    rhs[nk + K] = 1  # v = He_1
+    phi = np.linalg.lstsq(-L, rhs, rcond=None)[0]
+    y = np.linspace(0, 2 * np.pi, 400, endpoint=False)
+    w = np.exp(-np.cos(y))
+    w /= w.mean()
+    phi1 = np.exp(1j * np.outer(y, ks)) @ phi[nk:2 * nk]
+    return float(np.mean(w * phi1).real)
+
+
+chk("D3 large friction", 100 * kramers(100.0), 1 / i0(1)**2, 1e-3)
+
 print(f"ok={n_ok} fail={n_fail}")
 sys.exit(1 if n_fail else 0)

@@ -89,7 +89,7 @@ def main():
     (FIGS / "ch25_table.tex").write_text("\n".join(lines) + "\n", encoding="utf-8")
     plt.rcParams.update({"font.size": 9})
     fig, ax = plt.subplots(figsize=(6, 3.0))
-    for snap, lab, st in ((res[1], r"$x_0=\pi$", "o-"), (res[2], r"$x_0=0$", "s--")):
+    for snap, lab, st in ((res[1], r"$x_0=\pi_\circ$", "o-"), (res[2], r"$x_0=0$", "s--")):
         ax.plot(CHECK_TIMES, [np.var(snap[t], ddof=1) / (2 * t) for t in CHECK_TIMES], st, ms=3, label=lab)
     ax.axhline(th, color="k", ls=":", label=r"$D_{\rm eff}$")
     ax.set_xscale("log")

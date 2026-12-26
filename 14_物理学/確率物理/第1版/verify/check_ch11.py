@@ -246,4 +246,42 @@ L, q1, q2 = v0 / th, l1 / th, l2 / th
 close(mean, L * (l2 - l1) / (l1 + l2), 1e-10, "C2 mean")
 close(second - mean**2, 4 * L**2 * q1 * q2 / ((q1 + q2) ** 2 * (q1 + q2 + 1)), 1e-10, "C2 var")
 
+# --- 演習 D1: D_r=0 の畳み込み。中央が谷になる境目は R^2 = 2 sigma^2
+from scipy.special import i0e
+
+
+def p_ring(r, R):  # sigma = 1、定数倍を除く
+    return np.exp(-(r - R) ** 2 / 2) * i0e(r * R)
+
+
+for R, valley in [(0.9, False), (1.1, False), (1.3, False), (1.4, False), (1.43, True), (1.5, True)]:
+    assert (p_ring(0.05, R) > p_ring(0.0, R)) == valley, ("D1", R)
+
+# --- 整流の図の説明: U の微分、f の符号の割合、停止点
+z = np.linspace(0, 2 * np.pi, 200001)
+g = np.cos(z) + 0.5 * np.cos(2 * z)
+assert np.max(np.abs(np.gradient(np.sin(z) + 0.25 * np.sin(2 * z), z) - g)) < 1e-6
+assert abs(np.mean(g > 0) - 0.38) < 0.005
+assert abs(np.cos(0.604) + 0.5 * np.cos(1.208) - 1) < 2e-3
+
+# --- 演習 B5: 速度の符号と区間
+f5 = lambda x: 2 * np.sin(2 * np.pi * x)  # v0 = ell = 1
+assert f5(-0.25) + 1 < 0 and f5(0.25) - 1 > 0
+close(f5(5 / 12), 1.0, 1e-12)
+close(f5(7 / 12), -1.0, 1e-12)
+
+# --- 演習 C3: (-1)^n C^(n)(0) の符号（指数の和は厳密に微分できる）
+def derivs(th, tau, Dt, Da, n):
+    if abs(th * tau - 1) < 1e-12:
+        k = Da / (2 * th)
+        return th**n * (Dt / th + k - n * k)
+    a = Dt / th + Da / (th * (1 - th**2 * tau**2))
+    b = -Da * tau / (1 - th**2 * tau**2)
+    return a * th**n + b * tau ** (-n)
+
+
+for th, tau, Dt, Da in [(1, 0.5, 1, 0.01), (1, 1, 1, 0.1), (2, 1, 1, 0.5), (2, 1, 1, 2.9), (2, 1, 1, 3.1), (3, 1, 0.5, 10)]:
+    cm = all(derivs(th, tau, Dt, Da, n) >= 0 for n in range(60))
+    assert cm == (th * tau > 1 and Da <= ((th * tau) ** 2 - 1) * Dt), ("C3", th, tau, Da)
+
 print("check_ch11: all passed; numpy", np.__version__, "scipy", scipy.__version__)

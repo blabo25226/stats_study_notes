@@ -6062,6 +6062,754 @@ $K_j<\infty$と$\log t\le t-1$から$\log(p_j/p_0)$は$P_0$-可積分で、大�
 \par\smallskip\noindent\textbf{採点基準}（10点）：比の式2点、可積分性の確認と大数の法則3点、$\Pi_n(\theta_{j^*})\to1$の結論3点、(2)の例と理由2点。
 \end{kaitou}
 
+% ===== ch16.tex =====
+\chapter{情報量規準、モデル選択、選択後の推論}\label{ch:16}
+
+\begin{goalbox}
+\begin{enumerate}
+\item 最大対数尤度が新しい観測への当てはまりを過大に見積もる量を、当てはめに使ったデータの側と新しいデータの側に分けて導き、AICとTICの罰則を仮定つきで説明できる。
+\item 周辺尤度のラプラス近似からBICを$O_p(1)$の誤差まで証明し、何を近似していて何を捨てたかを言える。
+\item 候補が有限個で正則な場合のBICの一致性と、AICが大きいモデルを選ぶ確率の極限を、尤度比の定理から導ける。この2つが崩れる場面を例で示せる。
+\item 同じデータでモデルを選んで推論するときは、まず推測の対象を決め、標本分割、選択を条件とする推論、同時推論の3つが何を保証するかを区別できる。
+\item 予備検定、変数選択、最大値の選択で、名目の水準や被覆率がどれだけ崩れるかを計算できる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad \cref{ch:09}、\cref{ch:10}（\cref{thm:10-z,kei:10-miss,kei:10-sand,lem:10-slutsky}）、\cref{ch:13}（\cref{thm:13-wilks,prop:13-suff}）、\cref{ch:14}（\cref{thm:14-mixture,kei:14-weights}）、\cref{ch:15}（\cref{thm:15-bvm}）。PR2の第4章、第7章から第9章。正規回帰の最小二乗法と$t$分布、$F$分布。ML1第6章（交差検証と、選択を含む手順の評価）。16.6節は、凸関数の微分（片側微分）のほかは線形代数と正規分布だけで読める。
+
+\needspace{6\baselineskip}
+\noindent\textbf{証明なしに使う定理}
+\begin{enumerate}[label=(K\arabic*),leftmargin=*]
+\item 大数の弱法則・強法則（PR2 定理5.10）、多次元の中心極限定理（PR2 定理8.20）、連続写像定理（PR2 定理7.10）、分布収束と期待値（PR2 定理4.20：分布収束する列が一様可積分なら期待値が収束する）。
+\item トネリの定理・フビニの定理（PR1 定理6.11、6.12）、優収束定理（PR1 定理5.16）。
+\item 同時に正規分布に従うベクトルは、無相関なら独立である（PR2 定理9.6）。正規ベクトルの線形変換は正規分布に従う（PR2 系9.3）。
+\end{enumerate}
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{この章の記号}\label{tab:16-symbols}
+\begin{tabular}{L{38mm}L{112mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$P$、$p$ & 1観測の真の分布とその密度。モデルに入らなくてもよい \\
+$p_\theta$、$\theta^*$ & モデルの密度と、$M(\theta)=P\log p_\theta$を最大にする擬似真値 \\
+$\ell_n(\theta)$、$\hat\theta_n$ & 対数尤度$\sum_{i\le n}\log p_\theta(X_i)$と推定量 \\
+$s$、$\Delta_n$ & $\theta^*$でのスコア$\nabla_\theta\log p_{\theta^*}$と、$n^{-1/2}\sum_i s(X_i)$ \\
+$A$、$B$ & $A=-P\nabla^2_\theta\log p_{\theta^*}$、$B=P(ss\transp)$（\cref{kei:10-miss}と同じ） \\
+$k$、$\kappa$ & 母数の数と、$\kappa=\operatorname{tr}(A^{-1}B)$ \\
+$m_n$、$\Pi_n$ & 周辺尤度と事後分布（\cref{ch:15}と同じ） \\
+$\hat\ell_j$、$k_j$ & 候補モデル$j$の最大対数尤度（上限）と母数の数 \\
+$Y$、$X$、$\mu$ & 16.6節の応答ベクトル、固定した計画行列、$\mu=E[Y]$（16.6節の$\mu$は支配測度ではない） \\
+$\beta_{j\cdot M}$ & 部分モデル$M$の中での$j$番目の係数の目標値（\cref{def:16-target}） \\
+$\lambda$ & 16.6節のLassoの罰則の強さ \\
+$\Phi$、$\varphi$、$z_\alpha$ & 標準正規の分布関数、密度、上側$100\alpha\%$点。$\varphi_m$は検定関数 \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\section{当てはまりのよさと、次の観測でのよさ}\label{sec:16-why}
+
+多項式の次数を選ぶ場面を考える。次数を上げるほど残差は小さくなり、最大対数尤度は大きくなる。入れ子のモデル（小さいモデルが大きいモデルの一部）では、大きいモデルの最大対数尤度は必ず小さいモデル以上だから、最大対数尤度で選べばいつも一番大きいモデルになる。欲しいのは、手元のデータへの当てはまりではなく、同じ分布から来る\emphx{新しい}観測への当てはまりである。
+
+設定を固定する。$X_1,X_2,\dots$は独立に分布$P$（密度$p$、支配測度は$\sigma$有限）に従う。モデルは$\{p_\theta:\theta\in\Theta\}$、$\Theta\subset\R^k$で、$(x,\theta)\mapsto p_\theta(x)$は可測とする。$X'_1,\dots,X'_n$を$X^n$と独立な新しい標本とすると、当てはめた$p_{\hat\theta_n}$の新しい標本での対数尤度の期待値は、$\hat\theta_n$を固定して計算して$nM(\hat\theta_n)$である（$M(\theta)=P\log p_\theta$）。$M(\theta)$が大きいほど$p_\theta$はカルバック・ライブラー情報量の意味で$p$に近い。$nM(\hat\theta_n)$は観測できないので、観測できる$\ell_n(\hat\theta_n)$から見積もる。
+
+\cref{fig:16-two}に仕組みを描いた。$\hat\theta_n$は実線の経験的な目的関数$M_n=\ell_n/n$の頂点にあり、真の目的関数$M$の頂点$\theta^*$からずれている。当てはめたデータで測ると$M_n(\hat\theta_n)\ge M_n(\theta^*)$で、頂点の高さだけ\emph{高く}見える。新しいデータで測ると$M(\hat\theta_n)\le M(\theta^*)$で、ずれた分だけ\emph{低く}なる。2つの差は、あとで見るように正則な場合にはほぼ同じ大きさで、それぞれ$k/(2n)$（モデルが真のとき）になる。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=2.4cm,y=1.3cm,every node/.style={font=\small}]
+\draw[-{Stealth}] (-1.9,0)--(2.1,0) node[right]{$\theta$};
+\draw[bkblue,thick,domain=-1.55:1.55,samples=60] plot (\x,{2.2-0.8*\x*\x});
+\draw[bkred,thick,densely dashed,domain=-0.95:2.05,samples=60] plot (\x,{2.65-0.8*(\x-0.6)*(\x-0.6)});
+\draw[densely dotted] (0,0)node[below]{$\theta^*$}--(0,2.65);
+\draw[densely dotted] (0.6,0)node[below]{$\hat\theta_n$}--(0.6,2.65);
+\fill[bkblue] (0,2.2) circle(1.5pt);
+\fill[bkblue] (0.6,1.912) circle(1.5pt);
+\fill[bkred] (0,2.362) circle(1.5pt);
+\fill[bkred] (0.6,2.65) circle(1.5pt);
+\draw[bkred,thick,{Stealth}-{Stealth}] (-0.12,2.362)--(-0.12,2.65) node[midway,left]{$M_n(\hat\theta_n)-M_n(\theta^*)$};
+\draw[bkblue,thick,{Stealth}-{Stealth}] (0.72,1.912)--(0.72,2.2) node[midway,right]{$M(\theta^*)-M(\hat\theta_n)$};
+\node[bkblue] at (-1.5,0.55) {$M$};
+\node[bkred] at (1.75,1.2) {$M_n$};
+\end{tikzpicture}
+\caption{2種類の偏り。実線は$M(\theta)=P\log p_\theta$、破線は標本の目的関数$M_n=\ell_n/n$（模式図。上下の位置のずれは偶然の揺らぎで、期待値は$0$）。赤の矢印が当てはめたデータでの過大評価、青の矢印が新しいデータでの過小評価にあたる。}
+\label{fig:16-two}
+\end{figure}
+
+\section{最大対数尤度の偏りと、AIC・TIC}\label{sec:16-aic}
+
+\begin{teiri}[偏りの分解]\label{thm:16-bias}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $X_i$は独立に$P$に従う。$\theta^*$は$\Theta$の内点で、$M(\theta^*)$は有限。
+\item $\theta^*$でスコア$s$が定まり、$Ps=0$、$B=P(ss\transp)$は有限、$A$は正定値の対称行列。
+\item 確率的に有界な（$O_p(1)$の）確率変数の列$h_n$で$\theta^*+h_n/\sqrt n\in\Theta$となる確率が$1$に行くものについて
+\[
+\ell_n(\theta^*+h_n/\sqrt n)-\ell_n(\theta^*)=h_n\transp\Delta_n-\tfrac12h_n\transp Ah_n+o_p(1),\qquad
+n\{M(\theta^*+h_n/\sqrt n)-M(\theta^*)\}=-\tfrac12h_n\transp Ah_n+o_p(1).
+\]
+\item $\hat\theta_n$は確率変数で$\sqrt n(\hat\theta_n-\theta^*)=A^{-1}\Delta_n+o_p(1)$。
+\item $U_n=\ell_n(\hat\theta_n)-\ell_n(\theta^*)$と$V_n=n\{M(\theta^*)-M(\hat\theta_n)\}$は、それぞれ一様可積分。
+\end{enumerate}
+このとき$P$の下で、$\kappa=\operatorname{tr}(A^{-1}B)$として
+\[
+E[U_n]\to\frac\kappa2,\qquad E[V_n]\to\frac\kappa2,\qquad E\bigl[\ell_n(\hat\theta_n)-nM(\hat\theta_n)\bigr]\to\kappa .
+\]
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+(H1)より$s(X_i)$は独立同分布で、(H2)より平均$0$、共分散$B$である。多次元の中心極限定理（(K1)）より$\Delta_n\xrightarrow{d}Z\sim\Normal(0,B)$で、$\Delta_n=O_p(1)$である。$h_n=\sqrt n(\hat\theta_n-\theta^*)$は(H4)より$O_p(1)$で、$\theta^*+h_n/\sqrt n=\hat\theta_n\in\Theta$。(H3)に入れ、(H4)の$h_n=A^{-1}\Delta_n+o_p(1)$を使うと、$o_p(1)\cdot O_p(1)=o_p(1)$だから
+\begin{align*}
+U_n&=h_n\transp\Delta_n-\tfrac12h_n\transp Ah_n+o_p(1)=\Delta_n\transp A^{-1}\Delta_n-\tfrac12\Delta_n\transp A^{-1}\Delta_n+o_p(1)=\tfrac12\Delta_n\transp A^{-1}\Delta_n+o_p(1),\\
+V_n&=\tfrac12h_n\transp Ah_n+o_p(1)=\tfrac12\Delta_n\transp A^{-1}\Delta_n+o_p(1).
+\end{align*}
+$z\mapsto z\transp A^{-1}z/2$は連続なので、(K1)の連続写像定理と\cref{lem:10-slutsky}より、$U_n$も$V_n$も$W=\frac12Z\transp A^{-1}Z$に分布収束する。(H5)の一様可積分性と(K1)の期待値の収束より$E[U_n],E[V_n]\to E[W]$で
+\[
+E[W]=\tfrac12E\bigl[\operatorname{tr}(A^{-1}ZZ\transp)\bigr]=\tfrac12\operatorname{tr}\bigl(A^{-1}E[ZZ\transp]\bigr)=\tfrac12\operatorname{tr}(A^{-1}B).
+\]
+最後に、$\ell_n(\hat\theta_n)-nM(\hat\theta_n)=U_n+V_n+\{\ell_n(\theta^*)-nM(\theta^*)\}$で、(H1)の$M(\theta^*)$の有限性より最後の項の期待値は$0$である。
+\end{proof}
+
+\noindent 分布収束だけでは期待値の結論は出ない。(H5)はそのための仮定で、$U_n,V_n$の$1+\varepsilon$次のモーメントが一様に有界であれば成り立つ。確かめるのは一般に手間がかかるが、\cref{ex:16-mean}のように分布が$n$によらない場合はすぐに分かる。
+
+\begin{rei}[正規平均]\label{ex:16-mean}
+$X_i\sim\Normal(\theta_0,1)$、モデル$\Normal(\theta,1)$、$\hat\theta_n=\bar X$とする。$Z=\sqrt n(\bar X-\theta_0)\sim\Normal(0,1)$とおくと、$U_n=V_n=Z^2/2$が$n$によらず成り立つ。分布が$n$によらないので一様可積分で、$E U_n=EV_n=1/2$。$k=1$、$A=B=1$、偏りは$1$である。
+\end{rei}
+
+\begin{hanrei}[(H5)だけを外す]\label{cex:16-ui}
+\cref{ex:16-mean}で$\theta_0=0$とし、$P(X_1>c_n)=1/n$となる$c_n$を使って、$\hat\theta_n$を$X_1\le c_n$なら$\bar X$、$X_1>c_n$なら$b_n=1/\varphi(c_n)$とする。取り替えた事象の確率は$1/n\to0$なので、(H1)--(H4)は変わらない。一方、$\ell_n(\theta)-nM(\theta)=\theta\sum_iX_i-\frac12\sum X_i^2+\frac n2$なので、偏りは$E[\hat\theta_n\,n\bar X]$である。$E[n\bar X\ind_{\{X_1>c_n\}}]=E[X_1\ind_{\{X_1>c_n\}}]=\varphi(c_n)$（$i\ge2$の項は独立で平均$0$）より$E[b_n\,n\bar X\ind_{\{X_1>c_n\}}]=1$。残りは$E[n\bar X^2\ind_{\{X_1\le c_n\}}]\to1$（$n\bar X^2$は分布が$n$によらないので一様可積分で、除く事象の確率は$0$に行く）。合わせて偏りは$2$に行き、$k=1$と一致しない。$\hat\theta_n\to0$（確率収束）でも、まれに非常に大きい値をとる推定量の期待値は、極限分布では分からない。
+\end{hanrei}
+
+(H3)と(H4)は、正則な条件で確かめられる。第13章と同じ3階微分の上界を使う形を述べる。
+
+\begin{hodai}[(H3)と(H4)の十分条件]\label{lem:16-suff}
+次を仮定する。(R1) $\theta^*$は内点で、閉球$\bar B\subset\Theta$と$P$の零集合$N$があり、$x\notin N$では$p_\theta(x)>0$（$\theta\in\bar B$）で、$\theta\mapsto\log p_\theta(x)$は$\bar B$を含む開集合で$C^3$級、3階の偏微分はすべて$H(x)$で抑えられ$PH<\infty$。(R2) $P\abs{\log p_{\theta^*}}<\infty$、$P\norm s^2<\infty$、$Ps=0$、$P\norm{\nabla^2\log p_{\theta^*}}<\infty$、$A$は正定値。(R3) $\hat\theta_n$は確率変数で$\hat\theta_n\to\theta^*$（確率収束）、$n^{-1/2}\sum_i\nabla\log p_{\hat\theta_n}(X_i)=o_p(1)$。このとき\cref{thm:16-bias}の(H3)と(H4)が成り立つ。さらに(H3)の第1式は、$\norm h\le M$の範囲で一様である：任意の$M$について
+\[
+\sup_{\norm h\le M}\Bigl\lvert\ell_n(\theta^*+h/\sqrt n)-\ell_n(\theta^*)-h\transp\Delta_n+\tfrac12h\transp Ah\Bigr\rvert\to0\quad\text{（確率収束）}.
+\]
+\ \Shoumei
+\end{hodai}
+\begin{proof}
+(H4)は\cref{thm:10-z}で$\psi_\theta=\nabla\log p_\theta$とおく。$C^2$級と2階微分の上界は(R1)、$P\psi_{\theta^*}=0$、$P\norm{\psi_{\theta^*}}^2<\infty$、感度行列の可積分性と正則性は(R2)、一致性と方程式の残りは(R3)である。結論は$\sqrt n(\hat\theta_n-\theta^*)=A^{-1}\Delta_n+o_p(1)$（\cref{kei:10-miss}の$A$）。
+
+(H3)の第1式：$\norm h\le M$で$n$が大きければ$\theta^*+h/\sqrt n\in\bar B$。$u=h/\sqrt n$についてテイラーの定理を3次まで使うと
+\[
+\ell_n(\theta^*+u)-\ell_n(\theta^*)=h\transp\Delta_n+\tfrac12h\transp\Bigl(\tfrac1n\sum_i\nabla^2\log p_{\theta^*}(X_i)\Bigr)h+R,\qquad\abs R\le c_k\frac{\norm h^3}{\sqrt n}\cdot\frac1n\sum_iH(X_i),
+\]
+$c_k$は次元だけで決まる定数。大数の法則より中央の行列は$-A$に、$n^{-1}\sum H(X_i)$は$PH$に収束するので、誤差は$\norm h\le M$で一様に$0$に行く。$h_n=O_p(1)$を代入してもよい。
+第2式：$\norm u\le\rho$で、同じ展開を1観測の$\log p_{\theta^*+u}(x)$に使う。右辺の各項は(R2)、(R1)より可積分なので$M(\theta^*+u)$は有限で、$Ps=0$より$M(\theta^*+u)-M(\theta^*)=-\frac12u\transp Au+O(\norm u^3)$。$u=h_n/\sqrt n$を入れて$n$倍すると残りは$O_p(n^{-1/2})$。
+\end{proof}
+
+\begin{teigi}[AICとTIC]\label{def:16-ic}
+$\hat\theta_n$を最尤推定量とする。\emphx{AIC}（赤池の情報量規準、Akaike information criterion\cite{akaike1974}）は$-2\ell_n(\hat\theta_n)+2k$。\emphx{TIC}（竹内の情報量規準、Takeuchi information criterion）は$-2\ell_n(\hat\theta_n)+2\operatorname{tr}(\hat A_n^{-1}\hat B_n)$で、$\hat A_n,\hat B_n$は\cref{kei:10-sand}の$A,B$の推定量である（逆行列がないときは、罰則を$2k$とおく）\cite{konishikitagawa2008}。
+\end{teigi}
+
+\noindent\textbf{モデルが正しいとき}。$p=p_{\theta^*}$で、情報量の等式$A=B=I(\theta^*)$が成り立てば$\kappa=\operatorname{tr}(E_k)=k$である。\cref{thm:16-bias}より$E[\mathrm{AIC}]-E[-2nM(\hat\theta_n)]=-2E[\ell_n(\hat\theta_n)-nM(\hat\theta_n)]+2k\to0$。つまりAICは、新しい標本での$-2\times$対数尤度の期待値の漸近的に偏りのない推定量である。$2k$の内訳は、当てはめたデータの側$k$（$2E[U_n]$）と新しいデータの側$k$（$2E[V_n]$）で、対数尤度の尺度ではそれぞれ$k/2$である。
+
+\noindent\textbf{TICの罰則}。\cref{kei:10-sand}の仮定（\cref{thm:10-z}の(H1)--(H5)に加えて、$\nabla\log p_\theta$が$\theta^*$の近くで2乗可積分な定数のリプシッツ条件をもつ）の下で、$\hat A_n\to A$、$\hat B_n\to B$（確率収束）なので、$\operatorname{tr}(\hat A_n^{-1}\hat B_n)\to\kappa$（確率収束）。これは罰則の一致性で、TICの期待値が偏りなしになるには、さらに罰則の項の一様可積分性が要る。$\hat A_n,\hat B_n$は$n$が小さいとばらつきが大きいので、$\kappa\approx k$が見込めるときはAICの方が安定することがある。
+
+\begin{reidai}[過分散のデータにポアソンモデル]\label{reidai:16-pois}
+\cref{reidai:10-pois}の状況（$n=100$、$\bar x=4$、$n^{-1}\sum(x_i-\bar x)^2=9$）で、ポアソンモデル（$k=1$）のAICとTICの罰則を比べよ。
+\end{reidai}
+\noindent\textbf{解答}。$\ell(\lambda;x)=x\log\lambda-\lambda-\log x!$なので$\hat\lambda=\bar x=4$、$s=x/\lambda-1$、$-\ddot\ell=x/\lambda^2$。推定量は$\hat A=\bar x/\hat\lambda^2=1/4$、$\hat B=n^{-1}\sum(x_i/4-1)^2=9/16$で、$\operatorname{tr}(\hat A^{-1}\hat B)=9/4$。AICの罰則は$2$、TICは$4.5$である。分散が平均の$9/4$倍なので、ポアソンモデルが想定するより観測の揺らぎが大きく、当てはめによる過大評価も$9/4$倍になる。正しいモデル（例えば負の二項分布）と比べるときに、この違いが選択を変えうる。
+
+\section{周辺尤度とBIC}\label{sec:16-bic}
+
+ベイズの立場では、モデル$j$の事後確率は、事前の重み$w_j$と\emphx{周辺尤度}$m_n^{(j)}=\int e^{\ell_n^{(j)}(\theta)}\pi_j(\theta)\,\dd\theta$の積に比例する。$\pi_j$はモデル$j$の母数の事前密度である。$\log m_n$を観測値から簡単に近似できれば、事前分布を細かく決めなくてもモデルを比べられる。
+
+\begin{teiri}[周辺尤度のラプラス近似]\label{thm:16-laplace}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $X_i$は独立に$P$に従う。$\theta^*$は$\Theta\subset\R^k$の内点で、事前密度$\pi$（$\int_\Theta\pi=1$）は$\theta^*$で連続かつ$\pi(\theta^*)>0$。$0<m_n<\infty$とする。
+\item $A$は正定値、$\Delta_n=O_p(1)$で、任意の$M>0$について$r_n(M)=\sup_{\norm h\le M}\abs{\ell_n(\theta^*+h/\sqrt n)-\ell_n(\theta^*)-h\transp\Delta_n+\frac12h\transp Ah}\to0$（確率収束）。
+\item \textbf{事後分布の集中}：$M_n\to\infty$となるすべての数列$M_n$について、$\Pi_n(\sqrt n\norm{\theta-\theta^*}>M_n\mid X^n)\to0$（確率収束）。
+\item $\ell_n(\hat\theta_n)-\ell_n(\theta^*)=\frac12\Delta_n\transp A^{-1}\Delta_n+o_p(1)$。
+\end{enumerate}
+このとき
+\[
+\log m_n=\ell_n(\hat\theta_n)-\frac k2\log n+\frac k2\log(2\pi)-\frac12\log\det A+\log\pi(\theta^*)+o_p(1).
+\]
+とくに$-2\log m_n=-2\ell_n(\hat\theta_n)+k\log n+O_p(1)$。\ \Shoumei
+\end{teiri}
+\begin{proof}
+\textbf{半径を選ぶ。}(H2)より、各整数$j$で$r_n(j)\to0$（確率収束）だから、$n_j$を$j$について増加するように選んで、$n\ge n_j$で$P(r_n(j)>1/j)<1/j$かつ$j/\sqrt n<1/j$とできる。$n_j\le n<n_{j+1}$で$M_n=j$と定めると、$M_n\to\infty$、$M_n/\sqrt n\to0$、$r_n(M_n)\to0$（確率収束）。
+
+\textbf{中心部の積分。}$N_n=\int_{\norm{\theta-\theta^*}\le M_n/\sqrt n}e^{\ell_n(\theta)-\ell_n(\theta^*)}\pi(\theta)\,\dd\theta$とする。大きい$n$で積分域は$\Theta$に含まれる（(H1)の内点）。$\theta=\theta^*+h/\sqrt n$と変数変換すると$\dd\theta=n^{-k/2}\dd h$。(H1)の連続性より積分域で$\pi=\pi(\theta^*)(1+o(1))$（一様）、$r_n(M_n)\to0$より被積分関数の指数は$h\transp\Delta_n-\frac12h\transp Ah+o_p(1)$（一様）。平方を完成すると
+\[
+h\transp\Delta_n-\tfrac12h\transp Ah=\tfrac12\Delta_n\transp A^{-1}\Delta_n-\tfrac12(h-A^{-1}\Delta_n)\transp A(h-A^{-1}\Delta_n).
+\]
+したがって
+\[
+N_n=n^{-k/2}\pi(\theta^*)e^{\frac12\Delta_n\transp A^{-1}\Delta_n}(2\pi)^{k/2}(\det A)^{-1/2}\,q_n\,(1+o_p(1)),
+\]
+ここで$q_n$は、$\Normal(A^{-1}\Delta_n,A^{-1})$が球$\{\norm h\le M_n\}$に入る確率である。$A^{-1}\Delta_n=O_p(1)$と$M_n\to\infty$より$q_n\to1$（確率収束）。
+
+\textbf{全体。}$m_ne^{-\ell_n(\theta^*)}$のうち中心部の割合は、事後確率$\Pi_n(\norm{\sqrt n(\theta-\theta^*)}\le M_n\mid X^n)$で、(H3)より$1-o_p(1)$。よって$m_n=e^{\ell_n(\theta^*)}N_n(1+o_p(1))$。対数をとり、(H4)の$\ell_n(\theta^*)+\frac12\Delta_n\transp A^{-1}\Delta_n=\ell_n(\hat\theta_n)+o_p(1)$を入れる。
+\end{proof}
+
+\noindent (H2)は\cref{lem:16-suff}で、(H4)も同じ補題の(H3)、(H4)を\cref{thm:16-bias}の証明の$U_n$の計算に使えば出る。(H3)が要の仮定で、遠くの$\theta$が周辺尤度に効かないことを言う。母数が1次元でモデルが正しく（$P=P_{\theta^*}$）、\cref{thm:15-bvm}の(H1)--(H4)が成り立てば、(H3)は従う。実際、事後分布$\Pi_n^h$（$h=\sqrt n(\theta-\theta^*)$）について
+\[
+\Pi_n^h(\abs h>M_n)\le\Normal(\Delta_n/I,1/I)(\abs h>M_n)+\norm{\Pi_n^h-\Normal(\Delta_n/I,1/I)}_{\mathrm{TV}}
+\]
+で、右辺の第1項は$\Delta_n=O_p(1)$と$M_n\to\infty$から、第2項は\cref{thm:15-bvm}から$0$に行く。多次元の場合や誤ったモデルの場合の集中は、この冊では証明していない。
+
+\noindent BICが捨てたのは、$\frac k2\log(2\pi)-\frac12\log\det A+\log\pi(\theta^*)$という$O(1)$の項である。
+\[
+\mathrm{BIC}=-2\ell_n(\hat\theta_n)+k\log n
+\]
+は\emphx{ベイズ情報量規準}（Bayesian information criterion\cite{schwarz1978}）で、$\mathrm{BIC}=-2\log m_n+O_p(1)$である。2つのモデルのBICの差は、ベイズ因子の対数（の$-2$倍）に$O_p(1)$まで一致するが、ベイズ因子そのものを$1+o(1)$倍まで近似するわけではない。事前分布が違えば$O(1)$の項が変わる。
+
+\begin{hanrei}[(H1)の$\pi(\theta^*)>0$だけを外す]\label{cex:16-prior}
+$X_i\sim\Normal(0,1)$、モデル$\Normal(\theta,1)$、$\theta^*=0$、事前密度$\pi(\theta)=\abs\theta e^{-\theta^2/2}/2$とする（$\int_\R\abs\theta e^{-\theta^2/2}\dd\theta=2$）。$\pi$は連続だが$\pi(0)=0$である。指数を平方完成すると
+\[
+m_ne^{-\ell_n(0)}=\tfrac12\int\abs\theta e^{-(n+1)\theta^2/2+n\bar X\theta}\dd\theta=\tfrac12\sqrt{2\pi}\,\tau^2e^{a^2/2}E\abs{a+G},
+\]
+$\tau^2=1/(n+1)$、$a=n\bar X/\sqrt{n+1}$、$G\sim\Normal(0,1)$。$a=O_p(1)$で$E\abs{a+G}$は正の有界な値なので、$\log m_n=\ell_n(0)-\log n+O_p(1)$。最大対数尤度との差は$\ell_n(\hat\theta_n)-\ell_n(0)=O_p(1)$なので$\log m_n=\ell_n(\hat\theta_n)-\log n+O_p(1)$となり、罰則は$\log n$ではなく$2\log n$になる。(H2)、(H4)と(H3)（事後密度が$h=\sqrt n\theta$について緊密）は成り立っている。
+\end{hanrei}
+
+\begin{reidai}[ベルヌーイ分布の周辺尤度]\label{reidai:16-bern}
+$n=100$回の試行で成功$30$回。一様な事前分布の周辺尤度の対数を、ラプラス近似とBICで求めて厳密な値と比べよ。
+\end{reidai}
+\noindent\textbf{解答}。$\hat\theta=0.3$、$\ell_n(\hat\theta)=30\log0.3+70\log0.7$。付表より$\log_{10}3=0.4771$、$\log_{10}7=0.8451$なので$\log0.3=2.3026\times(0.4771-1)=-1.2040$、$\log0.7=2.3026\times(0.8451-1)=-0.3567$、$\ell_n(\hat\theta)=-61.09$。BICは$\log m_n$を$\ell_n-\frac12\log100=-61.09-2.30=-63.39$と見積もる。ラプラス近似は$A=1/\{\hat\theta(1-\hat\theta)\}$、$\pi=1$で、$\frac12\log(2\pi)=0.92$、$-\frac12\log A=\frac12\log0.21=\frac12\times2.3026\times(0.3222-1)=-0.78$（$\log_{10}2.1=0.3222$）を加えて$-63.25$。厳密な値は$m_n=30!\,70!/101!$で、$\log m_n\approx-63.26$である（階乗の計算は検算スクリプトによる）。ラプラス近似の誤差は$0.01$の程度、BICの誤差は定数項の$0.14$である。
+
+\section{モデル選択の確率}\label{sec:16-select}
+
+候補のモデルを$j=1,\dots,J$（$J$は固定）とし、$\hat\ell_j=\sup_{\theta\in\Theta_j}\ell_n^{(j)}(\theta)$、母数の数を$k_j$とする。規準$-2\hat\ell_j+c_nk_j$が最小の$\hat J$を選ぶ（同点は番号の小さい方）。AICは$c_n=2$、BICは$c_n=\log n$である。
+
+\begin{teiri}[選択の一致性と、定数の罰則の限界]\label{thm:16-select}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $X_i$は独立に密度$p$に従い、$P\abs{\log p}<\infty$。
+\item 各$j$で、$n^{-1}\hat\ell_j\to m_j$（確率収束、$m_j$は有限）。
+\item $p$を含むモデルの番号の集合$\mathcal C$は空でない。$j\in\mathcal C$では$m_j=P\log p$、$j\notin\mathcal C$では$m_j<P\log p$。
+\item $j_0\in\mathcal C$があって、すべての$j\in\mathcal C\setminus\{j_0\}$で、モデル$j_0$はモデル$j$に含まれ、$k_{j_0}<k_j$、$\hat\ell_j-\hat\ell_{j_0}=O_p(1)$。
+\end{enumerate}
+(a) $c_n\to\infty$かつ$c_n/n\to0$なら$P(\hat J=j_0)\to1$。(b) $c_n=c>0$（定数）なら$P(\hat J\in\mathcal C)\to1$。さらに候補が$j_0$と$j_1$の2つで$\mathcal C=\{j_0,j_1\}$、$\mathrm{LR}_n=2(\hat\ell_{j_1}-\hat\ell_{j_0})\xrightarrow{d}\chisq_r$（$r=k_{j_1}-k_{j_0}\ge1$）なら
+\[
+P(\hat J=j_1)\to P(\chisq_r>cr).
+\]
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+$D_j=(-2\hat\ell_j+c_nk_j)-(-2\hat\ell_{j_0}+c_nk_{j_0})$とする。$j\notin\mathcal C$では、(H2)、(H3)より
+\[
+D_j=n\{2(m_{j_0}-m_j)+o_p(1)\}+c_n(k_j-k_{j_0}),
+\]
+$m_{j_0}=P\log p>m_j$で、(a)の$c_n/n\to0$、(b)の定数のどちらでも$c_n(k_j-k_{j_0})=o(n)$だから、$D_j\to\infty$（確率収束の意味で、任意の$K$について$P(D_j>K)\to1$）。$J$は固定なので、$\hat J\notin\mathcal C$の確率は$0$に行く。
+
+(a) $j\in\mathcal C\setminus\{j_0\}$では$D_j=-2(\hat\ell_j-\hat\ell_{j_0})+c_n(k_j-k_{j_0})$で、(H4)より第1項は$O_p(1)$、第2項は$\to\infty$。よって$D_j\to\infty$で、$j_0$が選ばれる。
+(b) 前半は上の$j\notin\mathcal C$の議論である。2つの候補では$\hat J=j_1$は$D_{j_1}<0$（番号が小さいときは$\le0$）、すなわち$\mathrm{LR}_n>cr$（または$\ge cr$）である。$\chisq_r$の分布関数は連続なので、どちらの確率も$P(\chisq_r>cr)$に行く。
+\end{proof}
+
+\noindent(H4)の$\hat\ell_j-\hat\ell_{j_0}=O_p(1)$は、正則な場合にはウィルクスの定理（\cref{thm:13-wilks}）が与える。$\Theta=$モデル$j$、$\Theta_0=$モデル$j_0$として同定理の(H1)--(H5)を確かめ、推定量が$\hat\ell_j,\hat\ell_{j_0}$を$o_p(1)$の誤差で達成すること（大域的な最大化）を加える。このとき$\mathrm{LR}_n\xrightarrow{d}\chisq_r$で、(b)の後半も使える。(H1)--(H3)は一致性（\cref{ch:09}）にあたる。
+
+\begin{kei}[AICが大きいモデルを選ぶ確率]\label{kei:16-aic}
+\cref{thm:16-select}(b)の後半の仮定の下で、AIC（$c=2$）が大きい方を選ぶ確率の極限は$P(\chisq_r>2r)$である。\ \Shoumei
+\end{kei}
+\begin{proof}
+\cref{thm:16-select}(b)に$c=2$を入れる。
+\end{proof}
+\begin{center}\small
+\begin{tabular}{lcccc}
+\toprule
+$r$（余分な母数の数） & 1 & 2 & 3 & 4\\
+\midrule
+$P(\chisq_r>2r)$ & 0.157 & 0.135 & 0.112 & 0.092\\
+\bottomrule
+\end{tabular}
+\end{center}
+余分な母数が1個なら、AICは$n\to\infty$でも約$16\%$の割合で大きい方を選ぶ。定数の罰則では、偶然の改善$\mathrm{LR}_n$が$n$とともに消えないからである。$c_n\to\infty$なら消える。
+
+\begin{hanrei}[(H3)の不等号だけを外す]\label{cex:16-strict}
+真の分布が$\Normal(0,1)$、候補$a$が$\{\Normal(\theta,1):\theta>0\}$（$k=1$）、候補$b$が$\{\Normal(\mu,\sigma^2)\}$（$k=2$）とする。$a$は$\theta=0$を含まないので$p$を含まないが、$\sup_{\theta>0}$は$\theta\to0$で達せられ、$m_a=P\log p$になる。(H3)の$m_a<P\log p$だけが破れる（$\mathcal C=\{b\}$、$j_0=b$、(H1)、(H2)、(H4)は成り立つ）。$\hat\ell_a-\ell_n(0,1)$と$\hat\ell_b-\ell_n(0,1)$はどちらも$O_p(1)$なので、$\mathrm{BIC}_a-\mathrm{BIC}_b=O_p(1)-\log n\to-\infty$で、BICは真の分布を含まない$a$を確率$1$に近づく形で選ぶ。
+\end{hanrei}
+
+\noindent\textbf{境界と混合。}(b)の後半の$\chisq_r$は、\cref{thm:13-wilks}の内点の仮定に基づく。$\Theta=\{\theta\ge0\}$の$\Normal(\theta,1)$と$\theta=0$を比べると、$\mathrm{LR}_n=\max(0,\Delta_n)^2$（$\Delta_n=\sqrt n\bar X\sim\Normal(0,1)$が正確に成り立つ）で、AICが大きい方を選ぶ確率は$P(\Delta_n>\sqrt2)=0.079$となり、$0.157$の半分になる（\cref{kei:14-weights}(a)の$\frac12\chisq_0+\frac12\chisq_1$）。$\mathrm N(0,1)$と2成分の混合$(1-p)\mathrm N(0,1)+p\,\mathrm N(\gamma,1)$（$\gamma\in\R$）を比べると、真が1成分でも$P(\mathrm{LR}_n>c)\to1$がすべての$c$で成り立つ（\cref{thm:14-mixture}）。AICの罰則の差は定数$4$なので、AICは確率$1$に近づく形で混合を選ぶ。$0.157$はこの場面では出てこない。BICの罰則の差$2\log n$と$\mathrm{LR}_n$の大小は、この定理だけでは決まらない。混合や境界では母数が識別できないか端にあるので、\cref{thm:16-bias,thm:16-laplace}の前提（内点、$A$の正定値性）が崩れている。
+
+\begin{meidai}[一つ抜き交差検証との同値]\label{prop:16-loo}
+$X_i\sim\Normal(0,1)$、候補は$\theta=0$と$\theta\in\R$の$\Normal(\theta,1)$で、2乗誤差の一つ抜き交差検証$\mathrm{CV}_0=n^{-1}\sum X_i^2$、$\mathrm{CV}_1=n^{-1}\sum(X_i-\bar X_{-i})^2$を使う。$\mathrm{CV}_1<\mathrm{CV}_0$となる確率は$P(\chisq_1>2)$に行く。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$X_i-\bar X_{-i}=\frac n{n-1}(X_i-\bar X)$なので、$S^2=n^{-1}\sum(X_i-\bar X)^2$として$\mathrm{CV}_1=(n/(n-1))^2S^2$、$\mathrm{CV}_0=S^2+\bar X^2$。よって
+\[
+\mathrm{CV}_1<\mathrm{CV}_0\iff n\bar X^2>S^2\,\frac{n(2n-1)}{(n-1)^2}.
+\]
+右辺は$2$に確率収束し、$n\bar X^2\sim\chisq_1$は正確である。\cref{lem:10-slutsky}より$n\bar X^2-S^2n(2n-1)/(n-1)^2\xrightarrow{d}\chisq_1-2$で、$0$は極限の連続点である。
+\end{proof}
+\noindent 交差検証は分散を知らずに、データの分散$S^2$を罰則に使う。観測の分散が$1$でないとき、AIC（分散$1$と指定）の選択は$P(\sigma^2\chisq_1>2)$に変わるが、交差検証は$P(\chisq_1>2)$のままである。これは\cref{def:16-ic}のTICと同じ働きで、一般の関係はストーンが示した\cite{stone1977}。交差検証の定義と性質はML1第6章にある。
+
+\begin{center}\small
+\begin{tabular}{lccc}
+\toprule
+$\Normal(\theta,1)$、$\theta=0$、$\Theta=\R$ & $n=25$ & $n=100$ & $n=1600$\\
+\midrule
+AICが$\theta$を入れる割合 & 0.157 & 0.158 & 0.157\\
+BICが$\theta$を入れる割合 & 0.074 & 0.032 & 0.007\\
+一つ抜き交差検証 & 0.166 & 0.160 & 0.157\\
+\bottomrule
+\end{tabular}
+
+\smallskip
+{\footnotesize 数値実験（\texttt{verify/sim\_ch16.py}、各$2\times10^5$回）。標準誤差は$0.001$以下。理論値は、AICが$n$によらず$0.157$、BICが$P(\chisq_1>\log n)$。}
+\end{center}
+
+\section{「AICは予測、BICは真のモデル」が成り立つ条件}\label{sec:16-slogan}
+
+この標語は、\cref{thm:16-select}の形では半分だけ正しい。候補に真のモデルがあり、有限個で、正則なら、BICは真の最小のモデルを選ぶ確率が$1$に行き、AICは行かない。では予測はどうか。いちばん簡単な場合で調べる。$X_i\sim\Normal(\theta,1)$、候補は$\theta=0$と$\theta$自由で、規準で選んだ後の推定量は
+\[
+\hat\theta_n=\bar X\ind_{\{n\bar X^2>c_n\}}.
+\]
+\cref{def:16-ic}のAICは$c_n=2$、BICは$c_n=\log n$である。予測の誤差を$R_n(\theta)=nE_\theta(\hat\theta_n-\theta)^2$で測る。
+
+\begin{meidai}[選んでから推定する量の最大リスク]\label{prop:16-risk}
+上の設定で次が成り立つ。(a) $c_n=c$が定数なら、すべての$n$と$\theta$で$R_n(\theta)\le1+c+2\sqrt c\,E\abs Z$（$Z\sim\Normal(0,1)$）。(b) $c_n\to\infty$なら$\sup_\theta R_n(\theta)\to\infty$。(c) $\theta=0$では、$c_n\to\infty$なら$R_n(0)\to0$、定数$c$なら$R_n(0)=E[Z^2\ind_{\{Z^2>c\}}]>0$。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$Z=\sqrt n(\bar X-\theta)\sim\Normal(0,1)$、$h=\sqrt n\theta$とおくと$\sqrt n(\hat\theta_n-\theta)=Z-(h+Z)\ind_{\{\abs{h+Z}\le\sqrt{c_n}\}}$。(a) 絶対値は$\abs Z+\sqrt c$以下なので、2乗の期待値をとる。$E Z^2=1$。(b) $h_n=\sqrt{c_n}/2$にすると、$\abs Z\le\sqrt{c_n}/2$なら$\abs{h_n+Z}\le\sqrt{c_n}$で$\hat\theta_n=0$となり、誤差は$h_n^2=c_n/4$。よって$R_n\ge\frac{c_n}4P(\abs Z\le\sqrt{c_n}/2)\to\infty$。(c) $h=0$で$R_n(0)=E[Z^2\ind_{\{Z^2>c_n\}}]$。$c_n\to\infty$なら優収束（(K2)、優関数$Z^2$）で$0$。
+\end{proof}
+
+\noindent 固定した$\theta=0$ではBICの方がリスクが小さいが、$\theta$が$\sqrt{\log n/n}$の程度に小さいと、BICはほぼ確実に$\theta=0$を選び、大きな偏りを持ち込む。どの$\theta$でも同じくらいに予測できること（最大リスクの有界性）と、真の小さいモデルを確率$1$で当てることは、この族（定数か$\infty$の罰則）では両立しない。一般の回帰で、一致性のある選択規準が最小最大の速度を達成できないことはヤンが示した\cite{yang2005}（本書では証明しない）。標語が成り立つのは次の条件の下である。
+\begin{itemize}
+\item BICの「真のモデル」：真の分布が固定した有限個の候補の1つに含まれ、正則で識別できる（\cref{thm:16-select}）。含まれなければ、BICは$p$に一番近い（$m_j$が最大の）モデルを選び、真のモデルが見つかるわけではない。
+\item AICの「予測」：\cref{thm:16-bias}の仮定で、偏りの推定として正当化される。AICで選んだ後の予測が最良だという一般の保証ではない。最大リスクの有界性は(a)のような特定の場面の結果である。
+\item 識別できない混合や境界の母数（\cref{ch:14}）では、どちらの導出もそのままは使えない。
+\end{itemize}
+
+\section{選択後の推論}\label{sec:16-post}
+
+データを見てモデルや変数を選び、同じデータで検定や区間を作ると、何が保証されるのか。この節では、$n$次元の$Y$、固定した$X$、$\mu=E[Y]$を使う。
+
+\subsection*{対象を先に決める}
+
+\begin{teigi}[2つの推測の対象]\label{def:16-target}
+$X$の列の部分集合$M$（$X_M$は列フルランク）に対し、
+\[
+\beta_{\cdot M}=(X_M\transp X_M)^{-1}X_M\transp\mu
+\]
+の$j$番目を$\beta_{j\cdot M}$と書く。$\mu=X\beta$（全部の変数を入れたモデルが正しく、$X$が列フルランク）のときの$\beta_j$が\emphx{全モデルの係数}、$\beta_{j\cdot M}$が\emphx{部分モデルの係数}である。
+\end{teigi}
+
+\noindent $\beta_{j\cdot M}$は「$M$の中で$\mu$を最もよく近似する係数」で、選んだ$M$ごとに違う値を指す。例えば2変数で$\norm{x_1}^2=\norm{x_2}^2=n$、$x_1\transp x_2=n\rho$、$\mu=\beta_1x_1+\beta_2x_2$なら、$\beta_{1\cdot\{1,2\}}=\beta_1$だが$\beta_{1\cdot\{1\}}=\beta_1+\rho\beta_2$である。どちらを区間で囲むのかを決めなければ、被覆率は定義できない。
+
+\subsection*{選択と独立な情報で推論する}
+
+\begin{teiri}[選択と独立な情報による推論]\label{thm:16-indep}
+仮説$H_1,\dots,H_K$（それぞれ真か偽かは決まっている）について、次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item 選ぶ番号$\hat m=\hat m(Z)$は、確率変数$Z$の可測な関数で$\{1,\dots,K\}$に値をとる。
+\item 各$\varphi_m$は$[0,1]$に値をとる確率変数（検定関数）である。
+\item 正しい$H_m$では$E[\varphi_m\mid Z]\le\alpha$（a.s.）。
+\end{enumerate}
+このとき、選んだ仮説が正しいのに棄却する確率$E[\sum_m\ind_{\{\hat m=m,\,H_m\text{が正しい}\}}\varphi_m]$は$\alpha$以下である。$P(\hat m=m)>0$で$H_m$が正しい$m$では、$E[\varphi_m\mid\hat m=m]\le\alpha$でもある。\ \Shoumei
+\end{teiri}
+\begin{proof}
+和は正しい$m$についてとる。(H1)より$\ind_{\{\hat m=m\}}$は$Z$の関数なので、条件付き期待値の性質と(H3)より
+\[
+E\Bigl[\sum_m\ind_{\{\hat m=m\}}\varphi_m\Bigr]=E\Bigl[\sum_m\ind_{\{\hat m=m\}}E[\varphi_m\mid Z]\Bigr]\le\alpha\,E\Bigl[\sum_m\ind_{\{\hat m=m\}}\Bigr]\le\alpha .
+\]
+後半は1つの$m$について同じ式を使い、$P(\hat m=m)$で割る。
+\end{proof}
+
+\begin{kei}[標本分割]\label{kei:16-split}
+データを独立な$D_1,D_2$に分け、$\hat m$は$D_1$だけで決め、$H_m$は$D_2$の分布についての仮説で、$\varphi_m=\varphi_m(D_2)$は水準$\alpha$の検定（$H_m$が正しければ$E\varphi_m\le\alpha$）とする。このとき\cref{thm:16-indep}の結論が成り立つ。母数$\theta_m$（固定した値）に対して$P(\theta_m\in C_m(D_2))\ge1-\alpha$となる区間$C_m$がすべての$m$にあれば、$P(\theta_{\hat m}\in C_{\hat m}(D_2))\ge1-\alpha$。\ \Shoumei
+\end{kei}
+\begin{proof}
+独立性より$E[\varphi_m(D_2)\mid D_1]=E\varphi_m(D_2)\le\alpha$。$Z=D_1$で定理を使う。区間は、仮説「$\theta_m$の値」を$\varphi_m=\ind_{\{\theta_m\notin C_m(D_2)\}}$で検定したものとみなす。
+\end{proof}
+
+\noindent 選び方は何でもよい。代わりに、推論に使える標本が減り、結果は分け方に依存する\cite{cox1975}。
+
+\begin{hanrei}[(H3)だけを外す：同じデータの再利用]\label{cex:16-reuse}
+$Z=Y=(Y_1,Y_2)$が独立な$\Normal(0,1)$、$H_m$：$E[Y_m]=0$、$\varphi_m=\ind_{\{\abs{Y_m}>1.96\}}$、$\hat m$は$\abs{Y_m}$が大きい方とする。各$\varphi_m$は無条件には$E\varphi_m=0.05$だが、$E[\varphi_m\mid Z]=\varphi_m$なので(H3)だけが破れる。棄却する確率は$P(\max\abs{Y_m}>1.96)=1-0.95^2=0.0975$である。
+\end{hanrei}
+
+\subsection*{選択を条件とする推論}
+
+標本を分けずに、全部のデータで選んで、選んだことを条件にして推論する方法がある。鍵は、選択の事象が$Y$の一次不等式の集まり（多面体）で書ける場合に、条件つきの分布が切断正規分布になることである\cite{leesunsuntaylor2016}。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,every node/.style={font=\small}]
+\fill[bkblue!10] (0.6,0.4)--(4.6,0.2)--(5.6,2.0)--(3.6,3.0)--(1.2,2.6)--cycle;
+\draw[bkblue,thick] (0.6,0.4)--(4.6,0.2)--(5.6,2.0)--(3.6,3.0)--(1.2,2.6)--cycle;
+\node[bkblue] at (3.0,2.5) {選択の事象$\{AY\le b\}$};
+\draw[-{Stealth}] (-0.4,1.4)--(7.0,1.4) node[right]{$c$の方向};
+\draw[bkred,very thick] (0.89,1.4)--(5.27,1.4);
+\fill[bkred] (0.89,1.4) circle(1.8pt) node[below left]{$V^-(W)$};
+\fill[bkred] (5.27,1.4) circle(1.8pt) node[below right]{$V^+(W)$};
+\fill (3.2,1.4) circle(1.8pt) node[above]{$Y=W+c\,\eta\transp Y$};
+\end{tikzpicture}
+\caption{$W$を固定すると$Y$は直線$\{W+tc\}$の上を動き、選択の事象はその直線の上の区間$[V^-,V^+]$になる。}\label{fig:16-poly}
+\end{figure}
+
+記号を定める。$Y\sim\Normal(\mu,\Sigma)$、$\eta\ne0$、$c=\Sigma\eta/(\eta\transp\Sigma\eta)$、$T=\eta\transp Y$、$\sigma_\eta^2=\eta\transp\Sigma\eta$、$W=Y-cT$。
+\[
+V^-(W)=\max_{k:(Ac)_k<0}\frac{b_k-(AW)_k}{(Ac)_k},\quad V^+(W)=\min_{k:(Ac)_k>0}\frac{b_k-(AW)_k}{(Ac)_k},\quad V^0(W)=\min_{k:(Ac)_k=0}\{b_k-(AW)_k\}
+\]
+とする（該当する$k$がなければ、順に$-\infty$、$\infty$、$\infty$）。平均$m$、分散$\sigma^2$の正規分布を区間$[a,b]$に切断した分布の分布関数を
+\[
+F_m^{[a,b]}(x)=\frac{\Phi((x-m)/\sigma)-\Phi((a-m)/\sigma)}{\Phi((b-m)/\sigma)-\Phi((a-m)/\sigma)}
+\]
+と書く。
+
+\begin{teiri}[多面体の補題と一様性]\label{thm:16-poly}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $Y\sim\Normal(\mu,\Sigma)$で、$\Sigma$は既知で正則。
+\item 選択の事象は$E=\{AY\le b\}$で、$A,b$は$Y$によらず、$P(E)>0$。
+\item $\eta\ne0$は固定した（$Y$によらない）ベクトル。
+\end{enumerate}
+このとき次が成り立つ。(a) $W$と$T$は独立。(b) $E=\{V^0(W)\ge0\}\cap\{V^-(W)\le T\le V^+(W)\}$。(c) $\sigma=\sigma_\eta$として$U=F_{\eta\transp\mu}^{[V^-(W),V^+(W)]}(T)$とおくと（$E$の外では$U=0$と定める）、$E$を与えた$U$の分布は一様分布$\Unif(0,1)$である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(a) $(W,T)$は$Y$の線形変換なので(K3)より同時に正規分布に従う。$\Cov(W,T)=(E_n-c\eta\transp)\Sigma\eta=\Sigma\eta-c\,\sigma_\eta^2=0$なので、(K3)より独立。(H1)の正則性と$\eta\ne0$より$\sigma_\eta^2>0$である。
+
+(b) $AY=AW+(Ac)T$（$\eta\transp c=1$より$T=\eta\transp Y$は不変）。各行$k$の不等式は$(Ac)_kT\le b_k-(AW)_k$で、$(Ac)_k>0$なら$T$の上限、$<0$なら下限、$=0$なら$T$を含まない$W$だけの条件$b_k-(AW)_k\ge0$になる。全部の行を合わせると主張の形である。区間の両端と$V^0$は$W$だけの関数である。
+
+(c) $u\in(0,1)$を固定する。$W=w$が$V^0(w)\ge0$、$V^-(w)<V^+(w)$をみたすとき、$G(w)=P(V^-(w)\le T\le V^+(w))>0$で、$F_w=F^{[V^-(w),V^+(w)]}_{\eta\transp\mu}$は区間の上で連続かつ狭義増加、$0$から$1$まで動く。したがって
+\[
+P\bigl(V^-(w)\le T\le V^+(w),\ F_w(T)\le u\bigr)=P\bigl(V^-(w)\le T\le F_w^{-1}(u)\bigr)=u\,G(w).
+\]
+$V^-(w)\ge V^+(w)$の$w$では、$T$が連続分布なのでこの確率は両辺とも$0$である（$G(w)=0$）。(a)の独立性とフビニの定理（(K2)）より
+\[
+P(E,\,U\le u)=E\bigl[\ind_{\{V^0(W)\ge0\}}\,u\,G(W)\bigr]=u\,P(E).
+\]
+$P(E)$で割る。
+\end{proof}
+
+\noindent $W$を与えても同じ計算になるので、$W$と$E$を与えた$U$の分布も一様である。これは条件つきの分布が$W$によらないことを意味し、(c)で$W$を知らなくてよい理由である。選択の事象が多面体の有限個の和なら、$W=w$での$T$の範囲は区間の和$S(w)$になる。$F_w$を「$T\in S(w)$に切断した分布関数」にすれば、上の証明の確率の式は$P(T\in S(w),F_w(T)\le u)=u\,P(T\in S(w))$（連続分布の確率積分変換）となり、結論は同じである。
+
+\begin{hodai}[切断正規分布の単調性]\label{lem:16-mono}
+$S\subset\R$を区間の有限個の和とし、$F_m(x)=P_m(T\le x\mid T\in S)$（$T\sim\Normal(m,\sigma^2)$）とする。$x\in S$で$S\cap(-\infty,x)$と$S\cap(x,\infty)$がどちらも長さをもつなら、$m\mapsto F_m(x)$は連続で狭義減少し、$m\to-\infty$で$1$、$m\to\infty$で$0$に行く。\ \Shoumei
+\end{hodai}
+\begin{proof}
+切断した密度は$S$の上で$g(t)e^{mt/\sigma^2}/\int_Sg\,e^{ms/\sigma^2}\dd s$（$g(t)=e^{-t^2/(2\sigma^2)}$）の形の指数型分布族である。積分記号下の微分（優収束、(K2)）より$\dd F_m(x)/\dd m=\Cov_m(\ind_{\{T\le x\}},T)/\sigma^2=F_m(1-F_m)\{E_m[T\mid T\le x]-E_m[T\mid T>x]\}/\sigma^2<0$。
+極限：$x<y$で$S\cap(y,\infty)$が長さをもつ$y$をとると
+\[
+\frac{F_m(x)}{1-F_m(x)}\le\frac{\int_{S\cap(-\infty,x]}g\,e^{mt/\sigma^2}}{\int_{S\cap(y,\infty)}g\,e^{mt/\sigma^2}}\le e^{-m(y-x)/\sigma^2}\frac{\int_{S\cap(-\infty,x]}g}{\int_{S\cap(y,\infty)}g}\to0\quad(m\to\infty).
+\]
+（分子の指数は$mx/\sigma^2$以下、分母は$my/\sigma^2$以上。）$m\to-\infty$は対称である。
+\end{proof}
+
+\begin{kei}[条件つきの信頼区間]\label{kei:16-ci}
+\cref{thm:16-poly}の仮定の下で、$E$の上で$T$が$(V^-,V^+)$の内点にあるとき（$E$を与えて確率$1$）、$F_L(T)=1-\alpha/2$、$F_U(T)=\alpha/2$をみたす$L<U$がただ1組あり、$P(\eta\transp\mu\in[L,U]\mid E)=1-\alpha$である。\ \Shoumei
+\end{kei}
+\begin{proof}
+$F_m=F_m^{[V^-,V^+]}$に\cref{lem:16-mono}を使うと、各水準を1回ずつとるので$L,U$は一意で、$\eta\transp\mu\in[L,U]$は$\alpha/2\le F_{\eta\transp\mu}(T)\le1-\alpha/2$と同値である。\cref{thm:16-poly}(c)よりこの確率は$1-\alpha$。
+\end{proof}
+
+\noindent$\eta$は選んだ結果に依存してよい。選択の結果$s$（有限個）ごとに$\eta_s$を固定してこの系を使い、$s$について$P(\cdot\mid E_s)$を$P(E_s)$で重みづけて足せば、無条件の被覆率も$1-\alpha$になる。\cref{kei:16-ci}の仮定は、$\eta$が\emph{選択の結果を固定すれば}$Y$によらないことだけである。
+
+\begin{hanrei}[(H1)の正規性だけを外す]\label{cex:16-normal}
+$Y_1\sim\Normal(0,1)$、$R$を$Y_1$と独立な等確率の$\pm1$、$Y_2=RY_1$とする。$Y_1,Y_2$はそれぞれ$\Normal(0,1)$で無相関（$\Cov=E[R]E[Y_1^2]=0$）だが、同時には正規分布でない。選択の事象$E=\{Y_1-Y_2\ge0\}$（$A=(-1,1)$、$b=0$）、$\eta=(1,0)\transp$では、$c=\eta$、$T=Y_1$、$W=(0,Y_2)\transp$、$V^-=Y_2$。$R=1$なら$T=Y_2=V^-$なので$U=0$である。$P(E)=\frac12+\frac12\cdot\frac12=\frac34$（$R=-1$では$E=\{Y_1\ge0\}$）なので$P(U=0\mid E)=\frac23$となり、一様分布ではない。(H2)、(H3)は成り立ち、共分散行列$E_2$は正則である。
+\end{hanrei}
+
+\subsection*{Lassoへの適用}
+
+$\lambda>0$を固定し、$X$（$n\times p$）は列フルランクとする。\emphx{Lasso}は
+\[
+\hat\beta=\operatorname*{arg\,min}_{\beta}\Bigl\{\tfrac12\norm{Y-X\beta}^2+\lambda\sum_j\abs{\beta_j}\Bigr\}
+\]
+で、目的関数は狭義凸なので解はただ1つである。$\hat M=\{j:\hat\beta_j\ne0\}$、$\hat s=(\operatorname{sign}\hat\beta_j)_{j\in\hat M}$とする。
+
+\begin{hodai}[KKT条件]\label{lem:16-kkt}
+上の仮定の下で、$\hat\beta$が解であることは、$g=X\transp(Y-X\hat\beta)$が、$\hat\beta_j\ne0$では$g_j=\lambda\operatorname{sign}\hat\beta_j$、$\hat\beta_j=0$では$\abs{g_j}\le\lambda$をみたすことと同値である。\ \Shoumei
+\end{hodai}
+\begin{proof}
+\emph{十分性。}任意の$\beta$で、目的関数の差は、2乗の項を展開して
+\[
+-g\transp(\beta-\hat\beta)+\tfrac12\norm{X(\beta-\hat\beta)}^2+\lambda\sum_j(\abs{\beta_j}-\abs{\hat\beta_j})\ge\sum_j\{\lambda\abs{\beta_j}-g_j\beta_j\}+\sum_j\{g_j\hat\beta_j-\lambda\abs{\hat\beta_j}\}.
+\]
+$\abs{g_j}\le\lambda$より第1の和は$0$以上、条件より第2の和の各項は$0$である。
+\emph{必要性。}$j$番目だけを動かして片側微分をみる。$\hat\beta_j\ne0$では微分可能で$-g_j+\lambda\operatorname{sign}\hat\beta_j=0$。$\hat\beta_j=0$では右微分$-g_j+\lambda\ge0$、左向きの微分$g_j+\lambda\ge0$。
+\end{proof}
+
+\noindent 同じ形のKKT条件はML1でも扱う予定だが、第3章はまだ書かれていないので、ここで証明した。$X$が列フルランクでなくても、列が一般の位置にあれば解は一意になる\cite{tibshirani2013}。
+
+\begin{meidai}[Lassoの選択は多面体]\label{prop:16-lasso}
+上の仮定の下で、$\abs M\ge0$の集合と符号$s\in\{\pm1\}^M$について、$\{\hat M=M,\hat s=s\}$は、確率$0$の集合を除いて
+\[
+\bigl\{y:\ \operatorname{diag}(s)G^{-1}(X_M\transp y-\lambda s)>0,\ \ \bigl\lvert X_{-M}\transp\{(E_n-P_M)y+\lambda X_MG^{-1}s\}\bigr\rvert\le\lambda\bigr\}
+\]
+に等しい（$G=X_M\transp X_M$、$P_M=X_MG^{-1}X_M\transp$、$X_{-M}$は$M$以外の列、絶対値と不等号は成分ごと）。どちらの条件も$y$の一次式なので、$Y$が$\Normal(\mu,\sigma^2E_n)$（$\sigma^2>0$）なら、この事象は多面体である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$\hat M=M$、$\hat s=s$なら、\cref{lem:16-kkt}より$X_M\transp(y-X_M\hat\beta_M)=\lambda s$、すなわち$\hat\beta_M=G^{-1}(X_M\transp y-\lambda s)$で、符号の条件が第1の不等式である。$y-X_M\hat\beta_M=(E_n-P_M)y+\lambda X_MG^{-1}s$なので、$M$の外の条件が第2の不等式である。逆に2つの不等式が成り立つ$y$では、この$\hat\beta_M$を$M$に、$0$を外に置いた$\beta$が\cref{lem:16-kkt}の条件をみたし、解は一意だから$\hat M=M$、$\hat s=s$。$>0$と$\ge0$の違いは超平面上の点だけで、$Y$が密度をもてば確率$0$である。
+\end{proof}
+
+\noindent$M$の中の$j$について$\eta=X_MG^{-1}e_j$（$e_j$は$M$の中の単位ベクトル）とすると、$\eta\transp Y$は$M$の最小二乗推定量の$j$成分、$\eta\transp\mu=\beta_{j\cdot M}$である。\cref{thm:16-poly}の(H2)は、符号まで固定した$\{\hat M=M,\hat s=s\}$で使う。符号を固定せず$\{\hat M=M\}$だけを条件にすると、多面体の$s$についての和になり、$W$を固定した$T$の範囲は区間の和になる。条件を粗くするほど、区間は短くなることが多い。$\lambda$を交差検証で選ぶと、選択の事象はこの形の多面体にならないので、この定理はそのまま使えない。
+
+\subsection*{すべての選び方を同時に守る}
+
+\begin{teiri}[同時推論（ベルクほか）]\label{thm:16-posi}
+次を仮定する\cite{berk2013}。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $Y\sim\Normal(\mu,\sigma^2E_n)$で、$X$は固定。
+\item $\hat\sigma>0$は$P_XY$（$P_X$は$X$の列空間への射影）と独立で、$\nu\hat\sigma^2/\sigma^2\sim\chisq_\nu$。
+\item $\mathcal M$は候補の集合で、どの$M\in\mathcal M$でも$X_M$は列フルランク。
+\item $K_\alpha$は$P\bigl(\max_{M\in\mathcal M,\,j\in M}\abs{t_{j\cdot M}}\le K_\alpha\bigr)\ge1-\alpha$をみたす定数。ここで$t_{j\cdot M}=(\hat\beta_{j\cdot M}-\beta_{j\cdot M})/\widehat{\mathrm{SE}}_{j\cdot M}$、$\widehat{\mathrm{SE}}_{j\cdot M}=\hat\sigma\sqrt{[(X_M\transp X_M)^{-1}]_{jj}}$。
+\end{enumerate}
+このとき、$\mathcal M$に値をとる任意の可測な$\hat M$（$Y$、$\hat\sigma$、独立な乱数の関数でよい）で
+\[
+P\Bigl(\text{すべての}j\in\hat M\text{で}\ \beta_{j\cdot\hat M}\in\hat\beta_{j\cdot\hat M}\pm K_\alpha\widehat{\mathrm{SE}}_{j\cdot\hat M}\Bigr)\ge1-\alpha .
+\]
+また$\max\abs{t_{j\cdot M}}$の分布は$\mu$と$\sigma$によらず、$X$、$\mathcal M$、$\nu$だけで決まる。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$\ell_{j\cdot M}=X_M(X_M\transp X_M)^{-1}e_j$とおくと$\hat\beta_{j\cdot M}=\ell_{j\cdot M}\transp Y$、$\beta_{j\cdot M}=\ell_{j\cdot M}\transp\mu$、$\norm{\ell_{j\cdot M}}^2=[(X_M\transp X_M)^{-1}]_{jj}$。$\ell_{j\cdot M}$は$X$の列空間にあるので
+\[
+t_{j\cdot M}=\frac{\ell_{j\cdot M}\transp P_X\varepsilon/\sigma}{(\hat\sigma/\sigma)\norm{\ell_{j\cdot M}}},\qquad\varepsilon=Y-\mu .
+\]
+$P_X\varepsilon/\sigma$の分布は$X$だけで決まり、(H2)より$\hat\sigma/\sigma=\sqrt{\chisq_\nu/\nu}$はそれと独立なので、最大値の分布は$\mu,\sigma$によらない。選んだ$\hat M$の$j$の$\abs{t_{j\cdot\hat M}}$は、すべての候補の最大値を超えない。(H4)の事象の上では、すべての$j\in\hat M$で$\abs{t_{j\cdot\hat M}}\le K_\alpha$である。
+\end{proof}
+
+\noindent$\sigma$の推定は、全部の変数を入れたモデルが正しければその残差（$\nu=n-p$）で、または別の標本で行う。$K_\alpha\le\sqrt{d\,F_{d,\nu}(\alpha)}$（$d=\operatorname{rank}X$、$F_{d,\nu}(\alpha)$は上側$\alpha$点。右辺はシェフェの方法の定数）は\cref{enshu:16-B7}で示す。(H4)の最大値は$\mathcal M$の中だけでとるので、$\mathcal M$の外から選べば保証はない。
+
+\begin{hanrei}[$\hat M\in\mathcal M$だけを外す]\label{cex:16-posi}
+$n=2$、$X=E_2$、$\sigma=1$既知、$\mu=0$とする。$\mathcal M=\{\{1\}\}$では$\max\abs t=\abs{Y_1}$で$K_{0.05}=1.96$。しかし$\abs{Y_j}$の大きい方の$j$を選んで（$\{j\}$は$j=2$なら$\mathcal M$の外）同じ$1.96$を使うと、被覆率は$P(\max(\abs{Y_1},\abs{Y_2})\le1.96)=0.95^2=0.9025$である。
+\end{hanrei}
+
+\noindent 既知の$\sigma$で直交する$p=10$個の係数を全部の組から選ぶ場合、最大値は$\max\abs{t_j}$になり、$K_{0.05}$は$P(\abs{Z}\le K)^{10}=0.95$を解いて$K=2.80$（正規分布の付表で$P(\abs Z>K)=1-0.95^{1/10}$に当たる点）。シェフェの定数$\sqrt{\chisq_{10}(0.05)}=\sqrt{18.31}=4.28$より短い。
+
+\subsection*{上位に選んだ推定値は大きすぎる}
+
+\begin{meidai}[縮小は選択の影響を受けない]\label{prop:16-winner}
+$(\theta_j,s_j)$（$j=1,\dots,K$）は$j$ごとに独立で、$\theta_j\sim\Normal(0,\tau^2)$、$s_j\mid\theta_j\sim\Normal(\theta_j,\sigma^2)$とする。$s=(s_1,\dots,s_K)$の可測な関数（独立な乱数を含んでよい）で選ぶ集合$\hat S$について、$\rho=\tau^2/(\tau^2+\sigma^2)$とすると、各$j$で
+\[
+E\bigl[\theta_j\ind_{\{j\in\hat S\}}\bigr]=\rho\,E\bigl[s_j\ind_{\{j\in\hat S\}}\bigr].
+\]
+つまり$E[\theta_j\mid s,\ j\in\hat S]=\rho s_j$である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$s_j$を与えた$\theta_j$の事後分布は$\Normal(\rho s_j,\rho\sigma^2)$で、他の$j'$の$(\theta_{j'},s_{j'})$は独立だから$E[\theta_j\mid s]=\rho s_j$。$\ind_{\{j\in\hat S\}}$は$s$（と独立な乱数）の関数なので、条件付き期待値の性質より主張が出る。
+\end{proof}
+\noindent 例：$\tau=\sigma=0.5$、$K=40$個から$s_j$の大きい5個を選ぶと、選んだ$s_j$の平均の期待値は$1.13$、真の値の平均の期待値は$0.56$（$\rho=1/2$倍）である。選んだ推定値をそのまま読むと2倍に過大になる。縮小が正しいのは事前分布がこの形のときである。
+
+\begin{hanrei}[事前分布の正規性だけを外す]\label{cex:16-prior-two}
+$\theta_j=\pm a$を等確率、$s_j\mid\theta_j\sim\Normal(\theta_j,\sigma^2)$とする（独立性と選択の仮定はそのまま）。このとき$E[\theta_j\mid s_j]=a\tanh(as_j/\sigma^2)$。$a=\sigma=0.5$、$s_j=1.13$では$0.5\tanh(2.26)=0.489$で、$\rho s_j=0.565$と違う（$E\theta_j^2=a^2=\tau^2$で平均も同じだが、分布の形が違う）。
+\end{hanrei}
+
+\noindent 多重性そのものの補正は、独立な正しい帰無仮説が10個あり、最小の$p$値だけを報告すると過誤が$1-0.95^{10}=0.401$になる例（\cref{enshu:16-A4}）にも現れる。
+
+\subsection*{仮定が守られない典型例}
+
+\textbf{予備検定。}2群の平均の差を検定する前に、分散が等しいかを両側$F$検定（水準$5\%$）で調べ、棄却されなければスチューデントの$t$検定、棄却されればウェルチの検定を使う手順を考える。$n=(10,40)$、標準偏差$(2,1)$の正規分布で平均が等しいとき、名目$5\%$の検定の実際の水準は、常にスチューデントが約$18\%$、常にウェルチが約$5.1\%$、予備検定してから選ぶ手順が約$7.3\%$である（2つの標本分散の分布についての数値積分。\texttt{verify/check\_ch16.py}）。予備検定は分散の違いを約$0.22$の確率で見逃し、その場合にスチューデントを使ってしまう。選んだ後の検定は、選んだことの影響を受ける。
+
+\textbf{変数選択の後の区間。}$Y=\beta_1x_1+\beta_2x_2+\varepsilon$（$\varepsilon\sim\Normal(0,E_n)$、$\norm{x_j}^2=n$、$x_1\transp x_2=n\rho$）で、$x_2$の係数の検定統計量が$\abs{Z_2}>c$のときに$x_2$を入れ、選んだモデルから$\beta_1$の区間$\hat\beta_1\pm z\,\mathrm{SE}$（$z=1.96$）を作る。対象は全モデルの係数$\beta_1$（\cref{def:16-target}）である。$c=\sqrt2$はAIC（分散既知）、$c=1.96$は$5\%$検定に当たる。
+
+\begin{meidai}[変数選択の後の被覆率]\label{prop:16-cover}
+$\abs\rho<1$、$\gamma=\sqrt{n(1-\rho^2)}\,\beta_2$とすると、上の手順の$\beta_1$の被覆率は
+\[
+\{\Phi(c-\gamma)-\Phi(-c-\gamma)\}\{\Phi(z-m)-\Phi(-z-m)\}+\int_{\abs{\gamma+v}>c}\varphi(v)\Bigl\{\Phi\Bigl(\tfrac{z+\rho v}{r}\Bigr)-\Phi\Bigl(\tfrac{-z+\rho v}{r}\Bigr)\Bigr\}\dd v,
+\]
+ここで$r=\sqrt{1-\rho^2}$、$m=\rho\gamma/r$である。$n,\beta$によらず$(\gamma,\rho)$だけで決まる。\ \Shoumei
+\end{meidai}
+\begin{proof}
+全モデルの最小二乗推定量の共分散行列は$\{n(1-\rho^2)\}^{-1}\begin{pmatrix}1&-\rho\\-\rho&1\end{pmatrix}$。$x_1$だけの推定量は$\tilde\beta_1=x_1\transp Y/n=\hat\beta_1+\rho\hat\beta_2$で、$E\tilde\beta_1=\beta_1+\rho\beta_2$、分散$1/n$、$\Cov(\tilde\beta_1,\hat\beta_2)=0$なので$\tilde\beta_1$と$\hat\beta_2$は独立（(K3)）。$Z_2=\sqrt{n(1-\rho^2)}\hat\beta_2\sim\Normal(\gamma,1)$。$x_2$を外すときの区間$\tilde\beta_1\pm z/\sqrt n$が$\beta_1$を含むのは$\abs{\sqrt n(\tilde\beta_1-\beta_1)}\le z$で、$\sqrt n(\tilde\beta_1-\beta_1)\sim\Normal(m,1)$。独立性より確率は第1項の積である。入れるときは$U=\sqrt{n(1-\rho^2)}(\hat\beta_1-\beta_1)$が$\abs U\le z$。$V=Z_2-\gamma$とすると$(U,V)$は標準正規の周辺と相関$-\rho$をもつので、$U\mid V=v\sim\Normal(-\rho v,1-\rho^2)$で、第2項になる。
+\end{proof}
+
+\noindent$\gamma$を動かした最小の被覆率は次のとおりである（名目$95\%$）。
+\begin{center}\small
+\begin{tabular}{lcc}
+\toprule
+$\rho$ & $c=\sqrt2$（AIC） & $c=1.96$（$5\%$検定）\\
+\midrule
+$0.5$ & 0.908 & 0.872\\
+$0.7$ & 0.825 & 0.733\\
+$0.9$ & 0.556 & 0.384\\
+\bottomrule
+\end{tabular}
+\end{center}
+\cref{fig:16-cover}の$\rho=0.7$の曲線のように、被覆が悪いのは$\gamma$が定数、つまり$\beta_2$が$n^{-1/2}$の大きさのときである。$\beta_2\ne0$を固定して$n\to\infty$とすると$\abs\gamma\to\infty$で$x_2$がほぼ必ず入り、被覆率は$0.95$に戻るので、各$\beta_2$を固定した議論ではこの悪化が見えない（レープとペッチャーの指摘\cite{leebpotscher2005}）。$\beta_2=0$（$\gamma=0$）でも、選択の影響で被覆率は$0.95$ちょうどではない。なお$x_2$を外す場合の目標を部分モデルの係数$\beta_1+\rho\beta_2$に変えれば、その場合の条件つきの被覆率は$0.95$になる。対象を決めることが先である。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.66\linewidth]{第1版/figs/ch16_cover.pdf}
+\caption{$\rho=0.7$で$x_2$を選ぶかどうかを決めた後の、$\beta_1$の95\%区間の被覆率。横軸は$\gamma=\sqrt{n(1-\rho^2)}\beta_2$（縦軸はcoverage）。実線は$c=\sqrt2$、破線は$c=1.96$。}
+\label{fig:16-cover}
+\end{figure}
+
+\textbf{最大値の選択。}$y_1,\dots,y_{10}$が独立に$\Normal(\mu_j,1)$で全部の$\mu_j=0$のとき、$\abs{y_j}$が最大の$j$を選んで通常の区間$y_j\pm1.96$を作ると、$\mu_j=0$を含むのはすべての$\abs{y_j}\le1.96$のときで、被覆率は$0.95^{10}=0.599$である。\cref{thm:16-posi}の定数$K=2.80$を使えば$0.95$以上が保たれる。
+
+\textbf{その他。}(i) $\lambda$を交差検証で選ぶと、選択の事象は\cref{prop:16-lasso}の多面体ではないので\cref{thm:16-poly}をそのまま使えない。(ii) 時系列の時点を無作為に前半と後半に分けても、2つは独立でなく\cref{kei:16-split}を使えない。(iii) 入れ子の交差検証は、選択を含む手順の期待予測誤差を（訓練に使う標本の大きさの値として）偏りなく推定する（ML1第6章の系6.16）が、係数の区間の被覆は直さない。(iv) \cref{kei:16-ci}の区間は非常に長くなることがある。キヴァラノヴィッチとレープは、Lassoでの2つの多面体の区間のうち計算しやすい方は期待長が無限大であり、他方には無限大になる必要十分条件があることを示した（彼らの設定）\cite{kivaranovicleeb2021}。(v) debiased Lassoは、選んだ変数に条件をつけず$\beta_j$を直接推測する別の方法である\cite{zhangzhang2014}。
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{lXX}
+\toprule
+方法 & 主な仮定 & 保証されるもの\\
+\midrule
+独立な情報（\cref{thm:16-indep}） & 推論に使う情報が選択と独立（条件つき水準が$\alpha$以下） & 選んだ仮説についての水準（選んだ番号で条件づけても）\\
+多面体（\cref{thm:16-poly}） & 正規、$\Sigma$既知、選択が多面体 & 選択を条件とした$\eta\transp\mu$の被覆がちょうど$1-\alpha$\\
+同時推論（\cref{thm:16-posi}） & 正規等分散、$\hat\sigma$が独立、候補を事前に固定 & 候補内のどんな選び方でも、全係数の同時被覆が$1-\alpha$以上（条件つきではない）\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{演習}\label{sec:16-ex}
+
+\begin{enshu}\label{enshu:16-A1}\Nan{A}（目安10分。道具：\cref{def:16-ic}）\quad
+$n=200$のデータに2つのモデルを最尤法で当てはめた。最大対数尤度は、モデル1（母数3個）が$-412.0$、モデル2（母数6個）が$-406.5$だった。AICとBICの値を求め、それぞれがどちらを選ぶか答えよ。
+\end{enshu}
+\begin{enshu}\label{enshu:16-A2}\Nan{A}（目安10分。道具：\cref{kei:16-aic}）\quad
+正則な場合で、真の小さいモデルに余分な母数を2個加えた大きいモデルと比べる。AICが大きい方を選ぶ確率の極限を求めよ。$c_n=4$の規準ではどうか。
+\end{enshu}
+\begin{enshu}\label{enshu:16-A3}\Nan{A}（目安10分。道具：\cref{thm:16-laplace}）\quad
+$\Normal(\theta,1)$、事前分布$\Normal(0,1)$で、$n=25$、$\bar x=0.4$のとき、厳密な$\log m_n-\ell_n(\hat\theta)$と、\cref{thm:16-laplace}の近似を求めて比べよ。
+\end{enshu}
+\begin{enshu}\label{enshu:16-B1}\Nan{B}（目安20分。道具：\cref{thm:16-bias}、\cref{kei:10-miss}）\quad
+指数分布（率$\lambda$）を当てはめるが、真の分布は密度$4xe^{-2x}$（$x>0$）である。擬似真値、$A$、$B$、$\kappa$を求め、AICとTICの罰則を比べよ。
+\end{enshu}
+\begin{enshu}\label{enshu:16-B2}\Nan{B}（目安20分。道具：直接計算）\quad
+$X_i\sim\Normal(\theta_0,\Sigma)$（$\Sigma$は既知で正定値、$\theta\in\R^k$、独立）で、最尤推定量$\bar X$を使う。$U_n$と$V_n$の分布をすべての$n$で求め、$E[\ell_n(\hat\theta)-nM(\hat\theta)]=k$を示せ。
+\end{enshu}
+\begin{enshu}\label{enshu:16-B3}\Nan{B}（目安25分。道具：\cref{thm:16-select}、\cref{prop:16-loo}）\quad
+\cref{prop:16-loo}の設定で$\theta=0$だが$\mathrm{Var}(X_i)=\sigma^2$とする。分散$1$と指定したAIC、分散$\sigma^2$を使うTIC、一つ抜き交差検証が$\theta$を入れる確率の極限を求めよ。
+\end{enshu}
+\begin{enshu}\label{enshu:16-B4}\Nan{B}（目安20分。道具：\cref{kei:14-weights}の考え方）\quad
+$\Normal(\theta_1,1)$と$\Normal(\theta_2,1)$の独立な2系列があり、$\theta_1,\theta_2\ge0$で、真は両方$0$とする。$(\theta_1,\theta_2)$を自由にする大きいモデルと両方$0$のモデルをAICで比べる。大きい方を選ぶ確率の式を求め、値を計算せよ。
+\end{enshu}
+\begin{enshu}\label{enshu:16-B5}\Nan{B}（目安20分。道具：\cref{thm:16-laplace}の証明）\quad
+2つのモデル（母数$k_0<k_1$）がどちらも\cref{thm:16-laplace}の仮定をみたし、$\ell_n(\hat\theta_1)-\ell_n(\hat\theta_0)=O_p(1)$とする。ベイズ因子$m_n^{(0)}/m_n^{(1)}$が確率$1$に近づく形でどうなるかを示せ。事前分布の違いはどこに現れるか。
+\end{enshu}
+\begin{enshu}\label{enshu:16-B6}\Nan{B}（目安20分。道具：\cref{thm:16-indep}）\quad
+10変数のうち、前半の標本で平均の絶対値が最大の変数を選び、後半の標本だけで$z$検定する。各変数が独立に$\Normal(0,1)$の観測を前後半に$n$個ずつ持ち、全部の平均が$0$のとき、水準がちょうど$\alpha$になることを示せ。前半も後半も使う場合はどうか。
+\end{enshu}
+\begin{enshu}\label{enshu:16-B7}\Nan{B}（目安25分。道具：コーシー・シュワルツの不等式）\quad
+\cref{thm:16-posi}の仮定の下で$K_\alpha\le\sqrt{d\,F_{d,\nu}(\alpha)}$（$d=\operatorname{rank}X$）を示せ。
+\end{enshu}
+\begin{enshu}\label{enshu:16-B8}\Nan{B}（目安20分。道具：\cref{prop:16-winner}、対称性）\quad
+$s_1,s_2$が独立な$\Normal(0,1)$のとき$E[\max(s_1,s_2)]=1/\sqrt\pi$を示せ。$\theta_j\sim\Normal(0,1/2)$、$s_j\mid\theta_j\sim\Normal(\theta_j,1/2)$で大きい方を選ぶと、選んだ真の値の期待値はいくらか。
+\end{enshu}
+\begin{enshu}\label{enshu:16-C1}\Nan{C}（目安50分。道具：\cref{prop:16-cover}）\quad
+\cref{prop:16-cover}で$\rho=0$のとき、どの$\gamma$と$c$でも被覆率が$P(\abs Z\le z)$になることを示せ。次に$\gamma\to\infty$の極限がどの$\rho$、$c$でも$P(\abs Z\le z)$になることを示せ。
+\end{enshu}
+\begin{enshu}\label{enshu:16-C2}\Nan{C}（目安45分。道具：ガンマ分布の積分）\quad
+指数分布（率$\lambda_0$）の独立な観測を指数モデルに当てはめる。$\hat\lambda=1/\bar X$について$E[\ell_n(\hat\lambda)-nM(\hat\lambda)]$を$n\ge2$で厳密に求め、$n\to\infty$の極限が$1$であることを示せ。また$n=1$ではこの期待値はどうなるか。
+\end{enshu}
+\begin{enshu}\label{enshu:16-C3}\Nan{C}（目安50分。道具：\cref{prop:16-risk}の記号）\quad
+\cref{sec:16-slogan}の設定で、$\theta=h/\sqrt n$とする。(1) 固定した$c$の$R_n(\theta)$を$h,c,\Phi,\varphi$で表せ。(2) $c_n=\log n$で固定した$h$のとき$R_n$の極限を求め、$h=0$と$h=2$でAIC（$c=2$）と比べよ。
+\end{enshu}
+\begin{enshu}\label{enshu:16-C4}\Nan{C}（目安45分。道具：\cref{thm:16-poly}の応用）\quad
+\cref{cex:16-posi}を一般化して$K=10$個、$y_j\sim\Normal(\mu_j,1)$独立とする。$\abs{y_j}$が最大の$j$を選んだこと、その符号$s=\operatorname{sign}y_j$、2番目に大きい絶対値$t_2$を条件にしたとき、$y_j$の分布を求め、$\mu_j$の区間の作り方を述べよ。$y$の最大の絶対値が$2.5$（正）、$t_2=2.0$のとき、$\mu_j=0$がその区間に入るかを調べよ。
+\end{enshu}
+\begin{enshu}\label{enshu:16-C5}\Nan{C}（目安60分。道具：\cref{prop:16-lasso,thm:16-poly}）\quad
+$X\transp X=E_p$（直交計画）、$Y\sim\Normal(\mu,E_n)$とする。(1) Lassoの解が$z=X\transp Y$の軟しきい値$\hat\beta_j=\operatorname{sign}(z_j)(\abs{z_j}-\lambda)_+$であることを示せ。(2) 選択の事象$\{\hat M=M,\hat s=s\}$を書き、$j\in M$（$s_j=1$）の$\beta_{j\cdot M}$の条件つき区間の式を導け。(3) $\lambda=1$、$z_j=2.5$のとき、$\beta_{j\cdot M}=0$が区間に入るかを調べよ。
+\end{enshu}
+\begin{enshu}\label{enshu:16-D1}\Nan{D}（目安数時間。道具：数値実験、標本分割の考え方）\quad
+1本の拡散過程の軌道$dX_t=b(X_t)\,dt+dW_t$（$b$はOU型$-\theta x$か二重井戸型）から、ドリフトの候補を選び、同じ軌道で係数の区間を作る手順の被覆率を、時間の前半で選び後半で推定する手順と比べよ。前半と後半は独立ではないので、\cref{kei:16-split}がどこまで使えるかも論じよ。
+\end{enshu}
+
+\begin{summarybox}
+\begin{itemize}
+\item 最大対数尤度の偏りは、当てはめの過大評価と新しいデータでの過小評価が、漸近的にそれぞれ$\kappa/2$（$\kappa=\operatorname{tr}(A^{-1}B)$。内点、$A$正定値、2次展開、推定量の展開、一様可積分性の下）。モデルが正しければ$\kappa=k$でAIC、そうでなければTIC。
+\item BICは周辺尤度の$O_p(1)$までの近似（内点、$\pi(\theta^*)>0$、2次展開、事後分布の集中の下）。定数項は事前分布に依存する。
+\item 有限個の候補、真を含むモデルがあり、含まないモデルの極限は厳密に劣り、最小の正しいモデルが他の正しいモデルに含まれるとき、罰則$c_n\to\infty$（$c_n=o(n)$）で一致する。AICは余分な1母数を確率$0.157$で選ぶ（ウィルクスの$\chisq_1$の場合）。境界では値が変わり、混合では$1$になる。
+\item 最大リスクの有界性と真のモデルを当てることは、この章の2候補の族では両立しない。
+\item 選択の後の推論は、対象（全モデルか部分モデルの係数か）を決めてから、独立な情報、選択を条件とする分布、同時推論のどれかを使う。
+\end{itemize}
+\textbf{訳語}：情報量規準（information criterion）、周辺尤度（marginal likelihood）、ラプラス近似（Laplace approximation）、標本分割（data splitting）、選択的推論（selective inference）、多面体（polyhedron）、同時推論（simultaneous inference）、被覆確率（coverage probability）、一様可積分（uniformly integrable）。
+\end{summarybox}
+
+\begin{linkbox}
+\textbf{この冊}：\cref{thm:16-bias}の$A,B$は\cref{kei:10-miss}のサンドイッチ分散の行列と同じである。第14章の\cref{thm:14-mixture}と境界の定理が、AIC・BICの導出の前提が崩れる例を与える。\textbf{ほかの冊}：交差検証と選択を含む手順の評価はML1第6章、多重性の補正は第III巻第24章（予定）、拡散過程のモデル選択はPR9（推定の理論は第3章）。\textbf{既存ノート}：AIC\_BIC（正規回帰の厳密な偏りの計算とTICの式）、回帰診断と変数選択。\textbf{文献}：AICは\cite{akaike1974}、BICは\cite{schwarz1978}、情報量規準全般は\cite{konishikitagawa2008}。選択後の推論は\cite{berk2013,leesunsuntaylor2016,leebpotscher2005}。
+\end{linkbox}
+
+% ===== ch16_ans.tex =====
+\needspace{12\baselineskip}
+\section{演習の解答}\label{sec:16-ans}
+
+\begin{kaitou}{enshu:16-A1}
+$\mathrm{AIC}_1=824+6=\mathbf{830}$、$\mathrm{AIC}_2=813+12=\mathbf{825}$で、AICはモデル2を選ぶ。付表より$\log200=2.3026\times2.3010=5.298$。$\mathrm{BIC}_1=824+3\times5.298=\mathbf{839.89}$、$\mathrm{BIC}_2=813+6\times5.298=\mathbf{844.79}$で、BICはモデル1を選ぶ。
+\end{kaitou}
+\begin{kaitou}{enshu:16-A2}
+$r=2$なので\cref{kei:16-aic}より$P(\chisq_2>4)$。$\chisq_2$は平均$2$の指数分布だから$e^{-2}=\mathbf{0.135}$（付表より）。$c_n=4$なら\cref{thm:16-select}(b)より$P(\chisq_2>8)=e^{-4}=\mathbf{0.018}$。
+\end{kaitou}
+\begin{kaitou}{enshu:16-A3}
+モデルが正しいので$n(\theta-\bar x)^2$の形にまとめる。$m_ne^{-\ell_n(\hat\theta)}=\int e^{-n(\theta-\bar x)^2/2}\varphi(\theta)\dd\theta=(n+1)^{-1/2}\exp\{-n\bar x^2/(2(n+1))\}$なので、$n=25$、$\bar x=0.4$では$-\frac12\log26-25\times0.16/52$。付表より$\log26=3.258$で、$-1.629-0.077=\mathbf{-1.706}$。
+\cref{thm:16-laplace}は$A=1$で$-\frac12\log25+\frac12\log(2\pi)+\log\pi(\theta^*)$を与える（$\theta^*$は未知なので$\hat\theta=0.4$で代える）。$\log\varphi(0.4)=-\frac12\log(2\pi)-0.08$なので、$-\frac12\log25-0.08=-1.609-0.080=\mathbf{-1.689}$。差は$0.017$である。
+\end{kaitou}
+\begin{kaitou}{enshu:16-B1}
+道具は、擬似真値が$P\log p_\lambda$の最大点であることと\cref{kei:10-miss}の$A,B$である。真の分布は形状$2$、率$2$のガンマ分布で$E X=1$、$\mathrm{Var}X=1/2$。$P\log p_\lambda=\log\lambda-\lambda E X$の最大点は$\lambda^*=1/EX=1$。$s=1/\lambda-x=1-x$、$-\nabla^2\log p=1/\lambda^2$なので$A=1$、$B=\mathrm{Var}X=1/2$、$\kappa=\mathbf{1/2}$。\cref{thm:16-bias}の偏りは$1/2$で、AICの罰則$2$に対しTICは$\mathbf{1}$である。真の分布の分散$1/2$は指数モデルの想定する分散$1$より小さいので、AICは偏りを多く見積もる。\cref{thm:16-bias}の(H5)（一様可積分性）はここでは確かめていない。
+\end{kaitou}
+\begin{kaitou}{enshu:16-B2}
+$M(\theta)=\text{定数}-\frac12E(X-\theta)\transp\Sigma^{-1}(X-\theta)=M(\theta_0)-\frac12(\theta-\theta_0)\transp\Sigma^{-1}(\theta-\theta_0)$。$\ell_n(\theta)-\ell_n(\theta_0)=n\{(\bar X-\theta_0)\transp\Sigma^{-1}(\theta-\theta_0)-\frac12(\theta-\theta_0)\transp\Sigma^{-1}(\theta-\theta_0)\}$。$\hat\theta=\bar X$を入れて、$Q=n(\bar X-\theta_0)\transp\Sigma^{-1}(\bar X-\theta_0)\sim\chisq_k$とすると$U_n=Q/2$、$V_n=Q/2$。分布が$n$によらないので一様可積分で、$E[U_n]=E[V_n]=k/2$。$E\ell_n(\theta_0)=nM(\theta_0)$なので$E[\ell_n(\hat\theta)-nM(\hat\theta)]=\mathbf k$。
+\end{kaitou}
+\begin{kaitou}{enshu:16-B3}
+$\theta$を入れるモデルの対数尤度の改善の2倍は、分散$1$と指定すると$n\bar X^2$で、$n\bar X^2\sim\sigma^2\chisq_1$。AIC：$n\bar X^2>2$の確率$P(\chisq_1>2/\sigma^2)$。TIC：分散$1$のモデルで$A=1$、$B=\sigma^2$なので、母数1個のモデルの罰則は$2\sigma^2$、母数0個は$0$。$n\bar X^2>2\sigma^2$の確率は$P(\chisq_1>2)=\mathbf{0.157}$。交差検証：\cref{prop:16-loo}の式は$S^2\to\sigma^2$になるので右辺は$2\sigma^2$に行き、同じく$\mathbf{0.157}$。$\sigma=2$ならAICは$P(\chisq_1>0.5)=\mathbf{0.480}$（付表より、$P(\abs Z>0.71)$）で、分散を取り違えた分だけ大きいモデルを選びすぎる。
+\end{kaitou}
+\begin{kaitou}{enshu:16-B4}
+独立なので$\Delta_j=\sqrt n\bar X_j\sim\Normal(0,1)$が独立で、$\mathrm{LR}_n=\max(0,\Delta_1)^2+\max(0,\Delta_2)^2$が正確に成り立つ。各項は確率$1/2$で$0$、確率$1/2$で$\chisq_1$（正の値を条件にした$\Delta^2$の分布は$\chisq_1$）なので、$\mathrm{LR}_n\sim\frac14\chisq_0+\frac12\chisq_1+\frac14\chisq_2$。母数の差は$2$で罰則の差は$4$だから、
+\[
+P(\mathrm{LR}_n>4)=\tfrac12P(\chisq_1>4)+\tfrac14P(\chisq_2>4)=\tfrac12\times0.0455+\tfrac14\times0.1353=\mathbf{0.057}
+\]
+（$P(\chisq_1>4)=P(\abs Z>2)=0.0455$、$P(\chisq_2>4)=e^{-2}$）。内点なら$0.135$で、境界では半分以下になる。
+\end{kaitou}
+\begin{kaitou}{enshu:16-B5}
+\cref{thm:16-laplace}をそれぞれに使い、差をとると
+\[
+\log\frac{m_n^{(0)}}{m_n^{(1)}}=\ell_n(\hat\theta_0)-\ell_n(\hat\theta_1)+\frac{k_1-k_0}2\log n+O_p(1)=\frac{k_1-k_0}2\log n+O_p(1).
+\]
+仮定より最大対数尤度の差は$O_p(1)$、$k_1>k_0$だから右辺は$\infty$へ行き、ベイズ因子は確率$1$に近づく形で$\infty$（小さいモデルを支持）になる。事前分布は$\log\pi_j(\theta^*_j)$の差として$O(1)$の項にだけ現れる。$n^{(k_1-k_0)/2}$の速さは事前分布によらないが、定数倍は変わる。ただし(H1)の$\pi_j(\theta^*_j)>0$が破れると速さも変わる（\cref{cex:16-prior}）。
+\end{kaitou}
+\begin{kaitou}{enshu:16-B6}
+前半の平均から$\hat m$を決め、後半の$m$番目の検定を$\varphi_m=\ind_{\{\sqrt n\abs{\bar Y^{(2)}_m}>z_{\alpha/2}\}}$とする。後半は前半と独立で、$\sqrt n\bar Y^{(2)}_m\sim\Normal(0,1)$だから、$E[\varphi_m\mid Z]=\alpha$（$Z$は前半）で、\cref{thm:16-indep}の不等号が等号になる。棄却確率$=\sum_mP(\hat m=m)\,\alpha=\mathbf\alpha$。
+前半と後半の両方で検定すると、統計量は$(G_1+G_2)/\sqrt2$（$G_1$は前半の選んだ値の標準化、$G_2$は後半の同じ変数）になる。$G_2$は独立な$\Normal(0,1)$だが$G_1$は$10$個の絶対値の最大の値なので、和の分布は$\Normal(0,1)$より裾が重い。$\alpha=0.05$での水準を数値積分で求めると約$\mathbf{0.212}$で、全部の標本を使うと水準は保たれない（計算は検算スクリプトによる）。
+\end{kaitou}
+\begin{kaitou}{enshu:16-B7}
+$\ell=\ell_{j\cdot M}$は$X$の列空間にあるので$\ell\transp\varepsilon=\ell\transp P_X\varepsilon$（$\varepsilon=Y-\mu$）。コーシー・シュワルツの不等式より$\abs{\ell\transp P_X\varepsilon}\le\norm\ell\,\norm{P_X\varepsilon}$。よって$\abs{t_{j\cdot M}}\le\norm{P_X\varepsilon}/\hat\sigma$が、すべての$j,M$で成り立つ。右辺は$\sqrt{d\,F}$で、$F=\dfrac{\norm{P_X\varepsilon}^2/(d\sigma^2)}{\hat\sigma^2/\sigma^2}$は(H2)の独立性より自由度$(d,\nu)$の$F$分布に従う。したがって$P(\max\abs t\le\sqrt{d\,F_{d,\nu}(\alpha)})\ge P(F\le F_{d,\nu}(\alpha))=1-\alpha$。この値は\cref{thm:16-posi}の(H4)をみたすので、$K_\alpha$を最小の定数にとれば$K_\alpha\le\sqrt{d\,F_{d,\nu}(\alpha)}$である。
+\end{kaitou}
+\begin{kaitou}{enshu:16-B8}
+$\max(s_1,s_2)=\frac{s_1+s_2}2+\frac{\abs{s_1-s_2}}2$。第1項の期待値は$0$、$s_1-s_2\sim\Normal(0,2)$なので$E\abs{s_1-s_2}=\sqrt2\sqrt{2/\pi}=2/\sqrt\pi$。よって$E\max=1/\sqrt\pi$。
+$s_j$の分散は$\tau^2+\sigma^2=1$なので上の$s$と同じ分布で、$\rho=1/2$。\cref{prop:16-winner}より$E[\theta_{\text{選}}]=\rho E\max=\mathbf{1/(2\sqrt\pi)}\approx0.282$。
+\end{kaitou}
+\begin{kaitou}{enshu:16-C1}
+$\rho=0$では$m=0$、$r=1$で、第1項は$\{\Phi(c-\gamma)-\Phi(-c-\gamma)\}P(\abs Z\le z)$、第2項は$\int_{\abs{\gamma+v}>c}\varphi(v)\dd v\cdot P(\abs Z\le z)$。第1の因子は$P(\abs{\gamma+V}\le c)$だから、和は$\{P(\abs{\gamma+V}\le c)+P(\abs{\gamma+V}>c)\}P(\abs Z\le z)=\mathbf{P(\abs Z\le z)}$。直交計画では、$x_2$を入れるかどうかは$\hat\beta_1$と独立で、影響しない。
+次に$\gamma\to\infty$（$\gamma\to-\infty$も同様）。第1項は因子$P(\abs{\gamma+V}\le c)\to0$で$0$に行く。第2項は$\ind_{\{\abs{\gamma+v}>c\}}\to1$なので優収束（優関数$\varphi$）より
+\[
+\int\varphi(v)\Bigl\{\Phi\Bigl(\tfrac{z+\rho v}r\Bigr)-\Phi\Bigl(\tfrac{-z+\rho v}r\Bigr)\Bigr\}\dd v=P(\abs U\le z),
+\]
+$U=-\rho V+rW$（$W$は独立な$\Normal(0,1)$）は$U\mid V=v\sim\Normal(-\rho v,r^2)$で、$U\sim\Normal(0,1)$である。よって$P(\abs U\le z)=P(\abs Z\le z)$。
+
+\textbf{採点基準（10点）}：$\rho=0$の式への代入と第1項の因子の解釈3点、和が$1$になる説明2点、$\gamma\to\infty$で第1項が消える理由2点、第2項の優収束と$U$の周辺分布3点。
+\end{kaitou}
+\begin{kaitou}{enshu:16-C2}
+$\ell_n(\lambda)=n\log\lambda-\lambda\sum X_i$なので$\ell_n(\hat\lambda)=n\log\hat\lambda-n$。$M(\lambda)=\log\lambda-\lambda/\lambda_0$。よって
+\[
+\ell_n(\hat\lambda)-nM(\hat\lambda)=n\Bigl(\frac{\hat\lambda}{\lambda_0}-1\Bigr)=n\Bigl(\frac{n}{G}-1\Bigr),\qquad G=\lambda_0\sum X_i.
+\]
+$G$は形状$n$のガンマ分布（密度$g^{n-1}e^{-g}/(n-1)!$）で、$n\ge2$なら$E[1/G]=\int g^{n-2}e^{-g}\dd g/(n-1)!=1/(n-1)$。よって期待値は$n\{n/(n-1)-1\}=\mathbf{n/(n-1)}\to1=k$。$n=1$では$E[1/G]=\int_0^\infty g^{-1}e^{-g}\dd g=\infty$なので期待値は$\infty$である。偏り$k$は漸近的な値で、有限の$n$では大きく外れうる。
+
+\textbf{採点基準（10点）}：$\ell_n(\hat\lambda)$と$M$の式2点、差の整理2点、$G$の分布2点、$E[1/G]$の計算2点、極限と$n=1$の発散2点。
+\end{kaitou}
+\begin{kaitou}{enshu:16-C3}
+(1) $Z=\sqrt n(\bar X-\theta)$、$a=\sqrt c$、$I=\ind_{\{\abs{h+Z}\le a\}}$とすると$\sqrt n(\hat\theta-\theta)=Z-(h+Z)I$。2乗を展開すると$R=1+E[I\{(h+Z)^2-2Z(h+Z)\}]=1+E[I(h^2-Z^2)]$。$u=-a-h$、$v=a-h$、$p=\Phi(v)-\Phi(u)$とおくと$E[Z^2I]=\int_u^vz^2\varphi=p-\{v\varphi(v)-u\varphi(u)\}$（$\varphi'=-z\varphi$で部分積分）。よって
+\[
+R_n=1+(h^2-1)p+v\varphi(v)-u\varphi(u).
+\]
+(2) $c_n=\log n$で$h$を固定すると$p\to1$、$v\varphi(v),u\varphi(u)\to0$で$\mathbf{R_n\to h^2}$。$h=0$では$0$、$h=2$では$4$。AIC（$a=\sqrt2$）：$h=0$では$p=P(\abs Z\le1.414)=0.843$で$R=1-p+2a\varphi(a)$。付表より$e^{-1}=0.3679$、$\varphi(\sqrt2)=0.3679/2.5066=0.1468$なので$R=0.157+2\times1.414\times0.1468=\mathbf{0.572}$。$h=2$では$v=-0.586$、$u=-3.414$、付表より$\Phi(v)=0.279$、$\Phi(u)=0.0003$で$p=0.279$、$e^{-0.1716}=0.842$より$\varphi(v)=0.336$、$v\varphi(v)=-0.197$、$u\varphi(u)=-0.004$。$R=1+3\times0.279-0.197+0.004=\mathbf{1.64}$。$h=0$ではBICが良く、$h=2$ではAICが良い。
+
+\textbf{採点基準（10点）}：分解と$R=1+E[I(h^2-Z^2)]$ 3点、切断した2次モーメント2点、BICの極限2点、4つの数値と比較3点。
+\end{kaitou}
+\begin{kaitou}{enshu:16-C4}
+添字を固定し、$y_j=sr$（$r>0$）とする。$j$を選び、符号が$s$で、2番目の絶対値が$t_2$という条件は、他の$y_{-j}$の最大の絶対値が$t_2$で、$sy_j>t_2$であることと同じである。$y_j$は$y_{-j}$と独立なので、$y_{-j}$を固定して、条件つきの$y_j$は$\Normal(\mu_j,1)$を$\{sy>t_2\}$に切断した分布になる（切断の端$t_2$は$y_{-j}$だけの関数。\cref{thm:16-poly}の$W$と同じ役割）。$s=+$とすると
+\[
+F_\mu(y)=\frac{\Phi(y-\mu)-\Phi(t_2-\mu)}{1-\Phi(t_2-\mu)}
+\]
+で、\cref{lem:16-mono}より$\mu$について減少し、区間は$F_L(y)=0.975$、$F_U(y)=0.025$をみたす$[L,U]$。$\mu_j=0$が区間に入るのは$0.025\le F_0(y)\le0.975$のとき。$y=2.5$、$t_2=2.0$では付表より$\bar\Phi(2.5)=0.0062$、$\bar\Phi(2.0)=0.0228$で$F_0=1-0.0062/0.0228=0.73$。\textbf{区間に入る}。
+
+\textbf{採点基準（10点）}：選択の条件の書き換え3点、独立性と$W$にあたる量2点、切断正規と区間の式3点、数値と結論2点。
+\end{kaitou}
+\begin{kaitou}{enshu:16-C5}
+(1) $z=X\transp Y$とおくと、$\norm{Y-X\beta}^2=\norm{z-\beta}^2+\norm{Y}^2-\norm z^2$（$X\transp X=E_p$）。目的関数は成分ごとに$\frac12(z_j-\beta_j)^2+\lambda\abs{\beta_j}$の和で、\cref{lem:16-kkt}より解は$\operatorname{sign}(z_j)(\abs{z_j}-\lambda)_+$（$\abs{z_j}>\lambda$では$z_j-\beta_j=\lambda\operatorname{sign}\beta_j$、$\abs{z_j}\le\lambda$では$\beta_j=0$で$\abs{z_j}\le\lambda$）。
+(2) 事象は$\{s_jz_j>\lambda\ (j\in M),\ \abs{z_i}\le\lambda\ (i\notin M)\}$。$z\sim\Normal(X\transp\mu,E_p)$は成分が独立で、$\eta=Xe_j$、$\eta\transp\mu=(X\transp\mu)_j=\beta_{j\cdot M}$（直交計画では$M$によらない）。他の成分の条件は$W$だけの条件なので、$z_j$は$\Normal(\beta_{j\cdot M},1)$を$(\lambda,\infty)$に切断した分布。区間は$F_m(z_j)=\{\Phi(z_j-m)-\Phi(\lambda-m)\}/\{1-\Phi(\lambda-m)\}$について$0.025\le F_m\le0.975$。
+(3) $m=0$で$F_0=1-\bar\Phi(2.5)/\bar\Phi(1.0)=1-0.0062/0.1587=0.961$。$0.975$以下なので$\mathbf{0}$\textbf{は区間に入る}。選択を無視した両側$p$値$0.0124$では$5\%$で棄却するが、条件つきでは棄却しない。
+
+\textbf{採点基準（10点）}：目的関数の分離と解3点、事象の式2点、切断の区間3点、数値と結論2点。
+\end{kaitou}
+\begin{kaitou}{enshu:16-D1}
+\textbf{既知の部分}。拡散係数が$1$の場合、ドリフトの尤度はギルサノフの定理で$\exp(\int b\,dX-\frac12\int b^2\,dt)$と書け、OU型の$\theta$の最尤推定量とその情報量は1本の軌道から計算できる（推定の理論はPR9第3章）。候補がドリフトの線形な組なら、係数の推定量は1次の最小二乗の形になる。\textbf{未知の部分}。同じ軌道で選んだ後の区間の被覆率は、この教材では確かめていない。前半で選び後半で推定する場合、前半と後半は独立でない（後半の出発点が前半の終点）。マルコフ性から、前半の終点$X_{T/2}$を条件にすると後半は前半と条件つき独立になるので、後半の区間の水準が$X_{T/2}=x$を与えて（$x$に一様に）$\alpha$以下なら、\cref{thm:16-indep}の(H3)が$Z=$前半の軌道で成り立つ。エルゴード的な場合の漸近的な区間では、この一様性を確かめる必要がある。\textbf{達成の判定基準}：被覆率を標準誤差$0.005$以下で2つの手順とも推定し、差の原因（出発点の分布、有限の時間、離散化）を切り分ける。\textbf{最初の一手}：OU過程を刻み$\Delta=0.01$、$T=50$で多数本生成し、ドリフト$\{-\theta x,\ -\theta x+\beta x^3\}$の2候補を尤度比で選んで区間を作る（乱数のシードと反復数を先に固定する）。
+\end{kaitou}
+
 % ===== 99_bib.tex =====
 \begin{thebibliography}{99}
 \bibitem{andersengill1982}
@@ -6171,6 +6919,30 @@ A.~S. Kechris, \textit{Classical Descriptive Set Theory}, Springer, 1995.
 \bibitem{kleijnvandervaart2012}
 B.~J.~K. Kleijn and A.~W. van der Vaart, ``The Bernstein--Von-Mises theorem under misspecification,'' \textit{Electronic Journal of Statistics}, \textbf{6}, 354--381, 2012.
 
+\bibitem{akaike1974}
+H. Akaike, A new look at the statistical model identification, \textit{IEEE Trans. Automat. Control} \textbf{19} (1974) 716--723.
+\bibitem{schwarz1978}
+G. Schwarz, Estimating the dimension of a model, \textit{Ann. Statist.} \textbf{6} (1978) 461--464.
+\bibitem{konishikitagawa2008}
+S. Konishi, G. Kitagawa, \textit{Information Criteria and Statistical Modeling}, Springer, 2008.
+\bibitem{stone1977}
+M. Stone, An asymptotic equivalence of choice of model by cross-validation and Akaike's criterion, \textit{J. R. Stat. Soc. B} \textbf{39} (1977) 44--47.
+\bibitem{yang2005}
+Y. Yang, Can the strengths of AIC and BIC be shared? A conflict between model indentification and regression estimation, \textit{Biometrika} \textbf{92} (2005) 937--950.
+\bibitem{cox1975}
+D. R. Cox, A note on data-splitting for the evaluation of significance levels, \textit{Biometrika} \textbf{62} (1975) 441--444.
+\bibitem{berk2013}
+R. Berk, L. Brown, A. Buja, K. Zhang, L. Zhao, Valid post-selection inference, \textit{Ann. Statist.} \textbf{41} (2013) 802--837.
+\bibitem{leesunsuntaylor2016}
+J. D. Lee, D. L. Sun, Y. Sun, J. E. Taylor, Exact post-selection inference, with application to the lasso, \textit{Ann. Statist.} \textbf{44} (2016) 907--927.
+\bibitem{tibshirani2013}
+R. J. Tibshirani, The lasso problem and uniqueness, \textit{Electron. J. Stat.} \textbf{7} (2013) 1456--1490.
+\bibitem{leebpotscher2005}
+H. Leeb, B. M. Pötscher, Model selection and inference: facts and fiction, \textit{Econometric Theory} \textbf{21} (2005) 21--59.
+\bibitem{kivaranovicleeb2021}
+D. Kivaranovic, H. Leeb, On the length of post-model-selection confidence intervals conditional on polyhedral constraints, \textit{J. Amer. Statist. Assoc.} \textbf{116} (2021) 845--857.
+\bibitem{zhangzhang2014}
+C.-H. Zhang, S. S. Zhang, Confidence intervals for low dimensional parameters in high dimensional linear models, \textit{J. R. Stat. Soc. B} \textbf{76} (2014) 217--242.
 \end{thebibliography}
 
 \end{document}
