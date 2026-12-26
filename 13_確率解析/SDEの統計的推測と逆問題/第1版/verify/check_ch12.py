@@ -1,6 +1,6 @@
 """第12章の本文と解答の数値・恒等式・反例を確かめる。不一致なら非0で終了。
 
-乱数は使わない（図と実験は sim_ch12.py）。
+図と実験は sim_ch12.py。不等式の検査の1か所だけ乱数を使う（シード1）。
 """
 import numpy as np
 from scipy.integrate import quad
@@ -263,6 +263,44 @@ for j in (1, 3, 8, 15):
         rng_ok &= np.sum(fk ** 2) <= np.exp(2 * lam[N - 1] * TT) * e ** 2 + Mm ** 2 / lam[N] + 1e-12
 chk("C1 (1) on single modes", rng_ok)
 
+# 追加の例題
+sg = np.exp(-np.arange(1, 5) ** 2 / 2)
+al = 1e-3
+chk("reidai filter", np.allclose(sg / (sg ** 2 + al), [1.64, 7.0, 9.9, 0.34], rtol=0.02) and np.allclose(al / (sg ** 2 + al), [0.003, 0.05, 0.89, 1.0], atol=0.005))
+ck = np.arange(1, 4) ** -4.0
+ratio = 1e-4 / (ck * np.exp(-np.arange(1, 4) ** 2.0) + 1e-4)
+chk("reidai var", np.allclose(ratio, [0.0003, 0.081, 0.98], atol=0.005))
+
+
+def cell(th):
+    w = th
+    Bm = 1 + w / 2 if abs(w) < 1e-9 else (-w) / np.expm1(-w)
+    Bp = 1 - w / 2 if abs(w) < 1e-9 else w / np.expm1(w)
+    M2 = np.array([[-Bm, Bp], [Bm, -Bp]])
+    return np.linalg.solve(np.eye(2) - M2, np.array([1.0, 0]))[0]
+
+
+chk("reidai cell -1/6", abs((cell(1e-4) - cell(-1e-4)) / 2e-4 + 1 / 6) < 1e-6)
+t = np.array([0.5, 1, 1.5, 2])
+a1 = 1 / np.sqrt(np.mean(1 / t) - 1 / t.mean())
+b1 = a1 / t.mean()
+
+
+def ll(a, b):
+    return 4 * np.log(a) - a ** 2 / 2 * np.sum(1 / t) + 4 * a * b - b ** 2 / 2 * t.sum()
+
+
+chk("reidai fpt MLE", abs(a1 - 2.034) < 2e-3 and abs(b1 - 1.627) < 2e-3 and all(ll(a1, b1) >= ll(a1 + da, b1 + db) for da in (-0.01, 0, 0.01) for db in (-0.01, 0, 0.01)))
+# 安定性の速さ sqrt(2 M eps)
+rr = np.random.default_rng(1)
+kk = np.arange(1, 50)
+ok = True
+for _ in range(200):
+    d = rr.standard_normal(kk.size) / kk ** 2
+    ok &= np.sum(d ** 2) <= np.linalg.norm(d / kk) * np.linalg.norm(kk * d) + 1e-12
+chk("interpolation inequality", ok)
+
+chk("odd mode ratio", abs(np.exp(-9) / np.exp(-1) - 3.4e-4) < 1e-5 and abs(np.sqrt(0.25 / 1e4) - 0.005) < 1e-12)
 if fails:
     raise SystemExit(f"failed: {fails}")
 print("ALL OK")

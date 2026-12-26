@@ -15,7 +15,7 @@ PARTS = WORK / "parts"
 OUT = WORK.parent / "電磁気学.tex"
 BUILD = WORK.parent / "build_out"  # lualatex は非ASCIIの出力先を扱えないため
 
-CHAPTERS = [1]  # 書けた章の番号を足していく（飛ばした章の番号は各章の先頭の \setcounter で合わせる）
+CHAPTERS = [1, 3]  # 書けた章の番号を足していく（飛ばした章の番号は各章の先頭の \setcounter で合わせる）
 
 ORDER = [
     "00_preamble.tex",

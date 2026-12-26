@@ -27,7 +27,6 @@ for px in (-2.4, -1.8, -1.2, 1.2, 1.8, 2.4):
 ax.add_patch(plt.Circle((0, 0), 1.0, color="0.8"))
 ax.text(0, 0.45, "+ + +", ha="center")
 ax.text(0, -0.55, "- - -", ha="center")
-ax.text(0, 0.0, "conductor", ha="center", fontsize=8)
 ax.annotate("", xy=(3.35, 0.9), xytext=(3.35, -0.9), arrowprops=dict(arrowstyle="->", lw=1.6))
 ax.text(3.45, 0, "$E_0$", va="center")
 ax.set_xlim(-3, 3.8)

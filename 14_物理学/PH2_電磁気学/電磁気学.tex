@@ -1105,6 +1105,728 @@ E=\frac{\rho_0r}{3\varepsilon_0}\ (r\le a),\qquad E=\frac{\rho_0a^3}{3\varepsilo
 \textbf{見通し}：$\abs{K\ell}$が小さいと、中身は$(K\ell)^2\xi(1-\xi^2)/6$に近く、$\xi=1/\sqrt3$で最大になって、誤差は$\abs{K\ell}^2/(9\sqrt3)$である。$1\%$の境界は$\abs{K\ell}\approx0.39$、つまり$a\approx0.39\,(1+1/b^2)^{-1/4}$。変位電流が大きい側（$b\gg1$）では$a\approx0.39$、伝導が強い側（$b\ll1$）では$a\approx0.39\sqrt b$で、後者は$\mu_0\sigma_e\omega\ell^2=a^2/b\approx0.16$という条件にあたる。なお誤差を各点の相対誤差$\abs{F/(E_0\xi)-1}$で測ると、$x\to0$が最も悪く$\abs{K\ell}^2/6$となり、境界は$\abs{K\ell}\approx0.245$に変わる。\textbf{調べること}：差分法の結果を厳密解と比べ（刻みを半分にして次数2を確かめる）、誤差の地図を作る。\textbf{達成の判定}：差分と厳密解の差が$1\%$より十分小さく、描いた$1\%$の境界が上の曲線にほぼ重なる。\textbf{最初の一手}：$F$の境界値問題を中心差分の連立1次方程式（複素数）にする。
 \end{kaitou}
 
+% ===== ch03.tex =====
+\setcounter{chapter}{2}% 第2章は予定。章番号を設計書に合わせる
+\chapter{静電場II：境界値問題・グリーン関数・鏡像法・多重極展開}\label{ch:03}
+
+\begin{goalbox}
+\begin{enumerate}
+\item 静電気の問題を、領域と境界の条件を決めたポアソン方程式として書き、解がただ1つに決まる条件を証明つきで言える。
+\item グリーン関数の表示と対称性を導き、平面と球の鏡像法で、力、誘導される電荷、エネルギーを計算できる。
+\item 変数分離と多重極展開（誤差の評価つき）を使い、容量と、静電エネルギーが最小になる性質を説明できる。
+\item 平均脱出時間、到達確率、拡散律速の反応速度を同じ方程式として解き、対応がどこまで成り立つかを言える。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad PH2第1章（4本の式、面の上の跳び、電位）、PH1第1章（無次元化）。数学はM4第3章（発散定理、グリーンの恒等式）、M6第13章（ルジャンドル多項式）、PR5第6章（ディリクレ問題と出口の平均）、複素関数の正則性。第2章（静電場I、予定）の事実で要るものは、下の「はじめに」で短く説明する。
+
+\noindent\textbf{この章の地図}\quad 第1章の4本の式で、場が時間で変わらず電流もないとすると、残るのは$\nabla\times\vE=\bm0$と$\nabla\cdot\vE=\rho/\varepsilon_0$、つまり電位のポアソン方程式である（落とした項は$\partial_t\vB$、$\partial_t\vE$、$\vJ$）。この章は、その\emph{境界値問題}を扱う。\cref{sec:03-unique,sec:03-green}が解の一意性と表示、\cref{sec:03-image,sec:03-sep,sec:03-multi}が解き方、\cref{sec:03-cap,sec:03-conf}が容量と2次元、\cref{sec:03-prob}が確率論との対応、\cref{sec:03-num}が数値実験である。
+
+\noindent\textbf{証明なしに使う事実}
+\begin{enumerate}[label=(K\arabic*),leftmargin=*]
+\item （M4の定理3.9、定理3.21）発散定理と、グリーンの恒等式$\int_V(u\nabla^2v+\nabla u\cdot\nabla v)=\oint_{\partial V}u\,\partial_nv$、$\int_V(u\nabla^2v-v\nabla^2u)=\oint_{\partial V}(u\,\partial_nv-v\,\partial_nu)$。$\partial_n=\vn\cdot\nabla$、$\vn$は$V$の外向き法線。
+\item （第1章の\cref{prop:01-static,prop:01-jump}と\eqref{eq:01-int-div}）電荷が滑らかで有界な範囲にある場合のクーロンの法則、面の上の場の跳び、ガウスの法則の積分形。
+\item （M6の定理13.2、定理13.3、命題13.4）ルジャンドル多項式$P_l$は$\{(1-x^2)P_l'\}'+l(l+1)P_l=0$をみたし、$\int_{-1}^1P_lP_m\,\dd x=2\delta_{lm}/(2l+1)$。
+\item （PR5の第6章）領域を出る時刻の平均の有限性と、ディリクレ問題の解が出口の平均になること（検証定理）。
+\item 正則関数の実部と虚部はコーシー・リーマンの関係式をみたし、調和である。
+\end{enumerate}
+
+\begin{table}[!ht]
+\centering\small
+\caption{この章の記号（冊の約束と\cref{tab:01-symbols}に足すもの）}\label{tab:03-symbols}
+\begin{tabular}{L{33mm}L{120mm}}
+\toprule
+記号 & 意味（SIの単位） \\
+\midrule
+$V$、$\partial V$、$\vn$ & 導体の外などの、方程式を解く領域と境界。$\vn$は$V$の外向き \\
+$S_i$、$\bm\nu$ & $i$番目の導体の表面と、導体の外向き法線（$V$から見れば$\bm\nu=-\vn$） \\
+$\phi$、$\vE=-\nabla\phi$、$\sigma$ & 電位（V）、電場（V/m）、面電荷密度（$\mathrm{C/m^2}$） \\
+$V_i$、$Q_i$ & $i$番目の導体の電位（V）と全電荷（C） \\
+$G(\vr,\vr')$ & グリーン関数（$\mathrm{m^{-1}}$）。$\nabla^2G=-\delta$ \\
+$R$、$a$、$b$、$d$、$s$ & 球の半径、点電荷の中心からの距離、鏡像の位置$R^2/a$、平面からの距離、平面上の軸からの距離（m） \\
+$P_l$、$\gamma$ & ルジャンドル多項式、2つの位置ベクトルのなす角 \\
+$Q$、$\bm p$、$Q_{ij}$ & 全電荷、双極子モーメント（C\,m）、四重極モーメント（$\mathrm{C\,m^2}$） \\
+$C_{ij}$、$C$、$W$ & 容量係数、容量（F）、静電エネルギー（J） \\
+$D$、$W_t$、$\tau$ & 拡散係数（$\mathrm{m^2/s}$）、標準ブラウン運動、脱出の時刻またはその平均（s） \\
+$c$、$c_\infty$、$k$ & この章では濃度（$\mathrm{m^{-3}}$、個数）と遠方の濃度、捕捉の速度定数（$\mathrm{m^3/s}$）。光の速さは使わない \\
+$h$、$N$、$\omega$、$\varrho$ & 格子の幅、分割数、緩和係数（角振動数ではない）、反復行列のスペクトル半径 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section*{はじめに：金属の板の前の電荷}
+
+金属の板の前に、帯電した小さな玉を糸でつるすと、板がもともと電気を帯びていなくても、玉は板に引き寄せられる。\emph{板はなぜ電荷を引くのか。板の上に誘われた電荷の並び方を、どうやって求めるのか。}これがこの章の最初の問いである。まず、答えに必要な静電気の事実を並べる（詳しくは第2章（予定））。
+
+\noindent\textbf{クーロンの法則と重ね合わせ}\quad 止まった点電荷$q$は、距離$r$の点に大きさ$q/(4\pi\varepsilon_0r^2)$の放射状の電場を作る。電位は$\phi=q/(4\pi\varepsilon_0r)$である（第1章）。\emphx{電位}は、単位の正電荷をそこへ無限遠から運ぶのに要る仕事で、電場は電位の坂を下る向き$\vE=-\nabla\phi$を向く。電荷がいくつもあれば、電場も電位も足し算になる。
+
+\noindent\textbf{ガウスの法則とポアソン方程式}\quad 閉じた面を内から外へ貫く電場の総量（流束）は、面の中の全電荷を$\varepsilon_0$で割った値である。微分形は$\nabla\cdot\vE=\rho/\varepsilon_0$なので、
+\begin{equation}\label{eq:03-poisson}
+\nabla^2\phi=-\frac{\rho}{\varepsilon_0}
+\end{equation}
+となる。これが\emphx{ポアソン方程式}で、電荷のない所では$\nabla^2\phi=0$（ラプラス方程式。解を\emphx{調和関数}という）になる。
+
+\noindent\textbf{導体}\quad 金属のように、中の電子が自由に動ける物質を\emphx{導体}という。導体の中に電場があると電子は力を受けて動き続ける。動きが止まった（静電気の）状態では、\emph{導体の中の電場は$\bm0$}でなければならない。これは、原子よりずっと大きい尺度で平均した場についての、理想的な導体のモデルである。ここから3つのことが出る。(1) 導体の中は電位が一定で、表面は等電位面である。(2) 中では$\rho=\varepsilon_0\nabla\cdot\vE=0$なので、余った電荷は表面に面電荷$\sigma$として集まる。(3) 表面のすぐ外の電場は、面の跳び\cref{prop:01-jump}で内側が$\bm0$だから
+\begin{equation}\label{eq:03-surface}
+\vE=\frac{\sigma}{\varepsilon_0}\,\bm\nu,\qquad\sigma=\varepsilon_0\,\bm\nu\cdot\vE=-\varepsilon_0\,\bm\nu\cdot\nabla\phi
+\end{equation}
+で、面に垂直である。表面の小さな一片が受ける力も分かる。一片そのものは両側に$\sigma/(2\varepsilon_0)$ずつの電場を作るので、内側の合計が$\bm0$になるには、ほかのすべての電荷が一片の所に$\sigma/(2\varepsilon_0)$の電場を$\bm\nu$の向きに作っていなければならない。したがって単位面積あたりの力は$\sigma^2/(2\varepsilon_0)$で、$\sigma$の符号によらず外向きである。
+
+\noindent\textbf{接地と孤立}\quad 導体を地面につなぐことを\emphx{接地}という。地面は大きな導体なので、接地した導体の電位は$0$（無限遠と同じ値）に保たれ、電荷は自由に出入りする。何にもつながっていない\emphx{孤立}した導体は、全電荷が変わらず、電位は結果として決まる。
+
+これで板の引力の理由が分かる。正の電荷を近づけると、金属の中の電子が引かれて、電荷の正面に負の電荷が集まる（\cref{fig:03-plate}）。近くの負の電荷は引く力が強い。接地した板では集まる電子が地面から流れ込み、孤立した板では取り残された正の電荷が遠くに回るので、全体として引力になる。残る問いは$\sigma$の分布である。$\sigma$が分からないと場が分からず、場が分からないと$\sigma$が分からない。この循環を、「導体の表面で電位が一定」という\emph{境界条件}のついた方程式として解く。
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small}]
+\fill[bkgray!30] (-4,-0.7) rectangle (4,0);
+\draw[thick] (-4,0)--(4,0);
+\node at (-3,-0.35) {金属の板};
+\fill[bkred] (0,2) circle (0.14); \node[right] at (0.15,2.1) {$q>0$};
+\foreach \x in {-0.6,-0.3,0,0.3,0.6,-1.1,1.1,-2.0,2.0}{\node[bkblue] at (\x,-0.17) {$-$};}
+\foreach \x/\c in {-2.6/-1.5,-1.0/-0.5,0/0,1.0/0.5,2.6/1.5}{
+  \draw[-{Stealth},thick] (0,1.85) .. controls (\c,1.3) and (\x,0.9) .. (\x,0.04);}
+\draw[-{Stealth},very thick,bkred] (0,1.82)--(0,1.15);
+\node[left,bkred] at (-0.2,2.0) {引力（下向き）};
+\draw (-4,-0.35)--(-4.5,-0.35)--(-4.5,-0.9);
+\draw (-4.75,-0.9)--(-4.25,-0.9) (-4.65,-1.0)--(-4.35,-1.0) (-4.56,-1.1)--(-4.44,-1.1);
+\node[left] at (-4.55,-0.6) {接地};
+\end{tikzpicture}
+\caption{状況の図。接地した金属の板の前の点電荷。正面に負の電荷が誘われ、電気力線（各点で接線が電場の向きの曲線）は表面に垂直に入る。}
+\label{fig:03-plate}
+\end{figure}
+
+\section{一意性定理}\label{sec:03-unique}
+
+境界の条件を何にするかは物理が決める。導体の電位を電池で決めれば表面の$\phi$が与えられる（\emphx{ディリクレ条件}）。面電荷を塗りつけた絶縁物（電荷が動けない物質）の表面のように、法線方向の電場が分かれば$\partial_n\phi$が与えられる（\emphx{ノイマン条件}）。孤立した導体では、電位は一定だが値は分からず、全電荷だけが分かる。どの場合も、解が1つに決まることを先に示す。そうすれば、どんな方法で見つけた解でも、条件をみたせばそれが答えだと言える。まず、調和関数の値は境界の値の間にあることを示す。
+
+\begin{hodai}[最大値の原理]\label{lem:03-max}
+(H1) $V\subset\R^d$は有界な開集合。(H2) $w$は$\bar V$で連続、$V$で$C^2$級で$\nabla^2w=0$。このとき$\bar V$で$\min_{\partial V}w\le w\le\max_{\partial V}w$。\ \Shoumei
+\end{hodai}
+\begin{proof}
+(H1)より$\abs{\vr}\le L$となる$L$がある。$\epsilon>0$として$w_\epsilon=w+\epsilon\abs{\vr}^2$とおくと、$V$で$\nabla^2w_\epsilon=2d\epsilon>0$である。$w_\epsilon$が$V$の内部の点で最大になると、そこで各方向の2階微分は$0$以下なので$\nabla^2w_\epsilon\le0$となり矛盾する。(H2)の連続性より最大値はあるので、境界でとる。よって$w\le w_\epsilon\le\max_{\partial V}w+\epsilon L^2$。$\epsilon\to0$で上からの評価を得る。下からは$-w$に使う。
+\end{proof}
+
+\begin{teiri}[静電場の一意性]\label{thm:03-unique}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $V\subset\R^3$は連結な開集合で、大きな$M$について$V_M=V\cap\{r<M\}$（$V$が有界なら$V$自身）に(K1)が使える（球、球の外、半空間、いくつかの球の外など）。
+\item $\phi_1,\phi_2$は$\bar V$の近くで$C^2$級（境界まで滑らか）で、同じ$\rho$についての\eqref{eq:03-poisson}の解。
+\item $V$が有界でないとき、$\psi=\phi_1-\phi_2$は、ある定数$C$で、大きい$r$で$\abs\psi\le C/r$、$\abs{\nabla\psi}\le C/r^2$。
+\end{enumerate}
+このとき次が成り立つ。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item （ディリクレ）$\partial V\ne\emptyset$で$\partial V$の上で$\phi_1=\phi_2$なら、$\phi_1=\phi_2$。
+\item （ノイマン）$\partial V$の上で$\partial_n\phi_1=\partial_n\phi_2$なら、$\psi$は定数。$V$が有界でなければ$0$。
+\item （導体）$\partial V$が有界な閉曲面$S_1,\dots,S_N$からなり、各$S_i$の上で$\phi_1,\phi_2$はそれぞれ定数で、$i$ごとに「その定数が等しい」か「$\oint_{S_i}\partial_n\phi\,\dd S$が等しい（全電荷が等しい）」かの少なくとも一方が成り立つなら、$\psi$は定数。$V$が有界でないか、どれかの$S_i$で定数が等しければ$\psi=0$。\ \Shoumei
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+(H2)より$\nabla^2\psi=0$。$V_M$で(K1)の第1の式に$u=v=\psi$を入れると
+\[
+\int_{V_M}\abs{\nabla\psi}^2\,\dd^3r=\oint_{\partial V_M}\psi\,\partial_n\psi\,\dd S.
+\]
+$V$が有界でないとき、$\partial V_M$は$\partial V$の$r<M$の部分と、球面$r=M$の$\bar V$に含まれる部分からなる。球面の部分の絶対値は、(H3)より$(C/M)(C/M^2)\cdot4\pi M^2=4\pi C^2/M$以下で、$M\to\infty$で$0$になる。残る$\partial V$の上の積分は、(a)では$\psi=0$、(b)では$\partial_n\psi=0$で消える。(c)では$S_i$の上の定数を$\psi_i$とすると、積分は$\psi_i\oint_{S_i}\partial_n\psi\,\dd S$で、仮定よりどちらかの因子が$0$である。したがって$\int_V\abs{\nabla\psi}^2=0$、$\nabla\psi$は連続だから$V$で$\bm0$、$V$は連結なので$\psi$は定数である。定数は、境界のどこかで$\psi=0$なら$0$、$V$が有界でなければ(H3)の$\abs\psi\le C/r$より$0$である。
+\end{proof}
+
+\noindent\textbf{例}：半径$R$の球面の電位が$V_0$で中に電荷がなければ、$\phi=V_0$は解なので、中の電場は$\bm0$である。球面の形の導体の中の空洞に外の静電気が届かないのは、これと同じ理由である。
+
+\begin{hanrei}[無限遠の条件(H3)だけを外す]\label{cex:03-infty}
+$V$を半径$R$の球の外$r>R$とし、球面で$\phi=0$、$\rho=0$とする。$\phi_1=0$は解である。一方、$\theta$を$z$軸からの角として
+\[
+\phi_2=-E_0\Bigl(r-\frac{R^3}{r^2}\Bigr)\cos\theta=-E_0z+E_0R^3\frac{z}{r^3}
+\]
+も、調和（第2項は$1/r$の微分の定数倍）で、球面で$0$である。2つは遠方の振る舞いだけが違う。$\phi_2$は、遠くで一様な電場$E_0\hat{\bm z}$がある中に置いた導体球の解である。「遠くで何がかかっているか」は、方程式と球面の条件には含まれない。
+\end{hanrei}
+
+\begin{hanrei}[境界までの連続性だけを外す]\label{cex:03-poisson}
+半径$R$の球の中の関数$w=(R^2-r^2)/\abs{\vr-R\hat{\bm z}}^3$は調和で、点$R\hat{\bm z}$を除く球面の上で$0$だが、$0$ではない。境界の1点で発散するので、(H2)も\cref{lem:03-max}の(H2)も成り立たない。\cref{sec:03-green}で、$w$が球のグリーン関数から出る核であることが分かる。1点に集中した境界値を「1点だから」と無視してはいけない。
+\end{hanrei}
+
+\noindent\textbf{注意}（ノイマン問題の解の有無）：有界な$V$では、発散定理より$\oint_{\partial V}\partial_n\phi\,\dd S=\int_V\nabla^2\phi=-Q_V/\varepsilon_0$が必要である（M4の系3.22）。境界の法線電場の与え方が中の電荷と合わなければ、解はない。たとえば$\rho=0$の球で$\partial_n\phi=1$（全面）は、左辺が$4\pi R^2$、右辺が$0$で矛盾する。
+
+\section{グリーン関数による表示}\label{sec:03-green}
+
+重ね合わせにより、点電荷1個の場が分かれば、どんな電荷分布の場も足し合わせで作れる。全空間では$1/(4\pi\abs{\vr-\vr'})$がその「点の応答」だった。境界があるときは、境界の条件こみの点の応答を考える。
+
+\begin{teigi}[ディリクレ条件のグリーン関数]\label{def:03-green}
+$V$は有界な開集合とする。$\vr'\in V$に対し、$\vr$の関数$G(\vr,\vr')=\dfrac{1}{4\pi\abs{\vr-\vr'}}+H(\vr,\vr')$で、$H(\cdot,\vr')$が$\bar V$の近くで$C^2$級かつ$V$で調和、$\partial V$で$G=0$となるものを、$V$の\emphx{グリーン関数}という。
+\end{teigi}
+
+意味は次のとおりである。接地した導体の空洞$V$の点$\vr'$に点電荷$q$を置くと、電位は$qG(\vr,\vr')/\varepsilon_0$になる。$H$は壁に誘われた電荷が作る部分である。$H$は、境界値$-1/(4\pi\abs{\vr-\vr'})$のディリクレ問題の解なので、あれば\cref{lem:03-max}よりただ1つである。滑らかな領域一般で解があることは楕円型方程式の理論で、この章では示さず、仮定にする（球では\cref{sec:03-image}で作る）。
+
+\begin{teiri}[対称性と表示]\label{thm:03-green}
+次を仮定する。(H1) $V$は有界な開集合で、$V$と、$V$から中の互いに交わらない小さな閉球を除いた領域に(K1)が使える。(H2) すべての$\vr'\in V$で\cref{def:03-green}の$G$がある。このとき、
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $\bm a\ne\bm b$（$\bm a,\bm b\in V$）で$G(\bm a,\bm b)=G(\bm b,\bm a)$、かつ$G(\bm a,\bm b)\ge0$。
+\item $\phi$が$\bar V$の近くで$C^2$級で$-\nabla^2\phi=\rho/\varepsilon_0$なら、$\vr\in V$で
+\begin{equation}\label{eq:03-rep}
+\phi(\vr)=\frac1{\varepsilon_0}\int_VG(\vr,\vr')\rho(\vr')\,\dd^3r'-\oint_{\partial V}\phi(\vr')\,\frac{\partial G(\vr,\vr')}{\partial n'}\,\dd S'.\qquad\Shoumei
+\end{equation}
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+(a) $u=G(\cdot,\bm a)$、$v=G(\cdot,\bm b)$とし、$\bm a,\bm b$を中心とする半径$\delta$の球を除いた領域$V_\delta$で(K1)の第2の式を使う。$V_\delta$で$u,v$は調和だから左辺は$0$。$\partial V$では$u=v=0$で右辺の寄与は$0$。$\bm a$のまわりの球面では、$V_\delta$の外向き法線は球の中心を向くので$\partial_n=-\partial_\varrho$（$\varrho$は$\bm a$からの距離）で、寄与は$\oint(-u\,\partial_\varrho v+v\,\partial_\varrho u)\,\dd S$。面積は$4\pi\delta^2$、$\abs u\le1/(4\pi\delta)+C$、$\nabla v$は$\bm a$の近くで有界だから、第1項は$O(\delta)$。$\partial_\varrho u=-1/(4\pi\delta^2)+O(1)$だから、第2項は$-v$の球面上の平均$+O(\delta^2)$で、$-v(\bm a)$に近づく。(H1)(H2)より$H$は$C^2$級なので、これらの有界性が言える。$\bm b$のまわりでは役割が入れ替わり、$+u(\bm b)$に近づく。よって$0=-G(\bm a,\bm b)+G(\bm b,\bm a)$。正であること：$G(\cdot,\bm b)$は、$\bm b$を中心とする十分小さい球の外で調和、$\partial V$で$0$、小球面で正（$1/(4\pi\delta)$が$H$より大きい）。\cref{lem:03-max}より球の外で$0$以上で、$\delta\to0$とできる。
+
+(b) (a)より$\vr'$の関数$v(\vr')=G(\vr,\vr')=G(\vr',\vr)$は、$\vr$を極とするグリーン関数である。$\vr$を中心とする半径$\delta$の球を除いた領域で、(K1)の第2の式を$u=\phi$とこの$v$に使う。左辺は$\int_{V_\delta}(\phi\nabla^2v-v\nabla^2\phi)=\int_{V_\delta}v\,\rho/\varepsilon_0$。$\partial V$では$v=0$だから、右辺は$\oint_{\partial V}\phi\,\partial_nv\,\dd S'$と小球面の$\oint(-\phi\,\partial_\varrho v+v\,\partial_\varrho\phi)\,\dd S'$の和で、(a)と同じ評価により後者は$\phi(\vr)$に近づく。$G$の特異性$1/\abs{\vr-\vr'}$は3次元で可積分だから、左辺は$\delta\to0$で$V$全体の積分になる。移項して\eqref{eq:03-rep}を得る。
+\end{proof}
+
+\noindent\textbf{例}：$\rho=0$で境界値が定数$V_0$なら、$\phi=V_0$が解なので、\eqref{eq:03-rep}から$-\oint\partial_{n'}G\,\dd S'=1$がすべての$\vr$で成り立つ。また$G\ge0$で境界で$0$なので$-\partial_{n'}G\ge0$。$-\partial_{n'}G$は、境界の値を内部の値にする重み（和が1で非負）である。\textbf{反例}（(H2)の「境界まで滑らか」を外す）：\cref{cex:03-poisson}の$w$は、球面の1点を除いて$0$の境界値と$\rho=0$をもつので、\eqref{eq:03-rep}の右辺は$0$だが$w\ne0$である。
+
+\eqref{eq:03-rep}の第1項は「中の電荷の寄与」、第2項は「境界の電位の寄与」である。境界で与えられるのが$\phi$ではなく$\partial_n\phi$なら、境界で$\partial_nG$が定数になるように選んだ\emphx{ノイマン関数}を使う（解の有無は上の整合条件による）。
+
+\section{鏡像法}\label{sec:03-image}
+
+一意性があるので、条件をみたす解を\emph{どんな方法で}作ってもよい。鏡像法は、導体の中の架空の点電荷の場を足して、境界の条件をみたす方法である。架空の電荷は実在しない。使えるのは導体の外側の領域だけで、導体の中の場は$\bm0$である。
+
+\subsection{接地した平面}
+
+$z=0$が接地した導体の表面で、$\bm a=(0,0,d)$に点電荷$q$がある（$d>0$）。点電荷を含む解は、$\phi=q/(4\pi\varepsilon_0\abs{\vr-\bm a})+w$（$w$は$z\ge0$で滑らかな調和関数）の形のものをいう。表面で$\phi=0$、遠方で$w$が\cref{thm:03-unique}の(H3)をみたせば、一意性(a)は$w$の境界値$-q/(4\pi\varepsilon_0\abs{\vr-\bm a})$を決めて$w$を1つに定める。
+
+\begin{meidai}[平面の鏡像]\label{prop:03-plane}
+次を仮定する。(H1) 上の設定で$d>0$。(H2) $w=\phi-q/(4\pi\varepsilon_0\abs{\vr-\bm a})$は$z\ge0$の近くで滑らかで、大きい$r$で$\abs w\le C/r$、$\abs{\nabla w}\le C/r^2$。このとき$\bm a^*=(0,0,-d)$として
+\begin{equation}\label{eq:03-plane}
+\phi=\frac{q}{4\pi\varepsilon_0}\Bigl(\frac1{\abs{\vr-\bm a}}-\frac1{\abs{\vr-\bm a^*}}\Bigr)\quad(z\ge0).\qquad\Shoumei
+\end{equation}
+\end{meidai}
+\begin{proof}
+右辺は$z>0$で点電荷の項と$\bm a^*$（$z<0$にある）の調和な項の和で、(H2)の形である。$z=0$では$\abs{\vr-\bm a}=\abs{\vr-\bm a^*}$なので$0$になる。\cref{thm:03-unique}(a)を2つの解の$w$の差に使う。
+\end{proof}
+
+\noindent\textbf{例}：$G(\vr,\bm a)=\dfrac1{4\pi}\bigl(\abs{\vr-\bm a}^{-1}-\abs{\vr-\bm a^*}^{-1}\bigr)$が半空間のグリーン関数で、$\vr$と$\bm a$を入れ替えても同じである。\textbf{反例}（(H2)の遠方の条件を外す）：$\phi+E_0z$も表面で$0$で、点電荷を含む方程式をみたす。違うのは、遠くの板のような別の源があるかどうかである。
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small}]
+\begin{scope}
+\fill[bkgray!30] (-2.3,-1.7) rectangle (2.3,0); \draw[thick] (-2.3,0)--(2.3,0);
+\node at (0,-0.85) {導体（中は$\vE=\bm0$）};
+\fill[bkred] (0,1.3) circle (0.12) node[right] {$q$};
+\draw[<->] (-0.35,0)--(-0.35,1.3) node[midway,left] {$d$};
+\node at (0,2.0) {本当の問題};
+\end{scope}
+\begin{scope}[xshift=6.5cm]
+\draw[dashed] (-2.3,0)--(2.3,0) node[right] {$\phi=0$の面};
+\fill[bkred] (0,1.3) circle (0.12) node[above right] {$q$};
+\draw[dashed,bkblue,thick] (0,-1.3) circle (0.12) node[right] {$-q$（架空）};
+\foreach \x in {-1.5,-0.7,0,0.7,1.5}{\draw[-{Stealth}] (0,1.3) .. controls (0.6*\x,0.9) and (\x,0.5) .. (\x,0); \draw[dashed,bkgray] (\x,0) .. controls (\x,-0.5) and (0.6*\x,-0.9) .. (0,-1.18);}
+\node at (0,2.0) {鏡像の問題（$z>0$だけ使う）};
+\end{scope}
+\end{tikzpicture}
+\caption{状況の図。左の問題の$z>0$の場は、右の2つの点電荷の場の$z>0$の部分と同じである。}
+\label{fig:03-image}
+\end{figure}
+
+\noindent\textbf{誘導される電荷}\quad 表面の法線は$\bm\nu=\hat{\bm z}$である。軸からの距離を$s$として、\eqref{eq:03-surface}と\eqref{eq:03-plane}から
+\begin{equation}\label{eq:03-sigma}
+\sigma(s)=-\varepsilon_0\,\partial_z\phi\big|_{z=0}=-\frac{qd}{2\pi(s^2+d^2)^{3/2}},\qquad\int_0^\infty\sigma\,2\pi s\,\dd s=-qd\int_0^\infty\frac{s\,\dd s}{(s^2+d^2)^{3/2}}=-q.
+\end{equation}
+これが最初の問いの答えである。電荷は真下に濃く、$s=d$で真下の値の$2^{-3/2}\approx0.35$倍になり、全体の量は$-q$（地面から流れ込んだ分）である。半径$a$の円の中の割合は$1-d/\sqrt{a^2+d^2}$で、半分が入るのは$a=\sqrt3\,d$である。裾は$s^{-3}$で長い。
+
+\noindent\textbf{力}\quad 点電荷が受ける力は、誘導電荷の場による力で、その場は$z>0$では架空の$-q$の場と同じだから、
+\begin{equation}\label{eq:03-force}
+F_z=-\frac{q^2}{4\pi\varepsilon_0(2d)^2}=-\frac{q^2}{16\pi\varepsilon_0d^2}
+\end{equation}
+（板に向かう引力）。作用反作用の確かめとして、板が受ける力を$\sigma^2/(2\varepsilon_0)$の面積分で出すと$\displaystyle\int_0^\infty\frac{\sigma^2}{2\varepsilon_0}2\pi s\,\dd s=\frac{q^2d^2}{4\pi\varepsilon_0}\int_0^\infty\frac{s\,\dd s}{(s^2+d^2)^3}=\frac{q^2}{16\pi\varepsilon_0d^2}$で、大きさが一致し向きは逆（上向き）である。
+
+\noindent\textbf{エネルギーと因子}$1/2$\quad この系の静電エネルギー（$d$によらない点電荷自身の分を除く）を2通りに出す。
+
+\emph{(1) 運ぶ仕事。}電荷を無限遠から高さ$d$までゆっくり運ぶ。高さ$z$では引力$q^2/(16\pi\varepsilon_0z^2)$と逆向きの外力で支えるので、外力の仕事は
+\[
+W=\int_\infty^d\frac{q^2}{16\pi\varepsilon_0z^2}\,\dd z=-\frac{q^2}{16\pi\varepsilon_0d}.
+\]
+途中で誘導電荷は動くが、表面は$\phi=0$なので、動かすのに仕事は要らない。
+
+\emph{(2) 場の半分。}場のエネルギー密度は$\varepsilon_0\abs{\vE}^2/2$である（\cref{enshu:01-C1}）。全空間の2つの点電荷$q,-q$の場を$\vE_1,\vE_2$とする。交差の項は、$\vE_2=-\nabla\phi_2$として、$\bm a$のまわりの小球を除いて部分積分すると$\int\varepsilon_0\vE_1\cdot\vE_2\,\dd^3r=q\,\phi_2(\bm a)=-q^2/(8\pi\varepsilon_0d)$（小球の項は半径とともに$0$になる）。鏡映$z\to-z$は2つの電荷を入れ替えて符号を変えるので、$\vE_1\cdot\vE_2$は$z>0$と$z<0$で同じ値になる。実際の場は$z>0$にだけあるので、交差の項は半分の$-q^2/(16\pi\varepsilon_0d)$である。残りの$\int_{z>0}\varepsilon_0(\abs{\vE_1}^2+\abs{\vE_2}^2)/2$は、鏡映により$\int_{\R^3}\varepsilon_0\abs{\vE_1}^2/2$、つまり点電荷$q$が全空間にもつ自身のエネルギー（点電荷では発散するが、$d$によらない）になる。
+
+\begin{warnbox}[鏡像との間のエネルギーは2倍の誤り]
+「$q$と架空の$-q$のクーロンエネルギー$q(-q)/(4\pi\varepsilon_0\cdot2d)=-q^2/(8\pi\varepsilon_0d)$」は2倍である。場は半空間にしかなく、架空の電荷を運ぶ仕事は存在しない。力の式\eqref{eq:03-force}は鏡像で正しく出るが、エネルギーは力を積分して出す。
+\end{warnbox}
+
+\begin{reidai}[電子と金属の表面]\label{reidai:03-electron}
+電子（電荷$-e$）が金属の平らな表面から$d=1.0\,\mathrm{nm}$の距離にある。引かれる力と、(1)の$W$を求めよ。$e=1.60\times10^{-19}\,\mathrm C$、$1/(4\pi\varepsilon_0)=8.99\times10^9\,\mathrm{N\,m^2/C^2}$とする。
+\end{reidai}
+\begin{kaitou}{reidai:03-electron}
+\eqref{eq:03-force}で$F=8.99\times10^9\times(1.60\times10^{-19})^2/(4\times10^{-18})=5.8\times10^{-11}\,\mathrm N$。$W=-Fd=-5.8\times10^{-20}\,\mathrm J$で、$e$で割ると$-0.36\,\mathrm{V}$に相当する（$-0.36\,\mathrm{eV}$。$1\,\mathrm{eV}=1.60\times10^{-19}\,\mathrm J$）。室温の$k_{\mathrm B}T\approx4\times10^{-21}\,\mathrm J$（$k_{\mathrm B}$はボルツマン定数）の約14倍である。ただし、数原子分の距離より近いと、理想的な導体のモデル（表面が幾何学的な面で、中の電場が$\bm0$）は使えない。
+\end{kaitou}
+
+\subsection{接地した球と孤立した球}
+
+半径$R$の導体球の中心から距離$a>R$の点$\bm a=a\hat{\bm z}$に点電荷$q$を置く。球面上の点（$z$軸からの角$\theta$）について
+\begin{equation}\label{eq:03-apollonius}
+\abs{\vr-b\hat{\bm z}}^2=R^2+\frac{R^4}{a^2}-\frac{2R^3}{a}\cos\theta=\frac{R^2}{a^2}\abs{\vr-a\hat{\bm z}}^2,\qquad b=\frac{R^2}{a}<R,
+\end{equation}
+が成り立つ。2点からの距離の比が一定の面は球になる（アポロニウスの球）ことを使う。
+
+\begin{meidai}[球の鏡像]\label{prop:03-sphere}
+\cref{prop:03-plane}の(H2)と同じ形の条件を球の外で仮定し、球面で$\phi=0$とする。このとき$r\ge R$で
+\begin{equation}\label{eq:03-sphere}
+\phi=\frac1{4\pi\varepsilon_0}\Bigl(\frac{q}{\abs{\vr-a\hat{\bm z}}}+\frac{q'}{\abs{\vr-b\hat{\bm z}}}\Bigr),\qquad q'=-\frac{R}{a}\,q.\qquad\Shoumei
+\end{equation}
+\end{meidai}
+\begin{proof}
+$\bm b=b\hat{\bm z}$は球の中にあるので、第2項は$r\ge R$で調和で遠方で消える。球面では\eqref{eq:03-apollonius}より$\abs{\vr-b\hat{\bm z}}=(R/a)\abs{\vr-a\hat{\bm z}}$で、$q'/\abs{\vr-b\hat{\bm z}}=-q/\abs{\vr-a\hat{\bm z}}$となり和は$0$。\cref{thm:03-unique}(a)による。
+\end{proof}
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small}]
+\draw[fill=bkgray!25,thick] (0,0) circle (1.5);
+\fill (0,0) circle (0.05) node[below] {中心};
+\draw[dashed] (0,0)--(5,0);
+\draw[dashed,bkblue,thick] (0.56,0) circle (0.1); \node[above,bkblue] at (0.7,0.1) {$q'$（架空）};
+\fill[bkred] (4,0) circle (0.11) node[above] {$q$};
+\draw[<->] (0,-0.55)--(0.56,-0.55) node[midway,below] {$b=R^2/a$};
+\draw[<->] (0,-1.9)--(4,-1.9) node[midway,below] {$a$};
+\draw[-{Stealth}] (0,0)--(130:1.5) node[midway,left] {$R$};
+\draw[-{Stealth},very thick,bkred] (3.85,0)--(3.0,0) node[midway,above] {引力};
+\end{tikzpicture}
+\caption{状況の図。接地した導体球の外の点電荷と、鏡像の位置。}
+\label{fig:03-sphere}
+\end{figure}
+
+\noindent\textbf{電荷、力、エネルギー}\quad $\bm\nu=\hat{\vr}$で、\eqref{eq:03-surface}を\eqref{eq:03-sphere}に使うと
+\begin{equation}\label{eq:03-sphsigma}
+\sigma(\theta)=-\frac{q\,(a^2-R^2)}{4\pi R\,(R^2+a^2-2aR\cos\theta)^{3/2}},\qquad\oint\sigma\,\dd S=q'=-\frac{R}{a}q .
+\end{equation}
+全電荷が$q'$なのは、球面を流束で囲むと中の架空の電荷が$q'$だけだからである。点電荷に近い側（$\theta=0$）に集まる。力は$q'$との間のクーロン力で、距離は$a-b=(a^2-R^2)/a$だから、中心から外向きを正として
+\begin{equation}\label{eq:03-sphforce}
+F=\frac{qq'}{4\pi\varepsilon_0(a-b)^2}=-\frac{q^2Ra}{4\pi\varepsilon_0(a^2-R^2)^2}<0 .
+\end{equation}
+外力の仕事は$W=-\int_\infty^aF\,\dd s=-\dfrac{q^2R}{8\pi\varepsilon_0(a^2-R^2)}$で、架空の電荷との間のエネルギー$qq'/(4\pi\varepsilon_0(a-b))$の半分である。誘導電荷は$q$に比例して増えるので、そのエネルギーは「ばねの弾性エネルギーが$\frac12kx^2$」と同じく、$q$と誘導電荷の電位の積の半分になる。$a=R+d$、$d\ll R$とすると$F\approx-q^2/(16\pi\varepsilon_0d^2)$で平面の\eqref{eq:03-force}になる。遠方$a\gg R$では$F\approx-q^2R/(4\pi\varepsilon_0a^3)$である。
+
+\noindent\textbf{接地していない球}\quad 孤立した球の全電荷が$Q_{\mathrm s}$なら、球面が等電位のまま全電荷を合わせるために、中心にもう1つの架空の電荷$q''=Q_{\mathrm s}-q'$を足す。中心の電荷は球面で電位が一定なので、解は\cref{thm:03-unique}(c)で決まり、球の電位は$q''/(4\pi\varepsilon_0R)$、力は
+\begin{equation}\label{eq:03-isolated}
+F=\frac{q}{4\pi\varepsilon_0}\Bigl[\frac{q'}{(a-b)^2}+\frac{Q_{\mathrm s}+Rq/a}{a^2}\Bigr].
+\end{equation}
+帯電していない孤立球（$Q_{\mathrm s}=0$）では、遠方で$F\approx-2q^2R^3/(4\pi\varepsilon_0a^5)$となり、接地球の$a^{-3}$より速く減る。接地球は地面から電荷$-qR/a$を受け取れるが、孤立球は正負を分けて双極子を作れるだけだからである。$Q_{\mathrm s}$が$q$と同符号でも、$a\to R$では第1項が$-q/(4(a-R)^2)$程度で発散するので引力になる（点電荷に限った話で、大きさのある帯電体どうしでは別に調べる）。
+
+\section{変数分離}\label{sec:03-sep}
+
+境界が座標面のときは、ラプラス方程式を変数分離で解く。軸のまわりに対称な解は、球座標$(r,\theta)$で
+\[
+\nabla^2\phi=\frac1{r^2}\partial_r(r^2\partial_r\phi)+\frac1{r^2}\partial_x\bigl\{(1-x^2)\partial_x\phi\bigr\}=0,\qquad x=\cos\theta .
+\]
+$\phi=r^nP_l(x)$を代入すると、(K3)より$\{n(n+1)-l(l+1)\}r^{n-2}P_l=0$で、$n=l$か$-l-1$。したがって$r^lP_l$と$r^{-l-1}P_l$が基本の解である（$P_0=1$、$P_1=x$、$P_2=(3x^2-1)/2$）。解の\emph{候補}を有限個の項で作り、境界条件をみたすことを確かめれば、一意性定理によってそれが答えである。級数がすべての解を尽くすこと（完全性）を使わずに済む。
+
+\subsection{一様な電場の中の導体球}
+
+遠方で一様な電場$E_0\hat{\bm z}$（電位$-E_0z=-E_0rP_1$）がある所に、帯電していない半径$R$の導体球を置く。条件は、球面で$\phi=$定数、遠方で$\phi+E_0z\to0$（(H3)の形）、全電荷$0$である。$r^{-l-1}P_l$の中で、球面で$-E_0RP_1$を打ち消すのは$l=1$の項、定数を作るのは$l=0$の項なので、$\phi=-E_0rP_1+B_1r^{-2}P_1+B_0r^{-1}$と置く。球面で定数になるには$B_1=E_0R^3$、全電荷$0$（$B_0/r$の項は全電荷$4\pi\varepsilon_0B_0$を意味する）には$B_0=0$。よって
+\begin{equation}\label{eq:03-uniform}
+\phi=-E_0\Bigl(r-\frac{R^3}{r^2}\Bigr)\cos\theta,\qquad\sigma=-\varepsilon_0\partial_r\phi\big|_{R}=3\varepsilon_0E_0\cos\theta .
+\end{equation}
+\cref{thm:03-unique}(c)より、これが唯一の解である。球の両端（$\theta=0,\pi$）の電場は$3E_0$で、遠方の3倍に強まる。電荷は、電場の向きの側が正、反対側が負に分かれる。球が作る部分$E_0R^3\cos\theta/r^2$は、\cref{sec:03-multi}の双極子の電位で、$p=4\pi\varepsilon_0R^3E_0$にあたる（\cref{fig:03-uniform}）。
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=0.56\textwidth]{第1版/figs/ch03_uniform.pdf}
+\caption{場の図（\eqref{eq:03-uniform}を計算で描いた）。一様な電場の中の導体球の電気力線。力線は表面に垂直に入り、上下の端に集まる。}
+\label{fig:03-uniform}
+\end{figure}
+
+\subsection{正方形の中の電位}
+
+断面が1辺$L$の正方形の、長い角柱を考える（奥行き方向に一様なので2次元）。上の辺の電位が$V_0g(x)$、$g=4x(L-x)/L^2$、残りの3辺が$0$である。$\sin(n\pi x/L)\sinh(n\pi y/L)$は調和で、左右と下で$0$になる。上の辺で$g$をフーリエ正弦級数に展開すると、係数は奇数の$n$で$32/(n\pi)^3$、偶数の$n$で$0$だから
+\begin{equation}\label{eq:03-square}
+\phi(x,y)=V_0\sum_{n=1,3,5,\dots}\frac{32}{(n\pi)^3}\sin\frac{n\pi x}{L}\,\frac{\sinh(n\pi y/L)}{\sinh n\pi}.
+\end{equation}
+項は$32/(n\pi)^3$以下なので$\bar V$で一様収束し、連続で境界値をもつ。$y<L$では$\sinh$の比が$n$について指数的に小さくなるので項別に微分でき、調和である。ここでは上の角で2階微分が境界まで連続とは限らないので、\cref{thm:03-unique}ではなく\cref{lem:03-max}で一意性を言う（$V$で$C^2$級、$\bar V$で連続なら足りる）。中心の値は$\phi(L/2,L/2)=V_0\times0.205$（級数を数値で足した値）で、4辺の電位の平均（上の辺の平均$2V_0/3$を4で割った$0.167V_0$）より少し大きい。上の辺の中央が高いことが中心に効く。\cref{sec:03-num}で、この解を数値解と比べる。
+
+\section{多重極展開}\label{sec:03-multi}
+
+半径$a$の中に集まった電荷分布を遠くから見ると、何が見えるか。全電荷が$0$でなければ点電荷のように見える。$0$なら、正負の偏り（双極子）が見える。これを誤差の評価つきで言う。$x=\cos\gamma$として、$\abs{t}<1$で
+\[
+(1-2xt+t^2)^{-1/2}=(1-te^{i\gamma})^{-1/2}(1-te^{-i\gamma})^{-1/2}=\sum_{m,n\ge0}c_mc_n\,t^{m+n}e^{i(m-n)\gamma},\qquad c_n=\frac{(2n)!}{4^n(n!)^2}>0
+\]
+（2項級数は絶対収束する）。$t^l$の係数を$P_l(x)$とおくと、$\abs{P_l(x)}\le\sum_{m+n=l}c_mc_n$で、右辺は$(1-t)^{-1}$の$t^l$の係数だから$1$である。直接展開すると$P_0=1$、$P_1=x$、$P_2=(3x^2-1)/2$で、M6のルジャンドル多項式と一致する（一般の$l$での一致は母関数の公式で、M6第13章が引用している）。
+
+\begin{teiri}[多重極展開と誤差]\label{thm:03-multi}
+次を仮定する。(H1) $\rho$は有界で、$r\le a$の外で$0$。(H2) $r>a$。このとき、整数$L\ge0$について
+\begin{equation}\label{eq:03-multi}
+\phi(\vr)=\frac1{4\pi\varepsilon_0}\sum_{l=0}^{L}\frac1{r^{l+1}}\int\rho(\vr')\,r'^{\,l}P_l(\cos\gamma)\,\dd^3r'+R_L,\qquad\abs{R_L}\le\frac{\int\abs\rho\,\dd^3r'}{4\pi\varepsilon_0\,r}\cdot\frac{(a/r)^{L+1}}{1-a/r}.\qquad\Shoumei
+\end{equation}
+\end{teiri}
+\begin{proof}
+(H1)より電位はクーロンの積分$\phi=\int\rho/(4\pi\varepsilon_0\abs{\vr-\vr'})\,\dd^3r'$である（(K2)の積分。$\rho$が滑らかでない場合は、これを$\phi$の定義とする）。$t=r'/r\le a/r<1$（(H2)）とすると$1/\abs{\vr-\vr'}=r^{-1}(1-2t\cos\gamma+t^2)^{-1/2}=r^{-1}\sum_lt^lP_l(\cos\gamma)$。$\abs{P_l}\le1$より級数は一様収束し、$\rho$は有界で台が有界だから項別に積分できる。$l>L$の和は$\sum_{l>L}(a/r)^l=(a/r)^{L+1}/(1-a/r)$以下である。
+\end{proof}
+
+最初の3項は、$Q=\int\rho$、\emphx{双極子モーメント}$\bm p=\int\rho\,\vr'$、\emphx{四重極モーメント}$Q_{ij}=\int\rho\,(3x'_ix'_j-r'^2\delta_{ij})$を使うと
+\begin{equation}\label{eq:03-moments}
+\phi\approx\frac1{4\pi\varepsilon_0}\Bigl[\frac Qr+\frac{\bm p\cdot\hat{\vr}}{r^2}+\frac12\sum_{i,j}\frac{Q_{ij}\hat r_i\hat r_j}{r^3}\Bigr].
+\end{equation}
+（$r'^2P_2(\cos\gamma)=\tfrac12\sum(3x'_ix'_j-r'^2\delta_{ij})\hat r_i\hat r_j$による。）近似の条件は$a/r\ll1$で、最初の0でない項で切ると、相対誤差はふつう$a/r$の程度以下である（その項が$0$に近い方向では大きくなる）。双極子の電場は$(3(\bm p\cdot\hat{\vr})\hat{\vr}-\bm p)/(4\pi\varepsilon_0r^3)$で$r^{-3}$で減る。
+
+\noindent\textbf{原点の選び方}\quad 原点を$\bm c$へ移し、$\vr'$を$\vr'-\bm c$に置き換えると
+\[
+Q\to Q,\quad\bm p\to\bm p-Q\bm c,\quad Q_{ij}\to Q_{ij}-3(p_ic_j+p_jc_i)+2(\bm c\cdot\bm p)\delta_{ij}+Q(3c_ic_j-c^2\delta_{ij}).
+\]
+\emph{最初に$0$でないモーメントだけが原点によらない}。それより高い次数は原点によって変わる。\textbf{例}：$(0,0,d)$の点電荷$q$を原点から見ると$Q=q$、$\bm p=qd\hat{\bm z}$、$Q_{zz}=2qd^2$だが、原点を電荷の位置に移すと$\bm p=\bm0$、$Q_{ij}=0$になる。同じ場を、展開の中心を変えて見ているだけである。\textbf{反例}（(H2)を外す）：$r<a$では\eqref{eq:03-multi}は使えない。原点に中心をもたない電荷の「内側」では、展開は$r'/r<1$を破る。
+
+\section{容量と、エネルギーの最小性}\label{sec:03-cap}
+
+いくつかの導体に電荷を載せると、電位はどう決まるか。方程式が1次なので、答えは行列になる。$N$個の有界な導体の表面を$S_i$、外の領域を$V$とする。
+
+\begin{teiri}[容量係数]\label{thm:03-cap}
+次を仮定する。(H1) 導体は互いに離れていて、$V$は\cref{thm:03-unique}(H1)をみたす。(H2) 各$j$で、$\bar V$の近くで$C^2$級の調和関数$\psi_j$が、$S_i$で$\psi_j=\delta_{ij}$、遠方で\cref{thm:03-unique}(H3)の条件をみたす。導体$i$の電位が$V_i$のときの電位は$\phi=\sum_jV_j\psi_j$で、
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $i$の全電荷は$Q_i=\sum_jC_{ij}V_j$、$C_{ij}=-\varepsilon_0\oint_{S_i}\partial_\nu\psi_j\,\dd S$（$\partial_\nu=\bm\nu\cdot\nabla$）。
+\item $C_{ij}=\varepsilon_0\int_V\nabla\psi_i\cdot\nabla\psi_j\,\dd^3r=C_{ji}$。行列$(C_{ij})$は正定値で、$i\ne j$では$C_{ij}\le0$。
+\item 場のエネルギーは$W=\dfrac{\varepsilon_0}2\displaystyle\int_V\abs{\nabla\phi}^2=\frac12\sum_iV_iQ_i$。\ \Shoumei
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+$\sum V_j\psi_j$は条件をみたすので、\cref{thm:03-unique}(a)よりこれが電位である。(a)は\eqref{eq:03-surface}の$\sigma=-\varepsilon_0\partial_\nu\phi$を$S_i$で積分する。(b)：$V_M$で(K1)の第1の式を$u=\psi_i$、$v=\psi_j$に使う。球面の項は(H2)の遠方の条件より$0$になり、$S_k$上では$\partial_n=-\partial_\nu$、$\psi_i=\delta_{ik}$だから$\int_V\nabla\psi_i\cdot\nabla\psi_j=-\oint_{S_i}\partial_\nu\psi_j$。これに$\varepsilon_0$を掛ける。右辺は$i,j$について対称である。$\sum V_iV_jC_{ij}=\varepsilon_0\int\abs{\nabla\phi}^2\ge0$で、$0$なら$\phi$は定数で、遠方の条件より$0$、したがって$V_i=0$である。$C_{ij}\le0$：\cref{lem:03-max}を$V_M$に使い$M\to\infty$とすると$0\le\psi_j\le1$（$i\ne j$の$S_i$で$\psi_j=0$は最小値）。よって$S_i$上で$\partial_\nu\psi_j\ge0$。(c)は(b)に$V_iV_j/2$を掛けて足す。
+\end{proof}
+
+\noindent\textbf{例}：半径$R$の孤立球では$\psi=R/r$、$C=4\pi\varepsilon_0R$である。$R=1.0\,\mathrm{cm}$で$1.1\,\mathrm{pF}$、地球（$R\approx6.4\times10^6\,\mathrm m$）でも$7.1\times10^{-4}\,\mathrm F$である（$1\,\mathrm F=1\,\mathrm{C/V}$）。面積$A$の2枚の板を間隔$\ell$（$\ell\ll\sqrt A$）で向かい合わせた\emphx{平行板コンデンサー}は$C\approx\varepsilon_0A/\ell$で、端の漏れた場を落とした近似である。\textbf{反例}（(H2)の遠方の条件を外す）：\cref{cex:03-infty}のように$\psi+E_0(r-R^3/r^2)\cos\theta$も球面で$1$になり、容量は一意に決まらない。
+
+容量のエネルギー$W$は、電荷を少しずつ載せる仕事$\int\sum V_i\,\dd Q_i$と一致する（$C_{ij}$が対称だから、この積分は途中の順序によらない）。では、同じ全電荷を与えた導体では、電荷はどう並ぶのか。答えは「エネルギーが最小になるように」である。比べる相手を、場の言葉で決める。
+
+\begin{teiri}[トムソンの定理]\label{thm:03-thomson}
+\cref{thm:03-cap}の(H1)(H2)を仮定し、$\vE$は全電荷が$Q_i$の平衡の場（$V_i$は$(C_{ij})$の逆行列から決まる）とする。(H3) $\vE'$は$\bar V$の近くで$C^1$級の任意の場で、$V$で$\nabla\cdot\vE'=0$、各$S_i$で$\oint_{S_i}\bm\nu\cdot\vE'\,\dd S=Q_i/\varepsilon_0$、大きい$r$で$\abs{\vE'}\le C/r^2$。このとき$\dfrac{\varepsilon_0}2\displaystyle\int_V\abs{\vE'}^2\ge\frac{\varepsilon_0}2\int_V\abs{\vE}^2$で、等号は$\vE'=\vE$のときに限る。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$\bm F=\vE'-\vE$は$\nabla\cdot\bm F=0$、各$S_i$の流束が$0$である。$\abs{\vE'}^2=\abs{\vE}^2+2\vE\cdot\bm F+\abs{\bm F}^2$で、$\vE=-\nabla\phi$と$\nabla\cdot\bm F=0$より$\int_{V_M}\vE\cdot\bm F=-\oint_{\partial V_M}\phi\,\bm F\cdot\vn\,\dd S$。$S_i$では$\phi=V_i$が定数なので流束$0$により消え、球面の項は$(C/M)(C'/M^2)4\pi M^2\to0$。よって交差項は$0$になり、差は$\varepsilon_0\int\abs{\bm F}^2/2\ge0$である。
+\end{proof}
+
+\noindent$\vE'$は、同じ全電荷を導体の内部や表面に勝手に並べた場合の場を含む（外の領域$V$に電荷を置かない範囲で）。導体の中の場のエネルギーは$0$以上なので、平衡の分布（中の場が$0$）が全空間でも最小である。\textbf{例}：孤立球の全電荷$Q$を一様でなく並べても、エネルギーは$Q^2/(8\pi\varepsilon_0R)$より大きい。\textbf{反例}（(H3)の流束の条件を外す）：$\vE'=\vE/2$は全電荷が半分の場で、エネルギーは$1/4$になる。違う全電荷どうしを比べても意味がない。
+
+\section{2次元の問題と等角写像}\label{sec:03-conf}
+
+奥行き方向に一様な問題は2次元で、電位は平面の調和関数である。2次元の点電荷は「線状の電荷」で、電位は$\log r$の形になる。複素数$z=x+iy$を使うと、調和関数を別の形の領域へ運べる（等角写像の一般論はM3の該当章（予定））。
+
+\begin{hodai}[正則写像は調和を保つ]\label{lem:03-conformal}
+(H1) $f=p+iq:\Omega\to\Omega'$は正則。(H2) $u$は$\Omega'$で$C^2$級。このとき$\nabla^2(u\circ f)=\abs{f'}^2(\nabla^2u)\circ f$。特に$u$が調和なら$u\circ f$も調和である。\ \Shoumei
+\end{hodai}
+\begin{proof}
+$U=u(p,q)$を2回微分して足すと、$\nabla^2U=u_{pp}\abs{\nabla p}^2+2u_{pq}\nabla p\cdot\nabla q+u_{qq}\abs{\nabla q}^2+u_p\nabla^2p+u_q\nabla^2q$。(H1)と(K5)より$p_x=q_y$、$p_y=-q_x$なので$\nabla p\cdot\nabla q=0$、$\abs{\nabla p}^2=\abs{\nabla q}^2=\abs{f'}^2$、$\nabla^2p=\nabla^2q=0$。
+\end{proof}
+
+\noindent\textbf{例}：$f=z^2$は第1象限を上半平面に写し、$\nabla^2$が$\abs{2z}^2$倍になる。\textbf{反例}（(H1)を外す）：$(x,y)\mapsto(2x,y)$は正則でなく、$u=x^2-y^2$を$4x^2-y^2$に写し、ラプラシアンは$6\ne0$になる。
+
+\begin{reidai}[角の近くの電場]\label{reidai:03-wedge}
+接地した導体の壁が角$\alpha$（$0<\alpha\le2\pi$）の扇形の領域$0<\theta<\alpha$を囲む。角の近くの電場の大きさの振る舞いを調べよ。
+\end{reidai}
+\begin{kaitou}{reidai:03-wedge}
+$f=z^{\pi/\alpha}$は扇形を上半平面に写す。上半平面で$\operatorname{Im}w$は壁（実軸）で$0$の調和関数だから、\cref{lem:03-conformal}より$u=r^{\pi/\alpha}\sin(\pi\theta/\alpha)$は壁で$0$の調和関数で、$\abs{\nabla u}=(\pi/\alpha)\,r^{\pi/\alpha-1}$である。$\alpha=\pi/2$（内側の直角）では$r\to0$で電場は$0$、$\alpha=2\pi$（薄い板の縁）では$r^{-1/2}$で発散する。とがった所に電荷が集まり、場が強くなることの例である（避雷針の先はその例）。これは解の1つで、$r^{n\pi/\alpha}\sin(n\pi\theta/\alpha)$も同じ境界条件をみたすので、角の近くでどれが主になるかは遠方の条件が決める（角で有界で$n=1$の係数が$0$でなければ$n=1$が主になる、という見立ては形式的な議論である）。面電荷は$r^{-1/2}$でも面積分は有限である。
+\end{kaitou}
+
+\section{確率論との対応：脱出時間・到達確率・反応速度}\label{sec:03-prob}
+
+ブラウン運動の生成作用素は$D\nabla^2$である。平均や確率が$\nabla^2$の方程式をみたすので、静電場と同じ方程式が現れる。$X_t=x+\sqrt{2D}\,W_t$（$W$は$d$次元標準ブラウン運動）とする。
+
+\begin{meidai}[球の脱出時間と到達確率]\label{prop:03-prob}
+次を仮定する。(H1) $X$は上のとおりで$D>0$。(H2) $B$は半径$R$の球。このとき
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $\abs x<R$で、球を出る時刻$\tau$の平均は$E_x\tau=(R^2-\abs x^2)/(2dD)$。
+\item $\abs x=r>R$から出て球$B$の表面に到達する確率は、$d=3$で$R/r$、$d=1,2$で$1$。\ \Shoumei
+\end{enumerate}
+\end{meidai}
+\begin{proof}
+係数が定数なのでPR5第6章の(L)が成り立ち、球や球殻を出る時刻の平均は有限である。(a)：$u=(R^2-\abs x^2)/(2dD)$は球の閉包で連続、中で$C^2$級、$D\nabla^2u=-1$、球面で$0$である。PR5第6章の検証定理（割引$0$、源$1$、境界値$0$）より$u(x)=E_x\tau$。(b)：球殻$R<\abs x<M$で、内側の面で$1$、外側の面で$0$をとる調和関数は、$d=3$で$u_M=(1/r-1/M)/(1/R-1/M)$、$d=2$で$\log(M/r)/\log(M/R)$、$d=1$で$(M-r)/(M-R)$。検証定理より$u_M(x)$は$R$に先に届く確率である。$M$を大きくするとこの事象は増え、和集合は「$R$に到達する」になる（到達するまでの道は有界だから、大きい$M$では外に出ない）。$M\to\infty$で$d=3$は$R/r$、$d=1,2$は$1$になる。
+\end{proof}
+
+\noindent\textbf{例}：$d=3$で$r=2R$から出れば、届く確率は$1/2$である。\textbf{反例}（次元を外す）：$d=2$ではどの距離からでも確率$1$で、「3次元のように$R/r$」ではない。(b)の$R/r$は、電位$V_0$の導体球の外の電位$V_0R/r$と同じ形で、調和関数の境界値問題として同一である。
+
+\noindent\textbf{グリーン関数との対応}\quad 有界な$V$で$u$が$-D\nabla^2u=g$、$u=0$（境界）をみたし、$\bar V$の近くで$C^2$級なら、検証定理より$u(x)=E_x\int_0^\tau g(X_s)\,\dd s$で、\cref{thm:03-green}より$u(x)=D^{-1}\int_VG(x,y)g(y)\,\dd^3y$である。つまり$G(x,y)/D$は、$x$から出た粒子が$V$を出るまでに点$y$の近くで過ごす時間の平均の密度である。$G$の対称性（\cref{thm:03-green}(a)）は、ブラウン運動の時間反転の対称性に対応する。また$-\partial_{n'}G$は、出口の位置の密度（\emphx{調和測度}）で、\cref{cex:03-poisson}の$w$は、球で出口の位置が点$R\hat{\bm z}$の場合のこの密度の定数倍である。
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small}]
+\draw[fill=bkorange!25,thick] (0,0) circle (1.15); \node at (0,0) {細胞（半径$R$）};
+\draw[bkblue,thick] (3.2,0.8) -- ++(-0.3,0.2) -- ++(-0.2,-0.35) -- ++(-0.4,0.1) -- ++(-0.1,-0.3) -- ++(-0.35,0.15) -- ++(-0.15,-0.35) -- ++(-0.45,0.02) -- ++(-0.3,0.1) -- (1.12,0.3);
+\fill[bkblue] (3.2,0.8) circle (0.08) node[right] {分子};
+\foreach \p in {(2.6,-1.1),(-2.2,1.0),(-2.5,-0.6),(1.0,1.7),(-0.8,-1.8),(3.6,-0.2),(-1.6,1.9)}{\fill[bkblue!60] \p circle (0.06);}
+\node at (4.6,0.3) {遠方の濃度$c_\infty$};
+\node at (0,-1.45) {表面に触れたら吸収};
+\end{tikzpicture}
+\caption{状況の図。拡散して来る分子を球が吸収する。表面は$c=0$、遠方は$c=c_\infty$。}
+\label{fig:03-capture}
+\end{figure}
+
+\noindent\textbf{拡散律速の反応速度}\quad 次はモデルである。分子が水の中を拡散し、半径$R$の球の表面に触れたら必ず反応して消える（\emphx{拡散律速}）とする。濃度$c$（単位体積の個数）の流れは$\bm J=-D\nabla c$（拡散の法則）で、定常では$\nabla^2c=0$、表面で$c=0$、遠方で$c\to c_\infty$である。$c_\infty-c$は\cref{thm:03-unique}(a)の条件で決まり、
+\[
+c=c_\infty\Bigl(1-\frac Rr\Bigr),\qquad\text{単位時間に吸収される数}=\oint D\,\partial_rc\,\dd S=4\pi DRc_\infty=kc_\infty,\quad k=4\pi DR.
+\]
+$c/c_\infty=1-R/r$は「球に一度も届かない確率」で、(b)と合う。一般の形の吸収体では、$\psi$をその表面で$1$の調和関数（容量の$\psi$）として$c=c_\infty(1-\psi)$で、吸収の数は$Dc_\infty\oint(-\partial_\nu\psi)=Dc_\infty C/\varepsilon_0$、つまり
+\begin{equation}\label{eq:03-kC}
+\frac kD=\frac C{\varepsilon_0}\qquad(\text{球で}\ 4\pi R).
+\end{equation}
+仮定は、反応が表面で無限に速いこと、分子どうしが影響し合わないこと（$c_\infty R^3\ll1$）、定常であること。定常になるまでの吸収の数は、拡散方程式の解$c=c_\infty[1-(R/r)\operatorname{erfc}\{(r-R)/\sqrt{4Dt}\}]$（$\operatorname{erfc}$は相補誤差関数）から$4\pi DRc_\infty\{1+R/\sqrt{\pi Dt}\}$で、$R/\sqrt{\pi Dt}\ll1$が条件である。説明用の値$D=1.0\times10^{-10}\,\mathrm{m^2/s}$、$R=2.0\,\mathrm{nm}$では$k=2.5\times10^{-18}\,\mathrm{m^3/s}$で、アボガドロ定数$6.02\times10^{23}$を掛けてリットルに直すと$1.5\times10^9\,\mathrm{L/(mol\,s)}$、定常になる時間は$R^2/D\approx4\times10^{-8}\,\mathrm s$である。
+
+\begin{table}[!ht]
+\centering\small
+\caption{静電場と拡散の対応}\label{tab:03-corr}
+\begin{tabular}{L{45mm}L{52mm}L{52mm}}
+\toprule
+静電場 & 拡散・確率 & どこまで同じか \\
+\midrule
+電位$\phi$、$\nabla^2\phi=-\rho/\varepsilon_0$ & 平均脱出時間$\tau$、$D\nabla^2\tau=-1$ & $\rho/\varepsilon_0\leftrightarrow1/D$で同じ方程式。$\tau\ge0$ \\
+接地した導体の面$\phi=0$ & 吸収する境界$c=0$、$\tau=0$ & 同じ \\
+法線電場が$0$の面$\partial_n\phi=0$ & 反射する境界 & 同じ形（1次元の境界条件の対応はPR6第4章） \\
+$G(\vr,\vr')$ & $D\times$滞在時間の密度 & $\nabla^2$が対称なので対称。ドリフトがあると対称でなくなる（M6の反例6.5） \\
+容量$C$ & 捕捉の速度$k$ & $k/D=C/\varepsilon_0$ \\
+エネルギー$\varepsilon_0\abs{\vE}^2/2$ & 対応する物理量はない（数学上は試験関数の量） & ここから先は別の量 \\
+負の電荷、負の電位 & 確率と濃度は非負 & 符号の制限が違う \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\noindent 一般の確率微分方程式（SDE）では、$D\nabla^2$を生成作用素$L$に置き換えた$L\tau=-1$が平均脱出時間の方程式になる（PR5、PR6。生存時間への応用はSV4（予定））。時間に依存する問題は、静電場ではなく拡散方程式（放物型）であり、静電場には対応がない。
+
+\section{数値実験：反復法の収束とランダムウォーク}\label{sec:03-num}
+
+\eqref{eq:03-square}の問題を、1辺を$N$分割した格子で数値に解く。内点で5点差分$4u_{ij}=u_{i+1,j}+u_{i-1,j}+u_{i,j+1}+u_{i,j-1}$を使う（$h=L/N$）。方程式は、(1) \emphx{ヤコビ法}（4つの隣の古い値の平均で一斉に更新）、(2) \emphx{ガウス・ザイデル法}（更新した値をすぐ使う。市松模様の順）、(3) \emphx{SOR法}（(2)の修正量を$\omega$倍する）で解く。ヤコビ法の反復行列の固有ベクトルは$\sin(k\pi i/N)\sin(l\pi j/N)$で、固有値は$(\cos(k\pi/N)+\cos(l\pi/N))/2$（和の公式で確かめられる）だから、スペクトル半径は$\varrho_{\mathrm J}=\cos(\pi/N)$である。ガウス・ザイデル法は$\varrho_{\mathrm{GS}}=\cos^2(\pi/N)$、SOR法の最適な$\omega^*=2/(1+\sin(\pi/N))$では$\varrho=\omega^*-1$である（\cite{young1954}の理論。ここでは証明しない）。$N$が大きいと$1-\varrho_{\mathrm J}\approx\pi^2/(2N^2)$、$1-\varrho_{\mathrm{SOR}}\approx2\pi/N$で、SORが$N$倍ほど速い。また、SORの反復行列の行列式は$(1-\omega)^n$（$n$は未知数の数）なので、$\abs{1-\omega}>1$なら収束しない。
+
+F2では同じ格子の値を\emphx{ランダムウォーク}で出す。格子点から4方向に等確率で動き、境界に着いたら止まる。$\bar u$を差分方程式の解とすると、$\bar u(X_n)$は境界に着くまで平均が変わらないので、$\bar u(x)=E[g(X_\tau)]$（$g$は境界値）が厳密に成り立つ。標本平均の誤差は、試行数$M$の$-1/2$乗で減る。合否の基準は、実行の前に\texttt{sim\_ch03.py}に書いた。(i) 反復の1回あたりの誤差の縮み$\hat\varrho$について$(1-\hat\varrho)/(1-\varrho)$が、ヤコビ法とガウス・ザイデル法で$[0.98,1.02]$、SOR法で$[0.7,1.3]$（固有値が重なり誤差が$k\varrho^k$のように減るので、幅を広くする）。(ii) $\omega=2.05$で誤差が初めの$100$倍を超える。(iii) 級数\eqref{eq:03-square}との最大誤差の次数が$[1.8,2.2]$。(iv) 中心の値が、3つのシードのそれぞれで、厳密な$\bar u$から$4$標準誤差以内で、二乗平均誤差の$M$についての両対数の傾きが$[-0.6,-0.4]$。
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=0.93\textwidth]{第1版/figs/ch03_num.pdf}
+\caption{左は反復ごとの誤差（$N=32$）。右はランダムウォークの二乗平均誤差（3つのシード）。破線は$M^{-1/2}$。}
+\label{fig:03-num}
+\end{figure}
+
+\begin{table}[!ht]
+\centering\small
+\caption{F1の測定した比$(1-\hat\varrho)/(1-\varrho)$（$1$なら理論どおり）と、差分解と級数の最大誤差（$V_0$を単位とする）}\label{tab:03-num}
+\begin{tabular}{rllll}
+\toprule
+$N$ & ヤコビ & ガウス・ザイデル & SOR（$\omega^*$） & 級数との最大誤差 \\
+\midrule
+16 & 1.000 & 1.000 & 0.959 & $1.00\times10^{-3}$ \\
+32 & 1.000 & 1.000 & 0.950 & $2.52\times10^{-4}$ \\
+64 & 1.000 & 1.000 & 1.003 & $6.32\times10^{-5}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\noindent4つの基準はすべてみたした。ヤコビ法とガウス・ザイデル法の縮みは理論値と表の桁まで一致し、SOR法は$0.95$〜$1.00$倍である。$\omega=2.05$では200回で誤差が約$10^4$倍になった。級数との差の次数は$1.98$、$1.99$、$2.00$で、角で2階微分が不連続でも2次に近い。F2では、$N=16$の中心の差分解は$0.2062$（級数の値$0.2053$との差は離散化の誤差）で、3つのシードの全歩行者の平均はこれから$1$標準誤差（$2.8\times10^{-4}$）以内、二乗平均誤差の傾きは$-0.49$、$-0.52$、$-0.49$だった。1点だけを知りたいときは歩行者を使えるが、誤差を$1/10$にするには$100$倍の本数が要る。全部の点が要るときは反復法が向く。
+
+\section{まとめ}\label{sec:03-sum}
+
+\begin{table}[!ht]
+\centering\small
+\caption{主な式の次元と極限の点検}\label{tab:03-check}
+\begin{tabular}{L{35mm}L{45mm}L{70mm}}
+\toprule
+式 & 次元 & 極限の確かめ \\
+\midrule
+\eqref{eq:03-sigma} $\sigma$ & $\mathrm{C/m^2}$ & $s\to\infty$で$0$。$d\to0$で電荷$-q$が真下に集中 \\
+\eqref{eq:03-force} $F$ & $q^2/(\varepsilon_0d^2)$で$\mathrm N$ & $d\to\infty$で$0$。球の式の$d\ll R$の極限 \\
+\eqref{eq:03-sphforce} & 同上（$Ra/(a^2-R^2)^2$は$\mathrm{m^{-2}}$） & $R\to0$で$0$、$a\gg R$で$a^{-3}$ \\
+\eqref{eq:03-uniform} & $E_0r$はV、$\varepsilon_0E_0$は$\mathrm{C/m^2}$ & $R\to0$で一様な場。球面で定数 \\
+\eqref{eq:03-moments} & $p/(\varepsilon_0r^2)$はV & 点電荷を原点に置けば第1項だけ \\
+$k=4\pi DR$ & $\mathrm{m^3/s}$ & $R\to0$、$D\to0$で$0$ \\
+$E\tau=(R^2-r^2)/(2dD)$ & $\mathrm s$ & 壁で$0$、中心で最大$R^2/(2dD)$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{pointbox}[数学で短縮できる点]
+一意性はグリーンの恒等式、表示は特異点を抜く議論、解き方はルジャンドル多項式とフーリエ級数、確率の側はPR5の検証定理で、どれも数学の知識そのままである。
+\end{pointbox}
+\begin{pointbox}[物理として新しい点]
+境界の条件は物理が決める（導体か、接地か孤立か、絶縁物の面電荷か）。鏡像電荷は実在しない計算の道具で、一意性が正しさを支える。エネルギーは力を積分して出し、架空の電荷どうしのエネルギーは使わない。
+\end{pointbox}
+\begin{pointbox}[次元・単位と実験]
+$\phi$はV、$\sigma$は$\mathrm{C/m^2}$、$C$はF。静電気の事実の根拠は第1章の実験事実の表と、導体の中の場が$0$というモデルである。
+\end{pointbox}
+\begin{pointbox}[極限と近似]
+平行板の容量は$\ell/\sqrt A\ll1$、多重極展開は$a/r\ll1$、定常の反応速度は$R/\sqrt{\pi Dt}\ll1$と$c_\infty R^3\ll1$。理想的な導体は原子より大きい尺度の近似である。
+\end{pointbox}
+\begin{linkbox}[ほかの章・冊との接続]
+PR5とPR6は到達確率と平均脱出時間を一般の拡散で扱う。第8章は回路の容量、第15章は電解質の中の遮蔽されたポアソン・ボルツマン方程式（ともに予定）。熱雑音はPH6第7章。
+\end{linkbox}
+
+\begin{summarybox}
+\begin{itemize}
+\item 静電場は$\nabla^2\phi=-\rho/\varepsilon_0$の境界値問題。境界の種類（ディリクレ、ノイマン、導体）と遠方の条件で一意性が決まる。
+\item $G$は対称で非負、$\phi=\int G\rho/\varepsilon_0-\oint\phi\,\partial_nG$（$G$の存在と解の滑らかさを仮定）。
+\item 平面の力$q^2/(16\pi\varepsilon_0d^2)$、球の鏡像$-qR/a$（位置$R^2/a$）。エネルギーは力の積分。
+\item 多重極展開の誤差は$(a/r)^{L+1}/(1-a/r)$で抑えられる。
+\item 容量行列は対称正定値。平衡の電荷配置はエネルギー最小（全電荷を固定した比較）。
+\item 脱出時間、到達確率、反応速度は同じ境界値問題。ただし物理量と符号の制限は違う。
+\end{itemize}
+\noindent\textbf{訳語}：境界値問題（boundary value problem）、グリーン関数（Green's function）、鏡像法（method of images）、接地（grounding）、誘導電荷（induced charge）、双極子（dipole）、四重極（quadrupole）、容量係数（coefficients of capacitance）、調和測度（harmonic measure）、拡散律速（diffusion-limited）。\textbf{文献}：全体の標準的な教科書\cite{griffiths2013}、酔歩と電気回路の対応\cite{doylesnell1984}、受容体による捕捉\cite{bergpurcell1977}。
+\end{summarybox}
+
+\section*{演習}
+
+\begin{enshu}\label{enshu:03-A1}\Nan{A}（目安10分。道具：\cref{prop:03-plane}）\quad
+［計］真空中で、接地した無限に広い平らな導体の表面から$d=2.0\,\mathrm{mm}$の所に点電荷$q=3.0\,\mathrm{nC}$がある。$1/(4\pi\varepsilon_0)=8.99\times10^9\,\mathrm{N\,m^2/C^2}$とする。(1) $q$が受ける力の大きさと向き、(2) 真下の点の面電荷密度、(3) $q$を無限遠から運ぶ外力の仕事を求めよ。
+\end{enshu}
+\begin{enshu}\label{enshu:03-A2}\Nan{A}（目安10分。道具：\cref{thm:03-cap}）\quad
+［見］真空中の半径$R=10\,\mathrm{cm}$の孤立した導体球に、$1.0\,\mathrm{\mu C}$を与えた。$1/(4\pi\varepsilon_0)=9\times10^9\,\mathrm{N\,m^2/C^2}$として、容量、電位、静電エネルギーの桁を有効数字1桁で答えよ。空気は約$3\times10^6\,\mathrm{V/m}$の電場で火花放電する（説明用の値）。この球で放電は起こるか。
+\end{enshu}
+\begin{enshu}\label{enshu:03-A3}\Nan{A}（目安10分。道具：\cref{thm:03-multi}）\quad
+［計］真空中の$z$軸上に、$+q$が$(0,0,d)$と$(0,0,-d)$に、$-2q$が原点にある。$Q$、$\bm p$、$Q_{ij}$を求め、$r\gg d$での電位の最初の項を書け。
+\end{enshu}
+\begin{enshu}\label{enshu:03-B1}\Nan{B}（目安20分。道具：\cref{thm:03-unique}）\quad
+［計］真空中で、半径$R_1$の導体球と、それを囲む半径$R_2>R_1$の接地した薄い導体の球殻がある。内側の球の電位を$V_0$とする。(1) 間の電位を求め、解が唯一である理由を述べよ。(2) 内側の球の電荷と容量を求め、$R_2\to\infty$と$R_2-R_1\ll R_1$の極限を確かめよ。
+\end{enshu}
+\begin{enshu}\label{enshu:03-B2}\Nan{B}（目安30分。道具：変数分離とルジャンドル多項式）\quad
+［計］真空中の半径$R$の球面の電位を$\phi(R,\theta)=V_0\cos^2\theta$（$\theta$は$z$軸からの角）に保つ。球の内にも外にも電荷はなく、遠方で電位は$0$に近づく。内と外の電位、球面の上の面電荷密度、その全電荷を求めよ。
+\end{enshu}
+\begin{enshu}\label{enshu:03-B3}\Nan{B}（目安20分。道具：力の積分、重ね合わせ）\quad
+［概］接地した平らな導体の前の点電荷のエネルギーを、「電荷と鏡像電荷の間のクーロンエネルギー」とする計算は、正しい値の2倍になる。理由を、場の存在する領域と、運ぶ仕事の2つの言葉で説明せよ。
+\end{enshu}
+\begin{enshu}\label{enshu:03-B4}\Nan{B}（目安25分。道具：球の鏡像、重ね合わせ）\quad
+［計］真空中の、帯電していない孤立した半径$R$の導体球の中心から距離$a>R$に点電荷$q$を置く。(1) 球の電位と、$q$が受ける力を求めよ。(2) $a\gg R$と$a-R\ll R$の漸近形を求めよ。
+\end{enshu}
+\begin{enshu}\label{enshu:03-B5}\Nan{B}（目安20分。道具：拡散と容量の対応）\quad
+［モ］半径$R=5\,\mathrm{\mu m}$の球形の細胞が、表面で完全に吸収する形で分子を取り込む。分子の拡散係数は$D=5\times10^{-10}\,\mathrm{m^2/s}$、遠方の濃度は$c_\infty=10\,\mathrm{nmol/L}$（これらは説明用の値）。アボガドロ定数$6.0\times10^{23}$。(1) 1秒あたりに取り込む分子の数の桁を見積もれ。(2) 表面に一様でなく、半径$s=2\,\mathrm{nm}$の小さい円板状の吸収する点が$n$個あるとき、点が十分離れていて$ns\ll R$なら、捕捉の速度はいくつと見積もれるか。平らな反射する壁の上の半径$s$の吸収する円板は$4Ds\,c$を取り込むことを使え。
+\end{enshu}
+\begin{enshu}\label{enshu:03-B6}\Nan{B}（目安30分。道具：球座標の常微分方程式）\quad
+［計］半径$M$の球の内側は、外側の面で反射し、中心の半径$R<M$の球の表面で吸収される。拡散係数$D$の粒子が$r\in[R,M]$から出たときの平均吸収時間$\tau(r)$は$D\nabla^2\tau=-1$、$\tau(R)=0$、$\tau'(M)=0$をみたすとする。$\tau$を求め、$R\ll M\sim r$で$\tau$がどうなるかを述べ、その結果と\eqref{eq:03-kC}の捕捉の速度との関係を述べよ。
+\end{enshu}
+\begin{enshu}\label{enshu:03-C1}\Nan{C}（目安60分。道具：グリーンの恒等式）\quad
+［計］$V$は発散定理が使える有界な領域とし、$\phi_1,\phi_2$は$\bar V$の近くで$C^2$級で$-\nabla^2\phi_i=\rho_i/\varepsilon_0$をみたすとする。(1) $\int_V(\rho_1\phi_2-\rho_2\phi_1)$を境界の積分で表せ。境界で両方とも$0$なら$\int\rho_1\phi_2=\int\rho_2\phi_1$となることを確かめよ。(2) 2枚の接地した無限に広い平行な導体板（間隔$d$）の間の点$z=z_0$（下の板から測る）に点電荷$q$があるとき、下の板と上の板に誘われる電荷の総量が$-q(1-z_0/d)$と$-qz_0/d$になることを、(1)の式を使って導け（点電荷は小さな滑らかな電荷分布とみなし、遠方の境界の寄与は消えるとしてよい）。
+\end{enshu}
+\begin{enshu}\label{enshu:03-C2}\Nan{C}（目安60分。道具：\cref{thm:03-thomson}）\quad
+［計］2つの導体$K_1\subset K_2$（表面は滑らかで、\cref{thm:03-cap}の条件をみたす）について、容量が$C(K_1)\le C(K_2)$となることをトムソンの定理で示せ。また、$K$が1辺$a$の立方体の角を丸めたもので、半径$a/2$の球を含み半径$\sqrt3a/2$の球に含まれるとき、$C(K)$の上下の評価を書け。
+\end{enshu}
+\begin{enshu}\label{enshu:03-C3}\Nan{C}（目安60分。道具：\cref{thm:03-cap}、遠方の展開）\quad
+［計］半径$R_1,R_2$の2つの導体球の中心の間隔が$d\gg R_1,R_2$である。$d\to\infty$で、容量係数$C_{11},C_{22},C_{12}$を、$R_1R_2/d^2$の次数まで求め、$C_{12}<0$を確かめよ。
+\end{enshu}
+\begin{enshu}\label{enshu:03-C4}\Nan{C}（目安60分。道具：\cref{prop:03-sphere}、\cref{thm:03-green}）\quad
+［計］半径$R$の球の内側（$r<R$）のグリーン関数を鏡像で作り、球面の点$\bm s$での$-\partial_nG$が$(R^2-r^2)/(4\pi R\abs{\vr-\bm s}^3)$になることを示せ。これが球面の上の確率密度であることと、球の内から出たブラウン運動の出口の分布との関係を述べよ。
+\end{enshu}
+\begin{enshu}\label{enshu:03-C5}\Nan{C}（目安60分。道具：グリーンの恒等式、変数分離）\quad
+［計］(1) 発散定理が使える有界で連結な$V$で$\nabla^2\phi=-\rho/\varepsilon_0$、境界で$\partial_n\phi+\kappa\phi=g$（$\kappa\ge0$は定数）の解は、$\kappa>0$なら一意であることを示せ。$\kappa=0$では何が言えるか。(2) 半径$R$の球の表面で、流入する分子が有限の速さ$\kappa_{\mathrm s}$（m/s）で反応する、つまり$D\partial_rc=\kappa_{\mathrm s}c$（$r=R$）、遠方で$c\to c_\infty$とする。定常の捕捉の速度$k$を求め、$1/k=1/(4\pi DR)+1/(4\pi R^2\kappa_{\mathrm s})$を示せ。
+\end{enshu}
+\begin{enshu}\label{enshu:03-D1}\Nan{D}（目安は数時間以上）\quad
+［モ］半径$R$の球の表面が、半径$\epsilon R$の小さな円形の窓を除いてすべて反射し、窓は吸収する。拡散係数$D$の粒子が球の中の一様に選んだ点から出たときの平均脱出時間$\tau$の$\epsilon\to0$の振る舞いを、導体の円板の容量$8\varepsilon_0s$（$s$は半径）から推測し、文献で分かっている主要項と比べて、何が確かめられていないかを書け。
+\end{enshu}
+\begin{enshu}\label{enshu:03-D2}\Nan{D}（目安は数時間以上。計算機を使う）\quad
+［モ］一辺$a$の立方体の導体の容量$C$を、ブラウン運動が遠くの点から立方体に到達する確率（または差分法）から数値で見積もれ。\cref{enshu:03-C2}の形の上下の評価（角のある立方体は、この章の定理の滑らかさの条件の外なので、比較の目安として使う）と比べ、誤差の見積もりを添えよ。
+\end{enshu}
+
+% ===== ch03_ans.tex =====
+\needroom{70mm}
+\section{演習の解答}
+
+\begin{kaitou}{enshu:03-A1}
+$k_e=1/(4\pi\varepsilon_0)$と書く。(1) $F=k_eq^2/(2d)^2=8.99\times10^9\times9.0\times10^{-18}/(1.6\times10^{-5})=5.1\times10^{-3}\,\mathrm N$で、板に向かう。(2) \eqref{eq:03-sigma}で$s=0$とし、$\sigma=-q/(2\pi d^2)=-1.2\times10^{-4}\,\mathrm{C/m^2}$。(3) $W=-k_eq^2/(4d)=-1.0\times10^{-5}\,\mathrm J$（引力の向きに動くので外力の仕事は負）。大きさは$\abs F\cdot d$である。
+\end{kaitou}
+
+\begin{kaitou}{enshu:03-A2}
+$C=4\pi\varepsilon_0R=R/k_e\approx1\times10^{-11}\,\mathrm F$。電位$V=Q/C\approx9\times10^4\,\mathrm V$。エネルギー$QV/2\approx5\times10^{-2}\,\mathrm J$。表面の電場は$V/R\approx9\times10^5\,\mathrm{V/m}$で、$3\times10^6\,\mathrm{V/m}$より小さいので、滑らかな球なら放電しない（とがった所があれば，そこは電場が強くなる）。
+\end{kaitou}
+
+\begin{kaitou}{enshu:03-A3}
+$Q=q+q-2q=0$、$\bm p=qd\hat{\bm z}-qd\hat{\bm z}=\bm0$。$Q_{zz}=2q(3d^2-d^2)=4qd^2$、$Q_{xx}=Q_{yy}=-2qd^2$、非対角は$0$（原点の電荷は寄与しない）。\eqref{eq:03-moments}に$\hat r_z=\cos\theta$を入れて
+\[
+\phi\approx\frac{qd^2(3\cos^2\theta-1)}{4\pi\varepsilon_0r^3}=\frac{2qd^2P_2(\cos\theta)}{4\pi\varepsilon_0r^3}.
+\]
+軸上の厳密値$q\{(r-d)^{-1}+(r+d)^{-1}-2/r\}/(4\pi\varepsilon_0)=2qd^2/\{4\pi\varepsilon_0r(r^2-d^2)\}$と、$d/r\to0$で一致する。
+\end{kaitou}
+
+\begin{kaitou}{enshu:03-B1}
+(1) 球対称な調和関数は$A/r+B$である。$\phi(R_1)=V_0$、$\phi(R_2)=0$より
+\[
+\phi=V_0\,\frac{1/r-1/R_2}{1/R_1-1/R_2}\qquad(R_1\le r\le R_2).
+\]
+球殻の間の領域は有界で、境界の値が与えられているので\cref{thm:03-unique}(a)より唯一である。(2) 内側の球の外向き法線は$\hat{\vr}$で、$\sigma=-\varepsilon_0\partial_r\phi|_{R_1}=\varepsilon_0V_0R_2/\{R_1(R_2-R_1)\}$。$Q=4\pi R_1^2\sigma=4\pi\varepsilon_0V_0R_1R_2/(R_2-R_1)$、$C=4\pi\varepsilon_0R_1R_2/(R_2-R_1)$。$R_2\to\infty$で$4\pi\varepsilon_0R_1$（孤立球）。$h=R_2-R_1\ll R_1$なら$C\approx\varepsilon_0\cdot4\pi R_1^2/h$で、平行板の式になる。
+\end{kaitou}
+
+\begin{kaitou}{enshu:03-B2}
+$\cos^2\theta=\frac13+\frac23P_2(\cos\theta)$。内側は原点で有界、外側は遠方で$0$なので、項は$r^lP_l$と$r^{-l-1}P_l$から選ぶ。
+\[
+\phi_{\text{内}}=V_0\Bigl[\frac13+\frac23\Bigl(\frac rR\Bigr)^2P_2\Bigr],\qquad\phi_{\text{外}}=V_0\Bigl[\frac13\frac Rr+\frac23\Bigl(\frac Rr\Bigr)^3P_2\Bigr].
+\]
+どちらも$r=R$で与えられた値で、\cref{thm:03-unique}(a)より唯一である。球面は面電荷をもつので、\cref{prop:01-jump}より$\sigma=\varepsilon_0(\partial_r\phi_{\text{内}}-\partial_r\phi_{\text{外}})_{r=R}$。$\partial_r\phi_{\text{内}}=4V_0P_2/(3R)$、$\partial_r\phi_{\text{外}}=-V_0(1+6P_2)/(3R)$なので
+\[
+\sigma=\frac{\varepsilon_0V_0}{3R}\,(1+10P_2),\qquad\oint\sigma\,\dd S=\frac{4\pi\varepsilon_0RV_0}{3}
+\]
+（$P_2$の球面積分は$0$）。これは外側の第1項$V_0R/(3r)$と合う。
+\end{kaitou}
+
+\begin{kaitou}{enshu:03-B3}
+電荷と鏡像のエネルギーは、全空間にある2個の点電荷の相互作用エネルギー$-q^2/(8\pi\varepsilon_0d)$である。本当の系では、場は導体の外の半空間にしかなく、導体の中の場は$0$である。交差の項は鏡映対称なので、半空間の寄与はちょうど半分の$-q^2/(16\pi\varepsilon_0d)$になる。仕事の言葉では、鏡像は運ぶ必要がなく、電荷$q$を引力$q^2/(16\pi\varepsilon_0z^2)$に逆らって運ぶだけである。この力は距離$2z$の電荷どうしの力だが、$z$を$1$動かすと電荷間の距離は$2$動くので、2つの電荷を動かす場合の仕事の半分になる。
+\end{kaitou}
+
+\begin{kaitou}{enshu:03-B4}
+(1) 鏡像は$q'=-Rq/a$（位置$b=R^2/a$）と、中心の$q''=-q'=Rq/a$（全電荷を$0$にする）。球面では$q$と$q'$の和が$0$なので、球の電位は$q''/(4\pi\varepsilon_0R)=q/(4\pi\varepsilon_0a)$で、これは球がないときの中心の電位である。力は\eqref{eq:03-isolated}で$Q_{\mathrm s}=0$として、
+\[
+F=\frac{q^2R}{4\pi\varepsilon_0}\Bigl[\frac1{a^3}-\frac{a}{(a^2-R^2)^2}\Bigr]<0
+\]
+（中心から外向きを正、引力）。(2) $a\gg R$では$(1-R^2/a^2)^{-2}\approx1+2R^2/a^2$なので$F\approx-2q^2R^3/(4\pi\varepsilon_0a^5)$。$a-R=\delta\ll R$では$a^2-R^2\approx2R\delta$なので$F\approx-q^2/(16\pi\varepsilon_0\delta^2)$で、接地した平面の力と同じになる。
+\end{kaitou}
+
+\begin{kaitou}{enshu:03-B5}
+(1) \eqref{eq:03-kC}より$k=4\pi DR=4\pi\times5\times10^{-10}\times5\times10^{-6}=3.1\times10^{-14}\,\mathrm{m^3/s}$。濃度は$10\,\mathrm{nmol/L}=1\times10^{-5}\,\mathrm{mol/m^3}$で、個数では$6\times10^{18}\,\mathrm{m^{-3}}$。毎秒$kc_\infty\approx2\times10^5$個。(2) 点が互いに離れて影響し合わなければ足し算で$k_n=4Dns$。$ns$が$R$と比べて無視できなくなると、点どうしが分子を奪い合い、球全体の$4\pi DR$を超えられない。直列の抵抗のように$1/k=1/(4\pi DR)+1/(4Dns)$とする見積もりは$k=4\pi DR\,ns/(ns+\pi R)$で、$ns\ll R$なら$4Dns$、$ns\gg R$なら$4\pi DR$になる（この式は本章では導いていない。受容体による捕捉は\cite{bergpurcell1977}の主題である）。
+\end{kaitou}
+
+\begin{kaitou}{enshu:03-B6}
+$D\nabla^2\tau=D(r^2\tau')'/r^2=-1$を$r$から$M$まで積分し、$\tau'(M)=0$を使うと$r^2\tau'=(M^3-r^3)/(3D)$。もう一度$R$から積分して
+\[
+\tau(r)=\frac{M^3}{3D}\Bigl(\frac1R-\frac1r\Bigr)-\frac{r^2-R^2}{6D}.
+\]
+$R\ll M$で$r$が$M$の程度なら、第1項の$M^3/(3DR)$が主で、$\tau\approx M^3/(3DR)=\dfrac{4\pi M^3/3}{4\pi DR}=V_{\mathrm{ball}}/k$（$V_{\mathrm{ball}}$は球の体積）。平均の時間は「体積$\div$捕捉の速度」で、粒子1個が体積$V_{\mathrm{ball}}$を均一に占める（濃度$1/V_{\mathrm{ball}}$）とみなした吸収の速度$k/V_{\mathrm{ball}}$の逆数である。$r$が$R$に近いと小さくなる。
+\end{kaitou}
+
+\begin{kaitou}{enshu:03-C1}
+(1) (K1)の第2の式で$u=\phi_1$、$v=\phi_2$とし、$\nabla^2\phi_i=-\rho_i/\varepsilon_0$を入れると
+\[
+\int_V(\rho_1\phi_2-\rho_2\phi_1)\,\dd^3r=\varepsilon_0\oint_{\partial V}(\phi_1\partial_n\phi_2-\phi_2\partial_n\phi_1)\,\dd S .
+\]
+両方が境界で$0$なら右辺は$0$。(2) 点電荷を原点の下の板から$z_0$の小さな滑らかな分布$\rho_1$とし、$\phi_1$は両方の板で$0$の解とする。$\phi_2=1-z/d$（下の板で$1$、上の板で$0$、$\rho_2=0$）とする。左辺は$q\,\phi_2(z_0)=q(1-z_0/d)$。右辺は$\phi_1=0$が境界で成り立つので$\varepsilon_0\oint(-\phi_2\partial_n\phi_1)$。下の板では$\phi_2=1$、上の板では$0$で、下の板では$V$の外向き法線は$-\hat{\bm z}$である。下の板の表面の電荷は$\sigma=\varepsilon_0E_z=-\varepsilon_0\partial_z\phi_1=\varepsilon_0\partial_n\phi_1$なので、右辺は$-\oint_{\text{下}}\sigma\,\dd S=-Q_{\text{下}}$。よって$Q_{\text{下}}=-q(1-z_0/d)$。上の板は$\phi_2=z/d$を使って同じように$Q_{\text{上}}=-qz_0/d$。和は$-q$である。\\
+\textbf{採点基準}（10点）：(1)の恒等式と境界条件4点、試験の場の選び方2点、面の電荷の符号2点、2枚の板の結果と和の確認2点。
+\end{kaitou}
+
+\begin{kaitou}{enshu:03-C2}
+$V_i$（$i=1,2$）を$K_i$の外の領域、$\vE_1$を$K_1$に全電荷$Q$を与えた平衡の場とする。$K_1\subset K_2$より$V_2\subset V_1$。$\vE_1$を$V_2$に制限した場は、$V_2$で発散$0$で、$S_2$を通る流束は、$S_1$と$S_2$の間で発散が$0$だから$Q/\varepsilon_0$に等しい。遠方の条件も成り立つ。\cref{thm:03-thomson}より$K_2$の平衡のエネルギーはこの場のエネルギー以下である：
+\[
+\frac{Q^2}{2C(K_2)}\le\frac{\varepsilon_0}2\int_{V_2}\abs{\vE_1}^2\le\frac{\varepsilon_0}2\int_{V_1}\abs{\vE_1}^2=\frac{Q^2}{2C(K_1)}.
+\]
+よって$C(K_1)\le C(K_2)$。球の容量$4\pi\varepsilon_0R$と合わせて、$2\pi\varepsilon_0a\le C(K)\le2\sqrt3\,\pi\varepsilon_0a$。\\
+\textbf{採点基準}（10点）：比べる場の作り方3点、流束と条件の確認2点、定理の適用と不等号の向き3点、球の評価2点。
+\end{kaitou}
+
+\begin{kaitou}{enshu:03-C3}
+$k_e=1/(4\pi\varepsilon_0)$。球$i$の電荷$Q_i$を与えたときの電位は、相手の球を遠方の点電荷とみなして$V_1=k_e(Q_1/R_1+Q_2/d)$、$V_2=k_e(Q_1/d+Q_2/R_2)$である。誤差は、相手の球の表面の電荷が偏って作る双極子の分で、$R_2^3/d^4$の程度なので、次数$R_1R_2/d^2$より小さい。係数の行列を逆にすると
+\[
+C_{11}=\frac{R_1}{k_e(1-R_1R_2/d^2)}\approx\frac{R_1}{k_e}\Bigl(1+\frac{R_1R_2}{d^2}\Bigr),\quad C_{22}\approx\frac{R_2}{k_e}\Bigl(1+\frac{R_1R_2}{d^2}\Bigr),\quad C_{12}=-\frac{R_1R_2}{k_ed}\Bigl(1+\frac{R_1R_2}{d^2}\Bigr).
+\]
+$C_{12}<0$で、\cref{thm:03-cap}(b)の符号と合う。$d\to\infty$で対角は孤立球の容量になる。検算では鏡像を繰り返し作って値を数値で足し、$R_1=1$、$R_2=0.5$、$d=20$で一致を確かめた。\\
+\textbf{採点基準}（10点）：電位の行列の立て方と誤差の次数4点、逆行列3点、展開の次数2点、符号と極限の確認1点。
+\end{kaitou}
+
+\begin{kaitou}{enshu:03-C4}
+球の内側の点$\bm a$（$\abs{\bm a}=a<R$）の鏡像は、\eqref{eq:03-apollonius}の役割を入れ替えて、位置$\bm a^*=(R^2/a^2)\bm a$、強さ$-R/a$（$\bm a=\bm0$なら定数の場$-1/(4\pi R)$）である。
+\[
+G(\vr,\bm a)=\frac1{4\pi}\Bigl(\frac1{\abs{\vr-\bm a}}-\frac{R/a}{\abs{\vr-\bm a^*}}\Bigr).
+\]
+球面の点$\bm s$では$\abs{\bm s-\bm a^*}=(R/a)\abs{\bm s-\bm a}$。動径微分は$\partial_r\abs{\vr-\bm c}^{-1}=-(\vr-\bm c)\cdot\hat{\vr}/\abs{\vr-\bm c}^3$より、$\vr=\bm s$で、第1項は$-(R-\bm a\cdot\hat{\bm s})/\abs{\bm s-\bm a}^3$。第2項は$\bm c=\bm a^*$で$\abs{\bm s-\bm a^*}^3=(R/a)^3\abs{\bm s-\bm a}^3$を使い、$-\dfrac Ra\partial_r\abs{\vr-\bm a^*}^{-1}=\dfrac{a^2}{R^2}\bigl(R-\tfrac{R^2}{a^2}\bm a\cdot\hat{\bm s}\bigr)/\abs{\bm s-\bm a}^3=(a^2/R-\bm a\cdot\hat{\bm s})/\abs{\bm s-\bm a}^3$。足すと
+\[
+-\partial_nG=\frac{R^2-a^2}{4\pi R\,\abs{\bm s-\bm a}^3}.
+\]
+非負で、$\rho=0$、境界値$1$の解が$1$であることと\eqref{eq:03-rep}から、球面の積分は$1$である。境界値$\varphi$の解$u$が$\bar V$の近くで$C^2$級なら、\eqref{eq:03-rep}より$u(\bm a)=\oint\varphi\,(-\partial_nG)\,\dd S$で、PR5の検証定理より$u(\bm a)=E_{\bm a}\varphi(X_\tau)$なので、この密度が出口の位置の分布（3次元のポアソン核）である。\\
+\textbf{採点基準}（10点）：鏡像の位置と強さ3点、法線微分の計算4点、確率密度であること1点、出口の分布との関係と仮定2点。
+\end{kaitou}
+
+\begin{kaitou}{enshu:03-C5}
+(1) 2つの解の差$w$は$\nabla^2w=0$、境界で$\partial_nw+\kappa w=0$。(K1)の第1の式より$\int_V\abs{\nabla w}^2=\oint w\,\partial_nw=-\kappa\oint w^2\le0$。左辺は$0$以上だから両辺$0$で、$\nabla w=\bm0$（$w$は定数）、$\kappa>0$なら境界で$w=0$なので$w=0$。$\kappa=0$では定数の差だけ自由である（ノイマン）。(2) $c=c_\infty(1-A/r)$が調和で遠方の値を満たす。$D\,\partial_rc=\kappa_{\mathrm s}c$より$DA/R^2=\kappa_{\mathrm s}(1-A/R)$、よって$A=\kappa_{\mathrm s}R^2/(D+\kappa_{\mathrm s}R)$。捕捉の数は$4\pi R^2D\,\partial_rc=4\pi DAc_\infty$なので
+\[
+k=\frac{4\pi R^2D\kappa_{\mathrm s}}{D+\kappa_{\mathrm s}R},\qquad\frac1k=\frac1{4\pi DR}+\frac1{4\pi R^2\kappa_{\mathrm s}}.
+\]
+$\kappa_{\mathrm s}\to\infty$で拡散律速$4\pi DR$、$\kappa_{\mathrm s}\to0$で反応律速$4\pi R^2\kappa_{\mathrm s}$になる。\\
+\textbf{採点基準}（10点）：差の条件1点、恒等式と符号3点、$\kappa=0$の扱い1点、球の解と境界条件3点、直列の和と極限2点。
+\end{kaitou}
+
+\begin{kaitou}{enshu:03-D1}
+\textbf{推測}。窓が小さいと、粒子は球の中をほぼ一様に動き回ってから窓に入るので、脱出の速度は$\tau^{-1}\approx k/V_{\mathrm{ball}}$（\cref{enshu:03-B6}と同じ考え）。吸収する円板の半径は$s=\epsilon R$である。全空間の円板の容量は$8\varepsilon_0s$で、\eqref{eq:03-kC}より両面で$8Ds$、片面（壁が反射する平面とみなせる）は半分の$4Ds$。$V_{\mathrm{ball}}=4\pi R^3/3$なので
+\[
+\tau\approx\frac{V_{\mathrm{ball}}}{4Ds}=\frac{\pi R^2}{3D\epsilon}.
+\]
+\textbf{確かめられていること}。\cite{singer2006}の要旨は、球の場合に$E\tau=\dfrac{V_{\mathrm{ball}}}{4Ds}\Bigl[1+\dfrac sR\log\dfrac Rs+O(s/R)\Bigr]$を述べる（本文は読んでいない）。主要項は推測と一致し、次の補正は曲率の影響とみられるが、この推測からは出ない。\textbf{本章で確かめていないこと}。平均をとる出発点の分布の影響、$O(s/R)$の定数、$\epsilon$がいくら小さければ主要項がよいか。\textbf{達成の判定}：数値（差分法や乱歩）で$\tau D\epsilon/R^2$が$\pi/3\approx1.05$に近づく様子と、補正の大きさを示す。\textbf{最初の一手}：軸対称なので、$(r,\theta)$の格子で$D\nabla^2\tau=-1$を解き、窓の$\tau=0$と残りの$\partial_r\tau=0$を入れる。窓の縁の特異性のため、縁の近くを細かくする。
+\end{kaitou}
+
+\begin{kaitou}{enshu:03-D2}
+\textbf{分かっていること}。\cref{enshu:03-C2}の比較と同じ形で、球の挟み込みから$2\pi\varepsilon_0a\le C\le2\sqrt3\,\pi\varepsilon_0a$と見込まれる（角のある表面は定理の条件の外で、滑らかな導体で挟む議論が要る）。\textbf{方法}：立方体の中心から十分離れた点$r$から出たブラウン運動が到達する確率は、$\psi(\vr)\approx C/(4\pi\varepsilon_0r)$（遠方の第1項）。球の上を歩く方法（立方体までの距離を半径にした球面へ飛ぶ）で確率$p$を見積もり、$C\approx4\pi\varepsilon_0rp$。\textbf{誤差}は、乱数の標準誤差（$\sqrt{p(1-p)/M}$）、遠方の項の打ち切り（\cref{thm:03-multi}で四重極の次数）、立方体の近くの打ち切り半径の3つに分ける。値は本章で確かめていない。\textbf{達成の判定}：3つの誤差を合わせて相対$1\%$以下の値と、差分法との一致。
+\end{kaitou}
+
 % ===== 99_bib.tex =====
 \begin{thebibliography}{99}
 \item[] {\small 「書誌確認」は、著者・題名・掲載誌または出版社・年を、2つの独立した情報源で確かめたもので、本文は読んでいない。「本文確認」は、この冊で引用した箇所を実際に読んで確かめたものである。}
@@ -1113,6 +1835,10 @@ E=\frac{\rho_0r}{3\varepsilon_0}\ (r\le a),\qquad E=\frac{\rho_0a^3}{3\varepsilo
 \bibitem{yee1966} K. S. Yee, Numerical solution of initial boundary value problems involving Maxwell's equations in isotropic media, \emph{IEEE Transactions on Antennas and Propagation} \textbf{14}, 302--307, 1966.（書誌確認。本文は読んでいない）
 \bibitem{bipm2019} Bureau International des Poids et Mesures, \emph{The International System of Units (SI)}, 9th ed., 2019.（本文確認。公式ページで版と年を、付録2の文書でアンペアの定義値を確かめた）
 \bibitem{codata2022} CODATA 2022 の推奨値。米国国立標準技術研究所（NIST）の定数の一覧 \url{https://physics.nist.gov/cuu/Constants/}.（本文確認。$e$、$c$、$\varepsilon_0$、$\mu_0$などの値を読んだ）
+\bibitem{doylesnell1984} P. G. Doyle, J. L. Snell, \emph{Random Walks and Electric Networks}, Carus Mathematical Monographs 22, Mathematical Association of America, 1984.（書誌確認。本文は読んでいない）
+\bibitem{bergpurcell1977} H. C. Berg, E. M. Purcell, Physics of chemoreception, \emph{Biophysical Journal} \textbf{20}, 193--219, 1977.（書誌確認。本文は読んでいない）
+\bibitem{young1954} D. Young, Iterative methods for solving partial difference equations of elliptic type, \emph{Transactions of the American Mathematical Society} \textbf{76}, 92--111, 1954.（書誌確認。本文は読んでいない）
+\bibitem{singer2006} A. Singer, Z. Schuss, D. Holcman, R. S. Eisenberg, Narrow escape, part I, \emph{Journal of Statistical Physics} \textbf{122}, 437--463, 2006.（本文確認。arXiv版の要旨だけを読み、球の場合の漸近式を引いた）
 \end{thebibliography}
 
 \end{document}

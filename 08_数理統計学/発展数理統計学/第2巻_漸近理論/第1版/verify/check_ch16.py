@@ -93,7 +93,7 @@ def pretest(m):
     x, w = np.polynomial.legendre.leggauss(m)
     u, wu = (x + 1) / 2, w / 2
     S1 = s1**2 * stats.chi2.ppf(u, nu1) / nu1
-    out = np.zeros(4)
+    out = np.zeros(6)
     for a, wa in zip(S1, wu):
         cuts = [0.0]
         for f in (hi, lo):  # F = a/S2 が区間 [lo,hi] ⇔ S2 in [a/hi, a/lo]
@@ -111,13 +111,16 @@ def pretest(m):
             df = (a / n1 + b / n2) ** 2 / ((a / n1) ** 2 / nu1 + (b / n2) ** 2 / nu2)
             rW = 2 * Phi(-stats.t.ppf(0.975, df) * np.sqrt((a / n1 + b / n2) / V))
             keep = i == 1
-            out += [np.sum(ww * (rS if keep else rW)), np.sum(ww * rS), np.sum(ww * rW), np.sum(ww) * keep]
+            out += [np.sum(ww * (rS if keep else rW)), np.sum(ww * rS), np.sum(ww * rW), np.sum(ww) * keep,
+                    np.sum(ww * rS) * keep, np.sum(ww * rW) * (not keep)]
     return out
 
 
 p1, p2 = pretest(96), pretest(160)
 assert np.max(np.abs(p1 - p2)) < 2e-4, f"pretest quadrature not converged {p1} {p2}"
-PP, PS, PW, PKEEP = p2
+PP, PS, PW, PKEEP, KS, RW = p2
+near(KS + RW, PP, 1e-12, "pretest split")
+print(f"PRECOND keep={KS/PKEEP:.4f} reject={RW/(1-PKEEP):.4f}")
 print(f"PRE pretest={PP:.4f} student={PS:.4f} welch={PW:.4f} keep={PKEEP:.4f}")
 
 # ---------- 変数選択後の被覆率 ----------
@@ -314,4 +317,9 @@ wide = np.linspace(0, 30, 30001)
 print("MAXRISK AIC", round(float(np.max(risk(wide, 2.0))), 3), "BIC100", round(float(np.max(risk(wide, math.log(100)))), 3),
       "BIC1e6", round(float(np.max(risk(wide, math.log(1e6)))), 3))
 
+# 3つの方法の比較と、c_n=0.02n の反例
+near(N.isf((1 - math.sqrt(0.95)) / 2), 2.24, 0.005, "K for two")
+near(1 - math.sqrt(0.95), 0.0253, 5e-5, "two tail")
+near(math.sqrt(0.02), 0.141, 5e-4, "big penalty threshold")
+near(math.sqrt(2), 1.41, 5e-3, "split width"); near(2.80 / 1.96, 1.43, 5e-3, "posi width")
 print("check_ch16: all assertions passed")
