@@ -91,9 +91,36 @@ cross = lambda a, b: a[..., 0] * b[..., 1] - a[..., 1] * b[..., 0]
 mid = 0.5 * np.sum(cross((W[1:] + W[:-1]) / 2, np.diff(W, axis=0)))
 left = 0.5 * np.sum(cross(W[:-1], np.diff(W, axis=0)))
 assert abs(mid - left) < 1e-12
-# E(N^n-A)^2 = T*delta/4 の積分部分: sum_k int 2(s-t_k) ds = T*delta
 delta = T / n
-assert abs(sum(delta ** 2 for _ in range(n)) - T * delta) < 1e-12
+
+# 第2段: A(W^n+q) を直接の数値積分で求め、A(W^n)+A(q)+部分積分した交差の項 と比べる
+m = 2000                                   # 1区間の分割数
+tf = np.linspace(0, T, n * m + 1)
+Wn = np.stack([np.interp(tf, np.linspace(0, T, n + 1), W[:, i]) for i in (0, 1)], axis=1)
+eps, c = 0.3, 1.5
+th = c * tf / eps ** 2
+q = eps * np.stack([np.cos(th) - 1, np.sin(th)], axis=1)
+half = lambda a, b: np.sum((a[1:] + a[:-1]) / 2 * np.diff(b))   # int a db（台形）
+area = lambda z: 0.5 * (half(z[:, 0], z[:, 1]) - half(z[:, 1], z[:, 0]))
+parts = 0.5 * (Wn[-1, 0] * q[-1, 1] - Wn[-1, 1] * q[-1, 0]) + half(q[:, 0], Wn[:, 1]) - half(q[:, 1], Wn[:, 0])
+Aq = c * T / 2 - eps ** 2 / 2 * np.sin(c * T / eps ** 2)
+assert abs(area(q) - Aq) < 1e-5
+assert abs(area(Wn + q) - (area(Wn) + Aq + parts)) < 1e-5
+V_n = np.sum(np.abs(np.diff(W, axis=0)))
+assert abs(parts) <= 2 * eps * (np.max(np.linalg.norm(W, axis=1)) + V_n)
+
+# 第1段の等長性: E(N^n-A)_T^2 = T*delta/4 をモンテカルロで（A は各区間を sub 分割した左端点の和）
+npath, ni, nsub = 40000, 8, 100
+hh = T / (ni * nsub)
+start = np.zeros((npath, 2))
+diff = np.zeros(npath)
+for _ in range(ni):
+    dW_ = rng.standard_normal((npath, nsub, 2)) * np.sqrt(hh)
+    D = np.cumsum(dW_, axis=1) - dW_           # W_s - W_{t_k}（左端点）
+    diff -= 0.5 * np.sum(cross(D, dW_), axis=1)  # N - A = 1/2 int (H - W) x dW
+sq = diff ** 2
+exact = T * (T / ni) / 4 * (1 - 1 / nsub)        # 左端点の離散化をした値
+assert abs(sq.mean() - exact) < 4 * sq.std(ddof=1) / np.sqrt(npath)
 
 # 定理10.19: 二重井戸のエネルギーの条件と、3次多項式の制御が目標に届くこと
 U = lambda x: (x * x - 1) ** 2 / 4
@@ -125,6 +152,8 @@ assert abs(cost - 6 / kap ** 2) < 1e-3
 J = np.array([[0, -1], [1, 0]])
 end = ode(lambda t, y: -y / 2 + J @ y * dw(t), [1.0, 0.0]).y[:, -1]
 assert abs(np.linalg.norm(end) - np.exp(-T / 2)) < 1e-8
+ang = w(T) - w(0)
+assert np.allclose(end, np.exp(-T / 2) * np.array([np.cos(ang), np.sin(ang)]), atol=1e-8)
 
 # 反例10.6: 三角形の山
 for nn in (4, 40, 400):

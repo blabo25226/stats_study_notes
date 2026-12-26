@@ -399,6 +399,32 @@ for kappa in (4.0, 0.25):
             close("D2 pref above", best, np.sqrt((w + d) / (w - d)), 2e-3)
 ok("D1 range", best_prefactor(4, 0.66)[1] > 2 > best_prefactor(4, 0.64)[1] and best_prefactor(4, 1.24)[1] > 2 > best_prefactor(4, 1.26)[1])
 close("D1 ends", [3 * np.sqrt(3) / 8, 5 / 4], [0.6495, 1.25], 1e-4)
+# 演習 D2: m より小さい指数 lam に固定した前因子 C(c)
+def prefactor_at(kappa, c, lam):
+    B = np.array([[1.0, c * np.sqrt(kappa)], [-c * np.sqrt(kappa), kappa]])
+    ts = np.linspace(0, 20, 8001)
+    step = linalg.expm(-ts[1] * (B - lam * np.eye(2)))
+    M, best = np.eye(2), 1.0
+    for _ in ts[1:]:
+        M = step @ M
+        best = max(best, np.linalg.norm(M, 2))
+    return best
+
+
+for kappa, lam in ((4.0, 2.0), (0.25, 0.4)):
+    m, d = (1 + kappa) / 2, abs(kappa - 1) / 2
+    vals = []
+    for c in (1.0, 2.0, 5.0, 10.0, 30.0, 100.0):
+        w = c * np.sqrt(kappa)
+        if w <= d:
+            continue
+        C = prefactor_at(kappa, c, lam)
+        ok("D2 lam<m bounds", 1 < C <= np.sqrt((w + d) / (w - d)) + 1e-9)
+        vals.append(C)
+    print("D2 C(c)", kappa, lam, vals)
+    ok("D2 lam<m to 1", vals[-1] < 1.01)
+for c in (0.0, 0.5, 2.0, 20.0):
+    close("D2 lam<=min", prefactor_at(4.0, c, 1.0), 1.0, 1e-9)
 # 演習 D3: gamma=2 の x の自己相関
 for t in (0.5, 1.0, 3.0):
     close("D3 acf", linalg.expm(t * np.array([[0.0, 1], [-1, -2]]))[0, 0], (1 + t) * np.exp(-t), 1e-12)

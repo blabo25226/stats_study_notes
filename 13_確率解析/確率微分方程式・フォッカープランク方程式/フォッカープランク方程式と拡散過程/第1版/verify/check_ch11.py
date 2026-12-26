@@ -254,4 +254,40 @@ sol = solve_ivp(lambda t_, y: (-(y.reshape(2, 2) @ A) - A.T @ y.reshape(2, 2) - 
 sol2 = solve_ivp(lambda t_, y: (A @ y.reshape(2, 2) + y.reshape(2, 2) @ A.T + a_).ravel(), (0, 1), S0.ravel(), rtol=1e-11, atol=1e-13)
 ok(np.allclose(np.linalg.inv(sol.y[:, -1].reshape(2, 2)), sol2.y[:, -1].reshape(2, 2), atol=1e-7), "C1")
 
+# 独立検証の指摘への対応
+# 命題 11.4 の逆向きの例: b=0, a=x^4
+ok(L(x, 0, x**4) == 0 and L(x**2, 0, x**4) == x**4, "P1 only example")
+
+# 表 11.4: 9通りの本文の値と FV・閉包・LNA の計算を照合
+import pathlib
+import re
+from fv_ch11 import lna
+tex = (pathlib.Path(__file__).resolve().parents[1] / "parts" / "ch11.tex").read_text(encoding="utf-8")
+rows = re.findall(r"^(0\.[247]) & (\d+) & ([\d.]+) & ([\d.]+) & ([\d.]+)、([\d.]+) & (合|否) & ([\d.]+)、([\d.]+) & (合|否)", tex, re.M)
+ok(len(rows) == 9, "table rows")
+for r in rows:
+    sg, tt = float(r[0]), float(r[1])
+    ref = fv(sg, 1600, [tt])[0]
+    for got, mtext, vtext, mark in [(closure(sg, [tt])[0], r[4], r[5], r[6]), (lna(sg, [tt])[0], r[7], r[8], r[9])]:
+        near(float(mtext), got[0], 5.1e-4, f"table mean {sg} {tt}")
+        near(float(vtext), got[1], 5.1e-4, f"table var {sg} {tt}")
+        passed = abs(ref[0] - got[0]) <= 0.05 and abs(ref[1] - got[1]) <= 0.1 * ref[1]
+        ok(passed == (mark == "合"), f"table judge {sg} {tt}")
+    near(float(r[2]), ref[0], 5.1e-4, f"table FV mean {sg} {tt}")
+    near(float(r[3]), ref[1], 5.1e-4, f"table FV var {sg} {tt}")
+
+# dX=-X^3 dt+sqrt(eps) dW: 定常分散と上界
+for ee in [1e-4, 1e-2, 1.0]:
+    w_ = ee**0.25
+    num = quad(lambda y: y**2 * np.exp(-y**4 / 2), -8, 8)[0] / quad(lambda y: np.exp(-y**4 / 2), -8, 8)[0]
+    m2st = quad(lambda q: q**2 * np.exp(-q**4 / (2 * ee)), -8 * w_, 8 * w_)[0] / quad(lambda q: np.exp(-q**4 / (2 * ee)), -8 * w_, 8 * w_)[0]
+    near(m2st / np.sqrt(ee), num, 1e-7, "quartic scaling")
+    ok(m2st <= np.sqrt(ee / 2), "quartic bound")
+near(num, np.sqrt(2) * gamma(0.75) / gamma(0.25), 1e-9, "quartic const")
+near(num, 0.478, 5e-4, "quartic 0.478")
+
+# 解答 B2(3): 二重井戸の定常 m2 は sigma->0 で 1
+vals = [stationary_m2(sg) for sg in [0.2, 0.1, 0.05]]
+ok(abs(vals[2] - 1) < abs(vals[1] - 1) < abs(vals[0] - 1) and abs(vals[2] - 1) < 5e-3, "m2 -> 1")
+
 print(f"check_ch11: {COUNT} checks passed")

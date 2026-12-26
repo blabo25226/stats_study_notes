@@ -412,5 +412,67 @@ for m_, V_ in ((3.0, 0.0), (1.5, 0.3), (2.2, 0.5)):
     close("closure dm", dm_, ref[0], 1e-10)
     close("closure dV", dV_, ref[1], 1e-10)
 
+# ---- 隠れた観測の例題（X0=0, p=1/2, rho=2, q=1/2, z=(1,1)） ----
+k_, d_ = 2 * np.log(2), np.log(2)
+zs = binom.pmf(1, np.arange(41), 0.5)
+for K in (40, 3, 5):
+    E = expm(Amat(k_, d_, K))
+    al = np.zeros(K + 1); al[0] = 1
+    out = []
+    for _ in range(2):
+        al = zs[:K + 1] * (E @ al)
+        out.append(al.sum())
+    w0 = 1 - np.linalg.matrix_power(E, 2)[:, 0].sum()
+    print(f"hidden ex K={K} L1={out[0]:.5f} L2={out[1]:.5f} w={w0:.5f}")
+    if K == 40:
+        L1e, L2e = out
+    else:
+        ok("hidden ex bound", 0 <= L2e - out[1] <= w0)
+close("hidden L1", L1e, 0.5 * np.exp(-0.5), 1e-9)
+
+# ---- 反応の種類が見えない場合（図の道） ----
+for k0 in np.linspace(0, 3, 121):
+    for b0 in np.linspace(0, 2, 81):
+        if k0 + b0 > 0:
+            ok("boundary max", 3 * np.log(k0 + b0) - 2 * k0 - 3 * b0 <= 3 * np.log(1.5) - 3 + 1e-12)
+
+# ---- 条件つきの出生回数（箱の鎖に出生回数を足して直接数える） ----
+lam_ = (-1 + np.sqrt(17)) / 4
+k1 = 2 * lam_ * np.log(2)
+
+
+def births(x, y, k, d, K=14, B=14):
+    Q = np.zeros(((K + 1) * (B + 1),) * 2)
+    for n in range(K + 1):
+        for b in range(B + 1):
+            i = n * (B + 1) + b
+            Q[i, i] = -(k + d * n)
+            if n < K and b < B:
+                Q[(n + 1) * (B + 1) + b + 1, i] = k
+            if n > 0:
+                Q[(n - 1) * (B + 1) + b, i] = d * n
+    v = expm(Q)[:, x * (B + 1)][y * (B + 1): (y + 1) * (B + 1)]
+    return float(v @ np.arange(B + 1) / v.sum())
+
+
+e1, e2 = births(2, 1, k1, np.log(2)), births(1, 2, k1, np.log(2))
+close("E births 2->1", e1, k1 - lam_ + lam_ / (lam_ + 2), 1e-6)
+close("E births 1->2", e2, k1 - lam_ + 1 + lam_ / (lam_ + 2), 1e-6)
+close("births 2->1 value", e1, 0.582, 5e-4)
+close("births 1->2 value", e2, 1.582, 5e-4)
+close("EM fixed point", e1 + e2, 2 * k1, 1e-6)
+
+# ---- テレグラフの標準誤差の例題 ----
+for c_, g_, sd in ((0.5, 2 / 3, 0.061), (1.0, 1 / 3, 0.12), (8.0, 1 / 3, 0.35), (1.0, 8 / 3, 0.043)):
+    close("tele se", np.sqrt(c_ / (g_ * 200)), sd, 5e-3)
+close("tele ratio", np.sqrt(2 / (8 * 200 / 3)), 0.061, 5e-4)
+
+# ---- 正確な観測の粒子推定量の相対分散 ----
+for N_, val, tol in ((100, 50, 1), (400, 1.7, 0.05)):
+    close("pf relvar", (1 + 0.8 / (N_ * 0.2)) ** 100 - 1, val, tol)
+ks = np.arange(101)
+pm = binom.pmf(ks, 100, 0.2)
+close("pf second moment", np.sum(pm * (ks / 100) ** 2), 0.04 + 0.2 * 0.8 / 100, 1e-12)
+
 print("check_ch11:", "OK" if n_fail == 0 else f"{n_fail} failures")
 sys.exit(1 if n_fail else 0)

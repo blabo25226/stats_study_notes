@@ -268,6 +268,9 @@ def main():
             res["beta"][k] = [float(beta), float(se)]
             judge("E1 " + k, abs(beta - tv) <= 0.15)
         res["V"] = V
+        # 図の誤差の棒に使う V_l の標準誤差（10組のばらつきから）
+        res["V_se"] = {k: [float(np.std([raw[(l, b)][k][1] for b in range(NB)], ddof=1) / math.sqrt(NB))
+                           for l in range(LMAX + 1)] for k in target}
         res["means"] = means
         # E2
         m = means["call"]
@@ -372,21 +375,32 @@ def figure(res):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    fig, ax = plt.subplots(1, 2, figsize=(7.4, 3.0))
+    plt.rcParams.update({"font.family": "Yu Gothic", "font.size": 8.5, "pdf.fonttype": 42,
+                         "axes.unicode_minus": False})
+    fig, ax = plt.subplots(1, 2, figsize=(7.4, 3.2))
     ls = np.arange(1, LMAX + 1)
-    for k, lab, mk in (("indep", "independent paths", "x"), ("ind", "Euler, indicator", "s"),
-                       ("call", "Euler, call", "o"), ("mil", "Milstein, call", "^")):
-        ax[0].semilogy(ls, [res["V"][k][l] for l in ls], marker=mk, ms=3.5, lw=1, label=lab)
-    ax[0].set_xlabel("level l")
-    ax[0].set_ylabel("variance of level difference")
-    ax[0].legend(fontsize=6.5)
+    for k, lab, mk in (("indep", "独立な道", "x"), ("ind", "オイラー・指示関数", "s"),
+                       ("call", "オイラー・コール型", "o"), ("mil", "ミルシュタイン・コール型", "^")):
+        ax[0].errorbar(ls, [res["V"][k][l] for l in ls], yerr=[2.262 * res["V_se"][k][l] for l in ls],
+                       marker=mk, ms=3.5, lw=1, capsize=2, label=lab)
+    # 理論の傾き 2^(-beta l) の参照線（l=3 で実測値の 1.8 倍の高さに置き、重ならないようにする）
+    lr = np.arange(3, LMAX + 1)
+    for k, beta, sty, lab in (("ind", 0.5, ":", "傾き -1/2"), ("call", 1.0, "--", "傾き -1"),
+                              ("mil", 2.0, "-.", "傾き -2")):
+        fac = 1.8 if k != "mil" else 0.45
+        ax[0].plot(lr, fac * res["V"][k][3] * 2.0 ** (-beta * (lr - 3)), sty, color="0.45", lw=1, label=lab)
+    ax[0].set_yscale("log")
+    ax[0].set_ylim(2e-7, 8)
+    ax[0].set_xlabel("水準 $\\ell$")
+    ax[0].set_ylabel("水準差の分散 $V_\\ell$")
+    ax[0].legend(fontsize=5.8, ncol=2, loc="lower left")
     e = [r["eps"] for r in res["mlmc"]]
-    ax[1].loglog(e, [r["cost_std"] * r["eps"] ** 2 for r in res["mlmc"]], "o-", ms=3.5, lw=1, label="standard MC")
-    ax[1].loglog(e, [r["cost"] * r["eps"] ** 2 for r in res["mlmc"]], "^-", ms=3.5, lw=1, label="multilevel")
+    ax[1].loglog(e, [r["cost_std"] * r["eps"] ** 2 for r in res["mlmc"]], "o-", ms=3.5, lw=1, label="通常の方法")
+    ax[1].loglog(e, [r["cost"] * r["eps"] ** 2 for r in res["mlmc"]], "^-", ms=3.5, lw=1, label="マルチレベル法")
     ax[1].set_xticks(e, [f"{v:g}" for v in e])
     ax[1].xaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
-    ax[1].set_xlabel("tolerance eps")
-    ax[1].set_ylabel("cost x eps^2")
+    ax[1].set_xlabel("許容誤差 $\\varepsilon$")
+    ax[1].set_ylabel("費用 $\\times\\ \\varepsilon^2$")
     ax[1].legend(fontsize=7)
     fig.tight_layout()
     fig.savefig(HERE.parent / "figs" / "ch11_sim.pdf")
