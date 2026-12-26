@@ -1,0 +1,734 @@
+\setcounter{chapter}{5}
+\chapter{確率シミュレーション}\label{ch:06}
+
+\begin{goalbox}
+\begin{enumerate}
+\item 直接法で道を手で作り、時間でみた割合と、反応ごとに数えた割合を区別して集計できる。
+\item 次反応法で使わなかった乱数を作り直さなくてよい理由を、毎回引き直す最初反応法と比べて、率が変わる場合を含めて説明できる。
+\item 率が時間で変わる反応や、遅れのある反応の算法を、時間変更の表現から導ける。
+\item タウ・リープ法の誤差が、どの仮定のもとで刻み幅の$1$次になるかを証明し、仮定が破れる例を挙げられる。
+\item 速い反応を消去する縮約の誤差を証明し、分子の少ない酵素反応で、どの縮約がどの母数で外れるかを調べられる。
+\item 乱数で作った標本を、厳密な分布と比べて合否を判定できる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad この冊の第4章（反応ネットワーク、時間変更の表現、化学マスター方程式）と第5章（出生死滅過程とテレグラフモデルの分布）。PR3（確率過程・マルチンゲール）の第4章（吾妻・ヘフディングの不等式）、第5章（離散時間のエルゴード定理）、第6章（ポアソン過程、ポアソンランダム測度、間引き法）、第7章（連続時間マルコフ連鎖）。\cref{sec:06-fast}の後半ではMB1（決定論的数理生物学）の第5章の式を使う。第2章と第3章は予定で、この章では使わない。
+
+\noindent\textbf{この章の位置}\quad 第4章の化学マスター方程式は、状態が多いと数値で解くのが難しい。そのときは、乱数で道をたくさん作り、分布を標本から推定する。反応の系と時間変更の表現は第4章、テレグラフモデルなどの厳密な分布は第5章が正本である。直接法が正しいことはPR3 定理7.27と\cref{thm:04-law}で証明されているので、ここでは使い方だけを書く。この章で新しく扱うのは、ほかの算法がなぜ正しいか、近似の算法がどれだけずれるか、である。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{証明なしに使う定理}\label{tab:06-pre}
+\begin{tabular}{L{46mm}L{110mm}}
+\toprule
+番号と題 & この章で使う形 \\
+\midrule
+PR3 定理7.8(a)、(b) & 爆発は$\sum_n1/q_{X_{T_n}}<\infty$と（確率$0$の差を除き）同じ。ある状態を無限回訪れれば爆発しない \\
+PR3 補題7.2（指数時計の競争） & 独立な$\eta_k\sim\Ex(a_k)$（$\sum_ka_k<\infty$）の最小値は$\Ex(\sum a_k)$に従い、最小の番号は確率$a_k/\sum a$で、最小値と独立 \\
+PR3 定理7.13、系7.22 & 有限状態なら$\mathsf P(t)=e^{t\mathsf Q}$。有界な$f$について$u=\E_\cdot f(X_t)$は$u'=\mathsf Qu$をみたし、爆発しなければ有界な解はこれだけ \\
+PR3 定理7.23 & 率と$f$が有界ならディンキンの公式 \\
+PR3 定理7.19 & 既約で爆発せず、$\pi\mathsf Q=0$をみたす確率$\pi$があれば、$\pi$はただ1つ \\
+PR3 定理7.27、\cref{thm:04-exist,thm:04-law} & 直接法は正しい。時間変更の表現の解はただ1つで、分布は連鎖の分布と同じ \\
+PR3 定理5.24（エルゴード定理） & 既約で定常分布$\varpi$をもつ離散時間の連鎖で、$\varpi(\abs f)<\infty$なら$f$の時間平均は$\varpi(f)$に概収束 \\
+PR2 定理5.10（大数の強法則） & 独立同分布で可積分な列の標本平均は平均に概収束 \\
+PR3 定理4.13（吾妻・ヘフディング） & 増分が幅$c_k$の区間に入る（区間の下端は直前までの情報で決まる）マルチンゲールの裾の不等式 \\
+PR3 例6.29（間引き法） & 上界のある強度の非斉次ポアソン過程は、点を間引いて作れる \\
+\cref{thm:05-bd,thm:05-telegraph} & 出生死滅過程の時刻$t$の分布、テレグラフモデルの定常分布 \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{この章の記号（反応の系の記号は第4章と同じ）}\label{tab:06-symbols}
+\begin{tabular}{L{40mm}L{116mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$x$、$\nu_j$、$a_j(x)$、$a_0$ & 状態（分子数）、反応$j$の変化、傾向関数、$a_0=\sum_{j\le m}a_j$。$m$は反応の個数 \\
+$Y_j$、$E_{j,i}$、$R_j$、$\Lambda_j$ & 単位ポアソン過程、その間隔、残りの内部時間、内部時間（\cref{sec:04-rtc}） \\
+$T_n$、$X_{T_n}$ & $n$回目の反応の時刻と、直後の状態（ジャンプ連鎖） \\
+$U,V$ & $(0,1)$の一様乱数 \\
+$\theta_j$ & 反応$j$の次の予定時刻 \\
+$\abs x$ & $\sum_i\abs{x_i}$（この章の$\abs\cdot$は、ベクトルには成分の絶対値の和） \\
+$\tau$、$Z$、$\eta(s)=\tau\lfloor s/\tau\rfloor$ & タウ・リープ法の刻み幅、近似の道、直前の格子点 \\
+$h_j$ & 遅れ（反応が始まってから状態が変わるまでの時間） \\
+$\varepsilon$ & 速い反応の時間の尺度の比（\cref{sec:06-fast}。小さい雑音の強さの$\varepsilon$とは別） \\
+$y$、$\pi_y$、$\bar{\mathsf Q}$ & 遅い変数の値、速い反応だけの定常分布、縮約した率の行列 \\
+$\Omega$ & 系の大きさ（体積にアボガドロ定数を掛けた量） \\
+$s=s_0-p$ & 酵素反応で残っている基質の数（\cref{sec:06-fast}） \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\section{何を作るのか}\label{sec:06-why}
+
+反応の系の過程は、時間とともに階段状に変わる道である。シミュレーションは、この道を乱数で$1$本ずつ作る。$N$本の独立な道を作れば、時刻$t$の状態が$x$である道の割合が$p(x,t)$の推定値になる。標本平均の誤差は$1/\sqrt N$の程度で、道の本数を$100$倍にして、やっと$1$桁よくなる。
+
+算法は大きく2種類ある。\emphx{厳密な算法}は、作った道の分布が、モデルの連鎖の分布と一致する（計算機の丸めと乱数の質を除く）。\emphx{近似の算法}は、分布がずれる代わりに速い。どちらに入るかを\cref{tab:06-algo}にまとめる。表の「厳密」は、道の分布の意味であって、標本の誤差がないという意味ではない。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{この章の算法}\label{tab:06-algo}
+\begin{tabular}{L{36mm}L{26mm}L{88mm}}
+\toprule
+算法 & 分布 & 考え方 \\
+\midrule
+直接法 & 厳密 & 次の反応までの時間と、反応の種類を引く \\
+最初反応法 & 厳密 & 反応ごとに時刻を引き直し、最も早いものを選ぶ \\
+次反応法 & 厳密 & 反応ごとの予定時刻を保ち、率が変われば換算する \\
+タウ・リープ法 & 近似 & 短い時間の間、率を固定して回数をまとめて引く \\
+速い反応を消去した方法 & 近似 & 速い反応を平均にまとめ、遅い反応だけを追う \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\section{直接法の使い方}\label{sec:06-direct}
+
+状態$x$で$a_0(x)>0$のとき、直接法は2つの一様乱数$U,V$から
+\begin{equation}\label{eq:06-direct}
+\Delta t=\frac{-\log U}{a_0(x)},\qquad K=\min\Bigl\{k:\sum_{j\le k}a_j(x)\ge Va_0(x)\Bigr\}
+\end{equation}
+を作り、時刻を$\Delta t$進めて状態を$x+\nu_K$にする\cite{gillespie1977}。$a_0(x)=0$ならもう何も起こらない。$\Delta t\sim\Ex(a_0(x))$であること、$\Prob(K=k)=a_k(x)/a_0(x)$であることは、一様分布の定義から直接わかる（正しさはPR3 定理7.27）。
+
+乱数の使い方で決めておくことが2つある。第一に、$U$と$V$は別の乱数にする。同じ値を使うと、長く待つときほど番号の小さい反応が選ばれるようになり、独立でなくなる。第二に、時刻$t_{\mathrm{end}}$で打ち切るときは、次の反応の時刻が$t_{\mathrm{end}}$を超えたら、その反応を起こさずに終わる。
+
+\begin{reidai}[直接法で3回の反応]\label{reidai:06-direct}
+合成$\emptyset\to A$（$a_1=2$）と分解$A\to\emptyset$（$a_2=x$）で、$x=0$から始める。乱数が順に$(U,V)=(0.50,0.30),(0.20,0.50),(0.10,0.80)$のとき、3回の反応を作り、3回目の時刻までの分子数の時間平均を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:06-direct}
+$-\log U$は、付表より$\log2=0.6931$、$\log5=1.6094$、$\log10=2.3026$である。
+\begin{center}\small
+\begin{tabular}{cccccc}
+\toprule
+回 & $x$ & $(a_1,a_2)$、$a_0$ & $\Delta t$ & 反応 & 時刻 \\
+\midrule
+$1$ & $0$ & $(2,0)$、$2$ & $0.6931/2=0.347$ & 合成（$0.30\times2\le2$） & $0.347$ \\
+$2$ & $1$ & $(2,1)$、$3$ & $1.6094/3=0.536$ & 合成（$0.50\times3\le2$） & $0.883$ \\
+$3$ & $2$ & $(2,2)$、$4$ & $2.3026/4=0.576$ & 分解（$0.80\times4>2$） & $1.459$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+時刻$1.459$までに、$x=0,1,2$にいた時間は$0.347,0.536,0.576$なので、時間平均は$(0\times0.347+1\times0.536+2\times0.576)/1.459=1.16$である。反応の直前の状態$0,1,2$を単純に平均すると$1$になり、これは時間平均ではない。
+\end{kaitou}
+
+\section{反応ごとに数えると偏る}\label{sec:06-events}
+
+\cref{reidai:06-direct}の最後の違いは、長い道でも消えない。道を記録するとき、反応が起こった回ごとに状態を1個数えると、すぐに反応が起こる状態（$a_0$が大きい状態）ほど多く数えられる。
+
+\begin{teiri}[反応ごとの頻度と時間の割合]\label{thm:06-events}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item 高々可算で2点以上の集合$E$の上の連鎖が、既約で、爆発しない。率は$q_x=a_0(x)$。
+\item $\pi\mathsf Q=0$をみたす確率分布$\pi$がある。
+\item $S=\sum_x\pi_xa_0(x)<\infty$。
+\end{enumerate}
+このとき、$\varpi_x=\pi_xa_0(x)/S$とおくと、どの初期分布でも、すべての$x$で、a.s.で
+\[
+\text{(a) }\frac1n\#\{m<n:X_{T_m}=x\}\to\varpi_x,\qquad\text{(b) }\frac1t\int_0^t\ind_{\{X_s=x\}}\,\dd s\to\pi_x
+\]
+である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(H1)の2点以上と既約性より、すべての$x$で$q_x>0$で、ジャンプ連鎖の遷移確率$r_{xz}=q_{xz}/q_x$は既約である。(H3)より$\varpi$は確率分布で、$\sum_x\varpi_xr_{xz}=S^{-1}\sum_{x\ne z}\pi_xq_{xz}=S^{-1}\pi_zq_z=\varpi_z$である（(H2)を使った）。よって$\varpi$はジャンプ連鎖の定常分布で、PR3 定理5.24を$f=\ind_{\{x\}}$に使うと(a)が出る。
+
+(b) 保持時間は$T_{m+1}-T_m=e_{m+1}/q_{X_{T_m}}$で、$e_1,e_2,\dots$はジャンプ連鎖と独立な$\Ex(1)$の列である（PR3 定義7.3）。$x$を固定し、ジャンプ連鎖が$x$を$k$回目に訪れる番号を$\sigma_k$とする。$\varpi_x>0$なので、(a)より$x$は無限回訪れ、$k/(\sigma_k+1)\to\varpi_x$である。$k$回目の訪問から次の訪問までの長さは
+\[
+L_k=T_{\sigma_{k+1}}-T_{\sigma_k}=\sum_{m=\sigma_k}^{\sigma_{k+1}-1}\frac{e_{m+1}}{q_{X_{T_m}}}
+\]
+である。ジャンプ連鎖の強マルコフ性より、訪問と訪問の間の道は独立同分布で、$e_m$も連鎖と独立な独立同分布の列なので、$L_1,L_2,\dots$は独立同分布である。
+
+まず$\E L_1$を求める。$f(z)=1/q_z$、$F_k=\sum_{m=\sigma_k}^{\sigma_{k+1}-1}f(X_{T_m})$とおく。$F_1,F_2,\dots$は非負で独立同分布であり、$\E e_{m+1}=1$と独立性から$\E L_1=\E F_1$である。$\varpi(f)=\sum_z\varpi_z/q_z=\sum_z\pi_z/S=1/S$なので、PR3 定理5.24より$n^{-1}\sum_{m<n}f(X_{T_m})\to1/S$である。$n=\sigma_{K+1}$にとると、$\sigma_{K+1}/K\to1/\varpi_x$で、最初の訪問より前の和は有限だから、
+\[
+\frac1K\sum_{k\le K}F_k\to\frac1{S\varpi_x}
+\]
+となる。どの定数$M$でも、$\min\{F_k,M\}$に大数の強法則（PR2 定理5.10）を使うと$\E\min\{F_1,M\}\le1/(S\varpi_x)$だから、$\E F_1<\infty$である。よって強法則より、左辺の極限は$\E F_1$で、$\E L_1=\E F_1=1/(S\varpi_x)$となる。
+
+強法則を$L_k$に使い、$T_{\sigma_1}$が有限であることに注意すると、$T_{\sigma_{K+1}}/K\to1/(S\varpi_x)$である。時刻$T_{\sigma_{K+1}}$までに$x$にいた時間は$A_K=\sum_{k\le K}e_{\sigma_k+1}/q_x$である。$\sigma_k$はジャンプ連鎖だけで決まるので$e_{\sigma_k+1}$は独立な$\Ex(1)$で、強法則より$A_K/K\to1/q_x$となる。$T_{\sigma_K}\le t<T_{\sigma_{K+1}}$では、時刻$t$までに$x$にいた割合は$A_{K-1}/T_{\sigma_{K+1}}$と$A_K/T_{\sigma_K}$の間にある。両端はどちらも$(1/q_x)\big/(1/(S\varpi_x))=S\varpi_x/q_x=\pi_x$に近づくので、(b)が従う。
+\end{proof}
+
+\noindent\textbf{依存する定理}：PR3 定理5.24、PR2 定理5.10。\textbf{使われる場所}：標本の集め方（以下と\cref{sec:06-check}）。
+
+\begin{rei}[合成と分解の系]\label{ex:06-bd-events}
+合成の率$k$、分解の率$\delta x$では$\pi=\Po(\lambda)$（$\lambda=k/\delta$）、$a_0(x)=k+\delta x$、$S=k+\delta\lambda=2k$である。$\varpi_x=\pi_x(k+\delta x)/(2k)$で、反応ごとに数えた平均は
+\[
+\sum_xx\varpi_x=\frac{k\lambda+\delta(\lambda^2+\lambda)}{2k}=\lambda+\frac12
+\]
+になる（$\sum x\pi_x=\lambda$、$\sum x^2\pi_x=\lambda^2+\lambda$を使った）。$\lambda=2$なら$2.5$で、時間の平均$2$より$25\%$大きい。
+\end{rei}
+
+\begin{hanrei}[(H3)だけを外す]\label{cex:06-S}
+$E=\{0,1,2,\dots\}$で、$0$からは$1$へ、$n\ge1$からは$n\pm1$へ確率$\frac12$ずつ移り、どの$n$でも率は$q_n=2^n$とする。ジャンプ連鎖は対称ランダムウォークを$0$で折り返したもので、再帰的だから爆発せず（PR3 定理7.8(b)）、既約である。$\mu_0=1$、$\mu_n=2$（$n\ge1$）はジャンプ連鎖の不変な測度なので、$\pi_n\propto\mu_n/q_n$は和が有限で、$\pi\mathsf Q=0$をみたす。(H1)、(H2)は成り立つ。しかし$\sum_n\pi_nq_n\propto\sum_n\mu_n=\infty$で、$\varpi$が定義できない。実際、折り返しウォークは$\abs{W_m}$（$W$は$\Z$の対称ランダムウォーク）なので、どの$x$でも$\Prob(\abs{W_m}=x)\to0$で、反応ごとの頻度の期待値は$0$に近づく。頻度は確率分布に収束しない。
+\end{hanrei}
+
+\begin{warnbox}[集計の仕方]
+定常分布を$1$本の長い道から推定するときは、各状態に\textbf{滞在した時間}を足す。反応の回ごとに$1$個数えた割合は$\varpi$で、$\pi$ではない。$\pi$を知りたいのに$\varpi$を記録してしまった場合は、$1/a_0(x)$の重みを付けると戻る。
+\end{warnbox}
+
+\section{最初反応法と次反応法}\label{sec:06-nrm}
+
+直接法は、毎回、全部の反応の率を足してから1つを選ぶ。\emphx{最初反応法}は発想が違う。反応$j$だけが起こるとしたときの待ち時間を$\tau_j=E_j/a_j(x)$（$E_j\sim\Ex(1)$、$a_j(x)=0$なら$\infty$）として全部引き、最小の反応を起こす。そして次の回では、残りの値を捨てて引き直す。引き直すのは無駄に見える。\emphx{次反応法}は、起こらなかった反応の予定時刻$\theta_j$を捨てずに持ち続ける\cite{gibsonbruck2000}。率が変わった反応は、予定時刻を次の式で換算する\cite{anderson2007}。
+\begin{equation}\label{eq:06-rescale}
+\theta_j^{\mathrm{new}}=t'+\frac{a_j(x)}{a_j(x')}\,(\theta_j^{\mathrm{old}}-t')\qquad(t'\text{は今の時刻、}x\to x').
+\end{equation}
+
+次反応法を、率が$0$になる場合も含むように書くと、次のとおりである。反応ごとに、次のジャンプ点$P_j$（$Y_j$の次の点）と、使った内部時間$\Lambda_j$を持つ。
+\begin{enumerate}[label=(\arabic*),leftmargin=*]
+\item $\Lambda_j=0$、$P_j=E_{j,1}$、$t=0$、$x=X_0$とする。
+\item $\theta_j=t+(P_j-\Lambda_j)/a_j(x)$（$a_j(x)=0$なら$\infty$）を作り、最小の$\theta_K$を$t'$とする。全部$\infty$なら終わる。
+\item すべての$j$で$\Lambda_j\leftarrow\Lambda_j+a_j(x)(t'-t)$とし、$t\leftarrow t'$、$x\leftarrow x+\nu_K$とする。
+\item 起きた反応だけ、$P_K\leftarrow P_K+E_{K,\cdot}$（次の間隔）とする。(2)に戻る。
+\end{enumerate}
+\cref{eq:06-rescale}は(2)を整理した形である。(3)の後の残り$P_j-\Lambda_j$は$a_j(x)(\theta_j-t')$なので、$x'$で割れば$\theta_j^{\mathrm{new}}-t'$になる。$a_j(x')=0$の回は$\theta_j=\infty$とし、残りの内部時間は持ち続ける（割り算ができないので、予定時刻だけでは足りない）。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[>=Stealth,xscale=1.3]
+\draw[->] (0,0) -- (7,0) node[right]{$t$};
+\draw[->] (0,0) -- (0,3.2) node[above]{内部時間};
+\draw[very thick,bkblue] (0,0) -- (2,1.0);
+\draw[very thick,bkblue] (2,1.0) -- (3,2.5);
+\draw[dashed,bkblue] (2,1.0) -- (5,2.5);
+\draw[dashed,bkgray] (0,2.5) node[left,font=\small]{$P_j$} -- (6,2.5);
+\draw[dashed,bkgray] (2,0) node[below,font=\small]{$t'$} -- (2,1.0);
+\draw[dashed,bkgray] (3,0) node[below,font=\small]{$\theta^{\mathrm{new}}$} -- (3,2.5);
+\draw[dashed,bkgray] (5,0) node[below,font=\small]{$\theta^{\mathrm{old}}$} -- (5,2.5);
+\node[font=\small] at (1.0,0.95) {傾き$a_j(x)$};
+\node[font=\small] at (1.8,2.0) {傾き$a_j(x')$};
+\node[font=\small] at (4.6,1.6) {傾きを変えなければ};
+\end{tikzpicture}
+\caption{率が上がったときの予定時刻の換算。残りの内部時間（縦の距離）は変えず、傾きだけを新しい率にする。}
+\label{fig:06-nrm}
+\end{figure}
+
+\begin{teiri}[最初反応法と次反応法は厳密]\label{thm:06-nrm}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $(\nu_j,a_j)_{j\le m}$は反応ネットワークとする。
+\item 次反応法では、$E_{j,i}$（$j\le m$、$i\ge1$）は独立な$\Ex(1)$で、$X_0$と独立とする。最初反応法では、毎回新しい独立な$\Ex(1)$の組を使い、過去と$X_0$から独立とする。
+\end{enumerate}
+このとき、どちらの算法が作る道も（爆発時刻まで）、Q行列が\cref{def:04-network}の連鎖の分布をもつ。\ \Shoumei
+\end{teiri}
+\begin{proof}
+\textbf{次反応法。}\quad $R_j=P_j-\Lambda_j$とおく。(3)と(4)より、起きなかった反応では$R_j$が$a_j(x)(t'-t)$だけ減り、起きた反応では、残りが$0$になった所に次の間隔が足されて$R_K=E_{K,\cdot}$になる。また(2)の$\theta_j-t=R_j/a_j(x)$なので、選ぶ番号と待ち時間は\cref{eq:04-next}の$K$と$\xi$である。これは\cref{thm:04-exist}の構成そのもので、帰納法により2つの道は同じになる（同時に起こる確率は$0$なので、番号の決め方は影響しない）。(H1)、(H2)のもとで\cref{thm:04-law}より、分布は連鎖の分布である。
+
+\textbf{最初反応法。}\quad 今の状態を$x$とする。$a_j(x)>0$の反応について$\tau_j=E_j/a_j(x)\sim\Ex(a_j(x))$は独立で（(H2)）、$\sum_ja_j(x)=a_0(x)<\infty$なので、PR3 補題7.2より、最小値は$\Ex(a_0(x))$に従い、番号は確率$a_k(x)/a_0(x)$で$k$になり、両者は独立である。乱数は過去から独立なので、過去で条件をつけた「次の待ち時間と反応の種類」の分布は、直接法の\cref{eq:06-direct}と同じである。よって作る道の分布は直接法と同じで、PR3 定理7.27より連鎖の分布である。
+\end{proof}
+
+\begin{reidai}[次反応法を手で追う]\label{reidai:06-nrm}
+\cref{reidai:04-trace}の系（合成$a_1=2$、分解$a_2=x$、$x_0=0$）を、同じ乱数$E_{1,1}=0.8$、$E_{1,2}=1.0$、$E_{1,3}=0.6$、$E_{2,1}=0.9$、$E_{2,2}=1.2$で、予定時刻を使って追え。
+\end{reidai}
+\begin{kaitou}{reidai:06-nrm}
+表の$\theta_1,\theta_2$は、その行の時刻の反応を処理した後の予定時刻である。
+\begin{center}\small
+\begin{tabular}{ccclc}
+\toprule
+時刻 & 起きた反応 & $x$ & $\theta_1$の作り方 & $\theta_2$の作り方 \\
+\midrule
+$0$ & （開始） & $0$ & $0.8/2=0.4$ & $\infty$（残り$0.9$を保持） \\
+$0.4$ & 合成 & $1$ & $0.4+1.0/2=0.9$ & $0.4+0.9/1=1.3$ \\
+$0.9$ & 合成 & $2$ & $0.9+0.6/2=1.2$ & $0.9+\frac12(1.3-0.9)=1.1$ \\
+$1.1$ & 分解 & $1$ & $1.2$（率は同じ） & $1.1+1.2/1=2.3$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+次に起こるのは時刻$1.2$の合成である。時刻と状態は\cref{reidai:04-trace}の表と一致する。換算（\cref{eq:06-rescale}）が要ったのは、分解の率が$1$から$2$に変わった時刻$0.9$の行である。
+\end{kaitou}
+
+\noindent\textbf{なぜ作り直さなくてよいのか。}\cref{thm:04-law}の証明の主張は、$n$回反応した時点の残り$R_1,\dots,R_m$が、過去と独立な$\Ex(1)$の組に戻る、というものだった。これは指数分布の無記憶性である。最初反応法の「引き直し」と次反応法の「持ち続け」は、道の分布が同じになる2つの使い方である。ただし、道ごとの乱数の対応は違う。速度定数を変えた2つの系を同じ乱数で比べるときは、この違いが道の差に影響する。どちらの方法で差が小さくなるかは、この教材では確かめていない。
+
+\noindent\textbf{(H2)の「過去から独立」だけを外した反例}（最初反応法）。2つの反応$\emptyset\to A$と$\emptyset\to B$で$a_1=a_2=1$とする。1回目の組$(E_1,E_2)$は(H2)のとおりに引き、2回目も同じ組をそのまま使う。2回目の組も独立な$\Ex(1)$の組だが、過去とは独立でない。1回目の待ち時間$M=\min\{E_1,E_2\}$は$\Ex(2)$に従い、2回目の待ち時間もまた$M$になる。2回目の反応の時刻は$2M$で、$\Prob(2M>t)=e^{-t}$である。正しい連鎖では独立な2つの$\Ex(2)$の和を$T$とするので、$\Prob(T>t)=(1+2t)e^{-2t}$となり、分布が違う。また、この算法では2回とも同じ反応が起こる。正しい連鎖では、確率$\frac12$で$A$と$B$が1個ずつできる。
+
+次の反例は、定理の仮定ではなく、次反応法の手順の一つ（予定時刻の換算）を落とした例である。
+
+\begin{hanrei}[換算だけを忘れる]\label{cex:06-noconvert}
+反応$1$は遺伝子をオンにする反応で、オフのときだけ率$1$。反応$2$は、オフなら率$1$、オンなら率$5$である。反応$2$が初めて起こる時刻を$T$とする。正しい分布では、オンになる時刻を$S\sim\Ex(1)$として、$S>t$の場合と$S=s\le t$の場合を分けると
+\[
+\Prob(T>t)=e^{-t}\cdot e^{-t}+\int_0^te^{-s}e^{-s}e^{-5(t-s)}\,\dd s=e^{-2t}+\frac{e^{-2t}-e^{-5t}}3,
+\]
+$\E[T]=\int_0^\infty\Prob(T>t)\,\dd t=\frac12+\frac13\bigl(\frac12-\frac15\bigr)=0.6$である。反応$2$の予定時刻を換算せず、そのまま$E_2/1$に保つと、$T\sim\Ex(1)$で$\E[T]=1$になる。乱数は(H2)のとおりで、換算の手順だけを落とした。
+\end{hanrei}
+
+\section{率が時間で変わる反応と、遅れのある反応}\label{sec:06-time}
+
+\subsection{時間で変わる傾向関数}
+体積が成長すると$2$分子反応の率は下がり、薬の濃度が時間で変われば分解の率も変わる。率が$a_j(x,t)$のとき、直接法の$\Delta t=-\log U/a_0(x,t)$（今の率を固定して引く）は正しくない。時間変更の表現をそのまま使い、内部時間を
+\[
+\Lambda_j(t)=\int_0^ta_j(X_s,s)\,\dd s,\qquad X_t=X_0+\sum_j\nu_jY_j(\Lambda_j(t))
+\]
+とする。反応$j$が次に起こるのは、内部時間が次のジャンプ点に着くときなので、状態$x$、時刻$t$から
+\begin{equation}\label{eq:06-tdep}
+\theta_j=\inf\Bigl\{s\ge t:\int_t^sa_j(x,u)\,\dd u\ge R_j\Bigr\},\qquad t'=\min_j\theta_j
+\end{equation}
+（空の下限は$\infty$）とする。起きた反応の$R_K$には次の間隔を入れ、ほかは$R_j-\int_t^{t'}a_j(x,u)\,\dd u$にする。
+
+\begin{teiri}[時間で変わる率の算法]\label{thm:06-tdep}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $a_j(x,u)\ge0$は$u$の可測関数で、どの$T$でも$\int_0^Ta_j(x,u)\,\dd u<\infty$。
+\item $E_{j,i}$は独立な$\Ex(1)$で、$X_0$と独立。
+\end{enumerate}
+このとき、上の手順は、上の方程式の（反応の時刻が有限の値に集積するまでの）解をただ1つ与える。また、状態$x$、時刻$t$の直後からみた次の反応の時刻$t'$と番号$K$は、$s\ge0$について
+\begin{equation}\label{eq:06-tlaw}
+\Prob(t'>t+s,\ K=k\mid\text{過去})=\int_s^\infty a_k(x,t+u)\exp\Bigl(-\int_0^ua_0(x,t+v)\,\dd v\Bigr)\dd u
+\end{equation}
+をみたす。\ \Shoumei
+\end{teiri}
+\begin{proof}
+\textbf{解であること、一意性。}\quad \cref{thm:04-exist}の証明で$a_j(x)(s-t)$を$H_j(s)=\int_t^sa_j(x,u)\,\dd u$に置き換える。(H1)より$H_j$は連続で非減少なので、$\theta_j$が有限なら$H_j(\theta_j)=R_j$で、$s<\theta_j$では$H_j(s)<R_j$である。これだけを使って、反応の時刻までは$Y_j$の値が変わらないこと、起きた反応だけが1つ増えることが同じように示せる。別の解は、次の時刻の手前では同じ状態なので内部時間も同じになり、次の反応の時刻と番号も同じになる。
+
+\textbf{分布。}\quad $n$回反応した後の残りが、過去と独立な$\Ex(1)$の組であることを帰納法で示す（$n=0$は(H2)）。条件をつけた後、$R_j\sim\Ex(1)$は独立で、$\Prob(\theta_k>t+s)=\Prob(R_k>H_k(t+s))=e^{-H_k(t+s)}$である。$H_k$は絶対連続なので、有限な$\theta_k$は密度$a_k(x,t+u)e^{-H_k(t+u)}$をもつ。反応$k$が最初で、次の残りが$r_j$（$j\ne k$）と$r_k$（次の間隔）より大きい確率は、$R_j$（$j\ne k$）の独立性から
+\[
+\int_s^\infty a_k(x,t+u)e^{-H_k(t+u)}\prod_{j\ne k}e^{-H_j(t+u)-r_j}\,\dd u\cdot e^{-r_k}
+=e^{-\sum_jr_j}\int_s^\infty a_k(x,t+u)e^{-\sum_jH_j(t+u)}\,\dd u
+\]
+となる。右辺は、次の残りが独立な$\Ex(1)$で、$(t',K)$と独立であること、$(t',K)$の分布が\cref{eq:06-tlaw}であることを同時に示す。$\theta_j$が密度をもつので、2つの反応が同時になる確率は$0$である。
+\end{proof}
+
+\noindent\textbf{具体例}：反応が1つで$a(t)=2t$なら、$\Prob(T>s)=e^{-s^2}$で、\cref{eq:06-tdep}は$\theta=\sqrt{R}$（$t=0$から）になる。\textbf{使われる場所}：薬の濃度や体積が変わる系、第9章の外因性の変動を時間で与える場合。(H2)の独立性を外すと分布は変わる（2つの反応が同じポアソン過程を使うと、2つが必ず同時に起こる。\cref{thm:04-law}の証明の後の例）。
+
+\begin{hanrei}[今の率で固定する]\label{cex:06-freeze}
+上の$a(t)=2t$で$t=0$の率$a(0)=0$を固定して引くと、待ち時間は$\infty$で、反応は一度も起こらない。正しくは$\Prob(T<\infty)=1$である。(H1)、(H2)はみたされ、違うのは算法だけである。
+\end{hanrei}
+
+\noindent $\int_t^sa_j$が式で書けず逆に解けないときは、$a_0(x,u)\le B$となる定数$B$があれば、間引き法が使える。率$B$の指数分布で候補の時刻を引き、確率$a_0(x,u)/B$で採用して$a_k/a_0$で反応を選び、不採用なら何も起こさずに時刻だけ進める（PR3 例6.29）。上界を超える時間帯があると、回数が足りなくなる。
+
+\subsection{遅れのある反応}
+転写は、開始してからmRNAが完成するまで時間がかかる。反応$j$が「始まる」と「終わる」を分けて、始まりで状態が$\nu_j^{\mathrm s}$、遅れ$h_j\ge0$の後の終わりで$\nu_j^{\mathrm c}$だけ変わるとする。開始の時刻は内部時間で決まるので
+\begin{equation}\label{eq:06-delay}
+X_t=X_0+\sum_j\nu_j^{\mathrm s}\,Y_j(\Lambda_j(t))+\sum_j\nu_j^{\mathrm c}\,Y_j(\Lambda_j(t-h_j)),\qquad\Lambda_j(t)=\int_0^ta_j(X_s)\,\dd s
+\end{equation}
+（$s<0$では$\Lambda_j(s)=0$）である\cite{anderson2007}。算法は、完成の予定時刻の列を持つ。次の開始の候補$t+\min_jR_j/a_j(x)$と、一番早い完成の時刻$t_{\mathrm c}$を比べる。完成が先なら、時刻を$t_{\mathrm c}$に進め、$R_j$を$a_j(x)(t_{\mathrm c}-t)$だけ減らし、状態を変え、率を作り直す。開始が先なら通常どおり起こし、終わりの時刻$t'+h_K$を列に加える。
+
+\begin{meidai}[遅れのある系の道]\label{prop:06-delay}
+(H1) $X_0$の成分は$0$以上の整数で、$a_j(x)\ge0$、$a_j(x)>0$となるのは$x+\nu^{\mathrm s}_j$の成分がすべて$0$以上のときだけであり、$\nu_j^{\mathrm c}$の成分はすべて$0$以上。(H2) $h_j>0$。(H3) $E_{j,i}$は独立な$\Ex(1)$で$X_0$と独立。このとき、上の算法は、反応の時刻が有限の値に集積しない限り、\cref{eq:06-delay}の解をただ1つ与え、$X_t$の成分は負にならない。\ \Shoumei
+\end{meidai}
+\begin{proof}
+出来事（開始か完成）の時刻を$0=s_0<s_1<\cdots$とする。$s_n$までの道が決まっているとする。予定された完成の時刻は、(H2)より$s_n$までに起きた開始の時刻に$h_j$を足したもので、$s_n$より後の完成はすべて決まっている。$s_n$と次の出来事の間は状態が一定なので、内部時間は傾き$a_j(X_{s_n})$で進み、次の開始の時刻は残り$R_j$と率だけで決まる。よって次の出来事の時刻と変化は1通りで、算法の値と一致する。帰納法で解がただ1つであることが従う。$R_j$を$a_j(x)(t_{\mathrm c}-t)$だけ減らすのは、内部時間の記録を続けることである。成分が負にならないことは、開始が起こるのは$a_j(x)>0$の状態だけで、(H1)より開始の後の状態$x+\nu_j^{\mathrm s}$は非負であり、完成では成分が減らないことから、出来事の番号についての帰納法で分かる。
+\end{proof}
+
+\noindent\textbf{(H1)の「$\nu_j^{\mathrm c}$の成分は$0$以上」を外した反例}。分子が$1$個（$X_0=1$）で、分解の開始の率を$\delta x^+$、開始では状態を変えず（$\nu^{\mathrm s}=0$）、遅れ$h=1$の後に$1$個減らす（$\nu^{\mathrm c}=-1$）とする。(H2)と(H3)はみたす。最初の完成までは$x=1$のままなので、開始は率$\delta$で何回でも起こる。時刻$1$より前に$2$回開始する確率は正で、その道では$2$回の完成の後に$x=-1$となる。$1$個の分子が$2$回分解されたことになり、命題の「$X_t$の成分は負にならない」が成り立たない。分子を開始の時刻で減らせば（$\nu^{\mathrm s}=-1$、$\nu^{\mathrm c}=0$）、この矛盾は起きない。
+
+\noindent (H2)は、帰納法を簡単にするための仮定である。$h_j=0$の反応は、開始の時刻に両方の変化を起こせばよい。
+
+\noindent 完成が来た時点で開始の候補を捨てて、新しい$\Ex(1)$で引き直しても、分布は変わらない。完成の時刻は過去だけで決まるので、候補の残りは、その時点で独立な指数分布に戻る（無記憶性）。誤りになるのは、完成で状態が変わったのに\textbf{古い率で予定時刻を残すこと}である。また、遅れのある分解で、分子を終わりの時刻で消すと、完成までの間に同じ分子が別の反応に使われて、数が負になりうる。分子を消費する反応は、始まりで消費する。$X_t$だけを見ても、これから完成する分子の予定は分からないので、一般には$X$はマルコフ過程ではない。たとえば、材料1個を開始で消費し、時間$h$の後に生成物が1個できる反応では、状態（材料$0$、生成物$0$）だけからは、完成がいつかは分からない（開始の時刻に$h$を足した時刻である）。一方、\cref{ex:06-delay}のように、遅れのある反応の開始の率が定数で、その開始では状態が変わらない場合は、$X$は時間非一様なマルコフ過程になる。
+
+\begin{reidai}[完成の列を手で追う]\label{reidai:06-queue}
+開始の率$2$、遅れ$h=1$、分解は$1$分子あたり率$1$とする。開始の乱数は$0.8,1.0,0.6,2.4$、分解の乱数は順に$0.9,1.5$である。$x=0$から時刻$2.2$まで追え。
+\end{reidai}
+\begin{kaitou}{reidai:06-queue}
+開始の率は状態によらないので、開始の時刻は内部時間$0.8,1.8,2.4,4.8$を$2$で割った$0.4,0.9,1.2,2.4$で、完成の予定は順に$1.4,1.9,2.2,3.4$になる。分解は、$x\ge1$になる時刻$1.4$から内部時間が進む。
+\begin{center}\small
+\begin{tabular}{cllcc}
+\toprule
+時刻 & 出来事 & 完成の列（出来事の後） & $x$ & 分解の予定 \\
+\midrule
+$0.4$ & 開始 & $1.4$ & $0$ & $\infty$ \\
+$0.9$ & 開始 & $1.4,\ 1.9$ & $0$ & $\infty$ \\
+$1.2$ & 開始 & $1.4,\ 1.9,\ 2.2$ & $0$ & $\infty$ \\
+$1.4$ & 完成 & $1.9,\ 2.2$ & $1$ & $1.4+0.9=2.3$ \\
+$1.9$ & 完成 & $2.2$ & $2$ & $1.9+\frac12(2.3-1.9)=2.1$ \\
+$2.1$ & 分解 & $2.2$ & $1$ & $2.1+1.5/1=3.6$ \\
+$2.2$ & 完成 & （空） & $2$ & $2.2+\frac12(3.6-2.2)=2.9$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+時刻$1.9$で完成を見落として分解の予定を$2.3$のままにすると、分解が遅すぎる。
+\end{kaitou}
+
+\begin{rei}[遅れのある転写]\label{ex:06-delay}
+開始の率$k$（定数）、遅れ$h>0$で完成してmRNAが$1$個増え、mRNA $1$個が率$\delta$で分解される。$X_0=0$。開始の時刻は率$k$のポアソン過程なので、完成の時刻は$[h,\infty)$の上の率$k$のポアソン過程である。時刻$h$以降の道は、\cref{eq:06-delay}より$X_{h+s}=Y_1(ks)-Y_2(\int_0^s\delta X_{h+u}\,\dd u)$で、これは出生死滅過程の時間変更の表現である。よって\cref{thm:04-law,thm:05-bd}より、$t\ge h$で
+\[
+X_t\sim\Po\Bigl(\frac k\delta\bigl(1-e^{-\delta(t-h)}\bigr)\Bigr),
+\]
+$t<h$では$X_t=0$である。定常分布は遅れのない場合と同じ$\Po(k/\delta)$で、遅れは立ち上がりをずらすだけである。
+\end{rei}
+
+\section{タウ・リープ法}\label{sec:06-tau}
+
+反応が1秒に何千回も起こる系では、$1$回ずつ追うと時間がかかる。短い時間$\tau$の間、率を区間の始めの値に固定すれば、反応$j$の回数は独立な$\Po(a_j(Z)\tau)$になる\cite{gillespie2001}。格子点$t_n=n\tau$で
+\[
+Z(t_{n+1})=Z(t_n)+\sum_j\nu_j\,N_{j,n},\qquad N_{j,n}\sim\Po(a_j(Z(t_n))\tau)\ (\text{過去を与えて独立})
+\]
+とする。格子点の間は、同じ固定した率のポアソン過程でつなぐ。
+
+\subsection{負の分子数}
+ポアソン分布はいくらでも大きな値をとるので、分子を消費する反応では数が負になりうる。分子$x=10$個が分解の率$\delta=1$で消える系で、$\tau=1$とすると、回数は$\Po(10)$で、$10$を超える確率は$0$でない（約$0.42$。\texttt{verify/check\_ch06.py}で計算）。率を$0$で止めれば反応の回数は負の状態で増えないが、負の状態そのものは残る。そこで、状態の集合を$\Z^d$に広げ、率は$a_j:\Z^d\to[0,\infty)$（たとえば分解なら$\delta x^+$、$x^+=\max(x,0)$）とする。$x\ge0$でのモデルはそのままである。
+
+\subsection{誤差は刻み幅の1次}
+厳密な道$X$と近似の道$Z$を、同じ確率空間の上で、なるべく同じように動かす。反応$j$を3つに分ける。両方が動く反応（率$\min\{a_j(x),a_j(\bar z)\}$）、$X$だけの反応（率$a_j(x)$との差）、$Z$だけの反応（率$a_j(\bar z)$との差）である。$\bar z=Z(t_n)$は区間の中で固定する。こうすると、$X$と$Z$がずれるのは、差の反応が起きたときだけになる。まず、反応の回数の期待値を扱う。
+
+\begin{hodai}[反応の回数の期待値]\label{lem:06-count}
+(H1) 可算個の状態$w$をもち、有限個の種類の反応$r$が率$b_r(w)\ge0$で起こる連鎖とする。(H2) 定数$\alpha,\beta\ge0$があって、$w_0$から$n$回反応した後の状態では$b(w)=\sum_rb_r(w)\le\alpha+\beta n$。このとき、$w_0$から出発した連鎖は爆発せず、反応の総数$N(t)$は
+\[
+\E N(t)\le\alpha t\,e^{\beta t}
+\]
+をみたし、種類$r$の回数は$\E N_r(t)=\E\int_0^tb_r(W_s)\,\dd s$である。\ \Shoumei
+\end{hodai}
+\begin{proof}
+(H2)より$q_{W_{T_n}}\le\alpha+\beta n$なので$\sum_n1/q=\infty$（途中で率$0$になれば反応は止まる）となり、PR3 定理7.8(a)より爆発しない。状態に回数を加えた連鎖を$n$回目で止める（その後の率を$0$にする）と、到達できる状態は有限個で、率は有界である。$N_r$に対してPR3 定理7.23を使うと、$\sigma_n$を$n$回目の時刻として$\E N_r(t\wedge\sigma_n)=\E\int_0^{t\wedge\sigma_n}b_r(W_s)\,\dd s$。$r$で足し、$m_n(t)=\E N(t\wedge\sigma_n)$とおくと、$s<\sigma_n$で$b(W_s)\le\alpha+\beta N(s\wedge\sigma_n)$だから$m_n(t)\le\int_0^t(\alpha+\beta m_n(s))\,\dd s$。次の\cref{lem:06-gronwall}より$m_n(t)$は右辺の上界をもつ。爆発しないので$\sigma_n\to\infty$（途中で止まる場合は、それ以後は変わらない）で、単調収束定理を両辺に使うと主張が出る。
+\end{proof}
+
+\begin{hodai}[グロンウォールの不等式]\label{lem:06-gronwall}
+(H1) $g$は$[0,T]$で有界な非負の可測関数、(H2) $c(t)\ge0$は非減少、$\beta\ge0$で、$g(t)\le c(t)+\beta\int_0^tg(s)\,\dd s$。このとき$g(t)\le c(t)e^{\beta t}$。\ \Shoumei
+\end{hodai}
+\begin{proof}
+$t$を固定する。$s\le t$では$g(s)\le c(t)+\beta\int_0^sg$である。右辺を$G(s)$とおくと、$G'=\beta g\le\beta G$（ほとんどすべての$s$）なので、$Ge^{-\beta s}$は非増加で$g(t)\le G(t)\le G(0)e^{\beta t}=c(t)e^{\beta t}$。
+\end{proof}
+
+\begin{hodai}[結合した道の周辺分布]\label{lem:06-couple}
+(H1) 各$a_j:\Z^d\to[0,\infty)$は$a_j(x)\le c_1+c_2\abs x$をみたす。このとき、上の3種類の反応で作った組$(X,Z)$の第1成分は、率$a_j(x)$の連鎖の分布をもち、第2成分は、タウ・リープの道の分布をもつ。\ \Shoumei
+\end{hodai}
+\begin{proof}
+区間$[t_n,t_{n+1})$では$\bar z$は定数で、$(x,z)$は時間一様な連鎖になる。$x$を変える反応の合計の率は$\min\{a_j(x),a_j(\bar z)\}+(a_j(x)-\min)=a_j(x)$、$z$を変える反応の合計は$a_j(\bar z)$である。爆発しないことは\cref{lem:06-count}による（$\abs x$は$1$回の反応で$\max_j\abs{\nu_j}$以下しか増えないので、\cref{lem:06-count}の(H2)が、この(H1)の線形の上界から出る）。有界な$f$について、$x$だけの連鎖の$u(s,x)=\E_xf(X_s)$は、PR3 系7.22より$\partial_su=\sum_ja_j(x)\{u(s,x+\nu_j)-u(s,x)\}$をみたす。$F(s,x,z)=u(s,x)$は、$z$を変えるだけの反応では値が変わらないので、組の連鎖の後退方程式をみたす有界な解である。系7.22の一意性（組の連鎖は爆発しない）より$\E_{(x,z)}f(X_s)=u(s,x)$。区間の始めのマルコフ性を順に使うと、$X$の有限次元分布は$X$だけの連鎖のものになる。$z$についても同じで、こちらは固定した率$a_j(\bar z)$のポアソン過程である。
+\end{proof}
+
+\begin{teiri}[タウ・リープ法の強い誤差]\label{thm:06-tau}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $a_j:\Z^d\to[0,\infty)$は大域的にリプシッツ連続：$\abs{a_j(x)-a_j(y)}\le L_j\abs{x-y}$。
+\item $\E\abs{X_0}<\infty$で、$Z(0)=X_0$。
+\end{enumerate}
+$L=\sum_j\abs{\nu_j}L_j$、$A_0=\sum_j\abs{\nu_j}a_j(0)$とおく。\cref{lem:06-couple}の結合では、すべての$T>0$と$\tau>0$で
+\begin{equation}\label{eq:06-tau}
+\E\Bigl[\sup_{t\le T}\abs{X(t)-Z(t)}\Bigr]\le C\tau,\qquad C=L\,T\,e^{2LT}\bigl(A_0+L\,\E\abs{X_0}\bigr).
+\end{equation}
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+(H1)より$a_j(x)\le a_j(0)+L_j\abs x$なので、\cref{lem:06-couple}の(H1)が成り立つ。まず$Z$の大きさを抑える。$t_n$から次の格子点までの回数の平均は$a_j(Z(t_n))\tau$なので
+\[
+\E\abs{Z(t_{n+1})}\le\E\abs{Z(t_n)}+\tau\,\E\sum_j\abs{\nu_j}a_j(Z(t_n))\le\E\abs{Z(t_n)}+\tau\bigl(A_0+L\E\abs{Z(t_n)}\bigr).
+\]
+$m_n=\E\abs{Z(t_n)}$とおくと$A_0+Lm_{n+1}\le(1+L\tau)(A_0+Lm_n)$で、帰納法と$m_0=\E\abs{X_0}$（(H2)）より、$t_n\le T$で$A_0+Lm_n\le e^{LT}(A_0+L\E\abs{X_0})=:b$。区間の中では
+\[
+\E\abs{Z(s)-Z(\eta(s))}\le(s-\eta(s))\,\E\sum_j\abs{\nu_j}a_j(Z(\eta(s)))\le\tau b .
+\]
+
+次に、差の反応の回数を$N_{j1},N_{j2}$（$X$だけ、$Z$だけ）とし、$D(t)=\sum_j\abs{\nu_j}(N_{j1}(t)+N_{j2}(t))$とおく。$D$は非減少で、$X-Z$は差の反応が起きたときだけ、大きさ$\abs{\nu_j}$まで変わるので、$\sup_{s\le t}\abs{X(s)-Z(s)}\le D(t)$。区間ごとに\cref{lem:06-count}を使い（区間の始めの値で条件をつける。\cref{lem:06-count}の定数$\alpha$は区間の始めの$\abs x,\abs{\bar z}$の$1$次式で、$\beta$は状態によらないので、区間の番号についての帰納法で$\E\abs{X(t_n)}$と回数の期待値は有限である）、足すと、$N_{j1}+N_{j2}$の率は$\abs{a_j(X(s))-a_j(Z(\eta(s)))}$なので
+\[
+\E D(t)=\E\int_0^t\sum_j\abs{\nu_j}\,\abs{a_j(X(s))-a_j(Z(\eta(s)))}\,\dd s\le L\int_0^t\E\abs{X(s)-Z(\eta(s))}\,\dd s.
+\]
+$\abs{X(s)-Z(\eta(s))}\le D(s)+\abs{Z(s)-Z(\eta(s))}$だから、$\E D(t)\le Lb\tau t+L\int_0^t\E D(s)\,\dd s$である。$g=\E D$は、上の帰納法から$[0,T]$で有限で、非減少なので、\cref{lem:06-gronwall}より$\E D(T)\le LbT\tau e^{LT}$。$b$を代入すれば\cref{eq:06-tau}となる。
+\end{proof}
+
+\begin{kei}[分布の誤差と系の大きさ]\label{cor:06-weak}
+\cref{thm:06-tau}の仮定のもとで、(a) 整数値なので$\Prob(X(t)\ne Z(t))\le\E\abs{X(t)-Z(t)}\le C\tau$で、$X(t)$と$Z(t)$の分布の全変動距離も$C\tau$以下である。(b) さらに$a_j(x)=\Omega f_j(x/\Omega)$（$f_j$はリプシッツ定数$L_j$をもつ）で、$X_0=\Omega c$（$c$は定数、$\Omega c\in\Z^d$）なら、$L$は$\Omega$によらず
+\[
+\E\Bigl[\sup_{t\le T}\frac{\abs{X(t)-Z(t)}}\Omega\Bigr]\le LTe^{2LT}\Bigl(\sum_j\abs{\nu_j}f_j(0)+L\abs c\Bigr)\tau .
+\]
+濃度の誤差は$\Omega$によらず$\tau$の$1$次で抑えられる。\ \Shoumei
+\end{kei}
+\begin{proof}
+(a)は、$X\ne Z$なら$\abs{X-Z}\ge1$であることと、結合の不等式による。(b)は、$a_j$のリプシッツ定数が$L_j$（$\Omega\abs{x/\Omega-y/\Omega}=\abs{x-y}$）で、$A_0=\Omega\sum\abs{\nu_j}f_j(0)$、$\E\abs{X_0}=\Omega\abs c$であることを\cref{eq:06-tau}に代入して$\Omega$で割る。
+\end{proof}
+
+\noindent\textbf{定数について。}$C$は$T$について指数的に大きく、数値の見積もりとしては粗い。$1$次で小さくなることの保証として使う。\textbf{具体例}：合成$k$と分解$\delta x^+$では$L=\delta$、$A_0=k$で、仮定はみたされる。\textbf{使われる場所}：\cref{sec:06-check}の数値実験。
+
+\begin{hanrei}[(H1)だけを外す]\label{cex:06-quad}
+反応$2A\to3A$の傾向関数$a(x)=x(x-1)^+$（$x\le1$で$0$）で$x_0=2$とする。$x$が増えるほど率が$x^2$の程度で大きくなり、$\sum_{n\ge2}1/(n(n-1))<\infty$なので、厳密な過程は有限の時間で爆発する（PR3 定理7.8(c)）。爆発時刻は独立な指数分布の和で、どの$T>0$でも、時刻$T$までに爆発する確率は正である（残りの項の平均の和が$T/2$より小さくなる番号をとり、それより前の有限個の項と後の和を別々に評価する）。一方、タウ・リープの$Z(T)$は、有限回の格子点の有限な値からなり、いつも有限である。よって$\E\abs{X(T)-Z(T)}$は有限にならず（爆発した道で$X$は$\infty$とする）、\cref{eq:06-tau}は成り立たない。外したのは(H1)だけで、(H2)は成り立つ。
+\end{hanrei}
+
+\begin{warnbox}[質量作用の2次の率]
+$A+B\to C$の$\kappa x_Ax_B$や$2A\to B$の$\kappa x(x-1)$は大域的リプシッツではないので、\cref{thm:06-tau}は使えない。分子数が保存則で有界な系（例：酵素反応）では、到達できる状態の上だけで考えればリプシッツになる。ただし、リプシッツ定数は状態の上限に比例して大きくなり、\cref{eq:06-tau}の$C$は$e^{2LT}$を含むので、上限について指数的に大きくなる。また、$Z$は負の値や上限を超える値に行くことがあるので、率を$\Z^d$全体にどう延ばすかを別に決める必要がある。
+\end{warnbox}
+
+\noindent 質量作用の系で$\Omega\to\infty$と同時に$\tau\to0$とする場合の次数は、次の引用で知られている\ \Inyou。率が質量作用則に従い、速度定数を系の大きさ$\Omega$の古典的な尺度にし、率に、反応速度式の解（成分がすべて正の領域にあるとする）の近くで$1$になる、滑らかでコンパクトな台をもつ打ち切りの関数を掛ける。刻み幅を$\tau=\Omega^{-\beta}$（$0<\beta<1$）とし、同じ初期値から出発すると、濃度$X^\Omega,Z^\Omega$について
+\[
+\sup_{t\le T}\E\abs{X^\Omega(t)-Z^\Omega(t)}\le C\,\Omega^{-\beta}
+\]
+である（\cite{agk2011}の定理3.2）。打ち切りの関数を掛けることが仮定であり、素の質量作用の系そのものの主張ではない。
+
+\subsection{二項分布を使う方法と刻みの選び方}
+分子が$x$個あり、各分子が独立に率$\delta$で消える反応だけなら、時間$\tau$の間に消える数は$\Bin(x,1-e^{-\delta\tau})$で、これは厳密である（分子ごとに独立な指数分布の寿命をもつからである）。負にならない。ポアソンの回数$\Po(\delta x\tau)$の代わりに、この二項分布で回数を引くと、負にならない（二項リープ法\cite{tianburrage2004}）。ただし、同じ分子を2つの反応が消費するときは、それぞれ別の二項分布で引くと合計が$x$を超えうる。合計を多項分布で分ける、などの工夫が要る。$2A$型では、分子の対ではなく$\lfloor x/2\rfloor$を上限にする。
+
+刻み$\tau$は、区間の間に率がほとんど変わらないように選ぶ（\emphx{リープ条件}）。分子が少ない状態ほど、率の相対的な変化が大きいので、$\tau$は状態ごとに選び直すのがふつうで、選び方の改良がある\cite{caostep2006}。失敗の例は3つある。(1) $\delta\tau>1$なら、分解で平均の回数が分子数を超え、負の値が高い確率で出る。(2) 始めの状態で決めた$\tau$を使い続けると、分子が減った後で粗すぎる。(3) 分子数の少ない成分が他の成分の率を切り替える系（テレグラフモデルの遺伝子）では、ポアソン分布の回数は$g$を$0$か$1$の外へ出す。そのような成分は、厳密な方法で$1$回ずつ扱う\cite{caoneg2005}。
+
+\begin{reidai}[1歩の偏り]\label{reidai:06-onestep}
+分解$A\to\emptyset$（$\delta=1$）で$x_0=100$、$\tau=0.5$とする。$1$歩の$Z$の平均と、厳密な$X$の平均を比べよ。
+\end{reidai}
+\begin{kaitou}{reidai:06-onestep}
+$\E Z=100-100\times0.5=50$。厳密には各分子が独立に残るので$\E X=100e^{-0.5}$で、付表より$e^{-0.5}=0.6065$だから$60.65$である。$1$歩で約$18\%$少ない。$\tau$を半分にすると$1$歩の平均は$100\times0.75=75$、$2$歩で$56.25$になり、$60.65$に近づく。
+\end{kaitou}
+
+\section{速い反応の消去}\label{sec:06-fast}
+
+\subsection{速い反応がたくさん起きて計算が遅くなる}
+酵素反応$E+S\rightleftarrows C\to E+P$を考える。酵素$E$（反応を速める分子）が基質$S$（材料）に結合して複合体$C$になり、生成物$P$を作る。結合と解離が生成よりずっと速いと、シミュレーションの時間の大部分は、結合して解離するだけの反応に使われる。そこで、速い反応は平均の結果だけを残し、遅い反応を追いたい。これは決定論の準定常状態近似の確率版である。
+
+\subsection{速い反応と遅い反応}
+有限な状態の集合$E$で、率の行列を
+\begin{equation}\label{eq:06-Qeps}
+\mathsf Q_\varepsilon=\frac1\varepsilon\mathsf Q_{\mathrm f}+\mathsf Q_{\mathrm s}
+\end{equation}
+とする（$\mathsf Q_{\mathrm f},\mathsf Q_{\mathrm s}$はQ行列）。$E$は、遅い変数の値$y\in\mathsf Y$ごとの類$E_y$に分かれ、速い反応は類の中だけを動く。$y(x)$を$x$の遅い変数の値とする（\cref{fig:06-classes}）。$\mathsf Q_{\mathrm f}$を$E_y$に制限した行列が既約なら、定常分布$\pi_y$がただ1つある。縮約した連鎖の率を
+\begin{equation}\label{eq:06-barQ}
+\bar q_{yy'}=\sum_{x\in E_y}\pi_y(x)\sum_{x'\in E_{y'}}q_{\mathrm s}(x,x')\qquad(y\ne y')
+\end{equation}
+とする。速い反応の定常分布で、遅い反応の率を平均した形である。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[>=Stealth,state/.style={circle,draw,minimum size=8mm,font=\footnotesize,inner sep=0pt}]
+\foreach \p/\x in {0/0,1/3.2,2/6.4}{
+  \node[state] (a\p) at (\x,0) {$c=0$};
+  \node[state] (b\p) at (\x,1.7) {$c=1$};
+  \draw[<->,very thick,bkred] (a\p) -- node[left,font=\footnotesize]{速い} (b\p);
+  \node[font=\small] at (\x,-0.9) {$E_{\p}$（$p=\p$）};
+}
+\draw[->,thick,bkblue] (b0) -- node[above,sloped,font=\footnotesize]{遅い} (a1);
+\draw[->,thick,bkblue] (b1) -- node[above,sloped,font=\footnotesize]{遅い} (a2);
+\end{tikzpicture}
+\caption{酵素が$1$分子のときの状態$(p,c)$。縦の赤い矢印は速い結合と解離、斜めの青い矢印は遅い生成。縮約すると、遅い変数$p$だけの連鎖になる。}
+\label{fig:06-classes}
+\end{figure}
+
+\begin{teiri}[速い反応の消去の誤差]\label{thm:06-fast}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $E$は有限で、\cref{eq:06-Qeps}のとおり。
+\item $\mathsf Q_{\mathrm f}$は類$E_y$を出ず、各類の中で既約。
+\item $g$は遅い変数の関数$g:\mathsf Y\to\R$。
+\end{enumerate}
+$X^\varepsilon$を\cref{eq:06-Qeps}の連鎖、$u^\varepsilon(t,x)=\E_xg(y(X_t^\varepsilon))$、$\bar u(t,y)=(e^{t\bar{\mathsf Q}}g)(y)$とする。このとき、$T>0$ごとに定数$C$があって、すべての$\varepsilon>0$、$t\in[0,T]$、$x\in E$で
+\[
+\abs{u^\varepsilon(t,x)-\bar u(t,y(x))}\le C\varepsilon .
+\]
+$C$は$\abs g\le1$の$g$について共通にとれる。よって$y(X_t^\varepsilon)$の分布と、$y(x)$から出発した$\bar{\mathsf Q}$の連鎖の分布の全変動距離は$C\varepsilon$以下である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$v(t,x)=\bar u(t,y(x))$とおく。$v$は各類の上で定数なので$\mathsf Q_{\mathrm f}v=0$である（Q行列の行の和は$0$）。次に
+\[
+(\mathsf Q_{\mathrm s}v)(t,x)=\sum_{x'}q_{\mathrm s}(x,x')\{\bar u(t,y(x'))-\bar u(t,y(x))\}
+\]
+を$x\in E_y$について$\pi_y$で平均すると、\cref{eq:06-barQ}より$(\bar{\mathsf Q}\bar u)(t,y)=\partial_t\bar u(t,y)$になる。よって$r=\partial_tv-\mathsf Q_{\mathrm s}v$は、各類の上で$\pi_y$の平均が$0$である。
+
+\textbf{ポアソン方程式。}\quad $E_y$の上の行列$\mathsf Q_{\mathrm f}$は有限で既約なので、その核は定数だけで、像は$\{h:\pi_yh=0\}$である（次元の数え上げと$\pi_y\mathsf Q_{\mathrm f}=0$による）。よって$\mathsf Q_{\mathrm f}w=r$を、各類で$\pi_yw=0$をみたすようにただ1つ解ける。$w$は$r$から線形に決まり、$r$は$\bar u$から線形に決まるので、$w$は$t$について滑らかで、$\abs g\le1$なら$\norm w_\infty$と$\norm{\partial_tw}_\infty$は$t\in[0,T]$で$g$によらない定数で抑えられる。
+
+\textbf{誤差の方程式。}\quad $\tilde u=v+\varepsilon w$とおくと、
+\[
+(\partial_t-\mathsf Q_\varepsilon)\tilde u=\partial_tv+\varepsilon\partial_tw-\frac1\varepsilon\mathsf Q_{\mathrm f}v-\mathsf Q_{\mathrm f}w-\mathsf Q_{\mathrm s}v-\varepsilon\mathsf Q_{\mathrm s}w=\varepsilon(\partial_tw-\mathsf Q_{\mathrm s}w)=:\varepsilon\rho .
+\]
+（$r-\mathsf Q_{\mathrm f}w=0$を使った。）$u^\varepsilon$はPR3 系7.22（有限状態）より$\partial_tu^\varepsilon=\mathsf Q_\varepsilon u^\varepsilon$をみたすので、$e=u^\varepsilon-\tilde u$は$\partial_te=\mathsf Q_\varepsilon e-\varepsilon\rho$、$e(0)=-\varepsilon w(0)$（$u^\varepsilon(0,x)=g(y(x))=v(0,x)$）をみたす。定数変化法より
+\[
+e(t)=\mathsf P_\varepsilon(t)e(0)-\varepsilon\int_0^t\mathsf P_\varepsilon(t-s)\rho(s)\,\dd s,\qquad\mathsf P_\varepsilon(t)=e^{t\mathsf Q_\varepsilon}.
+\]
+$\mathsf P_\varepsilon$は確率行列なので最大値を増やさない。よって$\norm{e(t)}_\infty\le\varepsilon(\norm{w(0)}_\infty+T\sup\norm\rho_\infty)$で、$\abs{u^\varepsilon-v}\le\abs e+\varepsilon\abs w$から主張が出る。$\rho$の上界は$\varepsilon$によらない。
+\end{proof}
+
+\noindent\textbf{証明の$w$を2状態で書く。}\quad 類が$2$点で、$1\to2$が率$\alpha$、$2\to1$が率$\beta$（ともに正）なら、$\pi_y=(\beta,\alpha)/(\alpha+\beta)$である。$\pi_yr=0$は$r_2=-\beta r_1/\alpha$を意味し、$\mathsf Q_{\mathrm f}w=r$の第1式は$\alpha(w_2-w_1)=r_1$、条件$\pi_yw=0$と合わせて
+\[
+w_1=-\frac{r_1}{\alpha+\beta},\qquad w_2=\frac{\beta r_1}{\alpha(\alpha+\beta)}.
+\]
+第2式$\beta(w_1-w_2)=r_2$も自動的にみたされる。分母に速い反応の率の和があるので、緩和が遅いほど修正項$\varepsilon w$は大きい。
+
+\noindent\textbf{依存する定理}：PR3 系7.22。\textbf{使われる場所}：酵素反応の縮約と、遺伝子のオン・オフが速い転写のモデル。この誤差は、ある$\varepsilon$で数値が小さいことを保証しない。$C$は速い反応の緩和の遅さ（$\mathsf Q_{\mathrm f}$の小さい固有値の逆数）と$T$で大きくなる。
+
+\begin{hanrei}[(H3)だけを外す：速い変数を見る]\label{cex:06-fastvar}
+$g$が類の中で値を変える関数なら、$t=0$で$u^\varepsilon(0,x)=g(x)$、平均した値は$\pi_{y(x)}g$で、差は$\varepsilon$によらず残る。初めの短い時間（長さ$\varepsilon$の程度）の後では平均に近づくが、$t=0$を含めた一様な評価は成り立たない。
+\end{hanrei}
+
+\begin{hanrei}[(H2)の既約性だけを外す]\label{cex:06-noirred}
+類$E_y$が2点$\{1,2\}$で、$\mathsf Q_{\mathrm f}=0$、遅い反応は$1$から率$1$、$2$から率$3$で「終了」という別の類へ移るとする。$E$は有限で、(H3)も成り立つ。出発点が$1$なら、終了していない確率は$e^{-t}$、$2$なら$e^{-3t}$で、同じ遅い変数の値でも違う。どちらとも一致する1つの$\bar{\mathsf Q}$はない。
+\end{hanrei}
+
+\subsection{酵素反応：3つの縮約}
+系の状態を$(p,c)$（生成物と複合体の数）とする。酵素の総数$e_0$、基質の総数$s_0$は一定で、$s=s_0-p$は残っている基質（結合した分を含む）の数である。傾向関数は
+\[
+\text{結合 }c_1(e_0-c)(s-c),\qquad\text{解離 }c_{-1}c,\qquad\text{生成 }c_2c
+\]
+で、$c_1=k_1/\Omega$、$c_{-1},c_2$は$1$分子あたりの率である。状態は有限なので、厳密な分布は行列指数関数で求まる。縮約では$p$だけの連鎖$p\to p+1$の率を次の3つから選ぶ。
+\begin{enumerate}[label=(\arabic*),leftmargin=*]
+\item \textbf{条件つきの平均}（\cref{thm:06-fast}の形）。速い反応を$c_1,c_{-1}$とし、類$E_p$の定常分布
+\[
+\pi_p(c)\propto\binom{e_0}c\frac{s!}{(s-c)!}\Bigl(\frac{c_1}{c_{-1}}\Bigr)^c\quad(c\le\min(e_0,s)),
+\]
+（隣どうしの比が$\pi_p(c+1)/\pi_p(c)=\frac{(e_0-c)(s-c)}{c+1}\frac{c_1}{c_{-1}}$）から$a_{\mathrm{av}}=c_2\E_{\pi_p}[C]$。解離がない（$c_{-1}=0$）と類の中が既約でなく、この形は使えない。slow-scale型と呼ばれる方法である\cite{caoslow2005,raoarkin2003}。
+\item \textbf{標準準定常状態の形}：$a_{\mathrm{sq}}=\dfrac{c_2e_0s}{K+s}$、$K=(c_{-1}+c_2)/c_1$（分子数の単位のミカエリス定数）。MB1 定理5.5の式の形を、そのまま傾向関数にしたもの。
+\item \textbf{全準定常状態の形}：$a_{\mathrm{tq}}=\frac{c_2}2\bigl\{(e_0+K+s)-\sqrt{(e_0+K+s)^2-4e_0s}\bigr\}$。MB1 定理5.10の式の形である。
+\end{enumerate}
+(2)と(3)は決定論の式を代入しただけで、(1)のように確率の誤差の定理があるわけではない。まず、(2)が特別に厳密になる場合を示す。
+
+\begin{meidai}[酵素が1分子のときの待ち時間]\label{prop:06-one}
+(H1) $e_0=1$、$c_1>0$、$c_{-1}\ge0$、$c_2>0$。(H2) 生成が起きた直後は酵素が空である（$c=0$から始める）。残りの基質が$s\ge1$個のとき、次の生成までの時間$G$は
+\[
+\E[G]=\frac{K+s}{c_2s}=\frac1{a_{\mathrm{sq}}(s)},\qquad\Var(G)=\E[G]^2-\frac{2}{c_1c_2s}
+\]
+をみたす。\ \Shoumei
+\end{meidai}
+\begin{proof}
+結合までの時間を$A\sim\Ex(\lambda)$（$\lambda=c_1s$）、結合した状態を離れるまでを$B\sim\Ex(\mu)$（$\mu=c_{-1}+c_2$）とする。PR3 補題7.2より、離れ方が生成である確率$\alpha=c_2/\mu$は$B$と独立である。解離すると$c=0$で$s$は変わらないので、$G$は、$M$回の独立な$A+B$の和で、$M$は成功確率$\alpha$の幾何分布（$1$から）で、$(A,B)$の列と独立である。$\E M=1/\alpha$、$\Var M=(1-\alpha)/\alpha^2$、$D=\E(A+B)=1/\lambda+1/\mu$より$\E G=D/\alpha=(\mu+\lambda)/(c_2\lambda)=(c_{-1}+c_2+c_1s)/(c_1c_2s)$で、これは$(K+s)/(c_2s)$である。分散は
+\[
+\Var G=\E M\,\Var(A+B)+\Var M\,D^2=\frac{1/\lambda^2+1/\mu^2}\alpha+\frac{(1-\alpha)D^2}{\alpha^2}=(\E G)^2+\frac{1/\lambda^2+1/\mu^2-D^2}\alpha
+\]
+で、最後の分子は$-2/(\lambda\mu)$、$\alpha\mu=c_2$だから$-2/(\lambda c_2)$となる。
+\end{proof}
+
+\noindent\textbf{仮定を1つ外した反例}（どちらも$c_{-1}=0$）。\emph{(H2)を外す}：結合した状態$c=1$から始めると、(H1)はみたすが、次の生成までの時間は$\Ex(c_2)$で、平均は$1/c_2$である。式の$(K+s)/(c_2s)=1/c_2+1/(c_1s)$より短い。\emph{(H1)を外す}：$e_0=2$、$s=1$で空の状態から始めると、結合の率は$2c_1$なので$\E G=1/(2c_1)+1/c_2$である。命題の式$1/c_1+1/c_2$とも、標準の形に$e_0=2$を入れた$1/a_{\mathrm{sq}}=(K+1)/(2c_2)=1/(2c_1)+1/(2c_2)$とも一致しない。
+
+\noindent 縮約した連鎖の待ち時間は指数分布で、分散は平均の$2$乗である。実際の待ち時間の\textbf{変動係数の2乗}は$1-2c_1c_2s/(c_{-1}+c_2+c_1s)^2$で、$1$より小さい（待ち時間が指数分布より規則的）。$c_{-1}\gg c_2$なら$1$に近い。$c_{-1}=0$で$c_1s\approx c_2$なら$\frac12$になる。つまり$e_0=1$では、$a_{\mathrm{sq}}$は\textbf{完了までの平均時間を正確に与える}が、分布は一般に合わない。$e_0\ge2$では、平均時間も一般には一致しない（\cref{tab:06-enz}の行E）。
+
+\begin{reidai}[3つの率を手で比べる]\label{reidai:06-three}
+\cref{tab:06-enz}の行A（$e_0=1$、$c_1=0.1$、$c_{-1}=10$、$c_2=0.1$）で、残りの基質が$s=10$のときの3つの率を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:06-three}
+条件つきの平均では、$e_0=1$なので$C$は$0$か$1$で、$\Prob(C=1)=\frac{\kappa s}{1+\kappa s}$（$\kappa=c_1/c_{-1}=0.01$）。$a_{\mathrm{av}}=0.1\times\frac{0.1}{1.1}=0.00909$。$K=(c_{-1}+c_2)/c_1=101$なので$a_{\mathrm{sq}}=\frac{0.1\times10}{111}=0.00901$。全準定常の形は$b=e_0+K+s=112$で
+\[
+a_{\mathrm{tq}}=\frac{0.1}2\bigl(112-\sqrt{112^2-40}\bigr)=0.05\times(112-111.8213)=0.00894 .
+\]
+3つの差は$2\%$以内である。\cref{prop:06-one}より、次の生成までの平均時間は厳密に$1/a_{\mathrm{sq}}=111$で、$a_{\mathrm{av}}$の$1/0.00909=110$は$c_2/c_{-1}=0.01$の程度だけ短い。
+\end{kaitou}
+
+\subsection{厳密な解との比較}
+\cref{tab:06-enz}は、行列指数関数で求めた厳密な解と、3つの縮約を比べた結果である（\texttt{verify/check\_ch06.py}。すべて説明用の値で、率は分子数の単位）。時刻は、厳密な「全部が生成物になるまでの平均時間」の半分で、$P$の分布の全変動距離（TV）と、完了までの平均時間の相対誤差を並べる。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{酵素反応の縮約と厳密な解（TV／平均完了時間の相対誤差）}\label{tab:06-enz}
+\begin{tabular}{llccccc}
+\toprule
+行 & $(e_0,s_0;c_1,c_{-1},c_2)$ & $\frac{e_0}{s_0+K}$ & $\frac{c_2}{c_{-1}}$ & 条件つき平均 & 標準の形 & 全準定常の形 \\
+\midrule
+A & $(1,20;0.1,10,0.1)$ & $0.008$ & $0.01$ & $0.014$／$-0.9\%$ & $0.0003$／$0.0\%$ & $0.012$／$+0.9\%$ \\
+B & $(1,20;0.1,0,1)$ & $0.033$ & （$c_{-1}=0$） & 使えない & $0.153$／$0.0\%$ & $0.146$／$+4.6\%$ \\
+C & $(10,10;1,10,0.1)$ & $0.50$ & $0.01$ & $0.005$／$-0.4\%$ & $0.411$／$-37\%$ & $0.025$／$+2.6\%$ \\
+D & $(10,10;1,1,10)$ & $0.48$ & $10$ & $0.661$／$-40\%$ & $0.399$／$-25\%$ & $0.034$／$+20\%$ \\
+E & $(2,20;0.1,0,1)$ & $0.067$ & （$c_{-1}=0$） & 使えない & $0.157$／$-1.8\%$ & $0.136$／$+7.4\%$ \\
+F & $(10,10;0.1,100,1)$ & $0.0098$ & $0.01$ & $0.010$／$-1.0\%$ & $0.009$／$-0.9\%$ & $0.001$／$+0.1\%$ \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\noindent 読み方は次のとおりである。
+\begin{itemize}
+\item 条件つき平均は、解離が生成より十分速い行（A、C、F）で誤差が小さい（\cref{thm:06-fast}の範囲）。分離のない行Dでは大きく外れる。
+\item 標準の形は、$e_0/(s_0+K)$が小さい行A、Fでは誤差が小さい。しかし行B、Eでは、この決定論の条件（MB1 第5章）が成り立っていても、分布のTVが$0.15$前後ある。行Bでは\cref{prop:06-one}のとおり平均完了時間は一致し、分布だけがずれる。行C、Dは条件が成り立たず、誤差が大きい。
+\item 全準定常の形は、行C、D、Fでは標準の形よりよい。行B、EではTVは少し小さいが、平均完了時間は標準の形のほうが近い。行Aは、標準の形がもっともよい。
+\end{itemize}
+決定論の近似が成り立つ母数でも、確率の分布が合うとは限らない。どれかの式が「いつもよい」とも言えない。縮約を使う前に、小さい分子数の母数で、厳密な解か厳密な算法と比べるのが安全である。この問題を扱う文献に\cite{kim2014}がある。
+
+化学反応の時間スケールを分けて縮約する一般の定理を、仮定と結論の型だけ引用する\ \Inyou。対象は、1回に消費する分子が高々2個の質量作用の反応ネットワークである。母数$N$を1つ置き、分子種$i$の個数を$N^{\alpha_i}$（$\alpha_i\ge0$）、反応$k$の速度定数を$N^{\beta_k}$の大きさにとった族を考えて、時間も$N$のべきで伸び縮みさせる。速い成分と遅い成分に分かれる場合に、遅い成分の値$z$を固定した速い部分の定常分布$\pi_z$がただ1つあり、さらに速い成分の占有時間や反応の率についての技術的な条件が成り立てば、遅い時間の尺度で、遅い成分の極限は、（一般には、ある正の確率変数$\eta$より前の時間$[0,\eta)$で）反応の率を$\pi_z$で平均した方程式をみたす（\cite{kangkurtz2013}の定理4.6と定理5.1。番号はarXiv版のもの）。極限の方程式の解がただ1つであることは、別に確かめる。条件の全文はここには写さない。\cref{thm:06-fast}は、同じ平均の考え方を有限個の状態に限って使い、誤差が$O(\varepsilon)$であることまで示したものである。
+
+\subsection{slow-scale型の算法}
+縮約した連鎖の直接法は、(1)の率で作る。$a_{\mathrm{av}}(s)$は$s$の値ごとに先に計算して表にする。手順は、$p=0$から始め、待ち時間$-\log U/a_{\mathrm{av}}(s_0-p)$を足して$p$を$1$増やすことを$s_0$回くり返すだけである。途中の$c$が必要なら、$\pi_p$から引く。
+
+\section{計算の手間と稀な出来事}\label{sec:06-cost}
+
+厳密な算法は反応を1回ずつ追うので、手間は反応の回数に比例する。分子数が$\Omega$の程度で、率が$\Omega$に比例する系（第8章の密度依存型）では、時間$T$の間の反応の数は$\Omega$に比例して増える。直接法は1回に$O(m)$の手間がかかる（全部の率の和と選択）。次反応法は、予定時刻を優先度つきの列で持ち、起きた反応で率が変わる反応だけを更新すると、1回の手間が小さくなる\cite{gibsonbruck2000}。酵素反応では、1回の生成のために起こる反応の平均回数が$2(1+c_{-1}/c_2)$である（結合した複合体の$1$つ$1$つは、確率$c_2/(c_{-1}+c_2)$で生成に、残りで解離に終わる）。表の行Aでは$202$回になる。
+
+稀な出来事は、さらに難しい。第10章の\cref{thm:10-switch}の仮定をみたす双安定な系では、状態が切り替わるまでの平均時間は、指数の部分が$e^{\Omega\Delta}$の形になる。例題10.3の系（低い側から鞍へ$\Delta=0.03056$）では、$\Omega=3200$で指数の部分だけで$10^{42}$を超える。切り替えを直接のシミュレーションで観測することは、現実的でない。$\Omega$が小さい範囲で観測して傾向を外挿するか、厳密な式（\cref{thm:10-sum}）や専用の稀事象の手法を使う。
+
+時刻の尺度についての注意を1つ。速度定数をすべて$\lambda>0$倍した系の道は、元の道の時間を$1/\lambda$にしたものになる。\cref{eq:04-rtc}で$a_j\to\lambda a_j$とすると、$X^{(\lambda)}_t=X_{\lambda t}$が解になるからである。定常分布の観測だけでは時間の尺度が決まらないことを、道の形で確かめた（第4章の注意。母数の識別は、MB6（予定）で扱う）。
+
+\section{検算の仕方：厳密な分布との比較}\label{sec:06-check}
+
+シミュレーションのコードには、足し忘れや符号の誤りが入る。正解の分布が式で分かるモデル（\cref{thm:05-telegraph}の定常分布、\cref{thm:05-bd}）で、標本の割合$\hat p_x=\#\{i:X^{(i)}=x\}/N$と比べる。差がまったくないはずはないので、正しいコードでも出る差の大きさを先に見積もる。
+
+\begin{meidai}[標本だけで生じる全変動距離]\label{prop:06-tv}
+(H1) $X^{(1)},\dots,X^{(N)}$は独立で、可算集合の上の同じ分布$p$に従う。(H2) $\sum_x\sqrt{p_x(1-p_x)}<\infty$。$D=\frac12\sum_x\abs{\hat p_x-p_x}$とする。このとき
+\[
+\E D\le B:=\frac1{2\sqrt N}\sum_x\sqrt{p_x(1-p_x)},\qquad\Prob\bigl(D\ge B+u\bigr)\le e^{-2Nu^2}\quad(u>0).
+\]
+\ \Shoumei
+\end{meidai}
+\begin{proof}
+$\hat p_x$の分散は$p_x(1-p_x)/N$なので、$\E\abs{\hat p_x-p_x}\le\sqrt{p_x(1-p_x)/N}$（イェンセンの不等式）。$x$で足して$1/2$を掛けると第1式である（(H2)と単調収束定理）。第2式は、$M_k=\E[D\mid X^{(1)},\dots,X^{(k)}]$がマルチンゲールで、$D$の値は標本$1$個を変えても$1/N$しか変わらないので、増分が幅$1/N$の区間（下端は直前までの情報で決まる）に入ることと、$M_N-M_0=D-\E D$であることから、PR3 定理4.13で$V=N\times(1/N)^2=1/N$とし、$\E D\le B$を使う。
+\end{proof}
+
+\noindent\textbf{(H1)の独立を外した反例}。$p$を$\{0,1\}$の上の確率$\frac12$ずつの分布とし、$1$回だけ引いた値を$X^{(1)}=\cdots=X^{(N)}$とする。同じ分布に従い、(H2)もみたすが、独立でない。いつも$D=\frac12$で、$N\ge2$では$B=1/(2\sqrt N)$を超える。同じシードの乱数を使い回して「標本」を増やすと、これに近い誤りが起こる。(H2)を外して和が発散するときは$B=\infty$で、上界は何も言わなくなる。
+
+\begin{reidai}[基準を手で計算する]\label{reidai:06-tvbound}
+$p=\Po(1)$、$N=10^4$、$\alpha=0.005$で、合否の基準$B+u_\alpha$を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:06-tvbound}
+付表より$e^{-1}=0.3679$で、$p_k=e^{-1}/k!$は順に$0.3679$、$0.3679$、$0.1839$、$0.0613$、$0.0153$、$0.0031$、$0.0005$、$0.0001$である。$\sqrt{p_k(1-p_k)}$は順に$0.482$、$0.482$、$0.387$、$0.240$、$0.123$、$0.055$、$0.023$、$0.009$で、和は$1.801$である。$k\ge8$の分（約$0.004$）を加えて$1.805$とする。$B=1.805/(2\times100)=0.0090$。付表より$\log200=5.298$なので、$u_\alpha=\sqrt{5.298/20000}=0.0163$で、基準は$0.0253$である。
+\end{kaitou}
+
+\noindent 合否の基準は、$D\le B+u_\alpha$、$u_\alpha=\sqrt{\log(1/\alpha)/(2N)}$とする。正しい算法が不合格になる確率は$\alpha$以下である。$p$の小さい値が多いときは、値をまとめてから比べると$B$が小さくなる。まとめた値も独立で同じ分布に従うので\cref{prop:06-tv}がそのまま使え、正しい算法を誤って不合格にする確率は$\alpha$以下のままである。まとめ方は、標本を見る前に決める。
+
+数値実験（\texttt{verify/sim\_ch06.py}）の基準は、実行の前に次のように決めた。シード$20261226$を\texttt{SeedSequence}で分けた独立な乱数の流れ3本で、それぞれ$N=100000$個の道を作る。正しいはずの算法は不合格なら失敗、誤りを意図した算法は合格したら失敗とする。$\alpha=0.005$を、正しいはずの$18$個の比較（$6$種類$\times3$本）で割る。テレグラフモデル（\cref{reidai:05-num}の母数、時刻$20$。定常分布との全変動距離は、行列指数関数で$10^{-6}$未満）で直接法、最初反応法、次反応法を調べた。ほかに、遅れのある転写（\cref{ex:06-delay}で$k=5$、$\delta=1$、$h=1$、時刻$3$）、率$a(t)=2t$の合成と$\delta=1$の分解（時刻$2$の分布は$\Po(2(1+e^{-2}))$）、$\tau=0.01$のタウ・リープ法を調べた。誤りを意図したものは、次反応法で換算を忘れたもの、反応ごとに数えた割合（基準は$D>0.05$。道の中の標本は独立でないので、上の命題は使わない）、$\tau=0.5$のタウ・リープ法である。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{数値実験の結果（$D$は3本の最大。基準は$B+u_\alpha$。下の2行は固定した値）}\label{tab:06-sim}
+\input{第1版/figs/ch06_simtable.tex}
+\end{minipage}\end{center}
+
+\noindent すべて予定どおりの判定だった。タウ・リープ法の2行は、出生死滅（$k=20$、$\delta=1$、$x_0=0$、時刻$10$）の$Z$を$\Po(20(1-e^{-10}))$と比べたものである。$\tau=0.5$の偏りは、負の値がほとんど出ないときの定常の分散$(k/\delta)/(1-\delta\tau/2)$が$k/\delta=20$より大きいことから予想できる。一致は、コードの写し違いの検査であって、定理の証明ではない。
+
+\cref{fig:06-sim}の左は、\cref{thm:06-tau}の結合で$\E\abs{X(2)-Z(2)}$を測ったものである（$k=20$、$\delta=1$、$x_0=0$、$2$万組）。最初に決めた$\tau=0.4$から$0.025$の実験では、「$\tau$を半分にすると差の比が$1.6$〜$2.5$」という条件が\textbf{不合格}だった（比は約$1.5$）。上界$C\tau$は超えていないので定理には反しないが、$1$次には見えなかった。差の反応が$1$本の道で何回も起きると、符号が打ち消し合うからだと考えた。そこで、結果を見た後で条件を加え、新しいシードで$\tau=0.01$から$0.00125$を測った。最後の2回の半分化の比は$1.87$から$2.05$で、この範囲では$1$次に近い。定理の定数$C=LTe^{2LT}(A_0+L\E\abs{X_0})$はこの例で約$2200$で、実測の比$\E\abs{X-Z}/\tau$（最大約$15$）よりずっと大きい。右は、\cref{tab:06-enz}の行Dの$P$の分布である。乱数の実験全体の実行時間は、手元の環境で約$4$分だった。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{第1版/figs/ch06_sim.pdf}
+\caption{左：タウ・リープ法の結合の誤差（丸は最初の実験、四角は追加の実験。棒は標準誤差の$3$倍）と傾き$1$の直線。右：\cref{tab:06-enz}の行Dで、生成物の数の厳密な分布と3つの縮約。}
+\label{fig:06-sim}
+\end{figure}
+
+\section{この章の道具の使い所}\label{sec:06-map}
+
+\begin{linkbox}
+\textbf{第4章}：時間変更の表現は、次反応法と、時間依存・遅れのある系の出発点である。\textbf{第5章}：厳密な分布は、コードの検査の正解になる。\textbf{第8章}：分子が多いときは、タウ・リープ法の先に、化学ランジュバン方程式と線形ノイズ近似がある。\textbf{第10章}：稀な切り替えの時間は、直接のシミュレーションでは測りにくい。\textbf{第7章}：状態を打ち切ってCMEを解く方法。\textbf{MB1}：第5章の準定常状態近似。\textbf{MB6}：尤度が計算できないモデルの推定にシミュレーションを使う。実装の教科書に\cite{wilkinson2018}がある。
+\end{linkbox}
+
+\begin{summarybox}
+\begin{itemize}
+\item 直接法は、待ち時間と反応の種類を別の乱数で引く。長い道は、状態の\textbf{滞在時間}で集計する。連鎖が既約で爆発せず、$\pi\mathsf Q=0$をみたす確率分布があり、$\sum_x\pi_xa_0(x)<\infty$のとき、反応ごとに数えた割合は$\pi_x$ではなく$\pi_xa_0(x)$に比例する値に近づく（\cref{thm:06-events}）。
+\item 次反応法と最初反応法は厳密である。率が変わったら残りの内部時間を保ち、予定時刻を換算する（\cref{thm:06-nrm}）。
+\item 時間で変わる率は内部時間の積分で扱う（局所可積分なら）。遅れのある反応は、完成の予定時刻の列を持つ（遅れが正のとき）。
+\item タウ・リープ法は、率が大域的リプシッツで$\E\abs{X_0}<\infty$なら、$\E\sup\abs{X-Z}\le C\tau$（\cref{thm:06-tau}）。2次の質量作用の率は、この仮定をみたさない。
+\item 有限状態で速い反応の各類が既約なら、遅い変数だけの関数の期待値の誤差は$O(\varepsilon)$（\cref{thm:06-fast}）。酵素反応では、決定論の式をそのまま入れた近似は、母数によって外れる。
+\item シミュレーションは、厳密な分布との全変動距離を、標本の数だけで生じる大きさと比べて検査する（\cref{prop:06-tv}）。
+\end{itemize}
+\textbf{訳語}：直接法（direct method）、最初反応法（first reaction method）、次反応法（next reaction method）、タウ・リープ法（tau-leaping）、リープ条件（leap condition）、slow-scale法（slow-scale simulation）、遅れのある反応（delayed reaction）、間引き法（thinning）、内部時間（internal time）、全変動距離（total variation distance）。
+\end{summarybox}
+
+\section{演習}\label{sec:06-ex}
+
+\begin{enshu}\label{enshu:06-A1}\Nan{A}（目安10分。道具：\cref{eq:06-direct}）\quad
+$\emptyset\to A$（$a_1=1$）と$2A\to\emptyset$（$a_2=x(x-1)/2$、$\nu_2=-2$）を$x=2$から始める。乱数$(U,V)=(0.50,0.80),(0.25,0.20)$で2回の反応を作り、時刻と状態を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-A2}\Nan{A}（目安10分。道具：\cref{eq:06-rescale}）\quad
+次反応法で、時刻$1.0$に反応$K$が起きた。反応$j\ne K$の率は$a_j=4$から$a_j'=1$になり、古い予定時刻は$1.5$である。新しい予定時刻を求めよ。続けて時刻$2.0$で$a_j''=0$になり、時刻$3.0$で$a_j'''=2$になる（この間、反応$j$は起こらない）。$3.0$の時点の予定時刻を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-A3}\Nan{A}（目安10分。道具：ポアソン分布、\cref{thm:06-tau}の前の定義）\quad
+分解$A\to\emptyset$（$\delta=2$）で$x_0=20$、$\tau=0.1$とする。$1$歩のタウ・リープの$Z$の平均と分散、$Z<0$となる確率の式、厳密な$X(0.1)$の平均を書け（$e^{-0.2}$は付表の値を使う）。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-A4}\Nan{A}（目安10分。道具：\cref{thm:06-tdep}）\quad
+率$a(t)=2t$の反応が1つだけあるとき、一様乱数$U=0.50$から、最初の反応の時刻を求め、$\Prob(T>t)$を書け。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-A5}\Nan{A}（目安10分。道具：\cref{eq:06-barQ}）\quad
+遺伝子がオフとオンを率$\lambda_+$、$\lambda_-$で切り替わり、オンの間だけmRNAが率$k$で作られ、$1$分子あたり率$\delta$で分解される。切り替えが他より速いとして、縮約したmRNAの連鎖の率と、その定常分布を書け。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-B1}\Nan{B}（目安20分。道具：\cref{thm:06-events}）\quad
+2状態の連鎖で、$0\to1$の率が$1$、$1\to0$の率が$4$である。(1) 定常分布$\pi$と、反応ごとの頻度$\varpi$を求めよ。(2) $\varpi$の重みから$\pi$を復元する式を、一般の$E$で書け。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-B2}\Nan{B}（目安25分。道具：指数分布、条件付き確率）\quad
+反応が1つで$0\le a(t)\le B$とする。率$B$のポアソン過程の点$s_1<s_2<\cdots$を順に作り、点$s$を確率$a(s)/B$で独立に採用する。最初に採用される点$T$が$\Prob(T>t)=\exp(-\int_0^ta)$をみたすことを示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-B3}\Nan{B}（目安30分。道具：期待値の漸化式、\cref{thm:06-tau}）\quad
+$A\to2A$（$a(x)=\beta x^+$、$\nu=1$）を$x_0\ge1$（整数の定数）から始める。(1) 刻み$\tau$のタウ・リープの$\E Z(n\tau)$を求め、厳密な$\E X(n\tau)=x_0e^{\beta n\tau}$との差が、$t=n\tau$を固定して$\tau\to0$で$\tau$の$1$次であることを示せ。(2) \cref{thm:06-tau}の仮定を確かめ、$L,A_0$を書け。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-B4}\Nan{B}（目安20分。道具：独立な分子の寿命）\quad
+分解$A\to\emptyset$（$x_0$個、率$\delta$）で、刻み$\tau$ごとに$\Bin(Z,1-e^{-\delta\tau})$個を消す方法の$Z(n\tau)$の分布を求め、厳密な$X(n\tau)$と比べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-B5}\Nan{B}（目安20分。道具：\cref{ex:06-delay}）\quad
+\cref{ex:06-delay}で$k=2$、$\delta=1$、$h=1$とする。$\Prob(X_3=0)$を求めよ（付表の値を使ってよい）。
+\end{enshu}
+
+\enlargethispage{3\baselineskip}
+\begin{enshu}\label{enshu:06-C1}\Nan{C}（目安60分。道具：\cref{thm:06-fast}、独立な分子の計算）\quad
+分子$N$個が、$A\rightleftarrows B$の速い変化（$A\to B$の率$\kappa_1/\varepsilon$、$B\to A$の率$\kappa_2/\varepsilon$、いずれも$1$分子あたり）と、$B\to\emptyset$の遅い分解（率$\delta$）をもつ。初めはすべて$A$である。(1) 遅い変数$y$（残りの分子の総数）の縮約した連鎖と、その分布を求めよ。(2) 1分子が時刻$t$で残っている確率を、$2\times2$の行列から求め、(1)との差が$t$を固定して$O(\varepsilon)$であることを直接示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-C2}\Nan{C}（目安60分。道具：\cref{prop:06-one}、全分散の公式）\quad
+酵素$1$分子、基質$s_0=1$個の反応で、解離がない（$c_{-1}=0$）とする。(1) 生成の時刻$G$の分布の密度を求めよ（$c_1\ne c_2$）。(2) 標準の形の縮約の時刻は指数分布で、平均は同じであることを示せ。(3) 差$\Prob(G>t)-e^{-t/\E G}$が$t$の小さい所で正か負かを調べ、(4) この問いでは基質の個数$s_0$を$1$に限らない。分子が少ない場合に、決定論の条件$e_0/(s_0+K)\ll1$が成り立っても分布が合わない母数の例を1つ与えよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-D1}\Nan{D}（目安は数時間以上。道具：\cref{prop:06-one}、行列指数関数）\quad
+\cref{tab:06-enz}のような比較を、$(e_0,s_0,c_1,c_{-1},c_2)$の広い範囲で行い、3つの縮約のTVが$0.05$を超える母数の領域を調べよ。模範解答はない。既知：$e_0=1$で標準の形は平均完了時間が厳密（\cref{prop:06-one}）。未知：$e_0\ge2$で分布の誤差を支配する無次元量。判定基準：領域を表す無次元量の候補を2つ以上挙げ、新しい母数の組で予測が当たるかを確かめる。最初の一手：変動係数の式$1-2c_1c_2s/(c_{-1}+c_2+c_1s)^2$を手掛かりにする。
+\end{enshu}

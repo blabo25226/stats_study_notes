@@ -1,0 +1,541 @@
+\setcounter{chapter}{6}
+\chapter{有限状態射影}\label{ch:07}
+
+\begin{goalbox}
+\begin{enumerate}
+\item 無限個の状態の化学マスター方程式から有限の箱を切り出し、箱の外へ出る確率を$1$つの出口にためる行列を書ける。
+\item 切り出した解が真の確率を成分ごとに下から抑え、足りない分が出口の確率で測れることを、確率の言葉と行列の言葉の両方で証明できる。
+\item 箱を大きくしたとき、時間を長くしたとき、爆発するときに何が起こるかを区別できる。
+\item 観測量の期待値と尤度を、計算した値だけから上下に抑えられる。
+\item 行列指数関数の級数を打ち切る誤差も含めて保証できる。
+\item 定常分布を求めるときに、どの切り方なら誤差が分かり、どの切り方では分からないかを説明できる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad この冊の第4章（反応ネットワーク、時間変更の表現、化学マスター方程式、リヤプノフ型の条件）。\cref{sec:07-compare}では第5章と第6章、\cref{sec:07-stat}では第8章の\cref{lem:08-trunc}と第10章の準定常分布の話を参照する。PR3（確率過程・マルチンゲール）の第7章（連続時間マルコフ連鎖）。M1（微積分・線形代数）の行列指数関数。第2章と第3章は予定で、この章では使わない。
+
+\noindent\textbf{この章の位置}\quad 第4章の化学マスター方程式（CME）は、状態が無限にあると、そのままでは計算機に載らない。第6章は乱数で道を作って分布を推定した。この章では乱数を使わず、状態を有限個に切り出して方程式を解く。切ったことで生じる誤差が、計算の結果そのものから分かる点が、この方法の要である。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{証明なしに使う定理}\label{tab:07-pre}
+\begin{tabular}{L{46mm}L{110mm}}
+\toprule
+番号と題 & この章で使う形 \\
+\midrule
+PR3 定義7.3 & 連鎖は、ジャンプ連鎖（遷移確率$q_{xy}/q_x$）と、独立な$\Ex(1)$の列を$q_x$で割った保持時間から作る。$q_x=0$なら保持時間は$\infty$ \\
+PR3 定理7.5 & 連鎖のマルコフ性 \\
+PR3 定理7.8 & $\sum_n1/q_{X_{T_n}}=\infty$なら（確率$0$の差を除き）爆発しない \\
+PR3 定理7.13 & 有限状態なら爆発せず、推移確率の行列は$e^{t\mathsf Q}$ \\
+PR3 定理7.14、系7.15 & CMEの非負の解のうち連鎖の分布が最小。爆発しなければ、合計が$1$以下の非負の解はただ1つ \\
+PR3 定理7.17、定理7.19(a)、命題7.20 & $\pi\mathsf Q=0$と定常分布の関係、詳細釣り合い \\
+\cref{thm:04-cme} & CME（爆発があっても成り立つ）と$\sum_xp(x,t)=\Prob_\mu(t<\zeta)$ \\
+\cref{thm:04-lyap} & $LU\le\gamma U$で、水準集合が有限なら爆発しない \\
+\cref{thm:05-bd} & 出生死滅過程の時刻$t$の分布 \\
+\cref{lem:08-trunc} & 比が$r<1$以下の裾の和の上界 \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{この章の記号（反応の系の記号は第4章と同じ）}\label{tab:07-symbols}
+\begin{tabular}{L{34mm}L{122mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$E=\Z_{\ge0}^d$、$x,y$ & 状態の全体と状態（分子数の組） \\
+$\mathsf Q=(q_{xy})$、$A=\mathsf Q^\top$ & 率の行列。CMEは$\dot p=Ap$。$L f(x)=\sum_ja_j(x)\{f(x+\nu_j)-f(x)\}$ \\
+$J$ & 切り出す有限で空でない状態の集合（\emph{箱}） \\
+$A_J$、$\mathsf Q_J=A_J^\top$ & $A$、$\mathsf Q$の$J$の行と列だけを残した行列 \\
+$b(x)$ & $x\in J$から箱の外へ出る率の合計 \\
+$p(x,t)$、$\mu$ & $\Prob_\mu(X_t=x,\ t<\zeta)$と初期分布。$\zeta$は爆発時刻 \\
+$\mu_J$、$p^J(x,t)$ & $\mu$の$J$の部分と、切り出した解$e^{A_Jt}\mu_J$。$J$の外では$0$とする \\
+$\tau_J$、$w_J(t)$ & 箱を初めて出る時刻と、\emph{不足量}$1-\sum_{x\in J}p^J(x,t)$ \\
+$\norm{u}_1$ & $\sum_{x\in E}\abs{u(x)}$ \\
+$\varepsilon$ & 許す不足量（小さい雑音の強さの$\varepsilon$とは別） \\
+$\Lambda$ & 一様化の率（第6章の内部時間$\Lambda_j$とは別） \\
+$K$ & 級数を打ち切る項数（\cref{cex:07-unbounded}だけは、一度にできる分子の数） \\
+$R$、$\beta_k$ & 一様化の行列（第6章の残りの内部時間$R_j$とは別）と、ポアソン分布の確率 \\
+$V$、$C$、$\gamma$、$r$ & リヤプノフ関数とその定数、箱の外での$V$の下限。\cref{thm:07-path}の証明の$r_{xy}$（ジャンプ連鎖の遷移確率）と、\cref{sec:07-stat}の比の上界$r$は別のもの \\
+$\lambda_n,\mu_n$ & 出生死滅過程の上向きと下向きの率（下向きの率$\mu_n$は初期分布$\mu_x$とは別のもの。\cref{sec:07-stat}とその演習だけで使う） \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\section{箱を切り出して、出口にためる}\label{sec:07-why}
+
+$1$種類の分子が作られ、分解される系では、分子数は$0,1,2,\dots$のどれにもなれる。CMEは状態ごとに$1$本の方程式なので、無限本ある。けれども、たとえば平均が$10$個の系で、ある時刻までに分子が$100$個を超えることは、ほとんど起こらない。それなら、起こりそうな状態だけを残して解けばよさそうである。問題は、残さなかった状態の扱いと、切ったせいでどれだけずれたかをどう知るか、である。
+
+有限状態射影（finite state projection、FSP）の答えは単純である。起こりそうな状態の有限集合$J$（以下、箱と呼ぶ）を選び、箱の外への反応が起こったら、その道は$1$つの\emph{出口}に移して、二度と戻さない（\cref{fig:07-box}）。出口にたまった確率が、切ったことの代償である。これはムンスキーとカンマシュが化学反応の系に使う形で提案した\cite{munsky2006}。
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[scale=0.72,every node/.style={font=\small}]
+\fill[bkblue!7] (-0.45,-0.45) rectangle (3.45,2.45);
+\draw[bkblue,thick] (-0.45,-0.45) rectangle (3.45,2.45);
+\foreach \i in {0,...,6}{\foreach \j in {0,...,3}{\fill[bkgray] (\i,\j) circle (2pt);}}
+\foreach \i in {0,...,3}{\foreach \j in {0,...,2}{\fill[bkblue] (\i,\j) circle (2.6pt);}}
+\node[draw=bkred,thick,rounded corners,fill=bkred!6,inner sep=5pt] (out) at (10.2,1.5) {出口$\partial$（戻らない）};
+\foreach \j in {0,1,2}{\draw[-{Stealth},bkred,thick] (3.1,\j) to[out=10,in=180] (out.west);}
+\foreach \i in {0,1,2}{\draw[-{Stealth},bkred] (\i,2.1) to[out=80,in=150] (out.north west);}
+\draw[-{Stealth},thick] (1.1,1) -- (1.9,1);
+\draw[-{Stealth},thick] (2,1.1) -- (2,1.9);
+\draw[-{Stealth},thick] (2,0.9) -- (2,0.1);
+\node[bkblue] at (1.5,-0.8) {箱$J$};
+\draw[-{Stealth}] (-0.7,-0.45) -- (6.6,-0.45) node[right]{$x_1$};
+\draw[-{Stealth}] (-0.7,-0.45) -- (-0.7,3.3) node[above]{$x_2$};
+\end{tikzpicture}
+\caption{状態の格子から有限の箱を切り出し、箱の外へ向かう遷移をすべて$1$つの出口につなぐ}\label{fig:07-box}
+\end{figure}
+
+\begin{teigi}[切り出した行列と不足量]\label{def:07-proj}
+\cref{def:04-network}の反応ネットワークと、有限で空でない$J\subset E$をとる。$A_J$は$J$を添字とする行列で、
+\[
+(A_J)_{xy}=q_{yx}\quad(x\ne y\in J),\qquad(A_J)_{xx}=-a_0(x)
+\]
+とする。$x\in J$から箱の外へ出る率を$b(x)=\sum_{j:\,x+\nu_j\notin J}a_j(x)$と書くと、$A_J$の第$x$\emph{列}の和は$-b(x)$である。$p^J(t)=e^{A_Jt}\mu_J$を\emph{切り出した解}、$w_J(t)=1-\sum_{x\in J}p^J(x,t)$を\emph{不足量}という。
+\end{teigi}
+
+大事なのは対角成分である。$a_0(x)$には、箱の外へ向かう反応の率も含める。「箱の中で閉じた反応の系」を作るのではなく、\emph{出ていく流れは残し、戻ってくる流れを捨てる}。当てはまる例は、$\emptyset\rightleftarrows A$（率$k$と$\delta x$）で$J=\{0,1\}$とした
+\[
+A_J=\begin{pmatrix}-k&\delta\\k&-(k+\delta)\end{pmatrix},\qquad b(0)=0,\quad b(1)=k
+\]
+である。紛らわしいが当てはまらないのは、右下を$-\delta$にした行列である。こちらは列の和が$0$で、箱の端で反応を禁止した別の系（\cref{sec:07-stat}の反射する切り方）になる。
+
+\section{切り出した解は、何を表すか}\label{sec:07-main}
+
+\subsection{非対角が非負の行列の指数関数}
+
+切り出した解が確率のように振る舞う理由は、次の性質にある。
+
+\begin{hodai}[非対角が非負の行列の指数関数]\label{lem:07-metzler}
+(H1) $M$は実の有限次の正方行列で、(H2) 対角でない成分はすべて$0$以上とする。このとき、すべての$t\ge0$で$e^{Mt}$の成分はすべて$0$以上である。\ \Shoumei
+\end{hodai}
+\begin{proof}
+$c=\max_x\abs{M_{xx}}$とし、$N=M+cI$とおく。(H2)と$c$の選び方より、$N$の成分はすべて$0$以上なので、$N^k$の成分も$0$以上である。$cI$は$N$と交換するから、$e^{Mt}=e^{-ct}e^{Nt}=e^{-ct}\sum_{k\ge0}t^kN^k/k!$で、右辺の各項は$t\ge0$で非負である（(H1)より級数は収束する）。
+\end{proof}
+
+\noindent 具体例は$M=A_J$である。(H2)を外して$M=\begin{psmallmatrix}0&-1\\0&0\end{psmallmatrix}$とすると、$e^{Mt}=\begin{psmallmatrix}1&-t\\0&1\end{psmallmatrix}$で、$t>0$なら負の成分がある。
+
+\subsection{確率による表現}
+
+$\tau_J=\inf\{t\in[0,\zeta):X_t\notin J\}$（そのような$t$がなければ$\infty$）を、箱を初めて出る時刻とする。$\{\tau_J\le t\}$は、時刻$t$までの道だけで決まるので、$\tau_J$は停止時刻である。
+
+\begin{teiri}[切り出した解の確率による表現]\label{thm:07-path}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $X$は\cref{def:04-network}の反応ネットワークの過程で、$X_0\sim\mu$。
+\item $J\subset E$は有限で空でない。
+\end{enumerate}
+このとき、すべての$t\ge0$と$x\in J$で次が成り立つ。
+\[
+\text{(a) }p^J(x,t)=\Prob_\mu(X_t=x,\ t<\tau_J),\qquad\text{(b) }w_J(t)=\Prob_\mu(\tau_J\le t).
+\]
+また、爆発が起こる道（$\zeta<\infty$）では、確率$1$で$\tau_J<\zeta$である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+まず最後の主張を示す。道が箱を出ないまま反応を無限回起こすとする。(H2)より$J$の上で$a_0$は上に有界なので、$\sum_n1/a_0(X_{T_n})=\infty$である。PR3 定理7.8より、このような道で爆発するものは確率$0$である。
+
+次に、(H1)の$X$から、有限状態の連鎖を作る。$J$に出口$\partial$を加え、$x,y\in J$（$x\ne y$）の率は$q_{xy}$、$x$から$\partial$への率は$b(x)$、$\partial$からはどこへも移らないとする。この率の行列を$\widehat{\mathsf Q}$とする。$n_J$を$X_{T_n}\notin J$となる最初の番号$n$とし、$Z_n=X_{T_n}$（$n<n_J$）、$Z_n=\partial$（$n\ge n_J$）とおく。$J$の中の$z_0,\dots,z_{k-1}$について
+\[
+\Prob(Z_0=z_0,\dots,Z_{k-1}=z_{k-1},Z_k=\partial)=\mu_{z_0}\prod_{i=1}^{k-1}r_{z_{i-1}z_i}\cdot\sum_{y\notin J}r_{z_{k-1}y}
+\]
+である（$r_{xy}=q_{xy}/q_x$。$q_x=0$なら$r_{xx}=1$）。最後の和は$\widehat{\mathsf Q}$のジャンプ連鎖の、$z_{k-1}$から$\partial$への確率$b/q$に等しい。$J$の中にとどまる列でも同じ形の積になるので、$(Z_n)$は$\widehat{\mathsf Q}$のジャンプ連鎖である。$J$の状態$x$の全率は$\widehat{\mathsf Q}$でも$a_0(x)$だから、保持時間は$X$と同じ$e_{n+1}/a_0(Z_n)$で、$e_{n+1}$は$(Z_n)$と独立である。したがって、「$t<\tau_J$なら$Y_t=X_t$、$t\ge\tau_J$なら$Y_t=\partial$」とおいた$Y$は、PR3 定義7.3の作り方による$\widehat{\mathsf Q}$の連鎖である。初期分布は、$x\in J$で$\mu_x$、$\partial$で$\mu(E\setminus J)$である。
+
+有限状態なので、PR3 定理7.13より$Y_t$の分布は行列指数関数で書ける。$\widehat{\mathsf Q}$は、$J$の部分が$\mathsf Q_J$、$\partial$の行が$0$なので、$\widehat{\mathsf Q}^n$の$J$と$J$の部分は$\mathsf Q_J^n$である。よって$\Prob(Y_t=x)=\sum_{y\in J}\mu_y(e^{t\mathsf Q_J})_{yx}=(e^{tA_J}\mu_J)_x$で、$\{Y_t=x\}=\{X_t=x,\ t<\tau_J\}$から(a)が出る。$\{Y_t=\partial\}=\{\tau_J\le t\}$なので、(a)を$x$について加えて$1$から引けば(b)である。
+\end{proof}
+
+\noindent つまり、$p^J(x,t)$は「時刻$t$に$x$にいて、\emph{それまで一度も箱を出ていない}」確率で、$w_J(t)$は「時刻$t$までに一度でも箱を出た」確率である。「いま箱の外にいる」確率ではない。$\mu$が箱の外に重みをもってもよく、その分は$w_J(0)=\mu(E\setminus J)$として最初から出口にある。(H2)の有限性は、行列指数関数と爆発の議論で使った。
+
+具体例として、合成だけの系$\emptyset\to A$（率$k$）を$0$個から始め、$J=\{0,\dots,N\}$とする。分子数は増えるだけなので、「一度も出ていない」と「いま箱の中」は同じで、$p^J(n,t)=e^{-kt}(kt)^n/n!$（$n\le N$）、$w_J(t)=\Prob(\Po(kt)>N)$になる。分解があると、この$2$つは違ってくる（\cref{sec:07-num}で確かめる）。
+
+\subsection{下からの評価と、足りない分}
+
+\begin{teiri}[有限状態射影の誤差]\label{thm:07-fsp}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $X$は\cref{def:04-network}の反応ネットワークの過程で、$X_0\sim\mu$。
+\item $J\subset E$は有限で空でない。
+\item $A_J$は\cref{def:07-proj}の行列である（対角に、箱の外へ向かう率を含む$a_0(x)$を残す）。
+\end{enumerate}
+このとき、すべての$t\ge0$で次が成り立つ。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item すべての$x\in J$で$0\le p^J(x,t)\le p(x,t)$。
+\item $\displaystyle\sum_{x\in J}\{p(x,t)-p^J(x,t)\}+\sum_{x\notin J}p(x,t)=w_J(t)-\Prob_\mu(\zeta\le t)$。
+\item 特に$p^J$を箱の外で$0$とすると$\norm{p(\cdot,t)-p^J(\cdot,t)}_1\le w_J(t)$で、時刻$t$まで爆発しない確率が$1$（$\Prob_\mu(\zeta\le t)=0$）なら等号が成り立つ。
+\end{enumerate}
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+確率を使わず、行列だけで示す。(a) 非負性は、(H2)と(H3)より$A_J$が\cref{lem:07-metzler}の仮定をみたすことと$\mu_J\ge0$から出る。上界を示す。真の分布を箱に制限したベクトルを$\bar p(t)=(p(x,t))_{x\in J}$とする。(H1)と\cref{thm:04-cme}(a)より$\bar p$は$C^1$級で、CMEの右辺を「箱の中から来る分」と「箱の外から来る分」に分けると
+\[
+\bar p{\,}'=A_J\,\bar p+g,\qquad g(x,t)=\sum_{j:\,x-\nu_j\in E\setminus J}a_j(x-\nu_j)\,p(x-\nu_j,t)\ge0
+\]
+である。出ていく項は$-a_0(x)p(x,t)$で、(H3)の対角成分と一致するので、余りが出ない。$g$は有限和で連続だから、定数変化法より
+\begin{equation}\label{eq:07-duhamel}
+\bar p(t)=e^{A_Jt}\mu_J+\int_0^te^{A_J(t-s)}g(s)\,\dd s .
+\end{equation}
+\cref{lem:07-metzler}より積分の中は非負なので、$\bar p(t)\ge p^J(t)$である。
+
+(b) \cref{thm:04-cme}(b)より$\sum_{x\in E}p(x,t)=1-\Prob_\mu(\zeta\le t)$で、定義より$\sum_{x\in J}p^J(x,t)=1-w_J(t)$である。引き算すればよい。
+
+(c) (a)より(b)の左辺の項はすべて非負で、左辺は$\norm{p-p^J}_1$そのものである。
+\end{proof}
+
+\noindent (b)は、$w_J$が単なる目安ではなく、ずれの合計\emph{そのもの}であることを述べている（爆発がなければ）。しかも$w_J$は、計算した$p^J$を足すだけで得られる。真の解を知らなくてよい。
+\cref{eq:07-duhamel}の積分は、「一度出てから戻ってきた」道の寄与である。\cref{thm:07-path}の表現を使えば、(a)は事象の包含$\{X_t=x,\ t<\tau_J\}\subset\{X_t=x\}$の一言になる。
+
+仮定(H3)だけを外してみる。$A\rightleftarrows B$の$1$分子の系（$A$を状態$0$、$B$を状態$1$とし、率は$\alpha$、$\beta$）で、$J=\{0\}$、$\mu=\delta_0$とする。対角から外向きの率を除くと$A_J=0$で、解は$p^J(0,t)=1$になる。真の値は$\frac{\beta+\alpha e^{-(\alpha+\beta)t}}{\alpha+\beta}<1$なので、(a)が破れる。(H1)と(H2)は成り立っている。
+
+\begin{reidai}[$2$状態で$3$つの誤差を比べる]\label{reidai:07-two}
+上の系で$\alpha=\beta=1$、$J=\{0\}$、$t=1$とする。$p^J$、$w_J$と、次の$3$つの量を求めよ。(i) 箱の中だけの不足$D=p(0,t)-p^J(0,t)$。(ii) 箱の外を$0$とした$\norm{p-p^J}_1$。(iii) 出口を$1$つの状態と数え、近似$(p^J(0),w_J)$と真の分布$(p(0),1-p(0))$の差の絶対値の和。
+\end{reidai}
+\begin{kaitou}{reidai:07-two}
+$p^J(0,t)=e^{-t}$、$p(0,t)=\frac12(1+e^{-2t})$である。付表より$e^{-1}=0.3679$、$e^{-2}=0.1353$なので、$p^J=0.3679$、$w_J=0.6321$、$p(0,1)=0.5677$、$p(1,1)=0.4323$である。(i) $D=0.1998$。(ii) $0.1998+0.4323=0.6321=w_J$。(iii) $\abs{p(0)-p^J}+\abs{p(1)-w_J}=0.1998+\abs{0.4323-0.6321}=0.3996=2D$。
+\end{kaitou}
+
+\noindent どれと比べるかで、数が変わる。一般に、箱の中の不足$D=\sum_J(p-p^J)$は$w_J$以下である。出口を状態と数えるときは、真の側の「出口」を$1-\sum_Jp(x,t)$（いま箱の中にいない確率。爆発した分を含む）とする。これは$1-\sum_Jp^J-D=w_J-D$なので、差の絶対値の和は
+\[
+\sum_{x\in J}(p-p^J)+\abs{(w_J-D)-w_J}=2D\le2w_J
+\]
+となる。最大で$2$倍であり、全変動距離（和の半分）で言えば$D\le w_J$である。\cref{reidai:07-two}で$\alpha$と$t>0$を固定して$\beta$を大きくすると、出た分子がすぐ戻るので$D$は$w_J$に近づき、$2D$は$2w_J$に近づく。「誤差は$\varepsilon$以下」と書くときは、(ii)の意味、つまり箱の外の近似値を$0$としたときの、$E$全体での差の和である。
+
+\begin{kei}[許す不足量$\varepsilon$]\label{cor:07-eps}
+\cref{thm:07-fsp}の(H1)から(H3)のもとで、ある時刻$T$で$w_J(T)\le\varepsilon$なら、すべての$t\in[0,T]$で$\norm{p(\cdot,t)-p^J(\cdot,t)}_1\le\varepsilon$である。
+\end{kei}
+\begin{proof}
+\cref{thm:07-path}(b)より$w_J(t)=\Prob_\mu(\tau_J\le t)$は$t$について減らない。\cref{thm:07-fsp}(c)より、$t\in[0,T]$で
+\[
+\norm{p(\cdot,t)-p^J(\cdot,t)}_1\le w_J(t)\le w_J(T)\le\varepsilon
+\]
+である。
+\end{proof}
+
+\noindent 行列で確かめると、$w_J'(t)=-\bm 1^\top A_Jp^J=\sum_{x\in J}b(x)p^J(x,t)\ge0$で、増える速さは、箱の端から外へ流れ出る量である。これに対し、箱の中だけの不足$D(t)$は、時刻とともに増えるとは限らない。$0\to1\to2\to3$と一方向に進み、$3$にとどまる系を状態$0$から始め（$\mu=\delta_0$）、$J=\{0,2\}$とすると、$p^J(2,t)=0$なので$D(t)=p(2,t)$となり、増えた後に$0$へ戻る。
+
+\section{箱を大きくする}\label{sec:07-grow}
+
+\begin{teiri}[箱を広げた極限]\label{thm:07-limit}
+(H1) $X$は\cref{def:04-network}の反応ネットワークの過程で$X_0\sim\mu$、(H2) 有限集合$J_1\subset J_2\subset\cdots$は$\bigcup_nJ_n=E$をみたすとする。このとき、すべての$t\ge0$、$x\in E$で、$n\to\infty$として
+\[
+\text{(a) }p^{J_n}(x,t)\nearrow p(x,t),\qquad\text{(b) }w_{J_n}(t)\searrow\Prob_\mu(\zeta\le t).
+\]
+したがって、すべての状態から爆発しないなら$w_{J_n}(t)\to0$である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+鍵は$\tau_{J_n}\nearrow\zeta$である。(H2)の包含より$\tau_{J_n}$は$n$について減らない。$s<\zeta$をとる。$[0,s]$で道が訪れる状態は有限個だから、大きい$n$では$J_n$に含まれ、$\tau_{J_n}>s$となる（(H2)の和集合の条件）。よって$\liminf\tau_{J_n}\ge\zeta$である。$\zeta<\infty$なら、\cref{thm:07-path}の最後の主張より$\tau_{J_n}<\zeta$だから、極限は$\zeta$である。$\zeta=\infty$なら$\tau_{J_n}\to\infty$である。
+
+(a) 事象$\{X_t=x,\ t<\tau_{J_n}\}$は$n$とともに増え、和集合は$\{X_t=x,\ t<\zeta\}$である。確率の単調性と\cref{thm:07-path}(a)による。\\
+(b) 事象$\{\tau_{J_n}\le t\}$は$n$とともに減る。すべての$n$で$\tau_{J_n}\le t$であることは、$\zeta\le t$と（確率$0$の差を除き）同じである。実際、$\zeta\le t$なら$\zeta<\infty$なので$\tau_{J_n}<\zeta\le t$であり、逆は$\tau_{J_n}\nearrow\zeta$から出る。
+\end{proof}
+
+\noindent (a)と\cref{thm:07-fsp}(a)は、爆発があっても成り立つ。爆発があるとCMEの解は$1$つとは限らないが、$p^{J_n}$が近づく先は、連鎖の分布$p$、すなわちPR3 定理7.14(c)の\emph{最小の解}である。(H2)の和集合の条件だけを外すと、たとえば$\emptyset\to A$で$J_n$をすべて$\{0,1\}$とした列では、$p^{J_n}(2,t)=0$のままで$p(2,t)>0$に届かない。
+
+行列だけでも、箱を広げると値が増えることは分かる。$J\subset J'$のとき、$u=(p^{J'}(x,t))_{x\in J}$は$u'=A_Ju+g'$、$g'(x)=\sum_{y\in J'\setminus J}q_{yx}p^{J'}(y,t)\ge0$をみたし、$u(0)=\mu_J$なので、\cref{eq:07-duhamel}と同じ式から$u\ge p^J$である。
+
+\begin{hanrei}[爆発：非爆発だけを外す]\label{cex:07-explode}
+\cref{cex:04-explode}の$2A\to3A$（$a(x)=\frac c2x(x-1)$、$X_0=2$）で、$J_n=\{0,\dots,n\}$（$n\ge2$）とする。\cref{thm:07-fsp}の(H1)から(H3)は成り立つが、爆発時刻$\zeta$は確率$1$で有限である。$t>0$では$\Prob(\zeta\le t)>0$でもある。実際、$\zeta$は状態$n\ge2$の保持時間$\xi_n\sim\Ex(a(n))$（独立）の和で、$\E\zeta=2/c<\infty$である。$N$を大きくして$\E\sum_{n>N}\xi_n\le t/4$とすれば、マルコフの不等式より$\Prob\bigl(\sum_{n>N}\xi_n\le t/2\bigr)\ge\frac12$である。残りの有限個の和が$t/2$以下になる確率も正で、両者は独立だからである。\cref{thm:07-limit}(b)より$w_{J_n}(t)\to\Prob(\zeta\le t)>0$なので、箱をいくら大きくしても$w_J\le\varepsilon$にできない$\varepsilon$がある。一方、近似のずれ$\norm{p-p^{J_n}}_1=w_{J_n}(t)-\Prob(\zeta\le t)$は$0$に近づく。$w_J$の残りは計算の失敗ではなく、分子数が無限大へ出ていった確率である。
+\end{hanrei}
+
+\noindent \cref{thm:07-fsp}(c)の等号が崩れることも、この例で分かる。爆発する系では、不足量が大きいからといって、近似が悪いとは言えない。
+
+\section{期待値の上下の界}\label{sec:07-obs}
+
+知りたいのが分布そのものではなく、平均や「分子が$10$個以上ある確率」のときは、次の形が使いやすい。
+
+\begin{teiri}[有界な観測量]\label{thm:07-obs}
+\cref{thm:07-fsp}の(H1)から(H3)に加え、(H4) すべての状態から爆発しない、(H5) $f:E\to\R$は$f_{\min}\le f\le f_{\max}$をみたす有界な関数、とする。このとき
+\[
+\sum_{x\in J}f(x)p^J(x,t)+f_{\min}w_J(t)\ \le\ \E_\mu f(X_t)\ \le\ \sum_{x\in J}f(x)p^J(x,t)+f_{\max}w_J(t).
+\]
+幅は$(f_{\max}-f_{\min})\,w_J(t)$である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(H4)、(H5)より$\E_\mu f(X_t)=\sum_{E}f(x)p(x,t)$は絶対収束する。そこから$\sum_Jfp^J$を引くと、$\sum_{J}f(x)\{p(x,t)-p^J(x,t)\}+\sum_{E\setminus J}f(x)p(x,t)$である。\cref{thm:07-fsp}(a)より重み$p-p^J$（$J$の中）と$p$（外）はすべて非負で、\cref{thm:07-fsp}(b)と(H4)より重みの合計は$w_J(t)$である。(H5)から両側の不等式が出る。
+\end{proof}
+
+\noindent たとえば$f=\ind_{\{x\ge10\}}$なら$f_{\min}=0$、$f_{\max}=1$で、$\Prob(X_t\ge10)$は$[\,s,\ s+w_J]$に入る（$s=\sum_{x\in J,x\ge10}p^J(x,t)$）。$f_{\min}$と$f_{\max}$は、箱の外だけでなく$E$全体での上下限である。重み$p-p^J$が$J$の中にもあるからである。
+
+\begin{hanrei}[有界でない量：(H5)の有界性だけを外す]\label{cex:07-unbounded}
+定数$K\ge1$について、反応$\emptyset\to KA$（$A$が一度に$K$個できる）を、$a(0)=1$、$a(x)=0$（$x\ge1$）で考え、$x=0$から始める。爆発はない。$J=\{0\}$とすると、$K$が何であっても$p^J(0,t)=e^{-t}$、$w_J(t)=1-e^{-t}$である。しかし$\E X_t=K(1-e^{-t})$は、$K$とともにいくらでも大きくなる。$p^J$と$w_J$だけからは、$f(x)=x$の上界は出ない。
+\end{hanrei}
+
+\noindent $f\ge0$なら下界$\sum_Jfp^J\le\E f(X_t)$は有界でなくても成り立つ（\cref{thm:07-fsp}(a)）。上界には、遠くの状態がどれだけ重いかを別に知る必要がある。$\E_\mu[U(X_t)]\le M$となる$U$が\cref{thm:04-lyap}などで得られていて、$f^2\le U$なら、\cref{thm:07-path}とコーシー・シュワルツの不等式より
+\[
+\E f(X_t)-\sum_{x\in J}f(x)p^J(x,t)=\E\bigl[f(X_t)\ind_{\{\tau_J\le t\}}\bigr]\le\sqrt{M\,w_J(t)}
+\]
+である（ここでは爆発しないことと$\E_\mu U(X_0)<\infty$を使う）。\cref{cex:07-unbounded}では$M$が$K^2$の大きさになり、矛盾しない。
+
+\section{箱の選び方}\label{sec:07-choose}
+
+実際の手順は素朴である。箱を仮に選び、時刻$T$まで解いて$w_J(T)$を調べ、$\varepsilon$より大きければ、流れ出る量$b(x)p^J(x,t)$が大きい側に箱を広げて解き直す。\cref{cor:07-eps}より、調べる時刻は最後の$T$だけでよい。爆発せず、箱の列が$E$を尽くすように広げれば、\cref{thm:07-limit}より有限回で$w_J(T)\le\varepsilon$になる。
+
+計算する前に見当をつけることもできる。
+
+\begin{meidai}[不足量の事前の上界]\label{prop:07-apriori}
+\cref{thm:07-fsp}の(H1)から(H3)に加え、(H4) 関数$V:E\to[0,\infty)$と定数$C\ge0$が、すべての$x\in J$で$LV(x)\le C$をみたし、(H5) 定数$r>0$があって、すべての$y\in E\setminus J$で$V(y)\ge r$、とする。このとき
+\[
+w_J(t)\le\frac{\sum_{x\in J}\mu_xV(x)+C\,t}{r}+\mu(E\setminus J).\qquad\Shoumei
+\]
+\end{meidai}
+\begin{proof}
+$h(t)=r\,w_J(t)+\sum_{x\in J}V(x)p^J(x,t)$とおく（箱の外へ出た道は、値$r$の場所にいると数える）。$w_J'=\sum_Jb\,p^J$と$(p^J)'=A_Jp^J$より
+\[
+h'(t)=\sum_{x\in J}p^J(x,t)\Bigl\{r\,b(x)+\sum_{y\in J}q_{xy}V(y)-a_0(x)V(x)\Bigr\}
+=\sum_{x\in J}p^J(x,t)\Bigl\{LV(x)+\sum_{y\notin J}q_{xy}\bigl(r-V(y)\bigr)\Bigr\}
+\]
+である（$x$で$y=x$の項は含まない）。(H5)より第$2$の和は$0$以下で、(H4)と$p^J\ge0$、$\sum_Jp^J\le1$、$C\ge0$より$h'\le C$である。$h(0)=r\,\mu(E\setminus J)+\sum_J\mu_xV(x)$と$V\ge0$から、$r\,w_J(t)\le h(t)\le h(0)+Ct$が出る。
+\end{proof}
+
+\begin{reidai}[自己活性化する遺伝子の箱]\label{reidai:07-box}
+タンパク質が自分の合成を速める遺伝子を、分子数が$x$のとき、率$\lambda_x=1+\frac{9x^2}{100+x^2}$で$1$分子作られ、率$x$で$1$分子分解される系で表す（時間の単位は分解の平均寿命。数値は説明用の値）。$x=0$から始め、$J=\{0,\dots,39\}$とする。$w_J(10)$の上界を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:07-box}
+$V(x)=2^x$とする。$\lambda_x\le10$だから、$LV(x)=2^x\lambda_x-2^{x-1}x\le2^x(10-x/2)$である。右辺を$h(x)$とすると、$h(x+1)-h(x)=2^x(9-x/2)$なので、$h$の最大は$x=18,19$でとる値$2^{18}$である。よって$C=2^{18}$。箱の外では$V\ge2^{40}=r$。\cref{prop:07-apriori}より$w_J(10)\le(1+10\times2^{18})/2^{40}$で、これは$2^{22}/2^{40}=2^{-18}<4\times10^{-6}$より小さい。爆発しないことは、$U=1+V$が$LU\le CU$をみたすので\cref{thm:04-lyap}から分かる。
+\end{kaitou}
+
+\noindent 事前の上界はふつう大きめである。計算した後の$w_J$が本当の値を与えるので、上界は箱の出発点を決めるのに使う。$1$次元でない系では、箱を直方体にすると状態数が$\prod_i(N_i+1)$となり、成分の数$d$とともに指数的に増える。これがこの方法の限界である。
+
+\section{大きな箱で指数関数を計算する}\label{sec:07-unif}
+
+必要なのは行列$e^{A_Jt}$ではなく、ベクトル$e^{A_Jt}\mu_J$である。$A_J$は成分のほとんどが$0$なので、行列とベクトルの掛け算は速い。級数$\sum(A_Jt)^k\mu_J/k!$をそのまま足すと、$A_J$に負の対角があるために正負の大きい項が打ち消し合い、丸め誤差が大きくなる。そこで、非負の行列の級数に直す。これを\emphx{一様化}（uniformization、randomizationともいう）という\cite{grassmann1977}。
+
+\begin{teiri}[一様化と打ち切り誤差]\label{thm:07-unif}
+(H1) $A_J$は\cref{def:07-proj}の行列、(H2) $\Lambda>0$は$\Lambda\ge\max_{x\in J}a_0(x)$をみたし、(H3) $v$は$J$の上の非負のベクトルとする。$R=I+A_J/\Lambda$、$\beta_k=e^{-\Lambda t}(\Lambda t)^k/k!$とする。このとき$e^{A_Jt}v=\sum_{k\ge0}\beta_kR^kv$で、$s_K=\sum_{k\le K}\beta_kR^kv$は、成分ごとに
+\[
+0\le s_K\le e^{A_Jt}v,\qquad\norm{e^{A_Jt}v-s_K}_1\le\Prob(\Po(\Lambda t)>K)\,\norm v_1
+\]
+をみたす。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$A_J=\Lambda(R-I)$で、$I$と$R$は交換するから、$e^{A_Jt}=e^{-\Lambda t}e^{\Lambda tR}$である。これが級数の表示である。(H1)より$R$の対角でない成分は非負、(H2)より対角成分$1-a_0(x)/\Lambda$も非負で、列の和は$1-b(x)/\Lambda\le1$である。(H3)より$R^kv\ge0$で、列の和が$1$以下なので$\norm{R^kv}_1\le\norm{R^{k-1}v}_1\le\dots\le\norm v_1$である。残りの項$\sum_{k>K}\beta_kR^kv$は非負で、そのノルムは$\norm v_1\sum_{k>K}\beta_k$以下である。
+\end{proof}
+
+\begin{kei}[計算した値だけの保証]\label{cor:07-total}
+\cref{thm:07-fsp}の(H1)から(H3)のもとで、\cref{thm:07-unif}の$\Lambda$をとり、$v=\mu_J$の$s_K$を箱の外で$0$とする。このとき$0\le s_K\le p(\cdot,t)$で
+\[
+\norm{p(\cdot,t)-s_K}_1\le1-\sum_{x\in J}s_K(x).
+\]
+\end{kei}
+\begin{proof}
+\cref{thm:07-unif}より$0\le s_K\le p^J$、\cref{thm:07-fsp}(a)より$p^J\le p$である。よって$\norm{p-s_K}_1=\sum_Ep-\sum_Js_K\le1-\sum_Js_K$（\cref{thm:04-cme}(b)）。
+\end{proof}
+
+\noindent \cref{cor:07-total}により、箱の切り方の誤差と級数の打ち切りの誤差を、まとめて「足りない分」$1-\sum s_K$の$1$つで管理できる（浮動小数点の丸め誤差は含まない）。必要な項の数はおよそ$\Lambda t$に$\sqrt{\Lambda t}$の数倍を足した程度で、$\Lambda t$が大きいと$e^{-\Lambda t}$が計算機で$0$になる。このときは時間を分割して繰り返す（\cref{enshu:07fsp-B4}）。
+
+\begin{reidai}[$K=3$で打ち切る]\label{reidai:07-unif}
+$\emptyset\rightleftarrows A$で$k=\delta=1$、$J=\{0,1\}$、$\mu=\delta_0$、$t=0.5$とする。$\Lambda=2$、$K=3$で$s_3$と保証を計算せよ。
+\end{reidai}
+\begin{kaitou}{reidai:07-unif}
+$A_J=\begin{psmallmatrix}-1&1\\1&-2\end{psmallmatrix}$なので$R=\begin{psmallmatrix}1/2&1/2\\1/2&0\end{psmallmatrix}$。$v=(1,0)^\top$から順に$Rv=(\frac12,\frac12)$、$R^2v=(\frac12,\frac14)$、$R^3v=(\frac38,\frac14)$。$\Lambda t=1$で、付表より$e^{-1}=0.3679$だから
+\[
+s_3=0.3679\Bigl[(1,0)+(\tfrac12,\tfrac12)+\tfrac12(\tfrac12,\tfrac14)+\tfrac16(\tfrac38,\tfrac14)\Bigr]=(0.6668,\ 0.2453).
+\]
+足りない分は$1-0.9121=0.0879$である。級数の打ち切りだけなら$\Prob(\Po(1)>3)=0.0190$以下で、残りは箱の切り方による。
+\end{kaitou}
+
+\noindent $\Lambda$を小さく取りすぎると$R$に負の成分が出て、部分和は下界でなくなる。$J=\{0\}$、$a_0=2$、$\Lambda=1$なら$R=-1$で、$t>1$の$K=1$の部分和$e^{-t}(1-t)$は負である。さらに大きな問題では、\emphx{クリロフ部分空間法}がよく使われる。$v,A_Jv,\dots,A_J^{m-1}v$の張る$m$次元の空間に射影して、小さい行列の指数関数に置き換える方法で\cite{sidje1998}、ここでは紹介にとどめる。この近似には、この章の「成分ごとに下から抑える」という性質の証明は使えないので、誤差は別の方法で見積もる必要がある。
+
+\section{定常分布には、別の切り方が要る}\label{sec:07-stat}
+
+\subsection{出口を残したまま長く待つと、何も残らない}
+
+\begin{teiri}[吸収する切り方の長時間の極限]\label{thm:07-vanish}
+(H1) 反応ネットワークがあり、(H2) $J$は有限で空でなく、(H3) どの$x\in J$からも、正の率の遷移を有限回たどって、$J$の外の状態に達するとする。このとき$t\to\infty$で$e^{A_Jt}\to0$である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(H1)、(H2)より\cref{thm:07-path}の有限の連鎖$Y$がある。(H3)の道を$x=x_0,x_1,\dots,x_l$（$x_l\notin J$）とする。ジャンプ連鎖がこの道をたどる確率は正で、$l$個の保持時間の和が$1$以下である確率も正、両者は独立だから、$\Prob_x(\tau_J\le1)>0$である。$J$は有限なので、$\eta=\min_{x\in J}\Prob_x(\tau_J\le1)>0$。マルコフ性（PR3 定理7.5）より
+\[
+\Prob_x(\tau_J>n+1)=\sum_{y\in J}\Prob_x(Y_n=y)\,\Prob_y(\tau_J>1)\le(1-\eta)\,\Prob_x(\tau_J>n),
+\]
+よって$\Prob_x(\tau_J>n)\le(1-\eta)^n\to0$。\cref{thm:07-path}(b)より$w_J(t)\to1$で、$p^J\ge0$の和が$0$に近づく。
+\end{proof}
+
+\noindent このとき$p^J(t)$は、真の定常分布$\pi$があっても$\pi$に近づかず、ずれの和は$1$になる。合計で割って$p^J/(1-w_J)$を作っても、それは「まだ箱を出ていない」という条件つきの分布で、$J$の中の遷移が既約なら、その長時間の極限は、箱の外を吸収とみた連鎖の\emph{準定常分布}である（\cref{ch:10}）。これは一般に$\pi$の箱への制限とは違う。たとえば$\emptyset\rightleftarrows A$（率$1$と$x$）で$J=\{0,1\}$とすると、$A_J=\begin{psmallmatrix}-1&1\\1&-2\end{psmallmatrix}$の大きい方の固有値$\frac{-3+\sqrt5}2$の固有ベクトルを合計$1$にした準定常分布は$\bigl(\frac{\sqrt5-1}2,\frac{3-\sqrt5}2\bigr)\approx(0.618,\,0.382)$である。一方、$\pi=\Po(1)$を箱に制限して合計$1$にすると$(\frac12,\frac12)$になる。(H3)だけを外すと結論は崩れる。$A\to2A$（率$x$）と$A\to\emptyset$（率$x$）の系では$0$が行き止まりで、$J=\{0,\dots,N\}$なら$0$からは出られない。状態$x$（$1\le x\le N$）から始めると、$p^J(0,t)$は、箱を出る前に$0$に着く確率$1-\frac{x}{N+1}$に向かって増え、$0$に近づかない。
+
+\subsection{反射する切り方：出生死滅では条件つき分布に一致する}
+
+出口へ向かう反応を単に禁止する（列の和が$0$になるように対角を直す）切り方を、\emphx{反射する切り方}と呼ぶ。出生死滅過程では、これで正確な答えが得られる。
+
+\begin{teiri}[反射する切り方と条件つき分布]\label{thm:07-reflect}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $\{0,1,2,\dots\}$の出生死滅過程で、上向きの率$\lambda_n>0$（$n\ge0$）、下向きの率$\mu_n>0$（$n\ge1$）。
+\item $Z=\sum_n\prod_{k=1}^n\lambda_{k-1}/\mu_k<\infty$。
+\item すべての状態から爆発しない。
+\end{enumerate}
+$\pi_n=Z^{-1}\prod_{k\le n}\lambda_{k-1}/\mu_k$とする。$N\ge1$に対し、$N\to N+1$を禁止した$\{0,\dots,N\}$の連鎖の定常分布はただ1つで、
+\[
+\pi^{(N)}_n=\frac{\pi_n}{\pi(\{0,\dots,N\})}\ (n\le N),\qquad\norm{\pi-\pi^{(N)}}_1=2\,\pi(\{N+1,N+2,\dots\}).
+\]
+ここで$\pi$は元の連鎖の定常分布である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(H1)、(H2)より$\pi$は確率分布で、$\pi_n\lambda_n=\pi_{n+1}\mu_{n+1}$をみたす。PR3 命題7.20(a)より$\pi\mathsf Q=0$で、(H3)よりPR3 定理7.17(b)を使えて、$\pi$は定常分布である。制限した$\pi^{(N)}$も、箱の中の隣どうしで同じ等式をみたすので、同じ命題から$\pi^{(N)}\mathsf Q^{(N)}=0$である。箱の連鎖は有限で既約なので、爆発せず定常分布で（PR3 定理7.17(b)）、ただ1つである（PR3 定理7.19(a)）。距離は、$m=\pi(\{0..N\})$とすると$\sum_{n\le N}\pi_n(1/m-1)+\sum_{n>N}\pi_n=(1-m)+(1-m)$である。
+\end{proof}
+
+\noindent (H3)は、$\pi\mathsf Q=0$をみたす確率があっても定常分布でない爆発する例（PR3 反例7.18）があるので外せない。\cref{thm:07-reflect}の誤差$2\pi(n>N)$は、裾の重みだけで決まる。裾を知る手段が$2$つある。$1$つは\cref{lem:08-trunc}で、$\lambda_n/\mu_{n+1}\le r<1$（$n\ge n_1$）かつ$N\ge n_1$なら、$\pi_N\le\pi_N^{(N)}$より
+\begin{equation}\label{eq:07-ratio}
+\pi(\{N+1,\dots\})\le\frac{r}{1-r}\,\pi^{(N)}_N
+\end{equation}
+となる。右辺は計算した箱の中の値だけで分かる。もう$1$つは次のリヤプノフ関数の方法で、解く前に使える。
+
+\subsection{反射や戻しは、いつも正しいとは限らない}
+
+出生死滅でないと、反射した系の定常分布は、真の分布と大きく違うことがある。
+
+\begin{hanrei}[出生死滅でない（詳細釣り合いがない）連鎖]\label{cex:07-reflect}
+$n\to n+1$が率$1$（すべての$n\ge0$）で、$n\to0$が率$1$（\emph{偶数}の$n\ge2$）だけの連鎖を考える（\cref{fig:07-reset}）。$n\to0$の跳び幅は$n$ごとに違うので、これは\cref{def:04-network}の反応ネットワークではなく、一般の連続時間マルコフ連鎖の例である。率は有界なので爆発せず、既約で、定常分布は
+\[
+\pi=\tfrac14\bigl(1,1,\tfrac12,\tfrac12,\tfrac14,\tfrac14,\dots\bigr)
+\]
+である（$n\ge1$の釣り合い$\pi_n(1+\ind_{\{n\text{が偶数}\}})=\pi_{n-1}$と、合計が$1$であることから出る）。奇数の$N$で$N\to N+1$を禁止すると、状態$N$から出る反応がなくなる。箱の中のどの状態からも$N$に着くので、定常分布は$\delta_N$だけになる。よって$\norm{\pi-\pi^{(N)}}_1=2(1-\pi_N)$で、$N\to\infty$で$2$に近づく。箱を大きくしても誤差は最大の値に近づく。$N$から外への遷移を$N$自身に戻す切り方も同じになる。一方、同じ遷移を$0$へ戻すと、問題は起きない。詳細釣り合いがないので、\cref{thm:07-reflect}は使えない。
+\end{hanrei}
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[node distance=11mm,every node/.style={font=\small},s/.style={circle,draw,thick,minimum size=7mm,inner sep=0pt}]
+\node[s] (0) {0};
+\foreach \i/\j in {1/0,2/1,3/2,4/3,5/4}{\node[s,right=of \j] (\i) {\i};}
+\foreach \i/\j in {0/1,1/2,2/3,3/4,4/5}{\draw[-{Stealth},thick] (\i) -- (\j);}
+\draw[-{Stealth},bkred,thick] (2) to[bend right=40] (0);
+\draw[-{Stealth},bkred,thick] (4) to[bend right=40] (0);
+\draw[-{Stealth},dashed] (5) -- ++(1.2,0) node[right]{$N=5$で切る};
+\end{tikzpicture}
+\caption{偶数の状態からだけ$0$に戻る連鎖。$N=5$で上への矢印を消すと、$5$から出る矢印がなくなる}\label{fig:07-reset}
+\end{figure}
+
+\noindent 「戻し先」をどう選ぶかで結果が変わる。外へ向かう遷移を指定した状態へ戻して有限の定常分布を作る方法は、定常版の有限状態射影として研究されている\cite{gupta2017}。有限の行列で無限の定常分布を近似するときの収束は、それ自体が研究の対象である\cite{gibsonseneta1987}。大事なのは、\cref{thm:07-fsp}の「下から抑えて、足りない分を足せば誤差」という議論は時間を決めた分布についてのもので、\emph{定常分布の誤差の保証は、この定理からは出ない}ことである。
+
+\subsection{リヤプノフ関数で裾を抑える}
+
+\begin{teiri}[定常分布の裾]\label{thm:07-tail}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item 反応ネットワークがある。
+\item $V:E\to[0,\infty)$で、どの$n$でも$\{x:V(x)\le n\}$は有限。
+\item 定数$\gamma>0$、$C\ge0$があって、すべての$x\in E$で$LV(x)\le C-\gamma V(x)$。
+\item $\pi$は定常分布。
+\end{enumerate}
+このとき$\sum_x\pi_xV(x)\le C/\gamma$で、$r>0$について$\pi(\{V\ge r\})\le C/(\gamma r)$。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(H2)と(H3)より、$U=1+V$は$LU=LV\le C\le CU$をみたすので、\cref{thm:04-lyap}から爆発しない。$J$を有限の箱とし、$u_i(t)=\sum_{y\in J}(e^{t\mathsf Q_J})_{iy}V(y)=\E_i[V(X_t);t<\tau_J]$とする。$x\in J$では
+\[
+(\mathsf Q_JV)(x)=LV(x)-\sum_{y\notin J}q_{xy}V(y)\le C-\gamma V(x)
+\]
+（(H2)の非負性と(H3)）。$e^{t\mathsf Q_J}$は非負で行の和が$1$以下だから（\cref{lem:07-metzler}、\cref{thm:07-path}）、$u'=e^{t\mathsf Q_J}\mathsf Q_JV\le C-\gamma u$。よって$u_i(t)\le V(i)e^{-\gamma t}+C/\gamma$である。$J$を$E$へ広げると、単調収束（\cref{thm:07-limit}(a)）で$\E_i V(X_t)\le V(i)e^{-\gamma t}+C/\gamma$になる。
+
+次に$M>0$を固定し、$V\wedge M$を考える。(H4)より$\sum_x\pi_x(V\wedge M)(x)=\sum_i\pi_i\E_i[(V\wedge M)(X_t)]\le\sum_i\pi_i\min\{M,\ V(i)e^{-\gamma t}+C/\gamma\}$である。右辺の中身は$M$で抑えられるので、$t\to\infty$で優収束定理が使え、$\le\min(M,C/\gamma)\le C/\gamma$となる。$M\to\infty$で単調収束定理を使う。後半はマルコフの不等式である。
+\end{proof}
+
+\begin{reidai}[裾の重みを全部計算する]\label{reidai:07-tail}
+\cref{reidai:07-box}の系の定常分布で、$\pi(\{40,41,\dots\})$を抑え、$N=39$の反射する切り方の誤差を評価せよ。
+\end{reidai}
+\begin{kaitou}{reidai:07-tail}
+$V=2^x$で$LV(x)\le2^x(10-x/2)=C_0(x)-V(x)$とおくと$C_0(x)=2^x(11-x/2)$。$C_0(x+1)-C_0(x)=2^x(10-x/2)$なので、最大は$x=20,21$でとる値$2^{20}$である。よって$C=2^{20}$、$\gamma=1$。$\lambda_x\le10$で、下向きの率は$\mu_n=n$なので$Z\le\sum_n10^n/n!<\infty$で、上向きの率が有界だから爆発せず、定常分布$\pi$がある（\cref{thm:07-reflect}の証明の前半）。\cref{thm:07-tail}で$r=2^{40}$とすると
+\[
+\pi(\{X\ge40\})\le2^{20}/2^{40}=2^{-20}<10^{-6}.
+\]
+\cref{thm:07-reflect}より$\norm{\pi-\pi^{(39)}}_1\le2^{-19}$である。\cref{eq:07-ratio}では$\lambda_n/\mu_{n+1}\le10/40=1/4$（$n\ge39$）なので、$\pi(n\ge40)\le\pi^{(39)}_{39}/3$である。検算では$\pi^{(39)}_{39}$は$10^{-11}$より小さく、こちらの方がずっと鋭い。
+\end{kaitou}
+
+\noindent (H3)の$-\gamma V$の項だけを外すと結論は崩れる。下向きの率$\mu_n=1$、上向きの率$\lambda_n=\bigl(\frac{n+1}{n+2}\bigr)^2$の出生死滅過程は、$\pi_n\propto(n+1)^{-2}$を定常分布にもち、率が有界なので爆発しない。$V(x)=x$なら$LV\le\lambda_0=\frac14$だが、$\sum_n\pi_nn$は発散する。(H1)、(H2)、(H4)は成り立っている。
+
+\section{尤度の上下の界}\label{sec:07-like}
+
+母数$\theta$をもつモデルで、観測が「時刻$t_i$に状態$x_i$にいた」という点のとき、$x_i\in J$なら、\cref{thm:07-fsp}(a)、(b)から
+\begin{equation}\label{eq:07-like}
+p^J(x_i,t_i;\theta)\ \le\ p(x_i,t_i;\theta)\ \le\ p^J(x_i,t_i;\theta)+w_J(t_i;\theta)
+\end{equation}
+である。細胞ごとに独立な$n$個の観測なら、尤度$\mathcal L(\theta)$は左辺の積と右辺の積の間に入る。同じ$1$本の道を時刻をおいて観測したなら、マルコフ性より尤度は推移確率の積なので、各区間の出発点$x_{i-1}$を初期分布にした切り出しで同じ評価が使える。尤度の下界を$\mathcal L_-(\theta)$、上界を$\mathcal L_+(\theta)$とする。ある$\theta'$と$\hat\theta$で$\mathcal L_+(\theta')<\mathcal L_-(\hat\theta)$なら、$\mathcal L(\theta')<\mathcal L(\hat\theta)$が確定するので、$\theta'$は最尤推定値ではない。下界の大きい順に母数を並べるだけでは、この判定はできないことに注意する。
+
+注意は相対誤差である。$p^J(x_i)$が$w_J$より小さいと、区間の幅が値そのものより大きくなり、判定に使えない。特に珍しい値が観測されたときは、$w_J$をその値の確率よりずっと小さくする必要がある。観測が誤差を含む場合や、一部の成分だけを見る場合は、$p$の和に置き換わる。こうした尤度の扱いはMB6の第5章（予定）で扱う。
+
+\section{数値実験と、他の方法との比較}\label{sec:07-num}\label{sec:07-compare}
+
+\cref{fig:07-leak}は、合成と分解（$k=10$、$\delta=1$、$x_0=0$）で、$J=\{0,\dots,N\}$とした不足量である。第5章の\cref{thm:05-bd}より真の分布は$\Po(10(1-e^{-t}))$なので、誤差を直接確かめられる。左の図で、実線の$w_J(t)$は増え続けるのに、点線の「いま箱の外にいる」確率$\Prob(X_t>N)$は一定の値に落ち着く。\cref{thm:07-path}の言う「一度でも出た」と「いま外」の違いである。
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=\linewidth]{第1版/figs/ch07_leak.pdf}
+\caption{左：不足量$w_J(t)$（実線）と$\Prob(X_t>N)$（点線）。右：$t=5$で、厳密な分布との差$\norm{p-p^J}_1$（丸）と$w_J$（線）。印は乱数実験の推定値}\label{fig:07-leak}
+\end{figure}
+
+\noindent 乱数の実験（\texttt{verify/sim\_ch07.py}）では、実行の前に次を決めた。シード$20261227$を\texttt{SeedSequence}で分けた$3$本の流れで、それぞれ$10^5$本の道を直接法で作り、$t=5$までに箱を出た割合を、行列指数関数で求めた$w_J(5)$と比べる。$N=12,15,18,21$の$12$個の比較で、差が$3.6$倍の標準誤差$\sqrt{w(1-w)/10^5}$以内なら合格とする。また、「いま箱の外にいる」割合を$w_J$の推定と取り違えた場合は、同じ基準で不合格になることを確かめる。ずれの基準は$12$個すべて満たし、取り違えた方は$12$個すべて不合格だった。標準誤差は、$N=12$（$w_J=0.765$）で約$0.0013$、$N=15$（$w_J=0.332$）で約$0.0015$、$N=21$（$w_J=0.0097$）で約$0.0003$である。分解能の基準（標準誤差が$0.02w_J$以下）は、実行の前の基準に入れていなかった。これに照らすと、$N=21$の$3$個は満たさない（標準誤差は$w_J$の約$0.032$倍）ので、参考値とする。一致はコードの検査であり、定理の証明ではない。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{有限状態射影と乱数による方法}\label{tab:07-vs}
+\begin{tabular}{L{30mm}L{58mm}L{64mm}}
+\toprule
+ & 有限状態射影 & 乱数の道$N$本（第6章） \\
+\midrule
+誤差の種類 & 乱数を使わず、必ず成り立つ上界（丸め誤差を除く） & 確率的。標準誤差は約$\sqrt{p(1-p)/N}$ \\
+何が分かるか & $p^J\le p\le p^J+w_J$が全状態で同時に成り立つ & 信頼区間。外れる確率が残る \\
+状態が多いとき & 状態数が$d$とともに指数的に増える & 道$1$本の手間は状態数によらない \\
+珍しい事象 & $w_J$が事象の確率より小さければ値が出る & 確率$p$の事象には$N\gg1/p$が要る \\
+爆発する系 & 最小の解を下から近似する & 爆発する道は途中で打ち切るしかない \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\noindent 第5章の厳密な分布は、式で書ける場合の答え合わせに使う。状態が少なければ射影が保証つきで速く、成分が多ければ乱数の道に頼ることになる。
+
+\section*{章末のまとめ}\addcontentsline{toc}{section}{章末のまとめ}
+
+\begin{summarybox}
+\begin{itemize}
+\item 有限の箱$J$を切り、外へ出る率を対角に残した行列$A_J$の解$p^J$は、「箱を一度も出ずに$x$にいる」確率である（反応ネットワーク、$J$有限）。不足量$w_J$は「一度でも出た」確率である。
+\item $0\le p^J\le p$。爆発しなければ、箱の外を$0$とした差の和はちょうど$w_J$である。箱の中だけなら$w_J$以下、出口を状態に数えると最大$2w_J$である。
+\item 箱を広げると$p^J$は増えて$p$に近づく。$w_J$は$\Prob(\zeta\le t)$に近づくので、爆発する系では$0$にならない。
+\item 有界な$f$（と非爆発）の期待値は、幅$(f_{\max}-f_{\min})w_J$の区間に入る。有界でない量には、別の上界が要る。
+\item 一様化の部分和も下界で、足りない分$1-\sum s_K$が全体の保証になる（丸めを除く）。
+\item 箱のどの状態からも外へ出られるなら、長時間で$p^J\to0$である。定常分布には別の切り方が要る。反射が条件つき分布に一致するのは、出生死滅（詳細釣り合い）で爆発せず定常分布がある場合などで、一般には誤差の保証がない。
+\end{itemize}
+\end{summarybox}
+
+\begin{linkbox}
+PR3の第7章の\textbf{演習7.20}は、ここで証明した不足量の評価（爆発しなければ等式）の原型である。\cref{ch:06}の算法は道を作る側、この章は分布を解く側である。\cref{ch:08}の大きな系の近似は、状態が多すぎて射影が使えないときの方法で、\cref{ch:10}の準定常分布は出口を残した切り方の長時間の極限として現れる。母数を推定する話はMB6（予定）に続く。
+\end{linkbox}
+
+\section*{演習}\addcontentsline{toc}{section}{演習}
+
+\begin{enshu}\label{enshu:07fsp-A1}\Nan{A}（目安10分。道具：\cref{def:07-proj}）\quad
+$\emptyset\to A$（率$3$）と$2A\to\emptyset$（傾向関数$x(x-1)$）の系で$J=\{0,1,2\}$とする。$A_J$と$b(x)$を書き、$\mu=\delta_2$の$w_J'(0)$を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:07fsp-A2}\Nan{A}（目安10分。道具：\cref{thm:07-fsp}）\quad
+$A\rightleftarrows B$の$1$分子の系（$A$を$0$、$B$を$1$、率$0\to1$が$2$、$1\to0$が$1$）で$J=\{0\}$、$\mu=\delta_0$、$t=0.5$とする。$p^J$、$w_J$、真の$p(0,t)$、箱の中の不足と、出口を状態に数えた差の和を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:07fsp-A3}\Nan{A}（目安10分。道具：\cref{thm:07-path}）\quad
+$\emptyset\to A$（率$2$）を$0$個から始める。$J=\{0,\dots,N\}$で$w_J(1)\le0.1$となる最小の$N$を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:07fsp-A4}\Nan{A}（目安10分。道具：\cref{thm:07-reflect}、\cref{eq:07-ratio}）\quad
+$\lambda_n=2$、$\mu_n=n$の出生死滅過程で、$N=3$の反射する切り方の定常分布を求め、$\pi(n>3)$の上界を\cref{eq:07-ratio}から出せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:07fsp-B1}\Nan{B}（目安20分。道具：\cref{thm:07-fsp}、三角不等式）\quad
+非爆発とし、$w_J(t)<1$とする。合計で割った分布$\tilde p=p^J/(1-w_J)$（箱の外は$0$）について$\norm{p-\tilde p}_1\le2w_J(t)$を示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:07fsp-B2}\Nan{B}（目安30分。道具：\cref{prop:07-apriori}、時間変更の表現）\quad
+$\emptyset\to A$（率$k$）と$2A\to\emptyset$（傾向関数$\kappa x(x-1)$）を$x_0\le N$から始め、$J=\{0,\dots,N\}$とする。(1) \cref{prop:07-apriori}で$w_J(t)\le(x_0+kt)/(N+1)$を示せ。(2) $w_J(t)\le\Prob(x_0+\Po(kt)>N)$を示し、(1)と比べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:07fsp-B3}\Nan{B}（目安20分。道具：\cref{eq:07-like}）\quad
+独立な$2$つの細胞で、時刻$t$に$x=3$と$x=5$を観測した。$2$つの母数$\theta_1,\theta_2$で、$p^J$の値がそれぞれ$(0.20,0.10)$と$(0.05,0.03)$、$w_J(t)$はどちらも$0.01$以下だった。$\theta_2$は最尤推定値になりうるか。また、$n$個の観測で、$p^J$の最小値を$m>0$、$w_J$の最大値を$w$とするとき、対数尤度の上下の界の差が$n\log(1+w/m)$以下であることを示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:07fsp-B4}\Nan{B}（目安20分。道具：\cref{thm:07-unif}）\quad
+時間$t$を$M$等分し、各区間で項数$K$の部分和を順に掛けて$\tilde s$を作る。$v\ge0$について$0\le\tilde s\le e^{A_Jt}v$と、$\norm{e^{A_Jt}v-\tilde s}_1\le M\,\Prob(\Po(\Lambda t/M)>K)\norm v_1$を示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:07fsp-C1}\Nan{C}（目安60分。道具：\cref{thm:07-tail}、\cref{prop:07-apriori}、1次関数のリヤプノフ関数）\quad
+mRNAの数$m$とタンパク質の数$p$の$2$段階モデル（$\emptyset\to m$が$k_m$、$m$の分解が$\delta_mm$、$m\to m+p$が$k_pm$、$p$の分解が$\delta_pp$。すべて正）を考える。$V=m+cp$で$c>0$をうまく選び、(1) 定常分布$\pi$があるとして、$\pi(V)$の上界と、箱$J=\{m\le M,\ p\le P\}$の外の重みの上界を求めよ。(2) 時刻$t$の不足量の上界を求めよ。(3) $k_m=2$、$\delta_m=1$、$k_p=10$、$\delta_p=0.2$で、定常分布の箱の外の重みを$0.01$以下にする$M$と$P$を$1$組与え、真の平均から見て妥当か述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:07fsp-C2}\Nan{C}（目安60分。道具：定常分布の釣り合いの式）\quad
+$n\to n+1$が率$\lambda$、$n\to0$が率$\delta$（$n\ge1$）の連鎖を考える（$\lambda,\delta>0$。反応ネットワークではない、一般の連続時間マルコフ連鎖である）。(1) 定常分布$\pi$を求めよ。(2) $N\ge1$で上向きを禁止した箱の定常分布$\pi^{(N)}$を求め、$\norm{\pi-\pi^{(N)}}_1$を求めよ。詳細釣り合いが成り立たないのに誤差が小さくなる理由を、\cref{cex:07-reflect}と比べて述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:07fsp-D1}\Nan{D}（目安は数時間以上。道具：行列指数関数、疎行列、計算機実験）\quad
+$2$つの遺伝子が互いに抑え合う系（タンパク質の数$(x_1,x_2)$、合成の率$\alpha/(1+x_{3-i}^2)$、分解の率$x_i$、$\alpha=20$。説明用の値）で、定常分布を、反射する切り方と、外への遷移を$(0,0)$へ戻す切り方で求めよ。箱の大きさに対して$2$つの差と、事前に立てた裾の上界を描き、差が小さいことが誤差の小ささを保証するかを論じよ。比べる量、箱の大きさ、合格の基準を先に決めて書くこと。
+\end{enshu}
