@@ -263,5 +263,82 @@ for table in itertools.product((0, 1), repeat=2 ** n):
     assert wrong == 2 ** n
 chk("noise labels: every rule has risk 1/2", True)
 
+# 全データで向きを決める漏れ（命題）と、その場で除いた場合
+n, p_, R_ = 50, 5000, 400
+a_ = sqrt(2 / (np.pi * n))
+z = np.repeat([1.0, -1.0], n // 2)
+wrong = out = tot = 0.0
+means = []
+for _ in range(R_):
+    X = rng.standard_normal((n, p_))
+    s = np.sign(z @ X)
+    means.append(np.mean(s * z[0] * X[0]))
+    wrong += np.mean(z * (X @ s) <= 0)
+    s0 = np.sign(z @ X - z[0] * X[0])
+    out += float(z[0] * (X[0] @ s0) <= 0)
+print("   orient leak error", wrong / R_, "bound", np.pi * n / (2 * p_), "without i", out / R_, "a", np.mean(means), a_)
+chk("orientation leak: below bound; a; leave-out 1/2", wrong / R_ <= np.pi * n / (2 * p_)
+    and abs(np.mean(means) - a_) < 4 / sqrt(p_ * R_) and abs(out / R_ - 0.5) < 4 * 0.5 / sqrt(R_))
+
+# K の表（平均の予測、n=100）
+tab = []
+for K in (2, 5, 10, 100):
+    n, m = 100, 100 // K
+    A = np.zeros((n, n))
+    for k in range(K):
+        te = list(range(k * m, (k + 1) * m))
+        for i in te:
+            r = -np.ones(n) / (n - m)
+            r[te] = 0
+            r[i] += 1
+            A += np.outer(r, r) / n
+    tab.append((np.trace(A) - 1 - 1 / n, sqrt(2 * np.sum(A * A))))
+chk("K table", np.allclose([a for a, b in tab], [1 / 100, 1 / 400, 1 / 900, 1 / 9900])
+    and [round(b, 3) for a, b in tab] == [0.151, 0.145, 0.144, 0.144])
+
+# Ridge の例題
+x = np.array([1.0, 2, -1, -2])
+yv = np.array([2.0, 1, -2, -1])
+for lam, cvv, trn in ((0, 25 / 18, 0.9), (5, 0.5 * ((11 / 7) ** 2 + (1 / 11) ** 2), 1.0778)):
+    err = []
+    for i in range(4):
+        k_ = np.arange(4) != i
+        b_ = x[k_] @ yv[k_] / (x[k_] @ x[k_] + lam)
+        err.append((yv[i] - b_ * x[i]) ** 2)
+    b_ = x @ yv / (x @ x + lam)
+    chk(f"ridge example lambda={lam}", close(np.mean(err), cvv) and abs(np.mean((yv - b_ * x) ** 2) - trn) < 1e-3)
+
+chk("max table", [round(emax(J, 200, 0.7), 3) for J in (1, 5, 20, 100)] == [0.7, 0.737, 0.759, 0.779])
+
+# 3分割の手計算の例題
+yv = [F(v) for v in (1, 3, 4, 6, 2, 8)]
+Fk = []
+for k in range(3):
+    tr = [yv[i] for i in range(6) if i // 2 != k]
+    mu = sum(tr) / 4
+    Fk.append(sum((yv[i] - mu) ** 2 for i in (2 * k, 2 * k + 1)) / 2)
+cvv = sum(Fk) / 3
+s2 = sum((f - cvv) ** 2 for f in Fk) / 2
+chk("hand 3-fold", Fk == [10, F(13, 4), F(45, 4)] and cvv == F(49, 6) and s2 == F(889, 48)
+    and round(sqrt(float(s2) / 3), 2) == 2.48)
+chk("prevalence example", close(0.5 * 0.3 + 0.5 * 0.1, 0.2) and close(0.05 * 0.3 + 0.95 * 0.1, 0.11))
+
+# 最小二乗法の学習曲線の表（定理1.27の式）と、5分割と100の比
+vals = [1 + 20 / (N - 21) for N in (80, 90, 99, 100)]
+chk("OLS table", [round(v, 3) for v in vals] == [1.339, 1.29, 1.256, 1.253] and 0.06 < vals[0] / vals[3] - 1 < 0.075)
+rng2 = np.random.default_rng(7)
+tot = 0.0
+for _ in range(20000):
+    X2 = rng2.standard_normal((80, 20))
+    y2 = rng2.standard_normal(80)
+    b2 = np.linalg.lstsq(X2, y2, rcond=None)[0]
+    tot += 1 + b2 @ b2  # beta=0 のときの新しい1点の平均の二乗誤差
+chk("OLS N=80 by simulation", abs(tot / 20000 - vals[0]) < 0.005)
+
+# 反例（H3を外す）: 全データの平均で全点を評価すると期待値は 1-1/n
+for n in (4, 10, 100):
+    H = np.eye(n) - np.ones((n, n)) / n
+    chk(f"train-on-test n={n}: 1-1/n", close(np.trace(H.T @ H) / n, 1 - 1 / n))
+
 print("FAIL " + str(fails) if fails else "ALL PASS")
 sys.exit(1 if fails else 0)

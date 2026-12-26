@@ -399,4 +399,31 @@ for al, be in [(1.0, 1.0), (4.0, 1.0), (1.0, 4.0)]:
     ok(abs(x1 - 4 * al / (4 * al + 3 * be)) < 1e-12, "noise argmin")
     ok(abs(0.5 * z @ Si @ z - 6 / (4 * al + 3 * be)) < 1e-12, "noise value")
 
+# 定常密度だが定常分布でない例 (b = 1 + x^2): q' = (2/eps)(b q - 1) と上界
+eps_ = 0.5
+Bf = lambda t: t + t**3 / 3
+qf = lambda t: 2 / eps_ * quad(lambda s: np.exp(-2 / eps_ * (Bf(t + s) - Bf(t))), 0, np.inf)[0]
+for t in (-6.0, -1.0, 0.0, 2.0, 5.0):
+    h_ = 1e-4
+    ok(abs((1 + t**2) * qf(t) - eps_ / 2 * (qf(t + h_) - qf(t - h_)) / (2 * h_) - 1) < 1e-5, "explode J=1")
+    ok(0 < qf(t) <= 1 / (1 + t**2 / 4) + 1e-12, "explode bound")
+
+# v と grad phi が直交しない: K=2I のあと 3 次の項は x.grad(psi3)=0 だけになる
+c_ = sy.symbols("c_", positive=True)
+q3 = sy.symbols("q0:4")
+psi3 = q3[0] * x**3 + q3[1] * x**2 * y + q3[2] * x * y**2 + q3[3] * y**3
+ph = x**2 + y**2 + psi3
+bb = [-x - c_ * x * y, -y + c_ * x**2]
+hj = sy.Poly(sy.expand(bb[0] * sy.diff(ph, x) + bb[1] * sy.diff(ph, y) + (sy.diff(ph, x) ** 2 + sy.diff(ph, y) ** 2) / 2), x, y)
+cubic = sum(v_ * x**i * y**j for (i, j), v_ in hj.terms() if i + j == 3)
+ok(Z(cubic - 3 * psi3), "nonorth cubic")
+
+# 演習 D2: 同じ定常密度と C'(0+)、違うドリフト
+p2 = sy.exp(-(x**2 + y**2) / 2) / (2 * sy.pi)
+cv = [sy.exp(-(x**2 + y**2) / 2) * 2 * x * y, sy.exp(-(x**2 + y**2) / 2) * (1 - 2 * x**2)]
+ok(Z((sy.diff(cv[0] * p2, x) + sy.diff(cv[1] * p2, y)) / p2), "D2 div")
+for ci in cv:
+    for xj in (x, y):
+        ok(sy.integrate(sy.integrate(sy.expand(ci * p2 * xj), (x, -sy.oo, sy.oo)), (y, -sy.oo, sy.oo)) == 0, "D2 moment")
+
 print(f"all {count} checks passed")

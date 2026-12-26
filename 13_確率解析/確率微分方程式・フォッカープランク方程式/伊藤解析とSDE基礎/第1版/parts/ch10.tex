@@ -1,0 +1,807 @@
+\chapter{高次法・安定性・非リプシッツ係数}\label{ch:10}
+
+\begin{goalbox}
+\begin{enumerate}
+\item 伊藤・テイラー展開の最初の段を書き、剰余の大きさを評価できる。そこからミルシュタイン法を導き、1次元で強収束の次数$1$を証明できる。
+\item 多次元の雑音では二重の確率積分が残ることと、可換な雑音なら増分$\Delta W$だけで書けることを示せる。
+\item $\Delta W$だけを使うと次数が$1/2$から上がらない例を、条件付き期待値で計算できる。
+\item 線形の試験方程式で、平均二乗安定とほとんど確実な安定を区別し、刻み幅の条件を導ける。
+\item 超線形な係数でオイラー・丸山法のモーメントが発散する仕組みを説明し、tamed法と陰解法で防げる理由を言える。
+\item 負になってはいけない量（CIR（コックス・インガーソル・ロス）過程）の離散化で、正の値を保つ方法と、その母数の条件を導ける。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad この冊の第2章（伊藤積分）、第3章（伊藤の公式、積の公式）、第5章（ストラトノビッチ型と伊藤型の変換）、第6章（強解、モーメント評価、グロンウォールの不等式、爆発の判定法）、第9章（オイラー・丸山法、強収束の次数）。第7章は例で使う。PR3（確率過程とマルチンゲール）のドゥーブの不等式とブラウン運動の強大数の法則。第8章の定理は使わない。
+
+\noindent\textbf{この章の位置}\quad 第9章の問いは「刻みを細かくしたとき、近似は真の解にどれくらい近づくか」だった。この章の問いは2つある。\textbf{刻みを半分にしたら、誤差はどれだけ減るか。減らないどころか、計算が壊れるのはどんなときか。}前半（\cref{sec:10-taylor,sec:10-milstein,sec:10-multi,sec:10-area,sec:10-heun}）は1つめ、後半（\cref{sec:10-stab,sec:10-nonlip,sec:10-implicit,sec:10-tamed,sec:10-cir}）は2つめに答える。第9章で後回しにした高次の方法、長い時間の振る舞い、超線形な係数と平方根型の係数を、ここで扱う。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{証明なしに使う定理（断りのない番号はこの冊のもの）}\label{tab:10-pre}
+\begin{tabular}{L{44mm}L{112mm}}
+\toprule
+番号 & この章で使う形 \\
+\midrule
+\cref{thm:06-main} & 大域リプシッツ、高々1次の増大、$\E\abs\xi^2<\infty$なら強解がただ1つあり、$\E\sup_{t\le T}\abs{X_t}^2<\infty$ \\
+\cref{prop:06-moment,prop:06-incr} & 高々1次の増大と$\E\abs\xi^p<\infty$（$p\ge2$）なら$\E\sup_{t\le T}\abs{X_t}^p<\infty$、$\E\abs{X_t-X_s}^p\le C\abs{t-s}^{p/2}$ \\
+\cref{lem:06-gronwall,lem:06-mom} & グロンウォールの不等式（有界な関数に使う）。$\E\sup\abs{\int H\,\dd W}^2\le4\,\E\int\abs H^2\dd r$ \\
+\cref{lem:06-uniq,thm:06-khas} & 係数が一致する範囲では解も一致する。リヤプノフ関数$V$があれば爆発せず$\E V(X_t)\le e^{ct}\E V(\xi)$ \\
+\cref{thm:09-strong,cex:09-blow} & オイラー・丸山法の強収束$1/2$次。超線形のドリフトで2次モーメントが発散する例 \\
+\cref{thm:03-ito1,thm:03-multi,cor:03-product} & 伊藤の公式、多次元の伊藤の公式、積の公式 \\
+\cref{thm:05-conv} & ストラトノビッチ型と伊藤型の方程式の書き換え \\
+PR3 定理3.3、系8.9 & ドゥーブの不等式$\E\max_{k\le n}\abs{M_k}^2\le4\,\E\abs{M_n}^2$（マルチンゲール$M$）。$W_t/t\to0$（a.s.） \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+{\small
+\begin{longtable}{L{40mm}L{116mm}}
+\caption{この章の記号}\label{tab:10-symbols}\\
+\toprule
+記号 & 意味 \\
+\midrule
+\endfirsthead
+\toprule
+記号 & 意味（続き） \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\textbf{(A)} & 第2章の仮定。$(\mathcal F_t)$は通常の条件をみたし、$W$は$m$次元の$(\mathcal F_t)$-ブラウン運動 \\
+$b,\sigma$、$X$、$\xi$ & 時刻によらない係数、解、$\mathcal F_0$-可測な初期値 \\
+$h=T/N$、$t_n$、$\Delta W_n$ & 第9章と同じ。$\Delta W_n^j$は第$j$成分の増分 \\
+$\eta(s)$、$Y_n$、$\bar Y_t$ & 直前の格子点、近似の値、連続時間の補間（第9章と同じ） \\
+$L^0$、$L^j$ & $b\cdot\nabla+\tfrac12\sum a_{kl}\partial_{kl}$（第8章の$L$）と$\sum_k\sigma_{kj}\partial_k$（\cref{sec:10-taylor}） \\
+$g=\sigma\sigma'$ & 1次元のミルシュタイン法に現れる関数 \\
+$G_{jk}$、$I_{jk}$、$A_{jk}$ & 二重の確率積分の係数、二重の確率積分、その反対称な部分（\cref{sec:10-multi}） \\
+$\lambda$、$\mu$ & 線形の試験方程式$\dd X=\lambda X\,\dd t+\mu X\,\dd W$の定数（複素数でもよい）。CIR過程の平均の水準は$\vartheta$と書き、$\mu$を使わない \\
+$R(h)$ & 近似の2次モーメントの1刻みの倍率（\cref{sec:10-stab}） \\
+$\theta$ & $\theta$法の陰的さの割合（\cref{sec:10-stab}）。第7章・第9章のOU（オルンシュタイン・ウーレンベック）過程の$\theta$とは別 \\
+$b_h$ & 飼いならした（tamed）ドリフト（\cref{sec:10-tamed}） \\
+$K$、$q$ & リプシッツなどの定数、多項式増大の次数 \\
+$\kappa,\vartheta,\nu$ & CIR過程の速さ、水準、雑音の大きさ（\cref{sec:10-cir}） \\
+$C$ & $h$によらない定数。行ごとに違う値でもよい \\
+\end{longtable}
+}
+
+\section{刻みを半分にすると何が起きるか}\label{sec:10-why}
+
+オイラー・丸山法の強収束の次数は、一般には$1/2$である（\cref{thm:09-strong,prop:09-wdw}）。誤差を$1/10$にするには刻みを$1/100$にする必要があり、計算量は$100$倍になる。第9章の\cref{prop:09-wdw}の例$\int W\,\dd W$では、$\frac12((\Delta W_n)^2-h)$という項を1つ足すだけで誤差が$0$になった。この項を一般の方程式に対して正しく作るのが前半の目標である。
+
+もう1つの問題は、細かくする前の刻みで計算がどう振る舞うかである。次の2つは、収束の定理（$h\to0$の話）からは予想できない。
+\begin{itemize}
+\item $\dd X=-3X\,\dd t+2X\,\dd W$の解は$\E X_t^2=X_0^2e^{-2t}$で$0$に向かう。ところが$h=1/4$のオイラー・丸山法では$\E Y_n^2=(1.0625)^nX_0^2$で、限りなく大きくなる（\cref{sec:10-stab}）。
+\item $\dd X=-X^3\,\dd t+\dd W$の解はすべてのモーメントが有限である。ところがオイラー・丸山法では、$h\to0$としても$\E\abs{Y_N}^p\to\infty$になる（\cref{sec:10-nonlip}）。
+\end{itemize}
+前者は「刻みが粗すぎる」問題で、後者は「どんなに細かくしても残る」問題である。
+
+\section{伊藤・テイラー展開の最初の段}\label{sec:10-taylor}
+
+常微分方程式の高次の方法は、テイラー展開の項を多く取り込んで作る。確率微分方程式では、伊藤の公式がテイラー展開の役目をする。以下では$d=m=1$とする。
+
+$f\in C^2$に伊藤の公式（\cref{thm:03-ito1}と\cref{cor:03-itoproc}）を使うと、$s<t$で
+\begin{equation}\label{eq:10-ito}
+f(X_t)=f(X_s)+\int_s^tL^0f(X_u)\,\dd u+\int_s^tL^1f(X_u)\,\dd W_u,\qquad L^0f=bf'+\tfrac12\sigma^2f'',\quad L^1f=\sigma f'.
+\end{equation}
+これを方程式$X_t=X_s+\int_s^tb(X_r)\,\dd r+\int_s^t\sigma(X_r)\,\dd W_r$の中の$b(X_r)$と$\sigma(X_r)$に使う。始点の値$b(X_s)$、$\sigma(X_s)$を取り出した残りのうち、大きさがいちばん大きいのは、$\sigma(X_r)$の展開の確率積分の項$\int_s^rL^1\sigma(X_u)\,\dd W_u$である。ここで$L^1\sigma=\sigma\sigma'=g$で、これをもう一度始点の値に固定すると
+\[
+\int_s^t\Bigl(\int_s^rg(X_s)\,\dd W_u\Bigr)\dd W_r=g(X_s)\int_s^t(W_r-W_s)\,\dd W_r=g(X_s)\,\frac{(W_t-W_s)^2-(t-s)}2
+\]
+となる。最後の等号は、$(W_r-W_s)^2$に伊藤の公式を使えば出る。大きさは$t-s$の程度で、時間の項$b(X_s)(t-s)$と同じである。だから強収束の次数を$1$にしたいなら、この項は落とせない。
+
+\begin{teiri}[伊藤・テイラー展開の最初の段]\label{thm:10-taylor}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item (A)（$d=m=1$）。$b,\sigma\in C^2(\R)$で、$b',b'',\sigma',\sigma''$は有界。
+\item $\E\abs\xi^4<\infty$で、$X$は$X_0=\xi$の解。
+\end{enumerate}
+このとき$0\le s<t\le T$、$\delta=t-s$、$\Delta=W_t-W_s$として
+\[
+X_t=X_s+b(X_s)\,\delta+\sigma(X_s)\,\Delta+g(X_s)\,\frac{\Delta^2-\delta}2+R_{s,t},
+\]
+で定まる剰余$R_{s,t}$は、$T,\xi$の4次モーメント、$b,\sigma$で決まる$C$について
+\[
+\E\abs{R_{s,t}}^2\le C\delta^3,\qquad\E\bigl\lvert\E[R_{s,t}\mid\mathcal F_s]\bigr\rvert^2\le C\delta^4
+\]
+をみたす。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(H1)の$b',\sigma'$の有界性から$b,\sigma$は大域リプシッツで高々1次の増大をもつ（\cref{lem:06-C1}）。よって(H2)と\cref{prop:06-moment,prop:06-incr}より、$\E\sup_{t\le T}\abs{X_t}^4<\infty$、$\E\abs{X_u-X_s}^4\le C(u-s)^2$。\cref{eq:10-ito}を$f=b$と$f=\sigma$に使い（$C^2$級である）、上の式を引くと
+\begin{align*}
+R_{s,t}={}&\int_s^t\!\!\int_s^rL^0b(X_u)\,\dd u\,\dd r+\int_s^t\!\!\int_s^rL^1b(X_u)\,\dd W_u\,\dd r+\int_s^t\!\!\int_s^rL^0\sigma(X_u)\,\dd u\,\dd W_r\\
+&+\int_s^t\!\!\int_s^r\bigl(g(X_u)-g(X_s)\bigr)\dd W_u\,\dd W_r.
+\end{align*}
+順に$R^1,\dots,R^4$とする。
+
+\textbf{増大の次数}。$b,\sigma$は1次の増大、微分は有界だから、$\abs{L^0b},\abs{L^0\sigma}\le C(1+x^2)$、$\abs{L^1b}\le C(1+\abs x)$。$g'=\sigma'^2+\sigma\sigma''$は1次の増大なので
+\begin{equation}\label{eq:10-g}
+\abs{g(x)-g(y)}\le C(1+\abs x+\abs y)\abs{x-y}.
+\end{equation}
+\textbf{4項の評価}。4次モーメントが有限なので$\E\abs{L^0b(X_u)}^2$、$\E\abs{L^0\sigma(X_u)}^2$、$\E\abs{L^1b(X_u)}^2$は$u\le T$で有界である。したがって次の確率積分はマルチンゲールで、等長性が使える。コーシー・シュワルツの不等式と等長性より
+\begin{gather*}
+\E\abs{R^1}^2\le\delta\int_s^t(r-s)\int_s^r\E\abs{L^0b}^2\dd u\,\dd r\le C\delta^4,\qquad
+\E\abs{R^2}^2\le\delta\int_s^t\int_s^r\E\abs{L^1b}^2\dd u\,\dd r\le C\delta^3,\\
+\E\abs{R^3}^2=\int_s^t\E\Bigl\lvert\int_s^rL^0\sigma\,\dd u\Bigr\rvert^2\dd r\le C\int_s^t(r-s)^2\dd r\le C\delta^3.
+\end{gather*}
+$R^4$は等長性を2回使い、\cref{eq:10-g}にコーシー・シュワルツの不等式を使う。
+\[
+\E\abs{R^4}^2=\int_s^t\!\!\int_s^r\E\abs{g(X_u)-g(X_s)}^2\dd u\,\dd r,\qquad
+\E\abs{g(X_u)-g(X_s)}^2\le C\bigl(\E(1+\abs{X_u}+\abs{X_s})^4\bigr)^{1/2}\bigl(\E\abs{X_u-X_s}^4\bigr)^{1/2}\le C(u-s).
+\]
+よって$\E\abs{R^4}^2\le C\delta^3$。4つを合わせて第1の評価を得る。
+
+\textbf{条件付き平均}。$R^3,R^4$は時刻$s$から始まるマルチンゲールの増分なので、$\mathcal F_s$の条件付き平均は$0$である。$R^2$は、$M_r=\int_s^rL^1b\,\dd W$の時間積分で、$\E[M_r\mid\mathcal F_s]=0$だから、条件付き期待値と時間積分を入れ替えて（$\E\int_s^t\abs{M_r}\dd r<\infty$なのでフビニの定理が使える）$\E[R^2\mid\mathcal F_s]=0$。残る$\E[R^1\mid\mathcal F_s]$の2乗の平均は、条件付き期待値が$L^2$の長さを増やさないので$\E\abs{R^1}^2\le C\delta^4$以下である。
+\end{proof}
+
+\noindent 剰余の全体は$\delta^{3/2}$の大きさだが、条件付き平均は$\delta^2$の大きさしかない。平均が$0$に近い部分は、刻みをまたいで打ち消し合う（\cref{sec:09-sharp}の目安では$\sqrt N$倍）ので、$\sqrt N\cdot\delta^{3/2}\approx\delta$となり、偏りの部分の$N\cdot\delta^2\approx\delta$と合わせて次数$1$が期待できる。これを定理にするのが次の節である。
+
+\begin{hanrei}[$\sigma$が$C^2$でないと展開が壊れる]\label{cex:10-taylor}
+(H1)の$\sigma\in C^2$だけを外す。$b=0$、$\sigma(x)=1+\abs x$、$\xi=0$とする。$\sigma$は大域リプシッツで高々1次の増大をもち、$\xi$のモーメントはすべて有限である。このとき、どんな定数$c$を使っても
+\[
+X_\delta=\sigma(0)W_\delta+c\,\frac{W_\delta^2-\delta}2+R,\qquad\E R^2\ge\frac{\delta^2}4\quad(\delta\text{が小さいとき}).
+\]
+$\delta^3$の評価は成り立たない。
+\end{hanrei}
+\begin{proof}
+解は\cref{thm:06-main}で存在し、$R=\int_0^\delta(\abs{X_r}-cW_r)\,\dd W_r$なので$\E R^2=\int_0^\delta\E(\abs{X_r}-cW_r)^2\dd r$。$X_r-W_r=\int_0^r\abs{X_u}\dd W_u$だから、\cref{prop:06-incr}（$\E X_u^2\le Cu$）と等長性より$\E(X_r-W_r)^2\le Cr^2$。一方$\E(\abs{W_r}-cW_r)^2=(1+c^2)r-2c\,\E[\abs{W_r}W_r]=(1+c^2)r\ge r$。$\bigl\lvert\abs{X_r}-\abs{W_r}\bigr\rvert\le\abs{X_r-W_r}$と$L^2$の三角不等式から$\bigl(\E(\abs{X_r}-cW_r)^2\bigr)^{1/2}\ge\sqrt r-Cr$。小さい$r$で右辺の2乗は$r/2$以上なので、$\E R^2\ge\delta^2/4$。
+\end{proof}
+
+\section{ミルシュタイン法}\label{sec:10-milstein}
+
+\begin{teigi}[ミルシュタイン法（1次元）]\label{def:10-milstein}
+(A)（$d=m=1$）、$\sigma\in C^1$とする。$Y_0=\xi$とし、
+\begin{equation}\label{eq:10-milstein}
+Y_{n+1}=Y_n+b(Y_n)\,h+\sigma(Y_n)\,\Delta W_n+\tfrac12\,g(Y_n)\bigl((\Delta W_n)^2-h\bigr),\qquad g=\sigma\sigma'
+\end{equation}
+を\emphx{ミルシュタイン法}（Milstein method）という\cite{milstein1975}。
+\end{teigi}
+
+\noindent $\sigma$が定数なら$g=0$で、オイラー・丸山法と同じである。これが\cref{thm:09-additive}の「加法的雑音では次数$1$」と合う。格子点の間では
+\begin{equation}\label{eq:10-interp}
+\bar Y_t=\xi+\int_0^tb(Y_{\eta(s)})\,\dd s+\int_0^t\bigl\{\sigma(Y_{\eta(s)})+g(Y_{\eta(s)})(W_s-W_{\eta(s)})\bigr\}\dd W_s
+\end{equation}
+と延ばす。$\int_{t_n}^{t_{n+1}}(W_s-W_{t_n})\,\dd W_s=\frac12((\Delta W_n)^2-h)$なので、$\bar Y_{t_n}=Y_n$である。被積分過程は左連続な適合過程なので可予測である。
+
+\begin{teiri}[ミルシュタイン法の強収束の次数$1$]\label{thm:10-milstein}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item (A)（$d=m=1$）。$b,\sigma\in C^2(\R)$で、$b',b'',\sigma',\sigma''$は有界。
+\item $g=\sigma\sigma'$は大域リプシッツ連続。
+\item $\E\abs\xi^4<\infty$。
+\end{enumerate}
+$X$を$X_0=\xi$の解、$\bar Y$を\cref{eq:10-interp}とする。このとき、$h$によらない$C$があって
+\[
+\E\Bigl[\sup_{t\le T}\abs{X_t-\bar Y_t}^2\Bigr]\le C\,h^2 .
+\]
+とくに格子点で$\bigl(\E\max_n\abs{X_{t_n}-Y_n}^2\bigr)^{1/2}\le\sqrt C\,h$で、強収束の次数は$1$以上である。\ \Shoumei
+\end{teiri}
+
+\noindent (H2)は(H1)からは出ない。$\sigma(x)=x+\sin x$は(H1)をみたすが、$g'=\sigma'^2+\sigma\sigma''=(1+\cos x)^2-(x+\sin x)\sin x$は有界でない。逆に(H2)をみたす例は$\sigma(x)=\sqrt{1+x^2}$（$g(x)=x$）や1次式の$\sigma$である。証明では、(H2)は(i) 近似と真の解で$g$の値の差を今までの誤差で抑える所と、(ii) $L^0\sigma$が1次の増大にとどまることを示す所の2か所で使う。
+
+\begin{proof}
+(H1)より$b,\sigma$は大域リプシッツ（定数を$K$とする）で高々1次の増大をもち、(H2)の定数も$K$にまとめる。(H3)と\cref{prop:06-moment,prop:06-incr}より、$\E\sup\abs{X_t}^4<\infty$、$\E\abs{X_u-X_s}^4\le C(u-s)^2$、したがって$\E\abs{X_u-X_s}^2\le C\abs{u-s}$。
+
+\textbf{第0段（有限性）}。$e_t=X_t-\bar Y_t$、$v(t)=\E\sup_{s\le t}\abs{e_s}^2$とおく。$Y_n\in L^2$なら、$Y_{n+1}$の式の$b,\sigma,g$は1次の増大で、増分は$Y_n$と独立だから$Y_{n+1}\in L^2$。区間の中の上限も同様に2乗可積分なので、$\E\sup\abs{\bar Y_t}^2<\infty$。$\E\sup\abs{X_t}^2<\infty$と合わせて$v(T)<\infty$。よって$v$は有界で非減少な関数である。
+
+\textbf{第1段（拡散の項）}。\cref{eq:10-interp}と方程式の差は
+\[
+e_t=\int_0^t\bigl\{b(X_s)-b(Y_{\eta(s)})\bigr\}\dd s+\int_0^tD_s\,\dd W_s,\quad D_s=\sigma(X_s)-\sigma(Y_{\eta(s)})-g(Y_{\eta(s)})(W_s-W_{\eta(s)}).
+\]
+以下$\eta=\eta(s)$と書き、$D_s=A_s+B_s+C_s$と分ける。
+\[
+A_s=\sigma(X_s)-\sigma(X_\eta)-g(X_\eta)(W_s-W_\eta),\quad B_s=\sigma(X_\eta)-\sigma(Y_\eta),\quad C_s=\bigl\{g(X_\eta)-g(Y_\eta)\bigr\}(W_s-W_\eta).
+\]
+$B_s$はリプシッツ条件より$\E B_s^2\le K^2v(s)$。$C_s$は、前の因子が$\mathcal F_\eta$-可測で増分は$\mathcal F_\eta$と独立だから、$\E C_s^2=(s-\eta)\,\E\abs{g(X_\eta)-g(Y_\eta)}^2\le hK^2v(s)$（(H2)）。$A_s$には\cref{eq:10-ito}を$f=\sigma$に使う。
+\[
+A_s=\int_\eta^sL^0\sigma(X_u)\,\dd u+\int_\eta^s\bigl\{g(X_u)-g(X_\eta)\bigr\}\dd W_u .
+\]
+$\sigma\sigma''=g'-\sigma'^2$は(H2)と(H1)より有界だから、$L^0\sigma=b\sigma'+\tfrac12\sigma(\sigma\sigma'')$は1次の増大である。よって$\E\abs{L^0\sigma(X_u)}^2$は有界で、(H2)より
+\[
+\E A_s^2\le2(s-\eta)\int_\eta^s\E\abs{L^0\sigma(X_u)}^2\dd u+2K^2\int_\eta^s\E\abs{X_u-X_\eta}^2\dd u\le Ch^2 .
+\]
+\textbf{第2段（ドリフトの項）}。$b(X_s)-b(Y_\eta)=\{b(X_s)-b(X_\eta)\}+\{b(X_\eta)-b(Y_\eta)\}$。第2の組は$K\abs{e_\eta}$以下である。第1の組は、ここだけでは$\sqrt h$の大きさで、時間積分の打ち消し合いが要る。テイラーの定理より$b(X_s)-b(X_\eta)=b'(X_\eta)(X_s-X_\eta)+r_s$、$\abs{r_s}\le\tfrac12\sup\abs{b''}\abs{X_s-X_\eta}^2$。さらに
+\[
+X_s-X_\eta=\int_\eta^sb(X_u)\,\dd u+\sigma(X_\eta)(W_s-W_\eta)+\int_\eta^s\{\sigma(X_u)-\sigma(X_\eta)\}\dd W_u
+\]
+なので、$\beta_\eta=b'(X_\eta)\sigma(X_\eta)$とおくと
+\[
+b(X_s)-b(X_\eta)=\beta_\eta(W_s-W_\eta)+r_s+\rho_s,\qquad\rho_s=b'(X_\eta)\Bigl[\int_\eta^sb\,\dd u+\int_\eta^s\{\sigma(X_u)-\sigma(X_\eta)\}\dd W_u\Bigr].
+\]
+$\E r_s^2\le C\E\abs{X_s-X_\eta}^4\le Ch^2$、$\E\rho_s^2\le C\bigl\{(s-\eta)\int_\eta^s\E b^2+\int_\eta^s\E\abs{X_u-X_\eta}^2\bigr\}\le Ch^2$である。
+
+\textbf{第3段（マルチンゲールの項）}。残るのは$K_t=\int_0^t\beta_{\eta(s)}(W_s-W_{\eta(s)})\,\dd s$である。積の公式より$(t-t_n)(W_t-W_{t_n})=\int_{t_n}^t(W_s-W_{t_n})\,\dd s+\int_{t_n}^t(s-t_n)\,\dd W_s$だから、$\int_{t_n}^t(W_s-W_{t_n})\,\dd s=\int_{t_n}^t(t-s)\,\dd W_s$。そこで
+\[
+N_t=\int_0^t\beta_{\eta(s)}\bigl(\eta(s)+h-s\bigr)\dd W_s
+\]
+とおくと、$t\in[t_n,t_{n+1}]$で$K_t-N_t=-(t_{n+1}-t)\,\beta_{t_n}(W_t-W_{t_n})$となる（完全な区間では一致し、途中の区間の差だけが残る）。$N$の被積分過程は可予測で$\E\beta^2$は有界だから、\cref{lem:06-mom}より$\E\sup_{t\le T}N_t^2\le4\int_0^T\E\beta^2h^2\le Ch^2$。差の方は、$M_n=\sup_{t\in[t_n,t_{n+1}]}\abs{W_t-W_{t_n}}$とおくと$h\max_n\abs{\beta_{t_n}}M_n$以下で、$\beta_{t_n}$と$M_n$は独立、ドゥーブの不等式より$\E M_n^2\le4h$だから
+\[
+\E\max_n\bigl(\abs{\beta_{t_n}}M_n\bigr)^2\le\sum_{n<N}\E\beta_{t_n}^2\,\E M_n^2\le C\,N\cdot4h=C',
+\]
+したがって$\E\sup\abs{K_t-N_t}^2\le C'h^2$。よって$\E\sup_{t\le T}K_t^2\le Ch^2$。区間ごとの寄与$\beta\int(W_s-W_{t_n})\dd s$が過去に対して平均$0$（マルチンゲールの差）で互いに直交することが、$N$の形にすると使える。そのまま長さで足すと$N\cdot h^{3/2}\approx\sqrt h$になってしまう。
+
+\textbf{第4段（まとめ）}。$\abs{a+b}^2\le2a^2+2b^2$、時間積分にコーシー・シュワルツの不等式、確率積分に\cref{lem:06-mom}を使うと
+\[
+v(t)\le2\,\E\sup_{s\le t}\Bigl\lvert\int_0^s\{b(X_u)-b(Y_{\eta(u)})\}\dd u\Bigr\rvert^2+8\int_0^t\E D_s^2\,\dd s .
+\]
+ドリフトの積分は$K$、$\int(r+\rho)\,\dd u$、$\int\{b(X_\eta)-b(Y_\eta)\}\dd u$の3つの和で、第3段、第2段、$v(u)$による評価から$\E\sup\abs{\cdot}^2\le C\bigl(h^2+\int_0^tv\bigr)$。$D=A+B+C$には第1段を使う。合わせて
+\[
+v(t)\le C_1h^2+C_2\int_0^tv(s)\,\dd s .
+\]
+$v$は有界なので\cref{lem:06-gronwall}より$v(T)\le C_1e^{C_2T}h^2$。
+\end{proof}
+
+\begin{meidai}[幾何ブラウン運動では誤差が正確に分かる]\label{prop:10-gbm}
+$\dd X=X\,\dd W$、$X_0=1$、$T=1$、$h=1/N$のミルシュタイン法では
+\[
+\E\abs{X_1-Y_N}^2=e-\Bigl(1+h+\frac{h^2}2\Bigr)^{N},\qquad\lim_{h\to0}\frac{\E\abs{X_1-Y_N}^2}{h^2}=\frac e6 .\qquad\Shoumei
+\]
+\end{meidai}
+\begin{proof}
+$X_1=\prod_k A_k$、$Y_N=\prod_kB_k$で、$A_k=e^{\Delta_k-h/2}$、$B_k=1+\Delta_k+\frac{\Delta_k^2-h}2$（$\Delta_k$は独立な$\Normal(0,h)$）。独立性より積の平均は1つの因子の平均の積である。$\E A^2=e^h$。$\E B^2$は、$\E\Delta=0$、$\E\Delta(\Delta^2-h)=0$、$\E(\Delta^2-h)^2=2h^2$より$1+h+h^2/2$。$\E AB$は、重み$A$（$\E A=1$）のもとで$\Delta$が$\Normal(h,h)$になることから$\E A\Delta=h$、$\E A(\Delta^2-h)=h^2$なので$1+h+h^2/2$。よって
+\[
+\E(X_1-Y_N)^2=(\E A^2)^N-2(\E AB)^N+(\E B^2)^N=e-\Bigl(1+h+\frac{h^2}2\Bigr)^N .
+\]
+$\log(1+h+h^2/2)=h-h^3/6+O(h^4)$だから$N$倍して$1-h^2/6+O(h^3)$。$e-e^{1-h^2/6}=eh^2/6+O(h^3)$。
+\end{proof}
+
+\begin{center}\small
+\begin{tabular}{lrrrr}
+\toprule
+$h$ & $1/4$ & $1/8$ & $1/16$ & $1/32$ \\
+\midrule
+オイラー・丸山法の2乗誤差$e-(1+h)^N$ & $0.2769$ & $0.1525$ & $0.0804$ & $0.0413$ \\
+ミルシュタイン法の2乗誤差 & $0.0234$ & $0.00651$ & $0.00172$ & $0.000440$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+\noindent 刻みを半分にすると、オイラー・丸山法の2乗誤差は約半分、ミルシュタイン法は約$1/4$になる。誤差そのもの（2乗平均平方根）では$1/\sqrt2$倍と$1/2$倍である。この例の誤差は正確に$h\sqrt{e/6}$の大きさだから、次数$1$より良くはならない。
+
+\noindent\textbf{例（仮定を確かめる）。}$\dd X=\tfrac X2\,\dd t+\sqrt{1+X^2}\,\dd W$、$X_0=0$。$\sigma(x)=\sqrt{1+x^2}$は$\sigma'=x/\sqrt{1+x^2}$、$\sigma''=(1+x^2)^{-3/2}$がともに有界で、$g=x$はリプシッツ連続なので(H1)〜(H3)が成り立つ。伊藤の公式で確かめると$X_t=\sinh W_t$が解である（\cref{reidai:07-sinh}）。\cref{eq:10-milstein}は
+\[
+Y_{n+1}=Y_n\Bigl(1+\frac{(\Delta W_n)^2}2\Bigr)+\sqrt{1+Y_n^2}\,\Delta W_n
+\]
+になる。解が式で分かるので、\cref{sec:10-num}の数値実験で使う。
+
+\noindent\textbf{仮定を外すと。}(H1)の$b'$の有界性（と$b''$の有界性）だけを外すと、\cref{cex:09-blow}の$b=-x^3$、$\sigma=0$、$\xi\sim\Normal(0,1)$になる。$\sigma=0$は他の仮定をみたし、$g=0$なのでミルシュタイン法はオイラー法と同じで、$\E Y_N^2\to\infty$となる。(H3)だけを外すと、$\dd X=X\,\dd W$で$\xi$（$W$と独立）が$\E\xi^2=\infty$なら、$X_1-Y_N=\xi(\prod A_k-\prod B_k)$は$\xi$と独立な$0$でない因子をかけた形なので$\E\abs{X_1-Y_N}^2=\infty$である。ただしこれは4次ではなく2次モーメントが無い例で、(H3)の「4次」が必要かどうかは確かめていない。
+
+\section{多次元の雑音と可換性}\label{sec:10-multi}
+
+状態が$d$次元、雑音が$m$次元になると、新しいことが起こる。$\sigma$の第$k$列を$\sigma_{\cdot k}$と書く。伊藤・テイラー展開の最初の段は、$\sigma_{\cdot k}(X_s)$を$x=X_{t_n}$のまわりで展開して
+\[
+\sigma_{\cdot k}(X_s)\approx\sigma_{\cdot k}(x)+\sum_{j=1}^mG_{jk}(x)\,(W^j_s-W^j_{t_n}),\qquad G_{jk}=L^j\sigma_{\cdot k}=\sum_{l=1}^d\sigma_{lj}\,\partial_l\sigma_{\cdot k}
+\]
+となる。これを$\dd W^k$で積分すると、二重の確率積分
+\[
+I_{jk}=\int_{t_n}^{t_{n+1}}(W^j_s-W^j_{t_n})\,\dd W^k_s
+\]
+が現れる。多次元のミルシュタイン法は$Y_{n+1}=Y_n+b(Y_n)h+\sigma(Y_n)\Delta W_n+\sum_{j,k}G_{jk}(Y_n)\,I_{jk}$である。$j=k$なら$I_{kk}=\frac12((\Delta W^k_n)^2-h)$で増分から分かる。$j\ne k$では分からない。積の公式より
+\[
+I_{jk}+I_{kj}=\Delta W^j_n\Delta W^k_n-\delta_{jk}h
+\]
+なので、対称な部分$S_{jk}=\frac12(I_{jk}+I_{kj})$は増分だけで決まり、残る$A_{jk}=\frac12(I_{jk}-I_{kj})$（\emphx{レヴィ面積}の半分。$\int(W^j\,\dd W^k-W^k\,\dd W^j)$が、2次元の道と原点を結ぶ弦が掃く符号つきの面積の2倍になる）が問題になる。同じ端点をもつ道でも面積は違いうる（\cref{fig:10-area}）。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=18mm,y=18mm,font=\small]
+\draw[->] (-0.2,0)--(2.5,0) node[right]{$W^1$};
+\draw[->] (0,-0.2)--(0,1.9) node[above]{$W^2$};
+\fill[bkblue!18] (0,0)--(0.6,1.1)--(1.1,1.55)--(1.6,1.45)--(2,1.2)--cycle;
+\fill[bkorange!22] (0,0)--(0.5,-0.05)--(1.2,0.15)--(1.75,0.55)--(2,1.2)--cycle;
+\draw[very thick,bkblue] plot[smooth] coordinates {(0,0)(0.6,1.1)(1.1,1.55)(1.6,1.45)(2,1.2)};
+\draw[very thick,bkorange] plot[smooth] coordinates {(0,0)(0.5,-0.05)(1.2,0.15)(1.75,0.55)(2,1.2)};
+\draw[dashed] (0,0)--(2,1.2);
+\fill (2,1.2) circle (1.6pt) node[right]{$(\Delta W^1,\Delta W^2)$};
+\node[bkblue] at (0.55,1.55) {道A};
+\node[bkorange] at (1.5,0.12) {道B};
+\end{tikzpicture}
+\caption{増分が同じ2本の道。弦（破線）より上を回る道と下を回る道では、掃く面積の符号が違う。格子点の値だけを見ても、この違いは分からない。}
+\label{fig:10-area}
+\end{figure}
+
+\begin{hodai}[レヴィ面積の分散と条件付き平均]\label{lem:10-area}
+$W^1,\dots,W^m$を$[0,h]$上の独立なブラウン運動、$I_{jk}=\int_0^hW^j\,\dd W^k$、$A_{jk}=\frac12(I_{jk}-I_{kj})$（$j<k$）、$\Delta=W_h$とする。このとき(a) $\E[I_{jk}\mid\Delta]=\frac12\Delta^j\Delta^k$（$j\ne k$）、したがって$\E[A_{jk}\mid\Delta]=0$。(b) $\E A_{jk}^2=h^2/4$で、異なる組$(j,k)$の$A_{jk}$は直交する。\ \Shoumei
+\end{hodai}
+\begin{proof}
+(a) 分割$s_i=ih/M$のリーマン和$S_M=\sum_iW^j_{s_i}\Delta_iW^k$は$I_{jk}$に$L^2$で近づく（\cref{thm:02-ito}(c)。被積分過程の単純過程による近似の2乗誤差の積分は$h^2/(2M)$）。条件付き期待値は$L^2$で連続だから、$\E[I_{jk}\mid\Delta]=\lim\E[S_M\mid\Delta]$。$W^j$と$W^k$は独立で、条件は$\Delta^j,\Delta^k$と他の独立な成分なので、$\E[W^j_{s_i}\Delta_iW^k\mid\Delta]=\E[W^j_{s_i}\mid\Delta^j]\,\E[\Delta_iW^k\mid\Delta^k]$。正規分布の回帰より$\E[W_s\mid W_h]=(s/h)W_h$、$\E[\Delta_iW\mid W_h]=(h/(Mh))W_h=W_h/M$。よって$\E[S_M\mid\Delta]=\sum_i(s_i/h)\Delta^j\Delta^k/M\to\frac12\Delta^j\Delta^k$。$A_{jk}$では$j,k$を入れ替えた量を引くので$0$。
+
+(b) 等長性より$\E I_{jk}^2=\int_0^h\E(W^j_s)^2\dd s=h^2/2$。積分子が違う2つの確率積分$\int H\,\dd W^k$と$\int H'\,\dd W^{k'}$は、二次共変分が$0$なので$\E[\int H\,\dd W^k\int H'\,\dd W^{k'}]=0$。積分子が同じ（$k=k'$）で被積分過程が独立な$W^j,W^{j'}$（$j\ne j'$、平均$0$）の場合も$\int\E[W^jW^{j'}]\dd s=0$。$\E I_{jk}I_{kj}=0$なので$\E A_{jk}^2=\frac14(h^2/2+h^2/2)=h^2/4$。異なる組では、$A$を展開した4つの積がすべて上の2つのどちらかに当たる。
+\end{proof}
+
+\begin{meidai}[可換な雑音]\label{prop:10-commute}
+(H1) (A)。$\sigma\in C^1(\R^d;\R^{d\times m})$。(H2) 上の$G_{jk}$と$I_{jk}$をとる。このとき次が成り立つ。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $\sum_{j,k}G_{jk}I_{jk}=\sum_{j,k}G_{jk}S_{jk}+\sum_{j<k}(G_{jk}-G_{kj})A_{jk}$。
+\item （\emphx{可換な雑音}の条件）すべての$j,k$と$x$で$G_{jk}(x)=G_{kj}(x)$なら、ミルシュタイン法の更新は$\Delta W_n$だけで書ける：
+\[
+Y_{n+1}=Y_n+b(Y_n)h+\sigma(Y_n)\Delta W_n+\tfrac12\sum_{j,k}G_{jk}(Y_n)\bigl(\Delta W^j_n\Delta W^k_n-\delta_{jk}h\bigr).
+\]
+\item ある点$y$とある$j<k$で$G_{jk}(y)\ne G_{kj}(y)$なら、確率変数$\sum_{j,k}G_{jk}(y)I_{jk}$は、どんなボレル関数$\varphi$についても$\varphi(\Delta W_n)$とa.s.に等しくはならない。
+\end{enumerate}
+\hfill\Shoumei
+\end{meidai}
+\begin{proof}
+(a) $I_{jk}=S_{jk}+A_{jk}$を代入し、$A_{kj}=-A_{jk}$、$A_{kk}=0$を使う。(b) (a)の第2の和が消え、$S_{jk}=\frac12(\Delta W^j\Delta W^k-\delta_{jk}h)$。(c) 時刻を$t_n$だけずらしても同じ分布なので\cref{lem:10-area}を使える。$F=\sum G_{jk}(y)I_{jk}$が$\Delta W_n$の関数なら、(a)より$U=\sum_{j<k}(G_{jk}(y)-G_{kj}(y))A_{jk}$も$\Delta W_n$の関数である。すると$U=\E[U\mid\Delta W_n]=0$。一方、\cref{lem:10-area}(b)より、各成分$i$で$\E U_i^2=\frac{h^2}4\sum_{j<k}(G_{jk}-G_{kj})_i^2$で、仮定よりある成分で正。矛盾する。
+\end{proof}
+
+\noindent\textbf{可換な例と可換でない例。}雑音が加法的（$\sigma$が定数）なら$G_{jk}=0$である。$m=1$なら$j=k$しかないので常に可換である。$\sigma$が対角で$\sigma_{kk}$が$x_k$だけの関数（対角雑音）なら、$G_{jk}$は$j\ne k$で$0$である。線形の場合$\sigma_{\cdot k}(x)=B_kx$では$G_{jk}(x)=B_kB_jx$なので、可換の条件は$B_jB_k=B_kB_j$（行列が可換）である。第7章の行列の方程式（\cref{cex:07-noncom}）の可換性と同じ形になる。可換でない最小の例は次である。
+\[
+\dd X^1=\dd W^1,\qquad\dd X^2=X^1\,\dd W^2,\qquad X_0=0.
+\]
+$\sigma_{\cdot1}=(1,0)^\top$、$\sigma_{\cdot2}=(0,x_1)^\top$で、$G_{12}=\partial_1\sigma_{\cdot2}=(0,1)^\top$、$G_{21}=x_1\partial_2\sigma_{\cdot1}=0$。多次元の強収束の次数$1$は\cite{kloeden1992}で扱われる。この章で次数$1$を証明したのは1次元の\cref{thm:10-milstein}だけである。可換でない場合の実装では、$A_{jk}$を近似的に作る必要があり、その方法も研究されている\cite{wiktorsson2001}。
+
+\section{増分だけでは次数$1/2$を超えない}\label{sec:10-area}
+
+面積を捨てて、$\Delta W$だけを使う方法はどこまで良くできるか。上の例では$X^2_T=\int_0^TW^1\,\dd W^2$で、答えを正確に計算できる。格子点の増分の全体を$\mathcal G_N=\sigma(\Delta W_n:n<N)$とする。$\mathcal G_N$-可測な量（増分だけから作る近似）の中で$X^2_T$にいちばん近いのは、条件付き期待値$\E[X^2_T\mid\mathcal G_N]$である。
+
+\begin{teiri}[クラークとキャメロンの限界、基本の例]\label{thm:10-cc}
+(A)（$m=2$）、$h=T/N$、$X=\int_0^TW^1\,\dd W^2$とする。このとき
+\[
+Z=\E[X\mid\mathcal G_N]=\sum_{n<N}\Bigl(W^1_{t_n}\Delta W^2_n+\frac12\Delta W^1_n\Delta W^2_n\Bigr),\qquad\E(X-Z)^2=\frac{Th}4,
+\]
+で、$\mathcal G_N$-可測で2乗可積分などんな$Y$についても$\E(X-Y)^2=\dfrac{Th}4+\E(Z-Y)^2\ge\dfrac{Th}4$。とくにオイラー・丸山法$Y^{\mathrm E}=\sum W^1_{t_n}\Delta W^2_n$では$\E(X-Y^{\mathrm E})^2=Th/2$である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+区間ごとに分けると$X=\sum_n(W^1_{t_n}\Delta W^2_n+I_n)$、$I_n=\int_{t_n}^{t_{n+1}}(W^1_s-W^1_{t_n})\,\dd W^2_s$。$W^1_{t_n}$と$\Delta W^2_n$は$\mathcal G_N$-可測である。$I_n$は区間$n$の道だけで決まり、他の区間の増分と独立だから$\E[I_n\mid\mathcal G_N]=\E[I_n\mid\Delta W_n]=\frac12\Delta W^1_n\Delta W^2_n$（\cref{lem:10-area}(a)を区間$n$に使う）。これで$Z$の式が出る。$X-Z=\sum_n(I_n-\frac12\Delta W^1_n\Delta W^2_n)$の各項は区間$n$の道だけで決まり、平均$0$で互いに独立である。条件付き期待値の直交性より各項の2乗の平均は$\E I_n^2-\E(\frac12\Delta W^1_n\Delta W^2_n)^2=\frac{h^2}2-\frac{h^2}4=\frac{h^2}4$。足して$Nh^2/4=Th/4$。$X-Z$は$\mathcal G_N$-可測な量と直交するので、$Y$についての等式が出る。$Y^{\mathrm E}$では$Z-Y^{\mathrm E}=\sum\frac12\Delta W^1_n\Delta W^2_n$で、2乗の平均は$Nh^2/4$だから合計$Th/2$。
+\end{proof}
+
+\noindent 2乗平均平方根の誤差は、どんな方法でも$\sqrt{Th}/2$以上である。オイラー・丸山法はその$\sqrt2$倍で、面積を省いたミルシュタイン法（上の$Z$）はちょうど限界に達する。どちらも次数は$1/2$で、刻みを半分にすると誤差は$1/\sqrt2$倍にしかならない。次数を上げるには、面積の情報（より細かい格子の道か、$A$の近似）が要る。これは格子点の増分だけを使う方法についての限界で、増分以外の情報を使う方法や、格子点を道に応じて選ぶ方法については何も言っていない。一般の方程式について「増分だけを使うと次数は一般に$1/2$を超えない」という主張はクラークとキャメロン\cite{clarkcameron1980}による（この冊では基本の例だけを証明した）。加法的雑音では$\Delta W$だけで次数$1$を達成できた（\cref{thm:09-additive}）ので、これは可換でない場合を含む「一般には」の話である。
+
+\section{ホイン法はストラトノビッチ型を解く}\label{sec:10-heun}
+
+常微分方程式では、オイラー法で予測した値を使って傾きを平均するホイン法が、次数を$2$に上げる。同じことを雑音の項にもすると、何が起こるか。$d=m=1$で、$b,\sigma$に対して
+\begin{equation}\label{eq:10-heun}
+\tilde Y=Y_n+b(Y_n)h+\sigma(Y_n)\Delta,\quad Y_{n+1}=Y_n+\frac{b(Y_n)+b(\tilde Y)}2h+\frac{\sigma(Y_n)+\sigma(\tilde Y)}2\Delta,\quad\Delta=\Delta W_n
+\end{equation}
+とする（\emphx{ホイン法}。予測子・修正子法の1つ）。$\sigma(\tilde Y)\approx\sigma(Y_n)+\sigma'(Y_n)\sigma(Y_n)\Delta$なので、拡散の項に$\tfrac12g\,\Delta^2$が現れる。$\Delta^2$の平均は$h$だから、これは消えない偏りになる。
+
+\begin{teiri}[ホイン法の1段と収束先]\label{thm:10-heun}
+次を仮定する。(H1) (A)（$d=m=1$）。$b,\sigma\in C^2$で、$b,\sigma$とその1階・2階の微分が有界。(H2) $\E\abs\xi^2<\infty$。$\beta=b+\tfrac12g$とし、$X$を伊藤型の方程式$\dd X=\beta(X)\,\dd t+\sigma(X)\,\dd W$、$X_0=\xi$の解とする（これはストラトノビッチ型$\dd X=b\,\dd t+\sigma\circ\dd W$の解である。\cref{thm:05-conv}）。このとき、次が成り立つ。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item \eqref{eq:10-heun}は$Y_{n+1}=Y_n+\beta(Y_n)h+\sigma(Y_n)\Delta+\tfrac12g(Y_n)(\Delta^2-h)+r_n$と書け、$\E r_n^2\le Ch^3$。とくに$\E[Y_{n+1}-Y_n\mid\mathcal F_{t_n}]=\beta(Y_n)h+\E[r_n\mid\mathcal F_{t_n}]$。
+\item $\E\max_{n\le N}\abs{X_{t_n}-Y_n}^2\le Ch$。
+\end{enumerate}
+\hfill\Shoumei
+\end{teiri}
+\begin{proof}
+(a) $y=Y_n$、$\delta=b(y)h+\sigma(y)\Delta$とする。テイラーの定理より$\sigma(\tilde Y)=\sigma(y)+\sigma'(y)\delta+\tfrac12\sigma''(z)\delta^2$（$z$は$y$と$\tilde Y$の間）。これを\eqref{eq:10-heun}に代入し、$\tfrac12\sigma'\delta\,\Delta=\tfrac12\sigma'bh\Delta+\tfrac12g\Delta^2$を使うと
+\[
+r_n=\tfrac12\sigma'(y)b(y)h\Delta+\tfrac14\sigma''(z)\delta^2\Delta+\tfrac h2\bigl\{b(\tilde Y)-b(y)\bigr\}.
+\]
+(H1)より$\abs\delta\le M(h+\abs\Delta)$、$\abs{b(\tilde Y)-b(y)}\le M\abs\delta$（$M$は係数と微分の上界）。$\E\Delta^2=h$、$\E\Delta^6=15h^3$より、各項の2乗の平均は$h^3$の定数倍以下である。$\Delta$は$\mathcal F_{t_n}$と独立で$\E\Delta=0$、$\E(\Delta^2-h)=0$。
+
+(b) (H1)より$\beta'=b'+\tfrac12(\sigma'^2+\sigma\sigma'')$は有界で、$\beta,\sigma$は大域リプシッツ（定数$K$）。$Y^{\mathrm E}_n$を$(\beta,\sigma)$のオイラー・丸山法とすると、\cref{thm:09-strong}より$\E\max\abs{X_{t_n}-Y^{\mathrm E}_n}^2\le Ch$。$D_n=Y^{\mathrm E}_n-Y_n$は(a)より
+\[
+D_n=\sum_{k<n}\bigl\{\beta(Y^{\mathrm E}_k)-\beta(Y_k)\bigr\}h+\sum_{k<n}M_k-\sum_{k<n}r_k,\quad M_k=\bigl\{\sigma(Y^{\mathrm E}_k)-\sigma(Y_k)\bigr\}\Delta W_k-\tfrac12g(Y_k)\bigl((\Delta W_k)^2-h\bigr).
+\]
+$M_k$はマルチンゲールの差で、$g$は有界だから$\E M_k^2\le2K^2h\,\E D_k^2+Ch^2$。$d_n=\E\max_{k\le n}D_k^2$とおく。3つの和をそれぞれ評価する。第1の和はコーシー・シュワルツの不等式より$\E\max\le Th\sum K^2\E D_k^2$。第2はドゥーブの不等式より$4\sum\E M_k^2$。第3はコーシー・シュワルツの不等式より$\E\max\le n\sum\E r_k^2\le N^2Ch^3=CT^2h$。合わせて$d_n\le C_1h\sum_{k<n}d_k+C_2h$。帰納法で$d_n\le C_2h(1+C_1h)^n\le C_2e^{C_1T}h$。三角不等式で(b)が出る。
+\end{proof}
+
+\noindent (b)は次数$1/2$以上という主張で、実際の次数がもっと良いかはこの定理からは分からない。(a)の形は、伊藤型のドリフトが$\beta$の方程式のミルシュタイン法に余り$r_n$を加えたものである。$\beta h$の$\tfrac12g h$がストラトノビッチ型の補正である。\textbf{伊藤型の方程式$\dd X=b\,\dd t+\sigma\,\dd W$にホイン法を使うと、$b$を$b+\tfrac12g$に変えた別の方程式の解に近づく。}
+
+\noindent\textbf{例（$\dd X=X\,\dd W$）。}$b=0$、$\sigma=x$では$\tilde Y=Y(1+\Delta)$で
+\[
+Y_{n+1}=Y_n+\frac{Y_n+Y_n(1+\Delta)}2\Delta=Y_n\Bigl(1+\Delta+\frac{\Delta^2}2\Bigr).
+\]
+$\E Y_N=(1+h/2)^N\to e^{T/2}$で、伊藤型の解の平均$1$ではなく、ストラトノビッチ型の解$e^{W_t}$の平均に近づく。$T=1$、$h=1/16$では$(1+1/32)^{16}=1.6362$である。$\sigma=x$は有界でないので\cref{thm:10-heun}の対象外だが、この更新は$\dd X=\tfrac12X\,\dd t+X\,\dd W$のミルシュタイン法と同じ式で、\cref{thm:10-milstein}の仮定をみたすので、次数$1$で$e^{W_t}$に収束する。ホイン法を伊藤型の方程式に使いたいときは、先にドリフトを$b-\tfrac12g$に直してから使う。
+
+\section{線形の試験方程式と安定性}\label{sec:10-stab}
+
+長い時間の振る舞いは、もっとも簡単な線形の方程式で調べる。
+\begin{equation}\label{eq:10-test}
+\dd X=\lambda X\,\dd t+\mu X\,\dd W,\qquad X_0=\xi,
+\end{equation}
+$\lambda,\mu$は複素数の定数、$W$は実数のブラウン運動、$\xi$は$\mathcal F_0$-可測で$0<\E\abs\xi^2<\infty$とする。常微分方程式では「$x'=\lambda x$の解が$0$に近づくか（$\operatorname{Re}\lambda<0$）」を調べ、大きい$\abs\lambda$で陽的な方法が壊れる（硬い方程式）。確率の場合は、「$0$に近づく」の意味が複数ある。
+
+\begin{teigi}[平均二乗安定とほとんど確実な安定]\label{def:10-stab}
+過程$Z$が\emphx{平均二乗安定}（mean-square stable）とは$\E\abs{Z_t}^2\to0$、\emphx{ほとんど確実に安定}（almost surely asymptotically stable）とは$Z_t\to0$（a.s.）となることをいう。
+\end{teigi}
+
+\begin{teiri}[連続時間の安定条件]\label{thm:10-cont}
+上の\cref{eq:10-test}の設定で、解は$X_t=\xi\exp\{(\lambda-\mu^2/2)t+\mu W_t\}$ただ1つで、次が成り立つ。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $\E\abs{X_t}^2=\E\abs\xi^2\,e^{(2\operatorname{Re}\lambda+\abs\mu^2)t}$。平均二乗安定である必要十分条件は$2\operatorname{Re}\lambda+\abs\mu^2<0$。
+\item $\xi\ne0$（a.s.）とする。ほとんど確実に安定である必要十分条件は$\operatorname{Re}(\lambda-\mu^2/2)<0$。
+\item (a)の条件は(b)の条件を含む。
+\end{enumerate}
+\hfill\Shoumei
+\end{teiri}
+\begin{proof}
+式$X_t$を$(t,w)$の関数とみて、実部と虚部に伊藤の公式（\cref{thm:03-multi}）を使うと$\dd X=(\lambda-\mu^2/2+\mu^2/2)X\,\dd t+\mu X\,\dd W$で解である。実部と虚部を2次元の方程式とみると係数は線形なので、\cref{thm:06-main}の一意性が使える。(a) $\abs{X_t}^2=\abs\xi^2e^{2\operatorname{Re}(\lambda-\mu^2/2)t+2(\operatorname{Re}\mu)W_t}$。$\xi$と$W$は独立で、$\E e^{cW_t}=e^{c^2t/2}$。指数は$2\operatorname{Re}\lambda-\operatorname{Re}\mu^2+2(\operatorname{Re}\mu)^2=2\operatorname{Re}\lambda+\abs\mu^2$。
+(b) $\abs{X_t}=\abs\xi e^{\operatorname{Re}(\lambda-\mu^2/2)t+(\operatorname{Re}\mu)W_t}$。$W_t/t\to0$（PR3 系8.9）だから、指数を$t$で割ると$\operatorname{Re}(\lambda-\mu^2/2)$に近づく。負なら$\abs{X_t}\to0$、正なら$\infty$。$0$のときは$\abs{X_t}=\abs\xi e^{(\operatorname{Re}\mu)W_t}$で、$W_t$は原点について対称だから$P(\abs{X_t}\ge\abs\xi)\ge1/2$。a.s.に$0$に近づくなら確率収束するのでこれは起こらない。(c) $\operatorname{Re}(\lambda-\mu^2/2)=\operatorname{Re}\lambda-\tfrac12\{(\operatorname{Re}\mu)^2-(\operatorname{Im}\mu)^2\}\le\operatorname{Re}\lambda+\abs\mu^2/2$。
+\end{proof}
+
+\noindent (c)の逆は成り立たない。$\lambda=1$、$\mu=2$（実数）では$\lambda-\mu^2/2=-1$なので解はa.s.に$0$へ向かうが、$2\lambda+\mu^2=6>0$で2次モーメントは発散する。確率の小さい大きな値が、平均を支配するからである。
+
+\begin{teiri}[オイラー・丸山法の安定条件]\label{thm:10-emstab}
+\cref{eq:10-test}の設定のオイラー・丸山法$Y_{n+1}=Y_n(1+\lambda h+\mu\Delta W_n)$では
+\[
+\E\abs{Y_n}^2=R(h)^n\,\E\abs\xi^2,\qquad R(h)=\abs{1+\lambda h}^2+\abs\mu^2h .
+\]
+平均二乗安定の必要十分条件は$R(h)<1$で、このとき$Y_n\to0$（a.s.）でもある。連続時間が平均二乗安定（$2\operatorname{Re}\lambda+\abs\mu^2<0$）なら、$R(h)<1$は$0<h<h^*=-(2\operatorname{Re}\lambda+\abs\mu^2)/\abs\lambda^2$と同じである。連続時間が平均二乗安定でなければ、どの$h>0$でも$R(h)\ge1$である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$\Delta W_n$は$Y_n$と独立で$\E\Delta W_n=0$、$\E(\Delta W_n)^2=h$だから、$\E\abs{Y_{n+1}}^2=\E\abs{Y_n}^2\,\E\abs{1+\lambda h+\mu\Delta W_n}^2=R(h)\,\E\abs{Y_n}^2$。$R<1$なら$\sum_n\E\abs{Y_n}^2<\infty$で、$\sum\abs{Y_n}^2<\infty$（a.s.）だから$Y_n\to0$。$R(h)-1=h\bigl(2\operatorname{Re}\lambda+\abs\mu^2+h\abs\lambda^2\bigr)$なので、残りは不等式を解くだけである（$2\operatorname{Re}\lambda+\abs\mu^2<0$なら$\lambda\ne0$）。
+\end{proof}
+
+\noindent\textbf{数値例。}$\lambda=-3$、$\mu=2$では$2\lambda+\mu^2=-2<0$で、連続時間は平均二乗安定かつa.s.安定である。$R(h)=1-2h+9h^2$、$h^*=2/9$。$R(0.1)=0.89$（安定）、$R(0.25)=1.0625$（不安定）。刻みを$0.25$から$0.1$にすると、発散が減衰に変わる。$h=0.25$の道はどうなるか。$Y_{n+1}=Y_n(0.25+Z_n)$（$Z_n$は独立な標準正規）で、$\E\abs{0.25+Z}=0.25\{1-2Q(0.25)\}+2\varphi(0.25)$（$Q$は標準正規の上側確率、$\varphi$は密度）。付表より$Q(0.25)=0.4013$、$\varphi(0.25)=e^{-0.03125}/\sqrt{2\pi}$は$0.3867$以下（$e^{-x}\le1-x+x^2/2$）。よって$\E\abs{0.25+Z}\le0.83<1$で、$\sum\E\abs{Y_n}<\infty$となり、$Y_n\to0$（a.s.）。\textbf{2次モーメントは無限に大きくなるのに、ほとんどすべての道は$0$に向かう。}モンテカルロ法で$\E Y_n^2$を推定すると、まれな大きい道を引けないので真の値より小さく出る（\cref{sec:10-num}）。
+
+\subsection{\texorpdfstring{$\theta$法}{theta法}}
+
+硬い方程式に対する対策は、ドリフトを陰的に（次の時刻の値で）評価することである。$\theta\in[0,1]$として
+\begin{equation}\label{eq:10-theta}
+Y_{n+1}=Y_n+\{\theta\lambda Y_{n+1}+(1-\theta)\lambda Y_n\}h+\mu Y_n\,\Delta W_n
+\end{equation}
+を\emphx{$\theta$法}という。$\theta=0$はオイラー・丸山法、$\theta=1$はドリフト陰的オイラー法である。
+
+\begin{teiri}[$\theta$法の平均二乗安定]\label{thm:10-theta}
+\cref{eq:10-test}の設定で$1-\theta\lambda h\ne0$とする。このとき$\E\abs{Y_n}^2=R_\theta^n\E\abs\xi^2$、$R_\theta=\dfrac{\abs{1+(1-\theta)\lambda h}^2+\abs\mu^2h}{\abs{1-\theta\lambda h}^2}$で、$R_\theta<1$は
+\begin{equation}\label{eq:10-thetacond}
+2\operatorname{Re}\lambda+\abs\mu^2+(1-2\theta)\,h\abs\lambda^2<0
+\end{equation}
+と同値である。とくに、連続時間が平均二乗安定のとき、$\theta\ge1/2$ならすべての$h>0$で安定で、$\theta<1/2$なら$h<-(2\operatorname{Re}\lambda+\abs\mu^2)/\{(1-2\theta)\abs\lambda^2\}$で安定である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+解くと$Y_{n+1}=Y_n\{1+(1-\theta)\lambda h+\mu\Delta W_n\}/(1-\theta\lambda h)$なので、\cref{thm:10-emstab}と同じ計算で$R_\theta$を得る。分子から分母を引くと
+\[
+2h\operatorname{Re}\lambda+h\abs\mu^2+h^2\abs\lambda^2\{(1-\theta)^2-\theta^2\}=h\bigl\{2\operatorname{Re}\lambda+\abs\mu^2+(1-2\theta)h\abs\lambda^2\bigr\}.
+\]
+連続時間が安定なら$\operatorname{Re}\lambda<0$で$1-\theta\lambda h\ne0$は自動で成り立つ。
+\end{proof}
+
+\noindent$\theta\ge1/2$の性質は、常微分方程式の\emphx{A安定}（$\operatorname{Re}\lambda<0$なら刻みによらず減衰する）の平均二乗版である。$\theta$法の安定性は\cite{higham2000}で詳しく調べられている。逆向きにも注意がいる。$\theta>1/2$では、連続時間が\textbf{不安定}でも、$h>(2\operatorname{Re}\lambda+\abs\mu^2)/\{(2\theta-1)\abs\lambda^2\}$なら\cref{eq:10-thetacond}が成り立ち、数値解だけが減衰する。たとえば$\lambda=-1$、$\mu=2$、$\theta=1$では$h>2$で減衰するが、真の解の2次モーメントは$e^{2t}$で増える。陰的な方法は安定を与えるが、安定に見えることは正しさの証拠ではない。
+
+\noindent\textbf{雑音の項は陰的にできない。}$\mu\ne0$が実数で、拡散の項も次の値で評価すると$Y_{n+1}=Y_n(1+\lambda h)/(1-\mu\Delta W_n)$となる。$\Delta W_n$の密度は$1/\mu$の近くで正なのに$\int\abs{1-\mu x}^{-1}\dd x=\infty$なので、$Y_0\ne0$、$1+\lambda h\ne0$なら$\E\abs{Y_1}=\infty$である。分母が$0$に近い道がまれに現れ、モーメントを壊す。陰的にするのはドリフトだけである。
+
+\Cref{fig:10-region}は、実数の$\lambda,\mu$について、$x=h\lambda$、$y=h\mu^2$の平面に条件を描いたものである。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=26mm,y=18mm,font=\small]
+\begin{scope}
+\clip (-2.3,0) rectangle (0.7,1.6);
+\fill[bkblue!12] (-2.3,0)--(-2.3,1.6)--(-0.8,1.6)--(0,0)--cycle;
+\fill[bkorange!35] plot[domain=-2:0,samples=60] (\x,{-\x*\x-2*\x})--cycle;
+\draw[very thick,bkblue] (0,0)--(-0.8,1.6);
+\draw[very thick,bkorange] plot[domain=-2:0,samples=60] (\x,{-\x*\x-2*\x});
+\draw[dashed,thick,bkgreen] (0,0)--(0.7,1.4);
+\end{scope}
+\draw[->] (-2.4,0)--(0.85,0) node[right]{$x=h\lambda$};
+\draw[->] (0,0)--(0,1.75) node[above]{$y=h\mu^2$};
+\foreach \x in {-2,-1}{\draw (\x,0.04)--(\x,-0.04) node[below]{$\x$};}
+\draw (-0.04,1)--(0.04,1) node[right]{$1$};
+\node[bkblue] at (-1.65,1.35) {連続時間が平均二乗安定};
+\node[bkorange] at (-1.25,0.35) {オイラー・丸山法が安定};
+\node[bkgreen,right] at (0.35,0.9) {$y=2x$};
+\fill (-0.3,0.4) circle (1.4pt);
+\fill (-0.75,1.0) circle (1.4pt);
+\node[below left] at (-0.3,0.45) {\scriptsize$h=0.1$};
+\node[above right] at (-0.75,1.0) {\scriptsize$h=0.25$};
+\end{tikzpicture}
+\caption{平均二乗安定の領域（実数の係数）。青は連続時間の条件$2x+y<0$、橙はオイラー・丸山法の条件$(1+x)^2+y<1$。橙は青に含まれる。緑の破線$y=2x$の上側は、解がa.s.に$0$へ向かう領域（$x<y/2$）の境界である。2つの点は$\lambda=-3$、$\mu=2$で$h=0.1,0.25$としたもの。}
+\label{fig:10-region}
+\end{figure}
+
+\section{超線形の係数：確率収束とモーメントの発散}\label{sec:10-nonlip}
+
+大域リプシッツでない係数では、第9章の定理が使えない。ここでは、何が壊れて何が保たれるのかを分ける。まず、道ごとの近さは保たれる。
+
+\begin{teiri}[局所リプシッツ係数でのオイラー・丸山法の確率収束]\label{thm:10-prob}
+次を仮定する。(H1) (A)。$b:\R^d\to\R^d$、$\sigma:\R^d\to\R^{d\times m}$は局所リプシッツ連続。(H2) $\xi$は有限な$\mathcal F_0$-可測の確率変数で、$X_0=\xi$の解$X$が$[0,T]$全体で存在する（爆発しない）。このとき、任意の$\varepsilon>0$に対して
+\[
+P\Bigl(\max_{n\le N}\abs{X_{t_n}-Y_n}>\varepsilon\Bigr)\to0\qquad(N\to\infty).\qquad\Shoumei
+\]
+\end{teiri}
+\begin{proof}
+$R>0$をとり、$\pi_R$を半径$R+1$の閉球への射影（リプシッツ定数$1$）とする。$b_R=b\circ\pi_R$、$\sigma_R=\sigma\circ\pi_R$は(H1)より有界で大域リプシッツである。$\xi_R=\pi_R(\xi)$から始まる$(b_R,\sigma_R)$の解を$X^R$（\cref{thm:06-main}）、そのオイラー・丸山法を$Y^R_n$とする。$A=\{\sup_{t\le T}\abs{X_t}\le R\}$の上では$\abs\xi\le R$なので$\xi=\xi_R$である。2組の係数は$\abs x\le R+1$で一致し、そこでリプシッツだから、\cref{lem:06-uniq}（$\rho=T$）より、$X_0=X^R_0$の上で、$\abs X$か$\abs{X^R}$が$R+1$に達する時刻$\tau$まで$X=X^R$である。$A$の上で$\tau<T$なら、連続性より$\abs{X_\tau}=\abs{X^R_\tau}\ge R+1$となって$A$に反する。よって$A$の上で$[0,T]$全体で$X=X^R$。さらに$\max\abs{X^R_{t_n}-Y^R_n}\le\varepsilon'=\min(\varepsilon,1)$なら$\abs{Y^R_n}\le R+1$で$b_R(Y^R_n)=b(Y^R_n)$、同様に$\sigma$も一致するので、帰納法で$Y_n=Y^R_n$。したがって
+\[
+P\bigl(\max\abs{X_{t_n}-Y_n}>\varepsilon\bigr)\le P(A^c)+P\bigl(\max\abs{X^R_{t_n}-Y^R_n}>\varepsilon'\bigr)\le P\Bigl(\sup_{t\le T}\abs{X_t}>R\Bigr)+\frac{C_Rh}{\varepsilon'^2}.
+\]
+最後は\cref{thm:09-strong}とチェビシェフの不等式。$h\to0$の上極限は第1項以下で、$\sup\abs{X_t}$はa.s.に有限だから$R\to\infty$で$0$になる。
+\end{proof}
+
+\noindent 強収束の定理と違い、収束の速さも$L^p$の誤差も何も述べていない。実際、次の例では$L^p$の誤差は発散する。
+\[
+\dd X=-X^3\,\dd t+\dd W,\qquad X_0=0.
+\]
+
+\begin{meidai}[真の解のモーメントは有限]\label{prop:10-truemom}
+(A)（$d=m=1$）のもとで、上の方程式には$[0,\infty)$全体の解があり、すべての$p\ge1$と$T>0$で$\sup_{t\le T}\E\abs{X_t}^p<\infty$。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$b=-x^3$は局所リプシッツ、$\sigma=1$である。$k\ge1$で$V=1+x^{2k}$とすると$LV=-2kx^{2k+2}+k(2k-1)x^{2k-2}$は上に有界だから、定数$c$で$LV\le c\le cV$。\cref{thm:06-khas}より爆発せず、$\E V(X_t)\le e^{ct}V(0)$。$p\le2k$となる$k$をとればよい。
+\end{proof}
+
+\begin{teiri}[オイラー・丸山法のモーメントの発散]\label{thm:10-diverge}
+上の方程式のオイラー・丸山法（$Y_0=0$、$h=T/N$、$T>0$）では、すべての$p>0$で$\E\abs{Y_N}^p\to\infty$（$N\to\infty$）。したがって$\E\abs{X_T-Y_N}^p\to\infty$である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+近似は$Y_{n+1}=Y_n(1-hY_n^2)+\Delta W_n$、$Y_1=\Delta W_0$。事象
+\[
+E_N=\Bigl\{\abs{\Delta W_0}\ge\frac2{\sqrt h}\Bigr\}\cap\bigcap_{n=1}^{N-1}\Bigl\{\abs{\Delta W_n}\le\frac1{\sqrt h}\Bigr\}
+\]
+で考える。\textbf{第1段（最初の蹴り）}。$Z_n=\sqrt h\,\abs{Y_n}$とおくと、$E_N$の上で$Z_1=\sqrt h\abs{\Delta W_0}\ge2$。
+
+\textbf{第2段（二重指数的な増大）}。$Z_n\ge2$なら、$\sqrt h\abs{\Delta W_n}\le1$より$Z_{n+1}\ge Z_n(Z_n^2-1)-1$。$z^3-z^2-z-1$は$z\ge2$で増加し、$z=2$で$1$だから$Z_{n+1}\ge Z_n^2$。帰納法で$Z_n\ge2^{2^{n-1}}$。\Cref{fig:10-blow}がこの仕組みである。
+
+\textbf{第3段（事象の確率）}。$\Delta W_n=\sqrt h\,\zeta_n$（$\zeta_n$は独立な標準正規）と書くと、条件は$\abs{\zeta_0}\ge2/h=2N/T$と$\abs{\zeta_n}\le1/h=N/T$である。$c=2N/T$で$P(\abs{\zeta_0}\ge c)\ge2\int_c^{c+1}\varphi\ge2\varphi(c+1)$（$\varphi$は標準正規の密度）。$P(\abs\zeta>x)\le e^{-x^2/2}$より、残りがすべて成り立つ確率は$1-Ne^{-N^2/(2T^2)}$以上で、大きい$N$では$1/2$以上。独立だから$P(E_N)\ge\varphi(2N/T+1)$。
+
+\textbf{第4段（値が確率に勝つ）}。
+\[
+\E\abs{Y_N}^p\ge\Bigl(\frac{Z_N}{\sqrt h}\Bigr)^{p}P(E_N)\ge h^{-p/2}\,2^{p\,2^{N-1}}\,\varphi\Bigl(\frac{2N}T+1\Bigr).
+\]
+右辺の対数は$p\,2^{N-1}\log2-(2N/T+1)^2/2+O(\log N)$で、第1項が$N$の指数で増えるので無限大に向かう。$\E\abs{X_T}^p<\infty$（\cref{prop:10-truemom}）と$\abs{Y_N}^p\le2^p(\abs{X_T-Y_N}^p+\abs{X_T}^p)$から差のモーメントも発散する。
+\end{proof}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=15mm,y=7mm,font=\small]
+\draw[->] (-3.5,0)--(3.5,0) node[right]{$Y_n$};
+\draw[->] (0,-4.3)--(0,4.3) node[above]{$Y_n(1-hY_n^2)$};
+\draw[dashed,gray] (-3.2,-3.2)--(3.2,3.2);
+\draw[dashed,gray] (-3.2,3.2)--(3.2,-3.2);
+\draw[very thick,bkblue] plot[domain=-2.45:2.45,samples=80] (\x,{\x-0.5*\x*\x*\x});
+\draw[dotted,thick] (2,-4)--(2,4);
+\draw[dotted,thick] (-2,-4)--(-2,4);
+\node[below right] at (2,0) {$\sqrt{2/h}$};
+\node[below left] at (-2,0) {$-\sqrt{2/h}$};
+\node[bkblue,align=center] at (-1.5,-3.6) {$\abs{y}>\sqrt{2/h}$なら\\絶対値が増える};
+\node[align=center] at (1.25,3.2) {$\abs{y}\le\sqrt{2/h}$なら\\絶対値は増えない};
+\end{tikzpicture}
+\caption{ドリフトの1段（雑音を除く）$y\mapsto y(1-hy^2)$（図は$h=1/2$）。$\abs y>\sqrt{2/h}$の外側では、符号を変えながら絶対値が大きくなる。雑音は、まれにこの外側へ点を飛ばす。$h$を小さくすると境目は遠くなり、飛ぶ確率は指数的に小さくなるが、飛んだ後の増え方は二重指数的なので、平均には勝つ。}
+\label{fig:10-blow}
+\end{figure}
+
+\noindent 3つの主張を区別する。(i) 真の解のモーメントは有限である（\cref{prop:10-truemom}）。(ii) 近似は確率収束する（\cref{thm:10-prob}）。(iii) 近似のモーメントは発散する（\cref{thm:10-diverge}）。(ii)と(iii)は矛盾しない。$E_N$の確率は$0$に近づくので、道の収束には影響しないが、値が大きすぎて平均を支配する。期待値の推定（弱収束）や$L^2$誤差には、(iii)が効く。多項式型の一般のドリフトについて、オイラー・丸山法のモーメントが発散することはフッツェンターラー、イェンツェン、クローデンが示した\cite{hutzenthaler2011}（一般の定理は証明しない）。第9章の\cref{cex:09-blow}は雑音なしの場合で、そこでは初期値の広がりが蹴りの役をした。
+
+\section{ドリフトを陰にする}\label{sec:10-implicit}
+
+超線形の発散への対策の1つは、ドリフトを次の時刻の値で評価する\emphx{ドリフト陰的オイラー法}（後退オイラー法）
+\[
+Y_{n+1}=Y_n+b(Y_{n+1})\,h+\sigma(Y_n)\,\Delta W_n
+\]
+である。まず、この方程式が$Y_{n+1}$について解けることが要る。解がないか複数あれば、方法が定まらない。
+
+\begin{teiri}[陰的な1段の可解性]\label{thm:10-implicit}
+次を仮定する。(H1) $b:\R^d\to\R^d$は連続。(H2) 定数$K$があって、すべての$x,y$で$\langle x-y,b(x)-b(y)\rangle\le K\abs{x-y}^2$（\emphx{片側リプシッツ条件}）。(H3) $h>0$、$hK<1$。このとき、すべての$c\in\R^d$に対して$y-hb(y)=c$の解$y$がただ1つあり、写像$c\mapsto y$はリプシッツ定数$1/(1-hK)$で連続である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+2つの解の組$y-hb(y)=c$、$y'-hb(y')=c'$の差に$y-y'$を内積すると、(H2)より$(1-hK)\abs{y-y'}^2\le\langle c-c',y-y'\rangle\le\abs{c-c'}\abs{y-y'}$。(H3)より$\abs{y-y'}\le\abs{c-c'}/(1-hK)$。$c=c'$とおくと一意性が出る。存在。$F(y)=y-hb(y)-c$とする。(H2)より$\langle F(y)-F(0),y\rangle\ge(1-hK)\abs y^2$なので$\langle F(y),y\rangle\ge(1-hK)\abs y^2-\abs{F(0)}\abs y$。$r>\abs{F(0)}/(1-hK)$なら、球面$\abs y=r$の上で正である。半径$r$の閉球で$F$に零点がないとすると、$G(y)=-rF(y)/\abs{F(y)}$は閉球から球面への連続写像になる。ブラウワーの不動点定理（閉球からそれ自身への連続写像には不動点がある\cite{milnor1997}）より$y^*=G(y^*)$となる点があり、$\abs{y^*}=r$。すると$\langle F(y^*),y^*\rangle=-r\abs{F(y^*)}<0$で矛盾する。$d=1$なら、$y-hb(y)$が連続で狭義増加、両端で$\pm\infty$となることと中間値の定理だけでよい。
+\end{proof}
+
+\noindent 解の$c$への依存が連続なので、$Y_{n+1}$は$\mathcal F_{t_{n+1}}$-可測になり、適合した過程になる。たとえば$b=x-x^3$では$(x-y)(b(x)-b(y))=(x-y)^2\{1-(x^2+xy+y^2)\}\le(x-y)^2$で$K=1$、よって$h<1$なら解ける。仮定を1つずつ外すと次のようになる。(H2)だけを外す（$b=x^2$）と、$y-hy^2=c$は$c>1/(4h)$で解がない。(H3)だけを外す（$b=x$、$h=1$、$K=1$）と、左辺が$0$になり$c\ne0$で解がない。(H1)だけを外す（$b=-\operatorname{sign}x$、$K=0$）と、$h=1$で$y+\operatorname{sign}y=1/2$に解がない（$y>0$なら$y=-1/2$、$y<0$なら$y=3/2$で、どちらも矛盾し、$y=0$は左辺が$0$）。
+
+\noindent\textbf{なぜ発散しないか（$-x^3$の場合）。}$y(1+hy^2)=c$の解は$\abs y\le\abs c$をみたすので、$\dd X=-X^3\,\dd t+\dd W$では$\abs{Y_{n+1}}\le\abs{Y_n+\Delta W_n}$。独立性より$\E Y_{n+1}^2\le\E Y_n^2+h$、したがって$\E Y_N^2\le X_0^2+T$で、刻みによらず有界である。陽的な方法と違い、大きな値は次の段で抑えられる。片側リプシッツで多項式増大のドリフトと大域リプシッツな拡散係数のもとで、この方法は次数$1/2$で強収束する\cite{higham2002}（証明は略す）。欠点は、毎段で非線形方程式を解く計算が要ることである。
+
+\section{飼いならしたオイラー法}\label{sec:10-tamed}
+
+陽的なまま発散を防ぐには、ドリフトが大きいときに歩幅を抑えればよい。ドリフトを
+\[
+b_h(x)=\frac{b(x)}{1+\sqrt h\,\abs{b(x)}}
+\]
+に置き換えて$Y_{n+1}=Y_n+b_h(Y_n)h+\sigma(Y_n)\Delta W_n$とする。これを\emphx{飼いならした（tamed）オイラー法}という。$\abs{b_h}\le h^{-1/2}$なので、1段のドリフトの動きは$\sqrt h$以下になる。$\abs b$が小さい所では$b_h\approx b$で、差は$\abs{b-b_h}\le\sqrt h\abs b^2$である。連続時間の補間は$\bar Y_t=\xi+\int_0^tb_h(Y_{\eta(s)})\,\dd s+\int_0^t\sigma(Y_{\eta(s)})\,\dd W_s$とする。
+
+\begin{teiri}[飼いならしたオイラー法の強収束]\label{thm:10-tamed}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item (A)。$\sigma$は大域リプシッツ連続（定数$K$）。
+\item $\langle x-y,b(x)-b(y)\rangle\le K\abs{x-y}^2$。
+\item $\abs{b(x)-b(y)}\le K(1+\abs x^q+\abs y^q)\abs{x-y}$（$q\ge0$）。
+\item $\xi$は$\mathcal F_0$-可測で、すべての$p$で$\E\abs\xi^p<\infty$。
+\end{enumerate}
+このとき、$X_0=\xi$の解$X$があって、すべての$h=T/N$で
+\[
+\E\Bigl[\sup_{t\le T}\abs{X_t-\bar Y_t}^2\Bigr]\le C\,h .
+\]
+$C$は$h$によらない。\ \Shoumei
+\end{teiri}
+
+\noindent この形（$\abs{b_h}$を$h^{-1/2}$で抑える）の定理は\cite{sabanis2013}の系2.3にある（$p$乗の形）。証明を3段に分ける。以下$V_r(x)=(1+\abs x^2)^{r/2}$とする。
+
+\begin{hodai}[解と近似のモーメント]\label{lem:10-tmom}
+\cref{thm:10-tamed}の仮定のもとで、解はただ1つで、すべての$p$で$\sup_{t\le T}\E\abs{X_t}^p<\infty$、$h$に一様に$\sup_{t\le T}\E\abs{\bar Y_t}^p\le C_p$、$\E\sup_{t\le T}(\abs{X_t}^2+\abs{\bar Y_t}^2)<\infty$。\ \Shoumei
+\end{hodai}
+\begin{proof}
+(H3)より$b$は局所リプシッツで、(H2)より$x\cdot b(x)\le K\abs x^2+\abs{b(0)}\abs x\le C V_2(x)$。$\abs\sigma^2\le CV_2$もみたす。$p\ge4$として、$V_p$の勾配は$pV_{p-2}x$、ヘッシアンから$\operatorname{tr}(a\nabla^2V_p)\le p(p-1)V_{p-2}\abs\sigma^2$（$a=\sigma\sigma^\top$）なので
+\[
+LV_p\le pV_{p-2}\Bigl(x\cdot b+\frac{p-1}2\abs\sigma^2\Bigr)\le cV_p .
+\]
+\cref{thm:06-khas}より解は爆発せず$\E V_p(X_t)\le e^{ct}\E V_p(\xi)<\infty$。一意性は\cref{thm:06-local}による。
+
+近似。$\abs{b_h}\le h^{-1/2}$、$\sigma$は1次の増大なので、各$h$では帰納的にすべてのモーメントと区間の中の上限のモーメントが有限である。これがないとグロンウォールの不等式が使えない。$\eta=\eta(s)$と書く。伊藤の公式より
+\[
+\E V_p(\bar Y_t)=\E V_p(\xi)+\E\int_0^t\Bigl\{\nabla V_p(\bar Y_s)\cdot b_h(Y_\eta)+\tfrac12\operatorname{tr}\bigl(a(Y_\eta)\nabla^2V_p(\bar Y_s)\bigr)\Bigr\}\dd s .
+\]
+確率積分は、被積分過程の2乗が可積分なので平均$0$である。括弧の中は$pV_{p-2}(\bar Y_s)\bigl\{\bar Y_s\cdot b_h(Y_\eta)+\tfrac{p-1}2\abs{\sigma(Y_\eta)}^2\bigr\}$以下で、$\bar Y_s=Y_\eta+b_h(Y_\eta)(s-\eta)+\sigma(Y_\eta)(W_s-W_\eta)$だから
+\[
+\bar Y_s\cdot b_h(Y_\eta)=Y_\eta\cdot b_h(Y_\eta)+\abs{b_h}^2(s-\eta)+b_h\cdot\sigma(Y_\eta)(W_s-W_\eta).
+\]
+第1項は$Y\cdot b(Y)/(1+\sqrt h\abs b)\le CV_2(Y_\eta)$（分母は$1$以上で、分子は上に$CV_2$で抑えられる）。第2項は$h^{-1}\cdot h=1$以下。第3項は$h^{-1/2}\abs{\sigma(Y_\eta)}\abs{W_s-W_\eta}$以下。ここが飼いならしの効く所である。よって$\Gamma=V_2(Y_\eta)+\abs{\sigma(Y_\eta)}^2+h^{-1/2}\abs{\sigma(Y_\eta)}\abs{W_s-W_\eta}$として、括弧は$CV_{p-2}(\bar Y_s)\Gamma$以下。ヤングの不等式より$V_{p-2}\Gamma\le V_p+C\Gamma^{p/2}$。$Y_\eta$と$W_s-W_\eta$は独立で$\E\abs{W_s-W_\eta}^{p/2}\le Ch^{p/4}$なので、$h^{-p/4}$は打ち消されて$\E\Gamma^{p/2}\le C\bigl(1+\E\abs{Y_\eta}^p\bigr)$。$u(t)=\sup_{s\le t}\E V_p(\bar Y_s)$とおけば$u(t)\le\E V_p(\xi)+C\int_0^t(1+u(s))\,\dd s$で、$u$は有界だから\cref{lem:06-gronwall}より$h$に一様な上界を得る。小さい$p$は$p\ge4$の場合から出る。
+
+上限。$\abs{X_t}\le\abs\xi+\int_0^T\abs{b(X_s)}\dd s+\sup_{t\le T}\abs{\int_0^t\sigma(X)\,\dd W}$で、$b$は多項式増大、\cref{lem:06-mom}より右辺は2乗可積分。$\bar Y$も$\abs{b_h}\le\abs b$なので同じ。
+\end{proof}
+
+\begin{proof}[\cref{thm:10-tamed}の証明]
+$e=X-\bar Y$、$\Delta\sigma_s=\sigma(X_s)-\sigma(Y_{\eta(s)})$とする。伊藤の公式より
+\[
+\abs{e_t}^2=\int_0^t\Bigl\{2e_s\cdot\bigl(b(X_s)-b_h(Y_{\eta(s)})\bigr)+\abs{\Delta\sigma_s}^2\Bigr\}\dd s+M_t,\qquad M_t=2\int_0^te_s^\top\Delta\sigma_s\,\dd W_s .
+\]
+差を$b(X_s)-b_h(Y_\eta)=\{b(X_s)-b(\bar Y_s)\}+a_s+c_s$、$a_s=b(\bar Y_s)-b(Y_\eta)$、$c_s=b(Y_\eta)-b_h(Y_\eta)$と分ける。(H2)より第1の組の内積は$K\abs{e}^2$以下、$2e\cdot(a+c)\le\abs e^2+2\abs a^2+2\abs c^2$。(H1)より$\abs{\Delta\sigma}^2\le2K^2(\abs e^2+\abs{\bar Y_s-Y_\eta}^2)$。合わせて、定数$C_0$と$R_s=C_0(\abs{a_s}^2+\abs{c_s}^2+\abs{\bar Y_s-Y_\eta}^2)$で
+\begin{equation}\label{eq:10-e2}
+\abs{e_t}^2\le\int_0^t\bigl(C_0\abs{e_s}^2+R_s\bigr)\dd s+M_t .
+\end{equation}
+\textbf{余りの大きさ}。\cref{lem:10-tmom}と$\abs{b_h}\le\abs b$、独立性より$\E\abs{\bar Y_s-Y_\eta}^8\le Ch^4$。(H3)とヘルダーの不等式、モーメントの有界性から$\E\abs{a_s}^4\le Ch^2$。$\abs{c_s}\le\sqrt h\abs{b(Y_\eta)}^2$より$\E\abs{c_s}^4\le Ch^2$。よって$\E R_s^2\le Ch^2$。
+
+\textbf{第1段（各時刻の4次モーメント）}。$(\abs e^2)^2$に伊藤の公式を使う。$\dd\abs e^4=2\abs e^2\,\dd\abs e^2+\dd\langle\abs e^2\rangle$で、$\dd\langle\abs e^2\rangle\le4\abs e^2\abs{\Delta\sigma}^2\dd t$。モーメントはすべて有限なので、確率積分の平均は$0$である。$\abs e^2R\le\tfrac12\abs e^4+\tfrac12R^2$と$\abs{\Delta\sigma}^2$の評価を使うと、$w(t)=\E\abs{e_t}^4$は
+\[
+w(t)\le C\int_0^t\bigl\{w(s)+h^2\bigr\}\dd s .
+\]
+$w$は有界だから\cref{lem:06-gronwall}より$w(t)\le Ch^2$。
+
+\textbf{第2段（上限）}。\eqref{eq:10-e2}の両辺の$\sup$をとると、$\E\sup_{t\le T}\abs{e_t}^2\le\int_0^T(C_0\E\abs{e_s}^2+\E R_s)\,\dd s+\E\sup\abs{M_t}$。第1段より$\E\abs{e_s}^2\le\sqrt{w(s)}\le Ch$、$\E R_s\le Ch$。最後の項は、\cref{lem:06-mom}より
+\[
+\E\sup\abs{M_t}\le\bigl(\E\sup M_t^2\bigr)^{1/2}\le\Bigl(16\int_0^T\E\bigl[\abs{e_s}^2\abs{\Delta\sigma_s}^2\bigr]\dd s\Bigr)^{1/2}.
+\]
+コーシー・シュワルツの不等式で$\E[\abs e^2\abs{\Delta\sigma}^2]\le\sqrt{w}\,(\E\abs{\Delta\sigma}^4)^{1/2}$。$\E\abs{\Delta\sigma}^4\le C(w+\E\abs{\bar Y-Y_\eta}^4)\le Ch^2$だから積は$Ch^2$以下で、$\E\sup\abs M\le Ch$。これで$\E\sup\abs{e}^2\le Ch$。
+\end{proof}
+
+\noindent (H2)だけを外すと結論の前提から壊れる。$b=x^3$、$\sigma=0$、$\xi=1$、$T=1$では(H1)、(H3)、(H4)は成り立つが、解は$t=1/2$で爆発し、$X$が$[0,T]$で存在しない。(H3)の多項式増大が必要かどうかは確かめていない。
+
+\noindent\textbf{引用する変形。}フッツェンターラー、イェンツェン、クローデンの飼いならし方は$b(x)/(1+h\abs{b(x)})$で、$b$が$C^1$級で片側リプシッツ、$b'$が多項式増大、$\sigma$が大域リプシッツ、$\xi$がすべてのモーメントをもつとき、すべての$p\ge1$で$\bigl(\E\sup\abs{X_t-\bar Y_t}^p\bigr)^{1/p}\le C_ph^{1/2}$である\cite{hjk2012}。加える誤差は$h\abs b^2$の大きさで、上の$\sqrt h$の形より小さい。別の方法に\emphx{切り落としたオイラー法}（状態を大きさ$h$に応じた半径の球に射影してから係数を評価する）があり、局所リプシッツとハスミンスキー型の条件のもとで強収束することが\cite{mao2015}で示されている（仮定の全体は原論文による。この冊では確かめていない）。
+
+\section{負になってはいけない量：CIR過程}\label{sec:10-cir}
+
+第7章のCIR過程$\dd X=\kappa(\vartheta-X)\,\dd t+\nu\sqrt X\,\dd W$、$X_0=x>0$（$\kappa,\vartheta,\nu>0$）は、解が負にならない（\cref{thm:07-cirex}）。$2\kappa\vartheta\ge\nu^2$なら$0$に到達せず、$2\kappa\vartheta<\nu^2$なら到達する（\cref{thm:07-cirex}。到達しない側と到達する側の境界の分類はPR5 第4章）。ところがオイラー・丸山法は
+\[
+Y_1=x+\kappa(\vartheta-x)h+\nu\sqrt{x}\,\Delta W_0
+\]
+で、$\Delta W_0$は正規分布なので、どんな$h>0$でも$P(Y_1<0)>0$である（\cref{sec:09-strong-cex}）。次の段の$\sqrt{Y_1}$が定義できない。応急の対策には次がある。
+\begin{itemize}
+\item \textbf{絶対値（反射）}：$Y_{n+1}=\abs{Y_n+\kappa(\vartheta-Y_n)h+\nu\sqrt{Y_n}\,\Delta W_n}$。
+\item \textbf{完全な切り落とし}：$Y_{n+1}=Y_n+\kappa(\vartheta-Y_n^+)h+\nu\sqrt{Y_n^+}\,\Delta W_n$（$y^+=\max(y,0)$）。$Y$は負になりうるが、係数には$Y^+$を入れる。金融の模型で比較され、偏りが小さいとされる\cite{lord2010}。
+\end{itemize}
+どちらも値を人工的に直すので偏りが残り、収束の次数は母数による\cite{alfonsi2005}。
+
+もう1つは、変数を$V=\sqrt X$に変えてから陰的に解く方法である。$2\kappa\vartheta\ge\nu^2$なら$X>0$なので、伊藤の公式が使えて
+\begin{equation}\label{eq:10-V}
+\dd V=\Bigl(\frac\alpha V-\beta V\Bigr)\dd t+\frac\nu2\,\dd W,\qquad\alpha=\frac{4\kappa\vartheta-\nu^2}8,\quad\beta=\frac\kappa2
+\end{equation}
+となる（拡散係数は定数になる）。ドリフトを陰にした$V_{n+1}=V_n+(\alpha/V_{n+1}-\beta V_{n+1})h+\frac\nu2\Delta W_n$は、$c=V_n+\frac\nu2\Delta W_n$とおくと$(1+\beta h)V^2-cV-\alpha h=0$の正の根を選ぶことである。
+
+\begin{meidai}[正の値を保つ条件]\label{prop:10-sqrt}
+$h>0$、$\beta>0$とする。どの実数$c$にも$(1+\beta h)v^2-cv-\alpha h=0$の正の根がただ1つあるための必要十分条件は$\alpha>0$、CIR過程では$4\kappa\vartheta>\nu^2$である。このとき
+\[
+V_{n+1}=\frac{c+\sqrt{c^2+4(1+\beta h)\,\alpha h}}{2(1+\beta h)}>0 .\qquad\Shoumei
+\]
+\end{meidai}
+\begin{proof}
+$\alpha>0$なら2根の積$-\alpha h/(1+\beta h)$が負なので、正の根と負の根が1つずつで、正の根は上の式である。$\alpha=0$なら根は$0$と$c/(1+\beta h)$で、$c\le0$では正の根がない。$\alpha<0$で$c=0$なら$v^2=\alpha h/(1+\beta h)<0$で実根がない。
+\end{proof}
+
+\noindent$c=V_n+\frac\nu2\Delta W_n$は$\Delta W_n$が正規分布なのですべての実数の近くの値をとるから、道によらず使うには$\alpha>0$が要る。条件$4\kappa\vartheta>\nu^2$は$0$に到達しないための条件$2\kappa\vartheta\ge\nu^2$より弱い。ただし\eqref{eq:10-V}を伊藤の公式から導けるのは$2\kappa\vartheta\ge\nu^2$の場合で、$\nu^2/4<\kappa\vartheta<\nu^2/2$では、方法は正の値を保つが、何に収束するかは上の導出からは分からない。$b(v)=\alpha/v-\beta v$は$\alpha>0$なら$(0,\infty)$で減少するので、片側リプシッツ（$K\le0$）で\cref{thm:10-implicit}の型に合う。$X_{n}=V_{n}^2$で戻す。収束の速さは母数による\cite{alfonsi2005}。
+
+\noindent\textbf{例（1段）。}$\kappa=1$、$\vartheta=0.2$、$\nu=0.6$、$X_0=0.25$、$h=0.25$、$\Delta W_0=-0.8$。オイラー・丸山法は$0.25-0.0125-0.24=-0.0025$で負になる。平方根の陰解法は$\alpha=0.055$、$c=0.5+0.3\times(-0.8)=0.26$、$V_1=(0.26+\sqrt{0.129475})/2.25=0.2755$、$X_1=V_1^2=0.0759$である。
+
+\section{数値実験}\label{sec:10-num}
+
+次を調べた（計算機を使う。\texttt{python verify/sim\_ch10.py}で再実行できる）。乱数の種は$20261226$で、\texttt{SeedSequence.spawn}で実験ごと・かたまりごとに流れを分けた。同じ実験では、細かい増分を足して粗い増分を作る（共通乱数）。実行環境はPython 3.12.5、NumPy 1.26.4である。
+\begin{enumerate}[label=(\Alph*),leftmargin=*]
+\item \textbf{強次数}：$\dd X=\tfrac X2\,\dd t+\sqrt{1+X^2}\,\dd W$（厳密解$\sinh W_t$）、$T=1$、$h=2^{-3},\dots,2^{-8}$、道$2\times10^5$本。終端の2乗平均平方根の誤差。
+\item \textbf{レヴィ面積}：\cref{thm:10-cc}の例。参照は$h_f=2^{-10}$の「面積を省いた近似」$Z_f$で、粗い近似との2乗誤差の理論値は$(h-h_f)/4$と$h/2-h_f/4$（オイラー・丸山法）。道$2\times10^5$本。
+\item \textbf{安定性}：$\lambda=-3$、$\mu=2$、$h=0.1,0.25$。4段の$\E Y_4^2$を$R(h)^4$と比べる（$10^6$本）。長い時間は別に観察する（$2\times10^5$本）。
+\item \textbf{ホイン法}：$\dd X=X\,\dd W$、$h=1/16$、$10^6$本。
+\item \textbf{超線形}：$\dd X=-X^3\,\dd t+\dd W$。(a) $X_0=3$、$T=1$、$10^5$本。(b) $X_0=1$、参照は$h=2^{-12}$の陰解法、$h=2^{-4},\dots,2^{-9}$、$2\times10^4$本。
+\item \textbf{CIR}：$\kappa=1$、$\vartheta=0.2$、$\nu=0.6$、$X_0=0.05$、$T=1$、$h=2^{-3},\dots,2^{-7}$、$2\times10^5$本。
+\end{enumerate}
+合否の基準は実行の前にスクリプトの冒頭に固定した。内容は次のとおりである。(A) 両対数の傾きがオイラー・丸山法で$0.5\pm0.1$、ミルシュタイン法で$1.0\pm0.1$。(B) 各点で理論値との差が標準誤差の$3.5$倍以内かつ標準誤差が理論値の$5\%$以下。(C) 差が$3.3$倍以内かつ$2\%$以下。(D) $3.5$倍以内かつ$1\%$以下。(E-a) オイラー・丸山法の発散の割合（$\abs{Y}>10^6$）が$h=1/2$で$0.99$以上、$h\le1/8$で$0$、ほかの3法は$0$。(E-b) 傾きが$\sqrt h$型の飼いならしで$0.5\pm0.15$、$h$型で$1.0\pm0.2$。(F) 負の値が出る道の割合がすべての$h$で正、陰解法の$V$が正。
+22項目のうち21項目が合格し、1項目が不合格だった。不合格は(E-a)の$h=1/2$の基準で、割合は$0$だった。$T=1$では$h=1/2$は$2$段しかなく、$3\to-9\to351$で$10^6$に達しない。基準を立てるときに段数を見落とした。理論の誤りではなく、結果を見た後で基準は変えていない。この設定の$\E Y_N^2$は$3.5\times10^5$で、発散の傾向は見える。
+
+\begin{center}\small
+\captionof{table}{実験(A)の2乗平均平方根の誤差と、傾き（括弧は10組の回帰から出した標準誤差）}\label{tab:10-simA}
+\begin{tabular}{lrrrrrr}
+\toprule
+$h$ & $2^{-3}$ & $2^{-4}$ & $2^{-5}$ & $2^{-6}$ & $2^{-7}$ & $2^{-8}$ \\
+\midrule
+オイラー・丸山法 & $0.397$ & $0.271$ & $0.183$ & $0.129$ & $0.0889$ & $0.0630$ \\
+ミルシュタイン法 & $0.222$ & $0.117$ & $0.0602$ & $0.0306$ & $0.0155$ & $0.00776$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+\noindent 傾きはオイラー・丸山法が$0.532$（$0.011$）、ミルシュタイン法が$0.970$（$0.005$）。ミルシュタイン法が$1$より小さいのは、この範囲の$h$では高次の項が残るためと考えられる（定理は$h\to0$の上からの評価で、有限の範囲の傾きを決めない）。実験(B)では10個の点すべてで理論値との差が標準誤差の$1.7$倍以内で、面積を省いた近似の誤差は理論値の$\sqrt{h/4}$に一致した（\cref{fig:10-sim}左）。(C)は$h=0.1$で$0.6294\pm0.0035$（理論値$0.6274$）、$h=0.25$で$1.280\pm0.011$（理論値$1.274$）。(D)は$1.6362\pm0.0020$（理論値$1.6362$）で、伊藤型の解の平均$1$とは大きく違う。
+
+長い時間の観察（基準なし）では、$h=0.25$の$\E Y_n^2$の理論値は$t=10$で$11.3$だが、$2\times10^5$本の標本平均は$0.0008$、$t=20$では理論値$128$に対して$1.3\times10^{-14}$だった。標本平均は、まれな大きい道を引かないので$0$に近づき、真の値を大きく下回る（\cref{fig:10-sim}右）。標本平均が小さいことは、2次モーメントが小さいことの証拠にならない。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{第1版/figs/ch10_sim.pdf}
+\caption{左：2乗平均平方根の誤差と刻み幅。実験(A)の2つの方法と、実験(B)の下限$\sqrt{h/4}$（破線と推定値の点）。右：$\lambda=-3$、$\mu=2$の$\E Y_n^2$。実線は理論値、点は$2\times10^5$本の標本平均。$h=0.25$の理論値は増えるのに標本平均は下がる。}
+\label{fig:10-sim}
+\end{figure}
+
+\begin{center}\small
+\captionof{table}{実験(E-a)：$X_0=3$、$T=1$の発散の割合と$\E Y_N^2$の推定（発散しなかった道だけの平均）。参照値は陰解法$h=2^{-10}$の$\E X_1^2=0.565$（標準誤差$0.002$）}\label{tab:10-simE}
+\begin{tabular}{lrrrr}
+\toprule
+$h$ & $1/2$ & $1/4$ & $1/8$ & $1/16$ \\
+\midrule
+オイラー・丸山法の発散の割合 & $0$ & $0.558$ & $0$ & $0$ \\
+オイラー・丸山法の平均 & $3.5\times10^5$ & $8.7\times10^{10}$ & $0.477$ & $0.520$ \\
+飼いならし（$\sqrt h$型） & $3.87$ & $2.65$ & $1.72$ & $1.16$ \\
+飼いならし（$h$型） & $2.53$ & $1.02$ & $0.689$ & $0.611$ \\
+陰解法 & $0.958$ & $0.739$ & $0.644$ & $0.602$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+\noindent 飼いならした2つの方法と陰解法は発散しないが、粗い刻みでは偏りがある。$\sqrt h$型の偏りはとくに大きい。$h=1/4$のオイラー・丸山法は半分以上の道が$10^6$を超える。$h\le1/8$では発散した道はなかった。しかし正規分布の増分は任意に大きい値をとるので、危険な範囲に入る確率はどの$h$でも$0$ではない。$X_0=0$の場合には、\cref{thm:10-diverge}がこのまれな道だけでモーメントが発散することを示している。(E-b)の傾きは$\sqrt h$型が$0.521$（$0.001$）、$h$型が$0.998$（$0.002$）だった。$\sqrt h$型は\cref{thm:10-tamed}の次数$1/2$と合い、$h$型は加法的雑音で次数$1$になることが観察された（定理は$1/2$次）。
+
+(F)では、オイラー・丸山法で負の値が出る道の割合は$h=2^{-3},\dots,2^{-7}$で$0.322$、$0.314$、$0.283$、$0.244$、$0.209$と、刻みを細かくしてもゆっくりとしか減らなかった。平方根の陰解法の$V$は常に正だった。$\E X_1$（理論値$0.1448$）の偏りは、陰解法で$-0.0092$から$-0.0015$へ、完全な切り落としで$0.0034$から$-0.0005$へ変わった（標準誤差は約$0.0003$）。この設定では完全な切り落としの偏りの方が小さいが、方法の一般的な優劣は言えない。
+
+\Needspace{10\baselineskip}
+\begin{pointbox}[この章で証明したこと、引用したこと]
+\textbf{証明した}：伊藤・テイラー展開の最初の段、ミルシュタイン法の強次数$1$（1次元）、可換な雑音と面積の残り方、基本の例の下界、ホイン法の収束先、線形の安定性、確率収束、$-x^3$の発散、陰解法の可解性、飼いならした$\sqrt h$型の強収束、平方根の陰解法の正値性。\textbf{引用した}：多次元の強次数、一般の下界、超線形の発散の一般形、$h$型の飼いならし、切り落とし法、陰解法の強収束、CIRの境界と収束。\textbf{文献}：高次の方法は\cite{kloeden1992}で扱われる。
+\end{pointbox}
+
+\Needspace{24\baselineskip}
+\begin{summarybox}
+\begin{itemize}
+\item 1次元で$b,\sigma\in C^2$、$b',b'',\sigma',\sigma''$が有界、$g=\sigma\sigma'$がリプシッツ、$\E\abs\xi^4<\infty$なら、ミルシュタイン法$Y_{n+1}=Y_n+bh+\sigma\Delta W+\tfrac12g(\Delta W^2-h)$の強次数は$1$以上。
+\item 多次元では二重積分が要る。$G_{jk}=G_{kj}$（可換）なら$\Delta W$だけで書ける。可換でないと面積$A_{jk}$が残る。$\dd X^2=X^1\,\dd W^2$では、増分だけの近似の2乗誤差は$Th/4$以上。
+\item ホイン法はストラトノビッチ型の解に近づく（$b,\sigma$とその1・2階微分が有界なら次数$1/2$以上）。伊藤型にそのまま使うと別の方程式を解く。
+\item $\lambda X\,\dd t+\mu X\,\dd W$：平均二乗安定は$2\operatorname{Re}\lambda+\abs\mu^2<0$、オイラー・丸山法は$\abs{1+\lambda h}^2+\abs\mu^2h<1$。$\theta\ge1/2$の$\theta$法は、連続時間が安定ならすべての$h$で安定。平均二乗安定とa.s.安定は違う。
+\item 局所リプシッツで爆発しない解には確率収束するが、$-x^3$のドリフトでは$\E\abs{Y_N}^p\to\infty$。
+\item 片側リプシッツ（$hK<1$、$b$連続）なら陰的な1段はただ1つ解ける。
+\item $\sigma$大域リプシッツ、$b$が片側リプシッツで多項式増大、$\xi$がすべてのモーメントをもてば、$b/(1+\sqrt h\abs b)$に飼いならした方法は次数$1/2$で強収束する。
+\item CIRの平方根の陰解法は$4\kappa\vartheta>\nu^2$で常に正。
+\end{itemize}
+\textbf{訳語}：伊藤・テイラー展開（Itô--Taylor expansion）、ミルシュタイン法（Milstein method）、レヴィ面積（Lévy area）、ホイン法（Heun method）、平均二乗安定（mean-square stability）、飼いならしたオイラー法（tamed Euler method）、切り落としたオイラー法（truncated Euler method）、片側リプシッツ条件（one-sided Lipschitz condition）。
+\end{summarybox}
+
+\section{演習}\label{sec:10-ex}
+
+解答はこの章の直後にある。断りがなければ(A)を仮定し、$W$はブラウン運動、$h=T/N$とする。
+
+\begin{enshu}\label{enshu:10-A1}\Nan{A}（目安10分。道具：\cref{eq:10-milstein,thm:10-milstein}）\quad
+$\dd X=\tfrac X2\,\dd t+\sqrt{1+X^2}\,\dd W$、$X_0=0$で、$h=0.25$、$\Delta W_0=0.4$、$\Delta W_1=-0.2$のとき、ミルシュタイン法の$Y_1,Y_2$を求めよ。またこの方法の強収束の次数について何が保証されるか、仮定を確かめて述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:10-A2}\Nan{A}（目安10分。道具：\cref{prop:10-commute}）\quad
+$d=m=2$の次の3つの拡散係数について、可換な雑音かどうかを判定せよ。(i) $\sigma_{\cdot1}=(x_1,0)^\top$、$\sigma_{\cdot2}=(0,x_2)^\top$。(ii) $\sigma_{\cdot1}=(1,0)^\top$、$\sigma_{\cdot2}=(0,x_1)^\top$。(iii) $\sigma_{\cdot k}=B_kx$、$B_1=\operatorname{diag}(1,2)$、$B_2=\begin{pmatrix}0&1\\0&0\end{pmatrix}$。
+\end{enshu}
+
+\begin{enshu}\label{enshu:10-A3}\Nan{A}（目安10分。道具：\cref{thm:10-cont,thm:10-emstab,thm:10-theta}）\quad
+$\dd X=-10X\,\dd t+2X\,\dd W$について、(1) 連続時間が平均二乗安定か。(2) オイラー・丸山法が平均二乗安定になる$h$の範囲。(3) $\theta=1/2$の$\theta$法は$h=1$で安定か。
+\end{enshu}
+
+\begin{enshu}\label{enshu:10-A4}\Nan{A}（目安10分。道具：\cref{sec:10-tamed}）\quad
+$\dd X=-X^3\,\dd t+\dd W$で、$Y_0=4$、$h=1/4$、$\Delta W_0=0$のとき、$Y_1$をオイラー・丸山法、$\sqrt h$型と$h$型の飼いならした方法、ドリフト陰的法でそれぞれ求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:10-B1}\Nan{B}（目安20分）\quad
+$\dd X=\lambda X\,\dd t+\mu X\,\dd W$（$\lambda,\mu$は実数）にミルシュタイン法を使う。$\E Y_n^2=R_M^n\E X_0^2$となる$R_M$を求めよ。$\lambda=-3$、$\mu=2$で$R_M<1$となる$h$の範囲を求め、オイラー・丸山法の範囲と比べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:10-B2}\Nan{B}（目安20分）\quad
+実数の$\lambda,\mu$（$\mu\ne0$）について、\cref{eq:10-test}の解で$\E\abs{X_0}^p<\infty$、$X_0\ne0$（a.s.）とする。$\E\abs{X_t}^p\to0$（$t\to\infty$）となる$p>0$の範囲を求めよ。$\lambda=1$、$\mu=2$ではどうか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:10-B3}\Nan{B}（目安20分）\quad
+$\dd X=-X\,\dd t+X\,\dd W$、$X_0=1$にホイン法\eqref{eq:10-heun}を$b=-x$、$\sigma=x$として使う。$Y_{n+1}/Y_n$を求め、$T$を固定した$h\to0$で$\E Y_N$の極限を求めよ。伊藤型の解の$\E X_T$と比べ、違いの理由を述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:10-B4}\Nan{B}（目安20分）\quad
+CIR過程$\kappa=1$、$\vartheta=0.2$、$\nu=0.6$の平方根の陰解法で、$V_0=0.5$、$h=0.25$、$\Delta W_0=-0.8$のとき$V_1$と$X_1=V_1^2$を求めよ。$\alpha>0$を確かめ、同じ$X_0=0.25$、同じ増分のオイラー・丸山法と比べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:10-B5}\Nan{B}（目安25分）\quad
+$b(x)=x-x^3$のドリフト陰的法の1段$y-hb(y)=c$について、(1) $h<1$ならすべての$c$でただ1つ解けることを示せ。(2) $h=1$では解が一意か。(3) $h=2$で解が3つある$c$を1つ挙げよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:10-C1}\Nan{C}（目安60分。10点）\quad
+$h=T/N$とし、$X=\int_0^TW_s\,\dd s$を考える。$\mathcal G_N=\sigma(\Delta W_n:n<N)$とする。(1) $\E[\int_0^hW_s\,\dd s\mid W_h]$と条件付き分散を求めよ。(2) $\mathcal G_N$-可測で2乗可積分な$Y$の中で$\E(X-Y)^2$を最小にするものと最小値を求めよ。(3) 左端の和$h\sum W_{t_n}$の2乗誤差を求め、(2)と次数を比べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:10-C2}\Nan{C}（目安75分。10点）\quad
+$\dd X=-X^5\,\dd t+\dd W$、$X_0=0$のオイラー・丸山法について、すべての$p>0$で$\E\abs{Y_N}^p\to\infty$（$h=T/N$、$N\to\infty$）を示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:10-C3}\Nan{C}（目安75分。10点）\quad
+$\dd X=-X^3\,\dd t+\dd W$、$X_0=x_0$（定数）の飼いならした方法$Y_{n+1}=f(Y_n)+\Delta W_n$、$f(y)=y-\dfrac{hy^3}{1+h^\gamma\abs y^3}$（$\gamma=1$または$1/2$）を考える。(1) $h\le1$なら$\abs{f(y)}\le\abs y$を示せ。(2) $\E Y_N^2\le x_0^2+T$、$\E Y_N^4\le x_0^4+6T(x_0^2+T)+3T^2$を示せ。(3) 発散するオイラー・丸山法との違いを一言で述べよ。
+\end{enshu}

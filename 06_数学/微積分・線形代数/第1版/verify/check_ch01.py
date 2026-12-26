@@ -155,6 +155,14 @@ for n in (10, 10**6):
     v = math.exp((3 * math.log(n) + n * math.log(0.75)) / n)
     check(f"A4 root value n={n}", (v < 1) if n > 100 else (v > 1), f"v={v:.4f}")
 
+# 15. 演習 A3(3)：sum (-1)^n/n = -log 2
+s = sum((-1) ** n / n for n in range(1, 200001))
+check("A3(3) sum is -log 2", abs(s + math.log(2)) < 1.0 / 200000, f"s={s:.7f}")
+
+# 16. 反例（有界を外す）：x_k=k+1/k, y_k=k で x_k^2-y_k^2 = 2+1/k^2
+ok = all(abs((k + 1 / k) ** 2 - k ** 2 - (2 + 1 / k ** 2)) < 1e-6 for k in range(1, 1000))
+check("x^2 is not uniformly continuous on R (identity)", ok)
+
 print()
 if fails:
     print(f"FAILED: {len(fails)} checks")

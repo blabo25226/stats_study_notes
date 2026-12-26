@@ -341,6 +341,12 @@ for a0_ in (0.05, 0.2):
     check("leak small c", leak_cdf(a0_, 1e-3, 1.0, a0_ + 0.01) > 0.98)
     check("leak large c", leak_cdf(a0_, 200.0, 1.0, 0.9) < 1e-3)
 
+# c a0 が小さいだけでは a0 に集まらない（c=20）。c を止めて a0→0 とすると集まる
+check("leak small c*a0 is not enough", leak_cdf(1e-3, 20.0, 1.0, 0.5) < 1e-3)
+conc = [leak_cdf(a0_, 1.0, 1.0, a0_ + 0.01) for a0_ in (1e-1, 1e-2, 1e-3, 1e-5)]
+check("leak a0 to 0 (c=1)", all(x < y for x, y in zip(conc, conc[1:])) and conc[-1] > 0.99)
+check("leak a0 to 0 (c=20)", leak_cdf(1e-12, 20.0, 1.0, 0.01) > 0.99)
+
 # 系の例題：自明な上界 1/4 は系の上界より小さい
 check("trivial bound", 8 * 801 / 100**2 > 0.25)
 

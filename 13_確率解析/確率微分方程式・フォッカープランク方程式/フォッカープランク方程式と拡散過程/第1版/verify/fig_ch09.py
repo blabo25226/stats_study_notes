@@ -97,15 +97,16 @@ def main():
     rows += [r"\bottomrule", r"\end{tabular}"]
     (FIGS / "ch09_table.tex").write_text("\n".join(rows) + "\n", encoding="utf-8")
 
-    plt.rcParams.update({"font.size": 10, "mathtext.fontset": "cm", "font.family": "serif"})
+    plt.rcParams.update({"font.size": 10, "mathtext.fontset": "cm",
+                         "font.family": ["Yu Mincho", "serif"], "pdf.fonttype": 42})
     fig, ax = plt.subplots(figsize=(5.4, 3.3))
     tt = np.linspace(0, 2, 200)
     styles = {"A": ("-", "o"), "B": ("--", "s")}
     for k, (m0, v0) in CASES.items():
         ls, mk = styles[k]
-        ax.semilogy(tt, exact(tt, m0, v0) / exact(0, m0, v0), "k" + ls, label=f"{k}: exact")
+        ax.semilogy(tt, exact(tt, m0, v0) / exact(0, m0, v0), "k" + ls, label=f"{k}：解析解")
         ax.semilogy(times, [res[k][t] / res[k][0.0] for t in times], "k" + mk,
-                    mfc="none", label=f"{k}: finite volume")
+                    mfc="none", label=f"{k}：有限体積法")
     ax.semilogy(tt, np.exp(-4 * tt), "k:", label=r"$e^{-4t}$")
     ax.set_xlabel(r"$t$")
     ax.set_ylabel(r"$H(t)/H(0)$")
