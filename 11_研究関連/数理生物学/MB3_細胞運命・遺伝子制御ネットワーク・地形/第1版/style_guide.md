@@ -23,4 +23,5 @@
 - 分解速度は $\delta$（mRNA は $\delta_m$、タンパク質は $\delta_p$）。$\gamma$ は摩擦係数だけに使う。
 - 第2章の回路の無次元の変数は $u=x_1/S$、$v=x_2/S$、時間 $\tau=kt$。$a=\alpha/(kS)$、$b=\beta/(kS)$（この章の $a$ は拡散行列ではない）。
 - 第3章：遺伝子の状態 $G$、発現量 $Y$、切り替え率 $\lambda_0,\lambda_1$（定数なら $\alpha,\beta$、$\nu=\alpha+\beta$、$p=\alpha/\nu$）。
+- 第5章：率$k_{AB}$（平均到達時間の逆数）、障壁$\Delta_A=2\{U(x_S)-U(x_A)\}$、切り替えの速さ$\kappa$と指数$V$（第3章と同じ。準ポテンシャル$V_A$とは別）、コミッター$q_\varepsilon$、有限連鎖の遷移率$q_{ij}$。
 - 第4章：地形は (i) $U$、(ii) $\phi_\varepsilon$、(iii) $V_A$ を分ける。定常密度 $p_{\mathrm{ss}}$（または $p$。第3章の $p=\alpha/\nu$ とは別）と定常分布を区別する。雑音の行列 $a$ は第2章の母数 $a$ とは別。

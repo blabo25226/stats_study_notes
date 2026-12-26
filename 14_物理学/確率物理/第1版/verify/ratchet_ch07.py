@@ -253,6 +253,34 @@ def two_temp(a, kappa, T1, T2, f=0.0, K=20, H=24):
     Eu2 = s ** 2 * np.sum(c0 + 2 * c2) * dx
     Q2 = kappa * T2 - kappa ** 2 * Eu2
     d2U = -a * (np.sin(x) + np.sin(2 * x))
-    Eg2 = np.sum((dU ** 2) * c0) * dx + 2 * kappa * s * np.sum(dU * c1) * dx + kappa ** 2 * Eu2
+    Eg2 = np.sum(((dU + f) ** 2) * c0) * dx + 2 * kappa * s * np.sum((dU + f) * c1) * dx + kappa ** 2 * Eu2
     Q1 = T1 * (np.sum(d2U * c0) * dx + kappa) - Eg2
     return v, Q1, Q2, float(np.abs(c[-1]).max())
+
+
+# ---------- 中心の違う3つのポテンシャルを順に切り替える ----------
+
+
+def three_phase(U0, D, kp, km=0.0, K=24):
+    """V_j = U0 cos(x - 2 pi j/3) を率 kp で j -> j+1、率 km で j -> j-1 と切り替える。定常の平均の速度を返す。"""
+    n = np.arange(-K, K + 1)
+    N = len(n)
+    M = 8 * K
+    x = 2 * np.pi * np.arange(M) / M
+    I = np.eye(N)
+    A = np.zeros((3 * N, 3 * N), complex)
+    bs = [U0 * np.sin(x - 2 * np.pi * j / 3) for j in range(3)]
+    for j in range(3):
+        bh = np.fft.fft(bs[j]) / M
+        G = -(1j * n)[:, None] * bh[(n[:, None] - n[None, :]) % M] - D * np.diag(n.astype(float) ** 2)
+        A[j * N:(j + 1) * N, j * N:(j + 1) * N] = G - (kp + km) * I
+        for src, k in (((j - 1) % 3, kp), ((j + 1) % 3, km)):
+            A[j * N:(j + 1) * N, src * N:(src + 1) * N] += k * I
+    rhs = np.zeros(3 * N, complex)
+    A[K] = 0
+    for j in range(3):
+        A[K, j * N + K] = 2 * np.pi
+    rhs[K] = 1
+    ph = np.linalg.solve(A, rhs)
+    E = np.exp(1j * np.outer(x, n))
+    return float(sum(np.sum(bs[j] * (E @ ph[j * N:(j + 1) * N]).real) for j in range(3)) * 2 * np.pi / M)

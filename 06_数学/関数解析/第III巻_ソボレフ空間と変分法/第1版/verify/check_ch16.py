@@ -234,4 +234,30 @@ true(sm.limit((s**2 / 4 - sm.Rational(1, 2)), s, sm.oo) == sm.oo, "gauss W")
 Phi = sm.sqrt(1 + s**2)
 true(sm.limit(sm.diff(Phi, s) ** 2 / 4 - sm.diff(Phi, s, 2) / 2, s, sm.oo) == sm.Rational(1, 4), "a=1 W")
 
+# 本文の追加の例: 折れ線の H^1 ノルム、sin の列の距離
+close(I(lambda s: min(s, 1 - s) ** 2, 0, 1, [0.5]) + 1.0, 13 / 12)
+close(I(lambda s: (np.sin(3 * s) - np.sin(5 * s)) ** 2, 0, pi), pi)
+# フーリエ変換の例（求積と閉じた式）
+for xi in (0.3, 2.0, 7.0):
+    close(I(lambda s: np.cos(s * xi), -1, 1) / np.sqrt(2 * pi), np.sqrt(2 / pi) * np.sin(xi) / xi)
+    close(2 * quad(lambda s: np.exp(-s), 0, np.inf, weight="cos", wvar=xi)[0] / np.sqrt(2 * pi),
+          np.sqrt(2 / pi) / (1 + xi * xi), 1e-7)
+# 長方形の最良定数: 差分行列の固有値
+for a_, b_ in ((1, 1), (2, 1)):
+    n_ = 40
+    vals = []
+    for L_ in (a_, b_):
+        hL = L_ / n_
+        T_ = (2 * np.eye(n_ - 1) - np.eye(n_ - 1, k=1) - np.eye(n_ - 1, k=-1)) / hL**2
+        vals.append(np.linalg.eigvalsh(T_)[0])
+    close(sum(vals) ** -0.5, 1 / (pi * np.sqrt(a_**-2 + b_**-2)), 1e-3, "rect")
+# H^{-1} の振動する右辺: -w'' = sin(m pi x) を差分で解く
+for m_ in (1, 4, 9):
+    b_ = h * np.sin(m_ * pi * h * np.arange(1, N))
+    w_ = np.linalg.solve(K, b_)
+    close(np.sqrt(w_ @ K @ w_), 1 / (np.sqrt(2) * m_ * pi), 2e-3, "dual osc")
+# 単位円板の r^{|m|} e^{i m theta} のエネルギー
+for m_ in (1, 3, 8):
+    close(2 * pi * I(lambda s: 2 * m_**2 * s ** (2 * m_ - 1), 0, 1), 2 * pi * m_)
+
 print("check_ch16: all", count, "assertions passed")
