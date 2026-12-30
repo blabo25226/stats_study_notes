@@ -92,7 +92,7 @@ fig, ax = plt.subplots(figsize=(4.6, 2.4))
 ax.plot(w, norm.pdf(w, EW, s), color="C3", label=r"順の仕事 $P_F(w)$")
 ax.plot(w, norm.pdf(w, -EW, s), "--", color="C0", label=r"逆の仕事の符号を変えた $P_R(-w)$")
 ax.axvline(0, color="0.4", lw=0.8)
-ax.annotate(r"交点 $w=\Delta F=0$", (0, norm.pdf(0, EW, s)), (-15.5, 0.085), fontsize=8,
+ax.annotate(r"交点 $w=\Delta F=0$", (0, norm.pdf(0, EW, s)), (0.8, 0.119), fontsize=8,
             arrowprops={"arrowstyle": "->", "lw": 0.7})
 ax.set_xlabel(r"仕事 $w$（$k_BT$）")
 ax.set_ylabel("密度")

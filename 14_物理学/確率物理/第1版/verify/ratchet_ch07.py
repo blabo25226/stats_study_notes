@@ -102,21 +102,6 @@ def saw(x, alpha, U0):
     return np.where(y < alpha, U0 * y / alpha, U0 * (1 - y) / (1 - alpha))
 
 
-def saw(x, alpha, U0):
-    """のこぎり形（L=1）。0 で最低、alpha で最高 U0。"""
-    y = np.mod(x, 1.0)
-    return np.where(y < alpha, U0 * y / alpha, U0 * (1 - y) / (1 - alpha))
-
-
-def flash_input(alpha, s, U0, shift=0.0, kT=1.0):
-    """1周期の入力仕事 E[U(点ける位置)] - k_BT（L=1、点ける直前の位置は shift + sZ）。"""
-    f = lambda z: float(saw(shift + s * z, alpha, U0)) * np.exp(-z * z / 2) / np.sqrt(2 * np.pi)
-    kinks = sorted({(j + a - shift) / s for j in range(-12, 13) for a in (0.0, alpha)
-                    if abs((j + a - shift) / s) < 9})
-    pts = [-9] + kinks + [9]
-    return sum(quad(f, a, b)[0] for a, b in zip(pts[:-1], pts[1:])) - kT
-
-
 def _spread(alpha, U0, load=0.0, m=40):
     """点いている谷で釣り合った位置の広がりの求積点（L=1、k_BT=1）。負荷 load=fL/k_BT があると、点いている間の
     傾きは上りが U0/alpha+load、下りが U0/(1-alpha)-load になり、正の側の長さ r と負の側の長さ l はその逆数。

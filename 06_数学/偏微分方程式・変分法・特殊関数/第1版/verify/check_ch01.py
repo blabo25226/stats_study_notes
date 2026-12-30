@@ -1,4 +1,5 @@
-"""第1章（1階偏微分方程式と特性曲線）の検算。乱数は使わない。不一致なら AssertionError で非0終了。"""
+"""第1章（1階偏微分方程式と特性曲線）の検算。乱数は使わない。不一致なら AssertionError で非0終了。
+figure を付けて実行すると、図 figs/ch01_upwind.pdf も作り直す。"""
 import numpy as np
 import sympy as sp
 from scipy.integrate import quad, dblquad, solve_ivp
@@ -278,8 +279,58 @@ def numerics():
     return rk, ork, up, oup
 
 
+def upwind_stability(N=100, T=4.0):
+    """風上差分の正常な例（max nu <= 0.5）と、条件 nu <= 1 を破った失敗例（max nu 約2）。"""
+    b = lambda z: 1 + 0.5*np.sin(z)
+    dx = 2*np.pi/N
+    xx = dx*np.arange(N)
+    z, n = xx.copy(), 8000
+    h = -T/n
+    for _ in range(n):
+        k1 = b(z); k2 = b(z + h*k1/2); k3 = b(z + h*k2/2); k4 = b(z + h*k3)
+        z = z + h*(k1 + 2*k2 + 2*k3 + k4)/6
+    ref = np.sin(z)
+    out = []
+    for c in (0.5, 2.0):
+        M = int(np.ceil(1.5*T/(c*dx)))
+        nu = b(xx)*(T/M)/dx
+        U = np.sin(xx)
+        for _ in range(M):
+            U = U - nu*(U - np.roll(U, 1))
+        out.append((nu.max(), U))
+    (nu1, U1), (nu2, U2) = out
+    print("stability: max nu %.3f max|U| %.3f, max nu %.3f max|U| %.1f"
+          % (nu1, np.abs(U1).max(), nu2, np.abs(U2).max()))
+    assert nu1 <= 0.5 and np.abs(U1).max() <= 1
+    assert 1.9 < nu2 < 2 and np.abs(U2).max() > 10
+    return xx, ref, out
+
+
+def figure():
+    import pathlib
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    xx, ref, out = upwind_stability()
+    fig, ax = plt.subplots(1, 2, figsize=(7.0, 2.6))
+    for axis, (nu, U) in zip(ax, out):
+        axis.plot(xx, U, color="C0", lw=1.2, label="upwind")
+        axis.plot(xx, ref, "k--", lw=1.0, label="reference")
+        axis.set_title(r"$\max\,\nu_j=%.2f$" % nu, fontsize=10)
+        axis.set_xlabel("$x$")
+    ax[0].set_ylabel("$u(x,4)$")
+    ax[0].legend(fontsize=8)
+    fig.tight_layout()
+    out_path = pathlib.Path(__file__).resolve().parent.parent / "figs" / "ch01_upwind.pdf"
+    fig.savefig(out_path, metadata={"CreationDate": None})
+
+
 if __name__ == "__main__":
-    for f in (transport, linear, quasilinear, burgers, weak, continuity, pgf, age, duality, numerics):
+    import sys
+    for f in (transport, linear, quasilinear, burgers, weak, continuity, pgf, age, duality, numerics,
+              upwind_stability):
         f()
         print("ok", f.__name__)
+    if len(sys.argv) > 1 and sys.argv[1] == "figure":
+        figure()
     print("すべて通過")

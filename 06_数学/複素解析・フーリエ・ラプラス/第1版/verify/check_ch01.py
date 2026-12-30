@@ -185,7 +185,8 @@ def check_harmonic_and_mobius():
     equal(sp.Abs(x+1+sp.I*y)**2-sp.Abs(x-1+sp.I*y)**2, 4*x)
     for theta in [math.pi/3, math.pi, 5*math.pi/3]:
         point = cmath.exp(1j*theta)
-        boundary = 1j/math.tan(theta/2)
+        # theta=pi では cot(theta/2)=0。丸め誤差を避けて 0 を与える。
+        boundary = 0j if theta == math.pi else 1j/math.tan(theta/2)
         close((1+point)/(1-point), boundary)
         inside = point*(1-1e-8)
         root = cmath.sqrt((1+inside)/(1-inside))
@@ -204,9 +205,56 @@ def check_harmonic_and_mobius():
                 close(answer**n, point**m)
 
 
+def check_remaining_claims():
+    z, w = sp.symbols("z w")
+    n = sp.symbols("n", integer=True, positive=True)
+
+    # 定理の境界の例: 差商の恒等式と、有限部分和が r→1 で調和和に近づくこと。
+    r = sp.symbols("r", positive=True)
+    for degree in range(1, 7):
+        quotient = sum((1-r**k)/sp.Integer(k*k) for k in range(1, degree+1))/(1-r)
+        series = sum(sum(r**j for j in range(k))/sp.Integer(k*k) for k in range(1, degree+1))
+        equal(sp.cancel(quotient-series), 0)
+        equal(series.subs(r, 1), sum(sp.Rational(1, k) for k in range(1, degree+1)))
+
+    # 例題 1.1: 解がそれぞれの帯に入る。
+    for k, low in [(0, 0.0), (1, 2*math.pi)]:
+        angle = 3*math.pi/4 + 2*math.pi*k
+        assert low < angle < low + 2*math.pi
+
+    # 演習 A2: |a_n|^{1/n} → 1/2。
+    equal(sp.limit((1/(n*2**n))**(1/n), n, sp.oo), sp.Rational(1, 2))
+
+    # 演習 B3(1): 係数の行列式、極と無限遠点の行き先。
+    cayley = (z-sp.I)/(z+sp.I)
+    inverse = sp.I*(1+w)/(1-w)
+    equal(sp.Matrix([[1, -sp.I], [1, sp.I]]).det(), 2*sp.I)
+    assert sp.limit(sp.Abs(cayley.subs(z, -sp.I + r)), r, 0) == sp.oo
+    equal(sp.limit(cayley.subs(z, r), r, sp.oo), 1)
+    assert sp.limit(sp.Abs(inverse.subs(w, 1 - r)), r, 0) == sp.oo
+    equal(sp.limit(inverse.subs(w, r), r, sp.oo), -sp.I)
+
+    # 一次分数変換の正規化: z1, z2, z3 の一つが無限遠点の 3 式。
+    a, b, c = sp.Integer(2), sp.Integer(5), sp.Integer(-3)
+    for formula, points in [
+        (lambda t: (b-c)/(t-c), (None, b, c)),
+        (lambda t: (t-a)/(t-c), (a, None, c)),
+        (lambda t: (t-a)/(b-a), (a, b, None)),
+    ]:
+        for point, target in zip(points, (0, 1, sp.oo)):
+            if point is None:
+                value = sp.limit(formula(r), r, sp.oo)
+            elif target == sp.oo:
+                value = sp.oo if sp.limit(sp.Abs(formula(point + r)), r, 0) == sp.oo else None
+            else:
+                value = formula(point)
+            assert value == target, (point, value, target)
+
+
 if __name__ == "__main__":
     check_differentiation()
     check_series_and_exp()
     check_branches()
     check_harmonic_and_mobius()
-    print("M3-1: 恒等式、反例、演習 A4・B3・C2 の検算に合格")
+    check_remaining_claims()
+    print("M3-1: 本文の恒等式・反例・例題と、演習 A1〜A4・B1〜B3・C1・C2 の一部の計算の検算に合格")

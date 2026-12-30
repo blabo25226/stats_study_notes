@@ -221,6 +221,48 @@ joint = 0.5 * 0.8
 close("B1", [joint, 0.5 * 0.5, joint / 0.25], [0.4, 0.25, 1.6], 1e-12)
 close("A2", [math.sqrt(0.95 * 0.05 / 100), math.sqrt(0.91 * 0.09 / 100)], [0.0218, 0.0286], 5e-4)
 
+# ---- K=0 の箱（本文の小さい例）：L^J = prod phi(y_i) * P(tau_J > t_n) ----
+e0 = s.Exact(main, K=0, ymax=40, ufac=1.3, hfac=0.7)
+yk = np.array([1.0, -0.5, 2.0])
+Q0 = s.generator(*main[:4], 0)
+mu0 = s.stationary(*main[:4], 0)
+lhs = e0.loglik(yk)
+rhs = np.sum(-0.5 * (yk / s.OMEGA) ** 2 - math.log(s.OMEGA * math.sqrt(2 * math.pi))) + math.log(
+    mu0 @ expm(3 * s.DT * Q0) @ np.ones(2))
+close("K=0 box", lhs, rhs, 1e-5)
+
+
+# ---- 本文の表の行（保存した結果から作る） ----
+def f2(x):
+    return f"{x:.2f}"
+
+
+def cell(d):
+    return f"{d['med']:.2f} & {d['sd_log']:.2f} & {d['se_log_med']:.2f} & {d['cover']:.2f}（{d['cover_se']:.3f}）"
+
+
+SYM = dict(alpha=r"$\alpha$", beta=r"$\beta$", rho=r"$\rho$", kon=r"$\kon$", koff=r"$\koff$", k="$k$",
+           delta=r"$\delta$", kappa=r"$\kappa$")
+
+
+def table_rows(res):
+    out = {}
+    out["S"] = [f"{SYM[n]}（{v}） & {cell(res['S_main'][n])} \\\\"
+                for n, v in (("alpha", 1), ("beta", 2), ("rho", 12))]
+    for key, name, keys in (("T", "main", (("Tg_main_100", "正規"), ("T_main", "厳密"), ("B_main", "両方"))),
+                            ("SL", "slow", (("Tg_slow", "正規"), ("T_slow", "厳密"), ("B_slow", "両方")))):
+        par = s.MAIN if name == "main" else s.SLOW
+        rows = []
+        for n in s.NAMES:
+            for i, (k_, lab) in enumerate(keys):
+                head = f"{SYM[n]}（{par[n]:g}）" if i == 0 else ""
+                rows.append(f"{head} & {lab} & {cell(res[k_][n])} \\\\")
+            if n != s.NAMES[-1]:
+                rows.append("\\addlinespace[1pt]")
+        out[key] = rows
+    return out
+
+
 # ---- 保存した実験結果との照合（本文の数値） ----
 res_path = HERE / "sim_ch13_result.json"
 if res_path.exists():
@@ -234,6 +276,9 @@ if res_path.exists():
     print(f"SAME: y_s={yS} diff={diff:.4f}")
     body = (HERE.parent / "parts" / "ch13.tex").read_text(encoding="utf-8")
     ok("same-cell number in text", f"${diff:.2f}$" in body)
+    for key, rows in table_rows(res).items():
+        for row in rows:
+            ok(f"table {key} row in text: {row[:40]}", row in body)
     for name in ("main", "slow"):
         ck = res[f"{name}_check"]
         ok(f"F1 {name}", ck["box_change"] < 1e-4)

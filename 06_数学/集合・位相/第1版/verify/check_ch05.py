@@ -68,16 +68,18 @@ assert (closure(A1, O_ex, 3) & A2) == 0 and (A1 & closure(A2, O_ex, 3)) == 0
 # 演習 5.2：連続な道 gamma, eta, zeta の逆像が [0,1] の開集合（端点条件の確認）
 # gamma(t)=1 (t<1), 2 (t=1): pre({1})=[0,1), pre({1,2})=[0,1], pre({1,3})=[0,1)
 # zeta(0)=2, zeta(0<t<1)=1, zeta(1)=3: pre({1})=(0,1), pre({1,2})=[0,1), pre({1,3})=(0,1]
-# 有限のサンプル点で像を確認
-def check_path_map(f_vals, O):
-    # 開集合ごとに逆像が離散的区間の形であることを軽く確認（値は {0,1,2} にシフト）
+# 道は (t=0 の値, 0<t<1 の値, t=1 の値) で表せる。[0,1] で逆像が開であるのは、
+# 端点が逆像に入るなら内部も入るときに限る（点の番号は 0,1,2 が点 1,2,3）
+def check_path_map(start, mid, end, O):
     for U in O:
-        pre = [i for i, v in enumerate(f_vals) if (U >> v) & 1]
-        if U == 0b001:  # {1}
-            assert pre in (list(range(len(f_vals) - 1)), list(range(1, len(f_vals) - 1)))
+        inside = (U >> mid) & 1
+        assert inside or not (U >> start) & 1
+        assert inside or not (U >> end) & 1
 
-check_path_map([0, 0, 0, 1], O_ex)   # gamma
-check_path_map([1, 0, 0, 2], O_ex)   # zeta
+
+check_path_map(0, 0, 1, O_ex)  # gamma
+check_path_map(0, 0, 2, O_ex)  # eta
+check_path_map(1, 0, 2, O_ex)  # zeta
 
 # 定理 prop:05-comp：n=3 の全位相で連結成分が閉かつ空間を分割
 for O in T3:
@@ -145,10 +147,83 @@ for p, q in ((F(-3, 5), F(2, 7)), (F(0), F(1)), (F(10, 3), F(11, 3))):
     r = float(p) + float(q - p) / sqrt(2)
     assert float(p) < r < float(q)
 
-# 定理 thm:05-monotone の反例：f(x)=x ([0,1]), x-1 ((2,3])
+def grid(a, b, m=240, left=True, right=True):
+    pts = [a + (b - a) * F(i, m) for i in range(m + 1)]
+    return pts[(0 if left else 1):(len(pts) if right else -1)]
+
+
+def injective(f, pts):
+    return len({f(t) for t in pts}) == len(pts)
+
+
+def monotone(f, pts):
+    vals = [f(t) for t in sorted(pts)]
+    d = [b - a for a, b in zip(vals, vals[1:])]
+    return all(v > 0 for v in d) or all(v < 0 for v in d)
+
+
+# 定理 thm:05-monotone の反例（連続性を外す）：[0,2] で x (x<1), x-3 (x>=1) は単射で非単調
+P = grid(F(0), F(2))
+g3 = lambda x: x if x < 1 else x - 3
+assert injective(g3, P) and not monotone(g3, P)
+assert not injective(lambda x: x if x < 1 else x - 2, P)  # x-2 では f(0)=f(2) となり反例にならない
+
+# 定理 thm:05-monotone の反例（区間を外す）：[0,1] u (2,3] で x, x-1
+h = lambda x: x if x <= 1 else x - 1
+hinv = lambda y: y if y <= 1 else y + 1
+D = grid(F(0), F(1)) + grid(F(2), F(3), left=False)
+assert injective(h, D) and monotone(h, D)
+assert sorted(map(h, D)) == sorted(set(grid(F(0), F(2), 480)))
+assert all(hinv(h(t)) == t for t in D)
+assert hinv(F(1)) == 1
 for n in (1, 10, 1000):
-    y = 1 + F(1, n)
-    assert (y + 1) > 2  # f^{-1}(1+1/n) = 2+1/n -> 2 != 1
+    assert hinv(1 + F(1, n)) == 2 + F(1, n)  # 逆写像は y=1 で 2 へ近づき 1 へは近づかない
+
+# 演習 5.5(2) の反例：X=[0,1) u [2,3] -> [0,2] は全単射
+X55 = grid(F(0), F(1), right=False) + grid(F(2), F(3))
+f55 = lambda x: x if x < 1 else x - 1
+assert sorted(map(f55, X55)) == grid(F(0), F(2), 480)
+
+# 演習 5.6(3)：q_k=(1/(2 pi k), 0) は S 上、c=1/(2 pi k + pi/2) は 0<c<x_k で sin(1/c)=1
+for k in (1, 7, 50):
+    xk, c = 1 / (2 * pi * k), 1 / (2 * pi * k + pi / 2)
+    assert 0 < c < xk and isclose(sin(1 / xk), 0.0, abs_tol=1e-12) and isclose(sin(1 / c), 1.0, abs_tol=1e-12)
+
+# 演習 5.9(2)：コンパクト性を外す例と、閉集合性を外す例（有理格子で包含と共通部分を確認）
+pts = [(F(i, 4), F(j, 16)) for i in range(-4, 5) for j in range(0, 16 * 12 + 1)]
+K_nc = lambda n, p: (abs(p[0]) == 1 and p[1] >= 0) or (abs(p[0]) <= 1 and p[1] >= n)
+K_ncl = lambda n, p: p[1] <= 1 and (abs(p[0]) == 1 or (abs(p[0]) <= 1 and 0 < p[1] < F(1, n)))
+for K, top in ((K_nc, 13), (K_ncl, 20)):
+    for n in range(1, top):
+        assert all(K(n, p) for p in pts if K(n + 1, p))
+    inter = [p for p in pts if all(K(n, p) for n in range(1, top + 1))]
+    assert inter and all(abs(p[0]) == 1 for p in inter)
+
+# 定理 thm:05-rn-open：折れ線の式は接続点で一致し、Lipschitz 定数 mM をもつ
+poly = [(0.0, 0.0), (1.0, 2.0), (3.0, 1.0), (2.0, -1.0)]
+m_ = len(poly) - 1
+Mx = max(sqrt((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2) for a, b in zip(poly, poly[1:]))
+
+
+def gam(t):
+    k = min(m_, int(t * m_) + 1)
+    return tuple((k - m_ * t) * poly[k - 1][i] + (m_ * t - k + 1) * poly[k][i] for i in range(2))
+
+
+T = [i / 60 for i in range(61)]
+for k in range(m_ + 1):
+    assert all(isclose(gam(k / m_)[i], poly[k][i], abs_tol=1e-12) for i in range(2))
+for s in T:
+    for t in T:
+        a, b = gam(s), gam(t)
+        assert sqrt((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2) <= m_ * Mx * abs(t - s) + 1e-12
+
+# 演習 5.7：回転で S^1 の任意の点を (0,1) へ移せる
+for a in (0.0, 0.7, 2.0, 4.5):
+    th = pi / 2 - a
+    u, w = cos(a), sin(a)
+    assert isclose(cos(th) * u - sin(th) * w, 0.0, abs_tol=1e-12)
+    assert isclose(sin(th) * u + cos(th) * w, 1.0, abs_tol=1e-12)
 
 # 演習 5.3(2)：奇数次多項式の符号確認
 for coeffs in ([1, 0, -2, -5], [-1, 3, 1, 2], [2, -100, 1, -1000]):

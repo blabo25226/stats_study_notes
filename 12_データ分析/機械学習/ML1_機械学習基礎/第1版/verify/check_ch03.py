@@ -294,4 +294,29 @@ close(s1, [.7, .7, .3])
 close(s2, [.1, .1, .9])
 close([l1(s1), l1(s2)], [1.7, 1.1])
 close(np.linalg.eigvalsh(C3)[0], 1 - 2 * np.sqrt(2) / 3)
+# --- 追加の小問と追加の記述 ---
+# 演習 A1(4)(5)
+close(2 * np.sqrt(5) * np.sqrt(2 * np.log(60) / 20), 2.86, 1e-3)
+close(3 * 2 * stats.norm.sf(0.5 / np.sqrt(5 / 20)), 0.952, 1e-3)
+# 演習 A2(3)
+g = A_(2, 1.3) - gram2(.6) @ A_(1.5, 0)
+assert list(np.flatnonzero(np.isclose(np.abs(g), .5))) == [0]
+# 演習 B2(3)：どの z でも中点の凸不等式が破れる
+for z in (-3, 0, .4, 1, 5):
+    for lam in (.3, 1.3):
+        psi = lambda t: .5 * (z - t) ** 2 + lam**2 / 2 * (t != 0)
+        for h in (.1 * lam, lam, 1.4 * lam):
+            close(psi(h / 2) - (psi(0) + psi(h)) / 2, lam**2 / 4 - h**2 / 8)
+            assert psi(h / 2) > (psi(0) + psi(h)) / 2
+# 演習 B4(4)
+C = np.array([[1, .5, .65], [.5, 1, .65], [.65, .65, 1]])
+assert np.linalg.eigvalsh(C)[0] > 0
+close(C[2, :2] @ np.linalg.solve(C[:2, :2], np.ones(2)), 13 / 15)
+close(solve(C, C @ A_(2, 2, 0), 1.0), [4 / 3, 4 / 3, 0])
+# 定義の直後の例
+close(solve(np.eye(1), A_(3), 1.0), [2])
+# 選択後の区間（中心を T_1.5 に替えた場合）
+close((stats.norm.sf(1.5) - stats.norm.sf(3.46)) / stats.norm.sf(1.5), .996, 1e-3)
+close(stats.norm.cdf(3.46) - stats.norm.cdf(-.46), .677, 1e-3)
+
 print("check_ch03: all passed")

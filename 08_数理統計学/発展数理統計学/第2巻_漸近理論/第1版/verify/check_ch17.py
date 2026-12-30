@@ -168,8 +168,46 @@ import pathlib
 res = json.loads(pathlib.Path(__file__).with_name("sim_ch17_result.json").read_text(encoding="utf-8"))
 chk(all(r["ok"] for r in res["rows"]), "sim")
 val = {r["label"]: round(r["p"], 4) for r in res["rows"]}
-for label, want in [("k1 P(Z<=-1)", 0.124), ("k1 P(Z<=1)", 0.805), ("k0 T=10", 0.6795), ("k0 T=100", 0.6873), ("k1 P(Z<=0)", 0.4692),
-                    ("km P(|W|<=1)", 0.4976), ("km P(|W|<=3)", 0.792)]:
+for label, want in [("k1 P(Z<=-1)", 0.125), ("k1 P(Z<=0)", 0.470), ("k1 P(Z<=1)", 0.810),
+                    ("k0 T=10", 0.679), ("k0 T=100", 0.688),
+                    ("km P(|W|<=1)", 0.500), ("km P(|W|<=3)", 0.795)]:
     near(val[label], want, 6e-4, "text " + label)
+rows = {r["label"]: r for r in res["rows"]}
+for c, want in [(-1, 0.125), (0, 0.472), (1, 0.807)]:
+    r = rows[f"k1 P(Z<={c})"]
+    near(r["target"], want, 6e-4, "text exact")
+    chk(abs(r["p"] - r["limit"]) > 8 * r["se"], "limit is off by more than 8 SE")
+for label, want in [("k1 P(Z<=-1)", 0.0023), ("k1 P(Z<=0)", 0.0035), ("k1 P(Z<=1)", 0.0028),
+                    ("k0 T=10", 0.0033), ("k0 T=100", 0.0033),
+                    ("km P(|W|<=1)", 0.0035), ("km P(|W|<=3)", 0.0029)]:
+    near(rows[label]["se"], want, 5e-5, "text se " + label)
+
+# 特性関数の式: u=0 で 1、平均の一致、小さな T の乱数との一致
+from sim_ch17 import cf_q, exact_k1
+
+kap, k, T = 1.0, 1.1, 3.0
+h = 1e-6
+ph = cf_q(np.arange(0, 3) * h, k, kap, T)
+near(abs(ph[0] - 1), 0, 1e-12, "cf(0)")
+EA = T / (2 * kap) - (1 - math.exp(-2 * kap * T)) / (4 * kap**2)
+EX2 = (1 - math.exp(-2 * kap * T)) / (2 * kap)
+near((-3 * ph[0] + 4 * ph[1] - ph[2]).imag / (2 * h), EX2 + 2 * k * EA, 1e-6, "cf mean")
+m, ns = 100000, 600
+dt = T / ns
+phi, sd = math.exp(-kap * dt), math.sqrt((1 - math.exp(-2 * kap * dt)) / (2 * kap))
+x, area = np.zeros(m), np.zeros(m)
+for _ in range(ns):
+    y = phi * x + sd * rng.standard_normal(m)
+    area += 0.5 * dt * (x * x + y * y)
+    x = y
+u0 = 0.4
+near(abs(np.mean(np.exp(1j * u0 * (x * x + 2 * k * area))) - cf_q(np.array([0, u0]), k, kap, T)[1]),
+     0, 0.01, "cf mc")
+
+# D1: 正になる確率
+near(2 * (1 - Phi(1)), 0.317, 5e-4, "D1 prob")
+
+# 吸収のある連鎖: P(n1=2)
+near(0.5**2, 0.25, 0, "absorb")
 
 print("check_ch17: OK", n_ok)

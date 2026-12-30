@@ -1,7 +1,7 @@
-"""第3章の数値実験（相関 rho と、Lasso の予測誤差・支持集合の回復率）。
+"""第3章の数値実験（相関 rho と、Lasso の予測誤差・台の回復率）。
 
 目的：真の変数2つと偽の変数1つからなる組で、偽の変数と各真の変数の相関 rho を動かし、
-      標本内の予測誤差 ||X(b-beta*)||^2/n と、支持集合がちょうど一致する割合を別々に記録する。
+      標本内の予測誤差 ||X(b-beta*)||^2/n と、台がちょうど一致する割合を別々に記録する。
       irrepresentable condition の左辺は 2 rho である。
 設定：n=100, p=30。組を2つ（真の変数は4個、係数はすべて 2）、残り24列は互いに直交。
       X^T X/n が指定どおりになる固定した計画行列を作る（向きはシード 7 で1回だけ決める）。
@@ -170,8 +170,8 @@ def figure(runs):
     import matplotlib.pyplot as plt
     plt.rcParams.update({"font.family": "Yu Gothic", "pdf.fonttype": 42, "font.size": 9})
     fig, ax = plt.subplots(1, 2, figsize=(6.4, 2.7))
-    for a, (k1, k2), title in [(ax[0], ("pe", "pe2"), "標本内の予測誤差"), (ax[1], ("rc", "rc2"), "支持集合の回復率")]:
-        for k, col, mk, lab in [(k1, "#1F4E79", "o", "理論の λ"), (k2, "#B35C00", "s", "Cp 型で選ぶ λ")]:
+    for a, (k1, k2), title in [(ax[0], ("pe", "pe2"), "標本内の予測誤差"), (ax[1], ("rc", "rc2"), "台の回復率")]:
+        for k, col, mk, lab in [(k1, "#1F4E79", "o", "理論の λ"), (k2, "#B35C00", "s", r"$C_p$ 型で選ぶ λ")]:
             v = [np.concatenate([r[rho][k] for r in runs]) for rho in RHOS]
             a.errorbar(RHOS, [x.mean() for x in v], yerr=[2 * se(x) for x in v], color=col, marker=mk, ms=3.5, label=lab, capsize=2)
         a.axvline(0.5, color="#555555", ls="--", lw=0.8)
@@ -179,6 +179,8 @@ def figure(runs):
         a.set_title(title)
         a.set_ylim(bottom=0)
     ax[1].set_ylim(0, 1.02)
+    ax[0].set_ylabel(r"$\|X\Delta\|^2/n$")
+    ax[1].set_ylabel("割合")
     ax[0].legend(frameon=False, loc="center left")
     fig.tight_layout()
     out = pathlib.Path(__file__).resolve().parent.parent / "figs"
