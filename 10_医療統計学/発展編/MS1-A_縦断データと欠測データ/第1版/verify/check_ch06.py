@@ -319,3 +319,25 @@ if FAIL:
     print("FAILED:", FAIL)
     sys.exit(1)
 print("all passed (part 10)")
+
+# ---------- 11. 共変量で予測して埋めるデルタ調整の分散（交差項）と演習の対数 ----------
+pi_h, m_h = {1: 0.9, 0: 0.3}, {1: 0.8, 0: 0.2}
+q = sum(0.5 * (1 - pi_h[h]) for h in (0, 1))
+mu_y = 0.5 * (m_h[0] + m_h[1])
+cov = sum(0.5 * (m_h[h] - mu_y) * (1 - pi_h[h] - q) for h in (0, 1))
+check("交差項の共分散", cov, -0.09, 1e-12)
+for d in (0.0, -2.0, 1.5):
+    var = 0.0
+    for h, y, r in itertools.product((0, 1), repeat=3):
+        p = 0.5 * (m_h[h] if y else 1 - m_h[h]) * (pi_h[h] if r else 1 - pi_h[h])
+        phi_if = r * (y - m_h[h]) / pi_h[h] + m_h[h] - mu_y + d * (1 - r - q)
+        var += p * phi_if ** 2
+    formula = (sum(0.5 * m_h[h] * (1 - m_h[h]) / pi_h[h] for h in (0, 1))
+               + sum(0.5 * (m_h[h] - mu_y) ** 2 for h in (0, 1)) + d * d * q * (1 - q) + 2 * d * cov)
+    check(f"予測で埋めるデルタ調整の分散 delta={d}", var, formula, 1e-12)
+check("A2 常用対数", -2 * 0.3010 * 2.3026, -1.386, 5e-4)
+check("B3 常用対数", 2.3026 * (3 * 0.3010 - (0.4771 + 1.0414)), -1.417, 5e-4)
+if FAIL:
+    print("FAILED:", FAIL)
+    sys.exit(1)
+print("all passed (part 11)")
