@@ -8,7 +8,7 @@ tags:
   - 逆問題
 source: AI作成（Claude Fable 5.2）
 created: 2026-12-23
-updated: 2026-12-26
+updated: 2026-12-31
 ---
 
 # 確率的遺伝子発現の数理：CMEから地形・逆問題まで
@@ -835,7 +835,7 @@ $$
 
 【証明】$\mathrm{Cov}(\xi_t,\xi_{t'})=\frac{s^2}{2\vartheta}e^{-\vartheta\lvert t-t'\rvert}$ を $[0,\Delta]^2$ で積分する。$\int_0^\Delta\!\!\int_0^\Delta e^{-\vartheta\lvert t-t'\rvert}dt\,dt'=2\int_0^\Delta(\Delta-u)e^{-\vartheta u}du=\frac{2}{\vartheta^2}(\vartheta\Delta-1+e^{-\vartheta\Delta})$。$\blacksquare$
 
-区間平均 $Z_\Delta/\Delta$ の分散は瞬間値の分散 $s^2/(2\vartheta)$ の $2(\vartheta\Delta-1+e^{-\vartheta\Delta})/(\vartheta\Delta)^2$ 倍で、常に $1$ より小さい。$\vartheta\Delta\gg1$ では $\mathrm{Var}(Z_\Delta)\approx(s^2/\vartheta^2)\Delta$ となり、データから決まるのは $s^2/\vartheta^2$ だけで、$s$ と $\vartheta$ は分離できない。積分観測を瞬間値の観測として扱うと、ノイズを過小に、相関時間を過大に推定する。
+区間平均 $Z_\Delta/\Delta$ の分散は瞬間値の分散 $s^2/(2\vartheta)$ の $2(\vartheta\Delta-1+e^{-\vartheta\Delta})/(\vartheta\Delta)^2$ 倍で、常に $1$ より小さい。$\vartheta\Delta\gg1$ では $\mathrm{Var}(Z_\Delta)\approx(s^2/\vartheta^2)\Delta$ となり、区間1つの分散だけから決まるのは $s^2/\vartheta^2$ だけで、$s$ と $\vartheta$ は分けられない。隣の区間との共分散も使えば分けられる。間に $k-1$ 個の区間をはさむ（$k$ 個先の）区間積分との共分散は $\frac{s^2}{2\vartheta^3}(1-e^{-\vartheta\Delta})^2e^{-(k-1)\vartheta\Delta}$（$k\ge1$）なので、観測誤差がなければ、$k=2$ と $k=1$ の比 $e^{-\vartheta\Delta}$ から $\vartheta$ が、続いて分散から $s$ が決まる（[[SDEの統計的推測と逆問題_案内|SDEの統計的推測と逆問題]]の命題6.11）。ただし $\vartheta\Delta\gg1$ ではこの共分散が分散に比べて小さいので、推定には長いデータが要る。積分観測を瞬間値の観測として扱うと、ノイズを過小に、相関時間を過大に推定する。
 
 **(b) MS2 などの新生RNAシグナル** 遺伝子上を伸長中のポリメラーゼが蛍光を発する。開始事象の計数過程を $R(t)$（強度 $k_{\mathrm{syn}}g(t)$ の二重確率ポアソン過程）、伸長にかかる時間を $T$、ポリメラーゼ1個の蛍光プロファイルを $\kappa(u)$（$0\le u\le T$ に台）とすると
 

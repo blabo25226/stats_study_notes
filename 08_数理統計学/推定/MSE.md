@@ -6,7 +6,7 @@ tags:
   - バイアス分散分解
   - ミニマックス推定量
 created: 2026-10-22
-updated: 2026-12-25
+updated: 2026-12-31
 ---
 
 # MSE
@@ -124,7 +124,7 @@ $$
 a=\frac1{n+\sqrt n},\qquad b=\frac{a^2n}{2(1-an)}=\frac{\sqrt n}{2(n+\sqrt n)},\qquad
 \boxed{T^*=\frac{S+\sqrt n/2}{n+\sqrt n}},\qquad \mathrm{MSE}=b^2=\frac1{4(1+\sqrt n)^2}.
 $$
-$T^*$ は事前分布 $\operatorname{Beta}(\sqrt n/2,\sqrt n/2)$ の事後平均でもあるので、上の十分条件からミニマックス。
+$T^*$ は事前分布 $\operatorname{Beta}(\sqrt n/2,\sqrt n/2)$ の事後平均でもあるので、上の十分条件からミニマックス。リスクが一定のベイズ解がミニマックスになることの証明とこの例は、[[高度数理統計学I_有限標本の最適性_案内|高度数理統計学I]]の系6.19と例題6.4にもある。
 
 **MLEとの比較** $\hat\theta=S/n$ の MSE は $\theta(1-\theta)/n=\{1/4-(\theta-1/2)^2\}/n$。$T^*$ の方が小さいのは
 $$
