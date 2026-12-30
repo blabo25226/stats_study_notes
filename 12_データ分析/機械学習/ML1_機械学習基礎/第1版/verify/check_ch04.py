@@ -3,10 +3,13 @@
 本文の式を別の方法（数値最小化、総当たり、数値積分、有限差分、scikit-learn）で確かめる。
 """
 import itertools
+from pathlib import Path
 
 import numpy as np
 import scipy
 from scipy import integrate, optimize, stats
+
+import sim_ch04
 
 print("numpy", np.__version__, "scipy", scipy.__version__)
 rng = np.random.default_rng(20261226)
@@ -262,4 +265,51 @@ assert gq.min() > 0.1
 # 判定がスコアの符号に合わない反例（eta=1, f=1, c=0）：ヒンジの超過0、誤りの超過1
 assert max(0, 1 - 1) == 0 and np.sqrt(2 * np.log1p(np.exp(-1))) < 1
 assert close(np.log(4) - np.log(5), -.2231, 5e-5)
+# 例題（3つの超過リスク）の固定設定と両方の不等式
+one = (np.array([.8]), np.array([1.0]), np.array([0.0]), np.array([0]))
+a_h, b_h = excess(*one, phi_hin)
+a_l, b_l = excess(*one, phi_log)
+assert close([a_h, b_h, a_l], [.6, .6, .6]) and close(b_l, .1927447570, 1e-9)
+assert a_h <= b_h + 1e-12 and a_l <= np.sqrt(2 * b_l)
+assert f"{np.sqrt(2 * .1927):.4f}" == "0.6208" and f"{np.sqrt(2 * b_l):.4f}" == "0.6209"
+
+# 反例（ニュートン法）: h(t)=sinh t-2t は t>=3 で増加し h(3)>0、絶対値は毎回 h(3) 以上増える
+h = lambda t: np.sinh(t) - 2 * t
+tt = np.linspace(3, 30, 10001)
+assert h(3) > 0 and np.all(np.diff(h(tt)) > 0) and np.all(np.cosh(tt) - 2 > 0)
+prev_b = 3.0
+for bn in seq:
+    assert bn * prev_b < 0 and abs(bn) >= abs(prev_b) + h(3) - 1e-9
+    prev_b = bn
+
+# liblinear は切片にも罰則をかけるので、本文の目的関数と一致しない
+try:
+    from sklearn.linear_model import LogisticRegression
+    X0, y0 = np.zeros((3, 1)), np.array([1, 0, 0])
+    for solver, want in (("lbfgs", -np.log(2)), ("liblinear", -.2865)):
+        m_ = LogisticRegression(C=1.0, solver=solver, tol=1e-12, max_iter=10000).fit(X0, y0)
+        assert close(m_.intercept_[0], want, 1e-3), (solver, m_.intercept_)
+except ImportError:
+    print("sklearn なし: liblinear の確認を省略")
+
+# n-2 で割る流儀: 群1が 0,2、群0が 0 の3点で境界が動く量
+bnd = [.5 - 2 / df * np.log(2) / 1.0 for df in (3, 1)]
+assert close(bnd[0] - bnd[1], (2 - 2 / 3) * np.log(2)) and close(bnd[0] - bnd[1], .924, 5e-4)
+
+# エフロンの A0 と本章の V_Delta の関係（割合が等しいとき A0 = 4 V）
+for D, A0 in ((2, .450), (2.5, .307), (3, .197), (4, .069)):
+    v = integrate.quad(lambda x: np.exp(-D * D / 8) * stats.norm.pdf(x) / np.cosh(D * x / 2), -30, 30)[0]
+    assert close(v, 4 * A_of(D), 1e-8) and close(v, A0, 6e-4)
+
+# 表と数値実験の出力の照合: 表を読み、理論値の全部と、シード101・Delta=2 の欄を実験の関数で再計算する
+tex = (Path(__file__).resolve().parent.parent / "parts" / "ch04.tex").read_text(encoding="utf-8")
+table_block = tex[tex.index(r"\label{tab:04-sim}"):]
+table_block = table_block[:table_block.index(r"\bottomrule")]
+rows = {int(l.split("&")[0]): [c.strip(" \\") for c in l.split("&")[1:]]
+        for l in table_block.splitlines() if l[:1] in "23"}
+assert sorted(rows) == [2, 3] and all(len(r) == 4 for r in rows.values())
+for D, cells in rows.items():
+    assert cells[0] == f"{sim_ch04.theory(D):.3f}"
+ratio, se = sim_ch04.normal_job((2.0, 101))[:2]
+assert rows[2][1] == f"{ratio:.3f} ({se:.4f})", (rows[2][1], ratio, se)
 print("check_ch04: すべて合格")
