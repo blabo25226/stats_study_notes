@@ -152,6 +152,8 @@ def figure():
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
+    plt.rcParams["pdf.fonttype"] = 42
+
     h = 0.005
     a = np.array([1.0, 1.0, 20.0])
     for _ in range(round(TRANS / h)):
@@ -170,7 +172,7 @@ def figure():
     ax[0].set_ylabel(r"$x(t)$")
     ax[1].semilogy(ts, np.linalg.norm(A - B, axis=1), lw=0.9, color="#1F4E79")
     ax[1].semilogy(ts[ts <= 25], 1e-8 * np.exp(0.9056 * ts[ts <= 25]), ls=":", color="black")
-    ax[1].set_ylabel(r"distance")
+    ax[1].set_ylabel("距離", fontfamily="Yu Gothic")
     ax[1].set_xlabel(r"$t$")
     fig.tight_layout()
     out = pathlib.Path(__file__).resolve().parent.parent / "figs" / "ch12_lorenz.pdf"

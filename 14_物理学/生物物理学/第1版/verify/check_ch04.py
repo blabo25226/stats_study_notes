@@ -440,4 +440,62 @@ for N in (5, 12):
     close(np.sort(np.linalg.eigvalsh(M))[1], 4 * math.sin(math.pi / N) ** 2)
 close((4 * math.sin(math.pi / 2000) ** 2) / (4 * math.sin(math.pi / 1000) ** 2), 0.25, 1e-4)
 
+# ---- 密度の使える範囲：p_G/p と exp(N(I-3u^2/2)) ----
+def I_rate(u):
+    x = brentq(lambda x: L(x) - u, 1e-6, 100)
+    return u * x - math.log(math.sinh(x) / x), x
+
+
+for u in (0.05, 0.1):
+    close(I_rate(u)[0], 1.5 * u**2 + 9 / 20 * u**4, 1e-4)
+    close(I_rate(u)[1] / (3 * u) - 1, 3 * u * u / 5, 0.02)  # 力の相対的なずれ
+for N, u in ((40, 0.3), (80, 0.3), (80, 0.5)):
+    r = Fraction(int(round(N * u)))
+    exact_log = math.log(pG(float(r), N) / p_sum(r, N))
+    I, x = I_rate(u)
+    Lp_ = 1 / x**2 - 1 / math.sinh(x) ** 2
+    saddle = N * (I - 1.5 * u * u) + 0.5 * math.log(Lp_) + math.log(u / x) + 1.5 * math.log(3)  # 前の係数まで
+    assert abs(exact_log - saddle) < 2 / N, (N, u, exact_log, saddle)
+close(9 / 20 * 1e4 * 0.2**4, 7.2)
+close(math.exp(1e4 * (I_rate(0.2)[0] - 1.5 * 0.04)), 1.6e3, 0.1)
+
+# ---- 図4.3 左：隣との角がすべて40度 ----
+zz = [(0, 0), (1.213, 0.302), (1.948, 1.313), (3.161, 1.615), (4.285, 1.067)]
+assert all("(%s,%s)" % p in TEX for p in zz[1:])
+ang = [math.degrees(math.atan2(q[1] - p[1], q[0] - p[0])) for p, q in zip(zz, zz[1:])]
+for x, y in zip(ang, ang[1:]):
+    close(abs(y - x), 40, 0.2, rel=False)
+
+# ---- 伸びの寄与と D1 ----
+close(1 - brentq(lambda s: ms(s) - 30 * 50 / 4.14, 0.5, 0.999999), 0.026, 0.03)
+close(30 / 1100, 0.027, 0.02)
+a_d, c_d = 0.5 * math.sqrt(4.14 / 50), 0.001
+close(a_d, 0.1439, 1e-3)
+for (f1, f2), sa, sc in (((1, 4), 1.18, 0.319), ((4, 16), 2.36, 0.080)):
+    X = np.array([[f1**-0.5, -f1], [f2**-0.5, -f2]])
+    cov = np.linalg.inv(X.T @ X)
+    close(math.sqrt(cov[0, 0]), sa, 0.01)
+    close(math.sqrt(cov[1, 1]), sc, 0.01)
+close(2 * 1.178 * 0.001 / a_d, 0.016, 0.03)
+close(2 * 2.356 * 0.001 / a_d, 0.033, 0.02)
+close(0.319 * 0.001 / c_d, 0.32, 0.01)
+for f, ratio_lp in ((4, 1.12), (16, 3.24)):
+    y = a_d * f**-0.5 - c_d * f
+    close((a_d / (y * math.sqrt(f))) ** 2, ratio_lp, 0.01)
+v1 = 1 - brentq(lambda s: ms(s) - 50 / 4.14, 0.5, 0.999999)
+close(v1, 0.1476, 2e-4)
+dlt = []
+for f, num, mod in ((1, 0.14411, 0.14387), (4, 0.07196, 0.07194)):
+    yn = 1 - ext_leg(f * 50 / 4.14)
+    close(yn, num, 1e-4)
+    close(a_d / math.sqrt(f), mod, 1e-4)
+    dlt.append(yn - a_d / math.sqrt(f))
+close(dlt[0] / 0.001, 0.24, 0.02)
+close((v1 - (1 - ext_leg(50 / 4.14))) / 0.001, 3.5, 0.02)
+bias = np.linalg.solve(np.array([[1.0, -1.0], [0.5, -4.0]]), dlt)
+close(bias[0], 0.00027, 0.03)
+close(bias[1], 0.000026, 0.05)
+close(bias[0] / (1.178 * 0.001), 0.23, 0.03)
+close(bias[1] / (0.319 * 0.001), 0.08, 0.06)
+
 print("check_ch04: OK")

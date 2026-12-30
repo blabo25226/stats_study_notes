@@ -47,7 +47,7 @@ s = sp.symbols("x", real=True)
 h = sp.sin(sp.pi * s / 2) ** 2
 L = lambda v: 4 * v * (1 - v)
 for branch in (2 * s, 2 - 2 * s):
-    assert sp.simplify(sp.expand_trig(L(h) - h.subs(s, branch))) == 0
+    assert sp.expand((L(h) - h.subs(s, branch)).rewrite(sp.exp)).simplify() == 0
 p1, p2 = sp.sin(sp.pi / 5) ** 2, sp.sin(2 * sp.pi / 5) ** 2
 assert sp.nsimplify(sp.N(p1 + p2, 50), tolerance=1e-40) == sp.Rational(5, 4)
 assert sp.nsimplify(sp.N(p1 * p2, 50), tolerance=1e-40) == sp.Rational(5, 16)
