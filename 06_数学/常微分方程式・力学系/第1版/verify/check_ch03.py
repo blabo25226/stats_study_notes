@@ -65,7 +65,7 @@ s1, s2, s3 = sp.symbols("s1 s2 s3")
 I3 = sp.integrate(8 * s1 * s2 * s3, (s3, 0, s2), (s2, 0, s1), (s1, 0, t))
 zero(I3 - (t ** 2) ** 3 / 6)
 
-# 例題3.1
+# 例題3.2
 h = r / (1 + r) ** 2
 assert sp.solve(sp.diff(h, r), r) == [1]
 assert h.subs(r, 1) == sp.Rational(1, 4)
@@ -251,5 +251,14 @@ Vv = X ** 2 + Y_ ** 2 + (Zz - S_ - R_) ** 2
 tg = np.linspace(0, 15, 1501)
 bound = Vv[0] * np.exp(-c * tg) + B_ * (S_ + R_) ** 2 / c * (1 - np.exp(-c * tg))
 assert np.all(Vv <= bound + 1e-6)
+
+# 例題3.1：u = exp(t^2) は u = 1 + int 2 s u を等号でみたす
+zero(1 + sp.integrate(2 * s * sp.exp(s ** 2), (s, 0, t)) - sp.exp(t ** 2))
+# 例題3.3：b ごとの解は [0,1] で [0,1/4] に値をとる
+for b in (0.0, 0.3, 0.7):
+    for tt in np.linspace(0, 1, 101):
+        val = sqrt_family(tt, 0.0, b)
+        assert 0 <= val <= 0.25
+        close(deriv(lambda q: sqrt_family(q, 0.0, b), tt), math.sqrt(abs(val)), 1e-5)
 
 print("check_ch03: OK")

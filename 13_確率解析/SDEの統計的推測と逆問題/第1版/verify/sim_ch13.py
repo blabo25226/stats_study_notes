@@ -38,7 +38,9 @@
 （正規の近似が合わない設定を入れるのが目的）。
 
 使い方: python sim_ch13.py  （結果は sim_ch13_result.json、図は ../figs/）
-        python sim_ch13.py posthoc  （結果を見た後に加えた、収束しなかった反復の調査）
+        python sim_ch13.py posthoc  （結果を見た後に加えた、厳密な尤度の収束しなかった反復の調査）
+        python sim_ch13.py posthoc_gauss  （同じく、正規の擬似尤度の収束しなかった反復の調査）
+        python sim_ch13.py figs  （保存した結果から図だけを作り直す）
   並列数は SIM13_WORKERS（既定は10以下）。SIM13_CACHE にフォルダを指定すると1件ずつ保存して再開できる。
   厳密尤度の反復推定があるので、通しの計算は数分では終わらない。保存した結果との照合は check_ch13.py で行う。
 """
@@ -115,15 +117,15 @@ def mirror(th):
     """2次の量が同じ、もう1つの解（命題13.1）。存在しなければ None。"""
     kon, koff, k, delta, kappa = th
     m, b1, b2, c = moments(kon, koff, k, delta)
-    M = kappa * m
+    mY = kappa * m                                     # E Y
     d2, c2 = c * delta, 1 / c
     a_slowc, a_c = kappa ** 2 * b2, kappa ** 2 * b1   # 新しい delta の係数、c*delta の係数
-    odds = -a_c * (c2 * c2 - 1) / M ** 2              # (1-p)/p
-    kap2 = (a_slowc + c2 * a_c) / M
+    odds = -a_c * (c2 * c2 - 1) / mY ** 2             # (1-p)/p
+    kap2 = (a_slowc + c2 * a_c) / mY
     if not (odds > 0 and kap2 > 0):
         return None
     p2 = 1 / (1 + odds)
-    rho2 = M / (kap2 * p2)
+    rho2 = mY / (kap2 * p2)
     return np.array([c2 * p2 * d2, c2 * (1 - p2) * d2, rho2 * d2, d2, kap2])
 
 
@@ -697,6 +699,8 @@ def main():
             res[f"{name}_{key}_unconverged"] = int(sum(o[key]["gmax"] > 0.05 for o in jobs_e))
             res[f"{name}_{key}_notpd"] = int(sum(not o[key]["pd"] for o in jobs_e))
         res[f"{name}_gauss_notpd"] = int(sum(not o["gauss"]["pd"] for o in allg))
+        res[f"{name}_gauss_unconverged"] = int(sum(o["gauss"]["gmax"] > 0.05 for o in allg))
+        res[f"{name}_gauss_unconverged_100"] = int(sum(o["gauss"]["gmax"] > 0.05 for o in jobs_e))
         res[f"{name}_first"] = {k: dict(est=jobs_e[0][k]["est"], se=jobs_e[0][k]["se"], nll=jobs_e[0][k]["nll"])
                                 for k in ("gauss", "exact", "joint")}
         # 比と時間の尺度（alpha,beta,rho）の被覆率：(T) と (B)
@@ -800,7 +804,7 @@ def figures(res):
         ax.set_xscale("log")
         ax.set_ylim(-20, 1)
         ax.set_title(title)
-        ax.set_xlabel("delta")
+        ax.set_xlabel(r"$\delta$")
         from matplotlib.ticker import FixedLocator, NullLocator, FixedFormatter
         ticks = [0.5, 1, 2, 3, 5] if name == "main" else [0.1, 0.3, 1, 2]
         ax.xaxis.set_major_locator(FixedLocator(ticks))
@@ -830,6 +834,7 @@ def figures(res):
         xf = np.linspace(-4, 31, 200)
         axes[row, 1].plot(xf, np.exp(-(xf - m) ** 2 / (2 * v)) / math.sqrt(2 * math.pi * v), color="tab:red", ls="--", label="normal")
         axes[row, 1].set_title("snapshot of 500 cells")
+        axes[row, 1].set_ylabel("fraction of cells")
     axes[1, 0].set_xlabel("time")
     axes[1, 1].set_xlabel("mRNA count")
     axes[0, 1].legend(fontsize=7)
@@ -850,13 +855,12 @@ def at_boundary(est):
     return bool(k / delta > 54.5 or k > 198 or kappa < 0.101 or kappa > 14.9)
 
 
-def refine_job(args):
-    y, truth, fit0 = args
-    f = lambda q: nll_exact(q, y)
-    x = np.log(fit0["est"])
+def refine(f, truth, est, maxiter):
+    """減衰つきニュートン法で続きを最大化し、最後の点で SE と被覆を作り直す。"""
+    x = np.log(est)
     fx = f(x)
     f0 = fx
-    for _ in range(12):
+    for _ in range(maxiter):
         g = num_grad(f, x)
         if np.max(np.abs(g)) < 0.02:
             break
@@ -877,6 +881,80 @@ def refine_job(args):
     out["nll"] = float(fx)
     out["gain"] = float(f0 - fx)
     return out
+
+
+def refine_job(args):
+    y, truth, fit0 = args
+    return refine(lambda q: nll_exact(q, y), truth, fit0["est"], 12)
+
+
+def gauss_job(args):
+    """正規の擬似尤度の当てはめと、勾配の最大成分が 0.05 を超えたときの追加の最大化。"""
+    y, truth = args
+    g = fit_gauss(y, truth, truth)
+    new = refine(lambda q: nll_gauss(q, y), truth, g["est"], 30) if g["gmax"] > 0.05 else None
+    return g, new
+
+
+def at_gauss_edge(est):
+    """nll_gauss の探索範囲の端（母数が 1e3 か 1e-3）にあるか。"""
+    return bool(max(est) > 990 or min(est) < 1.01e-3)
+
+
+def undefined_cover(fits, edge=at_boundary):
+    """探索範囲の端に着いた反復と、SE が出ない反復の数え方を3通りにした被覆率。
+
+    端では数値ヘッセ行列が罰則の値をまたぐので、SE が出た母数の値にも意味がない。
+    out: 含まないと数える。drop: 除く。within: 含むと数える。
+    """
+    cov = np.array([f["cover"] for f in fits], bool)
+    se = np.array([f["se"] for f in fits], float)
+    bnd = np.array([edge(f["est"]) for f in fits])
+    table = {}
+    for j, nm in enumerate(NAMES):
+        und = bnd | np.isnan(se[:, j])
+        hit = int(cov[~und, j].sum())
+        table[nm] = dict(undefined=int(und.sum()), out=hit / len(fits), drop=hit / int((~und).sum()),
+                         within=(hit + int(und.sum())) / len(fits))
+    return table
+
+
+def posthoc_gauss():
+    res = json.loads(RESULT.read_text(encoding="utf-8"))
+    ss = np.random.SeedSequence(SEED).spawn(10)
+    rng = [np.random.default_rng(s) for s in ss]
+    ex = ProcessPoolExecutor(max_workers=int(os.environ.get("SIM13_WORKERS", "0")) or max(1, min(10, os.cpu_count() - 1)))
+    cm = Cache(ex)
+    post = {}
+    for si, (name, par) in enumerate((("main", MAIN), ("slow", SLOW))):
+        r = rng[2 + si]
+        abar = robust(r, lambda: gillespie_frames(r, par, 200)[0])
+        Y = observe(r, par, abar)
+        assert np.allclose(Y[0], res["first_data"][name]["y"])
+        tr = vec(par)
+        out = cm.map(f"GP_{name}", gauss_job, [(Y[i], tr) for i in range(200)], chunksize=2)
+        fits = [g for g, _ in out]
+        merged = [dict(gauss=g if new is None else new) for g, new in out]
+        for R, suf in ((200, ""), (100, "_100")):
+            table = cover_table([dict(gauss=f) for f in fits[:R]], "gauss", NAMES)
+            saved = res[f"Tg_{name}{suf}"]
+            assert all(abs(table[n]["cover"] - saved[n]["cover"]) < 1e-12 for n in NAMES)
+            res[f"{name}_gauss_unconverged{suf}"] = int(sum(f["gmax"] > 0.05 for f in fits[:R]))
+        entry = {}
+        for R in (200, 100):
+            table = cover_table(merged[:R], "gauss", NAMES)
+            entry[str(R)] = dict(
+                unconverged_after=int(sum(o["gauss"]["gmax"] > 0.05 for o in merged[:R])),
+                cover={n: table[n]["cover"] for n in NAMES},
+                med={n: table[n]["med"] for n in NAMES},
+                undefined_after=undefined_cover([m["gauss"] for m in merged[:R]], edge=at_gauss_edge),
+                cover_change_max=float(max(abs(table[n]["cover"] - res[f"Tg_{name}" + ("" if R == 200 else "_100")][n]["cover"])
+                                           for n in NAMES)))
+        post[name] = entry
+        print(name, res[f"{name}_gauss_unconverged"], res[f"{name}_gauss_unconverged_100"], entry, flush=True)
+    ex.shutdown()
+    res["posthoc_gauss"] = post
+    RESULT.write_text(json.dumps(res), encoding="utf-8")
 
 
 def posthoc():
@@ -910,6 +988,8 @@ def posthoc():
                                       for i in inner], default=0.0)),
             cover={n: table[n]["cover"] for n in NAMES},
             med={n: table[n]["med"] for n in NAMES},
+            undefined_before=undefined_cover(fits),
+            undefined_after=undefined_cover([m["exact"] for m in merged]),
         )
         print(name, post[name], flush=True)
     ex.shutdown()
@@ -920,6 +1000,8 @@ def posthoc():
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "posthoc":
         posthoc()
+    elif len(sys.argv) > 1 and sys.argv[1] == "posthoc_gauss":
+        posthoc_gauss()
     elif len(sys.argv) > 1 and sys.argv[1] == "figs":
         figures(json.loads(RESULT.read_text(encoding="utf-8")))
     else:

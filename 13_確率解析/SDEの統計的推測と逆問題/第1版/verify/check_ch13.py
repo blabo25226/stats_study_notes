@@ -79,14 +79,23 @@ close("slow", [m2, b1s, b2s], [6, 6 - 10.8 / 0.91, 144 * 0.25 / 0.91], 1e-9)
 ms = s.mirror(slow)
 close("mirror slow", [ms[3], (ms[0] + ms[1]) / ms[3], ms[4]], [0.3, 10 / 3, 20 / 3], 1e-9)
 # 演習13-A1
-Aa, Ab, M = 4 * b2s, 4 * b1s, 2 * m2
-close("A1 data", [Aa, Ab, M], [158.24, -23.47, 12], 0.01)
+Aa, Ab, mY = 4 * b2s, 4 * b1s, 2 * m2
+close("A1 data", [Aa, Ab, mY], [158.24, -23.47, 12], 0.01)
 S = 0.3 * 158.24 - 1 * 23.47
 close("A1", [S, S / 12, S / (0.3 * 12)], [24.00, 2.0, 6.67], 0.01)
 # 命題13.1(b)の一意性：A_b>0 の例では c>1 の解がない
 th = np.array([0.25, 0.25, 1.0, 1.0, 2.0])
 _, b1x, b2x, cx = s.moments(*th[:4])
 ok("c<1 with B1>0 has no mirror", cx < 1 and b1x > 0 and s.mirror(th) is None)
+
+# ---- 「仮定を外すと」の2組（雑音の自己共分散が指数のとき） ----
+h = np.arange(1, 30)
+term = lambda lam: 4 / 3 * s.gfac(lam * s.W) * np.exp(-lam * s.DT * h)
+for th, gene, noise in (([0.25, 0.25, 1, 1, 2], (0.5, 1.0), 2.0), ([0.5, 0.5, 2, 2, 2], (1.0, 2.0), 0.5)):
+    mean, r = s.autocov_y(np.array(th, float), 30)
+    close("noise example mean", mean, 1.0)
+    close("noise example gene", r[1:], term(gene[0]) + term(gene[1]), 1e-9)
+    close("noise example total", r[1:] + term(noise), term(0.5) + term(1.0) + term(2.0), 1e-9)
 
 # ---- 正規の擬似尤度：テプリッツ行列とカルマンフィルタ ----
 
@@ -303,6 +312,25 @@ if res_path.exists():
     ok("posthoc gmax/gain", max(pm["inner_gmax_after"], ps["inner_gmax_after"]) < 0.01 and pm["inner_gain_max"] < 0.115)
     close("posthoc move", [pm["inner_move_max"], ps["inner_move_max"]], [0.80, 0.013], 0.006)
     close("posthoc cover", [pm["cover"][n] for n in s.NAMES], [0.97, 0.91, 0.83, 0.90, 0.85], 1e-9)
+    # 端に着いた反復の数え方（厳密な尤度・主設定）
+    for key, kk, kap in (("undefined_after", (0.83, 0.865, 0.87), (0.85, 0.885, 0.89)),
+                         ("undefined_before", (0.82, 0.863, 0.87), (0.84, 0.884, 0.89))):
+        u = pm[key]
+        close(f"{key} k", [u["k"][t] for t in ("out", "drop", "within")], kk, 6e-4)
+        close(f"{key} kappa", [u["kappa"][t] for t in ("out", "drop", "within")], kap, 6e-4)
+    # 正規の擬似尤度の失敗の条件と追加の最大化
+    ok("F3 gauss", (res["main_gauss_unconverged_100"], res["main_gauss_unconverged"],
+                    res["slow_gauss_unconverged"], res["slow_gauss_notpd"]) == (38, 65, 30, 17))
+    gm, gs = res["posthoc_gauss"]["main"], res["posthoc_gauss"]["slow"]
+    ok("posthoc gauss counts", (gm["200"]["unconverged_after"], gs["200"]["unconverged_after"]) == (2, 8))
+    close("posthoc gauss cover", [gm["100"]["cover"][n] for n in s.NAMES], [0.92, 0.81, 0.50, 0.84, 0.44], 1e-9)
+    ok("posthoc gauss change", gm["100"]["cover_change_max"] <= 0.02 + 1e-9 and gs["200"]["cover_change_max"] < 1e-9)
+    close("slow gauss cover", [res["Tg_slow_100"][n]["cover"] for n in ("k", "delta", "kappa")], [0.65, 0.67, 0.66], 1e-9)
+    u = gs["200"]["undefined_after"]
+    ok("slow gauss undefined k", u["k"]["undefined"] == 30)
+    close("slow gauss within", [u[n]["within"] for n in ("k", "delta", "kappa")], [0.89, 0.91, 0.895], 6e-4)
+    close("slow gauss drop", [u[n]["drop"] for n in ("k", "delta", "kappa")], [0.87, 0.89, 0.88], 5e-3)
+    ok("exact slow no undefined", all(v["undefined"] == 0 for v in res["posthoc"]["slow"]["undefined_after"].values()))
     close("X med", [res["X_S"][n]["med"] for n in ("alpha", "beta", "rho")], [1.08, 4.8, 21.6], 0.05)
     close("X cover", [res["X_S"][n]["cover"] for n in ("alpha", "beta", "rho")], [0.92, 0.98, 0.95], 0.006)
     close("X pearson", [res["X_S"]["pearson_reject"], res["S_main"]["pearson_reject"]], [0.04, 0.04], 0.005)

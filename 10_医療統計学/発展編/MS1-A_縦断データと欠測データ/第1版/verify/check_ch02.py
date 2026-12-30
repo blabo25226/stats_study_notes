@@ -350,6 +350,56 @@ al_star = num2 / pairs / (den_phi / n_obs)
 close(al_star, 0.466, 1e-3, "MAR alpha*")
 close(mar_root(.8, .2, .9, .3, al_star)[1], 0.534, 1e-3, "MAR mu2")
 
+# ---- 同じ例で、平均と alpha, phi を交互に更新し続けると alpha=0.6, mu2=0.5 ----
+def mar_alpha_step(al):
+    mu = mar_root(.8, .2, .9, .3, al)
+    num = sq = n_ = pr_pairs = 0.0
+    for y1, y2 in itertools.product((0, 1), repeat=2):
+        pr = .5 * ((.8 if y1 else .2) if y2 else 1 - (.8 if y1 else .2))
+        po = .9 if y1 else .3
+        r1, r2 = y1 - mu[0], y2 - mu[1]
+        num += pr * po * r1 * r2
+        sq += pr * (r1 ** 2 + po * r2 ** 2)
+        n_ += pr * (1 + po)
+        pr_pairs += pr * po
+    return num / pr_pairs / (sq / n_)
+
+
+path = [0.0]
+for _ in range(60):
+    path.append(mar_alpha_step(path[-1]))
+close(path[1:4], [0.466, 0.574, 0.595], 1e-3, "MAR iteration path")
+close([path[-1], mar_root(.8, .2, .9, .3, path[-1])[1]], [0.6, 0.5], msg="MAR iteration limit")
+# 不動点は1つだけ：0.0375 a^3 + 0.2865 a - 0.18 = 0（単調増加）
+for al in (-0.8, 0.0, 0.3, 0.9):
+    close(mar_alpha_step(al), (0.18 + 0.1 * al) / (0.3865 + 0.0375 * al ** 2), msg="MAR map")
+close(np.polyval([0.0375, 0, 0.2865, -0.18], 0.6), 0, 1e-12, "MAR fixed point")
+
+
+# ---- 作業共分散の形が正しくても、反復すると偏る例 ----
+def mar_general(al, mu=None):
+    """alpha を固定した根 mu と、mu（指定がなければその根）の観測残差から求めた alpha を返す。"""
+    atoms = []
+    for y1, y2 in itertools.product((0, 1), repeat=2):
+        q = .44 if y1 else .14
+        pr = (.2 if y1 else .8) * (q if y2 else 1 - q)
+        atoms.append((y1, y2, pr, .9 if y1 else .3))
+    m1 = sum(p * y1 for y1, y2, p, o in atoms)
+    ed = sum(p * o for y1, y2, p, o in atoms)
+    root = [m1, sum(p * o * (y2 - al * (y1 - m1)) for y1, y2, p, o in atoms) / ed]
+    m = root if mu is None else mu
+    num = sum(p * o * (y1 - m[0]) * (y2 - m[1]) for y1, y2, p, o in atoms) / ed
+    sq = sum(p * ((y1 - m[0]) ** 2 + o * (y2 - m[1]) ** 2) for y1, y2, p, o in atoms)
+    return np.array(root), num / (sq / sum(p * (1 + o) for y1, y2, p, o in atoms))
+
+
+close(mar_general(0.3)[0], [0.2, 0.2], msg="MAR2 fixed true alpha")
+close(mar_general(0.3, [.2, .2])[1], 0.518, 1e-3, "MAR2 moment at truth")
+al2 = 0.0
+for _ in range(200):
+    al2 = mar_general(al2)[1]
+close([al2, mar_general(al2)[0][1]], [0.593, 0.133], 1e-3, "MAR2 iteration limit")
+
 # ---- QIC の例題 ----
 ally = np.concatenate(Ys)
 grp = np.repeat([0, 1], 100)

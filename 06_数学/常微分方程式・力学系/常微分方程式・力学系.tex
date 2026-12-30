@@ -258,8 +258,640 @@
 \mainmatter
 \setcounter{chapter}{0}
 
+% ===== ch02.tex =====
+\setcounter{chapter}{1}% 第1章が書けるまでの仮の設定。章番号を設計書に合わせる
+\chapter{変数係数線形方程式と級数解}\label{ch:02}
+
+\begin{goalbox}
+\begin{enumerate}
+\item 線形同次方程式の解空間の次元を言い、ロンスキアンで解の一次独立性を判定できる（解でない関数には使えないことも言える）。
+\item 解が1つ分かれば階数を下げ、同次の解が2つ分かれば定数変化法で非同次方程式を解ける。
+\item 通常点で級数解を作り、収束半径を係数の収束半径から下に評価できる。
+\item 確定特異点で決定方程式を立て、指数の差が整数でないときと整数のときの解の形を書き、対数の項が出るかどうかを計算で判定できる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad M1（線形代数、第1章の級数、第2章のべき級数）、微分方程式の初歩（定数係数の線形方程式）。解の存在と一意性は\cref{ch:03,ch:04}の結果を引く。どちらの章も、この章の結果を使わずに証明されている。
+
+\noindent\textbf{証明なしに使う事実}
+\begin{enumerate}[label=(K\arabic*),leftmargin=*]
+\item （M1 定理2.13）$\sum a_nx^n$の収束半径を$R>0$とする。$\abs x<R$で絶対収束し、和は項別に何回でも微分でき、微分した級数の収束半径も$R$である。$\abs x<R$の上で$\sum a_nx^n=0$が恒等的に成り立てば、すべての$a_n=0$である。係数が複素数のときは実部と虚部に分けて使う。
+\item （M1 定理1.26）絶対収束する2つの級数の積は、項を番号の和ごとに集めた級数（コーシー積）で表せる。
+\item （\cref{ch:04}の\cref{thm:04-exist,thm:04-liouville}）区間$I$で$A(x)$（$n\times n$行列）と$f(x)$が連続なら、$Y'=A(x)Y+f(x)$の初期値問題の解は$I$全体でただ1つある。$Y'=A(x)Y$の行列値の解は$\det Y(x)=\det Y(x_0)\exp\int_{x_0}^x\operatorname{tr}A$をみたす。
+\item （線形代数）正方行列$M$に対し、$Mc=0$が$c\ne0$の解をもつことと$\det M=0$は同値である。
+\end{enumerate}
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{この章の記号}\label{tab:02-symbols}
+\begin{tabular}{L{36mm}L{114mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$x$、$I$、$y'$ & 独立変数（時刻ではなく位置のことも多い）、区間、$x$についての微分 \\
+$p,q,p_j,g$ & 方程式の係数と外力。\cref{sec:02-wron}の$(Pu')'+qu=0$の$q$は別の方程式の係数 \\
+$P$ & $(Pu')'$の係数。確率ではない \\
+$W$、$W(y_1,\dots,y_n)$ & ロンスキアン（\cref{def:02-wron}） \\
+$R$、$\rho$、$s$、$\theta$ & 収束半径、$\rho<R$、$s<\rho$、$\theta=s/\rho<1$（優級数の評価）。$\theta$はこの章では母数ではない \\
+$b(x)$、$c(x)$ & 確定特異点の標準の形$x^2y''+xb(x)y'+c(x)y=0$の係数。$b_n,c_n$はその級数の係数 \\
+$r$、$F(r)$、$N$ & 指数、決定多項式$r(r-1)+b_0r+c_0$、指数の差$r_1-r_2\in\{0,1,2,\dots\}$ \\
+$C$、$k(x)$ & 第2の解の対数の係数と、べき級数の部分。\cref{sec:02-regular}以外の$C$は定数 \\
+$\nu$、$J_\nu$、$\Gamma$ & ベッセル方程式の母数、ベッセル関数（M6 第13章の定義）、ガンマ関数 \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+% ======================================================
+\section{なぜ級数が要るのか}\label{sec:02-intro}
+
+定数係数の方程式は、$e^{\lambda x}$を代入すれば解ける。係数が$x$に依存すると、この方法は使えない。それでも、統計と物理にはそのような方程式がくり返し現れる。オルンシュタイン・ウーレンベック過程の生成作用素の固有値問題は$y''-xy'+\lambda y=0$（エルミート方程式）、球の対称性をもつ問題は$(1-x^2)y''-2xy'+\lambda y=0$（ルジャンドル方程式）、円の対称性をもつ問題は$x^2y''+xy'+(x^2-\nu^2)y=0$（ベッセル方程式）になる。
+
+この章では、解の集まりがどんな形をしているかを先に調べ（\cref{sec:02-wron,sec:02-reduce}）、次に解を級数で作る（\cref{sec:02-ordinary,sec:02-regular,sec:02-bessel}）。級数は係数の漸化式から機械的に作れるが、収束することを示して初めて解になる。収束しない場合もある（\cref{sec:02-irregular}）。
+
+% ======================================================
+\section{解の空間とロンスキアン}\label{sec:02-wron}
+
+$I$を区間とし、最高階の係数を$1$にした$n$階の線形方程式
+\begin{equation}\label{eq:02-nth}
+y^{(n)}+p_{n-1}(x)y^{(n-1)}+\dots+p_1(x)y'+p_0(x)y=g(x)
+\end{equation}
+を考える。$g=0$の場合を\emphx{同次方程式}という。解とは、$I$で$C^n$級で\cref{eq:02-nth}をみたす関数である。
+
+\begin{teiri}[解の存在と解空間の次元]\label{thm:02-dim}
+(H1) $p_0,\dots,p_{n-1},g:I\to\C$は連続である。(H2) $x_0\in I$、$c_0,\dots,c_{n-1}\in\C$。このとき次が成り立つ。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $y^{(j)}(x_0)=c_j$（$0\le j<n$）をみたす解が、$I$全体でただ1つある。
+\item 同次方程式の解の全体$V$は、$\C$上の$n$次元の線形空間である。$p_j$がすべて実数値なら、実数値の解の全体は$\R$上の$n$次元の線形空間である。
+\end{enumerate}
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+(a) $Y=(y,y',\dots,y^{(n-1)})^\top$とおくと、\cref{eq:02-nth}は$Y'=A(x)Y+(0,\dots,0,g)^\top$と同じである。ここで$A$は、第$i$行（$i<n$）が$(i+1)$番目の単位ベクトル、第$n$行が$(-p_0,\dots,-p_{n-1})$の行列である。$C^n$級の解$y$から$C^1$級の解$Y$が得られ、逆に$Y$の解の第1成分は、各成分が次の成分の原始関数なので$C^n$級で\cref{eq:02-nth}をみたす。(H1) より$A$と外力は連続なので、(K3) から (a) が出る。
+
+(b) $g=0$の解の和と定数倍は解なので、$V$は線形空間である。写像$V\ni y\mapsto(y(x_0),\dots,y^{(n-1)}(x_0))\in\C^n$は線形で、(a) の一意性より単射、存在より全射である。したがって$\dim V=n$である。$p_j$が実数値のとき、実数の初期値をもつ解$y$の複素共役$\overline y$も同じ初期値の解だから、$y=\overline y$である。よって実数の初期値と実数値の解が1対1に対応する。
+\end{proof}
+
+\noindent\textbf{(H1) を外すと}\quad $x^2y''-4xy'+6y=0$を$\R$で考える。最高階の係数$x^2$が$0$になるので、$y''$で解いた形の係数$p_1=-4/x$、$p_0=6/x^2$は$0$で連続でない。$x>0$と$x<0$での解は$\alpha x^2+\beta x^3$の形である（$x^r$を代入すると$r=2,3$）。$x=0$で$C^2$級につなぐと、$y''(0)$が左右で一致することから$x^2$の係数だけがそろい、
+\[
+y=\begin{cases}\alpha x^2+\beta x^3&(x\ge0)\\\alpha x^2+\delta x^3&(x<0)\end{cases}
+\]
+の$\alpha,\beta,\delta$は自由である。解の空間は$3$次元で、$x_0=0$の初期値$y(0)=y'(0)=0$の解は無数にあり、$y(0)=1$の解はない。
+
+\begin{teigi}[ロンスキアン]\label{def:02-wron}
+$n-1$回微分できる関数$y_1,\dots,y_n$に対し、第$i$行が$(y_1^{(i-1)},\dots,y_n^{(i-1)})$の行列の行列式を\emphx{ロンスキアン}といい、$W(y_1,\dots,y_n)(x)$と書く。$n=2$では$W=y_1y_2'-y_1'y_2$である。
+\end{teigi}
+
+ロンスキアンは、初期値を並べた行列の行列式である。\cref{thm:02-dim}の対応を見れば、解が一次独立かどうかは、1点の$W$で分かるはずである。それには、$W$がある点で$0$なら至る所で$0$であることを示せばよい。
+
+\begin{teiri}[アーベルの公式]\label{thm:02-abel}
+(H1) $p_0,\dots,p_{n-1}$は$I$で連続である。(H2) $y_1,\dots,y_n$は\cref{eq:02-nth}の$g=0$の解である。このとき$x,x_0\in I$に対し
+\[
+W(x)=W(x_0)\exp\Bigl(-\int_{x_0}^xp_{n-1}(t)\,\dd t\Bigr).
+\]
+特に$W$は、$I$で恒等的に$0$であるか、一度も$0$にならないかのどちらかである。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$n=2$で直接計算する。$W'=y_1y_2''-y_1''y_2$である（$y_1'y_2'$の項は打ち消し合う）。(H2) より$y_j''=-p_1y_j'-p_0y_j$を代入すると、$p_0$の項は消えて$W'=-p_1W$となる。(H1) より$p_1$は連続で、$\bigl(W\exp\int_{x_0}^xp_1\bigr)'=0$から公式が出る。一般の$n$では、\cref{thm:02-dim}の証明の$A$について$Y=(Y_1,\dots,Y_n)$（列が$y_j$の$Y$）が$Y'=AY$をみたし、$\det Y=W$、$\operatorname{tr}A=-p_{n-1}$なので、(K3) から出る。
+\end{proof}
+
+\begin{teiri}[解の一次独立性]\label{thm:02-indep}
+(H1)、(H2) を\cref{thm:02-abel}と同じとする。次の3つは同値である。
+(i) ある$x_0\in I$で$W(x_0)=0$。(ii) $I$で$W\equiv0$。(iii) $y_1,\dots,y_n$は一次従属である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(iii)$\Rightarrow$(ii)：定数$c\ne0$で$\sum c_jy_j=0$なら、微分すると$\sum c_jy_j^{(i)}=0$なので、行列の列が一次従属で$W=0$である（解であることは使わない）。(ii)$\Rightarrow$(i) は明らかである。(i)$\Rightarrow$(iii)：(K4) より$c\ne0$で$\sum_jc_jy_j^{(i)}(x_0)=0$（$0\le i<n$）となるものがある。$y=\sum c_jy_j$は (H2) より同次方程式の解で、初期値はすべて$0$である。零関数も同じ初期値の解なので、(H1) と\cref{thm:02-dim}(a) の一意性より$y=0$である。
+\end{proof}
+
+\begin{hanrei}[解でない関数では、$W\equiv0$でも一次独立]\label{cex:02-wron}
+$y_1=x^2$、$y_2=x\abs x$は$\R$で$C^1$級で、$y_2'=2\abs x$である。
+\[
+W=x^2\cdot2\abs x-2x\cdot x\abs x=0 .
+\]
+しかし$c_1x^2+c_2x\abs x=0$で$x=1$、$x=-1$とおくと$c_1+c_2=0$、$c_1-c_2=0$なので$c_1=c_2=0$で、一次独立である。$y_2$は$0$で2回微分できないので、\cref{eq:02-nth}の解にはならない（\cref{thm:02-indep}の (H2) を外した例）。(H1) だけを外すと、何回でも解でありうる。$x^3$と$\abs x^3$は$C^2$級で、$\R$全体で$x^2y''-4xy'+6y=0$をみたし、
+$W=x^3\cdot3x\abs x-3x^2\abs x^3=3x^4\abs x-3x^4\abs x=0$
+だが、一次独立である（\cref{fig:02-wron}）。$x>0$だけを見れば2つは同じ関数で、$x<0$では符号が反対である。
+\end{hanrei}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=1.0,every node/.style={font=\small},>={Stealth[length=2mm]}]
+\begin{scope}
+\draw[->] (-1.8,0)--(1.9,0) node[right] {$x$}; \draw[->] (0,-1.7)--(0,1.9);
+\draw[bkblue,very thick,domain=-1.3:1.3,samples=60] plot (\x,{\x*\x});
+\draw[bkred,thick,densely dashed,domain=-1.3:1.3,samples=60] plot (\x,{\x*abs(\x)});
+\node[bkblue] at (-1.55,1.35) {$x^2$}; \node[bkred] at (-1.6,-1.3) {$x\abs x$};
+\end{scope}
+\begin{scope}[xshift=6.4cm]
+\draw[->] (-1.8,0)--(1.9,0) node[right] {$x$}; \draw[->] (0,-1.7)--(0,1.9);
+\draw[bkblue,very thick,domain=-1.2:1.2,samples=60] plot (\x,{\x*\x*\x});
+\draw[bkred,thick,densely dashed,domain=-1.2:1.2,samples=60] plot (\x,{abs(\x*\x*\x)});
+\node[bkred] at (-1.45,1.55) {$\abs x^3$}; \node[bkblue] at (-1.5,-1.5) {$x^3$};
+\end{scope}
+\end{tikzpicture}
+\caption{2組の関数はどちらもロンスキアンが恒等的に$0$だが、一次独立である。右の組は1つの方程式の解だが、最高階の係数が$x=0$で$0$になる。}\label{fig:02-wron}
+\end{figure}
+
+2階の方程式は、$(Pu')'+qu=0$の形（自己共役形）で書くと便利である。$p_1$を含む形は$P=\exp\int p_1$を掛けるとこの形になる。第6章の固有値問題とM6 第6章のグリーン関数は、次の結果を使う。
+
+\begin{teiri}[$P(uv'-u'v)$は定数]\label{thm:02-selfadj}
+(H1) $P\in C^1(I)$は$P>0$。(H2) $q:I\to\C$は連続。(H3) $u,v$は同じ方程式$(Pu')'+qu=0$の解（$C^2$級で、複素数値でよい）。このとき$D=P(uv'-u'v)$は$I$で定数である。さらに、$D=0$と、$u,v$が$\C$上で一次従属であることは同値である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(H1)、(H3) より$Pv'$は$C^1$級で、$D=u(Pv')-v(Pu')$。微分すると$u'Pv'-v'Pu'=0$が打ち消し合って$D'=u(Pv')'-v(Pu')'=u(-qv)-v(-qu)=0$である。区間で導関数が$0$だから$D$は定数である。(H1) より方程式は$u''+(P'/P)u'+(q/P)u=0$と書け、(H1)、(H2) より係数は連続である。$P>0$なので$D=0\iff W(u,v)\equiv0$で、\cref{thm:02-indep}から同値が出る。
+\end{proof}
+
+解の存在と一意性は\cref{cor:03-second}にある。(H3) の「同じ方程式」を外すと、定数性は壊れる。$u=\sin x$（$q=1$、$P=1$）と$v=x$（$q=0$、$P=1$）では$D=\sin x-x\cos x$で、定数でない。
+
+% ======================================================
+\section{階数を下げる方法と定数変化法}\label{sec:02-reduce}
+
+以下では2階の方程式
+\begin{equation}\label{eq:02-second}
+y''+p(x)y'+q(x)y=g(x)
+\end{equation}
+を考える。解の空間が2次元なので、同次の解が1つ分かれば、残りの1つは求積で作れる。アーベルの公式から$W=y_1y_2'-y_1'y_2$は分かっているので、$(y_2/y_1)'=W/y_1^2$を積分すればよい。
+
+\begin{teiri}[階数を下げる方法]\label{thm:02-reduction}
+(H1) $p,q:I\to\C$は連続。(H2) $y_1$は$g=0$の解で、$I$の上で$0$にならない。$x_0\in I$とし、
+\[
+y_2(x)=y_1(x)\int_{x_0}^x\frac{E(t)}{y_1(t)^2}\,\dd t,\qquad E(t)=\exp\Bigl(-\int_{x_0}^tp\Bigr).
+\]
+このとき$y_2$は解で、$W(y_1,y_2)=E$である。特に$y_1,y_2$は解の空間の基底である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(H2) より$y_2$は定義でき、$v=\int_{x_0}^xE/y_1^2$について$v'=E/y_1^2$、(H1) より$E'=-pE$である。$y_2=y_1v$を代入すると
+\[
+y_2''+py_2'+qy_2=(y_1''+py_1'+qy_1)v+2y_1'v'+y_1v''+py_1v' .
+\]
+第1項は (H2) より$0$で、$y_1v''=y_1\bigl(E/y_1^2\bigr)'=-pE/y_1-2y_1'E/y_1^2$なので、残りも打ち消し合う。$W(y_1,y_2)=y_1^2v'=E\ne0$だから、\cref{thm:02-indep}より独立で、\cref{thm:02-dim}より基底である。
+\end{proof}
+
+(H2) を外すと公式は使えない。$y''+y=0$で$y_1=\cos x$とすると、$\int_0^x\dd t/\cos^2t=\tan x$は$x=\pi/2$を越えて積分できない（広義積分も発散する）。$(-\pi/2,\pi/2)$では$y_2=\sin x$が得られ、これは一意性より$\R$全体に延びる。公式は、$y_1$が$0$にならない区間ごとに使う。
+
+\begin{teiri}[定数変化法]\label{thm:02-vop}
+(H1) $p,q,g:I\to\C$は連続。(H2) $y_1,y_2$は$g=0$の解の基底で、$W=W(y_1,y_2)$。このとき$x_0\in I$に対し
+\begin{equation}\label{eq:02-vop}
+y_*(x)=\int_{x_0}^x\frac{y_1(t)y_2(x)-y_1(x)y_2(t)}{W(t)}\,g(t)\,\dd t
+\end{equation}
+は\cref{eq:02-second}の解で、$y_*(x_0)=y_*'(x_0)=0$である。したがって\cref{eq:02-second}の解の全体は$y_*+c_1y_1+c_2y_2$である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+考え方は、$y=c_1(x)y_1+c_2(x)y_2$とおき、定数だった$c_1,c_2$を関数にすることである。自由度が1つ余るので$c_1'y_1+c_2'y_2=0$を課すと、方程式は$c_1'y_1'+c_2'y_2'=g$となる。(H2) と\cref{thm:02-indep}より$W$は$0$にならないので解けて、$c_1'=-y_2g/W$、$c_2'=y_1g/W$である。
+
+確かめる。$c_1=-\int_{x_0}^xy_2g/W$、$c_2=\int_{x_0}^xy_1g/W$とすると$y_*=c_1y_1+c_2y_2$は\cref{eq:02-vop}と同じである。(H1) より$c_j$は$C^1$級で、作り方から$y_*'=c_1y_1'+c_2y_2'$、$y_*''=c_1y_1''+c_2y_2''+g$である。同次方程式をみたすことから、$y_*''+py_*'+qy_*=g$となる。$c_j(x_0)=0$なので初期値は$0$である。解の全体については、任意の解$y$で$y-y_*$が同次方程式の解になることと (H2) を使う。
+\end{proof}
+
+\begin{reidai}[定数変化法]\label{reidai:02-vop}
+$y''+y=g(x)$では$y_1=\cos x$、$y_2=\sin x$、$W=1$なので、$y_*(x)=\int_{x_0}^x\sin(x-t)\,g(t)\,\dd t$である。これは\cref{thm:04-duhamel}を$(y,y')$の系に使った第1成分と同じである。
+\end{reidai}
+
+\begin{warnbox}
+\cref{eq:02-vop}の$g$は、最高階の係数を$1$にしたあとの外力である。$x^2y''-2xy'+2y=x^3$では、$y''-\frac2xy'+\frac2{x^2}y=x$と直してから$g=x$とする（$g=x^3$ではない）。
+\end{warnbox}
+
+% ======================================================
+\section{通常点での級数解}\label{sec:02-ordinary}
+
+係数$p,q$が$x_0$の近くで収束するべき級数で表せるとき、$x_0$を方程式の\emphx{通常点}という。そうでない点を\emphx{特異点}という。$x-x_0$を改めて$x$とおけば$x_0=0$としてよい。解を$y=\sum a_nx^n$とおいて代入すると、係数の漸化式が出る。問題は、その級数が収束するかである。
+
+\begin{teiri}[通常点の級数解]\label{thm:02-power}
+(H1) $p(x)=\sum p_nx^n$、$q(x)=\sum q_nx^n$は$\abs x<R$で収束する（$0<R\le\infty$）。(H2) $a_0,a_1\in\C$。このとき、$y''+py'+qy=0$、$y(0)=a_0$、$y'(0)=a_1$の$(-R,R)$上の解は、$\abs x<R$で収束するべき級数$y=\sum a_nx^n$である。係数は
+\begin{equation}\label{eq:02-rec}
+(n+2)(n+1)a_{n+2}=-\sum_{k=0}^n\bigl\{(k+1)a_{k+1}\,p_{n-k}+a_k\,q_{n-k}\bigr\}
+\end{equation}
+で定まる。\ \Shoumei
+\end{teiri}
+\begin{proof}
+\cref{eq:02-rec}で$a_n$を定める（(H2) から順に決まる）。$r<\rho<R$をとる。(H1) より$\abs{p_n}\rho^n$と$\abs{q_n}\rho^n$は有界なので、定数$M$で$\abs{p_n},\abs{q_n}\le M\rho^{-n}$となる。そこで、$B_0=\abs{a_0}$、$B_1=\abs{a_1}$とし、
+\[
+(n+2)(n+1)B_{n+2}=M\rho^{-n}S_n,\qquad S_n=\sum_{k=0}^n\{(k+1)B_{k+1}+B_k\}\rho^k
+\]
+で$B_n$を定める。\cref{eq:02-rec}の絶対値をとれば、帰納法で$\abs{a_n}\le B_n$である（\emphx{優級数}）。$S_n=S_{n-1}+\{(n+1)B_{n+1}+B_n\}\rho^n$と、1つ前の番号の式$(n+1)nB_{n+1}=M\rho^{-(n-1)}S_{n-1}$（$n\ge1$）を使うと
+\[
+B_{n+2}=\Bigl(\frac n\rho+M\Bigr)\frac{B_{n+1}}{n+2}+\frac{M}{(n+2)(n+1)}B_n .
+\]
+$n=0$でも成り立つ。$t_n=B_nr^n$とおくと
+\[
+t_{n+2}\le\Bigl\{\frac{(n/\rho+M)r}{n+2}+\frac{Mr^2}{(n+2)(n+1)}\Bigr\}\max(t_n,t_{n+1}).
+\]
+括弧の中は$n\to\infty$で$r/\rho<1$に近づくので、ある$n_0$から先は$1$以下で、$t_n$は$\max(t_0,\dots,t_{n_0+1})$を超えない。よって$\abs{a_n}r^n$は有界で、$\sum a_nx^n$の収束半径は$r$以上である。$r<R$は任意なので、$R$以上である。
+
+(K1) より$y$は項別に微分でき、(K2) より$py'+qy$の$x^n$の係数は\cref{eq:02-rec}の右辺の符号を変えたものである。よって$y$は$(-R,R)$で方程式をみたし、$y(0)=a_0$、$y'(0)=a_1$である。(H1) より$p,q$は$(-R,R)$で連続なので、\cref{thm:02-dim}(a) の一意性から、この初期値の解はこれだけである。
+\end{proof}
+
+この定理は収束半径を\textbf{下から}評価する。実際の半径が大きいことはある。逆に、係数の収束半径がそのまま解の半径になる例もある。
+
+\begin{rei}[実軸で滑らかでも半径は有限]\label{ex:02-arctan}
+$y''+\dfrac{2x}{1+x^2}y'=0$、$y(0)=0$、$y'(0)=1$の解は$y=\arctan x=x-x^3/3+x^5/5-\dots$である。$p=2x/(1+x^2)$は$\R$全体で滑らかだが、べき級数の半径は$1$（分母は$x=\pm i$で$0$）で、解の級数の半径も$1$である（\cref{fig:02-radius}）。
+\end{rei}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=1.35,every node/.style={font=\small},>={Stealth[length=2mm]}]
+\draw[->] (-1.75,0)--(2.0,0) node[right] {$x$}; \draw[->] (0,-1.45)--(0,1.5);
+\draw[densely dashed,gray] (1,-1.4)--(1,1.4) node[above] {$x=1$}; \draw[densely dashed,gray] (-1,-1.4)--(-1,1.4);
+\begin{scope}
+\clip (-1.7,-1.35) rectangle (1.7,1.35);
+\draw[bkblue,very thick,domain=-1.7:1.7,samples=100] plot (\x,{rad(atan(\x))});
+\draw[bkred,thick,domain=-1.4:1.4,samples=100] plot (\x,{\x-pow(\x,3)/3+pow(\x,5)/5});
+\draw[bkgreen,thick,densely dashed,domain=-1.3:1.3,samples=120]
+  plot (\x,{\x-pow(\x,3)/3+pow(\x,5)/5-pow(\x,7)/7+pow(\x,9)/9-pow(\x,11)/11+pow(\x,13)/13-pow(\x,15)/15});
+\end{scope}
+\node[bkblue] at (1.95,1.0) {$\arctan x$};
+\node[bkred] at (1.75,1.42) {5次まで}; \node[bkgreen] at (1.75,-0.9) {15次まで};
+\end{tikzpicture}
+\caption{$\arctan x$の部分和は、$\abs x<1$では近づくが、外では次数を上げるほど離れる。}\label{fig:02-radius}
+\end{figure}
+
+(H1) のべき級数という条件は、「何回でも微分できる」に弱められない。
+
+\begin{hanrei}[何回でも微分できるだけでは足りない]\label{cex:02-flat}
+$q(x)=e^{-1/x^2}$（$x\ne0$）、$q(0)=0$は$C^\infty$級だが、$0$のまわりのテイラー級数は$0$で、$q$を表さない。$y''+qy=0$、$y(0)=1$、$y'(0)=0$の解は$\R$全体にある（\cref{thm:02-dim}）。$q^{(k)}(0)=0$なので、方程式を$n$回微分すると$y^{(n+2)}(0)=-\sum_k\binom nkq^{(k)}(0)y^{(n-k)}(0)=0$で、$y$のテイラー級数は定数$1$である。しかし$y$は定数でない。定数なら$y=1$で$y''+qy=q\ne0$となる。級数は収束するが解を表さない。
+\end{hanrei}
+
+\subsection*{エルミート方程式とルジャンドル方程式}
+
+\begin{reidai}[2つの級数解]\label{reidai:02-hermite}
+エルミート方程式$y''-xy'+\lambda y=0$（$\lambda\in\C$）では$p=-x$、$q=\lambda$が多項式で$R=\infty$である。$y=\sum a_nx^n$を代入すると$x^n$の係数は$(n+2)(n+1)a_{n+2}-na_n+\lambda a_n=0$なので
+\begin{equation}\label{eq:02-hermrec}
+a_{n+2}=\frac{n-\lambda}{(n+2)(n+1)}\,a_n .
+\end{equation}
+$a_0=1,a_1=0$の解は偶関数、$a_0=0,a_1=1$の解は奇関数である。$\lambda=m$（$0$以上の整数）なら、$m$と同じ偶奇の解は$a_{m+2}=0$で終わって多項式になる。たとえば$\lambda=3$では$a_1=1$、$a_3=(1-3)/6=-1/3$、$a_5=0$で、$x-x^3/3$である。これは確率論の形のエルミート多項式$He_3=x^3-3x$の定数倍である（M5 第6章、M6 第13章）。もう一方の偶奇の解は終わらない。
+
+ルジャンドル方程式$(1-x^2)y''-2xy'+\lambda y=0$では$p=-2x/(1-x^2)$、$q=\lambda/(1-x^2)$の半径が$1$なので、解の級数は少なくとも$\abs x<1$で収束する。漸化式は
+\[
+a_{n+2}=\frac{n(n+1)-\lambda}{(n+2)(n+1)}\,a_n .
+\]
+$\lambda=m(m+1)$なら一方の解は$m$次の多項式（ルジャンドル多項式$P_m$の定数倍。M6 第13章）になる。終わらない級数では$a_{n+2}/a_n\to1$なので、比の判定法から半径はちょうど$1$である。
+\end{reidai}
+
+% ======================================================
+\section{確定特異点とフロベニウスの方法}\label{sec:02-regular}
+
+ベッセル方程式を$y''+\frac1xy'+\bigl(1-\frac{\nu^2}{x^2}\bigr)y=0$と書くと、$x=0$は特異点である。それでも解は扱える形をしている。原因を見るために、係数を定数で打ち切ったオイラーの方程式$x^2y''+b_0xy'+c_0y=0$（$x>0$）を解く。$t=\log x$とおくと$xy'=y_t$、$x^2y''=y_{tt}-y_t$なので、定数係数の$y_{tt}+(b_0-1)y_t+c_0y=0$になる。特性方程式は
+\begin{equation}\label{eq:02-indicial}
+F(r)=r(r-1)+b_0r+c_0=0
+\end{equation}
+で、解は$x^{r_1},x^{r_2}$、重根なら$x^r$と$x^r\log x$である。特異点では解に$x$のべきと対数が現れる。$x^r=e^{r\log x}$で、$r$は複素数でもよい。
+
+\begin{teigi}[確定特異点]\label{def:02-regsing}
+$b(x)=\sum b_nx^n$、$c(x)=\sum c_nx^n$が$\abs x<R$で収束し、$x=0$が通常点でないとする。方程式
+\begin{equation}\label{eq:02-regform}
+x^2y''+xb(x)y'+c(x)y=0
+\end{equation}
+の形に書ける点$x=0$を\emphx{確定特異点}（regular singular point）という。\cref{eq:02-indicial}を\emphx{決定方程式}、$r_1,r_2$を\emphx{指数}という。$x_0$については$x-x_0$を$x$とする。\cref{eq:02-regform}の形にできない特異点を\emphx{不確定特異点}という。
+\end{teigi}
+
+\cref{eq:02-regform}に$y=x^r\sum a_nx^n$（\emphx{フロベニウス級数}、$a_0\ne0$）を代入すると、$x^{r+n}$の係数は
+\begin{equation}\label{eq:02-frobrec}
+F(r+n)\,a_n+\sum_{k=0}^{n-1}\{(r+k)b_{n-k}+c_{n-k}\}a_k
+\end{equation}
+になる。$n=0$では$F(r)a_0$だから、$r$は指数でなければならない。$n\ge1$で$F(r+n)\ne0$なら$a_n$が順に決まる。
+
+\begin{teiri}[フロベニウス級数の収束]\label{thm:02-frob}
+(H1) $b,c$は$\abs x<R$で収束する。(H2) $r$は$F(r)=0$の根で、すべての$n\ge1$で$F(r+n)\ne0$。このとき、$a_0=1$から\cref{eq:02-frobrec}$=0$で定めた級数$g(x)=\sum a_nx^n$は$\abs x<R$で収束し、$y=x^rg(x)$は$(0,R)$で\cref{eq:02-regform}をみたす。\ \Shoumei
+\end{teiri}
+\begin{proof}
+他の根を$r'$とする。$r+r'=1-b_0$から$F(r+n)=F(r+n)-F(r)=n(n+r-r')$である。(H2) より$n+r-r'\ne0$で、$\abs{n+r-r'}/n\to1$なので、定数$\kappa>0$で$\abs{F(r+n)}\ge\kappa n^2$（$n\ge1$）となる。$0<s<\rho<R$をとる。(H1) より$\abs{b_n},\abs{c_n}\le M\rho^{-n}$となる$M$がある。$t_n=\abs{a_n}s^n$、$\theta=s/\rho<1$とおくと
+\[
+t_n\le\frac{M}{\kappa n^2}\sum_{k=0}^{n-1}(\abs r+k+1)\,\theta^{n-k}t_k
+\le\frac{M(\abs r+n)}{\kappa n^2}\cdot\frac{\theta}{1-\theta}\max_{k<n}t_k .
+\]
+係数は$n\to\infty$で$0$に近づくので、ある番号から先は$t_n\le\max_{k<n}t_k$となり、$t_n$は有界である。よって$g$の収束半径は$s$以上で、$s<R$は任意だから$R$以上である。
+
+(K1) より$g$は項別に微分でき、(K2) より$xby'+cy$の積を係数にまとめられる。$x^r$を掛けた形の微分を計算すると$x^2y''+xby'+cy=x^r\sum_n(\text{\cref{eq:02-frobrec}})x^n=0$である。
+\end{proof}
+
+$x<0$では$t=-x>0$、$y(x)=z(t)$とおくと$t^2z''+tb(-t)z'+c(-t)z=0$で、$F$は変わらない。$\abs x^rg(x)$が$(-R,0)$の解になる。
+
+\begin{meidai}[指数の異なる2つの解は独立]\label{prop:02-indep}
+(H1) $b,c$は$\abs x<R$で収束し、$y_i=x^{r_i}g_i(x)$（$i=1,2$）は$(0,R)$で\cref{eq:02-regform}の解で、$g_i$はべき級数、$g_i(0)=1$。(H2) $r_1\ne r_2$。このとき$y_1,y_2$は$(0,R)$の解の基底である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+直接計算すると
+\[
+W(y_1,y_2)=x^{r_1+r_2-1}\bigl\{(r_2-r_1)g_1g_2+x(g_1g_2'-g_1'g_2)\bigr\}.
+\]
+(H2) より括弧は$x\to0$で$r_2-r_1\ne0$に近づくので、小さい$x>0$で$W\ne0$である。(H1) より$(0,R)$で係数$b/x$、$c/x^2$は連続だから、\cref{thm:02-indep,thm:02-dim}が使える。
+\end{proof}
+
+\begin{kei}[指数の差が整数でないとき]\label{cor:02-nonint}
+(H1) $b,c$は$\abs x<R$で収束する。(H2) 2つの指数の差$r_1-r_2$は整数でない。このとき$(0,R)$の解の基底は、$x^{r_1}g_1(x)$と$x^{r_2}g_2(x)$（$g_i(0)=1$、$g_i$は$\abs x<R$で収束する）である。\ \Shoumei
+\end{kei}
+\begin{proof}
+(H2) より$r=r_1,r_2$のどちらも、$r+n$は$n\ge1$でもう一方の根にならず、$r$自身でもないので、\cref{thm:02-frob}の (H2) をみたす。独立性は\cref{prop:02-indep}による（$r_1\ne r_2$）。
+\end{proof}
+
+\begin{hanrei}[\cref{thm:02-frob}の(H2)を外すと級数が作れないことがある]\label{cex:02-bessel1}
+$x^2y''+xy'+(x^2-1)y=0$（$b=1$、$c=x^2-1$は多項式で(H1)は成り立つ）の指数は$\pm1$である。$r=-1$では$F(r+2)=F(1)=0$で (H2) が破れる。漸化式は$n=1$で$F(0)a_1=0$だから$a_1=0$、$n=2$で$F(1)a_2+a_0=0$となる。$F(1)=0$なので$a_0=0$となり、$a_0\ne0$のフロベニウス級数の解はない。
+\end{hanrei}
+
+% ======================================================
+\section{ベッセル方程式}\label{sec:02-bessel}
+
+ベッセル方程式$x^2y''+xy'+(x^2-\nu^2)y=0$（$\nu\ge0$）では$b=1$、$c=x^2-\nu^2$で、$R=\infty$、指数は$\pm\nu$である。\cref{eq:02-frobrec}は$r=\pm\nu$で
+\begin{equation}\label{eq:02-besselrec}
+F(r+1)a_1=0,\qquad F(r+n)a_n+a_{n-2}=0\quad(n\ge2),\qquad F(r+n)=n(n+2r)
+\end{equation}
+となる。$r=\nu$では$F(\nu+n)>0$なので$a_1=0$で、奇数番は消え、$a_{2m}=-a_{2m-2}/\{4m(m+\nu)\}$である。$a_0=1/\{2^\nu\Gamma(\nu+1)\}$と正規化すると
+\[
+J_\nu(x)=\sum_{m\ge0}\frac{(-1)^m(x/2)^{2m+\nu}}{m!\,\Gamma(m+\nu+1)}
+\]
+（M6 第13章の定義と同じ）になる。指数の差$2\nu$の値で、場合が分かれる。
+
+\textbf{$2\nu$が整数でないとき。}\quad\cref{cor:02-nonint}より、$J_\nu$と、$\nu$を$-\nu$にした$J_{-\nu}$（$\Gamma(s+1)=s\Gamma(s)$で負の非整数に延ばす）が基底である。
+
+\textbf{$\nu$が半整数$m+\frac12$のとき。}\quad 指数の差は奇数$2m+1$だが、対数は現れない。$r=-\nu$では$F(r+n)=n(n-2\nu)$で、$n=2\nu=2m+1$（奇数）で$0$になる。奇数番は$a_1$から順に決まり、$m\ge1$なら$F(r+1)\ne0$より$a_1=0$、したがって$a_{2m-1}=0$である。そのため$n=2m+1$の式$0\cdot a_{2m+1}+a_{2m-1}=0$は矛盾なく成り立つ（$m=0$では$a_1$の式が$0\cdot a_1=0$）。偶数番は$0$で割らずに決まるので、$J_{-\nu}$がそのままフロベニウス級数の解になり、\cref{prop:02-indep}より$J_\nu$と独立である。
+
+\begin{reidai}[$\nu=\frac32$]\label{reidai:02-half}
+$r=-\frac32$では$F(r+n)=n(n-3)$で、$a_0=1$、$a_1=0$、$a_2=-a_0/F(r+2)=\frac12$、$a_3$は自由（$a_3=0$とする）、$a_4=-a_2/F(r+4)=-\frac18$。これは$\cos x+x\sin x=1+\frac{x^2}2-\frac{x^4}8+\dots$の展開と一致し、$y=x^{-3/2}(\cos x+x\sin x)$である。$a_3\ne0$を足すと$J_{3/2}$の定数倍が加わる。$\nu=\frac12$では$F(r+n)=n(n-1)$で、$y=x^{-1/2}(a_0\cos x+a_1\sin x)$が一般解になる。
+\end{reidai}
+
+\textbf{$\nu$が整数$n\ge0$のとき。}\quad 指数の差は偶数$2n$で、$J_{-n}=(-1)^nJ_n$（M6 第13章）は$J_n$と従属になる。第2の解には対数が必要である。$n\ge1$なら次のとおりである。$r=-n$の\cref{eq:02-besselrec}は$a_1=0$から奇数番が$0$で、$j<n$では$a_{2j}=-a_{2j-2}/\{4j(j-n)\}$は$0$でない。$m=2n$の式は$F(n)a_{2n}+a_{2n-2}=0$で、$F(n)=0$、$a_{2n-2}\ne0$なので解けない。よって$x^{-n}\sum a_mx^m$（$a_0\ne0$）の形の解はない。$n=0$は重根である。次の定理が、整数の場合の第2の解を与える。
+
+\subsection*{指数の差が整数のとき}
+
+階数を下げる方法を使うと、$y_1=x^{r_1}g_1$から$\int x^{-N-1}h(x)\,\dd x$の形の積分が出る（$h$はべき級数）。$x^{-1}$の項を積分すると$\log x$が現れる。これを厳密にするために、べき級数の商と指数もべき級数になることを使う。
+
+\begin{hodai}[べき級数の逆数と指数]\label{lem:02-recip}
+(H1) $g=\sum g_nx^n$、$\beta=\sum\beta_nx^n$は$\abs x<R$で収束する。(H2) $g_0\ne0$。このとき、(a) ある$s>0$で$\abs x<s$では$1/g$は収束するべき級数である。(b) $e(x)=\exp\bigl(-\int_0^x\beta\bigr)$は$\abs x<R$で収束するべき級数で、$e(0)=1$である。\ \Shoumei
+\end{hodai}
+\begin{proof}
+$\rho<R$をとり、$\abs{g_n},\abs{\beta_n}\le M\rho^{-n}$とする。$s<\rho$、$\theta=s/\rho$。
+(a) $1/g=\sum h_nx^n$は$h_0=1/g_0$、$\sum_{k\le n}g_{n-k}h_k=0$（$n\ge1$）で決める。$t_n=\abs{h_n}s^n$は$t_n\le\frac{M}{\abs{g_0}}\sum_{k<n}\theta^{n-k}t_k\le\frac{M\theta}{\abs{g_0}(1-\theta)}\max_{k<n}t_k$である。(H2) より$g_0\ne0$で、$s$を小さくすれば係数は$1$以下になり、$t_n$は有界である。積は (K2) より$1$になる。
+(b) $e'=-\beta e$に級数を代入すると$ne_n=-\sum_{k<n}\beta_{n-1-k}e_k$（$e_0=1$）で、$t_n=\abs{e_n}s^n\le\frac{Ms}{n(1-\theta)}\max_{k<n}t_k$となり有界である。$s<R$は任意だから半径は$R$以上で、(K1) より$e'=-\beta e$、$e(0)=1$である。この初期値問題の解は$\exp(-\int_0^x\beta)$だけである。
+\end{proof}
+
+\begin{teiri}[指数の差が整数のときの第2の解]\label{thm:02-log}
+(H1) $b,c$は$\abs x<R$で収束する。(H2) 指数を$r_1,r_2$とし、$N=r_1-r_2\in\{0,1,2,\dots\}$。このとき$y_1=x^{r_1}g_1$（$g_1(0)=1$）は解で、さらに$(0,R)$に解
+\begin{equation}\label{eq:02-log}
+y_2=C\,y_1\log x+x^{r_2}k(x),\qquad k(x)=\sum_{n\ge0}k_nx^n\ (\abs x<R)
+\end{equation}
+があって$y_1,y_2$は基底である。$N=0$では$C=1$、$k(0)=0$にとれる。$N\ge1$では$k(0)=1$にとれ、$C$は1つに決まる。$C=0$であることと、$x^{r_2}\times$（$0$でない定数項をもつべき級数）の形の解があることは同値である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$y_1$の存在は、$F(r_1+n)=n(n+N)\ne0$なので\cref{thm:02-frob}による。$\delta\in(0,R]$を$\abs x<\delta$で$g_1\ne0$にとる。
+
+\textbf{形を出す。}\quad $(0,\delta)$で\cref{eq:02-regform}を$y''+\frac bxy'+\frac c{x^2}y=0$と書き、\cref{thm:02-reduction}を使う。$b/x=b_0/x+\beta$（$\beta=\sum b_{n+1}x^n$）なので$E=$定数$\times x^{-b_0}e(x)$（$e$は\cref{lem:02-recip}(b)）である。$r_1+r_2=1-b_0$より$b_0+2r_1=N+1$だから、被積分関数は定数倍を除いて
+\[
+\frac{E}{y_1^2}=x^{-N-1}h(x),\qquad h=\frac{e}{g_1^2}=\sum h_nx^n,\quad h_0=1
+\]
+で、\cref{lem:02-recip}と (K2) より$h$は小さい$\abs x<s$で収束するべき級数である。項別に積分した原始関数は$h_N\log x+\sum_{n\ne N}h_nx^{n-N}/(n-N)$である。原始関数の定数の違いは$y_1$の定数倍を足すだけなので、
+\[
+y_2=h_Ny_1\log x+x^{r_2}\,g_1(x)\sum_{n\ne N}\frac{h_nx^n}{n-N}
+\]
+は解である。$N=0$では$h_0=1$が$\log x$の係数で、後ろの級数の定数項は$0$である。$N\ge1$では後ろの定数項は$-1/N\ne0$なので、$-N$倍して$k(0)=1$、$C=-Nh_N$となる。これで$x$の小さい範囲の\cref{eq:02-log}を得た。
+
+\textbf{半径が$R$まで延びること。}\quad $Ly=x^2y''+xby'+cy$とおく。$L(y_1\log x)=(Ly_1)\log x+2xy_1'+(b-1)y_1$で、$Ly_1=0$である。よって
+\[
+L(y_1\log x)=x^{r_1}d(x),\qquad d=(2r_1-1+b)g_1+2xg_1',
+\]
+$d$は$\abs x<R$で収束し、定数項は$2r_1-1+b_0=N$である。$Ly_2=0$は$L(x^{r_2}k)=-Cx^{r_1}d$と同じで、\cref{eq:02-frobrec}の形の係数を比べると（(K1) の一意性）
+\begin{equation}\label{eq:02-krec}
+F(r_2+n)k_n+\sum_{j<n}\{(r_2+j)b_{n-j}+c_{n-j}\}k_j=-C\,d_{n-N}\qquad(d_m=0\ (m<0)).
+\end{equation}
+$s<\rho<R$をとり、$\abs{b_n},\abs{c_n}\le M\rho^{-n}$、$\abs{d_n}\le M_d\rho^{-n}$とする。$\abs{F(r_2+n)}=n\abs{n-N}\ge n^2/2$（$n\ge2N$、$n\ge1$）だから、$t_n=\abs{k_n}s^n$は
+\[
+t_n\le\frac{2M(n+\abs{r_2})}{n^2}\cdot\frac\theta{1-\theta}\max_{j<n}t_j+\frac{2\abs C\,M_ds^N}{n^2},\qquad\theta=\frac s\rho .
+\]
+十分大きい$n$で$t_n\le\frac12\max_{j<n}t_j+1$なので$t_n$は有界で、$k$は$\abs x<R$で収束する。すると\cref{eq:02-krec}が全番号で成り立つことから、$(0,R)$で$Ly_2=0$である。
+
+\textbf{独立性と$C$。}\quad $N\ge1$では$x\downarrow0$で$x^{-r_2}y_1=x^Ng_1\to0$、$x^{-r_2}y_2\to1$なので独立である（$x^Ng_1\log x\to0$）。$N=0$では$y_2/y_1=\log x+k/g_1\to-\infty$で定数でない。次に$N\ge1$で$\tilde y=x^{r_2}\tilde k$（$\tilde k(0)=1$）が解なら、$\tilde y=\alpha y_1+\beta y_2$と書けて、$x^{-r_2}$を掛けて$x\downarrow0$とすると$\beta=1$である。よって$Cx^Ng_1\log x=\tilde k-k-\alpha x^Ng_1$となる。右辺はべき級数で、$C\ne0$なら左辺は$Cx^N\log x$のように振る舞い、べきの振る舞いと一致しない。ゆえに$C=0$である。逆に$C=0$なら$y_2$自身がその形の解である。
+\end{proof}
+
+\begin{reidai}[$J_0$と第2の解]\label{reidai:02-bessel0}
+$\nu=0$では$g_1=J_0=1-\frac{x^2}4+\frac{x^4}{64}-\dots$、$b=1$、$e=1$で、$h=1/J_0^2=1+\frac{x^2}2+\frac{5x^4}{32}+\dots$である。$N=0$なので
+\[
+y_2=J_0\Bigl(\log x+\frac{x^2}4+\frac{5x^4}{128}+\dots\Bigr)=J_0\log x+\frac{x^2}4-\frac{3x^4}{128}+\dots
+\]
+が第2の解で、$x\to0$で$\log x$のように$-\infty$へ向かう。原点で有界な解は$J_0$の定数倍だけである。
+\end{reidai}
+
+$C$が$0$になる例も、$0$にならない例もある。$\nu=\frac32$（$N=3$）では\cref{reidai:02-half}のとおりフロベニウス級数の解が2つあるので$C=0$、整数$\nu=n\ge1$では上で見たように対数なしの解がないので$C\ne0$である。
+
+% ======================================================
+\section{不確定特異点と、収束しない級数}\label{sec:02-irregular}
+
+特異点が確定でなければ、フロベニウスの方法は使えないことがある。
+
+\begin{rei}[$x^2y'=y$]\label{ex:02-irregular}
+$x=0$で$y'=y/x^2$の係数は$1/x$より強く発散する。解は$x>0$と$x<0$のそれぞれで$Ce^{-1/x}$である。$x\to+0$では$e^{-1/x}$はどのべきよりも速く$0$に近づき、$x\to-0$ではどのべきよりも速く大きくなる（\cref{fig:02-exp}）。$y=x^r\sum a_nx^n$を代入すると、左辺は$x^{r+1}\sum(r+n)a_nx^n$で、右辺$x^r\sum a_nx^n$の$x^r$の係数は$a_0$だから$a_0=0$となり、フロベニウス級数の解はない。$\R$全体の$C^1$級の解は、$x>0$で$Ce^{-1/x}$、$x\le0$で$0$の形のものだけである（$x<0$の定数が$0$でなければ$0$で連続にならない）。
+\end{rei}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=1.0,every node/.style={font=\small},>={Stealth[length=2mm]}]
+\draw[->] (-3.2,0)--(3.6,0) node[right] {$x$}; \draw[->] (0,-0.3)--(0,3.2) node[above] {$y$};
+\draw[bkblue,very thick,domain=0.12:3.3,samples=120] plot (\x,{exp(-1/\x)});
+\begin{scope}\clip (-3.2,-0.1) rectangle (-0.1,3.1);
+\draw[bkred,very thick,domain=-3.1:-0.7,samples=120] plot (\x,{exp(-1/\x)});\end{scope}
+\node[bkblue] at (2.6,1.15) {$x>0$：$e^{-1/x}\to0$}; \node[bkred] at (-2.1,2.4) {$x<0$：$x\to-0$で発散};
+\end{tikzpicture}
+\caption{$x^2y'=y$の解$e^{-1/x}$。原点の左右でまったく違う。}\label{fig:02-exp}
+\end{figure}
+
+2階の方程式でも、形式的な級数は作れても収束しないことがある。
+
+\begin{hanrei}[形式解が発散する]\label{cex:02-diverge}
+$x^2y''+(3x-1)y'+y=0$は$b=3-1/x$、$c=1$で、\cref{thm:02-frob}の (H1) のうち$b$が$0$でべき級数でないことだけが破れている。$y=\sum a_nx^n$を代入すると$x^n$の係数は$(n^2+2n+1)a_n-(n+1)a_{n+1}=0$で、$a_{n+1}=(n+1)a_n$、$a_n=n!\,a_0$である。$a_0\ne0$なら、この級数はどの$x\ne0$でも発散する。
+
+解がないわけではない。$x\le0$で$y(x)=\int_0^\infty\dfrac{e^{-t}}{1-xt}\,\dd t$は解である。$u=1-xt\ge1$とおくと、被積分関数の微分は$x\le0$で$t^ke^{-t}$の定数倍で抑えられるので積分の下で微分でき、
+\[
+x^2y''+(3x-1)y'+y=\int_0^\infty e^{-t}\Bigl\{\frac{2x^2t^2}{u^3}+\frac{(3x-1)t}{u^2}+\frac1u\Bigr\}\dd t .
+\]
+括弧は$(xt^2+(x-1)t+1)/u^3$で、これは$f=t/u^2$の$f'-f$に等しい。よって積分は$\bigl[e^{-t}t/u^2\bigr]_0^\infty=0$である。さらに$\frac1{1-xt}=\sum_{n<m}(xt)^n+\frac{(xt)^m}{1-xt}$と$\int_0^\infty t^ne^{-t}\dd t=n!$より
+\[
+\Bigl\lvert y(x)-\sum_{n<m}n!\,x^n\Bigr\rvert\le m!\,\abs x^m\qquad(x\le0).
+\]
+$m$を固定して$x\to0$とするとよい近似だが、$x$を固定して$m$を増やすと$m!\abs x^m\to\infty$で近づかない。このような級数を\emphx{漸近級数}という。$x=-0.1$では項の大きさ$n!/10^n$は$n=9,10$で最小の約$3.6\times10^{-4}$になり、その先は大きくなる。
+\end{hanrei}
+
+\begin{linkbox}[雑音を入れると]
+拡散の生成作用素の固有値問題や境界の分類は、この章の方程式になる。OU過程$\dd X=-\kappa X\,\dd t+\sigma\,\dd W$では、$x=sz$（$s^2=\sigma^2/(2\kappa)$）とおくと$Lu=\lambda u$がエルミート方程式$y''-zy'+(-\lambda/\kappa)y=0$になる（\cref{prop:06-ou}。多項式的な増大の解は\cref{enshu:02-C1}）。CIR過程$\dd X=\kappa(\vartheta-X)\,\dd t+\sigma\sqrt X\,\dd W$では、$\frac{\sigma^2}2xu''+\kappa(\vartheta-x)u'=\lambda u$に$2x/\sigma^2$を掛けると\cref{eq:02-regform}の形で、$b_0=2\kappa\vartheta/\sigma^2$、$c_0=0$、指数は$0$と$1-b_0$である。$Ls=0$の解（尺度関数）は$s'(x)=x^{-b_0}e^{2\kappa x/\sigma^2}$で、$b_0\ge1$なら$x\to+0$で$s\to-\infty$となり、原点には到達しない（判定の定理は PR5 系4.10。$b_0\ge1$はフェラーの条件$2\kappa\vartheta\ge\sigma^2$である）。直交多項式と特殊関数の体系は M6 第13章にまとめた。
+\end{linkbox}
+
+% ======================================================
+\section{演習問題}\label{sec:02-ex}
+
+解答は章の直後にある。目安の時間は、解答を見ずに書く時間である。
+
+\begin{enshu}\label{enshu:02-A1}\Nan{A}（目安10分。道具：\cref{thm:02-abel,thm:02-reduction}）\quad
+$x>0$で$x^2y''-x(x+2)y'+(x+2)y=0$を考える。$y_1=x$は解である。(1) もう1つの解$y_2$と$y_1$のロンスキアンは、定数倍を除いて何か。(2) $y_2$を求め、解であることを確かめよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:02-A2}\Nan{A}（目安10分。道具：\cref{thm:02-vop}）\quad
+$x>0$で$y''-2y'+y=e^x/x^2$、$y(1)=y'(1)=0$を解け。
+\end{enshu}
+
+\begin{enshu}\label{enshu:02-A3}\Nan{A}（目安15分。道具：\cref{def:02-regsing,thm:02-log}）\quad
+ルジャンドル方程式$(1-x^2)y''-2xy'+\lambda y=0$（$\lambda\in\C$）の$x=1$が確定特異点であることを確かめ、指数を求めよ。$x=1$の近くの解の形を書け。
+\end{enshu}
+
+\begin{enshu}\label{enshu:02-B1}\Nan{B}（目安25分。道具：\cref{thm:02-frob,thm:02-abel}）\quad
+$\nu>0$で$2\nu$は整数でないとし、$x>0$で$x^2y''+xy'+(x^2-\nu^2)y=0$を考える。(1) 指数$\pm\nu$の解$y_\pm=x^{\pm\nu}g_\pm(x)$（$g_\pm(0)=1$）の係数の漸化式を書き、$g_\pm$がすべての$x$で収束することを言え。(2) $W(y_+,y_-)$を求め、$y_+,y_-$が基底であることを示せ。(3) $\nu=\frac12$では(1)の$y_-$の漸化式のどこが変わるか。解を初等関数で表せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:02-B2}\Nan{B}（目安20分。道具：\cref{thm:02-power}）\quad
+$y''=xy$、$y(0)=1$、$y'(0)=0$の解を考える。(1) 漸化式を求め、解の級数がすべての$x$で収束することを示せ。(2) $x^6$の項まで求めよ。(3) $x\ge0$で$y(x)\ge1+x^3/6$を示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:02-B3}\Nan{B}（目安30分。道具：\cref{thm:02-log}）\quad
+$x>0$で$xy''-y=0$を考える。(1) 決定方程式を立て、指数を求めよ。(2) 大きい指数の解$y_1$を求めよ。(3) 第2の解には対数が必要であることを示し、$y_2=Cy_1\log x+k(x)$（$k(0)=1$）の$C$と、$k_1=0$としたときの$k_2$を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:02-B4}\Nan{B}（目安25分。道具：\cref{cor:02-nonint}）\quad
+$x>0$で$2xy''+y'+y=0$を考える。(1) 指数を求めよ。(2) 2つのフロベニウス級数の解を求め、それぞれ三角関数で表せ。(3) $x=t^2/2$と変数変換して、(2)の答えを別の方法で確かめよ。(4) $x<0$の解はどうなるか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:02-C1}\Nan{C}（目安60分。道具：\cref{reidai:02-hermite}の漸化式）\quad
+$\lambda\in\R$とし、$y''-xy'+\lambda y=0$の$\R$上の解を考える。定数$K$と整数$m\ge0$で、すべての$x\in\R$で$\abs{y(x)}\le K(1+\abs x)^m$となる解を\emph{多項式的な増大の解}とよぶ。(1) $0$でない多項式的な増大の解があるための必要十分条件は$\lambda\in\{0,1,2,\dots\}$であることを示せ。(2) このとき、多項式的な増大の解は$1$次元で、多項式であることを示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:02-C2}\Nan{C}（目安60分。道具：\cref{thm:02-log}の証明）\quad
+\cref{thm:02-log}の仮定のもとで$N\ge1$とする。(1) 対数の係数が$C=-\frac1N\sum_{j=0}^{N-1}\{(r_2+j)b_{N-j}+c_{N-j}\}k_j$（$k_0=1$）であることを示せ。(2) $N=1$では$C=-(r_2b_1+c_1)$であることを示せ。(3) $x^2y''+xy'+(x^2-\nu^2)y=0$の$\nu=\frac12$と$\nu=1$で$C$を求めよ。
+\end{enshu}
+
+\begin{summarybox}
+\begin{itemize}
+\item 最高階の係数を$1$にした$n$階の線形方程式で係数が連続なら、同次方程式の解は$n$次元である。ロンスキアンは$\exp\bigl(-\int p_{n-1}\bigr)$の定数倍で、同じ方程式の解については$W=0$と一次従属が同値である。解でない関数や、係数が特異な点では、この同値は壊れる。
+\item $(Pu')'+qu=0$（$P>0$が$C^1$級、$q$が連続）の2解では$P(uv'-u'v)$が定数で、$0$であることと一次従属が同値である。
+\item 解が1つ分かれば（$0$にならない区間で）階数を下げられ、基底が分かれば定数変化法で非同次方程式が解ける。
+\item 通常点（係数が収束半径$R$のべき級数）では、解は半径$R$以上のべき級数である。
+\item 確定特異点では指数$r$を決定方程式から求める。指数の差が整数でなければ2つのフロベニウス級数が基底になる。整数のときは大きい指数の級数と、対数の項を含みうる解が基底になる。係数が$0$になることもある。
+\item 不確定特異点では、フロベニウス級数の解がないことも、形式解が発散することもある。
+\end{itemize}
+\end{summarybox}
+\needspace{16\baselineskip}
+
+% ===== ch02_ans.tex =====
+\section{演習の解答}\label{sec:02-ans}
+
+\begin{kaitou}{enshu:02-A1}
+(1) $x>0$で最高階の係数を$1$にすると$p_1=-(x+2)/x=-1-2/x$で、$p_1,p_0$は連続である。$-\int p_1=x+2\log x$なので、\cref{thm:02-abel}より$W=Cx^2e^x$（$C$は定数）である。
+
+(2) \cref{thm:02-reduction}より$(y_2/y_1)'=W/y_1^2=Ce^x$なので、$C=1$として$y_2=xe^x$をとる（$y_1=x$の定数倍を足してもよい）。$y_2'=(x+1)e^x$、$y_2''=(x+2)e^x$より
+\[
+x^2(x+2)e^x-x(x+2)(x+1)e^x+(x+2)xe^x=x(x+2)e^x\{x-(x+1)+1\}=0 .
+\]
+\end{kaitou}
+
+\begin{kaitou}{enshu:02-A2}
+同次方程式$y''-2y'+y=0$の基底は$y_1=e^x$、$y_2=xe^x$で、$W=e^x(e^x+xe^x)-e^x\cdot xe^x=e^{2x}$。$g=e^x/x^2$は$x>0$で連続で、最高階の係数は$1$である。\cref{thm:02-vop}より、$y_1(t)y_2(x)-y_1(x)y_2(t)=e^{x+t}(x-t)$だから
+\[
+y=\int_1^x\frac{e^{x+t}(x-t)}{e^{2t}}\cdot\frac{e^t}{t^2}\,\dd t=e^x\int_1^x\Bigl(\frac x{t^2}-\frac1t\Bigr)\dd t=e^x(x-1-\log x).
+\]
+$y(1)=0$、$y'=e^x(x-1-\log x)+e^x(1-1/x)$より$y'(1)=0$である。
+\end{kaitou}
+
+\begin{kaitou}{enshu:02-A3}
+$t=x-1$とおくと$1-x^2=-t(t+2)$で、方程式は$-t(t+2)y''-2(t+1)y'+\lambda y=0$である。$-t/(t+2)$を掛けると
+\[
+t^2y''+t\,\frac{2(t+1)}{t+2}\,y'-\frac{\lambda t}{t+2}\,y=0 .
+\]
+$b=2(t+1)/(t+2)$、$c=-\lambda t/(t+2)$は$\abs t<2$で収束するべき級数である。$y'$の係数$b/t$は$t=0$で発散するので通常点ではなく、\cref{eq:02-regform}の形だから確定特異点である。$b_0=1$、$c_0=0$なので$F(r)=r(r-1)+r=r^2$で、指数は$0$（重根）である。\cref{thm:02-log}の$N=0$の場合から、$\abs{x-1}<2$で収束するべき級数$y_1$（$y_1(1)=1$）と
+\[
+y_2=y_1\log\abs{x-1}+k(x),\qquad k(1)=0
+\]
+が基底になる（$x<1$では$t$を$-t$にかえて同じ形を得る）。$x=1$で有界な解は$y_1$の定数倍だけである。$\lambda=m(m+1)$なら$y_1$はルジャンドル多項式である。
+\end{kaitou}
+
+\begin{kaitou}{enshu:02-B1}
+(1) $b=1$、$c=x^2-\nu^2$は多項式で$R=\infty$である。$y_\pm=x^{\pm\nu}\sum a_nx^n$（$a_0=1$）を\cref{eq:02-frobrec}に入れると、$F(r)=r^2-\nu^2$で、$r=\pm\nu$では$F(r+n)=n(n+2r)$だから
+\[
+(1\pm2\nu)a_1=0,\qquad n(n\pm2\nu)a_n+a_{n-2}=0\quad(n\ge2).
+\]
+$2\nu$が整数でないので$1\pm2\nu\ne0$、$n\pm2\nu\ne0$である。したがって$a_1=0$、奇数番は$0$で、偶数番は順に決まる。$F(\pm\nu+n)\ne0$なので\cref{thm:02-frob}により$g_\pm$はすべての$x$で収束する。
+
+(2) $x>0$で最高階の係数を$1$にすると$p_1=1/x$なので、\cref{thm:02-abel}より$W(y_+,y_-)=C/x$。定数$C$は$x\to0$の極限で求まる。
+\[
+xW=x\cdot x^{-1}\bigl\{-2\nu g_+g_-+x(g_+g_-'-g_+'g_-)\bigr\}\to-2\nu .
+\]
+よって$W=-2\nu/x\ne0$で、\cref{thm:02-indep,thm:02-dim}より$y_+,y_-$は基底である。
+
+(3) $\nu=\frac12$では$2\nu=1$で、$r=-\frac12$の$F(r+1)=1-2\nu$が$0$になる。$a_1$の式は$0\cdot a_1=0$となって$a_1$は自由で、$g_-(0)=1$だけでは$y_-$は決まらない。漸化式は$n(n-1)a_n+a_{n-2}=0$で、偶数番は$\cos x$、奇数番は$\sin x$の係数の$a_1$倍になる。よって$y=x^{-1/2}(a_0\cos x+a_1\sin x)$。$y_+$は$r=\frac12$で$a_n=-a_{n-2}/\{n(n+1)\}$から$y_+=\sin x/\sqrt x$、$y_-$を$a_1=0$にとれば$y_-=\cos x/\sqrt x$で、$W=-1/x$である。
+\end{kaitou}
+
+\begin{kaitou}{enshu:02-B2}
+(1) $p=0$、$q=-x$は多項式なので$R=\infty$で、\cref{thm:02-power}より解の級数はすべての$x$で収束する。$x^n$の係数を比べると$2a_2=0$、$(n+2)(n+1)a_{n+2}=a_{n-1}$（$n\ge1$）である。
+
+(2) $a_0=1$、$a_1=0$、$a_2=0$、$a_3=a_0/6=\frac16$、$a_4=a_1/12=0$、$a_5=a_2/20=0$、$a_6=a_3/30=\frac1{180}$なので
+\[
+y=1+\frac{x^3}6+\frac{x^6}{180}+\dots
+\]
+
+(3) 漸化式から帰納法で$a_n\ge0$である。$x\ge0$では級数の全ての項が$0$以上なので、和は最初の2項の和以上で、$y\ge1+x^3/6$となる。
+\end{kaitou}
+
+\begin{kaitou}{enshu:02-B3}
+(1) $x$を掛けると$x^2y''-xy=0$で、$b=0$、$c=-x$。$F(r)=r(r-1)$で指数は$1,0$、$N=1$である。
+
+(2) $y_1=\sum a_nx^{n+1}$。\cref{eq:02-frobrec}より$F(n+1)a_n-a_{n-1}=0$、$a_n=a_{n-1}/\{n(n+1)\}$で、$a_n=1/\{n!\,(n+1)!\}$。
+\[
+y_1=x+\frac{x^2}2+\frac{x^3}{12}+\frac{x^4}{144}+\dots
+\]
+
+(3) 指数$0$で$y=\sum a_nx^n$（$a_0\ne0$）を試すと、$n=1$の式は$F(1)a_1-a_0=0$、つまり$a_0=0$となる。よって$x^0$から始まるべき級数の解はなく、\cref{thm:02-log}の同値より$C\ne0$である。$y_2=Cy_1\log x+k$を$xy''-y=0$に代入する。$y_1\log x$の2階微分は$y_1''\log x+2y_1'/x-y_1/x^2$で、$xy_1''=y_1$だから
+\[
+C\Bigl(2y_1'-\frac{y_1}x\Bigr)+xk''-k=0 .
+\]
+$2y_1'-y_1/x=\sum(2n+1)a_nx^n$、$xk''-k=\sum\{(n+1)nk_{n+1}-k_n\}x^n$である。定数項は$Ca_0-k_0=0$で、$k_0=1$から$C=1$。$x$の係数は$3Ca_1+2k_2-k_1=0$で、$a_1=\frac12$、$k_1=0$から$k_2=-\frac34$。
+\[
+y_2=y_1\log x+1-\frac34x^2+\dots
+\]
+\end{kaitou}
+
+\begin{kaitou}{enshu:02-B4}
+(1) $x/2$を掛けると$x^2y''+\frac x2y'+\frac x2y=0$で、$b=\frac12$、$c=x/2$。$F(r)=r(r-1)+\frac r2=r(r-\frac12)$で指数は$0,\frac12$。差$\frac12$は整数でない。
+
+(2) \cref{eq:02-frobrec}は$F(r+n)a_n+\frac12a_{n-1}=0$。$r=0$では$a_n=-a_{n-1}/\{n(2n-1)\}$で、$a_n=(-2)^n/(2n)!$。$r=\frac12$では$a_n=-a_{n-1}/\{n(2n+1)\}$で、$a_n=(-2)^n/(2n+1)!$。
+\[
+y_1=\sum\frac{(-2x)^n}{(2n)!}=\cos\sqrt{2x},\qquad
+y_2=\sqrt x\sum\frac{(-2x)^n}{(2n+1)!}=\frac{\sin\sqrt{2x}}{\sqrt2}.
+\]
+
+(3) $x=t^2/2$（$t>0$）では$y'=y_t/t$、$y''=(y_{tt}-y_t/t)/t^2$で、$2x=t^2$だから
+\[
+2xy''+y'+y=\Bigl(y_{tt}-\frac{y_t}t\Bigr)+\frac{y_t}t+y=y_{tt}+y .
+\]
+よって解は$\cos t,\sin t$の1次結合で、級数を使わずに(2)と一致する。
+
+(4) $x<0$では$x=-s^2/2$とおくと、同じ計算で$2xy''+y'+y=-y_{ss}+y$となる。解は$\cosh\sqrt{2\abs x}$と$\sinh\sqrt{2\abs x}$で、三角関数が双曲線関数にかわる。
+\end{kaitou}
+
+\begin{kaitou}{enshu:02-C1}
+$y_{\mathrm e}$を$a_0=1,a_1=0$の解、$y_{\mathrm o}$を$a_0=0,a_1=1$の解とする。解は$y=a_0y_{\mathrm e}+a_1y_{\mathrm o}$で、係数は\cref{eq:02-hermrec}に従い、級数はすべての$x$で収束する。
+
+\textbf{終わらない級数は多項式的な増大でない。}\quad $y_{\mathrm e}$か$y_{\mathrm o}$のうち、その偶奇の番号$k$がすべて$\lambda$と異なるものを$z=\sum c_kx^k$（和は同じ偶奇の$k$）とする。$c_k\ne0$で、$k>\lambda$では$c_{k+2}/c_k>0$だから、同じ偶奇で$\lambda$より大きい最小の番号$k_0$（$\lambda<0$なら最小の番号）から先の$c_k$は同じ符号である。$-z$にかえてそれを正とする。$j>\max(m,k_0)$を同じ偶奇にとると、$x\ge1$で
+\[
+z(x)\ge-\Bigl(\sum_{k<k_0}\abs{c_k}\Bigr)x^{k_0}+c_jx^j .
+\]
+$j>k_0$、$j>m$なので$z(x)/x^m\to\infty$で、$\abs z\le K(1+x)^m$にならない。
+
+\textbf{(1)}\quad 十分性：$\lambda=m_0\in\{0,1,\dots\}$なら、$m_0$と同じ偶奇の解は$a_{m_0+2}=0$で終わる$m_0$次の多項式で、$0$でなく多項式的な増大をもつ。必要性：$y\ne0$が多項式的な増大の解なら、$y(-x)$も同じ方程式の解で同じ評価をもつので、偶の部分$a_0y_{\mathrm e}=\{y(x)+y(-x)\}/2$と奇の部分$a_1y_{\mathrm o}$も多項式的な増大をもつ。少なくとも一方は$0$でない。その偶奇の級数は、上より有限で終わらなければならず、$\lambda$がその偶奇の番号に等しい。つまり$\lambda\in\{0,1,\dots\}$である。
+
+\textbf{(2)}\quad $\lambda=m_0$とする。$m_0$と偶奇が違う番号$k$はすべて$\lambda$と異なるので、その級数は終わらず、多項式的な増大をもたない。上の偶奇の分解から、多項式的な増大の解ではその係数が$0$である。よって解は$m_0$と同じ偶奇の多項式の定数倍だけで、$1$次元である。$k<m_0$（同じ偶奇）で$k-\lambda\ne0$だから、次数はちょうど$m_0$である。
+
+\textbf{採点基準（10点）}：偶奇への分解と漸化式の確認2、終わらない級数の係数の符号がそろうことの指摘2、多項式より速く増えることの評価2、(1)の両方向2、(2)の次元と次数2。
+\end{kaitou}
+
+\begin{kaitou}{enshu:02-C2}
+(1) $N\ge1$では$k_0=1$で、\cref{eq:02-krec}の$n<N$の式は右辺が$0$、$F(r_2+n)=n(n-N)\ne0$（$1\le n<N$）なので$k_1,\dots,k_{N-1}$が順に決まる。$n=N$では$F(r_2+N)=F(r_1)=0$で、$d_0=N$だから
+\[
+\sum_{j<N}\{(r_2+j)b_{N-j}+c_{N-j}\}k_j=-C\,d_0=-CN .
+\]
+これを$C$について解けばよい。右辺は$b,c$と$r_2$だけで決まるので、$C$は$k_N$の選び方によらない。
+
+(2) $N=1$では和は$j=0$の項だけで、$k_0=1$から$C=-(r_2b_1+c_1)$。
+
+(3) $b=1$（$b_n=0$、$n\ge1$）、$c=x^2-\nu^2$（$c_1=0$、$c_2=1$）。$\nu=\frac12$では$r_2=-\frac12$、$N=1$で、$C=-(r_2b_1+c_1)=0$。$\nu=1$では$r_2=-1$、$N=2$。$n=1$の式は$F(0)k_1+(r_2b_1+c_1)k_0=0$で、$F(0)=-1$より$k_1=0$。よって
+\[
+C=-\frac12\bigl\{(r_2b_2+c_2)k_0+((r_2+1)b_1+c_1)k_1\bigr\}=-\frac12 .
+\]
+$\nu=1$では対数の項が必ず現れ、$\nu=\frac12$では現れない。
+
+\textbf{採点基準（10点）}：$k_j$（$j<N$）が決まることの確認2、$n=N$の式と$d_0=N$から(1)の導出4、(2)1、(3)の2つの値3。
+\end{kaitou}
+
 % ===== ch03.tex =====
-\setcounter{chapter}{2}% 第1・2章が書けるまでの仮の設定。章番号を設計書に合わせる
 \chapter{存在・一意性・延長}\label{ch:03}
 
 \begin{goalbox}
@@ -272,15 +904,16 @@
 \end{enumerate}
 \end{goalbox}
 
-\noindent\textbf{前提}\quad M1（一様収束、第1章のコンパクト性、第3章の平均値の不等式、第5章の重積分）、M7 第1章（距離空間の完備性、縮小写像の原理、アスコリ・アルツェラの定理）。第4章の線形系の定理（\cref{thm:04-exist,thm:04-liouville}）は、この章より後ろにあるが、この章を使わずに証明されているので、ここで引いても循環しない。
+\noindent\textbf{前提}\quad M1（一様収束、第1章のコンパクト性、第3章の平均値の不等式・逆関数定理・陰関数定理、第5章の重積分）、M7 第1章（距離空間の完備性、縮小写像の原理、アスコリ・アルツェラの定理）。第4章の線形系の定理（\cref{thm:04-exist,thm:04-liouville}）は、この章より後ろにあるが、この章を使わずに証明されているので、ここで引いても循環しない。
 
 \noindent\textbf{証明なしに使う事実}
 \begin{enumerate}[label=(K\arabic*),leftmargin=*]
 \item （M1 命題1.7、定理1.8）$\R^n$の有界な点列は収束する部分列をもつ。有界閉集合の上の連続関数は有界で、一様連続である。
 \item （M1 定理3.17、平均値の不等式）線分$[x,y]$が開集合$U$に含まれ、$g:U\to\R^m$がその各点で全微分可能なら、$\abs{g(y)-g(x)}\le\sup_{[x,y]}\norm{\mathrm Dg}\,\abs{y-x}$である。
-\item （M7 第1章の系1.18と定理1.33）完備な距離空間$X$からそれ自身への写像$T$で、ある$T^m$が縮小写像なら、$T$の不動点がただ1つあり、どの$x\in X$から始めても$T^kx$はそこに収束する。コンパクトな距離空間の上の実数値関数の列が、同程度連続で各点有界なら、一様収束する部分列をもつ。
-\item （M1 定理5.1、定理5.11）非負のボレル可測関数の重積分は、どの順の累次積分とも等しい（トネリの定理）。$\Phi:U\to V$が開集合の間の$C^1$級微分同相なら、$\int_V1\,\dd y=\int_U\abs{\det\mathrm D\Phi(x)}\,\dd x$である。
+\item （M7 第1章の系1.18と定理1.33）空でない完備な距離空間$X$からそれ自身への写像$T$で、ある$T^m$が縮小写像なら、$T$の不動点がただ1つあり、どの$x\in X$から始めても$T^kx$はそこに収束する。コンパクトな距離空間の上の実数値関数の列が、同程度連続で各点有界なら、一様収束する部分列をもつ。
+\item （M1 定理5.1、定理5.11）非負のボレル可測関数の重積分は、どの順の累次積分とも等しい（トネリの定理、M1 定理5.1(a)）。ボレル可測関数の絶対値の重積分が有限なら、重積分は累次積分と等しい（フビニの定理、M1 定理5.1(b)）。$\Phi:U\to V$が開集合の間の$C^1$級微分同相なら、$\int_V1\,\dd y=\int_U\abs{\det\mathrm D\Phi(x)}\,\dd x$である。
 \item （この冊の第4章）区間$I$で$A(t)$と$g(t)$が連続なら、$x'=A(t)x+g(t)$の初期値問題の解は$I$全体でただ1つある（\cref{thm:04-exist}）。$A$が連続で$X'=A(t)X$なら、$\det X(t)=\det X(t_0)\exp\int_{t_0}^t\operatorname{tr}A$である（\cref{thm:04-liouville}）。
+\item （M1 定理3.21、定理3.25）逆関数定理：$U\subset\R^n$が開集合、$g:U\to\R^n$が$C^1$級で、$x_0\in U$で$\det\mathrm Dg(x_0)\ne0$なら、$x_0$の開近傍$W\subset U$があって、$g(W)$は開集合、$g:W\to g(W)$は全単射で、逆写像は$C^1$級である。陰関数定理：$U\subset\R^n\times\R^m$が開集合、$F:U\to\R^m$が$C^k$級（$k\ge1$）で、$(x_0,y_0)\in U$で$F(x_0,y_0)=0$、$\mathrm D_yF(x_0,y_0)$が正則なら、$x_0,y_0$の開近傍$U_0,V_0$（$U_0\times V_0\subset U$）と$C^k$級の$h:U_0\to V_0$があって、$h(x_0)=y_0$で、$U_0\times V_0$では$F(x,y)=0$と$y=h(x)$が同値である。
 \end{enumerate}
 
 \begin{center}\begin{minipage}{\linewidth}\centering\small
@@ -293,7 +926,7 @@ $\abs x$、$\norm M$ & ユークリッドノルムと作用素ノルム \\
 $I$、$\Omega$ & 時刻の区間（1点でないもの）と、状態の空間の開集合$\Omega\subset\R^n$ \\
 $x'$、$\dot x$ & 時間微分。区間の端では片側の微分 \\
 $\bar B(x_0,r)$ & 閉球$\{x:\abs{x-x_0}\le r\}$ \\
-$J$、$t_-$、$t_+$ & 解の定義域の区間と、最大解の定義域の下端と上端。第4章の$J$（積分量）とは別 \\
+$J$、$t_-$、$t_+$ & 解の定義域の区間と、極大解の定義域の下端と上端。第4章の$J$（積分量）とは別 \\
 $M$、$L$ & $\abs f$の上界と、$x$についてのリプシッツ定数 \\
 $K$、$K_\rho$ & コンパクト集合と、$K$からの距離が$\rho$以下の点の集合 \\
 $\varphi(t,y)$、$\varphi(t,y,\mu)$ & 時刻$t_0$で$y$を通る解（$\mu$は母数） \\
@@ -395,7 +1028,9 @@ x(t)=x_0+\int_{t_0}^tf(s,x(s))\,\dd s\qquad(t\in J)
 \[
 u(t)\le\alpha(t)+\int_0^t\beta(s)u(s)\,\dd s .
 \]
-このとき$u(t)\le\alpha(t)\exp B(t)$、$B(t)=\int_0^t\beta$である。
+このとき次が成り立つ。
+
+(a) すべての$t\in[0,T]$で$u(t)\le\alpha(t)\exp B(t)$である。ここで$B(t)=\int_0^t\beta$とする。
 
 (b) (H1) の代わりに、$\beta\ge0$がボレル可測で$\int_0^T\beta<\infty$、$u$がボレル可測で$\int_0^T\beta\abs u<\infty$としても、(H2)、(H3) のもとで同じ結論が成り立つ。
 
@@ -415,6 +1050,11 @@ u(\tau)\le a\sum_{k=0}^{m-1}I_k+R_m,\qquad R_m=\int_{S_m}\beta(s_1)\dotsm\beta(s
 
 \noindent\textbf{PR4 との関係}：PR4 第6章の補題6.3は、(b) で$\alpha,\beta$を定数にし、$u$を非負で有界な可測関数にした形である（有界なら$\int\beta\abs u<\infty$）。
 
+\begin{reidai}[積分の不等式から上界を出す]\label{reidai:03-gronwall}
+連続な$u:[0,T]\to\R$が、すべての$t\in[0,T]$で$u(t)\le1+\int_0^t2s\,u(s)\,\dd s$をみたすとする。$u$の上界を求め、それより小さくできないことを確かめよ。
+\end{reidai}
+\noindent\textbf{解答}\quad $\alpha=1$は非減少で、$\beta(s)=2s\ge0$は連続だから、\cref{thm:03-gronwall}(a) が使える。$B(t)=t^2$なので$u(t)\le e^{t^2}$である。$u$の符号は仮定しなくてよい。また$u(t)=e^{t^2}$は$1+\int_0^t2se^{s^2}\,\dd s=e^{t^2}$をみたすので、仮定を等号でみたす。したがって、どの時刻でもこの上界は小さくできない。
+
 \begin{hanrei}[$\beta\ge0$だけを外す]\label{cex:03-beta}
 $T=2$、$\alpha=1$、$\beta=-1$、$u(t)=t-1$とする。(H2) と連続性は成り立ち、(H3) は$t-1\le1-\int_0^t(s-1)\,\dd s=1+t-t^2/2$、すなわち$t^2\le4$で成り立つ。ところが$u(2)=1>e^{-2}$で、結論は成り立たない。
 \end{hanrei}
@@ -432,7 +1072,7 @@ $\alpha(t)=e^{-2t}$、$\beta=1$、$u(t)=(2e^{-2t}+e^t)/3$とする。$\int_0^tu=
 (H1) $t_0\in I$、$a,r>0$で、$I_a=I\cap[t_0-a,t_0+a]$は閉区間、$\bar B(x_0,r)\subset\Omega$。$f$は$Q=I_a\times\bar B(x_0,r)$で連続で、$\abs f\le M$。(H2) $(t,x),(t,y)\in Q$で$\abs{f(t,x)-f(t,y)}\le L\abs{x-y}$。$h>0$を$h\le a$、$Mh\le r$にとり（$h=\min(a,r/M)$でよい。$M=0$なら$h=a$）、$J_h=I\cap[t_0-h,t_0+h]$とする。このとき、$x(t_0)=x_0$をみたす解$x:J_h\to\Omega$がただ1つある。値は$\bar B(x_0,r)$にあり、$x_0(t)\equiv x_0$、$x_{k+1}(t)=x_0+\int_{t_0}^tf(s,x_k(s))\,\dd s$（\emphx{ピカールの逐次近似}）は$J_h$で一様に$x$に収束する。\ \Shoumei
 \end{teiri}
 \begin{proof}
-$X$を$J_h$から$\bar B(x_0,r)$への連続関数の全体とし、距離を$\norm{x-y}_\infty=\max_{J_h}\abs{x-y}$とする。閉球の値をとる関数の一様極限は同じ閉球の値をとる連続関数なので、$X$は完備である。$(Tx)(t)=x_0+\int_{t_0}^tf(s,x(s))\,\dd s$とする。(H1) より$\abs{Tx(t)-x_0}\le M\abs{t-t_0}\le Mh\le r$だから、$T$は$X$を$X$に写す。(H2) より、$m=0,1,2,\dots$で
+$X$を$J_h$から$\bar B(x_0,r)$への連続関数の全体とし、距離を$\norm{x-y}_\infty=\max_{J_h}\abs{x-y}$とする。閉球の値をとる関数の一様極限は同じ閉球の値をとる連続関数なので、$X$は完備である。定数関数$x_0$を含むので、$X$は空でない。$(Tx)(t)=x_0+\int_{t_0}^tf(s,x(s))\,\dd s$とする。(H1) より$\abs{Tx(t)-x_0}\le M\abs{t-t_0}\le Mh\le r$だから、$T$は$X$を$X$に写す。(H2) より、$m=0,1,2,\dots$で
 \[
 \abs{(T^mx)(t)-(T^my)(t)}\le\frac{L^m\abs{t-t_0}^m}{m!}\norm{x-y}_\infty
 \]
@@ -457,52 +1097,52 @@ $X$を$J_h$から$\bar B(x_0,r)$への連続関数の全体とし、距離を$\n
 $t_0$を含む有界閉区間$[c,d]\subset J$をとる。$K=x_1([c,d])\cup x_2([c,d])$はコンパクトで$\Omega$に含まれる。\cref{lem:03-lip}(b) の$L$をとる（(S1)、(S2) を使う）。$w=\abs{x_1-x_2}$は連続で、\cref{prop:03-integral}より$w(t)\le\abs{\int_{t_0}^tLw}$。\cref{thm:03-gronwall}(c) で$a=0$として$w=0$。$[c,d]$は任意だから、$J$全体で一致する。
 \end{proof}
 
-(S2) を外すと一意性は壊れる（\cref{prop:03-sqrt}。$f=\sqrt{\abs x}$は (S1) をみたす）。
+(S2) を外すと一意性は壊れることがある（\cref{prop:03-sqrt}。$f=\sqrt{\abs x}$は (S1) をみたす）。
 
 % ======================================================
-\section{最大解と延長定理}\label{sec:03-max}
+\section{極大解と延長定理}\label{sec:03-max}
 
 局所的に作った解は、端の点からもう一度作り直して、先へ延ばせる。どこまで延ばせるかを調べる。
 
-\begin{teiri}[最大解]\label{thm:03-maximal}
-(S1)、(S2) のもとで、$(t_0,x_0)\in I\times\Omega$とする。このとき、区間$J$とその上の解$x$で、次をみたすものがある：$x(t_0)=x_0$の解は、定義域が$J$に含まれ、そこで$x$に一致する。$J$は$I$の中で開いている（$J$の端の点が$J$に属するのは、その点が$I$の端の場合だけである）。$x$を\emphx{最大解}（maximal solution）という。$I$が開区間なら$J$は開区間$(t_-,t_+)$である。\ \Shoumei
+\begin{teiri}[極大解]\label{thm:03-maximal}
+(S1)、(S2) のもとで、$(t_0,x_0)\in I\times\Omega$とする。このとき、区間$J$とその上の解$x$で、次をみたすものがある：$x(t_0)=x_0$の解は、定義域が$J$に含まれ、そこで$x$に一致する。$J$は$I$の中で開いている（$J$の端の点が$J$に属するのは、その点が$I$の端の場合だけである）。$x$を\emphx{極大解}（maximal solution、それ以上延長できない解）という。値がいちばん大きい解という意味ではない。$I$が開区間なら$J$は開区間$(t_-,t_+)$である。\ \Shoumei
 \end{teiri}
 \begin{proof}
-$t_0$を通る解の全体を考える。\cref{thm:03-picard}より少なくとも1つある（(S2) で$\delta,r$をとる）。2つの解は、定義域の共通部分で\cref{thm:03-unique}より一致する。そこで$J$をすべての定義域の和集合、$x$を貼り合わせた関数とする。$t\in J$が$J$の端でなければ、$t$を含むより広い区間の解があり、$x$はその近くで解に一致する。$t$が$J$の端なら、$t$を含む定義域の解があり、片側の微分が合う。$t=t_0$では左右の解の片側の微分がどちらも$f(t_0,x_0)$である。よって$x$は解で、定義から最大である。
+$t_0$を通る解の全体を考える。\cref{thm:03-picard}より少なくとも1つある（(S2) で$\delta,r$をとる）。2つの解は、定義域の共通部分で\cref{thm:03-unique}より一致する。そこで$J$をすべての定義域の和集合、$x$を貼り合わせた関数とする。$t\in J$が$J$の端でなければ、$t$を含むより広い区間の解があり、$x$はその近くで解に一致する。$t$が$J$の端なら、$t$を含む定義域の解があり、片側の微分が合う。$t=t_0$では左右の解の片側の微分がどちらも$f(t_0,x_0)$である。よって$x$は解で、定義から極大である。
 
-次に、$t_+=\sup J$が$J$に属し、$t_+<\sup I$だとする。\cref{thm:03-picard}を$(t_+,x(t_+))$で使うと、$t_+$の右側$[t_+,t_++h]\cap I$に解$y$がある。$x$と$y$を貼り合わせると、$t_+$で左右の微分がどちらも$f(t_+,x(t_+))$なので解になる。これは$J$より広い解で、最大性に反する。下端も同じである。
+次に、$t_+=\sup J$が$J$に属し、$t_+<\sup I$だとする。\cref{thm:03-picard}を$(t_+,x(t_+))$で使うと、$t_+$の右側$[t_+,t_++h]\cap I$に解$y$がある。$x$と$y$を貼り合わせると、$t_+$で左右の微分がどちらも$f(t_+,x(t_+))$なので解になる。これは$J$より広い解で、極大性に反する。下端も同じである。
 \end{proof}
 
 \begin{teiri}[延長定理]\label{thm:03-extension}
-(S1)、(S2) のもとで、$x:J\to\Omega$を最大解とし、(H) $t_+=\sup J<\sup I$とする。このとき、どのコンパクト集合$K\subset\Omega$に対しても、$\tau\in J$があって、すべての$t\in(\tau,t_+)$で$x(t)\notin K$である。下端も、$t_->\inf I$なら同じである。\ \Shoumei
+(S1)、(S2) のもとで、$x:J\to\Omega$を極大解とし、(H) $t_+=\sup J<\sup I$とする。このとき、どのコンパクト集合$K\subset\Omega$に対しても、$\tau\in J$があって、すべての$t\in(\tau,t_+)$で$x(t)\notin K$である。下端も、$t_->\inf I$なら同じである。\ \Shoumei
 \end{teiri}
 \begin{proof}
-$t_0\le t_+<\sup I$で、$J$は$I$の中で開いているから、$t_+>t_0$、$t_+\in I$、$t_+\notin J$である。主張が否定されると、$t_k\uparrow t_+$で$x(t_k)\in K$となる点列がある。(K1) より部分列をとって$x(t_k)\to p\in K$とできる。$p\in\Omega$なので、$a,r>0$を小さくとると、$\bar B(p,2r)\subset\Omega$、$I\cap[t_+-a,t_++a]$は閉区間で、その積の上で$\abs f\le M$、$x$についてリプシッツとなる（(S2) と (K1)）。$h=\min(a/2,r/M)$（$M=0$なら$a/2$）とする。大きい$k$では$\abs{t_k-t_+}<\min(a/2,h/2)$、$\abs{x(t_k)-p}\le r$である。すると$(t_k,x(t_k))$を中心に、時間の幅$a/2$、半径$r$の筒は、上の集合に含まれる。\cref{thm:03-picard}より、$x(t_k)$から出る解$y$が$I\cap[t_k-h,t_k+h]$にある。$h$は$k$によらない。$t_k+h>t_++h/2$で、$t_+<\sup I$だから、$y$は$t_+$より先まで定義される。一意性（\cref{thm:03-unique}）より共通部分で$x=y$なので、貼り合わせると最大解$x$より先まで解が伸びる。矛盾である。下端は時間を逆にすればよい。
+$t_0\le t_+<\sup I$で、$J$は$I$の中で開いているから、$t_+>t_0$、$t_+\in I$、$t_+\notin J$である。主張が否定されると、$t_k\uparrow t_+$で$x(t_k)\in K$となる点列がある。(K1) より部分列をとって$x(t_k)\to p\in K$とできる。$p\in\Omega$なので、$a,r>0$を小さくとると、$\bar B(p,2r)\subset\Omega$、$I\cap[t_+-a,t_++a]$は閉区間で、その積の上で$\abs f\le M$、$x$についてリプシッツとなる（(S2) と (K1)）。$h=\min(a/2,r/M)$（$M=0$なら$a/2$）とする。大きい$k$では$\abs{t_k-t_+}<\min(a/2,h/2)$、$\abs{x(t_k)-p}\le r$である。すると$(t_k,x(t_k))$を中心に、時間の幅$a/2$、半径$r$の筒は、上の集合に含まれる。\cref{thm:03-picard}より、$x(t_k)$から出る解$y$が$I\cap[t_k-h,t_k+h]$にある。$h$は$k$によらない。$t_k+h>t_++h/2$で、$t_+<\sup I$だから、$y$は$t_+$より先まで定義される。一意性（\cref{thm:03-unique}）より共通部分で$x=y$なので、貼り合わせると極大解$x$より先まで解が伸びる。矛盾である。下端は時間を逆にすればよい。
 \end{proof}
 
 この定理は「いつかは$K$を出る」より強い。$t_+$に近づくと、解は$K$から出たままになる。解が無限遠に去る場合（爆発）と、$\Omega$の境界に近づく場合とを、「どの$K$にも戻らなくなる」という1つの言い方で表している。
 
 \begin{hanrei}[$t_+<\sup I$だけを外す]\label{cex:03-end}
-$I=(-\infty,1)$、$\Omega=\R$、$f=0$、$x(0)=0$では、最大解は$x=0$（$t<1$）で、$t_+=1=\sup I$である。解は$K=\{0\}$を出ない。
+$I=(-\infty,1)$、$\Omega=\R$、$f=0$、$x(0)=0$では、極大解は$x=0$（$t<1$）で、$t_+=1=\sup I$である。解は$K=\{0\}$を出ない。
 \end{hanrei}
 \begin{hanrei}[$K$のコンパクト性だけを外す]\label{cex:03-compact}
-$I=\R$、$\Omega=(0,\infty)$、$f=-1$、$x(0)=1$では、最大解は$1-t$（$t<1$）で$t_+=1<\sup I$である。$K=(0,1]$は有界で$\Omega$の中で閉じているが、$\R$の中で閉じていないのでコンパクトでない。$t\in[0,1)$で$x(t)\in K$である。
+$I=\R$、$\Omega=(0,\infty)$、$f=-1$、$x(0)=1$では、極大解は$1-t$（$t<1$）で$t_+=1<\sup I$である。$K=(0,1]$は有界で$\Omega$の中で閉じているが、$\R$の中で閉じていないのでコンパクトでない。$t\in[0,1)$で$x(t)\in K$である。
 \end{hanrei}
 
 \begin{kei}[有界な解の延長]\label{cor:03-bounded}
-(S1)、(S2) のもとで、$x$を最大解とする。コンパクト集合$K\subset\Omega$があって、$t\in J$、$t\ge t_0$で$x(t)\in K$なら、$J\cap[t_0,\infty)=I\cap[t_0,\infty)$である。特に$I=\R$なら$t_+=\infty$。過去の側も同じである。\ \Shoumei
+(S1)、(S2) のもとで、$x$を極大解とする。コンパクト集合$K\subset\Omega$があって、$t\in J$、$t\ge t_0$で$x(t)\in K$なら、$J\cap[t_0,\infty)=I\cap[t_0,\infty)$である。特に$I=\R$なら$t_+=\infty$。過去の側も同じである。\ \Shoumei
 \end{kei}
 \begin{proof}
-$t_+<\sup I$なら\cref{thm:03-extension}に反する。よって$t_+=\sup I$である。$\sup I\notin I$ならこれで終わりである。$\sup I\in I$のときは、$t_+\in J$を示せばよい。$[t_0,t_+]\times K$の上で$\abs f\le M$だから、$x$は$[t_0,t_+)$でリプシッツ定数$M$をもち、$t\uparrow t_+$で極限$p\in K$がある。$x(t_+)=p$とおくと、\cref{prop:03-integral}の積分方程式が$[t_0,t_+]$で成り立つので、解が$t_+$まで伸びる。最大性より$t_+\in J$。
+$t_+<\sup I$なら\cref{thm:03-extension}に反する。よって$t_+=\sup I$である。$\sup I\notin I$ならこれで終わりである。$\sup I\in I$のときは、$t_+\in J$を示せばよい。$[t_0,t_+]\times K$の上で$\abs f\le M$だから、$x$は$[t_0,t_+)$でリプシッツ定数$M$をもち、$t\uparrow t_+$で極限$p\in K$がある。$x(t_+)=p$とおくと、\cref{prop:03-integral}の積分方程式が$[t_0,t_+]$で成り立つので、解が$t_+$まで伸びる。極大性より$t_+\in J$。
 \end{proof}
 
 \noindent\textbf{定義域が積の形でない場合}。右辺が$I\times\Omega$でなく、開集合$U\subset\R\times\R^n$の上で与えられることもある。
 
 \begin{kei}[開集合$U$の上の方程式]\label{cor:03-open}
-(H1) $U\subset\R\times\R^n$は開集合で、$f:U\to\R^n$は連続、かつ$U$の各点の近くで$x$について（$t$に一様に）リプシッツである。このとき、$(t_0,x_0)\in U$を通る最大解がただ1つあり、定義域は開区間$(t_-,t_+)$である。$t_+<\infty$なら、どのコンパクト集合$E\subset U$に対しても、$t_+$の手前のある時刻から後は$(t,x(t))\notin E$である。下端も同じである。特に、$[t_0,t_+]\times C\subset U$となるコンパクト集合$C$から、解はやがて出たままになる。\ \Shoumei
+(H1) $U\subset\R\times\R^n$は開集合で、$f:U\to\R^n$は連続、かつ$U$の各点の近くで$x$について（$t$に一様に）リプシッツである。このとき、$(t_0,x_0)\in U$を通る極大解がただ1つあり、定義域は開区間$(t_-,t_+)$である。$t_+<\infty$なら、どのコンパクト集合$E\subset U$に対しても、$t_+$の手前のある時刻から後は$(t,x(t))\notin E$である。下端も同じである。特に、$[t_0,t_+]\times C\subset U$となるコンパクト集合$C$から、解はやがて出たままになる。\ \Shoumei
 \end{kei}
 \begin{proof}
-$U$の各点は、$U$に含まれる積$I'\times\Omega'$（$I'$は開区間、$\Omega'$は開球）の近くをもち、そこで\cref{thm:03-picard,thm:03-unique}が使える。2つの解が一致する時刻の集合は、共通の区間の中で、連続性より閉じていて、この局所の一意性より開いているので、区間全体になる。よって\cref{thm:03-maximal}の証明と同じように貼り合わせて、最大解ができ、端の時刻は定義域に入らない。延長については、$t_k\uparrow t_+<\infty$で$(t_k,x(t_k))\in E$とする。(K1) より部分列は$(t_+,p)\in E$に収束する。$(t_+,p)$を中心とする$U$の中の筒で、\cref{thm:03-extension}の証明と同じく、$k$によらない幅$h$の解が$(t_k,x(t_k))$から出る。大きい$k$ではそれが$t_+$を越えるので、最大性に反する。
+$U$の各点は、$U$に含まれる積の形の近傍$I'\times\Omega'$（$I'$は開区間、$\Omega'$は開球）をもち、そこで\cref{thm:03-picard,thm:03-unique}が使える。2つの解が一致する時刻の集合は、共通の区間の中で、連続性より閉じていて、この局所の一意性より開いているので、区間全体になる。よって\cref{thm:03-maximal}の証明と同じように貼り合わせて、極大解ができ、端の時刻は定義域に入らない。延長については、$t_k\uparrow t_+<\infty$で$(t_k,x(t_k))\in E$とする。(K1) より部分列は$(t_+,p)\in E$に収束する。$(t_+,p)$を中心とする$U$の中の筒で、\cref{thm:03-extension}の証明と同じく、$k$によらない幅$h$の解が$(t_k,x(t_k))$から出る。大きい$k$ではそれが$t_+$を越えるので、極大性に反する。
 \end{proof}
 
 % ======================================================
@@ -511,10 +1151,10 @@ $U$の各点は、$U$に含まれる積$I'\times\Omega'$（$I'$は開区間、$\
 爆発は、右辺が$x$の大きいところで$\abs x$より速く増えるときに起こりうる。$\abs x$の1次式で抑えられれば起こらない。
 
 \begin{teiri}[線形増大条件による大域存在]\label{thm:03-global}
-(H1) $\Omega=\R^n$で、(S1)、(S2) が成り立つ。(H2) 連続な$a,b:I\to[0,\infty)$があって、$\abs{f(t,x)}\le a(t)+b(t)\abs x$。このとき、どの初期値の最大解も$I$全体で定義される。\ \Shoumei
+(H1) $\Omega=\R^n$で、(S1)、(S2) が成り立つ。(H2) 連続な$a,b:I\to[0,\infty)$があって、$\abs{f(t,x)}\le a(t)+b(t)\abs x$。このとき、どの初期値の極大解も$I$全体で定義される。\ \Shoumei
 \end{teiri}
 \begin{proof}
-$T\in I$、$T>t_0$をとる。$I$を$I\cap(-\infty,T]$に制限した問題の最大解は、$x$の制限である（\cref{thm:03-maximal}）。その定義域の$t\ge t_0$では、\cref{prop:03-integral}と (H2) より
+$T\in I$、$T>t_0$をとる。$I$を$I\cap(-\infty,T]$に制限した問題の極大解は、$x$の制限である（\cref{thm:03-maximal}）。その定義域の$t\ge t_0$では、\cref{prop:03-integral}と (H2) より
 \[
 \abs{x(t)}\le\Bigl(\abs{x_0}+\int_{t_0}^ta\Bigr)+\int_{t_0}^tb\abs x .
 \]
@@ -539,7 +1179,7 @@ $y=(u,Pu')^\top$とおくと、方程式は$y'=\begin{psmallmatrix}0&1/P\\-q&0\e
 % ======================================================
 \section{ペアノの定理：連続なら解はある}\label{sec:03-peano}
 
-(S2) を外すと一意性は失われるが、解があることは残る。ただし縮小写像は使えないので、近似解の列から収束する部分列を取り出す。
+(S2) を外すと一意性は保証されなくなるが、解があることは残る。ただし縮小写像は使えないので、近似解の列から収束する部分列を取り出す。
 
 \begin{teiri}[ペアノの定理]\label{thm:03-peano}
 (H1) $a,r>0$で、$f:[t_0,t_0+a]\times\bar B(x_0,r)\to\R^n$は連続、$\abs f\le M$。$h=\min(a,r/M)$（$M=0$なら$a$）とする。このとき、$x(t_0)=x_0$をみたす解$x:[t_0,t_0+h]\to\bar B(x_0,r)$が少なくとも1つある。過去の側も同じである。\ \Shoumei
@@ -553,6 +1193,11 @@ x_k(t)=x_0+\int_{t_0}^{t-h/k}f(s,x_k(s))\,\dd s
 
 $F_k(t)=\int_{t_0}^tf(s,x_k(s))\,\dd s$とおくと、$x_k(t)=x_0+F_k(\max(t_0,t-h/k))$で、$\abs f\le M$より$\abs{x_k(t)-x_0-F_k(t)}\le Mh/k$である。$f$は (H1) と (K1) より一様連続なので、$f(s,x_k(s))\to f(s,x(s))$は一様で、$F_k(t)\to\int_{t_0}^tf(s,x(s))\,\dd s$。$k\to\infty$で積分方程式を得て、\cref{prop:03-integral}より$x$は解である。過去の側は、$g(s,y)=-f(2t_0-s,y)$にこの定理を使う。2つをつなぐと、$t_0$の両側の微分がどちらも$f(t_0,x_0)$になる。
 \end{proof}
+
+\begin{reidai}[保証される時間の幅と、解の個数]\label{reidai:03-peano}
+$x'=\sqrt{\abs x}$、$x(0)=0$に、\cref{thm:03-peano}を$a=r=1$で使え。得られる区間の上に解はいくつあるか。
+\end{reidai}
+\noindent\textbf{解答}\quad $f(x)=\sqrt{\abs x}$は$[-1,1]$で連続で、$\abs f\le1=M$だから、$h=\min(1,1/1)=1$である。よって$[0,1]$の上に、値が$[-1,1]$にある解が少なくとも1つある。実際には無数にある。$b\in[0,1)$ごとに、$x=0$（$t\le b$）、$(t-b)^2/4$（$t>b$）は解で（\cref{prop:03-sqrt}）、値は$[0,\frac14]$にあり、$b$が違えば異なる。$x=0$も解である。証明の近似解$x_k$は、$f(0)=0$なのですべて$0$になる。この作り方で得られるのは$x=0$だけで、定理はほかの解があるかどうかを述べていない。
 
 連続性を外すと、解がなくなることがある。$f(x)=-1$（$x\ge0$）、$1$（$x<0$）は有界だが$0$で連続でない。$x(0)=0$の解があるとすると、$x'(0)=-1$だから、ある$(0,\delta)$で$x<0$である。そこでは$x'=1$で$x(t)-x(s)=t-s$となり、$s\downarrow0$で$x(t)=t>0$となって矛盾する。
 
@@ -629,7 +1274,7 @@ $x'=t-x^2$、$x(0)=0$を$I=[0,\infty)$で考える。右辺は$x$の2次で、\c
 \[
 \bigl(\abs{y_0-x(t_0)}+\varepsilon(T-t_0)\bigr)e^{L(T-t_0)}<\rho
 \]
-をみたす。このとき$y'=g(t,y)$、$y(t_0)=y_0$の最大解は$[t_0,T]$全体で定義され、$[t_0,T]$で
+をみたす。このとき$y'=g(t,y)$、$y(t_0)=y_0$の極大解は$[t_0,T]$全体で定義され、$[t_0,T]$で
 \[
 \abs{y(t)-x(t)}\le\bigl(\abs{y_0-x(t_0)}+\varepsilon(t-t_0)\bigr)e^{L(t-t_0)} .
 \]
@@ -646,13 +1291,13 @@ $\alpha(t)=\abs{y_0-x(t_0)}+\varepsilon(t-t_0)$である。$\alpha$は非減少�
 母数$\mu$をもつ方程式では、次の形になる。$U\subset\R^m$を開集合とし、$f(t,x,\mu)$が$I\times\Omega\times U$で連続で、$x$について局所リプシッツ（$t$と$\mu$の近くで一様）とする。これを\emphx{母数つきの基本の仮定}という。
 
 \begin{kei}[初期値と母数への連続性]\label{cor:03-param}
-母数つきの基本の仮定のもとで、$\varphi(t,y,\mu)$を$x'=f(t,x,\mu)$、$x(t_0)=y$の最大解とする。(a) $\varphi(\cdot,y_0,\mu_0)$が$[t_0,T]$で定義されていれば、$(y,\mu)\to(y_0,\mu_0)$のとき$\varphi(\cdot,y,\mu)$も$[t_0,T]$で定義され、$[t_0,T]$で一様に$\varphi(\cdot,y_0,\mu_0)$に収束する。(b) 定義域$D=\{(t,y,\mu):\varphi(t,y,\mu)\text{ がある}\}$は$I\times\Omega\times U$の中で開いていて、$\varphi$は$D$で連続である。\ \Shoumei
+母数つきの基本の仮定のもとで、$\varphi(t,y,\mu)$を$x'=f(t,x,\mu)$、$x(t_0)=y$の極大解とする。(a) $\varphi(\cdot,y_0,\mu_0)$が$[t_0,T]$で定義されていれば、$(y,\mu)\to(y_0,\mu_0)$のとき$\varphi(\cdot,y,\mu)$も$[t_0,T]$で定義され、$[t_0,T]$で一様に$\varphi(\cdot,y_0,\mu_0)$に収束する。(b) 定義域$D=\{(t,y,\mu):\varphi(t,y,\mu)\text{ がある}\}$は$I\times\Omega\times U$の中で開いていて、$\varphi$は$D$で連続である。\ \Shoumei
 \end{kei}
 \begin{proof}
 (a) $g=f(\cdot,\cdot,\mu)$、$f=f(\cdot,\cdot,\mu_0)$として\cref{thm:03-depend}を使う。$f$は$[t_0,T]\times K_\rho\times\bar B(\mu_0,\eta)$（$\eta>0$は小さい）で一様連続（(K1)）なので$\varepsilon\to0$で、右辺の評価は$0$に収束する。(b) $(t_1,y_1,\mu_1)\in D$をとる。$t_1\ge t_0$とする。$t_1<\sup I$なら、定義域が$I$の中で開いている（\cref{thm:03-maximal}）ので$t_1<T$となる$T$まで解があり、$t_1=\sup I$なら$T=t_1$とする。$t_1\le t_0$の側も同じようにとる。(a) より近くの$(y,\mu)$の解は同じ区間にあるから、$D$は$(t_1,y_1,\mu_1)$の近くを含む。$\varphi$の連続性は、$t$についての連続性と (a) の一様収束から出る。
 \end{proof}
 
-(a) は有限の区間の結果である。$x'=x$では$\abs{y_0e^t-x_0e^t}$は$[0,\infty)$で有界でない。(S2) も必要である。$f=\sqrt{\abs x}$では、初期値$1/k^2$の解は$(t/2+1/k)^2$で、$k\to\infty$で$t^2/4$に収束し、初期値$0$の解$x=0$には収束しない。
+(a) は有限の区間の結果である。$x'=x$では$\abs{y_0e^t-x_0e^t}$は$[0,\infty)$で有界でない。また、(S2) はただ外すことはできない。$f=\sqrt{\abs x}$では、初期値$1/k^2$の解は$(t/2+1/k)^2$で、$k\to\infty$で$t^2/4$に収束し、初期値$0$の解$x=0$には収束しない。
 
 % ======================================================
 \section{初期値と母数で微分する}\label{sec:03-smooth}
@@ -660,7 +1305,7 @@ $\alpha(t)=\abs{y_0-x(t_0)}+\varepsilon(t-t_0)$である。$\alpha$は非減少�
 推定量の感度や、平衡点の近くの線形化を調べるには、解を初期値で微分する。$x'=f(t,x)$の両辺を$y$で形式的に微分すると$Y'=\mathrm D_xf\,Y$になる。これを\emphx{変分方程式}（variational equation）という。以下では、微分してよいことを差分商で確かめる。
 
 \begin{teiri}[初期値についての$C^1$級]\label{thm:03-c1}
-(H1) $f:I\times\Omega\to\R^n$は連続で、$\mathrm D_xf$が存在して$I\times\Omega$で連続である。(H2) $t_0\in I$で、$\varphi(t,y)$は$x(t_0)=y$の最大解、$D$はその定義域である。このとき$D$は$I\times\Omega$の中で開いていて、$\varphi$は$D$で$C^1$級である。$Y(t,y)=\mathrm D_y\varphi(t,y)$は
+(H1) $f:I\times\Omega\to\R^n$は連続で、$\mathrm D_xf$が存在して$I\times\Omega$で連続である。(H2) $t_0\in I$で、$\varphi(t,y)$は$x(t_0)=y$の極大解、$D$はその定義域である。このとき$D$は$I\times\Omega$の中で開いていて、$\varphi$は$D$で$C^1$級である。$Y(t,y)=\mathrm D_y\varphi(t,y)$は
 \[
 \partial_tY=\mathrm D_xf(t,\varphi(t,y))\,Y,\qquad Y(t_0,y)=I_n
 \]
@@ -694,7 +1339,7 @@ $f(t,x,\mu)$が$I\times\Omega\times U$で連続で、$\mathrm D_xf,\mathrm D_\mu
 \end{proof}
 
 \begin{teiri}[$C^k$級への依存]\label{thm:03-ck}
-$k\ge1$とする。(H1) $f:I\times\Omega\to\R^n$と、$x$についての$k$階までの偏導関数が、すべて$I\times\Omega$で連続である。このとき解$\varphi(t,y)$の$y$についての$k$階までの偏導関数が$D$で連続である。(H2) さらに$f$が$(t,x)$について$C^k$級なら、$\varphi$は$(t,y)$について$C^k$級である。母数つきの方程式でも、$\mu$を状態に加えて、$(y,\mu)$について同じことが成り立つ。$k=\infty$も同じ。\ \Shoumei
+$k\ge1$とする。(H1) $f:I\times\Omega\to\R^n$と、$x$についての$k$階までの偏導関数が、すべて$I\times\Omega$で連続である。このとき解$\varphi(t,y)$の$y$についての$k$階までの偏導関数が$D$で連続である。(H2) さらに$f$が$(t,x)$について$C^k$級なら、$\varphi$は$(t,y)$について$C^k$級である。母数つきの方程式$x'=f(t,x,\mu)$（$\mu\in U$、$U\subset\R^m$は開集合）では、次が成り立つ。$f$と、$(x,\mu)$についての$k$階までの偏導関数が$I\times\Omega\times U$で連続なら、解$\varphi(t,y,\mu)$の$(y,\mu)$についての$k$階までの偏導関数は連続である。さらに$f$が$(t,x,\mu)$について$C^k$級なら、$\varphi$は$(t,y,\mu)$について$C^k$級である。$k=\infty$も同じ。\ \Shoumei
 \end{teiri}
 \begin{proof}
 変分方程式を元の方程式と合わせた系で帰納する。主張を「次元$n$も区間も開集合も任意の系について」と読むことが大事である。合わせた系は次元が$n+n^2$に増えるので、$n$を固定した主張では帰納できない。
@@ -702,6 +1347,8 @@ $k\ge1$とする。(H1) $f:I\times\Omega\to\R^n$と、$x$についての$k$階�
 $k=1$は\cref{thm:03-c1}である。$k$で正しいとし、$f$が$k+1$の (H1) をみたすとする。$z=(x,Y)\in\Omega\times\R^{n\times n}$、$G(t,x,Y)=(f(t,x),\mathrm D_xf(t,x)Y)$とする。$G$は$k$の (H1) をみたす（$\mathrm D_xf$の$x$についての偏導関数は$k$階まで連続である）。初期値$(y,Y_0)$の解の第1成分は$\varphi(t,y)$で、第2成分は線形の方程式をみたすので、(K5) より$\varphi$の定義域全体にある。帰納法の仮定より、解は$(y,Y_0)$について$k$回まで連続に微分できる。$Y_0=I_n$とすると第2成分は$\mathrm D_y\varphi$である（\cref{thm:03-c1}と一意性）。よって$\mathrm D_y\varphi$は$y$について$k$回まで連続に微分でき、$\varphi$は$k+1$回までである。
 
 (H2) の場合も$k$で帰納する（$k=1$は\cref{thm:03-c1}）。$f$が$C^{k+1}$級なら$G$は$C^k$級だから、帰納法の仮定より合わせた系の解は$(t,y,Y_0)$について$C^k$級で、$\mathrm D_y\varphi$は$C^k$級である。$\varphi$自身も$C^k$級（$f$は$C^k$級でもある）なので、$\partial_t\varphi=f(t,\varphi)$も$C^k$級である。1階の偏導関数がすべて$C^k$級だから、$\varphi$は$C^{k+1}$級である。
+
+母数つきの場合は、$z=(x,\mu)$、$F(t,z)=(f(t,x,\mu),0)$とする。$F$は$I\times(\Omega\times U)$の上で (H1) を（$f$が$(t,x,\mu)$について$C^k$級なら (H2) も）みたし、初期値$(y,\mu)$の解は$(\varphi,\mu)$である。そこで、上で示した結果を$z'=F(t,z)$に使えばよい。
 \end{proof}
 
 (H1) の微分可能性は外せない。$f(x)=\abs x$はリプシッツ定数$1$だが、$\varphi(t,y)=ye^t$（$y\ge0$）、$ye^{-t}$（$y<0$）で、$t\ne0$なら$y=0$で微分できない。
@@ -709,13 +1356,13 @@ $k=1$は\cref{thm:03-c1}である。$k$で正しいとし、$f$が$k+1$の (H1) 
 % ======================================================
 \section{自律系の流れと、体積の変化}\label{sec:03-flow}
 
-右辺が$t$によらない$x'=f(x)$を\emphx{自律系}という。$f:\Omega\to\R^n$が局所リプシッツ連続なら基本の仮定が成り立つ（$I=\R$）。$x$から時刻$0$に出る最大解を$\phi_t(x)$、その定義域を$J(x)=(T_-(x),T_+(x))$とする。$\phi_t$を\emphx{流れ}（flow）という。
+右辺が$t$によらない$x'=f(x)$を\emphx{自律系}という。$f:\Omega\to\R^n$が局所リプシッツ連続なら基本の仮定が成り立つ（$I=\R$）。$x$から時刻$0$に出る極大解を$\phi_t(x)$、その定義域を$J(x)=(T_-(x),T_+(x))$とする。$\phi_t$を\emphx{流れ}（flow）という。
 
 \begin{teiri}[流れの性質]\label{thm:03-flow}
 $f$は局所リプシッツ連続とする。(a) $D=\{(t,x):t\in J(x)\}$は$\R\times\Omega$の開集合で、$\phi$は$D$で連続である。(b) $s\in J(x)$なら$J(\phi_s(x))=J(x)-s$で、$\phi_t(\phi_s(x))=\phi_{t+s}(x)$（$t\in J(x)-s$）。(c) $\Omega_t=\{x:t\in J(x)\}$は開集合で、$\phi_t:\Omega_t\to\Omega_{-t}$は同相写像、逆写像は$\phi_{-t}$である。(d) $f$が$C^k$級（$k\ge1$）なら、$\phi$は$D$で$C^k$級で、$\phi_t$は$C^k$級微分同相である。\ \Shoumei
 \end{teiri}
 \begin{proof}
-(a) は\cref{cor:03-param}(b)。(b) $z(t)=\phi_{t+s}(x)$は、自律系なので$z'=f(z)$をみたし、$z(0)=\phi_s(x)$で、定義域は$J(x)-s$である。最大解の性質より$J(x)-s\subset J(\phi_s(x))$で、そこで$z(t)=\phi_t(\phi_s x)$。逆向きを示す。$y=\phi_s(x)$とおく。いま示した式を$t=-s$で使うと、$-s\in J(y)$で$\phi_{-s}(y)=x$である。そこで同じ包含を$y$と時刻$-s$に使うと$J(y)+s\subset J(x)$となり、両方の包含が出る。(c) $\Omega_t$は (a) より開集合である。$x\in\Omega_t$なら (b) より$J(\phi_tx)=J(x)-t$が$-t$を含み、$\phi_{-t}(\phi_tx)=\phi_0x=x$。$\Omega_{-t}$から始めても同じなので、$\phi_t$と$\phi_{-t}$は互いに逆で、(a) より連続である。(d) は\cref{thm:03-ck}(H2) による。
+(a) は\cref{cor:03-param}(b)。(b) $z(t)=\phi_{t+s}(x)$は、自律系なので$z'=f(z)$をみたし、$z(0)=\phi_s(x)$で、定義域は$J(x)-s$である。極大解の性質より$J(x)-s\subset J(\phi_s(x))$で、そこで$z(t)=\phi_t(\phi_s x)$。逆向きを示す。$y=\phi_s(x)$とおく。いま示した式を$t=-s$で使うと、$-s\in J(y)$で$\phi_{-s}(y)=x$である。そこで同じ包含を$y$と時刻$-s$に使うと$J(y)+s\subset J(x)$となり、両方の包含が出る。(c) $\Omega_t$は (a) より開集合である。$x\in\Omega_t$なら (b) より$J(\phi_tx)=J(x)-t$が$-t$を含み、$\phi_{-t}(\phi_tx)=\phi_0x=x$。$\Omega_{-t}$から始めても同じなので、$\phi_t$と$\phi_{-t}$は互いに逆で、(a) より連続である。(d) は\cref{thm:03-ck}(H2) による。
 \end{proof}
 
 (b) の$\phi_{t+s}(x)=\phi_t(\phi_s(x))$は、右辺が定義される（$s\in J(x)$と$t\in J(\phi_sx)$）ときの式である。左辺があるだけでは足りない。$x'=x^2$では$\phi_t(x)=x/(1-tx)$、$J(x)=\{t:tx<1\}$、$\Omega_t=\{x:tx<1\}$である。$x=1$、$s=2$、$t=-2$では$\phi_{t+s}(1)=1$はあるが、$\phi_2(1)$はない。
@@ -737,16 +1384,21 @@ $Y(s)=\mathrm D\phi_s(x)$は\cref{thm:03-c1}より$Y'=\mathrm Df(\phi_s(x))Y$、
 (H1) $f:\Omega\to\R^n$は$C^k$級（$k\ge1$）。(H2) $p\in\Omega$で$f(p)\ne0$。このとき、$0\in\R\times\R^{n-1}$の近傍から$p$の近傍への$C^k$級微分同相$\Psi$で、$\phi_\tau(\Psi(s,u))=\Psi(s+\tau,u)$をみたすものがある（両辺の点が近傍にある小さい$\tau$で）。座標$(s,u)$では、流れは$s$を増やすだけである。\ \Shoumei
 \end{meidai}
 \begin{proof}
-(H2) より、$n\times(n-1)$行列$W$で$(f(p),W)$が可逆になるものがある。$\Psi(s,u)=\phi_s(p+Wu)$は、\cref{thm:03-flow}(a)、(d) と (H1) より$0$の近くで定義され、$C^k$級である。$\partial_s\Psi(0,0)=f(p)$、$\mathrm D_u\Psi(0,0)=W$（$\phi_0$は恒等写像）だから$\mathrm D\Psi(0,0)=(f(p),W)$は可逆で、逆関数定理（M1 定理3.21）より$\Psi$は局所的に$C^1$級微分同相である。逆写像が$C^k$級であることは、$\Psi(s,u)-x=0$に陰関数定理（M1 定理3.25）を使えば分かる。最後の式は\cref{thm:03-flow}(b) である。
+(H2) より、$n\times(n-1)$行列$W$で$(f(p),W)$が可逆になるものがある。$\Psi(s,u)=\phi_s(p+Wu)$は、\cref{thm:03-flow}(a)、(d) と (H1) より$0$の近くで定義され、$C^k$級である。$\partial_s\Psi(0,0)=f(p)$、$\mathrm D_u\Psi(0,0)=W$（$\phi_0$は恒等写像）だから$\mathrm D\Psi(0,0)=(f(p),W)$は可逆で、(K6) の逆関数定理より$\Psi$は局所的に$C^1$級微分同相である。逆写像が$C^k$級であることは、$\Psi(s,u)-x=0$を$(s,u)$について解くと考えて、(K6) の陰関数定理を使えば分かる。最後の式は\cref{thm:03-flow}(b) である。
 \end{proof}
 
 右辺が時刻を含むときは、時刻を状態に加えると自律系になる。これで、初期時刻$t_0$についての滑らかさも分かる。
 
 \begin{kei}[初期時刻への依存]\label{cor:03-t0}
-(H1) $U\subset\R\times\R^n$は開集合で、$f:U\to\R^n$は$C^k$級（$k\ge1$）。このとき、$x(t_0)=y$の最大解$\varphi(t;t_0,y)$の定義域$\{(t,t_0,y)\}$は開集合で、$\varphi$は$(t,t_0,y)$の$C^k$級の関数である。$V=\mathrm D_y\varphi$は$\partial_tV=\mathrm D_xf(t,\varphi)V$、$V(t=t_0)=I$をみたす。母数があるときは、母数も状態に加える。\ \Shoumei
+(H1) $U\subset\R\times\R^n$は開集合で、$f:U\to\R^n$は$C^k$級（$k\ge1$）。このとき、$x(t_0)=y$の極大解$\varphi(t;t_0,y)$の定義域$\{(t,t_0,y)\}$は開集合で、$\varphi$は$(t,t_0,y)$の$C^k$級の関数である。$Y=\mathrm D_y\varphi$は$\partial_tY=\mathrm D_xf(t,\varphi)\,Y$、$Y(t_0;t_0,y)=I_n$をみたす。母数があるときは、母数も状態に加える。\ \Shoumei
 \end{kei}
 \begin{proof}
-$z=(s,x)$、$F(z)=(1,f(s,x))$とする。(H1) より$F$は$U$の上の$C^k$級で、その流れは$\Phi_\tau(t_0,y)=(t_0+\tau,\ \varphi(t_0+\tau;t_0,y))$である。\cref{thm:03-flow}(a)、(d) より$\Phi$の定義域は開集合で$C^k$級なので、$\tau=t-t_0$として主張を得る。$V$の式は、\cref{thm:03-c1}の証明の変分方程式を、$t_0$を固定して読んだものである。
+$z=(s,x)$、$F(z)=(1,f(s,x))$とする。(H1) より$F$は$U$の上の$C^k$級で、その流れは$\Phi_\tau(t_0,y)=(t_0+\tau,\ \varphi(t_0+\tau;t_0,y))$である。\cref{thm:03-flow}(a)、(d) より$\Phi$の定義域は開集合で$C^k$級なので、$\tau=t-t_0$として主張を得る。次に$Y$の式を示す。\cref{thm:03-c1}を$z'=F(z)$に（時刻の区間を$\R$、状態の空間を$U$として）使うと、$\partial_\tau\mathrm D\Phi=\mathrm DF(\Phi)\,\mathrm D\Phi$、$\mathrm D\Phi|_{\tau=0}=I_{n+1}$である。ここで$\mathrm D\Phi$は初期値$(t_0,y)$についての微分、$\mathrm DF$は$(s,x)$についての微分で、
+\[
+\mathrm DF(s,x)=\begin{pmatrix}0&0\\\partial_sf&\mathrm D_xf\end{pmatrix},\qquad
+\mathrm D\Phi_\tau=\begin{pmatrix}1&0\\\partial_{t_0}\{\varphi(t_0+\tau;t_0,y)\}&Y\end{pmatrix}
+\]
+である。右下の部分を比べると$\partial_\tau Y=\mathrm D_xf\,Y$（$Y$は$t=t_0+\tau$での値）、$\tau=0$で$Y=I_n$となる。$t_0$を固定すれば$\partial_\tau=\partial_t$である。
 \end{proof}
 
 \begin{linkbox}[雑音を入れると]
@@ -761,7 +1413,7 @@ $z=(s,x)$、$F(z)=(1,f(s,x))$とする。(H1) より$F$は$U$の上の$C^k$級�
 解答は章の直後にある。目安の時間は、解答を見ずに書く時間である。
 
 \begin{enshu}\label{enshu:03-A1}\Nan{A}（目安10分。道具：\cref{thm:03-picard,thm:03-extension}）\quad
-$x'=x^2$、$x(0)=2$を考える。(1) 閉球$\bar B(2,r)$について\cref{thm:03-picard}の時間の幅$h=r/M$を求め、$r>0$で最大にせよ（時刻の区間の幅$a$は十分大きくとる）。(2) 最大解とその定義域を求めよ。(3) $K=[-10,10]$に対し、$t>\tau$で$x(t)\notin K$となる最小の$\tau$を求めよ。
+$x'=x^2$、$x(0)=2$を考える。(1) 閉球$\bar B(2,r)$について\cref{thm:03-picard}の時間の幅$h=r/M$を求め、$r>0$で最大にせよ（時刻の区間の幅$a$は十分大きくとる）。(2) 極大解とその定義域を求めよ。(3) $K=[-10,10]$に対し、$t>\tau$で$x(t)\notin K$となる最小の$\tau$を求めよ。
 \end{enshu}
 
 \begin{enshu}\label{enshu:03-A2}\Nan{A}（目安10分。道具：\cref{thm:03-global}）\quad
@@ -777,7 +1429,7 @@ $x'=\sqrt{\abs x}$、$x(0)=-1$の、$\R$全体で定義される解をすべて�
 \end{enshu}
 
 \begin{enshu}\label{enshu:03-B2}\Nan{B}（目安25分。道具：\cref{thm:03-gronwall,cor:03-bounded}）\quad
-$I$を区間、$f:I\times\R^n\to\R^n$は (S1)、(S2) をみたし、定数$c\ge0$で$x\cdot f(t,x)\le c(1+\abs x^2)$（すべての$t,x$）とする。(1) 最大解が$I\cap[t_0,\infty)$全体で定義されることを示せ。(2) これを$x'=y-x^3$、$y'=-x-y^3$に使え。(3) (1) の結論を過去の側に広げられない例を挙げよ。
+$I$を区間、$f:I\times\R^n\to\R^n$は (S1)、(S2) をみたし、定数$c\ge0$で$x\cdot f(t,x)\le c(1+\abs x^2)$（すべての$t,x$）とする。$t_0\in I$、$x_0\in\R^n$とし、$x(t_0)=x_0$とする。(1) 極大解が$I\cap[t_0,\infty)$全体で定義されることを示せ。(2) これを$x'=y-x^3$、$y'=-x-y^3$に使え。(3) (1) の結論を過去の側に広げられない例を挙げよ。
 \end{enshu}
 
 \begin{enshu}\label{enshu:03-B3}\Nan{B}（目安25分。道具：\cref{thm:03-gronwall,cor:03-dparam}）\quad
@@ -785,7 +1437,7 @@ $\mu\in\R$とし、$x'=\sin x+\mu\cos t$、$x(0)=0$の解を$x(t,\mu)$とする�
 \end{enshu}
 
 \begin{enshu}\label{enshu:03-B4}\Nan{B}（目安30分。道具：\cref{thm:03-picard,thm:03-compare}）\quad
-$x'=t^2+x^2$、$x(0)=0$の最大解の定義域を$(t_-,t_+)$とする。(1) \cref{thm:03-picard}で$a=r$の筒を使い、$t_+>1/\sqrt2$を示せ。(2) $t_+>1$の場合に$x(1)\ge\frac13$を示し、$t\ge1$で$\tan(t-1)$と比べて$t_+\le1+\pi/2$を示せ。
+$x'=t^2+x^2$、$x(0)=0$の極大解の定義域を$(t_-,t_+)$とする。(1) \cref{thm:03-picard}で$a=r$の筒を使い、$t_+>1/\sqrt2$を示せ。(2) $t_+>1$の場合に$x(1)\ge\frac13$を示し、$t\ge1$で$\tan(t-1)$と比べて$t_+\le1+\pi/2$を示せ。
 \end{enshu}
 
 \begin{enshu}\label{enshu:03-C1}\Nan{C}（目安60分。道具：\cref{thm:03-compare}の証明、\cref{cor:03-bounded}）\quad
@@ -806,10 +1458,10 @@ $\sigma,\rho,\beta>0$とし、ローレンツ系$x'=\sigma(y-x)$、$y'=x(\rho-z)
 
 \begin{summarybox}
 \begin{itemize}
-\item $f$が連続で$x$について局所リプシッツなら、初期値問題の最大解がただ1つある。時間の幅は上界と球の半径で$h=\min(a,r/M)$と保証できる（\cref{thm:03-picard,thm:03-maximal}）。
+\item $f$が連続で$x$について局所リプシッツなら、初期値問題の極大解がただ1つある。時間の幅は上界と球の半径で$h=\min(a,r/M)$と保証できる（\cref{thm:03-picard,thm:03-maximal}）。
 \item 連続性だけでは解はあるが（ペアノ）、一意とは限らない。$x'=\sqrt{\abs x}$では、$0$を離れる時刻が左右に1つずつ自由に選べる。
 \item 終わりの時刻が$I$の内部にあるなら、解はどのコンパクト集合からも出たままになる。$\Omega=\R^n$で線形増大をみたせば$I$全体にある。どちらの条件も必要条件ではない。
-\item グロンウォールの不等式は$\beta\ge0$と$\alpha$の非減少が要る。比較定理の広義の形にはリプシッツ性が要り、狭義の形には初期値と微分不等式の両方の狭義が要る。
+\item グロンウォールの不等式は$\beta\ge0$と$\alpha$の非減少が要る。比較定理の広義の形は、リプシッツ性をただ外すと成り立たない（片側リプシッツ条件には弱められる。\cref{enshu:03-C1}）。狭義の形には初期値と微分不等式の両方の狭義が要る。
 \item 右辺が局所リプシッツなら、有限の区間で解は初期値と右辺に連続に依存する。$f$が$C^k$級なら解も$C^k$級で、初期値と母数の導関数は変分方程式をみたす。
 \item 自律系の流れは$\phi_{t+s}=\phi_t\circ\phi_s$をみたし（右辺が定義されるとき）、体積は$\exp\int\operatorname{div}f$で変わる。
 \end{itemize}
@@ -822,7 +1474,7 @@ $\sigma,\rho,\beta>0$とし、ローレンツ系$x'=\sigma(y-x)$、$y'=x(\rho-z)
 \begin{kaitou}{enshu:03-A1}
 (1) $\bar B(2,r)$で$\abs{x^2}\le(2+r)^2=M$なので、$a$を大きくとれば$h=r/(2+r)^2$である（$x^2$はこの球でリプシッツ）。$h$の導関数は$(2-r)/(2+r)^3$だから、$r=2$で最大値$h=\frac18$をとる。
 
-(2) $x=2/(1-2t)$は$x'=4/(1-2t)^2=x^2$、$x(0)=2$をみたし、一意性より最大解はこれの延長である。$t\uparrow\frac12$で$x\to\infty$なので、定義域は$J=(-\infty,\frac12)$。保証された幅$\frac18$は実際の寿命$\frac12$より短い。
+(2) $x=2/(1-2t)$は$x'=4/(1-2t)^2=x^2$、$x(0)=2$をみたし、一意性より極大解はこれの延長である。$t\uparrow\frac12$で$x\to\infty$なので、定義域は$J=(-\infty,\frac12)$。保証された幅$\frac18$は実際の寿命$\frac12$より短い。
 
 (3) $t<\frac12$で$x>0$であり、$x>10\iff1-2t<\frac15\iff t>\frac25$。$t\le\frac25$では$x\le10$なので、最小の$\tau$は$\frac25$である。\cref{thm:03-extension}の結論と合う。
 \end{kaitou}
@@ -832,7 +1484,7 @@ $f(t,x,v)=(v,\,-\sin x-\gamma v+\cos t)$は$C^1$級なので (S1)、(S2) をみ�
 \[
 \abs{f(t,x,v)}\le\abs v+\abs{-\sin x-\gamma v+\cos t}\le2+(1+\gamma)\abs{(x,v)}.
 \]
-$a=2$、$b=1+\gamma$は定数だから、\cref{thm:03-global}より最大解は$\R$全体で定義される。
+$a=2$、$b=1+\gamma$は定数だから、\cref{thm:03-global}より極大解は$\R$全体で定義される。
 \end{kaitou}
 
 \begin{kaitou}{enshu:03-A3}
@@ -888,7 +1540,7 @@ Z(t)=\int_0^te^{t-s}\cos s\,\dd s=\frac{e^t+\sin t-\cos t}2 .
 \begin{kaitou}{enshu:03-C1}
 (1) $w=u-v$がある$t_1$で正になるとする。$\tau=\sup\{t\le t_1:w\le0\}$とおくと$w(\tau)=0$で、$(\tau,t_1]$で$w>0$、すなわち$u>v$である。片側リプシッツ条件より、ここで$w'\le f(t,u)-f(t,v)\le Lw$である。$(we^{-Lt})'\le0$と$w(\tau)=0$より$w(t_1)\le0$で、矛盾する。
 
-(2) $f(t,x)=x(1-x/\kappa(t))$は連続で$x$について$C^1$級だから、基本の仮定をみたす（$I=[0,\infty)$、$\Omega=\R$）。最大解$x$の定義域内の$[0,T]$をとる。$m=\min(x_0,\kappa_1)$、$N=\max(x_0,\kappa_2)$は定数で、$m\le\kappa(t)\le N$だから
+(2) $f(t,x)=x(1-x/\kappa(t))$は連続で$x$について$C^1$級だから、基本の仮定をみたす（$I=[0,\infty)$、$\Omega=\R$）。極大解$x$の定義域内の$[0,T]$をとる。$m=\min(x_0,\kappa_1)$、$N=\max(x_0,\kappa_2)$は定数で、$m\le\kappa(t)\le N$だから
 \[
 m'-f(t,m)=-m\Bigl(1-\frac m\kappa\Bigr)\le0=x'-f(t,x),\qquad N'-f(t,N)=-N\Bigl(1-\frac N\kappa\Bigr)\ge0=x'-f(t,x).
 \]
@@ -918,7 +1570,7 @@ $s\downarrow\tau$で$w(s)\to0$なので、左辺は$\infty$になる。矛盾す
 \end{kaitou}
 
 \begin{kaitou}{enshu:03-C3}
-(1) 最大解$x$の定義域内の$T\ge0$を固定する。$\mathbf 1=(1,\dots,1)^\top$とし、$\varepsilon>0$に対して$g=f+\varepsilon\mathbf 1$、$y(0)=x(0)+\varepsilon\mathbf 1$の解$y$を考える。$g$は基本の仮定をみたし、$\abs{g-f}=\varepsilon\sqrt n$、$\abs{y(0)-x(0)}=\varepsilon\sqrt n$なので、\cref{thm:03-depend}より小さい$\varepsilon$で$y$は$[0,T]$にあり、$\varepsilon\to0$で$y\to x$（一様）である。
+(1) 極大解$x$の定義域内の$T\ge0$を固定する。$\mathbf 1=(1,\dots,1)^\top$とし、$\varepsilon>0$に対して$g=f+\varepsilon\mathbf 1$、$y(0)=x(0)+\varepsilon\mathbf 1$の解$y$を考える。$g$は基本の仮定をみたし、$\abs{g-f}=\varepsilon\sqrt n$、$\abs{y(0)-x(0)}=\varepsilon\sqrt n$なので、\cref{thm:03-depend}より小さい$\varepsilon$で$y$は$[0,T]$にあり、$\varepsilon\to0$で$y\to x$（一様）である。
 
 $[0,T]$で$y_i>0$（全部の$i$）を示す。$y(0)$では正である。ある成分が$0$以下になるなら、最初にどれかが$0$になる時刻$\tau>0$がある。$\tau$で全成分は非負（$y(\tau)\in P$）で、$y_i(\tau)=0$の$i$があり、それより前で$y_i>0$だから$y_i'(\tau)\le0$である。ところが$y_i'(\tau)=f_i(\tau,y(\tau))+\varepsilon\ge\varepsilon>0$で矛盾する。よって$y(t)\in P$で、$\varepsilon\to0$として$x(t)\in P$である。$T$は任意だから、定義される限り$P$にとどまる。
 

@@ -1,6 +1,7 @@
 """第13章の数値実験 A（粒子系の平均の分布）。図と表も作る（実験Bの図も含む。実験Bは乱数なし）。
 
 以下の目的・シード・反復数・刻み・合格の基準は、最初の実行の前に書いた。実行後に変えない。
+（後から加えたのは報告の仕方だけ：表の95%信頼区間の半幅の列と、図の縦軸の名前。）
 目的：デサイ・ツヴァンツィッヒ模型の N 粒子系で、M_N(T) の2次の積率が、不変分布 pi_N の値
       E M_N^2 = ∫e^{-N beta G}(f^2+v/N) dh / ∫e^{-N beta G} dh  と合うか。
 設定：theta=1、beta=4（臨界より低温）と beta=1（高温）、N=10,100,1000、全粒子 0 から出発、
@@ -82,13 +83,15 @@ def main():
                 fails += not good
                 ests.append((est, se))
                 print(f"beta={beta:g} N={N} seed={si}: est={est:.5f} se={se:.5f} exact={th:.5f} {'OK' if good else 'NG'}")
-            table[(beta, N)] = (th, np.mean([e for e, _ in ests]), np.mean([s for _, s in ests]))
-    lines = [r"\begin{tabular}{rrrrr}", r"\toprule",
-             r"$\beta$ & $N$ & 理論値 & 推定値 & 標準誤差（1シード） \\", r"\midrule"]
+            half = 1.96 * np.sqrt(sum(s * s for _, s in ests)) / len(ests)  # 3シードの平均の95%信頼区間
+            table[(beta, N)] = (th, np.mean([e for e, _ in ests]), np.mean([s for _, s in ests]), half)
+            print(f"  pooled: est={table[(beta, N)][1]:.5f} half95={half:.5f} covers={abs(table[(beta, N)][1] - th) <= half}")
+    lines = [r"\begin{tabular}{rrrrrr}", r"\toprule",
+             r"$\beta$ & $N$ & 理論値 & 推定値 & 標準誤差（1シード） & 95\%半幅 \\", r"\midrule"]
     for beta in BETAS:
         for N in NS:
-            th, est, se = table[(beta, N)]
-            lines.append(f"{beta:g} & {N} & {th:.4f} & {est:.4f} & {se:.4f} \\\\")
+            th, est, se, half = table[(beta, N)]
+            lines.append(f"{beta:g} & {N} & {th:.4f} & {est:.4f} & {se:.4f} & {half:.4f} \\\\")
     lines += [r"\bottomrule", r"\end{tabular}"]
     (root / "figs" / "ch13_table.tex").write_text("\n".join(lines) + "\n", encoding="utf-8")
     figure(root, res)
@@ -101,6 +104,7 @@ def figure(root, res):
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     import matplotlib.ticker
+    matplotlib.rcParams.update({"pdf.fonttype": 42, "font.family": "Yu Gothic"})
     from scipy.optimize import brentq
 
     mstar = brentq(lambda h: mom(4, h, 1) / mom(4, h, 0) - h, 0.1, 2)
@@ -111,6 +115,7 @@ def figure(root, res):
             ax.axvline(s, color="k", ls=":", lw=1)
         ax.set_title(f"$N={N}$", fontsize=10)
         ax.set_xlabel("$M_N(T)$")
+        ax.set_ylabel("密度")
     # 実験B：JKO の W2 誤差（乱数なし）
     taus = np.array([0.2, 0.1, 0.05, 0.025])
     ex_m, ex_s = 2 * np.exp(-1), np.sqrt(0.25 * np.exp(-2) + (1 - np.exp(-2)))
@@ -123,9 +128,10 @@ def figure(root, res):
         errs.append(np.hypot(m - ex_m, s - ex_s))
     ax = axs[3]
     ax.loglog(taus, errs, "o-", color="#B35C00", label="JKO")
-    ax.loglog(taus, errs[-1] * taus / taus[-1], "k--", lw=1, label="slope 1")
+    ax.loglog(taus, errs[-1] * taus / taus[-1], "k--", lw=1, label="傾き 1")
     ax.set_xlabel(r"$\tau$")
-    ax.set_title(r"$W_2$ error at $t=1$", fontsize=10)
+    ax.set_title(r"$t=1$", fontsize=10)
+    ax.set_ylabel(r"$W_2$ の誤差")
     ax.legend(fontsize=8, frameon=False)
     ax.set_xticks(taus, [str(t) for t in taus])
     ax.xaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
