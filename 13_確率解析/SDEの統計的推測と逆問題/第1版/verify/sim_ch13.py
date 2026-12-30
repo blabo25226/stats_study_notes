@@ -54,6 +54,7 @@ os.environ.setdefault("MKL_NUM_THREADS", "1")
 import numpy as np
 from scipy.linalg import expm, solve_toeplitz, cholesky, solve_triangular, toeplitz
 from scipy.optimize import minimize
+from scipy.sparse import csr_matrix
 from scipy.special import gammaln, roots_jacobi
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -267,6 +268,28 @@ def box_size(k, delta):
     return int(min(70, max(26, math.ceil(rho + 5.5 * math.sqrt(rho) + 1))))
 
 
+def expm_family(wQ, shifts, order=14):
+    """exp(wQ + diag(shifts[j])) を j についてまとめて計算する（scipy.linalg.expm と同じ値を速く出す）。
+
+    行列は疎なので、2^s で割った行列のテイラー級数は疎行列の積で作り、最後に s 回だけ密な2乗をする。
+    """
+    d, J = wQ.shape[0], len(shifts)
+    norm = np.abs(wQ).sum(axis=1).max() + np.abs(shifts).max()
+    s = max(0, int(math.ceil(math.log2(norm))))
+    A = csr_matrix(wQ / 2.0 ** s)
+    diag = (shifts.T / 2.0 ** s)[:, :, None]                  # (d, J, 1)
+    X = np.zeros((d, J, d), complex)
+    X[np.arange(d), :, np.arange(d)] = 1.0
+    term = X.copy()
+    for m in range(1, order + 1):
+        term = ((A @ term.reshape(d, -1)).reshape(d, J, d) + diag * term) / m
+        X += term
+    X = np.ascontiguousarray(X.transpose(1, 0, 2))
+    for _ in range(s):
+        X = X @ X
+    return X
+
+
 class Exact:
     def __init__(self, th, K=None, omega=OMEGA, dt=DT, w=W, hfac=1.0, ufac=1.0, ymax=None):
         kon, koff, k, delta, kappa = th
@@ -281,14 +304,8 @@ class Exact:
         J = int(math.ceil(U / self.h))
         self.u = self.h * np.arange(J + 1)
         d = Q.shape[0]
-        M = np.empty((J + 1, d * d), complex)
-        base = w * Q.astype(complex)
-        diag = 1j * kappa * num
-        ii = np.arange(d)
-        for j, u in enumerate(self.u):
-            A = base.copy()
-            A[ii, ii] += u * diag
-            M[j] = expm(A).ravel()
+        shifts = 1j * kappa * np.outer(self.u, num)
+        M = expm_family(w * Q, shifts).reshape(J + 1, d * d)
         coef = self.h / math.pi * np.exp(-0.5 * (omega * self.u) ** 2)
         coef[0] *= 0.5
         self.M = M * coef[:, None]
@@ -560,7 +577,8 @@ def main():
     ss = np.random.SeedSequence(SEED).spawn(10)
     rng = [np.random.default_rng(s) for s in ss]
     R_S, R_G, R_E = 500, 200, 100
-    ex = ProcessPoolExecutor(max_workers=min(20, os.cpu_count() - 1))
+    workers = int(os.environ.get("SIM13_WORKERS", "0")) or max(1, min(10, os.cpu_count() - 1))
+    ex = ProcessPoolExecutor(max_workers=workers)
 
     # G1
     g1 = {}
