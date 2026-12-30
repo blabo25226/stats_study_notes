@@ -27,7 +27,8 @@
   (d) (2a)(2b) の標本平均と理論値の差 <= 4 SE（打ち切りの系統誤差は 1e-12 未満なので B=0）。
   (e) eta=1.5 で、標本平均 - OU の値 > 4 SE。
   平均反復と最後の点の差は記録だけで、合否は付けない。
-失敗条件：(b)(c) で上界を超えたら実装の誤りとみなす。(a)〜(e) のどれかが満たされなければ非0で終わる。
+失敗条件：(a)〜(e) と、本文に書き写した値の照合のどれかが満たされなければ不合格として非0で終わる。
+  不合格のときは実装、丸め、（期待値の検査では）標本の変動を調べる。
 """
 import pathlib
 import platform
@@ -128,6 +129,27 @@ def stationary(stream, bad, tag):
     return res, v
 
 
+def transcription(q, lg, runs, st, L, D, G):
+    """本文に書き写した実験の値が、今回の実行結果の丸めと一致するかを調べる。"""
+    tex = (pathlib.Path(__file__).resolve().parent.parent / "parts" / "ch05.tex").read_text(encoding="utf-8")
+    u = np.concatenate([r[800][0] for r in runs])
+    w = np.concatenate([r[800][1] for r in runs])
+    v1 = np.concatenate([s[0][0] for s in st])
+    v15 = np.concatenate([s[0][4] for s in st])
+    vs = np.concatenate([s[1] for s in st])
+    mant = f"{q[0][99] / 1e-3:.1f}"
+    want = [
+        f"\\approx{L:.4f}$", f"$G\\approx{G:.2f}$", f"$D\\approx{D:.3f}$",
+        f"実測${mant}\\times10^{{-3}}$に対し上界は${q[1][99]:.1f}$",
+        f"上界${D * G / np.sqrt(800):.3f}$に対し平均反復が${u.mean():.4f}$（標準誤差${se(u):.4f}$）",
+        f"$x_{{T+1}}$が${w.mean():.4f}$で、対応のある差は${(w - u).mean():.4f}$（標準誤差${se(w - u):.4f}$）",
+        f"$\\eta=0.1$で${v1.mean():.4f}$（標準誤差${se(v1):.4f}$、式${0.1 / 1.9:.4f}$、OU $0.05$）",
+        f"$\\eta=1.5$で${v15.mean():.3f}$（${se(v15):.3f}$、式$3$、OU $0.75$）",
+        f"では${vs.mean():.3f}$（${se(vs):.3f}$）",
+    ]
+    return [("transcription", t) for t in want if t not in tex]
+
+
 def figure(q, lg, runs, D, G, st):
     import matplotlib
     matplotlib.use("Agg")
@@ -208,6 +230,7 @@ def main():
     print(f"paired var(1.5)-var(0.5): {d.mean():.4f}({se(d):.4f}) th {3-1/3:.4f}")
     v = np.concatenate([s[1] for s in st])
     print(f"state: obs {v.mean():.4f}({se(v):.4f}) th 0.5 ou 0.25")
+    bad += transcription(q, lg, runs, st, L, D, G)
     figure(q, lg, runs, D, G, st)
     print("failures:", bad[:10])
     sys.exit(1 if bad else 0)

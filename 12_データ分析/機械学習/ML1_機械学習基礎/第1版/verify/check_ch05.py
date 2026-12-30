@@ -1,6 +1,8 @@
 """第5章の本文と解答の数値・反例・恒等式の検算。不一致なら AssertionError で止まる。"""
 import itertools
 import math
+import pathlib
+import re
 from fractions import Fraction as Fr
 
 import numpy as np
@@ -32,6 +34,29 @@ for _ in range(20):
     x = x - 0.18 * A * x
 close(x, [-6 * 0.82**20, (-0.8) ** 20])
 close(math.sqrt(46), 6.782, 1e-3)
+
+# 図の座標と歩数を原稿から読んで、更新式と照合する
+TEX = (pathlib.Path(__file__).resolve().parent.parent / "parts" / "ch05.tex").read_text(encoding="utf-8")
+
+
+def figure_path(label):
+    """label をもつ図の、赤い折れ線の座標とキャプションの歩数を返す。"""
+    end = TEX.index("\\label{" + label + "}")
+    block = TEX[TEX.rindex("\\begin{figure}", 0, end) : end]
+    line = next(t for t in block.splitlines() if t.startswith("\\draw[bkred"))
+    pts = np.array([[float(a), float(b)] for a, b in re.findall(r"\((-?[\d.]+),(-?[\d.]+)\)", line)])
+    steps = int(re.search(r"(\d+)歩", block).group(1))
+    assert len(pts) == steps + 1, (label, len(pts), steps)
+    return pts
+
+
+pts = figure_path("fig:05-zigzag")
+close(pts, [[-6 * 0.82**k, (-0.8) ** k] for k in range(len(pts))], 6e-4)
+pts = figure_path("fig:05-sgd")
+# x' = (1-0.15) x - 0.15 (±1.5)。座標は小数2桁に丸めてある
+dev = np.abs(np.abs(pts[1:] - 0.85 * pts[:-1]) - 0.225)
+assert dev.max() <= 0.005 * 1.85 + 1e-9, dev.max()
+assert np.allclose(pts[0], [3, 2])
 
 # ---- 降下補題 ----
 X_, Y_ = sp.symbols("x y")
@@ -236,7 +261,9 @@ close(soft(v, 1), [2, 0, 0])
 close(minimize(lambda w: w @ w + (w - v) @ (w - v), np.zeros(3), tol=1e-12).x, v / 2, 1e-5)
 kmin = lambda q: next(k for k in range(1, 1000) if q**k <= 0.01)
 assert kmin(8 / 9) == 40 and kmin(4 / 5) == 21 and kmin(0.0) == 1
-assert math.ceil(4.6052 / 0.1179) == 40 and math.ceil(4.6052 / 0.2232) == 21
+# 解答 B1：付表の4桁の常用対数と、境目の累乗
+close([2 * 0.4771 - 3 * 0.3010, 1 - 3 * 0.3010], [0.0512, 0.0970])
+assert (8 / 9) ** 39 > 0.01 >= (8 / 9) ** 40 and (4 / 5) ** 20 > 0.01 >= (4 / 5) ** 21
 
 C = np.array([[2, 1], [1, 2.0]])
 c = np.array([5, 3.0])
@@ -301,5 +328,32 @@ P = lambda w: max(1 - 1 / np.linalg.norm(w), 0) * w
 for _ in range(100):
     v1, v2 = rng.standard_normal((2, 3))
     assert np.linalg.norm(P(v1) - P(v2)) <= np.linalg.norm(v1 - v2) + 1e-12
+
+# 強凸 SGD（射影つき、雑音 ±1 の全経路）
+for T in (1, 2, 5, 9):
+    mean = 0.0
+    for xi in itertools.product([-1, 1], repeat=T):
+        x, s = 0.8, 0.0
+        for t, e in enumerate(xi, 1):
+            s += 2 * t / (T * (T + 1)) * x
+            x = float(np.clip(x - 2 / (t + 1) * (x + e), -1, 1))
+        mean += s * s / 2 / 2**T
+    assert mean <= 2 * 2.0**2 / (T + 1)  # mu=1、G=2
+# D1：線形回帰の2次モーメントの漸化式を、1歩の全抽出の平均と照合
+Wd, yd = rng.standard_normal((6, 3)), rng.standard_normal(6)
+bh = np.linalg.lstsq(Wd, yd, rcond=None)[0]
+rd = yd - Wd @ bh
+close((rd[:, None] * Wd).mean(0), np.zeros(3))
+S0 = rng.standard_normal((3, 3))
+M0 = S0 @ S0.T
+pts = np.sqrt(3) * np.vstack([S0.T, -S0.T])  # 平均 0、2次モーメント M0 の6点
+close(pts.T @ pts / 6, M0)
+lhs, rhs = 0, 0
+for wi, ri in zip(Wd, rd):
+    Ai = np.eye(3) - 0.3 * np.outer(wi, wi)
+    after = pts @ Ai + 0.3 * ri * wi
+    lhs = lhs + after.T @ after / 36
+    rhs = rhs + (Ai @ M0 @ Ai + 0.09 * ri**2 * np.outer(wi, wi)) / 6
+close(lhs, rhs)
 
 print("check_ch05: all passed")
