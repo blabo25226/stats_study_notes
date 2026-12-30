@@ -371,6 +371,70 @@ def test_exercises() -> None:
     )
     assert sp.simplify(test_val) == 0
 
+    # D1(1): full first-order coefficient of v(y) = p(x), including B p_x
+    B_wf = (1 - alpha1) + (alpha1 + alpha2 - 2) * x
+    trial = sp.exp(yy) + yy**3  # 具体的な v(y)
+    gt = trial.subs(yy, sp.asin(2 * x - 1))
+    first = sp.Rational(1, 2) * a_wf * sp.diff(gt, x, 2) + B_wf * sp.diff(gt, x)
+    coef = (alpha2 - alpha1 + (alpha1 + alpha2 - sp.Rational(3, 2)) * sp.sin(yy)) / sp.cos(yy)
+    target = sp.diff(trial, yy, 2) / 2 + coef * sp.diff(trial, yy)
+    for y_val in (sp.Rational(-6, 5), sp.Rational(1, 3), sp.Rational(7, 5)):
+        for al in ((0, 0), (sp.Rational(1, 5), sp.Rational(9, 10)), (2, 3)):
+            params = {alpha1: al[0], alpha2: al[1]}
+            left = first.subs(params).subs(x, x_lamp.subs(yy, y_val))
+            right = target.subs(params).subs(yy, y_val)
+            assert abs(sp.N(left - right, 30)) < 1e-20
+    assert sp.simplify(coef.subs({alpha1: sp.Rational(3, 4), alpha2: sp.Rational(3, 4)})) == 0
+
+
+def test_revised_points() -> None:
+    x, y, z, t, y1, y2 = sp.symbols("x y z t y1 y2", real=True)
+
+    # A3(1): xi = x+y, eta = x-y gives 4 v_xixi
+    V = sp.Function("V")
+    u = V(x + y, x - y, z)
+    lhs = sp.diff(u, x, 2) + 2 * sp.diff(u, x, y) + sp.diff(u, y, 2)
+    w = (x + y) ** 2
+    assert sp.diff(w, x, 2) + 2 * sp.diff(w, x, y) + sp.diff(w, y, 2) == 8  # v = xi^2, v_xixi = 2
+    for trial in (lambda a, b, c: sp.exp(2 * a + 3 * b + c), lambda a, b, c: a**2 * b + b**3):
+        a_, b_, c_ = sp.symbols("a_ b_ c_")
+        ut = trial(x + y, x - y, z)
+        l = sp.diff(ut, x, 2) + 2 * sp.diff(ut, x, y) + sp.diff(ut, y, 2)
+        r = 4 * sp.diff(trial(a_, b_, c_), a_, 2).subs({a_: x + y, b_: x - y, c_: z})
+        assert sp.simplify(l - r) == 0
+    assert lhs is not None
+
+    # Theorem 2.5, case 1 with a = 1: eta = y - b x, then scaling by sqrt(|D|)
+    b, c = sp.symbols("b c", real=True)
+    P = sp.Matrix([[1, 0], [-b, 1]])
+    Mt = sp.expand(P * sp.Matrix([[1, b], [b, c]]) * P.T)
+    assert Mt == sp.Matrix([[1, 0], [0, c - b**2]])
+    for bv, cv in ((0, 3), (1, -2)):
+        D = bv**2 - cv
+        S = sp.diag(1, 1 / sp.sqrt(abs(D)))
+        N = S * sp.diag(1, -D) * S.T
+        assert N == sp.diag(1, -sp.sign(D))
+
+    # Hyperbolic local form: J on x = x0 is -2 sqrt(D)/a
+    a, rD = sp.symbols("a rD", positive=True)
+    xi_x, eta_x = -(b + rD) / a, -(b - rD) / a
+    assert sp.simplify(xi_x * 1 - 1 * eta_x + 2 * rD / a) == 0
+    for r in (xi_x, eta_x):
+        assert sp.simplify((a * r**2 + 2 * b * r + c).subs(c, (b**2 - rD**2) / a)) == 0
+
+    # Parabolic condition is not invariant: u_xx = 0, y1 = x, y2 = t + x^2/2
+    v = y1**3 * y2**2 + sp.exp(y1 + 2 * y2)
+    sub = {y1: x, y2: t + x**2 / 2}
+    l = sp.diff(v.subs(sub, simultaneous=True), x, 2)
+    r = (sp.diff(v, y1, 2) + 2 * y1 * sp.diff(v, y1, y2) + y1**2 * sp.diff(v, y2, 2) + sp.diff(v, y2)).subs(
+        sub, simultaneous=True
+    )
+    assert sp.simplify(l - r) == 0
+
+    # C2(3): v_n(x,0) has L^2 norm M
+    n = 3
+    assert sp.integrate((sp.sqrt(2 / sp.pi) * sp.sin(n * x)) ** 2, (x, 0, sp.pi)) == 1
+
 
 def main() -> None:
     test_discriminant_transform()
@@ -381,6 +445,7 @@ def main() -> None:
     test_backward_heat_and_hadamard()
     test_kovalevskaya_series()
     test_exercises()
+    test_revised_points()
     print("OK: all checks in check_ch02.py passed")
 
 
