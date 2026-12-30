@@ -132,7 +132,7 @@ close([naive, naive * 1.25, naive * 1.5625, fg], [0.06684, 0.08355, 0.10444, 0.0
 close(np.sqrt([naive, naive * 1.25, naive * 1.5625, fg]), [0.259, 0.289, 0.323, 0.309], 2e-3, "reidai SE")
 close(stats.t.ppf(0.975, 8), 2.306, 1e-3)
 close(math.log(8 / 3), 0.981, 1e-3)
-close([0.981 - 2.306 * 0.289, 0.981 + 2.306 * 0.289], [0.314, 1.648], 2e-3, "CI")
+close([0.981 - 2.306 * 0.289, 0.981 + 2.306 * 0.289], [0.315, 1.647], 1e-3, "CI")
 close([0.981 - 1.96 * 0.2585, 0.981 + 1.96 * 0.2585], [0.474, 1.488], 2e-3, "CI naive")
 
 # ---- 命題（線形モデルの KC の不偏性）を乱数の行列で ----
@@ -361,6 +361,39 @@ for Xs_ in ([np.ones((m, 1))] * 10, Xs_diff):
     pen = np.trace(H_ @ sandwich(H_, parts_))
     qic.append([-2 * Q, pen, -2 * Q + 2 * pen])
 close(qic, [[244.35, 1.571, 247.49], [234.68, 1.292, 237.27]], 2e-4, "QIC example")
+
+# ---- 本文の表が実験の出力（sim_ch02_result.json）と合うか ----
+import json
+import pathlib
+import re
+
+here = pathlib.Path(__file__).resolve().parent
+res = json.loads((here / "sim_ch02_result.json").read_text(encoding="utf-8"))
+tex = (here.parent / "parts" / "ch02.tex").read_text(encoding="utf-8")
+table = tex[tex.index("\\label{tab:02-sim}"):]
+table = table[:table.index("\\end{table}")]
+rows = re.findall(r"& (\d+) & (\.\d{3}) & (\.\d{3}) & (\.\d{3}) & (\.\d{3}) & (\.\d{3}) & (\.\d{3})", table)
+check(len(rows) == 12, "table rows")
+names = ["naive_z", "naive_t", "kc_z", "kc_t", "md_z", "md_t"]
+for idx, row in enumerate(rows):
+    key = f"{['A', 'B_ind', 'B_exch'][idx // 4]}_K{row[0]}"
+    for name, printed in zip(names, row[1:]):
+        check(abs(float(printed) - res[key]["rate"][name]) <= 0.0005 + 1e-9, f"table {key} {name}")
+
+# ---- QIC の例題を4桁の対数で手計算した値 ----
+close(2 * (60 * 1.2040 + 140 * 0.3567), 244.4, 2e-4, "-2Q null")
+close(2 * (20 * 1.6095 + 80 * 0.2234 + 40 * 0.9164 + 60 * 0.5109), 234.7, 2e-4, "-2Q group")
+
+# ---- 不均等な大きさでの KC の期待値（線形の近似。行列で直接） ----
+sz = np.array([100.0, 10.0, 10.0])
+vv = (1 + (sz - 1) * 0.05) / sz
+for h, ratio in ((sz / sz.sum(), 0.0178 / 0.0433), ((1 / vv) / (1 / vv).sum(), 1.0)):
+    Lm = np.eye(3) - np.tile(h, (3, 1))
+    er2 = np.diag(Lm @ np.diag(vv) @ Lm.T)
+    ekc = (h ** 2 * er2 / (1 - h)).sum()
+    close(ekc / (h ** 2 @ vv), ratio, 3e-3, "unbalanced KC")
+    if ratio < 1:
+        close([h ** 2 @ vv, er2[0], er2[1], ekc], [0.0433, 0.0037, 0.164, 0.0178], 5e-4, "unbalanced numbers")
 
 print(f"check_ch02: {count} 件すべて一致")
 sys.exit(0)

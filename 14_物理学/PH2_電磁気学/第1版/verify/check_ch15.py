@@ -377,3 +377,12 @@ close(rr[np.argmax(rr * np.exp(-rr))], 1.0, 1e-3)
 
 print("eps37", eps_w(37), "V_ghk", V_ghk, "V_par", V_par, "quad U", Uq * VT37 * 1e3, "ratio", ratio_axon, "Rin", Rin)
 print("OK check_ch15")
+
+# 再開後に足した確認：価数の大きさがすべて2なら、k_BT/(2e) の対数の形になる
+two = [(2, 1.0, 4.0, 1.0), (-2, 3.0, 9.0, 0.5)]
+V2 = brentq(total, -20, 20, args=(two,))
+close(V2, 0.5 * np.log((1.0 * 4.0 + 0.5 * 3.0) / (1.0 * 1.0 + 0.5 * 9.0)), 1e-9)
+# 膜電位を1個のイオンが変える量、付表の値
+close(e / C_, 1.44e-8, 1e-2)
+close(np.log(5.58), 1.72, 1e-3)
+print("OK check_ch15 (追加分)")

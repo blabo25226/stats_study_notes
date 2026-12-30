@@ -101,7 +101,9 @@ kh = (50 - 0.36) / 48
 near(kh, 1.034, 5e-4, "kappa hat")
 near(math.sqrt(2 * kh / 50), 0.203, 1e-3, "se1")
 near(1 / math.sqrt(24), 0.204, 1e-3, "se2")
-near(kh - 1.96 * 0.203, 0.635, 2e-3, "ci")
+for se, lo, hi in [(0.203, 0.636, 1.432), (0.204, 0.634, 1.434)]:
+    near(kh - 1.96 * se, lo, 6e-4, "ci lo")
+    near(kh + 1.96 * se, hi, 6e-4, "ci hi")
 near(2 * Phi(1) - 1, 0.6826, 2e-4, "P delta>0")
 
 # C1: E J の式
@@ -141,8 +143,10 @@ near(k4 - 1.96 / 30, -0.561, 1e-3, "B4 lo")
 near(k4 + 1.96 / 30, -0.430, 1e-3, "B4 hi")
 ah = -k4
 half = 2 * ah * math.exp(-ah * 8) * 12.706
-near(half, 0.240, 2e-3, "B4 half")
-near(k4 - 0.240, -0.736, 1e-3, "B4 lo2")
+near(half, 0.239, 5e-4, "B4 half")
+near(k4 + half, -0.257, 5e-4, "B4 hi2")
+near(k4 - half, -0.735, 5e-4, "B4 lo2")
+near(0.01832 * (1 + 0.035 + 0.035**2 / 2), 0.01897, 1e-5, "B4 exp")
 near(2 / math.pi * math.atan(12.706), 0.95, 1e-4, "cauchy quantile")
 
 # C2
@@ -164,7 +168,7 @@ import pathlib
 res = json.loads(pathlib.Path(__file__).with_name("sim_ch17_result.json").read_text(encoding="utf-8"))
 chk(all(r["ok"] for r in res["rows"]), "sim")
 val = {r["label"]: round(r["p"], 4) for r in res["rows"]}
-for label, want in [("k0 T=10", 0.6795), ("k0 T=100", 0.6873), ("k1 P(Z<=0)", 0.4692),
+for label, want in [("k1 P(Z<=-1)", 0.124), ("k1 P(Z<=1)", 0.805), ("k0 T=10", 0.6795), ("k0 T=100", 0.6873), ("k1 P(Z<=0)", 0.4692),
                     ("km P(|W|<=1)", 0.4976), ("km P(|W|<=3)", 0.792)]:
     near(val[label], want, 6e-4, "text " + label)
 

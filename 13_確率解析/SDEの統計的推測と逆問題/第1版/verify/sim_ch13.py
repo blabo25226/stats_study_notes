@@ -38,14 +38,17 @@
 （正規の近似が合わない設定を入れるのが目的）。
 
 使い方: python sim_ch13.py  （結果は sim_ch13_result.json、図は ../figs/）
+  並列数は SIM13_WORKERS（既定は10以下）。SIM13_CACHE にフォルダを指定すると1件ずつ保存して再開できる。
+  厳密尤度の反復推定があるので、通しの計算は数分では終わらない。保存した結果との照合は check_ch13.py で行う。
 """
 import json
 import math
 import os
 import pathlib
+import pickle
 import sys
 import time
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, as_completed
 
 os.environ.setdefault("OMP_NUM_THREADS", "1")
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
@@ -54,7 +57,6 @@ os.environ.setdefault("MKL_NUM_THREADS", "1")
 import numpy as np
 from scipy.linalg import expm, solve_toeplitz, cholesky, solve_triangular, toeplitz
 from scipy.optimize import minimize
-from scipy.sparse import csr_matrix
 from scipy.special import gammaln, roots_jacobi
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -268,28 +270,6 @@ def box_size(k, delta):
     return int(min(70, max(26, math.ceil(rho + 5.5 * math.sqrt(rho) + 1))))
 
 
-def expm_family(wQ, shifts, order=14):
-    """exp(wQ + diag(shifts[j])) を j についてまとめて計算する（scipy.linalg.expm と同じ値を速く出す）。
-
-    行列は疎なので、2^s で割った行列のテイラー級数は疎行列の積で作り、最後に s 回だけ密な2乗をする。
-    """
-    d, J = wQ.shape[0], len(shifts)
-    norm = np.abs(wQ).sum(axis=1).max() + np.abs(shifts).max()
-    s = max(0, int(math.ceil(math.log2(norm))))
-    A = csr_matrix(wQ / 2.0 ** s)
-    diag = (shifts.T / 2.0 ** s)[:, :, None]                  # (d, J, 1)
-    X = np.zeros((d, J, d), complex)
-    X[np.arange(d), :, np.arange(d)] = 1.0
-    term = X.copy()
-    for m in range(1, order + 1):
-        term = ((A @ term.reshape(d, -1)).reshape(d, J, d) + diag * term) / m
-        X += term
-    X = np.ascontiguousarray(X.transpose(1, 0, 2))
-    for _ in range(s):
-        X = X @ X
-    return X
-
-
 class Exact:
     def __init__(self, th, K=None, omega=OMEGA, dt=DT, w=W, hfac=1.0, ufac=1.0, ymax=None):
         kon, koff, k, delta, kappa = th
@@ -304,8 +284,14 @@ class Exact:
         J = int(math.ceil(U / self.h))
         self.u = self.h * np.arange(J + 1)
         d = Q.shape[0]
-        shifts = 1j * kappa * np.outer(self.u, num)
-        M = expm_family(w * Q, shifts).reshape(J + 1, d * d)
+        M = np.empty((J + 1, d * d), complex)
+        base = w * Q.astype(complex)
+        diag = 1j * kappa * num
+        ii = np.arange(d)
+        for j, u in enumerate(self.u):
+            A = base.copy()
+            A[ii, ii] += u * diag
+            M[j] = expm(A).ravel()
         coef = self.h / math.pi * np.exp(-0.5 * (omega * self.u) ** 2)
         coef[0] *= 0.5
         self.M = M * coef[:, None]
@@ -535,6 +521,67 @@ def job_pf(args):
     return pf_loglik(np.random.default_rng(seed), MAIN, y, N)
 
 
+def retry_job(args):
+    """メモリが一時的に足りないときは、待って同じ計算をやり直す（入力が同じなら結果も同じ）。"""
+    fn, job = args
+    for i in range(40):
+        try:
+            return fn(job)
+        except MemoryError:
+            if i == 39:
+                raise
+            time.sleep(20)
+
+
+def robust(rng, fn):
+    """乱数を使う生成で一時的にメモリが足りないときは、乱数の状態を戻してやり直す。"""
+    state = rng.bit_generator.state
+    for i in range(60):
+        try:
+            return fn()
+        except MemoryError:
+            if i == 59:
+                raise
+            rng.bit_generator.state = state
+            time.sleep(20)
+
+
+class Cache:
+    """map の結果を1件ずつ保存する（途中で止まっても続きから計算する）。
+
+    環境変数 SIM13_CACHE にフォルダを指定したときだけ使う。結果は乱数の種で決まるので、値は変わらない。
+    コードを変えたときはフォルダを消すこと。
+    """
+
+    def __init__(self, ex):
+        self.ex = ex
+        d = os.environ.get("SIM13_CACHE")
+        self.dir = pathlib.Path(d) if d else None
+        if self.dir:
+            self.dir.mkdir(parents=True, exist_ok=True)
+
+    def map(self, tag, fn, jobs, chunksize=1):
+        if self.dir is None:
+            return list(self.ex.map(retry_job, [(fn, j) for j in jobs], chunksize=chunksize))
+        paths = [self.dir / f"{tag}_{i}.pkl" for i in range(len(jobs))]
+        futs = {}
+        for i, (p, job) in enumerate(zip(paths, jobs)):
+            if not p.exists():
+                futs[self.ex.submit(retry_job, (fn, job))] = i
+        error = None
+        for f in as_completed(futs):
+            i = futs[f]
+            if f.exception() is not None:
+                error = f.exception()
+                continue
+            tmp = paths[i].with_suffix(".tmp")
+            tmp.write_bytes(pickle.dumps(f.result()))
+            tmp.replace(paths[i])
+        if error is not None:
+            raise error
+        return [pickle.loads(p.read_bytes()) for p in paths]
+
+
 def cover_table(results, key, names):
     cov = np.array([r[key]["cover"] for r in results], float)
     est = np.log(np.array([r[key]["est"] for r in results]))
@@ -571,6 +618,27 @@ def job_profile(args):
     return kind, delta, best, None if bz is None else np.exp(ins(bz)).tolist()
 
 
+def job_check(args):
+    """1組目のデータで、もう1つの解、箱と刻みの確認を行う。"""
+    y, tr, gest, eest = args
+    mt = mirror(tr)
+    mg = mirror(gest)
+    out = dict(mirror_truth=None if mt is None else mt.tolist())
+    if mt is not None:
+        out["G6_rel"] = float(abs(nll_gauss(np.log(mt), y) - nll_gauss(np.log(tr), y)) / abs(nll_gauss(np.log(tr), y)))
+    if mg is not None:
+        out["mirror_gauss_est"] = mg.tolist()
+        out["nll_gauss_est"] = nll_gauss(np.log(gest), y)
+        out["nll_gauss_mirror"] = nll_gauss(np.log(mg), y)
+        out["nll_exact_at_mirror"] = -Exact(mg, K=min(80, box_size(mg[2], mg[3]) + 10)).loglik(y)
+        mf = fit_exact(y, mg, tr)
+        out["exact_from_mirror"] = dict(est=mf["est"], nll=mf["nll"])
+    out["nll_exact_est"] = -Exact(eest).loglik(y)
+    out["box_change"] = float(abs(Exact(eest, K=box_size(eest[2], eest[3]) + 10).loglik(y) - Exact(eest).loglik(y)))
+    out["quad_change"] = float(abs(Exact(eest, hfac=0.7, ufac=1.3).loglik(y) - Exact(eest).loglik(y)))
+    return out
+
+
 def main():
     t0 = time.time()
     res = dict(seed=SEED, versions=dict(python=sys.version.split()[0], numpy=np.__version__))
@@ -579,11 +647,12 @@ def main():
     R_S, R_G, R_E = 500, 200, 100
     workers = int(os.environ.get("SIM13_WORKERS", "0")) or max(1, min(10, os.cpu_count() - 1))
     ex = ProcessPoolExecutor(max_workers=workers)
+    cm = Cache(ex)
 
     # G1
     g1 = {}
     for name, par, r in (("main", MAIN, rng[0]), ("slow", SLOW, rng[1])):
-        n = gillespie_snapshot(r, par, 200000).astype(float)
+        n = robust(r, lambda: gillespie_snapshot(r, par, 200000).astype(float))
         m, b1, b2, c = moments(par["kon"], par["koff"], par["k"], par["delta"])
         v = b1 + b2
         mu4 = float(np.mean((n - n.mean()) ** 4))
@@ -595,15 +664,15 @@ def main():
     data = {}
     for si, (name, par) in enumerate((("main", MAIN), ("slow", SLOW))):
         r = rng[2 + si]
-        abar, _, _ = gillespie_frames(r, par, R_G)
+        abar = robust(r, lambda: gillespie_frames(r, par, R_G)[0])
         Y = observe(r, par, abar)
-        snaps = gillespie_snapshot(r, par, R_S * MCELL).reshape(R_S, MCELL)
+        snaps = robust(r, lambda: gillespie_snapshot(r, par, R_S * MCELL).reshape(R_S, MCELL))
         data[name] = (Y, [counts_of(s) for s in snaps])
 
     # (S)
     for name, par in (("main", MAIN), ("slow", SLOW)):
         tr = ratios(vec(par))
-        out = list(ex.map(job_snapshot, [(c, tr) for c in data[name][1]], chunksize=4))
+        out = cm.map(f"S_{name}", job_snapshot, [(c, tr) for c in data[name][1]], chunksize=4)
         res[f"S_{name}"] = cover_table([dict(s=o) for o in out], "s", ["alpha", "beta", "rho"])
         res[f"S_{name}"]["pearson_reject"] = float(np.mean([o["pearson_p"] < 0.05 for o in out]))
         res[f"S_{name}"]["first"] = dict(est=out[0]["est"], se=out[0]["se"])
@@ -615,9 +684,9 @@ def main():
         Y, cnt = data[name]
         tr = vec(par)
         jobs = [(Y[i], tr, cnt[i] if i < R_E else None, i < R_E) for i in range(R_G)]
-        jobs_e = list(ex.map(job_series, jobs[:R_E], chunksize=1))
+        jobs_e = cm.map(f"E_{name}", job_series, jobs[:R_E])
         print("E", name, time.time() - t0, flush=True)
-        jobs_g = list(ex.map(job_series, jobs[R_E:], chunksize=2))
+        jobs_g = cm.map(f"G_{name}", job_series, jobs[R_E:], chunksize=2)
         allg = jobs_e + jobs_g
         res[f"Tg_{name}"] = cover_table(allg, "gauss", NAMES)
         res[f"Tg_{name}_100"] = cover_table(jobs_e, "gauss", NAMES)
@@ -648,10 +717,10 @@ def main():
     # 余分なばらつき（細胞ごとに k が違う）で (S)
     r = rng[4]
     kc = r.gamma(10.0, MAIN["k"] / 10.0, size=R_S * MCELL)
-    snaps = gillespie_snapshot(r, MAIN, R_S * MCELL, k_cells=kc).reshape(R_S, MCELL)
+    snaps = robust(r, lambda: gillespie_snapshot(r, MAIN, R_S * MCELL, k_cells=kc).reshape(R_S, MCELL))
     cnt = [counts_of(s) for s in snaps]
     tr = ratios(vec(MAIN))
-    out = list(ex.map(job_snapshot, [(c, tr) for c in cnt], chunksize=4))
+    out = cm.map("X", job_snapshot, [(c, tr) for c in cnt], chunksize=4)
     res["X_S"] = cover_table([dict(s=o) for o in out], "s", ["alpha", "beta", "rho"])
     res["X_S"]["pearson_reject"] = float(np.mean([o["pearson_p"] < 0.05 for o in out]))
     # 別々に推定した (alpha,beta,rho) の食い違い（ワルド統計量、参考の線は自由度3）
@@ -669,34 +738,17 @@ def main():
 
     # 1組目: もう1つの解、箱と刻みの確認、同じ細胞の場合
     for name, par in (("main", MAIN), ("slow", SLOW)):
-        y = data[name][0][0]
-        tr = vec(par)
-        gest = np.array(data[name + "_fits"][0]["gauss"]["est"])
-        eest = np.array(data[name + "_fits"][0]["exact"]["est"])
-        mt = mirror(tr)
-        mg = mirror(gest)
-        out = dict(mirror_truth=None if mt is None else mt.tolist())
-        if mt is not None:
-            out["G6_rel"] = float(abs(nll_gauss(np.log(mt), y) - nll_gauss(np.log(tr), y)) / abs(nll_gauss(np.log(tr), y)))
-        if mg is not None:
-            out["mirror_gauss_est"] = mg.tolist()
-            out["nll_gauss_est"] = nll_gauss(np.log(gest), y)
-            out["nll_gauss_mirror"] = nll_gauss(np.log(mg), y)
-            out["nll_exact_at_mirror"] = -Exact(mg, K=min(80, box_size(mg[2], mg[3]) + 10)).loglik(y)
-            mf = fit_exact(y, mg, tr)
-            out["exact_from_mirror"] = dict(est=mf["est"], nll=mf["nll"])
-        out["nll_exact_est"] = -Exact(eest).loglik(y)
-        out["box_change"] = float(abs(Exact(eest, K=box_size(eest[2], eest[3]) + 10).loglik(y) - Exact(eest).loglik(y)))
-        out["quad_change"] = float(abs(Exact(eest, hfac=0.7, ufac=1.3).loglik(y) - Exact(eest).loglik(y)))
-        res[f"{name}_check"] = out
-        data[name + "_y"] = y
+        data[name + "_y"] = data[name][0][0]
+        args = (data[name][0][0], vec(par), np.array(data[name + "_fits"][0]["gauss"]["est"]),
+                np.array(data[name + "_fits"][0]["exact"]["est"]))
+        res[f"{name}_check"] = cm.map(f"CHK_{name}", job_check, [args])[0]
     print("check", time.time() - t0, flush=True)
 
     # G2 粒子フィルタとの比較（25コマ）
     y = data["main_y"][:25]
     exact25 = Exact(vec(MAIN)).loglik(y)
     seeds = ss[5].spawn(40)
-    pf = list(ex.map(job_pf, [(s, y, 4000) for s in seeds]))
+    pf = cm.map("PF", job_pf, [(s, y, 4000) for s in seeds])
     ratio = np.exp(np.array(pf) - exact25)
     res["G2"] = dict(exact=exact25, ratio_mean=float(ratio.mean()), ratio_se=float(ratio.std(ddof=1) / math.sqrt(len(ratio))),
                      loglik_sd=float(np.std(pf, ddof=1)))
@@ -714,7 +766,7 @@ def main():
         g2 = grid if name == "main" else np.exp(np.linspace(math.log(0.1), math.log(2.5), 25))
         jobs = [(kind, y, counts, float(d), [lo, hi]) for kind in ("gauss", "exact", "joint") for d in g2]
         prof = {}
-        for kind, d, v, est in ex.map(job_profile, jobs, chunksize=1):
+        for kind, d, v, est in cm.map(f"P_{name}", job_profile, jobs):
             prof.setdefault(kind, []).append((d, v, est))
         res[f"profile_{name}"] = prof
         print("profile", name, time.time() - t0, flush=True)

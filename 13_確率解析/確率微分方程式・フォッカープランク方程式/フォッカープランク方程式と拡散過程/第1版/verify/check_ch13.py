@@ -290,4 +290,28 @@ ok(abs(num / den - mix) < 1e-9, "Curie-Weiss の混合")
 a = 0.5
 ok(abs(((a - a**3) - (-a + a**3)) - 2 * (a - a**3)) < 1e-14 and a - a**3 > 0, "二重井戸")
 
+# 本文の追加：theta=1 の臨界点で kappa_4 = v(1-3v) < 0
+v0 = var(bc, 0)
+k4 = mom(bc, 1, 0, 4) / mom(bc, 1, 0, 0) - 3 * v0**2
+ok(abs(k4 - v0 * (1 - 3 * v0)) < 1e-8 and k4 < 0, "臨界点の kappa_4")
+
+# 本文の実験Aの記述と、保存した出力の照合
+import pathlib
+import re
+
+here = pathlib.Path(__file__).resolve().parent
+out = (here / "sim_ch13_out.txt").read_text(encoding="utf-8")
+rows = re.findall(r"beta=(\d+) N=(\d+) seed=\d: est=([\d.]+) se=([\d.]+) exact=([\d.]+) (OK|NG)", out)
+ok(len(rows) == 18 and sum(r_[5] == "OK" for r_ in rows) == 15, "合格の数")
+for b, N, est, se, ex, v in rows:
+    if v == "NG":
+        ok(b == "1" and N == "10" and abs(float(se) - 0.0034) < 1e-4
+           and abs(float(est) - float(ex)) <= 3.6 * float(se) + 0.002, "不合格は SE の上限だけ")
+for N in ["10", "100", "1000"]:
+    g = [r_ for r_ in rows if r_[0] == "4" and r_[1] == N]
+    gap = 1 - np.mean([float(r_[2]) for r_ in g]) / float(g[0][4])
+    ok(0.005 <= gap <= 0.0115, f"beta=4 の差の割合 {gap}")
+dt = (here / "sim_ch13_dt_out.txt").read_text(encoding="utf-8")
+ok("diff=-0.00268 se=0.00017" in dt and "diff=-0.00014 se=0.00001" in dt, "刻みの比較")
+
 print(f"OK: {n_ok} checks")

@@ -119,4 +119,10 @@ for s in [1, 5, 20, 100, 800]:
     if s >= 100:
         print(f"   予想（Aの失敗） s={s}: {'当たった' if stA != 'ok' else '外れた'}")
 
+print("--- 追加（S3の結果を見た後に足した確認。合否には使わない）: s=800 の誤差と格子幅")
+for hh in [0.001, 0.0005, 0.00025]:
+    x = grid(hh)
+    solB, itB, stB = newton(np.zeros_like(x), hh, s=800, cap=2.0, maxit=200)
+    print(f"h={hh}: {stB} rel={solB[0]/(2*np.arcsinh(400))-1:.2e}")
+
 sys.exit(0 if ok else 1)
