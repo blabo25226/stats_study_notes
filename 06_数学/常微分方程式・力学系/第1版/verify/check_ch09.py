@@ -165,5 +165,30 @@ def b4(t, z):
 sol = solve_ivp(b4, (0, 60), [1.7, 0.3], rtol=1e-10, atol=1e-12, t_eval=np.linspace(30, 60, 3000))
 rad = np.hypot(*sol.y)
 assert rad.min() >= 1 / math.sqrt(2) - 1e-6 and rad.max() <= 1 + 1e-6
+# ---- (c)の例：8の字が omega 極限集合 ----
+H = y**2 / 2 + x**4 / 4 - x**2 / 2
+eight = [y, x - x**3 - y * H]
+zero(sp.diff(H, x) * eight[0] + sp.diff(H, y) * eight[1] + y**2 * H)
+
+
+def f8(t, z):
+    X, V = z
+    return [V, X - X**3 - V * (V * V / 2 + X**4 / 4 - X * X / 2)]
+
+
+sol = solve_ivp(f8, (0, 100), [0.0, 1.0], rtol=1e-11, atol=1e-13, t_eval=np.linspace(0, 100, 10001))
+X, V = sol.y
+Hs = V * V / 2 + X**4 / 4 - X * X / 2
+assert np.all(Hs > 0) and np.all(np.diff(Hs) <= 1e-10) and Hs[-1] < 1e-2
+late = sol.t > 30
+assert X[late].max() > math.sqrt(2) and X[late].min() < -math.sqrt(2)
+
+# ---- 3次元のトーラス上の流れ ----
+X3, Y3, Z3 = sp.symbols("X Y Z", real=True)
+rho = sp.sqrt(X3**2 + Y3**2)
+g3 = [-al * Z3 * X3 / rho - Y3, -al * Z3 * Y3 / rho + X3, al * (rho - 2)]
+tor = (rho - 2)**2 + Z3**2
+zero(sum(sp.diff(tor, w_) * gi for w_, gi in zip((X3, Y3, Z3), g3)))
+
 print("check_ch09: all assertions passed")
 sys.exit(0)

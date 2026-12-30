@@ -401,4 +401,70 @@ for z in (0.1, 3.0):
 F6 = quad(lambda th: 1.0 * np.cos(th) * 2 * PI * np.sin(th), 0, PI / 2)[0]
 close(F6, PI, label="B6 area")
 
+# 12. 球面に一様な面電荷（k_e=1, Q=1）: 電位は 1/max(r,R)、場の積分のエネルギーは 1/(2R)
+Rs = 1.7
+for r_ in (0.3, 1.2, 2.5, 6.0):
+    v = quad(lambda u: 0.5 / np.sqrt(Rs * Rs + r_ * r_ - 2 * Rs * r_ * u), -1, 1, limit=200)[0]
+    close(v, 1 / max(r_, Rs), 1e-8, label="shell potential")
+close(eps0 / 2 * 4 * PI * quad(lambda r_: r_**2 / r_**4, Rs, np.inf)[0], 1 / (2 * Rs), label="shell energy")
+
+# 13. 演習 B2: 板を面の重ね合わせで作り、場、電位、上半分の力を確かめる（rho0=1.3, h=0.4, eps0 は上と同じ）
+r0_, hs = 1.3, 0.4
+
+
+def slab_E(z):
+    return quad(lambda zp: r0_ * np.sign(z - zp) / (2 * eps0), -hs, hs, points=[z] if abs(z) < hs else None)[0]
+
+
+for z in (-1.0, -0.2, 0.3, 0.9):
+    close(slab_E(z), r0_ * np.clip(z, -hs, hs) / eps0, 1e-8, label="slab E")
+    ph = -quad(slab_E, 0, z, points=[np.sign(z) * hs] if abs(z) > hs else None)[0]
+    form = -r0_ * z * z / (2 * eps0) if abs(z) < hs else -r0_ * hs * (2 * abs(z) - hs) / (2 * eps0)
+    close(ph, form, 1e-7, label="slab phi")
+close(quad(lambda z: r0_ * slab_E(z), 0, hs)[0], (2 * r0_ * hs) ** 2 / (8 * eps0), 1e-8, label="slab force")
+# B1 の電位の両極限（R=1, k_e=1, sigma=1）
+disk_phi = lambda z: 2 * PI * (np.hypot(z, 1) - z)
+close(disk_phi(1e-3), 2 * PI * (1 - 1e-3), 1e-5, label="B1 near")
+close(disk_phi(50.0), PI / 50.0, 1e-3, label="B1 far")
+
+
+# 14. D1: 面の対角線と座標軸
+def release(n, s0):
+    def rhs(t, y):
+        d = y[0] * n - src
+        return [y[1], np.sum(d / np.linalg.norm(d, axis=1)[:, None] ** 3, axis=0) @ n]
+
+    ev = lambda t, y: y[0] - 0.3
+    ev.terminal = True
+    return solve_ivp(rhs, (0, 100 / s0), [s0, 0], events=ev, rtol=1e-10, atol=1e-13)
+
+
+for n, lo, hi in ((np.ones(3) / np.sqrt(3), 0.59, 0.61), (np.array([1.0, 1, 0]) / np.sqrt(2), 0.96, 0.99)):
+    Ts = release(n, 0.005).t_events[0][0] * 0.005
+    print("T*s0", n.round(3), round(Ts, 3))
+    assert lo < Ts < hi
+    n_checks += 1
+sol = release(np.array([1.0, 0, 0]), 0.02)
+assert len(sol.t_events[0]) == 0 and np.abs(sol.y[0]).max() < 0.0201 and sol.y[0].min() < -0.0199
+n_checks += 1
+
+# 軸の近くの向き: 軸から 0.01 rad 傾けて静かに置くと半径 0.3 まで離れる（xy 面内の運動）
+def rhs2(t, u):
+    d = np.array([u[0], u[1], 0.0]) - src
+    F = np.sum(d / np.linalg.norm(d, axis=1)[:, None] ** 3, axis=0)
+    return [u[2], u[3], F[0], F[1]]
+
+
+out = lambda t, u: np.hypot(u[0], u[1]) - 0.3
+out.terminal = True
+tilt = solve_ivp(rhs2, (0, 1e5), [0.02 * np.cos(0.01), 0.02 * np.sin(0.01), 0, 0], events=out, rtol=1e-10, atol=1e-13)
+assert len(tilt.t_events[0]) == 1
+print("near-axis escape T*s0", round(tilt.t_events[0][0] * 0.02, 2))
+n_checks += 1
+# 軸の点の横向きの2階微分 -21 s^2
+s, h = 0.05, 1e-3
+d2 = (phi8(np.array([s, h, 0])) - 2 * phi8(np.array([s, 0, 0])) + phi8(np.array([s, -h, 0]))) / h**2
+assert abs(d2 / (-21 * s**2) - 1) < 0.05, d2
+n_checks += 1
+
 print("PH2 ch02 checks:", n_checks, "all passed")

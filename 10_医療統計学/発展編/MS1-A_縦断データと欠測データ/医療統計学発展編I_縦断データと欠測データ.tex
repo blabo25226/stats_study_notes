@@ -258,7 +258,7 @@
 \frontmatter
 \chapter*{この冊について}
 
-既存の『医療統計学参考書』は、与えられたモデルの下で推定と検定を正しく計算することを扱った。発展編はその先の3つの問いを扱う。何を推定しているのか。モデルのどこが間違っていても結論が残るのか。データから確かめられない仮定はどれか。この冊（第1分冊）は、同じ人や同じ施設を繰り返し測るデータ（縦断データ）と、欠測を含むデータを扱う。全6章の予定で、今あるのは第1章から第3章と第5章である。章番号は、発展編の3分冊を通して振る。
+既存の『医療統計学参考書』は、与えられたモデルの下で推定と検定を正しく計算することを扱った。発展編はその先の3つの問いを扱う。何を推定しているのか。モデルのどこが間違っていても結論が残るのか。データから確かめられない仮定はどれか。この冊（第1分冊）は、同じ人や同じ施設を繰り返し測るデータ（縦断データ）と、欠測を含むデータを扱う。全6章の予定で、今あるのは第1章から第3章と第5章、第6章である。章番号は、発展編の3分冊を通して振る。
 
 前提は、微積分、線形代数、微分方程式と、統計検定1級程度の数理統計、既存の医療統計学参考書である。推定方程式とサンドイッチ分散、混合モデルの理論、欠測の理論は、この冊で初めて学ぶ読者を想定する。
 
@@ -274,6 +274,7 @@ PR1 & 測度論・ルベーグ積分\\
 PR2 & 測度論的確率論\\
 PR4 & 伊藤解析とSDE基礎（SDEは確率微分方程式。OU（オルンシュタイン・ウーレンベック）過程は第7章）\\
 PR9 & SDEの統計的推測と逆問題\\
+SV1、SV2 & 生存時間解析（古典理論と実践、計数過程とマルチンゲール）\\
 M1 & 微積分・線形代数\\
 MS1-B & 医療統計学 発展編 II：因果推論とセミパラメトリック推測（予定）\\
 \bottomrule
@@ -3405,6 +3406,695 @@ $50$ & $0.941$ & $0.866$ & $64$ & $174$\\
 分割を細かくすると事後平均は正確な値に近づき（$M=50$ではモンテカルロ標準誤差約$0.006$の2倍以内）、$\sigma^2$の自己相関時間は$M$の約$3$倍の大きさで増える。同じ精度を得る反復の回数が$M$にほぼ比例して増え、1回の計算量も$M$に比例するので、この実験の範囲では、全体の手間はおおよそ$M^2$で増える。\ \Suuchi
 \end{kaitou}
 
+% ===== ch06.tex =====
+\setcounter{chapter}{5}
+\chapter{重みつき推定方程式とMNARの感度分析}\label{ch:06}
+
+12週の試験で、実薬群の2割が途中で来なくなった。残りの8割では、12週の値が対照群より平均で4点良い。来なくなった2割の12週の値は、誰も測っていない。この2割が「来続けた人と同じように良くなった」のか「少しも良くならなかった」のかで、群差の結論は変わりうる。では、手元のデータはそのどちらかを教えてくれるのだろうか。この章の問いは、\textbf{見えていない値について、データは何を教え、何を教えないのか}である。
+
+答えは2段になる。欠けやすさが観測した値だけで決まる（MAR、missing at random）と\emph{仮定する}なら、観測した人に重みをつけて、欠けた人の分を取り戻せる。これが重みつき推定方程式である。欠けやすさが見えていない値にも依存する（MNAR、missing not at random）なら、その依存の強さは観測データからは分からない。分からないものは、推定するのではなく、値を動かして結論がどう変わるかを見る。これが感度分析である。
+
+\begin{goalbox}
+\begin{enumerate}
+\item 単調な脱落の重みつき一般化推定方程式（wGEE）が不偏である条件を述べて証明し、重みを置く場所を誤ると偏る例を計算できる。
+\item 観測確率を推定したときの分散を、積み上げ推定方程式で求められる。
+\item 拡張IPWの式が、重みのモデルと回帰のモデルの片方が正しければ不偏であることを示せる。
+\item 選択モデルとパターン混合モデルを$\delta=\gamma\sigma^2$で行き来でき、$\gamma$が観測データから決まらないことを示せる。
+\item デルタ調整をし、結論が変わる点（tipping point）を手で求められる。
+\item estimandの戦略ごとに、何が欠測になるかを言える。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad 第1章（推定方程式、サンドイッチ分散、積み上げ推定方程式）、第2章（GEEと作業相関。\cref{cex:02-mar}）、第5章（MCAR（missing completely at random）・MAR・MNAR、無視可能性、2時点のMMRM）。ロジスティック回帰の最尤推定。SV1・SV2の独立打ち切りの定義は6.5節で参照するだけで、知らなくても読める。
+
+\medskip
+\needspace{18\baselineskip}
+\noindent\textbf{この章の記号}\par\nopagebreak
+{\footnotesize
+\begin{longtable}{@{}lL{0.74\linewidth}@{}}
+\toprule
+記号 & 意味\\
+\midrule\endhead
+$i$、$K$、$j$、$n$ & 人の番号と人数、時点の番号と数。漸近論では$K\to\infty$で、$n$は固定\\
+$X_i$、$Y_i$ & 共変量（全時点の分）と完全データの応答（$n$次元）。欠けた成分も含む\\
+$R_{ij}$、$R_i$ & 時点$j$で観測されれば$1$。$R_{i0}=1$とする。6.3節と6.4節の1時点の$R$は、観測指示そのもの\\
+$H_{ij}$ & 履歴$(X_i,Y_{i1},\dots,Y_{i,j-1})$。6.2節と6.3節の$H$も、手前で分かっている量\\
+$\lambda_{ij}=\lambda_j(H_{ij})$、$\pi_{ij}$ & 時点$j$まで残る条件つき確率と、その積$\prod_{l\le j}\lambda_{il}$。$\lambda$はハザードではない\\
+$W_i$ & 対角行列$\mathrm{diag}(R_{ij}/\pi_{ij})$。欠けた$Y_{ij}$を含む項は$0$とする\\
+$\mu_i(\beta)$、$D_i$、$V_i$ & $\mu(X_i;\beta)$、$\partial\mu_i/\partial\beta\transp$、作業共分散$V(X_i)$（第2章の相関の母数は固定する）\\
+$\beta$ & 平均の回帰係数（第2種の過誤確率ではない）\\
+$h_j$、$\eta$ & ロジスティックモデル$\lambda_j=\mathrm{expit}(h_j\transp\eta)$の説明変数と係数。$\mathrm{expit}(t)=1/(1+e^{-t})$\\
+$p$、$f_1$、$f_0$ & 6.3節では$p=\Prob(R=0)$、観測した人と欠けた人の$Y$の密度（第5章の$p$は観測確率だった）\\
+$\gamma$、$h$、$\delta$ & 選択モデル$\logit\Prob(R=0\mid Y=y)=h+\gamma y$の係数と切片、欠けた人の平均のずれ。第3章の$\gamma$とは別\\
+$M_1(\gamma)$、$\kappa(\gamma)$ & $\E[e^{\gamma Y}\mid R=1]$とその対数\\
+$q$、$\Delta$ & 欠ける割合と群差。群は$a=1$（実薬）、$a=0$（対照）\\
+\bottomrule
+\end{longtable}\addtocounter{table}{-1}}
+
+\noindent\textbf{証明なしに使う事実}
+\begin{enumerate}[label=(K\arabic*),leftmargin=*]
+\item （PR2 定理3.7）条件つき期待値の塔性と、既知の量の取り出し。非負の確率変数には可積分性なしで使える。
+\item （PR2 定理5.10、定理8.1、定理8.20）大数の強法則と中心極限定理。スラツキーの定理。
+\item （PR1 定理5.16）優収束定理。
+\end{enumerate}
+第1章の\cref{thm:01-z,thm:01-stack}と、第5章の\cref{thm:05-mmrm}は、そこでの仮定を確かめて使う。
+
+\section{IPWと重みつきGEE}\label{sec:06-wgee}
+
+第2章の\cref{cex:02-mar}を思い出そう。2時点の2値の応答で、$\Prob(Y_1=1)=\frac12$、$\Prob(Y_2=1\mid Y_1=1)=0.8$、$\Prob(Y_2=1\mid Y_1=0)=0.2$だから、$\E Y_2=0.5$である。$Y_2$は$Y_1=1$なら確率$0.9$、$Y_1=0$なら確率$0.3$で観測される。観測した人だけの$Y_2$の平均は$(0.9\times0.8+0.3\times0.2)/1.2=0.65$で、高すぎる。$Y_1=0$の人が抜けやすいからである。
+
+そこで、観測した人を「自分と同じ履歴の人の代表」として数え直す。$Y_1=0$の観測者は、10人のうち3人しか残らないので、1人を$1/0.3$人と数える。$Y_1=1$の観測者は$1/0.9$人と数える。すると加重平均は$\{(0.9\times0.8)/0.9+(0.3\times0.2)/0.3\}/\{0.9/0.9+0.3/0.3\}=(0.8+0.2)/2=0.5$に戻る。これが逆確率重みづけ（IPW、inverse probability weighting）である\cite{robins1995}。1時点の恒等式は既存参考書の欠測の章にある。ここでは時点が並ぶ場合に広げる。
+
+\begin{teigi}[単調な脱落と系列的なMAR]\label[teigi]{def:06-smar}
+$Y_i$は$n$次元、$R_{ij}\in\{0,1\}$とする。$R_{ij}\le R_{i,j-1}$（一度抜けたら戻らない）とき\emphx{単調}という。単調な脱落で、可測な関数$\lambda_j$があって、各$j$で
+\begin{equation}\label{eq:06-smar}
+\E[R_{ij}\mid X_i,Y_i,R_{i1},\dots,R_{i,j-1}]=R_{i,j-1}\,\lambda_j(H_{ij})
+\end{equation}
+が成り立つとき、\emphx{系列的なMAR}という。$\pi_{ij}=\prod_{l\le j}\lambda_l(H_{il})$とおく。
+\end{teigi}
+
+\noindent 右辺が使えるのは過去の履歴$H_{ij}$だけである。条件には$Y_i$の全部（今の値と将来の値を含む）が入っているので、\cref{eq:06-smar}は「今と将来の値は、残るかどうかに影響しない」という仮定である。単調な脱落では、これは第5章の全ての値でのMARを$X$で条件づけた形と同じことを言っている（分母の確率が正の所で考える。最後に観測した時点が$d$となる確率が、$\lambda_1,\dots,\lambda_d$と$1-\lambda_{d+1}$の積になり、$y_1,\dots,y_d$と$X$だけの関数になる。逆向きは、$d<j$の確率を$1$から引けば$\Prob(R_j=1\mid X,Y)$が$y_1,\dots,y_{j-1}$と$X$の関数になることから分かる）。当てはまらない例は、$\lambda_2$が$Y_2$に依存する脱落である。当てはまらないもう1つの形は、1回休んでまた来る欠け方（単調でない）である。
+
+\begin{hodai}[重みの平均は1]\label[hodai]{lem:06-weight}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item 単調な脱落で、系列的なMAR（\cref{eq:06-smar}）。
+\item 各$j$で$\lambda_j(H_{ij})>0$（a.s.）。
+\end{enumerate}
+このとき$\E[R_{ij}/\pi_{ij}\mid X_i,Y_i]=1$である。\ \Shoumei
+\end{hodai}
+\begin{proof}
+添字$i$を省く。(H2)より$\pi_j>0$で、$\pi_j$は$(X,Y)$の関数である。$R_j/\pi_j$は非負なので、(K1)の塔性を使える。\cref{eq:06-smar}より
+\[
+\E\Bigl[\frac{R_j}{\pi_j}\Bigm|X,Y,R_1,\dots,R_{j-1}\Bigr]=\frac{R_{j-1}\lambda_j}{\pi_{j-1}\lambda_j}=\frac{R_{j-1}}{\pi_{j-1}}.
+\]
+両辺を$(X,Y)$の条件つき期待値にすると$\E[R_j/\pi_j\mid X,Y]=\E[R_{j-1}/\pi_{j-1}\mid X,Y]$である。これを繰り返すと$R_0/\pi_0=1$（$\pi_0=1$）に着く。
+\end{proof}
+
+\noindent 重みつき推定方程式（wGEE）は
+\begin{equation}\label{eq:06-wgee}
+\sum_{i=1}^KD_i(\beta)\transp V_i^{-1}W_i\,\{Y_i-\mu_i(\beta)\}=0
+\end{equation}
+である。重み$W_i$は、$V_i^{-1}$と残差の\textbf{間}に置く。$V_i$は$n\times n$の全体で、脱落した人でも同じ大きさのまま使う。欠けた成分は$W_i$の$0$で消えるので、計算には観測値だけが要る。
+
+\begin{teiri}[wGEEの不偏性]\label[teiri]{thm:06-wgee}
+$(X,Y,R)$について次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item 単調な脱落で、系列的なMAR。重みには\cref{eq:06-smar}の真の$\lambda_j$を使う。
+\item 各$j$で$\lambda_j(H_j)>0$（a.s.）。
+\item ある$\beta_0$で$\E[Y_j\mid X]=\mu_j(X;\beta_0)$（全ての$j$）、$\E\abs{Y_j}<\infty$。
+\item $M=D(X;\beta_0)\transp V(X)^{-1}$の成分は有界。
+\end{enumerate}
+このとき$\E[M\,W\{Y-\mu(\beta_0)\}]=0$である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$r=Y-\mu(\beta_0)$とおくと、$r$と$M$は$(X,Y)$の関数である。まず可積分性を見る。$MWr$の各成分は$\sum_kM_{ak}R_kr_k/\pi_k$である。(K1)と\cref{lem:06-weight}（(H1)(H2)）より
+\[
+\E\Bigl[\frac{R_k}{\pi_k}\abs{M_{ak}r_k}\Bigr]=\E\Bigl[\abs{M_{ak}r_k}\,\E\Bigl[\frac{R_k}{\pi_k}\Bigm|X,Y\Bigr]\Bigr]=\E\abs{M_{ak}r_k},
+\]
+これは(H3)(H4)より有限である。$\mu_k=\E[Y_k\mid X]$なので$\E\abs{\mu_k}\le\E\abs{Y_k}$である。よって同じ計算を絶対値なしで行える。$W$は対角だから$\E[Wr\mid X,Y]$の第$k$成分は$r_k$、すなわち$\E[MWr]=\E[Mr]=\E[M\,\E(r\mid X)]$で、(H3)より$\E(r\mid X)=0$である。
+\end{proof}
+
+\noindent 依存：\cref{lem:06-weight}、(K1)。使われる場所：\cref{thm:06-est,cex:06-sym}。結論は\textbf{方程式の不偏性}である。$\hat\beta$の一致性には、方程式の根が$\beta_0$だけであることなど、第1章の\cref{thm:01-z}の条件がさらに要る。(H2)には下限$\lambda_j\ge\epsilon$を置かなくてよい。下限が要るのは分散を有限にする段である。
+
+\begin{kei}[人ごとの重み]\label[kei]{kei:06-person}
+\cref{thm:06-wgee}の仮定の下で、最後の時点まで残った人だけを使い、全部の行に同じ重み$R_n/\pi_n$をつけても、$\E[M(R_n/\pi_n)r]=0$である。\ \Shoumei
+\end{kei}
+\begin{proof}
+\cref{lem:06-weight}より$\E[R_n/\pi_n\mid X,Y]=1$で、あとは\cref{thm:06-wgee}の証明と同じである。
+\end{proof}
+
+\noindent 途中で抜けた人の観測値を捨てるので、ふつうは情報が減る。ただし後で見るように、重みがスカラーだと置き場所の問題が起きない。
+
+時点が3つあるとき、重みがどう積み上がるかを数で見る。
+
+\begin{reidai}[3時点の重み]\label[reidai]{reidai:06-three}
+200人を3回測る。$Y_1$は$1$と$0$が100人ずつで全員観測した。時点2まで残ったのは、$Y_1=1$の人のうち80人（うち$Y_2=1$が60人）、$Y_1=0$の人のうち50人（うち$Y_2=1$が20人）だった。時点3まで残る割合は、$Y_2=1$で$3/4$、$Y_2=0$で$1/2$で、残った人の$Y_3$の平均は、$(Y_1,Y_2)=(1,1),(1,0),(0,1),(0,0)$の順に$8,5,6,3$だった。$\lambda_j$を層の割合で推定して、$\E Y_3$をIPWで推定せよ。
+\end{reidai}
+\begin{kaitou}{reidai:06-three}
+$\hat\lambda_2$は$Y_1=1$で$0.8$、$0$で$0.5$。時点3まで残る人は、4つの型の順に$45,10,15,15$人で、$\hat\pi_3=\hat\lambda_2\hat\lambda_3$は$0.6,0.4,0.375,0.25$である。重みをつけた人数は$45/0.6=75$、$10/0.4=25$、$15/0.375=40$、$15/0.25=60$で、和は$200$人に戻る。したがって
+\[
+\frac{75\times8+25\times5+40\times6+60\times3}{200}=\frac{1145}{200}=\mathbf{5.725}.
+\]
+時点3まで残った85人の単純な平均$545/85\approx6.41$より小さい。抜けやすいのは$Y_3$が低そうな型（$Y_1=0$、$Y_2=0$）だからである。時点2の平均は別の重み$1/\hat\pi_2$で$(60/0.8+20/0.5)/200=0.575$となり、時点ごとに重みが違う。この「時点ごとに違う重み」が、次に述べる置き場所の問題を生む。
+\end{kaitou}
+
+\subsection*{重みの置き場所を誤る}
+
+「重みは、最小二乗の重みなのだから対称につけるべきだ」と考えて、$D\transp W^{1/2}V^{-1}W^{1/2}r$としたくなる。成分で書くと、$j,k$の項は$R_jR_k/\sqrt{\pi_j\pi_k}$をもつ。単調なので$R_jR_k=R_{\max(j,k)}$である。\cref{lem:06-weight}より、その条件つき平均は$\pi_{\max(j,k)}/\sqrt{\pi_j\pi_k}$で、$j\ne k$では$1$でなく$\sqrt{\lambda}$の積になる。$\lambda$が履歴の$Y$に依存すると、この係数が残差と相関をもつ。
+
+\begin{hanrei}[対称化した重み：2時点の最小の例]\label[hanrei]{cex:06-sym}
+冒頭の2値の例（$\lambda_1=1$、$\lambda_2(Y_1=1)=0.9$、$\lambda_2(Y_1=0)=0.3$）で、平均$\mu_1,\mu_2$を自由にし、作業分散は定数、作業相関は固定の$\alpha$とする。\cref{thm:06-wgee}の(H1)から(H4)はすべて成り立ち、変えるのは重みの置き方だけである。$V^{-1}$は$(1-\alpha^2)^{-1}$を掛けた$\bigl(\begin{smallmatrix}1&-\alpha\\-\alpha&1\end{smallmatrix}\bigr)$で、$\pi_1=1$だから、期待値の$(1-\alpha^2)$倍は
+\begin{align*}
+\text{第1式：}&\ \E[r_1]-\alpha\,\E\Bigl[\frac{R_2}{\sqrt{\lambda_2}}r_2\Bigr]=(0.5-\mu_1)-\alpha\,\E[\sqrt{\lambda_2}\,(Y_2-\mu_2)],\\
+\text{第2式：}&\ \E\Bigl[\frac{R_2}{\lambda_2}r_2\Bigr]-\alpha\,\E\Bigl[\frac{R_2}{\sqrt{\lambda_2}}r_1\Bigr]=(0.5-\mu_2)-\alpha\,\E[\sqrt{\lambda_2}\,(Y_1-\mu_1)].
+\end{align*}
+真の値$\mu=(0.5,0.5)$では第1項が消え、$\sqrt{0.9}=0.9487$、$\sqrt{0.3}=0.5477$を使うと
+\[
+\text{第1式}=-\alpha\cdot0.5\cdot0.3\,(\sqrt{0.9}-\sqrt{0.3})=-0.0601\,\alpha,\quad\text{第2式}=-\alpha\cdot0.25\,(\sqrt{0.9}-\sqrt{0.3})=-0.1002\,\alpha.
+\]
+$\alpha\ne0$なら不偏でない。$\alpha=0.5$で方程式の根を解くと$(\mu_1,\mu_2)=(0.443,0.429)$になる。全員が観測されている$\mu_1$まで、真の値$0.5$からずれる。同じ方程式で正しい置き方をすれば、$\E[Wr]=\mu_0-\mu$で、根は$\mu=(0.5,0.5)$である。
+\end{hanrei}
+
+\noindent どんなときに対称化しても害がないのか。(a) $V$が対角なら、$W^{1/2}V^{-1}W^{1/2}=V^{-1}W$で同じ式になる。(b) 1人の中で重みがすべて同じ（$W=wI$）なら、どちらも$wV^{-1}$になる。(c) 2番目以降の$\lambda_j$が$X$だけの関数なら、係数$\sqrt{\lambda}$は$X$の関数なので、$\E[r\mid X]=0$から不偏性が残る（\cref{enshu:06-C1}）。したがって「対称化は偏る」という言い方は、脱落が過去の$Y$に依存し、作業相関が対角でない場合のことである。
+
+\noindent もう1つの誤りに、観測した部分の共分散行列だけを取り出して逆にする$D_{\mathrm{obs}}\transp V_{\mathrm{obs}}^{-1}W_{\mathrm{obs}}r_{\mathrm{obs}}$がある。欠けた行と列を$V$から消してから逆行列をとる書き方である。上の例で期待値の$(1-\alpha^2)$倍を計算すると、第1式は$(1-\alpha^2)\E[(1-R_2)r_1]+\E[R_2(r_1-\alpha r_2/\lambda_2)]=0.15\,\alpha^2$となり、これも$0$でない。$D\transp V^{-1}Wr$は、全体の$V^{-1}$を作ってから$W$を掛ける（\cref{fig:06-weight}）。$W V^{-1}r$の順に掛けると、欠けた$r_k$が式に入るので計算できない。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[font=\footnotesize,>={Stealth},box/.style={draw,rounded corners,align=center,minimum height=8mm}]
+\node[box,fill=bkblue!8] (a) at (0,1.3) {$Y_1=1$の10人\\（$Y_2$は$8$割が$1$）};
+\node[box,fill=bkblue!8] (b) at (0,-1.3) {$Y_1=0$の10人\\（$Y_2$は$2$割が$1$）};
+\node[box] (c) at (4.3,1.3) {残る$9$人};
+\node[box] (d) at (4.3,-1.3) {残る$3$人};
+\node[box,fill=bkred!8] (e) at (9,1.3) {重み$1/0.9$で\\$10$人分};
+\node[box,fill=bkred!8] (f) at (9,-1.3) {重み$1/0.3$で\\$10$人分};
+\draw[->] (a) -- node[above]{$\lambda_2=0.9$} (c);
+\draw[->] (b) -- node[above]{$\lambda_2=0.3$} (d);
+\draw[->] (c) -- (e);
+\draw[->] (d) -- (f);
+\end{tikzpicture}
+\caption{重みは、抜けた人の分を同じ履歴の残った人に割り当てる。$\lambda_2$が$0$の層があると、割り当てる相手がいない。}
+\label{fig:06-weight}
+\end{figure}
+
+\subsection*{仮定を1つずつ外す}
+
+\begin{hanrei}[正値性（(H2)）だけを外す]\label[hanrei]{cex:06-pos}
+冒頭の例で$\lambda_2(Y_1=0)=0$にする。MARは成り立ち、平均の式も正しい。欠けた項を$0$とすると、第2式の真の値での期待値は$\E[\ind_{\{Y_1=1\}}(Y_2-0.5)]=0.5\times0.3=0.15\ne0$である。$Y_1=0$の人の$Y_2$は、誰の値からも作れない。
+\end{hanrei}
+
+\begin{hanrei}[系列的なMARだけを外す]\label[hanrei]{cex:06-mar}
+冒頭の例で、$Y_2$が観測される確率を$Y_2=1$で$0.9$、$Y_2=0$で$0.3$にする（MNAR）。重みには、観測データから分かる確率$\pi(Y_1)=\Prob(R_2=1\mid Y_1)$を使う。$Y_1=1$で$0.9\times0.8+0.3\times0.2=0.78$、$Y_1=0$で$0.42$で、どちらも正である。この重みで作った$\mu_2$の推定量は
+\[
+\E\Bigl[\frac{R_2Y_2}{\pi(Y_1)}\Bigr]=\frac12\Bigl(\frac{0.9\times0.8}{0.78}+\frac{0.9\times0.2}{0.42}\Bigr)=0.676
+\]
+に向かい、真の値$0.5$にならない。重みの式が「正しく」当てはまっていても、MARが違えば偏りは残る。
+\end{hanrei}
+
+\noindent (H3)を外すと、そもそも推定対象$\beta_0$が定まらない。時間とともに変わる共変量で、各時点の平均が「その時点の$x$」だけでは決まらない場合は、第2章の\cref{cex:02-time}と同じ理由で、非対角の$V$が不偏性を壊す。
+
+\subsection*{重みを推定したときの分散}
+
+実際には$\lambda_j$は分からないので推定する。\cref{thm:01-stack}の積み上げをそのまま使う。常に観測される時点（$\lambda_j=1$と分かっている）は、尤度から除く。
+
+\noindent\textbf{確率モデルから最尤推定量まで}\quad \textbf{確率モデル}：$(X,Y)$を与えると、時点$j=1,\dots,n$の順に、$R_{j-1}=1$の人は確率$\lambda_j=\mathrm{expit}(h_j\transp\eta)$で残り、$R_{j-1}=0$の人は$R_j=0$である。$h_j=h_j(H_j)\in\R^{q_\eta}$は、履歴の既知の関数である。\textbf{確率関数}：$\prod_j\{\lambda_j^{R_j}(1-\lambda_j)^{1-R_j}\}^{R_{j-1}}$。\textbf{尤度}：これを全員分掛ける。\textbf{対数尤度とスコア}：$\ell=\sum_i\sum_jR_{i,j-1}\{R_{ij}h_{ij}\transp\eta-\log(1+e^{h_{ij}\transp\eta})\}$、$S_i(\eta)=\sum_jR_{i,j-1}h_{ij}(R_{ij}-\lambda_{ij})$。抜けた後の時点は$R_{i,j-1}=0$で消えるので、スコアは観測値だけで計算できる。\textbf{最大化}：2階微分は$-\sum_{i,j}R_{i,j-1}\lambda_{ij}(1-\lambda_{ij})h_{ij}h_{ij}\transp$で、非正である。$\ell$は凹で、$\sum_{i,j}R_{i,j-1}h_{ij}h_{ij}\transp$が正定値なら、$S=0$の解はあれば1つで、最尤推定量$\hat\eta$である（解がないのは、層の全員が残るような分離がある場合）。
+
+\begin{teiri}[重みを推定したwGEE]\label[teiri]{thm:06-est}
+$(X_i,Y_i,R_i)$について次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item 独立同分布。単調な脱落で系列的なMARが成り立ち、$\lambda_j=\mathrm{expit}(h_j\transp\eta_0)$。
+\item ある定数$M_0$で$\norm{h_j}\le M_0$、$\norm X\le M_0$（a.s.）。$\E\norm Y^2<\infty$。
+\item $\mu(x;\beta)$は$(x,\beta)$の$C^3$級の関数、$V(x)$は連続で正定値。$\E[Y\mid X]=\mu(X;\beta_0)$で、$\beta_0$は母数の範囲の内点。
+\item $A=\E[D\transp V^{-1}D]$（$\beta_0$で）は正則、$I=\E\sum_jR_{j-1}\lambda_j(1-\lambda_j)h_jh_j\transp$は正定値。
+\item $(\hat\beta,\hat\eta)\to(\beta_0,\eta_0)$（確率収束）で、$\hat\eta$はスコア方程式の解、$\hat\beta$は重みに$\hat\eta$を入れた\cref{eq:06-wgee}を$o_P(\sqrt K)$の誤差で解く。
+\end{enumerate}
+$U=D\transp V^{-1}W\{Y-\mu\}$（$\beta_0,\eta_0$で）、$B=\E[UU\transp]$、$C=\E[US\transp]$とおく。このとき$\sqrt K(\hat\beta-\beta_0)\xrightarrow{d}\Normal(0,V_{\mathrm{est}})$で、影響関数は$A^{-1}(U-CI^{-1}S)$、
+\[
+V_{\mathrm{est}}=A^{-1}(B-CI^{-1}C\transp)A^{-\top}\ \le\ V_{\mathrm{known}}=A^{-1}BA^{-\top}
+\]
+（不等号は、差が半正定値という意味）。$V_{\mathrm{known}}$は真の重みを使う根の漸近分散である（その根も一致するとする）。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$\beta,\eta$の方程式を縦に並べると、$\eta$の方程式$S$は$\beta$を含まないので、\cref{thm:01-stack}の形（$\theta=\beta$）になる。その仮定を確かめる。(\cref{thm:01-stack}の(H1))は(H1)。(同(H2)のうち、内点と滑らかさと2階微分の上界) (H2)より$\eta_0$の有界な近くで$\lambda_j$は$0$と$1$から一様に離れ、$1/\pi_j$は有界である。(H2)(H3)より$X$は有界な範囲にあるので、$\beta_0$の閉球の上で$\mu$の3階までの微分と$V^{-1}$は有界である。よって$U$の2階偏微分は定数$\times(\norm Y+1)$以下、$S$の2階偏微分は有界で、どちらも可積分な上界をもつ。(平均$0$) $\E U=0$は\cref{thm:06-wgee}で出る（その(H1)から(H4)は、ここの(H1)、$\lambda_j>0$、(H3)、$M$の有界性として成り立つ）。$\E S=0$は、$R_{j-1}=1$の上で$\E[R_j-\lambda_j\mid X,Y,R_{<j}]=0$だからである。(2乗可積分) 重みが有界で(H2)より成り立つ。(正則性) $A_{\beta\beta}=-\E[\partial U/\partial\beta\transp]=A$である。$D\transp V^{-1}$を$\beta$で微分した項は、\cref{lem:06-weight}と$\E[Y-\mu\mid X]=0$から平均$0$になる。$A_{\eta\eta}=\E\sum_jR_{j-1}\lambda_j(1-\lambda_j)h_jh_j\transp=I$で、(H4)より正定値。(同(H3))は(H5)。
+
+次に$C$を読む。$\eta$を$\eta_0$の近くで動かし、脱落の確率が$\lambda_j(\eta)$である分布を考える。どの$\eta$でも、その分布の下で重み$R_j/\pi_j(\eta)$の条件つき平均は$1$なので、$\E_\eta[U(\beta_0,\eta)\mid X,Y]=D\transp V^{-1}(Y-\mu)$は$\eta$によらない。左辺は有限個の脱落の型についての和$\sum_{\text{型}}f(\text{型}\mid X,Y;\eta)\,U(\beta_0,\eta)$だから、項ごとに微分でき、
+\[
+0=\E_{\eta_0}\Bigl[\frac{\partial U}{\partial\eta\transp}\Bigm|X,Y\Bigr]+\E_{\eta_0}[U\,S\transp\mid X,Y].
+\]
+期待値をとると（上の上界があるので交換できる）$A_{\beta\eta}=-\E[\partial U/\partial\eta\transp]=\E[US\transp]=C$である。同じく$B_{\eta\eta}=\E[SS\transp]=I$である。異なる時点の積は、後の時点の条件つき期待値が$0$なので消え、同じ時点は$\E[(R_j-\lambda_j)^2\mid R_{j-1}=1,X,Y]=\lambda_j(1-\lambda_j)$である。
+
+\cref{thm:01-stack}より影響関数は$A^{-1}(U-CI^{-1}S)$、中の分散は$\Var(U-CI^{-1}S)=B-CI^{-1}C\transp-CI^{-1}C\transp+CI^{-1}II^{-1}C\transp=B-CI^{-1}C\transp$。$I$は正定値なので$CI^{-1}C\transp$は半正定値である。
+\end{proof}
+
+\noindent 依存：\cref{thm:01-stack,thm:06-wgee}。使われる場所：\cref{enshu:06-C3}。真の重みを知っていても推定した重みを使う方が分散が大きくならないのは、\cref{thm:01-ipw}と同じ射影の形である\cite{henmieguchi2004}。最尤推定でない推定を使うと同じことは言えない（\cref{cex:01-ipw}）。
+
+\begin{reidai}[2時点の例の分散]\label[reidai]{reidai:06-var}
+冒頭の2値の例で、$h_2=(\ind\{Y_1=1\},\ind\{Y_1=0\})\transp$（$\lambda_2$を$Y_1$の層ごとに自由にする）として、$\mu_2$の推定の分散を、真の重みと推定した重みで比べよ。
+\end{reidai}
+\begin{kaitou}{reidai:06-var}
+$V$を単位行列にすると$A=I_2$で、$\mu_2$の成分は$U_2=(R_2/\lambda_2)(Y_2-0.5)$である。$(Y_2-0.5)^2=0.25$だから$B_{22}=\E[0.25/\lambda_2]=0.5\times0.25\times(1/0.9+1/0.3)=5/9\approx0.556$。$C_{2\cdot}$の第1成分は$\Prob(Y_1=1)(1-0.9)(0.8-0.5)=0.015$、第2成分は$0.5\times0.7\times(0.2-0.5)=-0.105$。$I=\mathrm{diag}(0.5\times0.9\times0.1,\ 0.5\times0.3\times0.7)=\mathrm{diag}(0.045,0.105)$。よって$CI^{-1}C\transp=0.015^2/0.045+0.105^2/0.105=0.005+0.105=0.11$、$V_{\mathrm{est}}=0.556-0.11=\mathbf{0.446}$。\cref{thm:06-est}の仮定は、$h_2$が有界、$\lambda_2$が$0.3$以上、$I$が正定値なので成り立つ。推定量は$\hat\mu_2=K^{-1}\sum_{y}n_y\bar y_{2,y}$（$n_y$は$Y_1=y$の人数、$\bar y_{2,y}$はその層で残った人の$Y_2$の平均）になる。乱数実験（$K=2000$、$2$万回、\verb|verify/sim_ch06.py|）で$K\times$分散は真の重み$0.553$、推定した重み$0.440$（モンテカルロ標準誤差$0.006$と$0.004$）で、理論値と合った。
+\end{kaitou}
+
+\noindent\cref{thm:06-est}の仮定がどこで効くかをまとめる。(H1)は$\E U=0$（不偏性）と$\E S=0$を支える。これが崩れると、極限そのものがずれる（\cref{cex:06-mar,cex:01-assump}）。(H2)の$h_j$の有界性は重みを有界にし、2階微分の上界を与える。これがないと、$\E[r^2/\pi]$が無限大になって$B$が定まらないことがある。(H3)は対象$\beta_0$を定める。(H4)は$A$と$I$の逆行列を使うためで、同じ説明変数を2列入れると$I$が特異になり、$\hat\eta$が1つに決まらない。(H5)の一致性は定理の中では示していない。恒等リンクでは方程式が$\beta$の1次式なので、$\hat\eta$の一致性と大数の法則から確かめられる。標準誤差は、$A,B,C,I$を標本の平均で置き換えて作るか、人を単位に再抽出する。重みを定数とみたサンドイッチ分散は$V_{\mathrm{known}}$の推定になり、\cref{thm:06-est}の状況では大きめになる。
+
+\noindent 重みは小さい$\pi$で大きくなり、分散を押し上げる。$B$の中の$\E[r^2/\pi]$が有限でなければ、\cref{cex:01-assump}の(c)と同じく分散は存在しない。実務では重みの分布を必ず図や表で見る。重みを切り詰めると分散は下がるが、\cref{lem:06-weight}が壊れるので、一般に偏りが入る。
+
+\section{拡張IPW（第9章の予告）}\label{sec:06-aipw}
+
+IPWは、欠けた人の情報（履歴$H$）を、重みを通してしか使わない。$H$から$Y$をよく予測できるなら、その予測を足して、残差だけに重みをかける方がよさそうである。2時点で、$H$（共変量と$Y_1$）は全員分、$Y=Y_2$は$R=1$の人だけ観測するとする。$\theta=\E Y$を知りたい。回帰$m(H)=\E[Y\mid H]$と観測確率$\pi(H)=\Prob(R=1\mid H)$の作業モデル$m^*,\pi^*$を使って
+\begin{equation}\label{eq:06-aipw}
+\psi^*=\frac{RY}{\pi^*(H)}-\frac{R-\pi^*(H)}{\pi^*(H)}\,m^*(H)-\theta=\frac{R\{Y-m^*(H)\}}{\pi^*(H)}+m^*(H)-\theta
+\end{equation}
+とおく。これが\emphx{拡張IPW}（augmented IPW; AIPW）の推定関数である\cite{robins1995,bangrobins2005}。
+
+\begin{meidai}[2時点の拡張IPWの偏り]\label[meidai]{prop:06-aipw}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item MAR：$R$と$Y$は$H$を与えると条件つき独立。
+\item $\pi^*,m^*$は固定した関数で、$\pi^*(H)\ge\epsilon>0$、$\E\abs Y<\infty$、$\E\abs{m^*(H)}<\infty$。
+\end{enumerate}
+このとき
+\[
+\E\psi^*=\E\Bigl[\Bigl\{\frac{\pi(H)}{\pi^*(H)}-1\Bigr\}\{m(H)-m^*(H)\}\Bigr].
+\]
+特に、$\pi^*=\pi$（a.s.）か$m^*=m$（a.s.）の\textbf{どちらか}が成り立てば$\E\psi^*=0$である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(H2)より$1/\pi^*\le1/\epsilon$で、\cref{eq:06-aipw}の各項は可積分である。(H1)より$\E[R(Y-m^*)\mid H]=\E[R\mid H]\,\E[Y-m^*\mid H]=\pi(m-m^*)$。よって$\E\psi^*=\E[\pi(m-m^*)/\pi^*+m^*]-\theta$で、$\theta=\E m$（塔性）を引くと$\E[(\pi/\pi^*-1)(m-m^*)]$が残る。
+\end{proof}
+
+\noindent 偏りは2つの誤差の\textbf{積}の平均である。冒頭の例で確かめる。$\pi^*$を定数$0.6$（誤り）にしても$m^*=m$なら偏りは$0$、$m^*$を定数$0.5$（誤り）にしても$\pi^*=\pi$なら$0$である。両方を誤る（$\pi^*=0.6$、$m^*=0.5$）と$0.5\{(0.9/0.6-1)(0.3)+(0.3/0.6-1)(-0.3)\}=0.15$で、残った人の平均$0.65$と同じ偏りになる。$0$になる条件は十分条件で、片方を誤っても偶然に積の平均が$0$になることはある。
+
+\noindent この命題は、固定した関数を入れた推定関数の不偏性だけを述べる。$\pi^*,m^*$をデータから推定したときの一致性、分散、効率（どの推定量が最も小さい分散をもつか）には別の条件が要る。それらは第9章（予定）で扱う。
+
+\section{選択モデルとパターン混合モデル}\label{sec:06-sm}
+
+\subsection*{MARの解析がMNARのデータにどう外れるか}
+
+まず、仮定が外れたときの大きさを見る。真の効果が$0.5$の2群比較で、$Y_1\sim\Normal(0,1)$、$Y_2=0.5A+0.6Y_1+0.8e$（$A$は群、$e\sim\Normal(0,1)$は独立）とし、$Y_2$だけが欠ける。観測確率は、(a) 対照$\mathrm{expit}(1+Y_1)$、実薬$\mathrm{expit}(1-Y_1)$（MAR）、(b) 両群$\mathrm{expit}(0.5+Y_2)$（MNAR）、(c) 対照$\mathrm{expit}(0.5+Y_1)$、実薬$\mathrm{expit}(0.5+Y_2)$（MNAR）、とする。完全ケースの平均差、ANCOVA（残った人の$Y_2$を群と$Y_1$に回帰した群の係数）、$\Prob(R=1\mid Y_1)$の逆数を重みにした平均差の、人数無限大の極限を数値積分で求めた（\cref{tab:06-mnar}）。
+
+\begin{center}\small
+\begin{minipage}{\linewidth}\centering
+\captionof{table}{3つの欠測の仕組みの下の極限（真の値は$0.500$）}\label{tab:06-mnar}
+\begin{tabular}{lccc}
+\toprule
+仕組み & 完全ケース & ANCOVA & IPW（MARとみなす）\\
+\midrule
+(a) MAR & $0.194$ & $0.500$ & $0.500$\\
+(b) 両群同じMNAR & $0.425$ & $0.449$ & $0.448$\\
+(c) 実薬だけMNAR & $0.557$ & $0.658$ & $0.673$\\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\end{center}
+
+\noindent この設定では、ANCOVAはMMRM（\cref{thm:05-mmrm}）の群差と同じ極限をもつ。$Y_1$の母平均が両群$0$なので、全員の$Y_1$への当てはめで傾きの項が消えるからである。(b)は両群の仕組みが同じでも偏る。(c)では真より大きく出る。偏りの向きは一方に決まらず、(c)ではANCOVAで調整した方が完全ケースより大きく外れる。乱数実験（各群$2000$人、$1000$回）でも、9つの値はモンテカルロ標準誤差の$3$倍と$0.002$の範囲で一致した。\ \Suuchi
+
+\subsection*{2つの分解}
+
+MNARを扱う道は、欠測と値の同時分布の分け方で2つある。1つは\emphx{選択モデル}：$f(y)\,\Prob(R\mid y)$。値の分布と、値によって欠けやすさがどう変わるかを書く\cite{diggle1994}。もう1つは\emphx{パターン混合モデル}：$\Prob(R)\,f(y\mid R)$。欠けた人と観測した人の分布を別々に書く\cite{little1993}。同じ同時分布の2通りの書き方なので、片方を決めれば他方が決まる。橋を架けるのが次の式である。
+
+\begin{teiri}[選択モデルは指数傾斜]\label[teiri]{thm:06-tilt}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $Y$は実数値の確率変数で、$\sigma$有限な測度$\nu$に関する密度$f$をもつ。$R\in\{0,1\}$で$0<p=\Prob(R=0)<1$。
+\item 実数$h,\gamma$があって$\Prob(R=0\mid Y=y)=\mathrm{expit}(h+\gamma y)$。
+\end{enumerate}
+$f_1,f_0$を$R=1$、$R=0$の下の$Y$の密度とする。このとき$M_1(\gamma)=\E[e^{\gamma Y}\mid R=1]$は有限で、
+\begin{equation}\label{eq:06-tilt}
+f_0(y)=\frac{e^{\gamma y}f_1(y)}{M_1(\gamma)}\quad(\nu\text{-a.e.}),\qquad\frac p{1-p}=e^h\,M_1(\gamma).
+\end{equation}
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+$s(y)=\mathrm{expit}(h+\gamma y)$とする。同時分布は$R=0$で$f(y)s(y)=p\,f_0(y)$、$R=1$で$f(y)\{1-s(y)\}=(1-p)f_1(y)$である。(H2)より$1-s>0$で、$s/(1-s)=e^{h+\gamma y}$だから、2式の比より
+\[
+p\,f_0(y)=e^{h+\gamma y}(1-p)\,f_1(y).
+\]
+両辺を$\nu$で積分する。左辺は$p<\infty$なので、$\int e^{\gamma y}f_1\,\dd\nu=M_1(\gamma)$は有限で、$p=e^h(1-p)M_1(\gamma)$である。これを上の式に代入して割ると\cref{eq:06-tilt}が出る。
+\end{proof}
+
+\noindent 依存：なし（積分の定義だけ）。使われる場所：\cref{thm:06-unid,kei:06-delta}。MNARの程度は、観測者の分布を$e^{\gamma y}$で傾けることに当たる。$\gamma=0$がMAR（この1時点の設定では$f_0=f_1$）である。2値の$Y$では、\cref{eq:06-tilt}は欠けた人のオッズが観測した人の$e^\gamma$倍という意味になる。$H$を条件にする場合は、$f_0(\cdot\mid H),f_1(\cdot\mid H)$、$h(H)$、$\gamma$で同じ式が成り立つ。
+
+\begin{teiri}[$\gamma$は観測データから決まらない]\label[teiri]{thm:06-unid}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item 観測データの分布$(p,f_1)$が与えられている。$0<p<1$で、$f_1$は$\nu$に関する密度。
+\item 実数$\gamma$で$M_1(\gamma)=\int e^{\gamma y}f_1\,\dd\nu<\infty$。
+\end{enumerate}
+このとき、観測データの分布が$(p,f_1)$で、$\logit\Prob(R=0\mid Y=y)=h+\gamma y$となる同時分布が、ちょうど1つある（分布として。$h$も1つに決まる）。
+\[
+h=\log\frac p{1-p}-\log M_1(\gamma),\qquad f(y)=(1-p)f_1(y)+p\,\frac{e^{\gamma y}f_1(y)}{M_1(\gamma)}.
+\]
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+存在：上の$h,f$で、同時分布を$R=1$で$(1-p)f_1$、$R=0$で$p f_0$（$f_0=e^{\gamma y}f_1/M_1$、(H2)より密度になる）と定める。周辺密度は$f$、観測データの分布は$(p,f_1)$である。$f>0$の点で$\Prob(R=0\mid y)/\Prob(R=1\mid y)=pf_0/\{(1-p)f_1\}=pe^{\gamma y}/\{(1-p)M_1\}=e^{h+\gamma y}$。$f=0$の点では条件つき確率は定め方によらないので、同じ式で定めればよい。一意性：条件をみたす同時分布は\cref{thm:06-tilt}の仮定をみたすので、$f_0$と$h$は\cref{eq:06-tilt}で決まる。
+\end{proof}
+
+\noindent つまり、$(p,f_1)$をそのままにして$\gamma$を好きに選べる（$M_1$が有限な範囲で）。観測データの尤度は$(p,f_1)$だけの関数だから、$\gamma$によって変わらない。データを何人増やしても$\gamma$について分かることは増えない。$\gamma=0$は必ず含まれる。これは、任意のMNARのモデルに、当てはまりが同じMARのモデルがあるという一般の結果の1時点の形である\cite{molenberghs2008}。欠けた人の値についてデータが教えるのは、\textbf{割合$p$だけ}で、分布は何も教えない。
+
+\begin{hanrei}[(H2)だけを外す]\label[hanrei]{cex:06-exp}
+$f_1$を率$1$の指数分布（$y>0$）、$\gamma=2$とする。(H1)は成り立つが$M_1(2)=\int_0^\infty e^{y}\,\dd y=\infty$である。\cref{thm:06-tilt}より、この$\gamma$をもつ同時分布があれば$M_1$は有限だから、そのような同時分布はない。
+\end{hanrei}
+
+\begin{kei}[正規の場合：$\delta=\gamma\sigma^2$]\label[kei]{kei:06-delta}
+\cref{thm:06-unid}の(H1)(H2)で$f_1$が$\Normal(\mu,\sigma^2)$の密度なら、$f_0$は$\Normal(\mu+\gamma\sigma^2,\sigma^2)$の密度で、$h=\logit p-\gamma\mu-\gamma^2\sigma^2/2$である。逆に、$f_1$が$\Normal(\mu,\sigma^2)$で$f_0$が$\Normal(\mu+\delta,\sigma^2)$（同じ分散）なら、選択モデルは$\logit\Prob(R=0\mid y)=h+(\delta/\sigma^2)y$になる。\ \Shoumei
+\end{kei}
+\begin{proof}
+指数部は$-(y-\mu)^2/(2\sigma^2)+\gamma y=-\{y-(\mu+\gamma\sigma^2)\}^2/(2\sigma^2)+\gamma\mu+\gamma^2\sigma^2/2$と平方完成できる。正規の密度の形になるので、$M_1(\gamma)=\exp(\gamma\mu+\gamma^2\sigma^2/2)$、$f_0=\Normal(\mu+\gamma\sigma^2,\sigma^2)$。$h$は\cref{thm:06-unid}の式。逆向きでは、$\gamma=\delta/\sigma^2$として\cref{thm:06-unid}が作る同時分布は、順向きの結果より、与えられたものと同じ$(p,f_1,f_0)$をもつ。よって両者は一致する。
+\end{proof}
+
+\noindent$\gamma$と$\delta$は、同じ仮定の2つの呼び方である。$\delta$は応答の単位で、臨床の人が大きさを判断しやすい。$\sigma^2$が$H$を与えた条件つき分散であることに注意する（\cref{enshu:06-C2}）。欠けた人の分散が観測者と違うと、$\log(f_0/f_1)$に$y^2$の項が現れるので、この形の選択モデルにはならない。
+
+\begin{meidai}[欠けた人の平均は$\gamma$を増やすと下がらない]\label[meidai]{prop:06-mono}
+\cref{thm:06-unid}の(H1)(H2)が開区間$J$の全ての$\gamma$で成り立つとする。このとき$\gamma\in J$で$\kappa=\log M_1$は2回微分でき、欠けた人の平均は$\kappa'(\gamma)$、その$\gamma$についての微分は欠けた人の分散$\kappa''(\gamma)\ge0$である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$J$の中の$\gamma$と、$[\gamma-2\varepsilon,\gamma+2\varepsilon]\subset J$となる$\varepsilon>0$をとる。$\abs{g-\gamma}\le\varepsilon$では$(\abs y+y^2)e^{gy}\le c_\varepsilon\{e^{(\gamma-2\varepsilon)y}+e^{(\gamma+2\varepsilon)y}\}$（$c_\varepsilon$は定数）で、右辺は$f_1$を掛けて可積分である。(K3)より$M_1$は積分の中で2回微分でき、$M_1'=\int ye^{\gamma y}f_1$、$M_1''=\int y^2e^{\gamma y}f_1$。$\kappa'=M_1'/M_1$は\cref{eq:06-tilt}の$f_0$の平均、$\kappa''=M_1''/M_1-(M_1'/M_1)^2$はその分散である。
+\end{proof}
+
+\noindent$J$の端や外では、この命題は何も言わない。また$\gamma$を増やすと平均が下がらないのは、「値が大きいほど欠けやすい」向きに仮定を動かしているからである。
+
+\subsection*{正規性は$\gamma$を「推定できる」ように見せる}
+
+\cref{thm:06-unid}は、観測者の分布$f_1$を自由にした話である。全体の分布に形を仮定すると事情が変わり、$\gamma$が推定できることがある。その情報はどこから来るのか。
+
+\begin{reidai}[同じ観測データ、3つの全体像]\label[reidai]{reidai:06-normal}
+観測データが$p=0.5$、$f_1(y)=2\phi(y)/(1+e^{y})$（$\phi$は標準正規密度）だとする。$\gamma=1,0,-1$の同時分布を作り、全体の平均を比べよ。
+\end{reidai}
+\begin{kaitou}{reidai:06-normal}
+$\int\phi(y)/(1+e^y)\dd y=1/2$（$\phi(-y)=\phi(y)$と$1/(1+e^y)+1/(1+e^{-y})=1$から）なので、$f_1$は密度である。$\gamma=1$では$\Prob(R=0\mid y)=\mathrm{expit}(y)$で、全体は$2\times\frac12\phi(y)=\phi(y)$、つまり$\Normal(0,1)$である（$h=0$、$M_1=1$）。$\gamma=0$では$f=f_1$で、数値積分で平均$-0.413$、分散$0.829$。$\gamma=-1$では$M_1(-1)=2.297$（数値積分）、$f=\frac12f_1+\frac12e^{-y}f_1/M_1$で、平均$-0.834$、分散$1.021$。\textbf{3つとも観測データの分布は完全に同じ}で、全体の平均は$0,-0.41,-0.83$と違う（\cref{fig:06-three}）。
+\end{kaitou}
+
+\noindent ここで「全体は正規分布」と仮定すると、$\gamma=1$が選ばれる。実際、$\phi(y;m,s^2)\{1-\mathrm{expit}(h+\gamma y)\}=\frac12f_1(y)$が全ての$y$で成り立つのは$(m,s,h,\gamma)=(0,1,0,1)$だけである。両辺の対数をとると、$\log(1+e^{h+\gamma y})$は高々$1$次の増え方なので$y^2$の係数から$s=1$。定数項まで含めて$my-m^2/2-\log(1+e^{h+\gamma y})=-\log(1+e^y)$となる。微分すると$m-\gamma\,\mathrm{expit}(h+\gamma y)=-\mathrm{expit}(y)$で、$y\to\pm\infty$の値を比べる。$\gamma>0$なら$m=0,\gamma=1$で、定数から$h=0$。$\gamma<0$なら$m=-1,\gamma=-1$、$h=0$となるが、元の式は定数$-1/2$だけずれるので成り立たない。$\gamma=0$では左辺の微分が定数なので不可能である。
+
+\noindent しかしこの結論は、\textbf{観測者の分布の歪みを、すべて欠け方のせいにした}結果である。母集団の値がもともと$f_1$のように歪んでいて（検査値ではよくある）、欠けはでたらめだった場合も、観測データは同じになる。そのとき正規性を仮定した解析は、MNARだと報告し、平均を$-0.41$でなく$0$と答える。「推定できた」のは、データではなく分布の形の仮定が答えを与えたからである。さらに、正規性の下でも決まらないことがある。$\Normal(0,1)$で$h=0.5,\gamma=1$の全体像と、$\Normal(-1,1)$で$h=-0.5,\gamma=-1$の全体像は、観測データの分布が同じである（$\phi(y+1)/(1+e^{-0.5-y})=\phi(y)/(1+e^{0.5+y})$）。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.8\linewidth,height=56mm,xlabel={$y$},ylabel={密度},domain=-4:4,samples=121,ymin=0,
+ legend style={font=\footnotesize,at={(0.99,0.99)},anchor=north east},legend cell align=left,tick label style={font=\footnotesize}]
+\addplot[bkgray,very thick] {exp(-x*x/2)/2.5066/(1+exp(x))};\addlegendentry{観測した部分$(1-p)f_1$（共通）}
+\addplot[bkblue,thick] {exp(-x*x/2)/2.5066};\addlegendentry{全体、$\gamma=1$}
+\addplot[bkred,thick,dashed] {2*exp(-x*x/2)/2.5066/(1+exp(x))};\addlegendentry{全体、$\gamma=0$}
+\addplot[bkgreen,thick,dotted] {exp(-x*x/2)/2.5066/(1+exp(x))*(1+exp(-x)/2.2974)};\addlegendentry{全体、$\gamma=-1$}
+\end{axis}
+\end{tikzpicture}
+\caption{\cref{reidai:06-normal}。灰色（観測される部分）は3つで同じで、その上に足す欠けた部分だけが違う。}
+\label{fig:06-three}
+\end{figure}
+
+\section{デルタ調整とtipping point}\label{sec:06-delta}
+
+$\gamma$が推定できないのなら、値を固定して解析し、動かして結論を見るのが誠実である。\emphx{デルタ調整}は、欠けた人の値の予測に$\delta$を足す方法である。$\delta=0$がMARに当たる。具体的には$f(y\mid H,R=0)=f(y-\delta\mid H,R=1)$（分布の平行移動）を仮定する。正規分布なら\cref{kei:06-delta}で$\gamma=\delta/\sigma^2$と読み替えられる。$\delta$は\textbf{仮定}であって推定値ではない。
+
+\noindent 予測値$\hat m(H)$を使うと、群$a$の平均は
+\[
+\hat\mu_a(\delta_a)=\frac1{K_a}\sum_{i\in a}\bigl[R_iY_i+(1-R_i)\{\hat m(H_i)+\delta_a\}\bigr]=\hat\mu_a(0)+\hat q_a\delta_a,
+\]
+$\hat q_a$は群$a$の欠けた割合である。式の変形だけから分かるので、仮定は要らない。群差は
+\begin{equation}\label{eq:06-delta}
+\hat\Delta(\delta_1,\delta_0)=\hat\Delta(0,0)+\hat q_1\delta_1-\hat q_0\delta_0
+\end{equation}
+である。実薬群だけを動かすと、群差は$\delta_1\times$（実薬の欠けた割合）だけ動く。2時点の単調な欠測のMMRMでは、$\hat\mu_{a2}$が完全ケースの回帰の予測値で欠けを埋めた平均だった（\cref{thm:05-mmrm}）ので、\cref{eq:06-delta}がそのまま使える。多重代入法で同じ乱数の代入値に$\delta$を足す場合も、点推定はこの式で動く。
+
+\begin{reidai}[MMRMにデルタを足す]\label[reidai]{reidai:06-mmrm}
+\cref{reidai:05-mmrm}のデータ（$y_1$が5人、$y_2$がそろうのは3人）で、欠けた2人の$y_2$に$\delta$を足すと平均はどうなるか。
+\end{reidai}
+\begin{kaitou}{reidai:06-mmrm}
+$\hat q=2/5$なので$\hat\mu_2(\delta)=29/6+0.4\,\delta$。$\delta=-5$なら$17/6\approx2.83$で、完全ケースの平均$10/3$を下回る。欠けた2人の予測値$19/3,47/6$を$5$ずつ下げたことになる。
+\end{kaitou}
+
+\subsection*{標準誤差と結論が変わる点}
+
+点推定は$\delta$に比例して動くが、標準誤差も$\delta$で変わる。欠けた割合$\hat q$が標本ごとに揺れ、その揺れが$\delta$倍されて入るからである。共変量なしの1群で正確に書く。
+
+\begin{meidai}[デルタ調整した平均の分散]\label[meidai]{prop:06-var}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $(Y_i,R_i)$は独立同分布。$q=\Prob(R=0)<1$、$\E Y^2<\infty$。
+\item $\delta$はデータを見ずに決めた定数。
+\end{enumerate}
+$\mu_1,\sigma_1^2$を観測される人の平均と分散、$\bar y_o$と$\hat q$を観測の平均と欠けた割合とすると、$K\to\infty$で
+\[
+\sqrt K\{\bar y_o+\hat q\delta-(\mu_1+q\delta)\}\xrightarrow{d}\Normal\Bigl(0,\ \frac{\sigma_1^2}{1-q}+\delta^2q(1-q)\Bigr).
+\]
+\ \Shoumei
+\end{meidai}
+\begin{proof}
+$\bar y_o-\mu_1=\{K^{-1}\sum R_i(Y_i-\mu_1)\}/(1-\hat q)$で、$\hat q\to q<1$（(K2)の大数の法則）、分子は平均$0$である。$\E[R(Y-\mu_1)]=0$、$\Var\{R(Y-\mu_1)\}=(1-q)\sigma_1^2$。よって(K2)のスラツキーの定理より、$\sqrt K$を掛けた左辺は
+\[
+\frac1{\sqrt K}\sum_i\Bigl\{\frac{R_i(Y_i-\mu_1)}{1-q}+\delta\,(1-R_i-q)\Bigr\}+o_P(1)
+\]
+と書ける。2つの項の共分散は$\E[R(Y-\mu_1)(1-R-q)]/(1-q)=-q\,\E[R(Y-\mu_1)]/(1-q)=0$（$R(1-R)=0$を使った）。分散は$\sigma_1^2/(1-q)+\delta^2q(1-q)$で、中心極限定理を使う。
+\end{proof}
+
+\noindent 2群が独立なら、群差の分散は2群の和である。$\delta$を正しい値と仮定しても、$\delta^2q(1-q)$の項は残る。乱数実験（実薬$K=400$、$q=0.25$、$\delta=-20$、$\sigma_1=10$、対照は全員観測、$2$万回）で$K\times$分散は$310.9$（標準誤差$3.1$）、理論値$308.3$と合い、この項を落とした$233.3$とははっきり違った。\ \Suuchi
+
+\noindent これは、欠けた値を予測値で1回だけ埋めた完全データとして解析する分散とも、第5章のルービンの分散とも一般に違う。埋めた値を観測と同じに扱うと、欠けたことの不確かさが消えて小さく出る。多重代入法のルービンの分散は、また別の量である（\cref{prop:05-type3}の例では繰り返し抽出の分散より大きかった）。どの分散を使うかは、解析の前に決めておく。
+
+\begin{reidai}[tipping pointを手で求める]\label[reidai]{reidai:06-tip}
+実薬群$100$人のうち$25$人が欠け、対照群$100$人は全員観測された。観測された値の群差は$\hat\Delta(0)=4$（大きいほど良い）、観測した値の標準偏差は両群$10$で、これを既知とする。実薬群の欠けた人にだけ$\delta$を足す。片側$2.5\%$で群差が正と言えなくなる$\delta$を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:06-tip}
+付表より上側$2.5\%$点は$1.96$。\cref{prop:06-var}より分散の推定は$10^2/75+10^2/100=2.333$に、$\delta^2\times0.25\times0.75/100=0.001875\,\delta^2$を足したもの。$\hat\Delta(\delta)=4+0.25\,\delta$の$95\%$区間の下限が$0$になる点は
+\[
+(4+0.25\delta)^2=1.96^2(2.333+0.001875\delta^2)\ \Longleftrightarrow\ 0.0553\,\delta^2+2\delta+7.036=0.
+\]
+解は$\delta=\{-2+\sqrt{4-4\times0.0553\times7.036}\}/(2\times0.0553)=(-2+1.563)/0.1106=\boldsymbol{-3.95}$（もう1つの解$-32.2$では$4+0.25\delta<0$で、下限ではなく上限が$0$になる点）。分散の$\delta^2$の項を無視すると$-(4-1.96\times1.528)/0.25=-4.02$で、少し違う。点推定が$0$になるのは$\delta=-16$である。
+\end{kaitou}
+
+\noindent$\delta^*=-3.95$をどう読むか。「欠けた人が、同じ履歴の残った人より平均で約$4$点悪ければ、有意とは言えなくなる」。観測者が正規分布で$\sigma=10$なら$\gamma=\delta/\sigma^2=-0.0395$で、値が$10$点低いごとに欠けるオッズが$e^{0.395}$倍になる仮定に当たる。付表より$e^{0.40}=1.4918$なので、およそ$1.5$倍である。$4$点の悪化が臨床的にありうるかは、欠けた理由の記録や過去の試験から人が判断する。データは判断してくれない（\cref{fig:06-tip}）。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.8\linewidth,height=52mm,xlabel={$\delta$（実薬の欠けた人に足す値）},ylabel={群差},domain=-18:4,samples=100,
+ legend style={font=\footnotesize,at={(0.02,0.98)},anchor=north west},tick label style={font=\footnotesize}]
+\addplot[bkblue,very thick] {4+0.25*x};\addlegendentry{点推定$4+0.25\delta$}
+\addplot[bkred,thick,dashed] {4+0.25*x-1.96*sqrt(2.3333+0.001875*x*x)};\addlegendentry{$95\%$区間の下限}
+\addplot[bkgray,thin,domain=-18:4] {0};
+\draw[bkgray,dotted] (axis cs:-3.95,-3) -- (axis cs:-3.95,3);
+\node[font=\footnotesize,anchor=south] at (axis cs:-3.95,3) {$\delta^*=-3.95$};
+\end{axis}
+\end{tikzpicture}
+\caption{\cref{reidai:06-tip}。下限が$0$を横切る点がtipping point、点推定が$0$になるのは$\delta=-16$。}
+\label{fig:06-tip}
+\end{figure}
+
+\noindent 両群の欠けた人に同じ$\delta$を足すと、\cref{eq:06-delta}の変化は$(\hat q_1-\hat q_0)\delta$で、割合が近ければほとんど打ち消し合う。「両群同じ仮定なら安全」とは言えない。実薬群だけを参照群のようにする方法（第5章のjump to reference、\cref{prop:05-type3}）も、別の固定した仮定の一例である\cite{carpenter2013}。非無作為な脱落のモデルを感度の母数で書き、母数を動かして推測する方法は、観測確率の側からも組み立てられる\cite{scharfstein1999}。
+
+\section{estimandと中間事象}\label{sec:06-estimand}
+
+何が欠測かは、知りたい量を決めるまで決まらない。estimandの5つの要素と、中間事象（治療の中止、救済薬の使用、死亡など、治療開始後に起こって値の解釈や存在に影響する事象）の5つの戦略は、国際的な指針\cite{iche9r1}にあり、既存参考書のはじめの方の章に列挙してある。ここでは「何が欠測になるか」だけを表にする（\cref{tab:06-estimand}）。例は、治療の中止と、その後の値である。
+
+\begin{center}\small
+\begin{minipage}{\linewidth}\centering
+\captionof{table}{戦略と、欠測になるもの}\label{tab:06-estimand}
+\begin{tabular}{L{27mm}L{57mm}L{60mm}}
+\toprule
+戦略 & 目的の値 & 欠測になるもの\\
+\midrule
+治療方針 & 中止後も含めて実際の値 & 中止後に集められなかった値。中止後に集めた値は欠測でない\\
+仮想 & 中止が起きなかったとした場合の値 & 中止した人の値。実際に測った中止後の値は目的の値でない\\
+複合変数 & 中止を結果の一部にした変数（中止は不成功など） & 中止は欠測でない（定義に入る）。中止と無関係に測れなかった値は欠測\\
+治療下 & 中止までの期間の値 & 中止後の値は対象外。期間内の測り忘れは欠測\\
+主要層 & 中止が起きない人の層での値 & 層への所属が観測されない。値と別に、層の特定の仮定が要る\\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\end{center}
+
+\noindent 治療方針では、中止後の人を追い続けて集めれば欠測は減る。仮想戦略では、中止した人がいる限り、いくら追跡しても欠測は減らず、観測できない値についての仮定が要る。同じ試験でも、どの戦略をとるかで、\cref{eq:06-delta}の$\hat q$も、$\delta$の意味も変わる。
+
+\noindent 生存時間の\textbf{打ち切り}も欠測の1つである。打ち切られた人は「生存時間が打ち切り時刻より長い」ことだけが分かる。SV1 定義3.4の独立打ち切りは、観察中の人の事象の起こりやすさが打ち切りがない場合と同じという条件で、SV2 定義2.6はこれを計数過程の強度で書いた形である。残っている人の中で、抜けるかどうかがこの先の事象の起こりやすさを変えないという点で、系列的なMARに対応する。ただし同じ条件ではなく、独立打ち切りはハザードの一致だけを求める。生存時間$T$と打ち切り時刻が独立なら独立打ち切りになる（SV1 命題3.5）が、逆は一般に言えない。重みづけの考え方は打ち切りにも使われる（打ち切り確率の逆数による重み）。どの条件が要るかは推定する量ごとに確かめる。競合する事象は扱いが違う。死亡した後の検査値は「欠けている」のではなく存在しないので、MARで埋めると「死亡がないとした」仮想の量になる。これは仮想戦略を選んだことに当たり、黙って選んではいけない。
+
+\section{使えない場面}\label{sec:06-limits}
+
+\begin{itemize}
+\item \textbf{単調でない欠測。}1回休んで戻る欠け方では、\cref{def:06-smar}の$\lambda_j$の積の形が使えない。仮定を書き直す必要があり、この章の結果は直接には使えない。
+\item \textbf{確率が$0$の層がある。}医学的に必ず中止する状態があると、その層の値は誰からも作れない（\cref{cex:06-pos}）。
+\item \textbf{確率が小さい。}不偏性は保たれても分散が大きくなり、漸近近似も悪くなる。\cref{thm:06-est}は$h_j$と$X$の有界性を使うので、有界でない$Y$をそのまま$h_j$に入れた場合には当てはまらない。
+\item \textbf{MNAR。}重みづけも多重代入法も、MARの下の方法である。MNARは否定できないので、感度の母数を動かす。
+\item \textbf{$\delta$が現実味をもたない設定。}質的な結果（死亡など）や、中止後に値が存在しない場合は、平行移動の形がそのまま意味をもつとは限らない。
+\item \textbf{$\delta$を後から選ぶ。}結論がちょうど変わらない$\delta$を選べば、どんな結果でも言える。解析の計画に範囲を書いておく。
+\end{itemize}
+
+\begin{center}\small
+\begin{minipage}{\linewidth}\centering
+\captionof{table}{識別の仮定（データから確かめられないもの）}\label{tab:06-ident}
+\begin{tabular}{L{66mm}L{76mm}}
+\toprule
+仮定 & データとの関係\\
+\midrule
+系列的なMAR & 否定できない（\cref{thm:06-unid}。$\gamma=0$は他の$\gamma$と区別できない）\\
+正値性 & 観測した範囲では確かめられるが、0に近い層は分かりにくい\\
+感度の母数$\gamma,\delta$ & 推定できない。値を動かす\\
+観測者の分布の形からの識別 & 形の仮定に頼る（\cref{reidai:06-normal}）\\
+\bottomrule
+\end{tabular}
+\end{minipage}
+
+\medskip
+\begin{minipage}{\linewidth}\centering
+\captionof{table}{推定の仮定（モデルと正則条件）}\label{tab:06-est}
+\begin{tabular}{L{66mm}L{76mm}}
+\toprule
+仮定 & どこで使うか\\
+\midrule
+観測確率のモデルが正しい（ロジスティック） & \cref{thm:06-est}。AIPWでは片方でよい（\cref{prop:06-aipw}）\\
+平均の式が正しい & \cref{thm:06-wgee}\\
+$h_j$と$X$の有界性、$A$と$I$の正則性、一致性 & \cref{thm:06-est}の漸近正規性\\
+$K\to\infty$（時点の数$n$は固定） & 漸近分散\\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\end{center}
+
+\needspace{14\baselineskip}
+\begin{summarybox}
+\begin{itemize}
+\item 単調な脱落で系列的なMARと正の観測確率があり、平均の式と$D\transp V^{-1}$の有界性があれば、$D\transp V^{-1}W(Y-\mu)$は不偏である。$W$は$V^{-1}$と残差の間に置く。
+\item 対称化$W^{1/2}V^{-1}W^{1/2}$は、脱落が過去の$Y$に依存し$V$が対角でないと、一般に不偏でなくなる。
+\item ロジスティックの重みを最尤推定すると、\cref{thm:06-est}の条件の下で漸近分散は真の重み以下になる。
+\item 拡張IPWの偏りは、重みの誤差と回帰の誤差の積の平均である（MARの下）。
+\item 選択モデル$\mathrm{expit}(h+\gamma y)$は観測者の分布を$e^{\gamma y}$で傾けることで、正規なら$\delta=\gamma\sigma^2$。どの$\gamma$でも観測データの分布は同じにできる（$M_1(\gamma)$が有限なら）。
+\item デルタ調整では群差が$\hat q\delta$だけ動く。分散には$\delta^2q(1-q)/K$が加わる。
+\item 欠測かどうかは、estimandと中間事象の戦略で決まる。
+\end{itemize}
+\end{summarybox}
+
+\section{演習}\label{sec:06-ex}
+
+\begin{enshu}\label[enshu]{enshu:06-A1}\Nan{A}（目安10分。道具：\cref{lem:06-weight}）\quad
+100人の2値の応答で、$Y_1=0$の40人のうち10人の$Y_2$が欠け、残り30人の$Y_2=1$は6人、$Y_1=1$の60人のうち30人の$Y_2$が欠け、残り30人の$Y_2=1$は21人だった。$Y_1$の層ごとの観測割合の逆数を重みにして、$\Prob(Y_2=1)$を推定せよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:06-A2}\Nan{A}（目安10分。道具：\cref{kei:06-delta}）\quad
+観測した人の$Y$は$\Normal(10,4^2)$、欠ける割合は$0.2$、$\logit\Prob(R=0\mid Y=y)=h-0.1y$である。欠けた人の分布、全体の平均、$h$を求めよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:06-A3}\Nan{A}（目安10分。道具：\cref{eq:06-delta}）\quad
+群差のMAR推定値が$3$で、欠けた割合は実薬$0.3$、対照$0.1$である。両群に$\delta=-5$を足したときの群差と、実薬だけに足して群差が$0$になる$\delta$を求めよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:06-B1}\Nan{B}（目安25分。道具：\cref{cex:06-sym}の計算）\quad
+2時点の2値の応答で、$\Prob(Y_1=1)=0.5$、$\Prob(Y_2=1\mid Y_1=1)=0.6$、$\Prob(Y_2=1\mid Y_1=0)=0.4$。$Y_2$は$Y_1=1$で確率$0.64$、$Y_1=0$で確率$0.16$で観測する。作業相関$0.5$、定数の分散で、対称化した重みの方程式が真の値で$0$にならないことを示し、その根を求めよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:06-B2}\Nan{B}（目安20分。道具：\cref{prop:06-aipw}）\quad
+$H\in\{0,1\}$が半々、$\pi(1)=0.9$、$\pi(0)=0.3$、$m(1)=0.8$、$m(0)=0.2$とする。作業モデルが$\pi^*=0.5$（定数）、$m^*(0)=0.3$、$m^*(1)=0.6$のとき、拡張IPWの偏りを求めよ。片方だけを直すとすればどれを直しても偏りは消えるか。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:06-B3}\Nan{B}（目安20分。道具：\cref{thm:06-tilt}）\quad
+2値の$Y$で、観測した人の$\Prob(Y=1)=0.6$、欠ける割合は$0.3$である。全体の割合が$0.5$以下になるのは$\gamma$がどの範囲のときか。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:06-B4}\Nan{B}（目安25分。道具：\cref{prop:06-var}）\quad
+実薬群$50$人のうち$10$人が欠け、対照群は全員観測された。MAR推定の群差は$6$、その分散の推定は（$\delta^2$の項を除いて）$4$である。実薬群の欠けた人にだけ$\delta$を足すとき、$95\%$区間の下限が$0$になる$\delta$を求めよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:06-C1}\Nan{C}（目安50分。道具：\cref{lem:06-weight}）\quad
+単調な脱落で系列的なMARが成り立ち、$\lambda_j>0$、$\E[Y\mid X]=\mu(X)$、$\E\abs{Y_j}<\infty$とする。$D,V$は$X$の関数で、$D$と$V^{-1}$の成分は有界とする。(1) 対称化した方程式の期待値を$\E[D\transp G\,(Y-\mu)]$の形にして、$n\times n$の行列$G$を$\pi_j$と$V^{-1}$で表せ。(2) $V$が対角の場合と、$\lambda_2,\dots,\lambda_n$が$X$だけの関数の場合は、不偏であることを示せ。(3) $\lambda_1$が過去の値に依存しないことに注意し、偏りを生む因子はどれか述べよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:06-C2}\Nan{C}（目安50分。道具：\cref{thm:06-tilt,thm:06-unid}）\quad
+$Y_1$は全員観測し、$R$は$Y_2$の観測指示とする。観測者で$Y_2\mid Y_1=y_1\sim\Normal(\alpha+\beta y_1,\tau^2)$、$p(y_1)=\Prob(R=0\mid Y_1=y_1)\in(0,1)$である。欠け方は$\logit\Prob(R=0\mid Y_1,Y_2)=g(Y_1)+\gamma Y_2$、$\E\abs{Y_1}<\infty$とする。(1) 欠けた人の$Y_2\mid Y_1$の分布を求めよ。(2) $\E Y_2$を$\gamma$で表せ。(3) どの$\gamma$でも観測データの分布が同じになるような$g$を書き下せ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:06-C3}\Nan{C}（目安60分。道具：\cref{thm:06-est}）\quad
+2時点で$Y_1$は$0,1$の2値で、$\Prob(Y_1=y)>0$、$\lambda_2$は$Y_1$の層ごとに自由（$0<\lambda_2<1$）とする。$V=I$で$\mu_2=\E Y_2$を推定する。$\E Y_2^2<\infty$とする。影響関数が$R(Y_2-m(Y_1))/\lambda_2+m(Y_1)-\mu_2$（$m(y)=\E[Y_2\mid Y_1=y]$）であることを示し、$V_{\mathrm{est}}$を$\Var(Y_2\mid Y_1)$と$\Var m(Y_1)$で表せ。冒頭の例で値を確かめよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:06-D1}\Nan{D}（目安数時間。計算機を使う）\quad
+\cref{reidai:06-normal}の観測データを使い、全体の分布の形（正規、歪んだ分布、2つの正規の混合など）を変えたときに、選ばれる$\gamma$と全体の平均がどう動くかを調べよ。
+\end{enshu}
+
+% ===== ch06_ans.tex =====
+\clearpage
+\section{演習の解答}\label{sec:06-ans}
+
+\begin{kaitou}{enshu:06-A1}
+観測割合は$Y_1=0$で$30/40=3/4$、$Y_1=1$で$30/60=1/2$なので、重みは$4/3$と$2$である。
+\[
+\frac1{100}\Bigl(6\times\frac43+21\times2\Bigr)=\frac{8+42}{100}=\mathbf{0.50}.
+\]
+残った人の割合$27/60=0.45$とは違う。系列的なMAR（$\lambda_2$が$Y_1$だけの関数）と正の観測確率を仮定した答えである。
+\end{kaitou}
+
+\begin{kaitou}{enshu:06-A2}
+\cref{kei:06-delta}で$\gamma\sigma^2=-0.1\times16=-1.6$なので、欠けた人は$\boldsymbol{\Normal(8.4,4^2)}$。全体の平均は$0.8\times10+0.2\times8.4=\mathbf{9.68}$。$h=\logit0.2-\gamma\mu-\gamma^2\sigma^2/2=\log0.25+1-0.08$。付表より$\log0.25=-2\log2=-1.386$なので$h\approx\mathbf{-0.466}$。
+\end{kaitou}
+
+\begin{kaitou}{enshu:06-A3}
+\cref{eq:06-delta}より$3+0.3(-5)-0.1(-5)=\mathbf{2.0}$。実薬だけなら$3+0.3\delta=0$から$\boldsymbol{\delta=-10}$。これは点推定が$0$になる点で、区間の下限が$0$になる点（tipping point）はこれより$0$に近い。
+\end{kaitou}
+
+\begin{kaitou}{enshu:06-B1}
+\textbf{道具の選択}：\cref{cex:06-sym}の2つの式を使う。$\sqrt{\lambda_2}$は$0.8$（$Y_1=1$）と$0.4$（$Y_1=0$）で、$\E Y_2=0.5$。真の値で
+\begin{align*}
+\text{第1式}&=-0.5\,\E[\sqrt{\lambda_2}(Y_2-0.5)]=-0.5\times0.5\,(0.8\times0.1-0.4\times0.1)=-0.01,\\
+\text{第2式}&=-0.5\,\E[\sqrt{\lambda_2}(Y_1-0.5)]=-0.5\times0.5\,(0.8-0.4)\times0.5=-0.05
+\end{align*}
+（いずれも$(1-\alpha^2)$倍した値）で$0$でない。根は$s=\E\sqrt{\lambda_2}=0.6$、$\E[\sqrt{\lambda_2}Y_2]=0.32$、$\E[\sqrt{\lambda_2}Y_1]=0.4$を使って
+\[
+\mu_1-0.3\,\mu_2=0.34,\qquad-0.3\,\mu_1+\mu_2=0.3
+\]
+を解き、$\mu_2=0.402/0.91=\mathbf{0.4418}$、$\mu_1=0.34+0.3\mu_2=\mathbf{0.4725}$。真の値はどちらも$0.5$である。
+\end{kaitou}
+
+\begin{kaitou}{enshu:06-B2}
+\textbf{道具の選択}：\cref{prop:06-aipw}の積の式。
+\[
+\E\psi^*=\tfrac12\Bigl(\frac{0.9}{0.5}-1\Bigr)(0.8-0.6)+\tfrac12\Bigl(\frac{0.3}{0.5}-1\Bigr)(0.2-0.3)=\tfrac12(0.16+0.04)=\mathbf{0.10}.
+\]
+$\pi^*=\pi$にすれば最初の因子が$0$、$m^*=m$にすれば次の因子が$0$になるので、どちらか一方を直せば偏りは消える。
+\end{kaitou}
+
+\begin{kaitou}{enshu:06-B3}
+\textbf{道具の選択}：2値では\cref{eq:06-tilt}が、欠けた人のオッズは観測者の$e^\gamma$倍、という意味になる。欠けた人の割合を$q_0$とすると$0.7\times0.6+0.3q_0\le0.5$から$q_0\le4/15$、オッズは$q_0/(1-q_0)\le4/11$。観測者のオッズは$1.5$なので$e^\gamma\le8/33$。付表より$\log8=3\log2=2.079$、$\log33=\log3+\log11=3.497$なので
+\[
+\boldsymbol{\gamma\le-1.42}.
+\]
+\end{kaitou}
+
+\begin{kaitou}{enshu:06-B4}
+\textbf{道具の選択}：\cref{prop:06-var}で分散に$\delta^2\hat q(1-\hat q)/K=\delta^2\times0.2\times0.8/50=0.0032\,\delta^2$が加わる。下限が$0$になる条件は
+\[
+(6+0.2\delta)^2=1.96^2(4+0.0032\,\delta^2)\ \Longleftrightarrow\ 0.02771\,\delta^2+2.4\,\delta+20.63=0.
+\]
+判別式は$5.76-4\times0.02771\times20.63=3.474$、平方根は$1.864$。$\delta=(-2.4+1.864)/(2\times0.02771)\approx\mathbf{-9.7}$。もう1つの解は$6+0.2\delta<0$の側なので捨てる。
+\end{kaitou}
+
+\begin{kaitou}{enshu:06-C1}
+\textbf{道具の選択}：$R_jR_k=R_{\max(j,k)}$（単調）と\cref{lem:06-weight}。(1) 対称化した式の$(j,k)$の項は$D_{\cdot j}\,(V^{-1})_{jk}\,R_{\max(j,k)}r_k/\sqrt{\pi_j\pi_k}$（$r=Y-\mu$）である。$m=\max(j,k)$、$l=\min(j,k)$とすると、$r_k$と$\pi$は$(X,Y)$の関数なので、条件つき平均は$R_m$を$\pi_m$に置き換え
+\[
+G_{jk}=(V^{-1})_{jk}\sqrt{\pi_m/\pi_l}=(V^{-1})_{jk}\sqrt{\textstyle\prod_{s=l+1}^m\lambda_s}.
+\]
+可積分性は、$R_m/\sqrt{\pi_j\pi_k}$の条件つき平均が$\sqrt{\pi_m/\pi_l}\le1$であることと、$D,V^{-1}$の有界性、$\E\abs{r_k}<\infty$から出る。よって期待値は$\E[D\transp G r]$。(2) $V$が対角なら$G=V^{-1}$（$j=k$では$\sqrt{\ }=1$）。$\lambda_2,\dots,\lambda_n$が$X$だけの関数なら$G$は$X$の関数で、$\E[D\transp Gr]=\E[D\transp G\,\E(r\mid X)]=0$。(3) 因子は$\sqrt{\lambda_{l+1}\cdots\lambda_m}$で、$l\ge1$なので$\lambda_1$は現れない。偏るのは、$\lambda_s$（$s\ge2$）が過去の$Y$に依存し、それが残差$r_k$と相関をもつ場合である（$V^{-1}$の非対角成分が$0$でないことも要る）。依存していても期待値がたまたま$0$になる場合はある。
+
+\textbf{採点基準（10点）}：$R_jR_k$の単調性の使用2、$G$の導出3、可積分性1、(2)の2つの場合3、(3)の因子の指摘1。
+\end{kaitou}
+
+\begin{kaitou}{enshu:06-C2}
+\textbf{道具の選択}：$Y_1=y_1$で条件づけた\cref{thm:06-tilt}と\cref{thm:06-unid}。(1) $f_1(\cdot\mid y_1)$が$\Normal(\alpha+\beta y_1,\tau^2)$なので、\cref{kei:06-delta}より欠けた人は$\boldsymbol{\Normal(\alpha+\beta y_1+\gamma\tau^2,\ \tau^2)}$。(2) $\E[Y_2\mid Y_1]=\alpha+\beta Y_1+\gamma\tau^2p(Y_1)$（観測と欠けの混合）。$\E\abs{Y_1}<\infty$と$0<p<1$より可積分で、塔性から
+\[
+\E Y_2=\alpha+\beta\,\E Y_1+\gamma\tau^2\,\Prob(R=0).
+\]
+MAR（$\gamma=0$）の値$\alpha+\beta\,\E Y_1$からのずれは$\delta\times$欠けた割合（$\delta=\gamma\tau^2$）である。(3) \cref{thm:06-unid}の$h$に$\mu=\alpha+\beta y_1$、$\sigma^2=\tau^2$を入れて
+\[
+g(y_1)=\log\frac{p(y_1)}{1-p(y_1)}-\gamma(\alpha+\beta y_1)-\frac{\gamma^2\tau^2}2.
+\]
+この$g$は可測で、任意の$\gamma$に対して観測データ（$Y_1$の分布、$p$、観測者の条件つき分布）は同じになる。$g$を$y_1$の$1$次式のような形に制限すれば、$\gamma$を動かすと合わなくなることがあるが、それは形の仮定が与える情報である。
+
+\textbf{採点基準（10点）}：条件つきで定理を使う説明2、欠けた人の分布2、$\E Y_2$の式（可積分性を含む）3、$g$と観測分布が同じことの確認3。
+\end{kaitou}
+
+\begin{kaitou}{enshu:06-C3}
+\textbf{道具の選択}：\cref{thm:06-est}。$h_2=(\ind\{Y_1=0\},\ind\{Y_1=1\})\transp$（$Y_1$の分布は正の確率をもつ）で有界、$\E Y_2^2<\infty$、$A=I_2$（$V=I$で$D=I_2$）は正則、$I=\mathrm{diag}\{\Prob(Y_1=y)\lambda_y(1-\lambda_y)\}$は正定値。$Y_1$の時点は常に観測なので$\lambda_1=1$として尤度から除く。$\hat\eta$は層ごとの観測割合で、$\hat\mu_2$は重みつき平均になる。$\hat\eta,\hat\beta$の一致性は、層ごとの割合と平均に大数の法則を使えば出る。影響関数は第2成分について$U_2-C_{2\cdot}I^{-1}S$で、
+\[
+C_{2y}=\E\Bigl[\frac{R(Y_2-\mu_2)}{\lambda(Y_1)}\,\ind\{Y_1=y\}(R-\lambda_y)\Bigr]=\Prob(y)(1-\lambda_y)\{m(y)-\mu_2\}
+\]
+（MARより$\E[R(Y_2-\mu_2)(R-\lambda)\mid Y_1]=\lambda(1-\lambda)(m-\mu_2)$を$\lambda$で割る）。$I_{yy}=\Prob(y)\lambda_y(1-\lambda_y)$なので$C_{2y}/I_{yy}=(m(y)-\mu_2)/\lambda_y$、$S_y=\ind\{Y_1=y\}(R-\lambda_y)$を掛けて和をとると$\{m(Y_1)-\mu_2\}(R-\lambda)/\lambda$である。$U_2-$これは
+\[
+\varphi=\frac{R(Y_2-\mu_2)}\lambda-\frac{(R-\lambda)(m-\mu_2)}\lambda=\boldsymbol{\frac{R(Y_2-m(Y_1))}{\lambda(Y_1)}+m(Y_1)-\mu_2}.
+\]
+これは\cref{eq:06-aipw}の形で、層ごとに自由な重みの最尤推定は、回帰を足した拡張IPWと同じ影響関数をもつ。2つの項は$\E[R(Y_2-m)\mid Y_1]=0$から直交するので
+\[
+V_{\mathrm{est}}=\E\Bigl[\frac{\Var(Y_2\mid Y_1)}{\lambda(Y_1)}\Bigr]+\Var m(Y_1).
+\]
+冒頭の例は$\Var(Y_2\mid Y_1)=0.16$、$m=0.8,0.2$なので$\Var m=0.09$。$V_{\mathrm{est}}=0.5\times0.16\,(1/0.9+1/0.3)+0.09=0.356+0.09=\mathbf{0.446}$で、\cref{reidai:06-var}と一致する。
+
+\textbf{採点基準（10点）}：仮定の確認2、$C$と$I$の計算3、影響関数の変形2、分散の式と直交性2、数値1。
+\end{kaitou}
+
+\begin{kaitou}{enshu:06-D1}
+答えは1つに決まらない。\textbf{分かっていること}：観測データを全く同じに保ったまま$\gamma$を任意に選べる（\cref{thm:06-unid}。$M_1(\gamma)$が有限な範囲）。全体を正規と仮定すれば$\gamma=1$、平均$0$に決まる（本文）。\textbf{調べること}：全体の分布の族（例：歪んだ正規分布、2つの正規の混合）を決め、観測データの分布との対数尤度の差を$\gamma$の関数として、族ごとに描く。\textbf{達成の判定}：(i) 族を広げたときに$\gamma$の尤度が平らになるかどうかを示せる、(ii) 数値積分の誤差を2通りの方法で見積もっている。\textbf{最初の一手}：2成分の正規混合の族を作り、$\gamma=0$で$f_1$をどこまで近似できるかを調べる。近似がよければ、正規性の下の「識別」は形の仮定に頼っている証拠になる。一般の族でどうなるかは、この教材では確かめていない。
+\end{kaitou}
+
 % ===== 99_bib.tex =====
 \backmatter
 \renewcommand{\bibname}{参考文献}
@@ -3551,6 +4241,32 @@ Analysis of longitudinal trials with protocol deviation: a framework for relevan
 \bibitem{cro2019} Suzie Cro, James R. Carpenter, Michael G. Kenward.
 Information-anchored sensitivity analysis: theory and application.
 \textit{Journal of the Royal Statistical Society: Series A}, 182(2), 623--645, 2019.
+
+% 第6章で足した6件も R2（確認日 2026-12-31。Crossref の DOI 登録情報と、diggle1994・molenberghs2008・
+% bangrobins2005 は zbMATH、robins1995・little1993・scharfstein1999 は CiNii の文献登録で照合）。
+\bibitem{robins1995} James M. Robins, Andrea Rotnitzky, Lue Ping Zhao.
+Analysis of semiparametric regression models for repeated outcomes in the presence of missing data.
+\textit{Journal of the American Statistical Association}, 90(429), 106--121, 1995.
+
+\bibitem{little1993} Roderick J. A. Little.
+Pattern-mixture models for multivariate incomplete data.
+\textit{Journal of the American Statistical Association}, 88(421), 125--134, 1993.
+
+\bibitem{diggle1994} P. Diggle, M. G. Kenward.
+Informative drop-out in longitudinal data analysis.
+\textit{Journal of the Royal Statistical Society: Series C}, 43(1), 49--93, 1994.
+
+\bibitem{scharfstein1999} Daniel O. Scharfstein, Andrea Rotnitzky, James M. Robins.
+Adjusting for nonignorable drop-out using semiparametric nonresponse models.
+\textit{Journal of the American Statistical Association}, 94(448), 1096--1120, 1999.
+
+\bibitem{molenberghs2008} Geert Molenberghs, Caroline Beunckens, Cristina Sotto, Michael G. Kenward.
+Every missingness not at random model has a missingness at random counterpart with equal fit.
+\textit{Journal of the Royal Statistical Society: Series B}, 70(2), 371--388, 2008.
+
+\bibitem{bangrobins2005} Heejung Bang, James M. Robins.
+Doubly robust estimation in missing data and causal inference models.
+\textit{Biometrics}, 61(4), 962--973, 2005.
 
 \end{thebibliography}
 
