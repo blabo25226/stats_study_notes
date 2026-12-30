@@ -190,6 +190,29 @@ check("B1", close(f, 1 / 2**0.5, 1e-12) and close(lam, 0.907, 5e-4) and close(f 
 # 余分の揺れ（演習A1）: 定常密度 exp(-U/(k(T+Tx)))
 check("A1(2)", close(math.exp(-10 / 2), 6.74e-3, 1e-5))
 
+# 演習A2: 輪 k+=3, k-=1
+check("A2 Sigma/kB", close(2 * math.log(3), 2.197, 5e-4) and close(3 * math.log(3), 3.296, 5e-4))
+check("A2 周回数×熱", close((3 - 1) / 3 * 3 * math.log(3), 2 * math.log(3), 1e-12))
+# 演習A3: 準ポテンシャル
+for y, th in [(-1.5, 25 / 32), (-0.5, 9 / 32), (0.5, 0.5), (2.0, 5.0)]:
+    closed = 2 * (Uq(y) - Uq(-1)) if y <= 0 else (0.5 if y <= 1 else 0.5 + 2 * (Uq(y) - Uq(1)))
+    check(f"A3 V({y})", close(closed, th, 1e-12), closed)
+check("A3 x<0 の作用最小化", close(V_num(-1.5), 25 / 32, 0.02))
+# 演習C1(3): 停留点の集合が {0,±1} になるのは alpha=1 だけ
+for alpha in [-3.0, -1.5, 0.0, 1.0, 2.0]:
+    s2 = 1 + 2 * 0.25 * 1.0 * (alpha - 1)
+    pts = [0.0] if s2 <= 0 else [-math.sqrt(s2), 0.0, math.sqrt(s2)]
+    check(f"C1(3) alpha={alpha}", (len(pts) == 3 and close(pts[2], 1, 1e-12)) == (alpha == 1.0), pts)
+# 演習D1(1): 非定常な出発では流れがなくても反対称成分が0でない
+Ag = np.diag([1.0, 2.0])
+C0 = np.array([[1.0, 0.5], [0.5, 1.0]])
+M = expm(-0.7 * Ag) @ C0
+check("D1 反対称成分", close(M[1, 0] - M[0, 1], (math.exp(-1.4) - math.exp(-0.7)) / 2, 1e-12) and M[1, 0] - M[0, 1] < -0.12, M[1, 0] - M[0, 1])
+# 反例12.1: omega と omega+2π/(θs) は同じ相関
+Rm = np.array([[0.0, -1.0], [1.0, 0.0]])
+corr = lambda om: expm(-(np.eye(2) - om * Rm) * 1.0)
+check("相関の周期性", np.allclose(corr(1.0), corr(1.0 - 2 * math.pi)))
+
 if fails:
     raise SystemExit(f"NG: {fails}")
 print("すべて一致")
