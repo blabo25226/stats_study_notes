@@ -219,7 +219,8 @@ close("C1 moments", [mj[0], mj[1] / mj[0], mj[2] / mj[1]], [4, 6.6, 8.64], 1e-8)
 # B1
 joint = 0.5 * 0.8
 close("B1", [joint, 0.5 * 0.5, joint / 0.25], [0.4, 0.25, 1.6], 1e-12)
-close("A2", [math.sqrt(0.95 * 0.05 / 100), math.sqrt(0.91 * 0.09 / 100)], [0.0218, 0.0286], 5e-4)
+close("A2", [0.13 / math.sqrt(0.95 * 0.05 / 100), 0.01 / math.sqrt(0.95 * 0.05 / 100), 0.13 / math.sqrt(0.82 * 0.18 / 100)],
+      [6.0, 0.46, 3.4], 0.05)
 
 # ---- K=0 の箱（本文の小さい例）：L^J = prod phi(y_i) * P(tau_J > t_n) ----
 e0 = s.Exact(main, K=0, ymax=40, ufac=1.3, hfac=0.7)
@@ -289,6 +290,31 @@ if res_path.exists():
     for name, g in res["G1"].items():
         ok(f"G1 {name} mean", abs(g["mean"] - g["mean_th"]) <= 3.3 * g["mean_se"] and g["mean_se"] <= 0.02 * g["mean_th"])
         ok(f"G1 {name} var", abs(g["var"] - g["var_th"]) <= 3.3 * g["var_se"] and g["var_se"] <= 0.02 * g["var_th"])
+
+    # 合否（本文の記述と一致するか）
+    cov = lambda key: [res[key][n]["cover"] for n in s.NAMES]
+    ok("G3 pass", all(0.92 <= res["S_main"][n]["cover"] <= 0.975 for n in ("alpha", "beta", "rho")))
+    ok("G4 fail (k, kappa)", [0.88 <= c <= 0.99 for c in cov("T_main")] == [True, True, False, True, False])
+    ok("G5 pass", all(0.88 <= c <= 0.99 for c in cov("B_main")))
+    ok("F3 counts", (res["main_exact_unconverged"], res["slow_exact_unconverged"], res["main_exact_notpd"],
+                     res["main_gauss_notpd"]) == (8, 9, 5, 41))
+    pm, ps = res["posthoc"]["main"], res["posthoc"]["slow"]
+    ok("posthoc counts", (pm["boundary"], pm["inner"], ps["boundary"], ps["inner"]) == (4, 4, 0, 9))
+    ok("posthoc gmax/gain", max(pm["inner_gmax_after"], ps["inner_gmax_after"]) < 0.01 and pm["inner_gain_max"] < 0.115)
+    close("posthoc move", [pm["inner_move_max"], ps["inner_move_max"]], [0.80, 0.013], 0.006)
+    close("posthoc cover", [pm["cover"][n] for n in s.NAMES], [0.97, 0.91, 0.83, 0.90, 0.85], 1e-9)
+    close("X med", [res["X_S"][n]["med"] for n in ("alpha", "beta", "rho")], [1.08, 4.8, 21.6], 0.05)
+    close("X cover", [res["X_S"][n]["cover"] for n in ("alpha", "beta", "rho")], [0.92, 0.98, 0.95], 0.006)
+    close("X pearson", [res["X_S"]["pearson_reject"], res["S_main"]["pearson_reject"]], [0.04, 0.04], 0.005)
+    close("disagree", [res["disagree_correct"], res["disagree_extra"]], [0.14, 0.21], 1e-9)
+    # プロファイルの形（本文の記述）
+    for name, lo, hi, tol in (("main", 0.85, 6.1, 0.011), ("slow", 0.49, 2.6, 0.22)):
+        pts = res[f"profile_{name}"]["gauss"]
+        vmin = min(p[1] for p in pts)
+        ok(f"gauss profile flat {name}", max(p[1] - vmin for p in pts if lo <= p[0] <= hi) <= tol)
+    pts = res["profile_main"]["exact"]
+    vmin = min(p[1] for p in pts)
+    ok("exact profile at 3", min(p[1] - vmin for p in pts if p[0] > 2.9) > 11)
 else:
     print("note: sim_ch13_result.json がないので照合を省いた")
 

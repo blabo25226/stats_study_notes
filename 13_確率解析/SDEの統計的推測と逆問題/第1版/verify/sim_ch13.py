@@ -38,6 +38,7 @@
 （正規の近似が合わない設定を入れるのが目的）。
 
 使い方: python sim_ch13.py  （結果は sim_ch13_result.json、図は ../figs/）
+        python sim_ch13.py posthoc  （結果を見た後に加えた、収束しなかった反復の調査）
   並列数は SIM13_WORKERS（既定は10以下）。SIM13_CACHE にフォルダを指定すると1件ずつ保存して再開できる。
   厳密尤度の反復推定があるので、通しの計算は数分では終わらない。保存した結果との照合は check_ch13.py で行う。
 """
@@ -837,8 +838,89 @@ def figures(res):
     plt.close(fig)
 
 
+# ---------------- 事後の解析（結果を見た後に加えた） ----------------
+# 失敗条件 F3（勾配の最大成分が 0.05 を超える反復が 5% を超える）が (T) の厳密尤度で起きたので、原因を調べる。
+# 対象の反復を、同じデータのまま、減衰つきニュートン法でさらに最大化し、被覆率がどう変わるかを見る。
+# 事前に決めた合否の判定は変えない。結果は sim_ch13_result.json の "posthoc" に足す。
+
+
+def at_boundary(est):
+    """contrib_exact の探索範囲の端（k/delta=55 など）にあるか。"""
+    kon, koff, k, delta, kappa = est
+    return bool(k / delta > 54.5 or k > 198 or kappa < 0.101 or kappa > 14.9)
+
+
+def refine_job(args):
+    y, truth, fit0 = args
+    f = lambda q: nll_exact(q, y)
+    x = np.log(fit0["est"])
+    fx = f(x)
+    f0 = fx
+    for _ in range(12):
+        g = num_grad(f, x)
+        if np.max(np.abs(g)) < 0.02:
+            break
+        H = num_hess(f, x)
+        w, V = np.linalg.eigh(H)
+        step = -(V @ ((V.T @ g) / np.maximum(np.abs(w), 1.0)))
+        nrm = np.max(np.abs(step))
+        if nrm > 0.5:
+            step *= 0.5 / nrm
+        for s in (1.0, 0.5, 0.25, 0.1, 0.03):
+            fn = f(x + s * step)
+            if fn < fx:
+                x, fx = x + s * step, fn
+                break
+        else:
+            break
+    out = summarize(f, x, truth)
+    out["nll"] = float(fx)
+    out["gain"] = float(f0 - fx)
+    return out
+
+
+def posthoc():
+    res = json.loads(RESULT.read_text(encoding="utf-8"))
+    ss = np.random.SeedSequence(SEED).spawn(10)
+    rng = [np.random.default_rng(s) for s in ss]
+    ex = ProcessPoolExecutor(max_workers=int(os.environ.get("SIM13_WORKERS", "0")) or max(1, min(8, os.cpu_count() - 1)))
+    cm = Cache(ex)
+    post = {}
+    for si, (name, par) in enumerate((("main", MAIN), ("slow", SLOW))):
+        r = rng[2 + si]
+        abar = robust(r, lambda: gillespie_frames(r, par, 200)[0])
+        Y = observe(r, par, abar)
+        assert np.allclose(Y[0], res["first_data"][name]["y"])
+        tr = vec(par)
+        fits = cm.map(f"E_{name}", job_series, [(Y[i], tr, None, True) for i in range(100)])
+        fits = [f["exact"] for f in fits]
+        bad = [i for i, f in enumerate(fits) if f["gmax"] > 0.05]
+        bnd = [i for i in bad if at_boundary(fits[i]["est"])]
+        inner = [i for i in bad if i not in bnd]
+        new = cm.map(f"R_{name}", refine_job, [(Y[i], tr, fits[i]) for i in inner])
+        refined = dict(zip(inner, new))
+        merged = [dict(exact=refined.get(i, f)) for i, f in enumerate(fits)]
+        table = cover_table(merged, "exact", NAMES)
+        post[name] = dict(
+            unconverged=len(bad), boundary=len(bnd), inner=len(inner),
+            boundary_kover=[float(fits[i]["est"][2] / fits[i]["est"][3]) for i in bnd],
+            inner_gmax_after=float(max([o["gmax"] for o in new], default=0.0)),
+            inner_gain_max=float(max([o["gain"] for o in new], default=0.0)),
+            inner_move_max=float(max([np.max(np.abs(np.log(refined[i]["est"]) - np.log(fits[i]["est"])))
+                                      for i in inner], default=0.0)),
+            cover={n: table[n]["cover"] for n in NAMES},
+            med={n: table[n]["med"] for n in NAMES},
+        )
+        print(name, post[name], flush=True)
+    ex.shutdown()
+    res["posthoc"] = post
+    RESULT.write_text(json.dumps(res), encoding="utf-8")
+
+
 if __name__ == "__main__":
-    if len(sys.argv) > 1 and sys.argv[1] == "figs":
+    if len(sys.argv) > 1 and sys.argv[1] == "posthoc":
+        posthoc()
+    elif len(sys.argv) > 1 and sys.argv[1] == "figs":
         figures(json.loads(RESULT.read_text(encoding="utf-8")))
     else:
         main()

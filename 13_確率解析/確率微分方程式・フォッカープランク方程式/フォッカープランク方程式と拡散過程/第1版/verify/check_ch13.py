@@ -290,6 +290,43 @@ ok(abs(num / den - mix) < 1e-9, "Curie-Weiss の混合")
 a = 0.5
 ok(abs(((a - a**3) - (-a + a**3)) - 2 * (a - a**3)) < 1e-14 and a - a**3 > 0, "二重井戸")
 
+# 本文の追加の例：1段の手計算、G の図の座標、障壁の高さ、中点の自由エネルギー
+m1, s1 = jko(2.0, 0.5, 1.0, 1.0, 0.2)
+ok(abs(m1 - 2 / 1.2) < 1e-12 and abs(s1 - 2 / 3) < 1e-12, "例の1段")
+ok(abs(2 * np.exp(-0.2) - 1.637) < 5e-4 and abs(np.sqrt(0.25 * np.exp(-0.4) + 1 - np.exp(-0.4)) - 0.705) < 5e-4, "例の厳密値")
+GG = lambda b, h: h * h / 2 - np.log(mom(b, 1.0, h, 0)) / b
+vals = {1: [0, .0016, .0065, .0147, .0263, .0414, .0603, .0829, .1096, .1406],
+        4: [0, -.0017, -.0067, -.0140, -.0226, -.0311, -.0384, -.0433, -.0448, -.0420, -.0344, -.0213, -.0024, .0227]}
+for b, vv in vals.items():
+    for i, val in enumerate(vv):
+        ok(abs(GG(b, 0.1 * i) - GG(b, 0) - val) < 6e-5, f"G の図 {b} {i}")
+dG = GG(4, 0) - GG(4, brentq(lambda h: f(4, h) - h, 0.1, 2))
+ok(abs(dG - 0.0448) < 5e-5 and abs(4 * dG - 0.179) < 5e-4, "障壁")
+U = lambda x: (x * x - 1) ** 2 / 4
+for sd in [0.1, 0.3, 0.6]:
+    E = lambda c: quad(lambda z: U(c + sd * z) * np.exp(-z * z / 2) / np.sqrt(2 * np.pi), -12, 12)[0]
+    ok(abs((E(0) - (E(1) + E(-1)) / 2) - (1 - 6 * sd * sd) / 4) < 1e-9, "中点の差")
+# 分位点の形の勾配流（例の正規分布）：F(m,s) の勾配
+kappa, th, beta, m, s_ = 0.8, 1.3, 2.0, 0.7, 0.6
+FF = lambda m, s: kappa / 2 * (m * m + s * s) + th / 2 * s * s - np.log(s) / beta
+h = 1e-5
+ok(abs(-(FF(m, s_ + h) - FF(m, s_ - h)) / (2 * h) - (-(kappa + th) * s_ + 1 / (beta * s_))) < 1e-8, "勾配")
+
+# 本文の追加の例：熱方程式の散逸、回転の余分な運動エネルギー
+for beta_, v_ in [(1.5, 0.4), (3.0, 2.0)]:
+    Fh = lambda t: quad(lambda x: gauss(x, 0, v_ + 2 * t / beta_) * np.log(gauss(x, 0, v_ + 2 * t / beta_)), -15, 15)[0] / beta_
+    ok(abs((Fh(1e-4) - Fh(-1e-4)) / 2e-4 + 1 / (beta_**2 * v_)) < 1e-6, "熱方程式の散逸")
+s1_, s2_ = 2.0, 1.0
+k_ = (s1_**2 - s2_**2) / (s1_**2 + s2_**2)
+pd = lambda x, y: gauss(x, 0, s1_**2) * gauss(y, 0, s2_**2)
+hh = 1e-5
+for x_, y_ in [(0.3, -0.7), (1.2, 0.5)]:
+    div = ((pd(x_ + hh, y_) * (k_ + 1) * y_ - pd(x_ - hh, y_) * (k_ + 1) * y_)
+           + (pd(x_, y_ + hh) * (k_ - 1) * x_ - pd(x_, y_ - hh) * (k_ - 1) * x_)) / (2 * hh)
+    ok(abs(div) < 1e-8, "回転の射影")
+ex_ = dblquad(lambda y, x: pd(x, y) * (k_ * k_) * (x * x + y * y), -16, 16, -9, 9)[0]
+ok(abs(ex_ - 1.8) < 1e-6, "余分な運動エネルギー")
+
 # 本文の追加：theta=1 の臨界点で kappa_4 = v(1-3v) < 0
 v0 = var(bc, 0)
 k4 = mom(bc, 1, 0, 4) / mom(bc, 1, 0, 0) - 3 * v0**2
@@ -313,5 +350,11 @@ for N in ["10", "100", "1000"]:
     ok(0.005 <= gap <= 0.0115, f"beta=4 の差の割合 {gap}")
 dt = (here / "sim_ch13_dt_out.txt").read_text(encoding="utf-8")
 ok("diff=-0.00268 se=0.00017" in dt and "diff=-0.00014 se=0.00001" in dt, "刻みの比較")
+
+rer = (here / "sim_ch13_rerun_out.txt").read_text(encoding="utf-8")
+rr_ = re.findall(r"est=([\d.]+) se=([\d.]+) exact=([\d.]+) (OK|NG)", rer)
+ok(len(rr_) == 3 and all(r_[3] == "OK" for r_ in rr_), "再実行の合否")
+ok([f"{float(r_[0]):.4f}" for r_ in rr_] == ["0.1719", "0.1708", "0.1747"], "再実行の推定値")
+ok(all(abs(float(r_[1]) - 0.0017) < 1e-4 and f"{float(r_[2]):.4f}" == "0.1742" for r_ in rr_), "再実行のSE")
 
 print(f"OK: {n_ok} checks")

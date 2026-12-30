@@ -427,4 +427,80 @@ for th, c, L, s in ((0.5, 1, 11, 11 / 6), (0.8, 4, 20, 20 / 7.2)):
     close(c + 20 * th, L)
     close(slope_loglog(lambda x: bound_fraction(20, x, 1), L, 1e-5), s, 1e-4)
 
+# ---- 独立検証の後に足した本文の値 ----
+# 3.4節の対数と指数、右へずれた曲線の例
+close(math.log(100 / 26.8), 1.317, 1e-3)
+close(math.log(20 / 26.8), -0.293, 2e-3)
+close(math.exp(3.555), 35.0, 1e-3)
+close(math.exp(-0.790), 0.454, 1e-3)
+close(hill(20, 2.7, 35), 0.18, 1e-2)
+close(hill(100, 2.7) - hill(20, 2.7, 35), 0.79, 1e-2)
+
+# 駆動の反例の閉じた式
+for x in (0.3, 3.0, 30.0, 300.0):
+    th = driven_theta(x)
+    close(th / (1 - th), (1001 * x * x + 3003 * x) / (1001 * x + 1002002), 1e-9)
+xh = -1 + math.sqrt(1002)
+close(xh, 30.7, 3e-3)
+close(1 + xh / (xh + 3) - xh / (xh + 1001), 1.88, 2e-3)
+
+# 校正：f^2 に下がるのに要る駆動の目安 l/(f m')
+close(math.log(1 / (0.01 * 0.001)), 11.5, 1e-2)
+close(eta_drive(math.log(1e5)) / 1e-4, 2.0, 0.2)  # e^{Dmu}=l/(f m') では f^2 の約2倍
+assert eta_drive(math.log(10 / 0.001)) > 8e-4  # e^{Dmu}=10 l/m' では f^2 の約10倍
+
+
+def tree_nh(edges, nstate, bound, K):
+    """全域木の定理で、各組の率 K（組×辺）について theta=1/2 の n_H を返す。"""
+    out = [[e for e in edges if e[0] == v] for v in range(nstate)]
+    deg = nstate // 2
+    D = np.zeros((len(K), deg + 1))
+    N = np.zeros((len(K), deg + 1))
+    for root in range(nstate):
+        others = [v for v in range(nstate) if v != root]
+        for ch in itertools.product(*[out[v] for v in others]):
+            nxt = {e[0]: e[1] for e in ch}
+            ok = True
+            for v in others:
+                seen = set()
+                while v != root and ok:
+                    ok = v not in seen
+                    seen.add(v)
+                    v = nxt[v]
+            if ok:
+                w = np.prod(K[:, [e[2] for e in ch]], axis=1)
+                (N if root in bound else D)[:, sum(e[3] for e in ch)] += w
+    p = np.arange(deg + 1)
+    lo, hi = np.full(len(K), -30.0), np.full(len(K), 30.0)
+    for _ in range(70):
+        m = (lo + hi) / 2
+        X = np.exp(m)[:, None] ** p
+        big = (N * X).sum(1) > (D * X).sum(1)
+        hi, lo = np.where(big, m, hi), np.where(big, lo, m)
+    X = np.exp(lo)[:, None] ** p
+    return (N * X * p).sum(1) / (N * X).sum(1) - (D * X * p).sum(1) / (D * X).sum(1)
+
+
+# D1 の4状態：総当たりと図の値。率の順は k1..k8
+E4 = [(0, 1, 0, 1), (1, 0, 1, 0), (2, 3, 2, 1), (3, 2, 3, 0), (0, 2, 4, 0), (2, 0, 5, 0), (1, 3, 6, 0), (3, 1, 7, 0)]
+grid = np.array(list(itertools.product(range(-2, 3), repeat=8)))
+nh4 = tree_nh(E4, 4, {1, 3}, 10.0 ** grid)
+ratio = np.abs(grid[:, [0, 3, 5, 6]].sum(1) - grid[:, [1, 2, 4, 7]].sum(1))
+env = [1, 1.514, 1.802, 1.910, 1.958, 1.961, 1.961, 1.961, 1.961, 1.907, 1.739, 1.362, 1.000, 0.999, 0.990, 0.909, 0.500]
+for a, v in enumerate(env):
+    close(float(nh4[ratio == a].max()), v, 6e-4)
+close(float(nh4.max()), 1.96, 1e-3)
+best = np.array([[-2, -2, 2, 2, -2, 2, 2, -2]])
+close(float(tree_nh(E4, 4, {1, 3}, 10.0 ** best)[0]), float(nh4.max()), 1e-9)
+
+# D1 の6状態：梯子形。n_H<3 と、探索で見つけた約2.8の例
+E6 = []
+for a, b, xa in [(0, 3, 1), (1, 4, 1), (2, 5, 1), (0, 1, 0), (1, 2, 0), (3, 4, 0), (4, 5, 0)]:
+    E6.append((a, b, len(E6), xa))
+    E6.append((b, a, len(E6), 0))
+ex6 = np.array([[-2, 2, 1.43, 2, 2, 1.9, -2, 2, -2, 2, 1.62, -2, 1.55, -2]])
+close(float(tree_nh(E6, 6, {3, 4, 5}, 10.0 ** ex6)[0]), 2.82, 3e-3)
+r6 = tree_nh(E6, 6, {3, 4, 5}, 10.0 ** rng.uniform(-2, 2, (2000, 14)))
+assert r6.max() < 3
+
 print("check_ch03: all assertions passed; max n_H/n over random states =", round(max_ratio, 3))

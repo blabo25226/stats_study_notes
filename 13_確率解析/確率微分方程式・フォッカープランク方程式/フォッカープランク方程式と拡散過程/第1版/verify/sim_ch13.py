@@ -100,6 +100,7 @@ def figure(root, res):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
+    import matplotlib.ticker
     from scipy.optimize import brentq
 
     mstar = brentq(lambda h: mom(4, h, 1) / mom(4, h, 0) - h, 0.1, 2)
@@ -126,6 +127,9 @@ def figure(root, res):
     ax.set_xlabel(r"$\tau$")
     ax.set_title(r"$W_2$ error at $t=1$", fontsize=10)
     ax.legend(fontsize=8, frameon=False)
+    ax.set_xticks(taus, [str(t) for t in taus])
+    ax.xaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
+    ax.tick_params(labelsize=8)
     fig.tight_layout()
     fig.savefig(root / "figs" / "ch13_sim.pdf")
 

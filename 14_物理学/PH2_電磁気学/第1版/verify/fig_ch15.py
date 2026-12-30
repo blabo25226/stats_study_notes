@@ -16,16 +16,18 @@ def gc(x, p0):
     return 4 * np.arctanh(np.tanh(p0 / 4) * np.exp(-x))
 
 
+jp = matplotlib.rc_context({"font.family": "Yu Gothic", "pdf.fonttype": 42, "axes.unicode_minus": False})
+jp.__enter__()
 fig, (a, b) = plt.subplots(1, 2, figsize=(6.4, 2.5))
 for p0, col in [(1, "C0"), (4, "C3")]:
-    a.plot(x, gc(x, p0), color=col, label=rf"$\psi_0={p0}$ (nonlinear)")
-    a.plot(x, p0 * np.exp(-x), "--", color=col, label=rf"$\psi_0={p0}$ (linear)")
+    a.plot(x, gc(x, p0), color=col, label=rf"$\psi_0={p0}$（非線形）")
+    a.plot(x, p0 * np.exp(-x), "--", color=col, label=rf"$\psi_0={p0}$（線形化）")
 a.set_xlabel(r"$\kappa x$")
 a.set_ylabel(r"$\psi=e\phi/k_BT$")
 a.legend(frameon=False, fontsize=7.5)
 p = gc(x, 4)
 b.semilogy(x, np.exp(-p), color="C0", label="co-ion $n_+/n^\\infty$")
-b.semilogy(x, np.exp(p), color="C3", label="counterion $n_-/n^\\infty$")
+b.semilogy(x, np.exp(p), color="C3", label="対イオン $n_-/n^\\infty$")
 b.axhline(1, color="gray", lw=0.6)
 b.set_xlabel(r"$\kappa x$")
 b.set_ylabel(r"$n/n^\infty$  ($\psi_0=4$)")
@@ -33,6 +35,7 @@ b.legend(frameon=False, fontsize=7.5)
 fig.tight_layout()
 fig.savefig(FIGS / "ch15_gc.pdf")
 plt.close(fig)
+jp.__exit__(None, None, None)
 
 VT = 26.73  # mV (37 C)
 ions = [(1, 140, 5, 1.0, "K$^+$"), (1, 12, 145, 0.05, "Na$^+$"), (-1, 10, 110, 0.45, "Cl$^-$")]
