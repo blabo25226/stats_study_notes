@@ -357,4 +357,37 @@ def var_I0(t):
 
 close(var_I0(1e-3) / (tau**2 * 1e-9 / 3), 1, "U(0)=0 の分散", 2e-3)
 
+# ---------- ケンワード・ロジャー（つり合い型。平均だけ、2群） ----------
+def kr(K, n, X, l, s2=1.3, sb=0.7):
+    Vr = [np.eye(K * n), np.kron(np.eye(K), np.ones((n, n)))]
+    V = s2 * Vr[0] + sb * Vr[1]
+    Vi = np.linalg.inv(V); Phi = np.linalg.inv(X.T @ Vi @ X)
+    Pm = Vi - Vi @ X @ Phi @ X.T @ Vi
+    W = np.linalg.inv(np.array([[np.trace(Pm @ a @ Pm @ b) / 2 for b in Vr] for a in Vr]))
+    P = [-X.T @ Vi @ a @ Vi @ X for a in Vr]
+    U = sum(W[r, s] * (X.T @ Vi @ Vr[r] @ Vi @ Vr[s] @ Vi @ X - P[r] @ Phi @ P[s]) for r in range(2) for s in range(2))
+    PhiA = Phi + 2 * Phi @ U @ Phi
+    a = np.array([l @ Phi @ Pr @ Phi @ l for Pr in P]) / (l @ Phi @ l)
+    eta = a @ W @ a
+    B = 7 * eta / 2
+    E = 1 / (1 - eta)
+    VF = 2 * (1 - B / 7) / ((1 - 2 * B / 7) ** 2 * (1 - 4 * B / 7))
+    m = 4 + 3 / (VF / (2 * E**2) - 1)
+    return Phi, PhiA, eta, m, m / (E * (m - 2))
+
+
+for K, n in ((6, 3), (10, 4)):
+    Phi, PhiA, eta, m, kf = kr(K, n, np.ones((K * n, 1)), np.array([1.0]))
+    close(PhiA, Phi, "KR 補正0"); close([eta, m, kf], [2 / (K - 1), K - 1, 1], "KR 一元配置")
+K, n = 8, 3
+g = np.repeat((np.arange(K) >= 3).astype(float), n)
+Phi, PhiA, eta, m, kf = kr(K, n, np.column_stack([np.ones(K * n), g]), np.array([0.0, 1.0]))
+close(PhiA, Phi, "KR 2群の補正0"); close([eta, m, kf], [2 / (K - 2), K - 2, 1], "KR 2群")
+
+# ---------- クラスタ内推定量は時間で変わらない a_i を消す ----------
+x = rng.standard_normal((1000, 4)) * (1 + rng.random((1000, 1)))
+d = x - x.mean(1, keepdims=True)
+for ai in (x.var(1, keepdims=True), d[:, :1], d[:, :1] ** 3):
+    close((d * (x + ai)).sum() / (d**2).sum(), 1.0, "a_i が消える")
+
 print(f"check_ch03: {n_checks} 件すべて一致")

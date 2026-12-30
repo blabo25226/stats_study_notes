@@ -97,23 +97,31 @@ def test_constant_canonical_forms() -> None:
     ).subs({x: xi, y: 2 * eta + xi})
     assert sp.simplify(expr2 - (sp.diff(v, xi, 2) - sp.diff(v, eta, 2))) == 0
 
-    # Also test canonical form for (alpha, beta) = (3x - y, x + y):
-    # u_xx + 2 u_xy - 3 u_yy = -16 v_alpha_beta (check factor!)
-    u2b = v.subs({xi: 3 * x - y, eta: x + y})
+    # Also test canonical form using generic plane wave v(xi, eta) = exp(p*xi + q*eta)
+    p_s, q_s = sp.symbols("p q", real=True)
+    v_w = sp.exp(p_s * xi + q_s * eta)
+    # (alpha, beta) = (3x - y, x + y): u_xx + 2 u_xy - 3 u_yy = 16 v_{alpha beta}
+    u2b = v_w.subs({xi: 3 * x - y, eta: x + y})
     expr2b = sp.expand(
         sp.diff(u2b, x, 2) + 2 * sp.diff(u2b, x, y) - 3 * sp.diff(u2b, y, 2)
     )
-    assert sp.simplify(expr2b - (-16 * sp.diff(v, xi, eta).subs({xi: 3 * x - y, eta: x + y}))) == 0
+    assert sp.simplify(expr2b - (16 * sp.diff(v_w, xi, eta).subs({xi: 3 * x - y, eta: x + y}))) == 0
+
+    # Exact transform in ch02.tex ex:02-canon(2): alpha=(x+y)/2, beta=(3x-y)/2 -> 4 w_{alpha beta}
+    u2c = v_w.subs({xi: (x + y) / 2, eta: (3 * x - y) / 2})
+    expr2c = sp.expand(
+        sp.diff(u2c, x, 2) + 2 * sp.diff(u2c, x, y) - 3 * sp.diff(u2c, y, 2)
+    )
+    assert sp.simplify(expr2c - (4 * sp.diff(v_w, xi, eta).subs({xi: (x + y) / 2, eta: (3 * x - y) / 2}))) == 0
 
     # Parabolic example (general algebraic check for a!=0, b^2=ac):
-    a, b, s = sp.symbols("a b s", nonzero=True, real=True)
-    # c = b^2/a; xi = x, eta = y - (b/a) x -> principal part = a * v_xi_xi
-    u3 = v.subs({xi: x, eta: y - (b / a) * x})
+    a, b = sp.symbols("a b", nonzero=True, real=True)
+    u3 = v_w.subs({xi: x, eta: y - (b / a) * x})
     c_par = b**2 / a
     expr3 = sp.expand(
         a * sp.diff(u3, x, 2) + 2 * b * sp.diff(u3, x, y) + c_par * sp.diff(u3, y, 2)
     )
-    assert sp.simplify(expr3 - a * sp.diff(v, xi, 2).subs({xi: x, eta: y - (b / a) * x})) == 0
+    assert sp.simplify(expr3 - a * sp.diff(v_w, xi, 2).subs({xi: x, eta: y - (b / a) * x})) == 0
 
 
 def test_tricomi() -> None:
@@ -174,9 +182,10 @@ def test_backward_heat_and_hadamard() -> None:
     assert sp.simplify(u_bh.subs(t, 0) - sp.sin(n * x) / n) == 0
 
     # Closed form of g(x) = sum_{k=1}^infty e^{-k} sin(kx)
-    z = sp.exp(-1 + sp.I * x)
-    g_closed = sp.simplify(sp.im(z / (1 - z)))
-    g_expected = sp.exp(-1) * sp.sin(x) / (1 - 2 * sp.exp(-1) * sp.cos(x) + sp.exp(-2))
+    r = sp.Symbol("r", positive=True)
+    z = r * sp.exp(sp.I * x)
+    g_closed = sp.simplify(sp.im(z / (1 - z)).rewrite(sp.cos))
+    g_expected = r * sp.sin(x) / (1 - 2 * r * sp.cos(x) + r**2)
     assert sp.simplify(g_closed - g_expected) == 0
 
     # Numerically check Fourier sine coefficients b_k = (2/pi) int_0^pi g(x) sin(kx) dx = e^{-k}
@@ -261,30 +270,33 @@ def test_exercises() -> None:
 
     # B1: u_xx - e^(2x) u_yy = 0
     # Characteristic coords: xi = y - e^x, eta = y + e^x
-    # Note: e^x = (eta - xi)/2 > 0
-    u_b1 = v.subs({xi: y - sp.exp(x), eta: y + sp.exp(x)})
+    # Test with generic plane wave v_w = exp(p*xi + q*eta) so sympy collapses all derivatives cleanly
+    p_s, q_s = sp.symbols("p q", real=True)
+    v_w = sp.exp(p_s * xi + q_s * eta)
+    u_b1 = v_w.subs({xi: y - sp.exp(x), eta: y + sp.exp(x)})
     res_b1 = sp.expand(sp.diff(u_b1, x, 2) - sp.exp(2 * x) * sp.diff(u_b1, y, 2))
-    # Rewrite e^x as (eta - xi)/2
-    res_b1_sub = sp.simplify(res_b1.subs(sp.exp(x), (eta - xi) / 2))
-    expected_b1 = -((eta - xi) ** 2) * sp.diff(v, xi, eta) - sp.Rational(1, 2) * (eta - xi) * (
-        sp.diff(v, eta) - sp.diff(v, xi)
-    )
-    assert sp.simplify(res_b1_sub - expected_b1) == 0
+    expected_b1 = (
+        -((eta - xi) ** 2) * sp.diff(v_w, xi, eta)
+        + sp.Rational(1, 2) * (eta - xi) * (sp.diff(v_w, eta) - sp.diff(v_w, xi))
+    ).subs({xi: y - sp.exp(x), eta: y + sp.exp(x)})
+    assert sp.simplify(res_b1 - expected_b1) == 0
     # Check Jacobian J = xi_x eta_y - xi_y eta_x = (-e^x)(1) - (1)(e^x) = -2 e^x
     J_b1 = sp.diff(y - sp.exp(x), x) * sp.diff(y + sp.exp(x), y) - sp.diff(y - sp.exp(x), y) * sp.diff(y + sp.exp(x), x)
     assert sp.simplify(J_b1 - (-2 * sp.exp(x))) == 0
-    # Transformed D_tilde = b_t^2 - a_t c_t = (-(eta-xi)^2/2)^2 - 0 = (eta-xi)^4/4 = 4 e^(4x)
-    # Original D = 0^2 - 1*(-e^(2x)) = e^(2x); J^2 * D = 4 e^(2x) * e^(2x) = 4 e^(4x). Matches!
     assert sp.simplify((J_b1**2) * sp.exp(2 * x) - 4 * sp.exp(4 * x)) == 0
-    # Dividing by -(eta - xi)^2 yields: v_{xi eta} + (1 / (2(eta - xi))) (v_eta - v_xi) = 0
-    canon_b1 = sp.simplify(res_b1_sub / (-((eta - xi) ** 2)))
-    assert sp.simplify(canon_b1 - (sp.diff(v, xi, eta) + (sp.diff(v, eta) - sp.diff(v, xi)) / (2 * (eta - xi)))) == 0
+    canon_b1 = sp.simplify(
+        (res_b1 / (-4 * sp.exp(2 * x)))
+        - (sp.diff(v_w, xi, eta) - (sp.diff(v_w, eta) - sp.diff(v_w, xi)) / (2 * (eta - xi))).subs(
+            {xi: y - sp.exp(x), eta: y + sp.exp(x)}
+        )
+    )
+    assert canon_b1 == 0
 
     # B2: g(x) = sum_{k=1}^infty k^{-2} sin(kx) is in L^2 and C[0,pi]
-    # Check Fourier sine coefficient relation for b_k = k^{-2}: b_k^2 * e^{2 k^2 T} -> inf
+    # Check log of b_k^2 * e^{2 k^2 T} = 2 k^2 T - 4 log k -> inf
     for T in (0.01, 0.1, 1.0):
-        vals = [math.exp(2 * k * k * T) / (k**4) for k in (10, 20, 40)]
-        assert vals[-1] > vals[-2] > vals[-3]
+        log_vals = [2 * k * k * T - 4 * math.log(k) for k in (10, 20, 40)]
+        assert log_vals[-1] > log_vals[-2] > log_vals[-3]
 
     # C1: Helmholtz-type Cauchy problem u_xx + u_yy + k^2 u = 0
     k = sp.Symbol("k", positive=True)

@@ -1,0 +1,553 @@
+\setcounter{chapter}{4}
+\chapter{最適化：凸最適化と SGD}\label{ch:05}
+
+\begin{goalbox}
+\begin{enumerate}
+\item 勾配がリプシッツ連続な関数について降下補題を導き、最小点をもつ凸関数で、刻み$1/L$の勾配降下の誤差が$O(1/k)$で減ることを証明できる。
+\item 二次関数で刻みが大きすぎると発散することを計算し、強凸な関数での線形収束の率と条件数の意味を説明できる。
+\item 近接作用素がただ1つに定まることを示し、$\ell_1$ノルムの近接作用素が軟しきい値になることと、近接勾配法の1歩が Lasso の目的関数を増やさないことを証明できる。
+\item 確率的劣勾配法の平均反復について、期待値の上界$DG/\sqrt T$を証明し、データの選び方が条件付きの不偏性をみたすかを判定できる。
+\item 二次関数で刻み一定の SGD の定常分散を計算し、OU 過程の値と合う条件を説明できる。
+\item 目標の誤差に対して必要な勾配の計算件数を、上界から見積もれる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad 『現代数理統計学の基礎』第2章から第7章の程度の数理統計学と線形代数。\cref{ch:01}（経験リスク）、\cref{ch:02}（Ridge）、\cref{ch:03}（Lasso、劣勾配、軟しきい値）、\cref{ch:04}（ロジスティック損失、完全分離）。\cref{ch:04}はこの章の知識を使わずに書かれているので、先に読んでよい。
+
+\noindent\textbf{証明なしに使う事実}\quad
+\begin{enumerate}[label=(K\arabic*),leftmargin=*]
+\item （M1 定義4.8）$K\subset\R^p$が\emphx{凸集合}であるとは、$x,y\in K$、$s\in[0,1]$なら$(1-s)x+sy\in K$となることをいう。凸集合$K$上の$f$が\emphx{凸関数}であるとは、$f((1-s)x+sy)\le(1-s)f(x)+sf(y)$となることをいう。\cref{ch:03}はこの意味で凸性を使っている。
+\item （M1 定理4.3、4.9、4.12）開集合上の$C^1$級の関数の極小点では勾配が$0$である。凸集合上の凸関数では、局所最小点は大域の最小点であり、さらに定義域が開集合で$C^1$級なら、勾配が$0$の点も大域の最小点である。凸な開集合上の$C^2$級の関数が凸であることと、ヘッセ行列がすべての点で半正定値であることは同値である。
+\item （M1 定理4.28）$\R^p$の空でない閉集合上の連続関数$f$が、$\norm x\to\infty$で$f(x)\to\infty$となるなら、最小値が存在する。
+\item （M1 定理3.9、3.14、8.2）全微分可能な写像の合成には連鎖律が成り立つ。$C^2$級の$f$では$f(x+d)=f(x)+\nabla f(x)\transp d+\int_0^1(1-s)\,d\transp\nabla^2f(x+sd)\,d\,\dd s$。$\abs{u\transp v}\le\norm u\norm v$。
+\item （M1 定理9.1、9.2、9.11、定義9.15、定理9.17）実対称行列は固有ベクトルからなる正規直交基底をもつ。実行列は特異値分解できる。最小二乗解の全体は$X^+y+\ker X$で、その中でノルム最小のものは$X^+y$だけである。列が一次独立な行列の条件数は最大特異値と最小特異値の比で、$X\transp X$の条件数は$X$の条件数の2乗である。
+\item （PR2 定義3.1、定理3.7、3.14）可積分な確率変数の条件付き期待値について、$\E[\E[Z\mid\mathcal G]]=\E Z$、線形性、単調性が成り立つ。$V$が$\mathcal G$-可測で$VZ$が可積分なら$\E[VZ\mid\mathcal G]=V\,\E[Z\mid\mathcal G]$。$V$が$\mathcal G$-可測、$I$が$\mathcal G$と独立、$\varphi$が可測で$\varphi(V,I)$が可積分なら、$\E[\varphi(V,I)\mid\mathcal G]=\Phi(V)$（$\Phi(v)=\E\varphi(v,I)$）。ベクトルには成分ごとに使う。
+\item （PR3 定義1.7、2.1、系3.8）増大する$\sigma$加法族の列を\emphx{フィルトレーション}という。適合していて可積分な過程で$\E[W_{t+1}\mid\mathcal G_t]\le W_t$となるものを優マルチンゲールといい、非負なら可積分な極限に概収束する。
+\item （PR4 定理7.8）定数$\theta,\nu>0$に対し、伊藤型の$dZ_s=-\theta Z_s\,\dd s+\nu\,\dd W_s$（$W$は1次元ブラウン運動）の定常分布は$\Normal(0,\nu^2/(2\theta))$だけである。PR4 の$\sigma$をここでは$\nu$と書いた。
+\item 2乗可積分な確率変数の列が$L^2$のコーシー列なら、$L^2$で収束する。加速法、下界、連続時間近似は文献から引く。
+\end{enumerate}
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{この章の記号}\label{tab:05-symbols}
+\begin{tabular}{L{36mm}L{116mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$f$、$x\in\R^p$ & 最小にする目的関数と、その変数（母数のベクトル）。第1・4章の予測の式$f$や入力$x$とは別 \\
+$x^*$、$f^*$ & $f$の最小点の1つと最小値 \\
+$\norm v$、$\norm v_1$ & ユークリッドノルムと絶対値の和 \\
+$L$、$\mu$、$\kappa$ & 平滑さの定数、強凸性の定数、条件数$L/\mu$。$\kappa$は第1・3章の$\kappa$とは別 \\
+$\eta$ & 刻み（1歩の大きさ）。第1・4章の事後確率$\eta(x)$とは別 \\
+$k$、$x_0$ & 勾配降下と近接勾配法の反復の番号と初期値。$x_k$は$k$回更新した後の点 \\
+$t$、$T$、$x_1$ & 確率的な方法の反復の番号、総回数、初期値。$x_{t+1}=x_t-\eta g_t$ \\
+$g_t$、$u_t$ & 確率的な劣勾配と、その条件付き期待値。第3章の$g(\beta)$とは別 \\
+$(\mathcal G_t)$ & フィルトレーション。$\mathcal G_t$は$t$回目の更新までに得た情報 \\
+$D$、$G$ & 初期の距離の上界と、$g_t$の大きさの上界。第2章の$G=X\transp X$とは別 \\
+$h$、$F$ & 微分できなくてよい罰則の関数と、$F=f+h$ \\
+$X$、$y$、$\beta$、$C$ & 回帰の例での$n\times p$行列、応答、係数、$C=X\transp X/n$（第3章と同じ） \\
+$w_i\in\R^p$、$z_i$ & $i$番目の観測の説明変数（$X$の第$i$行）と、$\{-1,1\}$のラベル \\
+$\lambda$、$T_\lambda$ & 罰則の強さと軟しきい値（\cref{def:03-soft}）。添字つきの$T_\lambda$は反復数$T$とは別 \\
+$a$、$\sigma^2$、$\xi_t$ & 二次関数の曲率、勾配の雑音の分散、雑音 \\
+$\Sigma(x)$ & 1件の勾配の共分散行列 \\
+$\varepsilon$、$s$、$b$ & 目標の誤差、線分上の割合、1回に選ぶ件数 \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+この章で小さくするのは、主に\textbf{固定した学習用の標本の上の}損失の平均である。\cref{sec:05-sgd}以降の期待値は、特に断らない限り、\textbf{データを固定したうえで、どの観測を選ぶかなどのアルゴリズムの乱数について}とる。新しい1点についてのリスクは直接には扱わない。
+
+\section{同じ損失を、どう減らすか}\label{sec:05-why}
+
+第2章から第4章では、係数を選ぶ基準（目的関数）を決めた。最小二乗法や Ridge には閉じた式があるが、ロジスティック回帰や Lasso にはない。そこで、今の係数を少しずつ動かして目的関数を小さくする。この計算の手順を\emphx{最適化}（optimization）という。統計学で最尤推定量を数値的に求める計算と同じものである。機械学習では、データが非常に多いので、1回の計算の重さも問題になる。
+
+この章の問いは次のとおりである。\textbf{同じ損失を最小にするのに、データ全部の勾配を使う方法と、1件だけの勾配を使う方法では、何が違うのか。}
+
+勾配の逆向きに進む方法を\emphx{勾配降下法}（gradient descent）という。
+\begin{equation}\label{eq:05-gd}
+x_{k+1}=x_k-\eta\nabla f(x_k)\qquad(k=0,1,2,\dots).
+\end{equation}
+機械学習では刻み$\eta$を\emphx{学習率}（learning rate）ともよぶ。
+
+\begin{figure}[!htb]
+\centering
+\begin{tikzpicture}[x=11mm,y=11mm,>={Stealth[length=1.8mm]},font=\scriptsize]
+\draw[->,bkgray] (-7.3,0) -- (7.4,0) node[right,black]{$x^{(1)}$};
+\draw[->,bkgray] (0,-2.3) -- (0,2.4) node[above,black]{$x^{(2)}$};
+\foreach \r in {6.782,4.5,2.5,1.2}{\draw[bkblue!70] (0,0) ellipse (\r and {\r/3.1623});}
+\draw[bkred,thick] (-6.000,1.000) -- (-4.920,-0.800) -- (-4.034,0.640) -- (-3.308,-0.512) -- (-2.713,0.410) -- (-2.224,-0.328) -- (-1.824,0.262) -- (-1.496,-0.210) -- (-1.226,0.168) -- (-1.006,-0.134) -- (-0.825,0.107) -- (-0.676,-0.086) -- (-0.555,0.069) -- (-0.455,-0.055) -- (-0.373,0.044) -- (-0.306,-0.035) -- (-0.251,0.028) -- (-0.206,-0.023) -- (-0.169,0.018) -- (-0.138,-0.014) -- (-0.113,0.012);
+\fill[bkred] (-6,1) circle (1.8pt) node[above left]{$x_0$};
+\fill (0,0) circle (1.5pt) node[below right]{$x^*$};
+\end{tikzpicture}
+\caption{$f(x)=\frac12\{(x^{(1)})^2+10(x^{(2)})^2\}$の等高線と、$x_0=(-6,1)$、$\eta=0.18$の勾配降下の20歩。}\label{fig:05-zigzag}
+\end{figure}
+
+\cref{fig:05-zigzag}の関数では、縦の向きの曲がり方が横の向きの10倍強い。第2章の\cref{sec:02-why}で見た、相関の強い説明変数の残差平方和と同じ形である。1歩ごとに横の成分は$1-0.18=0.82$倍、縦の成分は$1-1.8=-0.8$倍になる。縦には谷を飛び越えてジグザグに進み、横にはゆっくりとしか進まない。刻みを大きくすれば横は速くなるが、縦の振れが大きくなる。この事情を、以下で一般の関数について調べる。
+
+\section{凸性と平滑さ}\label{sec:05-smooth}
+
+勾配降下は、今いる点の傾きしか見ない。それでも大域の最小点に近づけると言えるのは、傾きが遠くの情報ももっている場合である。凸関数がそうである（(K1)(K2)）。
+
+\begin{hodai}[接平面による下界]\label{lem:05-first}
+(H1) $f:\R^p\to\R$は凸で、すべての点で微分可能。このとき、すべての$x,y\in\R^p$で$f(y)\ge f(x)+\nabla f(x)\transp(y-x)$。\ \Shoumei
+\end{hodai}
+\begin{proof}
+$0<s\le1$に対し、(H1)の凸性から$f(x+s(y-x))\le(1-s)f(x)+sf(y)$、すなわち$\{f(x+s(y-x))-f(x)\}/s\le f(y)-f(x)$。$s\downarrow0$とすると、微分可能性と(K4)の連鎖律から左辺は$\nabla f(x)\transp(y-x)$に近づく。
+\end{proof}
+
+\noindent つまり微分可能な凸関数では、勾配は\cref{def:03-sub}の劣勾配である。$\nabla f(x)=0$なら$f(y)\ge f(x)$となり、(K2)の結論と合う。
+
+下からの評価だけでは、1歩進んだ先で値がどれだけ変わるか分からない。傾きが急に変わりうるなら、大きく進めない。そこで、傾きの変わり方に上限を置く。
+
+\begin{teigi}[$L$-平滑]\label{def:05-smooth}
+$L>0$とする。微分可能な$f:\R^p\to\R$が、すべての$x,y$で$\norm{\nabla f(x)-\nabla f(y)}\le L\norm{x-y}$をみたすとき、$f$は\emphx{$L$-平滑}（$L$-smooth）であるという。勾配が定数$L$でリプシッツ連続である、ということである。
+\end{teigi}
+
+\noindent $f(x)=x^2$は$|f'(x)-f'(y)|=2\abs{x-y}$なので$2$-平滑である。$f(x)=x^4$は何回でも微分できるが、$f'(x)=4x^3$の変化は遠くでいくらでも大きくなるので、$\R$全体ではどの$L$についても$L$-平滑でない。$f$が$C^2$級で、すべての点で$\norm{\nabla^2f(x)d}\le L\norm d$なら、$\nabla f(y)-\nabla f(x)=\int_0^1\nabla^2f(x+s(y-x))(y-x)\,\dd s$の各成分の積分に三角不等式を使って$L$-平滑が分かる。
+
+\begin{hodai}[降下補題]\label{lem:05-desc}
+(H1) $f:\R^p\to\R$は微分可能。(H2) $L>0$で、$f$は$L$-平滑。このとき、すべての$x,y\in\R^p$で
+\begin{equation}\label{eq:05-desc}
+f(y)\le f(x)+\nabla f(x)\transp(y-x)+\frac L2\norm{y-x}^2.
+\end{equation}
+凸性は要らない。\ \Shoumei
+\end{hodai}
+\noindent\textbf{方針}\quad 線分に沿って$f(y)-f(x)-\nabla f(x)\transp d=\int_0^1\{\nabla f(x+sd)-\nabla f(x)\}\transp d\,\dd s$と書き、中身を$Ls\norm d^2$で抑える。
+\begin{proof}
+$d=y-x$、$\varphi(s)=f(x+sd)$とおく。(H1)と(K4)の連鎖律より$\varphi'(s)=\nabla f(x+sd)\transp d$で、(H2)より$\varphi'$は連続である。微分積分学の基本定理から$f(y)-f(x)=\int_0^1\varphi'(s)\,\dd s$となり、$\nabla f(x)\transp d$を引けば方針の式を得る。被積分関数は、(K4)のコーシー・シュワルツの不等式と(H2)より$\norm{\nabla f(x+sd)-\nabla f(x)}\norm d\le Ls\norm d^2$以下である。$\int_0^1s\,\dd s=1/2$から\cref{eq:05-desc}が出る。
+\end{proof}
+
+\noindent\textbf{依存}：(K4)。\textbf{使われる場所}：\cref{thm:05-gd,thm:05-strong,thm:05-pg,prop:05-nonconvex}。
+
+\noindent たとえば$f(x)=x^2$（$L=2$）では$x^2+2x(y-x)+(y-x)^2=y^2$で、等号が成り立つ。
+
+\begin{hanrei}[(H2)を外す]\label{cex:05-desc}
+$f(x)=\frac23\abs x^{3/2}$とする。$f'(x)=\operatorname{sign}(x)\abs x^{1/2}$は連続で、(H1)は成り立つ。しかし$\abs{f'(y)-f'(0)}/\abs y=\abs y^{-1/2}$は$0$の近くで有界でない。どの$L>0$を選んでも、$x=0$、$0<y<(4/(3L))^2$では$\frac23y^{3/2}>\frac L2y^2$となり、\cref{eq:05-desc}が破れる。
+\end{hanrei}
+
+\cref{eq:05-desc}の右辺は$y$の二次関数で、その最小点は$y=x-\nabla f(x)/L$である。これが刻み$1/L$の勾配降下の1歩にあたる。代入すると
+\begin{equation}\label{eq:05-dec}
+f(x_{k+1})\le f(x_k)-\frac1{2L}\norm{\nabla f(x_k)}^2
+\end{equation}
+を得る。一般の刻み$\eta$では$f(x_{k+1})\le f(x_k)-\eta(1-L\eta/2)\norm{\nabla f(x_k)}^2$なので、$0<\eta<2/L$なら値は増えない。
+
+\section{勾配降下の速さ}\label{sec:05-gd}
+
+\subsection{凸関数の場合}
+
+\begin{teiri}[凸関数での勾配降下]\label{thm:05-gd}
+(H1) $f:\R^p\to\R$は$L$-平滑（$L>0$）。(H2) $f$は凸。(H3) $f$の最小点$x^*$が少なくとも1つ存在する。(H4) $x_0\in\R^p$から刻み$\eta=1/L$で\cref{eq:05-gd}を繰り返す。このとき、すべての整数$k\ge1$で
+\begin{equation}\label{eq:05-rate}
+f(x_k)-f^*\le\frac{L\norm{x_0-x^*}^2}{2k}.
+\end{equation}
+\ \Shoumei
+\end{teiri}
+\noindent\textbf{方針}\quad 1歩ごとに$f(x_{j+1})-f^*\le\frac L2(\norm{x_j-x^*}^2-\norm{x_{j+1}-x^*}^2)$を示し、$k$回分を足して、単調性から$k\{f(x_k)-f^*\}$で下から抑える。
+\begin{proof}
+$r_j=\norm{x_j-x^*}$、$\delta_j=f(x_j)-f^*$とおく。(H3)より$x^*$と$f^*$があり、$\delta_j\ge0$である。
+
+\textbf{1歩の評価}。(H4)より$x_{j+1}-x^*=(x_j-x^*)-\nabla f(x_j)/L$なので、2乗を展開して
+\[
+\frac L2(r_j^2-r_{j+1}^2)=\nabla f(x_j)\transp(x_j-x^*)-\frac1{2L}\norm{\nabla f(x_j)}^2.
+\]
+(H1)(H2)より\cref{lem:05-first}が使え、$f^*\ge f(x_j)+\nabla f(x_j)\transp(x^*-x_j)$、つまり第1項は$\delta_j$以上である。一方(H1)(H4)と\cref{eq:05-dec}より$\delta_{j+1}\le\delta_j-\norm{\nabla f(x_j)}^2/(2L)$。合わせて$\delta_{j+1}\le\frac L2(r_j^2-r_{j+1}^2)$。
+
+\textbf{和をとる}。$j=0,\dots,k-1$について足すと、右辺は隣どうしが打ち消し合い
+\[
+\sum_{j=1}^k\delta_j\le\frac L2(r_0^2-r_k^2)\le\frac L2r_0^2.
+\]
+\textbf{単調性}。\cref{eq:05-dec}より$\delta_{j+1}\le\delta_j$なので、$1\le j\le k$で$\delta_k\le\delta_j$。よって$k\delta_k\le\sum_{j=1}^k\delta_j\le\frac L2r_0^2$で、$k\ge1$で割れば主張になる。
+\end{proof}
+
+\noindent\textbf{依存}：\cref{lem:05-first,lem:05-desc}。\textbf{使われる場所}：\cref{thm:05-pgrate,sec:05-cost}。
+
+\noindent 最小点が複数あるときは、どの最小点を$x^*$に選んでも成り立つので、$x_0$に最も近いものを選ぶと上界が最も小さい。この定理が保証するのは関数の値の収束である。証明から距離$r_k$が増えないことも分かるが、$x_k$が特定の$x^*$に近づくとまでは、ここでは示していない。
+
+\begin{rei}\label{ex:05-gd}
+$f(x)=x^2/2$に対し、余裕をもって$L=2$とおく（$|f'(x)-f'(y)|=\abs{x-y}\le2\abs{x-y}$）。凸で$x^*=0$である。$x_0=1$、$\eta=1/2$なら$x_k=2^{-k}$で、$f(x_k)=4^{-k}/2$、上界は$1/k$である。
+\end{rei}
+
+\begin{hanrei}[(H2)を外す]\label{cex:05-gd}
+$f(x)=\cos x$とする。$|f'(x)-f'(y)|\le\abs{x-y}$なので$L=1$で(H1)、$x^*=\pi$、$f^*=-1$で(H3)が成り立つ。$x_0=0$、$\eta=1$とすると（(H4)）、$f'(0)=0$なので$x_k=0$のままで$f(x_k)-f^*=2$。$k=3$で上界は$\pi^2/6<2$となり、結論が破れる。
+\end{hanrei}
+
+\subsection{刻みが大きすぎるとき}
+
+\begin{meidai}[二次関数での発散]\label{prop:05-diverge}
+(H1) $f(x)=\frac L2x^2$（$x\in\R$、$L>0$）に\cref{eq:05-gd}を使う。(H2) $x_0\ne0$。(H3) $\eta>2/L$。このとき$\abs{x_k}=\abs{1-\eta L}^k\abs{x_0}\to\infty$。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(H1)より$x_{k+1}=(1-\eta L)x_k$で、$x_k=(1-\eta L)^kx_0$。(H3)より$1-\eta L<-1$なので絶対値は$1$より大きく、(H2)と合わせて発散する。
+\end{proof}
+
+\noindent $L=2$、$x_0=1$、$\eta=1.5$なら$x_k=(-2)^k$である。同じ式から、$0<\eta<2/L$では$\abs{1-\eta L}<1$で$x_k\to0$となる。
+
+\begin{hanrei}[(H3)を外す]\label{cex:05-diverge}
+$L=2$、$x_0=1$のまま$\eta=1=2/L$とすると、$x_k=(-1)^k$で、符号を変えながら同じ大きさにとどまる。
+\end{hanrei}
+
+\noindent 多変数の$f(x)=\frac12x\transp Ax$（$A$は正定値の対称行列）では、(K5)の固有ベクトルの座標に直すと、固有値$a_j$の成分が独立に$(1-\eta a_j)^k$倍される。最大固有値を$L$にとれば、その向きの成分が$0$でない初期値からは$\eta>2/L$で発散する。
+
+\subsection{強凸な関数の場合}
+
+$O(1/k)$では、誤差を$1/10$にするのに反復が10倍要る。\cref{ex:05-gd}の実際の減り方はずっと速い。この違いを説明するのが、関数がどの向きにも一定以上曲がっているという性質である。
+
+\begin{teigi}[$\mu$-強凸]\label{def:05-strong}
+$\mu>0$とする。微分可能な$f:\R^p\to\R$が、すべての$x,y$で$f(y)\ge f(x)+\nabla f(x)\transp(y-x)+\frac\mu2\norm{y-x}^2$をみたすとき、$f$は\emphx{$\mu$-強凸}（strongly convex）であるという。
+\end{teigi}
+
+\noindent これは$q(x)=f(x)-\frac\mu2\norm x^2$が\cref{lem:05-first}の不等式をみたすことと同じである。その不等式から$q$の凸性が出る。実際$m=(1-s)x+sy$での接平面を$x$と$y$で評価して重みをつけて足すと、1次の項が消えて$q(m)\le(1-s)q(x)+sq(y)$となる。よって強凸な関数は凸であり、$C^2$級なら(K2)より、$\nabla^2f-\mu I$がすべての点で半正定値であることと同値である。$f(x)=x^2$は$2$-強凸である。$f(x)=\sqrt{1+x^2}$は$f''>0$だが、$f''(x)=(1+x^2)^{-3/2}\to0$なので強凸でない。$L$-平滑かつ$\mu$-強凸なら、上下の評価を比べて$\mu\le L$である。
+
+\begin{teiri}[強凸な関数での線形収束]\label{thm:05-strong}
+(H1) $f:\R^p\to\R$は$L$-平滑。(H2) $f$は$\mu$-強凸（$0<\mu\le L$）。(H3) $x_0\in\R^p$から刻み$\eta=1/L$で\cref{eq:05-gd}を繰り返す。このとき最小点$x^*$はただ1つ存在し、すべての整数$k\ge0$で
+\[
+f(x_k)-f^*\le\Bigl(1-\frac\mu L\Bigr)^k\{f(x_0)-f^*\}.
+\]
+\ \Shoumei
+\end{teiri}
+\noindent\textbf{方針}\quad 強凸性の右辺を$y$について最小にして$\norm{\nabla f(x)}^2\ge2\mu\{f(x)-f^*\}$を得て、\cref{eq:05-dec}に入れる。
+\begin{proof}
+\textbf{存在と一意性}。(H2)を$x=0$で使うと$f(y)\ge f(0)-\norm{\nabla f(0)}\norm y+\frac\mu2\norm y^2$なので、$\norm y\to\infty$で$f(y)\to\infty$。(H1)より$f$は連続だから(K3)より最小点$x^*$がある。(H1)より$f$は$C^1$級で、(K2)より$\nabla f(x^*)=0$。すると(H2)から$f(y)\ge f^*+\frac\mu2\norm{y-x^*}^2$となり、ほかに最小点はない。
+
+\textbf{勾配と誤差}。(H2)の右辺は$y=x-\nabla f(x)/\mu$で最小値$f(x)-\norm{\nabla f(x)}^2/(2\mu)$をとる。左辺で$y=x^*$とすると$f^*\ge f(x)-\norm{\nabla f(x)}^2/(2\mu)$。
+
+\textbf{1歩}。(H1)(H3)と\cref{eq:05-dec}より$f(x_{k+1})-f^*\le f(x_k)-f^*-\frac\mu L\{f(x_k)-f^*\}$。$1-\mu/L\ge0$なので、これを$k$回繰り返せる。
+\end{proof}
+
+\noindent\textbf{依存}：\cref{lem:05-desc}、(K2)(K3)。\textbf{使われる場所}：\cref{sec:05-cost}。
+
+\noindent このように誤差が毎回一定の割合以下になる収束を\emphx{線形収束}（linear convergence）という。比$\kappa=L/\mu$を、この問題の\emphx{条件数}（condition number）という。$1-1/\kappa\le e^{-1/\kappa}$なので、誤差を初めの$\varepsilon$倍（$0<\varepsilon<1$）以下にするには$k\ge\kappa\log(1/\varepsilon)$で足りる。条件数は、必要な反復の回数の目安である。刻みの上限は最も急な向きの曲率$L$で決まり、進みの遅さは最も緩い向きの曲率$\mu$で決まるからである。
+
+\begin{rei}[Ridge と条件数]\label{ex:05-ridge}
+$f(\beta)=\frac1{2n}\norm{y-X\beta}^2+\frac\lambda2\norm\beta^2$（平均に$1/2$、切片なし、$\lambda>0$）を考える。\cref{def:02-ridge}の罰則の定数はこの$\lambda$の$n$倍である。ヘッセ行列は$C+\lambda I$なので、$C$の最大・最小固有値を$a_{\max},a_{\min}$とすると$\kappa=(a_{\max}+\lambda)/(a_{\min}+\lambda)$。$\lambda=0$で$X$の列が一次独立なら、これは(K5)の$X\transp X$の条件数に等しい。$a_{\max}=9$、$a_{\min}=1$なら率は$8/9$で、$\lambda=1$を加えると$\kappa=5$、率は$4/5$になる。ただし最小にする関数そのものも変わっている。
+\end{rei}
+
+\begin{hanrei}[(H2)を外す]\label{cex:05-strong}
+$f(x)=\abs x^3/3$（$\abs x\le1$）、$f(x)=x^2-\abs x+1/3$（$\abs x>1$）とする。$f'$の傾きは$0$以上$2$以下なので、$L=2$で(H1)をみたす凸関数である。$f(y)-f(0)=y^3/3<\frac\mu2y^2$が小さい$y>0$で起こるので、どの$\mu>0$でも強凸でない。$x_0=1$、$\eta=1/2$（(H3)）では$x_{k+1}=x_k(1-x_k/2)$で、$1/x_{k+1}-1/x_k=1/(2-x_k)\le1$。よって$x_k\ge1/(k+1)$、$f(x_k)\ge1/\{3(k+1)^3\}$となり、どんな$0<q<1$についても$q^kf(x_0)$をいつか超える。たとえば$\mu=1$とみなした上界$2^{-k}/3$を、$k=10$の実際の値$8.9\times10^{-4}$は上回る。
+\end{hanrei}
+
+\subsection{最小点がないとき}
+
+$\R$上の$f(x)=e^{-x}$は凸で下限は$0$だが、$f>0$なので最小点がない。この関数は$\R$全体では$L$-平滑でもないので、(H3)だけを外すためにロジスティック損失を使う。
+
+\begin{meidai}[最小点のないロジスティック損失]\label{prop:05-nomin}
+(H1) $f(x)=\log(1+e^{-x})$（$x\in\R$）。(H2) 任意の$x_0\in\R$から刻み$4$で勾配降下を行う。$f$は凸かつ$1/4$-平滑だが最小点をもたず、$x_k\to\infty$、$f(x_k)\to0$となる。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(H1)より$f'(x)=-1/(1+e^x)\in(-1,0)$、$f''(x)=e^x/(1+e^x)^2\in(0,1/4]$。よって(K2)より凸で、$1/4$-平滑である。$f>0$かつ$x\to\infty$で$f(x)\to0$なので最小点はない。(H2)より$x_{k+1}=x_k+4/(1+e^{x_k})>x_k$。上に有界なら有限の極限$c$をもち、両辺の極限から$4/(1+e^c)=0$となって矛盾する。よって$x_k\to\infty$で、$f(x_k)\to0$。
+\end{proof}
+
+\noindent これは、切片のない1変数のロジスティック回帰で、説明変数とラベルの積がすべて$1$の場合の平均損失である（\cref{prop:04-nll}）。多変数でも、完全分離されたデータでは最小点がない（\cref{prop:04-sep}）。このとき\cref{thm:05-gd}の(H3)がみたされず、$\norm{x_0-x^*}$が定まらないので、定理はそのままは使えない。上の例のように値が下限に近づくことはあるが、それは別に調べる必要がある。L2罰則を加えれば最小点が存在しうる（\cref{thm:04-ridge}）。
+
+ロジスティック損失の平均$\frac1n\sum_i\log(1+e^{-z_iw_i\transp x})$のヘッセ行列は、$\frac1n\sum_i\pi_i(1-\pi_i)w_iw_i\transp$（$\pi_i\in(0,1)$は予測確率）である（\cref{sec:04-newton}）。$\pi_i(1-\pi_i)\le1/4$なので、$C=X\transp X/n$の最大固有値の$1/4$を$L$にとれる。\cref{cex:04-newton}の切片だけの例では$L=1/4$で、刻み$4$の勾配降下は$x_{k+1}=x_k-4(\pi-\frac12)$となり、ニュートン法と違って値を増やさない。
+
+\subsection{加速法と下界}
+
+\begin{teiri}[加速勾配法と1次の方法の下界]\label{thm:05-acc}
+(H1) $f:\R^p\to\R$は凸かつ$L$-平滑で、最小点$x^*$が存在する。
+\begin{enumerate}[label=(\alph*),leftmargin=*,nosep]
+\item 勾配降下の点を直前の移動の向きに少し先へ進めた点で次の勾配を測る方法（ネステロフの加速勾配法）では、$k$回の更新の後の誤差が$2L\norm{x_0-x^*}^2/(k+1)^2$以下になる。さらに$\mu$-強凸なら、別の係数の更新で誤差は$\frac{\mu+L}2\norm{x_0-x^*}^2e^{-k/\sqrt\kappa}$以下になる。
+\item (H2) 方法は原点から出発し、各点をそれまでに得た勾配の張る部分空間から選ぶ。(H3) 調べる点の個数$m$が$m\le(p-1)/2$。このとき、そのようなすべての方法に対して、最初の$m$個の点での誤差の最小値が$\frac{3L}{32}\norm{x_0-x^*}^2/(m+1)^2$以上となる(H1)の関数が存在する。
+\end{enumerate}
+\ \Inyou
+\end{teiri}
+
+\noindent 出典は\cite{bubeck2015}（arXiv 版の定理3.14、3.18、3.19）で、添字をこの章の数え方に直した。原典は最小点の存在を式の中で前提にしている。係数の決め方と証明は原典にある。$O(1/k^2)$は、次元が反復数に比べて大きい範囲では、この種の方法の限界でもある。(H3)の外、たとえば1変数の二次関数では、刻み$1/L$の1歩で最小点に着く。
+
+\subsection{凸でない関数}
+
+\begin{meidai}[勾配の大きさ]\label{prop:05-nonconvex}
+(H1) $f:\R^p\to\R$は$L$-平滑。(H2) ある実数$f_{\mathrm{low}}$があって、すべての$x$で$f(x)\ge f_{\mathrm{low}}$。(H3) 刻み$1/L$の勾配降下。このとき$k\ge1$で$\min_{0\le j<k}\norm{\nabla f(x_j)}^2\le2L\{f(x_0)-f_{\mathrm{low}}\}/k$。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(H1)(H3)より\cref{eq:05-dec}が成り立つ。$j=0,\dots,k-1$で足すと$\frac1{2L}\sum_{j<k}\norm{\nabla f(x_j)}^2\le f(x_0)-f(x_k)\le f(x_0)-f_{\mathrm{low}}$（(H2)）。左辺の和は最小値の$k$倍以上である。
+\end{proof}
+
+\noindent $O(1/k)$で減るのは勾配のノルムの\textbf{2乗}の、それまでの最小値である。$f(x)=\cos x$、$x_0=\pi/2$なら$k=1$で左辺$1$、右辺$2$である。この命題から、大域の最小点に近づくかどうかは分からない。\cref{cex:05-gd}では勾配は初めから$0$である。
+
+\begin{hanrei}[(H2)を外す]\label{cex:05-nonconvex}
+$f(x)=x$は勾配が一定なので$L=1$とおけて(H1)をみたし、(H3)で進めると勾配の大きさはいつまでも$1$である。下に有界でないので、上界の右辺も定まらない。
+\end{hanrei}
+
+\section{近接勾配法}\label{sec:05-prox}
+
+Lasso の目的関数\cref{eq:03-obj}は、$f(\beta)=\frac1{2n}\norm{y-X\beta}^2$と$h(\beta)=\lambda\norm\beta_1$の和である。$h$は折れ曲がっていて勾配がない。$f(x)=\abs x$に劣勾配$\operatorname{sign}(x)$で刻み$0.1$の更新をすると、$x_0=0.05$からは$0.05$と$-0.05$を往復して$0$に着かない。そこで、$h$の部分は1次近似せずにそのまま扱う。
+
+\begin{teigi}[近接作用素]\label{def:05-prox}
+$\eta>0$と関数$h:\R^p\to\R$に対し、
+\[
+\operatorname{prox}_{\eta h}(v)=\operatorname*{arg\,min}_{x\in\R^p}\Bigl\{h(x)+\frac1{2\eta}\norm{x-v}^2\Bigr\}
+\]
+を$h$の\emphx{近接作用素}（proximal operator）という。
+\end{teigi}
+
+\noindent 「$v$の近くにとどまりながら$h$を小さくする点」である。$h(x)=\frac12\norm x^2$なら、微分して$0$とおくと$\operatorname{prox}_{\eta h}(v)=v/(1+\eta)$になる。$h$そのものの最小点を返す写像は、近接作用素とは別のものである。
+
+\begin{teiri}[近接作用素の存在と一意性]\label{thm:05-prox}
+(H1) $h:\R^p\to\R$は連続。(H2) $h$は凸。(H3) $\eta>0$、$v\in\R^p$。このとき$\varphi(x)=h(x)+\frac1{2\eta}\norm{x-v}^2$の最小点はただ1つ存在する。\ \Shoumei
+\end{teiri}
+\noindent\textbf{方針}\quad 半径$1$の球面上での$h$の減り方$M$から、遠くでの下界$h(v+re)\ge h(v)-rM$を作る。一意性は中点での減少$\norm{x-y}^2/(8\eta)$による。
+\begin{proof}
+\textbf{存在}。(H1)より、単位球面上の連続関数$e\mapsto h(v)-h(v+e)$は有界で、その上界$M\ge0$がとれる。$r\ge1$、$\norm e=1$とする。$v+e=(1-\frac1r)v+\frac1r(v+re)$なので、(H2)より$h(v+e)\le(1-\frac1r)h(v)+\frac1rh(v+re)$。整理すると$h(v+re)\ge h(v)-r\{h(v)-h(v+e)\}\ge h(v)-rM$。よって$\varphi(v+re)\ge h(v)-rM+r^2/(2\eta)$で、(H3)より$r\to\infty$で$\infty$に行く。(H1)と(K3)から最小点がある。
+
+\textbf{一意性}。$x,y$がともに最小点なら、中点$m=(x+y)/2$で、展開により$\norm{m-v}^2=\frac12(\norm{x-v}^2+\norm{y-v}^2)-\frac14\norm{x-y}^2$。(H2)と合わせて$\varphi(m)\le\frac12\{\varphi(x)+\varphi(y)\}-\frac1{8\eta}\norm{x-y}^2$。最小性に反しないためには$x=y$でなければならない。
+\end{proof}
+
+\noindent\textbf{依存}：(K3)。\textbf{使われる場所}：\cref{thm:05-pg}。$\R^p$全体で有限の値をとる凸関数は実は連続だが、ここでは(H1)として置いた。$+\infty$の値を許す一般化は\cite{bubeck2015}などで扱われる。
+
+\noindent $h(x)=-x$、$\eta=1$、$v=0$では、$h$は下に有界でないが$\varphi(x)=x^2/2-x$の最小点は$x=1$の1つである。
+
+\begin{hanrei}[(H2)を外す]\label{cex:05-prox}
+$h(x)=-\abs x$、$\eta=1$、$v=0$とする（(H1)(H3)は成り立つ）。$\varphi(x)=\frac12(\abs x-1)^2-\frac12$なので、最小点は$1$と$-1$の2つある。壊れるのは一意性である。
+\end{hanrei}
+
+\begin{meidai}[$\ell_1$ノルムの近接作用素]\label{prop:05-soft}
+(H1) $h(x)=\lambda\norm x_1$、$\lambda>0$、$\eta>0$。このとき$\operatorname{prox}_{\eta h}(v)$の第$j$成分は$T_{\eta\lambda}(v_j)$である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$\varphi$は成分ごとの和$\sum_j\{\frac1{2\eta}x_j^2-\frac{v_j}\eta x_j+\lambda\abs{x_j}\}+$定数に分かれる。各項は\cref{lem:03-one}の$\frac a2t^2-zt+\lambda\abs t$で$a=1/\eta$、$z=v_j/\eta$としたもので、(H1)よりその仮定をみたす。最小点は$T_\lambda(v_j/\eta)\cdot\eta=\operatorname{sign}(v_j)(\abs{v_j}-\eta\lambda)_+=T_{\eta\lambda}(v_j)$である。
+\end{proof}
+
+\noindent $\eta=1/2$、$\lambda=1$、$v=(2,-0.3)\transp$なら$(1.5,0)\transp$である。しきい値は$\lambda$そのものでなく$\eta\lambda$になる。
+
+\begin{teiri}[近接勾配法の1歩]\label{thm:05-pg}
+(H1) $f:\R^p\to\R$は$L$-平滑。(H2) $h:\R^p\to\R$は連続な凸関数。(H3) $F=f+h$に対し
+\begin{equation}\label{eq:05-pg}
+x_{k+1}=\operatorname{prox}_{h/L}\bigl(x_k-\nabla f(x_k)/L\bigr)
+\end{equation}
+と更新する。このとき$F(x_{k+1})\le F(x_k)$。さらに(H4) $h(x)=\lambda\norm x_1$（$\lambda>0$）なら$F(x_k)-F(x_{k+1})\ge\frac L2\norm{x_{k+1}-x_k}^2$。\ \Shoumei
+\end{teiri}
+\noindent\textbf{方針}\quad 上界の関数$Q_k(x)=f(x_k)+\nabla f(x_k)\transp(x-x_k)+\frac L2\norm{x-x_k}^2+h(x)$をはさみ、$F(x_{k+1})\le Q_k(x_{k+1})\le Q_k(x_k)=F(x_k)$とする。
+\begin{proof}
+平方完成すると$Q_k(x)=h(x)+\frac L2\norm{x-(x_k-\nabla f(x_k)/L)}^2+$定数なので、(H2)(H3)と\cref{thm:05-prox}より$x_{k+1}$は$Q_k$のただ1つの最小点である。(H1)と\cref{lem:05-desc}より$F\le Q_k$で、$x_k$では等しい。よって方針の不等式が成り立つ。(H4)のもとでは、$Q_k$は\cref{prop:05-soft}の証明と同じく成分ごとに\cref{lem:03-one}（$a=L$）の形なので、$Q_k(x_k)-Q_k(x_{k+1})\ge\frac L2\norm{x_{k+1}-x_k}^2$である。
+\end{proof}
+
+\noindent\textbf{依存}：\cref{lem:05-desc,thm:05-prox}、\cref{lem:03-one}。\textbf{使われる場所}：\cref{thm:05-pgrate}。
+
+\noindent この方法を\emphx{近接勾配法}（proximal gradient method）といい、$\ell_1$ノルムの場合は ISTA ともよばれる\cite{beck2009}。Lasso では$f$のヘッセ行列が$C$なので、$L$を$C$の最大固有値以上にとれば(H1)〜(H4)がみたされる。1歩で全成分を同時に更新でき、各成分は$T_{\lambda/L}\bigl(x_k^{(j)}+(X\transp(y-Xx_k))_j/(nL)\bigr)$になる。
+
+\begin{rei}\label{ex:05-pg}
+\cref{reidai:03-kkt}の$C$（最大固有値$1.5$）、$c=(3,5/2)\transp$、$\lambda=1$で、$L=2$として原点から始める。$x_1=T_{1/2}((1.5,1.25))=(1,0.75)$。次の勾配の逆向きは$c-Cx_1=(1.625,1.25)$で、$x_2=T_{1/2}((1.8125,1.375))=(1.3125,0.875)$。$F(x)-F(0)$は$-1.969$、$-2.119$と減る。
+\end{rei}
+
+\begin{hanrei}[(H3)の刻みを外す]\label{cex:05-pg}
+\cref{cex:03-cd}と同じ、$C$の成分がすべて$1$、$c=(3,3,3)\transp$、$\lambda=1$とする。$L=3$で(H1)(H2)(H4)は成り立つ。刻みを$1/3$でなく$1$にすると、原点からの1歩は$(2,2,2)$で、$F$は$6$増える。刻み$1/3$なら$(2/3,2/3,2/3)$で、$F(x_1)-F(0)=-6+2+2=-2$と減る。
+\end{hanrei}
+
+\begin{teiri}[近接勾配法の速さ]\label{thm:05-pgrate}
+(H1)〜(H3)は\cref{thm:05-pg}と同じ。(H4) $f$は凸。(H5) $F$の最小点$x^*$が存在する。このとき$k\ge1$で$F(x_k)-F(x^*)\le L\norm{x_0-x^*}^2/(2k)$。\ \Houshin
+\end{teiri}
+\noindent\textbf{方針}\quad $x^+=x_{k+1}$、$v=x_k-\nabla f(x_k)/L$とおく。鍵は$u=L(v-x^+)\in\partial h(x^+)$である。これを使うと$h(x^*)\ge h(x^+)+u\transp(x^*-x^+)$、(H4)より$f(x^*)\ge f(x_k)+\nabla f(x_k)\transp(x^*-x_k)$、(H1)より$f(x^+)\le f(x_k)+\nabla f(x_k)\transp(x^+-x_k)+\frac L2\norm{x^+-x_k}^2$。$\nabla f(x_k)+u=L(x_k-x^+)$に注意して合わせると
+\[
+F(x^+)-F(x^*)\le L(x_k-x^+)\transp(x_k-x^*)-\tfrac L2\norm{x_k-x^+}^2=\tfrac L2\bigl(\norm{x_k-x^*}^2-\norm{x^+-x^*}^2\bigr).
+\]
+あとは\cref{thm:05-gd}と同じく和をとり、\cref{thm:05-pg}の単調性を使う。省いた段は、$u\in\partial h(x^+)$の証明である（$h$が$\ell_1$ノルムなら\cref{lem:03-one}の証明の$u$から出る）。全体は\cite{bubeck2015}の5.1節と\cite{beck2009}を参照。
+
+\section{確率的劣勾配法}\label{sec:05-sgd}
+
+\subsection{平均反復の上界}
+
+目的関数が$n$件の損失の平均$f(x)=\frac1n\sum_{i=1}^nf_i(x)$のとき、勾配を1回計算するには$n$件すべてを見る必要がある。$n=10^6$なら重い。そこで、無作為に選んだ1件の勾配$\nabla f_i(x)$で代用する。これを\emphx{確率的勾配降下法}（stochastic gradient descent、SGD）という。微分できない関数にも使えるように、劣勾配で定式化する。
+
+無作為な勾配$g_t$が「偏っていない」とは、それまでの経過を知ったうえで平均すると正しい劣勾配になる、という意味である。経過を表すのがフィルトレーション$(\mathcal G_t)_{t\ge0}$（(K6)）で、$\mathcal G_t$は$g_1,\dots,g_t$を見た後の情報である。
+
+\begin{teiri}[確率的劣勾配法]\label{thm:05-sgd}
+(H1) $f:\R^p\to\R$は連続な凸関数で、最小点$x^*$が存在する。$x_1\in\R^p$は定数で$\norm{x_1-x^*}\le D$（$D>0$）。$T\ge1$は定数。(H2) $(\mathcal G_t)_{0\le t\le T}$はフィルトレーションで、各$g_t$は$\mathcal G_t$-可測な$\R^p$値の確率変数。射影をせずに$x_{t+1}=x_t-\eta g_t$（$t=1,\dots,T$、$\eta>0$は定数）と更新する。(H3) 各$t$で$\E\norm{g_t}^2\le G^2$（$G>0$）。(H4) 各$t$で$u_t=\E[g_t\mid\mathcal G_{t-1}]$が、ほとんど確実に$u_t\in\partial f(x_t)$をみたす。このとき$\bar x_T=\frac1T\sum_{t=1}^Tx_t$について
+\[
+\E f(\bar x_T)-f^*\le\frac{D^2}{2\eta T}+\frac{\eta G^2}2.
+\]
+特に$\eta=D/(G\sqrt T)$なら$\E f(\bar x_T)-f^*\le DG/\sqrt T$。\ \Shoumei
+\end{teiri}
+\noindent\textbf{方針}\quad $\norm{x_{t+1}-x^*}^2=\norm{x_t-x^*}^2-2\eta g_t\transp(x_t-x^*)+\eta^2\norm{g_t}^2$の期待値をとり、交差項を$\E[g_t\transp(x_t-x^*)]=\E[u_t\transp(x_t-x^*)]\ge\E[f(x_t)-f^*]$と評価する。
+\begin{proof}
+$d_t=x_t-x^*$とおく。
+
+\textbf{可測性と可積分性}。$x_1$は定数である。$x_t$が$\mathcal G_{t-1}$-可測なら、(H2)より$x_{t+1}=x_t-\eta g_t$は$\mathcal G_t$-可測である。(H3)より各$g_t$は2乗可積分で、$x_t=x_1-\eta\sum_{j<t}g_j$は有限和だから2乗可積分である。よって$\abs{g_t\transp d_t}\le\frac12(\norm{g_t}^2+\norm{d_t}^2)$も可積分で、(K5)の条件付き期待値と取り出しが使える。
+
+\textbf{交差項}。(K5)より、成分ごとに$\E[g_t\transp d_t]=\E[\E[g_t\transp d_t\mid\mathcal G_{t-1}]]=\E[u_t\transp d_t]$で、$u_t\transp d_t$は可積分である。(H4)と劣勾配の定義から$f(x^*)\ge f(x_t)+u_t\transp(x^*-x_t)$、すなわち$0\le f(x_t)-f^*\le u_t\transp d_t$（a.s.）。(H1)の連続性より$f(x_t)$は確率変数で、この挟み込みから可積分である。
+
+\textbf{和}。方針の展開の期待値をとると、(H3)と合わせて
+\[
+2\eta\,\E[f(x_t)-f^*]\le\E\norm{d_t}^2-\E\norm{d_{t+1}}^2+\eta^2G^2.
+\]
+$t=1,\dots,T$で足し、$-\E\norm{d_{T+1}}^2\le0$と(H1)の$\norm{d_1}\le D$を使うと$\sum_{t=1}^T\E[f(x_t)-f^*]\le D^2/(2\eta)+T\eta G^2/2$。
+
+\textbf{平均}。(H1)の凸性を帰納的に使うと$f(\bar x_T)\le\frac1T\sum_tf(x_t)$（$T$個の平均は、$T-1$個の平均と$x_T$を$(T-1):1$に混ぜた点）。$f(\bar x_T)-f^*\ge0$なので左辺も可積分である。有限和なので期待値と和は交換でき、最初の不等式を得る。$\eta=D/(G\sqrt T)$を代入すると2項がともに$DG/(2\sqrt T)$になる。
+\end{proof}
+
+\noindent\textbf{依存}：(K5)(K6)、\cref{def:03-sub}。\textbf{使われる場所}：\cref{thm:05-ssgd,sec:05-cost}。
+
+\noindent 平均に入るのは$x_1,\dots,x_T$で、最後の更新後の$x_{T+1}$ではない。保証されるのは期待値であり、個々の実行が上界を超えることはありうる。刻みは$T$に依存するので、反復の回数を先に決めておく形である。$D$と$G$は実際には分からないことが多い。射影つきの形は\cite{bubeck2015,shalev2014}にある。
+
+\begin{rei}\label{ex:05-sgd}
+$f(x)=\abs x$、$x_1=1$、$g_t=\operatorname{sign}(x_t)+\xi_t$（$\xi_t$は独立に確率$1/2$で$\pm1$）、$\mathcal G_t=\sigma(\xi_1,\dots,\xi_t)$とする。$D=1$、$\E g_t^2\le2$なので$G=\sqrt2$。(K5)の独立性補題より$u_t=\operatorname{sign}(x_t)\in\partial f(x_t)$。$T=200$なら上界は$\sqrt2/\sqrt{200}=0.1$である。
+\end{rei}
+
+\begin{hanrei}[(H4)を外す]\label{cex:05-sgd}
+$f(x)=\abs x$、$x_1=1$、$D=G=1$、$T=100$とし、$g_t=-1$（定数）とする。(H1)〜(H3)は成り立つが、$x_t\ge1$で正しい劣勾配は$1$である。$\eta=0.1$で$x_t=1+0.1(t-1)$、$\bar x_{100}=5.95$となり、誤差$5.95$は上界$0.1$を超える。
+\end{hanrei}
+
+\subsection{1件や小さい束の勾配が不偏になる条件}
+
+\begin{meidai}[無作為な抽出]\label{prop:05-sample}
+(H1) $f=\frac1n\sum_{i=1}^nf_i$で、各$f_i:\R^p\to\R$は凸。各$i$について可測な写像$\gamma_i$で$\gamma_i(x)\in\partial f_i(x)$となるものを決めておく。(H2) $x_t$は$\mathcal G_{t-1}$-可測。(H3) 番号の組$(I_{t,1},\dots,I_{t,b})$は$\mathcal G_{t-1}$と独立で、各$i$について、組の中に$i$が現れる回数$N_i$の期待値が$b/n$。(H4) $g_t=\frac1b\sum_{l=1}^b\gamma_{I_{t,l}}(x_t)$は可積分。このとき$\E[g_t\mid\mathcal G_{t-1}]=\frac1n\sum_i\gamma_i(x_t)\in\partial f(x_t)$（a.s.）。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(H2)〜(H4)は(K5)の独立性補題の仮定である。固定した$x$では$\E\bigl[\frac1b\sum_iN_i\gamma_i(x)\bigr]=\frac1n\sum_i\gamma_i(x)$。(H1)の劣勾配の不等式を$i$について平均すると、平均が$f$の劣勾配になる。
+\end{proof}
+
+\noindent $b$件の組を\emphx{ミニバッチ}（mini-batch）という。毎回独立に一様に1件を選ぶ方法（復元抽出）も、毎回あらためて$b$個の相異なる番号を一様に選ぶ方法（1回の中では非復元）も(H3)をみたす。固定した$x$での1件の勾配の共分散を$\Sigma(x)$とすると、束の平均の共分散は、復元抽出なら$\Sigma(x)/b$、$b$個を非復元で選ぶなら$\frac{n-b}{n-1}\cdot\frac{\Sigma(x)}b$である（\cref{enshu:05-B3}）。
+
+\begin{hanrei}[(H3)を外す：並べ替えて1周する]\label{cex:05-shuffle}
+$f_1(x)=\frac12(x-1)^2$、$f_2(x)=\frac12(x+1)^2$、$f(x)=\frac12(x^2+1)$とする。2つの順序を確率$1/2$で選び、$I_1$、$I_2$の順に使う。$\mathcal G_1=\sigma(I_1)$とすると、$I_2$は$I_1$で決まり独立でない。(H1)(H2)(H4)は成り立つ。$I_1=1$のとき$\E[g_2\mid\mathcal G_1]=x_2+1\ne x_2=f'(x_2)$である。条件をつけなければ$I_2$は一様だが、\cref{thm:05-sgd}が使う条件付きの不偏性は成り立たない。これは、この方法の性能が悪いという意味ではない。
+\end{hanrei}
+
+\noindent 毎回、母集団から新しい観測を独立に1件ずつ取って1度だけ使うなら、$f$をリスク$R$（新しい1点についての平均）とした同じ形になる。このとき期待値は、使う観測の列全体についてとる。同じ観測を2度使ってリスクを目標にする場合は、(H3)の独立性が崩れる。
+
+\subsection{強凸な場合と、減る刻み}
+
+\begin{teiri}[強凸な関数での SGD]\label{thm:05-ssgd}
+(H1) $K\subset\R^p$は空でない有界閉凸集合、$x_1\in K$は定数。(H2) $f$は$K$上で連続で、ある$\mu>0$により、すべての$x,y\in K$と以下の$u=u_t$（$x=x_t$）で$f(y)\ge f(x)+u\transp(y-x)+\frac\mu2\norm{y-x}^2$。(H3) $x_{t+1}=\Pi_K(x_t-\eta_tg_t)$、$\eta_t=2/\{\mu(t+1)\}$。$\Pi_K$は$K$の最も近い点への射影。(H4) 可測性、$\E\norm{g_t}^2\le G^2$、$u_t=\E[g_t\mid\mathcal G_{t-1}]$は\cref{thm:05-sgd}と同じ。このとき$K$上の最小点$x^*$と$\tilde x_T=\sum_{t=1}^T\frac{2t}{T(T+1)}x_t$について$\E f(\tilde x_T)-f(x^*)\le2G^2/\{\mu(T+1)\}$。\ \Houshin
+\end{teiri}
+\noindent\textbf{方針}\quad $r_t=\E\norm{x_t-x^*}^2$とする。射影で距離が増えないことと(H2)から
+\[
+\E[f(x_t)-f(x^*)]\le\frac{\eta_tG^2}2+\Bigl(\frac1{2\eta_t}-\frac\mu2\Bigr)r_t-\frac{r_{t+1}}{2\eta_t}.
+\]
+$\eta_t$を入れて$t$を掛けると$t\,\E[f(x_t)-f(x^*)]\le\frac{G^2}\mu+\frac\mu4\{t(t-1)r_t-t(t+1)r_{t+1}\}$となり、和が打ち消し合う。省いた段は、射影の存在と$\norm{\Pi_K(y)-x^*}\le\norm{y-x^*}$、重みつき平均への凸性の適用である\cite{bubeck2015}（arXiv 版の定理3.9、6.2）。$\R^p$全体で強凸な関数は遠くで勾配がいくらでも大きくなるので、有界な$K$を置いた。
+
+\begin{teiri}[減る刻みでの概収束]\label{thm:05-rm}
+(H1) $f:\R^p\to\R$は連続な凸関数で、最小点は$x^*$ただ1つ。$x_1$は定数。(H2) 可測性と条件付きの不偏性は\cref{thm:05-sgd}の(H2)(H4)と同じで、すべての$t\ge1$で成り立つ。(H3) $\E[\norm{g_t}^2\mid\mathcal G_{t-1}]\le G^2$（a.s.）。(H4) 刻み$\eta_t>0$は定数列で$\sum_t\eta_t=\infty$、$\sum_t\eta_t^2<\infty$。このとき$x_{t+1}=x_t-\eta_tg_t$は$x^*$に概収束する。\ \Houshin
+\end{teiri}
+\noindent\textbf{方針}\quad $Z_t=\norm{x_t-x^*}^2$とすると$\E[Z_{t+1}\mid\mathcal G_{t-1}]\le Z_t-2\eta_t\{f(x_t)-f^*\}+\eta_t^2G^2$。$W_t=Z_t+\sum_{j<t}2\eta_j\{f(x_j)-f^*\}+\sum_{j\ge t}\eta_j^2G^2$は非負の優マルチンゲールなので、(K6)より概収束する。ここから$Z_t$が収束し、$\sum_t\eta_t\{f(x_t)-f^*\}<\infty$となる。$Z_t$の極限が正なら、$x_t$は$x^*$を含まない有界閉な環状領域にとどまり、そこで$f-f^*$は正の最小値をもつので$\sum\eta_t=\infty$に反する。省いた段は$W_t$の可積分性と適合性の確認である。同じ議論は PR3 の演習3.18にある。
+
+\noindent (H4)はロビンスとモンローの条件とよばれる\cite{robbins1951}。$\sum\eta_t=\infty$は遠くの点まで届くために、$\sum\eta_t^2<\infty$は雑音の積み重なりを抑えるために使う。原論文が示したのは平均2乗の意味の収束で、上のような優マルチンゲールによる議論は\cite{robbins1971}の系統である。
+
+\section{刻み一定の SGD のゆらぎ}\label{sec:05-const}
+
+\subsection{定常分散}
+
+刻みを減らさずに SGD を続けると何が起こるかを、最も簡単な二次関数で計算する。
+
+\begin{teiri}[刻み一定の SGD の定常分散]\label{thm:05-const}
+(H1) $f(x)=\frac a2x^2$（$a>0$）に対し$g_t=ax_t+\xi_t$、$x_{t+1}=x_t-\eta g_t$。$x_1$は定数。(H2) $\xi_1,\xi_2,\dots$は独立同分布で$\E\xi_t=0$、$\Var\xi_t=\sigma^2>0$。(H3) $0<\eta<2/a$。$\rho=1-\eta a$とおく。
+\begin{enumerate}[label=(\alph*),leftmargin=*,nosep]
+\item $\E x_t=\rho^{t-1}x_1\to0$、$\Var x_t\to V_\infty:=\dfrac{\eta\sigma^2}{a(2-\eta a)}$。
+\item この更新の定常分布（$x_t$がそれに従えば$x_{t+1}$も従う分布）で平均$0$、分散$V_\infty$のものが存在する。
+\item $x_t$は$0$に確率収束しない。
+\end{enumerate}
+\ \Shoumei
+\end{teiri}
+\noindent\textbf{方針}\quad $x_{t+1}=\rho x_t-\eta\xi_t$から$V_{t+1}=\rho^2V_t+\eta^2\sigma^2$。その不動点は$\eta^2\sigma^2/(1-\rho^2)$。
+\begin{proof}
+(a) (H1)より$x_t=\rho^{t-1}x_1-\eta\sum_{j=1}^{t-1}\rho^{t-1-j}\xi_j$。(H2)より平均は$\rho^{t-1}x_1$、分散は$V_t=\eta^2\sigma^2\sum_{i=0}^{t-2}\rho^{2i}$。(H3)より$\abs\rho<1$なので、等比級数の和は$\eta^2\sigma^2/(1-\rho^2)$に収束し、$1-\rho^2=\eta a(2-\eta a)$である。
+
+(b) 同じ分布の独立な列$\zeta_0,\zeta_1,\dots$をとり、$S_m=-\eta\sum_{i=0}^{m-1}\rho^i\zeta_i$とする。$m<m'$で$\E(S_{m'}-S_m)^2\le\eta^2\sigma^2\rho^{2m}/(1-\rho^2)$なので、(K8)より$L^2$の極限$S$があり、$\E S=0$、$\Var S=V_\infty$。$S$と独立な同じ分布の$\zeta$に対し、$\rho S_m-\eta\zeta$は$S_{m+1}$と同じ分布をもつ。両辺の$L^2$極限をとると、$\rho S-\eta\zeta$は$S$と同じ分布をもつ。
+
+(c) $x_t\to0$（確率収束）と仮定すると、$\eta\xi_t=\rho x_t-x_{t+1}\to0$（確率収束）。しかし$\Prob(\abs{\eta\xi_t}>c)$は(H2)より$t$によらず、$\sigma^2>0$なのである$c>0$で正である。矛盾する。
+\end{proof}
+
+\noindent\textbf{依存}：(K8)。\textbf{使われる場所}：この節の残りと\cref{enshu:05-D1}。
+
+\noindent $a=1$、$\sigma^2=1$、$\eta=0.5$なら$V_\infty=0.5/1.5=1/3$である。$\eta$が小さいとき$V_\infty$はほぼ$\eta$に比例する。刻みを小さくするとゆらぎは減るが、初期値の影響が消えるのも遅くなる（\cref{fig:05-sgd}）。
+
+\begin{hanrei}[(H2)の$\sigma^2>0$を外す]\label{cex:05-const}
+$\sigma^2=0$、すなわち$\xi_t=0$とする（(H1)(H3)は成り立つ）。これは通常の勾配降下で、$x_t=\rho^{t-1}x_1\to0$となり(c)が破れる。すべての$f_i$が同じ点で最小になる（データを完全に当てはめられる）場合がこれにあたる。
+\end{hanrei}
+
+\begin{figure}[!htb]
+\centering
+\begin{tikzpicture}[x=13mm,y=13mm,font=\scriptsize]
+\foreach \r in {1,2,3}{\draw[bkblue!40] (0,0) circle (\r);}
+\draw[bkblue,thick] (3,2) -- (0,0);
+\draw[bkred] (3.00,2.00) -- (2.33,1.93) -- (2.20,1.86) -- (2.10,1.36) -- (1.56,0.93) -- (1.55,1.01) -- (1.54,1.09) -- (1.08,1.15) -- (1.15,1.20) -- (0.75,0.80) -- (0.86,0.90) -- (0.96,0.99) -- (0.59,0.62) -- (0.73,0.75) -- (0.39,0.41) -- (0.56,0.13) -- (0.25,-0.12) -- (-0.01,0.12) -- (0.21,-0.12) -- (-0.04,-0.33) -- (-0.26,-0.05) -- (-0.45,0.18) -- (-0.16,-0.07) -- (-0.36,0.16) -- (-0.08,0.36) -- (0.16,0.08) -- (-0.09,-0.15) -- (0.15,0.10) -- (0.35,-0.14) -- (0.52,0.10) -- (0.67,-0.14) -- (0.34,0.11) -- (0.52,0.32) -- (0.22,0.04) -- (-0.04,-0.19) -- (-0.26,0.07) -- (-0.45,-0.17) -- (-0.15,0.08) -- (0.09,-0.16) -- (0.30,-0.36) -- (0.03,-0.08) -- (0.25,-0.29) -- (-0.01,-0.47) -- (0.22,-0.63) -- (0.41,-0.76) -- (0.12,-0.42) -- (-0.12,-0.58) -- (0.12,-0.72) -- (0.33,-0.39) -- (0.05,-0.55);
+\fill (3,2) circle (1.6pt) node[above right]{$x_1$};
+\node[bkblue,anchor=west] at (3.4,0.6) {勾配降下};
+\node[bkred,anchor=west] at (3.4,0) {刻み一定の SGD};
+\end{tikzpicture}
+\caption{$f(x)=\frac12\norm x^2$で、各成分に独立な$\pm1.5$の雑音を加えた SGD（$\eta=0.15$、60歩）の1つの経路。}\label{fig:05-sgd}
+\end{figure}
+
+\subsection{OU 過程との比較}
+
+1回の更新を長さ$\eta$の時間とみると、$x_{t+1}-x_t=-a x_t\eta-\eta\xi_t$の雑音の分散は$\eta^2\sigma^2=(\eta\sigma^2)\eta$である。時間$\eta$の間に同じ分散をもつ伊藤型の確率微分方程式は
+\[
+\dd Z_s=-aZ_s\,\dd s+\sqrt\eta\,\sigma\,\dd W_s
+\]
+で、これはオルンシュタイン・ウーレンベック（OU）過程である。$\xi_t$が正規分布なら、上の更新はこの方程式のオイラー・丸山近似そのものである。(K7)の仮定（定数$\theta=a>0$、$\nu=\sqrt\eta\sigma>0$）がみたされるので、定常分散は$V_{\mathrm{OU}}=\eta\sigma^2/(2a)$である。比は
+\[
+\frac{V_\infty}{V_{\mathrm{OU}}}=\frac{2}{2-\eta a}=\frac1{1-\eta a/2}
+\]
+で、$\eta a=0.1$なら$1.053$、$\eta a=1$なら$2$になる。$a$と$\sigma$を固定して$\eta\downarrow0$としたとき、比は$1$に近づく。
+
+雑音が状態に依存すると、この対応もずれる。$g_t=ax_t+(\sigma+cx_t)\zeta_t$（$\zeta_t$は独立に確率$1/2$で$\pm1$、$c$は定数）とすると、交差項が消えて$\E x_{t+1}^2=\{(1-\eta a)^2+\eta^2c^2\}\E x_t^2+\eta^2\sigma^2$。係数が$1$未満なら極限は$\eta\sigma^2/\{a(2-\eta a)-\eta c^2\}$である。$x=0$での雑音の大きさを使った$V_{\mathrm{OU}}$との比は、$c$と$a$を固定すれば$\eta\downarrow0$でやはり$1$に近づくが、有限の$\eta$では加法的な場合より大きい。$c$が大きい場合や、雑音の分散の増え方が別の形の場合には、ずれ方も変わる。
+
+\subsection{勾配の雑音は状態に依存する}
+
+\cref{thm:05-const}では雑音の分布を天下りに与えた。実際の回帰で、1件の勾配のばらつきを計算する。
+
+\begin{meidai}[線形回帰の勾配の共分散]\label{prop:05-cov}
+(H1) 固定したデータ$(w_i,y_i)$（$i=1,\dots,n$）に対し$f_i(\beta)=\frac12(w_i\transp\beta-y_i)^2$。(H2) 番号$I$を一様に選ぶ。$\beta$を固定し、$e_i=w_i\transp\beta-y_i$、$\bar\gamma=\frac1n\sum_ie_iw_i$とおくと、$\nabla f_I(\beta)$の共分散は
+\[
+\Sigma(\beta)=\frac1n\sum_{i=1}^ne_i^2w_iw_i\transp-\bar\gamma\bar\gamma\transp.
+\]
+\ \Shoumei
+\end{meidai}
+\begin{proof}
+(H1)より$\nabla f_i(\beta)=e_iw_i$。(H2)より$\E[\nabla f_I\nabla f_I\transp]=\frac1n\sum e_i^2w_iw_i\transp$で、平均の外積を引く。
+\end{proof}
+
+\noindent $e_i$が$\beta$によるので$\Sigma$は$\beta$の2次式であり、向きは$w_i$の並びに制限される。
+
+\begin{reidai}[4件のデータ]\label{reidai:05-cov}
+$(w_i,y_i)$が$((2,0),1)$、$((2,0),-1)$、$((0,1),1)$、$((0,1),-1)$のとき、$\beta=(0,0)$と$\beta=(1,0)$での$\Sigma(\beta)$を求めよ。
+
+\noindent\textbf{解}：$\beta=0$は最小点で、勾配は$(-2,0),(2,0),(0,-1),(0,1)$、平均は$0$。$\Sigma=\operatorname{diag}(8/4,2/4)=\operatorname{diag}(2,0.5)$で、等方的でない。$\beta=(1,0)$では勾配が$(2,0),(6,0),(0,-1),(0,1)$、平均$(2,0)$。偏差は$(0,0),(4,0),(-2,-1),(-2,1)$なので$\Sigma=\operatorname{diag}(24/4,2/4)=\operatorname{diag}(6,0.5)$。第1成分の分散が3倍になった。
+\end{reidai}
+
+一定で等方的な雑音をもつ\emphx{ランジュバン拡散}$\dd Z=-\nabla f(Z)\,\dd s+\sqrt{2\tau}\,\dd W$は、適当な条件のもとで密度が$e^{-f/\tau}$に比例する定常分布をもつ。刻み一定の SGD をこれと同一視できない理由は3つある。第1に、\cref{prop:05-cov}のとおり雑音の共分散は状態に依存し、等方的とも限らない。共分散が定数行列でも単位行列の定数倍でなければ、定常分布は一般に$e^{-f/\tau}$の形にならない。たとえば$f(x)=\frac12(x^{(1)2}+x^{(2)2})$で雑音の分散が成分ごとに$4$と$1$なら、\cref{thm:05-const}を成分ごとに使って定常分散の比は$4$になる。第2に、有限の$\eta$では前に見た離散化のずれがある。第3に、1回の雑音は高々$n$通りの値しかとらず、正規分布とは限らない。
+
+それでも、刻みが小さいときの近似として、状態に依存する拡散係数をもつ確率微分方程式を使う研究がある。\cite{li2019}は、目的関数の滑らかさと各勾配のリプシッツ定数のモーメントについての条件のもとで、固定した時間の範囲$[0,S]$において、検定関数の期待値の誤差が$\eta^2$の程度に抑えられる近似（弱い意味の近似）を示した\ \Inyou。これは有限の時間の範囲での結果で、定常分布の一致を直接述べたものではない。
+
+\section{計算量を比べる}\label{sec:05-cost}
+
+1件分の勾配の計算を1単位として、誤差を$\varepsilon$以下にするのに必要な総件数を、これまでの上界から数える。勾配降下は1回に$n$件、SGD は1件を使う。$R_0=\norm{x_0-x^*}$とする。
+
+\begin{center}\small
+\begin{tabular}{lll}
+\toprule
+方法と仮定 & 反復の回数 & 総件数 \\
+\midrule
+勾配降下、凸・$L$-平滑（\cref{thm:05-gd}） & $LR_0^2/(2\varepsilon)$ & $nLR_0^2/(2\varepsilon)$ \\
+SGD、凸（\cref{thm:05-sgd}） & $D^2G^2/\varepsilon^2$ & $D^2G^2/\varepsilon^2$ \\
+勾配降下、強凸・$L$-平滑（\cref{thm:05-strong}） & $\kappa\log(\delta_0/\varepsilon)$ & $n\kappa\log(\delta_0/\varepsilon)$ \\
+SGD、強凸（\cref{thm:05-ssgd}） & $2G^2/(\mu\varepsilon)$ & $2G^2/(\mu\varepsilon)$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent $\delta_0=f(x_0)-f^*>\varepsilon$とした。SGD の行は期待値についての回数で、$n$を含まない。たとえば$n=10^6$、$L=R_0=D=G=1$なら、$\varepsilon=10^{-2}$で勾配降下は$5\times10^7$件、SGD は$10^4$件である。$\varepsilon=10^{-7}$では勾配降下が$5\times10^{12}$件、SGD が$10^{14}$件と逆転する。粗い解を大量のデータで早く得たいときは SGD が、高い精度まで解きたいときは全件の勾配が有利になりやすい。
+
+\begin{warnbox}[上界どうしの比較の限界]
+この表は保証に必要な回数の比較で、実際に必要な回数ではない。$G$は勾配そのものの大きさで、$L$とは単位も違う。同じ問題でも$G$や$D$の見積もりで結論が変わる。ミニバッチを並列に計算できる計算機では、件数がそのまま時間に比例するとも限らない。また、ここで測っているのは固定した標本の上の最適化の誤差だけである。
+\end{warnbox}
+
+\section{数値で確かめる}\label{sec:05-sim}
+
+\textbf{上界と実測}。二次関数（$p=20$、曲率は$0.01$から$1$、$x_0$は全成分$1$）と、ロジスティック回帰（$n=200$、$p=5$、切片なし、$\frac1n\sum_i\log(1+e^{-z_iw_i\transp x})+\frac{0.05}2\norm x^2$、$L=1.039$、$\mu=0.05$、$x_0=0$）で勾配降下を行った。SGD は同じロジスティック回帰で、毎回独立に1件を選んだ。罰則があるので勾配は遠くで大きくなるが、$G^2=2\max_i\norm{w_i}^2+12\lambda^2D^2$（$G=8.17$、$D=1.243$）とおけば、\cref{thm:05-sgd}の証明の不等式から帰納的に(H3)がみたされる。シード3個（20261231、20270101、20270102）で各500回繰り返し、同じ抽出列をすべての$T$に使った。実行前に「上界を超えたら実装の誤り」と決めた（丸めの許容$10^{-10}$、SGD は標準誤差の4倍）。すべてみたされた（\cref{fig:05-bound}）。
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\linewidth]{第1版/figs/ch05_bound.pdf}
+\caption{理論の上界と実測。右は1500回の平均で、誤差棒（標準誤差の2倍）は点より小さい。}\label{fig:05-bound}
+\end{figure}
+
+二次関数の$k=100$では実測$1.7\times10^{-3}$に対し上界は$0.1$である。SGD の$T=800$では上界$0.359$に対し平均反復が$0.0530$（標準誤差$0.0001$）、最後の点$x_{T+1}$が$0.0168$で、対応のある差は$-0.0361$（標準誤差$0.0001$）だった。保守的な$G$のために刻みが小さく、初めの点を含む平均が遅れたと考えられる。この比較は記録であり、一般の優劣を示すものではない。
+
+\textbf{定常分散}。$a=\sigma=1$、正規分布の雑音で、独立な20000本の列を400歩進めた（シードは同じ3個）。\cref{thm:05-const}の式との差が標準誤差の4倍以内であること、$\eta=1.5$で OU の値を4標準誤差より上回ることを事前の基準とし、みたされた。$\eta=0.1$で$0.0524$（標準誤差$0.0003$、式$0.0526$、OU $0.05$）、$\eta=1.5$で$3.009$（$0.017$、式$3$、OU $0.75$）である（\cref{fig:05-var}）。状態に依存する雑音（$c=1$、$\eta=0.5$）では$0.497$（$0.006$）で、式の値$0.5$と合った。環境は Python 3.12.5、NumPy 1.26.4、SciPy 1.13.1（\texttt{verify/sim\_ch05.py}）。
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.72\linewidth]{第1版/figs/ch05_var.pdf}
+\caption{刻み一定の SGD の定常分散（$a=\sigma=1$）。}\label{fig:05-var}
+\end{figure}
+
+% ---- PART4 ----

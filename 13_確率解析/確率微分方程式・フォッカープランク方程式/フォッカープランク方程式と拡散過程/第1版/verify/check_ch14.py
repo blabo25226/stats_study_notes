@@ -75,6 +75,11 @@ e1 = [abs(r[2] - np.exp(-S1)) for r in table]
 e2 = [abs(r[3] - np.exp(-S2)) for r in table]
 ok(all(e1[i + 1] < e1[i] for i in range(2)) and e1[-1] < 3e-3, f"管の比1 -> exp(-S): 差 {e1[-1]:.2e}")
 ok(all(e2[i + 1] < e2[i] for i in range(2)) and e2[-1] < 3e-3, f"管の比2 -> exp(-S): 差 {e2[-1]:.2e}")
+# 本文の表の6値と exp(-S) の2値
+printed = [(0.6423, 0.7265), (0.6152, 0.7248), (0.6090, 0.7257)]
+for (d, _, r1, r2), (p1, p2) in zip(table, printed):
+    ok(abs(r1 - p1) < 1e-4 and abs(r2 - p2) < 1e-4, f"表の値 delta={d}: {p1}, {p2}")
+ok(abs(np.exp(-S1) - 0.6065) < 1e-4 and abs(np.exp(-S2) - 0.7257) < 1e-4, "表の exp(-S)")
 # 格子を倍にしても表示の桁が変わらないこと
 fine = tube(lambda t, y: b(y + s(t)) - ds(t), 0.25, M=400, N=8000) / tube(lambda t, y: 0 * y, 0.25, M=400, N=8000)
 ok(abs(fine - table[1][3]) < 5e-4, f"格子の細分で比が変わらない: {abs(fine - table[1][3]):.1e}")
@@ -217,6 +222,12 @@ for eps in [0.6, 0.2]:
     E = 0.5 * sol.sol(tt)[1]**2 - 0.5 * (b(sol.sol(tt)[0])**2 + eps * db(sol.sol(tt)[0]))
     ok(np.ptp(E) < 1e-5, f"第1積分が一定 (eps={eps}): {np.ptp(E):.1e}")
 ok(np.max(np.abs(results[0.05][0])) < 0.05, "eps=0.05 では道は 0 に近い")
+# 本文の例題の値
+for eps, val in [(0.6, -1.23), (0.4, -1.17), (0.2, -1.09)]:
+    ok(abs(results[eps][0][N // 2] - val) < 0.01, f"中央の値 eps={eps}: {val}")
+for eps in [0.1, 0.05]:
+    ok(np.max(np.abs(results[eps][0])) < 1e-3, f"eps={eps} の最小の道は 0")
+ok(abs(results[0.2][1] - 0.299) < 5e-4 and abs(results[0.2][2] - 0.5) < 1e-10, "eps=0.2: G は 0.299 と 0.5")
 
 # 図
 import matplotlib
@@ -251,6 +262,33 @@ v = (1 - np.exp(-2 * kap * T)) / (2 * kap)
 ok(abs(I - (y1 - x0 * np.exp(-kap * T))**2 / (2 * v)) < 1e-6, "演習B2: 最小作用")
 # C1: T=pi, eps>2/3
 ok(abs((1 + np.pi**2 / np.pi**2) / 3 - 2 / 3) < 1e-15, "演習C1: eps_c=2/3")
+
+
+
+# D1: eps_*(T) = inf N/D / 3 （N=∫(φ'^2+b^2)、D=∫φ^2）
+def eps_star(T, n):
+    h = T / n
+    t = np.linspace(0, T, n + 1)
+
+    def f(inner):
+        p = np.r_[0.0, inner, 0.0]
+        d = np.diff(p) / h
+        num = h * np.sum(d**2) + h * np.sum(b(p)**2)
+        den = h * np.sum(p**2)
+        g_num = -2 * np.diff(d) + h * (2 * b(p) * db(p))[1:-1]
+        return np.log(num / den), g_num / num - 2 * h * inner / den
+
+    init = np.minimum(1.0, np.minimum(t, T - t))[1:-1]
+    r = minimize(f, init, jac=True, method="L-BFGS-B",
+                 options={"maxiter": 200000, "maxfun": 400000, "ftol": 1e-15, "gtol": 1e-10, "maxcor": 50})
+    return np.exp(r.fun) / 3
+
+
+for T, val, tval, tol in [(5, 0.161, 0.80, 5e-4), (10, 0.055, 0.55, 5e-4), (20, 0.022, 0.44, 5e-4),
+                          (40, 0.0097, 0.39, 5e-5), (80, 0.0045, 0.36, 5e-5)]:
+    e1, e2 = eps_star(T, 800), eps_star(T, 1600)
+    ok(abs(e1 - e2) < 2e-6 and abs(e2 - val) < tol and abs(T * e2 - tval) < 5e-3
+       and e2 >= 1 / (3 * (T + 2 * T**(2 / 3))), f"演習D1: T={T} eps*={e2:.6f} T eps*={T * e2:.4f}")
 
 if fails:
     print("FAILED", fails)
