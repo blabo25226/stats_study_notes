@@ -2,6 +2,7 @@
 （逆向きの仕事の確認など、乱数の実験は sim_ch12.py）。"""
 import pathlib
 import re
+import sys
 
 import numpy as np
 from scipy import sparse
@@ -12,6 +13,8 @@ from scipy.special import expit, gamma
 from scipy.stats import multivariate_normal, norm
 
 import sim_ch12 as S
+
+sys.stdout.reconfigure(encoding="utf-8")  # cp932 の画面でも記号を出せるようにする
 
 
 def close(a, b, tol=1e-8, msg=""):
