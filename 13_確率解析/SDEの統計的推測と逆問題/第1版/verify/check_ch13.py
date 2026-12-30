@@ -274,6 +274,9 @@ def table_rows(res):
 
 
 # ---- 保存した実験結果との照合（本文の数値） ----
+# 注：本文13.5.2の次の2つは、このファイルでは再計算しない（反復ごとの当てはめの保存値が要る）。
+#  (1) 上端に着いた反復の1つで K=70→110 の対数尤度の変化 1.07e-4。
+#  (2) nll_gauss の |c-1|<1e-4 の処理の幅を 1e-9 に狭めてヘッセ行列を作り直したときの被覆率。
 res_path = HERE / "sim_ch13_result.json"
 if res_path.exists():
     res = json.loads(res_path.read_text(encoding="utf-8"))
