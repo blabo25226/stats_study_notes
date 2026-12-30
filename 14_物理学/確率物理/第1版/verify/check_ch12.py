@@ -4,6 +4,7 @@ import pathlib
 import re
 
 import numpy as np
+from scipy import sparse
 from scipy.integrate import quad
 from scipy.linalg import solve_banded, solve_discrete_lyapunov
 from scipy.optimize import brentq
@@ -135,29 +136,41 @@ print(f"h=1ms: theta h {theta*1e-3:.4f}, EM var ratio {1/(1-theta*1e-3/2):.4f}")
 
 
 # ---------- 非線形の力（4次のポテンシャル）: 乱数なしの格子 ----------
-def lm_quartic(h, L=4.5, N=1600):
+def lm_quartic(h, L=4.0, N=801):
+    """W = X - c eta を [-L, L] に切った連鎖。移る先を 3 次の補間で格子に配る。"""
     xg = np.linspace(-L, L, N)
     dx = xg[1] - xg[0]
     z, w = np.polynomial.hermite_e.hermegauss(80)
     w = w / w.sum()
+    z, w = z[w > 1e-18], w[w > 1e-18]
     c = np.sqrt(h / 2)
-    Tm = np.zeros((N, N))
+    r = np.arange(N)
+    rows, cols, vals = [], [], []
     for zz, ww in zip(z, w):
         X = xg + c * zz
-        Wn = np.clip(X - h * X**3 + c * zz, -L, L)
-        pos = (Wn + L) / dx
-        i = np.clip(np.floor(pos).astype(int), 0, N - 2)
-        fr = pos - i
-        Tm[np.arange(N), i] += ww * (1 - fr)
-        Tm[np.arange(N), i + 1] += ww * fr
-    p = np.ones(N) / N
-    for _ in range(1500):
-        p = p @ Tm
-        p /= p.sum()
+        t = (np.clip(X - h * X**3 + c * zz, -L, L) + L) / dx
+        i = np.clip(np.floor(t).astype(int), 1, N - 3)
+        u = t - i
+        for k, l in ((-1, -u * (u - 1) * (u - 2) / 6), (0, (u + 1) * (u - 1) * (u - 2) / 2),
+                     (1, -(u + 1) * u * (u - 2) / 2), (2, (u + 1) * u * (u - 1) / 6)):
+            rows.append(i + k)
+            cols.append(r)
+            vals.append(ww * l)
+    T = sparse.csr_matrix((np.concatenate(vals), (np.concatenate(rows), np.concatenate(cols))), shape=(N, N))
+    p = np.exp(-xg**4 / 4)
+    p /= p.sum()
+    for n in range(20000):
+        q = T @ p
+        q /= q.sum()
+        if n % 50 == 0:
+            q[np.abs(q) < 1e-250] = 0
+            if np.abs(q - p).sum() < 1e-12:
+                break
+        p = q
     return p @ xg**2 + c * c
 
 
-def em_quartic(h, L=4.5, N=1600):
+def em_quartic(h, L=4.0, N=1600):
     xg = np.linspace(-L, L, N)
     Tm = norm.pdf(xg[None, :], (xg - h * xg**3)[:, None], np.sqrt(2 * h))
     Tm /= Tm.sum(1, keepdims=True)
@@ -171,13 +184,26 @@ def em_quartic(h, L=4.5, N=1600):
 exact_q = 2 * gamma(0.75) / gamma(0.25)
 num = quad(lambda x: x * x * np.exp(-x**4 / 4), -8, 8)[0] / quad(lambda x: np.exp(-x**4 / 4), -8, 8)[0]
 close(num, exact_q, 1e-9)
-q = {(n, h): f(h) for h in (0.1, 0.05) for n, f in (("em", em_quartic), ("lm", lm_quartic))}
-for k, v in q.items():
-    print("quartic", k, f"{v:.6f} bias {v-exact_q:+.6f}")
+q = {(n, h): f(h) for h in (0.1, 0.05, 0.025) for n, f in (("em", em_quartic), ("lm", lm_quartic))}
+q[("lm", 0.2)] = lm_quartic(0.2, L=3.0)
+q[("lm", 0.0125)] = lm_quartic(0.0125)
+for k, v in sorted(q.items()):
+    print("quartic", k, f"{v:.8f} bias {v-exact_q:+.6e}")
 rclose(q[("em", 0.1)], S.TH["quart_em"], 2e-5)
 rclose(q[("lm", 0.1)], S.TH["quart_lm"], 2e-5)
 assert 1.8 < (q[("em", 0.1)] - exact_q) / (q[("em", 0.05)] - exact_q) < 2.5
-assert 4 < (q[("lm", 0.1)] - exact_q) / (q[("lm", 0.05)] - exact_q) < 6
+for h, b_ in [(0.2, -5.34e-3), (0.1, -1.082e-3), (0.05, -2.35e-4), (0.025, -5.55e-5), (0.0125, -1.352e-5)]:
+    rclose(q[("lm", h)] - exact_q, b_, 2e-3, "lm bias")
+# 切る範囲と格子の幅を変えても変わらない
+for L in (3.5, 4.4):
+    rclose(lm_quartic(0.1, L=L), q[("lm", 0.1)], 1e-6)
+    close(em_quartic(0.1, L=L), q[("em", 0.1)], 1e-6)
+rclose(lm_quartic(0.025, N=1601), q[("lm", 0.025)], 1e-5)
+# 演習 C3 の不等式: h R^2 >= 6 なら |x - h x^3| >= 5|x|
+for h in (0.01, 0.1, 1.0):
+    R = np.sqrt(6 / h)
+    xs = np.linspace(R, 10 * R, 1000)
+    assert np.all(np.abs(xs - h * xs**3) >= 5 * xs - 1e-9)
 
 
 # ---------- 乱数の共有 ----------
@@ -455,6 +481,22 @@ M, Q = matrices(S.baoab, 0.02, 4.0, 100.0)
 C = solve_discrete_lyapunov(M, Q)
 assert np.allclose(C, np.diag([0.01, 0.99]))
 close(1 / np.tanh(1.0), 1.3130, 1e-4)
+
+# ---------- 演習 A4 と速度の小さい h の偏り ----------
+def walk_up(x, a):
+    return x / a
+
+
+close(walk_up(1, 2) * walk_up(2, 4) * walk_up(4, 8), 1 / 8)
+close((1 + 0.5 / (100 * 0.5)) ** 3 - 1, 0.030301, 1e-6)
+for g_, w2_ in [(2.0, 1.0), (7.0, 0.3)]:
+    h_ = 1e-6
+    den = (1 - h_ * w2_ / g_) * (1 - g_ * h_ / 2 + h_**2 * w2_ / 4)
+    rclose(1 / den - 1, h_ * (g_ / 2 + w2_ / g_), 1e-4)
+    rclose((1 - g_ * h_ / 2 + h_**2 * w2_ / 2) / den - 1, h_ * w2_ / g_, 1e-4)
+close(1 - (1e-4 * w0) ** 2 / 4, 0.4315, 1e-3)
+close(np.sqrt((1 - 3e-5) / (3e-5 * 1e4)), 1.83, 3e-3)
+close(3 * 0.01 * np.sum(np.exp(-0.01 * np.arange(1, 151))), 2.319, 1e-3)
 
 # ---------- 本文のコードは sim_ch12.py の中身そのもの ----------
 here = pathlib.Path(__file__).resolve().parent

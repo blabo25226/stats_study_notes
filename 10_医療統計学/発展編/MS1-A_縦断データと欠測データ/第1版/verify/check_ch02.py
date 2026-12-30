@@ -290,5 +290,77 @@ close(np.linalg.eigvalsh(exch(3, -0.5)).min(), 0, 1e-10, "singular R3")
 close(gee_fit(Xs_diff, Ys, 0.0)[0], gee_fit(Xs_diff, Ys, 0.2)[0], msg="same beta")
 close(sandwich(*gee_fit(Xs_diff, Ys, 0.0)[1:]), sandwich(*gee_fit(Xs_diff, Ys, 0.2)[1:]), msg="same V")
 
+# ---- AR(1)の逆行列と重み ----
+for n, a in itertools.product((2, 3, 6), (-0.7, 0.0, 0.8)):
+    R = a ** np.abs(np.subtract.outer(np.arange(n), np.arange(n)))
+    M = np.diag([1.0] + [1 + a * a] * (n - 2) + [1.0]) - a * (np.eye(n, k=1) + np.eye(n, k=-1))
+    close(np.linalg.inv(R), M / (1 - a * a), msg="AR1 inverse")
+    close(np.ones(n) @ np.linalg.inv(R), np.r_[1.0, [1 - a] * (n - 2), 1.0] / (1 + a), msg="AR1 weights")
+
+# ---- 例題：重みとサンドイッチ分散（行列で直接解く） ----
+Yw = [np.full(1, 6.0), np.full(1, 10.0), np.full(4, 5.0)]
+Xw = [np.ones((len(y), 1)) for y in Yw]
+for al, b_, v_ in ((0.0, 6.0, 8 / 9), (0.5, 20 / 3, 168 / 9 / 12.96)):
+    b, H_, parts_ = gee_fit(Xw, Yw, al, link="identity")
+    close(b[0], b_, msg="weights beta")
+    close(sandwich(H_, parts_)[0, 0], v_, msg="weights V")
+close(np.sqrt([8 / 9, 168 / 9 / 12.96]), [0.943, 1.200], 1e-3, "weights SE")
+
+# ---- 例題：積率推定量とモデルに基づく分散 ----
+phat = [0.2, 0.4]
+es = [(y - phat[i // 5]) / math.sqrt(phat[i // 5] * (1 - phat[i // 5])) for i, y in enumerate(Ys)]
+phi = sum((e ** 2).sum() for e in es) / (10 * m)
+cross = sum(sum(e[j] * e[k] for j in range(m) for k in range(j + 1, m)) for e in es)
+alpha_hat = cross / (phi * 10 * m * (m - 1) / 2)
+close([phi, alpha_hat], [1.0, -0.0186], 2e-3, "moment")
+for al, v_ in ((alpha_hat, 0.0673), (0.0, 0.1042)):
+    _, H_, _ = gee_fit(Xs_diff, Ys, al)
+    close(phi * np.linalg.inv(H_)[1, 1], v_, 1e-3, "model based")
+
+# ---- 反例：alpha が硬貨で決まる（V0/V0.5） ----
+dz = [(np.array([0.0, 1.0]), 0.5), (np.zeros(2), 0.25), (np.ones(2), 0.25)]
+
+
+def V_slope(al, rho=0.5):
+    Wi = np.linalg.inv(exch(2, al))
+    Xd = [(np.c_[np.ones(2), x], q) for x, q in dz]
+    A_ = sum(q * X_.T @ Wi @ X_ for X_, q in Xd)
+    B_ = sum(q * X_.T @ Wi @ exch(2, rho) @ Wi @ X_ for X_, q in Xd)
+    return (np.linalg.inv(A_) @ B_ @ np.linalg.inv(A_))[1, 1]
+
+
+close(V_slope(0.0) / V_slope(0.5), 4 / 3, msg="coin")
+
+# ---- t分布の自由度8で1.960を使う被覆確率 ----
+close(2 * stats.t.cdf(1.96, 8) - 1, 0.914, 1e-3, "coverage")
+close(np.sqrt([2 / 8, 2 / 38]), [0.5, 0.23], 1e-2, "rel sd")
+
+# ---- MAR の例で積率推定の alpha を使うと偏る ----
+num2 = den_phi = n_obs = pairs = 0.0
+mu0 = mar_root(.8, .2, .9, .3, 0.0)
+for y1, y2 in itertools.product((0, 1), repeat=2):
+    pr = .5 * ((.8 if y1 else .2) if y2 else 1 - (.8 if y1 else .2))
+    po = .9 if y1 else .3
+    r1, r2 = y1 - mu0[0], y2 - mu0[1]
+    num2 += pr * po * r1 * r2
+    den_phi += pr * (r1 ** 2 + po * r2 ** 2)
+    n_obs += pr * (1 + po)
+    pairs += pr * po
+al_star = num2 / pairs / (den_phi / n_obs)
+close(al_star, 0.466, 1e-3, "MAR alpha*")
+close(mar_root(.8, .2, .9, .3, al_star)[1], 0.534, 1e-3, "MAR mu2")
+
+# ---- QIC の例題 ----
+ally = np.concatenate(Ys)
+grp = np.repeat([0, 1], 100)
+qic = []
+for Xs_ in ([np.ones((m, 1))] * 10, Xs_diff):
+    b, H_, parts_ = gee_fit(Xs_, Ys, 0.0)
+    mu_ = expit(np.vstack(Xs_) @ b)
+    Q = (ally * np.log(mu_) + (1 - ally) * np.log(1 - mu_)).sum()
+    pen = np.trace(H_ @ sandwich(H_, parts_))
+    qic.append([-2 * Q, pen, -2 * Q + 2 * pen])
+close(qic, [[244.35, 1.571, 247.49], [234.68, 1.292, 237.27]], 2e-4, "QIC example")
+
 print(f"check_ch02: {count} 件すべて一致")
 sys.exit(0)

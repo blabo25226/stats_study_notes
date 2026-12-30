@@ -192,7 +192,7 @@ close(xs[i], 1.3e-3, 0.08)
 for A in (1.0, 1e2, 1e6, 1e8):
     for x in np.logspace(-6, 3, 40):
         s = slope_loglog(lambda y: assoc_theta(y, A), float(x))
-        assert 0 < s <= 2 + 1e-4, (A, x, s)
+        assert 1 - 1e-4 <= s <= 2 + 1e-4, (A, x, s)
 
 
 # (3) 駆動
@@ -237,6 +237,19 @@ for _ in range(100):
     B = 1 + k5 / k6
     for x in (0.1, 1.0, 10.0):
         close(driven_theta(x, rates), A * x / (B + A * x), 1e-7)
+
+# D1: 4状態では、どんな率でも 0 < n_H < 2
+top = 0.0
+for _ in range(3000):
+    rates = tuple(10 ** rng.uniform(-2, 2, 8))
+    x = 10 ** rng.uniform(-3, 3)
+    s = slope_loglog(lambda y: driven_theta(y, rates), float(x))
+    assert -1e-4 < s < 2 + 1e-4, (rates, x, s)
+    top = max(top, s)
+assert top > 1.5
+
+# omega=0.05 の有効ヒル係数
+close(2 * math.sqrt(0.05) / (1 + math.sqrt(0.05)), 0.37, 2e-2)
 
 # MB1定理6.6の後の注意（出力が占有率の2乗）
 close(slope_loglog(lambda x: (x / (1 + x)) ** 2, 1e-4), 2 - 2e-4 / (1 + 2e-4), 1e-4)
