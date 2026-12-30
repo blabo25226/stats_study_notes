@@ -28,7 +28,7 @@ tags:
   - 最大不変量
   - ピットマン推定量
   - 一様最強力不変検定
-source: AI作成（Claude Opus 5.6、第1〜8章は Claude Sonnet 5.6）
+source: AI作成（Claude Sonnet 5.6）
 created: 2026-12-25
 updated: 2026-12-25
 ---

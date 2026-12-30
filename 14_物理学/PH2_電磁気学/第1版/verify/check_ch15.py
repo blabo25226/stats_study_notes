@@ -393,3 +393,11 @@ close(lamB / 0.17e-9, 4.2, 1e-2)  # 演習A1の lambda_B/b
 close(2 * 4 * 1.0, 8.0)  # r=lambda_D/e での線電荷の |psi| の程度
 close((-89.1 + 0.05 * 66.6 + 0.45 * (-64.1)) / 1.5, -76.4, 2e-3)  # 並列の伝導の式
 print("OK check_ch15 (査読対応分)")
+
+# ---- 3:2 のポンプで Na と K の両方を保つ定常状態（15.6節の例）
+ratio = -flux(V_root, 1, 12, 145, 0.05) / flux(V_root, 1, 140, 5, 1.0)
+close(ratio, 0.98, 1e-2)  # ポンプを無視した V では受動的な流れはほぼ 1:1
+U32 = brentq(lambda U: 1.5 * flux(U, 1, 140, 5, 1.0) + flux(U, 1, 12, 145, 0.05), -5, -1)
+close(U32, np.log(14.75 / 210.6), 1e-9)
+close(VT37 * 1e3 * U32, -71.1, 2e-3)
+print("OK check_ch15 (3:2 pump)")
