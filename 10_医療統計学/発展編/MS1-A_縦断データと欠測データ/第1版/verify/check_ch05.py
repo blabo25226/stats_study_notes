@@ -2,7 +2,9 @@
 全列挙・行列計算など別の方法でも同じ値になることを assert で確かめる。不一致なら非0で終了する。
 """
 import itertools
+import json
 import math
+import pathlib
 import sys
 
 import numpy as np
@@ -377,5 +379,143 @@ K, c, s = 10, 6, 3
 ratio = lambda f: integrate.quad(lambda t: t * f(t), 0, 1)[0] / integrate.quad(f, 0, 1)[0]
 chk(ratio(lambda t: t ** s * (1 - t) ** (c - s)), .5)
 chk(ratio(lambda t: t ** c * (1 - t) ** (K - c) * t ** s * (1 - t) ** (c - s)), 5 / 9)
+
+# ---------- 追加の例：2値の識別、群差の分散、3時点 ----------
+chk([27 / 60, .4 * .2 + .6 * .7, .4 * (.75 * .2 + .25 * .4) + .6 * (.5 * .7 + .5 * .9)], [.45, .5, .58])
+chk([.4 * .75 * .2 + .6 * .5 * .7, .4 * (.75 * .2 + .25) + .6 * (.5 * .7 + .5)], [.27, .67])
+
+# 群差の分散：対数尤度の数値 Hessian と閉じた式
+G2 = [([1, 2, 3, 4, 5], [2, 3, 5]), ([2, 4, 3, 1], [5, 7, 6])]
+f = closed(G2)
+
+
+def nll2(t):
+    mu0, mu1, al0, al1, be, s11, t2 = t
+    v = 0.
+    for (y1, y2), mu, al in zip(G2, (mu0, mu1), (al0, al1)):
+        y1, y2 = np.array(y1, float), np.array(y2, float)
+        v += .5 * len(y1) * math.log(s11) + ((y1 - mu) ** 2).sum() / (2 * s11)
+        v += .5 * len(y2) * math.log(t2) + ((y2 - al - be * y1[:len(y2)]) ** 2).sum() / (2 * t2)
+    return v
+
+
+al = [np.mean(y2) - f["beta"] * np.mean(y1[:len(y2)]) for y1, y2 in G2]
+th = np.array([np.mean(G2[0][0]), np.mean(G2[1][0]), al[0], al[1], f["beta"], f["s11"], f["tau2"]])
+E = np.eye(7)
+h = 1e-4
+H = np.array([[(nll2(th + h * (E[i] + E[j])) - nll2(th + h * (E[i] - E[j])) - nll2(th - h * (E[i] - E[j]))
+                + nll2(th - h * (E[i] + E[j]))) / (4 * h * h) for j in range(7)] for i in range(7)])
+grad = np.array([-th[4], th[4], -1, 1, th[1] - th[0], 0, 0])
+D = [np.mean(y1) - np.mean(y1[:len(y2)]) for y1, y2 in G2]
+formula = f["beta"] ** 2 * f["s11"] * (1 / 5 + 1 / 4) + f["tau2"] * (1 / 3 + 1 / 3 + (D[1] - D[0]) ** 2 / f["S11"])
+chk(grad @ np.linalg.solve(H, grad), formula, 1e-5, "diff var")
+
+# 3時点：分解を使わない3変量正規の観測尤度を数値で最大化
+Y3 = [[0, 0, 1], [2, 0, 3], [0, 2, 4], [2, 2, 8], [6, 7], [4]]
+
+
+def nll3(t):
+    mu = t[:3]
+    L = np.zeros((3, 3))
+    L[0, 0], L[1, 1], L[2, 2] = np.exp(t[3:6])
+    L[1, 0], L[2, 0], L[2, 1] = t[6:9]
+    S_ = L @ L.T
+    v = 0.
+    for y in Y3:
+        k = len(y)
+        d = np.array(y, float) - mu[:k]
+        v += .5 * (np.linalg.slogdet(S_[:k, :k])[1] + d @ np.linalg.solve(S_[:k, :k], d))
+    return v
+
+
+x0 = np.array([2, 2, 4, .5, .5, 0, 1, 1.5, 2.])
+r = optimize.minimize(nll3, x0, method="BFGS", options={"gtol": 1e-9, "maxiter": 5000})
+chk(r.x[:3], [7 / 3, 38 / 15, 136 / 15], 1e-3, "three")
+chk([.5 + 1.5 * 6 + 2 * 7, .2 + 4, .5 + 1.5 * 4 + 2 * 4.2, (1 + 3 + 4 + 8 + 23.5 + 14.9) / 6], [23.5, 4.2, 14.9, 136 / 15])
+
+# 回帰による代入の事後平均は MMRM に戻る（モンテカルロ、シード固定。5 標準誤差以内）
+rng = np.random.default_rng(11)
+y1 = rng.normal(size=30)
+y2 = 1 + .7 * y1 + .5 * rng.normal(size=30)
+cn = 20
+X = np.c_[np.ones(cn), y1[:cn]]
+g_hat = np.linalg.lstsq(X, y2[:cn], rcond=None)[0]
+rss = ((y2[:cn] - X @ g_hat) ** 2).sum()
+R_ = 200000
+t2s = rss / rng.chisquare(cn - 2, R_)
+gs = g_hat + np.sqrt(t2s)[:, None] * (rng.standard_normal((R_, 2)) @ np.linalg.cholesky(np.linalg.inv(X.T @ X)).T)
+imp = gs[:, :1] + gs[:, 1:] * y1[cn:] + np.sqrt(t2s)[:, None] * rng.standard_normal((R_, 10))
+Qk = (y2[:cn].sum() + imp.sum(1)) / 30
+mu2 = y2[:cn].mean() + g_hat[1] * (y1.mean() - y1[:cn].mean())
+chk(abs(Qk.mean() - mu2) <= 5 * Qk.std() / math.sqrt(R_), True)
+
+# 型ごとの比の表
+for p_, r1, r2, r3 in ((.25, 7, 2.2, 10.6), (.5, 3, 1.67, 3.67), (.75, 1.67, 1.29, 1.76)):
+    chk([(2 - p_) / p_, (3 - p_) / (1 + p_), (4 - 3 * p_ + p_ ** 2) / (p_ * (1 + p_))], [r1, r2, r3], 0.005)
+
+# ---------- 追加の例：実現値 MAR、結果を入れない代入 ----------
+chk(.5 / (.5 + .5 * .5), 2 / 3)
+rng = np.random.default_rng(13)
+n_ = 2_000_000
+x_ = rng.standard_normal(n_)
+yy = 1.3 * x_ + rng.standard_normal(n_)
+xs = np.where(rng.random(n_) < .6, x_, rng.standard_normal(n_))
+chk(np.cov(xs, yy)[0, 1] / xs.var(ddof=1), .6 * 1.3, 0.006)
+
+# --- common-slope counterexample and identical draws, hand example m=3
+def _added():
+    from math import sqrt, pi
+    ez = -1 / sqrt(2 * pi)
+    mR = (ez + 0.2 * (-ez)) / 0.6
+    assert abs(mR + 0.532) < 5e-4
+    bbar = (0.4 + 1.2) / 2
+    bias0, bias1 = (0.4 - bbar) * mR, (1.2 - bbar) * mR
+    assert abs(bias0 - 0.21) < 5e-3 and abs(bias1 + 0.21) < 5e-3
+    assert abs((bias1 - bias0) + 0.43) < 5e-3
+    q = [(6 * 3 + t) / 10 for t in (16, 8, 12)]
+    qb = sum(q) / 3
+    B = sum((x - qb) ** 2 for x in q) / 2
+    assert abs(qb - 3) < 1e-12 and abs(B - 0.16) < 1e-12
+    assert abs(6 / 10 + 4 / 3 * B - 0.813) < 5e-4
+    Binf = 6 * 4 / (10 * 6)
+    assert abs(Binf - 0.4) < 1e-12 and abs(6 / 10 + Binf - 6 / 6) < 1e-12
+    assert abs(6 / 10 + 4 / 3 * Binf - 1.13) < 5e-3
+
+
+_added()
+
+# --- 独立検証の後に足した確認
+def _review():
+    from itertools import combinations
+    w = (.4, .4, .1, .1)
+    var, tot = [], []
+    for o in combinations(range(4), 2):
+        mis = [w[j] for j in range(4) if j not in o]
+        wm = sum(mis)
+        var.append(sum((w[i] + wm / 2) ** 2 for i in o))
+        tot.append(sum(x * x for x in w) + wm ** 2 / 2 + sum(x * x for x in mis))
+    assert abs(sum(var) / 6 - .53) < 1e-12 and abs(sum(tot) / 6 - .65) < 1e-12
+    # 演習 A3(b) の例：Y=X+e、e=±1、Y<=1 だけ観測
+    means = [np.mean([y for y in (x - 1, x + 1) if y <= 1]) for x in (0, 1)]
+    assert means == [0, 0]
+    # 演習 C1：欠けた人の y1 が散らばらなくても補正の向きは全員の分散で決まる
+    y1c, y1m = np.array([1., 2, 3]), np.array([2., 2])
+    assert np.r_[y1c, y1m].var() < y1c.var()
+    # 演習 D1 の表と実験の結果
+    d = json.loads(pathlib.Path(__file__).with_name("sim_ch05_d1_result.json").read_text(encoding="utf-8"))
+    table = {1: (.724, .563, 1.0, 1.0), 5: (.893, .793, 5.9, 14), 20: (.931, .851, 22, 60),
+             50: (.941, .866, 64, 174)}
+    for c in d["chains"]:
+        a, b, s, u = table[c["M"]]
+        assert abs(c["theta"]["mean"] - a) < 5e-4 and abs(c["v"]["mean"] - b) < 5e-4
+        assert abs(c["theta"]["iat"] - s) < .5 and abs(c["v"]["iat"] - u) < .5
+    assert abs(d["exact"]["theta"] - .945) < 5e-4 and abs(d["exact"]["v"] - .874) < 5e-4
+    last = d["chains"][-1]
+    for n in ("theta", "v"):
+        assert abs(last[n]["mean"] - d["exact"][n]) < 2 * last[n]["mcse"]
+
+
+_review()
+
 
 print(f"OK: {N} 件の assert を通過")
