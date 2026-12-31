@@ -10,6 +10,8 @@
   帰無の極限 1-Φ(z/√5)、対立の極限 1-Φ((z-2)/√5)（対立は θ=2/sqrt(n) を全観測に加える）。
 シード 20261234、反復 R=20000、SeedSequence.spawn で条件ごとに独立な流れ。
 合否（n=1600 だけ）: |割合-極限値| <= 3*SE + 0.01。SE=sqrt(p(1-p)/R)、0.01 は有限の n の近似誤差の許容分。
+設計書 §3.0（3*SE だけで判定し、反復ごとに子生成器を割り当てる）と違い、0.01 の余裕を足し、
+500 反復ごとに1つの子生成器でまとめて作る。3*SE だけの結果は within3se に表示する（合否には使わない）。
 n=50 は参考値で合否に使わない。外れてもシードは変えない。
 """
 import sys
@@ -69,7 +71,8 @@ def main():
                 for q, target in zip(p, limits):
                     se = sqrt(q * (1 - q) / R)
                     passed = abs(q - target) <= 3 * se + 0.01
-                    print(f"{name} n={n}: rate={q:.4f} se={se:.4f} limit={target:.4f} within={passed}")
+                    print(f"{name} n={n}: rate={q:.4f} se={se:.4f} limit={target:.4f} within={passed} "
+                          f"within3se={abs(q - target) <= 3 * se}")
                     if n == NS[-1]:
                         ok &= passed
     print("PASS" if ok else "FAIL")

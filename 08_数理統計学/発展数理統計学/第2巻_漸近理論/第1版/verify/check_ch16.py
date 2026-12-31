@@ -45,6 +45,12 @@ near(lhat, -61.09, 0.006, "lhat")
 near(bic, -63.39, 0.006, "bic")
 near(lap, -63.25, 0.006, "laplace")
 print(f"BERN exact log m_n = {exact:.4f}, laplace err {lap-exact:.4f}, bic err {bic-exact:.4f}")
+near(exact, -63.26, 0.006, "exact log m_n")
+near(lap - exact, 0.01, 0.006, "laplace error")
+near(exact - bic, 0.13, 0.006, "bic error")
+near(0.92 - 0.78, 0.14, 1e-9, "bic dropped term")
+# 反例の前の数値実験: 標本の和が0になる確率 (4/9)^1280
+near(1280 * math.log10(4 / 9), -450.8, 0.1, "log10 P(sum=0)")
 
 # ---------- 事前密度 |θ| の反例: 恒等式 ----------
 for n, xb in ((10, 0.3), (50, -0.1)):
@@ -122,6 +128,12 @@ PP, PS, PW, PKEEP, KS, RW = p2
 near(KS + RW, PP, 1e-12, "pretest split")
 print(f"PRECOND keep={KS/PKEEP:.4f} reject={RW/(1-PKEEP):.4f}")
 print(f"PRE pretest={PP:.4f} student={PS:.4f} welch={PW:.4f} keep={PKEEP:.4f}")
+near(PP, 0.073, 5e-4, "pretest level")
+near(PS, 0.18, 0.005, "student level")
+near(PW, 0.051, 5e-4, "welch level")
+near(PKEEP, 0.22, 0.005, "keep prob")
+near(KS / PKEEP, 0.22, 0.005, "level given keep")
+near(RW / (1 - PKEEP), 0.029, 5e-4, "level given reject")
 
 # ---------- 変数選択後の被覆率 ----------
 x, w = np.polynomial.legendre.leggauss(400)
@@ -157,6 +169,9 @@ for rho in (0.5, 0.7, 0.9):
         near(cover(-grid[i], rho, c)[0], v[i], 1e-10, "symmetry")
         near(v[-1], 0.95, 1e-6, "limit gamma")
         print(f"COVER rho={rho} {lab}: min={v[i]:.4f} at gamma={grid[i]:.3f}, at 0: {v[0]:.4f}")
+for key, val in (((0.5, "A"), 0.908), ((0.5, "T"), 0.872), ((0.7, "A"), 0.825),
+                 ((0.7, "T"), 0.733), ((0.9, "A"), 0.556), ((0.9, "T"), 0.384)):
+    near(table[key], val, 5e-4, f"cover table {key}")
 # 公式の独立な確かめ: 2次元正規の直接積分
 for g, rho, c in ((1.5, 0.7, math.sqrt(2)), (3.0, 0.9, Z)):
     r = math.sqrt(1 - rho * rho)
@@ -295,6 +310,8 @@ def bern_bias(n, th=0.3, de=0.05):
 be = {n: bern_bias(n) for n in (50, 800, 20000)}
 print("BERNBIAS", {n: round(v, 4) for n, v in be.items()})
 near(be[20000], 1.0, 2e-3, "bern bias limit")
+near(be[50], 1.030, 5e-4, "bern bias n=50")
+near(be[800], 1.002, 5e-4, "bern bias n=800")
 near(math.exp(2.45), 7.389 * 1.568, 0.01, "bic weights")
 near(2 * (1 - N.cdf(0)), 1.0, 1e-12, "sanity")
 for y2, val, tol in ((1.0, 0.984, 1e-3), (2.7, 0.26, 0.015)):
@@ -314,6 +331,8 @@ fig.tight_layout()
 fig.savefig(FIGS / "ch16_risk.pdf", metadata={"CreationDate": None})
 plt.close(fig)
 wide = np.linspace(0, 30, 30001)
+for c, val, tol in ((2.0, 1.65, 0.006), (math.log(100), 2.8, 0.05), (math.log(1e6), 7.7, 0.05)):
+    near(float(np.max(risk(wide, c))), val, tol, "max risk on grid")
 print("MAXRISK AIC", round(float(np.max(risk(wide, 2.0))), 3), "BIC100", round(float(np.max(risk(wide, math.log(100)))), 3),
       "BIC1e6", round(float(np.max(risk(wide, math.log(1e6)))), 3))
 

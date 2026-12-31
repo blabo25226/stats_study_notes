@@ -1,6 +1,6 @@
 """第13章の数値実験：大きさのある源の放射電力と、電気双極子の式とのずれ（乱数は使わない）。
 
-源：z軸上の長さ d の細い線。複素電流 I(z)=I0（|z|<d/2）、両端に電荷 ±I0/(iω) がたまる。
+源：z軸上の長さ d の細い線。複素電流 I(z)=I0（|z|<d/2）、両端に電荷 ±I0/(-iω) がたまる（時間は e^{-iωt}）。
 単位は c=μ0=ε0=1、ω=2π（波長 λ=1）。遅延ポテンシャルを線と端の電荷で数値積分し、
 大きい球の上でポインティングの流れを積分して平均電力 P_num を出す。
 比較する理論値は、同じ双極子モーメント p0=I0 d/(iω) の電気双極子の平均電力
@@ -17,6 +17,7 @@ I(-z)=I(z)）なので、遅延の展開 e^{ik r'·r̂} の奇数次は打ち消
   P3  δ(0.05)<0.020 かつ δ(0.40)>0.050。
   P4  線の分割を2倍にしても、各 d で P_num の相対変化が 0.01 未満。
   F   失敗条件：d/λ=1.0 では δ>0.20（双極子近似が使えない）。
+  L   ローレンツ条件：d/λ=0.4 の近くの点 (0.3,0,0.4) で |-iωφ+∇・A|/|ωφ|<1e-3。
   刻み：線の分割 N=80（P4 では 160）、球面の角度分割 nθ=48、nφ=24。
 """
 import sys
@@ -41,7 +42,7 @@ def judge(name, cond, info):
 
 
 def p_dipole(d):
-    p0 = I0 * d / (1j * OMEGA)
+    p0 = I0 * d / (-1j * OMEGA)
     return MU0 * (np.abs(p0) ** 2) * OMEGA ** 4 / (12.0 * np.pi * C)
 
 
@@ -59,7 +60,7 @@ def fields_from_line(rvec, d, n_line):
         green = np.exp(1j * K * R) / (4.0 * np.pi * R)
         Az = MU0 * I0 * np.sum(w * green) * dz
         # 端の電荷 Q± = ± I0/(iω)（連続の式）
-        Q = I0 / (1j * OMEGA)
+        Q = I0 / (-1j * OMEGA)
         Rp = np.linalg.norm(x - np.array([0.0, 0.0, 0.5 * d]))
         Rm = np.linalg.norm(x - np.array([0.0, 0.0, -0.5 * d]))
         phi = (Q * np.exp(1j * K * Rp) / Rp - Q * np.exp(1j * K * Rm) / Rm) / (
@@ -83,7 +84,9 @@ def fields_from_line(rvec, d, n_line):
         [dA[2, 1] - dA[1, 2], dA[0, 2] - dA[2, 0], dA[1, 0] - dA[0, 1]]
     )
     E = -dphi + 1j * OMEGA * A0
-    return E, B
+    div_A = dA[0, 0] + dA[1, 1] + dA[2, 2]
+    lorenz = abs(-1j * OMEGA * phi0 + div_A) / max(abs(OMEGA * phi0), 1e-30)
+    return E, B, lorenz
 
 
 def power_num(d, n_line, r=R_OBS):
@@ -96,7 +99,7 @@ def power_num(d, n_line, r=R_OBS):
         st, ct = np.sin(t), np.cos(t)
         for p in ph:
             x = r * np.array([st * np.cos(p), st * np.sin(p), ct])
-            E, B = fields_from_line(x, d, n_line)
+            E, B, _ = fields_from_line(x, d, n_line)
             S = 0.5 * np.real(np.cross(E, np.conjugate(B))) / MU0
             acc += np.dot(S, x / r) * (r ** 2) * st * dth * dph
     return acc
@@ -111,6 +114,8 @@ def slope(xs, ys):
 def main():
     print("python", sys.version.split()[0], "numpy", np.__version__)
     print("合否の基準はスクリプト冒頭。実行前に固定済み。")
+    lor = fields_from_line(np.array([0.3, 0.0, 0.4]), 0.4 * LAM, N_LINE)[2]
+    judge("L ローレンツ条件", lor < 1e-3, f"相対残差 {lor:.3e}")
     deltas = []
     pnums = []
     for ratio in RATIOS:

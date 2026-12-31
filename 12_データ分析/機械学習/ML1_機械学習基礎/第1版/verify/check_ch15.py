@@ -168,6 +168,38 @@ cT = moebius(v, 3)
 assert [cT[frozenset(k)] for k in tab] == [1, 2, 0, 0, 0, 0, 3, 2]
 assert shap(v, 3) == shap_perm(v, 3) == [F(8, 3), F(13, 6), F(13, 6)]
 
+# 例題（交互作用の打ち消し）：X1 を平均0の2点分布、X2 を ±1 にして総当たり。点 (3, 1)
+d1, d2 = [-2, 2], [-1, 1]
+v = {S: F(sum((3 if 0 in S else a) * (1 if 1 in S else b_) for a in d1 for b_ in d2), 4)
+     for S in subsets(range(2))}
+assert [v[frozenset(k)] for k in [(), (0,), (1,), (0, 1)]] == [0, 0, 0, 3]
+assert shap(v, 2) == [F(3, 2)] * 2
+for x1 in [-1, 2, 3]:
+    assert sum(x1 * b_ for b_ in d2) == 0  # PD_1 = 0
+
+# 重要度の比：E|phi_Z| / E|phi_1|（phi_Z = 0.8 z, z の標準偏差 1.5、phi_1 = 0.2 x1）
+mean_abs = lambda c_, s: quad(lambda t: abs(c_ * t) * np.exp(-t * t / (2 * s * s)) / np.sqrt(2 * np.pi) / s,
+                              -30, 30, points=[0])[0]
+close(mean_abs(0.8, 1.5) / mean_abs(0.2, 1.0), 6, 1e-7)
+
+
+# 累積局所効果の差分の推定式
+def ale_hat(f_, data, z):
+    out = [0.0]
+    for k in range(1, len(z)):
+        inside = (data[:, 0] <= z[k]) & ((data[:, 0] > z[k - 1]) | ((k == 1) & (data[:, 0] >= z[0])))
+        assert inside.any()
+        hi, lo = data[inside].copy(), data[inside].copy()
+        hi[:, 0], lo[:, 0] = z[k], z[k - 1]
+        out.append(out[-1] + np.mean(f_(hi) - f_(lo)))
+    return np.array(out)
+
+
+data = rng.uniform(-1, 1, (500, 2))
+z = np.linspace(-1, 1, 8)  # 0 は区切りの点でない
+close(ale_hat(lambda d: (d[:, 0] > 0).astype(float), data, z), (z > 0).astype(float))
+close(ale_hat(lambda d: d[:, 0] ** 3 + np.sin(d[:, 1]), data, z), z ** 3 - z[0] ** 3)
+
 # ---------- 線形な式、条件付き型 ----------
 for p in [2, 4]:
     beta = [F(int(rng.integers(-5, 6))) for _ in range(p)]
@@ -261,6 +293,21 @@ co, mse = regress(load, var, "Y", ["A", "Z"])
 same(co["A"], ta + 1 / (1 + sA))
 same(mse, 1 + sY - 1 / (1 + sA))
 assert F(1, 2) - F(1, 3) == F(1, 6)
+
+# 例題（3つの構造に数を入れる）：tau=1、分散はすべて1、(a) alpha=gamma=1、(b) delta=1, kappa=0
+unit = {"a": 1, "y": 1, "z": 1, "u1": 1, "u2": 1}
+ex3 = [
+    {"Z": {"z": 1}, "A": {"z": 1, "a": 1}, "Y": {"z": 2, "a": 1, "y": 1}},
+    {"A": {"a": 1}, "Y": {"a": 1, "y": 1}, "Z": {"a": 1, "y": 1, "z": 1}},
+    {"A": {"u1": 1, "a": 1}, "Z": {"u1": 1, "u2": 1, "z": 1}, "Y": {"u1": 1, "a": 1, "u2": 1, "y": 1}},
+]
+want3 = [(F(3, 2), F(3, 2), 1, 1), (1, 1, F(1, 2), F(1, 2)), (1, 2, F(4, 5), F(8, 5))]
+for load, want_ in zip(ex3, want3):
+    got = []
+    for xs in (["A"], ["A", "Z"]):
+        co, mse = regress(load, unit, "Y", xs)
+        got += [co["A"], mse]
+    assert got == [sp.Rational(str(w)) for w in want_], (got, want_)
 
 # ---------- 演習 ----------
 # A1：独立な X の分布を2点分布にして総当たり（平均 1 と 2）

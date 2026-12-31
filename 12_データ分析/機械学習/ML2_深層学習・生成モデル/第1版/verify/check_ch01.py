@@ -109,6 +109,13 @@ assert 15 ** 2 < 250 <= 16 ** 2
 for h in (0.5, 0.01):
     t = np.linspace(0, h, 100001)
     assert abs(np.max(np.sqrt(t) - t / np.sqrt(h)) - np.sqrt(h) / 4) < 1e-6
+# (H3) だけを外した反例 |x-1/2|, n=1
+assert np.max(np.abs(np.interp(xx, [0, 1], [.5, .5]) - np.abs(xx - .5))) == .5
+# 階段の関数：どの n でも折れ線の誤差は 1/2 以上
+sx = np.linspace(-1, 1, 200001)
+for n in range(1, 60):
+    nd = np.linspace(-1, 1, n + 1)
+    assert np.max(np.abs(np.interp(sx, nd, (nd > 0) * 1.0) - (sx > 0))) >= .499
 # 長さ l の区間の1次式による最良近似は l^2/8（線形計画で解く）
 for l in (0.3, 1.0, 2.0):
     t = np.linspace(1, 1 + l, 2001)

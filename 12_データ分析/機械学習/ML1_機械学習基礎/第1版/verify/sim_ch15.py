@@ -1,5 +1,8 @@
 """第15章の数値実験：シャープレイ値の厳密な計算と、並べ替えの標本による推定。
 
+目的：並べ方を標本にした推定が、厳密なシャープレイ値に 1/sqrt(M) の速さで近づくかを調べる。
+比べる理論値と導出箇所：本文 15.6 節（推定量は不偏で、分散は1項の分散の 1/M）。
+したがって RMSE は M^(-1/2) に比例し、M=100 と M=10000 の比は 10 になる。
 実行の前に書いた設定と合否の基準（結果を見てから変えない）。
 模型：p=8、X は平均0・分散1・共通相関0.5の正規分布。
   f(x)=b'x + x1*x2 + x3*x4*x5, b=(1,.8,.6,.4,.2,0,0,0)、説明する点 x=(1,-1,1,.5,-.5,1,2,-1)。
@@ -16,7 +19,9 @@
 """
 import itertools
 import pathlib
+import platform
 import sys
+from importlib.metadata import version
 from math import factorial
 
 import numpy as np
@@ -97,6 +102,7 @@ def check_mean(est, truth, label):
 
 
 def main():
+    print(f"Python {platform.python_version()}, NumPy {np.__version__}, SciPy {version('scipy')}")
     vs = [table(False), table(True)]
     ex = [exact(v) for v in vs]
     assert np.max(np.abs(ex[0][5:])) < 1e-12 and np.min(np.abs(ex[1][5:])) > 0.01, "C5"
@@ -119,11 +125,12 @@ def main():
         assert np.all((ratio >= 7) & (ratio <= 14)), ("C2", ratio)
         print(f"seed {seed}: max z {worst:.2f}, rmse ratio {np.round(ratio, 2)}, rmse {np.round(rmse[a].T, 5).tolist()}")
     figs = pathlib.Path(__file__).resolve().parent.parent / "figs"
-    write_outputs(figs, ex, sd1000, rmse.mean(axis=0))
+    write_outputs(figs, ex, sd1000, rmse)
     print("all criteria passed")
 
 
-def write_outputs(figs, ex, sd, rmse):
+def write_outputs(figs, ex, sd, rmse_seeds):
+    rmse = rmse_seeds.mean(axis=0)
     def row(name, vals, fmt):
         return name + " & " + " & ".join(f"${fmt.format(v)}$" for v in vals) + r" \\"
     lines = [r"\begin{tabular}{l" + "r" * P + "}", r"\toprule",
@@ -141,7 +148,10 @@ def write_outputs(figs, ex, sd, rmse):
                          "pdf.fonttype": 42, "axes.unicode_minus": False})
     fig, (a1, a2) = plt.subplots(1, 2, figsize=(7.2, 2.7))
     for g, (lab, mk) in enumerate([("周辺型", "o"), ("条件付き型", "s")]):
-        a1.loglog(MS, rmse[:, g], mk + "-", label=lab, color=f"C{g}")
+        err = [rmse[:, g] - rmse_seeds[:, :, g].min(axis=0), rmse_seeds[:, :, g].max(axis=0) - rmse[:, g]]
+        a1.errorbar(MS, rmse[:, g], yerr=err, fmt=mk + "-", capsize=3, label=lab, color=f"C{g}")
+    a1.set_xscale("log")
+    a1.set_yscale("log")
     a1.loglog(MS, rmse[0, 0] * np.sqrt(MS[0] / np.array(MS)), ":", color="gray", label="傾き -1/2")
     a1.set_xlabel("並べ方の数 M")
     a1.set_ylabel("RMSE")

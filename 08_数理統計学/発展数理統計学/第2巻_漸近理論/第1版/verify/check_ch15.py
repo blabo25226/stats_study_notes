@@ -224,5 +224,16 @@ for d in (-1.0, 0.0, 0.5, 1.0):
     q /= np.trapz(q, g)
     check("pi zero tv", 0.5 * np.trapz(np.abs(q - stats.norm.pdf(g, d, 1)), g) > 0.1)
 
+# §15.9 の n=10000 のベイズ因子（途中の丸め 6.825）
+check("BF n=10000", abs(math.sqrt(10001) / math.exp(1.96 ** 2 / 2 * 10000 / 10001) - 14.65) < 0.01)
+check("e^1.9206", abs(math.exp(1.96 ** 2 / 2 * 10000 / 10001) - 6.825) < 0.001)
+# 命題15.13 の後：一様分布の (H4) の検定「c < X_(n) <= t0 でなければ棄却」の誤り
+for t0, eps in ((1.0, 0.2), (2.0, 3.0)):
+    c = t0 - min(eps, t0) / 2
+    for n in (10, 100):
+        acc = lambda th: max(0.0, min(t0, th) / th) ** n - max(0.0, min(c, th) / th) ** n
+        check("unif type1", abs((1 - acc(t0)) - (c / t0) ** n) < 1e-12)
+        check("unif type2 up", all(acc(t0 + eps + d) <= (t0 / (t0 + eps)) ** n for d in (0.0, 0.5, 5.0)))
+        check("unif type2 down", all(acc(th) == 0 for th in np.linspace(1e-3, max(t0 - eps, 0), 20) if 0 < th <= t0 - eps))
 print("failures:", len(FAIL))
 sys.exit(1 if FAIL else 0)

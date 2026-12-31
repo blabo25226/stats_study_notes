@@ -10255,11 +10255,17 @@ $S\subset N$が空でなく、各$x_S$で$E\abs{f(x_S,X_{S^c})}<\infty$のとき
 
 \subsection*{累積局所効果}
 
-分布の外の遠い点を避ける考え方が\emphx{累積局所効果}（accumulated local effects, ALE）である\cite{apley2020}。$x_1$が$z$の近くにある人の分布の下で、$x_1$を少し動かしたときの$f$の変化（局所の効果）を平均し、それを$z$について足し上げる。微分できる場合は
+分布の外の遠い点を避ける考え方が\emphx{累積局所効果}（accumulated local effects, ALE）である\cite{apley2020}。$x_1$が$z$の近くにある人の分布の下で、$x_1$を少し動かしたときの$f$の変化（局所の効果）を平均し、それを$z$について足し上げる。$f$が$x_1$について連続微分可能な場合は
 \begin{equation}\label{eq:15-ale}
 \mathrm{ALE}_1(x_1)=\int_{z_0}^{x_1}E\Bigl[\frac{\partial f}{\partial x_1}(X_1,X_2,\dots,X_p)\Bigm|X_1=z\Bigr]\dd z
 \end{equation}
-と書く（文献では、さらに平均が$0$になる定数を引く）。$z_0$は$X_1$のとる値の区間の下端である。
+と書く（文献では、さらに平均が$0$になる定数を引く）。$z_0$は起点にする値である。$X_1$のとる値の区間に下端があれば下端をとり、下に有界でなければ任意の点を固定する。起点を変えても、曲線は定数だけ変わる。
+
+データから推定するときは、微分のかわりに差分を使う。区切りの点$z_0<z_1<\dots<z_K$で区間$I_k=(z_{k-1},z_k]$を作り（$I_1$は$z_0$も含める）、観測の$x_{i1}$がすべてどれかの区間に入り、どの区間にも少なくとも1つの観測があるようにする。$I_k$に入る観測の数を$n_k$とすると、区切りの点$z_m$での推定値は
+\[
+\widehat{\mathrm{ALE}}_1(z_m)=\sum_{k=1}^m\frac1{n_k}\sum_{i:\,x_{i1}\in I_k}\bigl\{f(z_k,x_{i2},\dots,x_{ip})-f(z_{k-1},x_{i2},\dots,x_{ip})\bigr\}
+\]
+である（ここでも定数は引いていない）。この式は微分できない$f$にも使える。木やブースティングの予測のように区分的に一定な$f$には、\cref{eq:15-ale}の微分の式は使えない。たとえば$f=1\{x_1>0\}$は、$x_1\ne0$で$\partial f/\partial x_1=0$なので、微分の式に入れると恒等的に$0$になる。差分の式では、$0$をはさむ区間（$z_{k-1}\le0<z_k$）の差が$1$になり、段差が現れる。
 
 \begin{meidai}[加法的な場合の累積局所効果]\label{prop:15-ale}
 次を仮定する。(H1) $f(x)=g_1(x_1)+h(x_2,\dots,x_p)$。(H2) $g_1$は区間$I=[z_0,z_1]$で連続微分可能、$h$は任意の関数。(H3) $X_1$は$I$の上でほとんど至るところ正の密度をもち、$I$の外の値をとらない。このとき$x_1\in I$で$\mathrm{ALE}_1(x_1)=g_1(x_1)-g_1(z_0)$。\ \Shoumei
@@ -10274,7 +10280,7 @@ $S\subset N$が空でなく、各$x_S$で$E\abs{f(x_S,X_{S^c})}<\infty$のとき
 
 曲線ではなく、\textbf{1点$x$の予測$f(x)$が平均からずれた分を、変数ごとに分けたい}こともある。交互作用があると、ずれは変数の単純な和にならないので、分け方の約束が要る。
 
-「変数の組$S$の値だけが分かっているときの予測」にあたる数$v(S)$が、$N$のすべての部分集合$S$について決まっているとする（決め方は次の節で扱う）。$v$を\emphx{ゲーム}と呼び、各変数に数$\varphi_j(v)$を割り当てる規則$\varphi$を考える。協力ゲーム理論のシャープレイ値\cite{shapley1953}で、機械学習への使い方は\cite{lundberg2017}で広まった。望む性質は次の4つである。
+「変数の組$S$の値だけが分かっているときの予測」にあたる数$v(S)$が、$N$のすべての部分集合$S$について決まっているとする（決め方は次の節で扱う）。$v$を\emphx{ゲーム}と呼び、各変数に数$\varphi_j(v)$を割り当てる規則$\varphi$を考える。協力ゲーム理論のシャープレイ値\cite{shapley1953}で、機械学習への使い方は\cite{lundberg2017}で広まった。この使い方は SHAP（SHapley Additive exPlanations）とよばれる。望む性質は次の4つである。
 
 \begin{description}[leftmargin=2em,labelwidth=1.6em]
 \item[(A1)] 効率：$\sum_{j\in N}\varphi_j(v)=v(N)-v(\emptyset)$。
@@ -10346,6 +10352,8 @@ $\varphi_1=\frac13(3-1)+\frac16(3-1)+\frac16(3-1)+\frac13(8-4)=\frac83$。
 \item \textbf{周辺分布で平均する}：$v(S)=E[f(x_S,X_{S^c})]$（\cref{def:15-pd}の部分従属の値）。
 \item \textbf{条件付き期待値}：$v_{\mathrm c}(S)=E[f(X)\mid X_S=x_S]$。
 \end{itemize}
+周辺型と条件付き型は、どちらも SHAP とよばれる計算で使われる$v$の決め方である。どちら（またはその近似）で計算した値も「SHAP値」とよばれるので、論文やソフトではどちらを使っているかを確かめる。
+
 どちらも$v(\emptyset)=E\,f(X)$、$v(N)=f(x)$で、効率の性質より$\sum_j\varphi_j=f(x)-E\,f(X)$である。条件付き期待値は$X_S$の分布でほとんど至るところしか定まらないので、1点$x$で使うときは版を決める。以下の正規分布の例では、(F2) の1次式の版（連続な版）を使う。
 
 \begin{teiri}[線形な式の周辺型シャープレイ値]\label{thm:15-linear}
@@ -10457,6 +10465,7 @@ $X_1,X_2$は独立で、$X_2$は確率$\frac12$ずつで$\pm1$をとる。$f=x_1
 \caption{3つの因果の図。実線の丸は観測する変数、破線の丸は測れない変数。}\label{fig:15-dags}
 \end{figure}
 
+\Needspace{24\baselineskip}
 \begin{teiri}[線形ガウスの3つの構造]\label{thm:15-three}
 次を仮定する。(H1) $e_{\,\cdot}$は互いに独立な平均$0$の正規分布で、分散$\sigma_{\,\cdot}^2$はすべて正。(H2) 各変数は次の式で作られる（係数は定数）。
 \begin{itemize}
@@ -10516,7 +10525,7 @@ $\tau=1$、乱れの分散をすべて$1$とする。(a) では$\alpha=\gamma=1$
 \bottomrule
 \end{tabular}
 \end{center}
-どの構造でも$Z$を足すと誤差は下がる。係数が効果$1$に近づくのは (a) だけで、(b) と (c) では$1$から離れる。3つの世界を誤差の値だけで見分けることはできない。
+どの構造でも$Z$を足すと誤差は下がる。係数が効果$1$に近づくのは (a) だけで、(b) と (c) では$1$から離れる。どの構造でも誤差は下がるので、誤差が下がることからは、係数が効果に近づいたのか離れたのかを判断できない。
 \end{kaitou}
 
 \noindent 表の読み方は3つある。(a) では$Z$を足すと、誤差が下がる（$\gamma\ne0$のとき）うえに、係数が正しくなる。$Z$を足さない係数は、$\gamma\alpha\ne0$ならずれる。(b) では、$\delta\ne0$なら$Z$を足すと誤差が必ず下がる。$\delta\ne0$に加えて$\kappa+\delta\tau\ne0$なら、係数は$\tau$からずれる（差は$-\delta\sigma_Y^2(\kappa+\delta\tau)/D_{\mathrm b}$）。$\kappa=0$なら$Z$は結果だけから生じる変数で、係数は$\tau\sigma_Z^2/D_{\mathrm b}$に縮む。$\kappa\ne0$かつ$\delta\ne0$なら$Z$は$A$と$Y$の合流点でもある。(c) では、$Z$は処置より前の変数なのに、足すと誤差は下がり、係数は$\tau$から$-1/D_{\mathrm c}$だけずれる。$\sigma_A^2=\sigma_Z^2=1$なら$D_{\mathrm c}=5$で、ずれは$-0.2$、誤差は$0.4$下がる。(c) はバックドア基準（MS1-B 定義7.16）で説明できる。空集合は基準をみたすが、$\{Z\}$は道$A\leftarrow U_1\to Z\leftarrow U_2\to Y$の合流点を開くので、みたさない（MS1-B 反例7.19のM字型の偏り）。
@@ -10529,6 +10538,7 @@ $\tau=1$、乱れの分散をすべて$1$とする。(a) では$\alpha=\gamma=1$
 
 (b) と (c) は、予測に最良の変数の組が効果には最良でない例である。処置だけに効く変数（操作変数に近いもの）でも同じことが起きる。
 
+\Needspace{14\baselineskip}
 \begin{meidai}[操作変数に近い変数と未測定の交絡]\label{prop:15-iv}
 次を仮定する。(H1) $U,Z,e_A,e_Y$は独立な平均$0$の正規分布で、$\Var U=\Var Z=1$、分散$\sigma_A^2,\sigma_Y^2$は正。(H2) $A=\alpha Z+U+e_A$、$Y=\tau A+U+e_Y$（$U$は測れない）。このとき$A$の係数と二乗誤差の平均は、$A$だけなら
 \[
@@ -10573,7 +10583,7 @@ f(x)=\sum_{j=1}^8\beta_jx_j+x_1x_2+x_3x_4x_5,\qquad\beta=(1,0.8,0.6,0.4,0.2,0,0,
 \begin{figure}[htb]
 \centering
 \includegraphics[width=0.92\textwidth]{第1版/figs/ch15_sim.pdf}
-\caption{左：二乗平均平方根誤差（8変数の平均、3シードの平均、両軸対数）。点線は傾き$-1/2$。右：厳密なシャープレイ値。式に現れない$x_6,x_7,x_8$は、周辺型では$0$、条件付き型では$0$でない。}\label{fig:15-sim}
+\caption{左：二乗平均平方根誤差（8変数の平均、3シードの平均、両軸対数）。誤差棒は3シードの最小と最大（幅はほぼ点の大きさ以下）で、点線は傾き$-1/2$。右：厳密なシャープレイ値。式に現れない$x_6,x_7,x_8$は、周辺型では$0$、条件付き型では$0$でない。}\label{fig:15-sim}
 \end{figure}
 
 \begin{summarybox}
@@ -10581,13 +10591,13 @@ f(x)=\sum_{j=1}^8\beta_jx_j+x_1x_2+x_3x_4x_5,\qquad\beta=(1,0.8,0.6,0.4,0.2,0,0,
 \item 説明の道具が説明するのは、固定した式$f$である。学習用の標本が変われば説明も変わる。
 \item 部分従属は周辺分布で平均する。$g_S(x_S)+g_C(x_{S^c})$の形（$g_C(X_{S^c})$が可積分）なら$g_S$を定数の差を除いて復元するが、交互作用は打ち消し合い、相関があると分布の外の点を使う。
 \item 累積局所効果は、$x_1$の項が区間で連続微分可能な加法的な式で、$X_1$がその区間の外の値をとらず、区間のほとんど至るところ正の密度をもつなら、その項を定数の差を除いて復元する。
-\item すべてのゲーム$v$に定義される分け方の規則で (A1)〜(A4) をみたすものは、シャープレイ値ただ1つである。
+\item すべてのゲーム$v$に定義される分け方の規則で (A1)〜(A4) をみたすものは、シャープレイ値ただ1つである。機械学習では、これを使う説明を SHAP とよぶ。
 \item 周辺型は、各$X_k$が可積分なら、線形な式で$\beta_j(x_j-EX_j)$（独立性は不要）。条件付き型は、相関を通じて、式が使わない変数にも値を付けることがある。変数が独立で$f(X)$が可積分なら、2つの$v$はほとんどすべての点で一致する。
 \item 線形ガウスの例では、結果の後の変数や合流点を足すと、予測の誤差は下がりうるのに係数は効果からずれる。交絡がある例では、交絡因子を足して初めて係数が効果になる。
 \end{itemize}
 \end{summarybox}
 
-\noindent\textbf{訳語}：部分従属（partial dependence）、累積局所効果（accumulated local effects）、シャープレイ値（Shapley value）、介入（intervention）、合流点（collider）、交差当てはめ（cross-fitting）、部分線形モデル（partially linear model）。
+\noindent\textbf{訳語}：部分従属（partial dependence）、累積局所効果（accumulated local effects）、シャープレイ値（Shapley value）、SHAP（SHapley Additive exPlanations）、介入（intervention）、合流点（collider）、交差当てはめ（cross-fitting）、部分線形モデル（partially linear model）。
 
 \section{冊全体の地図}\label{sec:15-map}
 
@@ -10655,7 +10665,7 @@ $W,e_A,e_Y,e_Z$は独立な$\Normal(0,1)$、$A=W+e_A$、$Y=\tau A+W+e_Y$、$Z=Y+
 \end{enshu}
 
 \begin{enshu}\label{enshu:15-D1}\Nan{D}\ （発展。MS1-B 第9章を参照）\par\nobreak
-部分線形モデル$Y=\tau A+g(X)+\varepsilon$、$A=m(X)+V$、$E[\varepsilon\mid A,X]=0$、$E[V\mid X]=0$、$EV^2>0$（すべて2乗可積分）を考える。$l(X)=E[Y\mid X]$とする。$\hat g,\hat m,\hat l$は別の標本で作り固定した関数で、2乗可積分とする。(1) $\theta$を$E[A\{Y-\hat g(X)-\theta A\}]=0$の解とするとき（$EA^2>0$）、$\theta-\tau$を求めよ。(2) $\theta$を$E[\{A-\hat m(X)\}\{Y-\hat l(X)-\theta(A-\hat m(X))\}]=0$の解とするとき（分母は正）、$\theta-\tau$を求め、誤差の次数を比べよ。(3) 有限の標本で、交差当てはめの推定量と素朴な推定量の偏りを調べる実験を設計せよ。
+部分線形モデル$Y=\tau A+g(X)+\varepsilon$、$A=m(X)+V$、$E[\varepsilon\mid A,X]=0$、$E[V\mid X]=0$、$EV^2>0$（すべて2乗可積分）を考える。$l(X)=E[Y\mid X]$とする。$\hat g,\hat m,\hat l$は別の標本で作り固定した関数で、2乗可積分とする。(1) $\theta$を$E[A\{Y-\hat g(X)-\theta A\}]=0$の解とするとき（$EA^2>0$）、$\theta-\tau$を求めよ。(2) $\theta$を$E[\{A-\hat m(X)\}\{Y-\hat l(X)-\theta(A-\hat m(X))\}]=0$の解とするとき（分母は正）、$\theta-\tau$を求め、誤差の次数を比べよ。(3) 有限の標本で偏りを調べる実験を設計せよ。比べるのは、(1) の形の素朴な推定量と (2) の直交した推定量のそれぞれについて、当てはめと推定に同じ標本を使う場合と、交差当てはめを使う場合の、合わせて4通りとする。
 \end{enshu}
 
 % ===== ch15_ans.tex =====
@@ -10679,7 +10689,7 @@ $EX_2=1$である。$\mathrm{PD}_1(x_1)=x_1^2+x_1EX_2+EX_2=\mathbf{x_1^2+x_1+1}$
 \end{kaitou}
 
 \begin{kaitou}{enshu:15-B1}
-(1) データは必ず$x_2=x_1$の上にあるので、$f_t(x_1,x_1)=x_1$で$t$によらない。(2) \cref{thm:15-linear}（仮定は$f_t$が線形、$E\abs{X_k}<\infty$）より$\varphi_1=t(b-\mu)$、$\varphi_2=(1-t)(b-\mu)$。(3) $X_2=X_1$なので、$v_{\mathrm c}(1)=E[tX_1+(1-t)X_2\mid X_1=b]=b$、同じく$v_{\mathrm c}(2)=b$、$v_{\mathrm c}(\emptyset)=\mu$、$v_{\mathrm c}(12)=b$（連続な版）。$p=2$の式より$\varphi_1=\frac12(b-\mu)+\frac12(b-b)=(b-\mu)/2=\varphi_2$で、$t$によらない。周辺型は、予測がまったく同じ式どうしでも値が違う。
+(1) データは必ず$x_2=x_1$の上にあるので、$f_t(x_1,x_1)=x_1$で$t$によらない。(2) \cref{thm:15-linear}（仮定は$f_t$が線形、$E\abs{X_k}<\infty$）より$\varphi_1=t(b-\mu)$、$\varphi_2=(1-t)(b-\mu)$。(3) $X_2=X_1$なので、$v_{\mathrm c}(1)=E[tX_1+(1-t)X_2\mid X_1=b]=b$、同じく$v_{\mathrm c}(2)=b$、$v_{\mathrm c}(\emptyset)=\mu$、$v_{\mathrm c}(12)=b$（連続な版）。$p=2$の式より$\varphi_1=\frac12(b-\mu)+\frac12(b-b)=(b-\mu)/2=\varphi_2$で、$t$によらない。周辺型では、データの上の予測がすべて一致する式どうしでも、シャープレイ値が違う。
 \end{kaitou}
 
 \begin{kaitou}{enshu:15-B2}
@@ -10707,7 +10717,7 @@ $\mathrm{PD}_1(x_1)=E[x_1X_2]=\mathbf0$。$\partial f/\partial x_1=x_2$で$E[X_2
 \end{kaitou}
 
 \begin{kaitou}{enshu:15-C1}
-$v(S)$は$v$の和に分けられる。$v=v_g+v_h$で、$v_g(S)=E[\sum_kg_k(\tilde X_k)]$、$v_h(S)=E[h(\tilde X_1,\tilde X_2)]$（$\tilde X_k$は$k\in S$なら$x_k$、そうでなければ$X_k$）。可積分性の仮定は、すべての$S$で$v_g,v_h$を定義するために使う。(A4) より$\varphi=\varphi(v_g)+\varphi(v_h)$。
+ゲーム$v$は2つのゲームの和に分けられる。$v=v_g+v_h$で、$v_g(S)=E[\sum_kg_k(\tilde X_k)]$、$v_h(S)=E[h(\tilde X_1,\tilde X_2)]$（$\tilde X_k$は$k\in S$なら$x_k$、そうでなければ$X_k$）。可積分性の仮定は、すべての$S$で$v_g,v_h$を定義するために使う。(A4) より$\varphi=\varphi(v_g)+\varphi(v_h)$。
 
 $v_g$は変数ごとの和なので、\cref{thm:15-linear}の後の加法的な場合より$\varphi_k(v_g)=g_k(x_k)-E\,g_k(X_k)$（独立性は使わない）。
 
@@ -10755,9 +10765,12 @@ $V$と$\Delta_m$、$\Delta_l$の積は$E[V\mid X]=0$で消え、$E[\varepsilon(V
 \[
 \theta-\tau=\frac{E[\Delta_m(\Delta_l-\tau\Delta_m)]}{EV^2+E\Delta_m^2}.
 \]
-誤差の\textbf{2次}で、$\norm{\Delta_m}(\norm{\Delta_l}+\abs\tau\norm{\Delta_m})$で抑えられる。$\norm{\cdot}$は$(E\,\cdot^2)^{1/2}$。2値の処置の平均処置効果では MS1-B 命題9.13と9.17が同じ構造を持つ。
+誤差の\textbf{2次}である。実際、$\norm{\cdot}$を$(E\,\cdot^2)^{1/2}$とすると、分母は$EV^2>0$以上なので、コーシー・シュワルツの不等式と三角不等式から
+\[
+\abs{\theta-\tau}\le\frac{\norm{\Delta_m}(\norm{\Delta_l}+\abs\tau\norm{\Delta_m})}{EV^2}.
+\]2値の処置の平均処置効果では MS1-B 命題9.13と9.17が同じ構造を持つ。
 
-(3) \textbf{設計の案}：$g$が非線形な人工の模型（たとえば$X\sim\Normal_5(0,I)$）で、$\hat g,\hat m,\hat l$を木の和や Ridge で作る。$K=5$の交差当てはめで、素朴な推定量と直交した推定量の偏りと標準偏差を、$n=500,2000$、反復$500$回で、同じデータで比べる。\textbf{分かっていないこと}（この教材では確かめていない）：有限の標本で2次の偏りが無視できる当てはめ法の範囲。漸近正規性の条件は\cite{chernozhukov2018}と MS1-B 定理9.20を読む。\textbf{達成の判定基準}：偏りがモンテカルロの標準誤差の何倍かを事前に決めた基準で判定し、当てはめの誤差を意図的に大きくすると素朴な推定量が先に崩れることを示す。\textbf{最初の一手}：(1)(2)の式を、$\hat g=g+0.3h$のような固定した誤差で数値的に確かめる。
+(3) \textbf{設計の案}：$g$が非線形な人工の模型（たとえば$X\sim\Normal_5(0,I)$）で、$\hat g,\hat m,\hat l$を木の和や Ridge で作る。$\hat m$は$A$を、$\hat l$は$Y$を$X$に当てはめる。$\hat g$は、$Y-\theta A$を$X$に当てはめることと、$Y-\hat g$を$A$に回帰して$\theta$を直すことを、交互に繰り返して作る。推定量は、素朴（(1)の式）か直交（(2)の式）か、当てはめと推定に同じ標本を使うか$K=5$の交差当てはめを使うか、の$2\times2=4$通りにする。$n=500,2000$、反復$500$回で、4通りの偏りと標準偏差を同じデータで比べる。素朴と直交の差で直交化の効果を、同じ標本と交差当てはめの差で標本を分ける効果を見る。\textbf{分かっていないこと}（この教材では確かめていない）：有限の標本で2次の偏りが無視できる当てはめ法の範囲。漸近正規性の条件は\cite{chernozhukov2018}と MS1-B 定理9.20を読む。\textbf{達成の判定基準}：偏りがモンテカルロの標準誤差の何倍かを事前に決めた基準で判定し、当てはめの誤差を意図的に大きくすると素朴な推定量が先に崩れることを示す。\textbf{最初の一手}：$E[m(X)q(X)]\ne0$となる固定した関数$q$をとり、$\hat g=g+0.3q$、$\hat m=m+0.3q$、$\hat l=l+0.3q$として、(1)(2)の式を数値的に確かめる。$0.3$を$0.15$にすると、(1)の偏りは半分になり、(2)の式の分子は4分の1になる（$\tau=1$では分子が$0$になるので、ほかの$\tau$を使う）。
 \end{kaitou}
 
 % ===== 99_bib.tex =====

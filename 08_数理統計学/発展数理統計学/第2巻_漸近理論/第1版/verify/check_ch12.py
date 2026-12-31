@@ -217,3 +217,8 @@ if bad:
     print("NG:", bad)
     sys.exit(1)
 print("check_ch12: all OK")
+
+
+# 例題12.3: psi(p)=p(1-p) の差の恒等式（直接の計算）
+for _p, _q in ((0.0, 0.53), (1.0, 0.47), (0.3, 0.5)):
+    assert abs((_p * (1 - _p) - _q * (1 - _q)) + (_p - _q) * (_p + _q - 1)) < 1e-12

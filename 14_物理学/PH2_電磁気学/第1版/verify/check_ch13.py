@@ -35,19 +35,43 @@ a2 = 0.5 * w ** 4 * z0 ** 2
 P_lar = q ** 2 * a2 / (6 * np.pi * EPS0 * C0 ** 3)
 close(P_dip, P_lar, 1e-10, "larmor vs dipole")
 
-# 放射場の関係 E = c B × r̂、大きさ
-# 赤道で B = μ0 p0 ω^2 /(4π c r), E = c B
-r = 2.0
-B = MU0 * p0 * w ** 2 / (4 * np.pi * C0 * r)
-E = C0 * B
-close(E / B, C0, 1e-12, "E=cB")
+# 定理13.7 の場を、ポテンシャル eq:10-diplorenz の記号微分から作り直して比べる
+# 合格の基準（実行前に固定）：差が記号の上で 0。
+rs, ts, cs, ths = sp.symbols("r t c theta", positive=True)
+e0, m0 = sp.symbols("e0 m0", positive=True)
+pf = sp.Function("p")
+s_ = sp.Symbol("s")
+pr = pf(ts - rs / cs)
+d1 = sp.diff(pf(s_), s_).subs(s_, ts - rs / cs).doit()
+d2 = sp.diff(pf(s_), s_, 2).subs(s_, ts - rs / cs).doit()
+dp = sp.diff(pr, ts)
+phi = sp.cos(ths) / (4 * sp.pi * e0) * (pr / rs ** 2 + dp / (cs * rs))
+Az = m0 * dp / (4 * sp.pi * rs)
+Ar, Ath = Az * sp.cos(ths), -Az * sp.sin(ths)
+Er = -sp.diff(phi, rs) - sp.diff(Ar, ts)
+Eth = -sp.diff(phi, ths) / rs - sp.diff(Ath, ts)
+Bph = (sp.diff(rs * Ath, rs) - sp.diff(Ar, ths)) / rs
+ddp = sp.diff(pr, ts, 2)
+for got, want in [
+    (Er, 2 * sp.cos(ths) / (4 * sp.pi * e0) * (pr / rs ** 3 + dp / (cs * rs ** 2))),
+    (Eth, sp.sin(ths) / (4 * sp.pi * e0) * (pr / rs ** 3 + dp / (cs * rs ** 2) + ddp / (cs ** 2 * rs))),
+    (Bph, m0 * sp.sin(ths) / (4 * sp.pi) * (dp / rs ** 2 + ddp / (cs * rs))),
+]:
+    diff = (got - want).subs(m0, 1 / (e0 * cs ** 2))
+    assert sp.simplify(diff.doit()) == 0, sp.simplify(diff.doit())
 
-# 近い所で静電双極子（遅れを止めた極限）：軸上 E=2 p /(4π ε0 r^3)
-r_n = 1e-9
-p_stat = p0
-E_axis = 2 * p_stat / (4 * np.pi * EPS0 * r_n ** 3)
-E_eq = p_stat / (4 * np.pi * EPS0 * r_n ** 3)
-close(E_axis / E_eq, 2.0, 1e-12, "static dipole ratio")
+# 静電双極子：2つの点電荷の電位を数値微分して、軸と赤道の場を比べる
+# 合格の基準（実行前に固定）：E_軸=2p/(4πε0 r^3)、E_赤道=-p/(4πε0 r^3) に相対 1e-4 以内（c=ε0 の単位は 4πε0=1）。
+def phi2(x, z, d=1e-3):
+    return (1 / np.hypot(x, z - d / 2) - 1 / np.hypot(x, z + d / 2)) / d  # p=1
+
+
+h_ = 1e-4
+rn = 0.5
+E_axis = -(phi2(0.0, rn + h_) - phi2(0.0, rn - h_)) / (2 * h_)
+E_eq = -(phi2(rn, h_) - phi2(rn, -h_)) / (2 * h_)
+close(E_axis * rn ** 3 / 2, 1.0, 1e-4, "static axis")
+close(E_eq * rn ** 3, -1.0, 1e-4, "static equator")
 
 # トムソン断面積 (8π/3) r_e^2
 re = E_CHARGE ** 2 / (4 * np.pi * EPS0 * ME * C0 ** 2)
@@ -69,24 +93,35 @@ assert 6.25e-24 < tau < 6.35e-24, tau  # 2桁で 6.3e-24
 t_col = A0 ** 3 / (4 * re ** 2 * C0)
 assert 1.5e-11 < t_col < 1.7e-11, t_col
 
-# 暴走解 a=a0 exp(t/τ)
-tau_s, a0s, t = 0.2, 1.5, 0.4
-close(a0s * np.exp(t / tau_s), a0s * np.exp(2.0), 1e-12, "runaway")
+# 暴走解：a - τ da/dt = 0 を RK4 で解き、a0 exp(t/τ) と比べる
+# 合格の基準（実行前に固定）：相対 1e-8 以内。
+tau_s, a0s, T_, n_ = 0.2, 1.5, 0.4, 2000
+a_, h_ = a0s, T_ / n_
+for _ in range(n_):
+    k1 = a_ / tau_s
+    k2 = (a_ + h_ * k1 / 2) / tau_s
+    k3 = (a_ + h_ * k2 / 2) / tau_s
+    k4 = (a_ + h_ * k3) / tau_s
+    a_ += h_ * (k1 + 2 * k2 + 2 * k3 + k4) / 6
+close(a_ / (a0s * np.exp(T_ / tau_s)), 1.0, 1e-8, "runaway")
 
-# 前加速：外力を t=0 で切る模型で、因果的な解は t<0 で a= a(0) exp(t/τ)
-# a(0) が 0 でなければ、力の前に加速度がある
-close(np.exp(-1.0), 1 / np.e, 1e-12, "preacc")
+# 前加速：有界な解 a(t)=(1/τ)∫_t^∞ exp((t-s)/τ) F(s)/m ds を数値積分し（F/m は t>0 で 1）、
+# 本文の t<0 の (f/m)exp(t/τ) と t>0 の f/m に比べる
+# 合格の基準（実行前に固定）：絶対誤差 1e-6 以内。
+for t_ in [-0.6, -0.2, 0.3]:
+    s0 = max(t_, 0.0)
+    ss = np.linspace(s0, s0 + 40 * tau_s, 400001)
+    got = np.trapz(np.exp((t_ - ss) / tau_s), ss) / tau_s
+    close(got, np.exp(min(t_, 0.0) / tau_s), 1e-6, f"preacc {t_}")
 
-# 球対称に膨らむ電荷：外の流束は Q/ε0、場はクーロン
-Q, rr = 2.0e-9, 0.05
-E_c = Q / (4 * np.pi * EPS0 * rr ** 2)
-flux = E_c * 4 * np.pi * rr ** 2
-close(flux, Q / EPS0, 1e-12, "gauss sphere")
-
-# 減衰振動子の感受率（PH1 命題8.4）：分母
-w0, gam, ww = 2.0, 0.3, 1.7
-chi = 1.0 / (w0 ** 2 - ww ** 2 - 1j * gam * ww)
-close(np.abs(chi) ** 2, 1.0 / ((w0 ** 2 - ww ** 2) ** 2 + gam ** 2 * ww ** 2), 1e-12, "chi")
+# 球対称な電荷の外の場：半径 b の一様な球面電荷を角度で数値積分し、点電荷の場と比べる
+# 合格の基準（実行前に固定）：b=0.3, 0.8 の両方で、r=1.5 の場が Q/r^2（4πε0=1）に相対 1e-6 以内。
+mu_ = np.linspace(-1, 1, 200001)
+for b_ in [0.3, 0.8]:
+    r_ = 1.5
+    d2_ = r_ ** 2 + b_ ** 2 - 2 * r_ * b_ * mu_
+    Er_ = np.trapz((r_ - b_ * mu_) / d2_ ** 1.5, mu_) / 2
+    close(Er_ * r_ ** 2, 1.0, 1e-6, f"shell field b={b_}")
 
 # 散乱断面積の極限
 def sigma(ww, w0, gam, re):
@@ -99,12 +134,50 @@ wsmall = 0.05
 ray = (8 * np.pi / 3) * re_u ** 2 * (wsmall / 1.0) ** 4
 close(sigma(wsmall, 1.0, 0.01, re_u), ray, 5e-3, "rayleigh limit")
 
-# 直角散乱：入射の2偏光の平均で、観測方向に垂直な成分だけが残る
-# 無偏光、観測を x 方向、入射を z。双極子は入射電場の向き。
-# x 方向では、z 向き双極子は放射するが y 向きも放射する。電場は散乱面に垂直な成分が主。
-# 2つの入射偏光（x と y）のうち、x 向き双極子は x 方向へ放射しない。
-# よって直角では y 偏光だけ → 完全偏光。偏光度 1。
-close(1.0, 1.0, 0, "pol90")
+# 定理13.13：振動子の運動方程式を時間積分して定常応答を作り、散乱電力/入射の強さを eq:13-sigma と比べる
+# 単位は q=m=c=ε0=1（μ0=1）。合格の基準（実行前に固定）：相対 1e-6 以内。
+w0, gam, ww, E0 = 2.0, 0.3, 1.7, 1.0
+dt = 2 * np.pi / ww / 2000
+y = np.array([0.0, 0.0])
+
+
+def rhs(t, y):
+    return np.array([y[1], E0 * np.cos(ww * t) - gam * y[1] - w0 ** 2 * y[0]])
+
+
+acc2 = []
+nper = 100  # 過渡項 exp(-γt/2) は 100 周期後に 1e-23 以下
+for i in range(2000 * (nper + 1)):
+    t_ = i * dt
+    k1 = rhs(t_, y)
+    k2 = rhs(t_ + dt / 2, y + dt * k1 / 2)
+    k3 = rhs(t_ + dt / 2, y + dt * k2 / 2)
+    k4 = rhs(t_ + dt, y + dt * k3)
+    if i >= 2000 * nper:
+        acc2.append(k1[1] ** 2)
+    y = y + dt * (k1 + 2 * k2 + 2 * k3 + k4) / 6
+P_sc = np.mean(acc2) / (6 * np.pi)  # ラーモア q^2 a^2/(6π ε0 c^3)
+I_in = E0 ** 2 / 2
+re1 = 1 / (4 * np.pi)
+close(P_sc / I_in / sigma(ww, w0, gam, re1) , 1.0, 1e-6, "sigma from ode")
+# 散乱の偏光：無偏光の入射（z 向き）を偏光角 ψ の平均で表し、放射場の向き (p×n)×n を
+# ベクトル積で計算する。合格の基準（実行前に固定）：直角（θ=90°）の偏光度が 1、θ=60° で
+# sin^2θ/(1+cos^2θ)=0.6 に、どちらも絶対 1e-12 以内。
+def pol_degree(theta):
+    nvec = np.array([np.sin(theta), 0.0, np.cos(theta)])
+    e1 = np.array([0.0, 1.0, 0.0])          # 散乱面に垂直
+    e2 = np.cross(nvec, e1)                 # 散乱面内で n に垂直
+    I1 = I2 = 0.0
+    for psi in np.arange(360) * np.pi / 180:
+        pvec = np.array([np.cos(psi), np.sin(psi), 0.0])
+        Ev = np.cross(np.cross(pvec, nvec), nvec)
+        I1 += np.dot(Ev, e1) ** 2
+        I2 += np.dot(Ev, e2) ** 2
+    return (I1 - I2) / (I1 + I2)
+
+
+close(pol_degree(np.pi / 2), 1.0, 1e-12, "pol90")
+close(pol_degree(np.pi / 3), 0.6, 1e-12, "pol60")
 
 # 減衰 I=I0 exp(-n σ x)：独立・1回散乱。指数は微分方程式 dI/dx=-nσ I の解
 n, sig, x, I0 = 1.0e5, 1.0e-6, 3.0, 2.0
@@ -144,17 +217,21 @@ lap = (ru(r0 + h, t0) - 2 * ru(r0, t0) + ru(r0 - h, t0)) / h ** 2 / r0
 utt = (fwave(r0, t0 + h) - 2 * fwave(r0, t0) + fwave(r0, t0 - h)) / h ** 2
 close(lap, utt / c ** 2, 2e-4, "wave outside origin")
 
-# 1次元：通り過ぎた後も残る（M6 命題4.24(c)）。h の積分が 0 でなければ定数
-# ここでは公式の形だけ確認
-hfun = lambda y: np.exp(-y ** 2)
-ys = np.linspace(-8, 8, 4001)
-integ_h = np.trapz(hfun(ys), ys)
-assert abs(integ_h - np.sqrt(np.pi)) < 1e-6
-c2 = 2.0
-u_after = integ_h / (2 * c2)
-# 初期値 g=0 のダランベールの公式を、c=2 で直接計算した値と比べる
-yy = np.linspace(-8.0, 8.0, 8001)
-close(np.trapz(hfun(yy), yy) / (2 * c2), u_after, 1e-6, "1d after")
+# 1次元：通り過ぎた後も残る（M6 命題4.24(c)）。u_tt=c^2 u_xx、u(x,0)=0、u_t(x,0)=exp(-x^2) を
+# 蛙跳びの差分で解き、原点の値を ∫h/(2c)=√π/(2c) と比べる
+# 合格の基準（実行前に固定）：c=2、時刻6で、相対 1e-3 以内。
+c2, dx, dt1, T1d = 2.0, 0.01, 0.0025, 6.0
+xg = np.arange(-3000, 3001) * dx
+hv = np.exp(-xg ** 2)
+lam2 = (c2 * dt1 / dx) ** 2
+prev = np.zeros_like(xg)
+cur = dt1 * hv
+cur[1:-1] += dt1 * (c2 * dt1) ** 2 / 6 * (hv[2:] - 2 * hv[1:-1] + hv[:-2]) / dx ** 2
+for _ in range(int(round(T1d / dt1)) - 1):
+    nxt = np.zeros_like(cur)
+    nxt[1:-1] = 2 * cur[1:-1] - prev[1:-1] + lam2 * (cur[2:] - 2 * cur[1:-1] + cur[:-2])
+    prev, cur = cur, nxt
+close(cur[3000] / (np.sqrt(np.pi) / (2 * c2)), 1.0, 1e-3, "1d after")
 
 # 数値実験の表の値（sim の出力と一致すること。再計算は sim 側）
 # ここでは双極子電力の式だけ再確認
@@ -164,13 +241,15 @@ p0n = I0 * d / (1j * OMEGA)
 Pd = (np.abs(p0n) ** 2) * OMEGA ** 4 / (12.0 * np.pi)
 close(Pd, 2.61799387799e-3, 1e-8, "Pdip 0.05")
 
-# 2つの逆向き双極子：同じ大きさで逆向きなら全双極子は 0
-close(1.0 + (-1.0), 0.0, 0, "cancel dipoles")
-
-# 磁気双極子と電気双極子の電力比の見積もり：(v/c)^2
-# m ~ I A ~ (q v) a、電気 p ~ q a。放射電力は |m''|^2/(c^2) 対 |p''|^2 で (v/c)^2
-v_over_c = 0.01
-close(v_over_c ** 2, 1e-4, 0, "magnetic ratio")
+# 逆向きの2つの双極子（間隔 d、観測の向き n）：遅れの差を入れた和が 1 個の 2 sin(ω n・d/2c) 倍で、
+# ω d/c 倍以下（演習13.6の解答）
+# 合格の基準（実行前に固定）：振幅の比が 2|sin(k d cosθ/2)| に絶対 1e-12 以内で、k d 以下。
+kd = 2 * np.pi * 0.05
+for th_ in np.linspace(0, np.pi, 13):
+    ph_ = kd * np.cos(th_) / 2
+    amp = np.abs(np.exp(1j * ph_) - np.exp(-1j * ph_))
+    close(amp, 2 * np.abs(np.sin(ph_)), 1e-12, "antiparallel")
+    assert amp <= kd + 1e-15
 
 # 例題・演習の電力
 P_rei = MU0 * (1.0e-10) ** 2 * (2.0e8) ** 4 / (12 * np.pi * C0)

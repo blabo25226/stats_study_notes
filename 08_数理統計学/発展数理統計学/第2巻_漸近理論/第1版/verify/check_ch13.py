@@ -310,3 +310,13 @@ if fails:
     print("\n".join(fails))
     sys.exit(1)
 print("check_ch13: all OK")
+
+
+# 演習13.B1: 片方の群が全部0のときの LR, W, S
+import math as _m
+for _n, _y in ((5, 0.4), (20, 3.0)):
+    _x, _l0 = 0.0, _y / 2
+    _lr = 2 * _n * (_y * _m.log(_y / _l0))
+    assert abs(_lr - 2 * _n * _y * _m.log(2)) < 1e-9
+    assert abs(_n * (_x - _y) ** 2 / (_x + _y) - _n * _y) < 1e-9
+    assert abs(_n * ((_x - _l0) ** 2 + (_y - _l0) ** 2) / _l0 - _n * _y) < 1e-9

@@ -167,3 +167,11 @@ for kap, dlt in ((1.0, 1.0), (0.7, 0.2), (2.0, 0.001)):
     if dlt < 0.01:
         check(close(I_formula / dlt, 1 / (2 * kap), 2e-3), "OU continuous limit")
 print(f"OK(total): {n_ok} checks")
+
+
+# 反例11.11: 同時分布の本当の対数尤度比は h x/sqrt(n) - h^2/(2n)（X_i=X_1）
+import math as _m
+for _n in (10, 1000):
+    for _x, _h in ((0.7, 1.5), (-1.2, 2.0)):
+        _th = _h / _m.sqrt(_n)
+        assert abs((-(_x - _th) ** 2 + _x ** 2) / 2 - (_h * _x / _m.sqrt(_n) - _h ** 2 / (2 * _n))) < 1e-12

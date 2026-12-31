@@ -238,7 +238,30 @@ def check_lwyy_dep():
 u_dep, ut_dep = check_lwyy_dep()
 close(u_dep, -0.125)       # Exact: -1/8
 close(ut_dep, -1.0 / 6.0)  # Exact: -1/6
-print(f"[OK] 4. LWYY independent E[U]=0, E[U_tilde]=0; event-dep censoring E[U]={u_dep}, E[U_tilde]={ut_dep:.6f}")
+print(f"[OK] 4. LWYY independent E[U]=0, E[U_tilde]=0; fixed design event-dep censoring E[U]={u_dep}, E[U_tilde]={ut_dep:.6f}")
+
+
+# 反例4.11（本文の形）：x_i は独立な Bernoulli(1/2)。x_i = 1 の人だけ、t=1 の発作で打ち切る。
+def check_cex411():
+    e_pop = {1: 0.5, 2: 1.0 / 3.0}
+    EU = EUt = 0.0
+    for x in [(0, 0), (0, 1), (1, 0), (1, 1)]:
+        for n1 in [0, 1]:        # (0,0) か (1,1)
+            for n2 in [0, 1]:
+                p = 1.0 / 16
+                ev = (n1, n2)
+                for t in [1, 2]:
+                    y = [0 if (t == 2 and x[i] == 1 and ev[i] == 1) else 1 for i in range(2)]
+                    dM = [y[i] * (ev[i] - 0.5) for i in range(2)]
+                    E = sum(x[i] * y[i] for i in range(2)) / sum(y) if sum(y) else 0.0
+                    EU += p * sum((x[i] - E) * dM[i] for i in range(2))
+                    EUt += p * sum((x[i] - e_pop[t]) * dM[i] for i in range(2))
+    close(EU, -1.0 / 16)
+    close(EUt, -1.0 / 6)
+
+
+check_cex411()
+print("[OK] 4b. cex 4.11 (x_i ~ Bernoulli(1/2)): E[U]=-1/16, E[U_tilde]=-1/6")
 
 # 2群の閉じた分散比の式 & サンドイッチ A, B との一致確認
 p0, p1 = 0.5, 0.5
@@ -293,6 +316,13 @@ close(Vr_b / Vm_b, w0_b * (1 - q0) + w1_b * (1 - q1))
 close(w0_b, 0.6)
 close(w1_b, 0.4)
 close(Vr_b / Vm_b, 0.52)
+# 区間内で発作の時刻が一様のとき、前半と後半の回数（高々1回）の共分散は -(q/2)^2 で、
+# 4つの半区間を足すと Var(N_i) = 2q(1-q) に戻る。
+for q in (q0, q1):
+    half_var = (q / 2) * (1 - q / 2)
+    half_cov = 0.0 - (q / 2) ** 2
+    close(4 * half_var + 4 * half_cov, 2 * q * (1 - q))
+    assert half_cov < 0
 print(f"[OK] 6. Negative correlation (Bin(2, q_a)): V_rob/V_mod = {Vr_b/Vm_b:.4f} < 1 (model SE overstated)")
 
 # 演習 B3: 2区間 (0,1], (1,2] で対照群 q0=0.5, 治療群 q1=0.25, m=2, p0=p1=0.5
@@ -485,5 +515,68 @@ mu_c2_b = 0.5 * 0.2
 close(mu_c2_b, 0.5 * 0.2 + 0.0 * 0.0)
 close(mu_c2_a - mu_c2_b, 0.5 * 0.6 + 0.5 * 0.4)
 print("[OK] 12. Exer C1 & C2 verified")
+
+# ============================================================
+# 8. 本文・解答に印刷した数値との照合（付表の丸め値を使う所は丸め値で計算する）
+# ============================================================
+def shown(value, printed, digits):
+    assert abs(value - printed) <= 0.5 * 10 ** (-digits) + 1e-12, (value, printed)
+
+
+# 例4.4：theta=0.5, mu(t)=t, t=2
+close(2 + 0.5 * 2 ** 2, 4.0)
+close((1 + 0.5 * 4) / (1 + 0.5 * 2), 1.5)
+close((1 + 0.5 * 0) / (1 + 0.5 * 2), 0.5)
+close(1 / 0.5 + 4, 6.0)   # Ga(6, 率4)
+close(1 / 0.5 + 0, 2.0)   # Ga(2, 率4)
+close(1 / 0.5 + 2, 4.0)
+
+# 例4.18（付表の丸め値）
+p = [round(1 - math.exp(-v), 4) for v in (1.0, 5.0, 0.5, 2.5)]
+for got, pr in zip(p, (0.6321, 0.9933, 0.3935, 0.9179)):
+    shown(got, pr, 4)
+h0, h1 = p[1] / (p[0] + p[1]), p[3] / (p[2] + p[3])
+shown(h0, 0.6111, 4)
+shown(h1, 0.700, 3)
+rc, rt = (1 - h0) + 5 * h0, 0.5 * ((1 - h1) + 5 * h1)
+shown(rc, 3.444, 3)
+shown(rt, 1.900, 3)
+shown(rt / rc, 0.5516, 4)
+
+# 演習 A1
+shown(vrA1, 0.226875, 6)
+shown(vpA1, 0.3875, 4)
+for got, pr in zip(psiA1, (1.3125, 0.3125, 0.0, -1.9375, 0.3125)):
+    shown(float(got), pr, 4)
+
+# 演習 A2：theta=0.4, mu(t)=0.5t, t=5
+th, m5 = 0.4, 2.5
+close(m5 + th * m5 ** 2, 5.0)
+for kk, shape, mean, inten in [(4, 6.5, 1.3, 0.65), (0, 2.5, 0.5, 0.25)]:
+    close(1 / th + kk, shape)
+    close(1 / th + m5, 5.0)
+    close((1 + th * kk) / (1 + th * m5), mean)
+    close(mean * 0.5, inten)
+
+# 演習 B2（付表の丸め値）
+e05, e20 = round(math.exp(-0.5), 4), round(math.exp(-2.0), 4)
+shown(e05, 0.6065, 4)
+shown(e20, 0.1353, 4)
+shown(8 * (1 - e05), 3.148, 3)
+shown(2 * (1 - e20), 1.729, 3)
+shown(2 * (1 - e20) / (8 * (1 - e05)), 0.55, 2)
+
+# 演習 B4（付表の丸め値）
+q = [round(1 - math.exp(-v), 4) for v in (1.0, 4.0, 0.5, 2.0)]
+for got, pr in zip(q, (0.6321, 0.9817, 0.3935, 0.8647)):
+    shown(got, pr, 4)
+g0, g1 = q[1] / (q[0] + q[1]), q[3] / (q[2] + q[3])
+shown(g0, 0.6083, 4)
+shown(g1, 0.6873, 4)
+a0, a1 = (1 - g0) + 4 * g0, 0.5 * ((1 - g1) + 4 * g1)
+shown(a0, 2.825, 3)
+shown(a1, 1.531, 3)
+shown(a1 / a0, 0.542, 3)
+print("[OK] 13. Printed values of Ex 4.4, 4.18 and exercises A1, A2, B2, B4 match")
 
 print("\nALL CHECKS PASSED")

@@ -37,7 +37,7 @@ def main():
     ax.set_theta_direction(-1)
     ax.plot(th, np.sin(th) ** 2, color="#1F4E79")
     ax.plot(-th, np.sin(th) ** 2, color="#1F4E79")
-    ax.set_title(r"角度分布 $\propto\sin^2\theta$", fontsize=10)
+    ax.set_title(r"角度分布 $\propto\sin^2\theta$", fontsize=10, pad=18)
     ax.set_rticks([])
     ax.set_xticklabels([])
     # 中央の双極子と z 軸

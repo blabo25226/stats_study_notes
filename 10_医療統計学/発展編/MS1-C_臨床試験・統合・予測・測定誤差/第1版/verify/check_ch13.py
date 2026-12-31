@@ -103,6 +103,10 @@ def run_checks():
     print("naive5", p5)
     chk("naive5 near 0.142", close(p5, 0.142, 0.002))
 
+    p_poc2 = naive(2, 2.176, n=2001)
+    print("pocock2 2.176", p_poc2)
+    chk("pocock2", close(p_poc2, 0.05, 0.002))
+
     p_poc = naive(5, 2.413, n=3001)
     print("pocock 2.413", p_poc)
     chk("pocock", close(p_poc, 0.05, 0.002))
