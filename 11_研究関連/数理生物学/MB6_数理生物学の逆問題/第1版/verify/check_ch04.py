@@ -270,7 +270,9 @@ yy = np.array([10.2, 5.8, 3.9])
 Ah = w @ yy / (w @ w)
 rr = yy - Ah * w
 assert abs(Ah - 10.08) < .005 and abs(rr @ rr - .1494) < .00005 and abs(rr @ rr / 3 - .0498) < .00005 and abs(rr @ rr / 2 - .0747) < .00005
-assert np.all(np.abs(rr - np.array([.120, -.314, .191])) < .0006)
+r2 = yy - 10.08 * w  # 本文は丸めた A=10.08 で残差を出す
+assert np.all(np.abs(r2 - np.array([.120, -.314, .192])) < .0005) and abs(r2 @ r2 - .1494) < .00005
+assert abs(w @ yy - 15.153) < .0005 and abs(w @ w - 1.5032) < .00005
 x = 10 * np.exp(-.5 * np.array([1., 2.]))
 Xg = -np.array([1, 2]) * x
 rg = np.array([6.0, 3.7]) - x
