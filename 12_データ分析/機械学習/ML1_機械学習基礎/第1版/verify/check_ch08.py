@@ -209,11 +209,21 @@ import pathlib
 import re
 tex = (pathlib.Path(__file__).resolve().parents[1] / "parts" / "ch08.tex").read_text(encoding="utf-8")
 block = tex.split("addplot[bkred,thick,dashed] coordinates {")[1].split("}")[0]
-pts = [(float(a), float(b)) for a, b in re.findall(r"\(([\d.]+),([\d.]+)\)", block)]
+pts = [(float(a), float(b)) for a, b in re.findall(r"\((-?[\d.]+),(-?[\d.]+)\)", block)]
 assert len(pts) > 20
-bad = [(x, y, round(float(nw_w(200, 0.2, x) @ (1 + grid(200))), 4)) for x, y in pts
-       if abs(nw_w(200, 0.2, x) @ (1 + grid(200)) - y) > 6e-5]
+bias_nw = lambda x: float(nw_w(200, 0.2, x) @ (1 + grid(200))) - (1 + x)  # 図は偏り
+bad = [(x, y, round(bias_nw(x), 4)) for x, y in pts if abs(bias_nw(x) - y) > 6e-5]
 assert not bad, "figure 8.2: " + " ".join(f"({x},{t})" for x, y, t in bad)
+
+# 図8.2 の局所1次の線（偏り0）
+for x in np.linspace(0, 1, 201):
+    assert abs(ll_w(200, 0.2, x) @ (1 + grid(200)) - (1 + x)) < 1e-12
+
+# §8.1 列が落ちたノルム最小の解は、単位を変えると予測が変わる
+for unit, pred in [(1, 0.5), (100, 10000 / 10001)]:
+    A = np.array([[unit, 1.0]])
+    beta = np.linalg.pinv(A) @ np.array([1.0])
+    assert close(np.array([unit, 0.0]) @ beta, pred)
 
 # ---- 命題8.18 ----
 for n in [1, 2, 7, 30]:

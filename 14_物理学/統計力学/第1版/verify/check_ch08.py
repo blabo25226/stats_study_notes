@@ -376,3 +376,26 @@ close(4 / 3 * 0.735 ** 21 / 0.265, 0.0078, 1e-2)
 close(2 * 100 / np.log(1 + np.sqrt(2)), 227, 1e-3)
 close(mstar(Kc / (1 - 1e-6)), 0.217, 1e-2)
 print("OK2")
+
+# --- 査読後に足した文の確認 ---
+for K in [-0.7, 0.4, 1.2]:
+    # chi_N = beta * sum_r <s0 sr>（N=2 の輪はボンド2本）
+    t = np.tanh(K)
+    for N in [2, 3, 8]:
+        sg = np.array(list(itertools.product([1, -1], repeat=N)))
+        w = np.exp(K * (sg * np.roll(sg, -1, 1)).sum(1))
+        var = (w * sg.sum(1) ** 2).sum() / w.sum() / N
+        close(var, sum((t ** r + t ** (N - r)) / (1 + t ** N) for r in range(N)))
+        wo = np.exp(K * (sg[:, :-1] * sg[:, 1:]).sum(1))
+        assert np.exp(-abs(K)) * wo.sum() <= w.sum() * (1 + 1e-12) <= np.exp(abs(K)) * wo.sum() * (1 + 2e-12)
+for K in [0.01, 0.3, 1.0, 3.0]:
+    st = list(itertools.product([1, -1], repeat=2))
+    T = np.array([[np.exp(K * (p[0] * c[0] + p[1] * c[1]) + K / 2 * (p[0] * p[1] + c[0] * c[1])) for c in st] for p in st])
+    ev = np.linalg.eigvalsh(T)
+    assert np.all(np.abs(ev[:-1]) < ev[-1])
+    s2 = np.sinh(2 * K)
+    close(np.cosh(2 * K) ** 2 - 2 * s2, (s2 - 1) ** 2)
+assert abs(np.log(2.414) - 0.8813) < 5e-5 and abs(1.1752 ** 4 - 1.907) < 5e-4
+assert abs(np.exp(2 / 3) - 1.948) < 5e-4 and abs(np.log(0.322) + 1.13) < 5e-3
+assert abs(mstar(1 / 2.269185) - 0.17) < 5e-3 and abs((1 - 2.269185 * np.log(1 + np.sqrt(2)) / 2) - 1.4e-7) < 5e-9
+print("OK3")

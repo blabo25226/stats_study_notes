@@ -425,5 +425,59 @@ check("C3 aの漸近分散", abs(v / ((1 + a) * (2 + a) / m1) - 1) < 0.02, f"{v:
 t = math.log(2)
 check("B5 平均=分散=2", close(4 * (1 - math.exp(-t)), 2))
 
+# 推定値の幅の例題
+check("区間の例題", close(1.96 / math.sqrt(3), 1.1316, 1e-4) and abs(exp(1.13) - 3.10) < 0.01 and abs(exp(0.877) - 2.40) < 0.01)
+# 2状態の離散観測の最尤推定量（行列指数関数と数値の最大化で確かめる）
+n00, n01, n10, n11 = 16, 4, 3, 7
+
+
+def nll2(z):
+    a, b = np.exp(z)
+    P = expm(np.array([[-a, a], [b, -b]]) * 1.0)
+    return -(n00 * log(P[0, 0]) + n01 * log(P[0, 1]) + n10 * log(P[1, 0]) + n11 * log(P[1, 1]))
+
+
+r = minimize(nll2, np.log([1.0, 1.0]), method="Nelder-Mead", options={"xatol": 1e-10, "fatol": 1e-12, "maxiter": 4000})
+check("2状態の最尤", np.allclose(np.exp(r.x), [-0.4 * log(0.5), -0.6 * log(0.5)], rtol=1e-5), str(np.round(np.exp(r.x), 4)))
+# 移入死滅のLNAの雑音の分散（数値積分）
+k, d, D, x0 = 4.0, 1.3, 0.7, 9.0
+s, rho = exp(-d * D), k / d
+for i in (1, 3):
+    u = np.linspace((i - 1) * D, i * D, 20001)
+    phi = rho + (x0 - rho) * np.exp(-d * u)
+    f = np.exp(-2 * d * (i * D - u)) * (k + d * phi)
+    Qnum = ((f[1:] + f[:-1]) / 2 * np.diff(u)).sum()
+    phiprev = rho + (x0 - rho) * exp(-d * (i - 1) * D)
+    check(f"LNAのQ_{i}", close(Qnum, phiprev * s * (1 - s) + rho * (1 - s), 1e-7))
+
+# モーメント法の例題と EM の M 段階
+for r, want in (((2, 3, 3.6), (1, 2, 6)), ((2, 3, 4.5), None)):
+    r1, r2, r3 = r
+    c_ = 2 * (r3 - r2) / (2 * r2 - r1 - r3)
+    rr = c_ * (r2 - r1) + r2
+    al = r1 * c_ / rr
+    if want:
+        check("モーメントの例題(1)", np.allclose([al, c_ - al, rr], want))
+    else:
+        check("モーメントの例題(2)", close(c_, -6))
+Em, EB, ED, EH, p = estep(2, 2, 2 * log(2), log(2), 1.0)
+check("EM の M 段階", abs(EB - 1.243) < 1e-3 and abs(EH - 2.016) < 1e-3 and abs(ED / EH - 0.617) < 1e-3)
+# 図の2状態の道: オンの時間と切り替えの直後の数
+check("図の道", (6 - 5) + (11 - 10) + (18 - 16) == 4 and 18 - 4 == 14)
+
+# 読み違いのある2状態の例題（状態の列の総当たりと比べる）
+Pm = np.array([[0.8, 0.2], [0.3, 0.7]])
+em_ = np.array([0.2, 0.9])
+mu0 = np.array([0.6, 0.4])
+L = sum(mu0[a] * Pm[a, b] * em_[b] * Pm[b, c_] * em_[c_] for a in (0, 1) for b in (0, 1) for c_ in (0, 1))
+check("読み違いの例題 L=0.2892", close(L, 0.2892) and close((mu0 @ em_) ** 2, 0.2304))
+
+# 誤差のある観測のカルマンフィルタ（同時正規分布の密度と比べる）
+from scipy.stats import multivariate_normal
+cov = np.array([[1.5 + 1, 0.5 * 1.5], [0.5 * 1.5, 0.25 * 1.5 + 1.5 + 1]])
+joint = multivariate_normal(mean=[2, 2], cov=cov).pdf([3, 1])
+seq = norm.pdf(1, 0, math.sqrt(2.5)) * norm.pdf(-1.3, 0, math.sqrt(2.65))
+check("カルマンの例題の尤度", close(joint, seq))
+
 print("失敗", len(FAIL), FAIL)
 raise SystemExit(1 if FAIL else 0)

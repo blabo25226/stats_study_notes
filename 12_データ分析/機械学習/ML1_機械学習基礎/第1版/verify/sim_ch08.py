@@ -25,6 +25,7 @@ E2: 点と新しい点は [0,1]^d の一様分布。d=1,10,100,1000。学習の�
   合格は各 d で相対誤差 0.05 以下。
 """
 import pathlib
+import platform
 from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
@@ -85,6 +86,7 @@ def e2(args):
 
 
 def main():
+    print("python", platform.python_version(), "numpy", np.__version__)
     with ProcessPoolExecutor(max_workers=6) as ex:
         r1 = list(ex.map(e1, [(s, d, n) for s in SEEDS for d in DIMS1 for n in NS]))
         r2 = list(ex.map(e2, [(s, d) for s in SEEDS for d in DIMS2]))
@@ -110,7 +112,7 @@ def main():
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    fig, ax = plt.subplots(1, 2, figsize=(7.2, 2.9))
+    fig, ax = plt.subplots(1, 2, figsize=(5.2, 2.3))
     for d, mk in [(1, "o"), (5, "s")]:
         ys = [np.mean([m[0] for s, dd, n, m, se, a, b in r1 if dd == d and n == nn]) for nn in NS]
         es = [2 * np.mean([se[0] for s, dd, n, m, se, a, b in r1 if dd == d and n == nn]) / np.sqrt(3)
@@ -121,7 +123,7 @@ def main():
     ax[0].set_xscale("log")
     ax[0].set_xlabel("n")
     ax[0].set_ylabel("error of 1-NN")
-    ax[0].legend(fontsize=7)
+    ax[0].legend(fontsize=6.5, ncol=2, loc="lower center", bbox_to_anchor=(0.56, 0.08))
     rel = [np.mean([r for s, dd, r, l, q in r2 if dd == d]) for d in DIMS2]
     line = [np.mean([l for s, dd, r, l, q in r2 if dd == d]) for d in DIMS2]
     ds = np.logspace(0, 3, 100)
