@@ -143,6 +143,7 @@ for t, m, r, x1, x4 in zip(TIMES, ms, ref, e1, e4):
 
 # 図
 FIGS.mkdir(exist_ok=True)
+plt.rcParams.update({"font.family": "Yu Gothic", "mathtext.fontset": "cm"})
 fig, ax = plt.subplots(1, 3, figsize=(10.5, 3.2))
 grid = np.linspace(-0.999, 0.999, 801)
 
@@ -171,14 +172,14 @@ for N, mk in [(100, "o"), (10000, ".")]:
     step = max(1, int(sel.sum()) // 30)
     ax[1].plot(xs[sel][::step], dens[sel][::step], mk, ms=4, mfc="none", label=f"$N={N}$")
 ax[1].set_xlabel(r"$x=N^{1/4}m$")
-ax[1].set_title(r"density at $a=1$", fontsize=10)
+ax[1].set_title(r"$a=1$ の $N^{1/4}m$ の密度", fontsize=10)
 ax[1].legend(fontsize=7, loc="lower center")
 th = np.linspace(0, 4, 200)
 for (a, b, m0, means), c in zip(traj, ["C0", "C1", "C2"]):
     ax[2].plot(th, ode(a, b, m0, th), c)
     ax[2].plot(TIMES, means, "o", color=c, mfc="none", label=f"$a={a:g},\\ b={b:g}$")
-ax[2].set_xlabel(r"$\theta$ (sweeps)")
-ax[2].set_title(r"relaxation of $\langle m\rangle$  $(N=1000)$", fontsize=10)
+ax[2].set_xlabel(r"$\theta$（時間$/\tau_0$）")
+ax[2].set_title(r"$\langle m\rangle$ の緩和 $(N=1000)$", fontsize=10)
 ax[2].legend(fontsize=8)
 fig.tight_layout()
 fig.savefig(FIGS / "ch09_sim.pdf")

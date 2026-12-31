@@ -151,7 +151,7 @@ def make_figures(sis_sim_points):
     ax.plot(tg, mean_g, color="#2E6B30", lw=1.6, ls="--", label=r"全体の平均 $e^{0.4t}$")
     ax.plot(tg, cond_g, color="#B35C00", lw=1.6, ls="-.", label=r"生存者の平均 $E_1[X_t\mid X_t>0]$")
     ax.set_xlim(0, T)
-    ax.set_ylim(-0.5, 55)
+    ax.set_ylim(-0.5, 66)
     ax.set_xlabel("時間 t")
     ax.set_ylabel("個体数 X(t)")
     ax.legend(fontsize=8, loc="upper left", frameon=False)
@@ -173,7 +173,7 @@ def make_figures(sis_sim_points):
     ax[0].text(5.85, 2.65, r"亜臨界の極限 $2.5$", fontsize=6.5, ha="right", color="#555555")
     ax[0].set_xlabel("時間 t")
     ax[0].set_ylabel(r"生存者の平均 $E_1[X_t\mid X_t>0]$")
-    ax[0].set_ylim(0, 16)
+    ax[0].set_ylim(0, 29)
     ax[0].legend(fontsize=7, loc="upper left", frameon=False)
 
     Ns = np.arange(6, 42, 2)

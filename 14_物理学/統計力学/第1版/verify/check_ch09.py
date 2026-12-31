@@ -339,4 +339,41 @@ assert round((3 * ms3 - math.atanh(ms3)) / 3, 3) == 0.434
 assert round(float(eta(0.9575)), 4) == 0.1029 and round(float(phi(0, 2) - phi(m_star(2), 2)), 3) == 0.327
 m, _, lp, _ = cw(20000, 2.0)
 assert abs(lp[10000] / 20000 + float(phi(0, 2) - phi(m_star(2), 2))) < 1e-3
+# ---- 図9.3の飛び移りの矢印の両端（a=2） ----
+bs_fig = math.sqrt(0.5) * 2 - math.atanh(math.sqrt(0.5))
+for b_, start, end in [(-bs_fig, math.sqrt(0.5), -0.987), (bs_fig, -math.sqrt(0.5), 0.987)]:
+    assert abs(dphi(start, 2.0, b_)) < 1e-12
+    other = optimize.brentq(dphi, *sorted([math.copysign(0.75, end), math.copysign(1 - 1e-12, end)]), args=(2.0, b_))
+    assert abs(other - end) < 1e-3
+
+# ---- 図9.2右の停留点 ----
+for m_, v_ in [(-0.946, -0.924), (-0.100, -0.688), (0.966, -1.116)]:
+    assert abs(dphi(m_, 2.0, 0.1)) < 1e-2 and abs(phi(m_, 2.0, 0.1) - v_) < 1e-3
+
+# ---- 演習 C3：b_k = a_k - beta|J|d 2^{-k} が増加し、上に有界（自由境界を総当たり） ----
+for d, kmax in [(1, 4), (2, 2)]:
+    for bJ in [-0.7, 0.4, 1.3]:
+        for m_ in [0.0, 0.5, -1.0]:
+            seq = []
+            for k in range(kmax + 1):
+                L = 2 ** k
+                N_ = L ** d
+                up = N_ * (1 + m_) / 2
+                if up != int(up):
+                    continue
+                grid_ = np.arange(N_).reshape((L,) * d)
+                bonds = []
+                for ax_ in range(d):
+                    g_ = np.moveaxis(grid_, ax_, 0)
+                    bonds += list(zip(g_[:-1].ravel(), g_[1:].ravel()))
+                sts = states(N_)
+                sts = sts[sts.sum(axis=1) == 2 * int(up) - N_]
+                en = np.zeros(len(sts))
+                for i_, j_ in bonds:
+                    en += sts[:, i_] * sts[:, j_]
+                ak = lse(bJ * en) / N_
+                assert ak <= math.log(2) + abs(bJ) * d + 1e-12
+                seq.append(ak - abs(bJ) * d * 2.0 ** (-k))
+            assert all(y >= x - 1e-12 for x, y in zip(seq, seq[1:]))
+
 print("all checks passed")

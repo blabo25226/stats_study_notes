@@ -344,4 +344,47 @@ yy = rng.standard_normal(5)
 c = np.linalg.solve(K + 0.4 * np.eye(5), yy)
 ok(close(yy - K @ c, 0.4 * c, 1e-9), "residual")
 
+# K が特異でも α が一意になる例（本文の2点）と、XOR のグラム行列の固有値
+ok(np.linalg.matrix_rank(np.outer([-1, 1], [-1, 1])) == 1, "singular K")
+for C in [0.2, 0.5, 2.0]:
+    s = np.linspace(0, C, 2001)
+    vals = 2 * s - 2 * s ** 2
+    ok((vals >= vals.max() - 1e-12).sum() == 1 and close(s[vals.argmax()], min(C, 0.5), 1e-3), "unique alpha")
+ok(close(np.sort(np.linalg.eigvalsh(Kq)), [8, 8, 8, 12]), "xor eig")
+
+# 単位を変えると判定が入れ替わる例
+for scale, d2, sign in [(1, (9.0001, 1.01), -1), (100, (10, 101), 1)]:
+    Xs = np.array([[3, 0.01], [1, 0.1]]) * [1, scale]
+    ok(close(np.sum(Xs ** 2, 1), d2, 1e-9), "scale dist")
+    for h in [0.7, 2.0, 20.0]:
+        kk = np.exp(-np.sum((Xs[0] - Xs[1]) ** 2) / (2 * h * h))
+        m = SVC(C=2 / (1 - kk), kernel="rbf", gamma=1 / (2 * h * h), tol=1e-12).fit(Xs, [1, -1])
+        ok(m.predict([[0, 0]])[0] == sign, "scale sign")
+
+# C4: 切片つきカーネル Ridge
+X = rng.standard_normal((6, 2))
+yy = rng.standard_normal(6) + 2
+K = np.exp(-((X[:, None] - X[None]) ** 2).sum(-1) / 2)
+lam = 0.4
+one = np.ones(6)
+M = np.linalg.inv(K + lam * np.eye(6))
+b = one @ M @ yy / (one @ M @ one)
+c = M @ (yy - b)
+obj = lambda z: np.sum((yy - z[0] - K @ z[1:]) ** 2) + lam * z[1:] @ K @ z[1:]
+res = minimize(obj, np.zeros(7), method="BFGS", options={"gtol": 1e-10})
+ok(close(obj(np.r_[b, c]), res.fun, 1e-6) and obj(np.r_[b, c]) <= res.fun + 1e-9 and close(c.sum(), 0, 1e-9), "C4 min")
+x = rng.standard_normal(2)
+kx = np.exp(-((X - x) ** 2).sum(1) / 2)
+u = M @ one / (one @ M @ one)
+sx = kx @ M @ (np.eye(6) - np.outer(one, u)) + u
+ok(close(sx @ yy, b + kx @ c, 1e-9) and close(sx.sum(), 1, 1e-9), "C4 smoother")
+Mb = np.linalg.inv(K + 1e7 * np.eye(6))
+bb = one @ Mb @ yy / (one @ Mb @ one)
+ok(close(bb, yy.mean(), 1e-5) and close(kx @ Mb @ (yy - bb), 0, 1e-5), "C4 large lambda")
+for kap in [3.0, 1e6]:
+    ck = np.linalg.solve(K + kap + lam * np.eye(6), yy)
+    s = one @ M @ one
+    ok(close(kap * ck.sum(), b * kap * s / (1 + kap * s), 1e-6), "C4 const")
+ok(close((kx + kap) @ ck, b + kx @ c, 1e-4) and close(ck, c, 1e-4), "C4 limit")
+
 print("all checks passed:", COUNT)

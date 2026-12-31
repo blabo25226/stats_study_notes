@@ -1,0 +1,514 @@
+\chapter{汎化の理論}\label{ch:13}
+
+\begin{goalbox}
+\begin{enumerate}
+\item 有限個の候補について、訓練の誤りと本当の誤りのずれの上界を、候補の数、標本の大きさ、確率の水準から計算し、経験リスク最小化の超過リスクに直せる。
+\item 経験ラデマッハー複雑度とその期待値を区別して定義し、対称化とマクダイアミッドの不等式から、無限個の式の族に一様な上界を導ける。各段でどの独立性を使うかを言える。
+\item 線形な族の複雑度を $Br/\sqrt n$ で抑え、余白（マージン）の上界を使える。
+\item 成長関数と VC 次元を定義し、ザウアーの補題と、半空間の VC 次元が$p+1$であることを証明できる。母数の数と VC 次元が違う例を作れる。
+\item 上界が何を言い、何を言わないか（1を超えた上界、十分条件と必要条件、漸近論との違い）を説明できる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad 第1章のリスクと経験リスク（\cref{def:01-erm}）、推定誤差と近似誤差（\cref{prop:01-est}）。第4章の分類と第9章の SVM は例で使う。独立性と積測度は PR2 第2章、トネリの定理とフビニの定理は PR1 第6章、ヘフディングの補題は PR3 第4章。『現代数理統計学の基礎』第2章から第7章の程度の数理統計学と線形代数。
+
+\noindent\textbf{証明なしに使う事実}\quad
+\begin{enumerate}[label=(F\arabic*),leftmargin=*]
+\item ヘフディングの補題（PR3 補題4.12）：$E[U]=0$で、定数$A$と$c>0$について$A\le U\le A+c$（a.s.）なら、すべての$\theta$で$E[e^{\theta U}]\le e^{\theta^2c^2/8}$。同じ補題の条件付きの形は、$\sigma$加法族を自明なものにして使う。
+\item 独立な確率変数の同時分布は積測度である（PR2 定理2.9）。非負の可測関数にはトネリの定理（PR1 定理6.11）、可積分な関数にはフビニの定理（定理6.12）が使える。
+\item 優収束定理（PR1 第5章）。
+\item 中心極限定理（PR2 定理8.1）。漸近論との比較（\cref{sec:13-limits}）だけで使う。
+\end{enumerate}
+このほかに、\cref{lem:13-massart}（有限個のベクトルの族、演習で証明する）と\cref{lem:13-contract}（縮小の補題、文献から引く）を使う。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{この章の記号}\label{tab:13-symbols}
+\begin{tabular}{L{40mm}L{112mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$Z$、$Z_i$、$S=(z_1,\dots,z_n)$ & 1つの観測（分類では$Z=(X,Y)$）、標本の$i$番目、固定した標本の値 \\
+$P$、$Pg$、$P_ng$ & $Z$の分布、新しい1点の平均$E[g(Z)]$、標本平均$\frac1n\sum_ig(Z_i)$ \\
+$\mathcal F$、$R(f)$、$R_n(f)$ & 予測の式の集合（仮説の集合）、リスク、経験リスク（第1章と同じ） \\
+$\mathcal H$、$h$ & 2値$\{0,1\}$の予測の式の集合とその元 \\
+$\mathcal G$、$g$ & $Z$の関数の族（多くは損失$g(z)=\ell(y,f(x))$） \\
+$K$ & 候補の数（第6章の分割の数、第9章のカーネルとは別） \\
+$\delta$ & 上界が破れることを許す確率 \\
+$\sigma_i$ & 独立で$\pm1$が半々の符号（\emphx{ラデマッハー変数}）。標準偏差ではない \\
+$\widehat{\mathfrak R}_S(\mathcal G)$、$\mathfrak R_n(\mathcal G)$ & 経験ラデマッハー複雑度（標本$S$を固定）と、その標本についての平均 \\
+$\Pi_{\mathcal H}(n)$、$d$ & 成長関数、VC 次元（第8章の$d$は説明変数の次元で、この章では次元を$p$と書く） \\
+$w$、$B$、$r$、$\rho$ & 重み、重みのノルムの上限、$\norm x$の上限、余白の幅 \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\section{選んだ式の訓練の成績は、あてにできるか}\label{sec:13-why}
+
+この章の最初の問いは、こうである。\textbf{訓練データで良かった式を選んだのに、新しいデータでも良いと言えるのはなぜか。候補がいくつまでなら言えるのか。}
+
+2値分類で、誤りの割合を考える。式$f$の本当の誤り（リスク）$R(f)=P(f(X)\ne Y)$は新しい1点についての確率で、訓練の誤り$R_n(f)$は学習用の標本での誤りの割合である。標本が独立で同じ分布に従い、$f$を\textbf{標本を見る前に決めて}あれば、$nR_n(f)$は二項分布$\Bin(n,R(f))$に従い、$R_n(f)$は$R(f)$の近くに集まる。後で証明する\cref{thm:13-finite}は、この集まり方を$K$個の候補にまとめて述べる。候補を標本より前に決めてあれば、確率$1-\delta$以上で、\textbf{すべての}候補について
+\begin{equation}\label{eq:13-first}
+R(f_k)-R_n(f_k)\le\sqrt{\frac{\log(K/\delta)}{2n}}\qquad(k=1,\dots,K)
+\end{equation}
+が成り立つ。すべてに成り立つのだから、訓練の誤りを見て選んだ1つにも成り立つ。$n=1000$、$\delta=0.05$で右辺を計算する。付表より$\log2=0.6931$、$\log10=2.3026$である。
+\begin{center}\small
+\begin{tabular}{rlrr}
+\toprule
+$K$ & $\log(K/\delta)$ & 割る$2n=2000$ & 右辺 \\
+\midrule
+$1$ & $\log20=0.6931+2.3026=2.9957$ & $0.001498$ & $0.039$ \\
+$10$ & $\log200=2.9957+2.3026=5.2983$ & $0.002649$ & $0.051$ \\
+$10^6$ & $\log(2\times10^7)=0.6931+7\times2.3026=16.8113$ & $0.008406$ & $0.092$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+候補を百万倍にしても、許されるずれは約$2.4$倍にしかならない。$K$は$\log$の中に入るからである。逆に、ずれを$0.05$以内と言いたければ$\log(K/\delta)\le2n\cdot0.05^2=5$で、$K\le\delta e^5=0.05\times148.41=7.4$（付表より$e^5=148.41$）、つまり$7$個までである。標本を増やせば、許される候補の数は$n$について指数的に増える。
+
+ここで「標本より前に決めた」を落とすと、結論は壊れる。$X$が$[0,1]$の一様分布で$Y=1$（いつも）とする。標本を見てから、「$x$が訓練の点$x_i$のどれかなら$1$、ほかは$0$」という式を作ると、訓練の誤りは$0$、本当の誤りは$1$である。この式は1つだが、\textbf{データで選んだ1つ}なので、$K=1$の上界は使えない。データで選ぶ式には、選ばれうる候補全体についての上界（一様な上界）が要る。候補を数えられないほど多くしたとき、何が$K$の代わりになるかを調べるのがこの章である。
+
+\section{平均への集中と、有限個の候補}\label{sec:13-finite}
+
+「$n$個の独立な値から作った量は、その平均の近くにある」という事実を、標本平均より広い形で用意する。後で、候補の族全体にわたる上限（どの座標を1つ変えても少ししか変わらない量）に使うからである。
+
+\begin{teiri}[マクダイアミッドの不等式]\label{thm:13-mcd}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $Z_1,\dots,Z_n$は独立で、$Z_i$は可測空間$\mathcal Z_i$に値をとる。
+\item $F:\mathcal Z_1\times\dots\times\mathcal Z_n\to\R$は可測である。
+\item 定数$c_i\ge0$があって、$i$番目の座標だけが違うどの2点$z,z'$でも$\abs{F(z)-F(z')}\le c_i$（\emphx{有界差}の条件）。
+\end{enumerate}
+$V=\sum_ic_i^2>0$とする。このとき、すべての$t>0$で
+\[
+\Prob\bigl(F(Z)-E[F(Z)]\ge t\bigr)\le\exp\Bigl(-\frac{2t^2}{V}\Bigr).
+\]
+$-F$にも(H2)(H3)が成り立つので、下側にも同じ不等式が成り立つ。\ \Shoumei
+\end{teiri}
+\begin{proof}
+座標を1つずつ取り替えると、(H3)から$\abs{F(z)-F(z')}\le\sum_ic_i$がすべての$z,z'$で成り立つ。よって$F$は有界で、下の積分はすべて有限である。$P_i$を$Z_i$の分布とし、後ろの座標を平均して消した関数を
+\[
+F_k(z_1,\dots,z_k)=\int F(z_1,\dots,z_k,u_{k+1},\dots,u_n)\,P_{k+1}(\dd u_{k+1})\cdots P_n(\dd u_n)
+\]
+とおく。(H2)とフビニの定理から$F_k$は可測で、$F_n=F$、(H1)と(F2)から$F_0=E[F(Z)]$である。$D_k=F_k-F_{k-1}$とおくと$F(Z)-E F(Z)=\sum_{k\le n}D_k(Z_1,\dots,Z_k)$である。
+
+$z_1,\dots,z_{k-1}$を固定し、$u\mapsto D_k(z_1,\dots,z_{k-1},u)$を見る。第1に、$F_{k-1}=\int F_k\,P_k(\dd u)$なので$E[D_k(z_1,\dots,z_{k-1},Z_k)]=0$。第2に、2つの値の差は$F_k$の第$k$座標を変えた差で、(H3)を積分すると$c_k$以下である。よって$A=\inf_uD_k(z_1,\dots,z_{k-1},u)$（固定した$z_1,\dots,z_{k-1}$ごとの定数）について$A\le D_k\le A+c_k$。$c_k>0$なら(F1)より$\int e^{\theta D_k}P_k(\dd u)\le e^{\theta^2c_k^2/8}$で、$c_k=0$なら$D_k=0$なので同じ式が成り立つ。$A$の$z_1,\dots,z_{k-1}$への依存が可測かどうかは、ここでは使わない。
+
+(H1)と(F2)から、$(Z_1,\dots,Z_k)$の分布は積$P_1\otimes\dots\otimes P_k$である。トネリの定理で$u=z_k$の積分を先に行うと、$D_1,\dots,D_{k-1}$は$z_k$によらないので
+\[
+E\Bigl[e^{\theta\sum_{i\le k}D_i}\Bigr]\le e^{\theta^2c_k^2/8}\,E\Bigl[e^{\theta\sum_{i\le k-1}D_i}\Bigr].
+\]
+$k=n$から順に使うと$E[e^{\theta(F(Z)-EF(Z))}]\le e^{\theta^2V/8}$。マルコフの不等式から、$\theta>0$で$\Prob(F(Z)-EF(Z)\ge t)\le e^{-\theta t+\theta^2V/8}$。右辺を最小にする$\theta=4t/V$を代入すると$e^{-2t^2/V}$になる。
+\end{proof}
+
+\noindent これは PR3 定理4.13（吾妻・ヘフディングの不等式）と同じ考えを、独立な座標の関数に使った形である。
+
+\begin{kei}[ヘフディングの不等式]\label{cor:13-hoeff}
+次を仮定する。(H1) $Z_1,\dots,Z_n$は独立で同じ分布$P$に従う。(H2) $g:\mathcal Z\to[0,1]$は標本と無関係に決めた可測関数である。このとき$t>0$で
+\[
+\Prob(Pg-P_ng\ge t)\le e^{-2nt^2},\qquad\Prob(\abs{Pg-P_ng}\ge t)\le2e^{-2nt^2}.\ \Shoumei
+\]
+\end{kei}
+\begin{proof}
+$F(z)=\frac1n\sum_ig(z_i)$は、(H2)より$c_i=1/n$の有界差をもつ可測関数で、(H1)より$E[F(Z)]=Pg$、$V=1/n$。\cref{thm:13-mcd}を$-F$に使うと第1の式、$F$にも使って和をとると第2の式。
+\end{proof}
+
+\noindent\textbf{具体例}。$g$が「式$f$が誤ったら$1$」なら$Pg=R(f)$、$P_ng=R_n(f)$で、$n=1000$、$t=0.05$なら片側の確率は$e^{-5}=0.0067$（付表より）以下である。
+
+\begin{teiri}[有限個の候補の一様な上界]\label{thm:13-finite}
+次を仮定する。(H1) $Z_1,\dots,Z_n$は独立で同じ分布$P$に従う。(H2) $g_1,\dots,g_K:\mathcal Z\to[0,1]$は\textbf{標本と無関係に決めた}可測関数である。このとき、$\delta\in(0,1)$について、確率$1-\delta$以上で
+\[
+Pg_k\le P_ng_k+\sqrt{\frac{\log(K/\delta)}{2n}}\quad(\text{すべての}k),
+\]
+また確率$1-\delta$以上で$\max_k\abs{Pg_k-P_ng_k}\le\sqrt{\log(2K/\delta)/(2n)}$。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$t=\sqrt{\log(K/\delta)/(2n)}$とする。(H1)(H2)より各$g_k$に\cref{cor:13-hoeff}が使え、どれか1つの$k$で$Pg_k-P_ng_k\ge t$となる確率は、和の上界より$Ke^{-2nt^2}=\delta$以下である。両側は$2K$個の事象を数える。
+\end{proof}
+
+\noindent 和の上界は、候補どうしの関係を一切使わない。候補がよく似ていれば、実際の確率はずっと小さい（\cref{sec:13-sim}）。
+
+\begin{meidai}[超過リスクはずれの2倍以下]\label{prop:13-erm}
+次を仮定する。(H1) $\inf_{f\in\mathcal F}R(f)<\infty$。(H2) $\hatf\in\mathcal F$は標本$D_n$で$R_n(\hatf)=\min_{f\in\mathcal F}R_n(f)$をみたす。このとき$\Delta=\sup_{f\in\mathcal F}\abs{R_n(f)-R(f)}$について、\cref{prop:01-est}の推定誤差は
+\[
+R(\hatf)-\inf_{f\in\mathcal F}R(f)\le2\Delta.\ \Shoumei
+\]
+\end{meidai}
+\begin{proof}
+$\Delta=\infty$なら明らかである。有限なら、どの$f\in\mathcal F$でも$R(\hatf)\le R_n(\hatf)+\Delta\le R_n(f)+\Delta\le R(f)+2\Delta$（中の不等式は(H2)）。(H1)のもとで$f$について下限をとる。
+\end{proof}
+
+\noindent \cref{thm:13-finite,prop:13-erm}を合わせると、0--1損失で$\abs{\mathcal F}=K$なら、確率$1-\delta$以上で推定誤差は$2\sqrt{\log(2K/\delta)/(2n)}$以下である。$n=1000$、$K=10$、$\delta=0.05$なら、$\log400=5.9914$（付表より）で、$2\sqrt{5.9914/2000}=0.109$になる。これは「最良の候補より何ポイント悪くなりうるか」の上界で、リスクそのものの値ではない。
+
+\begin{hanrei}[独立性だけを外す]\label{cex:13-indep}
+$Z_1=\dots=Z_n=Z$、$Z$は$\{0,1\}$上の半々の分布とする。同じ分布という条件は成り立ち、$g(z)=z$は$[0,1]$に値をとり標本と無関係である。$Z=0$のとき$Pg-P_ng=1/2$なので、$n=100$、$\delta=0.05$の上界$\sqrt{2.9957/200}=0.122$（\cref{eq:13-first}で$K=1$）は、確率$1/2$で破れる。
+\end{hanrei}
+
+\begin{hanrei}[値が{$[0,1]$}という条件だけを外す]\label{cex:13-bounded}
+$Z_i$は独立で、確率$1/n$で$n$、それ以外は$0$とする。$g(z)=z$（値は$[0,n]$）の平均は$Pg=1$で、確率$(1-1/n)^n$ですべての$Z_i=0$となり$Pg-P_ng=1$。$n=100$ではこの確率は$0.366$で、$\delta=0.05$を超え、ずれは上界$0.122$を超える。
+\end{hanrei}
+
+\section{無限個の式：ラデマッハー複雑度}\label{sec:13-rad}
+
+直線や超平面のように候補が無限個あると、$K$を数えられない。代わりに「その族が、標本の上の\textbf{でたらめな符号}をどれだけなぞれるか」を測る。族が豊かで、どんな$\pm1$の並びにもよく合わせられるなら、訓練データのでたらめな揺らぎにも合わせられる。
+
+\begin{teigi}[ラデマッハー複雑度]\label{def:13-rad}
+$\mathcal G$を$\mathcal Z$の実数値関数の族、$S=(z_1,\dots,z_n)$を固定した点の列、$\sigma_1,\dots,\sigma_n$を独立で$\Prob(\sigma_i=1)=\Prob(\sigma_i=-1)=\frac12$の符号とする。
+\[
+\widehat{\mathfrak R}_S(\mathcal G)=E_\sigma\Bigl[\sup_{g\in\mathcal G}\frac1n\sum_{i=1}^n\sigma_ig(z_i)\Bigr]
+\]
+を\emphx{経験ラデマッハー複雑度}という。$S$を固定し、\textbf{符号だけ}について平均する。$Z_1,\dots,Z_n$が独立に$P$に従うとき、標本についても平均した$\mathfrak R_n(\mathcal G)=E_S\bigl[\widehat{\mathfrak R}_S(\mathcal G)\bigr]$を\emphx{ラデマッハー複雑度}という。
+\end{teigi}
+
+\noindent $\widehat{\mathfrak R}_S$は手元のデータで決まる数（観測値$z_i$を$Z_i$にすれば確率変数）で、$\mathfrak R_n$は$P$と$n$で決まる定数である。$\widehat{\mathfrak R}_S\ge0$である（どの$g$でも$E_\sigma\sum\sigma_ig(z_i)=0$で、上限の平均は平均の上限以上だから）。
+
+\begin{rei}\label{ex:13-rad}
+(a) $\mathcal G=\{g\}$が1つの関数なら$\widehat{\mathfrak R}_S=0$。(b) 定数$c$を足しても変わらない（$E\sum_i\sigma_ic=0$）。定数$c$倍すると$\abs c$倍になる（$c<0$でも、$-\sigma$の分布は$\sigma$と同じ）。(c) $\mathcal G$が$z_1,\dots,z_n$の上で$\{0,1\}$のすべての並びをとれるなら、上限は$\sigma_i=1$の番号だけに$1$をおいて達成され、$\widehat{\mathfrak R}_S=E\bigl[\#\{i:\sigma_i=1\}\bigr]/n=1/2$。どんな符号にも合わせられる族は、$n$を増やしても複雑度が下がらない。
+\end{rei}
+
+\subsection*{上限を測れるようにする条件}
+
+無限個の関数の上限は、可測でないことがある。そこで次を仮定する。
+
+\noindent\textbf{(M)}\quad $\mathcal G$の関数は可測で値は$[0,1]$。可算な部分族$\mathcal G_0\subset\mathcal G$があって、どの$g\in\mathcal G$も$\mathcal G_0$の列の各点での極限である。
+
+(M)のもとでは、$g_m\to g$なら優収束定理で$Pg_m\to Pg$、また$P_ng_m\to P_ng$なので、$\sup_{g\in\mathcal G}(Pg-P_ng)$も$\widehat{\mathfrak R}_S$の中の上限も$\mathcal G_0$の上の上限に等しく、可測である。有限の族は(M)をみたす。$w$が連続に動く族$\{g_w:\norm w\le B\}$（$g_w(z)$が$w$について連続）は、有理数の座標をもつ$w$をとればよい。指示関数の族$\{\ind_{\{w\cdot x+b>0\}}\}$でも成り立つ。有理数の$(w_m,b_m)$を$b_m=b-\epsilon_m+o(\epsilon_m)$、$\epsilon_m\downarrow0$、$\norm{w_m-w}\le\epsilon_m/m$ととると、$w\cdot x+b>0$の点では$m$が大きいとき$w_m\cdot x+b_m>0$、$w\cdot x+b\le0$の点では$w_m\cdot x+b_m<0$になるからである。
+
+\subsection*{対称化}
+
+次の定理がこの節の中心で、「新しい1点との差」を「手元の標本と符号」だけの量に直す。
+
+\begin{teiri}[対称化]\label{thm:13-sym}
+次を仮定する。(H1) $Z_1,\dots,Z_n$は独立で同じ分布$P$に従う。(H2) $\mathcal G$は(M)をみたす。このとき
+\[
+E\Bigl[\sup_{g\in\mathcal G}(Pg-P_ng)\Bigr]\le2\,\mathfrak R_n(\mathcal G).\ \Shoumei
+\]
+\end{teiri}
+\begin{proof}
+\textbf{第1段（複製の標本）}。$Z_1',\dots,Z_n'$を、同じ分布$P$から独立にとった別の標本で、$Z$とも独立とする（積の確率空間に作る）。$P_n'g=\frac1n\sum g(Z_i')$と書く。各$Z_i'$の分布が$P$だから$Pg=E'[P_n'g]$（$E'$は$Z'$だけの平均）。上限の平均は平均の上限以上なので
+\[
+\sup_g(Pg-P_ng)=\sup_gE'[P'_ng-P_ng]\le E'\Bigl[\sup_g(P'_ng-P_ng)\Bigr].
+\]
+両辺を$Z$で平均する。$Z$と$Z'$が独立なのでフビニの定理で2重の平均は同時の平均になり、$E\sup_g(Pg-P_ng)\le E\sup_g\frac1n\sum_i(g(Z_i')-g(Z_i))$。
+
+\textbf{第2段（入れ替え）}。符号の並び$\epsilon\in\{-1,1\}^n$を固定し、$\epsilon_i=-1$の番号だけ$Z_i$と$Z_i'$を入れ替える。$2n$個の確率変数は独立で、$Z_i$と$Z_i'$は同じ分布なので、入れ替えた後の$2n$個の同時分布は元と同じである。入れ替えは第$i$項の符号を反転するから
+\[
+E\sup_g\frac1n\sum_i(g(Z_i')-g(Z_i))=E\sup_g\frac1n\sum_i\epsilon_i(g(Z_i')-g(Z_i)).
+\]
+
+\textbf{第3段（符号を入れる）}。これがすべての$\epsilon$で成り立つので、$Z,Z'$と独立な符号$\sigma$で平均してもよい。$\sup_g(a_g+b_g)\le\sup_ga_g+\sup_gb_g$より
+\[
+E\sup_g\frac1n\sum_i\sigma_i(g(Z_i')-g(Z_i))\le E\sup_g\frac1n\sum_i\sigma_ig(Z_i')+E\sup_g\frac1n\sum_i(-\sigma_i)g(Z_i).
+\]
+$Z'$は$Z$と同じ分布で、$-\sigma$は$\sigma$と同じ分布かつ$Z$と独立だから、右辺の2項はどちらも$\mathfrak R_n(\mathcal G)$である。
+\end{proof}
+
+\noindent 使った独立性は3つある。第1段では$Z'$と$Z$の独立と$Z'_i$の分布が$P$であること、第2段では$2n$個すべての独立と$Z_i,Z_i'$が同じ分布であること、第3段では符号が標本と独立であること。
+
+\begin{teiri}[ラデマッハー複雑度による一様な上界]\label{thm:13-unif}
+次を仮定する。(H1) $Z_1,\dots,Z_n$は独立で同じ分布$P$に従う。(H2) $\mathcal G$は(M)をみたす（特に値は$[0,1]$）。このとき、$\delta\in(0,1)$について、確率$1-\delta$以上で、\textbf{すべての}$g\in\mathcal G$について
+\[
+Pg\le P_ng+2\,\mathfrak R_n(\mathcal G)+\sqrt{\frac{\log(1/\delta)}{2n}}.\ \Shoumei
+\]
+\end{teiri}
+\begin{proof}
+$\Phi(z_1,\dots,z_n)=\sup_{g\in\mathcal G}\bigl(Pg-\frac1n\sum_ig(z_i)\bigr)$とおく。(H2)より可測。$z_i$を1つ$z_i'$に変えると、各$g$の値は$\abs{g(z_i)-g(z_i')}/n\le1/n$しか変わらないので、上限も$1/n$しか変わらない（値が$[0,1]$を使う）。(H1)より\cref{thm:13-mcd}が$c_i=1/n$で使え、$t=\sqrt{\log(1/\delta)/(2n)}$で$\Prob(\Phi-E\Phi\ge t)\le e^{-2nt^2}=\delta$。\cref{thm:13-sym}より$E\Phi\le2\mathfrak R_n(\mathcal G)$。
+\end{proof}
+
+\noindent $\mathfrak R_n$は$P$を知らないと計算できないが、$\widehat{\mathfrak R}_S$は手元のデータから（符号を何組か引いて）近似できる。$\widehat{\mathfrak R}_S$で置き換えた上界は、$3\sqrt{\log(2/\delta)/(2n)}$を足した形で成り立つ（\cref{enshu:13-C1}で証明する）。
+
+\begin{hanrei}[(H1)の独立性だけを外す]\label{cex:13-sym}
+\cref{cex:13-indep}の$Z_1=\dots=Z_n=Z$と、$g_1(z)=z$、$g_2(z)=1-z$の2つの族（(H2)は成り立つ）をとる。$Pg_k=1/2$で、$Z$の値がどちらでも一方の$P_ng_k$は$0$だから、$\sup_g(Pg-P_ng)=1/2$がいつも成り立つ。一方、この$Z$で$\mathfrak R_n$を計算すると、2つの和は$0$と$\sum_i\sigma_i$なので$\widehat{\mathfrak R}_S=E\max\bigl(0,\frac1n\sum\sigma_i\bigr)=E\abs{\sum\sigma_i}/(2n)$で、これは$1/(2\sqrt n)$以下である。$n=100$なら対称化の結論は$1/2\le0.1$となり壊れる。\cref{thm:13-unif}も、右辺が$P_ng+0.1+0.12$なので、$P_ng=0$の側で破れる。
+\end{hanrei}
+
+\section{線形な族と余白の上界}\label{sec:13-linear}
+
+\begin{meidai}[線形な族の複雑度]\label{prop:13-linear}
+次を仮定する。(H1) $x_1,\dots,x_n\in\R^p$は$\norm{x_i}\le r$。(H2) $\mathcal G=\{x\mapsto w\cdot x:\norm w\le B\}$（ノルムはユークリッドノルム、切片なし）。このとき
+\[
+\widehat{\mathfrak R}_S(\mathcal G)\le\frac Bn\Bigl(\sum_i\norm{x_i}^2\Bigr)^{1/2}\le\frac{Br}{\sqrt n}.
+\]
+$\norm X\le r$（a.s.）なら$\mathfrak R_n(\mathcal G)\le Br/\sqrt n$。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$v=\sum_i\sigma_ix_i$とおく。コーシー・シュワルツの不等式より$w\cdot v\le B\norm v$で、$w=Bv/\norm v$（$v\ne0$）で等号だから、$\sup_w\frac1n\sum\sigma_i\,w\cdot x_i=\frac Bn\norm v$。イェンセンの不等式より$E\norm v\le(E\norm v^2)^{1/2}$で、$E[\sigma_i\sigma_j]$は$i=j$で$1$、$i\ne j$で$0$だから$E\norm v^2=\sum_i\norm{x_i}^2$。$E_S$は(H1)がa.s.に成り立つ標本でとる。
+\end{proof}
+
+\noindent\textbf{次元$p$が現れない}ことに注意する。$p$が$n$より大きくても、$B$と$r$が同じなら上界は同じである。ただしこれはユークリッドノルムで制限したからで、たとえば$\abs{w_j}\le B$（最大値ノルム）で制限し、$x_i=(1,\dots,1)/\sqrt p$（$\norm{x_i}=1$）とすると、上限は$B\norm{v}_1/n=B\sqrt p\,\abs{\sum\sigma_i}/n$で$\sqrt p$に比例する。再生核ヒルベルト空間（第9章）でも、$\norm f\le B$、$K(x,x)\le r^2$なら、$\sum\sigma_if(x_i)=\langle f,\sum\sigma_iK_{x_i}\rangle$から同じ証明で$Br/\sqrt n$になる。
+
+\begin{hodai}[縮小の補題]\label{lem:13-contract}
+$\phi_i:\R\to\R$（$i=1,\dots,n$）がリプシッツ定数$L$をもち（$\abs{\phi_i(s)-\phi_i(t)}\le L\abs{s-t}$）、$\mathcal F$の関数の$x_1,\dots,x_n$での値が有界なら
+\[
+E_\sigma\sup_{f\in\mathcal F}\frac1n\sum_i\sigma_i\,\phi_i(f(x_i))\le L\,E_\sigma\sup_{f\in\mathcal F}\frac1n\sum_i\sigma_if(x_i).\ \Inyou
+\]
+\end{hodai}
+
+\noindent 証明は\cite{ledoux1991,mohri2018}にある（ここでは引用する）。損失のように、予測の値を滑らかでなくてもよい$L$-リプシッツ関数に通しても、複雑度は$L$倍までにしかならないという内容である。
+
+分類では$y\in\{-1,+1\}$、判定を$\operatorname{sign}(w\cdot x)$とし、誤りを$y\,w\cdot x\le0$（境界も誤り）と数える。0--1の指示関数はリプシッツでないので、余白の幅$\rho>0$を使った\emphx{ランプ損失}
+\[
+\phi_\rho(u)=\min\{1,\max(0,1-u/\rho)\}
+\]
+に置き換える。$\phi_\rho$は$\frac1\rho$-リプシッツで値は$[0,1]$、そして$\ind_{\{u\le0\}}\le\phi_\rho(u)\le\ind_{\{u<\rho\}}$である（\cref{fig:13-ramp}）。
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[x=18mm,y=18mm,every node/.style={font=\scriptsize}]
+\draw[-{Stealth},gray] (-1.3,0)--(2.4,0) node[right]{$u=y\,w\cdot x$};
+\draw[-{Stealth},gray] (0,-0.2)--(0,1.45);
+\draw[bkblue,very thick] (-1.2,1)--(0,1)--(1,0)--(2.2,0) node[above]{$\phi_\rho$};
+\draw[bkred,thick,dashed] (-1.2,1.03)--(0.0,1.03) node[midway,above]{$\ind_{\{u\le0\}}$};
+\draw[bkred,thick,dashed] (0,0.03)--(2.2,0.03);
+\draw[bkgreen,thick,dotted] (-1.2,1.07)--(1,1.07)--(1,0.07) node[pos=0.25,right]{$\ind_{\{u<\rho\}}$};
+\node[below] at (1,0) {$\rho$};
+\node[left] at (0,1.2) {$1$};
+\end{tikzpicture}
+\caption{ランプ損失$\phi_\rho$は、誤りの指示関数（下）と「余白$\rho$未満」の指示関数（上）の間にある。}\label{fig:13-ramp}
+\end{figure}
+
+\begin{teiri}[余白の上界]\label{thm:13-margin}
+次を仮定する。(H1) $(X_i,Y_i)$は独立で同じ分布に従い、$Y\in\{-1,+1\}$。(H2) $\norm X\le r$（a.s.）。(H3) 定数$B>0$、$\rho>0$は\textbf{標本を見る前に決める}。このとき確率$1-\delta$以上で、$\norm w\le B$のすべての$w$について
+\[
+\Prob(Y\,w\cdot X\le0)\le\frac1n\#\{i:Y_i\,w\cdot X_i<\rho\}+\frac{2Br}{\rho\sqrt n}+\sqrt{\frac{\log(1/\delta)}{2n}}.\ \Shoumei
+\]
+左辺の確率は新しい1点についてのもので、$w$が標本に依存して決まっていても、$w$を固定して計算する。
+\end{teiri}
+\begin{proof}
+$\mathcal G=\{(x,y)\mapsto\phi_\rho(y\,w\cdot x):\norm w\le B\}$は値が$[0,1]$で$w$について連続だから(M)をみたす。\cref{thm:13-unif}より（(H1)）、すべての$w$で$Pg\le P_ng+2\mathfrak R_n(\mathcal G)+\sqrt{\log(1/\delta)/(2n)}$。$\ind_{\{u\le0\}}\le\phi_\rho(u)\le\ind_{\{u<\rho\}}$から左辺は$\Prob(Y w\cdot X\le0)$以上、$P_ng$は余白が$\rho$未満の割合以下である。$\widehat{\mathfrak R}_S(\mathcal G)$には、$\phi_i(t)=\phi_\rho(y_it)$（リプシッツ定数$1/\rho$）と\cref{lem:13-contract}を使って$\widehat{\mathfrak R}_S(\mathcal G)\le\frac1\rho\widehat{\mathfrak R}_S(\{x\mapsto w\cdot x\})$。(H2)と\cref{prop:13-linear}より右辺はa.s.に$Br/(\rho\sqrt n)$以下である。
+\end{proof}
+
+\noindent\textbf{SVM との関係}。切片のないソフトマージン SVM を、第9章の\cref{prop:09-hinge}の形「平均ヒンジ損失$+\lambda\norm w^2$」で解くと、$w=0$の値は$1$なので、解は$\lambda\norm{\hat w}^2\le1$をみたす。よって、データを見る前に$B=\lambda^{-1/2}$と決めておけば、(H3)をみたす。$r=1$、$B=10$（$\lambda=0.01$）、$\rho=1$、$n=10000$で、余白が$1$未満の訓練点が$5\%$、$\delta=0.05$なら、付表より$\log20=2.9957$で
+\[
+0.05+\frac{2\cdot10\cdot1}{100}+\sqrt{\frac{2.9957}{20000}}=0.05+0.2+0.012=0.262.
+\]
+同じ設定で$n=100$なら第2項が$2$になり、右辺は$2.17$で$1$を超える。このとき上界は\textbf{何も言っていない}。「汎化しない」と言っているのではない。$\rho$と$B$は、比$B/\rho$を通してだけ上界に入る（$w$と$\rho$を同じ定数倍しても誤りも余白の割合も変わらない）。$\rho$を標本を見てから選びたいときは、前もって候補を決めて和の上界を使う（\cref{enshu:13-B4}）。
+
+\section{成長関数と VC 次元}\label{sec:13-vc}
+
+0--1の値をとる式の族$\mathcal H$では、標本の上の振る舞いは有限個しかない。$n$点なら高々$2^n$通りである。この数を数える。
+
+\begin{teigi}[成長関数と VC 次元]\label{def:13-vc}
+$\mathcal H$を$\mathcal X$から$\{0,1\}$への関数の族とする。点$x_1,\dots,x_n$の上の並び$\{(h(x_1),\dots,h(x_n)):h\in\mathcal H\}$の要素の数の、点の選び方にわたる最大を\emphx{成長関数}$\Pi_{\mathcal H}(n)$という。相異なる$n$点で$2^n$通りがすべて現れるとき、$\mathcal H$はその点の集合を\emphx{粉砕する}（shatter）という。粉砕できる点の数の最大を\emphx{VC 次元}（ヴァプニク・チェルヴォネンキス次元、VC dimension）$d$という。いくらでも大きい$n$で粉砕できるなら$d=\infty$。
+\end{teigi}
+
+\noindent $d$が有限とは、「$d$点は何か1組を粉砕できるが、\textbf{どの}$d+1$点も粉砕できない」ことである。すべての$d$点を粉砕できる必要はない。例えば$\{x\mapsto\ind_{\{x>t\}}:t\in\R\}$は$d=1$である（1点は粉砕するが、$x_1<x_2$で$(1,0)$は作れない）。
+
+\begin{teiri}[ザウアーの補題]\label{thm:13-sauer}
+(H1) $\mathcal H$の VC 次元$d$は有限。このとき、すべての$n$で
+\[
+\Pi_{\mathcal H}(n)\le\sum_{i=0}^{d}\binom ni,
+\]
+さらに$n\ge d\ge1$なら右辺は$(en/d)^d$以下である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$n$点の上の並びの集合を$A\subset\{0,1\}^n$とし、番号の部分集合$T$が$A$に\emphx{粉砕される}とは、$A$の元を$T$に制限した並びが$2^{\abs T}$通りすべてであることとする（$T=\emptyset$は$A\ne\emptyset$なら粉砕される）。$\mathrm{Sh}(A)$を粉砕される$T$の全体とする。まず$\abs A\le\abs{\mathrm{Sh}(A)}$を$\abs A$についての帰納法で示す。$\abs A\le1$なら明らかである。$\abs A\ge2$なら、値の違う番号$j$があり、$A$を$A_0=\{a\in A:a_j=0\}$と$A_1=\{a\in A:a_j=1\}$に分けると、どちらも空でなく$\abs A$より小さい。帰納法の仮定から$\abs A\le\abs{\mathrm{Sh}(A_0)}+\abs{\mathrm{Sh}(A_1)}$。$A_0,A_1$が粉砕する$T$は$j$を含まない（$a_j$が一定だから）。$T\in\mathrm{Sh}(A_0)\cup\mathrm{Sh}(A_1)$は$A$も粉砕する。$T\in\mathrm{Sh}(A_0)\cap\mathrm{Sh}(A_1)$なら、$A$は$T\cup\{j\}$も粉砕し、この集合は$j$を含むので上の集合とは重ならない。よって$\abs{\mathrm{Sh}(A)}\ge\abs{\mathrm{Sh}(A_0)\cup\mathrm{Sh}(A_1)}+\abs{\mathrm{Sh}(A_0)\cap\mathrm{Sh}(A_1)}=\abs{\mathrm{Sh}(A_0)}+\abs{\mathrm{Sh}(A_1)}\ge\abs A$。
+
+$n$点が相異なるときは、粉砕される$T$の点は$\mathcal H$が粉砕するので$\abs T\le d$（(H1)）。同じ点を含むときは、値がいつも一致する番号は$T$に同時に入れないので、やはり$\abs T\le d$。こうして$\abs A\le\sum_{i\le d}\binom ni$。後半は、$d/n\le1$より
+\[
+\sum_{i\le d}\binom ni\le\Bigl(\frac nd\Bigr)^d\sum_{i\le d}\binom ni\Bigl(\frac dn\Bigr)^i\le\Bigl(\frac nd\Bigr)^d\Bigl(1+\frac dn\Bigr)^n\le\Bigl(\frac{en}d\Bigr)^d.
+\]
+（第1の不等式は$i\le d$で$(n/d)^{d-i}\ge1$を掛けた形、最後は$1+t\le e^t$。）
+\end{proof}
+
+\noindent$d$が有限なら$\Pi(n)$は$n$の多項式の程度にしか増えない。$2^n$のままか多項式かの2通りしかなく、その間の増え方は起こらない。
+
+\begin{hodai}[有限個のベクトルの族]\label{lem:13-massart}
+有限個のベクトル$a\in A\subset\R^n$（$K=\abs A\ge1$）が$\norm a\le c$なら
+\[
+E_\sigma\max_{a\in A}\frac1n\sum_i\sigma_ia_i\le\frac{c\sqrt{2\log K}}n.\ \Inyou
+\]
+\end{hodai}
+\noindent マサールの補題と呼ばれる\cite{massart2000,shalev2014}。証明は\cref{enshu:13-B1}で行う。
+
+\begin{kei}[VC 次元による上界]\label{cor:13-vc}
+次を仮定する。(H1) $(X_i,Y_i)$は独立で同じ分布に従い、$Y\in\{0,1\}$。(H2) $\mathcal H$の VC 次元$d$は有限で、$1\le d\le n$。(H3) 損失の族$\{(x,y)\mapsto\ind_{\{h(x)\ne y\}}:h\in\mathcal H\}$は(M)をみたす。$R(h)=\Prob(h(X)\ne Y)$、$R_n(h)$を訓練の誤りとすると、確率$1-\delta$以上ですべての$h\in\mathcal H$について
+\[
+R(h)\le R_n(h)+2\sqrt{\frac{2d\log(en/d)}n}+\sqrt{\frac{\log(1/\delta)}{2n}}.\ \Shoumei
+\]
+\end{kei}
+\begin{proof}
+標本の上の損失の並び$(\ind_{\{h(x_i)\ne y_i\}})_i$は、$(h(x_i))_i$の並びと$y$から$1$対$1$に決まるので、種類は$\Pi_{\mathcal H}(n)$以下、各ベクトルのノルムは$\sqrt n$以下である。\cref{lem:13-massart}と\cref{thm:13-sauer}（(H2)、$n\ge d\ge1$）より$\widehat{\mathfrak R}_S\le\sqrt{2\log\Pi(n)/n}\le\sqrt{2d\log(en/d)/n}$。$\mathfrak R_n$も同じ上界をもつ。\cref{thm:13-unif}（(H1)(H3)）を使う。
+\end{proof}
+
+\noindent 第1章の経験リスク最小化では、$1-g$の族にも同じ上界が使える（符号を反転しても複雑度は同じ）ので、確率$1-\delta$以上で$\sup_h\abs{R_n(h)-R(h)}\le2\sqrt{2d\log(en/d)/n}+\sqrt{\log(2/\delta)/(2n)}$となり、\cref{prop:13-erm}で超過リスクに直せる。
+
+\subsection*{半空間}
+
+アフィンな半空間の族$\mathcal H_p=\{x\mapsto\ind_{\{w\cdot x+b>0\}}:w\in\R^p,\ b\in\R\}$を考える。第4章のロジスティック回帰や第9章の線形な SVM の判定はこの形である。
+
+\begin{teiri}[半空間の VC 次元]\label{thm:13-half}
+$\mathcal H_p$の VC 次元は$p+1$である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+\textbf{下から}。$p+1$点$0,e_1,\dots,e_p$（単体の頂点）をとる。望むラベル$y_0,\dots,y_p\in\{0,1\}$に対し$s_i=2y_i-1\in\{\pm1\}$とし、$b=s_0$、$w_j=s_j-s_0$とする。$w\cdot0+b=s_0$、$w\cdot e_j+b=s_j$で、符号は望むとおりになる。
+
+\textbf{上から（ラドンの定理）}。任意の$p+2$点$x_1,\dots,x_{p+2}$を考える。$\R^{p+1}$のベクトル$(x_i,1)$は$p+2$個あるので一次従属で、すべては$0$でない$\lambda_i$があって$\sum\lambda_ix_i=0$、$\sum\lambda_i=0$。$P=\{i:\lambda_i>0\}$、$N$を残りの番号とすると、和が$0$だから$P$も$N$も空でなく、$c=\sum_P\lambda_i=\sum_N(-\lambda_i)>0$。したがって点$z=\sum_P\lambda_ix_i/c=\sum_N(-\lambda_i)x_i/c$は、$P$の点の凸包と$N$の点の凸包の両方に属する（ラドンの定理）。$P$に$1$、$N$に$0$を付けるラベルは作れない。作れたなら$w\cdot x+b$は$P$の点で正、$N$の点で$0$以下で、$z$での値を$P$側で計算すれば正、$N$側で計算すれば$0$以下となり矛盾する。
+\end{proof}
+
+\noindent\cref{fig:13-radon}は$p=2$の場合で、$3$点は粉砕でき（$8$通り）、$4$点はラドンの2組への分け方が必ず残る。
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[x=12mm,y=12mm,every node/.style={font=\scriptsize}]
+\begin{scope}
+\draw[bkblue,thick] (-0.3,1.0)--(2.0,0.2) node[right]{$w\cdot x+b=0$};
+\fill[bkred] (0,0) circle (2.2pt) node[below]{$1$};
+\draw[bkblue,thick,fill=white] (1,1.6) circle (2.2pt) node[above]{$0$};
+\fill[bkred] (2,0) circle (2.2pt) node[below]{$1$};
+\node at (1,-0.8) {3点：どのラベルも分けられる};
+\end{scope}
+\begin{scope}[xshift=55mm]
+\draw[gray] (0,0)--(1.6,0)--(1.6,1.6)--(0,1.6)--cycle;
+\draw[bkred,thick] (0,0)--(1.6,1.6);
+\draw[bkblue,thick] (1.6,0)--(0,1.6);
+\fill[bkred] (0,0) circle (2.2pt) node[below left]{$1$};
+\fill[bkred] (1.6,1.6) circle (2.2pt) node[above right]{$1$};
+\draw[bkblue,thick,fill=white] (1.6,0) circle (2.2pt) node[below right]{$0$};
+\draw[bkblue,thick,fill=white] (0,1.6) circle (2.2pt) node[above left]{$0$};
+\node at (0.8,-0.8) {凸な配置：対角で交わる};
+\end{scope}
+\begin{scope}[xshift=100mm]
+\draw[gray] (0,0)--(1.8,0)--(0.9,1.6)--cycle;
+\fill[bkred] (0,0) circle (2.2pt) node[below left]{$1$};
+\fill[bkred] (1.8,0) circle (2.2pt) node[below right]{$1$};
+\fill[bkred] (0.9,1.6) circle (2.2pt) node[above]{$1$};
+\draw[bkblue,thick,fill=white] (0.9,0.55) circle (2.2pt) node[right]{$0$};
+\node at (0.9,-0.8) {三角形の内側の点};
+\end{scope}
+\end{tikzpicture}
+\caption{$\R^2$の半平面。$3$点は粉砕できる。$4$点は、凸な配置でも内側に点がある配置でも、2組の凸包が交わるので分けられないラベルがある。}\label{fig:13-radon}
+\end{figure}
+
+\section{母数の数と VC 次元は違う}\label{sec:13-sin}
+
+半空間では VC 次元$p+1$が母数の数$(w,b)$と一致した。これは偶然の性質である。
+
+\begin{teiri}[母数が1つで VC 次元が無限の族]\label{thm:13-sin}
+$\mathcal H=\{x\mapsto\ind_{\{\sin(\omega x)>0\}}:\omega\in\R\}$（$x\in\R$）の VC 次元は$\infty$である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+任意の$m\ge1$で、$x_j=10^{-j}$（$j=1,\dots,m$）を粉砕する。ラベル$y_j\in\{0,1\}$に対し
+\[
+\omega=\pi\Bigl(1+\sum_{j=1}^m(1-y_j)10^j\Bigr)
+\]
+とする。$\omega x_k=\pi\bigl(10^{-k}+\sum_j(1-y_j)10^{j-k}\bigr)$を$2\pi$を除いて調べる。$j>k$の項$10^{j-k}$は偶数なので消える。$j=k$の項は$1-y_k$。残りは$r_k=10^{-k}+\sum_{j<k}(1-y_j)10^{j-k}$で、$0<r_k\le10^{-1}+10^{-2}+\dots+10^{-k}<1/9$。したがって$\sin(\omega x_k)=\sin\bigl(\pi(1-y_k)+\pi r_k\bigr)$は、$y_k=1$なら$\sin(\pi r_k)>0$、$y_k=0$なら$-\sin(\pi r_k)<0$で、$\ind_{\{\sin(\omega x_k)>0\}}=y_k$。
+\end{proof}
+
+\noindent\textbf{手で確かめる}。$m=3$、ラベル$(1,0,1)$なら$\omega=\pi(1+10^2)=101\pi$。$\omega x_k$は$10.1\pi$、$1.01\pi$、$0.101\pi$で、$\sin$の符号は$+,-,+$になる。$\omega$の大きさは$10^m$の程度で、細かく振動する式を使っている。$\omega$を$\abs\omega\le\Omega_0$に制限すれば、同じ構成は使えない。母数の数は1つのままだが、値の範囲や解像度で複雑さが決まる、ということである。なお、この定理は「どの分布でも学習できない」ことを言うのではない。$X$が2点しかとらない分布では、この族も2点の上の並びが高々4通りで、一様に収束する。
+
+\section{上界が言うこと、言わないこと}\label{sec:13-limits}
+
+\subsection*{必要でもあるのは2値分類の場合}
+
+ここまでは「一様な上界があれば学習できる」（十分条件）を示した。分布によらない学習可能性を次で定義する。手順$A$（標本から$\mathcal H$の式を返し、リスクが確率変数になるもの）が、すべての$\epsilon,\delta>0$にある$n_0$をもち、\textbf{すべての}分布$P$と$n\ge n_0$で、確率$1-\delta$以上で$R(A(S))\le\inf_{h\in\mathcal H}R(h)+\epsilon$。そのような手順があるとき$\mathcal H$は\emphx{学習可能}という。
+
+\begin{teiri}[2値分類の基本定理]\label{thm:13-fund}
+2値の族$\mathcal H$が(M)をみたすとする（0--1損失）。次の4つは同値である\cite{blumer1989,shalev2014}。(a) 一様収束：$\sup_P\Prob\bigl(\sup_h\abs{R_n(h)-R(h)}>\epsilon\bigr)\to0$（すべての$\epsilon>0$）。(b) $\mathcal H$は学習可能。(c) 経験リスク最小化で学習可能。(d) VC 次元が有限。\ \Inyou
+\end{teiri}
+
+\noindent この章と演習で、各向きの理由は揃う。(d)$\Rightarrow$(a)は$\log\Pi(n)\le d\log(n+1)$と\cref{lem:13-massart,thm:13-unif}から$\sup_h\abs{R_n-R}$が確率的に$0$へ向かうこと、(a)$\Rightarrow$(c)は\cref{prop:13-erm}（最小化の解は、(M)の可算な族の中で最初に最小になるものを選ぶ）、(c)$\Rightarrow$(b)は自明で、(b)$\Rightarrow$(d)の対偶は\cref{enshu:13-C2}の「どんな手順にも悪い分布がある」で示す。
+
+\begin{rei}[一般の学習の問題では、一様収束は必要でない]\label{ex:13-nonuc}
+$Z$は$[0,1]$の値をとる。仮説は、$[0,1]$の有限部分集合$A$のすべてと、もう1つの$\star$とする。損失は$g_A(z)=\frac12$（$z\in A$）、$1$（$z\notin A$）、$g_\star(z)=0$。どの分布でも、経験リスク最小化は訓練の損失が$0$の$\star$を選び（ほかの仮説の訓練の損失は$\frac12$以上）、そのリスクは$0$で最良だから学習可能である。ところが$P$が一様分布なら、$A=\{Z_1,\dots,Z_n\}$について$Pg_A=1$、$P_ng_A=\frac12$なので、すべての$n$で$\sup_g\abs{Pg-P_ng}\ge\frac12$。一様収束は学習の\textbf{十分}条件だが、損失を自由に選べる一般の問題では必要でない\cite{shalevshwartz2010}。$g_\star$のような「いつも最良の仮説」を足すだけでこうなるので、一様収束を失っても学習できることがある。
+\end{rei}
+
+\subsection*{緩い上界と、漸近論との違い}
+
+\cref{thm:13-unif,cor:13-vc}の上界は、\textbf{最悪の分布}にも成り立つように作られている。$X$一様、$Y=\ind_{\{X>0.5\}}$を確率$0.1$で反転し、候補をしきい値の式999個（VC 次元1）とする。$n=1000$、$\delta=0.05$で、上界は、有限の候補の形（\cref{thm:13-finite}）で$0.070$、複雑度の形（\cref{enshu:13-C1}）で約$0.18$（数値実験の平均）、VC の形では
+\[
+2\sqrt{\frac{2\log(1000e)}{1000}}+\sqrt{\frac{\log20}{2000}}=2\sqrt{\frac{2\times7.9078}{1000}}+0.0387=0.290
+\]
+（付表より$\log1000=3\times2.3026=6.9078$）。実際の最大のずれの95\%点は約$0.040$（\cref{sec:13-sim}）で、上界はその2倍から7倍である。上界が大きいことから「この方法は汎化しない」とは言えない。上界は十分条件を与えるだけで、緩ければ何も言っていない。
+
+標本の大きさを$\infty$にする漸近論（ST1-II）とは、主張の形が違う。$f$を固定すると、中心極限定理（PR2 定理8.1）から$\sqrt n(R_n(f)-R(f))$は$\Normal(0,v)$に分布収束する（$v=\Var(\ind_{\{f(X)\ne Y\}})\le\frac14$）。95\%の片側の幅は、付表より上側$5\%$点$1.6449$を使い$1.6449\sqrt{v/n}$で、$v=\frac14$、$n=1000$なら$0.026$になる。ヘフディングの$0.039$より狭いが、こちらは$n\to\infty$の近似で、有限の$n$での保証ではない。ヘフディングの形は、有限の$n$で、どの分布でも成り立つ代わりに広い。一様性の漸近版は ST1-II 定理9.10（一様大数の法則）で、母数の集合のコンパクト性と連続性を仮定し、速さは述べない。集中の不等式の別の形は PR3 定理4.13、独立同分布の平均の指数的な上界は PR2 定理11.7（チェルノフ上界）にある。経験過程の理論\cite{wainwright2019}は、この章の道具を、局所的な複雑度でより鋭い上界にする方向に進める。
+
+\section{数値実験}\label{sec:13-sim}
+
+合格の基準と失敗の条件は\texttt{verify/sim\_ch13.py}の冒頭に実行の前に書き、独立な3個のシード（20261101、20261102、20261103）で確かめた。実行環境は Python 3.12.5、NumPy 1.26.4 で、データは人工のものである。最初の実行では、基準の1つ（$\widehat{\mathfrak R}_S\le\sqrt{2\log K/n}$が各標本で、符号の乱数の誤差3倍以内で成り立つ）が、$K=1$の1つの設定で200標本中1標本だけ外れた（$3.33$倍）。$K=1$では両辺の真の値が$0$で、多数の比較に誤差3倍を使うのは基準の作り方の誤りだったので、この係数だけを$4.7$に改めて実行し直した（結果を見た後の変更である）。
+
+\textbf{(E1) しきい値の族}。上の節の設定で、$K=1,10,1000$、$n=100,1000$。各シードで2000回、経験ラデマッハー複雑度は最初の200回について符号200組で近似した。$n=1000$の結果（1つめのシード）を\cref{tab:13-sim}に示す。$D$は$\max_k\{R(h_k)-R_n(h_k)\}$である。
+\begin{center}\small
+\captionof{table}{最大のずれと上界（$n=1000$、$\delta=0.05$）}\label{tab:13-sim}
+\begin{tabular}{rrrrr}
+\toprule
+$K$ & $D$の平均（標準誤差） & $D$の95\%点 & \cref{thm:13-finite}の上界 & $\widehat{\mathfrak R}_S$の平均 \\
+\midrule
+$1$ & $0.000$（$0.0002$） & $0.016$ & $0.039$ & $0.000$ \\
+$10$ & $0.017$（$0.0002$） & $0.033$ & $0.051$ & $0.018$ \\
+$1000$ & $0.023$（$0.0002$） & $0.041$ & $0.070$ & $0.025$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+すべての設定で、$D$が上界を超えた割合は$0.0015$以下で$\delta=0.05$より小さく、対称化の形$D$の平均$\le2\widehat{\mathfrak R}_S$の平均も満たした。$K$を$10$から$1000$に増やしても$D$はあまり増えない。隣り合うしきい値の式はほぼ同じだからである。
+
+\textbf{(E1b) 互いに独立なでたらめな規則}。本当の誤りが$1/2$の規則を$K$個、独立に作る（$n=1000$、各シード2万回）。最大のずれの95\%点は、$K=1,10,10^6$で$0.026$、$0.041$、$0.084$で、上界$0.039$、$0.051$、$0.092$に近い。$K=10^6$では訓練の誤りが$0.42$ほどの規則が見つかるが、本当の誤りは$0.5$である。候補が互いに無関係なときは、和の上界はあまり緩くない（\cref{fig:13-sim}）。
+
+\textbf{(E2) 線形な族}。$\R^5$の単位球面上の一様分布で、$g_w(x)=(1+w\cdot x)/2$（$\norm w\le1$）とする。最大のずれは$\norm{\bar X}/2$で式から求まる。$n=100,1000$で各シード500回行った。1つめのシードで、ずれの平均は$0.048$と$0.015$、$\widehat{\mathfrak R}_S$の平均も$0.048$と$0.015$（\cref{prop:13-linear}の上界$1/(2\sqrt n)$以下）、\cref{thm:13-unif}の形の上界$1/\sqrt n+\sqrt{\log20/(2n)}$は$0.222$と$0.070$で、ずれが超えた回はなかった。$n$を10倍にすると、ずれも上界も約$1/\sqrt{10}$になる。
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.66\textwidth]{第1版/figs/ch13_sim.pdf}
+\caption{候補の数$K$と最大のずれの95\%点（$n=1000$、3シードの平均）。実線は\cref{thm:13-finite}の上界。独立な規則は上界に近く、似たしきい値の式はずっと下にある。}\label{fig:13-sim}
+\end{figure}
+
+\begin{summarybox}
+\begin{itemize}
+\item 標本が独立同分布で、値が$[0,1]$の$K$個の関数を標本と無関係に決めたとき、確率$1-\delta$以上ですべてが$Pg\le P_ng+\sqrt{\log(K/\delta)/(2n)}$。
+\item 経験リスク最小化の超過リスク（$\inf R<\infty$のとき）は、$\sup\abs{R_n-R}$の2倍以下。
+\item 独立同分布の標本と(M)（値が$[0,1]$で可算な部分族で近似できる）のもとで、確率$1-\delta$以上ですべての$g$が$Pg\le P_ng+2\mathfrak R_n+\sqrt{\log(1/\delta)/(2n)}$。
+\item $\norm w\le B$、$\norm x\le r$の線形な族は$\widehat{\mathfrak R}_S\le Br/\sqrt n$。
+\item VC 次元$d$（$1\le d\le n$）なら成長関数は$(en/d)^d$以下。$\R^p$のアフィンな半空間は$d=p+1$。母数1つの$\sin$の族は$d=\infty$。
+\item 2値分類（(M)のもと）では一様収束と学習可能性と VC 次元の有限は同値。一般の問題では一様収束は必要でない。
+\item 上界が$1$を超えたら、何も言っていない。
+\end{itemize}
+\end{summarybox}
+
+\noindent\textbf{訳語}：汎化（generalization）、一様収束（uniform convergence）、経験ラデマッハー複雑度（empirical Rademacher complexity）、対称化（symmetrization）、有界差（bounded differences）、成長関数（growth function）、粉砕（shattering）、VC 次元（VC dimension）、余白（margin）、学習可能性（learnability）。
+
+\begin{linkbox}
+\textbf{この冊}：第1章の\cref{prop:01-est,prop:01-erm,ex:01-nfl}、第9章の SVM（\cref{prop:09-hinge}）を使った。第11章の余裕の上界と第3章の Lasso（\cref{enshu:13-C3}）はこの章の道具とつながる。モデル選択に罰則を使う考えは第6章、次元が$n$を超える場面での予測誤差は第14章（予定）で扱う。\textbf{ほかの冊}：PR3 第4章、PR2 第11章、ST1-II 第9章。\textbf{文献}：ヘフディングの不等式は\cite{hoeffding1963}、有界差の方法は\cite{mcdiarmid1989}、ラデマッハー複雑度は\cite{bartlettmendelson2002}、余白の分布は\cite{koltchinskii2002}、VC 理論は\cite{vapnik1971}、ザウアーの補題は\cite{sauer1972}、学習可能性は\cite{blumer1989,shalevshwartz2010}、教科書は\cite{shalev2014,mohri2018,wainwright2019}が扱う。この章の証明はこれらに依存せず書いた（引用と明記した結果を除く）。いずれも書誌を確かめただけで本文は読んでいない。
+\end{linkbox}
+
+\section{演習}\label{sec:13-ex}
+
+\begin{enshu}\label{enshu:13-A1}\Nan{A}\ （道具：\cref{thm:13-finite,prop:13-erm}。目安10分）\par\nobreak
+0--1損失で、標本を見る前に決めた$50$個の分類の式がある。標本は独立で同じ分布に従い、$n=500$、$\delta=0.01$とする。(1) 確率$1-\delta$以上で、すべての式の本当の誤りが訓練の誤りより何以下の大きさだけ大きくなりうるか（片側の上界）を求めよ。(2) 訓練の誤りが最小の式を選ぶとき、その本当の誤りが$50$個の中の最小の本当の誤りより何以下の大きさだけ大きくなりうるかを求めよ。(3) (2)の量を$0.1$以下にするための$n$の最小の整数を、同じ上界を使って求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:13-A2}\Nan{A}\ （道具：\cref{def:13-rad}。目安10分）\par\nobreak
+標本は$2$点$S=(z_1,z_2)$。(1) 値が$g_1(z_1,z_2)=(1,0)$、$g_2(z_1,z_2)=(0,1)$の2つの関数の族の経験ラデマッハー複雑度を求めよ。(2) これに値が$(0,0)$の関数を加えた族ではいくらか。(3) $Z$が$\{0,1\}$上の半々の分布で、族が$g(z)=z$と$g(z)=0$の2つ、$n=2$のとき、ラデマッハー複雑度$\mathfrak R_2$を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:13-A3}\Nan{A}\ （道具：\cref{def:13-vc,thm:13-sauer}。目安10分）\par\nobreak
+実数の区間の指示関数の族$\{x\mapsto\ind_{\{a\le x\le b\}}:a\le b\}\cup\{0\}$（$0$は恒等的に$0$の関数）の VC 次元を求めよ。成長関数$\Pi(n)$を求め、\cref{thm:13-sauer}の上界と比べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:13-B1}\Nan{B}\ （道具：ヘフディングの補題の考え。目安25分）\par\nobreak
+$A\subset\R^n$は$K$個のベクトルの集合で$\norm a\le c$（$a\in A$）。$\sigma_i$は独立で$\pm1$が半々とする。$E\max_{a\in A}\frac1n\sum_i\sigma_ia_i\le c\sqrt{2\log K}/n$を示せ（$K=1$の場合も含めること）。
+\end{enshu}
+
+\begin{enshu}\label{enshu:13-B2}\Nan{B}\ （道具：\cref{prop:13-linear}。目安20分）\par\nobreak
+$\mathcal G=\{x\mapsto w\cdot x+b:\norm w\le B,\ \abs b\le B_0\}$、$\norm{x_i}\le r$（$i=1,\dots,n$）とする。(1) $\widehat{\mathfrak R}_S(\mathcal G)\le(Br+B_0)/\sqrt n$を示せ。(2) $p=1$、$n=4$、すべての$x_i=r$、$B_0=0$のとき、$\widehat{\mathfrak R}_S$を正確に求め、(1)の上界と比べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:13-B3}\Nan{B}\ （道具：\cref{thm:13-half}の証明。目安25分）\par\nobreak
+原点を通る半空間の族$\{x\mapsto\ind_{\{w\cdot x>0\}}:w\in\R^p\}$の VC 次元を求め、証明せよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:13-B4}\Nan{B}\ （道具：\cref{thm:13-margin}。目安25分）\par\nobreak
+\cref{thm:13-margin}の(H1)(H2)のもとで、$B>0$と余白の候補$\rho_1,\dots,\rho_J>0$を標本を見る前に決める。(1) 確率$1-\delta$以上で、すべての$\norm w\le B$とすべての$j$について成り立つ上界を与え、$\rho_j$を標本を見てから選んでよい理由を述べよ。(2) $r=1$、$B=5$、$n=40000$、$\delta=0.05$、$\rho\in\{0.5,1\}$で、余白が$\rho$未満の訓練点の割合が$\rho=0.5$で$0.04$、$\rho=1$で$0.10$のとき、どちらを選ぶと上界が小さいか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:13-C1}\Nan{C}\ （道具：\cref{thm:13-mcd,thm:13-unif}。目安40分）\par\nobreak
+\cref{thm:13-unif}の仮定のもとで、確率$1-\delta$以上で、すべての$g\in\mathcal G$について
+\[
+Pg\le P_ng+2\,\widehat{\mathfrak R}_S(\mathcal G)+3\sqrt{\frac{\log(2/\delta)}{2n}}
+\]
+が成り立つことを示せ（$\widehat{\mathfrak R}_S$は手元の標本$(Z_1,\dots,Z_n)$から作る）。
+\end{enshu}
+
+\begin{enshu}\label{enshu:13-C2}\Nan{C}\ （道具：\cref{ex:01-nfl}の考え、\cref{def:13-vc}。目安50分）\par\nobreak
+$\mathcal H$（$\{0,1\}$値の関数の族）が$2n$点$x_1,\dots,x_{2n}$を粉砕するとする。$A$を、大きさ$n$の標本$S$から2値の予測の式$A(S)$（任意の式でよい）を作る手順とし、$(x,S)\mapsto A(S)(x)$は可測とする。(1) $X$が$x_1,\dots,x_{2n}$上の一様分布、$Y=h(X)$（$h\in\mathcal H$）のある分布について、$E[R(A(S))]\ge1/4$となる$h\in\mathcal H$があることを示せ（$R$は新しい1点についての0--1の誤り）。(2) そのとき$\Prob(R(A(S))\ge1/8)\ge1/7$を示せ。(3) VC 次元が無限の族は、分布によらず学習可能ではないことを示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:13-C3}\Nan{C}\ （道具：\cref{lem:13-massart}。目安45分）\par\nobreak
+$x_i\in\R^p$は$\abs{x_{ij}}\le r_\infty$とする。$\mathcal G=\{x\mapsto w\cdot x:\norm w_1\le B\}$（$\norm w_1=\sum_j\abs{w_j}$）について、(1) $\sup_{\norm w_1\le B}w\cdot v=B\max_j\abs{v_j}$を示し、$\widehat{\mathfrak R}_S(\mathcal G)\le Br_\infty\sqrt{2\log(2p)/n}$を示せ。(2) $p=1000$、$B=1$、$r_\infty=1$、$n=1000$の値を求め、\cref{prop:13-linear}を$\norm w_2\le\norm w_1$から使った上界と比べよ。
+\end{enshu}

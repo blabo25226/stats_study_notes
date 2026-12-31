@@ -424,4 +424,68 @@ EI_form = m_c2 * (math.exp((l_c2 - u_c2) * T_c2) - 1.0) / (l_c2 - u_c2)
 EI_int, _ = quad(lambda s: m_c2 * math.exp((l_c2 - u_c2) * s), 0.0, T_c2)
 close(EI_form, EI_int, 1e-12, "C2 E[I(T)]")
 
+# 例題2.1（付表 e^{-1}=0.3679）と B1（小数第3位まで）
+close(1 - 0.3679, 0.6321, 1e-12, "例題2.1 m=1")
+close(1 - 2 * 0.3679, 0.2642, 1e-12, "例題2.1 m=2")
+for m_b1, ans_b1 in [(1, 0.632), (2, 0.264), (3, 0.080)]:
+    c_b1 = sum(1.0 / math.factorial(i) for i in range(m_b1))
+    close(round(1 - c_b1 * 0.3679, 3), ans_b1, 1e-12, f"B1 付表値 m={m_b1}")
+    close(round(1 - c_b1 * math.exp(-1), 3), ans_b1, 1e-12, f"B1 真値の丸め m={m_b1}")
+# A3 は小数第3位まで
+close([round(2 * 0.6931, 3), round(10 / 9 * 2.3026, 3)], [round(2 * math.log(2), 3), round(10 / 9 * math.log(10), 3)], 1e-12, "A3 第3位")
+# 例題2.2: t=2
+p0_r1 = lin_p0_q(1.0, 0.6, 2.0)[0]
+close(round(p0_r1, 4), 0.4524, 1e-12, "例題2.2(1) p0")
+close(round(math.exp(0.8), 4), 2.2255, 1e-12, "例題2.2(1) 全体の平均")
+close(round(math.exp(0.8) / (1 - p0_r1), 3), 4.064, 1e-12, "例題2.2(1) 生存者の平均")
+close(round(1 / (1 - p0_r1), 2), 1.83, 1e-12, "例題2.2(1) 倍率")
+p0_r2 = lin_p0_q(1.0, 1.0, 2.0)[0]
+close([p0_r2, lin_mean_var(1.0, 1.0, 2.0)[0], 1 / (1 - p0_r2)], [2 / 3, 1.0, 3.0], 1e-12, "例題2.2(2)")
+
+# 小流行の確率（閾値 K）: R0=1.001, I0=10, K=20
+q_sm = 1 / 1.001
+val_sm = (q_sm ** 10 - q_sm ** 20) / (1 - q_sm ** 20)
+close([round(val_sm, 2), round(q_sm ** 10, 2)], [0.50, 0.99], 1e-12, "小流行 K=20")
+Om = 10 ** 7
+rho_sm = [1.0]
+for j in range(1, 20):
+    rho_sm.append(rho_sm[-1] / (1.001 * (1 - j / Om)))
+close(sum(rho_sm[10:]) / sum(rho_sm), val_sm, 1e-4, "小流行 SIS の Omega 大")
+
+# 平均絶滅時間の有限区間の傾き
+close(round((math.log(94.35) - math.log(12.85)) / 12, 3), 0.166, 1e-12, "SIS 傾き")
+
+
+# D1: 確率ロジスティックの切断（r=2, d=1, K=10）
+def d1_trunc(N, r=2.0, d=1.0, K=10.0):
+    lam_d = [0.0] + [r * n for n in range(1, N)] + [0.0]
+    mu_d = [0.0] + [d * n + r / K * n * (n - 1) for n in range(1, N + 1)]
+    A_sym = np.zeros((N, N))
+    for n in range(1, N + 1):
+        A_sym[n - 1, n - 1] = lam_d[n] + mu_d[n]
+        if n < N:
+            A_sym[n - 1, n] = A_sym[n, n - 1] = -math.sqrt(lam_d[n] * mu_d[n + 1])
+    w, v = np.linalg.eigh(A_sym)
+    logk = [-math.log(mu_d[1])]
+    for n in range(1, N):
+        logk.append(logk[-1] + math.log(lam_d[n] / mu_d[n + 1]))
+    qsd_d = np.abs(v[:, 0]) * np.exp(0.5 * np.array(logk))
+    return float(w[0]), qsd_d / qsd_d.sum(), mu_d[1]
+
+
+res_d1 = {N: d1_trunc(N) for N in (15, 20, 25, 30, 50)}
+ths = [res_d1[N][0] for N in (15, 20, 25, 30, 50)]
+ok(all(a >= b - 1e-12 for a, b in zip(ths, ths[1:])) and ths[-1] > 0, f"D1 theta_N は非増加で正 {ths}")
+tvs = [0.5 * np.abs(np.pad(res_d1[N][1], (0, 50 - N)) - res_d1[50][1]).sum() for N in (15, 20, 25, 30)]
+ok(all(a >= b - 1e-12 for a, b in zip(tvs, tvs[1:])) and tvs[-1] < 1e-6, f"D1 全変動距離の減少 {tvs}")
+close(res_d1[50][2] * res_d1[50][1][0], res_d1[50][0], 1e-9, "D1 mu_1 alpha_1 = theta")
+print("D1 theta_N:", ths, "TV:", tvs)
+
+# 2.7.2(1): K/Omega が小さくても K が平衡水準を超えると線形近似は成り立たない
+_R0, _Om, _K, _I0 = 1.001, 10**6, 10**4, 1000
+_logrho = np.concatenate(([0.0], np.cumsum(-math.log(_R0) - np.log1p(-np.arange(1, _K) / _Om))))
+_w = np.exp(_logrho - _logrho.max())
+ok(_w[_I0:].sum() / _w.sum() > 0.999, "小流行の反例: 有限区間の値はほぼ1")
+close(_R0 ** (-_I0), 0.368, 1e-3, "小流行の反例: q^I0")
+
 print(f"OK: {n_checks} checks passed")

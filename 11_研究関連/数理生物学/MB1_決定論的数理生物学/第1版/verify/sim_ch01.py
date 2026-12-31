@@ -95,6 +95,20 @@ print(f"step halving change={step:.1e}")
 for k in ("slow", "fast", "comp", "slow0"):
     print(f"  halving change {k}={max(abs(x[k] - y[k]) for x, y in zip(tab, tab2)):.1e}")
 print(f"  |rk4-exact| with h=eps/200: {max(d['num'] for d in tab2):.1e}")
+
+
+# 追加の診断（結果を見た後に足した。合否には使わない）：厳密解だけで2つの格子の最大値を比べる
+def slow_exact(eps, div):
+    h = eps / div
+    T = h * np.arange(int(round(5 / h)) + 1)
+    exact = (np.exp(-T) - np.exp(-T / eps)) / (1 - eps)
+    return float(np.abs(exact - np.exp(-T))[T >= 0.5 - 1e-12].max())
+
+
+only_exact = max(abs(slow_exact(e, 100) - slow_exact(e, 200)) for e in epss)
+print(f"  exact-only grid change slow={only_exact:.2e}")
+print("  E_slow (unrounded)", [f"{d['slow']:.10f}" for d in tab])
+print("  E_fast (unrounded)", [f"{d['fast']:.10f}" for d in tab])
 res["2a"] = max(d["num"] for d in tab) <= 1e-8 and step <= 1e-8
 res["2b"] = all(1.7 <= x <= 2.3 for v in ratios.values() for x in v)
 res["2c"] = all(d["comp"] <= e for e, d in zip(epss, tab))

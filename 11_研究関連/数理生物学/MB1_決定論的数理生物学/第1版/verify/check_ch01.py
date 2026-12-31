@@ -190,4 +190,21 @@ y = rk4(lambda y: np.array([am * g(y[1] / Kp) - dm * y[0], kpr * y[0] - dp * y[1
 gam, al = dm / dp, kpr * am / (dm * dp * Kp)
 z = rk4(lambda z: np.array([gam * (al * g(z[1]) - z[0]), z[0] - z[1]]), [kpr * 0.2 / (dp * Kp), 1.0 / Kp], 6.0 * dp, 6000)
 assert np.allclose(z[:, 1], y[:, 1] / Kp, atol=1e-9) and np.allclose(z[:, 0], kpr * y[:, 0] / (dp * Kp), atol=1e-9)
+# 測定値（英訳解説論文の表1）：最初の測定までの平均の速さと、その比
+v41, v333 = 41.6 * 0.1147 / 10.25, 333 * 0.0164 / 7
+assert round(v41, 2) == 0.47 and round(v333, 2) == 0.78 and round(v333 / v41, 1) == 1.7 and round(333 / 41.6) == 8
+# 演習1.10の補足：等間隔の3点の 1/N から r, K, N0 が決まる
+r0, K0, N00, D = 0.7, 120.0, 9.0, 0.8
+z0, z1, z2 = [1 / K0 + (1 / N00 - 1 / K0) * np.exp(-r0 * k * D) for k in range(3)]
+q = (z2 - z1) / (z1 - z0)
+c = (z0 - z1) / (1 - q)
+assert np.isclose(-np.log(q) / D, r0) and np.isclose(1 / (z0 - c), K0) and np.isclose(1 / z0, N00)
+# 演習1.5：傾きの式 z' = -(e^{-as}-e^{-bs})/sqrt(1-4eps)
+for e in (3 / 16, 0.05, 0.001):
+    w = np.sqrt(1 - 4 * e)
+    a_, b_ = 2 / (1 + w), (1 + w) / (2 * e)
+    s_ = np.linspace(0, 5, 501)
+    assert np.isclose(a_ * b_, 1 / e) and b_ >= 3 / (4 * e) - 1e-12
+    assert np.allclose((-a_ * b_ * np.exp(-a_ * s_) + a_ * b_ * np.exp(-b_ * s_)) / (b_ - a_),
+                       -(np.exp(-a_ * s_) - np.exp(-b_ * s_)) / w)
 print("check_ch01: all assertions passed")

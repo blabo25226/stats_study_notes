@@ -172,10 +172,10 @@ assert Fr(2, 3) + Fr(3, 4) - 1 == Fr(5, 12)
 # 付表の値で率が戻ること（解答）
 ln = 2.3026 * 0.3802
 close(ln, 0.8754, 5e-4)
-alpha_hat = ((1 / 3) * ln) / (7 / 12)
-beta_hat = ((1 / 4) * ln) / (7 / 12)
-close(alpha_hat, 0.5002, 5e-4)
-close(beta_hat, 0.3752, 5e-4)
+alpha_hat = ((1 / 3) * 0.875) / (7 / 12)
+beta_hat = ((1 / 4) * 0.875) / (7 / 12)
+close(alpha_hat, 0.500, 5e-4)
+close(beta_hat, 0.375, 5e-4)
 
 # --- C3 / 本文の跳びの例 ---
 close(0.2 * exp(-0.3), 0.14816, 5e-5)
@@ -223,5 +223,55 @@ close(S, 0.0, 1e-12)
 close((3 / 4) * (1 / 2), 3 / 8, 1e-12)
 
 close(0.310 / 0.298, 1.040, 5e-3)
+
+# A2: 病気1年で打ち切り。観察率から作った占有
+obs = exp(-0.3) * (1 - exp(-1.2))
+close(obs, 0.5177, 5e-4)
+close(0.7408 * (1 - 0.3012), 0.5177, 5e-4)
+assert obs > 0.310
+
+# A3: 集団の平均率と、時刻1に状態1だった人の平均率
+def S_ill_a3(d):
+    d = np.asarray(d, dtype=float)
+    out = np.ones_like(d)
+    m1 = (d > 0) & (d <= 1)
+    m2 = d > 1
+    out[m1] = np.exp(-0.1 * d[m1])
+    out[m2] = np.exp(-0.1) * np.exp(-0.8 * (d[m2] - 1))
+    return out
+
+
+def dens_a3(u):
+    return 0.4 * np.exp(-0.5 * np.asarray(u, dtype=float))
+
+
+def mu_a3(d):
+    return np.where(np.asarray(d) < 1, 0.1, 0.8)
+
+
+def trap_a3(f, lo, hi, n=6000):
+    xs = np.linspace(lo, hi, n + 1)
+    return float(np.trapz(f(xs), xs))
+
+
+def lam_pop_a3(v):
+    num = trap_a3(lambda u: dens_a3(u) * S_ill_a3(v - u) * mu_a3(v - u), 1e-12, v)
+    den = trap_a3(lambda u: dens_a3(u) * S_ill_a3(v - u), 1e-12, v)
+    return num / den
+
+
+def lam_lm_a3(v):
+    num = trap_a3(lambda u: dens_a3(u) * S_ill_a3(v - u) * mu_a3(v - u), 1e-12, 1.0)
+    den = trap_a3(lambda u: dens_a3(u) * S_ill_a3(v - u), 1e-12, 1.0)
+    return num / den
+
+
+close(lam_pop_a3(1.5), 0.352, 5e-3)
+close(lam_lm_a3(1.5), 0.454, 5e-3)
+close(lam_pop_a3(2.0), 0.458, 5e-3)
+close(lam_lm_a3(2.0), 0.8, 5e-3)
+close(lam_pop_a3(2.5), 0.516, 5e-3)
+close(lam_lm_a3(2.5), 0.8, 5e-3)
+assert lam_pop_a3(1.5) < lam_lm_a3(1.5)
 
 print("check_ch03: ok")

@@ -197,7 +197,18 @@ for th in (Fr(1, 5), Fr(3, 5)):
         if sum(ys) == 2:
             tot += math.prod(th if v else 1 - th for v in ys)
     post[th] = tot
-ok(post[Fr(1, 5)] / sum(post.values()) == Fr(2, 11), "A3")
+ok(post[Fr(1, 5)] / sum(post.values()) == Fr(2, 11), "reidai disc")
+# 演習 A3（和の観測値は 1）
+pA3 = {th: sum(math.prod(th if v else 1 - th for v in ys)
+               for ys in itertools.product((0, 1), repeat=3) if sum(ys) == 1)
+       for th in (Fr(1, 5), Fr(3, 5))}
+c0 = sum(pA3.values()) / 2
+ok(pA3[Fr(1, 5)] == Fr(48, 125) and pA3[Fr(3, 5)] == Fr(36, 125) and c0 == Fr(42, 125), "A3 prob")
+ok(pA3[Fr(1, 5)] / sum(pA3.values()) == Fr(4, 7), "A3")
+close(float(1 / c0), 2.98, 5e-3, "A3 trials")
+# 演習 B1 の付表による計算と、log 29 の出し方
+close(math.log(2) + math.log(3) + math.log(5) - 2 / 59, math.log(29), 1e-5, "log29")
+close(0.6931 + 1.0986 + 1.6094 - 2 / 59 - 2 * (0.6931 + 1.6094), -1.238, 5e-4, "log0.29 table")
 
 # ---------------- ベイズ因子 ----------------
 def m1y(ys):
@@ -281,6 +292,12 @@ for k in (1, 4, 16, 100):
     close(f2, k, 1e-7 * k, "exact identity")
     ok(v < m, "sub-poisson")
     rows.append((k, m, v / m, m**2, m**2 - k))
+    # 本文の表の値（平均、分散/平均、閉包の極限、相対の偏り%）
+    want = {1: ("1.158", "0.705", "1.34", "34"), 4: ("2.138", "0.732", "4.57", "14"),
+            16: ("4.131", "0.742", "17.07", "6.7"), 100: ("10.127", "0.747", "102.56", "2.6")}[k]
+    rel = 100 * (m**2 - k) / k
+    got = ("%.3f" % m, "%.3f" % (v / m), "%.2f" % m**2, "%.*f" % (0 if rel >= 10 else 1, rel))
+    ok(got == want, f"table k={k}: {got} != {want}")
     print("k=%g m=%.4f Fano=%.4f closure=%.4f bias=%.4f rel=%.3f" % (*rows[-1], rows[-1][-1] / k))
 # 模擬（ジレスピー）でも同じ平均
 def gill(k, T, seed):
@@ -358,5 +375,50 @@ for s in (1.0, 1.7):
     W = rng.normal(-s * s, math.sqrt(2) * s, 400000)
     ok(abs(np.minimum(1, np.exp(W)).mean() - 2 * norm.cdf(-s / math.sqrt(2))) < 0.005, "accept")
 print("2Phi", 2 * norm.cdf(-1 / math.sqrt(2)), 2 * norm.cdf(-1.7 / math.sqrt(2)))
+
+# ---------------- 再標本化の効果（状態が独立な場合） ----------------
+v_, T_, N_ = 1.0, 50, 1000
+ok(abs(((1 + v_) ** T_ - 1) / N_ - 1.126e12) < 2e9, "SIS relvar")
+ok(abs((1 + v_ / N_) ** T_ - 1 - 0.0512) < 2e-4, "PF relvar")
+# 小さい場合を全部数え上げる: g は 0 か 2（確率1/2）で c=1, v=1
+for N_, T_ in ((1, 3), (2, 3), (3, 2)):
+    m2s = sum((sum(math.prod(path[i * T_:(i + 1) * T_]) for i in range(N_)) / N_) ** 2
+              for path in itertools.product((0, 2), repeat=N_ * T_)) / 2 ** (N_ * T_)
+    m2p = sum(math.prod(sum(path[t * N_:(t + 1) * N_]) / N_ for t in range(T_)) ** 2
+              for path in itertools.product((0, 2), repeat=N_ * T_)) / 2 ** (N_ * T_)
+    close(m2s - 1, (2 ** T_ - 1) / N_, 1e-9, "resample S")
+    close(m2p - 1, (1 + 1 / N_) ** T_ - 1, 1e-9, "resample PF")
+
+# ---------------- 合成尤度の最大点 ----------------
+lam = np.linspace(0.5, 4, 350001)
+ls = -0.5 * np.log(lam) - 5 * (2 - lam) ** 2 / (2 * lam)
+close(lam[ls.argmax()], (-0.2 + math.sqrt(0.04 + 16)) / 2, 2e-5, "synthetic max")
+
+# ---------------- 手で追う例と、独立な細胞の反例 ----------------
+close((0.1 + 0.8 + 0.8 + 0.1) / 4, 0.45)
+close(0.45 * (0.8 * 3 + 0.1) / 4, 0.28125, 1e-12, "trace")
+close(0.5 * 2 * 2, 2.0, 1e-12, "shared random numbers")
+
+# ---------------- 幅の偏りは2次（正規の例を数値積分） ----------------
+v2 = 0.5
+th = np.linspace(-8, 8, 8001)
+h = norm.pdf(0.7, th, math.sqrt(v2))
+pr = norm.pdf(th)
+p0_ = pr * h / (pr * h).sum()
+m_ = np.trapz(pr * h, th)
+a_ = 1 / (math.sqrt(2 * math.pi) * v2**1.5)  # sup|phi''|
+dist_ = []
+for eps in (0.2, 0.1):
+    pe = pr * (norm.cdf(0.7 + eps, th, math.sqrt(v2)) - norm.cdf(0.7 - eps, th, math.sqrt(v2)))
+    pe /= pe.sum()
+    dist_.append(np.abs(pe - p0_).sum())
+    ok(a_ * eps**2 <= m_ and dist_[-1] <= 2 * a_ / m_ * eps**2, "eps2 bound")
+ok(3.8 < dist_[0] / dist_[1] < 4.2, f"order {dist_[0] / dist_[1]}")
+
+# ---------------- 折れ目があると偏りは1次 ----------------
+for eps in (0.01, 0.001):
+    a1_ = quad(lambda t: 1 - abs(t), -eps, eps, points=[0])[0] / (2 * eps)
+    pe = a1_ / (a1_ + 0.5)
+    close((pe - 2 / 3) / eps, -1 / 9, 2e-3, "kink")
 
 print("all OK:", N_OK)

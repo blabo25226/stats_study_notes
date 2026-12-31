@@ -343,4 +343,78 @@ r, ng_ = sol
 pg = ng_ / (Vtot - 4 * math.pi * r ** 3 / 3)
 close(math.log(pg / ps_) / (2 * sig_ * 100 * vl_ / r), 1, 0.01)
 
+# ---- 図7.2の融解の線：0℃の傾きを一定とした座標 ----
+for TK, lg in [(272.57, 6.9), (270.82, 7.5), (263.83, 8.1)]:
+    close(273.16 - (10 ** lg - 611.657) / 1.35e7, TK, 0.01)
+
+
+# ---- IAPWS R14-08 の氷Ihの融解圧 ----
+def pmelt(T):
+    th = T / 273.16
+    return 611.657 * (1 + 0.119539337e7 * (1 - th ** 3) + 0.808183159e5 * (1 - th ** 25.75)
+                      + 0.333826860e4 * (1 - th ** 103.75))
+
+
+close(pmelt(260.0) / 1e6, 138.268, 0.001)
+close(pmelt(263.15) / 1e6, 110, 0.5)
+close(70 * 9.81 / pmelt(263.15) * 1e6, 6.2, 0.1)  # mm^2
+
+# ---- 混合物の2相：エントロピーの和を直接最大化（第3の成分は相2にだけある） ----
+cv = 1.5
+
+
+def Smix(U, V, Ns, s0):
+    N = sum(Ns)
+    return N * (cv * math.log(U / N) + math.log(V / N)) + sum(k * (a - math.log(k / N)) for k, a in zip(Ns, s0))
+
+
+s1_0, s2_0 = [0.3, -0.2], [-0.4, 0.5, 0.1]
+Um, Vm, NA_, NB_, NC_ = 10.0, 8.0, 3.0, 2.0, 1.0
+
+
+def neg_mix(z):
+    U, V, a, b = z
+    if not (0 < U < Um and 0 < V < Vm and 0 < a < NA_ and 0 < b < NB_):
+        return 1e9
+    return -(Smix(U, V, [a, b], s1_0) + Smix(Um - U, Vm - V, [NA_ - a, NB_ - b, NC_], s2_0))
+
+
+zm = minimize(neg_mix, [5, 4, 1.5, 1], method="Nelder-Mead",
+              options={"xatol": 1e-11, "fatol": 1e-14, "maxiter": 40000}).x
+
+
+def inten(U, V, Ns, s0, h=1e-6):
+    T_ = 2 * h / (Smix(U + h, V, Ns, s0) - Smix(U - h, V, Ns, s0))
+    p_ = T_ * (Smix(U, V + h, Ns, s0) - Smix(U, V - h, Ns, s0)) / (2 * h)
+    mu = []
+    for i in range(len(Ns)):
+        up, dn = list(Ns), list(Ns)
+        up[i] += h
+        dn[i] -= h
+        mu.append(-T_ * (Smix(U, V, up, s0) - Smix(U, V, dn, s0)) / (2 * h))
+    return T_, p_, mu
+
+
+i1 = inten(zm[0], zm[1], [zm[2], zm[3]], s1_0)
+i2 = inten(Um - zm[0], Vm - zm[1], [NA_ - zm[2], NB_ - zm[3], NC_], s2_0)
+for a_, b_ in [(i1[0], i2[0]), (i1[1], i2[1]), (i1[2][0], i2[2][0]), (i1[2][1], i2[2][1])]:
+    close(a_, b_, 1e-4)
+
+# ---- 非圧縮の液滴（閉じた容器）：N_l だけの F の微分（kT=1、p_s=1、mu_g(p)=log p） ----
+vl2, sg2, Vt2, Nt2 = 1e-3, 5.0, 2000.0, 3000.0
+f_l = -vl2 * 1.0  # mu_l(p) = f_l + p v_l、mu_l(1) = 0
+
+
+def F2(Nl):
+    rr = (3 * Nl * vl2 / (4 * math.pi)) ** (1 / 3)
+    Ng, Vg = Nt2 - Nl, Vt2 - Nl * vl2
+    return Nl * f_l + Ng * (math.log(Ng / Vg) - 1) + 4 * math.pi * rr ** 2 * sg2
+
+
+for Nl in [200.0, 800.0]:
+    rr = (3 * Nl * vl2 / (4 * math.pi)) ** (1 / 3)
+    pg = (Nt2 - Nl) / (Vt2 - Nl * vl2)
+    lhs = f_l - math.log(pg) + vl2 * (pg + 2 * sg2 / rr)
+    close((F2(Nl + 1e-3) - F2(Nl - 1e-3)) / 2e-3, lhs, 1e-6)
+
 print("OK ch07")
