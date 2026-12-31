@@ -1,0 +1,660 @@
+% ===== 第6章 確率モデルの推定II：尤度が計算できない場合 =====
+\setcounter{chapter}{5}
+\chapter{確率モデルの推定II：尤度が計算できない場合}
+\label{ch:06}
+
+\begin{goalbox}
+\begin{itemize}[leftmargin=*]
+\item 尤度の式が書けなくても、非負で不偏な推定量が作れれば、事後分布を正確に目標にできることを証明できる。
+\item 粒子フィルタの尤度の推定量が不偏であり、その対数は下向きに偏ることを示せる。
+\item 近似ベイズ計算（ABC）が標本にしている分布を式で書き、許容幅を$0$にしても何に近づくだけかを言える。
+\item それぞれのモデルの中で十分な要約統計量が、モデルを比べるときには十分でないことを、計算で示せる。
+\item 合成尤度、モーメント法、モーメント閉包のそれぞれで、何を仮定し、誤差がどこから来るかを言える。
+\end{itemize}
+\end{goalbox}
+
+\noindent\textbf{前提}：\cref{ch:05}の尤度の作り方、第2章の識別可能性の言い方、統計検定1級程度の数理統計（条件つき期待値、大数の法則、十分統計量、ベイズの定理）、マルコフ連鎖モンテカルロ法（PR3の第5章。この章で使う分は\cref{sec:06-pm}で述べる）。粒子フィルタと状態空間モデルはPR9の第7章でも扱う。この章は、そこを読んでいなくても読めるように書く。
+
+\begin{table}[ht]
+\centering\small
+\caption{この章の記号}
+\label{tab:06-symbols}
+\begin{tabular}{L{40mm}L{112mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$\theta\in\Theta$、$\pi(\theta)$、$\lambda(\dd\theta)$ & 母数、事前分布の密度、その基準の測度（連続ならルベーグ測度、離散なら個数） \\
+$y$、$y_{\mathrm{obs}}$ & データの値、実際に得たデータ（以下、区別が要らないときは$y$） \\
+$p_\theta(y)$、$P_\theta$ & データの密度（確率）と分布。$L(\theta)=p_\theta(y_{\mathrm{obs}})$が尤度 \\
+$x_t$、$F_t(x,\dd x')$、$g_t(x)$ & 見えない状態、状態の推移の分布、状態$x$のもとで$y_t$が出る密度（\cref{sec:06-pf}） \\
+$N$、$w_t^i$、$\bar w_t$、$\hat w_t^i$ & 粒子の数（\cref{ch:05}の反応の回数$N_j$とは別）、重み、重みの平均、重みの割合 \\
+$\hat L$ & 尤度の推定量 \\
+$u$、$R_\theta(\dd u)$ & 推定量を作るのに使う乱数すべてと、その分布 \\
+$q(\theta,\theta')$ & 提案の密度（\cref{sec:06-pm}）。\cref{enshu:06-C1}では状態の提案の密度 \\
+$s(y)$、$d$、$\varepsilon$ & 要約統計量、要約の間の距離、許容幅（\cref{ch:05}の観測誤差$\varepsilon_i$とは別） \\
+$B_\varepsilon$、$c_\varepsilon$ & $d(s(y),s(y_{\mathrm{obs}}))\le\varepsilon$となる$y$の集合、模擬が採用される確率 \\
+$h_\theta(t)$ & 要約$s(Y)$の密度 \\
+$m_i(y)$、$B_{12}(y)$ & モデル$i$の周辺尤度、ベイズ因子 \\
+$k$、$c$ & 合成の率、2分子の反応の定数（\cref{sec:06-mom}） \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\noindent\textbf{証明せずに使う定理}。使う所で仮定を確かめる。
+\begin{enumerate}[label=(P\arabic*),leftmargin=*]
+\item トネリの定理、優収束定理、大数の強法則、テイラーの定理、スターリングの公式。
+\item PR3の定理5.31（マルコフ連鎖の収束と大数の法則）。
+\item ST1第II巻の系9.8（Z推定量の一致性）と系9.28（擬似真値への収束）。
+\item MB2の定理4.7（爆発しないためのリヤプノフ型の条件）、定理4.8（モーメント方程式）、定理8.12（大きな系の中心極限定理）。
+\item この冊の\cref{prop:02-timescale}（定常分布は時間の単位を決めない）と\cref{eq:05-bdtrans}（移入死滅過程の遷移確率）。
+\end{enumerate}
+
+% ======================================================
+\section{シミュレーションはできるのに、尤度が書けない}
+\label{sec:06-intro}
+
+遺伝子からmRNAが作られ、壊れていく様子は、\cref{ch:05}のようにマルコフ連鎖で書ける。反応の速さを決めれば、次の反応までの時間と反応の種類を乱数で順に作ることで、道をいくらでも作れる（ギレスピーの方法、MB2の第6章）。ところが、実際の測定では道の全部は見えない。何回かの時刻の値だけ、しかも数え落としや誤差のある値しか手に入らないことが多い。このとき尤度は、\emphx{観測と合うすべての道についての和}である。
+\[
+L(\theta)=p_\theta(y)=\int g_\theta(y\mid x)\,P_\theta(\dd x).
+\]
+$x$は見えない道や状態、$g_\theta(y\mid x)$はその道のもとで観測$y$が出る確率である。状態が少なければ遷移確率の行列を掛けて計算できる（\cref{ch:05}）。分子の種類が増えると状態の数は掛け算で増え、行列を作ることもできなくなる。そこで、この章の問いはこうなる。\emphx{シミュレーションはできるのに、尤度の式が書けない。それでも母数を推定できるか。できたとして、何を推定したことになるか。}
+
+答えは、何が計算できるかで3つに分かれる（\cref{fig:06-map}）。道を作れて、道を与えたときの観測の確率$g$が計算できるなら、尤度の\emphx{不偏な推定量}が作れて、正しい事後分布を目標にできる。データの模擬しかできないなら、模擬と実データを要約して比べる（近似ベイズ計算、合成尤度、モーメント法）。この場合に推定しているのは、多くは元の事後分布ではなく、要約を見たときの分布や、近似したモデルの母数である。どの場合も、モデルそのものが誤っていれば「正しい母数」に近づくことは期待できない。この点は\cref{sec:06-choose}で述べる。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[font=\small,>={Stealth},
+  b/.style={draw=bkblue,rounded corners=2pt,align=center,minimum height=9mm,text width=40mm},
+  r/.style={draw=bkgreen!80,rounded corners=2pt,align=center,minimum height=11mm,text width=40mm}]
+\node[b] (a) at (0,0) {$p_\theta(y)$が計算できる};
+\node[b] (b) at (5,0) {道を作れて、$g_\theta(y\mid x)$が計算できる};
+\node[b] (c) at (10,0) {データの模擬しかできない};
+\node[r] (a2) at (0,-1.9) {最尤法、通常のMCMC\\（\cref{ch:05}）};
+\node[r] (b2) at (5,-1.9) {粒子フィルタと擬似周辺法\\目標は正しい事後分布};
+\node[r,draw=bkorange] (c2) at (10,-1.9) {ABC、合成尤度、モーメント法\\目標は別の分布になりうる};
+\draw[->] (a)--(a2); \draw[->] (b)--(b2); \draw[->] (c)--(c2);
+\end{tikzpicture}
+\caption{何が計算できるかと、使える方法。右へ行くほど必要な計算は少ないが、何を推定しているかの確認が増える。}
+\label{fig:06-map}
+\end{figure}
+
+% ======================================================
+\section{重点サンプリングと粒子フィルタ}
+\label{sec:06-pf}
+
+\subsection{平均で尤度を推定する}
+最も素直な方法は、道$x$をモデルから$N$本作り、$g_\theta(y\mid x)$を平均することである。期待値は$L(\theta)$になる。しかし、ほとんどの道が観測と合わないと、平均はまれに出る大きな値で決まり、ばらつきが大きい。そこで、道を別の分布$r$から作り、その分を重みで直す。これが\emphx{重点サンプリング}である。
+
+\begin{meidai}[重点サンプリングの不偏性]\label{prop:06-is}
+$\mu$を$\sigma$有限な測度とする。次を仮定する。
+(H1) $f\ge0$は可測で、$L=\int f\,\dd\mu<\infty$。
+(H2) $r$は$\mu$に関する確率密度で、$f(x)>0$となるすべての$x$で$r(x)>0$。
+$X_1,\dots,X_N$を$r$から独立に取り、$W_i=f(X_i)/r(X_i)$（$r(X_i)=0$は確率$0$なので$W_i=0$とする）、$\hat L=\frac1N\sum_iW_i$とおく。このとき$\E\hat L=L$である。さらに(H3) $\int_{\{r>0\}}f^2/r\,\dd\mu<\infty$ならば
+\[
+\Var\hat L=\frac1N\Bigl(\int_{\{r>0\}}\frac{f^2}r\,\dd\mu-L^2\Bigr).
+\]
+\Shoumei
+\end{meidai}
+\begin{proof}
+$f/r\ge0$だから期待値は定まり、$\E W_1=\int_{\{r>0\}}(f/r)\,r\,\dd\mu=\int_{\{r>0\}}f\,\dd\mu$。(H2)より$\{r=0\}$では$f=0$なので、右辺は$L$である。(H1)より有限。$\E W_1^2=\int_{\{r>0\}}f^2/r\,\dd\mu$は(H3)より有限で、独立性より$\Var\hat L=\Var W_1/N$。
+\end{proof}
+
+尤度では$f(x)=g_\theta(y\mid x)p_\theta(x)$である。$r=f/L$にすると$W_i=L$で分散は$0$になる。$f/L$は観測を与えた$x$の条件つき分布で、これが分かるなら推定は要らない。つまりこの式は、\emphx{観測を見たうえでの道の分布に近い所から引くほどよい}、という指針として使う。
+
+\begin{reidai}[ばらつきの大きさ]\label{reidai:06-is}
+見えない量が$X\sim\Normal(0,1)$、観測が$Y\mid X=x\sim\Normal(x,\tau^2)$とする。$X$を事前分布から引いて$g(x)=\phi(y;x,\tau^2)$（$\phi(\cdot;a,v)$は平均$a$、分散$v$の正規密度）を重みにするとき、重み1個の相対分散$\Var W/L^2$を、$y=0$、$\tau=1$と、$y=3$、$\tau=0.5$で求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:06-is}
+$L=\phi(y;0,1+\tau^2)$である。$g(x)^2=\phi(y;x,\tau^2/2)/(2\sqrt\pi\,\tau)$なので、$\E g(X)^2=\phi(y;0,1+\tau^2/2)/(2\sqrt\pi\,\tau)$。$L^2$で割って指数の部分をまとめると
+\[
+\frac{\E W^2}{L^2}=\frac{1+\tau^2}{\tau\sqrt{2+\tau^2}}\exp\Bigl\{\frac{y^2}{(1+\tau^2)(2+\tau^2)}\Bigr\}.
+\]
+$y=0$、$\tau=1$では$2/\sqrt3=1.155$で、相対分散は$0.155$。$y=3$、$\tau=0.5$では係数が$5/3$、指数の肩が$9/(1.25\times2.25)=3.2$で、$e^{3.2}=24.53$（付表より）だから相対分散は約$39.9$。$N=100$でも相対標準偏差は$\sqrt{39.9/100}\approx0.63$である。観測が事前分布の中心から離れ、しかも正確なほど、当てずっぽうに引いた道は役に立たない。
+\end{kaitou}
+
+\begin{hanrei}[仮定を1つ外す]\label{cex:06-is}
+(H2)だけを外す。$f$を$(0,1)$の一様分布の密度（$L=1$）、$r$を$(0,\frac12)$の一様分布の密度とすると、(H1)と(H3)は成り立つが、$W_i=\frac12$で$\E\hat L=\frac12$である。引かれない場所の分は、重みをどう付けても取り戻せない。
+(H3)だけを外す。$x>0$で$f(x)=e^{-x}$、$r(x)=3e^{-3x}$とする。(H1)、(H2)は成り立ち、$\hat L$は不偏だが、$\int f^2/r=\frac13\int_0^\infty e^{x}\,\dd x=\infty$で分散は無限大である。裾が目標より軽い提案は避ける。
+\end{hanrei}
+
+\subsection{時間の順に進める：粒子フィルタ}
+時系列では、道を丸ごと引くと、長くなるほどほとんどの道が観測から外れる。そこで1時刻ずつ進め、観測に合う状態を増やし、合わないものを捨てる。モデルは次の\emphx{状態空間モデル}とする。$x_0\sim P_0$、$t=1,\dots,T$で$x_t\sim F_t(x_{t-1},\cdot)$、観測$y_t$は$x_t$だけに依存して密度$g_\theta(y_t\mid x_t)$をもつ。以下$\theta$と$y_{1:T}$を固定し、$g_t(x)=g_\theta(y_t\mid x)$と書く。尤度は
+\begin{equation}\label{eq:06-L}
+L=\int P_0(\dd x_0)\int F_1(x_0,\dd x_1)g_1(x_1)\cdots\int F_T(x_{T-1},\dd x_T)g_T(x_T)
+\end{equation}
+である。$F_t$は密度の式がなくてよい。\emphx{乱数で1歩進められれば十分}で、化学反応のモデルならギレスピーの方法がその1歩になる。必要なのは$g_t$の値が計算できることである。
+
+\noindent\textbf{手順}（多項の再標本化を毎回行う、最も単純な形）。$x_0^1,\dots,x_0^N$を$P_0$から独立に取り、$\hat w_0^i=1/N$とする。$t=1,\dots,T$で次を行う。
+\begin{enumerate}[label=(\roman*),leftmargin=*]
+\item 各$i$について、親の番号$a_t^i$を、確率$\hat w_{t-1}^j$で$j$となるように独立に選ぶ（再標本化）。
+\item $x_t^i$を$F_t(x_{t-1}^{a_t^i},\cdot)$から独立に取る。
+\item $w_t^i=g_t(x_t^i)$、$\bar w_t=\frac1N\sum_iw_t^i$、$\hat w_t^i=w_t^i/\sum_jw_t^j$とする。
+\end{enumerate}
+最後に$\hat L=\prod_{t=1}^T\bar w_t$を返す。途中で重みがすべて$0$になったら$\hat L=0$として止める。
+
+\begin{teiri}[粒子フィルタの尤度の推定量は不偏]\label{thm:06-pf}
+次を仮定する。
+(H1) 上の状態空間モデルで、$g_t$は非負で有限の可測関数。
+(H2) 乱数は上の手順のとおりに作る。特に、親は重みに比例して選び、子は親の推移分布から取る。
+(H3) \cref{eq:06-L}の$L$が有限（$g_t$が有界なら成り立つ）。
+このとき、すべての$N\ge1$で$\E\hat L=L$である。$g_t\le G$ならば$\hat L\le G^T$で、分散も有限である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+後ろから関数$B_t$を作る。$B_T=1$、$t=T,\dots,1$で
+\[
+B_{t-1}(x)=\int F_t(x,\dd x')\,g_t(x')\,B_t(x').
+\]
+$B_{t-1}(x)$は、状態$x$から出発して残りの観測$y_{t:T}$が出る密度で、$[0,\infty]$値の可測関数である（$0\cdot\infty=0$とする）。\cref{eq:06-L}の内側の積分から順にまとめると$L=\int P_0(\dd x)B_0(x)$となる。
+
+時刻$t$までに使った乱数$(x_0,a_1,x_1,\dots,a_t,x_t)$を$\mathcal G_t$（それが作る$\sigma$加法族）とし、
+\[
+\Phi_t=\Bigl(\prod_{s\le t}\bar w_s\Bigr)\sum_j\hat w_t^jB_t(x_t^j)=\Bigl(\prod_{s<t}\bar w_s\Bigr)\frac1N\sum_{i=1}^Nw_t^iB_t(x_t^i),\qquad\Phi_0=\frac1N\sum_iB_0(x_0^i)
+\]
+とおく。止まった後は$\Phi_t=0$とする。両端は$\Phi_T=\hat L$（$B_T=1$と$\sum_j\hat w_T^j=1$）と$\E\Phi_0=\int B_0\,\dd P_0=L$である。あとは$\E[\Phi_t\mid\mathcal G_{t-1}]=\Phi_{t-1}$を示せばよい。時刻$t-1$で止まっていれば両辺は$0$。そうでないとき、(H2)より$a_t^i=j$の確率は$\hat w_{t-1}^j$で、そのとき$x_t^i\sim F_t(x_{t-1}^j,\cdot)$だから
+\[
+\E\bigl[w_t^iB_t(x_t^i)\bigm|\mathcal G_{t-1}\bigr]=\sum_j\hat w_{t-1}^j\int F_t(x_{t-1}^j,\dd x')\,g_t(x')B_t(x')=\sum_j\hat w_{t-1}^jB_{t-1}(x_{t-1}^j).
+\]
+右辺は$i$によらないので、$i$で平均しても同じである。これに$\mathcal G_{t-1}$で決まる$\prod_{s<t}\bar w_s$を掛けると$\Phi_{t-1}$になる。量はすべて非負なので、条件つき期待値は可積分性なしに定まる。塔の性質を時刻の後ろから順に使って
+\[
+\E\hat L=\E\Phi_T=\E\Phi_{T-1}=\dots=\E\Phi_0=L.
+\]
+$g_t\le G$なら各$\bar w_t\le G$なので$\hat L\le G^T$である。
+\end{proof}
+鍵は、$\hat w_{t-1}^j$が、親を選ぶ確率として分子に現れ、$\bar w_{t-1}$の中の分母と打ち消すことである。同じ定理を密度の形で述べたものがPR9の定理7.13である。
+
+\begin{reidai}[2状態の遺伝子で数え上げる]\label{reidai:06-pf}
+遺伝子が「オフ」か「オン」の2状態をとり、1刻みでオフからオンへ確率$0.2$、オンからオフへ確率$0.3$で移る。$x_0$はオフが$0.6$、オンが$0.4$（定常分布）。各時刻に蛍光が「明」となる確率はオフで$0.1$、オンで$0.8$である。観測が2回とも「明」のときの尤度と、$N=1$の$\hat L$の分布を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:06-pf}
+時刻1の予測は定常分布のまま$(0.6,0.4)$で、観測を掛けて$(0.06,0.32)$。時刻2の予測は$(0.06\times0.8+0.32\times0.3,\ 0.06\times0.2+0.32\times0.7)=(0.144,0.236)$で、観測を掛けて$(0.0144,0.1888)$。よって$L=0.2032$である。$N=1$では親は1つしかなく、$\hat L=g_1(x_1)g_2(x_2)$で道を1本引くのと同じである。$x_1$はオフが$0.6$、オンが$0.4$なので
+\begin{center}\small
+\begin{tabular}{lccc}
+\toprule
+$\hat L$ & $0.01$ & $0.08$ & $0.64$ \\
+\midrule
+確率 & $0.6\times0.8=0.48$ & $0.6\times0.2+0.4\times0.3=0.24$ & $0.4\times0.7=0.28$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+期待値は$0.0048+0.0192+0.1792=0.2032$で、$L$に一致する。
+\end{kaitou}
+
+\begin{hanrei}[親を一様に選ぶと不偏でない]\label{cex:06-uniform}
+(H2)のうち「親は重みに比例して選ぶ」だけを外し、番号を一様に選ぶ。(H1)、(H3)は成り立つ。\cref{reidai:06-pf}で$N=2$のとき、数え上げると$\E\hat L=869/5000=0.1738$で、$0.2032$より小さい。$N$を大きくすると、粒子は観測を見ないで進むので、$\hat L$は各時刻の周辺の確率の積$0.38^2=0.1444$に近づく。時刻の間のつながりが尤度から消える。
+\end{hanrei}
+
+\noindent\textbf{観測に誤差がない場合。}$y_t=x_t$をそのまま観測するなら$g_t(x)=\ind\{x=y_t\}$で、\cref{thm:06-pf}はそのまま使える。$\bar w_t$は観測に当たった粒子の割合である。ただし状態が多いと$\hat L=0$が頻繁に出る。粒子フィルタが働くのは、観測の誤差が状態のばらつきに比べて小さすぎない場合である。
+
+\subsection{対数は下向きに偏る}
+$\hat L$が不偏でも、$\log\hat L$は$\log L$の不偏な推定量ではない。
+
+\begin{meidai}[対数の偏り]\label{prop:06-log}
+(H1) $\hat L\ge0$、$\E\hat L=L$、$0<L<\infty$。$V=\hat L/L$とおく。このとき$\E\log\hat L\le\log L$で（左辺は$-\infty$でもよい）、等号は$V=1$（a.s.）のときだけである。
+(H2) さらに$0<a\le V\le b$（$a,b$は定数）なら
+\[
+\Bigl|\E\log V+\tfrac12\Var V\Bigr|\le\frac{\E|V-1|^3}{3a^3}.
+\]
+\Shoumei
+\end{meidai}
+\begin{proof}
+$v\ge0$で$\log v\le v-1$で、等号は$v=1$のときだけである（$\log0=-\infty$）。正の部分は$(\log V)^+\le V$で可積分だから$\E\log V$は定まり、$\E\log V\le\E(V-1)=0$。等号なら、非負の量$V-1-\log V$の期待値が$0$なので$V=1$（a.s.）。後半は、$h=V-1$としてテイラーの定理を使う。$1$と$V$の間の$\xi$で$\log V=h-h^2/2+h^3/(3\xi^3)$である。$\E V=1$より$a\le1$で、$\xi\ge a$。期待値を取ると$\E h=0$、$\E h^2=\Var V$なので結論が出る。
+\end{proof}
+これはイェンセンの不等式の内容である。$V$が$1$の近くに集まるとき、偏りはおよそ$-\Var V/2$になる。たとえば$V$が有界な独立同分布の量$N$個の平均なら、$\Var V$は$1/N$の大きさ、3次の項は$N^{-3/2}$の大きさなので、$N\to\infty$で偏りは$-\Var V/2$が主な項になる。\cref{reidai:06-pf}のモデルで数え上げると次のようになる。
+\begin{center}\small
+\begin{tabular}{lccccc}
+\toprule
+粒子の数$N$ & $1$ & $2$ & $8$ & $32$ & $64$ \\
+\midrule
+$\Var(\hat L/L)$ & $1.816$ & $0.847$ & $0.200$ & $0.049$ & $0.025$ \\
+$\E\log\hat L-\log L$ & $-1.348$ & $-0.744$ & $-0.124$ & $-0.026$ & $-0.0125$ \\
+$-\Var/2$ & $-0.908$ & $-0.423$ & $-0.100$ & $-0.025$ & $-0.0123$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+分散が$0.2$より大きいと近似は粗い。対数尤度を$\log\hat L$で置き換えて最大化すると、偏りが母数によって違う分だけ最大点がずれる。
+
+% ======================================================
+\section{擬似周辺法：推定量を使っても正しい事後分布}
+\label{sec:06-pm}
+
+事後分布$\pi(\theta\mid y)\propto\pi(\theta)L(\theta)$からの標本は、ふつうメトロポリス・ヘイスティングス法で取る。今の$\theta$から候補$\theta'$を$q(\theta,\cdot)$で作り、確率$\min\{1,\pi(\theta')L(\theta')q(\theta',\theta)/(\pi(\theta)L(\theta)q(\theta,\theta'))\}$で移る。$L$が計算できないので、$\hat L$に置き換えてみる。誤差が受理の判定に入るから近似になりそうだが、\emphx{今いる点の推定値を持ち続ける}かぎり、近似ではなく正確である。これが\emphx{擬似周辺法}である\cite{andrieu2009}。
+
+考え方は、推定に使った乱数$u$も状態に含めることである。$\hat L=\hat L(\theta,u)$、$u\sim R_\theta$と書く。粒子フィルタなら$u$は全粒子の値と親の番号である。
+
+\begin{teiri}[擬似周辺法]\label{thm:06-pm}
+次を仮定する。
+(H1) $\lambda$は母数の空間の$\sigma$有限な測度で、$\pi$は事前分布の密度。
+(H2) $R_\theta(\dd u)$は$\theta$を与えた$u$の確率分布（$\theta$について可測）で、$\hat L(\theta,u)\ge0$は$(\theta,u)$の有限の可測関数。
+(H3) $\pi(\theta)>0$となるすべての$\theta$で$\int\hat L(\theta,u)R_\theta(\dd u)=L(\theta)$（不偏性）。
+(H4) $0<Z=\int\pi L\,\dd\lambda<\infty$。
+(H5) 提案$q(\theta,\theta')$は$\lambda$に関する確率密度で可測。
+
+状態$z=(\theta,u)$の連鎖を次で定める。$\theta'\sim q(\theta,\cdot)$と\emphx{新しい}$u'\sim R_{\theta'}$を作り、$A(z,z')=\pi(\theta)\hat L(\theta,u)q(\theta,\theta')$として、確率
+\[
+\alpha(z,z')=\begin{cases}\min\{1,\,A(z',z)/A(z,z')\}&(A(z,z')>0)\\1&(A(z,z')=0)\end{cases}
+\]
+で$z'$へ移り、そうでなければ$z$にとどまる。このとき、
+\[
+\bar\pi(\dd\theta,\dd u)=\frac{\pi(\theta)\hat L(\theta,u)}{Z}\,\lambda(\dd\theta)\,R_\theta(\dd u)
+\]
+について、次が成り立つ。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $\bar\pi$は確率分布で、その$\theta$の周辺分布は事後分布$\pi(\theta)L(\theta)\lambda(\dd\theta)/Z$である。
+\item 連鎖は$\bar\pi$に関して詳細釣り合いをみたす。したがって$\bar\pi$は不変分布である。
+\end{enumerate}
+\Shoumei
+\end{teiri}
+\begin{proof}
+(a) 非負なのでトネリの定理が使える。$u$で積分すると、(H3)より$\pi(\theta)L(\theta)/Z$（$\pi(\theta)=0$なら両辺$0$）。これを$\theta$で積分すると(H4)より$1$である。
+
+(b) 連鎖の核を$\mathsf P$とする。示すのは、非負の可測関数$h(z,z')$すべてについて$\int h(z,z')\bar\pi(\dd z)\mathsf P(z,\dd z')$が$h(z',z)$に替えても変わらないことである。$\mathsf P$は、移る部分と、とどまる部分の和である。とどまる部分では$z'=z$なので、$h(z,z')$と$h(z',z)$は同じ値で、何も示すことがない。移る部分の測度は
+\[
+\bar\pi(\dd z)\,q(\theta,\theta')\lambda(\dd\theta')R_{\theta'}(\dd u')\,\alpha(z,z')=\frac{A(z,z')\,\alpha(z,z')}{Z}\,\lambda(\dd\theta)R_\theta(\dd u)\,\lambda(\dd\theta')R_{\theta'}(\dd u').
+\]
+ここで
+\[
+A(z,z')\,\alpha(z,z')=\min\{A(z,z'),\,A(z',z)\}
+\]
+が\emphx{すべての}$(z,z')$で成り立つ。$A(z,z')>0$なら$\alpha$の定義そのもので、$A(z,z')=0$なら両辺とも$0$である。右辺は$z,z'$の入れ替えで変わらず、基準の測度の部分も入れ替えに対して対称だから、移る部分も対称である。以上で詳細釣り合いが示せた。$h(z,z')=\ind_C(z')$とおくと左辺は$\int\bar\pi(\dd z)\mathsf P(z,C)$、入れ替えた右辺は$\int\bar\pi(\dd z)\ind_C(z)\mathsf P(z,\Omega_z)=\bar\pi(C)$（$\Omega_z$は状態全体）となるので、$\bar\pi$は不変である。
+\end{proof}
+$R_\theta$は比の中に一度も現れない。提案で新しい$u'$を$R_{\theta'}$から作ることが、この因子を基準の測度の側へ移している。したがって$R_\theta$の式を知らなくてよい。
+
+\begin{kei}[粒子フィルタを使うMCMC]\label{kei:06-pmmh}
+(H1) $\pi(\theta)>0$の各$\theta$で、状態空間モデル$P_0,F_t,g_t$が$\theta$について可測に与えられ、$g_t$は有限、$L(\theta)<\infty$。(H2) $\hat L$は\cref{thm:06-pf}の手順で作る。(H3) \cref{thm:06-pm}の(H1)、(H4)、(H5)。このとき、\emphx{粒子の数$N\ge1$がいくつでも}、連鎖の$\theta$の不変な周辺分布は事後分布$\pi(\theta\mid y)$である。\ \Shoumei
+\end{kei}
+\begin{proof}
+$u$を手順で使う乱数の全体（止まった後は一定の値とする）、$R_\theta$をその分布とする。(H1)より$R_\theta$と$\hat L(\theta,u)$は$\theta$について可測で、\cref{thm:06-pf}の(H1)--(H3)が各$\theta$で成り立つから、$\int\hat L\,\dd R_\theta=L(\theta)$。これで\cref{thm:06-pm}の(H2)、(H3)がそろう。
+\end{proof}
+この方法は粒子周辺メトロポリス・ヘイスティングス法と呼ばれる\cite{andrieu2010}。反応ネットワークへの適用は\cite{golightly2011}にある。「正確」なのは、\emphx{粒子を進めるのに使ったモデル}の事後分布である。1歩を近似的な模擬（刻み幅のある解法など）で作れば、目標はその近似モデルの事後分布になり、$N$を増やしても差は消えない。
+
+\begin{reidai}[現在の値を持ち続ける]\label{reidai:06-pm}
+$\theta\in\{1,2\}$、事前確率は$\frac12$ずつ、$L(1)=1$、$L(2)=2$とする（事後確率は$\frac13,\frac23$）。$\theta=1$の推定量はつねに$1$、$\theta=2$の推定量は確率$\frac12$ずつで$0$か$4$（不偏）。提案はつねに他方の$\theta$。擬似周辺法の不変分布を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:06-pm}
+現れる状態は、$(1,1)$、$(2,4)$、$(2,0)$である（括弧の中は$\theta$と$\hat L$）。$(2,0)$は$\bar\pi$の確率が$0$で、ほかの状態からは移らない。$(1,1)$からは、$u'$が$4$なら受理、$0$なら棄却なので、確率$\frac12$で$(2,4)$へ移る。$(2,4)$からは確率$\min\{1,\frac14\}=\frac14$で$(1,1)$へ移る。釣り合い$\bar\pi_1\cdot\frac12=\bar\pi_2\cdot\frac14$から$(\frac13,\frac23)$で、事後確率に一致する。
+\end{kaitou}
+
+\begin{hanrei}[推定値を毎回作り直すと、不変分布が変わる]\label{cex:06-recompute}
+\cref{reidai:06-pm}の設定で、(H1)--(H5)はそのまま、連鎖だけを変える。今の点の$\hat L$も、判定のたびに新しい乱数で作り直す。このとき状態は$\theta$だけである。$1\to2$は確率$\frac12$。$2\to1$は、作り直した今の値が$0$（確率$\frac12$）なら必ず受理し、$4$なら確率$\frac14$で受理するので、合わせて$\frac58$。不変分布は$\pi_1\cdot\frac12=\pi_2\cdot\frac58$から$(\frac59,\frac49)$で、\emphx{正しい答えと大小が逆になる}。不偏性はあるのに、正しい分布にならない。
+\end{hanrei}
+
+(H3)の不偏性も要る。$\E\hat L=c(\theta)L(\theta)$となる推定量を使うと、同じ証明から、目標は$\pi Lc$に比例する分布になる。$c$が$\theta$によらない定数なら影響はない。
+
+\noindent\textbf{不変と収束は別である。}\cref{thm:06-pm}が言うのは$\bar\pi$が不変だということだけである。連鎖が既約であれば、$\bar\pi$で可積分な量の時間平均は、$\bar\pi$でほとんどすべての出発点でその期待値に概収束する（PR3の定理5.31）。分布そのものの収束には非周期性などが要る。提案が母数の一部にしか届かなければ、不変でも残りは一度も訪れない。
+
+\subsection{推定量の分散が大きいと動かなくなる}
+
+\begin{meidai}[高く出た点に長くとどまる]\label{prop:06-stuck}
+\cref{thm:06-pm}の(H1)--(H5)を仮定する。状態$(\theta,u)$で$\pi(\theta)L(\theta)>0$、$v=\hat L(\theta,u)/L(\theta)>0$とする。この状態で1回の反復が受理となる確率$a(\theta,u)$は
+\[
+a(\theta,u)\le\frac{c(\theta)}v,\qquad c(\theta)=\int\frac{\pi(\theta')L(\theta')\,q(\theta',\theta)}{\pi(\theta)L(\theta)}\,\lambda(\dd\theta')
+\]
+をみたす。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$\alpha\le A(z',z)/A(z,z')$を提案の分布で平均する。$q(\theta,\theta')>0$の範囲で
+\[
+a(\theta,u)\le\int_{\{q(\theta,\cdot)>0\}}\lambda(\dd\theta')\,q(\theta,\theta')\int R_{\theta'}(\dd u')\frac{\pi(\theta')\hat L(\theta',u')q(\theta',\theta)}{\pi(\theta)\,v\,L(\theta)\,q(\theta,\theta')}.
+\]
+$q(\theta,\theta')$が約され、(H3)より$\int\hat L(\theta',u')R_{\theta'}(\dd u')=L(\theta')$なので、右辺は$c(\theta)/v$以下である。
+\end{proof}
+$c(\theta)$は厳密な尤度で決まる量である。だから、たまたま$v$が大きい乱数を引くと、そこから出るまでの反復の回数は平均して$v/c(\theta)$以上になる。たとえば、推定量が確率$p$で$L/p$、確率$1-p$で$0$の場合（不偏で、$\Var V=(1-p)/p$）、定常状態ではつねに$V=1/p$で、候補が受理されうるのは$V'>0$の確率$p$のときだけである。$p=0.01$なら、厳密な尤度では必ず受理される提案が、100回に1回しか受理されない。一般にも、定常状態の受理率は、厳密な尤度を使う連鎖の受理率を超えない（PR9の命題7.27）。粒子フィルタでは、$\log\hat L$の標準偏差が$1$前後になるように$N$を選ぶ、という目安がよく使われる。これは特定の仮定のもとでの話なので（PR9の第7章）、実際には自分の連鎖の受理率と自己相関を見て決める。
+
+% ======================================================
+\section{近似ベイズ計算（ABC）}
+\label{sec:06-abc}
+
+$g_\theta(y\mid x)$も計算できない場合や、観測が正確で粒子がほとんど当たらない場合にも、データの模擬はできる。そこで次の方法が考えられた。$\theta$を事前分布から引き、その$\theta$で模擬データ$y^\ast$を作り、実データに\emphx{近ければ}$\theta$を採用する。比較は、データを小さくまとめた\emphx{要約統計量}$s(y)$で行う。これを\emphx{近似ベイズ計算}（approximate Bayesian computation、ABC）という\cite{beaumont2002}。\cref{fig:06-abc}のように、$(\theta,s)$の組を作って、横の帯に入るものだけを残すことである。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[font=\small,>={Stealth},x=1cm,y=1cm]
+\fill[bkblue!12] (0,1.55) rectangle (7,2.15);
+\draw[->] (0,0)--(7.3,0) node[right]{$\theta$（事前分布から）};
+\draw[->] (0,0)--(0,3.8) node[above]{$s(y^\ast)$（模擬）};
+\draw[bkred,thick] (0,1.85)--(7,1.85) node[right]{$s(y_{\mathrm{obs}})$};
+\draw[<->] (0.25,1.85)--(0.25,2.15) node[above right=-2pt]{$\varepsilon$};
+\foreach \x/\y in {0.4/0.3,0.8/0.7,1.3/0.5,1.6/1.2,2.0/0.9,2.5/1.1,3.3/2.4,4.0/1.4,4.4/2.6,4.9/2.3,5.3/3.0,5.8/2.5,6.2/3.3,6.7/3.1,3.7/1.3}{\fill[bkgray] (\x,\y) circle (1.8pt);}
+\foreach \x/\y in {2.4/1.6,2.9/1.9,3.2/1.72,3.6/2.05,4.3/1.95}{\fill[bkblue] (\x,\y) circle (2.4pt); \draw[bkblue,densely dotted] (\x,\y)--(\x,0); \fill[bkblue] (\x,0) circle (2.4pt);}
+\end{tikzpicture}
+\caption{棄却法のABC。帯に入った点の横座標（軸の上の青い点）が、得られる$\theta$の標本である。}
+\label{fig:06-abc}
+\end{figure}
+
+\begin{teiri}[棄却法の標本の分布]\label{thm:06-abc}
+次を仮定する。
+(H1) $\pi$は$\lambda$に関する事前分布の密度で、$P_\theta$は$\theta$を与えたデータの分布（$\theta$について可測）。
+(H2) $B_\varepsilon=\{y:d(s(y),s(y_{\mathrm{obs}}))\le\varepsilon\}$は可測。
+(H3) $c_\varepsilon=\int\pi(\theta)P_\theta(B_\varepsilon)\,\lambda(\dd\theta)>0$。
+独立な試行で$(\theta,y^\ast)$を$\pi(\theta)\lambda(\dd\theta)P_\theta(\dd y)$から作り、$y^\ast\in B_\varepsilon$となる$\theta$を採用する。このとき、採用された$\theta$は独立で、同じ密度
+\begin{equation}\label{eq:06-abc}
+\pi_\varepsilon(\theta)=\frac{\pi(\theta)\,P_\theta(B_\varepsilon)}{c_\varepsilon}=\pi\bigl(\theta\bigm|d(s(Y),s(y_{\mathrm{obs}}))\le\varepsilon\bigr)
+\end{equation}
+をもつ。1個採用するまでの試行の回数は、平均$1/c_\varepsilon$の幾何分布に従う。\ \Shoumei
+\end{teiri}
+\begin{proof}
+1回の試行で、$\theta\in C$かつ採用となる確率は$a(C)=\int_C\pi P_\theta(B_\varepsilon)\,\dd\lambda$で、採用の確率は$c=c_\varepsilon$である。最初の採用が$k$回目で$\theta\in C$となる確率は$(1-c)^{k-1}a(C)$なので、和を取ると$a(C)/c$。(H3)より、いつかは採用される。2個目以降は、1個目を採用した後の独立な試行の繰り返しだから、例えば最初の2個が$C_1,C_2$に入る確率は
+\[
+\sum_{k_1,k_2\ge1}(1-c)^{k_1-1}a(C_1)\,(1-c)^{k_2-1}a(C_2)=\frac{a(C_1)}c\cdot\frac{a(C_2)}c
+\]
+となり、独立で同じ分布である。個数が増えても同じである。回数の分布は$\Prob(K=k)=(1-c)^{k-1}c$。
+\end{proof}
+この定理に近似は何もない。ABCは$\pi_\varepsilon$を\emphx{正確に}標本にしている。問題は、$\pi_\varepsilon$が知りたい$\pi(\theta\mid y_{\mathrm{obs}})$とどれだけ違うかである。違いは、要約にした分と、幅$\varepsilon$の分の2つがある。
+
+\subsection{離散の要約と幅0}
+
+\begin{teiri}[離散の要約統計量]\label{thm:06-disc}
+\cref{thm:06-abc}の(H1)に加えて、(H4) $s$の値は可算個で、$d(a,b)=0\iff a=b$。(H5) $c_0=\int\pi P_\theta(s(Y)=s_{\mathrm{obs}})\,\dd\lambda>0$（$s_{\mathrm{obs}}=s(y_{\mathrm{obs}})$）。このとき、$\varepsilon=0$のABCの標本の密度は$\pi(\theta\mid s(Y)=s_{\mathrm{obs}})$に\emphx{正確に}一致する。さらに(H6) データが離散で$p_\theta(y)=h(y)\,\eta_\theta(s(y))$の形に書ける（$s$が十分）ならば、$h(y_{\mathrm{obs}})>0$のとき、これは$\pi(\theta\mid y_{\mathrm{obs}})$に一致する。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(H4)より$B_0=\{y:s(y)=s_{\mathrm{obs}}\}$なので、(H5)が\cref{thm:06-abc}の(H3)を与え、前半は\cref{eq:06-abc}である。後半は、$P_\theta(B_0)=\eta_\theta(s_{\mathrm{obs}})\sum_{y\in B_0}h(y)$で、和は$\theta$によらず正（$y_{\mathrm{obs}}\in B_0$）。$p_\theta(y_{\mathrm{obs}})=h(y_{\mathrm{obs}})\eta_\theta(s_{\mathrm{obs}})$も$\eta_\theta(s_{\mathrm{obs}})$に比例するので、正規化すると同じ分布になる。
+\end{proof}
+
+\begin{reidai}[3回の観測]\label{reidai:06-disc}
+$\theta$は$0.2$か$0.6$で事前確率は$\frac12$ずつ、$Y_1,Y_2,Y_3$は成功確率$\theta$の独立なベルヌーイ試行、データは$(1,1,0)$とする。$s=Y_1+Y_2+Y_3$と$s=Y_1$のそれぞれで、幅$0$のABCの目標を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:06-disc}
+$s=\sum Y_i=2$の確率は$3\theta^2(1-\theta)$で、$0.096$と$0.432$。正規化して$(\frac2{11},\frac9{11})$。和は十分統計量だから、これは全データの事後分布である。$s=Y_1=1$の確率は$\theta$なので、目標は$(\frac14,\frac34)$で、2回分の情報を捨てた分だけ違う。
+\end{kaitou}
+
+\subsection{連続の要約で幅を0に近づける}
+
+要約が連続な値をとると$\Prob(s(Y^\ast)=s_{\mathrm{obs}})=0$なので、$\varepsilon>0$が要る。
+
+\begin{teiri}[幅を0に近づけた極限]\label{thm:06-limit}
+次を仮定する。
+(H1) $\pi$は$\lambda$に関する事前分布の密度。
+(H2) 要約は$\R^k$の値で距離はユークリッド距離。$s_{\mathrm{obs}}$を中心とする半径$r$の球の上で、$s(Y)\mid\theta$は密度$h_\theta(t)$をもち、$h_\theta(t)$は$(\theta,t)$の可測関数。
+(H3) 各$\theta$で、$h_\theta(\cdot)$は$s_{\mathrm{obs}}$で連続。
+(H4) $\abs{t-s_{\mathrm{obs}}}\le r$で$h_\theta(t)\le M(\theta)$、$\int\pi M\,\dd\lambda<\infty$。
+(H5) $m=\int\pi(\theta)h_\theta(s_{\mathrm{obs}})\,\lambda(\dd\theta)>0$。
+このとき$\varepsilon\to0$で、各$\theta$で
+\[
+\pi_\varepsilon(\theta)\to\pi_0(\theta)=\frac{\pi(\theta)h_\theta(s_{\mathrm{obs}})}m,\qquad\int\abs{\pi_\varepsilon-\pi_0}\,\dd\lambda\to0.
+\]
+また$c_\varepsilon/\abs{B(\varepsilon)}\to m$である（$\abs{B(\varepsilon)}$は半径$\varepsilon$の球の体積）。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$\varepsilon\le r$とし、$B(\varepsilon)$を$s_{\mathrm{obs}}$中心の球とする。(H2)より
+\[
+\frac{P_\theta(s(Y)\in B(\varepsilon))}{\abs{B(\varepsilon)}}=\frac1{\abs{B(\varepsilon)}}\int_{B(\varepsilon)}h_\theta(t)\,\dd t .
+\]
+右辺は球の上の平均だから、(H3)より$h_\theta(s_{\mathrm{obs}})$に収束し、(H4)より$M(\theta)$以下である。$\pi M$は可積分なので、優収束定理より$c_\varepsilon/\abs{B(\varepsilon)}\to m$。(H5)より$m>0$だから、十分小さい$\varepsilon$で$c_\varepsilon>0$で、分子と分母を$\abs{B(\varepsilon)}$で割ると$\pi_\varepsilon(\theta)\to\pi_0(\theta)$。$\pi_\varepsilon$と$\pi_0$はどちらも確率密度なので
+\[
+\int\abs{\pi_\varepsilon-\pi_0}\,\dd\lambda=2\int(\pi_0-\pi_\varepsilon)^+\,\dd\lambda
+\]
+で、右の被積分関数は$\pi_0$以下で各点で$0$に収束する。優収束定理より積分は$0$に収束する。
+\end{proof}
+極限$\pi_0$は「密度の式で作った$\pi(\theta\mid s_{\mathrm{obs}})$」である。最後の式からは費用も分かる。1個の採用に要る試行は約$1/(m\abs{B(\varepsilon)})$で、$\varepsilon^{-k}$に比例して増える。要約の次元$k$を小さくしたくなる理由であり、情報を落とす原因でもある。
+
+\begin{hanrei}[連続性だけを外す]\label{cex:06-jump}
+$\theta\in\{1,2\}$で事前確率は等しく、$s\mid\theta=1$は$(0,1)$の一様分布、$s\mid\theta=2$は$(-1,1)$の一様分布、$s_{\mathrm{obs}}=0$とする。(H1)、(H2)、(H4)は成り立ち、密度を$h_1(0)=1$、$h_2(0)=\frac12$と選べば(H5)も成り立つが、$h_1$は$0$で連続でない。$0<\varepsilon<1$で、どちらの$\theta$でも$\Prob(\abs s\le\varepsilon\mid\theta)=\varepsilon$だから、$\pi_\varepsilon=(\frac12,\frac12)$である。一方、選んだ密度の値を入れた式は$(\frac23,\frac13)$になる。密度の値は1点では自由に変えられるので、不連続な点では「$\pi(\theta\mid s_{\mathrm{obs}})$」が定まらない。
+\end{hanrei}
+
+\begin{hanrei}[優関数だけを外す]\label{cex:06-dom}
+$\theta$は$(0,1)$の一様分布。$s\mid\theta$は、確率$\frac12$で$(-1,1)$の一様分布、確率$\frac12$で$\theta W$とする。$W$は$[\frac12,\frac32]$上の三角形の密度$4(\frac12-\abs{w-1})$をもつ。$s_{\mathrm{obs}}=0$では、どの$\theta>0$でも$h_\theta(0)=\frac14$で、$\abs t<\theta/2$で連続だから、(H1)、(H2)、(H3)、(H5)が成り立ち、$\pi(\theta\mid s=0)$は一様分布である。ところが$h_\theta(\theta)=\frac14+1/\theta$なので、(H4)の$M$は可積分にできない。$\varepsilon<\frac12$で、$\int_0^1\Prob(\theta W\le\varepsilon)\,\dd\theta=\E[\min\{1,\varepsilon/W\}]=\varepsilon\kappa$（$\kappa=\E[1/W]$）から
+\[
+c_\varepsilon=\frac\varepsilon2+\frac{\varepsilon\kappa}2,\qquad\pi_\varepsilon(\theta)\to\frac1{1+\kappa}\quad(\theta>0).
+\]
+極限の関数の積分は$1$に足りない。残りの確率$\kappa/(1+\kappa)$は$\theta=0$の近くに集まる。積分すると$\kappa=6\log1.5-2\log2\approx1.047$なので、約$0.51$である（付表より$\log2=0.6931$、$\log1.5=0.4055$）。各$\theta$で密度が連続でも、$\theta$について一様に抑えられなければ、ABCは別の分布に近づく。
+\end{hanrei}
+
+\subsection{要約が十分でなければ、真の事後分布にはならない}
+
+\cref{thm:06-limit}の極限は$\pi(\theta\mid s_{\mathrm{obs}})$で、$\pi(\theta\mid y_{\mathrm{obs}})$ではない。「幅を$0$に近づければ真の事後分布になる」という言い方は、要約が十分統計量でないかぎり誤りである。
+
+\begin{reidai}[分散だけを要約にする]\label{reidai:06-var}
+$\mu\sim\Normal(0,1)$、$\mu$を与えて$Y_1,\dots,Y_5$は独立に$\Normal(\mu,1)$に従う。データは$(0.4,\,2.1,\,1.3,\,0.2,\,2.0)$。要約を(a) 標本平均$\bar y$、(b) 1番目の値$y_1$、(c) 不偏分散$S^2$にするとき、ABCの目標（$\varepsilon\to0$）を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:06-var}
+$\bar y=1.2$。(a) $\bar Y\mid\mu\sim\Normal(\mu,\frac15)$。$\bar Y$は十分で、正規の事後分布の式から$\Normal(\frac{5\times1.2}6,\frac16)=\Normal(1,\frac16)$。全データの事後分布と同じである。(b) $Y_1\mid\mu\sim\Normal(\mu,1)$なので$\Normal(0.2,\frac12)$。(c) $4S^2\mid\mu$は自由度4の$\chi^2$分布で、\emphx{$\mu$によらない}。$P_\mu(B_\varepsilon)$が$\mu$の定数だから、\cref{eq:06-abc}より$\pi_\varepsilon=\pi$である。どの$\varepsilon$でも、何回模擬しても、\emphx{事前分布$\Normal(0,1)$のまま}変わらない。
+\end{kaitou}
+
+(c)は極端な例だが、要約の選び方が目標そのものを決めることを示している。ABCの結果を報告するときは、要約と幅を必ず書く。幅の影響は、幅を何通りか変えて確かめる。要約の影響は、厳密な尤度が分かる小さいモデルで同じ要約を試すと見当がつく（\cref{sec:06-exp}）。動的なモデルでのABCの使い方は\cite{toni2009}にある。
+
+% ======================================================
+\section{モデルを選ぶときの落とし穴}
+\label{sec:06-model}
+
+2つのモデル$M_1$、$M_2$を比べるには、周辺尤度$m_i(y)=\int p_{i,\theta}(y)\pi_i(\theta)\,\dd\theta$の比$B_{12}(y)=m_1(y)/m_2(y)$（\emphx{ベイズ因子}）を使う。事前のモデルの確率の比にこれを掛けると事後の比になる。ABCでは、モデルの番号も一緒に引いて模擬し、採用された番号の頻度を見る。これが近づくのは、要約の周辺尤度の比$B_{12}(s)=m_1(s)/m_2(s)$である。
+
+\begin{meidai}[要約とデータのベイズ因子]\label{prop:06-bf}
+データは離散とする。(H1) 各モデル$i$の中で$s$は十分、すなわち$p_{i,\theta}(y)=p_i(y\mid s(y))\,p_{i,\theta}(s(y))$で、$p_i(y\mid s)$は$\theta$によらない。(H2) $p_2(y\mid s(y))>0$、$m_2(s(y))>0$。このとき
+\[
+B_{12}(y)=B_{12}(s(y))\times\frac{p_1(y\mid s(y))}{p_2(y\mid s(y))}.
+\]
+\Shoumei
+\end{meidai}
+\begin{proof}
+(H1)の式を$\pi_i$で積分すると、$p_i(y\mid s)$は$\theta$によらないので外に出て$m_i(y)=p_i(y\mid s(y))\,m_i(s(y))$。$i=1$を$i=2$で割る。(H2)より分母は正である。
+\end{proof}
+右の因子は、要約の値が同じデータの中で、どの並びが出やすいかの違いである。\emphx{それぞれのモデルの中で十分でも、2つのモデルを合わせて考えると十分でない}ことがある。
+
+\begin{reidai}[ポアソンか幾何か]\label{reidai:06-bf}
+$n$個の細胞の分子の数を、$M_1$：独立に$\Po(\lambda)$、$\lambda\sim\Ex(1)$（平均$1$の指数分布）と、$M_2$：独立に$\Prob(Y=y)=p(1-p)^y$（$y=0,1,\dots$）、$p$は$(0,1)$の一様分布、で比べる。$t=\sum y_i$は、どちらのモデルでも十分統計量である。$n=3$、データが$(2,2,2)$と$(0,0,6)$の場合に$B_{12}(y)$と$B_{12}(t)$を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:06-bf}
+積分すると
+\[
+m_1(y)=\int_0^\infty\frac{e^{-n\lambda}\lambda^t}{\prod y_i!}e^{-\lambda}\,\dd\lambda=\frac{t!}{(n+1)^{t+1}\prod y_i!},\qquad m_2(y)=\int_0^1p^n(1-p)^t\,\dd p=\frac{n!\,t!}{(n+t+1)!}.
+\]
+$t$の分布は、$M_1$では$\Po(n\lambda)$、$M_2$では$\Prob(t)=\binom{t+n-1}tp^n(1-p)^t$（負の二項分布）なので、$m_1(t)=n^t/(n+1)^{t+1}$、$m_2(t)=\binom{t+n-1}t\,m_2(y)$である。$n=3$、$t=6$では$m_2(y)=\frac1{840}$、$m_1(t)=\frac{729}{16384}$、$m_2(t)=\frac{28}{840}$。
+\begin{center}\small
+\begin{tabular}{lccc}
+\toprule
+データ & $m_1(y)$ & $B_{12}(y)$ & $B_{12}(t)$ \\
+\midrule
+$(2,2,2)$ & $90/16384$ & $4.61$ & $1.33$ \\
+$(0,0,6)$ & $1/16384$ & $0.051$ & $1.33$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+$(2,2,2)$はポアソンを約$4.6$倍支持し、$(0,0,6)$は幾何を約$20$倍支持する。和だけを見ると、どちらも「ややポアソン」である。比の残り$p_1(y\mid t)/p_2(y\mid t)$は、$t!/(n^t\prod y_i!)$と$1/\binom{t+n-1}t$の比で、標本の並べ方の数が残ったものである。
+\end{kaitou}
+
+データを増やしても、この欠点は直らない。
+
+\begin{meidai}[和を要約にすると、いつまでも決まらない]\label{prop:06-incons}
+\cref{reidai:06-bf}の2つのモデルで、(H1) 細胞の数$n\to\infty$で$t_n/n\to\mu\in(0,\infty)$とする。このとき
+\[
+B_{12}(t_n)\to(1+\mu)^2e^{-\mu}\in(0,\infty).
+\]
+(H2) さらに$y_i$が独立に$\Po(\mu)$に従うなら$\log B_{12}(y)\to\infty$、平均$\mu$の幾何分布に従うなら$\log B_{12}(y)\to-\infty$（概収束）である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$m_1(t)=\frac1{n+1}\bigl(1+\frac1n\bigr)^{-t}$。$m_2(t)=\frac{(t+n-1)!}{t!\,(n-1)!}\cdot\frac{n!\,t!}{(n+t+1)!}=\frac n{(n+t)(n+t+1)}$。よって
+\[
+B_{12}(t)=\frac{(n+t)(n+t+1)}{n(n+1)}\Bigl(1+\frac1n\Bigr)^{-t}.
+\]
+$t/n\to\mu$なら、分数は$(1+\mu)^2$に、累乗は$\exp\{-t\log(1+1/n)\}\to e^{-\mu}$に収束する。全データでは
+\[
+\log B_{12}(y)=\log\frac{(n+t+1)!}{n!}-\sum_{i=1}^n\log y_i!-(t+1)\log(n+1).
+\]
+(H2)ではどちらの分布でも$\E Y=\mu$、$\E\log Y!<\infty$なので、大数の強法則より$t/n\to\mu$。スターリングの公式$\log m!=m\log m-m+O(\log m)$を使うと
+\[
+\frac1n\log B_{12}(y)\to(1+\mu)\log(1+\mu)-\mu-\E\log Y!.
+\]
+右辺は、真の分布を$P$、平均$\mu$のポアソン分布を$Q_1$、平均$\mu$の幾何分布を$Q_2$として$\E_P\log\{Q_1(Y)/Q_2(Y)\}$に等しい（実際、$\E\log Q_1=\mu\log\mu-\mu-\E\log Y!$、$\E\log Q_2=\mu\log\mu-(1+\mu)\log(1+\mu)$）。$P=Q_1$なら$Q_2$からのカルバック・ライブラーの情報量で正、$P=Q_2$なら$Q_1$からの情報量の符号を変えたもので負である（$Q_1\ne Q_2$）。
+\end{proof}
+全データのベイズ因子は正しいモデルを選ぶ。和だけを使うと、$\mu=2$なら$B_{12}(t)$はどちらが正しくても$9e^{-2}=1.22$（付表より$e^{-2}=0.1353$）に近づく。\emphx{ABCでモデルを選ぶときは、要約がモデルを区別できるかを別に確かめる}。ポアソンと幾何の組はこの問題の例として知られ\cite{robert2011}、要約がみたすべき条件はその後の研究の対象になった。
+
+% ======================================================
+\section{合成尤度、モーメント法、モーメント閉包}
+\label{sec:06-mom}
+
+\subsection{合成尤度}
+\emphx{合成尤度}（synthetic likelihood）は、要約が正規分布に近いと\emphx{仮定}し、$s(Y)\mid\theta\approx\Normal(\mu_\theta,\Sigma_\theta)$の平均と共分散を、各$\theta$で$M$回の模擬から推定して、正規密度の式に$s_{\mathrm{obs}}$を入れる\cite{wood2010}。幅を選ぶ必要がなく、要約の次元が増えてもABCほど費用が増えない。代わりに、誤差の出所が2つある。第1に正規の仮定で、少数の分子の数や割合をそのまま要約にすると外れやすい。第2に$M$が有限であることで、推定した$\mu_\theta,\Sigma_\theta$を代入した密度は、一般に不偏な推定量ではないので\cref{thm:06-pm}は使えない。共分散が既知の1次元なら、影響は分散が$(1+1/M)$倍になることである（\cref{enshu:06-B5}）。$M$を変えて結果が動かないかを見る。
+
+\subsection{モーメント法と、近似を重ねること}
+要約の期待値$\E_\theta s(Y)=\psi(\theta)$が式か模擬で分かるなら、$\psi(\hat\theta)=\bar s$を解くのがモーメント法である。独立な$n$個の細胞で$\bar s\to\psi(\theta_0)$（大数の法則）となり、$\psi$が連続な逆をもてば$\hat\theta\to\theta_0$である。$\psi$を模擬で作る場合は、模擬の誤差も母数について一様に小さくする必要がある（ST1第II巻の系9.8の(H1)）。
+
+難しいのは、$\psi$の式が閉じないときである。2次の反応の例を考える。分子$A$が率$k$で作られ、2個が出会うと両方とも消える（$\emptyset\to A$、$2A\to\emptyset$、後者の傾向関数は$cx(x-1)/2$）。平均の式はMB2の定理4.8の形で
+\[
+\frac\dd{\dd t}\E X=k-c\,\E[X(X-1)]
+\]
+となり、右辺は平均だけでは決まらない。$\E[X(X-1)]$を$(\E X)^2$で置き換えるのが\emphx{モーメント閉包}の一番簡単な形で、定常状態では$k=c(\E X)^2$という式になる。一方、定常状態には\emphx{近似のない}式がある。
+
+\begin{meidai}[定常状態の厳密な式]\label{prop:06-cut}
+(H1) $k,c>0$。(H2) この連鎖の定常分布$\pi$がある。このとき$\E_\pi[X(X-1)]=k/c$である（有限であることも結論に含む）。\ \Shoumei
+\end{meidai}
+\begin{proof}
+定常状態では、集合$\{0,\dots,n\}$から出る流れと入る流れが等しい（有限個の状態の$\pi\mathsf Q=0$を足す）。出るのは$n$からの合成だけで、入るのは$n+1$と$n+2$からの消滅（2個減る）だから
+\[
+k\pi_n=\frac c2\bigl\{(n+1)n\,\pi_{n+1}+(n+2)(n+1)\,\pi_{n+2}\bigr\}.
+\]
+$n=0,1,2,\dots$で足す。左辺の和は$k$。右辺はすべて非負なので順に足してよく、2つの和はどちらも$\sum_jj(j-1)\pi_j$である。よって$k=c\,\E[X(X-1)]$。
+\end{proof}
+したがって、定常状態の独立な細胞$n$個の値$Y_i$から
+\[
+\hat k=\frac cn\sum_iY_i(Y_i-1),\qquad\tilde k=c\,\bar Y^2
+\]
+の2つを作ると、$n\to\infty$で$\hat k\to k$（大数の法則）だが、$\tilde k\to c(\E X)^2=k+c\{\E X-\Var X\}$（\cref{prop:06-cut}で$c\E X^2=k+c\E X$を使った）である。$\Var X\ne\E X$なら、細胞をいくら増やしても偏りは消えない。$c=1$（時間の単位の取り方）で定常分布を数値的に解くと次のようになる。
+\begin{center}\small
+\begin{tabular}{lcccc}
+\toprule
+真の$k$ & $1$ & $4$ & $16$ & $100$ \\
+\midrule
+平均$\E X$ & $1.158$ & $2.139$ & $4.131$ & $10.127$ \\
+$\Var X/\E X$ & $0.706$ & $0.732$ & $0.742$ & $0.747$ \\
+閉包の極限$c(\E X)^2$ & $1.34$ & $4.57$ & $17.07$ & $102.56$ \\
+相対の偏り & $34\%$ & $14\%$ & $6.7\%$ & $2.6\%$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+分子が多い極限では、大きな系の近似（MB2の定理8.12）で線形化すると$\Var X/\E X\approx3/4$になり、相対の偏りは約$1/(4\E X)$で小さくなる【形式的導出】。少数の分子では無視できない。なお、定常分布から決まるのは$k/c$だけで、$k$を言うには$c$が別に分かっていなければならない（\cref{prop:02-timescale}）。この反応の定常分布があることは、ここでは仮定した。爆発しないことはMB2の定理4.7で確かめられる。
+
+% ======================================================
+\section{数値実験：厳密な答えがあるモデルで比べる}
+\label{sec:06-exp}
+
+移入死滅過程（移入の率$k$は未知、1分子あたりの死滅の率は$1$、$X_0=0$）を、時刻$1,\dots,10$に観測する。各分子は確率$0.7$で独立に検出され、$Y_i\mid X_i\sim\Bin(X_i,0.7)$。$k$の事前分布は$(0,30)$の一様分布で、データは$k=10$で1回だけ作って固定した（$y=4,7,5,8,6,9,7,5,8,7$、和は$66$）。このモデルは、遷移確率\cref{eq:05-bdtrans}と前向き計算で事後分布を厳密に計算できる（状態は$90$個で打ち切った。外の確率は$10^{-18}$より小さい）。同じ計算で、「和が一致」などのABCの目標$\pi_\varepsilon$も厳密に出る。
+
+比べたのは、粒子フィルタ（$N=100$と$N=10$）を使う擬似周辺法、今の値を毎回作り直す方法（$N=10$）、和$s=\sum Y_i$を要約にした棄却法のABC（幅$0$と$20$、模擬$400$万回）である。シードは3個。合格の基準（厳密な値との平均の差が標準誤差の3倍以下、標準偏差の比が擬似周辺法で$0.9$〜$1.1$、ABCで$0.95$〜$1.05$）と、予想（作り直す方法は標準偏差が$1.1$倍を超える）は実行の前に\texttt{verify/sim\_ch06.py}に書いた。MCMCの標準誤差は、独立な$64$本の連鎖の平均の散らばりから求めた。
+
+\begin{table}[ht]
+\centering\small
+\caption{$k$の事後分布の平均と標準偏差。標本の値はシード3個の範囲、平均の標準誤差は$0.011$〜$0.025$（ABCの幅$20$は$0.003$）}
+\label{tab:06-sim}
+\begin{tabular}{lccl}
+\toprule
+方法 & 平均 & 標準偏差 & 比べる目標の厳密な値（平均、標準偏差） \\
+\midrule
+擬似周辺$N=100$ & $10.22$〜$10.24$ & $1.59$〜$1.61$ & 全データ（$10.22$、$1.60$） \\
+擬似周辺$N=10$ & $10.20$〜$10.23$ & $1.59$〜$1.61$ & 全データ（同上） \\
+作り直す方法$N=10$ & $10.25$〜$10.32$ & $2.00$〜$2.03$ & 全データ（同上） \\
+ABC、和、幅$0$ & $10.25$〜$10.27$ & $1.60$〜$1.62$ & $\pi(k\mid s=66)$（$10.27$、$1.61$） \\
+ABC、和、幅$20$ & $10.27$ & $2.41$ & $\pi(k\mid\abs{s-66}\le20)$（$10.27$、$2.41$） \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.85\linewidth]{第1版/figs/ch06_post.pdf}
+\caption{厳密に計算した目標の分布。この設定では和を要約にしても目標はほとんど変わらないが、幅を$20$にする、または最後の観測だけにすると大きく広がる。}
+\label{fig:06-post}
+\end{figure}
+
+3つのシードすべてで基準を満たした。読み取れることは4つである。(1) 擬似周辺法は$N=10$でも同じ分布になる（\cref{kei:06-pmmh}）。違うのは受理率で、約$0.66$（$N=100$）と約$0.46$（$N=10$）である。(2) 作り直す方法は標準偏差が約$1.25$倍になり、\cref{cex:06-recompute}の誤りがこの規模でも現れる。(3) 和を要約にした幅$0$のABCは、全データに近い。ただし\emphx{和はこのモデルの十分統計量ではない}。この設定で差が小さかっただけで、死滅の率も未知なら、和は時間の相関の情報を落とす。(4) 幅を$20$にすると標準偏差が$1.5$倍になる。最後の観測だけを要約にした場合（厳密な計算のみ）は$2.5$倍で、平均も$11.4$にずれる。
+
+% ======================================================
+\section{方法の選び方}
+\label{sec:06-choose}
+
+\cref{tab:06-methods}に、この章の方法を並べる。上から順に、使えるものを使うのが基本である。
+
+\begin{table}[ht]
+\centering\small
+\caption{尤度が計算できないときの方法}
+\label{tab:06-methods}
+\begin{tabular}{L{24mm}L{33mm}L{30mm}L{31mm}L{23mm}}
+\toprule
+方法 & 計算できる必要があるもの & 仮定 & 誤差の出所 & 費用 \\
+\midrule
+擬似周辺法 & 状態の模擬と$g_\theta(y\mid x)$ & 推定量が非負で不偏 & MCMCの有限の長さ & 粒子数$\times$時刻数$\times$反復数 \\
+ABC & データの模擬 & 要約と幅を選ぶ & 要約、幅、有限の標本 & 幅を小さくすると$\varepsilon^{-k}$ \\
+合成尤度 & データの模擬 & 要約が正規に近い & 正規の近似、模擬の回数$M$ & $M\times$反復数 \\
+モーメント法 & 要約の期待値（式か模擬） & 期待値が母数を決める & 標本の散らばり、模擬の誤差 & 小さい \\
+モーメント閉包 & 閉じた方程式 & 置き換えの式 & 置き換えの偏り（$n\to\infty$でも残る） & 最も小さい \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\noindent\textbf{モデルが誤っている場合。}ここまでは、データがモデル$P_{\theta_0}$から出たとして話した。そうでないときは、どの方法も「正しい母数」には行かない。そもそも存在しないからである。尤度を使う方法は、独立な標本を増やすと、条件がそろえばモデルの中で真の分布に最も近い点（擬似真値）に向かう（ST1第II巻の系9.28）。要約を使う方法の行き先は要約の選び方で変わる。たとえば真の分布が平均$\mu$の幾何分布なのにポアソン分布を当てはめると、平均を合わせれば$\lambda=\mu$、$0$の割合を合わせれば$e^{-\lambda}=1/(1+\mu)$から$\lambda=\log(1+\mu)$で、$\mu=2$なら$2$と$1.10$（付表より$\log3=1.0986$）になる。どちらも計算は正しい。推定の後で、使わなかった要約（分散、相関、$0$の割合など）を模擬と比べ、モデルが合っているかを必ず調べる。モデルの比較と不確かさの扱いは第8章（予定）で述べる。
+
+\begin{linkbox}
+状態空間モデル、粒子フィルタ、提案の改良、合成尤度はPR9の第7章でも扱う。模擬の方法（ギレスピーの方法とその高速化）はMB2の第6章、モーメント方程式はMB2の第4章にある。観測の仕方（露光中の平均、蓄積、数え落とし）ごとの$g_\theta$の書き方は\cref{ch:07}。識別できない母数は、どの方法でも決まらない（第2章）。ABCや擬似周辺法の事後分布が事前分布のまま広がっているときは、計算の失敗と非識別の両方を疑う。
+\end{linkbox}
+
+\noindent\textbf{最初の問いに戻る。}尤度の式が書けなくても推定はできる。何を推定したことになるかは、方法が決める。不偏な尤度の推定量を使う擬似周辺法は、モデルの正しい事後分布を目標にする。ABCは、要約が幅の中に入るという条件のもとでの事後分布を目標にする。モーメント閉包は、近似した式の解を推定する。
+
+% ======================================================
+\section{演習}
+\label{sec:06-enshu}
+
+\begin{enshu}\label{enshu:06-A1}\Nan{A}（目安10分。道具：\cref{prop:06-is}）\quad
+見えない状態$X$は$0,1,2$を確率$0.5,0.3,0.2$でとり、観測した値が出る確率は$g(0)=0.1$、$g(1)=0.2$、$g(2)=0.9$である。尤度$L$と、$X$を事前分布から1回引いて$g(X)$を推定量にするときの分散を求めよ。分散が$0$になる提案の分布も求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-A2}\Nan{A}（目安5分。道具：\cref{thm:06-pm}）\quad
+母数は2点$\{1,2\}$で、$\pi(1)=0.6$、$\pi(2)=0.4$、提案は$q(1,2)=0.5$、$q(2,1)=0.8$（残りの確率で同じ点）。今の状態は$\theta=1$で$\hat L=0.02$、候補$\theta'=2$で作った推定値が$\hat L'=0.015$だった。受理確率を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-A3}\Nan{A}（目安10分。道具：\cref{thm:06-disc}）\quad
+$\theta$は$0.2$か$0.6$（事前確率$\frac12$ずつ）、$Y_1,Y_2,Y_3$は成功確率$\theta$の独立なベルヌーイ試行。要約を$s=Y_1+Y_2+Y_3$、幅を$0$とし、$s_{\mathrm{obs}}=2$のとき、目標の分布と、1個採用するまでの試行の回数の平均を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-A4}\Nan{A}（目安15分。道具：\cref{prop:06-bf}）\quad
+\cref{reidai:06-bf}の2つのモデルで$n=2$とする。データ$(1,1)$と$(0,2)$のそれぞれで$B_{12}(y)$を求め、和$t=2$だけから作った$B_{12}(t)$と比べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-B1}\Nan{B}（目安20分）\quad
+\cref{enshu:06-A1}の設定で、$X_1,X_2$を事前分布から独立に引き、$\hat L=\{g(X_1)+g(X_2)\}/2$とする。$\hat L$の分布と分散を求め、$\E\log\hat L$が、1回だけ引く場合の$\E\log g(X_1)$と$\log L$の間にあることを数値で確かめよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-B2}\Nan{B}（目安20分）\quad
+対数尤度の推定量が正規分布に従い、$\log\hat L(\theta)\sim\Normal(\log L(\theta),\,v_\theta^2)$とする（対数のほうが不偏）。(1) $\hat L$を擬似周辺法にそのまま使うと、目標の分布は何に比例するか。(2) $\theta\in\{1,2\}$、事前確率は等しく$L(1)=L(2)$、$v_1=0.2$、$v_2=1$のとき、目標の$\theta=2$の確率を求めよ。(3) $v_\theta$が分かるときの直し方を述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-B3}\Nan{B}（目安20分。道具：\cref{thm:06-abc}）\quad
+$s(Y)\mid\theta\sim\Normal(\theta,v)$で、$\theta$の事前分布は一様な非固有の分布$\pi(\theta)=1$、距離は差の絶対値、幅は$\varepsilon>0$とする。$\pi_\varepsilon(\theta)\propto\Prob_\theta(\abs{s(Y)-s_{\mathrm{obs}}}\le\varepsilon)$が確率密度になることを示し、その平均と分散を求めて、$\varepsilon=0$の場合と比べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-B4}\Nan{B}（目安25分。道具：定常状態の流れの釣り合い）\quad
+分子$A$が率$k$で作られ、単独で率$\delta x$で1個消え、また$2A\to\emptyset$（傾向関数$cx(x-1)/2$）で2個消える。定常分布があるとする。(1) $k=\delta\E X+c\,\E[X(X-1)]$を示せ。(2) $\delta/c$が既知のとき、定常状態の独立な細胞の値から$k/c$の一致推定量を作れ。(3) $\E[X(X-1)]$を$(\E X)^2$に置き換えて作った推定量の極限と偏りを求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-B5}\Nan{B}（目安20分）\quad
+$s\mid\theta\sim\Normal(\theta,1)$（分散は既知）で、合成尤度の平均を$M$回の模擬の平均$\hat\mu\sim\Normal(\theta,1/M)$で推定する。(1) $\E\,\phi(s_{\mathrm{obs}};\hat\mu,1)$を求めよ。(2) この不偏でない推定量を擬似周辺法に使い、事前分布を$\pi(\theta)=1$とすると、目標の分布は何か。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-C1}\Nan{C}（目安60分。道具：\cref{thm:06-pf}の証明）\quad
+推移が密度$f_t(x'\mid x)$をもつとする。粒子フィルタの(ii)で、$x_t^i$を観測も使える提案の密度$q_t(x'\mid x_{t-1}^{a_t^i})$から取り、重みを$w_t^i=f_t(x_t^i\mid x_{t-1}^{a_t^i})g_t(x_t^i)/q_t(x_t^i\mid x_{t-1}^{a_t^i})$とする。(1) $f_tg_t>0$の所で$q_t>0$なら、$\E\hat L=L$であることを示せ。(2) この条件を外すと不偏でなくなる例を、\cref{reidai:06-pf}のモデルで1時刻、$N=1$として作れ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-C2}\Nan{C}（目安50分。道具：\cref{thm:06-pm,prop:06-stuck}）\quad
+$\theta\in\{1,2\}$、事前確率は等しく、$L(1)=1$、$L(2)=3$。$\theta=1$の推定量はつねに$1$、$\theta=2$の推定量は確率$p$で$3/p$、確率$1-p$で$0$（$0<p<1$）。提案はつねに他方。(1) 擬似周辺法の不変分布を求め、事後分布と一致することを確かめよ。(2) 状態$(2,3/p)$にとどまる反復の回数の平均を求めよ。(3) 今の値を毎回作り直す連鎖の不変分布を$p=\frac12$で求め、$p\to0$の極限も述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-C3}\Nan{C}（目安60分。道具：\cref{prop:06-bf,thm:06-disc}）\quad
+\cref{reidai:06-bf}の2つのモデルについて、(1) 要約$s=(\sum y_i,\ \prod y_i!)$なら、どのデータでも$B_{12}(s)=B_{12}(y)$となることを示せ。(2) モデルの番号$i$と母数を一緒に引く幅$0$の棄却法ABCで、この$s$を使うと、採用された番号の分布が事後のモデル確率に一致することを示せ。(3) $n=3$、データ$(0,0,6)$、モデルの事前確率が$\frac12$ずつのとき、全データと、和だけを使う場合の$M_1$の事後確率を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-D1}\Nan{D}（数時間。計算機を使う）\quad
+移入死滅過程（移入$k$、死滅$\delta$）が定常状態にあり、同じ細胞を時刻$0,\tau,2\tau,\dots$に観測する。各時刻の各分子の検出は独立で確率$q$である。$k,\delta,q$がすべて未知のとき、どの要約を使えば3つが決まるかを調べ、ABCか擬似周辺法で推定せよ。
+\end{enshu}
+
+% ======================================================
+\begin{summarybox}
+\begin{itemize}[leftmargin=*]
+\item 重点サンプリングは、提案の台が目標を覆えば不偏。分散が有限には別の条件が要る。
+\item 粒子フィルタ（多項の再標本化を毎回行う）の$\hat L$は、$g_t$が非負で有限、$L<\infty$で、どの$N$でも不偏。$\log\hat L$は下向きに偏り、偏りは、$\hat L/L$が$0$から離れて有界で$1$の近くに集まるとき、およそ$-\Var(\hat L/L)/2$。
+\item 非負で不偏な推定量を使い、\emphx{今の点の値を持ち続ける}擬似周辺法は、周辺分布が事後分布となる分布を不変にする。収束には既約性などが要る。推定量の分散が大きいと動かない。
+\item 棄却法のABCは$\pi(\theta\mid d(s(y),s_{\mathrm{obs}})\le\varepsilon)$を正確に標本にする。離散の要約と幅$0$では$\pi(\theta\mid s_{\mathrm{obs}})$。連続の要約の$\varepsilon\to0$には、密度の連続性と可積分な優関数などの条件が要る。要約が十分でなければ、真の事後分布にはならない。
+\item 各モデルの中で十分な要約でも、モデル間では十分でないことがある。ポアソンと幾何の標本和では、ベイズ因子が有限の値に留まる。
+\item 合成尤度は要約の正規性を仮定する。モーメント閉包の偏りは、細胞を増やしても消えない。
+\item モデルが誤っていれば、どの方法にも目指す正しい母数はない。行き先は使う要約で変わる。
+\end{itemize}
+\end{summarybox}
+
+\noindent\textbf{訳語}：重点サンプリング（importance sampling）、粒子フィルタ（particle filter）、再標本化（resampling）、擬似周辺法（pseudo-marginal method）、詳細釣り合い（detailed balance）、近似ベイズ計算（approximate Bayesian computation）、要約統計量（summary statistic）、合成尤度（synthetic likelihood）、ベイズ因子（Bayes factor）、モーメント閉包（moment closure）。

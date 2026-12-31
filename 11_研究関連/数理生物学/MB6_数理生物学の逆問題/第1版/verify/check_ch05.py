@@ -479,5 +479,69 @@ joint = multivariate_normal(mean=[2, 2], cov=cov).pdf([3, 1])
 seq = norm.pdf(1, 0, math.sqrt(2.5)) * norm.pdf(-1.3, 0, math.sqrt(2.65))
 check("カルマンの例題の尤度", close(joint, seq))
 
+# ---- 11. 表の値と本文の範囲、追加の演習 ----
+def rnd(v, ref, unit):
+    return abs(v - ref) <= unit / 2 * 1.0001
+
+
+k, d, D = 2.0, 1.0, 1.0
+s = exp(-d * D)
+mu = k / d * (1 - s)
+# 表5.2: (K, 遷移, p, pJ, w, 対数の誤差, 上界)。None は「<1e-4」
+for K, x, y, tp, tpj, tw, tl, tu in [
+        (6, 2, 2, "0.294", "0.294", "6.1e-3", "0.0003", "0.020"),
+        (6, 2, 6, "8.2e-3", "6.7e-3", "6.1e-3", "0.21", "0.65"),
+        (8, 2, 6, "8.2e-3", "8.2e-3", "2.0e-4", "0.0026", "0.024"),
+        (12, 2, 6, "8.2e-3", "8.2e-3", "5.4e-8", None, None)]:
+    PJ = expm(gen(k, d, K) * D)
+    p, pj, w = pmf(y, x, s, mu), PJ[x, y], 1 - PJ[x].sum()
+    vals = [(p, tp), (pj, tpj), (w, tw), (log(p / pj), tl), (log(1 + w / pj), tu)]
+    ok = True
+    for val, txt in vals:
+        if txt is None:
+            ok &= val < 1e-4
+            continue
+        mant, _, ex = txt.partition("e")
+        unit = 10.0 ** (-len(mant.partition(".")[2]) + int(ex or 0))
+        ok &= rnd(val, float(txt), unit)
+    check(f"表5.2 K={K} {x}->{y}", ok, " ".join("%.4g" % v for v, _ in vals))
+
+# 表5.3 と「6〜34%」
+ratios = []
+for th, N, ml, mm in [((1, 1, 4), 40, ("7.9", "17.2", "19.9"), ("10.6", "22.6", "25.1")),
+                      ((1, 2, 20), 90, ("2.46", "12.3", "55.2"), ("2.73", "13.4", "58.8")),
+                      ((0.5, 0.5, 20), 90, ("1.06", "1.72", "16.4"), ("1.21", "1.94", "18.1"))]:
+    a_, b_ = tele_compare(*th, N)
+    for val, txt in zip(list(a_) + list(b_), ml + mm):
+        check(f"表5.3 {th} {txt}", rnd(val, float(txt), 10.0 ** -len(txt.partition(".")[2])), f"{val:.4f}")
+    ratios += list(b_ / a_ - 1)
+check("表5.3の比は7〜34%", rnd(min(ratios), 0.07, 0.01) and rnd(max(ratios), 0.34, 0.01),
+      f"{min(ratios):.4f}, {max(ratios):.4f}")
+
+# 表5.4 の比（理論と3シード）
+base = {"k": (0.158, 0.158, 0.158, 0.158), "d": (0.0210, 0.0211, 0.0216, 0.0214)}
+B_ = {"k": (0.398, 0.380, 0.395, 0.383), "d": (0.0665, 0.0649, 0.0654, 0.0654)}
+C_ = {"k": (0.776, 0.811, 0.771, 0.788), "d": (0.133, 0.139, 0.133, 0.134)}
+for name, tab, lo, hi in (("B/A", B_, 2.4, 3.2), ("C/A", C_, 4.9, 6.6)):
+    r = [v / u for key in base for v, u in zip(tab[key], base[key])]
+    check(f"表5.4の比 {name}", rnd(min(r), lo, 0.1) and rnd(max(r), hi, 0.1), f"{min(r):.3f}, {max(r):.3f}")
+
+# 演習A5
+Lg = log(6)
+check("演習A5", rnd(0.4 * Lg, 0.717, 1e-3) and rnd(0.6 * Lg, 1.075, 1e-3) and 3 / 5 + 3 / 5 >= 1)
+# 演習B6
+Em, EB, ED, EH, p = estep(1, 1, 2 * log(2), log(2), 1.0)
+k2, d2 = EB, ED / EH
+s2 = exp(-d2)
+check("演習B6", rnd(EB, 0.886, 1e-3) and rnd(EH, 1.0573, 1e-4) and rnd(d2, 0.838, 1e-3)
+      and pmf(1, 1, s2, k2 / d2 * (1 - s2)) >= p, f"L: {p:.5f} -> {pmf(1, 1, s2, k2 / d2 * (1 - s2)):.5f}")
+# 演習B7: 同時正規分布と比べる
+cov = np.array([[3 + 1, 0.5 * 3], [0.5 * 3, 0.25 * 3 + 3 + 1]])
+joint = multivariate_normal(mean=[4, 4], cov=cov).pdf([6, 5])
+seq = norm.pdf(2, 0, 2) * norm.pdf(0.25, 0, math.sqrt(67 / 16))
+m21 = 4 + cov[1, 0] / cov[0, 0] * 2
+v21 = cov[1, 1] - cov[1, 0] ** 2 / cov[0, 0]
+check("演習B7", close(joint, seq) and close(m21, 4.75) and close(v21, 67 / 16) and close(cov[1, 1], 19 / 4))
+
 print("失敗", len(FAIL), FAIL)
 raise SystemExit(1 if FAIL else 0)
