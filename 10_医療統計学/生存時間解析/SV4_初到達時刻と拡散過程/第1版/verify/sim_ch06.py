@@ -23,6 +23,12 @@
   合格 (B1): 3個すべてで |推定 - 理論| <= 3 MCSE。
   負の対照 (B2): int k を左端の値だけで近似する（刻み 0.5 と 0.1, 同じシード, 反復数 1000000）。
         6個すべてで |推定 - 理論| > 3 MCSE となること（ならなければ、対照として失敗と記録する）。
+
+（(B1) が不合格になった後の再実行。品質基準 §7.4(2)。実行の前に決めて書いた）
+  新しいシード 20270301、反復数 4000000（4倍）の間引き法を1回だけ実行し、合否にかかわらず記録する。
+  合否基準は (B1) と同じ |推定 - 理論| <= 3 MCSE。最初の (B1) の不合格の記録は変えない。
+  `python sim_ch06.py rerun` はこの再実行だけを行い、結果を json の "rerun" に足す。
+  下の事後診断（10シード）はこの再実行より前に、結果を見た後で足したもので、§7.4(2) の手順ではない。
 """
 import json
 import pathlib
@@ -164,6 +170,15 @@ def left_point(seed, d, N=1_000_000, T=1.5):
     return float(w.mean()), float(w.std(ddof=1) / np.sqrt(N))
 
 
+def rerun():
+    """(B1) 不合格後の再実行（§7.4(2)）。シードと反復数は実行前に固定。"""
+    u = fd_solve(dx=0.005, dt=0.0005)
+    p, se = thinning(20270301, N=4_000_000)
+    z = (p - u) / se
+    print("(B1 rerun) seed 20270301 est=%.6f se=%.6f theory=%.6f z=%.3f pass=%s" % (p, se, u, z, abs(z) <= 3))
+    return dict(seed=20270301, N=4_000_000, est=p, se=se, z=z, passed=bool(abs(z) <= 3))
+
+
 def main():
     t0 = time.time()
     ra = exp_a()
@@ -191,17 +206,24 @@ def main():
     B1 = all(abs(r["z"]) <= 3 for r in thin)
     B2 = all(abs(r["z"]) > 3 for r in neg)
     print("B1", B1, "B2", B2, "grid_ok", grid_ok, "time %.1fs" % (time.time() - t0))
-    # 事後の診断（合否には含めない。(B1) の結果を見た後に足した）: 別のシード 10 個
+    again = rerun()
+    # 事後の診断（合否には含めない。(B1) の結果を見た後に足した。§7.4(2) の手順ではない）: 別のシード 10 個
     extra = [thinning(seed) for seed in range(20270201, 20270211)]
     ze = [(p - u2) / se for p, se in extra]
     pooled = float(np.mean([p for p, _ in extra]))
     pooled_se = float(np.sqrt(sum(se**2 for _, se in extra)) / len(extra))
     print("post-hoc z", [round(float(v), 2) for v in ze], "pooled %.5f %.5f z=%.2f" % (pooled, pooled_se, (pooled - u2) / pooled_se))
     (HERE / "sim_ch06_results.json").write_text(json.dumps(
-        dict(posthoc=dict(z=[float(v) for v in ze], pooled=pooled, se=pooled_se), a=ra, A1=A1, A2=A2, fd=[u1, u2], thin=thin, neg=neg, B1=B1, B2=B2), indent=1),
+        dict(rerun=again, posthoc=dict(z=[float(v) for v in ze], pooled=pooled, se=pooled_se), a=ra, A1=A1, A2=A2, fd=[u1, u2], thin=thin, neg=neg, B1=B1, B2=B2), indent=1),
         encoding="utf-8")
     sys.exit(0 if (A1 and A2 and B1 and B2 and grid_ok) else 1)
 
 
 if __name__ == "__main__":
-    main()
+    if sys.argv[1:] == ["rerun"]:
+        path = HERE / "sim_ch06_results.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data["rerun"] = rerun()
+        path.write_text(json.dumps(data, indent=1), encoding="utf-8")
+    else:
+        main()
