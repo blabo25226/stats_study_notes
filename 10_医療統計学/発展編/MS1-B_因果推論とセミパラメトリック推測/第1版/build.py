@@ -15,7 +15,7 @@ PARTS = WORK / "parts"
 OUT = WORK.parent / "医療統計学発展編II_因果推論とセミパラメトリック推測.tex"
 BUILD = WORK.parent / "build_out"  # lualatex は非ASCIIの出力先を扱えないため
 
-CHAPTERS = [7, 8, 9, 10, 11]  # 書けた章の番号を足していく
+CHAPTERS = [7, 8, 9, 10, 11, 12]  # 書けた章の番号を足していく
 
 ORDER = [
     "00_preamble.tex",

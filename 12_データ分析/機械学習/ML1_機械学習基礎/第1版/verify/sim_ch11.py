@@ -19,12 +19,14 @@
   検算（全組）:
     K6  指数損失の平均と正規化定数の積が、相対誤差 1e-8 以内で一致する。
 失敗条件: どれか1つでも外れたら非0で終了する。シードを変えて通るまで試さない。
+版: Python、NumPy、Matplotlib の版は実行の最初に出力する。
 記録: 上の基準の1回目の実行で、K4 が3本のシードすべてで不合格だった（差の平均 -0.0170, -0.0099, -0.0152、
       SE 0.0057, 0.0055, 0.0046。符号は負だが 4SE に届かない）。K1〜K3、K5、K6 は合格した。
 再実行（品質基準 §7.4。実行の前に固定）: K4 だけを、新しいシード SeedSequence(20270101).spawn(3) と
       4倍の組数 R=160 で1回だけやり直す。基準は変えない。最終の K4 の合否はこの再実行で決める。
 """
 import pathlib
+import platform
 import sys
 
 import numpy as np
@@ -171,6 +173,8 @@ def rerun_k4():
 
 
 def main():
+    import matplotlib
+    print("python", platform.python_version(), "numpy", np.__version__, "matplotlib", matplotlib.__version__)
     first_k4 = []
     seeds = np.random.SeedSequence(20261231).spawn(3)
     fails = []
@@ -229,18 +233,22 @@ def main():
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
+    matplotlib.rcParams.update({"font.family": "MS Gothic", "pdf.fonttype": 42})
     fig, axes = plt.subplots(1, 2, figsize=(6.6, 2.7), sharey=True)
     os_ = pooled[0.2]
     for ax, key, itr, ite, title in ((axes[0], "ada", 0, 2, "AdaBoost"),
-                                     (axes[1], "logit", 0, 1, "logistic loss, nu=0.1")):
-        tr = [np.mean([o[key][itr][m].mean() for o in os_]) for m in GRID]
-        te = [np.mean([o[key][ite][m].mean() for o in os_]) for m in GRID]
-        ax.semilogx(GRID, te, "o-", color="#A12A2A", ms=3, label="test error")
-        ax.semilogx(GRID, tr, "s--", color="#1F4E79", ms=3, label="training error")
+                                     (axes[1], "logit", 0, 1, "ロジスティック損失（ν=0.1）")):
+        for idx, fmt, color, label in ((ite, "o-", "#A12A2A", "テスト誤差"),
+                                       (itr, "s--", "#1F4E79", "訓練誤差")):
+            st = [ms(np.concatenate([o[key][idx][m] for o in os_])) for m in GRID]
+            ax.errorbar(GRID, [a for a, _ in st], yerr=[4 * b for _, b in st], fmt=fmt,
+                        color=color, ms=3, capsize=2, label=label)
+        ax.set_xscale("log")
         ax.axhline(0.2, color="gray", lw=0.8, ls=":")
         ax.set_title(title, fontsize=9)
-        ax.set_xlabel("M", fontsize=8)
+        ax.set_xlabel("段数 M", fontsize=8)
         ax.tick_params(labelsize=8)
+    axes[0].set_ylabel("誤り率", fontsize=8)
     axes[0].legend(fontsize=8)
     fig.tight_layout()
     out = pathlib.Path(__file__).resolve().parent.parent / "figs" / "ch11_overfit.pdf"

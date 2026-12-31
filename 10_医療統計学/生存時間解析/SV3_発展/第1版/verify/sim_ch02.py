@@ -9,10 +9,10 @@
   ファイン・グレイの理論値は、母集団のスコアの根 psi*（打ち切りの分布 G に依る）。数値積分で求める。
   n = 1000、反復 R = 2000、シード 20261231。
   合格の基準（1つでも外れれば失敗、終了コード1）
-      K1: 原因1、原因2の原因別コックスの係数の平均と真値の差が 3 MCSE 以内（A、B とも）
-      K2: ファイン・グレイの係数の平均と psi* の差が 3 MCSE 以内（A、B とも）
-      K3: 原因1で、原因別の係数の平均は正、ファイン・グレイの係数の平均は負（ともに 3 MCSE を超える）
-      K4: 打ち切り A と B で、ファイン・グレイの係数の平均の差が 3 MCSE を超える
+      C1: 原因1、原因2の原因別コックスの係数の平均と真値の差が 3 MCSE 以内（A、B とも）
+      C2: ファイン・グレイの係数の平均と psi* の差が 3 MCSE 以内（A、B とも）
+      C3: 原因1で、原因別の係数の平均は正、ファイン・グレイの係数の平均は負（ともに 3 MCSE を超える）
+      C4: 打ち切り A と B で、ファイン・グレイの係数の平均の差が 3 MCSE を超える
   重み：Ghat は打ち切り時刻のカプラン・マイヤー推定量。w(t) = Ghat(t-)/Ghat(T-)。
 """
 import sys
@@ -104,12 +104,12 @@ def main():
         k1 = abs(m[0] - truth[0]) <= 3 * se[0] and abs(m[1] - truth[1]) <= 3 * se[1]
         k2 = abs(m[2] - ps) <= 3 * se[2]
         k3 = m[0] > 3 * se[0] and m[2] < -3 * se[2]
-        print(f"   K1 {k1} K2 {k2} K3 {k3}")
+        print(f"   C1 {k1} C2 {k2} C3 {k3}")
         ok = ok and k1 and k2 and k3
     d = means["A"][0] - means["B"][0]
     sd = np.hypot(means["A"][1], means["B"][1])
     k4 = abs(d) > 3 * sd
-    print(f"psi(A)-psi(B) {d:.4f} ({sd:.4f}) K4 {k4}")
+    print(f"psi(A)-psi(B) {d:.4f} ({sd:.4f}) C4 {k4}")
     ok = ok and k4
     print("PASS" if ok else "FAIL")
     return 0 if ok else 1

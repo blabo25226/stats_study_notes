@@ -142,8 +142,10 @@ for _ in range(300):
         bound += (0.5 - e) ** 2
     assert close(np.mean(np.exp(-y * F)), prodZ)
     assert np.mean(y * F <= 1e-12) <= prodZ + 1e-12 <= math.exp(-2 * bound) + 1e-9
-# alpha を最適に取らないと積が 1 を超える
-assert 0.6 * math.exp(-3) + 0.4 * math.exp(3) > 8
+# alpha を最適に取らないと上界が壊れる: eps=0.1, alpha=-1 なら F=-h で訓練誤差 0.9 > 2sqrt(0.09)
+_y = np.ones(10)
+_h = np.where(np.arange(10) == 0, -1.0, 1.0)
+assert close(np.mean(_h != _y), 0.1) and np.mean(_y * (-1.0 * _h) <= 0) == 0.9 > 2 * math.sqrt(0.1 * 0.9)
 # 同じ x の3点：2段目で eps=1/2
 o = ada(None, [1, 1, -1], [("+", [1, 1, 1]), ("-", [-1, -1, -1])], 2)
 assert o[0][0] == Fr(1, 3) and o[0][4] == [Fr(1, 4), Fr(1, 4), Fr(1, 2)] and o[1][0] == Fr(1, 2)
@@ -389,3 +391,16 @@ assert close(gx[:2].sum(), 0) and close(gx[[0, 2]].sum(), 0)
 child = 0.5 * (gx[0] ** 2 / 1 + gx[1] ** 2 / 1 - gx[:2].sum() ** 2 / 2)
 assert close(child, 0.25) and close(2 * child, 0.5)
 print("check_ch11 (round 2): passed")
+rk = rng.normal(size=7)
+lam = 2.5
+assert close(minimize_scalar(lambda w: 0.5 * np.sum((rk - w) ** 2) + 0.5 * lam * w * w).x, rk.sum() / (7 + lam), 1e-6)
+assert close(rk.sum() / 12, np.r_[rk, np.zeros(5)].mean())
+print("check_ch11 (lambda): passed")
+
+# (H2) の値域を外す例: h が ±3 の値をとる
+import math as _m
+_a = 0.5 * _m.log(0.8 / 0.2)
+assert abs(_a - _m.log(2)) < 1e-12
+assert abs(0.8 * _m.exp(-3 * _a) + 0.2 * _m.exp(3 * _a) - 1.7) < 1e-12
+assert abs(2 * _m.sqrt(0.2 * 0.8) - 0.8) < 1e-12
+print("check_ch11 (H2 range): passed")

@@ -1,0 +1,620 @@
+\setcounter{chapter}{11}
+\chapter{媒介分析と未測定交絡の感度分析}\label{ch:12}
+
+血圧を下げる薬が、脳の血管の病気を減らしたとする。薬は血圧を下げることで効いているのか、それとも別の道でも効いているのか。これに答えようとすると、奇妙な人を考えることになる。薬を飲んでいるのに、血圧だけは飲まなかったときの値になっている人である。\textbf{同じ人の、薬を飲んだ世界の結果と、飲まなかった世界の血圧を組み合わせてよいのか。}
+
+この章では、まずこの組み合わせを式で定義し、どんな仮定があれば観測の分布から決まるかを調べる。仮定の1つは、どんな実験でも確かめられない。次に、観察研究で避けられない別の問題を扱う。測っていない交絡があるとき、結論がひっくり返るには、その交絡がどのくらい強くなければならないか。これは識別の仮定を緩めて、結論の頑丈さを数で表す作業で、感度分析という。
+
+\begin{goalbox}
+\begin{enumerate}
+\item 自然な直接効果と間接効果を定義し、総効果の2通りの分解を計算できる。
+\item 媒介公式を、仮定の番号を示しながら証明でき、4つ目の独立性が実験で確かめられない理由を2値の模型で示せる。
+\item 処置に影響される交絡因子があると自然な効果が決まらないことと、代わりの介入的な効果の意味を説明できる。
+\item 回帰の「積の方法」と「差の方法」が一致する条件と一致しない例を示し、間接効果の検定が原点で保守的になる理由を言える。
+\item リスク比の偏り因子の不等式を証明し、E値が何の最小値かを正確に言える。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad \cref{ch:07}（潜在結果、因果一致性、交換可能性、正値性、g-formula）。\cref{sec:12-L}は\cref{ch:10}の逐次の g-formula を使う。\cref{sec:12-product,sec:12-sens}の数理統計は、大数の法則、中心極限定理、スラツキーの定理である。未測定交絡の節は、第1分冊第6章の指数傾斜と対応させる。
+
+\medskip
+\needspace{14\baselineskip}
+\noindent\textbf{この章の記号}\par\nopagebreak
+{\footnotesize
+\begin{longtable}{@{}lL{0.76\linewidth}@{}}
+\toprule
+記号 & 意味\\
+\midrule\endhead
+$A$、$a,a^*$ & 2値の処置と、その値（$0,1$）\\
+$M$、$\mathcal M$ & 処置と結果の間の中間の変数（媒介変数）。値の集合$\mathcal M$は有限\\
+$Y$、$X$、$L$ & 結果、ベースラインの変数、処置の後に変わる$M$と$Y$の共通の原因\\
+$M^a$、$Y^{am}$、$Y^a$ & 潜在的な媒介変数の値と潜在結果。$Y^{aM^{a^*}}$は$m=M^{a^*}$とした$Y^{am}$\\
+$\pi_a(x)$、$p(m\mid a,x)$ & $\Prob(A=a\mid X=x)$、$\Prob(M=m\mid A=a,X=x)$\\
+$\mu(a,m,x)$ & $\E[Y\mid A=a,M=m,X=x]$\\
+$\ind_a$ & $\ind\{A=a\}$\\
+NDE、NIE、TE & 自然な直接効果、自然な間接効果、総効果\\
+$\psi^{\mathrm I}(a,a^*)$ & 介入的な平均（\cref{sec:12-L}）\\
+$\beta_j$、$\theta_j$、$\eta$、$\varepsilon$ & $M$の回帰の係数、$Y$の回帰の係数、それぞれの誤差（\cref{sec:12-product}）\\
+$U$ & 測らない共通の原因（\cref{sec:12-sens}では有限個の値）\\
+$a_U$、$b_U$、$H(a_U,b_U)$ & 処置と$U$、$U$と結果の関連の強さと、偏り因子$a_Ub_U/(a_U+b_U-1)$。処置の値$a$とは別\\
+$E(R)$ & リスク比$R>1$のE値$R+\sqrt{R(R-1)}$\\
+$\gamma$ & \cref{sec:12-linear}では$U$の回帰係数と指数傾斜の母数（それぞれの場所で定義する）\\
+$p$、$q$、$W$ & $p=\Prob(A=1)$（\cref{thm:12-sobel}）、$q(l)$と乱数$W$（\cref{sec:12-L}）、行列・ベクトル$W$（\cref{prop:12-ols,prop:12-ovb}）。$p(m\mid a,x)$、$p_a(u)$、$q_a(u)$とは別\\
+\bottomrule
+\end{longtable}\addtocounter{table}{-1}}
+
+\noindent\textbf{証明なしに使う事実}
+\begin{enumerate}[label=(K\arabic*),leftmargin=*]
+\item （PR2 定理3.7）条件つき期待値の線形性、塔性、取り出し、条件つき優収束。
+\item （PR2 定理5.10、定理8.20(b)）大数の強法則と、独立同分布で2次の積率が有限なベクトルの中心極限定理。
+\item （PR2 定理4.11、定理4.15、ST1 第2巻 補題10.2）連続写像定理、スラツキーの定理とその行列版。
+\end{enumerate}
+
+% =====================================================
+\section{直接の効果と間接の効果}\label{sec:12-effects}
+
+\subsection*{2つの世界を組み合わせる}
+処置$A$は薬（$1$）か偽薬（$0$）、$M$は血圧が目標まで下がったか（$1$）否か、$Y$は1年後の改善（$1$）とする。介入できるのは$A$だけでなく、考えの上では$M$もである。$A=a$にしたときの血圧の状態を$M^a$、$A=a$かつ$M=m$にしたときの結果を$Y^{am}$と書く。普通の潜在結果$Y^a$は、$M$を$A=a$のときの自然な値にまかせた結果なので、次の\emphx{合成の仮定}を置く。
+\begin{equation}\label{eq:12-comp}
+Y^a=Y^{aM^a}\qquad(a=0,1).
+\end{equation}
+右辺は、各人の$M^a$の値$m$に対応する$Y^{am}$である。これは$M$への介入が、同じ値が自然に起きた場合と結果を変えないという仮定で、介入の定義があいまいなときは意味を持たない。
+
+\begin{teigi}[自然な直接効果と間接効果]\label[teigi]{def:12-nde}
+$\E\abs{Y^{aM^{a^*}}}<\infty$とする。\emphx{総効果}は$\mathrm{TE}=\E[Y^{1M^1}-Y^{0M^0}]$、\emphx{自然な直接効果}は$\mathrm{NDE}(a^*)=\E[Y^{1M^{a^*}}-Y^{0M^{a^*}}]$、\emphx{自然な間接効果}は$\mathrm{NIE}(a)=\E[Y^{aM^1}-Y^{aM^0}]$である。
+\end{teigi}
+
+\noindent $Y^{1M^0}$は薬を飲み血圧は偽薬の世界の値という結果で、$M^0$と$Y^{1m}$を同時に観測できる世界はない。直接効果は、血圧を$M^{a^*}$に固定して薬だけを切り替える。間接効果は、薬を$a$に固定して血圧の状態だけを$M^0$から$M^1$に切り替える。項を足し引きすると、総効果は2通りに分かれる。
+\begin{equation}\label{eq:12-decomp}
+\mathrm{TE}=\mathrm{NDE}(0)+\mathrm{NIE}(1)=\mathrm{NDE}(1)+\mathrm{NIE}(0).
+\end{equation}
+1つ目は$\E[Y^{1M^0}]$を、2つ目は$\E[Y^{0M^1}]$を間にはさんだだけで、どの仮定も要らない。ところが、$M$が同じでも薬の効き方が変わる（交互作用がある）と、2つの分解は違う値になる。
+
+\begin{reidai}[分解の順で値が変わる]\label[reidai]{reidai:12-inter}
+$\Prob(M^0=1)=0.2$、$\Prob(M^1=1)=0.6$で、$\E[Y^{am}]$の値は次の表のとおりとする。さらに$Y^{am}$と$M^{a^*}$は独立とする。
+\begin{center}\small
+\begin{tabular}{@{}lcc@{}}
+\toprule
+ & $m=0$ & $m=1$\\
+\midrule
+$a=0$（偽薬） & $0.1$ & $0.3$\\
+$a=1$（薬） & $0.2$ & $0.8$\\
+\bottomrule
+\end{tabular}
+\end{center}
+\cref{eq:12-decomp}の2通りの分解を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:12-inter}
+独立なので$\E[Y^{aM^{a^*}}]=\sum_m\E[Y^{am}]\Prob(M^{a^*}=m)$である。$\E[Y^{0M^0}]=0.8\times0.1+0.2\times0.3=0.14$、$\E[Y^{1M^1}]=0.4\times0.2+0.6\times0.8=0.56$、$\E[Y^{1M^0}]=0.8\times0.2+0.2\times0.8=0.32$、$\E[Y^{0M^1}]=0.4\times0.1+0.6\times0.3=0.22$。よって$\mathrm{TE}=0.42$で、$\mathrm{NDE}(0)+\mathrm{NIE}(1)=0.18+0.24$、$\mathrm{NDE}(1)+\mathrm{NIE}(0)=0.34+0.08$。間接効果の割合は、前者なら$0.24/0.42\approx57\%$、後者なら$0.08/0.42\approx19\%$で、大きく違う。
+\end{kaitou}
+
+\noindent 「効果の何割が血圧を通るか」は、順番を決めなければ定まらない。これが起きるのは、交互作用の分の$0.16$（$(0.8-0.3)-(0.2-0.1)=0.4$に$\Prob(M^1=1)-\Prob(M^0=1)=0.4$を掛けた値）を、直接にも間接にも数えられるからである。慣例では$\mathrm{NDE}(0)+\mathrm{NIE}(1)$を使うことが多いが、どちらを使うかは解析の前に決めて書く。
+
+$M$を全員同じ値$m$に固定した$\mathrm{CDE}(m)=\E[Y^{1m}-Y^{0m}]$を\emphx{制御された直接効果}という。上の表では$\mathrm{CDE}(0)=0.1$、$\mathrm{CDE}(1)=0.5$である。自然な効果と違い、1つの世界の中の量だが、総効果をCDEと残りに分けても、残りを「$M$を通る分」と読むことは一般にはできない。
+
+% =====================================================
+\section{媒介公式}\label{sec:12-formula}
+
+\subsection*{仮定}
+観測するのは$(X,A,M,Y)$である。$M$は有限個の値をとるとする（血圧のような連続の量は、この節の最後で述べる）。
+
+\begin{teigi}[媒介の仮定]\label[teigi]{def:12-assump}
+$a,a^*\in\{0,1\}$と$m\in\mathcal M$のすべてについて、次を番号とする。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item （因果一致性と合成）$A=a$なら$M=M^a$、$A=a$かつ$M=m$なら$Y=Y^{am}$。また$Y^a=Y^{aM^a}$。他人の処置は自分の結果に影響しない。
+\item $Y^{am}\indep A\mid X$（処置と結果の間の交絡がない）。
+\item $A=a$の上で$Y^{am}\indep\ind\{M=m\}\mid X$（媒介変数と結果の間の交絡がない）。
+\item $M^a\indep A\mid X$（処置と媒介変数の間の交絡がない）。
+\item $Y^{am}\indep\ind\{M^{a^*}=m\}\mid X$（\emphx{異なる世界の間の独立}）。
+\item （正値性）$\pi_a(X)>0$、$p(m\mid a,X)>0$（a.s.）。
+\item （可積分性）$\E\abs{Y^{am}}<\infty$。
+\end{enumerate}
+\end{teigi}
+
+\noindent (H3)は$\E[\ind\{M=m\}f(Y^{am})\mid A,X]=\Prob(M=m\mid A,X)\,\E[f(Y^{am})\mid A,X]$が、$A=a$の上で、有界な$f$に対して成り立つという意味である。(H5)は$a\ne a^*$のとき、一方の世界の結果と、他方の世界の媒介変数の関係を述べている。
+
+\begin{center}\small
+\begin{tabular}{@{}L{0.52\linewidth}L{0.42\linewidth}@{}}
+\toprule
+識別の仮定（観測の分布と量を結ぶ） & データや実験で確かめられるか\\
+\midrule
+(H1) 因果一致性、合成、干渉なし & 確かめられない。介入の定義による\\
+(H2)(H4) 処置の交絡がない & $A$を無作為に割り付ければ設計で成り立つ\\
+(H3) 媒介変数の交絡がない & $A$の無作為化だけでは保証されない\\
+(H5) 異なる世界の独立 & $A$と$M$の両方を無作為化しても確かめられない（\cref{thm:12-cross}）\\
+(H6) 正値性 & 違反は組の人数に現れうる\\
+(H7) 可積分性 & $Y$が有界なら自明\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{center}\small
+\begin{tabular}{@{}L{0.52\linewidth}L{0.42\linewidth}@{}}
+\toprule
+推定の仮定（モデルと正則条件） & どこで使うか\\
+\midrule
+人の独立同分布、人数$n\to\infty$ & 一致性と漸近分布\\
+$\mu(a,m,x)$と$p(m\mid a,x)$のモデル（線形、ロジスティックなど） & \cref{sec:12-product}の推定\\
+誤差の分散が一定、2次の積率 & \cref{thm:12-sobel}\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection*{定理と証明}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[v/.style={circle,draw=bkblue,thick,minimum size=7mm,inner sep=0pt},>={Stealth[length=2mm]},font=\small]
+\node[v] (a) at (0,0) {$A$};
+\node[v] (m) at (1.8,0) {$M$};
+\node[v] (y) at (3.6,0) {$Y$};
+\node[v] (x) at (1.8,1.4) {$X$};
+\draw[->] (a)--(m); \draw[->] (m)--(y); \draw[->] (a) to[bend right=35] (y);
+\draw[->] (x)--(a); \draw[->] (x)--(m); \draw[->] (x)--(y);
+\node[font=\footnotesize] at (1.8,-1.3) {$X$で交絡を調整できる};
+\node[v] (a2) at (6,0) {$A$};
+\node[v] (l) at (7.8,1.4) {$L$};
+\node[v] (m2) at (7.8,0) {$M$};
+\node[v] (y2) at (9.6,0) {$Y$};
+\draw[->] (a2)--(m2); \draw[->] (m2)--(y2); \draw[->] (a2) to[bend right=35] (y2);
+\draw[->] (a2)--(l); \draw[->] (l)--(m2); \draw[->] (l)--(y2);
+\node[font=\footnotesize] at (7.8,-1.3) {$L$が処置に影響される};
+\end{tikzpicture}
+\caption{左は\cref{thm:12-med}の想定。右は$M$と$Y$の共通の原因$L$が処置の影響を受ける場合（\cref{sec:12-L}）。}\label{fig:12-dag}
+\end{figure}
+
+\begin{teiri}[媒介公式]\label[teiri]{thm:12-med}
+\cref{def:12-assump}の(H1)から(H7)の下で、すべての$a,a^*$について
+\begin{equation}\label{eq:12-med}
+\E[Y^{aM^{a^*}}]=\E\Bigl[\sum_{m\in\mathcal M}\mu(a,m,X)\,p(m\mid a^*,X)\Bigr].
+\end{equation}\ \Shoumei
+\end{teiri}
+\begin{proof}
+$\mathcal M$が有限なので$Y^{aM^{a^*}}=\sum_mY^{am}\ind\{M^{a^*}=m\}$で、(H7)より可積分である。$m$を1つ固定する。
+
+\textbf{(1) 世界を分ける。}(H5)は有界な関数についての式だから、$Y_n=Y^{am}\ind\{\abs{Y^{am}}\le n\}$で成り立つ。$\abs{Y^{am}}$が可積分（(H7)）なので、(K1)の条件つき優収束で$n\to\infty$として
+\[
+\E[Y^{am}\ind\{M^{a^*}=m\}\mid X]=\E[Y^{am}\mid X]\;\Prob(M^{a^*}=m\mid X).\qquad\text{（(H5)）}
+\]
+
+\textbf{(2) 媒介変数の分布。}(H4)より$\E[\ind_{a^*}\ind\{M^{a^*}=m\}\mid X]=\pi_{a^*}(X)\Prob(M^{a^*}=m\mid X)$。(H1)より左辺は$\E[\ind_{a^*}\ind\{M=m\}\mid X]=\pi_{a^*}(X)\,p(m\mid a^*,X)$。(H6)より$\pi_{a^*}>0$なので$\Prob(M^{a^*}=m\mid X)=p(m\mid a^*,X)$。
+
+\textbf{(3) 結果の平均。}
+\begin{align*}
+\E[\ind_a\ind\{M=m\}Y\mid X]
+&=\E[\ind_a\ind\{M=m\}Y^{am}\mid X] &&\text{（(H1)）}\\
+&=\E\bigl[\ind_a\,\E[\ind\{M=m\}Y^{am}\mid A,X]\bigm|X\bigr] &&\text{（塔性、取り出し）}\\
+&=\E\bigl[\ind_a\,\Prob(M=m\mid A,X)\,\E[Y^{am}\mid A,X]\bigm|X\bigr] &&\text{（(H3)。切断して(K1)）}\\
+&=p(m\mid a,X)\,\E\bigl[\ind_a\E[Y^{am}\mid A,X]\bigm|X\bigr] &&\text{（$A=a$の上で置き換え）}\\
+&=p(m\mid a,X)\,\E[\ind_aY^{am}\mid X] &&\text{（塔性）}\\
+&=p(m\mid a,X)\,\pi_a(X)\,\E[Y^{am}\mid X]. &&\text{（(H2)。切断して(K1)）}
+\end{align*}
+一方、$\mu$の定義（$\E\abs Y\le\sum_{a,m}\E\abs{Y^{am}}<\infty$なので定まる）より左辺は$\pi_a(X)\,p(m\mid a,X)\,\mu(a,m,X)$である。(H6)より$\pi_a p>0$で割ると$\mu(a,m,X)=\E[Y^{am}\mid X]$。$\mu$の値が版によらないことは、\cref{lem:07-version}と同じ理由で(H6)による。
+
+\textbf{(4) まとめる。}(1)(2)(3)を$m$について足して期待値をとると\cref{eq:12-med}を得る。$X$も有限個の値なら、右辺は$\sum_{x,m}\mu(a,m,x)\,p(m\mid a^*,x)\Prob(X=x)$である。
+\end{proof}
+
+\noindent 依存：(K1)。使われる場所：\cref{kei:12-eff,prop:12-inter,thm:12-cross}。(3)は(H1)(H2)(H3)(H6)(H7)だけを使うので、$\mathrm{CDE}(m)=\E[\mu(1,m,X)-\mu(0,m,X)]$は(H4)(H5)なしで決まる。異なる世界の仮定(H5)は(1)だけで使う。
+
+\begin{kei}[直接効果と間接効果の識別]\label[kei]{kei:12-eff}
+\cref{thm:12-med}の(H1)から(H7)の下で、$p_a=p(\cdot\mid a,X)$と書くと
+\begin{gather*}
+\mathrm{NDE}(0)=\E\Bigl[\sum_m\{\mu(1,m,X)-\mu(0,m,X)\}p_0(m)\Bigr],\quad
+\mathrm{NIE}(1)=\E\Bigl[\sum_m\mu(1,m,X)\{p_1(m)-p_0(m)\}\Bigr].
+\end{gather*}
+\end{kei}
+\begin{proof}
+\cref{eq:12-med}を$(a,a^*)=(1,0),(0,0),(1,1)$に使い、引く。
+\end{proof}
+
+\noindent \cref{reidai:12-inter}の数値は、$\mu(a,m)$を表の値、$p(1\mid0)=0.2$、$p(1\mid1)=0.6$とした$X$のない場合の式と同じになる。そこでは$Y^{am}$と$M^{a^*}$の独立が(H5)である。
+
+\begin{hodai}[異なる世界の仮定は実験で確かめられない]\label[hodai]{thm:12-cross}
+$A$を無作為に割り付けた2つの模型で、$(A,M,Y)$の分布も、$A$に介入した実験、$A$と$M$の両方に介入した実験の結果の分布もすべて一致し、(H1)から(H4)、(H6)、(H7)を満たすのに、$\mathrm{NIE}(1)$が違うものがある。\ \Shoumei
+\end{hodai}
+\begin{proof}
+$X$はなし、$M$は2値とする。どちらの模型でも、$A$は公平なコインで他のすべてと独立、$M^0$と$M^1$は独立な公平なコイン、$Y^{0m}=0$（$m=0,1$）とする。模型1は、$B$を公平なコインとし、$(M^0,M^1,A)$と独立に$Y^{10}=Y^{11}=B$とする。模型2は
+\[
+Y^{10}=\ind\{M^0=0\},\qquad Y^{11}=\ind\{M^0=1\}
+\]
+とする（薬の下の反応は、偽薬のときの血圧の状態で決まる体質がある、という作り方である）。
+
+\textbf{実験の結果が同じ。}両模型で、$\E[Y^{0m}]=0$、$\E[Y^{1m}]=1/2$。$A$に介入した実験が見るのは$(M^a,Y^{aM^a})$で、$a=0$では$Y=0$。$a=1$で$Y^{1M^1}=Y^{1k}$（$M^1=k$）とすると、模型1は$\Prob(M^1=k,B=1)=1/4$、模型2は$\Prob(M^1=k,\,M^0=k)=1/4$で、同じである。観測の分布は、この2つを$A$で混ぜたものだから同じになる。
+
+\textbf{仮定。}(H1)は構成から、(H2)(H4)は$A$の独立から、(H7)は有界性から成り立つ。(H6)は$p(m\mid a)=1/2$。(H3)は$A=a$の上の$Y^{am}$と$\ind\{M^a=m\}$の独立で、$a=0$は$Y^{0m}$が定数、$a=1$は$Y^{1m}$が$M^0$の関数で$M^1$と独立だから成り立つ。
+
+\textbf{違い。}$\E[Y^{1M^1}]=1/2$は共通である。$\E[Y^{1M^0}]$は、模型1では$\E[B]=1/2$、模型2では$Y^{1M^0}=Y^{1k}$（$k=M^0$）が常に$1$なので$1$である。$\mathrm{NIE}(1)$は模型1で$0$、模型2で$-1/2$になる。
+\end{proof}
+
+\noindent 模型2で破れているのは(H5)の$(a,a^*)=(1,0)$だけで、$(a,a^*)$の他の3通りは成り立つ（$(1,1)$は$Y^{1m}$が$M^0$の関数で$M^1$と独立だから）。媒介公式\cref{eq:12-med}の右辺は、2つの模型で観測の分布が同じなので同じ値（$\mathrm{NIE}=0$）になる。模型2では、その値が真の$-1/2$と違う。$A$と$M$を両方無作為化しても$\E[Y^{am}]$が分かるだけで、$M^0$の値と$Y^{1m}$の関係は分からない。$M^0$を知るには偽薬を与えるしかなく、そのとき$Y^{1m}$は観測されない。
+
+\noindent \textbf{言えること。}模型1と模型2から、自然な間接効果は(H5)なしでは\cref{def:07-ident}の意味で識別できない。(H5)は、世界をまたぐ独立を、測れない理由と一緒に置く仮定である。(H3)が破れる例（$M$と$Y$の測らない共通の原因）は\cref{enshu:12-B1}で計算する。
+
+\noindent\textbf{連続の$M$。}血圧のような連続の$M$では、和を条件つき分布についての積分に置き換えた式が使われる。条件つき密度の存在と、$Y^{am}$の$m$についての可測性が追加で要る。この冊子では証明しない\cite{pearl2001,imai2010,vanderweele2015}。\ \Inyou\quad 自然な効果の定義と識別の考え方は、RobinsとGreenland\cite{robinsgreenland1992}、Pearl\cite{pearl2001}にさかのぼる。
+
+% =====================================================
+\section{処置に影響される交絡と介入的な効果}\label{sec:12-L}
+
+血圧と改善の両方に効くもの、たとえば薬の副作用で起こる運動量の変化$L$があるとする。$L$は処置の後に決まる。$L$を調整しないと(H3)が破れ、調整しようとすると、$L$は処置の世界ごとに違う値$L^a$をとる。$L^0$と$L^1$が違うので、条件に$L$を足して(H5)をそのまま置くことはできない。次の例は、乱れが互いに独立な構造方程式でも同じことを示す。
+
+\begin{meidai}[処置に影響される交絡があると決まらない]\label[meidai]{prop:12-L}
+$A$が無作為で、乱れが独立な構造方程式の模型のうちに、観測の分布$(A,L,M,Y)$も$A,M,L$への介入の結果もすべて一致し、$\mathrm{NDE}(0)$の符号が違う2つがある。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$L,M,Y$は2値とする。$V,W$を$(0,1)$の一様乱数、$A$を公平なコイン、3つは独立とする。$M^{al}=\ind\{W\le q(l)\}$（$q(l)=1/4+l/2$。$A$の直接の矢印はない）、$Y^{alm}=lm$。$L$は、模型1では$L^0=\ind\{V\le1/4\}$、$L^1=\ind\{V\le1/2\}$、模型2では$L^0=\ind\{V\le1/4\}$、$L^1=\ind\{V>1/2\}$とする。$\Prob(L^0=1)=1/4$、$\Prob(L^1=1)=1/2$は共通だが、$\Prob(L^0=L^1=1)$は模型1で$1/4$、模型2で$0$である。
+
+観測されるのは$L=L^A$、$M=M^{AL}$、$Y=LM$で、$L^a$の周辺分布と$q$しか使わないので、分布は同じである。介入の結果も同様である。正値性は$\Prob(M=m\mid A,L)$が$1/4$か$3/4$で成り立つ。
+\[
+M^a=M^{aL^a},\qquad\E[Y^{1M^{a^*}}]=\E[L^1M^{a^*}]=\E\bigl[L^1\,q(L^{a^*})\bigr]
+\]
+（$Y^{1M^{a^*}}$は$L=L^1$のまま$M$だけを$M^{a^*}$にした値で、$W$は$V$と独立）。$\E[Y^{1M^1}]=\tfrac12\cdot\tfrac34=\tfrac38$、$\E[Y^{0M^0}]=\tfrac14\cdot\tfrac34=\tfrac3{16}$は共通である。$\E[Y^{1M^0}]=\tfrac14\Prob(L^1=1)+\tfrac12\Prob(L^0=L^1=1)$は模型1で$\tfrac14$、模型2で$\tfrac18$。したがって$\mathrm{NDE}(0)=\E[Y^{1M^0}]-\E[Y^{0M^0}]$は模型1で$+\tfrac1{16}$、模型2で$-\tfrac1{16}$になる。$\mathrm{NIE}(1)$は$\tfrac18$と$\tfrac14$である。
+\end{proof}
+
+\noindent 違いは$L^0$と$L^1$の同時の動き方から来る。これは1人につき片方の世界しか見えないので、どんなデータからも分からない。\cref{fig:12-dag}の右の図に当たる。
+
+\subsection*{介入的な効果}
+各人の$M^{a^*}$を使う代わりに、同じ$X$をもつ人の$M^{a^*}$の分布から、値を無作為に引いて与えることを考える。これを\emphx{介入的な}（interventional）効果という\cite{vanderweelevr2014}。
+\begin{equation}\label{eq:12-psiI}
+\psi^{\mathrm I}(a,a^*)=\E\Bigl[\sum_m\E[Y^{am}\mid X]\,\Prob(M^{a^*}=m\mid X)\Bigr].
+\end{equation}
+直接の分は$\psi^{\mathrm I}(1,0)-\psi^{\mathrm I}(0,0)$、間接の分は$\psi^{\mathrm I}(1,1)-\psi^{\mathrm I}(1,0)$である。どれも、実際に行える種類の介入（$M$の値を分布に従って割り付ける）の平均で、個人の$M^{a^*}$と$Y^{am}$の関係を使わない。
+
+\begin{meidai}[介入的な効果の識別]\label[meidai]{prop:12-inter}
+(G1) $A=a$かつ$M=m$なら$Y=Y^{am}$、$A=a$なら$M=M^a$（干渉なし、介入の版は1つ）。(G2) $Y^{am}\indep A\mid X$、$M^a\indep A\mid X$。(G3) $A=a$の上で$Y^{am}\indep\ind\{M=m\}\mid X,L$。(G4) $\pi_a(X)>0$、$\Prob(M=m\mid A=a,L,X)>0$（a.s.）。(G5) $\E\abs{Y^{am}}<\infty$。$L$は有限個の値をとるとする。このとき
+\begin{equation}\label{eq:12-ident-I}
+\psi^{\mathrm I}(a,a^*)=\E\Bigl[\sum_{m,l}\mu(a,l,m,X)\,\Prob(L=l\mid a,X)\,\Prob(M=m\mid a^*,X)\Bigr].
+\end{equation}
+ここで$\mu(a,l,m,x)=\E[Y\mid A=a,L=l,M=m,X=x]$で、$\Prob(L=l\mid a,X)=0$の項は$0$とする。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$A_0=A$、$A_1=M$、$L_0=X$、$L_1=L$、$T=1$、目標の列$(a,m)$として\cref{thm:10-gformula}を使う。仮定を確かめる。同定理の(H1)は(G1)、(H2)は$t=0$で$Y^{am}\indep A\mid X$（(G2)）、$t=1$は$A=a$の上の(G3)、(H3)は(G4)、(H4)は(G5)である。$A_1=M$は有限個の値をとる。同定理の(a)の$t=0$から$q_0(X)=\E[Y^{am}\mid X]$である。\cref{eq:10-q}より$q_1=\mu(a,L,m,X)$、$q_0(X)=\E[q_1\mid X,A=a]$で、$L$は有限個の値なので
+\[
+\E[Y^{am}\mid X]=\sum_l\mu(a,l,m,X)\Prob(L=l\mid a,X).
+\]
+(G2)の$M^{a^*}\indep A\mid X$、(G1)、(G4)から、\cref{thm:12-med}の証明の(2)と同じく$\Prob(M^{a^*}=m\mid X)=\Prob(M=m\mid a^*,X)$。\cref{eq:12-psiI}に代入する。
+\end{proof}
+
+\noindent (G3)の独立は1つの世界の中の条件で、(H5)のような世界をまたぐ条件を使わない。\cref{thm:12-med}の仮定が成り立ち$L$がないときは、\cref{thm:12-med}の証明の(1)より$\E[Y^{aM^{a^*}}]=\psi^{\mathrm I}(a,a^*)$で、自然な効果と一致する。$L$があるときは、介入的な効果を足しても\emphx{総効果にならないことがある}。\cref{prop:12-L}の数値（どちらの模型でも同じ）では$\Prob(M^0=1)=3/8$、$\Prob(M^1=1)=1/2$、$Y^{am}=L^am$より
+\[
+\psi^{\mathrm I}(1,1)=\tfrac14,\quad\psi^{\mathrm I}(1,0)=\tfrac3{16},\quad\psi^{\mathrm I}(0,0)=\tfrac3{32}.
+\]
+直接の分$3/32$と間接の分$1/16$の和は$5/32$で、総効果$3/16$と違う。$\psi^{\mathrm I}(a,a)$は、$M$を個人の状態と切り離して引き直すので、$\E[Y^a]$ではない（$\psi^{\mathrm I}(1,1)=1/4$、$\E[Y^1]=3/8$）。$L$と$M$の関係が、引き直しで失われるためである。
+
+% =====================================================
+\section{回帰で求める：積の方法と差の方法}\label{sec:12-product}
+
+\subsection*{2つの方法は同じ最小二乗法なら一致する}
+古くからの手順は、回帰を2本か3本当てはめる。\emphx{差の方法}は、$Y$を$(1,A,X)$に回帰した$A$の係数$\hat\tau$から、$M$を足した回帰の$A$の係数$\hat\theta_1$を引いた値を間接の分とする。\emphx{積の方法}は、$M$を$(1,A,X)$に回帰した係数$\hat\beta_1$と、$Y$の回帰の$M$の係数$\hat\theta_2$の積$\hat\beta_1\hat\theta_2$を使う\cite{sobel1982}。
+
+\begin{meidai}[2つの方法の恒等式]\label[meidai]{prop:12-ols}
+(H1) 同じ$n$人の表で、$W$は定数項・$A$・$X$を列にもつ$n\times k$行列、$M$は長さ$n$の列とし、$[W,M]$は列が1次独立とする。(H2) 3本の回帰はすべて通常の最小二乗法である。このとき
+\[
+\hat\tau=\hat\theta_1+\hat\beta_1\hat\theta_2.
+\]
+\ \Shoumei
+\end{meidai}
+\begin{proof}
+長い回帰の当てはめを$Y=W\hat\gamma+M\hat\theta_2+e$とする。(H2)の正規方程式から$W\transp e=0$である。(H1)より$W\transp W$は正則なので、短い回帰の係数は
+\[
+(W\transp W)^{-1}W\transp Y=\hat\gamma+(W\transp W)^{-1}W\transp M\,\hat\theta_2+(W\transp W)^{-1}W\transp e.
+\]
+最後の項は$0$で、$(W\transp W)^{-1}W\transp M$は$M$を$W$に回帰した係数である。$A$の成分を読めばよい。
+\end{proof}
+
+\noindent これは標本を表す数の間の代数の恒等式で、モデルが正しいかどうかによらない。最小の例として、$(A,M,Y)$が$(0,0,1),(0,2,4),(1,2,5),(1,4,8)$の4人をとる。$\hat\beta_1=3-1=2$、群の中の傾きから$\hat\theta_2=1.5$、$\hat\theta_1=(6.5-2.5)-1.5\times2=1$、$\hat\tau=6.5-2.5=4=1+2\times1.5$。一方、条件を1つでも崩すと一致しない。たとえば$M$の回帰だけ別の人の集まりを使う、$X$を片方の回帰にだけ入れる、などである。
+
+\subsection*{交互作用があるとき}
+
+\begin{meidai}[交互作用のある線形モデル]\label[meidai]{prop:12-inter-linear}
+\cref{thm:12-med}の(H1)から(H7)に加え、次を仮定する。(L1) $\mu(a,m,x)=\theta_0+\theta_1a+\theta_2m+\theta_3am+\theta_4\transp x$。(L2) $\E[M\mid A=a,X]=\beta_0+\beta_1a+\beta_2\transp X$。(L3) $X$は可積分。このとき
+\begin{gather*}
+\mathrm{NDE}(0)=\theta_1+\theta_3(\beta_0+\beta_2\transp\E X),\qquad\mathrm{NIE}(1)=(\theta_2+\theta_3)\beta_1.
+\end{gather*}
+\end{meidai}
+\begin{proof}
+(L1)は$m$の1次式なので、$\sum_m\mu(a,m,X)p(m\mid a^*,X)$は$m$を$\E[M\mid a^*,X]$に置き換えた値である。(L2)、(L3)を入れて期待値をとると
+\[
+\E[Y^{aM^{a^*}}]=\theta_0+\theta_1a+(\theta_2+\theta_3a)(\beta_0+\beta_1a^*+\beta_2\transp\E X)+\theta_4\transp\E X.
+\]
+$(a,a^*)=(1,0),(0,0),(1,1)$の差をとる。
+\end{proof}
+
+\noindent \cref{reidai:12-inter}は$\theta=(0.1,0.1,0.2,0.4)$、$\beta=(0.2,0.4)$の場合で、$\mathrm{NDE}(0)=0.1+0.4\times0.2=0.18$、$\mathrm{NIE}(1)=(0.2+0.4)\times0.4=0.24$と一致する。$\theta_3=0$なら、直接は$\theta_1$、間接は$\theta_2\beta_1$で、\cref{prop:12-ols}により最小二乗の推定値の上でも$\hat\tau=$直接$+$間接となる。
+
+\subsection*{ロジスティックモデルでは2つの方法は一致しない}
+$Y$が2値で、対数オッズの回帰に差の方法を使うと、媒介と無関係な理由で差が出る。
+
+\begin{reidai}[媒介がないのに差が出る]\label[reidai]{reidai:12-logit}
+$A$は無作為で、$M$は$A$と独立（$A$は$M$を動かさない）、$\Prob(M=1)=0.5$。$\logit\Prob(Y=1\mid A=a,M=m)=-1.5+1.5a+3m$とする。$M$を入れた回帰と入れない回帰の$A$の係数を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:12-logit}
+付表より$e^{1.5}=4.4817$、$e^3=20.086$なので、確率は$(a,m)=(0,0),(0,1),(1,0),(1,1)$で$0.1824,0.8176,0.5,0.9526$（\cref{reidai:07-or}と同じ値）。$M$を入れたモデルの$A$の係数は$1.5$である。$M$を入れないと$\Prob(Y=1\mid A=1)=(0.5+0.9526)/2=0.7263$、$\Prob(Y=1\mid A=0)=0.5$で、対数オッズ比は$\log(0.7263/0.2737)=\log2.654\approx0.976$（付表より$\log_{10}2.654\approx0.4239$、$2.3026$倍）。差の方法の「間接の分」は$0.976-1.5=-0.524$である。ところが$A$は$M$を動かさないので$\hat\beta_1$の極限は$0$で、積の方法は$0$、自然な間接効果も$0$である。
+\end{kaitou}
+
+\noindent 理由は、オッズ比が併合できないこと（\cref{sec:07-collapse}、第1分冊第4章の定理4.5と例題4.1）である。共通の原因がなくても、強く結果に効く変数を入れると係数は大きくなる。確率の差の尺度では、同じ例で総効果$0.226$がすべて直接の分になる。
+
+\subsection*{間接効果の推定と区間}
+積の推定量$\hat\beta_1\hat\theta_2$の分布は、2つの係数がどちらも$0$の近くでは正規に近づかない。$A$を2値とし、次の場合で正確な極限を求める。
+
+\begin{teiri}[積の推定量の極限]\label[teiri]{thm:12-sobel}
+(P1) $(A_i,M_i,Y_i)$は独立同分布で、$0<p=\Prob(A=1)<1$。(P2) $M=\beta_0+\beta_1A+\eta$、$\E[\eta\mid A]=0$、$\E[\eta^2\mid A]=\sigma_\eta^2>0$。(P3) $Y=\theta_0+\theta_1A+\theta_2M+\varepsilon$、$\E[\varepsilon\mid A,M]=0$、$\E[\varepsilon^2\mid A,M]=\sigma_\varepsilon^2>0$。$\hat\beta_1,\hat\theta_2$を最小二乗推定量、$\mathrm{se}_1,\mathrm{se}_2$を通常の標準誤差とし、
+\[
+z=\frac{\hat\beta_1\hat\theta_2}{\sqrt{\hat\theta_2^2\,\mathrm{se}_1^2+\hat\beta_1^2\,\mathrm{se}_2^2}}
+\]
+とおく（デルタ法の標準誤差。$z$による検定はソベルの検定と呼ばれる）。$n\to\infty$で次が成り立つ。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $\sqrt n(\hat\beta_1-\beta_1,\hat\theta_2-\theta_2)\xrightarrow{d}\Normal(0,\mathrm{diag}(v_1,v_2))$、$v_1=\dfrac{\sigma_\eta^2}{p(1-p)}$、$v_2=\dfrac{\sigma_\varepsilon^2}{\sigma_\eta^2}$。
+\item $(\beta_1,\theta_2)\ne(0,0)$なら、$\sqrt n(\hat\beta_1\hat\theta_2-\beta_1\theta_2)\xrightarrow{d}\Normal(0,\theta_2^2v_1+\beta_1^2v_2)$で、標準誤差で割った$(\hat\beta_1\hat\theta_2-\beta_1\theta_2)/\sqrt{\hat\theta_2^2\mathrm{se}_1^2+\hat\beta_1^2\mathrm{se}_2^2}\xrightarrow{d}\Normal(0,1)$。
+\item $\beta_1=\theta_2=0$なら、$z\xrightarrow{d}\Normal(0,1/4)$で、$n\hat\beta_1\hat\theta_2$は2つの独立な正規の積に法則収束する。\ \Shoumei
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+(a) 群の人数を$n_a$とする。$n_a/n\to$正の定数（a.s.）なので、以下は$n_0,n_1\ge2$の事象の上で考える。$(1,A)$への回帰は群の平均を当てはめるから、$\hat\beta_1=\beta_1+\bar\eta_1-\bar\eta_0$。$\hat p=n_1/n$として$\sqrt n(\hat\beta_1-\beta_1)=n^{-1/2}\sum_i\{A_i/\hat p-(1-A_i)/(1-\hat p)\}\eta_i$で、$\hat p\to p$と$n^{-1/2}\sum A_i\eta_i=O_{\Prob}(1)$（(K2)）により$\hat p$を$p$に置き換えても差は$0$に確率収束する。置き換えた項は$\varphi_1=(A-p)\eta/\{p(1-p)\}$の平均の$\sqrt n$倍である。
+
+$M$の$(1,A)$への回帰の残差は$\hat r_i=\eta_i-\bar\eta_{A_i}$である。$\hat r$は$(1,A)$に直交するので、\cref{prop:12-ols}と同じ計算で$\hat\theta_2=\sum\hat r_iY_i/\sum\hat r_i^2$、(P3)を入れて$\hat\theta_2-\theta_2=\sum\hat r_i\varepsilon_i/\sum\hat r_i^2$。分子は$\sum\eta_i\varepsilon_i-\sum_an_a\bar\eta_a\bar\varepsilon_a$で、$\sqrt{n_a}\bar\eta_a$、$\sqrt{n_a}\bar\varepsilon_a$は$O_{\Prob}(1)$だから、第2項は$\sqrt n$で割ると$0$に確率収束する。分母の$1/n$倍は$n^{-1}\sum\eta_i^2-\sum_a(n_a/n)\bar\eta_a^2\to\sigma_\eta^2$。
+
+ベクトル$(\varphi_1,\eta\varepsilon/\sigma_\eta^2)$は平均$0$で、2次の積率が有限（(P2)(P3)より$\E[\eta^2\varepsilon^2]=\sigma_\varepsilon^2\sigma_\eta^2$。$\eta$は$(A,M)$の関数）。分散は$v_1,v_2$で、共分散は$\E[(A-p)\eta^2\varepsilon]=\E[(A-p)\eta^2\E[\varepsilon\mid A,M]]=0$から$0$である。(K2)の中心極限定理と(K3)で(a)を得る。
+
+(b)(c)の準備。残差の平均平方は$\sigma_\eta^2$、$\sigma_\varepsilon^2$に確率収束する（前者は上の分母。後者は係数の一致性と$\E[M^2]<\infty$から、当てはめの誤差の2乗の平均が$0$に収束する）。よって$n\,\mathrm{se}_1^2\to v_1$、$n\,\mathrm{se}_2^2\to v_2$。
+(b) 積の差は$\hat\beta_1\hat\theta_2-\beta_1\theta_2=\theta_2(\hat\beta_1-\beta_1)+\beta_1(\hat\theta_2-\theta_2)+(\hat\beta_1-\beta_1)(\hat\theta_2-\theta_2)$で、最後の項の$\sqrt n$倍は$0$に確率収束する。(a)と(K3)から。分散$\theta_2^2v_1+\beta_1^2v_2>0$を、$n$倍した標準誤差の2乗が推定する。
+(c) $T_1=\hat\beta_1/\mathrm{se}_1$、$T_2=\hat\theta_2/\mathrm{se}_2$は(a)と(K3)より独立な標準正規$(Z_1,Z_2)$に法則収束する。分子と分母を$\mathrm{se}_1\mathrm{se}_2$で割ると$z=g(T_1,T_2)$、$g(s,t)=st/\sqrt{s^2+t^2}$（$g(0,0)=0$）。$\abs{g}\le\min(\abs s,\abs t)$なので$g$は連続で、(K3)の連続写像定理より$z\xrightarrow{d}g(Z_1,Z_2)$。極座標$Z_1=R\cos\Theta$、$Z_2=R\sin\Theta$（$R$と$\Theta$は独立、$\Theta$は$(0,2\pi)$の一様）をとると$g=R\cos\Theta\sin\Theta=\tfrac12R\sin2\Theta$である。$2\Theta$の$2\pi$で割った余りも一様なので、$R\sin2\Theta$は$R\sin\Theta=Z_2$と同じ分布をもつ。よって$g\sim\Normal(0,1/4)$。$n\hat\beta_1\hat\theta_2$は(a)と(K3)から$\sqrt{v_1v_2}\,Z_1Z_2$に法則収束する。
+\end{proof}
+
+\noindent (b)では、$\beta_1$と$\theta_2$の一方が$0$でも正規近似が成り立つ。両方が$0$の点だけが別で、そこでは$\abs z>1.96$となる確率の極限が$\Prob(\abs{Z}>3.92)\approx0.00009$（付表より$\Prob(Z>3.92)\approx0.000044$）である。名目5\%の検定がほぼ棄却せず、名目95\%の区間はほぼ常に$0$を含む。水準が下がる代わりに、小さい効果の検出力を失う。「$\beta_1=0$の検定と$\theta_2=0$の検定が両方有意」とする同時有意の判定は、両方$0$なら極限の水準が$\alpha^2$、片方だけ$0$なら$\alpha$で、帰無仮説$\beta_1\theta_2=0$のどの点でも$\alpha$以下である（点ごとの主張で、一様な水準は示していない）。
+
+区間の作り方としては、ブートストラップの分位点や、積の分布を使う方法がよく使われ、模擬実験の比較がある\cite{mackinnon2004}。\ \Inyou\quad ただし原点の点で正しく働くと考えてはいけない。\Keishiki\ 再標本の係数を$\sqrt n\hat\beta_1^*=\sqrt n\hat\beta_1+a_n$、$\sqrt n\hat\theta_2^*=\sqrt n\hat\theta_2+b_n$と書くと、$n(\hat\beta_1^*\hat\theta_2^*-\hat\beta_1\hat\theta_2)=a_n\sqrt n\hat\theta_2+b_n\sqrt n\hat\beta_1+a_nb_n$で、原点では$\sqrt n\hat\beta_1$、$\sqrt n\hat\theta_2$がばらつきの消えない値に法則収束するため、再標本の分布は標本ごとに変わり、$Z_1Z_2$の分布にならないと見込まれる。これは条件つきの極限を確かめていない導出である。
+
+% =====================================================
+\section{未測定交絡の感度分析}\label{sec:12-sens}
+
+第7章から第11章の方法は、測らない共通の原因がないか、別の道があると仮定した。観察研究では、その仮定が正しいかを誰も確かめられない。そこで問いを変える。測らない$U$がどれだけ強ければ、観察した関連が全部、交絡で説明できるか。
+
+\subsection*{偏り因子}
+まず層$X=x$を1つ固定する。以下の確率はすべて$X=x$の下で、$U$は有限個の値$u$をとる。$\pi=\Prob(A=1)$、$q_a(u)=\Prob(U=u\mid A=a)$、$p_a(u)=\Prob(Y=1\mid A=a,U=u)$とおく。
+
+\begin{teigi}[関連の強さ]\label[teigi]{def:12-ab}
+層$X=x$の中で、次のように定める。
+\[
+a_U=\max_u\frac{q_1(u)}{q_0(u)},\qquad b_U=\max_{a\in\{0,1\}}\frac{\max_up_a(u)}{\min_up_a(u)}.
+\]
+$a_U$は、$U$の値ごとの\emph{処置群と対照群の割合の比}の最大である。$b_U$は、各処置群の中の、\emph{$U$の値による結果の確率の最大と最小の比}の大きいほうである。$H(a_U,b_U)=a_Ub_U/(a_U+b_U-1)$を偏り因子という。
+\end{teigi}
+
+\noindent $q_0,q_1$はどちらも和が$1$なので$a_U\ge1$、また$b_U\ge1$。$a_U=1$なら$U$は処置と無関係、$b_U=1$なら$U$は結果と無関係で、どちらでも$H=1$である。
+
+観測するリスク比は$\mathrm{RR}^{\mathrm{obs}}=\Prob(Y=1\mid A=1)/\Prob(Y=1\mid A=0)$、知りたいのは$\mathrm{RR}^{\mathrm{true}}=\Prob(Y^1=1)/\Prob(Y^0=1)$（層の全員を治療する場合としない場合の比）である。
+
+\begin{teiri}[偏り因子の不等式]\label[teiri]{thm:12-bias}
+次を仮定する。(U1) 因果一致性$Y=Y^A$。(U2) $Y^a\indep A\mid U$（$X=x$の下）。(U3) $0<\pi<1$で、$\Prob(U=u)>0$のすべての$u$で$q_0(u),q_1(u)>0$。(U4) $U$は有限個の値をとり、$p_a(u)>0$。このとき
+\[
+\frac{\mathrm{RR}^{\mathrm{obs}}}{\mathrm{RR}^{\mathrm{true}}}\le H(a_U,b_U).
+\]
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+(U1)(U2)(U3)より$\Prob(Y^a=1\mid U=u)=p_a(u)$で、$\Prob(Y^a=1)=\sum_up_a(u)w(u)$、$w(u)=\Prob(U=u)=\pi q_1(u)+(1-\pi)q_0(u)$である。一方$\Prob(Y=1\mid A=a)=\sum_up_a(u)q_a(u)$。$r_a=\sum p_aq_1/\sum p_aq_0$とおくと（(U4)より分母は正）、
+\[
+\frac{\mathrm{RR}^{\mathrm{obs}}}{\mathrm{RR}^{\mathrm{true}}}
+=\frac{\sum p_1q_1}{\sum p_1w}\cdot\frac{\sum p_0w}{\sum p_0q_0}
+=\frac{r_1}{\pi r_1+1-\pi}\cdot(\pi r_0+1-\pi).
+\]
+
+\textbf{$r_a\le H$。}$p_a$を$\min_up_a(u)$で割っても$r_a$は変わらないから、$c=p_a/\min p_a-1$は$0\le c\le b_U-1$をみたす。$\E_j c=\sum_uc(u)q_j(u)$とおくと$r_a=(1+\E_1c)/(1+\E_0c)$。$q_1\le a_Uq_0$より$\E_1c\le a_U\E_0c$、また$\E_1c\le b_U-1$。$t=\E_0c\ge0$として
+\[
+r_a\le\frac{1+\min(a_Ut,\;b_U-1)}{1+t}.
+\]
+$t\le(b_U-1)/a_U$では右辺は$(1+a_Ut)/(1+t)$で、$a_U\ge1$なので増加する。$t>(b_U-1)/a_U$では$b_U/(1+t)$で減少する。最大は$t=(b_U-1)/a_U$で$b_U/(1+(b_U-1)/a_U)=H$。
+
+\textbf{まとめ。}$(\pi r_0+1-\pi)$は$r_0$の増加関数なので$r_0\le H$で上から抑えられる。$r/(\pi r+1-\pi)$も$r$の増加関数（微分は$(1-\pi)/(\pi r+1-\pi)^2>0$）なので$r_1\le H$で抑えられる。積は$\dfrac{H}{\pi H+1-\pi}(\pi H+1-\pi)=H$以下である。
+\end{proof}
+
+\noindent 依存：有限和の計算だけ。使われる場所：\cref{thm:12-evalue,prop:12-marg}。この不等式はDingとVanderWeele\cite{dingvanderweele2016}による。$U$の分布や$U$と$A$の交互作用の形は仮定していない。一方、(U2)、つまりこの$U$と$X$で交絡がすべて説明できることは仮定している。$a_U,b_U$は、その$U$についての値である。
+
+\subsection*{E値}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.55\linewidth,height=0.42\linewidth,xlabel={$a_U$},ylabel={$b_U$},
+  xmin=1,xmax=10,ymin=1,ymax=10,axis on top,legend pos=north east,legend style={font=\footnotesize}]
+\addplot[name path=c,thick,bkblue,domain=2.1:10,samples=80]{2*(x-1)/(x-2)};
+\addlegendentry{$H=2$}
+\path[name path=top] (axis cs:2.1,10)--(axis cs:10,10);
+\addplot[bkblue!12] fill between[of=c and top,soft clip={domain=2.25:10}];
+\addplot[only marks,mark=*,bkred] coordinates {(3.414,3.414)};
+\addplot[only marks,mark=square*,bkorange] coordinates {(2.417,7)};
+\addplot[dashed,bkgray,domain=1:10]{x};
+\node[font=\footnotesize,anchor=west] at (axis cs:3.6,3.8) {$a_U=b_U=E(2)$};
+\end{axis}
+\end{tikzpicture}
+\caption{$\mathrm{RR}^{\mathrm{obs}}=2$を$\mathrm{RR}^{\mathrm{true}}=1$で説明できる$(a_U,b_U)$は、曲線$H(a_U,b_U)=2$の上側（影の部分）にある。丸は両方が同じ大きさの点、四角は一方がE値より小さい例。}\label{fig:12-eval}
+\end{figure}
+
+真の効果がない（$\mathrm{RR}^{\mathrm{true}}\le1$）なら、\cref{thm:12-bias}より$\mathrm{RR}^{\mathrm{obs}}\le H(a_U,b_U)$が必要である。観測値$R=\mathrm{RR}^{\mathrm{obs}}>1$に対し、これを満たす最も弱い交絡を求める。
+
+\begin{teiri}[E値の意味]\label[teiri]{thm:12-evalue}
+$R>1$、$E(R)=R+\sqrt{R(R-1)}$とする。$a_U,b_U\ge1$について次が成り立つ。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $H(a_U,b_U)\ge R$なら、$\max(a_U,b_U)\ge E(R)$。
+\item $H(a_U,b_U)\ge R$なら、$a_U\ge R$かつ$b_U\ge R$。
+\item $a_U=b_U=E(R)$で$H=R$。したがって$E(R)$は、$H\ge R$をみたす$(a_U,b_U)$についての$\max(a_U,b_U)$の最小値である。\ \Shoumei
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+$\partial H/\partial a_U=b_U(b_U-1)/(a_U+b_U-1)^2\ge0$で、$b_U$についても同じだから、$H$は両方の変数の増加関数である。$m=\max(a_U,b_U)$なら$H\le H(m,m)=m^2/(2m-1)$。$H\ge R$なら$m^2-2Rm+R\ge0$で、根は$R\pm\sqrt{R(R-1)}$。小さい根は$1$以下（$(R-1)^2\le R(R-1)$）で、$m=1$では$H=1<R$だから$m>1$、よって$m\ge E(R)$。これで(a)と(c)が出る。(b)は$H\le a_U$（$a_Ub_U\le a_U(a_U+b_U-1)$は$a_U\ge1$から）と、同じく$H\le b_U$による。
+\end{proof}
+
+\noindent 依存：\cref{thm:12-bias}。E値はVanderWeeleとDing\cite{vanderweeleding2017}が提案した。\emphx{E値は「$a_U$と$b_U$の両方がこの値以上」という最小値ではない}。必要なのは、少なくとも一方が$E(R)$以上で、両方が$R$以上である。$R=2$なら$E=2+\sqrt2\approx3.41$だが、$a_U\approx2.42$でも$b_U=7$なら説明できる。実際、層の中で$q_0=(0.6,0.4)$、$q_1=(1/30,29/30)$、$p_0=p_1=(0.1,0.7)$（$U$の2値の順、$\pi$は任意）とすると、$\mathrm{RR}^{\mathrm{true}}=1$（$p_0=p_1$）、$\mathrm{RR}^{\mathrm{obs}}=0.68/0.34=2$、$a_U=29/12$、$b_U=7$である。(U1)から(U4)は、$Y^a$を$A$と独立に$U$から作れば成り立つ。
+
+\noindent\textbf{上限はほぼ届く。}$a_U,b_U\ge1$を与え、$q_0=(1-1/a_U,1/a_U)$、$q_1=(\delta,1-\delta)$、$p_0=p_1=k(1,b_U)$（$kb_U\le1$）とする。$\delta\downarrow0$で$\mathrm{RR}^{\mathrm{true}}=1$、$\mathrm{RR}^{\mathrm{obs}}\to H$となる（$a_U>1$の場合。$a_U=1$では$H=1$）。したがって、$a_U=b_U=E(R)$に近い交絡は、実際に観測の比$R$を作れるが、$q_1(u)>0$（正値性）を保つ限り$H=R$には届かない（\cref{enshu:12-C2}）。
+
+\noindent\textbf{区間の端。}下側信頼限界$L>1$についても、$E(L)$を報告する。$L\le\mathrm{RR}^{\mathrm{obs}}$が成り立つ事象の上で、$H(a_U,b_U)<L$の$U$では$\mathrm{RR}^{\mathrm{true}}\ge\mathrm{RR}^{\mathrm{obs}}/H>1$である。区間が$1$を含むときは、区間の端のE値は$1$とする（交絡がなくても、データは「効果なし」を否定できていない）。
+
+\noindent\textbf{$1$より小さいリスク比。}$\mathrm{RR}^{\mathrm{obs}}<1$では処置の$0$と$1$を入れ替える。このとき$a_U$は$\max_uq_0(u)/q_1(u)$に変わり、E値は$E(1/\mathrm{RR}^{\mathrm{obs}})$である。
+
+\begin{reidai}[E値を手で求める]\label[reidai]{reidai:12-evalue}
+観測のリスク比が$2.0$、95\%信頼区間が$[1.5,2.7]$である。点推定と下限のE値を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:12-evalue}
+$E(2)=2+\sqrt{2\times1}=2+1.414=3.41$。$E(1.5)=1.5+\sqrt{0.75}=1.5+0.866=2.37$。点推定を消すには、処置と$U$、$U$と結果の関連の少なくとも一方が$3.41$倍以上で、両方が$2$倍以上の$U$が要る。下限を$1$まで下げるには、一方が$2.37$倍以上で両方が$1.5$倍以上の$U$が要る。測った共変量$X$をそろえた後の関連の話で、$X$が調整した分は含まない。
+\end{kaitou}
+
+\begin{warnbox}[E値が大きいことは交絡がない証拠ではない]
+E値は、観察した関連を消すために必要な交絡の強さを言うだけで、その強さの$U$が実際にあるかは何も言わない。選択の偏り、測定の誤差、偶然の偏りも扱っていない。
+\end{warnbox}
+
+\subsection*{層が複数あるとき}
+\cref{thm:12-bias}は層ごとの主張である。$a_U,b_U$を全層の最大にしても、\emph{全体で標準化した}比にはそのまま使えない。
+
+\begin{meidai}[全体の比に使える場合]\label[meidai]{prop:12-marg}
+$X$の各値$x$で\cref{thm:12-bias}の(U1)--(U4)が成り立ち、$a_U,b_U$の上限を$\bar a,\bar b$、$\bar H=H(\bar a,\bar b)$とする。$\mu_a(x)=\Prob(Y=1\mid A=a,X=x)$とおく。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item 層ごとの真のリスク比が、どの層でも同じ値$\tau$なら、$\E\mu_1(X)/\E\mu_0(X)\le\bar H\tau$。
+\item 一般には、処置を受けた人の分布で標準化すると、$\E[\mu_1(X)\mid A=1]/\E[\mu_0(X)\mid A=1]$は、対応する真の比の$\bar H$倍以下である。
+\end{enumerate}
+\end{meidai}
+\begin{proof}
+(a) $t_a(x)=\Prob(Y^a=1\mid x)$とおくと$t_1=\tau t_0$で、真の比は$\E t_1/\E t_0=\tau$。\cref{thm:12-bias}と$H$の単調性（\cref{thm:12-evalue}の証明）から$\mu_1(x)\le\bar H\tau\mu_0(x)$で、期待値をとる。(b) 証明の中の$r_0(x)$を使うと、処置を受けた人の分布で、$Y^0$の真の平均は（(U2)より）$\E[\sum_up_0(u,X)q_1(u\mid X)\mid A=1]=\E[r_0(X)\mu_0(X)\mid A=1]\le\bar H\,\E[\mu_0(X)\mid A=1]$。分子は観測どおりなので結論が出る。
+\end{proof}
+
+\noindent \textbf{反例（全体で標準化した比）。}$X$は半々の2層で、両層とも$q_0=(0.5,0.5)$、$q_1=(0.1,0.9)$。層1は$\pi=0.1$、$p_1=(0.2,0.4)$、$p_0=(0.01,0.02)$、層2は$\pi=0.9$、$p_1=(0.01,0.02)$、$p_0=(0.2,0.4)$とする。どちらの層も$a_U=1.8$、$b_U=2$で$H=3.6/2.8=1.286$である。全体で標準化した観測の比は$0.399/0.315=1.267$、真の比は$0.327/0.387=0.843$で、観測$/$真は$1.50$となり$H$を超える。各層の比$\mathrm{RR}^{\mathrm{obs}}/\mathrm{RR}^{\mathrm{true}}$はどちらも$1.267<H$である。層ごとの真の比が大きく違う（$20$と$0.05$）ことが原因で、(a)の仮定を外している。
+
+\subsection*{オッズ比とハザード比}
+不等式はリスク比の主張である。オッズ比には、結果がまれなときに近似として使える。$p_0,p_1$を2つの群の結果の確率、$p_a\le\delta<1$とすると、$\mathrm{OR}=\mathrm{RR}\,(1-p_0)/(1-p_1)$なので$1-\delta\le\mathrm{OR}/\mathrm{RR}\le1/(1-\delta)$である。結果がまれでないと近似は崩れる。$p_1=0.9$、$p_0=0.5$なら$\mathrm{RR}=1.8$で$\mathrm{OR}=9$。$p_0=1-p_1$の対称な場合は$\sqrt{\mathrm{OR}}=\mathrm{RR}$だが、この例では$\sqrt9=3$で$\mathrm{RR}$と違う。まれでない結果には$\sqrt{\mathrm{OR}}$を使う提案があるが\cite{vanderweele2017}、条件つきの近似である。ハザード比についても換算の近似式が提案されている\cite{vanderweeleding2017}。この章では証明していない。\ \Inyou
+
+\subsection*{線形モデルでの書き落としと、指数傾斜との対応}\label{sec:12-linear}
+リスク比でなく平均の差を扱うなら、書き落とした変数の偏りは式で書ける。
+
+\begin{meidai}[書き落とした変数の偏り]\label[meidai]{prop:12-ovb}
+$Y,A,X,U$は2次の積率をもち、$W=(1,A,X\transp)\transp$で$\E[WW\transp]$は正則とする。$Y=\theta_W\transp W+\gamma U+\varepsilon$で$\E[\varepsilon W]=0$とする。$\delta=\E[WW\transp]^{-1}\E[WU]$（$U$を$W$に射影した係数）とおくと、$Y$を$W$だけに射影した係数は$\theta_W+\gamma\delta$である。とくに$A$の係数は$\theta_1+\gamma\delta_A$。\ \Shoumei
+\end{meidai}
+\begin{proof}
+射影の係数は$\E[WW\transp]^{-1}\E[WY]=\theta_W+\gamma\delta+\E[WW\transp]^{-1}\E[W\varepsilon]$で、最後は$0$。
+\end{proof}
+
+\noindent 標本の版は\cref{prop:12-ols}で$M$を$U$に読み替えたもので、$\hat\tau=\hat\theta_1+\hat\delta_A\hat\gamma$である。偏りは$\gamma$（$U$が$Y$を動かす強さ）と$\delta_A$（処置群で$U$がずれる大きさ）の積で、$\gamma=2$、$\delta_A=0.5$なら効果を$1$大きく見せる。これは射影の恒等式で、$\theta_1$を因果効果と読むには、$Y^a=\theta_0+\theta_1a+\dots+\gamma U+\varepsilon$という構造と$(X,U)$を与えた交換可能性が要る。
+
+\noindent\textbf{指数傾斜との対応。}第1分冊の選択モデルは、観測されない群の分布を、観測された群の分布の傾きとして書いた。因果では、$A=0$の人の$Y^1$が欠測である。因果一致性の下で、定理6.10の(H1)(H2)（$X=x$の下で、$\Prob(A=0\mid Y^1=y,x)=\mathrm{expit}(h+\gamma y)$）が成り立てば、$Y^1$の$A=0$の群の密度は$e^{\gamma y}f_1/M_1(\gamma)$である（$f_1$は$A=1$の群の$Y$の密度）。$f_1$が$\Normal(\mu_1,\sigma^2)$なら系6.13より平均は$\mu_1+\gamma\sigma^2$で、
+\[
+\E[Y^1\mid x]=\mu_1+\Prob(A=0\mid x)\,\gamma\sigma^2.
+\]
+$\gamma=0$が交換可能性にあたる。$\gamma$は、定理6.11が示すように、観測の分布からは決まらない。
+
+\begin{center}\small
+\begin{tabular}{@{}L{0.2\linewidth}L{0.28\linewidth}L{0.24\linewidth}L{0.18\linewidth}@{}}
+\toprule
+方法 & 感度の母数 & 追加の仮定 & 出るもの\\
+\midrule
+偏り因子・E値 & $a_U,b_U$（比の最大） & $U$で交換可能（分布の形は自由） & 比の下界、必要な強さ\\
+書き落としの式 & $\gamma$、$\delta_A$ & $Y$の線形の構造 & 差の偏りの値\\
+指数傾斜 & $\gamma$ & 選択がロジスティック & 潜在結果の分布\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection*{負の対照}
+$A$が影響しないと分かっている結果$N$（\emphx{負の対照}、negative control）を測り、同じ解析で$A$との関連が出れば、$A$と$N$の共通の原因、つまり交絡や偏りの疑いがある\cite{lipsitch2010}。逆向きには言えない。関連がなくても、$N$が問題の$U$と無関係なら、$Y$の交絡は残る。どの$N$が$U$を共有するかは、知識で決める仮定である。
+
+% =====================================================
+\section{数値実験}\label{sec:12-sim}
+
+人工のデータで、媒介公式の飽和した推定（組ごとの割合を\cref{eq:12-med}に入れる）を調べた（\texttt{verify/sim\_ch12.py}。理論値と合格の基準は実行の前に書いた。シード$20261231$、各$2000$回）。(A) 仮定がすべて成り立つ模型：$X\sim\Be(0.5)$、$\Prob(A=1\mid X)=0.4+0.2X$、$\Prob(M=1\mid A,X)=0.2+0.4A+0.2X$、$\Prob(Y=1\mid A,M,X)=0.1+0.1A+0.2M+0.4AM+0.1X$、乱れは独立、$n=2000$人。真値は$\mathrm{NDE}(0)=0.22$、$\mathrm{NIE}(1)=0.24$。(B) \cref{thm:12-cross}の模型2（(H5)だけが破れる）、$n=2000$人。公式の極限は$\mathrm{NIE}=0$、真値は$-0.5$。(C) \cref{thm:12-sobel}の原点（$\beta_1=\theta_2=0$、$n=2000$人、$20000$回）。
+
+\begin{center}\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+量 & 理論の値 & 平均（モンテカルロ標準誤差） & 判定\\
+\midrule
+(A) NDE(0) & $0.22$ & $0.21980$（$0.00052$） & 合格\\
+(A) NIE(1) & $0.24$ & $0.23983$（$0.00039$） & 合格\\
+(B) NIEの公式の推定 & $0$（真値$-0.5$） & $0.00001$（$0.00002$） & 合格\\
+(C) $z$の分散 & $0.25$ & $0.2528$（$0.0025$） & 合格\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent 空の組が出て除いた反復は、どれも$0$件だった。(B)は、人数を増やしても$0$に集まり、真値$-0.5$とのずれは直らない。(C)で$\abs z>1.96$になったのは$20000$回のうち$0$回だった。理論の極限の確率$0.00009$では期待回数が約$1.8$回なので、これと矛盾しないが、まれな事象の回数なので細かくは比べられない。
+
+% =====================================================
+\section{使えない場面}\label{sec:12-limits}
+
+\begin{enumerate}
+\item \textbf{$M$と$Y$の共通の原因を測っていない。}$A$を無作為化していても、(H3)は守られない。
+\item \textbf{共通の原因が処置に影響される。}自然な効果は、世界をまたぐ追加の仮定がないと決まらない（\cref{prop:12-L}）。介入的な効果は別の問いで、総効果の分解にはならない。
+\item \textbf{$M$への介入が定まらない。}「血圧を下げる方法」が違えば$Y^{am}$が違う場合、(H1)が意味を持たない。
+\item \textbf{$M$の測定に誤差がある。}直接と間接の分け方がずれる。ずれの向きと大きさは誤差の仕組みによる（この章では扱っていない）。
+\item \textbf{処置や媒介変数が時間とともに変わる。}この章は1時点の場合で、\cref{ch:10}の時間依存の場合の媒介と感度分析は扱っていない。
+\item \textbf{生存時間や打ち切りがある。}ハザード比の併合できない性質があり、この章の式は使えない。
+\item \textbf{感度分析の範囲を超える偏り。}E値は交絡だけを、層ごとのリスク比について扱う。
+\end{enumerate}
+
+\begin{summarybox}
+\begin{itemize}
+\item 自然な効果は潜在結果$Y^{aM^{a^*}}$で定義し、総効果は2通りに分かれる。交互作用があると2通りの値が違う。
+\item 媒介公式は、因果一致性と合成、3つの交換可能性、異なる世界の独立(H5)、正値性、可積分性の下で成り立つ（\cref{thm:12-med}）。(H5)は$A,M$への実験でも確かめられない（\cref{thm:12-cross}）。
+\item 処置に影響される$L$があると自然な効果は決まらないことがある。介入的な効果は1つの世界の条件で識別されるが、足しても総効果にならないことがある（\cref{prop:12-inter}）。
+\item 同じ表の線形の最小二乗法では、差の方法と積の方法は厳密に一致する。ロジスティックでは一致しない。積の推定量は、係数が両方$0$のとき$z\to\Normal(0,1/4)$（独立同分布、回帰のモデルの下。\cref{thm:12-sobel}）。
+\item 層ごとのリスク比は、真の比の$H(a_U,b_U)$倍以下（(U1)--(U4)）。E値は$\max(a_U,b_U)$の最小値で、両方が$E$以上である必要はない。全体で標準化した比には、層で真の比が一定などの条件が要る。
+\end{itemize}
+訳語：媒介分析（mediation analysis）、自然な直接効果（natural direct effect）、自然な間接効果（natural indirect effect）、介入的な効果（interventional effect）、異なる世界の独立（cross-world independence）、感度分析（sensitivity analysis）、偏り因子（bounding factor）、E値（E-value）、負の対照（negative control）。
+\end{summarybox}
+
+\subsection*{第2分冊のまとめ：どの問いにどの方法を使うか}
+\begin{center}\small
+\begin{tabular}{@{}L{0.34\linewidth}L{0.12\linewidth}L{0.46\linewidth}@{}}
+\toprule
+問い & 章 & 鍵になる仮定と道具\\
+\midrule
+どの仮定で効果が決まるか & 7 & 交換可能性、正値性、有向グラフ、g-formula\\
+一時点の処置の効果を推定する & 8 & 傾向スコア、重み、標準化、層別\\
+効率よく、モデルの誤りに強く推定する & 9 & 有効影響関数、二重ロバスト、交差当てはめ\\
+時間とともに変わる処置 & 10 & 逐次交換可能性、g-formula、周辺構造モデル、g推定\\
+測らない交絡がある & 11 & 操作変数、差の差、回帰不連続、フロントドア\\
+効果の通り道、交絡の頑丈さ & 12 & 媒介公式、介入的な効果、偏り因子、E値\\
+\bottomrule
+\end{tabular}
+\end{center}
+\noindent どの章でも、識別の仮定はデータで確かめられない部分を持つ。推定の手法を変えても、識別の仮定は変わらない。
+
+% =====================================================
+\section{演習}\label{sec:12-ex}
+
+\begin{enshu}\label[enshu]{enshu:12-A1}\Nan{A}（目安10分。道具：\cref{kei:12-eff}）\quad
+$A$は無作為、$\Prob(M=1\mid A=0)=0.3$、$\Prob(M=1\mid A=1)=0.5$、$\mu(a,m)$は$(a,m)=(0,0),(0,1),(1,0),(1,1)$の順に$0.2,0.4,0.3,0.7$である。(H1)--(H7)を仮定し、$\mathrm{NDE}(0)+\mathrm{NIE}(1)$と$\mathrm{NDE}(1)+\mathrm{NIE}(0)$を求めよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:12-A2}\Nan{A}（目安10分。道具：\cref{thm:12-evalue}）\quad
+(a) 観測のリスク比$3.0$、95\%区間の下限$1.8$のE値を求めよ。(b) 観測のリスク比が$0.5$のときのE値を求め、$a_U$の定義がどう変わるかを述べよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:12-A3}\Nan{A}（目安10分。道具：\cref{prop:12-ols}）\quad
+同じ表で$\hat\theta_1=1.2$、$\hat\theta_2=0.5$、$\hat\beta_1=3.0$だった。$X$は3本の回帰にすべて入れた。$\hat\tau$と、総効果に占める積の割合を求めよ。$X$を$M$の回帰からだけ落とすと、この関係は一般にどうなるか。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:12-B1}\Nan{B}（目安30分。道具：\cref{thm:12-med}と直接の計算）\quad
+$A$は公平なコイン、$U$は公平なコイン（測らない）で独立。$\Prob(M^1=1\mid U=u)$は$u=0,1$で$1/2,1$、$\Prob(M^0=1\mid U=u)$は$0,1/2$。$M^0,M^1$は$U$を与えて独立で、$Y^{am}=U$とする。自然な間接効果の真値と、媒介公式の右辺の値を求め、どの仮定が破れたかを述べよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:12-B2}\Nan{B}（目安30分。道具：\cref{eq:12-psiI}）\quad
+\cref{prop:12-L}の構成で、$\Prob(L^1=1)$だけを$3/4$に変える（模型1は$L^1=\ind\{V\le3/4\}$、模型2は$L^1=\ind\{V>1/4\}$）。介入的な直接と間接の分と総効果を求め、2つの模型の自然な間接効果$\mathrm{NIE}(1)$を比べよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:12-B3}\Nan{B}（目安20分。道具：\cref{thm:12-bias}）\quad
+観測のリスク比が$2.0$である。$a_U$が$2.5$以下だと分かっている場合、真の比を$1$にするには$b_U$はいくつ以上必要か。$a_U$が$1.9$以下なら何が言えるか。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:12-B4}\Nan{B}（目安25分。道具：定理6.10、系6.13）\quad
+$X$はなし。$A=1$の群の$Y$は$\Normal(10,16)$、$\Prob(A=0)=0.4$で、$Y^1$の$A=0$の群の分布は指数傾斜$\gamma$で与える。(a) $\E[Y^1]$を$\gamma$で表せ。(b) $\E[Y^0]=8$が確かだとして、平均処置効果が$0$になる$\gamma$と、そのときの群の平均のずれ$\gamma\sigma^2$を求めよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:12-C1}\Nan{C}（目安60分。道具：\cref{thm:12-med}）\quad
+\cref{prop:12-L}の模型で、$(L,M)$をまとめて1つの中間の変数とする。(a) \cref{thm:12-med}の(H2)--(H6)がこの中間の変数で成り立つことを確かめよ。(b) $\E[Y^{1(LM)^0}]$を求め、直接と間接の効果を述べよ。(c) 2つの模型で値が同じになる理由を述べよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:12-C2}\Nan{C}（目安50分。道具：\cref{thm:12-bias}の証明）\quad
+\cref{thm:12-bias}の仮定の下で、$a_U>1$、$b_U>1$なら不等式は等号にならない（$\mathrm{RR}^{\mathrm{obs}}/\mathrm{RR}^{\mathrm{true}}<H$）ことを示せ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:12-D1}\Nan{D}（数時間以上。計算機を使う）\quad
+\cref{thm:12-sobel}の原点の近くで、ブートストラップの分位点区間、バイアス修正した区間、同時有意の判定の、被覆率と棄却率を比べよ。母数は$\beta_1=\delta_1/\sqrt n$、$\theta_2=\delta_2/\sqrt n$とする。既知の部分は、原点の$z$の極限と同時有意の点ごとの水準である。ブートストラップの一致性がどの$(\delta_1,\delta_2)$で壊れるかは、この教材では証明していない。達成の基準は、被覆率をモンテカルロ標準誤差つきで報告し、$n$を変えて傾向を示すこと。最初の一手は、$\delta_1=\delta_2=0$で再標本の分布を1つの標本ごとに描くことである。
+\end{enshu}
