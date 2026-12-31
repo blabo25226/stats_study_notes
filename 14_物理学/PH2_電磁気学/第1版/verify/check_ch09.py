@@ -153,7 +153,7 @@ val = dblquad(lambda mu, q: 2 * np.pi * q * q * (zz - q * mu) / (q * q + zz * zz
 assert abs(val - 4 * np.pi * zz / 3) < 1e-5, val
 print("biot-savart ok")
 
-# --- 6. 定理9.x: 端に電荷のたまる線分の電流で curl B_J = mu0 eps0 dE/dt ---
+# --- 6. 定理9.3: 端に電荷のたまる線分の電流で curl B_J = mu0 eps0 dE/dt ---
 I, L = 2.0, 0.7
 
 
@@ -304,7 +304,7 @@ for side, expect in ((1, 2 * np.pi * j_ * R_**3 / 3), (-1, -2 * np.pi * j_ * R_*
     val = quad(lambda th: side * j_ * R_ * np.cos(th)**2 * 2 * np.pi * R_**2 * np.sin(th), th0, th1)[0]
     assert np.isclose(val, expect), (val, expect)
 
-# --- 15. 円偏波の例、C1(4) の高次の比、B3 の吸収体 ---
+# --- 15. 円偏波の例、C1(4) の高次の比 ---
 for sg in (1, -1):
     Bh_ = [sp.cos(k * z), -sg * sp.sin(k * z), 0]
     assert all(sp.simplify(curl(Bh_)[i] - sg * k * Bh_[i]) == 0 for i in range(3))
