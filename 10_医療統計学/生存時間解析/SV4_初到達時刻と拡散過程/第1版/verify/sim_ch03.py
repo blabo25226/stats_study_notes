@@ -5,12 +5,23 @@ Three independent streams, 1,700 replicates each, 4,000 people per group.
 each within 3 MCSE. Both Cox signs must match; failed fits fail the run.
 No exclusion or replacement of replicates. Group-level parametrization
 (log x_g, mu_g) is equivalent to the intercept + group parametrization.
+
+Where the theoretical values come from (chapter 3 of the text):
+  truth (gamma*, beta*)      section 3.7.1, model eq:03-model
+  density, survival          eq:03-f, eq:03-s (used to build both likelihoods)
+  survival score             eq:03-ds
+  Cox score on a sample      eq:03-cox
+  Cox population roots       eq:03-cox-target, section 3.7.2
+  MCSE of SD - RMS SE        paired delta method, section 3.7.3
+The versions of Python, NumPy and SciPy are printed and saved in the JSON.
 """
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 import json
+import platform
 
 import numpy as np
+import scipy
 from scipy.integrate import quad
 from scipy.optimize import brentq, minimize
 from scipy.special import log_ndtr, ndtri
@@ -157,8 +168,12 @@ def summarize(results):
 
 
 if __name__ == "__main__":
+    environment = dict(python=platform.python_version(), numpy=np.__version__,
+                       scipy=scipy.__version__)
+    print(environment)
     with ProcessPoolExecutor(max_workers=len(SEEDS)) as pool:
         report = summarize(list(pool.map(simulate, SEEDS)))
+    report["environment"] = environment
     path = Path(__file__).with_name("sim_ch03_results.json")
     path.write_text(json.dumps(report, indent=2)+"\n", encoding="utf-8")
     print(json.dumps(report))

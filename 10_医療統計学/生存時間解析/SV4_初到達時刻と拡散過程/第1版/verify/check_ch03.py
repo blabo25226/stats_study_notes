@@ -24,6 +24,28 @@ def information(c, x, mu):
     return quad_vec(integrand, 0, c, epsabs=1e-14)[0] + np.outer(v, v)*np.exp(log_survival(c, x, mu))
 
 
+def fit_comparison():
+    """Population proportional-hazards fit (tab:03-fit), no random numbers."""
+    alpha = cox_target(LONG)
+    c = np.exp(alpha)
+    assert np.isclose(alpha, .3441, atol=5e-5) and np.isclose(c, 1.41, atol=5e-3)
+
+    def breslow_increment(s):
+        s0, s1 = np.exp(log_survival(s, *TRUTH.T))
+        f0, f1 = np.exp(log_density(s, *TRUTH.T))
+        return (f0+f1)/(s0+c*s1)
+
+    table = {.5: (.729, .913, .851, .796), 1.: (.473, .482, .546, .426),
+             2.: (.245, .079, .214, .114), 4.: (.094, .002, .067, .022)}
+    for u, expected in table.items():
+        cumulative = quad(breslow_increment, 0, u, epsabs=1e-12)[0]
+        s0, s1 = np.exp(log_survival(u, *TRUTH.T))
+        values = [s0, s1, np.exp(-cumulative), np.exp(-c*cumulative)]
+        assert np.allclose(values, expected, rtol=0, atol=5e-4), (u, values)
+        assert values[3] < values[2] and s0**c < s0
+        print("fit t =", u, np.round(values, 4), "S0^c:", round(float(s0**c), 4))
+
+
 def check():
     t = np.array([.4, 1., 3., 6.])
     step = 1e-5
@@ -84,9 +106,22 @@ def check():
     short = np.linalg.eigvalsh(information(.2, 2., .5))
     long = np.linalg.eigvalsh(information(2., 2., .5))
     assert 0 < short[0] < short[1]/1e4 and long[0] > short[0]
+    assert np.isclose(cross, 1.0217, atol=5e-5)
+    assert np.isclose(np.exp(log_survival(cross, *TRUTH[0])), .46559, atol=5e-6)
+    assert np.isclose(short[0], 6.37e-7, rtol=2e-3) and np.isclose(short[1], .00832, atol=5e-6)
+    assert np.isclose(long[0], .254, atol=5e-4) and np.isclose(long[1], 3.69, atol=5e-3)
     weak = 200*log_survival(.2, 2., np.array([-.5,.5]))
+    assert np.allclose(weak, [-.000557, -.004115], rtol=0, atol=5e-7)
+    assert np.isclose(-np.expm1(-2), .865, atol=5e-4)
+    # Hazard ratio with x = 1, mu = 0.6 -> 1.8 is not monotone (warning box).
+    times = np.geomspace(.02, 200, 4000)
+    ratio = np.exp(log_density(times, 1, 1.8) - log_survival(times, 1, 1.8)
+                   - log_density(times, 1, .6) + log_survival(times, 1, .6))
+    assert np.isclose(np.exp(1.2), 3.32, atol=5e-3)
+    assert np.isclose(ratio.min(), 2.67, atol=5e-3) and 8 < ratio[-1] < 9
     assert abs(np.diff(weak).item()) < .01
     assert cox_target(SHORT) < 0 < cox_target(LONG)
+    fit_comparison()
     s = 2*ndtr(1)-1
     assert np.allclose(s, np.exp(log_survival(1, 1, 0)))
     assert np.isclose(survival_score(1, 1, 0)[1], -(1-s)/s)
@@ -115,7 +150,7 @@ def figure():
     ax.clabel(lines, fmt="%g", fontsize=8)
     ax.plot([2,2], [-.5,.5], "o", color="#a12a2a", markersize=4)
     ax.axhline(0, color="#888888", linestyle=":", linewidth=.8)
-    ax.set(xlabel=r"$x_0$", ylabel=r"$\mu$")
+    ax.set(xlabel=r"$x$", ylabel=r"$\mu$")
     out = Path(__file__).resolve().parents[1]/"figs"/"ch03_short_likelihood.pdf"
     out.parent.mkdir(exist_ok=True)
     fig.savefig(out)
