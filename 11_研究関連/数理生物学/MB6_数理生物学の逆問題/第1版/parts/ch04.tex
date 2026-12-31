@@ -1,0 +1,697 @@
+% ===== 第4章 常微分方程式モデルの推定 =====
+\setcounter{chapter}{3}
+\chapter{常微分方程式モデルの推定}
+\label{ch:04}
+
+\begin{goalbox}
+\begin{itemize}[leftmargin=*]
+\item 測定誤差の模型から尤度を作り、最小二乗が最尤と一致する条件と、一致しないときに足りない項を言える。
+\item 感度の方程式と随伴の方程式で目的関数の勾配を計算し、ガウス・ニュートン法の1歩を組み立てられる。
+\item 目的関数に局所解が多くできる仕組みを説明し、多点の初期値と多重狙い撃ち法が何を助け、何を助けないかを言える。
+\item 誤差の模型を尤度と残差で選び、内在的なゆらぎを独立な測定誤差とみなすと区間がどれだけ狭くなるかを計算できる。
+\item メトロポリス・ヘイスティングス法の保証の範囲と、個体差を1つの母数にまとめるときの落とし穴を述べられる。
+\end{itemize}
+\end{goalbox}
+
+\noindent\textbf{前提}：第2章（構造的識別可能性）、第3章（情報行列、感度の方程式、プロファイル尤度）、常微分方程式（M5 第3章と第4章）、統計検定1級程度の数理統計。第3章は、\cref{thm:03-fisher,thm:03-sens}の内容を知っていれば先に読まなくてもよい。使うほかの冊の結果は下の (P1)〜(P5) である。
+
+\begin{table}[ht]
+\centering\small
+\caption{この章の記号}
+\label{tab:04-symbols}
+\begin{tabular}{L{40mm}L{112mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$\theta\in\Theta\subset\R^p$ & 未知の母数（$p$個） \\
+$x(t;\theta)\in\R^d$、$f$、$x_0(\theta)$ & 状態（$d$個）、$\dot x=f(x,\theta)$の右辺、初期値 \\
+$t_1<\dots<t_n$、$Y_i$、$y_i$ & 観測の時刻、データ（確率変数）、その実現値 \\
+$\mu_i(\theta)=h(x(t_i;\theta),\theta)$ & 時刻$t_i$の模型の出力。第3章の$f(\theta)$の第$i$成分 \\
+$r_i=Y_i-\mu_i(\theta)$ & 残差 \\
+$X$、$Z(t)$ & $n\times p$の感度行列$X_{ij}=\partial\mu_i/\partial\theta_j$、$d\times p$の状態の感度$\partial x/\partial\theta$（本によっては$S$と書く） \\
+$\Phi(t,s)$ & 線形方程式の遷移行列（M5 第4章） \\
+$J(\theta)$、$\varphi_i$ & 目的関数と、その時刻$t_i$の項 \\
+$\lambda(t)\in\R^d$ & 随伴変数（固有値ではない） \\
+$\sigma$、$\Sigma$ & 測定誤差の標準偏差と共分散行列 \\
+$\omega$、$\omega_0$ & 振動数（\cref{sec:04-multi}）と、その真の値 \\
+$\rho$ & 隣り合う観測の相関（第2章の$\rho=k/\delta$とは別） \\
+$N_t$、$k$、$\delta$、$\bar m=k/\delta$ & \cref{sec:04-intrinsic}の分子の数、合成と分解の速さ、定常な平均 \\
+$\kappa(t)$ & \cref{sec:04-hier}の、集団の平均の曲線が見せる減り方の速さ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\noindent\textbf{証明せずに使う定理}。使う所で仮定を確かめる。
+\begin{enumerate}[label=(P\arabic*),leftmargin=*]
+\item M5の定理3.28と系3.29（解は初期値と母数について$C^1$級で、導関数は変分方程式をみたす）。仮定は、右辺とその状態と母数についての偏導関数が連続なことである。M5の定理4.5、4.8（遷移行列とデュアメルの公式）。
+\item PR3の定義5.28と定理5.29（メトロポリス・ヘイスティングス核は目標の分布と詳細釣り合いをみたす）、定理5.31と命題5.32（収束）、定理5.33と定理5.34（幾何エルゴード性と中心極限定理）。
+\item MB2の定理5.6（合成と分解だけの出生死滅過程の時刻$t$の分布）。
+\item PR9の命題8.20（識別できない方向の事後分布）。
+\item MS1 第2章（周辺モデル）、第4章（非線形混合効果モデル）、第5章（欠測）の内容。結果を引く所は\cref{sec:04-hier}だけである。
+\end{enumerate}
+
+% ======================================================
+\section{同じデータ、同じモデル、違う答え}
+\label{sec:04-intro}
+
+薬を飲んだあとの血液中の濃度を何回か測り、吸収と排泄の速さを推定する。模型は、飲んだ薬が一定の割合$k_{\mathrm a}$で血液に入り、一定の割合$k_{\mathrm e}$で除かれるというもの（第2章の経口投与の模型）で、濃度は
+\begin{equation}\label{eq:04-oral}
+y(t)=B\,\frac{k_{\mathrm a}}{k_{\mathrm a}-k_{\mathrm e}}\bigl(e^{-k_{\mathrm e}t}-e^{-k_{\mathrm a}t}\bigr),\qquad B=\frac{FD}{V}
+\end{equation}
+である（$D$は飲んだ量、$F$は血液に入る割合、$V$は薬が広がる体積。$k_{\mathrm a}\ne k_{\mathrm e}$）。計算機の最適化は、与えた初期値の近くから探し始める。初期値を変えると、同じデータに対して別の答えが返ることがある。どれを信じればよいのか。
+
+たとえば誤差のないデータが$(k_{\mathrm a},k_{\mathrm e},B)=(1,0.2,10)$で作られていたとする（説明用の値）。初期値によっては$(0.2,1,50)$が返る。2つの曲線は全く同じで、残差平方和はどちらも$0$である。実際$B\,k_{\mathrm a}$は両方とも$10$で、\cref{eq:04-oral}は$k_{\mathrm a}$と$k_{\mathrm e}$の入れ替えに対して変わらない形に書ける（\cref{prop:02-flip}）。どちらを信じるかは、データと模型だけでは決まらない。
+
+答えが違う理由は1つではない。返ってきた答えの残差平方和（または対数尤度）を比べると、\cref{tab:04-diagnose}のように分けられる。
+
+\begin{table}[ht]
+\centering\small
+\caption{違う答えが返るときの読み方}
+\label{tab:04-diagnose}
+\begin{tabular}{L{42mm}L{50mm}L{56mm}}
+\toprule
+目的関数の値 & 考えられる原因 & することの例 \\
+\midrule
+ぴったり同じで、母数は別 & 構造的に決まらない（第2章） & 観測を足す。別の知識で片方を除く \\
+ほぼ同じで、母数が大きく違う & 実用的に決まらない（第3章） & プロファイル尤度を描く。設計を変える \\
+明らかに違う & 局所解に止まった（\cref{sec:04-multi}） & 多点の初期値。小さいほうを採る \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+この章では、表の3行目、つまり計算がうまくいかない原因を中心に扱う。ただし「小さいほうを採る」が正しい答えになるのは、誤差の模型が正しい場合である。順番に、誤差の模型と尤度、勾配の計算、局所解、誤差の模型の選び方と誤り、ベイズ推定、個体差を扱う。
+
+推定は、次の順で進めると、表の3行を混ぜずに済む。(1) 誤差のないデータで何が決まるかを調べる（第2章）。(2) 誤差の模型を確率モデルとして書き、尤度を作る。(3) 多数の初期値から最適化し、同じ値の解がいくつあるかを見る。(4) 残差を時刻と予測値に対して描き、誤差の模型が合っているかを調べる。(5) 区間をプロファイル尤度か事後分布で出し、観測を足したほうがよい方向を報告する。どれかを飛ばすと、最適化の失敗と、データの情報の不足と、模型の誤りが区別できなくなる。
+
+% ======================================================
+\section{誤差の模型と目的関数}
+\label{sec:04-error}
+
+曲線を当てはめるときに何を最小にするかは、データがどんな確率の仕組みで出てきたかで決まる。確率モデル、密度、尤度の順に書く。時刻$t_i$の測定値$Y_i$が、模型の値$\mu_i(\theta)$にガウス誤差を足したものとする。
+
+\begin{teiri}[最小二乗が最尤になる条件]\label{thm:04-ls}
+(H1) $Y=\mu(\theta)+\varepsilon$で、$\mu:\Theta\to\R^n$は任意の写像。(H2) 誤差はガウスで平均$0$、成分は独立。(H3) どの$\varepsilon_i$の分散も同じ値$\sigma^2>0$で、$\theta$によらない。データ$y$に対し$\mathrm{RSS}(\theta)=\abs{y-\mu(\theta)}^2$とする。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $\sigma$が既知なら、尤度を最大にする$\theta$の集合は、$\mathrm{RSS}$を最小にする$\theta$の集合と一致する（どちらかが空なら両方空）。
+\item $\sigma$が未知で$\mathrm{RSS}(\theta)>0$がすべての$\theta$で成り立つとする。$\mathrm{RSS}$の最小点$\hat\theta$があれば、$(\hat\theta,\mathrm{RSS}(\hat\theta)/n)$は$(\theta,\sigma^2)$の最尤推定値であり、最尤推定値はこの形のものに限る。
+\item (H2)と(H3)の代わりに$\varepsilon\sim\Normal(0,\Sigma(\theta))$（$\Sigma(\theta)$は正定値）とすると、
+\begin{equation}\label{eq:04-gls}
+-2\ell(\theta)=(y-\mu(\theta))^\top\Sigma(\theta)^{-1}(y-\mu(\theta))+\log\det\Sigma(\theta)+n\log2\pi .
+\end{equation}
+独立で分散$s_i(\theta)$なら、右辺は$\sum_i\{r_i^2/s_i(\theta)+\log s_i(\theta)\}+n\log2\pi$になる。
+\end{enumerate}
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+(c)は、平均$\mu(\theta)$、共分散$\Sigma(\theta)$の$n$次元正規密度の対数を$-2$倍したものである。独立なら$\Sigma$は対角で、逆行列の対角は$1/s_i$、行列式は$\prod s_i$である。(H2)(H3)のもとでは$\Sigma=\sigma^2E_n$なので
+\[
+-2\ell(\theta,\sigma^2)=\frac{\mathrm{RSS}(\theta)}{\sigma^2}+n\log\sigma^2+n\log2\pi .
+\]
+(a) $\sigma$が既知なら右辺の$\theta$による部分は$\mathrm{RSS}(\theta)/\sigma^2$だけで、$1/\sigma^2>0$だから、尤度の最大点と$\mathrm{RSS}$の最小点は同じである。(b) $\theta$を固定し$v=\sigma^2$の関数$g(v)=a/v+n\log v$（$a=\mathrm{RSS}(\theta)>0$）を見ると、$g'(v)=(nv-a)/v^2$なので$v=a/n$でただ1つの最小をとり、値は$n+n\log(a/n)$である。これは$a$の増加関数なので、次に$\theta$について最小化すると$\mathrm{RSS}$の最小化になる。
+\end{proof}
+
+(b)の仮定$\mathrm{RSS}>0$は外せない。ある$\theta_1$で$\mathrm{RSS}(\theta_1)=0$なら、$g(v)=n\log v\to-\infty$（$v\downarrow0$）で尤度は上に有界でなく、最尤推定値は存在しない。データ点の数が母数の数以下で曲線がぴったり通る場合に起こる。
+
+\begin{reidai}[減衰する濃度の尤度を順に作る]\label{reidai:04-mle}
+静脈に入れた薬の濃度が$Ae^{-kt}$で減り、$k=0.5$は分かっていて、初めの濃度$A>0$が未知とする。$t=0,1,2$で$y=(10.2,\,5.8,\,3.9)$を観測した。誤差の分散$\sigma^2$も未知である（値は説明用）。最尤推定値を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:04-mle}
+\textbf{確率モデル。}$Y_i\sim\Normal(Aw_i,\sigma^2)$（$i=1,2,3$）は独立で、$w_i=e^{-0.5t_i}$は既知の定数、母数は$A>0$と$\sigma^2>0$である。付表より$w=(1,\,0.6065,\,0.3679)$。
+
+\textbf{密度と尤度。}$f(y_i;A,\sigma^2)=(2\pi\sigma^2)^{-1/2}\exp\{-(y_i-Aw_i)^2/(2\sigma^2)\}$（$y_i\in\R$）で、独立なので$L=\prod_if(y_i;A,\sigma^2)$。
+
+\textbf{対数尤度とスコア。}$\ell=-\tfrac32\log(2\pi\sigma^2)-\sum(y_i-Aw_i)^2/(2\sigma^2)$で、$\partial\ell/\partial A=\sum w_i(y_i-Aw_i)/\sigma^2$。
+
+\textbf{最大化。}どの$\sigma^2$でも、$A$についての2階微分は$-\sum w_i^2/\sigma^2<0$なので、$\hat A=\sum w_iy_i/\sum w_i^2$で最大になる。
+\[
+\sum w_iy_i=10.2+3.518+1.435=15.152,\quad\sum w_i^2=1+0.3678+0.1353=1.5032,\quad\hat A=10.08 .
+\]
+$\hat A>0$なので範囲の中にある。残差は$(0.12,\,-0.313,\,0.192)$で、$\mathrm{RSS}\approx0.149$。\cref{thm:04-ls}(b)より$\hat\sigma^2=\mathrm{RSS}/3\approx0.0497$である。$\hat\sigma^2$は$\mathrm{RSS}$を$n$で割った値で、母数の数を引いた$n-1$で割った不偏な推定値$0.0746$とは違う。
+\end{kaitou}
+
+同じ$y$を、$k$も未知の模型$Ae^{-kt}$に当てはめるときは、$w_i=e^{-kt_i}$が母数に依存する非線形な問題になる。このときは、$k$を固定して$A$を上の式で消し（線形な母数を消すので、探索するのは1次元になる）、残りを$k$について最小化するとよい。この消し方は第3章の補題3.4と同じである。
+
+\begin{hanrei}[分散が母数で変わる：(H3)だけを外す]\label{cex:04-het}
+$Y_i\sim\Normal(\theta,c^2\theta^2)$が独立（$\theta>0$、$c>0$は既知）。(H1)(H2)は成り立つ。\cref{thm:04-ls}(c)から$-2\ell=\sum_i(y_i-\theta)^2/(c^2\theta^2)+2n\log\theta+\text{定数}$で、$m_2=\sum y_i^2/n$、$\bar y=\sum y_i/n$と書いて$\theta$で微分すると、停留点は$c^2\theta^2+\bar y\,\theta-m_2=0$の正の解
+\[
+\hat\theta=\frac{-\bar y+\sqrt{\bar y^2+4c^2m_2}}{2c^2}
+\]
+ただ1つである（$y$がすべて$0$ではないとする）。両端$\theta\downarrow0,\infty$で$-2\ell\to\infty$なので、これが最尤推定値である。$c=1$、$y=(1,3)$なら$\hat\theta=-1+\sqrt6\approx1.449$で、最小二乗の$\bar y=2$とは違う。
+\end{hanrei}
+
+\begin{hanrei}[誤差が相関をもつ：独立性だけを外す]\label{cex:04-corr}
+$\mu=(\theta,2\theta)$、$\Sigma=\begin{psmallmatrix}1&1/2\\1/2&1\end{psmallmatrix}$とする。分散は等しく母数によらない。$\Sigma^{-1}$は$\begin{psmallmatrix}1&-1/2\\-1/2&1\end{psmallmatrix}$の定数倍で、\cref{eq:04-gls}の最小点は$X=(1,2)^\top$として$(X^\top\Sigma^{-1}X)^{-1}X^\top\Sigma^{-1}y$、$X^\top\Sigma^{-1}\propto(0,3/2)$なので$\hat\theta=y_2/2$である。最小二乗は$(y_1+2y_2)/5$で、違う。
+\end{hanrei}
+
+重み付き最小二乗は、$s_i$が$\theta$によらず既知の場合の\cref{eq:04-gls}である。$s_i$が母数に依存するのに$\sum r_i^2/s_i(\theta)$だけを最小化すると、$\log s_i(\theta)$の項が抜ける。分散を大きくするほど重みが小さくなって目的関数が下がるので、答えが歪む。
+
+% ======================================================
+\section{勾配とガウス・ニュートン法}
+\label{sec:04-gradient}
+
+\cref{thm:04-ls}(a)の場合に、目的関数を
+\begin{equation}\label{eq:04-J}
+J(\theta)=\frac1{2\sigma^2}\sum_{i=1}^n\{y_i-\mu_i(\theta)\}^2
+\end{equation}
+とする。$-\ell$と定数の差である。$\mu_i$が$C^1$級なら、第3章の\cref{thm:03-fisher}のスコアの式から$\nabla J=-\sigma^{-2}X^\top r$である。$X$を作るには出力を母数で微分する必要がある。
+
+\subsection*{感度と初期値}
+
+状態の感度$Z=\partial x/\partial\theta$は\cref{thm:03-sens}の方程式
+\begin{equation}\label{eq:04-sens}
+\dot Z=f_x(x,\theta)Z+f_\theta(x,\theta),\qquad Z(0)=Dx_0(\theta)
+\end{equation}
+をみたし（仮定は、$f$と$x_0$、$h$が$C^1$級で、$\theta$の解が$[0,T]$で存在することである）、出力の感度は$X_{i\cdot}=h_x(x(t_i),\theta)Z(t_i)+h_\theta$である。この式の初期値の項は、M5の定理3.28（初期値についての微分）と系3.29（母数についての微分）の2つを合わせたものである。$x(t;\theta)=\varphi(t,x_0(\theta),\theta)$を合成関数の微分で$\theta$について微分すると、初期値の感度$\partial\varphi/\partial\xi$（$\xi$は初期値で、$\dot Y=f_xY$、$Y(0)=I_d$）と母数の感度（$0$から出る）の和になる。\cref{eq:04-sens}は、この2つを1つの方程式にまとめた形である。M5の定理4.8を列ごとに使うと、
+\begin{equation}\label{eq:04-duhamel}
+Z(t)=\Phi(t,0)Dx_0(\theta)+\int_0^t\Phi(t,s)f_\theta(x(s),\theta)\,\dd s ,
+\end{equation}
+ここで$\Phi$は$\dot z=f_x(x(t),\theta)z$の遷移行列である。初期値が未知の母数なら、第1項が効く。
+
+母数の大きさが何桁も違うときは、$\theta_j=e^{\phi_j}$とおいて$\phi$で計算すると安定し、正の制約も自動的にみたされる。感度は$\partial\mu/\partial\phi_j=\theta_j\,\partial\mu/\partial\theta_j$になるだけである。方程式の硬さ（時間の尺度が大きく違う状態）があれば、感度の方程式にも硬い方程式向けの解法が要る（M5 第11章、MB1 第5章）。
+
+\begin{reidai}[感度の方程式と1歩]\label{reidai:04-gn}
+$\dot x=-\theta x$、$x(0)=10$、$y=x$で、$t=1,2$のデータが$(6.0,\,3.7)$（$\sigma$は共通）とする。$\theta=0.5$で感度を求め、ガウス・ニュートン法を1歩進めよ。
+\end{reidai}
+\begin{kaitou}{reidai:04-gn}
+$f_x=-\theta$、$f_\theta=-x$なので\cref{eq:04-sens}は$\dot Z=-\theta Z-x$、$Z(0)=0$である。$x=10e^{-\theta t}$を代入すると$Z=-tx(t)$（$\dot Z=-x-t\dot x=-x+\theta tx=-\theta Z-x$で確かめられる）。付表より$x(1)=10\times0.6065=6.065$、$x(2)=10\times0.3679=3.679$。したがって$X=(-6.065,\,-7.358)^\top$、$r=(-0.065,\,0.021)^\top$、
+\[
+X^\top r=0.394-0.155=0.240,\qquad X^\top X=36.78+54.14=90.92,\qquad d=\frac{0.240}{90.92}=0.0026 .
+\]
+次の値は$\theta=0.5026$である。感度$Z$は、式で解けない模型では、もとの方程式と一緒に数値で解く。
+\end{kaitou}
+
+
+\subsection*{ガウス・ニュートン法の1歩}
+
+$J$の最小化では、$\mu$を1次式で近似してできる最小二乗問題を解く。
+
+\begin{meidai}[ガウス・ニュートン法の1歩]\label{prop:04-gn}
+(H1) $\Theta$は開集合で、$\mu:\Theta\to\R^n$は$C^1$級。(H2) $\theta\in\Theta$で$\operatorname{rank}X=p$。$r=y-\mu(\theta)$とする。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $\abs{r-Xd}^2$を最小にする$d\in\R^p$はただ1つで、$d=(X^\top X)^{-1}X^\top r$。
+\item $X^\top r\ne0$なら、ある$t_0>0$があって$0<t\le t_0$で$J(\theta+td)<J(\theta)$。
+\end{enumerate}
+\ \Shoumei
+\end{meidai}
+\begin{proof}
+(a) $\abs{r-Xd}^2$の勾配は$-2X^\top(r-Xd)$で、零点は正規方程式$X^\top Xd=X^\top r$の解である。(H2)より$X^\top X$は正定値なので解はただ1つで、目的関数は狭義凸なので最小である。(b) $t\mapsto J(\theta+td)$は、(H1)より$0$の近くで微分でき、$t=0$の微分は$\nabla J^\top d=-\sigma^{-2}r^\top X(X^\top X)^{-1}X^\top r$である。$w=X^\top r\ne0$で$(X^\top X)^{-1}$は正定値だから$-\sigma^{-2}w^\top(X^\top X)^{-1}w<0$。微分が負の1変数関数は、$0$の右の近くで値が下がる。
+\end{proof}
+
+\noindent (b)は「少しだけ進めば下がる」という主張で、1歩全部（$t=1$）で下がることは言わない。
+次の例がそれを示す。$\mu(\theta)=1/(1+\theta)$（$\theta>-1$が定義域だが、模型では$\theta>0$）に、1点のデータ$y=0.8$を当てはめる。$\theta=3$から出ると$\mu=0.25$、$r=0.55$、$X=-1/16$で、$d=r/X=-8.8$、$\theta+d=-5.8$となり、模型の範囲の外に出る。そこでは$\mu=-1/4.8$、$\abs r\approx1.0$で、かえって悪くなる。$t=1/4$なら$\theta=0.8$、$\mu\approx0.556$、$\abs r\approx0.244$と改善する。そのため実装では、下がらない間は$t$を半分にする（後戻り）、または正規方程式に$\tau E_p$を足して歩幅を抑える（レーベンバーグ・マルカート法）。(H2)が破れる方向は、第3章の谷の向きである。$X$の列がほぼ1次従属のときは$d$が非常に大きくなる。
+
+2階微分は、$\mu$が$C^2$級なら$\nabla^2J=\sigma^{-2}\bigl(X^\top X-\sum_ir_i\nabla^2\mu_i\bigr)$である。ガウス・ニュートン法は第2項を落とす。残差が小さいか$\mu$がほぼ線形ならよい近似だが、残差の大きい局所解の近くでは当たらない。$\mu$が$\theta$の1次式で$\operatorname{rank}X=p$なら、どこから出ても1歩で最小点に着く。
+
+% ======================================================
+\section{随伴法}
+\label{sec:04-adjoint}
+
+感度の方程式は、状態$d$本に加えて$dp$本の方程式を解く。母数が100個、状態が50個なら5050本になる。欲しいのが勾配$\nabla J$だけなら、方程式を逆向きに1回解けば済む。$J$を
+\begin{equation}\label{eq:04-Jgen}
+J(\theta)=\sum_{i=1}^n\varphi_i\bigl(x(t_i;\theta),\theta\bigr),\qquad0<t_1<\dots<t_n=T
+\end{equation}
+の形で書く。\cref{eq:04-J}は$\varphi_i(x,\theta)=\{y_i-h(x,\theta)\}^2/(2\sigma^2)$の場合である。
+
+\subsection*{随伴方程式の見つけ方}
+
+式を覚える前に、どこから出るかを見る。$J$の変化は、状態の変化$z=Zv$を通じて$\sum_i\nabla_x\varphi_i^\top z(t_i)$になる。$z$は$\dot z=f_xz+f_\theta v$の解で、$z$を解くには母数の数だけ方程式が要る。そこで、$z$を計算せずに済ませるため、任意の関数$\lambda$を$\dot z-f_xz-f_\theta v=0$に掛けて積分する。右辺は$0$なので、この積分を足しても引いても値は変わらない。部分積分で$z$の微分を$\lambda$に移すと、$z$に掛かる項は$\dot\lambda+f_x^\top\lambda$だけになる。そこで$\lambda$が$\dot\lambda=-f_x^\top\lambda$をみたすように選べば、$z$の値は観測時刻と両端にしか残らない。観測時刻の項$\nabla_x\varphi_i^\top z(t_i)$を打ち消すように$\lambda$を跳ばせ、終端で$0$にすれば、$z$はすべて消える。次の定理は、この手順を正確にしたものである。
+
+
+\begin{teiri}[随伴法による勾配]\label{thm:04-adjoint}
+(H1) $f$は状態と母数の開集合$U\times\Theta$で$C^1$級、$x_0$と$\varphi_i$は$C^1$級。(H2) $\theta$の解は$[0,T]$で存在し$U$にとどまる。$\lambda:[0,T]\to\R^d$を、$\lambda(T+)=0$から後ろ向きに、観測の間では
+\begin{equation}\label{eq:04-adj}
+\dot\lambda=-f_x(x(t),\theta)^\top\lambda ,
+\end{equation}
+観測の時刻では跳び
+\begin{equation}\label{eq:04-jump}
+\lambda(t_i-)=\lambda(t_i+)+\nabla_x\varphi_i\bigl(x(t_i),\theta\bigr)
+\end{equation}
+をもつ区分的に$C^1$級の解とする（ただ1つ定まる）。このとき
+\begin{equation}\label{eq:04-grad}
+\nabla J(\theta)=\sum_{i=1}^n\nabla_\theta\varphi_i\bigl(x(t_i),\theta\bigr)+Dx_0(\theta)^\top\lambda(0+)+\int_0^Tf_\theta(x(t),\theta)^\top\lambda(t)\,\dd t .
+\end{equation}
+ここで$\nabla_\theta\varphi_i$は$\varphi_i$の第2の変数についての勾配である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+まず$\lambda$の存在。(H1)(H2)より$f_x(x(t),\theta)$は$[0,T]$で連続なので、各区間$(t_{i-1},t_i)$（$t_0=0$）で\cref{eq:04-adj}は連続な係数の線形方程式で、終端値を与えれば解はただ1つある（M5の定理4.5）。$i=n$から順に、\cref{eq:04-jump}で終端値を定めて解けばよい。
+
+次に勾配。任意の$v\in\R^p$をとり、$z(t)=Z(t)v$とおく。(H1)(H2)より\cref{eq:04-sens}が使えて、$\dot z=f_xz+f_\theta v$、$z(0)=Dx_0v$である。区間$(t_{i-1},t_i)$では$\lambda$と$z$が$C^1$級なので、\cref{eq:04-adj}より
+\[
+\frac{\dd}{\dd t}\bigl(\lambda^\top z\bigr)=\dot\lambda^\top z+\lambda^\top\dot z=-\lambda^\top f_xz+\lambda^\top(f_xz+f_\theta v)=\lambda^\top f_\theta v .
+\]
+これを区間で積分すると（部分積分）、$a_i=\lambda(t_i-)^\top z(t_i)$、$b_i=\lambda(t_i+)^\top z(t_i)$と書いて
+\[
+a_i-b_{i-1}=\int_{t_{i-1}}^{t_i}\lambda^\top f_\theta v\,\dd t .
+\]
+$i=1,\dots,n$で足すと、左辺は$\sum_i(a_i-b_i)+b_n-b_0$である。$\lambda(T+)=0$だから$b_n=0$で、$b_0=\lambda(0+)^\top z(0)=\lambda(0+)^\top Dx_0v$。\cref{eq:04-jump}より$a_i-b_i=\nabla_x\varphi_i^\top z(t_i)$である。よって
+\[
+\sum_{i=1}^n\nabla_x\varphi_i^\top z(t_i)=\lambda(0+)^\top Dx_0v+\int_0^T\lambda^\top f_\theta v\,\dd t .
+\]
+一方$J$を合成関数の微分で微分すると$v^\top\nabla J=\sum_i\{\nabla_x\varphi_i^\top z(t_i)+\nabla_\theta\varphi_i^\top v\}$なので、前の式を代入すると、$v^\top$を掛けた\cref{eq:04-grad}になる。$v$は任意だから\cref{eq:04-grad}が出る。
+\end{proof}
+
+符号を覚えるより、$\lambda(t)$の意味を持つのが早い。$\lambda(t)$は、時刻$t$で状態を少し動かしたとき、それより後の観測の項の和がどれだけ変わるかである。観測をまたいで逆向きに進むと、その観測の項の分$\nabla_x\varphi_i$が足される（\cref{fig:04-adjoint}）。$t_1=0$の観測があるときは、$\sum_i$に$\varphi_i(x_0(\theta),\theta)$が入るので、$Dx_0^\top\nabla_x\varphi_1$が勾配に加わる。
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[x=26mm,y=10mm,>=Stealth]
+\draw[->] (-0.1,0)--(3.45,0) node[right] {$t$};
+\draw[->] (0,-0.2)--(0,3.1) node[above] {$\lambda(t)$};
+\draw[very thick,bkblue] (3,1.0) .. controls (2.6,0.8) and (2.3,0.7) .. (2,0.6);
+\draw[very thick,bkblue] (2,1.6) .. controls (1.6,1.3) and (1.3,1.1) .. (1,0.9);
+\draw[very thick,bkblue] (1,2.6) .. controls (0.6,2.1) and (0.3,1.8) .. (0,1.6);
+\foreach \x/\a/\b in {1/0.9/2.6,2/0.6/1.6,3/0/1.0}{
+  \draw[dashed,bkorange,thick,->] (\x,\a)--(\x,\b);
+  \draw[dotted] (\x,0)--(\x,\a);}
+\node[below] at (1,0) {$t_1$}; \node[below] at (2,0) {$t_2$}; \node[below] at (3,0) {$t_3=T$};
+\node[bkorange,right,font=\small] at (3.02,0.5) {$\nabla_x\varphi_3$};
+\node[bkorange,right,font=\small] at (2.02,1.1) {$\nabla_x\varphi_2$};
+\node[bkorange,right,font=\small] at (1.02,1.75) {$\nabla_x\varphi_1$};
+\draw[<-,thick] (0.3,3.0)--(1.3,3.0) node[right,font=\small] {解く向き};
+\end{tikzpicture}
+\caption{随伴変数。右端の$0$から後ろ向きに解き、観測の時刻で$\nabla_x\varphi_i$だけ跳ぶ}
+\label{fig:04-adjoint}
+\end{figure}
+
+\begin{rei}[指数の減衰]\label{ex:04-adj}
+$\dot x=-\theta x$、$x(0)=1$、観測は$t=1,2$で$\varphi_i=(y_i-x(t_i))^2/(2\sigma^2)$。$c_i=-(y_i-x(t_i))/\sigma^2$とおくと、$f_x=-\theta$なので$\dot\lambda=\theta\lambda$。$(1,2)$で$\lambda=c_2e^{\theta(t-2)}$、$t=1$で$c_1$だけ跳んで、$(0,1)$で$\lambda=(c_1+c_2e^{-\theta})e^{\theta(t-1)}$。$f_\theta=-x=-e^{-\theta t}$なので
+\[
+\int_0^2f_\theta\lambda\,\dd t=-(c_1+c_2e^{-\theta})e^{-\theta}-c_2e^{-2\theta}=-(c_1e^{-\theta}+2c_2e^{-2\theta}).
+\]
+直接微分した$J'(\theta)=\sum_i(y_i-x(t_i))\,t_ix(t_i)/\sigma^2=-\sum_ic_it_ix(t_i)$と一致する。
+\end{rei}
+
+\begin{rei}[経口投与の模型]\label{ex:04-oraladj}
+2つの区画の模型$\dot x_1=-k_{\mathrm a}x_1$、$\dot x_2=k_{\mathrm a}x_1-k_{\mathrm e}x_2$、$x(0)=(D,0)$（$D$は既知）で、測るのは$x_2/V$とし、$\varphi_i=(y_i-x_2(t_i)/V)^2/(2\sigma^2)$とする。$f_x=\begin{psmallmatrix}-k_{\mathrm a}&0\\k_{\mathrm a}&-k_{\mathrm e}\end{psmallmatrix}$なので、随伴の方程式は
+\[
+\dot\lambda_1=k_{\mathrm a}(\lambda_1-\lambda_2),\qquad\dot\lambda_2=k_{\mathrm e}\lambda_2
+\]
+で、跳びは第2成分だけに$\nabla_{x_2}\varphi_i=(x_2(t_i)/V-y_i)/(\sigma^2V)$が足される。$\partial f/\partial k_{\mathrm a}=(-x_1,x_1)^\top$、$\partial f/\partial k_{\mathrm e}=(0,-x_2)^\top$なので
+\[
+\frac{\partial J}{\partial k_{\mathrm a}}=\int_0^Tx_1(\lambda_2-\lambda_1)\,\dd t,\qquad\frac{\partial J}{\partial k_{\mathrm e}}=-\int_0^Tx_2\lambda_2\,\dd t,
+\]
+$V$は右辺に現れないので$\partial J/\partial V$は$\sum_i\partial_V\varphi_i$だけである。後ろ向きに解くのは$\lambda_1,\lambda_2$の2本で、母数を増やしても本数は変わらない。
+\end{rei}
+
+
+滑らかさ(H1)は落とせない。$\dot x=\abs\theta$（$x(0)=0$）では$x(t)=\abs\theta t$で、観測値$y_1>0$に対し$J=(y_1-\abs\theta)^2/2$は$\theta=0$で微分できない。$f$だけが$C^1$級でなく、残りの仮定は成り立つ。
+
+\subsection*{計算の手間}
+
+方程式の解法の回数は、状態の順向きに1回、随伴の後ろ向きに1回で、母数の数$p$が大きくても変わらない。ただし\cref{eq:04-grad}の積分は$p$成分あり、$f_\theta^\top\lambda$を計算する手間は$p$とともに増える。得られるのは勾配1本だけで、ガウス・ニュートン法に使う行列$X$は得られない。$X$を随伴法で作るには、出力1つにつき後ろ向き1回（$n$回）が要る。$n<p$なら得で、多くの観測と少ない母数なら感度の方程式のほうがよい。
+
+状態が$d=50$、母数が$p=100$の場合の本数を\cref{tab:04-cost}に並べる。
+\begin{table}[ht]
+\centering\small
+\caption{解く方程式の本数（$d=50$、$p=100$、観測$n$回、出力は1つ）}
+\label{tab:04-cost}
+\begin{tabular}{L{50mm}L{46mm}L{46mm}}
+\toprule
+方法 & 解く常微分方程式の本数 & 得られるもの \\
+\midrule
+差分（母数を1つずつ動かす） & $(p+1)d=5050$ & $X$（刻みに依存） \\
+感度の方程式 & $(p+1)d=5050$ & $X$と勾配 \\
+随伴法（勾配だけ） & $2d=100$と$p$個の積分 & 勾配 \\
+随伴法で$X$を作る & $(n+1)d$ & $X$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+\cref{eq:04-adj}と\cref{eq:04-grad}は、順向きの解$x(t)$を全部の時刻で使う。解く方法は2つで、順向きの解を保存する（記憶は状態の数と時間刻みの数の積に比例する）か、後ろ向きに状態を解き直す。後者は不安定になりうる。$\dot x=-kx$を$t=T$から$0$へ解くと、$T$での誤差$\epsilon$は$0$で$\epsilon e^{kT}$になる。$kT=20$なら約$5\times10^8$倍である。間の数点の状態を保存して、そこから区間ごとに解き直す方法（チェックポイント）で折り合いをつける。また、随伴方程式を離散化して計算した値は、離散化した目的関数の勾配と一般に一致しない。一致させるには、順向きの離散化そのものを微分する（\cref{enshu:04-C1}）。実装の理論は\cite{cao2003}がある。
+
+% ======================================================
+\section{目的関数の局所解}
+\label{sec:04-multi}
+
+勾配を使う方法は、初期値を含む谷の底へ向かう。谷がたくさんあると、ほとんどの初期値は正しい底に着かない。振動する現象の周期を推定する問題は、その典型である。細胞の中の分子の量が周期的に増減する場合を考える。振幅と位相が分かっていて、振動数$\omega\in(0,\pi)$だけを決める最も簡単な模型は$x(t)=\cos\omega t$である（調和振動子$\dot x_1=x_2$、$\dot x_2=-\omega^2x_1$の、$x(0)=(1,0)$の解）。観測は$t_i=i$（$i=1,\dots,n$）で、$\omega\in(0,\pi)$に限るのは、整数時刻の値が$\omega$と$2\pi-\omega$で区別できないためである。誤差のないデータ$y_i=\cos\omega_0i$に対し、残差平方和は$\mathrm{RSS}(\omega)=\sum_{i=1}^n(\cos\omega_0i-\cos\omega i)^2$である。$i=1$の値だけで$\cos\omega=\cos\omega_0$となるので、最小値$0$をとる点は$\omega_0$だけである。
+
+谷がたくさんできる理由は、位相のずれで説明できる。$\omega$が$\omega_0$から$u$だけずれると、$t=i$での位相の差は$ui$である。$ui$が$2\pi$の整数倍に近い時刻では2つの曲線が合い、$\pi$の奇数倍に近い時刻では逆になる。$n$個の時刻全体での合い具合は、$u$を少し変えるたびに良くなったり悪くなったりする。$u$を$2\pi/n$だけ変えると、最後の時刻の位相が1周分ずれるので、合い具合が1回振れる。区間の長さ$\pi$の中に振れが$n/2$回程度入ることになる。次の定理は、この見方のうち、下限だけを厳密にしたものである。
+
+
+\begin{teiri}[観測が多いほど局所解が多い]\label{thm:04-multi}
+(H1) $0<a<\pi/2$、$C=1+1/\sin a$。(H2) $\omega_0\in[a,\ \pi-a-1/(2C)]$。(H3) $k$を正の奇数で、$u_{k+2}\le1/(2C)$（$u_j=(j+\tfrac12)\pi/(n+\tfrac12)$）をみたすものとする。このとき$\mathrm{RSS}$は、区間$(\omega_0+u_k,\ \omega_0+u_{k+2})$に局所最小点をもち、その値は$0$より大きい。したがって、(H3)をみたす奇数$k$の個数だけ、大域最小でない局所最小点があり、その個数は$n\to\infty$で$n$に比例して増える。\ \Shoumei
+\end{teiri}
+\begin{proof}
+方針は、$\mathrm{RSS}$を「定数、大きく振れる項、有界な残り」に分け、振れる項の符号が交互になる点で値を比べることである。$D(v)=\sum_{i=1}^n\cos vi$とおく。$\cos^2\alpha=(1+\cos2\alpha)/2$と積和の公式から
+\[
+\mathrm{RSS}(\omega)=n+\tfrac12D(2\omega_0)+\tfrac12D(2\omega)-D(\omega-\omega_0)-D(\omega+\omega_0).
+\]
+また$v\notin2\pi\Z$で$D(v)=\sin\{(n+\tfrac12)v\}/\{2\sin(v/2)\}-\tfrac12$（両辺に$2\sin(v/2)$を掛け、$2\sin(v/2)\cos vi=\sin(i+\tfrac12)v-\sin(i-\tfrac12)v$を足し合わせる）。$u=\omega-\omega_0$、$T(u)=\sin\{(n+\tfrac12)u\}/\{2\sin(u/2)\}$とおくと
+\[
+\mathrm{RSS}=n+\tfrac12-T(u)+E,\qquad E=\tfrac12D(2\omega_0)+\tfrac12D(2\omega)-D(\omega+\omega_0).
+\]
+$0<u\le1/(2C)$なら、(H2)より$\omega_0,\omega\in[a,\pi-a]$なので、$2\omega_0$、$2\omega$、$\omega+\omega_0$は$[2a,2\pi-2a]$にあり、$\sin(v/2)\ge\sin a$。よって$\abs{D(v)}\le\frac1{2\sin a}+\frac12$で、$\abs E\le 2\bigl(\frac1{2\sin a}+\frac12\bigr)=C$。
+
+次に$u_j$では$(n+\tfrac12)u_j=(j+\tfrac12)\pi$なので$T(u_j)=(-1)^j/\{2\sin(u_j/2)\}$。$A_j=1/\{2\sin(u_j/2)\}$は、$\sin x\le x$より$A_j\ge1/u_j$で、(H3)より$j\le k+1$では$u_j<1/(2C)$だから$A_j>2C$、$j=k+2$では$u_j\le1/(2C)$だから$A_j\ge2C$である。$k$は奇数なので
+\[
+\mathrm{RSS}(\omega_0+u_k)\ge n+\tfrac12+A_k-C>n+\tfrac12+C,\quad
+\mathrm{RSS}(\omega_0+u_{k+1})\le n+\tfrac12-A_{k+1}+C<n+\tfrac12-C,
+\]
+$\mathrm{RSS}(\omega_0+u_{k+2})\ge n+\tfrac12+A_{k+2}-C\ge n+\tfrac12+C$。閉区間$[\omega_0+u_k,\omega_0+u_{k+2}]$で連続な$\mathrm{RSS}$は最小値をとる。両端の値は中の点$\omega_0+u_{k+1}$の値より大きいので、最小点は内部にあり、局所最小点である。$u>0$で$\omega\ne\omega_0$だから値は正である。異なる奇数$k$の区間は重ならない。(H3)の条件は$k+\frac52\le(n+\frac12)/(2C\pi)$で、これをみたす奇数の数は$n$に比例して増える。
+\end{proof}
+
+定理は保証される個数の下限にすぎない。$a=\pi/4$（$C\approx2.41$）、$\omega_0=1.2$、$n=200$なら保証は5個だが、$(0,\pi)$全体を数値で数えると、端を除く局所最小点は大域最小を含めて$141$個ある（$n=10$では$6$個、$n=60$では$39$個）（\cref{fig:04-rss}、検算スクリプト）。大域最小の谷の幅は$2\pi/(n+\frac12)$の程度で、初期値はその中に入れる必要がある。観測を増やすと推定の精度は上がるが、初期値に要求される精度も上がる。(H3)の「$n$が大きい」を外した$n=1$では、$\mathrm{RSS}=(\cos\omega_0-\cos\omega)^2$は$(0,\pi)$で単調な$\cos\omega$の2次式で、局所最小点は$\omega_0$だけである。
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.92\linewidth]{第1版/figs/ch04_rss.pdf}
+\caption{$\omega_0=1.2$（点線）の残差平方和を観測数で割った値。$n=10$では谷が少なく、$n=60$では細かい谷が並ぶ}
+\label{fig:04-rss}
+\end{figure}
+
+振幅が未知の場合も同じことが起こる。$y_i=Ac_i$（$c_i=\cos\omega i$）の$A$は線形なので、$\omega$を固定して消せる。$\hat A(\omega)=\sum y_ic_i/\sum c_i^2$を代入すると
+\[
+\min_A\sum(y_i-Ac_i)^2=\sum y_i^2-\frac{(\sum y_ic_i)^2}{\sum c_i^2}
+\]
+（$\sum c_i^2>0$のとき）で、右辺の第2項が大きい$\omega$を探すことになる。分子はデータと$\cos\omega i$の内積の2乗で、$\omega$について振れる。位相も未知なら$\cos$と$\sin$の2列で同じことをする。データの振動の強さを振動数ごとに調べるこの量は、ピリオドグラムと呼ばれる量と同じ形をしている。
+
+
+\subsection*{多点の初期値}
+
+母数の空間の多数の点から最適化を始め、最小の値を採る。1回の初期値が正しい谷に入る確率が$q>0$で、$K$個の初期値が独立なら、全部失敗する確率は$(1-q)^K$である。失敗の確率を$\epsilon\in(0,1)$以下にするには$K\ge\log\epsilon/\log(1-q)$が要る（$q<1$のとき）。上の例では谷の幅が$1/n$の程度なので、初期値を$(0,\pi)$から一様にとると$q$は$1/n$の程度で、必要な$K$は$n$に比例する。母数が$p$個で各方向の幅が同じように狭ければ、$q$は$p$乗で小さくなり、この方法は急に難しくなる。また$q$は未知なので、見つけた最小値が大域最小だとは証明できない。何度も同じ最小値に着くことは、見落としがない証拠ではない。振動数なら、まず間隔$\pi/n$より細かい格子で$\mathrm{RSS}$を調べ、よい点から最適化する。
+
+\subsection*{多重狙い撃ち法}
+
+長い時間の解は、母数の少しの違いで位相が大きくずれる。そこで時間を区間$[\tau_{j},\tau_{j+1}]$（$j=0,\dots,M-1$）に分け、各区間の始めの状態$s_j$も未知数にして区間ごとに解く。区間の継ぎ目で解がつながるという条件$x(\tau_{j+1};s_j,\tau_j,\theta)=s_{j+1}$を課す。これを\emphx{多重狙い撃ち法}（multiple shooting）という\cite{bock1983}。
+
+\begin{meidai}[条件をみたす点は1回の当てはめと同じ]\label{prop:04-shoot}
+(H1) $f$と偏導関数$f_x$は状態と母数の開集合で連続。(H2) 観測時刻はすべて$[0,\tau_M]$にある。条件$x(\tau_{j+1};s_j,\tau_j,\theta)=s_{j+1}$（$j\le M-2$）をすべてみたし、各区間で解が存在する組$(\theta,s_0,\dots,s_{M-1})$は、解が$[0,\tau_M]$で存在する$(\theta,s_0)$と1対1に対応し、観測の残差平方和は等しい。\ \Shoumei
+\end{meidai}
+\begin{proof}
+条件をみたす組が与えられたら、区間の解をつなぐと、継ぎ目で値が一致し、両側で同じ方程式をみたすので、全区間の解になる（右辺は連続なので継ぎ目でも微分できる）。これは$(\theta,s_0)$の解である。逆に$(\theta,s_0)$の解が全区間にあれば、$s_j=x(\tau_j;s_0,\theta)$が条件をみたし、(H1)と解の一意性（M5の定理3.9）からこれ以外にない。同じ解なので残差は等しい。
+\end{proof}
+
+この命題から分かるように、条件をすべて課したときの局所解は、1回の当てはめの局所解と本質的に同じで、多重狙い撃ち法が局所解を消すわけではない。効くのは途中の道である。反復の途中では条件を破ってよいので、区間の解は短くて母数への依存が穏やかで、データの近くの状態から出発できる。振動の例で、区間の長さを$L$にして各区間の振幅と位相を自由にすると、区間ごとの残差は$\omega$の谷の幅が$1/L$の程度になる。$\omega_0=1.2$、$n=200$、$L=20$で区間$(\pi/4,3\pi/4)$の局所最小点を数えると、全体を1回で当てはめた場合（各$\omega$で振幅と位相も最小化する）は$49$個、継ぎ目の条件を外した区間ごとの残差の和では$4$個である（検算スクリプト）。そこで条件を罰則として足して、重みをだんだん大きくする。これは経験的な工夫で、大域最小に着く保証はない。
+
+% ======================================================
+\section{誤差の模型を選ぶ}
+\label{sec:04-model}
+
+濃度のような正の量の測定誤差は、大きい値ほど大きいことが多い。2つの模型を比べる。
+\emphx{足し算の誤差}は$Y_i=\mu_i(\theta)+\varepsilon_i$、\emphx{比率の誤差}（対数正規）は$\log Y_i=\log\mu_i(\theta)+\varepsilon_i$（$\mu_i>0$、$Y_i>0$）で、どちらも$\varepsilon_i\sim\Normal(0,\sigma^2)$が独立である。
+
+\begin{meidai}[対数正規の誤差]\label{prop:04-logn}
+(H1) $\mu>0$、$\varepsilon\sim\Normal(0,\sigma^2)$、$Y=\mu e^{\varepsilon}$。このとき$Y$の中央値は$\mu$、$\E Y=\mu e^{\sigma^2/2}$、$\Var Y=\mu^2e^{\sigma^2}(e^{\sigma^2}-1)$で、密度は
+\[
+p(y)=\frac1{y\sqrt{2\pi\sigma^2}}\exp\Bigl\{-\frac{(\log y-\log\mu)^2}{2\sigma^2}\Bigr\}\qquad(y>0).
+\]
+\ \Shoumei
+\end{meidai}
+\begin{proof}
+$P(Y\le\mu)=P(\varepsilon\le0)=1/2$。正規分布の積率母関数$\E e^{c\varepsilon}=e^{c^2\sigma^2/2}$を$c=1,2$で使うと$\E Y=\mu e^{\sigma^2/2}$、$\E Y^2=\mu^2e^{2\sigma^2}$で、差から分散が出る。$\log Y$の密度に$\dd\log y/\dd y=1/y$を掛けると$p(y)$になる。
+\end{proof}
+
+対数をとって最小二乗をする方法は、比率の誤差の模型の最尤法（\cref{thm:04-ls}を$\log y$に使う）であり、$\mu_i(\theta)$が表すのは平均でなく中央値である。模型が細胞の集団の平均の濃度を予測するのに、測定が対数正規のばらつきをもつなら、当てはめた曲線は平均より$e^{\sigma^2/2}$倍だけ小さい。$\sigma=0.5$なら約13\%である。平均を予測したいなら、$\mu_ie^{-\sigma^2/2}$を中央値に置くか、平均を直接の母数にする。
+
+似た方法に、分散が平均の2乗に比例する模型$Y_i\sim\Normal(\mu_i,c^2\mu_i^2)$がある。これは比率の大きさの誤差を足し算で表すもので、\cref{thm:04-ls}(c)から$-2\ell=\sum\{(y_i-\mu_i)^2/(c^2\mu_i^2)+2\log\mu_i\}+\text{定数}$となる。$\log\mu_i$の項を落として$\sum(y_i-\mu_i)^2/\mu_i^2$だけを最小化すると、$\mu_i$を大きくするほど分母が大きくなるので、推定が系統的にずれる。誤差の割合が小さいときは、対数正規の模型と足し算の模型は近いが、割合が大きいと違う。データが正に限るという性質を使いたいときは対数正規のほうが扱いやすい。
+
+
+\subsection*{尤度で比べる}
+
+2つの模型は母数の数が同じなので、最大対数尤度を比べればよい（情報量規準の一般論はST1、第8章）。ただし、比べるのは\emph{同じ$Y$の密度}の尤度である。比率の誤差の模型では、$\log Y$の密度ではなく\cref{prop:04-logn}の$p(y)$を使い、$1/y_i$を忘れない。
+$\sigma^2$を最大化で消すと（\cref{thm:04-ls}(b)）、残差平方和を$\mathrm{RSS}_{\mathrm a}$（$y$の残差）と$\mathrm{RSS}_{\mathrm m}$（$\log y$の残差）として
+\begin{align*}
+-2\ell_{\mathrm a}&=n\log(2\pi\,\mathrm{RSS}_{\mathrm a}/n)+n,\\
+-2\ell_{\mathrm m}&=n\log(2\pi\,\mathrm{RSS}_{\mathrm m}/n)+n+2\sum_i\log y_i .
+\end{align*}
+第2式の最後の項が変数変換の項である。測定の単位を変えて$y_i$を$c$倍すると、$\mathrm{RSS}_{\mathrm a}$は$c^2$倍で$-2\ell_{\mathrm a}$は$2n\log c$増え、$\mathrm{RSS}_{\mathrm m}$は変わらず（残差は比だから）、$\sum\log y_i$が$n\log c$増えて$-2\ell_{\mathrm m}$も$2n\log c$増える。差は単位によらない。$1/y_i$を落とすと、単位を変えるだけで結論が逆になりうる。
+
+\begin{reidai}[2つの誤差模型を比べる]\label{reidai:04-compare}
+$\mu_i=A2^{-i}$（$i=1,\dots,4$。半減期を知っていて$A>0$だけが未知）、データ$y=(40,30,12.5,6.25)$。どちらの模型がよく合うか。
+\end{reidai}
+\begin{kaitou}{reidai:04-compare}
+足し算の誤差では$w_i=2^{-i}$として$\hat A=\sum y_iw_i/\sum w_i^2=29.45/0.3320=88.7$。残差は約$(-4.35,7.82,1.41,0.71)$で$\mathrm{RSS}_{\mathrm a}\approx82.6$。比率の誤差では$z_i=y_i/w_i=(80,120,100,100)$で、$\log\hat A$は$\log z_i$の平均、すなわち$\hat A=(80\cdot120\cdot100\cdot100)^{1/4}=100\sqrt{\sqrt{0.96}}\approx98.98$。残差$\log(z_i/\hat A)$は約$(-0.213,0.193,0.010,0.010)$で$\mathrm{RSS}_{\mathrm m}\approx0.0826$。
+\[
+-2\ell_{\mathrm a}-(-2\ell_{\mathrm m})=4\log\frac{\mathrm{RSS}_{\mathrm a}}{\mathrm{RSS}_{\mathrm m}}-2\sum\log y_i\approx4\times6.91-2\times11.45=4.73
+\]
+（$\log$の値は、付表より$\log x=2.3026\log_{10}x$で求めた。$\sum\log y_i=\log93750$）。比率の模型のほうが$-2\ell$が小さい。
+\end{kaitou}
+
+ただし$n=4$で残差の形を見て決めるのは無理がある。残差を予測値$\hat\mu_i$に対して描き、ばらつきが$\hat\mu_i$とともに増えるなら比率型、一定なら足し算型を考える。残差を時刻順に並べて同じ符号が続くなら、誤差の大きさでなく曲線の形か相関の問題である（\cref{sec:04-intrinsic}）。データに$0$があると$\log$が使えない。分子を数えた計数のデータでは、正規近似でなく計数の分布（第7章）を使う。
+
+% ======================================================
+\section{内在的なゆらぎを測定誤差とみなすと}
+\label{sec:04-intrinsic}
+
+ここまで、ばらつきは測定のせいで、独立だとした。細胞の中の分子の数は、測定が完全でも、化学反応がいつ起こるかが偶然なのでばらつく。これを\emphx{内在的なゆらぎ}という。分子の数が少ないとき、ゆらぎは平均に比べて大きく、しかも時間の相関をもつ。このゆらぎを、決定論の解に足した独立な誤差とみなすと何が起こるか。
+
+\cref{fig:04-bd}の左は、平均$\bar m=10$の分子の数の1本の道である。決定論の解は定数$10$だが、道は上下に長くとどまる。右は隣り合う時刻の残差の対$(r_i,r_{i+1})$で、斜めに並ぶ。独立な誤差なら、この図に向きはないはずである。
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.95\linewidth]{第1版/figs/ch04_bd.pdf}
+\caption{出生死滅過程（$k=5$、$\delta=0.5$、$\bar m=10$）。左：1本の道（階段）と決定論の定常値。右：間隔$\Delta=0.5$で取った残差の隣どうしの散布図}
+\label{fig:04-bd}
+\end{figure}
+
+相関の構造を持つ例は、正規分布でも作れる。$Y_1\sim\Normal(\mu,v)$とし、$Y_i-\mu=\rho(Y_{i-1}-\mu)+e_i$、$e_i\sim\Normal(0,v(1-\rho^2))$を互いに独立かつ$Y_1$と独立にとる（自己回帰過程AR(1)）。帰納的に$\Var Y_i=\rho^2v+v(1-\rho^2)=v$で、$j>i$なら$Y_j-\mu=\rho^{j-i}(Y_i-\mu)+(Y_i\text{と独立な誤差})$だから$\Cov(Y_i,Y_j)=\rho^{j-i}v$である。速さ$\theta$の定常なオルンシュタイン・ウーレンベック過程を間隔$\Delta$で観測した列は、$\rho=e^{-\theta\Delta}$のこの列と同じ分布をもつ。出生死滅過程を大きな分子の数で正規近似すると、この形になる。$n=2$で確かめると、$\bar Y$の分散は$(v+v+2\rho v)/4=v(1+\rho)/2$で、独立とみなした$v/2$の$(1+\rho)$倍である。
+
+
+まず、相関の影響だけを取り出す。次の場合は、独立性のほかは\cref{thm:04-ls}の仮定がみたされる（等分散のガウス誤差）。
+
+\begin{meidai}[相関のある観測の平均の分散]\label{prop:04-neff}
+(H1) $Y_1,\dots,Y_n$は平均$\mu$、分散$v>0$で、$\Cov(Y_i,Y_j)=v\rho^{\abs{i-j}}$（$\abs\rho<1$）。このとき
+\begin{equation}\label{eq:04-Rn}
+\Var\bar Y=\frac{vR_n}n,\qquad R_n=\frac{1+\rho}{1-\rho}-\frac{2\rho(1-\rho^n)}{n(1-\rho)^2}.
+\end{equation}
+さらに$(Y_1,\dots,Y_n)$が多変量正規なら（定常なオルンシュタイン・ウーレンベック過程を等間隔で観測した場合がこれにあたる）、$v$を知って$\mu$の区間を$\bar Y\pm1.96\sqrt{v/n}$と作ると、被覆確率は$2\Phi(1.96/\sqrt{R_n})-1$（$\Phi$は標準正規の分布関数）である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$\Var\bar Y=(v/n^2)\sum_{i,j}\rho^{\abs{i-j}}$で、差$k=\abs{i-j}$の組は$k=0$が$n$個、$k\ge1$が$2(n-k)$個なので、和は$n+2\sum_{k=1}^{n-1}(n-k)\rho^k$。$\sum_{k=1}^{n-1}(n-k)\rho^k=\frac{n\rho}{1-\rho}-\frac{\rho(1-\rho^n)}{(1-\rho)^2}$（$n$についての帰納法か、$\sum_{m=1}^{n-1}\sum_{k=1}^{m}\rho^k$と書き直して等比級数で足す）を代入すると\cref{eq:04-Rn}になる。正規なら$\bar Y\sim\Normal(\mu,vR_n/n)$で、$P(\abs{\bar Y-\mu}\le1.96\sqrt{v/n})=P(\abs{Z}\le1.96/\sqrt{R_n})$（$Z\sim\Normal(0,1)$）。
+\end{proof}
+
+$\rho>0$なら$R_n\ge1$で、$n\to\infty$（$\rho$を固定）で$R_n\to(1+\rho)/(1-\rho)$である。独立とみなすと分散を$1/R_n$倍に見積もる。「$n$個の独立な観測」ではなく、約$n/R_n$個分の情報しかない。$v$を標本分散（sample variance）で推定しても直らない。$\E s^2=v(n-R_n)/(n-1)$（$n\ge2$）で、むしろ小さくなる（$\sum(Y_i-\bar Y)^2=\sum(Y_i-\mu)^2-n(\bar Y-\mu)^2$の期待値をとる）。相関を正しく入れた推定と比較すると、平均の推定では$\bar Y$自体の効率はあまり落ちず、\emph{誤るのは区間の幅である}（\cref{enshu:04-C2}）。
+
+次に、分子の数に戻る。分子が率$k$で作られ、1個が率$\delta$で分解する出生死滅過程$N_t$（MB2の5章）の決定論の式は$\dot m=k-\delta m$である。定常状態では解は定数$\bar m=k/\delta$で、最小二乗の推定値は$\bar Y$（$Y_i=N_{i\Delta}$）になる。
+
+\begin{meidai}[出生死滅過程の1本の道]\label{prop:04-bd}
+(H1) $N_t$は$k,\delta>0$の出生死滅過程で、$N_0\sim\Po(\bar m)$（定常）。(H2) 観測は$Y_i=N_{i\Delta}$（$i=1,\dots,n$、$\Delta>0$固定、誤差なし）。$\rho=e^{-\delta\Delta}$とする。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $\E Y_i=\Var Y_i=\bar m$、$\Cov(Y_i,Y_j)=\bar m\rho^{\abs{i-j}}$。
+\item $n\to\infty$で$\sqrt n(\bar Y-\bar m)\xrightarrow{d}\Normal(0,\bar m(1+\rho)/(1-\rho))$。
+\item 独立な観測とみなした区間$\bar Y\pm1.96\sqrt{\bar Y/n}$の被覆確率は、$n\to\infty$で$2\Phi\bigl(1.96\sqrt{(1-\rho)/(1+\rho)}\bigr)-1$に収束する。
+\end{enumerate}
+\ \Shoumei
+\end{meidai}
+\begin{proof}
+(a) MB2の定理5.6で$N_0\sim\Po(\bar m)$の母関数$e^{\bar m(z-1)}$を代入すると$\E z^{N_t}=e^{\bar m(z-1)}$なので分布は時刻によらずポアソン$\Po(\bar m)$である。同じ定理から$N_t$の条件つき平均は$\E[N_{s+u}\mid N_s]=N_se^{-\delta u}+\bar m(1-e^{-\delta u})$（時間一様なマルコフ連鎖なので、時刻$s$の値から出る連鎖と同じ）。$\Cov(N_s,N_{s+u})=\Cov(N_s,\E[N_{s+u}\mid N_s])=e^{-\delta u}\Var N_s$。
+
+(b) $\{Y_i\}$は非負整数の上のマルコフ連鎖で、どの状態からどの状態へも時間$\Delta$で正の確率で移れるので、既約で非周期的、不変分布は$\Po(\bar m)$である。$V(n)=n+1$とおくと$\E[V(Y_{i+1})\mid Y_i=n]=\rho V(n)+(1-\rho)(\bar m+1)$。有限集合$C=\{n:n+1<2(\bar m+1)\}$の外では右辺は$\frac{1+\rho}2V(n)$以下で、$C$の上では$0$に移る確率の下限がある。PR3の定理5.33の条件がみたされ、幾何エルゴード的である。ポアソン分布はすべての次数の積率をもつので、定理5.34の条件(C1)が成り立ち、漸近分散は$\Var Y_i+2\sum_{k\ge1}\Cov(Y_i,Y_{i+k})=\bar m\{1+2\rho/(1-\rho)\}$である。定理5.34は$\pi$のほとんどすべての出発点についての主張だが、$\Po(\bar m)$はすべての整数に正の確率をもつので、定常な初期分布でも成り立つ。
+
+(c) (b)より$\bar Y\to\bar m$（確率収束）。区間が$\bar m$を含むのは$\abs{\sqrt n(\bar Y-\bar m)/\sqrt{\bar Y}}\le1.96$のときで、スラツキーの定理より左辺の中身は$\Normal(0,(1+\rho)/(1-\rho))$に法則収束する。
+\end{proof}
+
+\begin{reidai}[区間はどれだけ狭すぎるか]\label{reidai:04-cover}
+$\delta\Delta=0.5$で観測するとき、$n$が大きいと独立を仮定した95\%区間は実際には何\%になるか。
+\end{reidai}
+\begin{kaitou}{reidai:04-cover}
+付表より$\rho=e^{-0.5}=0.6065$で、$(1+\rho)/(1-\rho)=1.6065/0.3935=4.083$。$1.96/\sqrt{4.083}=1.96/2.021=0.970$。付表より$\Phi(0.97)=0.8340$だから、被覆確率は約$2\times0.8340-1=0.668$。95\%のはずの区間が3回に1回外れる。
+\end{kaitou}
+
+相関を入れた区間は、$\bar Y\pm1.96\sqrt{\bar Y(1+\hat\rho)/\{(1-\hat\rho)n\}}$である（$\hat\rho$は隣の相関の推定値）。\emph{何を大きくするか}にも注意する。観測の期間$T=n\Delta$を固定して$\Delta\to0$にすると、$\rho=e^{-\delta T/n}\to1$で、\cref{eq:04-Rn}の$\Var\bar Y$は
+\[
+\frac{\bar m}{n^2}\sum_{i,j}e^{-\delta T\abs{i-j}/n}\ \to\ \frac{\bar m}{T^2}\int_0^T\!\!\int_0^Te^{-\delta\abs{s-t}}\,\dd s\,\dd t=\frac{2\bar m(\delta T-1+e^{-\delta T})}{(\delta T)^2}>0
+\]
+に近づく（和は連続な関数のリーマン和）。独立を仮定した分散$\bar m/n$は$0$に近づくのに、本当の分散は残る。観測の回数を増やしても、期間を延ばさなければ情報は有限である。分子の数が大きい場合（$\bar m$が大きい）は相対的なゆらぎ$1/\sqrt{\bar m}$は小さくなるが、時間の相関は同じで、区間の幅の誤りの比$\sqrt{R_n}$は変わらない。
+
+初期値$0$から始めた道全体に$\bar m(1-e^{-\delta t})$を当てはめる場合も同じことが起こる。正しく推定するには、1歩の遷移の確率（MB2の定理5.6の二項とポアソンの和）の積を尤度にする。これは分子の数のデータがすべての時刻で観測できる場合で、第5章（予定）で扱う。観測の誤差も同時にある場合は、隠れた状態を持つ模型（第7章）になる。
+
+正しい尤度を、小さい場合で書いてみる。時刻$t$の分子の数が$n$のとき、時刻$t+\Delta$の数は、残った分子の数（$\Bin(n,\rho)$）と新しく作られて残った分子の数（$\Po(\bar m(1-\rho))$）の和である（MB2の定理5.6）。したがって
+\[
+P(N_{t+\Delta}=m'\mid N_t=n)=\sum_{j=0}^{\min(n,m')}\binom nj\rho^j(1-\rho)^{n-j}\,e^{-\bar m(1-\rho)}\frac{\{\bar m(1-\rho)\}^{m'-j}}{(m'-j)!}.
+\]
+観測した列の尤度は、この確率を隣どうしの組について掛けたものである。たとえば$n=2$、$m'=1$、$\rho=0.6065$、$\bar m(1-\rho)=2$（説明用の値）なら、$j=0$の項は$(0.3935)^2e^{-2}\cdot2$、$j=1$の項は$2\cdot0.6065\cdot0.3935\,e^{-2}$で、和は$(0.3097+0.4773)\times0.1353=0.107$である（付表より$e^{-2}=0.1353$）。この尤度は、$n$が大きいかどうかの近似を使わず、隣の相関も自動的に入る。ただし、観測に測定誤差があると分子の数は隠れるので、隠れた状態について和をとる必要がある。
+
+% ======================================================
+\section{ベイズ推定とマルコフ連鎖モンテカルロ法（MCMC）}
+\label{sec:04-bayes}
+
+事前密度$\pi_0(\theta)$を置くと、事後密度は$\pi(\theta\mid y)\propto L(\theta)\pi_0(\theta)$（分母$\int L\pi_0$が有限で正のとき）である。事後分布は、谷が長い場合も多峰の場合も、区間を分布の形で表せる。ただし正規化の積分が解けないことが多いので、事後分布からの標本を作る。\emphx{マルコフ連鎖モンテカルロ法}である。標本は、いまの位置$\theta$から候補$\theta'$を$q(\theta,\cdot)$で作り、確率
+\[
+\alpha(\theta,\theta')=\min\Bigl\{1,\frac{\pi(\theta')q(\theta',\theta)}{\pi(\theta)q(\theta,\theta')}\Bigr\}
+\]
+で移り、そうでなければとどまる（メトロポリス・ヘイスティングス法\cite{hastings1970}、核の定義はPR3の定義5.28）。分母と分子の$\pi$の比にしか$\pi$が現れないので、正規化は要らない。PR3の定理5.29より、この核は$\pi$と\emphx{詳細釣り合い}$\pi(\dd\theta)P(\theta,\dd\theta')=\pi(\dd\theta')P(\theta',\dd\theta)$をみたし、$\pi$を不変にする。理由は、$\pi(\theta)q(\theta,\theta')\alpha(\theta,\theta')=\min\{\pi(\theta)q(\theta,\theta'),\pi(\theta')q(\theta',\theta)\}$が$\theta,\theta'$の入れ替えで変わらないことである。
+
+正の母数は$\phi=\log\theta$で動かすことが多い。このとき目標の密度には変数変換の項が要る。$\theta$の事後密度$\pi(\theta)$に対し、$\phi$の密度は$\pi(e^{\phi_1},\dots,e^{\phi_p})\,e^{\phi_1+\dots+\phi_p}$である（$p$次元の変数変換で、ヤコビ行列式は$\prod e^{\phi_j}$）。この項を忘れると、別の分布から標本を作る（\cref{enshu:04-B5}）。
+
+1歩を数で見る。$\theta>0$の事後密度が$\pi(\theta)\propto\theta e^{-\theta}$で、$\phi=\log\theta$に対称なランダムウォークをする。$\theta=1$（$\phi=0$）から$\theta'=2$（$\phi'=\log2$）が提案されたとする。$\phi$の密度の比は、変換の項を含めて$\{2e^{-2}\cdot2\}/\{1e^{-1}\cdot1\}=4e^{-1}=1.47$なので、必ず移る。逆に$\theta=2$から$1$への提案の受理確率は$1/1.47=0.68$である（付表より$e^{-1}=0.3679$）。変換の項を忘れると比は$2e^{-1}=0.74$になり、結果が違う。
+
+
+\subsection*{決まらない方向は事前分布が決める}
+
+尤度が区別できない母数があるとき、事後分布の中でのそれらの比は事前分布で決まる。
+
+\begin{meidai}[尤度を変えない変換]\label{prop:04-sym}
+(H1) $g$は開集合$\Theta$から$\Theta$への$C^1$級の全単射で、逆も$C^1$級。(H2) すべての$\theta$で$L(g\theta)=L(\theta)$。(H3) $0<\int L\pi_0<\infty$。このとき、$A\subset\Theta$（ボレル集合）の事後確率について
+\[
+\Pi(gA\mid y)=\frac{\int_AL(\theta)\,\pi_0(g\theta)\,\abs{\det Dg(\theta)}\,\dd\theta}{\int L\pi_0},\qquad\Pi(A\mid y)=\frac{\int_AL\pi_0}{\int L\pi_0}.
+\]
+とくに$\pi_0(g\theta)\abs{\det Dg(\theta)}=\pi_0(\theta)$がいたる所で成り立てば$\Pi(gA\mid y)=\Pi(A\mid y)$である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$gA$の上の積分で$\theta'=g\theta$と変数変換し、(H2)で$L(g\theta)=L(\theta)$を使う。
+\end{proof}
+
+経口投与の模型（\cref{sec:04-intro}）では、尤度を変えない変換は$g(k_{\mathrm a},k_{\mathrm e},B)=(k_{\mathrm e},k_{\mathrm a},Bk_{\mathrm a}/k_{\mathrm e})$である。座標を$a=\log k_{\mathrm a}$、$b=\log k_{\mathrm e}$、$w=\log(Bk_{\mathrm a})$に取り直すと、$g$は$(a,b,w)\mapsto(b,a,w)$という入れ替えになり、行列式の絶対値は$1$である。そこで$a$と$b$を同じ分布から独立に、$w$をそれらと独立な分布からとる固有な（積分が$1$の）事前分布を使えば、2つの峰の事後確率は等しい。$a$と$b$の分布を違うものにすれば（たとえば吸収のほうが速いと考えれば）重みは偏る。どちらにしても、2つの峰の重みの比は事前分布が決めたもので、データから来たものではない。
+
+\subsection*{不変は収束ではない}
+
+詳細釣り合いから分かるのは、$\pi$から出た連鎖の分布が$\pi$のままということだけである。任意の初期値から$\pi$に近づくには、PR3の定理5.31や命題5.32の条件（どこへでも行けること（$\pi$-既約）や非周期性）が要る。
+
+\begin{hanrei}[どこへでも行けない：既約性だけを外す]\label{cex:04-stuck}
+目標$\pi$を$[0,1]$と$[3,4]$にそれぞれ確率$1/2$で一様な分布とし、提案は現在の点から$[-1,1]$の一様な歩幅とする。対称な提案で、詳細釣り合い（PR3の定理5.29）は成り立つが、$[0,1]$から出た提案は$[-1,2]$の中にあり、$[3,4]$には届かない。密度$0$の点への移動は棄却されるので、連鎖は$[0,1]$から出られない。$[0,1]$から出発した連鎖の平均は$0.5$に収束し、本当の平均$2$にはならない。非周期性（棄却で止まる確率が正の場所がある）は保たれる。
+\end{hanrei}
+
+\subsection*{収束の診断の限界}
+
+よく使う診断は、複数の連鎖を別の初期値から走らせ、連鎖の中の分散$W$と連鎖の間の分散$B/n$（$n$は1本の長さ）から$\hat R=\sqrt{((n-1)W/n+B/n)/W}$を計算する方法である\cite{gelman1992}。$1$に近ければ、連鎖どうしが区別できないことを意味する。これは必要条件を点検しているだけで、十分ではない。\cref{cex:04-stuck}で初期値をすべて$[0,1]$に取ると、どの連鎖も同じように振る舞い$\hat R$は$1$に近いが、分布の半分を見ていない。振動数の例のように多峰な事後分布では、初期値を広くとる必要があるが、峰を全部踏むことは保証できない。
+
+$\hat R$の数値を1つ計算する。長さ$n=100$の連鎖2本の平均が$0.0$と$0.6$、中の分散が$W=1$とする。連鎖の平均の分散は$B/n=(0.3^2+0.3^2)/(2-1)=0.18$なので、$\hat R=\sqrt{(99/100)\cdot1+0.18}=\sqrt{1.17}=1.08$である。平均が離れているほど$\hat R$は大きくなる。どちらの連鎖も同じ場所に閉じ込められていれば、平均は一致して$\hat R$は$1$に近い。
+
+
+もう1つの点は、相関のある標本の情報量である。定常な連鎖で、$h(\theta_k)$の隣との相関が$\rho_h^{\abs{k-l}}$の形なら、\cref{prop:04-neff}より、平均の分散は独立な抽出の約$(1+\rho_h)/(1-\rho_h)$倍である。\emphx{有効標本サイズ}$n(1-\rho_h)/(1+\rho_h)$で精度を見る。自己相関がこの形でない場合は、PR3の定理5.34の$\sigma^2/\gamma_0$が倍率になる（仮定をみたすとき）。母数が構造的に決まらないとき、事前分布が固有（積分が$1$）なら、尤度が依存する量を与えたときの残りの方向の事後分布は、事前分布の条件つき分布のままである（PR9の命題8.20）。区間が狭いことは、データが絞ったのか、事前分布が絞ったのかを確かめる。
+
+% ======================================================
+\section{個体差と階層モデル}
+\label{sec:04-hier}
+
+多くの患者や細胞で減り方を測ると、速さは個体ごとに違う。\emphx{階層モデル}では、個体$j$の速さ$\delta_j$を分布$G_\eta$からの独立な抽出とし、個体ごとのデータは$\delta_j$を条件に誤差の模型に従うとする。集団の尤度は$\prod_j\int p(y_j\mid\delta)\,G_\eta(\dd\delta)$で、$\delta_j$を積分して$\eta$を推定する。これは非線形混合効果モデルで、推定の計算の近似はMS1の第4章にある。集団の平均の曲線は、周辺モデル（MS1の第2章）が扱う量で、個体の曲線の平均である。検出限界より下がった個体が測定から落ちると欠測が起こる（MS1の第5章）。
+
+個体差を無視して全員に1つの速さを当てはめると、何が推定されるか。指数の平均は、平均の速さの指数ではない。
+
+\begin{meidai}[混ざった指数の減り方]\label{prop:04-mix}
+(H1) $\delta\ge0$は確率変数。(H2) $\E\delta<\infty$。$M(t)=\E e^{-\delta t}$、$t>0$で$\kappa(t)=-M'(t)/M(t)$とする。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $M(t)\ge e^{-t\E\delta}$。
+\item $\kappa$は$t>0$で非増加で、$\delta$がa.s.で定数でなければ狭義に減少する。
+\end{enumerate}
+\ \Shoumei
+\end{meidai}
+\begin{proof}
+(a) $e^{-xt}$は$x$の凸関数なので、(H2)よりイェンセンの不等式で$\E e^{-\delta t}\ge e^{-t\E\delta}$。(b) $t\ge t_0>0$で$\delta^me^{-\delta t}\le(m/(et_0))^m$（$m=1,2$）と有界なので、期待値の中で微分できて$M'=-\E[\delta e^{-\delta t}]$、$M''=\E[\delta^2e^{-\delta t}]$。$M(t)>0$である。よって
+\[
+\kappa'(t)=-\frac{M''M-(M')^2}{M^2}=-\Bigl\{\E_t\delta^2-(\E_t\delta)^2\Bigr\}=-\Var_t\delta\le0,
+\]
+ここで$\E_t$は密度$e^{-\delta t}/M(t)$で重みをつけた期待値。$\Var_t\delta=0$は$\delta$がこの重みのもとで定数、重みは正なのでもとの確率でも定数ということである。
+\end{proof}
+
+\begin{reidai}[2つの速さが混ざった集団]\label{reidai:04-two}
+細胞の半分は速さ$0.5$、残り半分は速さ$2$で分子を分解するとする（説明用の値）。集団の平均の曲線$M(t)$と、$t=0$と$t=2$での見かけの速さ$\kappa$を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:04-two}
+$M(t)=(e^{-0.5t}+e^{-2t})/2$で、$\kappa(t)=-M'/M=(0.5e^{-0.5t}+2e^{-2t})/(e^{-0.5t}+e^{-2t})$。$t=0$では$\kappa=1.25$（平均の速さ）。$t=2$では、付表より$e^{-1}=0.3679$、$e^{-4}=0.0183$なので、$\kappa=(0.1839+0.0366)/0.3862=0.571$である。$t\to\infty$では遅いほうの$0.5$に近づく。半分の細胞の寄与が、時間がたつと平均からほぼ消える。
+\end{kaitou}
+
+$\delta$がガンマ分布（形状$\alpha$、率$\beta$、平均$\alpha/\beta$）なら$M(t)=(1+t/\beta)^{-\alpha}$、$\kappa(t)=\alpha/(\beta+t)$である。$\alpha=\beta=2$（平均の速さ$1$）で2点を指数で結ぶと、$t=2$では$M=1/4$なので速さは$\log4/2\approx0.69$（付表より$\log2=0.6931$）、$t=8$では$M=1/25$なので$\log25/8\approx0.40$になる。測る期間を長くするほど、速さは小さく見える。速い個体が先に消えて、遅い個体が残るためである。指数1本を当てはめた推定値は、平均の速さではなく、観測の時刻に依存する量である。個体ごとの速さは一定でも、集団の平均の曲線は一定の速さに見えない。逆に、全細胞が同じ速さ$\kappa(t)$で時間とともに遅くなる模型は、同じ平均の曲線を与える。集団の平均だけからは、個体差と時間による変化を区別できない（非識別である）。区別するには、同じ個体を追う観測か、個体ごとの分布の観測が要る。
+
+\subsection*{階層モデルが何をするか}
+
+正規分布で考えると、階層の効果が式で見える。個体$j$の速さの推定値$\hat\delta_j$が$\Normal(\delta_j,s^2)$に従い（$s$は既知）、$\delta_j\sim\Normal(m,\tau^2)$が独立で、$\hat\delta_j$と$\delta_j$の誤差が独立とする。正規分布の条件つき分布から、$\delta_j$の事後平均は
+\[
+\E[\delta_j\mid\hat\delta_j]=m+\frac{\tau^2}{\tau^2+s^2}(\hat\delta_j-m)
+\]
+である（MS1の第3章）。個体ごとの推定値を全体の平均へ引き寄せる。$\tau^2$が$0$に近ければ全員に同じ値を当てはめ、$s^2$に比べて大きければ個体ごとの値を使う。例えば$m=1$、$\tau^2=0.09$、$s^2=0.16$で$\hat\delta_j=1.8$なら、事後平均は$1+0.36\times0.8=1.288$になる。$m$と$\tau^2$は、すべての個体のデータから推定する。$\hat\delta_j$の平均は$m$を推定できるが、散らばり$\Var\hat\delta_j=\tau^2+s^2$から$s^2$を引かないと$\tau^2$を大きく見積もる。
+
+% ======================================================
+\section{数値実験}
+\label{sec:04-exp}
+
+2つの実験を行う。コードは\texttt{verify/sim\_ch04.py}で、合否の基準は実行の前にコードの冒頭に書いた。シードは3個ずつ独立に使う。
+
+\textbf{実験1：内在的なゆらぎの区間。}$k=5$、$\delta=0.5$（$\bar m=10$）、$\Delta=1$で$n=200$の観測を$4000$回繰り返し、定常な出生死滅過程から$\bar Y\pm1.96\sqrt{\bar Y/n}$の被覆率を数える。$\rho=e^{-0.5}=0.6065$で、\cref{prop:04-bd}(c)の極限は約$0.668$である（$n=200$の値は有限の修正がある）。さらに、初期値$0$の道全体に$\bar m(1-e^{-\delta t})$を当てはめて、$\delta$の独立誤差の95\%区間の被覆率を数える。
+
+\textbf{実験2：振動数の多点初期値。}$\omega_0=1.2$、誤差$\Normal(0,0.3^2)$のデータで、$(0,\pi)$から一様にとった1個の初期値からガウス・ニュートン法（後戻り付き、振幅と位相は最小化で消す）で始め、大域最小に着く割合を$n=20,50,100,200$で調べる。
+
+結果は\cref{tab:04-sim}である。
+\begin{table}[ht]
+\centering\small
+\caption{数値実験の結果。括弧内はモンテカルロの標準誤差}
+\label{tab:04-sim}
+\begin{tabular}{L{62mm}rrr}
+\toprule
+量 & シード1 & シード2 & シード3 \\
+\midrule
+1：定常、独立とみなした区間の被覆率（理論の近似$0.670$） & $0.670$ & $0.660$ & $0.673$ \\
+1：定常、相関を入れた区間の被覆率（$\rho$は真の値） & $0.948$ & $0.962$ & $0.947$ \\
+1：過渡の道、$\delta$の独立誤差の区間の被覆率 & $0.665$ & $0.672$ & $0.664$ \\
+1：過渡の道、収束しなかった割合 & $0.029$ & $0.031$ & $0.030$ \\
+2：成功率、$n=20$ & $0.236$（$0.019$） & $0.276$（$0.020$） & $0.244$（$0.019$） \\
+2：成功率、$n=50$ & $0.098$（$0.013$） & $0.104$（$0.014$） & $0.082$（$0.012$） \\
+2：成功率、$n=100$ & $0.044$（$0.009$） & $0.032$（$0.008$） & $0.044$（$0.009$） \\
+2：成功率、$n=200$ & $0.040$（$0.009$） & $0.022$（$0.007$） & $0.038$（$0.009$） \\
+\bottomrule
+\end{tabular}
+
+\smallskip
+実験1の被覆率の標準誤差は、どれも約$0.0075$（定常の相関ありは約$0.004$）。シードは順に$20260401$、$20260402$、$20260403$。
+\end{table}
+
+実験1の定常の場合は、3つのシードすべてで理論の近似と3標準誤差以内で一致し、95\%と書いた区間の約3分の2しか真値を含まない。過渡の道を当てはめた区間も95\%を大きく下回る。ただし、過渡の道で最適化が収束しない標本が約3\%あり、前もって決めた基準（1\%以下）は満たさなかった。収束しない標本は被覆しないと数えた。すべて被覆したと数えても被覆率は約$0.70$で、結論は変わらない。結果を見たあとで調べると、収束しない標本の大部分は、道がほぼ直線で、$\delta$を$0$に近づけるほど残差が下がるものだった（第3章の実用的な非識別にあたる）。
+
+実験2では、成功率が$n$とともに下がり、\cref{thm:04-multi}の「観測が多いほど谷が多い」が、推定の手続きの成功率にも現れる（$n=100$と$200$の差は標準誤差の程度である）。これは有限の設定の観察で、定理の証明ではない。
+
+% ======================================================
+\section{演習}
+\label{sec:04-enshu}
+
+\begin{enshu}\label{enshu:04-A1}\Nan{A}（目安10分。道具：\cref{thm:04-ls}(c)）\quad
+同じ量$\theta$を2つの装置で測り、$Y_1\sim\Normal(\theta,1)$、$Y_2\sim\Normal(\theta,4)$（独立）。$y=(3,8)$の最尤推定値と、その推定量の分散を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:04-A2}\Nan{A}（目安10分。道具：\cref{thm:04-adjoint}）\quad
+$\dot x=\theta$、$x(0)=0$、$J=\frac12\sum_{i=1}^2(y_i-x(i))^2$。随伴方程式を解いて$J'(\theta)$を求め、直接微分して確かめよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:04-A3}\Nan{A}（目安10分。道具：\cref{prop:04-logn}）\quad
+$Y=10e^{\varepsilon}$、$\varepsilon\sim\Normal(0,1/2)$。$Y$の中央値と平均を求め、平均を中央値と同じに読むと何\%ずれるか答えよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:04-A4}\Nan{A}（目安10分。道具：\cref{prop:04-gn}）\quad
+$\mu_i(\theta)=\theta^2t_i$、$t=(1,2)$、$y=(4.5,7.5)$。$\theta=2$からのガウス・ニュートン法の1歩を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:04-B1}\Nan{B}（目安25分。道具：\cref{thm:04-adjoint}）\quad
+$\dot x=-\theta x$、$x(0)=a$で、$t=0$と$t=1$に観測し、$J=\frac12\{(y_0-x(0))^2+(y_1-x(1))^2\}$とする。$\partial J/\partial a$と$\partial J/\partial\theta$を随伴法で求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:04-B2}\Nan{B}（目安20分。道具：\cref{sec:04-multi}の多点の初期値）\quad
+1回の初期値が正しい谷に入る確率が$q=0.1$で独立とする。(1) 失敗の確率を$0.01$以下にする初期値の個数を求めよ。(2) $q$が$1/n$に比例する（\cref{thm:04-multi}の例）とき、$n$を10倍にすると個数はおよそ何倍か。(3) 実際の最適化で「同じ最小値に何度も着いた」ことが、大域最小の証明にならない理由を述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:04-B3}\Nan{B}（目安25分。道具：\cref{prop:04-neff}）\quad
+定常な出生死滅過程を$\delta=1$、間隔$\Delta=0.1$で観測する（付表より$e^{-0.1}=0.9048$）。(1) $n$が大きいとき、独立な観測の何個分に相当するかを$n$で表せ。(2) 観測の期間$T=10$を固定して$n$を増やすとき、平均の分散の極限と、独立な観測に換算した個数の極限を求めよ（付表より$e^{-10}\approx0.0000454$）。
+\end{enshu}
+
+\begin{enshu}\label{enshu:04-B4}\Nan{B}（目安25分。道具：\cref{prop:04-mix}）\quad
+$\delta$が指数分布（率$1$、平均$1$）のとき、$M(t)$と$\kappa(t)$を求め、$(0,1)$と$(T,M(T))$を通る指数の速さを$T=1$と$T=9$で求めよ（付表より$\log2=0.6931$、$\log10=2.3026$）。
+\end{enshu}
+
+\begin{enshu}\label{enshu:04-B5}\Nan{B}（目安20分。道具：\cref{sec:04-bayes}の変数変換）\quad
+$\theta>0$の事後密度が$\pi(\theta)=\theta e^{-\theta}$（平均$2$）である。$\phi=\log\theta$で対称な提案のランダムウォーク・メトロポリス法を作るとき、(1) 目標にすべき$\phi$の密度を書け。(2) 変数変換の項を忘れて$\pi(e^\phi)$を目標にすると、$\theta$の平均はいくつになるか。(3) $\pi(\theta)=e^{-\theta}$で同じ忘れ方をするとどうなるか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:04-C1}\Nan{C}（目安60分。道具：\cref{thm:04-adjoint}の証明の考え方）\quad
+$x_0(\theta)$から$x_{k+1}=F(x_k,\theta)$（$k=0,\dots,K-1$）で作る状態と、$J(\theta)=\sum_{k=1}^K\varphi_k(x_k)$を考える。$F$、$x_0$、$\varphi_k$は$C^1$級とする。(1) 後ろ向きの漸化式$\lambda_K=\nabla\varphi_K(x_K)$、$\lambda_k=\nabla\varphi_k(x_k)+D_xF(x_k,\theta)^\top\lambda_{k+1}$（$1\le k<K$）と$\lambda_0=D_xF(x_0,\theta)^\top\lambda_1$で、$\nabla J=Dx_0^\top\lambda_0+\sum_{k=0}^{K-1}D_\theta F(x_k,\theta)^\top\lambda_{k+1}$を示せ。(2) オイラー法$F(x,\theta)=x+hf(x,\theta)$の場合に漸化式を書け。(3) $\dot x=-\theta x$、$x_0=1$、$h=1/2$、$K=2$、$\varphi_2=(x_2-y)^2/2$で、$\partial J/\partial\theta$を(1)の式で求め、直接の微分と比べよ。(4) 連続の随伴法の$J'(\theta)$（$t=1$の観測、$x(1)=e^{-\theta}$）と(3)が違う理由を述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:04-C2}\Nan{C}（目安60分。道具：\cref{thm:04-ls}(c)、\cref{prop:04-neff}）\quad
+$Y_1,\dots,Y_n$は定常なAR(1)のガウス列で、平均$\mu$、分散$v$、$Y_i-\mu=\rho(Y_{i-1}-\mu)+e_i$、$e_i\sim\Normal(0,v(1-\rho^2))$は独立（$0\le\rho<1$、$\rho,v$は既知、$Y_1\sim\Normal(\mu,v)$）。(1) 尤度を書き、最尤推定値$\hat\mu$を求めよ。(2) $\Var\hat\mu=v(1+\rho)/\{2+(n-2)(1-\rho)\}$を示せ。(3) $\bar Y$の分散との比の$n\to\infty$の極限を求め、区間の幅の誤りと推定量の効率の誤りを分けて説明せよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:04-D1}\Nan{D}（目安数時間。道具：\cref{prop:04-bd}、数値実験）\quad
+出生死滅過程の1本の道を、(a) 独立な誤差の最小二乗、(b) 1歩の遷移確率（二項分布とポアソン分布の和）の積の尤度、(c) (a)の推定値に相関の補正を加えた区間、の3通りで扱い、$k$と$\delta$の区間の被覆率と幅を比べよ。分かっていることは、(a)の被覆率が$(1-\rho)/(1+\rho)$で決まる極限をもつ（定常の平均の場合、\cref{prop:04-bd}）ことである。過渡の道での$\delta$の区間の被覆率の理論式は、この教材では確かめていない。達成の目安は、$\bar m$と$\delta\Delta$を3通り以上とり、独立なシードで被覆率を標準誤差と一緒に示すことである。最初の一手は、(b)の尤度を$n=2$で手で書くことである。
+\end{enshu}
+
+\begin{summarybox}
+\begin{itemize}[leftmargin=*]
+\item 最小二乗が最尤になるのは、誤差がガウスで独立、分散が母数によらず一定のときである（\cref{thm:04-ls}(a)）。分散が母数によるときは$\log\det\Sigma(\theta)$の項が要る。
+\item 勾配は感度の方程式（\cref{thm:03-sens}）か随伴法（\cref{thm:04-adjoint}）で得る。随伴法は$C^1$級の模型で、解の存在のもと、順と逆の2回の解法で勾配を与える。順向きの解の保存か解き直しが要る。
+\item ガウス・ニュートン法の1歩は、$\operatorname{rank}X=p$のとき少し進めば下がる向きである（\cref{prop:04-gn}）。全部進むと悪くなることがある。
+\item 振幅と位相が分かっている振動数の推定では、誤差のないデータで、$0<a<\pi/2$、$C=1+1/\sin a$について$\omega_0$が$[a,\pi-a-1/(2C)]$にあるとき、観測の数とともに局所解が増える（\cref{thm:04-multi}）。多点の初期値も多重狙い撃ち法も、大域最小を保証しない。
+\item 比率の誤差（対数正規）では、模型の値は中央値である（\cref{prop:04-logn}）。模型の比較は同じ$Y$の密度で行う。
+\item 定常な出生死滅過程の1本の道を独立な観測とみなすと、$n\to\infty$（$\Delta$固定）で平均の区間の分散は$(1+\rho)/(1-\rho)$分の$1$になる（\cref{prop:04-bd}）。
+\item 詳細釣り合いは不変性を与えるだけで、収束には既約性などが要る。診断は必要条件の点検にすぎない。
+\item 個体ごとの指数の平均は、指数の形でない（\cref{prop:04-mix}）。
+\end{itemize}
+\end{summarybox}
