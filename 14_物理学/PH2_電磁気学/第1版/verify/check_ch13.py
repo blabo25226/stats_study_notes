@@ -61,8 +61,9 @@ close(ratio, 28561 / 6561, 1e-12, "blue red")
 assert 4.35 < ratio < 4.36
 
 # 電子の τ = e^2/(6π ε0 m c^3)
-tau = E_CHARGE ** 2 / (6 * np.pi * EPS0 * ME * C0 ** 3)
-close(tau, 6.266e-24, 2e-3, "tau electron")  # 相対 0.2% 以内の桁
+# 本文に書いた値で計算する
+tau = (1.602e-19) ** 2 / (6 * np.pi * 8.854e-12 * 9.109e-31 * (2.998e8) ** 3)
+assert 6.25e-24 < tau < 6.35e-24, tau  # 2桁で 6.3e-24
 
 # 古典原子の潰れ時間 a0^3/(4 re^2 c)
 t_col = A0 ** 3 / (4 * re ** 2 * C0)
@@ -149,8 +150,11 @@ hfun = lambda y: np.exp(-y ** 2)
 ys = np.linspace(-8, 8, 4001)
 integ_h = np.trapz(hfun(ys), ys)
 assert abs(integ_h - np.sqrt(np.pi)) < 1e-6
-u_after = 0.5 * integ_h  # c=1
-assert u_after > 0.5
+c2 = 2.0
+u_after = integ_h / (2 * c2)
+# 初期値 g=0 のダランベールの公式を、c=2 で直接計算した値と比べる
+yy = np.linspace(-8.0, 8.0, 8001)
+close(np.trapz(hfun(yy), yy) / (2 * c2), u_after, 1e-6, "1d after")
 
 # 数値実験の表の値（sim の出力と一致すること。再計算は sim 側）
 # ここでは双極子電力の式だけ再確認
@@ -173,5 +177,51 @@ P_rei = MU0 * (1.0e-10) ** 2 * (2.0e8) ** 4 / (12 * np.pi * C0)
 close(P_rei, 1.8e-3, 0.05, "reidai power")
 P_a1 = MU0 * (2.0e-11) ** 2 * (3.0e8) ** 4 / (12 * np.pi * C0)
 close(P_a1, 3.6e-4, 0.05, "A1 power")
+
+# 有限の半径の流束 eq:13-flux を、場の式から数値で作った値と比べる（c=μ0=ε0=1）
+def flux_num(R, u, p0=1.0, w=2 * np.pi):
+    p, d1, d2 = p0 * np.cos(w * u), -p0 * w * np.sin(w * u), -p0 * w ** 2 * np.cos(w * u)
+    thv = np.linspace(0, np.pi, 4001)
+    Et = np.sin(thv) / (4 * np.pi) * (p / R ** 3 + d1 / R ** 2 + d2 / R)
+    Bp = np.sin(thv) / (4 * np.pi) * (d1 / R ** 2 + d2 / R)
+    return np.trapz(Et * Bp * 2 * np.pi * R ** 2 * np.sin(thv), thv)
+
+
+Pm = (2 * np.pi) ** 4 / (12 * np.pi)
+us = np.arange(4000) / 4000.0
+for R in [0.01, 0.05, 0.16, 1.0, 10.0]:
+    vals = np.array([flux_num(R, u) for u in us[::10]])
+    close(vals.mean() / Pm, 1.0, 1e-6, f"mean flux R={R}")
+    x = 2 * np.pi * R
+    form = 1 + (1 - 2 / x ** 2) * np.cos(4 * np.pi * us[::10]) + (2 / x - 1 / x ** 3) * np.sin(4 * np.pi * us[::10])
+    close(vals / Pm, form, 1e-6, f"flux formula R={R}")
+    if R == 0.01:
+        assert 3900 < vals.max() / Pm < 4100 and vals.min() < 0
+
+# |E_θ| = sqrt(1-(kr)^2+(kr)^4)/r^3
+rr_ = np.array([0.05, 0.1, 0.16, 1.0, 5.0])
+x_ = 2 * np.pi * rr_
+close(e_eq_amp(rr_), np.sqrt(1 - x_ ** 2 + x_ ** 4) / rr_ ** 3, 1e-12, "Etheta amp")
+
+# 定理13-A の反例の型：輪の定常電流は ∫J=0 だが A は 0 でない
+ph_ = np.linspace(0, 2 * np.pi, 2000, endpoint=False)
+src_ = np.stack([np.cos(ph_), np.sin(ph_), np.zeros_like(ph_)], 1) * 0.5
+J_ = np.stack([-np.sin(ph_), np.cos(ph_), np.zeros_like(ph_)], 1) * (2 * np.pi * 0.5 / len(ph_))
+assert np.abs(J_.sum(0)).max() < 1e-12
+obs_ = np.array([3.0, 0.0, 0.0])
+R_ = np.linalg.norm(obs_ - src_, axis=1)
+A_ = (J_ / R_[:, None]).sum(0)
+assert np.linalg.norm(A_) > 0.05
+K0_ = np.linalg.norm(J_, axis=1).sum()
+assert np.linalg.norm(A_) <= (2 * 0.5 / 3.0) * K0_ / 3.0  # eq:13-Alead の上界（定常なので K1=0）
+
+# 古典原子：dr/dt = -(4/3) re^2 c / r^2 と、1周で失う割合
+re_, c_, a_ = 2.8e-15, 3.0e8, 5.3e-11
+T1 = 2 * np.pi * np.sqrt(a_ ** 3 / (re_ * c_ ** 2))
+assert 1.45e-16 < T1 < 1.6e-16
+assert 2.5e-6 < 4 / 3 * re_ ** 2 * c_ * T1 / a_ ** 3 < 3.5e-6
+
+# 夕方の例
+assert abs(np.exp(-0.5) - 0.61) < 0.005 and abs(np.exp(-4.35 * 0.5) - 0.11) < 0.005
 
 print("check_ch13: all asserts passed")

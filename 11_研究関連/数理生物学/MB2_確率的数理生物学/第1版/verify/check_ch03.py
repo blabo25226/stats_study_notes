@@ -308,5 +308,60 @@ for t in (10.0, 1000.0):
     q = lam * t / (1 + lam * t)
     check("C2", abs(q ** math.floor(t * 1.3) - math.exp(-1.3 / lam)) < 3 / t)
 
+# 例題3.2: 第100世代を、単位円上の母関数の値の逆フーリエ変換で求める
+NF = 2**14
+zz = np.exp(2j * np.pi * np.arange(NF) / NF)
+for _ in range(100):
+    zz = np.exp(zz - 1)
+p100 = np.fft.fft(zz).real / NF
+surv = 1 - p100[0]
+cmean = float(np.arange(NF) @ p100) / surv
+tail = float(p100[101:].sum()) / surv
+check("ex3.2 surv", close(surv, 1 - it(lambda s: math.exp(s - 1), 0.0, 100), 1e-9))
+check("ex3.2 values", abs(surv - 0.019353) < 5e-6 and abs(cmean - 51.672) < 5e-3 and abs(tail - 0.14019) < 5e-5)
+# 本文の値は n→∞ の主項。第100世代の値との相対差 5% 以内を許容する
+for shown, exact in ((0.02, surv), (50, cmean), (math.exp(-2), tail)):
+    check("ex3.2 main term within 5%", abs(shown / exact - 1) < 0.05)
+
+# 例題3.3: 型の混合と、同質の模型
+G33 = lambda s: np.array([1 / (1 + R * (1 - s[0] / 6 - 5 * s[1] / 6)) for R in (4.0, 1.0)])
+check("ex3.3 mix", close(float(np.array([1 / 6, 5 / 6]) @ ext2(G33)), 0.75) and close(ext(lambda s: 1 / (1 + 1.5 * (1 - s))), 2 / 3))
+
+# 例題3.4: ポアソン側の確率と、100を超える確率
+po = [math.exp(-2) * 2**j / math.factorial(j) for j in range(101)]
+check("ex3.4 Poisson side", round(po[1], 4) == 0.2707 and round(po[2], 4) == 0.2707)
+tail_ld = 1 - float(panjer(2.0, lim, 100).sum())
+check("ex3.4 tail>100", abs(tail_ld - 0.0215095) < 5e-7 and round(100 * tail_ld) == 2)
+check("ex3.4 Poisson tail", 1 - sum(po) < 1e-12)
+
+# 演習A4
+GA4 = lambda s: np.array([math.exp(0.8 * (s[0] - 1) + 0.5 * (s[1] - 1)), math.exp(0.4 * (s[0] - 1) + 0.7 * (s[1] - 1))])
+check("A4", close(max(abs(np.linalg.eigvals(np.array([[0.8, 0.5], [0.4, 0.7]])))), 1.2) and np.all(ext2(GA4) < 0.99))
+
+# 演習B2: 漸化式と最小の n
+u, us = 1.0, []
+for n in range(1, 8):
+    u = u / 2 - u * u / 8
+    us.append(u)
+    check("B2 recursion", close(u, 1 - it(off_b2, 0.0, n)))
+check("B2 min n", us[4] > 0.01 >= us[5] and [round(v, 4) for v in us[1:]][:5] == [0.1699, 0.0814, 0.0398, 0.0197, 0.0098])
+
+# 次世代行列: R0 の値は分け方で変わるが、1との大小は J の固有値の実部の最大値の符号と合う
+rg = np.random.default_rng(3)
+for _ in range(500):
+    Fm = rg.random((3, 3))
+    Vm = -rg.random((3, 3))
+    np.fill_diagonal(Vm, -Vm.sum(axis=1) + np.diag(Vm) + rg.random(3) * 3 + 0.05)
+    J = Fm - Vm
+    s_J = max(np.linalg.eigvals(J).real)
+    for extra in (0.0, 1.0):  # F と V に同じ対角行列を加えても J は変わらない
+        F2, V2 = Fm + extra * np.eye(3), Vm + extra * np.eye(3)
+        rho = max(abs(np.linalg.eigvals(F2 @ np.linalg.inv(V2))))
+        check("NGM threshold", (rho - 1) * s_J > 0)
+
+# 打ち切り500の後に絶滅する確率の上界と、培養の分散/平均の比
+check("cap bound", max(ext(Gk(k)) for k in (0.1, 0.5, 1, 10)) ** 500 < 1e-25)
+check("PH12 ratio", abs(2 * 0.01 / math.log(1.01) - 1 - 1.00998) < 1e-5)
+
 print("checks done; failures:", len(fails))
 sys.exit(1 if fails else 0)

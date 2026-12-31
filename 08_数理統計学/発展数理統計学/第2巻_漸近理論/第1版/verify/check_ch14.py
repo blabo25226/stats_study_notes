@@ -318,4 +318,75 @@ for a in (0.3, 1.0, 4.0):
     for b in (0.5, 2.0, 50.0):
         inside = stats.beta.cdf(1.5 * m, a, b) - stats.beta.cdf(0.5 * m, a, b)
         assert inside <= 2 * (3**a - 1) * stats.beta.cdf(0.5 * m, a, b), "D2 bound"
+# 台が動いても DQM が成り立つ例：q=√30 x(1-x)
+q = lambda x: math.sqrt(30) * x * (1 - x) if 0 < x < 1 else 0.0
+dq = lambda x: math.sqrt(30) * (1 - 2 * x) if 0 < x < 1 else 0.0
+close(integrate.quad(lambda x: q(x) ** 2, 0, 1)[0], 1, 1e-10, "q mass")
+close(4 * integrate.quad(lambda x: dq(x) ** 2, 0, 1)[0], 40, 1e-9, "q info")
+ratios = []
+for h in (1e-1, 1e-2, 1e-3):
+    rem = lambda x: (q(x - h) - q(x) + h * dq(x)) ** 2
+    ratios.append(sum(integrate.quad(rem, a, b)[0] for a, b in ((0, h), (h, 1), (1, 1 + h))) / h**2)
+assert ratios[0] > ratios[1] > ratios[2] and ratios[2] < 0.05, ratios
+
+# 例題14.3：全部0の標本では帰無の最大点は a。同じ要約統計でも厳密な LR は K で変わる
+a_, b_ = 1.0, 3.0
+lam_all0 = optimize.minimize_scalar(lambda l: 100 * l, bounds=(a_, b_), method="bounded").x
+close(lam_all0, a_, 1e-4, "clipped MLE")
+data = np.repeat([0, 1, 3, 4], 25)
+close(data.mean(), 2, 1e-12, "14.3 mean")
+close(data.var(), 2.5, 1e-12, "14.3 var")
+
+
+def nb_ll(k, l):
+    return sum(sum(math.log1p(j * k) for j in range(int(v))) - (v + 1 / k) * math.log1p(k * l)
+               + v * math.log(l) - math.lgamma(v + 1) for v in data)
+
+
+null_ll = sum(stats.poisson.logpmf(data, 2.0))
+assert 2 * 100 * 10.5 * 1e-6 <= 0.0021 + 1e-12
+assert max(2 * (nb_ll(1e-6, l) - null_ll) for l in np.linspace(a_, b_, 201)) <= 0.0021
+assert 2 * (nb_ll(0.2, 2.0) - null_ll) > 3.84
+
+# 例題14.4：P(LR=0)=P(A-B/(r-1)<=0) は 1/2 に近づく
+for r_ in (2, 4):
+    gaps = [abs(stats.f.cdf(m_ / (m_ - 1), m_ - 1, m_ * (r_ - 1)) - 0.5) for m_ in (10, 100, 10000)]
+    assert gaps[0] > gaps[1] > gaps[2] and gaps[2] < 0.01, gaps
+
+
+# 演習14.16（n=2）：W=(sin^2, cos^2)。棄却確率は t で非減少、b で非増加
+def cond_rej(t, a, cut=0.62):
+    w = lambda th: math.exp(-a * t * t * (math.sin(th) ** 4 + math.cos(th) ** 4 - 0.5))  # 定数は約分される
+    th0 = 0.5 * math.asin(math.sqrt(2 * (1 - cut)))  # s = 1 - sin^2(2θ)/2 < cut
+    return integrate.quad(w, th0, math.pi / 2 - th0)[0] / integrate.quad(w, 0, math.pi / 2)[0]
+
+
+def rej(a, b):
+    m = lambda t: integrate.quad(lambda th: math.exp(-a * t * t * (math.sin(th) ** 4 + math.cos(th) ** 4)),
+                                 0, math.pi / 2)[0]
+    num = integrate.quad(lambda t: math.exp(-b * t) * m(t) * cond_rej(t, a), 0, np.inf)[0]
+    return num / integrate.quad(lambda t: math.exp(-b * t) * m(t), 0, np.inf)[0]
+
+
+vals = [cond_rej(t, 1.0) for t in (0.0, 0.5, 1.0, 2.0, 4.0)]
+assert all(x < y for x, y in zip(vals, vals[1:])), vals
+vals = [rej(1.0, b) for b in (0.0, 0.5, 2.0, 6.0)]
+assert all(x > y for x, y in zip(vals, vals[1:])), vals
+
+# 演習14.17：E min(ρΦ,1) の式と、ρ=e^k, a=k^-2, b=1
+for a, b, rho in ((0.5, 2.0, 7.0), (2.0, 3.0, 1.5), (1.5, 0.7, 0.4)):
+    num = stats.beta(a, b).expect(lambda x: np.minimum(rho * x, 1), points=[min(1 / rho, 0.999)]) if rho > 1 \
+        else rho * stats.beta.mean(a, b)
+    x0 = min(1 / rho, 1)
+    f = rho * a / (a + b) * stats.beta.cdf(x0, a + 1, b) + 1 - stats.beta.cdf(x0, a, b)
+    close(num, f if rho > 1 else rho * a / (a + b), 1e-5, "Emin")
+tail_p = [1 - (0.1 / math.exp(k)) ** (k**-2) for k in (10, 100, 500)]
+assert tail_p[0] > tail_p[1] > tail_p[2] and tail_p[2] < 0.01
+assert math.exp(20) / (1 + 20**2) > 1e6
+
+# 幅2の区間の確率を最大にする中心は、非対称なら最頻値と違う（密度 ∝ e^x, e^{-2x}）
+M_ = lambda t: integrate.quad(lambda x: math.exp(x) if x <= 0 else math.exp(-2 * x), t - 1, t + 1,
+                              points=[0] if t - 1 < 0 < t + 1 else None)[0]
+close(optimize.minimize_scalar(lambda t: -M_(t), bounds=(-1.5, 1.5), method="bounded").x, -1 / 3, 1e-4, "center")
+close(2.3026 * 1.3010, math.log(20), 1e-3, "log20 table")
 print("check_ch14: all passed")

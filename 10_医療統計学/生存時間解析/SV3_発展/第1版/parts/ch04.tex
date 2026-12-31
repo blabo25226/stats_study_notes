@@ -1,0 +1,647 @@
+\chapter[再発イベント]{再発イベント}\label{ch:04}
+
+喘息の発作を何度も起こす患者がいる。薬を飲んだ群では、1人あたりの発作の回数は減ったのか。よく起こす人とほとんど起こさない人が混ざっているとき、同じ人の複数回の発作を全部独立な観測として数えてよいのだろうか。
+
+まず、人工のデータ（Rの付属データ \texttt{bladder}・\texttt{cgd} は手元の環境で読めないため、この章では人工の例を使う）で5人の追跡記録を見る。\cref{fig:04-timeline}に、発作の時刻（赤丸）、死亡の時刻（黒のバツ印）、打ち切りの時刻（白丸）を並べた。追跡は時刻$0$から始まり、同じ時刻に発作と死亡が起きたときは発作を先に数える約束とする。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=16mm,y=5.2mm,font=\small]
+\draw[-{Stealth}] (0,0)--(6.4,0) node[right] {$t$（年）};
+\foreach \x in {0,1,2,3,4,5,6}{\draw (\x,0.1)--(\x,-0.1) node[below] {$\x$};}
+\foreach \y/\lab in {5/{患者1},4/{患者2},3/{患者3},2/{患者4},1/{患者5}}{\node[anchor=east] at (-0.12,\y) {\lab};}
+% P1: 1,2,4, C=5
+\draw[bkblue,very thick] (0,5)--(5,5); \draw[bkblue,fill=white,thick] (5,5) circle (2.4pt);
+\foreach \x in {1,2,4}{\fill[bkred] (\x,5) circle (2.4pt);}
+% P2: 2, D=3
+\draw[bkblue,very thick] (0,4)--(3,4); \fill[bkred] (2,4) circle (2.4pt);
+\draw[thick] (3-0.08,4-0.2)--(3+0.08,4+0.2) (3-0.08,4+0.2)--(3+0.08,4-0.2);
+% P3: 1,3,5, C=5
+\draw[bkblue,very thick] (0,3)--(5,3); \draw[bkblue,fill=white,thick] (5,3) circle (2.4pt);
+\foreach \x in {1,3,5}{\fill[bkred] (\x,3) circle (2.4pt);}
+% P4: none, D=4
+\draw[bkblue,very thick] (0,2)--(4,2);
+\draw[thick] (4-0.08,2-0.2)--(4+0.08,2+0.2) (4-0.08,2+0.2)--(4+0.08,2-0.2);
+% P5: 2,4, C=6
+\draw[bkblue,very thick] (0,1)--(6,1); \draw[bkblue,fill=white,thick] (6,1) circle (2.4pt);
+\foreach \x in {2,4}{\fill[bkred] (\x,1) circle (2.4pt);}
+% legend
+\fill[bkred] (0.6,-1.1) circle (2.4pt); \node[anchor=west] at (0.75,-1.1) {発作};
+\draw[thick] (2.0-0.07,-1.1-0.18)--(2.0+0.07,-1.1+0.18) (2.0-0.07,-1.1+0.18)--(2.0+0.07,-1.1-0.18); \node[anchor=west] at (2.15,-1.1) {死亡};
+\draw[bkblue,fill=white,thick] (3.4,-1.1) circle (2.4pt); \node[anchor=west] at (3.55,-1.1) {打ち切り};
+\end{tikzpicture}
+\caption{5人の喘息患者の再発・死亡・打ち切り（人工データ）。太線は観察中の区間$Y_i(t)=1$。}\label{fig:04-timeline}
+\end{figure}
+
+時刻$t$に観察中の人数を$n(t)$、発作の人数を$d(t)$、死亡の人数を$d_D(t)$とおく。もし死亡を打ち切りと同じようにリスク集合から抜くだけにして、増分$d(t)/n(t)$を足し上げると$\hat R(t)$が得られる。一方、生きている割合$\hatS(t-)$（カプラン・マイヤー推定量の左極限）を掛けて足し上げると、$t$年までに1人が経験する平均の発作回数$\hat\mu(t)$が得られる。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\footnotesize
+\setlength{\tabcolsep}{5pt}\renewcommand{\arraystretch}{1.02}
+\captionof{table}{5人のデータから手で計算した$\hat R(t)$、$\hatS(t-)$、$\hat\mu(t)$}\label{tab:04-open}
+\begin{tabular}{ccccccc}
+\toprule
+$t$ & $n(t)$ & $d(t)$ & $d_D(t)$ & $\Delta\hat R(t)=d/n$ & $\hatS(t-)$ & $\hat R(t)$ / $\hat\mu(t)$ \\
+\midrule
+$1$ & $5$ & $2$ & $0$ & $0.400$ & $1.000$ & $0.400$ / $0.400$ \\
+$2$ & $5$ & $3$ & $0$ & $0.600$ & $1.000$ & $1.000$ / $1.000$ \\
+$3$ & $5$ & $1$ & $1$ & $0.200$ & $1.000$ & $1.200$ / $1.200$ \\
+$4$ & $4$ & $2$ & $1$ & $0.500$ & $0.800$ & $1.700$ / $1.600$ \\
+$5$ & $3$ & $1$ & $0$ & $0.333$ & $0.600$ & $2.033$ / $1.800$ \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+$t=3$までは死亡が起きていないので$\hat R(t)$と$\hat\mu(t)$は一致する。しかし患者2が$t=3$で、患者4が$t=4$で亡くなると、$t=5$では$\hat R(5)=61/30\approx 2.033$に対して$\hat\mu(5)=1.800$と差が開く。死亡した人はそれ以降発作を起こさないからである。この章では、同じ人に繰り返し起こるイベント（\emphx{再発イベント}、recurrent events）を、\textbf{強度}と\textbf{率}の区別、\textbf{ロバスト分散}、\textbf{終末イベント}（死亡）の扱い、\textbf{時間尺度}の選択の順に整理する。
+
+\begin{goalbox}\small
+\begin{itemize}[itemsep=0.5pt,topsep=1pt]
+\item 強度$\lambda(t)$と率関数$\dd\mu(t)=\E[\dd N^*(t)]$を区別し、ポアソン過程では一致すること、ガンマフレイルティつきポアソン過程では一致しないこと（強度と分散の式を含む）を証明できる。
+\item 終末イベントがなく独立打ち切りのもとで、ネルソン・アーレン型推定量$\hat\mu(t)$の識別・一致性を示し、個人をまとまりとみたロバスト分散とポアソン仮定の分散の違いを導ける。
+\item 比例する率のモデルで、強度のモデルが誤っていても極限の推定方程式が平均$0$になることを証明し、サンドイッチ分散の形と、有限標本で平均$0$と言えない条件を述べられる。
+\item 2群・定数率・追跡長共通・ガンマフレイルティのもとで分散比の閉じた式を導き、負の相関ではモデルベース分散が逆に過大になることを反例で示せる。
+\item 終末イベントがあるときの$\mu(t)=\int_{(0,t]}S(u-)\,\dd R(u)$を証明し、死亡を打ち切り扱いすると過大評価になることと、同時刻の約束の役割を説明できる。
+\item 経過時間とギャップ時間の違い、ギャップ時間の依存打ち切り、およびPWPの層別比較が無作為化比較でなくなる理由を計算例で示せる。
+\end{itemize}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad SV1の全12章、および微積分・線形代数・統計検定1級程度の数理統計。漸近論と計数過程の引用では SV2（命題1.4、定義2.6、定理2.11、例題2.3、定理2.17、例2.18、第4章、定義7.1、定理7.4、定理7.19、補題7.27）、MS1（定理1.5）を使う。競合リスクと多状態、フレイルティとの接続では\cref{thm:01-rep,def:03-pc,thm:03-occ}と\cref{ch:05}を参照する。第6〜8章および第10〜13章は予定である。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\footnotesize
+\renewcommand{\arraystretch}{1.0}
+\captionof{table}{この章の記号}\label{tab:04-symbols}
+\begin{tabular}{L{32mm}L{124mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$N_i^*(t)$、$N_i(t)$ & 打ち切りがないときの累積イベント数と、観察された累積イベント数（$N_i(0)=0$、右連続） \\
+$C_i$、$D_i$、$\tilde T_i$ & 打ち切り時刻、終末イベント（死亡）時刻、観察終了時刻（終末なしは$C_i$、ありは$D_i\wedge C_i$） \\
+$Y_i(t)$、$Y(t)$ & 観察指示$\ind\{\tilde T_i\ge t\}$（左連続）と、その総和$\sum_{i=1}^n Y_i(t)$ \\
+$\mathcal F_t$、$\mathcal F^N_t$ & 履歴（フィルトレーション）と、$N$自身で生成される履歴$\sigma(N(s):s\le t)$ \\
+$\lambda(t)$、$\dd\Lambda(t)$ & 強度（履歴$\mathcal F_{t-}$を条件にした瞬間の率）と、その累積測度 \\
+$\mu(t)$、$\dd\mu(t)$ & 平均関数$\E[N^*(t)]$（終末ありでは$\E[N^*(t\wedge D)]$）と、率測度（連続なら$r(t)\,\dd t$） \\
+$R(t)$、$\dd R(u)$ & 終末イベント発生前の条件つき率測度$\E[\dd N^*(u)\mid D\ge u]$とその累積 \\
+$S(t)$、$S(u-)$ & 死亡の生存関数$\Prob(D>t)$と、左極限$\Prob(D\ge u)$ \\
+$Z_i$、$\theta$ & 観測されないフレイルティ（非負、$\E Z_i=1$、$\Var Z_i=\theta$）。\cref{ch:05}に合わせる \\
+$\boldsymbol x_i$、$\beta$ & 時刻$0$で決まる共変量（1次元は$x_i$。\cite{lin2000}の$Z_i$に対応）と回帰係数 \\
+$S^{(k)}$、$E$、$s^{(k)}$、$e$ & 標本版と母集団版のリスク集合平均（$k=0,1,2$）。$E=S^{(1)}/S^{(0)}$、$e=s^{(1)}/s^{(0)}$ \\
+$M_i(t)$ & $N_i(t)-\int_{(0,t]}Y_i(s)e^{\beta_0\transp\boldsymbol x_i}\,\dd\mu_0(s)$（一般にマルチンゲールとは限らない） \\
+$G_k$、$C_k$ & $k$回目のギャップ時間$T_k-T_{k-1}$（$T_0=0$）と、その残存打ち切り時間 \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\noindent\textbf{記号の衝突について}\quad \cref{ch:05}に合わせて、フレイルティに$Z$を割り当て、共変量には$\boldsymbol x_i$を使う（\cref{ch:02}や\cite{lin2000}の共変量$Z_i$とは文字が異なる）。また、終末イベント時刻$D_i$は分散や空間の記号としては使わない。
+
+\noindent\textbf{証明なしに使う事実}
+\begin{description}[leftmargin=3.2em,style=sameline,itemsep=0.5pt,topsep=1pt]\small
+\item[(K1)] 単調収束定理、トネリの定理、優収束定理、塔の性質（PR1・PR2）。
+\item[(K2)] SV2 命題1.4（観察中の可予測過程）、定義2.6（独立打ち切り）、定理2.11（可予測な観察指示）、例題2.3（観察窓のある再発）。
+\item[(K3)] SV2 定理2.17（有界な強度のイノベーション定理）、例2.18（ガンマフレイルティの例）。
+\item[(K4)] SV2 第4章（ネルソン・アーレン）、定義7.1・定理7.4・定理7.19（コックス強度モデル）、補題7.27（左連続過程の一様大数の法則）。
+\item[(K5)] MS1 定理1.5（クラスタ推定方程式とサンドイッチ分散）、\cref{thm:01-rep}（累積発生関数）、\cref{def:03-pc,thm:03-occ}（部分的に条件づけた率）。
+\end{description}
+
+% ============================================================
+\section{強度と率関数：履歴を条件にするかどうか}\label{sec:04-rate}
+
+再発イベントでは、過去の履歴を知っているときの瞬間の発生のしやすさと、集団全体で平均した瞬間の発生のしやすさが一致しない。この2つを取り違えると、標準誤差の計算や解釈が崩れる。
+
+\begin{teigi}[計数過程・強度・率関数]\label[teigi]{def:04-rate}
+$N^*(t)$を右連続・非減少・整数値の確率過程とし、$N^*(0)=0$、任意の$t\ge0$で$\E[N^*(t)]<\infty$とする。履歴$(\mathcal F_t)_{t\ge0}$に適合し、可予測な非減少過程$A^*(t)$が存在して$N^*(t)-A^*(t)$がマルチンゲールになるとき、$A^*$を$N^*$の\emphx{補償過程}という。$\dd A^*(t)=\lambda(t)\,\dd t$と書けるとき、$\lambda(t)$を\emphx{強度}（intensity）という。一方、履歴を条件にしない関数
+\[
+\mu(t)=\E[N^*(t)]
+\]
+を\emphx{平均関数}（mean function）、そのルベーグ・スティルチェス測度$\dd\mu(t)=\E[\dd N^*(t)]$を\emphx{率関数}（rate function、あるいは率測度）という。連続で微分可能なら$r(t)=\mu'(t)$を率という。
+\end{teigi}
+
+直観的には、$\dd A^*(t)=\E[\dd N^*(t)\mid\mathcal F_{t-}]$（過去の履歴を与えた期待増分）であり、$\dd\mu(t)=\E[\dd N^*(t)]$（履歴を平均した期待増分）である。たとえば、同じ人にすでに3回発作が起きていれば「発作を起こしやすい体質」である見込みが高く、次の瞬間の発作の期待値$\E[\dd N^*(t)\mid\mathcal F_{t-}]$は、まだ0回の人より大きくなる。この「過去の回数で予測が更新される量」が強度であり、履歴を問わない集団平均が率である。
+
+観察窓が可予測な$I(t)=\ind\{L<t\le\tau\}$で切られているときも、SV2 定理2.11の仮定(H1)（$\E[A^*(t)]<\infty$）と(H2)（$I$が可予測で値$0$か$1$）が成り立てば、$N=\int I\,\dd N^*$の補償過程は$\int I\,\dd A^*$である（SV2 例題2.3の計算）。
+
+\begin{meidai}[ポアソン過程での一致]\label[meidai]{prop:04-po}
+(H1) $N^*$は右連続・非減少・整数値の過程で$N^*(0)=0$、各$t\ge0$で$\mu(t)=\E[N^*(t)]<\infty$とする。(H2) $N^*$の増分$N^*(t)-N^*(s)$（$0\le s<t$）は、履歴$\mathcal F_s$と独立である。このとき、$\mu$は$N^*$の$(\mathcal F_t)$についての補償過程である（離散の跳びを含んでよい）。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(H1)より$N^*$は右連続・非減少で$N^*(0)=0$、$\E[N^*(t)]=\mu(t)<\infty$なので、$\mu$は右連続・非減少・決定論的（したがって可予測）かつ有限値であり、$N^*(t)-\mu(t)$は可積分かつ$\mathcal F_t$適合である。$0\le s<t$に対して(H2)より
+\[
+\E[N^*(t)-N^*(s)\mid\mathcal F_s]=\E[N^*(t)-N^*(s)]=\mu(t)-\mu(s)\qquad(\text{a.s.})
+\]
+となる。ゆえに$N^*(t)-\mu(t)$は$(\mathcal F_t)$マルチンゲールである。離散時刻$t$の跳び$\Delta\mu(t)>0$があっても、増分$N^*(t)-N^*(t-)$が$\mathcal F_{t-}$と独立なら$\E[\Delta N^*(t)\mid\mathcal F_{t-}]=\Delta\mu(t)$がそのまま成り立つ（この式では$N^*$の跳びの大きさが$1$であることさえ要らない）。
+\end{proof}
+
+\noindent\textbf{依存}：(K1)、SV2 定義2.6。\textbf{使われる場所}：\cref{thm:04-gamma,thm:04-np}。
+
+次に、患者ごとに起こりやすさ$Z$が異なる場合を調べる。ここではガンマ分布を形状・率で表す（$\Ga(\alpha,\text{率}\,\beta)$の密度は$\frac{\beta^\alpha}{\Gamma(\alpha)}z^{\alpha-1}e^{-\beta z}$、$z>0$、平均$\alpha/\beta$、分散$\alpha/\beta^2$）。
+
+\begin{teiri}[ガンマフレイルティつきポアソン過程]\label[teiri]{thm:04-gamma}
+次を仮定する。(H1) $Z\sim\Ga(1/\theta,\text{率}\,1/\theta)$（$\theta>0$。したがって$\E[Z]=1$、$\Var(Z)=\theta$）。(H2) $\mu:[0,\infty)\to[0,\infty)$は右連続・非減少・決定論的で$\mu(0)=0$、任意の$t\ge0$で$\mu(t)<\infty$とする。(H3) $Z=z$を与えたとき、$N^*$は平均関数$z\mu(t)$の非斉次ポアソン過程（独立増分、$N^*(t)-N^*(s)\mid Z=z\sim\Po(z\{\mu(t)-\mu(s)\})$）である。観測履歴を$\mathcal F^N_t=\sigma(N^*(s):0\le s\le t)$とおく。このとき任意の$t>0$に対し、次が成り立つ。\ \Shoumei
+\begin{enumerate}[label=(\alph*),leftmargin=2.4em]
+\item 履歴を条件にしない平均関数と率測度は、$Z$がない場合と同じく$\E[N^*(t)]=\mu(t)$、$\E[\dd N^*(t)]=\dd\mu(t)$である。
+\item 分散は$\Var(N^*(t))=\mu(t)+\theta\mu(t)^2$である（特に$\theta>0$で$\mu(t)>0$なら過分散）。
+\item $N^*(t-)=k$（$k\in\mathbb N_0$）を与えた$Z$の事後分布は、$\Ga(1/\theta+k,\text{率}\,1/\theta+\mu(t-))$である。したがって$\mathcal F^N_t$についての補償過程は
+\begin{equation}\label{eq:04-gamma-comp}
+A^*(t)=\int_{(0,t]}\frac{1+\theta N^*(s-)}{1+\theta\mu(s-)}\,\dd\mu(s)
+\end{equation}
+である（$\mu$が連続なら分母は$1+\theta\mu(s)$と書いてよい）。
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+(a) (H3)より$\E[N^*(t)\mid Z]=Z\mu(t)$。塔の性質(K1)と(H1)の$\E[Z]=1$から$\E[N^*(t)]=\E[Z]\mu(t)=\mu(t)$。任意のボレル集合$B\subset(0,\infty)$で、増分測度は非負なのでトネリの定理より$\E[\int_B\dd N^*(s)]=\int_B\dd\mu(s)$となる。
+
+(b) (H3)より$\Var(N^*(t)\mid Z)=Z\mu(t)$。全分散の公式（塔の性質から従う）と(H1)の$\E[Z]=1$、$\Var(Z)=\theta$を使うと、
+\[
+\Var(N^*(t))=\E[\Var(N^*(t)\mid Z)]+\Var(\E[N^*(t)\mid Z])=\E[Z]\mu(t)+\mu(t)^2\Var(Z)=\mu(t)+\theta\mu(t)^2
+\]
+となる（$Z$は2次モーメント有限なので右辺は有限）。
+
+(c) まず時刻$u>0$の直前までの履歴$\mathcal F^N_{u-}$のもとで$Z$の事後分布を求める。区間$(0,u)$を有限個の小区間に分けたときの増分データ$D_m$（合計発作数$k$）を固定する。(H3)の条件つき独立増分より、$Z=z$のもとでの同時確率は
+\[
+\prod_{j=1}^m \frac{(z\Delta\mu_j)^{d_j}}{d_j!}e^{-z\Delta\mu_j}\propto z^{\sum d_j}e^{-z\sum\Delta\mu_j}=z^k e^{-z\mu(u-)}.
+\]
+ここで比例定数は$z$に依存しない（これは$\mu$に離散の跳び$\Delta\mu_j>0$があってもそのまま成り立つ）。(H1)の事前密度$z^{1/\theta-1}e^{-z/\theta}$を掛けると、ベイズの定理より$Z$の事後密度は
+\[
+p(z\mid\mathcal F^N_{u-})\propto z^{1/\theta+k-1}e^{-(1/\theta+\mu(u-))z}\qquad(z>0)
+\]
+となり、形状$1/\theta+k$、率$1/\theta+\mu(u-)$のガンマ分布である（この事後分布は、途中の発作時刻の配置ではなく合計回数$N^*(u-)=k$だけに依存する十分性をもつ）。したがって事後平均は
+\[
+\E[Z\mid\mathcal F^N_{u-}]=\frac{1/\theta+N^*(u-)}{1/\theta+\mu(u-)}=\frac{1+\theta N^*(u-)}{1+\theta\mu(u-)}
+\]
+となる。任意の$0\le s<t$で$\E[N^*(t)-N^*(s)\mid\mathcal F^N_s]$を計算する。$\Delta N=N^*(t)-N^*(s)$とおき、$Z$で先に条件づける（$\mathcal F^N_s$と$Z$を与えると(H3)より平均$Z\{\mu(t)-\mu(s)\}$）。$\mu$の分割を細かくしても、あるいは次のように直接計算してもよい：$s<u\le t$で、$\mu$の連続部分と離散部分に分ける。
+\begin{itemize}
+\item 離散の跳び点$u$では、$\Delta N^*(u)\mid Z,\mathcal F^N_{u-}\sim\Po(Z\Delta\mu(u))$なので、塔の性質より
+\[
+\E[\Delta N^*(u)\mid\mathcal F^N_{u-}]=\E[Z\mid\mathcal F^N_{u-}]\,\Delta\mu(u)=\frac{1+\theta N^*(u-)}{1+\theta\mu(u-)}\,\Delta\mu(u).
+\]
+\item 連続部分では、非負可測な過程$H(u)=\frac{1+\theta N^*(u-)}{1+\theta\mu(u-)}$が$\mathcal F^N_t$可予測（左連続適合）で、まず$\E[A^*(t)]=\int_{(0,t]}\frac{1+\theta\mu(u-)}{1+\theta\mu(u-)}\,\dd\mu(u)=\mu(t)<\infty$（トネリの定理）。したがって$A^*(t)$は可積分である。さらに任意の$0\le s<t$で、$\mathcal F^N_s$-可測な事象$B$をとると、$u\in(s,t]$において$\E[\ind_B\frac{1+\theta N^*(u-)}{1+\theta\mu(u-)}]=\E[\ind_B\E[Z\mid\mathcal F^N_{u-}]]=\E[\ind_B Z]$（$B\in\mathcal F^N_s\subset\mathcal F^N_{u-}$と塔の性質）。トネリの定理により
+\[
+\E\bigl[\ind_B\{A^*(t)-A^*(s)\}\bigr]=\int_{(s,t]}\E[\ind_B Z]\,\dd\mu(u)=\E\bigl[\ind_B Z\{\mu(t)-\mu(s)\}\bigr]=\E\bigl[\ind_B\{N^*(t)-N^*(s)\}\bigr].
+\]
+\end{itemize}
+最後の等式は(H3)と塔の性質による。ゆえに$\E[N^*(t)-N^*(s)\mid\mathcal F^N_s]=\E[A^*(t)-A^*(s)\mid\mathcal F^N_s]$（a.s.）となり、$N^*-A^*$は$(\mathcal F^N_t)$マルチンゲールである。
+\end{proof}
+
+\noindent\textbf{依存}：(K1)、ベイズの定理。\textbf{注意}：SV2 定理2.17（イノベーション定理）は強度が定数$c$で上から有界な場合を仮定しているが、ここでは$Z$も$N^*(t-)$も非有界なので直接には適用せず、上で直接補償過程を確かめた。SV2 例2.18（単一イベントの場合のガンマフレイルティ）との違いは、イベントが起きても追跡が続くため分子に$N^*(s-)$が現れ、過去の回数が多いほど将来の強度が上がることである。\textbf{使われる場所}：\cref{thm:04-ratio}、\cref{sec:04-sim}。
+
+\begin{rei}[ガンマフレイルティの数値]\label[rei]{ex:04-gamma}
+$\theta=0.5$、$\mu(t)=t$のとき、率関数はいつも$1$（回/年）だが、$\Var(N^*(2))=2+0.5\times 4=4$となり、ポアソン過程の$2$の2倍になる。時刻$t=2$の直前までに発作が$k=4$回起きている人の強度は$(1+0.5\times 4)/(1+0.5\times 2)=3/2=1.5$、$k=0$回の人の強度は$1/2=0.5$である。事後分布は順に$\Ga(6,\text{率}\,4)$と$\Ga(2,\text{率}\,4)$である。
+\end{rei}
+
+\begin{hanrei}[条件つき独立増分だけを外す]\label[hanrei]{cex:04-gamma}
+\cref{thm:04-gamma}で(H1)・(H2)を保ち、(H3)の「独立増分」だけを外す。たとえば$Z\sim\Ga(1/\theta,\text{率}\,1/\theta)$を与えたあと、時刻$1$と$2$だけで高々1回ずつ発作が起こるモデルを考え、$Z=z$のもとで$t=1$で発作が起きた確率を$p(z)=1-e^{-z}$、もし$t=1$で発作が起きたら$t=2$では必ず休む（$\Delta N^*(2)=0$）とし、起きなければ$t=2$で確率$p(z)$で起きるとする。$\Delta N^*(2)$の事後平均は、$\Delta N^*(1)=1$のもとで$0$であり、式\eqref{eq:04-gamma-comp}の正の値とは一致しない。同じ人の中で負の相関（不応期）があるときは、フレイルティだけで強度は書けない。
+\end{hanrei}
+
+\noindent\textbf{二重確率ポアソン過程との注意}\quad \cref{thm:04-gamma}のように強度そのものが確率変数（ここでは時間不変の$Z$）で決まる点過程を、\emphx{二重確率ポアソン過程}（doubly stochastic Poisson process、コックス過程）という（SV2 2.4.2節）。比例ハザードの回帰モデルである\textbf{コックスモデル}とは人名が同じだけの別概念である。
+
+% ============================================================
+\section{終末イベントがないときの平均関数の推定}\label{sec:04-np}
+
+死亡のような終末イベントがなく、患者が追跡終了や転居だけで打ち切られる場合を考える。まず、個別の発作時刻の履歴に対する強度の仮定（ポアソン過程など）を一切置かずに、集団の平均関数$\mu(t)=\E[N^*(t)]$を推定できることを見る。
+
+\begin{teigi}[ネルソン・アーレン型平均関数推定量]\label[teigi]{def:04-na}
+$n$人の独立同分布なコピー$(N_i^*,C_i)$に対し、$Y_i(t)=\ind\{C_i\ge t\}$（左連続）、$N_i(t)=\int_{(0,t]}Y_i(s)\,\dd N_i^*(s)$（打ち切り時刻$C_i$と同じ時刻の発作は観察に含める約束）、$Y(t)=\sum_{i=1}^n Y_i(t)$、$N(t)=\sum_{i=1}^n N_i(t)$とおく。
+\begin{equation}\label{eq:04-na}
+\hat\mu(t)=\int_{(0,t]}\frac{\ind\{Y(s)>0\}}{Y(s)}\,\dd N(s)
+\end{equation}
+を\emphx{ネルソン・アーレン型平均関数推定量}という（$Y(s)=0$のときは被積分関数を$0$と定める）。
+\end{teigi}
+
+\begin{teiri}[識別・一致性とロバスト分散]\label[teiri]{thm:04-np}
+$\tau>0$を固定し、次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $(N_i^*,C_i)$（$i=1,\dots,n$）は独立同分布で、$N_i^*$は右連続・非減少・整数値、$N_i^*(0)=0$、$\E[N_i^*(\tau)^2]<\infty$。
+\item \textbf{（識別の仮定）}ランダム打ち切り：$C_i\indep N_i^*$。
+\item \textbf{（支持の仮定）}$y(s)=\Prob(C_i\ge s)$が$y(\tau)>0$をみたす（$y$は左連続・非増加なので$(0,\tau]$全体で$y(s)\ge y(\tau)>0$）。
+\end{enumerate}
+このとき、$M_i(t)=N_i(t)-\int_{(0,t]}Y_i(s)\,\dd\mu(s)$、$\mu^*(t)=\int_{(0,t]}\ind\{Y(s)>0\}\,\dd\mu(s)$とおくと、次が成り立つ。
+\begin{enumerate}[label=(\alph*),leftmargin=2.4em]
+\item \textbf{識別と不偏性}\ \Shoumei\quad $\E[\dd N_i(s)]=y(s)\,\dd\mu(s)$であり、$(0,\tau]$で$\mu(t)=\int_{(0,t]}\frac{\E[\dd N_i(s)]}{y(s)}$（離散の跳びがあっても成り立つ）。また$\E[M_i(t)]=0$、$\E[\hat\mu(t)]=\int_{(0,t]}\Prob(Y(s)>0)\,\dd\mu(s)\le\mu(t)$である。
+\item \textbf{一様一致性}\ \Shoumei\quad $\sup_{t\in[0,\tau]}|\hat\mu(t)-\mu(t)|\xrightarrow{\Prob}0$（$n\to\infty$）。
+\item \textbf{影響関数展開とロバスト分散}\ \Houshin\quad $\mu$の漸近展開として、適当な正則性（$n^{-1}\sum_{i=1}^n M_i$の弱収束と剰余項の消失\cite{lin2000}）のもとで
+\begin{equation}\label{eq:04-if}
+\sqrt n\bigl\{\hat\mu(t)-\mu(t)\bigr\}=\frac{1}{\sqrt n}\sum_{i=1}^n\psi_i(t)+o_{\Prob}(1),\qquad \psi_i(t)=\int_{(0,t]}\frac{\dd M_i(s)}{y(s)}
+\end{equation}
+となる。$\psi_i(t)$は独立同分布で平均$0$・分散$\sigma^2_{\mathrm{rob}}(t)=\E[\psi_i(t)^2]<\infty$である。したがって各$t\in[0,\tau]$で$\sqrt n\{\hat\mu(t)-\mu(t)\}\xrightarrow{d}\Normal(0,\sigma^2_{\mathrm{rob}}(t))$となり、標本版
+\begin{equation}\label{eq:04-vrob}
+\hat\sigma^2_{\mathrm{rob}}(t)=\frac{1}{n^2}\sum_{i=1}^n\hat\psi_i(t)^2,\qquad \hat\psi_i(t)=\int_{(0,t]}\frac{\ind\{Y(s)>0\}}{Y(s)/n}\,\dd\hat M_i(s)
+\end{equation}
+（$\hat M_i(t)=N_i(t)-\int_{(0,t]}Y_i(s)\,\dd\hat\mu(s)$）で$\Var(\hat\mu(t))$を推定できる。特に$N_i^*$が独立増分かつ連続な$\mu$をもつポアソン過程なら、$\sigma^2_{\mathrm{rob}}(t)=\int_{(0,t]}\frac{\dd\mu(s)}{y(s)}$となり、ポアソン仮定の分散推定量$\hat\sigma^2_{\mathrm{Po}}(t)=\int_{(0,t]}\frac{\ind\{Y(s)>0\}}{Y(s)^2}\,\dd N(s)$と一致する。
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+(a) 任意のボレル集合$B\subset(0,\tau]$に対し、$Y_i(s)$と$\dd N_i^*(s)$は非負で(H2)より独立なので、トネリの定理より
+\[
+\E\Bigl[\int_B\dd N_i(s)\Bigr]=\E\Bigl[\int_B Y_i(s)\,\dd N_i^*(s)\Bigr]=\int_B\E[Y_i(s)]\,\dd\E[N_i^*(s)]=\int_B y(s)\,\dd\mu(s).
+\]
+（厳密には、まず$C_i=c$を止めて$\E[\int_B\ind\{c\ge s\}\,\dd N_i^*(s)]=\int_{B\cap(0,c]}\dd\mu(s)$を得てから、$C_i$について期待値をとりトネリの定理で$\int_B\Prob(C_i\ge s)\,\dd\mu(s)$とする。）(H3)より$y(s)>0$だから両辺を$y(s)$で割って積分すれば識別式を得る。離散の跳び点$s$でも$Y_i(s)=\ind\{C_i\ge s\}$が非負で$N_i^*$と独立なので$\E[Y_i(s)\Delta N_i^*(s)]=y(s)\Delta\mu(s)$がそのまま成り立つ。これから$\E[M_i(t)]=0$も直ちに出る。さらに$(C_1,\dots,C_n)$で条件づけると$Y(s)$は確定し、(H2)と独立性より
+\[
+\E[\hat\mu(t)\mid C_1,\dots,C_n]=\int_{(0,t]}\frac{\ind\{Y(s)>0\}}{Y(s)}\sum_{i=1}^n Y_i(s)\,\dd\mu(s)=\int_{(0,t]}\ind\{Y(s)>0\}\,\dd\mu(s).
+\]
+両辺の期待値をとってトネリの定理を使えば$\E[\hat\mu(t)]=\int_{(0,t]}\Prob(Y(s)>0)\,\dd\mu(s)\le\mu(t)$を得る（SV2 命題4.4と同じ下への偏り）。
+
+(b) $Y_i(s)=\ind\{C_i\ge s\}$は左連続・有界（$|Y_i|\le 1$）で独立同分布なので、SV2 補題7.27より$\sup_{s\le\tau}|Y(s)/n-y(s)|\to0$（a.s.）。(H3)で$y(\tau)>0$なので、十分大きい$n$ではa.s.で$(0,\tau]$全体において$Y(s)/n\ge y(\tau)/2>0$（したがって$\mu^*(t)=\mu(t)$）である。また$N_i(s)$の期待値$m(s)=\E[N_i(s)]=\int_{(0,s]}y(u)\,\dd\mu(u)$に対し、$N_i$は単調非減少で$\E[N_i(\tau)]\le\E[N_i^*(\tau)]<\infty$（(H1)）だから、グリベンコ・カンテリ型の議論（有界区間の有限分割で$m$の変動を小さくし、各分点に大数の法則を適用する）で$\sup_{s\le\tau}|N(s)/n-m(s)|\to0$（a.s.）となる。実際、$\varepsilon>0$をとり、$\mu(\tau)<\infty$より$m$の連続部分と跳び点を使って有限分割$0=t_0<t_1<\dots<t_L=\tau$を、各開区間$(t_{j-1},t_j)$での$m$の増分が$\varepsilon$未満になるように選べる。$N_n=N/n$、$m$がともに非減少なので、任意の$s\in(t_{j-1},t_j)$で
+\[
+N_n(t_{j-1})-m(t_{j-1})-\varepsilon\le N_n(s)-m(s)\le N_n(t_j-)-m(t_j-)+\varepsilon
+\]
+が成り立つ（跳び点$t_j$自体は有限個なので個別に大数の法則）。各分点と左極限で$N_n\to m$（a.s.）だから$\limsup_n\sup_{s\le\tau}|N_n(s)-m(s)|\le\varepsilon$（a.s.）、$\varepsilon\downarrow0$で一様収束する。いま
+\[
+\hat\mu(t)-\mu(t)=\int_{(0,t]}\Bigl(\frac{1}{Y_n(s)}-\frac{1}{y(s)}\Bigr)\,\dd N_n(s)+\int_{(0,t]}\frac{\dd\{N_n(s)-m(s)\}}{y(s)}.
+\]
+第1項は、十分大きい$n$で$\sup_{s\le\tau}|Y_n(s)^{-1}-y(s)^{-1}|\cdot N_n(\tau)\le\frac{2}{y(\tau)^2}\sup|Y_n-y|\cdot N_n(\tau)\to0$（a.s.）。第2項は$1/y(s)$が非減少・有界（$1\le 1/y(s)\le 1/y(\tau)$）なので、スティルチェス部分積分により
+\[
+\int_{(0,t]}\frac{\dd(N_n-m)}{y}=\frac{N_n(t)-m(t)}{y(t)}-\int_{(0,t]}(N_n(s-)-m(s-))\,\dd\Bigl(\frac{1}{y(s)}\Bigr)
+\]
+となり、絶対値が$\sup_{s\le\tau}|N_n(s)-m(s)|\cdot\bigl\{\frac{1}{y(\tau)}+\bigl(\frac{1}{y(\tau)}-1\bigr)\bigr\}\to0$（a.s.）。ゆえに$\sup_{t\le\tau}|\hat\mu(t)-\mu(t)|\to0$（a.s.、したがって確率収束）である。
+
+(c) 【証明の方針】定義より、$\inf_{(0,\tau]}Y_n>0$の上で
+\[
+\hat\mu(t)-\mu(t)=\int_{(0,t]}\frac{\dd\bar M_n(s)}{Y_n(s)}=\int_{(0,t]}\frac{\dd\bar M_n(s)}{y(s)}+\int_{(0,t]}\Bigl(\frac{1}{Y_n(s)}-\frac{1}{y(s)}\Bigr)\,\dd\bar M_n(s),
+\]
+ここで$\bar M_n=n^{-1}\sum_{i=1}^n M_i$、$Y_n=Y/n$である。第1項を$\sqrt n$倍すると$n^{-1/2}\sum_{i=1}^n\psi_i(t)$となる。(H1)の$\E[N_i^*(\tau)^2]<\infty$と(H3)の$y(\tau)>0$より$|\psi_i(t)|\le\{N_i^*(\tau)+\mu(\tau)\}/y(\tau)$だから$\E[\psi_i(t)^2]<\infty$であり、(a)から$\E[\psi_i(t)]=0$である。第2項の$\sqrt n$倍が$o_{\Prob}(1)$になる点は、$M_i$が一般にマルチンゲールでないためSV2のマルチンゲール不等式は使えず、部分積分と$\sqrt n\bar M_n$の過程としての弱収束（または経験過程論\cite{lin2000}）を要する。ここではこの剰余項が$o_{\Prob}(1)$になることを引用して方針にとどめる。通常の中心極限定理（CLT、PR2）により$\sqrt n\{\hat\mu(t)-\mu(t)\}\xrightarrow{d}\Normal(0,\sigma^2_{\mathrm{rob}}(t))$。$N_i^*$が独立増分で連続な$\mu$をもつポアソン過程のときは、$C_i$を固定すると$M_i(t)=\int_{(0,t]}Y_i\,\dd(N_i^*-\mu)$の増分は互いに無相関で分散$\int_B Y_i\,\dd\mu$なので、$\E[\psi_i(t)^2\mid C_i]=\int_{(0,t]}\frac{Y_i(s)}{y(s)^2}\,\dd\mu(s)$、期待値をとって$\sigma^2_{\mathrm{rob}}(t)=\int_{(0,t]}\frac{\dd\mu(s)}{y(s)}$を得る。これはSV2 第4章のネルソン・アーレン分散と一致する。
+\end{proof}
+
+\noindent\textbf{依存}：(K1)、SV2 補題7.27、\cite{lin2000}。\textbf{重要な注意}：\cref{thm:04-np}の$M_i$は$\E[M_i(t)]=0$をみたすが、$N_i^*$が過去の回数に依存するとき\textbf{マルチンゲールではない}。同じ個人の異なる時点の$\dd M_i(s)$と$\dd M_i(u)$に相関が残るため、個人ごとに和をとった$\hat\psi_i(t)$を先に作り、その2乗を個人間で足す\eqref{eq:04-vrob}が必要になる。\textbf{使われる場所}：\cref{reidai:04-four,enshu:04-A1}。
+
+\begin{reidai}[4人のデータでのロバスト分散]\label[reidai]{reidai:04-four}
+終末イベントのない人工の4人について、発作時刻と打ち切り時刻$C_i$が、患者1：$(1,2,3)$・$C_1=4$、患者2：$(1,2)$・$C_2=3$、患者3：なし・$C_3=4$、患者4：$(3)$・$C_4=5$である。$t=3$での$\hat\mu(3)$、ポアソン型分散$\hat\sigma^2_{\mathrm{Po}}(3)$、ロバスト分散$\hat\sigma^2_{\mathrm{rob}}(3)$を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:04-four}
+時刻$1,2,3$のすべてで4人全員が観察中なので$Y(s)=4$、$Y(s)/n=1$である。発作数は各時刻とも$2$人なので、$\Delta\hat\mu(s)=2/4=0.5$（$s=1,2,3$）、よって$\hat\mu(3)=1.5$。ポアソン型分散は$\hat\sigma^2_{\mathrm{Po}}(3)=\frac{2}{16}+\frac{2}{16}+\frac{2}{16}=\frac{3}{8}=0.375$。
+次に個人ごとの$\hat\psi_i(3)=\sum_{s=1}^3\{\Delta N_i(s)-0.5\}$を計算する（$Y/n=1$だからそのまま$\hat M_i(3)$）：
+患者1は$3-1.5=1.5$、患者2は$2-1.5=0.5$、患者3は$0-1.5=-1.5$、患者4は$1-1.5=-0.5$（和は$0$）。
+したがってロバスト分散は
+\[
+\hat\sigma^2_{\mathrm{rob}}(3)=\frac{1.5^2+0.5^2+(-1.5)^2+(-0.5)^2}{4^2}=\frac{5}{16}=0.3125.
+\]
+標本が4人と小さく、この例ではたまたま患者間のばらつきが小さいため$\hat\sigma^2_{\mathrm{rob}}<\hat\sigma^2_{\mathrm{Po}}$となっている。大標本では、正の相関があると逆に$\hat\sigma^2_{\mathrm{rob}}>\hat\sigma^2_{\mathrm{Po}}$となる（\cref{sec:04-var}）。
+\end{kaitou}
+
+\begin{hanrei}[打ち切りが$N^*$に依存する：(H2)だけを外す]\label[hanrei]{cex:04-np-depc}
+\cref{thm:04-np}で(H1)・(H3)を保ち、(H2)の$C_i\indep N_i^*$だけを外す。たとえば$t=1,2$で再発が起きうるとして、患者の半数は$(N^*(1),N^*(2))=(0,0)$、残りの半数は$(1,2)$（すなわち$t=1$で1回、$t=2$で1回）とする。真の平均は$\mu(2)=1.0$。もし$t=1$で発作が起きた人は$C=1$で通院をやめ、起きなければ$C=3$まで観察されるとすると、$t=2$で観察中なのは$(0,0)$の人だけなので$\hat\mu(2)\xrightarrow{\Prob}0.5+0=0.5\ne 1.0$と過小推定になる。
+\end{hanrei}
+
+% ============================================================
+\section{比例する率のモデル}\label{sec:04-lwyy}
+
+次に、治療や年齢などの共変量$\boldsymbol x_i\in\R^p$（時刻$0$で決まるもの）が再発の率にどう効くかを調べる。アンデルセン・ギル（AG）の強度モデル（SV2 定義7.1）は「過去の履歴$\mathcal F_{t-}$を条件にした強度が$Y_i(t)e^{\beta\transp\boldsymbol x_i}\lambda_0(t)$」と仮定する。これは実質的に「過去の再発回数によらず次の発作の率が同じ」という強い仮定である。これに対し、\cite{lin2000}の\emphx{比例する率のモデル}（proportional rates model）は、履歴を条件にしない周辺モデルである。
+
+\begin{teigi}[比例する率のモデル（Lin--Wei--Yang--Ying）]\label[teigi]{def:04-lwyy}
+時刻$0$で決まる共変量$\boldsymbol x_i\in\R^p$に対し、
+\begin{equation}\label{eq:04-lwyy}
+\E[\dd N_i^*(t)\mid\boldsymbol x_i]=e^{\beta_0\transp\boldsymbol x_i}\,\dd\mu_0(t)\qquad(t\in[0,\tau])
+\end{equation}
+が成り立つとする。ここで$\mu_0$は未知の右連続・非減少関数で$\mu_0(0)=0$、$\mu_0(\tau)<\infty$、$\beta_0\in\R^p$は未知の回帰係数である。作業用のスコア関数とリスク集合平均を（$k=0,1,2$）
+\begin{align*}
+S^{(k)}(\beta,s)&=\frac1n\sum_{i=1}^n Y_i(s)\boldsymbol x_i^{\otimes k}e^{\beta\transp\boldsymbol x_i},\qquad E(\beta,s)=\frac{S^{(1)}(\beta,s)}{S^{(0)}(\beta,s)},\\
+U(\beta,t)&=\sum_{i=1}^n\int_{(0,t]}\{\boldsymbol x_i-E(\beta,s)\}\,\dd N_i(s)
+\end{align*}
+と定義する（$\boldsymbol v^{\otimes 0}=1$、$\boldsymbol v^{\otimes 1}=\boldsymbol v$、$\boldsymbol v^{\otimes 2}=\boldsymbol v\boldsymbol v\transp$）。$U(\hat\beta,\tau)=0$の解を$\hat\beta$、基準平均関数のブレスロー型推定量を$\hat\mu_0(t;\hat\beta)=\int_{(0,t]}\frac{\ind\{S^{(0)}(\hat\beta,s)>0\}}{nS^{(0)}(\hat\beta,s)}\,\dd N(s)$とおく。
+\end{teigi}
+
+\noindent\textbf{最尤推定とのつながり}\quad もし実際に$N_i^*$が条件つき非斉次ポアソン過程で、$C_i\indep N_i^*\mid\boldsymbol x_i$、$\mu_0$が区分定数（$\Delta\mu_{0j}$が各観測時刻$t_j$の跳び）なら、(1)確率モデル：$N_i^*\mid\boldsymbol x_i$は平均$e^{\beta\transp\boldsymbol x_i}\mu_0(t)$の独立なポアソン過程、(2)確率関数：各時刻$t_j$の増分$d_{ij}\sim\Po(Y_i(t_j)\Delta\mu_{0j}e^{\beta\transp\boldsymbol x_i})$、(3)尤度：$L(\beta,\{\Delta\mu_{0j}\})\propto\prod_j\prod_i (\Delta\mu_{0j}e^{\beta\transp\boldsymbol x_i})^{d_{ij}}\exp\{-Y_i(t_j)\Delta\mu_{0j}e^{\beta\transp\boldsymbol x_i}\}$、(4)対数尤度を$\Delta\mu_{0j}$で微分して$0$とおくと$\widehat{\Delta\mu}_{0j}(\beta)=\sum_i d_{ij}/\bigl(nS^{(0)}(\beta,t_j)\bigr)$、(5)これを$\beta$のスコアに代入したものがちょうど$U(\beta,\tau)$になる。また$-U(\beta,\tau)$のヤコビ行列$\mathcal I(\beta,\tau)=\sum_{i=1}^n\int_{(0,\tau]}\bigl\{S^{(2)}/S^{(0)}-E^{\otimes 2}\bigr\}\,\dd N_i(s)$は半正定値なので、対数部分尤度は凹である（最大化の確認）。この章では、ポアソンの仮定が成り立たない一般の再発過程でも$U(\beta,\tau)=0$を推定方程式として使う。
+
+\begin{teiri}[極限推定方程式の不偏性とサンドイッチ分散]\label[teiri]{thm:04-score}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $(N_i^*,C_i,\boldsymbol x_i)$（$i=1,\dots,n$）は独立同分布で、$\boldsymbol x_i$は時刻$0$で決まり有界（$\|\boldsymbol x_i\|\le K$）、$\E[N_i^*(\tau)^2]<\infty$。
+\item 率のモデル\eqref{eq:04-lwyy}が成り立つ（強度のモデルが誤っていてもよい）。
+\item \textbf{（識別の仮定）}条件つき独立打ち切り：$C_i\indep N_i^*\mid\boldsymbol x_i$。
+\item $s^{(k)}(\beta,s)=\E[Y_i(s)\boldsymbol x_i^{\otimes k}e^{\beta\transp\boldsymbol x_i}]$（$k=0,1,2$）について、$s^{(0)}(\beta_0,\tau)>0$かつ$e(\beta_0,s)=s^{(1)}(\beta_0,s)/s^{(0)}(\beta_0,s)$が$(0,\tau]$でよく定まる。また$A=\int_{(0,\tau]}\{s^{(2)}(\beta_0,s)/s^{(0)}(\beta_0,s)-e(\beta_0,s)^{\otimes 2}\}s^{(0)}(\beta_0,s)\,\dd\mu_0(s)$は正定値。
+\end{enumerate}
+$M_i(t)=N_i(t)-\int_{(0,t]}Y_i(s)e^{\beta_0\transp\boldsymbol x_i}\,\dd\mu_0(s)$とおき、$E$を極限関数$e$に置き換えたスコアを
+\[
+\tilde U(\beta_0,\tau)=\sum_{i=1}^n\tilde U_i,\qquad \tilde U_i=\int_{(0,\tau]}\{\boldsymbol x_i-e(\beta_0,s)\}\,\dd M_i(s)
+\]
+とおく。このとき次が成り立つ。
+\begin{enumerate}[label=(\alph*),leftmargin=2.4em]
+\item \textbf{極限推定方程式の不偏性}\ \Shoumei\quad 各$i$で$\E[\tilde U_i]=0$、したがって$\E[\tilde U(\beta_0,\tau)]=0$である（$\mu_0$に離散の跳びがあっても成り立つ）。
+\item \textbf{漸近正規性とサンドイッチ分散}\ \Houshin\quad SV2 補題7.27による$S^{(k)}\to s^{(k)}$の一様収束と、\cite{lin2000}の剰余評価（$n^{-1/2}\{U(\beta_0,\tau)-\tilde U(\beta_0,\tau)\}=o_{\Prob}(1)$）のもとで、$n\to\infty$で$\hat\beta\xrightarrow{\Prob}\beta_0$かつ
+\begin{equation}\label{eq:04-sand}
+\sqrt n(\hat\beta-\beta_0)\xrightarrow{d}\Normal\bigl(0,\ A^{-1}BA^{-\top}\bigr),\qquad B=\E[\tilde U_i\tilde U_i\transp].
+\end{equation}
+標本推定量は$\hat A^{-1}\hat B\hat A^{-\top}$で、$\hat A=n^{-1}\mathcal I(\hat\beta,\tau)$、$\hat B=n^{-1}\sum_{i=1}^n\hat U_i\hat U_i\transp$、$\hat U_i=\int_{(0,\tau]}\{\boldsymbol x_i-E(\hat\beta,s)\}\,\dd\hat M_i(s)$、$\hat M_i(t)=N_i(t)-\int_{(0,t]}Y_i(s)e^{\hat\beta\transp\boldsymbol x_i}\,\dd\hat\mu_0(s;\hat\beta)$である。
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+(a) (H1)より$\boldsymbol x_i$は有界なので$e(\beta_0,s)$も$\|e(\beta_0,s)\|\le K$と有界である。したがって$\|\tilde U_i\|\le 2K\{N_i^*(\tau)+e^{\|\beta_0\|K}\mu_0(\tau)\}$となり、(H1)の$\E[N_i^*(\tau)^2]<\infty$から$\E[\|\tilde U_i\|^2]<\infty$（ゆえに可積分）。$s\in(0,\tau]$に対し、まず$(\boldsymbol x_i,C_i)$で条件づけると、(H3)と(H2)により任意のボレル集合$B\subset(0,\tau]$で
+\[
+\E\Bigl[\int_B\dd N_i(s)\,\Big|\,\boldsymbol x_i,C_i\Bigr]=\E\Bigl[\int_B Y_i(s)\,\dd N_i^*(s)\,\Big|\,\boldsymbol x_i,C_i\Bigr]=\int_B Y_i(s)e^{\beta_0\transp\boldsymbol x_i}\,\dd\mu_0(s)
+\]
+である（$\mu_0$の跳び点でも$Y_i(s)=\ind\{C_i\ge s\}$が$(\boldsymbol x_i,C_i)$可測だから成り立つ）。よって$\int_B\{\boldsymbol x_i-e(\beta_0,s)\}$のような有界な$(\boldsymbol x_i,C_i)$可測かつ決定論的な重みを掛けても、優収束・トネリの定理（$\|\boldsymbol x_i-e(\beta_0,s)\|\le 2K$で有界）により
+\[
+\E[\tilde U_i\mid\boldsymbol x_i,C_i]=0\qquad(\text{a.s.})
+\]
+となる。塔の性質で周辺期待値をとれば$\E[\tilde U_i]=0$、ゆえに$\E[\tilde U(\beta_0,\tau)]=0$である。
+
+(b) 【証明の方針】定義より$\sum_{i=1}^n Y_i(s)e^{\beta_0\transp\boldsymbol x_i}\{\boldsymbol x_i-E(\beta_0,s)\}\equiv 0$なので、
+\[
+U(\beta_0,\tau)=\sum_{i=1}^n\int_{(0,\tau]}\{\boldsymbol x_i-E(\beta_0,s)\}\,\dd M_i(s)=\tilde U(\beta_0,\tau)-\int_{(0,\tau]}\{E(\beta_0,s)-e(\beta_0,s)\}\,\dd\Bigl(\sum_{i=1}^n M_i(s)\Bigr).
+\]
+$\boldsymbol x_i$が有界で$s^{(0)}(\beta_0,\tau)>0$のとき、SV2 補題7.27により$S^{(k)}(\beta_0,s)\to s^{(k)}(\beta_0,s)$が一様収束（a.s.）する。第2項の$n^{-1/2}$倍が$o_{\Prob}(1)$になることは、$M_i$がマルチンゲールでないためSV2 定理7.4・定理7.19のようにマルチンゲールCLTへは帰着できず、経験過程論による一様収束と緊密性を用いて示す（\cite{lin2000}、ここでは引用する）。すると$n^{-1/2}U(\beta_0,\tau)=n^{-1/2}\tilde U(\beta_0,\tau)+o_{\Prob}(1)$で、$\tilde U_i$は独立同分布・平均$0$・共分散$B$だから通常のCLTにより$\Normal(0,B)$に分布収束する。スコアの凹性と$n^{-1}\mathcal I(\beta,\tau)\xrightarrow{\Prob}A(\beta)$から$\hat\beta\xrightarrow{\Prob}\beta_0$および$\sqrt n(\hat\beta-\beta_0)=A^{-1}n^{-1/2}\tilde U(\beta_0,\tau)+o_{\Prob}(1)\xrightarrow{d}\Normal(0,A^{-1}BA^{-\top})$を得る（MS1 定理1.5のクラスタを個人とみたサンドイッチ分散と同じ構造）。
+\end{proof}
+
+\noindent\textbf{有限標本のスコア$U(\beta_0,\tau)$についての注意}\quad 一般の再発イベントでは、リスク集合平均$E(\beta_0,s)$が全個体の観察状況$Y_i$を通じて揺らぐため、\textbf{有限標本で$\E[U(\beta_0,\tau)]=0$とは一般に言えない}。たとえば過去のイベントに依存する打ち切りや終末イベントがあるとき、また内的時間依存共変量が入るときには$U(\beta_0,\tau)$の有限標本平均は$0$からずれうる。なお、\cref{thm:04-score}のように時刻$0$の共変量$\boldsymbol x_i$のみで終末イベントがなく、かつ(H3)の$C_i\indep N_i^*\mid\boldsymbol x_i$が全員独立に成り立つ特別な場合には、すべての$(\boldsymbol x_1,\dots,\boldsymbol x_n,C_1,\dots,C_n)$で条件づければ$E(\beta_0,s)$が確定するため、結果的に$\E[U(\beta_0,\tau)]=0$が成り立つ。ただしその場合でも$U$の各項は$E$を通じて互いに依存するため、漸近正規性と分散には$\tilde U_i$に基づくサンドイッチ分散$A^{-1}BA^{-\top}$が必要である。AGモデルのモデルベース分散は$n^{-1}A^{-1}$だが、これが$n^{-1}A^{-1}BA^{-\top}$と一致するのは$B=A$（たとえばポアソン過程のように$M_i$が直交マルチンゲールになる場合）に限る。
+
+\begin{hanrei}[過去イベントに依存する打ち切り：(H3)だけを外す]\label[hanrei]{cex:04-lwyy-dep}
+$n=2$、$x_1=0,x_2=1$を固定し、$\beta_0=0$、時刻$t=1,2$にそれぞれ$\Delta\mu_0=0.5$とする。個体1の$N_1^*$と個体2の$N_2^*$は独立で、ともに$(0,0)$と$(1,1)$（各時刻の増分は$0$か$1$、強い正の相関）を確率$\tfrac12$ずつとる（したがって$\E[\dd N_i^*(t)\mid x_i]=0.5$で(H2)は成立）。個体1は常に$C_1=2$だが、個体2は「$t=1$で発作が起きたら$C_2=1$で打ち切り、起きなければ$C_2=2$」とする（(H3)が外れる）。$t=1$では$Y_1=Y_2=1$、$E(0,1)=0.5$なので期待寄与は$0$。$t=2$では、個体2が$(1,1)$のとき（確率$\tfrac12$）$Y_2=0$で$E(0,2)=0$となり寄与は$0$。個体2が$(0,0)$のとき（確率$\tfrac12$）$Y_2=1$、$E(0,2)=0.5$、$\Delta M_2(2)=0-0.5=-0.5$で期待寄与は$(1-0.5)(-0.5)=-0.25$。平均すると$\E[U(0,2)]=-1/8=-0.125\ne 0$、極限関数$e(0,2)=1/3$を使った$\E[\tilde U(0,2)]$も$-1/6\ne 0$となる。
+\end{hanrei}
+
+\noindent\textbf{依存}：(K1)、SV2 補題7.27・定理7.4・定理7.19、MS1 定理1.5。\textbf{使われる場所}：\cref{thm:04-ratio,enshu:04-C1}。
+
+% ============================================================
+\section{強度モデルの分散が過小になる理由と負の相関}\label{sec:04-var}
+
+「正の相関（過分散）があるのにポアソンやアンデルセン・ギルのモデルベース分散を使うと、標準誤差が小さすぎ、95\%信頼区間の被覆確率が95\%を大きく下回る」とよく言われる。その大きさを閉じた式で出すとともに、相関が\emph{負}なら逆に過大になることも確かめる。
+
+\begin{teiri}[2群・ガンマフレイルティでの分散比]\label[teiri]{thm:04-ratio}
+次を仮定する。(H1) $n$人の独立な個体で、群$x_i\in\{0,1\}$の人数を$n_0,n_1$、$n_a/n\to p_a\in(0,1)$（$a=0,1$）とする。(H2) 全員を同じ時刻$\tau>0$まで追跡し、打ち切りはない。(H3) 個人$i$は独立なフレイルティ$Z_i\sim\Ga(1/\theta,\text{率}\,1/\theta)$（$\theta\ge 0$。$\theta=0$は$Z_i\equiv 1$とする）をもち、$Z_i$を与えると$N_i^*$は一定の率$\lambda_{x_i}=\lambda_0 e^{\beta_0 x_i}$（$\lambda_0>0$）のポアソン過程である。群$a$の期待発作数を$\mu_a=\lambda_a\tau$、$N_i=N_i^*(\tau)$、群$a$の標本平均を$\bar N_a$とおく。このとき次が成り立つ。\ \Shoumei
+\begin{enumerate}[label=(\alph*),leftmargin=2.4em]
+\item 比例率モデル\eqref{eq:04-lwyy}の推定方程式$U(\hat\beta,\tau)=0$の厳密解は（$\bar N_0,\bar N_1>0$のとき）$\hat\beta=\log(\bar N_1/\bar N_0)$である。
+\item $\sqrt n(\hat\beta-\beta_0)\xrightarrow{d}\Normal(0,V_{\mathrm{rob}})$であり、ポアソン（AG）のモデルベース漸近分散$V_{\mathrm{mod}}$と真の漸近分散（サンドイッチ分散の極限）$V_{\mathrm{rob}}$は
+\begin{equation}\label{eq:04-twogroup}
+V_{\mathrm{mod}}=\frac{1}{p_0\mu_0}+\frac{1}{p_1\mu_1},\qquad
+V_{\mathrm{rob}}=\frac{1+\theta\mu_0}{p_0\mu_0}+\frac{1+\theta\mu_1}{p_1\mu_1}
+\end{equation}
+である。その比は
+\begin{equation}\label{eq:04-ratio}
+\frac{V_{\mathrm{rob}}}{V_{\mathrm{mod}}}=w_0(1+\theta\mu_0)+w_1(1+\theta\mu_1),\qquad
+w_a=\frac{(p_a\mu_a)^{-1}}{(p_0\mu_0)^{-1}+(p_1\mu_1)^{-1}}
+\end{equation}
+という$1+\theta\mu_a$の重みつき平均である（$w_0+w_1=1$、$w_a>0$）。$\theta=0$で比は$1$、$\mu_0=\mu_1=\mu$なら比は$1+\theta\mu$である。
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+(a) (H2)よりすべての$s\in(0,\tau]$で$Y_i(s)=1$だから、$E(\beta,s)=\frac{n_1 e^\beta}{n_0+n_1 e^\beta}$は$s$によらない。したがって
+\[
+U(\beta,\tau)=\sum_{i:x_i=1}N_i-\frac{n_1 e^\beta}{n_0+n_1 e^\beta}\Bigl(\sum_{i:x_i=0}N_i+\sum_{i:x_i=1}N_i\Bigr)=n_1\bar N_1-\frac{n_1 e^\beta}{n_0+n_1 e^\beta}(n_0\bar N_0+n_1\bar N_1).
+\]
+$U(\hat\beta,\tau)=0$を$e^{\hat\beta}$について解くと$n_1\bar N_1 n_0=n_1 e^{\hat\beta} n_0\bar N_0$となり、$\bar N_0,\bar N_1>0$より$e^{\hat\beta}=\bar N_1/\bar N_0$、すなわち$\hat\beta=\log(\bar N_1/\bar N_0)$（唯一の解）。
+
+(b) (H3)と\cref{thm:04-gamma}(a)(b)より、群$a$の$N_i$は独立同分布で$\E[N_i]=\mu_a$、$\Var(N_i)=\mu_a+\theta\mu_a^2=\mu_a(1+\theta\mu_a)$（$\theta=0$でも$Z_i\equiv 1$で同じ式）。2群が独立で(H1)より$n_a/n\to p_a$だから、通常のCLTとデルタ法（$g(u_0,u_1)=\log u_1-\log u_0$、勾配$(-1/\mu_0,1/\mu_1)$）により、$\Prob(\bar N_0>0,\bar N_1>0)\to 1$のもとで
+\[
+\sqrt n(\hat\beta-\beta_0)\xrightarrow{d}\Normal\Bigl(0,\ \frac{\Var(N_{01})}{p_0\mu_0^2}+\frac{\Var(N_{11})}{p_1\mu_1^2}\Bigr).
+\]
+$\Var(N_{a1})=\mu_a(1+\theta\mu_a)$を代入すれば$V_{\mathrm{rob}}$を得る。$\theta=0$を代入すれば$V_{\mathrm{mod}}$を得る。式\eqref{eq:04-twogroup}を$V_{\mathrm{mod}}$で割れば直ちに\eqref{eq:04-ratio}になる。なお、\cref{thm:04-score}のサンドイッチ行列からも同じ値が出る：$e=p_1\mu_1/(p_0\mu_0+p_1\mu_1)$とおくと$A=\sum_a p_a\mu_a(a-e)^2=p_0\mu_0 p_1\mu_1/(p_0\mu_0+p_1\mu_1)=V_{\mathrm{mod}}^{-1}$であり、$\tilde U_i=(x_i-e)(N_i-\mu_{x_i})$より$B=\sum_a p_a(a-e)^2\mu_a(1+\theta\mu_a)$、ゆえに$B/A^2=V_{\mathrm{rob}}$となる。
+\end{proof}
+
+\noindent\textbf{依存}：\cref{thm:04-gamma,thm:04-score}、デルタ法。\textbf{使われる場所}：\cref{sec:04-sim,enshu:04-A3}。
+
+式\eqref{eq:04-ratio}は、正の相関（$\theta>0$）と追跡の長さ（$\mu_a=\lambda_a\tau$が大きい）が合わさると、モデルベース分散の過小さが深刻になることを示している。同じ$\theta=0.5$でも、平均$0.4$回の追跡なら比は$1.2$で済むが、平均$4$回なら比は$3.0$になる。
+
+\begin{hanrei}[負の相関ではモデルベース分散は過大]\label[hanrei]{cex:04-neg}
+\cref{thm:04-ratio}で(H1)・(H2)を保ち、(H3)のガンマフレイルティ（正の相関）を外す。各患者の追跡中に2つの独立な機会$(0,1]$と$(1,2]$があり、群$a\in\{0,1\}$では各機会に確率$q_a\in(0,1)$で高々1回発作が起きるとする（$N_i\sim\Bin(2,q_a)$）。$\mu_a=2q_a$だが、1回目に起きても2回目は$q_a$以下で打ち止めになり、$\Var(N_i)=2q_a(1-q_a)<\mu_a$（過小分散、負の相関と同じ働き）である。$p_0=p_1=0.5$、$q_0=0.4$、$q_1=0.6$（$\mu_0=0.8$、$\mu_1=1.2$）とすると、$w_0=0.6$、$w_1=0.4$で
+\[
+\frac{V_{\mathrm{rob}}}{V_{\mathrm{mod}}}=w_0(1-q_0)+w_1(1-q_1)=0.6\times 0.6+0.4\times 0.4=0.52<1.
+\]
+したがって「強度モデルの分散はいつも過小」という主張は誤りである。過小になるのは、同じ個人の中で発作どうしに正の相関（過分散）があるときである。
+\end{hanrei}
+
+% ============================================================
+\section{終末イベント（死亡）があるときの平均累積関数}\label{sec:04-term}
+
+冒頭の喘息の5人の例のように、追跡中に死亡$D$が起こると、死亡した人はそれ以後発作を起こせない。このとき「死亡がなかった世界の平均発作回数」を仮定すれば、競合リスク（\cref{ch:01}）と同様にデータからは検証できない独立性に頼ることになる。そこで\cite{ghoshlin2000}は、現実の世界で死亡までに実際に経験する平均の回数
+\begin{equation}\label{eq:04-mcf}
+\mu(t)=\E[N^*(t\wedge D)]
+\end{equation}
+（\emphx{平均累積関数}、mean cumulative function）を推定対象（estimand）に定める。
+
+\noindent\textbf{同時刻の約束}\quad 発作と死亡が同じ時刻$u$に起こりうるとき（離散時刻や記録の丸めがある場合）、ここでは\textbf{「時刻$u$で死亡直前の発作は$D\ge u$のときに起きえ、$N^*(u)$に含める。死亡後（$t>D$）は発作は起きない（$\dd N^*(t)=0$）」}と約束する。すなわち$N^*(t)=\int_{(0,t]}\ind\{D\ge u\}\,\dd N^*(u)$である。
+
+\begin{teiri}[終末イベントがあるときの平均累積関数の表示]\label[teiri]{thm:04-gl}
+次を仮定する。(H1) $D$は$(0,\infty]$の値の確率変数とし、生存関数を$S(t)=\Prob(D>t)$、左極限を$S(u-)=\Prob(D\ge u)$とおく。(H2) $N^*$は右連続・非減少・整数値の過程で$N^*(0)=0$、$\E[N^*(t\wedge D)]<\infty$、かつ上の同時刻の約束$N^*(t)=\int_{(0,t]}\ind\{D\ge u\}\,\dd N^*(u)$をみたす。条件つき率測度を$S(u-)>0$の範囲で
+\[
+\dd R(u)=\E[\dd N^*(u)\mid D\ge u],\qquad R(t)=\int_{(0,t]\cap\{S(u-)>0\}}\dd R(u)
+\]
+と定義する。このとき任意の$t\ge 0$について次が成り立つ（\cite{ghoshlin2000}）。\ \Shoumei
+\begin{enumerate}[label=(\alph*),leftmargin=2.4em]
+\item 平均累積関数は
+\begin{equation}\label{eq:04-gl}
+\mu(t)=\E[N^*(t\wedge D)]=\int_{(0,t]\cap\{S(u-)>0\}} S(u-)\,\dd R(u)
+\end{equation}
+と表せる（$D$の分布や$N^*$に離散の跳びがあっても成り立つ）。
+\item 常に$R(t)\ge\mu(t)$である。等号が成り立つのは、$(0,t]\cap\{S(u-)>0\}$上で$\dd R$の台が$\{S(u-)=1\}$に含まれるとき（特に$t$より前に死亡確率が正にならず、$\dd R$もその範囲でだけ増えるとき）に限る。
+\item 打ち切り時刻$C$が$(N^*,D)$と独立（ランダム打ち切り、$C\indep(N^*,D)$）で$\Prob(C\ge t)>0$のとき、死亡を打ち切り扱いしたリスク集合$\tilde Y_i(u)=\ind\{D_i\ge u,\,C_i\ge u\}$から作るネルソン・アーレン型推定量$\hat R(t)=\int_{(0,t]}\frac{\dd N(u)}{\tilde Y(u)}$が推定する対象は$R(t)$である。
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+(a) (H2)の約束より$N^*(t\wedge D)=\int_{(0,t]}\ind\{D\ge u\}\,\dd N^*(u)$である。被積分過程は非負だから、トネリの定理（測度の期待値と積分の交換）より、任意のボレル集合$B\subset(0,t]$で
+\[
+\E\Bigl[\int_B\ind\{D\ge u\}\,\dd N^*(u)\Bigr]=\int_{B\cap\{S(u-)>0\}}\Prob(D\ge u)\,\E[\dd N^*(u)\mid D\ge u].
+\]
+（$S(u-)=\Prob(D\ge u)=0$の集合上では$\ind\{D\ge u\}=0$ a.s. なので寄与は$0$。）厳密には、有限測度$\nu(B)=\E[\int_B\ind\{D\ge u\}\,\dd N^*(u)]$は$\Prob(D\ge u)=S(u-)$が$0$になる集合に質量をもたないから、$R(B)=\int_{B\cap\{S(u-)>0\}}\frac{\nu(\dd u)}{S(u-)}$として定義される（これは\cref{def:03-pc}の部分的に条件づけた率と同じ構成である）。したがって$\nu(\dd u)=S(u-)\,\dd R(u)$であり、$B=(0,t]$で積分すれば\eqref{eq:04-gl}を得る。この議論は$D$や$N^*$の跳び点でも、$\Prob(D\ge u)=S(u-)$と書くかぎりそのまま成り立つ。
+
+(b) $0\le S(u-)\le 1$より
+\[
+R(t)-\mu(t)=\int_{(0,t]\cap\{S(u-)>0\}}\{1-S(u-)\}\,\dd R(u)\ge 0.
+\]
+非負関数の積分が$0$になるのは、$\dd R$-ほとんどいたるところで$1-S(u-)=0$、すなわち$S(u-)=1$のときに限る。
+
+(c) $C\indep(N^*,D)$より、$\E[\tilde Y_i(u)\,\dd N_i^*(u)]=\Prob(C_i\ge u)\,\E[\ind\{D_i\ge u\}\,\dd N_i^*(u)]=\Prob(C_i\ge u)S(u-)\,\dd R(u)$であり、$\E[\tilde Y_i(u)]=\Prob(C_i\ge u)S(u-)$である。両者の比をとれば$\dd R(u)$が識別される。したがって、\cref{thm:04-np}(a)と同様に死亡を打ち切りとみなした推定量$\hat R(t)$は$R(t)$を推定する。
+\end{proof}
+
+\noindent\textbf{依存}：(K1)、\cref{thm:01-rep,def:03-pc,thm:03-occ}。\textbf{注意}：$\hat R(t)$が推定する$R(t)$は、あくまで「その時刻に生存している人の平均発生率の累積」である。もし死亡と発作が潜在的な共通体質$Z$を通じて正に相関していれば、生き残っている人は発作を起こしにくい人に偏り、$R(t)$は「死亡が存在しない架空の世界の平均発作回数」とも一致しない。\textbf{使われる場所}：\cref{ex:04-term-exp,cex:04-simul,enshu:04-B1,enshu:04-B2,enshu:04-C2}。
+
+\begin{rei}[定数率の閉じた例：薬が死亡だけを増やす]\label[rei]{ex:04-term-exp}
+死亡時刻$D\sim\Ex(\text{率}\,\lambda_D)$と、発作のポアソン過程（率$\rho$）が独立とする。$S(u-)=e^{-\lambda_D u}$、$\dd R(u)=\rho\,\dd u$なので$R(t)=\rho t$であり、
+\begin{equation}\label{eq:04-term-exp}
+\mu(t)=\int_0^t \rho e^{-\lambda_D u}\,\dd u=\frac{\rho}{\lambda_D}\bigl(1-e^{-\lambda_D t}\bigr).
+\end{equation}
+対照群が$\rho=1.0,\ \lambda_D=0.1$、治療群が$\rho=1.0,\ \lambda_D=0.5$（薬は発作率を全く変えず、死亡のハザードだけを5倍にする）とする。$t=5$では付表より$e^{-0.5}=0.6065$、$e^{-2.5}=0.0821$なので、
+\[
+\mu_0(5)=10(1-0.6065)=3.935,\qquad \mu_1(5)=2(1-0.0821)=1.836
+\]
+となり、\textbf{治療群の平均発作回数が半分以下に減って見える}。しかし生存率は$S_0(5)=0.6065$に対して$S_1(5)=0.0821$と激減している（\cref{fig:04-mu-r}）。終末イベントがある再発イベント解析では、$\mu(t)$だけを見て薬の効果を判定せず、必ず生存関数$S(t)$と$\mu(t)$を並べて報告しなければならない。
+\end{rei}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=112mm,height=42mm,xlabel={$t$（年）},ylabel={平均発作回数},xmin=0,xmax=5.1,ymin=0,ymax=5.3,
+ axis lines=left,legend style={font=\small,draw=none,at={(1.02,0.98)},anchor=north west},
+ tick label style={font=\small},label style={font=\small}]
+\addplot[bkgray,dashed,thick,domain=0:5]{x};
+\addplot[bkblue,very thick,domain=0:5,samples=80]{10*(1-exp(-0.1*x))};
+\addplot[bkred,very thick,domain=0:5,samples=80]{2*(1-exp(-0.5*x))};
+\legend{$R(t)=\rho t$（共通）,対照群 $\mu_0(t)$（$\lambda_D=0.1$）,治療群 $\mu_1(t)$（$\lambda_D=0.5$）}
+\end{axis}
+\end{tikzpicture}
+\caption{\cref{ex:04-term-exp}の曲線（$\rho=1.0$で両群同じ）。死亡だけが増えると$\mu(t)$が下がる。}\label{fig:04-mu-r}
+\end{figure}
+
+\begin{hanrei}[同時刻の約束と左極限$S(u-)$の役割]\label[hanrei]{cex:04-simul}
+時刻$u\in\{1,2\}$のみで、$\Prob(D=1)=\Prob(D=2)=0.5$とする。$D=1$のとき時刻$1$（死亡直前）に確率$0.8$で発作が起き、$D=2$のとき時刻$1$に確率$0.2$、時刻$2$に確率$0.5$で発作が起きる（約束$D\ge u$）。すると$\Delta R(1)=0.5\times 0.8+0.5\times 0.2=0.5$、$\Delta R(2)=0.5$、$S(1-)=1$、$S(2-)=0.5$より、$\mu(2)=1\times 0.5+0.5\times 0.5=0.75$（直接計算$0.5\times 0.8+0.5\times 0.7=0.75$に一致）。もし\eqref{eq:04-gl}で$S(u-)$を誤って$S(u)$にすると$S(1)=0.5,S(2)=0$より$0.25$と全く合わない。逆に約束を「$D>u$のときだけ発作を数える」（死亡時刻の発作を含めない）に変えると、$t=1$での平均発作回数は$0.5\times 0.2=0.1=S(1)\cdot 0.2$となり、右極限$S(u)$と$\E[\Delta N^B(u)\mid D>u]$の組になる。
+\end{hanrei}
+
+\noindent\textbf{ノンパラメトリック推定量}\quad \cref{thm:04-gl}の自然なプラグイン推定量が、\cite{ghoshlin2000}の平均累積関数推定量（冒頭の\cref{tab:04-open}で手で計算したもの）
+\begin{equation}\label{eq:04-gl-est}
+\hat\mu(t)=\int_{(0,t]}\hatS(u-)\,\dd\hat R(u)
+\end{equation}
+である（$\hatS$は死亡のカプラン・マイヤー推定量、$\hat R$は死亡を打ち切り扱いしたネルソン・アーレン型推定量）。独立ランダム打ち切り$C_i\indep(N_i^*,D_i)$と$\Prob(C_i\ge\tau)>0$のもとで一様一致性と漸近正規性が成り立つ（\Inyou\ \cite{ghoshlin2000}）。終末イベントを「状態1（死亡）」への吸収とみなせば、この構造は\cref{thm:03-occ}と直接つながる。
+
+% ============================================================
+\section{時間の尺度と層：AG・PWP・WLW}\label{sec:04-time}
+
+再発イベントの回帰モデルには、時間の測り方と層の作り方でいくつかの定番がある。ここでは\textbf{経過時間}（calendar / total time：$t$）と\textbf{ギャップ時間}（gap time：直前のイベントからの経過時間$s=t-T_{k-1}$、$T_0=0$）の違いと、無作為化後の回数で層別することの罠を確かめる。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=18mm,y=5.8mm,font=\small]
+% total time axis
+\draw[-{Stealth}] (0,2.5)--(4.0,2.5) node[right] {経過時間 $t$};
+\foreach \x in {0,1,2,3}{\draw (\x,2.6)--(\x,2.4) node[below] {$\x$};}
+\draw[densely dashed,bkgray] (3,0.4)--(3,3.7) node[above] {$\tau=3$};
+\draw[bkblue,very thick] (0,3.3)--(3,3.3); \fill[bkred] (0.5,3.3) circle (2.4pt); \fill[bkred] (1.0,3.3) circle (2.4pt);
+\node[anchor=east] at (-0.1,3.3) {タイプA};
+\draw[bkorange,very thick] (0,2.8)--(3,2.8); \fill[bkred] (2.5,2.8) circle (2.4pt); \draw[bkorange,fill=white,thick] (3,2.8) circle (2.4pt);
+\node[anchor=east] at (-0.1,2.8) {タイプB};
+% gap time 2 axis
+\draw[-{Stealth}] (0,0.2)--(4.0,0.2) node[right] {2回目のギャップ時間 $s$};
+\foreach \x in {0,1,2,3}{\draw (\x,0.3)--(\x,0.1) node[below] {$\x$};}
+\draw[bkblue,very thick] (0,1.2)--(0.5,1.2); \draw[bkblue,densely dotted,thick] (0.5,1.2)--(2.5,1.2);
+\fill[bkred] (0.5,1.2) circle (2.4pt); \draw[bkblue] (2.5,1.08)--(2.5,1.32) node[above right,font=\scriptsize] {$C_2=2.5$};
+\node[anchor=east] at (-0.1,1.2) {タイプA};
+\draw[bkorange,very thick] (0,0.7)--(0.5,0.7); \draw[bkorange,fill=white,thick] (0.5,0.7) circle (2.4pt);
+\node[anchor=west,font=\scriptsize] at (0.55,0.7) {$C_2=0.5$で打切（真$G_2=1.5$）};
+\node[anchor=east] at (-0.1,0.7) {タイプB};
+\end{tikzpicture}
+\caption{経過時間から2回目のギャップ時間への変換（$\tau=3$固定）。1回目が遅いタイプBは、2回目の残存追跡時間$C_2=\tau-G_1$が短くなる。}\label{fig:04-gap}
+\end{figure}
+
+\begin{hanrei}[ギャップ時間では2回目以降の打ち切りが依存になる]\label[hanrei]{cex:04-gap}
+全員が時刻$\tau=3$で追跡終了（打ち切り）になるとする。経過時間の軸では打ち切りが定数なので完全に独立打ち切りである。いま1回目と2回目のギャップ時間$(G_1,G_2)$が、同じ人の中で正の相関をもち、次の4タイプが等確率（各$\tfrac14$）で現れるとする：A=$(0.5,0.5)$、B=$(2.5,1.5)$、C=$(1.0,1.0)$、D=$(1.0,1.8)$。2回目の残存打ち切り時間は$C_2=\tau-G_1$だから、観測される$(\tilde G_2,\delta_2)$は、A：$(0.5,1)$、B：$(0.5,0)$、C：$(1.0,1)$、D：$(1.8,1)$となる（\cref{fig:04-gap}）。真の生存関数は$S_{G_2}(1)=\Prob(G_2>1)=2/4=0.500$だが、ギャップ時間でのカプラン・マイヤー推定量（同じ時刻のイベントを打ち切りより先に処理）は、$s=0.5$で$\frac{4-1}{4}=\frac34$、続いてBが抜けて$n=2$となり、$s=1.0$で$\frac34\cdot\frac12=\frac38=0.375$となる。$G_1$が長いBだけが早いギャップ時刻$C_2=0.5$で脱落するため、$G_2$と$C_2$が従属になり偏りが生じる。
+\end{hanrei}
+
+再発イベントでよく使われる4つの回帰モデルの対比を\cref{tab:04-models}にまとめる。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\captionof{table}{再発イベントの代表的な4つの回帰モデルの比較}\label{tab:04-models}
+\begin{tabular}{L{22mm}L{16mm}L{12mm}L{31mm}L{32mm}L{25mm}}
+\toprule
+モデル & 時間尺度 & 層別 & $k$回目のリスク集合 & 推定対象 & 主な注意 \\
+\midrule
+AG\cite{andersen1982} & 経過時間 & なし & 観察中の全員（回数不問） & 強度（条件つき） & 過分散でSE過小 \\
+LWYY\cite{lin2000} & 経過時間 & なし & 観察中の全員 & 周辺の率比 & 終末イベントなし \\
+PWP-TT\cite{prentice1981} & 経過時間 & 回数$k$ & $k-1$回経験済みで観察中 & 回数別の条件つきハザード & 層別が選択バイアス \\
+PWP-GT\cite{prentice1981} & ギャップ & 回数$k$ & 同上（$s=0$から） & 間隔の条件つきハザード & 打ち切りが依存 \\
+WLW\cite{wei1989} & 経過時間 & 回数$k$ & $k$回目未発生の全員 & $k$回目までの周辺ハザード & 未到達者も含む \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\noindent\textbf{無作為化後の回数で層別すると比較が壊れる}\quad PWPのように「$k-1$回目の発作を起こした人」だけを第$k$層に入れると、たとえ試験が無作為化されていても、\textbf{第2層以降の群間比較は無作為化の比較ではなくなる}。薬が1回目の発作率を減らす場合、それでもなお1回目を起こして第2層に入る治療群の患者は、対照群より「もともと発作を起こしやすい体質」に偏るからである（\cref{ch:09}の選択バイアスと同じ構造）。
+
+\begin{rei}[第2層での選択バイアスの数値]\label[rei]{ex:04-pwp-bias}
+対照群（$x=0$）と治療群（$x=1$）のどちらにも、体質$Z=1$（低リスク）と$Z=5$（高リスク）が半々で無作為に割り付けられたとする。薬はどの患者でも発作率を半分にする（$r=0.5$）。1回目の発作時刻$T_1\mid Z\sim\Ex(\text{率}\,Zr^x)$とする。時刻$t_0=1$までに1回目を起こす確率は、対照群で低リスク$1-e^{-1}\approx 0.6321$・高リスク$1-e^{-5}\approx 0.9933$、治療群で低リスク$1-e^{-0.5}\approx 0.3935$・高リスク$1-e^{-2.5}\approx 0.9179$である（付表）。したがって第2層に入る人の中の高リスクの割合は、対照群$0.6111$に対して治療群$0.7000$に跳ね上がる。第2層に入った直後の群平均の発作率は、対照群$3.444$、治療群$1.900$となり、比は$0.5516$（個人の真の効果$0.500$より1割大きく、薬の効果が弱く見える）。
+\end{rei}
+
+% ============================================================
+\section{使えない場面}\label{sec:04-cannot}
+
+この章の方法が使えない、または解釈を誤りやすい代表的な場面を並べる。
+\begin{enumerate}[leftmargin=2em,itemsep=0.5pt,topsep=1pt]\small
+\item \textbf{打ち切りが再発と従属な場合}：発作が増えた患者ほど通院をやめるとき、$\hat\mu(t)$も$\hat\beta$も偏る（\cref{cex:04-np-depc,cex:04-lwyy-dep}）。感度分析（第12章予定）や重み付けが要る。
+\item \textbf{終末イベントを打ち切り扱いして「平均回数」と読む場合}：死亡を打ち切り扱いすると$\hat R(t)\ge\hat\mu(t)$となり過大評価し、しかも独立性がなければ「死亡のない世界の回数」にもならない（\cref{thm:04-gl}）。
+\item \textbf{過去のイベント自体が率を変える動的機構を知りたい場合}：周辺モデル（LWYY）は集団平均の率比しか与えない。遷移ごとの率を知りたければ多状態モデル（\cref{ch:03}）を使う。
+\item \textbf{個体数$n$が小さいときのサンドイッチ分散}：個人間のばらつきが大きいと、漸近近似が破れて95\%信頼区間の被覆確率が95\%を下回る（\cref{sec:04-sim}の失敗条件）。
+\item \textbf{PWPの層別ハザード比を因果効果と読む場合}：第2層以降では無作為化による交換可能性が失われる（\cref{ex:04-pwp-bias}）。
+\item \textbf{内的な時間依存共変量}：前回の発作に応じて薬を変えた場合などは、\cref{thm:04-score}の仮定から外れる（第6章予定、\cref{ch:09}）。
+\end{enumerate}
+
+% ============================================================
+\section{橋：二重確率ポアソン過程としての再発イベント}\label{sec:04-bridge}
+
+\begin{linkbox}[発展（確率微分方程式を知らない読者は飛ばしてよい）]
+\cref{thm:04-gamma}のガンマフレイルティつきポアソン過程では、個人の発作率$Z\lambda_0(t)$は時間を通じて動かない（\emph{静的なフレイルティ}）。より一般には、観測されない潜在過程$X_t$（病勢や炎症の強さ）が時間とともに変化し、$X$の経路全体を与えたとき$N^*$が率$\lambda(t,X_t)$の非斉次ポアソン過程となる\emphx{二重確率ポアソン過程}として再発イベントを書ける（SV2 2.4.2節）。
+
+静的なフレイルティは、$X_t\equiv Z$（時間変化しない）という特別な場合である。$X_t$が時間変化すると、率関数は$\dd\mu(t)=\E[\lambda(t,X_t)]\,\dd t$であり、観測履歴$\mathcal F^N_{t-}$での強度は（有界性などの仮定のもと、SV2 定理2.17により）$\E[\lambda(t,X_t)\mid\mathcal F^N_{t-}]$で与えられる。$X_t$が有限状態マルコフ連鎖なら\cref{ch:03}と結びつき、$X_t$が確率微分方程式（拡散過程）に従う場合は SV4 第6章（予定）で扱う。ここでは証明を置かず、行き先のみ示す。
+\end{linkbox}
+
+% ============================================================
+\section{数値実験}\label{sec:04-sim}
+
+\textbf{目的}\quad ガンマフレイルティで同じ個人内の再発に相関を入れ、対数率比$\hat\beta$の95\%ワルド信頼区間の被覆確率を、ポアソンのモデルベース分散とサンドイッチのロバスト分散で比べ、\cref{thm:04-ratio}から導かれる理論値$2\Phi(z_{0.025}/\sqrt{r(\theta)})-1$（$r(\theta)=V_{\mathrm{rob}}/V_{\mathrm{mod}}$）に照合する。
+
+\textbf{実行の前に固定した設定と基準}\quad スクリプトは \texttt{verify/sim\_ch04.py}。Python 3.12.5、NumPy 1.26.4、SciPy 1.13.1。2群各$n_0=n_1=100$、全員$\tau=4$まで追跡（打ち切りなし）、$\lambda_0=0.5$、$\lambda_1=1.0$（$\mu_0=2$、$\mu_1=4$、真の$\beta_0=\log 2$）。このとき$w_0=2/3$、$w_1=1/3$だから$r(\theta)=1+\frac83\theta$である。$\theta\in\{0,\,0.25,\,1.0\}$の各条件で独立な3個の親シード（\texttt{20260401}、\texttt{20260402}、\texttt{20260403}）を使い、各シード$R=5000$回（合計$15000$回）反復する。合格基準は、(C1) 6つの統合被覆確率すべてで$|\text{推定}-\text{理論}|\le 3.3415\times\mathrm{MCSE}$（両側$0.005/6$）、(C2) すべての$\mathrm{MCSE}\le 0.005$、(C3) モデルベース被覆確率が$\theta=0>0.25>1.0$、(C4) 3シード$\times$6条件の18個すべてで$|\text{推定}-\text{理論}|\le 3.6352\times\mathrm{MCSE}$。失敗条件として、小標本$n_0=n_1=10$・$\theta=1.0$・シード\texttt{20260499}（$R=10000$）でロバスト分散が過小被覆（$0.95-3\mathrm{MCSE}$未満）になることを確かめる。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{ガンマフレイルティ下の95\%信頼区間の被覆確率（$n_0=n_1=100$、$R=15000$統合）}\label{tab:04-sim}
+\begin{tabular}{cccccc}
+\toprule
+$\theta$ & 分散比$r(\theta)$ & 理論被覆（モデル） & モデルベース（$\pm\mathrm{MCSE}$） & ロバスト（$\pm\mathrm{MCSE}$） & 判定 \\
+\midrule
+$0.00$ & $1.000$ & $0.9500$ & $0.9509\pm 0.0018$ & $0.9487\pm 0.0018$ & 合格 \\
+$0.25$ & $1.667$ & $0.8710$ & $0.8764\pm 0.0027$ & $0.9497\pm 0.0018$ & 合格 \\
+$1.00$ & $3.667$ & $0.6940$ & $0.6969\pm 0.0038$ & $0.9467\pm 0.0018$ & 合格 \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\textbf{結果}\quad $\bar N_0=0$または$\bar N_1=0$となった反復は$0$件だった。統合値（差$/\mathrm{MCSE}$）は、モデルベースで$\theta=0$：$+0.53$、$\theta=0.25$：$+2.00$、$\theta=1.0$：$+0.78$、ロバストで$\theta=0$：$-0.74$、$\theta=0.25$：$-0.19$、$\theta=1.0$：$-1.82$。3シード別の値もすべて(C4)を満たした（例：$\theta=1.0$のモデルベースは$0.7044,\,0.6998,\,0.6864$、ロバストは$0.9544,\,0.9434,\,0.9422$）。単調性(C3)も成り立ち、主検査はすべて合格した。一方、失敗条件の小標本（$n_0=n_1=10$、$\theta=1.0$）では、モデルベース$0.7051\pm 0.0046$、ロバスト$0.9152\pm 0.0028$となり、予定どおりロバスト分散でも$0.95$を大きく下回った。
+
+\begin{summarybox}\small
+\begin{itemize}[itemsep=0.5pt,topsep=1pt]
+\item 強度$\lambda(t)$は履歴$\mathcal F_{t-}$を条件にした瞬間の率、率測度$\dd\mu(t)=\E[\dd N^*(t)]$は履歴を平均した量。独立増分なら一致する（\cref{prop:04-po}）。ガンマフレイルティつきポアソン過程では率は$\dd\mu$のままだが、強度は$\frac{1+\theta N^*(s-)}{1+\theta\mu(s-)}\,\dd\mu(s)$、$\Var(N^*(t))=\mu(t)+\theta\mu(t)^2$（\cref{thm:04-gamma}）。
+\item 終末イベントがなく$C_i\indep N_i^*$かつ$y(\tau)>0$のとき、ネルソン・アーレン型推定量$\hat\mu(t)$は$(0,\tau]$で一様一致し（離散の跳び可）、正則性のもとで個人をまとまりとみたロバスト分散が漸近分散を推定する（\cref{thm:04-np}）。
+\item 比例率モデルでは、$C_i\indep N_i^*\mid\boldsymbol x_i$、有界な時刻$0$の共変量、$\E[N_i^*(\tau)^2]<\infty$などのもとで、強度モデルが誤っていても極限推定方程式$\tilde U(\beta_0,\tau)$は平均$0$で、サンドイッチ分散$A^{-1}BA^{-\top}$を用いる（\cref{thm:04-score}）。
+\item 2群・定数率・追跡長共通・ガンマフレイルティで、分散比は$w_0(1+\theta\mu_0)+w_1(1+\theta\mu_1)$（\cref{thm:04-ratio}）。過小になるのは正の相関がある場合で、負の相関では逆に過大になりうる（\cref{cex:04-neg}）。
+\item 終末イベント$D$があるとき（$D\ge u$の約束）、$\mu(t)=\int_{(0,t]}S(u-)\,\dd R(u)\le R(t)$（\cref{thm:04-gl}）。死亡だけを増やす薬では$\mu(t)$が減って見えるので、$S(t)$と並べて報告する。
+\item ギャップ時間では2回目以降の打ち切りが依存になりやすく（\cref{cex:04-gap}）、PWPの層別比較は無作為化比較にならない（\cref{ex:04-pwp-bias}）。
+\end{itemize}
+\textbf{訳語}：再発イベント（recurrent events）、率関数（rate function）、平均累積関数（mean cumulative function）、終末イベント（terminal event）、経過時間（calendar / total time）、ギャップ時間（gap time）、二重確率ポアソン過程（doubly stochastic Poisson process）。
+\end{summarybox}
+
+\section{演習}\label{sec:04-ex}
+
+{\small 難易度は A（確認）、B（標準）、C（発展）である。解答は次の節にある。数値計算で$\exp$や正規分布の値が必要なときは、解答では付表のどの値を引いたかを書く。\setlength{\parskip}{2pt}
+
+\begin{enshu}[\Nan{A}]\label{enshu:04-A1}
+終末イベントのない5人のデータについて、発作時刻と打ち切り時刻$C_i$が、患者1：$(1,2,3)$・$C_1=3$、患者2：$(1,3)$・$C_2=4$、患者3：$(2)$・$C_3=2$、患者4：なし・$C_4=4$、患者5：$(2,3)$・$C_5=5$である。$t=3$での$\hat\mu(3)$、ポアソン型分散$\hat\sigma^2_{\mathrm{Po}}(3)$、ロバスト分散$\hat\sigma^2_{\mathrm{rob}}(3)$を求めよ。
+\par\noindent 使う道具：\cref{def:04-na,thm:04-np}。目安10分。
+\end{enshu}
+
+\begin{enshu}[\Nan{A}]\label{enshu:04-A2}
+ガンマフレイルティつきポアソン過程（\cref{thm:04-gamma}）で$\theta=0.4$、$\mu(t)=0.5t$とする。(1) $\E[N^*(5)]$と$\Var(N^*(5))$を求めよ。(2) 時刻$t=5$の直前までに発作が$k=4$回起きている患者と、$k=0$回の患者について、$Z$の事後分布と、その時点での強度を求めよ。
+\par\noindent 使う道具：\cref{thm:04-gamma}。目安8分。
+\end{enshu}
+
+\begin{enshu}[\Nan{A}]\label{enshu:04-A3}
+2群（$p_0=0.4$、$p_1=0.6$）、全員が同じ追跡長$\tau$（打ち切りなし）、各群の率が一定で期待発作数が$\mu_0=3.0$、$\mu_1=2.0$、ガンマフレイルティの分散が$\theta=0.5$である。対数率比$\hat\beta$の漸近分散$V_{\mathrm{mod}}$、$V_{\mathrm{rob}}$、および比$V_{\mathrm{rob}}/V_{\mathrm{mod}}$を求めよ。
+\par\noindent 使う道具：\cref{thm:04-ratio}。目安8分。
+\end{enshu}
+
+\begin{enshu}[\Nan{B}]\label{enshu:04-B1}
+終末イベント（死亡）のある6人のデータについて、発作時刻・観察終了時刻・終了理由が、患者1：$(1,2)$・$4$（打切）、患者2：$(1)$・$2$（死亡）、患者3：$(2,3)$・$5$（打切）、患者4：$(1,3)$・$3$（死亡）、患者5：$(2)$・$5$（打切）、患者6：なし・$4$（打切）である。$t=1,2,3,4$での$\hat R(t)$、$\hatS(t)$、$\hat\mu(t)$を求め、$t=3$で$\hat R(3)>\hat\mu(3)$となる理由を説明せよ。
+\par\noindent 使う道具：\cref{thm:04-gl}、\eqref{eq:04-gl-est}。目安20分。
+\end{enshu}
+
+\begin{enshu}[\Nan{B}]\label{enshu:04-B2}
+終末イベント$D\sim\Ex(\text{率}\,\lambda_D)$と発作のポアソン過程（率$\rho$）が独立とする。対照群は$\rho=0.8$、$\lambda_D=0.1$、治療群は$\rho=0.8$、$\lambda_D=0.4$である。(1) $t=5$での両群の$R(5)$、$\mu(5)$、$S(5)$を求めよ。(2) $\mu(5)$だけを比べて「治療群で発作が減った」と結論することの問題点を述べよ。
+\par\noindent 使う道具：\cref{ex:04-term-exp}。目安15分。
+\end{enshu}
+
+\begin{enshu}[\Nan{B}]\label{enshu:04-B3}
+2群が等人数（$p_0=p_1=0.5$）、追跡中に2回の独立な発作機会があり、群$a\in\{0,1\}$では各機会に確率$q_a$で高々1回発作が起きるとする（$N_i\sim\Bin(2,q_a)$、$q_0=0.5$、$q_1=0.25$）。(1) 対数率比$\hat\beta=\log(\bar N_1/\bar N_0)$について、$V_{\mathrm{rob}}/V_{\mathrm{mod}}$が$w_0(1-q_0)+w_1(1-q_1)$になることを示して数値を求めよ。(2) 大標本でポアソン仮定の95\%信頼区間の被覆確率がどうなるか求めよ。
+\par\noindent 使う道具：\cref{thm:04-ratio,cex:04-neg}。目安20分。
+\end{enshu}
+
+\begin{enshu}[\Nan{B}]\label{enshu:04-B4}
+対照群（$x=0$）と治療群（$x=1$）のどちらにも、体質$Z=1$と$Z=4$が半々で無作為に割り付けられたとする。薬は個人の発作率を半分にする（$r=0.5$）。1回目の発作時刻$T_1\mid Z\sim\Ex(\text{率}\,Zr^x)$とする。(1) 時刻$t_0=1$までに1回目の発作を起こした人（第2層）の中で、$Z=4$の割合を群ごとに求めよ。(2) 第2層に入った直後の群平均の発作率の比を求め、個人の効果$r=0.5$と異なる理由を述べよ。
+\par\noindent 使う道具：\cref{ex:04-pwp-bias}。目安20分。
+\end{enshu}
+
+\begin{enshu}[\Nan{C}]\label{enshu:04-C1}
+2群が等人数（$x_i\in\{0,1\}$、$p_0=p_1=0.5$）で、各個体は独立なフレイルティ$Z_i\sim\Ga(1/\theta,\text{率}\,1/\theta)$（$\theta\ge 0$。$\theta=0$は$Z_i\equiv 1$）をもち、$Z_i$を与えると$N_i^*$は率$Z_i$の斉次ポアソン過程とする（すなわち$\beta_0=0$、$\mu_0(t)=t$）。打ち切り$C_i$は$(N_i^*,Z_i)$と$x_i$を与えて独立で、対照群（$x_i=0$）では$C_i=1$と$C_i=2$が確率$\tfrac12$ずつ、治療群（$x_i=1$）では常に$C_i=2$である。$\tau=2$として比例率モデル（\cref{def:04-lwyy}）を当てはめる。
+(1) 区間$(0,1]$と$(1,2]$での$s^{(0)}(\beta_0,s)$、$s^{(1)}(\beta_0,s)$、$e(\beta_0,s)$を求めよ。
+(2) 極限スコアの個人項$\tilde U_i$を、増分$M_{i1}=N_i^*(1)-1$、$M_{i2}=N_i^*(2)-N_i^*(1)-1$で書き、$\E[\tilde U_i]=0$を確かめよ。
+(3) 情報量$A$、分散$B=\E[\tilde U_i^2]$、サンドイッチ分散$V_{\mathrm{rob}}=B/A^2$、および比$V_{\mathrm{rob}}/V_{\mathrm{mod}}$（$V_{\mathrm{mod}}=A^{-1}$）を$\theta$の式で導き、$\theta=0$で$B=A$になることを確かめよ。
+\par\noindent 使う道具：\cref{thm:04-gamma,thm:04-score}。目安45分。
+\end{enshu}
+
+\begin{enshu}[\Nan{C}]\label{enshu:04-C2}
+終末イベント$D$（$(0,\infty]$値）と計数過程$N^*$（$N^*(0)=0$、$\E[N^*(t\wedge D)]<\infty$）が離散時刻$t=1,2,\dots$だけで動くとする。
+(1) 「時刻$u$の死亡直前の発作は数える（$N^*(t)=\sum_{u=1}^t\ind\{D\ge u\}\Delta N^*(u)$）」という約束のもとで、$\mu(t)=\sum_{u=1}^t S(u-)\,\dd R(u)$（$\dd R(u)=\E[\Delta N^*(u)\mid D\ge u]$）を示せ。
+(2) 約束を「死亡時刻の発作は数えない（$N^{B}(t)=\sum_{u=1}^t\ind\{D>u\}\Delta N^*(u)$）」に変えたとき、$S(u)$と$\dd R^B(u)=\E[\Delta N^*(u)\mid D>u]$を用いた表示を導き、(1)との差の式を書け。
+(3) $D\in\{1,2\}$が$\Prob(D=1)=\Prob(D=2)=0.5$で、$D=1$なら時刻$1$に確率$0.6$で発作、$D=2$なら時刻$1$に確率$0.2$・時刻$2$に確率$0.4$で発作が起きるとき、(1)・(2)の両辺を数値で確かめよ。
+\par\noindent 使う道具：\cref{thm:04-gl,cex:04-simul}。目安45分。
+\end{enshu}
+}

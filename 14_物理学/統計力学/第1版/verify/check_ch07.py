@@ -273,8 +273,44 @@ def symmetrize():
         assert np.linalg.matrix_rank(A) == math.comb(M, N)
 
 
+# 演習7のA4、B5、C3と、D1の条件
+def added_exercises():
+    close(1 - 0.5**1.5, 0.646, 1e-3)
+    close(8 ** (2 / 3), 4, 1e-12)
+    # B5：S/(N k) を積分から作る
+    i3 = quad(lambda x: x**3 / math.expm1(x) if x > 0 else 0.0, 0, 80)  # U の係数
+    i2 = quad(lambda x: x**2 / math.expm1(x) if x > 0 else 0.0, 0, 80)  # N の係数
+    close(4 / 3 * i3 / i2, 2 * pi**4 / (45 * Z3), 1e-8)
+    close(4 / 3 * i3 / i2, 3.60, 2e-3)
+    # C3(2)：d=2、s=1、beta*c0=1 の格子の和（zeta=1）が pi/12 に近づく
+    errs = []
+    for L in (100.0, 200.0, 400.0):
+        M = int(40 * L / (2 * pi)) + 1
+        r = np.arange(-M, M + 1) ** 2
+        k = 2 * pi / L * np.sqrt((r[:, None] + r[None, :]).ravel())
+        k = k[(k > 0) & (k < 40)]
+        errs.append(abs(np.sum(1 / np.expm1(k)) / L**2 - pi / 12))
+    assert errs[0] > errs[1] > errs[2] and errs[2] < 0.02 * pi / 12, errs
+    # D1：T=Tc/2 で漸化式が N=1000 まで計算でき、平均が凝縮の割合に近い
+    means = []
+    for N in (100, 1000):
+        x = (Z32 / (N * 0.5**1.5)) ** (1 / 3)
+        m = np.arange(-400, 401) ** 2
+        lz = np.array([3 * math.log(np.sum(np.exp(-pi * j * x * x * m))) for j in range(1, N + 1)])
+        lZ = np.zeros(N + 1)
+        for n in range(1, N + 1):
+            t = lz[:n] + lZ[n - 1 :: -1]
+            top = t.max()
+            lZ[n] = top + math.log(np.sum(np.exp(t - top))) - math.log(n)
+        P = np.exp(lZ[N - 1 :: -1] - lZ[N])  # P(n0>=j), j=1..N
+        means.append(P.sum() / N)
+        var = np.sum((2 * np.arange(1, N + 1) - 1) * P) - P.sum() ** 2
+        assert var > 0, var
+    assert abs(means[1] - 0.646) < abs(means[0] - 0.646) < 0.3, means
+
+
 if __name__ == "__main__":
     for f in (brute_occ, riemann, classical, copper, moments_and_electron, bec_photon, debye,
-              exercises, trap, recursion, symmetrize):
+              exercises, trap, recursion, symmetrize, added_exercises):
         f()
         print("ok", f.__name__)

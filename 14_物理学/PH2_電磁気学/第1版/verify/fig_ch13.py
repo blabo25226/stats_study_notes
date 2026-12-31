@@ -39,6 +39,12 @@ def main():
     ax.plot(-th, np.sin(th) ** 2, color="#1F4E79")
     ax.set_title(r"角度分布 $\propto\sin^2\theta$", fontsize=10)
     ax.set_rticks([])
+    ax.set_xticklabels([])
+    # 中央の双極子と z 軸
+    ax.annotate("", xy=(0.0, 0.28), xytext=(np.pi, 0.28),
+                arrowprops=dict(arrowstyle="-|>", color="#A12A2A", lw=2))
+    ax.text(0.0, 1.08, "z", ha="center", va="bottom")
+    ax.text(np.pi / 5, 0.28, "p", color="#A12A2A")
     fig.tight_layout()
     fig.savefig(FIGS / "ch13_pattern.pdf")
     plt.close()

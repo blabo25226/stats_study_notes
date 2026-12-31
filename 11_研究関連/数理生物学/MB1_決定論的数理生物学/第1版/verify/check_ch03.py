@@ -50,7 +50,8 @@ psi = lambda y: BE * (y - 2) - AL * math.log(y / 2)
 k = phi(4)
 check("k=0.153", abs(k - 0.1534) < 5e-4)
 check("xmin", abs(phi(0.813) - k) < 5e-4 and abs(phi(0.81) - 0.154) < 1e-3)
-check("ymin ymax", abs(psi(1.09) - k) < 2e-3 and abs(psi(3.32) - k) < 1e-3)
+check("ymin ymax", abs(psi(1.08) - 0.156) < 5e-4 and abs(psi(1.09) - 0.152) < 5e-4
+      and psi(1.09) < k < psi(1.08) and abs(psi(3.32) - k) < 5e-4)
 z = np.array([4.0, 2.0])
 xs, ys = [], []
 for _ in range(20000):
@@ -127,13 +128,14 @@ for r in (0.05, 0.1):
     check("lyapunov coefficient", abs(a_num - (-1 / (4 * KC))) < 0.012)
     print("a_num", r, a_num, -1 / (4 * KC))
 
-# 捕捉領域: 境界の各辺の点で内向き（b=2,d=1,κ=4 と b=3,d=1,κ=3, b=1.2,d=1,κ=20）
-for b, d, kap in ((2, 1, 4.0), (3, 1, 3.0), (1.2, 1, 20.0)):
+# 捕捉領域（補題）: 5つの辺のすべての点で内向き。x*<κ の全体で使うので κ<=1+2x* の場合と C を大きくした場合も見る。
+# 下の辺の y は非常に小さいので、座標は (log x, log y) のまま扱う。
+def trap(b, d, kap, scale):
     xst = d / (b - d)
     x2 = (xst + kap) / 2
     q = lambda x: (1 - x / kap) * (1 + x)
     m = min(1, q(x2))
-    C = b * kap * (1 + 1 / (4 * d)) + kap + 1
+    C = scale * (b * kap * (1 + 1 / (4 * d)) + kap + 1)
     sig = 2 / ((b - d) * xst)
     c1 = math.log(xst / 2) - sig * C
     nu = 4 * (b - d) * xst / m
@@ -150,26 +152,113 @@ for b, d, kap in ((2, 1, 4.0), (3, 1, 3.0), (1.2, 1, 20.0)):
         py = b * x / (1 + x) - d
         return [x * px, b * x * px + y * py, sig * y * py - px, -py, -py - nu * px]
 
+    lxs = np.concatenate([np.linspace(c1, math.log(kap), 400), np.log(np.linspace(kap / 400, kap, 400))])
     pts = []
-    for x in np.linspace(math.exp(c1), kap, 400):
-        lx = math.log(x)
-        pts.append((0 if False else 3, lx, max(logeta, logeta + nu * (math.log(x2) - lx))))
-        top = math.log(C - b * x)
-        pts.append((1, lx, top))
-    for y in np.linspace(1e-9, C, 400):
+    for lx in lxs:
+        x = math.exp(lx)
+        pts.append((3, lx, logeta))
+        pts.append((4, lx, logeta + nu * (math.log(x2) - lx)))
+        pts.append((1, lx, math.log(C - b * x)))
+    for y in np.concatenate([np.geomspace(1e-12, C, 400), np.linspace(C / 400, C, 400)]):
         pts.append((2, c1 + sig * y, math.log(y)))
         pts.append((0, math.log(kap), math.log(y)))
-    n = 0
-    for _, lx, ly in pts:
-        vals = g(lx, ly)
-        if max(vals) > 1e-9 or ly < -30:  # 極端に小さい y は丸めで内向きの符号が見えないので除く（解析的には y>0 なら狭義）
+    count = [0] * 5
+    for i, lx, ly in pts:
+        if max(g(lx, ly)) > 1e-9:
             continue
-        for i, v in enumerate(vals):
-            if abs(v) < 1e-9:
-                n += 1
-                check(f"trap inward g{i+1} b={b} kap={kap}", dg(lx, ly)[i] < 0)
-    ys_ = q(xst)
-    check("eq inside", max(g(math.log(xst), math.log(ys_))) < 0 and n > 300)
+        count[i] += 1
+        check(f"trap inward g{i+1} b={b} kap={kap} scale={scale}", dg(lx, ly)[i] < 0)
+    check(f"trap all sides b={b} kap={kap}: {count}", min(count) > 20)
+    check("eq inside", max(g(math.log(xst), math.log(q(xst)))) < 0)
+
+
+for b, d, kap in ((2, 1, 4.0), (3, 1, 3.0), (1.2, 1, 20.0), (2, 1, 1.8), (2, 1, 3.0), (2, 1, 1.2)):
+    for scale in (1.0, 5.0):
+        trap(b, d, kap, scale)
+
+# 大域収束（デュラックの関数 y^{s-1}(1+x)/x の発散の恒等式）
+for _ in range(500):
+    d = rng.uniform(0.2, 2)
+    b = d + rng.uniform(0.2, 2)
+    xst = d / (b - d)
+    kap = rng.uniform(xst, 1 + 2 * xst)
+    s = (4 * xst - kap + 1) / ((b - d) * kap)
+    x, y = rng.uniform(0.2, 3, 2)
+
+    def Bf(x, y):
+        B = y ** (s - 1) * (1 + x) / x
+        return np.array([B * x * ((1 - x / kap) - y / (1 + x)), B * y * (b * x / (1 + x) - d)])
+
+    e = 1e-6
+    div = (Bf(x + e, y)[0] - Bf(x - e, y)[0] + Bf(x, y + e)[1] - Bf(x, y - e)[1]) / (2 * e)
+    rhs = -2 * y ** (s - 1) / (kap * x) * ((x - xst) ** 2 + xst * (xst - (kap - 1) / 2))
+    check("dulac identity", abs(div - rhs) < 1e-5 * (1 + abs(rhs)) and rhs <= 0)
+for kap in (2.2, 2.6, 2.9):
+    for x0 in ([0.1, 2.0], [2.4, 0.2], [4.0, 3.0]):
+        z = flow(rm(2, 1, kap), x0, 0.1, 1500)
+        check(f"rm global kap={kap}", np.linalg.norm(z - [1, 2 * (1 - 1 / kap)]) < 1e-3)
+# 境目 κ=1+2x* では収束が遅い（代数的）ので、距離が減り続けることを見る
+dist = [np.linalg.norm(flow(rm(2, 1, 3.0), [2.0, 0.5], 0.1, T) - [1, 4 / 3]) for T in (250, 1000, 4000)]
+check("rm global at boundary", dist[0] > 1.5 * dist[1] > 2.25 * dist[2] and dist[2] < 0.1)
+
+# A4
+f = lambda z: np.array([z[0] * (1 - 0.2 * z[0] - 0.5 * z[1]), z[1] * (-0.75 + 0.25 * z[0])])
+ev = np.linalg.eigvals(jac(f, [3, 0.8]))
+check("A4", np.linalg.norm(f(np.array([3, 0.8]))) < 1e-12 and abs(ev[0].real + 0.3) < 1e-5
+      and abs(abs(ev[0].imag) - math.sqrt(0.21)) < 1e-5)
+check("A4 limit", np.allclose(flow(f, [1, 3], 0.05, 200), [3, 0.8], atol=1e-6))
+
+# 本文の数値: 周期（x(0)=4,16, y(0)=2）、表 tab:03-rich、ホップ分岐の半径、滞在時間
+
+
+def lv_period(x0, h=0.002):
+    z, t = np.array([x0, 2.0]), 0.0
+    while True:
+        zn = rk4(lv, z, h)
+        t += h
+        if t > 1 and z[1] < 2 <= zn[1] and zn[0] > 2:
+            return t - h + h * (2 - z[1]) / (zn[1] - z[1])
+        z = zn
+
+
+check("period 4", abs(lv_period(4.0) - 9.23) < 0.005)
+check("period 16", abs(lv_period(16.0) - 14.7) < 0.06)
+
+
+def cycle(kap, T_trans, T_obs, h):
+    f = rm_log(2, 1, kap)
+    w = np.log([1.3, (1 - 1 / kap) * 2])
+    for _ in range(int(T_trans / h)):
+        w = rk4(f, w, h)
+    xs, ys = [], []
+    for _ in range(int(T_obs / h)):
+        w = rk4(f, w, h)
+        xs.append(math.exp(w[0]))
+        ys.append(math.exp(w[1]))
+    return min(xs), min(ys), max(xs)
+
+
+for kap, want in ((4.0, (0.153, 0.219, 3.14)), (6.0, (0.0147, 0.0205, 5.66)), (10.0, (1.2e-4, 1.7e-4, 9.95))):
+    got = cycle(kap, 150, 60, 0.01)
+    print("rich", kap, got)
+    for g_, w_, tol in zip(got, want, (0.04, 0.04, 0.005)):
+        check(f"table rich kap={kap} {w_}", abs(g_ / w_ - 1) < tol)
+lo, _, hi = cycle(3.02, 2500, 30, 0.05)
+print("hopf half width", (hi - lo) / 2)
+check("hopf half width 0.2003", abs((hi - lo) / 2 - 0.2003) < 5e-4)
+
+f = lambda p: 1 - np.exp(p) - 1.6 * np.roll(np.exp(p), -1) - 0.6 * np.roll(np.exp(p), 1)
+w, h, dom, sw = np.log([0.5, 0.3, 0.2]), 0.02, None, []
+for i in range(int(1500 / h)):
+    w = rk4(f, w, h)
+    j = int(np.argmax(w))
+    if dom is not None and j != dom:
+        sw.append(i * h)
+    dom = j
+res = np.diff(sw)
+print("residence", res[0], res[8], res[14])
+check("residence", abs(res[0] - 8.2) < 0.1 and abs(res[8] - 29) < 1 and abs(res[14] - 267) < 2)
+check("residence ratio", abs(res[1] / res[0] - 1.04) < 0.02 and abs(res[14] / res[13] - 1.49) < 0.01)
 
 # 共存点がない場合・大域収束
 for kap, target in ((0.8, (0.8, 0.0)), (1.0, (1.0, 0.0)), (1.8, (1.0, 2 * (1 - 1 / 1.8))),
