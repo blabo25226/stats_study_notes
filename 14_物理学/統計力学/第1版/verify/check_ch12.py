@@ -161,7 +161,7 @@ def die(t):
 
 th = brentq(lambda t: die(t) @ k - 4.5, 0, 2)
 near(th, 0.3710)
-near(np.abs(die(th) - [0.054, 0.079, 0.114, 0.165, 0.240, 0.348]).max(), 0, 6e-4)
+near(np.abs(die(th) - [0.054, 0.079, 0.114, 0.165, 0.240, 0.347]).max(), 0, 6e-4)
 near(-(die(th) @ np.log(die(th))), 1.614)
 # 直接の最適化でも同じ
 res = minimize(lambda p: p @ np.log(p), np.full(6, 1 / 6), bounds=[(1e-9, 1)] * 6, method="SLSQP",
@@ -269,6 +269,41 @@ for hh, zero in ((0.0, True), (0.5, False)):
     v = np.log(2 * np.cosh(hh + st3 @ [0.7, -0.4, 0.9]))
     c3 = (st3.prod(axis=1) @ v) / 8
     assert (abs(c3) < 1e-12) == zero
+
+# D1: 場 g の隠れた点1個（結合 a, b）が作る対の結合の閉じた式
+for g, a, b in ((0.0, 1.0, 1.0), (0.5, 0.7, -0.4), (-1.2, 0.3, 0.9)):
+    st = list(itertools.product([-1, 1], repeat=2))
+    lhs = sum(s * t * log(2 * np.cosh(g + a * s + b * t)) for s, t in st) / 4
+    c = np.cosh
+    near(lhs, 0.25 * log(c(g + a + b) * c(g - a - b) / (c(g + a - b) * c(g - a + b))), 1e-10)
+
+# 最頻値の相対差 1/a（a = 3N/2）
+near(1 / 1.5, 0.67, 0.01)
+near(1 / 4.5, 0.22, 0.02)
+
+# B5: 2準位 10000 個で励起 1000 個
+x = log(9)
+near(1 / x, 0.455, 0.002)
+near((1 / x) / (x * sqrt(10000 * 0.1 * 0.9)), 0.0069, 0.01)
+
+# C3: 共通の J の3スピン。最尤と擬似尤度が同じ (1/4)log(3r/(1-r))
+fv = np.array([fval(s) for s in S3])
+for r in (0.1, 0.25, 0.6, 0.9):
+    nll = lambda J: -(J[0] * (4 * r - 1) - log(np.exp(J[0] * fv).sum()))
+    Jml = minimize(nll, [0.0], tol=1e-12).x[0]
+    near(Jml, 0.25 * log(3 * r / (1 - r)), 1e-5)
+
+    def npl(J):
+        tot = 0.0
+        for s in S3:
+            w = r / 2 if fval(s) == 3 else (1 - r) / 6
+            u = J[0] * (s.sum() - s)
+            tot += w * np.sum(s * u - np.log(2 * np.cosh(u)))
+        return -tot
+
+    near(minimize(npl, [0.0], tol=1e-12).x[0], Jml, 1e-5)
+    pr = np.exp(Jml * fv) / np.exp(Jml * fv).sum()
+    near(pr @ fv**2 - (pr @ fv) ** 2, 16 * r * (1 - r), 1e-4)
 
 # 情報量の数
 assert abs(2.0**100 / 1.27e30 - 1) < 0.01

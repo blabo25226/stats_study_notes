@@ -221,4 +221,41 @@ q = next(k for k in range(1001) if -math.expm1(1e6 * math.log1p(-binom.cdf(k, 10
 near(q / 1000, 0.42, 0.01)
 assert abs((0.5 - q / 1000) - 0.08) < 0.01
 
+# --- 本文に加えた例 ---
+assert rad([[1, 1, 1], [0, 1, 1], [0, 0, 1], [0, 0, 0]]) == 1 / 3
+near(rad([[1, 0], [0, 1]]), 0.25, 1e-12)
+for x, val in ((np.eye(2), 1 / math.sqrt(2)), (np.array([[1, 0], [1, 0]]), 0.5)):
+    near(float(np.mean([np.linalg.norm(s @ x) / 2 for s in signs(2)])), val, 1e-12)
+assert min(n for n in range(1, 3000) if math.sqrt(math.log(20000) / (2 * n)) <= 0.05) == 1981
+near(math.log(20000) / 0.0002, 49517.5, 1)
+near(math.sqrt(0.25 / 1000), 0.016, 5e-4)
+sq = np.array([[0, 0], [1, 0], [1, 1], [0, 1]], float)
+assert sum(realizable(sq, y) for y in itertools.product([0, 1], repeat=4)) == 14
+for n, lg, mid, tot in ((100, 3.303, 1.625, 1.75), (1000, 5.605, 0.670, 0.71), (10000, 7.908, 0.252, 0.26),
+                        (100000, 10.210, 0.090, 0.094)):
+    near(math.log(math.e * n / 10), lg, 1e-3)
+    m = 2 * math.sqrt(20 * math.log(math.e * n / 10) / n)
+    near(m, mid, 6e-4)
+    near(m + math.sqrt(math.log(20) / (2 * n)), tot, 5e-3)
+A = [(0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1)]
+sh = [T for r in range(4) for T in itertools.combinations(range(3), r) if len({tuple(a[i] for i in T) for a in A}) == 2 ** r]
+assert sh == [(), (0,), (1,), (2,)]
+for y, w in zip(("111", "011", "101", "001", "110", "010", "100", "000"), (1, 11, 101, 111, 1001, 1011, 1101, 1111)):
+    assert 1 + sum((1 - int(y[j])) * 10 ** (j + 1) for j in range(3)) == w
+
+# 小さい場合の対称化、分散による目安
+assert np.mean([abs(np.mean(z) - 0.5) for z in itertools.product([0, 1], repeat=2)]) == 0.25
+assert np.mean([rad([list(z), [1 - a for a in z]]) for z in itertools.product([0, 1], repeat=2)]) == 0.25
+near(1.6449 * math.sqrt(0.09 / 1000), 0.016, 5e-4)
+
+# p=2 の構成、余白の例、(n+1)^d
+w = np.array([-2.0, 0.0]); assert [float(w @ x + 1) for x in (np.zeros(2), np.array([1.0, 0]), np.array([0, 1.0]))] == [1, -1, 1]
+assert np.allclose(sq.T @ np.array([1, -1, 1, -1]), 0)  # (0,0),(1,0),(1,1),(0,1) の順
+near(4 / math.sqrt(1000), 0.126, 5e-4)
+
+# 次元が大きい例と直線の例
+near(2 * math.sqrt(2 * 1000 * math.log(math.e * 1000 / 1000) / 1000), 2.83, 5e-3)
+near(math.log(math.e * 10000 / 3), 9.1118, 2e-3)
+near(2 * math.sqrt(6 * math.log(math.e * 10000 / 3) / 10000) + math.sqrt(math.log(40) / 20000), 0.1615, 3e-4)
+
 print("check_ch13: OK")

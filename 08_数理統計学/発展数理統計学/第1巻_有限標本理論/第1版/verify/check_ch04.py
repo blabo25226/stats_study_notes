@@ -229,4 +229,20 @@ lg = lambda a, b: np.sum((a - 1) * np.log(xs_g) - xs_g / b) - len(xs_g) * (gamma
 for da, db in [(0.01, 0), (-0.01, 0), (0, 0.01), (0, -0.01)]:
     assert lg(ah, bh) > lg(ah + da, bh + db)
 
+# --- 負の二項分布の比（例題4.1の次元の判定）---
+for r_, q_, x_ in [(0.4, 0.3, 0), (2.5, 0.7, 5), (7.0, 0.2, 11)]:
+    lp = lambda x: gammaln(r_ + x) - gammaln(r_) - gammaln(x + 1) + r_ * math.log(1 - q_) + x * math.log(q_)
+    close(math.exp(lp(x_ + 1) - lp(x_)), q_ * (x_ + r_) / (x_ + 1), 1e-10)
+
+# --- 演習 D1: 級数の剰余の上界 ---
+def poch(a, r):
+    return math.prod(a + i for i in range(r))
+
+
+for al_, be_, rho_, x_, K_ in [(0.5, 0.8, 2.0, 0, 3), (2.0, 5.0, 4.0, 7, 4), (0.1, 0.1, 0.5, 30, 2)]:
+    c0_ = al_ + be_
+    u_ = 1 / (c0_ + x_)
+    tail_ = sum(poch(be_, r) / poch(c0_ + x_, r) * rho_ ** r / math.factorial(r) for r in range(K_ + 1, 80))
+    assert 0 < tail_ <= poch(be_, K_ + 1) * math.exp(rho_) * u_ ** (K_ + 1)
+
 print("check_ch04: all assertions passed")

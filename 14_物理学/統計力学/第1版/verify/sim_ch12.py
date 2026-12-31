@@ -30,6 +30,7 @@ import pathlib
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import matplotlib.ticker
 import numpy as np
 from scipy.optimize import linprog
 from scipy.stats import norm
@@ -205,7 +206,7 @@ def main():
     table = "\n".join([
         r"\begin{table}[!htb]",
         r"\centering\footnotesize",
-        r"\caption{逆イジングの推定値（$M_{\mathrm d}=40000$、3つの独立な乱数の流れ）と漸近の標準誤差。}\label{tab:12-sim}",
+        r"\caption{逆イジングの推定値（$M_{\mathrm d}=40000$、3つの独立な乱数の流れ）と漸近の標準誤差。流れは\texttt{SeedSequence(20261231).spawn(3)}で作った（非存在の割合と\cref{fig:12-sim}は\texttt{SeedSequence(20261232)}）。}\label{tab:12-sim}",
         r"\begin{tabular}{lrrrrrrrrr}",
         r"\toprule",
         r" & & \multicolumn{3}{c}{最尤} & \multicolumn{3}{c}{擬似尤度} & \multicolumn{2}{c}{SE} \\",
@@ -226,6 +227,8 @@ def main():
     ax[0].loglog(Ms, rmse_ml[0] * np.sqrt(Ms[0] / np.array(Ms)), ":", color="gray", label=r"$\propto M_{\mathrm{d}}^{-1/2}$")
     ax[0].set_xlabel(r"$M_{\mathrm{d}}$")
     ax[0].set_ylabel("誤差（中央値）")
+    ax[0].set_yticks([0.01, 0.02, 0.05], ["0.01", "0.02", "0.05"])
+    ax[0].yaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
     ax[0].legend(fontsize=8)
     ax[1].semilogx(Ms_fail, fail, "o-", color="C3")
     ax[1].set_xticks(Ms_fail, [str(m) for m in Ms_fail])

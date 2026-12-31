@@ -62,6 +62,62 @@ assert Fr(2, 3) * Fr(2, 3) == Fr(4, 9)
 assert Fr(2, 3) * Fr(1, 3) == Fr(2, 9)
 assert Fr(4, 9) + Fr(1, 3) + Fr(2, 9) == 1
 
+# 6人の記録から、状態ごとのリスク集合と推定値を計算する
+# (開始からの遷移 (時刻, 移った先) の列, 観察の終わり)
+SIX = [
+    ([(1.0, 1), (3.0, 2)], 4.0),
+    ([(2.0, 2)], 4.0),
+    ([(0.5, 1), (2.5, 2)], 4.0),
+    ([], 1.5),
+    ([], 4.0),
+    ([(3.0, 1)], 4.0),
+]
+
+
+def state_before(path, t):
+    s = 0
+    for u, j in path:
+        if u < t:
+            s = j
+    return s
+
+
+def risk(t, people):
+    """時刻 t の直前に状態 h で観察中の人数。打ち切りは同時刻の遷移より後。"""
+    Y = [0, 0, 0]
+    for path, c in people:
+        if c >= t:
+            Y[state_before(path, t)] += 1
+    return Y
+
+
+def aj_censored(s, t, people):
+    P = [[Fr(int(a == b)) for b in range(3)] for a in range(3)]
+    times = sorted({u for path, c in people for u, _ in path if s < u <= t and u <= c})
+    for u in times:
+        Y = risk(u, people)
+        M = [[Fr(int(a == b)) for b in range(3)] for a in range(3)]
+        for path, c in people:
+            for tt, j in path:
+                if tt == u and u <= c:
+                    h = state_before(path, u)
+                    M[h][j] += Fr(1, Y[h])
+                    M[h][h] -= Fr(1, Y[h])
+        P = [[sum(P[a][k] * M[k][b] for k in range(3)) for b in range(3)] for a in range(3)]
+    return P
+
+
+P02 = aj_censored(0, 2, SIX)
+assert P02[0] == [Fr(4, 9), Fr(1, 3), Fr(2, 9)]
+assert risk(2.0, SIX)[:2] == [3, 2]
+assert risk(2.5, SIX)[1] == 2 and risk(3.0, SIX)[1] == 1
+assert aj_censored(2, 2.5, SIX)[1][1] == Fr(1, 2)
+assert aj_censored(2, 3, SIX)[1][1] == 0          # 例題3.1: P11(2,3)=0
+assert aj_censored(2, 3, SIX)[0][1] == Fr(1, 2)   # 全標本の P01(2,3)
+assert aj_censored(0, 3, SIX)[0][1] == Fr(2, 9)   # 全標本の P01(0,3)
+landmark = [(p, c) for p, c in SIX if c >= 2 and state_before(p, 2.0 + 1e-9) == 0]
+assert len(landmark) == 2 and aj_censored(2, 3, landmark)[0][1] == Fr(1, 2)
+
 # --- 定数強度 ---
 p00 = exp(-0.6)
 close(p00, 0.548811636, 1e-8)
@@ -77,6 +133,7 @@ P_true = expm(Q1) @ expm(Q2)
 P_wrong = expm(Q1 + Q2)
 close(P_true[0, 1], 0.12134669, 5e-6)
 close(P_wrong[0, 1], 0.14813475, 5e-6)
+close((expm(Q2) @ expm(Q1))[0, 1], 0.180847, 5e-6)
 assert abs(P_true[0, 1] - P_wrong[0, 1]) > 0.02
 
 # B1 の成分
@@ -90,6 +147,7 @@ close(P[0, 0], 0.5, 1e-12)
 close(P[0, 1], 0.0, 1e-12)
 close(P[0, 2], 0.5, 1e-12)
 assert occ == [0.5, 0.0, 0.5]
+assert np.allclose(P, [[0.5, 0, 0.5], [0, 0, 1], [0, 0, 1]])  # 行列の全体
 
 # --- 2状態 ---
 alpha, beta, g = 0.5, 0.3, 0.8
@@ -164,6 +222,37 @@ def aj_p11(s, t, n=400):
 aj = aj_p11(1, 3)
 close(aj, 0.431, 5e-3)
 assert aj - p11(1, 3) > 0.10
+
+# --- 隠れた状態：同じ時刻でも入った時刻 U でハザードが違う ---
+def hazard_ill(t, u, h=1e-6):
+    # 健康から A1 に入った時刻 u。A1→A2→B の率はともに 1
+    S = lambda d: exp(-d) * (1 + d)
+    return -(math.log(S(t - u + h)) - math.log(S(t - u - h))) / (2 * h)
+
+
+close(hazard_ill(2.0, 0.5), 1.5 / 2.5, 1e-6)
+close(hazard_ill(2.0, 1.5), 0.5 / 1.5, 1e-6)
+
+# --- 回復を許す反例（0<->1 の率1、死亡0） ---
+back = expm(np.array([[-1.0, 1.0], [1.0, -1.0]]))[0, 0]
+close(back, (1 + exp(-2)) / 2, 1e-12)
+close(back - exp(-1), (1 - exp(-1)) ** 2 / 2, 1e-12)
+
+# --- 生成行列の形の式：p1(t) の閉じた式と AJ の極限 ---
+def p1_closed(t):
+    return (7 / 3) * np.exp(0.4 - 0.5 * t) - (4 / 3) * np.exp(0.7 - 0.8 * t) - np.exp(-0.5 * t)
+
+
+vs_ = np.linspace(1, 3, 200001)
+lim = exp(-(np.trapz(0.4 * np.exp(-0.5 * vs_) / p1_closed(vs_), vs_) - math.log(p1_closed(3) / p1_closed(1))))
+close(lim, 0.4308, 5e-5)
+close(p1_closed(1), 0.2983, 5e-5)
+close(p1_closed(3), 0.3100, 5e-5)
+
+# --- 4人の部分尤度（z=1 の係数） ---
+U = lambda b: 1 - 2 * exp(b) / (1 + exp(b))
+close(U(0.0), 0.0, 1e-12)
+assert U(0.5) < 0 < U(-0.5)
 
 # --- パネル ---
 assert Fr(8, 12) == Fr(2, 3)

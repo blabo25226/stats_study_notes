@@ -52,9 +52,9 @@ def figure():
     out.mkdir(exist_ok=True)
     ts = np.linspace(0, 8, 161)
     fig, ax = plt.subplots(figsize=(6.0, 3.2))
-    for p, ls in zip([3, 4, 5, 10], ["-", "--", "-.", ":"]):
-        ax.plot(ts, [theory(p, t) / p for t in ts], ls, lw=1.8, label=f"$p={p}$")
-    ax.axhline(1.0, color="gray", lw=0.8)
+    for p, ls in zip([3, 4, 5, 8, 10], ["-", "--", "-.", (0, (5, 1, 1, 1, 1, 1)), ":"]):
+        ax.plot(ts, [theory(p, t) / p for t in ts], ls=ls, lw=1.8, label=f"$p={p}$")
+    ax.axhline(1.0, color="gray", lw=1.2, label=r"$p=2$ ($=X$)")
     ax.set_xlabel(r"$|\theta|$")
     ax.set_ylabel(r"$R(\theta,\delta^{JS})/p$")
     ax.set_ylim(0, 1.08)

@@ -1,4 +1,4 @@
-"""第7章の本文と解答の数値・恒等式を確かめる（乱数なし）。不一致なら非0で終了する。"""
+"""第7章の本文と解答の数値・恒等式を確かめる（乱数は演習C2の一部で固定シードのものだけ）。不一致なら非0で終了する。"""
 import itertools
 import math
 from fractions import Fraction as Fr

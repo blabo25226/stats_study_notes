@@ -191,4 +191,9 @@ close(1 + math.sqrt(1.3), 2.140175, "riskset c max", 1e-6)
 _y = np.array([3, -1, 2, 0, 1.0]); _m = np.ones(5); _r = _y - _m
 ok(float(_r @ _r) == 10 and np.allclose(_m + (1 - 3 / (_r @ _r)) * _r, [2.4, -0.4, 1.7, 0.3, 1.0]), "data example")
 
+# 演習 6.3 の境界（根号の式と丸めた値の向き）
+for _th in [(6 - math.sqrt(11)) / 12, (6 + math.sqrt(11)) / 12]:
+    close(_th * (1 - _th) / 25, 1 / 144, "enshu 6.3 boundary", 1e-12)
+ok(0.2237 * (1 - 0.2237) / 25 > 1 / 144, "enshu 6.3: 0.224 is only approximate")
+
 print(f"check_ch06: {n_ok} 件すべて一致")

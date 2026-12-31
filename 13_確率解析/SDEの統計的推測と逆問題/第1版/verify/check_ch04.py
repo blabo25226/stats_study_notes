@@ -244,6 +244,16 @@ def integ_n(n, R):
 check("heavy n1 finite", integ_n(1, 40) < 10)
 check("heavy n2 grows", integ_n(2, 80) > integ_n(2, 20) + 1)
 
+# --- 定理の (H10) を外した反例：定常 AR(1) の標本平均の分散 ---
+Va, pa, na = 0.7, 0.5, 4000
+idx = np.arange(na)
+cov = Va * pa ** np.abs(idx[:, None] - idx[None, :])
+var_mean = cov.sum() / na
+ks = np.arange(1, na)
+check("AR1 var formula", close(var_mean, Va * (1 + 2 * np.sum((1 - ks / na) * pa**ks)), 1e-9))
+check("AR1 var limit", close(var_mean, Va * (1 + pa) / (1 - pa), 2e-3))
+check("AR1 differs from B/A^2", var_mean > 2 * Va)
+
 # --- 演習 C1: B の明示式 ---
 kc, mc, gc, Dc = 0.8, 1.0, 0.6, 0.5
 qc = np.exp(-kc * Dc)
