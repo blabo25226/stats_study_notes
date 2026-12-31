@@ -281,6 +281,8 @@ def run_seed(seed_idx: int, rng: np.random.Generator) -> dict:
 
 def make_figure(res_list: list[dict]) -> pathlib.Path:
     plt.rcParams.update({
+        "font.family": "Yu Gothic",
+        "pdf.fonttype": 42,
         "font.size": 8.5,
         "axes.titlesize": 9.5,
         "axes.labelsize": 8.5,
@@ -294,46 +296,46 @@ def make_figure(res_list: list[dict]) -> pathlib.Path:
 
     # Panel (a): Early window fits & extrapolation (log scale)
     ax = axes[0]
-    ax.axvspan(T_A[0], T_A[-1], color="#D9E8F5", alpha=0.7, label="Observed (A)")
-    for c in r0["curves_A_g"][:25]:
-        ax.plot(t_grid, c, color="#1F4E79", alpha=0.18, lw=0.7)
-    ax.plot(t_grid, np.median(np.array(r0["curves_A_l"]), axis=0), color="#2E6B30", ls="--", lw=1.3, label="Logistic (med)")
-    ax.plot(t_grid, np.median(np.array(r0["curves_A_e"]), axis=0), color="#A12A2A", ls=":", lw=1.4, label="Exponential (med)")
-    ax.plot(t_grid, y_true_grid, color="black", lw=1.6, label="True Gompertz")
+    ax.axvspan(T_A[0], T_A[-1], color="#D9E8F5", alpha=0.7, label="観測区間A")
+    for k, c in enumerate(r0["curves_A_g"][:25]):
+        ax.plot(t_grid, c, color="#1F4E79", alpha=0.18, lw=0.7,
+                label="ゴンペルツ当てはめ" if k == 0 else None)
+    ax.plot(t_grid, np.median(np.array(r0["curves_A_l"]), axis=0), color="#2E6B30", ls="--", lw=1.3, label="ロジスティック（中央値）")
+    ax.plot(t_grid, np.median(np.array(r0["curves_A_e"]), axis=0), color="#A12A2A", ls=":", lw=1.4, label="指数（中央値）")
+    ax.plot(t_grid, y_true_grid, color="black", lw=1.6, label="真のゴンペルツ")
     ax.axvline(T_EXT, color="#555555", ls="-.", lw=0.8)
     ax.set_ylim(-0.3, 13.5)
     ax.set_xlim(0, 22)
-    ax.set_xlabel("Time $t$ (months)")
+    ax.set_xlabel("時間 $t$（月）")
     ax.set_ylabel(r"$\log N(t)$")
-    ax.set_title("(a) Early window A: $t \\in [0, 3.5]$")
-    ax.legend(loc="upper left", frameon=False)
+    ax.set_title("(a) 区間A：$t \\in [0, 3.5]$")
+    ax.legend(loc="lower right", frameon=True, framealpha=1.0, facecolor="white", edgecolor="none")
 
-    # Panel (b): Full window fits (log scale)
+    # Panel (b): Full window fits, shown as differences from the true curve
     ax = axes[1]
-    ax.axvspan(T_B[0], T_B[-1], color="#E5F2E5", alpha=0.55, label="Observed (B)")
-    for c in r0["curves_B_g"][:25]:
-        ax.plot(t_grid, c, color="#1F4E79", alpha=0.22, lw=0.7)
-    ax.plot(t_grid, y_true_grid, color="black", lw=1.6, label="True Gompertz")
-    ax.axhline(LOG_K_TRUE, color="#B35C00", ls="--", lw=1.0, label=r"True $\log K$")
+    ax.axvspan(T_B[0], T_B[-1], color="#E5F2E5", alpha=0.55, label="観測区間B")
+    for k, c in enumerate(r0["curves_B_g"][:25]):
+        ax.plot(t_grid, c - y_true_grid, color="#1F4E79", alpha=0.3, lw=0.7,
+                label="当てはめ − 真の曲線" if k == 0 else None)
+    ax.axhline(0.0, color="black", lw=1.2, label="真の曲線（差 0）")
     ax.axvline(T_EXT, color="#555555", ls="-.", lw=0.8)
-    ax.set_ylim(-0.3, 13.5)
     ax.set_xlim(0, 22)
-    ax.set_xlabel("Time $t$ (months)")
-    ax.set_ylabel(r"$\log N(t)$")
-    ax.set_title("(b) Full window B: $t \\in [0, 21]$")
-    ax.legend(loc="lower right", frameon=False)
+    ax.set_xlabel("時間 $t$（月）")
+    ax.set_ylabel(r"$\log \hat N(t) - \log N(t)$")
+    ax.set_title("(b) 区間B：$t \\in [0, 21]$")
+    ax.legend(loc="upper right", frameon=False)
 
     # Panel (c): Histogram of log K_hat (pooled 600 replicates)
     ax = axes[2]
     all_A = np.concatenate([r["_raw"]["logK_A_g"] for r in res_list])
     all_B = np.concatenate([r["_raw"]["logK_B_g"] for r in res_list])
     bins = np.linspace(3.0, 16.5, 28)
-    ax.hist(all_A, bins=bins, color="#A12A2A", alpha=0.45, edgecolor="#A12A2A", label="Window A ($n{=}600$)")
-    ax.hist(all_B, bins=bins, color="#1F4E79", alpha=0.75, edgecolor="#1F4E79", label="Window B ($n{=}600$)")
-    ax.axvline(LOG_K_TRUE, color="black", ls="--", lw=1.3, label=r"True $\log K$")
-    ax.set_xlabel(r"Estimated $\log \hat{K}$ (Gompertz)")
-    ax.set_ylabel("Count")
-    ax.set_title(r"(c) Distribution of $\log \hat{K}$")
+    ax.hist(all_A, bins=bins, color="#A12A2A", alpha=0.45, edgecolor="#A12A2A", label="区間A（600回）")
+    ax.hist(all_B, bins=bins, color="#1F4E79", alpha=0.75, edgecolor="#1F4E79", label="区間B（600回）")
+    ax.axvline(LOG_K_TRUE, color="black", ls="--", lw=1.3, label=r"真の $\log K$")
+    ax.set_xlabel(r"$\log \hat{K}$（ゴンペルツ）")
+    ax.set_ylabel("度数")
+    ax.set_title(r"(c) $\log \hat{K}$ の分布")
     ax.legend(loc="upper right", frameon=False)
 
     out = FIGS / "fig_ch01_sim.pdf"
@@ -383,7 +385,7 @@ def main() -> None:
         "cap_logK_ratio": CAP_D,
         "per_seed": [{k: v for k, v in r.items() if k != "_raw"} for r in res_list],
         "pooled": pooled,
-        "figure": str(fig_path),
+        "figure": "figs/" + fig_path.name,
     }
 
     out_json = HERE / "sim_ch01_results.json"

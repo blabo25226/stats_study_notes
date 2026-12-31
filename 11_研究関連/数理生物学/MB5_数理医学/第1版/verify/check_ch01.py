@@ -7,7 +7,9 @@ non-zero exit status on any discrepancy.
 
 from __future__ import annotations
 
+import json
 import math
+import pathlib
 import numpy as np
 from scipy.integrate import solve_ivp
 from scipy.optimize import minimize_scalar, brentq, least_squares
@@ -262,54 +264,14 @@ def check_extrapolation_and_overlay() -> None:
         assert abs(math.exp(3.8193 * (1.0 - math.exp(-0.5101 * ti))) - Ni) < 5e-3
         assert abs((7.3699 - 6.3699 * math.exp(-0.1099 * ti)) ** 3 - Ni) < 1e-2
 
-    # Verify exact 3-point fit for (0,1), (1,4.6), (2,15) (still used as internal check)
-    N_obs = np.array([1.0, 4.6, 15.0])
-    y_obs = np.log(N_obs)
-
-    # Fit exponential (OLS on log scale)
-    r_e = float((y_obs[2] - y_obs[0]) / 2.0)  # slope from t=0 to 2
-    b_e = np.polyfit(t_pts, y_obs, 1)
-    r_exp, logN0_exp = float(b_e[0]), float(b_e[1])
-
-    # Fit Gompertz passing through all 3 points EXACTLY (3 parameters, 3 points)!
-    # y(t) = logN0 + d*(1 - e^{-alpha*t})
-    # (y2 - y1) / (y1 - y0) = e^{-alpha}
-    ratio = (y_obs[2] - y_obs[1]) / (y_obs[1] - y_obs[0])
-    assert 0 < ratio < 1
-    alpha_g = -math.log(ratio)
-    d_g = (y_obs[1] - y_obs[0]) / (1.0 - ratio)
-    logN0_g = y_obs[0]
-    K_g_fit = math.exp(logN0_g + d_g)
-    for ti, yi in zip(t_pts, y_obs):
-        assert abs(logN0_g + d_g * (1.0 - math.exp(-alpha_g * ti)) - yi) < 1e-12
-
-    # Fit Logistic passing through all 3 points EXACTLY (3 parameters, 3 points)
-    def res_log(p):
-        ln0, d, r = p
-        return ln0 + d - np.logaddexp(0.0, np.log(np.expm1(d)) - r * t_pts) - y_obs
-    sol_l = least_squares(res_log, [0.0, 5.0, 1.8], bounds=([-5, 0.1, 0.01], [5, 20, 10]))
-    assert np.max(np.abs(res_log(sol_l.x))) < 1e-8
-    ln0_l, d_l, r_l = [float(v) for v in sol_l.x]
-    K_l_fit = math.exp(ln0_l + d_l)
-
-    # Fit von Bertalanffy passing through all 3 points EXACTLY (3 parameters, 3 points):
-    # u(t) = V(t)^(1/3) = u_inf + (u0 - u_inf)*exp(-k*t), where k = b/3, u_inf = a/b
-    u_obs = N_obs ** (1.0 / 3.0)
-    r_vb = (u_obs[2] - u_obs[1]) / (u_obs[1] - u_obs[0])
-    if 0 < r_vb < 1:
-        k_vb = -math.log(r_vb)
-        u_inf = u_obs[0] + (u_obs[1] - u_obs[0]) / (1.0 - r_vb)
-        b_vb = 3.0 * k_vb
-        a_vb = b_vb * u_inf
-        K_vb_fit = u_inf ** 3
-        print(f"Exact vB fit exists! a={a_vb:.4f}, b={b_vb:.4f}, K={K_vb_fit:.1f}")
-    else:
-        print(f"Exact vB fit ratio={r_vb:.4f} (no finite K; use larger t_pts or different N_obs)")
-
-    # Print exact parameters & predictions at t=10
-    print(f"Exp OLS: logN0={logN0_exp:.4f}, r={r_exp:.4f}, N(10)={math.exp(logN0_exp + 10*r_exp):.1f}")
-    print(f"Gompertz exact: N0={math.exp(logN0_g):.4f}, alpha={alpha_g:.4f}, d={d_g:.4f}, K={K_g_fit:.1f}, N(10)={math.exp(logN0_g + d_g*(1-math.exp(-10*alpha_g))):.1f}")
-    print(f"Logistic exact: N0={math.exp(ln0_l):.4f}, r={r_l:.4f}, d={d_l:.4f}, K={K_l_fit:.1f}, N(10)={math.exp(ln0_l + d_l - np.logaddexp(0.0, np.log(np.expm1(d_l)) - 10*r_l)):.1f}")
+    # Numbers quoted for fig:01-overlay (text of section 1.1)
+    res_e = y_ov - (ln0_e + r_e * t_ov)
+    assert abs(math.sqrt(float(np.mean(res_e ** 2))) - 0.144) < 5e-4
+    assert round(16.4286) == 16
+    assert round(math.exp(3.8193)) == 46
+    assert round(7.3699 ** 3) == 400
+    assert round((7.3699 - 6.3699 * math.exp(-1.099)) ** 3) == 144
+    assert abs(math.exp(0.1016 + 12.212) / 1e5 - 2.2) < 0.05
 
     # Check worked example: exact 2-point Gompertz (with K fixed) vs exponential
     # Use clean numbers so reader can reproduce with appendix log/exp tables!
@@ -421,6 +383,91 @@ def check_exercises() -> None:
     assert abs(lhs - rhs) < 1e-12
 
 
+def check_quoted_numbers() -> None:
+    """Numbers quoted in the text and in the answers."""
+    # CRLB of d and corr(d, alpha), 7 equally spaced points
+    def crlb(T: float) -> tuple[float, float]:
+        t = np.linspace(0.0, T, 7)
+        J = np.column_stack([np.ones_like(t), 1.0 - np.exp(-0.25 * t), math.log(1000.0) * t * np.exp(-0.25 * t)])
+        C = 0.08 ** 2 * np.linalg.inv(J.T @ J)
+        return math.sqrt(C[1, 1]), C[1, 2] / math.sqrt(C[1, 1] * C[2, 2])
+
+    sdA, rhoA = crlb(3.0)
+    sdB, rhoB = crlb(21.0)
+    assert abs(sdA - 1.103) < 5e-4 and abs(sdB - 0.090) < 5e-4
+    assert abs(rhoA + 0.988) < 5e-4 and abs(rhoB + 0.108) < 5e-4
+    assert abs(sdA / sdB - 12.2) < 0.05
+
+    # Exercise 1.9(3): CRLB(d) * (alpha T)^4 -> 4 sigma^2 / ||(E - Pi0) s^2||^2
+    s_ = np.linspace(0.0, 1.0, 7)
+    X = np.column_stack([np.ones_like(s_), s_])
+    res = s_ ** 2 - X @ np.linalg.lstsq(X, s_ ** 2, rcond=None)[0]
+    limit = 4.0 * 0.08 ** 2 / float(res @ res)
+    errs = []
+    for eps in (1e-1, 1e-2):
+        T = eps / 0.25
+        t = T * s_
+        J = np.column_stack([np.ones_like(t), -np.expm1(-0.25 * t), math.log(1000.0) * t * np.exp(-0.25 * t)])
+        # residual of column 2 after projecting on columns 1 and 3 (QR, avoids forming J^T J)
+        Q, _ = np.linalg.qr(J[:, [0, 2]])
+        v = J[:, 1] - Q @ (Q.T @ J[:, 1])
+        errs.append(abs(0.08 ** 2 / float(v @ v) * eps ** 4 / limit - 1.0))
+    assert errs[0] < 0.2 and errs[1] < 0.02, errs
+
+    # Non-existence of the MLE: t = (0,1,2), y = (0,1,3); inf S = 1/6 is not attained
+    t = np.array([0.0, 1.0, 2.0])
+    y = np.array([0.0, 1.0, 3.0])
+    b, a = np.polyfit(t, y, 1)
+    assert abs(float(np.sum((y - a - b * t) ** 2)) - 1.0 / 6.0) < 1e-12
+
+    def S(alpha: float) -> float:
+        d = b / alpha
+        return float(np.sum((y - a - d * (-np.expm1(-alpha * t))) ** 2))
+
+    vals = [S(al) for al in (0.1, 0.01, 0.001, 0.0001)]
+    assert all(v > 1.0 / 6.0 for v in vals) and all(x > z for x, z in zip(vals, vals[1:]))
+    assert vals[-1] - 1.0 / 6.0 < 1e-4
+    rng = np.random.default_rng(1)
+    for _ in range(20):
+        x0 = [rng.uniform(-1, 1), rng.uniform(0.5, 20), rng.uniform(0.01, 2)]
+        fit = least_squares(lambda p: y - p[0] - p[1] * (-np.expm1(-p[2] * t)), x0,
+                            bounds=([-10, 1e-8, 1e-6], [10, 1e7, 10]))
+        assert 2.0 * fit.cost > 1.0 / 6.0 - 1e-12
+
+    # Doubling times in exercises 1.3 and 1.7
+    al = math.log(2.0)
+    assert abs(-math.log(1.0 - math.log(2.0) / 8.0) / al - 0.131) < 5e-4
+    Tg = -math.log(1.0 - math.log(2.0) / (2.0 * math.log(10.0))) / math.log(1.5)
+    assert abs(Tg - 0.402) < 5e-4
+    assert abs(Tg / math.log10(2.0) - 1.34) < 0.005
+    # Exercise 1.7(2): d = log10(K/1e6) from log10 N(2) = 6 + z
+    for z, d in ((1.8, 5.0), (1.9, 10.0), (1.7, 10.0 / 3.0)):
+        assert abs(d * (1.0 - (1.0 - 1.0 / d) ** 2) - z) < 1e-12
+    assert abs(10.0 ** (6 + 10.0 / 3.0) / 1e9 - 2.15) < 0.005
+    assert abs(20.0 * math.log(1.25) - 4.46) < 5e-3
+
+    # Table of the numerical experiment: between-seed Monte Carlo SE and ratio
+    path = pathlib.Path(__file__).resolve().parent / "sim_ch01_results.json"
+    P = json.loads(path.read_text(encoding="utf-8"))["per_seed"]
+
+    def se(v: list[float]) -> float:
+        return float(np.std(v, ddof=1) / math.sqrt(len(v)))
+
+    for key, quoted, tol in (
+        ("logK_B_mean", 0.0005, 5e-5), ("logK_B_sd", 0.0019, 5e-5), ("logK_B_iqr", 0.0006, 5e-5),
+        ("logK_A_iqr", 0.064, 5e-4), ("iqr_ratio", 1.1, 0.05), ("iqr_pred_A_g", 0.055, 5e-4),
+    ):
+        assert abs(se([r[key] for r in P]) - quoted) <= tol, (key, se([r[key] for r in P]))
+    assert abs(se([r["med_ae_A"]["exponential"] for r in P]) - 0.028) <= 5e-4
+    ratios = [r["iqr_pred_A_g"] / r["iqr_pred_B_g"] for r in P]
+    assert 15.5 < min(ratios) and max(ratios) < 19.5
+    # pooled SE over the 600 replicates (sd / sqrt(600)), distinct from the between-seed SE
+    pooled = json.loads(path.read_text(encoding="utf-8"))["pooled"]
+    se_pooled = pooled["logK_B_sd"] / math.sqrt(600)
+    assert abs(pooled["logK_B_sd"] - 0.0488) < 5e-5 and abs(se_pooled - 0.0020) < 5e-5
+    assert abs(abs(pooled["logK_B_mean"] - math.log(1000)) / se_pooled - 0.54) < 5e-3
+
+
 def main() -> None:
     check_explicit_solutions_vs_ode()
     check_inflection_points()
@@ -430,6 +477,7 @@ def main() -> None:
     check_extrapolation_and_overlay()
     check_sensitivity_and_fisher()
     check_exercises()
+    check_quoted_numbers()
     print("ALL CHECKS PASSED!")
 
 

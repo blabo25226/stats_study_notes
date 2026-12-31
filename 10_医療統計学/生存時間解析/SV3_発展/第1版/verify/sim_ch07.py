@@ -317,7 +317,7 @@ def make_intro_figure():
             ax.text(t_end + 0.12, b0 + b1 * t_end + bi + 0.28, "死亡後は測定なし", fontsize=8, color=col)
 
     ax.annotate("測定誤差 $\\varepsilon_{ij}$", xy=(0.5, b0 + b1 * 0.5 + 1.35 + 0.3),
-                xytext=(0.15, 2.55), fontsize=8, color="#444444",
+                xytext=(0.05, 2.25), fontsize=8, color="#444444",
                 arrowprops=dict(arrowstyle="->", color="#666666", lw=0.8))
     ax.annotate("測定と測定の間は\n値が分からない", xy=(1.75, b0 + b1 * 1.75 - 0.25),
                 xytext=(1.75, -1.55), fontsize=8, color="#444444", ha="center",
@@ -363,8 +363,8 @@ def make_sim_figure(summary):
             capsize=5, lw=2.0, zorder=5,
             label="統合平均 ± 3×MCSE" if m_idx == 2 else None,
         )
-        ax.text(x_pos[m_idx], mu + 3.0 * se + 0.025, f"{mu:.3f}\n(±{se:.3f})",
-                ha="center", va="bottom", fontsize=7.8, color=colors[m_idx])
+        ax.text(x_pos[m_idx], mu - 3.0 * se - 0.035, f"{mu:.3f}\n(±{se:.3f})",
+                ha="center", va="top", fontsize=7.8, color=colors[m_idx])
 
     ax.axhline(ALPHA_TRUE, color="#2E6B30", lw=1.6, ls="--", label=f"真の値 $\\alpha = {ALPHA_TRUE:.1f}$")
     ax.axhline(0.0, color="#777777", lw=0.8, ls=":")

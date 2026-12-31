@@ -15,7 +15,7 @@ PARTS = WORK / "parts"
 OUT = WORK.parent / "医療統計学発展編III_臨床試験・統合・予測・測定誤差.tex"
 BUILD = WORK.parent / "build_out"  # lualatex は非ASCIIの出力先を扱えないため
 
-CHAPTERS = [13, 14, 15, 16]  # 書けた章の番号を足していく。第17・18章は予定
+CHAPTERS = [13, 14, 15, 16, 17]  # 書けた章の番号を足していく。第18章は予定
 
 ORDER = [
     "00_preamble.tex",

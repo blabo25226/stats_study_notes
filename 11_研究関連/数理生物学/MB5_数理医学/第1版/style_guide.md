@@ -3,7 +3,7 @@
 正本は `parts/*.tex`。`数理医学.tex` と PDF は `python build.py compile` で作る生成物なので、手で直さない。
 
 - 共通の基準：`00_学習管理/総合強化計画/品質基準・執筆規約.md`。文体は「だ・である」調、句読点は「、。」。
-- 環境：`teigi` 定義、`teiri` 定理、`meidai` 命題、`hodai` 補題、`kei` 系、`rei` 例、`hanrei` 反例（通し番号）、`reidai` 例題、`enshu` 演習、`proof` 証明、`kaitou{ラベル}` 解答。
+- 環境：`teigi` 定義、`teiri` 定理、`meidai` 命題、`hodai` 補題、`kei` 系、`rei` 例、`hanrei` 反例・`chuui` 注意（通し番号）、`reidai` 例題、`enshu` 演習、`proof` 証明、`kaitou{ラベル}` 解答。
 - 箱：`goalbox`、`pointbox[題]`、`warnbox[題]`、`linkbox[題]`、`supbox[題]`、`summarybox`。
 - 厳密さのラベル：`\Shoumei` `\Houshin` `\Keishiki` `\Inyou` `\Suuchi`。定理・命題・補題・系の1つ1つに付ける。
 - 演習の難易度：`\Nan{A}`〜`\Nan{D}`。目安の時間と使う道具を書く。
@@ -20,7 +20,7 @@
 
 - 細胞数は $N(t)$、腫瘍体積は $V(t)$、球の半径は $R(t)$、比成長率は $g(N)$。
 - 環境収容力・漸近上限は $K$。初期値は $N_0=N(0)$、$V_0=V(0)$、$R_0=R(0)$。
-- 指数成長率は $r$、ゴンペルツの減衰率は $\alpha$、一般化ロジスティックの形母数は $\theta$、べき乗則の指数は $\gamma$。
+- 指数成長率は $r$、ゴンペルツの減衰率は $\alpha$、一般化ロジスティックの形母数は $\theta$、べき乗則の指数は $\gamma$。命題1.6の時間とともに変わる比成長率は $\lambda(t)$。
 - フォン・ベルタランフィの同化・異化係数は $a,b$。
 - 時間は $t$、倍加時間は $T_d$、最小細胞周期は $T_c$。
 - 観測誤差の標準偏差は $\sigma$、対数観測値は $y_i=\log \tilde N_i$。

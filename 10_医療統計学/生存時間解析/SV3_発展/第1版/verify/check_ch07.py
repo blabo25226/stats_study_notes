@@ -283,13 +283,6 @@ def check_sec3_twostage():
     assert jm2 < pm2
     print(f"  [twostage] n=2, y=(1,1), t=2, alpha=1: LMM={pm2:.4f}, JM={jm2:.4f}, diff={jm2-pm2:+.4f}")
 
-    # 反例 cex:07-ts-num: (H1) のみ外し、hazard = lam0 * exp(alpha * eps) = lam0 * exp(alpha*(y-b))
-    w_eps = lambda b: exp(-lam0 * 1.0 * exp(1.0 * (1.0 - b))) * stats.norm.pdf(b, post_mean_lmm, sqrt(post_var_lmm))
-    Z_e, _ = integrate.quad(w_eps, -8, 9)
-    m_e, _ = integrate.quad(lambda b: b * w_eps(b) / Z_e, -8, 9)
-    near(m_e, 1.0 - results[(1.0, 1.0)][0], tol=1e-9, msg="cex:07-ts-num symmetry")
-    near(m_e, 0.6714, tol=1e-4, msg="cex:07-ts-num value")
-    print(f"  [cex:07-ts-num] eps-hazard y=1,t=1,a=1: E[b|y,T>1]={m_e:.4f} (> LMM=0.5000)")
     return results
 
 
@@ -588,6 +581,134 @@ def check_worked_example_and_exercises():
     print(f"  [enshu B2] P(R2=1|y1=1,y2=0)={v10:.4f}, P(R2=1|y1=1,y2=1)={v11:.4f} (diff!=0 -> MNAR)")
 
 
+def check_text_values():
+    """本文・解答に書いた数値を、本文の桁で照合する。"""
+    N = stats.norm.pdf
+
+    def r(x, v, d, msg):
+        near(x, v, tol=0.5 * 10 ** (-d) + 1e-12, msg=msg)
+
+    def mean_w(weight, mu, sd):
+        f = lambda b: weight(b) * N(b, mu, sd)
+        z = integrate.quad(f, mu - 12 * sd, mu + 12 * sd, epsabs=1e-13)[0]
+        return integrate.quad(lambda b: b * f(b), mu - 12 * sd, mu + 12 * sd, epsabs=1e-13)[0] / z
+
+    # 反例7.4
+    score, root = check_sec1_visit_counterexample()
+    r(score, 0.1311, 4, "cex visit score")
+    r(root, 0.5499, 4, "cex visit limit")
+    # 離散の約束: dLambda = 0.5 * e^{1}
+    r(0.5 * exp(1.0), 1.36, 2, "discrete jump")
+    assert 0.5 * exp(1.0) > 1
+    # 表7.2
+    res = check_sec2_attenuation()
+    for x, v, lv in zip(res[:4], [1.6487, 1.5347, 1.4372, 1.3879], [0.5000, 0.4283, 0.3627, 0.3278]):
+        r(x, v, 4, "table HR")
+        r(log(x), lv, 4, "table log HR")
+    # 系7.6(b): phi(u)/u は狭義減少 (alpha=1, rho=0.5, sigma=1)
+    u_h, w_h = hermgauss(80)
+    X = np.exp(sqrt(0.5) * sqrt(2) * u_h)
+    ratio = [-log(float(np.sum(w_h * np.exp(-u * X)) / sqrt(pi))) / u for u in np.geomspace(1e-4, 10, 40)]
+    assert all(a > b for a, b in zip(ratio, ratio[1:]))
+    near(ratio[0], float(np.sum(w_h * X) / sqrt(pi)), tol=1e-3, msg="phi(u)/u limit")
+    # 例7.9
+    for (a, t), v, d in zip([(1, 1), (1, 3), (0, 3), (-1, 3)], [0.3286, 0.1034, 0.5000, 0.6859],
+                            [-0.1714, -0.3966, 0.0, 0.1859]):
+        m = mean_w(lambda b: exp(-0.2 * t * exp(a * b)), 0.5, sqrt(0.5))
+        r(m, v, 4, "ex ts mean")
+        r(m - 0.5, d, 4, "ex ts diff")
+    m2 = mean_w(lambda b: exp(-0.4 * exp(b)), 2 / 3, sqrt(1 / 3))
+    r(2 / 3, 0.6667, 4, "LMM n=2")
+    r(m2, 0.4320, 4, "JM n=2")
+    r(m2 - 2 / 3, -0.2347, 4, "diff n=2")
+    # 反例7.10: lambda = lam0 exp(alpha b + kappa eps), alpha=1, kappa=2, y=1, t=1
+    m = mean_w(lambda b: exp(-0.2 * exp(2.0 - b)), 0.5, sqrt(0.5))
+    r(m, 0.8702, 4, "cex eps-hazard")
+    assert m > 0.5
+    # 7.4節
+    for a, vals, eb in [(1, [0.7929, 0.6469, 0.4505], -0.3855), (-1, [0.4505, 0.6469, 0.7929], 0.3855)]:
+        for y2, v in zip([-2, 0, 2], vals):
+            mu, sd = y2 / 3, sqrt(1 / 3)
+            q = integrate.quad(lambda b: exp(-0.4 * exp(a * b)) * N(b, mu, sd), mu - 9, mu + 9)[0]
+            r(q, v, 4, "mnar prob")
+        r(mean_w(lambda b: exp(-0.4 * exp(a * b)), 0.0, 1.0), eb, 4, "E[b|T>2]")
+    r(exp(-0.4), 0.6703, 4, "mnar alpha=0")
+    # 系7.12(b): 最尤推定量の偏りの極限 (1-rho)E[b|T>2]
+    eb = mean_w(lambda b: exp(-0.4 * exp(b)), 0.0, 1.0)
+    r(0.5 * eb, -0.19, 2, "MLE bias limit")
+    rng = np.random.default_rng(1)
+    n = 1_000_000
+    b = rng.standard_normal(n)
+    y1 = b + rng.standard_normal(n)
+    y2 = b + rng.standard_normal(n)
+    obs = rng.exponential(1.0, n) / (0.2 * np.exp(b)) > 2.0
+    mu2_hat = y2[obs].mean() + 0.5 * (y1.mean() - y1[obs].mean())
+    near(y2[obs].mean(), eb, tol=0.01, msg="complete-case mean bias (sim)")
+    near(mu2_hat, 0.5 * eb, tol=0.01, msg="MLE bias (sim)")
+    print(f"  [cor mnar] E[b|T>2]={eb:.4f}, MLE limit={0.5 * eb:.4f}, sim: {y2[obs].mean():.4f}, {mu2_hat:.4f}")
+    # 表7.3
+    L_exact = 0.0215823296
+    bt = np.array([0.0, 1.0])
+    yo = np.array([0.5, 1.2])
+
+    def g(x):
+        H = 0.25 / (0.9 * 0.3) * exp(0.9 * (0.1 + x)) * (exp(0.9 * 0.3 * 2.0) - 1)
+        return exp(float(np.sum(stats.norm.logpdf(yo, 0.1 + 0.3 * bt + x, 0.8)))
+                   + log(0.25) + 0.9 * (0.1 + 0.6 + x) - H)
+
+    q = integrate.quad(lambda x: g(x) * N(x), -10, 10, epsabs=1e-14, epsrel=1e-13)[0]
+    near(q, L_exact, tol=5e-11, msg="table GH exact")
+    for Q, v, e in [(5, 0.0190436, 1.18e-1), (9, 0.0206499, 4.32e-2), (15, 0.0215251, 2.65e-3), (21, 0.0215837, 6.34e-5)]:
+        uk, wk = hermgauss(Q)
+        val = sum(w * g(sqrt(2) * u) for u, w in zip(uk, wk)) / sqrt(pi)
+        r(val, v, 7, f"table GH Q={Q}")
+        near(abs(val - q) / q / e, 1.0, tol=0.006, msg=f"table GH err Q={Q}")
+    # 適応型: 本文の式 sqrt(2) s sum w e^{u^2} g p
+    nl = lambda x: -(log(g(x)) + stats.norm.logpdf(x))
+    bh = optimize.minimize_scalar(nl, bounds=(-6, 6), method="bounded", options={"xatol": 1e-10}).x
+    h = 1e-4
+    sh = 1 / sqrt((nl(bh + h) - 2 * nl(bh) + nl(bh - h)) / h ** 2)
+    uk, wk = hermgauss(5)
+    val = sqrt(2) * sh * sum(w * exp(u * u) * g(bh + sqrt(2) * sh * u) * N(bh + sqrt(2) * sh * u) for u, w in zip(uk, wk))
+    r(val, 0.0215825, 7, "table AGH Q=5")
+    near(abs(val - q) / q / 7.80e-6, 1.0, tol=0.01, msg="table AGH err")
+    # 例題7.1（付表の値を使う計算と厳密値）
+    s_m = 0.06024 * 0.9416
+    s_0 = 0.2 * 0.8187
+    s_p = 0.66402 * 0.5148
+    r(0.9418 * (1 - 0.00024), 0.9416, 4, "exp(-0.06024)")
+    r(0.5488 * 0.9418 * (1 - 0.00402), 0.5148, 4, "exp(-0.66402)")
+    r(s_m, 0.05672, 5, "s(-1.2)")
+    r(s_0, 0.16374, 5, "s(0)")
+    r(s_p, 0.34184, 5, "s(+1.2)")
+    avg = (0.05672 + 4 * 0.16374 + 0.34184) / 6
+    r(avg, 0.17559, 5, "weighted mean")
+    r(1 / (2 * sqrt(pi)), 0.28209, 5, "p(0)")
+    r(0.28209 * 0.17559, 0.04953, 5, "L_i")
+    r((0.6949 - 2) * 2.3026, -3.005, 3, "log L_i (table)")
+    sf = lambda x: 0.2 * exp(x) * exp(-0.2 * exp(x))
+    ex = integrate.quad(lambda x: sf(x) * N(x, 0, sqrt(0.5)), -10, 10)[0]
+    r(log(ex / (2 * sqrt(pi))), -3.0034, 4, "log L exact")
+    g3 = (sf(-sqrt(1.5)) + 4 * sf(0) + sf(sqrt(1.5))) / 6
+    r(log(g3 / (2 * sqrt(pi))), -3.0037, 4, "log L GH3")
+    # 演習7.3
+    r(mean_w(lambda x: exp(-0.4 * exp(x)), 0.9, 0.5), 0.681, 3, "A3 JM mean")
+    # 演習7.7 (alpha=-1): 傾きの絶対値
+    true_s, naive_s = -1 * 2 / 5, -1 * 1 / 3
+    assert true_s < naive_s and abs(true_s) > abs(naive_s)
+    # 演習7.9: 境目 tanh a/a = sigma^2/(1+sigma^2)
+    for se2 in [0.25, 1.0, 4.0]:
+        a_star = optimize.brentq(lambda a: math.tanh(a) / a - se2 / (1 + se2), 1e-6, 50)
+        for a, bigger in [(0.9 * a_star, True), (1.1 * a_star, False)]:
+            for sign in (1, -1):
+                assert (abs(math.tanh(sign * a) / se2) > abs(sign * a / (1 + se2))) == bigger
+        if se2 == 1.0:
+            r(a_star, 1.92, 2, "a*")
+    r(math.tanh(1), 0.762, 3, "tanh1")
+    r(math.tanh(3), 0.995, 3, "tanh3")
+    print("  [text values] all asserted")
+
+
 def main():
     print("=== SV3 Chapter 7 Verification ===")
     check_sec1_visit_counterexample()
@@ -597,6 +718,7 @@ def main():
     check_sec5_assoc_identifiability()
     check_sec6_quadrature_and_cumhaz()
     check_worked_example_and_exercises()
+    check_text_values()
     print("=== ALL CHECKS PASSED ===")
 
 

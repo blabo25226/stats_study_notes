@@ -309,7 +309,11 @@ for C in np.concatenate([np.linspace(2.0001, 10, 400), np.linspace(10, 1000, 400
 ok(1 / math.sqrt(2) + 1 / math.sqrt(1.36) - 1 > 0.56, "0.707+0.857-1")
 # しきい値（C=3）
 root = optimize.brentq(lambda be: delta_star(be, 3.0), 0.3, 0.6)
-ok(abs(root - 0.473) < 2e-3, f"threshold beta2 for C=3: {root}")
+ok(abs(root - 0.4723) < 5e-4, f"threshold beta2 for C=3: {root}")
+ok(delta_star(0.472, 3.0) > 0 > delta_star(0.473, 3.0), "Delta* changes sign between 0.472 and 0.473")
+_grid = np.linspace(0.0, 0.9999, 20001)
+_sg = np.sign([delta_star(float(b_), 3.0) for b_ in _grid])
+ok(int(np.sum(_sg[1:] != _sg[:-1])) == 1 and _sg[0] > 0, "Delta* (C=3) changes sign exactly once on [0,1)")
 # 反例（(H4) を外す）：beta_2=0.9, C=3 は Delta*<0 で、theta は -1 の近くへ行く
 ok(abs(delta_star(0.9, 3.0) - (-0.443)) < 1e-3, "Delta*(0.9)=-0.443")
 end, reg, starts, _ = online("adam", 1.0, 30000, 0.01, 0.0, 0.9, 3.0)
@@ -460,7 +464,12 @@ ths_ = np.linspace(0, 2 * np.pi, 2001)
 ok(abs(np.min(np.cos(ths_) * np.sin(ths_)) + 0.5) < 1e-6, "B4 inf F = -1/2")
 # 層正規化：ほかの標本に依存しない（1標本の成分の間で標準化）
 aL = rng.standard_normal(5)
-ok(np.allclose(bn(aL), bn(3.0 * aL)), "layer norm scale invariance")
+ok(np.allclose(bn(aL), bn(3.0 * aL)), "layer norm scale invariance (bias 0)")
+ok(np.allclose(bn(aL), bn(3.0 * aL + 0.7)), "layer norm: common shift of all components")
+# 切片が0でないと、重みだけの定数倍では不変でない（Wh=(1,-1)、b=(0,3)、Wを4倍）
+Wh_, b_ = np.array([1.0, -1.0]), np.array([0.0, 3.0])
+ok(np.allclose(bn(Wh_ + b_), [-1.0, 1.0]) and np.allclose(bn(4 * Wh_ + b_), [1.0, -1.0]), "layer norm: not invariant with bias")
+ok(np.allclose(bn(Wh_ + b_), bn(4 * Wh_ + 4 * b_)), "layer norm: invariant if W and b are scaled together")
 
 # ---------------------------------------------------------------- 対称性（同じ値で始める）
 def net_grads(params, X, Y, actname):
@@ -558,5 +567,60 @@ end0, reg0, _, _ = online("adam", 0.0, 30000, 0.01, 0.0, 0.9, 3.0)
 ok(abs(end0 - (-0.989)) < 1e-3 and abs(reg0 / 30000 - 0.013) < 1e-3, f"beta2=0.9 from 0: {end0}, {reg0 / 30000}")
 ok(abs(0.9 ** 43 - 0.0108) < 1e-4 and abs(0.9 ** 44 - 0.0097) < 1e-4, "0.9^43, 0.9^44")
 ok(close(400 * (1 / 100), 4.0) and close(100 * (1 / 400), 0.25), "C2 (1): 4 and 0.25")
+
+# ---------------------------------------------------------------- 独立検証の指摘を受けて足した検査
+# 反例 3.4(b)：a は 0,2,2,4 を等確率でとる。平均2、分散2、2次モーメント6
+_a = [Fr(0), Fr(2), Fr(2), Fr(4)]
+_m = sum(_a) / 4
+ok(_m == 2 and sum(x * x for x in _a) / 4 == 6 and sum((x - _m) ** 2 for x in _a) / 4 == 2, "cex 3.4(b): mean 2, var 2, 2nd moment 6")
+# 演習 C2(3)：w1,w2 が独立に ±s のとき、w1 w2 と w2 は独立。組 (w1 x, w1 w2 x - y) からは w2 が決まる（x≠0）
+_cnt = {}
+for w1_, w2_ in itertools.product((1, -1), repeat=2):
+    _cnt[(w1_ * w2_, w2_)] = _cnt.get((w1_ * w2_, w2_), 0) + 1
+ok(len(_cnt) == 4 and all(v == 1 for v in _cnt.values()), "C2(3): w1 w2 and w2 independent for +-s")
+for xx, yy, ss in ((1.5, 0.7, 2.0), (-0.4, 0.0, 0.5)):
+    for w1_, w2_ in itertools.product((ss, -ss), repeat=2):
+        a1_, d2_ = w1_ * xx, w1_ * w2_ * xx - yy
+        ok(close((d2_ + yy) / a1_, w2_), "C2(3): w2 recovered from (a1, delta2)")
+# SGD、刻み一定（eta）：やがて theta_t+1 は 0, eta, 2 eta をくり返す（C>2、-1 には収束しない）
+for C_, eta_, th1_ in ((3.0, 0.01, 0.0), (2.5, 0.05, 1.0), (7.0, 0.01, -0.3)):
+    th_, tail_ = th1_, []
+    for t_ in range(1, 6001):
+        g_ = C_ if t_ % 3 == 1 else -1.0
+        th_ = min(1.0, max(-1.0, th_ - eta_ * g_))
+        if t_ > 5700:
+            tail_.append(th_ + 1)
+    ok(max(tail_) <= 2 * eta_ + 1e-12 and close(max(tail_), 2 * eta_, 1e-9) and min(tail_) == 0.0, "constant-step SGD stays within 2 eta")
+    ok(all(close(tail_[i], [0.0, eta_, 2 * eta_][i % 3], 1e-9) for i in range(len(tail_))), "constant-step SGD: period 3")
+# AMSGrad：vhat_t は減らず C^2 以下で、収束する
+vh_, v_, seq_ = 0.0, 0.0, []
+for t_ in range(1, 301):
+    g_ = 3.0 if t_ % 3 == 1 else -1.0
+    v_ = 0.1 * v_ + 0.9 * g_ * g_
+    vh_ = max(vh_, v_)
+    seq_.append(vh_)
+ok(all(b2_ >= a2_ for a2_, b2_ in zip(seq_, seq_[1:])) and seq_[-1] <= 9.0 and close(seq_[-1], seq_[-50]), "AMSGrad vhat monotone, bounded, converges")
+# 0.9^50：付表の4桁では 5.13e-3、正確には 5.15e-3
+ok(abs(0.9 ** 50 - 5.154e-3) < 1e-6 and abs(1.1 ** 50 - 117.39) < 1e-2, "exact 0.9^50, 1.1^50")
+# 系 3.23(b)：w≠0 のとき F(w^+)=F(wbar - eta_eff grad F(wbar))（演習 B4 の F で）
+_F = lambda w_: w_[0] * w_[1] / (w_ @ w_)
+_gF = lambda w_: np.array([w_[1] * (w_[1] ** 2 - w_[0] ** 2), w_[0] * (w_[0] ** 2 - w_[1] ** 2)]) / (w_ @ w_) ** 2
+for _ in range(20):
+    w_ = rng.standard_normal(2) * 3
+    et_, la_ = 0.3, 0.5
+    wp_ = (1 - et_ * la_) * w_ - et_ * _gF(w_)
+    nb_ = w_ / np.linalg.norm(w_)
+    ee_ = et_ / ((1 - et_ * la_) * (w_ @ w_))
+    ok(close(_F(wp_), _F(nb_ - ee_ * _gF(nb_)), 1e-9), "cor 3.23(b) effective step")
+    ok(close(wp_ @ wp_, (1 - et_ * la_) ** 2 * (w_ @ w_) + et_ ** 2 * (_gF(w_) @ _gF(w_)), 1e-9), "cor 3.23(b) norm")
+
+# Delta*<0 でも、一定の刻みが大きいと射影のために周期の初めで +1 に着く（3.6節「主張の範囲」）
+_th, _v = 0.0, 0.0
+for _t in range(1, 3001):
+    _c = 3.0 if _t % 3 == 1 else -1.0
+    if _t % 3 == 1 and _t >= 4:
+        ok(_th == 1.0, "large constant step: theta_{3k+1}=1")
+    _v = 0.9 * _v + 0.1 * _c * _c
+    _th = max(-1.0, min(1.0, _th - 10.0 * _c / math.sqrt(_v / (1 - 0.9 ** _t))))
 
 print(f"check_ch03: all {N_CHECK} checks passed")

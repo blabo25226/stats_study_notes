@@ -356,5 +356,31 @@ P = implicit(Q, np.pi / 2 * np.sin(np.pi * x), 1e-4, 1000)
 check("qsd shape", np.allclose(P[-1] / P[-1].sum(), P[0] / P[0].sum(), atol=1e-6))
 check("qsd two flux", abs(np.pi / 2 * np.pi / 2 - np.pi**2 / 4) < 1e-12)
 
+# --- 追加した例題 -------------------------------------------------------
+th_, sg_, kap_ = 1.0, 1.0, 3.0
+for g0, lam0, dlam0 in ((0.0, 0.0, 1.5), (0.5, 0.75, -9 / 8)):
+    s_ = solve_ivp(lambda t, z: [-2 * th_ * z[0] + sg_**2 - kap_ * z[0] ** 2], (0, 40), [g0], rtol=1e-12, atol=1e-13)
+    d_ = kap_ / 2 * (-2 * th_ * g0 + sg_**2 - kap_ * g0**2)
+    check("ou example", abs(kap_ / 2 * g0 - lam0) < 1e-12 and abs(d_ - dlam0) < 1e-12 and abs(kap_ / 2 * s_.y[0, -1] - 0.5) < 1e-6)
+s_, x_ = 1e6, 0.7
+u_ = lambda z: 2 * ndtr(z / np.sqrt(s_)) - 1
+check("Q drift", abs((u_(x_ + 1e-3) - u_(x_ - 1e-3)) / 2e-3 / u_(x_) - 1 / x_) < 1e-4)
+L0 = lambda s, ph: ((1 + 2 * s) ** ph - 1) / ph  # S=1/(1+2s) を出す基準累積ハザード
+check("frailty nonid", all(abs((1 + ph * L0(1.3, ph)) ** (-1 / ph) - 1 / 3.6) < 1e-12 for ph in (0.2, 1.0, 3.0)))
+sol = solve_ivp(lambda t, z: [1.5 - z[0] - 0.5 * z[0] ** 2, z[0]], (0, 40), [0, 0], rtol=1e-11, atol=1e-12)
+check("cir example", abs(sol.y[0, -1] - 1.0) < 1e-8)
+
+mu_ = 0.8
+Z_ = quad(lambda x: np.exp(mu_ * x) * np.sin(np.pi * x), 0, 1)[0]
+nu_ = (np.pi**2 + mu_**2) / 2
+check("long drift", abs(np.pi * np.exp(mu_) / (2 * Z_) - nu_ * np.exp(mu_) / (1 + np.exp(mu_))) < 1e-10 and abs(np.pi / (2 * Z_) - nu_ / (1 + np.exp(mu_))) < 1e-10)
+check("long drift value", round(np.pi * np.exp(mu_) / (2 * Z_), 2) == 3.63 and round(np.pi / (2 * Z_), 2) == 1.63)
+w_ = lambda z, k: z * np.exp(-z) * z**k * np.exp(-z * 3.0)
+for n_ in (0, 5):
+    check("mixed posterior", abs(quad(lambda z: z * w_(z, n_), 0, np.inf)[0] / quad(w_, 0, np.inf, args=(n_,))[0] - (n_ + 2) / 4) < 1e-9)
+m1_ = quad(lambda z: (3 * z) * z * np.exp(-z), 0, np.inf)[0]
+m2_ = quad(lambda z: (3 * z + 9 * z**2) * z * np.exp(-z), 0, np.inf)[0]
+check("mixed moments", abs(m1_ - 6) < 1e-8 and abs(m2_ - m1_**2 - 24) < 1e-7)
+
 print(f"checks: {N_CHECK}, failed: {len(FAIL)} {FAIL}")
 sys.exit(1 if FAIL else 0)

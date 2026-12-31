@@ -73,7 +73,8 @@
 報告だけ：図 ../figs/fig03_adam.pdf（theta_1=0、s2 の最初の 1500 歩）。
 
 後から足した項目（合否に使わない）
-  （なし）
+  独立検証の指摘を受けて、図の軸・凡例を本文の記号と日本語に直し、図 fig03_var.pdf に平均±標準誤差の帯を足した。
+  帯の幅の目安として、標準誤差を平均で割った値の最大を [A-report] の行に出す。計算とシード、合否の基準は変えていない。
 
 実行の記録
   最初の実行で、集計のプログラムの誤りが2つ見つかった（A1 で H_{l-1} の添字を1つずらして読んでいた。
@@ -320,6 +321,10 @@ def main():
         log(msg)
 
     # 図
+    plt.rcParams["font.family"] = ["Yu Gothic", "MS Gothic", "Meiryo", "sans-serif"]
+    plt.rcParams["mathtext.fontset"] = "cm"
+    shown = {"relu": "ReLU", "tanh": "tanh"}
+    rel_se = []
     fig, axes = plt.subplots(1, 2, figsize=(7.4, 3.0))
     cols = {"relu": ["#1f4e9c", "#2a8a3e", "#c0392b"], "tanh": ["#7d5ba6", "#d98c1f", "#555555"]}
     lay_a = np.arange(1, L + 2)
@@ -327,19 +332,22 @@ def main():
         col = cols[name][ci % 3]
         ls = "-" if name == "relu" else "--"
         mk = "o" if name == "relu" else "s"
-        axes[0].semilogy(lay_a, A[:, ci, :].mean(axis=0), ls=ls, marker=mk, ms=2.5, lw=1.0, color=col,
-                         label=f"{name}, c={c:g}")
-        axes[1].semilogy(lay_a, D[:, ci, :].mean(axis=0), ls=ls, marker=mk, ms=2.5, lw=1.0, color=col,
-                         label=f"{name}, c={c:g}")
+        for ax, V in ((axes[0], A), (axes[1], D)):
+            mv = V[:, ci, :].mean(axis=0)
+            sv = V[:, ci, :].std(axis=0, ddof=1) / math.sqrt(V.shape[0])
+            rel_se.append(float(np.max(sv / mv)))
+            ax.fill_between(lay_a, mv - sv, mv + sv, color=col, alpha=0.3, lw=0)
+            ax.semilogy(lay_a, mv, ls=ls, marker=mk, ms=2.5, lw=1.0, color=col,
+                        label=f"{shown[name]}, $\\kappa={c:g}$")
         if name == "relu":
             axes[0].semilogy(lay_a, c * (c / 2.0) ** (lay_a - 1), ls=":", lw=0.9, color="k")
             axes[1].semilogy(lay_a, (c / 2.0) ** (L + 1 - lay_a), ls=":", lw=0.9, color="k")
-    axes[0].set_xlabel("layer l")
-    axes[0].set_ylabel("mean of (a_i^(l))^2")
-    axes[0].set_title("forward", fontsize=9)
-    axes[1].set_xlabel("layer l")
-    axes[1].set_ylabel("mean of (delta_j^(l))^2")
-    axes[1].set_title("backward", fontsize=9)
+    axes[0].set_xlabel("層 $l$")
+    axes[0].set_ylabel("$(a^{(l)}_i)^2$ の平均")
+    axes[0].set_title("前向き", fontsize=9)
+    axes[1].set_xlabel("層 $l$")
+    axes[1].set_ylabel("$(\\delta^{(l)}_j)^2$ の平均")
+    axes[1].set_title("後ろ向き", fontsize=9)
     for ax in axes:
         ax.grid(True, which="major", lw=0.3, alpha=0.6)
         ax.tick_params(labelsize=7.5)
@@ -348,6 +356,7 @@ def main():
     FIG_VAR.parent.mkdir(exist_ok=True)
     fig.savefig(FIG_VAR, format="pdf")
     plt.close(fig)
+    log(f"[A-report] figure band: max over configs and layers of SE/mean = {max(rel_se):.4f}")
     log(f"saved figure: {FIG_VAR.name}")
 
     # ------------------------------------------------------------ 実験 B
@@ -394,14 +403,14 @@ def main():
 
     fig, ax = plt.subplots(figsize=(5.6, 2.7))
     nshow = 1500
-    for method, col, lab in (("adam", "#c0392b", "Adam (beta1=0, beta2=0.1)"), ("sgd", "#1f4e9c", "SGD"),
+    for method, col, lab in (("adam", "#c0392b", "Adam（$\\beta_1=0$, $\\beta_2=0.1$）"), ("sgd", "#1f4e9c", "SGD"),
                              ("amsgrad", "#2a8a3e", "AMSGrad")):
         _, _, _, traj = run_online(method, np.array([0.0]), nshow, scheds["s2"], keep=True)
         ax.plot(np.arange(1, nshow + 2), traj[:, 0], lw=0.8, color=col, label=lab)
     ax.axhline(-1.0, color="k", lw=0.5, ls=":")
     ax.axhline(1.0, color="k", lw=0.5, ls=":")
-    ax.set_xlabel("t")
-    ax.set_ylabel("theta_t")
+    ax.set_xlabel("$t$")
+    ax.set_ylabel("$\\theta_t$")
     ax.set_ylim(-1.15, 1.15)
     ax.tick_params(labelsize=7.5)
     ax.legend(fontsize=7, loc="center right", frameon=True)

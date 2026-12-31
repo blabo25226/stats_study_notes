@@ -260,7 +260,7 @@
 \frontmatter
 \chapter*{この冊について}
 
-この冊（発展編の第3分冊）は、試験の途中でデータを見て判断を変えること、複数の試験や予測、測定の誤差を、推測の問題として扱う。全6章の予定で、章番号は発展編の3分冊を通して振る。この冊は第13章から第18章である。現在書けているのは第13章から第16章で、第17章と第18章は予定である。
+この冊（発展編の第3分冊）は、試験の途中でデータを見て判断を変えること、複数の試験や予測、測定の誤差を、推測の問題として扱う。全6章の予定で、章番号は発展編の3分冊を通して振る。この冊は第13章から第18章である。現在書けているのは第13章から第17章で、第18章は予定である。
 
 前提は、微積分、線形代数、微分方程式と、統計検定1級程度の数理統計、既存の医療統計学参考書、第1分冊（縦断データと欠測データ）、第2分冊（因果推論とセミパラメトリック推測）である。第13章では、ブラウン運動の基本性質（PR3 第8章・第9章）も使う。群逐次の計算の手順は、既存参考書の「中間解析・多重性・用量反応」の群逐次デザインと$\alpha$消費関数の節で学んでいる前提で、この冊では繰り返さない。
 
@@ -279,6 +279,8 @@ SV2 & 生存時間解析 II：計数過程とマルチンゲール\\
 PR1 & 測度論・ルベーグ積分\\
 M1 & 微積分・線形代数\\
 PH2 & 電磁気学\\
+ML1 & 機械学習基礎\\
+SV3 & 生存時間解析 III：発展\\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -2892,6 +2894,985 @@ $\Prob(\abs X\le c)=\frac1\pi\bigl\{\arctan\tfrac{c-m}{g}+\arctan\tfrac{c+m}{g}\
 \noindent\textbf{\cref{enshu:16-D1}（D）}\quad
 \emph{既知}：\cref{thm:16-hksj,cor:16-equal}（重みが正しい、または研究内分散が共通なら正確）、\cref{tab:16-sim}の設定で$0.06$強。\emph{未知}：最悪の設定と大きさ（この教材では確かめていない）。\emph{達成の判定}：$K=2,3,4,5$、研究内分散の比（例$1,10,100$）、$\tau^2/\text{研究内分散の中央値}$の格子で過誤を推定し、各点の標準誤差を$0.001$以下にする。「大きく超える」は、例えば名目の$1.5$倍の$0.075$を超えることと決めておく。推定値$-4\,\SE$が$0.075$を超える点があれば「大きく超える設定がある」、全点で推定値$+4\,\SE$が$0.075$以下なら「調べた格子では超えない」とする。どちらでもなければ該当する点の反復を増やし、決めた上限でも決まらなければ判定保留とする。格子、閾値、反復数とその上限、シードは実行前に固定する。\emph{最初の一手}：$K=3$で研究内分散を$(0.01,0.01,1)$に固定した場合を計算し、\cref{sec:16-sim}の値と比べる。
 
+% ===== ch17.tex =====
+\setcounter{chapter}{16}
+\chapter{臨床予測モデル}\label{ch:17}
+
+2つの予測モデルがある。モデルAはAUCが高い。モデルBはAUCは少し低いが、「リスク20\%」と言った人のうち実際に約20\%が発症する。治療するかどうかを決めるのに使うなら、どちらがよいのか。それは何で決まるのか。
+
+\cref{fig:17-calib-intro}は、説明用の人工的な4層集団（有病率$0.209$）における2つのモデルの較正プロットである。実線のモデルBと破線のモデルA$_1$は、4層をまったく同じ順に並べるため、どちらも$\mathrm{AUC}=0.801$である。しかしモデルA$_1$はリスクを一貫して高く言いすぎ、たとえば真のリスクが$0.30$の層で$0.55$と予測する。後で見るように（\cref{sec:17-dca}）、治療の閾値を$p_t=0.50$に置くと、モデルA$_1$を使うことは「誰も治療しない」より純便益が低くなる。さらに、第4層（重み$0.15$、真のリスク$0.60$）を2つ（重み$0.075$ずつ、真のリスク$0.50$と$0.70$）に分けて区別するモデルA$_2$は$\mathrm{AUC}=0.805$でB（$0.801$）を上回るが、過大予測のため$p_t=0.40$での純便益は$0.008$にとどまり、モデルBの$0.050$に大きく負ける（\texttt{verify/check\_ch17.py}）。順位づけ（判別能）だけで治療の判断は決まらない。予測確率の正しさ（較正）と、どの閾値で治療を決めるか（偽陽性の害と真陽性の利益の比）が結果を左右する。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=88mm,height=66mm,xmin=0,xmax=1,ymin=0,ymax=1,
+  xlabel={予測リスク $\hat p$},ylabel={実際の発症割合 $\pi_c(\hat p)$},
+  label style={font=\small},tick label style={font=\footnotesize},
+  legend style={font=\footnotesize,at={(0.03,0.97)},anchor=north west,draw=none},
+  grid=major,grid style={gray!20}]
+\addplot[gray,dotted,thick,domain=0:1] {x};
+\addlegendentry{理想の対角線}
+\addplot[bkblue,thick,mark=*,mark size=2.2pt] coordinates {(0.04,0.04) (0.12,0.12) (0.30,0.30) (0.60,0.60)};
+\addlegendentry{モデルB（$\mathrm{AUC}=0.801$）}
+\addplot[bkred,thick,densely dashed,mark=square*,mark size=2.2pt] coordinates {(0.10,0.04) (0.25,0.12) (0.55,0.30) (0.85,0.60)};
+\addlegendentry{モデルA$_1$（$\mathrm{AUC}=0.801$）}
+\end{axis}
+\end{tikzpicture}
+\caption{同じ$\mathrm{AUC}=0.801$をもち、較正だけが異なる2つのモデルの較正プロット（説明用の人工的な4層集団。重み$(0.35,0.25,0.25,0.15)$、真のリスク$(0.04,0.12,0.30,0.60)$、有病率$0.209$）。モデルA$_1$は対角線より下にあり、すべての層で過大に予測している。}\label{fig:17-calib-intro}
+\end{figure}
+
+この章は、較正と判別、proper scoring rule、決定曲線、過剰適合と内部・外部検証、動的予測、因果と予測の違いを順に扱う。較正の一般論・proper scoring rule・ラベルシフトはML1第7章を正本とし、AUCの確率的解釈は既存参考書の「診断検査とROC解析」に、ランドマーク解析はSV3第6章に、Joint Modelの尤度と推定はSV3第7章（執筆中）に、生存時間の予測評価（時間依存AUCや打ち切り重みつきブライアースコア）はSV3第13章（予定）にそれぞれ送る。
+
+\begin{goalbox}
+\begin{enumerate}
+\item 較正の4段階（強・中・弱・平均）の含意関係と、中程度・弱いの正確な条件を説明し、各逆向きの反例を作れる。
+\item AUCの狭義単調変換不変性を定義から証明し、同じAUCでブライアースコアが悪化する例を計算できる。
+\item ブライアースコアの厳密な propriety と3項分解（ML1 定理7.10）の臨床的な意味を述べられる。
+\item 期待効用から閾値$p_t/(1-p_t)$を導き、真のリスクによる決定規則の最適性と、中程度の較正が「誰も治療しない」「全員治療する」のよいほうを下回らないことを証明できる。
+\item 固定デザイン線形回帰の楽観$2\sigma^2 p/n$、1変数での縮小係数、選択後の内部検証の楽観、有病率シフトによる切片のずれ、動的予測と因果推論との注意点を仮定つきで説明できる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad 既存参考書の「診断検査とROC解析」（AUCの確率的解釈）。ML1第2章（線形な当てはめの自由度）、第6章（交差検証と選択の楽観）、第7章（較正、proper scoring rule、ブライアースコア分解、ラベルシフト）。MS1-B第7章（バックドア基準と合流点の偏り）。SV3第6章（ランドマーク解析）。
+
+\needspace{12\baselineskip}
+\noindent\textbf{この章の記号}\par\nopagebreak
+{\footnotesize
+\begin{longtable}{@{}lL{0.68\linewidth}@{}}
+\toprule
+記号 & 意味\\
+\midrule\endhead
+$X$, $Y\in\{0,1\}$ & 説明変数（可測空間$\mathcal X$に値をとる）と2値のアウトカム\\
+$\pi(x)$, $\pi$ & 真の条件つきリスク$\Prob(Y=1\mid X=x)$と、全体の有病率$\Prob(Y=1)$\\
+$\hat p=\hat p(X)$ & 予測確率（$[0,1]$値で可測）。$\eta=\logit\hat p=\log\{\hat p/(1-\hat p)\}$\\
+$\pi_c(p)$ & 較正曲線$\Prob(Y=1\mid\hat p=p)$（確率変数としては$\pi_c(\hat p)=\E[Y\mid\hat p]$）\\
+$a$, $b$ & ロジスティック較正モデル$\logit\Prob(Y=1\mid\hat p)=a+b\,\logit\hat p$の較正切片と較正傾き\\
+$\mathrm{BS}$, $\mathrm{CAL}$, $\mathrm{REF}$, $\mathrm{RES}$, $\mathrm{UNC}$ & ブライアースコア、較正誤差、精緻さ、分解能、不確かさ（\cref{sec:17-brier}）\\
+$p_t$, $d(X)$, $\mathrm{NB}$ & 治療閾値確率（$(0,1)$内）、決定規則（$\{0,1\}$値）、純便益（\cref{sec:17-dca}）\\
+$B$, $H$ & 真陽性の治療による利益と、偽陽性の治療による害（\cref{sec:17-dca}。ブートストラップ節では$B$は再標本化回数）\\
+$\mathbf X$, $H_{\mathrm{hat}}$, $p$, $n$ & \cref{sec:17-val}の固定デザイン行列（$n\times p$）、ハット行列、説明変数の数、標本数（$p$は$\pi_c(p)$では予測確率の値も表す）\\
+$T$, $\mathrm{Err}_{\mathrm{in}}$ & 訓練誤差（平均2乗残差）と同じデザイン点での新観測の平均2乗予測誤差\\
+$s^*$, $b(\hat\beta)$ & 1変数線形回帰の最適縮小係数と条件つき較正傾き（\cref{prop:17-shrink}）\\
+$T_{\mathrm{ev}}$, $\bar Y(t)$, $u$ & \cref{sec:17-dyn}のイベント時刻、時点$t$までの縦断履歴、予測窓（本文の$T$は訓練誤差）\\
+$\expit(x)$ & $e^x/(1+e^x)$（$\logit$の逆関数）。$\ind\{\cdot\}$は指示関数\\
+\bottomrule
+\end{longtable}\addtocounter{table}{-1}}
+
+\noindent\textbf{証明なしに使う事実}
+\begin{enumerate}[label=(K\arabic*),leftmargin=*]
+\item 条件つき期待値の塔性と取り出し性質：有界（または可積分）な確率変数$Z$と$\sigma$加法族$\mathcal G\subset\mathcal H$に対し$\E[\E[Z\mid\mathcal H]\mid\mathcal G]=\E[Z\mid\mathcal G]$（a.s.）。$U$が$\mathcal G$-可測で$U,UZ$が可積分なら$\E[UZ\mid\mathcal G]=U\E[Z\mid\mathcal G]$（a.s.）。
+\item ML1第2章（定理2.13：線形な当てはめの自由度と楽観）、第6章（定義6.4、定理6.5、定理6.14、系6.16、命題6.17）、第7章（定義7.1、命題7.2、反例7.3、定義7.4、定理7.5、系7.6、定理7.10、命題7.15、反例7.17、命題7.18、命題7.19、定義7.20、命題7.21、定理7.22、系7.23）。
+\item MS1-B第7章（定理7.17、反例7.19、反例7.20、反例7.21）。SV3第6章（ランドマーク解析の定義と妥当性定理）。
+\end{enumerate}
+
+\begin{center}\small
+\begin{tabular}{@{}L{0.52\linewidth}L{0.42\linewidth}@{}}
+\toprule
+識別の仮定（データから確かめられないもの） & どこで効くか\\
+\midrule
+外部集団でも$P(X\mid Y=y)$が変わらない（ラベルシフト） & \cref{prop:17-shift}\\
+予測因子の定義・測定・アウトカム定義が外部で一致 & \cref{sec:17-val,sec:17-limits}\\
+縦断データの脱落が非情報的（2段階法で偏りがない条件） & \cref{sec:17-dyn}\\
+因果推論での条件つき交換可能性・因果一致性・正値性 & \cref{sec:17-causal}\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{center}\small
+\begin{tabular}{@{}L{0.52\linewidth}L{0.42\linewidth}@{}}
+\toprule
+推定の仮定（モデルと正則条件） & どこで使うか\\
+\midrule
+$(X,Y)$が可測、$0<\hat p<1$かつ$\hat p$が非定数 & \cref{def:17-calib,prop:17-modweak}\\
+$p_t\in(0,1)$と線形効用（$B,H>0$） & \cref{thm:17-dca,cor:17-mod-nb}\\
+固定デザイン、フルランク$\mathbf X$、平均0・分散$\sigma^2 I_n$の誤差 & \cref{thm:17-optimism}\\
+$M$個の連続説明変数が$Y$と独立、互いに独立 & \cref{sec:17-val}\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{判別と較正}\label{sec:17-calib}
+
+\subsection{較正の4つの階層}
+
+「リスク20\%と予測された患者のうち、実際に約20\%が発症する」という感覚は、どの集団で等号を求めるかによって4つの異なる定義に分かれる。ファン・カルスターほか（2016）\cite{vancalster2016}（R2、書誌のみ確認）は、これを平均・弱・中程度・強いの4段階の階層として整理した。ここでは各段階を数学的に定義し、含意関係と成り立たない逆向きをすべて確かめる。
+
+\begin{teigi}[較正の階層]\label[teigi]{def:17-calib}
+$(X,Y)$を確率空間上の確率要素とし、$Y\in\{0,1\}$、$\hat p=\hat p(X)$を$[0,1]$に値をとる可測な関数とする。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item \emphx{強い較正}（strong calibration）：$\Prob(Y=1\mid X)=\hat p(X)$（a.s.）。
+\item \emphx{中程度の較正}（moderate calibration）：$\Prob(Y=1\mid\hat p)=\hat p$（a.s.）。すなわち較正曲線$\pi_c(p)=\Prob(Y=1\mid\hat p=p)$が$\hat p$の分布についてほとんどすべての$p$で$\pi_c(p)=p$を満たす。ML1 定義7.1の「較正」はこれを指す。
+\item \emphx{弱い較正}（weak calibration）：$0<\hat p<1$（a.s.）、$\E\abs{\eta}<\infty$（$\eta=\logit\hat p$）、かつ$\Var(\eta)>0$（$\hat p$が定数でない）のもとで、ロジスティック較正モデル
+\[
+\logit\Prob(Y=1\mid\hat p)=a+b\,\eta
+\]
+の母集団期待対数尤度$\ell(a,b)=\E\bigl[Y(a+b\eta)-\log(1+e^{a+b\eta})\bigr]$の最大点（擬似真値）が$(a^*,b^*)=(0,1)$であること。傾き$b=1$に固定して$a$だけ最大化した値$a_{\mathrm{CITL}}$を\emphx{全体の較正切片}（calibration-in-the-large）と呼ぶ。
+\item \emphx{平均の較正}（mean calibration）：$\E[\hat p]=\Prob(Y=1)$。
+\end{enumerate}
+\end{teigi}
+
+\noindent (c)で$0<\hat p<1$や$\Var(\eta)>0$が必要なのは、$\hat p\in\{0,1\}$では$\eta$が有限にならず、$\hat p$が定数（たとえば全員に有病率を返すモデル）では$b$が識別されないためである。また$\ell(a,b)$の定義で$Y(a+b\eta)$と$\log(1+e^{a+b\eta})$が可積分であることも、$\E\abs{\eta}<\infty$と$0\le\log(1+e^t)\le\abs t+\log 2$から従う。$t\mapsto y t-\log(1+e^t)$は2階微分$-\expit(t)\{1-\expit(t)\}<0$より狭義凹なので、$(a_1,b_1)\ne(a_2,b_2)$かつ$\Var(\eta)>0$（非退化）なら$\Prob((a_1-a_2)+(b_1-b_2)\eta\ne0)>0$となり、期待値をとった$\ell(a,b)$は$\R^2$全体で狭義凹である（$\E[\eta^2]<\infty$は不要）。また1階導関数の被積分関数は$\abs{Y-\expit(a+b\eta)}\le1$および$\abs{\eta\{Y-\expit(a+b\eta)\}}\le\abs\eta\in L^1$で一様に抑えられるため、優収束定理により微分と期待値を交換できる。したがって最大点$(a^*,b^*)$は存在すれば一意であり、スコア方程式$\E[Y-\expit(a+b\eta)]=0$と$\E[\eta\{Y-\expit(a+b\eta)\}]=0$の唯一の解に一致する。
+
+\begin{teiri}[強い較正$\Rightarrow$中程度の較正$\Rightarrow$平均の較正]\label[teiri]{thm:17-hier}
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $(X,Y)$が確率空間上で定義され、$Y\in\{0,1\}$、$\hat p=\hat p(X)$は$[0,1]$値の可測関数である。
+\end{enumerate}
+このとき、強い較正$\Rightarrow$中程度の較正$\Rightarrow$平均の較正、が成り立つ。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(H1)より$Y$と$\hat p$は有界なので、すべての条件つき期待値・期待値が有限に存在する。
+
+\emph{強い$\Rightarrow$中程度}：$\hat p=\hat p(X)$は$\sigma(X)$-可測だから$\sigma(\hat p)\subset\sigma(X)$である。(K1)の塔性より
+\[
+\Prob(Y=1\mid\hat p)=\E\bigl[\E[Y\mid X]\mid\hat p\bigr]=\E[\hat p\mid\hat p]=\hat p\qquad(\text{a.s.}).
+\]
+（ML1 命題7.2と同じ議論である。）
+
+\emph{中程度$\Rightarrow$平均}：塔性より$\Prob(Y=1)=\E[Y]=\E[\E[Y\mid\hat p]]=\E[\hat p]$である。
+\end{proof}
+
+次に、弱い較正と中程度の較正の関係を、ロジスティック較正モデルが正しく特定されているかどうかで分けて確かめる。
+
+\begin{meidai}[中程度の較正と弱い較正の関係]\label[meidai]{prop:17-modweak}
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item \cref{thm:17-hier}の(H1)が成り立つ。
+\item $0<\hat p<1$（a.s.）、$\E\abs{\eta}<\infty$（$\eta=\logit\hat p$）、$\Var(\eta)>0$（ただし$\Var(\eta)=\infty$も許す。非退化であればよい）。
+\end{enumerate}
+このとき次が成り立つ。\ \Shoumei
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item 中程度の較正が成り立つなら、ロジスティック較正モデル$\logit\Prob(Y=1\mid\hat p)=a+b\eta$は$(a,b)=(0,1)$で\emph{正しく特定され}、母集団のスコア方程式の一意解（擬似真値）は$(a^*,b^*)=(0,1)$である。すなわち弱い較正が成り立つ。
+\item 平均の較正だけが成り立っていても、全体の較正切片は一意に$a_{\mathrm{CITL}}=0$になる。
+\end{enumerate}
+\end{meidai}
+\begin{proof}
+(a) 中程度の較正より$\Prob(Y=1\mid\hat p)=\hat p=\expit(\eta)$（a.s.）である。(H2)より$0<\hat p<1$（a.s.）だから両辺の$\logit$をとって$\logit\Prob(Y=1\mid\hat p)=\eta=0+1\cdot\eta$（a.s.）。さらに、スコア方程式を$(a,b)=(0,1)$で評価すると、$\hat p$と$\eta(Y-\hat p)$は(H2)より可積分（$\abs{\eta(Y-\hat p)}\le\abs\eta$）なので、(K1)の塔性と取り出し性質より
+\[
+\E[Y-\hat p]=\E\bigl[\E[Y\mid\hat p]-\hat p\bigr]=0,\qquad
+\E[\eta(Y-\hat p)]=\E\bigl[\eta\{\E[Y\mid\hat p]-\hat p\}\bigr]=0.
+\]
+(H2)の非退化性より、上の$\ell(a,b)$は$(a,b)\in\R^2$全体で狭義凹である（$v(a,b)>0$かつ任意の非零$(u_1,u_2)$に対し$\Prob(u_1+u_2\eta\ne0)>0$）。したがって$(a,b)=(0,1)$が$\ell(a,b)$の大域的かつ一意の最大点である。
+
+(b) $b=1$を固定した期待対数尤度$h(a)=\E[Y(a+\eta)-\log(1+e^{a+\eta})]$は、2階導関数の被積分関数が$0<\expit(a+\eta)\{1-\expit(a+\eta)\}\le 1/4$で一様に有界だから優収束定理で微分を交換でき、$h''(a)=-\E[\expit(a+\eta)\{1-\expit(a+\eta)\}]<0$で狭義凹である。$h'(0)=\E[Y-\hat p]=0$（平均の較正）だから$a_{\mathrm{CITL}}=0$が一意の最大点である。
+\end{proof}
+
+\noindent もし(H2)の非退化性（$\Var(\eta)>0$）が落ち、$\hat p$が定数なら、中程度の較正が成り立っても較正傾き$b$は識別されない。また$\hat p$が$0$や$1$を正の確率でとるなら、$\eta$が有限にならないため、やはり弱い較正の定義が適用できない。
+
+一方、\textbf{逆向きの含意は1つも成り立たない}。それぞれ外れる性質を1つに絞った反例を並べる。
+
+\begin{hanrei}[中程度の較正$\not\Rightarrow$強い較正]\label[hanrei]{cex:17-mod-not-strong}
+$X=(X_1,X_2)\in\{0,1\}^2$が一様分布（各$1/4$）、$\pi(x_1,x_2)=0.1+0.3x_1+0.4x_2$とする。$X_1$だけを使うモデル$\hat p(0,\cdot)=0.3$、$\hat p(1,\cdot)=0.6$を考えると、$\Prob(Y=1\mid\hat p=0.3)=(0.1+0.5)/2=0.3$、$\Prob(Y=1\mid\hat p=0.6)=(0.4+0.8)/2=0.6$で中程度の較正は成り立つ。しかしどの$x$でも$\hat p(x)\ne\pi(x)$であり、強い較正は成り立たない。全員に有病率$\pi$を返す定数モデル（ML1 反例7.3）も同様で、中程度に較正されていても判別能はまったくない。\emph{中程度の較正は、モデルが正しいことを意味しない。}
+\end{hanrei}
+
+\begin{hanrei}[弱い較正$\not\Rightarrow$中程度の較正]\label[hanrei]{cex:17-weak-not-mod}
+予測値$\hat p$が確率$(1/4,1/2,1/4)$で$(0.2,0.5,0.8)$をとり、真の条件つき確率が$\pi_c=(0.3,0.4,0.9)$であるとする（\cref{def:17-calib}(c)の仮定はすべて成立）。$\eta=\logit\hat p=(-\log 4,\,0,\,\log 4)$とおくと、$\E[\hat p]=\E[Y]=0.50$、さらに$\E[\eta(Y-\hat p)]=0.25(-\log 4)(0.1)+0+0.25(\log 4)(0.1)=0$である。$\ell(a,b)$の狭義凹性より$(a^*,b^*)=(0,1)$が一意の最大点で、弱い較正は厳密に成り立つ。しかしどの点でも$\pi_c(p)\ne p$（U字・非対称なずれ）であり、中程度の較正は成り立たない（\cref{enshu:17-B1}）。
+\end{hanrei}
+
+\begin{hanrei}[平均の較正$\not\Rightarrow$弱い較正、および$\not\Rightarrow$中程度の較正]\label[hanrei]{cex:17-mean-not-weak}
+$\hat p$が$(0.2,0.5,0.8)$を確率$(1/4,1/2,1/4)$でとり、$\pi_c=(0.4,0.5,0.6)$とする。$\E[\hat p]=\E[Y]=0.50$なので平均の較正は成り立ち、\cref{prop:17-modweak}(b)より$a_{\mathrm{CITL}}=0$である。しかし各点で$\logit\pi_c=b^*\logit\hat p$が$b^*=\log(3/2)/\log 4\approx0.292<1$で成り立つため、予測は両端で過度に極端であり、弱い較正（$b^*=1$）も中程度の較正も成り立たない（検算：\texttt{check\_ch17.py}）。
+\end{hanrei}
+
+\noindent なお、実データの較正プロットを眺めて「対角線に乗っている」と判断するときは注意がいる。滑らかな較正曲線は平滑化の幅に大きく依存し、幅を変えずに1枚の曲線だけを見て「中程度に較正されている」と断定することは危うい。
+
+\subsection{AUCの単調変換不変性と限界}
+
+判別能の指標として最もよく使われるAUCの確率的解釈（発症者$Y=1$と非発症者$Y=0$から独立に1人ずつ選んだとき、発症者のスコアが非発症者を上回る確率）は、既存参考書の「診断検査とROC解析」で証明した。同点がある場合も含めると、発症群と非発症群から独立に選んだ予測値を$\hat p_1,\hat p_0$として
+\begin{equation}\label{eq:17-auc-def}
+\mathrm{AUC}(\hat p)=\Prob(\hat p_1>\hat p_0)+\frac12\Prob(\hat p_1=\hat p_0)
+\end{equation}
+と定義される（$0<\pi<1$を仮定）。
+
+\begin{teiri}[AUCの狭義単調変換不変性]\label[teiri]{thm:17-auc-inv}
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $Y\in\{0,1\}$で$0<\Prob(Y=1)<1$、$\hat p=\hat p(X)$は$[0,1]$値の可測関数。
+\item $g:[0,1]\to\R$は狭義単調増加な関数である。
+\end{enumerate}
+このとき$\mathrm{AUC}(g(\hat p))=\mathrm{AUC}(\hat p)$が成り立つ（ML1 命題7.15(a)と整合する）。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(H2)の狭義単調増加性より、$g$はボレル可測であり、任意の実数$u,v\in[0,1]$について「$u>v\iff g(u)>g(v)$」かつ「$u=v\iff g(u)=g(v)$」が成り立つ。したがって(H1)の独立な組$(\hat p_1,\hat p_0)$に対して
+\[
+\Prob\bigl(g(\hat p_1)>g(\hat p_0)\bigr)=\Prob(\hat p_1>\hat p_0),\qquad
+\Prob\bigl(g(\hat p_1)=g(\hat p_0)\bigr)=\Prob(\hat p_1=\hat p_0).
+\]
+これを\eqref{eq:17-auc-def}に代入すれば$\mathrm{AUC}(g(\hat p))=\mathrm{AUC}(\hat p)$を得る。
+\end{proof}
+
+\noindent 狭義単調性(H2)を外すと（たとえば階段関数で複数のリスク値を潰すと）同点が増えてAUCが変わりうる（ML1 命題7.15の注記）。この定理から、\emph{AUCは予測値の較正を何も見ていない}ことが直ちに従う。さらに、順位を保って較正も保つ変換は$\hat p$自身に限られる（ML1 命題7.18）。
+
+\begin{rei}[同じAUCでブライアースコアが極端に悪くなる例]\label[rei]{ex:17-auc-bs}
+有病率$\pi\in(0,1)$とし、$Y\sim\mathrm{Ber}(\pi)$、$X=Y$（完全判別）とする。任意の$\varepsilon\in(0,1)$に対し
+\[
+\hat p_\varepsilon(0)=1-\varepsilon,\qquad\hat p_\varepsilon(1)=1-\frac{\varepsilon}{2}
+\]
+と定めると、常に$\hat p_\varepsilon(0)<\hat p_\varepsilon(1)$だから$\mathrm{AUC}(\hat p_\varepsilon)=1$である。一方、平均ブライアースコアは
+\[
+\E[(Y-\hat p_\varepsilon(X))^2]=(1-\pi)(1-\varepsilon)^2+\pi\Bigl(\frac{\varepsilon}{2}\Bigr)^2
+\xrightarrow{\varepsilon\downarrow0}1-\pi.
+\]
+$[0,1]$内の確率予測でブライアースコアは常に$1$以下であるが、$\pi$が小さければ$1$に任意に近づく（もし$[0,1]$の外の実数予測まで許せば、$\hat p(0)=C,\hat p(1)=C+1$として$C\to\infty$で非有界になる）。$\pi=1/2$でも、較正された$Q\in\{0.2,0.8\}$（各確率$1/2$）を$Q^3\in\{0.008,0.512\}$に変換するだけでAUCは$0.80$のまま変わらないが、ブライアースコアは$0.160$から$0.220$へ悪化する（ML1 反例7.17、\texttt{check\_ch17.py}）。
+\end{rei}
+
+\section{proper scoring rule とブライアースコアの分解}\label{sec:17-brier}
+
+較正と判別を同時に測るための道具が、proper scoring rule（ML1 定義7.4）である。ここでは臨床予測モデルで最も標準的な\emphx{ブライアースコア}（Brier score）\cite{brier1950}
+\[
+S_{\mathrm{B}}(y,p)=(y-p)^2\qquad(y\in\{0,1\},\ p\in[0,1])
+\]
+を扱う（小さいほどよい。もとのブライアー\cite{brier1950}の定義は全分類について足すため、2値ではこの2倍になる点に注意する；ML1 系7.6）。
+
+\needspace{8\baselineskip}
+\begin{meidai}[ブライアースコアは厳密に proper]\label[meidai]{prop:17-brier-proper}
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $Y\sim\mathrm{Ber}(e)$（$e\in[0,1]$）、予測値は$q\in[0,1]$。
+\end{enumerate}
+このとき$\E[(Y-q)^2]=e(1-e)+(q-e)^2$であり、$q=e$で一意に最小値$e(1-e)$をとる。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(H1)より$Y^2=Y$、$\E[Y]=e$だから、平方完成して
+\[
+\E[(Y-q)^2]=e-2eq+q^2=e(1-e)+(q-e)^2.
+\]
+$(q-e)^2\ge0$であり、等号は$q=e$に限る。（ML1 定理7.5と系7.6の直接確認でもある。）
+\end{proof}
+
+\noindent 同じ性質は対数損失$-\{y\log q+(1-y)\log(1-q)\}$でも成り立つ（ML1 系7.6）。一方、分類誤り率やAUCは厳密に proper でない（たとえば分類誤り率は閾値$0.5$のどちら側かだけを見る）。
+
+次に、期待ブライアースコア$\mathrm{BS}=\E[(Y-\hat p)^2]$の分解を見る。離散版はマーフィー\cite{murphy1973}に由来し、母集団版の証明はML1 定理7.10にある。ここでは繰り返し期待値による結果を引き、臨床的な読み方を整理する。
+
+\begin{teiri}[ブライアースコアの分解（ML1 定理7.10）]\label[teiri]{thm:17-brier-decomp}
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $Y\in\{0,1\}$、$\hat p=\hat p(X)$は$[0,1]$値の可測関数である。
+\end{enumerate}
+$\pi_c(\hat p)=\E[Y\mid\hat p]$、$\pi=\Prob(Y=1)=\E[\pi_c(\hat p)]$とおくと、
+\[
+\underbrace{\E[(Y-\hat p)^2]}_{\mathrm{BS}}
+=\underbrace{\E[(\hat p-\pi_c(\hat p))^2]}_{\mathrm{CAL（較正誤差）}}
++\underbrace{\E[\pi_c(\hat p)\{1-\pi_c(\hat p)\}]}_{\mathrm{REF（精緻さ）}}
+\]
+が成り立ち、さらに
+\[
+\mathrm{REF}=\underbrace{\pi(1-\pi)}_{\mathrm{UNC（不確かさ）}}-\underbrace{\E[(\pi_c(\hat p)-\pi)^2]}_{\mathrm{RES（分解能）}}
+\]
+となる。したがって$\mathrm{BS}=\mathrm{CAL}-\mathrm{RES}+\mathrm{UNC}$である。\ \Inyou
+\end{teiri}
+\noindent\textbf{仮定の確認と読み方}\quad $Y,\hat p,\pi_c(\hat p)$はすべて$[0,1]$に有界であり、ML1 定理7.10の(H1)(H2)がそのまま満たされる。第1式は$Y-\hat p=\{Y-\pi_c(\hat p)\}+\{\pi_c(\hat p)-\hat p\}$と分けて2乗し、交差項を$\hat p$で条件づけて消す（(K1)の塔性と取り出し）ことから出る。第2式は$\E[\pi_c(\hat p)^2]=\Var(\pi_c(\hat p))+\pi^2$による。\cref{fig:17-calib-intro}のモデルBとA$_1$を比べると、どちらも$\mathrm{UNC}=0.1653$、$\mathrm{RES}=0.0370$で\textbf{同じ}だが、モデルBは$\mathrm{CAL}=0$（$\mathrm{BS}=0.1283$）、モデルA$_1$は$\mathrm{CAL}=0.0305$（$\mathrm{BS}=0.1588$）である。狭義単調変換は$\sigma(\hat p)$を変えないので$\mathrm{RES}$を変えず、較正誤差$\mathrm{CAL}$だけを増やす。全員に有病率$\pi$を返すモデルは$\mathrm{CAL}=\mathrm{RES}=0$で$\mathrm{BS}=\pi(1-\pi)$となる。
+
+\noindent\textbf{注意}\quad $\mathrm{BS}$そのものは有病率$\pi$に強く依存するため（稀な疾患では全員に$0$と答えても$\mathrm{BS}=\pi$と小さい）、異なる集団の$\mathrm{BS}$を直接比べてはいけない。また、予測値が連続なときは実データで$\pi_c(p)$を直接計算できず、ビン分割や平滑化に依存した推定値になる（ML1 命題7.11、定理7.26）。
+
+\section{決定曲線}\label{sec:17-dca}
+
+AUCもブライアースコアも、「実際に治療したときに患者にとって得か損か」の重みを決めていない。ヴィッカースとエルキン（2006）\cite{vickers2006}は、期待効用に基づく閾値確率$p_t$を用いて予測モデルの臨床的有用性を評価する\emphx{決定曲線}（decision curve）を導入した。
+
+\subsection{期待効用から純便益へ}
+
+ある患者を「治療する（$d=1$）」か「治療しない（$d=0$）」かを決める場面で、次の効用を仮定する。
+\begin{enumerate}[label=(U\arabic*),leftmargin=*]
+\item 治療とアウトカム$Y\in\{0,1\}$の4通りの効用を$U_{d,y}$とし、発症する患者を治療する純利益$B=U_{1,1}-U_{0,1}>0$と、発症しない患者を治療する純害$H=U_{0,0}-U_{1,0}>0$が、すべての対象者で共通の有限定数である。
+\item 治療を決定する時点では$X$だけが観測でき、リスク$\pi(X)=\Prob(Y=1\mid X)$の下での期待効用最大化を基準とする。
+\end{enumerate}
+リスク$\pi$の患者に対し、治療の期待効用は$\pi U_{1,1}+(1-\pi)U_{1,0}$、非治療は$\pi U_{0,1}+(1-\pi)U_{0,0}$である。差は
+\[
+\pi B-(1-\pi)H.
+\]
+これが$0$になる無差別閾値$p_t\in(0,1)$は$p_t B=(1-p_t)H$を満たす。したがって
+\begin{equation}\label{eq:17-harm-benefit}
+\frac{H}{B}=\frac{p_t}{1-p_t}
+\end{equation}
+は「\emph{偽陽性1件の害／真陽性1件の利益}」の比に等しい。たとえば「5人に1人が発症するリスク（$p_t=0.20$）なら治療したい」と決めることは、偽陽性4件分の害を真陽性1件分の利益と釣り合わせる（$H/B=1/4$）と宣言したのと同じである。
+
+この差を利益$B$で割って正規化し、可測な決定規則$d:\mathcal X\to\{0,1\}$について集団全体で平均すると、\emphx{母集団版の純便益}（net benefit）
+\begin{align}\label{eq:17-nb-pop}
+\mathrm{NB}(d;p_t)
+&=\E\Bigl[d(X)\Bigl\{Y-(1-Y)\frac{p_t}{1-p_t}\Bigr\}\Bigr]\nonumber\\
+&=\Prob(Y=1,d(X)=1)-\Prob(Y=0,d(X)=1)\frac{p_t}{1-p_t}
+\end{align}
+を得る（ML1 定義7.20、命題7.21の期待費用差を$B$で割った量に一致する）。標本サイズ$n$、真陽性数$\mathrm{TP}$、偽陽性数$\mathrm{FP}$の\emphx{標本版の純便益}は
+\begin{equation}\label{eq:17-nb-sample}
+\widehat{\mathrm{NB}}(p_t)=\frac{\mathrm{TP}}{n}-\frac{\mathrm{FP}}{n}\cdot\frac{p_t}{1-p_t}
+\end{equation}
+である。特に、全員を治療する規則（$d\equiv1$）と誰も治療しない規則（$d\equiv0$）の純便益は
+\[
+\mathrm{NB}_{\mathrm{all}}(p_t)=\pi-(1-\pi)\frac{p_t}{1-p_t}=\frac{\pi-p_t}{1-p_t},\qquad
+\mathrm{NB}_{\mathrm{none}}(p_t)=0
+\]
+となる。$\mathrm{NB}_{\mathrm{all}}(p_t)$はちょうど$p_t=\pi$で$0$を横切る。
+
+\begin{teiri}[決定曲線の最適性]\label[teiri]{thm:17-dca}
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $(X,Y)$は確率空間上で定義され、$Y\in\{0,1\}$。$\pi(x)=\Prob(Y=1\mid X=x)$は$\sigma(X)$-可測版。
+\item 閾値は$p_t\in(0,1)$（効用は(U1)(U2)に従う）。
+\end{enumerate}
+$d^*(x)=\ind\{\pi(x)\ge p_t\}$とおく。このとき、すべての可測な決定規則$d:\mathcal X\to[0,1]$（決定的な規則$\{0,1\}$とランダム化規則の両方を含む）に対して
+\[
+\mathrm{NB}(d^*;p_t)\ge\mathrm{NB}(d;p_t)
+\]
+が成り立つ。等号は、集合$\{\pi(X)\ne p_t\}$上で$d(X)=d^*(X)$（a.s.）が成り立つとき、かつそのときに限る。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(H1)(H2)と$d(X)\in[0,1]$より、$d(X)\{Y-(1-Y)\frac{p_t}{1-p_t}\}$は有界で可積分である。(K1)の塔性と取り出し性質より、$X$で条件づけて
+\[
+\mathrm{NB}(d;p_t)=\E\Bigl[d(X)\Bigl\{\pi(X)-(1-\pi(X))\frac{p_t}{1-p_t}\Bigr\}\Bigr]
+=\E\Bigl[d(X)\frac{\pi(X)-p_t}{1-p_t}\Bigr].
+\]
+$d^*(X)$との差をとると
+\[
+\mathrm{NB}(d^*;p_t)-\mathrm{NB}(d;p_t)
+=\E\Bigl[\bigl\{d^*(X)-d(X)\bigr\}\frac{\pi(X)-p_t}{1-p_t}\Bigr].
+\]
+被積分関数を各点で見る（$1-p_t>0$に注意）：
+\begin{itemize}
+\item $\pi(X)>p_t$のとき：$d^*(X)=1$、$1-d(X)\ge0$、$\pi(X)-p_t>0$だから積は非負で、$0$になるのは$d(X)=1$のときのみ。
+\item $\pi(X)<p_t$のとき：$d^*(X)=0$、$-d(X)\le0$、$\pi(X)-p_t<0$だから積は非負で、$0$になるのは$d(X)=0$のときのみ。
+\item $\pi(X)=p_t$のとき：積は$d(X)$の値によらず$0$である。
+\end{itemize}
+よって被積分関数は常に非負であり、期待値も非負となる。非負な確率変数の期待値が$0$であるのは、確率1で$0$のときに限るから、等号成立は$\{\pi(X)\ne p_t\}$上で$d(X)=d^*(X)$（a.s.）と同値である。
+\end{proof}
+
+\noindent\textbf{仮定と読み方}\quad $d:\mathcal X\to[0,1]$をランダム化規則として使うときは、$(X,Y)$と独立な確率で$\tilde d\in\{0,1\}$を$\Prob(\tilde d=1\mid X,Y)=d(X)$で選ぶとすると、期待純便益は上の$\E[d(X)\{Y-(1-Y)\frac{p_t}{1-p_t}\}]$に一致する。また$\pi(x)$は$\sigma(X)$-可測だから$d^*$は可測である。この定理は、ML1 命題7.19を期待効用と純便益の形で述べ、境界$\pi(X)=p_t$とランダム化規則まで正確に扱ったものである。なお、$d^*(x)=\ind\{\pi(x)>p_t\}$としても純便益は完全に同じ値になる。
+
+\subsection{中程度の較正がもたらす非有害性}
+
+実際のモデルは真のリスク$\pi(X)$そのものではなく、推定値$\hat p(X)$を使う。それでも「中程度の較正」さえ成り立っていれば、少なくとも「全員治療」「誰も治療しない」のよいほうを下回らないことが保証される。
+
+\begin{kei}[中程度の較正と純便益]\label[kei]{cor:17-mod-nb}
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item \cref{thm:17-dca}の(H1)(H2)が成り立つ。
+\item 予測確率$\hat p=\hat p(X)\in[0,1]$は可測で、中程度の較正$\Prob(Y=1\mid\hat p)=\hat p$（a.s.）を満たす。
+\end{enumerate}
+このとき、決定規則$d_{\hat p}(X)=\ind\{\hat p(X)\ge p_t\}$に対して
+\[
+\mathrm{NB}(d_{\hat p};p_t)\ge\max\bigl\{0,\,\mathrm{NB}_{\mathrm{all}}(p_t)\bigr\}
+\]
+がすべての$p_t\in(0,1)$で成り立つ。\ \Shoumei
+\end{kei}
+\begin{proof}
+説明変数$X$の代わりに$\hat p(X)$を用いて\cref{thm:17-dca}を適用する（$d_{\hat p}$は$\sigma(\hat p)$-可測）。(H2)より$\Prob(Y=1\mid\hat p)=\hat p$（a.s.）だから、$d_{\hat p}$は$\sigma(\hat p)$-可測なすべての決定規則の中で純便益を最大化する。定数規則$d\equiv0$（誰も治療しない）と$d\equiv1$（全員治療する）はいずれも$\sigma(\hat p)$-可測なので、$\mathrm{NB}(d_{\hat p};p_t)\ge0$かつ$\mathrm{NB}(d_{\hat p};p_t)\ge\mathrm{NB}_{\mathrm{all}}(p_t)$である。（直接には、$\mathrm{NB}(d_{\hat p};p_t)=\E[\ind\{\hat p\ge p_t\}(\hat p-p_t)/(1-p_t)]\ge0$および$\mathrm{NB}(d_{\hat p};p_t)-\mathrm{NB}_{\mathrm{all}}(p_t)=\E[\ind\{\hat p<p_t\}(p_t-\hat p)/(1-p_t)]\ge0$と書いてもよい。）
+\end{proof}
+
+\noindent 注意すべきは、これが「真のリスク$\pi(X)$の規則と同じだけ良い」と言っているわけではない点である。全員に有病率$\pi$を返す定数モデル（\cref{cex:17-mod-not-strong}）でも中程度の較正は成り立ち、$\max\{0,\mathrm{NB}_{\mathrm{all}}(p_t)\}$にぴったり一致する（上回らない）。また、較正誤差があるときの純便益の損失の下界は\cref{enshu:17-C1}で示す。
+
+\begin{hanrei}[較正が悪いと「誰も治療しない」を下回る]\label[hanrei]{cex:17-neg-nb}
+\cref{fig:17-calib-intro}の4層集団で、$p_t=0.50$（$p_t/(1-p_t)=1$）とする。モデルB（中程度に較正）は第4層（$\hat p_B=0.60\ge0.50$）だけを治療し、$\mathrm{TP}=0.090$、$\mathrm{FP}=0.060$より$\mathrm{NB}_B(0.50)=0.090-0.060=+0.030$である。同じ$\mathrm{AUC}=0.801$のモデルA$_1$は第3層と第4層（$\hat p_{A_1}=0.55,0.85\ge0.50$）を治療するため、$\mathrm{TP}=0.165$、$\mathrm{FP}=0.235$より
+\[
+\mathrm{NB}_{A_1}(0.50)=0.165-0.235\times1=\mathbf{-0.070}<0
+\]
+となる。誰も治療しない（$\mathrm{NB}=0$）より純便益が悪い。$p_t=0.70$でも$\mathrm{NB}_{A_1}(0.70)=0.090-0.060\times(7/3)=-0.050<0$である（\cref{fig:17-dca}）。
+\end{hanrei}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=116mm,height=60mm,xmin=0,xmax=0.78,ymin=-0.10,ymax=0.23,
+  xlabel={閾値確率 $p_t$},ylabel={純便益 $\mathrm{NB}(p_t)$},
+  label style={font=\small},tick label style={font=\footnotesize},
+  legend style={font=\footnotesize,at={(0.98,0.97)},anchor=north east,draw=none},
+  grid=major,grid style={gray!20},samples=25]
+\addplot[bkblue,thick,domain=0.001:0.04] {0.209-0.791*x/(1-x)};
+\addlegendentry{モデルB（較正良好）}
+\addplot[bkred,thick,densely dashed,domain=0.001:0.10] {0.209-0.791*x/(1-x)};
+\addlegendentry{モデルA$_1$（過大予測）}
+\addplot[gray,thick,domain=0.001:0.28] {(0.209-x)/(1-x)};
+\addlegendentry{全員治療}
+\addplot[black,dotted,thick,domain=0:0.78] {0};
+\addlegendentry{誰も治療しない}
+% モデルB の残り区間（跳びの縦線は描かない）
+\addplot[bkblue,thick,domain=0.04:0.12,forget plot] {0.195-0.455*x/(1-x)};
+\addplot[bkblue,thick,domain=0.12:0.30,forget plot] {0.165-0.235*x/(1-x)};
+\addplot[bkblue,thick,domain=0.30:0.60,forget plot] {0.090-0.060*x/(1-x)};
+\addplot[bkblue,thick,domain=0.60:0.78,forget plot] {0};
+% モデルA1 の残り区間
+\addplot[bkred,thick,densely dashed,domain=0.10:0.25,forget plot] {0.195-0.455*x/(1-x)};
+\addplot[bkred,thick,densely dashed,domain=0.25:0.55,forget plot] {0.165-0.235*x/(1-x)};
+\addplot[bkred,thick,densely dashed,domain=0.55:0.78,forget plot] {0.090-0.060*x/(1-x)};
+\end{axis}
+\end{tikzpicture}
+\caption{\cref{fig:17-calib-intro}の4層集団での決定曲線（跳びの縦線は描かない）。モデルBはすべての$p_t$で「全員治療」と「誰も治療しない」のよいほう以上である。モデルA$_1$は$p_t>0.412$（$0.165/0.400$）から$0.55$までと、$p_t>0.60$（$0.090/0.150$）で$\mathrm{NB}<0$に沈む。}\label{fig:17-dca}
+\end{figure}
+
+\noindent\textbf{実務上の読み方}\quad 決定曲線は、臨床家が想定する閾値域$p_t$（たとえば「$0.10$から$0.30$の間」）において、そのモデルが「全員治療」「誰も治療しない」および競合するモデルを上回るかを見る道具である。どの$p_t$を選ぶべきか自体は曲線からは決まらない。また、同じモデルを開発データ上で評価すると楽観的になる（\cref{sec:17-val}）。
+
+\section{過剰適合・内部検証・外部検証}\label{sec:17-val}
+
+\subsection{過剰適合と楽観、縮小の必要}
+
+モデルを開発したデータと同じデータで測った\emph{見かけの性能}は、新しいデータでの\emph{真の性能}より良くなりやすい。この差（誤差指標なら「真の誤差$-$訓練誤差」、AUCのような良いほど大きい指標なら「見かけの性能$-$真の性能」）を\emphx{楽観}（optimism）と呼ぶ\cite{efron1986}。線形回帰の最も基本的な形では、楽観の期待値が厳密に求まる（ML1 定理2.13の$\lambda=0$の場合と同じである）。
+
+\begin{teiri}[固定デザイン線形回帰の楽観（ML1 定理2.13）]\label[teiri]{thm:17-optimism}
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $\mathbf X\in\R^{n\times p}$は階数$p\le n$の固定された（非確率的な）デザイン行列。
+\item $Y=\mu+\varepsilon$（$\mu\in\R^n$は定数）、$\E[\varepsilon]=0$、$\E[\varepsilon\varepsilon\transp]=\sigma^2 I_n$（$\sigma^2<\infty$）。
+\item 同じデザイン点での新観測$Y^{\mathrm{new}}=\mu+\varepsilon^{\mathrm{new}}$は、$\varepsilon^{\mathrm{new}}$が$\varepsilon$と同じ1次・2次の積率をもち$\E[\varepsilon^{\mathrm{new}}\varepsilon\transp]=0$。
+\end{enumerate}
+最小二乗の当てはめ値を$\hat Y=H_{\mathrm{hat}}Y$（ハット行列$H_{\mathrm{hat}}=\mathbf X(\mathbf X\transp\mathbf X)^{-1}\mathbf X\transp$）、訓練誤差を$T=\frac1n\norm{Y-\hat Y}^2$、同じデザイン点での予測誤差を$\mathrm{Err}_{\mathrm{in}}=\frac1n\E\norm{Y^{\mathrm{new}}-\hat Y}^2$とする。このとき
+\[
+\mathrm{Err}_{\mathrm{in}}-\E[T]=\frac{2\sigma^2 p}{n}.
+\]
+\Shoumei
+\end{teiri}
+\begin{proof}
+(H1)より$H_{\mathrm{hat}}$は対称（$H_{\mathrm{hat}}\transp=H_{\mathrm{hat}}$）かつ冪等（$H_{\mathrm{hat}}^2=H_{\mathrm{hat}}$）で、トレースの巡回性から
+\[
+\operatorname{tr}(H_{\mathrm{hat}})=\operatorname{tr}\bigl((\mathbf X\transp\mathbf X)^{-1}\mathbf X\transp\mathbf X\bigr)=\operatorname{tr}(I_p)=p
+\]
+である。(H2)(H3)と$\operatorname{tr}(H_{\mathrm{hat}})=p$はML1 定理2.13の仮定(H1)〜(H3)（$S=H_{\mathrm{hat}}$）をすべて満たす。念のため直接の展開を確認すると、$\E\norm{Y-\hat Y}^2=\norm{(I_n-H_{\mathrm{hat}})\mu}^2+\sigma^2\operatorname{tr}(I_n-H_{\mathrm{hat}})$、$\E\norm{Y^{\mathrm{new}}-\hat Y}^2=\norm{(I_n-H_{\mathrm{hat}})\mu}^2+n\sigma^2+\sigma^2\operatorname{tr}(H_{\mathrm{hat}})$となり、偏りの項$\norm{(I_n-H_{\mathrm{hat}})\mu}^2$が相殺して差は$2\sigma^2\operatorname{tr}(H_{\mathrm{hat}})=2\sigma^2 p$になる。$n$で割れば結論を得る。
+\end{proof}
+
+\noindent この式は、$\mu\in\operatorname{col}(\mathbf X)$（モデルが正しい）を仮定していない。また、誤差に相関がある場合（ML1 反例2.14）や、変数をデータから選んだ場合（$H_{\mathrm{hat}}$が$Y$に依存する）には成り立たない。自由度$p$が$n$に近づくほど楽観は大きく、見かけの誤差は真の誤差を大きく下回る。
+
+過剰適合は較正にも現れ、新データでの\emph{較正傾きが$1$より小さくなる}（予測が両端で過度に極端になる）。一般のロジスティック回帰では厳密な閉じた式は得にくいが（\cref{sec:17-sim}の数値実験で確認する）、最も簡単な1変数・正規線形回帰では、最適な縮小係数が$1$未満であることを式で証明できる。
+
+\begin{meidai}[1変数正規線形回帰の縮小係数]\label[meidai]{prop:17-shrink}
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item 固定した$x_1,\dots,x_n\in\R$に対し$\sum x_i=0$、$S_{xx}=\sum x_i^2>0$。$Y_i=\beta x_i+\varepsilon_i$、$\varepsilon_i\iid\Normal(0,\sigma^2)$（$\sigma>0$、$\beta\ne0$）。
+\item 新しい観測$(X^{\mathrm{new}},Y^{\mathrm{new}})$は訓練データと独立で、$\E[X^{\mathrm{new}}]=0$、$0<\Var(X^{\mathrm{new}})<\infty$、$Y^{\mathrm{new}}=\beta X^{\mathrm{new}}+\varepsilon^{\mathrm{new}}$（$\E[\varepsilon^{\mathrm{new}}\mid X^{\mathrm{new}}]=0$、$\E[(\varepsilon^{\mathrm{new}})^2]<\infty$）。
+\end{enumerate}
+最小二乗推定量$\hat\beta=\sum x_iY_i/S_{xx}$による予測を$\hat Y^{\mathrm{new}}=\hat\beta X^{\mathrm{new}}$とする。このとき、訓練データにまたがって平均した予測誤差$\E[(Y^{\mathrm{new}}-s\hat\beta X^{\mathrm{new}})^2]$を最小にする定数$s^*$は
+\[
+s^*=\frac{\beta^2}{\beta^2+\sigma^2/S_{xx}}\in(0,1)
+\]
+である（一意）。一方、訓練データ$\hat\beta$を与えた条件つき較正傾きは$b(\hat\beta)=\beta/\hat\beta$（a.s.）であり、$\E\abs{b(\hat\beta)}=\infty$である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(H1)より$\hat\beta\sim\Normal(\beta,v)$（$v=\sigma^2/S_{xx}>0$）。(H2)の独立性と$V_X=\Var(X^{\mathrm{new}})\in(0,\infty)$より、
+\[
+\E[(Y^{\mathrm{new}}-s\hat\beta X^{\mathrm{new}})^2]=V_X\bigl(\beta^2-2s\beta\E[\hat\beta]+s^2\E[\hat\beta^2]\bigr)+\E[(\varepsilon^{\mathrm{new}})^2].
+\]
+$\E[\hat\beta]=\beta$、$\E[\hat\beta^2]=\beta^2+v>0$で、$s$の2次係数が正だから、最小点は$s^*=\beta^2/(\beta^2+v)$で一意である。$\beta\ne0$かつ$v>0$より$0<s^*<1$。後半の$b(\hat\beta)=\beta/\hat\beta$と発散の証明は\cref{enshu:17-C2}に委ねる。
+\end{proof}
+
+\noindent 信号雑音比$\beta^2 S_{xx}/\sigma^2$が小さい（標本数が少ないか効果の小さい）ほど、$s^*$は$0$に近づき、強い縮小が必要になる。
+
+\subsection{内部検証：選択を含めて再標本化する}
+
+予測モデルの開発では、変数選択、変換、調整母数（正則化の強さなど）の決定がしばしば行われる。ML1 定理6.14が示すとおり、複数の候補から最も良いものを選ぶと、その時点での評価値は真の性能より楽観的になる。\emph{変数選択や調整母数の選択を含むすべての手順を、交差検証やブートストラップの内側で毎回やり直さなければならない。}
+
+選択後のデータだけで検証する危険は、結果と完全に独立な雑音変数だけでも計算で確かめられる。
+
+\begin{rei}[結果と独立な変数から選んでも楽観的になる]\label[rei]{ex:17-postsel}
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item \textbf{AUCの例}：発症1人・非発症1人（$n_1=n_0=1$）の標本に、$Y$と独立かつ互いに独立な$M$個の連続説明変数$X_1,\dots,X_M$（同点確率$0$）がある。各$\widehat{\mathrm{AUC}}_j$は$\mathrm{Ber}(1/2)$に独立に従うため、最大の1変数を選ぶと見かけのAUCの期待値は$\E[\max_j\widehat{\mathrm{AUC}}_j]=1-2^{-M}$となる（$M=2$で$0.75$、$M=5$で$0.969$）。新しい検証標本では依然$1/2$なので、楽観は$1/2-2^{-M}$である（$n_1=n_0=2$、$M=2$の正確な全列挙は\cref{enshu:17-B4}）。
+\item \textbf{正規スコアの例}：各変数の関連を表す標準化統計量$Z_1,Z_2\iid\Normal(0,1)$（真の相関はどちらも$0$）のうち、絶対値$\abs{Z_j}$が大きい1個を選ぶ。$\max(\abs{Z_1},\abs{Z_2})$の分布関数は$(2\Phi(x)-1)^2$（$x\ge0$）、密度は$4(2\Phi(x)-1)\varphi(x)$だから、部分積分より
+\begin{align*}
+\E\bigl[\max(\abs{Z_1},\abs{Z_2})\bigr]
+&=\int_0^\infty 4x(2\Phi(x)-1)\varphi(x)\,\dd x
+=8\int_0^\infty\varphi(x)^2\,\dd x\\
+&=\frac{4}{\pi}\int_0^\infty e^{-x^2}\,\dd x
+=\frac{2}{\sqrt\pi}\approx1.128
+\end{align*}
+となる（検算：\texttt{check\_ch17.py}）。真の値は$0$なのに、2変数から選ぶだけで標準誤差1個分を超える。
+\end{enumerate}
+\end{rei}
+
+交差検証の定義と不偏性・入れ子型交差検証（nested CV）が評価する対象（手順全体の大きさ$n'=n(K-1)/K$での平均性能）は、ML1 定義6.4、定理6.5、系6.16で証明されている。臨床予測モデルの分野では、次の\emphx{ブートストラップによる楽観補正}も広く使われる（手順の詳細はステイヤーバーグ\cite{steyerberg2019}、理論的背景はエフロン\cite{efron1986}；いずれもR2、性質は引用）。
+
+\begin{pointbox}[ブートストラップ楽観補正の手順]
+\begin{enumerate}
+\item 全開発データ（標本数$n$）に、前処理・変数選択・調整母数決定を含む全手順を適用し、モデル$\hat M$と、同じデータ上での見かけの性能$P_{\mathrm{app}}$を得る。
+\item $r=1,\dots,B$について、開発データから復元抽出で大きさ$n$のブートストラップ標本を作り、\textbf{1と同じ全手順（変数選択を含む）}をやり直してモデル$\hat M_r^*$を得る。
+\item $\hat M_r^*$を(i)ブートストラップ標本自身で評価した性能$P_{r,\mathrm{boot}}^*$と、(ii)元の全開発データで評価した性能$P_{r,\mathrm{orig}}^*$の差$O_r^*=P_{r,\mathrm{boot}}^*-P_{r,\mathrm{orig}}^*$（AUCのように大きいほどよい指標の場合）を計算する。
+\item 平均の楽観$\bar O^*=\frac1B\sum_{r=1}^B O_r^*$を用いて、補正後の性能を$P_{\mathrm{app}}-\bar O^*$とする。
+\end{enumerate}
+\end{pointbox}
+
+\noindent\textbf{事象数と症例数の目安}\quad 2値アウトカムのモデル開発で事象（発症者）が少ないと、過剰適合が急に強まる。かつて「1変数あたり事象10件（10 EPV）」という経験則が広まったが、これは必要な縮小係数や全体リスクの精度を保証しない。リレイほか（2020）\cite{riley2020}（R2、書誌と枠組みのみ確認）は、経験則に代えて、(1) 予測子効果の過度な縮小（過剰適合）を防ぐ、(2) 見かけの決定係数と調整済みの差を抑える、(3) 全体リスク（切片）を十分な精度で推定する、の基準から必要症例数を定める枠組みを示している（具体的な計算式は本書の範囲外とし、引用にとどめる）。
+
+\subsection{外部検証と有病率シフト}
+
+外部検証でモデルの性能が落ちる理由は、大きく3つに分けられる。
+\begin{enumerate}
+\item \textbf{過剰適合}：開発データ特有の雑音まで当てはめたため、新しい標本では同じ確率でも極端になり、較正傾きが$1$より小さくなる。
+\item \textbf{症例構成の違い（case-mix shift）}：新しい集団で有病率や説明変数$X$の分布（重症度、年齢構成など）が異なる。
+\item \textbf{測定や定義の違い}：予測因子の測定誤差・機器の違いや、アウトカムの定義が開発集団と一致しない（第18章予定）。
+\end{enumerate}
+
+症例構成の違いのうち、\emph{各群内の説明変数分布が同じで有病率だけが変わる}場合（ラベルシフト、症例対照型の抽出）は、ロジットの切片だけがずれて傾きは$1$のまま保たれる（ML1 定理7.22、系7.23）。
+
+\begin{meidai}[有病率だけが変わる場合の較正切片のずれ（ML1 定理7.22）]\label[meidai]{prop:17-shift}
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item （識別の仮定）旧集団$P_{\mathrm{old}}$と新集団$P_{\mathrm{new}}$で、$Y=y$を与えた条件つき分布$P(X\mid Y=y)$（$y\in\{0,1\}$）が同じである。
+\item $0<\pi_{\mathrm{old}},\pi_{\mathrm{new}}<1$。旧集団で強い較正が成り立ち、$0<p_{\mathrm{old}}(X)<1$（a.s.）。
+\end{enumerate}
+このとき、新集団での真のリスク$p_{\mathrm{new}}(X)$は$P_{\mathrm{new}}$のもとでa.s.に
+\[
+\logit p_{\mathrm{new}}(X)=\logit p_{\mathrm{old}}(X)+\log\frac{\pi_{\mathrm{new}}/(1-\pi_{\mathrm{new}})}{\pi_{\mathrm{old}}/(1-\pi_{\mathrm{old}})}
+\]
+を満たす。傾きは$1$のまま不変で、切片だけが事前オッズの対数比だけずれる。AUCも変わらない（ML1 命題7.15(b)）。\ \Inyou
+\end{meidai}
+
+\begin{hanrei}[説明変数の分布だけが変わるとき（共変量シフト）]\label[hanrei]{cex:17-covshift}
+\cref{prop:17-shift}の(H1)だけを外し、$P(Y=1\mid X)$が不変で$P(X)$だけが変わるとする。$X\in\{0,1,2\}$に対し$p(x)=(0.1,0.4,0.8)$、分布が$(0.7,0.2,0.1)$から$(0.1,0.2,0.7)$へ移ると、有病率は$0.23$から$0.65$へ大きく増える。しかし各$x$での真のリスク$p(x)$は変わらないため、較正切片のずれは$a_{\mathrm{CITL}}=0$のままである（検算：\texttt{check\_ch17.py}）。有病率の変化だけを見て切片を機械的にずらすと、かえって較正が壊れる。
+\end{hanrei}
+
+\section{動的予測}\label{sec:17-dyn}
+
+入院中や外来の追跡では、バイオマーカーなどの縦断測定値$Y(s)$が次々に得られ、イベント時刻$T_{\mathrm{ev}}$がまだ起きていない時点$t$で「今後$u$時間（予測窓）以内にイベントが起きない確率」を更新したい。これが\emphx{動的予測}（dynamic prediction）であり、予測の対象は
+\[
+S_i(t+u\mid t)=\Prob\bigl(T_{\mathrm{ev},i}>t+u\mid T_{\mathrm{ev},i}>t,\,\bar Y_i(t)\bigr)
+\]
+である。ここで$\bar Y_i(t)=\{Y_i(s):0\le s\le t\}$は時点$t$までの縦断履歴（必要ならベースライン共変量を含む）を表す。代表的方法には、ランドマーク解析とJoint Modelの2つがある。
+
+\subsection{ランドマーク解析}
+
+ファン・ハウウェリンゲン（2007）\cite{vanhouwelingen2007}（R2、書誌のみ確認）が体系化した\emphx{ランドマーク解析}（landmark analysis）は、各ランドマーク時点$t$で生存している患者（$T_{\mathrm{ev},i}>t$、観察中なら$\tilde T_i>t$）に限定し、$t$までに得た要約量（最新の測定値など）を固定共変量として予測モデルを当てはめる手法である。ランドマーク解析の定義と妥当性の仮定（事前固定された$t$、$t$より後の情報を使わないこと、ランダム打ち切り）はSV3第6章を参照せよ。
+
+計算が簡単で比例ハザードなどのモデル仮定の誤特定に比較的頑健になりやすい反面、各時点$t$ごとに別々のモデルを当てはめるため、異なるランドマーク時点どうしで予測確率が確率の連鎖律（ベイズ更新）と整合することは保証されない。
+
+\subsection{Joint Modelと縦断側の注意}
+
+リゾプロス（2011）\cite{rizopoulos2011}（R2、書誌のみ確認）らの\emphx{Joint Model}は、縦断過程$Y_i(s)$と生存時間$T_{\mathrm{ev},i}$を共有する変量効果で結び、単一の同時モデルから$S_i(t+u\mid t)$をベイズ更新のように導く。Joint Modelの尤度・推定・動的予測の導出の正本はSV3第7章（執筆中）である。ここでは、縦断データを素朴に扱うと何が起きるかの注意（主張と向き）だけを述べる。
+
+\begin{enumerate}
+\item \textbf{最後の観測値（LOCF）を時間依存共変量にする問題}：測定誤差のある縦断測定値を補正せず、直近の観測値のまま生存モデルに投入すると、単純な状況（定数の潜在値・1回測定・正規独立誤差など）では関連の係数が$0$の方向へ減衰する（主張と条件の詳細はSV3第7章）。
+\item \textbf{2段階法の偏り}：縦断データだけに混合モデルを当てはめて予測軌跡を作り、第2段階で生存モデルに入れる2段階法は、イベントが起きた患者ほど以降の縦断測定が観測されなくなる「情報のある脱落」を無視するため、縦断軌跡や関連の推定が偏りうる（詳細はSV3第7章）。
+\end{enumerate}
+
+なお、打ち切りがある生存時間データでの予測性能評価（時間依存AUCや逆確率打ち切り重みつきブライアースコア）は、SV3第13章（予定）で扱う。
+
+\section{因果と予測の違い}\label{sec:17-causal}
+
+予測モデルがどれほどよく較正され、どれほど高いAUCや純便益を示しても、\emph{モデルの回帰係数を治療効果（因果効果）と読んではいけない}。予測が問うのは「観測集団で$A=a$の人の平均$\E[Y\mid A=a]$」であるのに対し、因果が問うのは「全員に$A=a$を割り当てたときの平均$\E[Y^a]$」である（MS1-B第7章）。
+
+\begin{rei}[予測は完全に正しいが、因果的な解釈が誤りな例]\label[rei]{ex:17-causal-pred}
+未測定の交絡因子$U\sim\Normal(0,1)$があり、$A=U+\varepsilon_A$、$Y=0\cdot A+U+\varepsilon_Y$（$\varepsilon_A,\varepsilon_Y\iid\Normal(0,1)$は$U$と互いに独立）とする。真の治療効果は$\E[Y^a]=0$（効果なし）である。一方、$(A,Y)$は2変量正規で$\Var(A)=2$、$\Cov(A,Y)=\Cov(U,U)=1$だから、
+\[
+\E[Y\mid A]=\frac{1}{2}A
+\]
+となる。この予測モデル$\hat\mu(A)=\frac12 A$は、観測集団における平均2乗誤差を最小にし、条件つき期待値に厳密に一致する（予測として完全に正しい）。しかし係数$\frac12$を「$A$を1増やすと$Y$が$\frac12$増える」という治療効果と読むのは誤りである。観測された$U$で調整すると、$\E[Y\mid A,U]=0\cdot A+1\cdot U$となり、バックドア基準（MS1-B 定理7.17）の下で効果$0$が回復する（検算：\texttt{check\_ch17.py}）。
+\end{rei}
+
+\noindent 同様に、処置の後の変数（中間変数や合流点）を予測に役立てようと説明変数に入れると、予測はよくなりえても因果効果の推定には偏りが生じる（M字型の偏りはMS1-B 反例7.19、処置後変数は反例7.20、選択による合流点は反例7.21）。
+
+\section{数値実験}\label{sec:17-sim}
+
+変数選択を交差検証の外側で行ったときの楽観と、検証データでの較正傾きの縮小を確かめる（\texttt{verify/sim\_ch17.py}。シード、反復数、合否の基準、失敗条件は実行の前にスクリプトの先頭で固定し、結果を見た後に変えていない）。
+
+\textbf{設定}\quad $X_1,\dots,X_{20}\iid\Normal(0,1)$（うち真に効くのは最初の3個のみ）、$\beta_0=-0.5$、$\beta=(0.6,-0.5,0.4,0,\dots,0)$、$Y\mid X\sim\mathrm{Ber}(\expit(\beta_0+X\transp\beta))$。開発データ$n=120$（平均イベント割合$0.394$、事象数は平均約$47$で候補変数$20$に対し1変数あたり約$2.4$件）、独立な検証データ$n_{\mathrm{val}}=20{,}000$。訓練データ内で$\abs{\text{標本相関係数}}$の上位$k=5$変数を選び、正則化なしのロジスティック回帰を最尤推定する。5分割交差検証で、(i) 全データで選んでから交差検証したAUC（漏洩あり）、(ii) 各訓練分割の内側で選び直したAUC（入れ子型、全分割の予測を結合して計算）、(iii) 独立検証データでのAUC（全開発データで選び学習したモデルを評価）を比べた。独立なシード5個（$20271701$〜$20271705$）、各100反復（計500データセット）。失敗条件（非収束、特異ヘッセ行列、$\abs\eta>30$の分離、単一クラス）は0件（500/500成功）だった。
+
+\begin{table}[htbp]
+\centering\small
+\caption{変数選択を伴うロジスティック回帰のAUCと較正傾き（5シード計500反復。括弧内はモンテカルロ標準誤差）}\label{tab:17-sim}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+指標 & 平均値（$\SE$） & 備考\\
+\midrule
+真のモデル（オラクル）の検証AUC & $0.7176$ ($0.0002$) & 理論上限の目安\\
+見かけのAUC（開発データ上） & $0.7662$ ($0.0018$) & 真のモデルすら大きく超える\\
+(i) 選択後の5分割CVのAUC（漏洩あり） & $0.7023$ ($0.0024$) & (iii) との差 $+0.0458$ ($0.0023$)\\
+(ii) 入れ子型5分割CVのAUC（結合） & $0.6232$ ($0.0035$) & (iii) との差 $-0.0334$ ($0.0032$)\\
+(iii) 独立検証データでのAUC & $0.6565$ ($0.0016$) & 真に選ばれた数は平均$2.40/3$\\
+\midrule
+検証データでの較正傾き $b^*$ & $0.5312$ ($0.0066$) & $b^*<1$の割合 $99.6\%$\\
+検証データでの全体の較正切片 $a_{\mathrm{CITL}}$ & $-0.0012$ ($0.0102$) & 有病率に変化なし\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{事前に定めた基準の判定}\quad C1（(i)$-$(iii)$>0.02+3\SE$かつ全シード正）：\textbf{合格}（差$+0.0458$、全5シードで$+0.0406$〜$+0.0516$）。C3（$b^*<1-3\SE$かつ全シード$<1$）：\textbf{合格}（$b^*=0.5312$、500回中498回で$1$未満）。一方、C2（$\abs{\text{(ii)}-\text{(iii)}}\le0.03$かつ全シードで$\abs{\text{(ii)}-\text{(iii)}}<\abs{\text{(i)}-\text{(iii)}}$）は、全体の差が$-0.0334$で閾値$0.03$を$0.0034$超えたため\textbf{不合格}だった（5シードのうち4シードでは$\abs{\text{(ii)}-\text{(iii)}}<\abs{\text{(i)}-\text{(iii)}}$、1シード$20271702$で$-0.0436$に対し$+0.0406$）。
+
+\textbf{不合格の理由に関する事後診断}\quad （結果を見た後に別シード$20271799$・200反復で確認した診断であり、上の判定は変えない。）5分割CVの訓練サイズは$n'=96$（$n=120$の$4/5$）である。実際、独立検証AUCを比べると$n=120$で$0.6589$、$n'=96$で$0.6446$（差$-0.0143$）となり、学習標本の減少自体が性能を下げる（ML1 系6.16のとおり、入れ子型CVは大きさ$n'$での手順の性能を推定する）。さらに、各分割で別々に学習した予測値を結合してAUCを測ると$0.6342$となるのに対し、分割ごとのAUCを平均すると$0.6486$で、$n'=96$の検証AUC（$0.6446$）に近かった。すなわち、(ii)が(iii)を$0.03$強下回った主因は「訓練サイズ$96$と$120$の違い」と「分割間の予測の結合」である。なお、見かけのAUC（$0.7662$）は真のオラクルモデル（$0.7176$）すら大きく上回り、選択後のCV（$0.7023$）もなお深刻な楽観を残している。
+
+\section{使えない場面}\label{sec:17-limits}
+
+\begin{enumerate}
+\item \textbf{AUCが高いことだけで臨床導入を判断する。}較正が崩れていれば、\cref{cex:17-neg-nb}のように「誰も治療しない」を下回りうる。
+\item \textbf{中程度の較正を「正しいモデル」の証拠とみなす。}\cref{cex:17-mod-not-strong}のように、定数モデルや重要な変数を落としたモデルでも中程度の較正は成り立つ。
+\item \textbf{平滑化の幅を変えずに1枚の較正プロットだけを見て判断する。}平滑化の選び方で曲線が見た目以上に滑らかになったり歪んだりする。
+\item \textbf{変数選択や調整の後のデータだけで内部検証する。}\cref{ex:17-postsel}と\cref{tab:17-sim}のとおり、完全に独立な雑音だけでも強い楽観が生じる。
+\item \textbf{事象数の少ないデータで複雑なモデルを正則化なしに当てはめる。}\cref{tab:17-sim}のように較正傾きは大きく$1$を下回る（$0.53$）。
+\item \textbf{予測モデルの係数を治療効果として解釈する。}\cref{ex:17-causal-pred}のとおり、観測予測が正しくても因果の向きや大きさは誤りうる。
+\item \textbf{症例構成や測定定義が異なる外部集団へそのまま移す。}共変量シフトにラベルシフトの切片補正を適用すると誤る（\cref{cex:17-covshift}）。測定誤差は第18章（予定）で扱う。
+\end{enumerate}
+
+\noindent なお、予測モデルの開発・検証の報告の指針としてTRIPOD声明（2015年）\cite{collins2015}がある（ここでは文書名と年の紹介にとどめ、要求事項の断定はしない）。
+
+\begin{summarybox}
+\begin{itemize}
+\item \textbf{較正の階層}（$Y\in\{0,1\}$、$\hat p\in[0,1]$可測）：強い$\Rightarrow$中程度$\Rightarrow$平均。さらに$0<\hat p<1$（a.s.）、$\E\abs{\logit\hat p}<\infty$、$\Var(\logit\hat p)>0$のもとで中程度$\Rightarrow$弱い（$(a^*,b^*)=(0,1)$が一意解）、平均の較正だけで$a_{\mathrm{CITL}}=0$。逆はすべて成り立たない（\cref{cex:17-mod-not-strong,cex:17-weak-not-mod,cex:17-mean-not-weak}）。
+\item \textbf{AUCの不変性}：$0<\pi<1$で、狭義単調増加変換$g$に対し$\mathrm{AUC}(g(\hat p))=\mathrm{AUC}(\hat p)$。較正を何も見ない。
+\item \textbf{ブライアースコア}：$Y\sim\mathrm{Ber}(e)$で$\E[(Y-q)^2]=e(1-e)+(q-e)^2$は$q=e$で一意に最小。分解$\mathrm{BS}=\mathrm{CAL}+\mathrm{REF}=\mathrm{CAL}-\mathrm{RES}+\mathrm{UNC}$（ML1 定理7.10）。
+\item \textbf{決定曲線}：$p_t\in(0,1)$と(U1)(U2)のもとで$H/B=p_t/(1-p_t)$。$d^*=\ind\{\pi(X)\ge p_t\}$はすべての可測規則$d\in[0,1]$で純便益を最大化する（等号は$\{\pi(X)\ne p_t\}$で$d=d^*$ a.s.）。中程度に較正された予測の規則は$\max\{0,\mathrm{NB}_{\mathrm{all}}(p_t)\}$を下回らない。
+\item \textbf{楽観と検証}：固定デザイン・フルランク$\mathbf X$・$\E\varepsilon=0$・$\E[\varepsilon\varepsilon\transp]=\sigma^2 I_n$・無相関な$\varepsilon^{\mathrm{new}}$のもとで$\mathrm{Err}_{\mathrm{in}}-\E T=2\sigma^2 p/n$。1変数正規では$s^*=\beta^2/(\beta^2+\sigma^2/S_{xx})<1$。変数選択は再標本化の内側に入れる。$P(X\mid Y)$が不変なら有病率変化は切片のみをずらす（\cref{prop:17-shift}）。
+\item \textbf{動的予測と因果}：ランドマーク解析（SV3第6章）は時点間の整合性を保証せず、縦断側のLOCFと2段階法は減衰・脱落偏りを生みうる（SV3第7章）。予測の係数を因果効果と読まない。
+\end{itemize}
+訳語：較正（calibration）、判別（discrimination）、純便益（net benefit）、決定曲線（decision curve）、楽観（optimism）、縮小（shrinkage）、ブライアースコア（Brier score）、症例構成（case-mix）、ランドマーク解析（landmark analysis）。
+\end{summarybox}
+
+\noindent 次の章（第18章「測定誤差と誤分類」、予定）では、予測因子や曝露が誤差・誤分類を伴って観測されるときに推定値がどう偏るか、特に線形回帰の減衰と、点観測の誤差とは共分散の符号まで異なる積分観測の誤差を扱う。
+
+\section{演習}\label{sec:17-ex}
+
+\begin{enshu}\label[enshu]{enshu:17-A1}\Nan{A}（目安8分。道具：\cref{def:17-calib,prop:17-modweak}）\quad
+3値をとる予測確率$\hat p=(0.1,0.5,0.9)$（確率は順に$0.4,0.2,0.4$）に対して、真の条件つき確率が$\pi_c=(0.2,0.5,0.8)$であるとする。平均の較正・中程度の較正・弱い較正のそれぞれが成り立つかを調べ、弱い較正が成り立たない場合はスコア方程式の符号から較正傾き$b^*$と$1$の大小を説明せよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:17-A2}\Nan{A}（目安8分。道具：\eqref{eq:17-harm-benefit}、\eqref{eq:17-nb-sample}）\quad
+人工データ$n=200$人（うち発症40人）において、閾値$p_t=0.20$のとき、ある予測モデルが治療対象（陽性）と判定したのは50人（うち真陽性30人、偽陽性20人）だった。この閾値でのモデルの純便益、「全員治療」の純便益、「誰も治療しない」の純便益を計算し、モデルを使う価値があるか判定せよ。また$p_t=0.20$が対応する「偽陽性1件の害／真陽性1件の利益」の比を求めよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:17-A3}\Nan{A}（目安8分。道具：\cref{prop:17-shift}）\quad
+有病率$\pi_{\mathrm{old}}=0.50$の症例対照抽出で開発され、旧母集団で強い較正を満たす予測モデルがある（$0<\hat p_{\mathrm{old}}(X)<1$）。各群内の説明変数分布$\Prob(X\mid Y=y)$が変わらず、有病率だけが$\pi_{\mathrm{new}}=0.20$の集団へ移すとき、(1) 元の予測確率が$0.80$の患者の補正後の真の確率を求めよ。(2) 補正後の集団で閾値$0.50$を使うことは元の予測値のどの閾値に相当し、元の予測値に閾値$0.50$をそのまま当てはめると補正後の集団ではどの閾値に相当するか。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:17-B1}\Nan{B}（目安15分。道具：\cref{def:17-calib,cex:17-weak-not-mod}）\quad
+3値をとる予測確率$\hat p=(0.2,0.5,0.8)$（確率は順に$1/4,1/2,1/4$）に対して$\pi_c=(0.3,0.4,0.9)$とする。(a) 平均の較正が成り立つことを示せ。(b) ロジスティック較正モデル$\logit\Prob(Y=1\mid\hat p)=a+b\,\logit\hat p$の母集団対数尤度に対するスコア方程式が$(a,b)=(0,1)$で満たされることを示せ。(c) ヘッセ行列がすべての$(a,b)\in\R^2$で負定値であることを示し、$(0,1)$が大域的かつ一意の最大点であることを証明せよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:17-B2}\Nan{B}（目安15分。道具：\cref{thm:17-brier-decomp}）\quad
+3層の人工集団において、重み$w=(0.50,0.25,0.25)$、真のリスク$\pi=(0.1,0.4,0.8)$、予測確率$\hat p=(0.2,0.6,0.6)$とする。定義から$\mathrm{BS}$、$\mathrm{CAL}$、$\mathrm{REF}$、$\mathrm{RES}$、$\mathrm{UNC}$を手計算し、$\mathrm{BS}=\mathrm{CAL}+\mathrm{REF}=\mathrm{CAL}-\mathrm{RES}+\mathrm{UNC}$を確かめよ。また$\hat p$を各予測値での真の条件つき確率$\pi_c(\hat p)$に置き換えたとき、各成分がどう変わるか述べよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:17-B3}\Nan{B}（目安20分。道具：\cref{thm:17-optimism}）\quad
+固定デザイン線形回帰において$n=20$、$\mathbf X\in\R^{20\times 4}$（階数4）、誤差分散$\sigma^2=1$（既知）で、訓練誤差（平均2乗残差）が$T=0.80$だったとする。(1) $\mathrm{Err}_{\mathrm{in}}$の不偏推定量を求めよ。(2) あらかじめ固定した比較として説明変数を2個追加した$p=6$（階数6）のモデルでは、訓練誤差$T_6$がいくつ未満ならこの基準で予測誤差が下がると見込めるか。(3) モデルが誤特定されている（$\mu\notin\operatorname{col}(\mathbf X)$）ときも$2\sigma^2 p/n$の関係が成り立つか理由とともに答えよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:17-B4}\Nan{B}（目安20分。道具：\cref{ex:17-postsel}）\quad
+発症者$n_1=1$人、非発症者$n_0=1$人の標本があり、結果$Y$と独立かつ互いに独立な$M$個の連続な説明変数$X_1,\dots,X_M$（各変数で同点は確率$0$）がある。標本上で経験AUCが最大の1変数を選んだとき、(a) 見かけの最大AUCの期待値$\E[\max_{1\le j\le M}\widehat{\mathrm{AUC}}_j]$を求めよ。(b) 選んだ変数を独立な新しい検証標本（発症1人・非発症1人）で評価したときのAUCの期待値を求めよ。(c) 楽観が$M\to\infty$でどこへ近づくか述べよ。さらに$n_1=n_0=2$、$M=2$のときの見かけの最大AUCの期待値を全列挙で求めよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:17-C1}\Nan{C}（目安45分。道具：\cref{thm:17-dca,cor:17-mod-nb}）\quad
+$Y\in\{0,1\}$、可測な予測確率$\hat p=\hat p(X)\in[0,1]$、$\pi_c(\hat p)=\E[Y\mid\hat p]$、閾値$p_t\in(0,1)$とする。決定規則$d_{\hat p}=\ind\{\hat p\ge p_t\}$について、
+\[
+\mathrm{NB}(d_{\hat p};p_t)\ge\max\bigl\{0,\,\mathrm{NB}_{\mathrm{all}}(p_t)\bigr\}-\frac{\sqrt{\mathrm{CAL}(\hat p)}}{1-p_t}
+\]
+を証明せよ。さらに、(1) $\mathrm{CAL}(\hat p)=0$のときにどの結果に戻るか、(2) 右辺の$\sqrt{\mathrm{CAL}(\hat p)}$を$\E\abs{\hat p-\pi_c(\hat p)}$に置き換えたより強い下界も成り立つことを示せ。(3) $\mathrm{CAL}(\hat p)>0$かつ平方根版の下界で等号が成り立つ具体例を1つ構成せよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:17-C2}\Nan{C}（目安45分。道具：\cref{prop:17-shrink}）\quad
+固定した$x_1,\dots,x_n\in\R$（$\sum x_i=0$、$S_{xx}=\sum x_i^2>0$）に対し、$Y_i=\beta x_i+\varepsilon_i$（$\varepsilon_i\iid\Normal(0,\sigma^2)$、$\sigma>0$、$\beta\ne0$）とし、$\hat\beta=\sum x_iY_i/S_{xx}$から予測値$\hat Y^{\mathrm{new}}=\hat\beta X^{\mathrm{new}}$を作る。新しい観測$(X^{\mathrm{new}},Y^{\mathrm{new}})$は訓練データと独立で、$\E[X^{\mathrm{new}}]=0$、$0<\Var(X^{\mathrm{new}})<\infty$、$Y^{\mathrm{new}}=\beta X^{\mathrm{new}}+\varepsilon^{\mathrm{new}}$、$\E[\varepsilon^{\mathrm{new}}\mid X^{\mathrm{new}}]=0$、$0<\E[(\varepsilon^{\mathrm{new}})^2]<\infty$とする。(a) $\hat\beta$を与えた条件つき分布で、$Y^{\mathrm{new}}$を$\hat Y^{\mathrm{new}}$に線形回帰した母集団の較正傾き$b(\hat\beta)$と切片$a(\hat\beta)$を求めよ（$\hat\beta\ne0$）。(b) $\E[\abs{b(\hat\beta)}]=\infty$を証明せよ。(c) $\E[(Y^{\mathrm{new}}-s\hat\beta X^{\mathrm{new}})^2]$を最小にする定数$s^*$を求め、$0<s^*<1$を示せ。さらに$F=\hat\beta^2 S_{xx}/\sigma^2$によるプラグイン縮小係数$1-1/F$が$\beta^2 S_{xx}/\sigma^2$の大きいときに$s^*$の近似になる理由と、小さいときの注意点を述べよ。
+\end{enshu}
+
+\needspace{24\baselineskip}
+\begin{enshu}\label[enshu]{enshu:17-D1}\Nan{D}（目安数時間）\quad
+重み$w=(0.30,0.30,0.25,0.15)$、真のリスク$\pi=(0.05,0.15,0.35,0.65)$（有病率$0.245$）からなる人工の4層集団に、3つの予測モデルP：$\hat p_P=(0.05,0.15,0.35,0.65)$、Q：$\hat p_Q=(0.12,0.30,0.60,0.88)$、R：$\hat p_R=(0.18,0.22,0.28,0.35)$がある。\cref{fig:17-exD1}の較正プロットと決定曲線を読み取り、(1) 閾値域ごとにどのモデルを使うべきか、(2) モデルQが高閾値で負の純便益をとる理由、(3) モデルRが高閾値で「誰も治療しない」に一致する理由、(4) 実データで1枚の較正プロットだけから運用可否を判断するときに不足している情報と、次に行うべき検証計画、を論じよ。
+\end{enshu}
+
+\begin{center}
+\begin{minipage}{\linewidth}
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=74mm,height=58mm,xmin=0,xmax=1,ymin=0,ymax=1,
+  xlabel={予測リスク $\hat p$},ylabel={実際の発症割合},
+  title={較正プロット},title style={font=\small},
+  label style={font=\footnotesize},tick label style={font=\scriptsize},
+  legend style={font=\scriptsize,at={(0.03,0.97)},anchor=north west,draw=none},
+  grid=major,grid style={gray!20}]
+\addplot[gray,dotted,thick,domain=0:1] {x};
+\addplot[bkblue,thick,mark=*,mark size=1.8pt] coordinates {(0.05,0.05) (0.15,0.15) (0.35,0.35) (0.65,0.65)};
+\addlegendentry{P}
+\addplot[bkred,thick,densely dashed,mark=square*,mark size=1.8pt] coordinates {(0.12,0.05) (0.30,0.15) (0.60,0.35) (0.88,0.65)};
+\addlegendentry{Q}
+\addplot[bkorange,thick,dashdotted,mark=triangle*,mark size=2pt] coordinates {(0.18,0.05) (0.22,0.15) (0.28,0.35) (0.35,0.65)};
+\addlegendentry{R}
+\end{axis}
+\end{tikzpicture}
+\hfill
+\begin{tikzpicture}
+\begin{axis}[width=84mm,height=58mm,xmin=0,xmax=0.78,ymin=-0.09,ymax=0.25,
+  xlabel={閾値確率 $p_t$},ylabel={純便益 $\mathrm{NB}(p_t)$},
+  title={決定曲線},title style={font=\small},
+  label style={font=\footnotesize},tick label style={font=\scriptsize},
+  legend style={font=\scriptsize,at={(0.98,0.97)},anchor=north east,draw=none},
+  grid=major,grid style={gray!20},samples=20]
+\addplot[bkblue,thick,domain=0.001:0.05] {0.245-0.755*x/(1-x)};
+\addlegendentry{P}
+\addplot[bkred,thick,densely dashed,domain=0.001:0.12] {0.245-0.755*x/(1-x)};
+\addlegendentry{Q}
+\addplot[bkorange,thick,dashdotted,domain=0.001:0.18] {0.245-0.755*x/(1-x)};
+\addlegendentry{R}
+\addplot[gray,domain=0.001:0.31] {(0.245-x)/(1-x)};
+\addlegendentry{全員}
+\addplot[black,dotted,thick,domain=0:0.78] {0};
+\addlegendentry{なし}
+% P 残り
+\addplot[bkblue,thick,domain=0.05:0.15,forget plot] {0.230-0.470*x/(1-x)};
+\addplot[bkblue,thick,domain=0.15:0.35,forget plot] {0.185-0.215*x/(1-x)};
+\addplot[bkblue,thick,domain=0.35:0.65,forget plot] {0.0975-0.0525*x/(1-x)};
+\addplot[bkblue,thick,domain=0.65:0.78,forget plot] {0};
+% Q 残り
+\addplot[bkred,thick,densely dashed,domain=0.12:0.30,forget plot] {0.230-0.470*x/(1-x)};
+\addplot[bkred,thick,densely dashed,domain=0.30:0.60,forget plot] {0.185-0.215*x/(1-x)};
+\addplot[bkred,thick,densely dashed,domain=0.60:0.78,forget plot] {0.0975-0.0525*x/(1-x)};
+% R 残り
+\addplot[bkorange,thick,dashdotted,domain=0.18:0.22,forget plot] {0.230-0.470*x/(1-x)};
+\addplot[bkorange,thick,dashdotted,domain=0.22:0.28,forget plot] {0.185-0.215*x/(1-x)};
+\addplot[bkorange,thick,dashdotted,domain=0.28:0.35,forget plot] {0.0975-0.0525*x/(1-x)};
+\addplot[bkorange,thick,dashdotted,domain=0.35:0.78,forget plot] {0};
+\end{axis}
+\end{tikzpicture}
+\captionof{figure}{\cref{enshu:17-D1}のモデルP、Q、Rの較正プロットと決定曲線（説明用の人工集団。3モデルとも$\mathrm{AUC}=0.790$で等しい）。}\label{fig:17-exD1}
+\end{minipage}
+\end{center}
+
+% ===== ch17_ans.tex =====
+\clearpage
+\section{演習の解答}\label{sec:17-ans}
+
+\begin{kaitou}{enshu:17-A1}
+\textbf{仮定の確認}：$0<\hat p<1$かつ$\hat p$は3値をとり定数でないから、弱い較正のロジスティック較正モデル$\logit\Prob(Y=1\mid\hat p)=a+b\,\logit\hat p$の母数$(a,b)$は一意に定まる（\cref{def:17-calib}、\cref{prop:17-modweak}）。
+
+\emph{平均の較正}：$\E[\hat p]=0.4(0.1)+0.2(0.5)+0.4(0.9)=0.50$、$\Prob(Y=1)=0.4(0.2)+0.2(0.5)+0.4(0.8)=0.50$なので\textbf{成り立つ}。
+
+\emph{中程度の較正}：$\hat p=0.1$で$\pi_c(0.1)=0.2\ne0.1$、$\hat p=0.9$で$\pi_c(0.9)=0.8\ne0.9$だから\textbf{成り立たない}。
+
+\emph{弱い較正}：対称性より切片$a^*=0$で、スコア方程式の傾きの成分を$(a,b)=(0,1)$で評価すると、$\eta=\logit\hat p=(-\log 9,\,0,\,\log 9)$より
+\[
+\E[\eta(Y-\hat p)]=0.4(-\log 9)(0.2-0.1)+0.2(0)(0)+0.4(\log 9)(0.8-0.9)=-0.08\log 9<0
+\]
+となる。$b$についてのスコア$g(b)=\E[\eta\{Y-\expit(b\eta)\}]$は$g'(b)=-\E[\eta^2\expit(b\eta)\{1-\expit(b\eta)\}]<0$で狭義減少だから、$g(1)<0$は一意の解$b^*$が$b^*<1$であることを意味する（実際、各点で$\logit\pi_c=b^*\logit\hat p$が成り立つので$b^*=\log 4/\log 9\approx0.631<1$）。したがって弱い較正も\textbf{成り立たない}。予測が両端で過度に極端になっている。
+\end{kaitou}
+
+\begin{kaitou}{enshu:17-A2}
+閾値$p_t=0.20$より、偽陽性1件の害と真陽性1件の利益の比は
+\[
+\frac{p_t}{1-p_t}=\frac{0.20}{0.80}=\frac{1}{4}=0.25.
+\]
+標本版の純便益（\eqref{eq:17-nb-sample}）は次のとおりである。
+\begin{itemize}
+\item モデル：$\widehat{\mathrm{NB}}(0.20)=\dfrac{30}{200}-\dfrac{20}{200}\times\dfrac{1}{4}=0.150-0.025=\mathbf{0.125}$。
+\item 全員治療：$\widehat{\mathrm{NB}}_{\mathrm{all}}(0.20)=\dfrac{40}{200}-\dfrac{160}{200}\times\dfrac{1}{4}=0.200-0.200=\mathbf{0}$。
+\item 誰も治療しない：$\widehat{\mathrm{NB}}_{\mathrm{none}}(0.20)=\mathbf{0}$。
+\end{itemize}
+この閾値（有病率と同じ$0.20$）では、全員治療と誰も治療しないがちょうど並び（$\mathrm{NB}=0$）、モデルは両方より$0.125$高いので、\textbf{この閾値では使う価値がある}（真陽性換算で100人あたり$12.5$人の純増）。なお、これは1標本での点推定なので、実運用では不確かさや較正もあわせて確かめる。
+\end{kaitou}
+
+\begin{kaitou}{enshu:17-A3}
+\textbf{仮定の確認}：各群内の分布$P(X\mid Y=y)$が同じで、$0<\pi_{\mathrm{old}},\pi_{\mathrm{new}}<1$、旧母集団で強い較正が成り立ち$0<p_{\mathrm{old}}(X)<1$だから、\cref{prop:17-shift}（ML1 定理7.22）が使える。
+
+切片のずれ$\delta$は
+\[
+\delta=\log\frac{\pi_{\mathrm{new}}/(1-\pi_{\mathrm{new}})}{\pi_{\mathrm{old}}/(1-\pi_{\mathrm{old}})}
+=\log\frac{0.20/0.80}{0.50/0.50}=\log\frac{1}{4}=-\log 4.
+\]
+元の予測値$p_{\mathrm{old}}=0.80$のオッズは$0.80/0.20=4$だから、補正後のオッズは
+\[
+\frac{p_{\mathrm{new}}}{1-p_{\mathrm{new}}}=4\times\frac{1}{4}=1
+\implies p_{\mathrm{new}}=\mathbf{\frac{1}{2}=0.50}.
+\]
+（検算：$\logit(0.80)-\log 4=\log 4-\log 4=0$で$\expit(0)=1/2$。）
+
+次に、新集団で閾値$p_{\mathrm{new}}=0.50$を使う条件は$\logit p_{\mathrm{new}}\ge0$、すなわち$\logit p_{\mathrm{old}}-\log 4\ge0$であり、$p_{\mathrm{old}}/(1-p_{\mathrm{old}})\ge 4$、すなわち$p_{\mathrm{old}}\ge\mathbf{0.80}$に相当する。
+一方、元のモデルで閾値$p_{\mathrm{old}}=0.50$を使うことは、$\logit p_{\mathrm{old}}=0$だから$\logit p_{\mathrm{new}}=-\log 4$、すなわち$p_{\mathrm{new}}/(1-p_{\mathrm{new}})=1/4$より
+\[
+p_{\mathrm{new}}=\mathbf{\frac{1}{5}=0.20}
+\]
+を閾値にすることに相当する。有病率が下がったのに元の$0.50$のまま使うと、意図せず低い閾値（$0.20$）で治療することになる。
+\end{kaitou}
+
+\begin{kaitou}{enshu:17-B1}
+\textbf{道具の選択}：弱い較正を母集団の対数尤度の最大点（カルバック・ライブラー情報量の最小化）として特徴づけ、スコア方程式の零点とヘッセ行列の負定値性を確かめる。$0<\hat p<1$かつ$\hat p$は3値をとり定数でない。$\eta=\logit\hat p=(-\log 4,\,0,\,\log 4)$とおく。
+
+(a) $\E[\hat p]=0.25(0.2)+0.50(0.5)+0.25(0.8)=0.05+0.25+0.20=0.50$、$\E[Y]=0.25(0.3)+0.50(0.4)+0.25(0.9)=0.075+0.20+0.225=0.50$だから、平均の較正が成り立つ。
+
+(b) 期待対数尤度は$\ell(a,b)=\E[Y(a+b\eta)-\log(1+e^{a+b\eta})]$である。$\eta$は有限個の値しかとらないので和の微分になり、スコア方程式は
+\[
+\frac{\partial\ell}{\partial a}=\E\bigl[Y-\expit(a+b\eta)\bigr]=0,\qquad
+\frac{\partial\ell}{\partial b}=\E\bigl[\eta\{Y-\expit(a+b\eta)\}\bigr]=0.
+\]
+$(a,b)=(0,1)$では$\expit(a+b\eta)=\hat p$となる。第1式は(a)より$0.50-0.50=0$。第2式は
+\[
+0.25(-\log 4)(0.3-0.2)+0.50(0)(0.4-0.5)+0.25(\log 4)(0.9-0.8)
+=0.025(-\log 4+\log 4)=0
+\]
+となり、両式とも$(0,1)$で成り立つ。
+
+(c) 2階導関数は$v(a,b)=\expit(a+b\eta)\{1-\expit(a+b\eta)\}>0$とおいて、ヘッセ行列
+\[
+H(a,b)=-\E\bigl[v(a,b)\,(1,\eta)\transp(1,\eta)\bigr]
+\]
+である。任意の非零ベクトル$u=(u_1,u_2)\transp\in\R^2$に対して
+\[
+u\transp H(a,b)u=-\E\bigl[v(a,b)(u_1+u_2\eta)^2\bigr]\le0.
+\]
+$v(a,b)>0$はすべての点（3点すべて正の確率）で成り立つから、等号が成り立つには3点すべてで$u_1+u_2\eta=0$でなければならない。しかし$\eta$は$-\log 4,0,\log 4$と相異なる3値をとる（定数でない）ので、$u_1=u_2=0$となる。したがって$H(a,b)$はすべての$(a,b)\in\R^2$で負定値であり、$\ell(a,b)$は狭義凹である。よって停留点$(0,1)$は大域的かつ一意の最大点である。一方、$\pi_c(\hat p)=(0.3,0.4,0.9)\ne(0.2,0.5,0.8)=\hat p$だから中程度の較正は成り立たない。
+\end{kaitou}
+
+\begin{kaitou}{enshu:17-B2}
+\textbf{道具の選択}：同じ予測値$0.6$をとる第2・第3層をまとめて$\pi_c(\hat p)=\E[Y\mid\hat p]$を計算し、ML1 定理7.10 の3項分解と照合する。
+
+まず直接計算する（各層で$\E[(Y-\hat p)^2\mid\text{層}]=\pi(1-\hat p)^2+(1-\pi)\hat p^2$）：
+\begin{itemize}
+\item 第1層（$w=0.50,\pi=0.1,\hat p=0.2$）：$0.1(0.64)+0.9(0.04)=0.064+0.036=0.100$。
+\item 第2層（$w=0.25,\pi=0.4,\hat p=0.6$）：$0.4(0.16)+0.6(0.36)=0.064+0.216=0.280$。
+\item 第3層（$w=0.25,\pi=0.8,\hat p=0.6$）：$0.8(0.16)+0.2(0.36)=0.128+0.072=0.200$。
+\end{itemize}
+したがって$\mathrm{BS}=0.50(0.100)+0.25(0.280)+0.25(0.200)=0.050+0.070+0.050=\mathbf{0.1700}$。
+
+次に$\hat p$の値ごとにまとめる：
+\begin{itemize}
+\item $\hat p=0.2$（確率$0.50$）：$\pi_c(0.2)=0.1$。
+\item $\hat p=0.6$（確率$0.25+0.25=0.50$）：$\pi_c(0.6)=\dfrac{0.25(0.4)+0.25(0.8)}{0.50}=\mathbf{0.6}$。
+\end{itemize}
+全体の有病率は$\bar\pi=0.50(0.1)+0.50(0.6)=0.35$。各成分は
+\begin{align*}
+\mathrm{CAL}&=0.50(0.2-0.1)^2+0.50(0.6-0.6)^2=\mathbf{0.0050},\\
+\mathrm{REF}&=0.50(0.1\times0.9)+0.50(0.6\times0.4)=0.0450+0.1200=\mathbf{0.1650},\\
+\mathrm{UNC}&=0.35\times0.65=\mathbf{0.2275},\\
+\mathrm{RES}&=0.50(0.1-0.35)^2+0.50(0.6-0.35)^2=0.50(0.0625+0.0625)=\mathbf{0.0625}.
+\end{align*}
+確認：$\mathrm{CAL}+\mathrm{REF}=0.0050+0.1650=0.1700=\mathrm{BS}$、$\mathrm{CAL}-\mathrm{RES}+\mathrm{UNC}=0.0050-0.0625+0.2275=0.1700=\mathrm{BS}$。
+
+$\hat p$を$\pi_c(\hat p)$に置き換えると、$\sigma(\pi_c(\hat p))=\sigma(\hat p)$（$0.1$と$0.6$の2値）なので$\pi_c$は変わらず、$\mathrm{CAL}$だけが$0.0050$から$\mathbf{0}$に減る。$\mathrm{REF}=0.1650$、$\mathrm{RES}=0.0625$、$\mathrm{UNC}=0.2275$は変わらず、$\mathrm{BS}$は$0.1650$になる（第2層と第3層を区別しない粗さは$\mathrm{REF}$の中に残る）。
+\end{kaitou}
+
+\begin{kaitou}{enshu:17-B3}
+\textbf{道具の選択}：固定デザインで$\varepsilon$が平均0・共分散$\sigma^2 I_n$、$\varepsilon'$が$\varepsilon$と無相関で同じ1次・2次の積率をもつので、\cref{thm:17-optimism}（ML1 定理2.13の$\lambda=0$）とML1 命題6.17を使う。
+
+$p=4$、$n=20$、$\sigma^2=1$のとき、楽観の期待値は
+\[
+\frac{2\sigma^2 p}{n}=\frac{2\times1\times4}{20}=0.40.
+\]
+したがって$\mathrm{Err}_{\mathrm{in}}$の不偏推定量は
+\[
+T+\frac{2\sigma^2 p}{n}=0.80+0.40=\mathbf{1.20}.
+\]
+（$C_p$に換算すると$20\times0.80/1-20+2\times4=16-20+8=4$。）
+
+変数を2個追加して$p=6$（階数6）にすると、楽観は$2\times1\times6/20=0.60$になり、推定量は$T_6+0.60$。これが$1.20$未満になる条件は
+\[
+T_6+0.60<1.20\iff T_6<\mathbf{0.60}
+\]
+である（残差平方和の減少が$20\times0.20=4=2\sigma^2\Delta p$を上回る必要がある）。ただし、これは\textbf{あらかじめ固定した}2つのモデルを比べる話であり、候補から選んだ後の$T_6$に使うと楽観が残る（ML1 定理6.14）。
+
+モデルが誤特定されている（$\mu\notin\operatorname{col}(\mathbf X)$）ときも、$2\sigma^2 p/n$の等式は\textbf{成り立つ}。なぜなら、\cref{thm:17-optimism}の導出で、偏りの項$\norm{(I_n-H_{\mathrm{hat}})\mu}^2/n$は訓練誤差$\E T$と予測誤差$\mathrm{Err}_{\mathrm{in}}$の両方に同じ形で入り、差をとると相殺するからである。
+\end{kaitou}
+
+\begin{kaitou}{enshu:17-B4}
+\textbf{道具の選択}：結果$Y$と独立な連続変数の順位は一様ランダムな置換になる。
+
+(a) $n_1=n_0=1$では、各変数$X_j$について陽性の値が陰性の値を上回る確率が$1/2$、下回る確率が$1/2$なので、$\widehat{\mathrm{AUC}}_j\iid\mathrm{Ber}(1/2)$である。よって最大値が$0$になるのは全$M$個が$0$のとき（確率$2^{-M}$）だけであり、
+\[
+\E\Bigl[\max_{1\le j\le M}\widehat{\mathrm{AUC}}_j\Bigr]=1-2^{-M}.
+\]
+
+(b) 選ばれた変数$\hat\jmath$は訓練標本だけで決まり、新しい検証標本$(X^{\mathrm{new}},Y^{\mathrm{new}})$とは独立である。しかも各$X_j$はもともと$Y$と独立だから、条件つき分布でも$X_{\hat\jmath}^{\mathrm{new}}\indep Y^{\mathrm{new}}$である。したがって新しい標本でのAUCの期待値は$\mathbf{1/2}$である。
+
+(c) 楽観は$(1-2^{-M})-1/2=1/2-2^{-M}$であり、$M\to\infty$で$\mathbf{1/2}$（経験AUCの最大値$1$と真のAUC $1/2$の差）に近づく。
+
+次に$n_1=n_0=2$、$M=2$を数え上げる。4人のうち陽性2人の位置の選び方は$\binom{4}{2}=6$通りあり、すべて等確率である。各配置のAUC（陽性が陰性を上回る組の数を$4$で割った値）を並べると次のとおり（昇順の順位を$1,2,3,4$とする）。
+\begin{center}\small
+\begin{tabular}{@{}ccc@{}}
+\toprule
+陽性の順位 & 勝つ組数 & $\widehat{\mathrm{AUC}}_j$\\
+\midrule
+$(1,2)$ & $0$ & $0$\\
+$(1,3)$ & $1$ & $1/4$\\
+$(1,4),(2,3)$ & $2$ & $2/4$\\
+$(2,4)$ & $3$ & $3/4$\\
+$(3,4)$ & $4$ & $1$\\
+\bottomrule
+\end{tabular}
+\end{center}
+したがって1変数での確率分布は$(0,1/4,2/4,3/4,1)$に対して$(1,1,2,1,1)/6$である。独立な2変数の組$36$通りについて$\max(\widehat{\mathrm{AUC}}_1,\widehat{\mathrm{AUC}}_2)$を数えると、
+\begin{itemize}
+\item 最大が$0$：$1^2=1$通り。
+\item 最大が$1/4$：$2^2-1^2=3$通り。
+\item 最大が$2/4$：$4^2-2^2=12$通り。
+\item 最大が$3/4$：$5^2-4^2=9$通り。
+\item 最大が$1$：$6^2-5^2=11$通り。
+\end{itemize}
+（合計$1+3+12+9+11=36$通り。）よって期待値は
+\[
+\E\bigl[\max(\widehat{\mathrm{AUC}}_1,\widehat{\mathrm{AUC}}_2)\bigr]
+=\frac{0\cdot1+1\cdot3+2\cdot12+3\cdot9+4\cdot11}{4\times36}
+=\frac{98}{144}=\mathbf{\frac{49}{72}\approx0.6806}.
+\]
+真の値$0.50$より約$0.181$高く見える（検算：$\mathrm{check\_ch17.py}$で全36通りの平均と一致）。
+\end{kaitou}
+
+\begin{kaitou}{enshu:17-C1}
+\textbf{方針}：$\mathrm{NB}(d_{\hat p};p_t)$の式で$\pi_c(\hat p)$を$\hat p+\{\pi_c(\hat p)-\hat p\}$に分解し、$\hat p$の項が非負であることを使ったうえで、残り$\E[d_{\hat p}\{\pi_c(\hat p)-\hat p\}]$を$L^1$ノルムとコーシー・シュワルツの不等式で下から押さえる。「全員治療」との差も同じ分解をする。
+
+\textbf{証明}：すべての確率変数は$[0,1]$に値をとるので以下の期待値はすべて有限である。$d=d_{\hat p}(X)=\ind\{\hat p\ge p_t\}$とおき、$\pi_c=\pi_c(\hat p)=\E[Y\mid\hat p]$とする。$d$は$\sigma(\hat p)$-可測なので、塔性と取り出しの性質から
+\[
+\mathrm{NB}(d;p_t)=\E\Bigl[d\Bigl(Y-(1-Y)\frac{p_t}{1-p_t}\Bigr)\Bigr]
+=\E\Bigl[d\frac{\pi_c-p_t}{1-p_t}\Bigr]
+=\E\Bigl[d\frac{\hat p-p_t}{1-p_t}\Bigr]+\E\Bigl[d\frac{\pi_c-\hat p}{1-p_t}\Bigr].
+\]
+第1項は、$d=1$のとき$\hat p-p_t\ge0$、$d=0$のとき$0$だから常に非負である。第2項については$0\le d\le1$と三角不等式から
+\[
+\E\bigl[d(\pi_c-\hat p)\bigr]\ge-\E\bigl[d\abs{\pi_c-\hat p}\bigr]\ge-\E\abs{\hat p-\pi_c}.
+\]
+したがって
+\begin{equation}\label{eq:17-c1-none}
+\mathrm{NB}(d;p_t)\ge -\frac{\E\abs{\hat p-\pi_c}}{1-p_t}.
+\end{equation}
+同様に、全員治療の純便益$\mathrm{NB}_{\mathrm{all}}(p_t)=\E[(\pi_c-p_t)/(1-p_t)]$を引くと、$1-d=\ind\{\hat p<p_t\}\in\{0,1\}$より
+\[
+\mathrm{NB}(d;p_t)-\mathrm{NB}_{\mathrm{all}}(p_t)
+=\E\Bigl[(1-d)\frac{p_t-\pi_c}{1-p_t}\Bigr]
+=\E\Bigl[(1-d)\frac{p_t-\hat p}{1-p_t}\Bigr]+\E\Bigl[(1-d)\frac{\hat p-\pi_c}{1-p_t}\Bigr].
+\]
+第1項は$1-d=1$のとき$p_t-\hat p>0$より非負であり、第2項は$\E[(1-d)(\hat p-\pi_c)]\ge-\E\abs{\hat p-\pi_c}$であるから、
+\begin{equation}\label{eq:17-c1-all}
+\mathrm{NB}(d;p_t)\ge\mathrm{NB}_{\mathrm{all}}(p_t)-\frac{\E\abs{\hat p-\pi_c}}{1-p_t}.
+\end{equation}
+\eqref{eq:17-c1-none}と\eqref{eq:17-c1-all}を合わせると
+\[
+\mathrm{NB}(d;p_t)\ge\max\{0,\mathrm{NB}_{\mathrm{all}}(p_t)\}-\frac{\E\abs{\hat p-\pi_c}}{1-p_t}
+\]
+が得られる（$L^1$較正誤差による強い下界）。さらにコーシー・シュワルツの不等式（$\E\abs{Z}\le\sqrt{\E[Z^2]}$）を$Z=\hat p-\pi_c$に適用すると$\E\abs{\hat p-\pi_c}\le\sqrt{\mathrm{CAL}(\hat p)}$となり、求める下界
+\[
+\mathrm{NB}(d;p_t)\ge\max\{0,\mathrm{NB}_{\mathrm{all}}(p_t)\}-\frac{\sqrt{\mathrm{CAL}(\hat p)}}{1-p_t}
+\]
+が従う。$\mathrm{CAL}(\hat p)=0$（中程度の較正）のときは$\mathrm{NB}(d;p_t)\ge\max\{0,\mathrm{NB}_{\mathrm{all}}(p_t)\}$（\cref{cor:17-mod-nb}）に戻る。
+
+\textbf{等号成立の例}：任意の$p_t\in(0,1)$と$0<\delta\le p_t$を選び、予測確率を定数$\hat p\equiv p_t$、真の確率を定数$\pi_c\equiv p_t-\delta\in[0,p_t)$とする。すると$\mathrm{CAL}(\hat p)=\delta^2>0$で$\sqrt{\mathrm{CAL}(\hat p)}=\delta$。規則$d=\ind\{\hat p\ge p_t\}\equiv1$（全員治療）なので
+\[
+\mathrm{NB}(d;p_t)=\mathrm{NB}_{\mathrm{all}}(p_t)=-\frac{\delta}{1-p_t}<0,\qquad
+\max\{0,\mathrm{NB}_{\mathrm{all}}(p_t)\}=0.
+\]
+したがって右辺は$0-\delta/(1-p_t)=-\delta/(1-p_t)$となり、左辺と厳密に一致する。\quad$\square$
+\par\emph{採点}：塔性と分解2点、$0$と$\mathrm{NB}_{\mathrm{all}}$の両側の$L^1$評価3点、コーシー・シュワルツと$\mathrm{CAL}=0$の確認2点、等号成立の例（$\mathrm{CAL}>0$と全条件の確認）3点。
+\end{kaitou}
+
+\begin{kaitou}{enshu:17-C2}
+\textbf{方針}：$\hat\beta\sim\Normal(\beta,v)$（$v=\sigma^2/S_{xx}>0$）の分布と、独立な新データの条件つきモーメントから較正傾きと縮小係数を直接計算する。発散は$0$の近傍での密度の下界による。
+
+(a) $\hat\beta$を与えた条件つき分布でも$(X^{\mathrm{new}},\varepsilon^{\mathrm{new}})$は訓練データと独立である。$\E[X^{\mathrm{new}}]=0$、$\E[\varepsilon^{\mathrm{new}}\mid X^{\mathrm{new}}]=0$より、$\E[\hat Y^{\mathrm{new}}\mid\hat\beta]=0$、$\E[Y^{\mathrm{new}}\mid\hat\beta]=0$。$V_X=\Var(X^{\mathrm{new}})\in(0,\infty)$とおくと、$\hat\beta\ne0$のとき
+\[
+\Cov(Y^{\mathrm{new}},\hat Y^{\mathrm{new}}\mid\hat\beta)=\beta\hat\beta V_X,\qquad
+\Var(\hat Y^{\mathrm{new}}\mid\hat\beta)=\hat\beta^2 V_X>0.
+\]
+よって母集団の線形較正傾きと切片は
+\[
+b(\hat\beta)=\frac{\Cov(Y^{\mathrm{new}},\hat Y^{\mathrm{new}}\mid\hat\beta)}{\Var(\hat Y^{\mathrm{new}}\mid\hat\beta)}=\mathbf{\frac{\beta}{\hat\beta}},\qquad
+a(\hat\beta)=\E[Y^{\mathrm{new}}\mid\hat\beta]-b(\hat\beta)\E[\hat Y^{\mathrm{new}}\mid\hat\beta]=\mathbf{0}.
+\]
+（$\hat\beta=0$の事象は確率$0$なので、a.s.で定義される。）
+
+(b) $\hat\beta\sim\Normal(\beta,v)$（$v>0$）の密度は$f(t)=(2\pi v)^{-1/2}\exp\{-(t-\beta)^2/(2v)\}$で、連続かつ$t=0$で正の値$f(0)>0$をとる。したがって$\delta>0$を十分小さく選べば、$t\in(0,\delta]$で$f(t)\ge f(0)/2>0$となる。$\beta\ne0$より
+\[
+\E\abs{b(\hat\beta)}\ge\int_0^\delta\frac{\abs\beta}{t}f(t)\,\dd t
+\ge\frac{\abs\beta f(0)}{2}\int_0^\delta\frac{\dd t}{t}=+\infty.
+\]
+よって$\E[\abs{b(\hat\beta)}]=\infty$であり、$b(\hat\beta)$の期待値は存在しない。
+
+(c) 訓練データと新データの独立性、$\E[\varepsilon^{\mathrm{new}}\mid X^{\mathrm{new}}]=0$より、
+\begin{align*}
+L(s)=\E\bigl[(Y^{\mathrm{new}}-s\hat\beta X^{\mathrm{new}})^2\bigr]
+&=\E\bigl[(\beta-s\hat\beta)^2(X^{\mathrm{new}})^2\bigr]+\E\bigl[(\varepsilon^{\mathrm{new}})^2\bigr]\\
+&=V_X\,\E\bigl[(\beta-s\hat\beta)^2\bigr]+\E\bigl[(\varepsilon^{\mathrm{new}})^2\bigr]\\
+&=V_X\bigl(\beta^2-2s\beta\E[\hat\beta]+s^2\E[\hat\beta^2]\bigr)+\E\bigl[(\varepsilon^{\mathrm{new}})^2\bigr].
+\end{align*}
+$\E[\hat\beta]=\beta$、$\E[\hat\beta^2]=\beta^2+v>0$（$v=\sigma^2/S_{xx}>0$）であり、$s$の2次係数$V_X(\beta^2+v)$は正だから、$L(s)$は
+\[
+s^*=\frac{\beta^2}{\beta^2+v}=\frac{\beta^2}{\beta^2+\sigma^2/S_{xx}}
+\]
+で一意に最小になる。$\beta\ne0$かつ$v>0$より$0<s^*<1$である（$s^*$は\cref{prop:17-shrink}と同じ）。
+
+$s^*$を非中心度$\lambda=\beta^2 S_{xx}/\sigma^2$で書くと$s^*=\lambda/(\lambda+1)=1-1/(\lambda+1)$となる。一方、検定統計量$F=\hat\beta^2 S_{xx}/\sigma^2$は自由度1・非中心度$\lambda$の非心$\chi^2$分布に従い、$\E[F]=\lambda+1$である。したがって、$\lambda$が大きいときは$F/(\lambda+1)\approx1$で、$1-1/F$は$s^*=1-1/(\lambda+1)$の近似になる（なお、$F$は0の近くに正の密度をもつので、小さい$\lambda$では$1-1/F$は負になりうるし期待値も発散するため、実務では$0$で切り詰めるか正則化を使う）。\quad$\square$
+\par\emph{採点}：(a)の独立性と傾き・切片の導出3点、(b)の$0$近傍評価による発散の証明3点、(c)の2次式最小化と$0<s^*<1$の証明2点、$F$によるプラグイン近似の説明と注意点2点。
+\end{kaitou}
+
+\noindent\textbf{\cref{enshu:17-D1}（D）}\quad
+\emph{既知}：図の4層集団（有病率$0.245$）では、モデルP・Q・Rはいずれも4層を同じ順に並べるためAUCはすべて等しく約$0.790$である。にもかかわらず較正と決定曲線は大きく異なる。
+\begin{itemize}
+\item \textbf{モデルP}（中程度に較正）：\cref{cor:17-mod-nb}より、どの閾値$p_t\in(0,1)$でも$\mathrm{NB}$が$\max(0,\mathrm{NB}_{\mathrm{all}})$を下回らない。図のすべての閾値域で、全員治療・誰も治療しないより優れている。
+\item \textbf{モデルQ}（過大予測）：低リスク層から高リスク層まで一律に高めの確率を出しているため、$p_t$が高くなると（たとえば$p_t=0.50$や$0.70$）、実際には閾値未満のリスクしかもたない層（真のリスク$0.35$や$0.65$）を「閾値以上」と判定して治療してしまう。その結果、偽陽性の害が真陽性の利益を上回り、$\mathrm{NB}$が$0$を下回る（$p_t=0.50$では$\mathrm{NB}_Q=0.185-0.215\times1=-0.030<0$）。逆に、たまたま過大予測の境界が真のリスクの境界と一致する閾値域（たとえば$p_t=0.20$ではP・Qとも第3・第4層を治療）ではPと同じ純便益になる。
+\item \textbf{モデルR}（過小分散・傾きが緩すぎる）：予測値が$[0.18,0.35]$の狭い範囲に張り付いている。そのため$p_t>0.35$では誰も治療しない規則と同じになり$\mathrm{NB}=0$、$p_t\le0.18$では全員治療と同じになる。高リスクの人を適切に拾い上げて治療する機会を逃している。
+\end{itemize}
+\emph{1枚の較正プロットだけでは足りない情報}：(1) 平滑化の幅を変えた較正曲線と各点の不確かさ（信頼帯）、(2) 標本数・イベント数と予測確率の分布（どの閾値域にデータが集まっているか）、(3) 内部検証が選択手順を含めて行われたか（楽観が残っていないか）、(4) 使う予定の病院・集団での外部検証（症例構成と測定定義の差）。
+\emph{最初の一手}：開発データとは別の集団（可能なら別施設または将来の期間）を検証コホートと定め、モデルを固定したうえで、(i) 複数の平滑化幅での較正曲線・較正切片・較正傾き、(ii) 想定する臨床閾値域$p_t$での決定曲線とブートストラップ信頼区間、(iii) 必要に応じて切片のみ／切片と傾きの再較正後の性能、を事前に計画して評価する。
+
 % ===== 99_bib.tex =====
 \backmatter
 \renewcommand{\bibname}{参考文献}
@@ -3066,6 +4047,58 @@ Bivariate analysis of sensitivity and specificity produces informative summary m
 \bibitem{chu_cole2006} Haitao Chu, Stephen R. Cole.
 Bivariate meta-analysis of sensitivity and specificity with sparse data: a generalized linear mixed model approach.
 \textit{Journal of Clinical Epidemiology}, 59(12), 1331--1332, 2006.
+
+% 第17章で足した文献（確認日 2027-01-01）。すべてR2。
+% vancalster2016：PubMed（PMID 26772608）と DOI（10.1016/j.jclinepi.2015.12.005 / Semantic Scholar）。
+% vickers2006：PubMed（PMID 17099194 / PMC2577036）と DOI（10.1177/0272989X06295361）。
+% steyerberg2019：Springer DOI（10.1007/978-3-030-16399-0）と Erasmus 大学リポジトリ（eur.nl）。ISBN 978-3-030-16398-3。
+% riley2020：PubMed（PMID 32188600）と BMJ / DOI（10.1136/bmj.m441）。
+% collins2015：PubMed（PMID 25560714）とユトレヒト大学リポジトリ（uu.nl / DOI 10.7326/M14-0697）。
+% vanhouwelingen2007：DOI（10.1111/j.1467-9469.2006.00529.x）と RePEc 書誌。
+% rizopoulos2011：PubMed（PMID 21306352）と DOI（10.1111/j.1541-0420.2010.01546.x）。
+% brier1950：AMS（ametsoc.org）と DOI（10.1175/1520-0493(1950)078<0001:VOFEIT>2.0.CO;2 / Semantic Scholar）。
+% murphy1973：DOI（10.1175/1520-0450(1973)012<0595:ANVPOT>2.0.CO;2）と Semantic Scholar。
+% efron1986：Taylor & Francis（DOI 10.1080/01621459.1986.10478291）とワシントン大学（washington.edu）掲載書誌。
+
+\bibitem{brier1950} Glenn W. Brier.
+Verification of forecasts expressed in terms of probability.
+\textit{Monthly Weather Review}, 78(1), 1--3, 1950.
+
+\bibitem{murphy1973} Allan H. Murphy.
+A new vector partition of the probability score.
+\textit{Journal of Applied Meteorology}, 12(4), 595--600, 1973.
+
+\bibitem{efron1986} Bradley Efron.
+How biased is the apparent error rate of a prediction rule?
+\textit{Journal of the American Statistical Association}, 81(394), 461--470, 1986.
+
+\bibitem{vickers2006} Andrew J. Vickers, Elena B. Elkin.
+Decision curve analysis: a novel method for evaluating prediction models.
+\textit{Medical Decision Making}, 26(6), 565--574, 2006.
+
+\bibitem{vanhouwelingen2007} Hans C. van Houwelingen.
+Dynamic prediction by landmarking in event history analysis.
+\textit{Scandinavian Journal of Statistics}, 34(1), 70--85, 2007.
+
+\bibitem{rizopoulos2011} Dimitris Rizopoulos.
+Dynamic predictions and prospective accuracy in joint models for longitudinal and time-to-event data.
+\textit{Biometrics}, 67(3), 819--829, 2011.
+
+\bibitem{collins2015} Gary S. Collins, Johannes B. Reitsma, Douglas G. Altman, Karel G. M. Moons.
+Transparent reporting of a multivariable prediction model for individual prognosis or diagnosis (TRIPOD): the TRIPOD statement.
+\textit{Annals of Internal Medicine}, 162(1), 55--63, 2015.
+
+\bibitem{vancalster2016} Ben Van Calster, Daan Nieboer, Yvonne Vergouwe, Bavo De Cock, Michael J. Pencina, Ewout W. Steyerberg.
+A calibration hierarchy for risk models was defined: from utopia to empirical data.
+\textit{Journal of Clinical Epidemiology}, 74, 167--176, 2016.
+
+\bibitem{steyerberg2019} Ewout W. Steyerberg.
+\textit{Clinical Prediction Models: A Practical Approach to Development, Validation, and Updating}.
+2nd ed., Springer, 2019.
+
+\bibitem{riley2020} Richard D. Riley, Joie Ensor, Kym I. E. Snell, Frank E. Harrell Jr., Glen P. Martin, Johannes B. Reitsma, Karel G. M. Moons, Gary S. Collins, Maarten van Smeden.
+Calculating the sample size required for developing a clinical prediction model.
+\textit{BMJ}, 368:m441, 2020.
 \end{thebibliography}
 
 \end{document}

@@ -203,8 +203,7 @@ def run_separatrix():
     zero = np.where((np.abs(phi_wrap[:-1]) < 0.5) & (phi_wrap[:-1] * phi_wrap[1:] <= 0.0))[0]
     zero = zero[(zero > 100) & (zero < len(ps) - 100)]
     for k in (zero[0], zero[-1], zero[-2]):
-        j = k + 40
-        ax[1].annotate("", xy=(phi_wrap[j], ps[j]), xytext=(phi_wrap[k - 40], ps[k - 40]),
+        ax[1].annotate("", xy=(phi_wrap[k + 10], ps[k + 10]), xytext=(phi_wrap[k - 10], ps[k - 10]),
                        arrowprops=dict(arrowstyle="-|>", color="black", lw=1.2, mutation_scale=14))
     pg = np.linspace(-np.pi, np.pi, 300)
     ax[1].plot(pg, 2.0 * np.sqrt(1.0) * np.cos(0.5 * pg), color="gray", ls="--", lw=1.0, label="初期セパラトリクス ($g=1$)")
