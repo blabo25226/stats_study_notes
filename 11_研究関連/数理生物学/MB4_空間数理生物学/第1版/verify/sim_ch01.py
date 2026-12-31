@@ -12,9 +12,22 @@
 二乗平均は厳密値から4標準誤差以内（標本二乗の標準誤差）。
 時間倍増時の比は短時間 [3.85,4.15]、長時間 [1.9,2.2]。
 条件が1つでも破れたら、結果を出力したあと非0終了する。
+
+以下は実行後に書き足した確認で、合否の判定には使わない。
+(a) 理論値との差を標準誤差で割った値の最大を max_z に出力する
+    （|推定値-理論値|/SE。偏りありの分散は離散理論と極限の両方）。
+    設計書 §8.2 の3標準誤差と照合する。
+(b) 分解能（品質基準 §7.3）: SE/|理論値| の最大を max_rel_se に出力する。
+    目安は 0.02 以下。
+(c) シードは連番 14901,14902,14903 のままで、SeedSequence.spawn は
+    使っていない（本文の数値を変えないため）。Python と NumPy の版は
+    出力の versions に記録する。
+(d) 分散の離散理論値 1-.04h^2 と極限 1 の差は SE より小さいので、
+    この比較は有限格子の補正項を見分けない。
 """
 import json
 import math
+import platform
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
@@ -97,5 +110,16 @@ if __name__ == "__main__":
     ratios = [a / b for a, b in zip(errors, errors[1:])]
     passed = all(batch["passed"] for batch in batches)
     passed &= all(3.8 <= ratio <= 4.2 for ratio in ratios)
-    print(json.dumps(dict(batches=batches, errors=errors, ratios=ratios, passed=passed)))
+    pairs = []  # (推定値, SE, 理論値)。事後の確認用で、判定には使わない。
+    for batch in batches:
+        for h, row, control in zip(STEPS, batch["walks"], batch["controls"]):
+            pairs.append((row[0], row[1], .2))
+            pairs += [(row[2], row[3], 1 - .04 * h**2), (row[2], row[3], 1)]
+            pairs.append((control[0], control[1], h))
+        pairs += [(row[0], row[1], row[2]) for row in batch["telegraph"]]
+    max_z = max(abs(estimate - target) / se for estimate, se, target in pairs)
+    max_rel_se = max(se / abs(target) for _, se, target in pairs)
+    versions = dict(python=platform.python_version(), numpy=np.__version__)
+    print(json.dumps(dict(batches=batches, errors=errors, ratios=ratios, passed=passed,
+                          max_z=max_z, max_rel_se=max_rel_se, versions=versions)))
     raise SystemExit(0 if passed else 1)

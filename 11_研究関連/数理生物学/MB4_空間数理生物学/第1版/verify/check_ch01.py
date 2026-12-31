@@ -73,5 +73,71 @@ for t in (.01, .25, 2.0, 20.0):
 assert Q(1, 4)*2*Q(1, 2) == Q(1, 4)  # A3: 2 epsilon h^2 at h=1/2
 assert Q(1, 4)/Q(1, 2) == Q(1, 2)  # A3: average speed
 assert [4 - ratio**2 for ratio in (4, 2, 1)] == [-12, 0, 3]  # B3
-print("PASS: binomial/parity, biased moments, finite stationary vectors, walls, eigenvalues, telegraph quadrature")
+# 表の alpha=1/4 の行。格子の定常比は厳密には D^{-1/2} でなく、細かくすると近づく。
+previous = None
+for cells in (100, 200, 400):
+    h = 1 / cells
+    ratio = np.prod([(1 + j*h + .25*h) / (1 + j*h + .75*h) for j in range(cells)])
+    error = abs(ratio - 2**-.5)
+    assert previous is None or 3.9 < previous / error < 4.1
+    previous = error
+assert previous < 1e-5  # 中点則と同じく2次で近づく
+
+# 定理1.5 の上界と例1.6。u0=1+cos x では K_4=1、波の振幅は (cos h)^k と exp(-Dt)。
+for D in (.25, 1.0, 3.0):
+    for h in (.5, .25, .125):
+        tau = h*h / (2*D)
+        for k in range(1, int(2.0 / tau) + 1):
+            error = abs(np.cos(h)**k - exp(-D*k*tau))
+            assert error <= 2.0 * (D*h*h/12 + D*D*tau/2)
+    h = .01
+    k = round(1.0 / (h*h / (2*D)))
+    t = k * h*h / (2*D)
+    exponent = k*np.log(np.cos(h)) + D*t
+    assert isclose(exponent, -D*t*h*h/6, rel_tol=1e-3)
+
+# 2点の定常割合（D=1,2）: 出発点・中点・到着点で左の割合は 2/3, 1/2, 1/3。
+for rates, left in (((1, 2), Q(2, 3)), ((Q(3, 2), Q(3, 2)), Q(1, 2)), ((2, 1), Q(1, 3))):
+    assert rates[1] / Q(rates[0] + rates[1]) == left
+
+# 演習1.8: 3状態の定常確率。辺の正味流束ゼロと全状態の収支を分数で確認。
+coefficient = lambda x: 1 + x
+for alpha, expected in ((Q(0), (6, 3, 2)), (Q(1, 2), (1, 1, 1)), (Q(1), (1, 2, 3))):
+    q = [Q(v, sum(expected)) for v in expected]
+    flux = [coefficient(i + alpha) * q[i] - coefficient(i + 1 - alpha) * q[i+1]
+            for i in (0, 1)]
+    assert flux == [0, 0] and sum(q) == 1
+
+# 演習1.4: 最悪の定数列で誤差は h^2(1+3 k tau)、k tau=2 で 7h^2。
+for h in (Q(1, 2), Q(1, 4)):
+    tau, error = h*h, h*h
+    for _ in range(int(2 / tau)):
+        error += tau * 3*h*h
+    assert error == 7*h*h
+
+# 例題1.2: 3セルの質量（反射と吸収）を1歩後と2歩後で確認。
+def step_cells(cells, reflect):
+    new = [Q(0)] * len(cells)
+    for j, value in enumerate(cells):
+        for k in (j - 1, j + 1):
+            if 0 <= k < len(cells):
+                new[k] += value / 2
+            elif reflect:
+                new[j] += value / 2
+    return new
+
+start = [Q(0), Q(1), Q(0)]
+for reflect, second in ((True, [Q(1, 4), Q(1, 2), Q(1, 4)]), (False, [Q(0), Q(1, 2), Q(0)])):
+    first = step_cells(start, reflect)
+    assert first == [Q(1, 2), 0, Q(1, 2)]
+    assert step_cells(first, reflect) == second
+
+# 同じ D=2 をもつ (s,lambda)=(2,1),(4,4) の t^2 の係数は 4 と 16。
+for s, lam, coefficient2 in ((2, 1, 4), (4, 4, 16)):
+    D = s*s / (2*lam)
+    t = 1e-4
+    msd = 2*D*t + D/lam*np.expm1(-2*lam*t)
+    assert D == 2 and isclose(msd / t**2, coefficient2, rel_tol=1e-3)
+
+print("PASS: binomial/parity, biased moments, finite stationary vectors, walls, eigenvalues, telegraph quadrature, error bound, stationary ratios, exercise values")
 

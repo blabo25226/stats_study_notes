@@ -546,4 +546,17 @@ for din, dout in ((100, 100), (100, 400)):
     ok((close(din * s2, 1) and close(dout * s2, 1)) == (din == dout), "Glorot compromise")
 ok(close(100 * 2 / 500, 0.4) and close(400 * 2 / 500, 1.6), "Glorot numbers 0.4 and 1.6")
 
+# 追加：本文の表の 1.5^50、反例（(H4) を外す）の数値、演習 B2・C2 の数値
+ok(close(1.5 ** 50, 6.4e8, 1e-2), "1.5^50")
+A1_, A2_, A3_ = A_vals(0.9, 3.0)
+ok(abs(A1_ - 3.952) < 1e-3 and abs(A2_ - 3.657) < 1e-3 and abs(A3_ - 3.391) < 1e-3, "A values for beta2=0.9")
+ok(abs(1 / math.sqrt(A2_) - 0.523) < 1e-3 and abs(1 / math.sqrt(A3_) - 0.543) < 1e-3
+   and abs(3 / math.sqrt(A1_) - 1.509) < 1e-3, "terms of Delta* for beta2=0.9")
+ok(abs(0.01 * delta_star(0.9, 3.0) - (-0.0044)) < 1e-4
+   and abs(0.01 * (1 / math.sqrt(A2_) + 1 / math.sqrt(A3_)) - 0.0107) < 1e-4, "per-period candidates 0.0044, 0.0107")
+end0, reg0, _, _ = online("adam", 0.0, 30000, 0.01, 0.0, 0.9, 3.0)
+ok(abs(end0 - (-0.989)) < 1e-3 and abs(reg0 / 30000 - 0.013) < 1e-3, f"beta2=0.9 from 0: {end0}, {reg0 / 30000}")
+ok(abs(0.9 ** 43 - 0.0108) < 1e-4 and abs(0.9 ** 44 - 0.0097) < 1e-4, "0.9^43, 0.9^44")
+ok(close(400 * (1 / 100), 4.0) and close(100 * (1 / 400), 0.25), "C2 (1): 4 and 0.25")
+
 print(f"check_ch03: all {N_CHECK} checks passed")

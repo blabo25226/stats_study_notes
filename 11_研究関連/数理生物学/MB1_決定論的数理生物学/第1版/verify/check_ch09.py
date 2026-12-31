@@ -261,4 +261,51 @@ for e in (0.05, 0.5, 2.0, 10.0):
     ok(y.max() > math.sqrt(3), "C2 max")
     close(y.max(), -y.min(), 1e-5, "C2 sym")
 
+# ---- 定理9.5(a)の b=1, I=a：固有値は 0 と 1-eps ----
+for e in (0.1, 0.5, 0.9):
+    ev = np.sort(np.linalg.eigvals([[1, -1], [e, -e]]).real)
+    close(ev[0], 0, 1e-12, "b=1 zero eig")
+    close(ev[1], 1 - e, 1e-12, "b=1 unstable eig")
+# 図での読み方：傾きの大小であって急さではない例
+ok(1 / 0.8 > 1 - 4 and abs(1 / 0.8) < abs(1 - 4) and 1 - 0.8 + 0.8 * 4 > 0, "slope example")
+# SNIC の平衡点の個数（cos th = 1 + mu）
+th = np.linspace(0, 2 * math.pi, 200001)[:-1] + 1e-3
+for mu, k in [(-0.5, 2), (-1.9, 2), (-3.0, 0)]:
+    g = mu + 1 - np.cos(th)
+    ok(np.sum(np.sign(g) != np.sign(np.roll(g, -1))) == k, f"SNIC count {mu}")
+# 演習9.10(4)：ずらした恒等式と a != 0 の周期解の v の範囲
+for aa in (0.3, -0.5, 0.9):
+    rm, rp = (aa - math.sqrt(12 - 3 * aa * aa)) / 2, (aa + math.sqrt(12 - 3 * aa * aa)) / 2
+    for v0 in np.linspace(-3, 3, 13):
+        close((v0 + aa) * (F(v0) - F(-aa)), (v0 + aa) ** 2 * (3 - aa * aa + aa * v0 - v0 * v0) / 3, 1e-10, "C2 identity")
+    for e in (0.1, 2.0):
+        s = sol(aa, 0, e, 0, [2, 0], 40 / e + 200)
+        T = s.t[-1]
+        y = s.sol(np.linspace(T - 20 / e - 60, T, 400001))[0]
+        ok(y.max() > rp or y.min() < rm, "C2 leaves interval")
+        ok(np.ptp(y) > (math.sqrt(12 - 3 * aa * aa) - 3 * abs(aa)) / 2, "C2 amplitude")
+# 演習9.11の見積もり：sigma=0.1 では発火は数千の時間に1回（オイラー・丸山法、刻み0.05）
+rng = np.random.default_rng(1)
+vv, ww = np.full(100, vs), np.full(100, ws)
+armed = np.ones(100, dtype=bool)
+count = 0
+for _ in range(60000):
+    vv, ww = (vv + (F(vv) - ww) * 0.05 + 0.1 * math.sqrt(0.05) * rng.standard_normal(100),
+              ww + eps * (vv + a - b * ww) * 0.05)
+    armed |= vv < -0.5
+    fire = armed & (vv > 1)
+    count += int(fire.sum())
+    armed &= ~fire
+ok(1000 < 100 * 3000 / max(count, 1) < 20000, f"D1 rate {count}")
+print(f"D1: sigma=0.1 spikes {count}")
+
 print(f"check_ch09: {n_ok} checks passed")
+
+# ---- カナールの展開の第2項（形式計算の確かめ） ----
+import sympy as sp
+
+v_, e_ = sp.symbols("v e")
+g1 = 1 / (1 + v_)
+ok(sp.simplify((v_ - 1) + (1 - v_ ** 2) * g1) == 0, "g1")
+close(float(-(sp.diff(g1, v_) * g1).subs(v_, 1)), 1 / 8, 1e-15, "a1")
+print(f"check_ch09: {n_ok} checks passed (with canard expansion)")

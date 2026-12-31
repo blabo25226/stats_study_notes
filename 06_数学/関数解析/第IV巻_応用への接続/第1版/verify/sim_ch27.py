@@ -113,13 +113,16 @@ import matplotlib.pyplot as plt
 
 matplotlib.rcParams["font.size"] = 9
 z = np.linspace(0, 1, 801)
+# 凡例の日本語を表示するためのフォント（この図だけ）
+matplotlib.rcParams["font.family"] = ["MS Gothic"]
+matplotlib.rcParams["pdf.fonttype"] = 42
 plt.figure(figsize=(5.6, 2.5))
-plt.plot(z, 2 * np.sin(np.pi * z) ** 2, color="0.6", lw=2.5, label=r"Dirichlet (all $t$)")
+plt.plot(z, 2 * np.sin(np.pi * z) ** 2, color="0.6", lw=2.5, label="ディリクレ（全 $t$）")
 for tt, ls in ((0.05, "-"), (0.1, "--")):
     out = 2 * np.sqrt(2) / np.pi * np.ones_like(z, dtype=complex)
     for n in range(2, 201, 2):
         out += 4 / (np.pi * (1 - n**2)) * np.exp(-1j * tt * (n * np.pi) ** 2) * np.sqrt(2) * np.cos(n * np.pi * z)
-    plt.plot(z, np.abs(out) ** 2, ls, lw=1.2, label=rf"Neumann, $t={tt}$")
+    plt.plot(z, np.abs(out) ** 2, ls, lw=1.2, label=rf"ノイマン（$t={tt}$）")
 plt.xlabel("$x$")
 plt.ylabel(r"$|\psi(t,x)|^2$")
 plt.legend(frameon=False, fontsize=8)

@@ -168,7 +168,35 @@ def check_ex_C2():
     print("OK: C2 Rademacher functions verified")
 
 
+def check_c00_counterexample():
+    """c_00 の反例: ∫ 2^{-k} φ_k = 2^{-2k-1}、切り下げ近似の誤差は各点で 2^{-n} 以下"""
+    def phi(k, t):
+        lo, hi = 2.0 ** (-k), 2.0 ** (-k + 1)
+        if not lo < t < hi:
+            return 0.0
+        return 1.0 - abs(2.0 * t - lo - hi) / (hi - lo)
+
+    for k in range(1, 8):
+        lo, hi = 2.0 ** (-k), 2.0 ** (-k + 1)
+        val, _ = integrate.quad(lambda t: 2.0 ** (-k) * phi(k, t), lo, hi,
+                                points=[(lo + hi) / 2], epsabs=1e-14)
+        assert abs(val - 2.0 ** (-2 * k - 1)) < 1e-12, f"c00 coefficient k={k}: {val}"
+    ts = (np.arange(4000) + 0.5) / 4000
+    for n in [2, 4, 6]:
+        worst = 0.0
+        for t in ts:
+            sq = 0.0
+            for k in range(1, 40):
+                y = phi(k, t)
+                q = math.floor(y * 2 ** n) / 2 ** n if k <= n else 0.0
+                sq += (2.0 ** (-k) * (y - q)) ** 2
+            worst = max(worst, math.sqrt(sq))
+        assert worst <= 2.0 ** (-n), f"c00 approximation error n={n}: {worst}"
+    print("OK: c00 counterexample coefficients and uniform error")
+
+
 def main():
+    check_c00_counterexample()
     check_hille_counterexample()
     check_step_and_diff_quotient()
     check_ex_A1()

@@ -34,7 +34,7 @@
   初期条件: phi(0) = 0, E(0) = 2.5 (初期セパラトリクス E_sep(0) = 2.0 より上なので回転運動から開始)。
   g が増えると E_sep = 2*g が 2.0 から 6.0 へ増え、セパラトリクスを横切って振動運動に捕獲される。
   回転では1周分の作用 J_rot = (1/2pi) int_{-pi}^{pi} |p| dphi、
-  振動では1往復分の作用 J_lib = (1/pi) int_0^{phi_max} |p| dphi を数値積分で計算して描く。
+  振動では1往復分の作用 J_lib = (2/pi) int_0^{phi_max} |p| dphi を数値積分で計算して描く。
 
 図は ../figs/ch13_num.pdf と ../figs/ch13_sep.pdf に保存する。
 """
@@ -196,21 +196,29 @@ def run_separatrix():
     pp = ps.copy()
     pw[np.where(jumps)[0]] = np.nan
     pp[np.where(jumps)[0]] = np.nan
-    ax[1].plot(pw, pp, color="tab:blue", lw=0.7, alpha=0.85, label="軌道")
+    k_c = int(cross_idx[0])
+    ax[1].plot(pw[:k_c], pp[:k_c], color="tab:blue", lw=0.7, alpha=0.85, label="捕獲前（回転）")
+    ax[1].plot(pw[k_c:], pp[k_c:], color="tab:green", lw=0.7, alpha=0.6, label="捕獲後（振動）")
+    # 進む向きの矢印（phi = 0 を通る点を、初めの回転で1つ、終わりの振動で上下1つずつ）
+    zero = np.where((np.abs(phi_wrap[:-1]) < 0.5) & (phi_wrap[:-1] * phi_wrap[1:] <= 0.0))[0]
+    zero = zero[(zero > 100) & (zero < len(ps) - 100)]
+    for k in (zero[0], zero[-1], zero[-2]):
+        j = k + 40
+        ax[1].annotate("", xy=(phi_wrap[j], ps[j]), xytext=(phi_wrap[k - 40], ps[k - 40]),
+                       arrowprops=dict(arrowstyle="-|>", color="black", lw=1.2, mutation_scale=14))
     pg = np.linspace(-np.pi, np.pi, 300)
     ax[1].plot(pg, 2.0 * np.sqrt(1.0) * np.cos(0.5 * pg), color="gray", ls="--", lw=1.0, label="初期セパラトリクス ($g=1$)")
     ax[1].plot(pg, -2.0 * np.sqrt(1.0) * np.cos(0.5 * pg), color="gray", ls="--", lw=1.0)
     ax[1].plot(pg, 2.0 * np.sqrt(3.0) * np.cos(0.5 * pg), color="tab:orange", ls=":", lw=1.2, label="終端セパラトリクス ($g=3$)")
     ax[1].plot(pg, -2.0 * np.sqrt(3.0) * np.cos(0.5 * pg), color="tab:orange", ls=":", lw=1.2)
     ax[1].set_xlim(-np.pi, np.pi)
-    ax[1].set_ylim(-3.8, 4.9)
+    ax[1].set_ylim(-3.8, 3.8)
     ax[1].set_xticks([-np.pi, -np.pi/2, 0, np.pi/2, np.pi])
     ax[1].set_xticklabels(["$-\\pi$", "$-\\pi/2$", "$0$", "$\\pi/2$", "$\\pi$"])
     ax[1].set_xlabel("角 $\\varphi$（$[-\\pi,\\pi]$ に折り返し）")
     ax[1].set_ylabel("角運動量 $p$")
     ax[1].set_title("回転から振動への捕獲")
-    ax[1].legend(frameon=True, facecolor="white", framealpha=0.92, edgecolor="none",
-                 loc="upper center", ncol=1, fontsize=7.5)
+    ax[1].legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.17), ncol=2, fontsize=7.5)
     ax[1].grid(True, alpha=0.25)
 
     fig.tight_layout()
@@ -277,7 +285,7 @@ def main():
     ax[0].set_ylabel("作用変数 $J(t)$")
     ax[0].set_ylim(0.42, 1.12)
     ax[0].set_title("遅い変化と急な切り替えの比較")
-    ax[0].legend(frameon=False, loc="lower left", fontsize=8)
+    ax[0].legend(frameon=False, loc="center left", fontsize=8)
     ax[0].grid(True, alpha=0.25)
 
     eps_arr = np.array(EPS_LIST)
@@ -285,7 +293,7 @@ def main():
     je_arr = np.array(jend_list)
     ax[1].loglog(eps_arr, jm_arr, "o-", color="tab:blue", lw=1.4, label="$\\max_t |J(t)-J(0)|$")
     ax[1].loglog(eps_arr, je_arr, "s--", color="tab:green", lw=1.1, label="$|J(1/\\varepsilon)-J(0)|$")
-    ref_y = math.exp(intercept) * eps_arr
+    ref_y = math.exp(intercept) * eps_arr**slope
     ax[1].loglog(eps_arr, ref_y, ":", color="black", lw=1.1, label=f"回帰線（傾き {slope:.2f}）")
     ax[1].set_xlabel("$\\varepsilon$")
     ax[1].set_ylabel("ずれの大きさ")
@@ -293,6 +301,9 @@ def main():
     ax[1].legend(frameon=True, facecolor="white", framealpha=0.9, edgecolor="none",
                  loc="upper left", fontsize=8)
     ax[1].grid(True, which="both", alpha=0.25)
+    ax[1].set_xticks(EPS_LIST)
+    ax[1].set_xticklabels([f"{e:g}" for e in EPS_LIST])
+    ax[1].xaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
 
     fig.tight_layout()
     out = FIGS / "ch13_num.pdf"

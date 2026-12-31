@@ -72,7 +72,6 @@ def make_two_rho():
         ax_top.spines["right"].set_visible(False)
         ax_top.spines["left"].set_visible(False)
         ax_top.set_title(title, fontsize=10, pad=4)
-        ax_top.text(-2.8, 0.34, "同じ周辺密度", fontsize=7.5, color=BKGRAY)
 
         ax_right = fig.add_subplot(gs[1, col + 1], sharey=ax)
         ax_right.plot(marg, grid, color=color, lw=1.4)
@@ -118,6 +117,7 @@ def make_hmf_sim():
              label=r"初期値 $(2N)^{-1/2}$")
     ax1.set_xscale("log")
     ax1.set_yscale("log")
+    ax1.set_ylim(1.5e-3, 1.3e-1)  # 凡例が点と重ならないように下を空ける
     ax1.set_xlabel(r"粒子数 $N$", fontsize=9.5)
     ax1.set_ylabel(r"$s_M(N)$", fontsize=9.5)
     ax1.set_title(r"$M_x(T_{\mathrm{end}})$ の標本標準偏差", fontsize=10)

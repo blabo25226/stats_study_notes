@@ -357,6 +357,44 @@ check("B4 g->8g ratios", close(8**(-1.0/3.0), 0.5, 1e-12) and close(8**(-2.0/3.0
 check("opening pendulum example",
       close(math.sqrt(9.8 / 1.0), 3.130495, 1e-5) and close(math.sqrt(9.8 / 0.5), 4.427189, 1e-5))
 
+# 20. 反例13.3: U = q^3 (q+1)、E=0 の右の転回点だけが単純でない
+qs = sp.Symbol("qs", real=True)
+Uc = qs**3 * (qs + 1)
+check("cex13.3 critical points", sp.factor(sp.diff(Uc, qs)) == qs**2 * (4 * qs + 3)
+      and Uc.subs(qs, sp.Rational(-3, 4)) == sp.Rational(-27, 256))
+check("cex13.3 roots at E=0", sorted(sp.solve(Uc, qs)) == [-1, 0]
+      and sp.diff(Uc, qs).subs(qs, -1) != 0 and sp.diff(Uc, qs).subs(qs, 0) == 0)
+
+
+def T_cex(E):
+    r = [z.real for z in np.roots([1.0, 1.0, 0.0, 0.0, -E]) if abs(z.imag) < 1e-9]
+    a, b = min(r), max(r)
+    # q = (a+b)/2 - (b-a)/2 cos(s) で端の特異点を消す
+    f = lambda s: 0.5 * (b - a) * math.sin(s) / math.sqrt(max(1e-300, E - ((a + b) / 2 - (b - a) / 2 * math.cos(s))**3 * ((a + b) / 2 - (b - a) / 2 * math.cos(s) + 1)))
+    return math.sqrt(2.0) * integrate.quad(f, 0.0, math.pi, limit=400)[0]
+
+
+Ts = [T_cex(-10.0**(-k)) for k in (3, 4, 5, 6)]
+check("cex13.3 T(E) grows as E -> 0-", all(x < y for x, y in zip(Ts, Ts[1:])) and Ts[-1] > 2.5 * Ts[0],
+      "T=" + ", ".join(f"{t:.2f}" for t in Ts))
+
+# 21. 反例13.13: M_f = S^1 x S^2 の座標 (s, u の偏角, v の偏角)
+rng2 = np.random.default_rng(13)
+worst = 0.0
+for _ in range(500):
+    s = rng2.uniform(-s_val, s_val)
+    rho = math.sqrt(0.25 + s * s)
+    u = math.sqrt(2 + 2 * rho) * np.exp(1j * rng2.uniform(0, 2 * math.pi))
+    v = math.sqrt(max(0.0, 2 - 2 * rho)) * np.exp(1j * rng2.uniform(0, 2 * math.pi))
+    a, d = (u.real + v.real) / 2, (u.real - v.real) / 2
+    c, b = (u.imag + v.imag) / 2, (v.imag - u.imag) / 2
+    e1 = np.array([0.0, 1.0, 0.0])
+    e2 = np.cross(np.array([0.5, 0.0, s]) / rho, e1)
+    r_, p_ = a * e1 + c * e2, b * e1 + d * e2
+    err = np.abs(np.cross(r_, p_) - np.array([0.5, 0.0, s])).max()
+    worst = max(worst, err, abs(0.5 * (r_ @ r_ + p_ @ p_) - 1.0))
+check("cex13.13 S1xS2 parametrization lies on M_f", worst < 1e-12, f"worst={worst:.1e}")
+
 if FAIL:
     print("FAIL:", len(FAIL))
     for x in FAIL:

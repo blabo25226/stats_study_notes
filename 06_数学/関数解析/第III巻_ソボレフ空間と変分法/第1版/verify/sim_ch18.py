@@ -8,7 +8,7 @@
     sup_{t in [0,1]} ||f(t) - f_n(t)||_{L^∞} = 1         (n >= 1).
   格子: x は (0,1) の中点 M = 4096 点。t は t_grid = {j / 4096 : j = 0, ..., 4096}。
   n = 4, 8, 16, 32, 64（いずれも 4096 の約数）。
-  注: 有限格子 t_grid での各小区間の最大 t - t_k は (1/n) - (1/1024) になるため、
+  注: 有限格子 t_grid での各小区間の最大 t - t_k は (1/n) - (1/4096) になるため、
   理論上の上限 n^{-1/p} と離散化誤差を含めて照合する。
 実験2（L^1 での差分商がコーシー列にならないこと）:
   D_h(t) = (f(t+h) - f(t)) / h = (1/h) 1_{(t, t+h]}。
@@ -42,7 +42,7 @@ import numpy as np
 FIG = pathlib.Path(__file__).resolve().parent.parent / "figs" / "ch18_approx.pdf"
 
 
-def step_approx_errors(ns, K=1024, M=4096):
+def step_approx_errors(ns, K=4096, M=4096):
     """f(t) = 1_{[0,t]} の n 等分階段近似の sup_t ||f(t) - f_n(t)||_{L^p} を格子上で計算。"""
     t_grid = np.arange(K + 1) / K
     x_grid = (np.arange(M) + 0.5) / M
@@ -142,7 +142,7 @@ def main():
     ax.loglog(ns, res[1], "^-", color="#2E6B30", markersize=5, label=r"$L^1(0,1)$ (num)")
     ax.loglog(n_dense, n_dense ** (-1.0), "-.", color="#2E6B30", linewidth=1.0, label=r"theory $n^{-1}$")
     ax.set_xlabel(r"subdivisions $n$")
-    ax.set_ylabel(r"$\sup_t \|f(t)-f_n(t)\|_{L^p}$")
+    ax.set_ylabel(r"$\max_j \|f(t_j)-f_n(t_j)\|_{L^p}$")
     ax.set_title("(a) Step-function approximation error")
     ax.set_xticks(ns)
     ax.get_xaxis().set_major_formatter(matplotlib.ticker.ScalarFormatter())

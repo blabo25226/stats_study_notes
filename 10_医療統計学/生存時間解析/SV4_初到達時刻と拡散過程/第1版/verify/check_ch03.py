@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 from scipy.integrate import quad, quad_vec
 from scipy.optimize import brentq, minimize
-from scipy.special import ndtr
+from scipy.special import ndtr, ndtri
 from scipy.stats import invgauss
 
 from sim_ch03 import (LOG_2PI, LONG, SHORT, TRUTH, cox_target, log_density,
@@ -70,7 +70,10 @@ def check():
     assert np.allclose(design @ [1,-1], 0)
     assert np.linalg.matrix_rank(np.kron(np.eye(2), design.T@design)) == 2
     # With an event at the censoring atom, use G(t-) and S(t), respectively.
-    assert np.allclose([.25*.6, .75*.6], [.15, .45])
+    p_t = np.array([.25, .75])
+    p_c = np.array([.6, .4])
+    joint = np.outer(p_t, p_c)
+    assert np.allclose([joint[0, :].sum(), joint[1, 0]], [.25, .45])
 
     def crossing(v):
         return np.diff(log_survival(v, *TRUTH.T)).item()
@@ -84,6 +87,14 @@ def check():
     weak = 200*log_survival(.2, 2., np.array([-.5,.5]))
     assert abs(np.diff(weak).item()) < .01
     assert cox_target(SHORT) < 0 < cox_target(LONG)
+    s = 2*ndtr(1)-1
+    assert np.allclose(s, np.exp(log_survival(1, 1, 0)))
+    assert np.isclose(survival_score(1, 1, 0)[1], -(1-s)/s)
+    assert .53 < 1 + survival_score(1, 1, 0)[1] < .55
+    # Check the endpoints at the tabulated precision used in the text.
+    z = round(ndtri(.975), 2)
+    assert np.allclose(.5 + z*np.array([-.1,.1]), [.304,.696])
+    assert np.allclose(1 + z*np.array([-.25,.25]), [.51,1.49])
     print("cross:", cross, "S:", np.exp(log_survival(cross, *TRUTH[0])))
     print("information eigenvalues:", short, long)
     print("short log-likelihood:", weak, "cure:", -np.expm1(-2))

@@ -1,0 +1,702 @@
+\chapter{応用：生存時間解析}\label{ch:16}
+
+\begin{goalbox}
+\begin{enumerate}
+\item 生存関数とハザードを、確率の質量が失われる量として読み、境界からの流れと消滅の率に分解できる。
+\item ハザードの時間変化を、個体の変化と選び出しに分け、定常状態から出発したときの振る舞いを証明できる。
+\item 出口が2つあるときの原因別ハザードを確率の流れで表し、比が時間によらない場合を判定できる。
+\item 長い時間のハザードが何で決まるかを、固有値と初期分布の裾の両方から説明できる。
+\item 時計の取り替えと、動く境界の積分方程式を使え、イベントの時刻だけからは決まらない量を指摘できる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad PR3 第6章（計数過程と補償過程）、第9章（強マルコフ性、到達時刻）。PR5 第4章（尺度関数（scale function）と端点の分類）、第5章（ギルサノフの定理）、第6章（消滅（killing）つきの拡散と$h$変換）。この冊の第1章（確率流）、第4章（境界条件）、第8章（固有値）、第10章（初到達時刻）、第15章（数値解法）。生存時間解析の言葉は\cref{sec:16-prep}でまとめ、証明はSV1第2〜4章とSV2第2章に任せる。
+
+\noindent\textbf{この章の位置}\quad 第10章は「いつ境界に着くか」を方程式で調べた。この章は、その量を生存時間解析の言葉（生存関数、ハザード、打ち切り）で読み直す。問いは次のとおりである。人の体の中で、見えない量がゆっくり揺れながら動いている。ある線を越えるか、その量に応じた率で事故が起きると「イベント」になる。観測できるのはイベントの時刻だけである。このとき、時刻の分布は見えない量の方程式からどう決まり、逆に時刻だけから何が分かるか。生存モデルとしての扱い（推定、回帰）はSV4が受け持つので、ここでは扱わない。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[font=\small,>={Stealth[length=2mm]}]
+\begin{scope}
+\draw[->] (0,0)--(5.6,0) node[below]{$t$}; \draw[->] (0,0)--(0,3.0) node[left]{$X_t$};
+\draw[thick,bkred] (0,0.45)--(5.4,0.45) node[right]{線};
+\draw[thick,bkblue] plot coordinates {(0,2.0)(0.5,2.3)(1.0,1.6)(1.5,1.9)(2.0,1.1)(2.5,1.4)(3.0,0.45)};
+\fill[bkred] (3.0,0.45) circle(2.2pt) node[below]{線に着く};
+\draw[thick,bkgreen] plot coordinates {(0,2.0)(0.6,1.7)(1.1,2.2)(1.7,2.5)(2.2,2.0)(2.9,2.3)(3.6,1.8)(4.3,2.1)(5.2,1.9)};
+\node[bkgreen,above] at (5.2,2.0) {残る};
+\draw[thick,bkorange] plot coordinates {(0,2.0)(0.4,1.4)(0.9,1.2)(1.3,0.9)(1.8,1.2)};
+\node[bkorange] at (1.8,1.2) {$\boldsymbol\times$};
+\node[bkorange,above right] at (1.8,1.15) {消滅};
+\end{scope}
+\begin{scope}[xshift=7.6cm]
+\draw[->] (0,0)--(5.4,0) node[below]{$x$}; \draw[->] (0,0)--(0,3.0) node[left]{$q$};
+\draw[thick,bkblue] plot[smooth] coordinates {(0,0)(0.7,0.7)(1.6,2.3)(2.4,2.6)(3.3,1.6)(4.2,0.6)(5,0.2)};
+\draw[thick,bkblue,dashed] plot[smooth] coordinates {(0,0)(0.7,0.55)(1.6,1.45)(2.4,1.65)(3.3,1.15)(4.2,0.55)(5,0.25)};
+\draw[thick,bkblue,dotted] plot[smooth] coordinates {(0,0)(0.7,0.35)(1.6,0.8)(2.4,0.9)(3.3,0.68)(4.2,0.38)(5,0.2)};
+\node at (3.9,2.2) {実線→破線→点線};
+\draw[->,bkred,thick] (0.45,0.55)--(-0.55,0.55) node[left]{流れ出る};
+\end{scope}
+\end{tikzpicture}
+\caption{左：線に着く道（赤点）、途中で消える道（$\times$）、残る道。右：残っている質量の密度$q$は時間とともに減る（実線、破線、点線の順）。減り方がハザードになる。}\label{fig:16-intro}
+\end{figure}
+
+\needspace{45mm}
+\noindent\textbf{証明なしに使う事実}
+\begin{center}\small
+\begin{longtable}{L{12mm}L{100mm}L{38mm}}
+\caption{この章で証明なしに使う事実（ほかの章で証明したもの、引用のもの）}\\
+\toprule
+番号 & 内容 & 出所 \\
+\midrule
+\endfirsthead
+\toprule
+番号 & 内容 & 出所 \\
+\midrule
+\endhead
+(F1) & 補償過程と強度の定義と一意性、密度をもつ生存時間の補償過程 & PR3 定義6.13、系6.19、定理6.24 \\
+(F2) & 打ち切りが独立なときの尤度と補償過程 & SV1 定理3.10、SV2 系2.4 \\
+(F3) & 随伴の公式（グリーンの公式） & \cref{thm:04-green} \\
+(F4) & 消滅の構成、生存・流出・消滅の和、時刻に依存する$h$変換 & PR5 定理6.15・6.24、命題6.20 \\
+(F5) & 脱出確率$\{s(x)-s(l)\}/\{s(r)-s(l)\}$ & PR5 定理4.4 \\
+(F6) & 有界区間の固有展開と$\lambda(t)$の極限（スツルム・リウヴィル理論を認める） & \cref{thm:08-surv} \\
+(F7) & ドリフトのあるブラウン運動の到達時刻、強マルコフ性、半直線の吸収密度 & PR3 定理9.5・9.14、\cref{thm:03-half} \\
+(F8) & 拡散の尤度比と停止時刻までの密度 & PR5 定理5.19、系5.24 \\
+\bottomrule
+\end{longtable}
+\end{center}
+
+\begin{center}\small
+\begin{longtable}{L{34mm}L{116mm}}
+\caption{この章の記号}\label{tab:16-symbols}\\
+\toprule
+記号 & 意味 \\
+\midrule
+\endhead
+$b$、$\sigma$、$a=\sigma^2$、$L$、$J$ & ドリフト、拡散の係数、$Lf=bf'+\frac12af''$、確率流$J=bq-\frac12(aq)'$。1次元で解釈は伊藤 \\
+$I=(l,r)$ & 状態の区間。下の端を$-$、上の端を$+$と書く \\
+$T$、$C$、$\tilde T$、$\delta$ & イベント時刻、打ち切り時刻、$T\wedge C$、$\ind_{\{T\le C\}}$ \\
+$S(t)$、$\lambda(t)$、$\Lambda(t)$ & 生存関数$\Prob(T>t)$、ハザード、累積ハザード。\textbf{$S$は生存関数、$s$は尺度関数}で別のものである。\cref{ch:10}で$\lambda_1$と書いた固有値は、この章では$\nu_1$と書く \\
+$k(x)$、$E$、$\zeta$ & 消滅の率、平均$1$の指数分布の閾値、消滅の時刻 \\
+$q(t,x)$ & 残っている（$T>t$の）個体の状態の、正規化しない密度。全体の積分が$S(t)$ \\
+$\nu_n$、$\varphi_n$ & $L-k$（境界条件つき）の固有値と固有関数。$-(L-k)\varphi_n=\nu_n\varphi_n$、$0<\nu_1<\nu_2<\cdots$。\cref{ch:08}の$\lambda^{\mathrm D}_{n-1}$、$\phi_{n-1}$にあたる \\
+$\rho(x)$ & $\frac2a\exp\int_l^x2b/a$（第8章の重み、速度測度の密度と同じ形）。\cref{prop:16-clock}の$\rho_0$と演習の相関係数$\rho$は別の定数 \\
+$\pi_{\mathrm{qs}}$ & 準定常分布（quasi-stationary distribution） \\
+$\theta$ & OU過程とCIR過程の戻る速さ（第4・8章のCIR過程の$\kappa$にあたる） \\
+$F_\pm$、$\lambda_\pm$ & 原因別の累積発生関数と原因別ハザード \\
+$\varPhi$ & 標準正規分布の分布関数 \\
+\bottomrule
+\end{longtable}
+\end{center}
+
+% ============================================================
+\section{生存時間の準備}\label{sec:16-prep}
+
+病気の発症や機械の故障のように、「起こるまでの時間」$T$を考える。知りたいのは「時刻$t$まで起こらない確率」$S(t)=\Prob(T>t)$と、「起こっていない人が、次の短い時間に起こす割合」である。後者が要るのは、$S$の値だけでは「いまの危なさ」が分からないからである。$S(10)=0.5$という数は、危険が最初の1年に集中していた場合にも、10年間一様だった場合にも同じになる。\begin{teigi}[生存関数とハザード]\label{def:16-hazard}
+$T\in(0,\infty]$を確率変数とする。$S(t)=\Prob(T>t)$を\emphx{生存関数}という。$T$が$(0,\infty)$の上で密度$f$をもつとき（$\Prob(T=\infty)>0$を許す。このとき$\int_0^\infty f<1$）、$S(t)>0$の範囲で
+\[
+\lambda(t)=\frac{f(t)}{S(t)},\qquad\Lambda(t)=\int_0^t\lambda(u)\,\dd u
+\]
+を\emphx{ハザード}（hazard）、\emphx{累積ハザード}という。
+\end{teigi}
+
+$S(t)=1-\int_0^tf$は絶対連続なので、$S>0$の範囲で$\log S$も絶対連続で、ほとんどすべての$t$で$\lambda=-(\log S)'$、したがって$S(t)=e^{-\Lambda(t)}$が成り立つ。$f$が$t$で連続なら、$\Prob(t<T\le t+h\mid T>t)/h\to\lambda(t)$（$h\downarrow0$）で、「まだ起こっていない人の、次の短い時間の割合」である。当てはまる例は指数分布（$\lambda$は定数）、ワイブル分布（$\lambda$はべき）である。当てはまらない例は、$T$が必ず$1$のような分布で、密度がないのでハザードの関数はなく、累積ハザードは時刻$1$で跳ぶ形で定める（SV1 定理2.10）。この章の$T$は拡散の到達と消滅から作るので、主に密度がある場合を扱う。
+
+\begin{reidai}[壁に向かうブラウン運動のハザード]\label{reidai:16-ig}
+$X_t=1-t+W_t$（健康度のつもり）が$0$に着く時刻$T$の、$t=1$でのハザードを求め、$t\to\infty$の極限と比べよ。
+\end{reidai}
+\begin{kaitou}{reidai:16-ig}
+PR3 定理9.14（距離$1$、ドリフト$1$）より、密度は$f(t)=(2\pi t^3)^{-1/2}e^{-(1-t)^2/(2t)}$、生存関数は$S(t)=\varPhi\bigl(\tfrac{1-t}{\sqrt t}\bigr)-e^{2}\varPhi\bigl(\tfrac{-1-t}{\sqrt t}\bigr)$である。$t=1$では$f=1/\sqrt{2\pi}=0.3989$。付表より$\varPhi(0)=0.5$、$\varPhi(-2)=0.02275$、$e^2=7.3891$なので$S(1)=0.5-7.3891\times0.02275=0.3319$、$\lambda(1)=0.3989/0.3319=\boldsymbol{1.20}$。長時間の極限は\cref{prop:03-halfhaz}より$\mu^2/(2\sigma^2)=0.5$で、$t=1$ではその2倍を超える。ハザードは$0$から急に上がり、いったん高くなってから下がる（SV4 定理2.10）。
+\end{kaitou}
+
+\begin{rei}[起こらない人がいると、ハザードは消える]\label{ex:16-cure}
+半分の人は平均$1$の指数分布で発症し、残り半分は発症しないとすると$S(t)=\frac12(1+e^{-t})$で、$\lambda(t)=e^{-t}/(1+e^{-t})\to0$。どの人のハザードも$0$か$1$で変わらないのに、集団のハザードは下がる。下がる理由は個人の回復ではなく、発症する人が先に抜けることである。この見方を\cref{sec:16-hazard}で一般化する。
+\end{rei}
+
+\textbf{打ち切りと尤度。}追跡は途中で終わる。打ち切り時刻$C$があると、観測は$(\tilde T,\delta)=(T\wedge C,\ind_{\{T\le C\}})$である。(H1) 個体は独立、(H2) 各個体で$T$と$C$は独立、(H3) $T$が母数$\theta$の密度$f(\cdot;\theta)$をもつ、(H4) $C$の分布は$\theta$を含まない、の4つのもとで、尤度は$\theta$を含まない因子を除いて
+\[
+\prod_if(\tilde T_i;\theta)^{\delta_i}\,S(\tilde T_i;\theta)^{1-\delta_i}
+\]
+である\ \Inyou{}（SV1 定理3.10）。イベントの有無を数える過程$N(t)=\ind_{\{\tilde T\le t,\,\delta=1\}}$と、観察中かどうかを示す$Y(t)=\ind_{\{\tilde T\ge t\}}$をとると、$T\perp C$のとき、観測の履歴についての補償過程は$\int_0^tY\,\dd\Lambda$で、密度があれば強度は$Y(t)\lambda(t)$である（SV2 系2.4、PR3 定理6.24）。$\lambda$を推定するには、ネルソン・アーレン推定量$\hat\Lambda(t)=\sum_{t_j\le t}d_j/n_j$と、カプラン・マイヤー推定量$\hat S(t)=\prod_{t_j\le t}(1-d_j/n_j)$を使う（$d_j$は時刻$t_j$のイベント数、$n_j$は直前に観察中の人数。SV1 定義4.1）。
+
+\begin{reidai}[5人のデータ]\label{reidai:16-km}
+観測$(\tilde t,\delta)$が$(2,0),(3,1),(5,1),(5,0),(8,1)$である。(1) ネルソン・アーレン推定量とカプラン・マイヤー推定量を$t=8$まで求めよ。(2) $T$が率$\lambda$の指数分布に従うとして、打ち切りを考慮した最尤推定値を求め、打ち切りをイベントと数えた値と比べよ。
+\end{reidai}
+\begin{kaitou}{reidai:16-km}
+(1) 時刻$3$の直前に観察中なのは$\tilde t\ge3$の4人でイベント1件、時刻$5$では$(5,1),(5,0),(8,1)$の3人でイベント1件（同じ時刻の打ち切りは観察中に数える）、時刻$8$では1人でイベント1件。
+\[
+\hat\Lambda:\ \tfrac14=0.25,\ \ 0.25+\tfrac13=0.583,\ \ 0.583+1=1.583;\qquad\hat S:\ 0.75,\ \ 0.75\times\tfrac23=0.5,\ \ 0.
+\]
+(2) \textbf{確率モデル}：$T_i\sim\Ex(\lambda)$（率$\lambda>0$）は独立、打ち切り$C_i$は$T_i$と独立で分布は$\lambda$を含まない。\textbf{密度}は$\lambda e^{-\lambda t}$（$t>0$）、生存関数は$e^{-\lambda t}$。\textbf{尤度}は$D=\sum\delta_i$、$R=\sum\tilde t_i$として$L(\lambda)=\lambda^De^{-\lambda R}$、\textbf{対数尤度}は$D\log\lambda-\lambda R$、スコアは$D/\lambda-R$。2階微分$-D/\lambda^2<0$（$D\ge1$）なので、$\hat\lambda=D/R$が最大を与える（$D=0$では$\lambda\downarrow0$で尤度が上限に近づき、最尤推定値はない）。データは$D=3$、$R=23$で$\hat\lambda=3/23=\boldsymbol{0.130}$。打ち切りをイベントと数えると$5/23=0.217$で、危険を大きく見積もる。
+\end{kaitou}
+
+\textbf{確率微分方程式の言葉との対応。}以後の節では、次のように読み替える。
+
+\begin{center}\small
+\begin{tabular}{L{40mm}L{104mm}}
+\toprule
+生存時間解析 & 拡散の言葉 \\
+\midrule
+生存確率$S(t)$ & 吸収でも消滅でも失われずに残っている質量$\int q(t,x)\,\dd x$ \\
+イベントの密度$f(t)$ & 質量が失われる速さ$-S'(t)$ \\
+ハザード$\lambda(t)$ & 失われる速さを、残っている質量で割ったもの \\
+$\Prob(T=\infty)$ & 最後まで残る質量 \\
+打ち切り & 観察をやめる時刻。\textbf{質量は失われない} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+どの拡散のモデルがどんなハザードをもつかを、先にまとめておく。「到達」は線に着くことがイベント、「消滅」は率$k$で起こることがイベントである。長時間のハザードは、点から出発した場合の値である。
+
+\begin{center}\footnotesize
+\begin{tabular}{L{56mm}L{14mm}L{48mm}L{28mm}}
+\toprule
+モデル & 形 & 長時間のハザード & 出所 \\
+\midrule
+$\dd X=-\mu\,\dd t+\sigma\,\dd W$が$0$に着く（$\mu\ge0$） & 到達 & $\mu^2/(2\sigma^2)$（$\mu<0$なら$0$で$\Prob(T=\infty)>0$） & \cref{prop:03-halfhaz} \\
+同じ過程が$(0,\ell)$の端に着く & 到達 & $\mu^2/(2\sigma^2)+\pi^2\sigma^2/(2\ell^2)$ & \cref{thm:03-hazard} \\
+$\dd X=-\theta X\,\dd t+\sigma\,\dd W$が$0$に着く（$\theta>0$） & 到達 & $\theta$ & \cref{prop:16-tail}の証明 \\
+CIR過程が$0$で止まる（$q=2\theta m/\sigma^2<1$） & 到達 & $\theta(1-q)$ & PR5 命題4.27 \\
+個人差$Z$（ガンマ分布）と一定の基準率 & 消滅 & $0$ & \cref{enshu:16-B2} \\
+OU過程と$k=\kappa x^2/2$ & 消滅 & $(\sqrt{\theta^2+\kappa\sigma^2}-\theta)/2$ & SV4 定理6.7 \\
+CIR過程と$k=\beta x$ & 消滅 & $2\beta\theta m/(\theta+\sqrt{\theta^2+2\beta\sigma^2})$ & \cref{sec:16-cox} \\
+弾性境界の$\sigma W$ & 中間 & $0$（$1/(2t)$に漸近） & \cref{thm:04-elastic} \\
+\bottomrule
+\end{tabular}
+\end{center}
+長時間のハザードが正の定数になるのは固有値が孤立している場合で、いつもそうとは限らない（下2行や個人差の例）。母数がどこまで決まるかは\cref{sec:16-time}と\cref{enshu:16-D2}で考える。
+
+\begin{warnbox}[打ち切りは吸収ではない]
+打ち切りをイベントと同じに扱うと、$\Prob(T\wedge C>t)=S(t)\Prob(C>t)$（独立な場合）を求めてしまい、$S(t)$以下の値になる（$S(t)>0$なら、$\Prob(C>t)<1$で真に小さい）。また、$C$が見えない量$X$を通じて$T$と関係するとき（たとえば$X$が悪化の線に近づくと参加をやめる場合）は(H2)が壊れ、上の尤度は一般には使えない。状態に応じた脱落でカプラン・マイヤーが偏る例はSV1 反例3.8にある。
+\end{warnbox}
+
+% ============================================================
+\section{到達と消滅、ハザードの分解}\label{sec:16-hazard}
+
+見えない量$X$が区間$I=(l,r)$を動くとする。イベントは2通りの形で起こる。$X$が吸収の端に着くと起こる（到達）。または、区間の中にいる間に率$k(X_t)\ge0$で起こる（消滅）。$X$の道と独立な平均$1$の指数分布の$E$をとり
+\[
+\zeta=\inf\Bigl\{t:\int_0^tk(X_u)\,\dd u\ge E\Bigr\},\qquad T=\tau\wedge\zeta
+\]
+とおく。$\tau$は吸収の端への到達時刻（$\inf\emptyset=\infty$）で、反射の端では$X$は内側へ戻る（反射の確率微分方程式。\cref{thm:04-reflect}はブラウン運動の場合で、一般の係数は\cite{lionssznitman1984}の形を引く）。$E$が$X$と独立なので、PR5 定理6.15より$\Prob(\zeta>t\mid X)=\exp\{-\int_0^tk(X_u)\,\dd u\}$である。
+
+\subsection{質量の収支}
+
+\begin{teiri}[質量の収支]\label{thm:16-mass}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $I=(l,r)$は有界。$b\in C^1(\bar I)$、$a\in C^2(\bar I)$で、$\bar I$の上で$a>0$。
+\item 各端は吸収か反射のどちらかである。$k\ge0$は$\bar I$の上でヘルダー連続。
+\item $E\sim\Ex(1)$は$(X_0,W)$と独立で、$T=\tau\wedge\zeta$。
+\item $t>0$で関数$q\in C^{1,2}((0,\infty)\times\bar I)$があって、有界可測な$f$に対し$\E[f(X_t)\ind_{\{T>t\}}]=\int_If\,q(t,x)\,\dd x$となり、$\partial_tq=L^*q-kq$（$L^*q=-J'$）をみたし、吸収の端で$q=0$、反射の端で$J=0$である。
+\end{enumerate}
+このとき$t>0$で$S(t)=\int_Iq\,\dd x$は$C^1$級で、$S(t)>0$なら
+\begin{equation}\label{eq:16-split}
+\lambda(t)=\frac{J(t,r)-J(t,l)}{S(t)}+\E\bigl[k(X_t)\bigm|T>t\bigr].
+\end{equation}
+\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+(H4)で$f=1$とすると$S(t)=\int_Iq\,\dd x$。$\partial_tq$は$[\delta,H]\times\bar I$（$0<\delta<H$）で連続なので有界で、(H1)の区間は有界だから、積分の下で微分できて$S'=\int_I\partial_tq\,\dd x$。(H4)の方程式より、右辺は$\int_I(-\partial_xJ-kq)\,\dd x=-\{J(t,r)-J(t,l)\}-\int_Ikq\,\dd x$（$J$は(H1)より$x$について$C^1$級）。$k$は有界（(H2)）なので(H4)で$f=k$とでき、$\int_Ikq=\E[k(X_t)\ind_{\{T>t\}}]$。$\lambda=-S'/S$で割る。
+\end{proof}
+
+第1項は端から流れ出る量、第2項は区間の中で消える量である。反射の端では$J=0$なので寄与しない。吸収の端では$q=0$なので$J=-\frac12a\,\partial_xq$で、$q\ge0$だから下の端では$\partial_xq\ge0$となり$-J(t,l)\ge0$（上の端でも同様に$J(t,r)\ge0$）である。
+
+(H4)は、密度の存在と境界までの滑らかさを仮定として出したものである。(H1)(H2)のもとで放物型方程式の解の存在はフリードマン\cite{friedman1964}が扱い\ \Inyou{}（原典はこの冊を書くためには読んでいない）、$q$が$X$を表すことは、$k=0$で両端が吸収なら\cref{thm:04-kill}で（同定理の仮定のもとで）確かめられる。半直線のように$r=\infty$の場合は、遠方の流れが$0$になること（$J(t,R)\to0$、$R\to\infty$）と、積分の下の微分を許す可積分性を仮定に加える。
+
+\textbf{$q$が過程を表すことの確かめ方。}(H4)の表示式は、後ろ向きの方程式が解ければ、次のように示せる。両端が吸収の場合を述べる。
+
+\begin{hodai}[密度と過程の対応]\label{hodai:16-dual}
+(H1) $b,\sigma$は$\R$の上で大域リプシッツで1次増大、$\bar I$の上で$\sigma>0$かつ$a\in C^2$、$b\in C^1$。$k\ge0$は連続。(H2) $q\in C^{1,2}([0,H]\times\bar I)$が$\partial_tq=L^*q-kq$、$q(t,l)=q(t,r)=0$をみたす。$X_0$は$I$に値をとり密度$q(0,\cdot)$をもつ。(H3) 各$f\in C_c^\infty(I)$に対し、有界で$(0,H]\times I$で$C^{1,2}$級、$[0,H]\times\bar I$の上で$C^{1,2}$級の$u$があって、$\partial_tu=Lu-ku$、$u=0$（端）、$u(0,\cdot)=f$。このとき$t\in[0,H]$で$\E[f(X_t)\ind_{\{T>t\}}]=\int_If\,q(t,x)\,\dd x$。\ \Shoumei
+\end{hodai}
+
+\begin{proof}
+PR5 命題6.21より$u(t,x)=\E_x[f(X_t)e^{-A_t}\ind_{\{t<\tau\}}]$（$\sigma>0$なので$\Prob_x(\tau=t)=0$である）。$w(s)=\int_Iu(t-s,y)\,q(s,y)\,\dd y$（$0\le s\le t$）とする。滑らかさから積分の下で微分でき、
+\[
+w'(s)=\int_I\bigl\{-(L-k)u\cdot q+u\,(L^*-k)q\bigr\}\dd y=\int_I\bigl(u\,L^*q-q\,Lu\bigr)\dd y .
+\]
+(F3)より右辺は端の値だけで書け、$u=q=0$なので$0$である。よって$w(0)=w(t)$、すなわち$\int_Iu(t,y)q(0,y)\,\dd y=\int_If\,q(t,y)\,\dd y$。左辺は、$X_0$が$W$と独立で密度$q(0,\cdot)$をもち、$E$が独立なので（PR5 定理6.15(a)）$\E[f(X_t)\ind_{\{T>t\}}]$に等しい。
+\end{proof}
+
+\noindent ここでは「後ろ向きの方程式の解が存在すること」を(H3)に置いた。\cref{thm:04-kill}と同じ置き方で、定数係数なら固有関数展開で確かめられる（\cref{prop:04-constH}）。
+
+\begin{rei}[両端吸収のブラウン運動]\label{ex:16-sine}
+$(0,1)$で$b=0$、$a=1$、$k=c\ge0$（定数）、初期密度$\frac\pi2\sin\pi x$とする。$q=\frac\pi2e^{-(\pi^2/2+c)t}\sin\pi x$が(H4)の方程式と境界条件をみたす。$J=-\frac12q'$より$J(t,1)-J(t,0)=\frac{\pi^2}2e^{-(\pi^2/2+c)t}$、$S=e^{-(\pi^2/2+c)t}$なので、\cref{eq:16-split}は$\lambda=\frac{\pi^2}2+c$を与える。流出の分と消滅の分が足し合わさっている。
+\end{rei}
+
+\begin{hanrei}[$\bar I$の上で$a>0$を外す]\label{cex:16-wf}
+ライト・フィッシャー拡散$\dd X=\sqrt{X(1-X)}\,\dd W$を$(0,1)$で$\{0,1\}$に着いて止め、$X_0$は一様分布とする。$b\in C^1$、$a=x(1-x)\in C^2$、$k=0$で、外れるのは$\bar I$の上で$a>0$だけである。\cref{prop:04-wf}より$q=e^{-t}$（定数）で、$\partial_tq=-q=L^*q$をみたすが、\textbf{端で$q=0$でない}。流れは$J=-\frac12(aq)'=-\frac12(1-2x)e^{-t}$で、$J(t,1)-J(t,0)=e^{-t}$、$\lambda=1$となり\cref{eq:16-split}の形は残る。しかし、吸収の端の条件$q=0$を課して、流れを$-\frac12a\,\partial_xq$で読むと$0$になる（端で$a=0$だから）。ハザードが$0$という誤りになる。
+\end{hanrei}
+
+\cref{fig:16-mass}は、\cref{sec:16-num}の実験16-1の条件（OU過程を$0$で吸収し、2次の率で消滅させる）で、残っている質量、吸収端から出た量、消滅した量を時間に対して描いたものである。3つの和はいつも$1$で、初めは消滅が、途中からは流出も加わって$S$が下がる。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=.66\linewidth]{第1版/figs/ch16_mass.pdf}
+\caption{質量の収支（$\theta=0.8$、中心$1$、$\sigma=1$、$k=0.15x^2$、$X_0=1$）。実線は$S(t)$、破線は端から出た量、点線は消滅した量。作図は\texttt{verify/sim\_ch16.py}。}\label{fig:16-mass}
+\end{figure}
+
+端で拡散係数が$0$になると、密度が$0$にならないまま流れ出ることがある。止めたCIR過程でも同じことが起こる（\cref{thm:04-cirkill}）。また、条件つきの密度$p=q/S$は$\partial_tp=L^*p-kp+\lambda(t)p$をみたし、$\lambda(t)$が$p$に依存するので、\textbf{$p$の方程式は線形でない}。計算は$q$で行い、最後に割るほうがよい。
+
+弾性境界（\cref{def:04-elastic,thm:04-elastic}）は、端に触れるたびに局所時間に比例して消える形で、到達と消滅の中間にあたる。
+
+\subsection{観測する情報が変わると、ハザードが変わる}
+
+ハザード\cref{eq:16-split}は、$X$を見ていない人の量である。$X$の道を見ている人には、次のように別の姿になる。
+
+\begin{meidai}[到達には強度がなく、消滅にはある]\label{prop:16-pred}
+(H1) $X$は連続な適合過程で、$X_0=x_0>0$は定数。$\tau=\inf\{t:X_t\le0\}$。(H2) $\Prob(\tau<\infty)>0$。このとき、$\tau_n=\inf\{t:X_t\le1/n\}$（$n>1/x_0$）は停止時刻で、$\{\tau<\infty\}$の上で$\tau_n<\tau$、かつ$\tau_n\uparrow\tau$である（$\tau$は可予測である）。したがって$\ind_{\{\tau\le t\}}$の$X$の履歴についての補償過程は自分自身で、強度はない。\ \Shoumei
+\end{meidai}
+
+\begin{proof}
+$X$は連続で$(-\infty,1/n]$は閉集合なので$\tau_n$は停止時刻である（PR3 定理1.27）。$X_0>1/n$で道が連続なので、$\tau_n\le\tau_{n+1}\le\tau$。$\tau_\infty=\lim\tau_n\le\tau$とする。$\tau_\infty<\infty$なら、$X_{\tau_n}=1/n$なので連続性より$X_{\tau_\infty}=0$で、$\tau\le\tau_\infty$。$\tau_\infty=\infty$なら$\tau=\infty$。よって$\tau_n\uparrow\tau$で、$\tau<\infty$なら$X_{\tau_n}=1/n\ne0$より$\tau_n<\tau$。次に、$t>0$で$\ind_{\{\tau\le t\}}=\lim_n\ind_{\{\tau_n<t\}}$である（$\tau\le t$なら$\tau_n<\tau\le t$、$\tau>t$ならやがて$\tau_n>t$）。右辺の各項は適合で左連続なので可予測で、極限も可予測である（時刻$0$では両辺$0$）。よって$N_t=\ind_{\{\tau\le t\}}$は可予測な非減少過程で、$N-N=0$はマルチンゲールだから、$N$の補償過程は$N$自身である（系6.19の一意性）。強度があれば$A_t=\int_0^t\lambda_s\,\dd s$は連続だが、(H2)より$N$は正の確率で跳ぶので、強度はない。
+\end{proof}
+
+\noindent これに対し消滅の時刻$\zeta$は、$k$が連続で$E$が独立なら、$X$の履歴とイベントの履歴を合わせたものについて、強度$\ind_{\{t\le\zeta\}}k(X_t)$をもつ（PR5 定理6.15(c)。$k$が有界でなければ局所マルチンゲールの意味）。$X$を見ない人には、どちらの場合も\cref{eq:16-split}の$\lambda(t)$がある。ハザードは、観測する情報を決めて初めて決まる量である。
+
+\textbf{(H1)の連続性を外すと}命題は壊れる。$X_t=1-N^{\mathrm P}_t$（$N^{\mathrm P}$は率$1$のポアソン過程）とすると$X_0=1$は定数で$\tau$は最初のジャンプの時刻になり、$X$の履歴について強度$\ind_{\{t\le\tau\}}$がある。
+
+\subsection{加齢と選択の分解}
+
+$S$が下がる理由は、個人の状態が良くなることと、危険の高い人が先に抜けることの2つがある。吸収の端がない場合には、この2つを式で分けられる。
+
+\begin{teiri}[加齢と選択の分解]\label{thm:16-aging}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $X$は区間$I$の拡散で、吸収の端はなく、$a>0$の反射の端があればそこで$k'=0$である。
+\item $k\ge0$は$\bar I$の上で$C^2$級で時刻によらない。$E$は$(X_0,W)$と独立で、$T=\zeta$。
+\item $\displaystyle\int_0^te^{-A_s}k'(X_s)\sigma(X_s)\,\dd W_s$はマルチンゲールである（$A_t=\int_0^tk(X_u)\,\dd u$）。
+\item $\E[\abs{Lk(X_t)}+k(X_t)^2]$は$t$について有限で、連続である（$Lk=bk'+\frac12ak''$）。$b,\sigma$は連続とする。
+\end{enumerate}
+このとき$\lambda$は$C^1$級で
+\begin{equation}\label{eq:16-aging}
+\lambda'(t)=\E[Lk(X_t)\mid T>t]-\Var\bigl(k(X_t)\mid T>t\bigr).
+\end{equation}
+\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+伊藤の公式より
+\[
+k(X_t)e^{-A_t}=k(X_0)+\int_0^te^{-A_s}\bigl(Lk-k^2\bigr)(X_s)\,\dd s+\int_0^te^{-A_s}k'(X_s)\sigma(X_s)\,\dd W_s+\int_0^te^{-A_s}k'(X_s)\,\dd K_s .
+\]
+$K$は反射の端でだけ増える調整の項（下の端で増え、上の端で減る）で、(H1)より最後の積分は$0$である。反射の端が$a=0$でもよい場合は、方程式に$K$の項がなければ同じく$0$である。(H3)より確率積分の平均は$0$で、(H4)より$\E\abs{Lk-k^2}(X_s)$は有界区間の$s$で有界だから、フビニの定理で
+\[
+g(t):=\E[k(X_t)e^{-A_t}]=g(0)+\int_0^t\E\bigl[e^{-A_s}(Lk-k^2)(X_s)\bigr]\dd s .
+\]
+被積分関数は$s$について連続である。実際、$s'\to s$で$e^{-A_{s'}}(Lk-k^2)(X_{s'})$は道ごとに収束し、絶対値は$Z_{s'}=(\abs{Lk}+k^2)(X_{s'})$以下で、(H4)より$\E Z_{s'}\to\E Z_s$である。$Z_{s'}\pm(\cdot)\ge0$にファトゥの補題を2回使うと、平均も収束する。よって$g\in C^1$。また$\frac{\dd}{\dd t}e^{-A_t}=-k(X_t)e^{-A_t}$で、$\E k(X_t)\le\E[1+k^2]$は局所有界だから$S(t)=\E e^{-A_t}$は$S'=-g$をみたし、$g$の連続性は上と同じ論法で得られる。$A_t<\infty$なので$S>0$。$\lambda=g/S$より
+\[
+\lambda'=\frac{g'}S+\Bigl(\frac gS\Bigr)^2 .
+\]
+$\Prob(T>t\mid X)=e^{-A_t}$なので、$\E[h(X_t)\mid T>t]=\E[h(X_t)e^{-A_t}]/S(t)$（PR5 系6.19）。$g'/S=\E[(Lk-k^2)(X_t)\mid T>t]$を代入すると\cref{eq:16-aging}になる。
+\end{proof}
+
+第1項は\textbf{個体の変化}（$k(X_t)$が平均的に上がるか下がるか）、第2項は\textbf{選択}（危険の高い人が先に抜ける）である。$X$が動かないとき（$b=0$、$\sigma=0$、個人差だけのフレイルティ（frailty））は第1項が$0$で、$\lambda'=-\Var(k\mid T>t)\le0$となり、ハザードは増えない（\cref{ex:16-cure}はこの形）。
+
+\begin{reidai}[ドリフトのある状態と線形の率]\label{reidai:16-linear}
+$X_t=x_0+\mu t$（雑音なし、$x_0,\mu>0$）で$k(x)=x$とする。$\lambda'$を\cref{thm:16-aging}で求めよ。次に、個人ごとに$x_0$が異なり$x_0\sim\Ga(2,\text{率}\,1)$（平均$2$）のときの$\lambda(t)$を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:16-linear}
+個人ごとには$Lk=\mu$、分散は$0$なので$\lambda'=\mu>0$で、ハザードは加齢で増える。集団では$S(t)=\E e^{-x_0t-\mu t^2/2}=(1+t)^{-2}e^{-\mu t^2/2}$なので$\lambda(t)=\frac2{1+t}+\mu t$である。$\lambda'=\mu-\frac2{(1+t)^2}$で、第1項が$\E[Lk\mid T>t]=\mu$、第2項が$-\Var(x_0\mid T>t)$（$T>t$の人の$x_0$は$\Ga(2,\text{率}\,1+t)$で分散$2/(1+t)^2$）である。$\mu<2$なら、最初は下がり、後で上がる。
+\end{kaitou}
+
+\begin{rei}[2次の消滅率をもつOU過程]\label{ex:16-gauss}
+$\dd X=-\theta X\,\dd t+\sigma\,\dd W$、$k(x)=\frac\kappa2x^2$（$\kappa>0$）で、$X_0$を$W$と独立な正規分布とする。SV4 定理6.4より、$T>t$のもとで$X_t\sim\Normal(m_t,\gamma_t)$で
+\[
+\dot m=-\theta m-\kappa\gamma m,\qquad\dot\gamma=-2\theta\gamma+\sigma^2-\kappa\gamma^2,\qquad\lambda=\frac\kappa2(m^2+\gamma).
+\]
+$Lk=\kappa\bigl(\frac{\sigma^2}2-\theta x^2\bigr)$で、$\Var(k)=\frac{\kappa^2}4\Var(X^2)=\kappa^2\bigl(\frac{\gamma^2}2+m^2\gamma\bigr)$である。したがって\cref{eq:16-aging}の右辺は$\frac{\kappa\sigma^2}2-\kappa\theta(m^2+\gamma)-\kappa^2\bigl(\frac{\gamma^2}2+m^2\gamma\bigr)$で、左辺$\lambda'=\kappa m\dot m+\frac\kappa2\dot\gamma$を上の微分方程式で計算した値と一致する。
+\end{rei}
+
+反射の端で$k'\ne0$なら境界の項が加わる。証明は\cref{thm:16-mass}の形で直接できる。
+
+\begin{kei}[反射の端の項]\label{kei:16-reflect}
+\cref{thm:16-mass}の仮定で両端とも反射、$k\in C^2(\bar I)$とする。$S>0$のとき
+\[
+\lambda'(t)=\E[Lk\mid T>t]-\Var(k\mid T>t)+\frac{a(l)k'(l)q(t,l)-a(r)k'(r)q(t,r)}{2S(t)} .
+\]
+\ \Shoumei
+\end{kei}
+
+\begin{proof}
+$g=\int_Ikq$とおく。(H4)より$g'=\int_Ik(-J'-kq)$で、部分積分すると$-[kJ]_l^r+\int_Ik'J-\int_Ik^2q$。$J=0$が両端で成り立つ。$J=bq-\frac12(aq)'$をもう1度部分積分すると$\int_Ik'J=\int_Ik'bq-\frac12[k'aq]_l^r+\frac12\int_Ik''aq$。よって$g'=\int_Iq\,(Lk-k^2)+\frac12\{a(l)k'(l)q(t,l)-a(r)k'(r)q(t,r)\}$。$\lambda'=g'/S+(g/S)^2$に代入する。
+\end{proof}
+
+\begin{hanrei}[反射の端で$k'=0$を外す]\label{cex:16-reflect}
+$[0,1]$の反射ブラウン運動（$a=1$）、$X_0$は一様分布、$k(x)=x^2$とする。$k'(1)=2\ne0$で、外れるのは\cref{thm:16-aging}の(H1)だけである。$t=0$で$q=1$（定数は反射の端の条件と整合し、(H4)は$t=0$まで成り立つ）、$S=1$。$Lk=\frac12\cdot2=1$、$\Var(k)=\E X^4-(\E X^2)^2=\frac15-\frac19=\frac4{45}$なので、\cref{eq:16-aging}の右辺は$1-\frac4{45}=\frac{41}{45}>0$となる。しかし\cref{kei:16-reflect}の境界の項は$-\frac{1\cdot2\cdot1}{2}=-1$で、真の値は$\lambda'(0)=-\frac4{45}<0$。右辺は、値だけでなく符号も違う。
+\end{hanrei}
+
+端で$a=0$となる反射の端（$2\theta m<\sigma^2$のCIR過程の$0$）では、方程式に局所時間の項がないので（\cref{prop:04-cirzero}）、(H3)(H4)が成り立てば$k=\beta x$（$k'(0)\ne0$）でも\cref{eq:16-aging}がそのまま使える。
+
+\subsection{定常状態から出発すると、ハザードは増えない}
+
+集団の状態の分布が時間によらないとき（定常状態）でも、ハザードは変わる。
+
+\begin{teiri}[定常な可逆過程ではハザードは非増加]\label{thm:16-stationary}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $X$は連続な道をもつマルコフ過程で、不変確率測度$\pi$をもち、$X_0\sim\pi$。$\pi$について\textbf{可逆}である（半群$P_t$が$L^2(\pi)$で対称、したがって定常な道の法則は時間を逆向きにしても同じ）。
+\item $k\ge0$は有界で連続。
+\item $E\sim\Ex(1)$は$X$と独立で、$T=\zeta$。吸収の端はない。
+\end{enumerate}
+このとき$\log S$は凸で、$\lambda(t)$は非増加である。\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+$P^k_tf(x)=\E_x[f(X_t)e^{-A_t}]$とする。$\mathcal F_s$で条件をつけると、マルコフ性より$P^k_{s+t}f(x)=\E_x[e^{-A_s}P^k_tf(X_s)]$、すなわち$P^k_{s+t}=P^k_sP^k_t$である。$P^k_t$は$L^2(\pi)$で対称である。有界な$f,g$に対し
+\[
+\langle g,P^k_tf\rangle_\pi=\E_\pi\bigl[g(X_0)f(X_t)e^{-A_t}\bigr].
+\]
+(H1)の可逆性より、道$(X_{t-u})_{0\le u\le t}$は$(X_u)$と同じ法則をもつ。$A_t$は時間を逆にしても変わらないので、右辺は$\E_\pi[g(X_t)f(X_0)e^{-A_t}]=\langle f,P^k_tg\rangle_\pi$。$S(t)=\langle1,P^k_t1\rangle_\pi$だから、$u,v\ge0$で半群の性質と対称性より
+\[
+S\Bigl(\frac{u+v}2\Bigr)=\bigl\langle P^k_{u/2}1,\,P^k_{v/2}1\bigr\rangle_\pi\le\norm{P^k_{u/2}1}_\pi\,\norm{P^k_{v/2}1}_\pi=\sqrt{S(u)\,S(v)}
+\]
+（コーシー・シュワルツの不等式。$\norm{P^k_{u/2}1}_\pi^2=\langle1,P^k_u1\rangle_\pi$）。$S$は連続で正（$k$が有界）だから、$\log S$は中点凸で連続、よって凸である。$S'(t)=-\E[k(X_t)e^{-A_t}]$は（$k$が有界で連続、道が連続なので有界収束で）連続だから、$\lambda=-(\log S)'$は非増加である。
+\end{proof}
+
+\noindent スペクトル定理を使うと、$S(t)=\int_{[0,\infty)}e^{-zt}\,\varrho(\dd z)$と書け、$T$は指数分布の混合になる（M7第24章）。ここでは対数凸性だけを直接示した。個体の状態の分布が$\pi$のまま変わらないのに、生き残った人の分布は変わり、ハザードは下がる。
+
+\begin{hanrei}[可逆性を外す]\label{cex:16-rotation}
+円周の上で$X_t=U+t\pmod{2\pi}$（$U$は$[0,2\pi)$の一様分布。$a=0$の退化した拡散）、$k(\vartheta)=1+\cos\vartheta$とする。(H1)の連続性、不変分布、マルコフ性と(H2)(H3)はみたすが、時間を逆にすると逆向きに回るので可逆でない。$S'(t)=-\E[k(X_t)e^{-A_t}]$より、$\lambda(0)=\E k(U)=1$、$\lambda'(0)=-\Var(k(U))=-\frac12$（\cref{thm:16-aging}の形。直接微分でもよい）。$t=\pi$では$A_\pi=\pi-2\sin U$、$k(X_\pi)=1-\cos U$なので
+\[
+\lambda(\pi)=\frac{\E[(1-\cos U)e^{2\sin U}]}{\E e^{2\sin U}}=1-\frac{\E[\cos U\,e^{2\sin U}]}{\E e^{2\sin U}}=1
+\]
+（分子の平均は$\int_0^{2\pi}(e^{2\sin u})'\,\dd u/(4\pi)=0$）。$\lambda$は$0$で下がり始めて$\pi$で元の値に戻るので、区間$(0,\pi)$のどこかで増える。
+\end{hanrei}
+
+% ============================================================
+\section{2つの出口と競合リスク}\label{sec:16-compete}
+
+出口が2つあるとき、「どちらで起きたか」もデータになる。これは競合リスク（competing risks）の形で、統計の扱いはSV3第1章にある。ここでは原因別の量が確率の流れであることを示す。
+
+\begin{teiri}[原因別ハザードは端の流れ]\label{thm:16-exit}
+\cref{thm:16-mass}の仮定で$k=0$、両端とも吸収とし、$X_0\in I$とする。
+\begin{enumerate}[label=(\roman*),leftmargin=*]
+\item $F_-(t)=\Prob(T\le t,X_T=l)$、$F_+(t)=\Prob(T\le t,X_T=r)$は
+\[
+F_-(t)=-\int_0^tJ(u,l)\,\dd u,\qquad F_+(t)=\int_0^tJ(u,r)\,\dd u .
+\]
+原因別ハザード$\lambda_-=-J(t,l)/S$、$\lambda_+=J(t,r)/S$は$\lambda=\lambda_-+\lambda_+$、$F_\pm(t)=\int_0^tS\lambda_\pm$をみたす。\ \Shoumei
+\item 有界な$v$が$(0,\infty)\times I$で$C^{1,2}$級、角$(0,r)$を除いて$[0,\infty)\times\bar I$で連続で、$\partial_tv=Lv$、$v(0,\cdot)=0$、$v(t,r)=1$、$v(t,l)=0$をみたすなら、$v(t,x)=\Prob_x(T\le t,X_T=r)$である。最後まで残る確率は$0$で、$F_+(\infty)=\dfrac{s(x)-s(l)}{s(r)-s(l)}$（$s$は尺度関数）。\ \Shoumei
+\item 初期値を点$x\in I$とする（$b,\sigma$は$\bar I$の上で連続で$\sigma>0$）。$t\to\infty$で、$\lambda_+(t)$と$\lambda_-(t)$はそれぞれ$\pi_{\mathrm{qs}}$の上端と下端の流れに近づき、和は$\nu_1$である。$\pi_{\mathrm{qs}}$は$\varphi_1\rho$を全積分で割った分布で、出発点によらない。\ \Shoumei（\cref{thm:08-surv}の(F9)を認める）
+\end{enumerate}
+\end{teiri}
+
+\begin{proof}
+(i) $g\in C^2(\bar I)$を$g(l)=1$、$g(r)=0$にとる。ディンキンの公式（伊藤の公式の平均。$g'\sigma$は有界）より、$0<\delta<t$で
+\[
+\E g(X_{t\wedge T})-\E g(X_{\delta\wedge T})=\E\int_{\delta\wedge T}^{t\wedge T}Lg(X_u)\,\dd u=\int_\delta^t\!\!\int_Iq\,Lg\,\dd x\,\dd u
+\]
+（最後は(H4)で$f=Lg$）。(F3)で$f=g$、$p=q$とする。端で$q=0$なので$\int_Iq\,Lg=\int_Ig\,L^*q+[gJ]_l^r$で、$\int_Ig\,L^*q=\frac{\dd}{\dd u}\int_Igq$。よって
+\[
+\E g(X_{t\wedge T})-\E g(X_{\delta\wedge T})=\int_Igq(t,x)\,\dd x-\int_Igq(\delta,x)\,\dd x-\int_\delta^tJ(u,l)\,\dd u .
+\]
+左辺の平均は$\E g(X_{t\wedge T})=\int_Igq(t,x)\,\dd x+F_-(t)$（$g(l)=1$、$g(r)=0$）なので、$F_-(t)-F_-(\delta)=-\int_\delta^tJ(u,l)\,\dd u$。$X_0\in I$と道の連続性より$T>0$で、$\delta\downarrow0$のとき$F_-(\delta)\to0$。右辺の被積分関数は非負だから単調収束で$F_-(t)=-\int_0^tJ(u,l)\,\dd u$。$F_+$は$g(l)=0$、$g(r)=1$で同じ。$S'=-(F_-+F_+)'$と\cref{eq:16-split}より残りは従う。
+
+(ii) $0<\varepsilon<t$とし、$\tau_n$を$[l+1/n,r-1/n]$を出る時刻、$\eta=(t-\varepsilon)\wedge\tau_n$とする。伊藤の公式より$v(t-u,X_u)$は$[0,\eta]$でマルチンゲールで、$v(t,x)=\E_xv(t-\eta,X_\eta)$。$n\to\infty$、次に$\varepsilon\to0$とする。$T<t$の道では$X_\eta\to X_T\in\{l,r\}$で$v\to\ind_{\{X_T=r\}}$、$T>t$の道では$v(\varepsilon,X_{t-\varepsilon})\to v(0,X_t)=0$。$\Prob(T=t)=0$（(i)より$F_\pm$は連続）なので有界収束で主張が出る。区間を出る時間の平均は有限（PR5 定理4.4）なので$T<\infty$で、$F_+(\infty)$は同定理の脱出確率である。
+
+(iii) \cref{thm:08-surv}の証明の展開$\E_x[g(X_t)\ind_{\{t<T\}}]=\sum_ne^{-\nu_nt}\langle g,\varphi_n\rangle_\rho\varphi_n(x)$は$g\in C_c^2(I)$で成り立つ。$h(y)=\{s(y)-s(l)\}/\{s(r)-s(l)\}$は$C^2$級で非負だから、$h\chi_j\uparrow h$（$0\le\chi_j\uparrow1$、$\chi_j\in C_c^2$）として、同じ単調収束とコーシー・シュワルツの不等式で、$g=h$でも成り立つ。マルコフ性と(ii)より左辺は$\Prob_x(T>t,X_T=r)=F_+(\infty)-F_+(t)$で、項ごとに微分できるので
+\[
+J(t,r)=F_+'(t)=\sum_n\nu_ne^{-\nu_nt}\langle h,\varphi_n\rangle_\rho\,\varphi_n(x),\qquad S(t)=\sum_ne^{-\nu_nt}\langle1,\varphi_n\rangle_\rho\,\varphi_n(x).
+\]
+$\varphi_1$は正にとれ（第1固有関数は零点をもたない）、$\lambda_+=J(t,r)/S\to\nu_1\langle h,\varphi_1\rangle_\rho/\langle1,\varphi_1\rangle_\rho$で$x$によらない。$(\frac a2\rho\varphi_1')'=-\nu_1\rho\varphi_1$と$(\frac a2\rho h')'=\rho Lh=0$を使い部分積分すると、$\varphi_1(l)=\varphi_1(r)=0$より
+\[
+\nu_1\langle h,\varphi_1\rangle_\rho=-\Bigl[h\,\frac a2\rho\varphi_1'\Bigr]_l^r+\int_lr h'\,\frac a2\rho\varphi_1'\,\dd y=-\frac a2\rho(r)\,\varphi_1'(r).
+\]
+$\pi_{\mathrm{qs}}=\varphi_1\rho/\langle1,\varphi_1\rangle_\rho$は端で$0$なので、上端の流れは$-\frac12a\,\pi_{\mathrm{qs}}'(r)=-\frac a2\rho(r)\varphi_1'(r)/\langle1,\varphi_1\rangle_\rho$で、一致する。下端は$h$を$1-h$に替える。和が$\nu_1$であることは\cref{thm:08-surv}の$\lambda\to\nu_1$である。
+\end{proof}
+
+\begin{reidai}[中点から出たブラウン運動]\label{reidai:16-two}
+$(0,1)$の両端吸収のブラウン運動（$a=1$）で$x=\frac12$から出る。$\lambda_+$と$\lambda_-$の長時間の値を\cref{thm:16-exit}(iii)で求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:16-two}
+$\rho=2$、$\varphi_1=\sin\pi x$（定数倍）、$\nu_1=\pi^2/2$。$\pi_{\mathrm{qs}}=\frac\pi2\sin\pi x$で、上端の流れは$-\frac12\pi_{\mathrm{qs}}'(1)=\frac{\pi^2}4$、下端は$\frac12\pi_{\mathrm{qs}}'(0)=\frac{\pi^2}4$。$\lambda_\pm\to\boldsymbol{\pi^2/4}$で、和は$\nu_1$である。対称なので両者は同じで、比は1である。
+\end{kaitou}
+
+\subsection{比が時間によらない場合}
+
+\begin{meidai}[中点から出る一定ドリフト]\label{prop:16-mid}
+$\dd X=\mu\,\dd t+\sigma\,\dd W$（$\sigma>0$）を$(0,\ell)$で考え、両端で止める。$x_0=\ell/2$なら、$T$と出口は独立で、すべての$t>0$で$\lambda_+(t)/\lambda_-(t)=e^{\mu\ell/\sigma^2}$。\ \Shoumei
+\end{meidai}
+
+\begin{proof}
+ドリフト$0$の法則$Q$では$X=x_0+\sigma W$で、$W$を$-W$に替えると中点について折り返せるので、$Q(T\in B,X_T=\ell)=Q(T\in B,X_T=0)=\frac12Q(T\in B)$。停止時刻$T$までの密度（系5.24。定理5.19の仮定は定数の係数なので成り立つ）は$z_T=\exp\{\frac\mu{\sigma^2}(X_T-x_0)-\frac{\mu^2T}{2\sigma^2}\}$である。$\{T\in B,X_T=\ell\}$は$T$までの情報の事象なので
+\[
+\Prob(T\in B,X_T=\ell)=\tfrac12e^{\mu\ell/(2\sigma^2)}\,\E_Q\bigl[e^{-\mu^2T/(2\sigma^2)}\ind_{\{T\in B\}}\bigr],
+\]
+$\{X_T=0\}$では指数が$e^{-\mu\ell/(2\sigma^2)}$になる。比は$B$によらず$e^{\mu\ell/\sigma^2}$なので、$\Prob(T\in B,X_T=\ell)=p_+\Prob(T\in B)$（$p_+=1/(1+e^{-\mu\ell/\sigma^2})$）で、$T$と出口は独立である。$F_+=p_+(1-S)$、$F_-=(1-p_+)(1-S)$より$\lambda_+/\lambda_-=p_+/(1-p_+)$。
+\end{proof}
+
+\begin{hanrei}[中点を外す]\label{cex:16-offmid}
+$\mu=0.8$、$\sigma=\ell=1$、$x_0=0.3$とする。$F_+(\infty)$は(ii)の脱出確率で$\frac{1-e^{-0.48}}{1-e^{-1.6}}=0.4777$（付表より$e^{-0.48}=0.6188$、$e^{-1.6}=0.2019$）なので、$F_+(\infty)/F_-(\infty)=0.914$である。比がすべての$t$で$e^{0.8}=2.2255$なら、$F_+(\infty)/F_-(\infty)$も$2.2255$になるはずで、矛盾する。比は$t\to\infty$では固有値の主要項から$e^{\mu\ell/\sigma^2}$に近づく（\cref{fig:16-ratio}）。
+\end{hanrei}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=.72\linewidth]{第1版/figs/ch16_ratio.pdf}
+\caption{原因別ハザードの比$\lambda_+/\lambda_-$（$\mu=0.8$、$\sigma=\ell=1$）。実線は$x_0=0.5$、破線は$x_0=0.3$、点線は$e^{0.8}$。作図と数値は\texttt{verify/sim\_ch16.py}。}\label{fig:16-ratio}
+\end{figure}
+
+\subsection{流出の端の例と、打ち切りとみなす誤り}
+
+\textbf{固定と消失。}ライト・フィッシャー拡散（$b=0$、$a=x(1-x)$）では、両端は流出（exit）の境界である（PR5 定義4.13）。$X$は有界なマルチンゲールなので、固定する（$1$に着く）確率は$x_0$である。$Lu=\frac12x(1-x)u''$で$u=x(1-x)$は$Lu=-u$をみたし、$\nu_1=1$である。一様分布から出れば$q=e^{-t}$で（\cref{cex:16-wf}）、$\lambda=1$、両端の流れは半分ずつで$\lambda_\pm=\frac12$が厳密に成り立つ。端で$a=0$なので\cref{thm:16-exit}の仮定の外にあり、流れは$J=-\frac12(aq)'$から計算する。点から出発したときの$\lambda\to1$は固有関数の展開が必要で、ここでは示さない。
+
+\textbf{他の出口を打ち切り扱いすると。}上端のイベントだけに興味があり、下端で起きた人を「打ち切り」として、ネルソン・アーレン推定量の極限$\Lambda_+(t)=\int_0^t\lambda_+$から$1-e^{-\Lambda_+(t)}$を作ると、これは$F_+(t)$では\textbf{ない}。\cref{cex:16-offmid}の母数（$x_0=0.3$）で$t=1$では$F_+=0.473$、$1-e^{-\Lambda_+}=0.959$である\ \Suuchi。下端で起きた人は、上端に着く可能性をもう持たないのに、打ち切り扱いは「残った人と同じように着く」とみなすからである。長時間では$\lambda_+$が正の定数（$\nu_1$の一部）に近づくので$\Lambda_+(t)\to\infty$となり、$1-e^{-\Lambda_+(t)}\to1$である。しかし真の$F_+(\infty)$は$0.478$にすぎない。正しい推定と回帰はSV3第1・2章が扱う。
+
+% ============================================================
+\section{長時間のハザードと、生き残りで条件づけた過程}\label{sec:16-long}
+
+\subsection{固有値で決まる場合}
+
+有界区間で、係数が$\bar I$の上で連続かつ$a>0$、両端が吸収なら、\cref{thm:08-surv}より$\lambda(t)\to\nu_1$で、$c_m=\varphi_m(x)\langle1,\varphi_m\rangle_\rho\ne0$となる最小の$m\ge2$があれば、近づく速さは$e^{-(\nu_m-\nu_1)t}$である。速さは「$\nu_2-\nu_1$以上」としか一般には言えない。区間$(0,1)$のブラウン運動では$\nu_n=n^2\pi^2/2$、$\varphi_n=\sqrt2\sin n\pi x$、$\rho=2$で、偶数番目の$\varphi_n$は積分が$0$なので$c_n=0$である。$\sin3\pi x\ne0$の出発点なら速さは$\nu_3-\nu_1=4\pi^2$、$x=\frac13,\frac23$では第3モードも消えてさらに速い。
+
+\subsection{準定常分布}
+
+長く残った人の状態が、ある分布に落ち着くなら、その分布から出発した集団は、分布の形を保ったまま数だけを減らすはずである。これを定義にする。
+
+\begin{teigi}[準定常分布]\label{def:16-qsd}
+$I$の上の確率分布$\pi$が\emphx{準定常分布}（quasi-stationary distribution）であるとは、$X_0\sim\pi$のとき、すべての$t\ge0$で$\Prob(T>t)>0$かつ$\Prob(X_t\in B\mid T>t)=\pi(B)$（$B\subset I$はボレル集合）となることをいう。
+\end{teigi}
+
+当てはまる例は、$(0,1)$の両端吸収のブラウン運動の$\frac\pi2\sin\pi x$（次の命題）である。当てはまらない例は、その\textbf{定常分布}に当たる一様分布で、時間がたつと、生き残った人の分布は端の近くが薄くなる。
+
+\begin{meidai}[有界区間の準定常分布]\label{prop:16-qsd}
+(H1) \cref{thm:08-surv}の設定。$\pi_{\mathrm{qs}}=\varphi_1\rho\,\dd x/\langle1,\varphi_1\rangle_\rho$とする。このとき(a) 準定常分布で、$X_0\sim\pi_{\mathrm{qs}}$なら$S(t)=e^{-\nu_1t}$、$\lambda\equiv\nu_1$。(b) 点$x\in I$から出ると、$\Prob_x(X_t\in B\mid T>t)\to\pi_{\mathrm{qs}}(B)$。\ \Shoumei\ （\cref{thm:08-surv}の(F9)を認める）
+\end{meidai}
+
+\begin{proof}
+$g\in C_c^2(I)$とする。\cref{thm:08-surv}の展開$\E_x[g(X_t)\ind_{\{t<T\}}]=\sum_ne^{-\nu_nt}\langle g,\varphi_n\rangle_\rho\varphi_n(x)$は$x$について一様に収束する（$t>0$）。$\pi_{\mathrm{qs}}$で積分し項ごとに交換すると、$\int\varphi_n\varphi_1\rho=\delta_{n1}$より
+\[
+\E_{\pi_{\mathrm{qs}}}\bigl[g(X_t)\ind_{\{t<T\}}\bigr]=\frac{e^{-\nu_1t}\langle g,\varphi_1\rangle_\rho}{\langle1,\varphi_1\rangle_\rho}=e^{-\nu_1t}\int_Ig\,\dd\pi_{\mathrm{qs}} .
+\]
+$g$を$0\le g_j\uparrow1$にとって単調収束で$S(t)=e^{-\nu_1t}$。同じく、有界な$g$は$C_c^2$から単調族の議論で得られるので、条件つき分布は$\pi_{\mathrm{qs}}$である（$t=0$は自明）。(b)は展開の第1項が主要項になることから、分子と分母の比が$\langle g,\varphi_1\rangle_\rho/\langle1,\varphi_1\rangle_\rho$に近づく。
+\end{proof}
+
+\noindent これは\cref{rei:16-three}の「いま生きている人」の分布で、点から出発したことを長時間で忘れる理由でもある。
+
+\subsection{初期分布の裾が重いとき}
+
+\begin{meidai}[裾が重い初期分布]\label{prop:16-tail}
+$\dd X=-\theta X\,\dd t+\sigma\,\dd W$（$\theta,\sigma>0$）が$0$に着く時刻を$T$とする。$X_0$は$W$と独立で$\Prob(X_0>x)=x^{-\alpha}$（$x\ge1$、$0<\alpha<1$）とする。このとき$\lambda(t)\to\alpha\theta$（$t\to\infty$）。固有値は$\nu_1=\theta$で、$\alpha\theta<\nu_1$である。\ \Shoumei
+\end{meidai}
+
+\begin{proof}
+$e^{\theta t}X_t=X_0+\sigma\int_0^te^{\theta u}\,\dd W_u$で、右辺の確率積分は、2次変分が$v(t)=\sigma^2(e^{2\theta t}-1)/(2\theta)$の連続な正規のマルチンゲールなので、$0$から出るブラウン運動を時刻$v(t)$で見た過程と同じ法則をもつ。鏡像の原理より$X_0=x$なら$T>t$の確率は$g(x/\sqrt v)$、$g(y)=\Prob(\abs{Z}\le y)$（$Z\sim\Normal(0,1)$）。$X_0$の密度$\alpha x^{-\alpha-1}$（$x\ge1$）で平均し、$x=\sqrt v\,y$とおくと
+\[
+S=\alpha v^{-\alpha/2}\,I(v),\qquad I(v)=\int_{v^{-1/2}}^\infty g(y)\,y^{-\alpha-1}\,\dd y .
+\]
+$g(y)\le\sqrt{2/\pi}\,y$かつ$g\le1$なので、$0<\alpha<1$から$I(v)\to c=\int_0^\infty g\,y^{-\alpha-1}\,\dd y\in(0,\infty)$。$y_0=v^{-1/2}$として微分すると$I'(v)=\frac12g(y_0)\,v^{\alpha/2-1}$で
+\[
+v\,\frac{\dd S}{\dd v}=-\frac\alpha2S+\frac\alpha2\,g(v^{-1/2}).
+\]
+$g(v^{-1/2})\le\sqrt{2/(\pi v)}$、$S\sim\alpha c\,v^{-\alpha/2}$なので$g(v^{-1/2})/S\to0$で、$vS'(v)/S\to-\alpha/2$。$v'(t)/v(t)=2\theta e^{2\theta t}/(e^{2\theta t}-1)\to2\theta$だから
+\[
+\lambda(t)=-\frac{v\,\dd S/\dd v}{S}\cdot\frac{v'(t)}{v(t)}\ \longrightarrow\ \frac\alpha2\cdot2\theta=\alpha\theta .
+\]
+\end{proof}
+
+\noindent $S(t)\sim c'e^{-\alpha\theta t}$だけでは、微分した$\lambda$の極限は決まらないので、$v\,\dd S/\dd v$まで調べた。\textbf{$\alpha<1$を外す}と、たとえば$\alpha=2$では$\E X_0<\infty$で$\lambda\to\theta$となり、$\alpha\theta=2\theta$ではない（\cref{enshu:16-C2}）。第1固有値が孤立していても、初期分布の裾が重いと、ハザードは$\nu_1$に向かわない。
+
+\subsection{生き残りで条件づける}
+
+ある時刻$t_1$まで生き残った人の、途中の状態はどう動くか。
+
+\textbf{有限の時刻まで（主張）。}$u(s,y)=\Prob_y(\tau>s)$（消滅の場合は$\E_ye^{-A_s}$）が滑らかで正なら、条件$T>t_1$のもとの$X$は、ドリフトが$b+a\,\partial_x\log u(t_1-t,x)$の過程になる。消滅だけの場合はPR5 定理6.30、吸収の場合は、$h(t,x)=u(t_1-t,x)$が$\partial_th+Lh=0$をみたすのでPR5 定理6.24を使う（同定理の仮定：$h$が正で$C^{1,2}$級、区間にとどまる弱解がある）。前者の生存の式とマルコフ性より、条件$T>t_1$のもとの道の法則が$h$変換の法則になる。具体的には、$\mathcal F_t$の事象を表す非負の$F$（$t<t_1$）について、マルコフ性と定理6.24より
+\[
+\frac{\E_x[F\,\ind_{\{\tau>t_1\}}]}{u(t_1,x)}=\E_x\Bigl[F\,\frac{u(t_1-t,X_t)}{u(t_1,x)}\,\ind_{\{t<\tau\}}\Bigr]=\E\,F(Y),
+\]
+$Y$はドリフト$b+a\,\partial_x\log u(t_1-s,\cdot)$の解である（$u(t_1,x)=h(0,x)$に注意）。
+
+\textbf{ずっと生き残る（Q過程（Q-process））。}$t_1\to\infty$では、有界区間の固有展開で$u(t_1-t,x)\approx c\,e^{-\nu_1(t_1-t)}\varphi_1(x)$なので
+\[
+\text{ドリフト}\ =\ b+a\,(\log\varphi_1)'\qquad\Keishiki
+\]
+となる（確かめていない操作：$\log u$の$x$微分の極限と道の法則の収束の交換）。一般の定理は\cite{champagnatvillemonais2016}、\cite{colletmartinezsanmartin2013}が扱う。生存モデルとしての正本はSV4第5章（予定）である。
+
+\begin{rei}[3つの分布を区別する]\label{ex:16-three}
+$(0,1)$のブラウン運動で、\emph{いま}生き残っている人の状態は、長時間で$\pi_{\mathrm{qs}}(x)=\frac\pi2\sin\pi x$に近づく。\emph{将来ずっと}生き残る人（Q過程。ドリフト$\pi\cot\pi x$）の定常密度は$2\sin^2\pi x$（定常密度は$\exp\int2b$に比例する）。出発点の分布は、そのどちらとも別に選べる。
+\end{rei}
+
+\begin{rei}[条件づけるとドリフトが消える]\label{ex:16-drift}
+半直線で$0$に向かう$\dd X=-\mu\,\dd t+\sigma\,\dd W$（$\mu\ge0$）では、$\varphi_1(x)=xe^{\mu x/\sigma^2}$が$L\varphi_1=-\frac{\mu^2}{2\sigma^2}\varphi_1$をみたす正の解で、$L^2(\rho)$には入らない。Q過程のドリフトは形式的に$\sigma^2/x$となり、$\mu$によらない（3次元ベッセル過程を$\sigma$倍したもの）\ \Keishiki{}（有界区間の定理は使えず、閉形式の生存関数からの証明はSV4第5章（予定）に置く）。$0$から遠ざかる$\dd X=\mu\,\dd t+\sigma\,\dd W$（$\mu>0$）では$\Prob(T=\infty)>0$なので、$h(x)=\Prob_x(T=\infty)=1-e^{-2\mu x/\sigma^2}$で条件づけると、ドリフトは$\mu+\sigma^2h'/h=\mu\coth(\mu x/\sigma^2)$になる（PR5 定理6.24）。
+\end{rei}
+
+\textbf{固有値が孤立していても、準定常分布は1つとは限らない。}OU過程を半直線で$0$に吸収させると、$0<\nu\le\theta$の各値に準定常分布がある。密度は
+\[
+q_\nu(y)\ \propto\ y\,e^{-\theta y^2/\sigma^2}\,M\Bigl(\frac{1-\nu/\theta}2,\ \frac32,\ \frac{\theta y^2}{\sigma^2}\Bigr)
+\]
+（$M$はクンマーの合流型超幾何関数）で、$\nu=\theta$なら$M=1$、$\nu<\theta$では裾が$y^{-1-\nu/\theta}$と重い。\ \Houshin{}
+\begin{itemize}[leftmargin=*]
+\item $\varphi(x)=x\,M(\frac{1-\nu/\theta}2,\frac32,\frac{\theta x^2}{\sigma^2})$はクンマーの方程式$zM''+(\frac32-z)M'-\frac{1-\nu/\theta}2M=0$（$z=\theta x^2/\sigma^2$）より$L\varphi=-\nu\varphi$、$\varphi(0)=0$をみたし、$0<\nu\le\theta$では級数の係数が非負なので正である。$q_\nu=\varphi\,e^{-\theta x^2/\sigma^2}$。
+\item 省いた段：$e^{\nu t}\varphi(X_{t\wedge\tau})$が真のマルチンゲールであること（増大は$e^{\theta x^2/\sigma^2}$の形）、吸収した半群の対称性から$\E_{q_\nu}[f(X_t);\tau>t]=e^{-\nu t}\int fq_\nu$を出すこと。準定常分布の一般論は\cite{colletmartinezsanmartin2013}を見よ（この冊を書くためには本文を読んでいない）。
+\end{itemize}
+
+% ============================================================
+\section{時間とともに変わる係数と境界、逆問題}\label{sec:16-time}
+
+治療や季節で、状態の動き方も基準も時間で変わる。時間に依存する場合でも、解ける形がある。
+
+\begin{meidai}[時計の取り替え]\label{prop:16-clock}
+(H1) $\sigma:[0,\infty)\to(0,\infty)$は連続、$\rho_0$は定数で、$X_t=x_0-\rho_0\int_0^t\sigma(u)^2\,\dd u+\int_0^t\sigma(u)\,\dd W_u$（$x_0>0$）。$A(t)=\int_0^t\sigma^2$。(H2) $T_0$を$x_0-\rho_0u+B_u$が$0$に着く時刻（$B$はブラウン運動）とする。このとき$T=\inf\{t:X_t\le0\}$は$A^{-1}(T_0)$と同じ法則をもつ（$T_0\ge A(\infty)$なら$T=\infty$）。$\lambda_0$を$T_0$のハザードとすると$\lambda(t)=\sigma(t)^2\lambda_0(A(t))$。\ \Shoumei
+\end{meidai}
+
+\begin{proof}
+$M_t=\int_0^t\sigma\,\dd W$は平均$0$、$\Cov(M_s,M_t)=A(s\wedge t)$の連続なガウス過程である。$(B_{A(t)})$も同じなので、道の法則は一致し、$X$は$Y_{A(t)}$（$Y_u=x_0-\rho_0u+B_u$）と同じ法則をもつ。$A$は連続で狭義に増加するので、$Y_{A(\cdot)}$が$0$に着く時刻は$A^{-1}(T_0)$である。$\Prob(T>t)=\Prob(T_0>A(t))$を微分する（$A\in C^1$）。
+\end{proof}
+
+\begin{reidai}[季節で速さが変わる]\label{reidai:16-season}
+$x_0=1$、$\rho_0=1$、$\sigma(t)^2=1+\tfrac12\sin2\pi t$（周期$1$）とする。$t=1$での$S$を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:16-season}
+$A(1)=\int_0^1(1+\tfrac12\sin2\pi u)\,\dd u=1$なので、$S(1)=S_0(1)$で、\cref{reidai:16-ig}の値$\boldsymbol{0.332}$になる。途中の$S(t)$は違う（$A(t)\ne t$）が、周期の整数倍では一致する。
+\end{kaitou}
+
+\textbf{比が一定でないと使えない。}ドリフトを$-1$に固定して$\sigma(t)=e^{-t}$とすると、$X_t=x_0-t+M_t$で$M$は$L^2$有界なのでほぼ確実に収束し、$T<\infty$となる。一方、$A(\infty)=\frac12$なので、「$T=A^{-1}(T_0)$」の形なら$\Prob(T=\infty)=\Prob(T_0\ge\frac12)>0$となり矛盾する。
+
+\begin{meidai}[動く境界の積分方程式]\label{prop:16-moving}
+(H1) $X_t=x_0+\sigma W_t$（$\sigma>0$）。(H2) $\beta$は$[0,\infty)$の連続関数で$\beta(0)<x_0$。$T=\inf\{t:X_t\le\beta(t)\}$の分布を$F(\dd u)$とする。このとき$t>0$で
+\[
+\varPhi\Bigl(\frac{\beta(t)-x_0}{\sigma\sqrt t}\Bigr)=\int_{(0,t]}\varPhi\Bigl(\frac{\beta(t)-\beta(u)}{\sigma\sqrt{t-u}}\Bigr)F(\dd u)
+\]
+（$u=t$の点の値は任意でよい）。\ \Shoumei
+\end{meidai}
+
+\begin{proof}
+左辺は$\Prob(X_t\le\beta(t))$で、この事象は$\{T\le t\}$に含まれる。$T$は停止時刻で（$X-\beta$は連続な適合過程）、$T<\infty$なら$X_T=\beta(T)$である（(H2)の連続性）。$\Prob(T=t)\le\Prob(X_t=\beta(t))=0$なので$F$に原子はない。$\{T<t\}$の上で$X_t-X_T=\sigma(W_t-W_T)$で、強マルコフ性（PR3 定理9.5）より$(W_{T+s}-W_T)_s$は$\mathcal F_T$と独立なブラウン運動だから
+\[
+\Prob(X_t\le\beta(t)\mid\mathcal F_T)=\varPhi\Bigl(\frac{\beta(t)-\beta(T)}{\sigma\sqrt{t-T}}\Bigr).
+\]
+両辺を$\{T<t\}$の上で平均する。
+\end{proof}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[font=\small,>={Stealth[length=2mm]}]
+\draw[->] (0,0)--(8.2,0) node[below]{$t$}; \draw[->] (0,-0.1)--(0,3.1);
+\draw[thick,bkred] plot[smooth] coordinates {(0,0.5)(1.5,0.8)(3,1.3)(4.5,1.0)(6,0.6)(7.8,0.9)};
+\node[bkred,above] at (7.6,0.95){$\beta(t)$};
+\draw[thick,bkblue] plot coordinates {(0,2.4)(0.6,2.0)(1.2,2.5)(1.8,1.5)(2.4,1.7)(3,1.3)(3.6,2.0)(4.2,1.5)(5,0.6)(5.6,0.3)(6.2,0.45)(7,0.35)};
+\fill[bkred](3,1.3)circle(2.2pt) node[above left]{$T$};
+\draw[dashed] (7,0)--(7,0.35); \node[below] at (7,0){$t$};
+\node[left] at (0,2.4){$x_0$};
+\end{tikzpicture}
+\caption{時刻$t$で境界より下にいる道は、必ず$T\le t$で一度境界に着いている。着いた点$\beta(T)$から先の動きで、左辺の事象を分ける。}\label{fig:16-moving}
+\end{figure}
+
+$\beta$が定数$c$なら右辺は$\frac12F(t)$で、鏡像の原理$F(t)=2\varPhi((c-x_0)/(\sigma\sqrt t))$が戻る。\textbf{連続性を外すと}成り立たない。$\beta$を$t<1$で$c_1$、$t\ge1$で$c_2>c_1$（$c_1<x_0$）とすると、$T=1$となる道が正の確率である（$X_1\in(c_1,c_2]$で、それ以前に$c_1$に着かない道）。このとき$X_T<\beta(T)$で、条件付き確率$\varPhi((c_2-X_1)/(\sigma\sqrt{t-1}))$は式の$\varPhi(0)=\frac12$より大きい。$t>1$で左辺は右辺より真に大きい。
+
+\textbf{逆初到達問題。}生存関数$S$を与えて、到達時刻の分布が$S$になる境界$\beta$を求める問題を、逆初到達問題（inverse first-passage problem）という。$x_0$とブラウン運動を固定すると、解の存在と一意性、数値解法が研究されている\cite{chengetal2006,zuccasacerdote2009}\ \Inyou{}（書誌のみを確かめ、正確な仮定と原文は確かめていない）。時刻だけのデータに$x_0$などの決めごとなしに境界と過程の両方を合わせると、同じ分布になる組がいくつもある。たとえば$(x_0,\sigma,\beta)$を$(cx_0,c\sigma,c\beta)$（$c>0$）に替えても$T$の分布は同じである（\cref{prop:16-moving}の$X-\beta$が$c$倍になるだけだから）。
+
+\begin{rei}[治療効果はハザード比一定にならない]\label{ex:16-treat}
+$x_0$と$\sigma$が同じで、$0$に向かう速さだけが違う2群$\dd X=-\mu_j\,\dd t+\sigma\,\dd W$（$\mu_0,\mu_1>0$、$\mu_0\ne\mu_1$）では、PR5 定理5.25より密度の比は
+\[
+\frac{f_1(t)}{f_0(t)}=\exp\Bigl\{\frac{(\mu_1-\mu_0)x_0}{\sigma^2}-\frac{(\mu_1^2-\mu_0^2)t}{2\sigma^2}\Bigr\}.
+\]
+$t\to0$では$S_j\to1$なので、ハザード比は$e^{x_0(\mu_1-\mu_0)/\sigma^2}$に近づく。$t\to\infty$では\cref{prop:03-halfhaz}より$\lambda_j\to\mu_j^2/(2\sigma^2)$で、比は$(\mu_1/\mu_0)^2$に近づく。2つの値は一般に違うので、コックスモデルの比例ハザードは成り立たない。一般の定理と解釈はSV4第9章（予定）が正本になる。
+\end{rei}
+
+$x_0=\sigma=1$、$\mu_0=0.5$、$\mu_1=1.5$では、比は$t\to0$で$e^{1}=2.72$、$t\to\infty$で$9$である。数値は$t=0.1,1,5,50$で$2.47$、$2.77$、$4.41$、$7.61$\ \Suuchi{}で、$t\to0$側では一度下がってから増える。どこで測るかで「ハザード比」は3倍以上違う。
+
+消滅率が$k(t,x)=\lambda_0(t)g(x)$の形なら、時計を$\int\lambda_0$に替えて$g$だけにしたくなる。しかし$X=\sigma W$では、新しい時計$u$で見た$X$の2次変分の速さが$\sigma^2/\lambda_0(t(u))$になる。$\lambda_0$が定数でなければ、時刻によらないモデルには戻らない。
+
+% ============================================================
+\section{強度が確率過程である場合}\label{sec:16-cox}
+
+消滅の形では、$X$の道を知れば$\Prob(T>t\mid X)=\exp\{-\int_0^tk(X_u)\,\dd u\}$である（PR5 定理6.15(a)。$E$が$X$の全経路と独立）。$X$の道が決まると強度が$k(X_t)$のポアソン過程の最初のイベントになる。イベントが繰り返すなら、二重確率ポアソン過程（コックス過程）になる\cite{lando1998}。計数過程としての扱いはPR3第6章とSV2第2章、生存モデルとしての扱いはSV4第6章が正本である。
+
+繰り返すイベントの数を$N_t$、$\Lambda_t=\int_0^tk(X_u)\,\dd u$とすると、$X$の道が与えられれば$N_t$は平均$\Lambda_t$のポアソン分布だから（PR3 定理6.6）、$\E N_t=\E\Lambda_t$、$\Var N_t=\E\Lambda_t+\Var\Lambda_t$である（$\E\Lambda_t^2<\infty$のとき。全分散の公式）。分散が平均より大きくなる（過分散）のは、強度がばらつくためで、ポアソン過程との違いが最も見えやすい。最初の1回の確率は$\Prob(N_t=0)=\E e^{-\Lambda_t}$で、これが$T$の生存関数である。
+
+\textbf{例：CIR型の強度。}$\dd X=\theta(m-X)\,\dd t+\sigma\sqrt X\,\dd W$、$k(x)=\beta x$（$\beta>0$）とする。$\beta X$もCIR過程（母数$\theta$、$\beta m$、$\sigma\sqrt\beta$）なので、SV4 定理6.10（$k(x)=x$の場合）より$S(t\mid x_0)$は$x_0$について対数線形で、リッカチ方程式に帰着する。長時間のハザードは
+\[
+\lambda(\infty)=\frac{2\beta\theta m}{\theta+\sqrt{\theta^2+2\beta\sigma^2}}<\beta m
+\]
+（定常状態の平均の危険$\beta m$より小さい。\cref{enshu:16-B5}）。フェラー条件$2\theta m\ge\sigma^2$が破れて$X$が$0$に着いても、$0$で瞬間反射する解（非負の解）をとれば同じ式になる。
+
+\textbf{使えない場面。}イベントや治療の中止が$X$の動きを変える場合は、$E$と$X$の独立性が崩れ、上の式は使えない（PR5 反例6.16）。また、負の値をとる過程をそのまま率にすると確率にならない。$X$をOU過程$\dd X=-\theta X\,\dd t+\sigma\,\dd W$、$X_0=0$とし、$k(x)=x$とおくと、$\int_0^tX$は平均$0$で分散が正の正規変数だから、「$S(t)$」$=\E e^{-\int_0^tX}=e^{\Var(\int_0^tX)/2}>1$となる。率は$k\ge0$で作る（CIR過程、2次の関数など）。
+
+% ============================================================
+\section{数値実験}\label{sec:16-num}
+
+\noindent\Suuchi{}\ 実験は\texttt{verify/sim\_ch16.py}で行った。合否の基準、シード（20261301。独立な3列に分けた）、標本数、刻みは、実行の前にファイルの冒頭に書いた。離散化の誤差は厳密値との差、統計誤差は標本の標準誤差で分ける。
+
+\begin{center}\footnotesize
+\begin{tabular}{L{34mm}L{68mm}L{44mm}}
+\toprule
+実験 & 内容と合格の基準 & 結果 \\
+\midrule
+16-1 質量の収支 & OU（$\theta=0.8$、中心$1$、$\sigma=1$）、$0$で吸収、$k=0.15x^2$、$x_0=1$、$t=4$、指数適合の有限体積法（\cref{sec:15-sg}）と陰解法。生存$+$流出$+$消滅が$1$から$10^{-10}$以内、セル幅半分で$S$の変化が$10^{-3}$以内 & 合格。$S=0.1012$（流出$0.4956$、消滅$0.4032$）、和のずれは$10^{-12}$未満、セル幅を半分にした$S$の変化は$2.4\times10^{-5}$\\
+16-2 2つの出口 & $\mu=0.8$、$\sigma=\ell=1$、$x_0=0.5,0.3$。有限体積法・固有関数の級数・ブラウン橋の補正つき模擬実験が$F_\pm(0.5)$で$3$標準誤差以内。$x_0=0.5$で比が$e^{0.8}$から相対$10^{-3}$以内 & すべて合格。$x_0=0.3$の比は$t$で大きく変わる（負の対照）\\
+16-3 離散化の次数 & 到達は格子点だけで判定（模擬実験、4段階の刻み）、消滅は左端点和と台形和（ガウス積分で厳密に計算）。次数が$\frac12$、$1$、$2$から$0.15$以内。橋の補正後の誤差が$3$標準誤差以内 & 合格。次数は到達$0.48$、左端点和$1.06$、台形和$2.00$\\
+16-4 長時間のハザード & 区間の級数、OU点出発、パレートの初期分布（$\alpha=\frac12$）の積分で、$\lambda(t)$と極限値を比べる。$S(t)<10^{-3}$の範囲を模擬実験だけで判定しない & 合格。区間の速さは$39.44$（$4\pi^2=39.48$）、パレートは$t=20$で$0.50000$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent 離散監視は格子点の間で境界を越えて戻った道を見落とすので、到達の誤差が$O(\sqrt h)$になる。消滅の時刻は積分で決まるので、左端点和は$O(h)$、台形和は$O(h^2)$である。時間の刻みが同じでも、2種類のイベントの精度は違う。
+
+\begin{summarybox}
+\textbf{ハザードの分解}（\cref{thm:16-mass}の仮定。端で$a>0$、密度の存在と滑らかさ）：$\lambda=$（吸収端の流れ）$/S+\E[k\mid T>t]$。到達には$X$を見る人の強度がなく（\cref{prop:16-pred}）、消滅にはある。\textbf{加齢と選択}（吸収端なし、$a>0$の反射端で$k'=0$などの\cref{thm:16-aging}の仮定）：$\lambda'=\E[Lk\mid T>t]-\Var(k\mid T>t)$。定常で可逆な過程から出れば$\lambda$は非増加（\cref{thm:16-stationary}。$k$は有界で連続、吸収なし）。
+
+\textbf{2つの出口}（両端吸収、$k=0$、$a>0$）：$\lambda_\pm$は端の流れ$/S$、長時間では準定常分布の流れ。中点から出る一定ドリフトなら比は定数。他の出口を打ち切りにすると$F_\pm$にならない。\textbf{長時間}：有界区間なら$\nu_1$（速さは第2以上のモードの係数次第）。OU過程の吸収では、裾の重い初期分布（$\alpha<1$）なら$\alpha\theta$。
+
+\textbf{時間変化}：ドリフトと分散の比が一定なら時計を取り替えられる。動く境界は積分方程式。\textbf{注意}：打ち切りは吸収ではない。負になる量を率にしない。
+
+\textbf{訳語}：ハザード（hazard）、右打ち切り（right censoring）、強度（intensity）、可予測（predictable）、競合リスク（competing risks）、準定常分布（quasi-stationary distribution）、Q過程（Q-process）、逆初到達問題（inverse first-passage problem）、二重確率ポアソン過程（doubly stochastic Poisson process）。
+\end{summarybox}
+
+\section{演習}\label{sec:16-ex}
+
+\begin{enshu}\label{enshu:16-A1}\Nan{A}（目安8分。道具：定義）\quad
+$S(t)=(1+2t)^{-1/2}(1+t)^{-1}$の密度とハザードを求めよ。次に、$\Prob(T=\infty)>0$で$\lambda(t)\to0$となる$S$の例を1つ作れ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:16-A2}\Nan{A}（目安10分。道具：(H1)〜(H4)の尤度、PR3 定理9.14）\quad
+$\dd X=-\mu\,\dd t+\sigma\,\dd W$、$X_0=x_0>0$が$0$に着く時刻を$T$（$\mu>0$）とする。独立で母数を含まない打ち切りのもとで、観測$(\tilde t_i,\delta_i)$の尤度を書け。
+\end{enshu}
+
+\begin{enshu}\label{enshu:16-A3}\Nan{A}（目安8分。道具：\cref{thm:16-exit}）\quad
+$(0,1)$の両端吸収のブラウン運動で$X_0=x$のとき、$F_-(\infty)$と$F_+(\infty)$を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:16-A4}\Nan{A}（目安10分。道具：\cref{sec:16-hazard}）\quad
+次の5つを「到達」「消滅」「その中間」に分けよ。(1) 劣化量が限界を越えた時刻に故障する。(2) 個人ごとの定数$Z$があり、率$Z\lambda_0(t)$で発症する。(3) 危険な状態に触れるたびに、触れた時間（局所時間）に比例して発症しうる。(4) 率$\beta X_t$（$X$はCIR過程）で発症する。(5) 発現量が上か下の閾値に達した方の運命に決まる。
+\end{enshu}
+
+\begin{enshu}\label{enshu:16-B1}\Nan{B}（目安20分。道具：\cref{thm:16-mass}）\quad
+\cref{thm:16-mass}の仮定で下の端が反射、上の端が吸収の場合の$\lambda(t)$を書け。次に、$[0,1]$で$0$反射・$1$吸収のブラウン運動（$a=1$、$k=0$）を初期密度$\frac\pi2\cos\frac{\pi x}2$から出したときの$S$と$\lambda$を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:16-B2}\Nan{B}（目安15分。道具：\cref{thm:16-aging}の証明の考え）\quad
+$Z>0$を$\E Z^2<\infty$の確率変数、$T\mid Z$が率$Z$の指数分布とする（フレイルティ）。\cref{eq:16-aging}に相当する式を直接示し、ハザードが増えないことを述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:16-B3}\Nan{B}（目安20分。道具：PR5 定理5.25）\quad
+$x_0$、$\sigma$が共通の2群（$0$に向かう速さ$\mu_0,\mu_1>0$）の到達時刻の密度の比を書き、$t\to0$と$t\to\infty$のハザード比を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:16-B4}\Nan{B}（目安20分。道具：\cref{ex:16-three}）\quad
+$(0,1)$のブラウン運動で、$\frac\pi2\sin\pi x$と$2\sin^2\pi x$が、それぞれどんな条件つき確率の$t_1$の極限になるかを、条件を明記して述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:16-B5}\Nan{B}（目安25分。道具：\cref{sec:16-cox}）\quad
+CIR型の強度で$S=\exp\{-C(t)-B(t)x_0\}$とおく。$B$と$C$の方程式を書き（$k=\beta x$）、$B(t)$の$t\to\infty$の極限を求めて、$\lambda(\infty)<\beta m$を示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:16-C1}\Nan{C}（目安50分。10点）\quad
+\cref{prop:16-mid}の比の式を、固有関数の級数もギルサノフの定理も使わず、$u_r(x)=\E_x[e^{-sT}\ind_{\{X_T=r\}}]$（$s>0$、$r\in\{0,\ell\}$）の常微分方程式から示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:16-C2}\Nan{C}（目安60分。10点）\quad
+(1) \cref{prop:16-tail}の式で$\alpha>1$（$\Prob(X_0>x)=x^{-\alpha}$、$x\ge1$）のとき$\lambda(t)\to\theta$を示せ。(2) 半直線で$\dd X=-\mu\,\dd t+\sigma\,\dd W$（$\mu>0$）が$0$に着く場合、$0<\gamma<\mu/\sigma^2$として、初期密度が$e^{-\gamma x}-e^{-(2\mu/\sigma^2-\gamma)x}$に比例するとき、ハザードが$t$によらず一定であることを示し、その値を求めよ。(1)(2)から、長時間のハザードは初期分布によるか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:16-C3}\Nan{C}（目安50分。10点）\quad
+$X=x_0+\sigma W$と直線の境界$\beta(t)=\mu t$（$\mu>0$、$x_0>0$）で、到達時刻$T$の分布$F$が\cref{prop:16-moving}の式をみたすことを、両辺のラプラス変換が一致することで確かめよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:16-D1}\Nan{D}（目安2時間）\quad
+状態$X=x_0+W^1$と打ち切りを決める量$Z=z_0+W^2$（$\Cov(W^1_t,W^2_t)=\rho t$、$\abs\rho<1$、$x_0,z_0>0$）で、$T$は$X$が、$C$は$Z$が$0$に着く時刻とする。(1) 両方が正のまま残る確率を、くさび形の領域の吸収問題として書け。(2) $\rho=0$で積になることを確かめよ。(3) $(T\wedge C,\delta)$のデータから$\rho$が決まるかを論じよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:16-D2}\Nan{D}（目安2時間）\quad
+発現量$X$が$\dd X=\mu\,\dd t+\sigma\,\dd W$で$0$か$\ell$に着くと細胞の運命が決まるとする。母数$(\mu,\sigma,\ell,x_0)$について、到達時刻だけ、出口だけ、両方、途中のスナップショット（生き残った細胞の$X_t$の分布）のそれぞれから何が決まるかを整理せよ。
+\end{enshu}
