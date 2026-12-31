@@ -225,4 +225,45 @@ d_, b_ = math.log(2), 12 / 6
 k_ = d_ * 6 / b_
 assert abs(k_ * b_ / d_ - 6) < 1e-12 and abs(k_ * b_ ** 2 / d_ - 12) < 1e-12 and round(k_, 2) == 2.08
 
+# ---- 演習A5: int s dM の2乗平均と E[I]_1（率2） ----
+assert abs(quad(lambda s: s ** 2 * 2, 0, 1)[0] - 2 / 3) < 1e-12
+# ---- 演習B5: B の裾 x^{-alpha}（x>=1）の p 次モーメント = alpha/(alpha-p) ----
+al, pp = 1.4, 0.9
+assert abs(1 + pp * quad(lambda x: x ** (pp - 1 - al), 1, np.inf)[0] - al / (al - pp)) < 1e-8
+# ---- 演習C3: ガンマ過程の sigma(eps)^2、比の極限、sigma(1) ----
+kc, bc = 1.0, 1.0
+sig2 = lambda e: kc / bc ** 2 * (-math.expm1(-bc * e) - bc * e * math.exp(-bc * e))
+assert abs(sig2(1.0) - quad(lambda z: kc * z * math.exp(-bc * z), 0, 1)[0]) < 1e-12
+assert abs(math.sqrt(sig2(1.0)) - 0.514) < 5e-4
+c0 = math.sqrt(kc / 2)
+for h in [0.5, 3.0]:
+    e = 1e-4
+    ratio = math.sqrt(sig2(min(h * math.sqrt(sig2(e)), e)) / sig2(e))
+    assert abs(ratio - min(h * c0, 1)) < 1e-3
+# ---- 演習D1: 増分 D の E D^2/Delta と Var(D^2)/Delta（正規の跳び N(m,s2)） ----
+sg, lm, mb, s2, dl = 1.0, 2.0, 1.0, 0.5, 0.1
+EB2_, EB4_ = mb ** 2 + s2, mb ** 4 + 6 * mb ** 2 * s2 + 3 * s2 ** 2
+m2_ = m4_ = 0.0
+for n in range(40):
+    pn = poisson.pmf(n, lm * dl)
+    mu_, v_ = n * mb, sg ** 2 * dl + n * s2
+    m2_ += pn * (mu_ ** 2 + v_)
+    m4_ += pn * (mu_ ** 4 + 6 * mu_ ** 2 * v_ + 3 * v_ ** 2)
+V_ = sg ** 2 + lm * EB2_
+assert abs(m2_ / dl - (V_ + lm ** 2 * mb ** 2 * dl)) < 1e-9
+EB3_, m_ = mb ** 3 + 3 * mb * s2, lm * mb
+exact = lm * EB4_ + (4 * lm * EB3_ * m_ + 2 * V_ ** 2) * dl + 4 * V_ * m_ ** 2 * dl ** 2
+assert abs((m4_ - m2_ ** 2) / dl - exact) < 1e-8
+# B~N(0,1), sigma=lambda=1: Var(RV/T) T = 3 + 8 Delta
+d0 = 0.1
+e2 = e4 = 0.0
+for n in range(40):
+    pn = poisson.pmf(n, d0)
+    e2 += pn * (d0 + n)
+    e4 += pn * 3 * (d0 + n) ** 2
+assert abs((e4 - e2 ** 2) / d0 - (3 + 8 * d0)) < 1e-9
+# ---- 反例: r_s = 1 + 1{s=T_1<=T} では E L_T = 2 - exp(-lambda T) ----
+lm, TT = 1.3, 0.9
+assert abs(math.exp(-lm * TT) + 2 * (1 - math.exp(-lm * TT)) - (2 - math.exp(-lm * TT))) < 1e-12
+
 print("check_ch02: all assertions passed")

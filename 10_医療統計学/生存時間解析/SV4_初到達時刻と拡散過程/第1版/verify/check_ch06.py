@@ -373,4 +373,8 @@ for th, mm, sig in [(1, 2, 2), (0.5, 1, 0.8)]:
 # 例題: 共有する体調
 j = (exp(-2) + exp(-6)) / 2; s1 = (exp(-1) + exp(-3)) / 2
 close(j, 0.0689, 2e-3); close(s1, 0.2089, 1e-3); close(j / s1, 0.330, 2e-3)
+# 例題: 生き残った人の危険の分位点
+from scipy.stats import chi2
+close(round(chi2.ppf(0.1, 1), 2), 0.02, 1e-12); close(round(chi2.ppf(0.9, 1), 2), 2.71, 1e-12)
+close((sqrt(3) - 1) / 2 * 2.71, 0.99, 3e-3); close((sqrt(3) - 1) / 2 * 0.02, 0.007, 4e-1)
 print("check_ch06: %d assertions passed" % N)

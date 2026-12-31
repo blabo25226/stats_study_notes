@@ -1,0 +1,451 @@
+\setcounter{chapter}{7}
+\chapter{遅延微分方程式}\label{ch:08}
+
+\begin{goalbox}
+\begin{enumerate}
+\item 一定の遅れ$\tau$をもつ方程式$x'(t)=f(x(t),x(t-\tau))$の解が、区間$[0,\tau],[\tau,2\tau],\dots$の順に1つに決まることを証明し、状態が関数であることを説明できる。
+\item ハッチンソン方程式の正の解が正のままで有界であることを示し、平衡点の線形化の根がどの$r\tau$で虚軸を越えるかを計算できる。
+\item 遅れがアーラン分布に従うとき、方程式が常微分方程式の鎖になることと、段の数を増やすと固定した遅れに近づくことを証明できる。
+\item 負のフィードバックが振動を起こす条件を、段の数、ループの利得、遅れの長さから判定できる。
+\item 遅延方程式の数値解で、刻みの選び方によって精度の次数が落ちる理由を説明できる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad 常微分方程式の解の存在・一意性・延長、平衡点の線形化、複素数の指数関数。M5（常微分方程式・力学系）第3章と第7章、第8章。M3（複素解析・フーリエ・ラプラス）第4章は結果の参照に使う。この冊では第2章の「1次元の解は単調」、第3章と第6章の振動の議論を引く。生物学は高校で学ぶ程度でよい。
+
+\noindent\textbf{この章の位置}\quad これまでの章の方程式では、変化の速さは\textbf{今}の量だけで決まった。ところが、生まれた個体が子を産めるようになるまで、遺伝子が読まれてたんぱく質ができるまでには時間がかかる。この章では、過去の量が速さを決める方程式を扱う。第2章で保留した「率が過去の量で決まると振動しうる」を、証明できる形にする。
+
+\noindent\textbf{証明なしに使う事実}\quad
+\begin{enumerate}[label=(K\arabic*),leftmargin=*]
+\item M5の定義3.2の基本の仮定（右辺が連続で、状態の変数について局所リプシッツ）のもとで、極大解がただ1つあり（定理3.10、定理3.9）、極大解の定義域の右端が有限で時間の区間の右端より手前なら、解はどのコンパクト集合からも出て戻らなくなる（定理3.11）。グロンウォールの不等式（定理3.5）。
+\item 線形化による安定性の判定（M5定理8.3、定理8.4）、ラサールの不変性原理（M5定理7.10）、陰関数定理、中間値の定理。
+\item M3定理4.18（$x'(t)=-ax(t-\tau)$の特性根のうち実部が正のものの個数）。
+\item 遅延微分方程式の線形化の定理（\cref{thm:08-lin}で仮定を書く。引用）。ホップ分岐後の周期解と大域的な収束の結果（\cref{sec:08-char}で範囲を書く。引用）。
+\end{enumerate}
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{この章の記号}\label{tab:08-symbols}
+\begin{tabular}{L{34mm}L{106mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$\tau>0$ & 遅れの長さ（分布する遅れでは平均）。第5章の速い時間$\tau$とは別 \\
+$x_t(s)=x(t+s)$ & 時刻$t$の状態（$-\tau\le s\le0$の関数）。$C([-\tau,0])$は区間上の連続関数の空間（第5章の複合体$C$とは別） \\
+$\varphi$ & 初期関数 \\
+$N,r,K$ & 個体数、内的増加率、環境収容力（第2章と同じ） \\
+$\lambda$、$z=\lambda\tau$、$c=r\tau$ & 特性根、尺度を変えた根、無次元の遅れ \\
+$\delta,b$ & 分解（死亡）の率と、遅れた抑制の強さ。$\tau_{\mathrm c},\omega_0,\theta_0$は臨界の値 \\
+$g_j$、$w_j$、$a=n/\tau$ & 段の数$j$のアーラン分布の密度、鎖の変数、1段の率（第6章の制御の関数$g$とは別） \\
+$m$、$k_j$、$G$ & 輪の段の数、段の結びつきの係数、ループの利得 \\
+$h$、$\Delta$ & $h(y)$は抑制や出生を表す関数、$\Delta$は数値計算の時間の刻み \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\section{遅れが波を作る}\label{sec:08-intro}
+
+第2章では、1つの量の自励系$\dot x=f(x)$（$f$は局所リプシッツ）の解は、定数か狭義単調で、振動しないことを示した（\cref{prop:02-mono}）。それなのに、1種だけを飼った個体数が波打つことがあるのはなぜか。答えの候補の1つが\textbf{遅れ}である。
+
+第2章のロジスティック方程式$\dot N=rN(1-N/K)$は、混み合いの影響がただちに増加率に現れると仮定している。\emphx{環境収容力}$K$は、餌や場所の限りから、その環境が長く支えられる個体数の目安である。混み合いの影響が、時間$\tau$だけ後になって現れるとすれば
+\begin{equation}\label{eq:08-hutch}
+N'(t)=rN(t)\Bigl(1-\frac{N(t-\tau)}{K}\Bigr)
+\end{equation}
+となる。これが\emphx{ハッチンソン方程式}で、ハッチンソンが生態系の循環の議論の中で遅れを持ち込んだ\cite{hutchinson1948}。\cref{fig:08-intro}は、同じ$r=1$、$K=1$、同じ出発で、$\tau$だけを変えた解である。$\tau=0.2$では第2章と同じように増えて$K$に落ち着く。$\tau=1$では行き過ぎてから、揺れが小さくなる。$\tau=1.9$では揺れが消えない。この章では、3つの振る舞いの境目が$r\tau=1/e$と$r\tau=\pi/2$であることを調べる。
+
+\begin{center}\begin{minipage}{\linewidth}\centering
+\includegraphics[width=0.93\linewidth]{第1版/figs/ch08_intro.pdf}
+\captionof{figure}{ハッチンソン方程式\cref{eq:08-hutch}の数値解。$r=1$、$K=1$、$t\le0$で$N=0.5$（説明用の値）。違うのは遅れ$\tau$だけである。}\label{fig:08-intro}
+\end{minipage}\end{center}
+
+\noindent\textbf{単調性はなぜ壊れるか}\quad \cref{prop:02-mono}の要は、同じ値を通る解は同じ速さをもつので、値が行き来すれば一意性に反することだった。遅れがあると、速さは過去にも依存し、同じ値を違う速さで何度でも通れる。最も簡単な例は$x'(t)=-x(t-\pi/2)$である。$x(t)=\cos t$を代入すると、左辺は$-\sin t$、右辺は$-\cos(t-\pi/2)=-\sin t$で、解である。$\sin t$も解で、2つの解のグラフは$t=\pi/4$で交わり、そこから別々に進む。1つの量の方程式でも、今の値$x(t)$だけでは次の動きが決まらない。何が決まれば先が決まるかを、次の節で調べる。
+
+\section{解はどう決まるか}\label{sec:08-steps}
+
+$t\ge0$の速さを決めるには$x(t-\tau)$が要り、$t\in[0,\tau]$ではそれは$t\le0$の値である。したがって初期値は数ではなく、区間$[-\tau,0]$の上の関数$\varphi$である。
+
+\begin{teigi}[遅延微分方程式の解]\label{def:08-sol}
+$U\subset\R^n$を開集合、$f:U\times U\to\R^n$、$\tau>0$、$\varphi:[-\tau,0]\to U$を連続とする。$T>0$（$\infty$でもよい）に対し、$[-\tau,T)$上の連続関数$x$（値は$U$）が、$[-\tau,0]$で$x=\varphi$、$[0,T)$で$C^1$級（$0$では右側の微分）で
+\begin{equation}\label{eq:08-dde}
+x'(t)=f\bigl(x(t),x(t-\tau)\bigr)\qquad(0\le t<T)
+\end{equation}
+をみたすとき、初期関数$\varphi$の\emphx{解}という。
+\end{teigi}
+
+$0$の左での$\varphi$の傾きは何でもよい。一般に$x'$の右側の値$f(\varphi(0),\varphi(-\tau))$とは合わないので、解は$0$で折れる。
+
+考え方は単純である。$[0,\tau]$では$x(t-\tau)=\varphi(t-\tau)$が\textbf{既知の関数}だから、\cref{eq:08-dde}は時間に依存する常微分方程式になる。それを解けば$[\tau,2\tau]$の既知の関数が得られ、同じことを繰り返す（\cref{fig:08-steps}）。これを\emphx{ステップ法}（method of steps）という。
+
+\begin{center}\begin{minipage}{\linewidth}\centering
+\begin{tikzpicture}[x=20mm,y=8mm,>=Latex,font=\small]
+\draw[->] (-1.3,0)--(4.4,0) node[right]{$t$};
+\foreach \k/\l in {-1/{$-\tau$},0/{$0$},1/{$\tau$},2/{$2\tau$},3/{$3\tau$},4/{$4\tau$}}
+  \draw (\k,0.08)--(\k,-0.08) node[below]{\l};
+\draw[very thick,bkorange] plot[smooth] coordinates {(-1,0.9)(-0.6,1.35)(-0.25,0.95)(0,1.2)};
+\node[above,bkorange] at (-0.55,1.4) {初期関数$\varphi$};
+\draw[thick,bkblue] plot[smooth] coordinates {(0,1.2)(0.35,1.65)(0.7,1.8)(1,1.7)};
+\draw[thick,bkgreen] plot[smooth] coordinates {(1,1.7)(1.4,1.3)(2,0.9)};
+\draw[thick,bkpurple,densely dashed] plot[smooth] coordinates {(2,0.9)(2.5,0.75)(3,1.05)};
+\draw[->,bkblue] (-0.5,0.3) to[out=30,in=150] node[above]{右辺に入る} (0.5,0.3);
+\draw[->,bkgreen] (0.5,2.1) to[out=30,in=150] node[above]{右辺に入る} (1.5,2.1);
+\draw[decorate,thick] (2,-0.75)--(3,-0.75) node[midway,below]{時刻$3\tau$の状態$x_{3\tau}$};
+\end{tikzpicture}
+\captionof{figure}{ステップ法。前の区間の解が、次の区間の方程式の既知の項になる。時刻$t$の状態は、直前の長さ$\tau$の区間の関数$x_t$である。}\label{fig:08-steps}
+\end{minipage}\end{center}
+
+\begin{teiri}[ステップ法による存在と一意性]\label{thm:08-steps}
+次を仮定する。
+(H1) $\tau>0$、$U\subset\R^n$は開集合。
+(H2) $f:U\times U\to\R^n$は局所リプシッツ連続。
+(H3) $\varphi:[-\tau,0]\to U$は連続。
+このとき次が成り立つ。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $t_+\in(0,\infty]$と$[-\tau,t_+)$上の解$x$があって、どの解$v:[-\tau,T)\to U$も$T\le t_+$をみたし、$[-\tau,T)$で$v=x$である。
+\item $t_+<\infty$なら、どのコンパクト集合$K\subset U$にも$\sigma<t_+$があって、$\sigma<t<t_+$で$x(t)\notin K$である。
+\end{enumerate}
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+$k=0,1,2,\dots$の順に区間$[k\tau,(k+1)\tau]$を作る。$[-\tau,k\tau]$まで解があるとする（$k=0$は(H3)の$\varphi$）。$t$を$[k\tau,(k+1)\tau]$に押し込んだ値を$\bar t=\min\{\max\{t,k\tau\},(k+1)\tau\}$とし、$y_k(t)=x(\bar t-\tau)$とおく。$y_k$は$\R$で連続で$U$に値をとる。$F_k(t,z)=f(z,y_k(t))$（$t\in\R$、$z\in U$）は連続で、(H2)より$f$は$U\times U$のコンパクト集合の上でリプシッツなので、$z$について局所リプシッツである。これでM5定義3.2の基本の仮定が成り立つ。$z(k\tau)=x(k\tau)$の極大解を$z_k$、その右端を$t_k^+>k\tau$とする（M5定理3.10）。
+
+$t_k^+>(k+1)\tau$なら、$[k\tau,(k+1)\tau]$で$x=z_k$とする。そこでは$y_k(t)=x(t-\tau)$だから\cref{eq:08-dde}をみたす。継ぎ目$k\tau$（$k\ge1$）では左右の微分がともに$f(x(k\tau),x((k-1)\tau))$で、$C^1$級につながる。$t_k^+\le(k+1)\tau$なら、$[k\tau,t_k^+)$で$x=z_k$として終わり、$t_+=t_k^+$とする。(H2)から(b)は、時間の区間が$\R$全体の$F_k$にM5定理3.11を使って得られる。どの$k$でも終わらなければ$t_+=\infty$である。
+
+(a)の一意性。解$v$があるとする。$k=0,1,\dots$の順に、$[0,T)\cap[k\tau,(k+1)\tau]$で$v$は$z'=F_k(t,z)$、$z(k\tau)=x(k\tau)$の解だから、極大性（M5定理3.10）より$v=z_k=x$である。$t_+=t_k^+<\infty$で$T>t_+$とすると、$v$は閉区間$[k\tau,t_+]$でこの常微分方程式の解になり、$z_k$の定義域が$t_+$を含むことになって矛盾する。よって$T\le t_+$である。
+\end{proof}
+
+\noindent\textbf{手で解ける例}\quad $x'(t)=-x(t-1)$、$\varphi\equiv1$。$[0,1]$では$x'=-1$で$x=1-t$。$[1,2]$では$x'=-(1-(t-1))$で$x=-(t-1)+(t-1)^2/2$。区間ごとに多項式の次数が1つ上がり、帰納法で
+\begin{equation}\label{eq:08-series}
+x(t)=\sum_{k=0}^{n}\frac{(-1)^k\,(t-k+1)^k}{k!}\qquad(n-1\le t\le n,\ n\ge1)
+\end{equation}
+を得る（$n-1\le t-1$の区間の式を積分すると$k$が1つ上がる）。$t=2$で$x=-1/2$となり、平衡点$0$を通り越している。
+
+\noindent\textbf{滑らかさ}\quad $f$が$C^\infty$級なら、解は$[k\tau,\infty)$（存在する範囲）で$C^{k+1}$級になる。$k=0$は定義で、$[k\tau,\infty)$で$x'(t)=f(x(t),x(t-\tau))$の右辺が、帰納法の仮定より$C^k$級だからである。$0$の折れ目は、$\tau$では2階、$2\tau$では3階の導関数の飛びとして残る。数値解法で効いてくる（\cref{sec:08-num}）。
+
+\noindent\textbf{状態は関数である}\quad \cref{thm:08-steps}より、時刻$t$より先は関数$x_t\in C([-\tau,0])$で決まる（$x_t$を初期関数にした解は、もとの解をずらしたものである）。したがって相空間は無限次元の$C([-\tau,0])$で、図に描く$x(t)$はその1点を1つの数に射影したものである。射影した曲線は何度でも交われる。ただし、過去へ向けての一意性は、一般には成り立たない。
+\begin{hanrei}[違う初期関数が同じ解になる]\label{cex:08-back}
+$x'(t)=-x(t-1)\,(1-x(t)^2)$は(H1)--(H2)をみたす。$\varphi(0)=1$なら、$x\equiv1$（$t\ge0$）が解で、一意性よりそれだけである。$\varphi$の$[-1,0)$の部分は何でもよいので、違う状態がすべて、$t\ge1$で同じ状態$x_t\equiv1$に合流する。$2$次元以上の常微分方程式（局所リプシッツ）では、2つの解がある時刻に一致すれば過去も一致するので、これは起こらない。
+\end{hanrei}
+\begin{hanrei}[(H2)だけを外す]\label{cex:08-lip}
+$x'(t)=\sqrt{\abs{x(t)}}$、$\varphi\equiv0$では、$x\equiv0$と$x=t^2/4$がともに解で、一意でない。$f$は連続で、(H1)と(H3)は成り立つ。なお、遅れた変数の側は連続でさえあれば一意性は崩れない。$x'(t)=h(x(t-\tau))$（$h$は連続）の解は、区間ごとの積分でただ1つに決まる。
+\end{hanrei}
+
+\section{ハッチンソン方程式の解は正で有界}\label{sec:08-pos}
+
+個体数の式なのだから、解は負になってはならないし、無限大にもなってはならない。遅れがあるとブレーキが遅れて効くので、どこまで行き過ぎるかを式で抑えておく。
+
+\begin{teiri}[正値性と上界]\label{thm:08-bound}
+次を仮定する。(H1) $r,K,\tau>0$。(H2) $\varphi\in C([-\tau,0])$は$\varphi\ge0$。(H3) $\varphi(0)>0$。
+このとき\cref{eq:08-hutch}の解はすべての$t\ge0$で存在し、
+\[
+0<N(t)\le e^{r\tau}\max\{\varphi(0),K\}\qquad(t\ge0),\qquad\limsup_{t\to\infty}N(t)\le Ke^{r\tau}.
+\]
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+$f(x,y)=rx(1-y/K)$は$\R^2$で局所リプシッツなので、\cref{thm:08-steps}の解が$[-\tau,t_+)$にある。$a(t)=r(1-N(t-\tau)/K)$は連続で$N'=a(t)N$だから、$N(t)=\varphi(0)\exp\int_0^ta>0$である（(H3)）。よって(H2)と合わせて$N\ge0$が$[-\tau,t_+)$で成り立ち、$t\ge0$で$N'\le rN$、すなわち$0\le s\le t<t_+$で$N(t)\le N(s)e^{r(t-s)}$である。$t\le\tau$では$N(t)\le\varphi(0)e^{r\tau}$。$t\ge\tau$では$N(t-\tau)\ge N(t)e^{-r\tau}$（上の不等式を$s=t-\tau$で使う）なので
+\begin{equation}\label{eq:08-brake}
+N'(t)\le rN(t)\Bigl(1-\frac{N(t)}{Ke^{r\tau}}\Bigr).
+\end{equation}
+$M=\max\{N(\tau),Ke^{r\tau}\}$とする。ある$t_1>\tau$で$N(t_1)>M$なら、$N(t_0)=M$となる最後の時刻$t_0\in[\tau,t_1)$があり、$(t_0,t_1]$で$N>Ke^{r\tau}$、\cref{eq:08-brake}より$N'<0$だから$N(t_1)<M$となって矛盾する。$M\le e^{r\tau}\max\{\varphi(0),K\}$なので上界が出て、解はコンパクトな区間にとどまるから、\cref{thm:08-steps}(b)より$t_+=\infty$である。
+
+最後に$\varepsilon>0$をとる。$N\ge Ke^{r\tau}+\varepsilon$である限り、\cref{eq:08-brake}の右辺は負の定数$-r\varepsilon(Ke^{r\tau}+\varepsilon)/(Ke^{r\tau})$以下である。よって有限の時間で$Ke^{r\tau}+\varepsilon$より下がり、その値の上では微分が負なので戻れない。
+\end{proof}
+\noindent\textbf{(H2)だけを外す}\quad $r=K=\tau=1$、$\varphi(s)=1+40s(1+s)$とする。$\varphi(0)=1$だが、$s=-1/2$で$\varphi=-9$である。$[0,1]$では$N(1)=\exp\int_{-1}^0(1-\varphi)=\exp(20/3)\approx786$となり、上界$e\cdot1$を大きく超える。「負の個体数の記憶」が増加を加速するからである。\textbf{(H3)だけを外す}と、$\varphi(s)=-s$（(H2)をみたす）で$N'(t)=a(t)N(t)$、$N(0)=0$より$N\equiv0$で、正にならない。
+
+\section{平衡点のまわり：特性方程式}\label{sec:08-char}
+
+\cref{eq:08-hutch}の平衡点は$0$と$K$である。$N=K(1+u)$とおくと$u'(t)=-ru(t-\tau)\,(1+u(t))$で、$u$が小さいときの線形の部分は$v'(t)=-rv(t-\tau)$である。$v=e^{\lambda t}$を代入すると
+\begin{equation}\label{eq:08-char}
+\lambda+re^{-\lambda\tau}=0
+\end{equation}
+を得る。これが\emphx{特性方程式}である。指数関数が入るので、多項式と違って根は無限に多い。後で分解の項のある遺伝子の回路にも使うので、$\delta\ge0$を加えた形
+\begin{equation}\label{eq:08-charg}
+\lambda+\delta+be^{-\lambda\tau}=0\qquad(\delta\ge0,\ b>0,\ \tau>0)
+\end{equation}
+でまとめて調べる。$\delta=0$、$b=r$が\cref{eq:08-char}である。
+
+\noindent\textbf{実根}\quad まず$\delta=0$で、$z=\lambda\tau$、$c=r\tau$とおくと$z+ce^{-z}=0$である。実根は$c=-xe^{x}$の解$x<0$で、右辺は$x=-1$で最大値$1/e$をとり、両側で$0$へ下がる。よって\textbf{$c\le1/e$なら実根があり（$c<1/e$で2つ、$c=1/e$で重根1つ）、$c>1/e$なら実根はない}。$c>1/e$では、どの特性解$e^{\lambda t}$も振動する成分をもつ。$\le1/e$では一番右の根が実数であることもM3命題4.19にある。\cref{fig:08-intro}の$\tau=0.2$と$\tau=1$の違いはここにある。
+
+\begin{teiri}[安定と不安定の境目]\label{thm:08-boundary}
+(H1) $\delta\ge0$、$b>0$、$\tau>0$とする。\cref{eq:08-charg}について次が成り立つ。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item どの実数$\sigma$についても、実部が$\sigma$以上の根は有限個で、実部が$0$以上の根は$\abs{\lambda+\delta}\le b$にある。
+\item $b\le\delta$なら、どの$\tau$でもすべての根の実部は負である。
+\item $b>\delta$とし、
+\[
+\omega_0=\sqrt{b^2-\delta^2},\qquad\theta_0=\arccos(-\delta/b)\in[\pi/2,\pi),\qquad\tau_{\mathrm c}=\theta_0/\omega_0
+\]
+とおく。$\tau<\tau_{\mathrm c}$ならすべての根の実部は負。$\tau=\tau_{\mathrm c}$なら$\pm i\omega_0$が単根で、ほかの根の実部は負。$\tau>\tau_{\mathrm c}$なら実部が正の根がある。
+\end{enumerate}
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+(a) 根では$\abs{\lambda+\delta}=be^{-\tau\operatorname{Re}\lambda}$。$\operatorname{Re}\lambda\ge\sigma$なら右辺は$be^{-\tau\sigma}$以下で、根は有界な閉集合にある。整関数$\lambda+\delta+be^{-\lambda\tau}$は恒等的に$0$でないので、そこには有限個しか零点がない。$\sigma=0$で$\abs{\lambda+\delta}\le b$が出る。
+
+(b) $\operatorname{Re}\lambda\ge0$の根は$\delta\le\operatorname{Re}\lambda+\delta\le\abs{\lambda+\delta}\le b\le\delta$をみたすから、すべて等号で、$\lambda=0$となる。しかし$\lambda=0$では左辺が$\delta+b>0$である。
+
+(c) $\lambda=x+iy$が$x\ge0$の根とし、共役をとって$y\ge0$とする。$y=0$では左辺が正なので$y>0$。$\abs{\lambda+\delta}=be^{-x\tau}\le b$より$y^2\le b^2-(x+\delta)^2\le\omega_0^2$。実部の式から$\cos(y\tau)=-(x+\delta)e^{x\tau}/b\le-\delta/b=\cos\theta_0$で、$y\tau>0$だから$y\tau\ge\theta_0$である。よって$\tau\ge\theta_0/y\ge\tau_{\mathrm c}$となり、等号は$y=\omega_0$、$x=0$に限る。したがって$\tau<\tau_{\mathrm c}$では右の閉半平面に根がない。$\tau=\tau_{\mathrm c}$では、$e^{-i\theta_0}=-(\delta+i\omega_0)/b$より$\pm i\omega_0$は根で、そこでの微分は$1-\tau be^{-\lambda\tau}=1+\tau(\lambda+\delta)\ne0$だから単根である。
+
+$\tau>\tau_{\mathrm c}$の根は、$\lambda\tau=s+i\theta$（$s>0$、$\theta_0<\theta<\pi$）の形で作る。
+\[
+q(s,\theta)=s+\frac\delta b\,\frac{\theta}{\sin\theta}\,e^{s}+\theta\cot\theta
+\]
+は$s$について傾き$1$以上で増え、$q(0,\theta)=\dfrac{\theta}{\sin\theta}\Bigl(\dfrac\delta b+\cos\theta\Bigr)<0$なので、$q(s(\theta),\theta)=0$となる$s(\theta)>0$がただ1つあり、$\theta$の連続関数になる（陰関数定理）。$\tau(\theta)=\theta e^{s(\theta)}/(b\sin\theta)$とおくと、$b\tau e^{-s}=\theta/\sin\theta$より$\lambda=(s+i\theta)/\tau$は\cref{eq:08-charg}をみたす（虚部は$\theta-b\tau e^{-s}\sin\theta=0$、実部は$s+\delta\tau+b\tau e^{-s}\cos\theta=q=0$）。$\theta\downarrow\theta_0$では$0<s\le-q(0,\theta)\to0$だから$\tau(\theta)\to\theta_0/(b\sin\theta_0)=\tau_{\mathrm c}$、$\theta\uparrow\pi$では$\tau(\theta)\ge\theta/(b\sin\theta)\to\infty$。中間値の定理より、どの$\tau>\tau_{\mathrm c}$にも$\operatorname{Re}\lambda>0$の根がある。
+\end{proof}
+\noindent $\delta=0$では$\theta_0=\pi/2$、$\omega_0=r$、$\tau_{\mathrm c}=\pi/(2r)$なので、\textbf{$r\tau<\pi/2$ならすべての根が左半平面、$r\tau=\pi/2$で$\pm ir$、$r\tau>\pi/2$で右半平面に根がある}。
+
+\begin{meidai}[根は虚軸を左から右へ越える]\label{prop:08-cross}
+\cref{eq:08-charg}の根が$\tau=\tau_1$で$\lambda=i\omega$（$\omega\ne0$）なら、その近くに根が$\tau$の$C^1$級の関数$\lambda(\tau)$として定まり、$\operatorname{Re}\lambda'(\tau_1)>0$である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$F(\lambda,\tau)=\lambda+\delta+be^{-\lambda\tau}$の根では$be^{-\lambda\tau}=-(\lambda+\delta)$だから、$F_\lambda=1+\tau(\lambda+\delta)$、$F_\tau=\lambda(\lambda+\delta)$である。$\lambda=i\omega$で$F_\lambda=1+\tau\delta+i\tau\omega\ne0$なので陰関数定理が使え、
+\[
+\lambda'=-\frac{F_\tau}{F_\lambda}=\frac{\omega^2-i\delta\omega}{1+\tau\delta+i\tau\omega},\qquad
+\operatorname{Re}\lambda'=\frac{\omega^2(1+\tau\delta)-\delta\tau\omega^2}{\abs{F_\lambda}^2}=\frac{\omega^2}{\abs{F_\lambda}^2}>0.
+\]
+\end{proof}
+\noindent $\tau$を増やすと、虚軸に来た根は必ず右へ出て、戻る根はない。$\delta=0$では、虚軸を越えるのは$r\tau=\pi/2+2\pi k$（$k=0,1,\dots$）のときで、そのたびに右半平面の根が2つ増える。個数がちょうど$2k$であることはM3定理4.18(c)にある（根の連続性をルーシェの定理で押さえる）。$\delta=0$の\cref{thm:08-boundary}もM3定理4.18と合うが、この章では主役の方程式なので、$\delta>0$を含む形で直接示した。
+
+\subsection*{線形化から元の方程式へ}
+
+根が左右どちらにあるかは線形の方程式の話である。元の非線形の方程式の安定性に移すには、次の定理を使う。
+
+\begin{teiri}[線形化の定理]\label{thm:08-lin}
+次を仮定する。(H1) $F$は$(x_*,x_*)$の近くで$C^1$級で$F(x_*,x_*)=0$。(H2) $\tau>0$。$\alpha=F_x(x_*,x_*)$、$\beta=F_y(x_*,x_*)$とし、$x'(t)=F(x(t),x(t-\tau))$の平衡点$x_*$を考える。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $\lambda=\alpha+\beta e^{-\lambda\tau}$のすべての根の実部が負なら、$x_*$は局所漸近安定である。すなわち、$\varphi$が$x_*$に一様に十分近ければ解はずっと$x_*$の近くにあり、$x_*$に収束する。
+\item 実部が正の根があれば、$x_*$は不安定である。すなわち、ある$\eta>0$があって、$x_*$にいくらでも一様に近い初期関数で、解が$\abs{x-x_*}<\eta$から出るものがある。
+\end{enumerate}
+\ \Inyou
+\end{teiri}
+\noindent 引用する形\cite{stumpf2015}は、右辺が$C^1([-\tau,0])$の近傍で$C^1$級で、その微分が$C([-\tau,0])$まで連続に延びる、という仮定で、整合条件$\varphi'(0)=F(\varphi(0),\varphi(-\tau))$をみたす$C^1$級の初期関数についての$C^1$ノルムの安定性である。(H1)ならこの仮定が成り立つ（微分は$h\mapsto F_xh(0)+F_yh(-\tau)$）。一様ノルムへの移し方は次の2点である。(a)では、$L$を近くでの$F$のリプシッツ定数とすると、グロンウォールの不等式より$[0,2\tau]$で$\abs{x-x_*}\le e^{4L\tau}\sup\abs{\varphi-x_*}$で、$x_{2\tau}$は整合条件をみたし、$C^1$ノルムも小さい。(b)では、$t\ge0$で$\abs{x-x_*}<\eta$のままなら$\abs{x'}\le 2L\eta$なので$C^1$ノルムでも小さく、引用の不安定性に反する。線形化の安定性の主張は講義ノート\cite{prazak2020}にもあり、本格的な扱いは\cite{hale1993,smith2011}にある。
+
+\noindent\textbf{ハッチンソン方程式の結論}\quad $F(x,y)=rx(1-y/K)$、$x_*=K$で$\alpha=0$、$\beta=-r$である。\cref{thm:08-boundary,thm:08-lin}より、$N=K$は\textbf{$r\tau<\pi/2$で局所漸近安定、$r\tau>\pi/2$で不安定}である。$r\tau=\pi/2$では虚軸に根があり、\cref{thm:08-lin}は何も言わない。
+
+\noindent\textbf{引用する大域の結果と分岐}\quad $u=N/K-1$を時間$t/\tau$で書くと$u'(s)=-\alpha u(s-1)(1+u(s))$（$\alpha=r\tau$）となり、これはライトの方程式と呼ばれる。ファン・デン・ベルクとジャケットは、$\alpha\in(0,\pi/2]$で、$u>-1$の解がすべて$0$に収束すること（ライトの予想）の証明を完成し、$\alpha=\pi/2$から分かれるゆっくり振動する周期解の枝が、$\alpha>\pi/2$をパラメータとして大域的に続くことも述べた\cite{vandenberg2018}（要旨で確かめた）\ \Inyou。すなわち$r\tau\le\pi/2$なら正の解は$K$に向かう（$r\tau=\pi/2$も含む。線形化では決まらない境目である）。\cref{thm:08-bound}より$t\ge0$の解は正なので、$\varphi\ge0$、$\varphi(0)>0$の解は時間$\tau$の後に正の区間をもち、この結果が使える。$r\tau>\pi/2$では周期解がある。この移り変わりは\emphx{ホップ分岐}の形（根の対が虚軸を横切り、\cref{prop:08-cross}の横断の条件が成り立つ）で、周期解の存在は引用であり、この章では証明していない。
+
+\section{遅れが分布するとき}\label{sec:08-chain}
+
+全員がちょうど$\tau$だけ遅れるという仮定は強い。成熟にかかる時間は個体ごとに違う。時間$s$だけ前の量が影響する重みを密度$g(s)$で表すと
+\begin{equation}\label{eq:08-dist}
+x'(t)=f\Bigl(x(t),\int_0^\infty x(t-s)\,g(s)\,\dd s\Bigr)
+\end{equation}
+となる。固定した遅れは$g$が$\tau$の1点に集まった極限である。ここで$g$を、形状$j$、率$a$のガンマ分布で$j$が整数のもの（\emphx{アーラン分布}）
+\[
+g_j(s)=\frac{a^js^{j-1}e^{-as}}{(j-1)!}\qquad(s>0)
+\]
+にする。平均は$j/a$、分散は$j/a^2$である。率$a$の指数分布の待ち時間を$j$回続けた和の分布で、「成熟に$j$段階を順に通る」という像がこれに当たる。
+
+\begin{teiri}[鎖への書き換え]\label{thm:08-chain}
+次を仮定する。(H1) $f:\R^2\to\R$は局所リプシッツ。(H2) $\varphi:(-\infty,0]\to\R$は有界で連続。$n\ge1$、$a>0$とし、\cref{eq:08-dist}で$g=g_n$とする。解は、$(-\infty,T)$で連続、$t\le0$で$x=\varphi$、$[0,T)$で$C^1$級のものとする。このとき、$x$が解であることと、
+\[
+w_j(t)=\int_0^\infty x(t-s)\,g_j(s)\,\dd s\qquad(j=1,\dots,n)
+\]
+が$x$とともに次の常微分方程式の解であることは同値である。
+\begin{equation}\label{eq:08-ode}
+\begin{aligned}
+x'&=f(x,w_n),\qquad w_1'=a(x-w_1),\qquad w_j'=a(w_{j-1}-w_j)\quad(2\le j\le n),\\
+x(0)&=\varphi(0),\qquad w_j(0)=\int_0^\infty\varphi(-s)\,g_j(s)\,\dd s .
+\end{aligned}
+\end{equation}
+したがって\cref{eq:08-dist}の解は、存在する範囲でただ1つである。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$x$を解とする。$u=t-s$と置き換えて、二項定理で$(t-u)^{j-1}$を展開すると
+\[
+w_j(t)=\frac{a^j}{(j-1)!}\,e^{-at}\sum_{l=0}^{j-1}\binom{j-1}{l}t^{l}\int_{-\infty}^{t}x(u)\,(-u)^{j-1-l}e^{au}\,\dd u .
+\]
+(H2)と$x$の連続性より$x$は$(-\infty,t]$で有界で、各積分は絶対収束し、$t$で微分すると被積分関数の$u=t$の値になる。よって微分できて、もとの形に戻すと、$e^{-at}$の微分から$-aw_j$、$(t-u)^{j-1}$の微分から$aw_{j-1}$（$j\ge2$）、積分の上端からは$j=1$のときだけ$ax(t)$が出る。これが\cref{eq:08-ode}である。
+
+逆に\cref{eq:08-ode}の解$(x,w)$があるとき、$x$を$t<0$で$\varphi$とし、その$x$で定義の積分を$W_j$とする。$W_j$は上の計算で$w_j$と同じ線形の方程式と初期値をもつ。差$d_j=w_j-W_j$は$d_1'=-ad_1$、$d_1(0)=0$より$0$、順に$d_j'=-ad_j$、$d_j(0)=0$で$0$である。よって$w_n=W_n$で、$x$は\cref{eq:08-dist}の解である。一意性は、\cref{eq:08-ode}の右辺が(H1)より局所リプシッツであること（M5定理3.9）による。
+\end{proof}
+\noindent このように分布した遅れは有限次元の系になる。この書き換えを\emphx{線形鎖トリック}（linear chain trick）という\cite{hurtado2019}。$n=1$（指数分布の遅れ）なら2次元の系である。初期値$(x(0),w(0))$は$\R^{n+1}$のどの点も、ある有界な$\varphi$から得られる。実際、$\varphi\mapsto(\varphi(0),w_1(0),\dots,w_n(0))$の像を消す係数があると、台が$(-\infty,0)$内の$\varphi$から多項式$\sum_jc_ja^js^{j-1}/(j-1)!$が$0$になり、$c_j=0$、続いて$\varphi(0)$の係数も$0$になる。逆に、(H2)を外して$\varphi(s)=e^{s^2}$とすると、\cref{eq:08-ode}の初期値の積分が発散し、方程式が$t=0$で定まらない（(H1)は成り立つ）。
+
+\subsection*{段を増やすと固定した遅れに近づく}
+
+平均を$\tau$に固定して$a=n/\tau$とすると、遅れの分布の分散は$\tau^2/n$で、$n\to\infty$で$\tau$の1点に集まる。
+
+\begin{teiri}[固定した遅れへの極限]\label{thm:08-limit}
+次を仮定する。(H1) $f:\R^2\to\R$は局所リプシッツ。(H2) $\varphi:(-\infty,0]\to\R$は有界で連続。(H3) 固定した遅れの方程式$x'(t)=f(x(t),x(t-\tau))$の、$[-\tau,0]$で$\varphi$に等しい解$x$が$[0,T]$（$T<\infty$）で存在する。このとき、$n$が十分大きければ$g=g_n$、$a=n/\tau$の\cref{eq:08-dist}の解$x_n$が$[0,T]$で存在し、$\sup_{[0,T]}\abs{x_n-x}\to0$（$n\to\infty$）。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$x$を$t<0$で$\varphi$とすると$(-\infty,T]$で連続かつ有界で、$M=\sup\abs x$とする。$S_n$を$g_n$を密度とする確率変数とする。$E[S_n]=\tau$、$\Var(S_n)=\tau^2/n$で、$\int_0^\infty x(t-s)g_n(s)\,\dd s=E[x(t-S_n)]$（$x$は有界で連続だから期待値がある）。
+$\varepsilon_n=\sup_{t\in[0,T]}E\abs{x(t-S_n)-x(t-\tau)}$とおく。$0<\eta\le1$とし、$x$の$[-\tau-1,T]$での一様連続性の度合いを$\omega(\eta)$とする。$\abs{S_n-\tau}<\eta$なら中の差は$\omega(\eta)$以下、そうでなければ$2M$以下で、チェビシェフの不等式より
+\[
+\varepsilon_n\le\omega(\eta)+2M\,\frac{\tau^2}{n\eta^2}.
+\]
+$n\to\infty$の後に$\eta\to0$として$\varepsilon_n\to0$である。
+
+次に$e_n(t)=\sup_{[0,t]}\abs{x_n-x}$とし、$L$を$[-M-1,M+1]^2$での$f$のリプシッツ定数とする。$e_n(t)\le1$である限り、$x_n$の分布した量$y_n(s)=E[x_n(s-S_n)]$は$\abs{y_n}\le M+1$で、$x_n-x$は負の時刻で$0$だから$\abs{y_n(s)-x(s-\tau)}\le e_n(s)+\varepsilon_n$。$x_n(0)=x(0)$なので
+\[
+e_n(t)\le\int_0^tL\bigl(2e_n(s)+\varepsilon_n\bigr)\dd s,\qquad
+\text{よって}\quad e_n(t)\le LT\varepsilon_ne^{2LT}
+\]
+（グロンウォールの不等式、M5定理3.5）。$n$を大きくして右辺を$1/2$以下にする。$x_n$の存在区間$[0,t_n^+)$の中で$e_n\le1$が続く最後の時刻を$t^*$（$\le T$）とする。$t^*=t_n^+\le T$なら、$x_n$と鎖の変数（$x_n$の値の重みつき平均）が有界で、M5定理3.11に反する。$t^*<\min\{T,t_n^+\}$なら、$e_n(t^*)\le1/2$と連続性より$t^*$の先でも$e_n\le1$となって矛盾する。よって$[0,T]$で解があり、$e_n(T)\le LT\varepsilon_ne^{2LT}\to0$。
+\end{proof}
+\begin{hanrei}[有限の時間$T$を外す]\label{cex:08-infinite}
+$f(x,y)=y$、$\varphi\equiv1$では(H1)(H2)が成り立ち、解はすべての時刻にあるが、$\sup_{[0,\infty)}\abs{x_n-x}=\infty$である。$\mu=e^{-\mu\tau}$、$\mu_n=(1+\mu_n\tau/n)^{-n}$の正の解をとると、$(1+v/n)^n<e^v$（$v>0$）より$\mu_n>\mu$である。$h(t)=e^{\mu(t+\tau)}$は$h'=h(t-\tau)$をみたし、$[-\tau,0]$で$h\ge1$だから、区間ごとの帰納で$x\le h$。一方$d=x_n-e^{\mu_nt}$は同じ線形の鎖の方程式をみたし、$d$と鎖の変数の初期値はすべて非負である。鎖の行列は対角以外が非負なので、解は非負にとどまり（$e^{(A+aI)t}$の成分が非負）、$x_n\ge e^{\mu_nt}$。よって$x_n-x\ge e^{\mu_nt}-e^{\mu(t+\tau)}\to\infty$。
+\end{hanrei}
+
+\subsection*{遅れが分布すると振動は起こりにくい}
+
+ハッチンソン方程式の遅れをアーラン分布にし、$N=K$で線形化すると$u'=-r\int_0^\infty u(t-s)g_n(s)\,\dd s$で、鎖の固有値$\lambda$は$\lambda(\lambda+a)^n+ra^n=0$の根である。$a=n/\tau$、$z=\lambda\tau$、$c=r\tau$で書くと
+\begin{equation}\label{eq:08-erlang}
+z\Bigl(1+\frac zn\Bigr)^n+c=0 .
+\end{equation}
+$n\to\infty$で$z+ce^{-z}=0$、固定した遅れの式になる。
+
+\begin{teiri}[アーラン分布の遅れの境目]\label{thm:08-erlang}
+(H1) $c>0$、$n\ge1$。$n=1$では\cref{eq:08-erlang}のすべての根の実部が負である。$n\ge2$では
+\begin{equation}\label{eq:08-cn}
+c_n=\frac{n\tan\frac{\pi}{2n}}{\cos^n\frac{\pi}{2n}}
+\end{equation}
+とおくと、$c<c_n$ならすべての根の実部が負、$c=c_n$なら虚軸の根$\pm in\tan\frac\pi{2n}$があり実部が正の根はなく、$c>c_n$なら実部が正の根がある。\ \Shoumei
+\end{teiri}
+\begin{proof}
+実部$0$以上の根$z$を考える。$z$が実数なら左辺は正なので、共役をとって$\operatorname{Im}z>0$とする。$1+z/n=Re^{i\theta}$（$0<\theta<\pi/2$）、$\beta=\arg z\in(0,\pi/2]$と書く。根の式の偏角から$\beta+n\theta=\pi+2\pi k$で、左辺は正だから$\beta+n\theta\ge\pi$、すなわち$\theta\ge(\pi-\beta)/n\ge\pi/(2n)$。また$R\cos\theta=1+\operatorname{Re}z/n\ge1$より$R\ge1/\cos\theta$、$\abs z\ge\operatorname{Im}z=nR\sin\theta\ge n\tan\theta$。よって
+\[
+c=\abs z\,R^n\ge\frac{n\tan\theta}{\cos^n\theta}.
+\]
+$n=1$では$\theta\ge\pi/2$となり、そのような根はない。$n\ge2$では右辺は$\theta$について増加するので$c\ge c_n$、等号は$\theta=\pi/(2n)$、$\beta=\pi/2$のときで、このとき$z=in\tan\frac\pi{2n}$である。これで$c\le c_n$の主張が出る。
+
+$c>c_n$の根は作る。$\pi/(2n)<\theta<\pi/(n+1)$で$\beta=\pi-n\theta\in(\theta,\pi/2)$とし、$z=n\,\dfrac{\sin\theta}{\sin(\beta-\theta)}\,e^{i\beta}$とおく。正弦定理の形の恒等式から$1+z/n=\dfrac{\sin\beta}{\sin(\beta-\theta)}e^{i\theta}$で、$z(1+z/n)^n$の偏角は$\pi$、よって$z$は
+\[
+c(\theta)=\frac{n\sin\theta\,\sin^n n\theta}{\sin^{n+1}(n+1)\theta}
+\]
+の根である。$c(\theta)$は連続で、$\theta\downarrow\pi/(2n)$で$c_n$に、$\theta\uparrow\pi/(n+1)$で$\infty$に近づく。$\operatorname{Re}z>0$だから、中間値の定理で主張が出る。
+\end{proof}
+\noindent $c_2=4$、$c_3=8/3$、$c_4\approx2.274$、$c_{10}\approx1.793$で、$c_n\to\pi/2$である。$\tan x>x$より$n\tan\frac\pi{2n}>\pi/2$、また$\cos^n<1$だから、\textbf{どの$n\ge2$でも$c_n>\pi/2$}である。固定した遅れなら不安定になる$r\tau$の一部で、同じ平均の分布した遅れは安定である。指数分布（$n=1$）では、どんなに平均が長くても安定である。ばらつきは振動を抑える向きに働いた。これは\cref{eq:08-erlang}の場合の結論で、どんな分布でもそうなるとは示していない。
+
+\section{負のフィードバックと振動}\label{sec:08-loop}
+
+たんぱく質が自分の遺伝子の働きを抑える回路を考える。遺伝子はまず\emphx{mRNA}に写し取られ（\emphx{転写}）、mRNAからたんぱく質が作られる（\emphx{翻訳}）。どの段にも時間がかかるので、抑制は遅れて効く。段を$m$個の量の輪で書くと、平衡点の近くの線形化は
+\begin{equation}\label{eq:08-loop}
+v_j'=k_jv_{j-1}-\delta v_j\quad(j=1,\dots,m),\qquad v_0=v_m
+\end{equation}
+となる。$\delta$は分解の率である。
+
+\begin{teiri}[段の率が等しい輪]\label{thm:08-secant}
+次を仮定する。(H1) $\delta>0$がすべての段に共通。(H2) $B=-\prod_{j=1}^mk_j>0$（輪全体で負のフィードバック）。このとき\cref{eq:08-loop}の固有値は
+\[
+\lambda_l=-\delta+B^{1/m}e^{i\pi(2l+1)/m}\qquad(l=0,\dots,m-1)
+\]
+である。\emphx{ループの利得}$G=B/\delta^m$を使うと、$m\le2$では$G$がいくら大きくてもすべての固有値の実部が負である。$m\ge3$では
+\[
+G<\sec^m(\pi/m)\ \Rightarrow\ \text{すべて実部が負},\qquad G>\sec^m(\pi/m)\ \Rightarrow\ \text{実部が正のものがある}.
+\]
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+固有値の式は$(\lambda+\delta)v_j=k_jv_{j-1}$を一周掛けたもので、行列式も$\det(\lambda I-J)=(\lambda+\delta)^m-\prod k_j$である（巡回する行列式の展開は対角の積と輪の積の2項だけ）。$(\lambda+\delta)^m=-B$の根が$\lambda_l+\delta$である。実部の最大は$l=0$の$-\delta+B^{1/m}\cos(\pi/m)$で、$m=1$では$-\delta-B$、$m=2$では$-\delta$、$m\ge3$ではこれが負になる条件が$G<\sec^m(\pi/m)$である。
+\end{proof}
+\noindent $\sec^m(\pi/m)$は$m=3$で$8$、$m=4$で$4$、$m=5$で約$2.89$である。段が多いほど、小さい利得で不安定になる。非線形の系$y_j'=h_j(y_{j-1})-\delta y_j$（$h_j$は$C^1$級）では、平衡点で$k_j=h_j'$をとれば、M5定理8.3と定理8.4より同じ条件で局所漸近安定か不安定かが決まる。段が3つで同じヒル型の抑制なら、1段の利得を$q$として$G=q^3$で、不安定の条件$q>2$は\cref{thm:06-rep}の(c)と一致する。段の分解の率が違うと条件は変わり、mRNAを入れた\cref{thm:06-rep6}はその例である。速い段を消去して段を減らす近似（第5章の考え方）は、この条件の$m$を変える。
+
+\noindent\textbf{固定した遅れの場合}\quad 遅れを1つにまとめた
+\begin{equation}\label{eq:08-gene}
+x'(t)=h(x(t-\tau))-\delta x(t)
+\end{equation}
+を考える。$h$は$C^1$級で抑制（$h'<0$）、$x_*$は$h(x_*)=\delta x_*$をみたすとする。線形化は$u'=-\delta u-bu(t-\tau)$（$b=-h'(x_*)>0$）で、特性方程式は\cref{eq:08-charg}である。ループの利得は$G=b/\delta$（$\delta>0$）である。\cref{thm:08-boundary,thm:08-lin}より、$G\le1$なら\textbf{どんな遅れでも}局所漸近安定で、$G>1$なら$\tau<\tau_{\mathrm c}=\arccos(-1/G)\big/\bigl(\delta\sqrt{G^2-1}\bigr)$で安定、$\tau>\tau_{\mathrm c}$で不安定である。段の鎖では利得が$\sec^m(\pi/m)$を超える必要があったが、固定した遅れでは$1$を超えれば、長い遅れで不安定になる。ヒル型の$h(x)=\alpha/(1+x^n)$では$G=nx_*^n/(1+x_*^n)<n$なので、$n\le1$では$G<1$で、どの遅れでも安定である。転写の遅れが遺伝子の発現の振動を起こすという考えは、Hes1などの系やゼブラフィッシュの体節を作る時計について提案されている\cite{monk2003,lewis2003}（書誌と題だけを確かめた）。
+
+\begin{warnbox}[「負のフィードバックがあれば振動する」は誤り]
+\cref{thm:08-secant}では$m\le2$の輪は、利得がいくら大きくても安定である（\cref{thm:06-bendixson}の2成分の系と合う）。第3章では、密度の効果がある捕食の系で負のフィードバックがあっても波が減衰した。固定した遅れがあっても$G\le1$なら平衡点は安定である。第6章の負の自己制御は、遅れのない1変数で単調だった（\cref{thm:06-speed}）。振動には、負のフィードバックに加えて、十分な段の数か遅れと、十分な利得が要る。また上の条件は平衡点の安定性の条件で、不安定な場合に周期解があることは、この章では示していない。
+\end{warnbox}
+
+\section{数値で解くときの落とし穴と数値実験}\label{sec:08-num}
+
+\cref{eq:08-dde}を4次のルンゲ・クッタ法で解くには、刻みの途中の時刻の$x(t-\tau)$が要り、過去の値を補間する。このとき次数が落ちる原因は2つある。補間の次数が低いことと、解の折れ目（\cref{sec:08-steps}）が刻みの内側に入ることである。後者は、補間が正確でも起こる。
+
+\begin{hanrei}[折れ目が刻みの内側にあると2次になる]\label{cex:08-grid}
+$x'(t)=-x(t-1)$、$\varphi\equiv1$を4次のルンゲ・クッタ法で解き、$x(t-1)$には\cref{eq:08-series}の\textbf{厳密な値}を使う。右辺が$x(t)$によらないので、これは区分ごとのシンプソン公式である。刻みを$\Delta=1/(m+\frac12)$にとると、$t=1$の折れ目は刻み$[m\Delta,(m+1)\Delta]$の中点になる。この刻みで$y(t)=x(t-1)=1-(t-1)_+$（$0\le t\le2$）の$(t-1)_+$の部分は、厳密な積分$\Delta^2/8$に対し、シンプソンの値$\Delta^2/12$で、ほかの刻みは2次以下の多項式だから厳密である。よって$(m+1)\Delta\le t_N\le3$のすべての格子点で
+\[
+x_\Delta(t_N)-x(t_N)=-\frac{\Delta^2}{24}
+\]
+である（$[2,3]$で$y$は2次式、$t=2=(2m+1)\Delta$は格子点）。同じ問題を$\Delta=1/m$で解くと、折れ目はすべて格子点で、$[0,4]$で$y$は各区間で3次以下だから、丸めを除いて厳密である。
+\end{hanrei}
+
+\noindent\textbf{数値実験}（\texttt{verify/sim\_ch08.py}。乱数は使わない。合否の基準はコードの先頭に実行の前に書いた）。$r=K=1$、$\varphi\equiv0.5$。最初の2区間は手で解ける。$[0,\tau]$では$N=0.5\,e^{\mu t}$（$\mu=r/2$）、$[\tau,2\tau]$では
+\[
+N(t)=N(\tau)\exp\Bigl\{r(t-\tau)-\frac{r\cdot0.5}{K\mu}\bigl(e^{\mu(t-\tau)}-1\bigr)\Bigr\}.
+\]
+(A) この厳密な解との差の最大値を、$\tau=1$、分割数$20$〜$160$で測った（\cref{tab:08-order}）。次数は、刻みの比を使って$\log(e_i/e_{i+1})/\log(\Delta_i/\Delta_{i+1})$で求めた。
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{誤差の次数の実測（隣り合う分割数の組ごと）}\label{tab:08-order}
+\begin{tabular}{llcc}
+\toprule
+刻みと補間 & 実測の次数 & 基準 & 合否 \\
+\midrule
+$\Delta=\tau/m$、3次エルミート補間 & $4.00$、$4.00$、$4.00$ & $3.7$〜$4.3$ & 合格 \\
+$\Delta=\tau/(m+\frac12)$、3次エルミート補間 & $2.00$、$2.00$、$2.00$ & $1.7$〜$2.3$ & 合格 \\
+$\Delta=\tau/m$、1次補間 & $2.00$、$2.00$、$2.00$ & $1.7$〜$2.3$ & 合格 \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+(B) $c=r\tau$を変え、$\Delta=\tau/100$、3次エルミート補間で$t=600$まで解いて、$[500,600]$の振れ幅$A=(\max-\min)/2$を測った。基準は「$c=1.4,1.5$で$A<10^{-3}$、$c=1.65,1.8$で$A>0.1$、刻みを半分にした$A$との差が$10^{-3}$未満」で、すべて合格した。$A$は$c=1.65$で約$0.64$、$c=1.8$で約$1.05$だった。線形化の境目$\pi/2\approx1.571$をはさんで結果が分かれ、\cref{thm:08-boundary,thm:08-lin}の予測と合う。
+(C) $\tau=1.2$で、アーラン分布の鎖（$n=4,16,64,256$）と固定した遅れの解の差の最大値を$[0,10]$で測ると、約$0.12$、$0.041$、$0.011$、$0.0029$で単調に減り、$n=256$で$0.02$未満という基準も合格した。\cref{thm:08-limit}と合う。$n=16$から先では、段を4倍にすると差は約$1/4$になったが、この速さは証明していない。
+
+\begin{linkbox}
+\textbf{この冊}：分岐の型は第7章（ホップは7.6節）、遅れのない回路は第6章、第9章の興奮系と第10章の年齢構造の式にも遅れが現れる（予定）。\textbf{ほかの冊}：特性根の個数はM3第4章。\textbf{確率の遅れ}は、雑音の入った$\dd X(t)=b(X_t)\,\dd t+\sigma(X_t)\,\dd W(t)$を扱う\emphx{確率遅延微分方程式}で、特殊・発展的SDE I（PR7-I）第9章（予定）が扱う。分子の数が少ない遺伝子の回路はMB2。
+\end{linkbox}
+
+\begin{summarybox}
+\begin{itemize}[leftmargin=*]
+\item 開集合$U$の上の局所リプシッツな$f$と連続な初期関数$\varphi$で、$x'(t)=f(x(t),x(t-\tau))$の解はステップ法でただ1つに決まる（\cref{thm:08-steps}）。状態は$x_t\in C([-\tau,0])$で、過去へ向けての一意性はない（\cref{cex:08-back}）。
+\item $\varphi\ge0$、$\varphi(0)>0$のハッチンソン方程式の解は正で、$Ke^{r\tau}$を超える行き過ぎは残らない（\cref{thm:08-bound}）。
+\item $K$は$r\tau<\pi/2$で局所漸近安定、$r\tau>\pi/2$で不安定（\cref{thm:08-boundary}と引用の\cref{thm:08-lin}）。実根は$r\tau\le1/e$に限る。$r\tau\le\pi/2$での大域の収束とその先の周期解は引用である。
+\item 遅れがアーラン分布なら常微分方程式の鎖になり（\cref{thm:08-chain}、$\varphi$は有界で連続）、平均を固定して段を増やすと、有限の時間の範囲で固定した遅れに近づく（\cref{thm:08-limit}）。安定の限界$c_n$は$\pi/2$より大きい（$n=1$は常に安定。\cref{thm:08-erlang}）。
+\item 段の率が等しい負の輪は、$m\le2$なら安定、$m\ge3$なら$G>\sec^m(\pi/m)$で不安定（\cref{thm:08-secant}）。固定した遅れでは、利得$b/\delta\le1$なら常に安定である。
+\item 数値解は、折れ目が刻みの内側に入るか、補間の次数が低いと、4次の方法でも次数が落ちる。
+\end{itemize}
+\textbf{訳語}：遅延微分方程式（delay differential equation）、ステップ法（method of steps）、特性方程式（characteristic equation）、環境収容力（carrying capacity）、アーラン分布（Erlang distribution）、線形鎖トリック（linear chain trick）、ループの利得（loop gain）、転写（transcription）、翻訳（translation）。
+\end{summarybox}
+
+\section{演習}\label{sec:08-ex}
+
+解答はこの章の直後にある。
+
+\begin{enshu}\label{enshu:08-A1}\Nan{A}（目安10分。道具：\cref{thm:08-steps}）\quad
+$x'(t)=-x(t-1)$、$\varphi(s)=1+s$（$-1\le s\le0$）の解を$[0,2]$で求めよ。$t=0$と$t=1$で、解のどの階の導関数が不連続か。
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-A2}\Nan{A}（目安10分。道具：\cref{thm:08-boundary,thm:08-bound}）\quad
+ハッチンソン方程式で$r=0.5$（1日あたり）、$K=1000$匹とする（説明用の値）。(1) $K$が不安定になる遅れの境目と、境目での線形化の振動の周期を求めよ。(2) $\tau=2$日、$\varphi\equiv500$のとき、解の上界を求めよ。解は$K$に向かって振動しながら近づくといえるか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-A3}\Nan{A}（目安10分。道具：\cref{thm:08-chain,thm:08-erlang}）\quad
+ハッチンソン方程式の遅れを、平均$\tau$、段の数$2$のアーラン分布にする。$\varphi\equiv K/2$のときの常微分方程式と初期値を書け。$r=1$で$\tau=3$と$\tau=5$のとき、$N=K$の安定性はどうか。固定した遅れの場合と比べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-A4}\Nan{A}（目安10分。道具：\cref{thm:08-secant}）\quad
+4段の輪で$\delta=1$、$k_1=k_2=k_3=1$、$k_4=-B$とする。$B=3$と$B=5$で、固有値の実部の最大を求め、安定性を述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-B1}\Nan{B}（目安25分。道具：\cref{thm:08-boundary}）\quad
+ハエの室内個体群の振動を説明するために提案された方程式\cite{gurney1980}
+\[
+x'(t)=p\,x(t-\tau)e^{-x(t-\tau)}-\delta x(t)
+\]
+（$p,\delta,\tau>0$、$\varphi\ge0$、$\varphi(0)>0$、連続）を考える。(1) 解がすべての時刻で正で有界であることを示せ。(2) $p=\delta e^3$のとき、正の平衡点と、平衡点が不安定になる遅れの境目を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-B2}\Nan{B}（目安20分。道具：\cref{thm:08-bound}の方法）\quad
+ハッチンソン方程式（$\varphi\ge0$、$\varphi(0)>0$）の解$N$について、(1) $t^*\ge\tau$が$N$の極大点なら$N(t^*-\tau)=K$かつ$N(t^*)\le Ke^{r\tau}$を示せ。(2) ある時刻から先ずっと$N(t)>K$なら、$N(t)\to K$を示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-B3}\Nan{B}（目安30分。道具：\cref{thm:08-chain}、リヤプノフ関数とM5定理7.10）\quad
+遅れが平均$\tau$の指数分布のハッチンソン方程式を鎖$N'=rN(1-w/K)$、$w'=(N-w)/\tau$で書く。$r,\tau>0$がどんな値でも、$N(0),w(0)>0$の解が$(K,K)$に収束することを示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-B4}\Nan{B}（目安20分。道具：\cref{cex:08-grid}の方法）\quad
+\cref{cex:08-grid}の問題を$\Delta=1/(m+\frac14)$で解くとき、$(m+1)\Delta\le t_N\le 2m\Delta$の格子点の誤差を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-C1}\Nan{C}（目安50分。道具：\cref{thm:08-steps}、積分を含むリヤプノフ汎関数）\quad
+$\delta>0$、$\tau>0$とする。$h:\R\to\R$は$C^1$級で、$\abs{h'}\le\ell<\delta$とする。(1) $x'(t)=h(x(t-\tau))-\delta x(t)$の平衡点がただ1つであることを示せ。(2) 連続な初期関数のどの解も、すべての時刻で存在し、平衡点に収束することを示せ。$\tau$の大きさによらないことに注意せよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-C2}\Nan{C}（目安60分。道具：\cref{thm:08-chain}、3次式の根の判定）\quad
+$\delta,b>0$で、$u'=-\delta u-b\,y$、$y$は平均$\tau$、段の数$2$のアーラン分布で遅れた$u$とする。$a=2/\tau$とおく。(1) 固有値がみたす3次方程式を書け。(2) すべての固有値の実部が負である条件を$a,\delta,b$で表せ。(3) どの$\tau>0$でも安定である$b$の範囲を求め、\cref{thm:08-secant}の$m=3$と比べよ。(4) 固定した遅れの場合（\cref{thm:08-boundary}）と比べて、分かることを述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-D1}\Nan{D}（目安数時間。道具：計算機実験）\quad
+遅れがアーラン分布（段の数$n\ge2$）のハッチンソン方程式で、$r\tau>c_n$のとき、振動の振れ幅と周期が$r\tau$と$n$にどう依存するかを調べよ。$c_n$の近くで振れ幅は$\sqrt{r\tau-c_n}$に比例するか。
+\end{enshu}

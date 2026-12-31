@@ -1,0 +1,629 @@
+\chapter{逆伝播と自動微分}\label{ch:02}
+
+\begin{goalbox}\small
+\begin{enumerate}[nosep,leftmargin=*]
+\item 全結合網の損失の勾配（逆伝播）を成分から導き、行列の型・出力層・標本平均・罰則の扱いを正しく書ける。
+\item 有向非巡回グラフ（DAG）上の逆モード自動微分を帰納法で証明し、分岐の合算や母数共有を同じ定理で扱える。
+\item 前進モードと逆モードをヤコビ行列の積の掛け算順序として区別し、層の幅から計算回数を比べて適したモードを選べる。
+\item 基本演算の数を数えて勾配計算の費用上界を示し、記憶量の制約とチェックポイント法（$\sqrt L$の記憶と約$2$倍の計算）を式で説明できる。
+\item ヘッセ行列とベクトルの積（HVP）、微分できない点での落とし穴、中心差分・数式処理との違いを説明・計算できる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad ML2 \cref{ch:01}（全結合網の定義と記号）。ML1 第4章（ロジスティック回帰・ソフトマックス）と第5章（勾配降下の概要）。M1 第3章（多変数の全微分・連鎖律・テイラーの定理）と第10章（行列のフレシェ微分と勾配の規約）。数理統計学（指数型分布族の正準リンクと最尤推定）。
+
+\noindent\textbf{最初の問い}\quad 母数が$100$万個ある関数の傾き（勾配）を、母数を$1$個ずつ少し動かして調べると、関数を$100$万回計算することになる。$1$回分の計算の何倍で、全部の傾きが分かるだろうか。
+
+まず、$2$変数の小さな関数
+\[
+f(x_1,x_2)=(x_1x_2+\sin x_1)^2
+\]
+を$(x_1,x_2)=(1,2)$で微分してみよう。途中の値を$v_1=x_1$、$v_2=x_2$、$v_3=v_1v_2$、$v_4=\sin v_1$、$v_5=v_3+v_4$、$v_6=v_5^2$と順に並べる。表で「前から後ろへ」微分するやり方（\emphx{前進モード}）では、たとえば$x_1$の方向にだけ$1$動かす$\dot v_1=1,\ \dot v_2=0$を置いて、$\dot v_i=\partial v_i/\partial x_1$を上から下へ計算する。「後ろから前へ」微分するやり方（\emphx{逆モード}）では、出力に$\bar v_6=1$を置いて、$\bar v_j=\partial v_6/\partial v_j$を下から上へ計算する。
+
+\begin{center}\footnotesize\renewcommand{\arraystretch}{1.05}\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llccC{35mm}C{41mm}}
+\toprule
+節 & 演算 & 値（$(1,2)$） & 局所偏微分 & 前進（$x_1$方向 $\dot v_i$） & 逆（$\bar v_i$） \\
+\midrule
+$v_1$ & 入力 $x_1$ & $1$ & — & $\dot v_1=1$ & $\bar v_1=v_2\bar v_3+\cos v_1\,\bar v_4$ \\
+$v_2$ & 入力 $x_2$ & $2$ & — & $\dot v_2=0$ & $\bar v_2=v_1\bar v_3$ \\
+$v_3$ & $v_1v_2$ & $2$ & $(v_2,v_1)=(2,1)$ & $\dot v_3=v_2\dot v_1+v_1\dot v_2=2$ & $\bar v_3=1\cdot\bar v_5$ \\
+$v_4$ & $\sin v_1$ & $\sin 1$ & $\cos v_1=\cos 1$ & $\dot v_4=\cos v_1\,\dot v_1=\cos 1$ & $\bar v_4=1\cdot\bar v_5$ \\
+$v_5$ & $v_3+v_4$ & $2+\sin 1$ & $(1,1)$ & $\dot v_5=\dot v_3+\dot v_4=2+\cos 1$ & $\bar v_5=2v_5\bar v_6$ \\
+$v_6$ & $v_5^2$ & $(2+\sin 1)^2$ & $2v_5$ & $\dot v_6=2v_5\dot v_5$ & $\bar v_6=1$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+前進モードでは$\dot v_6=2(2+\sin 1)(2+\cos 1)$が$\partial f/\partial x_1$を与えるが、$\partial f/\partial x_2$を知るには$\dot v_1=0,\ \dot v_2=1$で\textbf{もう一度}計算し直す必要がある。逆モードでは$1$回の後ろ向きの計算で、$\bar v_1=2v_5(2+\cos 1)=\partial f/\partial x_1$と$\bar v_2=2v_5\cdot 1=\partial f/\partial x_2$の\textbf{両方}がそろう。出力が$1$個なら、母数が$100$万個でも$1$回の計算の\textbf{定数倍}で全部の勾配が求まる。これが\emphx{逆伝播}（backpropagation）と\emphx{逆モード自動微分}（reverse-mode automatic differentiation）の要点である\cite{rumelhart1986,griewank2008,baydin2018}。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\footnotesize\renewcommand{\arraystretch}{1.05}
+\captionof{table}{この章で扱う主張の区分}\label{tab:02-status}
+\begin{tabular}{L{47mm}L{47mm}L{47mm}}
+\toprule
+証明されていること & 経験則 & 未解決（一般的な答えがないもの） \\
+\midrule
+全微分可能な計算の図での逆モードの正当性。スカラー出力の勾配が元の計算の定数倍の演算で求まること。チェックポイント法の記憶と計算の交換関係。$C^2$級でのHVPの等式。$C^3$級での中心差分の最適刻み$\varepsilon^{1/3}$。 & 大きな網でReLUの$0$での微分を$0$と約束して勾配法を動かしても、実用上は問題が出にくい。勾配計算の実行時間は順伝播の数倍に収まることが多い。 & 非滑らかな計算の図全体に対する、汎用かつ厳密な停止点・収束の理論。任意のグラフで記憶と再計算を最小にする一般的な配置問題（計算量の制約）。 \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\noindent\textbf{証明なしに使う事実}\quad
+\begin{enumerate}[label=(K\arabic*),leftmargin=*,nosep]
+\item （M1 第3章）多変数の全微分可能な写像の合成に連鎖律が成り立つ。$f:U\subset\R^n\to\R^m$、$g:V\subset\R^m\to\R^q$（$f(U)\subset V$）がそれぞれ$x$、$f(x)$で全微分可能なら、$g\circ f$も$x$で全微分可能で、ヤコビ行列は$J_{g\circ f}(x)=J_g(f(x))J_f(x)$となる。
+\item （M1 第3章）$C^2$級関数では混合偏微分が交換できる（シュワルツの定理）。$C^k$級関数に対するテイラーの定理（剰余項付き）。
+\item （M1 定義10.1、命題10.3）行列空間の上のフレシェ微分$\dd F(X)[H]$は線形写像で、積の微分とトレースの交換$\operatorname{tr}(AB)=\operatorname{tr}(BA)$が成り立つ。
+\item （ML1 命題4.2、4.10節、命題4.23）ロジスティック損失の負の対数尤度と、ソフトマックスの負の対数尤度・ヤコビ行列の性質。
+\end{enumerate}
+
+\noindent\textbf{行列の微分の約束}\quad この冊では、スカラー値関数$f(X)$（$X\in\R^{m\times n}$）の勾配$\nabla_X f=\partial f/\partial X$を、\textbf{元の行列と同じ型}$m\times n$に並べ、$(i,j)$成分を$\partial f/\partial X_{ij}$と定める。これはM1 第10章の規約$\dd f=\operatorname{tr}(G\transp\dd X)=\sum_{i,j}G_{ij}\,\dd X_{ij}$（$G=\nabla_X f$）と完全に一致する。また写像$g:\R^n\to\R^m$の\emphx{ヤコビ行列}$J_g\in\R^{m\times n}$は、\textbf{行が出力、列が入力}で$(J_g)_{ij}=\partial g_i/\partial x_j$と定める。よって$x\in\R^n$（列ベクトル）なら、$f:\R^n\to\R$の勾配$\nabla_x f$は列ベクトル、$J_f$はその転置$1\times n$の行ベクトルである。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\footnotesize\renewcommand{\arraystretch}{1.05}
+\captionof{table}{この章の記号}\label{tab:02-symbols}
+\begin{tabular}{L{39mm}L{111mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$L$、$d_l$、$W^{(l)}$、$b^{(l)}$ & 隠れ層の数（深さ）、第$l$層の幅、重み（$d_l\times d_{l-1}$）、切片（$d_l$次元）。\cref{ch:01}と同じ \\
+$a^{(l)}$、$h^{(l)}$、$\sigma$ & $a^{(l)}=W^{(l)}h^{(l-1)}+b^{(l)}$、$h^{(l)}=\sigma(a^{(l)})$、活性化関数（成分ごと） \\
+$\ell(y,a)$、$J(\theta)$ & 1点の損失と、勾配をとるスカラーの目的関数（設計書の$L$に対応。深さ$L$と区別する） \\
+$\delta^{(l)}$ & 層$l$の感度（後ろ向きの値）$\partial J/\partial a^{(l)}\in\R^{d_l}$ \\
+$\odot$ & 同じ型のベクトル・行列の成分ごとの積（アダマール積） \\
+$v_i$、$\bar v_i$、$\dot v_i$ & DAGの節の値、逆モードの随伴値$\partial v_K/\partial v_i$、前進モードの接ベクトル$\partial v_i/\partial\varepsilon$ \\
+$\mathrm{pa}(i)$、$\mathrm{ch}(j)$ & DAGにおける節$i$の親（$k\to i$）の集合と、節$j$の子（$j\to i$）の集合 \\
+$J_k$、$H(\theta)$、$\mathcal R_\xi$ & 第$k$写像のヤコビ行列、$J(\theta)$のヘッセ行列、方向$\xi$の微分作用素 \\
+$\varepsilon_{\mathrm{mach}}$、$\mathrm{fl}(\cdot)$ & 計算機イプシロン（倍精度では$2^{-52}\approx2.22\times10^{-16}$）と浮動小数点丸め \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+$J$は目的関数$J(\theta)$とヤコビ行列$J_k$の両方に現れる。ヤコビ行列は必ず添字付き（$J_f,J_k$）で書き、目的関数は$J$または$J(\theta)$と書く。$\delta$は\cref{ch:01}では距離や傾きの飛びだったが、この章では$\delta^{(l)}=\partial J/\partial a^{(l)}$に使う。
+
+\section{全結合網の逆伝播}\label{sec:02-bp}
+
+\cref{def:01-net}の全結合網について、1点の入力$x\in\R^{d_0}$と出力$y$に対する損失$J=\ell(y,a^{(L+1)})$の勾配を、すべての母数$(W^{(l)},b^{(l)})$について同時に求める。$h^{(0)}=x$、$a^{(l)}=W^{(l)}h^{(l-1)}+b^{(l)}$（$1\le l\le L+1$）、$h^{(l)}=\sigma(a^{(l)})$（$1\le l\le L$）である。
+
+\begin{teiri}[全結合網の逆伝播]\label{thm:02-bp}
+次を仮定する。(H1) \cref{def:01-net}の深さ$L\ge0$の全結合網で、入力$x\in\R^{d_0}$と母数$(W^{(l)},b^{(l)})_{l=1}^{L+1}$を固定する。(H2) 損失$J=\ell(y,a^{(L+1)})$は$a^{(L+1)}\in\R^{d_{L+1}}$で全微分可能である。(H3) 活性化関数$\sigma:\R\to\R$は、すべての$1\le l\le L$と$1\le j\le d_l$について$a^{(l)}_j$で微分可能である。このとき、
+\[
+\delta^{(l)}=\frac{\partial J}{\partial a^{(l)}}\in\R^{d_l}\qquad(1\le l\le L+1)
+\]
+とおくと、$\delta^{(L+1)}=\nabla_a\ell(y,a^{(L+1)})$から出発して、$l=L,L-1,\dots,1$の順に
+\begin{equation}\label{eq:02-bp-delta}
+\delta^{(l)}=\sigma'(a^{(l)})\odot\bigl((W^{(l+1)})\transp\delta^{(l+1)}\bigr)
+\end{equation}
+が成り立ち、さらにすべての$l=1,\dots,L+1$で
+\begin{equation}\label{eq:02-bp-grad}
+\frac{\partial J}{\partial W^{(l)}}=\delta^{(l)}(h^{(l-1)})\transp\in\R^{d_l\times d_{l-1}},\qquad
+\frac{\partial J}{\partial b^{(l)}}=\delta^{(l)}\in\R^{d_l}
+\end{equation}
+および入力に関する勾配$\partial J/\partial x=(W^{(1)})\transp\delta^{(1)}\in\R^{d_0}$が成り立つ。\ \Shoumei
+\end{teiri}
+\begin{proof}
+各変数を固定したもとでの$J$の合成構造は(H1)で決まる。まず(H2)より$a^{(L+1)}$に関する偏微分$\delta^{(L+1)}_k=\partial\ell/\partial a^{(L+1)}_k$が存在する。また(H3)より、1変数関数$\sigma$は各$a^{(l)}_j$で微分可能なので、成分ごとに適用する写像$a^{(l)}\mapsto h^{(l)}=\sigma(a^{(l)})$は$a^{(l)}$で全微分可能であり、そのヤコビ行列は対角行列$\mathrm{diag}(\sigma'(a^{(l)}_1),\dots,\sigma'(a^{(l)}_{d_l}))$である。アフィン写像$h^{(l-1)}\mapsto a^{(l)}=W^{(l)}h^{(l-1)}+b^{(l)}$も全微分可能なので、(K1)より、任意の$l$から$J$への合成写像は全微分可能であり、多変数の連鎖律が使える。
+
+\textbf{層$l$の感度\cref{eq:02-bp-delta}}。$1\le l\le L$と$1\le j\le d_l$を固定する。$a^{(l)}_j$は$h^{(l)}_j=\sigma(a^{(l)}_j)$だけを通じて次の層$a^{(l+1)}_i=\sum_{r=1}^{d_l}W^{(l+1)}_{ir}h^{(l)}_r+b^{(l+1)}_i$（$i=1,\dots,d_{l+1}$）に影響する。(K1)の連鎖律により、
+\[
+\delta^{(l)}_j
+=\frac{\partial J}{\partial a^{(l)}_j}
+=\frac{\partial J}{\partial h^{(l)}_j}\frac{\partial h^{(l)}_j}{\partial a^{(l)}_j}
+=\biggl(\sum_{i=1}^{d_{l+1}}\frac{\partial J}{\partial a^{(l+1)}_i}\frac{\partial a^{(l+1)}_i}{\partial h^{(l)}_j}\biggr)\sigma'(a^{(l)}_j)
+=\sigma'(a^{(l)}_j)\sum_{i=1}^{d_{l+1}}W^{(l+1)}_{ij}\delta^{(l+1)}_i.
+\]
+$\sum_i W^{(l+1)}_{ij}\delta^{(l+1)}_i$は$\bigl((W^{(l+1)})\transp\delta^{(l+1)}\bigr)_j$に等しい。型を確かめると、$(W^{(l+1)})\transp$は$d_l\times d_{l+1}$、$\delta^{(l+1)}$は$d_{l+1}\times 1$なので積は$d_l\times 1$であり、$\sigma'(a^{(l)})\in\R^{d_l}$との成分積も$\R^{d_l}$となる。
+
+\textbf{母数の勾配\cref{eq:02-bp-grad}}。$1\le l\le L+1$とする。$W^{(l)}_{jk}$は$a^{(l)}_j$の中にだけ現れ、$\partial a^{(l)}_j/\partial W^{(l)}_{jk}=h^{(l-1)}_k$である。同様に$b^{(l)}_j$も$a^{(l)}_j$の中にだけ現れ、$\partial a^{(l)}_j/\partial b^{(l)}_j=1$である。(K1)より
+\[
+\frac{\partial J}{\partial W^{(l)}_{jk}}=\frac{\partial J}{\partial a^{(l)}_j}\frac{\partial a^{(l)}_j}{\partial W^{(l)}_{jk}}=\delta^{(l)}_j h^{(l-1)}_k,\qquad
+\frac{\partial J}{\partial b^{(l)}_j}=\frac{\partial J}{\partial a^{(l)}_j}\cdot 1=\delta^{(l)}_j.
+\]
+前者は外積$\delta^{(l)}(h^{(l-1)})\transp$の$(j,k)$成分であり、型は$(d_l\times 1)(1\times d_{l-1})=d_l\times d_{l-1}$で$W^{(l)}$と一致する。後者も$\R^{d_l}$で$b^{(l)}$と一致する。入力$x=h^{(0)}$については$\partial a^{(1)}_i/\partial x_j=W^{(1)}_{ij}$なので、$(\partial J/\partial x)_j=\sum_{i=1}^{d_1}W^{(1)}_{ij}\delta^{(1)}_i=((W^{(1)})\transp\delta^{(1)})_j$となる。
+\end{proof}
+
+M1 第10章のフレシェ微分でも同じ式が出る。$W^{(l)}$だけを$H$だけ動かしたときの$a^{(l)}$の1次変化は$Hh^{(l-1)}$なので、(K3)より$\dd J=(\delta^{(l)})\transp Hh^{(l-1)}=\operatorname{tr}\bigl(h^{(l-1)}(\delta^{(l)})\transp H\bigr)=\operatorname{tr}\bigl((\delta^{(l)}(h^{(l-1)})\transp)\transp H\bigr)$となり、勾配は$\delta^{(l)}(h^{(l-1)})\transp$に一致する。
+
+仮定を外したときの挙動を確かめる。(H3)を外して$\sigma=\relu$、$a^{(l)}_j=0$とすると、$\sigma'(a^{(l)}_j)$が定まらず、\cref{eq:02-bp-delta}の式自体が意味を失う（\cref{sec:02-nonsmooth}で詳しく調べる）。(H2)を「各偏微分が存在する」だけに弱めると、全微分可能性が崩れて連鎖律が成り立たないことがある（\cref{cex:02-dag}と同じ$uv/(u^2+v^2)$の例）。なお、隠れ層がない$L=0$では\cref{eq:02-bp-delta}は空であり、$\delta^{(1)}=\nabla_a\ell(y,a^{(1)})$から直接\cref{eq:02-bp-grad}が使われる。
+
+\subsection*{出力層の感度：なぜ「予測$-$正解」になるか}
+
+\begin{meidai}[出力層の感度]\label{prop:02-out}
+最後の層の線形出力を$a=a^{(L+1)}\in\R^q$とする。次の3つの負の対数尤度（(a)は定数差・正の定数倍を除いた形）の$\delta^{(L+1)}=\nabla_a\ell(y,a)$は、いずれも「予測$-$正解」の形になる。
+\begin{enumerate}[label=(\alph*),leftmargin=*,nosep]
+\item （正規モデル、2乗損失）$Y\sim\Normal_q(a,s^2 I)$（$s^2>0$既知）。$\ell(y,a)=\frac12\norm{a-y}^2$とおくと$\delta^{(L+1)}=a-y$。
+\item （ベルヌーイモデル、ロジスティック損失）$q=1$、$Y\in\{0,1\}$、$p=\Lambda(a)=1/(1+e^{-a})$（ML1 命題4.2）。$\ell(y,a)=-\log\{p^y(1-p)^{1-y}\}=\log(1+e^{-a})+(1-y)a$とおくと$\delta^{(L+1)}=p-y$。
+\item （カテゴリ分布、ソフトマックスと交差エントロピー）$Y\in\{1,\dots,q\}$、$p_k=e^{a_k}/\sum_{j=1}^q e^{a_j}$、$e_y\in\R^q$を第$y$成分だけ$1$のベクトルとする（ML1 4.10節、命題4.23）。$\ell(y,a)=-\log p_y$とおくと$\delta^{(L+1)}=p-e_y$。
+\end{enumerate}
+\ \Shoumei
+\end{meidai}
+\begin{proof}
+(a) $\frac{\partial}{\partial a_k}\frac12\sum_{j=1}^q(a_j-y_j)^2=a_k-y_k$。正規分布の密度$(2\pi s^2)^{-q/2}\exp\{-\norm{y-a}^2/(2s^2)\}$から$-\log f$をとって定数と$1/s^2$を除いたものが$\ell(y,a)$である。
+
+(b) $\Lambda'(a)=p(1-p)$である。$\ell(y,a)=-y\log p-(1-y)\log(1-p)$を$a$で微分すると
+\[
+\frac{\partial\ell}{\partial a}=-\frac yp\cdot p(1-p)+\frac{1-y}{1-p}\cdot p(1-p)=-y(1-p)+(1-y)p=p-y.
+\]
+
+(c) まずソフトマックスの偏微分を求める。$Z=\sum_{j=1}^q e^{a_j}$とすると$p_j=e^{a_j}/Z$、$\partial Z/\partial a_k=e^{a_k}$なので、商の微分法から
+\[
+\frac{\partial p_j}{\partial a_k}=\frac{\ind_{\{j=k\}}e^{a_j}Z-e^{a_j}e^{a_k}}{Z^2}=p_j(\ind_{\{j=k\}}-p_k).
+\]
+$\ell(y,a)=-\log p_y=-a_y+\log Z$を$a_k$で微分すると、$\frac{\partial\ell}{\partial a_k}=-\ind_{\{y=k\}}+\frac{e^{a_k}}{Z}=p_k-e_{y,k}$となる（上の$p_j$の偏微分を使って$-\frac1{p_y}\frac{\partial p_y}{\partial a_k}=p_k-\ind_{\{y=k\}}$としても同じである）。
+\end{proof}
+
+3つが同じ形になる理由は、どれも\emphx{正準リンク}の指数型分布族の負の対数尤度だからである。自然母数$a$に対する密度が$f(y;a)=h(y)\exp(a\transp T(y)-A(a))$の形をしていれば、$-\log f(y;a)=A(a)-a\transp T(y)-\log h(y)$の勾配は$\nabla A(a)-T(y)=\E[T(Y)\mid a]-T(y)$となる（指数型分布族の基本公式）。
+
+組を変えると成り立たない。たとえば(b)のロジスティック活性化$p=\Lambda(a)$を\textbf{2乗損失}$\ell=\frac12(p-y)^2$と組ませると、$\partial\ell/\partial a=(p-y)p(1-p)$となり、$p$が$0$や$1$に近いと予測が外れていても勾配が消える（$a=0,y=1$では$p-y=-0.5$なのに$\partial\ell/\partial a=-0.125$）。また2値交差エントロピーと非正準な変換$p=\frac12+\frac a4$（$-2<a<2$）を組ませると、$a=1,y=1$では$p-y=-\frac14$なのに$\partial\ell/\partial a=-\frac{1}{4p}=-\frac13$となる（ソフトマックスと2乗損失の組は\cref{enshu:02-B1}）。
+
+\subsection*{標本平均と罰則の扱い}
+
+観測$(x_1,y_1),\dots,(x_n,y_n)$に対し、この章で次の目的関数（損失は\textbf{平均}、係数$\frac12$のL2罰則、\textbf{切片$b^{(l)}$には罰則をかけない}）をとる。
+\begin{equation}\label{eq:02-obj}
+J(\theta)=\frac1n\sum_{i=1}^n\ell\bigl(y_i,a_i^{(L+1)}\bigr)+\frac\lambda2\sum_{l=1}^{L+1}\norm{W^{(l)}}_F^2\qquad(\lambda\ge0).
+\end{equation}
+各標本$i$について逆伝播で得た感度を$\delta_i^{(l)}$、活性化した値を$h_i^{(l-1)}$とおくと、微分の線形性から
+\[
+\frac{\partial J}{\partial W^{(l)}}=\frac1n\sum_{i=1}^n\delta_i^{(l)}(h_i^{(l-1)})\transp+\lambda W^{(l)},\qquad
+\frac{\partial J}{\partial b^{(l)}}=\frac1n\sum_{i=1}^n\delta_i^{(l)}.
+\]
+行列$H^{(l-1)}=[h_1^{(l-1)},\dots,h_n^{(l-1)}]\in\R^{d_{l-1}\times n}$と$\Delta^{(l)}=[\delta_1^{(l)},\dots,\delta_n^{(l)}]\in\R^{d_l\times n}$にまとめれば、$\frac1n\sum_i\delta_i^{(l)}(h_i^{(l-1)})\transp=\frac1n\Delta^{(l)}(H^{(l-1)})\transp$と1回の行列積で書ける。損失を平均ではなく\textbf{和}にするとデータ項の$1/n$が消え、罰則の強さは実効的に$\lambda/n$になる（ML1 第2・3章と同じ注意）。切片$b^{(l)}$に罰則をかける設定では、$\partial J/\partial b^{(l)}$に$\lambda b^{(l)}$が足される。
+
+\begin{reidai}[1層ずつ手で追う]\label{reidai:02-bp}
+$L=1$、$d_0=2,d_1=2,d_2=1$、$\sigma=\relu$、$W^{(1)}=\begin{psmallmatrix}1&0\\0&-1\end{psmallmatrix}$、$b^{(1)}=(0,0)\transp$、$W^{(2)}=(2,-1)$、$b^{(2)}=1$とする。データ1点$x=(3,1)\transp,y=5$、損失$J=\frac12(a^{(2)}-y)^2$（罰則なし）の勾配を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:02-bp}
+順伝播：$a^{(1)}=(3,-1)\transp$、$h^{(1)}=\relu(a^{(1)})=(3,0)\transp$、$a^{(2)}=2\cdot 3-1\cdot 0+1=7$、$J=\frac12(7-5)^2=2$。$a^{(1)}$の成分$3,-1$はどちらも$0$でないので\cref{thm:02-bp}が使える。$\sigma'(a^{(1)})=(1,0)\transp$。
+
+逆伝播：$\delta^{(2)}=a^{(2)}-y=2$。次に$(W^{(2)})\transp\delta^{(2)}=(4,-2)\transp$なので、$\delta^{(1)}=(1,0)\transp\odot(4,-2)\transp=(4,0)\transp$。よって
+\[
+\frac{\partial J}{\partial W^{(2)}}=2(3,0)=(6,0),\quad \frac{\partial J}{\partial b^{(2)}}=2,\quad
+\frac{\partial J}{\partial W^{(1)}}=\begin{pmatrix}4\\0\end{pmatrix}(3,1)=\begin{pmatrix}12&4\\0&0\end{pmatrix},\quad
+\frac{\partial J}{\partial b^{(1)}}=\begin{pmatrix}4\\0\end{pmatrix}.
+\]
+第2素子は$a^{(1)}_2=-1<0$なので、$\delta^{(1)}_2=0$となり第2行の勾配がすべて$0$である。
+\end{kaitou}
+
+\section{計算の図での一般形}\label{sec:02-dag}
+
+全結合網の式\cref{eq:02-bp-delta,eq:02-bp-grad}は、実は層が1本道に並ぶという特別な形に頼っていない。どんな複雑な数式も、途中の計算結果を節（ノード）に置いて有向の矢印で結んだ図で表せる。
+
+\begin{teigi}[計算の図（DAG）]\label{def:02-dag}
+有限の有向グラフ$G=(V,E)$の頂点を$v_1,\dots,v_K$と並べ、すべての辺$j\to i$が$j<i$を満たすとする（有向の輪を持たない、\emphx{有向非巡回グラフ}、DAG。この並びを位相的順序という）。$v_1,\dots,v_n$（$1\le n<K$）を入力の節（親を持たない）とし、残りの各節$i=n+1,\dots,K$には親の集合$\mathrm{pa}(i)=\{j:(j\to i)\in E\}\subset\{1,\dots,i-1\}$の変数から値を決める関数$\varphi_i$が付いており、$v_i=\varphi_i(v_{\mathrm{pa}(i)})$（$v_{\mathrm{pa}(i)}=(v_j)_{j\in\mathrm{pa}(i)}$）で値を定めるとする。$j$の子（出力先）の集合を$\mathrm{ch}(j)=\{i:(j\to i)\in E\}$と書き、最後の節$v_K$をスカラーの出力とする。
+\end{teigi}
+
+$v_1,\dots,v_j$を自由な変数$u_1,\dots,u_j$として固定し、$v_{j+1},\dots,v_K$を順に計算して得られる出力$v_K$を$F_j(u_1,\dots,u_j)$と書く。とくに$F_n(u_1,\dots,u_n)$は入力から出力への元の関数である。$\partial v_K/\partial v_j$とは、この$F_j$の$u_j$による偏微分$\frac{\partial F_j}{\partial u_j}(v_1,\dots,v_j)$を意味する（$v_j$より前の別の節は固定し、$v_j$より後の節は$v_j$の変化に応じて動かす）。
+
+\begin{teiri}[DAG上の逆モード自動微分]\label{thm:02-dag}
+次を仮定する。(H1) $v_1,\dots,v_K$は\cref{def:02-dag}の計算の図（DAG、位相的順序、スカラー出力$v_K$）である。(H2) 各$i=n+1,\dots,K$について、$\varphi_i$は点$v_{\mathrm{pa}(i)}$の開近傍で定義され、その点で全微分可能である。
+
+$\bar v_K=1$とおき、$j=K-1,K-2,\dots,1$の順に
+\begin{equation}\label{eq:02-adjoint}
+\bar v_j=\sum_{i\in\mathrm{ch}(j)}\frac{\partial\varphi_i}{\partial v_j}(v_{\mathrm{pa}(i)})\,\bar v_i
+\end{equation}
+（$\mathrm{ch}(j)=\emptyset$のときは空の和で$0$）と定める。このとき、すべての$j=1,\dots,K$で$\bar v_j=\frac{\partial F_j}{\partial u_j}(v_1,\dots,v_j)$が成り立つ。とくにすべての入力$j=1,\dots,n$で$\bar v_j=\frac{\partial F_n}{\partial u_j}(v_1,\dots,v_n)$である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+まず(H1)と(H2)および(K1)を順に適用すれば、各$F_j$（$1\le j\le K$）は点$(v_1,\dots,v_j)$の開近傍で定義され、その点で全微分可能である（$F_K(u_1,\dots,u_K)=u_K$から出発し、$F_{j-1}(u_1,\dots,u_{j-1})=F_j(u_1,\dots,u_{j-1},\varphi_j(u_{\mathrm{pa}(j)}))$として$j$を減らす帰納法）。
+
+次の主張$P(j)$を$j=K,K-1,\dots,1$について後ろ向きに帰納法で示す。
+\begin{quote}
+$P(j)$：すべての$t\in\{1,\dots,j\}$に対して、
+\[
+\frac{\partial F_j}{\partial u_t}(v_1,\dots,v_j)
+=\ind_{\{t=K\}}+\sum_{\substack{i\in\mathrm{ch}(t)\\ i>j}}\frac{\partial\varphi_i}{\partial v_t}(v_{\mathrm{pa}(i)})\,\bar v_i.
+\]
+\end{quote}
+\textbf{基底}$j=K$：$F_K(u_1,\dots,u_K)=u_K$なので$\frac{\partial F_K}{\partial u_t}=\ind_{\{t=K\}}$である。$i>K$を満たす頂点はないので右辺の和は空であり、$P(K)$が成り立つ。また$t=K$から$\frac{\partial F_K}{\partial u_K}=1=\bar v_K$を得る。
+
+\textbf{帰納段階}：$2\le j\le K$について$P(j)$が成り立つとし、$P(j-1)$と$\bar v_{j-1}=\partial F_{j-1}/\partial u_{j-1}$を示す。まず$P(j)$で$t=j$とおく。(H1)の位相的順序より$j$の子$i\in\mathrm{ch}(j)$はすべて$i>j$を満たすため、和は$\mathrm{ch}(j)$全体にわたる。したがって（$j=K$なら$\mathrm{ch}(K)=\emptyset$で$\bar v_K=1$、$j<K$なら$\ind_{\{j=K\}}=0$で\cref{eq:02-adjoint}より）
+\[
+\frac{\partial F_j}{\partial u_j}(v_1,\dots,v_j)=\bar v_j
+\]
+が成り立つ。次に、(H1)より$\mathrm{pa}(j)\subset\{1,\dots,j-1\}$であり、
+\[
+F_{j-1}(u_1,\dots,u_{j-1})=F_j\bigl(u_1,\dots,u_{j-1},\,\varphi_j(u_{\mathrm{pa}(j)})\bigr)
+\]
+が成り立つ。$F_j$は全微分可能で、$\varphi_j$も(H2)より$v_{\mathrm{pa}(j)}$で全微分可能なので、(K1)の多変数連鎖律により、任意の$t\in\{1,\dots,j-1\}$（$t<K$なので$\ind_{\{t=K\}}=0$）に対して
+\[
+\frac{\partial F_{j-1}}{\partial u_t}(v_1,\dots,v_{j-1})
+=\frac{\partial F_j}{\partial u_t}(v_1,\dots,v_j)
++\frac{\partial F_j}{\partial u_j}(v_1,\dots,v_j)\,\frac{\partial\varphi_j}{\partial u_t}(v_{\mathrm{pa}(j)})
+\]
+を得る（$t\notin\mathrm{pa}(j)$のとき$\varphi_j$は$u_t$に依存しないので第2項は$0$）。第1項に帰納法の仮定$P(j)$を、第2項の$\partial F_j/\partial u_j$に上で得た$\bar v_j$を代入すると、
+\begin{itemize}[leftmargin=*]
+\item $t\in\mathrm{pa}(j)$（すなわち$j\in\mathrm{ch}(t)$）なら、第2項$\frac{\partial\varphi_j}{\partial v_t}\bar v_j$が$i>j$の和に加わって$i>j-1$の和になる。
+\item $t\notin\mathrm{pa}(j)$（すなわち$j\notin\mathrm{ch}(t)$）なら、第2項は$0$で、$i>j$の和はそのまま$i>j-1$の和に等しい。
+\end{itemize}
+いずれの場合も$P(j-1)$が成り立つ。さらに$P(j-1)$で$t=j-1$とおけば、位相的順序よりすべての$i\in\mathrm{ch}(j-1)$が$i>j-1$を満たすので、$\frac{\partial F_{j-1}}{\partial u_{j-1}}(v_1,\dots,v_{j-1})=\bar v_{j-1}$を得る。
+\end{proof}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+  scale=0.90, every node/.style={transform shape},
+  >=Latex,
+  vnode/.style={circle,draw=bkblue!80,fill=bkblue!5,minimum size=7.5mm,inner sep=1pt,font=\small},
+  fval/.style={above=1pt,font=\scriptsize,color=bkblue},
+  bval/.style={below=1pt,font=\scriptsize,color=bkred},
+  elbl/.style={font=\scriptsize,color=bkgray,inner sep=1.5pt}
+]
+\node[vnode] (v1) at (0,0) {$v_1$};
+\node[vnode] (v2) at (0,-1.9) {$v_2$};
+\node[vnode] (v3) at (3.0,-1.5) {$v_3$};
+\node[vnode] (v4) at (3.0,0.45) {$v_4$};
+\node[vnode] (v5) at (6.0,-0.5) {$v_5$};
+\node[vnode] (v6) at (8.8,-0.5) {$v_6$};
+
+\node[fval] at (v1.north) {$1$};
+\node[bval] at (v1.south) {$\bar v_1=2v_5(2+\cos 1)$};
+\node[fval] at (v2.north) {$2$};
+\node[bval] at (v2.south) {$\bar v_2=2v_5$};
+\node[fval] at (v3.north) {$v_1v_2=2$};
+\node[bval] at (v3.south) {$\bar v_3=2v_5$};
+\node[fval] at (v4.north) {$\sin v_1=\sin 1$};
+\node[bval] at (v4.south) {$\bar v_4=2v_5$};
+\node[fval] at (v5.north) {$2+\sin 1$};
+\node[bval] at (v5.south) {$\bar v_5=2v_5$};
+\node[fval] at (v6.north) {$v_5^2$};
+\node[bval] at (v6.south) {$\bar v_6=1$};
+
+\draw[->,thick,bkblue!75] (v1) -- node[elbl,above,sloped]{$\cos v_1$} (v4);
+\draw[->,thick,bkblue!75] (v1) -- node[elbl,above,sloped]{$v_2=2$} (v3);
+\draw[->,thick,bkblue!75] (v2) -- node[elbl,below,sloped]{$v_1=1$} (v3);
+\draw[->,thick,bkblue!75] (v4) -- node[elbl,above,sloped]{$1$} (v5);
+\draw[->,thick,bkblue!75] (v3) -- node[elbl,below,sloped]{$1$} (v5);
+\draw[->,thick,bkblue!75] (v5) -- node[elbl,above]{$2v_5$} (v6);
+
+\draw[->,thick,dashed,bkred!75] (v6) to[bend left=22] (v5);
+\draw[->,thick,dashed,bkred!75] (v5) to[bend left=18] (v3);
+\draw[->,thick,dashed,bkred!75] (v5) to[bend right=18] (v4);
+\draw[->,thick,dashed,bkred!75] (v3) to[bend left=15] (v1);
+\draw[->,thick,dashed,bkred!75] (v4) to[bend right=18] (v1);
+\draw[->,thick,dashed,bkred!75] (v3) to[bend left=15] (v2);
+\end{tikzpicture}
+\caption{冒頭の例$f(x_1,x_2)=(x_1x_2+\sin x_1)^2$の計算の図（$(x_1,x_2)=(1,2)$）。青い実線が前向きの計算（値は節の上）、赤い破線が後ろ向きの伝播（$\bar v_j$は節の下）。$v_1$には$v_3$と$v_4$から2本の赤い矢印が届くので、その寄与を足し合わせる。}\label{fig:02-dag}
+\end{figure}
+
+\begin{warnbox}[1つの値が2か所で使われるときの「足し忘れ」]
+\cref{fig:02-dag}で$v_1$は$v_3$と$v_4$の両方の親である。\cref{eq:02-adjoint}を「$\bar v_j\gets\frac{\partial\varphi_i}{\partial v_j}\bar v_i$」（上書き）と誤って実装すると、たとえば$v_3$からの寄与$v_2\bar v_3=4v_5$だけになり、$\cos 1\cdot 2v_5$が抜ける。$v_4$からの寄与だけなら$2v_5\cos 1$になり、やはり誤る。$v_j$を0で初期化しておき、子$i$ごとに$\bar v_j\gets\bar v_j+\frac{\partial\varphi_i}{\partial v_j}\bar v_i$（合算）する決まりが不可欠である。
+\end{warnbox}
+
+\subsection*{母数を共有する層と反例}
+
+同じ母数が複数の層や時刻で使われるモデル（第5章（予定）の畳み込みニューラルネットや再帰型ニューラルネット）でも、特別な定理は要らない。共有する母数を1つの入力節$w$に置き、それが各層に辺を伸ばすと考えれば、\cref{thm:02-dag}から$\partial J/\partial w$はすべての使用箇所からの寄与の和になる。たとえば$h_1=\sigma(wx_1)$、$h_2=\sigma(wh_1)$、$J=\frac12(h_2-y)^2$では、$\delta_2=\partial J/\partial a_2$、$\delta_1=\partial J/\partial a_1$として$\partial J/\partial w=\delta_2 h_1+\delta_1 x_1$となる（\cref{enshu:02-B2}）。
+
+\begin{hanrei}[\cref{thm:02-dag}の仮定を外す]\label{cex:02-dag}
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item (H1) の「輪がない」を外す。$v_1=x+v_2$、$v_2=v_1/2$のような循環定義は、$v_1,v_2$を順に評価する位相的順序がなく、\cref{eq:02-adjoint}の「後ろから」が定義できない。
+\item (H2) の「全微分可能」を「各偏微分が存在」だけに弱める。$\varphi(u,v)=uv/(u^2+v^2)$（$(u,v)\ne(0,0)$）、$\varphi(0,0)=0$とおき、$v_1=t$、$v_2=t$、$v_3=\varphi(v_1,v_2)$とする。$t=0$での$(v_1,v_2)=(0,0)$では$\partial\varphi/\partial u=\partial\varphi/\partial v=0$（軸上で恒等的に$0$）なので、\cref{eq:02-adjoint}は$\bar v_1=\bar v_2=0$、よって$0$を返す。ところが$v_3=\varphi(t,t)=\frac12$（$t\ne0$）、$v_3(0)=0$なので、$t=0$で不連続であり真の微分は存在しない。
+\end{enumerate}
+\end{hanrei}
+
+\section{前進モードと逆モード}\label{sec:02-modes}
+
+計算がベクトル値の写像の合成$f=f_M\circ f_{M-1}\circ\cdots\circ f_1$（$f_k:\R^{n_{k-1}}\to\R^{n_k}$、入力次元$n=n_0$、出力次元$m=n_M$）として表されているとき、(K1)より$f$のヤコビ行列は
+\[
+J_f=J_MJ_{M-1}\cdots J_1\in\R^{m\times n}
+\]
+となる（$J_k=J_{f_k}\in\R^{n_k\times n_{k-1}}$）。行列の積は結合法則を満たすので、右から掛けるか左から掛けるかで2通りの計算法がある。
+
+\begin{meidai}[前進モードと逆モードの計算回数]\label{prop:02-modes}
+(H1) 各$f_k:\R^{n_{k-1}}\to\R^{n_k}$は該当する中間点で全微分可能とする（$n_0=n,\ n_M=m$）。$J_k$は密行列としてベクトルに作用させるものとする（1回の行列ベクトル積の掛け算回数を「行$\times$列」と数える）。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item \textbf{前進モード}（JVP：$v\mapsto J_fv=J_M(\cdots(J_2(J_1v))\cdots)$）は、1回の通し計算で$J_f$の1列分（の方向微分）を求め、$J_f$全体には$n$回の通し計算と$nS$回の掛け算を要する。ここで$S=\sum_{k=1}^M n_kn_{k-1}$。
+\item \textbf{逆モード}（VJP：$u\mapsto u\transp J_f=((\cdots(u\transp J_M)J_{M-1})\cdots)J_1$）は、1回の通し計算で$J_f$の1行分を求め、$J_f$全体には$m$回の通し計算と$mS$回の掛け算を要する。
+\end{enumerate}
+\ \Shoumei
+\end{meidai}
+\begin{proof}
+(H1) と(K1)より$J_f=J_M\cdots J_1$が成り立つ。(a) 任意の$v\in\R^n$に対し、$t_0=v$、$t_k=J_kt_{k-1}\in\R^{n_k}$と順に計算すれば$t_M=J_fv$である。$k$番目の積の掛け算回数は$n_kn_{k-1}$回なので、1回分で$S=\sum_{k=1}^M n_kn_{k-1}$回を要する。標準基底$v=e_1,\dots,e_n$を順に入れれば$J_f$の全$n$列がそろうため、計$n$回・$nS$回である。
+
+(b) 任意の$u\in\R^m$に対し、$r_M=u\transp$、$r_{k-1}=r_kJ_k\in\R^{1\times n_{k-1}}$と逆順に計算すれば$r_0=u\transp J_f$である。$k$番目の積の掛け算回数はやはり$n_kn_{k-1}$回なので、1回分で$S$回である。標準基底$u=e_1,\dots,e_m$を順に入れれば$J_f$の全$m$行がそろうため、計$m$回・$mS$回である。
+\end{proof}
+
+$n=100, d_1=100, d_2=100, m=1$（出力が1個）の3段の合成では、$S=100\cdot100+100\cdot100+1\cdot100=20100$なので、逆モードは$20100$回、前進モードは$100\cdot20100=2010000$回（$100$倍）となる。逆に$n=1, d_1=100, d_2=100, m=100$（入力が1個）では、前進モードが$20100$回、逆モードが$2010000$回となる。「\textbf{いつも逆モードが速い}」は誤りである。深層学習の訓練で逆モードが広く使われるのは、目的関数$J(\theta)$がスカラー（$m=1$）で、母数数$n$が数千から数十億に上るからである。逆に少数の入力（たとえば方向$\varepsilon$の1変数）から多数の出力（全母数の勾配ベクトル）の微分を求める\cref{sec:02-hvp}では、前進モードが有利になる。
+
+（注）$e_j$との最初の積$J_1e_j$は行列$J_1$の$j$列目を取り出すだけで済む場合や、ヤコビ行列が疎行列である場合は、上の「密行列としての数え方」より少なくなる。
+
+\section{費用の上界とチェックポイント法}\label{sec:02-cost}
+
+最初の問いに正確な定数で答える。基本演算$\mathcal E$を、2項演算$\{+,-,\times,\div\}$と1変数関数$\{\exp,\log,\sin,\cos,\tanh,\relu\}$の有限集合に限り、スカラーの四則演算・1変数関数の評価・比較をそれぞれ$1$演算と数える。出力$v_K$（スカラー）を求める順伝播の演算数を$T_{\mathrm{fwd}}=K-n$とおく。
+
+\begin{center}\footnotesize\renewcommand{\arraystretch}{1.04}
+\begin{tabular}{lllc}
+\toprule
+基本演算 & 式 & 後ろ向きの更新（$\bar v_i$を$b$と略記） & 演算数（上界） \\
+\midrule
+$+$ & $v_i=u+w$ & $\bar u\mathrel{+}=b,\ \ \bar w\mathrel{+}=b$ & $2$ \\
+$-$ & $v_i=u-w$ & $\bar u\mathrel{+}=b,\ \ \bar w\mathrel{-}=b$ & $2$ \\
+$\times$ & $v_i=uw$ & $\bar u\mathrel{+}=wb,\ \ \bar w\mathrel{+}=ub$ & $4$ \\
+$\div$ & $v_i=u/w$ & $t=b/w,\ \ \bar u\mathrel{+}=t,\ \ \bar w\mathrel{-}=v_i t$ & $4$ \\
+$\exp$ & $v_i=e^u$ & $\bar u\mathrel{+}=v_i b$ & $2$ \\
+$\log$ & $v_i=\log u$ & $\bar u\mathrel{+}=b/u$ & $2$ \\
+$\sin$ & $v_i=\sin u$ & $\bar u\mathrel{+}=\cos(u)\,b$ & $3$ \\
+$\cos$ & $v_i=\cos u$ & $\bar u\mathrel{-}=\sin(u)\,b$ & $3$ \\
+$\tanh$ & $v_i=\tanh u$ & $\bar u\mathrel{+}=(1-v_i^2)\,b$ & $4$ \\
+$\relu$ & $v_i=\max(0,u)$ & $u>0$なら$\bar u\mathrel{+}=b$ & $2$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{teiri}[安い勾配の原理（費用の上界）]\label{thm:02-cost}
+(H1) \cref{thm:02-dag}の(H1)(H2)を満たし、各節の演算$\varphi_i$（$i=n+1,\dots,K$）が上の表の基本演算$\mathcal E$に属するとする（$\div$では$w\ne0$、$\log$では$u>0$、$\relu$では$u\ne0$）。上の表の数え方で、$\bar v_1,\dots,\bar v_n$の\textbf{すべて}を求める後ろ向きの算術・関数評価の回数$T_{\mathrm{bwd}}$は
+\[
+T_{\mathrm{bwd}}\le 4\,T_{\mathrm{fwd}},\qquad T_{\mathrm{fwd}}+T_{\mathrm{bwd}}\le 5\,T_{\mathrm{fwd}}
+\]
+を満たす。この定数$4$・$5$は入力の個数$n$によらない。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(H1) より\cref{thm:02-dag}が適用でき、$\bar v_K=1$、$\bar v_j=0$（$j<K$）と初期化したうえで、$i=K,K-1,\dots,n+1$の順に\cref{eq:02-adjoint}の足し込みを行う。表の各行を確かめる。$+$と$-$は足し引き2回（計2）。$\times$は積2回と加算2回（計4）。$\div$では$\partial(u/w)/\partial u=1/w$、$\partial(u/w)/\partial w=-u/w^2=-v_i/w$なので、$t=b/w$を先に1回計算すれば、$t$の計算1回、$\bar u\mathrel{+}=t$が1回、$v_it$の積と減算が各1回で計4演算となる（$w\ne0$は(H1)による）。$\exp$は既計算の$v_i=e^u$を再利用して積1回・加算1回（計2）、$\log$は割算1回・加算1回（計2）、$\sin$と$\cos$は相方の関数評価1回・積1回・足し引き1回（計3）、$\tanh$は$v_i=\tanh u$を再利用して$v_i^2$、$1-v_i^2$、$b$との積、加算で計4、$\relu$は比較1回と条件付き加算1回で高々2である。すべての基本演算で後ろ向きの更新は高々$4$演算なので、$T_{\mathrm{fwd}}=K-n$個の節を足し上げて$T_{\mathrm{bwd}}\le 4\,T_{\mathrm{fwd}}$を得る。なお初期化の代入$\bar v_j\gets 0$（$K-1$回）やメモリアクセスの費用は算術演算の外に別記した。
+\end{proof}
+
+$1$個ずつずらす数値微分が$nT_{\mathrm{fwd}}$（$n=10^6$なら$100$万倍）かかるのに対し、逆モードは高々$5T_{\mathrm{fwd}}$で済む。これが「安い勾配の原理」（cheap gradient principle\cite{griewank2008}）である。なお、1節の演算に$\sin$がなければ定数はさらに下がり、たとえば\texttt{verify/check\_ch02.py}の小さな計算（$T_{\mathrm{fwd}}=10$）では$T_{\mathrm{bwd}}=27$（比$2.70$）である。
+
+\subsection*{記憶量の壁とチェックポイント法}
+
+速さの代償は記憶量である。表の$\times,\div,\exp,\log,\sin,\cos,\tanh,\relu$の後ろ向きの計算は、順伝播で求めた値$v_i$や親の値を必要とする。そのため素朴な逆モードでは、途中の値を全部覚えておく必要があり、必要な記憶量は$T_{\mathrm{fwd}}$に比例する。非常に深い網や長い系列では、この記憶量が計算機のメモリを圧迫する。
+
+そこで、途中の値を間引いて保存し、逆伝播で必要になった区間だけを再計算する\emphx{チェックポイント法}（gradient checkpointing\cite{chen2016}）を使う。
+
+\begin{meidai}[長さ$L$の鎖に対するチェックポイント法]\label{prop:02-ckpt}
+(H1) 計算が$h_0\xrightarrow{f_1}h_1\xrightarrow{f_2}\cdots\xrightarrow{f_L}h_L$という長さ$L\ge1$の1本鎖であり、各$f_t$は同じ大きさの記憶と$1$ステップ分の計算を要するものとする。区間長$B\in\{1,\dots,L\}$を決め、境界$0=t_0<t_1<\dots<t_R=L$（$t_r=rB$、ただし$t_R=L$、$R=\lceil L/B\rceil$）で$R$個の区間（長さ$\ell_r=t_{r+1}-t_r\le B$）に分ける。初回の順伝播で入力$h_0$を除く境界状態$h_{t_1},\dots,h_{t_R}$だけを保存し、逆伝播では$r=R-1,\dots,0$の順に、$h_{t_r}$から区間$r$の内側$h_{t_r+1},\dots,h_{t_{r+1}-1}$を再計算して逆伝播を行い、区間が終わったらその内側状態と$h_{t_{r+1}}$を破棄する。このとき、
+\begin{enumerate}[label=(\alph*),leftmargin=*,nosep]
+\item 入力$h_0$を除き同時に保存する状態数の最大値は$M_{\max}=\max_{0\le r\le R-1}(r+\ell_r)\le R+B-1$である（$r=0$では$h_0$を除く）。
+\item 順伝播の総ステップ数は、各区間の終点を作り直さないなら$2L-R$、各区間の終点の事前活性化まで作り直すなら$2L$である。
+\item 特に$B=\lceil\sqrt L\rceil$とおくと、$M_{\max}=O(\sqrt L)$であり、$L=k^2,\ B=k$なら$R=k$、$M_{\max}=2k-1=2\sqrt L-1$、順伝播は$2L-\sqrt L$（終点を含むと$2L$）ステップになる。
+\end{enumerate}
+\ \Shoumei
+\end{meidai}
+\begin{proof}
+(H1) より、区間$r$を処理している間に同時に必要なのは、まだ処理していない手前の境界$h_{t_1},\dots,h_{t_r}$（$r$個）、区間$r$の終点$h_{t_{r+1}}$（$1$個）、再計算した内側状態$h_{t_r+1},\dots,h_{t_{r+1}-1}$（$\ell_r-1$個）である。合計は$r+1+(\ell_r-1)=r+\ell_r$個である（$r=0$では$h_{t_0}=h_0$を入力として除くので$\ell_0$個で式は同じ）。$r\le R-1$かつ$\ell_r\le B$なので$r+\ell_r\le R+B-1$となる。
+
+(b) 初回の順伝播が$L$ステップである。各区間$r$で内側$\ell_r-1$個を再計算すると、追加の順伝播は$\sum_{r=0}^{R-1}(\ell_r-1)=L-R$ステップになり、合計は$2L-R$である。区間終点$h_{t_{r+1}}$の内部値（たとえば活性化前の値$a^{(t_{r+1})}$）を保存せず$f_{t_{r+1}}$まで計算し直すなら$\sum_{r=0}^{R-1}\ell_r=L$ステップが加わり、合計は$2L$である。
+
+(c) $B=\lceil\sqrt L\rceil$とおくと$R=\lceil L/B\rceil\le\lceil\sqrt L\rceil$なので、$M_{\max}\le 2\lceil\sqrt L\rceil-1=O(\sqrt L)$。$L=k^2,\ B=k$では$R=k$、各$\ell_r=k$であり、$r+\ell_r$は$r=k-1$で最大値$(k-1)+k=2k-1$をとる。
+\end{proof}
+
+$L=100$なら素朴な方法の$100$状態に対して、$B=10$のチェックポイント法は$19$状態（約$5$分の$1$）で済み、順伝播は$190$ステップ（終点込みで$200$ステップ、約$2$倍）になる。再帰的にチェックポイントを配置すると記憶を$O(\log L)$まで減らせることも知られている\cite{griewank2008,chen2016}（ここでは扱わない）。
+
+\section{ヘッセ行列とベクトルの積}\label{sec:02-hvp}
+
+ニュートン法や曲率の評価では、2階微分の行列（ヘッセ行列）$H(\theta)=\nabla^2J(\theta)\in\R^{p\times p}$とベクトル$v\in\R^p$の積$H(\theta)v$が必要になることがある。$p=10^6$のとき$H(\theta)$を作ると$10^{12}$個の成分を記憶することになり現実的でない。自動微分を使えば、$H(\theta)$を作らずに$H(\theta)v$だけを直接計算できる\cite{pearlmutter1994}。
+
+\begin{meidai}[ヘッセ行列とベクトルの積（HVP）]\label{prop:02-hvp}
+次を仮定する。(H1) $U\subset\R^p$は開集合で、$J:U\to\R$は$U$上で$C^2$級である。(H2) $\theta\in U$、$v\in\R^p$とする。このとき
+\begin{equation}\label{eq:02-hvp}
+H(\theta)v=\left.\frac{\dd}{\dd\varepsilon}\nabla J(\theta+\varepsilon v)\right|_{\varepsilon=0}
+\end{equation}
+が成り立つ。したがって、勾配$\theta\mapsto\nabla J(\theta)$を逆モード自動微分で計算するプログラムに対し、方向$v$の前進モード自動微分（forward-over-reverse）を1回適用すれば、$H(\theta)v$が勾配計算の定数倍の演算と記憶で求まる。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(H1) より各偏導関数$g_i(\theta)=\partial J(\theta)/\partial\theta_i$は$U$上で$C^1$級であり、(K2)のシュワルツの定理から$\partial_j\partial_i J(\theta)=\partial_i\partial_j J(\theta)=H_{ij}(\theta)$が成り立つ。(H2) と$U$の開集合性から、十分小さい$\abs\varepsilon$に対して$\theta+\varepsilon v\in U$であり、$t_i(\varepsilon)=g_i(\theta+\varepsilon v)$に(K1)の連鎖律を使うと
+\[
+t_i'(0)=\sum_{j=1}^p\frac{\partial g_i}{\partial\theta_j}(\theta)\,v_j=\sum_{j=1}^p\frac{\partial^2 J}{\partial\theta_i\partial\theta_j}(\theta)\,v_j=(H(\theta)v)_i
+\]
+となる。これを$i=1,\dots,p$について並べれば\cref{eq:02-hvp}を得る。
+
+計算量については、逆モードで$g(\theta)=\nabla J(\theta)$を求める計算は$T_{\mathrm{fwd}}+T_{\mathrm{bwd}}\le 5\,T_{\mathrm{fwd}}$の基本演算からなる計算の図（\cref{thm:02-cost}）である。その各基本演算に$\varepsilon$についての前進モード（入力が$\varepsilon$の1変数だけ）を適用すると、各演算につき高々数回のスカラー演算が加わるだけなので、全体でも$T_{\mathrm{fwd}}$の定数倍の演算・記憶で$H(\theta)v$が得られる。
+\end{proof}
+
+$J$の$C^2$級という仮定(H1)を外すと、ヘッセ行列が存在しないか対称でなくなる。たとえば$J(\theta_1,\theta_2)=\theta_1\theta_2(\theta_1^2-\theta_2^2)/(\theta_1^2+\theta_2^2)$（$(0,0)$では$0$と定義）では、$\partial_1 J(0,\theta_2)=-\theta_2$から$\partial_2\partial_1 J(0,0)=-1$である一方、$\partial_2 J(\theta_1,0)=\theta_1$から$\partial_1\partial_2 J(0,0)=+1$となり、混合偏微分が一致しない。具体的な1隠れ層網に対するHVPの計算は\cref{enshu:02-C1}で扱う。
+
+\section{微分できない点}\label{sec:02-nonsmooth}
+
+$\relu(a)=\max(0,a)$は$a=0$で微分できない。自動微分の実装では、$a=0$での微分値を$0$（あるいは$1$や$0.5$）と\textbf{約束}して計算を進める。しかし、これは便利な約束にすぎず、関数の正しい微分や\emphx{劣勾配}（凸関数$g$に対し、すべての$z$で$g(z)\ge g(x)+s(z-x)$を満たす$s$）を返す保証はない。
+
+例として、$x\in\R$上の恒等関数を
+\[
+f(x)=\relu(x)-\relu(-x)
+\]
+と書く。どの$x\in\R$でも$f(x)=x$なので、正しい微分は常に$1$であり、凸関数なので$x=0$での劣勾配は$\{1\}$ただ1つである。ところが$\relu'(0)=c$と約束して逆モード自動微分を当てはめると、$v_1=x$、$v_2=\relu(v_1)$、$v_3=-v_1$、$v_4=\relu(v_3)$、$v_5=v_2-v_4$について、$x=0$では$v_1=v_3=0$となり
+\[
+\bar v_5=1,\quad \bar v_2=1,\quad \bar v_4=-1,\quad \bar v_3=c\bar v_4=-c,\quad \bar v_1=c\bar v_2+(-1)\bar v_3=2c
+\]
+が返る。最もよく使われる約束$c=0$では\textbf{$0$が返る}（$c=1$でも$2$が返り、どちらも正しい値$1$でも劣勾配でもない）。同じ関数を$g(x)=x$と書いて自動微分すれば$1$が返る。つまり、微分できない点では\textbf{数学的に同じ関数でも、計算の書き方で自動微分の出力が変わる}。
+
+では、「$a^{(l)}_j=0$となる母数の集合の測度が$0$なら、ほとんどすべての点で逆伝播は正しい」という主張はいつ成り立つか。
+
+\begin{meidai}[ほとんどすべての点での正当性]\label{prop:02-ae}
+(H1) 全結合網と損失$J(\theta)=\ell(y,a^{(L+1)})$において、$\sigma=\relu$、$\ell$は$a^{(L+1)}$で$C^1$級とする。(H2) 集合$Z=\{\theta\in\R^p:\text{ある}(l,j)\text{で }a^{(l)}_j(x;\theta)=0\}$の$p$次元ルベーグ測度が$0$であるとする。このとき、ほとんどすべての$\theta\in\R^p$（すなわち$\theta\notin Z$）で、$J$は$\theta$で$C^1$級であり、$\relu'(0)$の約束によらず逆伝播は厳密な勾配$\nabla J(\theta)$を返す。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(H1) より各$a^{(l)}_j(x;\theta)$は$\theta$の連続関数なので、$\theta\notin Z$なら、$\theta$の十分小さな開近傍$V$の上ですべての$a^{(l)}_j$の符号が変わらず、$0$にもならない。$\relu$は$(-\infty,0)$と$(0,\infty)$の上で$C^\infty$級だから、$V$の上で\cref{thm:02-bp}の(H1)〜(H3)が成り立ち、$\relu'(0)$の約束は一度も使われない。よって$J$は$V$上で$C^1$級であり、逆伝播は厳密な$\nabla J(\theta)$を返す。(H2) より$Z$の測度は$0$なので、ほとんどすべての$\theta$で正しい。
+\end{proof}
+
+注意すべきは、(H2) がいつも成り立つわけではない点である。
+
+\begin{hanrei}[測度$0$にならない場合]\label{cex:02-dead}
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item 切片のない2隠れ層ReLU網で、第1層が$h^{(1)}=\relu(W^{(1)}x+b^{(1)})$、第2層が$a^{(2)}=W^{(2)}h^{(1)}$（$b^{(2)}=0$）とする。空でない開集合$U=\{(W^{(1)},b^{(1)}):W^{(1)}x+b^{(1)}<0\}$の上では$h^{(1)}\equiv 0$となるため、どんな$W^{(2)}$でも$a^{(2)}\equiv 0$となり、$Z$は正の測度をもつ（(H2)が破れる）。ただしこの開集合$U$上では$f_\theta(x)\equiv 0$で$W^{(2)}$によらないので、真の勾配$\partial J/\partial W^{(2)}$も$0$になり、自動微分（$h^{(1)}=0$を掛ける）も$0$を返して偶然一致する。
+\item 入力に対する微分では実際に値が食い違う集合が正の測度をもてる。切片のない$f_w(x)=\relu(wx)-\relu(-wx)=wx$（$w\in\R$）を$x=0$で考えると、すべての$w\in\R$で$a=wx=0$である。真の微分は$\frac{\partial f_w}{\partial x}(0)=w$だが、$\relu'(0)=0$と約束した自動微分はすべての$w\ne0$（正の測度）で$0\ne w$を返す。
+\end{enumerate}
+\end{hanrei}
+
+なお、ReLU網で(H2)が一般的に成り立つための必要十分条件や、微分不可能点を多数通る場合の一般化された自動微分の収束理論は、ここでは扱わない。
+
+\section{数値微分・数式処理との違い}\label{sec:02-numdiff}
+
+自動微分は、近似の刻み幅$h$を使う\emphx{数値微分}（finite difference）でも、数式を記号のまま変形する\emphx{数式処理}（symbolic differentiation）でもない。数値微分の誤差を正確に評価しよう。
+
+\begin{teiri}[中心差分の誤差と最適刻み]\label{thm:02-cdiff}
+次を仮定する。(H1) $f:\R\to\R$は区間$[x-h_0,x+h_0]$（$h_0>0$）で$C^3$級であり、$\max_{[x-h_0,x+h_0]}\abs{f'''}\le M_3$（$M_3>0$）。(H2) 浮動小数点の丸め誤差$r(t)=\mathrm{fl}(f(t))-f(t)$が$[x-h_0,x+h_0]$上で$\abs{r(t)}\le\varepsilon_{\mathrm{mach}}M_f$（$M_f>0,\ \varepsilon_{\mathrm{mach}}>0$）を満たし、$2h$での割算と引き算自体の丸め誤差は無視する。このとき、$0<h\le h_0$に対する中心差分$D_c(h)=\{\mathrm{fl}(f(x+h))-\mathrm{fl}(f(x-h))\}/(2h)$について
+\begin{equation}\label{eq:02-cdiff}
+\abs{D_c(h)-f'(x)}\le\frac{M_3}{6}h^2+\frac{\varepsilon_{\mathrm{mach}}M_f}{h}
+\end{equation}
+が成り立つ。右辺$E(h)$は$(0,\infty)$上でただ1つの最小点
+\[
+h^*_c=\biggl(\frac{3\varepsilon_{\mathrm{mach}}M_f}{M_3}\biggr)^{1/3}\asymp\varepsilon_{\mathrm{mach}}^{1/3}
+\]
+をもち、そのときの誤差上界は$E(h^*_c)=\frac32(M_3/3)^{1/3}(\varepsilon_{\mathrm{mach}}M_f)^{2/3}\asymp\varepsilon_{\mathrm{mach}}^{2/3}$である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(H1) と(K2)のテイラーの定理により、$\xi_+\in(x,x+h)$と$\xi_-\in(x-h,x)$があって
+\begin{align*}
+f(x+h)&=f(x)+hf'(x)+\frac{h^2}{2}f''(x)+\frac{h^3}{6}f'''(\xi_+),\\
+f(x-h)&=f(x)-hf'(x)+\frac{h^2}{2}f''(x)-\frac{h^3}{6}f'''(\xi_-)
+\end{align*}
+となる。辺々を引いて$2h$で割ると$f''(x)$の項が消え、
+\[
+\Bigl|\frac{f(x+h)-f(x-h)}{2h}-f'(x)\Bigr|
+=\frac{h^2}{12}\abs{f'''(\xi_+)+f'''(\xi_-)}
+\le\frac{M_3}{6}h^2.
+\]
+一方、(H2)より丸め誤差の寄与は$\abs{r(x+h)-r(x-h)}/(2h)\le 2\varepsilon_{\mathrm{mach}}M_f/(2h)=\varepsilon_{\mathrm{mach}}M_f/h$である。三角不等式から\cref{eq:02-cdiff}を得る。
+
+$E(h)=\frac{M_3}{6}h^2+\frac{\varepsilon_{\mathrm{mach}}M_f}{h}$を微分すると（$M_3,M_f,\varepsilon_{\mathrm{mach}}>0$より）
+\[
+E'(h)=\frac{M_3}{3}h-\frac{\varepsilon_{\mathrm{mach}}M_f}{h^2},\qquad E''(h)=\frac{M_3}{3}+\frac{2\varepsilon_{\mathrm{mach}}M_f}{h^3}>0.
+\]
+$E'(h)=0$の唯一の正の解が$h^*_c=(3\varepsilon_{\mathrm{mach}}M_f/M_3)^{1/3}$であり、$E''>0$よりこれがただ1つの最小点である。代入すると$\frac{M_3}{6}(h^*_c)^2=\frac12(M_3/3)^{1/3}(\varepsilon_{\mathrm{mach}}M_f)^{2/3}$、$\varepsilon_{\mathrm{mach}}M_f/h^*_c=(M_3/3)^{1/3}(\varepsilon_{\mathrm{mach}}M_f)^{2/3}$となり、和が$\frac32(M_3/3)^{1/3}(\varepsilon_{\mathrm{mach}}M_f)^{2/3}$となる。
+\end{proof}
+
+倍精度浮動小数点（$\varepsilon_{\mathrm{mach}}=2^{-52}\approx2.22\times10^{-16}$）では、$\varepsilon_{\mathrm{mach}}^{1/3}\approx6.06\times10^{-6}$、$\varepsilon_{\mathrm{mach}}^{2/3}\approx3.67\times10^{-11}$となる。一方、前進差分$\{f(x+h)-f(x)\}/h$では2次項が消えないため（$C^2$級のもとで\cref{enshu:02-B4}）、最適刻みは$\varepsilon_{\mathrm{mach}}^{1/2}\approx1.5\times10^{-8}$、最小誤差は$\varepsilon_{\mathrm{mach}}^{1/2}$の程度と、中心差分より精度が大きく劣る。(H1)を外して折れる点$x=0$をまたぐと（たとえば$f(x)=\abs x$を$x=h/2$で評価）、打ち切り誤差が$O(h^2)$ではなく$O(1)$に悪化する。
+
+\textbf{数式処理との違い}\quad 数式処理は導関数を閉じた式として展開するため、合成を繰り返すと式が急激に膨らむ（expression swell）。たとえばロジスティック写像$g_0(x)=x$、$g_k(x)=4g_{k-1}(x)(1-g_{k-1}(x))$を展開すると次数が$2^k$になり、導関数$g_k'(x)$の展開項数は$k=1,2,3,4,5$で$2,4,8,16,32$と指数的に増える（\texttt{verify/check\_ch02.py}）。自動微分は途中結果$g_{k-1}(x)$を数値のまま再利用するので、$k$回の連鎖律の計算は$O(k)$で済む。
+
+\begin{center}\footnotesize\renewcommand{\arraystretch}{1.05}\setlength{\tabcolsep}{4pt}
+\begin{tabular}{L{28mm}L{34mm}L{31mm}L{49mm}}
+\toprule
+方法 & 精度（滑らかな場合） & 費用（$p$母数、1出力） & 特徴・弱点 \\
+\midrule
+手計算 & 厳密 & 人間の手間 & 誤りやすい。網が変わるとやり直し \\
+数値微分（中心） & 約$\varepsilon_{\mathrm{mach}}^{2/3}$（$10^{-11}$） & $2p\,T_{\mathrm{fwd}}$ & 実装は容易だが高次元で遅い。勾配の検算に有用 \\
+数式処理 & 厳密（閉じた式） & 式が指数的に膨らみ得る & 構造の理解や定理の導出に有用 \\
+逆モード自動微分 & 機械精度（丸めのみ） & $\le 5\,T_{\mathrm{fwd}}$ & 速いが中間値の記憶が要る。非平滑点に注意 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{数値で確かめる}\label{sec:02-exp}
+
+小さな全結合網（幅$2\to4\to3\to1$、母数$31$個、データ$5$点、2乗損失$\frac1{2n}\sum_{i=1}^n(f(x_i)-y_i)^2$、罰則なし）について、(1) \cref{thm:02-bp}の手書きの逆伝播、(2) \cref{thm:02-dag}のDAG逆モード自動微分（自作）、(3) 前進モード自動微分（自作）、(4) 中心差分（刻み$h=10^{-1},10^{-1.5},\dots,10^{-12}$の$23$点）を同じデータ・同じ母数で比べた（\texttt{verify/sim\_ch02.py}）。
+
+\textbf{実行前に固定した合格基準}\quad 独立な$3$個の母数シード（\texttt{SeedSequence(20260202).spawn(3)}）それぞれについて、(i) 逆伝播とDAG逆モード・前進モードの相対$L^2$誤差$\norm{g-g_{\mathrm{bp}}}_2/\norm{g_{\mathrm{bp}}}_2$がすべて$10^{-12}$以下、(ii) $\tanh$活性化で、$h\in[10^{-4},10^{-1}]$の$\log_{10}$誤差に対する$\log_{10}h$の回帰傾きが$[1.85,2.15]$、$h\in[10^{-12},10^{-7}]$の傾きが$[-1.25,-0.75]$、最小誤差の刻み$h_{\min}$が$[10^{-7},10^{-4}]$かつ最小誤差が$10^{-9}$以下、(iii) 負の対照として、隠れ層の活性化前の値の1つを$10^{-5}$に置いたReLU網では、折れ目をまたぐ$h=10^{-2}$で相対誤差が$10^{-4}$を超え、$h\in[10^{-4},10^{-1}]$の傾きが$[1.85,2.15]$から外れること。
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.70\linewidth]{第1版/figs/fig02_cdiff.pdf}
+\caption{中心差分の相対$L^2$誤差（縦軸）と刻み$h$（横軸、左が大きい$h$）。$\tanh$では理論どおり打ち切り側が傾き$2$、丸め側が傾き$-1$になり、谷が$\varepsilon_{\mathrm{mach}}^{1/3}$付近に現れる。折れ目の近くにあるReLU網（赤の破線）では、折れ目をまたぐ範囲で$h^2$の減少が崩れる。}\label{fig:02-cdiff}
+\end{figure}
+
+\begin{center}\footnotesize\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.05}
+\begin{tabular}{lccccccc}
+\toprule
+設定 & DAG ($10^{-16}$) & 前進AD ($10^{-16}$) & 傾き(打切) & 傾き(丸め) & $h_{\min}$ & 最小誤差 & $e(10^{-6})$ \\
+\midrule
+$\tanh$（シード1） & $2.37$ & $2.24$ & $1.999$ & $-1.024$ & $1.0\times10^{-5}$ & $3.90\times10^{-11}$ & $4.34\times10^{-10}$ \\
+$\tanh$（シード2） & $2.37$ & $1.02$ & $1.999$ & $-0.983$ & $1.0\times10^{-5}$ & $3.35\times10^{-11}$ & $3.27\times10^{-10}$ \\
+$\tanh$（シード3） & $1.11$ & $1.56$ & $1.996$ & $-0.996$ & $1.0\times10^{-5}$ & $3.93\times10^{-11}$ & $4.61\times10^{-10}$ \\
+ReLU（負の対照） & $2.19$ & — & $0.037$ & — & — & — & $5.11\times10^{-10}$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+結果はすべて事前基準を満たした（\texttt{verify/sim\_ch02.log}）。$\tanh$では$3$シード平均で打ち切り側の傾きが$1.998$（標準誤差$0.001$）、丸め側の傾きが$-1.001$（標準誤差$0.012$）、$h=10^{-6}$での相対誤差が$4.072\times10^{-10}$（シード間標準誤差$4.092\times10^{-11}$）となり、谷の位置は$h_{\min}=1.00\times10^{-5}$（$\varepsilon_{\mathrm{mach}}^{1/3}\approx6.06\times10^{-6}$の付近）に現れた。負の対照のReLU網（最小$\abs{a^{(l)}_j}=1.00\times10^{-5}$）でも折れ目から離れている限り逆伝播とDAG自動微分は$2.19\times10^{-16}$で一致したが、折れ目をまたぐ$h=10^{-2}$での中心差分の誤差は$5.04\times10^{-2}$にとどまり、$h\in[10^{-4},10^{-1}]$の傾きは$0.037$へと崩れた。これは理論予測との整合を確認する数値検査であり、証明そのものの代わりではない。
+
+\section{逆伝播・自動微分が使えない場面}\label{sec:02-limits}
+
+逆伝播と自動微分がそのままでは動かない、または誤った答えを返す主な場面を整理しておく。
+\begin{itemize}[leftmargin=*,nosep]
+\item \textbf{微分できない点・不連続な関数}：$\relu$の$a=0$や絶対値の$0$、階段関数・$\arg\max$などでは、規約の値が出ても真の微分や劣勾配とは限らない（\cref{sec:02-nonsmooth}）。
+\item \textbf{途中に乱数や整数の選択が入る計算}：標本を無作為に選ぶ操作や離散分布からの抽出そのものは、母数で微分できない。VAE（変分オートエンコーダ）などでは、乱数を母数から分離する再パラメータ化などの工夫が要る（第7章（予定））。
+\item \textbf{値の桁あふれ・桁落ち}：ソフトマックスの$\exp(a_k)$は$a_k$が大きいと$\infty$にあふれ、$\log p_y$が$\mathrm{NaN}$になる。実装では最大値$m=\max_j a_j$を引いて$\exp(a_k-m)$にする（log-sum-expの工夫）。
+\item \textbf{長い鎖での勾配の消失と爆発}：逆伝播は各層のヤコビ行列（および$\sigma'(a^{(l)})$と$(W^{(l+1)})\transp$）の積をとる。積が繰り返されると、勾配が指数的に$0$へ縮むか発散する。初期化や残差接続（第3章（予定））、RNNでの議論（第5章（予定））につながる。
+\item \textbf{記憶量の制約}：中間の値をすべて残すと長い鎖でメモリが足りなくなる。チェックポイント法（\cref{prop:02-ckpt}）で計算と記憶を交換する。
+\end{itemize}
+
+\begin{summarybox}\small
+\begin{itemize}[leftmargin=*,nosep]
+\item 勾配は元の行列と同じ型、ヤコビ行列は行が出力・列が入力（M1 第10章の規約と一致）。
+\item 全結合網の逆伝播は$\delta^{(l)}=\sigma'(a^{(l)})\odot(W^{(l+1)})\transp\delta^{(l+1)}$、$\partial J/\partial W^{(l)}=\delta^{(l)}(h^{(l-1)})\transp$、$\partial J/\partial b^{(l)}=\delta^{(l)}$。2乗損失・ロジスティック・ソフトマックス＋交差エントロピー（正準リンクの指数型分布族）では最後の層の$\delta$が「予測$-$正解」になる。
+\item 計算の図（DAG）上の逆モードは$\bar v_j=\sum_{i\in\mathrm{ch}(j)}(\partial\varphi_i/\partial v_j)\bar v_i$（分岐は足し合わせる。母数共有も同じ定理）。
+\item 前進モードと逆モードはヤコビ行列の積の掛け算順序の違い。全ヤコビ行列には前進$n$回・逆$m$回が要る。「いつも逆モードが速い」は誤り。
+\item スカラー出力の勾配は元の計算の定数倍（この章の数え方で$\le 5\,T_{\mathrm{fwd}}$）で求まるが、中間値の記憶が要る。チェックポイント法で記憶を$O(\sqrt L)$、順伝播を約$2$倍（$2L-R$または$2L$）にできる。
+\item $C^2$級なら$H(\theta)v=\frac{\dd}{\dd\varepsilon}\nabla J(\theta+\varepsilon v)|_{\varepsilon=0}$が勾配計算の定数倍で求まる。
+\item $\relu(x)-\relu(-x)=x$の例が示すとおり、非平滑点での自動微分の出力は書き方に依存し、劣勾配とも限らない。中心差分の最適刻みは$C^3$級のもとで$\varepsilon_{\mathrm{mach}}^{1/3}$、誤差は$\varepsilon_{\mathrm{mach}}^{2/3}$の程度である。
+\end{itemize}
+\end{summarybox}
+
+\noindent\textbf{訳語}：逆伝播（backpropagation）、自動微分（automatic differentiation）、前進モード（forward mode）、逆モード（reverse mode）、有向非巡回グラフ（directed acyclic graph, DAG）、随伴値（adjoint）、チェックポイント法（gradient checkpointing）、ヘッセ行列ベクトル積（Hessian-vector product, HVP）、劣勾配（subgradient）、計算機イプシロン（machine epsilon）、式の膨張（expression swell）。
+
+\begin{linkbox}
+\textbf{前の章から}：\cref{ch:01}で手で決めた重みの代わりに、尤度から勾配を求める手段を得た。\textbf{次の章へ}：第3章（予定）ではこの勾配をどう初期化・更新・正規化して使うかを扱い、第5章（予定）のCNN・RNNでは母数共有と勾配消失・爆発を掘り下げる。\textbf{冊をまたぐ}：行列の微分の規約は M1 第10章とそろえ、出力層の感度は ML1 第4章（命題4.2、4.10節、命題4.23）とつないだ。教科書・総説としては\cite{goodfellow2016,griewank2008,baydin2018}がある。
+\end{linkbox}
+
+\section{演習}\label{sec:02-ex}
+
+\begin{enshu}\label{enshu:02-A1}\Nan{A}（目安8分。道具：\cref{thm:02-dag}）\quad
+関数$f(x,y)=\exp(xy)+\sin x$を、中間変数を順に置いて計算する。
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item $v_1=x,\ v_2=y$から始めて、$f$を求めるDAG（1演算1節）を作り、$(x,y)=(0,3)$における前向きの値をすべて並べよ。
+\item 同じ図を後ろ向きにたどり、$\bar v_j$を順に計算して$\partial f/\partial x$と$\partial f/\partial y$を$(0,3)$で求めよ。
+\item 直接の偏微分で答えを確かめよ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:02-A2}\Nan{A}（目安10分。道具：\cref{thm:02-bp,prop:02-out}）\quad
+隠れ層が1つ（$L=1$）の全結合網で、活性化関数は$\relu$とする。母数は
+\[
+W^{(1)}=\begin{pmatrix}1&-1\\2&1\end{pmatrix},\quad b^{(1)}=\begin{pmatrix}0\\1\end{pmatrix},\quad W^{(2)}=\begin{pmatrix}1&2\end{pmatrix},\quad b^{(2)}=-1
+\]
+とする。データ1点$x=(1,0)\transp,\ y=2$と、2乗損失$J=\frac12(a^{(2)}-y)^2$（罰則なし）について、次を求めよ。
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item 順伝播の$a^{(1)},\ h^{(1)},\ a^{(2)}$と損失$J$。
+\item $\delta^{(2)}=\partial J/\partial a^{(2)}$と$\delta^{(1)}=\partial J/\partial a^{(1)}$。
+\item $\partial J/\partial W^{(2)}$、$\partial J/\partial b^{(2)}$、$\partial J/\partial W^{(1)}$、$\partial J/\partial b^{(1)}$。それぞれの型も記せ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:02-A3}\Nan{A}（目安8分。道具：\cref{prop:02-modes}）\quad
+写像$f=f_3\circ f_2\circ f_1$の各ヤコビ行列を密行列として作用させるとき（1回の積の掛け算回数は「行$\times$列」）、$J_f=J_3J_2J_1$全体を求める掛け算回数を前進モードと逆モードでそれぞれ数えよ。
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item 各層の幅が$2\to 10\to 5\to 1$のとき。
+\item 各層の幅が$1\to 10\to 5\to 20$のとき。
+\item それぞれどちらのモードが少なく済むか答えよ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:02-B1}\Nan{B}（目安18分。道具：\cref{prop:02-out}、ML1 4.10節）\quad
+$q=3$区分の分類で、最後の層の線形出力を$a=(a_1,a_2,a_3)\transp$、予測確率をソフトマックス$p_k=e^{a_k}/\sum_{j=1}^3 e^{a_j}$、正解$y\in\{1,2,3\}$のone-hotベクトルを$e_y$とする。交差エントロピーではなく2乗損失$J=\frac12\sum_{k=1}^3(p_k-e_{y,k})^2$を用いたとき、次を調べよ。
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item $\delta_k=\partial J/\partial a_k$を$p$と$e_y$で表し、$p_k-e_{y,k}$と一致しないことを示せ。
+\item $y=1$で$(p_1,p_2,p_3)=(0.01,0.99,0)$のとき、$\delta_1$を求め、交差エントロピー損失のときの値と比べよ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:02-B2}\Nan{B}（目安20分。道具：\cref{thm:02-dag}）\quad
+母数$w,u\in\R$を2つの時刻で共有する計算を考える。$h_0,x_1,x_2,y\in\R$を定数とし、
+\[
+a_1=wh_0+ux_1,\quad h_1=\tanh(a_1),\quad a_2=wh_1+ux_2,\quad h_2=\tanh(a_2),\quad J=\tfrac12(h_2-y)^2
+\]
+とおく。
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item 計算の図を用いて、$\delta_2=\partial J/\partial a_2$、$\delta_1=\partial J/\partial a_1$および$\partial J/\partial w,\ \partial J/\partial u$を求めよ。
+\item $J$を$w$の合成関数として直接微分（積の微分法と連鎖律）し、(1)と一致することを確かめよ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:02-B3}\Nan{B}（目安20分。道具：\cref{prop:02-ckpt}）\quad
+長さ$L$の鎖$h_0\to h_1\to\cdots\to h_L$にチェックポイント法を適用する（境界$0,B,2B,\dots$と$L$、$R=\lceil L/B\rceil$区間）。入力$h_0$を除く同時保存状態の最大個数と、順伝播の総ステップ数（終点を作り直さない場合と行う場合の両方）を数えよ。
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item $L=16,\ B=4$のとき。
+\item $L=10$に対し、$B=2,3,4,5$の各場合を比較する表を作り、最大保存状態数が最小になる$B$を答えよ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:02-B4}\Nan{B}（目安22分。道具：\cref{thm:02-cdiff}）\quad
+$f$が$[x-h_0,x+h_0]$で$C^2$級、$\max_{[x-h_0,x+h_0]}\abs{f''}\le M_2$（$M_2>0$）、丸め誤差$\abs{\mathrm{fl}(f(t))-f(t)}\le\varepsilon M_f$（$M_f,\varepsilon>0$。$h$での割算・引き算の誤差は無視）とする。
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item 前進差分$D_+(h)=\{\mathrm{fl}(f(x+h))-\mathrm{fl}(f(x))\}/h$（$0<h\le h_0$）について、$\abs{D_+(h)-f'(x)}\le\frac{M_2}{2}h+\frac{2\varepsilon M_f}{h}$を示せ。
+\item 右辺を最小にする$h^*_+$と最小値$E^*_+$を求め、2階微分が正であることから一意の最小点であることを確認せよ。
+\item $M_2=4,\ M_3=6,\ M_f=1,\ \varepsilon=10^{-16}$のとき、前進差分の$(h^*_+,E^*_+)$と中心差分の最小点$(h^*_c,E^*_c)$を比べよ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:02-C1}\Nan{C}（目安45分。道具：\cref{prop:02-hvp}）\quad
+隠れ層1つ（幅$m$）、出力1次元の網$f_\theta(x)=v\transp\sigma(Wx+b)$（$x\in\R^d,\ W\in\R^{m\times d},\ b,v\in\R^m,\ \sigma\in C^2(\R)$）とデータ1点$(x,y)$の2乗損失$J(\theta)=\frac12(f_\theta(x)-y)^2$を考える。方向$\xi=(\Delta W,\Delta b,\Delta v)$に対し$\mathcal R_\xi[g](\theta)=\frac{\dd}{\dd\varepsilon}g(\theta+\varepsilon\xi)\big|_{\varepsilon=0}$を用いる。
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item $a=Wx+b,\ h=\sigma(a),\ \delta_2=f_\theta(x)-y,\ \delta_1=\delta_2(v\odot\sigma'(a))$と勾配$\nabla_WJ=\delta_1x\transp,\ \nabla_bJ=\delta_1,\ \nabla_vJ=\delta_2h$に$\mathcal R_\xi$を作用させ、$H(\theta)\xi$の3つのブロックを導け。
+\item $p\times p$行列を作らずに勾配計算の定数倍で済むことと、$\sigma\in C^2$がどこで必要かを述べよ。
+\item $d=1,\ m=1,\ \sigma=\tanh,\ x=1,\ y=0$、$b=0$固定の$(w,v)=(0,1)$で、(1)の式から$H(\theta)\xi$を求め、直接計算した$2\times 2$のヘッセ行列との積と一致することを確かめよ。
+\end{enumerate}
+\end{enshu}
