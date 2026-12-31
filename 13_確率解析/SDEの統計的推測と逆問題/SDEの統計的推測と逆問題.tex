@@ -255,7 +255,7 @@
 \end{titlepage}
 \frontmatter
 \chapter{この本について}
-確率微分方程式（SDE）の理論の多くは、係数が与えられたときに解がどう振る舞うかを調べる。この冊は逆向きの問いを扱う。得られたデータから、ドリフトや拡散係数の何が、どの精度で、どの仮定のもとで分かるのか。序章と全13章の予定で、いま書いてあるのは序章、第1章、第2章、第3章、第6章、第7章、第8章、第9章、第11章、第12章、第13章である。前半（序章から第5章）は道を直接観測できる場合、後半（第6章から第13章）は時間平均、雑音、1時点だけの観測と、識別可能性、逆問題を扱う。
+確率微分方程式（SDE）の理論の多くは、係数が与えられたときに解がどう振る舞うかを調べる。この冊は逆向きの問いを扱う。得られたデータから、ドリフトや拡散係数の何が、どの精度で、どの仮定のもとで分かるのか。序章と全13章の予定で、いま書いてあるのは序章、第1章、第2章、第3章、第4章、第6章、第7章、第8章、第9章、第11章、第12章、第13章である。前半（序章から第5章）は道を直接観測できる場合、後半（第6章から第13章）は時間平均、雑音、1時点だけの観測と、識別可能性、逆問題を扱う。第5章と第10章は予定である。
 
 読者には、微積分、線形代数、微分方程式と、統計検定1級程度の数理統計を学んでいることを想定する。確率解析はPR3とPR4の範囲を引用する。同じ証明は繰り返さず、「PR4 定理7.7」のように、冊の略号と番号で示す。番号のない引用は、まだ書いていない章への予告である。
 
@@ -2915,6 +2915,683 @@ $\Delta\to0$でそれぞれ$k$と$\gamma^2$になる。
 \textbf{達成の判定基準。}(a) $\theta$の分散を$0$に近づけると上の式に戻る（さらに$\omega^2=0$とすると、個体差のないOU過程の尤度になる）。(b) 1次元の数値積分（ガウス求積）の点数を増やして値が落ち着く。(c) シミュレーションで作ったデータから、母数を反復して推定すると真の値の周りに分布する。
 
 \textbf{最初の一手。}個体1つで$\theta_k$を固定した尤度$\ell_k(\theta)$を上の式で書き（$\varphi$は解析的に積分する）、残る1次元の$\theta_k$の積分をガウス求積で計算する。個体差を無視して共通の$\theta$を当てはめた推定値と比べると、個体差が拡散の母数や$\theta$の推定に吸収される様子が見える。
+\end{kaitou}
+
+% ===== ch04.tex =====
+\chapter{離散観測II：遷移密度の近似と推定関数}\label{ch:04}
+
+観測の間隔$\Delta$が短くならないとき、第3章のオイラー擬似尤度は偏る（\cref{thm:03-fixed}）。遷移密度が式で書けない過程でも、偏らない推定はできるか。この章の答えは二つある。一つは、遷移密度を正規密度のまわりで展開し、打ち切った式で尤度を近似することである。もう一つは、遷移密度そのものは書かず、条件付き平均が$0$になる関数の和を推定方程式にすることである。どちらも、間隔$\Delta$を固定したまま観測の個数$n$を増やす枠組み、序章の\cref{tab:00-frames}の(F2)で使う。
+
+第3章は、増分を正規分布で置き換えた。その置き換えは$\Delta$が小さいときの近似であり、$\Delta$を固定すると偏りが残る。この章では、正しい遷移密度に近づける方法と、遷移密度を知らなくても不偏な方程式を作る方法を扱う。非対称性のうち、この章が調べるのは第1（ドリフトと拡散係数で情報の増え方が違う）ではなく、離散観測で遷移密度が手に入るかどうかである。拡散係数が状態に依存するときは、まず拡散係数を$1$にする変換から始める。
+
+なぜ遷移密度が要るか。離散観測$X_0,X_\Delta,\dots,X_{n\Delta}$の同時密度は、マルコフ性より遷移密度の積である。遷移密度が分かれば、第1章と同じく最尤推定ができる。枠組み(F2)では、正しい遷移密度を使えば、正則な条件のもとで推定量は$\sqrt n$で漸近正規になる、というのが序章の表の要約である。この章で完全に証明するのは、そのための道具（変換、展開の作り方、固有関数の恒等式、推定関数）であり、(F2)の局所漸近正規性（LAN）そのものではない。
+
+初期分布の扱いも書いておく。$X_0$が定数なら、尤度は遷移密度の積だけでよい。$X_0$が定常分布に従い、定常密度が母数に依るなら、定常密度の対数を足す。足すかどうかで推定量は変わるが、$\Delta$固定・$n\to\infty$では、1個の項の影響は相対的に消える。有限標本では無視しない。この章の数値実験は、定常な初期値から生成し、尤度は遷移密度の積だけを使った。
+
+オイラー近似が偏る理由を、オルンシュタイン・ウーレンベック（OU）過程で一言で言う。真の1刻みの条件付き平均は$e^{-\theta\Delta}x$だが、オイラーは$(1-\theta\Delta)x$を当てはめる。$\Delta$を固定すると$1-\theta\Delta\neq e^{-\theta\Delta}$なので、観測を増やしても直線の傾きは真の傾きに届かない（\cref{thm:03-fixed}）。遷移密度が式で書けるOU過程では、厳密な最尤を使えばこの偏りはない。書けない過程で同じことをするには、遷移密度を近似するか、遷移密度を使わない方程式を使う。
+
+\begin{goalbox}
+\begin{enumerate}
+\item 1次元で拡散係数が正で$C^1$級のとき、ランペルティ変換で単位拡散の過程に直し、変換が母数に依るときのヤコビ因子を尤度に入れられる。
+\item 単位拡散化した変数を標準化し、正規密度とエルミート多項式による遷移密度の展開の作り方を順に書ける。打ち切った展開が負になりうることと、負の値を直すと積分が$1$からずれうることを言える。
+\item 生成作用素の固有関数について、可積分性の仮定のもとで条件付き平均の恒等式を示し、仮定を外した反例を計算できる。
+\item ピアソン拡散で、生成作用素が多項式の次数を上げないことから、多項式の固有関数と固有値を求められる。
+\item マルチンゲール推定関数を書き、$\Delta$固定・$n\to\infty$での一致性と漸近正規性の仮定を述べ、最適な重みが条件付き分散の逆と感度の積になることを示せる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad 序章、第3章。PR4 定理3.4（1次元の伊藤の公式）、定理3.6（時間に依存する伊藤の公式）、定理7.7（オルンシュタイン・ウーレンベック（OU）過程の遷移分布）、定理7.12（ランペルティ変換）、定理7.13（コックス・インガーソル・ロス（CIR）過程の解）、定理7.14（CIR過程のモーメント）、定理11.17（CIR過程の遷移分布）。確率微分方程式（SDE）の解の概念はPR4に従う。PR5 定理4.16、定理4.17、例題4.5、系8.21。PR6 第8章（固有関数展開）。M6 第6章（スツルム・リウヴィル型の展開の正本の一つ）。ST1 第II巻の定義9.1、系9.8、定理10.4、定義10.21。PR3 定理4.14（離散時間のマルチンゲール中心極限定理）、定理5.31（一般状態空間の大数の法則）、命題12.6。第2章の結果は使わない。第5章と第10章は予定である。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{この章の記号}\label{tab:04-symbols}
+\begin{tabular}{L{38mm}L{114mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$\Delta$、$n$、$t_i=i\Delta$ & 観測間隔、増分の個数、観測時刻。この章では$\Delta$を固定する \\
+$b$、$\sigma$、$a=\sigma^2$ & ドリフト、拡散係数、拡散係数の2乗（1次元） \\
+$L$ & 生成作用素$Lf=bf'+\frac12 af''$ \\
+$F$、$Y$ & ランペルティ変換$F(x)=\int^x\dd u/\sigma(u)$と$Y=F(X)$ \\
+$\mu_Y$ & 単位拡散化した過程のドリフト \\
+$Z$ & 標準化した増分$(Y_\Delta-y_0)/\sqrt\Delta$ \\
+$\varphi$、$\lambda$ & 固有関数と固有値。$L\varphi=-\lambda\varphi$。第3章の$e^{-\theta\Delta}$とは別 \\
+$\mu$、$\pi$ & 不変確率測度。この章では主に$\mu$と書く \\
+$\mathrm{He}_j$ & 確率論のエルミート多項式（\cref{def:04-hermite}） \\
+$G_n$、$w_j$ & 推定関数と重み \\
+$\kappa$、$m$、$\gamma$ & CIR過程$\dd X=\kappa(m-X)\,\dd t+\gamma\sqrt X\,\dd W$の母数 \\
+$\theta$、$\sigma$ & OU過程$\dd X=-\theta X\,\dd t+\sigma\,\dd W$の母数（第3章と同じ） \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\section*{証明なしに使う事実}
+番号で引くものを先に並べる。伊藤の公式はPR4 定理3.4と定理3.6。ランペルティ変換の主張はPR4 定理7.12（この章で仮定を確かめて証明を書く）。OU過程の遷移分布はPR4 定理7.7。CIR過程の解の存在と非負性はPR4 定理7.13、モーメントはPR4 定理7.14、遷移分布はPR4 定理11.17。1次元拡散の尺度関数（scale function）・速度測度（speed measure）・定常分布はPR5 定義4.3、定義4.6、定理4.17。過程$\dd X=(1+X^2)\,\dd W$の爆発しないことと定常分布はPR5 例題4.5。連続時間の大数の法則はPR5 系8.21。固有関数による$L^2$展開と各点展開はPR6 定理8.6と定理8.8、CIR過程の固有展開はPR6 定理8.11。スツルム・リウヴィル型のグリーン関数と展開はM6 第6章を正本とし、ここでは繰り返さない。Z推定量の一致性と漸近正規性、ゴダンベ情報量はST1 第II巻の系9.8、定理10.4、定義10.21。離散時間のマルチンゲール中心極限定理はPR3 定理4.14。一般状態空間のマルコフ連鎖の大数の法則はPR3 定理5.31。局所マルチンゲールが真のマルチンゲールになる条件はPR3 命題12.6。漸近の枠組みは序章の\cref{tab:00-frames}の(F2)を引く。
+
+\section{拡散係数を$1$にする}\label{sec:04-lamperti}
+拡散係数が状態に依存すると、短い時間の増分の分散が場所によって違う。遷移密度を正規分布のまわりで展開するには、まず分散の大きさをそろえる。1次元では、それが積分1回でできる。
+
+\begin{teiri}[ランペルティ変換]\label{thm:04-lamperti}
+枠組みは、固定した有限の期間についての主張で、漸近の表の行には依らない。(H1) $D=(l,r)$は開区間で、$b:D\to\R$は連続、$\sigma:D\to(0,\infty)$は$C^1$級。(H2) $X$は$\dd X=b(X)\,\dd t+\sigma(X)\,\dd W$の解（伊藤型）で、a.s.ですべての$t$で$X_t\in D$。(H3) $x_0\in D$を固定し、$F(x)=\int_{x_0}^x\dd u/\sigma(u)$、$E=F(D)$とおく。このとき$Y=F(X)$は$E$の中の解で
+\begin{equation}\label{eq:04-lamp}
+\dd Y_t=\mu_Y(Y_t)\,\dd t+\dd W_t,\qquad
+\mu_Y(y)=\Bigl(\frac b\sigma-\frac{\sigma'}2\Bigr)\bigl(F^{-1}(y)\bigr)
+\end{equation}
+をみたす。逆に、$Y$がこの方程式の解でa.s.に$E$にとどまるなら、$X=F^{-1}(Y)$は元の方程式の解である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(H1)より$\sigma>0$なので$F$は$C^2$級の狭義単調増加で、$F'=1/\sigma$、$F''=-\sigma'/\sigma^2$である。(H2)より$X$は連続セミマルチンゲールで、$\langle X\rangle_t=\int_0^t\sigma(X_s)^2\,\dd s$である（PR4の二次変分）。$F$は$C^2$級なので、PR4 定理3.4の仮定(H1)--(H3)をみたす。(H1)の通常の条件は、この冊がSDEを置くフィルトレーションの仮定である。伊藤の公式より
+\[
+\dd Y=F'(X)\,\dd X+\frac12 F''(X)\,\dd\langle X\rangle
+=\frac1{\sigma(X)}\bigl(b(X)\,\dd t+\sigma(X)\,\dd W\bigr)+\frac12\Bigl(-\frac{\sigma'(X)}{\sigma(X)^2}\Bigr)\sigma(X)^2\,\dd t.
+\]
+第2項は$-\frac12\sigma'(X)\,\dd t$である。よって
+\[
+\dd Y=\Bigl(\frac{b(X)}{\sigma(X)}-\frac{\sigma'(X)}2\Bigr)\,\dd t+\dd W,
+\]
+$X=F^{-1}(Y)$を入れれば\cref{eq:04-lamp}になる。(H3)より$Y_t\in E$である。
+
+逆向きを書く。$G=F^{-1}$とおく。$F$は$C^2$級の狭義単調増加で$F'>0$なので、$G$も$C^2$級で$G'=1/(F'\circ G)=\sigma\circ G$、$G''=(\sigma\circ G)'\cdot G'=(\sigma'\circ G)(\sigma\circ G)$である。$Y$が\cref{eq:04-lamp}の解でa.s.\ に$E$にとどまるなら、$Y$は連続セミマルチンゲールで$\langle Y\rangle_t=t$である。PR4 定理3.4を$G$に使うと
+\[
+\dd X=G'(Y)\,\dd Y+\frac12 G''(Y)\,\dd t=\sigma(X)\bigl(\mu_Y(Y)\,\dd t+\dd W\bigr)+\frac12\sigma'(X)\sigma(X)\,\dd t.
+\]
+$\mu_Y(Y)=b(X)/\sigma(X)-\sigma'(X)/2$を入れると、$\sigma\mu_Y=b-\frac12\sigma\sigma'$となり、第2項$\frac12\sigma'\sigma$と打ち消し合って$\dd X=b(X)\,\dd t+\sigma(X)\,\dd W$を得る。$X_t=G(Y_t)\in D$である。
+
+PR4 定理7.12は同じ主張であり、ここでは仮定をこの場で確かめた。定理7.12の(H1)はPR4の標準仮定(A)（$d=m=1$）で、この章でも同じ設定で使う。
+\end{proof}
+
+変換の意味を、短い時間で見る。変換前は$\Var(X_{t+\Delta}-X_t\mid X_t=x)\approx\sigma(x)^2\Delta$で、場所によって大きさが違う。変換後は$\Var(Y_{t+\Delta}-Y_t\mid Y_t=y)\approx\Delta$で、どの場所でも同じである。遷移密度を正規分布のまわりで比べるとき、分散が場所で違うと、標準化の仕方が点ごとに変わる。単位拡散化は、その違いを座標の側へ移す操作である。
+
+\noindent\textbf{具体例。}コックス・インガーソル・ロス（CIR）過程$\dd X=\kappa(m-X)\,\dd t+\gamma\sqrt X\,\dd W$で、$2\kappa m\ge\gamma^2$、$X_0=x>0$とする。PR4 定理7.13より解は$X_t>0$にとどまる。$\sigma(x)=\gamma\sqrt x$は$(0,\infty)$で$C^1$級かつ正なので(H1)をみたす。$F(x)=2\sqrt x/\gamma$、$Y=2\sqrt X/\gamma$とおくと、
+\[
+\mu_Y(y)=\frac{4\kappa m-\gamma^2}{2\gamma^2 y}-\frac{\kappa y}2
+\]
+である（\texttt{verify/check\_ch04.py}）。途中を書く。$\sigma'(x)=\gamma/(2\sqrt x)$なので$\sigma'/2=\gamma/(4\sqrt x)$。$b/\sigma=\kappa(m-x)/(\gamma\sqrt x)$より
+\[
+\mu_Y=\frac{\kappa(m-x)-\gamma^2/4}{\gamma\sqrt x}.
+\]
+$x=(\gamma y/2)^2$、$\sqrt x=\gamma y/2$を入れると
+\[
+\mu_Y(y)=\frac{2}{\gamma^2 y}\Bigl(\kappa m-\kappa\frac{\gamma^2 y^2}4-\frac{\gamma^2}4\Bigr)=\frac{4\kappa m-\gamma^2}{2\gamma^2 y}-\frac{\kappa y}2
+\]
+になる。$2\kappa m=\gamma^2$のときは第1項が消え、$\mu_Y(y)=-\kappa y/2$である。$\sigma$が定数なら$F$は1次式で、変換は尺度を変えるだけである。
+
+\begin{reidai}[CIR過程の変換を手で追う]\label{reidai:04-lamp}
+$\kappa=1$、$m=1$、$\gamma=1$、$X_0=1$とする。$Y=2\sqrt X$の方程式を書き、$Y_0$を求めよ。フェラー条件$2\kappa m\ge\gamma^2$は成り立つか。
+\end{reidai}
+\begin{kaitou}{reidai:04-lamp}
+$2\kappa m=2>1=\gamma^2$なので成り立つ。$Y_0=2$。上の式に入れると$\mu_Y(y)=(4-1)/(2y)-y/2=3/(2y)-y/2$。よって$\dd Y=\bigl(3/(2Y)-Y/2\bigr)\,\dd t+\dd W$である。
+\end{kaitou}
+
+\noindent\textbf{仮定を外す。}(H1)の$\sigma>0$を外し、$\sigma(x)=\gamma\abs x$とする（幾何ブラウン運動の拡散係数）。$0$で$\sigma=0$となり、$F$は$0$の近くで定義できない。変換は正の側と負の側で別々にしか書けない。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=1.15cm,y=1.15cm,font=\small]
+\draw[->] (0,0)--(5.2,0) node[right]{$x$};
+\draw[->] (0,0)--(0,3.4) node[above]{$\sigma(x)$};
+\draw[thick,bkblue,domain=0.15:4.6,samples=50] plot (\x,{0.55*sqrt(\x)}) node[right]{$\gamma\sqrt x$};
+\draw[->] (6.0,0)--(11.0,0) node[right]{$y$};
+\draw[->] (6.0,0)--(6.0,3.4) node[above]{$1$};
+\draw[thick,bkred] (6.3,1.6)--(10.6,1.6) node[right]{$1$};
+\node[below] at (2.4,-0.15) {変換前};
+\node[below] at (8.4,-0.15) {変換後};
+\end{tikzpicture}
+\caption{CIR過程の拡散係数$\gamma\sqrt x$（左）と、ランペルティ変換のあと（右）。右では拡散係数が定数$1$になる。}
+\label{fig:04-lamp}
+\end{figure}
+
+\subsection{変換が母数に依るとき}
+$\sigma$が拡散の母数$\beta$に依ると、$F$も$\beta$に依る。観測するのは$X$なので、尤度は$X$の遷移密度で書く。$Y$の遷移密度$p^Y_\Delta(v\mid u;\theta)$が分かっているとき、$Y=F(X;\beta)$の変数変換より
+\begin{equation}\label{eq:04-jac}
+p^X_\Delta(y\mid x;\theta)=p^Y_\Delta\bigl(F(y;\beta)\mid F(x;\beta);\theta\bigr)\,\frac1{\sigma(y;\beta)}.
+\end{equation}
+ヤコビ因子は$F'(y;\beta)=1/\sigma(y;\beta)$である。出発点$x$の側の$F(x;\beta)$は条件付けの変数なので、密度の変数変換の因子には入らない。$\sigma$が母数に依らなければ、$1/\sigma(y)$は母数を含まないので、最尤推定では落としてよい。$\sigma$が母数に依るときは、$1/\sigma(y;\beta)$を落とすと尤度が変わる。
+
+変数変換の理由を書く。$X=x$を与えたとき$Y=F(X;\beta)$の条件付き密度が$p^Y$なら、$X$の密度は$Y$の密度に$\abs{\partial F/\partial y}$を掛けたものである。$F'>0$なので絶対値は外れ、$F'(y;\beta)=1/\sigma(y;\beta)$になる。これが\cref{eq:04-jac}である。
+
+尤度を順に組み立てる。\textbf{確率モデル}は、マルコフ性より$X_{t_{i+1}}\mid X_{t_i}=x$の条件付き分布が遷移密度$p^X_\Delta(\,\cdot\mid x;\theta)$をもつこと。\textbf{密度}は\cref{eq:04-jac}。\textbf{尤度}は$L_n(\theta)=\prod_{i=0}^{n-1}p^X_\Delta(X_{t_{i+1}}\mid X_{t_i};\theta)$（$X_0$は定数とする）。\textbf{対数尤度}は
+\[
+\ell_n(\theta)=\sum_{i=0}^{n-1}\log p^Y_\Delta\bigl(F(X_{t_{i+1}};\beta)\mid F(X_{t_i};\beta);\theta\bigr)-\sum_{i=0}^{n-1}\log\sigma(X_{t_{i+1}};\beta)
+\]
+である。第2の和がヤコビ因子の寄与で、$\beta$に依るときはスコアに$-\sum\partial_\beta\log\sigma(X_{t_{i+1}};\beta)$が入る。\textbf{スコア}は$\ell_n$の母数微分である。最大化は、密度が母数について滑らかで、停留点が内点にあればスコア方程式を解き、2階の条件を見る。閉じた式にならない場合は、次の節の近似密度を使う。
+
+CIR過程で$\gamma$が未知なら、$F(x)=2\sqrt x/\gamma$は$\gamma$に依る。$Y$の側で尤度を書き、$X$に戻すときに$-\sum\log(\gamma\sqrt{X_{t_{i+1}}})$を足す。この項を落とすと、$\gamma$のスコアが変わる。
+
+\subsection{多次元では一般にできない}
+$d$次元で$\dd X=b(X)\,\dd t+\sigma(X)\,\dd W$、$a=\sigma\sigma\transp$とする。座標変換$Y=F(X)$の拡散行列は$DF\,\sigma$である。これが単位行列（または直交行列）になるには、$DF=\sigma^{-1}$、すなわち$\sigma^{-1}$の各行が勾配ベクトル場であることが要る。1次元では任意の連続な$1/\sigma$に原始関数があるが、多次元では
+\begin{equation}\label{eq:04-closed}
+\partial_j\bigl(\sigma^{-1}(x)\bigr)_{ik}=\partial_k\bigl(\sigma^{-1}(x)\bigr)_{ij}
+\end{equation}
+がすべての$i,j,k$で成り立たなければ、$C^2$級の$F$は存在しない（混合偏微分の一致）。これを可積分条件という。
+
+\begin{hanrei}[可積分条件を外す]\label{cex:04-2d}
+(H) $\sigma(x)=\begin{pmatrix}1&0\\ x_2&1\end{pmatrix}$（$x\in\R^2$）。このとき$\det\sigma=1$で$\sigma$はどの点でも正則、成分は$C^\infty$級である。可積分条件だけが破れる。実際
+\[
+\sigma^{-1}(x)=\begin{pmatrix}1&0\\ -x_2&1\end{pmatrix}.
+\]
+第2行$(-x_2,1)$について、$\partial_2(-x_2)=-1$、$\partial_1(1)=0$で一致しない。したがって$DF=\sigma^{-1}$となる$C^2$級の$F$はない。\ \Shoumei
+\end{hanrei}
+可積分条件が成り立つ例も書いておく。$\sigma(x)=I_2$（単位行列）なら$\sigma^{-1}=I_2$で、各行は座標関数の勾配である。定数の拡散行列なら、多次元でも単位拡散化は座標の線形変換でできる。壊れるのは、拡散行列が状態に依存し、かつ行が勾配にならないときである。
+
+ランペルティ変換でいつでも拡散係数を$1$にできる、という言い方は、この反例と可積分条件により成り立たない。
+
+\section{遷移密度のエルミート展開}\label{sec:04-hermite}
+
+単位拡散化した$Y$でも、遷移密度は一般に正規ではない。短い時間なら正規に近いので、正規密度を先頭項とする展開を作る。ただし$\Delta$を固定したまま項を足すので、中心極限定理の極限とは別の話である。
+
+手順は次のとおりである。
+\begin{enumerate}
+\item ランペルティ変換で$Y=F(X)$とし、拡散係数を$1$にする（\cref{thm:04-lamperti}）。
+\item 出発点$Y_0=y_0$を固定し、$Z=(Y_\Delta-y_0)/\sqrt\Delta$と標準化する。$\Delta\to0$なら$Z$は標準正規に近づくが、ここでは$\Delta$を固定する。
+\item $Z$の条件付き密度$p_Z(z\mid y_0)$を、標準正規密度$\phi$とエルミート多項式で展開する。
+\item 係数は条件付き期待値である。短い時間では、生成作用素のべきで係数を近似する。
+\item 変数を$Y$、さらに$X$に戻す。戻すときにヤコビ因子が入る。
+\end{enumerate}
+
+\begin{teigi}[確率論のエルミート多項式]\label{def:04-hermite}
+$\mathrm{He}_0(z)=1$、$\mathrm{He}_j(z)=(-1)^j e^{z^2/2}\frac{\dd^j}{\dd z^j}e^{-z^2/2}$（$j\ge1$）を確率論のエルミート多項式という。$\phi(z)=(2\pi)^{-1/2}e^{-z^2/2}$に対し、$\int\mathrm{He}_j\mathrm{He}_k\phi\,\dd z=j!\,\delta_{jk}$である。当てはまる例は$\mathrm{He}_1(z)=z$、$\mathrm{He}_2(z)=z^2-1$。紛らわしいが違うのは、物理で使う$H_j(z)=(-1)^j e^{z^2}\frac{\dd^j}{\dd z^j}e^{-z^2}$で、重みが$e^{-z^2}$である。
+\end{teigi}
+
+直交性を一段だけ確かめる。$\mathrm{He}_0=1$、定義から$\mathrm{He}_1(z)=z$、$\mathrm{He}_2(z)=z^2-1$である。$\int\phi=1$、$\int z\phi=0$、$\int(z^2-1)\phi=0$、$\int z(z^2-1)\phi=0$（奇関数）、$\int(z^2-1)^2\phi=2$は、標準正規のモーメント$\E Z^2=1$、$\E Z^4=3$から出る。一般の直交性$\int\mathrm{He}_j\mathrm{He}_k\phi=j!\delta_{jk}$は、部分積分を$j$回繰り返して得る。この章では$j\le2$の確認だけを本文の計算とし、一般の$j$は既知とする。
+
+$\{\mathrm{He}_j/\sqrt{j!}\}$は$L^2(\phi\,\dd z)$の正規直交系なので、$p_Z/\phi$がこの空間に入るなら
+\begin{equation}\label{eq:04-herm}
+p_Z(z\mid y_0)=\phi(z)\sum_{j=0}^\infty\frac{\eta_j(y_0,\Delta)}{j!}\mathrm{He}_j(z),\qquad
+\eta_j(y_0,\Delta)=\E\bigl[\mathrm{He}_j(Z)\mid Y_0=y_0\bigr]
+\end{equation}
+である。$\eta_0=1$、$\eta_1=\E[Z\mid Y_0=y_0]$である。係数が条件付き期待値であることは、両辺に$\mathrm{He}_k(z)$を掛けて積分する。左辺は$\E[\mathrm{He}_k(Z)\mid Y_0=y_0]$、右辺は直交性より$\eta_k$になる。これが係数の定義の根拠である。$p_Z/\phi$が$L^2(\phi\,\dd z)$に入ることは、展開が使えるための仮定であり、すべての拡散で自動ではない。Aït-Sahaliaの収束定理は、この所属を境界の条件から導く\cite{aitsahalia2002}。
+
+$Y$の密度に戻す。$Z=(Y_\Delta-y_0)/\sqrt\Delta$なので、$Y_\Delta$の条件付き密度は
+\[
+p^Y_\Delta(y\mid y_0)=\frac1{\sqrt\Delta}\,p_Z\Bigl(\frac{y-y_0}{\sqrt\Delta}\Bigm|y_0\Bigr)
+\]
+である。さらに$X$に戻すときは、前節のヤコビ因子$1/\sigma(x)$を掛ける。
+
+生成作用素による短時間展開は、PR4の伊藤の公式から形式的に
+\[
+\E[f(Y_\Delta)\mid Y_0=y]=\sum_{k=0}^K\frac{\Delta^k}{k!}L_Y^k f(y)+O(\Delta^{K+1})
+\]
+である（係数が十分滑らかで、剰余を評価できる場合。一般の仮定は第3章の\cref{hodai:03-expand}と同じ種類である）。$f(y)=\mathrm{He}_j\bigl((y-y_0)/\sqrt\Delta\bigr)$に使えば$\eta_j$の展開が得られる。
+
+先頭の係数を短時間で見ると、次のようになる。$L_Y f=\mu_Y f'+\frac12 f''$である。$Z=(Y_\Delta-y_0)/\sqrt\Delta$なので、$\Delta\to0$の主要項では$\E[Z\mid Y_0=y_0]=\mu_Y(y_0)\sqrt\Delta+O(\Delta^{3/2})$、$\E[Z^2\mid Y_0=y_0]=1+O(\Delta)$である。したがって$\eta_1=O(\sqrt\Delta)$、$\eta_2=\E[Z^2-1\mid Y_0]=O(\Delta)$である。$\Delta$を固定したまま使うときは、この次数勘定は近似の目安であり、係数そのものは条件付き期待値として定義する。
+
+短時間の主要項を、もう一段書く。単位拡散の伊藤の公式より
+\[
+Y_\Delta=y_0+\int_0^\Delta\mu_Y(Y_s)\,\dd s+W_\Delta-W_0.
+\]
+$\mu_Y$が$y_0$の近くで連続なら、右辺の積分は$\mu_Y(y_0)\Delta+o_P(\Delta)$である。$W_\Delta-W_0$は$\Normal(0,\Delta)$なので、$Z$の平均は$\mu_Y(y_0)\sqrt\Delta$が主要項、分散は$1$が主要項になる。これが$\eta_1$と$\eta_2$の次数の出どころである。この議論は$\Delta\to0$の形式的な主要項であり、$\Delta$を固定したときの$\eta_j$の値そのものではない。
+
+打ち切り$J=2$の近似密度は
+\[
+p_Z^{(2)}(z)=\phi(z)\Bigl(1+\eta_1 z+\frac{\eta_2}2(z^2-1)\Bigr)
+\]
+である。$j\ge1$で$\int\mathrm{He}_j\phi\,\dd z=0$なので、$\eta_0=1$である限り、$\eta_1$と$\eta_2$をどの値に置き換えても
+\[
+\int p_Z^{(2)}(z)\,\dd z=1
+\]
+である。積分が$1$からずれるのは、負の部分を$0$や小さな正の数で置き換えたとき、または密度を対数や指数の形に組み直してから$\Delta$のべきで打ち切ったときである。後者の例は、$\log p_Z^{(2)}$を$\Delta$のべきで打ち切って指数に戻す操作で、その結果の積分は一般に$1$ではない。
+
+負になる条件を書く。$q(z)=1+\eta_1 z+\frac{\eta_2}2(z^2-1)=\frac{\eta_2}2 z^2+\eta_1 z+\bigl(1-\frac{\eta_2}2\bigr)$とおく。$\eta_2<0$なら$q$は上に有界でなく、十分大きい$\abs z$で負になる。$\eta_2>2$なら先頭の係数は正、定数項は負なので、$q$は$2$実根をもち、そのあいだで負になる。$0<\eta_2\le2$なら、判別式
+\[
+\eta_1^2-2\eta_2+\eta_2^2>0
+\]
+のとき$2$実根をもち、そのあいだで$q<0$になる。$\eta_2=0$なら$q(z)=1+\eta_1 z$で、$\eta_1\neq0$なら負になる。
+
+なぜ標準化が要るか。$Y_\Delta$の密度は、$\Delta$が小さいと$y_0$のまわりに尖る。尖った密度をそのままエルミート展開すると、先頭項がディラック測度に近づき、補正項の意味が取りにくい。$Z$に直せば、先頭項はいつも標準正規密度である。
+
+\begin{rei}[OU過程で最後まで計算する]\label{rei:04-ouherm}
+$\dd X=-\theta X\,\dd t+\sigma\,\dd W$、$\theta,\sigma>0$、$X_0=x$。拡散係数は定数なので、$Y=X/\sigma$、$y_0=x/\sigma$とする。定義どおり$Z=(Y_\Delta-y_0)/\sqrt\Delta$とおく。PR4 定理7.7より$X_\Delta\mid X_0=x$は正規なので、$Z$も正規である。平均と分散は
+\[
+m_Z=-\frac{y_0(1-e^{-\theta\Delta})}{\sqrt\Delta},\qquad
+s^2=\frac{1-e^{-2\theta\Delta}}{2\theta\Delta}.
+\]
+$s^2<1$である（$u=2\theta\Delta>0$で$(1-e^{-u})/u<1$）。正規分布のモーメントから
+\begin{align*}
+\eta_1&=m_Z,\\
+\eta_2&=m_Z^2+s^2-1,\\
+\eta_3&=m_Z(m_Z^2+3s^2-3),\\
+\eta_4&=m_Z^4+6m_Z^2 s^2+3s^4-6(m_Z^2+s^2)+3.
+\end{align*}
+一般に、標準正規のモーメント母関数から
+\[
+\E\bigl[e^{uZ-u^2/2}\bigr]=\exp\Bigl(m_Z u+\frac{(s^2-1)u^2}2\Bigr)
+\]
+である。左辺を$u$のべきで展開した係数が$\eta_j/j!$の母関数になる（エルミート多項式の母関数$\sum_j\mathrm{He}_j(z)u^j/j!=\exp(uz-u^2/2)$）。
+
+$p_Z/\phi\in L^2(\phi\,\dd z)$となる条件を積分で確かめる。$p_Z$は平均$m_Z$、分散$s^2$の正規密度なので、$\int p_Z^2/\phi\,\dd z$の被積分関数の指数は$z^2\bigl(\frac12-\frac1{s^2}\bigr)$の項をもつ。これが負、すなわち$s^2<2$のとき積分は有限である。OU過程では$s^2<1<2$なので、この条件は成り立つ。
+
+生成作用素は$L_Y=-\theta y\,\partial_y+\frac12\partial_{yy}$である。
+$f_j(y)=\mathrm{He}_j\bigl((y-y_0)/\sqrt\Delta\bigr)$とおく。
+$\eta_j=\sum_{k\ge0}(\Delta^k/k!)L_Y^k f_j(y_0)$の低い次数は、厳密な$\eta_1,\eta_2$の$\Delta$展開と一致する。
+$\theta=1$、$y_0=0.3$、$\Delta=0.5$での$L^1$距離は次のとおりである。
+\begin{center}\small
+\begin{tabular}{lccc}
+\toprule
+打ち切り & $J=0$ & $J=2$ & $J=4$ \\
+\midrule
+$L^1$距離 & $0.256$ & $0.080$ & $0.027$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{rei}
+
+CIR過程では、ランペルティ変換のあともドリフト$\mu_Y$が$y$に依存するので、$Y_\Delta$は正規ではない。したがって$\eta_j$（$j\ge1$）は一般に$0$ではなく、項を足す意味がある。厳密な遷移は非心カイ二乗で書ける（PR4 定理11.17）ので、CIR過程では展開を使わなくても最尤推定ができる。展開が要るのは、遷移密度が式で書けない過程である。
+
+収束の定理は引用にとどめる。Aït-Sahaliaは、単位拡散化と標準化のあと、適当な境界の条件のもとでエルミート級数が遷移密度に収束することを示した\cite{aitsahalia2002}。この章では原論文の仮定の全文は写さない。収束を引用するときは、級数が$L^2$で収束することと、密度として各点で収束すること、さらに打ち切りの項数を増やすと最尤推定量が真の最尤推定量に近づくこと、を区別する。どれもこの章では証明しない。
+
+\begin{warnbox}[打ち切り]
+有限項で打ち切った右辺$\phi(z)\sum_{j=0}^J\eta_j\mathrm{He}_j(z)/j!$は、多項式が負になる区間で負の値をとりうる。$\eta_0=1$なら、係数を近似しても積分はちょうど$1$である。積分が$1$からずれるのは、負の値を$0$や小さな正の数で置き換えたあとである。その処置をした関数は真の密度ではない。
+\end{warnbox}
+
+\section{固有関数の恒等式}\label{sec:04-eigen}
+遷移密度が書けなくても、生成作用素の固有関数があれば、条件付き平均が閉じた式になる。スツルム・リウヴィル理論と固有関数展開の一般論はPR6 第8章とM6 第6章が正本なので、ここでは繰り返さない。
+
+\begin{meidai}[固有関数の恒等式]\label{prop:04-eigen}
+枠組みは(F2)の準備で、漸近はまだ取らない。(H1) $X$は1次元の伊藤拡散で、状態区間$I$にとどまり、爆発しない。(H2) $\mu$は不変確率測度で、$X_0\sim\mu$とする。(H3) $\varphi\in C^2(I)$、$L\varphi=-\lambda\varphi$が$I$で成り立つ。(H4) $\int_I(\varphi')^2\sigma^2\,\dd\mu<\infty$。(H5) $\varphi\in L^1(\mu)$。このとき$M_t=e^{\lambda t}\varphi(X_t)$は真のマルチンゲールで、$\mu$のほとんどすべての$x$で
+\begin{equation}\label{eq:04-eigen}
+\E\bigl[\varphi(X_\Delta)\mid X_0=x\bigr]=e^{-\lambda\Delta}\varphi(x).
+\end{equation}
+すべての$x\in I$で\cref{eq:04-eigen}を言うには、左辺と右辺がともに$x$について連続であることなどが別に要る。\ \Shoumei
+\end{meidai}
+\begin{proof}
+まず可測性を確かめる。$X$は連続な適合過程なので、連続関数$\varphi$との合成$\varphi(X_t)$は$\mathcal F_t$-可測である。$e^{\lambda t}$は決定論なので$M_t$も$\mathcal F_t$-可測である。
+
+(H3)より$\varphi$は$C^2$級なので、PR4 定理3.6を$f(t,x)=e^{\lambda t}\varphi(x)$に使える。(H1)より$X$は連続セミマルチンゲールである。伊藤の公式より
+\[
+\dd M_t=e^{\lambda t}\bigl(\lambda\varphi(X_t)+L\varphi(X_t)\bigr)\,\dd t+e^{\lambda t}\varphi'(X_t)\sigma(X_t)\,\dd W_t.
+\]
+(H3)の$L\varphi=-\lambda\varphi$よりドリフト項は消え、$M$は局所マルチンゲールである。二次変分は
+\[
+\langle M\rangle_t=\int_0^t e^{2\lambda s}(\varphi'\sigma)^2(X_s)\,\dd s.
+\]
+(H2)より$X$は定常なので、$\E[\langle M\rangle_t]=\int_0^t e^{2\lambda s}\,\dd s\cdot\int(\varphi'\sigma)^2\,\dd\mu$。(H4)より右辺は有限である。PR3 命題12.6(b)より、$M$は二乗可積分な真のマルチンゲールである。(H5)より$M_0=\varphi(X_0)$は可積分で、マルチンゲールの定義が使える。(H5)を落とすと、$M_t$の期待値が定義できるとは限らない。したがって$\E[M_\Delta\mid\mathcal F_0]=M_0$、すなわち$e^{\lambda\Delta}\E[\varphi(X_\Delta)\mid X_0]=\varphi(X_0)$がa.s.で成り立つ。$X_0\sim\mu$なので、\cref{eq:04-eigen}は$\mu$-a.e.\ の$x$で成り立つ。
+
+なぜ定常な出発が要るか。(H4)の積分は$\mu$についての積分である。出発点が一点$x$に固定されていると、$\E_x\int_0^t(\varphi'\sigma)^2(X_s)\,\dd s$が有限かどうかは、$\mu$についての積分だけでは決まらない。定常なら、各時刻の周辺分布が$\mu$なので、期待値が空間積分に直る。これが、結論がほとんどすべての$x$に限られる理由でもある。$X_0\sim\mu$のもとでa.s.\ に成り立つ等式は、$\mu$の零集合の上では何も言わない。
+
+すべての$x$で言うには、たとえば左辺$x\mapsto\E_x[\varphi(X_\Delta)]$が連続で、右辺も連続で、$\mu$が$I$の空でない開集合に正の値を与える、などの条件を足せば、連続関数の一致からすべての$x$に延びる。この章ではその連続性を一般には証明しない。OU過程とCIR過程では、遷移分布が分かっているので、恒等式はすべての出発点で直接確かめられる。
+\end{proof}
+
+\noindent\textbf{具体例。}OU過程$\dd X=-\theta X\,\dd t+\sigma\,\dd W$、$\theta>0$、$\varphi(x)=x$、$\lambda=\theta$。$L\varphi=-\theta x$で(H3)をみたす。定常分布は$\Normal(0,\sigma^2/(2\theta))$で、$\int(\varphi')^2\sigma^2\,\dd\mu=\sigma^2<\infty$、(H4)(H5)をみたす。PR4 定理7.7より、すべての$x$で$\E[X_\Delta\mid X_0=x]=e^{-\theta\Delta}x$であり、恒等式と一致する。
+
+\noindent\textbf{使われる場所。}次節のピアソン拡散と、\cref{sec:04-mef}の推定関数。
+
+\begin{hanrei}[可積分条件(H4)を外す]\label{cex:04-int}
+$\dd X=(1+X^2)\,\dd W$、$X_0=x\in\R$、$\varphi(x)=x$とする。(H1) ドリフトは$0$、拡散係数は$1+x^2$で連続かつ正。PR5 例題4.5より爆発しない。(H2) 同じ例題より、尺度関数（scale function）は$s(x)=x$、速度測度（speed measure）の密度は$2/(1+x^2)^2$、$\pm\infty$は入口境界で、定常分布は$\mu(\dd x)=\frac2\pi(1+x^2)^{-2}\,\dd x$である（PR5 定理4.17の仮定も、例題の計算で確かめられている）。(H3) $\varphi''=0$、$b=0$なので$L\varphi=0$、すなわち$\lambda=0$。(H5) $\int\abs x\,\mu(\dd x)<\infty$（$\abs x\to\infty$で被積分関数は$\abs x^{-3}$の程度）。外すのは(H4)だけである。実際$\varphi'=1$、$\sigma^2=(1+x^2)^2$なので
+\[
+\int(\varphi')^2\sigma^2\,\dd\mu=\frac2\pi\int_\R\dd x=\infty.
+\]
+$\varphi\in L^2(\mu)$ではある（$\int x^2\mu(\dd x)=1$。検算は\texttt{verify/check\_ch04.py}）。尺度と速度測度を自分で出すと、$b=0$なので$s'(x)=1$、$s(x)=x$、$s(\pm\infty)=\pm\infty$。速度測度の密度は$2/a(x)=2/(1+x^2)^2$で、全質量は$\pi$である。正規化すると上の$\mu$になる。
+
+矛盾を出す。$\int x^2\,\mu(\dd x)=1$なので$f(x)=x$は$L^2(\mu)$の元である。$\mu$-a.e.\ の$x$で$\E_x[X_\Delta]=x$、すなわち$P_\Delta f=f$が$L^2(\mu)$で成り立つと仮定する。
+
+この過程では$b=0$、$a(x)=(1+x^2)^2$、$\mu'(x)=\frac2\pi(1+x^2)^{-2}$なので$a\mu'=2/\pi$は定数、確率流$J=-\frac12(a\mu')'=0$である。$f,g\in C_c^\infty$では部分積分より$\int g\,(Lf)\,\dd\mu=-\frac12\int f'g'\,a\,\dd\mu$で、左右を入れ替えても同じだから、$L$は$L^2(\mu)$で対称である。PR6 定理6.4と系8.7は係数の大域リプシッツを仮定するが、$\sigma(x)=1+x^2$は大域リプシッツでないので、それらの定理はこの過程には使えない。対称性は上の部分積分で直接出した。
+
+半群の縮小性を書く。イェンセンの不等式より$(P_tf)^2\le P_t(f^2)$。$\mu$が不変なので$\int P_t(f^2)\,\dd\mu=\int f^2\,\dd\mu$。よって$\norm{P_tf}_{L^2(\mu)}\le\norm f_{L^2(\mu)}$。有界連続関数で対称性が成り立てば、縮小性より$L^2(\mu)$全体で$\int f\,P_tg\,\dd\mu=\int g\,P_tf\,\dd\mu$に延びる。したがって$P_t$は自己共役な縮小作用素である。$P_{\Delta/2}=P_{\Delta/4}^2$で$P_{\Delta/4}$は自己共役だから、$P_{\Delta/2}$は非負作用素である。
+
+$0=(P_\Delta-I)f=(P_{\Delta/2}+I)(P_{\Delta/2}-I)f$。$h=(P_{\Delta/2}-I)f$とおくと$(P_{\Delta/2}+I)h=0$。非負性より$\langle(P_{\Delta/2}+I)h,h\rangle\ge\norm h^2$なので$h=0$。よって$P_{\Delta/2}f=f$。同じ議論を繰り返すと、すべての2進分点$t=k\Delta/2^j$で$P_tf=f$である。
+
+定常な出発では、2進分点で
+\[
+\E[(X_t-X_0)^2]=\E[X_t^2]+\E[X_0^2]-2\E[X_0\,P_tf(X_0)]=1+1-2=0.
+\]
+よって$X_t=X_0$ a.s.\ である。道は連続で、2進分点は稠密なので、すべての$t$で$X_t=X_0$ a.s.\ 、すなわち道は定数である。一方、二次変分は$\langle X\rangle_t=\int_0^t(1+X_s^2)^2\,\dd s\ge t>0$で、$0$ではない。矛盾する。
+
+したがって、$\mu$-a.e.\ で恒等式が成り立つことはない。同じ論証は任意の$\Delta>0$で使えるので、どの正の間隔でも恒等式は壊れる。
+
+真のマルチンゲールではないことも、ここから出る。もし$X$が真のマルチンゲールで、各出発点で$X_t$が可積分なら、$\E_x[X_t]=x$がすべての$x$で成り立ち、上の仮定がみたされて矛盾する。伊藤積分が局所マルチンゲールであることは、連続な被積分関数から従う。
+\end{hanrei}
+
+\section{ピアソン拡散}\label{sec:04-pearson}
+ドリフトが1次、拡散係数の2乗が2次以下の拡散をピアソン拡散という。生成作用素が多項式の次数を上げないので、固有関数を多項式の範囲で探せる。
+
+\begin{teiri}[ピアソン拡散の多項式固有関数]\label{thm:04-pearson}
+枠組みは固定した係数の主張で、漸近には依らない。(H1) $I$は開区間、$b(x)=b_0+b_1 x$、$a(x)=a_0+a_1 x+a_2 x^2$で、$I$上$a>0$。(H2) $n\ge1$とし、$c_k=kb_1+\frac12 k(k-1)a_2$とおく。$0\le k<n$なるすべての$k$で$c_k\neq c_n$。このとき、$L$は先頭の係数が$1$の$n$次固有多項式をただ1つもち、固有値は
+\begin{equation}\label{eq:04-eval}
+\lambda_n=-c_n=-nb_1-\frac12 n(n-1)a_2
+\end{equation}
+である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$\mathcal P_n$を次数$n$以下の多項式の空間とする。(H1)より、$f\in\mathcal P_n$なら$f'$は次数$n-1$以下、$f''$は次数$n-2$以下。$bf'$も$af''$も次数$n$以下。よって$L$は$\mathcal P_n$を$\mathcal P_n$に写す。
+
+$L(x^k)$の最高次係数は$c_k$である。単項式基底で$L+\lambda_n$の行列は三角型で、対角成分は$c_k+\lambda_n=c_k-c_n$である。(H2)より$k<n$の対角成分は$0$でなく、$k=n$の対角成分は$0$である。よって核は$1$次元で、先頭の係数を$1$に正規化した$n$次の元がただ1つある。それが固有多項式で、$L\varphi_n=-c_n\varphi_n$である。
+\end{proof}
+
+\noindent\textbf{固有値が重なる例。}$b(x)=1-x$、$a(x)=1+2x^2$とする。$b_1=-1$、$a_2=2$なので$c_2=0=c_0$で、(H2)が$n=2$で破れる。$a>0$はすべての$x$で成り立つ。$\varphi=x^2+\alpha x+\beta$とおく。$\varphi'=2x+\alpha$、$\varphi''=2$より
+\[
+L\varphi=(1-x)(2x+\alpha)+(1+2x^2)= -2x^2+(2-\alpha)x+(\alpha+1)+2x^2=(2-\alpha)x+(\alpha+1).
+\]
+$c_2=0$なので、固有値の候補は$0$で、$L\varphi=0$が要る。1次の係数から$\alpha=2$、すると定数項は$3\neq0$。よって$L\varphi=0$となる$2$次式はない。
+
+\noindent\textbf{裾が重いとき。}$\dd X=-X\,\dd t+\sqrt{1+X^2}\,\dd W$とする。$a=1+x^2$、定常密度は$\mu'(x)\propto(1+x^2)^{-2}$である（尺度と速度測度から計算できる）。次数$n$の多項式では$\varphi'\sim nx^{n-1}$なので、$(\varphi')^2 a\,\mu'$は$\abs x\to\infty$で$\abs x^{2n-4}$の程度である。$\int(\varphi')^2 a\,\dd\mu<\infty$となるのは$2n-4<-1$、すなわち$n<3/2$のとき、つまり$n\le1$のときである。$2$次以上の多項式は、\cref{prop:04-eigen}の(H4)をみたさない。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{ピアソン拡散の三例}\label{tab:04-pearson}
+\begin{tabular}{L{28mm}L{42mm}L{38mm}L{40mm}}
+\toprule
+過程 & 不変分布 & 固有値 & 多項式 \\
+\midrule
+OU & $\Normal(0,\sigma^2/(2\theta))$ & $n\theta$ & エルミート \\
+CIR & ガンマ（形状$2\kappa m/\gamma^2$、率$2\kappa/\gamma^2$） & $n\kappa$ & ラゲール \\
+ヤコビ & 区間上のベータ型 & $n\bigl(\theta+\frac12(n-1)a_2\bigr)$型 & ヤコビ \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+ヤコビ拡散は、たとえば$\dd X=\kappa(m-X)\,\dd t+\gamma\sqrt{X(1-X)}\,\dd W$（$I=(0,1)$）の形で、$a_2=-\gamma^2$である。固有値の一般式は\cref{eq:04-eval}に$b_1=-\kappa$、$a_2=-\gamma^2$を入れたものである。この章ではヤコビ多項式の直交性の証明はしない。
+
+\paragraph{OU過程の1次と2次}
+$b=-\theta x$、$a=\sigma^2$、$b_1=-\theta$、$a_2=0$なので$\lambda_n=n\theta$。$\varphi_1(x)=x$では$L\varphi_1=-\theta x$。2次を自分で出す。$\varphi_2(x)=x^2-c$とおく。
+\[
+L\varphi_2=-\theta x\cdot 2x+\frac{\sigma^2}2\cdot 2=-2\theta x^2+\sigma^2.
+\]
+$-2\theta\varphi_2=-2\theta x^2+2\theta c$なので、$2\theta c=\sigma^2$、すなわち$c=\sigma^2/(2\theta)$のとき$L\varphi_2=-2\theta\varphi_2$である。$c$は定常分散に等しい。標準化した変数$u=x\sqrt{2\theta}/\sigma$では$\varphi_n$は$\mathrm{He}_n(u)$の定数倍になる。$\mathrm{He}_2(u)=u^2-1$に戻すと$x^2\cdot 2\theta/\sigma^2-1$の定数倍で、上の$\varphi_2$と一致する。
+
+\paragraph{CIR過程の1次と2次}
+$b=\kappa(m-x)$、$a=\gamma^2 x$、$b_1=-\kappa$、$a_2=0$なので$\lambda_n=n\kappa$。$\varphi_1(x)=x-m$では
+\[
+L\varphi_1=\kappa(m-x)\cdot 1+\frac{\gamma^2 x}2\cdot 0=-\kappa(x-m).
+\]
+2次を手で求める。$\varphi_2(x)=x^2+\alpha x+\beta$とおく。$\varphi_2'=2x+\alpha$、$\varphi_2''=2$より
+\[
+L\varphi_2=\kappa(m-x)(2x+\alpha)+\gamma^2 x=-2\kappa x^2+(2\kappa m-\kappa\alpha+\gamma^2)x+\kappa m\alpha.
+\]
+固有値は$2\kappa$なので$L\varphi_2=-2\kappa\varphi_2=-2\kappa x^2-2\kappa\alpha x-2\kappa\beta$が要る。1次の係数から$2\kappa m+\gamma^2=-\kappa\alpha$、すなわち$\alpha=-(2m+\gamma^2/\kappa)$。定数項から$\kappa m\alpha=-2\kappa\beta$、すなわち$\beta=-m\alpha/2$。よって
+\[
+\varphi_2(x)=x^2-\Bigl(2m+\frac{\gamma^2}{\kappa}\Bigr)x+\frac m2\Bigl(2m+\frac{\gamma^2}{\kappa}\Bigr).
+\]
+一般化ラゲール$L_2^{(q-1)}(rx)$（$q=2\kappa m/\gamma^2$、$r=2\kappa/\gamma^2$）は、この$\varphi_2$の定数倍である。CIR過程の遷移密度の固有展開はPR6 定理8.11にある。1次の恒等式は、すべての$x\ge0$で$\E[X_\Delta\mid X_0=x]=m+(x-m)e^{-\kappa\Delta}$であり、連続なのでa.e.\ ではなく各点で成り立つ。PR4 定理7.14が同じ平均を与える。
+
+\section{マルチンゲール推定関数}\label{sec:04-mef}
+遷移密度が書けなくても、条件付き平均が$0$になる関数があれば推定方程式が作れる。枠組みは毎回(F2)、すなわち$\Delta$固定、$n\to\infty$である。この形の推定関数はBibbyとSørensenが組織的に扱い\cite{bibby1995}、固有関数による構成はケスラーとSørensenが与えた\cite{kesslersorensen1999}。ピアソン拡散の分類はFormanとSørensenにある\cite{forman2008}。教科書としては\cite{iacus2008,kesslerlindner2012}が同じ主題を扱う（原論文・原著の定理番号は、読んでいないものは付けない）。
+
+\begin{teigi}[マルチンゲール推定関数]\label{def:04-mef}
+各$\theta$と各$i$に、可測な関数$g(y,x;\theta)$があり、真の値$\theta_0$で
+\[
+\E_{\theta_0}\bigl[g(X_{t_{i+1}},X_{t_i};\theta_0)\mid X_{t_i}\bigr]=0\quad\text{a.s.}
+\]
+が成り立つとする。$G_n(\theta)=\sum_{i=0}^{n-1}g(X_{t_{i+1}},X_{t_i};\theta)$をマルチンゲール推定関数という。$G_n(\hat\theta_n)=0$の根（存在するとき）を推定関数による推定量という。当てはまる例は、固有関数による
+\[
+g(y,x;\theta)=\sum_j w_j(x;\theta)\bigl[\varphi_j(y;\theta)-e^{-\lambda_j(\theta)\Delta}\varphi_j(x;\theta)\bigr]
+\]
+で、\cref{prop:04-eigen}の仮定のもとで条件付き平均は$0$である。紛らわしいが違うのは、オイラー近似のスコアで、こちらは真の条件付き平均が$0$ではない。
+\end{teigi}
+
+真の値では、$\xi_{i+1}=g(X_{t_{i+1}},X_{t_i};\theta_0)$は$\E[\xi_{i+1}\mid\mathcal F_{t_i}]=0$をみたすマルチンゲール差分である。可測性は、$g$がボレル可測で$X$が適合なら従う。a.s.\ の等式だけから可測性を結論してはいけない。条件付き期待値が$0$であることは、積分の等式であり、$\xi_{i+1}$が確率変数であること（可測性）を先に要する。
+
+不偏推定関数（unbiased estimating function）とは、真の値で期待値が$0$になる推定関数のことである。マルチンゲール推定関数は、条件付き期待値が$0$なので、期待値も$0$であり、不偏である。逆は一般に成り立たない。期待値が$0$でも、条件付き期待値は$0$とは限らない。離散観測の拡散では、マルコフ性があるので、条件付きで$0$にできる関数を探すのが自然である。
+
+推定関数とスコアの関係も書いておく。遷移密度が分かれば、スコア$\sum_i\partial_\theta\log p_\Delta(X_{t_{i+1}}\mid X_{t_i};\theta)$は、正則な条件のもとでマルチンゲール推定関数になる。密度が分からないときは、スコアの代わりに、条件付き平均が閉じた式になる関数を使う。効率は一般に最尤より落ちるが、$\Delta$固定でも偏らない。
+
+\begin{teiri}[推定関数の一致性と漸近正規性]\label{thm:04-asymp}
+枠組みは(F2)である。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item 一致性。(H1) 母数の空間$\Theta$はコンパクト距離空間。(H2) $(X_{i\Delta})$は定常で、PR3 定理5.31の(H1)--(H3)をみたす。(H3) 各$\theta$で$h_\theta(x)=\E[g(X_\Delta,X_0;\theta)\mid X_0=x]$は$\mu(\abs{h_\theta})<\infty$で、$\Psi(\theta)=\int h_\theta\,\dd\mu$は連続、$\Psi(\theta)=0$は$\theta=\theta_0$だけで成り立つ。(H4) $\sup_{\theta\in\Theta}\abs{G_n(\theta)/n-\Psi(\theta)}\to0$（確率収束）。(H5) $G_n(\hat\theta_n)/n\to0$（確率収束）。このとき$\hat\theta_n\to\theta_0$（確率収束）。
+\item 漸近正規性。(H6) $\hat\theta_n\to\theta_0$（確率収束）で、$\theta_0$は$\Theta$の内点。(H7) $\theta\mapsto G_n(\theta)$は$C^1$級で、$\theta_0$の近くで一様に$\partial_\theta G_n(\theta)/n\to A(\theta)$（確率収束）、$A$は連続、$A=A(\theta_0)$は正則。(H8) $g(X_\Delta,X_0;\theta_0)$は2乗可積分。このとき
+\[
+\sqrt n(\hat\theta_n-\theta_0)\xrightarrow{d}\Normal\bigl(0,A^{-1}BA^{-\top}\bigr)
+\]
+（母数が1次元なら$B/A^2$）。$B$は$g(X_\Delta,X_0;\theta_0)$の分散である。
+\end{enumerate}
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+(a) (H2)よりPR3 定理5.31(a)を$h_\theta$に使える。定理5.31の仮定は、可算生成（$\R$のボレル）、不変確率、$\varphi$-既約である。連続時間の拡散が既約でも、間隔$\Delta$の鎖で既約かは別に見る。OU過程とCIR過程では、遷移密度が状態空間の上で正なので（PR4 定理7.7、定理11.17）、どの点から出ても$\Delta$時間後の分布はルベーグ測度と同値で、鎖は$\varphi$-既約である。よって$G_n(\theta)/n\to\Psi(\theta)$（概収束）。(H4)の一様収束と(H3)の識別、(H5)を合わせると、任意の$\varepsilon>0$で$\inf_{\abs{\theta-\theta_0}\ge\varepsilon}\abs{\Psi(\theta)}>0$（$\Theta$コンパクト、$\Psi$連続）なので、$\hat\theta_n\to\theta_0$（確率収束）。
+
+(b) $\xi_i=g(X_{i\Delta},X_{(i-1)\Delta};\theta_0)$とおく。(H8)と定常性より$\E[\xi_i^2]<\infty$。条件付き平均$0$より$\xi_i$はマルチンゲール差分。条件付き分散の和$n^{-1}\sum\E[\xi_i^2\mid\mathcal F_{(i-1)\Delta}]$は、関数$x\mapsto\E[g(X_\Delta,x;\theta_0)^2]$にPR3 定理5.31を使って$B$に確率収束する（この関数の可積分性は(H8)）。リンデベルグ条件は、定常性より
+\[
+\E\Bigl[\frac1n\sum_i\xi_i^2\ind_{\{\abs{\xi_i}>\varepsilon\sqrt n\}}\Bigr]=\E\bigl[\xi_1^2\ind_{\{\abs{\xi_1}>\varepsilon\sqrt n\}}\bigr].
+\]
+$\xi_1^2$は可積分で、$\ind_{\{\abs{\xi_1}>\varepsilon\sqrt n\}}\to0$ a.s.\ なので、優収束定理より右辺は$0$に近づく。条件付きの和も、期待値が$0$に近づけば確率収束する。PR3 定理4.14より$n^{-1/2}G_n(\theta_0)\xrightarrow{d}\Normal(0,B)$。
+
+母数がベクトルのときは、成分ごとに平均値の定理の中間点が違うので、積分の形
+\[
+0=G_n(\hat\theta_n)=G_n(\theta_0)+\Bigl(\int_0^1\partial_\theta G_n\bigl(\theta_0+t(\hat\theta_n-\theta_0)\bigr)\,\dd t\Bigr)(\hat\theta_n-\theta_0)
+\]
+を使う。(H6)より中間の線分は$\theta_0$の近くに入り、(H7)より括弧の中を$n$で割ったものは$A$に確率収束する。$A$が正則なので
+\[
+\sqrt n(\hat\theta_n-\theta_0)=-A^{-1}\,n^{-1/2}G_n(\theta_0)+o_P(1)
+\]
+となり、スラツキーの定理より主張の分布収束を得る。
+\end{proof}
+
+漸近分散$A^{-1}BA^{-\top}$の逆が、ST1 第II巻の定義10.21のゴダンベ情報量である。$A$と$B$が正則なときに定義される。サンドイッチの形の分散は、モデルが誤っていても条件付き平均が正しければ使える。
+
+\begin{teiri}[最適な重み]\label{thm:04-opt}
+枠組みは(F2)で、母数は1次元とする。(H1) $f(y,x;\theta)\in\R^q$で、真の値で$\E[f(X_\Delta,X_0;\theta_0)\mid X_0]=0$。(H2) 条件付き共分散行列$V(x)=\E[f f\transp\mid X_0=x]$は正定値。(H3) 感度の行ベクトル$s(x)\transp=\E[\partial_\theta f\transp\mid X_0=x]$は有限。(H4) 重みは行ベクトル値の可測関数$w(x)\transp$で、下の分散が有限。推定関数$g=w\transp f$のゴダンベ情報量は
+\[
+G(w)=\frac{\bigl(\E[w\transp s]\bigr)^2}{\E[w\transp V w]}
+\]
+である。このとき$G(w)$は$w\propto V^{-1}s$で最大になる。$q=1$なら$w\propto s/v$である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$q=1$のときは前に書いたコーシー・シュワルツで足りる。$q\ge2$では、$V^{1/2}$を正定値平方根とし、
+\[
+\E[w\transp s]=\E\bigl[(V^{1/2}w)\transp(V^{-1/2}s)\bigr]
+\]
+にコーシー・シュワルツを使うと
+\[
+\bigl(\E[w\transp s]\bigr)^2\le\E[\norm{V^{1/2}w}^2]\,\E[\norm{V^{-1/2}s}^2]=\E[w\transp V w]\,\E[s\transp V^{-1}s].
+\]
+よって$G(w)\le\E[s\transp V^{-1}s]$で、等号は$V^{1/2}w$が$V^{-1/2}s$の定数倍、すなわち$w$が$V^{-1}s$の定数倍のときである。(H2)より$V^{-1}$が使える。
+\end{proof}
+
+重みを定数に固定しても、感度が$0$でなく識別の条件が成り立つなら一致性は保たれうる。感度が$0$なら、条件付き平均が$0$でも推定できない。CIR過程で$m$が既知、重みが定数の1次の推定関数が、その例である（\cref{reidai:04-cir1}）。
+
+なぜ条件付き分散の逆を掛けるか。分散が大きい場所の残差は、同じ大きさでも情報が少ない。分散の逆で重みを付けると、情報の多い観測を強く使う。感度を掛けるのは、母数を動かしたときに条件付き平均が大きく動く場所ほど、残差が母数の情報を持つからである。この二つを掛けたものが$s/v$である。
+
+\section{OU過程とCIR過程}\label{sec:04-ex}
+\paragraph{OU過程の1次の推定関数}
+$\varphi_1(x)=x$、$\lambda_1=\theta$なので、重みを$w(x)=x$とすると
+\[
+G_n(\theta)=\sum_{i=0}^{n-1}X_{t_i}\bigl(X_{t_{i+1}}-e^{-\theta\Delta}X_{t_i}\bigr).
+\]
+$G_n(\theta)=0$は$\sum X_i X_{i+1}=e^{-\theta\Delta}\sum X_i^2$と同値で、厳密な遷移密度$\Normal(\phi x,v_\Delta)$の最尤推定量$\hat\phi=\sum X_i X_{i+1}/\sum X_i^2$と同じ$\phi$を与える（第3章の例題3.1の厳密側）。したがって$\theta$の推定量は厳密な最尤推定量と一致する。$\sigma$は1次の固有関数だけでは決まらない。2次の固有関数$x^2-\sigma^2/(2\theta)$を足す。
+
+\begin{reidai}[OU過程の1次の推定関数]\label{reidai:04-ouef}
+$\dd X=-\theta X\,\dd t+\sigma\,\dd W$、$\theta>0$、$\Delta$固定、$n$個の増分を観測する。1次の推定関数$G_n(\theta)=\sum X_{t_i}(X_{t_{i+1}}-e^{-\theta\Delta}X_{t_i})$の根が、厳密な最尤推定量と同じ$\theta$を与えることを示せ。
+\end{reidai}
+\begin{kaitou}{reidai:04-ouef}
+$G_n(\theta)=0$は$\sum X_i X_{i+1}=e^{-\theta\Delta}\sum X_i^2$と同値である。$n\ge2$で観測値がすべて$0$でなければ、右辺の分母は正で、$\hat\phi=\sum X_i X_{i+1}/\sum X_i^2$が定まる。$0<\hat\phi<1$なら$\hat\theta=-\Delta^{-1}\log\hat\phi$。厳密な遷移は$\Normal(\phi x,v_\Delta)$なので、条件付き尤度の$\phi$についての最大化も同じ$\hat\phi$を与える（分散$v_\Delta$は$\theta$と$\sigma$の関数だが、$\phi$のスコアは平均の残差だけから出る）。
+\end{kaitou}
+
+\paragraph{CIR過程の条件付き平均と分散}
+PR4 定理7.14で初期値を定数$x$とすると、(H3)の$\E\xi^2<\infty$は成り立ち、$\E[X_t\mid X_0=x]=m+(x-m)e^{-\kappa t}$。同じ定理の分散の式に$\Var\xi=0$、$\E\xi=x$を入れると
+\[
+\Var(X_t)=\frac{m\gamma^2}{2\kappa}(1-e^{-2\kappa t})+\frac{\gamma^2(x-m)}\kappa(e^{-\kappa t}-e^{-2\kappa t}).
+\]
+右辺を整理する。第2項は$\frac{x\gamma^2}\kappa(e^{-\kappa t}-e^{-2\kappa t})-\frac{m\gamma^2}\kappa(e^{-\kappa t}-e^{-2\kappa t})$。第1項と合わせると
+\[
+\Var(X_\Delta\mid X_0=x)=\frac{x\gamma^2}\kappa(e^{-\kappa\Delta}-e^{-2\kappa\Delta})+\frac{m\gamma^2}{2\kappa}(1-e^{-\kappa\Delta})^2
+\]
+である（第3章が書いた式と同じ。検算は\texttt{verify/check\_ch04.py}）。ここで条件付き分散を書いたのは、初期値が定数なら無条件分散が条件付き分散に一致するからである。
+
+\paragraph{CIR過程の推定関数}
+1次と2次を並べたベクトルを$f=(\varphi_1(y)-e^{-\kappa\Delta}\varphi_1(x),\,\varphi_2(y)-e^{-2\kappa\Delta}\varphi_2(x))\transp$とする。推定関数は行ベクトルの重み$w(x)\transp$を左から掛けた$w\transp f$である。$\kappa,m,\gamma$がすべて未知のときは、重みを3本用意して3本の方程式にする。
+
+$m$と$\gamma$を既知、$\kappa$だけ未知とする。1次だけを使い、重み$w(x)=x-m$とすると
+\[
+G_n(\kappa)=\sum_{i=0}^{n-1}(X_{t_i}-m)\bigl(X_{t_{i+1}}-m-e^{-\kappa\Delta}(X_{t_i}-m)\bigr)=0
+\]
+より
+\[
+\hat\phi=\frac{\sum_i(X_{t_i}-m)(X_{t_{i+1}}-m)}{\sum_i(X_{t_i}-m)^2}.
+\]
+定常で分散が有限なら、PR3 定理5.31より分子の平均は$\Cov(X_0,X_\Delta)=e^{-\kappa\Delta}\Var(X_0)$、分母の平均は$\Var(X_0)$に概収束するので、$\hat\phi\to e^{-\kappa\Delta}$（概収束）。$0<\hat\phi<1$のとき$\hat\kappa=-\Delta^{-1}\log\hat\phi$である。
+
+定数重みでは、定常分布のもとで$\E[X_{t_i}-m]=0$なので、感度$\partial_\kappa\E[(X_\Delta-m)-e^{-\kappa\Delta}(X_0-m)]=\Delta e^{-\kappa\Delta}\E[X_0-m]=0$である。分母$n^{-1}\sum(X_{t_i}-m)$は$0$に近づき、比は安定しない。条件付き平均が$0$でも、感度が$0$なら推定できない。
+
+$m$も未知なら、1次の重み$x-m$の方程式と、重み$1$の方程式を連立する。重み$1$の和は$\sum(X_{t_{i+1}}-m)-e^{-\kappa\Delta}\sum(X_{t_i}-m)=0$で、$m$の方程式になる。$\kappa$を代入したあと$m$を解き、交互に繰り返す。閉じた1本の式にはならない。$\gamma$は2次の固有関数の残差の2乗平均を、条件付き分散の式に合わせて決める。その方程式も$\gamma$について閉じた式にならないので、数値で解く。最適重みは$V(x)^{-1}s(x)$で、$V$は$(\varphi_1,\varphi_2)$の条件付き共分散である。$V$の成分は、CIR過程の3次と4次の条件付きモーメントから計算できるが、ここでは成分の最終形は書かない。
+
+厳密な最尤の組み立てを、CIR過程で書いておく。\textbf{確率モデル}：$X_{t_{i+1}}\mid X_{t_i}=x$は、PR4 定理11.17の非心カイ二乗の定数倍に従う。自由度は$4\kappa m/\gamma^2$、非心度は$x e^{-\kappa\Delta}/c$、$c=\gamma^2(1-e^{-\kappa\Delta})/(4\kappa)$。\textbf{密度}は、非心カイ二乗の密度を$c$で割ったもの（$y>0$）。\textbf{尤度}は密度の積。\textbf{対数尤度}はその対数の和。\textbf{最大化}は閉じた式にならないので、数値的に行う。数値実験ではこの尤度を使った。
+
+オイラー擬似尤度は、第3章のとおり$\Delta$固定で偏る。CIR過程では条件付き平均が$x$の1次式なので、オイラーの正規方程式は傾き$e^{-\kappa\Delta}$ではなく$1-\kappa\Delta$に対応する直線を回復し、$\hat\kappa$は$(1-e^{-\kappa\Delta})/\Delta$の側へ寄る（第3章の形式的な計算）。固有関数の推定関数は、真の条件付き平均を使うので、この偏りを持たない。
+
+\section{三つの方法を同じデータで比べる}\label{sec:04-compare}
+同じ離散観測に対して、少なくとも三つの道がある。厳密な遷移密度が書けるなら最尤推定、書けないなら近似密度による最尤、または推定関数である。どれを選ぶかは、遷移密度が式で書けるか、固有関数が分かるか、$\Delta$が小さいか、で決まる。
+
+\paragraph{OU過程}
+遷移密度は正規で、厳密な最尤が使える（PR4 定理7.7）。1次の推定関数は、前節のとおり$\theta$について厳密な最尤と一致する。オイラーは$\Delta$固定で偏る。したがって、この過程では「近似密度」も「推定関数」も、厳密な最尤より先に使う理由はない。展開の練習台としては役に立つ。定義どおりの標準化$Z=(Y_\Delta-y_0)/\sqrt\Delta$では、$Z$は平均$m_Z$、分散$s^2<1$の正規であり、係数$\eta_j$（$j\ge1$）は一般に$0$ではない。
+
+\paragraph{CIR過程}
+遷移密度は非心カイ二乗で書ける（PR4 定理11.17）ので、厳密な最尤が使える。ただし最大化は数値計算になる。1次と2次の固有関数が多項式なので、推定関数は条件付き平均と分散だけで書ける。オイラーは正規近似なので、負の値に確率を置き、$\Delta$固定で偏る。厳密な最尤と推定関数は、どちらも真の条件付き分布の情報を使うので、$\Delta$固定でも一致しうる。推定関数は効率で最尤に劣ることがあるが、計算は軽い。
+
+\paragraph{遷移密度が書けない過程}
+たとえばドリフトが3次の双安定な系$\dd X=(\theta_1 X-\theta_2 X^3)\,\dd t+\sigma\,\dd W$では、遷移密度の閉じた式はない。ランペルティ変換は$\sigma$が定数なので不要である。エルミート展開で密度を近似するか、条件付き平均を数値で求めて推定関数を作るか、シミュレーションで尤度を近似する（第5章、予定）。固有関数は多項式ではないので、ピアソン拡散の公式はそのままでは使えない。
+
+\paragraph{何が偏りを生むか}
+偏りの源は、条件付き平均や分散を誤ることである。オイラーは区間の初めの係数で凍らせるので、条件付き平均を誤る。固有関数の恒等式は、仮定が成り立てば条件付き平均を誤らない。打ち切ったエルミート展開は、密度の近似なので、条件付き平均も近似になる。近似の誤差が$\Delta$とともにどう減るかは、この章では証明しない。
+
+\begin{reidai}[CIRの1次の推定方程式]\label{reidai:04-cir1}
+CIR過程で$m$と$\gamma$は既知、$\kappa>0$だけが未知とする。観測は$X_0,\dots,X_n$、間隔$\Delta$固定、初期値は定常とする。(1) 重み$w(x)=x-m$の推定方程式を書き、$\hat\phi$の概収束の極限をPR3 定理5.31を使って示せ。(2) 定数重みでは感度が$0$になることを示せ。
+\end{reidai}
+\begin{kaitou}{reidai:04-cir1}
+(1) $G_n(\kappa)=\sum(X_{t_i}-m)(X_{t_{i+1}}-m-e^{-\kappa\Delta}(X_{t_i}-m))=0$より$\hat\phi=\sum(X_{t_i}-m)(X_{t_{i+1}}-m)/\sum(X_{t_i}-m)^2$。定常で2次モーメント有限なので、PR3 定理5.31より分子の平均は$e^{-\kappa\Delta}\Var(X_0)$、分母の平均は$\Var(X_0)$に概収束し、$\hat\phi\to e^{-\kappa\Delta}$。
+(2) 定数重みの感度は$\Delta e^{-\kappa\Delta}\E[X_0-m]=0$である。
+\end{kaitou}
+
+一般化ラゲール多項式の低い次数を書いておく。$L_0^{(\alpha)}=1$、$L_1^{(\alpha)}(z)=\alpha+1-z$、
+\[
+L_2^{(\alpha)}(z)=\frac12 z^2-(\alpha+2)z+\frac{(\alpha+1)(\alpha+2)}2.
+\]
+CIR過程では$\alpha=q-1$、$z=rx$、$q=2\kappa m/\gamma^2$、$r=2\kappa/\gamma^2$である。$L_1^{(q-1)}(rx)$は$x-m$の定数倍になり、1次の固有関数と一致する。2次は本文の検算で$L\varphi_2=-2\kappa\varphi_2$を確かめた。
+
+\paragraph{ヤコビ拡散の位置}
+区間$(0,1)$の上で$\dd X=\kappa(m-X)\,\dd t+\gamma\sqrt{X(1-X)}\,\dd W$とする。ドリフトは1次、拡散係数の2乗は$\gamma^2 x(1-x)=\gamma^2 x-\gamma^2 x^2$で2次である。したがってピアソン拡散であり、生成作用素は多項式の次数を上げない。固有値は\cref{eq:04-eval}に$b_1=-\kappa$、$a_2=-\gamma^2$を入れて
+\[
+\lambda_n=n\kappa+\frac12 n(n-1)\gamma^2
+\]
+となる。定常分布はベータ型で、固有関数はヤコビ多項式である。この章では、ヤコビ多項式が実際に固有関数になることの証明はしない。次数を上げないことと、固有値の候補が上の式になることだけを、定理の特殊化として使う。境界$0$と$1$では拡散係数が$0$になるので、ランペルティ変換の(H1)はそのままでは使えない。単位拡散化が要るなら、境界を除いた区間で考える。
+
+\section{数値実験}\label{sec:04-sim}
+CIR過程で$\Delta$を固定し、厳密な最尤推定量（非心カイ二乗の密度。PR4 定理11.17）、オイラー擬似尤度、固有関数の推定関数（1次の回帰）の、$\kappa$の偏りと標準偏差を比べる。生成は厳密な遷移分布から行う。シード、合格の基準、失敗の条件は、結果を見る前に\texttt{verify/sim\_ch04.py}に書いた。
+
+設定は$\kappa=0.8$、$m=1$、$\gamma=0.4$、$\Delta=0.5$、$n=250$、反復$120$、シード$20261231$。合格の基準は、(1) 3法とも$95\%$以上で推定が成功する、(2) 厳密最尤の$\kappa$の偏りの絶対値がオイラーより小さい、(3) 推定関数の$\kappa$の偏りの絶対値がオイラーより小さい、(4) オイラーの偏りが負、の4つである。
+\begin{center}\small
+\begin{tabular}{lcccc}
+\toprule
+方法 & 平均 & 標準偏差 & 偏り & 偏りのSE \\
+\midrule
+オイラー & 0.677 & 0.102 & $-0.123$ & 0.009 \\
+厳密最尤 & 0.830 & 0.150 & $+0.030$ & 0.014 \\
+推定関数 & 0.841 & 0.162 & $+0.041$ & 0.015 \\
+\bottomrule
+\end{tabular}
+\end{center}
+4つの基準はすべて満たした。オイラーは$\kappa$を小さく見る。厳密最尤と推定関数の偏りは、この反復数ではSEの2〜3倍程度で、$0$とは言い切れない。標準偏差はオイラーが小さいが、偏った値のまわりのばらつきである。
+
+同じ設定で、最適重みの1次の推定関数を足した。$m$と$\gamma$は既知とし、重みは$v(x)^{-1}\Delta e^{-\kappa\Delta}(x-m)$である。シード$20261231$では、最適重みの平均は$0.811$、標準偏差は$0.147$、偏りは$+0.011$であった。最小二乗の標準偏差$0.162$より小さい。追加シード$20261232$と$20261233$でも、(2)(3)(4)は成り立った。$n=1000$、反復$40$では、最尤の偏りは$+0.010$、最小二乗は$+0.017$、オイラーは$-0.132$で、最尤と推定関数の偏りは減り、オイラーの偏りは残った。図は\texttt{figs/ch04\_cir.pdf}に置いた。
+\begin{center}\begin{minipage}{\linewidth}
+\centering
+\includegraphics[width=0.72\linewidth]{第1版/figs/ch04_cir.pdf}
+\captionof{figure}{CIR過程、$\Delta=0.5$、$n=250$、反復120での$\hat\kappa$。横線は真値$0.8$。右端は最適重み。}
+\label{fig:04-cir}
+\end{minipage}\end{center}
+
+\begin{summarybox}
+\begin{itemize}
+\item 1次元で$\sigma>0$が$C^1$級なら、ランペルティ変換で拡散係数を$1$にできる（\cref{thm:04-lamperti}）。変換が母数に依るときは、ヤコビ因子$1/\sigma(y;\beta)$が尤度に入る。多次元では可積分条件が要り、一般にはできない（\cref{cex:04-2d}）。
+\item 単位拡散化と標準化のあと、遷移密度を正規密度とエルミート多項式で展開する。係数は条件付き期待値である。打ち切りは負の値をとりうる。$\eta_0=1$なら積分は$1$のままで、負の値を直すと積分が$1$からずれうる。収束定理は引用である。
+\item $\varphi\in C^2$、$L\varphi=-\lambda\varphi$、$\int(\varphi')^2\sigma^2\,\dd\mu<\infty$、$\varphi\in L^1(\mu)$で、定常な出発なら、$e^{\lambda t}\varphi(X_t)$は真のマルチンゲールで、$\mu$-a.e.\ で条件付き平均の恒等式が成り立つ（\cref{prop:04-eigen}）。(H4)を外すと$\dd X=(1+X^2)\,\dd W$で壊れる（\cref{cex:04-int}）。
+\item ピアソン拡散では生成作用素が次数を上げず、固有値は\cref{eq:04-eval}である。OUとエルミート、CIRとラゲール、ヤコビ拡散がこの類に入る。
+\item マルチンゲール推定関数は、$\Delta$固定・$n\to\infty$で、仮定のもとで一致かつ漸近正規である（\cref{thm:04-asymp}）。最適重みは条件付き分散の逆と感度の積である（\cref{thm:04-opt}）。OUの1次の推定関数は、$\theta$について厳密な最尤と一致する。
+\end{itemize}
+\end{summarybox}
+
+\begin{linkbox}
+第3章のオイラー擬似尤度の偏りは\cref{thm:03-fixed}である。正しい遷移密度に近づける別の方法（シミュレーション）は第5章の予定。積分観測は\cref{ch:06}。固有関数展開の正本はPR6 第8章。推定関数の一般論はST1 第II巻。
+\end{linkbox}
+
+\section{演習}
+
+\begin{enshu}\label{enshu:04-A1}\Nan{A}（目安10分。道具：\cref{thm:04-lamperti}）\quad
+$\dd X=\kappa(m-X)\,\dd t+\gamma\sqrt X\,\dd W$（$2\kappa m\ge\gamma^2$、$X_0=x>0$）にランペルティ変換$Y=2\sqrt X/\gamma$を施し、$Y$のドリフトを書け。
+\end{enshu}
+
+\begin{enshu}\label{enshu:04-A2}\Nan{A}（目安10分。道具：\cref{prop:04-eigen}、PR4 定理7.7）\quad
+OU過程$\dd X=-\theta X\,\dd t+\sigma\,\dd W$（$\theta,\sigma>0$）で、$\varphi(x)=x$が\cref{prop:04-eigen}の仮定をみたすことを確かめ、恒等式を書け。
+\end{enshu}
+
+\begin{enshu}\label{enshu:04-B1}\Nan{B}（目安20分。道具：可積分条件）\quad
+次の2つの拡散行列について、$\sigma^{-1}$の各行が勾配になるかを判定せよ。(1) $\sigma=\mathrm{diag}(1+x_1^2,\,1)$。(2) $\sigma=\begin{pmatrix}1&0\\ x_1&1\end{pmatrix}$。
+\end{enshu}
+
+\begin{enshu}\label{enshu:04-B2}\Nan{B}（目安25分。道具：PR4 定理7.14）\quad
+CIR過程で、初期値が定数$x$のときの条件付き平均と条件付き分散を、PR4 定理7.14から導け。
+\end{enshu}
+
+\begin{enshu}\label{enshu:04-B3}\Nan{B}（目安25分。道具：\cref{thm:04-opt}）\quad
+1次元の母数で、$f(y,x;\theta)=y-m(x;\theta)$、$v(x)=\Var(X_\Delta\mid X_0=x)$とする。最適重みが$v^{-1}\partial_\theta m$に比例することを示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:04-C1}\Nan{C}（目安50分。10点。道具：定常分布、ゴダンベ情報量）\quad
+CIR過程で$m$は既知、$\kappa$だけ未知、初期値は定常とする。1次の推定関数で重みを定数にしたとき、感度が$0$になることを示せ。重み$w(x)=x-m$のときのゴダンベ情報量を、条件付き分散$v(x)$を使って書け。
+\end{enshu}
+
+\begin{enshu}\label{enshu:04-C2}\Nan{C}（目安50分。10点。道具：生成作用素）\quad
+ピアソン拡散で、$L$が次数$n$以下の多項式を次数$n$以下の多項式に写すことを示し、固有値の式\cref{eq:04-eval}を導け。固有値が重なるときに何が起こりうるかを述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:04-D1}\Nan{D}（数時間。道具：エルミート展開、計算機）\quad
+打ち切ったエルミート展開が負の値をとる例を、定義どおりの標準化$Z=(Y_\Delta-y_0)/\sqrt\Delta$で数値的に作れ。積分が$1$のままであることと、負の値を直したあとに積分が$1$からずれることを分けて記録せよ。既知の部分、未知の部分、達成の判定基準、最初の一手を述べよ。
+\end{enshu}
+
+% ===== ch04_ans.tex =====
+\section{演習の解答}
+
+\begin{kaitou}{enshu:04-A1}
+$F(x)=2\sqrt x/\gamma$、$F'=1/(\gamma\sqrt x)=1/\sigma(x)$。\cref{thm:04-lamperti}より$\mu_Y=b/\sigma-\sigma'/2$。$\sigma'=\gamma/(2\sqrt x)$なので$\sigma'/2=\gamma/(4\sqrt x)$。$x=(\gamma y/2)^2$を入れると
+\[
+\mu_Y(y)=\frac{4\kappa m-\gamma^2}{2\gamma^2 y}-\frac{\kappa y}2.
+\]
+$2\kappa m\ge\gamma^2$より過程は$0$に着かず、(H1)の$\sigma>0$が$(0,\infty)$で成り立つ。
+\end{kaitou}
+
+\begin{kaitou}{enshu:04-A2}
+オルンシュタイン・ウーレンベック（OU）過程である。$L\varphi=-\theta x=-\theta\varphi$なので$\lambda=\theta$。定常分布は$\Normal(0,\sigma^2/(2\theta))$で、$\int(\varphi')^2\sigma^2\,\dd\mu=\sigma^2<\infty$、$\varphi\in L^1(\mu)$。よって\cref{prop:04-eigen}より$\mu$-a.e.\ で$\E[X_\Delta\mid X_0=x]=e^{-\theta\Delta}x$。PR4 定理7.7より、この等式はすべての$x$で成り立つ。
+\end{kaitou}
+
+\begin{kaitou}{enshu:04-B1}
+(1) $\sigma^{-1}=\mathrm{diag}(1/(1+x_1^2),\,1)$。第1行$(1/(1+x_1^2),0)$は$\arctan x_1$の勾配、第2行$(0,1)$は$x_2$の勾配なので、可積分条件は成り立つ。
+(2) $\sigma^{-1}=\begin{pmatrix}1&0\\ -x_1&1\end{pmatrix}$。第2行$(-x_1,1)$について$\partial_{x_2}(-x_1)=0$、$\partial_{x_1}(1)=0$で、これは一致する。第1行は$(1,0)$で勾配である。この行列では可積分条件は成り立つ。破れる例は本文の$\begin{pmatrix}1&0\\ x_2&1\end{pmatrix}$である。
+\end{kaitou}
+
+\begin{kaitou}{enshu:04-B2}
+コックス・インガーソル・ロス（CIR）過程である。PR4 定理7.14で$\xi=x$（定数）とすると、(H3)の$\E\xi^2<\infty$は成り立つ。条件付き平均は$m+(x-m)e^{-\kappa\Delta}$。分散の式で$\Var\xi=0$、$\E\xi=x$とすると
+\[
+\Var(X_\Delta\mid X_0=x)=\frac{m\gamma^2}{2\kappa}(1-e^{-2\kappa\Delta})+\frac{\gamma^2(x-m)}\kappa(e^{-\kappa\Delta}-e^{-2\kappa\Delta}).
+\]
+整理すると$\frac{x\gamma^2}\kappa(e^{-\kappa\Delta}-e^{-2\kappa\Delta})+\frac{m\gamma^2}{2\kappa}(1-e^{-\kappa\Delta})^2$になる。
+\end{kaitou}
+
+\begin{kaitou}{enshu:04-B3}
+感度は$s(x)=\E[\partial_\theta f\mid X_0=x]=-\partial_\theta m(x;\theta_0)$。\cref{thm:04-opt}より最適重みは$s/v$の定数倍、すなわち$-v^{-1}\partial_\theta m$の定数倍である。符号は推定方程式の両辺に掛かるだけなので、重みは$v^{-1}\partial_\theta m$に比例するといってよい。
+\end{kaitou}
+
+\begin{kaitou}{enshu:04-C1}
+定数重みの推定関数は$g=X_\Delta-m-e^{-\kappa\Delta}(X_0-m)$。定常分布のもとで$\E[X_0-m]=0$なので
+\[
+\partial_\kappa\E[g]=\Delta e^{-\kappa\Delta}\E[X_0-m]=0.
+\]
+重み$w(x)=x-m$では、感度は$A=\E[(X_0-m)\partial_\kappa g]=\Delta e^{-\kappa\Delta}\E[(X_0-m)^2]$。分散は$B=\E[(X_0-m)^2 v(X_0)]$ではなく、推定関数そのものの2次モーメント$B=\E\bigl[(X_0-m)^2\bigl((X_\Delta-m)-e^{-\kappa\Delta}(X_0-m)\bigr)^2\bigr]$である。ゴダンベ情報量は$A^2/B$、漸近分散は$B/A^2$である。$v(x)$は本文の条件付き分散の式を使う。
+
+\textbf{採点基準（10点）}：定常平均が$0$であること2、定数重みの感度が$0$であること3、重み$x-m$の$A$2、分散$B$2、漸近分散の形1。
+\end{kaitou}
+
+\begin{kaitou}{enshu:04-C2}
+$f$が次数$n$以下なら$f'$は$n-1$以下、$f''$は$n-2$以下。$b$が1次、$a$が2次以下なので$bf'$も$af''$も次数$n$以下。よって$L$は$\mathcal P_n$を保つ。$x^n$の像の最高次係数は$c_n=nb_1+\frac12 n(n-1)a_2$。$c_k\neq c_n$（$k<n$）なら、$L+c_n$の三角型行列の対角は$k<n$で$0$でなく、$k=n$で$0$なので、先頭係数$1$の$n$次固有多項式がただ1つあり、固有値は$-c_n$である。$c_k=c_n$となる$k<n$があると、対角に$0$がもう1つ出て、その次数の固有多項式が無いことがある。本文の$b=1-x$、$a=1+2x^2$がその例である。
+
+\textbf{採点基準（10点）}：次数が上がらないこと3、最高次係数と固有値3、対角と一意性2、重根の場合2。
+\end{kaitou}
+
+\Needspace{12\baselineskip}
+\begin{kaitou}{enshu:04-D1}
+\textbf{既知の部分。}定義どおりの標準化では、OU過程でも$Z$の分散は$1$より小さく、係数$\eta_j$（$j\ge1$）は一般に$0$ではない。有限項の和は多項式と正規密度の積なので、多項式が負になる区間で近似密度が負になりうる。$\eta_0=1$なら、打ち切っても積分は$1$である。
+
+\textbf{未知の部分。}どの係数・どの$\Delta$・何項で負の領域の測度がどれだけか、尤度の最大化にどう影響するかは、この教材では一般には確かめていない。
+
+\textbf{達成の判定基準。}(a) OU以外の過程で、項数$J$と$\Delta$を決めて近似密度を描く。(b) 負になる区間があることを数値で示す。(c) 打ち切っただけの積分が$1$であることと、負の値を$0$に直したあとの積分が$1$からずれることを、別々に記録する。
+
+\textbf{最初の一手。}CIR過程を$Y=2\sqrt X/\gamma$に直し、$Z=(Y_\Delta-y_0)/\sqrt\Delta$で$J=2$と$J=4$の打ち切り密度を格子上で計算する。係数は条件付き期待値をモンテカルロで近似してよい。負の最小値、打ち切り密度の積分、負の部分を$0$にしたあとの積分を表にする。
 \end{kaitou}
 
 % ===== ch06.tex =====
@@ -8388,6 +9065,12 @@ r_j=\bar\rho\Bigl(1+\frac{j-1}s\Bigr)\frac{\alpha+j-1}{c+j-1}.
 \bibitem{leewhitmore2006} M.-L. T. Lee, G. A. Whitmore, Threshold regression for survival analysis: modeling event times by a stochastic process reaching a boundary, \emph{Statist. Sci.}, 21(4), 501--513, 2006.
 \bibitem{gillespie1977} D. T. Gillespie, Exact stochastic simulation of coupled chemical reactions, \emph{J. Phys. Chem.}, 81(25), 2340--2361, 1977.
 \bibitem{peccoud1995} J. Peccoud, B. Ycart, Markovian modeling of gene-product synthesis, \emph{Theor. Popul. Biol.}, 48(2), 222--234, 1995.
+\bibitem{aitsahalia2002} Y. A\"{\i}t-Sahalia, Maximum likelihood estimation of discretely sampled diffusions: a closed-form approximation approach, \emph{Econometrica}, 70(1), 223--262, 2002.
+\bibitem{bibby1995} B. M. Bibby, M. S\o rensen, Martingale estimation functions for discretely observed diffusion processes, \emph{Bernoulli}, 1(1-2), 17--39, 1995.
+\bibitem{kesslersorensen1999} M. Kessler, M. S\o rensen, Estimating equations based on eigenfunctions for a discretely observed diffusion process, \emph{Bernoulli}, 5(2), 299--314, 1999.
+\bibitem{forman2008} J. L. Forman, M. S\o rensen, The Pearson diffusions: a class of statistically tractable diffusion processes, \emph{Scand. J. Statist.}, 35(3), 438--465, 2008.
+\bibitem{iacus2008} S. M. Iacus, \emph{Simulation and Inference for Stochastic Differential Equations: With R Examples}, Springer, 2008.
+\bibitem{kesslerlindner2012} M. Kessler, A. Lindner, M. S\o rensen (eds.), \emph{Statistical Methods for Stochastic Differential Equations}, CRC Press, 2012.
 \end{thebibliography}
 
 \end{document}

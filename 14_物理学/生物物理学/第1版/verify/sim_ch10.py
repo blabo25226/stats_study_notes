@@ -147,22 +147,24 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
+plt.rcParams.update({"font.family": "Yu Gothic", "pdf.fonttype": 42, "axes.unicode_minus": False})
+
 fig, ax = plt.subplots(1, 3, figsize=(10, 2.7))
 ms = np.arange(1, 24)
-ax[0].plot(ms, omega(ms), "k-", lw=1, label="linear theory")
-ax[0].plot(list(rates), [np.mean(v) for v in rates.values()], "o", ms=4, label="measured")
-ax[0].set_xlabel("mode m")
-ax[0].set_ylabel("growth rate")
-ax[0].legend(fontsize=7)
+ax[0].plot(ms, omega(ms), "k-", lw=1, label="線形理論")
+ax[0].plot(list(rates), [np.mean(v) for v in rates.values()], "o", ms=4, label="数値実験")
+ax[0].set_xlabel("モード番号 $m$")
+ax[0].set_ylabel(r"伸びる速さ $\omega$（無次元）")
 for t, ls in ((20, ":"), (100, "--"), (1000, "-")):
     ax[1].plot(x, snap[t], ls, lw=1, label=f"t={t}")
-ax[1].set_xlabel("x")
-ax[1].set_ylabel("u")
-ax[1].legend(fontsize=7)
+ax[1].set_xlabel("位置 $x$（無次元）")
+ax[1].set_ylabel("濃度の量 $u$")
 h = np.array(hist)
 ax[2].semilogx(h[:, 0], h[:, 1], "k-", lw=1)
-ax[2].set_xlabel("t")
-ax[2].set_ylabel("free energy F")
+ax[2].set_xlabel("時刻 $t$（無次元）")
+ax[2].set_ylabel(r"自由エネルギー $\mathcal{F}$")
+for a_, n_ in ((ax[0], 2), (ax[1], 3)):
+    a_.legend(fontsize=7, loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=n_, frameon=False)
 fig.tight_layout()
 out = pathlib.Path(__file__).resolve().parent.parent / "figs" / "ch10_ch.pdf"
 fig.savefig(out, metadata={"CreationDate": None})

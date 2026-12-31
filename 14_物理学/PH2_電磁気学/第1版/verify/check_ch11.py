@@ -70,19 +70,40 @@ surf_part = (np.einsum("ij,ij->i", np.cross(Mf(circ), nout), nu)).sum() * a * 2 
 close(vol_part + surf_part, 0, 1e-10, "cross section")
 assert abs(vol_part) > 0.1          # 打ち消しが自明でないこと
 
-# 定理11.split：B = mu0(H + M)。外の点と中の点（中は数値積分の精度の範囲）
-for r0 in ([1.8, 0.3, -0.5], [0.4, 0.2, -0.3]):
+# 定理11.split：B = mu0(H + M)。外の点と中の点（非一様な M）。
+# B は束縛電流（定理11(a) の形）のビオ・サバール、H は磁荷 -div M = -x と M.n の積分。
+# 中の点では、その点を原点にした球座標で体積積分し、特異性を消す。
+assert sp.expand(sum(sp.diff(Ms_[i], v) for i, v in enumerate((x, y, z)))) == x
+gc, gw = np.polynomial.legendre.leggauss(60)
+gph = 2 * PI * np.arange(120) / 120
+CC, PP = np.meshgrid(gc, gph, indexing="ij")
+om_ = np.stack([np.sqrt(1 - CC ** 2) * np.cos(PP), np.sqrt(1 - CC ** 2) * np.sin(PP), CC], -1).reshape(-1, 3)
+om_w = (gw[:, None] * np.ones((1, 120)) * 2 * PI / 120).ravel()
+sn, sww = np.polynomial.legendre.leggauss(30)
+for r0 in ([1.8, 0.3, -0.5], [0.4, 0.2, -0.3], [-0.1, 0.5, 0.2]):
     r0 = np.array(r0)
-    if np.linalg.norm(r0) > 1:
-        # B = mu0/4pi int [3(M.rhat)rhat - M]/s^3 と H = -grad psi を同じ点で
-        d = r0 - pts
-        s = np.linalg.norm(d, axis=1)
-        M = Mf(pts)
-        Bd = (((3 * (M * d).sum(1) / s ** 2)[:, None] * d - M) / s[:, None] ** 3 * vw[:, None]).sum(0) / (4 * PI)
-        psi = lambda p: ((Mf(pts) * (p - pts)).sum(1) / np.linalg.norm(p - pts, axis=1) ** 3 * vw).sum() / (4 * PI)
-        h = 1e-4
-        H = -np.array([(psi(r0 + h * e) - psi(r0 - h * e)) / (2 * h) for e in np.eye(3)])
-        close(Bd, H, 1e-6, "B=H outside")
+    n_ = om_                                   # 単位球面の点と重み
+    d = r0 - n_
+    s3 = np.linalg.norm(d, axis=1)[:, None] ** 3
+    Bs = (np.cross(np.cross(Mf(n_), n_), d) / s3 * om_w[:, None]).sum(0)
+    Hs = ((Mf(n_) * n_).sum(1)[:, None] * d / s3 * om_w[:, None]).sum(0)
+    if np.linalg.norm(r0) < 1:
+        b_ = om_ @ r0
+        L_ = -b_ + np.sqrt(b_ ** 2 + 1 - r0 @ r0)          # 方向ごとの球面までの距離
+        S_ = L_[:, None] * (sn + 1) / 2
+        WW = om_w[:, None] * L_[:, None] * sww / 2            # d^3r' = s^2 ds dOmega、d/s^3 = -om/s^2
+        P = (r0 + S_[..., None] * om_[:, None, :]).reshape(-1, 3)
+        dirw = (-om_[:, None, :] * WW[..., None]).reshape(-1, 3)
+    else:
+        dd = r0 - pts
+        P = pts
+        dirw = dd / np.linalg.norm(dd, axis=1)[:, None] ** 3 * vw[:, None]
+    Bv = np.cross(curlM(P), dirw).sum(0)
+    Hv = ((-P[:, 0])[:, None] * dirw).sum(0)
+    B_ = (Bs + Bv) / (4 * PI)
+    H_ = (Hs + Hv) / (4 * PI)
+    Min = Mf(r0[None, :])[0] if np.linalg.norm(r0) < 1 else 0 * r0
+    close(B_, H_ + Min, 1e-6, f"B=H+M {r0}")
 
 # 一様に磁化した球：面電流のビオ・サバール積分 = 2/3 M、磁荷の H = -M/3
 M0 = np.array([0, 0, 1.0])
@@ -141,7 +162,6 @@ for mu, q in [(1000, 0.9), (5.0, 0.5), (0.3, 0.7), (1.0, 0.4)]:
 shell = 9000 / (2001 * 1002 - 2 * 0.729 * 999 ** 2)
 assert abs(shell - 0.0164) < 5e-5 and abs(1 / shell - 61) < 0.5
 close(4000 / (1001 ** 2 - 0.81 * 999 ** 2), 0.0207, 1e-4, "cyl number")
-assert 9 * 0 == 0
 
 # 小さな球への力：面の束縛電流にかかる力の和と、3V/(2 mu0) alpha grad|B|^2（線形な場の中の一様磁化球）
 m0 = np.array([0.2, -0.1, 0.5])
@@ -272,5 +292,35 @@ mm = M_ * Vb
 outer = 0.5 * quad(lambda r: (mm / (4 * PI)) ** 2 * 8 * PI / r ** 4, R_, np.inf)[0]   # int |H|^2 dOmega r^2 = 8 pi m^2/(4pi)^2 r^-4
 close(inner + outer, M_ ** 2 * Vb / 6, 1e-8, "C2")
 close(outer, M_ ** 2 * Vb / 9, 1e-8)
+
+# 線形な小球のエネルギー：W-W0 = mu0 V(-M He + M^2/6 + M^2/(2 chi)) の最小化（11.3 節の収支）
+M_s, He_s, chi_s, V_s, mu0_s = sp.symbols("M He chi V mu0", positive=True)
+W_ = mu0_s * V_s * (-M_s * He_s + M_s ** 2 / 6 + M_s ** 2 / (2 * chi_s))
+Mstar = sp.solve(sp.diff(W_, M_s), M_s)[0]
+assert sp.simplify(Mstar - 3 * chi_s * He_s / (chi_s + 3)) == 0
+assert sp.simplify(W_.subs(M_s, Mstar) + mu0_s * V_s * Mstar * He_s / 2) == 0
+assert sp.simplify(W_.subs(M_s, Mstar) + sp.Rational(3, 2) * V_s * chi_s / (chi_s + 3) * mu0_s * He_s ** 2) == 0
+
+# -dH/dB = q/2 r x v（A = B x r/2）
+Bv_ = sp.Matrix(sp.symbols("b1:4"))
+pv_ = sp.Matrix(sp.symbols("p1:4"))
+rv_ = sp.Matrix([x, y, z])
+q_, m_ = sp.symbols("q m", positive=True)
+vv_ = (pv_ - q_ * Bv_.cross(rv_) / 2) / m_
+Hb = m_ * vv_.dot(vv_) / 2
+assert sp.simplify(sp.Matrix([-sp.diff(Hb, b) for b in Bv_]) - q_ / 2 * rv_.cross(vv_)) == sp.zeros(3, 1)
+
+# 数値実験(B)の行列：本文の式と同じ。等方なばねでは温度が違っても <L>=0
+from scipy.linalg import solve_continuous_lyapunov
+for kx_, ky_, Tx_, Ty_, val in [(1, 2, 1, 3, -0.47), (1, 2, 1, 1, 0.0), (1.5, 1.5, 1, 3, 0.0)]:
+    Am = np.array([[0, 0, 1, 0], [0, 0, 0, 1], [-kx_, 0, -0.5, 1], [0, -ky_, -1, -0.5]], float)
+    Sg = solve_continuous_lyapunov(Am, -np.diag([0, 0, Tx_, Ty_]))
+    assert abs(Sg[0, 3] - Sg[1, 2] - val) < 5e-3, (kx_, ky_, Tx_, Ty_, Sg[0, 3] - Sg[1, 2])
+
+# プライザッハの面積：素子1個は 2(a-b)、一様な密度 p0 で 8 p0 Hm^3/3
+h_ = 0.7
+close(2 * quad(lambda d_: (2 * h_ - d_) * d_, 0, 2 * h_)[0], 8 * h_ ** 3 / 3, 1e-10, "preisach")
+assert abs(2700 * V * 9.8 - 3.4e-3) < 1e-4          # 同じ体積のアルミニウムの重さ
+assert abs(1001 ** 2 - 0.81 * 999 ** 2 - 193620) < 0.5 and abs(6e5 / 4.2e6 - 0.14) < 0.005
 
 print("check_ch11: all assertions passed")

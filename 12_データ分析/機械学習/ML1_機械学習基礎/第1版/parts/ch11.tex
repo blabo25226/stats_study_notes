@@ -1,0 +1,469 @@
+\setcounter{chapter}{10}
+\chapter{勾配ブースティング}\label{ch:11}
+
+\begin{goalbox}
+\begin{enumerate}
+\item 残差に小さい木を当てはめて足す計算を手で行い、それが「当てはめ値のベクトルの上の降下」であることを、訓練損失が下がる条件とともに証明できる。
+\item AdaBoost の重みの更新を指数損失の段ごとの最小化から導き、訓練誤差の上界$\prod2\sqrt{\varepsilon_m(1-\varepsilon_m)}$を証明できる。その上界が新しいデータについて何も言わないことを例で示せる。
+\item 2次近似と葉の罰則のもとで、葉の値と分割の利得を導き、近似の目的関数と本当の損失の違いを説明できる。
+\item 縮小率、段数、早期停止の関係と、ラベルの雑音がある場合の過学習を説明できる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad 第1章（リスク、経験リスク）、第4章（代理損失と母集団の最小点）、第5章（降下補題）、第6章（リーク、評価用データ）、第10章（回帰木、葉の定数、分割の減り方）。コックスの部分尤度（SV1 第8・9章）は、演習の最後の問題だけで使う。
+
+\noindent\textbf{証明なしに使う事実}\quad
+\begin{enumerate}[label=(K\arabic*),leftmargin=*]
+\item 第4章の条件ごとの分解（\cref{lem:04-cond}）と母集団の最小点（\cref{thm:04-min}）。
+\item 第5章の降下補題（\cref{lem:05-desc}）。
+\item 第10章の葉の定数と分割の効果（\cref{thm:10-leaf}）。
+\item 第6章の、選ぶと楽観的になること（\cref{thm:06-max}）と取っておいた評価用データ（\cref{prop:06-test}）。
+\item テイラーの定理（2回微分可能な1変数関数の、ラグランジュの剰余つきの形）。
+\end{enumerate}
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{この章の記号}\label{tab:11-symbols}
+\begin{tabular}{L{42mm}L{110mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$\ell(y,a)$ & 予測の値$a$の損失（第1章と同じ。対数尤度ではない） \\
+$\bm F=(F_1,\dots,F_n)$ & 学習の点での当てはめ値のベクトル。$F_i=F(x_i)$ \\
+$\mathcal L(\bm F)=\sum_i\ell(y_i,F_i)$ & 訓練損失の\textbf{和}（$n$で割らない。$R_n=\mathcal L/n$） \\
+$\bm r=-\nabla\mathcal L(\bm F)$ & 擬似残差（負の勾配） \\
+$F_m$、$h_m$、$\nu$、$M$ & $m$段目の当てはめの式、足す関数（木）、縮小率、段数。$F_m=F_{m-1}+\nu h_m$ \\
+$g_i$、$c_i$ & $\ell(y_i,a)$の$a=F_i$での1階・2階の導関数（$g_i=-r_i$） \\
+$A_k$、$I_k$、$w_k$、$\abs T$ & 葉の領域、葉に入る点の番号の集合、葉の値、葉の数（$k=1,\dots,\abs T$） \\
+$G_k$、$H_k$ & $\sum_{i\in I_k}g_i$と$\sum_{i\in I_k}c_i$。この章の$H$は第2章の射影の行列ではない \\
+$\lambda$、$\gamma$ & 葉の値の2乗の罰則の係数、葉1枚あたりの罰則 \\
+$u_{mi}$、$\varepsilon_m$、$\alpha_m$、$Z_m$ & AdaBoost の$m$段目の点$i$の重み（和は1）、重みつき誤り率、係数、正規化の定数 \\
+$\gamma_m=\frac12-\varepsilon_m$ & 当てずっぽうからの余裕（添字$m$があるのはこちら。葉の罰則$\gamma$とは別） \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\section{弱い予測を足していく}\label{sec:11-why}
+
+この章の最初の問いは、こうである。\textbf{弱い予測を順に足していくと、なぜ強い予測になるのか。足しすぎると何が起こるのか。}
+
+第10章では、深い木をたくさん作って平均し、分散を減らした。ここでは逆に、ごく浅い木を\textbf{順に}作る。$m$本目の木は、それまでの和がまだ説明できていない部分を当てる。次の5点で計算してみる。$x$は1つで、$y$を予測する。
+
+\begin{center}\small
+\begin{tabular}{cccccc}
+\toprule
+$x$ & 1 & 2 & 3 & 4 & 5 \\
+$y$ & 2 & 4 & 3 & 9 & 7 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+出発点は全体の平均$F_0=5$で、二乗誤差の和は$34$である。まだ説明できていない量は残差$r_i=y_i-F_0(x_i)$で、$(-3,-1,-2,4,2)$となる。これに、1回だけ分割する回帰木（切り株、stump）を当てはめる。区切り$1.5,2.5,3.5,4.5$の減り方は、\cref{eq:10-gain}より順に$\frac{45}4,\ \frac{40}3,\ 30,\ 5$で、$3.5$が最大である。左の残差の平均は$-2$、右は$3$だから、これが1本目の木$h_1$で、$F_1=F_0+h_1$は$(3,3,3,8,8)$になり、誤差の和は$4$に減る。
+
+2本目では残差を作り直す。$(-1,1,0,1,-1)$で、区切りの減り方は$\frac54,0,0,\frac54$となる。同点は小さい区切りを選ぶと決めて$1.5$で分けると、左は$-1$、右の平均は$\frac14$なので、$F_2=(2,\ \frac{13}4,\ \frac{13}4,\ \frac{33}4,\ \frac{33}4)$で、誤差の和は$4-\frac54=\frac{11}4$である。1本目とは違う場所を分けた。\cref{fig:11-steps}に3つの段を示す。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=12mm,y=4.2mm,font=\footnotesize]
+\draw[->] (0.4,0) -- (5.8,0) node[right]{$x$};
+\draw[->] (0.4,0) -- (0.4,10.2) node[above]{$y$};
+\foreach \x in {1,...,5}{\node[below] at (\x,0){\x};}
+\foreach \y in {2,4,6,8}{\node[left] at (0.4,\y){\y};}
+\foreach \x/\y in {1/2,2/4,3/3,4/9,5/7}{\fill (\x,\y) circle (2pt);}
+\draw[gray,thick,dotted] (0.5,5) -- (5.5,5);
+\draw[bkblue,thick,densely dashed] (0.5,3) -- (3.5,3) -- (3.5,8) -- (5.5,8);
+\draw[bkred,thick] (0.5,2) -- (1.5,2) -- (1.5,3.25) -- (3.5,3.25) -- (3.5,8.25) -- (5.5,8.25);
+\node[anchor=west,gray] at (6.0,5){点線：$F_0$};
+\node[anchor=west,bkblue] at (6.0,7){破線：$F_1$};
+\node[anchor=west,bkred] at (6.0,8.6){実線：$F_2$};
+\end{tikzpicture}
+\caption{5点（黒丸）と、切り株を足していった当てはめの式。1本ごとに、残った誤差を小さくする。}\label{fig:11-steps}
+\end{figure}
+
+1本の切り株は、値を2つしか取れない弱い予測である。しかし足し合わせると、値の種類も区切りも増え、複雑な形が作れる。問題は、足すたびに訓練データへの当てはまりが良くなり、どこで止めるべきかが訓練誤差からは分からないことである（\cref{sec:11-stop}）。
+
+\noindent\textbf{なぜ強くなるのか}\quad 切り株は1つの変数しか見ないので、その和は$F(x)=\sum_jf_j(x_j)$という\textbf{加法モデル}（変数ごとの関数の和）になる。回帰の線形モデルと違い、各$f_j$は階段の形を自由に作れる。一方、$x_1$と$x_2$の組合せで初めて決まる効果（交互作用）は、切り株をいくら足しても表せない。深さ$d$の木は1本の中で高々$d$個の変数を使うので、その和は$d$個までの変数の組合せを表せる。バギングは、当てはまるが揺れる木を平均して分散を減らす方法だった。ブースティングは、単独では当てはまりの足りない式を足して、表せる形を広げながら残差を減らす方法である。
+
+\section{関数空間の降下}\label{sec:11-desc}
+
+\subsection*{何を足しているのか}
+
+二乗損失を$\ell(y,a)=\frac12(y-a)^2$と書くと、$-\partial\ell(y_i,a)/\partial a=y_i-a$である。よって上の手順は、当てはめ値$\bm F$を変数と見たときの、訓練損失$\mathcal L(\bm F)=\sum_i\ell(y_i,F_i)$の\textbf{負の勾配}に木を当てはめている。$\frac12$を付けずに$\ell=(y-a)^2$とすると負の勾配は$2(y_i-a)$で、向きは同じだが大きさが2倍になる。
+
+\begin{teigi}[勾配ブースティング]\label{def:11-gb}
+初期の式$F_0$（定数など）を決める。$m=1,\dots,M$で次を行う。(1) $r_{mi}=-\partial\ell(y_i,a)/\partial a\big|_{a=F_{m-1}(x_i)}$（\emphx{擬似残差}、pseudo-residual）を計算する。(2) 決めたクラス$\mathcal H$（浅い木など）から、$(x_i,r_{mi})$に二乗誤差で当てはまる$h_m$を選ぶ。(3) $F_m=F_{m-1}+\nu h_m$とする。$0<\nu\le1$を\emphx{縮小率}（shrinkage）という。この手順を\emphx{勾配ブースティング}（gradient boosting）という\cite{friedman2001}。
+\end{teigi}
+
+\noindent ここで\emphx{ブースティング}（boosting）とは、弱い予測を順に足して強い予測を作る方法の総称である。統計学の言葉では、基底の関数を1つずつ選んで足す、逐次的な当てはめにあたる。文献では、(2)で形を決めた後に、各段の歩幅や葉の値を元の損失を最小にするように選び直す\cite{friedman2001}。これは\cref{sec:11-newton}で扱う。
+
+母数の空間でなく、当てはめ値の空間で勾配を下るのが要点である。ただし、負の勾配$\bm r$そのものは足せない。点の外の$x$では値が決まらないからである。クラス$\mathcal H$の関数で近い方向を探して足す。このとき損失は下がるのか。
+
+\begin{teiri}[降下の条件]\label{thm:11-desc}
+$\bm F,\bm h\in\R^n$で、$\bm r=-\nabla\mathcal L(\bm F)$とする。次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $\mathcal L:\R^n\to\R$は$\bm F$で微分可能。
+\item $\langle\bm r-\bm h,\bm h\rangle=0$。
+\item $\bm h\ne\bm0$。
+\end{enumerate}
+このとき次が成り立つ。\ \Shoumei
+\begin{enumerate}[label=(\alph*)]
+\item $\nabla\mathcal L(\bm F)\transp\bm h=-\norm{\bm h}^2<0$で、ある$\nu_0>0$があって、すべての$0<\nu<\nu_0$で$\mathcal L(\bm F+\nu\bm h)<\mathcal L(\bm F)$。
+\item さらに (H4)：$\mathcal L$がいたるところ微分可能で$L_s$-平滑（\cref{def:05-smooth}）なら、
+$\mathcal L(\bm F+\nu\bm h)\le\mathcal L(\bm F)-\nu\bigl(1-\frac{L_s\nu}2\bigr)\norm{\bm h}^2$。よって$0<\nu<2/L_s$のすべてで下がる。
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+(H2)より$\langle\bm r,\bm h\rangle=\norm{\bm h}^2$で、$\bm r=-\nabla\mathcal L(\bm F)$だから$\nabla\mathcal L(\bm F)\transp\bm h=-\norm{\bm h}^2$。(H3)よりこれは負である。(H1)より$\mathcal L(\bm F+\nu\bm h)=\mathcal L(\bm F)-\nu\norm{\bm h}^2+o(\nu)$（$\nu\to0$）。$\nu>0$が十分小さければ$\abs{o(\nu)}<\nu\norm{\bm h}^2$となり、(a)が出る。(b) (H4)のもとで\cref{lem:05-desc}を$x=\bm F$、$y=\bm F+\nu\bm h$に使うと
+\[
+\mathcal L(\bm F+\nu\bm h)\le\mathcal L(\bm F)+\nu\,\nabla\mathcal L(\bm F)\transp\bm h+\frac{L_s}2\nu^2\norm{\bm h}^2 .
+\]
+第2項に上の式を代入すればよい。
+\end{proof}
+
+\noindent 仮定(H2)は、次の2つの場合に成り立つ。
+\begin{enumerate}[label=(\roman*),leftmargin=*]
+\item クラスの当てはめ値の集合$V=\{(h(x_1),\dots,h(x_n)):h\in\mathcal H\}$が定数倍で閉じていて（$\bm v\in V$、$s\in\R$なら$s\bm v\in V$）、$\bm h$が$V$の中で$\norm{\bm r-\bm h}^2$を最小にする場合。$s\mapsto\norm{\bm r-s\bm h}^2$が$s=1$で最小だから、微分して$\langle\bm r-\bm h,\bm h\rangle=0$。
+\item $\bm h$が、点の番号の\textbf{何らかの}分割の各組で$\bm r$の平均をとったものの場合。各組の中で$\sum(r_i-\bar r)\bar r=0$である。分割の選び方は問わないので、貪欲に選んだ木でも、最良でない木でもよい。
+\end{enumerate}
+(i)で$\bm h=\bm0$となるのは、$V$のすべての$\bm v$が$\langle\bm r,\bm v\rangle=0$を満たすときに限る。ある$\bm v$で$\langle\bm r,\bm v\rangle\ne0$なら、$s\bm v$（$s=\langle\bm r,\bm v\rangle/\norm{\bm v}^2$）は$\norm{\bm r}^2$より小さい値を与え、逆にすべて直交なら$\norm{\bm r-\bm v}^2=\norm{\bm r}^2+\norm{\bm v}^2$だからである。したがって降下が止まるのは$\bm r=\bm0$のときとは限らず、クラスが残りの方向を捉えられないときにも止まる。深さや葉の数を決めた回帰木の$V$は、分け方が有限通りで、各分け方では葉の値を自由に選べる部分空間なので、有限個の部分空間の和集合である。定数倍で閉じ、(i)の最小も存在する。
+
+\begin{rei}[二乗損失の降下の量]\label{ex:11-l2}
+$\ell=\frac12(y-a)^2$では$\mathcal L(\bm F)=\frac12\norm{\bm y-\bm F}^2$、$\bm r=\bm y-\bm F$で、(H4)は$L_s=1$で成り立つ。(H2)より
+\[
+\mathcal L(\bm F+\nu\bm h)=\frac12\norm{\bm r-\nu\bm h}^2=\mathcal L(\bm F)-\frac{\nu(2-\nu)}2\norm{\bm h}^2
+\]
+と、\cref{thm:11-desc}(b)の上界が等式になる。分割の形では$\norm{\bm h}^2$は\cref{eq:10-gain}の$\Delta$（残差の平均が0のとき）で、誤差の\textbf{和}は$\nu(2-\nu)\Delta$だけ減る。上の5点を$\nu=\frac12$でやり直すと、1本目は$\Delta=30$で和は$34-\frac34\cdot30=\frac{23}2$、当てはめ値は$(4,4,4,\frac{13}2,\frac{13}2)$。2本目も$3.5$で分けて$\Delta=\frac{15}2$で、和は$\frac{47}8$、当てはめ値は$(\frac72,\frac72,\frac72,\frac{29}4,\frac{29}4)$になる。
+\end{rei}
+
+\noindent\textbf{仮定を外すと}\quad (H2)だけを外す：$n=2$、二乗損失で$\bm y=(1,0)$、$\bm F=\bm0$なら$\bm r=(1,0)$。$V=\{(-1,0)\}$の「最良の当てはめ」$\bm h=(-1,0)$では$\langle\bm r-\bm h,\bm h\rangle=-2$で、$\nu>0$のどれでも損失は増える。(H1)と(H3)は成り立つ。(H1)だけを外す：絶対値の損失$\ell=\abs{y-a}$で$\bm y=(0,0,1)$、$\bm F=\bm0$とする。$\abs{y-a}$は$a=y$で微分できないので、そこでの勾配は$0$と決めて$\bm r=(0,0,1)$とする。定数を当てはめると$\bm h=(\frac13,\frac13,\frac13)$で(H2)(H3)は成り立つが、$\mathcal L(\nu\bm h)=1+\nu/3$（$0<\nu\le3$）は増える。$y=a$の点の勾配の決め方しだいで、こうなることがある。(H4)を外さなくても、$\nu\ge2/L_s$では下がるとは限らない（二乗損失で$\nu=3$なら増える）。
+
+\subsection*{損失を変えると、擬似残差と葉の値が変わる}
+
+同じ手順で損失だけを取り替えられるのが、この見方の利点である。代表的な損失を並べる（$p=1/(1+e^{-a})$）。
+\begin{center}\small
+\begin{tabular}{L{40mm}L{24mm}L{36mm}L{44mm}}
+\toprule
+損失$\ell(y,a)$ & 目的変数 & 擬似残差$-\partial_a\ell$ & 葉で損失の和を最小にする定数$w$ \\
+\midrule
+$\frac12(y-a)^2$ & 実数 & $y-a$ & $y_i-F_i$の平均 \\
+$\abs{y-a}$ & 実数 & $\mathrm{sign}(y-a)$ & $y_i-F_i$の中央値 \\
+$\log(1+e^a)-ya$ & $\{0,1\}$ & $y-p$ & 閉じた式はない \\
+$e^{-ya}$ & $\{-1,+1\}$ & $ye^{-ya}$ & $\frac12\log(W_+/W_-)$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+指数損失の行の$W_\pm$は、葉の中で$y_i=\pm1$の点の$e^{-y_iF_i}$の和（どちらも正のとき）で、和$W_+e^{-w}+W_-e^{w}$を$w$で微分して出る。
+
+絶対値の損失では、(2)の当てはめで葉の分け方を決めた後に、葉の値を「元の損失を最小にする定数」に取り直す（\cref{def:11-gb}の後で述べた方法）と、残差の\textbf{中央値}になる。たとえば葉の中の残差$y_i-F_i$が$(1,2,9)$なら、擬似残差は$(1,1,1)$で、その平均をそのまま足すと$w=1$、損失の和は$0+1+8=9$である。中央値$w=2$なら$1+0+7=8$で、こちらが小さい。大きな外れ値$9$は、擬似残差としては他の点と同じ$1$しか持たないので、木の形を引きずりにくい。二乗損失なら$y-a$の大きさがそのまま効く。
+
+\section{AdaBoost}\label{sec:11-ada}
+
+\subsection*{指数損失を段ごとに最小にする}
+
+ラベルを$y_i\in\{-1,+1\}$とし、弱い分類器$h:\mathcal X\to\{-1,+1\}$（当てずっぽうより少し良い程度でよい）を足して、$F=\sum\alpha_mh_m$の符号で判定する。損失は\emphx{指数損失}$\ell(y,a)=e^{-ya}$（第4章）で、$\mathcal L(\bm F)=\sum_ie^{-y_iF_i}$（和）。$F_{m-1}$に$\alpha h$を足すと
+\[
+\mathcal L(\bm F_{m-1}+\alpha\bm h)=\sum_iw_i\,e^{-\alpha y_ih(x_i)},\qquad w_i=e^{-y_iF_{m-1}(x_i)} .
+\]
+$u_{mi}=w_i/\sum_jw_j$を重みと呼び、$\varepsilon=\sum_{i:h(x_i)\ne y_i}u_{mi}$を重みつきの誤り率とする。$y_ih(x_i)$は正解なら$1$、誤りなら$-1$なので
+\begin{equation}\label{eq:11-ratio}
+\frac{\mathcal L(\bm F_{m-1}+\alpha\bm h)}{\mathcal L(\bm F_{m-1})}=(1-\varepsilon)e^{-\alpha}+\varepsilon e^{\alpha}.
+\end{equation}
+$0<\varepsilon<1$なら右辺は$\alpha$の狭義凸関数で、微分が$0$になる$\alpha=\frac12\log\frac{1-\varepsilon}\varepsilon$だけで最小値$2\sqrt{\varepsilon(1-\varepsilon)}$をとる。この値は$\varepsilon=\frac12$から離れるほど小さい。分類器の集まりが$-h$も含むなら$\varepsilon\le\frac12$にできるので、$h$は重みつき誤り率を最小にするように選べばよい。これが\emphx{AdaBoost}\cite{freund1997}である。なお、指数損失の負の勾配は$r_i=y_ie^{-y_iF_i}$で、$\langle\bm r,\bm h\rangle=\mathcal L(\bm F)(1-2\varepsilon)$。誤り率を下げることは、負の勾配との内積を大きくすることと同じで、\cref{sec:11-desc}の見方にも合う。
+
+\begin{teiri}[AdaBoost の訓練誤差]\label{thm:11-ada}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $y_i\in\{-1,+1\}$（$i=1,\dots,n$）。
+\item $u_{1i}=1/n$とし、各$m=1,\dots,M$で$h_m$は$\{-1,+1\}$に値をとり、$u_{mi}$で測った誤り率$\varepsilon_m$が$0<\varepsilon_m<1$。
+\item $\alpha_m=\frac12\log\frac{1-\varepsilon_m}{\varepsilon_m}$、$u_{m+1,i}=u_{mi}e^{-\alpha_my_ih_m(x_i)}/Z_m$（$Z_m$は和を1にする定数）。
+\end{enumerate}
+$F_M=\sum_{m\le M}\alpha_mh_m$、$\gamma_m=\frac12-\varepsilon_m$とすると、次が成り立つ。\ \Shoumei
+\begin{enumerate}[label=(\alph*)]
+\item $Z_m=2\sqrt{\varepsilon_m(1-\varepsilon_m)}$で、$\alpha_m$は$\alpha\mapsto\mathcal L(\bm F_{m-1}+\alpha\bm h_m)$のただ1つの最小点である。
+\item $\frac1n\sum_ie^{-y_iF_M(x_i)}=\prod_{m\le M}Z_m$。
+\item $\displaystyle\frac1n\#\{i:y_iF_M(x_i)\le0\}\le\prod_{m\le M}2\sqrt{\varepsilon_m(1-\varepsilon_m)}\le\exp\Bigl(-2\sum_{m\le M}\gamma_m^2\Bigr)$。
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+(a) (H1)(H2)より\cref{eq:11-ratio}が使え、$F_{m-1}$の重みは(b)の計算のとおり$u_{mi}$に比例する。(H2)の$0<\varepsilon_m<1$と(H3)の$\alpha_m$から、\cref{eq:11-ratio}の右辺は$\alpha_m$で最小値$2\sqrt{\varepsilon_m(1-\varepsilon_m)}$をとり、$Z_m=\sum_iu_{mi}e^{-\alpha_my_ih_m(x_i)}$は同じ式の右辺である。
+
+(b) (H3)の更新を$m=1$から$M$まで繰り返すと$u_{M+1,i}=\frac1n e^{-y_iF_M(x_i)}/\prod_{m\le M}Z_m$。$i$について加えると左辺は$1$になる。同じ式は$u_{mi}\propto e^{-y_iF_{m-1}(x_i)}$も示す。
+
+(c) $\ind\{yF\le0\}\le e^{-yF}$と(b)より左の不等号が出る。$2\sqrt{\varepsilon(1-\varepsilon)}=\sqrt{1-4\gamma^2}$で、$1-t\le e^{-t}$より$\sqrt{1-4\gamma^2}\le e^{-2\gamma^2}$。
+\end{proof}
+
+\noindent $\varepsilon_m<\frac12$なら$\alpha_m>0$、$\varepsilon_m>\frac12$なら$\alpha_m<0$（$-h_m$を正の係数で足すのと同じ）で、上の定理はどちらでも成り立つ。端の2つは別に扱う。$\varepsilon_m=0$では$h_m$が全部の学習の点を当てる（重みはすべて正）。\cref{eq:11-ratio}は$e^{-\alpha}$で、下限$0$に達する$\alpha$はないので、そこで止めて$h_m$だけを使う。訓練誤差は0である。$\varepsilon_m=\frac12$では$\alpha_m=0$で何も足されず、重みも変わらないので、同じ$h_m$が選ばれれば手順は進まない。
+
+\noindent\textbf{(H3)の$\alpha_m$を外すと}\quad 別の係数でも$\ind\{yF\le0\}\le e^{-yF}$は使えるが、右の上界は失われる。(H1)(H2)を満たす$\varepsilon=0.4$で$\alpha=3$と選ぶと、1段の比は$0.6e^{-3}+0.4e^3>8$で、1を超える。
+
+\begin{reidai}[4点の AdaBoost]\label{reidai:11-ada}
+$x=1,2,3,4$で$y=(+1,-1,+1,-1)$とする。分類器は、切り株「$x<t$なら$s$、そうでなければ$-s$」（$t\in\{1.5,2.5,3.5\}$、$s=\pm1$）とする。3段を計算せよ。
+
+\noindent\textbf{解}：重みは最初すべて$\frac14$。最良の切り株は、誤り率$\frac14$で$(t,s)=(1.5,+1)$と$(3.5,+1)$が同点である。小さい$t$を選ぶと、誤るのは$x=3$だけだから$\varepsilon_1=\frac14$、$\alpha_1=\frac12\log3$。更新は、当たった点を$1/(2(1-\varepsilon))$倍、外れた点を$1/(2\varepsilon)$倍すればよい（$e^{\mp\alpha}/Z$を計算するとこうなる）。$u_2=(\frac16,\frac16,\frac12,\frac16)$。次は$(3.5,+1)$で誤るのは$x=2$だけ、$\varepsilon_2=\frac16$、$\alpha_2=\frac12\log5$、$u_3=(\frac1{10},\frac12,\frac3{10},\frac1{10})$。3段目は$(2.5,-1)$で$x=1,4$を誤り、$\varepsilon_3=\frac15$、$\alpha_3=\log2$。$F_3=\sum\alpha_mh_m$は$x=1,\dots,4$で$\frac12\log\frac{15}4,\ \frac12\log\frac5{12},\ \frac12\log\frac{20}3,\ \frac12\log\frac4{15}$となり、符号は$y$と一致する。訓練誤差は1段目、2段目で$\frac14$、3段目で0。一方、上界$\prod Z_m=\frac{\sqrt3}2\cdot\frac{\sqrt5}3\cdot\frac45=\frac{2\sqrt{15}}{15}\approx0.516$は、訓練誤差よりずっと緩い。
+\end{reidai}
+
+\noindent 同じ例で、各点の\textbf{余裕}（マージン）$y_iF_3(x_i)/(\alpha_1+\alpha_2+\alpha_3)$を見る。$\alpha$の和は$\frac12\log60$なので、4点の余裕は$\log\frac{15}4,\ \log\frac{12}5,\ \log\frac{20}3,\ \log\frac{15}4$を$\log60$で割った値で、すべて正である。$x=2$の余裕が最も小さく、約$0.21$（付表より$\log_{10}$を引いて$\log_{10}2.4/\log_{10}60=0.3802/1.7782$）。重みつきの多数決で、この点は最も僅差で正しい側にいる。余裕は\cref{sec:11-stop}でもう一度使う。
+
+\subsection*{余裕が下から離れているという仮定}
+
+\begin{kei}[有限回で訓練誤差が0]\label{cor:11-zero}
+\cref{thm:11-ada}の(H1)〜(H3)に加え、ある$\gamma_0>0$があって、すべての$m$で$\varepsilon_m\le\frac12-\gamma_0$とする。このとき$M>\log n/(2\gamma_0^2)$なら訓練誤差は0である。\ \Shoumei
+\end{kei}
+\begin{proof}
+\cref{thm:11-ada}(c)と仮定より、訓練誤差は$\exp(-2M\gamma_0^2)$以下で、$M$がこの条件を満たせば$1/n$より小さい。訓練誤差は$1/n$の整数倍なので0である。
+\end{proof}
+
+この仮定はいつも満たせるわけではない。同じ$x$の3点にラベル$(+1,+1,-1)$があるとする。どの分類器も3点に同じ答えを返すから、定数$\pm1$だけを考えればよい。$\varepsilon_1=\frac13$（常に$+1$）で、重みは$(\frac14,\frac14,\frac12)$に変わる。すると$+1$も$-1$も誤り率がちょうど$\frac12$になり、2段目で$\gamma_2=0$である。訓練誤差は$\frac13$のまま残る。理由は\cref{eq:11-ratio}から分かる。この点の集まりでの経験的な$+1$の割合は$\frac23$で、定数の$F$で指数損失の和$2e^{-F}+e^{F}$を最小にするのは$F=\frac12\log2$、すなわち割合の対数オッズの半分である。AdaBoost は1段目で$\alpha_1=\frac12\log2$を足してちょうどこの最小点に着き、同じ分類器の方向にはもう下げる余地がない。$\gamma_2=0$は、使える分類器の張る方向で指数損失が最小になったことの表れである。$x$が異なっていても起こりうる。2変数の排他的論理和の4点（\cref{cex:10-xor}）では、切り株はどれも、最初から$\varepsilon=\frac12$である。深さ2の木なら誤りは0になるのに、切り株の足し算では表せないからである。
+
+\begin{meidai}[1変数の切り株の余裕]\label{prop:11-stump}
+次を仮定する。(H1) $x_1<\dots<x_n$（相異なる）。(H2) $y_i\in\{\pm1\}$、$u_i\ge0$、$\sum u_i=1$。(H3) 分類器の集まりは$\pm s_j$（$j=0,\dots,n$）。ここで$s_j(x)=+1$（$x>t_j$）、$-1$（$x\le t_j$）で、$t_0<x_1<t_1<\dots<t_{n-1}<x_n<t_n$。このとき、この集まりに誤り率が$\frac12-\frac1{2n}$以下のものがある。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$e_j=\sum_iu_iy_is_j(x_i)$とおく。(H1)より、$s_{j-1}$と$s_j$は$x_j$でだけ違う（$s_{j-1}(x_j)=1$、$s_j(x_j)=-1$）ので、$e_{j-1}-e_j=2u_jy_j$。よって$2u_j\le\abs{e_{j-1}}+\abs{e_j}$で、$\max_j\abs{e_j}\ge\max_ju_j$。(H2)より$\max_ju_j\ge1/n$である。(H3)より符号を選べば$e\ge1/n$の分類器があり、その誤り率は$(1-e)/2$だから主張が出る。
+\end{proof}
+
+\subsection*{訓練誤差の上界は、新しいデータについて何も言わない}
+
+\cref{prop:11-stump}と\cref{cor:11-zero}から、$x$が相異なる1変数のデータでは、ラベルが何であっても、誤り率最小の切り株を使う AdaBoost は$M>2n^2\log n$回で訓練誤差を0にする（途中で$\varepsilon_m=0$になれば、その$h_m$で0）。ラベルが$x$と無関係でもそうである。
+
+\begin{meidai}[無関係なラベル]\label{prop:11-noise}
+次を仮定する。(H1) 学習の$X_1,\dots,X_n$はa.s.に相異なる。(H2) 新しい1点の$Y$は$\{\pm1\}$を確率$\frac12$ずつでとり、$(X,D_n)$と独立。(H3) 学習の式$\hat c(x;D_n)\in\{\pm1\}$は$D_n$から作る可測な関数。このとき、$\Prob(\hat c(X;D_n)\ne Y)=\frac12$。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(H2)より$Y$は$\hat c(X;D_n)$と独立で、(H3)よりこれは確率変数である。$\Prob(\hat c\ne Y)=\Prob(\hat c=1)\Prob(Y=-1)+\Prob(\hat c=-1)\Prob(Y=1)=\frac12$。
+\end{proof}
+
+\noindent (H1)は訓練誤差が0になるために要る。前の3点の例のように同じ$x$に違うラベルがあると、0にできない。$X$が連続分布で$Y$が独立な標準的な場合を考えると、訓練誤差は0でも、新しい点の誤り率は$\frac12$である。訓練誤差の上界\cref{thm:11-ada}(c)は、学習の点の上の量についての恒等式と不等式で、新しい点については何も含まない。
+
+\section{指数損失が目指すもの}\label{sec:11-pop}
+
+訓練データを離れて、母集団でどの$F$が最良かを見る。$Y\in\{0,1\}$を$Z=2Y-1$と書き直し、$\eta(x)=\Prob(Y=1\mid X=x)$とする。\cref{lem:04-cond}より、可測な$F$の指数損失のリスクは$\E\,C_{\eta(X)}(F(X))$、$C_\eta(a)=\eta e^{-a}+(1-\eta)e^{a}$である。\cref{thm:04-min}より、$0<\eta<1$では$C_\eta$の最小点はただ1つ$\frac12\logit\eta$で、$\eta\in\{0,1\}$では最小点がない（$a\to\pm\infty$で下限0に近づく）。
+
+\begin{meidai}[指数損失の母集団の最小点]\label{prop:11-pop}
+(H1) $(X,Y)$で$Y\in\{0,1\}$、(H2) $0<\eta(X)<1$ a.s.とする。このとき$F^*(x)=\frac12\log\frac{\eta(x)}{1-\eta(x)}$は、可測な$F$の中で$\E\,e^{-ZF(X)}$を最小にし、最小値をとる$F$は$F^*$とa.s.に一致する。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(H1)より\cref{lem:04-cond}が使える。(H2)より a.s.に$C_{\eta(X)}(F(X))\ge2\sqrt{\eta(X)(1-\eta(X))}$で、等号は$F(X)=F^*(X)$のときに限る。期待値をとれば最小性が出る。最小値は$1$以下で有限だから、最小を達成する$F$では$\E[C_{\eta(X)}(F(X))-2\sqrt{\eta(1-\eta)}]=0$。非負な量の期待値が0なのでa.s.に0である。
+\end{proof}
+
+\noindent たとえば$\eta=0.8$なら$F^*=\frac12\log4=\log2\approx0.693$（付表より）で、重みは正解の側で$e^{-F^*}=\frac12$、外れる側で$e^{F^*}=2$になる。最小値は$2\sqrt{0.8\cdot0.2}=0.8$である。学習の点でも、同じ$x$に$+1$が4件、$-1$が1件あれば、定数の指数損失の和$4e^{-a}+e^{a}$は$a=\log2$で最小になり、経験的な割合を$\eta$に入れた式になる。母集団で最適な値は、重みの上で正負が釣り合う点である。
+
+\noindent つまり指数損失を母集団で最小にすると、$2F^*$が対数オッズになる。第4章で見たように、ロジスティック損失の最小点は対数オッズそのもので、符号はどちらも$\eta>\frac12$と一致する。AdaBoost を「指数損失で加法モデルを段ごとに当てはめる手順」と読む見方は\cite{friedman2000}による。(H2)が要るのは、たとえば$\eta\equiv1$なら下限$0$が達成されないからである。
+
+\section{2次近似と葉の罰則}\label{sec:11-newton}
+
+擬似残差に二乗誤差で木を当てはめる代わりに、元の損失を2次式で近似して、葉の値と分割を直接選ぶ方法がある。XGBoost\cite{chen2016}はこの型である。
+
+\subsection*{目的関数}
+
+今の当てはめ$\bm F$に、木$f(x)=\sum_kw_k\ind\{x\in A_k\}$を足す。目的関数は
+\[
+\sum_{i=1}^n\ell(y_i,F_i+f(x_i))+\gamma\abs T+\frac\lambda2\sum_kw_k^2
+\]
+である（損失は\textbf{和}、葉の値の罰則には$\frac12$が付く。初期の定数$F_0$には罰則をかけない）。$\ell(y_i,F_i+w)$を$w=0$の周りで2次まで展開した$\ell(y_i,F_i)+g_iw+\frac12c_iw^2$に置き換えると、木の形を固定したとき
+\begin{equation}\label{eq:11-Q}
+Q(\bm w)=\sum_i\ell(y_i,F_i)+\sum_{k=1}^{\abs T}\Bigl\{G_kw_k+\frac12(H_k+\lambda)w_k^2\Bigr\}+\gamma\abs T
+\end{equation}
+と、葉ごとに分かれた2次式になる。
+
+\begin{teiri}[葉の値と分割の利得]\label{thm:11-leaf}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $\ell(y_i,\cdot)$は$F_i$で2回微分可能で、$I_1,\dots,I_{\abs T}$は番号$\{1,\dots,n\}$を空でない組に分ける。
+\item すべての$k$で$H_k+\lambda>0$。
+\end{enumerate}
+このとき次が成り立つ。\ \Shoumei
+\begin{enumerate}[label=(\alph*)]
+\item $Q$の最小点はただ1つで、$w_k^*=-\dfrac{G_k}{H_k+\lambda}$。最小値は$\sum_i\ell(y_i,F_i)-\dfrac12\sum_k\dfrac{G_k^2}{H_k+\lambda}+\gamma\abs T$。
+\item 葉の1つを$L$と$R$に分け、$G=G_L+G_R$、$H=H_L+H_R$とする。$H_L+\lambda,H_R+\lambda,H+\lambda$がすべて正なら、最小値の下がる量（\emphx{利得}）は
+\begin{equation}\label{eq:11-gain}
+\mathrm{Gain}=\frac12\Bigl[\frac{G_L^2}{H_L+\lambda}+\frac{G_R^2}{H_R+\lambda}-\frac{G^2}{H+\lambda}\Bigr]-\gamma .
+\end{equation}
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+(a) (H1)より\cref{eq:11-Q}が定まる。$k$ごとに、(H2)より係数$\frac12(H_k+\lambda)$が正なので、平方完成
+\[
+G_kw+\frac12(H_k+\lambda)w^2=\frac{H_k+\lambda}2\Bigl(w+\frac{G_k}{H_k+\lambda}\Bigr)^2-\frac{G_k^2}{2(H_k+\lambda)}
+\]
+から出る。(b) 分ける前後の(a)の最小値の差をとる。分ける葉の寄与は前が$-\frac{G^2}{2(H+\lambda)}$、後が$-\frac{G_L^2}{2(H_L+\lambda)}-\frac{G_R^2}{2(H_R+\lambda)}$で、ほかの葉の寄与は変わらない。訓練損失の定数$\sum_i\ell(y_i,F_i)$も共通である。前から後を引き、葉が1枚増える分の$\gamma$を引くと\cref{eq:11-gain}になる。
+\end{proof}
+
+\noindent 利得が正のときだけ分割すれば、$\gamma$は「分割に要る最低限の改善」になる。$\lambda=0$で$H_L,H_R>0$なら、コーシー・シュワルツの不等式$(G_L+G_R)^2\le\bigl(\frac{G_L^2}{H_L}+\frac{G_R^2}{H_R}\bigr)(H_L+H_R)$より、$\gamma$を引く前の利得は非負である。$\lambda>0$では負にもなる（\cref{enshu:11-B4}）。二乗損失$\frac12(y-a)^2$（$g_i=-r_i$、$c_i=1$）で$\lambda=0$なら、葉の値は残差の平均で、利得は\cref{eq:10-gain}の$\Delta$の半分（$\gamma$を除く）になる。損失の$\frac12$がこの半分である。
+
+\noindent\textbf{(H2)を外すと}\quad (H1)は満たすが$H_k+\lambda>0$を外す例を2つ挙げる。絶対値の損失では、$a\ne y$の点で$g=\pm1$、$c=0$である。$\lambda=0$で$y>F_i$の点が1つの葉なら$G=-1$、$H=0$で、$Q(w)=\mathrm{定数}-w$となり下に有界でない。本当の損失$\abs{y-F_i-w}$は$w>y-F_i$で増えるので、2次近似が役に立たない。凸でない損失では$c<0$がありうる。$\ell(y,a)=\log\{1+(y-a)^2\}$は$\abs{y-a}>1$で$c<0$で、$\lambda=0$なら停留点$-G/H$は$Q$の\textbf{最大点}になる。$\lambda$を$-H$より大きくとれば(H2)は戻る。凸な損失（$c_i\ge0$）で$\lambda>0$なら、(H2)は自動的に満たされる。
+
+\begin{reidai}[利得の手計算]\label{reidai:11-gain}
+6点$x=1,\dots,6$でラベル$y=(0,0,1,0,1,1)$、$F_i=0$（確率$0.5$）とする。ロジスティック損失$\ell(y,a)=\log(1+e^a)-ya$、$\lambda=1$、$\gamma=0.2$で、最初の分割を選び、葉の値を求めよ。訓練損失は実際にいくら下がるか。
+
+\noindent\textbf{解}：$p=1/(1+e^{-a})$とおくと$g=p-y$、$c=p(1-p)$。$g=(\frac12,\frac12,-\frac12,\frac12,-\frac12,-\frac12)$、$c_i=\frac14$。全体は$G=0$。区切りの左側$G_L$は$\frac12,1,\frac12,1,\frac12$、$H_L$は$\frac14,\frac12,\frac34,1,\frac54$である。$\gamma$を引く前の値は、区切り$1.5,\dots,5.5$で$\frac7{45},\frac7{12},\frac17,\frac7{12},\frac7{45}$。最大は$2.5$と$4.5$の同点で、小さい方の$2.5$を選ぶ（$\gamma=0.2$を超えるので分割する）。$w_L=-1/(\frac12+1)=-\frac23$、$w_R=-(-1)/(1+1)=\frac12$。葉を分ける前の訓練損失は$6\log2\approx4.16$（付表より$\log 2=0.693$）。分けた後は、$y=0$の2点が$\log(1+e^{-2/3})$ずつ、残り4点は$\log(1+e^{1/2})-\frac y2$の和である。付表より$e^{0.67}\approx1.9542$、$e^{0.5}\approx1.6487$なので、$2\log1.5117+4\log2.6487-\frac32\approx3.22$（$\log$も付表による）。約$0.94$下がる。
+\end{reidai}
+
+\begin{reidai}[葉の値を2通りに決める]\label{reidai:11-leafval}
+\cref{reidai:11-gain}のデータで、勾配ブースティングの1段を、(a)擬似残差の葉の平均、(b)$\lambda=0$の$-G_k/H_k$、の2通りで計算し、訓練損失を比べよ。$\nu=1$とする。
+
+\noindent\textbf{解}：$F_0=0$の擬似残差は$r=y-\frac12=(-\frac12,-\frac12,\frac12,-\frac12,\frac12,\frac12)$で、二乗誤差の最良の区切りは$2.5$（$4.5$と同点で小さい方）である。(a)葉の平均は左$-\frac12$、右$\frac14$。(b)$G_L=1$、$H_L=\frac12$、$G_R=-1$、$H_R=1$だから、左$-2$、右$1$。(b)の値は(a)の$4$倍で、これは$c_i=\frac14$がすべて等しく、$-G_k/H_k=4\bar r_k$となるからである。訓練損失は、分割前が$6\log2\approx4.16$で、(a)は$2\log(1+e^{-0.5})+4\log(1+e^{0.25})-\frac34$、(b)は$2\log(1+e^{-2})+4\log(1+e)-3$となる。付表より$e^{0.5}=1.6487$、$e^{0.25}=1.2840$、$e^{2}=7.3891$、$e=2.7183$で、(a)は約$3.50$、(b)は約$2.51$（$\log$も付表による）。擬似残差の大きさは$-\ell'$にすぎないので、足す大きさは、そのまま使わず2階微分で決めるほうが進みが速い。ただし、後で見るとおり、速く進む値がいつも損失を下げるわけではない。
+\end{reidai}
+
+\noindent\textbf{利得が0でも先に良い分割がある}\quad \cref{cex:10-xor}の4点（$y$が排他的論理和）で二乗損失$\frac12(y-a)^2$、$F_i=\frac12$、$\lambda=0$とする。$g_i=\frac12-y_i=\pm\frac12$で、最初にどちらの変数で分けても左右の$G$は0になり、利得は$-\gamma$である。ところが$x_1$で分けた後、各子を$x_2$で分けると、子の利得は$\frac12\bigl(\frac14+\frac14\bigr)-\gamma=\frac14-\gamma$になる（子の点は2つで$g=\pm\frac12$、分けた葉は$H=1$、$G=\pm\frac12$）。2段まとめて見れば改善は$\frac12-3\gamma$で、$\gamma<\frac16$なら得である。「利得が正でなければ分けない」と根で決めると、この改善を失う。利得は1回の分割だけを見る貪欲な量である。
+
+\subsection*{ニュートン法とスコア法}
+
+$\lambda=0$では$w_k^*=-G_k/H_k$で、葉の中の損失$\varphi_k(w)=\sum_{i\in I_k}\ell(y_i,F_i+w)$に\textbf{ニュートン法を1回}行ったものである（\cref{prop:04-irls}と同じ形）。ロジスティック損失では、尤度から同じ式が出る。\textbf{確率モデル}：$Y_i$は独立にベルヌーイ分布に従い、葉の中では$\logit p_i(w)=F_i+w$。\textbf{確率関数}：$p_i^{y}(1-p_i)^{1-y}$（$y\in\{0,1\}$）。\textbf{尤度}：$L(w)=\prod_{i\in I_k}p_i(w)^{y_i}\{1-p_i(w)\}^{1-y_i}$。\textbf{対数尤度}は$-\varphi_k(w)$で、スコアは$\sum(y_i-p_i)=-G_k$、観測情報量は$\sum p_i(1-p_i)=H_k$である。観測情報量が$y_i$によらないので期待情報量と一致し、1回の更新は\textbf{スコア法}（フィッシャーのスコアリング）の1歩と読める。葉の中の全点が同じラベルだと最尤推定量はなく（$w\to\pm\infty$）、$\lambda>0$か縮小率が歩幅を抑える。
+
+\subsection*{近似の目的関数が下がっても、本当の損失が下がるとは限らない}
+
+2次式$Q$は$w=0$の近くでしか元の損失を近似しない。\textbf{例}：葉の2点のラベルが$1$と$0$で、今の確率がどちらも$p=\frac1{20}$（$F=-\log19$）とする。$g_1=p-1$、$g_2=p$で$G=2p-1=-0.9$、$H=2p(1-p)=0.095$だから、ニュートン法は$w=180/19\approx9.47$を返す。今の損失の和は$\log(400/19)\approx3.05$で、2次式は$Q(w)-Q(0)=-G^2/(2H)\approx-4.26$と下がると言う。しかし$\log 19<3$なので新しい$F$は$6$を超え、本当の損失の和は$y=0$の点だけで$\log(1+e^{F})>6$となり、増える。
+
+\noindent 同じ例で、歩幅を小さくすれば下がる。ニュートンの値に$\nu=0.1$を掛けた$w=0.947$では$F\approx-2.00$で、損失の和は約$2.25$に下がる。分母を2階微分の上界$\frac14$で作った$w=0.9/(2\cdot\frac14)=1.8$では$F\approx-1.14$で、約$1.70$になる（これらの$\log$と$\exp$の値は検算用のスクリプトで出した）。一般に次が言える。
+
+\begin{meidai}[本当の損失が下がる条件]\label{prop:11-true}
+\cref{thm:11-leaf}の葉の分け方$I_1,\dots,I_{\abs T}$について、$f$を葉$k$で値$w_k$をとる木とする。
+\begin{enumerate}[label=(\alph*)]
+\item (H1)$\ell(y_i,\cdot)$が$F_i$で2回微分可能、(H2)$H_k+\lambda>0$、(H3)ある$k$で$G_k\ne0$、なら、$w_k=-G_k/(H_k+\lambda)$の木$f$に対し、ある$\nu_0>0$があって$0<\nu<\nu_0$で$\mathcal L(\bm F+\nu\bm f)<\mathcal L(\bm F)$。
+\item (H4)$\ell(y_i,\cdot)$がいたるところ2回微分可能で$\partial^2_a\ell(y_i,a)\le C$（$C>0$）、(H5)$\lambda\ge0$で、$w_k=-G_k/(Cn_k+\lambda)$（$n_k=\abs{I_k}$）なら、
+\[
+\mathcal L(\bm F+\bm f)+\frac\lambda2\sum_kw_k^2\le\mathcal L(\bm F)-\frac12\sum_k\frac{G_k^2}{Cn_k+\lambda}.
+\]
+\end{enumerate}
+\Shoumei
+\end{meidai}
+\begin{proof}
+(a) (H1)より$\nu\mapsto\mathcal L(\bm F+\nu\bm f)$の$\nu=0$の微分は$\sum_ig_if(x_i)=-\sum_kG_k^2/(H_k+\lambda)$で、(H2)(H3)より負。(b) (H4)とテイラーの定理より、すべての$w$で$\ell(y_i,F_i+w)\le\ell(y_i,F_i)+g_iw+\frac C2w^2$。葉$k$の点について加えて$\frac\lambda2w^2$を足すと、左辺は右の2次式$G_kw+\frac12(Cn_k+\lambda)w^2$と定数の和以下で、$w=w_k$を代入する（(H5)より分母は正）。
+\end{proof}
+
+\noindent ロジスティック損失は$C=\frac14$で(H4)を満たすので、(b)の歩幅は本当の損失を必ず下げる（$G_k=0$の葉は下がらないだけで増えない）。指数損失やポアソンの損失では2階微分に上界がなく(H4)が成り立たないので、(b)は使えない（\cref{enshu:11-B1}の$u=3$が例である）。実際の手法は(a)の側、つまりニュートンの値に縮小率$\nu$を掛けて足すことが多い。(a)は「十分小さい$\nu$」の存在を言うだけで、どの$\nu$なら足りるかは言わない。
+
+\section{止め方と縮小率}\label{sec:11-stop}
+
+\subsection*{縮小率と段数の引き換え}
+
+分け方を固定して考えると引き換えが分かる。二乗損失で、毎回同じ分割（直交射影$P$）の葉の平均を$\nu$倍して足すと、残差は$\bm r_m=(I-\nu P)\bm r_{m-1}$で、$P^2=P$より$P\bm r_m=(1-\nu)P\bm r_{m-1}$。$F_0=0$なら
+\begin{equation}\label{eq:11-shrink}
+F_M=\{1-(1-\nu)^M\}P\bm y .
+\end{equation}
+$0<\nu<1$では葉の平均$P\bm y$に下から近づき、$\nu$が小さいほど多くの段が要る。おおまかには$(1-\nu)^M\approx e^{-\nu M}$（$\nu$が小さいとき）なので、積$\nu M$が当てはめの進み具合を決める。木が毎回変わる実際の手順では、この式は正確には成り立たず、$\nu$が小さいと木の選ばれ方も変わる。$\nu$を小さくすると最良の$M$は大きくなり、経験的には小さい$\nu$の方が良いことが多いと報告されている\cite{friedman2001}が、定理ではない。
+
+\noindent\textbf{足し続けるとどこへ行くか}\quad 二乗損失の切り株で$0<\nu<2$なら、当てはめ値は、切り株の和で表せるベクトル全体（部分空間$S$）への$\bm y$の射影に収束する（\cref{enshu:11-C2}）。1変数で$x_1,\dots,x_n$がすべて違うと、隣り合う区切りの指示関数の差が各点だけを1にするベクトルになるので$S=\R^n$で、行き先は$\bm y$そのもの、すなわち訓練データの丸暗記である。段数を止めることは、この行き先の手前で当てはめを打ち切ることにあたる。深い木ほど、少ない段で行き先に近づく。
+
+\subsection*{早期停止と評価のリーク}
+
+$M$を増やすと当てはめは進むが、新しい点の誤りはやがて増えることがある。\emphx{早期停止}（early stopping）は、学習に使わない検証用のデータで誤りを測り、最良の$M$で止める。ここで\textbf{同じデータを最後の性能の報告に使ってはならない}。学習データを固定すると、候補$F_M$のリスクは定数で、独立な検証データの平均はその不偏推定量である。だから\cref{thm:06-max}より、最小をとった値は、本当のリスクより\textbf{低めに}出る。最後の性能は、$M$の選択に使っていない別の評価用データで測る（\cref{prop:06-test}）。実際の手順は、データを学習、検証、評価の3つに分け、学習で段を足し、検証の誤りが一定の回数改善しなければ止め、その回の式の性能を評価のデータで一度だけ測る。早期停止も「選ぶ手順」なので、交差検証をするなら、停止の判断を内側に入れる（\cref{sec:06-leak}の考え方）。
+
+\subsection*{「ブースティングは過学習しない」は誤り}
+
+訓練誤差が0になった後も新しいデータの誤りが下がり続ける例が観察され、\textbf{余裕}（マージン）$y_iF(x_i)/\sum_m\abs{\alpha_m}\in[-1,1]$の分布で説明する試みがある。分類器の集まりが有限なら、確率$1-\delta$以上で、任意の加重平均$f$と$\theta>0$について、定数倍を除き
+\[
+\Prob(Yf(X)\le0)\le\frac1n\#\{i:y_if(x_i)\le\theta\}+\frac1{\sqrt n}\Bigl(\frac{\log n\,\log\abs{\mathcal H}}{\theta^2}+\log\frac1\delta\Bigr)^{1/2}
+\]
+が成り立つ\cite{schapire1998}。右辺の第1項は訓練データで余裕が$\theta$以下の点の割合で、第2項は$\theta$が小さいほど大きい。余裕の大きい点が多ければ、大きい$\theta$でも第1項が小さくでき、右辺は小さい。段数そのものは右辺に現れないので、段を増やして余裕が広がれば上界は改善しうる。しかしこれは\textbf{上界}で、学習した式の誤りがこの値になるという意味でも、段数を増やすと必ず良くなるという意味でもない。ラベルに雑音があると、余裕を広げること自体が雑音の点を無理に当てることになる。一方、一致性の結果もある。弱い分類器のクラスのVC次元（第13章、予定）が有限で、その加法結合が指数損失を十分に小さくできるなどの条件の下で、$n^{1-a}$回（$0<a<1$）で止める AdaBoost の誤り率はベイズ誤りに収束する\cite{bartletttraskin2007}。止めることが理論の前提に入っている。次の節の実験は、雑音があると過学習することを示す。
+
+\section{数値で確かめる：ラベルの雑音}\label{sec:11-sim}
+
+$X$は$[0,1]^2$の一様分布、本来のクラスは$x_1+x_2>1$なら$+1$、そうでなければ$-1$とし、各ラベルを確率$\tau$で反転する（\textbf{架空の実験}で、実際のデータではない）。学習は$n=200$点、切り株の AdaBoost を$M=1000$段、比較として、ロジスティック損失の勾配ブースティング（葉の値$-G/(H+1)$、$\nu=0.1$）を同じ組で行った。テストは2000点。3つのシードでそれぞれ40組ずつ、合否の基準は実行の前に\texttt{sim\_ch11.py}の冒頭に書いた。
+
+\begin{figure}[htbp]
+\centering\includegraphics[width=0.9\linewidth]{第1版/figs/ch11_overfit.pdf}
+\caption{$\tau=0.2$のときの訓練誤差（破線）とテスト誤差（実線）。横軸は段数（対数目盛り）。点線はベイズ誤り$0.2$。120組の平均。左は AdaBoost、右はロジスティック損失の勾配ブースティング（$\nu=0.1$）。}\label{fig:11-overfit}
+\end{figure}
+
+\begin{center}\small
+\begin{tabular}{cccccccc}
+\toprule
+$M$ & 1 & 3 & 10 & 30 & 100 & 300 & 1000 \\
+\midrule
+AdaBoost、訓練 & .309 & .262 & .229 & .207 & .174 & .120 & .021 \\
+AdaBoost、テスト & .357 & .306 & .296 & .297 & .310 & .327 & .347 \\
+ロジスティック、訓練 & .317 & .300 & .267 & .231 & .211 & .197 & .167 \\
+ロジスティック、テスト & .366 & .352 & .326 & .288 & .276 & .280 & .295 \\
+\midrule
+AdaBoost、テスト（$\tau=0$） & .257 & .179 & .086 & .058 & .055 & .056 & .055 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+$\tau=0.2$の AdaBoost では、訓練誤差は下がり続けるが、テスト誤差は$M=10$のあたりで底を打って上がる。ロジスティック損失（$\nu=0.1$）も$M=100$のあたりを底にして上がる。雑音のない最後の行は、$M$を増やしても上がらない。$M=1000$と$M=10$の差は$0.051$（標準誤差$0.002$）で、3つのシードすべてで標準誤差の4倍を超えた。$\tau=0$の対照では同じ差が$-0.031$（標準誤差$0.002$）で、増やしても悪くならない。重みの集中を見るため、$M=1000$で反転した点の持つ重み$u_i$の合計を測ると$0.389$（標準誤差$0.003$）で、点の割合$0.204$の約2倍だった。なお、ロジスティック損失の擬似残差の絶対値の和に占める割合も$0.386$で同程度である。指数損失の特徴は、重み$e^{-y_iF_i}$が余裕の負の大きさとともに\textbf{いくらでも}大きくなる点で、ロジスティックの重みは$1/(1+e^{y_iF_i})\le1$である（\cref{fig:11-weight}）。母集団の最小点では、どちらの損失でも反転した点が全体の重みの半分を持つ（\cref{enshu:11-C1}）。集中の度合いだけでは、損失の違いは説明できない。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.7\linewidth,height=45mm,xlabel={余裕$yF$},ylabel={点の重み},xmin=-3,xmax=3,ymin=0,ymax=8,
+legend style={font=\footnotesize,at={(0.97,0.97)},anchor=north east},tick label style={font=\footnotesize},label style={font=\footnotesize}]
+\addplot[bkred,thick,domain=-2.08:3,samples=80]{exp(-x)}; \addlegendentry{指数損失 $e^{-yF}$}
+\addplot[bkblue,thick,densely dashed,domain=-3:3,samples=80]{1/(1+exp(x))}; \addlegendentry{ロジスティック $1/(1+e^{yF})$}
+\end{axis}
+\end{tikzpicture}
+\caption{擬似残差の大きさ（点の重み）。誤って分類した点（$yF<0$）の重みは、指数損失では指数的に増えるが、ロジスティック損失では1で頭打ちになる。}\label{fig:11-weight}
+\end{figure}
+
+\textbf{早期停止の楽観}\quad 独立な検証用200点で誤りが最小の$M$を7つの候補から選ぶと、検証の誤りは$0.279$、その$M$のテスト誤りは$0.293$だった。検証の値は楽観的である。ただし、最初の実行（各シード40組）では、この差（$-0.017,\ -0.010,\ -0.015$）が合否の基準（標準誤差の4倍）に届かず、不合格になった。品質の規約に従い、基準を変えず、新しいシードと4倍の組数で、この項目だけを1回だけ再実行した。3つのシードとも合格し（差$-0.012,\ -0.012,\ -0.017$）、合わせた差は$-0.0135$（標準誤差$0.0015$）だった。
+
+\textbf{限界}\quad 2変数の1つの模型、$n=200$の小さな実験である。AdaBoost（歩幅の縮小なし）とロジスティック（$\nu=0.1$）の差には、損失の違いと縮小の違いが混ざっている。$M=1000$でのテスト誤りは AdaBoost が$0.052$（標準誤差$0.001$）大きかったが、これを損失だけの効果とは読めない。
+
+\section{実装の細部}\label{sec:11-soft}
+
+XGBoost の論文\cite{chen2016}では、縮小のほかに、木ごとに変数の一部だけを使う列の部分抽出を併用する。分割点の候補は、全部の値を調べる正確な方法と、特徴量の分位点（2階微分$c_i$で重みづけしたもの）から候補を作る近似の方法がある。欠測値や疎な入力には、節ごとに「欠測のときに進む向き」を決め、利得が大きい方を学習データから選ぶ。これは欠測の仕組みについて何も仮定せず、欠測であること自体を分岐に使う手順である。評価用のデータの欠測の仕組みが学習時と違えば、性能は保たれるとは限らない。欠測の推測の理論は MS1 第5章が扱う。実装の名前や既定の値は版で変わるので、使う版の文書で確かめる。
+
+\section{章末まとめ}
+\begin{summarybox}
+\begin{itemize}
+\item 勾配ブースティングは、当てはめ値の空間の負の勾配（擬似残差）に、クラスの関数を当てはめて足す。$\mathcal L$が微分可能で、$\langle\bm r-\bm h,\bm h\rangle=0$かつ$\bm h\ne\bm0$なら、十分小さい刻みで訓練損失は下がる。二乗損失の擬似残差は残差そのものである。
+\item AdaBoost は指数損失の段ごとの最小化で、$0<\varepsilon_m<1$なら訓練誤差は$\prod2\sqrt{\varepsilon_m(1-\varepsilon_m)}$以下。余裕$\gamma_m$が下から離れていれば有限回で0になるが、そうならないデータもある。上界は新しいデータについて何も言わない。
+\item $0<\eta<1$なら指数損失の母集団の最小点は$\frac12\logit\eta$である。
+\item 2次近似のもとで、$H_k+\lambda>0$なら葉の値は$-G_k/(H_k+\lambda)$。利得は\cref{eq:11-gain}。2次式が下がっても本当の損失は増えうる。
+\item 縮小率を小さくすると多くの段が要る。早期停止の$M$を選んだデータで性能を報告してはならない。ラベルの雑音があるとブースティングは過学習する。
+\end{itemize}
+\end{summarybox}
+
+\noindent\textbf{訳語}：ブースティング（boosting）、勾配ブースティング（gradient boosting）、弱い分類器（weak classifier）、擬似残差（pseudo-residual）、縮小率（shrinkage）、早期停止（early stopping）、切り株（stump）、利得（gain）、余裕・マージン（margin）。AdaBoost、XGBoost は手法の名前として原綴で書く。
+
+\begin{linkbox}
+\textbf{この冊}：第4章の代理損失と母集団の最小点、第5章の降下、第6章の選択の楽観、第10章の回帰木を使った。VC 次元は第13章（予定）。\textbf{ほかの冊}：生存時間の部分尤度を損失にする問題は\cref{enshu:11-D1}で、SV3 第13章（予定）の予測の章につながる。\textbf{既存のノート}：「ロジスティック回帰」「ニュートン法とFisher\_scoring」。\textbf{文献}：AdaBoost は\cite{freund1997}（定理6の訓練誤差の上界の式を確かめた）、勾配ブースティングは\cite{friedman2001}（関数空間の降下と縮小の節を読んだ）、指数損失による見方は\cite{friedman2000}（書誌のみ確認）、余裕の上界は\cite{schapire1998}（定理1の文を確かめた）、一致性は\cite{bartletttraskin2007}（要旨と主定理の周辺を読んだ）、XGBoost は\cite{chen2016}（分割と欠測の節を読んだ）。
+\end{linkbox}
+
+\section{演習}\label{sec:11-ex}
+
+\begin{enshu}\label{enshu:11-A1}\Nan{A}（目安10分。道具：\cref{def:11-gb,ex:11-l2}）\quad
+$x=1,2,3,4$で$y=(1,2,6,7)$とする。$F_0$を$y$の平均、損失を$\frac12(y-a)^2$、クラスを隣り合う中点で1回分ける木、$\nu=\frac12$とする。擬似残差、1本目の木、$F_1$、二乗誤差の和の減り方を求め、減り方を2通りに確かめよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:11-A2}\Nan{A}（目安8分。道具：\cref{thm:11-ada}）\quad
+10点で重みがすべて$\frac1{10}$のとき、分類器が2点を誤った。AdaBoost の$\alpha$、$Z$、更新後の重みを求めよ。更新後の重みで測った、この分類器の誤り率はいくらか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:11-A3}\Nan{A}（目安8分。道具：\cref{thm:11-leaf}）\quad
+2つの葉の統計量が$G_L=-4$、$H_L=3$、$G_R=3$、$H_R=2$で、$\lambda=1$、$\gamma=1$とする。葉の値と、分割の利得を求め、分割するか述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:11-B1}\Nan{B}（目安25分。道具：\cref{thm:11-leaf}）\quad
+計数$y_i\ge0$に対して、損失$\ell(y,a)=e^a-ya$（ポアソン回帰の負の対数尤度から定数を除いたもの）を使う。葉の中の点の$F_i$はすべて$0$、点の数は2、$S=\sum y_i>0$とする。(1) 擬似残差と2階微分を求めよ。(2) 葉の値$w$を足したときの損失の和の最小点と、$\lambda=0$のニュートン法1回の値を比べよ。(3) ニュートンの値を足すと、損失の和は必ず減るか。$y=(1,3)$と$y=(3,5)$で調べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:11-B2}\Nan{B}（目安20分。道具：\cref{eq:11-shrink}）\quad
+葉の分け方を固定し、$F_0=0$、葉の中の$y$の平均を$\bar y>0$とする。二乗損失で毎回残差の葉の平均を$\nu$倍して足す。(1) $F_M$を求めよ。(2) $F_M$が$\bar y$の$1\%$以内になる最小の$M$を、$\nu=0.1$と$\nu=0.5$で求めよ。(3) $\nu$が$1<\nu<2$、$\nu=2$、$\nu>2$のときの振る舞いを述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:11-B3}\Nan{B}（目安25分。道具：\cref{thm:11-ada}）\quad
+(1) \cref{thm:11-ada}の(H1)〜(H3)のもとで、更新後の重み$u_{m+1}$で測った$h_m$の誤り率が$\frac12$になることを示せ。(2) $\varepsilon_{m+1}\ne\frac12$なら、$h_{m+1}$は$h_m$でも$-h_m$でもないことを示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:11-B4}\Nan{B}（目安20分。道具：\cref{thm:11-leaf}）\quad
+$H_L=H_R=h>0$、$G_L=G_R=g\ne0$とする。(1) $\gamma=0$の利得を$h,g,\lambda$で表し、$\lambda>0$では負であることを示せ。(2) $\lambda=0$で$H_L,H_R>0$なら、どんな$G_L,G_R$でも$\gamma=0$の利得は非負であることを示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:11-B5}\Nan{B}（目安25分。道具：\cref{thm:06-max}）\quad
+2つの候補の式の本当の誤り率はどちらも$\frac12$で、独立な検証用の2点の上の誤り率$\hat R_1,\hat R_2$は、互いに独立で、それぞれ$\mathrm{Bin}(2,\frac12)$を2で割った量とする。(1) $\E[\min(\hat R_1,\hat R_2)]$を求めよ。(2) 検証の値が小さい方を選び、独立な評価用データで測る。その期待値はいくつか。(3) (1)を早期停止の報告に使うと何がまずいか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:11-C1}\Nan{C}（目安50分。道具：\cref{thm:04-min,prop:11-pop}）\quad
+クリーンなラベル$Y^0\in\{0,1\}$を、$X$と独立に確率$\tau\in(0,\frac12)$で反転して$Y$を得る。$\eta_0(x)=\Prob(Y^0=1\mid X=x)$とする。(1) $\eta(x)=\Prob(Y=1\mid X=x)$を求め、指数損失の母集団の最小点$F^*$の符号が$2\eta_0-1$の符号と一致し、$\abs{F^*}\le\frac12\log\frac{1-\tau}\tau$となることを示せ。(2) $\eta_0(X)\in\{0,1\}$のとき、$F^*$で指数損失の重み$e^{-ZF^*(X)}$（$Z=2Y-1$）の期待値のうち、反転した点の占める割合を求めよ。(3) ロジスティック損失の母集団の最小点での擬似残差の絶対値について、同じ割合を求めよ。(4) この割合が損失によらない理由を述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:11-C2}\Nan{C}（目安60分。道具：\cref{thm:11-desc,ex:11-l2}）\quad
+二乗損失$\frac12(y-a)^2$で、切り株（1回の分割の木。定数も含む）を使う。$F_0=\bar y$、各段で$h_m$を残差$\bm r_{m-1}$に最もよく当てはまる切り株とし、$F_m=F_{m-1}+\nu h_m$（$0<\nu<2$）とする。$S$を、切り株の当てはめ値のベクトル全体が張る部分空間とする。(1) 訓練の二乗誤差の和が単調非増加で、$\sum_m\norm{\bm h_m}^2<\infty$を示せ。(2) $F_m$が$\bm y$の$S$への直交射影$P_S\bm y$に収束することを示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:11-D1}\Nan{D}（数時間。道具：SV1 の定理8.7・定理9.2）\quad
+打ち切りのある生存時間$(\tilde T_i,\delta_i,x_i)$で、リスクの対数を$F(x)$とし、ハザードを$\lambda_0(t)e^{F(x)}$とする。同時刻にはブレスローの処理を使う部分尤度の負の対数
+$\mathcal L(\bm F)=-\sum_j\bigl[\sum_{i\in D_j}F_i-d_j\log\sum_{l\in R_j}e^{F_l}\bigr]$
+を損失にする（$t_j$は異なるイベントの時刻、$D_j$はその時刻のイベント、$d_j=\abs{D_j}$、$R_j=\{l:\tilde T_l\ge t_j\}$）。(1) 負の勾配がマルチンゲール残差$\delta_i-e^{F_i}\hat\Lambda_0(\tilde T_i)$（$\hat\Lambda_0$はブレスロー推定量）になることを示せ。(2) $\mathcal L(\bm F+c\bm1)$が$c$によらないことと、残差の和が0であることを示せ。(3) 2階微分の行列が対角でないことを式で示し、対角成分だけを使う葉の値の計算が何を捨てるかを述べよ。(4) 模擬データで、この損失のブースティングを作り、(3)の近似と、行列全体を使う葉の更新を比べ、部分尤度の評価を検証用データで行って$M$を選べ。
+\end{enshu}

@@ -143,7 +143,16 @@ for m in (0, -1, 1):
     close(f"lambda opt m={m}", res.x, x / (2 + m), 1e-5)
 close("nucleus spacing count", 500 / 8, 62.5)
 close("info bits", math.log2(500 / (math.sqrt(2 * math.pi * math.e) * 8)), 3.9, 0.01)
-close("T nucleus", 3 / (5 * math.pi * 1 * 3.25 * 4.8 * 0.01), 1.2, 0.03)
+close("nucleus molecules", 4.8 * 4 * math.pi / 3 * 3.25**3, 690, 2e-3)
+close("nucleus snapshot error", 1 / math.sqrt(4.8 * 4 * math.pi / 3 * 3.25**3), 0.038, 0.01)
+close("T Gregor (coef 1)", 1 / (1 * 0.003 * 4.8 * 0.01), 7000, 0.01)
+close("site r0^2/(DT)", 0.003**2 / 1300, 7e-9, 0.02)
+# 2重井戸：N=1 の f を phi=1/2+m*u で展開すると (3/16)(chi-2)^2 (u^2-1)^2 + 定数
+_c = 2.001
+_m = math.sqrt(3 * (_c - 2) / 8)
+_f = lambda p: p * math.log(p) + (1 - p) * math.log(1 - p) + _c * p * (1 - p)
+close("double well height", _f(0.5) - _f(0.5 + _m), 3 / 16 * (_c - 2) ** 2, 5e-3)
+close("B3 x0 by table", math.exp(2) * 1.060, 7.83, 2e-3)
 close("T site", 3 / (5 * math.pi * 1 * 0.003 * 4.8 * 0.01), 1300, 0.03)
 close("8nM in um^-3", 8e-9 * 6.022e23 * 1e-15, 4.8, 0.01)
 

@@ -354,4 +354,75 @@ assert abs(float(mean_y(bset, 1, 1) - mean_y(bset, 0, 0)) + 0.13) < 0.005
 for a0, a1 in itertools.product(half, half):
     assert gform(bset, a0, a1) == truth(a0, a1)
 
+# 重みをつけた分布の分解（例の分布、nu1 = P(A1|A0)）
+for a0, l, a1 in table:
+    pw = P(base, lambda r: r[1:4] == (a0, l, a1)) * sw(base, a0, l, a1)
+    assert pw == H * pl1(base, l, a0) * nu1(base, a1, a0)
+
+# E[SW^2] と、割り付けが偏る設定
+esw2 = lambda rows: sum(P(rows, lambda r: r[1:4] == k) * sw(rows, *k) ** 2 for k in table)
+assert esw2(base) == F(154, 100)
+
+# 引き去った結果の表と、L1 を P(L1|A0) で平均した値
+for a0 in half:
+    for l in half:
+        for a1 in half:
+            assert cell(base, a0, l, a1) - F(a1, 10) == cell(base, a0, l, 0)
+    assert sum((cell(base, a0, l, 0) - F(14, 100) * a0) * pl1(base, l, a0) for l in half) == F(43, 100)
+
+# 連続の例：乱数を使わず、同時正規の共分散の行列で回帰の係数を解く
+# (L1, U) | A0 : L1 = -a0 + U + eL, Var L1 = 2, Cov(U, L1) = 1
+# 独立な (U, eL)（分散 1）への係数で U と L1+a0 = U+eL を表し、傾き Cov/Var を計算する
+load_u, load_l = (1, 0), (1, 1)
+slope_u = F(sum(x * y for x, y in zip(load_u, load_l)), sum(x * x for x in load_l))
+assert slope_u == F(1, 2)
+for a0 in half:
+    for l in (-1, 0, 2):
+        for a1 in half:
+            ey_ = a0 + a1 - l - 2 * slope_u * (l + a0)
+            assert ey_ == -2 * l + a1
+    for a1 in half:
+        assert -2 * (-a0) + a1 == 2 * a0 + a1
+
+# 割り付けが偏る設定の重み
+assert P(bset, lambda r: r[1] == 0 and r[3] == 1) / P(bset, lambda r: r[1] == 0) == F(596, 1000)
+assert abs(float(esw2(bset)) - 12.3) < 0.05
+print("E[SW^2]:", float(esw2(base)), float(esw2(bset)))
+
+# 重みを 10 で切り詰める（偏った割り付け）
+def trunc(a0, a1, cap):
+    num = den = F(0)
+    for l in half:
+        pr = P(bset, lambda r: r[1:4] == (a0, l, a1))
+        w = min(sw(bset, a0, l, a1), cap)
+        num += pr * w * cell(bset, a0, l, a1)
+        den += pr * w
+    return num / den
+
+
+assert P(bset, lambda r: r[1:4] == (1, 0, 1)) * 1000 == 6 and P(bset, lambda r: r[1:4] == (1, 1, 1)) * 1000 == 196
+assert abs(float(trunc(1, 1, 10)) - 0.61) < 0.005 and abs(float(trunc(0, 0, 10)) - 0.49) < 0.005
+assert abs(float(trunc(1, 1, 10) - trunc(0, 0, 10)) - 0.127) < 0.001
+assert trunc(1, 1, 10 ** 6) - trunc(0, 0, 10 ** 6) == F(24, 100)
+
+
+# cumulative-dose MSM (reidai:10-cum)
+from fractions import Fraction as _F
+def _wls(ws, xs, ys):
+    ws = [_F(w) for w in ws]; W = sum(ws); xb = sum(w*x for w, x in zip(ws, xs))/W; yb = sum(w*y for w, y in zip(ws, ys))/W
+    b = sum(w*(x-xb)*(y-yb) for w, x, y in zip(ws, xs, ys))/sum(w*(x-xb)**2 for w, x in zip(ws, xs))
+    return yb - b*xb, b
+_ys = [_F(43,100), _F(53,100), _F(57,100), _F(67,100)]
+assert _wls([220,280,280,220], [0,1,1,2], _ys) == (_F(43,100), _F(12,100))
+assert _wls([1,1,1,1], [0,1,1,2], _ys) == (_F(43,100), _F(12,100))
+
+# enshu:10-D1(b) の8通りの値と、系の後の E[H0]
+_want = {0: [43, 49, 47, 53], 1: [57, 61, 63, 67]}
+for a0 in half:
+    got = [sum(cell(base, a0, l, g[l]) * pl1(base, l, a0) for l in half)
+           for g in itertools.product(half, half)]
+    assert got == [F(x, 100) for x in _want[a0]]
+assert sum(P(base, lambda r: r[1:4] == (a0, l, a1)) * (cell(base, a0, l, a1) - F(1, 10) * a1 - F(14, 100) * a0)
+           for a0, l, a1 in itertools.product(half, half, half)) == F(43, 100)
+
 print("check_ch10: all assertions passed")
