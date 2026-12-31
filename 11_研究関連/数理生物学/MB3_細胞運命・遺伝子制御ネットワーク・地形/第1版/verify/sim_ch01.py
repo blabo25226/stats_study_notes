@@ -11,7 +11,7 @@ E1（定理：分子の偶然）1遺伝子、切り替え率は定数（1と1、
     K=10,40,160,640、1シードあたり 1000 本。量は E sup_{t<=T}|N_t/K - x_t|^2（x は同じ切り替えの道の PDMP）。
 E2（定理：切り替えの偶然）同じ1遺伝子、kappa=4,16,64,256、1シードあたり 1000 本。量は E sup|x_t - xbar_t|^2。
 E3 相互抑制、kappa=4、K=10,40,160、T=4、初期値 x=(2,0)、遺伝子は(1,0)、1シードあたり 400 本。
-    量は E sup max_i |N_i/K - x_i|^2（x は同じ切り替えの道で動く PDMP）。
+    量は E sup max_i |N_i/K - x_i|^2（x は同じ切り替えの道で解いた方程式の解。率が N/K によるので PDMP ではない）。
 E4 相互抑制の PDMP と ODE、kappa=16,64,256、T=4、同じ初期値、1シードあたり 400 本。
     量は E sup max_i |x_i - xbar_i|^2。定理の範囲外（率が x による2遺伝子）で、数値の確認である。
 E5 相互抑制、初期値は原点で遺伝子は両方オフ、T=20、K=20、kappa=4、1シードあたり 400 本。
@@ -25,6 +25,9 @@ E5 相互抑制、初期値は原点で遺伝子は両方オフ、T=20、K=20、
   (5) E5：分子数の連鎖と PDMP のそれぞれで、x1>x2 の割合が 0.5 から 4 標準誤差以内（対称性）。
   各量のモンテカルロの相対標準誤差が 0.1 以下。
 失敗条件の観察（合否に入れない）：E4 に kappa=1 を加え、傾きの外挿から外れることを記録する。
+
+結果を見た後で足した比較（2026-12-31）：E4 の kappa=16 で、間引きの時計の率を2倍、RK4 の刻みを半分にして
+同じ量を測り、差が合成標準誤差の4倍以内かを見る（E4r）。
 """
 import json
 import math
@@ -94,7 +97,7 @@ def chain(rng, paths, K, kappa, T, x0, g0, genes, feedback, record=False):
     return sup, N / K, x, rec
 
 
-def pdmp(rng, paths, kappa, T, x0, g0, genes, feedback, ref=None, record=False):
+def pdmp(rng, paths, kappa, T, x0, g0, genes, feedback, ref=None, record=False, refine=1):
     """PDMP。率が x による場合は、上界の時計と間引きで正確に作る。ref は (時刻, 値) の基準の道。"""
     x = np.tile(np.array(x0, float)[:, None], (1, paths))
     G = np.tile(np.array(g0, float)[:, None], (1, paths))
@@ -102,6 +105,7 @@ def pdmp(rng, paths, kappa, T, x0, g0, genes, feedback, ref=None, record=False):
     sup = np.zeros(paths)
     top = max(max(x0), K0 / DELTA)
     bound = kappa * (max(1.0, (top / THETA) ** NHILL) if feedback else 1.0)
+    bound *= refine
     Lam = bound * genes
     alive = np.ones(paths, bool)
     rec = []
@@ -146,6 +150,10 @@ def task(args):
         ref = ode_path([2.0, 0.0], T)
         sup = pdmp(rng, 400, level, T, [2.0, 0.0], [1.0, 0.0], 2, True, ref=ref)[0]
         return name, level, seed, sup ** 2
+    if name == "E4r":
+        ref = ode_path([2.0, 0.0], T, h=5e-4)
+        sup = pdmp(rng, 400, level, T, [2.0, 0.0], [1.0, 0.0], 2, True, ref=ref, refine=2)[0]
+        return name, level, seed, sup ** 2
     if name == "E5c":
         v = chain(rng, 400, 20, 4.0, 20.0, [0.0, 0.0], [0.0, 0.0], 2, True)[1]
         return name, level, seed, v
@@ -162,7 +170,7 @@ def slope(levels, vals):
 def main():
     print("python", platform.python_version(), "numpy", np.__version__)
     plan = {"E1": [10, 40, 160, 640], "E2": [4, 16, 64, 256], "E3": [10, 40, 160],
-            "E4": [1, 16, 64, 256], "E5c": [0], "E5p": [0]}
+            "E4": [1, 16, 64, 256], "E5c": [0], "E5p": [0], "E4r": [16]}
     jobs = []
     for a, (name, levels) in enumerate(plan.items()):
         for b, lv in enumerate(levels):
@@ -217,6 +225,14 @@ def main():
             fails.append(f"{name}: x1>x2 の割合 {frac_1:.3f}")
         out[name] = {"M": M, "far": frac_far, "gene1": frac_1, "se": se}
         print(name, "M=%d |x1-x2|>1: %.4f, x1>x2: %.4f (se %.4f)" % (M, frac_far, frac_1, se))
+    v = np.concatenate([data[("E4r", 16)][s] for s in SEEDS])
+    m, se = float(v.mean()), float(v.std(ddof=1) / math.sqrt(len(v)))
+    base = [r for r in out["E4"]["rows"] if r[0] == 16][0]
+    z = abs(m - base[1]) / math.hypot(se, base[2])
+    if z > 4:
+        fails.append(f"E4r: 刻みによる差 {z:.1f} 標準誤差")
+    out["E4r"] = {"mean": m, "se": se, "base": base[1], "z": z}
+    print("E4r mean %.5g se %.2g base %.5g z %.2f" % (m, se, base[1], z))
     out["fails"] = fails
     (HERE / "sim_ch01_results.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
     figure(out)

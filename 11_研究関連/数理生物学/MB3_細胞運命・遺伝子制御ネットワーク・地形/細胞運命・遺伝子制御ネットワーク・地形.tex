@@ -259,7 +259,7 @@
 
 読者は、微積分、線形代数、常微分方程式と確率を学んでいて、生物学は高校で学んだ程度を想定する。生物の語は、初めて出る所で説明する。
 
-全8章の予定で、書けた章から収める。章番号は、収めた順ではなく、冊全体の構成の番号である。この版に収めたのは第2〜6章と第8章で、第1、7章は予定である。
+全8章の予定で、書けた章から収める。章番号は、収めた順ではなく、冊全体の構成の番号である。この版に収めたのは第1〜6章と第8章で、第7章は予定である。
 
 \begin{center}\small
 \captionof{table}{章の構成}
@@ -267,7 +267,7 @@
 \toprule
 章 & 題 \\
 \midrule
-1 & 遺伝子制御ネットワークのモデル化の階層（予定） \\
+1 & 遺伝子制御ネットワークのモデル化の階層 \\
 2 & 多安定性と細胞運命 \\
 3 & 遺伝子スイッチングの確率モデル \\
 4 & 地形の数学的定式化 \\
@@ -327,6 +327,705 @@ SV1 & 生存時間解析 I \\
 \end{center}
 \tableofcontents
 \mainmatter
+
+% ===== ch01.tex =====
+\setcounter{chapter}{0}
+\chapter{遺伝子制御ネットワークのモデル化の階層}\label{ch:01}
+
+\begin{goalbox}
+\begin{itemize}[leftmargin=*]
+\item 転写、翻訳、転写因子の言葉を使って回路の図を読み、同じ図から4つの記述（オンとオフの表、微分方程式、切り替えつきの微分方程式、分子数の確率モデル）を作れる。
+\item ブーリアンネットワークのアトラクターを同期と非同期の更新で求め、固定点は一致するが周期のアトラクターは一致しないことを示せる。
+\item ヒル係数が大きく、オンの遺伝子の量が閾値を超えるなどの仮定があるとき、ブーリアンの固定点の近くに安定な平衡点がただ1つあることを証明できる。逆が成り立たないことを例で示せる。
+\item 分子数を多くする極限と、（率が定数の）切り替えを速くする極限で、2乗平均の誤差がそれぞれ$1/K$、$1/\kappa$の定数倍以下になることを証明できる。
+\item 「アトラクター」が記述ごとに何を指すかを言い分け、問いに足りる記述を選べる。
+\end{itemize}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad 常微分方程式の線形化による安定性の判定（M5第8章）、縮小写像の原理（M2第6章）、平面の周期解の判定（M5第9章）、ポアソン過程と連続時間マルコフ連鎖（PR3第6章、第7章）、マルチンゲールの不等式（PR3第3章）、条件付き期待値の独立性補題（PR2第3章）。MB1（決定論的数理生物学）の第6章と、MB2（確率的数理生物学）の第4章、第5章、第8章、第10章の結果を番号で引く。本冊のほかの章は前提にしない。後の章の結果を引くのは、比較のためを除くと、\cref{thm:01-switch}の証明（\cref{ch:03}のディンキンの公式）と、\cref{enshu:01-C1}の解答（\cref{ch:02}の協調系の収束）の2か所である。
+
+\section{何を問うのか}\label{sec:01-intro}
+
+\subsection{遺伝子の発現の言葉}
+\emphx{遺伝子}は、DNAのうち、1つのまとまった産物の作り方が書かれた部分である。DNAの情報をmRNA（伝令RNA）という分子に写し取ることを\emphx{転写}、mRNAの情報に従ってタンパク質を作ることを\emphx{翻訳}という。2つをまとめて遺伝子の\emphx{発現}という。作られたmRNAやタンパク質は、時間がたつと壊れる。
+
+ある種のタンパク質は、DNAの特定の場所に結合して、別の遺伝子の転写の起こりやすさを変える。これを\emphx{転写因子}という。転写を起こりやすくする働きを\emphx{活性化}、起こりにくくする働きを\emphx{抑制}という。どの遺伝子の産物がどの遺伝子を活性化または抑制するかを矢印で表した図を、\emphx{遺伝子制御ネットワーク}（回路）という。\cref{fig:01-circuits}に、この章で繰り返し使う3つの回路を示す。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[g/.style={circle,draw,minimum size=8mm,inner sep=0pt},
+  rep/.style={-{Bar[width=3mm]},thick,bkred},>={Stealth[length=2mm]}]
+\node[g] (a) at (0,0) {1}; \node[g] (b) at (2,0) {2};
+\draw[rep] (a) to[bend left=25] (b); \draw[rep] (b) to[bend left=25] (a);
+\node at (1,-1.3) {\small (M) 相互抑制};
+\node[g] (c) at (4.8,-0.35) {1}; \node[g] (d) at (5.8,1.0) {2}; \node[g] (e) at (6.8,-0.35) {3};
+\draw[rep] (c)--(d); \draw[rep] (d)--(e); \draw[rep] (e)--(c);
+\node at (5.8,-1.3) {\small (R) 巡回する抑制};
+\node[g] (f) at (9.6,0) {1};
+\draw[rep] (f.north east) .. controls +(1.3,0.7) and +(1.3,-0.7) .. (f.south east);
+\node at (10,-1.3) {\small (S) 自分を抑える};
+\end{tikzpicture}
+\caption{回路の図。丸は遺伝子、先が棒の線は抑制を表す。}\label{fig:01-circuits}
+\end{figure}
+
+(M)は、2つの遺伝子が互いに抑え合う回路である。血液のもとになる細胞がどの型へ\emphx{分化}する（特定の型の細胞に変わっていく）かを説明する模型の骨格として調べられている（\cref{ch:02}）。
+
+\subsection{同じ図から違うモデルができる}
+図は、誰が誰を抑えるかだけを示し、どれくらい強く、どれくらい速く抑えるかは示さない。図から計算のできるモデルを作るには、何を状態とするかを選ぶ必要がある。この章の問いは、\textbf{同じ回路の図から、オンとオフだけの表、微分方程式、確率のモデルを作ったとき、落ち着く先は同じになるのか}である。
+
+4つの記述を使う。(1) 各遺伝子をオン（$1$）かオフ（$0$）とする\emphx{ブーリアンネットワーク}。(2) 産物の濃度を変数とする常微分方程式。(3) 遺伝子のオン・オフは偶然に切り替わり、濃度はその間、微分方程式に従う\emphx{区分的決定論的マルコフ過程}（PDMP）。(4) 分子の個数も偶然に1個ずつ増減する連続時間マルコフ連鎖で、その確率の時間変化の式を\emphx{化学マスター方程式}（CME）という。答えを先に言うと、一般には同じにならない。どの条件のもとで何が保たれるかを、定理にして調べる（\cref{fig:01-map}）。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[box/.style={draw,rounded corners,align=center,minimum height=10mm,text width=30mm,font=\small},
+  >={Stealth[length=2mm]},lab/.style={font=\scriptsize,align=center}]
+\node[box] (cme) at (0,0) {(4) 分子数の連鎖\\（CME）};
+\node[box] (pdmp) at (6,0) {(3) PDMP};
+\node[box] (ode) at (6,-2.6) {(2) 微分方程式};
+\node[box] (bool) at (0,-2.6) {(1) ブーリアン\\ネットワーク};
+\draw[->,thick] (cme)--node[above,lab]{分子を多く $K\to\infty$}node[below,lab]{\cref{thm:01-molecule}}(pdmp);
+\draw[->,thick] (pdmp)--node[right,lab]{切り替えを速く $\kappa\to\infty$\\\cref{thm:01-switch}}(ode);
+\draw[->,thick] (ode)--node[above,lab]{ヒル係数 $n\to\infty$}node[below,lab]{\cref{thm:01-hill}（固定点だけ）}(bool);
+\end{tikzpicture}
+\caption{記述の間の関係。矢印は、仮定のもとで一方が他方に近づくことを表す。逆向きには情報が足りない。}\label{fig:01-map}
+\end{figure}
+
+\needspace{22\baselineskip}
+\section{この章の記号と、証明なしに使う事実}\label{sec:01-notation}
+
+\begin{center}\small
+\captionof{table}{この章の記号}\label{tab:01-symbols}
+\begin{tabular}{L{38mm}L{110mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$d$、$i,j$ & 遺伝子の数と番号 \\
+$b=(b_i)$、$f=(f_i)$、$B=\{0,1\}^d$ & ブーリアンの状態、更新の規則$f:B\to B$、状態の全体 \\
+$x=(x_i)$ & 産物の濃度（連続な量） \\
+$k_i,\delta_i$ & 合成の速さの最大値、分解速度。\cref{ch:02}の$k$は分解の率なので別 \\
+$h^+_n,h^-_n$、$n$、$\theta$ & ヒル関数（\cref{eq:01-hill}）、ヒル係数、閾値 \\
+$G_t$ & 遺伝子の状態（$0$がオフ、$1$がオン）。\cref{ch:03}と同じ \\
+$\kappa\ell_0,\kappa\ell_1$ & $0\to1$、$1\to0$の切り替え率。$\kappa$は切り替えの速さの倍率。$\nu=\ell_0+\ell_1$、$p=\ell_0/\nu$ \\
+$N_t$、$K$、$Z^K_t=N_t/K$ & 分子の数、分子数の尺度（MB2の系の大きさ$\Omega$にあたる）、濃度 \\
+$\bar x_t$ & 切り替えを平均した微分方程式の解 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\cref{ch:03}は時間の単位を$\delta=1$にとり、発現量$y=\delta x/k$を使う。\cref{ch:03}の率$\lambda_g$は、この章の$\kappa\ell_g/\delta$である。
+
+証明せずに使う事実は次のとおりである。線形化による指数安定の判定（M5定理8.3）、縮小写像の原理（M2定理6.2）、ポアンカレ・ベンディクソンの定理（M5定理9.16）、ポアソン過程のマルチンゲール（PR3定理6.11）、ドゥーブの$L^p$不等式（PR3定理3.3）、独立性補題（PR2定理3.14）、連続時間マルコフ連鎖の定常分布の判定と収束（PR3定理7.19）、ディンキンの公式（PR3定理7.24、本冊の命題3.4）。MB1、MB2の定理は、使う所で仮定を述べる。
+
+\section{ブーリアンネットワーク}\label{sec:01-bool}
+
+\subsection{オンとオフだけで書く}
+いちばん粗いモデルでは、各遺伝子の状態を$b_i\in\{0,1\}$の1ビットにする。次の状態は、今の状態の関数$f_i(b)$で決まるとする。(M)なら「相手がオンなら自分はオフ、相手がオフなら自分はオン」なので、$f(b_1,b_2)=(1-b_2,\,1-b_1)$である。(R)は$f(b)=(1-b_3,\,1-b_1,\,1-b_2)$、(S)は$f(b)=1-b$である。速度も濃度も要らず、$2^d$個の状態を調べればよい。遺伝子のこのような論理の模型は、\cite{kauffman1969,thomas1973}などで使われてきた。
+
+\needspace{13\baselineskip}
+表$f$だけでは、時間がどう進むかは決まらない。2つの決め方がよく使われる。
+
+\begin{teigi}[ブーリアンネットワークと更新]\label{def:01-bool}
+写像$f:B\to B$、$B=\{0,1\}^d$を\emphx{ブーリアンネットワーク}という。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item \emphx{同期更新}：すべての成分を一度に変え、$b(t+1)=f(b(t))$（$t=0,1,2,\dots$）とする。
+\item \emphx{非同期更新}：1回に1成分だけを変える。$f_i(b)\ne b_i$である$i$を1つ選び、$b_i$を$1-b_i$にする。状態を頂点とし、このように移れる2状態の間に矢印を引いた有向グラフを\emphx{状態遷移の図}という。
+\end{enumerate}
+\end{teigi}
+
+\noindent 非同期更新では、どの$i$を選ぶかを決めないので、1つの状態から複数の道が出る。遺伝子ごとに反応の速さが違い、ぴったり同時に切り替わることはまれだ、という考えによる。$f_i(b)\ne b_i$となる$i$が1つもない状態からは、矢印が出ない。
+
+\subsection{落ち着く先}
+
+\begin{meidai}[同期更新の軌道は周期軌道に入る]\label{prop:01-sync}
+(H1) $B$は有限集合（$2^d$個の元）で、$b(t+1)=f(b(t))$とする。このとき、どの$b(0)$についても、整数$\mu\ge0$、$m\ge1$で$\mu+m\le2^d$となるものがあり、すべての$t\ge\mu$で$b(t+m)=b(t)$となる。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$2^d+1$個の状態$b(0),\dots,b(2^d)$は、(H1)より$2^d$個の元しかない集合に入るので、$b(\mu)=b(\mu+m)$となる$\mu\ge0$、$m\ge1$、$\mu+m\le2^d$がある。次の状態は今の状態だけで決まるから、$t$についての帰納法で$b(t+m)=b(t)$（$t\ge\mu$）となる。
+\end{proof}
+
+\noindent このように繰り返される状態の輪を、同期更新の\emphx{アトラクター}という。長さ1の輪は$f(b)=b$をみたす点で、\emphx{固定点}である。
+
+\begin{meidai}[固定点は更新の仕方によらない]\label{prop:01-fixed}
+$f(b)=b$であることと、状態遷移の図で$b$から出る矢印がないことは同じである。\ \Shoumei
+\end{meidai}
+\begin{proof}
+どちらも「すべての$i$で$f_i(b)=b_i$」と言い換えられる。
+\end{proof}
+
+非同期更新では道が枝分かれするので、「落ち着く先」を、一度入ったら出られず、中を自由に行き来できる状態の集まりと定める。$b$から矢印をたどって着ける状態（$b$自身を含む）の全体を$R(b)$と書く。$c\in R(b)$かつ$b\in R(c)$という関係は同値関係で、その同値類を\emphx{強連結成分}という。
+
+\begin{teigi}[非同期更新のアトラクター]\label{def:01-att}
+状態遷移の図の強連結成分$C$で、$C$から$C$の外へ出る矢印がないものを、非同期更新の\emphx{アトラクター}という。
+\end{teigi}
+
+\noindent 固定点は、1点だけのアトラクターである。2点以上のアトラクターの中では、状態はいつまでも変わり続ける。逆に、輪があっても出口の矢印があればアトラクターではない。
+
+\begin{meidai}[アトラクターは必ず存在する]\label{prop:01-exist}
+(H1) $B$は有限集合とする。このとき、どの状態$b$についても、$R(b)$の中にアトラクターがある。とくに、非同期更新のアトラクターは少なくとも1つある。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$R(b)$の点$c$のうち、$R(c)$の元の個数がいちばん少ないものを1つとる（(H1)より$R(b)$は有限なので、とれる）。任意の$e\in R(c)$をとる。$c$から$e$へ道があるので、$e$から着ける状態は$c$からも着ける。つまり$R(e)\subseteq R(c)$である。$b$から$c$を通って$e$へ行けるので、$e\in R(b)$でもある。$c$の選び方から$R(e)$の元の個数は$R(c)$より少なくないので、$R(e)=R(c)$となり、$c\in R(e)$である。つまり$R(c)$のどの点も$c$と行き来できるから、$R(c)$は$c$の強連結成分である。$R(c)$の点から出る矢印の行き先は$R(c)$に入るので、出ていく矢印はない。
+\end{proof}
+
+\subsection{同期と非同期でアトラクターは違う}
+固定点は一致するが、周期のアトラクターは一致するとは限らない。
+
+\begin{hanrei}[同期更新にだけ現れる2周期]\label{cex:01-sync}
+(M)で$f(0,0)=(1,1)$、$f(1,1)=(0,0)$なので、同期更新では$(0,0)$と$(1,1)$を交互に繰り返す。一方、$f(1,0)=(1,0)$、$f(0,1)=(0,1)$で、この2点は固定点である。非同期更新では、$(0,0)$からは$(1,0)$か$(0,1)$へ、$(1,1)$からも$(0,1)$か$(1,0)$へ移る（どの成分も$f_i(b)\ne b_i$で、1つだけ変える）。したがって非同期のアトラクターは2つの固定点だけで、$(0,0)$と$(1,1)$は通り過ぎる状態である。\textbf{外したのは「同時に更新する」という約束だけで}、表$f$は同じである。
+\end{hanrei}
+
+\begin{rei}[巡回する抑制(R)の8状態]\label{ex:01-rep}
+\cref{tab:01-rep}に8状態をすべて書く。同期更新の列を追うと、$001\to011\to010\to110\to100\to101\to001$の\textbf{6周期}と、$000\leftrightarrow111$の\textbf{2周期}がある。非同期更新では、6周期の6状態はどれも、変えるべき成分がちょうど1つで、矢印は同期と同じ先に1本だけ出る。$000$と$111$からは3本の矢印がすべて6周期の状態へ向かう。よって非同期のアトラクターは6状態の輪だけである（\cref{fig:01-state}右）。
+\end{rei}
+
+\begin{center}\small
+\captionof{table}{(R)の状態遷移。左の列の$001$は$b_1=0,b_2=0,b_3=1$を表す}\label{tab:01-rep}
+\begin{tabular}{ccc|ccc}
+\toprule
+状態 & 同期の行き先$f(b)$ & 非同期の行き先 & 状態 & 同期の行き先 & 非同期の行き先 \\
+\midrule
+$000$ & $111$ & $100,010,001$ & $100$ & $101$ & $101$ \\
+$001$ & $011$ & $011$ & $101$ & $001$ & $001$ \\
+$010$ & $110$ & $110$ & $110$ & $100$ & $100$ \\
+$011$ & $010$ & $010$ & $111$ & $000$ & $011,101,110$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[s/.style={draw,rounded corners=2pt,font=\small,inner sep=2.5pt},
+  >={Stealth[length=2mm]},as/.style={->,thick,bkblue},sy/.style={<->,thick,densely dashed,bkred}]
+\node[s] (00) at (0,0) {00}; \node[s] (10) at (2.2,0) {10};
+\node[s] (01) at (0,2.2) {01}; \node[s] (11) at (2.2,2.2) {11};
+\draw[as] (00)--(10); \draw[as] (00)--(01); \draw[as] (11)--(10); \draw[as] (11)--(01);
+\draw[sy] (00)--(11);
+\node[font=\small] at (1.1,-0.9) {(M)};
+\begin{scope}[shift={(8,1.1)}]
+\foreach \name/\ang in {001/90,011/30,010/-30,110/-90,100/-150,101/150} {\node[s] (v\name) at (\ang:1.7) {\name};}
+\foreach \u/\v in {001/011,011/010,010/110,110/100,100/101,101/001} {\draw[as] (v\u)--(v\v);}
+\node[s] (z) at (-3,0) {000}; \node[s] (w) at (3,0) {111};
+\draw[as] (z)--(v101); \draw[as] (z)--(v100); \draw[as] (z) to[out=75,in=175] (v001);
+\draw[as] (w)--(v011); \draw[as] (w)--(v010); \draw[as] (w) to[out=-105,in=-5] (v110);
+\draw[sy] (z) to[out=-55,in=-125,looseness=1.25] (w);
+\node[font=\small] at (0,0) {(R)};
+\end{scope}
+\end{tikzpicture}
+\caption{状態遷移の図。実線の矢印は非同期更新。破線は同期更新だけがもつ2周期。}\label{fig:01-state}
+\end{figure}
+
+(R)の6周期は、非同期でも残った。どの周期が残るかは表ごとに調べる必要があり、「同期の周期は非同期で消える」と一般に言うこともできない。
+
+\section{微分方程式と、大きいヒル係数の極限}\label{sec:01-ode}
+
+\subsection{ヒル型の系}
+次に、産物の濃度$x_i\ge0$を連続な変数にする。抑制や活性化の強さは、相手の濃度に連続に依存する。よく使われるのが\emphx{ヒル関数}
+\begin{equation}\label{eq:01-hill}
+h^+_n(z;\theta)=\frac{z^n}{\theta^n+z^n},\qquad h^-_n(z;\theta)=\frac{\theta^n}{\theta^n+z^n}=1-h^+_n(z;\theta)\qquad(z\ge0,\ n\ge1)
+\end{equation}
+である。$\theta$は、値が$1/2$になる濃度（\emphx{閾値}）で、ヒル係数$n$が大きいほど、$\theta$の近くで急に変わる。ヒル関数がどんな仮定から出るかはMB1定理6.2で扱った。$n$は結合部位の数そのものではなく、急さを表す有効な母数である。相互抑制は
+\begin{equation}\label{eq:01-toggle}
+\dot x_1=k\,h^-_n(x_2;\theta)-\delta x_1,\qquad\dot x_2=k\,h^-_n(x_1;\theta)-\delta x_2
+\end{equation}
+と書ける。一般の回路では、遺伝子$i$を調節する遺伝子の集合を$I_i$とし、組み合わせ方を関数$P_i$で表して
+\begin{equation}\label{eq:01-net}
+\dot x_i=k_i\,P_i\Bigl(\bigl(h^+_n(x_j;\theta_{ij})\bigr)_{j\in I_i}\Bigr)-\delta_ix_i
+\end{equation}
+とする。たとえば抑制因子1つなら$P(u)=1-u$、2つの活性化因子が両方要るなら$P(u,v)=uv$、どちらかでよいなら$P(u,v)=u+v-uv$である。$u,v$に$0,1$を入れると論理演算の表になる。
+
+\subsection{固定点は、大きいヒル係数で平衡点になる}
+$n\to\infty$で、$h^+_n$は閾値の下で$0$、上で$1$に近づく。すると右辺はブーリアンの表を読むことになる。ブーリアンの状態$b$に対し、各成分が目指す値$\xi_i=k_ib_i/\delta_i$（オンなら合成の速さ/分解速度、オフなら$0$）を\emphx{焦点}という。
+
+\begin{teiri}[固定点に対応する安定な平衡点]\label{thm:01-hill}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $k_i,\delta_i,\theta_{ij}>0$。各$P_i$は$[0,1]^{I_i}$を含む開集合で$C^1$級で、$[0,1]^{I_i}$を$[0,1]$へ写す。
+\item 各$j$は、遺伝子$i$を\emphx{1つの閾値$\theta_{ij}$で}調節する（$P_i$の変数は$j\in I_i$ごとに1つ。閾値は相手$i$ごとに違ってよい）。ブーリアンの表は$f_i(b)=P_i\bigl((b_j)_{j\in I_i}\bigr)\in\{0,1\}$（$b\in B$）である。
+\item $b$は$f$の固定点である。
+\item $b_j=1$なら、$j$が調節するすべての$i$について$k_j/\delta_j>\theta_{ij}$。
+\end{enumerate}
+このとき、$r>0$と$n_0\ge2$があって、$n\ge n_0$なら、箱$Q=\prod_i[\xi_i-r,\ \xi_i+r]$の中に\cref{eq:01-net}の平衡点$x^{(n)}$がただ1つあり、指数安定である。さらに$x^{(n)}\to\xi$（$n\to\infty$）。ただし$h^+_n(z;\theta)$は$z<0$で$0$と定める（$n>1$なら$C^1$級である）。平衡点は$x^{(n)}\ge0$をみたす。\ \Shoumei
+\end{teiri}
+\begin{proof}
+\textbf{箱の取り方}。$b_j=0$なら$\xi_j=0<\theta_{ij}$、$b_j=1$なら(H4)より$\xi_j>\theta_{ij}$である。有限個の組なので、$r>0$と$0<s<1$を小さくとって、$x\in Q$なら$b_j=0$のとき$x_j\le s\theta_{ij}$、$b_j=1$のとき$x_j\ge\theta_{ij}/s$がすべての$(i,j)$で成り立つようにできる。
+
+\textbf{ヒル関数の一様な収束}。$y=x_j/\theta_{ij}$と書く。$b_j=0$（$y\le s$）なら$0\le h^+_n\le s^n$。$b_j=1$（$y\ge1/s$）なら$0\le1-h^+_n=1/(1+y^n)\le s^n$。どちらの場合も、$y>0$で
+\[
+\frac{\partial}{\partial x_j}h^+_n=\frac{n\,y^{n-1}}{\theta_{ij}(1+y^n)^2}\le\frac{n}{\theta_{ij}}\min(y^{n-1},y^{-n-1})\le\frac{n\,s^{n-1}}{\theta_{ij}},
+\]
+$y\le0$では$0$である。よって$x\in Q$で、値は$b_j$に、導関数は$0$に一様に近づく。
+
+\textbf{縮小写像}。$G_i(x)=(k_i/\delta_i)P_i\bigl((h^+_n(x_j;\theta_{ij}))_{j\in I_i}\bigr)$とおくと、平衡点は$G(x)=x$の解である。(H1)より$P_i$の偏導関数は$[0,1]^{I_i}$で$L$以下としてよい。(H2)、(H3)より$P_i((b_j)_{j\in I_i})=b_i$なので、$x\in Q$で平均値の定理から
+\[
+\abs{G_i(x)-\xi_i}\le\frac{k_i}{\delta_i}L\,\abs{I_i}\,s^n,\qquad\sum_j\abs{\partial_jG_i(x)}\le\frac{k_i}{\delta_i}L\sum_{j\in I_i}\frac{n\,s^{n-1}}{\theta_{ij}}.
+\]
+右の2つは$n\to\infty$で$0$に近づく。$n$が大きければ、第1の式より$G$は$Q$を$Q$へ写し、第2の式より最大値ノルムで縮小定数$1/2$以下の縮小写像になる（$Q$は凸なので、線分の上で平均値の定理が使える）。$Q$は完備だから、M2定理6.2により$Q$の中の解はただ1つである。$x^{(n)}=G(x^{(n)})$に第1の式を使えば$x^{(n)}\to\xi$。$G_i\ge0$なので$x^{(n)}\ge0$である。
+
+\textbf{安定性}。右辺$F_i=\delta_i(G_i-x_i)$のヤコビ行列は$-D+E$、$D=\mathrm{diag}(\delta_i)$、$E=D\,\mathrm DG$で、第2の式より$E$の成分は$x^{(n)}$で$0$に近づく。固有値$\lambda$と固有ベクトル$v$をとり、$\abs{v_i}$が最大の$i$を選ぶと、$(\lambda+\delta_i)v_i=(Ev)_i$から$\abs{\lambda+\delta_i}\le\sum_j\abs{E_{ij}}$である。右辺が$\min_i\delta_i$より小さくなる$n$では、すべての固有値の実部が負になる。M5定理8.3（$C^1$級の場で、ヤコビ行列の固有値の実部がすべて負なら指数安定）から結論が出る。
+\end{proof}
+
+\noindent 使われる場所：\cref{enshu:01-C1}。$r$は$n$によらないので、異なる固定点は、大きい$n$で異なる安定な平衡点になる（箱が重ならないように$r$を小さくとる）。したがって、\textbf{(H1)、(H2)の系で、すべての$(i,j)$が$k_j/\delta_j>\theta_{ij}$をみたすなら、十分大きい$n$で、安定な平衡点の数はブーリアンの固定点の数以上}である。
+
+\begin{rei}[相互抑制]\label{ex:01-toggle}
+\cref{eq:01-toggle}で$k/\delta>\theta$なら、固定点$(1,0)$と$(0,1)$に対応して、$(k/\delta,0)$と$(0,k/\delta)$の近くに安定な平衡点がある。$k=2$、$\delta=\theta=1$、$n=4$で数値的に解くと、一方は$(1.9996,\,0.1177)$で、$n=4$でもう焦点に近い。
+\end{rei}
+
+\begin{hanrei}[(H4)だけを外す]\label{cex:01-h4}
+自分を活性化する遺伝子$\dot x=k\,h^+_n(x;\theta)-\delta x$を考える。$P(u)=u$で(H1)、(H2)が成り立ち、$b=1$は固定点（(H3)）だが、$k/\delta<\theta$で(H4)が破れるとする。焦点$\xi=k/\delta$の近くの$x\le(\xi+\theta)/2$では$h^+_n\le\{(\xi+\theta)/(2\theta)\}^n\to0$で、右辺はおよそ$-\delta x<0$になる。よって$\xi$の近くに平衡点はない（\cref{enshu:01-B2}）。表の上の「オン」は、濃度が閾値に届かないので実現しない。
+\end{hanrei}
+
+\noindent (H3)も外せない。$b$が固定点でなければ、同じ評価で$G(x)$は$Q$の上で$(k_if_i(b)/\delta_i)$に近づき、ある成分で$\xi_i$と違うので、$Q$の中に$G(x)=x$の解はなくなる（大きい$n$で）。
+
+\subsection{逆は成り立たない：閾値の位置の平衡点}
+\cref{thm:01-hill}は「ブーリアンの固定点があれば、近くに平衡点がある」という向きだけである。逆向き、つまり微分方程式の平衡点がブーリアンの状態に対応する、とは言えない。
+
+\textbf{相互抑制の対称な平衡点}。\cref{eq:01-toggle}で$\delta=1$、$k>\theta$とする。MB1定理6.16（母数が同じ2成分の相互抑制で、$u=x/\theta$、$\alpha=k/\theta$、$n>1$）により、対称な平衡点$(u_*\theta,u_*\theta)$（$u_*(1+u_*^n)=\alpha$）があり、$q=nu_*^n/(1+u_*^n)>1$なら鞍点で、平衡点はちょうど3つである。下の\cref{prop:01-self}(b)と同じ計算で$u_*\to1$、$u_*^n=\alpha/u_*-1\to\alpha-1>0$なので$q\to\infty$である。つまり対称な平衡点は\textbf{閾値ちょうどの値に}近づき、オンともオフとも決められないので、ビットで書けない。この鞍点は、2つの安定な状態の吸引域の境目にある。同じ定理の(a)--(c)から、どの解も3つの平衡点のどれかに収束する。$(0,0)$と$(1,1)$を往復する同期更新の2周期に当たる振動は、この微分方程式にはない。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=70mm,height=70mm,xmin=0,xmax=2.3,ymin=0,ymax=2.3,xlabel={$x_1$},ylabel={$x_2$},
+  xtick={0,1,2},ytick={0,1,2},legend style={font=\scriptsize,at={(0.98,0.98)},anchor=north east},samples=150]
+\addplot[thick,bkblue,domain=0:2.3] ({2/(1+x^4)},{x});
+\addlegendentry{$\dot x_1=0$}
+\addplot[thick,bkred,domain=0:2.3] {2/(1+x^4)};
+\addlegendentry{$\dot x_2=0$}
+\addplot[gray,densely dotted] coordinates {(1,0) (1,2.3)};
+\addplot[gray,densely dotted] coordinates {(0,1) (2.3,1)};
+\addplot[only marks,mark=*] coordinates {(1.9996,0.1177) (0.1177,1.9996)};
+\addplot[only marks,mark=o,thick] coordinates {(1,1)};
+\end{axis}
+\end{tikzpicture}
+\caption{相互抑制（$k=2$、$\delta=\theta=1$、$n=4$）の2本の零クライン（片方の速度が$0$の曲線）。点線は閾値。黒丸は安定な平衡点、白丸は閾値の交点にある鞍点。}\label{fig:01-null}
+\end{figure}
+
+\begin{meidai}[自分を抑える遺伝子]\label{prop:01-self}
+(H1) $\dot x=F(x)=k\,h^-_n(x;\theta)-\delta x$（$x\ge0$）、$k,\delta,\theta>0$、$n\ge1$。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item 平衡点$u_n$はただ1つで、$x(0)\ge0$のどの解も単調に$u_n$に収束し、$u_n$は漸近安定である。
+\item (H2) $k/\delta>\theta$なら、$u_n\to\theta$（$n\to\infty$）。
+\end{enumerate}
+一方、ブーリアンの$f(b)=1-b$には固定点がなく、$0$と$1$を繰り返す。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(a) $F$は$[0,\infty)$で狭義に減少し、$F(0)=k>0$、$x\to\infty$で$F\to-\infty$なので、零点$u_n>0$はただ1つである。$x<u_n$で$F>0$、$x>u_n$で$F<0$。解は平衡点を越えないので単調で、有界だから極限をもち、極限は平衡点である。$F'(u_n)\le-\delta<0$なので漸近安定である。
+(b) 平衡の式は$u(1+(u/\theta)^n)=k/\delta$で、左辺は$u$について増加する。$0<\eta<1$とする。$u=\theta(1+\eta)$で左辺は$\theta(1+\eta)\{1+(1+\eta)^n\}\ge\theta(1+\eta)^{n+1}\to\infty$なので、大きい$n$で$u_n<\theta(1+\eta)$。$u=\theta(1-\eta)$で左辺は$\theta(1-\eta)\{1+(1-\eta)^n\}\to\theta(1-\eta)<\theta<k/\delta$なので$u_n>\theta(1-\eta)$。
+\end{proof}
+
+\noindent ブーリアンの振動は、微分方程式では閾値の位置での\textbf{静止}になる。抑制が遅れて効く$\dot x(t)=k\,h^-_n(x(t-\tau))-\delta x(t)$では振動が起こりうる（ここでは示さない）。MB1第6章は、遅れを入れると話が変わり、平面の周期解の判定法は使えなくなると注意している。遅れのある線形の方程式の根が右半平面に出る条件はM3定理4.18（分解の項がない形）とM3演習4.10で扱う。
+
+\textbf{巡回する抑制}。(R)の微分方程式（母数が同じ）では、MB1定理6.23により平衡点は対称な1点だけで、$n>2$かつ$\alpha=k/(\delta\theta)>\alpha_{\mathrm H}=\frac n{n-2}\bigl(\frac2{n-2}\bigr)^{1/n}$なら不安定である。$\alpha_{\mathrm H}\to1$（$n\to\infty$）なので、$\alpha>1$なら大きい$n$で不安定になる。ブーリアンの6周期に対応する振動が期待されるが、周期解の存在はこの章では証明していない（負のフィードバックの回路の周期解の存在を扱う文献に\cite{hastings1977}がある）。
+
+\begin{supbox}[閾値の並びから定性的な動きを読む一般論]
+$n=\infty$とすると、右辺は閾値で区切られた領域ごとに定数の線形の式になる。この\emphx{区分線形}の系では、領域の中で解が焦点へ向かうので、領域の移り方を追える（この型の系を扱う文献に\cite{glasskauffman1973}がある）。ただし、閾値の面の上では右辺が定まらず、解の意味を別に定める必要がある。これは本冊では扱わない（解説に\cite{dejong2002}がある）。
+
+回路の符号だけから言えることもある。$\Omega$を開区間の直積、$F:\Omega\to\R^d$を微分可能とする。$\partial F_i/\partial x_j(x)$の符号を$j$から$i$への矢印につけた図を、点$x$の相互作用の図という。$F$が$\Omega$に非退化（ヤコビ行列式が$0$でない）な零点を2つ以上もつなら、ある点の相互作用の図に、符号の積が正の有向閉路（\emphx{正の輪}）がある\cite{soule2003}（\Inyou）。正の輪は、非退化な平衡点が2つ以上あるための必要条件であって、十分条件ではない。(M)は抑制2本の積で正の輪をもつ。ブーリアンネットワークにも対応する結果がある\cite{remy2008}。
+\end{supbox}
+
+\section{確率のモデルから区分的決定論的な過程へ}\label{sec:01-pdmp}
+
+\subsection{分子の数を数える}
+微分方程式は分子が多いときの記述である。細胞の中の分子の数が少ないと、偶然の増減が無視できない（転写の偶然を確率モデルで扱う研究に\cite{kepler2001}がある）。1つの遺伝子について、次のモデルを考える。遺伝子の状態$G_t\in\{0,1\}$は偶然に切り替わる。オンの間、分子は率$Kk$で1個ずつ作られ、各分子は率$\delta$で壊れる。$K$は分子数の尺度で、分子が多いほど大きい。分子数$N_t$は、独立な単位ポアソン過程$Y_1,Y_2$（率1）を使って
+\begin{equation}\label{eq:01-rtc}
+N_t=N_0+Y_1\Bigl(Kk\int_0^tG_s\,\dd s\Bigr)-Y_2\Bigl(\delta\int_0^tN_s\,\dd s\Bigr)
+\end{equation}
+と書ける（\emphx{時間変更の表現}。MB2第4章）。$G$が有限の時間に有限回だけ変わる道なら、この式は道ごとに$N$を1回の増減ずつ定める。$N=0$の間は第2の時計が止まるので、$N_t\ge0$である。
+
+濃度$Z^K_t=N_t/K$と比べる相手は、\textbf{同じ切り替えの道}$G$で動く区分的決定論的な過程
+\begin{equation}\label{eq:01-pdmp}
+\frac{\dd x_t}{\dd t}=kG_t-\delta x_t,\qquad x_0=y_0
+\end{equation}
+である。$G$が定数の率の連鎖なら、$(x_t,G_t)$は\cref{def:03-pdmp}のPDMP（の時間を$\delta$で測り直したもの）になる。
+
+\begin{teiri}[分子の偶然は$1/K$で消える]\label{thm:01-molecule}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $Y_1,Y_2$は独立な単位ポアソン過程、$N_0$は非負の整数値の確率変数で、$Y_2$は組$(Y_1,N_0)$と独立である。
+\item $G$は$\{0,1\}$に値をとり、道が右連続で、有界な時間に有限回しか変わらない過程で、\cref{eq:01-rtc}をみたす非負の$N$がある。
+\item $K\ge1$、定数$y_0\ge0$、$C_0\ge0$について、$\E(N_0/K-y_0)^2\le C_0/K$。
+\end{enumerate}
+このとき任意の$T>0$で
+\[
+\E\sup_{t\le T}\abs{Z^K_t-x_t}^2\le\frac{C_1(T)}K,\qquad C_1(T)=12\bigl\{C_0+4kT+4\delta T\,(y_0+\sqrt{C_0}+kT)\bigr\}.\ \Shoumei
+\]
+\end{teiri}
+\begin{proof}
+$M^1_t=Y_1(Kk\int_0^tG)-Kk\int_0^tG$、$M^2_t=Y_2(\delta\int_0^tN)-\delta\int_0^tN$とおく。\cref{eq:01-rtc,eq:01-pdmp}の差から、$e_t=Z^K_t-x_t$は
+\[
+e_t=h_t-\delta\int_0^te_s\,\dd s,\qquad h_t=(N_0/K-y_0)+\frac{M^1_t-M^2_t}{K}.
+\]
+$I_t=\int_0^te_s\,\dd s$は$I'=h-\delta I$を解くので$I_t=\int_0^te^{-\delta(t-s)}h_s\,\dd s$、よって$\abs{\delta I_t}\le(1-e^{-\delta t})\sup_{s\le t}\abs{h_s}$で、
+\begin{equation}\label{eq:01-voc}
+\sup_{t\le T}\abs{e_t}\le2\sup_{t\le T}\abs{h_t}
+\end{equation}
+となる（グロンウォールの不等式でもよいが、定数が$e^{\delta T}$になる）。
+
+\textbf{合成の項}。(H2)より$0\le G\le1$なので$Kk\int_0^tG\le KkT$で、$\sup_{t\le T}\abs{M^1_t}\le\sup_{u\le KkT}\abs{Y_1(u)-u}$。
+
+\textbf{分解の項}。$N_s\le N_0+Y_1(KkT)$だから、$\delta\int_0^tN\le U:=\delta T\{N_0+Y_1(KkT)\}$（$t\le T$）で、$\sup_{t\le T}\abs{M^2_t}\le\sup_{u\le U}\abs{Y_2(u)-u}$。ここが要点で、$U$は$(Y_1,N_0)$だけで決まり、(H1)より$Y_2$と独立である。
+
+\textbf{ポアソン過程の評価}。単位ポアソン過程$Y$について$M_u=Y(u)-u$はマルチンゲールで$\E M_a^2=a$である（PR3定理6.11(a)(b)）。$[0,a]$の2進分点の上でドゥーブの$L^2$不等式（PR3定理3.3）を使い、道の右連続性と単調収束で分点を細かくすると、$\varphi(a):=\E\sup_{u\le a}M_u^2\le4a$。$U$は$Y_2$と独立である。そこで、有界な量$\min\{\sup_{v\le u}(Y_2(v)-v)^2,\,c\}$（$c>0$）に独立性補題（PR2定理3.14）を使うと、$\E\min\{\sup_{u\le U}(Y_2(u)-u)^2,\,c\}\le\E\varphi(U)\le4\,\E U$となる。$c\to\infty$として単調収束定理を使えば、$\E\sup_{u\le U}(Y_2(u)-u)^2\le4\,\E U$。
+
+\textbf{まとめ}。(H3)より$\E N_0/K\le y_0+\E\abs{N_0/K-y_0}\le y_0+\sqrt{C_0}$（$K\ge1$）で、特に$N_0$は可積分である。\cref{eq:01-voc}と$(a+b+c)^2\le3(a^2+b^2+c^2)$より
+\[
+\E\sup_{t\le T}e_t^2\le12\Bigl\{\frac{C_0}K+\frac{4KkT}{K^2}+\frac{4\delta T(\E N_0+KkT)}{K^2}\Bigr\}\le\frac{C_1(T)}K.
+\]
+\end{proof}
+
+\noindent $N_0=\lfloor Ky_0\rfloor$なら$\abs{N_0/K-y_0}\le1/K$なので、(H3)は$C_0=1$で成り立つ。使われる場所：\cref{kei:01-joint,sec:01-num}。
+
+\begin{hanrei}[(H3)だけを外す]\label{cex:01-init}
+$y_0=1$、$N_0=0$とする（(H1)、(H2)はそのまま）。$\E(N_0/K-y_0)^2=1$は$C_0/K$の形で抑えられず、$\abs{Z^K_0-x_0}=1$なので、左辺は$1$以上で$0$に近づかない。
+\end{hanrei}
+
+\subsection{切り替え率が分子の数によるとき}\label{sec:01-feedback}
+回路では、$G$の切り替え率が相手の分子数に依存する。それがフィードバックである。\cref{thm:01-molecule}の証明は$G$の法則を使っていないので、切り替えの時計を別に用意して$G$を$N$に依存させても、\textbf{その同じ$G$の道}で\cref{eq:01-pdmp}を解いた$x$と$Z^K$の差は、同じ上界をもつ。しかしこの$x$は、率が$x$に依存するPDMPではない。切り替えが率$\lambda(Z^K)$で起こるからである。率が$\lambda(x)$のPDMPとの比較には、切り替えの時刻が近づくことを示す議論がもう1段要る。
+
+適当な仮定のもとで、切り替えを含む分子数の連鎖が、分子を多くする極限で、率が連続な量に依存するPDMPに分布の意味で収束することが知られている\cite{crudu2012}（\Inyou。仮定は原論文を参照。本文はこの主張を使わない）。$G$を止めずに分子数だけを多くしても切り替えの偶然は残る、という道ごとの結果はMB2命題8.9（切り替え率が定数の場合）にある。
+
+\section{区分的決定論的な過程から微分方程式へ}\label{sec:01-fast}
+
+次に、切り替えを分解よりずっと速くする。遺伝子は短い間に何度もオンとオフを行き来し、$x$はオンの時間の割合$p=\ell_0/(\ell_0+\ell_1)$だけを感じるはずである。比べる相手は
+\begin{equation}\label{eq:01-avg}
+\frac{\dd\bar x_t}{\dd t}=kp-\delta\bar x_t,\qquad\bar x_0=y_0.
+\end{equation}
+
+\begin{teiri}[切り替えの偶然は$1/\kappa$で消える]\label{thm:01-switch}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $G$は$\{0,1\}$上の連続時間マルコフ連鎖で、率は$0\to1$が$\kappa\ell_0$、$1\to0$が$\kappa\ell_1$。$\ell_0,\ell_1\ge0$は定数で$\nu=\ell_0+\ell_1>0$、$\kappa\ge1$。
+\item $x$は\cref{eq:01-pdmp}、$\bar x$は\cref{eq:01-avg}の解で、初期値は同じ定数$y_0$である。
+\end{enumerate}
+このとき、$G_0$の分布によらず、任意の$T>0$で
+\[
+\E\sup_{t\le T}\abs{x_t-\bar x_t}^2\le\frac{C_2(T)}{\kappa},\qquad C_2(T)=\frac{8k^2(4\max(\ell_0,\ell_1)T+1)}{\nu^2}.\ \Shoumei
+\]
+\end{teiri}
+\begin{proof}
+差$e=x-\bar x$は$e'=k(G-p)-\delta e$、$e_0=0$をみたす。問題は$R_t=\int_0^t(G_s-p)\,\dd s$の大きさだけである。$R$を直接2乗するかわりに、2状態の連鎖の\emphx{ポアソン方程式}を使う。関数$\varphi(g)=g$に生成作用素を使うと、$g=0,1$のどちらでも
+\[
+L\varphi(g)=\kappa\ell_0(1-g)-\kappa\ell_1g=-\kappa\nu\,(g-p).
+\]
+つまり$\varphi$は、$G-p$を右辺にもつ方程式の解（の$-\kappa\nu$倍）である。ディンキンの公式を\cref{prop:03-dynkin}(b)の形で使う（そこの仮定(A1)は$G$の法則に関係しない速度$F_g=g-y$を$[0,1]$で、(A2)は定数の率$\kappa\ell_g$をとれば成り立つ）。
+\[
+M_t=G_t-G_0+\kappa\nu R_t
+\]
+はマルチンゲールで、$\E M_T^2=\E\int_0^T\kappa\ell_{G_s}\,\dd s\le\kappa\max(\ell_0,\ell_1)T$。よって$R_t=(M_t-G_t+G_0)/(\kappa\nu)$で、$\sup_{t\le T}\abs{R_t}\le(\sup_{t\le T}\abs{M_t}+1)/(\kappa\nu)$。一方、$e_t=k\bigl(R_t-\delta\int_0^te^{-\delta(t-s)}R_s\,\dd s\bigr)$（両辺を微分して確かめる）より$\abs{e_t}\le2k\sup_{s\le t}\abs{R_s}$。右連続なマルチンゲールのドゥーブの不等式（前の証明と同じく2進分点と単調収束）より$\E\sup_{t\le T}M_t^2\le4\,\E M_T^2$。したがって
+\[
+\E\sup_{t\le T}e_t^2\le\frac{4k^2}{\kappa^2\nu^2}\E\bigl(\sup\abs M+1\bigr)^2\le\frac{8k^2}{\kappa^2\nu^2}\bigl(4\kappa\max(\ell_0,\ell_1)T+1\bigr)\le\frac{C_2(T)}\kappa.
+\]
+\end{proof}
+
+\noindent これは\cref{thm:03-fast}の率が定数の場合にあたる（定数の率では\cref{kei:03-linear}も同じ次数を与える）。率が$x$に依存する場合は\cref{thm:03-fast}を使う。そこでは平均の方程式が$\ell_0(x)/(\ell_0(x)+\ell_1(x))$という割合で動き、$\ell_0$が定数、$\ell_1$が$x^n$に比例する自己抑制なら$h^-_n$が現れる。\textbf{ヒル型の速度の式は、速い切り替えの極限としても読める}。長い時間の後の分布が$\kappa\to\infty$で$kp/\delta$に集中することは、\cref{thm:03-beta}の分散から分かる。
+
+\begin{hanrei}[両方の率を同じ倍率にする約束を外す]\label{cex:01-one}
+$\ell_0,\ell_1>0$で、$0\to1$の率だけを$\kappa\ell_0$にし、$1\to0$の率は$\ell_1$のままにする。$G_t-G_0-\int_0^t\{\kappa\ell_0(1-G)-\ell_1G\}$の期待値が$0$なので、$\int_0^T\E(1-G_s)\,\dd s\le(1+\ell_1T)/(\kappa\ell_0)\to0$。すると$x$は$\dot{\tilde x}=k-\delta\tilde x$の解に$\E\sup\abs{x-\tilde x}\to0$で近づく（$\abs{x_t-\tilde x_t}\le k\int_0^t(1-G)$）。これは$p<1$の\cref{eq:01-avg}の解と違う。
+\end{hanrei}
+
+\subsection{2つの極限を続ける}
+
+\begin{kei}[分子と切り替えの両方]\label{kei:01-joint}
+\cref{thm:01-switch}の$G$を、$(Y_1,Y_2,N_0)$と独立にとり、\cref{thm:01-molecule}の(H1)、(H3)を仮定する。このとき
+\[
+\E\sup_{t\le T}\abs{Z^K_t-\bar x_t}^2\le\frac{2C_1(T)}{K}+\frac{2C_2(T)}{\kappa}.\ \Shoumei
+\]
+\end{kei}
+\begin{proof}
+$(a+b)^2\le2a^2+2b^2$と2つの定理による。$G$は定理の(H2)をみたし、$C_1$は$\kappa$によらない。
+\end{proof}
+
+\noindent よって$K$と$\kappa$をどの順に、あるいは同時に大きくしても、行き先は同じ$\bar x$である。違うのは途中に残る雑音である。定常状態で2つを分けて計算できる。
+
+\begin{meidai}[定常の分散の分解]\label{prop:01-var}
+(H1) $G$は\cref{thm:01-switch}の(H1)の連鎖で$\ell_0,\ell_1>0$（$\kappa>0$は任意）、分子数は率$KkG$で増え、率$\delta N$で減る。$(G,N)$は定常分布に従うとする。このとき
+\[
+\E Z^K=\frac{kp}\delta,\qquad\Var Z^K=\underbrace{\frac{kp}{\delta K}}_{\text{分子の分}}+\underbrace{\Bigl(\frac k\delta\Bigr)^2\frac{p(1-p)\,\delta}{\kappa\nu+\delta}}_{\text{切り替えの分}}.\ \Shoumei
+\]
+\end{meidai}
+\begin{proof}
+時間を$\delta t$で測ると、MB2第5章のテレグラフモデルで$k_{\mathrm{on}}/\delta=\kappa\ell_0/\delta$、$k_{\mathrm{off}}/\delta=\kappa\ell_1/\delta$、$\rho=Kk/\delta$の場合である。MB2系5.9（定理5.8の仮定の3つの母数が正、の下）より$\E N=\rho p$、$\Var N/\E N=1+\rho(1-p)/(c+1)$、$c=\kappa\nu/\delta$。$K^2$で割ればよい。
+\end{proof}
+
+\noindent 切り替えの分は、PDMPの定常分布$y=\delta x/k\sim\Be(\kappa\ell_0/\delta,\kappa\ell_1/\delta)$（\cref{thm:03-beta}）の分散$p(1-p)/(c+1)$の$(k/\delta)^2$倍と一致する。2つの比は$\kappa$が大きいとき$K(1-p)k/(\kappa\nu)$ほどで、$K/\kappa$が大きければ切り替えの雑音が、小さければ分子の雑音が主になる。分子数のファノ因子$\Var N/\E N=1+\rho(1-p)/(c+1)$が$1$より大きいことは、切り替えがあることと両立するが、切り替えの\textbf{証拠}ではない（MB2反例5.21、5.22）。
+
+\section{化学マスター方程式と大数の法則}\label{sec:01-cme}
+
+切り替えの速い遺伝子では、$G$を落として、合成の率に直接ヒル関数を書いたモデルがよく使われる。$d$個の遺伝子の分子数$N=(N_i)$が
+\begin{equation}\label{eq:01-cme}
+N\to N+e_i\ \text{を率}\ Kk_iP_i\bigl((h^+_n(N_j/K;\theta_{ij}))_{j}\bigr),\qquad N\to N-e_i\ \text{を率}\ \delta_iN_i
+\end{equation}
+で1個ずつ変わる連鎖である（$e_i$は第$i$成分だけが$1$のベクトル）。分子数が$N$である確率の時間変化の式がCMEである（MB2定理4.5）。これは「切り替えは平均してよい」という仮定を置いた別のモデルで、\cref{eq:01-rtc}の分子と$G$のモデルから自動的に出るのではない。
+
+\begin{kei}[分子が多い極限]\label{kei:01-kurtz}
+(H1) \cref{thm:01-hill}の(H1)の条件と$n\ge1$。(H2) $K$は$\infty$に発散する正の数の可算な列を動く。すべての$K$の過程を同じ独立な単位ポアソン過程から作り、$N_0/K\to x_0\in\R^d_{\ge0}$（a.s.。$N_0$はポアソン過程と独立）。このとき任意の$T<\infty$で、$K\to\infty$のとき$\sup_{t\le T}\abs{N_t/K-x(t)}\to0$（a.s.）。$x$は\cref{eq:01-net}の$x_0$から出る解である。\ \Shoumei
+\end{kei}
+\begin{proof}
+MB2定理8.4（カーツの大数の法則）の4つの仮定を確かめる。(K1) 率は$K f(N/K)$の形の密度依存型（MB2定義8.1）で、(H2)より同じポアソン過程から作る。(K2) $n\ge1$なら$h^+_n$は$[0,\infty)$で$C^1$級なので、$f$は局所リプシッツ連続である。(K3) $0\le P_i\le1$より解は非負にとどまり、有界なので、すべての$T$で存在する。(K4) (H2)そのもの。
+\end{proof}
+
+\noindent これは\textbf{有限の時間}の主張である。また、平均$\E N/K$が微分方程式に従うわけではない（$h$は1次式でないので、$\E h(N/K)\ne h(\E N/K)$）。分子数の確率モデルから微分方程式へは、切り替えを残す\cref{kei:01-joint}の道と、切り替えを先に落とす\cref{kei:01-kurtz}の道がある。率が定数の1遺伝子では、どちらも$\dot x=kp-\delta x$に着く。
+
+大数の法則の先の、ゆらぎと稀な出来事を扱う近似を\cref{tab:01-approx}にまとめる。どれも\cref{eq:01-cme}のような分子数の連鎖で$K$が大きいときの方法で、使える範囲が違う。
+
+\begin{table}[htbp]\centering\small
+\caption{分子数の連鎖の3つの近似（$x(t)$は\cref{kei:01-kurtz}の解）}\label{tab:01-approx}
+\begin{tabular}{L{36mm}L{58mm}L{52mm}}
+\toprule
+近似 & 使える範囲 & 壊れる場面、分からないこと \\
+\midrule
+線形ノイズ近似（ゆらぎをガウス過程で表す） & 固定した有限の時間で、$\sqrt K\,(N_t/K-x(t))$の分布の極限。率の滑らかさと初期のゆらぎの収束を仮定する（MB2定理8.12） & 長い時間の後の状態間の移り変わり、峰が2つ以上の分布、分布の裾、分岐点の近く \\
+化学ランジュバン方程式（MB2定義8.20）と、対応するフォッカー・プランク方程式 & 分子が多い所の典型的なゆらぎの近似。極限の定理そのものではない & 分子数が$0$の近く（解が負になりうる。MB2例題8.9）。稀な出来事の指数は一般に合わない（MB2命題10.21） \\
+大偏差とWKB（ウェンツェル・クラマース・ブリルアン）近似（準ポテンシャル） & 稀な出来事の確率や平均時間の指数（対数を$K$で割った極限）。1次元の出生と死滅の連鎖ではMB2定理10.10 & 指数の前の係数、$K$が小さい場合。WKBの計算は形式的で、道の大偏差原理の引用（MB2定理10.22）は質量作用型の率が対象なので、ヒル型の率は含まない \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\noindent 拡散過程の準ポテンシャルは\cref{ch:04}、状態の間を移る率は\cref{ch:05}、分子数の連鎖の大偏差はMB2第10章で扱う。
+
+\section{アトラクターは記述ごとに違う}\label{sec:01-att}
+
+\subsection{分子数のモデルの落ち着く先}
+分子数の連鎖が既約（どの状態からどの状態へも移れる）なら、いったん入ると出られない状態の集まりは、状態空間の全体しかない。合成の率に上限があれば、長い時間の後の分布は1つに決まる。
+
+\begin{meidai}[定常分布は1つ]\label{prop:01-stat}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $E=\Z_{\ge0}^d$の上の連続時間マルコフ連鎖で、初期状態$N_0$は定まっていて、移り方は$N\to N+e_i$（率$\lambda_i(N)\ge0$）と$N\to N-e_i$（率$\delta_iN_i$、$\delta_i>0$）だけである。
+\item 定数$\bar\lambda\ge0$があって、すべての$i,N$で$\lambda_i(N)\le\bar\lambda$。
+\item 連鎖は既約である（どの状態からどの状態へも移れる）。
+\end{enumerate}
+このとき定常分布$\pi$はただ1つあり、どの初期状態からも$\Prob(N_t=m)\to\pi_m$。\ \Shoumei （収束と一意性はPR3定理7.19の引用を使う。）
+\end{meidai}
+\begin{proof}
+$U(N)=1+\sum_iN_i$とすると$LU=\sum_i(\lambda_i-\delta_iN_i)\le d\bar\lambda\le d\bar\lambda\,U$。MB2定理4.7より爆発しない。次に、$\E U(N_t)$が時間について一様に有界なことを示す。合成の回数は、率$d\bar\lambda$以下の時間変更の表現から$\E\sup_{s\le t}U(N_s)\le U(N_0)+d\bar\lambda t$なので、PR3定理7.24(b)の仮定がみたされ（$\abs{LU}\le d\bar\lambda+\max\delta_i\cdot U$）、$m(t)=\E U(N_t)$は
+\[
+m(t)=U(N_0)+\int_0^t\E\sum_i(\lambda_i-\delta_iN_i)\,\dd s,\qquad m'(t)\le c_1-\underline\delta\,m(t)\ \text{（ほとんどすべての$t$）}
+\]
+をみたす（$\underline\delta=\min\delta_i$、$c_1=d\bar\lambda+\underline\delta$）。よって$m(t)\le\max\{U(N_0),c_1/\underline\delta\}$。$\{U\le R\}$は有限集合で、1つの状態へ移ってくる移り方は有限個だから、MB2補題5.7より$\pi\mathsf Q=0$をみたす確率$\pi$がある。爆発しないので、PR3定理7.19(a)の(iii)と(b)から結論が出る。
+\end{proof}
+
+\begin{hanrei}[(H2)だけを外す]\label{cex:01-bound}
+$d=1$で、率$2N+1$で増え、率$N$で減る。(H1)と(H3)は成り立つ。$\pi\mathsf Q=0$の確率解があるためには$\sum_n\prod_{m=1}^n(2m-1)/m<\infty$が必要（PR3命題7.20(c)）だが、各因子は$m\ge1$で$1$以上、$m\ge2$で$3/2$以上なので和は発散する。定常分布はない（PR3定理7.17(a)）。
+\end{hanrei}
+
+\noindent (M)の回路の\cref{eq:01-cme}（$P=h^-_n$）は、合成の率が$0<\lambda_i\le Kk$で、どの状態からも$0$まで減り、そこから増やせるので、(H1)〜(H3)をみたす。\textbf{双安定な回路でも、分子数の連鎖の定常分布は1つだけである}。2つの「状態」は、定常分布の2つの山と、一方の山の近くにとどまる時間の長さとして現れる。
+
+\subsection{2つの極限は交換できない}
+MB2第10章の、自分を活性化する遺伝子の模型を使う。分子数$N$は率$Kf_+(N/K)$、$f_+(z)=0.1+2z^2/(1+z^2)$で増え、率$N$で減る。$\dot z=f_+(z)-z$は、安定な平衡点$a\approx0.1367$と$c\approx1.4633$、不安定な$b=0.5$をもつ。
+
+\begin{meidai}[時間と分子数の極限の順序]\label{prop:01-order}
+(H1) 上の模型で$N_0=\lfloor Kx_0\rfloor$。(H2) $\phi$は有界連続で$\phi(a)\ne\phi(c)$。このとき、
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $x_0<b$なら$\lim_{t\to\infty}\lim_{K\to\infty}\E\phi(N_t/K)=\phi(a)$、$x_0>b$なら$\phi(c)$。
+\item 各$K$で$\lim_{t\to\infty}\E\phi(N_t/K)$は$x_0$によらない。
+\end{enumerate}
+したがって、少なくとも一方の$x_0$の側では、$\lim_t\lim_K$と$\lim_K\lim_t$（後者が存在する部分列について）は一致しない。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(a) MB2定理8.4（$f_\pm$は局所リプシッツ、解はすべての時間で存在）より、固定した$t$で$N_t/K\to z(t)$（a.s.）で、優収束定理から$\E\phi(N_t/K)\to\phi(z(t))$。1次元の解は$f_+-f_-$の符号に従って単調に動くので、$x_0<b$なら$z(t)\to a$、$x_0>b$なら$z(t)\to c$。(b) $f_+\le2.1$で、すべての状態で$f_+>0$、$N\ge1$で減る率が正なので、\cref{prop:01-stat}の仮定がみたされ、極限は定常分布についての平均$\pi^K(\phi(\cdot/K))$である。最後の主張は、(b)の極限の部分列の極限$L$が$x_0$によらず、$L$が$\phi(a)$と$\phi(c)$の両方には等しくなれないことから出る。
+\end{proof}
+
+\noindent 移り変わりにかかる時間は、この模型では$K$について指数的に長い（MB2定理10.10）。観測の時間がそれより短ければ双安定に見え、長ければ定常分布が見える。分子が$0$になると戻れないモデルでは、順序の違いはさらにはっきりする。MB2命題8.24の感染の模型では、有限の時間では正の濃度の解に近いのに、指数的に長い時間の後には確率$1$に近く$0$になる。切り替えの過程が片方の山からもう片方へ移る時間は\cref{ch:05}で扱う。
+
+\subsection{4つの記述の表}
+\begin{table}[htbp]\centering\small
+\caption{4つの記述。括弧内は根拠となる本文の番号}\label{tab:01-four}
+\begin{tabular}{L{17mm}L{30mm}L{30mm}L{33mm}L{34mm}}
+\toprule
+ & ブーリアン & 微分方程式 & PDMP & 分子数の連鎖 \\
+\midrule
+変数 & $b\in\{0,1\}^d$ & $x\in\R_{\ge0}^d$ & $(G,x)$ & $(G,N)$または$N$ \\
+時間 & 更新の回数（実時間でない） & 実時間 & 実時間 & 実時間 \\
+主な仮定 & 応答がオン・オフ。更新の仕方 & 分子が多く切り替えが速い & 分子が多い（切り替えは残る） & よく混ざった系で反応が偶然に起こる \\
+アトラクターに当たるもの & 固定点と、出口のない強連結成分（\cref{def:01-att}） & 安定な平衡点、周期軌道など & 定常分布（\cref{thm:03-beta}は1遺伝子）と、長くとどまる領域 & 定常分布（\cref{prop:01-stat}の仮定で1つ）と、長くとどまる領域 \\
+失う情報 & 量、速さ、閾値の位置の状態（\cref{prop:01-self}） & 偶然の移り変わり（\cref{prop:01-order}） & 分子の偶然（\cref{thm:01-molecule}） & ほかの3つより少ない（空間の偏りなどは失う） \\
+計算の手間 & $2^d$状態を調べる & $d$変数の方程式 & $2^d$本の偏微分方程式か、道の模擬 & 状態数は分子数の$d$乗。模擬は反応の回数に比例 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+選び方は、問いで決まる。\textbf{回路の型から、どんな安定な状態がありうるかを粗く調べる}なら、ブーリアン（固定点は大きいヒル係数で保たれる。\cref{thm:01-hill}。周期の有無は信用せず、確かめる）。\textbf{母数を変えたとき状態がどう現れ消えるか}（分岐）や閾値の位置の状態が問いなら、微分方程式。\textbf{1細胞ごとのばらつき}や、切り替えの遅い遺伝子の二峰の分布が問いなら、PDMP。\textbf{分子が少ないときの分布、絶滅、状態の間を移る時間}が問いなら、分子数の連鎖である。移る時間の指数は、微分方程式に雑音を足した近似では一般に正しく出ない（\cref{ch:05}、MB2第10章）。
+
+\section{数値実験：相互抑制を4つの記述で動かす}\label{sec:01-num}
+
+\verb|verify/sim_ch01.py|で、(M)を同じ母数（$k=2$、$\delta=\theta=1$、$n=4$）で動かした。PDMPと分子数の連鎖では、遺伝子$i$の$0\to1$の率を$\kappa$、$1\to0$の率を$\kappa(x_j/\theta)^n$（$x_j$は相手の量）にした。こうすると$\ell_0/(\ell_0+\ell_1)=h^-_n(x_j)$で、速い切り替えの平均が\cref{eq:01-toggle}になる。合否の基準は実行の前に決めた（シード$101,202,303$、誤差の棒はモンテカルロの標準誤差）。(1) 誤差の傾き（両対数）は、\cref{tab:01-num}のE1〜E3で$[-1.15,-0.85]$、定理の範囲外のE4で$[-1.25,-0.75]$。(2) 1遺伝子のE1、E2は定理の上界を超えない。(3) 原点から出たとき、$x_1>x_2$で終わる割合が$1/2$から標準誤差の4倍以内。(4) 相対標準誤差$0.1$以下。すべて基準に合った（\cref{tab:01-num}）。
+
+\begin{center}\small
+\captionof{table}{$\E\sup$の2乗誤差（3シードの平均、$T=4$）}\label{tab:01-num}
+\begin{tabular}{L{56mm}L{58mm}C{18mm}}
+\toprule
+比べたもの（本数/シード） & 水準と値 & 傾き \\
+\midrule
+E1：1遺伝子、分子とPDMP（1000） & $K=10,40,160,640$で$0.446,\,0.115,\,0.0301,\,0.0076$ & $-0.98$ \\
+E2：1遺伝子、PDMPと平均（1000） & $\kappa=4,16,64,256$で$0.350,\,0.123,\,0.0347,\,0.0093$ & $-0.88$ \\
+E3：(M)、分子と同じ$G$の道の\cref{eq:01-pdmp}、$\kappa=4$（400） & $K=10,40,160$で$0.898,\,0.235,\,0.0615$ & $-0.97$ \\
+E4：(M)、PDMPと微分方程式（400） & $\kappa=16,64,256$で$0.0039,\,0.0010,\,0.00026$ & $-0.99$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+相対標準誤差はE1〜E3で$2\%$以下、E4（$\kappa\ge16$）で$3.5\%$以下だった。模擬は出来事の時刻を厳密に作るので時間の刻みはない。E1〜E3では、出来事の間の差は単調なので、上限も出来事の時刻で正確に取れる。E4は比べる微分方程式が時間とともに動くので、上限を時刻の点で取ること（点の密度は間引きの時計の率）と、ルンゲ・クッタ法の刻み$10^{-3}$が近似になる。結果を見た後で、時計の率を2倍、刻みを半分にした比較を$\kappa=16$で足し、差は合成標準誤差の$0.7$倍だった（\verb|sim_ch01.py|の出力）。
+
+E1の上界は$C_1/K$（$C_1=2220$）、E2は$C_2/\kappa$（$C_2=136$）で、実際の値は上界よりずっと小さい。上界は次数を正しく与えるが、大きさの見積もりには使えない。E2の傾きが$-1$より緩いのは、$\kappa=4$がまだ漸近の範囲でないためと考えられる（確かめてはいない）。E3には\cref{thm:01-molecule}がそのまま使える（成分ごとに、同じ切り替えの道で比べる）。ただし切り替え率は分子数によるので、E3で比べる相手の$x$はPDMPではない（\cref{sec:01-feedback}）。E4は率が相手の量に依存する2遺伝子で、定理の外の数値確認である。失敗の条件を見るため$\kappa=1$も加えた。値$0.074$は、$\kappa=16$からの外挿$0.063$と大きくは違わず、この初期値と時間では目立った破れは見えなかった。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.98\linewidth]{第1版/figs/ch01_sim.pdf}
+\caption{左：原点（遺伝子は両方オフ）から出た(M)の$x_1-x_2$の道の例。右：\cref{tab:01-num}の誤差と、傾き$-1$の線。}\label{fig:01-sim}
+\end{figure}
+
+原点から出すと、記述の違いがはっきりする。同期のブーリアンは$(0,0)$と$(1,1)$を往復し、非同期は$(1,0)$か$(0,1)$で止まる。微分方程式は対称な直線の上を通って鞍点$(1,1)$に向かい、いつまでもどちらも選ばない。分子数の連鎖（$K=20$、$\kappa=4$、$T=20$、1200本）では$97\%$の道が$\abs{x_1-x_2}>1$に分かれ、$x_1>x_2$は$49\%$、PDMPではそれぞれ$99.9\%$と$49\%$だった。偶然が対称を破り、どちらかの状態を選ばせる。分子数の連鎖の分布を求めるときは、出来事のたびの状態を数えるのではなく、とどまった時間で重みをつける。
+
+\section{章末まとめ}
+\begin{summarybox}
+\begin{itemize}[leftmargin=*]
+\item 有限のブーリアンネットワークでは、同期の軌道は周期に入り、固定点は同期と非同期で一致し、非同期のアトラクター（出口のない強連結成分）は少なくとも1つある。周期のアトラクターは更新の仕方で変わりうる（\cref{cex:01-sync}）。
+\item 調節の関数が$C^1$級で$[0,1]$に値をとり、各調節が1つの閾値をもち、オンの焦点が閾値を超える固定点には、大きいヒル係数で、安定な平衡点が近くにただ1つある（\cref{thm:01-hill}）。逆は成り立たず、閾値ちょうどの値に近づく平衡点はビットで書けない。
+\item 分子数の尺度$K$を大きくすると、同じ切り替えの道のPDMPとの2乗誤差は$C_1/K$以下（初期値の2乗誤差が$C_0/K$以下のとき。\cref{thm:01-molecule}）。率が定数の切り替えを$\kappa$倍にすると、平均の方程式との2乗誤差は$C_2/\kappa$以下（\cref{thm:01-switch}）。いずれも有限の時間$T$で、定数は$T$による。
+\item 合成の率が有界で、分解が分子数に比例し、既約な分子数の連鎖は、双安定な回路でも定常分布が1つである（\cref{prop:01-stat}）。有限時間の極限と長時間の極限は交換できない（\cref{prop:01-order}）。
+\end{itemize}
+\end{summarybox}
+
+\noindent\textbf{よくある誤り}\quad 「微分方程式は分子数の平均の式だ」（非線形の率では違う）。「定常分布の山が2つなら、決定論の系は双安定だ」（\cref{ex:03-mono}）。「ブーリアンで振動する回路は、微分方程式でも振動する」（\cref{prop:01-self}）。
+
+\noindent\textbf{訳語}：転写（transcription）、翻訳（translation）、転写因子（transcription factor）、遺伝子制御ネットワーク（gene regulatory network）、ブーリアンネットワーク（Boolean network）、同期・非同期更新（synchronous/asynchronous update）、アトラクター（attractor）、強連結成分（strongly connected component）、ヒル係数（Hill coefficient）、区分的決定論的マルコフ過程（piecewise deterministic Markov process）、化学マスター方程式（chemical master equation）、ファノ因子（Fano factor）、線形ノイズ近似（linear noise approximation）、化学ランジュバン方程式（chemical Langevin equation）、大偏差（large deviation）。
+
+\section*{演習}
+
+\begin{enshu}[\Nan{A}、5分、\cref{def:01-bool,def:01-att}]\label{enshu:01-A1}
+2つの遺伝子が互いに活性化する回路$f(b_1,b_2)=(b_2,b_1)$について、同期更新と非同期更新のアトラクターをすべて求めよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{A}、10分、\cref{prop:01-var}]\label{enshu:01-A2}
+1つの遺伝子で、$0\to1$と$1\to0$の切り替え率がともに$1$、オンのときの合成の率が$10K$、分子1個あたりの分解率が$1$とする。定常状態で、$K=1$のときの分子数の平均、分散、ファノ因子と、$K=100$のときの$N/K$の分散を求め、分散を分子の分と切り替えの分に分けよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{A}、10分、\cref{prop:01-self}]\label{enshu:01-A3}
+$\dot x=k\theta^n/(\theta^n+x^n)-\delta x$で$k/\delta=2\theta$とする。$n\ge1$のすべてで平衡点が$x=\theta$であることと、その安定性を示せ。
+\end{enshu}
+
+\begin{enshu}[\Nan{A}、10分、\cref{kei:01-kurtz}]\label{enshu:01-A4}
+相互抑制の2遺伝子で、$N_i\to N_i+1$を率$Kk\,h^-_n(N_j/K;\theta)$（$j\ne i$）、$N_i\to N_i-1$を率$\delta N_i$とする（$n\ge1$）。すべての$K$の過程は同じ独立な単位ポアソン過程の時間変更で作り、$N_0$はそれらと独立とする。$K$は$\infty$に発散する可算な列を動き、$N_0/K\to x_0$（a.s.）とする。分子数が多い極限の微分方程式を述べ、大数の法則の仮定を確かめよ。また、遺伝子の状態$G$をもち、切り替え率が$K$によらず定数のモデルに、この結果がそのまま使えない理由を述べよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{B}、30分、4つの記述の比較]\label{enshu:01-B1}
+遺伝子2が遺伝子1を抑え、遺伝子1が遺伝子2を活性化する回路を考える。$f(b_1,b_2)=(1-b_2,\,b_1)$。(1) 同期と非同期のアトラクターを求めよ。(2) $\dot x_1=k\,h^-_n(x_2;\theta)-x_1$、$\dot x_2=k\,h^+_n(x_1;\theta)-x_2$（$k>\theta>0$、整数$n\ge2$。負の$x$では$h^+_n(x)=0$、$h^-_n(x)=1$とする）で、平衡点がただ1つで、非負の初期値の解がすべてそれに収束することを示し、$n\to\infty$で平衡点がどこへ近づくかを求めよ。(3) 合成の率が$Kk\,h^-_n(N_2/K)$、$Kk\,h^+_n(N_1/K)$、分解の率が$N_i$の分子数の連鎖の定常分布はいくつあるか。(4) 同じ回路のPDMPを、速い切り替えの平均が(2)になるように1つ作れ。4つの記述で「落ち着く先」がどう違うかをまとめよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{B}、20分、\cref{thm:01-hill}]\label{enshu:01-B2}
+$\dot x=k\,h^+_n(x;\theta)-\delta x$（$x\ge0$）で$\xi=k/\delta<\theta$とする。(1) $0<r<\min(\xi,\theta-\xi)$のとき、大きい$n$で$[\xi-r,\xi+r]$に平衡点がないことを示せ。(2) $x=0$が指数安定な平衡点であることを$n\ge2$で示し、ブーリアンの固定点$0,1$のどちらが実現するかを述べよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{B}、30分、\cref{thm:01-switch}]\label{enshu:01-B3}
+\cref{thm:01-switch}の連鎖で、$G_0$が定常分布（$\Prob(G_0=1)=p$）に従うとする（$\ell_0,\ell_1>0$）。$\E(x_t-\bar x_t)^2$を$t$の式で正確に求め（$\kappa\nu\ne\delta$とする）、定理の上界の次数$1/\kappa$が、$t>0$では改善できないことを示せ。
+\end{enshu}
+
+\begin{enshu}[\Nan{B}、25分、\cref{prop:01-self}とMB1定理6.23]\label{enshu:01-B4}
+(R)の微分方程式$\dot x_i=k\,h^-_n(x_{i-1};\theta)-\delta x_i$（添字は$3$を法とする）で$k/(\delta\theta)>1$とする。$x_1=x_2=x_3$の直線上の解の動きを調べ、ブーリアンの同期更新の2周期$000\leftrightarrow111$に当たる振動があるかを述べよ。また、大きい$n$でその直線上の平衡点の、直線の外への安定性を述べよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{C}、60分、\cref{thm:01-hill}]\label{enshu:01-C1}
+互いに活性化する$\dot x_1=2h^+_n(x_2;1)-x_1$、$\dot x_2=2h^+_n(x_1;1)-x_2$（整数$n\ge3$、$x\ge0$）を考える。(1) 平衡点は$x_1=x_2$をみたし、ちょうど3つであることを示せ。(2) それぞれの安定性を調べ、3つ目の平衡点が$n\to\infty$でどこへ近づくかを求めよ。(3) ブーリアンネットワーク$f(b)=(b_2,b_1)$の同期と非同期のアトラクターと比べ、定理\ref{thm:01-hill}で言えることと言えないことを述べよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{C}、75分、\cref{thm:01-molecule}の拡張]\label{enshu:01-C2}
+遺伝子の状態$G$（$\{0,1\}$、右連続、有界な時間に有限回だけ変わる）、mRNAの数$M$、タンパク質の数$P$を考える。$M$は率$KkG$で作られ率$\delta_mM$で壊れ、$P$は率$k_pM$で作られ率$\delta_pP$で壊れる（定数は正）。$M$と$P$を独立な単位ポアソン過程$Y_1,\dots,Y_4$の時間変更で表し（$Y_1,\dots,Y_4$は初期値と独立）、$\E(M_0/K-m_0)^2\le C_0/K$、$\E(P_0/K-q_0)^2\le C_0/K$（$m_0,q_0\ge0$は定数、$K\ge1$）とする。$\dot m=kG-\delta_mm$、$\dot q=k_pm-\delta_pq$を同じ$G$の道で解くとき、$\E\sup_{t\le T}\{(M_t/K-m_t)^2+(P_t/K-q_t)^2\}\le C/K$となる定数$C$が$K$によらずとれることを示せ。
+\end{enshu}
+
+\begin{enshu}[\Nan{D}、数時間以上、数値実験]\label{enshu:01-D1}
+(M)の切り替えをもつ分子数の連鎖（\cref{sec:01-num}の設定）で、一方の状態（$x_1>x_2$）から他方へ移る平均時間が、$K$と$\kappa$を大きくするとどう増えるかを調べよ。
+\end{enshu}
+
+% ===== ch01_ans.tex =====
+\clearpage
+\section{演習の解答}\label{sec:01-ans}
+
+\begin{kaitou}{enshu:01-A1}
+$f(00)=00$、$f(11)=11$、$f(10)=01$、$f(01)=10$。同期更新のアトラクターは固定点$00$、$11$と2周期$\{10,01\}$の3つ。非同期更新では、$10$では両成分とも$f_i\ne b_i$で、$00$か$11$へ移る。$01$も同じ。$00$、$11$からは矢印が出ない。よってアトラクターは固定点$00$、$11$の2つで、同期の2周期は消える。
+\end{kaitou}
+
+\begin{kaitou}{enshu:01-A2}
+$k=10$、$\delta=1$、$\ell_0=\ell_1=1$、$\kappa=1$なので$p=1/2$、$\nu=2$。\cref{prop:01-var}の仮定（$\ell_0,\ell_1>0$、定常）がみたされる。$\E N/K=kp/\delta=5$、切り替えの分は$(k/\delta)^2p(1-p)\delta/(\nu+\delta)=100\cdot\frac14\cdot\frac13=25/3$。
+
+$K=1$：平均$5$、分子の分$5$、分散$5+25/3=40/3$、ファノ因子$(40/3)/5=8/3$。
+
+$K=100$：分子の分$5/100=0.05$、切り替えの分$25/3$、合わせて約$8.38$。分子を増やしても、切り替えの分は減らない。
+\end{kaitou}
+
+\begin{kaitou}{enshu:01-A3}
+$x=\theta$で右辺は$k/2-\delta\theta=\delta(k/\delta)/2-\delta\theta=0$。右辺は$x\ge0$で狭義に減少するので、平衡点はこれだけである。導関数は$x=\theta$で$-kn\theta^n\theta^{n-1}/(2\theta^n)^2-\delta=-kn/(4\theta)-\delta<0$なので漸近安定で、\cref{prop:01-self}(a)より非負の初期値のすべての解が収束する。平衡点は$n$によらず閾値ちょうど（$x=\theta$）にある。
+\end{kaitou}
+
+\begin{kaitou}{enshu:01-A4}
+極限は$\dot x_i=k\,h^-_n(x_j;\theta)-\delta x_i$（$j\ne i$）。\cref{kei:01-kurtz}（MB2定理8.4の(K1)〜(K4)）の仮定を確かめる。(K1) 率は$Kf(N/K)$の形で、$K$は可算な列を動き、すべての$K$の過程を同じ独立な単位ポアソン過程から作り、$N_0$はそれらと独立である（問題の設定）。(K2) $n\ge1$なら$h^-_n$は$[0,\infty)$で$C^1$級で局所リプシッツ。(K3) 右辺は$x_i=0$で非負、$x_i\ge k/\delta$で非正なので解は有界にとどまり、すべての時間で存在する。(K4) $N_0/K\to x_0$。よって任意の$T$で$\sup_{t\le T}\abs{N_t/K-x(t)}\to0$（a.s.）。
+
+$G$をもつモデルでは、$G$の切り替えの率が$K$によらず、$G$は大きくならないので、$(G,N)$全体は密度依存型でない。$N/K$の極限は$G$の道に依存する偶然の量になる（MB2命題8.9）。
+\end{kaitou}
+
+\begin{kaitou}{enshu:01-B1}
+\textbf{(1)} $f(00)=10$、$f(10)=11$、$f(11)=01$、$f(01)=00$。同期はこの4周期だけ。非同期では、各状態で変えるべき成分がちょうど1つなので同じ4本の矢印になり、アトラクターは同じ4状態の輪である。
+
+\textbf{(2)} 平衡点は$x_1=g(x_2):=k\,h^-_n(x_2)$、$x_2=r(x_1):=k\,h^+_n(x_1)$。$g$は減少、$r$は増加なので、$x_1\mapsto g(r(x_1))-x_1$は狭義に減少し、$x_1=0$で$k>0$、$x_1=k$で非正（$g\le k$）だから零点はちょうど1つ。収束の証明：箱$[0,k]^2$の境界では場は内向きか接するので正に不変で、外から出た解も$x_i\le k+(x_i(0)-k)e^{-t}$（超えている間）で有界である。負の側では$h^+_n=0$、$h^-_n=1-h^+_n=1$と延ばすので、$n\ge2$なら右辺は$\R^2$で$C^1$級で、発散$\partial_1F_1+\partial_2F_2=-2<0$なので、定数でない周期解はない（MB1定理6.20）。平衡点のヤコビ行列は$\begin{pmatrix}-1&-u\\w&-1\end{pmatrix}$（$u,w\ge0$）で、固有値は$-1\pm i\sqrt{uw}$。実部が負なので漸近安定である（M5定理8.3）。解の$\omega$極限集合が平衡点を含まなければ、M5定理9.16より周期軌道になり矛盾する。含めば、漸近安定な点の近くに一度入った解はそこへ収束する。よってすべての解が収束する。
+
+$n\to\infty$：平衡点を$(u_n,v_n)$とする。$0<\eta<1$。$u_n\le\theta(1-\eta)$となる$n$が無限にあるとすると、そこで$v_n=k\,h^+_n(u_n)\le k(1-\eta)^n\to0$、$u_n=k\,h^-_n(v_n)\to k>\theta$で矛盾。$u_n\ge\theta(1+\eta)$が無限にあれば$v_n\to k$、$u_n=k\,h^-_n(v_n)\to0$（$k>\theta$）で矛盾。よって$u_n\to\theta$。すると$h^-_n(v_n)=u_n/k\to\theta/k\in(0,1)$で、$v_n$が$\theta$から離れた部分列では$h^-_n(v_n)$が$0$か$1$に近づくので、$v_n\to\theta$。平衡点は閾値の交点$(\theta,\theta)$に近づく。
+
+\textbf{(3)} 合成の率は$Kk$以下。既約性：分解で$(0,0)$まで行ける。$(0,0)$では$h^-_n(0)=1$なので$N_1$を増やせ、$N_1\ge1$なら$h^+_n>0$なので$N_2$も増やせる。目標の状態へは、まず$N_1$を大きくしてから$N_2$を目標まで増やし、その後$N_1$を目標に合わせる（増やすのは$h^-_n>0$でいつでも可能、減らすのは分解）。\cref{prop:01-stat}より定常分布はただ1つで、どの初期状態からも収束する。
+
+\textbf{(4)} 例：遺伝子1は$0\to1$の率$\kappa$、$1\to0$の率$\kappa(x_2/\theta)^n$。遺伝子2は$0\to1$の率$\kappa(x_1/\theta)^n$、$1\to0$の率$\kappa$。合成は$kG_i$、分解は$x_i$。割合は$h^-_n(x_2)$と$h^+_n(x_1)$になる。この2次元のPDMPの定常分布や、平均の方程式との誤差は、この章の定理（率が定数）の範囲外である。
+
+\textbf{まとめ}：ブーリアンは4周期の振動。微分方程式は閾値の近くの1点に静止する（減衰振動をしながら近づきうる）。分子数の連鎖は定常分布が1つ。PDMPと分子数の連鎖の道は偶然に揺れ、回るような動きが見えることもあるが、この章では周期性を何も証明していない。
+\end{kaitou}
+
+\begin{kaitou}{enshu:01-B2}
+(1) $x\le\xi+r<\theta$では$h^+_n(x)\le x^n/\theta^n\le s^n$、$s=(\xi+r)/\theta<1$。$x\ge\xi-r>0$と合わせて、右辺は$ks^n-\delta(\xi-r)$以下で、大きい$n$で負になる。よって零点はない。
+(2) $F(x)=k\,h^+_n(x)-\delta x$で$F(0)=0$、$n\ge2$なら$F'(0)=-\delta<0$（負の側を$h^+_n=0$で延ばして$C^1$級）。M5定理8.3で指数安定である。固定点$0$は焦点$0$の近くに実現する。固定点$1$については、(H4)の$k/\delta>\theta$が破れて\cref{thm:01-hill}が使えず、実際に(1)より焦点$\xi$の近くに平衡点がない。
+\end{kaitou}
+
+\begin{kaitou}{enshu:01-B3}
+定常な2状態の連鎖では$\Cov(G_s,G_u)=p(1-p)e^{-c\abs{s-u}}$、$c=\kappa\nu$（$\Prob(G_u=1\mid G_s=1)=p+(1-p)e^{-c(u-s)}$）。$x_t-\bar x_t=k\int_0^te^{-\delta(t-s)}(G_s-p)\,\dd s$で、$\E G_s=p$だから、$a=t-s$、$b=t-u$と置くと
+\[
+\E(x_t-\bar x_t)^2=k^2p(1-p)\int_0^t\!\!\int_0^te^{-\delta(a+b)-c\abs{a-b}}\,\dd b\,\dd a.
+\]
+被積分関数は対称なので$b\le a$の部分の2倍で
+\[
+=\frac{2k^2p(1-p)}{c-\delta}\int_0^t\bigl(e^{-2\delta a}-e^{-(\delta+c)a}\bigr)\dd a=\frac{2k^2p(1-p)}{c-\delta}\Bigl\{\frac{1-e^{-2\delta t}}{2\delta}-\frac{1-e^{-(\delta+c)t}}{\delta+c}\Bigr\}.
+\]
+$\kappa\to\infty$（$c\to\infty$）で$\kappa\,\E(x_t-\bar x_t)^2\to k^2p(1-p)(1-e^{-2\delta t})/(\delta\nu)>0$（$t>0$）。$\E\sup_{s\le t}\ge\E(x_t-\bar x_t)^2$だから、$1/\kappa$より速い次数の上界はない。$t\to\infty$では$k^2p(1-p)/\{\delta(c+\delta)\}$で、\cref{prop:01-var}の切り替えの分と一致する。
+\end{kaitou}
+
+\begin{kaitou}{enshu:01-B4}
+直線$x_1=x_2=x_3=z$は、式の対称性と解の一意性から不変で、$\dot z=k\,h^-_n(z)-\delta z$になる。\cref{prop:01-self}(a)より$z$は単調に$u_n$へ収束し、振動しない。したがって$000\leftrightarrow111$に当たる振動はない（直線の上で始めた解の話である）。$\alpha_{\mathrm H}=\frac n{n-2}\bigl(\frac2{n-2}\bigr)^{1/n}\to1$（$n\to\infty$）なので、$\alpha=k/(\delta\theta)>1$なら大きい$n$で$\alpha>\alpha_{\mathrm H}$である。よってMB1定理6.23(c)より$(u_n,u_n,u_n)$は不安定である。固有値$-1-q$（時間$\delta t$）は直線の方向で安定、残りの実部$q/2-1>0$は直線の外への不安定な方向である。
+\end{kaitou}
+
+\begin{kaitou}{enshu:01-C1}
+$g(z)=2z^n/(1+z^n)$とおくと平衡点は$x_1=g(x_2)$、$x_2=g(x_1)$で、$g$は$[0,\infty)$で狭義に増加する。
+
+\textbf{(1)} $x_1<x_2$なら$x_2=g(x_1)<g(x_2)=x_1$で矛盾。逆も同じなので$x_1=x_2=u$、$u=g(u)$。$u=0$、または$u>0$で$\phi(u):=u^n-2u^{n-1}+1=0$。$\phi(0)=1$、$\phi(1)=0$、$\phi'(u)=u^{n-2}(nu-2(n-1))$。$n\ge3$なら$u^*=2(n-1)/n>1$で、$\phi$は$[0,u^*]$で減少、その後増加する。$\phi(u^*)<\phi(1)=0$で$\phi\to\infty$なので、正の零点は$1$と$w\in(u^*,\infty)$の2つ。よって平衡点は$(0,0)$、$(1,1)$、$(w,w)$の3つ。
+
+\textbf{(2)} ヤコビ行列は$\begin{pmatrix}-1&g'(u)\\g'(u)&-1\end{pmatrix}$で固有値$-1\pm g'(u)$。$g'(u)=2nu^{n-1}/(1+u^n)^2$。$g'(0)=0$：安定。$g'(1)=n/2>1$：鞍点。$u=w$では$g(u)-u=-u\phi(u)/(1+u^n)$を$w$で微分して$g'(w)-1=-w\phi'(w)/(1+w^n)<0$なので、固有値はともに負で安定。$w<2$は$\phi(2)=1>0$から分かる。$w>u^*=2-2/n$なので$w\to2$。
+
+\textbf{(3)} ブーリアンの固定点は$00$と$11$で、\cref{thm:01-hill}（$P(u)=u$、$k/\delta=2>1$）により大きい$n$で$(0,0)$と$(2,2)$の近くに安定な平衡点がある。これは(2)と一致する。非同期更新のアトラクターは$00$と$11$の2つで、この$(0,0)$と$(2,2)$に対応する。定理は箱の外を何も言わないので、閾値ちょうどの鞍点$(1,1)$は定理では分からない。同期更新の2周期$\{10,01\}$に当たる振動は、(1)の平衡点の一覧には現れない。解がすべて平衡点に収束することは、協調的な2次元の系の結果（\cref{kei:02-coop}。ヒル関数を負の側で$0$と延ばして$\R^2$で使う。解は有界である）から従う。
+\par\smallskip\noindent\textbf{採点基準（10点）}：$x_1=x_2$の証明2、$\phi$の増減と零点がちょうど3つ3、固有値と安定性3、$w\to2$ 1、ブーリアンとの比較（定理の範囲を区別）1。
+\end{kaitou}
+
+\begin{kaitou}{enshu:01-C2}
+$M_t=M_0+Y_1(Kk\int_0^tG)-Y_2(\delta_m\int_0^tM)$、$P_t=P_0+Y_3(k_p\int_0^tM)-Y_4(\delta_p\int_0^tP)$。
+
+\textbf{mRNA}。\cref{thm:01-molecule}の仮定がみたされる（$Y_2$は$(Y_1,M_0)$と独立、$C_0$）。よって$\E\sup_{t\le T}e_t^2\le C_1/K$（$e=M/K-m$、$C_1$は$\delta=\delta_m$、$y_0=m_0$とした定数）。
+
+\textbf{タンパク質}。$d_t=P_t/K-q_t$は$d_t=h_t+k_p\int_0^te-\delta_p\int_0^td$、$h_t=(P_0/K-q_0)+(M^3_t-M^4_t)/K$（$M^3,M^4$は$Y_3,Y_4$の時間変更の中心化）。定数変化法で$d_t=\{h_t-\delta_p\int_0^te^{-\delta_p(t-s)}h_s\,\dd s\}+k_p\int_0^te^{-\delta_p(t-s)}e_s\,\dd s$。よって$\sup\abs d\le2\sup\abs h+(k_p/\delta_p)\sup\abs e$。
+
+$M^3$：$M_s\le M_0+Y_1(KkT)$なので$k_p\int_0^tM\le U_3:=k_pT(M_0+Y_1(KkT))$。$U_3$は$Y_3$と独立で、\cref{thm:01-molecule}の証明と同じく、打ち切って独立性補題を使い単調収束させると、$\E\sup\abs{M^3}^2\le4\E U_3=4k_pT(\E M_0+KkT)$。
+
+$M^4$：$P_s\le P_0+Y_3(U_3)$なので$\delta_p\int_0^tP\le U_4:=\delta_pT(P_0+Y_3(U_3))$。$U_4$は$Y_4$と独立で、$\E\sup\abs{M^4}^2\le4\E U_4$。$U_3$は$Y_3$と独立なので$\E\min\{Y_3(U_3),c\}$（$c>0$）に独立性補題を使って$c\to\infty$とすると（単調収束）$\E Y_3(U_3)=\E U_3$。よって$\E U_4=\delta_pT(\E P_0+\E U_3)$。
+
+(仮定より$\E M_0\le K(m_0+\sqrt{C_0})$、$\E P_0\le K(q_0+\sqrt{C_0})$。)$K\ge1$で$\E U_3$、$\E U_4$は$K$の定数倍以下なので、$\E\sup h^2\le3\{C_0/K+4\E U_3/K^2+4\E U_4/K^2\}\le C_3/K$。まとめて$\E\sup(e^2+d^2)\le C_1/K+2\{4C_3+(k_p/\delta_p)^2C_1\}/K$。定数は$K$によらない。
+\par\smallskip\noindent\textbf{採点基準（10点）}：表現と仮定の確認2、mRNAに定理を当てる2、タンパク質の誤差の分解2、上限の時刻$U_3,U_4$が対応するポアソン過程と独立であることの確認3、結論1。
+\end{kaitou}
+
+\begin{kaitou}{enshu:01-D1}
+\textbf{分かっていること}：1遺伝子のPDMPの平均到達時間の式（\cref{thm:05-pdmp}）と指数（\cref{thm:05-pdmp-exp}）、切り替えのない出生死滅の模型の指数（MB2定理10.10）。\textbf{この教材で確かめていないこと}：2遺伝子で切り替えと分子の偶然が両方あるときの指数。\textbf{達成の判定}：「他方へ移った」の定義（たとえば$x_2-x_1$がある値を超える）を先に決め、$K$と$\kappa$を3段階以上変えて、平均時間の対数が$K$と$\kappa$にどう依存するかを標準誤差つきで報告し、定義を変えても傾きが変わらないかを調べる。\textbf{最初の一手}：\cref{eq:01-rtc}と\verb|sim_ch01.py|の\verb|chain|関数を使い、$K=5$、$\kappa=1$で移る時刻を数え、打ち切られた道の割合を記録する。
+\end{kaitou}
 
 % ===== ch02.tex =====
 \setcounter{chapter}{1}
@@ -5868,6 +6567,13 @@ b=\frac{\varepsilon(ap)'}{2p}+\frac{G+C}p\qquad(C\in\R).
 \bibitem{elowitz2000} M. B. Elowitz, S. Leibler, A synthetic oscillatory network of transcriptional regulators, \emph{Nature}, 403 (2000), 335--338.（書誌と要旨を確かめた。本文は読んでいない。）
 \bibitem{barato2015} A. C. Barato, U. Seifert, Thermodynamic uncertainty relation for biomolecular processes, \emph{Physical Review Letters}, 114 (2015), 158101.（書誌と要旨を確かめた。本文は読んでいない。）
 \bibitem{hastings1977} S. P. Hastings, J. J. Tyson, D. Webster, Existence of periodic solutions for negative feedback cellular control systems, \emph{Journal of Differential Equations}, 25 (1977), 39--64.（書誌と要旨を確かめた。本文は読んでいない。）
+\bibitem{kauffman1969} S. A. Kauffman, Metabolic stability and epigenesis in randomly constructed genetic nets, \emph{Journal of Theoretical Biology}, 22 (1969), 437--467.（書誌を確かめた。本文は読んでいない。）
+\bibitem{thomas1973} R. Thomas, Boolean formalization of genetic control circuits, \emph{Journal of Theoretical Biology}, 42 (1973), 563--585.（書誌を確かめた。本文は読んでいない。）
+\bibitem{glasskauffman1973} L. Glass, S. A. Kauffman, The logical analysis of continuous, non-linear biochemical control networks, \emph{Journal of Theoretical Biology}, 39 (1973), 103--129.（書誌を確かめた。本文は読んでいない。）
+\bibitem{dejong2002} H. de Jong, Modeling and simulation of genetic regulatory systems: a literature review, \emph{Journal of Computational Biology}, 9 (2002), 67--103.（書誌を確かめた。本文は読んでいない。）
+\bibitem{soule2003} C. Soulé, Graphic requirements for multistationarity, \emph{ComPlexUs}, 1 (2003), 123--133.（公開原稿の問題の設定と定理の主張の部分を読んだ。）
+\bibitem{remy2008} E. Remy, P. Ruet, D. Thieffry, Graphic requirements for multistability and attractive cycles in a Boolean dynamical framework, \emph{Advances in Applied Mathematics}, 41 (2008), 335--350.（書誌を確かめた。本文は読んでいない。）
+\bibitem{crudu2012} A. Crudu, A. Debussche, A. Muller, O. Radulescu, Convergence of stochastic gene networks to hybrid piecewise deterministic processes, \emph{The Annals of Applied Probability}, 22 (2012), 1822--1859.（書誌と公開原稿の要旨を確かめた。証明は読んでいない。）
 \end{thebibliography}
 
 \end{document}

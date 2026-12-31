@@ -214,5 +214,42 @@ check("figure grid step 0.02, 301 points, 0..6", [len(fig_ch07.Z), fig_ch07.Z[1]
 check("figure profile is eq:07-skin", fig_ch07.profile(fig_ch07.Z, math.pi / 4),
       [skin(z * delta, math.pi / 4 / om) for z in fig_ch07.Z], 1e-12)
 
+# 10) ソレノイドの外の2つの道の電圧（本文）と、解答 B5 の phi
+a_, Bdot, r_ = 0.02, 10.0, 0.05
+
+
+def E_cart(x, y):  # eq:07-solenoid の s>a
+    s2 = x * x + y * y
+    e = -a_**2 * Bdot / (2 * s2)
+    return np.array([-y * e, x * e])
+
+
+def arc(p0, p1):
+    pos = lambda p: r_ * np.array([math.cos(p), math.sin(p)])
+    return quad(lambda p: E_cart(*pos(p)) @ (r_ * np.array([-math.sin(p), math.cos(p)])), p0, p1)[0]
+
+
+check("two paths P(0) to Q(pi)", [arc(0, math.pi), arc(0, -math.pi)], [-math.pi * a_**2 * Bdot / 2, math.pi * a_**2 * Bdot / 2], 1e-10)
+check("two paths numbers -6.3, +6.3 mV", [arc(0, math.pi) * 1e3, arc(0, -math.pi) * 1e3], [-6.3, 6.3], 0.01)
+phi = lambda x, y: a_**2 * Bdot / 2 * math.atan2(y, x)
+for x_, y_ in [(0.03, 0.01), (-0.04, 0.02), (-0.01, -0.05)]:
+    grad = np.array([(phi(x_ + 1e-7, y_) - phi(x_ - 1e-7, y_)) / 2e-7, (phi(x_, y_ + 1e-7) - phi(x_, y_ - 1e-7)) / 2e-7])
+    check(f"B5 E = -grad phi at ({x_},{y_})", -grad, E_cart(x_, y_), 1e-6)
+through0, throughpi = arc(math.pi / 2, -math.pi / 2), arc(math.pi / 2, 3 * math.pi / 2)
+check("B5 path through 0 = phi(P)-phi(Q)", through0, phi(0, r_) - phi(0, -r_), 1e-10)
+check("B5 difference = pi a^2 Bdot", through0 - throughpi, math.pi * a_**2 * Bdot, 1e-10)
+
+# 11) 長いソレノイドの L（磁束×巻き数とエネルギー）、RL の解、解答 A2 の輪の力の向き
+n_, l_, I_ = 1000, 0.5, 2.0
+L_flux = n_ * l_ * (MU0 * n_ * I_ * math.pi * a_**2) / I_
+L_energy = 2 * (MU0 * n_ * I_) ** 2 / (2 * MU0) * math.pi * a_**2 * l_ / I_**2
+check("solenoid L: flux linkage = energy = mu0 n^2 pi a^2 l", [L_flux, L_energy], [MU0 * n_**2 * math.pi * a_**2 * l_] * 2, 1e-12)
+cur_rl = lambda t: 3.0 / 5.0 * (1 - math.exp(-5.0 * t / 0.2))
+check("RL: L I' + R I = V", 0.2 * (cur_rl(0.03 + 1e-6) - cur_rl(0.03 - 1e-6)) / 2e-6 + 5.0 * cur_rl(0.03), 3.0, 1e-8)
+h_, ar = 0.03, 0.02
+Bs = field(ar, -h_)[0]
+check("A2 B_s on ring", Bs, -3 * MU0 * m * ar * h_ / (4 * math.pi * (ar**2 + h_**2) ** 2.5), 1e-12)
+check("A2 force on ring is downward (I<0)", float(-2 * math.pi * ar * (-1.0) * Bs < 0), 1.0, 0)
+
 print("FAILED:" if failed else "ALL PASS", failed if failed else "")
 sys.exit(1 if failed else 0)

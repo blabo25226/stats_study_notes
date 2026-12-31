@@ -120,6 +120,12 @@ def blocks():
                 plot(line, (line + FA) / FB, "bkgray,dashed,thick", r"$\dot w=0$"),
                 plot(y1[0], y1[1], "bkgreen,very thick", "上げ幅$0.5$"),
                 plot(y2[0], y2[1], "bkred,thick", "上げ幅$0.6$")]
+    u = np.linspace(-90, 40, 53)
+    am, bm, ah, bh, an, bn = rates(u)
+    styles = ("thick,bkblue", "thick,bkred,dashed", "thick,bkgreen,densely dotted")
+    pairs = ((am, bm), (ah, bh), (an, bn))
+    b["xinf"] = [plot(u, a / (a + c), s, f"${x}$") for (a, c), s, x in zip(pairs, styles, "mhn")]
+    b["taux"] = [plot(u, 1 / (a + c), s) for (a, c), s in zip(pairs, styles)]
     return {k: "\n".join(v) for k, v in b.items()}
 
 

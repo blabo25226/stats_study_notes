@@ -210,5 +210,7 @@ assert ratios[-1] > 1e10
 # 双安定の例の零点
 for z, v in ((0.1367, 0), (0.5, 0), (1.4633, 0)):
     assert abs(0.1 + 2 * z * z / (1 + z * z) - z) < 1e-4
-assert 2.1 <= 0.7 * 4
+# 合成の率の上限 f_+(z)<=2.1（命題の (H2) の確認）：格子と大きい値
+for z in list(np.linspace(0.0, 50.0, 5001)) + [1e3, 1e6]:
+    assert 0 < 0.1 + 2 * z * z / (1 + z * z) <= 2.1
 print("check_ch01: OK")

@@ -168,7 +168,7 @@ for init, independent in ((indep, True), (corr, False)):
         assert 1e-6 < abs(p4 - n**4) <= 4 * np.exp(-A)
 assert 0.5 != 0.5**4 == 1 / 16
 # 演習 A2, B2, B3
-close(0.8 * (1 - np.exp(-1)), 0.506, 5e-4), close((0.8 * (1 - np.exp(-1)))**4, 0.065, 5e-4)
+close(0.8 * (1 - np.exp(-1)), 0.5057, 5e-5), close((0.8 * (1 - np.exp(-1)))**4, 0.0654, 5e-5)
 a_, b_, t_ = 0.4, 0.7, 1.3
 Q2 = np.array([[-a_, a_], [b_, -b_]])
 P = expm(Q2 * t_)
@@ -177,8 +177,8 @@ one = 0.3 * P[1, 1] + 0.7 * P[0, 1]
 close(both - one**2, 0.3 * 0.7 * np.exp(-2 * (a_ + b_) * t_), 1e-12)
 for n, g in ((0.3, 0.2916), (0.6, 4.6656), (0.9, 23.6196)):
     close(36 * n**4, g, 1e-9)
-tn = 2 / np.log(2)
-close(tn, 2.885, 5e-4), close(0.9 / tn, 0.312, 5e-4), close(0.1 / tn, 0.0347, 5e-5)
+tn = 2 / 0.6931
+close(tn, 2.886, 5e-4), close(0.9 / tn, 0.312, 5e-4), close(0.1 / tn, 0.0347, 5e-5)
 
 # ---- 存在と範囲：刺激を変えて解き、箱から出ないことを見る ----
 lo, hi = EK - 2 / GL, ENA + 10 / GL
@@ -191,6 +191,26 @@ for k in range(4):
     sol = radau(y0, 40, I=lambda t: levels[min(int(t // 5), 7)])
     y = sol(np.linspace(0, 40, 4001))
     assert lo - 1e-6 <= y[0].min() and y[0].max() <= hi + 1e-6 and y[1:].min() >= -1e-9 and y[1:].max() <= 1 + 1e-9
+
+# V=50 と V=-77 では、ゲートがどの値でも内向き（演習B4、具体例、演習D1）
+for g_l in (0.3, 0.15):
+    for m, h, n in itertools.product((0.0, 1.0), repeat=3):
+        for V, I, sign in ((50, 10, -1), (-77, -2, 1)):
+            f = I - (GNA * m**3 * h * (V - ENA) + GK * n**4 * (V - EK) + g_l * (V + 54.4))
+            assert sign * f > 0, (g_l, V, m, h, n)
+
+# 速さの図、時定数の上限、C_m/G の記述
+for V_ in np.linspace(-90, 40, 1301):
+    am, bm, ah, bh, an, bn = rates(V_)
+    assert 1 / (am + bm) < 0.51 and 1 / (am + bm) < min(1 / (ah + bh), 1 / (an + bn))
+up_ = lsoda(REST + np.array([15, 0, 0, 0]), 2, max_step=0.005)(np.linspace(0, 2, 2001))
+Gt = GNA * up_[1]**3 * up_[2] + GK * up_[3]**4 + GL
+close(1 / Gt.max(), 0.03, 5e-3), close(1 / grest, 1.5, 0.05)
+# 当てはめた N が本数より大きくなる例（比が時刻で変わる場合）
+m2, v2 = 600, 500 * (0.9 * 0.1 + 0.3 * 0.7)
+# 点 (1000, 0) と (m2, v2) に v = i x - x^2/N を合わせる（y = 1/N）
+i_, y_ = np.linalg.solve([[1000, -1000**2], [m2, -m2**2]], [0, v2])
+close(i_, 0.625, 1e-12), close(1 / y_, 1600, 1e-9)
 
 # ---- 山、しきい値 ----
 kick = lambda dv: REST + np.array([dv, 0, 0, 0])
@@ -429,6 +449,14 @@ for data, dv in ((f3, 0.5), (f4, 0.6)):
     assert len(data) == len(ref) == 241
     assert np.abs(ref - data).max() < 2e-3
 assert f3[:, 0].max() < -0.6 and f4[:, 0].max() > 1.6
+
+# 速さの図の座標（本文の形の式ではなく原論文の形の式で照合）
+for name, fun in (("xinf", lambda a, b_: a / (a + b_)), ("taux", lambda a, b_: 1 / (a + b_))):
+    for k, data in enumerate(figure(name)):
+        assert len(data) == 53
+        for u_, val in data:
+            q = rates(u_)
+            close(fun(q[2 * k], q[2 * k + 1]), val, 1e-3)
 
 # ---- ゆらぎ：総当たり ----
 for ps in ([0.3] * 8, [0.5, 0.1, 0.9, 0.4, 0.2, 0.7]):

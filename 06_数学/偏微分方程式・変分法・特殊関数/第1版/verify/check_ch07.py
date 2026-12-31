@@ -234,4 +234,16 @@ I2 = quad(lambda z: z * z * Fm(z), -R, R)[0]
 Im = quad(lambda z: Fm(z) ** mv, -R, R)[0]
 close(2 * al_ * I2, 2 * Im, 1e-8)
 
+# B5：u = e^{-kappa t} K*u0。u0 = K(., s0) の場合の方程式と、一般の u0 の積分
+s0 = sy.symbols("s0", positive=True)
+ub5 = sy.exp(-kap * T) * K.subs(T, T + s0)
+assert sy.simplify(sy.diff(ub5, T) - D * sy.diff(ub5, X, 2) + kap * ub5) == 0
+for kn, tn, Dn in [(0.8, 0.5, 1.0), (-0.4, 1.2, 0.6)]:
+    # u0 = 1 (0<y<1), 2 (1<y<3)
+    def ub5n(xn):
+        sd = np.sqrt(2 * Dn * tn)
+        P = lambda lo, hi: norm.cdf((xn - lo) / sd) - norm.cdf((xn - hi) / sd)
+        return np.exp(-kn * tn) * (P(0, 1) + 2 * P(1, 3))
+    close(quad(ub5n, -20, 23, points=[0, 1, 3], limit=200)[0], np.exp(-kn * tn) * 5)
+
 print("check_ch07: すべて一致")
