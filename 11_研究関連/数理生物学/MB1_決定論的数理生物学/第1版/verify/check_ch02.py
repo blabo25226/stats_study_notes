@@ -282,5 +282,64 @@ for alpha, T in [(0.5, 1.0), (0.5, 20.0)]:
         lowest = min(lowest, x)
     check("D1 lower", lowest >= xs_ - 1e-9)
 
+# ---- 例題2.1：しきい値の下で減る時間 ----
+a = 0.2
+x0, x1 = 0.1, 0.05
+closed = math.log(x0 / x1) + math.log((a - x1) / (a - x0)) / (1 - a) + a / (1 - a) * math.log((1 - x0) / (1 - x1))
+num = hit_zero(lambda x: x * (x / a - 1) * (1 - x), x0, level=x1)
+check(f"reidai allee {closed} {num}", abs(closed - num) < 1e-5 and abs(closed - 1.1865) < 5e-4 and abs(closed - 1.19) < 5e-3)
+for x in [0.01, 0.07, 0.15]:  # 部分分数
+    lhs = a / (x * (a - x) * (1 - x))
+    rhs = 1 / x + 1 / ((1 - a) * (a - x)) - a / ((1 - a) * (1 - x))
+    check("partial fractions", abs(lhs - rhs) < 1e-9)
+
+# ---- 演習 A4 ----
+fa4 = lambda t, N: 0.5 * N * (N / 20 - 1) * (1 - N / 100)
+for N0, lim in [(10, 0.0), (30, 100.0), (150, 100.0)]:
+    check(f"A4 {N0}", abs(rk4(fa4, N0, 80.0, 0.01) - lim) < 1e-6)
+for N, val in [(0, -0.5), (20, 0.4), (100, -2.0)]:
+    check(f"A4 derivative {N}", abs((fa4(0, N + 1e-5) - fa4(0, N - 1e-5)) / 2e-5 - val) < 1e-6)
+
+# ---- 定理2.10(b)：平衡点が1つの場合の行き先 ----
+for rho in [0.3, 0.65]:
+    root = pos_roots(rho, 10)
+    check("single root", len(root) == 1)
+    for x0 in [0.05, 2.0, 12.0]:
+        v = rk4(lambda t, x: rho * x * (1 - x / 10) - x * x / (1 + x * x), x0, 600, 0.02)
+        check(f"single attractor rho={rho} x0={x0}", abs(v - root[0]) < 1e-6)
+
+# ---- 演習 B4：局所的に不偏な線形推定量 ----
+sv = np.array(ss[:3])
+m = lambda th: np.array([logN(math.log(E), math.exp(th)) for E in [2, 4, 8]])
+th0 = math.log(1000)
+Ed = lambda th: th0 + float(sv @ (m(th) - m(th0))) / float(sv @ sv)
+check("B4 local unbiased", abs(Ed(th0) - th0) < 1e-12 and abs((Ed(th0 + 1e-5) - Ed(th0 - 1e-5)) / 2e-5 - 1) < 1e-5)
+
+# ---- 演習 D1：eta_c は (1-alpha)/4 と 1/4 の間 ----
+def survives(eta, alpha, T, steps=400):
+    """1周期写像 Phi に Phi(x) >= x となる x があるか（周期解の有無）。"""
+    h = T / steps
+    x = np.linspace(0.05, 1.5, 2901)
+    alive = np.ones_like(x, dtype=bool)
+    x0 = x.copy()
+    f = lambda t, x: (1 + alpha * math.sin(2 * math.pi * t / T)) * x * (1 - x) - eta
+    t = 0.0
+    for _ in range(steps):
+        k1 = f(t, x); k2 = f(t + h / 2, x + h * k1 / 2); k3 = f(t + h / 2, x + h * k2 / 2); k4 = f(t + h, x + h * k3)
+        x = x + h * (k1 + 2 * k2 + 2 * k3 + k4) / 6
+        t += h
+        alive &= x > 0
+        x = np.maximum(x, -1.0)
+    return bool(np.any(alive & (x >= x0)))
+
+
+for alpha, T in [(0.5, 1.0), (0.8, 10.0)]:
+    lo, hi = (1 - alpha) / 4, 0.3
+    check("D1 ends", survives(lo, alpha, T) and not survives(hi, alpha, T))
+    for _ in range(12):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if survives(mid, alpha, T) else (lo, mid)
+    check(f"D1 upper alpha={alpha} T={T}: {lo}", (1 - alpha) / 4 < lo < 0.25)
+
 print("RESULT:", "PASS" if not FAIL else f"FAIL {len(FAIL)}")
 sys.exit(1 if FAIL else 0)

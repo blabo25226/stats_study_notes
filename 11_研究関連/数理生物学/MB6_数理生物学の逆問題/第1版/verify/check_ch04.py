@@ -265,12 +265,12 @@ print(f"check_ch04: {n_ok} checks passed")
 
 
 # 追加の例題の数値
-w = np.exp(-.5 * np.arange(3))
+w = np.array([1.0, .6065, .3679])  # 本文が付表から引く4桁の値
 yy = np.array([10.2, 5.8, 3.9])
 Ah = w @ yy / (w @ w)
 rr = yy - Ah * w
-assert abs(Ah - 10.08) < .005 and abs(rr @ rr - .150) < .0005 and abs(rr @ rr / 3 - .0499) < .00005 and abs(rr @ rr / 2 - .0748) < .00005
-assert abs(rr[1] + .314) < .0005
+assert abs(Ah - 10.08) < .005 and abs(rr @ rr - .1494) < .00005 and abs(rr @ rr / 3 - .0498) < .00005 and abs(rr @ rr / 2 - .0747) < .00005
+assert np.all(np.abs(rr - np.array([.120, -.314, .191])) < .0006)
 x = 10 * np.exp(-.5 * np.array([1., 2.]))
 Xg = -np.array([1, 2]) * x
 rg = np.array([6.0, 3.7]) - x

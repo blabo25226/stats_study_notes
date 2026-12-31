@@ -14,20 +14,16 @@
   成功：|omega_hat - omega0| < pi/n。合格：どのシードでも成功率が n について狭義に減る。
 
 実行後の記録（上の基準は変えていない）：1b の「収束しない割合が1%以下」は3シードとも不合格（2.9〜3.1%）。
-被覆率の基準と 1a、2 は合格。収束しない標本が出るのは、データが直線に近いと delta を 0 に近づけるほど
-残差が下がり、有限の最小点がない場合があるためで、刻み幅の問題ではない（道は遷移の厳密な分布で作る）。
-割合の上限 1% には理論上の根拠がなかった。
+不合格の後の手順（執筆規約 7.4）として、新しいシード 20261231 と繰り返し 16000回（4倍）を先に固定し、
+1b を1回だけ再実行した。結果は被覆率 0.6641、収束しない割合 2.93% で、元の基準は不合格のまま。
+このスクリプトの合否と終了コードは元の基準だけで決める。したがって 1b は不合格で、終了コードは 0 でない。
 
-不合格の後の手順（執筆規約 7.4）。次の設定は、再実行の前に固定した。
-  新しいシード 20261231、繰り返し 16000回（4倍）で 1b を1回だけ再実行する。
-  元の基準（収束しない割合が1%以下）の結果は、そのまま記録する。
-  取り直した基準（上の3シードの結果を見た後に決めた）：収束しない標本を、すべて被覆しないと数えても、
-  すべて被覆したと数えても、被覆率が 0.85 未満。
-このスクリプトの終了コードは、1a、2、1b の被覆率の基準と、取り直した基準で決める。
-元の基準の不合格は「記録した不合格」として表示する。
-収束しない標本は、delta の格子（log delta を -6〜6）で最小点の場所を調べて、内訳を表示する。
-再実行の結果：被覆率 0.6641、収束しない割合 2.93%（元の基準は不合格のまま）、内訳は delta の下端 372、
-delta>8 が 2、その他 95。取り直した基準は合格。
+後から見た記述（結果を見た後で加えたもの。合否には使わない）：
+  収束しない標本をすべて被覆したと数えたときの被覆率。
+  収束しない標本の内訳。どの標本も初期値は真値。delta の格子（log delta を -6〜6）で残差平方和の最小の場所を調べ、
+  下端にあるもの、delta>8 にあるもの、その他に分ける。その他は反復を 2000 回にして収束するかを調べる。
+  再実行の 469 標本の内訳は、下端 372、delta>8 が 2、その他 95（うち 85 は 2000 回で収束、
+  残りの 10 は m の最小点が計算の範囲の上端 exp(6) の近くかその外にある）。
 """
 import math
 import platform
@@ -81,25 +77,29 @@ def exp1b(seed, R=R):
         X = np.stack([m, A * dl * t * e], 2)
         return m, X
 
-    for _ in range(60):
+    def fit(Y, th, iters):
+        for _ in range(iters):
+            m, X = model(th)
+            r = Y - m
+            XtX = np.einsum("rni,rnj->rij", X, X) + 1e-9 * np.eye(2)
+            step_ = np.linalg.solve(XtX, np.einsum("rni,rn->ri", X, r)[..., None])[..., 0]
+            step_ = np.clip(step_, -1, 1)
+            sse = (r ** 2).sum(1)
+            a = np.ones(len(Y))
+            for _ in range(12):
+                new = np.clip(th + a[:, None] * step_, -6, 6)
+                worse = ((Y - model(new)[0]) ** 2).sum(1) > sse
+                a[worse] *= 0.5
+            th = np.clip(th + a[:, None] * step_, -6, 6)
         m, X = model(th)
         r = Y - m
-        XtX = np.einsum("rni,rnj->rij", X, X) + 1e-9 * np.eye(2)
-        step_ = np.linalg.solve(XtX, np.einsum("rni,rn->ri", X, r)[..., None])[..., 0]
-        step_ = np.clip(step_, -1, 1)
-        sse = (r ** 2).sum(1)
-        a = np.ones(R)
-        for _ in range(12):
-            new = np.clip(th + a[:, None] * step_, -6, 6)
-            worse = ((Y - model(new)[0]) ** 2).sum(1) > sse
-            a[worse] *= 0.5
-        th = np.clip(th + a[:, None] * step_, -6, 6)
-    m, X = model(th)
-    r = Y - m
-    XtX = np.einsum("rni,rnj->rij", X, X) + 1e-12 * np.eye(2)
-    grad = np.einsum("rni,rn->ri", X, r)
-    dec = np.einsum("ri,ri->r", grad, np.linalg.solve(XtX, grad[..., None])[..., 0])
-    conv = (dec < 1e-6 * (r ** 2).sum(1) + 1e-8) & (np.abs(th) < 5.9).all(1)
+        XtX = np.einsum("rni,rnj->rij", X, X) + 1e-12 * np.eye(2)
+        grad = np.einsum("rni,rn->ri", X, r)
+        dec = np.einsum("ri,ri->r", grad, np.linalg.solve(XtX, grad[..., None])[..., 0])
+        conv = (dec < 1e-6 * (r ** 2).sum(1) + 1e-8) & (np.abs(th) < 5.9).all(1)
+        return th, conv, X, r, XtX
+
+    th, conv, X, r, XtX = fit(Y, th, 60)
     s2 = (r ** 2).sum(1) / (n - 2)
     cov = s2[:, None, None] * np.linalg.inv(XtX)
     se = np.sqrt(cov[:, 1, 1])
@@ -112,7 +112,10 @@ def exp1b(seed, R=R):
     i = prof.argmin(1)
     low = int((i == 0).sum())
     high = int(((i > 0) & (grid[i] > 8)).sum())
-    return cover.mean(), 1 - conv.mean(), (low, high, len(i) - low - high)
+    inner = (i > 0) & (grid[i] <= 8)
+    start = np.tile([math.log(K / DL), math.log(DL)], (int(inner.sum()), 1))
+    more = int(fit(Yb[inner], start, 2000)[1].sum())
+    return cover.mean(), 1 - conv.mean(), (low, high, int(inner.sum()), more)
 
 
 def exp2(args):
@@ -162,7 +165,6 @@ def exp2(args):
 def main():
     print("python", platform.python_version(), "numpy", np.__version__, "scipy", scipy.__version__)
     fails = []
-    recorded = []
     ns = [20, 50, 100, 200]
     with ProcessPoolExecutor() as ex:
         a = list(ex.map(exp1a, SEEDS))
@@ -174,25 +176,26 @@ def main():
         print(f"seed {s} 1a naive {naive:.4f} (theory {th:.4f}, se {se:.4f}) fixed {fixed:.4f}")
         if abs(naive - th) > 3 * se or not 0.93 <= fixed <= 0.97:
             fails.append(("1a", s))
-        cov, bad, (low, high, inner) = b[i]
+        cov, bad, (low, high, inner, more) = b[i]
         print(f"seed {s} 1b cover {cov:.4f} (se {math.sqrt(cov*(1-cov)/R):.4f}) nonconv {bad:.4f}"
-              f" [delta下端 {low}, delta>8 {high}, その他 {inner}]")
+              f" [delta下端 {low}, delta>8 {high}, その他 {inner} (2000回で収束 {more})]")
         if not cov < 0.85:
-            fails.append(("1b", s))
+            fails.append(("1b cover", s))
         if bad > 0.01:
-            recorded.append(("1b nonconv", s))
+            fails.append(("1b nonconv", s))
         row = c[4 * i:4 * i + 4]
         print(f"seed {s} 2 success " + " ".join(f"n={n}:{v:.3f}(se {math.sqrt(v*(1-v)/500):.3f})" for n, v in zip(ns, row)))
         if not all(x > y for x, y in zip(row, row[1:])):
             fails.append(("2", s))
-    cov, bad, (low, high, inner) = exp1b(NEW_SEED, NEW_R)
+    cov, bad, (low, high, inner, more) = exp1b(NEW_SEED, NEW_R)
     print(f"seed {NEW_SEED} 1b (N={NEW_R}) cover {cov:.4f} (se {math.sqrt(cov*(1-cov)/NEW_R):.4f})"
-          f" nonconv {bad:.4f} cover_if_all_covered {cov + bad:.4f} [delta下端 {low}, delta>8 {high}, その他 {inner}]")
-    if not (cov < 0.85 and cov + bad < 0.85):
-        fails.append(("1b revised", NEW_SEED))
+          f" nonconv {bad:.4f}")
+    if not cov < 0.85:
+        fails.append(("1b cover", NEW_SEED))
     if bad > 0.01:
-        recorded.append(("1b nonconv", NEW_SEED))
-    print("記録した不合格（元の基準）:", recorded)
+        fails.append(("1b nonconv", NEW_SEED))
+    print(f"後から見た記述（合否に使わない）: cover_if_all_covered {cov + bad:.4f}"
+          f" [delta下端 {low}, delta>8 {high}, その他 {inner} (2000回で収束 {more})]")
     print("FAIL" if fails else "PASS", fails)
     raise SystemExit(1 if fails else 0)
 

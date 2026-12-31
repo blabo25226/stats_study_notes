@@ -372,5 +372,38 @@ close("AIC tau2 corrected", math.erfc(math.sqrt(2 / 2)), 0.157, 0.001)
 close("pred new D", 0.05 * math.sqrt(1 + 0.350 / 40), 0.0502, 0.00005)
 close("pred new late", math.hypot(0.05, 0.0112), 0.0512, 0.00005)
 
+# 冒頭の例: 各時刻1回ずつ(sigma=0.02)の非心度と自由度1の検出力
+bb = np.sum(ts * y) / np.sum(ts ** 2)
+lam1 = np.sum((y - bb * ts) ** 2) / 0.02 ** 2
+close("intro noncentrality", lam1, 2.25, 0.05)
+close("intro power", norm.cdf(-1.96 + math.sqrt(lam1)) + norm.cdf(-1.96 - math.sqrt(lam1)), 0.32, 0.01)
+
+# 調べる母数も攪乱母数も端で無相関: LR は max(Z1,0)^2
+z1, z2 = rng.normal(size=(2, 1000))
+full = np.maximum(z1, 0) ** 2 - z1 ** 2 + np.maximum(z2, 0) ** 2 - z2 ** 2
+null = -z1 ** 2 + np.maximum(z2, 0) ** 2 - z2 ** 2
+check("orthogonal nuisance at boundary", np.allclose(full - null, np.maximum(z1, 0) ** 2))
+
+# 演習8.9: 写した区間が含む確率
+close("B5 mapped", norm.cdf(0.49 / 0.25) - norm.cdf(-0.49 / 0.25), 0.95, 1e-3)
+
+
+# 演習8.12: 双曲線との見分け。max e^2 = T なら全計画の中で最適
+def d1_fit(t, w):
+    from scipy.optimize import least_squares
+    fits = [least_squares(lambda p: np.sqrt(w) * (1 - np.exp(-t) - p[1] * t / (t + p[0])), x0,
+                          bounds=([0.1, 0], [10, 10]), xtol=1e-14, ftol=1e-15, gtol=1e-15)
+            for x0 in [(1, 1), (0.3, 0.5), (3, 2), (8, 5)]]
+    r = min(fits, key=lambda r: r.cost)
+    return r.x, 2 * r.cost
+
+
+d1_t = np.array([0.308, 2.044, 5.0])
+d1_w = np.array([0.3155, 0.4284, 0.2561])
+(Bh, Ch), Th = d1_fit(d1_t, d1_w / d1_w.sum())
+tg = np.linspace(0, 5, 20001)
+ratio = np.max((1 - np.exp(-tg) - Ch * tg / (tg + Bh)) ** 2) / Th
+check(f"D1 certificate {ratio}", ratio < 1.002 and 0.1 < Bh < 10 and 0 < Ch < 10)
+
 print("FAILED" if FAIL else "all checks passed", len(FAIL))
 sys.exit(1 if FAIL else 0)
