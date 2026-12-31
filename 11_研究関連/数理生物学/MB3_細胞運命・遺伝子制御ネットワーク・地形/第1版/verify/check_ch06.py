@@ -420,7 +420,47 @@ def check_sec06_negfb():
     assert (cond_b3 > 0) == (r_b3.x > 1e-4), f"B3 peak mismatch: cond={cond_b3}, u={r_b3.x}"
 
 
+def check_sec06_review():
+    """位相拡散のスペクトル、まとめた過程の滞在時間、両側差分の有限 h の目標などの検算。"""
+    # 位相拡散の両側スペクトル（係数 1/2）と山の条件
+    D, om = 0.7, 1.3
+    for nu in (0.0, 0.9, 2.0):
+        val, _ = quad(lambda t: math.exp(-D * t) * math.cos(om * t) * math.cos(nu * t), 0, 60, limit=400)
+        form = 0.5 * (D / (D ** 2 + (nu - om) ** 2) + D / (D ** 2 + (nu + om) ** 2))
+        close(val, form, 1e-9, "phase spectrum")
+    S = lambda nu, o: D / (D ** 2 + (nu - o) ** 2) + D / (D ** 2 + (nu + o) ** 2)
+    nu_s = math.sqrt(2 * om * math.sqrt(om ** 2 + D ** 2) - om ** 2 - D ** 2)
+    r = minimize_scalar(lambda x: -S(x, om), bounds=(0, 5), method="bounded")
+    close(r.x, nu_s, 1e-4, "phase peak position")
+    assert S(0.0, 0.9 * D / math.sqrt(3)) > S(0.05, 0.9 * D / math.sqrt(3))
+    assert S(0.0, 1.1 * D / math.sqrt(3)) < S(0.05, 1.1 * D / math.sqrt(3))
+
+    # まとめた過程の B の滞在時間
+    for kp, km in ((3.0, 1.0), (4.0, 1.0)):
+        s, u = kp + km, kp * km
+        T = np.array([[-s, kp], [km, -s]])
+        al = np.array([kp, km]) / s
+        d1 = al @ T @ np.ones(2)
+        d2 = al @ T @ T @ np.ones(2)
+        close(d1, -2 * u / s, 1e-12, "S'(0)")
+        close(d2, 5 * u - s * s, 1e-12, "S''(0)")
+        close(d2 - d1 ** 2, -(s * s - u) * (kp - km) ** 2 / s ** 2, 1e-10, "non-exponential")
+
+    # C'(0) = E[(mu - R^2) R^2] = -eps、E[U^3] の値
+    mu = 1.0
+    for eps, want in ((0.2, 1.620766), (1e-4, 1.000300)):
+        lo, hi = max(0.0, mu - 12 * math.sqrt(eps)), mu + 12 * math.sqrt(eps)
+        w = lambda x: math.exp(-(x - mu) ** 2 / (2 * eps))
+        Z = quad(w, lo, hi)[0]
+        m3 = quad(lambda x: x ** 3 * w(x), lo, hi)[0] / Z
+        close(m3, want, 2e-6, "E[U^3]")
+        d = quad(lambda x: (mu - x) * x * w(x), lo, hi)[0] / Z
+        close(d, -eps, 1e-8, "C'(0)")
+
+
 if __name__ == "__main__":
+    check_sec06_review()
+    print("OK: review items (spectrum / holding time / moments)")
     check_sec06_db()
     print("OK: 6.3 detailed balance / zero flux / curl")
     check_sec06_lump()

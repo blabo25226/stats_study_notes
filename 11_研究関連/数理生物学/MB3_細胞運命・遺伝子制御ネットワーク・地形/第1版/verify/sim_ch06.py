@@ -271,9 +271,11 @@ def simulate_linear_psd(seed_seq, delta=1.0, w1=1.2, w2=1.2, a1=1.0, a2=1.0, eps
     scale = save_dt / np.sum(win ** 2)
     X2w = X2 * win[None, :]
     F = np.fft.rfft(X2w, axis=1)
-    P = scale * np.mean(np.abs(F) ** 2, axis=0)
+    per_path = scale * np.abs(F) ** 2
+    P = np.mean(per_path, axis=0)
+    P_se = np.std(per_path, axis=0, ddof=1) / np.sqrt(n_traj)  # 道の間のばらつきによる標準誤差
     freqs = 2.0 * np.pi * np.fft.rfftfreq(n_save, d=save_dt)
-    return freqs, P
+    return freqs, P, P_se
 
 
 def main():
@@ -377,7 +379,7 @@ def main():
     # 補助実験3: リプレッシレーター ODE と 2成分線形 SDE のパワースペクトル
     t_damp, X_damp = rk4_repressilator(alpha=3.0, hill_n=3.0, T=30.0)
     t_osc, X_osc = rk4_repressilator(alpha=10.0, hill_n=3.0, T=30.0)
-    freqs_psd, P_psd = simulate_linear_psd(seed_psd, delta=1.0, w1=1.2, w2=1.2, a1=1.0, a2=1.0, eps=0.5)
+    freqs_psd, P_psd, SE_psd = simulate_linear_psd(seed_psd, delta=1.0, w1=1.2, w2=1.2, a1=1.0, a2=1.0, eps=0.5)
     om02 = 1.0 ** 2 + 1.2 * 1.2
     S_theory = 0.5 * (1.0 * (freqs_psd ** 2 + 1.0 ** 2) + 1.0 * 1.2 ** 2) / (
         (om02 - freqs_psd ** 2) ** 2 + 4.0 * 1.0 ** 2 * freqs_psd ** 2
@@ -405,13 +407,13 @@ def main():
     QR = np.hypot(QXm, QYm)
     mask = (QR >= 0.35) & (QR <= 1.45)
     ax.quiver(QXm[mask], QYm[mask], -OMEGA * QYm[mask], OMEGA * QXm[mask],
-              color="#A12A2A", scale=28, width=0.005, label="流れ $v=\\omega Gx$")
+              color="#A12A2A", scale=28, width=0.005, label="流速 $v=\\omega Gx$")
     ax.set_aspect("equal")
     ax.set_xlim(-1.6, 1.6)
     ax.set_ylim(-1.6, 1.6)
     ax.set_xlabel("$x_1$")
     ax.set_ylabel("$x_2$")
-    ax.set_title("地形(ii) $\\phi_\\varepsilon$ の等高線と確率流（理論）")
+    ax.set_title("$\\phi_\\varepsilon-\\min\\phi_\\varepsilon$ の等高線と確率流速度（理論）")
     ax.legend(loc="upper right", fontsize=8)
 
     ax = axes[1]
@@ -425,7 +427,7 @@ def main():
     ax.set_ylim(-1.6, 1.6)
     ax.set_xlabel("$x_1$")
     ax.set_ylabel("$x_2$")
-    ax.set_title(f"格子での流れ推定（$h=0.02,\\ T=5000$, RMS={rms_g:.3f}）")
+    ax.set_title(f"格子での流速推定（$h=0.02,\\ T=5000$, RMS={rms_g:.3f}）")
     ax.legend(loc="upper right", fontsize=8)
     fig.tight_layout()
     fig.savefig(FIGS / "ch06_mexican.pdf")
@@ -480,7 +482,9 @@ def main():
 
     ax = axes[1]
     sel = freqs_psd <= 4.0
-    ax.plot(freqs_psd[sel], P_psd[sel], color="#999999", lw=0.9, alpha=0.85, label="模擬（負のフィードバック）")
+    ax.fill_between(freqs_psd[sel], (P_psd - 2 * SE_psd)[sel], (P_psd + 2 * SE_psd)[sel],
+                    color="#BBBBBB", alpha=0.6, label="推定値 $\\pm 2$SE")
+    ax.plot(freqs_psd[sel], P_psd[sel], color="#777777", lw=0.9, label="推定値（200本の平均）")
     ax.plot(freqs_psd[sel], S_theory[sel], color="#1F4E79", lw=1.7, label="理論 $S_{22}(\\nu)$（山あり）")
     ax.plot(freqs_psd[sel], S_cascade[sel], color="#A12A2A", lw=1.4, linestyle="--", label="一方向活性化（山なし）")
     ax.set_xlabel("角振動数 $\\nu$")
@@ -491,6 +495,19 @@ def main():
     fig.tight_layout()
     fig.savefig(FIGS / "ch06_osc.pdf")
     plt.close(fig)
+
+    # ===== 事後の記録（合否基準には含めない） =====
+    # 有限の h での目標の近似値 omega_h = sin(omega h)/h * (1 - eps h / E[R^2])
+    omega_h = {f"{h:.2f}": float(np.sin(OMEGA * h) / h * (1.0 - EPS * h / er2_a)) for h in HS}
+    z_true = {k: abs(r["w_mean"] - OMEGA) / r["w_se"] for k, r in table_rows.items()}
+    z_h = {k: abs(r["w_mean"] - omega_h[f"{r['h']:.2f}"]) / r["w_se"] for k, r in table_rows.items()}
+    psd_in = int(np.sum(np.abs(P_psd - S_theory)[sel] <= 3 * SE_psd[sel]))
+    psd_n = int(np.sum(sel))
+    print("omega_h:", omega_h)
+    print("|w-2|/SE:", {k: round(v, 2) for k, v in z_true.items()})
+    print("|w-omega_h|/SE:", {k: round(v, 2) for k, v in z_h.items()})
+    print(f"PSD: theory within 3SE at {psd_in}/{psd_n} frequencies, "
+          f"median SE/theory={np.median(SE_psd[sel] / S_theory[sel]):.3f}")
 
     # ===== 合否判定（事前固定の基準） =====
     best = table_rows["h0.02_T5000"]
@@ -529,6 +546,10 @@ def main():
         "failure_h1": {"w_mean": w_fail, "w_se": se_fail},
         "dt_check": {"dt002": est_coarse["w_hat"], "dt001": est_fine["w_hat"], "diff": dt_diff},
         "ep_rel_err": rel_ep,
+        "omega_h": omega_h,
+        "z_true": z_true,
+        "z_omega_h": z_h,
+        "psd_within_3se": [psd_in, psd_n],
         "checks": checks,
     }
     OUT_JSON.write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")

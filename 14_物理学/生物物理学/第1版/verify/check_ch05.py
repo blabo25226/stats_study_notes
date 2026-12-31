@@ -224,7 +224,7 @@ for F, A, r, low, ratio in rows:
     close(float(low), 2 / A, 3e-3)
     close(float(ratio), (A / 2) / math.tanh(A / 2), 1e-2)
 close(20 - 6 * 8 / KT, 8.41, 1e-3)
-close(18 * KT / 8, 9.3, 2e-2)
+close(18 * KT / 8, 9.315, 1e-4)
 
 
 # 重合ラチェット：格子の模型を打ち切った連鎖の定常解と比べる
@@ -251,7 +251,7 @@ close(2 / 3 * 20, 13.33, 1e-3)
 
 
 # 連続の模型：隙間の定常密度を差分法で解く（d=1, k_BT=1）
-def ratchet(f, K, koff, D, m=200):
+def ratchet(f, K, koff, D, m=200, full=False):
     h = 1.0 / m
     L = max(12, 40 / f)
     n = int(L / h)
@@ -279,7 +279,7 @@ def ratchet(f, K, koff, D, m=200):
     b = np.zeros(n)
     b[0] = 1
     p = spsolve(A.tocsc(), b)
-    return p[m:].sum()
+    return (p, h, n) if full else p[m:].sum()
 
 
 tab = TEX[TEX.index("\\label{tab:05-ratchet}"):]
@@ -296,6 +296,47 @@ for D in (0.3, 1.0, 20.0):
     close(5.0 * P - 1.0, 0.0, 1e-4, rel=False)
     # ほかの力では 0 でなく、力を増すと v は減る
     assert 5.0 * ratchet(0.5 * f, 5.0, 1.0, D) - 1.0 > 0 > 5.0 * ratchet(1.3 * f, 5.0, 1.0, D) - 1.0
+
+# 命題の恒等式 (eq:05-hine)：D∫p psi'^2 + u∫pi (e^a-e^b)(a-b) = v Delta / d（d=1, k_BT=1）
+for D in (0.3, 2.0):
+    for f in (0.5, 2.5):
+        K, koff, m = 5.0, 1.0, 400
+        prob, h, n = ratchet(f, K, koff, D, m=m, full=True)
+        y = h * np.arange(n)
+        ok = prob > 1e-12
+        psi = np.log(prob[ok] / h) + f * y[ok]
+        dens = prob[ok] / h
+        dpsi = np.diff(psi) / h
+        t1 = D * np.sum((dens[1:] + dens[:-1]) / 2 * dpsi**2) * h
+        Delta = math.log(K / koff) - f
+        a = psi[m:] + Delta
+        b = psi[: a.size]
+        t2 = koff * np.sum(np.exp(-f * y[ok][: a.size]) * (np.exp(a) - np.exp(b)) * (a - b)) * h
+        v = K * prob[m:].sum() - koff
+        assert v * Delta >= 0
+        close(t1 + t2, v * Delta, 2e-2)
+
+# 反例 (i)：n 段階の可逆なサイクル
+for n, pf, qb in [(5, 1.02, 1.0), (3, 2.0, 0.5)]:
+    ch = []
+    for i in range(n):
+        ch += [(i, (i + 1) % n, pf, 1 if i == n - 1 else 0), ((i + 1) % n, i, qb, -1 if i == n - 1 else 0)]
+    v, s2 = cumulants(n, ch)
+    close(s2 / v, 1 / math.tanh(math.log(pf / qb) / 2) / n, 1e-3)
+close(1 / math.tanh(math.log(1.02) / 2) / 5, 20.2, 1e-2)
+
+# 演習 B4
+m, u = 16, math.exp(8)
+close(math.log((math.exp(m) + u) / (1 + u)), 8.0, 1e-9)
+close(8 * KT / 8, 4.14)
+
+# 演習 D1：J = (K-C) g(x) から m が一意に決まる
+for _ in range(20):
+    al, ga, m, f = U(), U(), float(rng.uniform(0.5, 5)), float(rng.uniform(-2, 4))
+    K, C = al + ga, al * math.exp(-m) + ga
+    J = al * (1 - math.exp(f - m))
+    x = brentq(lambda x: (K - C) * (1 - math.exp(f) * x) / (1 - x) - J, 1e-9, 1 - 1e-9, xtol=1e-14)
+    close(x, math.exp(-m), 1e-6)
 
 # 例題5.3、演習の数値
 close(KT * 2.303 / 2.7, 3.5, 1e-2)
