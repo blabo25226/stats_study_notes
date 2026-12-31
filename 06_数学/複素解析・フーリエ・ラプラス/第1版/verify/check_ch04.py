@@ -214,6 +214,73 @@ for k in (0, 1):
     d = (lam(tau(k) + 1e-5) - lam(tau(k) - 1e-5)) / 2e-5
     near(d, -(1j * om) * (1j * om + gam) / (1 + tau(k) * (1j * om + gam)), 1e-6)
     near(d.real, om**2 / abs(1 + tau(k) * (gam + 1j * om)) ** 2, 1e-6)
+
+
+# ---- 境界そのものと前後の根の数（半円板の周で数える） ----
+def half_path(R, shift=0.0, n=400001):
+    """Re λ > shift の半円板の周（反時計回り）。"""
+    return shift + np.concatenate([R * np.exp(1j * np.linspace(-pi / 2, pi / 2, n)),
+                                   1j * np.linspace(R, -R, n)])
+
+
+for n_pts in (200001, 400001):
+    for k in range(4):
+        ck = pi / 2 + 2 * pi * k
+        for c, want in [(ck - 1e-3, 2 * k), (ck + 1e-3, 2 * k + 2)]:
+            path = half_path(c + 1, n=n_pts)
+            near(winding(path + c * np.exp(-path)), want, 1e-6)
+        # 境界：虚軸の2根を除いて数える（直線を Re=1e-3 にずらす）
+        path = half_path(ck + 1, 1e-3, n=n_pts)
+        near(winding(path + ck * np.exp(-path)), 2 * k, 1e-6)
+        zs = lam_roots(ck)
+        assert sum(abs(x.real) < 1e-9 for x in zs) == 2
+        assert sum(x.real > 1e-7 for x in zs) == 2 * k
+        for t, want in [(tau(k) - 1e-3, 2 * k), (tau(k) + 1e-3, 2 * k + 2)]:
+            path = half_path(gam + b + 1, n=n_pts)
+            near(winding(path + gam + b * np.exp(-path * t)), want, 1e-6)
+        path = half_path(gam + b + 1, 1e-3, n=n_pts)
+        near(winding(path + gam + b * np.exp(-path * tau(k))), 2 * k, 1e-6)
+
+# ---- c > 1/e の実でない根の存在 ----
+g_c = lambda y: y / np.sin(y) * np.exp(-y / np.tan(y))
+near(g_c(1e-6), 1 / np.e, 1e-6)
+assert np.all(np.diff(g_c(np.linspace(1e-3, pi - 1e-2, 2000))) > 0)
+for c in (0.4, 1.0, 2.0, 20.0):
+    lo, hi = 1e-6, pi - 1e-9                     # g は増加するので二分法
+    for _ in range(100):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if g_c(mid) < c else (lo, mid)
+    y = lo
+    z = -y / np.tan(y) + 1j * y
+    near(z + c * np.exp(-z), 0, 1e-9)
+
+
+# ---- D1(5)：非線形の方程式（ホインの方法） ----
+def gene(t, m, T=300):
+    h = t / m
+    n = round(T / h)
+    x = np.full(n + m + 1, 1.1)
+    f = lambda y: 2 / (1 + y**4)
+    for i in range(m, n + m):
+        k1 = -x[i] + f(x[i - m])
+        k2 = -(x[i] + h * k1) + f(x[i + 1 - m])
+        x[i + 1] = x[i] + h * (k1 + k2) / 2
+    x = x[m:]
+    s = np.arange(len(x)) * h
+    amp = np.abs(x[s >= 250] - 1).max()
+    y, s2 = x[s > 200] - 1, s[s > 200]
+    i = np.where((y[:-1] < 0) & (y[1:] >= 0))[0]
+    cross = s2[i] - h * y[i] / (y[i + 1] - y[i])
+    return amp, np.diff(cross).mean()
+
+
+assert abs(2 / (1 + 1.0**4) - 1) < 1e-15
+for m in (200, 400):
+    amp, per = gene(0.9 * tau(0), m)
+    assert amp < 2e-6 and abs(per - 3.35) < 0.01
+    amp, per = gene(1.1 * tau(0), m)
+    assert abs(amp - 0.27) < 0.01 and abs(per - 3.93) < 0.01
+near(2 * pi / om, 3.63, 0.005)
 print("check_ch04: ok")
 
 
@@ -282,7 +349,7 @@ def figures():
     ax.set_aspect("equal")
     ax.set_xlim(-3.2, 12.6)
     ax.legend(loc="center left", bbox_to_anchor=(1.02, 0.85), frameon=False)
-    ins = ax.inset_axes([1.22, 0.05, 0.55, 0.5])
+    ins = ax.inset_axes([1.30, 0.05, 0.55, 0.5])
     for K, col in ((4, "C0"), (8, "C2"), (12, "C3")):
         L = K / (1 + 1j * om) ** 3
         ins.plot(L.real, L.imag, col, lw=1.1)
