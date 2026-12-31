@@ -492,10 +492,12 @@ for f, num, mod in ((1, 0.14411, 0.14387), (4, 0.07196, 0.07194)):
     dlt.append(yn - a_d / math.sqrt(f))
 close(dlt[0] / 0.001, 0.24, 0.02)
 close((v1 - (1 - ext_leg(50 / 4.14))) / 0.001, 3.5, 0.02)
-bias = np.linalg.solve(np.array([[1.0, -1.0], [0.5, -4.0]]), dlt)
+# the answer uses the values printed in the problem (5 decimals)
+bias = np.linalg.solve(np.array([[1.0, -1.0], [0.5, -4.0]]),
+                       [0.14411 - 0.14387, 0.07196 - 0.07194])
 close(bias[0], 0.00027, 0.03)
-close(bias[1], 0.000026, 0.05)
+close(bias[1], 0.000029, 0.05)
 close(bias[0] / (1.178 * 0.001), 0.23, 0.03)
-close(bias[1] / (0.319 * 0.001), 0.08, 0.06)
+close(bias[1] / (0.319 * 0.001), 0.09, 0.02)
 
 print("check_ch04: OK")

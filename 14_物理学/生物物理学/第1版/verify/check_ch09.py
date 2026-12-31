@@ -293,5 +293,55 @@ for n, val in [(1, .5), (3, 1), (15, 2)]:
     cov = np.ones((n + 1, n + 1)); cov[1:, 1:] += np.eye(n)
     I = .5 * math.log(1 * np.linalg.det(cov[1:, 1:]) / np.linalg.det(cov)) / log2
     close(I, val, 1e-9, "C2")
+# 定理9.7 大きな段：3値の反例と、2値では部分的な戻りがないこと
+H0 = np.array([[0, 5], [1.5, -6], [-6, 1.5]]); av = np.array([0, .5, 1])[:, None] * np.ones((1, 2))
+def pi3(u):
+    w = np.exp(-H0 - u * av); return w / w.sum()
+P8 = pi3(8)
+close((pi3(0) * av).sum(), 0.749, 5e-4)
+close((pi3(0).sum(0) * (P8 * av).sum(0) / P8.sum(0)).sum(), 0.310, 5e-4)
+close((P8 * av).sum(), 0.449, 5e-4)
+A2 = np.arange(2)[:, None] * np.ones((1, 4))
+for _ in range(300):
+    H = rng.normal(scale=4, size=(2, 4)); u = rng.uniform(0.1, 10)
+    def pi2(v):
+        w = np.exp(-H - v * A2); return w / w.sum()
+    P = pi2(u)
+    Ai = (pi2(0).sum(0) * P[1] / P.sum(0)).sum()
+    assert P[1].sum() <= Ai + 1e-12 and Ai <= pi2(0)[1].sum() + 1e-12
+# 有限の状態の反例：初めの応答 1/4 + (1/2) e^u/(1+e^u)、定常は 1/2
+for u in [-2.0, 0.5, 3.0]:
+    w = {(a, d): math.exp(u * d) for a in (0, 1) for d in (0, 1)}
+    Z = sum(w.values())
+    close(sum(a * p for (a, d), p in w.items()) / Z, 0.5, 1e-12)
+    Ai = sum((0.25 if z else 0.5) * sum(a * p for (a, d), p in w.items() if a - d == z) /
+             sum(p for (a, d), p in w.items() if a - d == z) for z in (-1, 0, 1))
+    close(Ai, 0.25 + 0.5 * math.exp(u) / (1 + math.exp(u)), 1e-12)
+# 命題（はしごの定常分布）：リアプノフ関数の不等式
+for kR, kRm, kB, kBm, em, u in [(1, .2, .6, .2, 2.0, 0.0), (2, .5, 1.5, .5, 2.0, 3.0), (.3, .25, 5, 4.9, .5, -2.0)]:
+    th = min((kR - kRm) / (8 * (kR + kRm)), (kB - kBm) / (8 * (kB + kBm)), 0.02)
+    def W(a, m):
+        y = m - u / em
+        return math.exp(th * abs(y)) * (2 if (a == 0) == (y >= 0) else 1)
+    for m in itertools.chain(range(-3000, -1000, 7), range(1000, 3000, 7)):
+        d = em * m - u
+        for a, up, dn in [(0, kR, kRm), (1, kBm, kB)]:
+            sw = min(1, math.exp(min(d if a == 0 else -d, 0)))
+            QW = up * (W(a, m + 1) - W(a, m)) + dn * (W(a, m - 1) - W(a, m)) + sw * (W(1 - a, m) - W(a, m))
+            assert QW < -1e-6 * W(a, m), (a, m, QW / W(a, m))
+# 反例(b)(c)
+for rho in [0.5]:
+    C = np.array([[1, 1 + rho], [1 + rho, 2 + 2 * rho]])
+    close(0.5 * math.log(C[0, 0] * C[1, 1] / np.linalg.det(C)) / log2, 1.0, 1e-12)
+assert len({round(k * 0.6 + z, 9) for k in range(4) for z in (-1, 1)}) == 8
+close(np.var(np.arange(4) * 0.6), 5 * 0.36 / 4, 1e-12)
+# 受容体1つの情報量
+close(math.log(2) + .25 * math.log(.25) + .75 * math.log(.75), 0.131, 5e-4)
+close(1 + .25 * math.log2(.25) + .75 * math.log2(.75), 0.189, 5e-4)
+# 偏り：均等な8x8、N=100 の乱数平均
+X = np.random.default_rng(910).multinomial(100, np.ones(64) / 64, size=200000).reshape(-1, 8, 8) / 100
+pp = X.sum(2, keepdims=True) * X.sum(1, keepdims=True)
+Ih = (X * np.log(np.where(X > 0, X, 1) / np.where(X > 0, pp, 1))).sum((1, 2)).mean() / log2
+close(Ih, 0.425, 2e-3, "bias N=100")
 print("check_ch09: OK")
 sys.exit(0)

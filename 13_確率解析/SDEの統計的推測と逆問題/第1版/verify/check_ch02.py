@@ -148,6 +148,22 @@ for _ in range(20):
     lhs = 1j * t @ u + 0.5 * u @ Im @ u
     check("conv", close(lhs, 0.5 * t @ Ii @ t - 0.5 * s @ Im @ s, 1e-9))
 
+# 表の後の比
+check("ratios", 6 <= 16.7 / 2.7 and 37.8 / 2.7 <= 15 and 22.5 / 1.48 <= 15.3)
+
+# Poisson 方程式の解の式（誤ったモデルの例）
+for xx in (-0.5, 1.0, 2.5):
+    pdens = lambda y: np.exp(-(y - 1) ** 2) / np.sqrt(np.pi)
+    num = quad(lambda y: -y * ((1 - y) + y / 3) * pdens(y), -12, xx)[0]
+    check("poisson formula", close(-2 * num / pdens(xx), 2 / 3 * xx - 1 / 3, 1e-7))
+
+# 非線形の漸近正規性の例: 余りの評価
+for th0 in (-0.6, 0.0, 0.7):
+    for v in (-0.2, 0.05, 0.3):
+        y = np.linspace(-5, 5, 201)
+        rho = (np.tanh((th0 + v) * y) - np.tanh(th0 * y) - v * y / np.cosh(th0 * y) ** 2) / v**2
+        check("rho bound", np.all(np.abs(rho) <= y**2 + 1e-9))
+
 # 双安定な系
 SIG = 0.35
 
@@ -182,8 +198,12 @@ for eta in (0.0, 0.1, 0.2):
     rows.append([eta, mass, *v2, *v3])
     print("row", np.round(rows[-1], 3).tolist())
 
+def g3(v):
+    return f"{v:.2f}" if v < 2 else f"{v:.1f}"
+
+
 fmt = lambda r: (f"${r[0]:g}$ & ${r[1]:.3f}$ & ${r[2]:.2f}$ & ${r[3]:.2f}$ & ${r[4]:.2f}$ & "
-                 f"${r[5]:.2f}$ & ${r[6]:.1f}$ & ${r[7]:.1f}$ \\\\")
+                 f"${g3(r[5])}$ & ${r[6]:.1f}$ & ${r[7]:.1f}$ \\\\")
 TABLE = "\n".join(fmt(r) for r in rows)
 print(TABLE)
 check("values", close(rows[0][2], 1.48, 5e-3) and close(rows[0][6], 22.5, 5e-2) and close(rows[1][2], 1.54, 5e-3)

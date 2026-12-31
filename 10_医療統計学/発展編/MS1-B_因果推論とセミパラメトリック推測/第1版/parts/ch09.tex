@@ -1,0 +1,998 @@
+\setcounter{chapter}{8}
+\chapter{有効影響関数と二重ロバスト推定}\label{ch:09}
+
+観察研究で処置の効果を推定するとき、解析する人は2つのモデルのどちらかに頼ることになる。処置の決まり方（傾向スコア）のモデルか、結果の回帰のモデルである。どちらが正しいかは分からないことが多い。この章の最初の問いはこうである。\textbf{どちらか一方が当たっていればよい推定量は作れるか。作れるなら、その代わりに何を払うのか。}
+
+答えの先回りをしておく。作れる。2つの式を組み合わせると、推定の偏りが2つのモデルの誤差の\emphx{積}になる。代わりに払うものは4つある。(1) 2つのモデルを両方とも作る手間、(2) 確率の逆数の重みがもたらす分散、(3) 両方が外れれば何も保証されないこと、(4) 片方が当たっていても、素朴に計算した標準誤差は正しいとは限らないことである。さらにこの組み合わせは、偶然の思いつきではない。モデルに形を仮定しないとき、正則な推定量（\cref{def:09-regular}）の漸近分散はこれより小さくならないという限界があり、その限界を達成する式として現れる。
+
+\begin{goalbox}
+\begin{enumerate}
+\item 1次元の部分モデルを使って、平均処置効果の有効影響関数を導ける。
+\item 効率限界の式を言え、傾向スコアを知っていても平均処置効果の限界は変わらず、処置を受けた人の効果の限界は下がりうることを射影で説明できる。
+\item 偏りの剰余項を計算し、二重ロバスト性と「速さの積」の条件を示せる。一致性の二重ロバスト性と推測の二重ロバスト性を区別できる。
+\item 1段階の補正、推定方程式、TMLEの3つの作り方を説明できる。
+\item 標本分割を使った推定量の漸近正規性を、仮定を番号で挙げて証明できる。
+\item 効率限界が無限大になる例を作れ、強い正値性の仮定が何のためにあるかを言える。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad \cref{ch:07}（潜在結果、識別の定理）、\cref{ch:08}（傾向スコア、重みの推定量、影響関数）。MS1-A の第1章（積み上げ推定方程式）、第6章（拡張IPW）。ST1 第11章（2乗平均微分可能性、DQM）と第12章（正則推定量、畳み込み定理）。PR2 第3章（条件つき期待値、独立性補題）、第4章、第5章、第6章（レヴィの連続性定理）、第8章。
+
+\medskip
+\needspace{14\baselineskip}
+\noindent\textbf{この章の記号}\par\nopagebreak
+{\footnotesize
+\begin{longtable}{@{}lL{0.76\linewidth}@{}}
+\toprule
+記号 & 意味\\
+\midrule\endhead
+$O=(X,A,Y)$ & 1人のデータ。$X$は可測空間$\mathcal X$の値、$A\in\{0,1\}$、$Y$は実数。$O_1,O_2,\dots$は独立同分布\\
+$n$ & 人数。この章の漸近の主張はすべて$n\to\infty$（折りの数$K$は固定）\\
+$P$、$\E$、$L^2(P)$ & $O$の分布と、それによる期待値、2乗可積分な関数の空間\\
+$\pi_a(X)$、$\ind_a$ & $\Prob(A=a\mid X)$と$\ind\{A=a\}$。$e=\pi_1$、$\pi_0=1-e$\\
+$\mu_a(X)$、$\sigma_a^2(X)$ & $\E[Y\mid A=a,X]$と$\Var(Y\mid A=a,X)$\\
+$\tau(X)$、$\psi_a$、$\psi$ & $\mu_1-\mu_0$、$\E\mu_a(X)$、$\psi_1-\psi_0$。識別の仮定の下で$\psi=\E[Y^1-Y^0]$\\
+$\psi_{\mathrm T}$、$p$ & 処置を受けた人の平均の効果$\E[e\tau]/p$と、$p=\Prob(A=1)$\\
+$S$、$P_t$、$\E_t$ & 有界なスコア、部分モデル$(1+tS)\,\dd P$、その期待値\\
+$\varphi$、$V$ & $\psi$の有効影響関数と$\E\varphi^2$（値は$\infty$も許す）\\
+$\eta=(e,\mu_0,\mu_1)$ & 局外の関数（知りたい量ではないが、推定に要る関数）の組\\
+$D(o;\eta)$ & 拡張した重みの式（\cref{eq:09-D}）\\
+$\norm g$ & $\{\E g(X)^2\}^{1/2}$。推定した関数を入れるときは、推定に使ったデータを固定して$X$だけで平均する\\
+$K$、$I_k$、$n_k$ & 折りの数、$k$番目の折りの番号の集合、その大きさ\\
+$\varepsilon$、$\delta$ & 正値性の下限（\cref{sec:09-crossfit}）、TMLEの更新の母数\\
+$f$ & \cref{sec:09-translate}の後半では密度\\
+\bottomrule
+\end{longtable}\addtocounter{table}{-1}}
+
+\noindent\textbf{証明なしに使う事実}
+\begin{enumerate}[label=(K\arabic*),leftmargin=*]
+\item （PR2 定理3.7、定理3.14）条件つき期待値の塔性と取り出し。独立性補題：$D$と$O$が独立で、$h$が可測、かつ$h$が非負か$h(D,O)$が可積分なら、$\E[h(D,O)\mid D]=H(D)$、$H(d)=\E h(d,O)$。
+\item （PR2 定理5.10、定理4.15、定理8.1、定理6.20）大数の強法則、スラツキーの定理、中心極限定理、レヴィの連続性定理。
+\item （ST1 定理11.3）密度$p_t$の平方根が$t$について$C^1$級で、情報量が有限かつ$t=0$で連続なら、$t=0$でDQMで、スコアは$\partial_t\log p_t$の$t=0$の値。
+\item （ST1 定義12.2、命題12.5）母数$t$のモデルが$0$でDQM、$\psi(t)$が$0$で微分可能とする。漸近線形な推定量（影響関数$\tilde\varphi$）が$0$で正則であることと、$\E[\tilde\varphi S]=\psi'(0)$（$S$はスコア）は同値で、そのとき極限は$\Normal(0,\E\tilde\varphi^2)$。
+\item （ST1 定理12.12、畳み込み定理）上の条件に加えてスコアの情報量$I=\E S^2$が正で、$T_n$が正則で極限分布$\mathcal L$をもつなら、ある分布$M$で$\mathcal L=\Normal(0,\psi'(0)^2/I)*M$。
+\item （MS1-A 定理1.10）積み上げ推定方程式の影響関数。仮定は使う所で確かめる。
+\end{enumerate}
+
+\noindent\textbf{2種類の仮定}\quad この章でも、仮定を2つの表に分ける。
+
+\begin{center}\small
+\begin{tabular}{@{}llL{0.6\linewidth}@{}}
+\toprule
+識別の仮定 & 内容 & データから確かめられるか\\
+\midrule
+(I1) 因果一致性 & $Y=Y^A$ & 確かめられない。処置の定義と干渉の有無の問題\\
+(I2) 交換可能性 & $Y^a\indep A\mid X$（$a=0,1$） & 確かめられない。観測分布に何の制限も与えない\\
+(I3) 正値性 & $0<e(X)<1$ & 観測分布の性質だが、連続な$X$では有限のデータから確かめ切れない\\
+\bottomrule
+\end{tabular}
+
+\medskip
+\begin{tabular}{@{}lL{0.68\linewidth}@{}}
+\toprule
+推定の仮定 & どこで使うか\\
+\midrule
+積率の条件 (R2) & 有効影響関数の導出（\cref{sec:09-tangent}以降すべて）\\
+効率限界の有限性 $V<\infty$ & 効率限界と推定量の存在（\cref{sec:09-bound,sec:09-infinite}）\\
+局外モデルの正しさ & パラメトリックな二重ロバスト推定（\cref{sec:09-aipw}）\\
+強い正値性、収束の速さ & 標本分割の定理（\cref{sec:09-crossfit}）\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent この章の数学の大部分は、(I1)、(I2)を使わない。$\psi=\E[\mu_1(X)-\mu_0(X)]$は観測分布$P$だけで決まる量で、その推定の限界と推定量を調べる。$\psi$を「効果」と呼んでよいのは、(I1)から(I3)が成り立つときである（\cref{thm:07-gformula}）。
+
+% =====================================================
+\section{部分モデルと接空間}\label{sec:09-tangent}
+
+パラメトリックなモデルでは、推定の限界はフィッシャー情報量で決まった。ところが$e$や$\mu_a$に形を仮定しないと、母数は関数になり、情報行列を書けない。そこで次のように考える。真の分布$P$を通る1次元のモデルを1本選ぶ。そのモデルの中では、母数は実数$t$だけなので、ST1の理論がそのまま使える。限界を知りたい量の推定は、大きいモデル全体で行うより、その1本の中で行う方が易しい。したがって、どの1本の中の限界も、全体での限界の下からの評価になる。いちばん厳しい1本を見つければ、全体の限界が分かる。
+
+まず、大きいモデルを決める。
+
+\begin{teigi}[ノンパラメトリックなモデル]\label[teigi]{def:09-model}
+$\mathcal P$を、$O=(X,A,Y)$の分布$P$のうち次をみたすもの全体とする。
+\begin{enumerate}[label=(R\arabic*),leftmargin=*]
+\item $0<e(X)<1$（a.s.）。
+\item $a=0,1$で$\E\bigl[\E[Y^2\mid A=a,X]\bigr]<\infty$。
+\end{enumerate}
+ここで$\E[W\mid A=a,X]$は、$\E[\ind_aW\mid X]/\pi_a(X)$の版を1つ固定したものである。
+\end{teigi}
+
+\noindent (R2)は、(I1)と(I2)の下では$\E(Y^a)^2<\infty$と同じである。(R2)より$\E\mu_a(X)^2<\infty$、$\E\tau(X)^2<\infty$となる。これ以外に、$e$や$\mu_a$の形は何も仮定しない。
+
+\begin{teigi}[有界スコアの部分モデル]\label[teigi]{def:09-submodel}
+$S=S(O)$を有界な可測関数で$\E S=0$、$0<M=\sup\abs S$とする。$\abs t<1/(2M)$に対して
+\[
+\dd P_t=(1+tS)\,\dd P
+\]
+で定まる分布の族$\{P_t\}$を、\emphx{スコア$S$の部分モデル}という。
+\end{teigi}
+
+\noindent $1+tS\ge1/2$で、積分は$1+t\,\E S=1$だから、$P_t$は確率分布である。密度の形に書ける$P$なら、$p_t(o)=\{1+tS(o)\}p(o)$で、$\partial_t\log p_t$の$t=0$の値は$S$になる。
+
+\begin{hodai}[部分モデルの性質]\label[hodai]{lem:09-submodel}
+(H1) $P\in\mathcal P$。(H2) $S$は\cref{def:09-submodel}の条件をみたす。このとき次が成り立つ。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $s_X=\E[S\mid X]$とおくと、有界な$W$について$\E_t[W\mid X]=\E[W(1+tS)\mid X]/(1+ts_X)$。$\abs W\le c\abs Y^2$のような可積分な$W$でも成り立つ。
+\item すべての$\abs t<1/(2M)$で$P_t\in\mathcal P$。
+\item $\{P_t\}$は$t=0$でDQMで、スコアは$S$。
+\end{enumerate}
+\ \Shoumei
+\end{hodai}
+\begin{proof}
+(a) $g$を$X$の有界な関数とする。塔性より
+\[
+\E_t[gW]=\E[gW(1+tS)]=\E\Bigl[g(1+ts_X)\frac{\E[W(1+tS)\mid X]}{1+ts_X}\Bigr].
+\]
+$g\cdot\E[\cdots]/(1+ts_X)$は$X$の関数なので、$W=1$の場合の式から、右辺は$\E_t\bigl[g\,\E[W(1+tS)\mid X]/(1+ts_X)\bigr]$に等しい。
+
+(b) $1/2\le1+tS\le3/2$、$1/2\le1+ts_X\le3/2$。(a)より$e_t(X)=\E[\ind_1(1+tS)\mid X]/(1+ts_X)$で、分子は$e/2$以上、$\ind_0$の側も$(1-e)/2$以上だから$0<e_t<1$。また(a)を$A$で分けて使うと$\E_t[Y^2\mid A=a,X]\le3\,\E[Y^2\mid A=a,X]$で、$\E_t$による$X$の平均は$\E$の$3/2$倍以下である。
+
+(c) (K3)を、支配する測度を$P$、密度を$1+tS$として使う。$\sqrt{1+tS(o)}$はすべての$o$で$t$の$C^1$級で、情報量$I(t)=\E[S^2/(1+tS)]$は$2M^2$以下で有限、有界収束定理より連続である。スコアは$\partial_t\log(1+tS)$の$t=0$の値$S$である。
+\end{proof}
+
+次に、推定量の側の言葉を用意する。
+
+\begin{teigi}[漸近線形と正則]\label[teigi]{def:09-regular}
+$\theta:\mathcal P\to\R$を汎関数、$T_n$を$O_1,\dots,O_n$の可測関数とする。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $\sqrt n\{T_n-\theta(P)\}=n^{-1/2}\sum_i\tilde\varphi(O_i)+o_P(1)$で、$\E\tilde\varphi=0$、$\E\tilde\varphi^2<\infty$となるとき、$T_n$は$P$で\emphx{漸近線形}で、$\tilde\varphi$を\emphx{影響関数}という。
+\item ある分布$\mathcal L$があって、すべての有界スコアの部分モデルとすべての$h\in\R$で、$P_{h/\sqrt n}$に従う$n$個の観測の下で$\sqrt n\{T_n-\theta(P_{h/\sqrt n})\}\xrightarrow{d}\mathcal L$となるとき、$T_n$は$P$で\emphx{正則}であるという。
+\end{enumerate}
+\end{teigi}
+
+\noindent 正則性は、「真の分布を$1/\sqrt n$の程度だけ動かしても、推定の誤差の分布が変わらない」という条件で、ST1 定義12.2 をすべての部分モデルに同時に課したものである。標本平均は正則で、ホッジスの推定量のように1点だけで特別に良い推定量は正則でない（ST1 反例12.14）。
+
+\subsection*{接空間とその分解}
+
+部分モデルのスコアとして現れる関数の、$L^2(P)$での閉包を\emphx{接空間}という。モデル$\mathcal P$では、有界で平均$0$の関数はすべてスコアになる。$g\in L^2(P)$で$\E g=0$なら、$g_c=g\ind\{\abs g\le c\}-\E[g\ind\{\abs g\le c\}]$は有界で平均$0$、$c\to\infty$で$g_c\to g$（$L^2$、優収束）だから、接空間は
+\[
+L^2_0(P)=\{g\in L^2(P):\E g=0\}
+\]
+の全体である。「どの方向にも動かせる」ということが、ノンパラメトリックという言葉の中身である。
+
+$O$の分布は、$X$の分布、$X$を与えた$A$の分布、$(A,X)$を与えた$Y$の分布の3つに分けられる。接空間もこれに対応して3つに分かれる。
+
+\begin{hodai}[接空間の直交分解]\label[hodai]{lem:09-decomp}
+$g\in L^2_0(P)$に対して
+\[
+g=\underbrace{\E[g\mid X]}_{g_X}+\underbrace{\E[g\mid A,X]-\E[g\mid X]}_{g_A}+\underbrace{g-\E[g\mid A,X]}_{g_Y}
+\]
+の3つの項は互いに直交する。3つの項が動く空間は
+\begin{gather*}
+\mathcal T_X=\{h(X):\E h=0\},\quad\mathcal T_A=\{h(A,X):\E[h\mid X]=0\},\\
+\mathcal T_Y=\{h(O):\E[h\mid A,X]=0\}
+\end{gather*}
+（どれも$L^2(P)$の中）である。\ \Shoumei
+\end{hodai}
+\begin{proof}
+$\E[g_A\mid X]=0$なので$\E[g_Xg_A]=\E\{g_X\E[g_A\mid X]\}=0$。$\E[g_Y\mid A,X]=0$なので、$(A,X)$のどんな2乗可積分な関数$h$とも$\E[g_Yh]=0$で、$g_X$、$g_A$はそのような$h$である。逆に、$\mathcal T_X$の元$h$は$g=h$の第1項そのもので、ほかの2つも同様である。
+\end{proof}
+
+\noindent \cref{lem:09-submodel}(a)から、スコアがどの空間に入るかで何が動くかが分かる。$S\in\mathcal T_X$なら、$s_X=S$で$\E_t[W\mid X]=\E[W\mid X]$なので、$X$の分布だけが動き、$e$と$\mu_a$は変わらない。$S\in\mathcal T_A$なら、$s_X=0$で$X$の分布は変わらず、$\E[S\mid A,X]=S$より$\mu_a$も変わらず、$e$だけが動く。$S\in\mathcal T_Y$なら、$\E[S\mid A,X]=0$で、$X$と$A$の分布は変わらず、結果の分布だけが動く（\cref{fig:09-tangent}）。
+
+\begin{rei}[すべて2値の場合の次元]\label[rei]{ex:09-dim}
+$X,A,Y$がどれも2値なら、$O$の取りうる値は8通りで、確率の和が$1$だから、自由に動かせる数は$7$個である。内訳は、$X$の分布が$1$個、$X$の各値での$\Prob(A=1\mid X)$が$2$個、$(A,X)$の各値での$\Prob(Y=1\mid A,X)$が$4$個である。$L^2_0(P)$（すべての確率が正のとき$7$次元）の分解$\mathcal T_X\oplus\mathcal T_A\oplus\mathcal T_Y$は、この$1+2+4$に対応する。飽和モデルは有限次元のノンパラメトリックなモデルであり、この章の計算は、その次元が無限になっても同じ形で通るようにしたものである。
+\end{rei}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[font=\small,>={Stealth},x=1cm,y=1cm]
+\draw[->,thick] (0,0)--(3.3,0) node[right] {$\mathcal T_Y$：結果の分布を動かす};
+\draw[->,thick] (0,0)--(0,2.4) node[above] {$\mathcal T_X$：$X$の分布を動かす};
+\draw[->,thick] (0,0)--(-1.9,-1.3) node[left] {$\mathcal T_A$：処置の割り付けを動かす};
+\draw[->,very thick,bkgreen] (0,0)--(2.3,1.6) node[right] {$\varphi$（$\mathcal T_A$の成分がない）};
+\draw[densely dashed,bkgray] (2.3,1.6)--(2.3,0) (2.3,1.6)--(0,1.6);
+\node[below] at (2.3,0) {$\varphi_Y$};
+\node[left] at (0,1.6) {$\varphi_X$};
+\end{tikzpicture}
+\caption{接空間$L^2_0(P)$の3つの直交する方向。平均処置効果の有効影響関数$\varphi$は、処置の割り付けの方向の成分をもたない。}
+\label{fig:09-tangent}
+\end{figure}
+
+% =====================================================
+\section{平均処置効果の有効影響関数}\label{sec:09-eif}
+
+重症$X=1$の人と軽症$X=0$の人が半々で、重症の人は確率$0.8$、軽症の人は確率$0.2$で薬を飲むとする。$\psi_1=\E\mu_1(X)$を推定するとき、軽症で薬を飲んだ人は少ないので、その1人の結果は大きな意味をもつ。分布をわずかに動かしたとき$\psi_1$がどれだけ動くかを、人ごとの寄与として書いたものが、次に求める関数である。
+
+\begin{teiri}[平均処置効果の微分]\label[teiri]{thm:09-eif}
+次を仮定する。(H1) $P\in\mathcal P$。(H2) $\{P_t\}$は有界なスコア$S$の部分モデル。このとき$t\mapsto\psi_a(P_t)$は$t=0$で微分可能で、
+\[
+\frac{\dd}{\dd t}\psi_a(P_t)\Big|_{t=0}=\E[\varphi_aS],\qquad
+\varphi_a(O)=\frac{\ind_a}{\pi_a(X)}\{Y-\mu_a(X)\}+\mu_a(X)-\psi_a .
+\]
+したがって$\psi=\psi_1-\psi_0$の微分は$\E[\varphi S]$で、
+\begin{equation}\label{eq:09-eif}
+\varphi(O)=\frac{A}{e(X)}\{Y-\mu_1(X)\}-\frac{1-A}{1-e(X)}\{Y-\mu_0(X)\}+\mu_1(X)-\mu_0(X)-\psi .
+\end{equation}
+$\varphi_a$は可積分で$\E\varphi_a=0$である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$a=1$を示す。$a=0$は$A$と$1-A$を入れ替えればよい。$m_1(X)=\E[\abs Y\mid A=1,X]$とおくと、(R2)とイェンセンの不等式より$\E m_1<\infty$である。これから
+\[
+\E\Bigl[\frac{A}{e}\abs{Y-\mu_1}\Bigr]=\E\bigl[\E[\abs{Y-\mu_1}\mid A=1,X]\bigr]\le2\,\E m_1<\infty
+\]
+で、$\varphi_1$は可積分、塔性より$\E\varphi_1=0$である。
+
+\textbf{第1段（スコアを分ける）}\quad \cref{lem:09-decomp}により$S=S_X+S_A+S_Y$と分ける。3つとも有界である。$a_1(X)=\E[S\mid A=1,X]$とおくと、$A=1$の上で$S_X+S_A=a_1(X)$、$S_Y=S-a_1(X)$である。
+
+\textbf{第2段（微分する）}\quad \cref{lem:09-submodel}(a)を使うと、$b(X)=\E[YS\mid A=1,X]$（$\abs b\le Mm_1$）として
+\[
+\mu_{1,t}(X)=\frac{\E[AY(1+tS)\mid X]}{\E[A(1+tS)\mid X]}=\frac{\mu_1+tb}{1+ta_1},\qquad
+\psi_1(P_t)=\E\Bigl[(1+tS_X)\,\frac{\mu_1+tb}{1+ta_1}\Bigr].
+\]
+期待値の中の$t$による微分は
+\[
+S_X\frac{\mu_1+tb}{1+ta_1}+(1+tS_X)\frac{b-a_1\mu_1}{(1+ta_1)^2}
+\]
+である。$\abs t\le1/(2M)$では$1+ta_1\ge1/2$で、$\abs{\mu_1}\le m_1$だから、この絶対値は$15Mm_1$以下で、可積分な優関数がある。優収束定理より微分と期待値を交換でき、$t=0$で
+\[
+\psi_1'(0)=\E[\mu_1S_X]+\E[b-a_1\mu_1].
+\]
+ここで$b-a_1\mu_1=\E[Y(S-a_1)\mid A=1,X]=\E[YS_Y\mid A=1,X]$である。
+
+\textbf{第3段（条件づけを重みに直す）}\quad $\E[S_Y\mid A,X]=0$なので、$Y$から$\mu_1(X)$を引いても値は変わらない。さらに、どんな可積分な$W$についても$\E[AW\mid X]=e\,\E[W\mid A=1,X]$（定義）だから
+\[
+\psi_1'(0)=\E[\mu_1S_X]+\E\Bigl[\frac{A}{e}(Y-\mu_1)S_Y\Bigr].
+\]
+
+\textbf{第4段（直交性で$S$にまとめる）}\quad $\E[\frac{A}{e}(Y-\mu_1)\mid A,X]=0$（$A=1$の上では$\E[Y-\mu_1\mid A=1,X]=0$、$A=0$の上では式が$0$）なので、$\frac Ae(Y-\mu_1)$は$(A,X)$の有界な関数$S_X$、$S_A$と直交し、$S_Y$を$S$に置き換えてよい。また$\mu_1-\psi_1$は$X$の関数なので$\E[(\mu_1-\psi_1)S_A]=0$、$\E[(\mu_1-\psi_1)S_Y]=0$で、$\E[\mu_1S_X]=\E[(\mu_1-\psi_1)S_X]=\E[(\mu_1-\psi_1)S]$（$\E S_X=0$）。2つを足すと$\psi_1'(0)=\E[\varphi_1S]$である。
+\end{proof}
+
+\noindent 依存：\cref{lem:09-submodel,lem:09-decomp}、(K1)。使われる場所：この章の残り全部。(R2)は優関数$m_1$の可積分性に、(R1)は$1/e$が意味をもつことに使った。\cref{eq:09-eif}の3つの部分は役割が違う。前の2つは「残差に逆確率の重みをかけた補正」、後ろは「予測値の差」である。
+
+\subsection*{3つの方向で確かめる}
+
+定理の式を、\cref{reidai:09-two}の分布（$Y$は正規分布とする）で、方向ごとに手で確かめておく。$\mathcal T_X$の方向$S_1=2X-1$は重症の人の割合を動かす。$\psi(P_t)=\E[(1+tS_1)\tau]=2+t\,\E[S_1\tau]=2+t$で、微分は$1$である。内積の側では、残差の項は$(A,X)$を与えた平均が$0$なので消え、$\E[(\tau-\psi)S_1]=\E[(2X-1)^2]=1$となる。
+
+$\mathcal T_A$の方向$S_2=A-e(X)$は、薬を飲む確率だけを動かす。$\psi$は$e$を含まないので微分は$0$である。内積も、残差の項は$\E[Y-\mu_A\mid A,X]=0$で消え、$(\tau-\psi)$の項は$\E[A-e\mid X]=0$で消える。
+
+$\mathcal T_Y$の方向$S_3=A\,\mathrm{sgn}(Y-\mu_1(X))$は、処置を受けた人の結果の分布を上にずらす。正規分布の対称性から$\E[S_3\mid A,X]=0$である。$\mu_1$は$t\,\E\abs Z=t\sqrt{2/\pi}$（$Z\sim\Normal(0,1)$）だけ増え、$\mu_0$は変わらないので、微分は$\sqrt{2/\pi}$（この式の$\pi$は円周率）である。内積は$\E[\frac Ae(Y-\mu_1)\,\mathrm{sgn}(Y-\mu_1)]=\sqrt{2/\pi}$で、一致する。重み$1/e$は、「処置を受けた人の中で見た変化」を「全員の平均の変化」に直している。
+
+\begin{teiri}[影響関数はただ1つ]\label[teiri]{thm:09-unique}
+(H1) $P\in\mathcal P$。(H2) $T_n$は$P$で漸近線形で、影響関数は$\tilde\varphi$（$\E\tilde\varphi=0$、$\E\tilde\varphi^2<\infty$）。このとき、$T_n$が$\psi$の推定量として$P$で正則であることと、$\tilde\varphi=\varphi$（a.s.）は同値である。特に$\E\varphi^2=\infty$なら、漸近線形かつ正則な推定量は存在しない。\ \Shoumei
+\end{teiri}
+\begin{proof}
+各部分モデルは$0$でDQM（\cref{lem:09-submodel}(c)）、$\psi(P_t)$は$0$で微分可能（\cref{thm:09-eif}）である。$\tilde\varphi=\varphi$なら、(K4)の条件$\E[\tilde\varphi S]=\psi'(0)$がどの$S$でも成り立つので、$T_n$は各部分モデルで正則で、極限$\Normal(0,\E\varphi^2)$は$S$によらない。
+
+逆に$T_n$が正則なら、(K4)より、すべての有界で平均$0$の$S$について$\E[(\tilde\varphi-\varphi)S]=0$である。$g=\tilde\varphi-\varphi$は可積分で$\E g=0$である。$S=\mathrm{sgn}(g)-\E\,\mathrm{sgn}(g)$は有界で平均$0$だから、$g\ne0$となる確率が正なら
+\[
+0=\E[gS]=\E\abs g-\E\,\mathrm{sgn}(g)\cdot\E g=\E\abs g>0
+\]
+となり矛盾する（$S=0$ a.s.となるのは$g$の符号が定数のときで、$\E g=0$から$g=0$である）。よって$\tilde\varphi=\varphi$で、$\E\varphi^2=\E\tilde\varphi^2<\infty$。
+\end{proof}
+
+\noindent $\varphi$を、$\psi$の\emphx{有効影響関数}という。ノンパラメトリックなモデルでは「よい影響関数を選ぶ」余地がなく、正則で漸近線形な推定量はすべて、第1次の近似では同じものになる\cite{tsiatis2006}。これは接空間が全体だからであって、一般の性質ではない。
+
+\begin{hanrei}[モデルを小さくすると、ただ1つでなくなる]\label[hanrei]{cex:09-small}
+\cref{thm:09-unique}の仮定のうち、「部分モデルを$\mathcal P$のすべての方向にとる」ことだけを外す。$e$が分かっているモデルでは、動かせる方向が$\mathcal T_X\oplus\mathcal T_Y$だけになり、正則な推定量の影響関数は$\varphi$に$\mathcal T_A$の元を足したものでもよい（\cref{thm:09-known}）。真の$e$を使うホービッツ・トンプソン型の重みの推定量がその例で、影響関数は$\varphi+(A-e)\{\mu_1/e+\mu_0/(1-e)\}$である（$\E[AY^2/e^2+(1-A)Y^2/(1-e)^2]<\infty$のとき）。結果のモデルに線形性を仮定する場合にも、仮定を使う推定量（\cref{ch:08}の標準化）の影響関数は$\varphi$と違い、分散が$\E\varphi^2$より小さくなりうる（\cref{sec:09-sim}）。
+\end{hanrei}
+
+\begin{reidai}[2層の例の有効影響関数]\label[reidai]{reidai:09-two}
+$X\in\{0,1\}$は半々、$e(0)=0.2$、$e(1)=0.8$、$\mu_0(0)=1$、$\mu_0(1)=3$、$\mu_1(0)=2$、$\mu_1(1)=6$、$\sigma_0^2=\sigma_1^2=1$とする。$\psi$と$\varphi$を求め、軽症で薬を飲んで$Y=4$だった人の$\varphi$の値を計算せよ。
+\end{reidai}
+\begin{kaitou}{reidai:09-two}
+$\tau(0)=1$、$\tau(1)=3$なので$\psi=2$。$X=0$、$A=1$、$Y=4$では
+\[
+\varphi=\frac{1}{0.2}(4-2)-0+1-2=9 .
+\]
+この人の残差$2$は$5$倍されている。軽症で薬を飲む人は5人に1人なので、1人が5人分を代表するからである。同じ残差でも、重症で薬を飲んだ人なら$\frac{2}{0.8}+3-2=3.5$にしかならない。
+\end{kaitou}
+
+% =====================================================
+\section{効率限界}\label{sec:09-bound}
+
+$\varphi$が求まると、「正則な推定量なら、どんなに工夫しても漸近分散はこれより小さくできない」という値が決まる。前節の\cref{thm:09-unique}は漸近線形な推定量だけを比べた。次の定理は、正則な推定量すべてについての下限である。
+
+\begin{teiri}[平均処置効果の効率限界]\label[teiri]{thm:09-bound}
+(H1) $P\in\mathcal P$。このとき
+\begin{equation}\label{eq:09-V}
+V=\E\varphi^2=\E\Bigl[\frac{\sigma_1^2(X)}{e(X)}+\frac{\sigma_0^2(X)}{1-e(X)}+\{\tau(X)-\psi\}^2\Bigr]\in[0,\infty]
+\end{equation}
+で、(H2) $T_n$が$\psi$の正則推定量（極限分布$\mathcal L$）とすると、次が成り立つ。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $V<\infty$なら、ある分布$M$で$\mathcal L=\Normal(0,V)*M$。特に$\mathcal L$の分散は$V$以上である。
+\item $V=\infty$となる$P$では、そのような$T_n$は存在しない。
+\end{enumerate}
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+\cref{eq:09-V}：$(A,X)$を与えると、\cref{eq:09-eif}の重みつきの残差の項の平均は$0$で、残りの$\tau-\psi$は$X$の関数である。条件つきで2乗すると交差項は消え、$\E[\varphi^2\mid A,X]=\frac{A}{e^2}\sigma_1^2+\frac{1-A}{(1-e)^2}\sigma_0^2+(\tau-\psi)^2$となる。非負の関数なので、$A$について平均をとれば（塔性）値が$\infty$でも\cref{eq:09-V}が出る。
+
+次に下限を示す。$c>0$に対し$S_c=\varphi\ind\{\abs\varphi\le c\}-\E[\varphi\ind\{\abs\varphi\le c\}]$とおく。$S_c$は有界で平均$0$である。$\E\varphi=0$を使うと
+\[
+\E[\varphi S_c]=\E[\varphi^2\ind\{\abs\varphi\le c\}],\qquad\E S_c^2\le\E[\varphi^2\ind\{\abs\varphi\le c\}].
+\]
+$\varphi=0$（a.s.）なら$V=0$で主張は自明なので、そうでないとする。大きい$c$では$\E[\varphi S_c]>0$で、$\E S_c^2>0$である。スコア$S_c$の部分モデルに(K5)を使うと
+\[
+\mathcal L=\Normal(0,\Sigma_c)*M_c,\qquad\Sigma_c=\frac{(\E[\varphi S_c])^2}{\E S_c^2}\ge\E[\varphi^2\ind\{\abs\varphi\le c\}].
+\]
+特性関数で書くと$\chi_{\mathcal L}(u)=e^{-\Sigma_cu^2/2}\chi_{M_c}(u)$である。
+
+(b) $V=\infty$なら、単調収束より$\Sigma_c\to\infty$で、$u\ne0$では$\abs{\chi_{\mathcal L}(u)}\le e^{-\Sigma_cu^2/2}\to0$。すると$\chi_{\mathcal L}(u)=0$（$u\ne0$）となるが、特性関数は$u=0$で連続で値は$1$だから矛盾する。
+
+(a) $V<\infty$なら、$S_c\to\varphi$（$L^2$）より$\Sigma_c\to V$である。$\chi_{M_c}(u)=\chi_{\mathcal L}(u)e^{\Sigma_cu^2/2}\to\chi_{\mathcal L}(u)e^{Vu^2/2}$で、極限は$u=0$で連続である。(K2)のレヴィの連続性定理より、極限はある分布$M$の特性関数である。分散については、$\mathcal L$が$\Normal(0,V)$に従う$Z$と、独立な$W\sim M$の和の分布なので、$\Var(Z+W)=V+\Var W\ge V$（$\mathcal L$の分散が無限大なら明らかに成り立つ）。
+\end{proof}
+
+\noindent 依存：\cref{thm:09-eif,lem:09-submodel}、(K2)、(K5)。$V$を\emphx{セミパラメトリック効率限界}という\cite{hahn1998}。$V$を達成する正則推定量を漸近有効という。\cref{eq:09-V}の第1、第2項は「その層で処置を受ける人（受けない人）が少ないほど分散が大きい」こと、第3項は「人によって効果が違えば、誰が標本に入るかで平均が揺れる」ことを表す。
+
+\begin{reidai}[2層の例の限界]\label[reidai]{reidai:09-bound}
+\cref{reidai:09-two}の$V$を求め、$n=1000$のときの標準誤差の下限の目安を書け。
+\end{reidai}
+\begin{kaitou}{reidai:09-bound}
+両方の層で$\frac1e+\frac1{1-e}=5+1.25=6.25$。$\tau-\psi=\pm1$なので$V=6.25+1=7.25$。標準誤差は$\sqrt{7.25/1000}=\sqrt{0.00725}=0.085$程度より小さくできない（漸近の意味で、正則な推定量について）。
+\end{kaitou}
+
+\subsection*{傾向スコアを知っていても、平均処置効果の限界は変わらない}
+
+ランダム化試験のように$e$が分かっていれば、もっとよい推定ができそうに思える。モデルは$\mathcal P_e=\{P\in\mathcal P:\Prob(A=1\mid X)=e(X)\}$になり、部分モデルのスコアは$\mathcal T_X\oplus\mathcal T_Y$（$S_A=0$）に限られる。
+
+このようにモデルを小さくしたときは、そのモデルの中にとれる部分モデルのスコアが張る空間の閉包を接空間とする。知りたい量の微分を$\E[\phi S]$と表す$\phi$のうち、接空間に入るものを、そのモデルの\emphx{有効影響関数}という（接空間に入るという条件で、$\phi$は1つに決まる）。
+
+\begin{teiri}[傾向スコアが既知のとき]\label[teiri]{thm:09-known}
+(H1) $P\in\mathcal P_e$。(H2) $V=\E\varphi^2<\infty$。正則性を、$S_A=0$の部分モデルだけについて要求する。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item このモデルの正則推定量の極限は$\Normal(0,V)*M$の形で、限界は$V$のままである。
+\item 影響関数$\tilde\varphi$をもつ漸近線形な推定量が正則であることと、$\tilde\varphi-\varphi\in\mathcal T_A$は同値である。
+\end{enumerate}
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+\cref{eq:09-eif}の$\varphi$は$\E[\varphi\mid A,X]=\tau(X)-\psi=\E[\varphi\mid X]$をみたすので、$\varphi_A=0$である。$S_A=0$なら$\E[AS\mid X]=e\,\E[S\mid X]$なので、\cref{lem:09-submodel}(a)より$e_t=e$で、部分モデルは$\mathcal P_e$に入る。
+
+(a) \cref{thm:09-bound}の$S_c$から、$\mathcal T_A$の成分を引いた$S_c^\circ=S_c-\{\E[S_c\mid A,X]-\E[S_c\mid X]\}$をとる。有界で$S_A=0$である。射影は$L^2$の距離を増やさず、$\varphi$を動かさないので、$S_c^\circ\to\varphi$（$L^2$）。$\E[\varphi S_c^\circ]^2/\E(S_c^\circ)^2\to V$で、\cref{thm:09-bound}(a)の証明の残りがそのまま使える。
+
+(b) (K4)より、正則性は、有界な$S\in\mathcal T_X\oplus\mathcal T_Y$のすべてで$\E[(\tilde\varphi-\varphi)S]=0$と同値である。(a)の$S_c^\circ$と同じ作り方で、有界な元は$\mathcal T_X\oplus\mathcal T_Y$で稠密なので、これは$\tilde\varphi-\varphi$が$\mathcal T_X\oplus\mathcal T_Y$に直交すること、つまり$\mathcal T_A$に入ることである。
+\end{proof}
+
+\noindent 依存：\cref{thm:09-eif,thm:09-bound,lem:09-decomp}。理由は図形として明快である（\cref{fig:09-tangent}）。$e$を知ることは、接空間から$\mathcal T_A$の方向を取り除くことだが、$\varphi$はもともとその方向の成分をもたない。$e$だけを動かしても（$\mathcal T_A$の方向では）$\psi$の値が変わらないからである。一般には、\emphx{知っていることで限界が下がるのは、その知識で使えなくなる方向の成分を有効影響関数がもつ場合である}。次の節の効果の影響関数は、この成分をもちうる。
+
+% =====================================================
+\section{処置を受けた集団の効果}\label{sec:09-att}
+
+「この薬を実際に飲んだ人たちにとって、効果はどれだけだったか」は、$\psi_{\mathrm T}=\E[Y^1-Y^0\mid A=1]$である。(I1)、$Y^0\indep A\mid X$、$e<1$、$p>0$があれば$\E[AY^0]=\E[e\mu_0]$なので
+\[
+\psi_{\mathrm T}=\frac{\E[A\{Y-\mu_0(X)\}]}{p}=\frac{\E[e(X)\tau(X)]}{p}.
+\]
+この式は、誰を平均するかを$e$が決めている。したがって$e$についての知識が推定に効くはずである。
+
+\begin{teiri}[処置を受けた集団の効果の影響関数]\label[teiri]{thm:09-att}
+(H1) $P\in\mathcal P$。(H2) $\tau_{\mathrm c}=\tau-\psi_{\mathrm T}$とし、$\E[e^2\sigma_0^2/(1-e)]<\infty$とする。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item すべての有界スコアの部分モデルで$\psi_{\mathrm T}(P_t)'(0)=\E[\varphi_{\mathrm T}S]$、
+\[
+\varphi_{\mathrm T}=\frac Ap\{Y-\mu_0(X)-\psi_{\mathrm T}\}-\frac{1-A}{p}\,\frac{e(X)}{1-e(X)}\{Y-\mu_0(X)\}.
+\]
+$\mathcal P$で正則な漸近線形推定量の影響関数は$\varphi_{\mathrm T}$だけである。また、$\mathcal P$で正則な推定量の極限分布は、ある分布$M$で$\Normal(0,\E\varphi_{\mathrm T}^2)*M$と書ける。
+\item $e$が既知のモデル$\mathcal P_e$では、有効影響関数は
+\[
+\varphi_{\mathrm T}^{\mathrm{kn}}=\varphi_{\mathrm T}-\frac{(A-e)\,\tau_{\mathrm c}}{p}
+=\frac Ap(Y-\mu_1)-\frac{(1-A)e}{p(1-e)}(Y-\mu_0)+\frac{e\,\tau_{\mathrm c}}{p}
+\]
+で、分散の差は
+\begin{equation}\label{eq:09-attgain}
+\E\varphi_{\mathrm T}^2-\E(\varphi_{\mathrm T}^{\mathrm{kn}})^2=\frac{\E[e(1-e)\tau_{\mathrm c}^2]}{p^2}\ge0 .
+\end{equation}
+さらに、$\mathcal P_e$で正則な（正則性を$S_A=0$の部分モデルだけに要求する）推定量の極限分布は、ある分布$M$で$\Normal(0,\E(\varphi_{\mathrm T}^{\mathrm{kn}})^2)*M$と書ける。
+\end{enumerate}
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+(a) $\psi_{\mathrm T}=N/p$、$N=\E[AY]-\E[A\mu_0]$と書く。$\E_t[AY]$の微分は$\E[AYS]$である。$a_0=\E[S\mid A=0,X]$、$b_0=\E[YS\mid A=0,X]$とすると、\cref{thm:09-eif}の第2段と同じく
+\[
+\E_t[A\,\mu_{0,t}]=\E\Bigl[e\,(1+t\,a_1)\frac{\mu_0+tb_0}{1+ta_0}\Bigr],
+\]
+$a_1=\E[S\mid A=1,X]$。中の微分は$\E[\abs Y\mid A=0,X]$の定数倍で抑えられるので交換でき、$t=0$で
+\[
+\E[e\,a_1\mu_0]+\E[e\,(b_0-a_0\mu_0)]=\E[A\mu_0S]+\E\Bigl[\frac{(1-A)e}{1-e}(Y-\mu_0)S\Bigr]
+\]
+（$e\,a_1=\E[AS\mid X]$と、$b_0-a_0\mu_0=\E[(Y-\mu_0)S\mid A=0,X]$を使った）。よって$N'=\E[\{A(Y-\mu_0)-\frac{(1-A)e}{1-e}(Y-\mu_0)\}S]$、$p'=\E[(A-p)S]$で、$\psi_{\mathrm T}'=(N'-\psi_{\mathrm T}p')/p$。$\E S=0$より$-\psi_{\mathrm T}p'=-\E[A\psi_{\mathrm T}S]$なので、$\psi_{\mathrm T}'=\E[\varphi_{\mathrm T}S]$である。(H2)と(R2)より$\varphi_{\mathrm T}\in L^2$で$\E\varphi_{\mathrm T}=0$。ただ1つであることは、\cref{thm:09-unique}の証明と同じである。
+
+(b) $\E[\varphi_{\mathrm T}\mid A,X]=A\tau_{\mathrm c}/p$（$A=0$の項は平均$0$）で、$\E[\varphi_{\mathrm T}\mid X]=e\tau_{\mathrm c}/p$だから、$\varphi_{\mathrm T}$の$\mathcal T_A$の成分は$(A-e)\tau_{\mathrm c}/p$である。$\mathcal P_e$で許されるスコアは$S\in\mathcal T_X\oplus\mathcal T_Y$で、そのとき$\psi_{\mathrm T}'=\E[\varphi_{\mathrm T}S]=\E[\varphi_{\mathrm T}^{\mathrm{kn}}S]$。$\varphi_{\mathrm T}^{\mathrm{kn}}\in\mathcal T_X\oplus\mathcal T_Y$だから、これが接空間の中の代表、つまり有効影響関数である。2つは直交分解の関係にあるので
+\[
+\E\varphi_{\mathrm T}^2=\E(\varphi_{\mathrm T}^{\mathrm{kn}})^2+\E\Bigl[\frac{(A-e)^2\tau_{\mathrm c}^2}{p^2}\Bigr],
+\]
+$\E[(A-e)^2\mid X]=e(1-e)$を使えば\cref{eq:09-attgain}である。
+
+\textbf{極限分布の下限}\quad (b)を示す。$\phi=\varphi_{\mathrm T}^{\mathrm{kn}}$は平均$0$で2乗可積分である。$\phi=0$（a.s.）なら示すことはないので、そうでないとする。$S_c=\phi\ind\{\abs\phi\le c\}-\E[\phi\ind\{\abs\phi\le c\}]$から$\mathcal T_A$の成分を引いて、$S_c^\circ=S_c-\{\E[S_c\mid A,X]-\E[S_c\mid X]\}$とする。$S_c^\circ$は有界で平均$0$、$S_A=0$なので、その部分モデルは$\mathcal P_e$に入る。射影は$L^2$の距離を増やさず、$\phi$は$\mathcal T_A$の成分をもたないから、$c\to\infty$で$S_c^\circ\to\phi$（$L^2$）である。$\psi_{\mathrm T}$の微分は$\E[\phi S_c^\circ]$なので、(K5)より極限分布は$\Normal(0,\Sigma_c)*M_c$、$\Sigma_c=(\E[\phi S_c^\circ])^2/\E(S_c^\circ)^2\to\E\phi^2$と書ける。残りは\cref{thm:09-bound}(a)の特性関数の議論と同じである。(a)の後半は、$\phi=\varphi_{\mathrm T}$として、成分を引かずに$S_c$を使えばよい。
+\end{proof}
+
+\noindent 依存：\cref{thm:09-eif,thm:09-unique,thm:09-bound,lem:09-decomp}、(K5)。差が$0$になるのは、$0<e<1$なので、$\tau(X)$が定数（a.s.）のときに限る。効果が人によって違うなら、$e$を知っていると限界は\textbf{真に}下がる\cite{hahn1998}。平均処置効果では$0$だった射影の成分が、ここでは残る（\cref{fig:09-proj}）。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[font=\small,>={Stealth}]
+\draw[thick,->] (0,0)--(6.2,0) node[right] {$\mathcal T_X\oplus\mathcal T_Y$};
+\draw[thick,->] (0,0)--(0,2.5) node[above] {$\mathcal T_A$};
+\draw[very thick,bkblue,->] (0,0)--(4,1.8) node[midway,above] {$\varphi_{\mathrm T}$};
+\draw[very thick,bkgreen,->] (0,0)--(4,0) node[midway,below] {$\varphi_{\mathrm T}^{\mathrm{kn}}$};
+\draw[thick,densely dashed,bkred,->] (4,0)--(4,1.8) node[midway,right] {$(A-e)\tau_{\mathrm c}/p$};
+\draw (3.8,0)--(3.8,0.2)--(4,0.2);
+\end{tikzpicture}
+\caption{$e$を知ると$\mathcal T_A$の方向が使えなくなり、影響関数はその成分の分だけ短くなる。}
+\label{fig:09-proj}
+\end{figure}
+
+\begin{reidai}[2層の例のATT]\label[reidai]{reidai:09-att}
+\cref{reidai:09-two}で$\psi_{\mathrm T}$と、$e$が未知・既知のときの限界を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:09-att}
+$p=0.5$、$\psi_{\mathrm T}=(0.5\times0.2\times1+0.5\times0.8\times3)/0.5=2.6$。$\E\varphi_{\mathrm T}^2=p^{-2}\E[e(\sigma_1^2+\tau_{\mathrm c}^2)+e^2\sigma_0^2/(1-e)]$（$(A,X)$で条件づけて計算する）。$X=0$では$0.2\times(1+2.56)+0.04/0.8=0.762$、$X=1$では$0.8\times(1+0.16)+0.64/0.2=4.128$で、平均$2.445$を$p^2=0.25$で割って$9.78$。\cref{eq:09-attgain}の右辺は$\{0.16\times2.56+0.16\times0.16\}/2/0.25=0.8704$なので、$e$が既知なら$9.78-0.8704=8.9096$である。
+\end{kaitou}
+
+\begin{warnbox}[$e$が既知でも、重みは推定した方がよいことがある]
+効率限界と、特定の推定量の分散は別である。\cref{ch:08}で、正しいロジスティックモデルで推定した$\hat e$を使うと、真の$e$を使う重みの推定量より分散が増えない（平均処置効果の場合）ことを示した（\cref{thm:08-estps}）。$e$が既知でも限界は変わらないのだから、これは矛盾しない。真の$e$を使う推定量が限界から離れているだけである\cite{hirano2003}。
+\end{warnbox}
+
+% =====================================================
+\section{AIPWと剰余項}\label{sec:09-aipw}
+
+$\E\varphi=0$を$\psi$について解くと$\psi=\E D(O;\eta)$となる。ここで
+\begin{equation}\label{eq:09-D}
+D(o;\eta)=\mu_1(x)+\frac{a}{e(x)}\{y-\mu_1(x)\}-\mu_0(x)-\frac{1-a}{1-e(x)}\{y-\mu_0(x)\}.
+\end{equation}
+未知の$\eta=(e,\mu_0,\mu_1)$を推定値$\hat\eta$に置き換えた
+\[
+\hat\psi_{\mathrm{AIPW}}=\frac1n\sum_{i=1}^nD(O_i;\hat\eta)
+\]
+が、\emphx{拡張した逆確率重み付け}（augmented IPW; AIPW）の推定量である\cite{robins1994}。MS1-A 第6章の拡張IPWの、処置の効果版である。気になるのは、$\hat\eta$の誤差がどう伝わるかである。まず、$\eta$を固定した関数$\bar\eta$に置き換えたときの偏りを調べる。
+
+\subsection*{代入推定量の偏りは1次で残る}
+
+なぜ補正の項を足すのかは、次の恒等式で分かる。固定した$\bar\eta$を入れた代入の値$\E[\bar\mu_1-\bar\mu_0]$の誤差は
+\[
+\E[\bar\mu_1-\bar\mu_0]-\psi=-\,\E\Bigl[\frac{A}{\bar e}(Y-\bar\mu_1)-\frac{1-A}{1-\bar e}(Y-\bar\mu_0)\Bigr]+\bigl\{\E D(O;\bar\eta)-\psi\bigr\}
+\]
+と分けられる（\cref{eq:09-D}の定義そのもの）。左辺は回帰の誤差$\bar\mu_a-\mu_a$の\textbf{1次}の量である。右辺の第1項はその1次の部分で、残差の重みつき平均だから、データから推定できる。それを足し戻すと、残るのは右辺の第2項だけになる。これが2次の量であることを次の命題が示す。影響関数は、代入推定量の誤差の1次の部分を教えてくれる関数なのである。
+
+\begin{meidai}[剰余項と二重ロバスト性]\label[meidai]{prop:09-remainder}
+次を仮定する。(H1) $P\in\mathcal P$。(H2) $\bar e,\bar\mu_0,\bar\mu_1$は固定した可測関数で$\E\bar\mu_a(X)^2<\infty$。(H3) 定数$\varepsilon>0$があって$\varepsilon\le\bar e\le1-\varepsilon$。このとき
+\begin{equation}\label{eq:09-R}
+\E D(O;\bar\eta)-\psi=\E\Bigl[\Bigl(1-\frac{e}{\bar e}\Bigr)(\bar\mu_1-\mu_1)\Bigr]-\E\Bigl[\Bigl(1-\frac{1-e}{1-\bar e}\Bigr)(\bar\mu_0-\mu_0)\Bigr],
+\end{equation}
+\[
+\bigl\lvert\E D(O;\bar\eta)-\psi\bigr\rvert\le\frac{\norm{\bar e-e}}{\varepsilon}\bigl\{\norm{\bar\mu_1-\mu_1}+\norm{\bar\mu_0-\mu_0}\bigr\}.
+\]
+特に、$\bar e=e$か、$(\bar\mu_0,\bar\mu_1)=(\mu_0,\mu_1)$のどちらか（a.s.）が成り立てば、偏りは$0$である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(H2)、(H3)より$D$の各項は可積分である。塔性より$\E[\frac{A}{\bar e}(Y-\bar\mu_1)\mid X]=\frac{e}{\bar e}(\mu_1-\bar\mu_1)$なので、処置の側は
+\[
+\E\Bigl[\bar\mu_1+\frac{e}{\bar e}(\mu_1-\bar\mu_1)\Bigr]-\E\mu_1=\E\Bigl[\Bigl(1-\frac{e}{\bar e}\Bigr)(\bar\mu_1-\mu_1)\Bigr].
+\]
+対照の側も同じである。$\abs{1-e/\bar e}=\abs{\bar e-e}/\bar e\le\abs{\bar e-e}/\varepsilon$で、コーシー・シュワルツの不等式を使う。
+\end{proof}
+
+\noindent 依存：(K1)。MS1-A 命題6.9 を、観測の指標を処置に読み替えて2本並べた形である。冒頭の問いへの答えがここにある。\textbf{偏りは、2つの誤差の積の平均である}\cite{bangrobins2005}。$0$になる2つの条件は十分条件で、両方が誤っていても誤差どうしが直交すれば偏りは$0$になりうる。(H3)を落とすと上の不等式は一般には成り立たない。$\bar e$がごく小さい場所があると、誤差の$L^2$の大きさが小さくても、$1/\bar e$が偏りを何倍にもするからである。
+
+\begin{reidai}[片方が正しければ偏りが消える]\label[reidai]{reidai:09-rem}
+\cref{reidai:09-two}の$\psi_1$で、誤った$\bar e\equiv0.5$と誤った$\bar\mu_1\equiv3$を使うときの偏りを求めよ。どちらか一方を真の関数に直すとどうなるか。
+\end{reidai}
+\begin{kaitou}{reidai:09-rem}
+$X=0$では$(1-0.2/0.5)(3-2)=0.6$、$X=1$では$(1-0.8/0.5)(3-6)=1.8$。偏りは平均の$1.2$である。$\bar e=e$なら1つ目の因子が、$\bar\mu_1=\mu_1$なら2つ目の因子が$0$になり、偏りは$0$である。
+\end{kaitou}
+
+\begin{reidai}[集計表からAIPWを計算する]\label[reidai]{reidai:09-table}
+人工のデータで、$X=0$の50人のうち10人が処置を受け（結果の平均$2.2$）、40人は受けなかった（平均$1.0$）。$X=1$の50人のうち40人が処置を受け（平均$5.8$）、10人は受けなかった（平均$3.2$）。4つの群の結果の分散（群の人数で割ったもの）はどれも$1$とする。次の3通りでAIPWを計算せよ。(1) $\hat e\equiv0.5$（誤り）、$\hat\mu_a(x)$は群の平均。(2) $\hat e(x)$は層ごとの処置の割合、$\hat\mu_a\equiv0$（誤り）。(3) $\hat e\equiv0.5$、$\hat\mu_a\equiv3$（両方誤り）。さらに、両方を層ごとの値にしたときの標準誤差を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:09-table}
+(1) 群の中の残差の和は$0$なので、補正の項は重みに関係なく消え、標準化$\hat\psi=\{(2.2-1.0)+(5.8-3.2)\}/2=1.9$になる。(2) $\mu$を$0$とすると重みつきの推定量で、$\hat\psi_1=(10\times2.2/0.2+40\times5.8/0.8)/100=4.0$、$\hat\psi_0=(40\times1.0/0.8+10\times3.2/0.2)/100=2.1$、差は$1.9$。(3) $\hat\psi_1=3+2\{10\times(-0.8)+40\times2.8\}/100=5.08$、$\hat\psi_0=3+2\{40\times(-2)+10\times0.2\}/100=1.44$で、差は$3.64$となり大きくずれる。
+
+標準誤差は、$D_i-\hat\psi$の2乗の平均が、層ごとに$\frac1{\hat e}+\frac1{1-\hat e}=6.25$と$(\hat\tau(x)-\hat\psi)^2=0.7^2=0.49$の和になる（群の中で残差の平均が$0$なので交差項は消える）。$\widehat{\SE}=\sqrt{6.74/100}=\sqrt{0.0674}=0.260$である。
+\end{kaitou}
+
+\noindent 層ごとの平均と割合を使う飽和モデルでは、標準化、重み、AIPWはどれも同じ値になる。3つの違いが現れるのは、モデルで滑らかにまとめるときである。
+
+\needspace{8\baselineskip}
+\subsection*{点推定の二重ロバスト性と、推測の二重ロバスト性は別}
+
+モデルが片方だけ正しければ点推定は一致する。しかし、影響関数の標本分散（sample variance）から作る標準誤差
+\[
+\widehat{\SE}^2=\frac1{n^2}\sum_i\{D(O_i;\hat\eta)-\hat\psi\}^2
+\]
+は、そのときには正しいとは限らない。$\hat\eta$を推定したことの影響が、分散に1次の大きさで残るからである。パラメトリックな場合は、積み上げ推定方程式で正しい分散が書ける。
+
+\begin{meidai}[局外モデルがパラメトリックなAIPW]\label[meidai]{prop:09-stack}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $O_i$は独立同分布で$P\in\mathcal P$、$\E Y^2<\infty$。
+\item 傾向スコアのモデルは$e(x;\gamma)=\expit(z(x)\transp\gamma)$、結果のモデルは$\mu_a(x;\beta_a)=w(x)\transp\beta_a$で、$z,w$は有界なベクトル値関数。
+\item $\gamma$はロジスティック回帰の尤度方程式、$\beta_a$は群$A=a$の最小2乗の正規方程式の解で、確率収束する先$\gamma^*,\beta_a^*$がそれぞれの母集団の方程式の解である。
+\item $I=\E[e^*(1-e^*)zz\transp]$（$e^*=e(\cdot;\gamma^*)$）と$M_a=\E[\ind_aww\transp]$は正則。
+\end{enumerate}
+$\eta^*=(e^*,w\transp\beta_0^*,w\transp\beta_1^*)$、$\psi^*=\E D(O;\eta^*)$、$s=z(A-e^*)$とおき、$G_\gamma=\E[\partial D(O;\eta^*)/\partial\gamma]$、$G_a=\E[\partial D(O;\eta^*)/\partial\beta_a]$とする。このとき$\sqrt n(\hat\psi_{\mathrm{AIPW}}-\psi^*)$は漸近正規で、影響関数は
+\begin{equation}\label{eq:09-stack}
+D(O;\eta^*)-\psi^*+G_\gamma\transp I^{-1}s+\sum_{a=0}^1G_a\transp M_a^{-1}\ind_a\,w\,(Y-w\transp\beta_a^*).
+\end{equation}
+$e$のモデルが正しければ$G_0=G_1=0$、結果のモデルが正しければ$G_\gamma=0$である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(K6)を、$\theta=\psi$、$U_\theta=D(o;\eta)-\theta$、局外の推定関数を$\{z(a-e(x;\gamma)),\ \ind_0w(y-w\transp\beta_0),\ \ind_1w(y-w\transp\beta_1)\}$として使う。局外の推定関数は$\theta$を含まない。$z,w$が有界なので、$1/e(x;\gamma)$と$1/(1-e(x;\gamma))$は$\gamma^*$の近くで有界で2回以上連続微分可能、各2階偏微分は$c(1+\abs y)$の形で抑えられる。$\E Y^2<\infty$より推定関数は2次の積率をもつ。微分の行列はブロック上三角で、対角は$1,I,M_0,M_1$だから正則である。根の一致性は(H3)。(K6)の影響関数$A_{\theta\theta}^{-1}(U_\theta-A_{\theta\eta}A_{\eta\eta}^{-1}U_\eta)$は、$A_{\theta\theta}=1$、$A_{\theta\eta}=-(G_\gamma,G_0,G_1)\transp$を代入すると\cref{eq:09-stack}になる。
+
+$D$を微分すると$G_1=\E[(1-A/e^*)w]$、$G_0=-\E[\{1-(1-A)/(1-e^*)\}w]$で、$e^*=e$なら条件つき平均が$0$になる。また$G_\gamma$は$-\E[z\{A(Y-\mu_1^*)(1-e^*)/e^*+(1-A)(Y-\mu_0^*)e^*/(1-e^*)\}]$で、$\mu_a^*=\mu_a$なら$0$である。
+\end{proof}
+
+\noindent 依存：\cref{prop:09-remainder}、(K6)。\cref{prop:09-remainder}より、どちらかのモデルが正しければ$\psi^*=\psi$である。両方正しければ補正の項がすべて消えて、影響関数は$\varphi$になり、素朴な標準誤差が正しい。片方だけのときは、\emphx{正しい方のモデルを推定した影響}が残る（誤った方を推定した影響が消える）。次の2つの例は、素朴な分散が大きすぎる側にも小さすぎる側にも外れることを示す。
+
+\begin{hanrei}[$e$だけ正しい：大きすぎる]\label[hanrei]{cex:09-naive-over}
+両方のモデルが正しいという仮定のうち、結果のモデルの正しさだけを外す。$A$は$X$と独立で$p=\Prob(A=1)=0.5$、$\E[Y\mid A=1]=4$、$\Var(Y\mid A=1)=1$とし、$\psi_1$を推定する。$e$のモデルは定数（正しい）、結果のモデルは$\mu_1\equiv0$と固定する（誤り）。推定量は処置群の平均になり、その影響関数は$A(Y-4)/p$、分散は$1/p=2$である。ところが素朴な計算は$AY/p-4$の分散$(1+16)/p-16=18$を使う。差$16(1-p)/p=16$は、$p$を推定したことで打ち消される分を数えていない。信頼区間は3倍の幅になる。
+\end{hanrei}
+
+\begin{hanrei}[結果のモデルだけ正しい：小さすぎる]\label[hanrei]{cex:09-naive-under}
+今度は傾向スコアのモデルの正しさだけを外す。\cref{reidai:09-two}の$\psi_1$で、$e$のモデルを定数（$\hat e\equiv$処置の割合）とし、結果のモデルは層ごとの平均（正しい）とする。処置群の残差の和は層ごとに$0$なので、推定量は標準化$n^{-1}\sum_i\hat\mu_1(X_i)$になる。影響関数は$\frac Ae(Y-\mu_1)+\mu_1-\psi_1$で、分散は$\E[1/e]+\Var\mu_1=3.125+4=7.125$である。素朴な計算は$\frac Ap(Y-\mu_1)+\mu_1-\psi_1$の分散$\E[e]/p^2+4=6$を使う。大標本で、95\%のつもりの区間の被覆率は$2\Phi(1.96\sqrt{6/7.125})-1$となる。$\sqrt{6/7.125}=0.9177$、$1.96\times0.9177=1.80$、付表より$\Phi(1.80)=0.9641$なので、約$0.928$である。
+\end{hanrei}
+
+\subsection*{ネイマン直交性}
+
+\cref{eq:09-D}は、局外の関数の誤差の\textbf{1次の影響}をもたない。この性質には名前がある。
+
+\begin{meidai}[ネイマン直交性]\label[meidai]{prop:09-neyman}
+(H1) $P\in\mathcal P$で$\varepsilon\le e\le1-\varepsilon$。(H2) $h_e,h_0,h_1$は有界な$X$の関数。このとき、$\eta_r=(e+rh_e,\mu_0+rh_0,\mu_1+rh_1)$に対して
+\[
+\frac{\dd}{\dd r}\E D(O;\eta_r)\Big|_{r=0}=0 .
+\]
+\ \Shoumei
+\end{meidai}
+\begin{proof}
+$\abs r$が小さいと$e+rh_e$は$[\varepsilon/2,1-\varepsilon/2]$に入る。\cref{eq:09-R}より
+\[
+\E D(O;\eta_r)-\psi=r^2\,\E\Bigl[\frac{h_eh_1}{e+rh_e}+\frac{h_eh_0}{1-e-rh_e}\Bigr],
+\]
+期待値は有界なので、左辺は$r^2$の大きさで、$r=0$の微分は$0$である。
+\end{proof}
+
+\noindent これは、MS1-A 系1.12の直交性$A_{\theta\eta}=0$を、局外母数が関数の場合にしたものである。同 命題1.13の言葉では、局外の関数をずらしても推定対象が1次では動かない。重みの式$AY/e$にはこの性質がない。$\E[AY/(e+rh_e)]$の$r=0$の微分は$-\E[\mu_1h_e/e]$で、一般に$0$でないからである。$e$の推定の誤差がそのまま偏りになる。直交性があると、$\eta$を$\sqrt n$より遅い速さでしか推定できなくても、条件がそろえば$\psi$は$\sqrt n$の速さで推定できる\cite{chernozhukov2018}。どのくらい遅くてよいかを正確に述べるのが\cref{sec:09-crossfit}である。
+
+\subsection*{処置を受けた集団の効果でも、偏りは積になる}
+
+\cref{thm:09-att}の$\varphi_{\mathrm T}$からも、同じ性質をもつ推定量ができる。$\hat p=n^{-1}\sum A_i$として
+\[
+\hat\psi_{\mathrm T}=\frac1{n\hat p}\sum_i\Bigl\{A_i-\frac{(1-A_i)\,\hat e(X_i)}{1-\hat e(X_i)}\Bigr\}\{Y_i-\hat\mu_0(X_i)\}
+\]
+とする。$\hat\mu_1$は要らない。
+
+\begin{meidai}[ATTの剰余項]\label[meidai]{prop:09-attR}
+(H1) $(X,A,Y)$の分布は、$\E Y^2<\infty$、$e(X)<1$（a.s.）、$p>0$をみたし、$\mu_0(X)=\E[Y\mid A=0,X]$が$\E\mu_0(X)^2<\infty$をみたす（$e(X)=0$の層があってもよい）。(H2) $\bar e,\bar\mu_0$は固定した可測関数で、定数$\varepsilon>0$があって$0\le\bar e\le1-\varepsilon$、$\E\bar\mu_0^2<\infty$。$p\,\psi_{\mathrm T}=\E[A\{Y-\mu_0(X)\}]$とおく（$\mathcal P$の分布では\cref{thm:09-att}の$\psi_{\mathrm T}$と同じである）。このとき
+\[
+\E\Bigl[\Bigl\{A-\frac{(1-A)\bar e}{1-\bar e}\Bigr\}(Y-\bar\mu_0)\Bigr]-p\,\psi_{\mathrm T}=\E\Bigl[\frac{e-\bar e}{1-\bar e}\,(\mu_0-\bar\mu_0)\Bigr].
+\]
+\ \Shoumei
+\end{meidai}
+\begin{proof}
+仮定より左辺の各項は可積分である。$m_{\mathrm A}(X)=\E[AY\mid X]$とおく（$e=0$の所では$0$で、$\mu_1$は使わない）。$X$で条件づけると、左の期待値の中は$m_{\mathrm A}-e\bar\mu_0-(1-e)\frac{\bar e}{1-\bar e}(\mu_0-\bar\mu_0)$である。$p\psi_{\mathrm T}=\E[m_{\mathrm A}-e\mu_0]$なので、引くと$\{e-(1-e)\bar e/(1-\bar e)\}(\mu_0-\bar\mu_0)$が残り、波括弧の中は$(e-\bar e)/(1-\bar e)$に等しい。
+\end{proof}
+
+\noindent ここでも、$\bar e=e$か$\bar\mu_0=\mu_0$のどちらかで偏りは消える。この恒等式に必要な正値性は上側だけである。処置を受けた人の代わりになる対照がいればよく、対照しかいない層があってもかまわない。この推定量を交差当てはめにした場合の漸近正規性は、次の節の定理と同じ方針で示せる（\cref{enshu:09-C5}）。
+
+% =====================================================
+\section{3つの作り方：1段階の補正、推定方程式、TMLE}\label{sec:09-three}
+
+同じ$\varphi$から推定量を作る方法は1つではない。
+
+\textbf{1段階の補正}（one-step）は、まず回帰の予測値を平均した代入推定量$\hat\psi_{\mathrm{pl}}=n^{-1}\sum\{\hat\mu_1(X_i)-\hat\mu_0(X_i)\}$を作り、推定した影響関数の標本平均を足して直す。\textbf{推定方程式}の方法は、$\sum_i\hat\varphi(O_i;\psi)=0$を$\psi$について解く（$\hat\varphi$は\cref{eq:09-eif}に$\hat\eta$を入れたもの）。平均処置効果では、どちらも
+\[
+\hat\psi_{\mathrm{pl}}+\frac1n\sum_i\hat\varphi(O_i;\hat\psi_{\mathrm{pl}})=\frac1n\sum_iD(O_i;\hat\eta)
+\]
+となり、AIPWと\textbf{同じ値}である。$\hat\varphi$の$\psi$の係数が$-1$だからで、ほかの推定対象（たとえばATTで$p$も推定する場合）では一致するとは限らない。
+
+AIPWは代入推定量でないため、$Y$が$0$か$1$でも、推定値が$\psi$の取りうる範囲$[-1,1]$の外に出ることがある。\emphx{TMLE}（targeted maximum likelihood estimation、目標を定めた最尤推定）は、回帰の予測値の方を少しだけ直し、直した後の代入推定量が影響関数の方程式をみたすようにする\cite{vanderlaanrubin2006,vanderlaanrose2011}。
+
+$Y\in[0,1]$とする。初期の推定$\hat e\in(0,1)$、$\hat\mu_a\in(0,1)$が与えられたとして、$H_1=1/\hat e(X)$、$H_0=-1/\{1-\hat e(X)\}$とおく。$H_A$は処置を受けた人では$H_1$、受けない人では$H_0$である。
+\begin{equation}\label{eq:09-tmle}
+\logit\mu_{a,\delta}(x)=\logit\hat\mu_a(x)+\delta H_a(x)
+\end{equation}
+という1母数のモデルを考え、$\hat\mu_a$を定数（オフセット）、$H_A$を説明変数とするロジスティック回帰の形の目的関数
+\[
+\ell(\delta)=\sum_i\bigl[Y_i\log\mu_{A_i,\delta}(X_i)+(1-Y_i)\log\{1-\mu_{A_i,\delta}(X_i)\}\bigr]
+\]
+を最大にする$\hat\delta$を求め、$\hat\psi_{\mathrm{TMLE}}=n^{-1}\sum_i\{\mu_{1,\hat\delta}(X_i)-\mu_{0,\hat\delta}(X_i)\}$とする。$Y$が区間$[c_1,c_2]$の値なら、$(Y-c_1)/(c_2-c_1)$に直してから行い、最後に$c_2-c_1$倍する。
+
+\begin{teiri}[TMLEは影響関数の方程式を解く]\label[teiri]{thm:09-tmle}
+(H1) $Y_i\in[0,1]$、$\hat e(X_i),\hat\mu_a(X_i)\in(0,1)$。(H2) 「処置群がすべて$Y=1$で対照群がすべて$Y=0$」でも、「処置群がすべて$Y=0$で対照群がすべて$Y=1$」でもない。このとき$\ell$の最大点$\hat\delta$はただ1つ存在し、$\hat\varphi^*$を\cref{eq:09-eif}に$(\hat e,\mu_{0,\hat\delta},\mu_{1,\hat\delta},\hat\psi_{\mathrm{TMLE}})$を入れたものとすると
+\[
+\frac1n\sum_i\hat\varphi^*(O_i)=0 .
+\]
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+\cref{eq:09-tmle}を$\delta$で微分すると$\partial\mu_{a,\delta}/\partial\delta=\mu_{a,\delta}(1-\mu_{a,\delta})H_a$なので
+\[
+U(\delta)=\ell'(\delta)=\sum_iH_{A_i}(X_i)\{Y_i-\mu_{A_i,\delta}(X_i)\},\quad U'(\delta)=-\sum_iH_{A_i}^2\mu(1-\mu)<0 .
+\]
+$U$は狭義に減少する。$\delta\to\infty$では、処置群の$\mu$は$1$、対照群の$\mu$は$0$に近づき、$U\to\sum_{A_i=1}(Y_i-1)/\hat e-\sum_{A_i=0}Y_i/(1-\hat e)\le0$で、等号は(H2)の1つ目の場合に限る。$\delta\to-\infty$の極限は同様に$0$以上で、2つ目の場合だけ$0$になる。よって(H2)の下で$U$は符号を1回だけ変え、その点が唯一の最大点である。$U(\hat\delta)=0$だから
+\[
+\frac1n\sum_i\hat\varphi^*(O_i)=\frac{U(\hat\delta)}{n}+\frac1n\sum_i\{\mu_{1,\hat\delta}-\mu_{0,\hat\delta}\}(X_i)-\hat\psi_{\mathrm{TMLE}}=0 .
+\]
+\end{proof}
+
+\noindent 依存：なし。1つの$\delta$で2つの腕を同時に動かすと、解けるのは\textbf{差}の影響関数の方程式である。腕ごとの方程式$\sum_iA_i(Y_i-\mu_{1,\hat\delta})/\hat e=0$まで成り立つとは限らない。$\psi_1$と$\psi_0$を別々に推定したいときは、腕ごとに母数を置く。
+
+\begin{reidai}[手で解けるTMLE]\label[reidai]{reidai:09-tmle}
+ランダム化試験で、処置群10人のうち7人、対照群10人のうち4人が$Y=1$だった。$\hat e\equiv0.5$、初期値$\hat\mu_1=\hat\mu_0=0.5$でTMLEを計算せよ。
+\end{reidai}
+\begin{kaitou}{reidai:09-tmle}
+$H_1=2$、$H_0=-2$で、$\logit0.5=0$だから、$q=\expit(2\hat\delta)$とおくと$\mu_{1,\delta}=q$、$\mu_{0,\delta}=1-q$である。$U(\hat\delta)=2(7-10q)-2\{4-10(1-q)\}=0$から$20q=13$、$q=0.65$。$\hat\psi_{\mathrm{TMLE}}=0.65-0.35=0.3$で、群の平均の差$0.7-0.4$に一致する。腕ごとには$\mu_1=0.65\ne0.7$である。$\hat\delta$の値そのものは要らなかった。
+\end{kaitou}
+
+% =====================================================
+\section{標本分割を使う推定と漸近正規性}\label{sec:09-crossfit}
+
+$\hat\eta$を、評価に使うのと同じデータから推定すると、推定の誤差と残差が絡み合う。パラメトリックなら\cref{prop:09-stack}で扱えたが、柔軟な方法（罰則つきの回帰や機械学習。ML1 第2、3、6章）では、その絡み合いを抑える条件が要る。最も簡単な解決は、\textbf{推定に使うデータと評価に使うデータを分ける}ことである。
+
+$\{1,\dots,n\}$を$K$個の折り$I_1,\dots,I_K$に分ける（$K$は固定、大きさ$n_k$は$n_k/n\to1/K$）。分け方はデータと無関係に決める。各$k$で、\textbf{折り$I_k$の外のデータだけ}から$\hat\eta_k=(\hat e_k,\hat\mu_{0,k},\hat\mu_{1,k})$を作り、折り$I_k$の人に当てはめる（\cref{fig:09-cross}）。
+\[
+\hat\psi_{\mathrm{cf}}=\frac1n\sum_{k=1}^K\sum_{i\in I_k}D(O_i;\hat\eta_k),\qquad
+\hat V=\frac1n\sum_{k=1}^K\sum_{i\in I_k}\{D(O_i;\hat\eta_k)-\hat\psi_{\mathrm{cf}}\}^2 .
+\]
+これを\emphx{交差当てはめ}（cross-fitting）という\cite{chernozhukov2018}。折りを替えて全員を1回ずつ評価に使うので、標本を捨てない。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[font=\footnotesize,x=1.55cm,y=0.55cm]
+\foreach \k in {1,...,3}{
+  \foreach \j in {1,...,3}{
+    \ifnum\j=\k
+      \fill[bkorange!35] (\j-1,-\k) rectangle (\j,-\k+0.8);
+      \node at (\j-0.5,-\k+0.4) {評価};
+    \else
+      \fill[bkblue!20] (\j-1,-\k) rectangle (\j,-\k+0.8);
+      \node at (\j-0.5,-\k+0.4) {$\hat\eta_{\k}$の推定};
+    \fi
+    \draw (\j-1,-\k) rectangle (\j,-\k+0.8);
+  }
+  \node[left] at (0,-\k+0.4) {$k=\k$};
+  \node[right] at (3,-\k+0.4) {$\sum_{i\in I_{\k}}D(O_i;\hat\eta_{\k})$};
+}
+\node at (0.5,0.2) {$I_1$}; \node at (1.5,0.2) {$I_2$}; \node at (2.5,0.2) {$I_3$};
+\end{tikzpicture}
+\caption{$K=3$の交差当てはめ。各人の$D$は、その人を含まないデータで推定した関数で計算する。}
+\label{fig:09-cross}
+\end{figure}
+
+\begin{teiri}[交差当てはめをした推定量の漸近正規性]\label[teiri]{thm:09-crossfit}
+上の設定で、次を仮定する。
+\begin{enumerate}[label=(C\arabic*),leftmargin=*]
+\item $P\in\mathcal P$で、定数$\varepsilon>0$があって$\varepsilon\le e(X)\le1-\varepsilon$。
+\item すべての$k,n,x$で$\varepsilon\le\hat e_k(x)\le1-\varepsilon$。
+\item 定数$\bar\sigma^2$があって$\sigma_a^2(X)\le\bar\sigma^2$（a.s.）。
+\item $\norm{\hat e_k-e}=o_P(1)$、$\norm{\hat\mu_{a,k}-\mu_a}=o_P(1)$。
+\item $\norm{\hat e_k-e}\bigl(\norm{\hat\mu_{1,k}-\mu_1}+\norm{\hat\mu_{0,k}-\mu_0}\bigr)=o_P(n^{-1/2})$。
+\end{enumerate}
+（$\hat\eta_k(x)$は、推定に使うデータと$x$の組の可測関数とする。）このとき次が成り立つ。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $\sqrt n(\hat\psi_{\mathrm{cf}}-\psi)=n^{-1/2}\sum_{i=1}^n\varphi(O_i)+o_P(1)\xrightarrow{d}\Normal(0,V)$。
+\item $\hat V\to V$（確率収束）。
+\item $V>0$なら、$\hat\psi_{\mathrm{cf}}\pm1.96\sqrt{\hat V/n}$の被覆率は$0.95$に収束する。
+\item $\hat\psi_{\mathrm{cf}}$は$P$で正則で、漸近有効である。
+\end{enumerate}
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+$\eta=(e,\mu_0,\mu_1)$を真の関数、$\Delta_i=D(O_i;\hat\eta_k)-D(O_i;\eta)$（$i\in I_k$）とする。$D(O;\eta)-\psi=\varphi(O)$なので
+\[
+\sqrt n(\hat\psi_{\mathrm{cf}}-\psi)=\frac1{\sqrt n}\sum_{i=1}^n\varphi(O_i)+\sum_{k=1}^K\frac1{\sqrt n}\sum_{i\in I_k}\Delta_i .
+\]
+$K$は固定なので、各$k$の項が$o_P(1)$であることを示せばよい。$\mathcal D_k$を折り$I_k$の外のデータ（推定に乱数を使うなら、それも含める）とする。$\mathcal D_k$は$O_i$（$i\in I_k$）と独立である。(K1)の独立性補題より、$\mathcal D_k$を与えると、$\hat\eta_k$は固定した関数で、$O_i$（$i\in I_k$）は独立に$P$に従う。$\Delta$は、推定した関数がどんな値をとるかによるので、条件をつけない可積分性は仮定から出ない。そこで$\mathcal D_k$で決まる事象$E_k=\{\norm{\hat\mu_{a,k}-\mu_a}\le1,\ a=0,1\}$の上で考える。(C4)より$\Prob(E_k)\to1$である。下で示す$\Delta^2$の評価から、$\Delta\ind_{E_k}$は2乗可積分なので、(K1)が使える。$E_k$の上で$m_k=\E[\Delta\mid\mathcal D_k]$とおいて
+\[
+\frac1{\sqrt n}\sum_{i\in I_k}\Delta_i=\underbrace{\frac1{\sqrt n}\sum_{i\in I_k}(\Delta_i-m_k)}_{T_k}+\underbrace{\frac{n_k}{\sqrt n}\,m_k}_{B_k}.
+\]
+
+\textbf{偏りの項}\quad $m_k$は固定した$\bar\eta=\hat\eta_k$についての\cref{eq:09-R}の左辺である。(C1)、(C2)と\cref{prop:09-remainder}より、$\abs{B_k}\le\sqrt n\,\abs{m_k}\le\sqrt n\,\varepsilon^{-1}\norm{\hat e_k-e}\sum_a\norm{\hat\mu_{a,k}-\mu_a}$で（$E_k$の上）、(C5)と$\Prob(E_k)\to1$より$o_P(1)$である。
+
+\textbf{ばらつきの項}\quad 条件つきの平均は$0$で、分散は$(n_k/n)\Var(\Delta\mid\mathcal D_k)\le\E[\Delta^2\mid\mathcal D_k]$である。$\Delta=\Delta^{(1)}-\Delta^{(0)}$と腕に分けると、処置の側は
+\[
+\Delta^{(1)}=(\hat\mu_{1,k}-\mu_1)\Bigl(1-\frac{A}{\hat e_k}\Bigr)+A\,(Y-\mu_1)\Bigl(\frac1{\hat e_k}-\frac1e\Bigr).
+\]
+(C2)より$\abs{1-A/\hat e_k}\le1/\varepsilon$、(C1)、(C2)より$\abs{1/\hat e_k-1/e}\le\abs{\hat e_k-e}/\varepsilon^2$。(C3)より$\E[A(Y-\mu_1)^2\mid X]=e\,\sigma_1^2\le\bar\sigma^2$。よって$(x+y)^2\le2x^2+2y^2$を使うと
+\[
+\E[(\Delta^{(1)})^2\mid\mathcal D_k]\le\frac{2}{\varepsilon^2}\norm{\hat\mu_{1,k}-\mu_1}^2+\frac{2\bar\sigma^2}{\varepsilon^4}\norm{\hat e_k-e}^2 .
+\]
+対照の側も同じで、(C4)より$\E[\Delta^2\mid\mathcal D_k]=o_P(1)$である。条件つきのチェビシェフの不等式より、任意の$c>0$で
+\[
+\Prob(\abs{T_k}>c\mid\mathcal D_k)\le\min\Bigl\{1,\ \E[\Delta^2\mid\mathcal D_k]/c^2\Bigr\}\qquad(E_k\text{の上}).
+\]
+右辺は$1$以下で$0$に確率収束するので、$\Prob(\abs{T_k}>c)\le\Prob(E_k^{\mathrm c})+\E\bigl[\ind_{E_k}\min\{1,\E[\Delta^2\mid\mathcal D_k]/c^2\}\bigr]\to0$。これで(a)の表示が出た。(C1)、(C3)と(R2)より$V<\infty$なので、中心極限定理とスラツキーの定理から極限が出る。
+
+(b) $\E[n_k^{-1}\sum_{I_k}\Delta_i^2\mid\mathcal D_k]=\E[\Delta^2\mid\mathcal D_k]=o_P(1)$なので、条件つきのマルコフの不等式と同じ論法で$R_n=n^{-1}\sum_i\Delta_i^2=o_P(1)$。$u_i=D(O_i;\hat\eta_k)-\psi=\varphi(O_i)+\Delta_i$とおくと
+\[
+\Bigl\lvert\frac1n\sum u_i^2-\frac1n\sum\varphi(O_i)^2\Bigr\rvert\le R_n+2\sqrt{R_n}\Bigl(\frac1n\sum\varphi(O_i)^2\Bigr)^{1/2}=o_P(1)
+\]
+（コーシー・シュワルツ）。大数の法則より$n^{-1}\sum\varphi(O_i)^2\to V$。$n^{-1}\sum u_i=\hat\psi_{\mathrm{cf}}-\psi=o_P(1)$だから$\hat V=n^{-1}\sum u_i^2-(\hat\psi_{\mathrm{cf}}-\psi)^2\to V$。
+
+(c) は(a)、(b)とスラツキーの定理。(d) は(a)と\cref{thm:09-unique}、\cref{thm:09-bound}。
+\end{proof}
+
+\noindent 依存：\cref{prop:09-remainder,thm:09-unique,thm:09-bound}、(K1)、(K2)。仮定の使われ方を整理しておく。(C5)は偏りの項、(C4)はばらつきの項と分散の推定、(C2)は両方、(C3)はばらつきの項で使う（(C3)が必要かどうかは確かめていない）。(C4)、(C5)が両方みたされる典型は、$\hat e$も$\hat\mu_a$も誤差が$o_P(n^{-1/4})$の場合である。積でよいので、片方が$n^{-1/3}$、他方が$n^{-1/5}$でもよい。\textbf{結論は固定した$P$についてのもの}で、$P$について一様な近似の保証ではない。
+
+\begin{hanrei}[積の速さ(C5)だけを外す]\label[hanrei]{cex:09-c5}
+$e\equiv0.5$、$Y\mid A,X\sim\Normal(\mu_A(X),1)$、$\tau$は定数とする。$V=4$である。推定値として、データによらない列$\hat e=0.5+0.2n^{-1/4}$、$\hat\mu_1=\mu_1+5n^{-1/4}$、$\hat\mu_0=\mu_0$を使う。(C1)から(C3)は$\varepsilon=0.3$でみたされ、(C4)も成り立つが、誤差の積は$n^{-1/2}$の大きさで$o(n^{-1/2})$でない。上の証明のばらつきの項はやはり$o_P(1)$で、偏りの項は
+\[
+\sqrt n\Bigl(1-\frac{0.5}{\hat e}\Bigr)\cdot5n^{-1/4}=\frac{0.2\times5}{\hat e}\to2 .
+\]
+よって$\sqrt n(\hat\psi_{\mathrm{cf}}-\psi)\xrightarrow{d}\Normal(2,4)$で、中心が標準偏差1つ分ずれる。被覆率は、$Z\sim\Normal(0,1)$として$\Prob(\abs{Z+1}\le1.96)=\Phi(0.96)-\Phi(-2.96)$。付表より$\Phi(0.96)=0.8315$、$\Phi(2.96)=0.9985$なので、約$0.830$になる。
+\end{hanrei}
+
+\begin{hanrei}[$\hat e$の一致(C4)だけを外す]\label[hanrei]{cex:09-c4}
+\cref{reidai:09-two}の分布で、$\hat e\equiv0.5$、$\hat\mu_a=\mu_a$とする（$Y$は正規とする）。$\hat\mu_a$の誤差が$0$なので(C5)は成り立ち、(C1)から(C3)も$\varepsilon=0.2$でみたされる。外れるのは$\hat e$の一致だけである。推定量は一致するが、$\sqrt n(\hat\psi_{\mathrm{cf}}-\psi)$の分散は$\E[\{e+(1-e)\}/0.25]+\Var\tau=4+1=5$で、$V=7.25$と違う。影響関数は$\varphi$でない。限界より小さいのは、真の$\mu_a$を知っている推定量だからで、$\mathcal P$全体で正則な推定量ではない。
+\end{hanrei}
+
+\begin{hanrei}[推定した$e$の下限(C2)だけを外す]\label[hanrei]{cex:09-c2}
+$X$は$(0,1)$の一様分布、$e\equiv0.5$、$\mu_a=0$、$Y\sim\Normal(0,1)$とする。$B_n=[0,n^{-1/2}]$の上でだけ$\hat e=1/n$、ほかでは$\hat e=0.5$とし、$\hat\mu_a=0$とする。$\norm{\hat e-e}^2\le n^{-1/2}\to0$で(C4)が、$\hat\mu_a$の誤差が$0$なので(C5)が成り立つ。$(X_i,A_i)$を与えると$\sqrt n\,\hat\psi_{\mathrm{cf}}$は平均$0$の正規分布で、分散は、$X_i\in B_n$かつ$A_i=1$の人数を$N_n$として$N_nn^2/n=nN_n$以上である。$N_n$は平均$\sqrt n/2$の二項分布に従い、$N_n\to\infty$（確率収束）だから分散は発散し、$\sqrt n(\hat\psi_{\mathrm{cf}}-\psi)$はどんな分布にも収束しない。$L^2$の誤差が小さくても、重みは暴れうる。
+\end{hanrei}
+
+\subsection*{分割しないと何が困るか}
+
+分割の役目は、ばらつきの項$T_k$を条件つきの独立で処理することにある。$X$が連続分布で、次の推定量を考える。$\hat\mu_a(x)$は、推定に使ったデータに$X_i=x$、$A_i=a$の人がいればその$Y_i$、いなければ真の$\mu_a(x)$である。データの点は$X$の分布で確率$0$だから、$\norm{\hat\mu_a-\mu_a}=0$で、(C4)、(C5)の形の条件は完全に成り立つ。分割すれば、評価する人は推定に入っていないので$\hat\mu_a(X_i)=\mu_a(X_i)$となり、影響関数は$\varphi$である。同じデータで推定と評価をすると、$\hat\mu_{A_i}(X_i)=Y_i$で残差の項が消え、影響関数は$A(Y-\mu_1)-(1-A)(Y-\mu_0)+\tau-\psi$になる（$\hat e=e$のとき）。\cref{reidai:09-two}の分布なら分散は$2$で、$\varphi$の$7.25$と違う。$L^2$の誤差は、推定に使った点の上の値を何も制限しないのである。
+
+分割の代わりに、推定に使う関数の集まりが大きすぎないという条件（ドンスカー条件）を課す方法もある。同じデータを使っても、集まり全体で一様に$n^{-1/2}\sum\{\cdots\}$が小さくなることを示すやり方で、パラメトリックなモデルや滑らかな関数の集まりは条件をみたす。一方、複雑さが$n$とともに増える学習器では確かめにくい。交差当てはめは、この条件を要らなくする。\textbf{ただし、局外の推定の誤差を小さくするわけではない}。(C4)、(C5)は残り、偏りの項は分割しても同じである。
+
+\begin{warnbox}[「機械学習に入れれば正しい」ではない]
+(C5)は学習の結果についての\textbf{仮定}で、データから確かめられない。どの学習器がどの速さを達成するかは、真の関数の滑らかさ、次元、疎性などの条件で決まる。条件が合わなければ偏りが残り、信頼区間は正しくない。また、どんなに上手に推定しても、(I2)の未測定の交絡は直らない。
+\end{warnbox}
+
+\subsection*{TMLEも同じ極限をもつ}
+
+\begin{teiri}[交差当てはめをしたTMLE]\label[teiri]{thm:09-cvtmle}
+\cref{thm:09-crossfit}の(C1)、(C2)、(C4)、(C5)に加え、(T1) $Y\in[0,1]$、(T2) ある$\kappa>0$で$\hat\mu_{a,k}(x)\in[\kappa,1-\kappa]$とする。各折り$k$で、$\hat\eta_k$から\cref{eq:09-tmle}の形の$\mu_{a,k,\delta}$を作り、$\delta$は\textbf{折り$I_k$の人だけ}の
+\[
+\ell_k(\delta)=\sum_{i\in I_k}\bigl[Y_i\log\mu_{A_i,k,\delta}(X_i)+(1-Y_i)\log\{1-\mu_{A_i,k,\delta}(X_i)\}\bigr]
+\]
+を最大にする$\hat\delta_k$とする（最大点がないときは$\hat\delta_k=0$）。
+\[
+\hat\psi_{\mathrm{TMLE}}=\frac1n\sum_{k=1}^K\sum_{i\in I_k}\{\mu_{1,k,\hat\delta_k}(X_i)-\mu_{0,k,\hat\delta_k}(X_i)\}
+\]
+とおくと、$\sqrt n(\hat\psi_{\mathrm{TMLE}}-\hat\psi_{\mathrm{cf}})=o_P(1)$で、\cref{thm:09-crossfit}(a)が$\hat\psi_{\mathrm{TMLE}}$にも成り立つ。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(T1)より(C3)は成り立つ。折り$k$を固定し、$U_k(\delta)=n_k^{-1}\ell_k'(\delta)$、$H_{a,k}$を$\hat e_k$から作った$H_a$とする。$\abs\delta\le1$では$\logit\mu_{a,k,\delta}$が定数で抑えられるので$\mu_{a,k,\delta}(1-\mu_{a,k,\delta})\ge c_0>0$、また$H_{a,k}^2\ge1$だから、$U_k'(\delta)\le-c_0$。$U_k(0)=n_k^{-1}\sum_{I_k}H_{A_i,k}(Y_i-\hat\mu_{A_i,k})$は、$\mathcal D_k$を与えると、独立で有界な項の平均である。その条件つき平均は$\E[(e/\hat e_k)(\mu_1-\hat\mu_{1,k})-\{(1-e)/(1-\hat e_k)\}(\mu_0-\hat\mu_{0,k})\mid\mathcal D_k]$で、大きさは$\sum_a\norm{\hat\mu_{a,k}-\mu_a}/\varepsilon$以下、ばらつきは$O_P(n^{-1/2})$である。よって$U_k(0)=o_P(1)$で、$\abs{U_k(0)}<c_0$となる事象$F_k$の確率は$1$に近づく。$F_k$の上では$U_k$の根が$(-1,1)$にあり、$\ell_k$は凹なので、それがただ1つの最大点$\hat\delta_k$で、
+\[
+\abs{\hat\delta_k}\le\abs{U_k(0)}/c_0=O_P\Bigl(\sum_a\norm{\hat\mu_{a,k}-\mu_a}+n^{-1/2}\Bigr).
+\]
+$F_k$の上では$U_k(\hat\delta_k)=0$なので、\cref{thm:09-tmle}の計算を折りの中で行うと、$\sum_{I_k}\{\mu_{1,k,\hat\delta_k}-\mu_{0,k,\hat\delta_k}\}(X_i)=\sum_{I_k}D(O_i;\hat e_k,\mu_{0,k,\hat\delta_k},\mu_{1,k,\hat\delta_k})$である。したがって$\hat\psi_{\mathrm{TMLE}}-\hat\psi_{\mathrm{cf}}$は、折りごとに
+\[
+g_{k,\delta}(O)=\Bigl(1-\frac{A}{\hat e_k}\Bigr)(\mu_{1,k,\delta}-\hat\mu_{1,k})-\Bigl(1-\frac{1-A}{1-\hat e_k}\Bigr)(\mu_{0,k,\delta}-\hat\mu_{0,k})
+\]
+の$I_k$の上の平均を$\delta=\hat\delta_k$で評価し、$n_k/n$をかけて足したものである。$g_{k,0}=0$で、$\abs{\partial_\delta g_{k,\delta}}\le C=1/(2\varepsilon^2)$。固定した$\delta$について$B_k(\delta)=\E[g_{k,\delta}(O)\mid\mathcal D_k]$（$O$は$\mathcal D_k$と独立）とおくと、\cref{prop:09-remainder}の証明と同じ条件づけと$\abs{\mu_{a,k,\delta}-\hat\mu_{a,k}}\le\abs\delta/(4\varepsilon)$より、$\abs{B_k(\delta)}\le C\abs\delta\norm{\hat e_k-e}$である。そこで
+\[
+\sqrt n\,\abs{B_k(\hat\delta_k)}\le C\,\norm{\hat e_k-e}\cdot\sqrt n\,\abs{\hat\delta_k}=o_P(1).
+\]
+右辺に現れる積は\textbf{同じ折り}の$\hat e_k$と$\hat\mu_{a,k}$の積だけなので、(C5)と(C4)が使える。残りのばらつき$G_k(\delta)=n_k^{-1}\sum_{I_k}g_{k,\delta}(O_i)-B_k(\delta)$は$G_k(0)=0$で、任意の$d>0$で$\sup_{\abs\delta\le d}\abs{G_k(\delta)}\le\int_{-d}^d\abs{G_k'(u)}\,\dd u$、$\E[\,\abs{G_k'(u)}\mid\mathcal D_k]\le C/\sqrt{n_k}$。したがって
+\[
+\Prob(\sqrt{n_k}\abs{G_k(\hat\delta_k)}>c)\le\Prob(\abs{\hat\delta_k}>d)+2dC/c .
+\]
+$\hat\delta_k\to0$（確率収束）で、$d$は任意に小さくとれるから、左辺は$0$に収束する。
+\end{proof}
+
+\noindent 依存：\cref{thm:09-tmle,thm:09-crossfit,prop:09-remainder}。3つの作り方は、この仮定の下で第1次の漸近挙動が同じである。違いは有限の標本に現れる。TMLEは代入推定なので値の範囲を超えないが、それだけで偏りや被覆率がよくなるとは言えない。
+
+\begin{hanrei}[$\delta$を全部の折りで1つにすると、(C5)では足りない]\label[hanrei]{cex:09-common-delta}
+\cref{thm:09-cvtmle}で、$\delta$を折りごとに決めるところだけを変え、全員の対数尤度の和$\sum_k\ell_k(\delta)$を最大にする1つの$\hat\delta$を使う。$K=2$で2つの折りは同じ大きさとし、$e\equiv0.5$、$Y$は$0$か$1$で$\mu_1\equiv0.5$、$\mu_0\equiv0.2$とする。$d_n=0.2n^{-1/8}$として、データによらない推定値を次のようにとる。
+\begin{center}\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+ & $\hat e_k$ & $\hat\mu_{1,k}$ & $\hat\mu_{0,k}$\\
+\midrule
+折り1 & $0.5+d_n$ & $0.5$ & $0.2$\\
+折り2 & $0.5$ & $0.5+d_n$ & $0.2$\\
+\bottomrule
+\end{tabular}
+\end{center}
+(C1)、(C2)、(C4)、(T1)、(T2)は成り立つ。(C5)の積は、どちらの折りでも片方の誤差が$0$なので$0$である。ところが、$U(\delta)=n^{-1}\sum_k\ell_k'(\delta)$とすると、$U(0)$の期待値は折り2の誤差から来て$-d_n/2$、ばらつきは$O_P(n^{-1/2})$である。$-U'(\delta)$は、$\delta\to0$の範囲で一様に
+\[
+\frac{0.5}{0.25}\times0.25+\frac{0.5}{0.25}\times0.16=0.82
+\]
+に確率収束する（$H_a^2\to4$、$\Prob(A=a)=0.5$、$\mu_a(1-\mu_a)=0.25,\ 0.16$）。$U(0)\to0$で$U$は$0$の近くで傾きが負の一定値以下なので$\hat\delta\to0$であり、$\hat\delta=-(d_n/1.64)\{1+o_P(1)\}$である。差$\hat\psi_{\mathrm{TMLE}}-\hat\psi_{\mathrm{cf}}$のうち、ばらつきの部分は上の証明と同じく$o_P(n^{-1/2})$である。条件つき平均の部分は、折り2では$\hat e_2=e$なので$0$だが、折り1では
+\[
+\frac{d_n}{0.5+d_n}(\mu_{1,1,\hat\delta}-0.5)+\frac{d_n}{0.5-d_n}(\mu_{0,1,\hat\delta}-0.2)
+=(2d_n)(0.5\hat\delta)\{1+o_P(1)\}+(2d_n)(-0.32\hat\delta)\{1+o_P(1)\}
+\]
+で、$0.36\,d_n\hat\delta\{1+o_P(1)\}$になる。折り1の重みは$1/2$なので
+\[
+\sqrt n(\hat\psi_{\mathrm{TMLE}}-\hat\psi_{\mathrm{cf}})=-\frac{0.18}{1.64}\sqrt n\,d_n^2\{1+o_P(1)\}+o_P(1),
+\]
+右辺の主な項は$-0.0044\,n^{1/4}$の大きさで、$-\infty$に発散する。$\hat\psi_{\mathrm{cf}}$は\cref{thm:09-crossfit}により漸近正規なので、この$\hat\psi_{\mathrm{TMLE}}$は$\sqrt n$の速さをもたない。折り1の$\hat e$の誤差と、折り2の$\hat\mu$の誤差が、共通の$\hat\delta$を通して掛け合わされるからである。
+\end{hanrei}
+
+% =====================================================
+\section{欠測への翻訳と、ほかの推定対象}\label{sec:09-translate}
+
+$A$を「観測した」という指標$R$と読むと、この章の結果は欠測データの結果になる。データは$(X,R,RY)$で、知りたいのは$\theta=\E Y$である。
+
+\begin{teiri}[MARの下の平均の有効影響関数]\label[teiri]{thm:09-mar}
+次を仮定する。(H1) MAR（missing at random）：$R\indep Y\mid X$。(H2) $\pi(X)=\Prob(R=1\mid X)>0$（a.s.）。(H3) $\E Y^2<\infty$で、$\E[\E[Y^2\mid R=1,X]]<\infty$。このとき$\theta=\E m(X)$、$m(X)=\E[Y\mid R=1,X]$で、観測データの分布に形の仮定をしないモデルの有効影響関数は
+\[
+\varphi_{\mathrm m}=\frac{R}{\pi(X)}\{Y-m(X)\}+m(X)-\theta,
+\]
+効率限界は$\E[\sigma^2(X)/\pi(X)]+\Var m(X)$（$\sigma^2(X)=\Var(Y\mid X)$）である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(H1)より$m(X)=\E[Y\mid X]$なので$\theta=\E m$。(H1)は観測データ$(X,R,RY)$の分布に制限を与えないので、部分モデルは観測データの分布で自由にとれる。$\theta=\E m(X)$は\cref{thm:09-eif}の$\psi_1$で$A$を$R$にしたものである。その証明は$e>0$と$\E m_1<\infty$だけを使い（$e<1$は使わない）、(H2)、(H3)でそろう。\cref{thm:09-unique,thm:09-bound}の議論も同じで、分散は\cref{eq:09-V}の計算による。
+\end{proof}
+
+\noindent MS1-A 命題6.9 の拡張IPWは、$\pi^*$と$m^*$を入れた$\varphi_{\mathrm m}$である。第1分冊で残した問い、「どの推定量の分散が最も小さいか」への答えがこれである。2つの作業モデルが両方正しいパラメトリックな場合は、拡張IPWは限界を達成する（\cref{prop:09-stack}の読み替え）。片方だけ正しいと一致はするが、限界を達成するとは限らない。時点が3つ以上の単調な欠測では補正の項が時点ごとに必要になり、この章の式では足りない\cite{tsiatis2006}。
+
+\subsection*{処置の効果でない例：密度の2乗の積分}
+
+部分モデルの計算は、処置の効果に限らない。$X\in\R^d$の密度$f$に対して$\theta(P)=\int f(x)^2\,\dd x=\E f(X)$を考える。確率変数$X,X'$が独立に同じ分布に従うとき、$X-X'$の密度の$0$での値にあたる量である。
+
+\begin{teiri}[密度の2乗の積分]\label[teiri]{thm:09-density}
+(H1) モデルは、$\R^d$の上の有界な密度をもつ分布の全体。(H2) $f$は真の密度。このとき有効影響関数は$\varphi_f=2\{f(X)-\theta\}$、効率限界は$4\{\int f^3-\theta^2\}$である。さらに、この標本と独立なデータから作った2乗可積分な$\hat f$について$\hat\theta=\frac2n\sum_i\hat f(X_i)-\int\hat f^2$とすると
+\[
+\E[\hat\theta\mid\hat f\,]-\theta=-\int(\hat f-f)^2\,\dd x .
+\]
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+有界で平均$0$の$S$をとると$f_t=(1+tS)f$は有界な密度で、
+\[
+\theta(P_t)=\theta+2t\int Sf^2+t^2\int S^2f^2
+\]
+は$t$の2次式である（$\int f^2$は有限）。$t=0$の微分は$2\E[Sf(X)]=\E[\varphi_fS]$で、$\varphi_f$は有界、平均$0$である。DQMは\cref{lem:09-submodel}(c)の証明がそのまま使え、有界で平均$0$の関数は$L^2_0(P)$で稠密である。よって\cref{thm:09-unique,thm:09-bound}の議論から、有効影響関数は$\varphi_f$、限界は$\E\varphi_f^2$。後半は、$\E[\hat f(X)\mid\hat f\,]=\int\hat ff$より$2\int\hat ff-\int\hat f^2-\int f^2=-\int(\hat f-f)^2$。
+\end{proof}
+
+\noindent 偏りはやはり2次の大きさだが、\textbf{同じ}誤差の2乗なので、二重ロバストではない。$\sqrt n$の速さには$\norm{\hat f-f}_{L^2(\dd x)}=o_P(n^{-1/4})$が要り、これは$f$の滑らかさと次元の条件になる。二重ロバスト性は、剰余項が\textbf{違う2つの}関数の誤差の積になるという、推定対象ごとの構造である。なお、$f$が集合の上の一様分布なら$\varphi_f=0$で限界は$0$になり、$\sqrt n$の尺度では極限が退化する。
+
+% =====================================================
+\section{効率限界が無限大になる場合}\label{sec:09-infinite}
+
+\cref{def:09-model}の(R1)は、どの$x$でも$0<e(x)<1$というだけで、$0$や$1$にいくらでも近づいてよい。それで十分かを調べる。
+
+\begin{hanrei}[正値性は各点で成り立つが、限界は無限大]\label[hanrei]{cex:09-infinite}
+$X\sim\Normal(0,1)$、$\logit e(X)=c-\frac12X^2$（$c$は定数）、$Y\mid A,X\sim\Normal(0,1)$とする。$0<e<1$で(R2)も成り立ち、$P\in\mathcal P$である。ところが$1/e=1+e^{-c}\,e^{X^2/2}$なので
+\[
+\E\Bigl[\frac1{e(X)}\Bigr]=1+e^{-c}\int_{-\infty}^\infty e^{x^2/2}\,\frac{e^{-x^2/2}}{\sqrt{2\pi}}\,\dd x=\infty .
+\]
+\cref{eq:09-V}より$V=\infty$で、\cref{thm:09-bound}(b)から、$\psi$の正則な推定量は存在しない（正規化は$\sqrt n$。極限分布をどのように選んでも）。
+\end{hanrei}
+
+\noindent 外れているのは$\E[\sigma_1^2/e]<\infty$だけである。この例では$\sigma_1^2=1$なので$\E[1/e]$が無限大になった。$\sigma_1^2$が正の定数で下から抑えられる場合には同じことが起きる。この下限の条件は省けない。$Y\mid A=1,X\sim\Normal(0,e(X))$に変えると$\E[\sigma_1^2/e]=1$で、対照の側は$1/(1-e)=1+e^{c-X^2/2}\le1+e^c$だから、$V$は有限である。$e$が$0$に近い所で結果がほとんど揺れなければ、少ない人数でも足りる。
+
+標本分割の定理の(C1)は、このような事態を排除する。これを\emphx{強い正値性}という。強い正値性は$V<\infty$のための必要条件ではない（\cref{sec:09-sim}の実験の設定は、$e$が$0$にいくらでも近づくが$V$は有限である）。
+
+限界が無限大でも、有限の標本の数値はそれらしく見える。\cref{sec:09-sim}の設定で$X_2^2$の係数を$-0.5$にすると$V=\infty$になる。重みを$[c,1-c]$に切り詰め、$\mu_a$に真の値を使うAIPWの$n\times$分散（数値積分）は次のとおりで、切り詰めを弱めると増え続ける。
+
+\begin{center}\small
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+切り詰めの幅$c$ & $0.01$ & $0.005$ & $0.001$ & $10^{-4}$ & $10^{-6}$\\
+\midrule
+係数$-0.5$（$V=\infty$） & 5.62 & 5.80 & 6.16 & 6.61 & 7.37\\
+係数$-0.2$（$V=4.67$） & 4.671 & 4.671 & 4.671 & 4.671 & 4.671\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent 増え方が非常に遅いので、標本を眺めても無限大とは分からない。そして切り詰めの幅が、結果を決めるようになる。強い正値性が怪しいときは、推定する量を変える（重なりのある集団の効果など。\cref{prop:08-tilt}）という選択肢を考える。ただし問いが変わる。
+
+% =====================================================
+\section{数値実験：式は数値と合うか}\label{sec:09-sim}
+
+\cref{ch:08}と同じ設定を使う（人工のデータ）。$X_1,X_2$は独立な$\Normal(0,1)$、$\logit e=0.25+0.7X_1-0.2X_2^2$、$Y=A+X_1+X_2^2+\Normal(0,1)$で、真値は$\psi=1$。誤ったモデルは$X_2^2$を$X_2$に置き換える。推定した$\hat e$は$[0.005,0.995]$に切り詰め、$n=1000$、反復$1500$回（シード$20261231$、\texttt{verify/sim\_ch09.py}）。理論値と合否の基準は、実行の前に決めた。
+
+この設定の効率限界は手で計算できる。$1/e+1/(1-e)=2+e^{-\logit e}+e^{\logit e}$で、正規分布の積率母関数と$\E e^{tX_2^2}=(1-2t)^{-1/2}$（$t<1/2$）より
+\[
+V=2+e^{-0.005}(0.6)^{-1/2}+e^{0.495}(1.4)^{-1/2}.
+\]
+付表より$e^{0.50}=1.6487$で、$e^{0.495}\approx1.6487\times(1-0.005)=1.6405$、$e^{-0.005}\approx0.9950$。$V=2+0.9950\times1.2910+1.6405\times0.8452=4.671$で、標準偏差の下限は$\sqrt{4.671/1000}=0.0683$である（$\tau$は定数なので第3項はない）。$e$は$0$に近づくので(C1)は成り立たず、この実験は\cref{thm:09-crossfit}の仮定の外である。
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+推定量 & 偏り & 標準偏差 & 漸近値 & 被覆率\\
+\midrule
+IPW（真の$e$） & $-0.002$ & 0.182 & 0.1834 & ---\\
+IPW（推定した$e$） & $0.000$ & 0.092 & 0.0917 & ---\\
+AIPW：両方正しい & $-0.001$ & 0.068 & 0.0683 & 0.952\\
+AIPW：$e$だけ正しい & $-0.004$ & 0.085 & 0.0864 & 0.997（予測0.998）\\
+AIPW：$\mu$だけ正しい & $-0.001$ & 0.067 & 0.0679 & 0.954（予測0.948）\\
+AIPW：両方誤り & $-0.381$ & 0.118 & --- & 0.097\\
+\bottomrule
+\end{tabular}
+\caption{$n=1000$、反復1500回。IPWはホービッツ・トンプソン型。被覆率は$\varphi$の形の値の標本分散から作った95\%区間。漸近値と予測は数値積分。偏りのモンテカルロ標準誤差は$0.002$から$0.005$。}
+\label{tab:09-sim}
+\end{table}
+
+読み取れることを挙げる。第1に、片方が正しい3行は偏りがほぼ$0$で、両方誤りだけが$-0.38$（数値積分の極限は$0.622$、つまり偏り$-0.379$）である。両方のモデルが少しずつ誤った場合には、二重ロバスト推定が片方のモデルだけを使う方法より良いとは限らないことも議論されている\cite{kangschafer2007}。第2に、$e$だけ正しい行の被覆率$0.997$は、\cref{prop:09-stack}の補正を入れない標準誤差が大きすぎることの実例である。第3に、両方正しいAIPWは限界$0.0683$にほぼ達した。第4に、$\mu$だけ正しい行の漸近値$0.0679$は限界より\textbf{小さい}。これは定理と矛盾しない。この推定量は結果のモデルの線形性に頼っていて、$\mathcal P$全体で正則な推定量ではない。同じ理由で、正しい線形モデルで標準化する推定量の漸近値は$0.0671$である。\textbf{モデルを信じれば限界より小さくできる。二重ロバスト推定が払う代償の1つがこの差である。}
+
+IPWと$e$だけ正しい行の標準偏差は、合否に使わなかった。$1/e$が$e^{0.2X_2^2}$の速さで増えるので、真の$e$の重みをかけた項の4次の積率は、$\E e^{0.6X_2^2}=\infty$と同じ理由で発散する。推定した$\hat e$は切り詰めるので重みは有界で、4次の積率は有限だが非常に大きい。どちらも、1500回の反復では標準偏差の誤差をよく見積もれないからである。
+
+$X_2^2$の係数を$-0.5$に変えた実験（効率限界は無限大。基準は置かず、報告だけ）では、AIPWの偏り、標準偏差、被覆率は、両方正しい場合$-0.002$、$0.077$、$0.947$、$e$だけ正しい場合$-0.023$、$0.207$、$0.957$、$\mu$だけ正しい場合$-0.002$、$0.072$、$0.933$、両方誤りで$-0.734$、$0.114$、$0.000$だった。IPWの標準偏差は、真の$e$で$0.459$、推定した$e$で$0.236$に増えた。両方正しいAIPWの標準偏差$0.077$は、\cref{sec:09-infinite}の表の$\sqrt{5.80/1000}=0.076$と合う。つまりこの有限の値は切り詰めの幅が決めていて、限界が有限であることを意味しない。ニュートン法の失敗はどの反復でもなかった。
+
+\subsection*{代わりに何を払ったか}
+
+冒頭の問いに、数値をつけて答える。この設定では、傾向スコアと結果のどちらかのモデルが当たっていれば偏りは消える。払うものは次のとおりである。結果のモデルを信じて標準化すれば標準偏差の漸近値は$0.0671$で、両方正しいAIPWの$0.0683$より小さい（この例の差は小さいが、重みの変動が大きい設定では広がる）。結果のモデルが外れて$e$だけが当たると、漸近値は$0.0864$に増え、素朴な区間は広すぎる。両方外れると偏りは$-0.38$で、区間はほとんど真値を含まない。そして$\mu_a$が急に大きくなる場所で$e$が$0$に近いと、重みつきの項は不安定になる。二重ロバスト性は、モデルの誤りに対する保険であって、データの情報の少なさに対する保険ではない。
+
+% =====================================================
+\section{使えない場面}\label{sec:09-limits}
+
+\begin{enumerate}
+\item \textbf{未測定の交絡がある}。$\hat\psi$は$\E[\mu_1-\mu_0]$を効率よく推定するが、それは効果ではない。二重ロバストの「二重」は、2つの統計モデルについてであって、(I2)については何も守らない。
+\item \textbf{正値性が弱い}。\cref{cex:09-infinite}のように限界が無限大なら、どんな正則な推定量もない。有限でも大きければ、区間は広く、正規近似は悪くなりうる。
+\item \textbf{局外の関数が難しすぎる}。次元が高く構造の手がかりがないと、(C5)は望めない。
+\item \textbf{人が独立でない}。クラスタのあるデータでは、折りもクラスタ単位で分け、何が無限大になるか（クラスタ数かクラスタの大きさか）を決め直す必要がある。この章の定理は、独立同分布の人数$n\to\infty$のものである。
+\item \textbf{推定対象が滑らかでない}。$\tau\equiv0$の分布で$\E\abs{\tau(X)}$を考えると、部分モデルに沿った値は$\abs t\,\E\abs{\partial\tau}$の形になり、$t=0$で微分できないことがある。このとき影響関数はなく、この章の方法は使えない。1点での条件つき効果$\tau(x_0)$（$X$が連続）は理由が違う。関数の版を固定すれば部分モデルに沿って微分できるが、その微分を$\E[\phi S]$の形に表せる2乗可積分な$\phi$がない（$x_0$の1点に集中した代表が要る）。結果に雑音がある通常の設定では、$x_0$の近くに集中したスコアほど、長さ$(\E S^2)^{1/2}$に比べて微分が大きくなり、$\sqrt n$の推定の対象にならない。
+\item \textbf{処置が時間とともに変わる}。交絡因子が過去の処置に影響されると、1時点の式を重ねるだけでは偏る（第10章、予定）。
+\end{enumerate}
+
+\begin{summarybox}
+\begin{itemize}
+\item モデルに形を仮定せず、各点の正値性と2次の積率を仮定すると、$\psi=\E[\mu_1-\mu_0]$の有効影響関数は\cref{eq:09-eif}。正則で漸近線形な推定量の影響関数はこれだけである（\cref{thm:09-eif,thm:09-unique}）。
+\item 効率限界は$V=\E[\sigma_1^2/e+\sigma_0^2/(1-e)+(\tau-\psi)^2]$（\cref{thm:09-bound}）。$e$を知っていても$V<\infty$の限界は変わらない。ATTの限界は、$\E[e^2\sigma_0^2/(1-e)]<\infty$の下で$e$を知ると$\E[e(1-e)(\tau-\psi_{\mathrm T})^2]/p^2$だけ下がる（\cref{thm:09-known,thm:09-att}）。
+\item 固定した$\bar\eta$（$\varepsilon\le\bar e\le1-\varepsilon$）の偏りは2つの誤差の積の平均（\cref{prop:09-remainder}）。片方だけ正しいパラメトリックな場合、素朴な標準誤差は正しいとは限らない（\cref{prop:09-stack}）。
+\item 交差当てはめと(C1)から(C5)があれば、AIPWは漸近有効で分散の推定も一致する（\cref{thm:09-crossfit}）。$Y\in[0,1]$で初期値が$0$と$1$から離れていれば、更新の母数を折りごとに決めるTMLEも同じ極限をもつ（\cref{thm:09-cvtmle}）。全部の折りで1つの母数にすると、同じ仮定では足りない（\cref{cex:09-common-delta}）。
+\item 各点の正値性だけでは、$V$が無限大になりうる（\cref{cex:09-infinite}）。
+\end{itemize}
+訳語：効率限界（efficiency bound）、接空間（tangent space）、局外の関数（nuisance function）、交差当てはめ（cross-fitting）、部分モデル（submodel）。
+\end{summarybox}
+
+% =====================================================
+\section{演習}\label{sec:09-ex}
+
+\begin{enshu}\label[enshu]{enshu:09-A1}\Nan{A}（目安10分。道具：\cref{thm:09-eif}）\quad
+ランダム化試験で$e(X)\equiv\pi$（$0<\pi<1$は定数）とし、$P\in\mathcal P$とする。(1) $\psi$の有効影響関数を書け。(2) 群の平均の差の影響関数は$\frac A\pi(Y-\psi_1)-\frac{1-A}{1-\pi}(Y-\psi_0)$である。$\mu_0,\mu_1$が定数なら、これは(1)と一致することを示せ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:09-A2}\Nan{A}（目安10分。道具：\cref{eq:09-V}）\quad
+$\Prob(X=1)=0.25$、$\Prob(X=0)=0.75$、$e(0)=0.5$、$e(1)=0.1$、$\sigma_1^2\equiv4$、$\sigma_0^2\equiv1$、$\tau(0)=2$、$\tau(1)=6$とする。$\psi$と効率限界$V$を求め、$n=1000$のときの標準誤差の下限を小数第3位まで書け。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:09-A3}\Nan{A}（目安10分。道具：\cref{prop:09-remainder}）\quad
+$X\in\{0,1\}$は半々、$e(0)=0.2$、$e(1)=0.8$、$\mu_1(0)=2$、$\mu_1(1)=6$とする。$\bar e\equiv0.4$、$\bar\mu_1(0)=1$、$\bar\mu_1(1)=7$を使う$\psi_1$の拡張した重みの式の偏りを求め、コーシー・シュワルツの上界$\norm{\bar e-e}\,\norm{\bar\mu_1-\mu_1}/0.4$と比べよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:09-B1}\Nan{B}（目安25分。道具：部分モデルの微分）\quad
+データは$(X,R,RY)$で、$R\in\{0,1\}$は$Y$の観測指示、$R\indep Y\mid X$、$\pi(X)=\Prob(R=1\mid X)\ge c>0$、$\E Y^2<\infty$とする。有界なスコア$S$の部分モデル$(1+tS)\,\dd P$（$P$は観測データの分布）で$\theta(t)=\E_t\bigl[\E_t[Y\mid R=1,X]\bigr]$を微分し、$\E Y$の有効影響関数を導け。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:09-B2}\Nan{B}（目安20分。道具：直交分解）\quad
+真の$e$を使う推定量$n^{-1}\sum_i\{A_iY_i/e(X_i)-(1-A_i)Y_i/(1-e(X_i))\}$の影響関数は$\varphi+(A-e)\{\mu_1/e+\mu_0/(1-e)\}$であることを示し、漸近分散と効率限界の差を求めよ。$\E[AY^2/e^2+(1-A)Y^2/(1-e)^2]<\infty$とする。差が$0$になるのはいつか。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:09-B3}\Nan{B}（目安20分。道具：\cref{thm:09-eif}と合成関数の微分）\quad
+$Y\in\{0,1\}$で、$P\in\mathcal P$、$\psi_1>0$、$\psi_0>0$とする。対数リスク比$\log(\psi_1/\psi_0)$の有効影響関数を求めよ。$e\equiv0.5$、$\mu_1\equiv0.4$、$\mu_0\equiv0.2$のときの効率限界を求めよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:09-B4}\Nan{B}（目安20分。道具：\cref{thm:09-tmle}）\quad
+\cref{reidai:09-tmle}の設定で、(1) 1つの$\delta$を使うTMLEの更新の後、$n^{-1}\sum_iA_i(Y_i-\mu_{1,\hat\delta})/\hat e$の値を求めよ。(2) 腕ごとに別の母数$\delta_1,\delta_0$を置くと、更新後の$\mu_1,\mu_0$はいくつになるか。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:09-B5}\Nan{B}（目安25分。道具：\cref{sec:09-crossfit}の分割しない例）\quad
+$X$は連続分布、$e$は既知、$\sigma_1^2(X)$は有界、$\E\mu_1(X)^2<\infty$、$e\ge\varepsilon>0$とする。$\psi_1$を推定する。$\hat\mu_1(x)$は、当てはめに使ったデータに$X_i=x$、$A_i=1$の人がいれば$\mu_1(x)+c\{Y_i-\mu_1(x)\}$（$0\le c\le1$は定数）、いなければ$\mu_1(x)$とする。全員のデータで当てはめて同じ人に使うとき、$n^{-1}\sum_i\{\hat\mu_1(X_i)+A_i(Y_i-\hat\mu_1(X_i))/e(X_i)\}$の漸近分散を求めよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:09-C1}\Nan{C}（目安60分。道具：部分モデルの微分、または\cref{thm:09-att}の読み替え）\quad
+$P\in\mathcal P$、$q=\Prob(A=0)$、$\E[(1-e)^2\sigma_1^2/e]<\infty$とする。処置を受けなかった人の効果$\psi_{\mathrm U}=\E[(1-A)\{\mu_1(X)-Y\}]/q$の有効影響関数を導け。さらに$e$が既知のモデルでの有効影響関数と、2つの分散の差を求めよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:09-C2}\Nan{C}（目安50分。道具：部分モデルの微分）\quad
+$A\in\{0,1\}$、$\E Y^2<\infty$とし、$\chi(P)=\E\bigl[\Cov(A,Y\mid X)\bigr]$を考える（正値性は仮定しない）。$m(X)=\E[Y\mid X]$とする。(1) 有効影響関数を求めよ。(2) 固定した有界な$\bar e$と2乗可積分な$\bar m$について$\E[(A-\bar e)(Y-\bar m)]-\chi$を計算し、二重ロバスト性を述べよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:09-C3}\Nan{C}（目安50分。道具：\cref{enshu:09-C2}の結果）\quad
+重なり集団の効果$\psi_{\mathrm o}=\E[e(1-e)\tau]/\E[e(1-e)]$を考える。$\E Y^2<\infty$、$\E[e(1-e)]>0$で、$\psi_{\mathrm o}=\E[\Cov(A,Y\mid X)]/\E[\Var(A\mid X)]$と書ける。有効影響関数が
+\[
+\frac{(A-e)\{Y-m-\psi_{\mathrm o}(A-e)\}}{\E[e(1-e)]}
+\]
+であることを示せ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:09-C4}\Nan{C}（目安45分。道具：\cref{thm:09-bound}）\quad
+$X$は$(0,1)$の一様分布、$e(x)=x^\alpha/2$（$\alpha>0$）、$Y\mid A=a,X=x$は平均$0$で分散$\sigma_a^2(x)$の正規分布、$\sigma_0^2\equiv1$とする。(1) $\sigma_1^2\equiv1$のとき、効率限界が有限となる$\alpha$の範囲を求めよ。(2) $\sigma_1^2(x)=x^\beta$（$\beta\ge0$）のときはどうか。(3) $\alpha\ge1$、$\sigma_1^2\equiv1$のとき、$\psi$の推定について何が言えるか。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:09-C5}\Nan{C}（目安40分。道具：\cref{prop:09-attR}と\cref{thm:09-crossfit}の証明）\quad
+$P\in\mathcal P$、$e(X)\le1-\varepsilon$（$\varepsilon>0$は定数）、$\sigma_0^2(X)\le\bar\sigma^2$とする。\cref{sec:09-crossfit}と同じ折りを使い、折り$I_k$の外のデータから$\hat e_k\in[0,1-\varepsilon]$と$\hat\mu_{0,k}$を作る。$\hat p=n^{-1}\sum_iA_i$として
+\[
+\hat\psi_{\mathrm T}=\frac1{n\hat p}\sum_{k=1}^K\sum_{i\in I_k}\Bigl\{A_i-\frac{(1-A_i)\hat e_k(X_i)}{1-\hat e_k(X_i)}\Bigr\}\{Y_i-\hat\mu_{0,k}(X_i)\}
+\]
+とおく（$\hat p=0$のときは$0$とする）。$\norm{\hat e_k-e}=o_P(1)$、$\norm{\hat\mu_{0,k}-\mu_0}=o_P(1)$、$\norm{\hat e_k-e}\,\norm{\hat\mu_{0,k}-\mu_0}=o_P(n^{-1/2})$なら、$\sqrt n(\hat\psi_{\mathrm T}-\psi_{\mathrm T})=n^{-1/2}\sum_i\varphi_{\mathrm T}(O_i)+o_P(1)$であり、$\hat\psi_{\mathrm T}$は$\mathcal P$で正則であることを示せ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:09-D1}\Nan{D}（目安数時間）\quad
+定常なオルンシュタイン・ウーレンベック（OU）過程$\dd X_t=-\theta X_t\,\dd t+\sigma\,\dd W_t$（$\theta>0$）を間隔$\Delta$（固定）で観測し、オイラー近似の尤度によるドリフトの推定量$\hat\theta=\Delta^{-1}\bigl(1-\sum X_{i+1}X_i/\sum X_i^2\bigr)$を考える。$n\to\infty$で、(1) 何に収束するか、(2) 影響関数にあたる表示、(3) この章の枠組み（独立同分布、部分モデル、正則性）のどこが使えなくなるかを調べよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:09-D2}\Nan{D}（目安数時間。計算機を使う）\quad
+\cref{sec:09-sim}の設定で、局外の関数を柔軟な方法（次数を増やす多項式回帰と罰則など）で推定し、分割ありとなしのAIPWの偏り、被覆率を$n$を変えて比べよ。理論値、合否の基準、シードを実行の前に書くこと。
+\end{enshu}

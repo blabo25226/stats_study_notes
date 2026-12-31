@@ -223,6 +223,40 @@ lam = 2 * (np.sqrt(2) - 1)
 close(8 * np.mean(np.exp(-lam * tau.sum(1))), 1.0, 1e-2)
 print("check_ch07: all passed")
 
+# 分散の大きい方が遅い2点分布の例（定理(c)の直後）
+for vals, probs, expected, var in (((0.5, 1.5), (0.5, 0.5), 0.764, 0.25), ((10, 10 / 11), (0.01, 0.99), 0.751, 0.818)):
+    vals, probs = np.array(vals), np.array(probs)
+    close(vals @ probs, 1)
+    close(vals**2 @ probs - 1, var, 1e-3)
+    close(brentq(lambda l: 2 * probs @ np.exp(-l * vals) - 1, 1e-6, 5), expected, 1e-3)
+
+# 演習 B4：合計 n の分布、E[1/n]、分散、割合の分布
+for t_ in (0.3, 1.0, 2.0):
+    r, q = np.exp(-t_), 1 - np.exp(-t_)
+    n = np.arange(2, 2000)
+    Pn = (n - 1) * r**2 * q ** (n - 2)
+    close(Pn.sum(), 1)
+    close(Pn @ (1 / n), r - r**2 * (t_ - q) / q**2)
+    close(Pn @ ((n - 2) / (12 * n)), 1 / 12 - r / 6 + r**2 * (t_ - q) / (6 * q**2))
+    for k, m in ((1, 2), (1, 3), (3, 4)):
+        direct = sum(r * q ** (j * k - 1) * r * q ** (j * (m - k) - 1) for j in range(1, 2000))
+        close(direct, r**2 * q ** (m - 2) / (1 - q**m))
+
+# 演習 A2：変換後の調和振動子の固有値（最大の成長率は g0-1 で、固有関数は N(0,1/4)）
+# 差分法の調和振動子 -ψ"/2 + (9/2)x^2 ψ
+x = np.linspace(-6, 6, 1500)
+dx = x[1] - x[0]
+w, v = eigh_tridiagonal(1 / dx**2 + 4.5 * x**2, np.full(x.size - 1, -0.5 / dx**2), select="i", select_range=(0, 0))
+close(0.5 - w[0], -1.0, 1e-4)
+p = np.abs(v[:, 0]) * np.exp(-x**2 / 2)
+p /= p.sum()
+close((x**2) @ p, 0.25, 1e-4)
+
+# 数値実験の z
+from scipy.stats import norm
+
+close(norm.ppf(1 - 0.005 / 18), 3.45, 5e-3)
+
 # 本文の表（割合から読んだ率の比の偏り）、黄金比の例の総数、例の小さな計算
 for kap, pv, av in ((0.1, 0.910, 0.990), (0.5, 0.707, 0.854), (1, 0.618, 0.724), (2, 0.562, 0.621), (10, 0.512, 0.525)):
     _, rho, h, _ = pf(kap * np.array([[-1.0, 1], [1, -1]]), np.array([1.0, 0]))

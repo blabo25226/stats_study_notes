@@ -6,8 +6,10 @@
 - 設計書の表の漸近値は、格子上の数値積分で、影響関数の2次の積率から計算する。
 """
 import itertools
+import json
 from fractions import Fraction as F
 from math import erf, exp, sqrt
+from pathlib import Path
 
 import numpy as np
 
@@ -146,7 +148,7 @@ def check_two_strata():
 
 # ---------- 3. TMLE の例 ----------
 def expit(t):
-    return 1 / (1 + np.exp(-t))
+    return 1 / (1 + np.exp(-np.clip(t, -700, 700)))
 
 
 def check_tmle():
@@ -326,6 +328,186 @@ def check_table():
         prev = a
 
 
+# ---------- 7. 本文で足した例：3方向、集計表、ATT の剰余項 ----------
+def check_added():
+    z = np.linspace(-12, 12, 200001)
+    w = np.exp(-z ** 2 / 2)
+    w /= w.sum()
+    close((w * np.abs(z)).sum(), sqrt(2 / np.pi), "E|Z|", 1e-7)
+    close(av(lambda x: (2 * x - 1) * (M1[x] - M0[x])), 1, "S1 の微分")
+    # 集計表（群の平均）
+    n = {(0, 1): 10, (0, 0): 40, (1, 1): 40, (1, 0): 10}
+    m = {(0, 1): 2.2, (0, 0): 1.0, (1, 1): 5.8, (1, 0): 3.2}
+
+    def aipw(eh, mh):
+        tot = 0.0
+        for (x, a), k in n.items():
+            d = mh(x, 1) - mh(x, 0)
+            d += (m[x, a] - mh(x, a)) * (1 / eh(x) if a else -1 / (1 - eh(x)))
+            tot += k * d
+        return tot / 100
+    prop = lambda x: n[x, 1] / 50
+    close(aipw(lambda x: 0.5, lambda x, a: m[x, a]), 1.9, "(1)")
+    close(aipw(prop, lambda x, a: 0.0), 1.9, "(2)")
+    close(aipw(lambda x: 0.5, lambda x, a: 3.0), 3.64, "(3)")
+    v = sum(k * ((1 / (prop(x) if a else 1 - prop(x))) ** 2
+                 + (m[x, 1] - m[x, 0] - 1.9) ** 2) for (x, a), k in n.items()) / 100
+    close(v, 6.74, "標本分散")
+    close(sqrt(v / 100), 0.260, "標準誤差", 5e-4)
+    # ATT の剰余項（有限の分布で全列挙）
+    rng = np.random.default_rng(91)
+    for _ in range(20):
+        px = rng.dirichlet(np.ones(4))
+        e, eb = rng.uniform(0.05, 0.95, 4), rng.uniform(0, 0.9, 4)
+        m1, m0, mb = rng.normal(size=(3, 4))
+        lhs = (px * (e * (m1 - mb) - (1 - e) * eb / (1 - eb) * (m0 - mb))).sum() - (px * e * (m1 - m0)).sum()
+        close(lhs, (px * (e - eb) / (1 - eb) * (m0 - mb)).sum(), "ATT の剰余項")
+
+
+# ---------- 8. 演習の数値 ----------
+def check_exercises():
+    # 9.2
+    px = {0: F(3, 4), 1: F(1, 4)}
+    e = {0: F(1, 2), 1: F(1, 10)}
+    tau = {0: F(2), 1: F(6)}
+    psi = sum(px[x] * tau[x] for x in px)
+    V = sum(px[x] * (4 / e[x] + 1 / (1 - e[x]) + (tau[x] - psi) ** 2) for x in px)
+    ok(psi == 3 and V == F(187, 9), f"演習9.2 {psi} {V}")
+    close(sqrt(V / 1000), 0.144, "演習9.2 の標準誤差", 5e-4)
+    # 9.3
+    eb = {0: F(2, 5), 1: F(2, 5)}
+    mb = {0: F(1), 1: F(7)}
+    bias = av(lambda x: (1 - E[x] / eb[x]) * (mb[x] - M1[x]))
+    ok(bias == F(-3, 4), "演習9.3 の偏り")
+    n1 = sqrt(av(lambda x: (eb[x] - E[x]) ** 2))
+    n2 = sqrt(av(lambda x: (mb[x] - M1[x]) ** 2))
+    close(n1 * n2 / 0.4, 0.791, "演習9.3 の上界", 5e-4)
+    # 9.6
+    lim = F(24, 100) / (F(1, 2) * F(16, 100)) + F(16, 100) / (F(1, 2) * F(4, 100))
+    ok(lim == 11, "演習9.6 の限界")
+    # 9.1：群の平均の差と phi の差の因数分解
+    rng = np.random.default_rng(92)
+    for _ in range(50):
+        pi = rng.uniform(0.1, 0.9)
+        y, m1, m0, s1, s0 = rng.normal(size=5)
+        for a in (0, 1):
+            naive = a / pi * (y - s1) - (1 - a) / (1 - pi) * (y - s0)
+            phi = a / pi * (y - m1) - (1 - a) / (1 - pi) * (y - m0) + m1 - m0 - (s1 - s0)
+            close(naive - phi, (a - pi) * ((m1 - s1) / pi + (m0 - s0) / (1 - pi)), "演習9.1 の差")
+
+
+# ---------- 9. ATT：e=0 の層がある剰余項と、演習の交差当てはめの分解 ----------
+def check_att_extra():
+    rng = np.random.default_rng(93)
+    for _ in range(50):
+        px = rng.dirichlet(np.ones(4))
+        e = rng.uniform(0.05, 0.9, 4)
+        e[0] = 0.0
+        eb = rng.uniform(0, 0.9, 4)
+        m1, m0, mb = rng.normal(size=(3, 4))
+        m1[0] = 1e9  # e=0 の層の mu1 は結果に影響しない
+        mA = np.where(e > 0, e * m1, 0.0)
+        lhs = (px * (mA - e * mb - (1 - e) * eb / (1 - eb) * (m0 - mb))).sum() - (px * (mA - e * m0)).sum()
+        close(lhs, (px * (e - eb) / (1 - eb) * (m0 - mb)).sum(), "ATT の剰余項（e=0 の層）")
+        y, a = rng.normal(), rng.integers(2)
+        w, wh = e[1] / (1 - e[1]), eb[1] / (1 - eb[1])
+        delta = (a - (1 - a) * wh) * (y - mb[1]) - (a - (1 - a) * w) * (y - m0[1])
+        close(delta, (a - (1 - a) * wh) * (m0[1] - mb[1]) - (1 - a) * (wh - w) * (y - m0[1]), "演習の Delta の分解")
+
+
+# ---------- 10. 交差当てはめの TMLE（母集団の式） ----------
+def tmle_diff(folds, common):
+    """e=0.5, mu1=0.5, mu0=0.2。folds = [(ehat, mu1hat, mu0hat), ...]（同じ大きさ）。
+    psi_TMLE - psi_cf の母集団版（推定した関数を固定した平均）を返す"""
+    mu = {1: 0.5, 0: 0.2}
+    logit = lambda q: np.log(q / (1 - q))
+
+    def upd(f, a, d):
+        eh, m1, m0 = f
+        h = 1 / eh if a else -1 / (1 - eh)
+        return expit(logit(m1 if a else m0) + d * h), h
+
+    def score(f, d):
+        tot = 0.0
+        for a in (0, 1):
+            m, h = upd(f, a, d)
+            tot += 0.5 * h * (mu[a] - m)
+        return tot
+
+    def solve(fs):
+        lo, hi = -1.0, 1.0
+        for _ in range(100):
+            d = (lo + hi) / 2
+            lo, hi = (d, hi) if sum(score(f, d) for f in fs) > 0 else (lo, d)
+        return (lo + hi) / 2
+
+    tot = 0.0
+    ds = [solve(folds)] * len(folds) if common else [solve([f]) for f in folds]
+    for f, d in zip(folds, ds):
+        eh = f[0]
+        dm1 = upd(f, 1, d)[0] - f[1]
+        dm0 = upd(f, 0, d)[0] - f[2]
+        tot += ((1 - 0.5 / eh) * dm1 - (1 - 0.5 / (1 - eh)) * dm0) / len(folds)
+    return tot, ds
+
+
+def check_cv_tmle():
+    for n in (1e8, 1e12, 1e16, 1e20):
+        d = 0.2 * n ** -0.125
+        folds = [(0.5 + d, 0.5, 0.2), (0.5, 0.5 + d, 0.2)]
+        diff, ds = tmle_diff(folds, True)
+        lead = -0.18 / 1.64 * d ** 2
+        r = diff / lead
+        print(f"  common delta n={n:g}: sqrt(n)*diff={sqrt(n) * diff:.3f} delta/d={ds[0] / d:.4f} ratio={r:.3f}")
+        if n >= 1e20:
+            close(r, 1, "共通の delta の主な項", 0.02)
+            close(ds[0] / d, -1 / 1.64, "delta/d", 0.01)
+        diff_k, _ = tmle_diff(folds, False)
+        ok(abs(sqrt(n) * diff_k) < 1e-6, "折りごとの delta：この反例では差が0")
+    close(0.18 / 1.64 * 0.04, 0.0044, "0.0044", 1e-4)
+    # 同じ折りに両方の誤差がある場合（積は n^{-0.55}）。誤差の形は折りで違う
+    prev = {False: None}
+    vals = []
+    for n in (1e8, 1e12, 1e16, 1e20):
+        a, b = 0.2 * n ** -0.35, 0.2 * n ** -0.2
+        folds = [(0.5 + a, 0.5 + b, 0.2), (0.5 - b, 0.5, 0.2 + a)]
+        vals.append(abs(sqrt(n) * tmle_diff(folds, False)[0]))
+    print("  per-fold delta:", [f"{v:.4f}" for v in vals])
+    ok(all(vals[i + 1] < vals[i] for i in range(len(vals) - 1)) and vals[-1] < 0.3 * vals[0],
+       "折りごとの delta：差の sqrt(n) 倍が減る")
+
+
+# ---------- 11. 数値実験の表と本文を json と照合 ----------
+def check_sim_text():
+    root = Path(__file__).resolve().parent
+    res = json.loads((root / "sim_ch09_result.json").read_text(encoding="utf-8"))
+    tex = (root.parent / "parts" / "ch09.tex").read_text(encoding="utf-8")
+    keys = ("ipw_true", "ipw_est", "both", "e_only", "mu_only", "none")
+    heads = (r"IPW（真の$e$）", r"IPW（推定した$e$）", "AIPW：両方正しい", r"AIPW：$e$だけ正しい",
+             r"AIPW：$\mu$だけ正しい", "AIPW：両方誤り")
+
+    def f3(v):
+        s = f"{v:.3f}"
+        return "0.000" if s == "-0.000" else s
+
+    for k, h in zip(keys, heads):
+        line = next(x for x in tex.splitlines() if x.startswith(h + " &"))
+        cells = [c.strip(" $") for c in line.rstrip("\\ ").split("&")]
+        r = res["c2_02"][k]
+        ok(cells[1] == f3(r["bias"]) and cells[2] == f3(r["sd"]), f"表の {k}: {cells[1:3]}")
+        if "coverage" in r:
+            ok(cells[4].startswith(f3(r["coverage"])), f"表の {k} の被覆率")
+    par = next(x for x in tex.splitlines() if x.startswith(r"$X_2^2$の係数を$-0.5$に変えた実験"))
+    for k in ("both", "e_only", "mu_only"):
+        r = res["c2_05"][k]
+        seq = "、".join(f"${f3(r[q])}$" for q in ("bias", "sd", "coverage"))
+        ok(seq in par, f"c2=-0.5 の {k}: {seq}")
+    r = res["c2_05"]["none"]
+    ok("、".join(f"${f3(r[q])}$" for q in ("bias", "sd", "coverage")) in par, "c2=-0.5 の none")
+    for k in ("ipw_true", "ipw_est"):
+        ok(f"${f3(res['c2_05'][k]['sd'])}$" in par, f"c2=-0.5 の {k} の sd")
+
+
 if __name__ == "__main__":
     check_finite()
     check_two_strata()
@@ -333,4 +515,9 @@ if __name__ == "__main__":
     check_cross_counter()
     check_density()
     check_table()
+    check_added()
+    check_exercises()
+    check_att_extra()
+    check_cv_tmle()
+    check_sim_text()
     print(f"check_ch09: {N_CHECK} assertions OK")

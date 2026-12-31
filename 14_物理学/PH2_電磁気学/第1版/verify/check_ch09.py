@@ -280,4 +280,74 @@ lhs = np.sum(np.cross(Ef, Bf, axis=0), axis=(1, 2, 3))
 rhs = np.sum(rho1 * Af, axis=(1, 2, 3))
 assert np.allclose(lhs, rhs, rtol=1e-8, atol=1e-10), (lhs, rhs)
 print("exercises ok")
+# --- 13. 定理9.6の後の例と反例: J = chi(r) r ---
+chi = sp.exp(-(x**2 + y**2 + z**2))           # コンパクト台の代わりに急減少の球対称関数で恒等式を確かめる
+Jr = [chi * q for q in X]
+assert all(sp.simplify(q) == 0 for q in curl(Jr))            # 勾配の形
+assert div(Jr).subs({x: 0, y: 0, z: 0}) == 3
+assert sp.simplify(sp.diff(-t * div(Jr), t) + div(Jr)) == 0  # 連続の式
+assert sp.simplify(div([-t * q / e0 for q in Jr]) - (-t * div(Jr)) / e0) == 0
+
+# --- 14. 円錐の両端の cu+S.n、命題9.2の反例の半球 ---
+for sign_n, expect in ((-1, 0), (1, 2)):
+    assert 1 + sign_n * 1 == expect          # c=1, u=1, S_x=+u
+j_, R_ = 1.7, 0.9
+for side, expect in ((1, 2 * np.pi * j_ * R_**3 / 3), (-1, -2 * np.pi * j_ * R_**3 / 3)):
+    # S2 (x>0) は外向き、S1 (x<0) は内向き（= 外向きの逆）
+    th0, th1 = (0, np.pi / 2) if side == 1 else (np.pi / 2, np.pi)
+    val = quad(lambda th: side * j_ * R_ * np.cos(th)**2 * 2 * np.pi * R_**2 * np.sin(th), th0, th1)[0]
+    assert np.isclose(val, expect), (val, expect)
+
+# --- 15. 円偏波の例、C1(4) の高次の比、B3 の吸収体 ---
+for sg in (1, -1):
+    Bh_ = [sp.cos(k * z), -sg * sp.sin(k * z), 0]
+    assert all(sp.simplify(curl(Bh_)[i] - sg * k * Bh_[i]) == 0 for i in range(3))
+assert sp.integrate((s**2 / a**2 - sp.Rational(1, 2))**2 * 2 * sp.pi * s, (s, 0, a)) == sp.pi * a**2 / 12
+w_, Q0, d2 = sp.symbols("w Q0 d", positive=True)
+diffE = e0 * (mu * (w_**2 * Q0) / (4 * sp.pi))**2 / 2 * sp.pi * a**2 / 12 * d2
+UEmax = Q0**2 * d2 / (2 * e0 * sp.pi * a**2)
+assert sp.simplify(diffE / UEmax - (e0 * mu * w_**2 * a**2)**2 / 192) == 0
+
+# --- 16. D1(2): ベクトルポテンシャルと運動量の打ち消し ---
+q2s, m = sp.symbols("q2 m")
+v2s = sp.symbols("v1:4")
+Rn = sp.sqrt(x**2 + y**2 + z**2)
+vR = dot(v2s, X)
+Apt = [m * q2s / (8 * sp.pi) * (v2s[i] / Rn + vR * X[i] / Rn**3) for i in range(3)]
+assert sp.simplify(div(Apt)) == 0
+bs = cross(v2s, X)
+assert all(sp.simplify(curl(Apt)[i] - m * q2s * bs[i] / (4 * sp.pi * Rn**3)) == 0 for i in range(3))
+
+
+def Afun(r, v, q):
+    n = np.linalg.norm(r)
+    return q / (8 * np.pi * n) * (v + (v @ r) * r / n**2)      # mu0 = 1
+
+
+def numgrad(f, p, h=1e-5):
+    return np.array([(f(p + h * e) - f(p - h * e)) / (2 * h) for e in np.eye(3)])
+
+
+for _ in range(5):
+    r1, r2, v1, v2, a1, a2 = rng.normal(size=(6, 3))
+    qa, qb = 0.7, -1.3
+    e0n = 1.0
+
+    def force(ri, vi, qi, rj, vj, aj, qj, h=1e-5):
+        d_ = ri - rj
+        coul = qi * qj * d_ / (4 * np.pi * e0n * np.linalg.norm(d_)**3)
+        dAdt = (Afun(ri - (rj + vj * h), vj + aj * h, qj) - Afun(ri - (rj - vj * h), vj - aj * h, qj)) / (2 * h)
+        J_ = np.array([(Afun(d_ + h * e, vj, qj) - Afun(d_ - h * e, vj, qj)) / (2 * h) for e in np.eye(3)])
+        cA = np.array([J_[1, 2] - J_[2, 1], J_[2, 0] - J_[0, 2], J_[0, 1] - J_[1, 0]])
+        return coul + qi * (-dAdt + np.cross(vi, cA))
+
+    def Pf(tau):
+        x1, x2 = r1 + v1 * tau + a1 * tau**2 / 2, r2 + v2 * tau + a2 * tau**2 / 2
+        u1, u2 = v1 + a1 * tau, v2 + a2 * tau
+        return qa * Afun(x1 - x2, u2, qb) + qb * Afun(x2 - x1, u1, qa)
+
+    dP = (Pf(1e-5) - Pf(-1e-5)) / 2e-5
+    res_ = force(r1, v1, qa, r2, v2, a2, qb) + force(r2, v2, qb, r1, v1, a1, qa) + dP
+    assert np.abs(res_).max() < 1e-6, res_
+print("review additions ok")
 print("ALL OK")
