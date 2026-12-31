@@ -258,7 +258,7 @@
 \hypersetup{pageanchor=true}
 \chapter*{この冊について}
 
-この冊では、病気の発症や機器の故障といったイベント時刻を、目に見えない「健康の度合い」や「劣化の度合い」を表す確率過程が境界に初めて達する時刻（初到達時刻）として表すモデルを扱う。SV1（古典理論と実践）がイベント時刻の分布や回帰モデルそのものを出発点にしたのに対し、ここでは確率過程の構造からハザードの形・識別可能性・推定を導く。全10章（第0章〜第9章）の予定で、書けているのは第2章、第3章と第6章である。ほかの章（第0・1・4・5・7〜9章）は予定である。
+この冊では、病気の発症や機器の故障といったイベント時刻を、目に見えない「健康の度合い」や「劣化の度合い」を表す確率過程が境界に初めて達する時刻（初到達時刻）として表すモデルを扱う。SV1（古典理論と実践）がイベント時刻の分布や回帰モデルそのものを出発点にしたのに対し、ここでは確率過程の構造からハザードの形・識別可能性・推定を導く。全10章（第0章〜第9章）の予定で、書けているのは第1章、第2章、第3章と第6章である。ほかの章（第0・4・5・7〜9章）は予定である。
 
 前提は、SV1 の全12章と、微積分、線形代数、常微分方程式、統計検定1級程度の数理統計である。漸近論や計数過程の話題では SV2（第1〜7章）、フレイルティや競合リスクとの接続では SV3 を参照する。ブラウン運動・マルチンゲール・測度の取り替え・フォッカープランク方程式の証明の正本は PR3〜PR6 にある。
 
@@ -291,6 +291,465 @@ PR9 & SDEの統計的推測と逆問題\\
 
 \tableofcontents
 \mainmatter
+
+% ===== ch01.tex =====
+\setcounter{chapter}{0}
+\chapter[過程から考える：ハザード形状の起源]{過程から考える：ハザード形状の起源}\label{ch:01}
+
+ある病気の手術後の再発のハザードが、はじめの数か月は上がり、その後は下がったとする。ワイブル分布のハザードは単調（増加、一定、減少）なので、この形は表せない（SV1 定理6.6の$\nu=p$の場合）。対数正規分布を当てれば山型になり（SV1 命題6.4）、形は合う。しかし、当てはめた曲線は、なぜその形になるのかを何も言わない。ハザードの形を、体の中で起きていることの模型から導けないだろうか。
+
+たとえば体の状態が3つあり、状態$1$（軽い）、$2$（中くらい）、$3$（重い）の間を率$1$で行き来して、状態$3$からだけ率$1$でイベント（状態$0$）が起こるとする（\cref{fig:01-chain}）。\cref{fig:01-hazards}は、\emph{同じ}模型で、はじめの状態だけを変えたときのハザードである。遠い状態$1$から始めると増加し、状態$2$からは一度上がって下がり、すぐ隣の状態$3$からは減少する。曲線はどれも模型から計算したもので、データではない。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[st/.style={circle,draw=bkblue,thick,minimum size=8mm,font=\small},>={Stealth},font=\small]
+\node[st] (1) at (0,0) {$1$};
+\node[st] (2) at (2.6,0) {$2$};
+\node[st] (3) at (5.2,0) {$3$};
+\node[st,draw=bkred] (0) at (7.8,0) {$0$};
+\draw[->,thick] (1) to[bend left=18] node[above] {$1$} (2);
+\draw[->,thick] (2) to[bend left=18] node[below] {$1$} (1);
+\draw[->,thick] (2) to[bend left=18] node[above] {$1$} (3);
+\draw[->,thick] (3) to[bend left=18] node[below] {$1$} (2);
+\draw[->,thick,bkred] (3) -- node[above] {$1$} (0);
+\node[below=3mm,font=\footnotesize] at (1) {軽い};
+\node[below=3mm,font=\footnotesize] at (3) {重い};
+\node[below=3mm,font=\footnotesize] at (0) {イベント（出られない）};
+\end{tikzpicture}
+\caption{最初の模型。矢印の数は移動の率（単位時間あたり）。状態$0$に入ると出られない。}\label{fig:01-chain}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=.66\linewidth]{第1版/figs/ch01_hazards.pdf}
+\caption{\cref{fig:01-chain}の模型のハザード$\lambda(t)$（模型の曲線）。はじめの状態$i=1,2,3$だけが違う。点線は共通の極限$\nu_1\approx0.198$。}\label{fig:01-hazards}
+\end{figure}
+
+3本は時間がたつと同じ値に近づく。この章では、この3つの形と共通の極限がどこから来るかを、状態が有限個の場合に完全に証明する。中心にある考え方は、\emph{ハザードは、まだ生き残っている人の状態ごとの消滅率の平均である}、ということである。
+
+\begin{goalbox}
+\begin{itemize}[itemsep=0pt,topsep=0pt]
+\item 吸収マルコフ連鎖の吸収時刻（相型分布）の生存関数・密度・平均を行列で書ける。
+\item ハザード$=$生存者の中の消滅率（killing rate）の平均、を導き、生存者の分布がみたす方程式と$\lambda'(t)$の分解を書ける。
+\item $t\to0$の立ち上がりの次数と、$t\to\infty$の極限（準定常分布）を求められる。
+\item 同じ生存曲線を与える別の仕組みを作り、形だけから仕組みを主張できない理由を説明できる。
+\end{itemize}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad SV1の全12章（打ち切りと尤度）、線形代数（固有値、ペロン・フロベニウスの定理）、常微分方程式（行列指数関数）、統計検定1級程度の確率。連続時間マルコフ連鎖はPR3 第7章の定理を引く。この冊の第0章、第4・5章、第7〜9章は予定である。第2・3・6章は先へ進むときに読む。確率微分方程式はこの章では使わない。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{この章の記号}\label{tab:01-symbols}
+\begin{tabular}{L{34mm}L{120mm}}
+\toprule
+記号 & 意味\\
+\midrule
+$0,\ 1,\dots,m$ & 状態。$0$は吸収状態、$1,\dots,m$は一時的な状態\\
+$\mathsf Q_{\mathrm{full}}$, $Q$ & 全状態の生成行列（PR3の$\mathsf Q$）と、一時的な状態の間の$m\times m$の部分。$Q$の対角は$0$以下、非対角は$0$以上、行和は$0$以下\\
+$q=-Q\mathbf1$ & 状態$i$から$0$へ移る率（消滅率）$q_i\ge0$を並べたベクトル\\
+$\pi$ & はじめの状態の分布（一時的な状態の上の確率ベクトル、列で書く）\\
+$X_t,\ T$ & 時刻$t$の状態。$T=\inf\{t:X_t=0\}$（$\inf\emptyset=\infty$）\\
+$S(t),f(t),F(t),\lambda(t)$ & $\Prob(T>t)$、有限の値の上の密度、$1-S(t)$、ハザード$f(t)/S(t)$\\
+$p(t)$ & $p_i(t)=\Prob(X_t=i\mid T>t)$を並べた列ベクトル\\
+$\nu_1,\nu_2,\dots$ & $-Q$の固有値（ハザードの$\lambda$と区別して$\nu$を使う）。$\nu_1$は実部が最小のもの\\
+$\pi_{\mathrm{qs}}$ & 準定常分布（\cref{thm:01-limit}）\\
+$d(i)$ & 状態$i$から$0$へ着くのに要る移動の回数の最小値\\
+$c,c_i$；$I$；$W$ & $c,c_i$は場所ごとに定める定数。$I$は単位行列（\cref{thm:01-hazard}(c)では$I=X_t$）。$W$は\cref{thm:01-limit}では部分空間、\cref{lem:01-three}では$SS''-S'^2$、$W_t$はブラウン運動\\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\noindent\textbf{証明なしに使う定理}
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\begin{tabular}{L{44mm}L{110mm}}
+\toprule
+番号 & この章での使い方\\
+\midrule
+PR3 定義7.1・7.3 & 生成行列と、ジャンプ連鎖と指数分布の保持時間による連続時間マルコフ連鎖の定義\\
+PR3 定理7.5・7.13・7.14 & マルコフ性。有限状態なら爆発せず$\Prob_i(X_t=j)=(e^{t\mathsf Q_{\mathrm{full}}})_{ij}$。一度も移動しない確率\\
+M5 定理4.2・4.15、定義4.11 & 行列指数関数の微分と積。固有値の実部がすべて負（フルヴィッツ）なら$\norm{e^{tA}}\le Ce^{-\gamma t}$\\
+M1 定理10.16、定義10.15 & ペロン・フロベニウスの定理（非負、既約、原始的な行列）\\
+SV3 定理5.3・5.6 & フレイルティの集団ハザードと生存者の中の分布\\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\section{有限状態の模型：相型分布}\label{sec:01-phase}
+
+フレイルティ（SV3 第5章）は、1人ずつ違う「壊れやすさ」が\emph{はじめから固定}されていると考える。しかし体調は、病気が進んだり回復したりして動く。動く状態をもっとも単純に表すのが、有限個の状態を率で移り合う連続時間マルコフ連鎖である。
+
+\begin{teigi}[吸収マルコフ連鎖と相型分布]\label[teigi]{def:01-phase}
+状態$\{0,1,\dots,m\}$の連続時間マルコフ連鎖で、全状態の生成行列が
+\[
+\mathsf Q_{\mathrm{full}}=\begin{pmatrix}0&0^\top\\ q&Q\end{pmatrix},\qquad q=-Q\mathbf1\ (\ge0)
+\]
+（$0$行は状態$0$から出ないことを表す）、初期分布が$(0,\pi)$であるものを考える。$T=\inf\{t:X_t=0\}$の分布を\emphx{相型分布}（phase-type distribution）という。$(\pi,Q)$で定まる。
+\end{teigi}
+
+連鎖は状態$0$に入ると出ないので、$\{T>t\}=\{X_t\ne0\}$である。これは事象なので$T$は確率変数である。$T$に当てはまる例は指数分布（$m=1$、$Q=-a$）。当てはまらない例は、時刻とともに率が変わる連鎖の吸収時刻（\cref{sec:01-limits}）で、この定義の外にある。
+
+\begin{teiri}[相型分布の生存関数]\label[teiri]{thm:01-phase}\Shoumei\
+\textbf{仮定}：(H1) \cref{def:01-phase}の連鎖（$m<\infty$、率は時間によらない）。\textbf{主張}：
+\begin{enumerate}[label=(\alph*),leftmargin=*,nosep]
+\item $S(t)=\pi^\top e^{tQ}\mathbf1$、密度は$f(t)=\pi^\top e^{tQ}q$。さらに$S(t)>0$（すべての$t\ge0$）。
+\item 次の3条件は同値である。(R) どの状態$i\ge1$からも、正の率の移動を有限回たどって$0$に着ける。(I) $Q$は正則。(F) どの$\pi$に対しても$\Prob(T<\infty)=1$。
+\item (R)が成り立てば$\E[T]=-\pi^\top Q^{-1}\mathbf1<\infty$。
+\end{enumerate}
+\end{teiri}
+
+\begin{proof}
+(a) 帰納法で、$n\ge1$について$\mathsf Q_{\mathrm{full}}^n$の一時的な状態どうしの部分は$Q^n$である（左下は$Q^{n-1}q$、上の行は$0$）。指数の級数より$e^{t\mathsf Q_{\mathrm{full}}}$の同じ部分は$e^{tQ}$である。PR3 定理7.13（(H1)より状態は有限）より$\Prob(X_t=j)=\sum_i\pi_i(e^{tQ})_{ij}$（$j\ge1$）で、$j$について加えれば$S(t)=\pi^\top e^{tQ}\mathbf1$。M5 定理4.2より微分でき、$f=-S'=-\pi^\top e^{tQ}Q\mathbf1=\pi^\top e^{tQ}q$。$\Prob_i(X_t=i)$は、$t$まで一度も移動しない確率$e^{Q_{ii}t}>0$以上なので（PR3 定理7.14(a)）、$\pi_i>0$となる$i$があることから$S(t)>0$。
+
+(b) (R)$\Rightarrow$(F)：$i\to i_1\to\cdots\to i_k=0$が率正の道なら、ジャンプ連鎖がこの順に動く確率は正で（各歩の確率は率の比）、独立な指数分布の保持時間がすべて$1/k$以下となる確率も正だから、$\Prob_i(T\le1)>0$。状態は有限個なので$\rho=\max_i\Prob_i(T>1)<1$。$S_i(t)=\Prob_i(T>t)$を並べた$S(t)=e^{tQ}\mathbf1$は$S(t+1)=e^{tQ}S(1)$をみたし、$e^{tQ}$の成分は確率で非負だから$S(t+1)\le\rho\,S(t)$（成分ごと）。よって$S(n)\le\rho^n\mathbf1$で、$S_i$は減少するので$S(t)\to0$。$T<\infty$が確率1で成り立つ。
+(F)$\Rightarrow$(I)：$\pi$に1点分布を選べば$e^{tQ}\mathbf1\to0$で、成分が非負だから$e^{tQ}\to0$。$Qv=0$なら$e^{tQ}v=v$が$0$に収束するので$v=0$。
+(I)$\Rightarrow$(R)：(R)でなければ、$0$に着けない状態の集合$C$が空でない。$i\in C$なら$q_i=0$で、$C$の外へ移る率も$0$である（移れれば外を経由して$0$に着ける）。よって$Q$を$C$とその他に分けると$Q=\begin{psmallmatrix}Q_{CC}&0\\ Q_{RC}&Q_{RR}\end{psmallmatrix}$で、$Q_{CC}\mathbf1=0$。$\det Q=\det Q_{CC}\det Q_{RR}=0$となり(I)に反する。
+
+(c) (b)の証明より$S(t)\le\rho^{\lfloor t\rfloor}\mathbf1$なので$\int_0^\infty e^{tQ}\mathbf1\,\dd t$は収束し、$e^{tQ}\to0$。$Q\int_0^Re^{tQ}\dd t=e^{RQ}-I\to-I$だから$\int_0^\infty e^{tQ}\dd t=-Q^{-1}$。$\E[T]=\int_0^\infty S(t)\,\dd t$（非負の確率変数の公式）に(a)を入れればよい。
+\end{proof}
+
+\noindent 依存：PR3 定理7.13・7.14、M5 定理4.2。使われる場所：以下のすべて。
+
+\begin{rei}[2段階の直列]\label[rei]{ex:01-series}
+状態$1\to2\to0$を率$a,b>0$で進む（$\pi=(1,0)^\top$）。$Q=\begin{psmallmatrix}-a&a\\0&-b\end{psmallmatrix}$は対角が負の三角行列なので正則で、(R)も成り立つ。$Q^{-1}=\begin{psmallmatrix}-1/a&-1/b\\0&-1/b\end{psmallmatrix}$から$\E[T]=1/a+1/b$（各段階の平均の和）。
+\end{rei}
+
+\begin{hanrei}[(R)だけを外す]\label[hanrei]{cex:01-noR}
+$1$から$0$へ率$1$、$2$へ率$1$で移り、状態$2$からはどこへも移らない（$q_2=0$）。(H1)は成り立つが(R)は破れ、$\Prob_1(T=\infty)=1/2$、$\E[T]=\infty$である。$Q=\begin{psmallmatrix}-2&1\\0&0\end{psmallmatrix}$は正則でない。
+\end{hanrei}
+
+\noindent\textbf{消滅率という見方}\quad SV1 第1章の最後は、状態が有限集合を動き、道を与えた生存確率が$\exp\{-\int_0^tk(X_s)\dd s\}$である模型を予告した。これも相型分布である。
+
+\begin{meidai}[消滅率の模型は相型分布]\label[meidai]{prop:01-killing}\Shoumei\
+(H1) $Y$は状態$\{1,\dots,m\}$の連続時間マルコフ連鎖（生成行列$G$、$G\mathbf1=0$）。(H2) 消滅率$k_i\ge0$。$u_i(t)=\E_i[\exp\{-\int_0^tk(Y_s)\dd s\}]$とすると、$u(t)=e^{t(G-\mathrm{diag}(k))}\mathbf1$である。したがって$Q=G-\mathrm{diag}(k)$（$q=k$）の相型分布の生存関数に一致し、$\lambda(t)=\E[k(Y_t)\mid T>t]$（\cref{thm:01-hazard}）である。
+\end{meidai}
+\begin{proof}
+$\varepsilon>0$が小さいとする。時間$[0,\varepsilon]$と$[\varepsilon,t+\varepsilon]$に分け、時刻$\varepsilon$でのマルコフ性（PR3 定理7.5）を使うと$u_i(t+\varepsilon)=\E_i[e^{-\int_0^\varepsilon k(Y_s)\dd s}\,u_{Y_\varepsilon}(t)]$（有限個の時刻で述べたマルコフ性は、道が右連続なので道の積分にも移る）。$[0,\varepsilon]$で移動しなければ重みは$e^{-k_i\varepsilon}$、移動する確率は$O(\varepsilon)$で、そのとき$\abs{e^{-\int_0^\varepsilon k}-e^{-k_i\varepsilon}}\le \varepsilon\max_jk_j$だから、差は全体で$O(\varepsilon^2)$。$\Prob_i(Y_\varepsilon=j)=(e^{\varepsilon G})_{ij}$（PR3 定理7.13）より
+\[
+u_i(t+\varepsilon)=e^{-k_i\varepsilon}\sum_j(e^{\varepsilon G})_{ij}u_j(t)+O(\varepsilon^2)=u_i(t)+\varepsilon\Bigl(\sum_jG_{ij}u_j(t)-k_iu_i(t)\Bigr)+O(\varepsilon^2).
+\]
+誤差は$t$について一様なので、$u$は連続で右微分が連続な$(G-\mathrm{diag}(k))u$となり、$C^1$級である。$u(0)=\mathbf1$と合わせ、M5 定理4.2の解の公式で$u=e^{t(G-\mathrm{diag}(k))}\mathbf1$。
+\end{proof}
+\noindent 依存：PR3 定理7.5・7.13。使われる場所：\cref{thm:06-pop}（道が連続な場合の版）との対応。
+
+\section{ハザードは、生き残った人の消滅率の平均}\label{sec:01-hazard}
+
+同じ「状態が$0$に近い」人でも、その状態にいる割合が時間で変わると、集団のハザードは変わる。生き残った人の状態の割合を$p(t)$とする。
+
+\begin{teiri}[生存者の分布とハザード]\label[teiri]{thm:01-hazard}\Shoumei\
+\textbf{仮定}：(H1) \cref{def:01-phase}の連鎖（(R)は要らない）。\textbf{主張}：
+\begin{enumerate}[label=(\alph*),leftmargin=*,nosep]
+\item $p(t)^\top=\pi^\top e^{tQ}/S(t)$で、$\lambda(t)=\sum_ip_i(t)q_i=p(t)^\top q$。
+\item $p'=Q^\top p+\lambda(t)\,p$。
+\item $G=Q+\mathrm{diag}(q)$（状態の間の移動の部分。$G\mathbf1=0$、非対角は非負）と置くと
+\begin{equation}\label{eq:01-dlambda}
+\lambda'(t)=-\Var\bigl(q_I\mid T>t\bigr)+\sum_ip_i(t)\sum_{j\ne i}Q_{ij}\,(q_j-q_i),
+\end{equation}
+ただし$I=X_t$。
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+(a) \cref{thm:01-phase}(a)より$S(t)>0$で、$p_i(t)=\Prob(X_t=i)/S(t)$、$\Prob(X_t=i)=(\pi^\top e^{tQ})_i$。$\lambda=f/S=\pi^\top e^{tQ}q/S=p^\top q$。
+(b) $p^\top=\pi^\top e^{tQ}/S$を微分すると$p'^\top=p^\top Q-p^\top S'/S=p^\top Q+\lambda p^\top$。転置すれば主張。
+(c) $\lambda'=p'^\top q=p^\top Qq+\lambda\,p^\top q=p^\top Qq+\lambda^2$。$Q=-\mathrm{diag}(q)+G$を入れると$p^\top Qq=-\sum_ip_iq_i^2+p^\top Gq$で、$\lambda^2-\sum p_iq_i^2=-\Var(q_I\mid T>t)$。また$G\mathbf1=0$より$(Gq)_i=\sum_{j\ne i}G_{ij}(q_j-q_i)$で、$i\ne j$では$G_{ij}=Q_{ij}$。
+\end{proof}
+\noindent 依存：\cref{thm:01-phase}、M5 定理4.2。使われる場所：\cref{cor:01-frailty,thm:01-limit,sec:01-shapes}。
+
+\cref{eq:01-dlambda}の2つの項には意味がある。第1項は\emph{選び出し}で、消滅率の高い人から先に抜けるので、残った人の平均は下がる（第6章の拡散過程でも同じ項が現れる。\cref{eq:06-kushner}）。第2項は\emph{移動}で、危険の高い状態へ動けば正、低い状態へ動けば負になる。$\lambda$の増減は、この2つの綱引きで決まる。(b)の方程式も同じで、$Q^\top p$は移動、$+\lambda p$は抜けた分を割合に直す調整である。
+
+\begin{kei}[移動がなければハザードは増えない]\label[kei]{cor:01-frailty}\Shoumei\
+(H1) \cref{def:01-phase}の連鎖で、(H2) $Q$が対角（状態の間の移動がない）。このとき$q_i=-Q_{ii}$で、$p_i(t)=\pi_ie^{-q_it}/\sum_j\pi_je^{-q_jt}$、
+\[
+\lambda'(t)=-\Var(q_I\mid T>t)\le0.
+\]
+$\pi_i>0$である$i$の$q_i$がすべては等しくなければ、すべての$t$で$\lambda'<0$である。
+\end{kei}
+\begin{proof}
+(H2)より$e^{tQ}=\mathrm{diag}(e^{-q_it})$で$p$の式が出る。(H2)より\cref{eq:01-dlambda}の第2項は$0$。$p_i(t)>0\iff\pi_i>0$なので、分散が$0$となるのは、$\pi_i>0$の$q_i$がすべて等しいときに限る。
+\end{proof}
+\noindent これは有限個の率の指数分布の混合で、フレイルティの集団ハザード（SV3 定理5.3、$\lambda_0\equiv1$、$Z=q_I$）であり、SV3 定理5.6(b)の有限の場合である。\emph{混合指数分布のハザードは増えない}。(H2)だけを外すと破れる。$1\to2\to0$（$q=(0,1)^\top$、率$1$、$\pi=(1,0)^\top$）では\cref{eq:01-dlambda}が$\lambda'=p_1p_2\cdot(-1)+p_1=p_1^2>0$となり、ハザードは増える。
+
+\section{はじめの立ち上がりと直列の段階}\label{sec:01-start}
+
+$\lambda(0)=\pi^\top q$である（\cref{thm:01-hazard}(a)、$p(0)=\pi$）。はじめの状態から$0$まで何回も移動が要る場合は$\lambda(0)=0$で、立ち上がりの速さは\emph{最短の道の長さ}で決まる。状態$i$の$d(i)$は、率が正の移動（状態$0$への移動を含む）を続けて$0$に着くまでの最小の回数（着けないなら$\infty$）である。
+
+\begin{teiri}[立ち上がりの次数]\label[teiri]{thm:01-start}\Shoumei\
+(H1) \cref{def:01-phase}の連鎖。(H2) $k=\min\{d(i):\pi_i>0\}<\infty$。このとき$t\downarrow0$で
+\[
+F(t)=\frac{c}{k!}t^k+O(t^{k+1}),\qquad\lambda(t)=\frac{c}{(k-1)!}t^{k-1}+O(t^k),\qquad c=\pi^\top Q^{k-1}q>0 .
+\]
+$c$は、$d(i)=k$の状態$i$から長さ$k$の最短の道$i\to\cdots\to0$をすべて考え、道の率の積に$\pi_i$を掛けて足したものである。
+\end{teiri}
+\begin{proof}
+$(Q^jq)_i$を調べる。$j$についての帰納法で、$d(i)\ge j+2$なら$0$、$d(i)=j+1$なら「長さ$j+1$の最短の道の率の積の和」となることを示す。$j=0$は$q_i$の定義である。$j$で正しいとする。$(Q^{j+1}q)_i=\sum_lQ_{il}(Q^jq)_l$で、$Q_{il}\ne0$となるのは$l=i$か、$i$から1回で$l$に移れるときで、どちらも$d(l)\ge d(i)-1$。$d(i)\ge j+3$ならすべての$l$で$d(l)\ge j+2$となり$0$。$d(i)=j+2$なら、$l=i$の項は$d(i)\ge j+2$なので$0$、残るのは$d(l)=j+1$の$l$の項だけで（$d(l)<j+1$は不可能）、帰納法の仮定より最短の道の和である。帰納法は終わる。よって$\pi^\top Q^jq=0$（$j\le k-2$）で、$\pi^\top Q^{k-1}q=c>0$（(H2)より正の道がある）。テイラー展開$f(t)=\sum_j\pi^\top Q^jq\,t^j/j!$（行列指数の級数）の最初の項は$ct^{k-1}/(k-1)!$で、積分すれば$F$、$S=1-F\to1$で割れば$\lambda$を得る。
+\end{proof}
+\noindent 依存：M5 定理4.2。使われる場所：\cref{prop:01-series,sec:01-shapes}。
+
+直列の$k$段階（状態$1\to2\to\cdots\to k\to0$、$\pi=(1,0,\dots)$）では$d(1)=k$で、$\lambda(t)\approx a_1a_2\cdots a_kt^{k-1}/(k-1)!$（$a_i$は各段階の率）となる。$k$が大きいほど、はじめが平らになる。発がんの多段階モデル（数理医学（MB5）の第2章「発がんの確率モデル」）はこの性質を使う。
+
+\begin{meidai}[直列の段階ではハザードが増える]\label[meidai]{prop:01-series}
+(H1) $1\to2\to\cdots\to k\to0$の直列、(H2) $\pi=(1,0,\dots,0)^\top$、率はすべて正。
+\begin{enumerate}[label=(\alph*),leftmargin=*,nosep]
+\item \Shoumei\ 率がすべて$a$（アーラン分布）で$k\ge2$なら、$\lambda$は$0$から狭義に増加して$a$に近づく。
+\item \Shoumei\ $k=2$で率$a\ne b$なら、$\lambda$は$0$から狭義に増加して$\min(a,b)$に近づく。
+\item \Inyou\ 一般の$k$と率でも$\lambda$は減少しない。ハザードが減少しない分布（指数分布を含む）の独立な和は、またハザードが減少しない分布である\cite{barlow1963}。
+\end{enumerate}
+\end{meidai}
+\begin{proof}
+(a) 和は$T\sim\Ga(k,\text{率}\,a)$で、$S(t)=e^{-at}\sum_{n<k}(at)^n/n!$、$f(t)=a^kt^{k-1}e^{-at}/(k-1)!$。割ると
+\[
+\frac{S(t)}{f(t)}=\frac1a\sum_{j=0}^{k-1}\frac{(k-1)!}{(k-1-j)!}\,(at)^{-j}.
+\]
+$j=0$は定数、$k\ge2$で現れる$j\ge1$の項は$t$について狭義に減少するので、$\lambda=f/S$は狭義に増加する。$t\to\infty$で$S/f\to1/a$。$t\to0$で$\lambda\to0$。
+(b) $S=(be^{-at}-ae^{-bt})/(b-a)$、$f=ab(e^{-at}-e^{-bt})/(b-a)$。$a<b$としてよい（式は$a,b$について対称）。$u=e^{-(b-a)t}$と置くと$\lambda=ab(1-u)/(b-au)$で、$u$で微分すると$ab(a-b)/(b-au)^2<0$。$u$は$t$とともに減るので$\lambda$は増える。$u\to0$で$\lambda\to a$。
+\end{proof}
+\noindent 依存：(a)(b)は初等的。使われる場所：\cref{sec:01-shapes}。なお(c)は原文を読んでおらず、出典は書誌だけを確認した。
+
+\section{長い時間の後：準定常分布}\label{sec:01-limit}
+
+\cref{fig:01-hazards}の3本が同じ値に近づくのは、生き残った人の状態の割合$p(t)$が、はじめの状態を忘れて決まった割合に近づくからである。どの状態からどの状態へも行けることを\emph{既約}という。
+
+\begin{teiri}[準定常分布と極限のハザード]\label[teiri]{thm:01-limit}\Shoumei\
+\textbf{仮定}：(H1) \cref{def:01-phase}の連鎖。(H2) $Q$は既約：どの$i\ne j$（$\ge1$）にも、率$Q_{il}>0$の移動をたどる道$i\to\cdots\to j$がある。\textbf{主張}：
+\begin{enumerate}[label=(\alph*),leftmargin=*,nosep]
+\item $Q$の固有値のうち実部が最大のものは実数で単純。これを$-\nu_1$とする。対応する左固有ベクトルは正の確率ベクトル$\pi_{\mathrm{qs}}$にとれ（\emphx{準定常分布}）、$\pi_{\mathrm{qs}}^\top Q=-\nu_1\pi_{\mathrm{qs}}^\top$、$\nu_1=\pi_{\mathrm{qs}}^\top q$。$q\ne0$なら$\nu_1>0$。
+\item すべての$\pi$で、$t\to\infty$のとき$p(t)\to\pi_{\mathrm{qs}}$、$\lambda(t)\to\nu_1$。他の固有値の$-$実部の最小値を$\nu_2$とすると、どの$\gamma<\nu_2-\nu_1$でも誤差は$Ce^{-\gamma t}$以下。
+\item $\pi=\pi_{\mathrm{qs}}$なら$p(t)=\pi_{\mathrm{qs}}$、$\lambda\equiv\nu_1$で、$q\ne0$なら$T\sim\Ex(\nu_1)$（率）。
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+(a) $c=\max_i(-Q_{ii})+1$、$A=Q+cI$とする。$m=1$なら$p\equiv1$で(a)(b)は明らかなので$m\ge2$とする。$A\ge0$で対角は正、(H2)より$A$は既約（$i=j$は対角が正）。対角が正なので、$L=m-1$とすれば$A^L>0$となり（短い道は対角の辺で延ばす）、原始的である。M1 定理10.16より、$r=\rho(A)>0$は単純な固有値で正の固有ベクトル$v$をもち（(a)(b)）、ほかの固有値$\mu$は$\abs\mu<r$（(c)、原始的）。$Q$の固有値は$\mu-c$だから、$\mathrm{Re}(\mu-c)\le\abs\mu-c<r-c=:-\nu_1$。同じ定理を$A^\top$に使うと$w>0$、$w^\top A=rw^\top$があり、$\sum w_i=1$に正規化して$\pi_{\mathrm{qs}}=w$とする。$\pi_{\mathrm{qs}}^\top v=1$となるように$v$を定める。$\nu_1=-\pi_{\mathrm{qs}}^\top Q\mathbf1=\pi_{\mathrm{qs}}^\top q$（$\pi_{\mathrm{qs}}^\top\mathbf1=1$）。$q\ne0$なら$\pi_{\mathrm{qs}}>0$より$\nu_1>0$。
+
+(b) $W=\{x:\pi_{\mathrm{qs}}^\top x=0\}$は、$Q$で$W$に移る（$\pi_{\mathrm{qs}}^\top Qx=-\nu_1\pi_{\mathrm{qs}}^\top x=0$）。$\C^m=\mathrm{span}(v)\oplus W$で、$Q$は$v$に$-\nu_1$を掛ける。(a)の単純性より、$W$上の固有値は残りの固有値で、実部は$-\nu_2$以下である（$\nu_2>\nu_1$）。$Q$の$W$上の写像に$\nu_1I$を足したものは固有値の実部がすべて負なので、M5 定理4.15より、$\gamma<\nu_2-\nu_1$で$x\in W$なら$\norm{e^{t(Q+\nu_1I)}x}\le Ce^{-\gamma t}\norm x$。そこで$x\in\R^m$を$x=(\pi_{\mathrm{qs}}^\top x)v+x_W$と分けると
+\[
+\pi^\top e^{tQ}x=e^{-\nu_1t}\Bigl\{(\pi^\top v)(\pi_{\mathrm{qs}}^\top x)+O(e^{-\gamma t}\norm x)\Bigr\}.
+\]
+$v>0$で$\pi$は確率ベクトルなので$\pi^\top v>0$。$x=e_j$と$x=\mathbf1$（$\pi_{\mathrm{qs}}^\top\mathbf1=1$）を入れて比を取ると$p_j(t)=\pi_{\mathrm{qs},j}+O(e^{-\gamma t})$。$\lambda=p^\top q\to\pi_{\mathrm{qs}}^\top q=\nu_1$。
+
+(c) $\pi_{\mathrm{qs}}^\top e^{tQ}=e^{-\nu_1t}\pi_{\mathrm{qs}}^\top$（級数の各項に(a)）。よって$S=e^{-\nu_1t}$、$p=\pi_{\mathrm{qs}}$。
+\end{proof}
+\noindent 依存：M1 定理10.16、M5 定理4.15、\cref{thm:01-phase}。使われる場所：\cref{sec:01-views}。
+
+\begin{rei}[最初の模型]\label[rei]{ex:01-qs}
+\cref{fig:01-chain}の模型は$Q$が対称で既約である。特性方程式は$\nu^3-5\nu^2+6\nu-1=0$、根は$\nu\approx0.198,\ 1.555,\ 3.247$。$\nu_1$の固有ベクトル$(1,\,1-\nu_1,\,\nu_1^2-3\nu_1+1)$を正規化して$\pi_{\mathrm{qs}}\approx(0.445,0.357,0.198)$。$\lambda(\infty)=\pi_{\mathrm{qs},3}=\nu_1$。
+\end{rei}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=.9\linewidth]{第1版/figs/ch01_qsd.pdf}
+\caption{状態$1$から始めたときの、生存者の分布$p_i(t)$（左。点線は$\pi_{\mathrm{qs},i}$）とハザード（右。点線は$\nu_1$）。}\label{fig:01-qsd}
+\end{figure}
+
+(c)の「準定常」は、\emph{生き残った人の中の割合が変わらない}という意味である。人は減り続け、生存者がいなくなる方向へ進む。定常分布（吸収のない連鎖の割合）とは別のものである。
+
+\begin{hanrei}[(H2)だけを外す：直列]\label[hanrei]{cex:01-reducible}
+$1\to2\to0$（率$a\ne b$）は$2$から$1$へ戻れないので既約でない。(H1)は成り立つ。一般の$\pi=(\pi_1,\pi_2)$で
+\[
+p_1\propto\pi_1e^{-at},\qquad p_2\propto\frac{\pi_1a}{b-a}(e^{-at}-e^{-bt})+\pi_2e^{-bt}.
+\]
+(i) $a>b$なら、どの$\pi$でも$p(t)\to(0,1)^\top$、$\lambda\to b$。割合の極限は正のベクトルでない。(ii) $a<b$で$\pi_1>0$なら$p(t)\to((b-a)/b,\,a/b)^\top$、$\lambda\to a$。しかし$\pi=(0,1)^\top$なら$p=(0,1)^\top$、$\lambda\equiv b$で、\emph{極限がはじめの分布による}。
+\end{hanrei}
+\noindent 移動がまったくない2つの群（$q=(a,b)^\top$、$a<b$）でも、$\pi_1>0$なら$\lambda\to a$、$\pi_1=0$なら$\lambda\equiv b$で、極限は初期分布による。
+
+\section{2状態では山ができない。3状態では4つの形ができる}\label{sec:01-shapes}
+
+$m=2$の一般の$Q$は、$a_1=\alpha+q_1$、$a_2=\beta+q_2$（$\alpha=Q_{12}\ge0$、$\beta=Q_{21}\ge0$）として$Q=\begin{psmallmatrix}-a_1&\alpha\\ \beta&-a_2\end{psmallmatrix}$と書ける。
+
+\begin{teiri}[2状態のハザードは単調]\label[teiri]{thm:01-two}\Shoumei\
+(H1) \cref{def:01-phase}の連鎖で$m=2$。以下$\lambda(0)=\pi^\top q$である（\cref{thm:01-hazard}(a)）。$-Q$の固有値は実数で
+\[
+\nu_{1,2}=\frac{a_1+a_2\mp\sqrt{(a_1-a_2)^2+4\alpha\beta}}{2}
+\]
+である。$\nu_1<\nu_2$のとき$\lambda(0)\le\nu_2$で、$\lambda(0)<\nu_1$なら$\lambda$は狭義に増加、$\nu_1<\lambda(0)<\nu_2$なら狭義に減少、$\lambda(0)\in\{\nu_1,\nu_2\}$なら一定である。$\nu_1=\nu_2=\nu$なら$\lambda(0)\le\nu$で、$\lambda(0)<\nu$で増加、$\lambda(0)=\nu$で一定。いずれの場合も$\lambda$は単調で、山や谷はできない。
+\end{teiri}
+\begin{proof}
+$\det(xI-Q)=x^2+(a_1+a_2)x+a_1a_2-\alpha\beta$で、判別式は$(a_1-a_2)^2+4\alpha\beta\ge0$。ケイリー・ハミルトンより$Q^2+(a_1+a_2)Q+(a_1a_2-\alpha\beta)I=0$なので、$S=\pi^\top e^{tQ}\mathbf1$は$S''+(\nu_1+\nu_2)S'+\nu_1\nu_2S=0$、$S(0)=1$、$S'(0)=-\lambda(0)$をみたす。
+
+$\nu_1<\nu_2$：$S=c_1e^{-\nu_1t}+c_2e^{-\nu_2t}$、$c_1=(\nu_2-\lambda(0))/(\nu_2-\nu_1)$、$c_2=(\lambda(0)-\nu_1)/(\nu_2-\nu_1)$。$S>0$（\cref{thm:01-phase}(a)）で、$c_1<0$なら$e^{\nu_1t}S\to c_1<0$となるので$c_1\ge0$、すなわち$\lambda(0)\le\nu_2$。$\lambda=-S'/S$を微分すると
+\[
+\lambda'(t)=-\frac{c_1c_2(\nu_2-\nu_1)^2e^{-(\nu_1+\nu_2)t}}{S(t)^2}
+\]
+で、符号は$-c_1c_2$の符号、すなわち$c_1>0$なら$\nu_1-\lambda(0)$の符号。$c_1=0$（$\lambda(0)=\nu_2$）なら$\lambda\equiv\nu_2$。
+
+$\nu_1=\nu_2=\nu$：$S=e^{-\nu t}\{1+(\nu-\lambda(0))t\}$。$S>0$より$\nu-\lambda(0)\ge0$で、$\lambda=\nu-(\nu-\lambda(0))/\{1+(\nu-\lambda(0))t\}$。微分は$(\nu-\lambda(0))^2/\{1+(\nu-\lambda(0))t\}^2\ge0$。
+\end{proof}
+\noindent 依存：\cref{thm:01-phase}。使われる場所：\cref{thm:01-same}、\cref{enshu:01-A2}。
+
+例：直列（$a=b=1$、$\lambda(0)=0<\nu_1=1$）は増加、移動のない混合（$\pi=(\tfrac12,\tfrac12)$、$q=(1,3)$、$\lambda(0)=2$が$\nu_1=1$と$\nu_2=3$の間）は減少、$q_1=q_2$は一定である。\emph{山型と浴槽型には、状態が3つ以上要る}。
+
+3状態では、次の補題で形が判定できる。
+
+\begin{hodai}[固有値が相異なる3状態の形の判定]\label[hodai]{lem:01-three}\Shoumei\
+(H1) $S(t)=\sum_{i=1}^3c_ie^{-\nu_it}>0$、$\nu_1<\nu_2<\nu_3$。$W=SS''-S'^2$とおくと$\lambda'=-W/S^2$で、
+\[
+e^{(\nu_1+\nu_2)t}W(t)=A+Be^{-(\nu_3-\nu_2)t}+Ce^{-(\nu_3-\nu_1)t},\qquad A=c_1c_2(\nu_2-\nu_1)^2,
+\]
+$B=c_1c_3(\nu_3-\nu_1)^2$、$C=c_2c_3(\nu_3-\nu_2)^2$。(a) $A,B,C$がすべて正なら$\lambda$は減少。(b) $W(0)$と$A$の符号が違えば$\lambda'$の符号はちょうど1回変わる（$W(0)<0<A$なら山型、$W(0)>0>A$なら浴槽型）。
+\end{hodai}
+\begin{proof}
+$W=\sum_{i,j}c_ic_j(\nu_j^2-\nu_i\nu_j)e^{-(\nu_i+\nu_j)t}$で、$i\leftrightarrow j$の組をまとめると$\sum_{i<j}c_ic_j(\nu_i-\nu_j)^2e^{-(\nu_i+\nu_j)t}$。これから表示と(a)。(b) $g(t)$を右辺とする。$g'=-e^{-(\nu_3-\nu_2)t}\{(\nu_3-\nu_2)B+(\nu_3-\nu_1)Ce^{-(\nu_2-\nu_1)t}\}$で、中括弧は$t$について単調なので、$g'$が$0$になる点は高々1つ（$B=C=0$なら$g$は定数で、$W(0)$と$A$の符号は一致するので(b)の仮定に合わない）。よって$g$は高々2つの区間で単調である。$g(0)=W(0)<0<A$とする。区間の境目を$\tau$とする。$g(\tau)\le0$なら、$[0,\tau]$で$g\le0$、その後は単調に$A>0$へ増えるので符号は1回だけ変わる。$g(\tau)>0$なら、$[0,\tau]$で単調に増えて1回だけ変わり、その後は$g(\tau)$と$A$の間で正。$\tau$がない場合も同じ。反対の符号も同じ。
+\end{proof}
+\noindent 依存：\cref{thm:01-phase}(a)。使われる場所：次の例。
+
+\begin{rei}[最初の3本]\label[rei]{ex:01-three}
+\cref{fig:01-chain}の$-Q$の固有ベクトルは$(1,\,1-\nu,\,\nu^2-3\nu+1)$で、成分の和は$(\nu-1)(\nu-3)$。対称なので$S$の係数$c_i$（はじめの状態$s$）の符号は、「固有ベクトルの第$s$成分」と「成分の和」の積の符号である。根は$0.19<\nu_1<0.2$、$1.55<\nu_2<1.56$、$3.24<\nu_3<3.25$にあるので、和の符号は$(+,-,+)$。成分の符号は第1成分$(+,+,+)$、第2成分$(+,-,-)$、第3成分$(+,-,+)$で、$c$の符号は、状態$3$：$(+,+,+)$、状態$2$：$(+,+,-)$、状態$1$：$(+,-,+)$。
+\begin{itemize}[nosep]
+\item 状態$3$：$A,B,C>0$で\cref{lem:01-three}(a)より\textbf{減少}。
+\item 状態$2$：$A>0$。$W(0)=-\lambda'(0)$と$\lambda'(0)=\pi^\top Qq+(\pi^\top q)^2=1>0$（\cref{thm:01-hazard}(c)の証明の式）より$W(0)<0<A$で、\textbf{山型}。頂点は数値では$t\approx0.88$、値$0.233$。
+\item 状態$1$：$(A,B,C)$は$(-,+,-)$、$W(0)=0$、$\lambda\approx t^2/2$（\cref{thm:01-start}、$k=3$）より$g(0)=0$、$g'(0)=W'(0)=-\lambda''(0)=-1<0$。$g$は単調な区間が高々2つで、まず減って、その後は増えても極限$A<0$を超えないから、$g<0$で\textbf{増加}。
+\end{itemize}
+\end{rei}
+
+\begin{rei}[浴槽型と、遠くからの山型]\label[rei]{ex:01-bathtub}
+(i) $1\to2$（率1）、$2\to0$（率2）と、状態$3\to0$（率5）で、$\pi=(\tfrac45,0,\tfrac15)$。$S=\tfrac45(2e^{-t}-e^{-2t})+\tfrac15e^{-5t}$で、$c=(\tfrac85,-\tfrac45,\tfrac15)$だから$A<0$。$\lambda(0)=\pi^\top q=1$、$\lambda'(0)=\pi^\top Qq+1=\tfrac45\cdot2-\tfrac15\cdot25+1=-\tfrac{12}5$で$W(0)>0>A$。\textbf{浴槽型}（数値では$t\approx0.39$で谷$0.661$、極限$1$）。一部の人が直ちに危険で、残りは段階を踏む、という形である。
+(ii) $1\to2$、$2\to0$、$2\to3$（どれも率1）、$3\to0$（率$\tfrac14$）、$\pi=(1,0,0)$。固有値は$\tfrac14,1,2$で、$S=\tfrac{16}{21}e^{-t/4}+\tfrac23e^{-t}-\tfrac37e^{-2t}$。$A>0$、$\lambda'(0)=(Qq)_1=1$より$W(0)<0$。\textbf{山型}（数値では$t\approx1.35$で$0.365$、極限$\tfrac14$）。状態$3$は、危険が低くなった状態である。
+\end{rei}
+
+\begin{warnbox}[傾向と定理を区別する]
+「はじめの状態が$0$から遠ければ増加、近ければ減少、中間なら山型」という説明は分かりやすい。\cref{fig:01-hazards}はその例だが、\textbf{傾向であって定理ではない}。\cref{ex:01-bathtub}(ii)は、$0$まで2回の移動が要る状態から始めて山型になる。逆に、$0$の隣の状態でも増加する場合がある。$1\to2$（率1）、$q=(0.1,1)$なら、$\lambda(0)=0.1$、$-Q$の固有値は$1$と$1.1$で、\cref{thm:01-two}より増加する。
+\end{warnbox}
+
+\section{形だけからは仕組みは決まらない}\label{sec:01-ident}
+
+\begin{teiri}[2つの違う仕組みが同じ分布を与える]\label[teiri]{thm:01-same}\Shoumei\
+(H1) $a>b>0$、$0<w<1$。(M1) 2つの群の混合：$\pi=(w,1-w)$、移動はなく、$q=(a,b)$。(M2) 全員が状態$1$から始まり、$1$から率$q_1=wa+(1-w)b$で$0$へ、率$(1-w)(a-b)$で状態$2$へ移り、$2$からは率$b$で$0$へ移る。このとき、(M1)と(M2)の$T$は同じ分布をもつ。
+\end{teiri}
+\begin{proof}
+どちらも$m=2$である。(M1)は$Q=\mathrm{diag}(-a,-b)$、(M2)は$a_1=q_1+(1-w)(a-b)=a$、$a_2=b$の上三角で、どちらも$-Q$の固有値は$b<a$。$\lambda(0)=\pi^\top q$はどちらも$wa+(1-w)b$。\cref{thm:01-two}の証明より$S$は$(\nu_1,\nu_2,\lambda(0))$で決まる。
+\end{proof}
+\noindent 依存：\cref{thm:01-two}。(M2)の形を\emphx{コックス型}の相型分布という。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[st/.style={circle,draw=bkblue,thick,minimum size=7mm,font=\small},>={Stealth},font=\footnotesize]
+\node at (-1.0,0.8) {(M1)};
+\node[st] (a) at (0,0.8) {$a$};
+\node[st] (b) at (0,-0.4) {$b$};
+\node[st,draw=bkred] (z) at (2.2,0.2) {$0$};
+\draw[->,thick] (a)--node[above] {$a$} (z);
+\draw[->,thick] (b)--node[below] {$b$} (z);
+\node at (-1.0,-0.4) {$1-w$};
+\node at (-1.0,0.35) {$w$};
+\node at (4.4,1.0) {(M2)};
+\node[st] (1) at (6.0,0.6) {$1$};
+\node[st] (2) at (9.4,0.6) {$2$};
+\node[st,draw=bkred] (y) at (7.7,-1.2) {$0$};
+\draw[->,thick] (1)--node[above] {$(1-w)(a-b)$} (2);
+\draw[->,thick] (1)--node[left] {$wa+(1-w)b$} (y);
+\draw[->,thick] (2)--node[right] {$b$} (y);
+\end{tikzpicture}
+\caption{(M1)は「はじめから2種類の人がいる」、(M2)は「全員同じで、途中で安定した状態に移る人がいる」。生存曲線は同じになる。}\label{fig:01-two-models}
+\end{figure}
+
+$a=3$、$b=1$、$w=\tfrac12$なら、(M2)は$q_1=2$、$2$への移動の率$1$、$q_2=1$である。2つの模型は、\emph{個人}の危険が違う。(M1)では各人の危険は$a$か$b$で一定、(M2)では状態$2$へ移った人の危険が$2$から$1$へ下がる。生存時間のデータだけから、どちらかを選ぶことはできない。
+
+さらに、\Inyou\ 相型分布は、正の実数の上の分布の全体の中で（弱収束の意味で）稠密である\cite{asmussen2003}。つまり、状態を増やせば、どんな形の生存曲線もいくらでも近く表せる（\cref{enshu:01-B2}は、この事実の一部を自分で示す問いである）。したがって、生存時間のデータだけからハザードの形に合う模型を選んでも、それは\emph{仕組みの証拠にならない}。仕組みを主張するには、状態そのものの観測（マーカー。第8・9章、予定）か、生物学などの外からの知識が要る。
+
+\section{連続の状態への見通し}\label{sec:01-views}
+
+\noindent\textbf{拡散過程}\quad 状態が連続になると、$Q$の役は生成作用素$L$（境界で吸収）が、$\pi_{\mathrm{qs}}$は準定常分布が、$\nu_1$は主固有値が担う（第5章、予定）。有界な区間の拡散では、\cref{thm:01-limit}と同じくハザードは正の一定値に指数的に近づく（第5章で扱う）。しかし\emph{\cref{thm:01-limit}の結論は、そのまま連続の状態では成り立たない}。第2章の$X_t=x_0-\mu t+\sigma W_t$（$x_0,\sigma>0$）では、境界へ向かうドリフト$\mu>0$なら$\lambda(t)=\mu^2/(2\sigma^2)+3/(2t)+o(1/t)$と、速さは$1/t$にすぎない（\cref{prop:02-hazard-asymp}(a)）。$\mu=0$なら$\lambda\sim1/(2t)\to0$（同(b)）、$\mu<0$でも$\lambda\to0$（\cref{prop:02-neg-drift}(d)）。連続の状態では固有値が離れて並ぶとは限らないからで、条件は第5章で扱う。
+
+\noindent\textbf{MB2の待ち時間}\quad 確率的数理生物学の待ち時間は同じ対象である。遺伝子のオン・オフの2状態のモデル（MB2 第5章）では、各状態にいる時間は指数分布である。酵素1分子が生成物を作るまでの時間$G$（MB2 命題6.19）は、状態「空」から基質と結合（率$c_1s$）、「結合」から解離（率$c_{-1}$）か生成（率$c_2$）で吸収、という$m=2$の相型分布である（$c_1,c_2>0$、$c_{-1}\ge0$、$s\ge1$）。$\lambda(0)=0$で、\cref{thm:01-two}より単調に増える。
+
+\noindent\textbf{確率微分方程式への橋}\quad この冊の後の章は、状態を拡散過程$\dd X_t=b(X_t)\,\dd t+\sigma(X_t)\,\dd W_t$にする。模型の部品と、ハザードの形を決める性質の対応は次のとおり（形が何になるかは、部品だけでは決まらない）。過程の見方でハザードの形を論じた解説に\cite{aalengjessing2001}がある。
+\begin{center}\small
+\begin{tabular}{@{}L{34mm}L{46mm}L{72mm}@{}}
+\toprule
+部品 & この章の対応物 & 読める性質\\
+\midrule
+出発点（初期分布） & $\pi$ & $\lambda(0)$と立ち上がり（\cref{thm:01-start}）\\
+ドリフトと拡散係数 & $Q$の移動の部分$G$ & 移動の項（\cref{eq:01-dlambda}）。定数ドリフト（$\mu\ge0$）のブラウン運動は山型（\cref{thm:02-hazard-shape}）\\
+消滅率$k(x)$ & $q$ & 選び出しの項。二次の$k$（\cref{ch:06}）\\
+吸収する境界 & 状態$0$への移動 & 初到達時刻（\cref{ch:02}）\\
+長時間のふるまい & $\pi_{\mathrm{qs}},\nu_1$ & 第5章（予定）。治療の入れ方とハザード比の形は第9章（予定）\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{使えない場面}\label{sec:01-limits}
+\begin{itemize}[nosep]
+\item \textbf{率が時間で変わる}：年齢とともに率が上がると、$S=\pi^\top e^{tQ}\mathbf1$は使えない。$e^{tQ}$は時間の順に掛ける積積分（SV1 第2章の考え方を行列にしたもの）に置き換わる。
+\item \textbf{状態が連続、あるいは無限個}：\cref{thm:01-limit}の結論は、上で見たとおり一般には成り立たない。
+\item \textbf{状態を増やして当てはめる}：$m$状態の$(\pi,Q)$の自由な母数は$m-1+m^2$個あるが、分布はラプラス変換$\E[e^{-sT}]=\pi^\top(sI-Q)^{-1}q$（(R)の下、$s>0$）で決まる。これは分母が次数$m$の多項式$\det(sI-Q)$、分子が次数$m-1$以下の多項式で、$s=0$で値$1$なので、高々$2m-1$個の数で決まる。$m\ge2$では$m-1+m^2>2m-1$で、次元の小さい空間への連続な写像は一対一にならない（\Inyou 不変領域定理）から、母数は決まらない。
+\item \textbf{極限はふつう見えない}：\cref{thm:01-limit}の近づきが始まるのは、多くの人がすでにイベントを起こした後である。\cref{fig:01-chain}の模型でも、状態$1$から始めて$\lambda$が極限の$1\%$以内に入るのは$t\approx3.7$で、そのとき生存者は$58\%$である。速さは$\nu_2-\nu_1$で決まるので、$\nu_1,\nu_2$が近い模型では、追跡期間の中で極限は見えないことがある。
+\item \textbf{打ち切り}：$S$を推定するには、打ち切りが$T$と独立（または観測した共変量を与えて条件つき独立）という\emph{推定の仮定}が要る（SV1 第3章）。$S$が分かっても、状態の模型が正しいかはデータから確かめられない（\emph{識別の仮定}）。
+\end{itemize}
+
+\begin{summarybox}
+\begin{itemize}[itemsep=0.5pt,topsep=1pt]
+\item 相型分布（有限状態、時間によらない率）：$S=\pi^\top e^{tQ}\mathbf1$。(R)の下で$\E[T]=-\pi^\top Q^{-1}\mathbf1$。
+\item $\lambda=p^\top q$。$\lambda'=-\Var(q_I\mid T>t)+$（移動の項）。移動がなければハザードは増えない。
+\item $k$回の移動が要るとき$\lambda\approx ct^{k-1}/(k-1)!$。
+\item $Q$が既約なら、$p(t)\to\pi_{\mathrm{qs}}$、$\lambda\to\nu_1$。既約でなければ極限がはじめの分布によることがある。
+\item 2状態のハザードは単調。山型・浴槽型には3状態以上が要る。
+\item 生存曲線だけからは仕組みは決まらない。
+\end{itemize}
+\end{summarybox}
+
+\noindent\textbf{次の章へ}\quad 状態の数を多くして、隣へ少しずつ移る連鎖を考えると、状態は連続に近づく（この章では証明しない）。第2章は、その極限にあたるブラウン運動が$0$に初めて達する時刻を扱い、ハザードが山型になる理由を、固有値でなく初到達の分布から調べる。
+
+\noindent\textbf{訳語一覧}\quad 相型分布（phase-type distribution）、吸収状態（absorbing state）、準定常分布（quasi-stationary distribution）、消滅率（killing rate）、選び出し（selection by survival）、コックス型の相型分布（Coxian distribution）、アーラン分布（Erlang distribution）。
+
+% ============================================================
+\section*{演習問題}
+\addcontentsline{toc}{section}{演習問題}
+断りのない限り、状態$0$は吸収状態、率は時間によらず、$T$は状態$0$に着く時刻、$\lambda$は$T$のハザードである。指数関数の値は付表を使う。
+
+\begin{enshu}\label[enshu]{enshu:01-A1}\Nan{A}（道具：\cref{thm:01-phase,thm:01-start}。目安10分）\quad
+状態$1\to2\to3\to0$を率$1,2,3$で進み、状態$1$から始める。(1) $\E[T]$を$-\pi^\top Q^{-1}\mathbf1$で求め、各段階の平均の和と一致することを確かめよ。(2) $t\downarrow0$での$\lambda(t)$の主要項を求めよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:01-A2}\Nan{A}（道具：\cref{thm:01-two}。目安15分）\quad
+2状態で、$1\to2$が率$2$、$2\to1$が率$2$、$2\to0$が率$3$で、$1\to0$はないとする。状態$1$から始める。(1) $-Q$の固有値と$\lambda(0)$を求め、$\lambda$の増減を述べよ。(2) $S(1)$と$\lambda(1)$を付表を使って小数第3位まで求めよ。(3) $t\to\infty$の$p(t)$と$\lambda(t)$の極限を求めよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:01-A3}\Nan{A}（道具：\cref{cor:01-frailty}、付表。目安10分）\quad
+母集団の$30\%$は率$2$、$70\%$は率$0.5$の指数分布に従うとする（はじめから固定）。$\lambda(0)$、$\lambda(1)$、$\lim_{t\to\infty}\lambda(t)$を求め、$t=1$で生存者のうち率$2$の人の割合を述べよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:01-B1}\Nan{B}（道具：\cref{thm:01-limit,thm:01-hazard}。目安20分）\quad
+2状態で$1\to2$が率$\alpha>0$、$2\to1$が率$\beta>0$、$2\to0$が率$c>0$、$1\to0$はないとする。(1) 極限のハザード$\nu_1$と準定常分布を求め、$\nu_1<\min(c,\alpha)$となることを示せ。(2) $\alpha,\beta$を同じ比を保って大きくすると$\nu_1$が$c\,\alpha/(\alpha+\beta)$に近づくことを示し、意味を述べよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:01-B2}\Nan{B}（道具：分散とチェビシェフの不等式。目安30分）\quad
+$X$は$[0,M]$に値をとる確率変数とし、正の整数$n$に対し$K_n=\lceil nX\rceil$（$X=0$のときは$1$）とする。$K_n=k$を与えたとき、$Y_n$は独立な$\Ex(n)$（率$n$）の$k$個の和とする。(1) $Y_n$の分布が相型分布であることを述べ、状態数を$\lceil nM\rceil$とする$(\pi,Q)$を書け。(2) $Y_n-X\to0$が確率収束することを示し、$Y_n$が$X$へ分布収束することを述べよ。
+\end{enshu}
+
+% ===== ch01_ans.tex =====
+\clearpage
+\section{演習の解答}\label{sec:01-ans}
+
+\begin{kaitou}{enshu:01-A1}
+$Q=\begin{psmallmatrix}-1&1&0\\0&-2&2\\0&0&-3\end{psmallmatrix}$は対角が負の上三角で正則、(R)も成り立つ（\cref{thm:01-phase}(b)）。(1) $-Q^{-1}\mathbf1=x$は$-Qx=\mathbf1$の解で、下から$3x_3=1$、$2x_2-2x_3=1$、$x_1-x_2=1$。$x_3=\tfrac13$、$x_2=\tfrac12+\tfrac13=\tfrac56$、$x_1=\tfrac{11}6$。$\pi=(1,0,0)^\top$なので$\E[T]=\tfrac{11}6=1+\tfrac12+\tfrac13$。
+(2) $d(1)=3$で最短の道は$1\to2\to3\to0$の1本、$c=1\cdot2\cdot3=6$。\cref{thm:01-start}より$\lambda(t)=\dfrac{6}{2!}t^2+O(t^3)=3t^2+O(t^3)$。
+\end{kaitou}
+
+\begin{kaitou}{enshu:01-A2}
+$a_1=2$、$a_2=2+3=5$、$\alpha=\beta=2$。(1) 判別式は$(2-5)^2+4\cdot4=25$で、$\nu_1=(7-5)/2=1$、$\nu_2=6$。$\lambda(0)=q_1=0<\nu_1$なので、\cref{thm:01-two}より狭義に増加する。
+(2) $c_1=(\nu_2-0)/(\nu_2-\nu_1)=\tfrac65$、$c_2=-\tfrac15$。付表より$e^{-1}=0.3679$、$e^{-6}=0.0025$（$e^{-6}=(e^{-2})^3$で$0.1353^3=0.00248$）。
+\[
+S(1)=\tfrac65\times0.3679-\tfrac15\times0.00248=0.4410,\qquad -S'(1)=\tfrac65\cdot1\times0.3679-\tfrac15\cdot6\times0.00248=0.4385,
+\]
+$\lambda(1)=0.4385/0.4410=0.994$。
+(3) $Q$は既約なので\cref{thm:01-limit}より$\lambda\to\nu_1=1$。$\pi_{\mathrm{qs}}^\top(Q+I)=0$の第1列は$(-2+1)\pi_1+2\pi_2=0$で、$\pi_2=\pi_1/2$、$\pi_{\mathrm{qs}}=(\tfrac23,\tfrac13)$で$p(t)\to\pi_{\mathrm{qs}}$。確かに$\pi_{\mathrm{qs}}^\top q=\tfrac13\cdot3=1$。
+\end{kaitou}
+
+\begin{kaitou}{enshu:01-A3}
+移動がないので\cref{cor:01-frailty}。$\lambda(0)=0.3\times2+0.7\times0.5=0.95$。付表より$e^{-2}=0.1353$、$e^{-0.5}=0.6065$。生存者の重みは$0.3\times0.1353=0.0406$と$0.7\times0.6065=0.4246$で、率$2$の人の割合は$0.0406/0.4652=0.0873$。$\lambda(1)=0.0873\times2+0.9127\times0.5=0.631$。極限は、$t\to\infty$で率の小さい群だけが残るので$0.5$（\cref{cex:01-reducible}の下の段落）。
+\end{kaitou}
+
+\begin{kaitou}{enshu:01-B1}
+\textbf{道具の選択}：$Q$は$\alpha,\beta>0$で既約なので\cref{thm:01-limit}。(1) $Q=\begin{psmallmatrix}-\alpha&\alpha\\ \beta&-(\beta+c)\end{psmallmatrix}$。特性方程式$\phi(\nu)=\nu^2-(\alpha+\beta+c)\nu+\alpha c=0$の小さい根が$\nu_1$：
+\[
+\nu_1=\frac{\alpha+\beta+c-\sqrt{(\alpha+\beta+c)^2-4\alpha c}}2.
+\]
+$\phi(0)=\alpha c>0$、$\phi(c)=c^2-(\alpha+\beta+c)c+\alpha c=-\beta c<0$、$\phi(\alpha)=\alpha^2-(\alpha+\beta+c)\alpha+\alpha c=-\alpha\beta<0$。よって$\nu_1<\min(c,\alpha)$。左固有ベクトルは第1列より$-\alpha\pi_1+\beta\pi_2=-\nu_1\pi_1$、すなわち$\pi_2=(\alpha-\nu_1)\pi_1/\beta>0$で、$\pi_{\mathrm{qs}}=(\beta,\alpha-\nu_1)/(\alpha+\beta-\nu_1)$。
+(2) $\alpha=\kappa\alpha_0$、$\beta=\kappa\beta_0$とする。$\nu_1\le c$は有界で、$\phi(\nu_1)=0$を$\kappa$で割ると$\nu_1^2/\kappa-\{(\alpha_0+\beta_0)+c/\kappa\}\nu_1+\alpha_0c=0$。$\kappa\to\infty$で$\nu_1\to\alpha_0c/(\alpha_0+\beta_0)=c\,\alpha/(\alpha+\beta)$。速く行き来するので、各人は状態$2$にいる時間の割合$\alpha/(\alpha+\beta)$で平均した率$c\alpha/(\alpha+\beta)$を受ける（割合は$\alpha,\beta$の比で決まる定常分布）。
+\end{kaitou}
+
+\begin{kaitou}{enshu:01-B2}
+\textbf{道具の選択}：段階の和の平均と分散を調べ、チェビシェフの不等式を使う。(1) $\lceil nX\rceil\le\lceil nM\rceil=:N$。状態$1,\dots,N$を直列にし、$j\to j+1$を率$n$（$N$からは$0$へ率$n$）とする。$k$個の和は、状態$N-k+1$から始めたときの吸収時刻なので、$\pi_{N-k+1}=\Prob(K_n=k)$、$Q_{jj}=-n$、$Q_{j,j+1}=n$（$j<N$）。これは有限状態の吸収連鎖で相型分布（\cref{def:01-phase}）。
+(2) $K_n=k$を与えると$\E[Y_n]=k/n$、$\Var(Y_n)=k/n^2$。$\abs{K_n/n-X}\le1/n$。$\E[(Y_n-K_n/n)^2]=\E[K_n]/n^2\le N/n^2\to0$（$N\le nM+1$）。$\abs{Y_n-X}\le\abs{Y_n-K_n/n}+1/n$だから$\E[(Y_n-X)^2]\le2N/n^2+2/n^2\to0$。平均二乗収束なので確率収束し、確率収束は分布収束を含むので$Y_n$は$X$へ分布収束する。有界でない$X$には、$X\wedge M$の分布に上を使い、$M$と$n$を順に大きくすればよい。
+\end{kaitou}
 
 % ===== ch02.tex =====
 \setcounter{chapter}{1}
@@ -357,7 +816,7 @@ $\lambda(t)=f(t)/S(t)$ & $0.0065$ & $0.1679$ & $0.4859$ & $0.5865$ & $0.6206$ & 
 \end{itemize}
 \end{goalbox}
 
-\noindent\textbf{前提}\quad SV1の全12章、微積分、常微分方程式、統計検定1級程度の数理統計。この冊の第0・1章、第4・5章および第7〜9章は予定である。SV2は第1〜7章の枠組み、既存教材は『医療統計学参考書』第2版の第9・10章、概念ノート「ハザード関数」「境界内平均生存時間」「打ち切りと尤度」、および「計数過程・マルチンゲールによる生存時間解析の核心導出」を題で案内する（重複する説明と計算例は繰り返さない）。
+\noindent\textbf{前提}\quad SV1の全12章、微積分、常微分方程式、統計検定1級程度の数理統計。この冊の第0章、第4・5章および第7〜9章は予定である。SV2は第1〜7章の枠組み、既存教材は『医療統計学参考書』第2版の第9・10章、概念ノート「ハザード関数」「境界内平均生存時間」「打ち切りと尤度」、および「計数過程・マルチンゲールによる生存時間解析の核心導出」を題で案内する（重複する説明と計算例は繰り返さない）。
 
 \begin{center}\begin{minipage}{\linewidth}\centering\small
 \renewcommand{\arraystretch}{1.02}
@@ -2724,6 +3183,12 @@ m\leftarrow m_{t_j-}+\frac{\gamma_{t_j-}}{\gamma_{t_j-}+r}(y_j-m_{t_j-}),\qquad\
 \bibitem{saumardwellner2014} Adrien Saumard, Jon A. Wellner, Log-concavity and strong log-concavity: a review, \textit{Statistics Surveys} \textbf{8} (2014), 45--114. DOI: 10.1214/14-SS107.
 \bibitem{numpywald} NumPy Developers, \texttt{numpy.random.Generator.wald}, NumPy 2.0 Manual. \url{https://numpy.org/doc/2.0/reference/random/generated/numpy.random.Generator.wald.html}
 \bibitem{threg2015} Tao Xiao, G. A. Whitmore, Xin He, Mei-Ling Ting Lee, The R package threg to implement threshold regression models, \textit{Journal of Statistical Software} \textbf{66} (2015), no.~8, 1--16. DOI: 10.18637/jss.v066.i08.
+% 第1章（確認日 2027-01-01、いずれも R2、本文は読んでいないため定理番号・頁番号は引用しない）。
+% barlow1963: Project Euclid（euclid.aoms/1177704147）と Crossref（DOI 10.1214/aoms/1177704147）。
+% asmussen2003: Springer（DOI 10.1007/b97236）の書誌と大学図書館目録。Crossref でも確認。
+% aalengjessing2001 は第2章で確認済み。
+\bibitem{barlow1963} Richard E. Barlow, Albert W. Marshall, Frank Proschan, Properties of probability distributions with monotone hazard rate, \textit{The Annals of Mathematical Statistics} \textbf{34} (1963), no.~2, 375--389. DOI: 10.1214/aoms/1177704147.
+\bibitem{asmussen2003} S{\o}ren Asmussen, \textit{Applied Probability and Queues}, 2nd ed., Springer, New York, 2003. DOI: 10.1007/b97236.
 \end{thebibliography}
 
 \end{document}

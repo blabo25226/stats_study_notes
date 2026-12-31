@@ -316,7 +316,7 @@ def make_intro_figure():
             ax.plot(t_after, b0 + b1 * t_after + bi, color=col, lw=1.0, ls="--", alpha=0.35)
             ax.text(t_end + 0.12, b0 + b1 * t_end + bi + 0.28, "死亡後は測定なし", fontsize=8, color=col)
 
-    ax.annotate("測定誤差 $\\varepsilon_{ij}$", xy=(0.5, b0 + b1 * 0.5 + 1.35 + 0.3),
+    ax.annotate("測定誤差 $\\varepsilon_{ij}$", xy=(0.0, b0 + 1.35 + 0.21),
                 xytext=(0.05, 2.25), fontsize=8, color="#444444",
                 arrowprops=dict(arrowstyle="->", color="#666666", lw=0.8))
     ax.annotate("測定と測定の間は\n値が分からない", xy=(1.75, b0 + b1 * 1.75 - 0.25),

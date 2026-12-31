@@ -501,12 +501,18 @@ def check_exercise_c2() -> None:
 
 
 def check_tie_at_065() -> None:
+    """R は p_t=0.35, 0.65 で治療する層が P と違うが、純便益は並ぶ。"""
     wd = np.array([0.30, 0.30, 0.25, 0.15])
     pid = np.array([0.05, 0.15, 0.35, 0.65])
     nb_p = nb_pop(wd, pid, (pid >= 0.65).astype(float), 0.65)
     nb_r = nb_pop(wd, pid, np.zeros(4), 0.65)
     assert np.all(np.array([0.18, 0.22, 0.28, 0.35]) < 0.65)
     assert np.isclose(nb_p, nb_r, atol=1e-12)
+    pr = np.array([0.18, 0.22, 0.28, 0.35])
+    for pt in (0.35, 0.65):
+        dp, dr = (pid >= pt).astype(float), (pr >= pt).astype(float)
+        assert not np.array_equal(dp, dr)
+        assert np.isclose(nb_pop(wd, pid, dp, pt), nb_pop(wd, pid, dr, pt), atol=1e-12)
 
 
 def main() -> None:

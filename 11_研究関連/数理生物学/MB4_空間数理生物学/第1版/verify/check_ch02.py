@@ -294,7 +294,7 @@ def check_review_fixes():
     h = 0.01
     for c in (2.5, 3.0, 5.0):
         lam = (c - math.sqrt(c * c - 4.0)) / 2.0
-        U, Vv = integrate_unstable_branch(c, f_kpp, z_max=80.0, h=h)
+        U, Vv = integrate_unstable_branch(c, f_kpp, z_max=160.0, h=h)
         W = -Vv / U
         assert np.all(W > 0.0) and np.all(W <= lam + 1e-7)
         assert abs(W[-1] - lam) < 1e-6
