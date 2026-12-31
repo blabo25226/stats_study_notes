@@ -184,6 +184,27 @@ print("RM (kappa, minx h, minx h/2, miny, maxx):",
       [(k, f"{a:.3e}", f"{b:.3e}", f"{cc:.3e}", f"{d:.3f}") for k, a, b, cc, d in rich])
 
 
+# 図: ローゼンツワイグ・マッカーサー型の相平面（基準のない作図）
+fig, ax = plt.subplots(1, 2, figsize=(6.4, 2.6))
+for a_, kap in zip(ax, (2.5, 4.0)):
+    f = lambda w: rm_log(w, kap)
+    xx = np.linspace(0, kap, 200)
+    a_.plot(xx, (1 - xx / kap) * (1 + xx), "k--", lw=0.8)
+    a_.axvline(XR, color="k", ls=":", lw=0.8)
+    for x0, y0 in ((0.3, 0.4), (kap * 0.9, 1.2)):
+        tr = np.exp(run(f, np.log([x0, y0]), 0.02, 80))
+        a_.plot(tr[:, 0], tr[:, 1], lw=0.9)
+        a_.plot([x0], [y0], "o", ms=3, color="gray")
+    a_.plot(XR, (1 - XR / kap) * (1 + XR), "k.")
+    a_.set_xlim(0, 4.2)
+    a_.set_ylim(0, 4.2)
+    a_.set_xlabel("$x$")
+    a_.set_title(f"κ={kap}")
+ax[0].set_ylabel("$y$")
+fig.tight_layout()
+fig.savefig(FIG / "ch03_rm.pdf")
+plt.close(fig)
+
 # S7
 def ml(p, a=1.6, b=0.6):
     x = np.exp(p)

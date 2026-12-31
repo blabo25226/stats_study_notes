@@ -5,6 +5,8 @@
 乱数: SeedSequence(20261231).spawn で実験ごとに独立な流れを作る。
 合否の基準: ずれ |推定値-理論値| <= z*SE（z は両側確率 0.005/20 に対応、約3.66）と、
             分解能 SE <= 0.02*|理論値|（理論値が0の量は SE <= 0.005）の両方。
+分解能の例外（これも実行の前にコードに書いた）: ラグ10は SE <= 0.02*max(理論値,0.5)、
+            積分自己相関時間は SE <= 0.03*理論値、実験4は SE <= 0.005、実験5のオイラー法との差は SE <= 0.006。
 失敗条件: 1つでも破れたら非0で終わる。
 
 実験1（素朴なシミュレーション尤度）: dX=dW、Delta=1、x=0、y=1。分割数 M=2,5,10,50、各 K=400000。
@@ -38,6 +40,7 @@ from scipy.stats import norm
 
 HERE = pathlib.Path(__file__).resolve().parent
 FIG = HERE.parent / "figs" / "ch05_chain.pdf"
+FIG_IACT = HERE.parent / "figs" / "ch05_iact.pdf"
 SEED = 20261231
 Z = norm.ppf(1 - 0.005 / 20 / 2)
 fails = []
@@ -141,6 +144,7 @@ def lagcorr(x, k):
     return r, se
 
 
+iact = []  # (M, 推定値, SE)
 for M in (2, 5, 10, 20, 50):
     x = gibbs(M, 200, 2000, B / rng.standard_gamma(a0, 200), rng)
     rho = n * (M - 1) / (n * M + 2 * a - 2)
@@ -150,6 +154,7 @@ for M in (2, 5, 10, 20, 50):
     judge(f"E3 M={M} lag10", r10, rho**10, se10, scale=0.02 * max(rho**10, 0.5))
     judge(f"E3 M={M} IACT", (1 + r1) / (1 - r1), (1 + rho) / (1 - rho), 2 * se1 / (1 - r1) ** 2,
           scale=0.03 * (1 + rho) / (1 - rho))
+    iact.append((M, (1 + r1) / (1 - r1), 2 * se1 / (1 - r1) ** 2))
 
 # ---- 実験4 ----
 rng = streams[3]
@@ -168,6 +173,25 @@ for t in range(T):
     hist[t + 1] = s
 r1, se1 = lagcorr(hist, 1)
 judge("E4 M=50 lag1 (standardized path)", r1, 0.0, se1, scale=0.005)
+
+# ---- 図: 分割数と積分自己相関時間（実験3、4の推定値を使い、乱数は使わない） ----
+fig, ax = plt.subplots(figsize=(5.2, 3.2))
+Ms = np.arange(2, 51)
+rr = n * (Ms - 1) / (n * Ms + 2 * a - 2)
+ax.plot(Ms, (1 + rr) / (1 - rr), color="#1F4E79", lw=1, label="theory (s, X)")
+ax.errorbar(*np.array(iact).T, fmt="o", ms=4, color="#A12A2A", label="estimate (s, X)")
+ax.errorbar([50], [(1 + r1) / (1 - r1)], yerr=[2 * se1 / (1 - r1) ** 2], fmt="s", ms=4,
+            color="#2E7D32", label="estimate (s, Z)")
+ax.set_xscale("log")
+ax.set_yscale("log")
+ax.set_xticks([2, 5, 10, 20, 50], ["2", "5", "10", "20", "50"])
+ax.set_xlabel("M", fontsize=9)
+ax.set_ylabel(r"$\tau_{\mathrm{int}}$", fontsize=9)
+ax.tick_params(labelsize=8)
+ax.legend(fontsize=8, frameon=False)
+fig.tight_layout()
+fig.savefig(FIG_IACT, metadata={"CreationDate": None})
+plt.close(fig)
 
 # ---- 図 ----
 rng = streams[4]

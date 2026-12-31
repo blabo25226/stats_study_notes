@@ -207,6 +207,19 @@ de = {p: B(prof("decay"), p) for p in range(0, 401)}
 assert min(de, key=de.get) in range(6, 14) and min(de[p] for p in range(42, 401)) > min(de[p] for p in range(39))
 print("setting B decay: best p", min(de, key=de.get), "min over p>n", min(de[p] for p in range(42, 401)))
 
+# 14.1節：減衰する係数は p=8 まで下がり、p=38 まで上がり、p>=42 でもう一度下がる
+assert all(de[p] > de[p + 1] for p in range(8)) and all(de[p] < de[p + 1] for p in range(8, 38))
+assert round(de[0], 2) == 5 and round(de[8], 1) == 0.7 and de[42] > de[43] > de[50]
+# 演習14-B3(3)：p<=10 の式と、p=1..100 の最小が p=10
+b3 = np.r_[np.full(10, 0.4), np.zeros(90)]
+for p in range(11):
+    close(B(b3, p), (156 - 14.6 * p) / (39 - p))
+assert min(range(1, 101), key=lambda p: B(b3, p)) == 10
+# 反例（等方性を外す）：b^ = g^/2（g は係数 2b の標準の場合の解）
+n_, p_, r2_, s2_ = sp.symbols("n p r2 s2", positive=True)
+iso = (4 * r2_ * (1 - n_ / p_) + s2_ * n_ / (p_ - n_ - 1)) / 4
+assert sp.simplify(iso - (r2_ * (1 - n_ / p_) + s2_ * n_ / (4 * (p_ - n_ - 1)))) == 0
+
 # ---------- 定理14.13（Ridge） ----------
 lam, a, d, s2 = sp.symbols("lam a d s2", positive=True)
 hl = (lam ** 2 * a + s2 * d) / (d + lam) ** 2

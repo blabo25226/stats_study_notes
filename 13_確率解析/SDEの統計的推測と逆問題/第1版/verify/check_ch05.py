@@ -153,3 +153,28 @@ for rho, N in ((0.3, 7), (0.9, 50)):
     close(cov.sum() / N**2, (1 + 2 * np.sum((1 - k / N) * rho**k)) / N)
 assert round((1 + 0.9) / 0.1) == 19 and round((1 + 0.99) / 0.01) == 199
 print("check_ch05 (addenda): all passed")
+
+# 例題(冒頭の図)
+m = 1.048
+for M, r6, val in ((10, 0.501, 2.03), (50, 0.875, 2.76)):
+    r = 20 * (M - 1) / (20 * M + 2)
+    assert round(r**6, 3) == r6 and round(m + r**6 * (3 - m), 2) == val
+print("check_ch05 (figure example): all passed")
+
+# 例題(冒頭の図)の事後平均: sim_ch05.py と同じ流れ(spawn の3番目)からデータを作る
+Y = np.random.default_rng(np.random.SeedSequence(20261231).spawn(6)[2]).standard_normal(20)
+assert round((1.0 + np.sum(Y**2) / 2) / (2.0 + 20 / 2 - 1), 3) == m
+
+# 演習C1(4): 遷移密度の上界 exp(Rbar*D)/sqrt(2 pi D)。指数部の不等式と tanh の例
+g2 = np.random.default_rng(2)
+l, Rb, D, d = g2.uniform(-1, 3, 100000), g2.uniform(0, 3, 100000), g2.uniform(0.01, 4, 100000), g2.uniform(0, 8, 100000)
+K = np.maximum(l + Rb, 0.0)
+assert np.all(-d**2 / (2 * D) + np.sqrt(2 * K) * d - K * D <= 1e-9)
+for c_ in (0.5, 2.0):  # alpha = c tanh(c y): (alpha^2+alpha')/2 = c^2/2, Rbar = 0
+    for x, y, D in ((0.0, 1.5, 1.0), (-1.0, 2.0, 0.3), (0.4, 0.4, 2.0)):
+        p = phi(y, x, D) * np.cosh(c_ * y) / np.cosh(c_ * x) * np.exp(-c_**2 * D / 2)
+        assert p <= 1 / np.sqrt(2 * np.pi * D) + 1e-15
+# 演習D1: (s,Z) の theta=0 の密度は、事後分布と橋の密度の積になる(s の指数)
+for M in (2, 5, 50):
+    assert -M / 2 + (M - 1) / 2 == -0.5
+print("check_ch05 (data and bound): all passed")
