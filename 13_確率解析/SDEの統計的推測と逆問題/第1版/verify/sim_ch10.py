@@ -148,7 +148,8 @@ def exp_B(rng):
         tv = T * N.var(ddof=1)
         serel = np.sqrt(2.0 / (R - 1))
         occ = D[j].mean() / T
-        print(f"B x={x}: kappa={kap:.4f} meanD/T={occ:.4f}; V_N={VN:.4f} TVar(N)={tv:.4f} (SE {tv*serel:.4f}); V_full={V:.4f}")
+        occ_se = D[j].std(ddof=1) / T / np.sqrt(R)
+        print(f"B x={x}: kappa={kap:.4f} meanD/T={occ:.4f} (SE {occ_se:.5f}); V_N={VN:.4f} TVar(N)={tv:.4f} (SE {tv*serel:.4f}); V_full={V:.4f}")
         check(f"B var x={x}", abs(tv / VN - 1) <= 3.3 * serel + 0.08 and serel <= 0.035)
         res.append((x, kap, occ, VN, tv, tv * serel, V))
     print(f"B ratio var(0)/var(1)={res[0][4]/res[1][4]:.3f} theory={res[0][3]/res[1][3]:.3f}; occ(1)/occ(0)={res[1][2]/res[0][2]:.3f}")

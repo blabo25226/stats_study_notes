@@ -193,9 +193,9 @@ def main():
     for L, ls in zip(SIZES, [":", "-.", "--", "-"]):
         ax[0].plot(Ts, chi[L], ls, label=f"L={L}")
         ax[1].plot(Ts, U[L], ls, label=f"L={L}")
-    for a, lab in zip(ax, ["chi'", "U_L"]):
+    for a, lab in zip(ax, [r"$\chi'$", r"$U_L$"]):
         a.axvline(TC, color="gray", lw=0.7)
-        a.set_xlabel("k_B T / J")
+        a.set_xlabel(r"$k_BT/J$")
         a.set_ylabel(lab)
         a.legend(fontsize=8)
     fig.tight_layout()

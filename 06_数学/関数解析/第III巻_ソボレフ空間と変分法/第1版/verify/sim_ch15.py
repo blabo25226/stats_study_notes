@@ -19,6 +19,9 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+import scipy
+
+print(f"Python {sys.version.split()[0]}, NumPy {np.__version__}, SciPy {scipy.__version__}")
 
 L = 8.0
 K = 2 ** 21                      # 打ち切りの尾を足す上限
@@ -88,6 +91,8 @@ marks = {"A": "o", "B": "s", "C": "^"}
 for key, e in errs.items():
     plt.loglog(Ns, e, marks[key] + "-", label=labels[key])
     plt.loglog(Ns, e[0] * (np.array(Ns) / Ns[0]) ** (-slopes[key]), "k:", lw=0.8)
+plt.xticks(Ns, [str(n) for n in Ns])
+plt.minorticks_off()
 plt.xlabel("N")
 plt.ylabel(r"$L^2$ error")
 plt.legend(fontsize=8)

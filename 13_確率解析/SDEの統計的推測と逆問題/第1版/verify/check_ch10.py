@@ -291,6 +291,49 @@ close("演習A2 b' mu'/mu", (-th) * (-2 * th * xx / sg ** 2), 2 * th ** 2 * xx /
 close("KS 5%点の表の値", stats.kstwobign.ppf(0.95), 1.36, 5e-3)
 close("表の棄却点 n=200（有限標本の分布）", stats.kstwo.ppf(0.95, 200), 0.095, 5e-4)
 
+# 罰則の系(c): I - I E (E'IE)^-1 E'I の2次形式は、I^{1/2}E の像の直交補への射影の長さの2乗
+Im = np.array([[2.0, 1.2], [1.2, 1.5]])
+Ih = linalg.sqrtm(Im).real
+th0 = np.linalg.solve(Ih, np.array([1.0, 0.0]))
+E1 = np.array([[1.0], [0.0]])
+val = th0 @ (Im - Im @ E1 @ np.linalg.solve(E1.T @ Im @ E1, E1.T @ Im)) @ th0
+q = Ih @ E1
+res = Ih @ th0 - q @ np.linalg.lstsq(q, Ih @ th0, rcond=None)[0]
+close("系(c) 射影の恒等式", val, res @ res, 1e-12)
+check("系(c) 後ろが0でなければ正", abs(th0[1]) > 0.1 and val > 1e-3)
+# 演習C2(3): D=σ̂^2（残差の関数でない）では n=3, B=1, α=1/2 で水準が破れる
+close("演習C2 条件を外した反例 P(chi2_2<3)", stats.chi2.cdf(3, 2), 1 - np.exp(-1.5), 1e-14)
+check("同 水準超え", stats.chi2.cdf(3, 2) > 0.5)
+# 演習D1: 二重井戸の c_b と零点
+for xx in (0.3, 0.8, 1.0):
+    cb = -12 * xx + (4 - 12 * xx ** 2) * (-8 * xx * (xx ** 2 - 1))
+    close(f"二重井戸 c_b({xx})", cb, 4 * xx * (24 * xx ** 4 - 32 * xx ** 2 + 5), 1e-10)
+roots = np.sqrt(np.roots([24, -32, 5]).real)
+close("c_b の零点 小", roots.min(), 0.43, 5e-3)
+close("c_b の零点 大", roots.max(), 1.07, 5e-3)
+
+# 10節の表の D_T/T: 刻み 0.005 のオイラー法の連鎖の定常分布（格子上の反復）
+dt = 0.005
+dxg = np.sqrt(dt) / 5
+gg = np.arange(-2.6, 2.6 + dxg / 2, dxg)
+mean = gg + dw_b(gg) * dt
+half_w = int(6 * np.sqrt(dt) / dxg) + 1
+base = np.rint((mean - gg[0]) / dxg).astype(int)
+P = np.zeros((len(gg), len(gg)))
+for k in range(-half_w, half_w + 1):
+    j = base + k
+    ok = (j >= 0) & (j < len(gg))
+    P[j[ok], np.nonzero(ok)[0]] = np.exp(-(gg[j[ok]] - mean[ok]) ** 2 / (2 * dt)) * dxg / np.sqrt(2 * np.pi * dt)
+P /= P.sum(axis=0)
+A = P - np.eye(len(gg))
+A[0] = 1.0
+rhs = np.zeros(len(gg))
+rhs[0] = 1.0
+stat = np.linalg.solve(A, rhs)
+for x, want in ((0.0, 0.103), (1.0, 0.638)):
+    v = (gg - x) / 0.25
+    close(f"オイラー連鎖の窓の平均 x={x}", float(np.sum(0.75 * np.clip(1 - v * v, 0, None) / 0.25 * stat)), want, 6e-4)
+
 print("python", platform.python_version(), "numpy", np.__version__, "scipy", scipy.__version__)
 if FAILS:
     print(f"FAILED {len(FAILS)}: " + "; ".join(FAILS))

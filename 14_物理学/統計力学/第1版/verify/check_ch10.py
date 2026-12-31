@@ -208,9 +208,10 @@ close(al + 2 * be + ga, 2, 1e-3), close(be * (de - 1), ga, 2e-3), close(nu * (2 
 beta = 0.325
 tau = np.array([0.01, 0.02, 0.04, 0.08])
 m = tau**beta
-for dT in (0.0, 0.01, -0.005):
+for dT, want in ((0.0, 0.325), (0.01, 0.45), (-0.005, 0.25)):
     slope = np.polyfit(np.log(tau + dT), np.log(m), 1)[0]
     print(f"Tc のずれ {dT:+.3f}: 当てはめた beta = {slope:.4f}")
+    assert abs(slope - want) < 0.005, (dT, slope)
 for dT, tt in ((0.01, 0.01), (0.01, 0.1), (-0.005, 0.01), (0.002, 0.01), (0.002, 0.1)):
     h = 1e-6
     f = lambda x: beta * math.log(x - dT)
@@ -249,4 +250,51 @@ assert abs(0.0911 / 4 / math.sqrt(0.001) - 0.72) < 0.005
 # 有限サイズの山の温度 (表の値)
 for L_, T_, want in ((4, 2.794, 2.10), (6, 2.618, 2.09), (8, 2.529, 2.08), (10, 2.477, 2.08)):
     assert abs((T_ - 2 / math.log(1 + math.sqrt(2))) * L_ - want) < 0.006
+
+# --- 例題10.2, 10.3 と演習の数値 ------------------------------------------
+# 例題 (一次転移): a=c=1, b=-0.20
+t1_ = 0.2**2 / 4
+close(t1_, 0.010), close(math.sqrt(0.2 / 2), 0.316, 1e-3), close(0.2**2 / 3, 0.0133, 3e-3)
+assert abs(argmin_grid(f6(t1_ + 1e-4, -0.2))[0]) < 1e-4
+close(abs(argmin_grid(f6(t1_ - 1e-6, -0.2))[0]), math.sqrt(0.1), 1e-3)
+# 例題 (ギンツブルグ): t_G = (I_3/4)^2 と xi^3/xi0^3
+assert abs((0.0911 / 4) ** 2 - 5e-4) < 5e-5
+close(0.001 ** -1.5, 3e4, 0.06)
+# 演習 B1: 跳び, エントロピー, 極小の上限 1/3
+close(math.sqrt(0.5), 0.707, 1e-3), close(A * 0.5, 0.5)
+close(B * B / (3 * A * Cc), 1 / 3)
+# 演習 B3, B4
+close((0.0911 / 4) ** 2, 5.2e-4, 5e-4), close(2.0 ** -6, 1 / 64)
+assert abs((0.04 + 0.002) / 0.04 - 1 - 0.05) < 1e-12
+# 演習 A4: m^3 の項, a=b=1, w=0.2
+ts_ = 0.2**2 / 4
+close(ts_, 0.01)
+f3 = lambda t: argmin_grid(lambda m: t * m**2 - 0.2 * m**3 + m**4, -0.5, 0.5, 2000001)
+assert abs(f3(ts_ + 1e-5)[0]) < 1e-5
+close(f3(ts_ - 1e-5)[0], 0.1, 3e-3)
+close((f3(ts_ - 1e-5)[1] - f3(ts_ - 3e-5)[1]) / 2e-5, 0.01, 5e-3)
+# 演習 B5: I_2 を実空間の K_0 と波数空間の2通りで
+from scipy import special
+I2r = 4 * integrate.dblquad(lambda y, x: (1 - x) * (1 - y) * special.k0(math.hypot(x, y)) / (2 * math.pi), 0, 1, 0, 1)[0]
+# 1/(k^2+1) = int_0^inf e^{-s(k^2+1)} ds で, 各方向の積分に分ける
+def one_dim(s):
+    # int dk/2pi e^{-s k^2} sinc^2 = int_{-1}^{1} (1-|u|) 熱核 du
+    return 2 * integrate.quad(lambda u: (1 - u) * math.exp(-u * u / (4 * s)) / math.sqrt(4 * math.pi * s), 0, 1, points=[min(0.5, 6 * math.sqrt(s))])[0]
+I2k = integrate.quad(lambda s: math.exp(-s) * one_dim(s) ** 2, 0, np.inf, limit=300)[0]
+close(I2r, I2k, 1e-5)
+assert abs(I2r - 0.167) < 5e-4 and abs(I2r / 4 - 0.042) < 5e-4
+print(f"I2 = {I2r:.5f}, {I2k:.5f}")
+# 演習 C3: クロスオーバー
+for x in (0.01, 1.0, 3.0, 100.0):
+    a_, b_, c_ = 1.3, 0.8, 0.6
+    sx = b_ * b_ / (3 * a_ * c_)
+    m0 = lambda s: math.sqrt(brentq(lambda u: -a_ * s + 2 * b_ * u + 3 * c_ * u * u, 0, 1e4, xtol=1e-16))
+    h = 1e-5
+    num = (math.log(m0(x * sx * math.exp(h))) - math.log(m0(x * sx * math.exp(-h)))) / (2 * h)
+    close(num, (1 + 1 / math.sqrt(1 + x)) / 4, 1e-6)
+    close(m0(x * sx) ** 2, b_ / (3 * c_) * (math.sqrt(1 + x) - 1), 1e-8)
+# 3次元の指数 (本文の d nu と nu(2-eta))
+close(3 * 0.6301, 1.890, 5e-4), close(0.6301 * (2 - 0.0364), 1.237, 5e-4)
+# 打ち切りの尾を含めた G の遠方
+assert abs(math.cos(40 * 8.0) / (40 * 8.0)) > math.pi / 2 * math.exp(-8.0)
 print("check_ch10 (追加分): 合格")
