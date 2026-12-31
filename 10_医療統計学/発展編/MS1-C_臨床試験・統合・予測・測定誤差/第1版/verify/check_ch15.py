@@ -5,6 +5,8 @@
 """
 import itertools
 import math
+import re
+from pathlib import Path
 
 import numpy as np
 from scipy.optimize import brentq
@@ -46,6 +48,15 @@ def bounds(kind):
             c = brentq(level, 1.6, 3.5, xtol=1e-12)
             _B[kind] = (c, c) if kind == "pocock" else (c / math.sqrt(T), c)
     return _B[kind]
+
+
+# 表15.1（列は rho=0, 0.5, 0.8, 1）
+TABLE = {"pocock": {0: ".0006 .0053 .0131 .0250", 1: ".0037 .0163 .0292 .0352",
+                    2: ".0116 .0258 .0302 .0279", 3: ".0203 .0273 .0266 .0254",
+                    4: ".0242 .0260 .0252 .0250"},
+         "obf": {0: ".0006 .0049 .0118 .0250", 1: ".0042 .0162 .0274 .0364",
+                 2: ".0128 .0260 .0324 .0340", 3: ".0212 .0285 .0298 .0274",
+                 4: ".0245 .0274 .0263 .0253"}}
 
 
 def alpha2(vth, rho, c, d=(Z, Z)):
@@ -154,7 +165,7 @@ def sequential(p, w_of, alpha, pick=min):
     I = set(range(len(p)))
     while I:
         w = w_of(frozenset(I))
-        cand = [j for j in I if p[j] <= alpha * w[j] + 1e-15]
+        cand = [j for j in I if w[j] > 1e-12 and p[j] <= alpha * w[j] + 1e-15]
         if not cand:
             break
         I.remove(pick(cand))
@@ -164,7 +175,8 @@ def sequential(p, w_of, alpha, pick=min):
 def closed(p, w_of, alpha):
     m = len(p)
     sets = [frozenset(c) for k in range(1, m + 1) for c in itertools.combinations(range(m), k)]
-    rej = {I: any(p[j] <= alpha * w_of(I)[j] + 1e-15 for j in I) for I in sets}
+    rej = {I: any(w_of(I)[j] > 1e-12 and p[j] <= alpha * w_of(I)[j] + 1e-15 for j in I)
+           for I in sets}
     return {i for i in range(m) if all(rej[I] for I in sets if i in I)}
 
 
@@ -176,6 +188,9 @@ def check_shortcut():
         p = rng.random(4) ** 3 * 0.2
         ref = closed(p, w_of, ALPHA)
         assert sequential(p, w_of, ALPHA, min) == ref == sequential(p, w_of, ALPHA, max)
+    # 重み0の仮説は p=0 でも流れてくるまで棄却しない（固定順序）
+    fo = lambda I: {j: float(j == min(I)) for j in I}  # noqa: E731
+    assert sequential([0.5, 0.0], fo, ALPHA) == set() == closed([0.5, 0.0], fo, ALPHA)
     # 単調性を外した例（2仮説）
     table = {frozenset({0, 1}): {0: .5, 1: .5}, frozenset({0}): {0: .25}, frozenset({1}): {1: 1.0}}
     p = [0.010, 0.9]
@@ -233,6 +248,7 @@ def check_weak_control():
     vals = {d: fwer(d) for d in (0, 2, 4, 6, 8)}
     print("weak control only:", {k: round(v, 4) for k, v in vals.items()}, "limit", round(limit, 6))
     assert vals[0] <= ALPHA and vals[4] > ALPHA and abs(vals[8] - limit) < 1e-3
+    assert (f"{vals[2]:.3f}", f"{vals[4]:.3f}") == ("0.036", "0.048")
     assert abs(limit - 0.049375) < 1e-12
 
 
@@ -296,6 +312,21 @@ def check_group_sequential():
         for vth in (0, 1, 2, 3, 4):
             row = [alpha2(vth, r, c) for r in (0, 0.5, 0.8, 0.9)] + [alpha2_rho1(vth, c)]
             print(name, vth, [f"{v:.4f}" for v in row])
+            got = " ".join(f"{v:.4f}"[1:] for v in (row[0], row[1], row[2], row[4]))
+            assert got == TABLE[name][vth], (name, vth, got)
+    # 過誤が最大になる点で中間で主要が越える確率
+    grid = np.linspace(-0.5, 6, 1301)
+    for name, c in (("pocock", cP), ("obf", cO)):
+        at = []
+        for rho in (0.5, 0.8, 0.9, 1):
+            fun = (lambda v: alpha2_rho1(v, c)) if rho == 1 else (lambda v: alpha2(v, rho, c))
+            best = grid[int(np.argmax([fun(v) for v in grid]))]
+            at.append(float(1 - ndtr(c[0] - best * math.sqrt(T))))
+        print("crossing at max", name, [round(v, 3) for v in at])
+        assert at[0] > at[1] > at[2] > at[3] and abs(at[3] - ALPHA) < 2e-3
+        assert f"{at[0]:.2f}" == {"pocock": "0.40", "obf": "0.25"}[name]
+        assert all(alpha2(3.0, r, c) > ALPHA for r in (0.5, 0.8)) and alpha2_rho1(3.0, c) > ALPHA
+        assert 1 - bvn(c[0] - 3 * math.sqrt(T), c[1] - 3, math.sqrt(T)) > 0.8
     for name, c in (("pocock", cP), ("obf", cO)):
         grid = np.linspace(-1, 7, 401)
         for rho in (-0.8, -0.5, 0.0):
@@ -326,6 +357,16 @@ def check_group_sequential():
         print("power at vth=3.24:", round(1 - bvn(c[0] - 3.24 * math.sqrt(T), c[1] - 3.24, math.sqrt(T)), 3))
     # 図の座標
     xs = [0, 0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3, 3.5, 4, 5]
+    tex = (Path(__file__).resolve().parent.parent / "parts" / "ch15.tex").read_text(encoding="utf-8")
+    curves = [lambda x: alpha2_rho1(x, cP), lambda x: alpha2(x, 0.8, cP),
+              lambda x: alpha2(x, 0.5, cP), lambda x: alpha2(x, 0.8, cP, cP)]
+    plots = [ln for ln in tex.splitlines() if ln.startswith(r"\addplot[") and "black,dashed" not in ln]
+    assert len(plots) == len(curves)
+    for line, fun in zip(plots, curves):
+        pts = re.findall(r"\(([\d.]+),([\d.]+)\)", line)
+        assert len(pts) >= 13
+        for x, y in pts:
+            assert f"{fun(float(x)):.4f}" == f"{float(y):.4f}", (x, y, fun(float(x)))
     print("fig rho=1", " ".join(f"({x},{alpha2_rho1(x, cP):.4f})" for x in xs))
     print("fig rho=1 peak", round((cP[0] - Z) / math.sqrt(T), 3))
     for rho in (0.8, 0.5, 0.0):
@@ -333,10 +374,76 @@ def check_group_sequential():
     print("fig own 0.8", " ".join(f"({x},{alpha2(x, 0.8, cP, cP):.4f})" for x in xs))
 
 
+def secondary_power(vth1, vth2, rho, d, follow=False):
+    """主要ポコック型のもとで副次が棄却される確率。follow は中間で主要が越えた後も副次を最終まで追う。"""
+    c1, c2 = bounds("pocock")
+    r = math.sqrt(T)
+    cov = np.array([[1, r, rho, rho * r], [r, 1, rho * r, rho],
+                    [rho, rho * r, 1, r], [rho * r, rho, r, 1]])
+    mean = np.array([vth1 * r, vth1, vth2 * r, vth2])
+    big = 40.0
+
+    def box(idx, lo, hi):
+        return float(multivariate_normal.cdf(
+            np.array(hi, float), mean=mean[idx], cov=cov[np.ix_(idx, idx)],
+            lower_limit=np.array(lo, float), maxpts=1_000_000, abseps=1e-6, releps=1e-6))
+    total = box([0, 2], [c1, d[0]], [big, big])
+    if follow:  # 中間で越えたが副次は未達、最終で副次が達する
+        total += box([0, 2, 3], [c1, -big, d[1]], [big, d[0], big])
+    total += box([0, 1, 3], [-big, c2, d[1]], [c1, big, big])
+    return total
+
+
+def check_secondary_power():
+    vals = {"naive": secondary_power(3.0, 2.5, 0.5, (Z, Z)),
+            "own_pocock": secondary_power(3.0, 2.5, 0.5, bounds("pocock")),
+            "own_pocock_follow": secondary_power(3.0, 2.5, 0.5, bounds("pocock"), True),
+            "own_obf_follow": secondary_power(3.0, 2.5, 0.5, bounds("obf"), True)}
+    print("secondary power", {k: round(v, 3) for k, v in vals.items()})
+    assert [f"{v:.3f}" for v in vals.values()] == ["0.524", "0.449", "0.582", "0.622"]
+    # 乱数による別の確認（粗い一致）
+    rng = np.random.default_rng(3)
+    n = 1_000_000
+    a = rng.standard_normal((2, n))
+    b = 0.5 * a + math.sqrt(0.75) * rng.standard_normal((2, n))
+    z11, z12 = a[0] + 3.0 * math.sqrt(T), (a[0] + a[1]) / math.sqrt(2) + 3.0
+    z21, z22 = b[0] + 2.5 * math.sqrt(T), (b[0] + b[1]) / math.sqrt(2) + 2.5
+    (c1, c2), (d1, d2) = bounds("pocock"), bounds("obf")
+    s1 = z11 >= c1
+    s2 = ~s1 & (z12 >= c2)
+    mc = np.mean((s1 & ((z21 >= d1) | (z22 >= d2))) | (s2 & (z22 >= d2)))
+    assert abs(mc - vals["own_obf_follow"]) < 0.002
+    for vth in (3.0,):
+        cP = bounds("pocock")
+        print("primary power at 3:", round(1 - bvn(cP[0] - vth * math.sqrt(T), cP[1] - vth, math.sqrt(T)), 3))
+
+
 def fixed_and_synth(tc, s, cp, sh, f, z=1.96):
     fixed = (tc - z * s) > -(1 - f) * (cp - z * sh)
     stat = (tc + (1 - f) * cp) / math.hypot(s, (1 - f) * sh)
     return fixed, stat
+
+
+def fixed_reject(theta, s, sh, f, lam, need_positive):
+    """固定マージン法の境界での棄却確率。need_positive は Delta>0 を課すか。"""
+    tc0 = -(1 - f) * lam * theta
+    lo = max((Z * sh - theta) / sh, -12.0) if need_positive else -12.0
+    return quad(lambda y: phi(y) * ndtr((tc0 - Z * s + (1 - f) * (theta + sh * y - Z * sh)) / s), lo, 12.0)
+
+
+def check_boundary_order():
+    """演習15.11: 水準 alpha の境界は水準 alpha/2 の境界以下。"""
+    spend = {"pocock": lambda g, t: g * math.log(1 + (math.e - 1) * t),
+             "obf": lambda g, t: 2 - 2 * ndtr(norm.isf(g / 2) / math.sqrt(t))}
+    for a in spend.values():
+        for t in (0.1, 0.3, 0.5, 0.7, 0.9):
+            def bd(g):
+                c1 = float(norm.isf(a(g, t)))
+                rest = lambda c: float(norm.cdf(c1)) - bvn(c1, c, math.sqrt(t))  # noqa: E731
+                return c1, brentq(lambda c: rest(c) - (g - a(g, t)), -2, 9, xtol=1e-12)
+            big, small = bd(ALPHA), bd(ALPHA / 2)
+            assert big[0] <= small[0] and big[1] <= small[1], (t, big, small)
+    assert f"{norm.isf(0.0125):.3f}" == "2.241" and f"{norm.isf(0.001):.3f}" == "3.090"
 
 
 def check_noninferiority():
@@ -361,6 +468,16 @@ def check_noninferiority():
             return quad(inner, -12, 12)
         assert abs(rej_prob("syn") - syn) < 1e-10 and abs(rej_prob("fix") - fix) < 1e-10
         print(lam, round(float(syn), 4), round(float(fix), 4))
+        want = {1.0: ("0.025", "0.004"), 0.75: ("0.081", "0.019"), 0.5: ("0.200", "0.065"),
+                0.25: ("0.389", "0.170"), 0.0: ("0.609", "0.347")}[lam]
+        assert (f"{syn:.3f}", f"{fix:.3f}") == want
+        # Delta>0 を課した固定マージン法: 表の桁は同じで、値は式以下
+        cond = fixed_reject(theta, s, sh, f, lam, True)
+        assert cond <= fix + 1e-12 and f"{cond:.3f}" == want[1]
+    # theta_CP が小さいと Delta>0 の条件で差が出る（式は上界）
+    for lam, a, b in ((1.0, "0.00427", "0.00354"), (0.0, "0.02507", "0.01856")):
+        got = (fixed_reject(3.0, s, sh, f, lam, False), fixed_reject(3.0, s, sh, f, lam, True))
+        assert (f"{got[0]:.5f}", f"{got[1]:.5f}") == (a, b), got
     lam_star = 1 - Z * (s + (1 - f) * sh - se) / ((1 - f) * theta)
     assert abs((1 - ndtr((Z * (s + (1 - f) * sh) - (1 - f) * (1 - lam_star) * theta) / se)) - ALPHA) < 1e-12
     print("lambda* fixed", round(lam_star, 4))
@@ -425,6 +542,8 @@ if __name__ == "__main__":
     check_weak_control()
     check_simes()
     check_group_sequential()
+    check_secondary_power()
     check_noninferiority()
     check_exercises()
+    check_boundary_order()
     print("check_ch15: ALL PASS")

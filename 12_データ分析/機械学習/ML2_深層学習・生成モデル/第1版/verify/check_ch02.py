@@ -474,7 +474,7 @@ assert sp.simplify(du_direct - du_bp) == 0
 
 # B3: L=16, B=4 と L=10, B=2,3,4,5 は上で確認済み
 
-# B4: 前進差分 M2=4, Mf=1, eps=1e-16 -> h* = sqrt(2*eps/4) = 0.707e-8, err* = 2*sqrt(2)*1e-8
+# B4: 前進差分 M2=4, Mf=1, eps=1e-16 -> h* = 2*sqrt(eps/4) = 1e-8, err* = 2*sqrt(4*eps) = 4e-8
 eps_b4 = 1e-16
 h_f_b4 = 2 * math.sqrt(eps_b4 * 1.0 / 4.0)
 e_f_b4 = 4.0 / 2.0 * h_f_b4 + 2 * eps_b4 * 1.0 / h_f_b4

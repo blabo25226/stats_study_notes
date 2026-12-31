@@ -268,7 +268,7 @@ def check_tensor():
     inv_FtF = sp.simplify(sum(Ftilde[m, n] * F_down[m, n] for m in range(4) for n in range(4)))
     assert sp.simplify(inv_FtF + 4 * (Ex * Bx + Ey * By + Ez * Bz) / c) == 0
 
-    # エネルギー運動量テンソル T^{00} > 0 と ∂_μ T^{μ0} = -F^{0α} J_α の符号確認
+    # エネルギー運動量テンソル T^{00} がエネルギー密度になることの確認（∂_μ T^{μν} の式は検査しない）
     eps0 = 1 / (sp.Symbol("mu0", positive=True) * c ** 2)
     mu0 = sp.Symbol("mu0", positive=True)
     # F^{0α} F^0_α = Σ_i (E_i/c)^2
@@ -280,22 +280,40 @@ def check_tensor():
 
 
 def check_wire_and_moving_charge():
-    # 導線の見積もり: I=1 A, u=1e-4 m/s, s=1 m
+    # 導線の見積もり: 半径 1 mm の銅線, I=1 A, n, e から u を計算。もう一方の導線の電子は q=-e, v=-u, s=1 m
     I = 1.0
-    u = 1e-4
-    v = 1e-4
+    n_cu, e_sim, a_wire = 8.5e28, 1.6e-19, 1.0e-3
+    u = I / (n_cu * e_sim * np.pi * a_wire ** 2)
+    v = -u
+    # q v × B の y 成分は -q v B。S の +y 側で B_z>0 なので、負なら引力
+    assert -(-e_sim) * v * (MU0 * I / (2 * np.pi * 1.0)) < 0, "parallel currents attract"
     lam0 = I / u
     from decimal import Decimal, getcontext
     getcontext().prec = 60
     b_dec = Decimal(str(u)) / Decimal(str(C0))
     gamma_minus_1 = float(Decimal(1) / (Decimal(1) - b_dec * b_dec).sqrt() - Decimal(1))
-    assert_close(lam0, 1e4, 1e-12, "lam0")
-    assert 5e-26 < gamma_minus_1 < 6e-26, f"gamma-1={gamma_minus_1}"
+    assert_close(u, 2.34e-5, 5e-3, "u", scale=2.34e-5)
+    assert_close(lam0, 4.27e4, 5e-3, "lam0")
+    assert 2.9e-27 < gamma_minus_1 < 3.2e-27, f"gamma-1={gamma_minus_1}"
+    assert 5.9e-27 < abs(u * v) / C0 ** 2 < 6.3e-27
+
+    # S' の線電荷密度: イオンと電子を別々に変換（λ0=1, c=1）
+    for uu, vv in ((0.3, 0.5), (0.5, 0.5), (0.2, -0.6)):
+        gg = 1.0 / np.sqrt(1.0 - vv ** 2)
+        ion = gg * (1.0 - vv * 0.0)
+        ele = gg * (-1.0 - vv * (-1.0) * (-uu))
+        assert_close(ele, -gg * (1.0 + uu * vv), 1e-12, "electron density")
+        assert_close(ion + ele, -gg * vv * uu, 1e-12, "lambda'")
+        # 速度の合成から求めた密度（固有密度 × γ_u'）と一致
+        w = (uu + vv) / (1.0 + uu * vv)
+        ele_rest = np.sqrt(1.0 - uu ** 2)
+        assert_close(ele_rest / np.sqrt(1.0 - w ** 2), -ele, 1e-12, "electron via velocity")
     # 2本の平行導線 (s=1 m)
     F_mag_per_m = MU0 * I ** 2 / (2 * np.pi * 1.0)
     F_elec_single_species = lam0 ** 2 / (2 * np.pi * EPS0 * 1.0)
     assert_close(F_mag_per_m, 2e-7, 1e-3, "parallel wire force")
-    assert_close(F_mag_per_m / F_elec_single_species, u * v / C0 ** 2, 1e-12, "ratio uv/c^2")
+    assert_close(F_mag_per_m / F_elec_single_species, abs(u * v) / C0 ** 2, 1e-6, "ratio |uv/c^2|",
+                 scale=abs(u * v) / C0 ** 2)
 
     # 等速点電荷の場: 独立な数値ガウス積分（シンプソン/台形則）で ∮ E·n dS = q/ε0
     th = np.linspace(0.0, np.pi, 4001)
@@ -331,6 +349,20 @@ def check_wire_and_moving_charge():
     assert_close(e_factor(np.pi / 2, 0.6), 1.25, 1e-12, "fig transverse b=0.6")
     assert len(ray_angles_lab(BETA_RAY, N_RAYS)) == N_RAYS
     print("[OK] Wire estimate, moving charge Gauss law, field match, fig params")
+
+
+def check_counterexample_sources():
+    # 定理の反例: 源を変換しないと S' のガウスの法則が破れる
+    y, v, c, J0, mu0 = sp.symbols("y v c J0 mu0", real=True, positive=True)
+    g = 1 / sp.sqrt(1 - v ** 2 / c ** 2)
+    Bz = mu0 * J0 * y
+    assert sp.diff(Bz, y) == mu0 * J0  # (curl B)_x
+    Epy = g * (0 - v * Bz)
+    div = sp.diff(Epy, y)
+    eps0 = 1 / (mu0 * c ** 2)
+    assert sp.simplify(div + g * v * mu0 * J0) == 0 and div != 0
+    assert sp.simplify(g * (0 - v * J0 / c ** 2) / eps0 - div) == 0
+    print("[OK] source-transformation counterexample")
 
 
 def check_exercises():
@@ -413,6 +445,9 @@ def check_appendix_A():
     # 数値換算
     assert_close(10.0 * C0, 2.99792458e9, 1e-8, "1 C in statC")
     assert_close(1e6 / C0, 1.0 / 299.792458, 1e-8, "1 V in statV")
+    # 2019年改定後: q_G/q_SI = 10c*sqrt(mu0/(4π×1e-7)) は 10c から相対 1e-10 程度ずれる
+    dev = np.sqrt(MU0 / (4 * np.pi * 1e-7)) - 1.0
+    assert 1e-11 < abs(dev) < 3e-10, f"unit deviation={dev}"
     assert_close(E_CHARGE * 10.0 * C0, 4.8032047e-10, 1e-6, "e in statC")
     print("[OK] Appendix A all 14 rows, 2 exercises, unit conversions")
 
@@ -423,6 +458,7 @@ if __name__ == "__main__":
     check_vanish_and_doppler()
     check_tensor()
     check_wire_and_moving_charge()
+    check_counterexample_sources()
     check_exercises()
     check_appendix_A()
     print("ALL CH14 + APPA CHECKS PASSED")

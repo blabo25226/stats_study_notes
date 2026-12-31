@@ -376,5 +376,5 @@ close(j, 0.0689, 2e-3); close(s1, 0.2089, 1e-3); close(j / s1, 0.330, 2e-3)
 # 例題: 生き残った人の危険の分位点
 from scipy.stats import chi2
 close(round(chi2.ppf(0.1, 1), 2), 0.02, 1e-12); close(round(chi2.ppf(0.9, 1), 2), 2.71, 1e-12)
-close((sqrt(3) - 1) / 2 * 2.71, 0.99, 3e-3); close((sqrt(3) - 1) / 2 * 0.02, 0.007, 4e-1)
+close((sqrt(3) - 1) / 2 * 2.71, 0.99, 3e-3); close((sqrt(3) - 1) / 2 * 0.016, 0.0059, 2e-2); close(chi2.ppf(0.1, 1), 0.126 ** 2, 1e-2)
 print("check_ch06: %d assertions passed" % N)

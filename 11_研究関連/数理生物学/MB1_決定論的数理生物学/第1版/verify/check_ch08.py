@@ -58,7 +58,7 @@ check("N(1)=exp(20/3)≈786", abs(val / math.exp(20 / 3) - 1) < 1e-10 and round(
 def rightmost(delta, b, tau):
     vals = [complex(lambertw(-b * tau * math.exp(delta * tau), k)) / tau - delta for k in range(-6, 7)]
     for v in vals:
-        assert abs(v + delta + b * np.exp(-v * tau)) < 1e-6 * (1 + b)
+        assert abs(v + delta + b * np.exp(-v * tau)) < 1e-6 * (1 + abs(b))
     return max(v.real for v in vals)
 
 
@@ -264,6 +264,24 @@ for n_, al in [(1.0, 50.0), (4.0, 5.0)]:
         t_c = math.acos(-1 / G) / math.sqrt(G * G - 1)
         ok &= rightmost(1, G, 0.97 * t_c) < 0 < rightmost(1, G, 1.03 * t_c)
 check("ヒル型の利得と臨界の遅れ", ok)
+
+# 例題
+n1 = 0.5 * math.exp(0.5)
+n2 = n1 * math.exp(1 - (math.exp(0.5) - 1))
+check("例題の N(1), N(2)", round(n1, 3) == 0.824 and round(n2, 2) == 1.17)
+check("例題の臨界の遅れと周期", round(2 * math.pi / (0.3 * math.sqrt(3)), 1) == 12.1
+      and round(2 * math.pi / (0.1 * math.sqrt(3))) == 36 and rightmost(0.1, 0.2, 12.0) < 0 < rightmost(0.1, 0.2, 12.2))
+check("b<0 の反例", rightmost(1, -2, 1.0) > 0)
+
+# 率の違う3段の輪の境目
+ok = True
+for d1, d2, d3 in [(1, 1, 1), (1, 1, 0.1), (0.5, 2, 3)]:
+    g = (d1 + d2 + d3) * (1 / d1 + 1 / d2 + 1 / d3) - 1
+    for f in [0.99, 1.01]:
+        ev = np.roots(np.polyadd(np.poly([-d1, -d2, -d3]), [f * g * d1 * d2 * d3]))
+        ok &= (max(ev.real) < 0) == (f < 1)
+    ok &= g >= 8 - 1e-12
+check("率の違う3段の境目", ok)
 
 print("失敗:", FAIL if FAIL else "なし")
 sys.exit(1 if FAIL else 0)
