@@ -148,6 +148,14 @@ check_bp_case([2, 3, 2, 1], "sq", 0.3)
 check_bp_case([2, 3, 2, 1], "logit", 0.2)
 check_bp_case([2, 3, 4, 3], "ce", 0.1)
 
+# 例題2.1 の母数と数値
+J_r, gW_r, gb_r, d2_r1, hs_r, as_r = bp_full(
+    [(np.array([[1.0, 0.0], [0.0, -1.0]]), np.zeros(2)), (np.array([[2.0, -1.0]]), np.array([1.0]))],
+    np.array([3.0, 1.0]), np.array([5.0]), relu, relu_d, "sq")
+assert np.allclose(as_r[0], [3, -1]) and np.allclose(as_r[1], [7]) and J_r == 2.0 and np.allclose(d2_r1, [2])
+assert np.allclose(gW_r[1], [[6, 0]]) and np.allclose(gb_r[1], [2])
+assert np.allclose(gW_r[0], [[12, 4], [0, 0]]) and np.allclose(gb_r[0], [4, 0])
+
 # 出力層の組を変えると「予測 - 正解」にならない例
 a_s = sp.Symbol("a", real=True)
 y_s = sp.Symbol("y", real=True)
@@ -307,6 +315,15 @@ for sym, idx in [(sa, a), (sb, b), (sc, c)]:
     assert abs(gs[idx] - ex_d) < 1e-12
 print(f"op-count test: fwd={tape.fwd_ops}, bwd={tape.bwd_ops}, ratio={tape.bwd_ops/tape.fwd_ops:.2f}")
 
+for kinds in (["mul"], ["div"], ["tanh"], ["mul", "div", "tanh"]):
+    tp = CountingTape()
+    z = tp.var(0.8)
+    w = tp.var(1.3)
+    for kind in kinds:
+        z = tp.op(kind, z) if kind == "tanh" else tp.op(kind, z, w)
+    tp.backward(z)
+    assert tp.bwd_ops == 4 * tp.fwd_ops
+
 # ---- 6. チェックポイント法：正確な状態数と順伝播の回数 ----
 def ckpt_stats(L, B):
     # 区間境界: 0, B, 2B, ..., R*B (最後の区間は長さ <= B)
@@ -330,6 +347,9 @@ for k in (2, 3, 4, 5):
     assert peak == 2 * k - 1
     assert fwd_no_end == 2 * L - k
     assert fwd_full == 2 * L
+
+# 本文の L=100, B=10
+assert ckpt_stats(100, 10) == (10, 19, 190, 200)
 
 # L=10 の各 B
 assert ckpt_stats(10, 2) == (5, 6, 15, 20)
@@ -359,6 +379,54 @@ assert sp.limit(sp.diff(J_bad, p1).subs(p1, 0), p2, 0) == 0
 d1_0y = sp.simplify(sp.limit(J_bad / p1, p1, 0))  # -p2
 d2_x0 = sp.simplify(sp.limit(J_bad / p2, p2, 0))  # +p1
 assert sp.diff(d1_0y, p2) == -1 and sp.diff(d2_x0, p1) == 1
+
+gb_f = [sp.lambdify((p1, p2), sp.diff(J_bad, q)) for q in (p1, p2)]
+for pt, want in (((1, 0), (0, 1)), ((0, 1), (-1, 0)), ((1, 1), (1, -1))):
+    assert tuple(g(*pt) for g in gb_f) == want
+for t_h in (-0.3, 2.0):
+    assert all(abs(g(t_h * 1.0, t_h * 2.0) - t_h * g(1.0, 2.0)) < 1e-12 for g in gb_f)
+
+
+# 命題の (H3) を外す例: J = relu(th)^2 + relu(-th)^2。勾配プログラムを前進モードで微分する
+def grad_prog_dual(th, dth):
+    g, dg = 0.0, 0.0
+    for sign in (1.0, -1.0):
+        u = sign * th
+        if u > 0.0:  # relu'(0)=0 の分岐
+            g += sign * 2.0 * u
+            dg += 2.0 * dth
+    return g, dg
+
+
+assert grad_prog_dual(0.0, 1.0) == (0.0, 0.0)  # 真の H xi は 2
+assert grad_prog_dual(0.5, 1.0) == (1.0, 2.0)
+
+
+# 反例（第2層の切片を0に固定）: 第1層が全部負の母数の近くで a2=0、逆伝播は正しい
+def net_dead(vec):
+    W1, b1, W2, W3, b3 = vec[:4].reshape(2, 2), vec[4:6], vec[6:10].reshape(2, 2), vec[10:12], vec[12]
+    h1 = relu(W1 @ np.array([0.5, -1.0]) + b1)
+    a2 = W2 @ h1
+    return a2, float(W3 @ relu(a2) + b3)
+
+
+vec0 = rng.normal(size=13)
+vec0[:4] *= 0.1
+vec0[4:6] = -3.0
+assert np.all(net_dead(vec0)[0] == 0.0)
+# 同じ網を逆伝播のコードで微分する（第2層の切片は0に固定し、その勾配は使わない）
+_, gW_d, gb_d, _, _, _ = bp_full(
+    [(vec0[:4].reshape(2, 2), vec0[4:6]), (vec0[6:10].reshape(2, 2), np.zeros(2)),
+     (vec0[10:12].reshape(1, 2), vec0[12:13])],
+    np.array([0.5, -1.0]), np.array([1.0]), relu, relu_d, "sq")
+g_bp = np.concatenate([gW_d[0].ravel(), gb_d[0], gW_d[1].ravel(), gW_d[2].ravel(), gb_d[2]])
+assert g_bp.shape == (13,)
+for k in range(13):
+    e_k = np.zeros(13)
+    e_k[k] = 1e-6
+    assert np.all(net_dead(vec0 + e_k)[0] == 0.0)
+    fd = (0.5 * (net_dead(vec0 + e_k)[1] - 1.0) ** 2 - 0.5 * (net_dead(vec0 - e_k)[1] - 1.0) ** 2) / 2e-6
+    assert abs(fd - g_bp[k]) < 1e-8
 
 # ---- 8. 微分できない点：ReLU(x) - ReLU(-x) = x ----
 # AD で relu'(0) = c と約束すると、x=0 で 2c を返す（正しい値は 1）
@@ -449,12 +517,17 @@ for k, ak in enumerate((a1_b, a2_b, a3_b)):
     dk = sp.diff(L_b1, ak)
     th = ps[k] * ((ps[k] - ey[k]) - s_b)
     assert sp.simplify(dk - th) == 0
-# 数値例: p = (0.01, 0.99, 0), y = 1 (第1区分) -> a1 - a2 << 0 のとき勾配がほぼ 0
-p_num = np.array([0.01, 0.99, 0.0])
+# 一致しない例: a=(0,0,0)
+d_u = [float(sp.diff(L_b1, ak).subs({a1_b: 0, a2_b: 0, a3_b: 0})) for ak in (a1_b, a2_b, a3_b)]
+assert abs(d_u[0] - (-2 / 9)) < 1e-12
+# 数値例: p = (0.01, 0.98, 0.01), y = 1 (第1区分)
+p_num = np.array([0.01, 0.98, 0.01])
 e_num = np.array([1.0, 0.0, 0.0])
 s_num = float(np.sum(p_num * (p_num - e_num)))
 d_num = p_num * ((p_num - e_num) - s_num)
-assert abs(d_num[0] - (-0.019602)) < 1e-6  # 予測は大外れ (-0.99) なのに勾配は小さい
+assert abs(s_num - 0.9506) < 1e-12
+assert abs(d_num[0] - (-0.019406)) < 1e-12  # 予測は大外れ (-0.99) なのに勾配は小さい
+assert round(0.99 / 0.019406) == 51
 
 # B2: 2ステップ RNN
 w_s, u_s, h0_s, x1_s, x2_s, y_rnn = sp.symbols("w u h0 x1 x2 y", real=True)
@@ -487,6 +560,19 @@ assert abs(h_c_b4 - 50 ** (1 / 3) * 1e-6) < 1e-18
 assert abs(e_c_b4 - 1.5 * 20 ** (1 / 3) * 1e-11) < 1e-18
 assert abs(h_c_b4 - 3.684e-6) < 1e-8
 assert abs(e_c_b4 - 4.072e-11) < 1e-13
+
+def table(x):
+    return round(math.log10(x), 4)
+
+
+def interp(y, lo, hi):
+    return lo + (hi - lo) * (y - table(lo)) / (table(hi) - table(lo))
+
+
+assert (table(5.0), table(3.68), table(3.69), table(2.0), table(2.71), table(2.72)) == (
+    0.699, 0.5658, 0.567, 0.301, 0.433, 0.4346)
+assert abs(interp(round(1.6990 / 3, 4), 3.68, 3.69) - 3.684) < 1e-3
+assert abs(interp(round(1.3010 / 3, 4), 2.71, 2.72) - 2.714) < 1e-3
 
 # C1: 1隠れ層網の HVP (Pearlmutter)
 d_c, m_c = 2, 3
@@ -541,11 +627,11 @@ hvp_r = np.concatenate([
 ])
 assert np.allclose(hvp_direct, hvp_r, atol=1e-12)
 
-# C1: 1次元 2母数例 f(x) = v * tanh(w * x), x=1, y=0, w=0, v=1 -> 厳密なヘッセ行列
+# C1: 1次元 2母数例 f(x) = v * tanh(w * x), x=1, y=1, w=0, v=1 -> 厳密なヘッセ行列
 ws, vs = sp.symbols("w v", real=True)
-J_c1_ex = sp.Rational(1, 2) * (vs * sp.tanh(ws) - 0) ** 2
+J_c1_ex = sp.Rational(1, 2) * (vs * sp.tanh(ws) - 1) ** 2
 H_c1_ex = sp.hessian(J_c1_ex, (ws, vs)).subs({ws: 0, vs: 1})
-assert H_c1_ex == sp.Matrix([[1, 0], [0, 0]])
+assert H_c1_ex == sp.Matrix([[1, -1], [-1, 0]])
 
 # ---- 11. 数式処理の式膨張（ロジスティック写像 g_k） ----
 xs = sp.Symbol("x", real=True)
