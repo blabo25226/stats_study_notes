@@ -203,6 +203,16 @@ for al, be in ((0.3, 2.0), (1.0, 1.0), (4.0, 0.5)):
     check("C2 var", abs(g @ S @ g - 2 * al * (al + 1)) < 1e-9)
     check("C2 ineq", 2 * al * (al + 1) > inv11)
 
+# 数値実験(b)：Var(X - sgn X) = 2 - e^{-2a} - 2a e^{-a}（X = a + ラプラス）
+for _a in (0.0, 0.1, 0.7, 2.0):
+    _d = lambda x: 0.5 * exp(-abs(x - _a))
+    _m = [sum(integrate.quad(lambda x: (x - np.sign(x)) ** k * _d(x), lo, hi, epsabs=1e-13)[0]
+              for lo, hi in ((-np.inf, 0), (0, _a), (_a, np.inf)) if lo < hi) for k in (1, 2)]
+    check("Var K exact", abs(_m[1] - _m[0] ** 2 - (2 - exp(-2 * _a) - 2 * _a * exp(-_a))) < 1e-9)
+# 反例の局所母数：Pn,h(T≠Xbar)=1-Phi(c_n-h/sqrt n) は 0 に行く
+_p = [stats.norm.sf(stats.norm.isf(n ** -2.0) - 2 / sqrt(n)) for n in (10, 1000, 100000)]
+check("local prob to 0", _p[0] > _p[1] > _p[2] and _p[2] < 1e-9)
+
 if bad:
     print("NG:", bad)
     sys.exit(1)

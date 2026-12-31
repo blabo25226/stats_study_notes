@@ -167,6 +167,17 @@ for n in (1, 4, 25):
     est = np.mean(np.clip(np.abs(z), 1, 2) * np.sign(z) == 1)
     check(abs(est - p1) < 0.004 and p1 <= 0.5, "P(hat=1)")
 
+# 例題 reidai:09-unif：U=X/θ0 として P log(θ0/x) = ∫_0^1 -log u du = ∫_0^∞ t e^{-t} dt = 1
+_t = (np.arange(400000) + 0.5) * 1e-4
+check(abs(np.sum(_t * np.exp(-_t)) * 1e-4 - 1) < 1e-6, "unif P log(theta0/x)=1")
+
+# 指数型分布族の微分の優関数：|T| e^{(eta+s)T} <= h^{-1}{e^{(eta+2h)T}+e^{(eta-2h)T}}（|s|<=h）
+for _ in range(20000):
+    _T, _eta, _h = rng.uniform(-30, 30), rng.uniform(-2, 2), rng.uniform(0.01, 1)
+    _s = rng.uniform(-_h, _h)
+    check(abs(_T) * math.exp((_eta + _s) * _T)
+          <= (math.exp((_eta + 2 * _h) * _T) + math.exp((_eta - 2 * _h) * _T)) / _h * (1 + 1e-12), "expfam bound")
+
 if bad:
     print("NG:", sorted(set(bad)))
     sys.exit(1)

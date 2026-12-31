@@ -6,11 +6,15 @@
 (b) ラプラス分布（密度 exp(-|x|)/2）の位置。θ_h = h/sqrt(n)、h=2、n=400。
     Δ = n^{-1/2} Σ sgn(X_i)、K = sqrt(n) Xbar - Δ。
     厳密値: E Δ = sqrt(n)(1-exp(-θ_h))、E K = sqrt(n)(θ_h - 1 + exp(-θ_h))。
-    合格: 2つの平均が厳密値から 3*SE 以内、Var K が 1 から 3*SE+0.01 以内。
+    合格: 2つの平均と Var K が厳密値から 3*SE 以内。Var K の厳密値は 2-exp(-2a)-2a*exp(-a)（a=θ_h）。
+    極限値 1 との差は判定に使わず、別に表示する。
 シード 20261235、反復 R=40000。SeedSequence.spawn で条件ごとに独立な流れ。
 図（乱数を使わない）: n=1e2,1e3,1e4 の R_n(θ) を式で描く。
     図の基準: 各曲線は θ=0 の値が 0.1 未満、最大値が n とともに増える。
 外れてもシードや基準は変えない。
+
+追記（査読の後の変更）: Var K の合否は、初回の実行では「1 から 3*SE+0.01 以内」だった。
+有限の n の厳密値と 3*SE で比べる形に改めた。乱数（シードと反復数）は同じである。
 
 追記（実行して結果を見た後の説明。基準は変えていない）: (a) の n=1000、θ=0 は基準を満たさず、
 このスクリプトは終了コード1になる。式の値は約6e-7、0でない値が出る確率は約2e-8なので、
@@ -106,9 +110,10 @@ def main():
         print(f"(b) {name}: sim={v.mean():.4f} se={se:.4f} exact={truth:.4f} {'OK' if good else 'NG'}")
     var = k.var(ddof=1)
     se = ((k - k.mean()) ** 2).std(ddof=1) / sqrt(R)
-    good = abs(var - 1) <= 3 * se + 0.01
+    ev = 2 - exp(-2 * th) - 2 * th * exp(-th)
+    good = abs(var - ev) <= 3 * se
     ok &= good
-    print(f"(b) Var K: sim={var:.4f} se={se:.4f} {'OK' if good else 'NG'}")
+    print(f"(b) Var K: sim={var:.4f} se={se:.4f} exact={ev:.5f} exact-limit={ev - 1:+.5f} {'OK' if good else 'NG'}")
     sys.exit(0 if ok else 1)
 
 

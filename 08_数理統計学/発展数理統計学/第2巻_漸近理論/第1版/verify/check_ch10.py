@@ -172,6 +172,17 @@ for th, De, s2 in [(0.5, 1.0, 1.3), (2.0, 0.3, 0.8)]:
     fin = (var_i + 2 * sum((1 - k / nn) * cov(k) for k in range(1, nn))) / De ** 2
     ok("D1 finite n", abs(fin - 2 * s2 / (th * De)) < 10 * s2 / (nn * (th * De) ** 2))
 
+# 定理10.22の後の注意と 10.6 節の使い分け
+_z = np.random.default_rng(1).standard_normal(1000)
+for _n in (10, 1000):
+    close("delta abs", np.max(np.abs(np.sqrt(_n) * np.abs(_z / np.sqrt(_n)) - np.abs(_z))), 0.0)
+    _g = (0.0 + (_z / np.sqrt(_n)) ** 2)
+    close("delta degenerate W", np.max(np.abs(_n * _g - _z ** 2)), 0.0)
+    ok("delta cubic", np.max(np.abs(_n * (_z / np.sqrt(_n)) ** 3)) < 100 / np.sqrt(_n))
+# A2・C3：常用対数表からの自然対数
+ok("A2 log4", abs(2.3026 * 0.6021 - 1.386) < 5e-4)
+ok("C3 log2", abs(2.3026 * 0.3010 - 0.6931) < 5e-5)
+
 print("failures:", len(FAIL))
 for f in FAIL:
     print("  ", f)

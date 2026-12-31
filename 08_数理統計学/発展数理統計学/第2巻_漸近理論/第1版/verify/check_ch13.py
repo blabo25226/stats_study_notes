@@ -289,6 +289,22 @@ _Ip = 1 / (_p * (1 - _p))
 eq("Wald invariance under R∘κ", _n * (_p - 0.5) ** 2 / (_J * (1 / (_J * _Ip * _J)) * _J),
    _n * (_p - 0.5) ** 2 * _Ip, 1e-9)
 
+# §13.3 の冒頭の例：平均 (θ(1-θ), θ^2) は θ=0 での微分が (1,0)、θ=1 でのスコア第1成分の平均は 0
+_mean = lambda t: np.array([t * (1 - t), t * t])
+eq("score direction", float(np.abs((_mean(1e-6) - _mean(-1e-6)) / 2e-6 - np.array([1, 0])).max()), 0.0, 1e-6)
+eq("mean at 1, first component", float(_mean(1.0)[0]), 0.0, 1e-15)
+# 定理13.19の後：(H4) を外した例（2次元の正規位置、第1座標の符号で2階級）
+_B = np.array([[-phi(0), 0.0], [phi(0), 0.0]]) / sqrt(0.5)
+_mu = np.linalg.eigvalsh(_B.T @ _B)
+eq("rank B", float(np.linalg.matrix_rank(_B)), 1.0, 0)
+eq("mu", float(_mu[-1]), 2 / math.pi, 1e-12)
+_e = np.array([sqrt(0.5), sqrt(0.5)])
+_cov = np.sort(np.linalg.eigvalsh(np.eye(2) - np.outer(_e, _e) - _B @ _B.T))
+eq("residual eig 0", float(_cov[0]), 0.0, 1e-12)
+eq("residual eig 1-mu", float(_cov[1]), 1 - 2 / math.pi, 1e-12)
+# 約束の確認：演習13.7でワルドに帰無仮説側の情報量を使うと値が変わる（定義の標準は全体側）
+eq("Wald at theta_hat", 40 * 0.5 ** 2 / (2 * 1.5 ** 2), 2.2222, 1e-3)
+
 if fails:
     print(len(fails), "NG")
     print("\n".join(fails))
