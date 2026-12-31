@@ -76,6 +76,17 @@ q = [abs(t[1] - t[2]) / h for t, h in zip(d, (0.1, 0.05))]
 check(f"|V_h-V_h^N|/h が有界 {q[0]:.3f}, {q[1]:.3f}", q[1] <= 1.1 * q[0])
 close("h V_h^N -> ||K||^2/mu(1)", 0.05 * d[1][2], 0.6 / mu1, 0.02)
 
+# 例題: 釣り合う幅
+h5 = 0.6 / (4 * 0.04 * 4 * mu1 * 400)
+hs = h5 ** 0.2
+close("例題 h*^5", h5, 0.01129, 5e-6)
+close("例題 h*", hs, 0.41, 5e-3)
+bias2, var = (hs ** 2 * 0.2 * 2) ** 2, 0.6 / (400 * hs * mu1)
+close("例題 偏りの2乗", bias2, 0.0044, 5e-5)
+close("例題 分散", var, 0.0177, 5e-5)
+close("分散/偏りの2乗 = 4", var / bias2, 4.0, 1e-10)
+close("和の平方根", np.sqrt(bias2 + var), 0.15, 5e-3)
+
 # --- 二重井戸 ---
 dw_b = lambda u: -4 * u * (u * u - 1)
 dw_mu = lambda u: np.exp(-2 * (u * u - 1) ** 2)
@@ -143,7 +154,8 @@ def tau2(h):
 
 
 lim = 4 * m(x) ** 2 * (quad(lambda u: Pi(u) ** 2 / m(u), -8, x) + quad(lambda u: SF(u) ** 2 / m(u), x, 8))
-close("tau_h^2 -> 極限", tau2(0.02), lim, 2e-3 * lim)
+e1, e2 = abs(tau2(0.02) - lim) / lim, abs(tau2(0.002) - lim) / lim
+check(f"tau_h^2 -> 極限（相対誤差 h=0.02: {e1:.4f}, h=0.002: {e2:.5f}）", e2 < 3e-3 and e2 < e1 / 5)
 
 # --- 離散観測 ---
 close("例題 窓: ドリフトの目安", np.sqrt(1 / 10), 0.32, 5e-3)
@@ -277,7 +289,7 @@ check("演習C2 和0・2乗和n", abs(r1.sum()) < 1e-10 and abs(np.sum(r1 ** 2) 
 th, sg, xx = 1.4, 0.7, 0.6
 close("演習A2 b' mu'/mu", (-th) * (-2 * th * xx / sg ** 2), 2 * th ** 2 * xx / sg ** 2, 1e-12)
 close("KS 5%点の表の値", stats.kstwobign.ppf(0.95), 1.36, 5e-3)
-close("表の棄却点 n=200", 1.358 / np.sqrt(200), 0.095, 1e-3)
+close("表の棄却点 n=200（有限標本の分布）", stats.kstwo.ppf(0.95, 200), 0.095, 5e-4)
 
 print("python", platform.python_version(), "numpy", np.__version__, "scipy", scipy.__version__)
 if FAILS:

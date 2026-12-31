@@ -83,8 +83,19 @@ def bias_quad(t1, c, theta):
 
 
 def run_checks():
-    chk("coin", close(0.25 + 0.5 * 0.25, 3 / 8, 1e-15))
-    chk("coin single", close(1 / 16, 0.0625, 1e-15))
+    import itertools
+    two = 0
+    one = 0
+    for bits in itertools.product([0, 1], repeat=4):
+        s2 = bits[0] + bits[1]
+        s4 = sum(bits)
+        if s2 == 2 or (s2 < 2 and s4 >= 3):
+            two += 1
+        if s4 >= 3:
+            one += 1
+    chk("coin two", two == 6)
+    chk("coin one", one == 5)
+    chk("coin unreachable", all(sum(b) <= 3 for b in itertools.product([0, 1], repeat=4) if b[0] + b[1] == 1))
     chk("corr", close(math.sqrt(4 / 9), 2 / 3, 1e-15))
 
     c = float(norm.ppf(0.975))
@@ -152,17 +163,110 @@ def run_checks():
         return 0.5 * (lo + hi)
 
     c2_late = solve_c2(1.0, alpha * 0.5)
+    c34 = solve_c2(0.75, alpha * 0.25)
     p1 = 1 - Phi(c1)
     thr = 1.5
-    p_adapt = p1 + p_cross(c2_late, 0.75, thr, c1) + p_cross(c2_late, 1.0, -12, thr)
-    print("adapt", p_adapt, "c2", c2_late)
-    chk("adapt exceeds", p_adapt > alpha + 5e-4)
+    # 3-look final boundary: remaining spend 0.00625 after looks at 1/2 and 3/4
+    import numpy as np
 
-    z20 = float(norm.ppf(0.8))
-    thrZ = math.sqrt(0.5) * (c - z20 * math.sqrt(0.5))
-    p_plug = 1 - Phi(thrZ)
-    print("plugin", p_plug)
-    chk("plugin range", 0.16 < p_plug < 0.18)
+    def spend_final(cfin, n=701):
+        z1 = np.linspace(-6, c1, n)
+        z2 = np.linspace(-6, c34, n)
+        dz1 = z1[1] - z1[0]
+        dz2 = z2[1] - z2[0]
+        rho12 = math.sqrt(0.5 / 0.75)
+        det = 1 - rho12 ** 2
+        Z1, Z2 = np.meshgrid(z1, z2, indexing="ij")
+        q = (Z1 ** 2 - 2 * rho12 * Z1 * Z2 + Z2 ** 2) / det
+        dens = np.exp(-0.5 * q) / (2 * math.pi * math.sqrt(det))
+        rho13 = math.sqrt(0.5)
+        rho23 = math.sqrt(0.75)
+        inv = 1 / det
+        aa = inv * (Z1 - rho12 * Z2)
+        bb = inv * (Z2 - rho12 * Z1)
+        mu = rho13 * aa + rho23 * bb
+        v = 1 - inv * (rho13 ** 2 + rho23 ** 2 - 2 * rho12 * rho13 * rho23)
+        sd = math.sqrt(max(v, 1e-15))
+        p3 = 1 - Phi((cfin - mu) / sd)
+        w1 = np.ones(n) * dz1
+        w1[0] *= 0.5
+        w1[-1] *= 0.5
+        w2 = np.ones(n) * dz2
+        w2[0] *= 0.5
+        w2[-1] *= 0.5
+        return float(np.sum(dens * p3 * w1[:, None] * w2[None, :]))
+
+    lo, hi = 0.5, 5.0
+    for _ in range(24):
+        mid = 0.5 * (lo + hi)
+        if spend_final(mid) > 0.00625:
+            lo = mid
+        else:
+            hi = mid
+    cfin = 0.5 * (lo + hi)
+    # adaptive: Z1>=1.5 uses boundaries c34 then cfin; Z1<1.5 uses c2_late
+    p_early_34 = p_cross(c34, 0.75, thr, c1)
+    # reuse spend_final but restrict z1>=thr: recompute quickly
+    n = 701
+    z1 = np.linspace(thr, c1, n)
+    z2 = np.linspace(-7, c34, n)
+    dz1 = z1[1] - z1[0]
+    dz2 = z2[1] - z2[0]
+    rho12 = math.sqrt(0.5 / 0.75)
+    det = 1 - rho12 ** 2
+    Z1, Z2 = np.meshgrid(z1, z2, indexing="ij")
+    q = (Z1 ** 2 - 2 * rho12 * Z1 * Z2 + Z2 ** 2) / det
+    dens = np.exp(-0.5 * q) / (2 * math.pi * math.sqrt(det))
+    rho13 = math.sqrt(0.5)
+    rho23 = math.sqrt(0.75)
+    inv = 1 / det
+    aa = inv * (Z1 - rho12 * Z2)
+    bb = inv * (Z2 - rho12 * Z1)
+    mu = rho13 * aa + rho23 * bb
+    v = 1 - inv * (rho13 ** 2 + rho23 ** 2 - 2 * rho12 * rho13 * rho23)
+    sd = math.sqrt(max(v, 1e-15))
+    p3 = 1 - Phi((cfin - mu) / sd)
+    w1 = np.ones(n) * dz1
+    w1[0] *= 0.5
+    w1[-1] *= 0.5
+    w2 = np.ones(n) * dz2
+    w2[0] *= 0.5
+    w2[-1] *= 0.5
+    p_early_1 = float(np.sum(dens * p3 * w1[:, None] * w2[None, :]))
+    p_late = p_cross(c2_late, 1.0, -12, thr)
+    p_adapt = p1 + p_early_34 + p_early_1 + p_late
+    print("adapt", p_adapt, "c34", c34, "cfin", cfin, "clate", c2_late)
+    chk("adapt near 0.0259", close(p_adapt, 0.0259, 0.0003))
+    chk("adapt exceeds", p_adapt > alpha)
+
+    za = float(norm.ppf(0.8))
+    b80 = (c + za * math.sqrt(0.5)) / 2
+    p80 = 1 - Phi(b80 / math.sqrt(0.5))
+    b20 = (c - za * math.sqrt(0.5)) / 2
+    p20 = 1 - Phi(b20 / math.sqrt(0.5))
+    print("plugin80", p80, "plugin20", p20)
+    chk("plugin80", close(p80, 0.0354, 5e-5))
+    chk("plugin20", close(p20, 0.1672, 5e-5))
+
+    def p_stage2(th, t1=0.5, cc=2.0, b=1.7):
+        p_stop = 1 - Phi((cc - th * t1) / math.sqrt(t1))
+        mean = [th * t1, th]
+        cov2 = [[t1, t1], [t1, 1.0]]
+        p_both = float(multivariate_normal.cdf([cc, b], mean=mean, cov=cov2))
+        p_cont = Phi((cc - th * t1) / math.sqrt(t1))
+        return p_stop + (p_cont - p_both)
+
+    lo, hi = -2.0, 6.0
+    for _ in range(40):
+        mid = 0.5 * (lo + hi)
+        if p_stage2(mid) < 0.5:
+            lo = mid
+        else:
+            hi = mid
+    med = 0.5 * (lo + hi)
+    print("median2", med)
+    chk("median2", close(med, 1.697, 0.002))
+    chk("median limits", p_stage2(-8) < 0.01 and p_stage2(12) > 0.99)
 
     sd = math.sqrt(0.5)
     a = 1.8 / sd

@@ -24,7 +24,11 @@ E2（線形な族。上限が式で求まる）
 結果を見た後の変更（2026-12-31）: 最初の実行では、E1(d) が1つの設定だけで破れた（シード20261103、K=1、n=100。
   200標本のうち1標本で hatR が 3.33SE）。K=1 では条件付きの真の値が0で、右辺も0なので、200標本 x 18設定の
   比較に 3SE を使うのは基準の作り方の誤り（多重比較を考えていない）だった。(d) の係数だけを
-  両側確率 0.005/3600 に当たる 4.7 に改めた。シード、反復数、ほかの基準は変えていない。
+  片側確率 0.005/3600 に当たる 4.7 に改めた。シード、反復数、ほかの基準は変えていない。
+  扱い: 結果を見た後に変えた基準では合格としない。最初の3シードの E1(d) は、初めの基準（3SE）で
+  不合格という結果のまま残す。
+確認の実行（2026-12-31。実行の前にここに書いた）: 改めた基準 4.7 を、まだ使っていないシード
+  20261111, 20261112, 20261113 の E1 の18設定で1回だけ確かめる。結果が合わなくても、シードと基準は変えない。
 モンテカルロの誤差は、反復の間の標準偏差を反復数の平方根で割った標準誤差。
 """
 import os
@@ -45,7 +49,9 @@ SEEDS = [20261101, 20261102, 20261103]
 DELTA = 0.05
 NSIG = 200
 FIRST = 200
-Z_D = 4.7  # 結果を見た後に 3 から変更（冒頭の説明）
+CONFIRM_SEEDS = [20261111, 20261112, 20261113]
+Z_D_FIRST = 3.0  # 実行の前に固定した E1(d) の係数
+Z_D_NEW = 4.7    # 最初の結果を見た後に改めた係数。CONFIRM_SEEDS だけで判定する
 
 
 def bound_finite(K, n):
@@ -115,34 +121,51 @@ def paired_ok(D, hat):
 
 def main():
     print("numpy", np.__version__, "python", sys.version.split()[0])
-    jobs1, jobs1b, jobs2 = [], [], []
+    jobs1, jobs1b, jobs2, jobs1c = [], [], [], []
+    for seed in CONFIRM_SEEDS:
+        it = iter(np.random.SeedSequence(seed).spawn(11))
+        jobs1c += [(next(it), K, n, 2000) for K in (1, 10, 1000) for n in (100, 1000)]
     for seed in SEEDS:
         kids = np.random.SeedSequence(seed).spawn(11)
         it = iter(kids)
         jobs1 += [(next(it), K, n, 2000) for K in (1, 10, 1000) for n in (100, 1000)]
         jobs1b += [(next(it), K, 1000, 20000) for K in (1, 10, 10**6)]
         jobs2 += [(next(it), n, 500) for n in (100, 1000)]
-    with ProcessPoolExecutor(max_workers=min(8, os.cpu_count() or 1)) as ex:
+    with ProcessPoolExecutor(max_workers=int(os.environ.get("SIM_WORKERS", "2"))) as ex:
         r1 = list(ex.map(e1, jobs1))
+        r1c = list(ex.map(e1, jobs1c))
         r1b = list(ex.map(e1b, jobs1b))
         r2 = list(ex.map(e2, jobs2))
     ok = True
     q95 = {}
-    for i, (K, n, D, hat, hse) in enumerate(r1):
-        seed = SEEDS[i // 6]
+    d_first_ng = []
+    for i, (K, n, D, hat, hse) in enumerate(r1 + r1c):
+        first = i < len(r1)
+        seed = SEEDS[i // 6] if first else CONFIRM_SEEDS[(i - len(r1)) // 6]
+        zd = Z_D_FIRST if first else Z_D_NEW
         b1 = bound_finite(K, n)
         fa = np.mean(D > b1)
         b2 = 2 * hat + 3 * np.sqrt(np.log(2 / DELTA) / (2 * n))
         fb = np.mean(D[:FIRST] > b2)
         cok, mdiff, se = paired_ok(D[:FIRST], hat)
-        dok = np.all(hat <= np.sqrt(2 * np.log(K) / n) + Z_D * hse)
-        good = fa <= DELTA and fb <= DELTA and cok and dok
+        excess = hat - np.sqrt(2 * np.log(K) / n)
+        nbad = int(np.sum(excess > zd * hse))
+        worst = np.max(excess / np.maximum(hse, 1e-300))
+        good = fa <= DELTA and fb <= DELTA and cok
+        if first:
+            # 初めの基準での (d) の不合格は、記録として残す（終了コードは変えない）
+            if nbad:
+                d_first_ng.append((seed, K, n, nbad, round(float(worst), 2)))
+        else:
+            good &= nbad == 0
         ok &= bool(good)
-        q95.setdefault(("thr", K, n), []).append(np.quantile(D, 0.95))
+        if first:
+            q95.setdefault(("thr", K, n), []).append(np.quantile(D, 0.95))
         print(f"E1 seed={seed} K={K} n={n}: meanD={D.mean():.4f}({D.std(ddof=1)/np.sqrt(len(D)):.4f}) "
               f"q95={np.quantile(D,0.95):.4f} b1={b1:.4f} exceed={fa:.4f} hatR={hat.mean():.4f}"
               f"({hat.std(ddof=1)/np.sqrt(FIRST):.4f}) rad_bound={b2.mean():.4f} exceed2={fb:.4f} "
-              f"D-2hatR={mdiff:.4f}({se:.4f}) {'OK' if good else 'NG'}")
+              f"D-2hatR={mdiff:.4f}({se:.4f}) (d) z={zd} over={nbad} worst={worst:.2f}SE "
+              f"{('OK' if good else 'NG') if not (first and nbad) else 'NG(d)'}")
     for i, (K, n, D, D0, exact) in enumerate(r1b):
         seed = SEEDS[i // 3]
         b1 = bound_finite(K, n)
@@ -182,7 +205,8 @@ def main():
     ax.legend(fontsize=8)
     fig.tight_layout()
     fig.savefig(FIG)
-    print("ALL OK" if ok else "FAILED")
+    print("first run, E1(d) with 3SE: FAILED at (seed, K, n, samples, worst SE) =", d_first_ng)
+    print("other criteria and confirmation run (4.7):", "OK" if ok else "FAILED")
     sys.exit(0 if ok else 1)
 
 

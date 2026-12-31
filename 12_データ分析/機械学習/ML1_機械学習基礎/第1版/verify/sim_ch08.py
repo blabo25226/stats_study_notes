@@ -131,7 +131,7 @@ def main():
     ax[1].loglog(ds, np.sqrt(7 / (5 * ds)), color="gray", ls="--", label="sqrt(7/(5d))")
     ax[1].loglog(DIMS2, line, "s-", label="points on a line")
     ax[1].set_xlabel("d")
-    ax[1].set_ylabel("sd / mean of D^2")
+    ax[1].set_ylabel("sd / mean of $D^2$")
     ax[1].legend(fontsize=7)
     fig.tight_layout()
     out = pathlib.Path(__file__).resolve().parents[1] / "figs" / "ch08_sim.pdf"

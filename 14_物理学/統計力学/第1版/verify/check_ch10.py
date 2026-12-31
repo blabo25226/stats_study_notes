@@ -225,3 +225,28 @@ close(0.3 / math.sqrt(0.01), 3.0), close(3 / math.sqrt(2), 2.1213, 1e-4)
 for K in (1.0, 2.0):
     close(-1 / math.log(math.tanh(K)), math.exp(2 * K) / 2, 3 * math.exp(-4 * K))
 print("check_ch10: すべて合格")
+
+# --- T_c と beta の同時推定の漸近分散 (本文の表) と例題 -------------------
+def se(tau, s=0.01, beta_=0.325):
+    J = np.c_[np.ones_like(tau), np.log(tau), beta_ / tau]
+    Cf = s * s * np.linalg.inv(J.T @ J)
+    sd = np.sqrt(np.diag(Cf))
+    sd2 = np.sqrt(np.diag(s * s * np.linalg.inv(J[:, :2].T @ J[:, :2])))
+    return sd2[1], sd[1], Cf[1, 2] / sd[1] / sd[2]
+
+
+for lo, want in ((0.01, (0.0043, 0.0143, 0.95)), (0.001, (0.0022, 0.0042, 0.86))):
+    got = se(np.geomspace(lo, 0.1, 10))
+    print("se", lo, got)
+    assert abs(got[0] - want[0]) < 6e-5 and abs(got[1] - want[1]) < 6e-5 and abs(got[2] - want[2]) < 6e-3
+# キュリー・ワイスの例題
+for t, m_, chi_ in ((-0.01, 0.173, 49.1), (-0.1, 0.525, 4.11)):
+    T = 1 + t
+    mm = brentq(lambda x: x - math.tanh(x / T), 1e-6, 1)
+    assert abs(mm - m_) < 6e-4 and abs((1 - mm * mm) / (T - 1 + mm * mm) - chi_) < 0.06
+close(0.30 / math.sqrt(0.001), 9.487, 1e-3)
+assert abs(0.0911 / 4 / math.sqrt(0.001) - 0.72) < 0.005
+# 有限サイズの山の温度 (表の値)
+for L_, T_, want in ((4, 2.794, 2.10), (6, 2.618, 2.09), (8, 2.529, 2.08), (10, 2.477, 2.08)):
+    assert abs((T_ - 2 / math.log(1 + math.sqrt(2))) * L_ - want) < 0.006
+print("check_ch10 (追加分): 合格")
