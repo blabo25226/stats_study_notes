@@ -113,6 +113,22 @@ for h in (1.0, -0.5, 2.0):
     near(num, (math.exp(-2 * h) + 2 * h - 1) / (4 * h * h), 1e-8, "EJ")
 near((math.exp(-2) + 1) / 4, 0.284, 1e-3, "EJ1")
 
+# C1 補足: U_t = sqrt(h) Y_{t/h} で T*kappa_hat = h * kappa_hat^U (格子上の道で恒等)
+for h in (0.5, 3.0, 40.0):
+    m = 2000
+    Ys = np.concatenate([[0.0], np.cumsum(np.random.default_rng(7).standard_normal(m)) / math.sqrt(m)])
+    U = math.sqrt(h) * Ys
+    IY = np.sum(Ys[:-1]**2) / m
+    IU = np.sum(U[:-1]**2) * h / m
+    near(IU, h * h * IY, 1e-9 * h * h, "C1 area")
+    near(h * (h - U[-1]**2) / (2 * IU), (1 - Ys[-1]**2) / (2 * IY), 1e-9, "C1 scaling")
+
+# 例17.7: n=2 では制約なしの最小点が範囲 |theta|<1 の外に出うる。B2: 端の場合の確率
+near((1.0 * 2.0) / 1.0**2, 2.0, 0, "AR n=2 outside")
+for t in (0.2, 0.6, 0.9):
+    chk(t**999 + (1 - t)**999 < 1e-30, "B2 boundary prob (a class)")
+near(0.6 * 0.693, 0.416, 5e-4, "B1 numeric")
+
 # A1, A2
 near(math.sqrt(.1875 / 40), 0.0685, 1e-4, "A1 se")
 near(0.25 - 1.96 * 0.0685, 0.116, 1e-3, "A1 lo")

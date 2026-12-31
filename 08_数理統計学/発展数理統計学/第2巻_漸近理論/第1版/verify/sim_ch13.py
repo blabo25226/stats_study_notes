@@ -26,8 +26,9 @@
   実験2 棄却率 0.05285（極限値 0.05323、SE 0.00071）、X^2 の平均 2.11960（2.11816、SE 0.0063）
   実験3 棄却率 0.00104（0.00115、SE 0.00011）
   数値誤差の見積もり: 実験1は捨てた確率 3.7e-23 以下。実験2の平均はメーラー展開を6項から10項、
-  求積点を100から200にして差 2.7e-15。実験3は反転積分の点数と上限を2倍にして差は表示上0、
-  切った二項分布の裾 1.3e-24。
+  求積点を100から200にして差 2.7e-15。実験3の反転積分は、上限0.5を固定して刻みを半分にすると
+  差 1.1e-16、刻みを固定して上限を1.0に延ばすと差は表示上0（この2つの比較は後で分けた。
+  乱数の部分は変えていない）。切った二項分布の裾 1.3e-24。
 
 追記（査読の後の変更）: 初回の版の合否は「極限値との差 <= 4*SE + 定数」だった。上の形に改めた
 のは、初回の結果を知った後である。反復数と分割は変えていない。
@@ -188,8 +189,11 @@ def main():
         lam2 = 1 - 2 / math.pi
         th = 2 * (1 - Phi(math.sqrt(C1 / lam2)))
         ref, lost = exact_exp3()
-        fine = exact_exp3(points=40000, tmax=1.0)[0]
-        print(f"exp3 numeric error estimate: {abs(fine - ref):.1e}")
+        # 刻みの誤差と積分の打ち切りの誤差を別々に見る
+        half_step = exact_exp3(points=40000, tmax=0.5)[0]   # 上限は固定、刻みを半分
+        longer = exact_exp3(points=40000, tmax=1.0)[0]      # 刻みは固定、上限を2倍
+        print(f"exp3 numeric error (step halved, tmax=0.5 fixed): {abs(half_step - ref):.1e}")
+        print(f"exp3 numeric error (tmax 0.5->1.0, step fixed): {abs(longer - ref):.1e}")
         print(f"exp3 numeric: {ref:.6f} limit={th:.6f} discarded<={lost:.1e}")
         res = list(ex.map(gof, [(k, 2500, (0.0,), C1, 3) for k in range(R // 2500)]))
         judge("exp3 rejection", sum(r[0] for r in res) / R, ref, math.sqrt(ref * (1 - ref) / R), th, r=0.1)
