@@ -124,6 +124,62 @@ def simulate_one(seed: int, delta: float) -> dict:
     return res
 
 
+def plot_figure(all_data, exact, slopes) -> None:
+    """図 figs/sim_ch02.pdf を作る。保存済みの JSON から作り直すときもこれを呼ぶ。"""
+    # ---- Plot (saved as figs/sim_ch02.pdf) ----
+    plt.rcParams["font.family"] = "DejaVu Sans"
+    fig, axes = plt.subplots(1, 2, figsize=(9.2, 3.6))
+
+    # Left: CDF comparison at Delta = 0.5 (seed 20261231)
+    ax = axes[0]
+    t_grid = np.linspace(0.02, 4.2, 300)
+    f_grid = [ig_cdf(tt) for tt in t_grid]
+    ax.plot(t_grid, f_grid, color="#1F4E79", lw=1.8, label="Exact IG CDF")
+    s0 = all_data[str(SEEDS[0])]["0.5"]
+    ts = np.array(TIMES)
+    pa = np.array([s0[str(t)]["p_a"] for t in TIMES])
+    ea = 3 * np.array([s0[str(t)]["mcse_a"] for t in TIMES])
+    pb = np.array([s0[str(t)]["p_b"] for t in TIMES])
+    eb = 3 * np.array([s0[str(t)]["mcse_b"] for t in TIMES])
+    ax.errorbar(ts - 0.06, pa, yerr=ea, fmt="s", color="#A12A2A", markersize=5, capsize=3,
+                label="(a) Grid only ($\\Delta=0.5$)")
+    ax.errorbar(ts + 0.06, pb, yerr=eb, fmt="o", color="#2E6B30", markersize=5, capsize=3,
+                label="(b) Bridge corr. ($\\Delta=0.5$)")
+    ax.set_xlabel("Time $t$")
+    ax.set_ylabel("$\\mathrm{P}(T \\leq t)$")
+    ax.set_title("CDF at $\\Delta = 0.5$ (error bars: $\\pm 3$ MCSE)")
+    ax.set_xlim(0, 4.3)
+    ax.set_ylim(0, 0.95)
+    ax.grid(True, ls=":", alpha=0.5)
+    ax.legend(fontsize=8, loc="lower right")
+
+    # Right: log-log bias of method (a) vs Delta (seed 20261231)
+    ax = axes[1]
+    colors = {1.0: "#1F4E79", 2.0: "#B35C00", 4.0: "#5B3A8C"}
+    markers = {1.0: "o", 2.0: "s", 4.0: "^"}
+    d_arr = np.array(DELTAS)
+    for t in TIMES:
+        tk = str(t)
+        errs = np.array([exact[tk] - all_data[str(SEEDS[0])][str(d)][tk]["p_a"] for d in DELTAS])
+        ax.loglog(d_arr, errs, marker=markers[t], color=colors[t], lw=1.4, markersize=5,
+                  label=f"$t={t:g}$ (slope {slopes[str(SEEDS[0])][tk]:.3f})")
+    # Reference slope 1/2
+    ref_d = np.array([0.025, 0.5])
+    ref_y = 0.22 * np.sqrt(ref_d)
+    ax.loglog(ref_d, ref_y, "k--", lw=1.0, label="Slope $1/2$ ($\\propto\\sqrt{\\Delta}$)")
+    ax.set_xlabel("Step size $\\Delta$")
+    ax.set_ylabel("Bias $F(t) - \\widehat{F}_{(a)}(t)$")
+    ax.set_title("Log-log convergence of grid-only bias")
+    ax.grid(True, which="both", ls=":", alpha=0.5)
+    ax.legend(fontsize=8, loc="lower right")
+
+    plt.tight_layout()
+    fig_path = FIGS / "sim_ch02.pdf"
+    fig.savefig(fig_path, bbox_inches="tight")
+    plt.close(fig)
+    print(f"Saved figure to {fig_path}")
+
+
 def main() -> None:
     t0 = time.perf_counter()
     exact = {str(t): ig_cdf(t) for t in TIMES}
@@ -212,58 +268,7 @@ def main() -> None:
     }
     OUT_JSON.write_text(json.dumps(out, indent=2, ensure_ascii=False), encoding="utf-8")
 
-    # ---- Plot (saved as figs/sim_ch02.pdf) ----
-    plt.rcParams["font.family"] = "DejaVu Sans"
-    fig, axes = plt.subplots(1, 2, figsize=(9.2, 3.6))
-
-    # Left: CDF comparison at Delta = 0.5 (seed 20261231)
-    ax = axes[0]
-    t_grid = np.linspace(0.02, 4.2, 300)
-    f_grid = [ig_cdf(tt) for tt in t_grid]
-    ax.plot(t_grid, f_grid, color="#1F4E79", lw=1.8, label="Exact IG CDF")
-    s0 = all_data[str(SEEDS[0])]["0.5"]
-    ts = np.array(TIMES)
-    pa = np.array([s0[str(t)]["p_a"] for t in TIMES])
-    ea = 3 * np.array([s0[str(t)]["mcse_a"] for t in TIMES])
-    pb = np.array([s0[str(t)]["p_b"] for t in TIMES])
-    eb = 3 * np.array([s0[str(t)]["mcse_b"] for t in TIMES])
-    ax.errorbar(ts - 0.06, pa, yerr=ea, fmt="s", color="#A12A2A", markersize=5, capsize=3,
-                label="(a) Grid only ($\\Delta=0.5$)")
-    ax.errorbar(ts + 0.06, pb, yerr=eb, fmt="o", color="#2E6B30", markersize=5, capsize=3,
-                label="(b) Bridge corr. ($\\Delta=0.5$)")
-    ax.set_xlabel("Time $t$")
-    ax.set_ylabel("$\\mathrm{P}(T \\leq t)$")
-    ax.set_title("CDF at $\\Delta = 0.5$ (error bars: $\\pm 3$ MCSE)")
-    ax.set_xlim(0, 4.3)
-    ax.set_ylim(0, 0.95)
-    ax.grid(True, ls=":", alpha=0.5)
-    ax.legend(fontsize=8, loc="lower right")
-
-    # Right: log-log bias of method (a) vs Delta (seed 20261231)
-    ax = axes[1]
-    colors = {1.0: "#1F4E79", 2.0: "#B35C00", 4.0: "#5B3A8C"}
-    markers = {1.0: "o", 2.0: "s", 4.0: "^"}
-    d_arr = np.array(DELTAS)
-    for t in TIMES:
-        tk = str(t)
-        errs = np.array([exact[tk] - all_data[str(SEEDS[0])][str(d)][tk]["p_a"] for d in DELTAS])
-        ax.loglog(d_arr, errs, marker=markers[t], color=colors[t], lw=1.4, markersize=5,
-                  label=f"$t={t:g}$ (slope {slopes[str(SEEDS[0])][tk]:.2f})")
-    # Reference slope 1/2
-    ref_d = np.array([0.025, 0.5])
-    ref_y = 0.22 * np.sqrt(ref_d)
-    ax.loglog(ref_d, ref_y, "k--", lw=1.0, label="Slope $1/2$ ($\\propto\\sqrt{\\Delta}$)")
-    ax.set_xlabel("Step size $\\Delta$")
-    ax.set_ylabel("Bias $F(t) - \\widehat{F}_{(a)}(t)$")
-    ax.set_title("Log-log convergence of grid-only bias")
-    ax.grid(True, which="both", ls=":", alpha=0.5)
-    ax.legend(fontsize=8, loc="lower right")
-
-    plt.tight_layout()
-    fig_path = FIGS / "sim_ch02.pdf"
-    fig.savefig(fig_path, bbox_inches="tight")
-    plt.close(fig)
-    print(f"Saved figure to {fig_path}")
+    plot_figure(all_data, exact, slopes)
 
     if not (c1_pass and c2_pass and c3_pass):
         sys.exit(1)

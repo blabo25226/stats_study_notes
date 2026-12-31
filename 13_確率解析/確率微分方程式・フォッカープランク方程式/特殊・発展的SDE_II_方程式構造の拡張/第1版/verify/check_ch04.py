@@ -44,6 +44,9 @@ def main():
         assert abs(qxx / (sigma**2 * delta) - 1) < 2 * theta * delta
         assert abs(qxj / (sigma**2 * delta**2 / 2) - 1) < 3 * theta * delta
         assert abs(qjj / (sigma**2 * delta**3 / 3) - 1) < 4 * theta * delta
+        # 展開の先頭項：Δ=0.01 では相対誤差は小さい
+    qxx, qxj, qjj = ou_q(1.0, 1.0, 0.01)
+    assert abs(qjj / (0.01**3 / 3) - 1) < 0.05
 
     # 括弧積: h=x, h=x^2
     # [V1,V0]_y = σ h'
