@@ -343,7 +343,7 @@ def make_figs(results, th_dict):
     ax.set_xlabel("ランドマークからの時間 $h=t-s$", fontsize=9)
     ax.set_ylabel(r"ランドマークのハザード比 $\mathrm{HR}_{\mathrm{LM}}(s+h\mid s)$", fontsize=9)
     ax.set_xlim(0, 6.0); ax.set_ylim(0.35, 3.18); ax.grid(alpha=0.25)
-    ax.legend(fontsize=7.2, loc="center right")
+    ax.legend(fontsize=7.2, loc="center right", bbox_to_anchor=(1.0, 0.76))
     fig.tight_layout()
     fig.savefig(FIG_DIR / "ch06_dilution.pdf")
     plt.close(fig)

@@ -34,7 +34,7 @@ def make_two_rho():
     X1, X2 = np.meshgrid(grid, grid)
     marg = np.exp(-0.5 * grid ** 2) / math.sqrt(2.0 * math.pi)
 
-    fig = plt.figure(figsize=(8.4, 3.6))
+    fig = plt.figure(figsize=(5.6, 2.7))
     gs = fig.add_gridspec(2, 4, width_ratios=[1.0, 0.28, 1.0, 0.28],
                           height_ratios=[0.28, 1.0], wspace=0.14, hspace=0.14)
 
@@ -96,7 +96,7 @@ def make_hmf_sim():
     N_list = np.array(data["params"]["N_list"], dtype=float)
     R = data["params"]["R_trials"]
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(6.6, 2.5))
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(5.8, 2.15))
 
     colors = [BKBLUE, BKORANGE, BKGREEN]
     markers = ["o", "s", "^"]

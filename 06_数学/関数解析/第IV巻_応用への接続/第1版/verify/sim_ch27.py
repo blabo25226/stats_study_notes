@@ -75,9 +75,9 @@ for k in (0, 3):
     rows.append((f"調和振動子 ${2 * k + 1}/2$", e[:, k]))
 pi2 = np.pi**2
 for kind, label, exact, skip in [
-    ("D", r"ディリクレ $\pio^2$", np.array([1, 4, 9]) * pi2, 0),
-    ("N", r"ノイマン $\pio^2$", np.array([1, 4, 9]) * pi2, 1),
-    ("P", r"周期 $4\pio^2$", np.array([4, 4, 16]) * pi2, 1),
+    ("D", r"ディリクレ $\pi^2$", np.array([1, 4, 9]) * pi2, 0),
+    ("N", r"ノイマン $\pi^2$", np.array([1, 4, 9]) * pi2, 1),
+    ("P", r"周期 $4\pi^2$", np.array([4, 4, 16]) * pi2, 1),
 ]:
     e = study(kind, [100, 200, 400], lambda M, kind=kind: box(kind, M), exact, skip)
     rows.append((label, e[:, 0]))
@@ -105,6 +105,28 @@ out += [r"\bottomrule", r"\end{tabular}"]
 (HERE.parent / "figs" / "ch27_table.tex").write_text("\n".join(out) + "\n", encoding="utf-8")
 for name, errs in rows:
     print(name.encode("unicode_escape").decode()[:40], errs)
+# 図（合否の基準には使わない。結果の後で加えた）
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+
+matplotlib.rcParams["font.size"] = 9
+z = np.linspace(0, 1, 801)
+plt.figure(figsize=(5.6, 2.5))
+plt.plot(z, 2 * np.sin(np.pi * z) ** 2, color="0.6", lw=2.5, label=r"Dirichlet (all $t$)")
+for tt, ls in ((0.05, "-"), (0.1, "--")):
+    out = 2 * np.sqrt(2) / np.pi * np.ones_like(z, dtype=complex)
+    for n in range(2, 201, 2):
+        out += 4 / (np.pi * (1 - n**2)) * np.exp(-1j * tt * (n * np.pi) ** 2) * np.sqrt(2) * np.cos(n * np.pi * z)
+    plt.plot(z, np.abs(out) ** 2, ls, lw=1.2, label=rf"Neumann, $t={tt}$")
+plt.xlabel("$x$")
+plt.ylabel(r"$|\psi(t,x)|^2$")
+plt.legend(frameon=False, fontsize=8)
+plt.tight_layout()
+plt.savefig(HERE.parent / "figs" / "ch27_neumann.pdf", metadata={"CreationDate": None})
+plt.close()
+
 if fails:
     print("FAIL", fails)
     sys.exit(1)

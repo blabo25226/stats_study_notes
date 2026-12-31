@@ -49,12 +49,15 @@ for alpha in (0, .5, 1):
 assert sum((1, 0, 0)) == sum((Q(1, 2), Q(1, 2), 0))
 assert sum((Q(0), Q(1, 2), Q(0))) == Q(1, 2)
 errors = []
-for cells in (12, 24, 48):
+printed_values = [(9.813362, .056242), (9.855520, .014085), (9.866082, .003523)]
+for cells, (shown_rate, shown_error) in zip((12, 24, 48), printed_values):
     n = cells - 1
     a = np.eye(n, k=1)/2 + np.eye(n, k=-1)/2
     dominant = np.linalg.eigvalsh(a)[-1]
     continuous_rate = (1 - dominant) * 2 * cells**2
     errors.append(abs(continuous_rate - pi**2))
+    assert round(continuous_rate, 6) == shown_rate
+    assert round(errors[-1], 6) == shown_error
     assert isclose(dominant, np.cos(pi / cells))
     mode = np.sin(2*pi*np.arange(1, cells)/cells)
     assert abs(mode.sum()) < 1e-12
@@ -67,7 +70,8 @@ for t in (.01, .25, 2.0, 20.0):
     integral = float(np.sum(8 * (t - times) * np.exp(-2 * times)) * t / 20000)
     exact = 4*t - 2*(1-exp(-2*t))
     assert isclose(integral, exact, rel_tol=2e-6, abs_tol=1e-12)
-assert isclose((4*.125)**2/4, .5**2/4)
-assert isclose((4*.25)**2/4, .25)
+assert Q(1, 4)*2*Q(1, 2) == Q(1, 4)  # A3: 2 epsilon h^2 at h=1/2
+assert Q(1, 4)/Q(1, 2) == Q(1, 2)  # A3: average speed
+assert [4 - ratio**2 for ratio in (4, 2, 1)] == [-12, 0, 3]  # B3
 print("PASS: binomial/parity, biased moments, finite stationary vectors, walls, eigenvalues, telegraph quadrature")
 

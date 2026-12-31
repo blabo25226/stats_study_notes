@@ -234,17 +234,27 @@ close(4.303 * 0.20817, 0.896, 1e-3)
 # A2
 close(0.02 / (0.02 + 0.08), 0.2, 1e-12); close(0.02 / 0.025, 0.8, 1e-12)
 # A3
-close(1 / (1 / 0.02 + 1 / 0.08), 0.016, 1e-12)
-close(0.02 + 0.03, 0.05, 1e-12)
+close(0.30 + 0.20, 0.50, 1e-12); close(0.02 + 0.03, 0.05, 1e-12)
+a3 = meta([0.80, 0.50], [0.05, 0.05], t2=0.0)
+close(a3["m"], 0.65, 1e-12); close(1 / a3["S"], 0.025, 1e-12)
+close(0.80 - 0.50, 0.30, 1e-12); close(0.02 + 0.03 + 0.05, 0.10, 1e-12); close(0.30 / math.sqrt(0.10), 0.95, 5e-3)
 # A4
 close(pub_mean(0.0, 0.3), 0.701, 2e-3)
 # B1 : DL の切断なし版で q=1（一般の分散ではずれる）
 r = meta([0.0, 0.5, 1.4], [0.04, 0.04, 0.04]); close(r["q"], 1, 1e-12)
 r = meta([0.0, 0.5, 1.4], [0.01, 0.04, 0.25]); assert r["t2"] > 0 and abs(r["q"] - 1) > 1e-3
+close(meta([0.0, 0.5, 1.4], [0.01, 0.04, 0.25], t2=0.0)["m"], 0.140, 5e-4)
+close(r["Q"], 11.55, 5e-3); close(r["t2"], 0.205, 5e-4); close(r["q"], 1.46, 5e-3)
+ws_ = 1 / (np.array([0.01, 0.04, 0.25]) + 0.20533)
+assert np.allclose(ws_, [4.644, 4.076, 2.196], atol=5e-4)
+close(r["S"], 10.916, 1e-3); close(r["m"], 0.468, 5e-4); close(2 * r["q"], 2.929, 1e-3)
 print("B1 hetero q", r["q"])
 # B2 : tau^2=0 の K=2 の HKSJ
 K2 = meta([0.0, 0.4], [0.01, 0.04], t2=0.0)
 close(K2["q"], (0.4 ** 2) / 0.05, 1e-12)
+cut_ = (1.96 / 12.706) ** 2
+close(cut_, 0.0238, 5e-5); close(math.sqrt(cut_), 0.154, 5e-4)
+close(2 * norm.cdf(math.sqrt(cut_)) - 1, 0.12, 5e-3)
 # B3 : 星型は任意の値が作れる
 Bs = np.array([[-1, 1, 0, 0], [-1, 0, 1, 0], [-1, 0, 0, 1]], float)
 assert np.linalg.matrix_rank(Bs) == 3
@@ -268,6 +278,22 @@ for r_ in (1.01, 2, 9, 100):
     assert cauchy_tail((1 - r_) / (2 * math.sqrt(r_)), (1 + r_) / (2 * math.sqrt(r_)), c1) > 0.05
 # C2 : 2 群の条件つき尤度と全尤度
 close(hyp(1, 1, 1, 1, 0.8), math.exp(0.8) / (1 + math.exp(0.8)), 1e-12)
+# C2(c) : 正確な値 E[pg]/E[g] と超幾何・正規の値 E[p] の大小
+for al in (-2.0, 0.0, 2.0):
+    for mu_c in (-1.0, 0.3, 2.0):
+        dens = norm.pdf(th, mu_c, 1.0)
+        g_ = expit(al) * (1 - expit(al + th)) + expit(al + th) * (1 - expit(al))
+        diff = (dens * expit(th) * g_).sum() / (dens * g_).sum() - (dens * expit(th)).sum() / dens.sum()
+        if al == 0:
+            close(diff, 0, 1e-12)
+        else:
+            assert diff * al < 0 and abs(diff) > 1e-3, (al, mu_c, diff)
+# 多群の試験：比較の共分散の逆行列は、コンダクタンス w_a w_b / S の回路網になる
+for n_arm in (3, 4, 6):
+    s2a = rng.uniform(0.02, 1.0, n_arm); wa = 1 / s2a
+    C = np.hstack([-np.ones((n_arm - 1, 1)), np.eye(n_arm - 1)])
+    Lm = C.T @ np.linalg.inv(C @ np.diag(s2a) @ C.T) @ C
+    assert np.allclose(Lm, np.diag(wa) - np.outer(wa, wa) / wa.sum())
 print("ALL OK")
 
 # ---- 追加：等分散の3つの方法と、そのときの過誤 ----

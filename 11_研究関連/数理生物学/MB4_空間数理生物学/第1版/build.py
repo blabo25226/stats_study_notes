@@ -71,6 +71,7 @@ def report(log: str) -> int:
         "overfull": r"Overfull \\hbox \((\d+\.\d+)pt too wide\)",
         "missing_char": r"Missing character",
         "rerun": r"Rerun to get",
+        "log_warning": r"(?mi)^(?:Package \S+ Warning:|LaTeX(?: Font)? Warning:|Class \S+ Warning:|warning\s+\(pdf backend\):)",
     }
     errors = 0
     for k, pat in pats.items():

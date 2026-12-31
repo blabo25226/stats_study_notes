@@ -258,6 +258,26 @@ for t, tol in ((20.0, 0.1), (200.0, 0.01)):
     val = sum(np.exp(-t * (n + 0.5)) * cn[n] ** 2 for n in range(30))
     check(abs(-np.log(val) / t - 0.5) < tol, f"ground t={t}")
 
+# ビリアル関係
+for Z in (1.0, 3.0):
+    r = np.linspace(1e-9, 80 / Z, 400001)
+    u0 = np.exp(-Z * r / 2)
+    du0 = np.gradient(u0, r[1] - r[0], edge_order=2)
+    n2 = trap(r**2 * u0**2, r)
+    kin = trap(r**2 * du0**2, r) / n2
+    pot = -Z * trap(r * u0**2, r) / n2
+    check(abs(kin - Z**2 / 4) < 1e-5 and abs(pot + Z**2 / 2) < 1e-5, "virial")
+
+# ロバートソン型の不等式を、複素エルミート行列と固定したベクトルで確かめる
+Am = np.array([[1, 2 - 1j, 0], [2 + 1j, 0, 1j], [0, -1j, -1]])
+Bm = np.array([[0, 1j, 1], [-1j, 2, 0], [1, 0, 1]])
+for v in ([1, 0, 0], [1, 1j, -1], [0.3, 0.5 - 0.2j, 0.9j]):
+    v = np.array(v, dtype=complex); v /= np.linalg.norm(v)
+    da = np.linalg.norm(Am @ v - (v.conj() @ Am @ v) * v)
+    db = np.linalg.norm(Bm @ v - (v.conj() @ Bm @ v) * v)
+    rhs = 0.5 * abs(np.vdot(Bm @ v, Am @ v) - np.vdot(Am @ v, Bm @ v))
+    check(da * db >= rhs - 1e-12, "Robertson")
+
 if fails:
     print("FAIL", fails)
     sys.exit(1)

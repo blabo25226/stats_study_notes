@@ -203,13 +203,14 @@ def run_separatrix():
     ax[1].plot(pg, 2.0 * np.sqrt(3.0) * np.cos(0.5 * pg), color="tab:orange", ls=":", lw=1.2, label="終端セパラトリクス ($g=3$)")
     ax[1].plot(pg, -2.0 * np.sqrt(3.0) * np.cos(0.5 * pg), color="tab:orange", ls=":", lw=1.2)
     ax[1].set_xlim(-np.pi, np.pi)
-    ax[1].set_ylim(-3.8, 3.8)
+    ax[1].set_ylim(-3.8, 4.9)
     ax[1].set_xticks([-np.pi, -np.pi/2, 0, np.pi/2, np.pi])
     ax[1].set_xticklabels(["$-\\pi$", "$-\\pi/2$", "$0$", "$\\pi/2$", "$\\pi$"])
     ax[1].set_xlabel("角 $\\varphi$（$[-\\pi,\\pi]$ に折り返し）")
     ax[1].set_ylabel("角運動量 $p$")
     ax[1].set_title("回転から振動への捕獲")
-    ax[1].legend(frameon=False, loc="upper right", fontsize=8)
+    ax[1].legend(frameon=True, facecolor="white", framealpha=0.92, edgecolor="none",
+                 loc="upper center", ncol=1, fontsize=7.5)
     ax[1].grid(True, alpha=0.25)
 
     fig.tight_layout()
@@ -289,7 +290,8 @@ def main():
     ax[1].set_xlabel("$\\varepsilon$")
     ax[1].set_ylabel("ずれの大きさ")
     ax[1].set_title("両対数プロット（理論の傾き $1$）")
-    ax[1].legend(frameon=False, loc="lower right", fontsize=8)
+    ax[1].legend(frameon=True, facecolor="white", framealpha=0.9, edgecolor="none",
+                 loc="upper left", fontsize=8)
     ax[1].grid(True, which="both", alpha=0.25)
 
     fig.tight_layout()
