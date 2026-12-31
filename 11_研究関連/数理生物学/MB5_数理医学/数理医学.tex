@@ -255,7 +255,7 @@
 
 \textbf{重要な注意}\quad この冊は数理モデルの数学的構造と推定上の限界を学ぶための教材であり、医療上の診断・予後予測・治療方針の助言を目的としたものではない。
 
-\textbf{全8章の構成}\quad 書けた章から収める。今あるのは第1章だけで、第2〜8章は予定である。章番号は冊全体の構成に従う。
+\textbf{全8章の構成}\quad 書けた章から収める。今あるのは第1・2章で、第3〜8章は予定である。章番号は冊全体の構成に従う。
 
 \begin{center}\begin{minipage}{\linewidth}\centering\small
 \captionof{table}{全8章の構成}
@@ -264,7 +264,7 @@
 章 & 題 & 状態 \\
 \midrule
 1 & 腫瘍増殖の現象論モデル & 収録 \\
-2 & 発がんの確率モデル & 予定 \\
+2 & 発がんの確率モデル & 収録 \\
 3 & がんの進化動態 & 予定 \\
 4 & 治療の数理 & 予定 \\
 5 & ウイルス・免疫動態 & 予定 \\
@@ -957,7 +957,7 @@ $r,K>0$、$0<m\le N_0<K$、$0<T<\infty$とする。一般化ロジスティッ�
 \end{itemize}
 \end{summarybox}
 
-\noindent\textbf{次章への橋}\quad この章では、すでに存在する腫瘍の「全体の大きさ」を1つの決定論的曲線で記述した。しかし、そもそも腫瘍はいつ、どのような確率的な出来事（変異の蓄積）から始まるのか。第2章「発がんの確率モデル」（予定）では、多段階の確率過程と年齢別の発生率（ハザード）へ視点を移し、SV1のハザードと集団の異質性につなげる。
+\noindent\textbf{次章への橋}\quad この章では、すでに存在する腫瘍の「全体の大きさ」を1つの決定論的曲線で記述した。しかし、そもそも腫瘍はいつ、どのような確率的な出来事（変異の蓄積）から始まるのか。第2章「発がんの確率モデル」では、多段階の確率過程と年齢別の発生率（ハザード）へ視点を移し、SV1のハザードと集団の異質性につなげる。
 
 % ===== ch01_ans.tex =====
 \clearpage
@@ -1193,6 +1193,986 @@ I(\vartheta)=\frac{1}{\sigma^2}J\transp J=\frac{1}{\sigma^2}\bigl(v_j\transp v_k
 \textbf{達成の判定基準と最初の一手}\quad まず\texttt{verify/sim\_ch01.py}を複製し、観測時刻配列$t_A,t_B$を4つの設計に拡張する。乱数は\texttt{SeedSequence}で3本以上に分け、評価指標（$\log\hat K$のIQR、プロファイル尤度区間の幅と被覆率、AIC選択頻度、外挿MAE）と合否基準を\textbf{実行前に}スクリプト冒頭に固定すること。プロファイル尤度は$K$を格子点に固定して$(\log N_0,\alpha)$を最適化すれば容易に計算できる。
 \end{kaitou}
 
+% ===== ch02.tex =====
+\setcounter{chapter}{1}
+\chapter{発がんの確率モデル}\label{ch:02}
+
+\begin{goalbox}
+\begin{enumerate}
+\item 独立な指数分布の和で表される$k$段階モデルの分布関数・密度・ハザードの上下評価（\cref{thm:02-bounds}）を帰納法とたたみ込みで証明し、独立な$N$細胞からなる組織の発症ハザードがちょうど$Nh(t)$になること（\cref{thm:02-tissue}）とアーミテージ・ドール近似（\cref{cor:02-ad}）、さらに率の積しか識別できないことを示せる。
+\item 等率の$k$段階モデル（アーラン分布）で、ハザードが単調増加して$u$へ収束することと、両対数の局所的な傾きが$k-1$から$0$へ単調減少すること（\cref{thm:02-erlang}）を証明でき、率が異なる2段階モデル（\cref{prop:02-k2diff}）とクヌードソンの2ヒットモデル（\cref{prop:02-knudson}）の式と仮定を説明できる。
+\item 2段階クローン拡大モデルで、最初の出来事による場合分けからリッカチ方程式を導き（\cref{lem:02-riccati-derive}）、組織の生存関数とハザードを証明し（\cref{thm:02-tsce-haz}）、閉じた解から初期の$t^1$型・中間の指数増大・高齢の有限極限を示せる（\cref{thm:02-tsce-closed}）。
+\item ガンマフレイルティ下の集団ハザード$h(t)/(1+\theta H(t))$を証明し（\cref{thm:02-frailty}）、高齢での頭打ち・低下が「近似の破れ」「クローン拡大」「異質性」のいずれでも生じることを、反例と数値実験を通して論じられる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad 微積分、常微分方程式（M5第3章：一意性・延長・比較）、指数分布とポアソン過程・ポアソンランダム測度（PR3第6章）、マルコフ分枝過程（MB2第3章）、生存関数・ハザード・観察ハザード（SV1第2・3・6章）、競合リスク（SV3第1章）、識別可能性の定義（MB6第2章）。生物学は高校程度でよく、必要な語は初出で1〜2文で説明する。
+
+\noindent\textbf{この章の立場}\quad この章は発がん過程の数理モデルの構造と、発生率曲線から言えること・言えないことを学ぶ教材であり、診断・検診・予防に関する助言をするものではない。
+
+\noindent\textbf{証明なしに使う事実}
+\begin{enumerate}[label=(F\arabic*),leftmargin=*]
+\item （SV1定義2.1・定理2.10）$(0,\infty]$値の確率変数$T$が$S(t)=\Prob(T>t)>0$と連続なハザード$h(t)=f(t)/S(t)$をもつとき、累積ハザード$H(t)=\int_0^t h(s)\,\dd s$と$S(t)=e^{-H(t)}$が成り立つ。
+\item （M5定理3.9・系3.14）開区間上の局所リプシッツな右辺をもつ常微分方程式の初期値問題にはただ1つの極大解が存在し、定義域内でコンパクト集合にとどまるなら正方向へ大域的に存在する。
+\item （PR3定理6.7・反例6.8・定理6.30）非斉次ポアソン過程の重畳・間引き（間引きの確率が時刻によらない場合）、およびポアソンランダム測度のラプラス汎関数。なお、同質な率$\lambda$のポアソン過程で$N_t=n$を与えたとき、順序をつけない$n$個の到着時刻は$[0,t]$上の一様分布$\Unif(0,t)$に従う$n$個の独立な確率変数と同分布である（PR3第6章の標準性質）。
+\item （MB2定義3.7・定理3.8）各個体が率$a>0$の指数寿命の後に平均$f'(1)=\E\xi<\infty$の独立な子$\xi$個を残すマルコフ分枝過程は、有限時間内に爆発しない（a.s.）。
+\item （MB6定義2.1）区間$[0,T)$上の出力$y(\cdot;\theta)$について、$y(\cdot;\theta)=y(\cdot;\theta_0)$（全$t\in[0,T)$）が$\theta=\theta_0$に限るとき大域的に識別可能である。母数の関数$g$は$y(\cdot;\theta)=y(\cdot;\theta')$なら$g(\theta)=g(\theta')$のとき識別可能である。
+\item （SV3定義1.1・定理1.2・系1.19）競合リスクのもとでは観測される各原因の瞬間発生率は原因別ハザードであり、独立などの追加仮定なしには潜在時間の周辺分布は識別できない。
+\end{enumerate}
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{この章の記号（SV1とMB5第1章との対応を含む）}\label{tab:02-symbols}
+\begin{tabular}{L{34mm}L{116mm}}
+\toprule
+記号 & 意味（次元）・他章との対応 \\
+\midrule
+$t$ & 年齢・経過時間（$[\mathsf T]$、例では年） \\
+$T$ & 1個の細胞が悪性になるまでの時刻（$[\mathsf T]$）。$T_{\mathrm{org}}$は組織の発症時刻 \\
+$k$ & 悪性化に必要な段階の数（正整数） \\
+$u_1,\dots,u_k$ & 段階$i-1$から$i$への遷移率（$[\mathsf T^{-1}]$）。$u_{\max}=\max_i u_i$、$u_{\min}=\min_i u_i$、$P_k=\prod_{i=1}^k u_i$ \\
+$N$ & 組織内の正常細胞の個数（定数、無次元）。第1章の腫瘍細胞数$N(t)$とは別である \\
+$F,S,f,h,H$ & 分布関数、生存関数$1-F$、密度、ハザード$F'/S$（$[\mathsf T^{-1}]$）、累積ハザード（SV1の$\lambda,\Lambda$がそれぞれこの章の$h,H$に当たる） \\
+$I(t)$ & 集団の年齢別発生率（$[\mathsf T^{-1}]$）。この章の模型では組織ハザード$h_{\mathrm{org}}(t)$に一致させる \\
+$s(t)$ & 両対数の局所的な傾き$\dd\log h(t)/\dd\log t$（無次元） \\
+$\nu,\alpha,\beta,\mu$ & 2段階クローン拡大モデルの正常→中間率、中間分裂率、死亡率、中間→悪性変換率（いずれも1細胞あたり、$[\mathsf T^{-1}]$）。$\delta_{\mathrm{net}}=\alpha-\beta-\mu$、$\kappa=\sqrt{\delta_{\mathrm{net}}^2+4\alpha\mu}$ \\
+$q(t)$ & 1個の中間細胞から始まるクローンが$[0,t]$で悪性細胞を1個も生まない確率（無次元） \\
+$Z,\theta$ & フレイルティ（無次元、平均$1$）とその分散（無次元）。ガンマ分布は形状$1/\theta$・率$1/\theta$（平均$1$・分散$\theta$）で書く \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\noindent\textit{分布の規約}\quad 指数分布$\Ex(u)$は率$u>0$の規約（密度$ue^{-ux}$、$x>0$、平均$1/u$）、ガンマ分布は形状・率の規約で書く（統計理論ST1の形状・尺度とは異なるので、率を明記する）。自然対数は$\log$、常用対数は$\log_{10}$とする。
+
+\section{最初の問い：両対数の直線から何が読めて何が読めないか}\label{sec:02-question}
+
+体内の正常な細胞が秩序を失って増え続け、周囲の組織へ広がる性質をもった状態を\emphx{悪性腫瘍}（\emphx{がん}）と呼ぶ。臨床的にがんが見つかることを\emphx{発症}と呼ぶ。1950年代にノルドリング\cite{nordling1953}とアーミテージ・ドール\cite{armitagedoll1954}は、多くのがん（上皮性のがん）の年齢別死亡率・発生率が年齢のおよそ4乗から6乗に比例して増えることに注目し、両対数グラフの傾きから「1個の細胞が悪性になるまでに複数の段階的な変化が必要である」という仮説を唱えた。ここで次の問いを立てよう。
+
+\begin{quote}
+\textbf{最初の問い}\quad 多くのがんの年齢別の発生率は、年齢のおよそ4乗から6乗に比例して増える。これを両対数の図にすると直線になる。この傾きから「がんになるには変化が5回から7回要る」と読んでよいか。
+\end{quote}
+
+\cref{fig:02-opening}は、すべて模型から描いた曲線である（実測データではない）。$k=5$の純粋なべき乗則$I(t)=ct^4$（$c=10^{-8}$）は両対数で傾き$4$の直線になる。これと同じ低年齢での立ち上がりをもちながら、同じ$k=5$で遷移率が無視できない大きさ（$u=0.025$）の等率多段階モデルでは高年齢で傾きが下がる。さらに同じべき乗則に個人差（ガンマフレイルティ、$\theta=0.5$）を重ねると、高年齢で発生率は頭打ちになり、さらには低下に転じる。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=118mm,height=54mm,
+  xmode=log,ymode=log,
+  xmin=10,xmax=100,ymin=8e-5,ymax=1.6,
+  xlabel={年齢 $t$（模型の単位、対数軸）},
+  ylabel={発生率 $I(t)$（模型の値、対数軸）},
+  legend style={font=\scriptsize,draw=black!20,fill=white,fill opacity=0.95,at={(0.03,0.97)},anchor=north west},
+  tick label style={font=\scriptsize},label style={font=\small},
+  grid=major,grid style={black!10}
+]
+\addplot[bkgray,thick,dotted,domain=10:100,samples=80]{1e-8*x^4};
+\addplot[bkblue,thick,domain=10:100,samples=80]{1e-8*x^4/(1+0.025*x+(0.025*x)^2/2+(0.025*x)^3/6+(0.025*x)^4/24)};
+\addplot[bkred,thick,dashed,domain=10:100,samples=80]{1e-8*x^4/(1+0.5*1e-8*x^5/5)};
+\legend{べき乗則 $10^{-8}t^4$（傾き $4$）,等率5段階（$u=0.025$、近似なし）,べき乗則＋ガンマフレイルティ（$\theta=0.5$）}
+\end{axis}
+\end{tikzpicture}
+\caption{模型の曲線（実測データではない）。低年齢では3本ともほぼ同じ傾き$4$の直線に重なるが、高年齢では近似の破れ（青）や集団の異質性（赤）によって頭打ちや低下が生じる。}\label{fig:02-opening}
+\end{figure}
+
+つまり、両対数の傾きは「変化の回数$k-1$」をそのまま映す鏡ではない。この章では、もっとも単純な逐次多段階モデルから始めて、近似の成立範囲と破れ方、2ヒットモデル、中間細胞の増殖（クローン拡大）、個人差（フレイルティ）の順に、厳密な不等式と閉じた式でその仕組みを解き明かす。
+
+\section{多段階モデルとアーミテージ・ドール近似}\label{sec:02-multistage}
+
+\subsection{1個の細胞の多段階モデル}\label{subsec:02-single}
+
+細胞が正常な状態（段階$0$）から、$k$回の不可逆な変化を順に経て悪性（段階$k$）になる状況を考える。各段階への移行（transition）が「過去の経過時間に依存せず一定の率で起こる」（無記憶性）と仮定すれば、各段階の待ち時間は指数分布に従う。
+
+\begin{teigi}[1細胞の$k$段階モデル]\label{def:02-multistage}
+整数$k\ge1$と正の実数$u_1,\dots,u_k>0$を与える。互いに独立な確率変数$X_i\sim\Ex(u_i)$（$i=1,\dots,k$）の和
+\[
+T = X_1 + X_2 + \cdots + X_k
+\]
+を、1個の細胞が段階$0\to1\to\cdots\to k$を順に進み悪性に至るまでの時刻とする。以下、$u_{\max}=\max_{1\le i\le k}u_i$、$u_{\min}=\min_{1\le i\le k}u_i$、$P_k=\prod_{i=1}^k u_i$とおく。
+\end{teigi}
+
+当てはまる例は、独立な$X_1\sim\Ex(u_1)$と$X_2\sim\Ex(u_2)$の和（$k=2$）である。紛らわしいが当てはまらない例は、同じ指数変数$X_1$を用いて$T=X_1+X_1=2X_1$とした場合（独立性が破れる）や、段階$1$から段階$0$への逆戻りを許した場合である。
+
+このモデルで$T$の分布関数$F_k(t)=\Prob(T\le t)$を厳密に書くと、率が異なるときには指数関数の線形結合になり見通しが悪い。そこで、まず$u_{\max}t$が小さいときに何が主要項になるかを、上下の厳密な不等式で抑える。
+
+\begin{teiri}[多段階モデルの密度・分布・ハザードの上下評価]\label{thm:02-bounds}\Shoumei\
+\textbf{仮定}\quad (H1) $k\ge1$は整数。(H2) $u_1,\dots,u_k>0$。(H3) $X_1,\dots,X_k$は互いに独立で$X_i\sim\Ex(u_i)$、$T=\sum_{i=1}^k X_i$とする。$T$の密度を$f_k$、分布関数を$F_k$、生存関数を$S_k=1-F_k$、ハザードを$h_k=f_k/S_k$とおく。
+
+\noindent\textbf{主張}\quad すべての$t\ge0$に対して次が成り立つ。
+\begin{align}
+\frac{P_k t^{k-1}}{(k-1)!}\,e^{-u_{\max}t} &\le f_k(t) \le \frac{P_k t^{k-1}}{(k-1)!}\,e^{-u_{\min}t} \le \frac{P_k t^{k-1}}{(k-1)!}, \label{eq:02-f-bounds}\\
+\frac{P_k t^k}{k!}\,e^{-u_{\max}t} &\le F_k(t) \le \frac{P_k t^k}{k!}. \label{eq:02-F-bounds}
+\end{align}
+さらに$S_k(t)>0$は全$t\ge0$で成り立ち、ハザードについて全$t\ge0$で
+\begin{equation}
+\frac{P_k t^{k-1}}{(k-1)!}\,e^{-u_{\max}t} \le h_k(t), \label{eq:02-h-lo}
+\end{equation}
+および$P_k t^k/k!<1$（たとえば$u_{\max}t\le1$）をみたす$t\ge0$で
+\begin{equation}
+h_k(t) \le \frac{P_k t^{k-1}}{(k-1)!}\cdot\frac{e^{-u_{\min}t}}{1-P_k t^k/k!} \le \frac{P_k t^{k-1}}{(k-1)!}\cdot\frac{1}{1-P_k t^k/k!} \label{eq:02-h-hi}
+\end{equation}
+が成り立つ。とくに、$u_1,\dots,u_k$を固定して$t\downarrow0$とすると、
+\[
+\frac{F_k(t)}{P_k t^k/k!}\to 1,\qquad \frac{h_k(t)}{P_k t^{k-1}/(k-1)!}\to 1.
+\]
+\end{teiri}
+
+\begin{proof}
+まず\cref{eq:02-f-bounds}を$k$に関する帰納法で示す（(H1)を使う）。$k=1$のとき、(H2)(H3)より$f_1(t)=u_1 e^{-u_1 t}$（$t\ge0$）であり、$u_{\min}=u_{\max}=u_1$、$P_1=u_1$だから\cref{eq:02-f-bounds}は等号で成り立つ（$0^0=1$、$0!=1$と約束する）。
+
+次に$k$で\cref{eq:02-f-bounds}が成り立つと仮定し、$k+1$について示す。$T_{k+1}=T_k+X_{k+1}$で、$T_k$と$X_{k+1}$は(H3)より独立である。非負の連続密度のたたみ込みは（トネリの定理により積分順序を正当化して）$t\ge0$で
+\[
+f_{k+1}(t) = \int_0^t f_k(s)\,u_{k+1}e^{-u_{k+1}(t-s)}\,\dd s
+\]
+となる。$M_k=\max(u_1,\dots,u_k)$、$m_k=\min(u_1,\dots,u_k)$とおき、$M_{k+1}=\max(M_k,u_{k+1})$、$m_{k+1}=\min(m_k,u_{k+1})$とおく。$0\le s\le t$のとき$M_k\le M_{k+1}$かつ$u_{k+1}\le M_{k+1}$なので、$e^{-M_k s}e^{-u_{k+1}(t-s)}\ge e^{-M_{k+1}s}e^{-M_{k+1}(t-s)}=e^{-M_{k+1}t}$である。帰納法の仮定の下界と(H2)（$P_k,u_{k+1}>0$）を使うと、
+\[
+f_{k+1}(t) \ge P_k u_{k+1} e^{-M_{k+1}t}\int_0^t \frac{s^{k-1}}{(k-1)!}\,\dd s = \frac{P_{k+1}t^k}{k!}\,e^{-M_{k+1}t}.
+\]
+同様に$m_k\ge m_{k+1}$かつ$u_{k+1}\ge m_{k+1}$より$e^{-m_k s}e^{-u_{k+1}(t-s)}\le e^{-m_{k+1}t}$だから、
+\[
+f_{k+1}(t) \le P_k u_{k+1} e^{-m_{k+1}t}\int_0^t \frac{s^{k-1}}{(k-1)!}\,\dd s = \frac{P_{k+1}t^k}{k!}\,e^{-m_{k+1}t} \le \frac{P_{k+1}t^k}{k!}
+\]
+を得る（最後の不等号は$m_{k+1}t\ge0$より$e^{-m_{k+1}t}\le1$）。これで全$k\ge1$で\cref{eq:02-f-bounds}が示された。
+
+\cref{eq:02-F-bounds}は\cref{eq:02-f-bounds}を$[0,t]$で積分して得る。$0\le s\le t$で$e^{-u_{\max}s}\ge e^{-u_{\max}t}$だから、
+\[
+\frac{P_k t^k}{k!}\,e^{-u_{\max}t} = P_k e^{-u_{\max}t}\int_0^t \frac{s^{k-1}}{(k-1)!}\,\dd s \le \int_0^t f_k(s)\,\dd s = F_k(t) \le P_k\int_0^t\frac{s^{k-1}}{(k-1)!}\,\dd s = \frac{P_k t^k}{k!}.
+\]
+次に$S_k(t)>0$を確かめる。(H3)より$X_i>t$がすべて成り立てば$T>t$なので、$S_k(t)=\Prob(T>t)\ge\prod_{i=1}^k\Prob(X_i>t)=e^{-(u_1+\cdots+u_k)t}>0$である。ゆえに$h_k(t)=f_k(t)/S_k(t)$は全$t\ge0$で0割りの心配なく定義される。$S_k(t)\le1$と\cref{eq:02-f-bounds}の下界から\cref{eq:02-h-lo}が出る。$P_k t^k/k!<1$のときは\cref{eq:02-F-bounds}の上界より$S_k(t)=1-F_k(t)\ge 1-P_k t^k/k!>0$であり、\cref{eq:02-f-bounds}の上界と合わせて\cref{eq:02-h-hi}を得る。$u_{\max}t\le1$なら$P_k t^k/k!\le (u_{\max}t)^k/k!\le 1/k!$で、$k\ge2$なら$1/k!\le 1/2<1$であり、$k=1$のときは$h_1(t)=u_1$が直接成り立つ（なお$k=1,u_1t=1$では$P_1t/1!=1$なので条件$P_kt^k/k!<1$は$u_{\max}t<1$と読むと$k=1$も含めて十分である）。
+
+最後に$t\downarrow0$では$e^{-u_{\max}t}\to1$、$e^{-u_{\min}t}\to1$、$P_k t^k/k!\to0$となるため、はさみうちの原理より2つの比はいずれも$1$へ収束する。
+\end{proof}
+
+\noindent\textbf{最小の例}\quad $k=2$、$u_1=1$、$u_2=2$とすると$f_2(t)=2(e^{-t}-e^{-2t})$、$F_2(t)=1-2e^{-t}+e^{-2t}$である。$u_{\min}=1$、$u_{\max}=2$、$P_2=2$で、\cref{eq:02-f-bounds}は$2te^{-2t}\le 2(e^{-t}-e^{-2t})\le 2te^{-t}$となる。実際$e^{-t}-e^{-2t}=e^{-2t}(e^t-1)$であり、$t\le e^t-1\le te^t$（$t\ge0$）から直接確認できる。
+
+\begin{hanrei}[独立性(H3)だけを外す]\label{cex:02-dep}
+$k=2$（(H1)成立）、$u_1=u_2=u>0$（(H2)成立）とし、$X_1\sim\Ex(u)$、$X_2=X_1$と定める。周辺分布はいずれも$\Ex(u)$だが、独立性だけが破れる。$T=X_1+X_2=2X_1$は$\Ex(u/2)$に従うため、$F(t)=1-e^{-ut/2}$である。$t=0.01/u$では$F(t)=1-e^{-0.005}\approx 0.00499$である一方、\cref{eq:02-F-bounds}の右辺は$u^2t^2/2=5\times10^{-5}$となり、約100倍も上界を破る（$t\downarrow0$で$F(t)\sim (u/2)t$であって$t^2$の速さにならない）。
+\end{hanrei}
+
+なお\cref{thm:02-bounds}の証明は(H2)で$u_i=0$を許しても\cref{eq:02-f-bounds}・\cref{eq:02-F-bounds}は$0\le0\le0$で自明に成り立つが、$T$が有限の時刻になりハザードが非自明であるために(H2)の$u_i>0$を置いている。\cref{thm:02-bounds}は$u_1,\dots,u_k$について完全に対称なので、分布関数$F_k$だけからは段階の順番を決められないことも分かる。
+
+\subsection{組織の発症時刻とアーミテージ・ドール近似}\label{subsec:02-tissue}
+
+1つの組織には多数の正常細胞（個数$N$）がある。もっとも単純な設定では、これらの細胞が互いに独立に悪性化を競い、\textbf{最初の1個}が悪性になった時点で組織が発症するとみなす。
+
+\begin{teiri}[独立な$N$細胞の最小値と組織ハザード]\label{thm:02-tissue}\Shoumei\
+\textbf{仮定}\quad (H1) $N\ge1$は整数。(H2) $T_1,\dots,T_N$は独立同分布で、共通の分布が全$t\ge0$で生存関数$S(t)>0$と連続なハザード$h(t)=f(t)/S(t)$をもつ。(H3) 組織の発症時刻を$T_{\mathrm{org}}=\min_{1\le j\le N}T_j$とおく。
+
+\noindent\textbf{主張}\quad すべての$t\ge0$に対して、$T_{\mathrm{org}}$の生存関数$S_{\mathrm{org}}$、累積ハザード$H_{\mathrm{org}}$、ハザード$h_{\mathrm{org}}$は厳密に
+\[
+S_{\mathrm{org}}(t) = [S(t)]^N,\qquad H_{\mathrm{org}}(t) = N H(t),\qquad h_{\mathrm{org}}(t) = N h(t)
+\]
+をみたす。
+\end{teiri}
+
+\begin{proof}
+(H1)(H3)と(H2)の独立性・同分布性より、$t\ge0$に対して
+\[
+S_{\mathrm{org}}(t) = \Prob(T_1>t,\dots,T_N>t) = \prod_{j=1}^N \Prob(T_j>t) = [S(t)]^N.
+\]
+(H2)より$S(t)>0$なので対数がとれて、累積ハザード（(F1)）は$H_{\mathrm{org}}(t)=-\log S_{\mathrm{org}}(t)=-N\log S(t)=NH(t)$である。さらに$h$の連続性より$H$は$C^1$級で$H'(t)=h(t)$だから、連鎖律より$S_{\mathrm{org}}$も$C^1$級で$h_{\mathrm{org}}(t)=-S_{\mathrm{org}}'(t)/S_{\mathrm{org}}(t)=NH'(t)=Nh(t)$を得る。
+\end{proof}
+
+\begin{hanrei}[細胞の独立性(H2)だけを外す]\label{cex:02-corr}
+$N\ge2$（(H1)成立）、$T_1\sim\Ex(u)$（連続なハザード$h(t)=u$、$S(t)=e^{-ut}>0$）とし、$T_2=\cdots=T_N=T_1$と置く。周辺分布の同分布性と正則性は保たれ、独立性だけが破れる。このとき$T_{\mathrm{org}}=T_1$だから$h_{\mathrm{org}}(t)=u\ne Nu=Nh(t)$である。
+\end{hanrei}
+
+\cref{thm:02-bounds}と\cref{thm:02-tissue}を合わせると、アーミテージ・ドールのべき乗則がただちに導かれる。
+
+\begin{kei}[アーミテージ・ドール近似と識別不可能性]\label{cor:02-ad}\Shoumei\
+\cref{thm:02-bounds}の(H1)〜(H3)をみたす$N$個の細胞が\cref{thm:02-tissue}の(H1)〜(H3)をみたすとする。$P_k=\prod_{i=1}^k u_i$とおく。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $u_{\max}t<1$（$t>0$）のもとで、組織のハザード$I(t)=h_{\mathrm{org}}(t)$は
+\begin{equation}
+\frac{NP_k t^{k-1}}{(k-1)!}\,e^{-u_{\max}t} \le I(t) \le \frac{NP_k t^{k-1}}{(k-1)!}\cdot\frac{e^{-u_{\min}t}}{1-P_k t^k/k!} \label{eq:02-ad-bounds}
+\end{equation}
+をみたす。したがって$u_{\max}t\ll1$の範囲では
+\begin{equation}
+I(t) \approx I_{\mathrm{AD}}(t) := \frac{NP_k}{(k-1)!}\,t^{k-1} \label{eq:02-ad}
+\end{equation}
+が成り立ち、両対数の傾きは$\dd\log I_{\mathrm{AD}}(t)/\dd\log t=k-1$となる。
+\item 組織の累積発症割合$F_{\mathrm{org}}(t)=1-e^{-NH_k(t)}$に対して$F_{\mathrm{org}}(t)\approx NP_k t^k/k!$とするには、$u_{\max}t\ll1$に加えて$NP_k t^k/k!\ll1$が必要である。
+\item （識別不可能性）\cref{eq:02-ad}の出力$I_{\mathrm{AD}}(\cdot;\vartheta)$（MB6定義2.1、(F5)）は、$\vartheta=(N,u_1,\dots,u_k)$のうち積$C=NP_k$だけに依存する。したがって$k\ge2$なら、$s>0$（$s\ne1$）に対して$(N,su_1,u_2/s,u_3,\dots,u_k)$は$(N,u_1,\dots,u_k)$と同一の曲線を与える。また整数$c\ge2$に対して$(cN,u_1/c,u_2,\dots,u_k)$も同一の曲線を与える。ゆえに個々の$u_i$も、$N$と$P_k$の分け方も、発生率曲線からは識別できない。
+\end{enumerate}
+\end{kei}
+
+\begin{proof}
+(a) \cref{thm:02-tissue}より$I(t)=Nh_k(t)$であり、\cref{eq:02-h-lo}・\cref{eq:02-h-hi}に$N$を掛ければ\cref{eq:02-ad-bounds}を得る。$u_{\max}t\ll1$では$e^{-u_{\max}t},e^{-u_{\min}t}\to1$かつ$P_k t^k/k!\le(u_{\max}t)^k/k!\ll1$なので、両端の因子はともに$1$に近く、$I(t)\approx I_{\mathrm{AD}}(t)$である。$\log I_{\mathrm{AD}}(t)=\log\bigl(NP_k/(k-1)!\bigr)+(k-1)\log t$を$\log t$で微分すれば傾き$k-1$を得る。
+
+(b) $1-e^{-x}\approx x$の線形近似が成り立つには$x\ll1$が必要であり、ここでは$x=NH_k(t)\approx NP_k t^k/k!$である。
+
+(c) 挙げた2つの変換はいずれも$NP_k$の値を変えず、$I_{\mathrm{AD}}(t)$をすべての$t\ge0$で一致させるので、(F5)により各成分は識別できない。
+\end{proof}
+
+\begin{warnbox}[ハザードの近似条件と累積発症割合の近似条件は別]
+ハザード$I(t)=Nh_k(t)$では因子$N$がそのまま外に出るため、$u_{\max}t\ll1$だけで$I(t)\approx I_{\mathrm{AD}}(t)$が成り立つ。これに対し、累積発症割合$F_{\mathrm{org}}(t)=1-[S_k(t)]^N$では$N$が指数に掛かるため、$u_{\max}t\ll1$でも$NP_k t^k/k!$が大きければ$F_{\mathrm{org}}(t)\approx NP_k t^k/k!$は$1$を超えて破綻する。
+\end{warnbox}
+
+\begin{reidai}[近似条件の違いを数で確かめる]\label{reidai:02-ad}
+説明用の値として$k=5$、$N=10^7$、$u_1=\cdots=u_5=0.01\,\text{年}^{-1}$とおく。$t=5$年（$ut=0.05$）と$t=20$年（$ut=0.20$）について、$I_{\mathrm{AD}}(t)$、真の組織ハザード$I(t)=Nh_5(t)$（\cref{thm:02-erlang}の式）、および$NP_5 t^5/5!$を比べよ（付表の値を使ってよい）。
+\end{reidai}
+
+\begin{proof}[解答]
+$P_5=10^{-10}$、$NP_5=10^{-3}$、$4!=24$、$5!=120$である。等率の$k=5$では$S_5(t)=e^{-ut}Q_5(ut)$（$Q_5(x)=\sum_{j=0}^4 x^j/j!$）なので、$I(t)/I_{\mathrm{AD}}(t)=1/Q_5(ut)$となる（\cref{thm:02-erlang}）。
+\begin{itemize}[nosep]
+\item $t=5$（$x=0.05$）：$I_{\mathrm{AD}}(5)=10^{-3}\cdot 5^4/24\approx0.0260\,\text{年}^{-1}$。$Q_5(0.05)\approx1.0513$より$I(5)\approx0.0248\,\text{年}^{-1}$（比$0.951$）。また$NP_5\cdot 5^5/120\approx0.0260$で、真の$F_{\mathrm{org}}(5)=1-[S_5(5)]^{10^7}$は約$0.0247$（付表より$e^{-0.05}\approx0.9512$、または$NH_5(5)\approx0.0250$から$1-e^{-0.0250}\approx0.0247$）と近い。
+\item $t=20$（$x=0.20$）：$I_{\mathrm{AD}}(20)=10^{-3}\cdot 20^4/24\approx6.667\,\text{年}^{-1}$。$Q_5(0.20)\approx1.2214$より$I(20)\approx5.458\,\text{年}^{-1}$（比$0.819$）で2割弱のずれにとどまる。一方、$NP_5\cdot 20^5/120\approx26.67\gg1$となり、確率の上限$1$を大きく超えて累積発症割合の近似は完全に破綻する（真の$F_{\mathrm{org}}(20)$はほぼ$1$である）。
+\end{itemize}
+\end{proof}
+
+\section{近似の破れ：アーラン分布と異率2段階モデル}\label{sec:02-breakdown}
+
+\cref{cor:02-ad}は$u_{\max}t\ll1$のもとでの近似であった。では、クローン拡大や個人差がまったくなくても、$u_{\max}t$が大きくなるとハザードと両対数の傾きはどう変わるだろうか。まず、すべての段階の率が等しい場合を調べる。
+
+\begin{teiri}[アーラン分布のハザードと局所的な傾きの単調性]\label{thm:02-erlang}\Shoumei\
+\textbf{仮定}\quad (H1) $k\ge1$は整数。(H2) $u_1=\cdots=u_k=u>0$。(H3) $X_1,\dots,X_k\iid\Ex(u)$、$T=\sum_{i=1}^k X_i$。
+
+\noindent\textbf{主張}\quad $x=ut\ge0$、$Q_k(x)=\sum_{j=0}^{k-1} x^j/j!$とおく。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item 生存関数とハザードは厳密に
+\begin{equation}
+S_k(t) = e^{-x}Q_k(x),\qquad h_k(t) = u\,\frac{x^{k-1}/(k-1)!}{\sum_{j=0}^{k-1} x^j/j!} \label{eq:02-erlang-h}
+\end{equation}
+である（これは$T$が率$u$のポアソン過程の第$k$到着時刻であることからも従う）。
+\item $k=1$のとき$h_1(t)\equiv u$、$k\ge2$のとき$h_k(t)$は$t>0$で狭義単調増加であり、$\lim_{t\to\infty} h_k(t)=u$である。
+\item $k\ge2$のとき、両対数の局所的な傾き$s_k(t)=\dd\log h_k(t)/\dd\log t$は
+\begin{equation}
+s_k(t) = \frac{\sum_{j=0}^{k-2}(k-1-j)\,x^j/j!}{\sum_{j=0}^{k-1} x^j/j!} = (k-1) - x\,\frac{Q_{k-1}(x)}{Q_k(x)} \label{eq:02-erlang-slope}
+\end{equation}
+と書け、$t>0$で狭義単調減少であり、$\lim_{t\downarrow0}s_k(t)=k-1$、$\lim_{t\to\infty}s_k(t)=0$である。
+\end{enumerate}
+\end{teiri}
+
+\begin{proof}
+(a) $k=1$は(H3)より$f_1(t)=ue^{-ut}$、$S_1(t)=e^{-ut}$で成立する。$k$で$f_k(t)=ue^{-ut}(ut)^{k-1}/(k-1)!$、$S_k(t)=e^{-ut}Q_k(ut)$が成り立つと仮定すると、たたみ込みにより
+\[
+f_{k+1}(t) = \int_0^t ue^{-us}\frac{(us)^{k-1}}{(k-1)!}\,ue^{-u(t-s)}\,\dd s = ue^{-ut}\int_0^t u\frac{(us)^{k-1}}{(k-1)!}\,\dd s = ue^{-ut}\frac{(ut)^k}{k!}.
+\]
+また$S_{k+1}(t)$を調べるため、$g(t)=e^{-ut}Q_{k+1}(ut)$とおくと$g(0)=1$かつ
+\[
+g'(t) = -ue^{-ut}Q_{k+1}(ut) + ue^{-ut}Q_k(ut) = -ue^{-ut}\frac{(ut)^k}{k!} = -f_{k+1}(t)
+\]
+である（$Q_{k+1}'(x)=\sum_{j=1}^k x^{j-1}/(j-1)!=Q_k(x)$）。よって$S_{k+1}(t)=1-F_{k+1}(t)=g(t)=e^{-ut}Q_{k+1}(ut)$である。$h_k=f_k/S_k$から\cref{eq:02-erlang-h}を得る。
+
+(b) $k=1$は明らか。$k\ge2$、$x=ut>0$のとき、逆数をとって$m=k-1-j$と置き換えると
+\[
+\frac{u}{h_k(t)} = \frac{Q_k(x)}{x^{k-1}/(k-1)!} = 1 + \sum_{m=1}^{k-1}\frac{(k-1)!}{(k-1-m)!}\,x^{-m}.
+\]
+$m\ge1$の各項は正かつ$x>0$で狭義単調減少で、$x\to\infty$で$0$に収束する。(H2)より$u>0$だから$h_k(t)$は$t>0$で狭義単調増加し、$t\to\infty$で$u$へ収束する。
+
+(c) $k\ge2$、$x=ut>0$に対し$\log h_k(t)=\log\bigl(u/(k-1)!\bigr)+(k-1)\log x-\log Q_k(x)$。$\dd\log t=\dd\log x$なので、連鎖律と$Q_k'(x)=Q_{k-1}(x)$より
+\[
+s_k(t) = x\frac{\dd\log h_k}{\dd x} = (k-1) - x\frac{Q_{k-1}(x)}{Q_k(x)}.
+\]
+さらに$xQ_{k-1}(x)=\sum_{j=1}^{k-1} j\,x^j/j!=\sum_{j=0}^{k-1} j\,x^j/j!$だから、通分すると\cref{eq:02-erlang-slope}の最初の形を得る。極限は分子・分母の$x\downarrow0$（定数項$(k-1)/1$）と$x\to\infty$（分子の次数$k-2$、分母の次数$k-1$）からただちに出る。
+
+狭義単調減少性を示すため、$\{0,1,\dots,k-1\}$上の離散確率変数$M_x$を$\Prob(M_x=j)=\frac{x^j/j!}{Q_k(x)}$（切断ポアソン分布）と定める。すると$xQ_{k-1}(x)/Q_k(x)=\E[M_x]$であり、微分すると
+\[
+\frac{\dd}{\dd x}\E[M_x] = \frac{\bigl(\sum_{j=0}^{k-1}j^2 x^{j-1}/j!\bigr)Q_k(x) - \bigl(\sum_{j=0}^{k-1}j x^j/j!\bigr)Q_{k-1}(x)}{Q_k(x)^2} = \frac{\E[M_x^2]-(\E[M_x])^2}{x} = \frac{\Var(M_x)}{x}.
+\]
+（$j=0$の項は$0$であり、$Q_{k-1}(x)=\frac{1}{x}\sum_{j=0}^{k-1}j x^j/j!$を用いた。）$x>0$かつ$k\ge2$なら$M_x$は$j=0$と$j=1$の双方に正の確率をもつから定数ではなく、$\Var(M_x)>0$である。ゆえに$\dd s_k/\dd x=-\Var(M_x)/x<0$となり、$s_k(t)$は$t>0$で狭義単調減少である。
+\end{proof}
+
+組織ハザード$h_{\mathrm{org}}(t)=Nh_k(t)$では$\log h_{\mathrm{org}}=\log N+\log h_k$なので、両対数の局所的な傾きは$s_k(t)$そのものである。\cref{fig:02-erlang}に$k=2,4,6$の場合の$h_k(t)/u$と$s_k(t)$を示す。$k$が大きいほど低年齢の傾きは$k-1$に近いが、$ut=1$の付近ですでに$k-1$よりかなり下がっている（たとえば$k=5,ut=1$では$Q_5(1)=65/24$、分子は$49/6=196/24$で$s_5=196/65\approx3.015$と、約$1$も低い）。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=76mm,height=48mm,
+  xmin=0,xmax=10,ymin=0,ymax=1.08,
+  xlabel={無次元時間 $x = ut$},ylabel={正規化ハザード $h_k(t)/u$},
+  legend style={font=\scriptsize,draw=none,fill=white,fill opacity=0.9,at={(0.97,0.05)},anchor=south east},
+  tick label style={font=\scriptsize},label style={font=\small},
+  title={\small (a) ハザードの頭打ち（上限 $1$）},
+  grid=major,grid style={black!10}
+]
+\addplot[bkred,thick,dashed,domain=0:10,samples=80]{x/(1+x)};
+\addplot[bkblue,thick,domain=0:10,samples=80]{(x^3/6)/(1+x+x^2/2+x^3/6)};
+\addplot[bkgreen,thick,dash dot,domain=0:10,samples=80]{(x^5/120)/(1+x+x^2/2+x^3/6+x^4/24+x^5/120)};
+\addplot[bkgray,dotted,domain=0:10]{1};
+\legend{$k=2$,$k=4$,$k=6$}
+\end{axis}
+\end{tikzpicture}\hfill
+\begin{tikzpicture}
+\begin{axis}[
+  width=76mm,height=48mm,
+  xmin=0,xmax=10,ymin=0,ymax=5.3,
+  xlabel={無次元時間 $x = ut$},ylabel={局所的な傾き $s_k(t)$},
+  legend style={font=\scriptsize,draw=none,fill=white,fill opacity=0.9,at={(0.97,0.96)},anchor=north east},
+  tick label style={font=\scriptsize},label style={font=\small},
+  title={\small (b) 両対数の局所的な傾き（$k-1\to0$）},
+  grid=major,grid style={black!10}
+]
+\addplot[bkred,thick,dashed,domain=0:10,samples=80]{1/(1+x)};
+\addplot[bkblue,thick,domain=0:10,samples=80]{(3+2*x+0.5*x^2)/(1+x+x^2/2+x^3/6)};
+\addplot[bkgreen,thick,dash dot,domain=0:10,samples=80]{(5+4*x+1.5*x^2+x^3/3+x^4/24)/(1+x+x^2/2+x^3/6+x^4/24+x^5/120)};
+\legend{$k=2$,$k=4$,$k=6$}
+\end{axis}
+\end{tikzpicture}
+\caption{アーラン分布（等率$k$段階モデル）のハザードと局所的な傾き。クローン拡大も個人差もなくても、$x=ut$が増えると傾きは$k-1$から$0$へ単調に下がり、ハザードは$u$へ頭打ちになる。}\label{fig:02-erlang}
+\end{figure}
+
+次に、率が異なる場合として$k=2$の閉じた式を導く。
+
+\begin{meidai}[率が異なる2段階モデルのハザードと極限]\label{prop:02-k2diff}\Shoumei\
+\textbf{仮定}\quad (H1) $u_1,u_2>0$かつ$u_1\ne u_2$。(H2) $X_1\sim\Ex(u_1)$、$X_2\sim\Ex(u_2)$は独立、$T=X_1+X_2$。
+
+\noindent\textbf{主張}\quad 全$t\ge0$に対して
+\begin{equation}
+S_2(t) = \frac{u_2 e^{-u_1 t} - u_1 e^{-u_2 t}}{u_2 - u_1},\qquad
+h_2(t) = \frac{u_1 u_2\bigl(e^{-u_1 t} - e^{-u_2 t}\bigr)}{u_2 e^{-u_1 t} - u_1 e^{-u_2 t}} \label{eq:02-k2diff}
+\end{equation}
+であり、$\lim_{t\to\infty}h_2(t)=\min(u_1,u_2)$となる。
+\end{meidai}
+
+\begin{proof}
+(H2)よりたたみ込みから、$t\ge0$で
+\[
+f_2(t) = \int_0^t u_1 e^{-u_1 s}\,u_2 e^{-u_2(t-s)}\,\dd s = u_1 u_2 e^{-u_2 t}\int_0^t e^{(u_2-u_1)s}\,\dd s = \frac{u_1 u_2}{u_2-u_1}\bigl(e^{-u_1 t}-e^{-u_2 t}\bigr)
+\]
+である（(H1)の$u_1\ne u_2$により0割りを避ける）。$[t,\infty)$で積分すると（(H1)の$u_1,u_2>0$により無限遠で$0$）
+\[
+S_2(t) = \frac{u_1 u_2}{u_2-u_1}\left(\frac{e^{-u_1 t}}{u_1}-\frac{e^{-u_2 t}}{u_2}\right) = \frac{u_2 e^{-u_1 t}-u_1 e^{-u_2 t}}{u_2-u_1}
+\]
+を得る。\cref{thm:02-bounds}と同様に$S_2(t)>0$なので、$h_2=f_2/S_2$から\cref{eq:02-k2diff}が従う。式は$(u_1,u_2)$について対称なので、一般性を失わず$u_1<u_2$とおく。分母・分子を$e^{-u_1 t}$で割ると
+\[
+h_2(t) = \frac{u_1 u_2\bigl(1-e^{-(u_2-u_1)t}\bigr)}{u_2 - u_1 e^{-(u_2-u_1)t}} \xrightarrow{\ t\to\infty\ } \frac{u_1 u_2}{u_2} = u_1 = \min(u_1,u_2)
+\]
+である（$u_2-u_1>0$より$e^{-(u_2-u_1)t}\to0$）。
+\end{proof}
+
+$u_1<u_2$なら、遅いほうの段階（律速段階）が長期のハザードの上限を決める。また\cref{eq:02-k2diff}で$u_2\to u_1$とするとロピタルの定理により$u_1^2t/(1+u_1t)$となり、\cref{thm:02-erlang}の$k=2$に一致する（反例として(H1)の$u_1\ne u_2$を外すと\cref{eq:02-k2diff}の分母・分子がともに$0$になる）。
+
+\begin{reidai}[$k=5$の局所的な傾きを手計算で追う]\label{reidai:02-erlang-slope}
+$k=5$のアーラン分布（\cref{thm:02-erlang}）で、$x=ut=1$と$x=2$における局所的な傾き$s_5$を分数で求めよ。
+\end{reidai}
+
+\begin{proof}[解答]
+\cref{eq:02-erlang-slope}より
+\[
+s_5 = \frac{4 + 3x + x^2 + x^3/6}{1 + x + x^2/2 + x^3/6 + x^4/24}.
+\]
+\begin{itemize}[nosep]
+\item $x=1$：分子は$4+3+1+1/6=49/6=196/24$、分母は$1+1+1/2+1/6+1/24=65/24$だから$s_5=196/65\approx3.015$。
+\item $x=2$：分子は$4+6+4+4/3=46/3$、分母は$1+2+2+4/3+2/3=7$だから$s_5=46/21\approx2.190$。
+\end{itemize}
+本来の$k-1=4$と比べると、$ut=1$で約$1$、$ut=2$で約$1.8$も低く出る。
+\end{proof}
+
+\section{2ヒットモデル（クヌードソン）}\label{sec:02-knudson}
+
+小児の眼のがんである\emphx{網膜芽細胞腫}には、生まれつきすべての網膜細胞に1回目の変異（生殖細胞系列の変異）をもっている\emphx{遺伝性}と、もっていない\emphx{非遺伝性}（散発性）がある。クヌードソン\cite{knudson1971}は、遺伝性と非遺伝性の発症年齢分布の違いを、2回の変化（ヒット）を要する模型で説明した（この考え方はのちにがん抑制遺伝子の概念へとつながった）。
+
+\begin{meidai}[2ヒットモデルの未発症割合]\label{prop:02-knudson}\Shoumei\
+\textbf{仮定}\quad 網膜の標的細胞数$N\ge1$は年齢によらず一定とし、各細胞は互いに独立に、同じ率$u_1,u_2>0$の2段階モデル（\cref{def:02-multistage}の$k=2$）に従うとする。遺伝性の個体では全細胞が生まれつき段階$1$にあり（残り1段階、率$u_2$）、非遺伝性の個体では全細胞が段階$0$にある（残り2段階、率$u_1,u_2$）。それぞれまだ発症していない確率（生存関数）を$S_{\mathrm{H}}(t),S_{\mathrm{NH}}(t)$とおく。
+
+\noindent\textbf{主張}\quad $a=Nu_2$、$b=Nu_1u_2/2$とおくと、すべての$t\ge0$に対して
+\begin{equation}
+S_{\mathrm{H}}(t) = e^{-at} \label{eq:02-knud-H}
+\end{equation}
+が厳密に成り立つ。また$u_1u_2t^2/2<1$をみたす$t\ge0$に対して
+\begin{equation}
+\exp\!\left(-\frac{bt^2}{1-u_1u_2t^2/2}\right) \le S_{\mathrm{NH}}(t) \le \exp\!\bigl(-bt^2 e^{-u_{\max}t}\bigr) \label{eq:02-knud-NH}
+\end{equation}
+が成り立つ。したがって$u_{\max}t\ll1$の範囲で$S_{\mathrm{NH}}(t)\approx e^{-bt^2}$である（$t\downarrow0$で$\log S_{\mathrm{NH}}(t)/(-bt^2)\to1$）。
+\end{meidai}
+
+\begin{proof}
+遺伝性では各細胞の待ち時間が$\Ex(u_2)$で生存関数が$e^{-u_2t}$なので、\cref{thm:02-tissue}より$S_{\mathrm{H}}(t)=(e^{-u_2t})^N=e^{-Nu_2t}=e^{-at}$が厳密に成り立つ。
+
+非遺伝性では\cref{thm:02-tissue}より$S_{\mathrm{NH}}(t)=[S_2(t)]^N=\exp(-NH_2(t))$である。\cref{thm:02-bounds}の\cref{eq:02-h-lo}・\cref{eq:02-h-hi}（$k=2$）を$[0,t]$で積分すると、$0\le s\le t$で$e^{-u_{\max}s}\ge e^{-u_{\max}t}$かつ$1-u_1u_2s^2/2\ge 1-u_1u_2t^2/2>0$だから、
+\begin{align*}
+\frac{u_1u_2}{2}t^2 e^{-u_{\max}t}
+  &= u_1u_2 e^{-u_{\max}t}\int_0^t s\,\dd s
+  \le H_2(t) = \int_0^t h_2(s)\,\dd s\\
+  &\le \frac{u_1u_2}{1-u_1u_2t^2/2}\int_0^t s\,\dd s
+  = \frac{u_1u_2 t^2/2}{1-u_1u_2t^2/2}.
+\end{align*}
+両辺に$-N$を掛けて指数をとれば\cref{eq:02-knud-NH}を得る（単調増加関数$\exp$を適用）。
+\end{proof}
+
+なお\cref{eq:02-knud-NH}の指数部は$S_{\mathrm{NH}}(t)$そのものの近似ではなく$\log S_{\mathrm{NH}}(t)$の相対誤差の評価である。$bt^2$が大きくなると$S_{\mathrm{NH}}(t)$は$0$に近づくが、相対誤差$O(u_{\max}t)$自体は小さいままである。
+
+この結果を見て「遺伝性が$e^{-at}$、非遺伝性が$e^{-bt^2}$に従うなら、変化は2回で足りる証拠だ」と読むには、次の5つの仮定がすべて必要である。(1) 標的細胞の数$N$が年齢とともに増減しない（実際には胎児期・幼児期に増殖し、のちに分裂を止める）。(2) 率$u_1,u_2$が年齢によらず一定である。(3) 1回だけ変異した中間細胞が増殖（クローン拡大）しない。(4) 細胞どうしが独立で、個体差もない。(5) 発症の瞬間を遅れなく観測でき、他の原因による死亡もない。とくに(3)を外すと、1回の変化のあとで細胞集団がふくらみ、2回目が起こる機会が大きく増える。次の節ではこの効果を組み込んだモデルを扱う。
+
+\section{2段階クローン拡大モデル}\label{sec:02-tsce}
+
+1回目の変化を受けた\emphx{中間細胞}（前がん細胞）が、死ぬ前に分裂して同じ性質をもつ子細胞を増やすとき、その一族を\emphx{クローン}という。このクローン拡大を取り入れた2段階モデルが、ムールガフカーとヴェンゾン\cite{moolgavkar1979}およびムールガフカーとクヌードソン\cite{moolgavkar1981}によって導入された。両論文の本文は未確認なので、原論文の式番号・表記との対応は保証せず、本節の式はすべて以下の定義から自分で導いたものである。
+
+\begin{teigi}[2段階クローン拡大モデル（TSCE）]\label{def:02-tsce}
+正常細胞は一定数$N\ge1$個あり、全体として率$N\nu>0$（細胞あたり$\nu>0$）の同質なポアソン過程$N_I(t)$に従って中間細胞$I$を1個ずつ生む。各中間細胞は互いに独立に、かつ$N_I$と独立に、次の3つの事象を一定の率で起こす（\textbf{「自分は残る」流儀}）。
+\begin{enumerate}[label=(\roman*),leftmargin=*,nosep]
+\item 率$\alpha\ge0$で分裂し、中間細胞2個になる（$I\to I+I$）。
+\item 率$\beta\ge0$で死亡または分化により消滅する（$I\to\varnothing$）。
+\item 率$\mu\ge0$で、\textbf{自分は中間細胞のまま残り}、悪性細胞$M$を1個生む（$I\to I+M$）。
+\end{enumerate}
+時刻$0$に中間細胞と悪性細胞は$0$個であるとする。組織の発症時刻$T_{\mathrm{org}}$は、最初の悪性細胞が生まれる時刻（生じなければ$\infty$）とする。
+\end{teigi}
+
+図\ref{fig:02-tsce-diagram}に、\cref{def:02-multistage}の逐次モデルと\cref{def:02-tsce}の比較を示す。なお、「悪性化すると中間細胞自身が変わって消える」流儀（$I\to M$）をとっても、最初の悪性細胞が生まれた時点で「悪性細胞が1個も生じていない」事象はすでに破れるため、以下の生存確率$q(t)$の方程式は変わらない（最初の悪性化より後の挙動だけが異なる）。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  node distance=12mm and 15mm,
+  cell/.style={draw=bkblue,fill=bkblue!6,rounded corners=2pt,minimum width=16mm,minimum height=8mm,font=\small},
+  mcell/.style={draw=bkred,fill=bkred!8,rounded corners=2pt,minimum width=16mm,minimum height=8mm,font=\small},
+  arr/.style={-{Stealth[length=2.2mm]},thick}
+]
+% Top: sequential multistage
+\node[cell] (s0) at (0,2.55) {段階 $0$};
+\node[cell] (s1) at (2.8,2.55) {段階 $1$};
+\node[font=\small] (sdots) at (5.4,2.55) {$\cdots$};
+\node[mcell] (sk) at (8.0,2.55) {段階 $k$};
+\draw[arr,bkblue] (s0) -- node[above,font=\scriptsize]{$u_1$} (s1);
+\draw[arr,bkblue] (s1) -- node[above,font=\scriptsize]{$u_2$} (sdots);
+\draw[arr,bkblue] (sdots) -- node[above,font=\scriptsize]{$u_k$} (sk);
+\node[anchor=east,font=\scriptsize\bfseries,text=bkgray] at (-1.15,2.55) {(a) 多段階};
+
+% Bottom: TSCE
+\node[cell] (N) at (0,0) {正常 ($N$個)};
+\node[cell,draw=bkgreen,fill=bkgreen!8] (I) at (3.6,0) {中間 $I$};
+\node[mcell] (M) at (8.0,0) {悪性 $M$};
+\node[font=\scriptsize,text=bkgray] (dead) at (3.6,-1.15) {$\varnothing$（消滅）};
+\draw[arr,bkblue] (N) -- node[above,font=\scriptsize]{率 $N\nu$} (I);
+\draw[arr,bkgreen] (I.120) .. controls (2.9,1.25) and (4.3,1.25) .. node[above,font=\scriptsize]{$\alpha$（$I\to I+I$）} (I.60);
+\draw[arr,bkgray] (I) -- node[right,font=\scriptsize]{$\beta$} (dead);
+\draw[arr,bkred] (I) -- node[above,font=\scriptsize]{$\mu$（$I\to I+M$）} (M);
+\node[anchor=east,font=\scriptsize\bfseries,text=bkgray] at (-1.15,0) {(b) TSCE};
+\end{tikzpicture}
+\caption{(a) 逐次$k$段階モデルと、(b) 2段階クローン拡大モデル（\cref{def:02-tsce}、「自分は残る」流儀）の状態遷移図。}\label{fig:02-tsce-diagram}
+\end{figure}
+
+\subsection{単一クローンの悪性化回避確率とリッカチ方程式}\label{subsec:02-riccati}
+
+時刻$0$に1個の中間細胞から始まるクローンが、区間$[0,t]$の間に悪性細胞を1個も生まない確率を$q(t)$とおく。
+
+\begin{hodai}[単一クローンの回避確率がみたすリッカチ方程式]\label{lem:02-riccati-derive}\Shoumei\
+\textbf{仮定}\quad (H1) \cref{def:02-tsce}の独立性と一定率の指数遷移。(H2) $\alpha,\beta,\mu\ge0$。
+
+\noindent\textbf{主張}\quad $q:[0,\infty)\to[0,1]$は$C^1$級であり、リッカチ型常微分方程式
+\begin{equation}
+q'(t) = \beta + \alpha q(t)^2 - (\alpha+\beta+\mu)q(t),\qquad q(0) = 1 \label{eq:02-riccati}
+\end{equation}
+のただ1つの解である。また全$t\ge0$で$[0,1]$にとどまる。
+\end{hodai}
+
+\begin{proof}
+$\Lambda=\alpha+\beta+\mu$とする。$\Lambda=0$なら事象が起きず$q(t)\equiv1$で\cref{eq:02-riccati}の唯一解である。以下$\Lambda>0$とする。
+
+\emph{爆発しないこと}：中間細胞の数は、$\mu=0$とした出生死滅過程（寿命率$\alpha+\beta$、子の数の平均は$2\alpha/(\alpha+\beta)<\infty$）で上から抑えられる。$\alpha+\beta>0$ならMB2定理3.8（(F4)）より有限時間内に生まれる中間細胞はa.s.有限個であり、$\alpha+\beta=0$なら最初の1個のままである。ゆえに確率はよく定まる。
+
+\emph{積分方程式の導出}：時刻$0$の中間細胞が最初に起こす事象の時刻を$\tau\sim\Ex(\Lambda)$とする（独立な3つの指数時間の最小値）。$q(t)$は「$[0,t]$で悪性細胞が0個」の確率であり、$t=0$では$q(0)=1$（連続時間過程は右連続かつ$\tau>0$ a.s.）。$\tau>t$（確率$e^{-\Lambda t}$）なら事象は起きず回避確率は$1$である。$\tau=s\in(0,t]$のとき（密度$\Lambda e^{-\Lambda s}$）、(H1)の独立性・無記憶性より、
+\begin{itemize}[nosep]
+\item 確率$\beta/\Lambda$で消滅し、以降の回避確率は$1$。
+\item 確率$\alpha/\Lambda$で独立な中間細胞2個になり、残り時間$t-s$での回避確率は$q(t-s)^2$。
+\item 確率$\mu/\Lambda$で悪性細胞が1個生まれ、回避確率は$0$。
+\end{itemize}
+全確率の法則（条件付け）より、すべての$t\ge0$で
+\[
+q(t) = e^{-\Lambda t} + \int_0^t e^{-\Lambda s}\bigl[\beta + \alpha q(t-s)^2\bigr]\,\dd s
+\]
+が成り立つ。$r=t-s$と変数変換すると
+\begin{equation}
+q(t) = e^{-\Lambda t}\left(1 + \int_0^t e^{\Lambda r}\bigl[\beta + \alpha q(r)^2\bigr]\,\dd r\right). \label{eq:02-riccati-int}
+\end{equation}
+$q$は非増加かつ有界（$0\le q\le1$）なので可測・有界であり、\cref{eq:02-riccati-int}の積分は$t$について連続である。よって$q$は$[0,\infty)$で連続となり、再び被積分関数が連続となるから微積分学の基本定理により$q$は$C^1$級である。\cref{eq:02-riccati-int}を微分すると
+\[
+q'(t) = -\Lambda q(t) + \beta + \alpha q(t)^2 = \beta + \alpha q(t)^2 - (\alpha+\beta+\mu)q(t).
+\]
+右辺は$q$の多項式（局所リプシッツ）なので、M5定理3.9（(F2)）より初期値$q(0)=1$の解はただ1つである。また$q(t)\in[0,1]$にとどまることと合わせて、M5系3.14により$[0,\infty)$全体で存在する（M5例3.25と同じ比較の考え方）。
+\end{proof}
+
+MB2定理3.8(b)（(F4)）と比べると、\cref{eq:02-riccati}は率$\Lambda$、$f(s)=\frac{\beta}{\Lambda}+\frac{\alpha}{\Lambda}s^2$（確率$\mu/\Lambda$で「$0$に吸収されない悪性化状態」へ失われるので定数項に$\mu$を入れない）の後ろ向き方程式にほかならない。
+
+\subsection{組織の生存関数・ハザードと閉じた解}\label{subsec:02-tsce-sol}
+
+\begin{teiri}[TSCEモデルの組織の生存関数とハザード]\label{thm:02-tsce-haz}\Shoumei\
+\textbf{仮定}\quad \cref{def:02-tsce}および\cref{lem:02-riccati-derive}の(H1)(H2)に加え、(H3) $N\nu>0$とする。
+
+\noindent\textbf{主張}\quad すべての$t\ge0$に対して、組織の生存関数とハザードは厳密に
+\begin{equation}
+S_{\mathrm{TSCE}}(t) = \exp\!\left(-N\nu\int_0^t\bigl(1-q(u)\bigr)\,\dd u\right),\qquad h_{\mathrm{TSCE}}(t) = N\nu\bigl(1-q(t)\bigr) \label{eq:02-tsce-haz}
+\end{equation}
+である。
+\end{teiri}
+
+\begin{proof}
+時刻$s\in[0,t]$に生まれた中間細胞のクローンが時刻$t$までに悪性細胞を生む確率は$1-q(t-s)$であり、到着時刻$s$に依存する。そのため、確率が時刻によらない間引きの定理（PR3定理6.7(b)、(F3)）はそのままは使えない（PR3反例6.8）。ここでは$N_I(t)$の値で条件付けて直接計算する。
+
+$t=0$では$S_{\mathrm{TSCE}}(0)=1$で成り立つ。$t>0$とし、$N_I(t)=n$（$n\ge0$）を与える。(F3)のポアソン過程の順序統計量の性質により、順序をつけない到着時刻$U_1,\dots,U_n$は$\Unif(0,t)$に従う独立同分布の確率変数と同分布である。(H1)により各クローンは互いに独立かつ到着時刻と独立に発展し、到着時刻$U_j$のクローンが$[0,t]$で悪性細胞を生まない確率は$q(t-U_j)$である。$q$は連続なので可測であり、
+\[
+\Prob(T_{\mathrm{org}}>t \mid N_I(t)=n) = \E\!\left[\prod_{j=1}^n q(t-U_j)\right] = \left(\frac{1}{t}\int_0^t q(t-s)\,\dd s\right)^n = \left(1 - \frac{1}{t}\int_0^t\bigl(1-q(u)\bigr)\,\dd u\right)^n
+\]
+を得る（$n=0$のとき空積は$1$、$u=t-s$と変数変換した）。$N_I(t)\sim\Po(N\nu t)$で重み付けして和をとれば、指数級数より
+\[
+S_{\mathrm{TSCE}}(t) = \sum_{n=0}^\infty e^{-N\nu t}\frac{(N\nu t)^n}{n!}\left(1 - \frac{1}{t}\int_0^t\bigl(1-q(u)\bigr)\,\dd u\right)^n = \exp\!\left(-N\nu\int_0^t\bigl(1-q(u)\bigr)\,\dd u\right).
+\]
+（同じ式はPR3定理6.30のラプラス汎関数からも得られる。）\cref{lem:02-riccati-derive}より$q$は連続なので、微積分学の基本定理から$H_{\mathrm{TSCE}}(t)=-\log S_{\mathrm{TSCE}}(t)=N\nu\int_0^t(1-q(u))\,\dd u$は$C^1$級であり、微分して$h_{\mathrm{TSCE}}(t)=N\nu(1-q(t))$を得る。
+\end{proof}
+
+\begin{teiri}[リッカチ方程式の閉じた解とTSCEハザードの挙動]\label{thm:02-tsce-closed}\Shoumei\
+\textbf{仮定}\quad \cref{thm:02-tsce-haz}の(H1)〜(H3)に加え、(H4) $\alpha>0$、(H5) $\mu>0$とする（$\beta\ge0$は許す）。$\delta_{\mathrm{net}}=\alpha-\beta-\mu$、$\kappa=\sqrt{\delta_{\mathrm{net}}^2+4\alpha\mu}>0$とおく。
+
+\noindent\textbf{主張}
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item すべての$t\ge0$に対して、$h_{\mathrm{TSCE}}(t)=N\nu(1-q(t))$は
+\begin{equation}
+h_{\mathrm{TSCE}}(t) = \frac{2N\nu\mu\bigl(1-e^{-\kappa t}\bigr)}{(\kappa-\delta_{\mathrm{net}}) + (\kappa+\delta_{\mathrm{net}})e^{-\kappa t}} \label{eq:02-tsce-closed}
+\end{equation}
+と表せる。
+\item $h_{\mathrm{TSCE}}(t)$は$t\ge0$で狭義単調増加であり、
+\[
+\lim_{t\downarrow0}\frac{h_{\mathrm{TSCE}}(t)}{t} = N\nu\mu,\qquad \lim_{t\to\infty} h_{\mathrm{TSCE}}(t) = N\nu\,\frac{\kappa+\delta_{\mathrm{net}}}{2\alpha} < \infty.
+\]
+\item $\alpha>\beta$かつ$\mu\ll g:=\alpha-\beta$のとき、$g^{-1}\ll t$かつ$(\alpha\mu/g^2)e^{gt}\ll1$の中間領域で
+\begin{equation}
+h_{\mathrm{TSCE}}(t) \approx \frac{N\nu\mu}{g}\,e^{gt} \label{eq:02-tsce-exp}
+\end{equation}
+という指数増大期が現れる（この範囲の局所的な傾きは約$gt$になり、$1$を大きく超え得る）。
+\end{enumerate}
+\end{teiri}
+
+\begin{proof}
+(a) $P(q)=\alpha q^2-(\alpha+\beta+\mu)q+\beta$とおく。(H4)より2次式であり、判別式は
+\[
+(\alpha+\beta+\mu)^2 - 4\alpha\beta = (\alpha-\beta-\mu)^2 + 4\alpha\mu = \kappa^2 > 0
+\]
+である（(H4)(H5)より$4\alpha\mu>0$）。よって$P(q)=\alpha(q-r_1)(q-r_2)$と相異なる2実根
+\[
+r_1 = \frac{\alpha+\beta+\mu-\kappa}{2\alpha},\qquad r_2 = \frac{\alpha+\beta+\mu+\kappa}{2\alpha}
+\]
+に因数分解できる。$P(0)=\beta\ge0$、$P(1)=-\mu<0$（(H5)）、$\alpha>0$より$0\le r_1<1<r_2$が成り立つ。とくに$q\equiv r_1$は\cref{eq:02-riccati}の定数解だから、一意性（\cref{lem:02-riccati-derive}）により初期値$q(0)=1>r_1$の解は全$t\ge0$で$r_1<q(t)\le1<r_2$にとどまる。よって$(q-r_1)(r_2-q)>0$で割れ、部分分数分解より
+\[
+\frac{\dd}{\dd t}\log\frac{q-r_1}{r_2-q} = \frac{r_2-r_1}{(q-r_1)(r_2-q)}\,q' = -\alpha(r_2-r_1) = -\kappa.
+\]
+$[0,t]$で積分し$q(0)=1$を入れると、$A:=1-r_1=(\kappa+\delta_{\mathrm{net}})/(2\alpha)>0$、$B:=r_2-1=(\kappa-\delta_{\mathrm{net}})/(2\alpha)>0$とおいて
+\[
+\frac{q(t)-r_1}{r_2-q(t)} = \frac{A}{B}\,e^{-\kappa t}.
+\]
+これを$q(t)$について解くと$q(t)=(r_1B+r_2Ae^{-\kappa t})/(B+Ae^{-\kappa t})$であり、$1-r_1=A$、$r_2-1=B$、$AB=-P(1)/\alpha=\mu/\alpha$（解と係数の関係）を用いれば
+\[
+1-q(t) = \frac{AB\bigl(1-e^{-\kappa t}\bigr)}{B+Ae^{-\kappa t}} = \frac{\mu}{\alpha}\cdot\frac{1-e^{-\kappa t}}{B+Ae^{-\kappa t}} = \frac{2\mu\bigl(1-e^{-\kappa t}\bigr)}{(\kappa-\delta_{\mathrm{net}})+(\kappa+\delta_{\mathrm{net}})e^{-\kappa t}}.
+\]
+これに$N\nu$を掛ければ\cref{eq:02-tsce-closed}を得る（分母は$B,A>0$より常に正である）。
+
+(b) $r_1<q(t)<r_2$より$q'(t)=\alpha(q(t)-r_1)(q(t)-r_2)<0$なので、$h_{\mathrm{TSCE}}'(t)=-N\nu q'(t)>0$で狭義単調増加である。$t\downarrow0$では$1-e^{-\kappa t}\sim\kappa t$、分母$\to(\kappa-\delta_{\mathrm{net}})+(\kappa+\delta_{\mathrm{net}})=2\kappa$より$h_{\mathrm{TSCE}}(t)/t\to N\nu\mu$。$t\to\infty$では$\kappa>0$より$e^{-\kappa t}\to0$で、
+\[
+\lim_{t\to\infty} h_{\mathrm{TSCE}}(t) = \frac{2N\nu\mu}{\kappa-\delta_{\mathrm{net}}} = \frac{2N\nu\mu(\kappa+\delta_{\mathrm{net}})}{\kappa^2-\delta_{\mathrm{net}}^2} = N\nu\,\frac{\kappa+\delta_{\mathrm{net}}}{2\alpha}
+\]
+（$\kappa^2-\delta_{\mathrm{net}}^2=4\alpha\mu$を使った）。
+
+(c) $\alpha>\beta$で$g=\alpha-\beta>0$、$\mu\ll g$とする。$\delta_{\mathrm{net}}=g-\mu=g(1-\mu/g)$、$\kappa=g\sqrt{(1-\mu/g)^2+4\alpha\mu/g^2}\approx g+\frac{2\alpha\mu}{g}$（$\sqrt{1+\varepsilon}=1+\varepsilon/2+O(\varepsilon^2)$を$\varepsilon=\frac{4\alpha\mu-2g\mu+\mu^2}{g^2}$に当てはめた主要項）。よって$\kappa-\delta_{\mathrm{net}}\approx 2\alpha\mu/g$、$\kappa+\delta_{\mathrm{net}}\approx 2g$である。これを\cref{eq:02-tsce-closed}の分母に入れ、分子・分母に$e^{\kappa t}$を掛けると
+\[
+h_{\mathrm{TSCE}}(t) \approx \frac{N\nu\mu(e^{gt}-1)}{g + (\alpha\mu/g)e^{gt}}.
+\]
+$gt\gg1$かつ$(\alpha\mu/g^2)e^{gt}\ll1$の範囲では、分子の$-1$と分母の第2項が小さく、\cref{eq:02-tsce-exp}を得る。$\log h_{\mathrm{TSCE}}(t)\approx \text{定数}+gt$を$\log t$で微分すれば局所的な傾きは約$gt$である。
+\end{proof}
+
+\noindent\textbf{仮定(H4)(H5)の必要性（反例）}\quad (H4)だけを外し$\alpha=0$（$\beta,\mu>0$）とすると、\cref{eq:02-riccati}は線形になり$h_{\mathrm{TSCE}}(t)=\frac{N\nu\mu}{\beta+\mu}(1-e^{-(\beta+\mu)t})$（\cref{enshu:02-B4}）であって、\cref{eq:02-tsce-closed}の分母$2\alpha$による極限表現はそのままは使えない（ただし$\alpha\downarrow0$の極限は一致する）。(H5)だけを外し$\mu=0$（$\alpha>0,\beta\ge0$）とすると、$q(t)\equiv1$・$h_{\mathrm{TSCE}}(t)\equiv0$であり、狭義単調増加性が失われる。また\cref{eq:02-tsce-closed}は5個の母数$(N,\nu,\alpha,\beta,\mu)$のうち$(N\nu\mu,\,\delta_{\mathrm{net}},\,\kappa)$の3つの組だけで決まるため、発生率曲線だけからは全母数は識別できない（\cref{enshu:02-C1}）。
+
+\section{集団の異質性：ガンマフレイルティ}\label{sec:02-frailty}
+
+ここまではすべての個体が同じハザード$h(t)$をもつと仮定してきた。しかし現実の集団には、遺伝的素因や曝露の違いなどにより、もともと発症しやすい人と発症しにくい人が混ざっている。観察できない個体ごとの倍率$Z$を\emphx{フレイルティ}（frailty）と呼ぶ\cite{vaupel1979}。PR3例6.26では定数ハザードの計数過程に対するガンマフレイルティを扱っているが、一般の累積ハザード$H(t)$に対する生存時間の式をここで証明しよう。
+
+\begin{teiri}[ガンマフレイルティ下の集団ハザード]\label{thm:02-frailty}\Shoumei\
+\textbf{仮定}\quad (H1) $Z$は形状$1/\theta$、率$1/\theta$（$\theta>0$）のガンマ分布に従う（密度$g_\theta(z)=\frac{\theta^{-1/\theta}}{\Gamma(1/\theta)}z^{1/\theta-1}e^{-z/\theta}$、$z>0$。平均$1$、分散$\theta$）。(H2) 基準ハザード$h:[0,\infty)\to[0,\infty)$は連続で、$H(t)=\int_0^t h(s)\,\dd s<\infty$（全$t\ge0$）。(H3) $Z=z$を与えたときの生存時間は$\Prob(T>t\mid Z=z)=e^{-zH(t)}$に従う。
+
+\noindent\textbf{主張}\quad すべての$t\ge0$に対して、集団の生存関数$S_{\mathrm{pop}}(t)=\Prob(T>t)$と集団ハザード$h_{\mathrm{pop}}(t)=-S_{\mathrm{pop}}'(t)/S_{\mathrm{pop}}(t)$は
+\begin{equation}
+S_{\mathrm{pop}}(t) = \bigl(1+\theta H(t)\bigr)^{-1/\theta},\qquad h_{\mathrm{pop}}(t) = \frac{h(t)}{1+\theta H(t)} \label{eq:02-frailty}
+\end{equation}
+である。さらに生存者$T>t$に条件付けた$Z$の分布は形状$1/\theta$、率$1/\theta+H(t)$のガンマ分布であり、$\E[Z\mid T>t]=\frac{1}{1+\theta H(t)}$、ゆえに$h_{\mathrm{pop}}(t)=h(t)\,\E[Z\mid T>t]$が成り立つ。
+\end{teiri}
+
+\begin{proof}
+(H1)(H3)と全確率の法則より、すべての$t\ge0$で
+\[
+S_{\mathrm{pop}}(t) = \E\!\left[e^{-ZH(t)}\right] = \frac{\theta^{-1/\theta}}{\Gamma(1/\theta)}\int_0^\infty z^{1/\theta-1}\exp\!\left(-\left(\frac{1}{\theta}+H(t)\right)z\right)\dd z.
+\]
+(H2)より$H(t)\ge0$かつ$\theta>0$なので$c(t):=1/\theta+H(t)>0$であり、積分は収束する。変数変換$y=c(t)z$を行うと
+\[
+S_{\mathrm{pop}}(t) = \frac{\theta^{-1/\theta}}{\Gamma(1/\theta)}\cdot\frac{\Gamma(1/\theta)}{c(t)^{1/\theta}} = \bigl(\theta c(t)\bigr)^{-1/\theta} = \bigl(1+\theta H(t)\bigr)^{-1/\theta}.
+\]
+$1+\theta H(t)\ge1>0$であり、(H2)より$H$は$C^1$級（$H'=h$）だから、連鎖律により
+\[
+h_{\mathrm{pop}}(t) = -\frac{\dd}{\dd t}\log S_{\mathrm{pop}}(t) = \frac{1}{\theta}\cdot\frac{\theta H'(t)}{1+\theta H(t)} = \frac{h(t)}{1+\theta H(t)}.
+\]
+また事象$\{T>t\}$の条件付き密度は、ベイズの定理より
+\[
+p_{Z\mid T>t}(z) = \frac{e^{-zH(t)}g_\theta(z)}{S_{\mathrm{pop}}(t)} = \frac{c(t)^{1/\theta}}{\Gamma(1/\theta)}\,z^{1/\theta-1}e^{-c(t)z}\qquad (z>0)
+\]
+となって形状$1/\theta$、率$c(t)=1/\theta+H(t)$のガンマ分布である。その平均は$(1/\theta)/c(t)=1/(1+\theta H(t))$なので、$h_{\mathrm{pop}}(t)=h(t)\,\E[Z\mid T>t]$を得る（有限値の$Z$におけるSV1命題3.7の連続版に当たる）。
+\end{proof}
+
+なお$\theta\downarrow0$の極限では$S_{\mathrm{pop}}(t)\to e^{-H(t)}$、$h_{\mathrm{pop}}(t)\to h(t)$と異質性のないモデルに戻る。逆に$\theta>0$では、発症しやすい（$Z$が大きい）個体が若いうちに先に発症して集団から抜け落ちるため、高齢の生存者の平均フレイルティ$\E[Z\mid T>t]=(1+\theta H(t))^{-1}$が単調に下がっていく（選択効果）。
+
+とくに基準ハザードがアーミテージ・ドール型$h(t)=ct^{k-1}$（$c>0$、$k\ge2$、$H(t)=ct^k/k$）のとき、\cref{eq:02-frailty}は
+\[
+h_{\mathrm{pop}}(t) = \frac{ct^{k-1}}{1+\theta c t^k/k}
+\]
+となる。局所的な傾きは
+\begin{equation}
+s_{\mathrm{pop}}(t) = (k-1) - \frac{k\theta H(t)}{1+\theta H(t)} \label{eq:02-frailty-slope}
+\end{equation}
+であり、$t_*=\bigl(k(k-1)/(\theta c)\bigr)^{1/k}$で唯一の極大（$s_{\mathrm{pop}}(t_*)=0$）をとり、その後$t\to\infty$で$s_{\mathrm{pop}}(t)\to-1$となって$h_{\mathrm{pop}}(t)\to0$へ低下する。
+
+\begin{hanrei}[ガンマ分布の仮定(H1)だけを外す]\label{cex:02-frailty-gamma}
+$\Prob(Z=0)=\Prob(Z=2)=1/2$とおく。平均は$1$、分散は$\theta=1$で、(H2)(H3)と「平均$1$・分散$\theta$」は保たれ、ガンマ分布であることだけが外れる。このとき$S_{\mathrm{pop}}(t)=\frac{1}{2}(1+e^{-2H(t)})$なので、
+\[
+h_{\mathrm{pop}}(t) = h(t)\,\frac{2e^{-2H(t)}}{1+e^{-2H(t)}}.
+\]
+$H(t)=1$では$h_{\mathrm{pop}}(t)/h(t)=2e^{-2}/(1+e^{-2})\approx0.238$となり、\cref{eq:02-frailty}の値$1/(1+1)=0.500$とは大きく異なる。
+\end{hanrei}
+
+\begin{pointbox}[高齢での頭打ちは機構を決めない]
+年齢別発生率の曲線が高齢で頭打ちになったり下がったりする現象は、(i) 多段階モデルの$u_{\max}t\ll1$の破れ（\cref{thm:02-erlang}）、(ii) 2段階クローン拡大モデルの飽和（\cref{thm:02-tsce-closed}）、(iii) 集団の異質性による選択効果（\cref{thm:02-frailty}）のいずれでも生じる。発生率の曲線1本だけからは、これらを原理的に区別できない。
+\end{pointbox}
+
+\section{反例と注意：4つの落とし穴}\label{sec:02-caution}
+
+ここまでで得た定理の仮定を1つずつ外すと、疫学や生物学の解釈でよく見られる次の4つの落とし穴が現れる。
+
+\begin{hanrei}[両対数の傾き$+1$を段階の数と同一視できない]\label{cex:02-slope-trap}
+いずれも「$u_{\max}t\ll1$・クローン拡大なし・異質性なし」という条件のうち1つだけを外した具体例（説明用の値）である。
+\begin{enumerate}[label=(\arabic*),leftmargin=*]
+\item \textbf{近似の破れ}（\cref{thm:02-erlang}、$u_{\max}t\ll1$を外す）：$k=5$、$u=0.05\,\text{年}^{-1}$では、$t=20$（$ut=1$）で局所的な傾きは$s_5=196/65\approx3.015$、$t=40$（$ut=2$）では$s_5=46/21\approx2.190$となる。$\text{傾き}+1$と読むと、それぞれ約$4.0$回・約$3.2$回と真の$5$回より小さく見積もってしまう。
+\item \textbf{クローン拡大}（\cref{thm:02-tsce-closed}、クローン拡大なしを外す）：段階が$k=2$しかないTSCEで$N\nu=0.01\,\text{年}^{-1}$、$\alpha=1.0$、$\beta=0.8$、$\mu=10^{-4}\,\text{年}^{-1}$とおくと、$t=15$で局所的な傾きは約$3.02$、$t=20$で約$3.60$になる（$\text{傾き}+1\approx4.6$と、5段階に見える）。その後$t=50$では飽和に近づき傾きは約$0.17$へ急低下する。
+\item \textbf{集団の異質性}（\cref{thm:02-frailty}、異質性なしを外す）：基準ハザード$h(t)=10^{-6}t^4$（$k=5$）に$\theta=50$のガンマフレイルティを重ねると、$t_*=(20/(5\times10^{-5}))^{1/5}\approx13.2$で極大となり、$t=10$で傾き$1.50$、$t=20$で$-0.85$、$t=40$で$-1.00$に近い値になる。
+\end{enumerate}
+\end{hanrei}
+
+\begin{chuui}[横断的な年齢別発生率と出生コホートのハザード]\label{chuui:02-cohort}
+外した仮定は「時代を通じて発症率が変わらないこと」である。ある1つの暦年における年齢別の発生率を並べた横断的な曲線は、異なる生まれ年（出生コホート）の集団を横に並べたものである。喫煙率や生活環境が世代ごとに変わっていれば、横断曲線の形は同じ出生コホートを縦に追跡したハザード（SV1の観察ハザード、MS1の横断と縦断の区別）とは一致しない。
+\end{chuui}
+
+\begin{chuui}[競合リスクの存在]\label{chuui:02-competing}
+外した仮定は「他の原因による死亡や打ち切りがないこと」である。実際にはがんを発症する前に心臓病などで死亡する人がいるため、観測されるがん発生率はSV3定義1.1・定理1.2（(F6)）における原因別ハザードであって、潜在的な発症時刻$T$そのものの周辺ハザードとは限らない。他原因と発症時刻の独立性を仮定しない限り、潜在分布は観測データから識別できない（SV3系1.19）。
+\end{chuui}
+
+\begin{chuui}[組織の細胞数$N$と種間比較]\label{chuui:02-peto}
+外した仮定は「臓器や生物種が違っても段階数$k$や遷移率$u_i$が同じであること」である。\cref{thm:02-tissue}と\cref{cor:02-ad}は$I(t)\propto N$を予測するが、体の大きさ（細胞数）がはるかに大きい動物種でがんの発生率が比例して高いとは観察されていないという指摘があり、ピートの逆説と呼ばれる\cite{peto1977}。
+\end{chuui}
+
+\section{数値実験：等率4段階モデルとフレイルティの影響}\label{sec:02-sim}
+
+この節の実験は、理論の証明の代わりではなく、限られた標本から年齢区間ごとにハザードを推定したときに、理論式（\cref{thm:02-erlang}・\cref{thm:02-frailty}）と「$\text{傾き}+1$」の読み違いがどのように現れるかを確かめるものである。
+
+\textbf{設定（すべて実行前に固定）}\quad 説明用の値として$k=4$、$u=0.05\,\text{年}^{-1}$の等率多段階モデルを$[0,100]$年（$100$年で右側打ち切り、競合死亡なし）で観測する。比較するのは、(i) 異質性なし（$Z\equiv1$、4個の独立な$\Ex(u)$の和で直接生成）、(ii) ガンマフレイルティあり（$Z\sim\Ga(1/\theta,\text{率}\,1/\theta)$、$\theta=2.0$。$E\sim\Ex(1)$を独立に引き、$H_4(T)=E/Z$をニュートン法で解いて生成）の2通りである。乱数は\texttt{SeedSequence(20270201)}から独立な3本のシードを派生し、各シード・各設定で$n=2{,}000{,}000$人（計600万人）を生成した。
+
+年齢区間$m=[a_m,b_m)$ごとの発症数を$D_m$、延べ観察時間（人年）を$Y_m=\sum_{i=1}^n\max(0,\min(T_i,b_m)-a_m)$とし、区分定数ハザード推定量（SV1定理6.11のポアソン尤度に基づく最尤推定量）を
+\[
+\hat h_m = \frac{D_m}{Y_m},\qquad \SE(\hat h_m) = \frac{\sqrt{D_m}}{Y_m},\qquad \SE(\log\hat h_m) = \frac{1}{\sqrt{D_m}}\quad(D_m>0)
+\]
+とおく。窓内の傾き$\hat s$は、区間中点$t_m=(a_m+b_m)/2$に対する$\log\hat h_m$の$\log t_m$への単回帰の傾きとし、各区間の発症数を独立ポアソンとみなして$\Var(\hat s)=\sum_m w_m^2/D_m$（$w_m=(\log t_m-\overline{\log t})/\sum_j(\log t_j-\overline{\log t})^2$）で標準誤差を求めた。
+
+\textbf{事前の合否基準}\quad 若年窓$[2,8)$（幅$2$年、3区間）、中間窓$[20,40)$（幅$5$年、4区間）、高齢窓$[60,100)$（幅$5$年、8区間）を固定し、各シードについて次を判定する（基準は実行前にスクリプト冒頭へ記入し、実行後に変更していない）。
+\begin{itemize}[nosep,leftmargin=1.5em]
+\item \textbf{C1a}：若年窓で(i)(ii)ともに$|\hat s-3.0|\le0.40$。\quad \textbf{C1b}：同窓で厳密な理論区間平均ハザードの傾き$s^{\mathrm{th}}$と$|\hat s-s^{\mathrm{th}}|\le3\,\SE(\hat s)$。
+\item \textbf{C2a}：高齢窓で(i)(ii)ともに$|\hat s-s^{\mathrm{th}}|\le3\,\SE(\hat s)$、平均$|z_m|\le1.5$、最大$|z_m|\le3.5$。\quad \textbf{C2b}：同窓で(i)が$\hat s<3.0$、(ii)が$\hat s<0$。
+\item \textbf{C3（負の対照）}：(ii)で$\hat k=\hat s+1$を当てはめると、高齢窓で$\hat k<1.0$、中間窓で$\hat k<3.0$。
+\item \textbf{C4（区間幅の感度、シード0）}：高齢窓で幅$5$年と幅$2.5$年の$|\hat s|$の差が$0.05$未満。
+\end{itemize}
+
+\begin{table}[htbp]
+\centering\small
+\caption{数値実験の結果（$k=4$、$u=0.05$、$\theta=2.0$、各シード$n=2\times10^6$、括弧内は標準誤差）。理論値は厳密な区間平均ハザード$\bar h_m^{\mathrm{th}}=(S(a_m)-S(b_m))/\int_{a_m}^{b_m}S(t)\,\dd t$から計算した傾き。}\label{tab:02-sim}
+\begin{tabular}{C{12mm}C{24mm}C{24mm}C{24mm}C{24mm}C{24mm}}
+\toprule
+シード & (i) 若年窓 & (i) 高齢窓 & (ii) 若年窓 & (ii) 中間窓 & (ii) 高齢窓 \\
+\midrule
+0 & $2.752\ (0.128)$ & $0.826\ (0.008)$ & $2.671\ (0.126)$ & $1.402\ (0.012)$ & $-0.491\ (0.011)$ \\
+1 & $2.827\ (0.130)$ & $0.827\ (0.008)$ & $2.433\ (0.116)$ & $1.371\ (0.012)$ & $-0.493\ (0.011)$ \\
+2 & $2.642\ (0.124)$ & $0.824\ (0.008)$ & $2.437\ (0.117)$ & $1.388\ (0.012)$ & $-0.505\ (0.011)$ \\
+\midrule
+理論値 & $2.675$ & $0.824$ & $2.674$ & $1.390$ & $-0.501$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{結果と合否}\quad 実行時間は約8.8秒（\texttt{verify/sim\_ch02.py}）。\cref{tab:02-sim}と\cref{fig:02-sim}に示すとおり、\textbf{C1b・C2a・C2b・C3・C4は全3シードで合格}した。一方、\textbf{C1aはシード0で合格したが、シード1と2の(ii)で不合格}だった（$2.433$と$2.437$で、$3.0$からの差がそれぞれ$0.567$と$0.563$）。原因は明確である。$ut\in[0.1,0.4]$という若年窓ですでに厳密な理論傾きが$2.674$と$3.0$より$0.326$低いため、余裕が$0.074$しかなく、標準誤差$\approx0.12$の通常のモンテカルロ揺らぎ（約$-2.0\SE$）で$0.40$を超えたにすぎない（C1bでは全シードで理論値$2.674$に整合している）。
+
+区間幅の感度（C4）では、高齢窓で幅$5$年と$2.5$年の差が(i)で$3.0\times10^{-4}$、(ii)で$1.2\times10^{-4}$であった。また、負の対照（C3）では、(ii)に「$\text{傾き}+1=$段階数」を当てはめると、中間窓$[20,40)$で$\hat k\approx2.37\text{〜}2.40$、高齢窓$[60,100)$では$\hat k\approx0.50\text{〜}0.51$となり、真の$k=4$を大きく過小評価した。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{第1版/figs/fig_ch02_sim.pdf}
+\caption{等率4段階モデル（$u=0.05$）の数値実験結果（3シード計600万人）。(a) 両対数でのハザード推定値と厳密な理論曲線（95\%信頼区間は多くの区間で点より小さい）。(b) 隣接区間の両対数の傾きと理論傾き。フレイルティあり（赤）は高齢窓で負の傾きへ転じる。}\label{fig:02-sim}
+\end{figure}
+
+\noindent\textbf{逆関数法の確認}\quad ニュートン法の検証時に、上限$H_4(100)\approx1.328$を超える試験点$1.5$を含めたため見かけの最大残差が$0.038$と記録されたが、打ち切り範囲$[0,100]$内の全試験点では1回〜2回の反復で残差が$2.3\times10^{-16}$以下（機械精度）に収まっていることを別に確認した。
+
+\section{演習}\label{sec:02-enshu}
+
+問題文には指数・対数の数値近似を載せない。必要な数値計算は、解答で付表を用いて行う。
+
+{\small\setlength{\parskip}{2pt}
+
+\begin{enshu}\Nan{A}（目安：8分、使う道具：\cref{thm:02-bounds}）\label{enshu:02-A1}
+$k=3$、率$u_1=0.01$、$u_2=0.02$、$u_3=0.04$（単位は年$^{-1}$）の1細胞多段階モデルを考える。(1) $P_3$と$u_{\max},u_{\min}$を求め、$t=10$年における\cref{eq:02-F-bounds}の上下評価と\cref{eq:02-h-lo}・\cref{eq:02-h-hi}のハザード上下評価を式で書け。(2) $u_{\max}t<1$が成り立つことを確かめ、近似式$h_3(10)\approx P_3\cdot 10^2/2$との相対差の最大見積もりを求めよ。
+\end{enshu}
+
+\begin{enshu}\Nan{A}（目安：8分、使う道具：\cref{thm:02-tissue}・\cref{cor:02-ad}）\label{enshu:02-A2}
+$N$個の独立同分布な細胞が等率$u>0$の2段階モデル（$k=2$）に従う組織を考える。(1) 厳密な組織ハザード$h_{\mathrm{org}}(t)$とアーミテージ・ドール近似$I_{\mathrm{AD}}(t)$を求めよ。(2) 異なる2組の母数$(N,u_1,u_2)$であって、同じ$I_{\mathrm{AD}}(t)$（すべての$t\ge0$）を与えるものを具体的に1組挙げ、MB6定義2.1の意味で$(N,u_1,u_2)$が識別できない理由を1〜2文で述べよ。
+\end{enshu}
+
+\begin{enshu}\Nan{A}（目安：10分、使う道具：\cref{thm:02-frailty}）\label{enshu:02-A3}
+基準ハザードが$h(t)=ct^2$（$c>0$、$t\ge0$）で、個体ごとのフレイルティ$Z$が平均$1$・分散$\theta=1$のガンマ分布（\cref{thm:02-frailty}）に従うとする。(1) $S_{\mathrm{pop}}(t)$と$h_{\mathrm{pop}}(t)$を求めよ。(2) $h_{\mathrm{pop}}(t)$が最大となる年齢$t_*$と最大値$h_{\mathrm{pop}}(t_*)$を求め、$t\to\infty$で$h_{\mathrm{pop}}(t)\to0$となることを確かめよ。(3) $c=0.006$のときの$t_*$と$h_{\mathrm{pop}}(t_*)$を数値で求めよ。
+\end{enshu}
+
+\begin{enshu}\Nan{B}（目安：20分、使う道具：\cref{thm:02-erlang}）\label{enshu:02-B1}
+$k=2$、等率$u>0$のアーラン分布について、一般論の切断ポアソン分布を使わずに直接微分して次を示せ。(1) $h_2(t)=u^2t/(1+ut)$は$t>0$で狭義単調増加し、$t\to\infty$で$u$に収束する。(2) 両対数の局所的な傾きは$s_2(t)=1/(1+ut)$であり、$t>0$で狭義単調減少し$1$から$0$へ近づく。(3) $s_2(t)=1/2$となる年齢$t$と、そのときの$h_2(t)/u$を求めよ。
+\end{enshu}
+
+\begin{enshu}\Nan{B}（目安：20分、使う道具：\cref{prop:02-k2diff}）\label{enshu:02-B2}
+$u_1,u_2>0$、$u_1\ne u_2$の2段階モデル（\cref{prop:02-k2diff}）について、(1) \cref{eq:02-k2diff}の$h_2(t)$で$u_2\to u_1$の極限をとると$k=2$のアーラン分布のハザードに一致することを示せ。(2) $h_2'(t)>0$が全$t>0$で成り立つことを直接証明せよ（ヒント：$g(t)=e^{(u_2-u_1)t}$とおき、不等式$e^x+e^{-x}>2$または相加相乗平均を使う）。
+\end{enshu}
+
+\begin{enshu}\Nan{B}（目安：20分、使う道具：\cref{prop:02-knudson}・\cref{thm:02-erlang}）\label{enshu:02-B3}
+標的細胞数$N\ge1$、両段階の率がともに$u>0$であるクヌードソンの2ヒットモデルを考える。(1) 遺伝性の累積ハザード$H_{\mathrm{H}}(t)=Nut$と、非遺伝性の厳密な累積ハザード$H_{\mathrm{NH}}(t)=-N\log\bigl((1+ut)e^{-ut}\bigr)$を示せ。(2) $ut\ll1$のもとでの$H_{\mathrm{NH}}(t)$の主要項$bt^2$（$b=Nu^2/2$）が$H_{\mathrm{H}}(t)=at$に等しくなる年齢$t$を$u$で表せ。(3) もし1回変異した中間細胞が増殖（クローン拡大）するなら、(1)のどの仮定が破れ、$H_{\mathrm{NH}}$の増え方はどう変わるかを1〜2文で述べよ。
+\end{enshu}
+
+\begin{enshu}\Nan{B}（目安：25分、使う道具：\cref{lem:02-riccati-derive}・\cref{thm:02-tsce-haz}）\label{enshu:02-B4}
+2段階クローン拡大モデル（\cref{def:02-tsce}）で$\alpha=0$（中間細胞の分裂なし）、$N\nu>0$、$\beta>0$、$\mu>0$とする。(1) \cref{eq:02-riccati}の線形常微分方程式を直接解いて$q(t)$と$h_{\mathrm{TSCE}}(t)$を求めよ。(2) $t\downarrow0$での$h_{\mathrm{TSCE}}(t)/t$の極限と$t\to\infty$での$h_{\mathrm{TSCE}}(t)$の極限を求めよ。(3) \cref{thm:02-tsce-closed}の\cref{eq:02-tsce-closed}で$\alpha\downarrow0$の極限をとると(1)の式に一致することを確かめよ。
+\end{enshu}
+
+\begin{enshu}\Nan{C}（目安：45分、使う道具：\cref{thm:02-tsce-closed}・MB6定義2.1）\label{enshu:02-C1}
+\cref{thm:02-tsce-closed}の仮定のもとで、母数$\vartheta=(N\nu,\alpha,\beta,\mu)$（$N\nu,\alpha,\mu>0$、$\beta\ge0$）をもつTSCEモデルを考える。(1) $h_{\mathrm{TSCE}}(t)$を$[0,\infty)$全体で観測したとき、3つの量$p_1=N\nu\mu$、$p_2=\delta_{\mathrm{net}}=\alpha-\beta-\mu$、$p_3=\kappa=\sqrt{\delta_{\mathrm{net}}^2+4\alpha\mu}$がすべて識別可能であることを、$t=0$における$h_{\mathrm{TSCE}}$の1〜3階導関数を用いて証明せよ。(2) 逆に$(p_1,p_2,p_3)$が等しい2組の母数は全$t\ge0$で同じ$h_{\mathrm{TSCE}}(t)$を与えることを示し、与えた1組$(N\nu,\alpha,\beta,\mu)$に対して、同じハザード曲線を与える別の組（$c>1$を十分大きくとる族）を1つ構成せよ。(3) 「自分は残る」流儀（$I\to I+M$）の代わりに「自分は変わる」流儀（$I\to M$）を採用しても、生存確率$q(t)$の微分方程式\cref{eq:02-riccati}が変わらない理由を厳密に述べよ。
+\end{enshu}
+
+\begin{enshu}\Nan{C}（目安：50分、使う道具：\cref{thm:02-frailty}・優収束定理）\label{enshu:02-C2}
+$Z$を$\Prob(Z>0)=1$、$\E[Z]=1$をみたす任意の確率変数とし、そのラプラス変換を$L_Z(s)=\E[e^{-sZ}]$（$s\ge0$）とおく。基準ハザード$h:[0,\infty)\to[0,\infty)$は連続で$H(t)=\int_0^t h(s)\,\dd s<\infty$、かつ$\Prob(T>t\mid Z=z)=e^{-zH(t)}$とする。(1) すべての$s>0$で$L_Z$が微分可能であり$L_Z'(s)=-\E[Ze^{-sZ}]$となることを、優収束定理（優関数を明示）によって証明せよ。(2) $t>0$で集団ハザードが$h_{\mathrm{pop}}(t)=h(t)\,\E[Z\mid T>t]=-h(t)L_Z'(H(t))/L_Z(H(t))$となることを示せ。(3) 2点混合$\Prob(Z=z_1)=p$、$\Prob(Z=z_2)=1-p$（$0<z_1<z_2$、$0<p<1$、$pz_1+(1-p)z_2=1$）と定数基準ハザード$h(t)\equiv c>0$のとき、$h_{\mathrm{pop}}(t)$が$t\ge0$で$c$から$cz_1$へ狭義単調減少することを示し、ガンマフレイルティ（極限$0$）との違いを述べよ。
+\end{enshu}
+
+\begin{enshu}\Nan{D}（目安：数時間、使う道具：Python・\texttt{scipy.optimize}）\label{enshu:02-D1}
+説明用の年齢区間$[20,80)$（幅$5$年）で、真の生成模型を(a) 等率4段階モデル（\cref{thm:02-erlang}）、(b) 2段階クローン拡大モデル（\cref{thm:02-tsce-closed}）、(c) ガンマフレイルティを重ねたワイブル型（\cref{thm:02-frailty}）の3通りに変えてポアソン発生数データを模擬生成し、3模型すべてを最尤当てはめしてAICで比較する計算機実験を行え。シード・反復数・競合死亡の有無・合否基準を事前に固定し、頭打ち前の区間$[20,60)$に観測を限ると真の模型と異なる模型がAIC最小になりやすいか、また将来の年齢$[80,95)$への外挿誤差がどう変わるかを報告せよ。
+\end{enshu}
+}
+
+\begin{summarybox}\small
+\begin{itemize}[nosep,leftmargin=1.4em]
+\item 独立な指数分布$X_i\sim\Ex(u_i)$の和（$k\ge1$、$u_i>0$）では、全$t\ge0$で$P_kt^k e^{-u_{\max}t}/k!\le F_k(t)\le P_kt^k/k!$、$u_{\max}t<1$でハザードの上下評価が成り立つ（\cref{thm:02-bounds}）。独立同分布な$N$細胞の最小値では$h_{\mathrm{org}}(t)=Nh(t)$が厳密に成り立ち（\cref{thm:02-tissue}）、$u_{\max}t\ll1$で$I(t)\approx NP_kt^{k-1}/(k-1)!$となるが、識別できるのは積$NP_k$だけである（\cref{cor:02-ad}）。
+\item 等率$u>0$のアーラン分布（$k\ge2$）では、$h_k(t)$は$u$へ狭義単調増加し、両対数の局所的な傾きは$k-1$から$0$へ狭義単調減少する（\cref{thm:02-erlang}）。$k=2$の異率モデル（$u_1\ne u_2$）では$h_2(t)\to\min(u_1,u_2)$である（\cref{prop:02-k2diff}）。
+\item 2ヒットモデル（$N$一定・率一定・独立・クローン拡大なし）では遺伝性$e^{-at}$、非遺伝性$e^{-bt^2(1+O(u_{\max}t))}$になる（\cref{prop:02-knudson}）。
+\item 2段階クローン拡大モデル（\cref{def:02-tsce}、$\alpha,\mu>0$）では回避確率$q$がリッカチ方程式をみたし（\cref{lem:02-riccati-derive}）、$h_{\mathrm{TSCE}}(t)=N\nu(1-q(t))$は初期$N\nu\mu t$、$\alpha>\beta$・$\mu\ll\alpha-\beta$の中間期で指数増大、$t\to\infty$で有限値へ収束する（\cref{thm:02-tsce-haz}・\cref{thm:02-tsce-closed}）。
+\item ガンマフレイルティ（平均$1$・分散$\theta>0$、連続な基準ハザード）では$h_{\mathrm{pop}}(t)=h(t)/(1+\theta H(t))$となり（\cref{thm:02-frailty}）、高齢での頭打ち・低下は「近似の破れ」「クローン拡大」「異質性」のどれでも起こる。また横断集計・競合リスク・種間比較（ピートの逆説）には別の注意が要る（\cref{sec:02-caution}）。
+\end{itemize}
+\end{summarybox}
+
+\noindent\textbf{次章への橋}\quad この章では、発症する前の細胞が「がんになる時刻」を多段階過程とハザードで記述した。しかし発症した後の腫瘍の内部でも、変異と選択、薬剤への耐性獲得は止まらない。第3章「がんの進化動態」（予定）では、有限細胞集団でのモラン過程や分枝過程による耐性クローンの確率モデルへ進む。
+
+% ===== ch02_ans.tex =====
+\clearpage
+\section{演習の解答}\label{sec:02-ans}
+
+\begin{kaitou}{enshu:02-A1}
+(1) $u_1=0.01$、$u_2=0.02$、$u_3=0.04$より
+\[
+P_3 = 0.01\times0.02\times0.04 = 8\times10^{-6}\ \text{年}^{-3},\qquad u_{\max} = 0.04\ \text{年}^{-1},\qquad u_{\min} = 0.01\ \text{年}^{-1}.
+\]
+\cref{thm:02-bounds}の仮定(H1)（$k=3\ge1$）、(H2)（全$u_i>0$）、(H3)（独立な指数変数）が成り立つ。$t=10$年では$P_3 t^3/3!=(8\times10^{-6}\times10^3)/6=4/3\times10^{-3}$、$P_3 t^2/2!=(8\times10^{-6}\times10^2)/2=4\times10^{-4}$、$u_{\max}t=0.4$、$u_{\min}t=0.1$だから、
+\[
+\frac{4}{3}\times10^{-3}\,e^{-0.4} \le F_3(10) \le \frac{4}{3}\times10^{-3},
+\]
+\[
+4\times10^{-4}\,e^{-0.4} \le h_3(10) \le 4\times10^{-4}\cdot\frac{e^{-0.1}}{1-\frac{4}{3}\times10^{-3}}.
+\]
+
+(2) $u_{\max}t=0.04\times10=0.4<1$であり、$P_3t^3/3!\approx0.00133<1$も満たす。付表より$e^{-0.4}\approx0.6703$、$e^{-0.1}\approx0.9048$なので、$h_3(10)/\bigl(4\times10^{-4}\bigr)$は下側が$0.6703$、上側が$0.9048/(1-0.001333)\approx0.9060$である。したがって近似値$4\times10^{-4}\,\text{年}^{-1}$に対する相対差は、下側で最大約$33.0\%$、上側で最大約$9.4\%$以内（総合すると$33.0\%$以内）である（検算：各$u_i>0$で上下とも正、下界$<$上界）。
+\end{kaitou}
+
+\begin{kaitou}{enshu:02-A2}
+(1) 等率$k=2$のアーラン分布では\cref{thm:02-erlang}より$h_2(t)=u\cdot\frac{ut}{1+ut}=\frac{u^2t}{1+ut}$であり、$S_2(t)=(1+ut)e^{-ut}>0$で$h_2$は連続。したがって\cref{thm:02-tissue}より厳密な組織ハザードは
+\[
+h_{\mathrm{org}}(t) = Nh_2(t) = \frac{Nu^2t}{1+ut}.
+\]
+$ut\ll1$のもとでのアーミテージ・ドール近似（\cref{cor:02-ad}）は
+\[
+I_{\mathrm{AD}}(t) = \frac{Nu^2}{(2-1)!}\,t = Nu^2t.
+\]
+
+(2) たとえば$(N,u_1,u_2)=(1000,0.02,0.05)$と$(N',u_1',u_2')=(5000,0.004,0.05)$は、いずれも$Nu_1u_2=N'u_1'u_2'=1.0$であり、すべての$t\ge0$で同一の$I_{\mathrm{AD}}(t)=t$を与える（別例として$(1000,0.05,0.02)$の入れ替えもある）。このように異なる母数ベクトルが同一の出力関数$I_{\mathrm{AD}}(\cdot;\vartheta)$を生むため、MB6定義2.1(a)(b)の意味で個別の$(N,u_1,u_2)$は（大域的にも局所的にも）識別できない。
+\end{kaitou}
+
+\begin{kaitou}{enshu:02-A3}
+(1) 基準の累積ハザードは$H(t)=\int_0^t cs^2\,\dd s=\frac{c}{3}t^3<\infty$であり、$h(t)=ct^2$は$[0,\infty)$で連続。$\theta=1>0$なので\cref{thm:02-frailty}が適用でき、
+\[
+S_{\mathrm{pop}}(t) = \frac{1}{1+\frac{c}{3}t^3},\qquad h_{\mathrm{pop}}(t) = \frac{ct^2}{1+\frac{c}{3}t^3}\qquad(t\ge0).
+\]
+
+(2) $h_{\mathrm{pop}}(t)$を微分すると
+\[
+h_{\mathrm{pop}}'(t) = \frac{2ct\bigl(1+\frac{c}{3}t^3\bigr) - ct^2\cdot ct^2}{\bigl(1+\frac{c}{3}t^3\bigr)^2} = \frac{ct\bigl(2-\frac{c}{3}t^3\bigr)}{\bigl(1+\frac{c}{3}t^3\bigr)^2}.
+\]
+$t>0$で符号は$2-\frac{c}{3}t^3$と一致するので、$t_*=(6/c)^{1/3}$で$h_{\mathrm{pop}}'(t_*)=0$となり、$(0,t_*)$で増加、$(t_*,\infty)$で減少する。ゆえに$t_*$で最大となり、$\frac{c}{3}t_*^3=2$を代入して
+\[
+h_{\mathrm{pop}}(t_*) = \frac{ct_*^2}{1+2} = \frac{c}{3}\left(\frac{6}{c}\right)^{2/3} = \left(\frac{4c}{3}\right)^{1/3}.
+\]
+また$t\to\infty$では$h_{\mathrm{pop}}(t)\sim\frac{ct^2}{(c/3)t^3}=\frac{3}{t}\to0$である。
+
+(3) $c=0.006$のとき、$6/c=1000=10^3$だから$t_*=10$であり、$h_{\mathrm{pop}}(10)=0.006\times100/(1+2)=0.2$である（検算：$(4\times0.006/3)^{1/3}=0.008^{1/3}=0.2$）。
+\end{kaitou}
+
+\begin{kaitou}{enshu:02-B1}
+道具の選択：有理関数なので直接微分するのが最も簡潔である。
+
+(1) $t>0$で
+\[
+h_2'(t) = \frac{u^2(1+ut)-u^2t\cdot u}{(1+ut)^2} = \frac{u^2}{(1+ut)^2} > 0
+\]
+だから、$h_2(t)$は$t>0$で狭義単調増加である。また$h_2(t)=u\cdot\frac{ut}{1+ut}=u\cdot\frac{1}{1+(ut)^{-1}}\to u$（$t\to\infty$）。
+
+(2) $t>0$で$\log h_2(t)=\log(u^2)+\log t-\log(1+ut)$を$\log t$で微分すると（連鎖律$\frac{\dd}{\dd\log t}=t\frac{\dd}{\dd t}$）、
+\[
+s_2(t) = t\left(\frac{1}{t}-\frac{u}{1+ut}\right) = 1 - \frac{ut}{1+ut} = \frac{1}{1+ut}.
+\]
+$s_2'(t)=-\frac{u}{(1+ut)^2}<0$より$t>0$で狭義単調減少し、$t\downarrow0$で$1$、$t\to\infty$で$0$に収束する。
+
+(3) $1/(1+ut)=1/2$を解くと$ut=1$、すなわち$t=1/u$。このとき$h_2(1/u)/u=\frac{1}{1+1}=1/2$である（検算：$t=1/u$は$h_2$が上限の半分に達する時刻でもある）。
+\end{kaitou}
+
+\begin{kaitou}{enshu:02-B2}
+道具の選択：(1)は分子・分母がともに$0$になる不定形なので$u_2=u_1+\varepsilon$と置いて展開（またはロピタルの定理）する。(2)は対称性で$u_2>u_1$と固定してから微分する。
+
+(1) $u_2=u_1+\varepsilon$（$\varepsilon\to0$、$\varepsilon\ne0$）と置くと、$e^{-u_2t}=e^{-u_1t}e^{-\varepsilon t}$より
+\[
+h_2(t) = \frac{u_1(u_1+\varepsilon)\,e^{-u_1t}(1-e^{-\varepsilon t})}{e^{-u_1t}\bigl[(u_1+\varepsilon)-u_1e^{-\varepsilon t}\bigr]} = \frac{u_1(u_1+\varepsilon)\,(1-e^{-\varepsilon t})/\varepsilon}{1 + u_1(1-e^{-\varepsilon t})/\varepsilon}.
+\]
+$\varepsilon\to0$で$(1-e^{-\varepsilon t})/\varepsilon\to t$（微分の定義）だから、$h_2(t)\to\frac{u_1^2 t}{1+u_1t}$となり、\cref{thm:02-erlang}の$k=2$に一致する。
+
+(2) \cref{eq:02-k2diff}は$(u_1,u_2)$について対称なので、$u_2>u_1$と仮定してよい。$d=u_2-u_1>0$とおき、分母・分子に$e^{u_1t}$を掛けると
+\[
+h_2(t) = u_1u_2\,\frac{1-e^{-dt}}{u_2-u_1e^{-dt}}.
+\]
+$t>0$で微分すると
+\begin{align*}
+h_2'(t) &= u_1u_2\,\frac{de^{-dt}(u_2-u_1e^{-dt}) - (1-e^{-dt})(u_1de^{-dt})}{(u_2-u_1e^{-dt})^2}\\
+&= \frac{u_1u_2 d\,e^{-dt}(u_2-u_1)}{(u_2-u_1e^{-dt})^2} = \frac{u_1u_2(u_2-u_1)^2 e^{-(u_2-u_1)t}}{\bigl(u_2-u_1e^{-(u_2-u_1)t}\bigr)^2} > 0
+\end{align*}
+である（分母の括弧内は$u_2>u_1>u_1e^{-dt}$より正）。よって全$t>0$で狭義単調増加である（なおヒントの$e^x+e^{-x}$を使わなくても分子が直接$(u_2-u_1)de^{-dt}$に簡約でき、より簡潔に示せる）。
+\end{kaitou}
+
+\begin{kaitou}{enshu:02-B3}
+(1) 遺伝性では\cref{prop:02-knudson}より$S_{\mathrm{H}}(t)=e^{-Nut}$だから$H_{\mathrm{H}}(t)=-\log S_{\mathrm{H}}(t)=Nut$。非遺伝性では等率$k=2$なので\cref{thm:02-erlang}(a)より$S_2(t)=(1+ut)e^{-ut}$であり、\cref{thm:02-tissue}より$S_{\mathrm{NH}}(t)=[S_2(t)]^N$。対数をとって
+\[
+H_{\mathrm{NH}}(t) = -N\log\bigl((1+ut)e^{-ut}\bigr) = N\bigl(ut - \log(1+ut)\bigr).
+\]
+
+(2) $ut\ll1$で$\log(1+ut)=ut-\frac{1}{2}(ut)^2+O((ut)^3)$を代入すると$H_{\mathrm{NH}}(t)\approx\frac{Nu^2}{2}t^2=bt^2$（$b=Nu^2/2$）。$bt^2=at$（$a=Nu$、$t>0$）を解くと
+\[
+\frac{Nu^2}{2}t^2 = Nut \iff t = \frac{2}{u}.
+\]
+（注意：$t=2/u$では$ut=2$となって近似条件$ut\ll1$は破れている！ したがって「$t=2/u$で実際に一致する」と読むのは誤りであり、厳密式では$ut-\log(1+ut)=ut\iff\log(1+ut)=0$となって正の解はない。つまり全年齢で常に$H_{\mathrm{NH}}(t)<H_{\mathrm{H}}(t)$である。）
+
+(3) 仮定(3)「1回だけ変異した中間細胞が増殖（クローン拡大）しない」が破れる。中間細胞が増殖すると2回目の変異を受ける標的細胞数が増えるため、$H_{\mathrm{NH}}(t)$は$bt^2$より速く（純増殖率$\alpha-\beta>0$のときは中間領域で指数的に）増大し、低年齢でも2段階より高い見かけの傾きを生じ得る。
+\end{kaitou}
+
+\begin{kaitou}{enshu:02-B4}
+(1) $\alpha=0$のとき\cref{eq:02-riccati}は1階線形常微分方程式
+\[
+q'(t) + (\beta+\mu)q(t) = \beta,\qquad q(0) = 1
+\]
+になる。積分因子$e^{(\beta+\mu)t}$を掛けて微分すると$\bigl(e^{(\beta+\mu)t}q(t)\bigr)'=\beta e^{(\beta+\mu)t}$。$[0,t]$で積分して
+\[
+q(t) = e^{-(\beta+\mu)t} + \frac{\beta}{\beta+\mu}\bigl(1-e^{-(\beta+\mu)t}\bigr) = \frac{\beta+\mu e^{-(\beta+\mu)t}}{\beta+\mu}.
+\]
+よって$1-q(t)=\frac{\mu}{\beta+\mu}\bigl(1-e^{-(\beta+\mu)t}\bigr)$であり、\cref{thm:02-tsce-haz}より
+\[
+h_{\mathrm{TSCE}}(t) = \frac{N\nu\mu}{\beta+\mu}\bigl(1-e^{-(\beta+\mu)t}\bigr).
+\]
+（検算：$t=0$で$q(0)=1,h_{\mathrm{TSCE}}(0)=0$。$q'=-\mu e^{-(\beta+\mu)t}=\beta-(\beta+\mu)q$。）
+
+(2) $t\downarrow0$では$(1-e^{-(\beta+\mu)t})/t\to\beta+\mu$より$h_{\mathrm{TSCE}}(t)/t\to N\nu\mu$（2段階モデルの初期の傾きと同じ）。$t\to\infty$では$\beta+\mu>0$より$e^{-(\beta+\mu)t}\to0$で$h_{\mathrm{TSCE}}(t)\to\frac{N\nu\mu}{\beta+\mu}$。
+
+(3) $\alpha\downarrow0$（$\beta,\mu>0$固定）のとき、$\delta_{\mathrm{net}}=\alpha-\beta-\mu\to-(\beta+\mu)$、$\kappa=\sqrt{\delta_{\mathrm{net}}^2+4\alpha\mu}\to\beta+\mu$である。したがって\cref{eq:02-tsce-closed}の分子は$2N\nu\mu(1-e^{-(\beta+\mu)t})$へ、分母は$\bigl[(\beta+\mu)-(-(\beta+\mu))\bigr]+\bigl[(\beta+\mu)+(-(\beta+\mu))\bigr]e^{-(\beta+\mu)t}=2(\beta+\mu)$へ収束し、比は$\frac{N\nu\mu}{\beta+\mu}(1-e^{-(\beta+\mu)t})$に一致する。
+\end{kaitou}
+
+\begin{kaitou}{enshu:02-C1}
+\textbf{採点基準（10点満点）}\quad (1) 導関数による$p_1,p_2,p_3$の決定3点（$w=1-q$の利用と計算の正確さ）、(2) 出力一致と別の組の構成・符号条件$\beta'\ge0$の確認4点、(3) 「自分は変わる」流儀で$q'$が変わらない理由の厳密な説明3点。
+
+\medskip
+\noindent(1) $w(t)=1-q(t)$とおくと$h_{\mathrm{TSCE}}(t)=N\nu w(t)$であり、$w(0)=0$、\cref{eq:02-riccati}より
+\[
+w' = -q' = \mu + \delta_{\mathrm{net}}w - \alpha w^2.
+\]
+右辺は多項式なので$w$は$t=0$を含む開区間で$C^\infty$級であり（実際\cref{eq:02-tsce-closed}より$[0,\infty)$全体で解析的）、連続微分すると
+\begin{align*}
+w'(0) &= \mu,\\
+w''(t) &= \delta_{\mathrm{net}}w' - 2\alpha ww' \implies w''(0) = \delta_{\mathrm{net}}\mu,\\
+w'''(t) &= \delta_{\mathrm{net}}w'' - 2\alpha(w')^2 - 2\alpha ww'' \implies w'''(0) = \mu(\delta_{\mathrm{net}}^2 - 2\alpha\mu).
+\end{align*}
+$h_{\mathrm{TSCE}}=N\nu w$より（$p_1=N\nu\mu>0$に注意）、
+\begin{align*}
+h_{\mathrm{TSCE}}'(0) &= p_1,\qquad \frac{h_{\mathrm{TSCE}}''(0)}{h_{\mathrm{TSCE}}'(0)} = \delta_{\mathrm{net}} = p_2,\\
+\frac{h_{\mathrm{TSCE}}'''(0)}{h_{\mathrm{TSCE}}'(0)} &= \delta_{\mathrm{net}}^2 - 2\alpha\mu = p_2^2 - \frac{p_3^2-p_2^2}{2} = \frac{3p_2^2-p_3^2}{2}.
+\end{align*}
+最後の等式で$p_3^2=\kappa^2=p_2^2+4\alpha\mu$を用いた。$p_3>0$なので、もし2組の母数$\vartheta,\vartheta'$が全$t\ge0$で同じハザード$h_{\mathrm{TSCE}}(\cdot;\vartheta)=h_{\mathrm{TSCE}}(\cdot;\vartheta')$を与えれば、$t=0$での1〜3階右側導関数がすべて等しく、$p_1=p_1'$、$p_2=p_2'$、さらに$p_3^2=(p_3')^2$かつ$p_3,p_3'>0$から$p_3=p_3'$を得る。よってMB6定義2.1により$(p_1,p_2,p_3)$は識別可能である。
+
+(2) \cref{eq:02-tsce-closed}を$p_1,p_2,p_3$で書き換えると
+\[
+h_{\mathrm{TSCE}}(t) = \frac{2p_1\bigl(1-e^{-p_3 t}\bigr)}{(p_3-p_2)+(p_3+p_2)e^{-p_3 t}}
+\]
+となり、右辺は$(p_1,p_2,p_3)$のみに依存する。したがって$(p_1,p_2,p_3)$が等しい2組は全$t\ge0$で同一のハザードを与える。
+
+具体的な族として、任意の実数$c>0$に対し
+\[
+(N\nu)' = c\,N\nu,\qquad \alpha' = c\,\alpha,\qquad \mu' = \frac{\mu}{c},\qquad \beta' = c\alpha - p_2 - \frac{\mu}{c}
+\]
+とおく。$(N\nu)'\mu'=N\nu\mu=p_1$、$\alpha'-\beta'-\mu'=p_2$、$\alpha'\mu'=\alpha\mu$（ゆえに$p_3'=p_3$）がすべて成り立つ。母数制約は$(N\nu)',\alpha',\mu'>0$（$c>0$で成立）および$\beta'\ge0$である。$\alpha>0$なので、$c>1$を$\beta'\ge0$（すなわち$c^2\alpha - cp_2 - \mu\ge0$、たとえば$c>\max\bigl(1,\,(|p_2|+\sqrt{p_2^2+4\alpha\mu})/(2\alpha)\bigr)$）となるように選べば、元の組とは異なる有効な母数の組であって全$t\ge0$で同一のハザードを与える。
+
+(3) $q(t)$は「1個の中間細胞から始まるクローンが、区間$[0,t]$において悪性細胞を\textbf{1個も生まない}確率」である。\cref{lem:02-riccati-derive}の導出で最初の事象の時刻$\tau=s\in(0,t]$が「悪性化」（確率$\mu/\Lambda$）であった場合、「自分は残る」流儀（$I\to I+M$）でも「自分は変わる」流儀（$I\to M$）でも、時刻$s\le t$の時点で悪性細胞がすでに1個以上発生している。したがって事象「$[0,t]$で悪性細胞が0個」の条件付き確率は両流儀とも正確に$0$であり、$\beta/\Lambda$と$\alpha/\Lambda$の分岐の確率および残り時間での回避確率（$1$および$q(t-s)^2$）も変わらない。ゆえに積分方程式\cref{eq:02-riccati-int}と微分方程式\cref{eq:02-riccati}は同一である。（なお、最初の悪性細胞が生じた\emph{後}の中間細胞数や2個目以降の腫瘍の発生過程には差が出る。）
+\end{kaitou}
+
+\begin{kaitou}{enshu:02-C2}
+\textbf{採点基準（10点満点）}\quad (1) 優関数の明示と優収束定理の適用3点、(2) $h_{\mathrm{pop}}$の表示と$\E[Z\mid T>t]$の導出3点、(3) 2点混合での狭義単調減少の証明・両極限・ガンマフレイルティとの比較4点。
+
+\medskip
+\noindent(1) 任意の$s>0$を固定し、$|r|<s/2$をみたす$r\ne0$をとる。平均値の定理により、ある$\xi$が$s$と$s+r$の間（したがって$\xi>s/2$）に存在して
+\[
+\left|\frac{e^{-(s+r)Z}-e^{-sZ}}{r}\right| = Z e^{-\xi Z} \le Z e^{-(s/2)Z}.
+\]
+右辺は$r$によらない非負確率変数である。さらにすべての$x\ge0$で$xe^{-x}\le e^{-1}$だから（$f(x)=xe^{-x}$の最大値）、$x=(s/2)Z$とおいて
+\[
+Z e^{-(s/2)Z} = \frac{2}{s}\cdot\frac{sZ}{2}e^{-(s/2)Z} \le \frac{2}{es} < \infty.
+\]
+（$\E[Z]=1<\infty$を用いるまでもなく有界な定数$\frac{2}{es}$で抑えられるので可積分である。）$r\to0$で各点ごとに$\frac{e^{-(s+r)Z}-e^{-sZ}}{r}\to -Ze^{-sZ}$となるため、優収束定理より$L_Z$は$s>0$で微分可能であり、$L_Z'(s)=-\E[Ze^{-sZ}]$を得る。（$s=0$の右側微分についても、$\E[Z]=1<\infty$なので$|\frac{e^{-rZ}-1}{r}|\le Z\in L^1$より優収束定理で$L_Z'(0+)=-\E[Z]=-1$が成り立つ。）
+
+(2) 全確率の法則より$S_{\mathrm{pop}}(t)=\E[e^{-ZH(t)}]=L_Z(H(t))>0$（$\Prob(Z>0)=1$かつ$H(t)<\infty$より$e^{-ZH(t)}>0$ a.s.）。$h$が連続だから$H$は$C^1$級で$H'=h$。$t>0$で$H(t)>0$なら(1)と連鎖律より
+\[
+h_{\mathrm{pop}}(t) = -\frac{\dd}{\dd t}\log L_Z(H(t)) = -h(t)\,\frac{L_Z'(H(t))}{L_Z(H(t))} = h(t)\,\frac{\E[Ze^{-ZH(t)}]}{\E[e^{-ZH(t)}]}.
+\]
+$H(t)=0$のときは$H'(t)=h(t)=0$なので（$h\ge0$で非負連続かつ区間$[0,t]$の積分が$0$なら$h(t)=0$）、$L_Z'(0+)=-1$と$L_Z(0)=1$より同じ式が成り立つ。また条件付き期待値の定義（$T>t$の指示関数の条件付き期待値が$e^{-ZH(t)}$）から
+\[
+\E[Z\mid T>t] = \frac{\E[Z\,\Prob(T>t\mid Z)]}{\Prob(T>t)} = \frac{\E[Ze^{-ZH(t)}]}{\E[e^{-ZH(t)}]}
+\]
+であり、$h_{\mathrm{pop}}(t)=h(t)\,\E[Z\mid T>t]$が従う。
+
+(3) $h(t)\equiv c>0$のとき$H(t)=ct$である。$L_Z(s)=pe^{-z_1s}+(1-p)e^{-z_2s}$を(2)に代入すると
+\[
+h_{\mathrm{pop}}(t) = c\,\frac{pz_1 e^{-z_1 ct} + (1-p)z_2 e^{-z_2 ct}}{pe^{-z_1 ct} + (1-p)e^{-z_2 ct}} = c\,\frac{pz_1 + (1-p)z_2 e^{-(z_2-z_1)ct}}{p + (1-p)e^{-(z_2-z_1)ct}}.
+\]
+$t=0$では$h_{\mathrm{pop}}(0)=c(pz_1+(1-p)z_2)=c$。$z_2-z_1>0$より$t\to\infty$で$e^{-(z_2-z_1)ct}\to0$だから$h_{\mathrm{pop}}(t)\to cz_1$。微分すると（$e^{-(z_2-z_1)ct}=r(t)$とおく）、
+\[
+h_{\mathrm{pop}}'(t) = -c^2(z_2-z_1)\,\frac{p(1-p)(z_2-z_1)\,r(t)}{\bigl(p+(1-p)r(t)\bigr)^2} = -c^2 p(1-p)(z_2-z_1)^2\,\frac{r(t)}{\bigl(p+(1-p)r(t)\bigr)^2} < 0
+\]
+が全$t\ge0$で成り立つ（$p(1-p)>0$、$z_2>z_1$）。（一般論の$h_{\mathrm{pop}}'(t)=-c^2\Var(Z\mid T>t)<0$からも直ちに従う。）
+
+個体ごとには一定のハザード$cZ$をもち「老化しない」のに、集団のハザードは$c$から$cz_1$へ狭義単調に下がる。なおガンマフレイルティでは$Z$の台が$0$までつながっている（どれだけ強い個体でも確率密度が$0$近傍に存在する）ため、定数基準ハザードのもとでは$h_{\mathrm{pop}}(t)=\frac{c}{1+\theta ct}\to0$まで落ち切るが、下限$z_1>0$をもつ2点混合では$cz_1>0$にとどまる点が異なる。
+\end{kaitou}
+
+\begin{kaitou}{enshu:02-D1}
+（研究への入口であるため、模範解答ではなく構成の指針を示す。）
+
+\textbf{既知の部分}\quad 3模型のハザードはいずれも閉じた式で計算できる（等率4段階は\cref{eq:02-erlang-h}、TSCEは\cref{eq:02-tsce-closed}の3組$(p_1,p_2,p_3)$、ガンマフレイルティ付きワイブル型は$h(t)=ct^{k-1}/(1+\theta ct^k/k)$）。区間ごとの発症数$D_m$は、人年$Y_m$を与えた区分定数近似のもとでポアソン分布$\Po(Y_m h(t_m))$で近似できる（SV1定理6.11）。
+
+\textbf{未確認の部分}\quad 本教材ではこの3模型間のAIC誤選択率と外挿誤差を網羅的には計算していない。競合死亡がある場合は原因別ハザードとしてモデル化し、生存関数・人年の計算に他原因死亡の打ち切りを含める必要がある（SV3第1章）。
+
+\textbf{達成の判定基準}\quad (1) 独立な3本以上のシードと反復数（例：$R=200$）を先に固定し、総人年と区間幅を決めておく。(2) 3模型のそれぞれについて、$\mathrm{AIC}=-2\ell(\hat\vartheta)+2d$（$d$は識別可能な母数の数：等率4段階は$u$のみの$1$、TSCEは$(p_1,p_2,p_3)$の$3$、ワイブル＋ガンマは$(c,k,\theta)$の$3$）を比較し、混同行列（真の模型$\times$選ばれた模型）を出す。(3) 観測窓$[20,60)$と$[20,80)$で誤選択率と$[80,95)$の対数RMSEを比べ、標準誤差を添えて報告する。
+
+\textbf{最初の一手}\quad まず$[20,60)$での3模型のハザード曲線がほぼ重なるような母数の組を1つ数値最適化で求め、その組からデータを生成して$[20,80)$と$[80,95)$で曲線がどう分かれるかを図示する。
+\end{kaitou}
+
 % ===== 99_bib.tex =====
 \begin{thebibliography}{99}\small\setlength{\itemsep}{2pt}
 \bibitem{gompertz1825} B. Gompertz, On the nature of the function expressive of the law of human mortality, and on a new mode of determining the value of life contingencies, \emph{Philosophical Transactions of the Royal Society of London}, 115 (1825), 513--583.（R2：Royal Society と JSTOR/文献DB で書誌確認。本文は読んでいない。）
@@ -1206,6 +2186,13 @@ I(\vartheta)=\frac{1}{\sigma^2}J\transp J=\frac{1}{\sigma^2}\bigl(v_j\transp v_k
 \bibitem{delmonte2009} U. Del Monte, Does the cell number $10^9$ still really fit one gram of tumor tissue?, \emph{Cell Cycle}, 8 (2009), 505--506.（R2：PubMed PMID 19176997 と Taylor \& Francis で書誌確認。本文は読んでいない。）
 \bibitem{benzekry2014} S. Benzekry, C. Lamont, A. Beheshti, A. Tracz, J. M. L. Ebos, L. Hlatky, P. Hahnfeldt, Classical mathematical models for description and prediction of experimental tumor growth, \emph{PLOS Computational Biology}, 10 (2014), e1003800.（R2：PubMed/DOI 10.1371/journal.pcbi.1003800 と PLOS で書誌確認。本文は読んでいない。）
 \bibitem{tjorve2017} K. M. C. Tj{\o}rve, E. Tj{\o}rve, The use of Gompertz models in growth analyses, and new Gompertz-model approach: An addition to the Unified-Richards family, \emph{PLOS ONE}, 12 (2017), e0178691.（R2：PubMed と DOI 10.1371/journal.pone.0178691 で書誌確認。本文は読んでいない。）
+\bibitem{nordling1953} C. O. Nordling, A new theory on the cancer-inducing mechanism, \emph{British Journal of Cancer}, 7 (1953), 68--72.（R2：PubMed PMID 13051507/PMC2007872 と Nature Portfolio/BJC の DOI 10.1038/bjc.1953.8 で書誌確認。本文は読んでいない。）
+\bibitem{armitagedoll1954} P. Armitage, R. Doll, The age distribution of cancer and a multi-stage theory of carcinogenesis, \emph{British Journal of Cancer}, 8 (1954), 1--12.（R2：PubMed PMID 13172380/PMC2007940 と Nature Portfolio/BJC の DOI 10.1038/bjc.1954.1 で書誌確認。本文は読んでいない。）
+\bibitem{knudson1971} A. G. Knudson, Mutation and cancer: statistical study of retinoblastoma, \emph{Proceedings of the National Academy of Sciences of the United States of America}, 68 (1971), 820--823.（R2：PubMed PMID 5279523/PMC389051 と PNAS の DOI 10.1073/pnas.68.4.820 で書誌確認。本文は読んでいない。）
+\bibitem{moolgavkar1979} S. H. Moolgavkar, D. J. Venzon, Two-event models for carcinogenesis: incidence curves for childhood and adult tumors, \emph{Mathematical Biosciences}, 47 (1979), 55--77.（R2：DOI 10.1016/0025-5564(79)90005-1 と ScienceDirect/文献DB で書誌確認。本文は読んでいない。）
+\bibitem{moolgavkar1981} S. H. Moolgavkar, A. G. Knudson, Mutation and cancer: a model for human carcinogenesis, \emph{Journal of the National Cancer Institute}, 66 (1981), 1037--1052.（R2：PubMed PMID 6941039 と Oxford Academic/JNCI の DOI 10.1093/jnci/66.6.1037 で書誌確認。本文は読んでいない。）
+\bibitem{vaupel1979} J. W. Vaupel, K. G. Manton, E. Stallard, The impact of heterogeneity in individual frailty on the dynamics of mortality, \emph{Demography}, 16 (1979), 439--454.（R2：PubMed PMID 510638 と RePEc/JSTOR の DOI 10.2307/2061224 で書誌確認。本文は読んでいない。）
+\bibitem{peto1977} R. Peto, Epidemiology, multistage models, and short-term mutagenicity tests, in H. H. Hiatt, J. D. Watson, J. A. Winsten (eds.), \emph{Origins of Human Cancer}, Cold Spring Harbor Laboratory, 1977, 1403--1428; reprinted in \emph{International Journal of Epidemiology}, 45 (2016), 621--637.（R2：PubMed PMID 27582437 と Oxford Academic の DOI 10.1093/ije/dyv199 で書誌確認。本文は読んでいない。）
 \end{thebibliography}
 
 \end{document}

@@ -242,69 +242,62 @@ def main():
     print("ALL CRITERIA C1-C6 PASSED.")
 
     # --- 図1: ch01_area.pdf ---
-    fig, axes = plt.subplots(1, 3, figsize=(11.5, 3.45))
-
-    # パネル(a): 発散 ≠ 0 の変形
-    ax = axes[0]
-    xs = np.linspace(-0.2, 1.35, 16)
-    ys = np.linspace(-0.2, 1.05, 13)
-    XX, YY = np.meshgrid(xs, ys)
-    UV = u_comp(np.stack([XX, YY], axis=-1), 0.0)
-    ax.quiver(XX, YY, UV[..., 0], UV[..., 1], color="#bbbbbb", alpha=0.8, scale=8.0, width=0.004)
+    # 印刷幅にほぼ等倍で載るので、文字は 8 pt 前後にする
+    fig, axes = plt.subplots(1, 4, figsize=(7.2, 2.1), layout="constrained", gridspec_kw={"width_ratios": [1.2, 1.3, 1.1, 0.9]})
     colors = {0.0: "#1F4E79", 0.75: "#B35C00", 1.5: "#A12A2A"}
-    for tv, poly in snaps_c.items():
-        poly_c = np.vstack([poly, poly[0]])
-        ax.fill(poly_c[:, 0], poly_c[:, 1], color=colors[tv], alpha=0.20)
-        ax.plot(poly_c[:, 0], poly_c[:, 1], color=colors[tv], lw=1.6, label=f"$t={tv:.2f}$")
-    ax.set_title("(a) 圧縮性の場（$\\nabla\\cdot\\boldsymbol{u}\\neq 0$）", fontsize=10)
-    ax.set_xlabel("$x$")
-    ax.set_ylabel("$y$")
-    ax.set_aspect("equal")
-    ax.set_xlim(-0.1, 1.3)
-    ax.set_ylim(-0.1, 1.0)
-    ax.legend(fontsize=7.5, loc="upper left", framealpha=0.9)
+    for ax, field, snaps, title in [
+        (axes[0], u_comp, snaps_c, "(a) 圧縮性の場"),
+        (axes[1], u_incomp, snaps_i, "(b) 非圧縮の場"),
+    ]:
+        allp = np.vstack(list(snaps.values()))
+        lo = allp.min(axis=0) - 0.08
+        hi = allp.max(axis=0) + 0.08
+        XX, YY = np.meshgrid(np.linspace(lo[0], hi[0], 11), np.linspace(lo[1], hi[1], 10))
+        UV = field(np.stack([XX, YY], axis=-1), 0.0)
+        ax.quiver(XX, YY, UV[..., 0], UV[..., 1], color="#bbbbbb", alpha=0.8)
+        for tv, poly in snaps.items():
+            poly_c = np.vstack([poly, poly[0]])
+            ax.fill(poly_c[:, 0], poly_c[:, 1], color=colors[tv], alpha=0.20)
+            ax.plot(poly_c[:, 0], poly_c[:, 1], color=colors[tv], lw=1.2, label=f"$t={tv:.2f}$")
+        ax.set_title(title, fontsize=8.5)
+        ax.set_xlabel("$x$", fontsize=8)
+        ax.set_ylabel("$y$", fontsize=8)
+        ax.set_aspect("equal", adjustable="datalim")
+        ax.set_xlim(lo[0], hi[0])
+        ax.set_ylim(lo[1], hi[1])
+        ax.tick_params(labelsize=7)
+    axes[0].legend(fontsize=6.5, loc="upper left", framealpha=0.9)
 
-    # パネル(b): 発散 = 0 の変形
-    ax = axes[1]
-    xs2 = np.linspace(0.4, 2.7, 16)
-    ys2 = np.linspace(0.1, 1.4, 13)
-    XX2, YY2 = np.meshgrid(xs2, ys2)
-    UV2 = u_incomp(np.stack([XX2, YY2], axis=-1), 0.0)
-    ax.quiver(XX2, YY2, UV2[..., 0], UV2[..., 1], color="#bbbbbb", alpha=0.8, scale=12.0, width=0.004)
-    for tv, poly in snaps_i.items():
-        poly_c = np.vstack([poly, poly[0]])
-        ax.fill(poly_c[:, 0], poly_c[:, 1], color=colors[tv], alpha=0.20)
-        ax.plot(poly_c[:, 0], poly_c[:, 1], color=colors[tv], lw=1.6, label=f"$t={tv:.2f}$")
-    ax.set_title("(b) 非圧縮の場（$\\nabla\\cdot\\boldsymbol{u}=0$）", fontsize=10)
-    ax.set_xlabel("$x$")
-    ax.set_ylabel("$y$")
-    ax.set_aspect("equal")
-    ax.set_xlim(0.4, 2.65)
-    ax.set_ylim(0.1, 1.4)
-    ax.legend(fontsize=7.5, loc="upper right", framealpha=0.9)
-
-    # パネル(c): 面積比の比較
+    # パネル(c): 面積比の比較と差
     ax = axes[2]
-    ax.plot(ts_J, Js, color="#1F4E79", lw=2.0, label="理論 $J=\\exp\\int\\nabla\\cdot\\boldsymbol{u}\\,\\mathrm{d}s$")
-    ax.plot(ts_c[::6], ratio_tiny[::6], "o", color="#B35C00", ms=4.0, label="微小正方形 ($\\ell=0.02$)")
-    ax.plot(ts_c, ratio_fin, "--", color="#A12A2A", lw=1.3, label="有限正方形 ($\\ell=0.40$)")
-    ax.plot(ts_i, ratio_inc, "-", color="#2E6B30", lw=1.8, label="非圧縮場 ($\\ell=0.60$)")
-    ax.set_title("(c) 面積比 $A(t)/A_0$ と $J(t)$ の比較", fontsize=10)
-    ax.set_xlabel("$t$")
-    ax.set_ylabel("$A(t)/A_0$")
-    ax.set_ylim(0.9, 2.95)
+    ax.plot(ts_J, Js, color="#1F4E79", lw=1.8, label="理論 $J$")
+    ax.plot(ts_c[::8], ratio_tiny[::8], "o", color="#B35C00", ms=3.0, label="微小 ($\\ell=0.02$)")
+    ax.plot(ts_c, ratio_fin, "--", color="#A12A2A", lw=1.1, label="有限 ($\\ell=0.40$)")
+    ax.plot(ts_i, ratio_inc, "-", color="#2E6B30", lw=1.5, label="非圧縮 ($\\ell=0.60$)")
+    ax.set_title("(c) 面積比 $A(t)/A_0$", fontsize=8.5)
+    ax.set_xlabel("$t$", fontsize=8)
+    ax.set_ylim(0.9, 3.9)
+    ax.set_xticks([0, 0.5, 1.0, 1.5])
+    ax.tick_params(labelsize=7)
     ax.grid(True, alpha=0.3)
-    ax.legend(fontsize=7.2, loc="upper left", framealpha=0.9)
+    ax.legend(fontsize=6.5, loc="upper left", framealpha=0.9)
+    ins = axes[3]
+    ins.plot(ts_c, ratio_fin - Js, "--", color="#A12A2A", lw=1.0)
+    ins.plot(ts_c, ratio_tiny - Js, "-", color="#B35C00", lw=1.2)
+    ins.set_title("(d) 差 $A/A_0-J$", fontsize=8.5)
+    ins.set_xlabel("$t$", fontsize=8)
+    ins.set_xticks([0, 0.5, 1.0, 1.5])
+    ins.tick_params(labelsize=7)
+    ins.grid(True, alpha=0.3)
 
-    fig.tight_layout()
     fig.savefig(OUT_DIR / "ch01_area.pdf", bbox_inches="tight")
     plt.close(fig)
 
     # --- 図2: ch01_lines.pdf ---
-    fig, ax = plt.subplots(figsize=(6.8, 3.1))
-    ax.plot(x_grid, y_stream_ana, color="#1F4E79", lw=2.0, label="流線（$t_0=1.25\\,\\mathrm{s}$ で固定）: $y=0$")
-    ax.plot(x_grid, y_path_ana, color="#B35C00", lw=1.8, label="流跡線（$t=0$ に原点発）: $\\frac{V}{\\omega}\\sin(\\frac{\\omega x}{U})$")
-    ax.plot(x_grid, y_streak_ana, color="#A12A2A", lw=1.8, ls="--", label="流脈線（$\\tau\\in[0,t_0]$ に原点放出）: $\\frac{V}{\\omega}(1-\\cos\\frac{\\omega x}{U})$")
+    fig, ax = plt.subplots(figsize=(7.0, 2.1))
+    ax.plot(x_grid, y_stream_ana, color="#1F4E79", lw=2.0, label="流線（$t_0$ で固定）: $y=0$")
+    ax.plot(x_grid, y_path_ana, color="#B35C00", lw=1.8, label="流跡線: $\\frac{V}{\\omega}\\sin(\\frac{\\omega x}{U})$")
+    ax.plot(x_grid, y_streak_ana, color="#A12A2A", lw=1.8, ls="--", label="流脈線: $\\frac{V}{\\omega}(1-\\cos\\frac{\\omega x}{U})$")
     # 数値積分の点を間引いて重ねる
     ax.plot(pos_p[::18, 0], pos_p[::18, 1], "o", color="#B35C00", ms=4.2, mfc="white", mew=1.1, label="数値積分（流跡線）")
     ax.plot(streak_pts[::8, 0], streak_pts[::8, 1], "s", color="#A12A2A", ms=4.0, mfc="white", mew=1.1, label="数値積分（流脈線）")
@@ -314,10 +307,9 @@ def main():
     ax.set_xlabel("$x\\ [\\mathrm{m}]$")
     ax.set_ylabel("$y\\ [\\mathrm{m}]$")
     ax.set_xlim(-0.04, 1.32)
-    ax.set_ylim(-0.22, 0.37)
+    ax.set_ylim(-0.22, 0.36)
     ax.grid(True, alpha=0.3)
-    ax.legend(fontsize=7.6, loc="upper right", ncol=1, framealpha=0.92)
-    ax.set_title("非定常流 $\\boldsymbol{u}=(1,\\,\\cos(2\\pi t))$ における3本の曲線（$t_0=1.25\\,\\mathrm{s}$）", fontsize=10)
+    ax.legend(fontsize=7.5, loc="center left", bbox_to_anchor=(1.01, 0.5), frameon=False)
     fig.tight_layout()
     fig.savefig(OUT_DIR / "ch01_lines.pdf", bbox_inches="tight")
     plt.close(fig)

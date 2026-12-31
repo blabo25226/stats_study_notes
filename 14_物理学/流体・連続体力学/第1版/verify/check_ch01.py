@@ -47,10 +47,17 @@ def check_continuum_numbers():
     assert 3.3e28 < n_w < 3.4e28
     assert 0.30e-9 < spacing_w < 0.32e-9
 
-    # クヌーセン数の確認
-    # 空気 λ ≈ 67 nm: L=1 cm -> 6.7e-6, L=100 nm -> 0.67
-    assert abs(66e-9 / 1e-2 - 6.6e-6) < 1e-9
-    assert abs(66e-9 / 100e-9 - 0.66) < 1e-6
+    # 表1.3 の 1/sqrt(N)
+    assert abs(fluc_air_1um / 2.0e-4 - 1) < 0.02
+    assert abs(fluc_w_1um / 5.5e-6 - 1) < 0.02
+    # 水の注：sqrt(k_B T kappa_T / V)、kappa_T = 4.6e-10 /Pa（説明用の値）
+    fluc_w_kappa = math.sqrt(k_B * T * 4.6e-10 / 1.0e-18)
+    assert abs(fluc_w_kappa / 1.4e-6 - 1) < 0.03
+    assert 3.8 < fluc_w_1um / fluc_w_kappa < 4.2
+    # クヌーセン数：本文の値を、計算した平均自由行程から確かめる
+    assert abs(lam_air / 66e-9 - 1) < 0.01
+    assert abs(lam_air / 1e-2 / 6.6e-6 - 1) < 0.01
+    assert abs(lam_air / 100e-9 - 0.66) < 0.01
 
 
 def check_blowup_and_material_deriv():
@@ -297,10 +304,10 @@ def check_unsteady_three_curves():
 
 def check_exercises():
     """演習8問 (A3, B3, C1, D1) の数値を検証."""
-    # A1: Kn と相対ゆらぎ
-    # 空気が 1 atm, 20 C として λ=67 nm を用いたとき、L=1 mm -> 6.7e-5, L=0.5 um -> 0.134
-    assert abs(67e-9 / 1e-3 - 6.7e-5) < 1e-9
-    assert abs(67e-9 / 0.5e-6 - 0.134) < 1e-6
+    # A1: Kn と相対ゆらぎ（lambda = 66 nm）
+    for L_a1, kn in [(1e-3, 6.6e-5), (0.5e-6, 0.132)]:
+        assert abs(66e-9 / L_a1 / kn - 1) < 1e-12
+    assert abs(math.sqrt(2.5e25 * 1e-18 / (2.5e25 * 1e-21)) - 31.6) < 0.1
     # 分子数密度 n = 2.5e25 m^-3, 立方体 0.1 um -> N = 2.5e4 -> 1/sqrt(N) = 6.32e-3
     N_a1 = 2.5e25 * (0.1e-6) ** 3
     assert abs(N_a1 - 2.5e4) < 1e-6
@@ -357,8 +364,40 @@ def check_exercises():
         y_num = np.trapz(k_b2 * (ss - tau) * ss, ss)
         y_ana = k_b2 * (t0_b2 * x ** 2 / 2.0 - x ** 3 / 6.0)
         assert abs(y_num - y_ana) < 1e-7, f"B2 streak mismatch: {y_num} vs {y_ana}"
-    # t0=1, x=1 の値: stream=1, path=2/3, streak=2*(1/2 - 1/6)=2/3（おや、x=1で一致するが x=0.5 で stream=0.25, path=1/12, streak=2*(1/8 - 1/48)=5/24）
-    assert abs((1.0 / 12.0) - (5.0 / 24.0)) > 0.1
+    # B2(4): 3曲線を数値積分し、x=0.5 の y を求める
+    def rk4(f, y, t, h):
+        a1 = f(y, t)
+        a2 = f(y + 0.5 * h * a1, t + 0.5 * h)
+        a3 = f(y + 0.5 * h * a2, t + 0.5 * h)
+        a4 = f(y + h * a3, t + h)
+        return y + h / 6.0 * (a1 + 2 * a2 + 2 * a3 + a4)
+
+    def integrate(f, y0, ta, tb, n=2000):
+        y = np.array(y0, dtype=float)
+        h = (tb - ta) / n
+        for i in range(n):
+            y = rk4(f, y, ta + i * h, h)
+        return y
+
+    def b2_values(k):
+        unsteady = lambda q, t: np.array([1.0, k * q[0] * t])
+        frozen = lambda q, s: np.array([1.0, k * q[0] * t0_b2])
+        y_stream = integrate(frozen, [0, 0], 0.0, 0.5)
+        y_path = integrate(unsteady, [0, 0], 0.0, 0.5)
+        y_streak = integrate(unsteady, [0, 0], t0_b2 - 0.5, t0_b2)
+        for q in (y_stream, y_path, y_streak):
+            assert abs(q[0] - 0.5) < 1e-12
+        return y_stream[1], y_path[1], y_streak[1]
+
+    vals = b2_values(k_b2)
+    assert np.allclose(vals, [0.25, 1.0 / 12.0, 5.0 / 24.0], atol=1e-10)
+    # B2(5): k -> 0 で 3 曲線とも y = 0
+    assert max(abs(v) for v in b2_values(1e-8)) < 1e-8
+
+    # B3(2): u = x/(1+t) の流れ
+    for X in (-1.5, 0.3, 2.0):
+        x_end = integrate(lambda q, t: q / (1.0 + t), [X], 0.0, 1.3)[0]
+        assert abs(x_end - X * 2.3) < 1e-9
 
     # B3: 1次元爆発 ODE dx/dt = 1 + x^2, x(0) = 0 -> x(t) = tan(t), 爆発時刻 π/2
     t_b3 = 1.4
@@ -372,16 +411,118 @@ def check_exercises():
         x += (dt / 6.0) * (k1 + 2 * k2 + 2 * k3 + k4)
     assert abs(x - math.tan(t_b3)) < 1e-7
 
-    # C1: 3次元流れ u = (alpha x, beta y, gamma z) のレイノルズ輸送定理（または回転テンソルとヤコビ行列式）
-    # u(x,t) = (x/(1+t), y/(1+t), 0) -> x(t) = X (1+t), y(t) = Y (1+t), J = (1+t)^2, div u = 2/(1+t)
-    t_c1 = 0.7
-    J_c1 = (1.0 + t_c1) ** 2
-    div_int = math.exp(2.0 * math.log(1.0 + t_c1))
-    assert abs(J_c1 - div_int) < 1e-12
-    print(f"[Exercises] A1..A3, B1..B3, C1 checks OK. t_L={t_L:.6f} s, B2(x=0.5): path={1/12:.6f}, streak={5/24:.6f}")
+    # C1: u=(x/(1+t), y/(1+t), 0), f = rho0 (1+t)^alpha
+    rho0, L0, H0 = 1.7, 0.8, 1.3
+    nodes, weights = np.polynomial.legendre.leggauss(8)
+
+    def gauss(a, b):
+        return 0.5 * (b - a) * nodes + 0.5 * (a + b), 0.5 * (b - a) * weights
+
+    vel = lambda x, y, z, t: (x / (1 + t), y / (1 + t), 0.0 * z)
+
+    def I_c1(t, alpha):
+        # 流れの写像を数値積分して辺の長さを求め、その直方体で積分する
+        lx = integrate(lambda q, s: q / (1.0 + s), [L0], 0.0, t)[0]
+        (x, wx), (y, wy), (z, wz) = gauss(0, lx), gauss(0, lx), gauss(0, H0)
+        return rho0 * (1 + t) ** alpha * wx.sum() * wy.sum() * wz.sum(), lx
+
+    for alpha in (-2.0, 0.0, 0.7):
+        t, h = 0.7, 1e-4
+        dI = (I_c1(t + h, alpha)[0] - I_c1(t - h, alpha)[0]) / (2 * h)
+        exact = (alpha + 2) * rho0 * L0 ** 2 * H0 * (1 + t) ** (alpha + 1)
+        assert abs(dI - exact) < 1e-6
+        lx = I_c1(t, alpha)[1]
+        size = (lx, lx, H0)
+        vol = lx * lx * H0
+        f = rho0 * (1 + t) ** alpha
+        dtf = alpha * rho0 * (1 + t) ** (alpha - 1)
+        # 体積積分形：div u を中心差分で求める
+        c = (0.3, 0.2, 0.5)
+        div = sum(
+            (vel(*[c[j] + (h if j == i else 0) for j in range(3)], t)[i]
+             - vel(*[c[j] - (h if j == i else 0) for j in range(3)], t)[i]) / (2 * h)
+            for i in range(3))
+        assert abs((dtf + f * div) * vol - exact) < 1e-6
+        # 境界流束形：6 面の流束を求積する
+        flux = 0.0
+        for axis in range(3):
+            o = [j for j in range(3) if j != axis]
+            a, wa = gauss(0, size[o[0]])
+            b, wb = gauss(0, size[o[1]])
+            for side, sign in ((0.0, -1.0), (size[axis], 1.0)):
+                for ai, wai in zip(a, wa):
+                    for bi, wbi in zip(b, wb):
+                        q = [0.0, 0.0, 0.0]
+                        q[axis], q[o[0]], q[o[1]] = side, ai, bi
+                        flux += sign * f * vel(*q, t)[axis] * wai * wbi
+        assert abs(dtf * vol + flux - exact) < 1e-6
+    print(f"[Exercises] A1..A3, B1..B3, C1 checks OK. t_L={t_L:.6f} s, B2(x=0.5): stream/path/streak={vals}")
+
+
+def check_counterexamples():
+    # 命題1.3の反例: u = 2t S(x/t^2) には x=0 と x=t^2 の2解がある
+    S = lambda s: 0.0 if s <= 0 else (1.0 if s >= 1 else 3 * s * s - 2 * s ** 3)
+    u = lambda x, t: 0.0 if t == 0 else 2 * t * S(x / t ** 2)
+    for t in (-1.0, -0.3, 0.0, 0.2, 1.5):
+        assert u(0.0, t) == 0.0
+        assert abs(u(t * t, t) - 2 * t) < 1e-12
+    # 定理1.6の反例: f = x t^2/(x^2+t^2)
+    f = lambda x, t: 0.0 if x == 0 and t == 0 else x * t * t / (x * x + t * t)
+    h = 1e-6
+    assert (f(h, 0) - f(-h, 0)) / (2 * h) == 0.0
+    assert (f(0, h) - f(0, -h)) / (2 * h) == 0.0
+    assert abs((f(h, h) - f(-h, -h)) / (2 * h) - 0.5) < 1e-9
+    # 定理1.11の反例: chi = (1-t) X は t>1 で J<0
+    assert (1 - 1.5) < 0
+    print("[counterexamples] OK")
+
+
+def check_exercise_d1():
+    """演習D1の合否基準：時間刻みの収束と面積誤差を分ける。"""
+    def u(p, t, eps):
+        th = p[:, 0] + eps * math.sin(t)
+        y = p[:, 1]
+        return np.column_stack([np.sin(th) * np.cos(y), -np.cos(th) * np.sin(y)])
+
+    def square(n):
+        h = 0.01
+        s = np.linspace(-h, h, n, endpoint=False)
+        c = 0.5
+        return np.vstack([np.c_[c + s, 0 * s + c - h], np.c_[0 * s + c + h, c + s],
+                          np.c_[c - s, 0 * s + c + h], np.c_[0 * s + c - h, c - s]])
+
+    def area(p):
+        x, y = p[:, 0], p[:, 1]
+        return 0.5 * np.sum(x * np.roll(y, -1) - np.roll(x, -1) * y)
+
+    def run(n, dt, eps=0.25, T=10.0):
+        p = square(n)
+        a0 = area(p)
+        worst = 0.0
+        for k in range(int(round(T / dt))):
+            t = k * dt
+            k1 = u(p, t, eps)
+            k2 = u(p + 0.5 * dt * k1, t + 0.5 * dt, eps)
+            k3 = u(p + 0.5 * dt * k2, t + 0.5 * dt, eps)
+            k4 = u(p + dt * k3, t + dt, eps)
+            p = p + dt / 6 * (k1 + 2 * k2 + 2 * k3 + k4)
+            worst = max(worst, abs(area(p) / a0 - 1))
+        return p, worst
+
+    res = {dt: run(100, dt) for dt in (0.05, 0.025, 0.0125)}
+    d1 = np.abs(res[0.05][0] - res[0.025][0]).max()
+    d2 = np.abs(res[0.025][0] - res[0.0125][0]).max()
+    assert 1 / 20 < d2 / d1 < 1 / 12, d2 / d1
+    assert all(r[1] < 1e-5 for r in res.values())
+    coarse = res[0.025][1]
+    fine = run(200, 0.025)[1]
+    assert 3.5 < coarse / fine < 4.5, coarse / fine
+    print(f"[D1] time ratio={d2 / d1:.4f}, max area err={coarse:.2e}, with 2x points={fine:.2e}")
 
 
 if __name__ == "__main__":
+    check_counterexamples()
+    check_exercise_d1()
     check_continuum_numbers()
     check_blowup_and_material_deriv()
     check_velocity_gradient_decomp()

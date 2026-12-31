@@ -27,11 +27,23 @@
   - 分割内または検証データで Y が単一クラスのみ
   - 上記いずれかが起きた反復は失敗として件数を記録し、成功した反復のみで集計するとともに、
     失敗率が 5% を超えたら全体判定を「要検討（失敗過多）」とする。
+
+実行後の訂正の記録（上の仕様、シード、合否の基準は変えていない）:
+- 2027-01-01 標準誤差の定義の訂正。検証データはシードごとに1組で、同じシードの100反復が共有する。
+  検証データを使う量（AUC(iii)、オラクルAUC、(i)-(iii)、(ii)-(iii)、較正傾き、較正切片）を
+  500個の独立な値とみなした sd/sqrt(500) は誤りだった。これらはシード平均5個の sd/sqrt(5) に直した。
+  開発データだけで決まる量は反復が独立なので、もとの定義のままである。
+  同じシードで再実行し、平均値は訂正前と一致した。C1, C2, C3 の合否は訂正の前後で同じ。
+- 事後診断（別シード）は sim_ch17_diag.py にある。
+- 本文の「(ii) 選択を各分割の内側で行う交差検証」は、上の仕様で「入れ子型」と呼んだものである
+  （内側の調整用の交差検証はないので、呼び名を改めた）。
 """
 import json
 import pathlib
+import platform
 import time
 import numpy as np
+import scipy
 from scipy.special import expit
 from scipy.stats import rankdata
 
@@ -242,14 +254,24 @@ def main() -> None:
     n_fail_total = n_total - n_ok
     fail_rate = n_fail_total / n_total
 
+    def mean_se(values: np.ndarray, shared_val: bool) -> tuple[float, float]:
+        # shared_val: 同じシードの反復が検証データを共有する量。SE はシード平均から出す。
+        if shared_val:
+            seeds = np.array([r["seed"] for r in all_rows])
+            units = np.array([values[seeds == s].mean() for s in SEEDS])
+        else:
+            units = values
+        return float(values.mean()), float(units.std(ddof=1) / np.sqrt(len(units)))
+
+    shared_keys = {"auc_val", "auc_oracle", "cal_slope", "cal_int_large", "cal_int_free"}
+
     def ms(key: str) -> tuple[float, float]:
-        arr = np.array([r[key] for r in all_rows])
-        return float(arr.mean()), float(arr.std(ddof=1) / np.sqrt(len(arr)))
+        return mean_se(np.array([r[key] for r in all_rows]), key in shared_keys)
 
     d1_all = np.array([r["auc_leaky"] - r["auc_val"] for r in all_rows])
     d2_all = np.array([r["auc_nested"] - r["auc_val"] for r in all_rows])
-    d1_mean, d1_se = float(d1_all.mean()), float(d1_all.std(ddof=1) / np.sqrt(n_ok))
-    d2_mean, d2_se = float(d2_all.mean()), float(d2_all.std(ddof=1) / np.sqrt(n_ok))
+    d1_mean, d1_se = mean_se(d1_all, True)
+    d2_mean, d2_se = mean_se(d2_all, True)
     sl_mean, sl_se = ms("cal_slope")
     sl_lt1_frac = float(np.mean([r["cal_slope"] < 1.0 for r in all_rows]))
 
@@ -271,6 +293,7 @@ def main() -> None:
             "beta0": BETA0,
             "beta": BETA.tolist(),
         },
+        "env": {"python": platform.python_version(), "numpy": np.__version__, "scipy": scipy.__version__},
         "elapsed_sec": round(elapsed, 2),
         "n_total": n_total,
         "n_ok": n_ok,
@@ -303,6 +326,7 @@ def main() -> None:
     }
     out_path = pathlib.Path(__file__).resolve().parent / "sim_ch17_result.json"
     out_path.write_text(json.dumps(out, indent=2, ensure_ascii=False), encoding="utf-8")
+    print(f"env: {out['env']}")
     print(f"Elapsed: {elapsed:.2f}s, ok={n_ok}/{n_total}, fail={failures}")
     print(f"  AUC(oracle) = {out['overall']['auc_oracle'][0]:.4f}")
     print(f"  AUC(app)    = {out['overall']['auc_app'][0]:.4f} (SE {out['overall']['auc_app'][1]:.4f})")

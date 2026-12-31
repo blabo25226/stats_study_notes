@@ -382,5 +382,10 @@ m1_ = quad(lambda z: (3 * z) * z * np.exp(-z), 0, np.inf)[0]
 m2_ = quad(lambda z: (3 * z + 9 * z**2) * z * np.exp(-z), 0, np.inf)[0]
 check("mixed moments", abs(m1_ - 6) < 1e-8 and abs(m2_ - m1_**2 - 24) < 1e-7)
 
+for y_, u_, lam_ in ((1.0, 2.0, 0.96), (2.0, 1.0, 0.63), (0.5, 1.0, 1.39)):
+    f_ = y_ / np.sqrt(2 * np.pi * u_**3) * np.exp(-(y_ - u_) ** 2 / (2 * u_))
+    S_ = ndtr((y_ - u_) / np.sqrt(u_)) - np.exp(2 * y_) * ndtr((-y_ - u_) / np.sqrt(u_))
+    check("update example", round(f_ / S_, 2) == lam_)
+
 print(f"checks: {N_CHECK}, failed: {len(FAIL)} {FAIL}")
 sys.exit(1 if FAIL else 0)

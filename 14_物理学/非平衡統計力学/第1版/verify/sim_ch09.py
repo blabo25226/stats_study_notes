@@ -16,7 +16,7 @@
       m_4^(N)(t) = 3N/(N+2) + (1 - 3N/(N+2)) * exp(-(t/4) * (N+2)/(N-1))
   - H のガウス極限（分散 1 の正規分布）:
       H_G = -0.5 * (1 + log(2 pi)) = -1.4189385332...
-    （ビン幅 dv = 0.25 のヒストグラム推定では離散化誤差と有限標本の負バイアスが加わる）
+    （ビン幅 dv = 0.25 のヒストグラム推定では離散化誤差と有限標本の正の偏りが加わる）
 
 実行前に固定した条件と合否基準（結果を見た後では変えない）:
   - 粒子数 N = 2000、衝突率 gamma_K = 1.0（全体の衝突率 N * gamma_K / 2 = 1000 / 単位時間）
@@ -48,7 +48,8 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-plt.rcParams["font.family"] = "DejaVu Sans"
+plt.rcParams["font.family"] = "Yu Gothic"
+plt.rcParams["pdf.fonttype"] = 42
 plt.rcParams["mathtext.fontset"] = "cm"
 
 WORK = pathlib.Path(__file__).resolve().parent.parent
@@ -147,13 +148,13 @@ def simulate_seed(seed, n=N, r_reps=R):
 
 def make_figure(results):
     FIGS.mkdir(parents=True, exist_ok=True)
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(9.2, 3.6))
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.0, 3.1))
 
     t_fine = np.linspace(0.0, 12.0, 300)
     ax1.plot(t_fine, m4_theory_inf(t_fine), color="#1F4E79", lw=1.8,
-             label=r"Theory: $3 - 2e^{-t/4}$")
-    ax1.axhline(3.0, color="#555555", ls="--", lw=0.9, label="Maxwell value 3")
-    ax1.axhline(1.0, color="#A12A2A", ls=":", lw=1.3, label="No collisions (control)")
+             label=r"理論 $3 - 2e^{-t/4}$")
+    ax1.axhline(3.0, color="#555555", ls="--", lw=0.9, label="正規分布の値 3")
+    ax1.axhline(1.0, color="#A12A2A", ls=":", lw=1.3, label="衝突なし（対照）")
 
     colors = ["#2E6B30", "#B35C00", "#5B3A8C"]
     offsets = [-0.14, 0.0, 0.14]
@@ -163,34 +164,34 @@ def make_figure(results):
         m4_se = np.array(res["m4_se"])
         ax1.errorbar(TIMES + offsets[s_idx], m4_mean, yerr=m4_se,
                      fmt="o", ms=3.8, capsize=2.5, lw=1.0,
-                     color=colors[s_idx], label=f"Seed {seed}")
+                     color=colors[s_idx], label=f"シード {seed}")
 
-    ax1.set_xlabel(r"Dimensionless time $t$ (mean collisions/particle)")
-    ax1.set_ylabel(r"Fourth moment $\langle v^4 \rangle$")
+    ax1.set_xlabel("無次元の時間 $t$")
+    ax1.set_ylabel(r"4次モーメント $\langle v^4 \rangle$")
     ax1.set_ylim(0.85, 3.22)
     ax1.set_xlim(-0.4, 12.5)
     ax1.grid(True, alpha=0.25)
     ax1.legend(fontsize=7.2, loc="lower right", frameon=True)
-    ax1.set_title(r"(a) Relaxation of $\langle v^4 \rangle$", fontsize=9.5)
+    ax1.set_title(r"(a) $\langle v^4 \rangle$の緩和", fontsize=9.5)
 
     # Panel (b): H(t)
     H_gauss = -0.5 * (1.0 + np.log(2.0 * np.pi))
     ax2.axhline(H_gauss, color="#555555", ls="--", lw=0.9,
-                label=rf"Gaussian $H_G \approx {H_gauss:.2f}$")
+                label=rf"正規分布 $H_G \approx {H_gauss:.2f}$")
     for s_idx, res in enumerate(results):
         seed = res["seed"]
         H_mean = np.array(res["H_mean"])
         H_se = np.array(res["H_se"])
         ax2.errorbar(TIMES + offsets[s_idx], H_mean, yerr=H_se,
                      fmt="s-", ms=3.6, capsize=2.5, lw=1.0,
-                     color=colors[s_idx], label=f"Seed {seed}")
+                     color=colors[s_idx], label=f"シード {seed}")
 
-    ax2.set_xlabel(r"Dimensionless time $t$ (mean collisions/particle)")
-    ax2.set_ylabel(r"Estimated $\widehat{H}(t)$ ($\Delta v = 0.25$)")
+    ax2.set_xlabel("無次元の時間 $t$")
+    ax2.set_ylabel(r"推定値 $\widehat{H}(t)$（$\Delta v = 0.25$）")
     ax2.set_xlim(-0.4, 12.5)
     ax2.grid(True, alpha=0.25)
     ax2.legend(fontsize=7.2, loc="upper right", frameon=True)
-    ax2.set_title(r"(b) Histogram estimate $\widehat{H}(t)$", fontsize=9.5)
+    ax2.set_title(r"(b) ヒストグラムによる推定", fontsize=9.5)
 
     fig.tight_layout()
     out_pdf = FIGS / "ch09_kac_sim.pdf"

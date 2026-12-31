@@ -85,6 +85,11 @@ check("reidai limit", abs(Bu[-1] * math.exp(-r * t[-1]) * (r - 1) - 1) < 2e-3)
 Nu = 1 + trap(Bu, h)  # 死亡がないので N(t)=N(0)+∫B
 check("reidai total", abs(Nu * math.exp(-r * t[-1]) - 1 / ((r - 1) * r)) < 3e-3)
 
+r1 = root(lambda x: 2 * math.exp(-x) * (1 - math.exp(-x)) / x - 1, 0.1, 2)
+h1 = lambda x: 2 * math.exp(-x) * (1 - math.exp(-x)) - x
+check("delay", abs(r1 - 0.47) < 5e-3 and r1 < r and abs(h1(0.45) - 0.012) < 1e-3 and abs(h1(0.48) + 0.008) < 1e-3
+      and abs(math.exp(-0.45) - 0.6376) < 5e-5 and abs(math.exp(-0.48) - 0.6188) < 5e-5)
+
 # 級数 sum h_n と Volterra の解が一致
 g = np.ones_like(t)
 term, total = g.copy(), g.copy()
@@ -216,7 +221,8 @@ check("A2 n", abs(n[int(0.5 / h)] / (c * math.exp(-1.5 * mu)) - 1) < 3e-3 and ab
 cc = 0.2 / (0.8187 - 0.6703)
 s = np.linspace(1, 2, 100001)
 check("A3", abs(cc - 1.348) < 1e-3 and abs(cc * trap(np.exp(-0.2 * s), 1e-5) - 1) < 1e-3
-      and abs(cc * trap(np.exp(-0.1 * s), 1e-5) - 1.161) < 1e-3)
+      and abs(cc * trap(np.exp(-0.1 * s), 1e-5) - 1.160) < 1e-3
+      and abs(2 / (0.9048 * 1.9048) - 1.160) < 5e-4)
 # A4
 check("A4", abs(trap(math.log(2) / 10 * 2 ** (-np.linspace(0, 10, 100001) / 20), 1e-4) - (2 - 2**0.5)) < 1e-8)
 # B1
@@ -281,6 +287,37 @@ def W(x):
 
 
 check("C2", abs((rr(1e-5) - rr(-1e-5)) / 2e-5 + trap(np.array([W(x) for x in u]), 0.001) / Tr) < 1e-4)
+
+# 図10.2：beta=1/2 の交点が描画範囲 [-1.6, 2.6] に入る
+rh = root(lambda x: 0.5 * (1 - math.exp(-x)) / x - 1, -3, -0.01)
+check("fig L", -1.6 < rh < -1.2)
+# B5：mu=0, beta=4 log2 1_[1,2]。B を差分で解いて極限と比べる
+r5, c5, h = math.log(2), 4 * math.log(2), 0.001
+t = np.arange(0, 14 + h / 2, h)
+kv = np.where((t > 1 - 1e-9) & (t < 2 + 1e-9), c5, 0.0)
+kv[int(round(1 / h))] = kv[int(round(2 / h))] = c5 / 2
+for lo, lim_b, lim_n in ((0, 100.0, 100 / r5), (1, 100 * (4 * r5 - 2), 100 * (4 - 2 / r5))):
+    ages = lo + np.arange(0, 1 + h / 2, h)
+    G = np.array([100 * trap(np.where((ages + tt > 1 - 1e-9) & (ages + tt < 2 + 1e-9), c5, 0.0), h) if tt <= 2 else 0.0 for tt in t])
+    B = volterra(kv, G, h)
+    check("B5 B", abs(B[-1] * math.exp(-r5 * t[-1]) / lim_b - 1) < 5e-3)
+    check("B5 N", abs((100 + trap(B, h)) * math.exp(-r5 * t[-1]) / lim_n - 1) < 5e-3)
+check("B5 numbers", abs(100 / 0.6931 - 144) < 0.5 and abs(100 * (4 * r5 - 2) - 77) < 0.5 and abs(100 * (4 - 2 / r5) - 111) < 0.5)
+# D1：線形化の特性方程式。beta=100 1_[1,1.1], mu=20 1_(1.75,inf)
+xg, wg = np.polynomial.legendre.leggauss(100)
+s = 1.05 + 0.05 * xg
+A, M = 1.75, 20.0
+
+
+def F(z):
+    lhat = (1 - np.exp(-z * A)) / z + np.exp(-z * A) / (z + M)
+    return np.sum(0.5 * wg * np.exp(-z * s)) - math.log(10) / (A + 1 / M) * lhat - 1
+
+
+z = 0.1 + 6.2j
+for _ in range(30):
+    z -= F(z) * 2e-6 / (F(z + 1e-6) - F(z - 1e-6))
+check("D1 unstable", abs(F(z)) < 1e-9 and abs(z.real - 0.12) < 5e-3 and abs(z.imag - 6.19) < 5e-3)
 
 print("FAIL:", FAIL)
 sys.exit(1 if FAIL else 0)

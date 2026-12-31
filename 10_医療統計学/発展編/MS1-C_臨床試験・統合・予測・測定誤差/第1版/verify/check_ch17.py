@@ -2,7 +2,7 @@
 import itertools
 import numpy as np
 from scipy import integrate
-from scipy.optimize import minimize
+from scipy.optimize import brentq
 from scipy.special import expit, logit
 
 
@@ -289,6 +289,8 @@ def check_post_selection_optimism() -> None:
         print(f"Post-selection AUC (n1=n0=2, M={M}): E[max]={e_max2:.6f}")
         if M >= 2:
             assert e_max2 > 0.5
+        if M == 2:
+            assert np.isclose(e_max2, 49.0 / 72.0, atol=1e-12)
 
     # 標準正規 Z_1, Z_2 i.i.d. の E[max(|Z_1|, |Z_2|)] = 2 / sqrt(pi)
     def pdf_max_abs(x):
@@ -410,6 +412,103 @@ def check_exercises() -> None:
     print("All exercise checks passed.")
 
 
+def check_review_points() -> None:
+    """独立検証の指摘で直した主張の確認。"""
+    from scipy.stats import norm
+
+    # 2段階法: 脱落なし（時刻0の1回測定）でも係数が真値1から偏る
+    # b, eps ~ N(0,1), W=b+eps, lambda(t|b)=exp(b), x=E[b|W]=W/2 ~ N(0,1/2), b|x ~ N(x,1/2)
+    z, wz = np.polynomial.hermite_e.hermegauss(60)
+    wz = wz / wz.sum()
+    x = np.sqrt(0.5) * z
+    rate = np.exp(x[:, None] + np.sqrt(0.5) * z[None, :])  # (x, b)
+
+    def score(beta: float) -> float:
+        # E[x] - int_0^inf f(t) * E[x e^{beta x} S(t|x)] / E[e^{beta x} S(t|x)] dt、t=e^u で積分
+        def integrand(u: float) -> float:
+            t = np.exp(u)
+            surv = np.exp(-t * rate) @ wz
+            dens = (rate * np.exp(-t * rate)) @ wz
+            risk = wz * np.exp(beta * x) * surv
+            total = risk.sum()
+            if total <= 0.0:
+                return 0.0
+            return t * float(wz @ dens) * float(risk @ x) / total
+
+        val, _ = integrate.quad(integrand, -30.0, 12.0, limit=400)
+        return float(wz @ x) - val
+
+    beta_ts = brentq(score, 0.3, 1.2)
+    assert abs(beta_ts - 0.757) < 0.002
+    print(f"Two-stage limit without dropout: beta={beta_ts:.4f} (true 1)")
+
+    # 命題: P(beta/bhat < 1) = 1/2 + Phi(-|beta|/sqrt(v))
+    rng = np.random.default_rng(1)
+    for beta, v in [(1.0, 1.0), (-0.5, 0.4), (2.0, 0.3)]:
+        bh = rng.normal(beta, np.sqrt(v), 2_000_000)
+        exact = 0.5 + norm.cdf(-abs(beta) / np.sqrt(v))
+        assert abs(np.mean(beta / bh < 1.0) - exact) < 2e-3
+
+    # U1 を外した反例（B を 1 とおく）
+    gain = 0.5 * ((0.3 - 0.7 * 1.0) + (0.3 - 0.7 / 9.0))
+    assert np.isclose(gain, -4.0 / 45.0)
+
+    # 演習 D1: 治療する層の集合と純便益の符号
+    wd = np.array([0.30, 0.30, 0.25, 0.15])
+    pid = np.array([0.05, 0.15, 0.35, 0.65])
+    models = {"P": pid, "Q": np.array([0.12, 0.30, 0.60, 0.88]), "R": np.array([0.18, 0.22, 0.28, 0.35])}
+    same = {"Q": [(0.0, 0.05), (0.12, 0.15), (0.30, 0.35), (0.60, 0.65), (0.88, 1.0)],
+            "R": [(0.0, 0.05), (0.22, 0.28), (0.65, 1.0)]}
+    neg_q = [(0.185 / 0.40, 0.60), (0.65, 0.88)]
+    for pt in np.arange(0.00025, 1.0, 0.0005):
+        d = {k: (m >= pt).astype(float) for k, m in models.items()}
+        nb = {k: nb_pop(wd, pid, d[k], pt) for k in models}
+        nb_all = nb_pop(wd, pid, np.ones(4), pt)
+        for k in ("Q", "R"):
+            inside = any(lo < pt <= hi for lo, hi in same[k])
+            assert np.array_equal(d[k], d["P"]) == inside
+            assert nb["P"] >= nb[k] - 1e-12
+        assert (nb["Q"] < -1e-12) == any(lo < pt <= hi for lo, hi in neg_q)
+        assert nb["R"] >= -1e-12
+        assert nb["P"] >= max(0.0, nb_all) - 1e-12
+        assert (nb["P"] > max(0.0, nb_all) + 1e-12) == (0.05 < pt < 0.65)
+
+    # モデル R の較正傾きは 1 より大きい
+    a_r, b_r = fit_logistic_pop(wd, pid, logit(models["R"]))
+    assert b_r > 1.0
+    print(f"Model R calibration: a={a_r:.3f}, b={b_r:.3f}")
+
+
+def check_exercise_c2() -> None:
+    from scipy.stats import ncx2, norm
+    # (a) 訓練値を1組固定し、新しい観測の2次モーメントから傾きと切片を解く
+    alpha, beta, ah, bh, vx = 0.7, 0.5, 1.1, 0.8, 2.0
+    gram = np.array([[1.0, ah], [ah, ah ** 2 + bh ** 2 * vx]])
+    rhs = np.array([alpha, alpha * ah + beta * bh * vx])
+    a, b = np.linalg.solve(gram, rhs)
+    assert np.isclose(b, beta / bh) and np.isclose(a, alpha - beta / bh * ah)
+    # (b) beta=0.5, v=0.25
+    assert np.isclose(norm.cdf(0.0, 0.5, 0.5), 0.1587, atol=5e-5)
+    assert np.isclose(norm.cdf(0.625, 0.5, 0.5) - norm.cdf(0.4, 0.5, 0.5), 0.1780, atol=5e-5)
+    # (c) P(F <= 1) を非心カイ2乗分布と照合
+    prev = 1.0
+    for lam, val in [(1.0, 0.4772), (4.0, 0.1574)]:
+        p = ncx2.cdf(1.0, 1, lam)
+        assert np.isclose(p, norm.cdf(1 - np.sqrt(lam)) - norm.cdf(-1 - np.sqrt(lam)), atol=1e-10)
+        assert np.isclose(p, val, atol=1e-4) and p < prev
+        prev = p
+    print("Exercise C2 (intercept model) verified.")
+
+
+def check_tie_at_065() -> None:
+    wd = np.array([0.30, 0.30, 0.25, 0.15])
+    pid = np.array([0.05, 0.15, 0.35, 0.65])
+    nb_p = nb_pop(wd, pid, (pid >= 0.65).astype(float), 0.65)
+    nb_r = nb_pop(wd, pid, np.zeros(4), 0.65)
+    assert np.all(np.array([0.18, 0.22, 0.28, 0.35]) < 0.65)
+    assert np.isclose(nb_p, nb_r, atol=1e-12)
+
+
 def main() -> None:
     check_opening_models()
     check_calibration_hierarchy()
@@ -421,6 +520,9 @@ def main() -> None:
     check_prevalence_shift()
     check_causal_vs_prediction()
     check_exercises()
+    check_review_points()
+    check_exercise_c2()
+    check_tie_at_065()
     print("ALL CHECKS PASSED!")
 
 
