@@ -350,5 +350,27 @@ for _ in range(5000):
     tt_ = rng.uniform(1e-3, 3, 4)
     check("swap random", Tsw(tt_, rng.dirichlet(np.ones(4))) <= g2 ** 2 + 1e-12)
 
+# 計画の表の T
+for name, ts_, ws, v in [("D", [0, 1.], [.5, .5], 0), ("c", [0, 1.278], [.218, .782], 0),
+                         ("even", [0, .75, 1.5, 2.25, 3], [.2] * 5, 0.028)]:
+    close("T table " + name, Tcrit(np.array(ts_, float), np.array(ws)), v, 0.0005)
+close("T table S", Tcrit(np.array([3.0]), np.array([1.0])), 0, 1e-15)
+
+# 残差で気づくのに要る回数（非線形の当てはめをそのまま模擬）
+Qk = np.sum(res_ ** 2)
+close("Qk", Qk, 0.0033, 0.00005)
+close("n lack", lam * 0.0025 / Qk, 6, 0.2)
+Yb = eta(t2) + rng.normal(0, 0.05 / math.sqrt(6), (100000, 2))
+kg = np.linspace(0.6, 2.0, 2801)
+Gk = np.exp(-np.outer(kg, t2))
+stat = np.concatenate([((b_[:, None, :] - Gk[None]) ** 2).sum(2).min(1) for b_ in np.array_split(Yb, 50)]) * 6 / 0.0025
+close("lack power", np.mean(stat > 3.84), 0.8, 0.05)
+
+# 分散を誤ったときのAIC、新しい観測の予測の標準偏差
+close("AIC tau2=4", math.erfc(math.sqrt(0.5 / 2)), 0.48, 0.005)
+close("AIC tau2 corrected", math.erfc(math.sqrt(2 / 2)), 0.157, 0.001)
+close("pred new D", 0.05 * math.sqrt(1 + 0.350 / 40), 0.0502, 0.00005)
+close("pred new late", math.hypot(0.05, 0.0112), 0.0512, 0.00005)
+
 print("FAILED" if FAIL else "all checks passed", len(FAIL))
 sys.exit(1 if FAIL else 0)

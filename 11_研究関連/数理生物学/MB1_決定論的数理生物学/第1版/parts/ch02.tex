@@ -1,0 +1,541 @@
+\setcounter{chapter}{1}
+\chapter{1次元個体群動態}\label{ch:02}
+
+\begin{goalbox}
+\begin{enumerate}
+\item 1個体当たりの増加率が$C^1$級で個体数とともに狭義に下がり、$0$になる点（環境収容力）があるモデルでは、正の初期値の解がすべてそこへ単調に近づくことを証明できる。
+\item 強いアリー効果のしきい値を境に解の行き先が分かれることを示し、弱いアリー効果との違いを述べられる。
+\item 一定の量を獲る収穫と、率に比例して獲る収穫の違いを、解の行き先と有限時間の絶滅で説明できる。
+\item 捕食の項があるモデルで、平衡点が3つになる母数の範囲とカスプを求め、ヒステリシスを説明できる。
+\item 陽的オイラー法が作る偽の振動と、離散時間のモデルそのものが示す振動を区別できる。
+\item 増え始めのデータから増殖の速さは決まっても、環境収容力はほとんど決まらない理由を、感度の式で説明できる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad 微積分と常微分方程式。M5（常微分方程式・力学系）第3章の解の存在・一意性・延長と比較定理、第8章の線形化の判定。MB1第1章の無次元化（系1.17のロジスティック方程式の解を使う）。生物学は高校で学ぶ程度でよい。
+
+\noindent\textbf{この章の位置}\quad 状態が1つの数で表せる個体群を扱う。第1章は無次元化の手順を扱い、第7章は分岐の標準形を遺伝子の回路などに当てはめた。この章は、その道具を個体数の式で使い、解の行き先を母数の全体で調べる。2種以上の相互作用は第3章（予定）で扱う。
+
+\noindent\textbf{証明なしに使う事実}\quad
+\begin{enumerate}[label=(K\arabic*),leftmargin=*]
+\item 開区間$I$で$C^1$級の$f$について、$\dot x=f(x)$の初期値問題は$I$の中にただ1つの極大解をもつ（M5定理3.9、定理3.10）。解が$t\ge0$で$I$の中の有界閉区間にとどまれば、$t\ge0$全体で定義される（M5系3.14、系3.15）。
+\item $1$変数の解の単調性（\cref{lem:07-mono}）。第7章の補題だが、証明に使うのは(K1)だけなので、ここで使っても循環しない。内容は「解が$x(0)\in J$から出て、定義される限り有界閉区間$J$にとどまれば、全時刻で定義され、定数か狭義単調で、$J$の中の平衡点に収束する」である。
+\item M5第8章の定理8.3、定理8.4（線形化による指数安定と不安定の判定）、第10章の定理10.3（サドルノード分岐）、第3章の定理3.21（比較定理）、第12章の定理12.5と命題12.3。MB2の定理2.2。
+\end{enumerate}
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{この章の記号}\label{tab:02-symbols}
+\begin{tabular}{L{34mm}L{110mm}}
+\toprule
+記号 & 意味（次元） \\
+\midrule
+$N$、$K$ & 個体数、環境収容力（個体） \\
+$t$、$r$ & 時間、増殖の速さ（時間$^{-1}$）。$r$は個体が少ないときの1個体当たりの増加率 \\
+$g(N)$ & 1個体当たりの増加率（時間$^{-1}$） \\
+$A$ & アリー効果のしきい値（個体） \\
+$H$、$E$ & 一定量の収穫（個体/時間）、収穫の率（時間$^{-1}$） \\
+$x=N/K$、$\tau=rt$ & 無次元の個体数と時間 \\
+$\eta=H/(rK)$、$\beta=E/r$ & 無次元の収穫量と収穫率 \\
+$x_\pm$、$\omega=\sqrt{\eta-1/4}$ & 収穫があるときの平衡点、$\eta>1/4$で使う量 \\
+$\rho$、$\kappa$ & \cref{sec:02-pred}では捕食モデルの無次元の増殖の速さと環境収容力。\cref{sec:02-disc}以降の$\rho$は$rh$ \\
+$q(x)$、$P(x)$、$\rho_{\mathrm{lo}},\rho_{\mathrm{hi}}$ & \cref{sec:02-pred}で平衡点を数える関数と、3つになる$\rho$の区間の端 \\
+$h$、$n_k$ & 時間の刻み、$k$番目の時刻の$N/K$ \\
+$d_k=n_k-1$ & $1$からのずれ \\
+$u=N/K$ & \cref{sec:02-data}の無次元の個体数（$x$と同じ量） \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\section{最初の問い：少し多く獲ると、なぜ戻らないのか}\label{sec:02-intro}
+
+ある魚の資源から、毎年決まった量を獲っていて、長いあいだ無事だったとする。獲る量を少し増やしたところ、しばらくして急に資源が消え、量を元へ戻しても回復しない。増やした分は少しなのに、結果はまったく違う。これがこの章の最初の問いである。
+
+個体数を$N(t)$とし、収穫がなければロジスティック方程式$\dot N=rN(1-N/K)$に従うとする。\emphx{環境収容力}$K$は、その環境が長く支えられる個体数のことである。ここから単位時間に一定の量$H$を獲る式は$\dot N=rN(1-N/K)-H$となる。$x=N/K$、$\tau=rt$、$\eta=H/(rK)$と置くと
+\begin{equation}\label{eq:02-harvest}
+\frac{\dd x}{\dd\tau}=x(1-x)-\eta .
+\end{equation}
+\cref{fig:02-harvest}の(a)は、収穫のない状態$x=1$から始め、$\eta$を$0.21$、$0.25$、$0.27$の3通りにした解である。$0.21$と$0.25$では正の値に落ち着き、$0.27$では有限の時間で$0$に着く。(b)は、$\eta=0.21$で落ち着いた資源に$\eta=0.27$を一定の期間だけ加えて、元に戻す。戻すのが$\tau=17$なら回復し、$\tau=19$では戻しても減り続けて消える。なぜそうなるかは\cref{sec:02-harvest}で証明する。まず、収穫のないモデルの解がどこへ向かうかを調べる。
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=\linewidth]{第1版/figs/ch02_harvest.pdf}
+\caption{(a) 収穫量$\eta$を一定にした\cref{eq:02-harvest}の解。(b) $\tau=5$で$\eta$を$0.21$から$0.27$にし、$\tau=17$または$19$で戻した解。点線は$\eta=0.21$の不安定な平衡点$0.3$。数値は説明用の値で、解は計算機で求めた（\texttt{sim\_ch02.py}）。}\label{fig:02-harvest}
+\end{figure}
+
+\section{密度効果のある増殖}\label{sec:02-density}
+
+指数増殖$\dot N=rN$では、1個体当たりの増加率$\dot N/N$が$r$で一定である。実際には、混み合うと餌や場所が足りなくなり、この率は下がると考えるのが自然である。個体数によって率が変わることを\emphx{密度効果}という。そこで
+\begin{equation}\label{eq:02-g}
+\dot N=N\,g(N),\qquad g(N)=\text{1個体当たりの増加率}
+\end{equation}
+と書く。ロジスティックは$g(N)=r(1-N/K)$である。しかし、$g$が直線だという根拠は、ふつうは弱い。そこで、$g$の形によらずに何が言えるかを調べる。
+
+\noindent \textbf{相の直線で読む}\quad 1つの数で状態が表せるとき、解の行き先は右辺の符号だけで読める。$N$の軸の上に、$f(N)=Ng(N)$が正の所には右向き、負の所には左向きの矢印を描く。解は矢印の向きに動き、$f=0$の点（平衡点）を越えられない。越えようとすれば、有限の時刻で平衡点と同じ値になり、定数の解と重なって一意性に反するからである。$g$が下がっていく曲線で、$0$になる点$K$があるなら、$g$の符号は正から負へ1回だけ変わるので、矢印は平衡点$K$の両側から$K$を向く。次の定理は、この絵を仮定つきで述べたものである。
+
+\begin{teiri}[密度効果のもとでの収束]\label{thm:02-density}
+(H1) $g:(0,\infty)\to\R$は$C^1$級。(H2) $g$は$(0,\infty)$で狭義単調減少。(H3) $g(K)=0$となる$K>0$がある。このとき、$N(0)=N_0>0$の\cref{eq:02-g}の解は、すべての$t\ge0$で定まり、
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $N_0<K$なら狭義単調増加で$N_0\le N(t)<K$、$N_0>K$なら狭義単調減少で$K<N(t)\le N_0$、$N_0=K$なら$N(t)=K$である。
+\item どの場合も$t\to\infty$で$N(t)\to K$である。
+\end{enumerate}
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+(H1)より$f(N)=Ng(N)$は開区間$(0,\infty)$で$C^1$級なので、(K1)の極大解がただ1つある。(H3)より定数$K$は解である。$N_0=K$ならそれが解である。$N_0<K$とする。解が$K$に達すれば、定数の解と同じ値をもつので一意性に反する。連続なので$N(t)<K$が定義域の全体で成り立つ。$0<N<K$では(H2)と(H3)から$g(N)>g(K)=0$なので$\dot N=Ng(N)>0$、よって$t\ge0$で$N(t)\ge N_0$である。つまり解は定義される限り有界閉区間$J=[N_0,K]$にとどまる。(K2)より全時刻で定義され、$J$の中の平衡点$N^*$に収束する。$J$では$N>0$なので$g(N^*)=0$であり、(H2)よりそのような点は$K$だけである。$N_0>K$の場合は、$N>K$で$g(N)<0$、$J=[K,N_0]$として同じ議論をする。
+\end{proof}
+
+\noindent(H2)と(H3)から、$0<N<K$で$g>0$となる。特に$g$が$0$まで連続なら$g(0)>g(K)=0$で、「少ないうちは増える」ことは仮定しなくても出る。定理が扱うのは行き先と単調さで、近づく速さは$g$による。$g'(K)<0$なら$f'(K)=Kg'(K)<0$なのでM5定理8.3より指数的に近づく。$g'(K)=0$（例：$g=-(N-K)^3$）では指数的でない。
+
+\begin{rei}[ロジスティックとゴンペルツ]\label{ex:02-logistic}
+$g(N)=r(1-N/K)$（$r>0$）は(H1)から(H3)をみたす。解は系1.17（\cref{cor:01-logistic}）より
+\begin{equation}\label{eq:02-sol}
+N(t)=\frac{KN_0}{N_0+(K-N_0)e^{-rt}} .
+\end{equation}
+\emphx{ゴンペルツ}の増殖$g(N)=r\log(K/N)$も3条件をみたす（$g'=-r/N<0$）。$g$は$N\to0$で発散するが、定理は$(0,\infty)$だけで仮定しているので使える。
+\end{rei}
+
+\noindent \textbf{近づく速さ}\quad 平衡点の近くのずれ$\xi=N-K$は、$g$が$K$で微分できるので$\dot\xi\approx Kg'(K)\,\xi$に従う。$K$の近くでの戻りの速さは、$g$が$K$をまたぐときの傾きで決まる。ロジスティックでは$g'(K)=-r/K$なので、ずれは$e^{-rt}$の割合で縮む。ゴンペルツでも$g'(K)=-r/K$で同じ割合になるが、$K$から遠い所では違う。$N$が小さいとき、ロジスティックの$g$は$r$で頭打ちになるのに、ゴンペルツの$g$はいくらでも大きくなる。どの$g$が正しいかは、$K$の近くのデータだけからは判断しにくく、個体数の少ない時期のデータが要る。
+
+\noindent\textbf{仮定を外すと}\quad (H3)だけを外す。$g(N)=1/(1+N)$は$C^1$級で狭義単調減少だが、$0$にならない。$\dot N=N/(1+N)$では$N$が増加し、$N\ge N_0$から$\dot N\ge N_0/(1+N_0)>0$なので$N(t)\to\infty$となる。(H2)だけを外す例は次の節のアリー効果である。
+
+\begin{hanrei}[(H1)だけを外す]\label{cex:02-c1}
+$g(N)$を$K-N$の実数の立方根$(K-N)^{1/3}$とする。狭義単調減少で$g(K)=0$だが、$N=K$で$C^1$級でない。$0<N_0<K$から出た解は増加し、$K$に着くまでの時間は
+\[
+\int_{N_0}^K\frac{\dd N}{N(K-N)^{1/3}}\le\frac1{N_0}\int_{N_0}^K(K-N)^{-1/3}\dd N=\frac{3(K-N_0)^{2/3}}{2N_0}<\infty
+\]
+と有限である。その後は$K$にとどまる（$(N-K)^2$は$N<K$でも$N>K$でも増えないから、時間の進む向きの解はただ1つ）。収束は成り立つが、「$N(t)\ne K$のまま狭義単調に増える」は壊れる。
+\end{hanrei}
+
+\section{アリー効果}\label{sec:02-allee}
+
+混み合うと率が下がるのと逆に、個体が少なすぎても率が下がることがある。交配の相手が見つからない、群れでないと身を守れない、などが理由に挙げられる。少ない密度で1個体当たりの増加率が密度とともに上がることを\emphx{アリー効果}と呼ぶ\cite{stephens1999}。モデルを
+\begin{equation}\label{eq:02-allee}
+\dot N=sN(N-A)(K-N),\qquad s>0,\ K>0,\ A<K
+\end{equation}
+とすると、$g(N)=s(N-A)(K-N)$は$N=(A+K)/2$で最大値$s(K-A)^2/4$をとり、$g(0)=-sAK$である。$A>0$なら少ないと減るので\emphx{強いアリー効果}、$-K<A<0$なら少なくても増えるが、増え方が最も大きい密度$(A+K)/2$が正なので\emphx{弱いアリー効果}という（\cref{fig:02-g}）。強い形は$s=r/(AK)$と書くと$\dot N=rN(N/A-1)(1-N/K)$である。
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.82\linewidth,height=52mm,axis lines=middle,xlabel={$N/K$},ylabel={$g$（定数倍）},
+ xmin=0,xmax=1.28,ymin=-0.42,ymax=1.45,xtick={0.3,1},xticklabels={$A/K$,$1$},ytick=\empty,
+ xlabel style={at={(axis description cs:1,0.18)},anchor=north},
+ legend style={font=\scriptsize,at={(0.98,0.98)},anchor=north east,draw=none},domain=0:1.2,samples=100]
+\addplot[bkblue,thick] {1-x};
+\addplot[bkgreen,thick,dashed] {(x+0.4)*(1-x)*1.7};
+\addplot[bkred,thick,dash dot] {(x-0.3)*(1-x)*2.2};
+\legend{ロジスティック,弱いアリー効果,強いアリー効果}
+\end{axis}
+\end{tikzpicture}
+\caption{1個体当たりの増加率$g$の3つの形。強いアリー効果では$0<N<A$で$g<0$。}\label{fig:02-g}
+\end{figure}
+
+\begin{teiri}[強いアリー効果の行き先]\label{thm:02-allee}
+(H1) $r>0$、$0<A<K$で、$\dot N=rN(N/A-1)(1-N/K)$を考える。(H2) $N(0)=N_0\ge0$。このとき解は全時刻で定まり、平衡点$0,A,K$のうち$0$と$K$は指数安定、$A$は不安定で、
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $0<N_0<A$なら$N(t)$は狭義単調減少して$0$に収束する（有限の時間では$0$にならない）。
+\item $N_0>A$で$N_0\ne K$なら、$N(t)$は狭義単調に$K$へ収束する。
+\item $N_0\in\{0,A,K\}$なら定数である。
+\end{enumerate}
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+$f(N)=rN(N/A-1)(1-N/K)$は多項式で、$f'(0)=-r<0$、$f'(A)=r(1-A/K)>0$、$f'(K)=-r(K/A-1)<0$である。安定性は(H1)の$0<A<K$とM5定理8.3、定理8.4による。(c)は明らかに$f=0$の点である。(a) 一意性より解は$0$にも$A$にも達しないので$0<N(t)<A$。そこでは$f<0$だから、定義される限り$[0,N_0]$にとどまり、(K2)より全時刻で定義され、$[0,N_0]$の中の平衡点に収束する。それは$0$だけである。$0$に有限の時間で達すれば定数解$0$と一致して一意性に反する。(b) $A<N_0<K$では$A<N<K$で$f>0$だから$J=[N_0,K]$にとどまり$K$へ収束する。$N_0>K$では$f<0$で$J=[K,N_0]$にとどまり$K$へ収束する。
+\end{proof}
+
+\noindent\textbf{\cref{thm:02-density}のどの仮定が外れたか}\quad \cref{thm:02-density}の(H1)と(H3)は成り立つが、$g$は$(0,(A+K)/2)$で増え、そのあと減るので(H2)が外れる。そして結論「正の初期値はすべて$K$へ」が$N_0<A$で壊れる。$A$を越えるかどうかが、存続と絶滅の分かれ目になる。
+
+\begin{reidai}[しきい値の下での減り方]\label{reidai:02-allee}
+\cref{eq:02-allee}の強い形を$x=N/K$、$\tau=rt$、$a=A/K$で書くと$\dot x=x(x/a-1)(1-x)$である。$a=0.2$の集団が$x=0.1$から$0.05$まで減る時間を求めよ。また、出発点をしきい値$a$に近づけると時間はどうなるか。
+\end{reidai}
+\begin{kaitou}{reidai:02-allee}
+$0<x<a$では$\dot x<0$で、$\dd\tau=-a\,\dd x/\{x(a-x)(1-x)\}$。部分分数に分けると
+\[
+\frac a{x(a-x)(1-x)}=\frac1x+\frac1{(1-a)(a-x)}-\frac a{(1-a)(1-x)}
+\]
+なので、$x_0$から$x_1<x_0$までの時間は
+\[
+\tau=\log\frac{x_0}{x_1}+\frac1{1-a}\log\frac{a-x_1}{a-x_0}+\frac a{1-a}\log\frac{1-x_0}{1-x_1}
+\]
+である。$a=0.2$、$x_0=0.1$、$x_1=0.05$では$\log2+1.25\log1.5+0.25\log(18/19)$。付表より$\log_{10}2=0.3010$、$\log_{10}1.5=0.1761$、$\log_{10}18=1.2553$、$\log_{10}19=1.2788$で、$2.3026$を掛けて足すと$0.693+0.507-0.014\approx1.19$。時間の単位は$1/r$である。$x_0\to a$（下から）では第2項が$\infty$に発散する。しきい値すれすれの集団は、存続するように見える期間が長いが、行き先は絶滅である。
+\end{kaitou}
+
+\begin{meidai}[弱いアリー効果の場合]\label{prop:02-weak}
+(H1) $s>0$、$K>0$、$A\le0$。(H2) $N_0>0$。このとき\cref{eq:02-allee}の解は全時刻で定まり、$K$へ単調に収束する。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$A\le0$なので$0<N<K$で$N-A>0$、$K-N>0$だから$f>0$、$N>K$で$f<0$である。解は定数解$0$、$K$に達しない。$N_0<K$なら$[N_0,K]$、$N_0>K$なら$[K,N_0]$にとどまるので、(K2)より正の平衡点$K$に収束する。
+\end{proof}
+
+\noindent$A\le-K$では最大の点が$0$以下になり、$g$は$(0,\infty)$で狭義単調減少して\cref{thm:02-density}が使える。$-K<A\le0$では(H2)が外れるのに結論は成り立つ。したがって\cref{thm:02-density}の(H2)は、収束のための十分条件であって必要条件ではない。効くのは、$0<N<K$で$g>0$、$N>K$で$g<0$という符号である。
+
+\section{一定の量を獲る}\label{sec:02-harvest}
+
+\cref{eq:02-harvest}に戻る。$x$は個体数の比なので、$x\ge0$でだけ意味がある。式の上では$x<0$にも解が続くが、$x=0$で右辺は$-\eta<0$であり、獲る相手がいないのに獲り続けることになる。これはモデルが壊れた印である。そこで、$x$が初めて$0$になる時刻$\tau_0$で止め、以後は$x=0$と読む。
+
+右辺$x(1-x)-\eta$のグラフは、放物線$x(1-x)$を$\eta$だけ下げたものである（\cref{fig:02-phase}）。放物線の頂点の高さは$1/4$なので、下げる量が$1/4$より小さければ横軸と2回交わり、ちょうど$1/4$で接し、超えると全体が横軸の下になる。解の行き先は、この3つの場合で分かれる。
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.8\linewidth,height=55mm,axis lines=left,xlabel={$x$},ylabel={$x(1-x)-\eta$},
+ xmin=0,xmax=1.35,ymin=-0.36,ymax=0.14,xtick={0,0.3,0.5,0.7,1},ytick=\empty,domain=0:1.1,samples=100,
+ tick label style={font=\scriptsize},legend style={font=\scriptsize,at={(1.0,1.0)},anchor=north east,draw=none}]
+\addplot[bkblue,thick] {x*(1-x)-0.21};
+\addplot[bkgreen,thick,dashed] {x*(1-x)-0.25};
+\addplot[bkred,thick,dash dot] {x*(1-x)-0.32};
+\legend{$\eta=0.21$,$\eta=0.25$,$\eta=0.32$}
+\draw[bkgray,thin] (axis cs:0,0) -- (axis cs:1.1,0);
+\draw[-{Stealth},bkgray,very thick] (axis cs:0.24,0) -- (axis cs:0.12,0);
+\draw[-{Stealth},bkgray,very thick] (axis cs:0.42,0) -- (axis cs:0.58,0);
+\draw[-{Stealth},bkgray,very thick] (axis cs:0.9,0) -- (axis cs:0.77,0);
+\end{axis}
+\end{tikzpicture}
+\caption{一定量の収穫の右辺。矢印は$\eta=0.21$のときの解の向き。$x_-=0.3$より左では減り、$x_-$と$x_+=0.7$の間では増える。}\label{fig:02-phase}
+\end{figure}
+
+\begin{teiri}[一定量の収穫の行き先]\label{thm:02-harvest}
+(H1) $\eta>0$。(H2) $x(0)=x_0\ge0$。\cref{eq:02-harvest}の解を$x=0$に達するまで考える。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $\eta<1/4$。$x_\pm=\frac12(1\pm\sqrt{1-4\eta})$とおくと$0<x_-<\frac12<x_+<1$である。$x_0>x_-$なら解は全時刻で定まり$x_+$へ収束し、$x_0=x_-$なら定数。$0\le x_0<x_-$なら有限の時刻
+\begin{equation}\label{eq:02-t0a}
+\tau_0=\frac1{x_+-x_-}\log\frac{x_-(x_+-x_0)}{x_+(x_--x_0)}
+\end{equation}
+で$x=0$に達する。
+\item $\eta=1/4$。$x_0\ge1/2$なら解は全時刻で定まり$1/2$へ収束する。$0\le x_0<1/2$なら時刻$\tau_0=4x_0/(1-2x_0)$で$x=0$に達する。
+\item $\eta>1/4$。どの$x_0\ge0$でも有限の時刻
+\begin{equation}\label{eq:02-t0c}
+\tau_0=\frac1\omega\Bigl\{\arctan\frac{2x_0-1}{2\omega}+\arctan\frac1{2\omega}\Bigr\},\qquad\omega=\sqrt{\eta-\tfrac14}
+\end{equation}
+で$x=0$に達し、$\tau_0\le\min(\pi/\omega,\ x_0/\omega^2)$である。
+\end{enumerate}
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+(a) $f(x)=x(1-x)-\eta=-(x-x_-)(x-x_+)$で、(H1)と$\eta<1/4$より$x_\pm$は相異なる正の数である。$x_0>x_-$なら解は定数解$x_-$、$x_+$に達しないので$x>x_-$にとどまり、$x_0$と$x_+$を両端とする区間にとどまる。(K2)より$x_+$へ収束する。$x_0<x_-$なら$x<x_-$にとどまり、$f<0$で$x$は減る。$x(1-x)$は$x<1/2$で増加なので$f(x)\le f(x_0)<0$となり、有限の時間で$0$に達する。(H2)より$0\le x_0$だから、時間は$\dd\tau=\dd x/f$を積分して
+\[
+\tau_0=\int_0^{x_0}\frac{\dd x}{(x_--x)(x_+-x)}=\frac1{x_+-x_-}\int_0^{x_0}\Bigl(\frac1{x_--x}-\frac1{x_+-x}\Bigr)\dd x
+\]
+であり、\cref{eq:02-t0a}になる。(b) $y=x-1/2$とおくと$\dot y=-y^2$で$y=y_0/(1+y_0\tau)$。$y_0\ge0$なら全時刻で定まり$0$へ収束する。$y_0<0$で$y=-1/2$となるのは$2y_0=-(1+y_0\tau)$、すなわち$\tau=-(1+2y_0)/y_0=4x_0/(1-2x_0)$である。(c) $\dot y=-(y^2+\omega^2)$より$\arctan(y/\omega)=\arctan(y_0/\omega)-\omega\tau$。$y=-1/2$となる$\tau$が\cref{eq:02-t0c}で、そこまで$\arctan(y/\omega)$は$(-\pi/2,\pi/2)$にある。2つの$\arctan$はどちらも$\pi/2$より小さいので$\tau_0<\pi/\omega$。また$\dot x=-(x-\frac12)^2-\omega^2\le-\omega^2$なので$\tau_0\le x_0/\omega^2$である。
+\end{proof}
+
+\noindent 有限時間で$0$になることは、\cref{thm:02-allee}の(a)との違いである。アリー効果では$0$は平衡点で、近づくだけで着かない。一定量の収穫では$0$は平衡点でなく、傾き$-\eta$で突き抜けようとする。
+
+\begin{reidai}[絶滅までの時間]\label{reidai:02-time}
+$r=1$/年の説明用の資源で、(1) $\eta=3/16$、$x_0=1/8$と、(2) $\eta=1/2$、$x_0=1$の$\tau_0$を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:02-time}
+(1) $x_-=1/4$、$x_+=3/4$。\cref{eq:02-t0a}より
+$\tau_0=2\log\dfrac{(1/4)(5/8)}{(3/4)(1/8)}=2\log\dfrac53$。付表より$\log_{10}5=0.6990$、$\log_{10}3=0.4771$なので$\log(5/3)=2.3026\times0.2219=0.511$、$\tau_0\approx1.02$（年）。
+(2) $\omega=1/2$で、\cref{eq:02-t0c}は$\tau_0=2(\arctan1+\arctan1)=\pi$（年）。初めの量が収容力ちょうどでも、約3年で消える。
+\end{kaitou}
+
+\subsection*{サドルノードであること}
+
+\begin{meidai}[最大の持続収穫量はサドルノード]\label{prop:02-sn}
+$f(x,\mu)=x(1-x)-\eta$で$\mu=1/4-\eta$、$y=x-1/2$とおくと$\dot y=\mu-y^2$で、$(y,\mu)=(0,0)$はM5定理10.3の仮定をみたすサドルノード分岐点である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+代入すれば$\dot y=(y+\frac12)(\frac12-y)-\frac14+\mu=\mu-y^2$。$F(y,\mu)=\mu-y^2$は$C^2$級で、$F(0,0)=0$、$F_y(0,0)=0$（M5の(H1)）、$F_\mu=1\ne0$（横断条件(H2)）、$F_{yy}=-2\ne0$（非退化条件(H3)）。
+\end{proof}
+
+\noindent$\mu>0$（$\eta<1/4$）で平衡点は$\pm\sqrt\mu$の2つ、$\mu<0$でなくなる。平衡点$x_+$での緩和の率は$-f'(x_+)=2x_+-1=\sqrt{1-4\eta}$で、\cref{prop:07-slow}の$\sqrt{2\abs{F_\mu F_{yy}}\mu}=2\sqrt\mu$と一致する。$H$に直すと、$rK/4$が\emphx{最大持続収穫量}（長く獲り続けられる量の上限）である。この値に近づくと緩和が遅くなり、小さなゆらぎからの戻りに長い時間がかかる。
+
+\subsection*{最初の問いへの答え}
+
+\begin{kei}[戻しても回復しない条件]\label{cor:02-restore}
+$0<\eta_0<1/4<\eta_1$とし、$\eta=\eta_0$の安定な状態$x_+(\eta_0)$から始め、時間$T<\tau_0(\eta_1,x_+(\eta_0))$だけ$\eta=\eta_1$にし、$\eta_0$へ戻す。このとき、$x(T)>x_-(\eta_0)$なら$x_+(\eta_0)$へ回復し、$x(T)<x_-(\eta_0)$なら戻した後も$0$に達する。$x(T)=x_-(\eta_0)$なら不安定な平衡点にとどまる。\ \Shoumei
+\end{kei}
+\noindent これは\cref{thm:02-harvest}(a)を$x_0=x(T)$に使っただけである。\cref{fig:02-harvest}(b)では$x_-(0.21)=0.3$で、\cref{eq:02-t0c}の導き方から$x$が$0.7$から$0.3$に下がる時間は$(2/\omega)\arctan(0.2/\omega)$（$\omega=\sqrt{0.02}$）である。計算機で求めると約$13.5$で、$\tau=5$に切り替えると$\tau\approx18.5$が境目になる。$17$で戻せば回復し、$19$では戻らない。$H$を少し増やすと、平衡点が2つとも消える。その間の減りは初めゆっくりで、気づきにくい。そして、不安定な平衡点$x_-$を下回ってからは、$H$を元に戻しても、平衡点$x_+$の側へは帰れない。
+
+\section{率に比例して獲る}\label{sec:02-effort}
+
+一定の量でなく、いる数に比例した量$EN$を獲る（漁の手間を一定にする場合にあたる）と、$\beta=E/r$として$\dot x=x(1-x)-\beta x$である。
+
+\begin{meidai}[比例収穫の行き先と最大の収穫量]\label{prop:02-effort}
+$\beta\ge0$、$x_0>0$とする。(a) $\beta<1$なら$x(\tau)\to1-\beta$で、定常の収穫量（$rK$を単位とする）$\beta(1-\beta)$は$\beta=1/2$で最大値$1/4$をとる。(b) $\beta\ge1$なら$x(\tau)\to0$だが、有限の時刻で$0$にはならない。(c) (b)の状態から$\beta'<1$に下げれば、どれだけ小さくなっていても$x\to1-\beta'$に回復する。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(a) $g(x)=1-\beta-x$は\cref{thm:02-density}の(H1)から(H3)を$K=1-\beta>0$でみたす。(b) $\dot x=x(1-\beta-x)\le-x^2<0$（$x>0$）で、$x$は減少し、定数解$0$に達しないので正のままで、下限$0$へ収束する（正の下限$c$があれば$\dot x\le-c^2$で矛盾）。(c) (b)より有限の時刻の値は正なので、(a)を$\beta'$で使う。
+\end{proof}
+
+\noindent$E=r/2$のときの収穫量は$rK/4$で、一定量の収穫の上限と同じである。しかし壊れ方が違う（\cref{tab:02-harvest}）。一定量の収穫は、資源が減っても同じ量を取り続けるので、減りを加速する。比例収穫は、資源が減れば取る量も減り、自分で止まる。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{2つの収穫の比較}\label{tab:02-harvest}
+\begin{tabular}{L{33mm}L{52mm}L{52mm}}
+\toprule
+ & 一定量$H$ & 率$E$に比例 \\
+\midrule
+持続する最大の収穫量 & $rK/4$ & $rK/4$（$E=r/2$） \\
+限界を少し超えると & 有限の時間で$N=0$ & $E<r$なら小さくなるが正の平衡点へ \\
+元へ戻すと & $N<N_-$に下がっていれば戻らない & $N>0$なら戻る \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\begin{warnbox}[比例収穫なら安全、ではない]
+(c)の回復は、このロジスティックのモデルに限った結論である。アリー効果があると、比例収穫でも戻らない（\cref{enshu:02-B1}）。また、個体が少ないと、偶然のゆらぎで絶滅しうる（\cref{sec:02-small}）。
+\end{warnbox}
+
+\section{捕食があるとき：ヒステリシス}\label{sec:02-pred}
+
+モミやトウヒの葉を食べる蛾の幼虫（スプルースバドワーム）の大発生を説明するために提案されたモデルでは、ロジスティックに増える集団が鳥などの捕食者に食われる\cite{ludwig1978}。幼虫が少ないと捕食者は他の餌を探し、多くなると盛んに食べるが、食べる量には上限がある。この形（ホリングのIII型）は$x^2/(1+x^2)$である。尺度を合わせた無次元の式は
+\begin{equation}\label{eq:02-pred}
+\dot x=f(x)=\rho x\Bigl(1-\frac x\kappa\Bigr)-\frac{x^2}{1+x^2},\qquad\rho,\kappa>0 .
+\end{equation}
+収穫と違って捕食の項は$x=0$で$0$になるので、$0$は平衡点（$f'(0)=\rho>0$より不安定）で、$x_0\ge0$の解は負にならない。$x>\kappa$で$f<0$なので、解は有界で全時刻で定まる。正の平衡点は、$0<x<\kappa$で$\rho=q(x)$となる点である。ここで
+\[
+q(x)=\frac{\kappa x}{(\kappa-x)(1+x^2)},\qquad f(x)=x\Bigl(1-\frac x\kappa\Bigr)\{\rho-q(x)\}
+\]
+（右の式は通分すれば確かめられる）。$x\ge\kappa$では$f<0$なので平衡点はない。したがって平衡点の数は、曲線$q$の上がり下がりで決まる。
+
+\begin{teiri}[捕食があるときの正の平衡点]\label{thm:02-pred}
+(H1) $\rho,\kappa>0$。このとき次が成り立つ。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $\kappa\le3\sqrt3$なら、正の平衡点はどの$\rho$でもただ1つで、$x(0)>0$の解はすべてそこへ収束する。
+\item $\kappa>3\sqrt3$なら、$2x^3-\kappa x^2+\kappa=0$は$x_1\in(1,\sqrt3)$と$x_2\in(\sqrt3,\kappa)$の2根を$(0,\kappa)$にもつ。$\rho_{\mathrm{hi}}=q(x_1)$、$\rho_{\mathrm{lo}}=q(x_2)$とすると$\rho_{\mathrm{lo}}<\rho_{\mathrm{hi}}$で、正の平衡点は、$\rho\in(\rho_{\mathrm{lo}},\rho_{\mathrm{hi}})$なら3つ$x_L<x_1<x_M<x_2<x_H$、$\rho=\rho_{\mathrm{lo}},\rho_{\mathrm{hi}}$なら2つ、それ以外なら1つである。3つのとき$x_L,x_H$は指数安定、$x_M$は不安定で、$0<x(0)<x_M$なら$x\to x_L$、$x(0)>x_M$なら$x\to x_H$である。
+\end{enumerate}
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+$0<x<\kappa$で
+\[
+\frac{q'(x)}{q(x)}=\frac1x+\frac1{\kappa-x}-\frac{2x}{1+x^2}=\frac{P(x)}{x(\kappa-x)(1+x^2)},\qquad P(x)=2x^3-\kappa x^2+\kappa
+\]
+なので、$q'$の符号は$P$の符号である。$q(0+)=0$、$q(\kappa-)=\infty$。$P'(x)=2x(3x-\kappa)$より、$P$は$x=\kappa/3$で最小値$\kappa(1-\kappa^2/27)$をとる。(a) $\kappa\le3\sqrt3$なら$P\ge0$で、$0$になるのは高々1点だから、$q$は狭義単調増加で、$\rho=q(x)$の解はただ1つである。(b) $P(x)=0$は$\kappa=2x^3/(x^2-1)$（$x>1$）と同値である（$x\le1$では$P>0$）。$k(x)=2x^3/(x^2-1)$は$k'(x)=2x^2(x^2-3)/(x^2-1)^2$をもち、$(1,\sqrt3)$で$\infty$から$3\sqrt3$へ減り、$(\sqrt3,\infty)$で$\infty$へ増える。よって$\kappa>3\sqrt3$なら2根$x_1<\sqrt3<x_2$があり、$P(\kappa)=\kappa^3+\kappa>0$より$x_2<\kappa$。$q$は$(0,x_1)$で増え、$(x_1,x_2)$で減り、$(x_2,\kappa)$で増える。よって$\rho_{\mathrm{lo}}<\rho_{\mathrm{hi}}$で、平衡点の数は水平線$\rho$と$q$のグラフの交点を数えれば分かる。安定性は$f'(x^*)=-x^*(1-x^*/\kappa)q'(x^*)$（$\rho=q(x^*)$で積の微分の残りの項が消える）とM5定理8.3、定理8.4。行き先は、正の初期値の解は平衡点を横切れず$f$の符号の向きに単調に動くので、(K2)より隣の平衡点へ収束する。(a)も同じである。
+\end{proof}
+
+\noindent\textbf{境目とカスプ}\quad 3つになる領域の境目では$f=0$と$f'=0$が同時に成り立つ。上の式を解くと、母数の平面の境目は$x>1$を母数にして
+\begin{equation}\label{eq:02-curve}
+\kappa=\frac{2x^3}{x^2-1},\qquad\rho=q(x)=\frac{2x^3}{(1+x^2)^2}
+\end{equation}
+となる。$\rho$の式は、$\kappa$を$q$の式に代入して整理したものである。$\dfrac{\dd\kappa}{\dd x}=\dfrac{2x^2(x^2-3)}{(x^2-1)^2}$と$\dfrac{\dd\rho}{\dd x}=\dfrac{2x^2(3-x^2)}{(1+x^2)^3}$はともに$x=\sqrt3$で$0$になり、そこで2本の枝が尖って出会う。これが\emphx{カスプ}で、
+\[
+x=\sqrt3,\qquad\rho=\frac{3\sqrt3}8,\qquad\kappa=3\sqrt3
+\]
+である（\cref{fig:02-hys}右）。$\kappa>3\sqrt3$の折り返し$x_i$では、$\rho=q(x_i)$で$f=0$、$f_x=0$、$f_\rho=x_i(1-x_i/\kappa)\ne0$、$f_{xx}=-x_i(1-x_i/\kappa)q''(x_i)\ne0$（$q''(x_i)$は$P'(x_i)=2x_i(3x_i-\kappa)\ne0$の正の倍数）だから、M5定理10.3より各折り返しはサドルノードである。2本のサドルノードの曲線がカスプで出会う構造は、自己活性化する遺伝子の\cref{thm:07-cusp}と同じである。
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}
+\begin{axis}[name=A,width=0.53\linewidth,height=58mm,xlabel={$\rho$},ylabel={平衡点$x$},xmin=0.3,xmax=0.68,ymin=0,ymax=8.8,
+ samples=120,title={$\kappa=10$},tick label style={font=\scriptsize},title style={font=\small}]
+\addplot[bkblue,thick,domain=0.33:1.1378,parametric] ({10*x/((10-x)*(1+x^2))},{x});
+\addplot[bkred,thick,dashed,domain=1.1378:4.7813,parametric] ({10*x/((10-x)*(1+x^2))},{x});
+\addplot[bkblue,thick,domain=4.7813:8.3,parametric] ({10*x/((10-x)*(1+x^2))},{x});
+\draw[-{Stealth},bkgray,thick] (axis cs:0.5595,1.25) -- (axis cs:0.5595,7.0);
+\draw[-{Stealth},bkgray,thick] (axis cs:0.3840,4.65) -- (axis cs:0.3840,0.55);
+\node[font=\scriptsize,anchor=west] at (axis cs:0.562,3.2) {$\rho_{\mathrm{hi}}$で跳ぶ};
+\node[font=\scriptsize,anchor=west] at (axis cs:0.386,1.8) {$\rho_{\mathrm{lo}}$で戻る};
+\end{axis}
+\begin{axis}[at={(A.outer east)},anchor=outer west,width=0.47\linewidth,height=58mm,xlabel={$\kappa$},ylabel={$\rho$},
+ xmin=3,xmax=15,ymin=0.2,ymax=0.85,title={母数の平面},samples=150,tick label style={font=\scriptsize},title style={font=\small}]
+\addplot[bkgreen,thick,domain=1.085:1.732,parametric] ({2*x^3/(x^2-1)},{2*x^3/(1+x^2)^2});
+\addplot[bkgreen,thick,domain=1.732:8,parametric] ({2*x^3/(x^2-1)},{2*x^3/(1+x^2)^2});
+\addplot[only marks,mark=*,mark size=1.3pt] coordinates {(5.196,0.6495)};
+\node[font=\scriptsize,anchor=south] at (axis cs:5.6,0.66) {カスプ};
+\node[font=\scriptsize] at (axis cs:10.8,0.44) {平衡点3つ};
+\node[font=\scriptsize] at (axis cs:6,0.33) {1つ};
+\end{axis}
+\end{tikzpicture}
+\caption{左：$\kappa=10$で正の平衡点を$\rho$に対して描く。実線は安定、破線は不安定。右：\cref{eq:02-curve}の2本の曲線の内側で平衡点が3つになる。}\label{fig:02-hys}
+\end{figure}
+
+\needspace{45mm}
+\begin{reidai}[3つの平衡点]\label{reidai:02-three}
+$\kappa=10$、$\rho=1/2$の平衡点と安定性を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:02-three}
+$q(x)=\rho$を分母を払って書くと$x^3-10x^2+21x-10=0$となる。$x=2$が根なので$(x-2)(x^2-8x+5)=0$、残りは$x=4\pm\sqrt{11}$、すなわち$0.683$と$7.317$である。$P(2)=16-40+10=-14<0$なので$x=2$で$q$は下りで不安定、ほかの2つは安定である。$x(0)<2$なら$x\to4-\sqrt{11}$（少ない状態）、$x(0)>2$なら$4+\sqrt{11}$（大発生）へ向かう。
+\end{kaitou}
+
+\begin{meidai}[ゆっくり往復させると同じ値に戻らない]\label{prop:02-hys}
+$\kappa>3\sqrt3$、$\rho_a<\rho_{\mathrm{lo}}<\rho_b<\rho_{\mathrm{hi}}<\rho_c$とする。$\rho=\rho_a$の平衡点から始め、$\rho$を一定に保って長い時間の極限まで待ち、その点を次の初期値にする操作を、$\rho_b,\rho_c,\rho_b,\rho_a$の順に行う。このとき、行きの$\rho_b$では低い状態$x_L$、帰りの$\rho_b$では高い状態$x_H$にいる。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$\rho_a$の平衡点はただ1つで$x_1$より小さく、$q$は$(0,x_1)$で増加するので、$\rho_b$の$x_L$はそれより大きい。初期値は$x_M$より小さいので、\cref{thm:02-pred}(b)より$x_L(\rho_b)$へ収束する。$\rho_c$では平衡点が1つで$x_2$より大きい側にあり、そこへ収束する。同じく$q$は$(x_2,\kappa)$で増加するので、$\rho_c$の平衡点は$\rho_b$の$x_H$より大きい。よって$x_M$より大きい初期値から$\rho_b$で$x_H$へ向かう。最後の$\rho_a$では平衡点が1つなので、そこへ戻る。
+\end{proof}
+
+\noindent$\rho$を大きくすると$\rho_{\mathrm{hi}}$で低い状態が消えて高い状態へ跳び、下げるときは$\rho_{\mathrm{lo}}$まで跳び返らない（\cref{fig:02-hys}左）。これが\emphx{ヒステリシス}（履歴現象）で、$\kappa=10$では$\rho_{\mathrm{hi}}\approx0.560$、$\rho_{\mathrm{lo}}\approx0.384$である（計算機で$P=0$を解いた値）。$\rho$を有限の速さで動かすと、跳びは折り返しの値から遅れて現れる（\cref{sec:07-num}に別のモデルでの例がある）。
+
+\section{離散の時間：偽の振動と本物の振動}\label{sec:02-disc}
+
+連続のモデルを計算機で解くには、時間を刻む。刻み幅$h$の\emphx{陽的オイラー法}は$N_{k+1}=N_k+hf(N_k)$で、ロジスティックでは$n=N/K$、$\rho=rh$として
+\begin{equation}\label{eq:02-euler}
+n_{k+1}=F(n_k),\qquad F(n)=n+\rho n(1-n).
+\end{equation}
+平衡点は$0$と$1$で連続のモデルと同じだが、振る舞いは刻みで変わる。ずれ$d_k=n_k-1$は、近似なしに
+\begin{equation}\label{eq:02-dk}
+d_{k+1}=(1-\rho n_k)\,d_k=(1-\rho-\rho d_k)\,d_k
+\end{equation}
+をみたす（$F(n)-1=(n-1)(1-\rho n)$）。$1$での線形化の係数は$1-\rho$である。
+
+\begin{teiri}[オイラー法の固定点と2周期]\label{thm:02-euler}
+(H1) $\rho>0$。\cref{eq:02-euler}について次が成り立つ。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $\rho\le1$で$0<n_0\le1$なら、$n_k$は非減少で$1$以下にとどまり、$1$に収束する。
+\item $0<\rho<2$なら、$1$の近く（$\abs{d_0}$が小さい）から出た列は$1$に幾何級数的に収束する。$0<\rho<1$では$d_k$の符号が変わらず、$1<\rho<2$では$d_0\ne0$なら符号が毎回入れ替わる。
+\item $\rho>2$では$1$は不安定である。
+\item 周期$2$の軌道（$p\ne p'$、$F(p)=p'$、$F(p')=p$）があるのは$\rho>2$のときに限り、ただ1組
+\begin{equation}\label{eq:02-two}
+p,p'=\frac{\rho+2\pm\sqrt{\rho^2-4}}{2\rho}
+\end{equation}
+で、$(F\circ F)'(p)=F'(p)F'(p')=5-\rho^2$である。$2<\rho<\sqrt6$で局所的に安定、$\rho>\sqrt6$で不安定である。
+\end{enumerate}
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+(a) $0<n\le1$で$F(n)-n=\rho n(1-n)\ge0$、$1-F(n)=(1-n)(1-\rho n)\ge0$（(H1)と$\rho\le1$）。よって$n_k$は非減少で$1$以下なので収束し、極限$L\ge n_0>0$は$F(L)=L$をみたすから$L=1$。(b) $\abs{d}<\delta$のとき\cref{eq:02-dk}の係数の絶対値は$\abs{1-\rho}+\rho\delta$以下である。$\delta$を$\abs{1-\rho}+\rho\delta<1$かつ$\delta\le\abs{1-\rho}/\rho$（$\rho\ne1$のとき）にとると、$\abs{d_k}\le c^k\abs{d_0}$（$c<1$）で、係数の符号は$1-\rho$の符号に等しい。$\rho=1$では$d_{k+1}=-d_k^2$で、やはり収束する。(c) $\delta<(\rho-2)/\rho$をとると、$\abs d<\delta$で係数の絶対値は$\rho-1-\rho\delta=c>1$以上なので、$d_0\ne0$の列は$\abs{d_k}\ge c^k\abs{d_0}$となって必ず$\delta$の外へ出る。(d) $F(p)-F(p')=p'-p$を$p-p'\ne0$で割ると$p+p'=(\rho+2)/\rho=:S$。$F(p)+F(p')=p+p'$より$p^2+p'^2=S$なので、$pp'=S(S-1)/2=(\rho+2)/\rho^2$。$p,p'$は$z^2-Sz+pp'=0$の2根で、判別式$(\rho+2)(\rho-2)/\rho^2$が正、つまり$\rho>2$が必要である。逆に$\rho>2$の2根は$F(p)=(1+\rho)p-\rho(Sp-pp')=S-p=p'$をみたす。微分は$F'(n)=1+\rho-2\rho n$から
+\[
+F'(p)F'(p')=(1+\rho)^2-2\rho(1+\rho)S+4\rho^2pp'=5-\rho^2 .
+\]
+$\abs{5-\rho^2}<1$は$2<\rho<\sqrt6$と同じである。安定・不安定は、$F\circ F$を$p$のまわりで(b)、(c)と同じように評価する。
+\end{proof}
+
+\noindent\textbf{言えないこと}\quad $\rho=2$と$\rho=\sqrt6$では微分の絶対値が$1$で、線形化では決まらない。(b)は$1$の近くの話で、$1<\rho<2$の遠くの初期値がすべて$1$へ向かうことは、この章では証明していない。(c)の「不安定」は、$1$に決して着かないという意味ではない。$n=1/\rho$は1回で$1$に移る。
+
+\noindent$\rho>\sqrt6$の先では、周期が$4,8,\dots$と倍になり、やがて複雑な振る舞いが現れることが知られている\cite{may1976}\ \Inyou。$\rho=3$は厳密に扱える。$w=\rho n/(1+\rho)=3n/4$と置くと\cref{eq:02-euler}は$w_{k+1}=4w_k(1-w_k)$となる。M5定理12.5より$4w(1-w)$は$[0,1]$でカオス的（デバニーの意味）で、M5命題12.3の共役（$n=4w/3$は同相写像で、定義域はコンパクト）により、$F$は$[0,4/3]$でカオス的である。もとのロジスティック方程式の解は$1$へ単調に向かうだけなので、この振動もカオスも、近似が作ったものである。
+
+\subsection*{厳密な時間$h$の写像}
+
+\begin{meidai}[時間ごとに見た厳密な解は振動しない]\label{prop:02-bh}
+$\rho=rh>0$とする。ロジスティック方程式の解を時刻$kh$で見た$n_k=N(kh)/K$は、
+\begin{equation}\label{eq:02-bh}
+n_{k+1}=\frac{e^{\rho}n_k}{1+(e^{\rho}-1)n_k}
+\end{equation}
+をみたす（ベバートン・ホルト型の写像）。$n_0>0$なら、$h$がいくら大きくても$n_k$は$1$へ単調に収束する。\ \Shoumei
+\end{meidai}
+\begin{proof}
+\cref{eq:02-sol}を$t=h$で使い、解の時間のずらし$N(kh+h)$が$N(kh)$を初期値とする解の値であることから\cref{eq:02-bh}になる。単調な収束は$n_k=N(kh)/K$と\cref{thm:02-density}から従う。
+\end{proof}
+
+\noindent\cref{eq:02-bh}の$1$での微分は$e^{-\rho}>0$で、オイラー法の$1-\rho$は、その1次のテイラー近似である。$\rho$が大きいと近似が負になり、振動が生まれる。偽の振動は「時間を離散にしたこと」でなく「近似の仕方」から来る。
+
+一方、毎年1回だけ繁殖して親が死ぬ昆虫のように\emphx{世代が重ならない}生物では、$n_{k+1}=F(n_k)$の形の写像が、近似ではなくモデルそのものである。そのときは写像の形の選択がそのまま生物の仮定で、例えばリッカーの写像$ne^{\rho(1-n)}$は本当に振動しうる\cite{ricker1954}（\cref{enshu:02-C2}）。式の見かけが同じでも、何を表しているかで、振動の意味が変わる。
+
+\section{データから何が決まるか}\label{sec:02-data}
+
+増え始めの観測だけから$r$と$K$を推定しようとすると、$K$は決まりにくい。\cref{eq:02-sol}を$u=N/K$で見る。
+
+\begin{meidai}[母数への感度]\label{prop:02-sens}
+$r,K>0$、$0<N_0<K$、$t\ge0$とする。\cref{eq:02-sol}の$u=N/K$について
+\[
+\frac{\partial\log N}{\partial\log K}=u(t)\,(1-e^{-rt}),\qquad\frac{\partial\log N}{\partial\log r}=rt\,(1-u(t)).
+\]
+したがって$K'\ge K$なら、$0\le\log N(t;K')-\log N(t;K)\le u(t;K)(1-e^{-rt})\log(K'/K)$である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$E=e^{rt}$とおくと$N=KN_0E/\{K+N_0(E-1)\}$。$K$で微分すると$\partial N/\partial K=N_0^2E(E-1)/\{K+N_0(E-1)\}^2=(N/K)^2(1-1/E)$で、1つ目の式になる。$r$については$\dot u=u(1-u)$（系1.17）と$\tau=rt$から$\partial N/\partial r=Ktu(1-u)$。最後の不等式は、$u=E N_0/\{K+N_0(E-1)\}$が$K$について減少することから、$\log K$で積分して上から押さえる。
+\end{proof}
+
+\noindent$u\ll1$の間は$\log N$は$K$をほとんど感じず、$r$には$rt$の大きさで感じる。たとえば$r=1$、$K=1000$、$N_0=10$（説明用の値）で$t=2$とする。付表より$e^2=7.389$なので、$N=10000\times7.389/(1000+10\times6.389)\approx69.5$。$K$を$2000$にしても$N\approx71.6$で、違いは約3\%である。$10\%$の測定誤差があれば区別できない。雑音がなければ等間隔の3点の値から$(r,K,N_0)$は決まる（\cref{enshu:01-D1}の解説）ので、これは識別できないのではなく、\emphx{実際には決まりにくい}という状況である。$K$を決めるには$u$が大きい時期の観測が要る。推定の一般論はMB6の第3章（実用的識別可能性）と第4章（常微分方程式モデルの推定）で扱う。
+
+\section{モデルの仮定と、破れる場面}\label{sec:02-assume}
+
+ここまでの結論は、次の仮定に立つ。式を当てはめる前に、どれが疑わしいかを考える（\cref{tab:02-assume}）。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{1次元の式の仮定と、破れたときに起こること}\label{tab:02-assume}
+\begin{tabular}{L{38mm}L{104mm}}
+\toprule
+仮定 & 破れる場面と、起こること \\
+\midrule
+状態は1つの数$N$ & 年齢や大きさで繁殖や死亡が違うと、同じ$N$でも先の動きが違う（年齢構造は第10章の予定） \\
+率は現在の$N$だけで決まる & 成熟に時間がかかると、率は過去の$N$による。単調な解という結論は使えなくなり、振動しうる（第8章の予定） \\
+母数は時間によらない & 季節や環境の変化があると自励系でない。\cref{enshu:02-D1}のように行き先の判定が変わる \\
+$N$は連続量 & 個体が少ないと、整数であることと偶然が効く（\cref{sec:02-small}） \\
+よく混ざっている & 空間に偏りがあると、局所の密度が効く（空間の効果はMB4） \\
+ほかの種は一定 & 餌や捕食者が応じて変わるなら2変数以上になる（第3章の予定） \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\noindent とくに大事なのは、\textbf{1次元の自励系の解は振動しない}ことである。\cref{lem:07-mono}より、有界区間にとどまる解は定数か狭義単調なので、周期的に上がり下がりすることはできない。観測した個体数が周期的に変動していたら、\cref{eq:02-g}の形の式は、母数をどう選んでも当てはまらない。上の表のどれかの仮定を捨てる必要がある。反対に、観測が単調だからといって、この形が正しいとは限らない。
+
+次元は、$N$、$K$、$A$が個体、$r$、$g$、$E$が時間$^{-1}$、$H$が個体/時間、$s$が個体$^{-2}$時間$^{-1}$である。無次元化した量から元の量へは、$N=Kx$、$t=\tau/r$、$H=rK\eta$、$E=r\beta$で戻す。指数関数や対数の引数は、$rt$や$N/K$のように次元をもたない。
+
+\section{個体が少ないとき}\label{sec:02-small}
+
+決定論のモデルが正の安定な平衡点をもっていても、個体の数が整数で、出生と死亡が偶然に起こるモデルでは、長い時間の後には絶滅しうる。例として、個体数$n$が$1$増える率を$bn$、減る率を$n(d+cn/\Omega)$とする（$b>d>0$、$c>0$、$\Omega$は環境の大きさ）。$x=n/\Omega$の決定論の式は$\dot x=(b-d)x-cx^2$で、正の安定な平衡点$(b-d)/c$をもつ。しかし$n=0$からは戻れない。MB2定理2.2の仮定（$\lambda_n=bn>0$、$\mu_n=n(d+cn/\Omega)>0$、最小の過程）はみたされ、比$\mu_n/\lambda_n=(d+cn/\Omega)/b$が$\infty$に発散するので、定理の和$A$は$\infty$で、どの初期値からも確率$1$で絶滅する。同じことはMB2反例2.11のSISモデル（全員が回復して感染者がいなくなる）でも起こる。決定論の式は、有限の時間の区間で$\Omega$が大きいときの近似であり（MB2第4章・第8章）、絶滅までの時間の話には使えない。絶滅までの平均時間が$\Omega$とともにどう伸びるかは、MB2第10章（定理10.7、仮定つき）で扱う。
+
+\section{数値で確かめる}\label{sec:02-numerics}
+
+確率は使わないので乱数の種はない。合否の基準は、実行の前にコード\texttt{sim\_ch02.py}の冒頭に書いた。$n_0=0.05,0.5,0.9$から\cref{eq:02-euler}を$4000$回反復し、$\rho=rh$を$0.5,1.5,2.2,2.5$とした。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{刻みと長い時間の後の振る舞い（3つの初期値で同じ）}\label{tab:02-euler}
+\begin{tabular}{L{14mm}L{72mm}L{54mm}}
+\toprule
+$\rho$ & オイラー法 & 定理との対応 \\
+\midrule
+$0.5$ & 単調に増えて$1$へ & (a) \\
+$1.5$ & 符号を交代しながら減衰して$1$へ & (b) \\
+$2.2$ & 2周期。末尾の値は\cref{eq:02-two}と一致（$1.1628$と$0.7462$） & (d)、$\rho<\sqrt6$ \\
+$2.5$ & $1$にも2周期にも収束せず、4周期 & (d)の不安定、その先は引用 \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+事前の基準はすべて満たした（\cref{fig:02-euler}）。同じ刻みと初期値で\cref{eq:02-bh}を反復すると、すべて単調に$1$へ向かった。$\rho=2$の挙動は数値では確かめていない。
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=0.92\linewidth]{第1版/figs/ch02_euler.pdf}
+\caption{$n_0=0.05$からの反復（丸がオイラー法、四角が厳密な写像\cref{eq:02-bh}）。}\label{fig:02-euler}
+\end{figure}
+
+\begin{summarybox}
+\begin{itemize}
+\item $\dot N=Ng(N)$で、$g$が$(0,\infty)$で$C^1$級かつ狭義単調減少し、$g(K)=0$となる$K>0$があれば、$N_0>0$の解は$K$へ単調に近づく。狭義の単調減少は十分条件である。
+\item 強いアリー効果$0<A<K$では、$N_0<A$は$0$へ、$N_0>A$は$K$へ向かう。$A\le0$なら正の初期値はすべて$K$へ向かう。
+\item ロジスティックに一定量$H$を加えると、$H<rK/4$では$N_0\ge N_-$が存続し、$H=rK/4$はサドルノード、$H>rK/4$ではどの初期値も有限の時間で$0$になる（そこでモデルを止める）。率$E$に比例する収穫は、同じ$rK/4$が上限だが、$E\ge r$でも有限の時間で$0$にならず、ロジスティックでは$E$を下げれば回復する。
+\item 捕食のモデル\cref{eq:02-pred}は$\kappa>3\sqrt3$で$\rho_{\mathrm{lo}}<\rho<\rho_{\mathrm{hi}}$のとき正の平衡点が3つあり、ヒステリシスが起こる。
+\item オイラー法は$\rho=rh$が$1$を超えると$1$の近くで符号を交代し、$2$を超えると$1$が不安定になる。厳密な時間$h$の写像は振動しない。
+\item 増え始めの観測では$K$はほとんど決まらない。決定論で安定でも、整数の確率モデルは絶滅しうる。
+\end{itemize}
+\textbf{訳語}：密度効果（density dependence）、環境収容力（carrying capacity）、アリー効果（Allee effect）、最大持続収穫量（maximum sustainable yield）、ヒステリシス（hysteresis）、カスプ（cusp）、陽的オイラー法（explicit Euler method）、周期倍分岐（period-doubling bifurcation）、世代が重ならない（non-overlapping generations）。
+\end{summarybox}
+
+\begin{linkbox}
+\textbf{この冊}：分岐の型と判定は第7章。2種以上の相互作用は第3章（予定）、感染症は第4章（予定）。\textbf{ほかの冊}：力学系の一般論はM5第3、8、10、12章。確率モデルはMB2第2、10章、推定はMB6第3、4章。
+\end{linkbox}
+
+\section{演習}\label{sec:02-ex}
+
+解答はこの章の直後にある。難易度は、A が確認、B が標準、C が院試・発展、D が研究への入口である。
+
+\begin{enshu}\label{enshu:02-A1}\Nan{A}（目安10分。道具：\cref{thm:02-density}）\quad
+$r,K>0$とし、$\dot N=rN\log(K/N)$、$N(0)=N_0>0$を考える。(1) \cref{thm:02-density}の仮定を確かめ、$t\to\infty$の極限を述べよ。(2) $\log(N/K)$の満たす方程式を解け。(3) $N_0=K/4$のとき、$N=K/2$となる時刻を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:02-A2}\Nan{A}（目安10分。道具：\cref{thm:02-harvest}）\quad
+ある資源が$\dot N=0.8N(1-N/1000)-150$（時間の単位は年、説明用の値）に従う。(1) 平衡点と安定性を述べよ。(2) 現在の個体数が$200$のとき、今のまま獲り続けるとどうなるか。個体数が$0$になる場合は何年後か。
+\end{enshu}
+
+\begin{enshu}\label{enshu:02-A3}\Nan{A}（目安10分。道具：\cref{thm:02-euler}）\quad
+\cref{eq:02-euler}で$\rho=2.5$、$n_0=0.8$とする。(1) $n_1,n_2,n_3$を求めよ。(2) 周期2の軌道とその安定性を求めよ。(3) (1)の結果と(2)の安定性は矛盾しないか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:02-B1}\Nan{B}（目安25分。道具：\cref{lem:07-mono}、M5定理10.3）\quad
+$0<a<1$、$e\ge0$とし、強いアリー効果と比例収穫をもつ$\dot x=x\{(x/a-1)(1-x)-e\}$を考える。(1) 正の平衡点がある$e$の範囲と、その範囲での$x_0>0$の解の行き先を求めよ。(2) 正の平衡点が消える$e$の値が$x$についてサドルノード分岐点であることを示せ。(3) $e$を下げる（$e=0$にする）ことで$x\to1$に回復できるのは、収穫をやめるときの$x$がどの範囲のときか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:02-B2}\Nan{B}（目安25分。道具：\cref{thm:02-harvest}(c)）\quad
+$\eta=3/16$の安定な状態から始め、時間$T$だけ$\eta=5/16$にし、その後$3/16$に戻す。(1) $\eta=5/16$の間の$x(\tau)$を求めよ。(2) 回復する$T$の範囲と、$T$がその上限ちょうどのときの行き先を求めよ。(3) 戻す前に$x=0$になる$T$はいくつ以上か。
+\end{enshu}
+
+\begin{enshu}\label{enshu:02-B3}\Nan{B}（目安25分。道具：\cref{thm:02-pred}）\quad
+$\kappa=27/4$の\cref{eq:02-pred}を考える。(1) 2つの折り返しの$x$と$\rho$を求めよ。(2) 平衡点が3つになる$\rho$の範囲を述べ、$\rho$を小さい値から$0.7$まで上げ、次に下げるとき、どの値で跳ぶかを述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:02-B4}\Nan{B}（目安25分。道具：\cref{prop:02-sens}、MB6定理3.1、命題3.2）\quad
+$r$と$N_0$が既知で、$K/N_0=100$の真の値のまわりを考える。観測は$y_i=\log N(t_i)+\varepsilon_i$、$\varepsilon_i$は独立に$\Normal(0,\sigma^2)$（$\sigma=0.1$既知）、未知母数は$\kappa=\log K$だけとする。$e^{rt_i}=2,4,8$の3時点のとき、フィッシャー情報量と、不偏推定量の分散の下限の平方根を求めよ。さらに$e^{rt}=200$の時点を1つ加えるとどうなるか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:02-C1}\Nan{C}（目安60分。10点。道具：\cref{lem:07-mono}、M5定理10.3）\quad
+$F$は$[0,\infty)$を含む開区間で$C^2$級、$F(0)=0$、$F(K)=0$（$K>0$）、$[0,\infty)$で$F''<0$とする。一定量の収穫$\dot N=F(N)-H$（$H>0$、$N=0$に着いたら止める）について、(1) 持続できる最大の$H$を求め、それより小さい$H$で解の行き先を分類せよ。(2) 最大の$H$がサドルノード分岐点であることを示せ。(3) 超えると、$N_0\ge0$の解は時刻$N_0/(H-\max F)$までに$0$になることを示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:02-C2}\Nan{C}（目安60分。10点。道具：中間値の定理）\quad
+世代が重ならない集団のモデル$n_{k+1}=R(n_k)=n_ke^{\rho(1-n_k)}$（$\rho>0$）を考える。(1) 固定点と$1$での微分を求め、$n_0>0$なら$n_k>0$であることを示せ。(2) $\rho\le1$、$0<n_0\le1$なら$n_k$が単調に$1$へ収束することを示せ。(3) $\rho>2$なら周期2の軌道があることを示せ。(4) \cref{eq:02-bh}との違いを一言で述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:02-D1}\Nan{D}（数時間。道具：M5定理3.21、計算機）\quad
+増殖の速さが季節で変わる$\dot x=r(\tau)x(1-x)-\eta$、$r(\tau)=1+\alpha\sin(2\pi\tau/T)$（$0\le\alpha<1$）で、集団が存続できる$\eta$の上限$\eta_{\mathrm c}(\alpha,T)$が$\alpha,T$にどう依存するかを調べよ。
+\end{enshu}

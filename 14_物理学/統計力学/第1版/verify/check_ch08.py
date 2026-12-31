@@ -395,7 +395,8 @@ for K in [0.01, 0.3, 1.0, 3.0]:
     assert np.all(np.abs(ev[:-1]) < ev[-1])
     s2 = np.sinh(2 * K)
     close(np.cosh(2 * K) ** 2 - 2 * s2, (s2 - 1) ** 2)
-assert abs(np.log(2.414) - 0.8813) < 5e-5 and abs(1.1752 ** 4 - 1.907) < 5e-4
-assert abs(np.exp(2 / 3) - 1.948) < 5e-4 and abs(np.log(0.322) + 1.13) < 5e-3
+assert abs(np.log(2.414) - 0.8813) < 5e-5 and abs(1.1752 ** 4 - 1.9074) < 5e-5
+assert abs(np.sqrt(2.7183) - 1.6487) < 5e-5 and abs(np.tanh(0.25) - 0.2449) < 5e-5 and abs(np.log(0.2449) + 1.41) < 5e-3
+assert abs(-1 / np.log(np.tanh(0.25)) - 0.71) < 5e-3
 assert abs(mstar(1 / 2.269185) - 0.17) < 5e-3 and abs((1 - 2.269185 * np.log(1 + np.sqrt(2)) / 2) - 1.4e-7) < 5e-9
 print("OK3")
