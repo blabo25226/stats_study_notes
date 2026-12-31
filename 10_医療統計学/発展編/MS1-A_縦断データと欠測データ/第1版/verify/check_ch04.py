@@ -457,10 +457,20 @@ def exercises():
 def revisions():
     # 命題4.7の下：beta1(sigma) は p0=p1 なら0、違えば |beta1| は sigma=0 のときより大きい
     inv = lambda p, s: brentq(lambda e: mz(e, s) - p, -60, 60, xtol=1e-12)
-    for s in (0.0, 1.0, 3.0):
-        close(inv(0.3, s) - inv(0.3, s), 0.0, 1e-12, "beta1 null")
-        if s:
-            check(inv(0.6, s) - inv(0.3, s) > logit(0.6) - logit(0.3), "beta1 grows")
+    def beta1(p0, p1, s):
+        # 1回測定の式 m_s(b0)=p0、m_s(b0+b1)=p1 を b1 について数値で解く
+        b0 = inv(p0, s)
+        return brentq(lambda b1: mz(b0 + b1, s) - p1, -40, 40, xtol=1e-12)
+
+    sds = (0.0, 0.5, 1.0, 2.0, 3.0)
+    for p in (0.05, 0.3, 0.8):
+        for s in sds:
+            close(beta1(p, p, s), 0.0, 1e-9, "beta1 null")
+    for p0, p1 in ((0.3, 0.6), (0.6, 0.3)):
+        b = [beta1(p0, p1, s) for s in sds]
+        close(b[0], logit(p1) - logit(p0), 1e-9, "beta1 sigma0")
+        check(np.all(np.sign(b) == np.sign(p1 - p0)), "beta1 sign")
+        check(np.all(np.diff(np.abs(b)) > 1e-3), "beta1 changes with sigma")
     # 演習D1：E p を固定すると E p^2 は s について増え、導関数は 2E[g']Cov_Q(p,Z)
     for m in (0.05, 0.3, 0.8):
         def second(s):
