@@ -451,7 +451,9 @@ def main():
     ax.set_xlabel("道の長さ $T$")
     ax.set_ylabel("角速度の推定値 $\\hat\\omega$")
     ax.set_title("観測間隔 $h$・道の長さ $T$ と推定精度（3シード）")
-    ax.legend(fontsize=8)
+    lo, hi = ax.get_ylim()
+    ax.set_ylim(lo, hi + 0.45 * (hi - lo))
+    ax.legend(fontsize=8, loc="upper center", ncol=2)
     ax.grid(True, alpha=0.3)
 
     ax = axes[1]
@@ -477,7 +479,7 @@ def main():
     ax.set_xlabel("無次元時間 $t$")
     ax.set_ylabel("濃度 $x_i$")
     ax.set_title("3遺伝子リプレッシレーター（ヒル係数 $3$）")
-    ax.legend(fontsize=8, loc="upper right")
+    ax.legend(fontsize=8, loc="upper center", bbox_to_anchor=(0.5, -0.16), ncol=2)
     ax.grid(True, alpha=0.3)
 
     ax = axes[1]
