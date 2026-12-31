@@ -54,12 +54,12 @@ def make_two_rho():
         ax.plot([-2.8, 2.8], [-2.8, 2.8], ls=":", color=BKGRAY, lw=0.7)
         ax.set_xlim(-3, 3)
         ax.set_ylim(-3, 3)
-        ax.set_xlabel(r"$x_1 / \sigma_x$", fontsize=9.5)
+        ax.set_xlabel(r"$x_1 / \sigma_x$", fontsize=12.5)
         if idx == 0:
-            ax.set_ylabel(r"$x_2 / \sigma_x$", fontsize=9.5)
+            ax.set_ylabel(r"$x_2 / \sigma_x$", fontsize=12.5)
         else:
             ax.set_yticklabels([])
-        ax.tick_params(labelsize=8.5)
+        ax.tick_params(labelsize=11.5)
         ax.set_aspect("equal")
 
         ax_top = fig.add_subplot(gs[0, col], sharex=ax)
@@ -71,7 +71,7 @@ def make_two_rho():
         ax_top.spines["top"].set_visible(False)
         ax_top.spines["right"].set_visible(False)
         ax_top.spines["left"].set_visible(False)
-        ax_top.set_title(title, fontsize=10, pad=4)
+        ax_top.set_title(title, fontsize=12.5, pad=4)
 
         ax_right = fig.add_subplot(gs[1, col + 1], sharey=ax)
         ax_right.plot(marg, grid, color=color, lw=1.4)
@@ -117,25 +117,26 @@ def make_hmf_sim():
              label=r"初期値 $(2N)^{-1/2}$")
     ax1.set_xscale("log")
     ax1.set_yscale("log")
-    ax1.set_ylim(1.5e-3, 1.3e-1)  # 凡例が点と重ならないように下を空ける
-    ax1.set_xlabel(r"粒子数 $N$", fontsize=9.5)
-    ax1.set_ylabel(r"$s_M(N)$", fontsize=9.5)
-    ax1.set_title(r"$M_x(T_{\mathrm{end}})$ の標本標準偏差", fontsize=10)
-    ax1.legend(fontsize=7.0, frameon=False, loc="lower left", handlelength=1.4)
+    ax1.set_ylim(1.5e-4, 1.3e-1)  # 凡例が点と重ならないように下を空ける
+    ax1.set_xlabel(r"粒子数 $N$", fontsize=11)
+    ax1.set_ylabel(r"$s_M(N)$", fontsize=11)
+    ax1.set_title(r"$M_x(T_{\mathrm{end}})$ の標本標準偏差", fontsize=11)
+    ax1.legend(fontsize=8.2, frameon=False, loc="lower left", handlelength=1.4)
     ax1.grid(True, which="both", ls=":", alpha=0.4)
-    ax1.tick_params(labelsize=8.5)
+    ax1.tick_params(labelsize=10)
 
     dc = data["dt_check"]
     ax2.plot(dc["t_coarse"], np.array(dc["h_coarse"]) * 1e6, color=BKBLUE, lw=1.4,
              label=r"$\Delta t = 0.05$")
     ax2.plot(dc["t_fine"], np.array(dc["h_fine"]) * 1e6, color=BKORANGE, ls="--", lw=1.4,
              label=r"$\Delta t = 0.025$")
-    ax2.set_xlabel(r"時刻 $t$（無次元）", fontsize=9.5)
-    ax2.set_ylabel(r"平均誤差（$\times 10^{-6}$）", fontsize=9.5)
-    ax2.set_title(rf"エネルギー保存（$N=400$, 比 = {dc['ratio']:.2f}）", fontsize=10)
-    ax2.legend(fontsize=8.2, frameon=False, loc="upper left")
+    ax2.set_xlabel(r"時刻 $t$（無次元）", fontsize=11)
+    ax2.set_ylabel(r"平均誤差（$\times 10^{-6}$）", fontsize=11)
+    ax2.set_title(rf"エネルギー保存（$N=400$, 比 = {dc['ratio']:.2f}）", fontsize=11)
+    ax2.legend(fontsize=10, frameon=False, loc="upper left")
+    ax2.set_ylim(-0.05, 1.85)  # 凡例が曲線と重ならないように上を空ける
     ax2.grid(True, ls=":", alpha=0.4)
-    ax2.tick_params(labelsize=8.5)
+    ax2.tick_params(labelsize=10)
 
     fig.tight_layout(w_pad=2.2)
     out = FIGS / "ch08_hmf_sim.pdf"
