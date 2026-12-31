@@ -133,14 +133,62 @@ check(E(psi2) == -2, "3pt E psi2")
 check(F(2) ** 2 / K[1][1] == 1 and p0[0] == 0, "3pt bound 1 > var 0")
 
 # ---- 遠くへ逃げる山
+def bump(y):
+    return exp(-1 / ((y - 1) * (2 - y))) if 1 < y < 2 else 0.0
+
+
+NORM = simpson(bump, 1, 2)
+
+
+def g(y):
+    return bump(y) / NORM
+
+
+def dg(y):
+    if not 1 < y < 2:
+        return 0.0
+    w = (y - 1) * (2 - y)
+    return g(y) * (3 - 2 * y) / w**2
+
+
+u = lambda th, x: abs(th) * g(th * x)
 for th in (0.2, -0.3, 0.05):
-    s = 1 if th > 0 else -1
-    lo, hi = (1 / th, 1 / th + 1) if th > 0 else (1 / th - 1, 1 / th)
-    mean = (1 - th * th) * th + th * th * simpson(lambda x: x, lo, hi)
-    check(close(mean, 2 * th - th**3 + th * abs(th) / 2), f"escape mean {th}")
+    lo, hi = sorted((1 / th, 2 / th))
+    mass = simpson(lambda x: u(th, x), lo, hi)
+    mom = simpson(lambda x: x * u(th, x), lo, hi)
+    check(close(mass, 1) and close(mom, 1.5 / th), f"escape u_theta mass/mean {th}")
+    mean = (1 - th * th) * th + th * th * mom
+    check(close(mean, 2.5 * th - th**3), f"escape mean {th}")
 for eps in (1e-4, -1e-4):
-    check(abs((2 * eps - eps**3 + eps * abs(eps) / 2) / eps - 2) < 1e-3, "escape tau'(0)=2")
+    check(abs((2.5 * eps - eps**3) / eps - 2.5) < 1e-3, "escape tau'(0)=5/2")
 check(close(simpson(lambda x: x * x * phi(x), -12, 12), 1), "escape int delta pdot = 1")
+C = max(max(g(1 + i / 2000), abs(dg(1 + i / 2000))) for i in range(2001))
+bad = 0
+for i in range(-99, 100):
+    th = i / 100
+    for j in range(-600, 601):
+        x = j / 20
+        d_move = 3 * th * abs(th) * g(th * x) + abs(th) ** 3 * x * dg(th * x)
+        d_norm = -2 * th * phi(x - th) + (1 - th * th) * (x - th) * phi(x - th)
+        lim_move = 5 * C * min(1.0, 4 / x**2) if x else 0.0
+        lim_norm = (3 + abs(x)) * phi(max(abs(x) - 1, 0))
+        bad += abs(d_move) > lim_move + 1e-12 or abs(d_norm) > lim_norm + 1e-12
+check(bad == 0, "escape envelope (PR1 H3)")
+
+# 図5.2の曲線の交点は 0<c+d<1 のときだけ
+V = lambda th, c: th * (1 - th) - 2 * c * th + 2 * c * c * th / (1 - th)
+for c, d in ((F(0), F(1)), (F(0), F(1, 2)), (F(1), F(1, 2)), (F(-1), F(1, 2))):
+    for th in (F(1, 5), F(1, 2), F(4, 5)):
+        check(V(th, c) - V(th, d) == 2 * th * (c - d) * (c + d - 1 + th) / (1 - th), f"curve diff c={c} d={d} th={th}")
+
+# 台が動く3点モデルは 1 階の下限をみたす（delta = 1{X=1} - 1{X=2}）
+dl = [0, 1, -1]
+p0_ = [F(0), F(1, 2), F(1, 2)]
+pd = [F(0), F(1, 4), F(-1, 4)]
+info = sum(pd[i] ** 2 / p0_[i] for i in (1, 2))
+var = sum(p0_[i] * dl[i] ** 2 for i in range(3))
+tau1 = sum(pd[i] * dl[i] for i in range(3))
+check(info == F(1, 4) and var == 1 and tau1 == F(1, 2) and var >= tau1**2 / info, "3pt first-order exchange holds")
 
 # ---- U(theta) のクラメール・ラオ反例
 for n in (1, 2, 5):

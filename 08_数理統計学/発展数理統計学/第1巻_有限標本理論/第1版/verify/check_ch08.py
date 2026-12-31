@@ -355,6 +355,24 @@ assert two_sided([0, 1, 2], pm, F(1, 10)) == [F(3, 20), 0, F(3, 10)]
 for p in [0.0, 0.2, 0.5, 1.0]:
     close(0.15 * (1 - p) ** 2 + 0.3 * p ** 2 - 0.1, 0.45 * (p - 1 / 3) ** 2)
 close(0.1125 * 0.64 + 0.45 * 0.04, 0.09)
+# 付表の表示桁の値から結論が出ること
+a9, b9 = stats.chi2.ppf(0.025, 9), stats.chi2.ppf(0.975, 9)
+assert b9 / a9 > 7.0 and b9 - a9 < 16.4 and 9 * 2.3026 * 0.8451 > 17.5
+a4, b4 = stats.chi2.ppf(0.025, 4), stats.chi2.ppf(0.975, 4)
+assert b4 / a4 > 22 and b4 - a4 < 10.7 and 4 * 2.3026 * 1.3424 > 12.3
+close((b4 - a4) / (4 * log(b4 / a4)), 0.85, 5e-3)
+close(31.41 / 10.85, 2.89, 6e-3)
+c1_, c2_ = -log(0.975), -log(0.025)
+assert c1_ <= 0.025 / 0.975 and c1_ * 0.975 <= 0.025 < c2_ * 0.025
+# 8.8 節の図の下の説明：a < c1 < b < c2
+assert a9 < 2.953 < b9 < 20.305
+# 演習 B4：a = tan(pi/4 - pi alpha/2) は alpha の両側でサイズ alpha を与える
+for al_ in [0.1, 0.4, 0.6, 0.75, 0.95]:
+    a_ = np.tan(np.pi / 4 - np.pi * al_ / 2)
+    cdf = stats.cauchy.cdf
+    sz = cdf(1 / a_) - cdf(a_) if al_ < 0.5 else cdf(1 / a_) + 1 - cdf(a_)
+    close(sz, al_)
+
 # 2標本 t の恒等式
 m_, n_ = 5, 7
 for _ in range(20):
