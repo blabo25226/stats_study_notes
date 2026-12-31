@@ -7,6 +7,7 @@ import itertools
 from fractions import Fraction
 
 import numpy as np
+from scipy.integrate import solve_ivp
 
 
 def rank(rows):
@@ -207,4 +208,14 @@ for e in (3 / 16, 0.05, 0.001):
     assert np.isclose(a_ * b_, 1 / e) and b_ >= 3 / (4 * e) - 1e-12
     assert np.allclose((-a_ * b_ * np.exp(-a_ * s_) + a_ * b_ * np.exp(-b_ * s_)) / (b_ - a_),
                        -(np.exp(-a_ * s_) - np.exp(-b_ * s_)) / w)
+# 例題1.2の後の反例：k_{-1}=0、(S0,E0,K_M)=(1000,1,0.01)、k2=1（k1=k2/K_M=100）
+def _enzyme(t, y):
+    S, C = y
+    return [-100 * (1 - C) * S, 100 * (1 - C) * S - C]
+_x = 0.01 / 9
+def _hit(t, y):
+    return y[0] - _x
+_hit.terminal = True
+_sol = solve_ivp(_enzyme, (0, 2000), [1000.0, 0.0], method="Radau", rtol=1e-10, atol=1e-13, events=_hit)
+assert abs(_sol.y_events[0][0][1] - 0.76) < 0.005 and np.isclose(_x / (0.01 + _x), 0.1)
 print("check_ch01: all assertions passed")
