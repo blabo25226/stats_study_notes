@@ -1,6 +1,8 @@
 """第5章の数値、反例、恒等式、解答を検算する。乱数は使わない。"""
 import cmath
 import math
+import pathlib
+import re
 
 import mpmath as mp
 import numpy as np
@@ -130,6 +132,23 @@ for val in (0.25, 0.5, 0.75):
     psi = val * pi
     c = 0.5 + 0.5j / math.tan(psi)
     near(v(c + 0.5j / math.sin(psi)), val)
+
+# 図5.1に書いた座標を理論円と照合する（左は z、右は w=z^2 の座標。外側から 1/4, 1/2, 3/4）
+tex = (pathlib.Path(__file__).resolve().parent.parent / "parts" / "ch05.tex").read_text(encoding="utf-8")
+fig = tex[: tex.index("\\label{fig:05-sector}")]
+fig = fig[fig.rindex("\\begin{tikzpicture}") :]
+curves = [
+    [complex(float(a), float(b)) / 1.6 for a, b in re.findall(r"\((-?[\d.]+),(-?[\d.]+)\)", line)]
+    for line in fig.splitlines()
+    if "\\draw[bkgray]" in line
+]
+ok(len(curves) == 6 and all(len(cv) == 61 for cv in curves))
+for k, cv in enumerate(curves):
+    val = (0.25, 0.5, 0.75)[k % 3]
+    c = 0.5 + 0.5j / math.tan(val * pi)
+    for z in cv:
+        w = z**2 if k < 3 else z
+        near(abs(w - c), 0.5 / math.sin(val * pi), 2e-3)
 
 # ---- 円環 ----
 near(mp.quad(lambda t: 1j, [0, 2 * mp.pi]), 2j * pi)
@@ -278,6 +297,9 @@ for (s1, s2, lam) in ((0.5, 3, 0.3), (2, 7, 0.5)):
 # 積率母関数
 near(mp.quad(lambda t: mp.exp(0.4j * t) * mp.exp(-t), [0, mp.inf]), 1 / (1 - 0.4j), 1e-7)
 near(mp.quad(lambda t: mp.exp(0.3 * t) * mp.exp(-t), [0, mp.inf]), 1 / 0.7)
+# r=1 では被積分関数が定数 1 になり、[0,R] の積分は R で増え続ける
+for R in (10, 100):
+    near(mp.quad(lambda t: mp.exp(t) * mp.exp(-t), [0, R]), R)
 
 # ---- ゼータ ----
 for s in (mp.mpf(2), mp.mpc(1.5, 3)):
