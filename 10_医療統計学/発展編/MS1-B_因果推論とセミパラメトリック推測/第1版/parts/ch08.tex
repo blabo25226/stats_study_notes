@@ -1,0 +1,644 @@
+\setcounter{chapter}{7}
+\chapter{一時点の処置効果の推定}\label{ch:08}
+
+薬を飲むかどうかが20個の背景因子で決まるとする。比べる2人を20個すべてそろえて探そうとすると、因子が全部2値でも組合せは$2^{20}$（約100万）通りあり、1000人の研究ではほとんどの組合せに1人もいない。ところが、処置が2値で、この20個をそろえれば交換可能性が成り立つのなら、そろえるべきものは薬を飲む確率という1つの数でよい。この章はまず、その理由を証明する。次に、\cref{ch:07}で得た識別の式を推定量にかえ、その精度を影響関数で比べる。最後に、重みの選び方、マッチング、ランダム化試験の共変量調整を扱う。どの方法も、交換可能性のような識別の仮定が正しいかどうかには答えない。
+
+\begin{goalbox}
+\begin{enumerate}
+\item 傾向スコアが共変量の分布をつり合わせ、しかもそのような要約の中で最も粗いことを証明できる。
+\item 標準化と重みつきの推定量の影響関数を、推定方程式から計算できる。
+\item 正しいロジスティックモデルで傾向スコアを推定すると、平均処置効果の重みつき推定量の漸近分散が増えないことと、処置を受けた人の効果ではそう言えないことを示せる。
+\item 重みを変えると推定対象がどう変わるかを式で言え、重なり重みの2つの性質を証明できる。
+\item ランダム化試験の共変量調整で、何が仮定なしに保証され、何が保証されないかを区別できる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad \cref{ch:07}（潜在結果、識別の定理）。MS1-A の第1章（積み上げ推定方程式と影響関数）、第4章（変量切片の周辺の効果）。PR2 第3章（条件つき期待値）、第5章（大数の法則）、第8章（中心極限定理）。ロジスティック回帰と最尤法は既存参考書の「ロジスティック回帰」の章にある。傾向スコアの層別の計算例と、飽和モデルの重みつき推定が標準化に一致することは、ノート『傾向スコア』にある。
+
+\medskip
+\needspace{14\baselineskip}
+\noindent\textbf{この章の記号}\par\nopagebreak
+{\footnotesize
+\begin{longtable}{@{}lL{0.76\linewidth}@{}}
+\toprule
+記号 & 意味\\
+\midrule\endhead
+$A$、$X$、$Y$、$Y^a$ & \cref{ch:07}と同じ。$X$は処置の前の共変量（可測空間$\mathcal X$の値。回帰モデルではベクトル）\\
+$e(X)$、$\mu_a(X)$ & $\Prob(A=1\mid X)$と$\E[Y\mid A=a,X]$\\
+$\psi_a$、$\psi$、$\tau(X)$ & $\E[Y^a]$、$\psi_1-\psi_0$、$\E[Y^1-Y^0\mid X]$\\
+$O_i$、$n$ & $i$番目の人のデータ$(X_i,A_i,Y_i)$と人数。漸近の主張はすべて$n\to\infty$\\
+$\varphi$、$V$ & 影響関数と漸近分散$\E\varphi^2$（多次元では$\E\varphi\varphi\transp$）\\
+$s$、$I$ & 傾向スコアのモデルのスコア$X(A-e)$と情報行列$\E[e(1-e)XX\transp]$\\
+$h$、$\psi_h$ & 傾ける関数と、対応する重みつき平均の効果（\cref{sec:08-weights}）\\
+$p$、$q$ & 処置を受ける周辺の確率$\Prob(A=1)$と$q=1-p$\\
+$\beta_a$、$r_a$ & $Y^a$の$X$への母集団の回帰係数とその残差（\cref{sec:08-rct}）\\
+$Z$ & 層の番号、または処置の決まり方だけに関わる変数。$z(a,x)$は回帰の説明変数のベクトル\\
+$K$ & 重みの上限。演習では層の番号や個数\\
+$b(X)$、$b$ & バランススコア。\cref{sec:08-rct}では回帰の傾き\\
+\bottomrule
+\end{longtable}\addtocounter{table}{-1}}
+
+\noindent\textbf{証明なしに使う事実}
+\begin{enumerate}[label=(K\arabic*),leftmargin=*]
+\item （PR2 定理3.7、補題3.4、命題3.17）条件つき期待値の塔性と取り出し。$\pi$系の上で確かめれば条件つき期待値が決まること。$\E[W\mid V]$は$V$の可測関数で書けること。
+\item （PR2 定理5.10、定理4.15、定理8.1、定理8.20）大数の強法則、スラツキーの定理、1次元と多次元の中心極限定理。
+\item （MS1-A 定理1.10）独立同分布の$O_i$について、推定関数$(U_\theta(o;\theta,\eta),U_\eta(o;\eta))$の根$(\hat\theta,\hat\eta)$を考える。$U$が真の値の近くで$2$回連続微分可能で、2階偏微分が可積分な関数で抑えられ、$\E U=0$、$\E\norm U^2<\infty$、$A=-\E[\partial U/\partial(\theta,\eta)\transp]$が正則で、根が一致性をもてば、$\hat\theta$の影響関数は$A_{\theta\theta}^{-1}(U_\theta-A_{\theta\eta}A_{\eta\eta}^{-1}U_\eta)$で、漸近正規になる。
+\item （MS1-A 定理1.15）$\norm X\le M$、モデル$\Prob(R=1\mid X)=\expit(X\transp\eta_0)$が正しく、$\E[\pi(1-\pi)XX\transp]$（$\pi=\expit(X\transp\eta_0)$）が正則なら、独立同分布の標本で、ロジスティック回帰の最尤推定量$\hat\eta$は確率が$1$に近づく事象の上で存在して1つに定まり、$\hat\eta\to\eta_0$（確率収束）。同定理の残りの仮定（MAR（missing at random）と$\E Y^2<\infty$）は、欠測のある変数を定数$0$にとれば満たされるので、この部分はそのまま使える。
+\end{enumerate}
+
+\section{傾向スコア：1つの数でそろえる}\label{sec:08-ps}
+
+4人に1人ずつの組合せで、$X=(X_1,X_2)\in\{0,1\}^2$が等確率、薬を飲む確率が$e(0,0)=0.25$、$e(0,1)=e(1,0)=0.5$、$e(1,1)=0.75$だとする。$(0,1)$の人と$(1,0)$の人は、共変量は違うが飲む確率は同じである。$e=0.5$の人を集めると、飲んだ人の中の$(0,1)$の割合は$\frac{0.25\times0.5}{0.25\times0.5+0.25\times0.5}=0.5$で、飲まなかった人の中の割合も$0.5$になる。共変量をそろえていないのに、2つの群の共変量の分布はそろった。飲む確率が同じ人の間では、どの共変量の人が飲んだかは、くじ引きと同じだからである。
+
+\begin{teigi}[傾向スコアとバランススコア]\label[teigi]{def:08-balance}
+$e(X)=\Prob(A=1\mid X)$を\emphx{傾向スコア}（propensity score）という。$e:\mathcal X\to[0,1]$は可測関数にとる。可測関数$b$が$X\indep A\mid b(X)$をみたすとき、$b(X)$を\emphx{バランススコア}という。
+\end{teigi}
+
+\noindent $b(X)=X$はいつもバランススコアである。一方、定数$b$がバランススコアになるのは、$A$が$X$と独立なときに限る。知りたいのは、どこまで粗くまとめてよいかである。まず、処置が2値のときの条件つき独立を、条件つき確率だけで書き直す。
+
+\begin{hodai}[2値の処置の条件つき独立]\label[hodai]{lem:08-ci}
+$A$は$\{0,1\}$の値をとり、$U,V$は可測空間に値をとる確率変数とする。$U\indep A\mid V$であることと、$\Prob(A=1\mid U,V)=\Prob(A=1\mid V)$（a.s.）は同値である。\ \Shoumei
+\end{hodai}
+\begin{proof}
+$\pi=\Prob(A=1\mid V)$とおく。$f$を$U$の有界な可測関数、$h$を$V$の有界な可測関数とする。$U\indep A\mid V$なら、定義より$\E[f(U)A\mid V]=\E[f(U)\mid V]\,\pi$なので、取り出しと塔性で
+\[
+\E[f(U)h(V)\,A]=\E\bigl[h(V)\,\E[f(U)\mid V]\,\pi\bigr]=\E[f(U)h(V)\,\pi].
+\]
+$f=\ind_B$、$h=\ind_C$ととると、事象$\{U\in B,V\in C\}$の全体は$\sigma(U,V)$を生成する$\pi$系なので、(K1)より$\pi=\E[A\mid U,V]$である。
+
+逆に$\E[A\mid U,V]=\pi$とする。$g$を$A$の関数とすると$g(A)=g(0)+\{g(1)-g(0)\}A$なので、$\E[f(U)A\mid V]=\E[f(U)\mid V]\,\pi$を示せば足りる。塔性と取り出しで、左辺は$\E[f(U)\,\E[A\mid U,V]\mid V]=\E[f(U)\pi\mid V]=\pi\,\E[f(U)\mid V]$となる。
+\end{proof}
+
+\begin{teiri}[バランスの性質と最も粗いこと]\label[teiri]{thm:08-balance}
+(H1) $A$は$\{0,1\}$の値をとる。(H2) $b$は$X$の可測関数である。このとき次が成り立つ\cite{rosenbaumrubin1983}。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $X\indep A\mid e(X)$。
+\item $b(X)$がバランススコアであることと、$e(X)=f(b(X))$（a.s.）となる可測関数$f$があることは同値である。
+\end{enumerate}
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+(b)を示せば、$b=e$ととって(a)が出る。(H2)より$\sigma(X,b(X))=\sigma(X)$なので、$\Prob(A=1\mid X,b(X))=e(X)$である。\cref{lem:08-ci}を$U=X$、$V=b(X)$に使うと（(H1)）、バランススコアであることは
+\begin{equation}\label{eq:08-balance}
+e(X)=\Prob(A=1\mid b(X))\qquad(\text{a.s.})
+\end{equation}
+と同値になる。\cref{eq:08-balance}が成り立てば、右辺は(K1)より$b(X)$の可測関数である。逆に$e(X)=f(b(X))$なら、塔性より$\Prob(A=1\mid b(X))=\E[e(X)\mid b(X)]=f(b(X))=e(X)$で、\cref{eq:08-balance}が成り立つ。
+\end{proof}
+
+\noindent 依存：\cref{lem:08-ci}、(K1)。使われる場所：\cref{thm:08-pscore}。正値性も$X$の次元の条件も使っていない。(b)は、どのバランススコアからも$e(X)$が計算できる、つまり$e(X)$が\emphx{最も粗い}バランススコアであることを言う。$b=(e,X_1)$のように$e$より細かいものもすべてバランススコアである。冒頭の例で$b(X)=X_1$とすると、$e$は$X_1$の関数でないので、$X_1$だけをそろえても$X$はつり合わない。
+
+\begin{hanrei}[処置が2値(H1)だけを外す]\label[hanrei]{cex:08-three}
+$A\in\{0,1,2\}$で、$X\in\{0,1\}$は等確率とする。$(\Prob(A=0),\Prob(A=1),\Prob(A=2))$は、$X=0$で$(0.2,0.5,0.3)$、$X=1$で$(0.4,0.5,0.1)$である。$\Prob(A=1\mid X)=0.5$は定数だが、$X$と$A$は独立でない。3値以上では、1つの確率ではそろわない。
+\end{hanrei}
+
+\begin{teiri}[傾向スコアでの交換可能性と識別]\label[teiri]{thm:08-pscore}
+(H1) 因果一致性$Y=Y^A$。(H2) 各$a$で$Y^a\indep A\mid X$。(H3) $0<e(X)<1$（a.s.）。(H4) $\E\abs{Y^a}<\infty$。このとき、任意のバランススコア$b(X)$について$Y^a\indep A\mid b(X)$で、
+\[
+\psi_a=\E\bigl[\,\E[Y\mid A=a,\,b(X)]\,\bigr].
+\]
+特に$b=e$でよい。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$B=b(X)$と書く。(H2)と\cref{lem:08-ci}より$\Prob(A=1\mid Y^a,X)=e(X)$。$\sigma(Y^a,B)\subset\sigma(Y^a,X)$なので、塔性より
+\[
+\Prob(A=1\mid Y^a,B)=\E[e(X)\mid Y^a,B].
+\]
+\cref{thm:08-balance}(b)より$e(X)=f(B)$で、右辺は$f(B)$、これは\cref{eq:08-balance}より$\Prob(A=1\mid B)$に等しい。よって\cref{lem:08-ci}から$Y^a\indep A\mid B$。また$\Prob(A=1\mid B)=e(X)$なので、(H3)より$0<\Prob(A=1\mid B)<1$（a.s.）。因果一致性(H1)、$B$を与えた交換可能性、$B$についての正値性、可積分性(H4)がそろったので、\cref{thm:07-gformula}を共変量$B$に使える。
+\end{proof}
+
+\noindent 依存：\cref{lem:08-ci,thm:08-balance,thm:07-gformula}。使われる場所：\cref{sec:08-match}。これで冒頭の問いに答えられる。20個の因子で交換可能性が成り立つなら、1つの数$e(X)$が同じ人どうしを比べればよい。ただし、20次元の難しさが消えたわけではない。$e$は未知なのでデータから推定する必要があり、難しさは$e$のモデルに移っている（\cref{fig:08-ps}）。ランダム化試験のように$e$が分かっている場合は、この移し替えに代償がない。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[font=\small,>={Stealth},node distance=14mm,
+  v/.style={draw,rounded corners=2pt,minimum height=8mm,minimum width=10mm}]
+\node[v] (x) {$X$（20個の因子）};
+\node[v,right=of x,fill=bkblue!10] (e) {$e(X)$（1つの数）};
+\node[v,right=of e] (a) {$A$};
+\node[v,right=of a] (y) {$Y$};
+\draw[->] (x) -- (e); \draw[->] (e) -- (a); \draw[->] (a) -- (y);
+\draw[->] (x.north) .. controls +(1.2,1.3) and +(-1.2,1.3) .. (y.north);
+\end{tikzpicture}
+\caption{処置は$X$から$e(X)$を通してだけ決まる。$e(X)$を固定すると$X$から$A$への道が切れる。$X$から$Y$への矢印は残ってよい。}
+\label{fig:08-ps}
+\end{figure}
+
+\section{標準化と重みの推定量}\label{sec:08-est}
+
+\cref{thm:07-gformula}は$\psi_a=\E[\mu_a(X)]=\E[\ind_aY/\pi_a(X)]$と2通りに書けることを示した。$\ind_a=\ind\{A=a\}$、$\pi_1=e$、$\pi_0=1-e$である。前者からは$\mu_a$の回帰モデルを当てはめて全員の予測値を平均する\emphx{標準化}の推定量が、後者からは確率の逆数で重みをつける\emphx{逆確率重み付け}（inverse probability weighting, IPW）の推定量ができる。仮定を2種類に分けておく。
+
+\begin{center}
+\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{識別の仮定（データから確かめられないものを含む）}\label{tab:08-ident}
+\begin{tabular}{L{52mm}L{92mm}}
+\toprule
+仮定 & 確かめられる範囲\\
+\midrule
+(S1) 因果一致性$Y=Y^A$、干渉なし & データからは確かめられない。介入と版の定義で決まる\\
+(S2) 交換可能性$Y^a\indep A\mid X$ & 観測データからは否定できない\\
+(S3) 正値性$0<e(X)<1$ & 観測分布の性質。母集団で成り立つかは、標本だけでは決まらない\\
+\bottomrule
+\end{tabular}
+\end{minipage}
+
+\medskip
+\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{推定の仮定（モデルと正則条件）}\label{tab:08-estass}
+\begin{tabular}{L{62mm}L{82mm}}
+\toprule
+仮定 & 使う所\\
+\midrule
+(E1) $O_i$は独立同分布、$n\to\infty$ & この節と次の節のすべて\\
+(E2) $\E(Y^a)^2<\infty$ & 漸近分散\\
+(E3) 強い正値性$\varepsilon\le e(X)\le1-\varepsilon$ & 重みが有界\\
+回帰のモデル$\mu_a$または傾向スコアのモデル$e$が正しい & 標準化または推定した重み\\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\end{center}
+
+\subsection*{標準化の推定量}
+
+$Z=z(A,X)$を、処置と共変量から作る説明変数のベクトル（定数項を含む）とし、$g(t)=t$（線形回帰）か$g(t)=\expit t$（$Y$が2値のロジスティック回帰）とする。$\hat\beta$は方程式$\sum_iZ_i\{Y_i-g(Z_i\transp\beta)\}=0$の根で、
+\[
+\hat\psi_{\mathrm{std}}=\frac1n\sum_{i=1}^n\tau_{\hat\beta}(X_i),\qquad\tau_\beta(x)=g(z(1,x)\transp\beta)-g(z(0,x)\transp\beta)
+\]
+とする。観測した$A_i$によらず、全員について両方の処置の予測値を作る。
+
+\begin{teiri}[標準化の推定量]\label[teiri]{thm:08-std}
+(S1)--(S3)、(E1)、(E2)に加えて次を仮定する。(M1) $\norm{z(a,x)}\le M$。(M2) $\E[Y\mid A,X]=g(Z\transp\beta_0)$（モデルが正しい）。(M3) $I_\beta=\E[g'(Z\transp\beta_0)ZZ\transp]$は正定値。このとき$\hat\psi_{\mathrm{std}}\to\psi$（確率収束）で、$\sqrt n(\hat\psi_{\mathrm{std}}-\psi)$は漸近正規、影響関数は
+\[
+\varphi_{\mathrm{std}}=\tau_{\beta_0}(X)-\psi+D\transp I_\beta^{-1}Z\{Y-g(Z\transp\beta_0)\},\quad D=\E\bigl[g'(z_1\transp\beta_0)z_1-g'(z_0\transp\beta_0)z_0\bigr]
+\]
+（$z_a=z(a,X)$）である。漸近分散は$\Var\{\tau_{\beta_0}(X)\}+\E\bigl[(D\transp I_\beta^{-1}Z)^2\Var(Y\mid A,X)\bigr]$。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(M2)より$g(z(A,X)\transp\beta_0)$は$\E[Y\mid A,X]$の版なので、(S3)と\cref{lem:07-version}より$\mu_a(X)=g(z_a\transp\beta_0)$（a.s.）。(S1)、(S2)、(S3)と(E2)がそろうので\cref{thm:07-gformula}が使え、$\psi=\E\,\tau_{\beta_0}(X)$である。
+
+\textbf{$\hat\beta$の一致性。}線形の場合は$\hat\beta=(\sum Z_iZ_i\transp)^{-1}\sum Z_iY_i$で、(K2)より$(\E ZZ\transp)^{-1}\E ZY=\beta_0$に収束する（(M3)、(M2)）。ロジスティックの場合は、(M1)、(M2)、(M3)が(K4)の条件（$R=Y$、共変量$Z$）である。
+
+\textbf{推定方程式。}$U_\beta=Z\{Y-g(Z\transp\beta)\}$、$U_\psi=\tau_\beta(X)-\psi$とする。(M1)より$Z$は有界で、2階偏微分は有界（線形なら$0$）。$\E\norm U^2<\infty$は(M1)と(E2)、$\E U=0$は(M2)と上の$\psi=\E\tau_{\beta_0}$。$A_{\psi\psi}=1$、$A_{\beta\beta}=I_\beta$（正則）、$A_{\psi\beta}=-D\transp$。$\hat\psi_{\mathrm{std}}$の一致性は、$g'$が有界なので$\abs{\hat\psi_{\mathrm{std}}-n^{-1}\sum\tau_{\beta_0}(X_i)}\le C\norm{\hat\beta-\beta_0}\to0$と大数の法則から出る。(K3)より影響関数は$U_\psi+D\transp I_\beta^{-1}U_\beta$である。分散の交差項は、$(A,X)$で条件づけると$\E[Y-g\mid A,X]=0$なので消える。
+\end{proof}
+
+\noindent 依存：(K2)--(K4)、\cref{thm:07-gformula,lem:07-version}。使われる場所：\cref{ex:08-std}、第9章（予定）の拡張。(M2)が要る。モデルがなめらかに見えても、間違っていれば偏る。
+
+\begin{rei}[2層の飽和モデル]\label[rei]{ex:08-std}
+$X$は$0,1$を等確率でとる層の番号で、$x=0,1$の順に$e=(0.2,0.5)$、$\E[Y^0\mid X]=(0,1)$、$\E[Y^1\mid X]=(1,4)$、$\Var(Y^a\mid X)=1$とし、(S1)、(S2)、(E1)を仮定する。$z(a,x)=(1,a,x,ax)\transp$の線形モデルは4つの組の平均を自由にとれる飽和モデルなので、(M2)は自動的に成り立ち、(M1)、(M3)も満たす。どの組にも人がいるとき、予測値は組ごとの標本平均で、$\hat\psi_{\mathrm{std}}=\sum_k(n_k/n)(\bar Y_{1k}-\bar Y_{0k})$である（$n_k$は層$k$の人数、$\bar Y_{ak}$は層$k$で$A=a$の人の平均）。$\tau_{\beta_0}=(1,3)$、$\psi=2$となる。影響関数の第2項では$D\transp I_\beta^{-1}Z=A/e-(1-A)/(1-e)$である。右辺は$Z$の1次式で書け、$\E[\{A/e-(1-A)/(1-e)\}Z\transp]=\E[z(1,X)-z(0,X)]\transp=D\transp$をみたすからである。したがって漸近分散は
+\[
+\Var\tau_{\beta_0}(X)+\E\Bigl[\frac1e+\frac1{1-e}\Bigr]=1+\frac{6.25+4}{2}=6.125.
+\]
+同じ分布で真の$e$を使う重みの推定量（次の\cref{thm:08-known}）では、$V_{\mathrm H}=429/32\approx13.4$、$V_{\mathrm{HT}}=165/8\approx20.6$になる。
+\end{rei}
+
+\begin{hanrei}[モデルが正しい(M2)だけを外す]\label[hanrei]{cex:08-outcome}
+$X\in\{0,1,2\}$は等確率、$e(x)=0.2,0.3,0.8$、$Y^0=Y^1=X^2$とする（効果はない）。(S1)--(S3)、(E1)、(E2)は成り立ち、$z=(1,a,x)$は(M1)、(M3)をみたす。間違った線形モデル$\beta_1+\beta_2a+\beta_3x$を当てはめると、$\tau_\beta=\beta_2$で、母集団の係数は$\beta_2=40/167\approx0.240$である（$A$を$(1,X)$に回帰した残差で割る計算）。真の値は$0$である。
+\end{hanrei}
+
+\subsection*{重みの推定量：2つの型}
+
+傾向スコアが分かっているとする。
+\[
+\hat\psi_{\mathrm{HT}}=\frac1n\sum_i\Bigl\{\frac{A_iY_i}{e(X_i)}-\frac{(1-A_i)Y_i}{1-e(X_i)}\Bigr\},\qquad
+\hat\psi_{\mathrm{H}}=\frac{\sum_iA_iY_i/e_i}{\sum_iA_i/e_i}-\frac{\sum_i(1-A_i)Y_i/(1-e_i)}{\sum_i(1-A_i)/(1-e_i)}
+\]
+（$e_i=e(X_i)$）。前者をホービッツ・トンプソン型、後者をハイエク型という。違いは、重みの和を$n$とするか、実際の和にするかである。
+
+\begin{teiri}[傾向スコアが既知の重みの推定量]\label[teiri]{thm:08-known}
+(S1)、(S2)、(E1)--(E3)を仮定し、$e$は既知とする（(E3)は(S3)を含む）。このとき両方の推定量は$\psi$の一致推定量で漸近正規であり、影響関数は
+\[
+\varphi_{\mathrm{HT}}=\frac{AY}{e}-\frac{(1-A)Y}{1-e}-\psi,\qquad
+\varphi_{\mathrm{H}}=\frac{A(Y-\psi_1)}{e}-\frac{(1-A)(Y-\psi_0)}{1-e},
+\]
+漸近分散は次のとおりである。
+\[
+V_{\mathrm{HT}}=\E\Bigl[\frac{(Y^1)^2}{e}+\frac{(Y^0)^2}{1-e}\Bigr]-\psi^2,\qquad
+V_{\mathrm{H}}=\E\Bigl[\frac{(Y^1-\psi_1)^2}{e}+\frac{(Y^0-\psi_0)^2}{1-e}\Bigr].
+\]
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+(E2)は(H4)を含むので、\cref{thm:07-gformula}(c)より$\E[AY/e]=\psi_1$、$\E[(1-A)Y/(1-e)]=\psi_0$。$\hat\psi_{\mathrm{HT}}$は独立同分布の項の平均で、$\hat\psi_{\mathrm{HT}}-\psi=n^{-1}\sum\varphi_{\mathrm{HT}}(O_i)$が等式で成り立つ。ハイエク型の第1項は
+\[
+\hat\psi_1-\psi_1=\frac{n^{-1}\sum A_i(Y_i-\psi_1)/e_i}{n^{-1}\sum A_i/e_i}
+\]
+で、分母は(K2)より$\E[A/e]=1$に収束する。分子は平均$0$で2次の積率をもつ（(E2)、(E3)）から$O_P(n^{-1/2})$で、スラツキーの定理より$\hat\psi_1-\psi_1=n^{-1}\sum A_i(Y_i-\psi_1)/e_i+o_P(n^{-1/2})$。第2項も同じである。分散は、$A(1-A)=0$で交差項が消え、(S1)と(S2)より$\E[A(Y-c)^2/e^2]=\E[A(Y^1-c)^2/e^2]=\E[(Y^1-c)^2/e]$（$X$で条件づけて$\E[A\mid Y^1,X]=e$を使う）となることから出る。
+\end{proof}
+
+\noindent 依存：(K2)、\cref{thm:07-gformula}。使われる場所：\cref{thm:08-estps}。2つの分散の大小は、一般には決まらない。はっきり違うのは、結果に定数を足したときの振る舞いである。全員の$Y$を$Y+c$にしても$\psi$は変わらず、$\hat\psi_{\mathrm H}$も$V_{\mathrm H}$も変わらない。一方
+\[
+\hat\psi_{\mathrm{HT}}(Y+c)=\hat\psi_{\mathrm{HT}}(Y)+c\,\frac1n\sum_i\Bigl(\frac{A_i}{e_i}-\frac{1-A_i}{1-e_i}\Bigr)
+\]
+で、かっこの中は平均$0$だが$0$ではない。$V_{\mathrm{HT}}$は$c$の2次式で、$\abs c\to\infty$で無限大になる。検査値のように原点の取り方に意味のない結果では、ハイエク型を使う理由がここにある。
+
+\begin{rei}[どちらの分散も小さくなりうる]\label[rei]{ex:08-ht}
+$X$は2つの値を等確率でとり、$e=(0.2,0.5)$、$Y^0=Y^1=m(X)+c$、$m=(-1,1)$とする。$\psi_1=\psi_0=c$で$V_{\mathrm H}=\E[1/\{e(1-e)\}]=5.125$。$c$を足した分を展開すると$V_{\mathrm{HT}}=V_{\mathrm H}+2c\,\E[m/\{e(1-e)\}]+c^2\,\E[1/\{e(1-e)\}]=5.125-2.25c+5.125c^2$である。$0<c<18/41\approx0.439$ではホービッツ・トンプソン型のほうが小さく、$c=-3$では$58.0$でずっと大きい。
+\end{rei}
+
+(E3)の強い正値性も落とせない。$e(X)=X$（$X$は$(0,1)$の一様分布）とし、$Y^0=Y^1=\varepsilon$、$\varepsilon$は$\pm1$を確率$\tfrac12$ずつでとり$(X,A)$と独立とする。(S1)、(S2)、(E1)、(E2)と$0<e<1$は成り立ち、$\psi_1=\psi_0=\psi=0$である。しかし$\E[1/e]=\int_0^1x^{-1}\dd x=\infty$なので$V_{\mathrm{HT}}=V_{\mathrm H}=\E[1/e+1/(1-e)]=\infty$となり、有限の漸近分散をもつという\cref{thm:08-known}の結論は、どちらの型でも成り立たない。重みが有限でも、重みが大きくなりうる設計では推定は不安定になる。
+
+\section{傾向スコアを推定するとき}\label{sec:08-estps}
+
+観察研究では$e$を推定する。ロジスティックモデル$e(x;\eta)=\expit(x\transp\eta)$を考える（$x$は定数項と、共変量から作った項を並べたベクトル）。確率モデルは$A_i\mid X_i\sim\Bin(1,e(X_i;\eta))$、確率関数は$e^{a}(1-e)^{1-a}$、尤度は$\prod_ie_i^{A_i}(1-e_i)^{1-A_i}$、対数尤度は$\sum_i\{A_iX_i\transp\eta-\log(1+e^{X_i\transp\eta})\}$、スコアは$\sum_iX_i\{A_i-e(X_i;\eta)\}$である。2階微分$-\sum e_i(1-e_i)X_iX_i\transp$は非正なので対数尤度は凹で、スコアが$0$の点は最大点になる。その根$\hat\eta$を$\hat e=e(\cdot;\hat\eta)$に使う。平均処置効果では、真の値を知っていても推定した方が分散が増えない、という一見不思議なことが起こる。
+
+\begin{teiri}[推定した傾向スコアと平均処置効果]\label[teiri]{thm:08-estps}
+(S1)、(S2)、(E1)、(E2)に加えて次を仮定する。(P1) $\norm X\le M$。(P2) モデルが正しい：$e(X)=\expit(X\transp\eta_0)$。(P3) $I=\E[e(1-e)XX\transp]$は正定値。(P4) $\hat\eta$は最尤推定量。このとき、$\hat e$を使った両方の型の推定量は一致性をもち漸近正規で、$\mathrm{T}\in\{\mathrm{HT},\mathrm H\}$について影響関数と漸近分散は
+\[
+\varphi^{\mathrm{est}}_{\mathrm T}=\varphi_{\mathrm T}-C_{\mathrm T}\transp I^{-1}X(A-e),\qquad
+V^{\mathrm{est}}_{\mathrm T}=V_{\mathrm T}-C_{\mathrm T}\transp I^{-1}C_{\mathrm T}\ \le V_{\mathrm T}.
+\]
+ここで$m_a(X)=\E[Y^a\mid X]$とおき、$C_{\mathrm{HT}}=\E[\{(1-e)m_1+em_0\}X]$、$C_{\mathrm H}=\E[\{(1-e)(m_1-\psi_1)+e(m_0-\psi_0)\}X]$である。不等式が真に成り立つのは$C_{\mathrm T}\ne0$のときに限る。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(P1)、(P2)より$e$は$0$と$1$から離れており、(E3)が成り立つ。(K4)を$R=A$に使うと、$\hat\eta$は確率が$1$に近づく事象の上で存在して1つに定まり、$\hat\eta\to\eta_0$。$1/e(x;\eta)=1+e^{-x\transp\eta}$、$1/\{1-e(x;\eta)\}=1+e^{x\transp\eta}$は$\norm x\le M$、$\eta$が有界な範囲で$\eta$についてリプシッツ連続なので、推定量と$\hat e=e$とした推定量の差は確率$0$に収束し、一致性が出る。
+
+\textbf{ハイエク型。}$\theta=(\psi_1,\psi_0)$、$U_1=A(Y-\psi_1)(1+e^{-X\transp\eta})$、$U_0=(1-A)(Y-\psi_0)(1+e^{X\transp\eta})$、$U_\eta=X\{A-e(X;\eta)\}$とする。$U_1,U_0$の2階偏微分は定数$\times(1+\abs Y)$以下、$U_\eta$のそれは有界。2次の積率は(P1)と(E2)で有限、$\E U=0$は\cref{thm:08-known}の証明と(P2)。$A_{\theta\theta}=\mathrm{diag}(\E[A/e],\E[(1-A)/(1-e)])$は単位行列、$A_{\eta\eta}=I$。さらに
+\[
+-\E\frac{\partial U_1}{\partial\eta\transp}=\E\Bigl[A(Y-\psi_1)\frac{1-e}{e}X\transp\Bigr]=\E[(1-e)(m_1-\psi_1)X\transp],
+\]
+\[
+-\E\frac{\partial U_0}{\partial\eta\transp}=-\E\Bigl[(1-A)(Y-\psi_0)\frac{e}{1-e}X\transp\Bigr]=-\E[e(m_0-\psi_0)X\transp].
+\]
+最後の等号は、(S1)と(S2)で$\E[AY\mid X]=em_1$、$\E[(1-A)Y\mid X]=(1-e)m_0$となることを使う。よって対比$\psi_1-\psi_0$の行は$C_{\mathrm H}\transp$で、(K3)より$\varphi^{\mathrm{est}}_{\mathrm H}=\varphi_{\mathrm H}-C_{\mathrm H}\transp I^{-1}U_\eta$。
+
+\textbf{分散。}$s=X(A-e)$について$\E ss\transp=I$で、
+\[
+\E[\varphi_{\mathrm H}\,s]=\E\Bigl[A(Y-\psi_1)\frac{1-e}{e}X+(1-A)(Y-\psi_0)\frac{e}{1-e}X\Bigr]=C_{\mathrm H}.
+\]
+\emphx{微分の期待値$A_{\theta\eta}$がスコアとの共分散に一致した}のが鍵である。これから$\E(\varphi_{\mathrm H}-C_{\mathrm H}\transp I^{-1}s)^2=V_{\mathrm H}-C_{\mathrm H}\transp I^{-1}C_{\mathrm H}$。
+
+\textbf{ホービッツ・トンプソン型。}$\theta=\psi$、$U_\psi=AY(1+e^{-X\transp\eta})-(1-A)Y(1+e^{X\transp\eta})-\psi$として同じ計算をする。$A_{\psi\psi}=1$で、$-\E\,\partial U_\psi/\partial\eta\transp=\E[\{AY(1-e)/e+(1-A)Y\,e/(1-e)\}X\transp]=C_{\mathrm{HT}}\transp$は$\E[\varphi_{\mathrm{HT}}s\transp]$に一致する。$I^{-1}$は正定値なので、等号は$C_{\mathrm T}=0$のときに限る。
+\end{proof}
+
+\noindent 依存：(K3)、(K4)、\cref{thm:08-known}。使われる場所：数値実験、第9章（予定）。傾向スコアをノンパラメトリックに推定する場合の効率は\cite{hirano2003}が扱う（引用。本章の定理とは仮定が違う）。これは、観測確率を推定しても分散が増えないという MS1-A 定理1.15 と同じ主張を、2つの群の差に広げたものである。片方の平均$\psi_1$だけなら、定理1.15を$R=A$としてそのまま使える。式の形は、影響関数$\varphi_{\mathrm T}$を、モデルのスコア$s$の張る空間に直交射影して引いた残りである（\cref{fig:08-proj}。MS1-A の図1.2と同じ絵になる）。平均$0$で2次の積率が有限の確率変数の内積を$\E[fg]$とすると、長さの2乗が分散である。射影$C_{\mathrm T}\transp I^{-1}s$と残り$\varphi^{\mathrm{est}}_{\mathrm T}$は直交するので、三平方の定理が$V_{\mathrm T}=C_{\mathrm T}\transp I^{-1}C_{\mathrm T}+V^{\mathrm{est}}_{\mathrm T}$になる。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[font=\small,>={Stealth}]
+\fill[bkblue!10] (-0.9,-0.75) -- (5.9,-0.75) -- (7.2,0.35) -- (0.4,0.35) -- cycle;
+\node[anchor=north] at (2.8,-0.8) {スコア$s$の成分の張る空間};
+\draw[->,thick] (0,0) -- (5,2.4) node[midway,above left] {$\varphi_{\mathrm T}$（長さの2乗$V_{\mathrm T}$）};
+\draw[->,thick,bkblue] (0,0) -- (5,0) node[midway,below] {$C_{\mathrm T}\transp I^{-1}s$};
+\draw[->,thick,bkred] (5,0) -- (5,2.4) node[midway,right] {$\varphi^{\mathrm{est}}_{\mathrm T}$（長さの2乗$V^{\mathrm{est}}_{\mathrm T}$）};
+\draw (4.75,0) -- (4.75,0.25) -- (5,0.25);
+\end{tikzpicture}
+\caption{傾向スコアを推定した場合の影響関数は、$\varphi_{\mathrm T}$からスコアの方向の成分を引いた残りである。}
+\label{fig:08-proj}
+\end{figure}
+
+\textbf{帰結。}$\hat e$を使いながら、それを既知とみなして$V_{\mathrm T}$を推定するサンドイッチ分散は、$n\to\infty$で$V^{\mathrm{est}}_{\mathrm T}$以上の値に収束する。平均処置効果の信頼区間は広めになる。どれだけ得をするかは$C_{\mathrm T}$で決まり、$(1-e)m_1+em_0$（ハイエク型では中心化した$m_a$）が$X$の各成分と直交していれば得はない。(P4)を他の推定法に替えると不等式は破れうる（MS1-A 反例1.16）。(P2)が破れると、そもそも一致しないことがある。\cref{reidai:07-severity}の分布で、重症度を落として定数項だけのモデルを使うと、重みは定数になり、推定量は単純な差$0.308$に収束する（真値$0.14$）。
+
+\subsection*{処置を受けた人の効果では一般に言えない}
+
+処置を受けた人の平均処置効果（average treatment effect on the treated, ATT）は$\psi_{\mathrm T}=\E[Y^1-Y^0\mid A=1]$である。対照の人に重み$e/(1-e)$をつけると処置群の共変量分布に合わせられる。層の番号$Z$（有限個）で考え、(T1) $(Z_i,A_i,Y_i)$は独立同分布で$Y$は2次の積率をもつ、(T2) 因果一致性と$Y^0\indep A\mid Z$、(T3) どの層も確率が正で$0<e(z)<1$、とする。推定量は
+\[
+\hat\psi_{\mathrm T}=\bar Y_1-\frac{\sum(1-A_i)w_iY_i}{\sum(1-A_i)w_i},\qquad w_i=\frac{e(Z_i)}{1-e(Z_i)}
+\]
+（$\bar Y_1$は処置群の平均）で、$e$を知っていればそのまま、知らなければ層ごとの処置の割合$\hat e(z)$を使う。
+
+\begin{meidai}[ATTでは推定した傾向スコアが損になりうる]\label[meidai]{prop:08-att}
+(T1)--(T3)の下で、$m_a=\E[Y\mid A=a,Z]-\psi_{a,\mathrm T}$（$\psi_{1,\mathrm T}=\E[Y\mid A=1]$、$\psi_{0,\mathrm T}=\psi_{1,\mathrm T}-\psi_{\mathrm T}$）、$p=\Prob(A=1)$とする。$e$が既知の場合と推定した場合の漸近分散は
+\[
+V_{\mathrm{known}}-V_{\mathrm{est}}=\frac1{p^2}\,\E\Bigl[e\Bigl\{2m_1m_0+\frac{2e-1}{1-e}m_0^2\Bigr\}\Bigr]
+\]
+をみたし、右辺は正にも負にもなる。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$e$が既知なら、比の推定量の展開（\cref{thm:08-known}の証明と同じ）で影響関数は$\varphi_{\mathrm k}=p^{-1}\{A(Y-\psi_{1,\mathrm T})-(1-A)w(Y-\psi_{0,\mathrm T})\}$である。$e$の推定は、層の指示を並べた$X$のロジスティックモデル（飽和モデル）の最尤推定で、(T3)より$I=\mathrm{diag}\{\Prob(Z=z)e_z(1-e_z)\}$は正定値である。処置群の式は$\eta$を含まず、対照の式$(1-A)e^{X\transp\eta}(Y-\psi_{0,\mathrm T})$の$\eta$についての微分の期待値は$\E[e\,m_0X\transp]$（(T2)より$\E[(1-A)(Y-\psi_{0,\mathrm T})\mid Z]=(1-e)m_0$）である。(K3)の条件は$X$が有界なので\cref{thm:08-estps}と同じく満たされ、補正項は$p^{-1}\E[em_0X\transp]I^{-1}X(A-e)=p^{-1}m_0(Z)(A-e)/(1-e)$となる。これを引いて整理すると
+\[
+\varphi_{\mathrm{est}}=\frac1p\Bigl\{A(Y-\psi_{1,\mathrm T}-m_1)-(1-A)w(Y-\psi_{0,\mathrm T}-m_0)+A(m_1-m_0)\Bigr\}
+\]
+になる。同じ書き方をすると$\varphi_{\mathrm k}$は最後の項が$Am_1-(1-A)wm_0$になる。$(Z,A)$で条件づけると最初の2つの残差の項は後ろの項と直交するので
+\[
+V_{\mathrm{known}}-V_{\mathrm{est}}=p^{-2}\E\Bigl[em_1^2+\frac{e^2}{1-e}m_0^2-e(m_1-m_0)^2\Bigr],
+\]
+整理すると主張の式になる。
+\end{proof}
+
+\noindent $2$層で、$\Prob(Z=0)=\Prob(Z=1)=\tfrac12$、$e=(0.2,0.4)$、$\E[Y\mid A=0,Z]=Z$、$\E[Y\mid A=1,Z]=2$（定数）、$\Var(Y\mid A,Z)=1$とする。$m_1=0$で$e<\tfrac12$なので右辺は負になる。実際に計算すると$V_{\mathrm{known}}=2615/486\approx5.38$、$V_{\mathrm{est}}=35/6\approx5.83$で、\emphx{推定した$\hat e$の方が分散が大きい}。逆に$m_1=m_0\ne0$なら右辺は$\E[em_0^2/(1-e)]/p^2>0$で、推定した方が小さい。平均処置効果との違いは、ATT では推定対象そのものが$e$に依存する重みの分布（処置群の共変量分布）で決まることにある。補正項の係数とスコアとの共分散が一致しないので、射影にならない。
+
+\section{重みと推定対象}\label{sec:08-weights}
+
+$e$が$0$に近い層があると、逆確率の重みは非常に大きくなる。そこで重みを変えることがあるが、変えると平均をとる集団が変わる。$h(X)\ge0$を有界な可測関数で$\E h>0$とし、
+\[
+\psi_h=\frac{\E[h(X)\tau(X)]}{\E h(X)},\qquad\tau(X)=\E[Y^1-Y^0\mid X]
+\]
+と定める。重みは処置の人に$h/e$、対照の人に$h/(1-e)$である。
+
+\begin{meidai}[重みと推定対象]\label[meidai]{prop:08-tilt}
+(S1)、(S2)、$\E\abs{Y^a}<\infty$、$h>0$のところで$0<e<1$、を仮定する。$\E[h\,AY/e]=\E[h\,m_1]$、$\E[h\,(1-A)Y/(1-e)]=\E[h\,m_0]$（$m_a=\E[Y^a\mid X]$。$h=0$の所では各辺を$0$とする）。したがって重みつき平均の差の母集団の値は$\psi_h$である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$h/e$は有界とは限らないので、$\abs{Y^1}$で単調収束を使う。$\E[A\abs{Y^1}/e\cdot h\ind\{e\ge1/k\}]=\E[h\ind\{e\ge1/k\}\E\abs{Y^1\mid X}]$（(S2)）で$k\to\infty$とすると、左辺の可積分性が出る。同じ式を絶対値なしで書いて優収束定理を使い、(S1)で$AY=AY^1$と置き換える。対照も同じ。比の形は$\E[hA/e]=\E h$による。
+\end{proof}
+
+\noindent 依存：(K1)。使われる場所：\cref{thm:08-overlap}、切り捨ての節。代表的な$h$は次のとおりである（\cref{fig:08-h}）。
+
+\begin{center}
+\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{傾ける関数$h$と推定対象}\label{tab:08-h}
+\begin{tabular}{llll}
+\toprule
+$h$ & 対象の集団 & 処置群の重み & 対照群の重み\\
+\midrule
+$1$ & 全体（ATE） & $1/e$ & $1/(1-e)$\\
+$e$ & 処置を受けた人（ATT） & $1$ & $e/(1-e)$\\
+$1-e$ & 受けなかった人（ATC） & $(1-e)/e$ & $1$\\
+$e(1-e)$ & 重なり集団（ATO） & $1-e$ & $e$\\
+$\ind\{\alpha\le e\le1-\alpha\}$ & 切り落とした集団 & $h/e$ & $h/(1-e)$\\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\end{center}
+
+\noindent $h=e$が ATT になるのは、(S2)の下で$\E[e\tau]=\E[A\tau(X)]=p\,\E[Y^1-Y^0\mid A=1]$だからである。$h=e(1-e)$の重みは\emphx{重なり重み}（overlap weights）と呼ばれる\cite{lifan2018}。重みは$1$以下で、$e$が$0$や$1$でも困らない。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.68\linewidth,height=42mm,xmin=0,xmax=1,ymin=0,ymax=1.15,
+  xlabel={$e$},ylabel={$h(e)$},font=\footnotesize,legend pos=outer north east,legend cell align=left,
+  domain=0:1,samples=60]
+\addplot[black,thick] {1}; \addlegendentry{ATE}
+\addplot[bkblue,thick] {x}; \addlegendentry{ATT}
+\addplot[bkgreen,thick,dashed] {1-x}; \addlegendentry{ATC}
+\addplot[bkred,very thick] {4*x*(1-x)}; \addlegendentry{ATO（4倍）}
+\addplot[bkgray,thick,dotted] coordinates {(0,0) (0.1,0) (0.1,1.05) (0.9,1.05) (0.9,0) (1,0)};
+\addlegendentry{切り落とし（$\alpha=0.1$）}
+\end{axis}
+\end{tikzpicture}
+\caption{$h(e)$は、傾向スコアが$e$の人をどれだけ数えるかを表す。重なり重みは、どちらの処置もありうる$e=0.5$の近くを重く数える。}
+\label{fig:08-h}
+\end{figure}
+
+\begin{teiri}[重なり重みは条件つき分散を最小にする]\label[teiri]{thm:08-overlap}
+(S1)、(S2)、(E1)と次を仮定する。(O1) $\Var(Y^a\mid X)=\sigma^2>0$（$a$にも$X$にもよらない）。(O2) $h=0$（$e\in\{0,1\}$の所）で、$\E h>0$、$\E[h^2/\{e(1-e)\}]<\infty$。ハイエク型の推定量$\hat\psi_h$（重み$h/e$、$h/(1-e)$、$h$と$e$は既知）の、全員の$(X_i,A_i)$を与えた条件つき分散は
+\[
+n\Var(\hat\psi_h\mid X_1,A_1,\dots,X_n,A_n)\to\sigma^2\frac{\E[h^2/\{e(1-e)\}]}{(\E h)^2}\quad(\text{確率収束})
+\]
+で、この極限は$h=c\,e(1-e)$（$c>0$）のとき、そのときに限り最小値$\sigma^2/\E[e(1-e)]$をとる（$\E[e(1-e)]>0$とする）。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$w_{1i}=h_i/e_i$、$w_{0i}=h_i/(1-e_i)$とする。(E1)より人ごとに独立で、(S1)、(S2)より$\Var(Y_i\mid X_i,A_i=a)=\Var(Y^a_i\mid X_i)=\sigma^2$（(O1)）。重みは$(X_i,A_i)$の関数なので
+\[
+\Var(\hat\psi_h\mid\cdot)=\sigma^2\Bigl\{\frac{\sum A_iw_{1i}^2}{(\sum A_iw_{1i})^2}+\frac{\sum(1-A_i)w_{0i}^2}{(\sum(1-A_i)w_{0i})^2}\Bigr\}.
+\]
+$\E[Aw_1]=\E h$、$\E[Aw_1^2]=\E[h^2/e]$で（対照も同様）、(O2)より有限なので、大数の法則から$n$倍の極限は$\sigma^2\E[h^2/e+h^2/(1-e)]/(\E h)^2$になる。$v=e(1-e)$とおくと、コーシー・シュワルツの不等式より
+\[
+(\E h)^2=\Bigl(\E\Bigl[\frac{h}{\sqrt v}\sqrt v\Bigr]\Bigr)^2\le\E\Bigl[\frac{h^2}{v}\Bigr]\E v
+\]
+（$v=0$の所では$h=0$）。等号は$h/\sqrt v$が$\sqrt v$の定数倍のとき、つまり$h=cv$のときに限る。
+\end{proof}
+
+\noindent 依存：(K2)。使われる場所：演習。ここで比べたのは、$(X_i,A_i)$の組が決まったあとに残る結果のばらつきだけである。$h$が違えば推定対象$\psi_h$も違うので、比較に意味があるのは、$\tau$が定数の場合のように対象が共通のときか、対象を分散の小ささで選ぶと決めた場合である。
+
+\begin{hanrei}[等分散(O1)だけを外す]\label[hanrei]{cex:08-hetero}
+$e\equiv\tfrac12$、$X$は2値で等確率、$\Var(Y^a\mid X)=\sigma^2(X)$が$1$と$9$とする。重なり重みは定数$h$で、条件つき分散の極限は$4\E\sigma^2=20$である。$h\propto1/\sigma^2$にすると$4/\E[1/\sigma^2]=7.2$になる。
+\end{hanrei}
+
+\begin{hanrei}[分散全体では最小にならない]\label[hanrei]{cex:08-total}
+\cref{thm:08-overlap}の仮定をすべてみたしても、条件をつけない漸近分散$V_h=\E[h^2\{(Y^1-\psi_{1h})^2/e+(Y^0-\psi_{0h})^2/(1-e)\}]/(\E h)^2$（$\psi_{ah}=\E[hm_a]/\E h$）は、重なり重みで最小とは限らない。$X\in\{1,2,3\}$は等確率、$e\equiv\tfrac12$、$\sigma^2=1$、$m_0=m_1=(0,0,10)$（$\tau=0$なので、どの$h$でも対象は$0$）とする。重なり重み（定数）では$V_h=836/9\approx92.9$、$X=3$を落とす$h=\ind\{X\le2\}$では$6$である。共変量の違いによるばらつきは、結果の回帰を併用して除く（第9章、予定）。
+\end{hanrei}
+
+\begin{teiri}[重なり重みの厳密なつり合い]\label[teiri]{thm:08-exact}
+$x_i=(1,x_{i1},\dots,x_{ik})\transp$とし、ロジスティックモデル$\expit(x\transp\eta)$の尤度方程式$\sum_ix_i(A_i-\hat e_i)=0$の有限の解$\hat\eta$があるとする。両方の群に人がいるとする。このとき各$j=1,\dots,k$で
+\[
+\frac{\sum_iA_i(1-\hat e_i)x_{ij}}{\sum_iA_i(1-\hat e_i)}=\frac{\sum_i(1-A_i)\hat e_i\,x_{ij}}{\sum_i(1-A_i)\hat e_i}.
+\]
+モデルが正しいことも、独立同分布も仮定しない。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$A-\hat e=A(1-\hat e)-(1-A)\hat e$（$A\in\{0,1\}$で確かめる）。尤度方程式の$j$番目の成分は$\sum A_i(1-\hat e_i)x_{ij}=\sum(1-A_i)\hat e_ix_{ij}$、定数項の成分は$\sum A_i(1-\hat e_i)=\sum(1-A_i)\hat e_i$である。解が有限なら$0<\hat e_i<1$で、この和は正なので、割れる\cite{lifan2018}。
+\end{proof}
+
+\noindent つり合うのは線形予測子に入れた項の平均だけである。$x$に$x_1^2$がなければ、2次の積率はそろうとは限らない。定数項も外せない。$x$が1次元で定数項のないモデルを、処置群$x=3$、対照群$x=1,2$に当てはめると、$\sum x(A-\tfrac12)=1.5-1.5=0$より$\hat\eta=0$で、重み$\tfrac12$の加重平均は$3$と$1.5$になる。重なり重みを推定した$\hat e$で作る場合、傾ける関数そのものが$\hat\eta$で決まるので、標準誤差は(K3)の積み上げ推定方程式で求める。\cref{thm:08-estps}の不等式は$h$が$\eta$によらない$h=1$の場合の結果で、ここには使えない。
+
+\subsection*{切り捨て}
+
+極端な重みへの対処には、人を除く方法と、重みの上限を決める方法があり、対象への影響が違う。除く場合は$h=\ind\{\alpha\le e\le1-\alpha\}$で、\cref{prop:08-tilt}より対象は$\tau_{\mathrm{in}}=\E[\tau\mid h=1]$になる。$\psi=P_{\mathrm{in}}\tau_{\mathrm{in}}+P_{\mathrm{out}}\tau_{\mathrm{out}}$（$P$はそれぞれの確率）から、ずれは$\psi_h-\psi=P_{\mathrm{out}}(\tau_{\mathrm{in}}-\tau_{\mathrm{out}})$である。$\tau$が定数なら$0$。対象を明示すれば、これは別の量の正しい推定である。切り落とす範囲の選び方は\cite{crump2009}が扱う。
+
+重みを$\min(1/e,K)$、$\min(1/(1-e),K)$と上限で抑える場合は、処置群には$h_1=\min(1,eK)$、対照群には$h_0=\min(1,(1-e)K)$という\emphx{違う}傾け方をしたことになる。極限は$\E[h_1m_1]/\E h_1-\E[h_0m_0]/\E h_0$で、一般には$\tau$の重みつき平均でない。$X$が2値で等確率、$e=(0.05,0.5)$、$m_0=m_1=(1,0)$（効果なし）、$K=5$では、$h_1=(0.25,1)$、$h_0=(1,1)$で、極限は$0.2-0.5=-0.3$である。
+
+\section{つり合いの診断と変数の選び方}\label{sec:08-diag}
+
+傾向スコアのモデルの良し悪しは、重みづけ（またはマッチング）の後で共変量がつり合ったかで調べる。共変量$x$の\emphx{標準化差}は
+\[
+d=\frac{\bar x_{1w}-\bar x_{0w}}{\sqrt{(s_1^2+s_0^2)/2}}
+\]
+である。分子は重みつきの平均の差、分母は重みづけ前の各群の分散$s_a^2$から作り、調整の前後で同じ尺度にする（標準化差による診断は\cite{austin2009}が扱う）。どの値を超えたら問題とするかは慣習で、理論から決まる値ではない。$p$値を使わないのは、知りたいのが「この標本の2群が似ているか」であって、母集団の仮説ではないからである。$p$値は人数で変わる。各群$m$人で分散が$(s_1^2+s_0^2)/2$なら、2標本の統計量は$d\sqrt{m/2}$で、同じ$d=0.1$が$m=100$で$0.71$、$m=10000$で$7.07$になる。マッチングで人を捨てると、つり合いが改善していなくても$p$値は大きくなる。
+
+モデルの良し悪しを、処置をどれだけ当てられるか（$c$統計量）で測るのも誤りである。目的は予測ではなく交絡の調整である\cite{brookhart2006}。
+
+\begin{rei}[処置だけに効く変数]\label[rei]{ex:08-iv}
+$Z$は$0,1$を等確率でとり、$e(Z)=0.1,0.9$、$Y^a=a\tau+\varepsilon$（$\Var\varepsilon=1$、$\varepsilon$は$(Z,A)$と独立）とする。$Z$は結果に関係しないので交絡因子でなく、$Z$を使わない$e=\tfrac12$でも(S2)は成り立つ。\cref{thm:08-known}の$V_{\mathrm H}=\E[1/\{e(1-e)\}]$は、$Z$を入れると$1/0.09\approx11.1$、入れないと$4$である。$c$統計量（処置の人のスコアが対照の人より大きい確率。同点は半分と数える）は$0.9$と$0.5$で、当てる力の高いモデルの方が$2.8$倍の分散になる。$\hat e$を推定しても、\cref{thm:08-estps}の$C_{\mathrm H}$は$0$なので縮まらない。
+\end{rei}
+
+\begin{rei}[結果だけに効く変数]\label[rei]{ex:08-prog}
+$A$はランダム化（$e=\tfrac12$）、$W=\pm1$（等確率）、$Y^a=a\tau+\beta W+\varepsilon$とする。$W$を入れないと$V_{\mathrm H}=4(\beta^2+1)$。$(1,W)$のロジスティックモデル（真の係数は0）で推定すると、$C_{\mathrm H}=(0,\beta)\transp$、$I=\tfrac14$倍の単位行列で、$V^{\mathrm{est}}_{\mathrm H}=4(\beta^2+1)-4\beta^2=4$になる。
+\end{rei}
+
+\noindent この2つの例では、入れる価値があるのは結果に関係する変数で、処置にだけ関係する変数は害になった。これは例の計算であり、どの変数を入れるかは結果のデータを見る前に、因果の知識（\cref{ch:07}のグラフ）で決める。
+
+\section{マッチング}\label{sec:08-match}
+
+処置を受けた人ごとに、共変量（または$\hat e$）の近い対照を1人選び、差を平均する。$j(i)$を$i$に最も近い対照（復元抽出。同じ対照を何度使ってもよい）とし、$\hat\psi_{\mathrm M}=n_1^{-1}\sum_{A_i=1}(Y_i-Y_{j(i)})$とする。処置を受けた人について平均するので、推定対象は平均処置効果$\psi$ではなく、ATT の$\psi_{\mathrm T}=\E[Y^1-Y^0\mid A=1]$である。(S1)--(S3)と$\E\abs{Y^a}<\infty$の下では、$\mu_1-\mu_0=\tau$で$\psi_{\mathrm T}=\E[\tau(X)\mid A=1]$となる。$\varepsilon_i=Y_i-\mu_{A_i}(X_i)$とおくと
+\[
+\hat\psi_{\mathrm M}=\frac1{n_1}\sum_{A_i=1}\tau(X_i)+\underbrace{\frac1{n_1}\sum_{A_i=1}\{\mu_0(X_i)-\mu_0(X_{j(i)})\}}_{B}+\frac1{n_1}\sum_{A_i=1}(\varepsilon_i-\varepsilon_{j(i)})
+\]
+である（$\tau=\mu_1-\mu_0$）。第2項$B$は、相手がぴったり同じでないことによる偏りである。
+
+\begin{meidai}[一致の誤差の次数]\label[meidai]{prop:08-match}
+(N1) 対照の共変量$X_1,\dots,X_{n_0}$は独立同分布で、$[0,1]^k$上の密度が$c>0$以上。(N2) $\abs{\mu_0(x)-\mu_0(x')}\le L\norm{x-x'}_\infty$。(N3) 相手は最大値ノルム$\norm\cdot_\infty$で最も近い対照。このとき、どの$x\in[0,1]^k$についても
+\[
+\E\abs{\mu_0(x)-\mu_0(X_{j(x)})}\le L\,\Gamma\Bigl(1+\frac1k\Bigr)(cn_0)^{-1/k}.
+\]
+\ \Shoumei
+\end{meidai}
+\begin{proof}
+$D=\min_j\norm{x-X_j}_\infty$とする。$0\le t<1$で、$\{y\in[0,1]^k:\norm{y-x}_\infty\le t\}$の各辺の長さは$t$以上なので、1人がそこに入る確率は$ct^k$以上。よって$\Prob(D>t)\le(1-ct^k)^{n_0}\le e^{-cn_0t^k}$。$D\le1$だから
+\[
+\E D=\int_0^1\Prob(D>t)\,\dd t\le\int_0^\infty e^{-cn_0t^k}\dd t=\Gamma\Bigl(1+\frac1k\Bigr)(cn_0)^{-1/k}
+\]
+（$u=cn_0t^k$と置換）。(N2)、(N3)より左辺は$L\,\E D$以下。
+\end{proof}
+
+\noindent 処置群の共変量が対照と独立なら、$\E\abs B$も同じ上限をもつ。$n_1$と$n_0$が同じ速さで大きくなるとき、$\sqrt{n_1}\,\E\abs B$の上限は$n^{1/2-1/k}$の次数である。$k=1$では$0$に収束し、偏りは標準誤差より速く小さくなる。$k=2$では上限が$0$に収束せず、$k\ge3$では上限が発散する。ここで示したのは上限だけである。実際に偏りが$\sqrt n$の漸近で無視できないことがあること、固定した人数の相手をとるマッチングが一般には効率限界に届かないことは\cite{abadie2006}の結果であり、引用にとどめる。通常のブートストラップがこの推定量の分散を正しく推定しないことがある\cite{abadie2008}（引用）。(N1)の共通の台が欠けると偏りは消えない。対照が$(0,0.5)$の一様分布、処置の人が全員$x=1$、$\mu_0(x)=x$なら、$B\to0.5$である。$\hat e$でのマッチングは$k=1$に見えるが、$\hat e$の推定が加わるので、この命題の仮定には当てはまらない。
+
+\section{ランダム化試験の共変量調整}\label{sec:08-rct}
+
+ランダム化していれば、群の平均の差だけで$\psi$を偏りなく推定できる（\cref{cor:07-rct}）。それでも基準時点の共変量を使うのは、分散を小さくするためである。ここでは回帰モデルが正しいことを仮定せずに、何が言えるかを調べる。仮定は次の3つである。(R1) $(X_i,Y_i^0,Y_i^1)$は独立同分布で、$X$は$\R^d$の値、$\E\norm X^2<\infty$、$\E(Y^a)^2<\infty$、$\Sigma=\Var X$は正定値。(R2) $A_i$は独立に確率$p$（既知の定数、$0<p<1$）で$1$になり、$\{(X_i,Y_i^0,Y_i^1)\}$と独立。(R3) 因果一致性。$d$は固定し、$n\to\infty$とする。$\beta_a=\Sigma^{-1}\Cov(X,Y^a)$、$r_a=Y^a-\psi_a-\beta_a\transp(X-\E X)$とおく。$r_a$は$Y^a$の母集団の線形回帰の残差で、$\E r_a=0$、$\E[r_aX]=0$である。$\beta_a$は回帰が正しいかどうかに関係なく定まる。
+
+比べる推定量は3つである。無調整$\hat\psi_{\mathrm u}=\bar Y_1-\bar Y_0$。\emphx{交互作用なし}の回帰$Y\sim1+A+X$の$A$の係数$\hat\psi_{\mathrm c}$（共分散分析）。\emphx{交互作用あり}の回帰$Y\sim1+A+(X-\bar X)+A(X-\bar X)$の$A$の係数$\hat\psi_{\mathrm L}$。最後のものは、群ごとに別々に回帰して、全員の平均$\bar X$での予測値の差をとるのと同じである：$\hat\psi_{\mathrm L}=\{\bar Y_1-\hat\beta_1\transp(\bar X_1-\bar X)\}-\{\bar Y_0-\hat\beta_0\transp(\bar X_0-\bar X)\}$（$\bar X_a$、$\hat\beta_a$は群$a$の平均と傾き）。
+
+\begin{teiri}[交互作用を入れた調整]\label[teiri]{thm:08-lin}
+(R1)--(R3)の下で、$\hat\psi_{\mathrm L}$は$\psi$の一致推定量で、影響関数は
+\[
+\varphi_{\mathrm L}=\frac{Ar_1}{p}-\frac{(1-A)r_0}{q}+(\beta_1-\beta_0)\transp(X-\E X),
+\]
+漸近分散は$V_{\mathrm L}=\E r_1^2/p+\E r_0^2/q+\Delta\transp\Sigma\Delta$（$\Delta=\beta_1-\beta_0$）である。無調整の漸近分散$V_{\mathrm u}=\Var Y^1/p+\Var Y^0/q$との差は
+\begin{equation}\label{eq:08-lin}
+V_{\mathrm u}-V_{\mathrm L}=\frac{(q\beta_1+p\beta_0)\transp\,\Sigma\,(q\beta_1+p\beta_0)}{pq}\ \ge0,
+\end{equation}
+等号は$q\beta_1+p\beta_0=0$のときに限る。\ \Shoumei
+\end{teiri}
+\begin{proof}
+推定量は$X$の平行移動で変わらないので$\E X=0$としてよい。(R2)、(R3)より群$a$の中の和は、(K2)で$n^{-1}\sum\ind_aXX\transp\to\Prob(A=a)\E XX\transp$などとなり、$\hat\beta_a\to\beta_a$（確率収束。群内の分散行列は確率が$1$に近づく事象の上で正則）。分母の$n^{-1}\sum A_i$は$p$に収束し、分子$n^{-1}\sum A_i(Y^1_i-\psi_1)$と$n^{-1}\sum A_iX_i$は平均$0$で$O_P(n^{-1/2})$だから、
+\[
+\bar Y_1-\psi_1=\frac1n\sum\frac{A_i(Y_i^1-\psi_1)}p+o_P(n^{-1/2}),\qquad
+\bar X_1-\bar X=\frac1n\sum\frac{(A_i-p)X_i}{p}+o_P(n^{-1/2}).
+\]
+$\bar X_1-\bar X=O_P(n^{-1/2})$なので、$\hat\beta_1$を$\beta_1$に置き換えた誤差は$o_P(n^{-1/2})$である。\emphx{傾きの推定の誤差が1次で効かない}のは、掛ける相手がランダム化のおかげで小さいからである。$Y^1-\psi_1=r_1+\beta_1\transp X$を入れると、処置群の影響関数は
+\[
+\frac{A(r_1+\beta_1\transp X)}p-\frac{(A-p)\beta_1\transp X}p=\frac{Ar_1}p+\beta_1\transp X.
+\]
+対照群は$\bar X_0-\bar X$の展開が$-(A-p)X/q$になり、同じく$(1-A)r_0/q+\beta_0\transp X$。差が$\varphi_{\mathrm L}$で、$\E\varphi_{\mathrm L}=0$、2次の積率は有限だから中心極限定理が使える。分散は、(R2)の独立性と$\E r_a=0$、$\E[r_aX]=0$で交差項がすべて消える。$\hat\psi_{\mathrm u}$は$\hat\beta_a$の項のない場合で、影響関数は$\varphi_{\mathrm u}=A(Y^1-\psi_1)/p-(1-A)(Y^0-\psi_0)/q$。直交分解$\Var Y^a=\E r_a^2+\beta_a\transp\Sigma\beta_a$より
+\[
+V_{\mathrm u}-V_{\mathrm L}=\frac{\beta_1\transp\Sigma\beta_1}{p}+\frac{\beta_0\transp\Sigma\beta_0}{q}-(\beta_1-\beta_0)\transp\Sigma(\beta_1-\beta_0).
+\]
+$1/p-1=q/p$、$1/q-1=p/q$を使うと右辺は\cref{eq:08-lin}になる。$\Sigma$は正定値である。
+\end{proof}
+
+\noindent 依存：(K2)。使われる場所：\cref{prop:08-ancova}、数値実験。線形モデルを一度も仮定していない。交互作用を入れた調整は\cite{lin2013}が扱う主題である（同論文の枠組みは割り付けの無作為性に基づくもので、ここの独立同分布の抽出の枠組みとは違う）。有限の標本で不偏とは限らないという指摘は\cite{freedman2008}にある。(R2)は1人ずつ独立な割り付けで、ブロックや最小化を使う試験はこの定理の外である。(R2)を外して$X$に依存する割り付けにすると、間違った回帰は偏る。\cref{cex:08-outcome}の分布に交互作用を入れた回帰を当てはめても、極限は$0$でなく$640/3149\approx0.203$である。
+
+\begin{meidai}[回帰の傾きの選び方]\label[meidai]{prop:08-ancova}
+(R1)--(R3)の下で、$\hat b\to b$（確率収束）として$\hat\psi_{\hat b}=\bar Y_1-\bar Y_0-\hat b\transp(\bar X_1-\bar X_0)$を考える。漸近分散は、$b^*=q\beta_1+p\beta_0$、$\norm v_\Sigma^2=v\transp\Sigma v$として
+\[
+V(b)=V_{\mathrm u}+\frac{\norm{b-b^*}_\Sigma^2-\norm{b^*}_\Sigma^2}{pq}.
+\]
+$\hat\psi_{\mathrm c}$は$b=b_{\mathrm c}=p\beta_1+q\beta_0$の場合である。$V(b^*)=V_{\mathrm L}$。\ \Shoumei
+\end{meidai}
+\begin{proof}
+平行移動で変わらないので$\E X=0$とする。$\bar X_1-\bar X_0=n^{-1}\sum(A_i-p)X_i/(pq)+o_P(n^{-1/2})$なので影響関数は$\varphi_{\mathrm u}-b\transp X(A-p)/(pq)$。(R2)より$\E[(A-p)^2]=pq$で、$\E[X(A-p)\varphi_{\mathrm u}]=q\,\Sigma\beta_1+p\,\Sigma\beta_0=\Sigma b^*$だから、$V(b)=V_{\mathrm u}+(b\transp\Sigma b-2b\transp\Sigma b^*)/(pq)$。平方を完成する。\cref{eq:08-lin}より$V(b^*)=V_{\mathrm L}$。$\hat\psi_{\mathrm c}$の正規方程式を解くと、傾きは群内の偏差から作る共通の傾きで、群内の共分散行列の和は$\Sigma$、$X$と$Y$の共分散の和は$p\,\Sigma\beta_1+q\,\Sigma\beta_0$に収束するから$b_{\mathrm c}$となり、$A$の係数は$\hat\psi_{\hat b}$の形になる。
+\end{proof}
+
+\noindent 依存：(K2)。共分散分析は、$p=\tfrac12$か$\beta_1=\beta_0$なら最適な傾き$b^*$を使う。それ以外では、\emphx{群の割合の重みが逆}になっている（\cref{fig:08-vb}）。
+
+\begin{hanrei}[交互作用を外すと無調整より悪くなる]\label[hanrei]{cex:08-ancova}
+$p=0.8$、$X$は平均0、分散1、$Y^1=2X+\varepsilon_1$、$Y^0=\varepsilon_0$（$\varepsilon$は独立で分散1）とする。$\beta_1=2$、$\beta_0=0$、$b^*=0.4$、$b_{\mathrm c}=1.6$で、$V_{\mathrm u}=11.25$、$V_{\mathrm L}=10.25$、$V_{\mathrm c}=19.25$である。「共変量を調整して損はしない」は、交互作用なしでは成り立たない。
+\end{hanrei}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.66\linewidth,height=42mm,xmin=-0.3,xmax=1.8,ymin=7,ymax=22,
+  xlabel={傾き$b$},ylabel={$V(b)$},font=\footnotesize,domain=-0.3:1.8,samples=50]
+\addplot[bkblue,thick] {11.25+((x-0.4)^2-0.16)/0.16};
+\addplot[only marks,mark=*] coordinates {(0,11.25) (0.4,10.25) (1.6,19.25)};
+\node[font=\footnotesize,anchor=south east] at (axis cs:0,11.6) {無調整};
+\node[font=\footnotesize,anchor=north] at (axis cs:0.4,10) {$b^*$（交互作用あり）};
+\node[font=\footnotesize,anchor=east] at (axis cs:1.55,19.6) {$b_{\mathrm c}$（共分散分析）};
+\end{axis}
+\end{tikzpicture}
+\caption{\cref{cex:08-ancova}の漸近分散。傾きが$b^*$から遠いと、無調整（$b=0$）より大きくなる。}
+\label{fig:08-vb}
+\end{figure}
+
+\subsection*{2値の結果：ロジスティック回帰と標準化}
+
+2値の結果で$Y\sim A+X$のロジスティック回帰をすると、$A$の係数は$X$を固定したオッズ比（条件つき）で、群全体を比べた周辺のオッズ比とは別の量である（\cref{sec:07-collapse}）。モデルが正しくて$\logit\Prob(Y=1\mid A,X)=\alpha+\beta A+\gamma\transp X$なら、$b=\gamma\transp X$はランダム化で$A$と独立なので、MS1-A 定理4.5が使える。その仮定は、$h=\expit$が$\R$から$(0,1)$への全射で導関数が正で有界、$b$が$A$と独立（$\E h(\eta+b)$は有限）、$h'(h^{-1}(u))=u(1-u)$が狭義凹、$b$が定数でない、である。$\gamma\transp X$が定数でなければ、すべて満たされる。このとき結論は、$\beta\ne0$なら周辺の対数オッズ比の絶対値は$\abs\beta$より真に小さい、である。試験の主な解析で周辺の量を報告したいときは、予測値を全員について作って平均し、それから対比する。
+
+\begin{meidai}[標準化はモデルが間違っていても一致する]\label[meidai]{prop:08-gcomp}
+(R2)、(R3)を仮定し、$(X_i,Y_i^0,Y_i^1)$は独立同分布、$Y^a\in\{0,1\}$、$\E\norm X<\infty$とする。$(\hat\alpha,\hat\beta,\hat\gamma)$をロジスティック回帰$Y\sim1+A+X$の尤度方程式の解とし、母集団の方程式$\E[(1,A,X)\transp\{Y-\expit(\alpha+\beta A+\gamma\transp X)\}]=0$の解$(\alpha^*,\beta^*,\gamma^*)$に確率収束するとする。このとき$\hat\psi_a=n^{-1}\sum_i\expit(\hat\alpha+\hat\beta a+\hat\gamma\transp X_i)$は$\psi_a$に確率収束する。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$g_a(X)=\expit(\alpha^*+\beta^*a+\gamma^{*\top}X)$とする。$A$の成分の式は$\E[A\{Y-g_1(X)\}]=0$で、(R3)、(R2)より$\E[AY]=p\psi_1$、$\E[Ag_1(X)]=p\,\E g_1(X)$だから$\E g_1=\psi_1$。定数項の式から$A$の式を引くと$\E[(1-A)\{Y-g_0(X)\}]=0$で、同じく$\E g_0=\psi_0$。$\expit$はリプシッツ連続なので、$\hat\psi_a$と$n^{-1}\sum g_a(X_i)$の差は$\norm{\hat\theta-\theta^*}(1+n^{-1}\sum\norm{X_i})$の定数倍以下で$0$に収束し、大数の法則を使う。
+\end{proof}
+
+\noindent 依存：(K2)。モデルの正しさを使わないのは、処置の項を含む尤度方程式が群ごとの平均を合わせるからである。分散が無調整以下になることは、この命題からは出ない。(R2)を外すと崩れる。\cref{reidai:07-severity}の分布で$Y\sim1+A$を当てはめて標準化すると、単純な差$0.308$に収束し、$0.14$にならない。ほかのリンクや、処置の項のないモデルには、この証明は当てはまらない。
+
+\section{数値実験：式は数値と合うか}\label{sec:08-sim}
+
+設計の条件は、\verb|verify/sim_ch08.py|の冒頭に、実行の前に固定して書いた（シード20261231。失敗の条件はニュートン法の非収束と空の群で、結果は0件）。すべて人工のデータである。実験A、Bは$n=1000$、$\logit e=0.25+0.7X_1-0.2X_2^2$、$Y=A+X_1+X_2^2+\Normal(0,1)$（真値$1$）、傾向スコアのモデル$(1,X_1,X_2^2)$は正しい。推定した$\hat e$は$[0.005,0.995]$に切り詰めたので、表の「推定した$e$」の行は切り詰めた後の値である。切り詰めが働いたのは、実験Aでは延べ$150$万人のうち$6$人で、実験B（真の$e$は約$0.12$から$0.84$）では$0$人である。Aは$X_1,X_2$が独立な標準正規（反復1500）、Bは独立な$(-2,2)$の一様分布（反復4000）である。Aは共変量が有界でないので、\cref{thm:08-estps}の仮定(P1)の外にある。
+
+\begin{center}
+\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{標準偏差の理論値（$\sqrt{V/n}$。$V$は数値積分）と反復での値}\label{tab:08-sim}
+\begin{tabular}{lcccc}
+\toprule
+ & \multicolumn{2}{c}{A（正規）} & \multicolumn{2}{c}{B（一様）}\\
+推定量 & 理論 & 反復 & 理論 & 反復\\
+\midrule
+HT型、真の$e$ & $0.183$ & $0.177$ & $0.181$ & $0.178$\\
+HT型、推定した$e$ & $0.0917$ & $0.0874$ & $0.0739$ & $0.0746$\\
+ハイエク型、真の$e$ & $0.149$ & $0.146$ & $0.133$ & $0.131$\\
+ハイエク型、推定した$e$ & $0.0849$ & $0.0812$ & $0.0704$ & $0.0711$\\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\end{center}
+
+\noindent Bの合否の基準（$n\times$標本分散（sample variance）と$V$の比のずれが、尖度から見積もった標準誤差の4倍と$0.05$の和以下）は4つとも満たした。偏りの基準（絶対値が標準誤差の4倍と$0.01$の和以下）は両方の実験で満たした。Aでは標準偏差を合否に使っていない。$Y$は$X_2^2$を含み、重み$1/e$は$e^{0.2X_2^2}$の速さで大きくなるので、重みつきの項の4次の積率は無限大（$\E[1/e^3]$が$\E e^{0.6X_2^2}=\infty$と同じ理由で発散する）で、反復から標準偏差を安定に見積もれないからである。推定した$e$を使うと、標準偏差はホービッツ・トンプソン型で半分以下、ハイエク型でも6割以下になった。\cref{thm:08-estps}の補正項$C_{\mathrm T}\transp I^{-1}X(A-e)$が引かれるためで、この$X=(1,X_1,X_2^2)$は結果に強く関係する項を含む（\cref{ex:08-prog}と同じ仕組み）。
+
+実験Cは\cref{cex:08-ancova}を$n=500$、反復4000で調べた。$n\times$標本分散は無調整$11.13$、交互作用あり$10.21$、共分散分析$20.24$で、理論値$11.25$、$10.25$、$19.25$に対する基準（Bと同じ形）を満たした。二重ロバスト推定の行は第9章（予定）で扱う。
+
+\section{使えない場面}\label{sec:08-limits}
+
+\begin{itemize}
+\item \textbf{測れていない交絡がある。}傾向スコアは測った$X$をつり合わせるだけで、測らない変数はつり合わない。感度分析（第12章、予定）か、別の識別の仮定（第11章、予定）が要る。
+\item \textbf{重なりがない。}$e$が$0$か$1$の層があれば、ATE は識別できない。$0$に近いだけでも、重みつきの推定量は不安定になる。対象を$h$で変えることはできるが、問いが変わる。
+\item \textbf{処置の後の変数を$X$に入れる。}つり合いが良くなっても偏りうる（\cref{ch:07}の反例）。
+\item \textbf{処置が時間とともに変わる。}一時点の傾向スコアでは足りない（第10章、予定）。
+\item \textbf{傾向スコアや回帰のモデルが怪しい。}この章の推定量は、使ったモデルが正しいことに頼る。2つのモデルの一方が正しければよい推定量と、機械学習を使う方法は第9章（予定）で扱う。
+\item \textbf{ランダム化試験の割り付けが独立な確率でない。}層別ブロックや適応的な割り付けは\cref{thm:08-lin}の仮定の外で、分散の式が使えるかをこの章では確かめていない。
+\end{itemize}
+
+\begin{summarybox}
+\begin{itemize}
+\item 処置が2値なら、$e(X)$は最も粗いバランススコアである。因果一致性、$X$を与えた交換可能性、正値性、可積分性があれば、$e(X)$だけを調整してよい。
+\item 識別の仮定と2次の積率の下で、正しいロジスティックモデルの最尤推定（有界な共変量、情報行列が正定値、独立同分布、$n\to\infty$）を使うと、ATE の重みの推定量の漸近分散は真の$e$を使う場合以下である。ATT では大きくなることもある。
+\item 重みの$h$は推定対象を決める。重なり重みは、等分散の下で$(X,A)$を与えた分散の極限を最小にし、定数項つきのロジスティック回帰の解では入れた共変量の平均を厳密につり合わせる。分散全体の最小ではない。
+\item 独立で確率一定の割り付け、因果一致性、独立同分布、2次の積率、$X$の分散行列が正定値という条件の下で、交互作用を入れた回帰は、線形モデルなしに無調整以下の漸近分散をもつ。交互作用なしでは悪くなりうる。
+\item つり合いは標準化差で調べる。処置を当てる力は、モデルの良さの尺度ではない。
+\end{itemize}
+\end{summarybox}
+
+\section{演習}\label{sec:08-ex}
+
+Aは定義や定理を1回当てはめる問題、Bは道具を選ぶ問題、Cは証明をする問題、Dは答えが1つに決まらない問題である。
+
+\begin{enshu}\label[enshu]{enshu:08-A1}\Nan{A}（目安10分。道具：\cref{thm:08-balance}）\quad
+$X$は$1,2,3,4$を等確率でとり、$e(X)=0.2,0.2,0.6,0.6$である。$b_1=\ind\{X\ge3\}$、$b_2=\ind\{X\text{は偶数}\}$、$b_3=X$、$b_4=(e(X)-0.4)^2$のうち、バランススコアはどれか。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:08-A2}\Nan{A}（目安15分。道具：\cref{tab:08-h}）\quad
+2つの層があり、層1は処置20人（結果の和12）、対照80人（和24）、層2は処置60人（和48）、対照40人（和24）である。層ごとの割合を傾向スコアとし、$h=1$、$h=e$、$h=e(1-e)$に対応する重みつきの効果と、単純な差を求めよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:08-A3}\Nan{A}（目安10分。道具：標準化差）\quad
+年齢の平均は処置群$62$、対照群$58$で、標準偏差はどちらも$10$である。重みづけの後の平均は$60.5$と$60$である。重みづけの前後の標準化差と、各群$50$人の場合と$5000$人の場合の、前の平均差の2標本統計量（分散は上の値を使う）を求めよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:08-A4}\Nan{A}（目安10分。道具：\cref{thm:08-lin,prop:08-ancova}）\quad
+独立な割り付けで$p=0.75$、$X$の分散$1$、$\beta_1=1$、$\beta_0=-1$、残差の分散$\E r_1^2=\E r_0^2=1$とする。$V_{\mathrm u}$、$V_{\mathrm L}$、$V_{\mathrm c}$を求めよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:08-B1}\Nan{B}（目安20分。道具：尤度方程式）\quad
+層が$K$個で、層の指示を並べたロジスティックモデル（飽和モデル）を当てはめる。層$k$の人数を$n_k$、処置と対照の人数を$n_{1k},n_{0k}$（どちらも正）、結果の平均を$\bar Y_{1k},\bar Y_{0k}$とする。重なり重みのハイエク型の推定量が$\sum_k\omega_k(\bar Y_{1k}-\bar Y_{0k})/\sum_k\omega_k$になることを示し、$\omega_k$を求めよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:08-B2}\Nan{B}（目安25分。道具：\cref{thm:08-known,thm:08-estps}）\quad
+$Z$は$0,1$を等確率でとり、$e=(0.2,0.8)$、$\E[Y^1\mid Z]=(1,2)$、$\E[Y^0\mid Z]=(0,1)$、$\Var(Y^a\mid Z)=1$とする。$Z$の飽和モデルで、ホービッツ・トンプソン型の$V_{\mathrm{HT}}$と$V^{\mathrm{est}}_{\mathrm{HT}}$を求めよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:08-B3}\Nan{B}（目安20分。道具：\cref{prop:08-tilt}）\quad
+$X$は3つの値を確率$0.2,0.6,0.2$でとり、$e=(0.05,0.5,0.95)$、$\tau=(3,1,1)$である。ATE、ATT、ATO、$\alpha=0.1$の切り落としの対象を求めよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:08-B4}\Nan{B}（目安25分。道具：順序統計量）\quad
+対照の共変量$n_0$人は$(0,1)$の一様分布、$\mu_0(x)=x$とする。処置の人が$x=1$にいる場合と$x=1/2$にいる場合の、$B=\mu_0(x)-\mu_0(X_{j(x)})$の期待値と$\E\abs B$を求めよ。$x=1$の場合に$\E B\le0.01$となる$n_0$はいくつ以上か。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:08-B5}\Nan{B}（目安20分。道具：\cref{thm:08-known}）\quad
+$Z$は$0,1$を等確率でとり、$e(Z)=0.2,0.8$、$Y^a=a+\varepsilon$（$\Var\varepsilon=1$、独立）とする。$c$統計量と、$Z$を使う場合と使わない場合の$V_{\mathrm H}$を求めよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:08-C1}\Nan{C}（目安60分。道具：\cref{thm:08-overlap}の証明）\quad
+$e$と$h$は既知で、$h$は有界で$h\ge0$、$\E h>0$とする。また$\varepsilon\le e\le1-\varepsilon$、$(X_i,A_i,Y_i^0,Y_i^1)$は独立同分布、因果一致性と$Y^a\indep A\mid X$、$\E(Y^a)^2<\infty$とする。(a) ハイエク型$\hat\psi_h$の影響関数を求めよ。(b) $\sigma_a^2(X)=\Var(Y^a\mid X)$が$0<c_1\le\sigma_a^2\le c_2$をみたすとき、$(X,A)$を与えた分散の$n$倍の極限を最小にする有界な$h$を求めよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:08-C2}\Nan{C}（目安60分。道具：\cref{thm:08-lin}）\quad
+(R2)、(R3)の下で、$(K_i,Y_i^0,Y_i^1)$は独立同分布、$K$は$1,\dots,m$の層で各確率が正、$\E(Y^a)^2<\infty$とする。(a) $X$を層$2,\dots,m$の指示にした交互作用ありの回帰の推定量が、層ごとの差の人数の割合による平均$\sum_k(n_k/n)(\bar Y_{1k}-\bar Y_{0k})$に一致することを示せ（どの層にも両方の群の人がいる場合）。(b) その漸近分散を$K$の条件つき期待値と分散で表せ。(c) 無調整より真に小さいのはいつか。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:08-D1}\Nan{D}（目安数時間。計算機を使う）\quad
+共変量の候補が10個あり、結果に効くもの、処置に効くもの、両方に効くもの、どちらにも効かないものが混ざるとする。結果のデータを見ないで変数を選ぶ方法と、結果との関係を使って選ぶ方法を、推定量の偏り、分散、信頼区間の被覆率で比べよ。
+\end{enshu}

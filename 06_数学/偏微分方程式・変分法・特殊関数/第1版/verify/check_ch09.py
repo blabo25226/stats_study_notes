@@ -46,10 +46,22 @@ close(float(speed(Q, R(1, 5), 1)), -0.2)
 assert speed(Q, R(1, 5), 1) * 60 == -12           # 最高速度60km/hなら -12km/h
 assert speed(Q, R(3, 10), R(9, 10)) == R(-1, 5)    # 演習A1
 assert 1 - 2 * R(3, 10) > 1 - 2 * R(9, 10)
+assert speed(Q, R(3, 10), R(9, 10)) * 50 * R(3, 60) == R(-1, 2)
 rho = sy.Function("rho")(x, t)
 w = 1 - 2 * rho
 lhs = sy.diff(w, t) + w * sy.diff(w, x)
 assert sy.simplify(lhs + 2 * (sy.diff(rho, t) + sy.diff(Q(rho), x))) == 0
+
+# 交通の流れのエントロピー対応: |w-k'|=2|rho-k|、w の q_{k'} は rho の q_k の2倍
+for rv in [R(i, 8) for i in range(9)]:
+    for kv in [R(i, 8) for i in range(9)]:
+        wv, kw = 1 - 2 * rv, 1 - 2 * kv
+        assert abs(wv - kw) == 2 * abs(rv - kv)
+        assert sy.sign(wv - kw) * (wv**2 - kw**2) / 2 == 2 * sy.sign(rv - kv) * (Q(rv) - Q(kv))
+
+# 演習B3(3): u=0 では q_k(0)=k|k|/2（k≠0 で 0 でない）
+for kv in [R(i, 4) for i in range(-8, 9)]:
+    assert sy.sign(-kv) * (0 - kv**2 / 2) == kv * abs(kv) / 2
 
 # ---------- 保存の形 ----------
 u = sy.Function("u")(x, t)
@@ -229,8 +241,11 @@ for a, b in zip(rows, rows[1:]):
     assert a[4] / b[4] >= 1.7
     assert abs(a[1] - b[1]) <= 2 * a[0]
 # 本文の表の値
-for row, shown in zip(rows, [(0.3454, 0.4800), (0.3511, 0.4800), (0.3539, 0.4800)]):
-    assert round(row[1], 4) == shown[0] and round(row[3], 4) == shown[1], row
+for row, shown in zip(rows, [(0.3454, 0.106, 0.4800, 0.0079),
+                             (0.3511, 0.103, 0.4800, 0.0039),
+                             (0.3539, 0.101, 0.4800, 0.0020)]):
+    assert round(row[1], 4) == shown[0] and round(row[3], 4) == shown[2], row
+    assert round(row[2], 3) == shown[1] and round(row[4], 4) == shown[3], row
 
 for dx in (1 / 50, 1 / 100, 1 / 200):
     xc, U = run("non", dx, 1.0, 0.0)
@@ -265,7 +280,7 @@ if len(sys.argv) > 1 and sys.argv[1] == "figure":
         ax.set_xlabel("$x$")
         ax.tick_params(labelsize=8)
     axes[0].set_ylabel("$u$")
-    axes[0].legend(fontsize=7, frameon=False, loc="lower left")
+    axes[0].legend(fontsize=7, frameon=False, loc="center left")
     fig.tight_layout()
     out = pathlib.Path(__file__).resolve().parent.parent / "figs" / "ch09_scheme.pdf"
     fig.savefig(out, metadata={"CreationDate": None})

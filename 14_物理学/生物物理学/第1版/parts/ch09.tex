@@ -1,0 +1,507 @@
+\setcounter{chapter}{8}
+\chapter{細胞の感知と情報}\label{ch:09}
+
+\begin{goalbox}
+\begin{enumerate}
+\item 走る・向きを変える、の2つを繰り返す泳ぎを酔歩として書き、濃度の変化に応じて向きを変える率を変えると、濃いほうへ平均して流れることを示せる。
+\item 濃さに慣れる（適応する）仕組みを、活性とメチル化の簡単な模型で書き、定常の活性が入力によらない条件を言える。
+\item 適応に駆動（燃料の消費）が要るのはどの仮定の下かを言い分けられる。
+\item 相互情報量、データ処理不等式、正規の通信路の式を証明し、「1.5ビット」が何を言い、何を言わないかを説明できる。
+\item 誤りを減らす校正の費用を、燃料の数で数えられる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad \cref{ch:01}（生物の言葉、$k_BT$、ATP）、\cref{ch:02}（拡散と分子の数え方の限界。\cref{thm:02-monitor}）、\cref{ch:03}（受容体の占有率、校正の\cref{thm:03-kpr}）、\cref{ch:08}（ばらつきの言葉）、PH5第3章（カノニカル分布）、PH6第3・4章（詳細釣り合い、エントロピー生成）、PH7第10章（相互情報量、消去の熱）・第11章（向きを変えながら泳ぐ粒）。
+
+\noindent\textbf{この章の問い}\quad 大腸菌は、濃い場所と薄い場所を、濃さそのものではなく変化で見分ける。なぜ濃さに慣れてしまえるのか。慣れるためにエネルギーが要るのか。
+
+\subsection*{この章の記号}
+{\small
+\begin{longtable}{L{34mm}L{112mm}}
+\toprule
+記号 & 意味（単位） \\
+\midrule
+\endhead
+$x,\ s,\ v$ & 位置、向き（$s=\pm1$）、泳ぐ速さ（$\mathrm{\mu m/s}$） \\
+$\lambda,\ \lambda_0$ & 向きが反転する率、その基準値（$\mathrm{s^{-1}}$）。平均の分子数ではない \\
+$c,\ g$ & 濃度、その勾配$\dd c/\dd x$ \\
+$z,\ r=c-z,\ \tau$ & 菌がもつ濃度の記憶、感じる変化の信号、記憶の時間 \\
+$\chi$ & 信号が率を変える強さ（濃度の逆数）。\cref{ch:02}の受容体の状態$\chi(t)$とは別 \\
+$b,\ \epsilon=\chi vg\tau$ & 即時応答の偏り、応答の弱さを表す小さい数（どちらも無次元） \\
+$a,\ m,\ u$ & 受容体の活性（$0$から$1$の割合）、メチル化の量、入力（無次元。大きいほど活性を下げる） \\
+$G(m,u),\ F(a)$ & 活性を決める関数、メチル化が増える速さ \\
+$a_*,\ \tau_a$ & 適応した後の活性、適応の時間 \\
+$k_R,k_B,k_R^-,k_B^-$ & メチル基を付ける、外す速さと、それぞれの逆反応の速さ（$\mathrm{s^{-1}}$） \\
+$e_m,\ \Delta,\ J$ & メチル基1個が活性状態を下げるエネルギー、1周の駆動（ともに$k_BT$単位）、メチル化の周回の流れ（$\mathrm{s^{-1}}$） \\
+$X,Y,Z$ & 入力、出力、雑音などの確率変数。\cref{sec:09-info}の$Z$は分配関数ではない \\
+$I,\ H,\ h$ & 相互情報量、エントロピー、微分エントロピー（自然対数。$\log2$で割るとビット） \\
+$h_2(p)$ & $-p\log p-(1-p)\log(1-p)$ \\
+$P,\ \sigma$ & 入力の分散の上限、雑音の標準偏差。\cref{sec:09-cost}では$\sigma$はエントロピーの流れ（$\mathrm{J/(K\,s)}$）、$P(a,m)$は定常の確率。$P(x)$は位置の密度 \\
+$\kappa,\kappa_u,\kappa_m$ & \cref{sec:09-adapt,sec:09-cost}の模型の定数（それぞれの場所で定める） \\
+$N_c,\ \eta_1,\eta_2,\ f$ & 生成物1個あたりの活性化の回数、\cref{eq:03-kpr}の2つの因子、解離の比（\cref{ch:03}） \\
+\bottomrule
+\end{longtable}}
+
+\subsection*{証明なしに使う定理}
+常微分方程式の解の存在と一意性（M5第3章）、優収束定理、相対エントロピー$D(p\Vert q)=\int p\log(p/q)$が非負で$p=q$（a.e.）のときだけ$0$（情報理論の基本。PH7第10章）、特性関数の一意性、ウィルクスの定理（ST1第13章の定理13.4）。泳ぐ粒の有効拡散係数はPH7の定理11.4、命題11.3。
+
+% =====================================================
+\section{現象：大腸菌は変化を感じて泳ぐ}\label{sec:09-phen}
+
+\emphx{大腸菌}は長さ約$2\,\mathrm{\mu m}$の細菌で、表面から出た\emphx{鞭毛}という細いらせんを回して泳ぐ。泳ぎは2つの動きの繰り返しに見える\cite{bergbrown1972}。まっすぐ進む\emphx{走る}（run）と、その場でもがいて向きを変える\emphx{タンブル}（tumble）である。えさになる分子（\emphx{誘引物質}）が濃いほうへ進む性質を\emphx{走化性}（chemotaxis）という。菌は舵を持たない。できるのは、向きを変える時刻を早めるか遅らせるかだけである（\cref{fig:09-run}）。
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\scriptsize}]
+\shade[left color=white,right color=bkorange!45] (0,-0.2) rectangle (12,2.6);
+\node at (1.4,2.35) {薄い}; \node at (10.6,2.35) {濃い};
+\draw[thick,bkblue] (1.0,0.5)--(2.2,1.6)--(1.7,1.0)--(3.9,0.7)--(3.3,1.9)--(6.6,1.5)--(6.1,0.5)--(9.6,1.1);
+\foreach \p in {(2.2,1.6),(1.7,1.0),(3.9,0.7),(3.3,1.9),(6.6,1.5),(6.1,0.5)}{\fill[bkred] \p circle (1.6pt);}
+\draw[rounded corners=2mm,fill=bkgreen!40] (9.6,0.93) rectangle (10.3,1.27);
+\draw[bkgreen!60!black,decorate,decoration={snake,amplitude=1pt,segment length=4pt}] (10.3,1.1)--(11.3,1.1);
+\draw[-{Stealth}] (4.2,0.15)--(8.0,0.15) node[midway,below] {濃くなる向きに走る区間は長い};
+\end{tikzpicture}
+\caption{状況の図。赤い点がタンブル。濃いほうへ走る区間が少し長くなり、全体として右へ流れる（描き方は説明用）。}\label{fig:09-run}
+\end{figure}
+
+\textbf{なぜ前後で比べないか。}\quad 体の前と後ろの濃度の差は、長さ$2\,\mathrm{\mu m}$ではごく小さい。そのうえ分子はゆらいで届く。一方、走っている間に数十$\mathrm{\mu m}$進むので、少し前の濃度と今の濃度を比べれば、差はずっと大きくなる。
+
+\begin{reidai}[濃度の変化は感じられるか]\label{reidai:09-limit}
+半径$r_0=1\,\mathrm{\mu m}$の球を、拡散係数$D=500\,\mathrm{\mu m^2/s}$の分子の濃度$c=1\,\mathrm{\mu M}$の液に置き、時間$T_{\mathrm m}=1\,\mathrm s$だけ中の数を数える（値は説明用）。\cref{thm:02-monitor}の相対的な標準偏差の上限を求め、速さ$v=20\,\mathrm{\mu m/s}$で$1$秒走るときの濃度の変化と比べよ。
+
+\noindent\textbf{解}\quad $1\,\mathrm{\mu M}$は$6.02\times10^{20}\,\mathrm{m^{-3}}=602\,\mathrm{\mu m^{-3}}$。$Dr_0cT_{\mathrm m}=500\times1\times602\times1=3.01\times10^5$。$\delta c/c\le\sqrt{3/(5\pi\times3.01\times10^5)}=8.0\times10^{-4}$（\cref{eq:02-monitor}。$r_0^2/(DT_{\mathrm m})=0.002\ll1$なので上限に近い）。濃度が長さ$L$で割合にして$1$だけ変わる勾配（$g/c=1/L$）では、$20\,\mathrm{\mu m}$で$\delta c/c=20\,\mathrm{\mu m}/L$。これが$8.0\times10^{-4}$より大きいのは$L<25\,\mathrm{mm}$である。
+
+\noindent\textbf{答え}\quad 目安として、理想的な数え手なら、長さの尺度が$25\,\mathrm{mm}$より短い勾配の変化はゆらぎより大きい（2回の測定の差を取ることの因子は省いた）。実際の受容体はこの限界より劣る（\cref{thm:02-receptor}は受容体1つの場合。多数の受容体の扱いは\cite{bergpurcell1977,endreswingreen2008}）。
+\end{reidai}
+
+% =====================================================
+\section{走化性を酔歩として書く}\label{sec:09-walk}
+
+\textbf{何を無視するか。}\quad 運動を1次元にし、向きは$s=\pm1$の2つ、速さ$v$は一定、タンブルは一瞬とする。向きの回転のゆらぎと、細胞の大きさは無視する。位置は$\dd x/\dd t=sv$で、向きは率$\lambda$（短い時間$\dd t$に確率$\lambda\,\dd t$）で反転する。
+
+\begin{meidai}[勾配のないときの拡散係数]\label{prop:09-diff}
+(H1) $\lambda>0$は定数。(H2) $s_0=\pm1$を確率$1/2$ずつでとり、反転の時刻はこれと独立なポアソン過程。このとき平均二乗変位は
+\[
+\E(x_t-x_0)^2=\frac{v^2}{\lambda}\Bigl(t-\frac{1-e^{-2\lambda t}}{2\lambda}\Bigr),
+\]
+で、$t\to\infty$で$2Dt$、$D=v^2/(2\lambda)$。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$u\le t$で$s_us_t=(-1)^{N}$（$N$は$(u,t]$の反転の回数で平均$\lambda(t-u)$のポアソン）だから$\E s_us_t=e^{-2\lambda(t-u)}$。$\E(x_t-x_0)^2=v^2\iint\E s_us_{u'}=2v^2\int_0^t(t-w)e^{-2\lambda w}\,\dd w$を計算すればよい。
+\end{proof}
+
+次元は$(\mathrm{\mu m/s})^2\cdot\mathrm s=\mathrm{\mu m^2/s}$。短い時間では$v^2t^2$（まっすぐ）、長い時間では拡散である。\textbf{因子2の注意}：\cref{prop:09-diff}の$\lambda$は\emph{反転}の率である。「タンブルの率$\alpha$で、新しい向きは$\pm1$を$1/2$ずつ選ぶ」という定義なら、反転の率は$\alpha/2$で$D=v^2/\alpha$になる。$d$次元で、タンブルの率$\alpha$、直前の向きとの相関$\E[e'\mid e]=\alpha_1e$なら$D=v^2/\{d\alpha(1-\alpha_1)\}$（PH7の定理11.4と命題11.3。熱の拡散を除く）。
+
+\subsection*{勾配の中：変化に応じて反転の率を変える}
+
+濃度が$c(x)=c_0+gx$（$g>0$）の中を泳ぐ。一番単純なモデルは、今の濃度の変化の向き$sg$で率を決めるものである。$\lambda_s=\lambda_0(1-sb)$、$0\le b<1$（上り$s=+1$では反転しにくい）。定常では$+1$から$-1$への流れと逆が釣り合い$p_+\lambda_+=p_-\lambda_-$だから、$\E s=(\lambda_--\lambda_+)/(\lambda_-+\lambda_+)=b$で、平均の流れの速さは$v_d=v\,\E s=vb$である（この模型では近似でなく等号）。
+
+細胞は瞬間の微分を測れない。過去の濃度の記憶$z$を持ち、今との差$r=c(x)-z$を使うとする。
+\begin{equation}\label{eq:09-mem}
+\frac{\dd z}{\dd t}=\frac{c(x_t)-z}{\tau},\qquad r=c(x_t)-z,\qquad\lambda=\lambda_0(1-\chi r).
+\end{equation}
+道に沿って$\dd c/\dd t=svg$だから$\dd r/\dd t=(sw-r)/\tau$、$w=vg\tau$。$\abs r\le w$なら$r$はこの範囲に残り、$\epsilon=\chi w<1$なら率は正である。位置$x$は$(s,r)$の式に現れない。
+
+\begin{teiri}[記憶をもつ走化性の流れの速さ]\label{thm:09-drift}
+(H1) 1次元の2方向の模型で\cref{eq:09-mem}。$g>0$、$\chi\ge0$、$\epsilon=\chi vg\tau<1$。(H2) $(s,r)$の分布が時間によらない（定常）で、$\abs r\le vg\tau$。このとき$a=\lambda_0\tau$として
+\begin{equation}\label{eq:09-drift}
+\frac{v_d}{v}=\E s=\frac{\epsilon+\theta\,2a\,\epsilon^2}{1+2a},\qquad\abs\theta\le1 .
+\end{equation}
+したがって$\epsilon\to0$で$v_d\approx\chi g\,v^2\tau/(1+2\lambda_0\tau)$（勾配に比例。相対誤差は$2a\epsilon$以下）。\ \Shoumei
+\end{teiri}
+\begin{proof}
+状態は有界で率も有界なので、$r$について$C^1$の$f(s,r)$に対し$\frac{\dd}{\dd t}\E f=\E\bigl[\frac{sw-r}\tau\partial_rf+\lambda(r)\{f(-s,r)-f(s,r)\}\bigr]$で、(H2)より左辺は$0$。$f=s$とすると$0=-2\lambda_0\E[s(1-\chi r)]$、すなわち$\E s=\chi\E[sr]$。$f=sr$とすると、$s^2=1$を使い$0=w/\tau-\E[sr]/\tau-2\lambda_0\E[sr]+2\lambda_0\chi\E[sr^2]$。よって$\E[sr]=(w+2a\chi\E[sr^2])/(1+2a)$。(H2)の$\abs r\le w$から$\abs{\E[sr^2]}\le w^2$。$\chi$を掛けて\cref{eq:09-drift}。
+\end{proof}
+
+\noindent\textbf{読み方と極限。}\quad $\tau\to0$（記憶が短い）では$r$がすぐ$0$に戻り$v_d\to0$。$a$が大きい（記憶が走る時間より長い）と$v_d\approx\chi gv^2/(2\lambda_0)$で、即時の模型の$b=\chi vg/(2\lambda_0)$にあたる。ただし誤差$2a\epsilon$が小さいことも要る。次元は$\chi g$が$1/$長さ、$v^2\tau$が長さ$^2/$時間で、$v_d$は速さになる。定常分布の一つは、$x=r/w$の密度$\propto(1+x)^{a(1+\epsilon)-1}(1-x)^{a(1-\epsilon)-1}e^{-2a\epsilon x}$と$\Prob(s\mid x)=(1+sx)/2$で与えられる（定常の式に代入して確かめられる。\Keishiki。検算は$\E x$の数値積分が\cref{eq:09-drift}の範囲に入ること）。
+
+例として$v=20\,\mathrm{\mu m/s}$、$\lambda_0=0.5\,\mathrm{s^{-1}}$、$\tau=3\,\mathrm s$、$\epsilon=0.1$（説明用の値）なら$D=400\,\mathrm{\mu m^2/s}$、$v_d\approx20\times0.1/4=0.5\,\mathrm{\mu m/s}$。泳ぐ速さの$40$分の$1$である。
+
+\begin{hanrei}[変化でなく濃さで率を決めると集まらない]\label{cex:09-nochange}
+\cref{thm:09-drift}の「率は変化$r$で決まる」を、$\lambda=\lambda(x)=\lambda_0\{1-\chi c(x)\}>0$（今の濃さだけ）に替える。区間$[0,L]$の両端で跳ね返るとする。定常の密度$p_\pm(x)$（$C^1$とする）は
+\[
+-vp_+'-\lambda(p_+-p_-)=0,\qquad vp_-'+\lambda(p_+-p_-)=0
+\]
+をみたす。足すと$v(p_+-p_-)$が一定で、壁で$0$だから$p_+=p_-$。すると$p_\pm'=0$で、密度は一様である。濃い所で長く走っても、同じだけ濃い所から出ていく。濃いほうに集まるには、向きに依存する（変化を感じる）ことが要る。\ \Shoumei
+\end{hanrei}
+
+% =====================================================
+\section{適応：濃さに慣れる}\label{sec:09-adapt}
+
+菌の表面には、分子が結合する\emphx{受容体}（receptor。結合する側の分子を\emphx{リガンド}という）がある。受容体には、細胞の中でタンパク質\emphx{CheA}がつながっている。CheAは他のタンパク質にリン酸の目印を付ける酵素（\emphx{キナーゼ}）で、その働きの強さを\emphx{活性}$a$（$0$から$1$）と呼ぶ。活性が高いほどタンブルが増える。誘引物質が付くと活性は下がる。受容体にはメチル基（炭素1個と水素3個の小さな目印）を付ける場所がいくつもあり、付ける酵素が\emphx{CheR}、外す酵素が\emphx{CheB}である。メチル基が増えると活性は上がる（\cref{fig:09-adapt}）。
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\scriptsize},bx/.style={draw,rounded corners,fill=bkblue!6,minimum height=7mm,align=center}]
+\fill[bkgray!18] (-0.4,0.9) rectangle (10.4,1.25); \node at (9.6,1.07) {細胞の膜};
+\node[bx] (R) at (2.2,0.65) {受容体}; \node[bx] (A) at (2.2,-0.35) {CheA（活性$a$）};
+\fill[bkorange] (1.8,1.55) circle (3pt) (2.4,1.75) circle (3pt); \node[right] at (2.7,1.65) {誘引物質（付くと$a$が下がる）};
+\node[bx] (M) at (6.0,0.2) {メチル基の数$m$\\（増えると$a$が上がる）};
+\node[bx] (T) at (2.2,-1.5) {鞭毛の回り方（タンブルが増える）};
+\draw[-{Stealth}] (R)--(A); \draw[-{Stealth}] (A)--(T);
+\draw[-{Stealth}] (M.west)--node[above]{}(R.east);
+\draw[-{Stealth},bkred,thick] (A.east) to[bend right=20] node[below right] {CheBは活性があるほど外す} (M.south);
+\draw[-{Stealth},bkgreen!60!black,thick] (9.0,0.2)--node[above]{CheR}(M.east);
+\end{tikzpicture}
+\caption{状況の図。$a\to$メチル化の量$m$が減る、$m\to a$が上がる、という負の帰還の輪がある。}\label{fig:09-adapt}
+\end{figure}
+
+\textbf{定式化。}\quad 受容体の集まり全体の活性を$a=G(m,u)$とする。$u$は入力（誘引物質の濃度の増加関数を無次元にしたもの）で、$G$は$m$で増え、$u$で減る。活性は結合とともにすぐ決まり（速い）、メチル化は秒の単位でゆっくり変わる。決め手になる仮定は、\textbf{メチル化の速さが活性$a$だけで決まる}ことである。
+
+\begin{teiri}[完全な適応]\label{thm:09-adapt}
+(H1) $F$は$[0,1]$で局所リプシッツで狭義に減少し、$F(a_*)=0$となる$a_*\in(0,1)$がある。(H2) $G$は$C^1$で、$\partial_mG>0$、各$u$について$m\to\mp\infty$で$G\to0,1$。(H3) $u$は定数で$\dd m/\dd t=F(G(m,u))$。このとき、どの初期値$m(0)$からも$a(t)=G(m(t),u)\to a_*$。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(H2)より$G(m_*,u)=a_*$となる$m_*=m_*(u)$がただ1つある。右辺$\phi(m)=F(G(m,u))$は(H1)(H2)より局所リプシッツで、$m<m_*$で正、$m>m_*$で負。解の一意性より$m(t)$は$m_*$を横切らないので、単調で$m(0)$と$m_*$の間にあり、すべての$t$で存在して極限$\ell$をもつ。$\phi(\ell)\ne0$なら$m'\to\phi(\ell)\ne0$で$m$が有限の極限をもてないので、$\phi(\ell)=0$、$\ell=m_*$。
+\end{proof}
+
+\noindent\textbf{何が言えるか。}\quad 落ち着き先$a_*$は$F$の零点で、入力$u$にも$G$の形（受容体の数や結合の強さ）にもよらない。入力の差は$m_*(u)$の差として記憶される。これが\emphx{完全な適応}で、数学では\emphx{積分制御}（目標からのずれを時間で足し込んで戻す）である\cite{yi2000}。
+
+\textbf{例（バーカイとライブラーの型の模型）}。CheRは飽和していて一定の速さ$k_R$で付け、CheBは活性のある受容体からだけ速さ$k_Ba$で外すとすると$F=k_R-k_Ba$で$a_*=k_R/k_B$。$a=1/\{1+e^{u-e_mm}\}$（$e_m>0$）とすると$\partial_mG=e_ma(1-a)$で、定常の近くの適応の時間は$\tau_a=1/\{k_Be_ma_*(1-a_*)\}$になる。$k_R=0.1$、$k_B=0.3\,\mathrm{s^{-1}}$、$e_m=2$（説明用）なら$a_*=1/3$、$\tau_a=1/(0.3\times2\times2/9)=7.5\,\mathrm s$。$k_R,k_B$を両方$2$倍にすると$a_*$は同じで$\tau_a$は半分、$k_R$だけ$2$倍にすると$a_*=2/3$に変わり$\tau_a$は同じである。\textbf{適応の精度（$u$によらないこと）は係数を変えても保たれるが、定常の値と時間は係数で変わる。}大腸菌でも、走化性の部品のタンパク質の量を変えると定常の振る舞いと適応の時間は変わるが、適応の精度は保たれた\cite{alon1999}。この性質を、部品の量を細かく合わせなくても保たれるという意味で\emphx{頑健}という\cite{barkaileibler1997}。
+
+\begin{hanrei}[メチル化の速さが入力にも直接よる]\label{cex:09-input}
+(H1)の「$F$は$a$だけで決まる」を外し、$F=k_R(1+\kappa_uu)-k_Ba$（$\kappa_u>0$は定数、$k_R(1+\kappa_uu)<k_B$）とする。定常では$a=k_R(1+\kappa_uu)/k_B$で、$u$による。$a_*=1/3$の例で$\kappa_u=0.1$、$u=0$から$2$にすると$a$は$0.333$から$0.400$になる。適応は不完全になる。同じように、$F$に$-\kappa_mm$（$\kappa_m>0$は定数）の漏れ（$m$自身の減り）を足すと、定常の$a$が$u$によらないなら$m$も$u$によらないことになり、$G$が$u$で減ることと合わない。よって定常の$a$は$u$による。
+\end{hanrei}
+
+(H2)の「$G$が$0$から$1$まで動ける」も要る。メチル基を付ける場所は有限個なので、入力が大きすぎて$G(m,u)<a_*$がどの$m$でも成り立つと、$a_*$には戻れない。
+
+\subsection*{応答は積分すると0}
+
+\begin{teiri}[適応する応答の積分]\label{thm:09-integral}
+\cref{thm:09-adapt}の(H1)(H2)を仮定し、さらに$F(a)=k_B(a_*-a)$（$k_B>0$）とする。$u(t)$は区分的に連続で、$t\notin[0,T]$では$u=u_0$、$m(0)=m_*(u_0)$とする。このとき$\int_0^\infty(a(t)-a_*)\,\dd t=0$（積分は絶対収束する）。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$\dd m/\dd t=-k_B(a-a_*)$を積分して$\int_0^S(a-a_*)\,\dd t=-\{m(S)-m(0)\}/k_B$。$t>T$では入力は$u_0$なので、\cref{thm:09-adapt}より$m(S)\to m_*(u_0)=m(0)$。$t>T$で$m$は単調なので$a-a_*$の符号は一定で、収束は絶対収束である。
+\end{proof}
+
+入力が一度だけ短く上がる（パルス）と、活性は一度下がり、後で同じ面積だけ上にはね返る。定常の周りで線形化し$\delta a=g_m\,\delta m-g_u\,\delta u$（$g_m,g_u>0$）とすると、$\tau_a=1/(k_Bg_m)$で
+\begin{equation}\label{eq:09-kernel}
+\delta a(t)=-g_u\Bigl\{\delta u(t)-\frac1{\tau_a}\int_0^\infty e^{-w/\tau_a}\delta u(t-w)\,\dd w\Bigr\},
+\end{equation}
+つまり「今の入力$-$指数の重みで平均した過去の入力」である。これは\cref{eq:09-mem}の$r=c-z$と同じ形で、走化性で要る「変化を感じる」仕組みは、適応する受容体がもつ。応答の重み全体の積分は$0$である。一方、入力が上がったままの階段では$\delta a=-g_uh\,e^{-t/\tau_a}$で、積分は$-g_uh\tau_a\ne0$である（定理はパルスについての主張）。大腸菌の応答を測ると、過去約4秒を、直近の約1秒は正、その前の約3秒は負の重みで比べる形だった\cite{segall1986}。
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=105mm,height=42mm,xmin=0,xmax=7,ymin=-1.1,ymax=1,xlabel={$t/\tau_a$},ylabel={$\delta a/(g_uh)$},tick label style={font=\scriptsize},label style={font=\scriptsize}]
+\addplot[very thick,bkblue,domain=0:2,samples=60] {-exp(-x)};
+\addplot[very thick,bkblue,domain=2:7,samples=80] {-exp(-x)+exp(-(x-2))};
+\draw[bkblue,very thick] (axis cs:2,-0.1353)--(axis cs:2,0.8647);
+\draw[dashed] (axis cs:0,0)--(axis cs:7,0);
+\end{axis}
+\end{tikzpicture}
+\caption{分布の図（時間変化）。入力を$0\le t<2\tau_a$だけ$h$上げたときの\cref{eq:09-kernel}。下の面積と上の面積が等しい。}\label{fig:09-pulse}
+\end{figure}
+
+% =====================================================
+\section{適応にエネルギーは要るか}\label{sec:09-cost}
+
+ランらは、適応の模型で、精度を上げ、速く適応するほど多くの自由エネルギーが散逸するという近似の関係を導き、大腸菌が飢えて燃料が減ると適応が遅くなる測定と比べた\cite{lan2012}。彼らの模型では活性$a$とメチル化$m$が連続の変数で、活性のゆらぎが速いという近似の下で、誤差$\varepsilon_{\mathrm{ad}}=\abs{1-\langle a\rangle/a_0}$、適応の速さ$\omega_m$、活性のゆらぎの分散$\sigma_a^2$、散逸の速さ$\dot W$（$k_BT_{\mathrm{eff}}$単位の1秒あたり）が$\dot W\approx c_0\sigma_a^2\,\omega_m\log(\varepsilon_0/\varepsilon_{\mathrm{ad}})$（$c_0,\varepsilon_0$は模型の定数）をみたす\Inyou。これは近似式で、散逸がある値より大きい範囲では誤差は下限で頭打ちになる。以下では、証明できる2つのことを別々に示す。
+
+\subsection*{平衡の模型で、入力が活性にだけ効く場合}
+
+詳細釣り合いのある（燃料のない）模型では、定常の確率はボルツマン分布である（PH5第3章、PH6定理3.5）。状態を、活性$a$と、ゆっくり変わる内部の状態$z$とする。
+
+\begin{teiri}[平衡では応答は戻らない]\label{thm:09-eq}
+(H1) $(a,z)$は有限個の値をとり、定常分布は$\pi_u(a,z)\propto\exp\{-H_0(a,z)-ua\}$（エネルギーは$k_BT$単位。入力$u$は活性$a$にだけ効く）。(H2) $u$を変えた直後は、$z$の分布が$\pi_{u_0}$のままで、$a$が$\pi_u(a\mid z)$に落ち着く。初めの応答を$A_{\mathrm i}(u)=\sum_z\pi_{u_0}(z)\E_u[a\mid z]$、最後の応答を$A_{\mathrm f}(u)=\E_u a$とする。このとき$u=u_0$で
+\[
+A_{\mathrm f}'(u_0)=-\Var(a),\qquad A_{\mathrm i}'(u_0)=-\E\,\Var(a\mid z),\qquad\abs{A_{\mathrm i}'}\le\abs{A_{\mathrm f}'} .
+\]
+とくに、定常の活性が入力によらない（$A_{\mathrm f}'=0$）なら、初めの応答も$0$である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+有限の和なので微分できる。$\partial_u\log\pi_u(a,z)=-a+\E_ua$より$A_{\mathrm f}'=\sum a\,\partial_u\pi_u=-\Var(a)$。$z$を固定した条件つきでも同じ計算で$\partial_u\E_u[a\mid z]=-\Var_u(a\mid z)$となり、$A_{\mathrm i}'$が出る。全分散の公式$\Var a=\E\Var(a\mid z)+\Var\E(a\mid z)$の第2項が非負なので不等式。
+\end{proof}
+
+この仮定の下では、$u_0$の近くの小さい入力の変化に対し、遅い変数が落ち着くと応答は大きくなるか変わらないかで、戻ること（適応）は起こらない。\cref{ch:03}のMWC型の受容体は、リガンドの重みが「活性か不活性か」だけで決まるので(H1)の形である。
+
+\begin{hanrei}[入力が記憶にも直接効くと、平衡でも適応する]\label{cex:09-spring}
+(H1)の「入力は$a$にだけ効く」を外す。連続の変数$a,z$で$H=\frac k2(a-z)^2+\frac\kappa2a^2-u(a-z)$（$k,\kappa>0$。どちらも$k_BT$単位の定数）とする。分布は$(a,z)$の正規分布で、平均はエネルギーの最小点である。$\partial_aH=0$、$\partial_zH=0$を解くと$k(a-z)=u$、$a=0$。定常の活性は$u$によらない。一方、$z$を$u_0=0$の値に固定すると$\E a=u/(k+\kappa)\ne0$。平衡のまま、初めに応答して後で完全に戻る。したがって「平衡では適応できない」とは言えない。言えるのは、入力が活性にだけ効く模型では、ということである。
+\end{hanrei}
+
+\subsection*{駆動のある模型：完全な適応と、駆動の下限}
+
+メチル化の量$m$を整数とし、活性$a\in\{0,1\}$を受容体1つの状態とする（\cref{fig:09-ladder}）。活性状態のエネルギーを$u-e_mm$（$k_BT$単位、$e_m>0$）、不活性を$0$とし、$a$の切り替えの率は詳細釣り合い$w_{0\to1}/w_{1\to0}=e^{e_mm-u}$をみたす。メチル化は、不活性のとき$m\to m+1$を$k_R$、逆を$k_R^-$で、活性のとき$m\to m-1$を$k_B$、逆を$k_B^-$で起こす（4つとも正の定数で$m,u$によらない）。
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\scriptsize},st/.style={draw,circle,minimum size=8mm,fill=bkblue!6,inner sep=0pt}]
+\foreach \x/\n in {0/{m-1},3/{m},6/{m+1}}{
+\node[st] (i\x) at (\x,0) {$\mathrm I_{\n}$};
+\node[st] (a\x) at (\x,2) {$\mathrm A_{\n}$};
+\draw[{Stealth}-{Stealth}] (i\x)--(a\x);}
+\foreach \p/\q in {0/3,3/6}{
+\draw[-{Stealth},bkgreen!60!black,thick] (i\p)--node[below]{$k_R$}(i\q);
+\draw[-{Stealth},bkred,thick] (a\q)--node[above]{$k_B$}(a\p);}
+\node at (8.3,2) {活性}; \node at (8.3,0) {不活性};
+\end{tikzpicture}
+\caption{状態の図（はしご）。縦は活性の切り替え、横はメチル化。緑と赤の逆向き（$k_R^-,k_B^-$）の矢印は省いた。1周は右へ、上へ、左へ、下へと回る。}\label{fig:09-ladder}
+\end{figure}
+
+\needroom{45mm}
+\begin{teiri}[はしご模型の適応と散逸]\label{thm:09-ladder}
+(H1) 上の連続時間マルコフ連鎖で$m\in\mathbb Z$。(H2) 定常分布$P(a,m)$があり、$\E\abs m<\infty$。(H3) $k_R>k_R^-$、$k_B>k_B^-$。$A=\Prob(a=1)$とする。このとき
+\begin{equation}\label{eq:09-ladder}
+A=\frac{k_R-k_R^-}{(k_R-k_R^-)+(k_B-k_B^-)},
+\end{equation}
+周回の流れは$J=(k_R-k_R^-)(1-A)>0$で、$u$、$e_m$、$a$の切り替えの速さによらない。1周の駆動を
+\[
+\Delta=e_m+\log\frac{k_Rk_B}{k_R^-k_B^-}
+\]
+とすると、熱浴と燃料へのエントロピーの流れは$\sigma=k_BJ\Delta$で、$\Delta>e_m$である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$j_0(m)=P(0,m)k_R-P(0,m+1)k_R^-$、$j_1(m)=P(1,m)k_B^--P(1,m+1)k_B$を、不活性と活性の列の$m\to m+1$の正味の流れとし、$j_a(m)$を$(0,m)\to(1,m)$の正味の流れとする。定常では、$m$と$m+1$の間の切り口を通る正味の流れは$0$（$m$以下の状態の釣り合いの式を足す。和は絶対収束）で、$j_0(m)+j_1(m)=0$。$J=\sum_mj_0(m)$を足すと、$\sum P(0,m)=1-A$、$\sum P(1,m)=A$より$J=(k_R-k_R^-)(1-A)$、$-J=\sum j_1=(k_B^--k_B)A$。これを$A$について解くと\cref{eq:09-ladder}。(H3)より$J>0$。
+状態$(0,m)$の釣り合いは$j_a(m)=j_0(m-1)-j_0(m)$。$\sigma/k_B=\sum(\text{正味の流れ})\times\log(\text{率の比})$は
+\[
+\sum_mj_a(m)(e_mm-u)+\sum_mj_0(m)\log\frac{k_R}{k_R^-}+\sum_mj_1(m)\log\frac{k_B^-}{k_B}.
+\]
+第1の和は、(H2)より$\sum\abs{m\,j_0(m)}<\infty$なので和の順を入れ替えられ、$e_mJ$（$u$の項は$\sum j_a=0$で消える）。$\sum j_1=-J$を使うと$J\Delta$。(H3)より対数は正で$\Delta>e_m$。
+\end{proof}
+
+定常では系のエントロピーは変わらないので、有限の連鎖ならこの$\sigma$はPH6定義4.1のエントロピー生成率に等しい。\textbf{読み方。}\quad (H2)(H3)が成り立つ限り、駆動$\Delta$が$e_m$をわずかに超えるだけでも適応は完全で、入力は$A$に入らない。$\Delta\le e_m$では(H3)の2つが両方は成り立たない。燃料がなく（$\Delta=0$）詳細釣り合いがある場合は、不変な重みが$P(0,m)\propto(k_R/k_R^-)^m$の形になり、$\mathbb Z$全体の和は公比がいくつでも発散する。率が有界な既約な連鎖では定常分布があれば不変な重みは定数倍を除き1つなので（PR3第7章）、定常分布はない。速さについては、メチル化の4つの率をそろえて$s$倍すると、$A$と$\Delta$は同じで$J$と$\sigma$は$s$倍になる。活性の切り替えが十分速ければ適応の速さも$s$倍なので、\textbf{この模型を同じ駆動のまま速くすると、時間あたりの散逸がそれに比例して増える。}なおこの模型は、ランらの「精度を上げるほど散逸が増える」を再現しない。模型が違うので、どちらが細胞に当てはまるかは、この比較からは言えない。
+
+\begin{hanrei}[メチル化の段が有限]\label{cex:09-finite}
+(H1)の$m\in\mathbb Z$を$m\in\{0,1\}$に替える。逆反応がなく（駆動が無限大）、$a$の切り替えがメチル化より十分速く、$k_R=k_B$、$q_m=1/(1+e^{u-4m})$とすると、$A=q_1/(1+q_1-q_0)$となる。$u=1,2,3$で$A=0.566,0.500,0.434$（付表より$e^1=2.718$、$e^2=7.389$、$e^3=20.09$）。端があると、駆動をいくら強くしても$u$によらなくはならない。定理が使った$J=(k_R-k_R^-)(1-A)$は、端の$m=1$では付けられないので壊れる。
+\end{hanrei}
+
+% =====================================================
+\section{情報の量}\label{sec:09-info}
+
+細胞が濃度を「どれだけ知れるか」は、雑音のある入出力の関係を1つの数にすると比べられる。PH7定義10.1の相互情報量を使う。連続の出力では、$p_{Y\mid X}$と$p_Y$を密度として
+\[
+I(X;Y)=\E\log\frac{p_{Y\mid X}(Y\mid X)}{p_Y(Y)}\ (\ge0)
+\]
+で定め、$\log2$で割った値を\emphx{ビット}という。密度$p$の\emphx{微分エントロピー}は$h(Y)=-\int p\log p$である（単位の取り方で定数ずれるので、差にだけ意味がある）。
+
+\begin{meidai}[データ処理不等式]\label{prop:09-dpi}
+(H1) $X,Y,Z$は有限個の値をとる。(H2) $X\to Y\to Z$がマルコフ（$Y$を与えると$Z$は$X$と独立）。このとき$I(X;Z)\le I(X;Y)$。\ \Shoumei
+\end{meidai}
+\begin{proof}
+定義から$I(X;Y,Z)=I(X;Y)+I(X;Z\mid Y)=I(X;Z)+I(X;Y\mid Z)$（条件つきの量は、条件を固定した相対エントロピーの平均で非負）。(H2)より$I(X;Z\mid Y)=0$。
+\end{proof}
+
+出力を後でどう加工しても、入力の情報は増えない。(H2)を外すと成り立たない。$X$が公平な$0,1$、$Y$が$X$と独立な公平な$0,1$、$Z=X$なら$I(X;Y)=0<I(X;Z)=\log2$。一般の連続の変数でも同じ不等式が成り立つ\cite{coverthomas2006}。
+
+\begin{teiri}[正規の通信路]\label{thm:09-gauss}
+$Y=gX+Z$とする（この$g$は通信の利得で、勾配とは別）。(H1) $X$と$Z$は独立。(H2) $Z\sim N(0,\sigma^2)$。(H3) $\E X=\mu_X$、$\Var X\le P$。このとき
+\[
+I(X;Y)\le\frac12\log\Bigl(1+\frac{g^2P}{\sigma^2}\Bigr),
+\]
+等号は$X\sim N(\mu_X,P)$のときだけ成り立つ（$g\ne0$、$P>0$）。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(H1)(H2)より$Y$は密度$p_Y(y)=\E\,\varphi_\sigma(y-gX)\le1/(\sqrt{2\pi}\sigma)$をもつ（$\varphi_\sigma$は$N(0,\sigma^2)$の密度）。$Y\mid X$は$N(gX,\sigma^2)$なので$\E\log p_{Y\mid X}=-h(Z)=-\frac12\log(2\pi e\sigma^2)$。$\varphi$を平均$\E Y$、分散$s^2=\Var Y=g^2\Var X+\sigma^2$の正規密度とすると、$0\le D(p_Y\Vert\varphi)=-h(Y)-\E\log\varphi(Y)$で、$\E\log\varphi(Y)$は平均と分散だけで決まり$-\frac12\log(2\pi es^2)$。$p_Y$が上に有界なので$h(Y)$は下に有界で、$D$の式に意味がある。よって$I=h(Y)-h(Z)\le\frac12\log(s^2/\sigma^2)$で、(H3)より上の式を得る。等号は$p_Y=\varphi$かつ$\Var X=P$のときで、特性関数$\E e^{itY}=\E e^{itgX}\,e^{-\sigma^2t^2/2}$が正規なら$\E e^{itgX}$も正規の特性関数なので$X$は正規。逆は代入すればよい。
+\end{proof}
+
+\noindent\textbf{信号対雑音比}$g^2P/\sigma^2$は無次元で、$I$は$0$で$0$、比が大きいと$\frac12\log$で増える。比が大きいとき、比を4倍にして増えるのは約1ビットである。雑音が正規で独立なら、正規の入力が一番よく伝える。比$7$では$\frac12\log_2 8=1.5$ビットである。
+
+\begin{hanrei}[式が使えない2つの場合]\label{cex:09-nongauss}
+(a) (H3)の式の「等号」には正規の入力が要る。$X=\pm1$を$1/2$ずつ、比$7$（$Y=\sqrt7X+Z$、$Z\sim N(0,1)$）なら、値が2つの入力の$I$は$1$ビット以下で、$1.5$ビットに届かない（数値積分で$0.984$ビット）。式は上限である。(b) (H1)の独立性を外し、雑音の大きさが入力による場合（このとき$Z$の周辺分布も正規でなくなる）。$X$が$0,1$を$1/2$ずつ、$Y\mid X\sim N(0,1+3X)$なら、$\E[Y\mid X]=0$で利得$g=0$だが、$I\approx0.134$ビット（数値積分）で$0$でない。分散にも情報がある。平均と雑音の平均分散だけから式を使うと、$0$と答えて誤る。
+\end{hanrei}
+
+\subsection*{1ビットの意味}
+
+「1ビット」は「2つの状態に分けられる」に相当する量だが、保証ではない。
+
+\begin{meidai}[ファノの不等式（$X$が一様の場合）]\label{prop:09-fano}
+$X$は$M$個の値に一様で、$\hat X$を出力$Y$の関数（値は同じ$M$個）、$p_e=\Prob(\hat X\ne X)$とする。このとき$\log M-I(X;Y)\le h_2(p_e)+p_e\log(M-1)$。\ \Shoumei
+\end{meidai}
+\begin{proof}
+データ処理不等式より$I(X;Y)\ge I(X;\hat X)$なので$\log M-I(X;Y)\le H(X\mid\hat X)$。$E=1\{\hat X\ne X\}$とすると$H(X\mid\hat X)\le H(X,E\mid\hat X)=H(E\mid\hat X)+H(X\mid E,\hat X)\le h_2(p_e)+p_e\log(M-1)$。$E=0$なら$X=\hat X$でエントロピー$0$、$E=1$なら高々$M-1$通りだからである。
+\end{proof}
+
+$M=3$で$I=1.5$ビットだと、左辺は$\log_23-1.5=0.085$ビットで正なので、どんな推定でも$p_e>0$である（下限は小さい）。$M=2$で$I=1$ビットなら$H(X\mid Y)=0$で、$Y$から$X$が誤りなく分かる。しかし平均の量なので偏りうる。$X$が$4$通りで、確率$0.75$で$X$そのものが分かり、$0.25$では何も分からない出力は$I=0.75\times2=1.5$ビットだが、推定の誤りの確率は$0.25\times3/4=0.19$である。\textbf{「1.5ビットは約3つ（$2^{1.5}=2.8$）の状態を見分ける」という言い方は、実効的な数の目安で、3つを誤りなく分けられるという意味ではない。}
+
+\subsection*{雑音が小さいときの最適な入力（形式的導出）}
+
+遺伝子の読み出しを、入力の濃度$c$に対する出力$y=f(c)+\sigma_y(c)\xi$（$\xi$は標準正規）とし、$f$は単調で滑らか、$\sigma_c(c)=\sigma_y(c)/\abs{f'(c)}$（濃度に直した雑音）が$c$の変わる尺度よりずっと小さいとする。このとき$Y$から$c$は幅$\sigma_c$の正規分布で推定できる、とみなすと、残る不確かさは$h(c\mid Y)\approx\E\frac12\log(2\pi e\,\sigma_c(C)^2)$なので
+\[
+I\approx h(C)-\E\tfrac12\log\bigl(2\pi e\,\sigma_c^2\bigr)=-\int p\log\bigl(p\sqrt{2\pi e}\,\sigma_c\bigr)\,\dd c=\log Z_\sigma-D(p\Vert p^*),
+\]
+\begin{equation}\label{eq:09-opt}
+p^*(c)=\frac{1}{Z_\sigma\sqrt{2\pi e}\,\sigma_c(c)},\qquad Z_\sigma=\int\frac{\dd c}{\sqrt{2\pi e}\,\sigma_c(c)} .
+\end{equation}
+相対エントロピーは非負なので、最適な入力の分布は$p^*\propto1/\sigma_c$（雑音の小さい濃度を頻繁に使う）で、最大は$\log Z_\sigma$である。\Keishiki\ 確かめていないこと：事後分布の正規近似の誤差、端の効果、$p$が$\sigma_c$の尺度で滑らかであること。$\sigma_c$が小さくなければ、この式は使えない。$\sigma_c=s_0(0.5+c)$、$c\in[0,1]$なら$p^*\propto1/(0.5+c)$である（\cref{fig:09-opt}）。
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=90mm,height=38mm,xmin=0,xmax=1,ymin=0,ymax=2,xlabel={$c$},ylabel={$p^*(c)$},tick label style={font=\scriptsize},label style={font=\scriptsize}]
+\addplot[very thick,bkblue,domain=0:1,samples=60] {1/((0.5+x)*ln(3))};
+\addplot[dashed,domain=0:1,samples=2] {1};
+\end{axis}
+\end{tikzpicture}
+\caption{分布の図。雑音$\sigma_c=s_0(0.5+c)$のときの最適な入力$p^*=1/\{(0.5+c)\log3\}$（実線）と一様（破線）。}\label{fig:09-opt}
+\end{figure}
+
+\subsection*{ショウジョウバエの胚の例}
+
+\emphx{ショウジョウバエ}の卵が育ち始めた\emphx{胚}では、タンパク質\emphx{Bicoid}（ビコイド）が前の端で多く後ろほど少ない勾配を作る。Bicoidは\emphx{転写因子}（遺伝子の読み出しを調節するタンパク質）で、その量を読んで\emphx{Hunchback}（ハンチバック）の遺伝子が前半分で強く読まれる（\cref{fig:09-embryo}）。胚は位置の情報をこうして得る。
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\scriptsize}]
+\shade[left color=bkorange!70,right color=white] (0,0) ellipse (4 and 0.75);
+\draw[thick] (0,0) ellipse (4 and 0.75);
+\node at (-3.0,0) {前}; \node at (3.1,0) {後ろ};
+\draw[bkblue,very thick] (-3.9,-1.35) .. controls (-1,-1.35) and (-0.5,-1.4) .. (0,-1.75) .. controls (0.5,-2.0) and (1,-2.05) .. (3.9,-2.05);
+\node[bkblue] at (-2.2,-1.1) {Hunchbackは前で多い};
+\node at (1.9,1.05) {色の濃さ：Bicoidの量};
+\end{tikzpicture}
+\caption{状況の図。胚の前後の軸と、Bicoidの勾配、Hunchbackの段（模式図）。}\label{fig:09-embryo}
+\end{figure}
+
+グレゴールらは、胚ごとのBicoidの量の再現のしかたなどがおよそ$10\,\%$の精度であることを測った\cite{gregor2007}。トカチクらは、BicoidとHunchbackの核ごとの関係の測定を使い、相互情報量を$1.5\pm0.15$ビットと見積もり、この雑音の下での最大$1.7$ビットの約$90\,\%$に当たると述べた\cite{tkacik2008}。これは出典の解析と雑音の模型の下の値で、この章では確かめ直していない。同じ論文は、この系の雑音が小さいという近似の条件は十分には成り立たないとも述べるので、\cref{eq:09-opt}をそのまま当てはめてはいけない。
+
+\subsection*{有限の標本では上に偏る}
+
+データから$I$を見積もる素朴な方法は、値を区画に分け、度数の表から$\hat I=\sum\hat p_{xy}\log\{\hat p_{xy}/(\hat p_x\hat p_y)\}$を計算することである。
+
+\begin{meidai}[独立でも$\hat I$は正に出る]\label{prop:09-bias}
+$(X_i,Y_i)$（$i\le N$、$N\ge2$）はiidで、$X$と$Y$は独立、各々2つ以上の値を正の確率でとるとする。このとき$I(X;Y)=0$だが$\E\hat I>0$。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$\hat I$は経験分布の相対エントロピーで非負。値$x\ne x'$、$y\ne y'$をとり、標本が$(x,y)$が1つ、$(x',y')$が残り全部となる事象は正の確率で起こり、そのとき経験分布は独立でないので$\hat I>0$。
+\end{proof}
+
+区画の数が$K\times L$で、すべての区画の確率が正なら、独立のとき$2N\hat I$は（自由度$(K-1)(L-1)$の）尤度比統計量で、カイ2乗分布に近づく（ウィルクスの定理）。期待値の目安は$(K-1)(L-1)/(2N)$（ナット）である。$K=L=8$、$N=100$では$0.245$ナット$=0.353$ビットになり、本当は$0$なのに「3分の1ビット」に見える。偏りの補正や推定の性質には文献がある\cite{paninski2003}。報告された情報量は、標本サイズと区画の取り方と一緒に読む。
+
+% =====================================================
+\section{校正の費用}\label{sec:09-kpr}
+
+\cref{thm:03-kpr}の校正（\cref{fig:03-kpr}）で、誤り率$\eta=\eta_1\eta_2$、$\eta_1=\dfrac{k_{\mathrm{off}}+m}{k_{\mathrm{off}}/f+m}$、$\eta_2=\dfrac{l+k_{\mathrm p}}{l/f+k_{\mathrm p}}$である。この節の$m$は活性化の率で、メチル化の量ではない。$\mathrm C\to\mathrm C^*$が起こるたびにATPを1つ使う。
+
+\begin{meidai}[生成物1個あたりの活性化の回数]\label{prop:09-cost}
+\cref{thm:03-kpr}の(H1)(H2)の下で、正しい基質の生成物1個あたりの、正しい基質の活性化の回数は$N_c=1+l/k_{\mathrm p}$で、
+\begin{equation}\label{eq:09-cost}
+N_c=\frac{\eta_2(1-f)}{\eta_2-f} .
+\end{equation}
+両基質の濃度が等しいとき、活性化の回数の合計は$N_c(1+\eta_1)$である。$\eta_2$を$1$から$f$へ下げると$N_c$は$1$から無限大へ単調に増える。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$\mathrm C^*$は確率$k_{\mathrm p}/(l+k_{\mathrm p})$で生成物になり、残りは捨てられる。生成物1個に要る活性化の回数は幾何分布で平均$(l+k_{\mathrm p})/k_{\mathrm p}=1+l/k_{\mathrm p}$。$y=k_{\mathrm p}/l$とおくと$\eta_2=(1+y)/(1/f+y)$から$y=(\eta_2/f-1)/(1-\eta_2)$で、$1+1/y$を整理して\cref{eq:09-cost}。単調性は$\eta_2(1-f)/(\eta_2-f)=(1-f)\{1+f/(\eta_2-f)\}$から。活性化の頻度は、結合の率$a$が共通で、誤った基質は正しい基質の$\eta_1$倍（$\mathrm C^*$に来る確率の比）だから、生成物1個あたり正しい基質$N_c$回、誤った基質$\eta_1N_c$回。
+\end{proof}
+
+$f=0.01$なら$\eta_2=0.1,\ 0.02,\ 0.0101$で$N_c=1.1,\ 1.98,\ 100$。\cref{ch:03}の値（$l=1$、$k_{\mathrm p}=0.01$）では$\eta_2=0.010099$で$N_c=101$。下限$f$に近づくほど費用が急に増える（\cref{fig:09-cost}）。
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=90mm,height=38mm,xmode=log,xmin=0.0101,xmax=1,ymode=log,ymin=0.9,ymax=100,xlabel={$\eta_2$},ylabel={$N_c$},tick label style={font=\scriptsize},label style={font=\scriptsize}]
+\addplot[very thick,bkblue,domain=0.0101:1,samples=200] {x*(1-0.01)/(x-0.01)};
+\end{axis}
+\end{tikzpicture}
+\caption{分布の図。$f=0.01$の\cref{eq:09-cost}。$\eta_2\to f$で費用が発散する。}\label{fig:09-cost}
+\end{figure}
+
+\textbf{限定。}\quad 「誤りを下げるほど費用が増える」は、$f,k_{\mathrm{off}},m$を固定して$l/k_{\mathrm p}$を動かすときの話である。$m/k_{\mathrm{off}}$を下げると$\eta_1$は下がるのに$N_c$は変わらず、合計$N_c(1+\eta_1)$もむしろ少し減る。その代わり反応が遅くなる。費用・速さ・正確さの3つを一度に見なければならない。PH7第10章のランダウアーの下限（1ビットの消去で熱$k_BT\log2$以上、定理10.14）は、\emph{記憶を消す}操作の下限で、校正の誤り率の式ではない。細胞内のATP1個の自由エネルギー約$20\,k_BT$は$k_BT\log2$の約$29$個分だが、これだけから、校正や感知が下限の近くで働くとは言えない。データと模型が要る。
+
+% =====================================================
+\section{何が測れるか}\label{sec:09-measure}
+
+\textbf{直接測れる}ものは、1匹の菌の泳ぎの追跡\cite{bergbrown1972}、刺激に対する鞭毛の回り方の時間の記録\cite{segall1986}、蛍光で見た1細胞ごとの遺伝子の発現量である。\textbf{模型を通して}得るものは、感度$\chi$、記憶の時間、情報量、散逸である。適応の精度や時間は応答の記録から読めるが、メチル化の流れや1周の駆動は、この章の測定だけからは決まらない。散逸の測定には熱や燃料の消費の別の測定が要る。データからの推定はMB6とPR9が受け持つ。
+
+% =====================================================
+\section{数値実験：乱数で確かめる}\label{sec:09-sim}
+\texttt{verify/sim\_ch09.py}（NumPyの\texttt{default\_rng}、シード$901,902,903$）。実行の前に決めた合否の基準は、「3シードの平均と理論値の差が標準誤差の3倍以内で、かつ標準誤差が理論値の$2\,\%$以下」（(C)だけは理論値の目安との差が$10\,\%$以内）である。
+\begin{center}\small
+\begin{tabular}{L{82mm}rr}
+\toprule
+量 & 理論値 & 3シードの平均 \\
+\midrule
+(A) 記憶のある走化性の$\E s$（$a=1$、$\epsilon=0.1$。密度の積分） & $0.03351$ & $0.03341$（$0.00008$） \\
+(B) はしご模型の$A$（$u=0$） & $0.6667$ & $0.6654$（$0.0001$）：外れ \\
+(B) 同じ量の再実行（新しいシード、本数4倍） & $0.6667$ & $0.6665$（$0.0002$） \\
+(B) はしご模型の$A$（$u=3$） & $0.6667$ & $0.6664$（$0.0004$） \\
+(B) 周回の流れ$J$（$u=3$） & $0.2667$ & $0.2667$（$0.0001$） \\
+(C) 独立な2変数の$\E\hat I$（$8\times8$、$N=1000$。ビット） & $0.0353$ & $0.0359$（$0.00004$） \\
+\bottomrule
+\end{tabular}
+\end{center}
+（括弧内は平均の標準誤差。(B)は$k_R=1$、$k_R^-=0.2$、$k_B=0.6$、$k_B^-=0.2$、$e_m=2$、切り替えの率$1$。初めの$m$は定常の近くから始め、助走を捨てる。）(C)の理論値は漸近の目安なので、差は標本サイズの近似の誤差も含む。(B)の$u=0$の$A$は最初の実行で基準を外れた（3シードがたまたま近く、標準誤差が小さく出た。1本ごとのばらつきから見積もると差は約$2.6$標準誤差）。そこで新しいシード$911,912,913$と4倍の本数を先に決めて1回だけ再実行し、基準を満たした。
+\textbf{失敗する条件}：助走が短いと(B)は初期値に引きずられる。(A)は$\epsilon$が小さいと流れが雑音に埋もれ、標準誤差の基準を満たせない。
+
+% =====================================================
+\section{章末の整理}
+
+\noindent\textbf{数学で短縮できる点}\quad 適応は単調な1次元の常微分方程式、応答の積分は全微分、走化性は有界な区分的決定過程の定常な式の2本、情報は相対エントロピーの非負性である。
+
+\noindent\textbf{物理として新しいところ}\quad 「慣れる」には負の帰還が要る。平衡では、入力が活性にだけ効く限り戻る応答は作れない。はしご模型では、駆動があれば完全に戻せて、散逸は周回の流れに比例する。
+
+\noindent\textbf{次元・単位の確認}\quad $D$は$\mathrm{\mu m^2/s}$、$v_d$は$\mathrm{\mu m/s}$、$\epsilon=\chi vg\tau$は無次元（$\chi$は濃度$^{-1}$、$g$は濃度$/$長さ）。$\tau_a$は秒。$\Delta,e_m,u$は$k_BT$単位で無次元。$J$は$\mathrm{s^{-1}}$、$\sigma$は$\mathrm{J/(K\,s)}$。$I$は単位なし（ビット）。
+
+\noindent\textbf{実験的背景}\quad 走りと向きの変化の観察\cite{bergbrown1972}、時間の比較の応答\cite{segall1986}、適応の頑健さ\cite{alon1999}、飢餓と適応の遅れ\cite{lan2012}、胚の情報量\cite{tkacik2008}。
+
+\noindent\textbf{極限の確認}\quad $g\to0$で$v_d\to0$。$\tau\to0$で$v_d\to0$。$k_B^-\to k_B$で$A\to1$、$J\to0$。$g^2P/\sigma^2\to0$で$I\to0$。$\eta_2\to1$で$N_c\to1$。\cref{prop:09-diff}は$\lambda\to\infty$で$D\to0$。
+
+\begin{warnbox}[誤りやすい点]
+\begin{itemize}
+\item 濃さで反転の率を決めても集まらない。変化（向き）を感じる必要がある。
+\item 「適応にはエネルギーが必ず要る」は言いすぎ。入力が活性にだけ効く模型では要る（\cref{cex:09-spring}）。
+\item 通信路の式$\frac12\log(1+\text{SN比})$は、独立な正規の雑音の上限。雑音が入力による場合は使えない。
+\item 情報量の推定は標本が少ないと上に偏る。
+\end{itemize}
+\end{warnbox}
+
+\begin{summarybox}
+走化性は、変化に応じて向きの反転の率を変える酔歩で、弱い勾配では$v_d\propto g$。受容体のメチル化が活性だけで動けば、定常の活性は入力によらない（完全な適応）。はしご模型では、定常分布があり$k_R>k_R^-$、$k_B>k_B^-$なら$A=(k_R-k_R^-)/\{(k_R-k_R^-)+(k_B-k_B^-)\}$で入力によらず、そのとき駆動は$\Delta>e_m$である。平衡で入力が活性にだけ効くと戻る応答はない。正規の通信路は$\frac12\log(1+g^2P/\sigma^2)$。校正の費用は$N_c=\eta_2(1-f)/(\eta_2-f)$。
+\end{summarybox}
+
+\noindent\textbf{この章の問いへの答え}\quad 慣れられるのは、活性が目標からずれた分だけメチル化がたまって押し戻す帰還があるからである。エネルギーは、入力が受容体の活性にだけ効く限り要る（平衡では戻れない）。ただし、入力が記憶にも直接効くように作れれば平衡でも可能で、大腸菌がどちらかは模型と測定で決まる問題である。
+
+\noindent\textbf{ほかの冊との分担}\quad 化学反応ネットワークの分布はMB2、ヒル関数と制御回路はMB1第6章、データからの推定はMB6とPR9。集団の走化性の偏微分方程式はMB4（予定）。
+
+\noindent\textbf{訳語}：走化性（chemotaxis）、走りとタンブル（run and tumble）、適応（adaptation）、完全な適応（perfect adaptation）、積分制御（integral control）、相互情報量（mutual information）、通信路容量（channel capacity）、動的校正（kinetic proofreading）。
+
+% =====================================================
+\section{演習}\label{sec:09-ex}
+問題文で使う定数は各問に書く。$\exp$と$\log$の値は付表を引く。
+
+\begin{enshu}[\Nan{A}]\label{enshu:09-A1}
+（使う道具：\cref{prop:09-diff,thm:09-drift}。目安$10$分）1次元の2方向の模型で、$v=25\,\mathrm{\mu m/s}$、反転の基準の率$\lambda_0=0.8\,\mathrm{s^{-1}}$、記憶の時間$\tau=2.5\,\mathrm s$、$\epsilon=\chi vg\tau=0.05$で、$(s,r)$は定常とする。拡散係数（勾配のないとき）と、流れの速さの1次の値と相対誤差の上限を求めよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{A}]\label{enshu:09-A2}
+（使う道具：\cref{thm:09-adapt}。目安$10$分）$a=1/(1+e^{u-e_mm})$、$\dd m/\dd t=k_R-k_Ba$で$k_R=0.2$、$k_B=0.5\,\mathrm{s^{-1}}$、$e_m=1.5$とする。定常の活性、定常の近くの適応の時間、$u=2$の定常の$m$を求めよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{A}]\label{enshu:09-A3}
+（使う道具：\cref{thm:09-gauss}。目安$10$分）$Y=X+Z$、$X$と独立な$Z\sim N(0,4)$で、$\Var X\le 60$とする。$I(X;Y)$の上限をビットで求め、そのときの$X$の分布を述べよ。$\Var X$の上限を何倍にすれば、上限が$1$ビット増えるか（近似と厳密の両方）。
+\end{enshu}
+
+\begin{enshu}[\Nan{A}]\label{enshu:09-A4}
+（使う道具：\cref{prop:09-cost}。目安$10$分）$f=0.02$、$k_{\mathrm{off}}=1$、$m=0.01$、$l=1$、$k_{\mathrm p}=0.05$（$\mathrm{s^{-1}}$）の校正で、両基質の濃度は等しい。$\eta_1,\eta_2,\eta,N_c$と活性化の合計の回数を求めよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{B}]\label{enshu:09-B1}
+（使う道具：\cref{prop:09-diff}。目安$20$分）1次元で、タンブルが率$\alpha>0$のポアソン過程で起こり、各タンブルの後の向きは、確率$p\in[0,1)$で直前の向きのまま、確率$1-p$で逆になるとする（独立に）。初めの向きは$\pm1$が$1/2$ずつ。拡散係数を求めよ。新しい向きを$\pm1$から等確率で選ぶ場合はどうか。
+\end{enshu}
+
+\begin{enshu}[\Nan{B}]\label{enshu:09-B2}
+（使う道具：\cref{thm:09-ladder}。目安$20$分）はしご模型で$k_R=2$、$k_R^-=0.5$、$k_B=1.5$、$k_B^-=0.5$（$\mathrm{s^{-1}}$）、$e_m=2$で、定常分布があって$\E\abs m<\infty$とする。$A$、$J$、$\Delta$、$\sigma/k_B$を求め、4つの率を$3$倍にしたときを述べよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{B}]\label{enshu:09-B3}
+（使う道具：\cref{prop:09-fano}。目安$25$分）$X$が$4$個の値に一様で、出力は確率$1-q$で$X$そのもの、確率$q$で「分からない」とする（$X$と独立に）。(1) $I(X;Y)$をビットで求めよ。(2) 「分からない」とき一様に推定するときの誤りの確率$p_e$を求め、$q=0.25$でファノの不等式を確かめよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{B}]\label{enshu:09-B4}
+（使う道具：\cref{cex:09-input}の型。目安$15$分）$\dd m/\dd t=k_R(1+0.2u)-k_Ba$、$k_R=0.1$、$k_B=0.4\,\mathrm{s^{-1}}$で、$a$は$m$の増加関数として$0$から$1$を動く。$u=0,1,2$の定常の活性を求め、完全な適応からのずれ$\abs{a(u)-a(0)}/a(0)$を述べよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{B}]\label{enshu:09-B5}
+（使う道具：\cref{eq:09-opt}の形式的な近似。目安$25$分）濃度$c\in[1,4]$（任意の単位）で、濃度に直した雑音が$\sigma_c(c)=0.01\sqrt c$（$0.01\sqrt c\ll c$）である。(1) 最適な密度$p^*$と$Z_\sigma$、最大の情報量（ビット）を求めよ。(2) 一様な入力のときの近似値との差を求めよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{C}]\label{enshu:09-C1}
+（使う道具：ボルツマン分布の微分。目安$45$分）有限個の状態$(a,z)$の上で$\pi_u\propto\exp\{-H_0(a,z)-uB(a,z)\}$（$B$は状態の実数値関数、エネルギーは$k_BT$単位）とする。(1) $\dd\E_ua/\dd u$を共分散で表せ。(2) $B=a$のとき$\le0$を示せ。(3) 連続の変数の$H=\frac k2(a-z)^2+\frac\kappa2a^2-u(a-z)$（$k,\kappa>0$）の$(a,z)$が正規分布であることを示し、$\Cov(a,a-z)=0$を確かめよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{C}]\label{enshu:09-C2}
+（使う道具：\cref{thm:09-gauss}。目安$45$分）$Y_i=X+Z_i$（$i=1,\dots,n$）で、$X\sim N(0,P)$、$Z_i$は互いにも$X$とも独立な$N(0,\sigma^2)$とする。$I(X;Y_1,\dots,Y_n)$を求め、平均$\bar Y$だけの$I(X;\bar Y)$と等しいことを示せ。$P=\sigma^2$で$n=1,3,15$の値をビットで述べよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{C}]\label{enshu:09-C3}
+（使う道具：定常の連立微分方程式。目安$50$分）$x\in[0,L]$で、速さ$v$、両端で跳ね返る。(1) 反転の率が$\lambda_\pm(x)=\lambda_0\{1\mp b(x)\}$（$\abs b<1$、$b$は連続）のとき、定常の密度$P=p_++p_-$（$C^1$）を求めよ。(2) $\lambda_\pm=\lambda(x)$（向きによらない）のときは一様になることを示せ。(3) (1)で$b$が一定のとき、密度の指数の尺度を$v_d=vb$と$D=v^2/(2\lambda_0)$で書け。
+\end{enshu}
