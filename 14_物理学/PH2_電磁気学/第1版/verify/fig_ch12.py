@@ -61,7 +61,7 @@ def main():
     axs[0].set_xlabel(r"$ck/\omega_{\mathrm{p}}$")
     axs[0].set_ylabel(r"$\omega/\omega_{\mathrm{p}}$")
     axs[0].legend(fontsize=8, loc="upper left")
-    k = ck[1:][ck[1:] >= 0.34]
+    k = ck[1:]
     _, vp, vg = plasma(k)
     axs[1].plot(k, vp, label=r"位相速度 $v_{\mathrm{p}}/c$")
     axs[1].plot(k, vg, label=r"群速度 $v_{\mathrm{g}}/c$")

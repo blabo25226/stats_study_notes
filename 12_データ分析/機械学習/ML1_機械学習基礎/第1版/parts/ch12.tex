@@ -1,0 +1,535 @@
+\setcounter{chapter}{11}
+\chapter{教師なし学習：PCA・混合モデル・\mbox{クラスタリング}}\label{ch:12}
+
+\begin{goalbox}
+\begin{enumerate}
+\item 主成分分析を「少ない次元で元の点を最もよく復元する方法」として定式化し、分散の最大化と同じ答えになることを証明できる。
+\item 確率的主成分分析の尤度を導いて大域的な最大点を求め、列空間が主部分空間になる条件と、決まらない部分を言える。
+\item 混合ガウス分布のEMアルゴリズムの更新式を導き、各段の最大化がいつ解をもつかを判定できる。
+\item $k$-means法が、等方な分散を$0$に近づけたEMの極限であることを、必要な条件とともに証明できる。
+\item クラスタリングや2次元の可視化の結果から、何が読めて何が読めないかを説明できる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad 『現代数理統計学の基礎』第2〜7章の程度の数理統計学（多変量正規分布、最尤法）、M1（微積分・線形代数）第9章（スペクトル分解、特異値分解、エッカート・ヤングの定理）、PR2（測度論的確率論）第3章の条件付き期待値。定理の証明には、この冊のほかの章の結果を使わない。第8・9章（予定）も要らない。
+
+\noindent\textbf{証明なしに使う事実}\quad
+\begin{enumerate}[label=(K\arabic*),leftmargin=*]
+\item エッカート・ヤングの定理（M1 定理9.7）。行列$A$の特異値を$s_1\ge s_2\ge\cdots$とする。階数$k$以下の$B$は$\norm{A-B}_F^2\ge\sum_{i>k}s_i^2$をみたし、大きい方から$k$項で打ち切った$A_k$で等号になる。$1\le k<\operatorname{rank}A$かつ$s_k>s_{k+1}$なら、等号になる$B$は$A_k$だけである。
+\item 密度があるときの条件付き確率の式（PR2 命題3.18）。
+\item 正規分布に従う独立なベクトルの1次式は、多変量正規分布に従う。
+\item 正規混合分布の尤度の性質（ST1-II（高度数理統計学II）命題9.27と定理14.13）。内容は使う所で述べる。
+\end{enumerate}
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{この章の記号}\label{tab:12-symbols}
+\begin{tabular}{L{40mm}L{112mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$x_1,\dots,x_n\in\R^d$ & 観測した点。目的変数はない。$d$は次元、$n$は点の数 \\
+$\bar x$、$\tilde X$、$S$ & 標本平均、行が$(x_i-\bar x)\transp$の$n\times d$行列、$S=\tilde X\transp\tilde X/n$（$n$で割る） \\
+$\lambda_1\ge\dots\ge\lambda_d\ge0$、$u_j$ & $S$の固有値と正規直交な固有ベクトル。$U_q=(u_1,\dots,u_q)$、$\Lambda_q=\mathrm{diag}(\lambda_1,\dots,\lambda_q)$ \\
+$q$、$V$、$P$ & 縮めた後の次元、部分空間、$V$への直交射影の行列 \\
+$z$、$W$、$\mu$、$e$、$\sigma^2$ & 潜在変数（観測しない量）、$d\times q$の負荷の行列、平均、雑音、雑音の分散 \\
+$C$、$\gamma_1\ge\dots\ge\gamma_d$ & モデルの共分散行列$WW\transp+\sigma^2I_d$とその固有値（第11章の$\gamma$とは別） \\
+$K$、$c_i$、$\mu_k$、$\pi_k$、$\Sigma_k$ & まとまりの数、点$i$の番号（第11章の$c_i$とは別）、中心（平均）、混合比、共分散行列 \\
+$\varphi(x;\mu,\Sigma)$ & 多変量正規分布の密度 \\
+$r_{ik}$、$N_k$、$S_k$ & 負担率（第11章の残差$r_i$とは別）、その和、重みつきの共分散行列 \\
+$J$ & $k$-means法の目的関数。2乗距離の\textbf{和}で、$n$で割らない \\
+$\varepsilon$ & \cref{sec:12-limit}で$0$に近づける共通の分散（雑音のベクトルは$e$と書く） \\
+$y_i$、$k$（12.6節） & 点$i$を移した平面の点、近傍の点の数（ほかの節の$k$は組の番号） \\
+$p_{j\mid i}$、$p_{ij}$、$q_{ij}$（12.6節） & t-SNEの元の点と平面の点の近さ（$q_{ij}$は次元$q$と別） \\
+$\mu_{j\mid i}$、$\mu_{ij}$、$\nu_{ij}$（12.6節） & UMAPの元の点と平面の点の重み（$\mu_{j\mid i}$、$\mu_{ij}$は平均や中心の$\mu$と別） \\
+$\sigma_i$、$\rho_i$（12.6節） & 点ごとの幅（$\sigma_i$は雑音の$\sigma$と別で、t-SNEとUMAPで決め方が違う）、UMAPで最も近い点までの距離 \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+この章の量は、断らない限り、\textbf{手元の$n$点を固定して}計算する。「新しい点について平均する」量が出る所では、そう書く。
+
+\section{正解のないまとまりは、本当にあるのか}\label{sec:12-why}
+
+ここまでの章では、説明変数$x$と目的変数$y$の組から、$y$を当てる式を作った。この章には$y$がない。$x$だけから、点の集まりの形を要約する。これを\textbf{教師なし学習}という。統計学の言葉では、$x$の分布の推定や、多変量データの要約にあたる。この章で扱うのは、少ない座標で点を表す\textbf{次元削減}と、点をいくつかの組に分ける\textbf{クラスタリング}（分類先の名前を与えない分類）である。
+
+最初の問いはこうである。\textbf{正解のラベルがないとき、見つかったまとまりは本当にあるのか。}
+
+正方形の上の\textbf{一様分布}から600点を出す。どこにも濃い所と薄い所の区別はない。これに、点を$K$組に分ける$k$-means法（\cref{sec:12-limit}で定義する）をかけると、\cref{fig:12-uniform}のように、指定した$K$個の組ができる。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\linewidth]{第1版/figs/ch12_uniform.pdf}
+\caption{正方形の一様分布から出した600点（どの図も同じ点）を、$k$-means法で$K=2,3,5$組に分けた結果。$\times$は各組の平均。組は、指定した数だけできる。}\label{fig:12-uniform}
+\end{figure}
+
+手法は「分けよ」と言われれば分ける。分かれたことは、まとまりがある証拠ではない。何かを読み取るには、手法が何を最小にしているかを式で知る必要がある。この章は、主成分分析、確率的主成分分析、混合ガウス分布、$k$-means法の順に、目的関数を書いて調べる。
+
+\section{主成分分析：少ない次元で復元する}\label{sec:12-pca}
+
+身長、座高、腕の長さのように互いに強く関係する$d$個の測定値は、実際には1つか2つの量でほぼ決まっていることがある。そこで、点を低い次元の平らな集合に移し、\textbf{元の点からのずれ}がどれだけかを測る。
+
+\begin{teigi}[再構成誤差]\label{def:12-recon}
+点$b\in\R^d$と部分空間$V$の組$A=\{b+v:v\in V\}$を\textbf{アフィン部分空間}という。$P$を$V$への直交射影の行列とする。$x_i$に最も近い$A$の点は$b+P(x_i-b)$である。
+\[
+L(b,V)=\frac1n\sum_{i=1}^n\abs{(I-P)(x_i-b)}^2
+\]
+を\textbf{再構成誤差}という（新しい点ではなく、手元の$n$点についての平均）。
+\end{teigi}
+
+\noindent 平面の中の直線は、原点を通らなくてもアフィン部分空間である。放物線は、滑らかな曲線でもアフィン部分空間ではない。主成分分析が捉えられるのは平らな形だけである。
+
+\begin{teiri}[主成分分析の2つの顔]\label{thm:12-pca}
+(H1) $x_1,\dots,x_n\in\R^d$、(H2) $q$は$1\le q<d$の整数とする。$V$は次元$q$以下の部分空間を動く。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item どの$V$についても、$L(b,V)$は$b=\bar x$で最小になる。
+\item $L(\bar x,V)=\operatorname{tr} S-\operatorname{tr}(PS)$。$v_1,\dots,v_m$を$V$の正規直交基底とすると、$\operatorname{tr}(PS)=\sum_kv_k\transp Sv_k$は、$V$の各方向に射影した座標の分散の和である。
+\item $\min L(b,V)=\lambda_{q+1}+\dots+\lambda_d$であり、$V=\mathrm{span}(u_1,\dots,u_q)$で達する。同じことだが、次元$q$以下の射影$P$にわたる$\operatorname{tr}(PS)$の最大値は$\lambda_1+\dots+\lambda_q$である。
+\item さらに(H3) $\lambda_q>\lambda_{q+1}$なら、最小を与える$V$は$\mathrm{span}(u_1,\dots,u_q)$だけである。
+\end{enumerate}
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+(a) $x_i-b=(x_i-\bar x)+(\bar x-b)$と分け、2乗を開くと、交差する項の和は$\sum_i(x_i-\bar x)=0$より消える。よって
+\[
+L(b,V)=L(\bar x,V)+\abs{(I-P)(\bar x-b)}^2\ge L(\bar x,V).
+\]
+
+(b) $I-P$は対称で$(I-P)^2=I-P$だから、$\abs{(I-P)a}^2=a\transp(I-P)a=\operatorname{tr}\{(I-P)aa\transp\}$。$a=x_i-\bar x$として平均すると$\operatorname{tr}\{(I-P)S\}$になる。$P=\sum_kv_kv_k\transp$を入れれば後半が出る。
+
+(c) $B=\tilde XP$の第$i$行は$\{P(x_i-\bar x)\}\transp$で、$\operatorname{rank}B\le q$である。(b)より$nL(\bar x,V)=\norm{\tilde X-B}_F^2$。$\tilde X$の特異値$s_j$は$s_j^2=n\lambda_j$をみたすから、(K1)より右辺は$n\sum_{j>q}\lambda_j$以上である。特異値分解を$\tilde X=\sum_js_jw_ju_j\transp$（$w_j$は左特異ベクトル）と書くと、$\tilde XU_qU_q\transp=\sum_{j\le q}s_jw_ju_j\transp$は打ち切りそのものなので、$V=\mathrm{span}(u_1,\dots,u_q)$で等号になる。$\operatorname{tr}(PS)$の主張は(b)による。
+
+(d) 最小を与える$V$をとる。(H3)より$\lambda_q>0$なので、$r=\operatorname{rank}\tilde X\ge q$である。$r>q$なら、(H3)より$s_q>s_{q+1}$で、(K1)の一意性から$\tilde XP$は打ち切りに等しい。打ち切りの行の張る空間は$\mathrm{span}(u_1,\dots,u_q)$で、$\tilde XP$の行は$V$に入るから、$V$はこの$q$次元の空間を含み、次元を比べて一致する。$r=q$なら最小値は$0$なので、すべての$x_i-\bar x$が$V$に入る。それらは$\mathrm{span}(u_1,\dots,u_q)$を張るから、同じ結論になる。
+\end{proof}
+
+(b)の等式は三平方の定理である。点の散らばりの合計$\operatorname{tr} S$は、「残る分散」$\operatorname{tr}(PS)$と「失う分」$L$に分かれる。だから、\textbf{復元の誤りを最小にすること}と\textbf{射影した分散を最大にすること}は同じである。分散を最大にする側から固有値問題を導く計算は、既存ノート「主成分分析」にある。$u_j$の方向の座標$u_j\transp(x_i-\bar x)$を第$j$主成分得点、$\mathrm{span}(u_1,\dots,u_q)$を\textbf{主部分空間}という。
+
+(a)は、平均を引くことが便宜ではなく最適化の結果であることを示す。平均を引かずに原点を通る部分空間を当てると、点の集まりが散らばりに比べて原点から遠いとき、第1の方向はほぼ平均の向きになり、散らばりの形を表さない。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=9mm,y=9mm,font=\footnotesize]
+\draw[->] (-3.6,0) -- (3.8,0) node[right]{$x^{(1)}$};
+\draw[->] (0,-2.3) -- (0,2.6) node[above]{$x^{(2)}$};
+\draw[bkblue,thick] (-3.3,-1.905) -- (3.3,1.905) node[right]{$V$};
+\foreach \t/\s in {-2.8/0.35,-1.7/-0.5,-0.6/0.55,0.7/-0.45,1.5/0.5,2.9/-0.45}{
+  \coordinate (p) at ({\t*0.866-\s*0.5},{\t*0.5+\s*0.866});
+  \coordinate (f) at ({\t*0.866},{\t*0.5});
+  \draw[bkred,densely dashed] (p) -- (f);
+  \fill (p) circle (1.8pt);
+  \fill[bkblue] (f) circle (1.4pt);}
+\end{tikzpicture}
+\caption{中心化した点（黒。原点が標本平均にあたる）を、原点を通る直線$V$の上の最も近い点（青）に移す。赤い破線の長さの2乗の平均が再構成誤差で、直線の向きを変えて最小にする。回帰のように縦方向のずれを測るのではない。}\label{fig:12-proj}
+\end{figure}
+
+\begin{hanrei}[(H3)を外す]\label{cex:12-square}
+4点$(\pm1,0)$、$(0,\pm1)$では$\bar x=0$、$S=\frac12I_2$で、$\lambda_1=\lambda_2$である。(H1)と$q=1$の(H2)は成り立つ。原点を通るどの直線でも$L=\operatorname{tr} S-\frac12=\frac12$なので、最小値は(c)のとおりだが、部分空間は無数にある。
+\end{hanrei}
+
+固有値が正確に等しくなくても、近ければ、データを少し変えただけで主成分の向きが大きく変わる。向きに意味を読む前に、固有値の差を見る。
+
+\begin{reidai}[尺度で主成分が変わる]\label{reidai:12-scale}
+$S=\begin{pmatrix}1&1/2\\1/2&1\end{pmatrix}$の第1主成分の向きを求め、第1の変数の単位を変えて値を10倍にした場合と比べよ。
+\end{reidai}
+\begin{kaitou}{reidai:12-scale}
+元の$S$の固有値は$\frac32,\frac12$で、第1の向きは$(1,1)$である。単位を変えると$S'=\begin{pmatrix}100&5\\5&1\end{pmatrix}$になる。固有方程式$\lambda^2-101\lambda+75=0$の大きい根は$(101+\sqrt{9901})/2\approx100.25$。固有ベクトル$(a,b)$は$(100-\lambda)a+5b=0$より$b/a=(\lambda-100)/5\approx0.050$で、ほぼ第1の軸を向く。
+\end{kaitou}
+
+\noindent 再構成誤差は座標の2乗の和なので、単位の取り方に依存する。各変数を標準偏差で割れば（相関行列の主成分分析）、単位の選択には左右されなくなるが、それは「どの変数の1標準偏差も同じ重さ」という選択である。どちらがよいかは目的で決まる。
+
+\subsection*{何次元を残すか、どう計算するか}
+
+\cref{thm:12-pca}の(c)より、次元$q$の再構成誤差は捨てる固有値の和である。全体$\operatorname{tr}S=\sum_j\lambda_j$に対する残す分の割合$\sum_{j\le q}\lambda_j/\operatorname{tr}S$を\textbf{累積寄与率}という。たとえば固有値が$6,4,1.5,0.5$なら、$q=1,2,3$で$\frac12,\frac56,\frac{23}{24}$である。何割あれば足りるかは、定理からは決まらない。累積寄与率は$q$を増やせば下がることがないので、\textbf{手元の点の復元}を基準にする限り、大きい$q$が不利になることはない。$q$を選ぶには、後の作業の成績や、取っておいた点での評価のように、別の基準が要る。
+
+復元に使わなかった方向が「雑音」だという保証もない。分散の小さい方向に、知りたい違いが入っていることがある。たとえば2つの群が、ばらつきの大きい向きと直交する向きにだけ少し離れて並んでいれば、第1主成分に射影すると2群は重なる。主成分分析は群の違いを探す手法ではなく、散らばりを保つ手法である。
+
+計算では、$S$を作らずに$\tilde X$の特異値分解を使うことができる。右特異ベクトルが$u_j$で、$\lambda_j=s_j^2/n$、点$i$の得点は$w_j$の第$i$成分の$s_j$倍である。$S$を作ると条件数が2乗になる（M1 定理9.17の正規方程式と同じ事情）。ソフトウェアによって$n$の代わりに$n-1$で割るので、固有値は$n/(n-1)$倍だけ違うが、固有ベクトルと寄与率は変わらない。
+
+\section{確率的主成分分析}\label{sec:12-ppca}
+
+主成分分析には確率のモデルがなく、尤度も、雑音の大きさも出てこない。そこで、「少数の見えない量$z$が$d$個の測定値を動かし、そこに雑音が乗る」というモデルを立てる\cite{tipping1999}。
+
+\begin{teigi}[確率的主成分分析のモデル]\label{def:12-ppca}
+$1\le q<d$、$W\in\R^{d\times q}$、$\mu\in\R^d$、$\sigma^2>0$とする。$z\sim N(0,I_q)$と$e\sim N(0,\sigma^2I_d)$は独立で、
+\[
+x=Wz+\mu+e
+\]
+とする。$x_1,\dots,x_n$は、この$x$の独立な$n$個の観測とする。$z$は観測しない。
+\end{teigi}
+
+\noindent\textbf{周辺分布から尤度へ}。観測するのは$x$だけだから、$x$の周辺分布を求める。(K3)より$x$は多変量正規分布に従い、平均は$\mu$、共分散は、$z$と$e$の独立性から
+\[
+C=WW\transp+\sigma^2I_d
+\]
+である。$\sigma^2>0$なので$C$は正定値で、密度は$\varphi(x;\mu,C)$である。尤度はその積で、$\sum_i(x_i-\mu)\transp C^{-1}(x_i-\mu)=n\operatorname{tr}(C^{-1}S)+n(\bar x-\mu)\transp C^{-1}(\bar x-\mu)$（交差する項は\cref{thm:12-pca}の(a)と同じく消える）より、対数尤度は
+\begin{equation}\label{eq:12-loglik}
+\ell_n=-\frac n2\Bigl\{d\log(2\pi)+\log\det C+\operatorname{tr}(C^{-1}S)+(\bar x-\mu)\transp C^{-1}(\bar x-\mu)\Bigr\}.
+\end{equation}
+どの$C$についても$\hat\mu=\bar x$がただ1つの最大点である。残るのは、$f(C)=\log\det C+\operatorname{tr}(C^{-1}S)$を、$WW\transp+\sigma^2I_d$の形の$C$の上で最小にすることである。
+
+停留点を求めるだけでは、それが大域的な最小かどうかは分からない。まず、$C$の固有ベクトルの向きを動かしたときの下限を調べる。
+
+\begin{hodai}[トレースの下界]\label{lem:12-trace}
+(H1) $S$は$d$次の対称な半正定値行列で、固有値は$\lambda_1\ge\dots\ge\lambda_d$、(H2) $C$は$d$次の対称な正定値行列で、固有値は$\gamma_1\ge\dots\ge\gamma_d>0$とする。このとき
+\[
+\operatorname{tr}(C^{-1}S)\ge\sum_{k=1}^d\frac{\lambda_k}{\gamma_k}.
+\]
+$v_k$を$C$の正規直交な固有ベクトル（$\gamma_k$の順）、$P_m=\sum_{k\le m}v_kv_k\transp$とすると、等号は、$\gamma_m>\gamma_{m+1}$となるすべての$m<d$で$\operatorname{tr}(P_mS)=\lambda_1+\dots+\lambda_m$のとき、またそのときに限り成り立つ。\ \Shoumei
+\end{hodai}
+\begin{proof}
+(H1)の$S$は、$2d$点$\pm\sqrt{d\lambda_j}\,u_j$の$\bar x=0$の共分散行列だから、\cref{thm:12-pca}を使える。$a_k=v_k\transp Sv_k$、$\beta_k=1/\gamma_k$、$T_m=\sum_{k\le m}\lambda_k$、$A_m=\sum_{k\le m}a_k=\operatorname{tr}(P_mS)$とおく。(H2)より$\operatorname{tr}(C^{-1}S)=\sum_ka_k\beta_k$で、$\beta_k$は増えていく。$a_k=A_k-A_{k-1}$を入れて和を組み替えると
+\[
+\sum_{k=1}^da_k\beta_k=A_d\beta_d-\sum_{m=1}^{d-1}A_m(\beta_{m+1}-\beta_m).
+\]
+$A_d=\operatorname{tr} S=T_d$であり、\cref{thm:12-pca}の(c)より$A_m\le T_m$、また$\beta_{m+1}-\beta_m\ge0$である。よって右辺は$T_d\beta_d-\sum_mT_m(\beta_{m+1}-\beta_m)=\sum_k\lambda_k\beta_k$以上である。等号は、$\beta_{m+1}-\beta_m>0$のすべての$m$で$A_m=T_m$のときに限る。
+\end{proof}
+
+\noindent 言葉にすると、「$C$が大きい方向を、$S$が大きい方向に合わせるのが最もよい」。
+
+\begin{teiri}[確率的主成分分析の最尤推定]\label{thm:12-ppca}
+\cref{def:12-ppca}のモデルで、$\bar\lambda=\frac1{d-q}\sum_{j>q}\lambda_j$（捨てる固有値の平均）とおく。(H1) $\bar\lambda>0$とする。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item 最尤推定値は存在する。$\hat\mu=\bar x$、$\hat\sigma^2=\bar\lambda$、
+\begin{equation}\label{eq:12-What}
+\hat W=U_q(\Lambda_q-\bar\lambda I_q)^{1/2}R\qquad(R\text{は}q\text{次の直交行列})
+\end{equation}
+は最大点で、最大値は$-\frac n2\bigl\{d\log(2\pi)+\sum_{j\le q}\log\lambda_j+(d-q)\log\bar\lambda+d\bigr\}$である。
+\item どの最大点でも$\sigma^2=\bar\lambda$で、$C$の固有値は$\lambda_1,\dots,\lambda_q,\bar\lambda,\dots,\bar\lambda$である。
+\item さらに(H2) $\lambda_q>\lambda_{q+1}$なら、$\lambda_q>\bar\lambda$で、最大点の$W$は\cref{eq:12-What}の形のものですべてである。とくに$\hat W$の列空間は主部分空間$\mathrm{span}(u_1,\dots,u_q)$に一致する。
+\end{enumerate}
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+$C=WW\transp+\sigma^2I$の固有値は、$WW\transp$の階数が$q$以下なので、$j\le q$で$\gamma_j\ge\sigma^2$、$j>q$で$\gamma_j=\sigma^2$である。$\log\det C=\sum_j\log\gamma_j$と\cref{lem:12-trace}より
+\[
+f(C)\ge\sum_{j=1}^dh(\gamma_j,\lambda_j),\qquad h(\gamma,\lambda)=\log\gamma+\frac\lambda\gamma.
+\]
+$\partial h/\partial\gamma=(\gamma-\lambda)/\gamma^2$だから、$\lambda>0$なら$h(\cdot,\lambda)$は$\gamma<\lambda$で減り、$\gamma>\lambda$で増える。$\lambda_j\ge\bar\lambda>0$（$j\le q$）なので、$v=\sigma^2$を固定したとき、$j\le q$の項は、$\gamma_j\ge v$の範囲では$\gamma_j=\max(\lambda_j,v)$でだけ最小になる。そこで
+\[
+g(v)=\sum_{j\le q}h(\max(\lambda_j,v),\lambda_j)+(d-q)\Bigl(\log v+\frac{\bar\lambda}v\Bigr)
+\]
+を$v>0$で最小にする。第1の和の各項は、$v\le\lambda_j$では定数、$v>\lambda_j$では$h(v,\lambda_j)$で、$v=\lambda_j$でも微分係数は$0$でつながる。よって
+\[
+g'(v)=\frac1{v^2}\Bigl\{\sum_{j\le q}\max(v-\lambda_j,0)+(d-q)(v-\bar\lambda)\Bigr\}.
+\]
+$v>\bar\lambda$では正である。$v<\bar\lambda$では$v<\lambda_j$なので第1の和は$0$で、全体は負である。したがって$g$は$v=\bar\lambda$でだけ最小になり、そのとき$\gamma_j=\lambda_j$（$j\le q$）で、下限は$\sum_{j\le q}\log\lambda_j+(d-q)\log\bar\lambda+d$である。
+
+(a) \cref{eq:12-What}の$W$と$\sigma^2=\bar\lambda$では$C=\sum_{j\le q}\lambda_ju_ju_j\transp+\bar\lambda\sum_{j>q}u_ju_j\transp$で、$\log\det C$と$\operatorname{tr}(C^{-1}S)=q+\sum_{j>q}\lambda_j/\bar\lambda=d$から、$f(C)$は下限に等しい。
+
+(b) 最大点では上の不等式がすべて等号だから、$\sigma^2=v=\bar\lambda$、$\gamma_j=\lambda_j$（$j\le q$）である。
+
+(c) $\lambda_q>\lambda_{q+1}\ge\bar\lambda$である。対称行列は$C=\gamma_dI+\sum_{m<d}(\gamma_m-\gamma_{m+1})P_m$と書けるので、$\gamma_m>\gamma_{m+1}$となる$m$の$P_m$が決まればよい。そのような$m$は、(b)の固有値では、$m<q$で$\lambda_m>\lambda_{m+1}$となるものと$m=q$だけで、どれも$\lambda_m>\lambda_{m+1}$をみたす（$m=q$は(H2)）。最大点では\cref{lem:12-trace}の等号から$\operatorname{tr}(P_mS)=T_m$なので、\cref{thm:12-pca}の(d)より$P_m$は$S$の上位$m$個の固有ベクトルへの射影である。ゆえに$C$はただ1つに決まり、$WW\transp=C-\bar\lambda I=U_qDU_q\transp$（$D=\Lambda_q-\bar\lambda I_q$は正定値）となる。$W$の列は$WW\transp$の列空間に入るので$W=U_qB$（$B$は$q$次）と書け、$BB\transp=D$である。$R=D^{-1/2}B$は$RR\transp=I$をみたすから、$W=U_qD^{1/2}R$となる。
+\end{proof}
+
+\noindent\textbf{読み方}。雑音の分散の推定値は、\textbf{捨てた方向の分散の平均}である。残す方向では、$\lambda_j$のうち雑音の分$\bar\lambda$を引いた残りを$z$が説明する。$W$は回転$R$を除いてしか決まらない。$z$と$Rz$が同じ分布だからで、$W$の1本1本の列に意味を読むことは、尤度からは支持されない。
+
+\begin{reidai}\label{reidai:12-ppca}
+$S=\begin{pmatrix}5&3&0\\3&5&0\\0&0&1\end{pmatrix}$、$q=1$の最尤推定値を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:12-ppca}
+固有値は$8,2,1$で、$u_1=(1,1,0)\transp/\sqrt2$。$\hat\sigma^2=\bar\lambda=(2+1)/2=\frac32$。$\hat W=\pm\sqrt{8-3/2}\,u_1=\pm\frac{\sqrt{13}}2(1,1,0)\transp$（$q=1$の回転は符号だけ）。$\hat C$は、左上の$2\times2$が$\begin{pmatrix}4.75&3.25\\3.25&4.75\end{pmatrix}$、$(3,3)$成分が$1.5$で、固有値は$8,1.5,1.5$。$S$の固有値$2,1$は平均にまとめられる。
+\end{kaitou}
+
+\noindent\textbf{仮定を外すと}。(H1)だけを外す例：すべての点が1直線上にある2次元のデータで$q=1$とする。$\lambda_1>0=\lambda_2$で(H2)は成り立つ。直線の向きに$\gamma_1=\lambda_1$、直交する向きに$\gamma_2=\sigma^2$ととると$f=\log\lambda_1+1+\log\sigma^2\to-\infty$（$\sigma^2\downarrow0$）で、尤度はいくらでも大きくなり、最尤推定値はない。(H2)だけを外す例：$S=\mathrm{diag}(3,3,1)$、$q=1$では$\bar\lambda=2>0$で最尤推定値はあるが、$u_1$は$(x^{(1)},x^{(2)})$平面の任意の単位ベクトルでよく、列空間は決まらない（\cref{enshu:12-B4}）。さらに、$\lambda_q=\bar\lambda$となる場合（捨てる固有値がすべて$\lambda_q$に等しい場合）は、$R=I$とした\cref{eq:12-What}では$\lambda_j=\bar\lambda$となる列が$0$になり、どの$R$をとっても$\hat W$の階数は$q$より小さい。$S=I$なら$\hat W=0$である。
+
+\subsection*{潜在変数の推定と、主成分得点との関係}
+
+モデルがあると、観測$x$から見えない量$z$を推定できる。$z$の密度と、$z$を与えた$x$の密度の積は、$z$の関数として
+\[
+\exp\Bigl[-\frac12\Bigl\{\abs z^2+\frac{\abs{x-\mu-Wz}^2}{\sigma^2}\Bigr\}\Bigr]
+\]
+に比例する。$G=W\transp W+\sigma^2I_q$とおいて$z$について平方完成すると、指数は定数を除いて$-\frac1{2\sigma^2}(z-m)\transp G(z-m)$、$m=G^{-1}W\transp(x-\mu)$となる。よって(K2)の式から、$x$を与えた$z$の分布は$N(m,\sigma^2G^{-1})$である。
+
+これに\cref{eq:12-What}の推定値を代入する。$G=R\transp\Lambda_qR$となるので、$z$の条件付き平均から作る$x$の復元は
+\[
+\bar x+\hat Wm=\bar x+\sum_{j\le q}\Bigl(1-\frac{\bar\lambda}{\lambda_j}\Bigr)\{u_j\transp(x-\bar x)\}u_j
+\]
+で、回転$R$は消える。主成分分析の復元（射影）と比べると、各方向の得点が$1-\bar\lambda/\lambda_j$倍に\textbf{縮められる}。雑音の割合が大きい方向ほど強く縮む。第2章の Ridge が特異値の小さい方向を強く縮めたのと同じ形である。$\bar\lambda\to0$なら射影に戻る。射影は再構成誤差を最小にするので、縮めた復元の手元の点での誤差は、射影より小さくはならない。縮めるのは、モデルが正しいときに\textbf{新しい点の}$z$や雑音のない部分を推定するためである。
+
+\subsection*{因子分析との違い}
+
+因子分析（既存ノート「因子分析とクラスター分析」）も$x=Wz+\mu+e$の形だが、雑音の共分散を、成分ごとに違ってよい対角行列$\Psi$にする。この違いで、列空間は主部分空間からずれる。
+
+\begin{rei}[雑音が等方でない場合]\label{ex:12-fa}
+$d=3$、$q=1$で、負荷$w=(1,1,1)\transp$、$\Psi=\mathrm{diag}(3,1,1)$とすると、母共分散は
+\[
+\Sigma=ww\transp+\Psi=\begin{pmatrix}4&1&1\\1&2&1\\1&1&2\end{pmatrix}.
+\]
+$\Sigma(2,1,1)\transp=(10,5,5)\transp$で、固有値は$5,2,1$（残りの固有ベクトルは$(-1,1,1)$と$(0,1,-1)$）である。確率的主成分分析を$S=\Sigma$に当てはめると、列空間は$(2,1,1)$の向きになり、因子の向き$(1,1,1)$ではない。2つの向きの間の角の余弦は$4/\sqrt{18}\approx0.943$（約$19^\circ$）である。雑音の大きい第1の変数の分散を、主成分分析は信号として数えてしまう。
+\end{rei}
+
+\section{混合ガウス分布とEMアルゴリズム}\label{sec:12-mix}
+
+身長の分布が2つの集団の重ね合わせであるように、点が$K$種類の源から出ていて、どの源かは記録されていないとする。点$i$の源の番号$c_i\in\{1,\dots,K\}$を観測しない変数とし、$\Prob(c_i=k)=\pi_k$（$\pi_k\ge0$、$\sum_k\pi_k=1$）、$c_i=k$のもとで$x_i\sim N(\mu_k,\Sigma_k)$（$\Sigma_k$は正定値）、$(c_i,x_i)$は$i$について独立とする。$x_i$の密度は$p(x;\theta)=\sum_k\pi_k\varphi(x;\mu_k,\Sigma_k)$で、尤度は$\prod_ip(x_i;\theta)$である。これが\textbf{混合ガウス分布}で、統計学の有限混合モデル（既存ノート「階層モデルと混合分布」）にあたる。
+
+\subsection*{尤度には最大値がないことがある}
+
+$K\ge2$で、成分ごとに違う共分散を許すと、尤度はいくらでも大きくなる。$\mu_1=x_1$、$\Sigma_1=\tau I$とし、ほかの成分を固定すると、$x_1$の密度は$\tau\downarrow0$で発散し、ほかの点の密度はほかの成分のおかげで正の下限をもつからである。1次元の例の詳しい扱いは ST1-II 命題9.27にある。そこでは、尤度方程式の根の中には一致推定量になる列があることも示されている。実際の計算で求めるのは、このような「内部の」局所最大である。
+
+同じことは、正規分布が1つのときは$S$が正定値なら起こらない（最尤推定値$\bar x,S$がある。M1 例題10.1）。1点に分散を集めると、ほかの点の密度が$0$に落ちるからである。\textbf{共通の}共分散$\Sigma_k=\Sigma$をもつ混合でも、データが$K$枚の平行な超平面に乗り切らない限り、尤度は有界である（\cref{enshu:12-C1}）。$\Sigma$を縮めると、どの中心からも離れる点が残るためである。
+
+\subsection*{更新式の導出}
+
+観測しない$c_i$も分かった場合の対数尤度（\textbf{完全データの対数尤度}）は、$\sum_i\sum_k1\{c_i=k\}\{\log\pi_k+\log\varphi(x_i;\mu_k,\Sigma_k)\}$で、和の対数が現れない。EMアルゴリズム（既存ノート「EMアルゴリズム」）は、現在の母数$\theta$のもとで$1\{c_i=k\}$を条件付き期待値に置き換える。(K2)を、$c_i$の側を個数の測度にして使うと、この値は
+\begin{equation}\label{eq:12-resp}
+r_{ik}=\Prob_\theta(c_i=k\mid x_i)=\frac{\pi_k\varphi(x_i;\mu_k,\Sigma_k)}{\sum_l\pi_l\varphi(x_i;\mu_l,\Sigma_l)}
+\end{equation}
+となる（ベイズの定理の形）。$r_{ik}$を\textbf{負担率}という。これが\textbf{E段階}である。\textbf{M段階}は、$r_{ik}$を固定して
+\[
+Q(\theta')=\sum_{i=1}^n\sum_{k=1}^Kr_{ik}\{\log\pi'_k+\log\varphi(x_i;\mu'_k,\Sigma'_k)\}
+\]
+を$\theta'$について最大にする（$0\cdot\log0=0$と約束する）。この反復で観測データの尤度が減らないことは、同じノートで一般に示されているので、繰り返さない。
+
+この更新は、もとの尤度の式からも見える。$\Sigma_k$を固定して$\sum_i\log p(x_i;\theta)$を$\mu_k$で微分すると$\sum_ir_{ik}\Sigma_k^{-1}(x_i-\mu_k)$になる。$0$と置けば$\mu_k=\sum_ir_{ik}x_i/N_k$で、重みつきの平均の形である。ただし右辺の$r_{ik}$も$\mu_k$に依存するので、これは解の公式ではなく、解がみたすべき式である。EMは、右辺の$r_{ik}$を今の値で計算して左辺を更新する反復になっている。止まった点は尤度方程式をみたすが、それが最大点かどうか、どの局所最大かは、初期値による。
+
+\begin{teiri}[M段階]\label{thm:12-mstep}
+$N_k=\sum_ir_{ik}$とおく。(H1) $r_{ik}\ge0$、$\sum_kr_{ik}=1$、(H2) すべての$k$で$N_k>0$とする。$m_k=\sum_ir_{ik}x_i/N_k$、$S_k=\sum_ir_{ik}(x_i-m_k)(x_i-m_k)\transp/N_k$とおく。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item さらに(H3) すべての$S_k$が正定値なら、$Q$の最大点は$\pi_k=N_k/n$、$\mu_k=m_k$、$\Sigma_k=S_k$のただ1つである。
+\item ある$S_k$が正定値でなければ、$Q$は上に有界でない。
+\end{enumerate}
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+$Q$は、混合比の項$\sum_kN_k\log\pi'_k$と、成分ごとの項に分かれる。混合比：$\pi^*_k=N_k/n$とおくと、(H1)より$\sum_kN_k=n$で$\sum_k\pi^*_k=1$。(H2)より$\pi^*_k>0$なので、$\pi'_k=0$なら$Q=-\infty$である。$\pi'_k>0$では$\log t\le t-1$（等号は$t=1$だけ）より
+\[
+\sum_kN_k\log\frac{\pi'_k}{\pi^*_k}\le\sum_kN_k\Bigl(\frac{\pi'_k}{\pi^*_k}-1\Bigr)=n\sum_k\pi'_k-n=0.
+\]
+等号は$\pi'=\pi^*$に限る。
+
+第$k$成分：\cref{thm:12-pca}の(a)と同じ分解を重み$r_{ik}$で行うと、定数を除いて
+\begin{equation}\label{eq:12-Qk}
+-\frac{N_k}2\Bigl\{\log\det\Sigma'_k+\operatorname{tr}(\Sigma_k'^{-1}S_k)+(m_k-\mu'_k)\transp\Sigma_k'^{-1}(m_k-\mu'_k)\Bigr\}.
+\end{equation}
+どの$\Sigma'_k$でも、$\mu'_k=m_k$がただ1つの最大点である。(a)：$B=S_k^{1/2}\Sigma_k'^{-1}S_k^{1/2}$は正定値で、その固有値を$b_j$とすると
+\[
+-\log\det\Sigma'_k-\operatorname{tr}(\Sigma_k'^{-1}S_k)=\sum_j(\log b_j-b_j)-\log\det S_k\le-d-\log\det S_k.
+\]
+ここで(H3)を使った。等号は全部の$b_j=1$、すなわち$B=I$、$\Sigma'_k=S_k$に限る。(b)：$\mu'_k=m_k$、$\Sigma'_k=S_k+\tau I$とする。$S_k(S_k+\tau I)^{-1}$の固有値は$1$以下なので跡は$d$以下で、$\det(S_k+\tau I)\to0$（$\tau\downarrow0$）だから、\cref{eq:12-Qk}は$\infty$に発散する。
+\end{proof}
+
+有限の母数から\cref{eq:12-resp}で作った$r_{ik}$は、$\pi_k>0$ならすべて正である。このとき、データのアフィンな広がりが$\R^d$全体（$\operatorname{rank}\tilde X=d$）なら、(H2)と(H3)は自動的に成り立つ（$v\transp S_kv=0$なら、すべての$i$で$v\transp x_i=v\transp m_k$になる）。ただし、反復が進むと負担率が$0$と$1$に近づき、$S_k$が潰れていくことはある。そのため実装では、$\Sigma_k$に下限を設けるなどする。これは尤度の最大化とは別の選択である。
+
+(H2)だけが壊れると（例：第2成分の負担率がすべて$0$で、第1成分の$S_1$は正定値）、$Q$は$\mu_2,\Sigma_2$によらず、最大点は1つに決まらない。(H3)が壊れる例は、成分の負担率が1点に集中した場合で、(b)のとおり最大点はない。
+
+\subsection*{混合モデルで決まらないもの}
+
+番号$1,\dots,K$を付け替えても$p(x;\theta)$は変わらない。母数は高々この\textbf{ラベルの入れ替え}を除いてしか決まらず、「第1成分の平均」という量には、番号の付け方を別に定めないと意味がない。成分が重なる（$\mu_1=\mu_2$、$\Sigma_1=\Sigma_2$）と$\pi_1,\pi_2$の配分も決まらず、$\pi_k=0$では$\mu_k,\Sigma_k$が決まらない。
+
+このため、「成分は1つか2つか」の尤度比検定に、母数の数の差を自由度とするカイ二乗近似は使えない。帰無仮説が、母数空間の端（$\pi_2=0$）や、母数が特定できない所（2つの平均が等しい）にあるからである。ST1-II 定理14.13は、標本が$N(0,1)$で、モデルが$(1-p)\varphi(x)+p\,\varphi(x-\gamma)$（$\gamma$に制限なし）なら、尤度比統計量はどんな定数$c$も超える確率が$1$に近づくことを示している。このときは、固定した棄却点では有意水準が保てない。
+
+\section{$k$-means法：分散を$0$に近づけた極限}\label{sec:12-limit}
+
+\begin{teigi}[$k$-means法]\label{def:12-kmeans}
+中心$\mu_1,\dots,\mu_K$と割り当て$c_1,\dots,c_n$について$J(c,\mu)=\sum_i\abs{x_i-\mu_{c_i}}^2$を小さくする。\textbf{ロイド法}\cite{lloyd1982}は、(1)各点を最も近い中心に割り当てる、(2)各中心を割り当てられた点の平均にする、を繰り返す。距離が同じ中心が複数ある点の扱いと、点がなくなった組の扱いは、別に決める。
+\end{teigi}
+
+\noindent どちらの段も$J$を増やさないこと、有限回で止まることは、既存ノート「因子分析とクラスター分析」にある（ウォード法の計算もそこにある）。
+
+割り当ての境目を調べる。2つの中心$\mu_k,\mu_l$から同じ距離の点は
+\[
+\abs{x-\mu_k}^2=\abs{x-\mu_l}^2\iff2(\mu_l-\mu_k)\transp x=\abs{\mu_l}^2-\abs{\mu_k}^2
+\]
+をみたすから、超平面である。したがって各組は、超平面で区切られた凸な領域に入る。同心円の形の2群や、直線で分けられないほど互いに入り組んだ三日月の形の2群は、$K=2$の$k$-means法では分けられない。共分散が成分ごとに違う混合ガウス分布では、境目は2次曲面になる（第4章の2次判別と同じ形）。
+
+\begin{reidai}[ロイド法を手で追う]\label{reidai:12-lloyd}
+1次元の5点$0,1,3,4,10$に、$K=2$、初期中心$(0,1)$でロイド法を行え。
+\end{reidai}
+\begin{kaitou}{reidai:12-lloyd}
+割り当てと中心、その中心での$J$は次のように進む。
+\begin{center}\small
+\begin{tabular}{cccc}
+\toprule
+回 & 組 & 中心 & $J$ \\
+\midrule
+1 & $\{0\}$、$\{1,3,4,10\}$ & $0$、$4.5$ & $45$ \\
+2 & $\{0,1\}$、$\{3,4,10\}$ & $\frac12$、$\frac{17}3$ & $\frac{175}6$ \\
+3 & $\{0,1,3\}$、$\{4,10\}$ & $\frac43$、$7$ & $\frac{68}3$ \\
+4 & $\{0,1,3,4\}$、$\{10\}$ & $2$、$10$ & $10$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+4回目の中心で割り当て直しても変わらないので止まる。$J$は毎回下がる。最後には、離れた1点が1つの組になった。2乗距離を使うので、遠い点の影響は大きい。これを「外れ値の組」と読むか、除くべきでない少数の集団と読むかは、点が何であるかで決まり、目的関数からは決まらない。
+\end{kaitou}
+
+混合ガウス分布との関係を見る。すべての成分の共分散を$\varepsilon I_d$に固定し、$\pi_k,\mu_k$だけを更新するEMを考える。\cref{eq:12-resp}は
+\[
+r_{ik}(\varepsilon)=\frac{\pi_ke^{-a_{ik}/(2\varepsilon)}}{\sum_l\pi_le^{-a_{il}/(2\varepsilon)}},\qquad a_{ik}=\abs{x_i-\mu_k}^2
+\]
+となる。M段階は、\cref{thm:12-mstep}の証明の混合比の部分と\cref{eq:12-Qk}の$\mu'_k=m_k$で、$N_k>0$なら$\pi_k'=N_k/n$、$\mu'_k=m_k$である。
+
+\begin{teiri}[EMの極限は$k$-means法]\label{thm:12-limit}
+(H1) すべての$k$で$\pi_k>0$、(H2) どの点$x_i$にも、最も近い中心がただ1つある（それを$c_i$とする）、(H3) どの組$\{i:c_i=k\}$も空でない（点の数を$n_k$とする）とする。$\varepsilon\downarrow0$で次が成り立つ。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $r_{ik}(\varepsilon)\to1\{k=c_i\}$。
+\item EMの1回の更新は、$\mu'_k(\varepsilon)\to$（組$k$の点の平均）、$\pi'_k(\varepsilon)\to n_k/n$。中心の極限は、ロイド法の1回の更新である。
+\item 初期値$(\pi,\mu)$を固定する。ロイド法の最初の$T$回の割り当てのすべてで(H2)、(H3)が成り立つなら、EMの$t$回目（$t\le T$）の中心は、ロイド法の$t$回目の中心に収束する。
+\end{enumerate}
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+(a) $k\ne c_i$では、(H1)より比がとれて$r_{ik}/r_{ic_i}=(\pi_k/\pi_{c_i})e^{-(a_{ik}-a_{ic_i})/(2\varepsilon)}$。(H2)より指数の中の差は正だから$0$に収束する。$r_{ik}$の和は$1$なので主張が出る。
+
+(b) (a)より$N_k(\varepsilon)\to n_k$で、(H3)より$n_k>0$だから、割り算の形のまま極限がとれる。
+
+(c) $t$についての帰納法。$t$回目の母数が$\pi^t_k(\varepsilon)\to\pi^t_k>0$、$\mu^t_k(\varepsilon)\to\mu^t_k$（ロイド法の中心）とする（$t=0$は固定値、(b)より$\pi^t_k=n_k/n>0$）。極限の中心で、(H2)の差の最小値$\delta>0$がある。小さい$\varepsilon$では差は$\delta/2$以上で、$\pi^t_k(\varepsilon)/\pi^t_l(\varepsilon)$は有界だから、$c_i$以外の比は$e^{-\delta/(4\varepsilon)}$の定数倍で抑えられる。(a)、(b)の議論で$t+1$回目に進む。
+\end{proof}
+
+$k$-means法は「どの組も同じ大きさの球形」という模型の硬い版と読める。ただし、これは\textbf{更新の手順の}極限で、混合ガウス分布の尤度の最大点が$k$-meansの解に近づくという主張は、ここでは証明していない。
+
+\noindent\textbf{3つの仮定を1つずつ外す}。
+\begin{itemize}
+\item (H2)：点$\{-1,0,1\}$、中心$(-1,1)$、$\pi=(\frac12,\frac12)$。点$0$は両方の中心から同じ距離で、すべての$\varepsilon$で$r=(\frac12,\frac12)$となり、$0$と$1$にならない。更新後の中心は$(-\frac23,\frac23)$に近づく。点$0$を番号の小さい組に入れるロイド法なら$(-\frac12,1)$である。
+\item (H1)：点$\{0,1\}$、中心$(0,1)$、$\pi=(1,0)$。$r_{i2}=0$なので、点$1$は、中心が最も近い第2の組に入らず、$\mu'_2$は定まらない。
+\item (H3)：点$\{0,1\}$、中心$(0.5,3)$、$\pi=(\frac12,\frac12)$。第2の組は空になる。それでも$\varepsilon>0$では$N_2>0$で、$r_{i2}$は$e^{-(a_{i2}-a_{i1})/(2\varepsilon)}$程度である。指数の差は点$0$で$8.75$、点$1$で$3.75$だから、$\mu_2'\to1$になる。「空の組の中心は動かさない」という扱いを選んだロイド法とは違う。
+\end{itemize}
+
+\subsection*{$k$-means法が返すもの}
+
+\begin{meidai}[最適解はいつも$K$組]\label{prop:12-nonempty}
+(H1) 互いに異なる点が$K$個以上あるとする。このとき、$J$を最小にする割り当てと中心では、$K$個の組がすべて空でない。\ \Shoumei
+\end{meidai}
+\begin{proof}
+割り当ては有限個なので最小はある。最小で空の組があるとする。空でない組は$K$未満だから、(H1)より、ある組は異なる点を含み、その中に組の中心と一致しない点がある。この点を空の組に移し、中心をその点にすると、その点の項は正から$0$になり、ほかの項は増えない。最小であることに反する。
+\end{proof}
+
+点がすべて同じなら（(H1)を外すと）、空の組があっても$J=0$で最小である。命題は、一様分布のように中身にまとまりがなくても$K$組が返ることを述べている。同じ議論で、互いに異なる点が$K$より多い間は、最小値は$K$を増やすと必ず下がる。
+
+区間$(0,1)$の一様分布（ここは新しい1点についての平均）では、最適な$K$個の中心は区間を等分し、群内の分散は$1/(12K^2)$になる（\cref{enshu:12-B1}）。全分散$1/12$に対する比は$1/K^2$で、$K=2$とするだけで分散の$75\%$が「説明」される。説明された割合が大きいことは、まとまりの証拠にならない。
+
+ロイド法は、最適解に着くとは限らない。
+
+\begin{rei}[局所解に止まる4点]\label{ex:12-local}
+4点$(0,0),(2,0),(0,1),(2,1)$、$K=2$で、初期中心を$(1,0),(1,1)$とする。下の2点と上の2点に分かれ、中心は動かない。$J=4$である。左の2点と右の2点に分ければ$J=1$である（\cref{fig:12-local}。$J=1$が最小であることは\cref{enshu:12-C3}）。横の長さを$a>1$にすると2つの$J$は$a^2$と$1$で、差はいくらでも大きくなる。
+\end{rei}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=14mm,y=14mm,font=\footnotesize]
+\foreach \dx in {0,4.2}{
+  \foreach \p in {(0,0),(2,0),(0,1),(2,1)}{\fill[shift={(\dx,0)}] \p circle (2.2pt);}}
+\draw[bkred,thick,rounded corners=6pt] (-0.25,-0.22) rectangle (2.25,0.22);
+\draw[bkred,thick,rounded corners=6pt] (-0.25,0.78) rectangle (2.25,1.22);
+\node[bkred] at (1,0){$\times$}; \node[bkred] at (1,1){$\times$};
+\node at (1,-0.55){止まる解 $J=4$};
+\draw[bkblue,thick,rounded corners=6pt] (3.95,-0.25) rectangle (4.45,1.25);
+\draw[bkblue,thick,rounded corners=6pt] (5.95,-0.25) rectangle (6.45,1.25);
+\node[bkblue] at (4.2,0.5){$\times$}; \node[bkblue] at (6.2,0.5){$\times$};
+\node at (5.2,-0.55){最適解 $J=1$};
+\end{tikzpicture}
+\caption{同じ4点に対する、ロイド法の2つの停止点。$\times$が中心。}\label{fig:12-local}
+\end{figure}
+
+\subsection*{クラスタの数をどう選ぶか}
+
+$J$の最小値は$K$とともに下がるので、$J$だけでは$K$を選べない。先に「何をよいとするか」を決める。密度の推定が目的なら、取っておいた新しい点の対数尤度（第6章）で比べられる。情報量規準 BIC（既存ノート「AIC\_BIC」）もよく使われるが、その導出の正則条件は、成分が余る所では成り立たない。圧縮が目的なら、許せる再構成誤差で決める。後の作業（層別した解析など）に使うなら、その作業の成績で決め、同じデータで選んで評価した値をそのまま報告しない。分け方の安定性（データを取り直しても同じ組になるか）も調べるとよいが、安定であることは、まとまりの存在を保証しない。区間の一様分布では、まとまりがないのに、最適な分け方は等分の1通りに定まる。
+
+\section{2次元の図：t-SNEとUMAP}\label{sec:12-tsne}
+
+高次元の点を平面に描くとき、主成分分析は平らな面への射影しかできない。\textbf{t-SNE}\cite{maaten2008}と\textbf{UMAP}\cite{mcinnes2018}は、「近い点の関係」を保つように、平面の点$y_1,\dots,y_n$を数値最適化で配置する。
+
+t-SNEは、まず元の点について、点$i$から見た点$j$の近さ
+\[
+p_{j\mid i}=\frac{\exp(-\abs{x_i-x_j}^2/2\sigma_i^2)}{\sum_{k\ne i}\exp(-\abs{x_i-x_k}^2/2\sigma_i^2)},\qquad p_{ij}=\frac{p_{j\mid i}+p_{i\mid j}}{2n}
+\]
+を作る。幅$\sigma_i$は、分布$p_{\cdot\mid i}$の実質的な近傍の数（エントロピー$H$から決まる$2^H$、\textbf{perplexity}）が指定の値になるように、点ごとに選ぶ。平面では、裾の重い形$q_{ij}\propto(1+\abs{y_i-y_j}^2)^{-1}$（$i\ne j$で和が$1$）を使い、$\sum_{i\ne j}p_{ij}\log(p_{ij}/q_{ij})$を$y$について最小にする。この目的関数は凸でなく、結果は初期値と調整値に依存する。
+
+平面で裾の重い形を使うのには理由がある。高次元では、1点のまわりの「ほどほどに近い」点の置き場所が、平面よりずっと多い。同じ形の近さで合わせようとすると、それらが中央に詰め込まれる。裾を重くすると、ほどほどに似た点を図の上で大きく離して置いても、罰が小さい\cite{maaten2008}。つまり、図の上の距離は、初めから元の距離に比例させるようには作られていない。また、$p_{ij}$は距離を全体で定数倍しても変わらない（$\sigma_i$が同じ倍率で変わる）ので、図はデータの全体の尺度の情報ももたない。
+
+UMAPは、点$i$に近い$k$点$j$について、$\mu_{j\mid i}=\exp\{-\max(0,\abs{x_i-x_j}-\rho_i)/\sigma_i\}$（$\rho_i$は最も近い点までの距離。$x_i$に重なる点は除く）を作る。幅$\sigma_i$は、この$k$点にわたる$\mu_{j\mid i}$の和が$\log_2k$になるように点ごとに選び（この$k$点のうち距離が$\rho_i$以下のものが$\log_2k$個より少なければ、そのような$\sigma_i>0$はただ1つある）、近傍の外の$j$では$\mu_{j\mid i}=0$とする。次に$\mu_{ij}=\mu_{j\mid i}+\mu_{i\mid j}-\mu_{j\mid i}\mu_{i\mid j}$と対称にする。平面の側は$\nu_{ij}=(1+a\abs{y_i-y_j}^{2b})^{-1}$（$a,b$は調整値）で、交差エントロピー$\sum\{\mu_{ij}\log\frac{\mu_{ij}}{\nu_{ij}}+(1-\mu_{ij})\log\frac{1-\mu_{ij}}{1-\nu_{ij}}\}$を小さくする。
+
+どちらも、\textbf{点ごとの幅$\sigma_i$で距離を割ってから}近さにする。密な所では幅が狭く、まばらな所では広くなるので、まとまりの\textbf{大きさ}の情報は入力の段階でほとんど失われる。また、十分に離れた点の$p_{j\mid i}$はほぼ$0$で、「どれだけ遠いか」はほとんど残らない。したがって、図の上のまとまりの大きさや、まとまりの間の距離を、元の量として読むことはできない。t-SNEについては、この点と、雑音だけのデータにもまとまりらしい形が出ることが、人工のデータで示されている\cite{wattenberg2016}。UMAPの論文も、近傍の数が小さいと標本の雑音を構造のように描くことと、埋め込みの座標軸には意味がないことを述べている。
+
+実験で確かめる。$\R^{10}$の2群（各50点）を、標準偏差$1$と$5$、中心の間の距離$D=50$と$250$で作り、perplexity 15で自作のt-SNEにかけた（\cref{fig:12-tsne}、乱数の組5つ）。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.95\linewidth]{第1版/figs/ch12_tsne.pdf}
+\caption{左：$D=50$の元の点の最初の2座標（丸が標準偏差1、三角が標準偏差5の群）。中と右：$D=50$と$D=250$のt-SNEの図。}\label{fig:12-tsne}
+\end{figure}
+
+図の上で、2群の半径（群の中心からの2乗距離の平均の平方根）の比は、データでは約$5$なのに、平均$0.995$（標準誤差は$0.01$以下）だった。「中心の距離÷小さい群の半径」は、データでは$D$を5倍にすると5倍になるが、図の上の$D=250$と$D=50$の比は平均$0.99$（標準誤差$0.01$）だった。この基準（半径の比が$2.5$未満、距離の比が$2$未満）は実行の前に決め、すべての組で満たした。これは1つの模型と1組の調整値の観察で、t-SNEがいつもこうなるという証明ではない。UMAPの実験はしていない。
+
+\section{数値で確かめる}\label{sec:12-sim}
+
+計算は \texttt{verify/sim\_ch12.py} にある。合否の基準は実行の前に固定し、すべて満たした。
+\begin{itemize}
+\item 確率的主成分分析（$d=5$、$q=2$、$n=200$、3組の標本）：\cref{thm:12-ppca}の閉じた解と、EM、準ニュートン法による数値最適化を比べた。1点あたりの対数尤度の差は$10^{-13}$以下、$\hat\sigma^2$の相対差と列空間への射影の差は$10^{-7}$程度以下だった。固有値が重なる$S=\mathrm{diag}(3,3,1)$では、EMの初期値ごとに列空間が違い、対数尤度は一致した。
+\item \cref{thm:12-limit}（$n=60$、$K=3$、3組）：負担率と$0$・$1$の割り当ての差は、すべての$\varepsilon$で、上界$(K\max\pi_k/\min\pi_k)e^{-\delta/(2\varepsilon)}$以下だった（$\delta$は、2番目に近い中心と最も近い中心の2乗距離の差の、点にわたる最小値）。$\delta=0.30$の組では$\varepsilon=0.01$で差が約$10^{-6}$になったが、$\delta=0.0033$の組では$\varepsilon=0.001$でもまだ$0.22$だった。極限に近いとみなせる$\varepsilon$は、境目に近い点で決まる。
+\item 区間の一様分布（20万点、3組）：群内平方和と全平方和の比は、$K=2,3,4$で$0.249,0.111,0.062$で、$1/K^2$との差は$0.001$未満だった（合否の基準は差が$0.005$以下）。比の平均の標準誤差（3組）は$2\times10^{-4}$未満だった。
+\end{itemize}
+
+\begin{warnbox}
+\begin{itemize}
+\item $K$個の組が返ったことを、$K$種類の集団がある証拠にしない。
+\item 成分ごとの共分散を許す混合ガウス分布（$K\ge2$）の「尤度の最大化」には、解がない。報告するのは、制約や初期値を決めた局所解である。
+\item t-SNEやUMAPの図で、まとまりの大きさと間の距離を比べない。
+\item 医療のデータ（架空の例：検査値で患者を3組に分ける）で得た組は、仮説を立てる材料であり、診断の区分や治療の根拠として扱うには別の検証が要る。
+\end{itemize}
+\end{warnbox}
+
+\section{章末まとめ}
+\begin{summarybox}
+\begin{itemize}
+\item 再構成誤差を最小にするアフィン部分空間は、平均を通り主部分空間の向きをもつ。$\lambda_q>\lambda_{q+1}$なら向きはただ1つである。
+\item 確率的主成分分析は、捨てる固有値の平均$\bar\lambda$が正なら最尤推定値をもち、$\hat\sigma^2=\bar\lambda$。$\lambda_q>\lambda_{q+1}$なら$\hat W$の列空間は主部分空間で、$\hat W$は回転を除いて決まる。雑音の分散が成分ごとに違えば、列空間はずれることがある。
+\item 混合ガウス分布のM段階は、すべての$N_k>0$で重みつき共分散が正定値なら閉じた形の解をもつ。成分ごとの共分散を許す混合（$K\ge2$）の尤度は有界でない。
+\item 共分散$\varepsilon I$のEMは、混合比が正、最も近い中心がただ1つ、空の組がない、の条件で、$\varepsilon\downarrow0$で$k$-means法の更新になる。
+\item $k$-means法の最適解は、異なる点が$K$個以上あれば$K$組すべてを使う。ロイド法は最適解でない所に止まることがある。
+\item t-SNE・UMAPは局所の近さを描く。大きさと遠い距離は量として読めない。
+\end{itemize}
+\end{summarybox}
+
+\noindent\textbf{訳語}：教師なし学習（unsupervised learning）、次元削減（dimension reduction）、再構成誤差（reconstruction error）、主部分空間（principal subspace）、確率的主成分分析（probabilistic PCA）、潜在変数（latent variable）、混合ガウス分布（Gaussian mixture）、負担率（responsibility）、完全データ（complete data）。t-SNE、UMAP、perplexity は原綴で書く。
+
+\begin{linkbox}
+\textbf{この冊}：クラスタの数の評価には第6章の考え方を使う。\textbf{既存のノート}：「主成分分析」（分散の最大化）、「因子分析とクラスター分析」（因子分析、ウォード法、$k$-means法の単調性）、「EMアルゴリズム」（尤度の単調性）、「階層モデルと混合分布」。\textbf{ほかの冊}：M1 第9章の特異値分解の応用として予告された次元削減が\cref{thm:12-pca}である。ST1-II 第9章と第14章は混合分布の漸近論を扱う。潜在変数モデルの続きは ML2 第7章（予定）。\textbf{文献}：確率的主成分分析は\cite{tipping1999}（2.2節と3.2節を読んだ）、EM は\cite{dempster1977}（書誌のみ確認）、ロイド法は\cite{lloyd1982}（書誌のみ確認）、t-SNE は\cite{maaten2008}（目的関数の節を読んだ）、UMAP は\cite{mcinnes2018}（arXiv 版の近傍グラフの作り方、目的関数、限界の節を読んだ）、t-SNE の図の読み方は\cite{wattenberg2016}（該当箇所を読んだ）。$k$-means と主成分の関係は\cite{ding2004}、教科書では\cite{bishop2006}と\cite{hastie2009}が全体を扱う（書誌のみ確認）。
+\end{linkbox}
+
+\section{演習}\label{sec:12-ex}
+
+\begin{enshu}\label{enshu:12-A1}\Nan{A}（目安10分。道具：\cref{thm:12-pca}）\quad
+4点$(7,5),(1,-1),(5,1),(3,3)$の標本平均と$S$（$n$で割る）を求め、次元$1$の再構成誤差が最小の直線を示せ。最小値を、固有値からと、各点の直線までの距離からの2通りで求めよ。同じ向きで原点を通る直線の再構成誤差も求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:12-A2}\Nan{A}（目安10分。道具：\cref{thm:12-mstep}）\quad
+1次元の4点$0,1,3,4$と、2成分の混合で、第1成分の負担率が順に$0.9,0.8,0.2,0.1$（第2成分は$1$から引いた値）のとき、M段階の$\pi_k,\mu_k,\sigma_k^2$を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:12-A3}\Nan{A}（目安8分。道具：\cref{thm:12-ppca}）\quad
+$d=4$、$S=\mathrm{diag}(6,4,1.5,0.5)$、$q=2$の確率的主成分分析について、$\hat\sigma^2$、$\hat W$（1つ）、$\hat C$を求め、1点あたりの対数尤度の最大値を書け（$\log$の値は残してよい）。
+\end{enshu}
+
+\begin{enshu}\label{enshu:12-B1}\Nan{B}（目安25分。道具：\cref{def:12-kmeans}、凸不等式）\quad
+$X$を$(0,1)$の一様分布に従う確率変数とする。$K$個の実数$m_1,\dots,m_K$について$g(m)=\E\min_k(X-m_k)^2$を考える。(1) $g$の最小値が$1/(12K^2)$であることと、最小を与える中心を示せ。(2) $K=2$のとき、$g$の最小値の$\Var(X)$に対する比を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:12-B2}\Nan{B}（目安20分。道具：\cref{sec:12-limit}の混合の密度）\quad
+次の密度を考える（$\pi_k\ge0$、$\sum_k\pi_k=1$）。
+\[
+p_\varepsilon(x)=\sum_{k=1}^K\pi_k(2\pi\varepsilon)^{-d/2}\exp\{-\abs{x-\mu_k}^2/(2\varepsilon)\}
+\](1) $\varepsilon\downarrow0$で$-2\varepsilon\log p_\varepsilon(x)$の極限を求めよ。(2) すべての$\pi_k$が正のとき、$-2\varepsilon\sum_i\log p_\varepsilon(x_i)$の極限を、$k$-means法の目的関数で表せ。(3) ある$\pi_k$が$0$のときは何が変わるか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:12-B3}\Nan{B}（目安20分。道具：\cref{thm:12-pca}）\quad
+2変数の共分散行列が$\begin{pmatrix}1&\rho\\\rho&1\end{pmatrix}$（$0<\rho<1$）とする。第1の変数を$a>1$倍した後の第1主成分の向き$(\cos\theta,\sin\theta)$（$0<\theta<\pi/2$）について、$\tan2\theta$を$a,\rho$で表し、$a\to\infty$の極限を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:12-B4}\Nan{B}（目安20分。道具：\cref{thm:12-ppca}）\quad
+$S=\mathrm{diag}(3,3,1)$、$q=1$の確率的主成分分析の最尤推定値の全体を求め、$\hat C=\hat W\hat W\transp+\hat\sigma^2I$が1つに決まるかどうかを答えよ。$S=I_3$の場合はどうか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:12-B5}\Nan{B}（目安25分。道具：\cref{thm:12-ppca}、固有値の計算）\quad
+$d=2$で、$x=wz+e$、$z\sim N(0,1)$と$e\sim N(0,\Psi)$は独立、$w=(1,1)\transp$、$\Psi=\mathrm{diag}(3,1)$とする。(1) $\Sigma=\Var(x)$を$S$とみなして$q=1$の確率的主成分分析を当てはめたときの$\hat\sigma^2$と、$\hat w$の向きの傾き（第2成分÷第1成分）を求めよ。(2) 同じ$\Sigma$を与える、$w'\ne\pm w$である$w'$と対角で正の$\Psi'$があることを示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:12-C1}\Nan{C}（目安60分。道具：\cref{thm:12-mstep}の証明の不等式）\quad
+点$x_1,\dots,x_n\in\R^d$と$K$を固定し、混合ガウス分布の共分散を共通の正定値行列$\Sigma$とする（$\pi_k,\mu_k,\Sigma$は自由）。次の条件(N)を考える。「単位ベクトル$v$と実数$t_1,\dots,t_K$で、すべての$i$が$v\transp x_i\in\{t_1,\dots,t_K\}$をみたすものはない。」(N)が成り立つとき尤度は上に有界で、成り立たないとき有界でないことを示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:12-C2}\Nan{C}（目安60分。道具：\cref{lem:12-trace}）\quad
+確率的主成分分析で、$\sigma^2=v>0$が\textbf{既知}の場合を考える。(1) $\mu,W$の最尤推定値は存在し、$\hat C$の固有値が$\max(\lambda_j,v)$（$j\le q$）と$v$（$j>q$）になるようにとれることを示せ。(2) $\lambda_q>\lambda_{q+1}$のとき、$\hat C$が1つに決まることと、$\hat W$の階数を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:12-C3}\Nan{C}（目安50分。道具：\cref{thm:12-pca}）\quad
+$2\le K\le d$とする。(1) 割り当て$c$を固定すると、$J$は各組の中心を平均にしたとき最小で、空でない組の平均$\bar x_k$と点の数$n_k$について、最小値は$\sum_i\abs{x_i-\bar x}^2-\sum_kn_k\abs{\bar x_k-\bar x}^2$であることを示せ。(2) どの割り当てと中心でも$J\ge n\sum_{j\ge K}\lambda_j$であることを示せ。(3) \cref{ex:12-local}の4点で、左右に分ける解が最小であることを示せ。
+\end{enshu}

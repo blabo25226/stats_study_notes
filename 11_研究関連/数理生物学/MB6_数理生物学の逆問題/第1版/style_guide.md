@@ -21,3 +21,4 @@
 - $\Phi_K(\theta)=(y(0;\theta),\dots,y^{(K-1)}(0;\theta))$。
 - テレグラフモデルは MB2 第5章の $k_{\mathrm{on}},k_{\mathrm{off}},k,\delta$。無次元の比は $\kappa_{\mathrm{on}}=k_{\mathrm{on}}/\delta$、$\kappa_{\mathrm{off}}=k_{\mathrm{off}}/\delta$、$\rho=k/\delta$（MB2 の $\alpha,\beta$ が $\kappa_{\mathrm{on}},\kappa_{\mathrm{off}}$ に当たる）。
 - 「識別可能」は、大域か局所か、どの観測量についてか、どの母数の集合の上かを添えて書く。
+- 第1章の記号：データの誤差の上限 $\delta$、レポーターの分解の速さ $\delta_p$、正則化の強さ $\alpha$、特異値 $\sigma_j$、事前分布の標準偏差 $\varsigma$、食い違い原理の安全係数 $\eta$。

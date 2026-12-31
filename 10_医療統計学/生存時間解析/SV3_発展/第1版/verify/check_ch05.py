@@ -255,4 +255,48 @@ near(0.5 * m2(1, 0.5, 1.5) / m2(2, 0.5, 1.5), 0.621)
 close(0.7 ** 2, 0.49)
 assert digamma(1.0) < 0  # E[log Z] の計算に使う関数が読める
 
+# ---- 本文の例：組の生存と EM の1回 ----
+near(0.5 * (np.exp(-0.5) + np.exp(-1.5)), 0.415)
+near(0.5 * (np.exp(-1) + np.exp(-3)), 0.209)
+near(0.415 ** 2, 0.172)
+W, D = np.array([3.0, 9.0, 7.0]), np.array([2.0, 0.0, 1.0])
+w1 = (1 + D) / (1 + 0.2 * W)
+assert np.allclose(w1, [1.875, 0.357143, 0.833333], atol=1e-4)
+near(D.sum() / (w1 * W).sum(), 0.204)
+
+# ---- 実データ（kidney, rats） ----
+import glob
+import os
+import shutil
+import subprocess
+
+rs = os.environ.get("RSCRIPT") or shutil.which("Rscript")
+if not rs:
+    cand = sorted(glob.glob(os.path.join(os.environ.get("ProgramFiles", ""), "R", "*", "bin", "Rscript.exe")))
+    rs = cand[-1] if cand else None
+if rs:
+    code = (
+        'suppressMessages(library(survival));'
+        'a<-function(f) cat(unname(f$coef[1]), 0, "");'
+        'b<-function(f) cat(unname(f$coef[1]), f$history[[1]]$theta, "");'
+        'k<-survival::kidney; k2<-subset(k, id!=21); r<-subset(survival::rats, sex=="f");'
+        'a(coxph(Surv(time,status)~sex, data=k));'
+        'b(coxph(Surv(time,status)~sex+frailty(id,method="em"), data=k));'
+        'a(coxph(Surv(time,status)~sex, data=k2));'
+        'b(coxph(Surv(time,status)~sex+frailty(id,method="em"), data=k2));'
+        'a(coxph(Surv(time,status)~rx, data=r));'
+        'b(coxph(Surv(time,status)~rx+frailty(litter,method="em"), data=r));'
+        'cat(length(unique(k$id)), length(unique(k2$id)), nrow(r), sum(r$status), length(unique(r$litter)),'
+        ' k$sex[k$id==21][1])'
+    )
+    v = [float(x) for x in subprocess.run([rs, "-e", code], check=True, capture_output=True, text=True).stdout.split()]
+    for i, (coef, th_hat) in enumerate(
+        [(-0.838, 0), (-1.563, 0.398), (-1.680, 0), (-1.680, 0.000), (0.905, 0), (0.914, 0.499)]
+    ):
+        near(v[2 * i], coef)
+        near(v[2 * i + 1], th_hat)
+    assert v[12:] == [38, 37, 150, 40, 50, 1]
+else:
+    print("Rscript がないので kidney と rats の確認は飛ばした")
+
 print("check_ch05: all passed")

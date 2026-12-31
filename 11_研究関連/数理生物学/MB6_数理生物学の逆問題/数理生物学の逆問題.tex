@@ -261,7 +261,7 @@
 
 全部で8章の予定で、書けた章から収める。章番号は、収めた順ではなく、冊全体の構成の番号である。
 
-今あるのは第2章、第3章、第7章で、ほかの章は予定である。第2章（何が決まるか）から順に読む。第3章（有限個の誤差つきのデータでどこまで決まるか）は第2章の続きである。第7章（観測の仕方ごとの尤度と、決まる量）は第2章の後なら読め、第3章を先に読まなくてもよい。章ごとに使うほかの冊の結果は、各章の冒頭に示す。
+今あるのは第1章、第2章、第3章、第7章で、ほかの章は予定である。第1章（逆問題の枠組み）の後、第2章（何が決まるか）へ進む。第3章（有限個の誤差つきのデータでどこまで決まるか）は第2章の続きである。第7章（観測の仕方ごとの尤度と、決まる量）は第2章の後なら読め、第3章を先に読まなくてもよい。章ごとに使うほかの冊の結果は、各章の冒頭に示す。
 
 \begin{center}\small
 \captionof{table}{この冊の構成}
@@ -269,7 +269,7 @@
 \toprule
 章 & 題 \\
 \midrule
-1 & 逆問題の枠組み（予定） \\
+1 & 逆問題の枠組み \\
 2 & 構造的識別可能性 \\
 3 & 実用的識別可能性とゆるいモデル \\
 4 & 常微分方程式モデルの推定（予定） \\
@@ -301,6 +301,630 @@ M5 & 常微分方程式・力学系 \\
 \tableofcontents
 \mainmatter
 
+% ===== ch01.tex =====
+% ===== 第1章 逆問題の枠組み =====
+\setcounter{chapter}{0}
+\chapter{逆問題の枠組み}
+\label{ch:01}
+
+\begin{goalbox}
+\begin{itemize}[leftmargin=*]
+\item 逆問題が壊れる場所を、解の存在、一意性、データへの連続な依存の3つに分けて言える。データと解の「近さ」をどのノルムで測るかを添える。
+\item 微分や逆畳み込みでノイズが増幅される仕組みを計算し、差分の刻みを誤差の大きさから選べる。
+\item チホノフ（Tikhonov）正則化の解を特異値分解で書き、独立で分散の等しいガウス誤差と、平均$0$で等方なガウス事前分布のMAP推定に一致することを、確率モデルから導ける。
+\item 正則化の強さを食い違い原理で選び、正則化が何を補い、何を補わないかを言える。
+\item 観測の種類ごとに、逆問題のどこが難しくなるかを分類できる。
+\end{itemize}
+\end{goalbox}
+
+\noindent\textbf{前提}：微積分、線形代数（特異値分解はM1第9章）、常微分方程式、統計検定1級程度の数理統計。使うほかの冊の結果は下の (P1)〜(P5) である。生物学の知識は高校の程度でよい。
+
+\begin{table}[ht]
+\centering\small
+\caption{この章の記号}
+\label{tab:01-symbols}
+\begin{tabular}{L{38mm}L{114mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$\theta$ & 未知の量。\cref{sec:01-tikhonov}以降は$p$次元のベクトル \\
+$\Theta$、$Y$ & \cref{def:01-wellposed}では未知の量の集合とデータの空間。\cref{sec:01-bayes}以降は未知の量とデータを表す確率変数 \\
+$G$、$y=G(\theta)$ & 順写像と、ノイズのないデータ \\
+$k(t)$、$P(t)$、$F(t)$ & 転写の速さ、レポーターのタンパク質の量、その蛍光 \\
+$\delta_p$ & レポーターが分解する速さ（寿命は$1/\delta_p$。$\delta_p=0$は分解しない） \\
+$A_{\delta_p}$ & $k$から$P$を作る線形作用素。$\delta_p=0$なら積分 \\
+$A$ & $n\times p$の既知の行列（\cref{sec:01-tikhonov}以降） \\
+$\Pi$ & $A$の値域への直交射影 \\
+$\delta$ & データの誤差の上限（$\norm{g-f}\le\delta$の$\delta$。分解の速さではない） \\
+$h$ & 差分の刻み \\
+$\alpha$ & 正則化の強さ \\
+$\sigma_j,u_j,v_j$ & 特異値と左右の特異ベクトル（M1第9章の$s_i$を$\sigma_j$と書く） \\
+$\tau$、$\varsigma$ & 観測の誤差の標準偏差、事前分布の標準偏差 \\
+$\eta$ & 食い違い原理の安全係数（$\eta\ge1$。M7・PR9の$\tau$に当たる） \\
+$\norm{\cdot}$ & ベクトルはユークリッドノルム、関数は指定がなければ上限ノルム$\max\abs{\cdot}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\noindent\textbf{証明せずに使う定理}。次の結果は、使う所で仮定を確かめて引く。
+\begin{enumerate}[label=(P\arabic*),leftmargin=*]
+\item M1の定理9.2（特異値分解）。実行列$A$は$A=\sum_{j\le r}\sigma_ju_jv_j^\top$と書ける。$r=\operatorname{rank}A$、$\sigma_j>0$、$u_j$、$v_j$は正規直交で、残りの特異ベクトルを足すと正規直交基底になる。M1の定理9.11(c)（最小ノルム最小二乗解）と定理9.18(b)（正則化解の$\alpha\downarrow0$の極限は擬似逆$A^+$で与えられる）。
+\item M7の命題28.23（コンパクト作用素の逆は有界でない）と、M7の定理8.28、命題8.29（二乗可積分な核の積分作用素はコンパクト）。M7の定理1.33（アスコリ・アルツェラ）。
+\item PR9の定義12.1（適切性）、定理12.2(a)（コンパクトな集合の上の連続な単射の逆は連続）、定理12.9と系12.10（線形・正規の事後分布とチホノフ）、命題12.11（無限次元の事前分布の注意）。
+\item M7の定理28.25（ヒルベルト空間のチホノフ解）、定理28.33（不一致原理の収束）。
+\item 微積分の基本定理、テイラーの定理（剰余項はラグランジュの形）、中間値の定理。
+\end{enumerate}
+
+% ======================================================
+\section{曲線にぴったり合う母数は正しいか}
+\label{sec:01-first}
+
+観測した曲線にぴったり合う母数が見つかった。それは正しい母数か。この章の問いはこれである。合わせ方がよいだけでは「正しい」と言えない理由を、最も小さい例で見る。
+
+\emphx{転写}とは、DNAの遺伝子の情報をmRNA（情報を写し取った分子）に写し取ることである。転写の速さを直接測るのは難しいので、遺伝子の働きに合わせて蛍光を出すタンパク質が作られるようにし、蛍光を測る。この目印のタンパク質を\emphx{レポーター}という。転写と翻訳（mRNAからタンパク質を作ること）の遅れを無視し、レポーターの量$P(t)$が
+\begin{equation}\label{eq:01-reporter}
+\frac{\dd P}{\dd t}=k(t)-\delta_pP,\qquad P(0)=0
+\end{equation}
+に従うとする（模型の仮定）。$k(t)$は転写に比例する生産の速さ、$\delta_p\ge0$は分解の速さである。蛍光は$F(t)=cP(t)$で、この章では比例係数$c$は別に測って分かっているとして$c=1$とする（分からないときに何が起こるかは第2章の問題である）。知りたいのは$k$、測れるのは$P$である。
+
+$\delta_p=0$なら$P(t)=\int_0^tk(s)\,\dd s$で、$k=P'$である。つまり転写の速さを知るには、蛍光の曲線を微分する。$\delta_p>0$でも$k=P'+\delta_pP$で、やはり微分が要る。式の上では何も難しくない。難しいのは、手元にあるのが$P$そのものではなく、誤差を含む$g$だという点である。
+
+\begin{rei}[近い曲線、遠い速さ]\label{ex:01-wiggle}
+本当の速さを$k(t)=1$（$\delta_p=0$、$P(t)=t$）とする。$\varepsilon=0.2$として、$P_\varepsilon(t)=t+\varepsilon\sin(t/\varepsilon^2)$も考える。2本の曲線の差は最大$0.2$で、誤差のある蛍光のデータなら区別しにくい。ところが$P_\varepsilon$の「速さ」は$1+\varepsilon^{-1}\cos(t/\varepsilon^2)=1+5\cos25t$で、$-4$から$6$まで揺れる（\cref{fig:01-wiggle}）。生産の速さが負になるので生物としてはおかしいが、曲線の合い具合だけを見ていては気づけない。$\varepsilon$を小さくすれば、差は小さくなり、速さの揺れは大きくなる。
+\end{rei}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=76mm,height=52mm,xlabel={時間$t$},title={\small データ$P$},xmin=0,xmax=1.5,ymin=-0.3,ymax=1.8,
+  samples=300,domain=0:1.5,legend style={font=\scriptsize},legend pos=north west]
+\addplot[very thick,bkblue] {x};
+\addplot[thick,bkorange] {x+0.2*sin(deg(x/0.04))};
+\legend{$P$,$P_\varepsilon$}
+\end{axis}
+\end{tikzpicture}\hfill
+\begin{tikzpicture}
+\begin{axis}[width=76mm,height=52mm,xlabel={時間$t$},title={\small 復元した速さ$k$},xmin=0,xmax=1.5,ymin=-4.5,ymax=6.5,
+  samples=300,domain=0:1.5]
+\addplot[very thick,bkblue] {1};
+\addplot[thick,bkorange] {1+5*cos(deg(x/0.04))};
+\end{axis}
+\end{tikzpicture}
+\caption{\cref{ex:01-wiggle}。左のデータは最大$0.2$しか違わないが、右の速さは最大$5$違う}
+\label{fig:01-wiggle}
+\end{figure}
+
+\begin{rei}[残差が$0$の母数]\label{ex:01-fit}
+蛍光を$t=0.1,0.2,\dots,0.5$で測り、$g=(0.12,0.18,0.32,0.38,0.52)$を得たとする（真の速さは$k=1$で$P(t)=t$、誤差は$\pm0.02$。説明用の値）。$k$を長さ$0.1$の区間ごとに一定とする模型は母数が$5$個で、$k_i=(g_i-g_{i-1})/0.1$（$g_0=0$）と選べば、5点すべてを残差$0$で通る。得られる値は$(1.2,0.6,1.4,0.6,1.4)$で、本当は$1$である。一方、$k$が全区間で一定という母数$1$個の模型は、最小二乗法で
+\[
+\hat k=\frac{\sum t_ig_i}{\sum t_i^2}=\frac{0.556}{0.55}=1.011
+\]
+となる。残差は$0$にならないが、値は本当の$1$にずっと近い。残差の小ささだけで母数の良し悪しを決めると、誤差まで合わせる模型を選んでしまう。ただし$1$個の模型がよいのは、$k$がほぼ一定という仮定が正しいからで、$k$が実際に変化するなら偏る。この章の後半の道具は、この2つの間をどう選ぶかである。
+\end{rei}
+
+母数の多い模型を使えば、$P_\varepsilon$のような揺れまで「ぴったり合わせる」ことができる。そのとき得られる速さは、ノイズを追いかけた結果である。合う母数があることと、その母数が正しいことの間には、少なくとも次の3つの関門がある。そもそも合う母数があるか（存在）、合う母数は1つか（一意性）、データが少し違えば母数も少しだけ違うか（連続な依存）。
+
+% ======================================================
+\section{順問題、逆問題、適切性}
+\label{sec:01-wellposed}
+
+母数や入力から観測量を計算する向きを\emphx{順問題}（forward problem）、観測量から母数や入力を求める向きを\emphx{逆問題}（inverse problem）という。\cref{eq:01-reporter}を解くのは順問題で、$P$から$k$を求めるのは逆問題である。順問題の計算を写像$G$にまとめ、未知の量$\theta$の集合$\Theta$からデータの空間$Y$への$G:\Theta\to Y$（\emphx{順写像}）とする。
+
+\begin{teigi}[適切性（PR9の定義12.1の再掲）]\label{def:01-wellposed}
+$\Theta$と$Y$を距離空間、$G:\Theta\to Y$を写像とする。方程式$G(\theta)=y$が\emphx{適切}（well-posed。アダマールの意味）とは、次の3つが成り立つことをいう。
+\begin{enumerate}[label=(\roman*),leftmargin=*]
+\item \emphx{存在}：すべての$y\in Y$に解$\theta\in\Theta$がある。
+\item \emphx{一意}：解は高々1つである。
+\item \emphx{安定}：逆写像$G^{-1}:Y\to\Theta$が連続である。
+\end{enumerate}
+1つでも欠けるとき\emphx{非適切}（ill-posed）という。
+\end{teigi}
+
+当てはまる例は、$\Theta=Y=\R$、$G(\theta)=\theta^3$である。解はただ1つで、$y^{1/3}$は連続なので適切である（$y=0$の近くで傾きが大きいことは、条件(iii)を壊さない）。紛らわしいが当てはまらない例は、同じ式で$G(\theta)=\theta^2$（$\Theta=Y=\R$）である。$y<0$で解がなく、$y>0$で解が2つある。行列の場合に、解はただ1つで連続だが小さい誤差が大きく増幅されることは\emph{悪条件}（ill-conditioned）といい、非適切とは区別する。
+
+3つの条件は別々に壊れる。データに誤差があると、$g$が模型の像$G(\Theta)$に入らないことがある。たとえば$\delta_p=0$で$k\ge0$なら$P$は減らない関数だが、ノイズを含む蛍光は上下する。これは(i)の失敗で、「一番近いものを選ぶ」問題に置き換えて対処する。(ii)の失敗は第2章の主題（構造的識別可能性）である。経口投与の模型で2組の速度定数が同じ血中濃度を与える例がその典型である。この章が主に扱うのは(iii)である。
+
+\begin{rei}[存在が壊れるときの置き換え]\label{ex:01-exist}
+分解しないレポーターで、生産の速さは負にならない（$k\ge0$）とする。このとき$P$は時間とともに減らない。ところが2つの時刻の蛍光が$g_1=1.0$、$g_2=0.8$と測れたとする。$P(t_1)=g_1$、$P(t_2)=g_2$をみたす$k\ge0$はない。そこで、$p_1\le p_2$をみたす$(p_1,p_2)$の中で$(p_1-g_1)^2+(p_2-g_2)^2$が最小のものを選ぶ。最小点は、制約がなければ$(g_1,g_2)$だが、これは$p_1\le p_2$に反するので、境界$p_1=p_2=p$の上にあり、$p=(g_1+g_2)/2=0.9$である。答えは「この区間の速さは$0$」になる。解がいつもあるようにした代わりに、答えは制約の端に張り付く。端に張り付いた推定値は、データが模型の外にあるという合図なので、そのことも報告する。
+\end{rei}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[b/.style={rectangle,draw,rounded corners,minimum height=9mm,minimum width=25mm,font=\small},>=Stealth]
+\node[b] (t) {母数・入力$\theta$};
+\node[b,right=28mm of t] (y) {観測量$G(\theta)$};
+\node[b,right=18mm of y] (g) {データ$g$};
+\draw[->,thick] (t) -- node[above,font=\small] {順問題$G$} (y);
+\draw[->,thick] (y) -- node[above,font=\small] {ノイズ} (g);
+\draw[->,thick,dashed,bkred] (g.south) .. controls +(0,-13mm) and +(0,-13mm) .. node[below,font=\small] {逆問題：存在・一意・安定} (t.south);
+\end{tikzpicture}
+\caption{順問題と逆問題。ノイズを含むデータから戻るので、像に入らないことや、わずかな違いが拡大することが起こる}
+\label{fig:01-map}
+\end{figure}
+
+% ======================================================
+\section{連続な依存だけが壊れる：微分と逆畳み込み}
+\label{sec:01-diff}
+
+\cref{eq:01-reporter}の解は
+\begin{equation}\label{eq:01-conv}
+P(t)=(A_{\delta_p}k)(t)=\int_0^te^{-\delta_p(t-s)}k(s)\,\dd s
+\end{equation}
+である。右辺の形の積分を\emphx{畳み込み}といい、$e^{-\delta_p u}$を\emphx{核}という。$P$から$k$を求める操作を\emphx{逆畳み込み}（deconvolution）という。$\delta_p=0$ならただの積分で、逆は微分である。
+同じ形は、発症した人数の記録から感染した時刻ごとの人数を推し戻す計算（逆計算。核は感染から発症までの期間の分布）にも現れる。以下の定理は指数の核についてのもので、ほかの核は別に調べる必要がある。
+
+\begin{teiri}[指数の核の逆畳み込み]\label{thm:01-deconv}
+(H1) $\delta_p\ge0$、$T>0$。(H2) 未知の量の空間は$X=C[0,T]$（上限ノルム）。(H3) データの空間は$Y=\{y\in C^1[0,T]:y(0)=0\}$で、ノルムは上限ノルム$\max\abs y$。このとき$A_{\delta_p}:X\to Y$は全単射で$\norm{A_{\delta_p}k}\le T\norm k$をみたすが、逆写像$A_{\delta_p}^{-1}y=y'+\delta_py$は連続でない。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$k\in X$で$y=A_{\delta_p}k$とすると、$y(t)=e^{-\delta_pt}\int_0^te^{\delta_ps}k(s)\,\dd s$である。$k$は連続（(H2)）なので、微積分の基本定理より$y$は$C^1$級で$y'=k-\delta_py$、$y(0)=0$。よって$y\in Y$（(H3)）。(H1)より$e^{-\delta_p(t-s)}\le1$（$s\le t$）なので$\abs{y(t)}\le\int_0^t\abs k\le T\norm k$。
+
+全射：$y\in Y$に対し$k=y'+\delta_py$とおくと$k$は連続で、$(e^{\delta_pt}y)'=e^{\delta_pt}k$を$0$から$t$まで積分し、(H3)の$y(0)=0$を使うと$y=A_{\delta_p}k$。単射：$A_{\delta_p}k=0$なら$y=0$で、$k=y'+\delta_py=0$。
+
+非連続：$\varepsilon>0$に対し$y_\varepsilon(t)=\varepsilon\sin(t/\varepsilon^2)$とおく。$y_\varepsilon\in Y$で$\norm{y_\varepsilon}\le\varepsilon\to0$である。ところが$k_\varepsilon=A_{\delta_p}^{-1}y_\varepsilon=\varepsilon^{-1}\cos(t/\varepsilon^2)+\delta_p\varepsilon\sin(t/\varepsilon^2)$は$k_\varepsilon(0)=1/\varepsilon$なので$\norm{k_\varepsilon}\ge1/\varepsilon\to\infty$。$A_{\delta_p}^{-1}$は線形だから、任意の$y\in Y$でも$\norm{A_{\delta_p}^{-1}(y+y_\varepsilon)-A_{\delta_p}^{-1}y}=\norm{k_\varepsilon}\to\infty$となり、どの点でも連続でない。
+\end{proof}
+
+3つの条件のうち、存在と一意性は成り立っていて、安定性だけが壊れている。存在が成り立つのはデータの空間を$Y$に選んだからで、$Y$を連続関数全体にすれば、微分できないデータには解がなく、存在も壊れる。
+
+\emphx{距離の測り方が効く}。$Y$のノルムを$\max\abs y+\max\abs{y'}$に変えると、$\norm k\le\max\abs{y'}+\delta_p\max\abs y$なので、逆は有界で連続になる。つまり「連続でない」は、(H3)のノルム、すなわち値だけが近ければ近いとみなす測り方についての主張である。測定の誤差は値の誤差であって、傾きの誤差を抑えてはくれないので、こちらの測り方が現実に合っている。最小の具体例は$\delta_p=0$の微分で、\cref{ex:01-wiggle}がそのまま$y_\varepsilon$である。
+
+\subsection{二乗可積分な関数で考えても同じ}
+\label{sec:01-l2}
+
+誤差を二乗平均で測る$L^2(0,T)$でも、同じことが起こる。こちらは一般の定理の形で見える。
+
+\begin{meidai}[$L^2$での非適切性]\label{prop:01-l2}
+(H1) $\delta_p\ge0$、$T>0$。$A_{\delta_p}$を\cref{eq:01-conv}で定める$L^2(0,T)$から$L^2(0,T)$への作用素とする。このとき$A_{\delta_p}$は単射で、値域は閉でなく、値域の上の逆写像は有界でない。\ \Shoumei
+\end{meidai}
+\begin{proof}
+M7の命題28.23の仮定は、作用素がコンパクトであることと、値域が無限次元であることの2つで、これを順に確かめる。まずコンパクト性：核$K(t,s)=e^{-\delta_p(t-s)}\ind_{\{s<t\}}$は$0\le K\le1$で有限な面積の正方形の上にあるので二乗可積分である。$L^2(0,T)$は可分で、コーシー・シュワルツの不等式から$A_{\delta_p}$は有界で、M7の命題8.29の(b)から(a)よりヒルベルト・シュミット作用素、定理8.28(iii)よりコンパクトである。次に値域が無限次元であること：$A_{\delta_p}f=0$（ほとんど至る所）とする。$(A_{\delta_p}f)(t)=e^{-\delta_pt}\int_0^te^{\delta_ps}f(s)\,\dd s$は$t$について連続なので、すべての$t$で$0$である。よって$e^{\delta_ps}f(s)$の任意の区間の積分が$0$で、$f=0$（ほとんど至る所）。単射で定義域が無限次元だから値域も無限次元である。単射なので$(\ker A_{\delta_p})^\perp$は全体で、命題28.23がそのまま結論を与える。
+\end{proof}
+
+命題28.23で値域が無限次元であるという仮定がなければ、有限次元の間の線形写像の逆は連続なので結論は成り立たない。コンパクトでない作用素では、結論が成り立たないことがある（恒等作用素の逆は有界）。非適切になるのは、順写像が細かい振動を弱め（コンパクト性）、その弱め方に下限がない（値域が無限次元）ためである。$\delta_p=0$では、$f_n(s)=\cos(n\pi s/T)$に対して$\norm{A_0f_n}_{L^2}=(T/n\pi)\norm{f_n}_{L^2}$（$A_0f_n=(T/n\pi)\sin(n\pi t/T)$）と直接確かめられる。振動数$n$の成分は$1/n$に弱められ、逆算で$n$倍に戻すとき、誤差も$n$倍になる。
+
+\noindent\textbf{未知の速さに制限を置くと安定になる}。非連続なのは、$k$の空間全体を相手にするからである。たとえば$\abs{k}\le K_0$、かつすべての$s,t$で$\abs{k(t)-k(s)}\le K_1\abs{t-s}$をみたす$k$の集合$\Theta_{K}\subset C[0,T]$に限ると、$\Theta_K$は一様有界で同程度連続な閉集合なので、アスコリ・アルツェラの定理（M7の定理1.33）よりコンパクトである。$A_{\delta_p}$は連続で単射だから、PR9の定理12.2(a)（コンパクトな集合の上の連続な単射は、逆も連続）により、$A_{\delta_p}(\Theta_K)$の上の逆写像は連続になる。$y_\varepsilon$に対応する$k_\varepsilon$は、傾きが$1/\varepsilon^3$の大きさなので$\Theta_K$に入らない。安定性は、データからではなく、「速さは急には変わらない」という制限から来ている。ただしこの定理は連続であることを言うだけで、誤差がどれだけ拡大されるかは言わない。次の節はその大きさを与える。
+
+\subsection{格子で測ると悪条件になる}
+\label{sec:01-grid}
+
+実際のデータは有限個の点である。非適切性は、そのとき\emph{悪条件}の形で現れる。
+
+\begin{rei}[積分の行列と条件数]\label{ex:01-cond}
+$T=1$、$h=1/N$、$y_i=h\sum_{j\le i}k_j$（$i=1,\dots,N$）とする。行列は$L_N=h\,E$（$E$は対角とその下がすべて$1$の下三角行列）で、解は$k_i=(y_i-y_{i-1})/h$（$y_0=0$）。$E^{-1}$は対角が$1$、その1つ下が$-1$の行列$D$で、$D^\top D$は対角が$2$（最後の成分だけ$1$）、隣が$-1$の三重対角行列である。$v_i=\sin i\phi$を代入すると、固有値は$\lambda=2-2\cos\phi=4\sin^2(\phi/2)$。最後の行の条件は$\sin(N+1)\phi=\sin N\phi$となり、$\phi=(2j-1)\pi/(2N+1)$（$j=1,\dots,N$）である。したがって$L_N$の特異値は
+\[
+\sigma_j=\frac{h}{2\sin\{(2j-1)\pi/(4N+2)\}},\qquad
+\frac{\sigma_1}{\sigma_N}=\frac{\cos\{\pi/(2N+1)\}}{\sin\{\pi/(4N+2)\}}\approx\frac{4N+2}{\pi}.
+\]
+格子を細かくする（$N$を大きくする）ほど条件数が$N$に比例して大きくなる。各$N$では適切（逆行列がある）だが、誤差の増幅率に上限がない。これが非適切性の有限次元での姿である。
+\end{rei}
+
+\noindent\textbf{誤差の形で違う}。$L_N$で、データの誤差が$e_i=(-1)^i\delta$のように1点ごとに符号を変えると、解の誤差は$(e_i-e_{i-1})/h$で、$i\ge2$では大きさ$2\delta/h$になる。同じ大きさ$\delta$でも、すべての$i$で同じ値$e_i=\delta$なら、解の誤差は$i=1$の$\delta/h$だけで、ほかは$0$である。増幅されるのは細かく揺れる誤差で、滑らかな誤差は増幅されにくい。$h=0.01$、$\delta=0.01$なら、前者の誤差は速さの単位で$2$である。
+\begin{center}\small
+\begin{tabular}{lccc}
+\toprule
+$N$ & $10$ & $100$ & $1000$ \\
+\midrule
+条件数$\sigma_1/\sigma_N$（\cref{ex:01-cond}） & $13.2$ & $127.9$ & $1273.9$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+% ======================================================
+\section{差分で微分するときの刻み}
+\label{sec:01-fd}
+
+微分を差分$D_h^{+}g(t)=\{g(t+h)-g(t)\}/h$や$D_h^{0}g(t)=\{g(t+h)-g(t-h)\}/(2h)$で置き換える。刻み$h$が大きいと接線でなく割線を見る偏りが出て、小さいと誤差を小さい数で割るのでノイズが増える。両方を同じ式に書く。
+
+\begin{teiri}[差分の誤差と最適な刻み]\label{thm:01-fd}
+$g$は$\abs{g(s)-f(s)}\le\delta$（$s\in[a,b]$、$\delta>0$）をみたすデータとする。$t$と使う点はすべて$[a,b]$にあるとする。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item (H1) $f\in C^2[a,b]$で$\abs{f''}\le M$（$M>0$）。このとき$\abs{D_h^+g(t)-f'(t)}\le Mh/2+2\delta/h$。右辺を最小にするのは$h_*=2\sqrt{\delta/M}$で、値は$2\sqrt{M\delta}$。
+\item (H2) $f\in C^3[a,b]$で$\abs{f'''}\le M_3$（$M_3>0$）。このとき$\abs{D_h^0g(t)-f'(t)}\le M_3h^2/6+\delta/h$。最小は$h_*=(3\delta/M_3)^{1/3}$で、値は$\frac12 3^{2/3}M_3^{1/3}\delta^{2/3}$。
+\item (H3) $f$は$C^2$級で$\abs{f''}\le M$、$a<t_0<b$で、$[a,b]$の上の$g$を受け取り数を返す任意の規則$\Psi$をとる。このとき、$f$と$g$で$\norm{g-f}\le\delta$かつ$\abs{\Psi(g)-f'(t_0)}\ge\sqrt{M\delta}$となるものがある。同じく$C^3$級で$\abs{f'''}\le M_3$なら、$\abs{\Psi(g)-f'(t_0)}\ge M_3^{1/3}\delta^{2/3}$となる組がある。
+\end{enumerate}
+(a)(b)は$h_*$が区間に収まるときの話である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(a) (H1)とテイラーの定理より$f(t+h)=f(t)+hf'(t)+\frac{h^2}{2}f''(\xi)$なので$\abs{D_h^+f(t)-f'(t)}\le Mh/2$。データの誤差は$\abs{D_h^+g-D_h^+f}\le2\delta/h$。三角不等式で足す。右辺は$h>0$で凸で、微分$M/2-2\delta/h^2$が$0$となる$h_*$が最小点。代入すると$M\sqrt{\delta/M}+\sqrt{M\delta}=2\sqrt{M\delta}$。
+
+(b) (H2)より$f(t\pm h)=f(t)\pm hf'(t)+\frac{h^2}2f''(t)\pm\frac{h^3}6f'''(\xi_\pm)$。差をとると偶数次が消え、$D_h^0f(t)-f'(t)=\frac{h^2}{12}\{f'''(\xi_+)+f'''(\xi_-)\}$で、絶対値は$M_3h^2/6$以下。データの誤差は$2\delta/(2h)=\delta/h$。微分$M_3h/3-\delta/h^2=0$から$h_*$。値は$\delta/h_*=M_3^{1/3}\delta^{2/3}3^{-1/3}$と$M_3h_*^2/6=\delta/(2h_*)$（最小の条件）の和で、$\frac32\cdot3^{-1/3}M_3^{1/3}\delta^{2/3}=\frac123^{2/3}M_3^{1/3}\delta^{2/3}$。
+
+(c) $\omega=\sqrt{M/\delta}$、$\varphi(t)=\delta\sin\omega(t-t_0)$とおく。$\abs\varphi\le\delta$、$\abs{\varphi''}\le\delta\omega^2=M$で、$\varphi'(t_0)=\delta\omega=\sqrt{M\delta}$。$g=0$、$f=\pm\varphi$はどちらも$\norm{g-f}\le\delta$をみたし、$f'(t_0)=\pm\sqrt{M\delta}$。$\Psi(0)$は1つの数なので、2つの真値のどちらかとは$\sqrt{M\delta}$以上離れる。3階の場合は$\omega=(M_3/\delta)^{1/3}$とすると$\abs{\varphi'''}\le\delta\omega^3=M_3$、$\delta\omega=M_3^{1/3}\delta^{2/3}$。
+\end{proof}
+
+(a)と(c)を合わせると、$C^2$の仮定のもとで、どんな方法を使っても誤差の最悪値は$\sqrt{M\delta}$より小さくできず、前進差分はその$2$倍以内である。$\delta$を$100$分の$1$にしても、誤差は$10$分の$1$にしかならない。滑らかさの仮定を強くすると指数が$1/2$から$2/3$に上がる。ただし上がるのは、\emph{真の$f$がその滑らかさをもつと仮定するから}であって、データが増えたからではない。
+
+\begin{reidai}[刻みを選ぶ]\label{reidai:01-step}
+$\delta=0.009$、$\abs{f''}\le1$かつ$\abs{f'''}\le1$（時間と蛍光の単位は任意）とする。前進差分と中心差分の最適な刻みと誤差の上界を求めよ。刻みを$h=0.01$にすると上界はどうなるか。
+\end{reidai}
+\begin{kaitou}{reidai:01-step}
+前進：$h_*=2\sqrt{0.009}=0.1897$、上界$2\sqrt{0.009}=0.190$。中心：$3\delta/M_3=0.027=0.3^3$なので$h_*=0.3$、上界は$0.3^2/6+0.009/0.3=0.015+0.030=0.045$。$h=0.01$では前進が$0.005+1.8=1.805$、中心が$0.0000167+0.9=0.900$で、刻みを細かくした方がずっと悪い。
+\end{kaitou}
+
+\begin{hanrei}[$\abs{f''}$の有界性(H1)だけを外す]\label{cex:01-c2}
+$[-1,1]$の上の$f(t)=\abs t^{3/2}$は$C^1$級だが、$f''(t)=\frac34\abs t^{-1/2}$は$0$の近くで有界でない。$g=f$（データに誤差がなく、$\delta$の条件はどんな$\delta>0$でもみたす）でも、$D_h^+f(0)-f'(0)=h^{1/2}$で、どんな定数$C$をとっても$Ch$以下にならない。偏りは$h$の1次ではなくなる。
+\end{hanrei}
+
+\begin{hanrei}[$C^3$の仮定(H2)だけを外す]\label{cex:01-c3}
+$f(t)=\max(t,0)^{5/2}$は$C^2$級で$f''$は$[-1,1]$で有界だが、$f'''$は$t\downarrow0$で有界でない。$D_h^0f(0)-f'(0)=h^{5/2}/(2h)=h^{3/2}/2$で、$h^2$の次数は出ない。
+\end{hanrei}
+
+\noindent\textbf{生物では滑らかさが壊れることがある}。遺伝子の働きを時刻$t_0$で急に入れる実験では、$k$が$0$から$1$に飛ぶ。$\delta_p=0$なら$P(t)=\max(t-t_0,0)$で折れ曲がる。$t_0$での中心差分は、どんな$h>0$でも$\{P(t_0+h)-P(t_0-h)\}/(2h)=1/2$である。$k$は$t_0$で定まらず、左右の値は$0$と$1$なので、$h$を小さくしてもどちらにも近づかない。$C^2$や$C^3$の仮定は、こういう切り替えのある区間をあらかじめ分けて扱うことを要求している。
+
+\begin{table}[ht]
+\centering\small
+\caption{$\delta=0.009$、$\abs{f''},\abs{f'''}\le1$のときの誤差の上界（\cref{thm:01-fd}の(a)(b)の右辺）}
+\label{tab:01-fd}
+\begin{tabular}{lcccc}
+\toprule
+刻み$h$ & $0.01$ & $0.1$ & $0.3$ & $1$ \\
+\midrule
+前進差分 $h/2+2\delta/h$ & $1.805$ & $0.230$ & $0.210$ & $0.518$ \\
+中心差分 $h^2/6+\delta/h$ & $0.900$ & $0.092$ & $0.045$ & $0.176$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\cref{tab:01-fd}では、どちらの差分でも上界は刻みについてU字形になる。谷は中心差分の方が深い。ただし、最小値に対する比で見ると、刻みを誤ったときの増え方は中心差分の方が大きい。刻みが最適値$h_*$の$c$倍のとき、上界は最小値の、前進差分で$(c+1/c)/2$倍、中心差分で$(c^2+2/c)/3$倍になる。後者から前者を引くと$(c-1)^2(2c+1)/(6c)\ge0$である（$c=2$なら$1.25$倍と$1.67$倍）。表の$h=0.1$でも、中心差分は最小値の約$2$倍、前進差分は約$1.2$倍である。それでも上界の値そのものは、表のどの刻みでも中心差分の方が小さい。
+
+ノイズが「上限$\delta$」でなく独立な確率変数（分散$\tau^2$）の場合は、差分の分散が前進で$2\tau^2/h^2$、中心で$\tau^2/(2h^2)$となり、偏りの2乗との和を最小にする。前進差分では、最適な刻みは$(\tau/M)^{1/2}$の次数になる（\cref{enshu:01-C2}）。$C^3$を仮定した中心差分では、$(M_3h^2/6)^2+\tau^2/(2h^2)$を最小にして、$(\tau/M_3)^{1/3}$の次数になる。
+
+% ======================================================
+\section{チホノフ正則化}
+\label{sec:01-tikhonov}
+
+\begin{rei}[よく似た2つの測り方]\label{ex:01-collinear}
+2つの母数$\theta=(\theta_1,\theta_2)$を、ほとんど同じ2つの式で測る。
+\[
+y_1=\theta_1+\theta_2,\qquad y_2=\theta_1+1.01\,\theta_2 .
+\]
+真値$(1,1)$なら$y=(2,2.01)$で、解はただ1つある。ところが$y_2$が$0.01$だけ大きく測れて$y=(2,2.02)$になると、解は$(0,2)$に飛ぶ。データの$0.5\%$の誤差が、母数の$100\%$の誤差になった。行列は正則なので適切だが、悪条件である。後で定義する$\alpha=0.01$の解を先に見ると、$y=(2,2.01)$で$(0.995,1.000)$、$y=(2,2.02)$で$(0.995,1.005)$となる（正規方程式$\bigl(A^\top A+\alpha I\bigr)\theta=A^\top y$の2式を引き算すれば解ける）。データの誤差にほとんど反応しない。ただし第1成分は真値$1$でなく$0.995$で、安定の代わりに少しの偏りを受け入れている。
+\end{rei}
+
+非適切な問題や悪条件の問題では、データに最もよく合う解をそのまま使わない。大きい解に罰則を足して、
+\begin{equation}\label{eq:01-J}
+J_\alpha(\theta)=\norm{A\theta-y}^2+\alpha\norm\theta^2\qquad(\alpha>0)
+\end{equation}
+を最小にする。これが\emphx{チホノフ正則化}（Tikhonov regularization。リッジ回帰と同じ式）である。有限次元で証明し、ヒルベルト空間の版はM7の定理28.25に任せる。
+
+\begin{teiri}[チホノフ解]\label{thm:01-tik}
+(H1) $A$は$n\times p$の実行列、$y\in\R^n$。$A=\sum_{j\le r}\sigma_ju_jv_j^\top$を特異値分解（(P1)。$r\ge1$）とし、$\Pi=\sum_{j\le r}u_ju_j^\top$を$A$の値域への直交射影とする。(H2) $\alpha>0$。このとき次が成り立つ。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $J_\alpha$の最小点はただ1つで、\emphx{正規方程式}$(A^\top A+\alpha I)\theta=A^\top y$の解$\theta_\alpha$である。
+\item $\displaystyle\theta_\alpha=\sum_{j\le r}\frac{\sigma_j}{\sigma_j^2+\alpha}(u_j^\top y)\,v_j$。
+\item $\displaystyle\norm{A\theta_\alpha-y}^2=\sum_{j\le r}\Bigl(\frac{\alpha}{\sigma_j^2+\alpha}\Bigr)^2(u_j^\top y)^2+\norm{(I-\Pi)y}^2$、\quad$\displaystyle\norm{\theta_\alpha}^2=\sum_{j\le r}\frac{\sigma_j^2(u_j^\top y)^2}{(\sigma_j^2+\alpha)^2}$。
+\item $\alpha\downarrow0$で$\theta_\alpha\to\sum_{j\le r}\sigma_j^{-1}(u_j^\top y)v_j$（最小二乗解のうちノルム最小のもの）、$\alpha\to\infty$で$\theta_\alpha\to0$。
+\end{enumerate}\Shoumei
+\end{teiri}
+\begin{proof}
+(a) $v\ne0$で$v^\top(A^\top A+\alpha I)v=\norm{Av}^2+\alpha\norm v^2>0$（(H2)）なので行列は正定値で、正規方程式の解$\theta_\alpha$はただ1つある。任意の$d$について、展開して正規方程式を使うと1次の項が消え、
+\begin{equation}\label{eq:01-expand}
+J_\alpha(\theta_\alpha+d)=J_\alpha(\theta_\alpha)+d^\top(A^\top A+\alpha I)\,d .
+\end{equation}
+右の2次の項は$d\ne0$で正だから、$\theta_\alpha$がただ1つの最小点である。(b) (P1)の$v_1,\dots,v_p$は正規直交基底で、$A^\top Av_j=\sigma_j^2v_j$（$j\le r$）、$0$（$j>r$）。$A^\top y=\sum_{j\le r}\sigma_j(u_j^\top y)v_j$。正規方程式を$v_j$の成分ごとに書くと、$j\le r$で$(\sigma_j^2+\alpha)v_j^\top\theta=\sigma_j(u_j^\top y)$、$j>r$で$\alpha v_j^\top\theta=0$。(c) $A\theta_\alpha=\sum_{j\le r}\frac{\sigma_j^2}{\sigma_j^2+\alpha}(u_j^\top y)u_j$なので、$A\theta_\alpha-y=-\sum_{j\le r}\frac{\alpha}{\sigma_j^2+\alpha}(u_j^\top y)u_j-(I-\Pi)y$。2つの項は直交し、$\norm{\theta_\alpha}^2$は(b)の係数の2乗の和である。(d) (b)の各係数の極限をとる（和は有限個）。$\alpha\downarrow0$の極限$\sum_{j\le r}\sigma_j^{-1}(u_j^\top y)v_j$は、M1の定理9.18(b)より$A^+y$であり、定理9.11(c)より最小二乗解のうちノルムが最小のものである。
+\end{proof}
+
+(b)の係数を$\sigma/(\sigma^2+\alpha)$と書くと、正則化なしの$1/\sigma$が$\sigma^2\gg\alpha$ではほぼそのまま、$\sigma^2\ll\alpha$ではほぼ$0$に置き換わる。小さい特異値の向き（データがほとんど教えない向き）を抑える。最小の具体例は$p=n=1$、$A=\sigma$で$\theta_\alpha=\sigma y/(\sigma^2+\alpha)$である。
+
+\begin{hanrei}[$\alpha>0$の仮定(H2)だけを外す]\label{cex:01-alpha0}
+$A=(1,1)$（$1\times2$）、$y=2$、$\alpha=0$とすると、$J_0(\theta)=(\theta_1+\theta_2-2)^2$で、直線$\theta_1+\theta_2=2$の上の点がすべて最小点である。一意性が壊れる。(H1)はそのまま成り立つ。
+\end{hanrei}
+
+\subsection{計算の仕方と、条件数の変化}
+\label{sec:01-compute}
+
+\cref{eq:01-J}は、行を足した最小二乗問題でもある。
+\[
+J_\alpha(\theta)=\norm{\begin{pmatrix}A\\\sqrt\alpha\,I\end{pmatrix}\theta-\begin{pmatrix}y\\0\end{pmatrix}}^2 .
+\]
+足した$p$行は「$\theta_j=0$を、誤差の重み$\sqrt\alpha$で観測した」という形をしている。ベイズの見方で事前分布が架空の観測のように働くのと同じことである。拡大した行列は列が1次独立（$\sqrt\alpha I$があるので）で、その特異値は$\sqrt{\sigma_j^2+\alpha}$（$j>r$は$\sqrt\alpha$）である。条件数は、$r=p$なら$\sqrt{(\sigma_1^2+\alpha)/(\sigma_p^2+\alpha)}$で、$\alpha>0$なら$\sigma_1/\sigma_p$以下である（$\sigma_1>\sigma_p$なら真に小さい）。
+
+\cref{ex:01-collinear}の行列では$\sigma_1\approx2.005$、$\sigma_2\approx0.00499$で、$\sigma_1/\sigma_2\approx402$である。$\alpha=0.01$の拡大行列の条件数は$\sqrt{4.030/0.010025}\approx20$に下がる。なお、正規方程式の行列$A^\top A$の条件数は$A$の条件数の2乗（ここでは約$1.6\times10^5$）になるので、計算機で解くときは、正規方程式を作らず、拡大行列の直交分解（QR分解）や特異値分解を使う方が丸め誤差に強い。これは数値計算の誤差の話で、データの誤差の増幅を抑える正則化とは別の話である。
+
+\subsection{偏りと分散の取り引き}
+
+\begin{meidai}[チホノフ解の平均二乗誤差]\label{prop:01-mse}
+(H1) \cref{thm:01-tik}の(H1)(H2)。(H2') $y=A\theta^\dagger+\varepsilon$で、$\theta^\dagger$は固定した真値、$\E\varepsilon=0$、$\Cov\varepsilon=\tau^2I$。このとき、$c_j=v_j^\top\theta^\dagger$（$j=1,\dots,p$）とおくと
+\[
+\E\norm{\theta_\alpha-\theta^\dagger}^2=\sum_{j\le r}\frac{\alpha^2c_j^2+\tau^2\sigma_j^2}{(\sigma_j^2+\alpha)^2}+\sum_{j>r}c_j^2 .
+\]\Shoumei
+\end{meidai}
+\begin{proof}
+(H2')と\cref{thm:01-tik}(b)より、$j\le r$で$v_j^\top\theta_\alpha=\sigma_j(\sigma_jc_j+u_j^\top\varepsilon)/(\sigma_j^2+\alpha)$、$j>r$では$0$である。真値との差は、$j\le r$で$(-\alpha c_j+\sigma_ju_j^\top\varepsilon)/(\sigma_j^2+\alpha)$、$j>r$で$-c_j$。(H2')より$\E u_j^\top\varepsilon=0$、$\E(u_j^\top\varepsilon)^2=\tau^2$なので、2乗の期待値を足すと式を得る（$v_j$は正規直交）。
+\end{proof}
+
+分子の第1項は偏り（$\alpha$とともに増える）、第2項は分散（$\alpha$とともに減る）である。最後の和$\sum_{j>r}c_j^2$は$\alpha$にも観測の回数にも依存しない。行列$A$の核の向きにある真値の成分は、この観測からは何回測っても戻らない。同じ$A$で独立に$N$回測って平均すれば$\tau^2$は$\tau^2/N$になるが、最後の和は変わらない。
+
+% ======================================================
+\section{ベイズの見方}
+\label{sec:01-bayes}
+
+罰則$\alpha\norm\theta^2$は、確率モデルから導ける。順に書く。
+
+\noindent\textbf{確率モデル}。ここからの$\Theta$は、\cref{def:01-wellposed}の集合ではなく、未知の量を表す$\R^p$値の確率変数である。$Y$もデータの空間ではなく、データを表す確率変数である。$Y=A\Theta+\varepsilon$（$A$は既知）。\textbf{密度}。$\theta$を止めたときの$Y$の密度と、$\Theta$の事前密度は
+\[
+p(y\mid\theta)=(2\pi\tau^2)^{-n/2}\exp\Bigl\{-\frac{\norm{y-A\theta}^2}{2\tau^2}\Bigr\},\quad
+p(\theta)=(2\pi\varsigma^2)^{-p/2}\exp\Bigl\{-\frac{\norm\theta^2}{2\varsigma^2}\Bigr\}.
+\]
+\textbf{事後密度}。ベイズの定理より$p(\theta\mid y)\propto p(y\mid\theta)\,p(\theta)$（比例定数は$\theta$によらない）。$p(y\mid\theta)$を$\theta$の関数とみたものが尤度である。
+
+\begin{teiri}[事後分布とMAP推定]\label{thm:01-map}
+(H1) $A$は$n\times p$の実行列で$r=\operatorname{rank}A\ge1$。(H2) $\Theta\sim\Normal(0,\varsigma^2I_p)$、$\varsigma>0$。(H3) $\varepsilon\sim\Normal(0,\tau^2I_n)$、$\tau>0$。(H4) $\Theta$と$\varepsilon$は独立。このとき$\alpha=\tau^2/\varsigma^2$とおくと、$Y=y$を観測した後の事後分布は
+\[
+\Theta\mid Y=y\ \sim\ \Normal\bigl(\theta_\alpha,\ \tau^2(A^\top A+\alpha I)^{-1}\bigr)
+\]
+で、事後の最頻値（\emphx{MAP推定}値）と事後平均はともに$\theta_\alpha$（\cref{thm:01-tik}）である。特異ベクトルの向きでは、$v_j^\top\Theta$の事後分散は$j\le r$で$\tau^2/(\sigma_j^2+\alpha)$、$j>r$で$\varsigma^2$である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(H4)より$\theta$を止めた$Y$の条件つき分布は$\Normal(A\theta,\tau^2I)$で、密度は上の$p(y\mid\theta)$である。(H2)(H3)と合わせて、
+\[
+-2\tau^2\log p(\theta\mid y)=\norm{y-A\theta}^2+\frac{\tau^2}{\varsigma^2}\norm\theta^2+c=J_\alpha(\theta)+c
+\]
+（$c$は$\theta$によらない）。$\alpha>0$なので\cref{eq:01-expand}により、右辺は$(\theta-\theta_\alpha)^\top(A^\top A+\alpha I)(\theta-\theta_\alpha)+c'$。これは平均$\theta_\alpha$、共分散$\tau^2(A^\top A+\alpha I)^{-1}$の正規密度の指数部なので、事後分布はこの正規分布である。正規分布の最頻値と平均は一致する。分散：$v_j$は$A^\top A+\alpha I$の固有ベクトルで、固有値は$j\le r$で$\sigma_j^2+\alpha$、$j>r$で$\alpha$。$\tau^2/\alpha=\varsigma^2$。
+\end{proof}
+
+これはPR9の定理12.9、系12.10の$\Gamma=\tau^2I$、$C_0=\varsigma^2I$、$m_0=0$の場合である。$\alpha$が「誤差の分散と事前分布の分散の比」であることが分かる。誤差が大きいほど、また母数が小さいと信じるほど、強く正則化する。ベイズの見方の利点は、点の推定値だけでなく事後分散まで報告できることである。$v_j^\top\Theta$の事後分散と事前分散の比は$\alpha/(\sigma_j^2+\alpha)$（$j\le r$）で、$1$に近い向きはデータがほとんど何も教えていないと分かる。
+
+\begin{reidai}[どの向きが教えられたか]\label{reidai:01-post}
+$A=\operatorname{diag}(1,0.1)$、$\tau=0.1$、$\varsigma=1$とする。事後分散と事前分散の比を2つの向きで求め、結果を言葉で述べよ。
+\end{reidai}
+\begin{kaitou}{reidai:01-post}
+$\alpha=\tau^2/\varsigma^2=0.01$。\cref{thm:01-map}より、事後分散は第1の向きで$\tau^2/(1+\alpha)=0.01/1.01=0.0099$、第2の向きで$\tau^2/(0.01+\alpha)=0.01/0.02=0.5$。事前分散$\varsigma^2=1$との比は$0.0099$と$0.5$である。第1の向きはデータが約$100$分の$1$まで絞ったが、第2の向きは半分にしか絞っていない。点の推定値$\theta_\alpha$を2つ並べるだけでは、この違いは見えない。標準偏差で書けば$0.100$と$0.71$である。
+\end{kaitou}
+
+\begin{hanrei}[事前分布がガウス(H2)だけを外す]\label{cex:01-laplace}
+$p=n=1$、$A=1$、$\varepsilon\sim\Normal(0,1)$で$\Theta$と独立（(H1)(H3)(H4)は成り立つ）とし、事前密度を$p(\theta)=\frac12e^{-\abs\theta}$（ラプラス分布）にする。$-\log$事後密度は$(y-\theta)^2/2+\abs\theta+c$で、最小点は$\operatorname{sgn}(y)\max(\abs y-1,0)$である。$y=0.5$ならMAPは$0$。ところが事後平均は正である。実際$\theta>0$で$p(\theta\mid y)/p(-\theta\mid y)=e^{2y\theta}>1$（$y>0$）だから、$\int\theta\,p(\theta\mid y)\,\dd\theta=\int_0^\infty\theta\{p(\theta\mid y)-p(-\theta\mid y)\}\,\dd\theta>0$。MAPと事後平均は一致しない。
+\end{hanrei}
+
+\noindent\textbf{無限次元の事前分布}。関数の母数（$k(t)$など）に「各成分が独立なガウス」を置くときは、分散の和が有限（トレース族の共分散）でなければ、二乗和が有限な列（$L^2$の関数）の上の確率分布にならない。そのうえ、成分ごとに分かれる（対角の）線形モデルで、事前分散$c_k$の和が有限、$\sigma_k$が有界なら、事後平均の罰則$\sum m_k^2/c_k$は確率$1$で有限だが、事後分布の見本の罰則は確率$1$で無限大になる（$m_k$は事後平均。PR9の命題12.11(b)(c)）。有限次元では事後平均も見本も罰則は有限の値なので、これは次元を上げて初めて現れる違いである。
+
+\subsection{信用区間は、固定した真値に対する被覆確率ではない}
+
+事後の95\%区間$\theta_\alpha\pm1.96\,\tau/\sqrt{\sigma^2+\alpha}$（$p=n=1$、$A=\sigma$）が真値を含む確率は、真値が事前分布から出たなら$0.95$である（事後分布の意味）。真値を固定すると違う。$\theta_\alpha-\theta^\dagger=(-\alpha\theta^\dagger+\sigma\tau Z)/(\sigma^2+\alpha)$（$Z$は標準正規）なので、$\sigma=\tau=\varsigma=1$（$\alpha=1$）では、被覆するのは$\abs{Z-\theta^\dagger}\le1.96\sqrt2=2.772$のときである。付表より、$\theta^\dagger=0$なら確率は$2\Phi(2.77)-1=0.994$、$\theta^\dagger=3$なら$\Phi(5.77)-\Phi(0.23)=0.409$になる（$\Phi(5.77)$は$1$とみなした）。事前分布から遠い$\theta^\dagger=3$では当たる確率が約4割に下がり、真値がさらに遠いほど$0$に近づく。乱数の実験（シード11、22、33、各40万回）でも、引いた真値では$0.950$付近、固定した$\theta^\dagger=3$では$0.409$〜$0.411$になった（標準誤差は約$0.001$以下）。区間を頻度の意味で読むには、事前分布が現実に合っている必要がある。
+
+% ======================================================
+\section{正則化の強さを選ぶ}
+\label{sec:01-choose}
+
+$\alpha$が小さいとノイズが増え、大きいと偏る。真値が分からないので、データだけから選ぶ。データの誤差の大きさ$\delta$が分かるなら、データとの食い違いを誤差の程度にそろえる。それより小さく合わせるのは、ノイズを合わせることだからである。これが\emphx{食い違い原理}（不一致原理、discrepancy principle）である。定数$\eta\ge1$を決めて、
+\begin{equation}\label{eq:01-disc}
+\norm{A\theta_\alpha-y}=\eta\delta
+\end{equation}
+をみたす$\alpha$を使う。
+
+\begin{meidai}[食い違い原理の$\alpha$はただ1つ]\label{prop:01-disc}
+\cref{thm:01-tik}の(H1)のもとで、(H2) $\norm{(I-\Pi)y}<\eta\delta$、(H3) $\eta\delta<\norm y$とする。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item \cref{eq:01-disc}をみたす$\alpha>0$がただ1つある。
+\item さらに$\eta\ge1$で、$\norm{y-A\theta^\dagger}\le\delta$となる$\theta^\dagger$があるなら、(a)の$\alpha$で$\norm{\theta_\alpha}\le\norm{\theta^\dagger}$。
+\end{enumerate}\Shoumei
+\end{meidai}
+\begin{proof}
+(a) $r(\alpha)=\norm{A\theta_\alpha-y}$は、\cref{thm:01-tik}(c)より$r(\alpha)^2=\sum_{j\le r}w_j(\alpha)^2(u_j^\top y)^2+\norm{(I-\Pi)y}^2$、$w_j=\alpha/(\sigma_j^2+\alpha)$。各$w_j$は$0$から$1$へ真に増える連続関数である。$\norm y^2=\sum_{j\le r}(u_j^\top y)^2+\norm{(I-\Pi)y}^2$と(H2)(H3)より$\norm{(I-\Pi)y}<\norm y$なので、$u_j^\top y\ne0$となる$j\le r$がある。よって$r$は真に増加し連続で、$\alpha\downarrow0$で$\norm{(I-\Pi)y}$、$\alpha\to\infty$で$\norm y$に近づく。(H2)(H3)と中間値の定理から解がただ1つある。(b) $\theta_\alpha$は$J_\alpha$の最小点だから$r(\alpha)^2+\alpha\norm{\theta_\alpha}^2\le\norm{A\theta^\dagger-y}^2+\alpha\norm{\theta^\dagger}^2\le\delta^2+\alpha\norm{\theta^\dagger}^2$。$r(\alpha)=\eta\delta\ge\delta$なので$\alpha\norm{\theta_\alpha}^2\le\alpha\norm{\theta^\dagger}^2$。
+\end{proof}
+
+(H2)(H3)を1つずつ外すと$\alpha$がなくなる。(H2)だけを外す例：$A=(1,0)^\top$、$y=(2,1)^\top$、$\eta\delta=0.5$。$(I-\Pi)y=(0,1)$のノルムは$1\ge0.5$で、どんな$\theta$でも残差は$1$以上になる（(H3)は$0.5<\sqrt5$で成り立つ）。(H3)だけを外す例：同じ$A$で$y=(0.3,0)^\top$。$(I-\Pi)y=0$（(H2)は成り立つ）だが$\norm y=0.3\le0.5$で、$\theta=0$ですでに誤差の範囲内にあり、残差はすべての$\alpha>0$で$0.5$に届かない。$\eta\delta$に等しい場合も同じく解がない。$\delta\to0$で$\theta_\alpha$が、誤差のないデータ$y$の最小ノルム解$A^+y$に収束することは、M7の定理28.33が述べる（作用素がコンパクトで、誤差のないデータが値域にあり、$\eta>1$などの条件のもと）。$A$に核があるとき、核の向きの真値の成分は戻らない。
+
+\begin{reidai}[2成分の例で$\alpha$を選ぶ]\label{reidai:01-disc}
+$A=\operatorname{diag}(1,0.1)$、真値$\theta^\dagger=(1,1)$、誤差$(0,0.1)$で$y=(1,0.2)$（$\delta=0.1$）、$\eta=1.5$とする。\cref{eq:01-disc}の$\alpha$を電卓で2分法により求め、$\alpha=0$の解と比べよ。
+\end{reidai}
+\begin{kaitou}{reidai:01-disc}
+条件(H2)は$(I-\Pi)y=0<0.15$、(H3)は$0.15<\norm y=1.02$で成り立つ。$r(\alpha)^2=\{\alpha/(1+\alpha)\}^2+0.04\{\alpha/(0.01+\alpha)\}^2$で、目標は$0.0225$。$r(0.01)^2=0.0101$、$r(0.03)^2=0.0233$、$r(0.025)^2=0.0210$、$r(0.028)^2=0.02246$で、解は$\alpha\approx0.028$。$\theta_\alpha=(1/1.028,\ 0.02/0.038)=(0.973,0.526)$で、誤差は$\norm{\theta_\alpha-\theta^\dagger}=0.474$。$\alpha=0$の解$(1,2)$は誤差$1$である。第2成分は特異値が小さく、$1$から$0.53$へ縮められている。偏りを受け入れてノイズの増幅を減らした。
+\end{kaitou}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}
+\begin{semilogxaxis}[width=120mm,height=55mm,xlabel={$\alpha$},xmin=0.001,xmax=1,ymin=0,ymax=1.1,
+  samples=120,domain=0.001:1,legend style={font=\scriptsize},legend pos=north west]
+\addplot[very thick,bkblue] {sqrt((x/(1+x))^2+0.04*(x/(0.01+x))^2)};
+\addplot[thick,bkorange] {sqrt((1/(1+x)-1)^2+(0.02/(0.01+x)-1)^2)};
+\addplot[dashed,black] {0.15};
+\draw[dotted] (axis cs:0.028,0) -- (axis cs:0.028,1.1);
+\legend{残差$r(\alpha)$,誤差$\norm{\theta_\alpha-\theta^\dagger}$,$\eta\delta$}
+\end{semilogxaxis}
+\end{tikzpicture}
+\caption{\cref{reidai:01-disc}の残差と真値との誤差。点線は$\eta=1.5$の食い違い原理の$\alpha$。誤差が最小になるのは$\alpha\approx0.01$（$\eta=1$の食い違い原理の値に近い）で、$\eta=1.5$は強めに正則化している。誤差がこれほど小さくなるのは、このノイズの向きに合った特別な場合である。最小の位置は真値を知らなければ分からない}
+\label{fig:01-disc}
+\end{figure}
+
+誤差が「上限$\delta$」でなく独立な$\Normal(0,\tau^2)$なら、$\E\norm\varepsilon^2=n\tau^2$なので$\delta=\tau\sqrt n$を目安にする。これは上限ではないので、\cref{prop:01-disc}(b)の不等式は、たまたまノイズが大きい標本では成り立つとは限らない。
+
+\noindent\textbf{$\delta$が分からないとき}。食い違い原理は$\delta$を必要とする。同じ時刻の繰り返し測定があれば、ばらつきから誤差の大きさを見積もれる（\cref{enshu:01-B3}）。繰り返しがないときは、観測の一部を抜いて残りで予測する方法（交差検証）や、ベイズの周辺尤度の最大化などがあり、どれも別の仮定を置く。どの方法でも、選んだ$\alpha$が真値を復元するとは言えない。残差を最小にする$\alpha\to0$は、ノイズに合わせるので、ここでは基準にならない。
+
+\noindent\textbf{感度の確認}。実務では、選んだ$\alpha$を半分と2倍にした解も並べて報告するとよい。結論が$\alpha$で変わるなら、その結論はデータでなく正則化が作っている。\cref{reidai:01-disc}の第2成分は、$\alpha=0.014$で$0.02/0.024=0.83$、$\alpha=0.056$で$0.02/0.066=0.30$になり、値はほとんど決まっていない。第1成分は$0.986$と$0.947$で、あまり変わらない。
+
+% ======================================================
+\section{正則化は情報を増やさない}
+\label{sec:01-info}
+
+正則化は、データが決めない部分を仮定で決める操作である。\cref{thm:01-map}の式から、それが見える。
+
+\begin{meidai}[核の向きはデータで変わらない]\label{prop:01-kernel}
+\cref{thm:01-map}の(H1)〜(H4)のもとで、$v\in\ker A$なら、すべての$y$と$\alpha>0$で$v^\top\theta_\alpha=0$で、$v^\top\Theta$の事後分布は事前分布$\Normal(0,\varsigma^2\norm v^2)$と同じである。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$\theta_\alpha$は$v_1,\dots,v_r$の1次結合で（\cref{thm:01-tik}(b)）、$\ker A$はそれらに直交するので$v^\top\theta_\alpha=0$。また$(A^\top A+\alpha I)v=\alpha v$より$(A^\top A+\alpha I)^{-1}v=v/\alpha$だから、\cref{thm:01-map}より$v^\top\Theta$の事後分散は$\tau^2\norm v^2/\alpha=\varsigma^2\norm v^2$、平均$v^\top\theta_\alpha=0$。正規分布の1次結合は正規なので、事後分布は事前分布と同じ。
+\end{proof}
+
+\begin{rei}[2つのプロモーターの和しか測れない]\label{ex:01-two}
+同じレポーターを作る2つの経路（転写の開始点が2つあるなど）の速さ$\theta_1,\theta_2$に対し、蛍光の定常値が$y=\theta_1+\theta_2+\varepsilon$だけ測れるとする（分解の速さは$1$とした）。$A=(1,1)$、$\theta_\alpha=y/(2+\alpha)\,(1,1)^\top$で、2つは必ず等分される。これはデータの結論ではなく、$\Normal(0,\varsigma^2I)$という事前分布の対称性の結論である。事前分布の平均を$m_0$に変えると、罰則が$\alpha\norm{\theta-m_0}^2$になり、$\theta_\alpha=m_0+\frac{y-\ind^\top m_0}{2+\alpha}\ind$（$\ind=(1,1)^\top$）となる。$m_0$を直線$\theta_1+\theta_2=y$の上に取れば、残差$0$でそのまま$\theta_\alpha=m_0$である。直線上のどの分け方も「正則化解」になりうる。$\theta_1-\theta_2$については、\cref{prop:01-kernel}から事後分布が事前分布のままである。和は$y$で絞られるが、差は絞られない。
+\end{rei}
+
+事前分布が等方（$\varsigma^2I$）でないと、データから離れた向きも事後分布が動くことがある。$A=(1,0)$で$\Theta\sim\Normal(0,\begin{psmallmatrix}1&\rho\\\rho&1\end{psmallmatrix})$（$0<\abs\rho<1$。ほかは\cref{thm:01-map}のとおり）とすると、$\theta_2$は観測に現れないのに$\E(\Theta_2\mid y)=\rho y/(1+\tau^2)$で、分散は$1-\rho^2/(1+\tau^2)<1$である。これは\cref{prop:01-kernel}の(H2)の等方性だけを外した例で、$\theta_2$の情報は$\theta_1$との相関という\emph{仮定}が運んでいる。仮定が現実に合わないと、狭い区間が誤りを自信をもって述べることになる。
+
+\begin{warnbox}[よくある誤り]
+\begin{itemize}[leftmargin=*]
+\item 「正則化したら値が安定したので、決まった」。安定になったのは仮定（罰則、事前分布）を足したからで、非識別は解けていない。仮定を変えて結果が変わるかを必ず調べる。
+\item 「曲線がよく合うから母数は正しい」。合うことは、正しいことの必要条件にすぎない。
+\item 「刻みやモデルを細かくすれば良くなる」。積分の逆算のような非適切な問題では、細かくするほど誤差の増幅率が大きくなる（\cref{ex:01-cond}）。
+\end{itemize}
+\end{warnbox}
+
+\subsection{模型の誤りは正則化で直らない}
+\label{sec:01-misspec}
+
+ここまでの話は、模型は正しく、データに誤差があるという前提だった。模型の仮定そのものが違うと、刻みや$\alpha$をどう選んでも直らない偏りが残る。分解するレポーターを、分解しないと思い込んだ場合で確かめる。真の速さは$k=1$、$\delta_p=0.5$なので$P(t)=2(1-e^{-t/2})$である。分解しない模型（$\delta_p=0$）で逆算すると、$\hat k=P'$で、ノイズがなくても
+\[
+P'(t)=e^{-t/2},\qquad t=2\text{ では }e^{-1}=0.368\ \text{（付表より）}
+\]
+になる。真の値$1$の約4割である。データは$P$を正確に表していて、誤差の上限$\delta$も$0$なので、残差で見る限り何も悪くない。偏りは$\delta_pP(t)$で、時間とともに大きくなる。これを見つけるには、$\delta_p$を別の実験で測るか、$k$が時間によらず一定であるといった制限を置いた、分解を含む模型を当てはめて比べる。$k$を自由な関数にしたままでは、どの$\delta_p\ge0$でも$k=P'+\delta_pP$（この例では負にならない）とすれば同じ$P$になるので、当てはめでは区別できない。安定性の対策（正則化、刻みの選択）と、模型の正しさの確認は、別の作業である。
+
+% ======================================================
+\section{観測の種類と、この冊の残り}
+\label{sec:01-obs}
+
+生物のデータは観測の仕方が限られる。逆問題のどこが難しくなるか（一意性、安定性、模型の誤り）で分けると\cref{tab:01-obs}になる。具体的な観測の式と尤度は第7章の\cref{tab:07-obs}にある。
+
+\begin{table}[ht]
+\centering\footnotesize
+\caption{観測の種類と逆問題の難しさ}
+\label{tab:01-obs}
+\begin{tabular}{L{30mm}L{38mm}L{36mm}L{42mm}}
+\toprule
+観測 & 一意性 & 安定性 & 模型の誤り \\
+\midrule
+同じ個体の時系列（同じ細胞を追う） & 見えない状態があると決まらないことがある（第2章、\cref{sec:02-target}） & 速さを求めるのに微分が要る（\cref{thm:01-fd}） & 個体ごとの違いを無視すると母数が混ざる \\
+壊して測るスナップショット（毎回別の細胞） & 時間の相関がなく、速さの順序や回る流れが決まらないことがある（\cref{prop:07-rot}） & 分布の推定が要る & 細胞周期や増殖の偏りを無視すると分布がずれる \\
+集団の平均 & 平均だけを決める量しか分からない（分散が別の量を決める例は\cref{prop:02-bd}） & 速さを求めるのに微分が要る & 非線形な反応では、集団の平均は反応速度式に従うとは限らない \\
+積分・蓄積（露光、安定なレポーター） & 尺度と速さが混ざることがある & 逆畳み込みになる（\cref{thm:01-deconv}） & 蓄積を今の値とみなすと偏る（\cref{prop:07-wrong}） \\
+打ち切り（検出限界、観測の終了） & 限界より外の分布の形は決まらない（\cref{prop:07-censor}） & 外挿は不安定 & 打ち切りが結果と独立でないと偏る \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+表の各行を具体例で読む。同じ細胞を追った蛍光の時系列は、情報が多い代わりに、知りたい速さを得るのに微分か逆畳み込みが要る。壊して測るスナップショット（細胞を壊してから分子を数える方法）は、同じ細胞の時間の前後が分からないので、テレグラフモデルのように、率をまとめて定数倍しても定常分布が変わらない模型では、定常の分布だけから時間の単位が決まらない（\cref{prop:02-timescale}）。多数の細胞をまとめて測る集団の平均は、平均だけに関わる母数の組しか決めない。積分や蓄積は、平均化でノイズを減らすが、逆に解くと細かい揺れを増幅する。打ち切りは、限界より小さい、または大きい値が「限界の外」としか分からない観測で、限界の外の分布の形は、模型の仮定で補うしかない。困難を緩める主な方法は、別の種類の観測を足すか、仮定を足すかである。どちらを足したのかを、結果と一緒に書く。
+
+この冊の残りの章は次の順に進む。第2章は誤差のないデータで何が決まるか（構造的識別可能性）、第3章は誤差のある有限個のデータでどこまで決まるか（実用的識別可能性）を扱う。第4章（予定）は常微分方程式モデルの推定、第5章（予定）は尤度が計算できる確率モデル、第6章（予定）は計算できない場合の推定である。第7章は潜在過程と積分観測の尤度、第8章（予定）はモデル選択と実験計画である。非適切性の一般論は、PR9の第12章（偏微分方程式の逆問題、ベイズ逆問題、データへの安定性）にある。書籍では、正則化を\cite{engl1996}が、統計の見方を\cite{kaipio2005,stuart2010}が扱う。M7の第IV巻第28章は、ピカールの条件と正則化の収束率を扱う。先行ノート「確率的遺伝子発現の数理」の第8節は、この冊と同じ問いを研究の計画の形でまとめている。
+
+% ======================================================
+\section{演習}
+\label{sec:01-enshu}
+
+\begin{enshu}\label{enshu:01-A1}\Nan{A}（目安10分。道具：\cref{def:01-wellposed}）\quad
+次の$G:\Theta\to Y$について、存在、一意、安定のどれが成り立たないかを述べよ。距離は通常のもの。(1) $G(\theta)=\theta_1+\theta_2$、$\Theta=\R^2$、$Y=\R$。(2) $G(\theta)=e^\theta$、$\Theta=\R$、$Y=\R$。(3) $G(\theta)=\theta/(1+\abs\theta)$、$\Theta=\R$、$Y=(-1,1)$。
+\end{enshu}
+
+\begin{enshu}\label{enshu:01-A2}\Nan{A}（目安10分。道具：\cref{thm:01-fd}）\quad
+蛍光の真の曲線$f$が$\abs{f''}\le4$をみたし、データ$g$は$\abs{g-f}\le0.01$である。前進差分の最適な刻みと誤差の上界を求めよ。\cref{thm:01-fd}(c)からは、どんな方法でも誤差の最悪値がいくら以上になると言えるか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:01-A3}\Nan{A}（目安10分。道具：\cref{thm:01-tik}）\quad
+$A=\operatorname{diag}(2,0.5)$、$y=(2,1)^\top$、$\alpha=0.25$のチホノフ解を求め、正則化なしの解と比べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:01-A4}\Nan{A}（目安10分。道具：\cref{thm:01-map}）\quad
+$y=3\theta+\varepsilon$、$\varepsilon\sim\Normal(0,1)$、$\theta\sim\Normal(0,4)$で独立とする。$y=5$を観測した。事後分布を求め、$\alpha$を答えよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:01-B1}\Nan{B}（目安25分。道具：\cref{thm:01-fd,thm:01-deconv}）\quad
+\cref{eq:01-reporter}で$k$が$C^2$級とする。データ$g$は$\abs{g-P}\le\delta$をみたし、$\delta_p>0$は既知である。$k(t)=P'(t)+\delta_pP(t)$を$\hat k(t)=D_h^0g(t)+\delta_pg(t)$で推定する。(1) $\abs{P'''}\le M_3$として誤差の上界を求め、最適な刻みを答えよ。(2) $M_3$を固定したとき、$\delta_p$が大きいと刻みの選び方は変わるか。(3) 実際には$P$が未知なので$M_3$も分からない。$k$のどんな上限があれば$M_3$を与えられるか。その$M_3$を使うと、刻みは$\delta_p$にどう依存するか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:01-B2}\Nan{B}（目安25分。道具：\cref{prop:01-mse,thm:01-map}）\quad
+$p=n=1$、$y=\theta^\dagger+\varepsilon$、$\E\varepsilon=0$、$\Var\varepsilon=\tau^2>0$とする。(1) $\theta_\alpha$の平均二乗誤差を$\alpha\ge0$の関数として書け。(2) $\theta^\dagger\ne0$のとき、誤差を最小にする$\alpha$を求めよ。$\alpha=0$より必ず良くなることを示せ。(3) この最適な$\alpha$を実際には使えない理由と、ベイズの$\alpha=\tau^2/\varsigma^2$との関係を述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:01-B3}\Nan{B}（目安25分。道具：\cref{prop:01-disc}）\quad
+同じ量を3回測る：$A=(1,1,1)^\top$、$y=(2.1,1.9,2.0)^\top$、$\eta\delta=0.2$。(1) 食い違い原理の$\alpha$を求めよ。(2) どんな$\eta\delta$の範囲で$\alpha$があるか。(3) $\eta\delta$がその範囲より小さいとき、何が起きているかを述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:01-B4}\Nan{B}（目安25分。道具：\cref{thm:01-map,prop:01-kernel}）\quad
+\cref{thm:01-map}で事前分布を$\Normal(m_0,\varsigma^2I)$に変える。(1) 事後平均が$m_0+\theta_\alpha(y-Am_0)$（$\theta_\alpha(z)$は$y$を$z$に置き換えたチホノフ解）で、事後共分散は変わらないことを示せ。(2) $v\in\ker A$なら$v^\top\Theta$の事後分布は事前分布と同じであることを示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:01-C1}\Nan{C}（目安60分。道具：\cref{thm:01-tik}、相加平均と相乗平均の不等式）\quad
+\cref{thm:01-tik}の(H1)に加え、$A$の列は1次独立（$r=p$）とする。真値が、あるベクトル$w\in\R^n$を使って$\theta^\dagger=A^\top w$と書け、$\norm w\le E$、データが$\norm{y-A\theta^\dagger}\le\delta$（$\delta,E>0$）をみたすとする。(1) $\norm{\theta_\alpha-\theta^\dagger}\le\delta/(2\sqrt\alpha)+\sqrt\alpha\,E/2$を示せ。(2) 右辺を最小にする$\alpha$と最小値を求めよ。(3) 正則化なしでは誤差の上界が$\delta/\sigma_r$になることを示し、(2)と比べて正則化が得をする条件を述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:01-C2}\Nan{C}（目安60分。道具：\cref{thm:01-fd}、分散の計算）\quad
+時刻$ih$（$i=0,1,\dots,N$）で$y_i=f(ih)+\varepsilon_i$、$\varepsilon_i$は独立で平均$0$、分散$\tau^2>0$とする。$f$は$\abs{f''}\le M$（$M>0$）の$C^2$級関数とする。$H=mh$（$m$は正の整数、$i+m\le N$）として、$t=ih$での速さを$\hat k=(y_{i+m}-y_i)/H$で推定する。(1) $\E(\hat k-f'(t))^2\le M^2H^2/4+2\tau^2/H^2$を示せ。(2) 右辺の$H$を正の実数とみて、右辺を最小にする$H$と最小値を求めよ（$t+H$は観測の範囲内とする）。(3) ノイズが独立で、同じ時刻を$K$回繰り返して平均できるとき、最小値はどう変わるか。(4) $\varepsilon_i$が独立でなく$\varepsilon_i=\varepsilon$（すべて同じ）なら、(1)の結論はどう変わるか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:01-D1}\Nan{D}（目安数時間。道具：\cref{prop:01-disc}、数値実験）\quad
+指数の核の逆畳み込みを格子で解く問題（\cref{eq:01-conv}を離散化する）で、$\alpha$の選び方を食い違い原理と別の方法（交差検証、周辺尤度の最大化など）で比べよ。分かっていることは、食い違い原理の解が$\delta\to0$で誤差のないデータの最小ノルム解に収束すること（M7の定理28.33。コンパクトな作用素と、指定の条件のもとで）である。有限の格子とノイズでどの方法がよいかは、この教材では確かめていない。達成の目安は、真値の形を3通り、ノイズの大きさを3通り以上とり、独立なシードで誤差の平均と標準誤差を比べることである。最初の一手は、\cref{thm:01-tik}の式を使って誤差と$\alpha$の関係を描くことである。
+\end{enshu}
+
+\begin{summarybox}
+\begin{itemize}[leftmargin=*]
+\item 逆問題の適切性は、存在、一意、連続な依存の3つで、どれが壊れたかを区別する。連続性は、データのノルムを決めて初めて意味をもつ（\cref{def:01-wellposed}）。
+\item 指数の核の逆畳み込み（微分を含む）は、$C[0,T]$の上限ノルムでは、解はあってただ1つだが連続でない（\cref{thm:01-deconv}）。$L^2$でも逆は有界でない（\cref{prop:01-l2}）。
+\item 差分の刻みは偏りとノイズの和で選ぶ。$C^2$なら誤差は$\delta^{1/2}$、$C^3$なら$\delta^{2/3}$の次数で、誤差の最悪値は、同じ仮定のもとではどの方法でもこの次数より小さくできない（\cref{thm:01-fd}）。
+\item チホノフ解はただ1つで特異値の形に書ける（\cref{thm:01-tik}）。独立で分散が等しいガウス誤差と、平均$0$で等方なガウス事前分布のもとでは、事後平均とMAPがこれに一致し、$\alpha=\tau^2/\varsigma^2$である（\cref{thm:01-map}）。
+\item 食い違い原理の$\alpha$は、$\norm{(I-\Pi)y}<\eta\delta<\norm y$のときにただ1つ決まる（\cref{prop:01-disc}）。
+\item 正則化は情報を増やさない。\cref{thm:01-map}の仮定（独立で等分散のガウス誤差、平均$0$で等方な事前分布）のもとで、$A$の核の向きは事後分布が事前分布のままである（\cref{prop:01-kernel}）。
+\end{itemize}
+\end{summarybox}
+
+% ===== ch01_ans.tex =====
+\clearpage
+\section{演習の解答}
+\label{sec:01-ans}
+
+\begin{kaitou}{enshu:01-A1}
+(1) 解はつねにあるが、$\theta_1+\theta_2=y$をみたす$\theta$は直線全体なので一意でない。逆写像が定まらないので、安定性は問えない。(2) $y\le0$には解がないので存在が壊れる。解があるとき（$y>0$）はただ1つで、$\log y$は$(0,\infty)$の上で連続である。(3) $G$は$\R$から$(-1,1)$への全単射で、逆$y/(1-\abs y)$は$(-1,1)$の上で連続なので、3つとも成り立ち適切である。端の近くで増幅が大きいことは非適切ではない。
+\end{kaitou}
+
+\begin{kaitou}{enshu:01-A2}
+\cref{thm:01-fd}(a)より$h_*=2\sqrt{\delta/M}=2\sqrt{0.0025}=0.1$、上界は$2\sqrt{M\delta}=2\sqrt{0.04}=0.4$。同(c)より、どんな方法でも誤差の最悪値は$\sqrt{M\delta}=0.2$以上である（これより大きい下界がないという意味ではない）。
+\end{kaitou}
+
+\begin{kaitou}{enshu:01-A3}
+対角行列なので各成分ごとに$\theta_i=\sigma_iy_i/(\sigma_i^2+\alpha)$。$\theta_1=2\cdot2/4.25=16/17\approx0.941$、$\theta_2=0.5\cdot1/(0.25+0.25)=1$。正則化なしは$(y_1/2,y_2/0.5)=(1,2)$。小さい特異値の第2成分が$2$から$1$へ、大きい第1成分は$1$から$0.94$へ縮む。
+\end{kaitou}
+
+\begin{kaitou}{enshu:01-A4}
+\cref{thm:01-map}で$A=3$、$\tau^2=1$、$\varsigma^2=4$、独立性を仮定している。$\alpha=\tau^2/\varsigma^2=1/4$。事後分散は$\tau^2/(A^2+\alpha)=1/(9+1/4)=4/37$、事後平均は$Ay/(A^2+\alpha)=15/9.25=60/37$。$\theta\mid y=5\sim\Normal(60/37,\,4/37)$。
+\end{kaitou}
+
+\begin{kaitou}{enshu:01-B1}
+道具は\cref{thm:01-fd}(b)である（$P'$を中心差分で、$P$は値そのもの）。$k\in C^2$と$P'=k-\delta_pP$より$P\in C^3$である。$t\pm h\in[0,T]$とする。(1) $\hat k-k=(D_h^0g-P')+\delta_p(g-P)$で、$\abs{\hat k-k}\le M_3h^2/6+\delta/h+\delta_p\delta$。$h$に依存する部分は\cref{thm:01-fd}(b)と同じなので、最適な刻みは$h_*=(3\delta/M_3)^{1/3}$。(2) $M_3$を固定すれば変わらない。$\delta_p\delta$は$h$によらないからである。(3) $\abs{k}\le K_0$、$\abs{k'}\le K_1$、$\abs{k''}\le K_2$を仮定する。$P'''=k''-\delta_pk'+\delta_p^2k-\delta_p^3P$で、$P(t)\le K_0\int_0^te^{-\delta_ps}\dd s\le K_0/\delta_p$（絶対値でも同じ）なので、$M_3=K_2+\delta_pK_1+2\delta_p^2K_0$ととれる。この$M_3$は、$K_0$か$K_1$が正なら$\delta_p$とともに増えるので、$h_*=(3\delta/M_3)^{1/3}$は$\delta_p$が大きいほど小さくなる。このような上限は測定からではなく、生物の側の仮定から来る。
+\end{kaitou}
+
+\begin{kaitou}{enshu:01-B2}
+道具は\cref{prop:01-mse,thm:01-map}である。固定した真値の二乗誤差を問うので偏りと分散に分ける命題を使い、(3)でベイズの$\alpha$と比べるために定理を使う。(1) \cref{prop:01-mse}で$A=1$（$\sigma=1$、$c=\theta^\dagger$）として、$\mathrm{MSE}(\alpha)=(\alpha^2\theta^{\dagger2}+\tau^2)/(1+\alpha)^2$。(2) 微分は$2(\alpha\theta^{\dagger2}-\tau^2)/(1+\alpha)^3$なので、$\alpha_*=\tau^2/\theta^{\dagger2}$で最小。値は$\tau^2\theta^{\dagger2}/(\theta^{\dagger2}+\tau^2)$で、$\alpha=0$の値$\tau^2$より小さい（$\theta^\dagger\ne0$、$\tau>0$）。(3) $\alpha_*$は未知の$\theta^\dagger$を使う。$\theta^\dagger$を$\Normal(0,\varsigma^2)$から出た確率変数とみて、MSEをさらに平均すると$(\alpha^2\varsigma^2+\tau^2)/(1+\alpha)^2$で、同じ計算により$\alpha=\tau^2/\varsigma^2$が最小点になる。ベイズの$\alpha$は、未知の$\theta^{\dagger2}$を事前分布の分散で置き換えたものである。$\theta^\dagger=0$なら$\mathrm{MSE}=\tau^2/(1+\alpha)^2$で、$\alpha$は大きいほどよい。
+\end{kaitou}
+
+\begin{kaitou}{enshu:01-B3}
+道具は\cref{prop:01-disc}である。残差が$\eta\delta$に等しい$\alpha$を問うので、残差を$\alpha$の式で書き、解がある条件をこの命題で確かめる。$\sigma=\sqrt3$、$u=(1,1,1)^\top/\sqrt3$で、$(u^\top y)^2=6^2/3=12$、$(I-\Pi)y=(0.1,-0.1,0)^\top$、$\norm{(I-\Pi)y}^2=0.02$、$\norm y^2=12.02$。(1) $r(\alpha)^2=\{\alpha/(3+\alpha)\}^2\cdot12+0.02=0.04$から$\{\alpha/(3+\alpha)\}^2=1/600$、$t=\alpha/(3+\alpha)=1/\sqrt{600}=0.04082$、$\alpha=3t/(1-t)=0.1277$。$\theta_\alpha=\sqrt3\,(u^\top y)/(3+\alpha)=6/3.128=1.918$（3回の平均$2.0$より少し小さい）。(2) \cref{prop:01-disc}の(H2)(H3)より$\sqrt{0.02}=0.141<\eta\delta<\sqrt{12.02}=3.467$。(3) $\eta\delta\le0.141$では、どんな$\theta$を選んでも残差がそれより小さくならない。測定の相互のばらつきが、想定した誤差より大きい。誤差の大きさの見積もりか、「3回は同じ量を測った」という模型を見直す。
+\end{kaitou}
+
+\begin{kaitou}{enshu:01-B4}
+道具は\cref{thm:01-map,prop:01-kernel}である。平均を引けば事前分布の平均が$0$になり、定理の仮定に戻せる。(1) $\Theta'=\Theta-m_0\sim\Normal(0,\varsigma^2I)$とおくと、$Y-Am_0=A\Theta'+\varepsilon$で、\cref{thm:01-map}の(H1)〜(H4)が$\Theta'$と$Y-Am_0$で成り立つ。よって$\Theta'\mid y\sim\Normal(\theta_\alpha(y-Am_0),\tau^2(A^\top A+\alpha I)^{-1})$で、$\Theta=m_0+\Theta'$から結論を得る。(2) $v\in\ker A$なら\cref{prop:01-kernel}より$v^\top\Theta'$の事後分布は$\Normal(0,\varsigma^2\norm v^2)$である。$v^\top\Theta=v^\top m_0+v^\top\Theta'$なので、事後分布は$\Normal(v^\top m_0,\varsigma^2\norm v^2)$で、これは事前分布である。
+\end{kaitou}
+
+\begin{kaitou}{enshu:01-C1}
+\textbf{設定}。\cref{thm:01-tik}の(H1)で$r=p$。$e=y-A\theta^\dagger$、$\norm e\le\delta$。\textbf{方針}。特異値の形に直し、各特異値に対する係数を相加平均と相乗平均の不等式で抑える。
+
+(1) $u_j^\top A\theta^\dagger=\sigma_jv_j^\top\theta^\dagger$で、$\theta^\dagger=A^\top w=\sum_j\sigma_j(u_j^\top w)v_j$より$v_j^\top\theta^\dagger=\sigma_j(u_j^\top w)$。\cref{thm:01-tik}(b)より
+\[
+\theta_\alpha-\theta^\dagger=\sum_{j\le p}\frac{\sigma_j}{\sigma_j^2+\alpha}(u_j^\top e)v_j-\sum_{j\le p}\frac{\alpha\sigma_j}{\sigma_j^2+\alpha}(u_j^\top w)v_j .
+\]
+ここで第2項は$\sigma_j(u_j^\top w)\{\sigma_j^2/(\sigma_j^2+\alpha)-1\}$をまとめたものである。$\sigma^2+\alpha\ge2\sigma\sqrt\alpha$から$\sigma/(\sigma^2+\alpha)\le1/(2\sqrt\alpha)$、$\alpha\sigma/(\sigma^2+\alpha)\le\sqrt\alpha/2$。$v_j$は正規直交で、$\sum_j(u_j^\top e)^2\le\norm e^2$、$\sum_j(u_j^\top w)^2\le\norm w^2$なので、三角不等式より$\norm{\theta_\alpha-\theta^\dagger}\le\delta/(2\sqrt\alpha)+\sqrt\alpha E/2$。
+
+(2) $s=\sqrt\alpha$とおくと右辺は$(\delta/s+Es)/2$で、$s^2=\delta/E$、つまり$\alpha=\delta/E$で最小値$\sqrt{E\delta}$。
+
+(3) 正則化なしは$\theta_0=A^+y$（最小二乗解）で、$A$の列が独立だから$\theta_0-\theta^\dagger=\sum_j\sigma_j^{-1}(u_j^\top e)v_j$、ノルムは$\delta/\sigma_p$以下。(2)の上界$\sqrt{E\delta}$がこれより小さいのは$\sigma_p^2<\delta/E$のとき、つまり最小特異値が小さい（悪条件である）か誤差が大きいときである。これは上界どうしの比較で、実際の誤差の大小そのものではない。
+
+\textbf{採点基準}（10点）：特異値の形と$v_j^\top\theta^\dagger=\sigma_j(u_j^\top w)$（3点）、2つの係数の上界（3点）、ノルムの評価と最適な$\alpha$（2点）、正則化なしの上界と比較の条件（2点）。
+\end{kaitou}
+
+\begin{kaitou}{enshu:01-C2}
+\textbf{設定}。$f$は$C^2$級で$\abs{f''}\le M$、$\varepsilon_i$は平均$0$、分散$\tau^2$で独立。$t+H=(i+m)h$は観測の範囲にある。\textbf{方針}。偏りと分散に分け、分散は独立性から足す。
+
+(1) $\hat k=\{f(t+H)-f(t)\}/H+(\varepsilon_{i+m}-\varepsilon_i)/H$。第1項はテイラーの定理から$f'(t)$との差が$MH/2$以下（偏り$b$）。第2項は平均$0$で、$m\ge1$なので$\varepsilon_{i+m}$と$\varepsilon_i$は別の確率変数で独立、分散$2\tau^2/H^2$。$\E(\hat k-f'(t))^2=b^2+2\tau^2/H^2\le M^2H^2/4+2\tau^2/H^2$。
+
+(2) 右辺の$H$の微分$M^2H/2-4\tau^2/H^3=0$から$H_*=(8\tau^2/M^2)^{1/4}$。2項はそれぞれ$\sqrt2\,M\tau/2$で、最小値は$\sqrt2\,M\tau$。観測できる$H=mh$に限ると、右辺は$H<H_*$で減り、$H>H_*$で増える。そこで、$H_*$が$h$の整数倍でなければ、$H_*$をはさむ2つの整数倍で右辺の値を比べて小さい方をとる（$H_*<h$なら$H=h$、$H_*$が観測できる最大の$H$を超えるならその最大の$H$）。差が小さい方がよいとは限らない。
+
+(3) $K$回の平均のノイズの分散は$\tau^2/K$なので、最小値は$\sqrt2\,M\tau/\sqrt K$。刻み$h$を細かくすることは、この最小値を変えない。
+
+(4) $\varepsilon_{i+m}-\varepsilon_i=0$となってノイズが消え、$\E(\hat k-f'(t))^2\le M^2H^2/4$。できるだけ小さい$H=h$がよい。共通の誤差（たとえば蛍光の背景の一定の値）は、差分では消える。独立性を仮定したからノイズが$1/H^2$で増えたことが分かる。
+
+\textbf{採点基準}（10点）：偏りと分散の分解と独立性の使用（3点）、テイラーの定理による偏り（2点）、最適な$H$と値（2点）、(3)の$1/\sqrt K$（1点）、(4)の共通の誤差の扱いと理由（2点）。
+\end{kaitou}
+
+\noindent\textbf{\cref{enshu:01-D1}について}。分かっていることと達成の目安は問題文に書いた。解答は示さない。
+
 % ===== ch02.tex =====
 % ===== 第2章 構造的識別可能性 =====
 \setcounter{chapter}{1}
@@ -316,7 +940,7 @@ M5 & 常微分方程式・力学系 \\
 \end{itemize}
 \end{goalbox}
 
-\noindent\textbf{前提}：常微分方程式の解の存在と一意性、行列指数関数（M1、M5）、統計検定1級程度の数理統計。使うほかの冊の結果は、PR9第8章（識別可能性の定義）、MB2第4章と第5章（モーメント方程式、テレグラフモデル）、MB1第5章（酵素反応）である。第1章は予定なので、そこから要ることだけを述べる。測定値から原因の側の量を求める問題を\emphx{逆問題}（inverse problem）といい、答えがただ1つに定まるかは、測定のノイズを考える前に決まる性質である。
+\noindent\textbf{前提}：常微分方程式の解の存在と一意性、行列指数関数（M1、M5）、統計検定1級程度の数理統計。使うほかの冊の結果は、PR9第8章（識別可能性の定義）、MB2第4章と第5章（モーメント方程式、テレグラフモデル）、MB1第5章（酵素反応）である。逆問題と適切性の一般的な説明は第1章にある。測定値から原因の側の量を求める問題を\emphx{逆問題}（inverse problem）といい、答えがただ1つに定まるかは、測定のノイズを考える前に決まる性質である。
 
 母数から観測量を計算する向きを\emphx{順問題}という。微分方程式を解くのは順問題である。逆に観測量から母数を求める向きが逆問題で、アダマールは、解が存在し、ただ1つで、データに連続に依存する問題を\emphx{適切}な問題と呼んだ。この章が調べるのは2番目の「ただ1つ」だけである。観測の仕方には、同じ個体を時間で追う、毎回別の個体を壊して測る、集団の平均を測る、ある期間の積算量を測る、などがあり、同じ模型でも観測の仕方が違えば、決まる量が違う。そこで「識別可能」は、必ず\emph{何を観測して、母数のどの範囲で}と組にして言う。
 
@@ -1287,7 +1911,7 @@ k=\frac{W'''(0)}{2m''(0)},\quad k_{\mathrm{on}}=\frac{m''(0)}k,\quad s+\delta=-\
 \end{itemize}
 \end{goalbox}
 
-\noindent\textbf{前提}：第2章（構造的識別可能性）、常微分方程式（M5）、統計検定1級程度の数理統計。引く結果は、PR9第8章（情報行列と識別可能性、プロファイル尤度）、ST1の第5章（クラメール・ラオ）と第9、10、13章（漸近理論）、MB1第5章（酵素反応）である。第1章、第8章は予定で、要ることはこの章の中で述べる。
+\noindent\textbf{前提}：第2章（構造的識別可能性）、常微分方程式（M5）、統計検定1級程度の数理統計。引く結果は、PR9第8章（情報行列と識別可能性、プロファイル尤度）、ST1の第5章（クラメール・ラオ）と第9、10、13章（漸近理論）、MB1第5章（酵素反応）である。逆問題の枠組みは第1章にある。第8章は予定で、要ることはこの章の中で述べる。
 
 第2章で調べたのは、誤差のないデータで母数が決まるかであった。実際のデータは有限個で誤差がある。構造的には識別可能でも、誤差の大きさに比べて出力がほとんど変わらない母数の動かし方があれば、推定値は大きく揺れる。この性質を\emphx{実用的識別可能性}（practical identifiability）の問題という。これはモデルだけでは決まらず、観測の時刻、誤差の大きさ、真の母数、得られたデータに依存する。
 
@@ -2075,7 +2699,7 @@ d(\psi)=\frac r{\sigma^2}\Bigl\{\mathrm{dist}(\bar Y,V_\psi)^2-\inf_{\psi'}\math
 \end{itemize}
 \end{goalbox}
 
-\noindent\textbf{前提}：常微分方程式と行列指数関数（M1、M5）、統計検定1級程度の数理統計、第2章の識別可能性の言い方。引く結果は、PR9の第6章（区間平均の観測）、第7章（状態空間モデル）、第9章（時刻ごとの分布だけのデータ）、MB2の第5章（テレグラフモデル）、第7章（状態の切断）、第9章（ゆらぎの分解）、M1の第10章（行列指数関数の微分）である。第1、4、5、6、8章は予定なので、そこから要ることは、この章の中で述べる。
+\noindent\textbf{前提}：常微分方程式と行列指数関数（M1、M5）、統計検定1級程度の数理統計、第2章の識別可能性の言い方。引く結果は、PR9の第6章（区間平均の観測）、第7章（状態空間モデル）、第9章（時刻ごとの分布だけのデータ）、MB2の第5章（テレグラフモデル）、第7章（状態の切断）、第9章（ゆらぎの分解）、M1の第10章（行列指数関数の微分）である。逆問題の枠組みは第1章にある。第4、5、6、8章は予定なので、そこから要ることは、この章の中で述べる。
 
 \begin{table}[ht]
 \centering\small
@@ -2905,6 +3529,9 @@ L(\lambda,p)=\prod_{c=1}^n\frac{(\lambda p)^{O_c}}{O_c!}e^{-\lambda p}\cdot\frac
 \bibitem{weinreb2018} C. Weinreb, S. Wolock, B. K. Tusi, M. Socolovsky, A. M. Klein, Fundamental limits on dynamic inference from single-cell snapshots, \emph{Proc. Natl. Acad. Sci. USA}, 115(10), E2467--E2476, 2018.
 \bibitem{herzog2017} V. A. Herzog et al., Thiol-linked alkylation of RNA to assess expression dynamics, \emph{Nature Methods}, 14, 1198--1204, 2017.
 \bibitem{swain2002} P. S. Swain, M. B. Elowitz, E. D. Siggia, Intrinsic and extrinsic contributions to stochasticity in gene expression, \emph{Proc. Natl. Acad. Sci. USA}, 99(20), 12795--12800, 2002.
+\bibitem{engl1996} H. W. Engl, M. Hanke, A. Neubauer, \emph{Regularization of Inverse Problems}, Kluwer, 1996.
+\bibitem{kaipio2005} J. Kaipio, E. Somersalo, \emph{Statistical and Computational Inverse Problems}, Springer, 2005.
+\bibitem{stuart2010} A. M. Stuart, Inverse problems: a Bayesian perspective, \emph{Acta Numerica}, 19, 451--559, 2010.
 \end{thebibliography}
 
 \end{document}

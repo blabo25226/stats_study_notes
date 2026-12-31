@@ -384,6 +384,55 @@ assert np.all((o > 1.8) & (o < 2.2)), (errs, o)
 # ---------- 本文の図（TikZ）と数の一致 ----------
 tex = (pathlib.Path(__file__).resolve().parent.parent / "parts" / "ch12.tex").read_text(encoding="utf-8")
 assert "{1.1*cos(\\x*90)}" in tex and "0.75*sin(\\x*45)" in tex
-assert len(re.findall(r"plot\[domain=0:300", tex)) == 3
+assert len(re.findall(r"plot\[domain=0:300", tex)) == 2 and "(-1.1,-1.1)--(1.1,1.1)" in tex  # 直線偏光は両向きの線分
+
+# 演習12.1と12.5(1)の数値
+lam = 3.0e8 / 100e6
+close(lam, 3.0, 1e-12, "A1 lambda")
+close(3.0 / 3.0e8, 1.0e-8, 1e-12, "A1 B")
+close(3.0 ** 2 / (2 * 377), 1.2e-2, 1e-2, "A1 I")
+F = 2 * 1.4e3 * 100 / 3.0e8
+close(F / 9.3e-4, 1, 1e-2, "B1 F")
+close((F / 1.0) / 6e-3 / 0.16, 1, 3e-2, "B1 ratio")
+# 太陽光：2乗平均の平方根
+close(np.sqrt(376.73 * 1361) / 7.2e2, 1, 1e-2, "rms")
+
+
+# 群速度が c を超える点（ローレンツ模型）
+def _n(xv):
+    return np.real(np.sqrt(1 + 0.5 / (1 - xv * xv - 0.1j * xv)))
+
+
+vg097 = 1 / (_n(0.97) + 0.97 * (_n(0.97 + 1e-6) - _n(0.97 - 1e-6)) / 2e-6)
+close(vg097, 2.7, 1e-2, "vg>c")
+
+# TE の横成分の解き出しと TM 波の場（c=1）
+_x, _y, _z, _w, _b = sp.symbols("x y z w b")
+_Ex, _Ey, _Bx, _By = sp.symbols("Ex Ey Bx By")
+_dx, _dy = sp.symbols("dxBz dyBz")
+_sol = sp.solve([-sp.I * _b * _Ey - sp.I * _w * _Bx, sp.I * _b * _Ex - sp.I * _w * _By,
+                 _dy - sp.I * _b * _By + sp.I * _w * _Ex, sp.I * _b * _Bx - _dx + sp.I * _w * _Ey],
+                [_Ex, _Ey, _Bx, _By])
+_kc2 = _w ** 2 - _b ** 2
+for var, val in [(_Ex, sp.I * _w * _dy / _kc2), (_Ey, -sp.I * _w * _dx / _kc2),
+                 (_Bx, sp.I * _b * _dx / _kc2), (_By, sp.I * _b * _dy / _kc2)]:
+    assert sp.simplify(_sol[var] - val) == 0
+_p, _q = sp.symbols("p q", positive=True)
+_psi = sp.sin(_p * _x) * sp.sin(_q * _y)
+_bt = sp.sqrt(_w ** 2 - _p ** 2 - _q ** 2)
+_ph = sp.exp(sp.I * _bt * _z)
+_k2 = _p ** 2 + _q ** 2
+_E = sp.Matrix([sp.I * _bt / _k2 * sp.diff(_psi, _x), sp.I * _bt / _k2 * sp.diff(_psi, _y), _psi]) * _ph
+_B = sp.Matrix([-sp.I * _w / _k2 * sp.diff(_psi, _y), sp.I * _w / _k2 * sp.diff(_psi, _x), 0]) * _ph
+
+
+def _curl(V):
+    return sp.Matrix([sp.diff(V[2], _y) - sp.diff(V[1], _z), sp.diff(V[0], _z) - sp.diff(V[2], _x),
+                      sp.diff(V[1], _x) - sp.diff(V[0], _y)])
+
+
+assert sp.simplify(_curl(_E) - sp.I * _w * _B) == sp.zeros(3, 1)
+assert sp.simplify(_curl(_B) + sp.I * _w * _E) == sp.zeros(3, 1)
+assert sp.simplify(sum(sp.diff(_E[i], v) for i, v in enumerate((_x, _y, _z)))) == 0
 
 print("check_ch12: すべて合格")

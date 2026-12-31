@@ -280,7 +280,7 @@ lhs = np.sum(np.cross(Ef, Bf, axis=0), axis=(1, 2, 3))
 rhs = np.sum(rho1 * Af, axis=(1, 2, 3))
 assert np.allclose(lhs, rhs, rtol=1e-8, atol=1e-10), (lhs, rhs)
 print("exercises ok")
-# --- 13. 定理9.6の後の例と反例: J = chi(r) r ---
+# --- 13. 定理9.3の後の例と反例: J = chi(r) r ---
 chi = sp.exp(-(x**2 + y**2 + z**2))           # コンパクト台の代わりに急減少の球対称関数で恒等式を確かめる
 Jr = [chi * q for q in X]
 assert all(sp.simplify(q) == 0 for q in curl(Jr))            # 勾配の形
@@ -289,8 +289,14 @@ assert sp.simplify(sp.diff(-t * div(Jr), t) + div(Jr)) == 0  # 連続の式
 assert sp.simplify(div([-t * q / e0 for q in Jr]) - (-t * div(Jr)) / e0) == 0
 
 # --- 14. 円錐の両端の cu+S.n、命題9.2の反例の半球 ---
-for sign_n, expect in ((-1, 0), (1, 2)):
-    assert 1 + sign_n * 1 == expect          # c=1, u=1, S_x=+u
+eps_s = sp.symbols("eps", positive=True)
+Ey_w = sp.Function("f")(x - c * t)
+Bz_w = Ey_w / c
+mu_s = 1 / (eps_s * c**2)
+u_w = eps_s * Ey_w**2 / 2 + Bz_w**2 / (2 * mu_s)
+Sx_w = cross([0, Ey_w, 0], [0, 0, Bz_w])[0] / mu_s
+for sign_n, expect in ((-1, 0), (1, 2)):      # n = -x, +x の面の c u + S.n
+    assert sp.simplify(c * u_w + sign_n * Sx_w - expect * c * u_w) == 0
 j_, R_ = 1.7, 0.9
 for side, expect in ((1, 2 * np.pi * j_ * R_**3 / 3), (-1, -2 * np.pi * j_ * R_**3 / 3)):
     # S2 (x>0) は外向き、S1 (x<0) は内向き（= 外向きの逆）
