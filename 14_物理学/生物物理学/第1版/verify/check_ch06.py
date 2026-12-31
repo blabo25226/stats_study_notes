@@ -410,4 +410,30 @@ close(pd_ * VT * mV, -12.4, 0.05, "D1 V")
 close(np.log(np.sqrt(1 + 0.481**2) - 0.481), -0.464, 5e-4, "D1 log")
 close(np.exp(-pd_), 1.591, 5e-4, "D1 x")
 
+# D1 の「最初の一手」の形式的な見積もり: Pi*Theta/(RT N_M) -> 1/(1+lambda)
+from scipy.integrate import solve_ivp as _ivp
+
+_F, _R, _T = 9.649e4, 8.314, 310.15
+_VT, _RT = _R * _T / _F, _R * _T
+_z, _co, _g = np.array([1, 1, -1.0]), np.array([145, 5, 150.0]), np.array([0.1, 1.0, 0.3])
+_l0 = 10e-6 / 3
+_NM, _N0 = 20 * _l0, np.array([12, 140, 7.7]) * _l0
+_QX = 0.01 * (-0.0793) / _F - np.sum(_z * _N0)
+_Lp = 1e-12
+_lam = _RT * _Lp * _F / _VT * np.sum((_z * _co) ** 2 / _g)
+
+
+def _rhs(t, y):
+    N, Th = y[:3], y[3]
+    V = _F * (np.dot(_z, N) + _QX) / 0.01
+    E = _VT / _z * np.log(_co * Th / N)
+    Pi = _RT * ((N.sum() + _NM) / Th - _co.sum())
+    return np.r_[-_g * (V - E) / (_F * _z), _Lp * Pi]
+
+
+_s = _ivp(_rhs, (0, 1e11), np.r_[_N0, _l0], method="Radau", rtol=1e-9, atol=1e-14)
+_y = _s.y[:, -1]
+_Pi = _RT * ((_y[:3].sum() + _NM) / _y[3] - _co.sum())
+close(_Pi * _y[3] / (_RT * _NM) * (1 + _lam), 1, 5e-3, "D1 lag")
+
 print(f"check_ch06: {N} checks passed")
