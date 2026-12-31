@@ -119,7 +119,6 @@ for _ in range(3):
 zero(e - sp.exp(lam * t) * u.diff(t, 3))
 f = sp.Function("f")(t)
 D = lambda g: g.diff(t)
-zero(D(D(f)) - t * D(f) - (D(D(f)) - t * D(f)))
 lhs = D(f).diff(t) - t * D(f)            # (D-t)D f
 rhs = D(f.diff(t) - t * f)               # D(D-t) f
 zero(lhs - (f.diff(t, 2) - t * f.diff(t)))
@@ -214,13 +213,39 @@ zero(h - X / 2 * h.diff(X) - X**2)
 # C2：(3) と (1) の下界
 L = 3.0
 assert min(np.cos(np.linspace(0, L, 1001) - L / 2)) > 0
-for v0 in (-50.0, 0.0, 3.0):  # q=1 では arctan(v0) から pi/2 までしか生きない
-    assert np.pi / 2 - np.arctan(v0) < np.pi
+for v0 in (-50.0, 0.0, 3.0):  # q=1 の解は pi/2 - arctan(v0) (< pi) で爆発する
+    big = lambda s, z: z[0] - 1e6
+    big.terminal = True
+    s = solve_ivp(lambda s, z: z**2 + 1, (0, np.pi), [v0], rtol=1e-10, atol=1e-12, events=big)
+    assert s.t_events[0].size == 1
+    assert abs(s.t_events[0][0] - (np.pi / 2 - np.arctan(v0))) < 1e-5
+
+# ---------- 同次形 ----------
+x1 = sp.symbols("x1", real=True)
+tp = sp.symbols("tp", positive=True)
+xh = x1 * tp / (1 - x1 * sp.log(tp))
+zero(xh.diff(tp) - xh / tp - (xh / tp) ** 2)
+zero(xh.subs(tp, 1) - x1)
+
+# ---------- 反例・本文の式 ----------
+ye = sp.exp(t**2)
+zero(ye.diff(t, 2) - t * ye.diff(t) - (2 + 2 * t**2) * ye)
+for e0 in (0.0, 0.7):
+    for T in (-1.0, 0.5, 2.0):
+        z = max(T - e0, 0.0)
+        assert np.isclose(3 * z**2, 3 * abs(z**3) ** (2 / 3))
 
 # ---------- 診断テスト ----------
 q1 = t**3 - t**2
 zero(t * q1.diff(t) - 2 * q1 - t**3)
 assert q1.subs(t, 1) == 0
+# 診3：積分因子 x とベルヌーイ置換
+M, N = 2 * y, x
+zero((M.diff(y) - N.diff(x)) / N - 1 / x)
+zero((x**2 * y).diff(x) - x * M)
+zero((x**2 * y).diff(y) - x * N)
+Yf = sp.Function("Y")(t)
+zero((1 / Yf).diff(t).subs(Yf.diff(t), Yf**2 - Yf) - (1 / Yf - 1))
 q4 = t**2 * sp.exp(-t) / 2
 zero(q4.diff(t, 2) + 2 * q4.diff(t) + q4 - sp.exp(-t))
 

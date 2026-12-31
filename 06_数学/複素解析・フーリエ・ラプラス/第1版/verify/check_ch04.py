@@ -222,7 +222,7 @@ def figures():
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    plt.rcParams.update({"font.size": 9, "mathtext.fontset": "cm"})
+    plt.rcParams.update({"font.size": 12, "mathtext.fontset": "cm"})
 
     fig, ax = plt.subplots(1, 2, figsize=(6.2, 2.9))
     c = circle(1, n=2001)
@@ -255,9 +255,9 @@ def figures():
     for ck in (pi / 2, 5 * pi / 2):
         for sg in (1, -1):
             ax.plot(0, sg * ck, "ko", ms=4)
-        ax.text(0.12, ck - 0.2, r"$c=\pi/2$" if ck < 2 else r"$c=5\pi/2$")
+        ax.text(-0.95, ck + 0.5, r"$c=\pi/2$" if ck < 2 else r"$c=5\pi/2$")
     ax.plot(-1, 0, "s", color="C3", ms=4)
-    ax.text(-1.15, -1.0, r"$c=1/e$")
+    ax.text(-1.55, -1.7, r"$c=1/e$")
     ax.axvline(0, lw=0.8, color="k")
     ax.axhline(0, lw=0.3, color="gray")
     ax.set_xlim(-3.2, 1.6)
@@ -281,11 +281,20 @@ def figures():
     ax.axvline(0, lw=0.3, color="gray")
     ax.set_aspect("equal")
     ax.set_xlim(-3.2, 12.6)
-    ax.legend(loc="upper right", frameon=False)
+    ax.legend(loc="center left", bbox_to_anchor=(1.02, 0.85), frameon=False)
+    ins = ax.inset_axes([1.22, 0.05, 0.55, 0.5])
+    for K, col in ((4, "C0"), (8, "C2"), (12, "C3")):
+        L = K / (1 + 1j * om) ** 3
+        ins.plot(L.real, L.imag, col, lw=1.1)
+    ins.plot(-1, 0, "kx", ms=7)
+    ins.axhline(0, lw=0.3, color="gray")
+    ins.set_xlim(-2, 0.3)
+    ins.set_ylim(-0.9, 0.9)
+    ins.set_title("near $-1$", fontsize=11)
     ax.set_xlabel(r"$\mathrm{Re}\,L(i\omega)$")
     ax.set_ylabel(r"$\mathrm{Im}\,L(i\omega)$")
     fig.tight_layout()
-    fig.savefig(FIGS / "ch04_nyquist.pdf")
+    fig.savefig(FIGS / "ch04_nyquist.pdf", bbox_inches="tight")
 
 
 if len(sys.argv) > 1 and sys.argv[1] == "figure":
