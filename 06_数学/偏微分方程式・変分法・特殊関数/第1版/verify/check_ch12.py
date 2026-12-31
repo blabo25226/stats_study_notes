@@ -312,6 +312,20 @@ for b in [1.0, 5.0, 30.0]:
         assert e0 <= M**3 * (h / np.pi) ** 2 * ddu
         assert np.sqrt(quad(lambda z: f(z) ** 2, 0, 0.5) + quad(lambda z: f(z) ** 2, 0.5, 1)) * M >= ddu
 
+# ---------- 円周の H^{1/2} の二重積分（フェイェール核） ----------
+tt = 2 * np.pi * (np.arange(4096) + 0.5) / 4096
+for m in [1, 2, 4, 16, 64]:
+    val = np.mean(np.sin(m * tt / 2) ** 2 / np.sin(tt / 2) ** 2) * 2 * np.pi
+    assert abs(val - 2 * np.pi * m) < 1e-8 * m
+assert all(4**n * (2.0**-n) ** 2 == 1 for n in range(1, 12))
+
+# ---------- 長方形でのポアンカレの不等式とポアソン方程式 ----------
+for l1, l2 in [(1.0, 1.0), (0.5, 3.0), (4.0, 0.2)]:
+    for j in [1, 2, 3]:
+        for k in [1, 2, 3]:
+            lam = (j * np.pi / l1) ** 2 + (k * np.pi / l2) ** 2  # 固有値
+            assert 1 / np.sqrt(lam) <= min(l1, l2) / np.pi
+
 if __name__ == "__main__":
     for key, (E1, E0) in table.items():
         print(key, "H1", " ".join(f"({n},{v:.4e})" for n, v in zip(levels, E1)), f"slope={slope(E1):.3f}")

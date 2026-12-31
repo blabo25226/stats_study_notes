@@ -62,24 +62,17 @@ assert abs(loop - 1.0) < 1e-10  # Phi=1 の周回積分
 # --- 命題10.14（双極子）：p を滑らかな関数として記号で
 r = sp.sqrt(x**2 + y**2 + z**2)
 ct = z / r
-P = sp.Function("P")
-tr = t - r / c
 w = sp.symbols("w")
-P0 = P(tr)
-p_tr = P(w).diff(w).subs(w, tr)
 # 具体的な関数で数値検証（P = sin^6, 点はランダム）
 Pf = lambda u: sp.sin(u) ** 6
 pf = lambda u: sp.diff(Pf(w), w).subs(w, u)
 dpf = lambda u: sp.diff(Pf(w), w, 2).subs(w, u)
-e0, u0 = sp.Integer(1), sp.Integer(1)
 cc = sp.Rational(13, 10)
 tr = t - r / cc
 psi = ct * (Pf(tr) / r**2 + pf(tr) / (cc * r))
 phiL = ct / (4 * sp.pi) * (pf(tr) / r**2 + dpf(tr) / (cc * r))
-AL = [0, 0, (1 / (cc**2)) / (4 * sp.pi) * pf(t - r / cc) * 0 + 0]
 mu = 1 / cc**2  # eps0=1
-AL = [0, 0, mu / (4 * sp.pi) * dpf(tr) * 0]
-AL = [0, 0, mu / (4 * sp.pi) * (pf(tr).diff(t)) / r] if False else [0, 0, mu / (4 * sp.pi) * dpf(tr) / r]
+AL = [0, 0, mu / (4 * sp.pi) * dpf(tr) / r]
 chi = ct / (4 * sp.pi * r**2) * (Pf(tr) + r / cc * pf(tr) - Pf(t))
 AC = [AL[i] + grad(chi)[i] for i in range(3)]
 phiC = ct / (4 * sp.pi) * pf(t) / r**2
@@ -138,7 +131,7 @@ Bs = 4e-7 * np.pi * 1000 * 1.0
 As = 0.01**2 * Bs / (2 * 0.05)
 assert abs(As - 1.26e-6) < 0.01e-6 and abs(As / 1e-3 - 1.26e-3) < 1e-5
 # B1
-X_, V_ = sp.Function("X")(t), None
+X_ = sp.Function("X")(t)
 L1 = m * X_.diff(t) ** 2 / 2 + q * E0 * X_
 L2 = m * X_.diff(t) ** 2 / 2 - q * E0 * t * X_.diff(t)
 assert sp.simplify(L2 - L1 - sp.diff(-q * E0 * t * X_, t)) == 0

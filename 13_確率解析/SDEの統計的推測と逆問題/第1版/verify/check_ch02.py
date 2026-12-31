@@ -34,6 +34,11 @@ check("reidai", close(th, 0.969, 5e-4) and close(1.96 / np.sqrt(128), 0.173, 5e-
 check("reidai ci", close(th - 0.173, 0.80, 5e-3) and close(th + 0.173, 1.14, 5e-3))
 check("reidai sd", close(np.sqrt(3 / 400), 0.087, 5e-4))
 
+# 例題: 2つの母数の観測期間
+theta, sig, target = 0.5, 1.0, 0.1
+check("design mu", close((sig / (theta * target)) ** 2, 400) and close(sig / (theta * np.sqrt(400)), target))
+check("design theta", close(2 * theta / target**2, 100) and close(np.sqrt(2 * theta / 100), target))
+
 # 反例 escape: 2つの根
 for w in (0.05, 0.3, 0.49):
     r = np.sort(np.roots([w, -1, w]).real)
@@ -84,6 +89,8 @@ phi1 = 2 / 3 * X - 1 / 3
 check("poisson", close((mu - X) * phi1 + 0.5 * 2 / 3, -g * e))
 V = w @ (g + phi1) ** 2
 check("miss V", close(V, 0.5) and close(V / I1**2, 2 / 9))
+corr = (w @ (g * phi1)) / np.sqrt((w @ g**2) * (w @ phi1**2))
+check("miss corr", close(corr, -2 * np.sqrt(2) / 3))
 check("miss parts", close(w @ g**2, 1.5) and close(w @ phi1**2, 1 / 3) and close(2 * (w @ (g * phi1)), -4 / 3))
 
 # 相対エントロピー: x0=0 の例
@@ -196,6 +203,9 @@ for eta in (0.0, 0.1, 0.2):
             if lo == top:
                 check("one well mean", close(M[1], 0.93, 5e-3))
     rows.append([eta, mass, *v2, *v3])
+    pos = mom(eta, 0, 4, 0) / mom(eta, -4, 4, 0)
+    print(f"eta={eta}: x_b={top:.4f}  pi(X>x_b)={mass:.4f}  pi(X>0)={pos:.4f}")
+    check("x_b", close(top, {0.0: 0.0, 0.1: -0.101, 0.2: -0.209}[eta], 5e-4))
     print("row", np.round(rows[-1], 3).tolist())
 
 def g3(v):
@@ -210,6 +220,19 @@ check("values", close(rows[0][2], 1.48, 5e-3) and close(rows[0][6], 22.5, 5e-2) 
       and close(rows[1][4], 1.42, 5e-3))
 TK = np.sqrt(2) * np.pi * np.exp(1 / (2 * SIG**2))
 check("Kramers", 255 < TK < 265)
+
+
+def mean_passage(start=1.0, end=-1.0):
+    """E_start[end に着く時刻] = int_end^start s'(y) int_y^inf m(dz) dy。"""
+    expo = lambda y: 2 * (y * y / 2 - y**4 / 4) / SIG**2
+    inner = lambda y: quad(lambda z: np.exp(expo(z) - expo(y)), y, 4, limit=300,
+                           points=[p for p in (0.0, 1.0) if p > y] or None)[0]
+    return 2 / SIG**2 * quad(inner, end, start, limit=300, points=[0.0])[0]
+
+
+T1 = mean_passage()
+print(f"mean passage {T1:.1f}, Kramers {TK:.1f}")
+check("passage", 295 < T1 < 305 and 1.1 < T1 / TK < 1.2)
 
 # 本文の表の行と一致すること
 import pathlib
