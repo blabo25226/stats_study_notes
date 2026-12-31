@@ -13,10 +13,14 @@ ME = 9.1093837e-31
 A0 = 5.29177210903e-11  # 説明用（本文と同じ桁の計算に使う）
 
 
-def close(a, b, tol=1e-6, what=""):
+def close(a, b, tol=1e-6, what="", absolute=False):
+    """相対誤差で判定する。absolute=True か b=0 のときだけ絶対誤差。"""
     a, b = np.asarray(a, dtype=float), np.asarray(b, dtype=float)
     err = np.max(np.abs(a - b))
-    assert err <= tol * max(1.0, np.max(np.abs(b))), (what, a, b, err)
+    scale = np.max(np.abs(b))
+    if absolute or scale == 0.0:
+        scale = 1.0
+    assert err <= tol * scale, (what, a, b, err)
 
 
 # 角度積分 ∫ sin^2θ dΩ = 8π/3
@@ -25,15 +29,35 @@ integ = np.trapz(np.sin(th) ** 3, th) * 2 * np.pi
 close(integ, 8 * np.pi / 3, 1e-6, "sin2 integral")
 
 # 双極子の平均電力とラーモア（調和振動）
-# p=q z, z=z0 cos ωt, <a^2>=ω^4 z0^2 / 2, p0=q z0
-# <P>_Larmor = q^2 <a^2> / (6π ε0 c^3) = μ0 p0^2 ω^4 / (12 π c)
+# 放射場 eq:13-far の流束を球面と1周期で数値積分した値、点電荷の加速度を数値微分して
+# ラーモアの公式に入れた値を、本文の式 μ0 p0^2 ω^4/(12πc) と比べる
+# 合格の基準（実行前に固定）：どちらも相対 1e-6 以内。
 p0, w = 1.3e-30, 3.5e15
-P_dip = MU0 * p0 ** 2 * w ** 4 / (12 * np.pi * C0)
 z0 = 1.0e-11
 q = p0 / z0
-a2 = 0.5 * w ** 4 * z0 ** 2
-P_lar = q ** 2 * a2 / (6 * np.pi * EPS0 * C0 ** 3)
-close(P_dip, P_lar, 1e-10, "larmor vs dipole")
+P_dip = MU0 * p0 ** 2 * w ** 4 / (12 * np.pi * C0)
+T0 = 2 * np.pi / w
+tt = np.arange(64) * T0 / 64  # 1周期の等間隔の点
+h_t = T0 / 20000
+
+
+def ddz(t):
+    zf = lambda s_: z0 * np.cos(w * s_)
+    return (zf(t + h_t) - 2 * zf(t) + zf(t - h_t)) / h_t ** 2
+
+
+acc = ddz(tt)
+close(q ** 2 * np.mean(acc ** 2) / (6 * np.pi * EPS0 * C0 ** 3), P_dip, 1e-6, "larmor vs dipole")
+r_s = 3.0
+th_s = np.linspace(0, np.pi, 4001)
+nhat = np.stack([np.sin(th_s), np.zeros_like(th_s), np.cos(th_s)], axis=1)
+flux = 0.0
+for a_t in acc:
+    Bv = MU0 / (4 * np.pi * C0 * r_s) * np.cross(np.array([0.0, 0.0, q * a_t]), nhat)
+    Ev = C0 * np.cross(Bv, nhat)
+    Sr = np.sum(np.cross(Ev, Bv) * nhat, axis=1) / MU0
+    flux += np.trapz(Sr * np.sin(th_s), th_s) * 2 * np.pi * r_s ** 2
+close(flux / len(acc), P_dip, 1e-6, "far-field flux vs dipole")
 
 # 定理13.7 の場を、ポテンシャル eq:10-diplorenz の記号微分から作り直して比べる
 # 合格の基準（実行前に固定）：差が記号の上で 0。
@@ -79,11 +103,6 @@ sig_T = 8 * np.pi / 3 * re ** 2
 close(re, 2.8179403262e-15, 1e-8, "classical radius")
 close(sig_T, 6.6524587321e-29, 1e-8, "thomson")
 
-# 青と赤： (650/450)^4 = (13/9)^4
-ratio = (13 / 9) ** 4
-close(ratio, 28561 / 6561, 1e-12, "blue red")
-assert 4.35 < ratio < 4.36
-
 # 電子の τ = e^2/(6π ε0 m c^3)
 # 本文に書いた値で計算する
 tau = (1.602e-19) ** 2 / (6 * np.pi * 8.854e-12 * 9.109e-31 * (2.998e8) ** 3)
@@ -112,7 +131,7 @@ for t_ in [-0.6, -0.2, 0.3]:
     s0 = max(t_, 0.0)
     ss = np.linspace(s0, s0 + 40 * tau_s, 400001)
     got = np.trapz(np.exp((t_ - ss) / tau_s), ss) / tau_s
-    close(got, np.exp(min(t_, 0.0) / tau_s), 1e-6, f"preacc {t_}")
+    close(got, np.exp(min(t_, 0.0) / tau_s), 1e-6, f"preacc {t_}", absolute=True)
 
 # 球対称な電荷の外の場：半径 b の一様な球面電荷を角度で数値積分し、点電荷の場と比べる
 # 合格の基準（実行前に固定）：b=0.3, 0.8 の両方で、r=1.5 の場が Q/r^2（4πε0=1）に相対 1e-6 以内。
@@ -124,15 +143,24 @@ for b_ in [0.3, 0.8]:
     close(Er_ * r_ ** 2, 1.0, 1e-6, f"shell field b={b_}")
 
 # 散乱断面積の極限
+# 基準の変更：以前の close は |b|<1 で絶対誤差になっていたので相対誤差に直した。
+# レイリー極限の先頭の補正は約 2(ω/ω0)^2 なので、ω/ω0 を 0.05 から 0.02 に、許容を相対 1e-3 にした
+# （実行前に固定）。
 def sigma(ww, w0, gam, re):
     return (8 * np.pi / 3) * re ** 2 * ww ** 4 / ((w0 ** 2 - ww ** 2) ** 2 + gam ** 2 * ww ** 2)
 
 re_u = 1.0
 close(sigma(50.0, 1.0, 0.1, re_u), 8 * np.pi / 3 * re_u ** 2, 2e-3, "thomson limit")
 # ω≪ω0：σ ≈ (8π/3) re^2 (ω/ω0)^4
-wsmall = 0.05
+wsmall = 0.02
 ray = (8 * np.pi / 3) * re_u ** 2 * (wsmall / 1.0) ** 4
-close(sigma(wsmall, 1.0, 0.01, re_u), ray, 5e-3, "rayleigh limit")
+close(sigma(wsmall, 1.0, 0.01, re_u), ray, 1e-3, "rayleigh limit")
+# 青と赤：振動数は波長に反比例。固有振動数を青の100倍、γ=0 とした断面積の比を本文の (13/9)^4≈4.35 と比べる
+# 合格の基準（実行前に固定）：相対 2e-4 以内。
+w_blue, w_red = 1 / 450, 1 / 650
+ratio = sigma(w_blue, 100 * w_blue, 0.0, re_u) / sigma(w_red, 100 * w_blue, 0.0, re_u)
+close(ratio, (13 / 9) ** 4, 2e-4, "blue red")
+assert 4.35 < ratio < 4.36
 
 # 定理13.13：振動子の運動方程式を時間積分して定常応答を作り、散乱電力/入射の強さを eq:13-sigma と比べる
 # 単位は q=m=c=ε0=1（μ0=1）。合格の基準（実行前に固定）：相対 1e-6 以内。
@@ -176,21 +204,28 @@ def pol_degree(theta):
     return (I1 - I2) / (I1 + I2)
 
 
-close(pol_degree(np.pi / 2), 1.0, 1e-12, "pol90")
-close(pol_degree(np.pi / 3), 0.6, 1e-12, "pol60")
+close(pol_degree(np.pi / 2), 1.0, 1e-12, "pol90", absolute=True)
+close(pol_degree(np.pi / 3), 0.6, 1e-12, "pol60", absolute=True)
 
-# 減衰 I=I0 exp(-n σ x)：独立・1回散乱。指数は微分方程式 dI/dx=-nσ I の解
+# 減衰：dI/dx=-nσI を RK4 で解き、eq:13-att の I0 exp(-nσx) と比べる
+# 合格の基準（実行前に固定）：相対 1e-8 以内。
 n, sig, x, I0 = 1.0e5, 1.0e-6, 3.0, 2.0
-# 数値積分
-xs = np.linspace(0, x, 10001)
-I = I0 * np.exp(-n * sig * xs)
-dI = np.gradient(I, xs)
-close(dI[5000], -n * sig * I[5000], 1e-4, "attenuation ode")
+I, hx = I0, x / 100
+for _ in range(100):
+    k1 = -n * sig * I
+    k2 = -n * sig * (I + hx * k1 / 2)
+    k3 = -n * sig * (I + hx * k2 / 2)
+    k4 = -n * sig * (I + hx * k3)
+    I += hx * (k1 + 2 * k2 + 2 * k3 + k4) / 6
+close(I, I0 * np.exp(-n * sig * x), 1e-8, "attenuation ode")
 
-# 図の点数と赤道の場。角度分布は z 軸（極座標の0を上）で 0、赤道で最大
+# 図の点数。角度分布は、放射場の向き (p×n)×n の大きさの2乗（p は z 向き）が sin^2θ になることを
+# ベクトル積で確かめる。合格の基準（実行前に固定）：絶対 1e-12 以内。
 assert N_TH == 361 and N_R == 400
-assert abs(np.sin(0.0) ** 2) < 1e-15
-assert abs(np.sin(np.pi / 2) ** 2 - 1.0) < 1e-15
+th_f = np.linspace(0, np.pi, N_TH)
+n_f = np.stack([np.sin(th_f), np.zeros(N_TH), np.cos(th_f)], axis=1)
+E_f = np.cross(np.cross(np.array([0.0, 0.0, 1.0]), n_f), n_f)
+close(np.sum(E_f ** 2, axis=1), np.sin(th_f) ** 2, 1e-12, "pattern", absolute=True)
 r_test = np.array([0.05, 1.0, 10.0])
 vals = e_eq_amp(r_test)
 assert np.all(np.isfinite(vals))
