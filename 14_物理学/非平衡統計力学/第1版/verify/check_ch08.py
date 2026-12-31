@@ -112,8 +112,6 @@ def check_ybg_equilibrium():
         pair_int, err = quad(integrand, -12.0, 12.0, epsabs=1e-11, epsrel=1e-11)
         rhs = -n1(x) * (a * x) - pair_int
         assert abs(lhs - rhs) < 1e-9, (x, lhs, rhs, err)
-    # phi=0 の場合は気圧の式 n(x) ∝ exp(-beta U(x))
-    assert abs((kBT * (-a * 1.3 / kBT) - (-a * 1.3))) < 1e-12
     print("[OK] YBG equilibrium equation (numerical quadrature vs derivative)")
 
 
@@ -142,13 +140,7 @@ def check_reduced_density_and_symmetry():
     rhs = sum(g(x, y) * f2[(x, y)] for x in vals for y in vals)
     assert abs(lhs - rhs) < 1e-12
 
-    # 演習 B1 の非対称反例: (X1,X2,X3) が確率1で (-1, 0, 2) にある
-    # f1 は対称化していない X1 の周辺と区別する
-    # 1番粒子と3番粒子の相互作用の寄与 != 1番粒子と2番粒子の寄与
-    F12 = math.sin(-1.0 - 0.0)
-    F13 = math.sin(-1.0 - 2.0)
-    assert abs(F12 - F13) > 0.5  # (N-s) 個の項が等しくない
-    print("[OK] reduced density normalization, ordered pairs, and non-symmetric failure")
+    print("[OK] reduced density normalization, ordered pairs")
 
 
 def check_vlasov_empirical_and_dobrushin():
@@ -302,6 +294,88 @@ def check_regularized_coulomb_and_hmf_tc():
     print(f"[OK] regularized Coulomb L_K=eps^-3, HMF beta_c=2 (M*(beta=2.5)={M_star:.4f}), H_scale={h_scale:.0f} m")
 
 
+def check_bbgky_both_sides():
+    """N=3, d=1: BBGKY (s=1) の両辺を、リウヴィル方程式の4次元数値積分と比べる。"""
+    import itertools
+    m, sx, sp = 1.0, 0.6, 1.0
+    mu = (-1.0, 0.0, 2.0)
+    U1 = lambda x: -0.5 * np.sin(x)          # U = 0.5 cos x
+    dphi = lambda r: np.sin(r)               # phi = -cos r
+    g = lambda x, a: np.exp(-0.5 * ((x - a) / sx) ** 2) / (math.sqrt(2 * math.pi) * sx)
+    h = lambda p, a: np.exp(-0.5 * ((p - a) / sp) ** 2) / (math.sqrt(2 * math.pi) * sp)
+    nu = (0.3, -0.4, 0.5)
+    X = np.linspace(-6.0, 7.0, 53)
+    P = np.linspace(-6.5, 6.5, 33)
+    dx, dp = X[1] - X[0], P[1] - P[0]
+    x1, p1 = -0.7, 0.4
+
+    for symmetric in (True, False):
+        perms = list(itertools.permutations(range(3))) if symmetric else [(0, 1, 2)]
+        dt_f1 = 0.0
+        rhs2 = 0.0                             # 6 * int phi'(x1-x2) d_p1 rho
+        diff = 0.0                             # 3 * int [phi'(x1-x3) - phi'(x1-x2)] d_p1 rho
+        dfx = dfp = 0.0                        # d f1 / dx1, d f1 / dp1
+        for pm in perms:
+            w = 1.0 / len(perms)
+            c = [mu[k] for k in pm]
+            v = [nu[k] for k in pm]
+            gx1, hp1 = g(x1, c[0]), h(p1, v[0])
+            dgx1 = -(x1 - c[0]) / sx ** 2 * gx1
+            dhp1 = -(p1 - v[0]) / sp ** 2 * hp1
+            # x_j, p_j (j=2,3) の1次元積分
+            G = [g(X, c[j]) for j in (1, 2)]
+            dG = [-(X - c[j]) / sx ** 2 * G[i] for i, j in enumerate((1, 2))]
+            H = [h(P, v[j]) for j in (1, 2)]
+            dH = [-(P - v[j]) / sp ** 2 * H[i] for i, j in enumerate((1, 2))]
+            I = lambda y, d: float(np.sum(y) * d)
+            G0 = [I(y, dx) for y in G]
+            H0 = [I(y, dp) for y in H]
+            F2 = I(dphi(x1 - X) * G[0], dx) * G0[1] * H0[0] * H0[1]
+            F3 = I(dphi(x1 - X) * G[1], dx) * G0[0] * H0[0] * H0[1]
+            base = G0[0] * G0[1] * H0[0] * H0[1]
+            L = -p1 / m * dgx1 * hp1 * base + U1(x1) * gx1 * dhp1 * base
+            L += gx1 * dhp1 * (F2 + F3)
+            # j=2,3 の位置微分と運動量微分（数値積分して0になることも含めて足す）
+            X2, X3 = np.meshgrid(X, X, indexing="ij")
+            GG = G[0][:, None] * G[1][None, :]
+            for k, j in enumerate((1, 2)):
+                other = 1 - k
+                dxj = I(dG[k], dx) * G0[other]
+                L += -gx1 * hp1 * I(P * H[k], dp) / m * H0[other] * dxj
+                Xj, Xo = (X2, X3) if j == 1 else (X3, X2)
+                force = U1(Xj) + dphi(Xj - x1) + dphi(Xj - Xo)
+                L += gx1 * hp1 * I(dH[k], dp) * H0[other] * float(np.sum(force * GG)) * dx * dx
+            dt_f1 += 3 * w * L
+            rhs2 += 6 * w * gx1 * dhp1 * F2
+            diff += 3 * w * gx1 * dhp1 * (F3 - F2)
+            dfx += 3 * w * dgx1 * hp1 * base
+            dfp += 3 * w * gx1 * dhp1 * base
+        theorem = -p1 / m * dfx + U1(x1) * dfp + rhs2
+        if symmetric:
+            assert abs(dt_f1 - theorem) < 1e-9, (dt_f1, theorem)
+        else:
+            assert abs((dt_f1 - theorem) - diff) < 1e-9
+            assert abs(diff) > 1e-3, diff
+    print("[OK] BBGKY s=1 both sides (N=3): symmetric equal, non-symmetric differs")
+
+
+def check_critical_scaling_and_example():
+    """演習 C2(3b): beta=2.01 の非自明解と sqrt(beta-2)。例題: 窒素のスケールハイト。"""
+    beta = 2.01
+    lo, hi = 0.01, 0.9
+    for _ in range(80):
+        mid = 0.5 * (lo + hi)
+        if i1(beta * mid) / i0(beta * mid) - mid > 0:
+            lo = mid
+        else:
+            hi = mid
+    assert abs(lo / math.sqrt(beta - 2.0) - 1.0) < 0.02, lo
+    h = 1.38e-23 * 300.0 / (4.65e-26 * 9.81)
+    assert round(h / 1000, 1) == 9.1 and round(5000 / h, 2) == 0.55
+    assert round(math.exp(-0.55), 2) == 0.58 and round(math.exp(-5000 / h), 2) == 0.58
+    print(f"[OK] beta=2.01 root {lo:.4f} vs 0.1, scale height {h:.0f} m")
+
+
 def check_c1_two_species():
     """演習 C1: 2種混合ブラソフ系の定数 C が同種極限で単一種と一致。"""
     m1, m2 = 1.0, 1.0
@@ -326,4 +400,6 @@ if __name__ == "__main__":
     check_phase_mixing_and_echo()
     check_regularized_coulomb_and_hmf_tc()
     check_c1_two_species()
+    check_bbgky_both_sides()
+    check_critical_scaling_and_example()
     print("ALL CHECKS PASSED")

@@ -233,6 +233,32 @@ check("A2", abs(math.pi / (2 * 0.5) - math.pi) < 1e-12 and round(2 * math.pi / 0
 tc = 2 * math.pi / (3 * math.sqrt(3))
 check("B1 tau_c≈1.21/delta と x*=3", round(tc, 2) == 1.21 and rightmost(1, 2, 0.98 * tc) < 0 < rightmost(1, 2, 1.02 * tc)
       and abs(math.exp(3) * 3 * math.exp(-3) - 3) < 1e-12)
+# A2(2): r=0.5, K=1000, tau=2, phi=500 の非線形の解が K を何度も横切る (中点法の予測子修正子)
+r_, K_, tau_, m_ = 0.5, 1000.0, 2.0, 400
+d_ = tau_ / m_
+Ns = [500.0] * (m_ + 1)
+for i in range(30 * m_):  # t <= 60
+    now = len(Ns) - 1
+    f0 = r_ * Ns[now] * (1 - Ns[now - m_] / K_)
+    pred = Ns[now] + d_ * f0
+    f1 = r_ * pred * (1 - Ns[now - m_ + 1] / K_)
+    Ns.append(Ns[now] + d_ * (f0 + f1) / 2)
+cross = sum((a - K_) * (b - K_) < 0 for a, b in zip(Ns, Ns[1:]))
+check("A2 非線形の解は K を何度も横切り K に近づく", cross >= 8 and abs(Ns[-1] - K_) < 1)
+check("A2 の矛盾に使う値 r'tau=1/2>1/e", 0.5 > 1 / math.e
+      and max(math.log(q) / q for q in np.linspace(1, 20, 20000)) <= 1 / math.e + 1e-12)
+
+# データの段落: 同じ周期 P を与える (delta, b, tau) は多数あり、P/4 <= tau < P/2
+P_ = 10.0
+w_ = 2 * math.pi / P_
+ok = True
+for delta in [0.0, 0.1, 1.0, 10.0]:
+    b_ = math.hypot(w_, delta)
+    t_ = math.acos(-delta / b_) / w_
+    ok &= abs(1j * w_ + delta + b_ * np.exp(-1j * w_ * t_)) < 1e-10
+    ok &= P_ / 4 - 1e-12 <= t_ < P_ / 2
+check("同じ周期をもつ母数の組と遅れの範囲", ok)
+
 # B3: V の時間微分
 ok = True
 for N, w in [(0.3, 2.0), (1.7, 0.1), (3.0, 3.0), (0.9, 1.0)]:

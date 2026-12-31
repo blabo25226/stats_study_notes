@@ -48,7 +48,7 @@ def make_two_rho():
         Z = np.exp(-0.5 * Q) / (2.0 * math.pi * math.sqrt(det))
 
         ax = fig.add_subplot(gs[1, col])
-        levels = np.linspace(0.02, 0.16, 6) if c_val == 0 else np.linspace(0.02, 0.23, 6)
+        levels = np.linspace(0.02, 0.16, 6) if c_val == 0 else np.linspace(0.02, 0.24, 6)
         ax.contourf(X1, X2, Z, levels=levels, cmap="Blues" if idx == 0 else "Oranges", alpha=0.75)
         ax.contour(X1, X2, Z, levels=levels, colors=color, linewidths=0.9)
         ax.plot([-2.8, 2.8], [-2.8, 2.8], ls=":", color=BKGRAY, lw=0.7)
@@ -96,7 +96,7 @@ def make_hmf_sim():
     N_list = np.array(data["params"]["N_list"], dtype=float)
     R = data["params"]["R_trials"]
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(8.8, 3.3))
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(6.6, 2.5))
 
     colors = [BKBLUE, BKORANGE, BKGREEN]
     markers = ["o", "s", "^"]
@@ -119,9 +119,9 @@ def make_hmf_sim():
     ax1.set_xscale("log")
     ax1.set_yscale("log")
     ax1.set_xlabel(r"粒子数 $N$", fontsize=9.5)
-    ax1.set_ylabel(r"$M_x(T)$ の標本標準偏差 $s_M(N)$", fontsize=9.5)
-    ax1.set_title(r"$T=1.0$ でのゆらぎの大きさ", fontsize=10)
-    ax1.legend(fontsize=7.8, frameon=False, loc="lower left")
+    ax1.set_ylabel(r"$s_M(N)$", fontsize=9.5)
+    ax1.set_title(r"$M_x(T_{\mathrm{end}})$ の標本標準偏差", fontsize=10)
+    ax1.legend(fontsize=7.0, frameon=False, loc="lower left", handlelength=1.4)
     ax1.grid(True, which="both", ls=":", alpha=0.4)
     ax1.tick_params(labelsize=8.5)
 
@@ -131,7 +131,7 @@ def make_hmf_sim():
     ax2.plot(dc["t_fine"], np.array(dc["h_fine"]) * 1e6, color=BKORANGE, ls="--", lw=1.4,
              label=r"$\Delta t = 0.025$")
     ax2.set_xlabel(r"時刻 $t$（無次元）", fontsize=9.5)
-    ax2.set_ylabel(r"平均 $|H_N(t)-H_N(0)|/N$（$\times 10^{-6}$）", fontsize=9.5)
+    ax2.set_ylabel(r"平均誤差（$\times 10^{-6}$）", fontsize=9.5)
     ax2.set_title(rf"エネルギー保存（$N=400$, 比 = {dc['ratio']:.2f}）", fontsize=10)
     ax2.legend(fontsize=8.2, frameon=False, loc="upper left")
     ax2.grid(True, ls=":", alpha=0.4)

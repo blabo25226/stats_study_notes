@@ -250,4 +250,63 @@ e = 1e-6
 close(fmap(e, 0.0)[0] / e, 2, 1e-6)
 close((fmap(e, e)[1] - fmap(e, -e)[1]) / (2 * e), 2, 1e-6)
 
+# ミグダル・カダノフの移動: 横と縦を両方動かした後の次数 (周期境界)
+L = 6
+deg = {(i, j): 0 for i in range(L) for j in range(L)}
+for j in range(0, L, 2):
+    for i in range(L):
+        for a, b in (((i, j), ((i + 1) % L, j)), ((j, i), (j, (i + 1) % L))):
+            deg[a] += 1
+            deg[b] += 1
+for (i, j), n in deg.items():
+    assert n == {0: 4, 1: 2, 2: 0}[i % 2 + j % 2]
+
+# 追加した演習 A4, B4, B5
+xa = lambda u: u**-0.5 * (1 + 0.5 * math.sin(2 * math.pi * log(u) / log(4)))
+for u in (0.013, 0.2):
+    close(xa(u), 2 * xa(4 * u))
+    pr = lambda w: -w**3 + w * w * math.sin(2 * math.pi * log(w) / log(2))
+    close(pr(u), u**3 + pr(2 * u) / 4)
+    for w in (0.3, -0.7, 0.0):
+        x1 = lambda a, c: a**-0.5 * (1 + a * c * c)
+        x2 = lambda a, c: a**-0.5 + (a**-1.5 * c**-2 if c else 0.0)
+        close(x1(u, w), 2 * x1(4 * u, w / 2))
+        close(x2(u, w), 2 * x2(4 * u, w / 2))
+close(slope(lambda a: a**-0.5 + a**-1.5 / 0.09, 1e-8, 1e-10), -1.5, 1e-5)
+
+
+# 演習 C3: 階層格子を総当たり
+def hier(n):
+    bonds, N = [(0, 1)], 2
+    for _ in range(n):
+        new = []
+        for a, b in bonds:
+            for m in (N, N + 1):
+                new += [(a, m), (m, b)]
+            N += 2
+        bonds = new
+    return N, bonds
+
+
+def Z_hier(n, K):
+    N, bonds = hier(n)
+    s = np.array(list(itertools.product(S, repeat=N)))
+    return float(np.exp(K * sum(s[:, a] * s[:, b] for a, b in bonds)).sum())
+
+
+close(Z_hier(0, 0.7), 4 * cosh(0.7))
+for K in (0.3, 0.9):
+    for n in (1, 2):
+        close(Z_hier(n, K), (4 * cosh(2 * K)) ** (4 ** (n - 1)) * Z_hier(n - 1, log(cosh(2 * K))))
+S3 = lambda k: log(cosh(2 * k))
+close(S3(2 * Ks), 2 * Ks)
+close((S3(2 * Ks + 1e-6) - S3(2 * Ks - 1e-6)) / 2e-6, lam, 1e-7)
+close(0.6931 / 0.5180, 1.338, 3e-4)
+
+# 演習 C1: 間引きの定数の分け方
+for u, h in [(0.2, 0.1), (1e-4, 0.5)]:
+    K = -0.5 * log(u)
+    c = log(2) + 0.25 * log(cosh(2 * K + h) * cosh(2 * K - h) * cosh(h) ** 2)
+    close(c + 0.5 * log(u), log(2) + 0.25 * log((1 + 2 * u * u * cosh(2 * h) + u**4) / 4 * cosh(h) ** 2))
+
 print("check_ch11: すべて合格")

@@ -28,6 +28,9 @@
                 かつ Null の naive_logHR が -3.0 * MCSE 未満（さらにボンフェローニ基準
                 z_{0.005/(2*9)} ≈ 3.45 も併記して記録する）。
   失敗の条件  : いずれか1つでも上の基準を外れたら非0で終了し、結果を見た後にシードや基準を変えない。
+  分解能      : MCSE <= 0.02*|理論値| は事前の合否基準に含めていなかった。事後の確認として、
+                理論値が 0 でない項目の比を表示する（合否には使わない）。
+  図だけ作る  : python sim_ch06.py --figs は保存済みの結果 JSON から図を作り直す（再実行しない）。
   依存        : numpy（新しいパッケージは入れない。図は matplotlib があれば ../figs/ に PDF 保存）。
 """
 import json
@@ -274,7 +277,8 @@ def make_figs(results, th_dict):
         print(f"matplotlib unavailable ({exc}); skipping figure PDFs")
         return
     FIG_DIR.mkdir(parents=True, exist_ok=True)
-    plt.rcParams["font.family"] = "DejaVu Sans"
+    plt.rcParams["font.family"] = ["Yu Gothic", "MS Gothic", "DejaVu Sans"]
+    plt.rcParams["pdf.fonttype"] = 42
     plt.rcParams["axes.unicode_minus"] = False
 
     # Fig 1: 8-patient naive KM vs landmark s=3 KM
@@ -301,22 +305,22 @@ def make_figs(results, th_dict):
     ax = axes[0]
     xr, yr = step_xy([(t, d) for _, R_, t, d in data8 if R_ is not None], 0.0)
     xn, yn = step_xy([(t, d) for _, R_, t, d in data8 if R_ is None], 0.0)
-    ax.plot(xr, yr, color="#A12A2A", lw=1.9, label="Responder ($R<\\infty$, n=4)")
-    ax.plot(xn, yn, color="#1F4E79", lw=1.9, ls="--", label="Non-responder ($R=\\infty$, n=4)")
-    ax.set_title("Naive grouping from $t=0$", fontsize=9.5)
-    ax.set_xlabel("Time (months)", fontsize=9)
-    ax.set_ylabel("Estimated survival", fontsize=9)
+    ax.plot(xr, yr, color="#A12A2A", lw=1.9, label="奏効群（$R<\\infty$、4人）")
+    ax.plot(xn, yn, color="#1F4E79", lw=1.9, ls="--", label="非奏効群（$R=\\infty$、4人）")
+    ax.set_title("$t=0$ から群分け（誤り）", fontsize=9.5)
+    ax.set_xlabel("時間（月）", fontsize=9)
+    ax.set_ylabel("生存確率の推定値", fontsize=9)
     ax.set_xlim(0, 11.5); ax.set_ylim(-0.03, 1.05); ax.grid(alpha=0.25)
     ax.legend(fontsize=7.3, loc="lower left")
 
     ax = axes[1]
     xr, yr = step_xy([(t, d) for _, R_, t, d in data8 if t > 3 and R_ is not None and R_ <= 3], 3.0)
     xn, yn = step_xy([(t, d) for _, R_, t, d in data8 if t > 3 and not (R_ is not None and R_ <= 3)], 3.0)
-    ax.plot(xr, yr, color="#A12A2A", lw=1.9, label="$Z(3)=1$ (n=3)")
-    ax.plot(xn, yn, color="#1F4E79", lw=1.9, ls="--", label="$Z(3)=0$ (n=4)")
+    ax.plot(xr, yr, color="#A12A2A", lw=1.9, label="$Z(3)=1$（3人）")
+    ax.plot(xn, yn, color="#1F4E79", lw=1.9, ls="--", label="$Z(3)=0$（4人）")
     ax.axvline(3.0, color="gray", lw=0.8, ls=":")
-    ax.set_title("Landmark at $s=3$ months", fontsize=9.5)
-    ax.set_xlabel("Time (months)", fontsize=9)
+    ax.set_title("ランドマーク $s=3$ か月", fontsize=9.5)
+    ax.set_xlabel("時間（月）", fontsize=9)
     ax.set_xlim(0, 11.5); ax.grid(alpha=0.25)
     ax.legend(fontsize=7.3, loc="lower left")
     fig.tight_layout()
@@ -327,17 +331,17 @@ def make_figs(results, th_dict):
     hs = np.linspace(0.0, 6.0, 301)
     fig, ax = plt.subplots(figsize=(6.2, 2.8))
     ax.plot(hs, [hr_lm_closed(h, 0.5, 0.3, 0.5) for h in hs], color="#1F4E79", lw=1.9,
-            label=r"$\theta=0.5,\ a=0.5,\ \lambda=0.3$ (limit $1$)")
+            label=r"$\theta=0.5,\ a=0.5,\ \lambda=0.3$ （極限 $1$）")
     ax.axhline(0.5, color="#1F4E79", lw=0.8, ls=":")
     ax.plot(hs, [hr_lm_closed(h, 0.5, 0.3, 2.0) for h in hs], color="#2E6B30", lw=1.9, ls="--",
-            label=r"$\theta=2.0,\ a=0.5,\ \lambda=0.3$ (limit $1$)")
+            label=r"$\theta=2.0,\ a=0.5,\ \lambda=0.3$ （極限 $1$）")
     ax.axhline(2.0, color="#2E6B30", lw=0.8, ls=":")
     ax.plot(hs, [hr_lm_closed(h, 0.2, 0.3, 3.0) for h in hs], color="#A12A2A", lw=1.9, ls="-.",
-            label=r"$\theta=3.0,\ a=0.2,\ \lambda=0.3$ (limit $1.8$)")
+            label=r"$\theta=3.0,\ a=0.2,\ \lambda=0.3$ （極限 $1.8$）")
     ax.axhline(3.0, color="#A12A2A", lw=0.8, ls=":")
     ax.axhline(1.0, color="black", lw=0.8, alpha=0.6)
-    ax.set_xlabel("Time since landmark $h = t - s$", fontsize=9)
-    ax.set_ylabel(r"Landmark HR $\mathrm{HR}_{\mathrm{LM}}(s+h\mid s)$", fontsize=9)
+    ax.set_xlabel("ランドマークからの時間 $h=t-s$", fontsize=9)
+    ax.set_ylabel(r"ランドマークのハザード比 $\mathrm{HR}_{\mathrm{LM}}(s+h\mid s)$", fontsize=9)
     ax.set_xlim(0, 6.0); ax.set_ylim(0.35, 3.18); ax.grid(alpha=0.25)
     ax.legend(fontsize=7.2, loc="center right")
     fig.tight_layout()
@@ -346,9 +350,9 @@ def make_figs(results, th_dict):
 
     # Fig 3: Simulation log-HR across 3 seeds
     fig, axes = plt.subplots(1, 2, figsize=(7.6, 2.8))
-    labels_null = ["Naive", "Landmark\n(s=1)", "Time-dep.\nCox"]
+    labels_null = ["誤った\n固定群分け", "ランドマーク\n(s=1)", "時間依存\nコックス"]
     keys_null = ["null_naive_hr", "null_lm_hr", "null_td_hr"]
-    labels_eff = ["Landmark\n(s=1, w=2)", "Time-dep.\nCox"]
+    labels_eff = ["ランドマーク\n(s=1, w=2)", "時間依存\nコックス"]
     keys_eff = ["eff_lm_hr_win", "eff_td_hr"]
     colors = ["#1F4E79", "#2E6B30", "#A12A2A"]
     offsets = [-0.16, 0.0, 0.16]
@@ -358,11 +362,11 @@ def make_figs(results, th_dict):
         for xi, k in enumerate(keys_null):
             ax.errorbar(xi + offsets[si], st[k]["mean"], yerr=3 * st[k]["mcse"],
                         fmt="o", color=colors[si], capsize=3, ms=4,
-                        label=f"seed {seed}" if xi == 0 else None)
-    ax.axhline(0.0, color="black", lw=0.9, ls="--", label="True $\\beta=0$")
+                        label=f"シード {seed}" if xi == 0 else None)
+    ax.axhline(0.0, color="black", lw=0.9, ls="--", label="真の値 $\\beta=0$")
     ax.set_xticks(range(len(labels_null))); ax.set_xticklabels(labels_null, fontsize=8.5)
-    ax.set_ylabel("Estimated log HR (mean $\\pm$ 3 MCSE)", fontsize=8.5)
-    ax.set_title("Null ($H_0$: $\\theta=1$)", fontsize=9.5)
+    ax.set_ylabel("対数ハザード比（平均 $\\pm$ 3 MCSE）", fontsize=8.5)
+    ax.set_title("帰無仮説（$\\theta=1$）", fontsize=9.5)
     ax.grid(axis="y", alpha=0.25); ax.legend(fontsize=6.8, loc="lower right")
 
     ax = axes[1]
@@ -370,16 +374,31 @@ def make_figs(results, th_dict):
         for xi, k in enumerate(keys_eff):
             ax.errorbar(xi + offsets[si], st[k]["mean"], yerr=3 * st[k]["mcse"],
                         fmt="o", color=colors[si], capsize=3, ms=4)
-    ax.axhline(math.log(THETA_EFF), color="black", lw=0.9, ls="--", label=r"True $\log 0.5$")
-    ax.axhline(th_dict["eff_lm_hr_win"], color="#B35C00", lw=1.0, ls=":", label=r"Limit $\beta^*_{\mathrm{LM}}$")
+    ax.axhline(math.log(THETA_EFF), color="black", lw=0.9, ls="--", label=r"真の値 $\log 0.5$")
+    ax.axhline(th_dict["eff_lm_hr_win"], color="#B35C00", lw=1.0, ls=":", label=r"極限 $\beta^*_{\mathrm{LM}}$")
     ax.set_xticks(range(len(labels_eff))); ax.set_xticklabels(labels_eff, fontsize=8.5)
-    ax.set_ylabel("Estimated log HR (mean $\\pm$ 3 MCSE)", fontsize=8.5)
-    ax.set_title("Effect ($\\theta=0.5$)", fontsize=9.5)
+    ax.set_ylabel("対数ハザード比（平均 $\\pm$ 3 MCSE）", fontsize=8.5)
+    ax.set_title("効果あり（$\\theta=0.5$）", fontsize=9.5)
     ax.grid(axis="y", alpha=0.25); ax.legend(fontsize=7.2, loc="lower left")
     fig.tight_layout()
     fig.savefig(FIG_DIR / "ch06_sim.pdf")
     plt.close(fig)
     print(f"saved PDFs to {FIG_DIR}")
+
+
+def print_resolution(results):
+    for seed, st in results.items():
+        for k, v in st.items():
+            if v["theory"]:
+                ratio = v["mcse"] / abs(v["theory"])
+                if ratio > 0.02:
+                    print(f"resolution (post hoc) seed {seed} {k}: MCSE/|theory| = {ratio:.3f} > 0.02")
+
+
+def figs_only():
+    d = json.loads((OUT_DIR / "sim_ch06_results.json").read_text(encoding="utf-8"))
+    print_resolution(d["results"])
+    make_figs(d["results"], d["theory"])
 
 
 def main():
@@ -410,6 +429,7 @@ def main():
     out_json = OUT_DIR / "sim_ch06_results.json"
     out_json.write_text(json.dumps({"seeds": SEEDS, "R": R, "N": N, "theory": th, "results": results, "all_pass": all_ok},
                                    indent=2, ensure_ascii=False), encoding="utf-8")
+    print_resolution(results)
     make_figs(results, th)
     if not all_ok:
         raise SystemExit("sim_ch06.py FAILED pre-specified criteria")
@@ -417,4 +437,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if "--figs" in sys.argv:
+        figs_only()
+    else:
+        main()

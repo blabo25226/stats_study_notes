@@ -408,4 +408,146 @@ p_s1_z1 = Q(1, 2)  # T>1, Z(1)=1 -> P(T>2)=1/2
 p_s1_z0 = Q(1, 2)  # T>1, Z(1)=0 -> P(T>2)=1/2
 assert p_s1_z1 == p_s1_z0
 
+# ============================================================
+# 6. 本文の数値を丸め幅つきで確かめる
+# ============================================================
+def r4(x, v, msg=""):
+    near(x, v, 5.1e-5, msg)
+
+
+# 6.3 の薄まりの表（s=1、t=1,2,3,5）
+for t_, s1_, s0_, p_, hr_ in [
+    (1, 1.0000, 1.0000, 0.0000, 0.5000),
+    (2, 0.8607, 0.7658, 0.4132, 0.6302),
+    (3, 0.7408, 0.6165, 0.6725, 0.7533),
+    (5, 0.5488, 0.4316, 0.9055, 0.9137),
+]:
+    h_ = t_ - 1.0
+    r4(S1_lm(h_, 0.3, 0.5), s1_, "table S1")
+    r4(S0_lm(h_, 0.5, 0.3, 0.5), s0_, "table S0")
+    r4(p1_lm(h_, 0.5, 0.3, 0.5), p_, "table p1")
+    r4(hr_lm(h_, 0.5, 0.3, 0.5), hr_, "table HR")
+
+# 反例6.11 の4つの量
+r4(s02_star, 0.6703)
+r4(p_state0, 0.2466)
+r4(p_surv_given_noresp, 0.5339)
+r4(p_surv_given_ever_resp, 0.8398)
+
+# 反例6.12 と演習6.9
+r4(q_sm2, 0.3849)
+r4(abar_sm2, 0.2925)
+r4(sm1_lim_13, 0.5236)
+r4(true_13, 0.4966)
+rr = np.linspace(0.0, 1.0, 20001)
+w_r = 0.5 * np.exp(-0.8 * rr)
+alive1 = w_r * np.exp(-0.6 * (1.0 - rr))
+alive3 = w_r * np.exp(-0.6 - 0.1 * (2.0 - rr))
+p_r_lt_1 = float(trap(alive3, rr) / trap(alive1, rr))
+r4(p_r_lt_1, 0.6496, "P(T>3|T>1,R<1)")
+assert sm1_lim_13 < p_r_lt_1
+near((math.e ** 0.2) * (math.e ** 0.7 - 1) / 0.7, 1.769, 1e-3)
+near((math.e ** 0.2 - 1) / 0.2, 1.107, 1e-3)
+
+# 演習6.3 と 6.6
+assert (U6, V6, U6 * U6 / V6) == (Q(-2, 5), Q(6, 25), Q(2, 3))
+assert (U_tie, V_tie, V_tie_br) == (Q(4, 3), Q(77, 90), Q(17, 18))
+# 演習6.5
+r4(S1_lm(2.0, 0.3, 0.5), 0.7408)
+r4(S0_lm(2.0, 0.5, 0.3, 0.5), 0.6165)
+r4(p1_lm(2.0, 0.5, 0.3, 0.5), 0.6725)
+r4(hr_lm(2.0, 0.5, 0.3, 0.5), 0.7533)
+
+# ランドマーク・コックスの極限（本文の beta*_LM）
+import importlib.util
+import pathlib
+_spec = importlib.util.spec_from_file_location("sim_ch06", pathlib.Path(__file__).with_name("sim_ch06.py"))
+_sim = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_sim)
+r4(_sim.theory_lm_cox_limit(0.5, 0.3, 0.5, 1.0, 3.0, 0.1), -0.4970, "beta*_LM")
+
+# 定理6.2(a)：状態0の2通りの和（alpha01 は定数でない例）
+_v = np.linspace(1.0, 2.0, 20001)
+_A = lambda v: 0.4 * (v * v - 1.0) / 2.0      # int_1^v alpha01, alpha01(v)=0.4v
+_al = 0.3
+_sum = exp(-_A(2.0) - _al) + float(trap(np.exp(-_A(_v) - _al * (_v - 1)) * 0.4 * _v * np.exp(-_al * (2 - _v)), _v))
+near(_sum, exp(-_al), 1e-8, "state-0 decomposition")
+
+# 打ち切り C=R（s より後の奏効時に打ち切る）：観察されるハザードは alpha のまま
+_u = np.linspace(0.0, 2.0, 2001)
+_y = np.exp(-(0.5 + 0.3) * _u)                 # P(状態0で観察中)
+_dF = _y * 0.3                                  # 観察される死亡の密度
+near(exp(-float(trap(_dF / _y, _u))), exp(-0.6), 1e-9, "C=R censoring")
+
+# 反例6.4（母集団、a=0.5, lam=0.3, h=1）
+r4(exp(-0.8), 0.4493)
+r4(exp(-0.3), 0.7408)
+_fut = exp(-0.8) + (0.8 / 0.5) * (exp(-0.3) - exp(-0.8))
+_g = np.linspace(0.0, 1.0, 4001)
+_num = 0.5 / 0.8 * exp(-0.8) + float(trap(0.5 * np.exp(-0.8 * _g) * np.exp(-0.3 * (1 - _g)), _g))
+near(_fut, _num / (0.5 / 0.8), 1e-8, "future responder")
+assert _fut > exp(-0.3)
+
+
+# 反例6.8：U* = sum(1-1/k)
+def u_star(n):
+    return sum(Q(1) - Q(1, n - j + 1) for j in range(1, n + 1))
+
+
+assert u_star(2) == Q(1, 2)
+assert all(u_star(n) == sum(Q(1) - Q(1, k) for k in range(1, n + 1)) for n in range(2, 8))
+
+# 演習6.4：マルコフ性がないと偽になる例
+_pR = {1: Q(1, 3), 2: Q(1, 3), None: Q(1, 3)}
+_h3 = {1: Q(1, 5), 2: Q(4, 5), None: Q(1, 2)}
+assert (_h3[1] + _h3[2]) / 2 == _h3[None]
+_z1 = 1 - _h3[1]
+_z0 = ((1 - _h3[2]) + (1 - _h3[None])) / 2
+assert (_z1, _z0, 1 - _h3[None]) == (Q(4, 5), Q(7, 20), Q(1, 2))
+
+
+# 演習6.4：マルコフ性と H0 の下の積の式（alpha(u) を仮定した厳密な全列挙）
+def _check_b1():
+    al = {1: Q(1, 10), 2: Q(1, 4), 3: Q(1, 3), 4: Q(1, 2)}
+    a01 = {1: Q(1, 5), 2: Q(1, 3), 3: Q(1, 4), 4: Q(1, 7)}
+    states = {("alive", None): Q(1)}
+    hist = [dict(states)]
+    for u in range(1, 5):
+        nxt = {}
+        for (st, r), pr in states.items():
+            if st == "dead":
+                nxt[(st, r)] = nxt.get((st, r), 0) + pr
+                continue
+            die = pr * al[u]
+            nxt[("dead", r)] = nxt.get(("dead", r), 0) + die
+            live = pr - die
+            if r is None:
+                nxt[("alive", u)] = nxt.get(("alive", u), 0) + live * a01[u]
+                live *= 1 - a01[u]
+            nxt[("alive", r)] = nxt.get(("alive", r), 0) + live
+        states = nxt
+        hist.append(dict(states))
+    for s in (1, 2):
+        for k in (0, 1):
+            def mass(t):
+                return sum(p for (st, r), p in hist[t].items()
+                           if st == "alive" and ((r is not None and r <= s) == bool(k)))
+            def mass_all(t):
+                # T>t かつ Z(s)=k（奏効が s より後の人は k=0）
+                return mass(t)
+            prod = Q(1)
+            for u in range(s + 1, 5):
+                prod *= 1 - al[u]
+                assert mass_all(u) == mass_all(s) * prod
+
+
+_check_b1()
+
+# 演習6.9(3)：lambda=mu1 で E<0、lambda=mu2 で E>0（被積分関数の符号）
+for _t in [0.5, 1.0, 2.0, 4.0]:
+    _ab = semi_markov_q(_t, 0.5, 0.6, 0.6, 0.1) * 0.5 + 0.1
+    assert _ab - 0.6 <= 1e-12
+    _ab = semi_markov_q(_t, 0.5, 0.1, 0.6, 0.1) * 0.5 + 0.1
+    assert _ab - 0.1 > 0
+
 print("check_ch06.py: ALL ASSERTIONS PASSED")

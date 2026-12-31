@@ -223,6 +223,25 @@ near(abs(np.mean(np.exp(1j * u0 * (x * x + 2 * k * area))) - cf_q(np.array([0, u
 # D1: 正になる確率
 near(2 * (1 - Phi(1)), 0.317, 5e-4, "D1 prob")
 
+# B2: 観測情報量（2階差分で確かめる）。簡約した形は両方の度数が正の場合に限る
+def _info(ns, nc, t, d=1e-4):
+    l = lambda u: ns * math.log(u) + nc * math.log(1 - u)
+    return -(l(t + d) - 2 * l(t) + l(t - d)) / d**2
+
+
+for ns, nc in ((7, 3), (1, 0), (0, 4)):
+    t = 1 / 3
+    near(_info(ns, nc, t), ns / t**2 + nc / (1 - t)**2, 1e-4, "B2 info")
+near((7 / .7**2 + 3 / .3**2), 10 / (.7 * .3), 1e-9, "B2 info simplified")
+near(1 / (1 / 3)**2, 9.0, 1e-12, "B2 (1,0): general")
+near(1 / ((1 / 3) * (2 / 3)), 4.5, 1e-12, "B2 (1,0): simplified fails")
+
+# D1: 連続側で観測情報量により規格化した量 sqrt(A_T) khat_T / sigma = (1-Y1^2)/(2 sqrt(int Y^2))
+T, sig, IY, Y1 = 7.0, 1.3, 0.8, -0.6
+AT, XT = sig**2 * T**2 * IY, sig * math.sqrt(T) * Y1
+khat = (sig**2 * T - XT**2) / (2 * AT)
+near(math.sqrt(AT) * khat / sig, (1 - Y1**2) / (2 * math.sqrt(IY)), 1e-12, "D1 scaling")
+
 # 吸収のある連鎖: P(n1=2)
 near(0.5**2, 0.25, 0, "absorb")
 

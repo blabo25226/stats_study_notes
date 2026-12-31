@@ -226,4 +226,35 @@ for x in (0.4, 1.0, 3.0):
     conv = quad(lambda y: dens(x - y) * exp(-y / 1.3) / 1.3, 0, x)[0]
     close(conv, x / (a_ * 1.3) * dens(x), 1e-7, "convolution")
 
+for x in (1.5, 4.0):
+    val = quad(lambda y: 2 / (pi * y * y) * (1 / (2 * x * x) - 1 / (2 * y * y)), x, np.inf)[0]
+    close(val, 2 / (3 * pi * x ** 3), 1e-8, "tail heuristic")
+d_ = 0.1 / (2 * math.e)
+ok(abs(32 / d_ ** 2 - 9.5e4) < 1e3, "fluid bound")
+
+# 流体極限の独立性: 同じ時計を2本使うと x=1/V から -1/V へ出る
+ok(1 / 10 - 2 * (1 / 10) < 0, "simultaneous jumps leave D")
+# 調整係数: 密度 C e^{-z}(1+z)^{-3} は E e^{Z}<inf, theta>1 で発散。R=1
+C3 = 1 / quad(lambda z: exp(-z) * (1 + z) ** -3, 0, np.inf)[0]
+EZ = C3 * quad(lambda z: z * exp(-z) * (1 + z) ** -3, 0, np.inf)[0]
+EeZ = C3 * quad(lambda z: (1 + z) ** -3, 0, np.inf)[0]
+ok(EeZ - 1 > EZ, "R=1 with c=E e^Z-1 > m")
+# B1(3) の比の2つの極限
+ur = lambda r, e: (1 + r) / r * log(1 / ((1 + r) * e))
+close(ur(0.4, 1e-300) / ur(0.2, 1e-300), 1.4 / 2.4, 2e-3, "eps->0")
+ok(ur(0.4, 1 / 1.4 - 1e-9) / ur(0.2, 1 / 1.4 - 1e-9) < 1e-6, "eps->max")
+# B3 の閉じた形
+k_, d_, m_, t_ = 2.0, 1.5, 0.7, 3.0
+integ = quad(lambda r: m_ * (1 - exp(-d_ * r)) / d_ / (1 + m_ * (1 - exp(-d_ * r)) / d_), 0, t_)[0]
+closed = exp(-k_ * m_ * t_ / (d_ + m_)) * (1 + m_ / d_ * (1 - exp(-d_ * t_))) ** (k_ / (d_ + m_))
+close(exp(-k_ * integ), closed, 1e-9, "B3 closed")
+# C4 の数値
+s2 = 0.04 + 0.01 + 0.0225
+k3 = 0.25 * ((-0.1) ** 3 + 3 * (-0.1) * 0.15 ** 2)
+ok(abs(sqrt(s2) - 0.269) < 5e-4 and abs(k3 / (0.25 * s2) ** 1.5 + 0.79) < 5e-3, "C4")
+# D1: (e^{2x}-1)/x^2 の最小点
+from scipy.optimize import minimize_scalar
+xm = minimize_scalar(lambda x: (exp(2 * x) - 1) / x ** 2, bounds=(0.1, 3), method="bounded").x
+ok(abs(xm - 0.797) < 2e-3, "D1 minimizer")
+
 print(f"all {n_checks} checks passed")
