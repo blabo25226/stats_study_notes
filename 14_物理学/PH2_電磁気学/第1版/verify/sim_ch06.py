@@ -152,7 +152,8 @@ with matplotlib.rc_context({"font.family": "Yu Gothic", "pdf.fonttype": 42,
     a.legend(frameon=False, fontsize=7, loc="center right")
     for m, col, lab, order in (("boris", "#1F4E79", "ボリス", 2), ("rk4", "#A12A2A", "RK4", 4)):
         b.loglog(hs, errs[m], "o-", color=col, label=lab)
-        b.loglog(hs, [errs[m][0] * (h / hs[0]) ** order for h in hs], ":", color=col,
+        # 目安の傾き線はデータと重ならないように3倍上にずらす
+        b.loglog(hs, [3 * errs[m][0] * (h / hs[0]) ** order for h in hs], ":", color=col,
                  label=f"傾き {order}")
     b.set_xticks(hs, [str(h) for h in hs])
     b.xaxis.set_minor_locator(matplotlib.ticker.NullLocator())

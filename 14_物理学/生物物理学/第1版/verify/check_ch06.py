@@ -263,7 +263,26 @@ nend = co * np.exp(-z * Vinf / VT)
 for a, b in zip(nend, [230.6, 7.95, 94.3]):
     close(a, b, 0.05, "n end")
 close(nend.sum() - co.sum(), 33, 0.5, "excess ions")
-close(RT * (nend.sum() - co.sum()) / 101325, 0.85, 0.02, "atm")
+close(RT * (nend.sum() - co.sum()) / 101325, 0.84, 0.005, "atm")
+# ゴールドマン・ホジキン・カッツの式（本文の数値と、電流0の数値解）
+cs_ = {k: a * b * np.log(b / a) / (b - a) for k, a, b in [("K", 140, 5), ("Na", 12, 145)]}
+PK, PNa = 1.0 * VT / (F * cs_["K"]), 0.1 * VT / (F * cs_["Na"])
+close(PK, 1.6e-8, 5e-10, "PK")
+close(PNa, 8.5e-10, 5e-12, "PNa")
+close(PNa / PK, 0.053, 5e-4, "alpha GHK")
+Vg = VT * np.log((5 * PK + 145 * PNa) / (140 * PK + 12 * PNa))
+close(Vg * mV, -64.3, 0.05, "GHK V")
+close(brentq(lambda U: I_ghk(U, 1, 140, 5, PK) + I_ghk(U, 1, 12, 145, PNa), -0.12, 0.05, xtol=1e-14), Vg, 1e-10, "GHK root")
+# 1価の陰イオンも入れた式
+for _ in range(100):
+    P_ = rng.uniform(1e-10, 1e-8, 3)
+    ci_r, co_r = rng.uniform(1, 300, 3), rng.uniform(1, 300, 3)
+    zz = [1, 1, -1]
+    num_ = P_[0] * co_r[0] + P_[1] * co_r[1] + P_[2] * ci_r[2]
+    den_ = P_[0] * ci_r[0] + P_[1] * ci_r[1] + P_[2] * co_r[2]
+    Vf = VT * np.log(num_ / den_)
+    Vr = brentq(lambda U: sum(I_ghk(U, z_, a, b, q) for z_, a, b, q in zip(zz, ci_r, co_r, P_)), -0.4, 0.4, xtol=1e-14)
+    close(Vf, Vr, 1e-10, "GHK general")
 # 速い尺度・遅い尺度
 close(Cm / g.sum() * 1e3, 7, 0.2, "tauV")
 close(Jp / g.sum() * mV, 3.5, 0.03, "jump")
@@ -355,7 +374,7 @@ close(J2 / 1.2 * mV, 7.6, 0.05, "B2 diff")
 M3 = np.array([[0.0871, -145], [0.391, -100]])
 s3 = np.linalg.solve(M3, [5, 50])
 close(s3[1], 0.050, 5e-4, "B3 alpha")
-close(s3[0], 140.6, 0.2, "B3 B")
+close(s3[0], 140.7, 0.05, "B3 B")
 V0b = (-89.1 + .1 * 66.6) / 1.1
 close(V0b, -74.9, 0.05, "B4 V0")
 I_Na = .1 * (V0b - 66.6)
@@ -364,7 +383,7 @@ for l_, rt, tt in [(10e-6 / 3, 0.0440, 114), (2.5e-7, 0.59, 8.5)]:
     rr = -I_Na * 1e-3 / (F * l_)
     close(rr, rt, rt * 0.01, "B4 rate")
     close(5 / rr, tt, tt * 0.01, "B4 time")
-for z_, c_, ratio_, ND in [(1, .1, .745, .45), (2, .1, 5.95, .056)]:
+for z_, c_, ratio_, ND in [(1, .1, .745, .45), (2, .1, 5.96, .056)]:
     I_s = z_**2 * c_
     lD_ = 0.304 / np.sqrt(I_s)
     close(z_**2 * .716 / lD_, ratio_, 0.01, "B5 ratio")
@@ -384,5 +403,11 @@ close(-VT * np.log(30) * mV, -90.9, 0.05, "C2 V")
 close(3 * (66.6 + 79.3) + 2 * (-79.3 + 89.1), 457.3, 0.05, "C3 W")
 close(457.3 / 26.73, 17.1, 0.05, "C3 kT")
 close(4.86e-3 * A / 1.602e-19, 3.8e7, 5e5, "C3 ATP")
+
+# D1 の既知の部分
+pd_ = np.arcsinh(-144.3 / 300)
+close(pd_ * VT * mV, -12.4, 0.05, "D1 V")
+close(np.log(np.sqrt(1 + 0.481**2) - 0.481), -0.464, 5e-4, "D1 log")
+close(np.exp(-pd_), 1.591, 5e-4, "D1 x")
 
 print(f"check_ch06: {N} checks passed")

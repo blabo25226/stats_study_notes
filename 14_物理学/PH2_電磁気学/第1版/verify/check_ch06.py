@@ -352,6 +352,15 @@ check("figure pair", fig_ch06.pair(0.3, 1.0), pair(0.3, 1) / MU0, 1e-12)
 tex = (pathlib.Path(__file__).resolve().parent.parent / "parts" / "ch06.tex").read_text(encoding="utf-8")
 assert "domain=0:1080,samples=181" in tex and r"({\t*pi/180-sin(\t)},{1-cos(\t)})" in tex  # サイクロイドの式と点の数
 
+# 命題6.boris の角（電荷の符号つき）：×b は -i 倍、v+ = (1-iτ)/(1+iτ) v-
+for q in (1.0, -1.0):
+    tau = 0.5 * q * 0.8 * 1.3  # q h |B| / (2m)
+    bvec = np.array([0.0, 0.0, tau])
+    vm = np.array([0.3, -0.7, 0.0])
+    vp = vm + cross(vm + cross(vm, bvec), 2 * bvec / (1 + bvec @ bvec))
+    zp = (1 - 1j * tau) / (1 + 1j * tau) * complex(vm[0], vm[1])
+    check(f"boris complex rotation q={q:+.0f}", [vp[0], vp[1]], [zp.real, zp.imag], 1e-12)
+
 if failed:
     sys.exit(f"failed: {failed}")
 print("all checks passed")
