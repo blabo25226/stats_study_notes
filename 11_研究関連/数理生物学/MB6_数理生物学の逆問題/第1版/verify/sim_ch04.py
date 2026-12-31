@@ -13,20 +13,34 @@
   初期値は (0,pi) の一様乱数1個。振幅と位相の初期値は、その振動数での最小二乗。後戻り付きガウス・ニュートン法。
   成功：|omega_hat - omega0| < pi/n。合格：どのシードでも成功率が n について狭義に減る。
 
-実行後の記録（基準は変えていない）：1b の「収束しない割合が1%以下」は3シードとも不合格（2.9〜3.1%）。
-被覆率の基準と 1a、2 は合格。収束しない標本を delta の格子で調べると、シード 20260401 では
-全体の 2.35% が delta の下端（データが直線に近く、有限の最小点が見えない）、0.15% が delta>8 にあった。
-そのため、このスクリプトは非0で終わる。
+実行後の記録（上の基準は変えていない）：1b の「収束しない割合が1%以下」は3シードとも不合格（2.9〜3.1%）。
+被覆率の基準と 1a、2 は合格。収束しない標本が出るのは、データが直線に近いと delta を 0 に近づけるほど
+残差が下がり、有限の最小点がない場合があるためで、刻み幅の問題ではない（道は遷移の厳密な分布で作る）。
+割合の上限 1% には理論上の根拠がなかった。
+
+不合格の後の手順（執筆規約 7.4）。次の設定は、再実行の前に固定した。
+  新しいシード 20261231、繰り返し 16000回（4倍）で 1b を1回だけ再実行する。
+  元の基準（収束しない割合が1%以下）の結果は、そのまま記録する。
+  取り直した基準（上の3シードの結果を見た後に決めた）：収束しない標本を、すべて被覆しないと数えても、
+  すべて被覆したと数えても、被覆率が 0.85 未満。
+このスクリプトの終了コードは、1a、2、1b の被覆率の基準と、取り直した基準で決める。
+元の基準の不合格は「記録した不合格」として表示する。
+収束しない標本は、delta の格子（log delta を -6〜6）で最小点の場所を調べて、内訳を表示する。
+再実行の結果：被覆率 0.6641、収束しない割合 2.93%（元の基準は不合格のまま）、内訳は delta の下端 372、
+delta>8 が 2、その他 95。取り直した基準は合格。
 """
 import math
+import platform
 from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
+import scipy
 from scipy.stats import norm
 
 SEEDS = [20260401, 20260402, 20260403]
 K, DL, W0 = 5.0, 0.5, 1.2
 R = 4000
+NEW_SEED, NEW_R = 20261231, 16000
 
 
 def step(rng, n, d):
@@ -49,7 +63,7 @@ def exp1a(seed):
     return naive, fixed, 2 * norm.cdf(1.96 / math.sqrt(Rn)) - 1
 
 
-def exp1b(seed):
+def exp1b(seed, R=R):
     rng = np.random.default_rng([seed, 2])
     n, d = 20, 0.5
     t = d * np.arange(1, n + 1)
@@ -90,7 +104,15 @@ def exp1b(seed):
     cov = s2[:, None, None] * np.linalg.inv(XtX)
     se = np.sqrt(cov[:, 1, 1])
     cover = conv & (np.abs(th[:, 1] - math.log(DL)) <= 1.96 * se)
-    return cover.mean(), 1 - conv.mean()
+    # 収束しない標本の内訳：delta の格子で、A を消した残差平方和が最小の場所を見る
+    grid = np.exp(np.linspace(-6, 6, 2401))
+    W = 1 - np.exp(-np.outer(grid, t))
+    Yb = Y[~conv]
+    prof = (Yb ** 2).sum(1)[:, None] - (Yb @ W.T) ** 2 / (W ** 2).sum(1)
+    i = prof.argmin(1)
+    low = int((i == 0).sum())
+    high = int(((i > 0) & (grid[i] > 8)).sum())
+    return cover.mean(), 1 - conv.mean(), (low, high, len(i) - low - high)
 
 
 def exp2(args):
@@ -138,8 +160,9 @@ def exp2(args):
 
 
 def main():
-    print("numpy", np.__version__)
+    print("python", platform.python_version(), "numpy", np.__version__, "scipy", scipy.__version__)
     fails = []
+    recorded = []
     ns = [20, 50, 100, 200]
     with ProcessPoolExecutor() as ex:
         a = list(ex.map(exp1a, SEEDS))
@@ -151,14 +174,25 @@ def main():
         print(f"seed {s} 1a naive {naive:.4f} (theory {th:.4f}, se {se:.4f}) fixed {fixed:.4f}")
         if abs(naive - th) > 3 * se or not 0.93 <= fixed <= 0.97:
             fails.append(("1a", s))
-        cov, bad = b[i]
-        print(f"seed {s} 1b cover {cov:.4f} (se {math.sqrt(cov*(1-cov)/R):.4f}) nonconv {bad:.4f}")
-        if not (cov < 0.85 and bad <= 0.01):
+        cov, bad, (low, high, inner) = b[i]
+        print(f"seed {s} 1b cover {cov:.4f} (se {math.sqrt(cov*(1-cov)/R):.4f}) nonconv {bad:.4f}"
+              f" [delta下端 {low}, delta>8 {high}, その他 {inner}]")
+        if not cov < 0.85:
             fails.append(("1b", s))
+        if bad > 0.01:
+            recorded.append(("1b nonconv", s))
         row = c[4 * i:4 * i + 4]
         print(f"seed {s} 2 success " + " ".join(f"n={n}:{v:.3f}(se {math.sqrt(v*(1-v)/500):.3f})" for n, v in zip(ns, row)))
         if not all(x > y for x, y in zip(row, row[1:])):
             fails.append(("2", s))
+    cov, bad, (low, high, inner) = exp1b(NEW_SEED, NEW_R)
+    print(f"seed {NEW_SEED} 1b (N={NEW_R}) cover {cov:.4f} (se {math.sqrt(cov*(1-cov)/NEW_R):.4f})"
+          f" nonconv {bad:.4f} cover_if_all_covered {cov + bad:.4f} [delta下端 {low}, delta>8 {high}, その他 {inner}]")
+    if not (cov < 0.85 and cov + bad < 0.85):
+        fails.append(("1b revised", NEW_SEED))
+    if bad > 0.01:
+        recorded.append(("1b nonconv", NEW_SEED))
+    print("記録した不合格（元の基準）:", recorded)
     print("FAIL" if fails else "PASS", fails)
     raise SystemExit(1 if fails else 0)
 

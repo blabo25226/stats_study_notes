@@ -93,6 +93,16 @@ close(400 + 20 * 0.85 / (0.85 + 1.08), 409, 1e-3)
 # 例題：300 K, 100 atm
 Vm = R * 300 / 1.013e7 * 1e6
 close(Vm, 246, 2e-3); close(-15.2 / Vm, -0.062, 1e-2)
+# 第3ビリアル係数：同じ表の 300 K、0.01〜0.11 MPa の密度（mol/L）から (Z-1)V を 1/V の1次で当てはめる
+p_lo = np.array([0.01, 0.03, 0.05, 0.07, 0.09, 0.11]) * 1e6  # Pa
+d_lo = np.array([0.0040092996, 0.012029362, 0.020051373, 0.028075332, 0.036101236, 0.044129084]) * 1e3
+R_T = 8.314510
+B3_ar, B2_ar = np.polyfit(d_lo * 1e-6, (p_lo / (d_lo * R_T * 300) - 1) / (d_lo * 1e-6), 1)  # cm^3, mol
+close(B2_ar, -15.18, 2e-3); close(B3_ar, 1.0e3, 0.08)
+V_data = 235.21  # cm^3/mol（10.13 MPa、同じ表）
+close(B3_ar / V_data**2, 0.02, 0.08)
+close(1 - 10.13e6 * V_data * 1e-6 / (R_T * 300), 0.045, 1e-2)
+close(1 - (Vm - 15.2) / V_data, 0.018, 0.05)
 close(-15.2 / (R * 300 / 1.013e5 * 1e6), -6e-4, 0.04)
 
 # ジュール・トムソン
@@ -216,18 +226,29 @@ x = (-2 + sqrt(4 + 6 / 7)) / 3
 close(x, 0.068, 2e-3); close(1 / x, 15, 0.03)
 close(1 / brentq(lambda x: (1 + x) * exp(x) - 8 / 7, 1e-4, 1), 14.7, 3e-3)
 lam, K, beta = 0.8, 1.7, 0.9
-close(quad(lambda r: -beta * K * exp(-r / lam) / r * 4 * pi * r * r, 0, np.inf)[0],
-      -4 * pi * beta * K * lam**2, 1e-8)
+for R0 in (0.5, 1.0, 2.0):  # 遮蔽した平均の上界（演習 B4 (2)）
+    val = quad(lambda r: (np.cosh(beta * K * exp(-r / lam) / r) - 1) * 4 * pi * r * r, R0, 60)[0]
+    bound = pi * (beta * K) ** 2 * lam * exp(-2 * R0 / lam) * np.cosh(beta * K / R0)
+    assert 0 < val <= bound, (val, bound)
+# 演習 C3：T_B < T_inv < 2 T_B（井戸型と r^-6、b0 を単位にする）
+models = [(lambda x, l=l: 1 - (l**3 - 1) * np.expm1(x), lambda x, l=l: -(l**3 - 1) * exp(x))
+          for l in (1.05, 1.5, 2.0, 4.0)]
+models.append((lambda x: 1 - sum(x**k / (factorial(k) * (2 * k - 1)) for k in range(1, 60)),
+               lambda x: -sum(x**(k - 1) / (factorial(k - 1) * (2 * k - 1)) for k in range(1, 60))))
+for g_, dg_ in models:
+    bB = brentq(g_, 1e-9, 8)
+    bi = brentq(lambda x: -x * dg_(x) - g_(x), 1e-9, bB)
+    assert bB / 2 < bi < bB, (bi, bB)
 I = lambda Rr: quad(lambda r: (np.cosh(beta * K / r) - 1) * 4 * pi * r * r, 1, Rr, limit=500)[0]
 close((I(2000) - I(1000)) / 1000, 2 * pi * (beta * K) ** 2, 1e-4)
 
 # 図
-plt.rcParams.update({"font.size": 10})
+plt.rcParams.update({"font.family": "Yu Gothic", "mathtext.fontset": "cm", "font.size": 10})
 tt = np.linspace(140, 620, 200)
 fig, ax = plt.subplots(figsize=(6, 3.6))
-ax.plot(T_AR, B_AR, "ko", label="data (NIST)")
-ax.plot(tt, bb - ak / tt, "r--", label="b - a/(RT), 2-point fit")
-ax.plot(tt, [b0fit * lj(t / eps) for t in tt], "b-", label="Lennard-Jones, 8-point fit")
+ax.plot(T_AR, B_AR, "ko", label="データベースの値")
+ax.plot(tt, bb - ak / tt, "r--", label=r"$b_{\mathrm{m}}-a_{\mathrm{m}}/(RT)$（2点で合わせた）")
+ax.plot(tt, [b0fit * lj(t / eps) for t in tt], "b-", label="レナード・ジョーンズの模型（8点で合わせた）")
 ax.axhline(0, color="0.6", lw=0.8)
 ax.set_xlabel("T [K]")
 ax.set_ylabel(r"$B_2$ [cm$^3$/mol]")

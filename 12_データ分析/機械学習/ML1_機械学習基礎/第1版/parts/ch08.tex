@@ -1,0 +1,561 @@
+\setcounter{chapter}{7}
+\chapter{局所法：kNN とカーネル平滑化}\label{ch:08}
+
+\begin{goalbox}
+\begin{enumerate}
+\item $k$近傍法の回帰と分類を手で計算し、変数の単位を変えると答えが変わる理由を説明できる。
+\item 固定した説明変数での偏りと分散（分散は$\sigma^2/k$）と、有効自由度$n/k$を、仮定つきで導ける。
+\item 組が独立同分布で$\eta$が連続なとき（可分な距離空間）、最近傍則の誤りが$\E[2\eta(1-\eta)]$に収束し、ベイズリスク$R^*$の2倍以下になることを証明できる。
+\item 核で重みをつけた平均の偏りと分散を導き、$m''\ne0$の点で帯域幅の釣り合いが$n^{-1/5}$になること、境界で偏りの次数が落ちること、局所1次回帰がそれを直すことを説明できる。
+\item 次元が高いと「近くの点」がなくなることを計算で示し、そうならない場合を挙げられる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad 第1章（リスク、ベイズ規則、偏り・分散分解）、第2章（有効自由度）。第6章と第7章は一部で引くだけである。条件付き期待値は PR2 第3章、大数の法則は PR2 第5章。『現代数理統計学の基礎』第2章から第7章の程度の数理統計学と線形代数。
+
+\noindent\textbf{証明なしに使う事実}\quad
+\begin{enumerate}[label=(F\arabic*),leftmargin=*]
+\item 条件付き期待値の塔の性質と、取り出し（PR2 定理3.7）。
+\item 大数の強法則（PR2 定理5.10）：対ごとに独立で同分布な可積分の確率変数の平均は、期待値に概収束する。
+\item トネリの定理と有界収束定理（PR1）。
+\item 可分な距離空間$S$では、$S\times S$の開集合は、稠密な可算集合の点を中心とする有理数半径の球の積の、可算個の和である。したがって距離$\rho(x,x')$は積$\sigma$加法族について可測である。
+\item チェビシェフの不等式と、イェンセンの不等式（凸関数$\varphi$に対し$\varphi(\E Z)\le\E\varphi(Z)$）。
+\item 線形な当てはめの自由度（\cref{thm:02-df}）と、偏り・分散分解（\cref{thm:01-bv}）。
+\item （引用）ストーンの普遍一致性と、回帰の最適な速さ（\cref{sec:08-bayes}）。
+\end{enumerate}
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{この章の記号}\label{tab:08-symbols}
+\begin{tabular}{L{40mm}L{112mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$n$、$D_n$ & 学習用の標本の大きさと、標本$((X_i,Y_i))_{i=1}^n$。固定した説明変数では$x_i$と書く \\
+$d$ & 説明変数の次元。この章の$d$は第10章の「標本の値」ではない \\
+$S$、$\rho(x,x')$ & 説明変数の空間とその距離。この章の$\rho$は相関ではない \\
+$k$、$N_k(x)$、$X_{(j)}(x)$ & 近傍の数、$x$に近い順の$k$個の番号の集合、$j$番目に近い点 \\
+$\eta(x)$、$m(x)$ & $\Prob(Y=1\mid X=x)$、$\E[Y\mid X=x]$ \\
+$R^*$、$R_{\mathrm{NN}}$ & ベイズリスク、$\E[2\eta(X)(1-\eta(X))]$ \\
+$K$、$h$、$K_h(t)$ & 核（重みの関数）、帯域幅、$K(t/h)/h$。$K$は第6章の分割の数ではない \\
+$x_i$、$u_i$、$T_j$、$\mu_j$、$\nu_j$ & 核の節で使う：$x_i=(i-\frac12)/n$、$u_i=(x_i-x)/h$、\cref{sec:08-kernel}の和と積分 \\
+$L$、$L_j$、$M$ & $m$のリプシッツ定数、$u^jK(u)$のリプシッツ定数、$\abs{m''}$の上界 \\
+$\mu$、$\tau^2$ & \cref{sec:08-curse}だけで、座標の差の2乗の平均と分散 \\
+$N$、$Z$ & 最も近い点の番号または窓の中の点の数、条件づける変数の組（\cref{sec:08-curse}の$Z$は座標の差の2乗） \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\section{近くの人の結果をまねる}\label{sec:08-why}
+
+この章の最初の問いは、こうである。\textbf{近くの人の結果をまねるだけの予測は、どこまで良くなれるのか。そして「近く」は何で測るのか。}
+
+次の架空の6人の身長と体重と、ある指標$y$を考える。新しい人は身長$1.70$ m、体重$60$ kg で、$y$を予測したい。
+
+\begin{center}\small
+\begin{tabular}{ccccccc}
+\toprule
+人 & A & B & C & D & E & F \\
+\midrule
+身長（m） & 1.50 & 1.72 & 1.69 & 1.55 & 1.71 & 1.85 \\
+体重（kg） & 61 & 65 & 68 & 58 & 66 & 59 \\
+$y$ & 2 & 8 & 10 & 3 & 9 & 7 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+回帰式を当てはめる代わりに、新しい人に最も近い$k$人の$y$を平均する。これが\emphx{$k$近傍法}（$k$-nearest neighbors、kNN）である。統計学の言葉でいえば、回帰関数$\E[Y\mid X=x]$の形を仮定せずに、$x$の近くの標本平均で推定するノンパラメトリックな推定である。
+
+距離を身長（m）と体重（kg）の数値でそのまま測る。2乗距離は、Aが$0.2^2+1^2=1.04$、Fが$0.15^2+1^2=1.0225$、Dが$0.15^2+2^2=4.0225$で、B、E、Cは$25$以上になる。近い順にF、A、Dだから、$k=1$の予測はFの$7$、$k=3$の予測は$(7+2+3)/3=4$である。
+
+身長の単位を cm に変える。2乗距離はAが$401$、Fが$226$、Dが$229$に対し、Bが$29$、Eが$37$、Cが$65$になる。近い順はB、E、Cで、$k=1$の予測は$8$、$k=3$の予測は$9$である。データは同じで、単位を変えただけで予測が変わった（\cref{fig:08-unit}）。
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[x=1.5mm,y=1.5mm,every node/.style={font=\scriptsize}]
+\begin{scope}[shift={(0,0)}]
+\draw[gray!50] (-24,0)--(20,0); \draw[gray!50] (0,-6)--(0,11);
+\draw[bkblue,thick] (0,0) circle (2.006);
+\foreach \n/\px/\py/\p in {A/-0.2/1/above left,B/0.02/5/right,C/-0.01/8/left,D/-0.15/-2/below left,E/0.01/6/above right,F/0.15/-1/below right}
+  {\fill (\px,\py) circle (1.4pt) node[\p] {\n};}
+\draw[bkred,thick] (-0.8,-0.8)--(0.8,0.8) (-0.8,0.8)--(0.8,-0.8);
+\node at (-2,-9) {(a) 身長を m で測る};
+\end{scope}
+\begin{scope}[shift={(52,0)}]
+\draw[gray!50] (-24,0)--(20,0); \draw[gray!50] (0,-6)--(0,11);
+\draw[bkblue,thick] (0,0) circle (8.06);
+\foreach \n/\px/\py/\p in {A/-20/1/above,B/2/5/right,C/-1/8/left,D/-15/-2/below,E/1/6/above right,F/15/-1/below}
+  {\fill (\px,\py) circle (1.4pt) node[\p] {\n};}
+\draw[bkred,thick] (-0.8,-0.8)--(0.8,0.8) (-0.8,0.8)--(0.8,-0.8);
+\node at (-2,-9) {(b) 身長を cm で測る};
+\end{scope}
+\end{tikzpicture}
+\caption{単位を変えると近傍が変わる。$\times$が新しい人で、横軸は身長の差、縦軸は体重の差（軸の1目盛りは m、cm、kg の数値そのもの）。円は3番目に近い人を通る。}\label{fig:08-unit}
+\end{figure}
+
+つまり距離の決め方は、\textbf{モデルの一部}である。正規方程式で解く最小二乗法は、説明変数の単位を変えても予測が変わらないが、kNN は一般に変わる。実際の解析では、各変数を標準偏差で割るなどの換算を、\textbf{学習用の標本だけから}決める（第6章のリークの話）。どの換算がよいかはデータの外の知識の問題で、数式からは出ない。
+
+\begin{teigi}[$k$近傍]\label{def:08-nn}
+$(S,\rho)$を距離空間、$x_1,\dots,x_n\in S$とする。$x\in S$に対し、番号$1,\dots,n$を$\rho(x_i,x)$の小さい順に並べる。距離が同じものは番号の小さい順にする。先頭の$k$個の番号の集合を$N_k(x)$（$1\le k\le n$）、$j$番目の点を$X_{(j)}(x)$（固定した点では$x_{(j)}(x)$）と書く。
+\end{teigi}
+
+\noindent 同点の決め方は、この章では番号の順とする。ほかにも、同じ距離の点をすべて含める、乱数で順位を決める、などの方法がある。どれを使うかで、以下の一部の結果（自由度）が変わる。
+
+\begin{teigi}[$k$近傍法]\label{def:08-knn}
+回帰では$\hatf(x)=\frac1k\sum_{i\in N_k(x)}Y_i$を\emphx{$k$近傍回帰}という。2値分類（$Y\in\{0,1\}$）では、近傍の中で多数の方を答える。$k$が奇数なら同数にならない。近傍の割合$\hat p(x)=\frac1k\sum_{i\in N_k(x)}Y_i$は、$\Prob(Y=1\mid X=x)$の推定値としても使える。
+\end{teigi}
+
+\noindent$k$は調整する値（ハイパーパラメータ）で、統計学でいうモデル選択の対象である。小さい$k$は細かい形を追うが、揺れが大きい。大きい$k$は滑らかだが、遠くの点まで混ぜる。$k$を学習用の標本だけから選ぶには、第6章の交差検証（\cref{thm:06-cv}）を使う。交差検証の平均が見積もるのは、分けた組の大きさだけ小さい標本で学習する手順のリスクである。
+
+\section{固定した説明変数での偏りと分散}\label{sec:08-fixed}
+
+まず、説明変数の値を固定して考える。回帰分析で$X$を定数として扱うのと同じ立場である。
+
+\begin{teiri}[固定した説明変数での偏りと分散]\label{thm:08-bv}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $x_1,\dots,x_n\in S$は定数で、$N_k(x)$の決め方は応答$y$の値を見ない（\cref{def:08-nn}の番号順はこれをみたす）。
+\item $y_i=m(x_i)+\varepsilon_i$で、$\E\varepsilon_i=0$、$\E[\varepsilon_i\varepsilon_j]=\sigma^2\delta_{ij}$（$\delta_{ij}$はクロネッカーのデルタ）。
+\end{enumerate}
+$x\in S$を固定し、$\bar m_k(x)=\frac1k\sum_{i\in N_k(x)}m(x_i)$とおく。このとき$\hatf(x)=\frac1k\sum_{i\in N_k(x)}y_i$は
+\[
+\E\hatf(x)=\bar m_k(x),\qquad\Var\hatf(x)=\frac{\sigma^2}k,\qquad\E\bigl[(\hatf(x)-m(x))^2\bigr]=\bigl(\bar m_k(x)-m(x)\bigr)^2+\frac{\sigma^2}k .
+\]
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+(H1)より$N_k(x)$は定まった集合である。(H2)より$\hatf(x)=\bar m_k(x)+\frac1k\sum_{i\in N_k(x)}\varepsilon_i$で、誤差の項の平均は$0$、分散は、相関がないので$k\sigma^2/k^2=\sigma^2/k$。平均2乗誤差は、偏りの2乗と分散の和である。
+\end{proof}
+
+\noindent 分散は$k$だけで決まり、点の配置によらない。偏りは、近傍の\textbf{真の値の平均}が、点$x$の真の値とどれだけ違うかである。$m$がリプシッツ（$\abs{m(a)-m(b)}\le L\rho(a,b)$）なら、$\abs{\bar m_k(x)-m(x)}\le L\rho(x_{(k)}(x),x)$で、$k$番目の近傍までの距離で抑えられる。新しい応答$Y_0=m(x)+\varepsilon_0$（$\E\varepsilon_0=0$、$\E\varepsilon_0^2=\sigma^2$、$\varepsilon_0$は$\varepsilon_i$と無相関）に対する予測の誤差は、$\E(Y_0-\hatf(x))^2=\sigma^2+(\bar m_k(x)-m(x))^2+\sigma^2/k$になる。
+
+\begin{rei}[$k=2$、$m(x)=x^2$]\label{ex:08-bv}
+$x_i=0,1,3$（$n=3$）、点$x=1$、$k=2$とする。距離は$1,0,2$なので$N_2(1)=\{2,1\}$で、$\bar m_2=(0+1)/2=1/2$、偏りは$-1/2$、分散は$\sigma^2/2$である。
+\end{rei}
+
+\begin{hanrei}[(H1)を外す：同点を$y$で決める]\label{cex:08-tie}
+$x_1=x_2=0$、$m(0)=0$、$\varepsilon_1,\varepsilon_2$は独立に$\pm1$を確率$\frac12$でとる（$\sigma^2=1$、(H2)は成り立つ）。$k=1$で、同じ距離の2点のうち\textbf{$y$が大きい方}を選ぶと、$\hatf(0)=\max(y_1,y_2)$は確率$\frac34$で$1$、$\frac14$で$-1$である。平均は$\frac12\ne\bar m_1=0$、分散は$\frac34\ne\sigma^2$となる。
+\end{hanrei}
+
+\noindent (H2)の無相関を外すと分散の式が壊れる。$x_1=x_2=0$、$\varepsilon_1=\varepsilon_2$なら、$k=2$の平均の分散は$\sigma^2$のままで、$\sigma^2/2$にならない。
+
+\subsection*{第1章の偏り・分散分解との関係}
+
+\cref{thm:01-bv}は、学習用の標本も無作為で、新しい1点と独立な場合の分解だった。$(X_i,Y_i)$が独立同分布で、$\E Y^2<\infty$、$\Var(Y\mid X)=\sigma^2$（定数）なら、$X_1,\dots,X_n$を与えたとき$\varepsilon_i=Y_i-m(X_i)$は(H2)をみたす（$m(x)=\E[Y\mid X=x]$）。上の定理を条件つきで使い、分散の分解（PR2 命題3.16）で$X_i$について平均すると、点$x$で$\Var_{D_n}\hatf(x)=\sigma^2/k+\Var_{X_1,\dots,X_n}\bar m_k(x)$、$\E_{D_n}\hatf(x)=\E_{X_1,\dots,X_n}\bar m_k(x)$となる。第1章の分散$V(x)$には、応答の雑音の$\sigma^2/k$に、\textbf{どの点が近傍になるかの揺れ}が加わる。同点の決め方が説明変数だけを見るので、この条件つきの議論が使える。
+
+\subsection*{有効自由度}
+
+訓練の点の当てはめ値は$\hat y=Sy$と書け、$S_{ij}=\frac1k\ind\{j\in N_k(x_i)\}$である。線形な当てはめなので、\cref{def:02-df}の有効自由度が$\operatorname{tr}S$になる。
+
+\begin{meidai}[$k$近傍回帰の自由度]\label{prop:08-df}
+(H1)(H2)は\cref{thm:08-bv}のとおりとし、さらに(H3) $x_1,\dots,x_n$は互いに異なるとする。このとき$\mathrm{df}=\operatorname{tr}S=n/k$で、同じ$x_i$で応答を取り直したときの標本内の予測誤差は、訓練誤差の平均より$2\sigma^2/k$だけ大きい。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(H3)より、点$x_i$から距離$0$の点は$i$だけだから、$i$は$N_k(x_i)$の先頭にある。よって$S_{ii}=1/k$で、$\operatorname{tr}S=n/k$。$S$は(H1)より$y$によらない定数の行列なので、\cref{thm:02-df}から自由度は$\operatorname{tr}S$で、楽観は$2\sigma^2\mathrm{df}/n=2\sigma^2/k$。
+\end{proof}
+
+\noindent$k=1$では自由度は$n$で、訓練誤差は$0$になり、楽観は$2\sigma^2$と最も大きい。$k=n$では自由度は$1$で、全体の平均だけを使う当てはめと同じである。訓練誤差を小さくする$k$を選んではいけないことが、この式に出ている。
+
+\begin{hanrei}[(H3)を外す]\label{cex:08-dup}
+$n=2$、$x_1=x_2$、$k=1$で番号順とすると、両方の当てはめ値が$y_1$になり、$S=\bigl(\begin{smallmatrix}1&0\\1&0\end{smallmatrix}\bigr)$、$\operatorname{tr}S=1\ne n/k=2$である。(H1)(H2)は成り立つ。同じ距離の点を全部平均する決め方でも、$S$の成分はすべて$\frac12$で、$\operatorname{tr}S=1$になる。
+\end{hanrei}
+
+\section{最近傍則の漸近的な誤り}\label{sec:08-nn}
+
+次は、分類の$k=1$（\emphx{最近傍則}）で、標本を限りなく増やすと何が起きるかである。最も近い点はいくらでも近くなるので、真の確率$\eta$が分かっている場合のベイズリスクに届きそうに見える。実際は届かないが、2倍以内には収まる。
+
+\subsection*{最も近い点は近づくか}
+
+まず、近づくことを示す。$S$は距離空間、$X,X_1,X_2,\dots$は$S$に値をとる独立同分布の確率変数で、分布（$S$のボレル$\sigma$加法族の上の確率測度）を$P_X$とする。$x$を中心とする半径$r$の開球を$B(x,r)$と書き、どの$r>0$でも$P_X(B(x,r))>0$となる点$x$の全体を$P_X$の\emphx{台}（support）$\operatorname{supp}P_X$という。
+
+\begin{hodai}[最も近い点は近づく]\label{lem:08-support}
+次を仮定する。(H1) $(S,\rho)$は可分な距離空間。(H2) $X,X_1,X_2,\dots$は独立で同じ分布$P_X$に従う。$k$は固定する。このとき次が成り立つ。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $\Prob(X\in\operatorname{supp}P_X)=1$。
+\item $x\in\operatorname{supp}P_X$なら、$\rho(X_{(k)}(x),x)\to0$（$n\to\infty$、a.s.）。
+\item $\rho(X_{(k)}(X),X)\to0$（a.s.）。
+\end{enumerate}
+\end{hodai}
+\begin{proof}
+(a) 可算で稠密な集合を$Q$とする（(H1)）。$x$が台の外なら、ある$r>0$で$P_X(B(x,r))=0$。$\rho(x,q)<r/4$となる$q\in Q$と、$r/4<s<r/2$となる有理数$s$をとると、$x\in B(q,s)$で、$B(q,s)$の点$y$は$\rho(x,y)<r/4+r/2<r$をみたすので$B(q,s)\subset B(x,r)$、したがって$P_X(B(q,s))=0$。そういう$(q,s)$は可算個しかないので、台の外の点の全体は、$P_X$で測度$0$の球の可算和に含まれる。よって$P_X(\text{台の外})=0$。
+
+(b) $r>0$に対し$p=P_X(B(x,r))>0$。$\ind\{X_i\in B(x,r)\}$は独立同分布で平均$p$だから、(F2)より、$B(x,r)$に入る点の割合は$p$に概収束し、個数は$\infty$に発散する。よってある番号から先は$k$個以上が$B(x,r)$に入り、$\rho(X_{(k)}(x),x)<r$。$r=1/j$（$j=1,2,\dots$）について同時に成り立つ確率は$1$である。
+
+(c) $\rho(X_{(k)}(x),x)$は$(x,X_1,\dots,X_n)$の可測関数である（(F4)）。「$n\to\infty$で$0$に収束する」事象の確率は、(H2)の独立性とトネリの定理により、$x$を固定した確率を$P_X$で積分したものになる。(a)(b)より、ほとんどすべての$x$で$1$だから、全体も$1$である。
+\end{proof}
+
+\noindent 台の外の固定した点では成り立たない。$P_X$が$[0,1]$の一様分布で$x=2$なら、どの点からの距離も$1$以上である。(b)の$x$が台にあるという条件はここに要る。可分でない距離空間では、(a)の証明の可算の段が使えない（可分を外した反例はここでは作らない）。$\R^d$は可分なので、ユークリッド距離なら(H1)はいつも成り立つ。$P_X$の台がコンパクトであることなどは要らない。
+
+\subsection*{誤りの確率の極限}
+
+$(X,Y),(X_1,Y_1),(X_2,Y_2),\dots$を独立同分布とし、$Y\in\{0,1\}$、$\eta(x)=\Prob(Y=1\mid X=x)$とする。最近傍則$\hat g_n(x)$は、最も近い点（同点は番号の小さい方）の$Y$を答える。最も近い点の番号を$N$とし、学習用の標本と新しい点の両方について平均した誤りの確率を$\E R(\hat g_n)=\Prob(\hat g_n(X)\ne Y)$と書く（\cref{prop:01-learn}の記号）。
+
+\begin{teiri}[最近傍則の極限（カバー・ハート）]\label{thm:08-nn}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $(S,\rho)$は可分な距離空間である。
+\item $(X,Y),(X_1,Y_1),(X_2,Y_2),\dots$は独立で同分布、$Y\in\{0,1\}$。
+\item $\eta$（の一つの版）は$S$の上で連続である。
+\end{enumerate}
+このとき、次が成り立つ。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $x\in\operatorname{supp}P_X$を固定し、$X_{(1)}(x)$の番号を$N(x)$とする。$x$での条件つきの誤り確率
+\[
+r_n(x)=\E\bigl[\eta(x)\{1-\eta(X_{N(x)})\}+\{1-\eta(x)\}\eta(X_{N(x)})\bigr]
+\]
+は$2\eta(x)(1-\eta(x))$に収束する。(a)では、(H3)は点$x$での連続性だけでよい。
+\item $\E R(\hat g_n)\to R_{\mathrm{NN}}=\E\bigl[2\eta(X)(1-\eta(X))\bigr]$。
+\end{enumerate}
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+$Z=(X,X_1,\dots,X_n)$とおく。(H2)より、組ごとに独立で、各組の中では$\Prob(Y_i=1\mid X_i)=\eta(X_i)$だから、$Z$を与えたとき$Y$と$Y_i$は独立なベルヌーイ変数で、成功確率は$\eta(X)$と$\eta(X_i)$である（有界な$Z$の関数$\varphi$をかけて期待値をとると、トネリの定理で$\E[\varphi(Z)\ind\{Y=a,Y_i=b\}]=\E[\varphi(Z)\,\eta_a(X)\,\eta_b(X_i)]$。$\eta_1=\eta$、$\eta_0=1-\eta$）。$N=N(X)$は$Z$の可測関数なので、$\ind\{N=i\}$を条件つき期待値の外に出し（(F1)）、$i$について足すと
+\[
+\Prob(\hat g_n(X)\ne Y\mid Z)=\eta(X)\{1-\eta(X_N)\}+\{1-\eta(X)\}\eta(X_N)=:A_n.
+\]
+$X_N=X_{(1)}(X)$である。(H1)(H2)と\cref{lem:08-support}(c)（$k=1$）より$X_N\to X$（a.s.）、(H3)より$\eta(X_N)\to\eta(X)$（a.s.）。よって$A_n\to2\eta(X)(1-\eta(X))$で、$0\le A_n\le1$だから有界収束定理で$\E A_n\to R_{\mathrm{NN}}$。$\E R(\hat g_n)=\E A_n$なので(b)が出る。(a)は、$x$を固定した同じ式を\cref{lem:08-support}(b)に使う。
+\end{proof}
+
+\noindent (b)は学習用の標本についても平均した誤りの話で、得られた1つの標本で学習した式の誤りが$R_{\mathrm{NN}}$に近づく、とは述べていない。
+
+\begin{teiri}[最近傍則とベイズリスクの関係]\label{thm:08-bound}
+$\eta$を$[0,1]$値の可測関数とし、$R^*=\E\min\{\eta(X),1-\eta(X)\}$（0--1損失のベイズリスク、\cref{cor:01-binary}）、$R_{\mathrm{NN}}=\E[2\eta(X)(1-\eta(X))]$とする。このとき
+\[
+R^*\le R_{\mathrm{NN}}\le2R^*(1-R^*)\le2R^*.
+\]
+左の等号は$\eta(X)\in\{0,\frac12,1\}$（a.s.）のときに限り、中の等号は$\min\{\eta(X),1-\eta(X)\}$が定数（a.s.）のときに限り成り立つ。連続性は要らない。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$a(X)=\min\{\eta,1-\eta\}\in[0,\frac12]$とおくと$\eta(1-\eta)=a(1-a)$で、$R_{\mathrm{NN}}=\E[2a(1-a)]$、$R^*=\E a$。$a\le\frac12$より$2(1-a)\ge1$なので$2a(1-a)\ge a$。期待値をとると$R^*\le R_{\mathrm{NN}}$で、等号は$a(1-2a)=0$（a.s.）、つまり$a\in\{0,\frac12\}$のときに限る。次に$R_{\mathrm{NN}}=2(\E a-\E a^2)\le2(R^*-R^{*2})$。これはイェンセンの不等式$\E a^2\ge(\E a)^2$で、等号は$\Var a=0$のときに限る。最後の不等号は$R^*\ge0$による。
+\end{proof}
+
+\noindent\cref{thm:08-nn}の(H1)〜(H3)のもとで、二つを合わせると、最近傍則の漸近的な誤りはベイズリスクの2倍以下である。最も近い1点だけで、分類に使える情報のおよそ半分は手に入る、と言い表されることがある。
+
+\begin{reidai}[$\eta(x)=x$]\label{reidai:08-unif}
+$X$は$[0,1]$の一様分布、$\eta(x)=x$。$R^*$、$R_{\mathrm{NN}}$、$2R^*(1-R^*)$を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:08-unif}
+$R^*=\int_0^1\min(x,1-x)\,\dd x=2\int_0^{1/2}x\,\dd x=\frac14$。$R_{\mathrm{NN}}=\int_0^12x(1-x)\,\dd x=2(\frac12-\frac13)=\frac13$。$2R^*(1-R^*)=2\cdot\frac14\cdot\frac34=\frac38$。$\frac14\le\frac13\le\frac38$で、定理のとおりである。$\min(x,1-x)$は定数でないので、中の不等号は狭義である。
+\end{kaitou}
+
+\noindent 中の等号の例は$\eta\equiv0.3$で、$R^*=0.3$、$R_{\mathrm{NN}}=0.42=2R^*(1-R^*)$である。左の等号の例は$\eta\in\{0,1\}$（雑音がない）で、両方$0$になる。
+
+\begin{hanrei}[(a)の連続性を外す]\label{cex:08-step}
+$X$は$[-1,1]$の一様分布、$\eta(x)=\ind\{x\ge0\}$とする。(H1)(H2)は成り立ち、(H3)だけが点$0$で破れる。$x=0$では$\eta(0)=1$で$2\eta(0)(1-\eta(0))=0$である。最も近い点は、対称性から確率$\frac12$で負の側にあり、そのラベルは$0$になる。よって$r_n(0)=\frac12\ne0$である。(b)の方は、点$0$の確率が$0$で、$x\ne0$では$\eta$が連続なので、$\E R(\hat g_n)\to0=R_{\mathrm{NN}}$のまま成り立つ。
+\end{hanrei}
+
+\noindent $\R^d$では、(b)の極限は$\eta$が連続でなくても同じ式になることが知られている\cite{devroye1996} \Inyou。一般の距離空間では、$k\to\infty$の$k$近傍則でも分布によっては一致しないことがあり、追加の条件が要る\cite{cerou2006} \Inyou。
+
+\begin{hanrei}[(H2)の独立を外す]\label{cex:08-copy}
+$X$は$\{0,1\}$を確率$\frac12$ずつでとり、$\eta(x)=x$（離散の距離で連続。(H1)(H3)は成り立つ）とする。学習用の組はすべて同じ1組の写し$(X_i,Y_i)=(X_1,Y_1)$で、$(X_1,Y_1)$は新しい点と独立に同じ分布に従う。このとき最も近い点はいつもこの1組で、$\Prob(\hat g_n(X)\ne Y)=\Prob(Y_1\ne Y)=\frac12$。一方$R_{\mathrm{NN}}=0$である。各組の分布は新しい点と同じで、独立だけが崩れている。
+\end{hanrei}
+
+\subsection*{$k$を固定して増やす。確率としての出力}
+
+$k$を固定した$k$近傍でも、(H1)〜(H3)のもとで$k$個の近傍はすべて$X$に近づくので、同じ議論が使える（\cref{enshu:08-B1}の$k=3$）。割合$\hat p(x)$を確率の予測に使うと、$k=1$では$0$か$1$しか出ず、\cref{def:07-calib}の意味で一般には較正されない。\cref{reidai:08-unif}の設定では、$\hat p=1$の人のうち$Y=1$の割合は、極限で$\E\eta^2/\E\eta=\frac23$である。$k$が固定のままでは、$\eta(x)$が$0$でも$1$でもない点で、割合は$\eta(x)$の一致推定量にならない。
+
+\section{一致性と速さ}\label{sec:08-bayes}
+
+ベイズリスクまで届くには、$k$を増やす必要がある。ただし、遠くの点まで混ぜないように$k/n$は小さくする。
+
+\begin{teiri}[ストーンの普遍一致性]\label{thm:08-stone}
+$X\in\R^d$、$Y\in\{0,1\}$で、組$(X_i,Y_i)$が独立同分布とする。$k=k_n$が$k\to\infty$、$k/n\to0$をみたし、同点の扱いを適切に決めれば（乱数で順位を決めるなど）、$(X,Y)$の分布が\textbf{何であっても}、$\E R(\hat g_n)\to R^*$である\cite{stone1977,devroye1996}。\ \Inyou
+\end{teiri}
+
+\noindent 分布に仮定がない代わりに、収束の\textbf{速さ}の保証はない。速さは$m$の滑らかさで決まる。回帰で、$X$の台が有界で密度が$0$から離れ、$m$がリプシッツで、雑音に適当な条件があるなら、最悪の場合の二乗誤差の最適な速さは$n^{-2/(2+d)}$である\cite{stone1982} \Inyou。$d$が大きいほど遅い。この指数は、半径$r$の球に約$nr^d$個の点が入るので$k$番目の点までの距離が$(k/n)^{1/d}$の程度になり、偏りの2乗$(k/n)^{2/d}$と分散$\sigma^2/k$を釣り合わせる、という見当と合う（\Keishiki{} 距離の揺れと境界は調べていない）。\cref{prop:08-box}の核の平均では、同じ指数の上界を証明できる。
+
+\section{核で重みをつける}\label{sec:08-kernel}
+
+kNN は、近い$k$点に同じ重み、それ以外に重み$0$をつける。窓の幅を点の数でなく距離で決め、距離に応じて重みを滑らかに下げたものが、\emphx{核の平滑化}（kernel smoothing）である。重みを決める関数$K$を\emphx{カーネル}（kernel）、窓の幅$h>0$を\emphx{帯域幅}（bandwidth）という。$K_h(t)=K(t/h)/h$と書くと、
+\[
+\hat m_{\mathrm{NW}}(x)=\frac{\sum_{i=1}^nK_h(x_i-x)\,y_i}{\sum_{i=1}^nK_h(x_i-x)}
+\]
+を\emphx{ナダラヤ・ワトソン推定量}という\cite{nadaraya1964,watson1964}。分母が$0$でない$x$で定義する。分母と分子は核密度推定（ノート「経験分布と密度推定」）と同じ形で、ここでは回帰の値を推定する。
+
+この節では、説明変数は固定した等間隔の点$x_i=(i-\frac12)/n$（$i=1,\dots,n$）とする。核には次を仮定する。
+\begin{enumerate}[label=(K\arabic*),leftmargin=*]
+\item $K\ge0$、$K(-u)=K(u)$、$\abs u>1$で$K(u)=0$、$\int K=1$。
+\item $u^jK(u)$（$j=0,1,2$）と$K(u)^2$は$\R$の全体でリプシッツ。定数を$L_j$、$K$の最大値を$K_{\max}$と書く。
+\end{enumerate}
+例はエパネチニコフの核$K(u)=\frac34(1-u^2)\ind\{\abs u\le1\}$で、$K_{\max}=\frac34$、$L_0=L_1=L_2=\frac32$である。$\ind\{\abs u\le1\}/2$（箱の核）は端で跳ぶので(K2)をみたさない。
+
+\begin{hodai}[和を積分に置き換える]\label{lem:08-riemann}
+$\varphi$を$\abs u>1$で$0$の$\Lambda$-リプシッツ関数、$nh\ge1$とする。$u_i=(x_i-x)/h$として
+\[
+\Bigl\lvert\frac1n\sum_{i=1}^nh^{-1}\varphi(u_i)-\int_0^1h^{-1}\varphi\Bigl(\frac{t-x}h\Bigr)\dd t\Bigr\rvert\le\frac{\Lambda}{nh}.
+\]
+\ \Shoumei
+\end{hodai}
+\begin{proof}
+$g(t)=h^{-1}\varphi((t-x)/h)$は$(\Lambda/h^2)$-リプシッツで、$(x-h,x+h)$の外で$0$。区間$I_i=[(i-1)/n,i/n]$の中点が$x_i$なので、$\abs{\int_{I_i}g-g(x_i)/n}\le\frac{\Lambda}{h^2}\int_{I_i}\abs{t-x_i}\,\dd t=\frac{\Lambda}{4n^2h^2}$。$g$が$I_i$で$0$でない$i$は$(x-h,x+h)$と交わる区間で、高々$2nh+2$個。和をとると$\frac{\Lambda(2nh+2)}{4n^2h^2}=\frac{\Lambda(h+1/n)}{2nh^2}$で、$1/n\le h$より$\Lambda/(nh)$以下である。
+\end{proof}
+
+\noindent$T_j=\frac1n\sum_iK_h(x_i-x)u_i^j$と書くと、$\int_0^1h^{-1}K((t-x)/h)\{(t-x)/h\}^j\dd t=\int_Iu^jK(u)\,\dd u$（$I=[-x/h,(1-x)/h]\cap[-1,1]$）だから、補題より$nh\ge1$で
+\begin{equation}\label{eq:08-T}
+\Bigl\lvert T_j-\int_Iu^jK(u)\,\dd u\Bigr\rvert\le\frac{L_j}{nh}\qquad(j=0,1,2).
+\end{equation}
+
+\subsection*{内側の点の偏りと分散}
+
+\begin{teiri}[内側の点での偏りと分散]\label{thm:08-interior}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $x_i=(i-\frac12)/n$、$y_i=m(x_i)+\varepsilon_i$、$\E\varepsilon_i=0$、$\E[\varepsilon_i\varepsilon_j]=\sigma^2\delta_{ij}$。
+\item $m$は$[0,1]$で$C^2$級、$\abs{m''}\le M$。
+\item $K$は(K1)(K2)をみたす。
+\item $h\le\frac12$、$nh\ge2L_0$、$x\in[h,1-h]$。
+\end{enumerate}
+このとき
+\[
+\abs{\E\hat m_{\mathrm{NW}}(x)-m(x)}\le\frac{2L_1\abs{m'(x)}}n+\frac{Mh^2}2,\qquad\Var\hat m_{\mathrm{NW}}(x)\le\frac{2\sigma^2K_{\max}}{nh}.
+\]
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+$w_i=K_h(x_i-x)/(nT_0)$とおくと、$\hat m_{\mathrm{NW}}(x)=\sum_iw_iy_i$、$w_i\ge0$、$\sum_iw_i=1$。(H4)より$x\in[h,1-h]$で$I=[-1,1]$、$\int_{-1}^1K=1$、$\int_{-1}^1uK=0$（(K1)の対称性）。$L_0\ge K_{\max}\ge\frac12$（$K(\pm1)=0$、$\int K=1$）だから$nh\ge2L_0\ge1$で\cref{eq:08-T}が使え、$T_0\ge1-L_0/(nh)\ge\frac12$、$\abs{T_1}\le L_1/(nh)$。
+
+偏りは(H1)より$\sum_iw_i\{m(x_i)-m(x)\}$。(H2)のテイラー展開で、$m(x_i)-m(x)=m'(x)hu_i+R_i$、$\abs{R_i}\le\frac M2(hu_i)^2$。$w_i>0$なら$\abs{u_i}\le1$なので$\abs{\sum w_iR_i}\le\frac{Mh^2}2$。1次の項は$m'(x)h\,T_1/T_0$で、大きさは$\abs{m'(x)}h\cdot\frac{L_1}{nh}\cdot2=\frac{2L_1\abs{m'(x)}}n$以下。
+
+分散は(H1)より$\sigma^2\sum_iw_i^2\le\sigma^2\max_iw_i\le\sigma^2\frac{K_{\max}/h}{nT_0}\le\frac{2\sigma^2K_{\max}}{nh}$。
+\end{proof}
+
+\noindent 平均2乗誤差は$(2L_1\abs{m'(x)}/n+Mh^2/2)^2+2\sigma^2K_{\max}/(nh)$以下である。$h=cn^{-1/5}$（$c>0$）とすると、偏りの2乗の上界は$h^4\asymp n^{-4/5}$、分散の上界は$1/(nh)\asymp n^{-4/5}$で、どちらも$n^{-4/5}$の次数になる（$1/n$の項は小さい）。上界だけからは「$n^{-1/5}$が最良」とは言えないので、先頭の項を調べる。
+
+\begin{meidai}[偏りと分散の先頭の項]\label{prop:08-asym}
+\cref{thm:08-interior}の(H1)〜(H3)を仮定し、$x\in(0,1)$を固定する。$h\to0$、$nh^2\to\infty$のとき、$\mu_2=\int u^2K$、$R_K=\int K^2$として
+\[
+\E\hat m_{\mathrm{NW}}(x)-m(x)=\frac{h^2}2\mu_2m''(x)+o(h^2),\qquad\Var\hat m_{\mathrm{NW}}(x)=\frac{\sigma^2R_K}{nh}\,(1+o(1)).
+\]
+\ \Shoumei
+\end{meidai}
+\begin{proof}
+$h$が小さければ$x\in[h,1-h]$で、$nh\to\infty$なので\cref{eq:08-T}から$T_0\to1$、$T_2\to\mu_2$、$T_1=O(1/(nh))$。テイラーの剰余を$m(x_i)-m(x)-m'(x)hu_i=\frac{h^2}2u_i^2m''(\xi_i)$（$\xi_i$は$x$と$x_i$の間）と書くと、偏りは
+\[
+m'(x)h\frac{T_1}{T_0}+\frac{h^2}2\Bigl\{m''(x)\frac{T_2}{T_0}+\sum_iw_iu_i^2\bigl(m''(\xi_i)-m''(x)\bigr)\Bigr\}.
+\]
+最初の項は$O(1/n)=o(h^2)$（$nh^2\to\infty$）。$m''$は一様連続で$\abs{\xi_i-x}\le h$だから、和は$0$に収束する。分散は$\sigma^2\sum w_i^2=\frac{\sigma^2}{nh}\cdot\frac{\frac1n\sum_ih^{-1}K(u_i)^2}{T_0^2}$で、\cref{lem:08-riemann}（$\varphi=K^2$）より分子は$R_K$に収束する。
+\end{proof}
+
+\noindent$\sigma^2>0$で$m''(x)\ne0$なら、先頭の2項の和$\frac{h^4}4\mu_2^2m''(x)^2+\frac{\sigma^2R_K}{nh}$を最小にする$h$は、微分して
+\[
+h_*=\Bigl(\frac{\sigma^2R_K}{\mu_2^2m''(x)^2\,n}\Bigr)^{1/5}
+\]
+である。これが帯域幅の$n^{-1/5}$の釣り合いで、平均2乗誤差は$n^{-4/5}$の次数になる（母数が有限個のモデルの$n^{-1}$より遅い）。エパネチニコフの核では$\mu_2=\frac15$、$R_K=\frac35$で、$h_*^5=15\sigma^2/\{m''(x)^2n\}$。曲がりが強い所では$h$を小さくする。$m''(x)=0$なら偏りの先頭の項が消え、この式では$h$が決まらない。
+
+\begin{hanrei}[(H2)の$C^2$級を外す]\label{cex:08-kink}
+$x=\frac12$、$m(t)=\abs{t-\frac12}$とする。$m$は1-リプシッツだが、$x$で微分できない。ほかの仮定は成り立つとする。このとき$\E\hat m_{\mathrm{NW}}(x)-m(x)=\sum_iw_i\abs{x_i-x}=h\sum_iw_i\abs{u_i}$で、$nh\to\infty$のとき$\abs{u}K(u)$もリプシッツで\cref{lem:08-riemann}が使え、$h\bigl(\int\abs uK+o(1)\bigr)$になる。エパネチニコフなら$\frac38h(1+o(1))$で、次数は$h$であって$h^2$ではない。
+\end{hanrei}
+
+\noindent 核の対称性も要る。(K1)の対称性だけを外し、$K(u)=6u(1-u)\ind\{0\le u\le1\}$をとると、内側の点でも$\int uK=\frac12\ne0$で、$m'(x)\ne0$なら偏りはおよそ$m'(x)h/2$になる（(K2)と非負性、$\int K=1$は成り立つ）。
+
+\subsection*{説明変数が無作為な場合}
+
+$x_i$を無作為な$X_i$に替えると、分母$\sum_iK_h(X_i-x)$が確率変数になり、$0$になることもある。$X_1,\dots,X_n$を与えた条件つきでは、$\sigma^2\sum w_i^2$の分散の式は変わらないが、$\sum w_i(m(X_i)-m(x))$の1次の項は、点が対称に並ばないので打ち消し合わない。$O(h^2)$の偏りは、$X$の密度の滑らかさを使う計算で得られる（ここでは証明しない。\cite{fan1992} \Inyou）。一方、箱の核（窓の中を同じ重みにする）なら、次の上界は完全に証明できる。
+
+\begin{meidai}[窓の中の平均、無作為な説明変数]\label{prop:08-box}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $(X_i,Y_i)$（$i=1,\dots,n$）は独立同分布で、$X_i\in\R^d$、$Y_i=m(X_i)+\varepsilon_i$、$\E[\varepsilon_i\mid X_i]=0$、$\E[\varepsilon_i^2\mid X_i]=\sigma^2$。
+\item あるノルムで$\norm{x'-x}\le h$なら$\abs{m(x')-m(x)}\le L\norm{x'-x}$。
+\item $p_h=\Prob(\norm{X_1-x}\le h)>0$。
+\end{enumerate}
+$\hat m(x)$を、$\norm{X_i-x}\le h$の点の$Y_i$の平均（そういう点がなければ$0$）とする。このとき
+\[
+\E\bigl[(\hat m(x)-m(x))^2\bigr]\le L^2h^2+\frac{2\sigma^2}{(n+1)p_h}+m(x)^2(1-p_h)^n.
+\]
+\ \Shoumei
+\end{meidai}
+\begin{proof}
+窓に入る点の数を$N$とすると、(H1)より$N\sim\Bin(n,p_h)$。$N=0$では誤差は$-m(x)$で、確率は$(1-p_h)^n$。$N\ge1$では、誤差は$B+\frac1N\sum_{i\in\text{窓}}\varepsilon_i$で、$B=\frac1N\sum(m(X_i)-m(x))$は(H2)より$\abs B\le Lh$。$X_1,\dots,X_n$を与えた条件のもとで$\varepsilon_i$は平均$0$、無相関、分散$\sigma^2$（(H1)）なので、条件つきの平均2乗誤差は$B^2+\sigma^2/N$。最後に$N\ge1$では$1/N\le2/(N+1)$で、二項分布の計算
+\[
+\E\frac1{N+1}=\sum_{j=0}^n\binom nj\frac{p_h^j(1-p_h)^{n-j}}{j+1}=\frac{1-(1-p_h)^{n+1}}{(n+1)p_h}\le\frac1{(n+1)p_h}
+\]
+より、$\E[\ind_{\{N\ge1\}}\sigma^2/N]\le2\sigma^2/\{(n+1)p_h\}$。
+\end{proof}
+
+\noindent$p_h\ge ch^d$（小さい$h$で）なら、$h=n^{-1/(d+2)}$で$h^2$と$1/(nh^d)$が$n^{-2/(d+2)}$にそろい、$(1-p_h)^n\le e^{-cn^{2/(d+2)}}$はそれより速く$0$に近づくので、平均2乗誤差は$O(n^{-2/(d+2)})$である。密度が$x$の近くで$0$から離れていれば$p_h\ge ch^d$が成り立つ。これが\cref{sec:08-bayes}の速さである（ここで示したのは点ごとの上界で、これより速くできないことは領域全体の誤差についての\cite{stone1982}の引用による）。
+
+\section{境界と局所1次回帰}\label{sec:08-local}
+
+定義域の端では、窓が片側にしかない。窓の点が片側に寄ると、重みつきの平均は、端の値より内側の値に引かれる（\cref{fig:08-boundary}）。
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.72\textwidth,height=37mm,xmin=0,xmax=1,ymin=0.9,ymax=2.1,
+  xlabel={$x$},tick label style={font=\scriptsize},label style={font=\scriptsize},
+  legend style={font=\scriptsize,at={(0.98,0.05)},anchor=south east}]
+\addplot[black,thick,domain=0:1,samples=2] {1+x};
+\addlegendentry{真の関数 $m(x)=1+x$}
+\addplot[bkred,thick,dashed] coordinates {(0,1.0750) (0.025,1.0863) (0.05,1.0982) (0.075,1.1111) (0.1,1.1250) (0.125,1.1403) (0.15,1.1575) (0.175,1.1771) (0.2,1.2000) (0.3,1.3000) (0.4,1.4000) (0.5,1.5000) (0.6,1.6000) (0.7,1.7000) (0.8,1.8000) (0.825,1.8229) (0.85,1.8425) (0.875,1.8597) (0.9,1.8750) (0.925,1.8889) (0.95,1.9018) (0.975,1.9137) (1,1.9250)};
+\addlegendentry{局所定数（NW）}
+\addplot[bkblue,thick,only marks,mark=x] coordinates {(0,1) (0.1,1.1) (0.5,1.5) (0.9,1.9) (1,2)};
+\addlegendentry{局所1次（直線は正確）}
+\end{axis}
+\end{tikzpicture}
+\caption{$m(x)=1+x$、雑音なし、$n=200$、$h=0.2$、エパネチニコフの核での期待値。内側では局所定数の推定は真の値に一致し、端の幅$h$で内側へずれる。}\label{fig:08-boundary}
+\end{figure}
+
+\begin{meidai}[境界での局所定数の偏り]\label{prop:08-boundary}
+\cref{thm:08-interior}の(H1)〜(H3)を仮定し、点$x=0$をとる。$h\to0$、$nh\to\infty$のとき、$\nu_j=\int_0^1u^jK$として
+\[
+\E\hat m_{\mathrm{NW}}(0)-m(0)=\frac{\nu_1}{\nu_0}m'(0)\,h+O\Bigl(h^2+\frac1n\Bigr).
+\]
+エパネチニコフでは$\nu_1/\nu_0=(3/16)/(1/2)=3/8$。$m'(0)\ne0$なら偏りの次数は$h$で、内側の$h^2$より大きい。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$x=0$では$I=[0,1]$で、\cref{eq:08-T}より$T_j=\nu_j+O(1/(nh))$。偏りは\cref{thm:08-interior}の証明と同じく$m'(0)h\,T_1/T_0+\sum w_iR_i$で、後の項は$O(h^2)$、$T_1/T_0=\nu_1/\nu_0+O(1/(nh))$。
+\end{proof}
+
+\noindent 局所定数の代わりに、窓の中で\textbf{直線}を当てはめる。$d_i=x_i-x$、$K_i=K_h(d_i)$として、$\sum_{i=1}^nK_i(y_i-a-bd_i)^2$を$(a,b)$について最小にしたときの$a$を$\hat m_{\mathrm{LL}}(x)$とする。これが\emphx{局所1次回帰}（local linear regression）である（目的関数は和で、罰則はない）。$S_j=\sum_iK_id_i^j$とおくと、正規方程式は$S_0a+S_1b=\sum K_iy_i$、$S_1a+S_2b=\sum K_id_iy_i$である。行列式は$S_0S_2-S_1^2=\frac12\sum_{i,j}K_iK_j(d_i-d_j)^2$なので、重みが正の異なる2点があれば正で、解はただ1つになり（2次関数のヘッセ行列が正定値）、
+\begin{equation}\label{eq:08-ll}
+\hat m_{\mathrm{LL}}(x)=\sum_i\ell_iy_i,\qquad\ell_i=\frac{K_i\,(S_2-d_iS_1)}{S_0S_2-S_1^2}.
+\end{equation}
+式から$\sum_i\ell_i=1$、$\sum_i\ell_id_i=(S_1S_2-S_2S_1)/(S_0S_2-S_1^2)=0$である。したがって\textbf{直線の$m(t)=\alpha+\beta t$は、どの$x$でも（端でも）偏りなく再現する}。これが局所定数との違いで、$\E\hat m_{\mathrm{LL}}(x)=\sum\ell_i(\alpha+\beta x+\beta d_i)=m(x)$となる。
+
+\begin{teiri}[局所1次回帰の一様な上界]\label{thm:08-ll}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $x_i=(i-\frac12)/n$、$y_i=m(x_i)+\varepsilon_i$、$\E\varepsilon_i=0$、$\E[\varepsilon_i\varepsilon_j]=\sigma^2\delta_{ij}$。
+\item $m$は$[0,1]$で$C^2$級、$\abs{m''}\le M$。
+\item $K$は(K1)(K2)をみたす。
+\item $h\le\frac12$。
+\end{enumerate}
+このとき、$K$だけで決まる定数$C_0,C_1,C_2$があって、$nh\ge C_0$なら、\textbf{すべての}$x\in[0,1]$で\cref{eq:08-ll}は定まり
+\[
+\abs{\E\hat m_{\mathrm{LL}}(x)-m(x)}\le C_1Mh^2,\qquad\Var\hat m_{\mathrm{LL}}(x)\le\frac{C_2\sigma^2}{nh}.
+\]
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+$c\in[0,1]$に対し$\nu_j(c)=\int_{-c}^1u^jK$、$\Delta(c)=\nu_0(c)\nu_2(c)-\nu_1(c)^2$とする。コーシー・シュワルツの不等式より$\Delta\ge0$で、$K$が正である区間の上で$u$は定数でないので、$\Delta(c)>0$。$\Delta$は$c$の連続関数だから、最小値$\Delta_*>0$をもつ（$K$だけで決まる）。
+
+$T_j=\frac1n\sum K_iu_i^j$で$S_j=nh^jT_j$、$u_i=d_i/h$である。(H4)より$x/h\ge1$か$(1-x)/h\ge1$で、積分の範囲$I$は$[-c,1]$か$[-1,c]$の形になる。後者は$u\mapsto-u$で前者に移り（$K$は対称）、$\Delta$は変わらない。よって$\Delta_I=\nu_0\nu_2-\nu_1^2\ge\Delta_*$（$\nu_j$はこの$I$での積分）。\cref{eq:08-T}より$\abs{T_j-\nu_j}\le L_j/(nh)$で、$\abs{\nu_j}\le1$だから、$L_j$と$\Delta_*$だけで決まる$C_0$（$C_0\ge1$、$C_0\ge\max_jL_j$）を大きくとれば、$nh\ge C_0$で$\abs{T_j}\le2$、$\Delta_T=T_0T_2-T_1^2\ge\Delta_*/2$。特に$S_0S_2-S_1^2=n^2h^2\Delta_T>0$である。
+
+$\ell_i=K_i(T_2-u_iT_1)/(n\Delta_T)$で、$K_i>0$なら$\abs{u_i}\le1$。したがって$\sum\abs{\ell_i}\le T_0(T_2+\abs{T_1})/\Delta_T\le16/\Delta_*$、$\max\abs{\ell_i}\le\frac{K_{\max}}{h}\cdot\frac{4}{n\Delta_T}\le\frac{8K_{\max}}{\Delta_*nh}$。(H2)より$m(x_i)=m(x)+m'(x)d_i+R_i$（$\abs{R_i}\le\frac M2d_i^2$）で、$\sum\ell_i=1$、$\sum\ell_id_i=0$から、偏りは$\sum\ell_iR_i$、大きさは$\frac{Mh^2}2\sum\abs{\ell_i}$以下。分散は(H1)より$\sigma^2\sum\ell_i^2\le\sigma^2\max\abs{\ell_i}\sum\abs{\ell_i}$。
+\end{proof}
+
+\noindent$m$が$C^2$級なら、局所1次回帰の偏りは端でも$h^2$の次数である。その代わり、端の分散の係数は大きい。$x=0$で、分散の先頭の係数（$\Var\approx c\,\sigma^2/(nh)$の$c$）は、\cref{lem:08-riemann}と同じ置き換えで、局所定数では$\int_0^1K^2/\nu_0^2$、局所1次では$\int_0^1(\nu_2-u\nu_1)^2K^2/(\nu_0\nu_2-\nu_1^2)^2$である。エパネチニコフの核では、局所定数で$c=1.2$、局所1次で$c\approx4.50$である（内側は$0.6$）。偏りを消すための代償である。また、重み$\ell_i$は負になることがあるので、$y\ge0$でも推定値が負になりうる。
+
+\noindent kNN、ナダラヤ・ワトソン、局所1次回帰は、$k$、$h$と同点の決め方を$y$によらずに決めれば、いずれも$\hat y=Sy$（$S$は説明変数だけで決まる）の形の線形な平滑化である。\cref{thm:02-df}がそのまま使え、有効自由度$\operatorname{tr}S$で柔らかさを比べられる。
+
+\noindent\textbf{森との関係}。第10章のランダムフォレストの予測$\sum_iw_i(x)y_i$も、重みつきの近傍の形をしている。違いは、\textbf{重みが$y$にも依存する}ことである（分割の位置を$y$を見て選ぶ）。そのため$\hat y=Sy$の$S$が$y$によらないという仮定が成り立たず、\cref{thm:02-df}の自由度$=\operatorname{tr}S$は使えない。\cref{cex:08-tie}の「同点を$y$で決める」と同じ形の依存である。分割の位置を$y$を見ずに（乱数だけで）決める森は、線形な平滑化になる。
+
+\section{次元の呪い}\label{sec:08-curse}
+
+近くの点の平均が効くのは、近くに点があるときである。次元が高いと、この前提が崩れる。これを\emphx{次元の呪い}（curse of dimensionality）という。
+
+\begin{meidai}[立方体の中の体積]\label{prop:08-cube}
+(H1) $X_1,\dots,X_n$は$[0,1]^d$の一様分布に独立に従う。(a) 一辺$s\le1$の小さな立方体に点が入る確率は$s^d$で、割合$r$の点を含むには$s=r^{1/d}$の辺が要る。(b) どの固定した$x$と$t>0$でも
+\[
+\Prob\Bigl(\min_i\max_j\abs{X_{ij}-x_j}\le t\Bigr)\le n(2t)^d.
+\]
+\ \Shoumei
+\end{meidai}
+\begin{proof}
+(a) (H1)より体積が確率で、$s^d=r$を解く。(b) 1点が$x$から各座標で$t$以内にある確率は高々$(2t)^d$。$n$点のどれかがそうである確率は、和の上界（ブールの不等式）で抑えられる。
+\end{proof}
+
+\noindent$r=0.01$なら、辺の長さは$d=1$で$0.01$、$d=2$で$0.1$、$d=10$で約$0.63$、$d=100$で約$0.95$である（指数の計算は付表の常用対数表より$10^{-0.2}=0.631$など）。「$1\%$の近傍」が、各座標では範囲のほとんどに広がる。$d=20$、$n=1000$、$t=0.25$なら、(b)の右辺は$1000/2^{20}<0.001$で、どの座標も$0.25$以内の点は、ほぼない。
+
+\begin{teiri}[距離の集中]\label{thm:08-conc}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $X,X^{(1)},\dots,X^{(n)}\in\R^d$のすべての座標（$(n+1)d$個）は、独立に同じ分布に従う。
+\item その分布は4次のモーメントが有限で、定数でない。
+\end{enumerate}
+$D_i^2=\norm{X^{(i)}-X}^2$（ユークリッドの距離）、$Z=(V-V')^2$（$V,V'$は同じ分布の独立な2つ）、$\mu=\E Z$、$\tau^2=\Var Z$とする。このとき
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $\E D_i^2=d\mu$、$\Var D_i^2=d\tau^2$、$\mathrm{SD}(D_i^2)/\E D_i^2=\tau/(\mu\sqrt d)$。
+\item 任意の$\epsilon>0$で$\Prob\bigl(\max_i\abs{D_i^2/(d\mu)-1}>\epsilon\bigr)\le n\tau^2/(d\mu^2\epsilon^2)$。
+\item $n$を固定して$d\to\infty$とすると、$\max_iD_i/\min_iD_i\to1$（確率収束）。
+\end{enumerate}
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+(a) $D_i^2=\sum_{j=1}^d(X^{(i)}_j-X_j)^2$で、(H1)より各項は独立に$Z$と同じ分布に従う。(H2)より$\E Z^2<\infty$、定数でないので$\mu=2\Var V>0$。和の平均と分散をとる。(b) (a)とチェビシェフの不等式から、1つの$i$の確率は$\tau^2/(d\mu^2\epsilon^2)$以下。$n$個の和の上界をとる（$D_i$は$X$を共有して従属だが、和の上界に独立は要らない）。(c) (b)より、任意の$\epsilon\in(0,1)$で、確率$1$に近づく事象の上で$(1-\epsilon)d\mu\le D_i^2\le(1+\epsilon)d\mu$がすべての$i$で成り立ち、そこでは比は$\sqrt{(1+\epsilon)/(1-\epsilon)}$以下である。$1$以上でもあるから、$1$に確率収束する。
+\end{proof}
+
+\noindent 座標が$[0,1]$の一様分布なら$\mu=\frac16$、$\tau^2=\frac1{15}-\frac1{36}=\frac7{180}$で、$\tau/\mu=\sqrt{7/5}$、相対的なばらつきは$\sqrt{7/(5d)}$になる。最も近い点と最も遠い点の距離が、ほとんど同じになる\cite{beyer1999}。
+
+\begin{hanrei}[(H1)の座標の独立を外す]\label{cex:08-dep}
+すべての座標が同じ値$X_j=V$、$X^{(i)}_j=V_i$で、$V,V_1,\dots,V_n$は独立に$[0,1]$の一様分布に従うとする。各座標の分布は同じで(H2)も成り立ち、点の間の独立もある。外れたのは座標の間の独立だけである。このとき$D_i^2=d(V_i-V)^2$で、$\mathrm{SD}/$平均も$\max_iD_i/\min_iD_i=\max\abs{V_i-V}/\min\abs{V_i-V}$も$d$によらない。これは、直線の上に並んだ点である。
+\end{hanrei}
+
+\begin{hanrei}[(H1)の同分布を外す]\label{cex:08-scale}
+座標は独立で、$j$番目は$[0,1/j]$の一様分布（点の間も独立）。4次モーメントは有限だが、座標の分布が違う。このとき$\E D^2=\mu\sum_jj^{-2}$、$\Var D^2=\tau^2\sum_jj^{-4}$で、$d\to\infty$で相対的なばらつきは$\sqrt{7/5}\,\sqrt{\pi^4/90}/(\pi^2/6)=\sqrt{0.56}\approx0.75$に収束し、$0$にならない。大きいばらつきをもつ座標が少数なら、距離はそれらで決まる。
+\end{hanrei}
+
+\noindent (H2)の4次のモーメントは、(a)の分散の式と速さ$d^{-1/2}$に使う。(c)だけなら$\E V^2<\infty$と大数の法則で足りる。
+
+\subsection*{中身のある次元が低いとき}
+
+呪いは、次元$d$の大きさそのものでなく、データが実際に広がっている次元で決まる。$X_i=x_0+V_ia$（$a\in\R^d$、$\norm a=1$、$V_i$は$[0,1]$の一様分布で独立）なら、点はすべて直線の上にある。問い合わせの点が$x_0+va$（$v\in[0,1]$）なら、$0\le t\le1$で
+\[
+\Prob\Bigl(\min_i\norm{X_i-x}>t\Bigr)\le(1-t)^n
+\]
+が成り立つ（区間$[v-t,v+t]\cap[0,1]$の長さは$t$以上）。右辺は$d$によらず、1次元と同じ速さで近づく。しかし、直線以外の方向に雑音が加わると事情が変わる。$a$が1番目の座標の向きの場合に、残りの$d-1$個の座標に独立な雑音$\sigma_{\mathrm n}\xi_j$（分散$1$）を足すと、$D^2$の平均に$2\sigma_{\mathrm n}^2(d-1)$が加わり、信号の$(V-V')^2$（1以下）は雑音に埋もれる。\textbf{雑音だけの変数を足すと、近傍の意味が薄くなる}。変数の選択や次元の削減（第12章）が kNN に役立つことがある理由の1つである。
+
+\section{数値実験}\label{sec:08-sim}
+
+2つの実験をした。基準は実行前に固定し（\texttt{verify/sim\_ch08.py} の冒頭）、独立な3個のシードで確かめた。
+
+\textbf{(E1) 最近傍則の誤り}。$X$は$[0,1]^d$の一様分布、$\eta(x)=x_1$（\cref{reidai:08-unif}の$d$次元版。$R^*=\frac14$、$R_{\mathrm{NN}}=\frac13$）。反復400回、各回で新しい点500個の条件つきの誤りを平均した。$d=1$、$n=1000$では、$k=1$は$0.3336,0.3335,0.3335$（3つのシード、標準誤差$0.0003$）、$k=3$は$0.3003,0.3001,0.3002$で、極限の$1/3$と$0.3$（\cref{enshu:08-B1}）から、標準誤差の4倍と有限の$n$の許容の範囲にある。同じ標本での差（$k=1$と$k=3$）は$0.0333$（対応のある差の標準誤差は$0.00005$以下）。$d=5$では$n=1000$でも$0.344$で、$d=1$より収束が遅い。
+
+\textbf{(E2) 距離の集中}。一様分布の点$1000$個と問い合わせの点で、距離の2乗の標準偏差と平均の比は$d=10,100,1000$で$0.37,0.12,0.037$と$\sqrt{7/(5d)}$に一致した。最大と最小の距離の比の中央値は、約$3.7,1.43,1.12$と下がる。直線の上の点では、比は$d$によらず$1.18$前後のままだった。
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.57\textwidth]{第1版/figs/ch08_sim.pdf}
+\caption{左：最近傍則の誤りと学習の大きさ$n$（$d=1,5$、3シードの平均）。右：次元$d$と距離の2乗の相対的なばらつき。}\label{fig:08-sim}
+\end{figure}
+
+\begin{summarybox}
+\begin{itemize}
+\item 説明変数と同点の決め方が$y$によらず、誤差が無相関で等分散なら、kNN 回帰の分散は$\sigma^2/k$、偏りは近傍の真の値の平均とのずれである。説明変数が互いに異なれば、有効自由度は$n/k$。
+\item 可分な距離空間で、組が独立同分布、$\eta$が連続なら、最近傍則の誤りは$R_{\mathrm{NN}}=\E[2\eta(1-\eta)]$に収束し、$R^*\le R_{\mathrm{NN}}\le2R^*(1-R^*)$。不等式の方は連続性が要らない。
+\item 組が独立同分布の2値分類では、$k\to\infty$、$k/n\to0$と適切な同点の扱いで、$\R^d$の kNN は分布によらず一致する（引用）。速さは滑らかさと次元で決まる。
+\item 等間隔の点で誤差が無相関・等分散なら、$m\in C^2$と対称でリプシッツの核で、内側の偏りは$O(h^2+1/n)$、分散は$O(1/(nh))$。$m''\ne0$なら釣り合いは$h\propto n^{-1/5}$。
+\item 端では、$m'\ne0$なら局所定数の偏りは$h$の次数に落ち、局所1次回帰は$h^2$に保つ（分散は増える）。
+\item 座標が独立同分布で4次モーメントが有限なら、距離の2乗の相対的なばらつきは$d^{-1/2}$で小さくなる。座標が従属なら起きないことがある。
+\end{itemize}
+\end{summarybox}
+
+\noindent\textbf{訳語}：$k$近傍法（$k$-nearest neighbors）、最近傍則（nearest neighbor rule）、核の平滑化（kernel smoothing）、帯域幅（bandwidth）、局所1次回帰（local linear regression）、次元の呪い（curse of dimensionality）、距離の集中（concentration of distances）。
+
+\begin{linkbox}
+\textbf{この冊}：第1章の偏り・分散分解とベイズリスク、第2章の有効自由度を使った。$k$と$h$の選び方は第6章、確率としての出力の評価は第7章、重みを学習する方法は第10章の森である。第9章（予定）のカーネル法の「カーネル」は、内積を与える正定値の関数で、ここの重みの関数とは役割が違う。\textbf{既存のノート}：「経験分布と密度推定」（核密度推定）、「交差検証」。\textbf{文献}：最近傍則の極限は\cite{cover1967}、普遍一致は\cite{stone1977}、速さは\cite{stone1982}、核の回帰は\cite{nadaraya1964,watson1964}、局所1次回帰は\cite{fan1992}、距離の集中は\cite{beyer1999}の主題である。全体は\cite{devroye1996,gyorfi2002,hastie2009}が扱う。この章で加えた文献は書誌のみ確認した（本文は未読）。
+\end{linkbox}
+
+\section{演習}\label{sec:08-ex}
+\begin{enshu}\label{enshu:08-A1}\Nan{A}（目安10分。道具：\cref{def:08-knn}）\quad
+2変数$(x_1,x_2)$で、$x_1$は長さ（単位 m）、$x_2$は重さ（単位 kg）とする。学習用の点は$P_1=(0.1,3)$（ラベル1）、$P_2=(1.2,1)$（0）、$P_3=(0.3,4)$（1）、$P_4=(2.0,0)$（0）、$P_5=(0.2,6)$（0）で、新しい点は$(0,0)$である。ユークリッド距離の最近傍則（$k=1$）と3近傍の多数決を、(1) 単位が m と kg の数値のまま、(2) $x_1$を cm に換算した数値で、それぞれ求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-A2}\Nan{A}（目安10分。道具：\cref{prop:08-df}）\quad
+説明変数$x=0,1,3,7$（$n=4$）で、$y_i=m(x_i)+\varepsilon_i$、$\varepsilon_i$は平均$0$、分散$\sigma^2$で無相関とする。距離$\abs{x_i-x_j}$の2近傍回帰（自分を含む。同じ距離は番号の小さい順）を考える。(1) 当てはめ値$\hat y=Sy$の行列$S$を書け。(2) 有効自由度を求めよ。(3) 同じ$x_i$で応答を取り直したときの予測誤差は、訓練誤差の平均よりどれだけ大きいか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-A3}\Nan{A}（目安10分。道具：\cref{prop:08-cube,thm:08-conc}）\quad
+点は$[0,1]^d$の一様分布に従う。(1) 割合$0.1$の点を含む小さな立方体の辺の長さを$d=1,2,5,10$で求めよ。(2) 座標が独立な一様分布に従う2点の距離の2乗で、標準偏差と平均の比が$0.1$以下になる最小の$d$を求めよ。(3) $n=1000$点、$d=20$で、ある点$x$から各座標の差が$0.25$以下の点が1つでもある確率を上から抑えよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-B1}\Nan{B}（目安30分。道具：\cref{lem:08-support,thm:08-nn}）\quad
+可分な距離空間で$(X,Y),(X_i,Y_i)$が独立同分布、$Y\in\{0,1\}$、$\eta$は連続とする。(1) 3近傍の多数決の誤りの確率が$\E[v+4v^2]$（$v=\eta(X)\{1-\eta(X)\}$）に収束することを示せ。(2) この極限が最近傍則の極限$\E[2v]$以下であることを示し、等号の場合を述べよ。(3) $X$が$[0,1]$の一様分布、$\eta(x)=x$の場合に、ベイズリスク、$k=1$、$k=3$の極限を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-B2}\Nan{B}（目安25分。道具：\cref{eq:08-ll}）\quad
+点$x=0$で、窓の中の3点$x_i=0,\frac14,\frac12$があり、重みは$3:2:1$とする。(1) 局所定数（重みつき平均）と局所1次回帰の重み$\ell_i$を求めよ。(2) $y_i=1+2x_i$のとき、$x=0$での2つの推定値を求めよ。(3) $y_i=x_i^2$のときの2つの推定値の誤差（真の値は$0$）と、誤差が分散$\sigma^2$で無相関なときの2つの推定量の分散を比べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-B3}\Nan{B}（目安30分。道具：\cref{prop:08-box}）\quad
+$(X_i,Y_i)$は独立同分布で、$X_i$は$[0,1]^d$の一様分布、$Y_i=m(X_i)+\varepsilon_i$、$\E[\varepsilon_i\mid X_i]=0$、$\E[\varepsilon_i^2\mid X_i]=\sigma^2>0$とする。点$x$の各座標は$[h_0,1-h_0]$（$0<h_0<\frac12$）にあり、ノルムは各座標の差の絶対値の最大値、$m$は$x$から$h_0$以内で$L$-リプシッツ（$L>0$）とする。$\hat m(x)$は、$x$から$h\le h_0$以内の点の$Y_i$の平均（なければ$0$）である。(1) $\E(\hat m(x)-m(x))^2$の上界を書け。(2) 上界の最初の2項の和を最小にする$h$を求めよ。(3) 上界の次数が$n^{-2/(d+2)}$になることを述べ、定数倍を無視して$n^{-2/(d+2)}=0.01$にするのに必要な$n$を$d=1,2,10$で求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-C1}\Nan{C}（目安60分。道具：\cref{lem:08-support,thm:08-nn}）\quad
+可分な距離空間で、$(X,Y),(X_1,Y_1),\dots,(X_n,Y_n)$は独立同分布、$Y\in\{1,\dots,M\}$（$M\ge2$）、$\eta_c(x)=\Prob(Y=c\mid X=x)$はすべて連続とする。最も近い点（同点は番号の小さい方）のクラスを答える最近傍則について、次を示せ。
+\begin{enumerate}[label=(\arabic*),leftmargin=*]
+\item 誤りの確率は$R_{\mathrm{NN}}=\E\bigl[1-\sum_c\eta_c(X)^2\bigr]$に収束する。
+\item $R^*=\E[1-\max_c\eta_c(X)]$について、$R^*\le R_{\mathrm{NN}}\le R^*\bigl(2-\frac M{M-1}R^*\bigr)$。
+\item 左の等号と右の等号が成り立つ条件をそれぞれ述べよ。$M=2$の場合が\cref{thm:08-bound}になることを確かめよ。
+\end{enumerate}
+\end{enshu}

@@ -166,7 +166,7 @@ m1, ms = nlocmin(one), nlocmin(seg)
 print("区間(a, pi-a)の局所最小点: 1回", m1, " 区間分け(L=20)", ms)
 ok((m1, ms) == (49, 4), "shooting counts")
 
-# 誤差模型の例題
+# 誤差モデルの例題
 yv = np.array([40, 30, 12.5, 6.25])
 w = 2.0 ** -np.arange(1, 5)
 Aa = yv @ w / (w @ w)
@@ -269,7 +269,8 @@ w = np.exp(-.5 * np.arange(3))
 yy = np.array([10.2, 5.8, 3.9])
 Ah = w @ yy / (w @ w)
 rr = yy - Ah * w
-assert abs(Ah - 10.08) < .005 and abs(rr @ rr - .149) < .001 and abs(rr @ rr / 3 - .0497) < .0002 and abs(rr @ rr / 2 - .0746) < .0003
+assert abs(Ah - 10.08) < .005 and abs(rr @ rr - .150) < .0005 and abs(rr @ rr / 3 - .0499) < .00005 and abs(rr @ rr / 2 - .0748) < .00005
+assert abs(rr[1] + .314) < .0005
 x = 10 * np.exp(-.5 * np.array([1., 2.]))
 Xg = -np.array([1, 2]) * x
 rg = np.array([6.0, 3.7]) - x
@@ -319,3 +320,28 @@ Jg = np.array([g(e) for e in np.eye(3)]).T
 assert abs(abs(np.linalg.det(Jg)) - 1) < 1e-12
 assert np.allclose(oral(t, 1, .2, 10), oral(t, *np.exp(g(np.log([1, .2, 10])))))
 print("check_ch04: additional 2 passed")
+
+# 演習4.3：平均を中央値と読んだときの割合
+assert abs(1 - 10 / (10 * np.exp(.25)) - .221) < .001 and abs(np.exp(.25) - 1 - .284) < .001
+# 平均に当てはめる注意：2A -> 0、X0=2 の生成行列と、速度式の解を合わせた c
+c = .7
+Q = np.array([[0, 0, 0], [0, 0, 0], [c, 0, -c]])  # 状態 0,1,2。2 -> 0 が率 (c/2)*2*1 = c
+for tt in (.01, 1 / c, 3 / c):
+    pt = expm(Q * tt)[2]
+    m_t = pt @ np.arange(3)
+    assert np.isclose(m_t, 2 * np.exp(-c * tt))
+    assert np.isclose(-c * (pt @ (np.arange(3) * (np.arange(3) - 1))), -2 * c * np.exp(-c * tt))
+    ch = (np.exp(c * tt) - 1) / (2 * tt)
+    assert np.isclose(2 / (1 + 2 * ch * tt), m_t)
+assert abs((np.e - 1) / 2 - .86) < .005 and abs((np.exp(3) - 1) / 6 - 3.2) < .05
+# 尤度を変えない変換：重みの比は事前密度の比の事後平均で、データによる
+ratios = []
+for yv_ in (0.5, 2.0):
+    post = lambda q: np.exp(-(abs(q) - yv_) ** 2 / 2 - (q - 1) ** 2 / 2)
+    lhs = quad(post, -np.inf, 0)[0] / quad(post, 0, np.inf)[0]
+    base_ = lambda q: np.exp(-(q - yv_) ** 2 / 2 - (q - 1) ** 2 / 2)
+    rhs = quad(lambda q: np.exp(-2 * q) * base_(q), 0, np.inf)[0] / quad(base_, 0, np.inf)[0]
+    assert np.isclose(lhs, rhs)
+    ratios.append(lhs)
+assert abs(ratios[0] - ratios[1]) > .01
+print("check_ch04: additional 3 passed")
