@@ -67,7 +67,8 @@ def zstar(R, i0=0.0, w=None):
 z = zstar(2.5)
 chk("z 0.8926", abs(z - 0.8926447) < 1e-6)
 chk("z design i0=1e-6", round(zstar(2.5, 1e-6), 4) == 0.8926)
-chk("table interp", abs((-0.11 + math.exp(-2.225)) - (-0.0019)) < 1e-4 and abs(-0.1 + math.exp(-2.25) - 0.0054) < 1e-4)
+chk("table interp", round(0.1353 * 0.7985, 4) == 0.1080 and abs(-0.11 + 0.1080 - (-0.0020)) < 1e-12
+    and abs(-0.1 + math.exp(-2.25) - 0.0054) < 1e-4 and round(0.89 + 0.01 * 0.0020 / 0.0074, 4) == 0.8927)
 chk("imax 0.233", abs(1 - (1 + math.log(2.5 * (1 - 1e-6))) / 2.5 - 0.233) < 1e-3)
 chk("peak r", abs(1 - 0.4 - 0.2335 - 0.367) < 1e-3)
 
@@ -260,6 +261,65 @@ for R in [2.5, 0.8, 1.0]:
     vals = [bisect(lambda z: z - 1 + (1 - i0) * math.exp(-R * z), 0, 1) for i0 in [1e-2, 1e-4, 1e-8]]
     chk("limit mono", vals[0] > vals[1] > vals[2])
     chk("limit val", abs(vals[2] - (zstar(R) if R > 1 else 0)) < 2e-3)
+
+# 例題4.6: 付表の値で挟む
+fa = lambda z: 0.55 * (1 - math.exp(-2.5 * z)) - z
+fp = lambda z: 0.4 * (1 - math.exp(-2.5 * z)) + 0.6 * (1 - math.exp(-0.625 * z)) - z
+chk("vaccine bracket", fa(0.24) > 0 > fa(0.28) and fp(0.32) > 0 > fp(0.36))
+chk("vaccine roots", round(bisect(fa, 0.1, 0.9), 3) == 0.270 and round(bisect(fp, 0.1, 0.9), 3) == 0.354)
+
+# 演習4.A4
+sA, iA = rk4(lambda v: np.array([0.02 - 0.5 * v[0] * v[1] - 0.02 * v[0], 0.5 * v[0] * v[1] - 0.2 * v[1]]), [0.9, 0.1], 0.1, 20000)[-1]
+chk("A4", abs(sA - 0.4) < 1e-6 and abs(iA - 0.06) < 1e-6)
+
+
+# 演習4.B4(2) の挟み込み
+q = bisect(lambda x: math.exp(-2 * (1 - x)) - x, 0.0, 0.5)
+chk("B4 bracket", 0.200 < q < 0.204)
+
+
+# 演習4.D1: beta(i)=beta0/(1+kappa i)
+def d1_curve(s, R, k):
+    a = k / R
+    if k == 0:
+        return 1 - s + math.log(s) / R
+    if abs(a - 1) < 1e-12:
+        return -s * math.log(s) - (1 - s) / R
+    return (1 / (1 - a) + 1 / k) * s ** a - s / (1 - a) - 1 / k
+
+
+def d1_run(R, k, s0, i0, gam=0.2):
+    def f(v):
+        inf = R * gam * v[0] * v[1] / (1 + k * v[1])
+        return np.array([-inf, inf - gam * v[1]])
+    y = rk4(f, [s0, i0], 0.1, 20000)
+    return y[-1, 0], y[:, 1].max()
+
+
+R = 2.5
+prev = (1.0, 1.0)
+for k, sref in [(0, 0.107209), (2.5, None), (5, 0.249958), (20, 0.350146)]:
+    s0, i0 = 0.999, 0.001
+    a = k / R
+    sinf, peak = d1_run(R, k, s0, i0)
+    u = np.linspace(sinf, s0, 200001)
+    g = (1 + k - k * u) / (R * u ** (1 + a))
+    integ = float(np.sum((g[1:] + g[:-1]) / 2 * np.diff(u)))
+    chk(f"D1 final {k}", abs((1 - sinf) * sinf ** (-a) - (1 - s0 - i0) * s0 ** (-a) - integ) < 1e-5 * max(1, integ))
+    if sref:
+        chk(f"D1 sinf {k}", abs(sinf - sref) < 2e-6)
+    z = 1 - bisect(lambda s: d1_curve(s, R, k), 1e-12, 1 / R)
+    lim, _ = d1_run(R, k, 1 - 1e-7, 1e-7)
+    chk(f"D1 limit curve {k}", abs((1 - lim) - z) < 1e-4 and z > 1 - 1 / R)
+    print(" D1 kappa", k, "z=", round(z, 4), "peak", round(peak, 4))
+    chk(f"D1 monotone {k}", z < prev[0] + 1e-12 and peak < prev[1])
+    prev = (z, peak)
+for k in (1e2, 1e4):
+    z = 1 - bisect(lambda s: d1_curve(s, R, k), 0.05, 1 / R)
+    print(" D1 large kappa", k, z)
+chk("D1 kappa inf", abs(z - 0.6) < 2e-3)
+for zz in (0.1, 0.5, 0.9, 0.99):
+    chk(f"D1 phi {zz}", -math.log(1 - zz) / zz < 1 / (1 - zz))
 
 print("checks done; failures:", len(fails))
 sys.exit(1 if fails else 0)

@@ -52,11 +52,12 @@ def main():
     ax1.set_rmax(2.6)
     ax1.set_rticks([1.0, 2.0])
     ax1.set_rlabel_position(45)
-    ax1.set_title(r"$|\bm{E}|/E_0$（同じ距離 $R$）", fontsize=9.5, pad=12)
-    ax1.legend(loc="upper left", bbox_to_anchor=(-0.22, 1.08), fontsize=7.5, frameon=False)
-    ax1.annotate("", xy=(0, 2.45), xytext=(0, 1.6),
+    ax1.set_title(r"$|\mathbf{E}|/E_0$（同じ距離 $R$）", fontsize=9.5, pad=18)
+    ax1.legend(loc="upper left", bbox_to_anchor=(-0.48, 1.12), fontsize=7.5, frameon=False)
+    ax1.annotate("", xy=(0, 2.48), xytext=(0, 1.55),
                  arrowprops=dict(arrowstyle="-|>", color="#2E6B30", lw=1.5))
-    ax1.text(0.18, 2.15, r"$\bm{v}$", color="#2E6B30", fontsize=8.5)
+    ax1.text(0.16, 2.08, r"$\mathbf{v}$", color="#2E6B30", fontsize=8.5,
+             bbox=dict(facecolor="white", edgecolor="none", pad=0.8, alpha=0.85))
 
     # 右：等速電荷（β=0.85）の現在の位置から出る電気力線
     ax2 = fig.add_subplot(122)
@@ -72,9 +73,10 @@ def main():
                      xytext=((rm - 0.18) * np.cos(a), (rm - 0.18) * np.sin(a)),
                      arrowprops=dict(arrowstyle="-|>", color="#1F4E79", lw=1.0))
     ax2.plot([0.0], [0.0], "o", color="#A12A2A", ms=6, zorder=5)
-    ax2.annotate("", xy=(0.75, 0.0), xytext=(0.08, 0.0),
-                 arrowprops=dict(arrowstyle="-|>", color="#2E6B30", lw=1.8))
-    ax2.text(0.45, 0.12, r"$\bm{v}$", color="#2E6B30", fontsize=9)
+    ax2.annotate("", xy=(0.72, 0.0), xytext=(0.08, 0.0),
+                 arrowprops=dict(arrowstyle="-|>", color="#2E6B30", lw=1.8), zorder=6)
+    ax2.text(0.78, 0.0, r"$\mathbf{v}$", color="#2E6B30", fontsize=9, va="center", ha="left",
+             bbox=dict(facecolor="white", edgecolor="none", pad=1.0, alpha=0.9), zorder=7)
     ax2.set_xlim(-1.5, 1.5)
     ax2.set_ylim(-1.35, 1.35)
     ax2.set_aspect("equal")
@@ -83,7 +85,7 @@ def main():
     ax2.set_title(rf"電気力線（$\beta={BETA_RAY:.2f}$、{N_RAYS}本）", fontsize=9.5, pad=8)
     ax2.grid(True, linestyle=":", alpha=0.4)
 
-    fig.tight_layout()
+    fig.subplots_adjust(left=0.14, right=0.96, bottom=0.14, top=0.76, wspace=0.38)
     out = FIGS / "ch14_moving_charge.pdf"
     fig.savefig(out)
     plt.close()

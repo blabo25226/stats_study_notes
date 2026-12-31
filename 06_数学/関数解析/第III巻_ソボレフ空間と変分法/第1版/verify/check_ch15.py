@@ -166,5 +166,11 @@ vals = [np.exp(k_ / 2) * quad(lambda t: np.exp(t) * bump_int(t), -1, 1)[0] for k
 sn = [(1 + (k_ + 1) ** 2) ** 3 * np.exp(-k_ / 2) for k_ in (40, 80, 160)]
 check("e^x counterexample", vals[0] < vals[1] < vals[2] and sn[0] > sn[1] > sn[2] and sn[2] < 1e-18)
 
+# --- 例題：|u(0)| <= C ||u||_{H^1} の最小の C = ||delta||_{H^{-1}} ---
+C2 = quad(lambda s: 1 / (1 + s * s), -np.inf, np.inf)[0] / (2 * PI)
+n2 = 2 * quad(lambda x: 2 * np.exp(-2 * x), 0, np.inf)[0]
+check("||delta||_{H^-1}^2 = 1/2", close(C2, 0.5))
+check("equality for e^{-|x|}", close(n2, 2.0) and close(1.0, np.sqrt(C2 * n2)))
+
 print(f"{len(FAIL)} failures")
 sys.exit(1 if FAIL else 0)

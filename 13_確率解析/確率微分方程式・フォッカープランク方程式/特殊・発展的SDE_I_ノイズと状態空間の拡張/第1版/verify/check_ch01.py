@@ -172,4 +172,23 @@ ff0 = sp.exp(-(xx + sp.Rational(1, 2)) ** 2 / 2 - yy ** 2)
 g0 = -(ff0.diff(xx) * a_[0, 1] + ff0.diff(yy) * a_[1, 1])
 assert abs(line(pp * g0) / 2 - (-line(ff0 * (pp * (-a_[0, 1])).diff(xx)) / 2)) < 1e-8
 
+# 定理1.7の後の例: 確率を保つが Af(0)=f'(0)-c f(0)
+cc = 1.7
+lam_ = lambda y: cc * float(chi(np.array((2 * y) ** 2)))
+bump = lambda x: float((1 + x) * chi(np.array((x / 4) ** 2)))  # f(0)=1, f'(0)=1
+for tt_ in [1e-2, 1e-3]:
+    Lam = lambda s: quad(lam_, 0, s)[0]
+    Pf = np.exp(-Lam(tt_)) * bump(tt_) + quad(lambda s: lam_(s) * np.exp(-Lam(s)) * bump(1 / s + tt_ - s), 1e-12, tt_)[0]
+    assert abs((Pf - bump(0.0)) / tt_ - (1 - cc)) < 3 * tt_ * (1 + cc) ** 2
+
+# 演習A1(5): K(s,t)=s/N+c e^{-(t-s)}(1-e^{-2s})/2 はマルコフの条件をみたさない
+for N in [2, 5, 100]:
+    c_ = 1 - 1 / N
+    KN = lambda s, t: s / N + c_ / 2 * np.exp(-(t - s)) * (1 - np.exp(-2 * s))
+    for s_, t_ in [(0.3, 1.0), (1.0, 2.0)]:
+        quadv = quad(lambda r: c_ * np.exp(-(s_ - r)) * np.exp(-(t_ - r)), 0, s_)[0] + s_ / N
+        assert abs(KN(s_, t_) - quadv) < 1e-10
+        assert abs(s_ * KN(t_, t_) - t_ * KN(s_, t_)) > 1e-4
+        assert abs((s_ * KN(t_, t_) - t_ * KN(s_, t_)) - c_ * np.exp(-t_) * (s_ * np.sinh(t_) - t_ * np.sinh(s_))) < 1e-10
+
 print("check_ch01: OK")

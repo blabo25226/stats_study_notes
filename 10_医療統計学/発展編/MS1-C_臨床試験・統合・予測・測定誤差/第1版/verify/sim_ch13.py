@@ -3,7 +3,8 @@
 実行の前に固定したもの
   シード: 20261301。SeedSequence から流れを6本作り、(A)に3本、(B)に3本を使う。
   (A) 両側5%、等間隔5回、境界は定数 2.413（ポコック型として本文が使う値）。
-      理論値は、同じ境界の再帰積分（check_ch13.py と同じ台形則、格子 3001）。
+      理論値は、同じ境界の再帰積分（check_ch13.py の求積。最初の実行では台形則を使い、
+      切り取りの誤差があった。合否の基準は変えていない）。
       各流れ 20000 本。合併 60000 本。
   (B) 2段階の最尤推定量の偏り。t1=1/2、境界 c=1.8、vartheta=2。
       理論値は (1/t1-1)*sqrt(t1)*phi((c-vartheta*t1)/sqrt(t1))。
@@ -11,7 +12,10 @@
   合否: |平均-理論値| <= z*SE かつ 分解能。
       (A) の比較は1個なので z は両側 0.005 の正規点。分解能 SE<=0.02*|理論値|。
       (B) も比較は1個。分解能 SE<=0.02*|理論値|。
-      2つを同時に見る判定はしない。それぞれ別に判定する。
+      2つは別々に判定する（z はどちらも約2.81）。品質基準の数え方で2個の比較と
+      みると z は約3.02 で、上の基準より緩い。基準は実行前のものを変えない。
+      SE は、(A) は棄却の指示変数、(B) は推定値-vartheta の標本標準偏差を
+      sqrt(合併本数) で割る。
   失敗条件: 非有限の値が出た反復が1本でもあれば不合格。件数を報告する。
   仮定を外した設定: 重みの悪い平均の相関を、同じ流れとは別にシード 20261301 で
       20000 本推定し、Cov と Var の差が標準誤差の5倍を超えることを見る。
@@ -23,6 +27,7 @@ import pathlib
 import sys
 
 import numpy as np
+import scipy
 from scipy.stats import norm
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -62,10 +67,10 @@ def simulate_bias(rng, reps, t1=0.5, c=1.8, vartheta=2.0):
 
 
 def main():
-    print("python", sys.version.split()[0], "numpy", np.__version__)
+    print("python", sys.version.split()[0], "numpy", np.__version__, "scipy", scipy.__version__)
     ss = np.random.SeedSequence(SEED)
     streams = ss.spawn(6)
-    theory_a = float(naive(5, 2.413, n=3001))
+    theory_a = float(naive(5, 2.413))
     print("theory_A", theory_a)
 
     hats = []
@@ -107,14 +112,18 @@ def main():
     th2 = (2 * x[:, 0] + x[:, 1] + x[:, 2] + x[:, 3]) / 5
     cov = float(np.mean((th1 - th1.mean()) * (th2 - th2.mean())) * len(th1) / (len(th1) - 1))
     var = float(th2.var(ddof=1))
-    print("inefficient cov", cov, "var", var, "diff", cov - var)
+    # 対応のある積 Y(X-Y)（中心化後）の平均が Cov-Var。その標準誤差で差を見る。
+    c1, c2 = th1 - th1.mean(), th2 - th2.mean()
+    d = c2 * (c1 - c2)
+    se_d = float(d.std(ddof=1) / math.sqrt(len(d)))
+    print("inefficient cov", cov, "var", var, "diff", cov - var, "se", se_d, "ratio", (cov - var) / se_d)
 
     out = {
         "theory_A": theory_a,
         "A": {"mean": m_a, "se": se_a, "fail": fails_a, "pass": ok_a},
         "theory_B": theory_b,
         "B": {"mean": m_b, "se": se_b, "fail": fails_b, "pass": ok_b},
-        "inefficient": {"cov": cov, "var": var},
+        "inefficient": {"cov": cov, "var": var, "diff_se": se_d},
     }
     path = pathlib.Path(__file__).resolve().parent / "sim_ch13_result.json"
     path.write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")

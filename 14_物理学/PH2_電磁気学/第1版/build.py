@@ -15,13 +15,14 @@ PARTS = WORK / "parts"
 OUT = WORK.parent / "電磁気学.tex"
 BUILD = WORK.parent / "build_out"  # lualatex は非ASCIIの出力先を扱えないため
 
-CHAPTERS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15]  # 書けた章の番号を足していく（飛ばした章の番号は各章の先頭の \setcounter で合わせる）
+CHAPTERS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]  # 全15章
 
 ORDER = [
     "00_preamble.tex",
     "01_front.tex",
     # 各章の直後に、その章の演習の解答を置く
     *[name for i in CHAPTERS for name in (f"ch{i:02d}.tex", f"ch{i:02d}_ans.tex")],
+    "appA.tex",
     "99_bib.tex",
 ]
 
