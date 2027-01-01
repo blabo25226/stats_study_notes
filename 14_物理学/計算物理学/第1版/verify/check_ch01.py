@@ -70,6 +70,11 @@ x = 1e-8
 ok((1 - math.cos(x)) / x ** 2 == 0.0, "素直な式は 0（この環境の libm）")
 close(2 * (math.sin(x / 2) / x) ** 2, 0.5, 1e-12)
 close(x * x / 2, 5e-17, 0.01)
+# 1 に丸まる境界は u/2（1 - cos x は x^2/2 で評価。次の項は x^4/24 で無視できる）
+ok(Fraction(x) ** 2 / 2 <= Fraction(u) / 2 and math.cos(x) == 1.0, "u/2 以下なら 1")
+y = Fraction(1.2e-8) ** 2 / 2
+ok(Fraction(u) / 2 < y < Fraction(u) and math.cos(1.2e-8) != 1.0, "u/2 と u の間は 1 にならない")
+close(u / 2, 5.6e-17, 0.01)
 
 
 # ---------- 条件数 ----------
@@ -347,6 +352,16 @@ for kf, dk, sign, want, val in ((np.ones_like, np.zeros_like, -1, 2, None),
     ok(abs(math.log2(e[-2] / e[-1]) - want) < 0.05, f"kの例 {e}")
     if val:
         close(e[-1], val, 0.05)
+        ok(all(0.13 < v < 0.14 for v in e), f"誤差は 0.13〜0.14 で止まる {e}")
+
+# B3 の負の対照（対角 2.01 は c = 0.01 n^2 を足すのと同じ）: 誤差は 1 に近づき、次数は負
+bad = []
+for n in (16, 32, 64, 128, 256):
+    x, U = solve(n, lambda x: math.pi ** 2 * np.sin(math.pi * x), c=0.01 * n ** 2)
+    ok(np.max(np.abs(U)) <= math.pi ** 2 / (0.01 * n ** 2), "U の上界")
+    bad.append(np.max(np.abs(U - np.sin(math.pi * x))))
+ok(all(a < b < 1 for a, b in zip(bad, bad[1:])) and bad[-1] > 0.98, f"B3 {bad}")
+ok(math.log2(bad[-2] / bad[-1]) < 0, "B3 次数は負")
 
 # ---------- 注意の節と演習 ----------
 ok((math.cos(1e-3) - math.cos(-1e-3)) / 1e-3 == 0, "x=0 では分母の誤りが見えない")
@@ -363,7 +378,7 @@ for x in (10.0, 1e4):
 w_ = np.array([3.0, 2, 7, 1, 5, 4, 5, 1, 7, 2, 3])
 ok(abs(np.dot(w_, np.sin(2 * math.pi * np.arange(11) / 10))) < 1e-13, "B3 対称な重み")
 for n in (10, 20, 40):
-    ok(trap(lambda t: t * t, n) - Fraction(1, 3) == Fraction(1, 6 * n * n), "B3 誤差 h^2/6")
+    ok(trap(lambda t: (1 + t) ** 2, n) - Fraction(7, 3) == Fraction(1, 6 * n * n), "B3 誤差 h^2/6")
 
 # ---------- 数値実験の節に載せた値（sim_ch01.py と同じ量を別に計算） ----------
 hs = 10.0 ** (-np.arange(20, 341) / 20)
