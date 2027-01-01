@@ -5,9 +5,9 @@ tags:
   - 積分観測
   - ヘルマンダーの条件
   - 二次変分
-source: AI作成（Grok 4.7）
+source: AI作成（第4章: Grok 4.7、続きの執筆と点検は Claude Sonnet 5.6（別枠））
 created: 2027-01-01
-updated: 2027-01-01
+updated: 2027-01-02
 ---
 
 # 特殊・発展的SDE II 方程式構造の拡張（PR7-II）の案内

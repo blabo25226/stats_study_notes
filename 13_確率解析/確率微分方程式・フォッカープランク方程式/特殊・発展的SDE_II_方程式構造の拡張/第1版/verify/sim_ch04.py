@@ -14,6 +14,13 @@
 負の対照：「1歩のオイラー・丸山法の Var Y が Δ^3/3 に合う」。
   同じ z と分解能で不合格になるはずである。
 失敗条件：厳密標本が不合格、または負の対照が合格してしまうこと。
+
+標本の作り方の変更（初回の実行後。合否の基準、シード、反復数、Δ は変えていない）：
+  初回は理論の共分散をもつ正規乱数を直接作っていたため、理論を理論と比べていた。
+  いまは [0,Δ] を M=256 に分けてブラウン運動の道を作り、積分を台形則で求める。
+  台形則による Var Y の系統誤差は -Δ^3/(12 M^2)（相対 4e-6）で、無視できる。
+  X=W、h(x)=x では積分項を残した近似は厳密な1刻みと一致するので、
+  近似標本は別の乱数列で同じ方法により作る。
 """
 from __future__ import annotations
 
@@ -32,6 +39,14 @@ N = 20000
 DELTA = 0.25
 Z = 2.94
 R = 0.02
+M = 256
+
+
+def paths(rng):
+    dw = rng.normal(0.0, math.sqrt(DELTA / M), size=(N, M))
+    w = np.cumsum(dw, axis=1)
+    y = (DELTA / M) * (w.sum(axis=1) - 0.5 * w[:, -1])
+    return np.column_stack([w[:, -1], y])
 
 THEORY = {
     "varx": DELTA,
@@ -65,16 +80,13 @@ def judge(name: str, hat: float, truth: float, se: float) -> bool:
 def main() -> int:
     print("python", sys.version.split()[0], "numpy", np.__version__)
     rng = np.random.default_rng(SEED)
-    # 厳密：(X,Y) を理論共分散のガウスから直接作る
-    cov = np.array([[THEORY["varx"], THEORY["cov"]], [THEORY["cov"], THEORY["vary"]]])
-    exact = rng.multivariate_normal([0.0, 0.0], cov, size=N)
+    exact = paths(rng)
     # オイラー：X=√Δ Z, Y=0
     z = rng.normal(size=N)
     euler_x = math.sqrt(DELTA) * z
     euler_y = np.zeros(N)
-    # 近似：X=W では厳密と同じ法則。独立な流れで作り直す
     rng2 = np.random.default_rng(np.random.SeedSequence(SEED).spawn(1)[0])
-    approx = rng2.multivariate_normal([0.0, 0.0], cov, size=N)
+    approx = paths(rng2)
 
     ok = True
     for label, sample in (("exact", exact), ("approx", approx)):

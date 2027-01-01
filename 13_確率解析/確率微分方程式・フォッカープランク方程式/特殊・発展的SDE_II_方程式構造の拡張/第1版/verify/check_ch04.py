@@ -1,85 +1,121 @@
-"""第4章の数値・恒等式・有限の反例を確かめる。不一致なら非0で終わる。"""
-import math
+"""第4章の本文と解答の数値・恒等式・有限の反例を確かめる。不一致なら非0で終わる。"""
 import sys
 
-import numpy as np
+import sympy as sp
+
+x, y, t, s, u, v, D, th, sig = sp.symbols("x y t s u v D theta sigma", real=True)
 
 
-def cov_bm(delta):
-    return np.array([[delta, delta**2 / 2], [delta**2 / 2, delta**3 / 3]], dtype=float)
+def zero(e):
+    assert sp.simplify(e) == 0, e
 
 
-def ou_q(theta, sigma, delta):
-    phi = math.exp(-theta * delta)
-    qxx = sigma**2 * (1 - phi**2) / (2 * theta)
-    qxj = sigma**2 * (1 - phi) ** 2 / (2 * theta**2)
-    qjj = (sigma**2 / theta**2) * (delta - 2 * (1 - phi) / theta + (1 - phi**2) / (2 * theta))
-    return qxx, qxj, qjj
-
-
-def k_int(s, t):
-    if s > t:
-        s, t = t, s
-    return s * s * (3 * t - s) / 6
+def bracket(U, V):
+    """[U,V] = (∇V)U - (∇U)V（本文の記号の約束）。"""
+    z = sp.Matrix([x, y])
+    return V.jacobian(z) * U - U.jacobian(z) * V
 
 
 def main():
-    # 共分散と行列式
-    for delta in (0.25, 0.5, 1.0):
-        c = cov_bm(delta)
-        det = float(np.linalg.det(c))
-        assert abs(det - delta**4 / 12) < 1e-12, (delta, det)
-        assert np.all(np.linalg.eigvalsh(c) > 0)
+    # 1刻みの共分散（伊藤の公式で ∫W ds = ∫(Δ-u) dW）
+    c = sp.Matrix([
+        [sp.integrate(1, (u, 0, D)), sp.integrate(D - u, (u, 0, D))],
+        [sp.integrate(D - u, (u, 0, D)), sp.integrate((D - u) ** 2, (u, 0, D))],
+    ])
+    assert c == sp.Matrix([[D, D**2 / 2], [D**2 / 2, D**3 / 3]])
+    zero(c.det() - D**4 / 12)
+    zero(c[1, 1] - c[0, 1] ** 2 / c[0, 0] - D**3 / 12)
+    a1 = c.subs(D, sp.Rational(1, 4))
+    assert a1 == sp.Matrix([[sp.Rational(1, 4), sp.Rational(1, 32)],
+                            [sp.Rational(1, 32), sp.Rational(1, 192)]])
+    assert a1.det() == sp.Rational(1, 3072)
 
-    # 条件つき分散 Var(Y|X) = Δ^3/12
-    delta = 0.25
-    c = cov_bm(delta)
-    cond = c[1, 1] - c[0, 1] ** 2 / c[0, 0]
-    assert abs(cond - delta**3 / 12) < 1e-12
+    # OU の Q（積分の形と閉じた式、Δ→0 の先頭項、B1 の不等式の被積分関数）
+    e = sp.exp(-th * s)
+    qxx = sig**2 * sp.integrate(e**2, (s, 0, D), conds="none")
+    qxj = sig**2 * sp.integrate(e * (1 - e) / th, (s, 0, D), conds="none")
+    qjj = sig**2 * sp.integrate(((1 - e) / th) ** 2, (s, 0, D), conds="none")
+    phi = sp.exp(-th * D)
+    zero(qxx - sig**2 * (1 - phi**2) / (2 * th))
+    zero(qxj - sig**2 * (1 - phi) ** 2 / (2 * th**2))
+    zero(qjj - sig**2 / th**2 * (D - 2 * (1 - phi) / th + (1 - phi**2) / (2 * th)))
+    for q, lead in ((qxx, D), (qxj, D**2 / 2), (qjj, D**3 / 3)):
+        ser = sp.series(q, D, 0, 5).removeO()
+        low = sp.expand(ser).coeff(D, sp.degree(lead, D))
+        zero(low - sig**2 * sp.LC(lead, D))
+        for d in (0.5, 0.05):
+            assert float(q.subs({D: d, th: 1, sig: 1})) < float(lead.subs(D, d))
 
-    # OU の Δ→0
-    theta, sigma = 1.0, 1.0
-    for delta in (0.2, 0.05, 0.01):
-        qxx, qxj, qjj = ou_q(theta, sigma, delta)
-        assert abs(qxx / (sigma**2 * delta) - 1) < 2 * theta * delta
-        assert abs(qxj / (sigma**2 * delta**2 / 2) - 1) < 3 * theta * delta
-        assert abs(qjj / (sigma**2 * delta**3 / 3) - 1) < 4 * theta * delta
-        # 展開の先頭項：Δ=0.01 では相対誤差は小さい
-    qxx, qxj, qjj = ou_q(1.0, 1.0, 0.01)
-    assert abs(qjj / (0.01**3 / 3) - 1) < 0.05
+    # 括弧積（一般の b, σ, h）
+    b, sg, h = (sp.Function(n)(x) for n in ("b", "sg", "h"))
+    V1 = sp.Matrix([sg, 0])
+    V0 = sp.Matrix([b - sg * sg.diff(x) / 2, h])
+    U1 = bracket(V1, V0)
+    zero(U1[1] - sg * h.diff(x))
+    U = U1
+    Dh = sg * h.diff(x)
+    for k in range(2, 5):
+        U = bracket(V1, U)
+        Dh = sg * Dh.diff(x)
+        zero(U[1] - Dh)
+        # 最高階の係数は σ^k、ほかは低い階の導関数だけ
+        rest = sp.expand(Dh - sg**k * h.diff(x, k))
+        assert not rest.has(h.diff(x, k))
+    zero(bracket(V1, U1)[1] - sg * (sg.diff(x) * h.diff(x) + sg * h.diff(x, 2)))
 
-    # 括弧積: h=x, h=x^2
-    # [V1,V0]_y = σ h'
-    assert abs(1.0 * 1.0 - 1.0) < 1e-15
-    # h=x^2, x=0: 1段は 0、2段は σ^2 h'' = 2
-    assert abs(2 * 0.0) < 1e-15
-    assert abs(1.0**2 * 2.0 - 2.0) < 1e-15
+    # C2 と B2: h=x^3 は原点で3段目、h=x^2 は2段目
+    for f, first in ((x**3, 3), (x**2, 2)):
+        vals = [f.diff(x, k).subs(x, 0) for k in range(1, 4)]
+        assert next(k for k, val in enumerate(vals, 1) if val != 0) == first
+
+    # 反例: h≡1 では y 成分がすべて 0
+    assert all(sp.diff(1, x, k) == 0 for k in (1, 2, 3))
 
     # ガウス・マルコフ条件の破れ
-    s, t, u = 1.0, 2.0, 3.0
-    left = k_int(s, u) * k_int(t, t)
-    right = k_int(s, t) * k_int(t, u)
-    assert abs(left - 32 / 9) < 1e-12
-    assert abs(right - 35 / 9) < 1e-12
-    assert abs(left - right) > 0.3
+    inner = sp.integrate(v, (v, 0, u)) + sp.integrate(u, (v, u, t))
+    K = sp.integrate(inner, (u, 0, s))
+    zero(K - s**2 * (3 * t - s) / 6)
+    k = lambda a, c_: K.subs({s: a, t: c_}, simultaneous=True)
+    assert k(1, 3) * k(2, 2) == sp.Rational(32, 9)
+    assert k(1, 2) * k(2, 3) == sp.Rational(35, 9)
 
-    # オイラー法: Y の分散は 0、真の分散は Δ^3/3 > 0
-    assert cov_bm(0.25)[1, 1] > 0
+    # C2: Var ∫W^3
+    m = 9 * u**2 * v + 6 * u**3
+    zero(2 * sp.integrate(sp.integrate(m, (u, 0, v)), (v, 0, t)) - sp.Rational(9, 5) * t**5)
+    W1, Z = sp.symbols("W1 Z")
+    poly = sp.Poly(sp.expand(W1**3 * (W1 + Z) ** 3), W1, Z)
+    dfact = lambda n: 0 if n % 2 else sp.factorial2(n - 1) if n else 1
+    mom = sum(cf * dfact(i) * u ** sp.Rational(i, 2) * dfact(j) * (v - u) ** sp.Rational(j, 2)
+              for (i, j), cf in poly.terms())
+    zero(mom - m)
 
-    # 演習 A1
-    c = cov_bm(0.25)
-    assert abs(c[0, 0] - 0.25) < 1e-15
-    assert abs(c[0, 1] - 1 / 32) < 1e-15
-    assert abs(c[1, 1] - 1 / 192) < 1e-15
-    assert abs(np.linalg.det(c) - 1 / 3072) < 1e-15
+    # A2
+    f = x**2 + y
+    Lf = -x * f.diff(x) + f.diff(x, 2) / 2 + x * f.diff(y)
+    zero(Lf - (-2 * x**2 + 1 + x))
 
-    # 演習 A2: Lf = -2x^2 + 1 + x at (x,y)=(1,0) -> -2+1+1=0
-    x = 1.0
-    lf = -2 * x * x + 1 + x
-    assert abs(lf - 0.0) < 1e-15
+    # C1: チェビシェフ
+    var, a = sp.Rational(1, 16), sp.Rational(1, 2)
+    assert 1 - 2 * var / a**2 == sp.Rational(1, 2)
 
-    # チェビシェフ: t=1/4, a=1, Var=1/4, P(|W|>=1) <= 1/4
-    assert 0.25 / 1.0 <= 0.25 + 1e-15
+    # 反例（σ=0）: X_s=s, h=max(x-1,0) → Y_2=1/2
+    assert sp.integrate(s - 1, (s, 1, 2)) == sp.Rational(1, 2)
+
+    # 命題（滑らかな密度）: L* の定数 σ の形
+    p = sp.Function("p")(t, x, y)
+    bb, hh = sp.Function("b")(x), sp.Function("h")(x)
+    lstar = sig**2 / 2 * p.diff(x, 2) - (bb * p).diff(x) - (hh * p).diff(y)
+    P = sig**2 / 2 * p.diff(x, 2) - p.diff(t) - bb * p.diff(x) - hh * p.diff(y) - bb.diff(x) * p
+    zero(lstar - p.diff(t) - P)
+
+    # 応用: 隣り合う平均の差の分散 2σ²Δ/3（重みは三角形）
+    var_diff = (sp.integrate((u / D) ** 2, (u, 0, D))
+                + sp.integrate((1 - u / D) ** 2, (u, 0, D)))
+    zero(var_diff - sp.Rational(2, 3) * D)
+
+    # レポーターの分解 δ があっても [V1,V0]_y = σh'
+    d = sp.symbols("delta")
+    zero(bracket(V1, sp.Matrix([b, h - d * y]))[1] - sg * h.diff(x))
 
     print("check_ch04: all asserts passed")
     return 0
