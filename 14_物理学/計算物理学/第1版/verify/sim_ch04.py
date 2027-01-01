@@ -195,6 +195,12 @@ half = long_run(vv_steps, 1200, 300)
 hr = abs(vv[2][299]) / abs(half[2][-1])
 check("i-d h^2", 3.5 <= hr <= 4.5, f"ratio={hr:.3f}")
 
+# 追加（合否に入れない。独立検証の指摘を受けて後から加えた）：設計の 10^4 周まで延ばす
+for nm, gen, per in (("vv", vv_steps, 600), ("comp", comp_steps, 200), ("rk4", rk4_steps, 150)):
+    r = long_run(gen, per, 10000)
+    print(f"  extra 10^4 {nm}: Emax={r[0].max():.3e} last300={r[0][-300:].max():.3e} Lmax={r[1].max():.2e} "
+          f"angle={math.degrees(r[2][-1]):.1f}", flush=True)
+
 # (ii-a) 次数
 
 
@@ -260,6 +266,9 @@ while True:
     if e > bins[j]:
         bins[j] = e
 ratio = bins[-300:].max() / bins[:300].max()
+# 本文の説明に使う参考値（合否に入れない）：初めのうちの可変刻みと固定刻みの誤差
+print("  k-orbit max (variable / fixed vv):",
+      [(k_, float(f"{bins[:k_].max():.2e}"), float(f"{vv[0][:k_].max():.2e}")) for k_ in (1, 10, 100, 180)])
 check("iii variable step drift", ratio > 3,
       f"h0={h0:.5f} steps/2pi={steps / N:.1f} first={bins[:300].max():.3e} last={bins[-300:].max():.3e} ratio={ratio:.2f}")
 
@@ -373,6 +382,8 @@ for gen, nm, mk, col in ((se_steps, "シンプレクティック・オイラー�
     ax.loglog([2 * math.pi / n for n in Ns], es, mk + "-", color=col, ms=4, label=nm)
     print("h-error", nm, ["%.3e" % e for e in es], "slopes", ["%.2f" % math.log2(es[i] / es[i + 1]) for i in range(4)])
 ax.set_xlabel("刻み $h$")
+ax.set_xticks([2e-3, 5e-3, 1e-2, 2e-2, 3e-2], ["0.002", "0.005", "0.01", "0.02", "0.03"])
+ax.xaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
 ax.set_ylabel("10周の $|H-H_0|/|H_0|$ の最大")
 ax.legend(frameon=False, fontsize=7.5)
 save(fig, "ch04_h.pdf")

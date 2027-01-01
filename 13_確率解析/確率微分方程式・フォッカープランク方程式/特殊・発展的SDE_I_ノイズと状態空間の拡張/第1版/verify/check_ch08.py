@@ -203,3 +203,34 @@ A = amat(0.0, 1.0, cs, gs)[1:, 1:]
 val = quad(lambda t: kT * expm(A * t)[0, 0], 0, 60, limit=400)[0]
 ok("diffusion", close(val, kT / np.sum(cs / gs), 1e-6))
 print(f"all {len(done)} checks passed (final)")
+
+# 演習 A4: X = 2Y1 + Y2 の定常分散と予測の係数
+Y_S = solve_continuous_lyapunov(np.diag([-1.0, -3.0]), -np.ones((2, 2)))
+w = np.array([2.0, 1.0])
+ok("A4 var", close(w @ Y_S @ w, 19 / 6) and close(quad(lambda u: (2 * np.exp(-u) + np.exp(-3 * u)) ** 2, 0, np.inf)[0], 19 / 6))
+
+# 演習 B4: 自由粒子と白色雑音。定常分散と拡散係数（C の時間積分）
+for mm, c, gam, gn in [(1.3, 2.0, 0.7, 1.1), (0.6, 0.5, 2.5, 1.8)]:
+    A = np.array([[0.0, 1 / mm], [-c, -gam]])
+    S = solve_continuous_lyapunov(A, -np.diag([gn**2 / mm**2, 0]))
+    ok("B4 var", close(S[0, 0], gn**2 * (c + mm * gam**2) / (2 * mm**2 * gam * c)))
+    D = (np.linalg.solve(-A, S))[0, 0]
+    ok("B4 diffusion", close(D, gn**2 / (2 * (c / gam) ** 2)))
+    # (3): g^2 = 2 zeta kB T (zeta = c / gam) を代入した E v^2 と拡散係数
+    zeta, kT = c / gam, 1.4
+    S3 = solve_continuous_lyapunov(A, -np.diag([2 * zeta * kT / mm**2, 0]))
+    ok("B4 (3) var", close(S3[0, 0], kT / mm * (1 + c / (mm * gam**2))) and S3[0, 0] > kT / mm)
+    ok("B4 (3) diffusion", close(np.linalg.solve(-A, S3)[0, 0], kT / zeta))
+
+# 演習 C2: 速度の摩擦 a と z の雑音 h。条件をみたすと等分配、外すとみたさない
+for _ in range(30):
+    k, mm, c, gam, a, kT = rng.uniform(0.2, 3, 6)
+    A = np.array([[0.0, 1, 0], [-k / mm, -a / mm, 1 / mm], [0, -c, -gam]])
+    ok("C2 stable", max(np.linalg.eigvals(A).real) < 0)
+    ok("C2 char", close(np.poly(A), [1, gam + a / mm, (a * gam + c + k) / mm, gam * k / mm]))
+    for tg, th in [(1, 1), (1.5, 1), (1, 0.5)]:
+        Q = np.diag([0, tg * 2 * a * kT / mm**2, th * 2 * gam * c * kT])
+        S = solve_continuous_lyapunov(A, -Q)
+        boltz = close([S[0, 1], mm * S[1, 1] / (k * S[0, 0]), mm * S[1, 1]], [0, 1, kT])
+        ok("C2 iff", boltz == (tg == 1 and th == 1))
+print(f"all {len(done)} checks passed (exercises added)")

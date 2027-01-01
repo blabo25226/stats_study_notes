@@ -281,5 +281,108 @@ for n in (10, 100):
     L = 2 * np.eye(n) - np.eye(n, k=1) - np.eye(n, k=-1)
     ok(math.sqrt(np.linalg.eigvalsh(L).max()) < 2, "wave frequency")
 
+# ---- 独立検証の指摘への追加の確認 ----
+# 滑らかさを外した反例（演習 C2）：3段合成の次数は 3
+bad = lambda z, h: z + h + h ** 3 + h * abs(h) ** 3
+for h in (0.02, 0.005):
+    z = 0.0
+    for g in (g1, g2, g1):
+        z = bad(z, g * h)
+    ok(abs((z - h) / h ** 4 - (2 * g1 ** 4 - g2 ** 4)) < 1e-3, "nonsmooth composition")
+ok(abs(bad(bad(0.3, 0.2), -0.2) - 0.3) < 1e-14 and round(2 * g1 ** 4 - g2 ** 4, 3) == -1.733, "nonsmooth symmetric")
+a5 = 1 / (4 - 4 ** (1 / 3))
+b5 = 1 - 4 * a5
+ok(abs(4 * a5 ** 3 + b5 ** 3) < 1e-12 and round(a5, 4) == 0.4145 and round(b5, 4) == -0.6580, "C2 five stage")
+
+
+def heun(z, h):
+    f = lambda y: np.array([y[1], -math.sin(y[0])])
+    k1 = f(z)
+    return z + h / 2 * (k1 + f(z + h * k1))
+
+
+es = []
+for n in (160, 320):
+    z = z0
+    for _ in range(n):
+        for g in (g1, g2, g1):
+            z = heun(z, g / n)
+    es.append(np.linalg.norm(z - ref))
+print("composition heun", round(math.log2(es[0] / es[1]), 3))
+ok(abs(math.log2(es[0] / es[1]) - 3) < 0.1, "composition heun order 3")
+
+# 陰的中点法と台形則（振り子、不動点反復）
+fp = lambda y: np.array([y[1], -math.sin(y[0])])
+
+
+def implicit(update, z, h):
+    w = z.copy()
+    for _ in range(60):
+        w = update(z, w, h)
+    return w
+
+
+mid = lambda z, h: implicit(lambda z, w, h: z + h * fp((z + w) / 2), z, h)
+trap = lambda z, h: implicit(lambda z, w, h: z + h / 2 * (fp(z) + fp(w)), z, h)
+h = 0.3
+ok(defect(lambda z: mid(z, h), z0) < 1e-6 and close(mid(mid(z0, h), -h), z0, 1e-12), "midpoint symplectic, symmetric")
+zt = trap(z0, h)
+dt = np.linalg.det(jac(lambda z: trap(z, h), z0))
+ok(abs(dt - (1 + h * h * math.cos(z0[0]) / 4) / (1 + h * h * math.cos(zt[0]) / 4)) < 1e-7 and abs(dt - 1) > 1e-3, "trapezoid det")
+E = lambda z: z + h / 2 * fp(z)
+ok(close(mid(E(z0), h), E(trap(z0, h)), 1e-12), "midpoint trapezoid conjugacy")
+
+# 演習 B4、A4
+D = lambda z, h: np.array([z[0] + h * z[1], z[1]])
+ok(close(seA(seB(z0, 0.15), 0.15), D(np.array([D(z0, 0.15)[0], D(z0, 0.15)[1] + 0.3 * F(D(z0, 0.15)[0])]), 0.15), 1e-14), "B4 position verlet")
+ok(close(seB(seA(z0, 0.15), 0.15), vv(z0, 0.3), 1e-14), "B4 velocity verlet")
+ok(close(seB(seA(z0, -0.3), 0.3), z0, 1e-14), "B4 adjoint")
+hs_ = sp.symbols("h")
+eA, eB = sp.Matrix([[1, hs_], [0, 1]]), sp.Matrix([[1, 0], [-hs_, 1]])
+eA2 = sp.Matrix([[1, hs_ / 2], [0, 1]])
+st = sp.expand(eA2 * eB * eA2)
+ok(st == sp.Matrix([[1 - hs_ ** 2 / 2, hs_ - hs_ ** 3 / 4], [-hs_, 1 - hs_ ** 2 / 2]]) and sp.expand(st.det()) == 1, "A4")
+
+# 演習 C3：摩擦を半分ずつ入れた速度ベレ法の固有値
+for th_ in (0.3, 1.0, 1.9, 1.999, 2.0, 2.2, 3.0):
+    for e_ in (0.05, 0.5, 0.99):
+        G_ = np.diag([1, e_])
+        V_ = np.array([[1 - th_ ** 2 / 2, th_], [-th_ * (1 - th_ ** 2 / 4), 1 - th_ ** 2 / 2]])
+        M_ = G_ @ V_ @ G_
+        ok((max(abs(np.linalg.eigvals(M_))) < 1 - 1e-12) == (th_ < 2) and abs(np.linalg.det(M_) - e_ ** 2) < 1e-10, "C3")
+
+# 演習 D1：両端に対称な可変刻みの可逆性（ケプラー）
+def kvv(z, h):
+    q, p = z[:2], z[2:]
+    p = p - h / 2 * q / np.linalg.norm(q) ** 3
+    q = q + h * p
+    return np.array([*q, *(p - h / 2 * q / np.linalg.norm(q) ** 3)])
+
+
+def kvar(z, h0_=0.01):
+    r0_ = np.linalg.norm(z[:2]) ** 1.5
+    s = h0_ * r0_
+    for _ in range(60):
+        s = h0_ * (r0_ + np.linalg.norm(kvv(z, s)[:2]) ** 1.5) / 2
+    return kvv(z, s)
+
+
+flip = np.array([1.0, 1, -1, -1])
+zk = np.array([0.5, 0.2, -0.4, 1.5])
+ok(close(flip * kvar(flip * kvar(zk)), zk, 1e-12), "D1 reversible")
+
+# ずらしの図の4つの図形の面積
+def shoelace(P):
+    x, y = np.array(P).T
+    return abs(x @ np.roll(y, -1) - y @ np.roll(x, -1)) / 2
+
+
+sq = [(0.6, 0.6), (1.4, 0.6), (1.4, 1.4), (0.6, 1.4)]
+s1 = [(q, p - 0.35 * q) for q, p in sq]
+s2 = [(q + 0.8 * p, p) for q, p in s1]
+s3 = [(q, p - 0.35 * q) for q, p in s2]
+ok(all(abs(shoelace(s) - 0.64) < 1e-12 for s in (sq, s1, s2, s3)), "shear figure area")
+ok(close(s3, [(0.912, 0.0708), (1.488, -0.4108), (2.128, 0.1652), (1.552, 0.6468)], 1e-12), "shear figure points")
+
 print("python", platform.python_version(), "numpy", np.__version__, "scipy", scipy.__version__, "sympy", sp.__version__)
 print("passed", N_OK)
