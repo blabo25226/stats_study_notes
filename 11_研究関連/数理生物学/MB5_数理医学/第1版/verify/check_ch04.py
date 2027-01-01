@@ -381,8 +381,15 @@ def check_review_points() -> None:
     # 例題4.1(3): t=60^- は4回目の投与の直前で、投与は3回（t=0,20,40）
     doses = sum(1 for k in range(10) if k * 20.0 < 60.0)
     assert doses == 3
-    n60 = 1e9 * math.exp(0.02 * 60.0 - 0.5 * 2.0 * doses)
-    assert abs(math.log(n60 / (1e9 * math.exp(-1.8)))) < 1e-12
+    # 幅の狭いパルス（面積 d=2）で y=log N の微分方程式 y'=r-kappa*c を t=60 の直前まで数値積分する
+    w, y60 = 1e-3, math.log(1e9)
+    for k in range(3):
+        t0 = 20.0 * k
+        for a, b, c in ((t0, t0 + w, 2.0 / w), (t0 + w, t0 + 20.0, 0.0)):
+            seg = solve_ivp(lambda t, y, c=c: [0.02 - 0.5 * c], (a, b), [y60],
+                            method="DOP853", rtol=1e-12, atol=1e-12)
+            y60 = seg.y[0, -1]
+    assert abs(y60 - math.log(1e9 * math.exp(-1.8))) < 1e-9
 
     K, Ns = 1e10, 5e9
 
