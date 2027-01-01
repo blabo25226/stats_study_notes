@@ -377,11 +377,66 @@ def check_competition_and_counterexamples() -> None:
     print("check_competition_and_counterexamples: PASS")
 
 
+def check_review_points() -> None:
+    # 例題4.1(3): t=60^- は4回目の投与の直前で、投与は3回（t=0,20,40）
+    doses = sum(1 for k in range(10) if k * 20.0 < 60.0)
+    assert doses == 3
+    n60 = 1e9 * math.exp(0.02 * 60.0 - 0.5 * 2.0 * doses)
+    assert abs(math.log(n60 / (1e9 * math.exp(-1.8)))) < 1e-12
+
+    K, Ns = 1e10, 5e9
+
+    def rhs(t, y, c, rs, rr):
+        f = 1.0 - (y[0] + y[1]) / K
+        return [rs * y[0] * f - c * y[0], rr * y[1] * f]
+
+    # 実験(ii): MTD の総数が N* を越える時刻（約218.88日）
+    def ev(t, y, *args):
+        return y[0] + y[1] - Ns
+
+    ev.direction = 1
+    sol = solve_ivp(rhs, (0.0, 260.0), [0.99 * Ns, 0.01 * Ns], args=(0.10, 0.04, 0.025),
+                    method="DOP853", rtol=1e-12, atol=1e-6, events=ev, dense_output=True)
+    cross = [t for t in sol.t_events[0] if t > 1.0][0]
+    assert 218.875 < cross < 218.89
+    assert 1.0e6 < float(sum(sol.sol(218.9))) - Ns < 1.12e6
+
+    # 定理4.9の後の例: 治療した側の総数が無治療より多くなる
+    te = np.linspace(0.0, 54.0, 55)
+    tot = []
+    for c in (0.0, 0.02):
+        y = solve_ivp(rhs, (0.0, 54.0), [4.9e9, 1e8], args=(c, 0.01, 0.2),
+                      method="DOP853", rtol=1e-11, atol=1e-6, t_eval=te).y
+        tot.append(y[0, -1] + y[1, -1])
+    assert 1.85e8 < tot[1] - tot[0] < 1.95e8
+
+    # 系4.10の極限: T_fail > T_MTD(N*)
+    for rR, R0, N_star in [(0.025, 5e7, 5e9), (0.02, 4e9, 5e9), (0.1, 1e3, 9.9e9)]:
+        t_fail = math.log(N_star / R0) / (rR * (1.0 - N_star / K))
+        t_mtd = math.log(N_star * (K - R0) / (R0 * (K - N_star))) / rR
+        assert t_fail > t_mtd
+
+    # 演習4.7(2): 旧条件 kappa c_max > r_S(1-N*/K) だけでは R_cap<R0 になりうる
+    q = (0.021 / 0.5 - 0.04) / 0.02
+    assert 0.021 > 0.04 * 0.5 and q / (1.0 + q) * Ns < 0.4 * K
+    assert 0.021 < (0.04 + 0.02 * 0.4 * K / (Ns - 0.4 * K)) * 0.5
+
+    # 演習4.8(3): 対数殺傷でも底は d1=D の早い一括投与が最も深い
+    y0, D, rho = math.log(0.1), 10.0, 0.05
+    for s2 in np.linspace(0.5, 19.5, 39):
+        for d1 in np.linspace(0.0, D, 41)[:-1]:
+            low = min(y0 - d1, (y0 - d1) * math.exp(-rho * s2) - (D - d1))
+            assert low > y0 - D
+
+    print("check_review_points: PASS")
+
+
 def main() -> None:
     check_log_kill()
     check_gompertz_log_kill()
     check_norton_simon()
     check_competition_and_counterexamples()
+    check_review_points()
     print("ALL CHECKS PASSED")
 
 

@@ -1,0 +1,475 @@
+\chapter{Attention と Transformer の構造}\label{ch:06}
+
+\begin{goalbox}\footnotesize
+\begin{enumerate}[nosep,leftmargin=*]
+\item 自己 Attention を行列の型を含めて書き、ガウス核のナダラヤ・ワトソン推定の重みと一致する条件と、違う点を言える。
+\item softmax のヤコビ行列、作用素ノルムの上界$1/2$、温度の極限を証明できる。
+\item 位置符号もマスクもない自己 Attention が置換同変で、平均プーリングの後は語順に不変になることを証明できる。
+\item 正弦波の位置符号の回転の性質と内積、単射になる十分条件を示せる。
+\item 因果マスクで出力の第$i$行が第$1$〜$i$行の入力だけで決まることを、層を重ねた場合も含めて示せる。
+\item 出力が重みを決めない場合と、出力が値の凸包に入ることを示し、重みを説明とみなすことの限界を言える。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad ML2 \cref{ch:01}（全結合網）、\cref{ch:03}（バッチ正規化）、\cref{ch:05}（同変性。\cref{thm:05-equiv,prop:05-keep,prop:05-blind}）。ML1 第2章（Ridge 回帰）と第8章（ナダラヤ・ワトソン推定）。M1 第8章（対称行列の対角化）。
+
+\noindent\textbf{最初の問い}\quad 「犬が人をかんだ」と「人が犬をかんだ」は、同じ単語の集まりで意味が違う。単語の並びを入力とする網が、どの単語がどの単語を「見る」かをデータから決められるようにしたい。この仕組み（\emphx{注意機構}、Attention）は、統計で知っている何にあたるのか。そして、その仕組みだけでは語順が区別できないというのは本当か。
+
+出発点はカーネル平滑化である。$5$個の点$(x_i,y_i)$があり、新しい点$x$での値を、$x$に近い点ほど重くした$y_i$の平均で推定する。これがナダラヤ・ワトソン推定である（ML1 第8章）。\cref{fig:06-nw}のように、問い合わせる点$x$を動かすと、重みが移る。Attention も「問い合わせに応じて重みを配り、値を平均する」操作である。違うのは、何を近いとみなすかをデータから学習する点である。
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[font=\scriptsize]
+\begin{axis}[name=L,width=68mm,height=38mm,ymin=0,ymax=0.75,xmin=-0.6,xmax=4.6,ybar,bar width=7pt,
+  xtick={0,1,2,3,4},ytick={0,0.3,0.6},title={問い合わせ$x=1$での重み$w_i$},xlabel={$x_i$}]
+\addplot[fill=bkblue!60] coordinates {(0,0.1656) (1,0.6640) (2,0.1656) (3,0.0026) (4,0.0000)};
+\end{axis}
+\begin{axis}[at={(L.right of south east)},anchor=left of south west,width=68mm,height=38mm,ymin=0,ymax=0.75,xmin=-0.6,xmax=4.6,ybar,bar width=7pt,
+  xtick={0,1,2,3,4},ytick={0,0.3,0.6},title={問い合わせ$x=3$での重み$w_i$},xlabel={$x_i$}]
+\addplot[fill=bkred!60] coordinates {(0,0.0000) (1,0.0026) (2,0.1656) (3,0.6640) (4,0.1656)};
+\end{axis}
+\end{tikzpicture}
+\caption{$x_i=0,1,2,3,4$、$y_i=1,3,2,4,3$（説明用の値）、ガウス核で帯域幅$h=0.6$の重み（小数第$4$位まで、数値で求めた）。推定値$\sum_iw_iy_i$は$x=1$で約$2.50$、$x=3$で約$3.34$。}\label{fig:06-nw}
+\end{figure}
+
+\begin{center}\begin{minipage}{\linewidth}\centering\footnotesize\renewcommand{\arraystretch}{1.05}
+\captionof{table}{この章で扱う主張の区分}\label{tab:06-status}
+\begin{tabular}{L{60mm}L{46mm}L{38mm}}
+\toprule
+証明されていること & 経験則 & 未解決・扱わないこと \\
+\midrule
+ナダラヤ・ワトソンとの一致の条件。softmax の性質。置換同変性と因果性。位置符号の性質。重みが出力で決まらない場合。 & Transformer は言語などの系列に有効なことが多い。残差結合と正規化は深い積み重ねの訓練を助ける。 & 学習した重みが何を表すかの一般論。予測の誤差の保証。学習する位置符号と相対位置（ML3、予定）。 \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\begin{center}\begin{minipage}{\linewidth}\centering\footnotesize\renewcommand{\arraystretch}{1.05}
+\captionof{table}{この章の記号}\label{tab:06-symbols}
+\begin{tabular}{L{40mm}L{110mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$n$、$d$ & 系列の長さ、$1$つの要素を表すベクトルの次元 \\
+$X\in\R^{n\times d}$、$x_i$ & 系列。第$i$行$x_i\transp$が第$i$要素（$x_i\in\R^d$） \\
+$W_Q,W_K\in\R^{d\times d_k}$、$W_V\in\R^{d\times d_v}$ & 問い合わせ（query）、鍵（key）、値（value）への線形写像（学習する母数） \\
+$q_i,k_j,v_j$ & $q_i=W_Q\transp x_i$、$k_j=W_K\transp x_j$、$v_j=W_V\transp x_j$ \\
+$Z=(z_{ij})$、$A=(a_{ij})$ & スコア行列と重み行列。\textbf{行$i$が問い合わせ、列$j$が鍵}。\cref{thm:05-equiv}の線形写像$A$とは別 \\
+$\mathrm{softmax}$、$\tau$ & \cref{def:06-softmax}。$\tau>0$は温度（\cref{ch:03}のバッチ正規化の$\tau$とは別） \\
+$P$、$\pi$ & 置換行列と対応する並べ替え。$(PX)$の第$i$行は$X$の第$\pi(i)$行 \\
+$h$、$K_h$、$w_i$ & 帯域幅、核、ナダラヤ・ワトソンの重み（$h$は\cref{ch:05}の隠れ状態とは別） \\
+$\mathrm{PE}(t)$、$\omega_k$、$m$、$R(s)$ & 位置符号、周波数、周波数の個数（\cref{ch:01}の幅とは別）、回転行列 \\
+$\ind$、$\norm\cdot$ & 成分がすべて$1$のベクトル。ベクトルはユークリッドノルム、行列は作用素ノルム \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\noindent\textbf{証明なしに使う事実}\quad
+\begin{enumerate}[label=(K\arabic*),leftmargin=*,nosep]
+\item （M1 定理8.11）実対称行列は直交行列で対角化できる。したがって半正定値の対称行列$J$では$\norm J=\max_{\norm u=1}u\transp Ju$で、$u\transp Ju=0$なら$Ju=0$。
+\item 有限次元では、$d+2$個以上の$\R^{d+1}$のベクトルは$1$次従属である。
+\item （ML1 定理8.15）内側の点でのナダラヤ・ワトソン推定の偏りと分散の上界。
+\item （\cref{prop:05-keep}）シフト同変な写像の合成と大域プーリング。
+\end{enumerate}
+
+\section{重み付き平均としての定義}\label{sec:06-def}
+
+単語の意味は周りの単語で変わる。そこで、第$i$単語の新しい表現を、系列のすべての単語の値ベクトルの加重平均にする。重みは「第$i$単語の問い合わせ」と「第$j$単語の鍵」の内積が大きいほど大きくする。内積は負にもなるので、指数関数で正にしてから和が$1$になるように割る。
+
+\begin{teigi}[softmax]\label{def:06-softmax}
+$z\in\R^n$に対し$\mathrm{softmax}(z)_i=e^{z_i}/\sum_{l=1}^ne^{z_l}$。成分はすべて正で和は$1$である。行列には\textbf{行ごと}に作用させる。
+\end{teigi}
+
+\begin{teigi}[自己 Attention（$1$ヘッド）]\label{def:06-att}
+$X\in\R^{n\times d}$に対し、スコア行列$Z=XW_QW_K\transp X\transp/\sqrt{d_k}\in\R^{n\times n}$、重み行列$A=\mathrm{softmax}(Z)$を作り、
+\[
+\mathrm{Att}(X)=A\,XW_V\in\R^{n\times d_v}
+\]
+とする。$z_{ij}=q_i\cdot k_j/\sqrt{d_k}$で、出力の第$i$行は$\sum_ja_{ij}v_j\transp$である。
+\end{teigi}
+行列を学習するという意味は、統計の言葉では、予測式の母数$W_Q,W_K,W_V$を尤度や損失から推定することである。例として$n=2$、$d=d_k=d_v=1$、$W_Q=W_K=W_V=1$、$X=(0,1)\transp$なら、$Z=\begin{pmatrix}0&0\\0&1\end{pmatrix}$で、第$1$行の重みは$(\frac12,\frac12)$、第$2$行は$(\frac1{1+e},\frac e{1+e})$。出力は$\mathrm{Att}(X)=(\frac12,\frac e{1+e})\transp$、約$(0.500,0.731)\transp$である。反対に、重みがすべて$\frac1n$の単純平均は、この定義の特別な場合（$W_Q=0$）だが、問い合わせに応じて重みが変わらないので「注意」の働きはない。\cref{fig:06-flow}に計算の流れを示す。
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[>=Latex,font=\scriptsize,node distance=5mm and 7mm,
+  b/.style={draw,rounded corners=1pt,inner sep=3pt,align=center}]
+\node[b] (x) {$X$\\$n\times d$};
+\node[b,right=of x,yshift=10mm] (q) {$Q=XW_Q$\\$n\times d_k$};
+\node[b,right=of x] (k) {$K=XW_K$\\$n\times d_k$};
+\node[b,right=of x,yshift=-10mm] (v) {$V=XW_V$\\$n\times d_v$};
+\node[b,right=of k,yshift=5mm] (z) {$Z=QK\transp/\sqrt{d_k}$\\$n\times n$};
+\node[b,right=of z] (a) {$A=\mathrm{softmax}(Z)$\\$n\times n$（行の和$1$）};
+\node[b,right=of a,yshift=-5mm] (o) {$AV$\\$n\times d_v$};
+\draw[->] (x)--(q.west);\draw[->] (x)--(k);\draw[->] (x)--(v.west);
+\draw[->] (q.east)--(z);\draw[->] (k.east)--(z);\draw[->] (z)--(a);\draw[->] (a)--(o);
+\draw[->] (v.east)-|(o.south);
+\end{tikzpicture}
+\caption{自己 Attention の計算の流れと行列の型（$Q,K,V$はこの図だけの略記）。}\label{fig:06-flow}
+\end{figure}
+
+\section{softmax の基本性質}\label{sec:06-softmax}
+
+重みの性質は、以後のすべての証明の土台になる。とくに「スコアに何を足しても重みが変わらないか」と「スコアを少し動かすと重みはどれだけ動くか」を調べる。
+
+\begin{teiri}[softmax の性質]\label{thm:06-softmax}
+(H1) $z,z'\in\R^n$、$p=\mathrm{softmax}(z)$とする。
+\begin{enumerate}[label=(\alph*),leftmargin=*,nosep]
+\item $\mathrm{softmax}(z')=p$であるための必要十分条件は、ある$c\in\R$で$z'=z+c\ind$となることである。
+\item ヤコビ行列は$J=(\partial p_i/\partial z_j)=\mathrm{diag}(p)-pp\transp$で、対称な半正定値であり、$Ju=0$となるのは$u=c\ind$のときに限る。
+\item $\norm J\le\frac12$。等号は$n=2$かつ$z_1=z_2$のときに限る。
+\item $\norm{\mathrm{softmax}(z)-\mathrm{softmax}(z')}\le\frac12\norm{z-z'}$。
+\item $M=\max_iz_i$、$S=\{i:z_i=M\}$とする。$\tau\to0+$で$\mathrm{softmax}(z/\tau)$は$S$の上の一様分布（$i\in S$で$1/\abs S$、ほかは$0$）に、$\tau\to\infty$で$(1/n)\ind$に収束する。
+\end{enumerate}
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+【方針】$J$の$2$次形式は$u\transp Ju=\sum_ip_iu_i^2-(\sum_ip_iu_i)^2$、つまり「確率$p_i$で値$u_i$をとる確率変数の分散」である。
+
+(a) $z'=z+c\ind$なら分子と分母に同じ$e^c$が掛かる。逆に$\mathrm{softmax}(z')=p$なら、両辺の対数をとって$z_i'-z_i=\log\sum_le^{z_l'}-\log\sum_le^{z_l}$で、右辺は$i$によらない。
+
+(b) 商の微分から$\partial p_i/\partial z_j=p_i\delta_{ij}-p_ip_j$。上の分散の表示は、確率変数$U$を$P(U=u_i)=p_i$（同じ値はまとめる）とした$\Var U$だから$0$以上である。すべての$p_i>0$なので、分散が$0$になるのは$u_i$が$i$によらないとき、そのときに限る。(K1) より$u\transp Ju=0$と$Ju=0$は同値である。
+
+(c) (K1) より$\norm J=\max_{\norm u=1}\Var U$。$\norm u=1$とし、$u_a=\max u_i$、$u_b=\min u_i$、$c=(u_a+u_b)/2$とおくと、
+\[
+\Var U\overset{(\mathrm i)}\le\sum_ip_i(u_i-c)^2\overset{(\mathrm{ii})}\le\frac{(u_a-u_b)^2}4\overset{(\mathrm{iii})}\le\frac{u_a^2+u_b^2}2\overset{(\mathrm{iv})}\le\frac12 .
+\]
+(i) は分散が「定数との差の$2$乗の平均」の最小値だから、(ii) は$\abs{u_i-c}\le(u_a-u_b)/2$だから、(iii) は$(u_a-u_b)^2\le2(u_a^2+u_b^2)$、(iv) は$\norm u=1$からである（$n=1$では$J=0$）。等号が成り立つには、(iv)(iii) から$u_a=-u_b=\pm1/\sqrt2$でほかの成分は$0$、つまり$u=\pm(e_a-e_b)/\sqrt2$（$e_a$は第$a$成分だけ$1$）でなければならない。このとき$c=0$で、(ii) の中央は$\sum_ip_iu_i^2=(p_a+p_b)/2$だから$p_a+p_b=1$が要る。$p_i>0$より$n=2$である。$n=2$では$J=p_1p_2\begin{pmatrix}1&-1\\-1&1\end{pmatrix}$でノルムは$2p_1p_2$、これが$\frac12$になるのは$p_1=p_2$、つまり$z_1=z_2$のときに限る。
+
+(d) $g(t)=\mathrm{softmax}(z+t(z'-z))$は微分でき、$\mathrm{softmax}(z')-\mathrm{softmax}(z)=\int_0^1g'(t)\,dt$。$g'(t)=J(z+t(z'-z))(z'-z)$のノルムは (c) より$\frac12\norm{z'-z}$以下である。
+
+(e) $\mathrm{softmax}(z/\tau)_i=e^{(z_i-M)/\tau}/\sum_le^{(z_l-M)/\tau}$。$\tau\to0+$では、指数は$z_l=M$なら$0$、$z_l<M$なら$-\infty$に向かうので、分母は$\abs S$に、分子は$\ind\{i\in S\}$に収束する。$\tau\to\infty$ではすべての指数が$0$に向かう。
+\end{proof}
+
+\begin{rei}\label{ex:06-jac}
+$p=(\frac12,\frac14,\frac14)$（$z_i=\log p_i$ととればよい）では、$J$の固有値は$0$（固有ベクトル$\ind$）、$\frac38$（$(2,-1,-1)\transp$）、$\frac14$（$(0,1,-1)\transp$）で、$\norm J=\frac38<\frac12$。$z=(1,1,0)$の低温の極限は$(\frac12,\frac12,0)$で、最大が$2$つあるときに$1$点には集まらない。
+\end{rei}
+$n\ge3$では等号はないが、$p$が$(\frac12,\frac12,0,\dots,0)$に近づくと$\norm J$はいくらでも$\frac12$に近づく。また (b) の裏返しとして、$p$が$1$点に集中すると$J\to0$となり、スコアを動かしても重みがほとんど動かない。
+
+\section{ナダラヤ・ワトソン推定との一致と違い}\label{sec:06-nw}
+
+問い合わせ$x\in\R^d$、鍵$x_i\in\R^d$、値$y_i$に対するナダラヤ・ワトソン推定は、$\hat m(x)=\sum_iw_i(x)y_i$、$w_i(x)=K_h(x-x_i)/\sum_jK_h(x-x_j)$である。ガウス核$K_h(t)=\exp\{-\norm t^2/(2h^2)\}$を使う（定数倍は分子と分母で消える）。
+
+\begin{teiri}[ガウス核の重みと softmax]\label{thm:06-nw}
+(H1) $x,x_1,\dots,x_n\in\R^d$、$h>0$で、$w_i(x)$はガウス核の重みとする。
+\begin{enumerate}[label=(\alph*),leftmargin=*,nosep]
+\item $w(x)=\mathrm{softmax}\bigl((-\norm{x-x_i}^2/(2h^2))_i\bigr)$。
+\item $w(x)=\mathrm{softmax}\bigl((x\cdot x_i/h^2)_i\bigr)$（内積のスコアを温度$h^2$で変換）となるための必要十分条件は、(H2) $\norm{x_1}=\dots=\norm{x_n}$。
+\end{enumerate}
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+(a) は定義そのものである。(b) (a) のスコアは
+\[
+-\frac{\norm{x-x_i}^2}{2h^2}=\frac{x\cdot x_i}{h^2}-\frac{\norm x^2+\norm{x_i}^2}{2h^2}.
+\]
+よって$2$つのスコアの差は$-(\norm x^2+\norm{x_i}^2)/(2h^2)$で、\cref{thm:06-softmax}(a) より、重みが等しいのは差が$i$によらないとき、つまり (H2) のときに限る。
+\end{proof}
+
+\begin{hanrei}[(H2) を外す]\label{cex:06-nw}
+$d=1$、$h=1$、$x=1$、$x_1=0$、$x_2=2$。ガウス核の重みは距離が同じなので$(\frac12,\frac12)$。内積のスコアは$(0,2)$で、重みは$(\frac1{1+e^2},\frac{e^2}{1+e^2})$、付表より$e^1=2.7183$を使って$e^2\approx7.389$、約$(0.119,0.881)$である。
+\end{hanrei}
+
+したがって、内積の Attention はノルムがそろった鍵では帯域幅$h$のナダラヤ・ワトソン推定そのもので、温度$h^2$が帯域幅の役目をする。$h\to0$では\cref{thm:06-softmax}(e) より最も近い鍵の値の平均になる。違いは次の点である。ナダラヤ・ワトソンでは、説明変数$x$と鍵$x_i$の近さを固定した距離で測り、値は観測された$y_i$である。Attention では、問い合わせ、鍵、値のどれも学習した行列$W_Q,W_K,W_V$で作る。何を近いとみなすかがデータで決まり、鍵のノルムもそろうとは限らない。
+
+\section{置換同変性}\label{sec:06-equiv}
+
+最初の問いの$2$つの文は、行の並べ替えで移り合う。そこで、入力の行を並べ替えたときに出力がどう変わるかを調べる。置換行列$P$は$P_{ij}=\delta_{\pi(i)j}$で、$(PX)$の第$i$行は$X$の第$\pi(i)$行、$P\transp P=I$、$\ind\transp P=\ind\transp$である。
+
+\begin{hodai}[行ごとの softmax と置換]\label{lem:06-perm}
+$Z\in\R^{n\times n}$と置換行列$P,R$に対し$\mathrm{softmax}(PZR\transp)=P\,\mathrm{softmax}(Z)R\transp$。とくに$\mathrm{softmax}(PZP\transp)=P\,\mathrm{softmax}(Z)P\transp$。\ \Shoumei
+\end{hodai}
+\begin{proof}
+$P,R$の並べ替えを$\pi,\rho$とする。$(PZR\transp)_{ij}=z_{\pi(i)\rho(j)}$。第$i$行の分母$\sum_le^{z_{\pi(i)\rho(l)}}$は、$\rho(l)$が$1,\dots,n$を一巡するので$\sum_le^{z_{\pi(i)l}}$に等しい。よって左辺の$(i,j)$成分は$\mathrm{softmax}(Z)_{\pi(i)\rho(j)}$である。
+\end{proof}
+
+\begin{teigi}[置換同変]\label{def:06-equiv}
+$F:\R^{n\times d}\to\R^{n\times d'}$が、すべての置換行列$P$と$X$で$F(PX)=PF(X)$をみたすとき\emphx{置換同変}、$F(PX)=F(X)$をみたすとき\emphx{置換不変}という（不変は出力がベクトルでもよい）。
+\end{teigi}
+
+\begin{teiri}[自己 Attention の置換同変性]\label{thm:06-equiv}
+次を仮定する。(H1) $W_Q,W_K,W_V$はすべての行に共通の固定した行列である。(H2) 層の入力に行の番号の情報を加えない（位置符号がない）。(H3) マスクをかけない。このとき$\mathrm{Att}$は置換同変である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(H1)(H2) より、入力を$PX$にすると$XW_Q,XW_K,XW_V$はそれぞれ左から$P$を掛けたものになる（$(PX)W=P(XW)$）。したがってスコア行列は$PZP\transp$になる。(H3) より softmax は行の全成分にとるので、\cref{lem:06-perm}から重み行列は$PAP\transp$になる。出力は$PAP\transp\cdot PXW_V=PAXW_V$（$P\transp P=I$）。
+\end{proof}
+
+\begin{hanrei}[(H1) を外す]\label{cex:06-h1}
+値の写像が行の番号で違うとする。$F(X)=D\,\mathrm{Att}(X)$、$D=\mathrm{diag}(1,2)$は、第$i$行の値の行列を$iW_V$にしたのと同じである。\cref{def:06-att}の後の例（$X=(0,1)\transp$）と$P$（$2$行の入れ替え）で、$F(PX)=(\frac e{1+e},1)\transp$だが$PF(X)=(\frac{2e}{1+e},\frac12)\transp$で、等しくない。(H2)(H3) は成り立っている。
+\end{hanrei}
+(H2) を外した例は\cref{sec:06-pe}、(H3) を外した例は\cref{sec:06-mask}で作る。
+
+Transformer は、Attention のほかに次の部品をもつ。\emphx{複数ヘッド}は、別々の重みをもつ$H$個の Attention を横に並べて行列$W_O\in\R^{Hd_v\times d'}$を掛ける：$[\mathrm{Att}_1(X),\dots,\mathrm{Att}_H(X)]W_O$。\emphx{残差結合}は$X\mapsto X+F(X)$。\emphx{層正規化}は各行$x\in\R^d$を、その行の成分の平均$\bar x$と分散$s_x^2$で$\gamma_l(x_l-\bar x)/\sqrt{s_x^2+\varepsilon}+\beta_l$（$\varepsilon>0$）に変える\cite{ba2016}。バッチ正規化（\cref{ch:03}）と違い、ほかの標本やほかの行を使わない。\emphx{位置ごとの全結合層}は、同じ網$g$を各行に適用する。
+
+\begin{meidai}[部品の置換同変性]\label{prop:06-parts}
+(H1) $F_1,\dots,F_H,F,G$は置換同変な写像、(H2) $g$は$1$つの行から$1$つの行への写像で、すべての行に同じ$g$を使う。このとき、次は置換同変である（型が合うとする）。$[F_1(X),\dots,F_H(X)]W_O$、$X+F(X)$、行ごとに$g$を適用する写像、合成$G\circ F$。とくに、層正規化、位置ごとの全結合層と、これらと\cref{thm:06-equiv}の Attention を組み合わせた\emphx{符号化器}の層は置換同変である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(H1) より$[F_1(PX),\dots]W_O=[PF_1(X),\dots]W_O=P[F_1(X),\dots]W_O$、$PX+F(PX)=P(X+F(X))$、$G(F(PX))=G(PF(X))=PG(F(X))$。行ごとの写像$\tilde g$は (H2) より$\tilde g(PX)$の第$i$行が$g(x_{\pi(i)})$で、これは$P\tilde g(X)$の第$i$行である。層正規化と位置ごとの層は (H2) の形である。
+\end{proof}
+(H2) を外して第$1$行に$g_1(x)=x$、第$2$行に$g_2(x)=2x$を使うと、$X=(0,1)\transp$と入れ替え$P$で$\tilde g(PX)=(1,0)\transp\ne P\tilde g(X)=(2,0)\transp$となる。
+
+\noindent\textbf{第5章との関係}\quad 巡回シフトは置換の一つである。\cref{thm:05-equiv}は、シフトだけと可換な\textbf{線形}写像が畳み込みであることを言った。ここではより大きい群（すべての置換）に同変で、しかも$X$について線形でない層を作った。群が大きいほど、並びについて使える情報は少ない。
+
+\begin{kei}[プーリングの後は順序が消える]\label{cor:06-pool}
+(H1) $F$は置換同変とする。このとき行の平均$\frac1n\ind\transp F(X)$と和$\ind\transp F(X)$は置換不変である。とくに、単語$w$をベクトル$e(w)$にする対応が\textbf{位置によらない}とき、位置符号もマスクもない符号化器（\cref{thm:06-equiv}の Attention と\cref{prop:06-parts}の部品）と平均プーリングは、「犬・が・人・を・かんだ」と「人・が・犬・を・かんだ」（説明のための区切り方）に同じ出力を返す。\ \Shoumei
+\end{kei}
+\begin{proof}
+(H1) より$\ind\transp F(PX)=\ind\transp PF(X)=\ind\transp F(X)$。$2$つの文の行列は、第$1$行と第$3$行を入れ替える$P$で$X'=PX$と移り合う（位置によらない$e$を使うため）。仮定した符号化器は\cref{prop:06-parts}より置換同変である。
+\end{proof}
+プーリングをしなくても、「かんだ」の行は$P$で動かないので、その行の出力も$2$つの文で同じである。語順を使う課題では、これは致命的である。
+
+\begin{meidai}[順序の判定の正解率]\label{prop:06-blind}
+(H1) $F$は置換不変で値は$\{0,1\}$。(H2) 有限個の値をとる確率変数の組$(X,Y)$（$Y\in\{0,1\}$）は、$(P_XX,1-Y)$と同じ分布をもつ。ここで$P_X$は$X$に応じて決まる置換行列である。このとき$\Prob(F(X)=Y)=\frac12$。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(H2) より$\Prob(F(X)=Y)=\Prob(F(P_XX)=1-Y)$、(H1) より$F(P_XX)=F(X)$なので$\Prob(F(X)=1-Y)=1-\Prob(F(X)=Y)$。
+\end{proof}
+\cref{prop:05-blind}を、$1$つの固定したシフトから、標本ごとに違う置換へ広げた形である。「記号 a が b より前にあるか」という課題で、a と b の位置を入れ替えても入力の分布が変わらなければ (H2) が成り立つ。学習用の標本を固定すると学習した判定は決まった関数なので、確率は新しい$1$点についてのものと読む。(H1) を外した「先に現れるのがaか」を直接見る判定は正解率$1$で、(H2) を外して$Y\equiv1$にすれば定数の判定$F\equiv1$が正解率$1$になる。
+
+\section{位置符号}\label{sec:06-pe}
+
+順序を区別させるには、行の番号の情報を入力に足す（(H2) を外す）。よく使われるのは\emphx{正弦波の位置符号}\cite{vaswani2017}で、周波数$\omega_1,\dots,\omega_m$を決めて
+\[
+\mathrm{PE}(t)=(\sin\omega_1t,\cos\omega_1t,\dots,\sin\omega_mt,\cos\omega_mt)\transp\in\R^{2m}
+\]
+とし、$d=2m$として第$i$行に$\mathrm{PE}(i-1)$を足す（位置を$0$から数える）。
+
+\begin{teiri}[位置符号の性質]\label{thm:06-pe}
+(H1) $\omega_k\in\R$、$t,t',s\in\R$。
+\begin{enumerate}[label=(\alph*),leftmargin=*,nosep]
+\item $t$によらない直交行列$R(s)$があって$\mathrm{PE}(t+s)=R(s)\,\mathrm{PE}(t)$。
+\item $\mathrm{PE}(t)\cdot\mathrm{PE}(t')=\sum_{k=1}^m\cos\omega_k(t-t')$。とくに$\norm{\mathrm{PE}(t)}^2=m$。
+\item $\mathrm{PE}(t)=\mathrm{PE}(t')$は、すべての$k$で$\omega_k(t-t')\in2\pi\Z$であることと同値。
+\item (H2) ある$k$で$0<\abs{\omega_k}T<2\pi$なら、$\mathrm{PE}$は区間$[0,T]$で単射である。
+\end{enumerate}
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+(a) 加法定理から
+\[
+\begin{pmatrix}\sin\omega(t+s)\\ \cos\omega(t+s)\end{pmatrix}
+=\begin{pmatrix}\cos\omega s&\sin\omega s\\ -\sin\omega s&\cos\omega s\end{pmatrix}
+\begin{pmatrix}\sin\omega t\\ \cos\omega t\end{pmatrix}.
+\]
+右の行列（回転）を$\omega=\omega_k$ごとに対角に並べたものを$R(s)$とすればよい。(b) 第$k$の組の内積は$\sin\omega_kt\sin\omega_kt'+\cos\omega_kt\cos\omega_kt'=\cos\omega_k(t-t')$。(c) 第$k$の組は単位円周上の角$\omega_kt$の点なので、一致は角の差が$2\pi$の整数倍であることと同値である。(d) $t,t'\in[0,T]$で符号が一致すれば、(c) より$\omega_k(t-t')\in2\pi\Z$。(H2) より$\abs{\omega_k(t-t')}\le\abs{\omega_k}T<2\pi$なので$\omega_k(t-t')=0$、$\omega_k\ne0$より$t=t'$。
+\end{proof}
+
+(a) は、位置が$s$ずれることが線形写像で表せるという意味である。(b) から、内積は位置の差だけで決まる。符号のノルムはすべて$\sqrt m$なので、\cref{thm:06-nw}(b) より、符号どうしの内積の softmax は、符号の空間のガウス核の重みと一致する。
+
+(H2) は十分条件であって必要ではない（$\omega=1$だけでも、整数の位置では$2\pi$の無理数性から単射）。周波数が$1$つで$\omega=\pi/2$なら$\mathrm{PE}(0)=\mathrm{PE}(4)$で、位置$0$と$4$は区別できない。ヴァスワニらの周波数$\omega_k=10000^{-2(k-1)/d}$で$d=512$なら、最小の周波数は約$1.04\times10^{-4}$で、(H2) は$T<6$万程度（数値で求めた）で成り立つ。ただし単射であることと、網がその違いを利用できることは別である。学習する位置符号や相対位置の方法は ML3（予定）で扱う。
+
+\begin{hanrei}[位置符号を足すと置換同変でない（\cref{thm:06-equiv}の (H2) を外す）]\label{cex:06-pe}
+$n=d=2$、$m=1$、$\omega=\pi/2$、$W_Q=W_K=W_V=I$、$x_1=(0,0)\transp$、$x_2=(1,-1)\transp$、$F(X)=\mathrm{Att}(X+\mathrm{PE})$とする。$\mathrm{PE}(0)=(0,1)\transp$、$\mathrm{PE}(1)=(1,0)\transp$。行を入れ替えた$PX$では、足した後の$2$行がどちらも$(1,0)$になるので、$F(PX)$の$2$行はともに$(1,0)$である。一方$X$では足した後が$u_1=(0,1)$、$u_2=(2,-1)$で、第$1$行のスコアは$(1,-1)/\sqrt2$だから
+\[
+F(X)_1=a\,u_1+(1-a)u_2=(2-2a,\;2a-1),\quad a=\frac1{1+e^{-\sqrt2}}\approx0.804,
+\]
+約$(0.391,0.609)$で$(1,0)$でない。よって$F(PX)\ne PF(X)$。第$2$行はスコア$(-1,5)/\sqrt2$から$F(X)_2=(2b,1-2b)$、$b=1/(1+e^{-3\sqrt2})\approx0.986$で、行の平均の第$1$成分は$1-a+b\approx1.18\ne1$。平均プーリングの後も$2$つの入力を区別する。
+\end{hanrei}
+位置符号を足せば必ず順序が区別できるわけではない。$W_Q=0$なら重みはすべて$1/n$で、平均プーリングの出力は$\frac1n\sum_i(x_i+\mathrm{PE}(i-1))\transp W_V$となり、$x_i$を並べ替えても変わらない。
+
+\section{因果マスク}\label{sec:06-mask}
+
+文を左から$1$語ずつ予測する網では、第$i$語の表現が後ろの語を見てはならない。そこで$j>i$のスコア$z_{ij}$を$-\infty$にする（\emphx{因果マスク}、causal mask）。softmax は、$-\infty$の項の重みを$0$とした
+\[
+a_{ij}=\frac{e^{z_{ij}}}{\sum_{l\le i}e^{z_{il}}}\ (j\le i),\qquad a_{ij}=0\ (j>i)
+\]
+と定める。この自己 Attention を$\mathrm{Att}_{\mathrm c}$と書く。ここでいう「因果」は時間の順番のことで、因果推論の意味ではない。写像$F$が\emphx{因果的}であるとは、$X,X'$の第$1$〜$i$行が同じなら$F(X),F(X')$の第$1$〜$i$行も同じ（すべての$i$）ことをいう。
+
+\begin{teiri}[因果性]\label{thm:06-causal}
+(H1) $W_Q,W_K,W_V$は固定した行列、(H2) $j>i$をマスクする。このとき$\mathrm{Att}_{\mathrm c}$は因果的である。さらに、因果的な写像の合成、$X+F(X)$、複数ヘッドの結合と$W_O$、行ごとの写像（行の番号ごとに違っていてもよい。層正規化、全結合層、位置符号の加算を含む）も因果的である。したがって、これらだけを重ねた網は何層でも因果的である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+出力の第$i$行は$\sum_{j\le i}a_{ij}v_j\transp$で、$a_{ij}$は$q_i$と$k_l$（$l\le i$）だけの関数である（(H2)）。(H1) より$q_i,k_l,v_l$はそれぞれ$x_i,x_l,x_l$だけで決まる。合成：$X,X'$の第$1$〜$i$行が同じなら$F(X),F(X')$でも同じで、次の$G$を通しても同じ。和と結合は行ごとの演算なので、各$F$の第$1$〜$i$行が同じなら結果も同じ。行ごとの写像は第$j$行の出力が第$j$行の入力だけで決まる。層の数についての帰納法で最後の主張が従う。
+\end{proof}
+出力が微分できる点では、$j>i$について$\partial(\text{第}i\text{行})/\partial x_j=0$である。マスクを外すと$d=1$、$W=1$の$X=(1,x_2)\transp$で第$1$行が$(e+x_2e^{x_2})/(e+e^{x_2})$となり、$x_2$に依存する。また、全行の平均を引く層のように行をまたぐ部品を$1$つ入れると因果性は壊れる。因果的な網では、第$i$行を使って次の要素の条件つき分布$p(x_{i+1}\mid x_1,\dots,x_i)$を定め、その積で系列の尤度を書ける（自己回帰モデル。第9章、予定）。
+
+\begin{hanrei}[(H3) を外す：マスクは同変性を壊す]\label{cex:06-mask}
+$n=2$、$d=1$、$W_Q=W_K=W_V=1$、$X=(0,1)\transp$とする。第$1$行は自分しか見ないので$\mathrm{Att}_{\mathrm c}(X)=(x_1,\,a_{21}x_1+a_{22}x_2)\transp=(0,\frac e{1+e})\transp$。$PX=(1,0)\transp$では、第$2$行のスコアが$(0,0)$なので$\mathrm{Att}_{\mathrm c}(PX)=(1,\frac12)\transp$。$P\,\mathrm{Att}_{\mathrm c}(X)=(\frac e{1+e},0)\transp$と違う。
+\end{hanrei}
+平均をとっても約$0.366$と$0.75$で違う。つまり、\textbf{位置符号がなくても、因果マスクがあれば順序は出力に影響しうる}。
+
+\section{重みは説明になるか}\label{sec:06-weights}
+
+重み$a_{ij}$が大きい入力が、予測の理由だと言いたくなる。しかし、出力は重みそのものではなく加重平均$\sum_ja_{ij}v_j$で決まる。
+
+\begin{teiri}[同じ出力を与える別の重み]\label{thm:06-nonuniq}
+$1$つの問い合わせについて、$v_1,\dots,v_n\in\R^{d_v}$と重み$\alpha$を考える。(H1) $v_j$はアフィン従属、つまり$\lambda\ne0$で$\sum_j\lambda_j=0$、$\sum_j\lambda_jv_j=0$となるものがある。(H2) すべての$\alpha_j>0$、$\sum_j\alpha_j=1$。このとき、$\alpha'\ne\alpha$、$\alpha'_j>0$、$\sum_j\alpha'_j=1$で$\sum_j\alpha'_jv_j=\sum_j\alpha_jv_j$となる$\alpha'$がある。(H1) は$n>d_v+1$なら必ず成り立つ。逆に$v_j$がアフィン独立なら、和が$1$の重みは出力から一意に決まる。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$\alpha'=\alpha+\varepsilon\lambda$、$\varepsilon=\min_j\alpha_j/(2\max_j\abs{\lambda_j})$とする（(H1) より$\lambda\ne0$、(H2) より$\varepsilon>0$）。和は (H1) より$1$のまま、$\alpha'_j\ge\alpha_j-\varepsilon\abs{\lambda_j}\ge\alpha_j/2>0$（(H2)）、値の平均も (H1) より変わらない。$n>d_v+1$なら、$(v_j\transp,1)\transp\in\R^{d_v+1}$は (K2) より$1$次従属で、その係数が$\lambda$になる。逆は、和が$1$の$\alpha,\alpha'$が同じ平均を与えれば$\lambda=\alpha-\alpha'$が$\sum\lambda_j=0$、$\sum\lambda_jv_j=0$をみたすので、アフィン独立なら$\lambda=0$。
+\end{proof}
+(H2) だけを外すと、$v=(0,1,2)$と$\alpha=(1,0,0)$（出力$0$）では、非負で和$1$の重みは$\alpha$に限る（$v_j\ge0$で$v_1$だけが$0$）。softmax の重みは常に内部にあるので (H2) をみたし、$\alpha'=\mathrm{softmax}((\log\alpha'_j)_j)$というスコアも作れる。ただし、そのスコアが同じ$W_V$と別の$W_Q,W_K$で実現できるとは限らない。次の例は実現できる場合である。
+
+\begin{rei}[重み行列を変えても出力が同じ]\label{ex:06-weights}
+$X$の$3$行を$(-1,1),(0,0),(1,1)$、$W_V=(1,0)\transp$、$W_K=(0,1)\transp$、$W_Q=(0,w)\transp$、$d_k=1$とする。値は$(-1,0,1)$、鍵は$(1,0,1)$、問い合わせは$(w,0,w)$である。第$1,3$行の重みは$(e^w,1,e^w)/(2e^w+1)$、第$2$行は一様で、どの$w$でも出力は$3$行とも$0$である。$w=0$なら$(\frac13,\frac13,\frac13)$、$e^w=2$なら$(\frac25,\frac15,\frac25)$と、重みは違う。
+\end{rei}
+
+\begin{meidai}[母数の冗長性]\label{prop:06-redund}
+(a) 任意の正則な$B\in\R^{d_k\times d_k}$について、$(W_Q,W_K)$と$(W_QB,W_KB^{-\top})$は同じ写像$\mathrm{Att}$を定める。(b) 鍵に切片$b\in\R^{d_k}$を加え$k_j=W_K\transp x_j+b$としても、重みと出力は変わらない。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(a) $(W_QB)(W_KB^{-\top})\transp=W_QBB^{-1}W_K\transp=W_QW_K\transp$。(b) $q_i\cdot(k_j+b)=q_i\cdot k_j+q_i\cdot b$で、追加の項は列$j$によらないので\cref{thm:06-softmax}(a) を使う。
+\end{proof}
+問い合わせの側の切片は$c\cdot k_j$が$j$で変わるので、一般に出力を変える。$W_Q,W_K$の成分の値そのものは解釈できない。
+
+\noindent\textbf{どこまでが証明か}\quad 証明したのは、出力だけから重みや行列は一意に定まらない場合がある、ということである。「学習した網が実際に使った重みに意味がない」とまでは言えない。また寄与は$a_{ij}v_j$なので、重みが大きくても$v_j$が小さければ寄与は小さい。実験では、重みを説明とみなせないという主張\cite{jain2019}と、説明の定義しだいだとする反論\cite{wiegreffe2019}がある（どちらも要旨のみ確認）。
+
+出力の届く範囲も、重みが非負で和が$1$であることから決まる。
+
+\begin{teiri}[出力は値の凸包に入る]\label{thm:06-hull}
+(H1) 重み行列は$a_{ij}\ge0$、$\sum_ja_{ij}=1$（softmax とマスクつき softmax）。(H2) $1$ヘッドで、残差結合も全結合層も正規化もない。
+\begin{enumerate}[label=(\alph*),leftmargin=*,nosep]
+\item $AV$の各行は$V$の行（値ベクトル）の凸包に入る。
+\item $L$層を重ねた$X^{(l)}=A^{(l)}X^{(l-1)}W_V^{(l)}$（$X^{(0)}=X$）では、$X^{(L)}=(A^{(L)}\cdots A^{(1)})\,XW$、$W=W_V^{(1)}\cdots W_V^{(L)}$。各行は$XW$の行の凸包に入る。
+\end{enumerate}
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+(a) (H1) より第$i$行$\sum_ja_{ij}v_j\transp$は凸結合である。(b) (H2) より式は行列の積で、帰納法で$X^{(L)}$の形になる。非負で行の和が$1$の行列$A,B$の積は非負で、$AB\ind=A\ind=\ind$。よって積も (H1) をみたし、(a) を使う。
+\end{proof}
+$A^{(l)}$が入力に依存していても、(b) は$X$ごとに成り立つ。入力の値の「外側」の表現は作れない。(H2) を外して残差結合を入れると、$W=1$の$X=(0,1)\transp$で$X+\mathrm{Att}(X)$は約$(0.5,1.731)$となり、区間$[0,1]$を出る。これは残差結合と全結合層の役割の一つである\cite{he2016resnet}。
+
+\section{Transformer の組み立て、尺度、実験}\label{sec:06-arch}
+
+\noindent\textbf{尺度$1/\sqrt{d_k}$}\quad $q,k\in\R^{d_k}$の$2d_k$個の成分が独立で、平均$0$、分散$1$なら、$\E[q\cdot k]=\sum_l\E q_l\,\E k_l=0$、$\Var(q\cdot k)=\sum_{l,l'}\E[q_lq_{l'}]\E[k_lk_{l'}]=\sum_l\E q_l^2\,\E k_l^2=d_k$（$l\ne l'$の項は独立と平均$0$で消える）。$\sqrt{d_k}$で割るとスコアの分散は$1$になり、次元を増やしても重みが$1$点に集中しにくい\cite{vaswani2017}。学習後の$q,k$がこの仮定をみたすとは限らない。
+
+\noindent\textbf{計算量}\quad スコア行列は$n^2$個の成分を持ち、内積$1$個に$d_k$回の掛け算が要る。$AV$も$n^2d_v$回である。系列の長さの$2$乗で増える（ML3 第3・7章、予定）。
+
+\noindent\textbf{符号化器と復号器}\quad 翻訳のような課題では、\cref{fig:06-encdec}のように、入力文を読む\emphx{符号化器}と、出力文を$1$語ずつ作る\emphx{復号器}を組み合わせる\cite{vaswani2017}。復号器は因果マスクつきの自己 Attention と、問い合わせを復号器の行$Y$、鍵と値を符号化器の出力$U$にとる\emphx{交差 Attention}
+\[
+\mathrm{Att}(Y,U)=\mathrm{softmax}(YW_QW_K\transp U\transp/\sqrt{d_k})\,UW_V
+\]
+をもつ。翻訳で「出力の語が入力のどの語を見るか」を重みで決める考えは、Transformer より前のバーダナウらの網にある\cite{bahdanau2015}。カーネル平滑化の重みは、もとはナダラヤとワトソンが独立に提案した推定量のものである\cite{nadaraya1964,watson1964}。
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[>=Latex,font=\scriptsize,
+  b/.style={draw,rounded corners=1pt,inner sep=3pt,align=center,minimum width=33mm}]
+\node[b,fill=bkblue!6] (e1) at (0,0) {入力の行＋位置符号};
+\node[b,fill=bkblue!12] (e2) at (0,1.1) {自己 Attention（マスクなし）};
+\node[b,fill=bkblue!6] (e3) at (0,2.2) {位置ごとの全結合層};
+\node at (0,3) {符号化器（層を重ねる）};
+\node[b,fill=bkred!6] (d1) at (6.2,0) {出力側の行＋位置符号};
+\node[b,fill=bkred!12] (d2) at (6.2,1.1) {自己 Attention（因果マスク）};
+\node[b,fill=bkred!12] (d3) at (6.2,2.2) {交差 Attention};
+\node[b,fill=bkred!6] (d4) at (6.2,3.3) {全結合層 → 次の語の確率};
+\node at (6.2,4.1) {復号器（層を重ねる）};
+\draw[->] (e1)--(e2);\draw[->] (e2)--(e3);
+\draw[->] (d1)--(d2);\draw[->] (d2)--node[right]{問い合わせ}(d3);\draw[->] (d3)--(d4);
+\draw[->] (e3.east)--node[above,sloped]{鍵と値 $U$}(d3.west);
+\end{tikzpicture}
+\caption{符号化器と復号器の形。残差結合と層正規化は省いた。}\label{fig:06-encdec}
+\end{figure}
+
+\noindent\textbf{行がそろっていく現象}\quad スキップ接続（残差結合）も全結合層もない自己 Attention を重ねると、一定の条件の下で出力が階数$1$の行列（すべての行が同じ方向）へ非常に速く近づくという結果がある\cite{dong2021}（要旨のみ確認）。この章では証明も確認もしていない。
+
+\noindent\textbf{数値実験}\quad \texttt{verify/sim\_ch06.py}。学習しない$1$層の自己 Attention（乱数で固定、$d=d_k=d_v=64$）の出力の平均を特徴量にし、最後の線形層だけをリッジ回帰（目的関数は残差平方和$+10^{-3}\norm\beta^2$、切片に罰則なし、ML1 第2章）で解く。語彙は$5$個、長さ$8$。課題 order は「a が b より前か」、課題 contain は「a が含まれるか」（負の対照）。合格の基準と種は実行の前にスクリプトに書いた。基準は、位置符号なしで特徴量が並べ替えで変わらないこと（差$10^{-10}$以下）、order の正解率が位置符号なしで$\frac12$の近く、ありで$0.70$以上、contain がどちらでも$0.90$以上である。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\footnotesize
+\begin{tabular}{ccccccc}
+\toprule
+ & & \multicolumn{2}{c}{order の正解率} & 差（あり$-$なし） & \multicolumn{2}{c}{contain の正解率} \\
+種 & 訓練・試験 & なし & あり & （標準誤差） & なし & あり \\
+\midrule
+$0$ & $4000$ & $0.513$ & $0.764$ & $0.251\ (0.010)$ & $1.000$ & $0.984$ \\
+$1$ & $4000$ & $0.496$ & $\mathbf{0.616}$ & $0.120\ (0.010)$ & $1.000$ & $1.000$ \\
+$2$ & $4000$ & $0.506$ & $0.836$ & $0.331\ (0.010)$ & $1.000$ & $1.000$ \\
+$3$ & $16000$ & $0.497$ & $0.817$ & $0.320\ (0.005)$ & $1.000$ & $1.000$ \\
+$4$ & $16000$ & $0.505$ & $0.850$ & $0.344\ (0.005)$ & $1.000$ & $0.999$ \\
+$5$ & $16000$ & $0.502$ & $0.752$ & $0.250\ (0.005)$ & $1.000$ & $1.000$ \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+最初の実行（種$0$〜$2$）では、種$1$の「ありで$0.70$以上」が\textbf{不合格}だった。そこで、基準を変えずに、新しい種$3$〜$5$と$4$倍の標本で$1$回だけ再実行した（この再実行の手順は最初の結果を見た後に書いた）。再実行はすべての基準を満たしたが、最初の不合格は残る。乱数で固定した重みによって正解率は大きく変わる。位置符号なしでは、正解率は$\frac12$の近くで（\cref{prop:06-blind}のとおり）、特徴量の並べ替えによる差は丸めの大きさ（$10^{-15}$以下）だった。差の標準誤差は同じ試験データでの対応のある差から計算した。
+
+\section{言い過ぎに気をつける}\label{sec:06-warn}
+
+\begin{warnbox}[\textbf{(a)} 「Attention の重みは説明である」]
+出力が重みを一意に決めるには値ベクトルのアフィン独立が要る（\cref{thm:06-nonuniq}）。\cref{ex:06-weights}は、値がアフィン従属なだけで、違う重みと違う$W_Q$が同じ出力を与える例である。
+\end{warnbox}
+\begin{warnbox}[\textbf{(b)} 「Transformer は語順を見ている」]
+位置符号もマスクもない符号化器と平均プーリングは語順を見ない（\cref{cor:06-pool}）。語順を見ると言うには、位置符号か因果マスク（\cref{cex:06-mask}の後）のような、置換同変性を壊す仕組みが要る。仕組みがあっても、順序が必ず区別されるとは限らない（$W_Q=0$の例）。
+\end{warnbox}
+\begin{warnbox}[\textbf{(c)} 「ナダラヤ・ワトソンだから一致性がある」]
+ML1 定理8.15の偏りの上界が$0$に向かうには$h\to0$が要る（分散には$nh\to\infty$）。$h$を固定すると、たとえば$x_i=(i-\frac12)/n$、$y_i=x_i^2+\varepsilon_i$、エパネチニコフの核、$h=\frac14$、$x=\frac12$で、$n\to\infty$の推定値は$\frac14+\frac{h^2}5=0.2625$に向かい、$m(x)=0.25$でない。Attention では、さらに、重みを別の訓練標本で学習し、$n$は標本の大きさでなく$1$つの系列の長さで、温度を$0$に近づける理由もない。
+\end{warnbox}
+\begin{warnbox}[\textbf{(d)} 「温度を下げた極限も滑らか」]
+\cref{thm:06-softmax}の連続性は$\tau>0$の主張である。$\tau\to0$の極限（硬い Attention）は、$z=(t,0)$で$t>0$なら$(1,0)$、$t<0$なら$(0,1)$、$t=0$なら$(\frac12,\frac12)$となり、$t=0$で連続でない。$t\ne0$では微分が$0$で、勾配法に情報を与えない。
+\end{warnbox}
+\begin{warnbox}[\textbf{(e)} 「置換同変だから順序の情報は不要」]
+集合を入力とする課題（最大値や和を答える）では、置換不変は正しい仮定になる。文の意味のように順序が答えを変える課題では誤った仮定で、正解率が$\frac12$に留まりうる（\cref{prop:06-blind}。\cref{prop:05-blind,ex:05-blind}のシフト版も参照）。
+\end{warnbox}
+
+\begin{summarybox}\footnotesize
+\begin{itemize}[leftmargin=*,nosep]
+\item 自己 Attention は、問い合わせと鍵の内積の softmax を重みにした値の加重平均。鍵のノルムがすべて等しいとき、内積のスコアを温度$h^2$で使えばガウス核のナダラヤ・ワトソン推定の重みになる（\cref{thm:06-nw}）。
+\item softmax は定数の平行移動で不変、$J=\mathrm{diag}(p)-pp\transp$、$\norm J\le\frac12$（等号は$n=2$、$z_1=z_2$）（\cref{thm:06-softmax}）。
+\item 重みが全行共通で、位置符号もマスクもなければ置換同変で、平均プーリングの後は置換不変（\cref{thm:06-equiv,cor:06-pool}）。
+\item 正弦波の符号は回転で平行移動でき、内積は位置の差だけで決まる。$0<\abs{\omega_k}T<2\pi$の$k$があれば$[0,T]$で単射（\cref{thm:06-pe}）。
+\item 因果マスクと行ごとの部品だけなら、第$i$行は第$1$〜$i$行の入力だけで決まる（\cref{thm:06-causal}）。
+\item 値がアフィン従属で重みが内部にあれば、出力は重みを決めない（\cref{thm:06-nonuniq}）。$1$ヘッドで残差等がなければ、層を重ねても出力は$XW$の行の凸包に入る（\cref{thm:06-hull}）。
+\end{itemize}
+\end{summarybox}
+
+\noindent{\footnotesize\textbf{訳語}\quad 注意機構（attention）、自己注意（self-attention）、問い合わせ・鍵・値（query, key, value）、複数ヘッド（multi-head）、置換同変（permutation equivariant）、位置符号（positional encoding）、因果マスク（causal mask）、残差結合（residual connection）、層正規化（layer normalization）、符号化器・復号器（encoder, decoder）、交差注意（cross-attention）。\par}
+
+\begin{linkbox}\footnotesize
+\textbf{前の章から}：\cref{ch:05}の同変性は、\cref{thm:06-equiv}でより大きい群（置換全体）になった。重みの配り方は ML1 第8章のカーネル平滑化の一般化である。\textbf{次の章へ}：第7章（潜在変数モデルと VAE、予定）では、観測できない変数を持つ確率モデルを立て、尤度の下界を最大化する。この章で作ったような網は、そのモデルの中の条件つき分布を表す部品として使える。言語のモデルの詳細は ML3（予定）。
+\end{linkbox}
+
+\section{演習}\label{sec:06-ex}\footnotesize\setlength{\parskip}{2pt}
+
+以下、$\mathrm{softmax}(z)_i=e^{z_i}/\sum_le^{z_l}$で、行列には行ごとに作用させる。$W_Q,W_K\in\R^{d\times d_k}$、$W_V\in\R^{d\times d_v}$とし、$X\in\R^{n\times d}$に対し$\mathrm{Att}(X)=\mathrm{softmax}(XW_QW_K\transp X\transp/\sqrt{d_k})\,XW_V$とする。置換行列$P$は行を並べ替える行列（$P\transp P=I$）、$\ind$は成分がすべて$1$のベクトル、$\norm\cdot$はベクトルのユークリッドノルム、行列の作用素ノルムである。
+
+\begin{enshu}\label{enshu:06-A1}\Nan{A}（目安10分。道具：\cref{thm:06-softmax}）\quad
+$p=\mathrm{softmax}(z)$、$J=(\partial p_i/\partial z_j)$とする。
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item $z=(c,c,c)$（$c$は実数）で$p$と$J$と$\norm J$を求めよ。
+\item $z=(2,5,5)$で、$\tau\to0+$と$\tau\to\infty$における$\mathrm{softmax}(z/\tau)$の極限を求めよ。
+\item $\mathrm{softmax}(2,5,5)=\mathrm{softmax}(-3,0,0)$を示せ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-A2}\Nan{A}（目安10分。道具：\cref{thm:06-nw}）\quad
+$1$次元の鍵$x_1=-1$、$x_2=0$、$x_3=1$と値$y=(2,0,4)$、問い合わせ$x=0$を考える。
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item ガウス核$K_h(t)=\exp\{-t^2/(2h^2)\}$、$h^2=\frac12$のナダラヤ・ワトソン推定値を求めよ。
+\item 重みを$\mathrm{softmax}((x\,x_i/h^2)_i)$に替えた推定値を求め、(1) と違う理由を述べよ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-B1}\Nan{B}（目安20分。道具：\cref{lem:06-perm}）\quad
+$Y\in\R^{n\times d}$、$U\in\R^{m'\times d}$に対し$\mathrm{Att}(Y,U)=\mathrm{softmax}(YW_QW_K\transp U\transp/\sqrt{d_k})\,UW_V$とする。$P$は$n$次、$R$は$m'$次の置換行列である。
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item $\mathrm{Att}(PY,RU)=P\,\mathrm{Att}(Y,U)$を示せ。
+\item $Y$の行の平均をとった$\frac1n\ind\transp\mathrm{Att}(Y,U)$は$Y,U$の行の並べ替えで変わるか。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-B2}\Nan{B}（目安25分。道具：\cref{thm:06-pe}）\quad
+$\omega_1=\pi/2$、$\omega_2=\pi/3$とし、$\mathrm{PE}(t)=(\sin\omega_1t,\cos\omega_1t,\sin\omega_2t,\cos\omega_2t)\transp$とする。
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item $\mathrm{PE}(t+1)=R\,\mathrm{PE}(t)$となる$t$によらない行列$R$を書け。
+\item $\mathrm{PE}(t)\cdot\mathrm{PE}(t')$を$t-t'$で表せ。
+\item $\mathrm{PE}(t)=\mathrm{PE}(t')$となる$t-t'$をすべて求め、整数の位置$0,1,\dots,N$の符号がすべて異なる最大の$N$を求めよ。
+\item ある$k$で$0<\abs{\omega_k}T<2\pi$なら$[0,T]$で単射、という十分条件が保証する$T$の範囲と (3) を比べよ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-B3}\Nan{B}（目安20分。道具：\cref{thm:06-nonuniq}）\quad
+値を$v_1=(0,0)$、$v_2=(1,0)$、$v_3=(0,1)$、$v_4=(1,1)$、重みを$\alpha=(\frac14,\frac14,\frac14,\frac14)$とする。
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item 非負で和が$1$、かつ$\sum_j\alpha'_jv_j=\sum_j\alpha_jv_j$となる$\alpha'$をすべて求めよ。
+\item $v_4$を除き$\alpha=(\frac12,\frac14,\frac14)$（$v_1,v_2,v_3$の重み）とする。同じ出力をもつ重みは$\alpha$だけか。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:06-C1}\Nan{C}（目安50分。道具：\cref{thm:06-equiv,thm:06-hull}）\quad
+$X^{(0)}=X\in\R^{n\times d}$、$d=d_v$とし、$l=1,\dots,L$で$X^{(l)}=A^{(l)}X^{(l-1)}W_V^{(l)}$とする。ここで$A^{(l)}=\mathrm{softmax}(X^{(l-1)}W_Q^{(l)}W_K^{(l)\top}X^{(l-1)\top}/\sqrt{d_k})$である。
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item 非負で各行の和が$1$の行列の積も同じ性質をもつことを示せ。
+\item $X^{(L)}=BXW_V^{(1)}\cdots W_V^{(L)}$となる、非負で行の和が$1$の$B$があることを示せ（$B$は$X$に依存してよい）。
+\item $X\mapsto\frac1n\ind\transp X^{(L)}$が置換不変であることを示せ。
+\item $d=1$、すべての重みが$1$のとき$\max_i\abs{X^{(L)}_i}\le\max_j\abs{x_j}$を示せ。また、$Y=X+\mathrm{Att}(X)$ではこれが成り立たない$X$を挙げよ。
+\end{enumerate}
+\end{enshu}

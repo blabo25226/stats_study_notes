@@ -192,9 +192,9 @@ def make_lyap_fig(n_steps=20000):
                label=f"$\\log(5/2)\\approx {ref5:.3f}$")
     ax.set_xscale("log")
     ax.set_xlim(10, n_steps)
-    ax.set_ylim(-0.08, 2.3)  # 上側の余白は凡例の置き場所
+    ax.set_ylim(-0.08, 2.7)  # 上側の余白は凡例の置き場所
     ax.set_xlabel("反復回数 $N$")
-    ax.set_ylabel("有限時間見積もり $\\hat\\lambda_N$")
+    ax.set_ylabel("$\\hat\\lambda_N$")
     ax.grid(True, which="both", alpha=0.25)
     ax.legend(fontsize=7.0, loc="upper right", ncol=2,
               handlelength=1.6, columnspacing=0.8, borderpad=0.25, labelspacing=0.2)
