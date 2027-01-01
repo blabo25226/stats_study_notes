@@ -20,7 +20,7 @@
   比べる量: 6個（3条件 × 平均・分散）。
   標準誤差: 平均は s_hat/sqrt(N)、分散は sqrt((mu4_hat - s_hat^4)/N)（非正規分布に対応）。
   合格基準（品質基準 §7.3）:
-    1. ずれ: |est - theory| <= Z * SE （6個比較のため両側 0.005/6 に対応する Z = 3.38）
+    1. ずれ: |est - theory| <= Z * SE （6個比較のため両側 0.005/6 に対応する Z = 3.34）
     2. 分解能: SE <= 0.02 * |theory|
   失敗条件: 不合格が出たらシードや基準を変えずそのまま報告する。
 
@@ -72,7 +72,7 @@ OUT_FIGS = pathlib.Path(__file__).resolve().parent.parent / "figs"
 OUT_FIGS.mkdir(exist_ok=True)
 
 SEED_MASTER = 20270104
-Z_EXP1 = float(norm.isf(0.005 / (2 * 6)))  # 両側 0.005/6 -> 約 3.381
+Z_EXP1 = float(norm.isf(0.005 / (2 * 6)))  # 両側 0.005/6 -> 約 3.341
 
 
 def exact_moments_ou_switch(s, delta, sigma, kon, koff):
@@ -216,9 +216,14 @@ def run_exp2(seeds):
     return all_ok, results
 
 
-def make_fig_paths(seed):
+# 図1だけに使う乱数の種（説明用の図。数値実験の種とは別）。
+# 選び方: 1 から順に調べ、[0, 25] の切替が 8〜12 回で、端を除く滞在時間がすべて 0.6 以上になる最初の種。
+PATH_SEED = 39
+
+
+def make_fig_paths():
     """図1: 2状態PDMP（のこぎり状の道）と切替状態 I_t。"""
-    rng = np.random.default_rng(seed)
+    rng = np.random.default_rng(PATH_SEED)
     s, delta, kon, koff = 4.0, 1.0, 0.35, 0.55
     T = 25.0
     t = 0.0
@@ -255,7 +260,7 @@ def make_fig_paths(seed):
     ax1.axhline(0.0, color="#555555", ls=":", lw=0.9, label=r"オフの平衡 $0$")
     ax1.set_ylabel(r"蛋白質量 $X_t$", fontsize=10)
     ax1.set_ylim(-0.2, 4.45)
-    ax1.legend(loc="upper right", fontsize=8.5, frameon=True, ncol=3)
+    ax1.legend(loc="lower center", bbox_to_anchor=(0.5, 1.01), fontsize=8.5, frameon=False, ncol=3)
     ax1.grid(alpha=0.25)
 
     ax2.plot(st_ts, st_vals, color="#2E6B30", lw=1.6)
@@ -268,7 +273,7 @@ def make_fig_paths(seed):
     ax2.set_xlim(0, T)
     ax2.grid(alpha=0.25)
 
-    fig.subplots_adjust(left=0.11, right=0.97, top=0.96, bottom=0.13)
+    fig.subplots_adjust(left=0.11, right=0.97, top=0.91, bottom=0.13)
     fig.savefig(OUT_FIGS / "fig04_paths.pdf")
     plt.close(fig)
 
@@ -359,14 +364,14 @@ def main():
     print(f"Python {platform.python_version()}, NumPy {np.__version__}, SciPy {scipy.__version__}")
     print(f"Master seed: {SEED_MASTER}")
     ss = np.random.SeedSequence(SEED_MASTER)
-    ss_exp1, ss_exp2, s_fig1 = ss.spawn(3)
+    ss_exp1, ss_exp2, _ = ss.spawn(3)
     s_exp1 = ss_exp1.spawn(12)
     s_exp2 = ss_exp2.spawn(16)
 
     ok1, hist_samples, _ = run_exp1(s_exp1)
     ok2, exp2_results = run_exp2(s_exp2)
 
-    make_fig_paths(s_fig1)
+    make_fig_paths()
     make_fig_beta()
     make_fig_stat(hist_samples)
     make_fig_lyap(exp2_results)

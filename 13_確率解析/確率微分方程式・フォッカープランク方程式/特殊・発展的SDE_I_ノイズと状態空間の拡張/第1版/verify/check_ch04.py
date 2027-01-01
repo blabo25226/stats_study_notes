@@ -83,7 +83,7 @@ def check_telegraph_moments():
         print(f"  (k_on,k_off)=({ko},{kf}): E[X]={ex_num:.6f}, Var(X)={vx_num:.6f}, "
               f"Var_sw={vx_exact_sw:.6f}, WN_sw={vx_wn_sw:.6f}, ratio={ratio:.6f}")
 
-    # 設計書の値: delta=1, k_on=0.3, k_off=0.6, s=4, sigma=0.5 (k_sum=0.9)
+    # 検算に使う値: delta=1, k_on=0.3, k_off=0.6, s=4, sigma=0.5 (k_sum=0.9)
     # 白色ノイズ近似の合計分散 = 0.5^2/2 + D_eff/2
     p = 0.3 / 0.9
     D_eff = 2 * 16 * p * (1 - p) / 0.9
@@ -174,7 +174,7 @@ def check_linear_stability():
     assert abs(lyap - (-0.2)) < 1e-12
     assert abs(m2 - 1.6) < 1e-12
 
-    # 2状態切替の例: 演習 B4 用
+    # 2状態切替の別の例
     # 状態1: a1=-0.5, sig1=0.6; 状態2: a2=0.4, sig2=1.0; q12=1, q21=2 => pi=(2/3, 1/3)
     a1, s1 = -0.5, 0.6
     a2, s2 = 0.4, 1.0
@@ -208,18 +208,24 @@ def check_linear_stability():
     assert Ms[1, 0] == q_12
     assert Ms[1, 1] == 2 * a_2 + sig_2**2 - q_21
 
-    # 演習 B4 の具体的な数値 (シンプルな有理数、概収束安定かつ2次積率指数発散)
-    # a1 = -1, sig1 = 0; a2 = 1, sig2 = 1; q12 = 1, q21 = 3 -> pi=(3/4, 1/4)
-    # a1 - sig1^2/2 = -1, a2 - sig2^2/2 = 1/2 => lambda_as = -5/8 < 0
-    # 2a1 + sig1^2 = -2, 2a2 + sig2^2 = 3
-    # M2 = [[-3, 3], [1, 0]], tr = -3, det = -3 => eig = (-3 ± sqrt(21)) / 2
+    # 例（2状態の概収束安定と2次積率不安定）: a=(-1,1), sig=(0,1), q12=1, q21=3
     Qb = np.array([[-1.0, 1.0], [3.0, -3.0]])
     Mb = Qb.T + np.diag([-2.0, 3.0])
+    mu1 = (-3.0 + math.sqrt(21.0)) / 2.0
     eb = np.sort(np.linalg.eigvals(Mb).real)
     assert abs(eb[0] - (-3.0 - math.sqrt(21.0)) / 2.0) < 1e-12
-    assert abs(eb[1] - (-3.0 + math.sqrt(21.0)) / 2.0) < 1e-12
-    assert eb[1] > 0
+    assert abs(eb[1] - mu1) < 1e-12 and mu1 > 0
+    assert np.allclose(np.array([1.0, mu1 + 3.0]) @ Mb, mu1 * np.array([1.0, mu1 + 3.0]))
     assert abs((0.75 * (-1.0) + 0.25 * (1.0 - 0.5)) - (-5.0 / 8.0)) < 1e-12
+    # 演習 B4: a=(-1,1), sig=(1,1), q12=1, q21=3
+    M4 = Qb.T + np.diag([2 * (-1.0) + 1.0, 3.0])
+    assert np.array_equal(M4, np.array([[-2.0, 3.0], [1.0, 0.0]]))
+    assert np.allclose(np.sort(np.linalg.eigvals(M4).real), [-3.0, 1.0])
+    assert np.allclose(np.array([1.0, 3.0]) @ M4, [1.0, 3.0])
+    assert abs(0.75 * (-1.0 - 0.5) + 0.25 * (1.0 - 0.5) - (-1.0)) < 1e-12
+    for v0 in ([1.0, 0.0], [0.0, 1.0], [0.75, 0.25]):
+        for tv in (0.0, 0.5, 3.0, 8.0):
+            assert (linalg.expm(M4 * tv) @ np.array(v0)).sum() >= math.exp(tv) / 3.0 * (1 - 1e-12)
     # 逆に両状態とも a_i - sig_i^2/2 < 0 でも 2次が発散する例
     # a1 = -1/2, sig1 = 0; a2 = 0, sig2 = 2; q12=1, q21=1 => pi=(1/2, 1/2)
     # lambda_as = 1/2(-0.5) + 1/2(-2) = -1.25 < 0
@@ -228,7 +234,7 @@ def check_linear_stability():
     Mc = Qc.T + np.diag([-1.0, 4.0])
     ec = np.sort(np.linalg.eigvals(Mc).real)
     assert ec[1] > 0
-    print(f"=== 演習B4数値確認: lambda_as=-5/8, M2 eig={eb}, (-3±sqrt(21))/2 OK ===")
+    print("=== 2状態の例と演習B4の数値確認: OK ===")
 
 
 def check_planar_matrix_counterexample():
@@ -347,6 +353,63 @@ def check_c2_counterexample_numbers():
     print("=== 白色ノイズ近似の比 1 + delta/k_sum: OK ===")
 
 
+def check_added_ch04():
+    """演習C2の(3,6)、負の対照、C3(2)の確率、反例の速い切替、D1の自己共分散の表示。"""
+    p = 1.0 / 3.0
+    ex_sw = 16.0 * p * (1 - p) / (1.0 * 10.0)
+    wn_sw = 16.0 * p * (1 - p) / 9.0
+    assert abs(ex_sw - 16.0 / 45.0) < 1e-12 and abs(wn_sw - 32.0 / 81.0) < 1e-12
+    assert abs(wn_sw / ex_sw - 10.0 / 9.0) < 1e-12
+
+    # 負の対照: 本文の表の推定値・SE に、基準を変えずにホワイトノイズ近似の分散を当てる
+    rows = [(0.15, 3.21501, 0.00428), (0.9, 1.99651, 0.00329), (9.0, 0.48228, 0.00104)]
+    zcrit = 3.3415
+    for ks, est, se in rows:
+        wn = 0.125 + 16.0 * p * (1 - p) / ks
+        z = (est - wn) / se
+        assert abs(z) > zcrit and se <= 0.02 * wn
+        print(f"  負の対照 k_sum={ks}: WN分散={wn:.5f}, z={z:.1f}（棄却）")
+
+    # C3(2): P_x(N_t>=2) = r + (1-r)log(1-r) <= r^2, r = t/(1-x)
+    c = 0.4
+    for t in (0.01, 0.1, 0.3):
+        val, _ = integrate.quad(lambda u: (t - u) / (c - u) / c, 0.0, t)
+        r = t / c
+        assert abs(val - (r + (1 - r) * math.log1p(-r))) < 1e-12 and val <= r * r
+
+    # 反例（速い切替）: (e^{h Abar})_{11} と、k が大きいときの E log (Phi_h)_{11} > 0
+    K, h = 4.0, 1.0
+    abar = np.array([[-1.0, K / 2], [K / 2, -1.0]])
+    lim = math.exp(-h) * math.cosh(K * h / 2)
+    assert abs(linalg.expm(h * abar)[0, 0] - lim) < 1e-12 and lim > 1
+    rng = np.random.default_rng(1)
+    for i0 in (0, 1):
+        vals = []
+        for _ in range(400):
+            state, s, M = i0, 0.0, np.eye(2)
+            while s < h:
+                tau = min(rng.exponential(1.0 / 200.0), h - s)
+                N = np.array([[0.0, K], [0.0, 0.0]]) if state == 0 else np.array([[0.0, 0.0], [K, 0.0]])
+                M = math.exp(-tau) * (np.eye(2) + tau * N) @ M
+                s += tau
+                state = 1 - state
+            assert M[0, 0] >= math.exp(-h) * (1 - 1e-9)
+            vals.append(math.log(M[0, 0]))
+        assert np.mean(vals) > 0.2
+        print(f"  k=200, 初期状態{i0}: E log Phi_11 ~ {np.mean(vals):.3f}（極限 {math.log(lim):.3f}）")
+
+    # D1: 自己共分散の導出の式と本文の式の一致
+    d, ks, hh, s, pi = sp.symbols("delta k h s pi", positive=True)
+    V = s**2 * pi * (1 - pi) / (d * (d + ks))
+    derived = V * (d * sp.exp(-ks * hh) - ks * sp.exp(-d * hh)) / (d - ks)
+    stated = s**2 * pi * (1 - pi) / (d**2 - ks**2) * (sp.exp(-ks * hh) - ks / d * sp.exp(-d * hh))
+    assert sp.simplify(derived - stated) == 0
+    u = sp.symbols("u", positive=True)
+    integ = sp.exp(-d * hh) * V + d * V * sp.exp(-d * hh) * (sp.exp((d - ks) * hh) - 1) / (d - ks)
+    assert sp.simplify(integ - derived) == 0
+    print("=== 追加の確認（C2, 負の対照, C3(2), 反例, D1）: OK ===")
+
+
 def check_c3_generator_counterexample():
     """演習C3: f_i(x)=|x| で x=0 のとき生成作用素の極限が片側微分になることを確認。"""
     # F_0(x) = 1, F_1(x) = -1, q_01 = q_10 = 1, f_0(x)=f_1(x)=|x|, x=0
@@ -418,6 +481,7 @@ if __name__ == "__main__":
     check_switching_hazard_2state()
     check_c2_counterexample_numbers()
     check_c3_generator_counterexample()
+    check_added_ch04()
     check_d1_autocovariance()
     check_reidai_ch04()
     print("ALL CHECKS PASSED")
