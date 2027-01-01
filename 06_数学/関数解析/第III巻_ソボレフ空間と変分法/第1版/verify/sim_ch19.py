@@ -69,16 +69,22 @@ def main():
         print(f"{n:3d}  {error[0]:.8f}  {error[1]:.8f}  {residual:.3e}")
     print(f"slope range: {slopes.min():.6f} to {slopes.max():.6f}")
 
+    draw(errors, residuals)
+
+
+def draw(errors, residuals):
+    """Plot only (labels in Japanese); takes the computed or recorded values."""
+    plt.rcParams.update({"font.family": ["Yu Gothic", "MS Gothic"], "pdf.fonttype": 42})
     fig, (left, right) = plt.subplots(1, 2, figsize=(7.6, 2.65))
     left.loglog(N_VALUES, errors[:, 0], "o-", label=r"$C(H)$")
     left.loglog(N_VALUES, errors[:, 1], "s-", label=r"$L^2(V)$")
     left.loglog(N_VALUES, N_VALUES**-0.5, "k:", label=r"$N^{-1/2}$")
-    left.set(xlabel="N", ylabel="Truncation error", xticks=N_VALUES,
+    left.set(xlabel="N", ylabel="切断誤差", xticks=N_VALUES,
              xticklabels=[str(n) for n in N_VALUES])
     left.legend()
     right.plot(N_VALUES, residuals / EPS, "o-")
     right.axhline(32, linestyle=":", color="black", label=r"$32\epsilon$")
-    right.set(xscale="log", xlabel="N", ylabel=r"Energy residual / $\epsilon$",
+    right.set(xscale="log", xlabel="N", ylabel=r"エネルギー残差 / $\epsilon$",
               xticks=N_VALUES, xticklabels=[str(n) for n in N_VALUES], ylim=(0, 35))
     right.legend()
     for axis in (left, right):

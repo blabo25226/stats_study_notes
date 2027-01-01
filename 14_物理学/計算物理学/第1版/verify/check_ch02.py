@@ -109,7 +109,7 @@ F = sp.Function("F")(Y)
 
 
 def ser(shift):
-    """F(Y+shift) を h の4次まで。shift は h の1次以上。"""
+    """F(Y+shift) を h の3次まで（外で h を掛けるので、1歩の式は4次まで正しい）。shift は h の1次以上。"""
     return sum(F.diff(Y, m) / sp.factorial(m) * shift ** m for m in range(4))
 
 
@@ -266,6 +266,28 @@ for hh, want in [(0.5, 0.9895), (2.0, 1.7e-13), (3.0, 5.7e17)]:
     amp = float(np.hypot(*u))
     close(amp, (1 - hh ** 6 * (8 - hh ** 2) / 576) ** 50, rel=1e-8)
     close(amp, want, rel=0.02)
+# 解答で使う付表の値
+for a, v in [(-1, 0.3679), (1, 2.7183), (0.2, 1.2214)]:
+    close(math.exp(a), v, abs_=5e-5, rel=0)
+# 図2.3: 赤い点はオイラー法、2本の破線はその点を通る解
+pts = [0.8]
+for _ in range(3):
+    pts.append(pts[-1] * (1 + 2.5 * 0.25))
+for a, v in zip(pts, [0.8, 1.3, 2.1125, 3.433]):
+    close(a, v, abs_=5e-4, rel=0)
+close(0.8 * math.exp(0.625), 1.495, abs_=5e-4, rel=0)
+close(0.8 * math.exp(0.25 * 7.5), 5.217, abs_=5e-4, rel=0)
+# 図2.4: 曲線 0.6 exp(0.35(t-0.5))、h=4
+fl = lambda v: 0.35 * v
+close(sim.midpoint(lambda s, v: fl(v), 0, 0.6, 4), 2.03, abs_=5e-3, rel=0)
+close(0.6 + 4 * (fl(0.6) + fl(0.6 + 4 * fl(0.6))) / 2, 2.03, abs_=5e-3, rel=0)
+close(0.6 + 4 * fl(0.6), 1.44)
+close(1.44 + 0.7 * fl(1.44), 1.79, abs_=5e-3, rel=0)
+# 惑星の初期値のエネルギー、実験Bの刻み
+close(2.0 ** 2 / 2 - 1 / 0.4, -0.5)
+close(math.sqrt(1.6 / 0.4), 2.0)
+for a, v in [(0.95 * 0.04, 0.038), (1.05 * 0.04, 0.042), (-0.95 * root / 50, 0.0529), (-1.05 * root / 50, 0.0585)]:
+    close(a, v, abs_=5e-5, rel=0)
 # C2
 gfun = lambda s: s ** 3 + 3 * s ** 2 + 6 * s + 12
 assert gfun(-2.5) == 0.125 and gfun(-2.55) < 0 and gfun(-3) == -6 and gfun(-2) == 4

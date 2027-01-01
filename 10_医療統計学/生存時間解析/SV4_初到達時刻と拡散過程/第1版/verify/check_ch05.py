@@ -5,7 +5,7 @@
 """
 import math
 import numpy as np
-from scipy.integrate import quad
+from scipy.integrate import quad, solve_ivp
 from scipy.special import erfc
 
 try:
@@ -183,7 +183,6 @@ def check_halfline_bm():
             assert abs(lhs - rhs) < 1e-9, (theta, y, lhs, rhs)
 
     # 演習 A2: x0=2, μ=1, σ=1, θ=3/8
-    assert abs(0.5 - 0.5) < 1e-12  # θ* = 1/2
     r_m, r_p = 0.5, 1.5
     assert abs(r_m + r_p - 2.0) < 1e-12
     assert abs(r_m * r_p - 0.75) < 1e-12
@@ -235,7 +234,131 @@ def check_feller():
             0, np.inf, limit=200
         )
         assert abs(S_exp - math.exp(-abs(r) * t)) < 1e-12, (t, S_exp)
-    print("Feller QSD check OK")
+    # ラプラス変換 E[e^{-qX_t}; T>t] = α e^{-|r|t}/(α+q)（X_0~Exp(α)）。
+    # ψ_t(q) は閉じた式を使わず、ψ' = rψ - σ²ψ²/2, ψ_0 = q を数値で解く。
+    def psi_ode(t, q):
+        sol = solve_ivp(lambda s, y: r * y - 0.5 * sigma ** 2 * y ** 2, (0.0, t), [q],
+                        method="Radau", rtol=1e-12, atol=1e-14)
+        return sol.y[0, -1]
+
+    for t in [0.5, 1.5]:
+        psi_inf = psi_ode(t, 1e9)
+        for q in [0.3, 1.0, 4.0]:
+            psi_q = psi_ode(t, q)
+            val, _ = quad(lambda x: alpha * math.exp(-alpha * x) * (math.exp(-x * psi_q) - math.exp(-x * psi_inf)),
+                          0, np.inf, limit=200)
+            rhs = alpha * math.exp(-abs(r) * t) / (alpha + q)
+            assert abs(val - rhs) < 1e-6, (t, q, val, rhs)
+    print("Feller QSD check OK (survival and Laplace transform)")
+
+
+# ------------------------------------------------------------
+# 4b. 演習 5.3（反射・吸収の展開係数）、5.4（π_qs の定数）、5.7（C_θ と極限）
+# ------------------------------------------------------------
+def check_exercises():
+    # 演習5.3: 反射 BM が a に着く時刻は、(0, 2a) の両端吸収 BM を a+x から出した脱出時刻と同じ。
+    # 固有展開を使わず鏡像法の生存確率から λ を数値微分で出す。
+    a = 1.0
+
+    def S_img(t, y, L=2.0 * a, M=8):
+        tot = 0.0
+        for m in range(-M, M + 1):
+            tot += (norm_cdf((L - y - 2 * m * L) / math.sqrt(t)) - norm_cdf((-y - 2 * m * L) / math.sqrt(t))
+                    - norm_cdf((L + y - 2 * m * L) / math.sqrt(t)) + norm_cdf((y - 2 * m * L) / math.sqrt(t)))
+        return tot
+
+    t, h = 0.6, 1e-4
+    for x in [0.0, 0.5, 0.8]:
+        lam = -(math.log(S_img(t + h, a + x)) - math.log(S_img(t - h, a + x))) / (2 * h)
+        lead = (-math.pi ** 2 / (3 * a * a) * math.cos(3 * math.pi * x / (2 * a)) / math.cos(math.pi * x / (2 * a))
+                * math.exp(-math.pi ** 2 * t / a ** 2))
+        got = lam - math.pi ** 2 / (8 * a * a)
+        assert abs(got / lead - 1.0) < 2e-2, (x, got, lead)
+
+    # 演習5.4: π_qs の正規化定数を数値積分と比べる
+    a, b, sig = 1.4, 0.9, 0.8
+    I, _ = quad(lambda u: math.exp(b * u / sig ** 2) * math.sin(math.pi * u / a), 0, a)
+    const = (b ** 2 / sig ** 4 + math.pi ** 2 / a ** 2) / ((math.pi / a) * (1.0 + math.exp(b * a / sig ** 2)))
+    assert abs(const * I - 1.0) < 1e-12, const * I
+
+    # 演習5.7: C_θ = θ/(σ²η)。ψ_θ を数値で正規化したものと比べる
+    mu, sig = 1.0, 1.0
+    gam = mu / sig ** 2
+    star = mu ** 2 / (2 * sig ** 2)
+    for theta in [0.375, 0.499999]:
+        eta = math.sqrt(mu ** 2 - 2 * sig ** 2 * theta) / sig ** 2
+        raw = lambda y: math.exp(-(gam - eta) * y) - math.exp(-(gam + eta) * y)
+        Z, _ = quad(raw, 0, np.inf, limit=200)
+        C = theta / (sig ** 2 * eta)
+        for y in [0.3, 1.3, 4.0]:
+            psi = raw(y) / Z
+            assert abs(2 * C * math.exp(-gam * y) * math.sinh(eta * y) / psi - 1.0) < 1e-7, (theta, y)
+            # L*ψ = -θψ を差分で
+            f = lambda z: raw(z) / Z
+            d = 1e-3
+            res = mu * (f(y + d) - f(y - d)) / (2 * d) + 0.5 * sig ** 2 * (f(y + d) - 2 * f(y) + f(y - d)) / d ** 2
+            assert abs(res + theta * f(y)) < 1e-5, (theta, y, res)
+        assert raw(0.0) == 0.0
+    # θ↑θ* の極限は γ² y e^{-γy}
+    eta = 1e-5
+    theta = (mu ** 2 - (eta * sig ** 2) ** 2) / (2 * sig ** 2)
+    assert abs(theta - star) < 1e-9
+    for y in [0.3, 1.3, 4.0]:
+        val = 2 * theta / (sig ** 2 * eta) * math.exp(-gam * y) * math.sinh(eta * y)
+        assert abs(val - gam ** 2 * y * math.exp(-gam * y)) < 1e-8, (y, val)
+    print("Exercises 5.3, 5.4, 5.7 check OK")
+
+
+# ------------------------------------------------------------
+# 4c. 半直線 OU 過程の準定常分布の族と、1点出発のハザード展開
+# ------------------------------------------------------------
+def check_ou_qsd():
+    theta, sigma = 0.8, 1.1
+    v_inf = sigma ** 2 / (2 * theta)
+
+    def p_killed(t, x, y):
+        m = math.exp(-theta * t)
+        tau = v_inf * (1 - m * m)
+        return (math.exp(-(y - m * x) ** 2 / (2 * tau)) - math.exp(-(y + m * x) ** 2 / (2 * tau))) / math.sqrt(2 * math.pi * tau)
+
+    R = lambda v, y: (y / v) * math.exp(-y * y / (2 * v))
+    t = 0.6
+    # (a)
+    for y in [0.3, 1.0, 2.0]:
+        lhs, _ = quad(lambda x: R(v_inf, x) * p_killed(t, x, y), 0, np.inf, limit=200)
+        assert abs(lhs - math.exp(-theta * t) * R(v_inf, y)) < 1e-10
+    # (b) u = z^{2/(1-a)} で u=0 の特異性を除く
+    for a in [0.3, 0.7]:
+        k = 2.0 / (1.0 - a)
+
+        def mix(g):
+            def integrand(z):
+                u = z ** k
+                return k * z ** (k - 1) * u ** (-(1 + a) / 2) * (v_inf + u) ** -0.5 * g(v_inf + u)
+            v1, _ = quad(integrand, 0, 1, limit=200, epsabs=1e-13, epsrel=1e-12)
+            v2, _ = quad(lambda u: u ** (-(1 + a) / 2) * (v_inf + u) ** -0.5 * g(v_inf + u), 1, np.inf,
+                         limit=400, epsabs=1e-13, epsrel=1e-12)
+            return v1 + v2
+
+        Z = mix(lambda v: 1.0)
+        for y in [0.5, 1.5]:
+            # 左辺は x の積分を先に数値で行う（本文の R_v の移り方の式は使わない）
+            lhs = mix(lambda v: quad(lambda x: R(v, x) * p_killed(t, x, y), 0, np.inf, limit=200,
+                                     points=None)[0] if v < 1e3 else
+                      quad(lambda x: R(v, x) * p_killed(t, x, y), 0, 60.0, limit=200)[0]) / Z
+            rhs = math.exp(-a * theta * t) * mix(lambda v: R(v, y)) / Z
+            assert abs(lhs / rhs - 1.0) < 1e-5, (a, y, lhs, rhs)
+
+    # 1点出発: (λ-θ) e^{2θt} -> θ(1 - 2θx²/(3σ²))
+    x = 1.0
+    for t in [4.0, 5.0]:
+        s = sigma ** 2 * math.expm1(2 * theta * t) / (2 * theta)
+        z = x / math.sqrt(s)
+        S = math.erf(z / math.sqrt(2.0))
+        lam = (sigma ** 2 * math.exp(2 * theta * t) / (2 * s)) * 2 * z * norm_pdf(z) / S
+        got = (lam - theta) * math.exp(2 * theta * t)
+        assert abs(got - theta * (1 - 2 * theta * x * x / (3 * sigma ** 2))) < 1e-2, (t, got)
+    print("OU QSD family and single-point expansion check OK")
 
 
 # ------------------------------------------------------------
@@ -315,5 +438,7 @@ if __name__ == "__main__":
     check_halfline_bm()
     check_ou()
     check_feller()
+    check_exercises()
+    check_ou_qsd()
     check_symbolic()
     print("ALL CHECKS PASSED")

@@ -129,6 +129,9 @@ def fig_euler():
     ax[0].plot(np.cos(th), np.sin(th), "k--", lw=0.8, label="厳密解")
     ax[0].plot(E[:, 0], E[:, 1], color="#A12A2A", lw=0.9, label="オイラー法")
     ax[0].plot(R[::5, 0], R[::5, 1], ".", color="#1F4E79", ms=4, label="4次法")
+    for a, b in [(0.35 * np.pi, 0.25 * np.pi), (1.35 * np.pi, 1.25 * np.pi)]:  # 回る向き（時計回り）
+        ax[0].annotate("", xy=(np.cos(b), np.sin(b)), xytext=(np.cos(a), np.sin(a)),
+                       arrowprops=dict(arrowstyle="->", lw=1.2))
     ax[0].set_aspect("equal")
     ax[0].set_xlabel("位置 $x$")
     ax[0].set_ylabel("速度 $v$")
@@ -209,7 +212,13 @@ def fig_adaptive():
     print("adaptive: accepted", len(hs), "rejected", rej, "hmin %.4g hmax %.4g" % (hs[:-1].min(), hs.max()),
           "end error %.3g" % np.linalg.norm(us[-1][:2] - us[0][:2]))
     fig, ax = plt.subplots(1, 2, figsize=(6.4, 2.5), constrained_layout=True)
-    ax[0].plot(us[:, 0], us[:, 1], ".", color="#1F4E79", ms=1.8)
+    ax[0].plot(us[:, 0], us[:, 1], "-", color="gray", lw=0.4)
+    ax[0].plot(us[::10, 0], us[::10, 1], ".", color="#1F4E79", ms=3)  # 10歩ごと
+    ax[0].plot(us[0, 0], us[0, 1], "s", color="#A12A2A", ms=4)  # 始点
+    ax[0].annotate("始点", us[0, :2], textcoords="offset points", xytext=(5, -3), fontsize=8)
+    i = int(np.argmin(np.abs(ts - np.pi / 4)))  # 回る向き（反時計回り）
+    ax[0].annotate("", xy=us[i + 12, :2], xytext=us[i, :2],
+                   arrowprops=dict(arrowstyle="-|>", color="black", lw=1))
     ax[0].plot(0, 0, "*", color="#B35C00", ms=10)
     ax[0].annotate("太陽", (0, 0), textcoords="offset points", xytext=(4, 5), fontsize=8)
     ax[0].set_aspect("equal")
