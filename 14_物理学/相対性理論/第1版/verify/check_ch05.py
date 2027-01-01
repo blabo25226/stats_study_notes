@@ -80,7 +80,7 @@ def tidal_numeric(r0, offset_len=1000.0):
 r0 = 6.77e6
 K = tidal_numeric(r0)
 w2 = GM / r0**3
-close(w2, 1.28e-6, 5e-3, "GM/r^3")
+close(w2, 1.29e-6, 4e-3, "GM/r^3")  # 1.28e-6 と区別できる幅
 assert np.allclose(K, w2 * np.diag([2, -1, -1]), atol=1e-6 * w2)
 assert abs(np.trace(K)) < 1e-6 * w2
 close(GM / r0**2, 8.7, 5e-3, "g at 400 km")

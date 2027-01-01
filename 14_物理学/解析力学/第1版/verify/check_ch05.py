@@ -230,4 +230,54 @@ b90 = 3.65e-26 / (2 * 8.0e-13)
 frac = 5.9e28 * 4.0e-7 * np.pi * b90**2
 ok("B2", abs(b90 / 2.28e-14 - 1) < 3e-3 and abs(frac / 3.9e-5 - 1) < 0.012 and abs(1 / frac / 2.6e4 - 1) < 0.03)
 ok("A3", abs(np.degrees(np.arcsin(0.25)) - 14.48) < 0.01)
+
+# --- 追加の演習と、直した箇所 ---
+u = (np.array([1 - np.sqrt(0.5), 1 + np.sqrt(0.5)]))
+ok("fig turning", np.allclose(2.4 * (u**2 / 2 - u), -0.6) and np.allclose(1 / u[::-1], [0.586, 3.414], atol=1e-3))
+ok("A4", abs(quad(lambda t: (1 - np.cos(t)) * R0**2 / 4 * 2 * np.pi * np.sin(t), 0, np.pi)[0] - np.pi * R0**2) < 1e-10)
+ok("B3", 2 * np.pi / np.sqrt(6) < 5 * np.pi / 6 < np.pi)
+
+
+def Phi_of(Wf, e):
+    u1 = brentq(lambda v: Wf(v) - e, 1e-3, 1.0, xtol=1e-15, rtol=1e-15)
+    u2 = brentq(lambda v: Wf(v) - e, 1.0, 1e3, xtol=1e-15, rtol=1e-15)
+    m, h = (u1 + u2) / 2, (u2 - u1) / 2
+    return quad(lambda t: 2 * h * np.sin(t) / np.sqrt(2 * (e - Wf(m - h * np.cos(t)))), 0, np.pi,
+                limit=200, epsabs=1e-12)[0]
+
+
+e53 = brentq(lambda e: Phi_of(lambda v: v**-4 / 4 + v**2 / 2, e) - 5 * np.pi / 6, 0.76, 50)
+ok("B3 energy", e53 > 0.75)
+kap_, E_ = 1.7, 0.6
+bc = (4 * kap_ / E_) ** 0.25
+for fac, falls in ((0.98, True), (1.02, False)):
+    top = (E_ * (fac * bc) ** 2) ** 2 / (4 * kap_)
+    ok("B4", (E_ > top) == falls)
+ok("B4 sigma", abs(np.pi * bc**2 - 2 * np.pi * np.sqrt(kap_ / E_)) < 1e-12)
+ok("B5", abs(quad(lambda t: R0**2 * np.cos(t) * 2 * np.pi * np.sin(t), 0, np.pi / 2)[0] - np.pi * R0**2) < 1e-10)
+for x_ in (0.05, 0.5, 1.2):  # C2：lambda0=1
+    ell2 = x_ * (1 + x_) * np.exp(-x_)
+    beta_ = np.sqrt((1 + x_ - x_**2) / (1 + x_))
+    rp = x_ * 0.9995
+    got = apsidal(lambda r: -np.exp(-r) * (1 + r) / r**3, [rp, 0, 0, np.sqrt(ell2) / rp, 0], np.sqrt(ell2))
+    ok(f"C2 near circle {x_}", abs(got - 2 * np.pi / beta_) < 3e-3)
+x_ = 0.02
+ok("C2 small x", abs((2 * np.pi / np.sqrt(1 - x_**2 / (1 + x_)) - 2 * np.pi) / (np.pi * x_**2) - 1) < 0.03)
+for al in (1.0, 4.0, -0.5, -1.5):  # D1：負は a=-al
+    if al > 0:
+        Wf = lambda v, al=al: v**-al / al + v**2 / 2
+        W2, num_ = al + 2, 2 * (al + 1) * (al + 2) ** 2 * (al - 2)
+    else:
+        a_ = -al
+        Wf = lambda v, a_=a_: -(v**a_) / a_ + v**2 / 2
+        W2, num_ = 2 - a_, 2 * (a_ - 1) * (a_ + 2) * (2 - a_) ** 2
+    de = 2e-3 * W2
+    got = (Phi_of(Wf, Wf(1.0) + de) * np.sqrt(W2) / (2 * np.pi) - 1) / de
+    ok(f"D1 slope {al}", abs(got / (num_ / (24 * W2**3)) - 1) < 0.03)
+# 系：c と lambda の対応と、F の単調性
+for n in (0.5, 1.0, 3.0, 6.0):
+    cs = np.linspace(0, 50, 400)
+    ok("lambda monotone", np.all(np.diff(cs * (1 + cs) ** (n / 2 - 1)) > 0))
+    sig = np.linspace(0, 0.999, 500)
+    ok("sigma bound", np.all(1 - sig**n <= max(1, n / 2) * (1 - sig**2) + 1e-15))
 print(f"OK: {n_checked} checks")

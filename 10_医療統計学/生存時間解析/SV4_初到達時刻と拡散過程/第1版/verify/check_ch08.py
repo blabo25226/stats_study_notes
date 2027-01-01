@@ -270,6 +270,38 @@ diff = I(lambda z: norm.pdf(z, 1.5, math.sqrt(1.36))
          - I(lambda v: norm.pdf(z, v, 0.6) * pab(1, 2, v, 0.5)), -8, 11)
 close(diff, 1 - S(1, 2, 0.5), 1e-7, "free - absorbed mass")
 
+# ---- 8.5節: 閾値の位置が未知の場合 ----
+def e_given_onset(v, a=2.0, b=0.5, tm=4.0):
+    """E[U_t | T=v] を、b が消えた式と、同時密度の式の両方で出す。"""
+    lam = v / (tm * (v - tm))
+    short = lambda u_: u_ * math.sinh(a * u_ / tm) * math.exp(-lam * u_ * u_ / 2)
+    joint = lambda u_: pab(tm, a, u_, b) * f(v - tm, u_, b)
+    return [I(lambda u_: u_ * g_(u_), 0, 40) / I(g_, 0, 40) for g_ in (short, joint)]
+
+
+ev = []
+for v in (4.5, 6, 10, 30):
+    e1, e2 = e_given_onset(v)
+    close(e1, e2, 1e-7, "E[U|T=v] formula")
+    ev.append(e1)
+ok(all(p_ < q_ for p_, q_ in zip(ev, ev[1:])), "E[U|T=v] increasing")
+z0 = I(lambda u_: pab(4, 2, u_, 0.5))
+m1_ = I(lambda u_: u_ * pab(4, 2, u_, 0.5)) / z0
+close(I(lambda u_: (u_ - m1_) ** 3 * pab(4, 2, u_, 0.5)) / z0, 1.39, 5e-3, "third central moment")
+
+# ---- 定理8.2(c): R が次の測定時刻を超えると式は成り立たない ----
+close(S(0.5, 2, 0.5) - S(2, 2, 0.5), 0.353, 5e-4, "interval formula beyond t1")
+close(S(0.5, 2, 0.5) - S(1, 2, 0.5), 0.101, 5e-4, "true probability")
+
+# ---- 定理8.8の後の数値例、反例8.5の比 ----
+for sg, inc, bias in ((0.1, 1.000, 0.256), (1.0, 0.885, 0.547)):
+    H = math.exp(2 * 0.5 * 2 / sg ** 2 + norm.logcdf(-(2 + 0.5 * 8) / (sg * math.sqrt(8))))
+    sv = S(8, 2, 0.5, sg)
+    close(1 - sv, inc, 5e-4, "incidence")
+    close(2 * 2 * H / (8 * sv), bias, 5e-4, "bias")
+for d_, shown in zip(diffs, (0.227, 0.300)):
+    close(d_, shown, 5e-4, "visit ratio")
+
 # ---- 演習の解答 ----
 a1 = pab(1, 1, 2, 0)
 close(a1, 0.2375, 2e-4, "A1 pab")
@@ -298,7 +330,7 @@ res = sp.diff(q2, t) + sp.diff(c / (1 + c * y) * q2, y) - sp.diff(q2, y, 2) / 2
 rep = {t: 1.4, x: 0.8, y: 1.9, c: 2.5}
 close(float(res.subs(rep).evalf(30)), 0.0, 1e-12, "C2 forward eq")
 close(float((sp.diff(q2, y) / 2).subs({**rep, y: 0}).evalf(30)), f(1.4, 0.8, 0) / 3.0, 1e-12, "C2 density")
-# D1: 2時点の生存者の平均が違うので2つの式から d', kappa sigma が解ける
+# D1: 時刻が違うと生存者の平均が違う（2時点を使う場合の補足）
 ok(abs(mean_alive(1, 2, 0.5) - mean_alive(3, 2, 0.5)) > 0.05, "D1 distinct")
 
 print(f"check_ch08: {COUNT} 件すべて合格")

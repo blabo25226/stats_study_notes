@@ -15,7 +15,7 @@ PARTS = WORK / "parts"
 OUT = WORK.parent / "特殊・発展的SDE_I.tex"
 BUILD = WORK.parent / "build_out"  # lualatex は非ASCIIの出力先を扱えないため
 
-CHAPTERS = [1, 2, 3, 4, 8]  # 書けた章の番号を足していく
+CHAPTERS = [1, 2, 3, 4, 8, 9]  # 書けた章の番号を足していく
 
 ORDER = [
     "00_preamble.tex",
