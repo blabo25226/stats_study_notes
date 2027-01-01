@@ -86,7 +86,7 @@ def draw(errors, residuals):
     right.axhline(32, linestyle=":", color="black", label=r"$32\epsilon$")
     right.set(xscale="log", xlabel="N", ylabel=r"エネルギー残差 / $\epsilon$",
               xticks=N_VALUES, xticklabels=[str(n) for n in N_VALUES], ylim=(0, 35))
-    right.legend()
+    right.legend(loc="center right")
     for axis in (left, right):
         axis.grid(alpha=0.25)
     fig.tight_layout()
