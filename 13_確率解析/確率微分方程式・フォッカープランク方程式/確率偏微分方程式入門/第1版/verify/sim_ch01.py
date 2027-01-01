@@ -7,14 +7,15 @@
    部分和 S_d(K) = sum_{k=1}^K 1/lambda_k の増え方（有限 / log K / K^{1/3}）を表にする。
 
 【比べる理論値とその導出箇所】
-- 正方形 (0, pi)^2: |D| = pi^2, omega_2 = pi なので、ワイルの法則（本文 定理 1.6 直後の引用）より
-  lambda_k ~ 4 pi^2 (k / (pi * pi^2))^{2/2} = 4k / pi。
+- 正方形 (0, pi)^2: 本文 1.3 節で格子点の数え上げ（立方体の上下の評価）から直接
+  lambda_k ~ 4k / pi を導いている（滑らかな境界を仮定するワイルの漸近則の引用は使わない）。
   したがって r(k) = lambda_k / (4k / pi) -> 1 (k -> infinity)。
-  境界効果（m=0, n=0 の軸を除くこと）を含めた目安として N(lambda) ~ (pi/4) lambda - sqrt(lambda)
-  より r(k) ~ 1 + 2 / sqrt(pi k)。k = 50000 では約 1.00505。
+  次の項の目安は本文 1.7 節「補正の目安」による。円の格子点問題の評価（引用）から
+  N(lambda) = (pi/4) lambda - sqrt(lambda) + O(lambda^{1/3}) で、
+  r(k) = 1 + 2 / sqrt(pi k) + O(k^{-2/3})。k = 50000 の目安は約 1.00505。
 - 区間 (0, pi): lambda_k = k^2, lim_{K->inf} S_1(K) = pi^2 / 6 (= 1.644934...)。
 - 正方形 (0, pi)^2: lambda_k ~ 4k / pi より S_2(K) / log K -> pi / 4 (= 0.785398...)。
-- 立方体 (0, pi)^3: |D| = pi^3, omega_3 = 4pi/3 なので lambda_k ~ (6/pi)^{2/3} k^{2/3}。
+- 立方体 (0, pi)^3: 同じく立方体の評価（omega_3 = 4pi/3）から lambda_k ~ (6/pi)^{2/3} k^{2/3}。
   よって S_3(K) / K^{1/3} -> 3 (pi/6)^{2/3} (= 1.948889...)。
 
 【乱数】
@@ -69,6 +70,51 @@ def dirichlet_eigenvalues_3d(K: int) -> np.ndarray:
     vals.sort()
     assert len(vals) >= K, f"upper bound R={R} insufficient: got {len(vals)} < {K}"
     return vals[:K].astype(np.float64)
+
+
+def make_figure(k_idx: np.ndarray, r2: np.ndarray, K_MAX: int) -> None:
+    """図1.4（正方形のワイル比）を描く。判定には関係しない。"""
+    plt.rcParams["font.family"] = ["Yu Gothic", "MS Gothic"]
+    plt.rcParams["pdf.fonttype"] = 42
+    # 凡例が曲線に重ならないように配置
+    figs_dir = pathlib.Path(__file__).resolve().parent.parent / "figs"
+    figs_dir.mkdir(exist_ok=True)
+    out_pdf = figs_dir / "ch01_weyl.pdf"
+
+    # 間引き（k <= 500 は全部、それ以降は対数等間隔でサンプリング + 50000 を必ず含める）
+    idx_plot = np.unique(np.concatenate([
+        np.arange(1, 501),
+        np.geomspace(501, K_MAX, 800).astype(int),
+        np.array([K_MAX]),
+    ])) - 1
+    kp = k_idx[idx_plot]
+    rp = r2[idx_plot]
+    approx_p = 1.0 + 2.0 / np.sqrt(np.pi * kp)
+
+    fig, ax = plt.subplots(figsize=(5.2, 2.9))
+    ax.plot(kp, rp, color="#1F4E79", linewidth=0.9, label=r"$\lambda_k / (4k/\pi)$")
+    ax.plot(kp, approx_p, color="#B35C00", linewidth=1.1, linestyle="--",
+            label=r"$1 + 2/\sqrt{\pi k}$")
+    ax.axhline(1.0, color="#555555", linewidth=0.8, linestyle=":", label="極限 1")
+    ax.set_xscale("log")
+    ax.set_xlim(1, K_MAX)
+    ax.set_ylim(0.95, 2.2)
+    ax.set_xlabel(r"$k$（対数目盛）")
+    ax.set_ylabel(r"$\lambda_k / (4k/\pi)$")
+    ax.grid(True, which="major", alpha=0.3, linewidth=0.5)
+    ax.legend(loc="upper right", frameon=True, framealpha=0.95, fontsize=9)
+    ax.annotate(
+        rf"$k=5\times 10^4$: {r2[K_MAX-1]:.4f}",
+        xy=(K_MAX, r2[K_MAX - 1]),
+        xytext=(2500, 1.25),
+        fontsize=8.5,
+        color="#1F4E79",
+        arrowprops=dict(arrowstyle="->", color="#1F4E79", lw=0.8),
+    )
+    fig.tight_layout()
+    fig.savefig(out_pdf, format="pdf")
+    plt.close(fig)
+    print(f"\nsaved figure: {out_pdf}")
 
 
 def main() -> int:
@@ -128,45 +174,8 @@ def main() -> int:
     print(f"(C4-2) S_2(50000)/log(50000) = {ratio2:.6f} in [0.70, 0.87]: {'PASS' if c4_2 else 'FAIL'}")
     print(f"(C4-3) S_3(50000)/50000^(1/3) = {ratio3:.6f} in [1.65, 2.25]: {'PASS' if c4_3 else 'FAIL'}")
 
-    # 4. 図の作成（凡例が曲線に重ならないように配置）
-    figs_dir = pathlib.Path(__file__).resolve().parent.parent / "figs"
-    figs_dir.mkdir(exist_ok=True)
-    out_pdf = figs_dir / "ch01_weyl.pdf"
-
-    # 間引き（k <= 500 は全部、それ以降は対数等間隔でサンプリング + 50000 を必ず含める）
-    idx_plot = np.unique(np.concatenate([
-        np.arange(1, 501),
-        np.geomspace(501, K_MAX, 800).astype(int),
-        np.array([K_MAX]),
-    ])) - 1
-    kp = k_idx[idx_plot]
-    rp = r2[idx_plot]
-    approx_p = 1.0 + 2.0 / np.sqrt(np.pi * kp)
-
-    fig, ax = plt.subplots(figsize=(6.4, 3.2))
-    ax.plot(kp, rp, color="#1F4E79", linewidth=0.9, label=r"$\lambda_k / (4k/\pi)$")
-    ax.plot(kp, approx_p, color="#B35C00", linewidth=1.1, linestyle="--",
-            label=r"$1 + 2/\sqrt{\pi k}$")
-    ax.axhline(1.0, color="#555555", linewidth=0.8, linestyle=":", label=r"limit $1$")
-    ax.set_xscale("log")
-    ax.set_xlim(1, K_MAX)
-    ax.set_ylim(0.95, 1.65)
-    ax.set_xlabel(r"$k$ (log scale)")
-    ax.set_ylabel(r"$\lambda_k / (4k/\pi)$")
-    ax.grid(True, which="major", alpha=0.3, linewidth=0.5)
-    ax.legend(loc="upper right", frameon=True, framealpha=0.95, fontsize=9)
-    ax.annotate(
-        rf"$k=5\times 10^4$: {r2[K_MAX-1]:.4f}",
-        xy=(K_MAX, r2[K_MAX - 1]),
-        xytext=(3500, 1.18),
-        fontsize=8.5,
-        color="#1F4E79",
-        arrowprops=dict(arrowstyle="->", color="#1F4E79", lw=0.8),
-    )
-    fig.tight_layout()
-    fig.savefig(out_pdf, format="pdf")
-    plt.close(fig)
-    print(f"\nsaved figure: {out_pdf}")
+    # 4. 図の作成
+    make_figure(k_idx, r2, K_MAX)
 
     all_ok = c1 and c2 and c3 and c4_1 and c4_2 and c4_3
     return 0 if all_ok else 1

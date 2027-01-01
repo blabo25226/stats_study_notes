@@ -1,0 +1,508 @@
+\chapter{ODE I：陽的解法}\label{ch:02}
+
+\begin{goalbox}
+\begin{enumerate}
+\item 常微分方程式を時間を刻んで解く1段階法と多段法を式で書け、局所打ち切り誤差と大域誤差を区別できる。
+\item 大域誤差が刻みの何乗で減るかを証明でき、その上界が何を保証し、何を保証しないかを言える。
+\item ルンゲ・クッタ法の次数条件と安定性関数を導き、絶対安定領域から刻みの上限を決められる。
+\item 埋め込み型公式で刻みを自動で選ぶ仕組みと、その見積もりの限界を説明できる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad \cref{ch:01}（丸め誤差、収束の次数の実測、合否の基準の書き方）、M1（テイラーの定理、固有値と対角化）、M5（解の存在と一意性、グロンウォールの不等式）、PH1（ばねと振り子：第1章、第4章。中心力：第5章）。
+
+\noindent\textbf{証明なしに使う事実}
+\begin{enumerate}[label=(K\arabic*),leftmargin=*]
+\item 積分の剰余項をもつテイラーの定理（M1 定理3.14）。成分ごとに使う。
+\item M5 定理3.8（ピカール・リンデレーフ）、定理3.9（一意性）、定理3.16（線形増大なら解は区間全体にある）と、命題3.1（$x'=\sqrt{\abs x}$の解の全体）。
+\item \cref{ch:01}の演算の標準模型\cref{eq:01-model}と、次数の測り方（\cref{thm:01-order}）。
+\item ダールキストの等価定理（\cref{thm:02-dahlquist}。引用）。
+\end{enumerate}
+
+\begin{table}[htbp]
+\centering\small
+\caption{この章の記号}\label{tab:02-symbols}
+\begin{tabular}{L{38mm}L{118mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$y(t)\in\R^d$、$y_n$、$f$ & 厳密な解、時刻$t_n=t_0+nh$での数値解、右辺。$\abs{\ }$はユークリッドノルム \\
+$h$、$T$、$N$ & 刻み、終わりの時刻、歩数（$Nh=T-t_0$）。\cref{ch:01}の$T$（周期）とは別 \\
+$\Phi$、$\tau_n$、$e_n$ & 1歩の増分の関数、局所打ち切り誤差、大域誤差$e_n=y_n-y(t_n)$（\cref{ch:01}の$E$と同じ向き） \\
+$L$、$M$、$\Lambda$、$p$ & $f$のリプシッツ定数、$\abs{y''}$の上限、$\Phi$のリプシッツ定数、次数 \\
+$s$、$a_{ij},b_i,c_i$、$k_i$ & ルンゲ・クッタ法の段数、係数、段の傾き \\
+$\lambda$、$z=h\lambda$、$R(z)$、$S$ & 試験方程式の定数（複素数）、安定性関数、絶対安定領域 \\
+$\alpha_j,\beta_j$、$\rho,\sigma$ & 多段法の係数と特性多項式（\cref{sec:02-multi}） \\
+$\omega$、$H$、$x,v$ & 角振動数、質量あたりのエネルギー、位置と速度 \\
+使い回す文字 & $\alpha,\beta$は\cref{lem:02-gronwall}の定数、添字つきの$\alpha_j,\beta_j$は多段法の係数、\cref{sec:02-rk}の$\beta$は2段公式の母数。仮定の番号(H1)の H はエネルギー$H$とは別 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{最初の問い}\label{sec:02-question}
+
+惑星の軌道や振り子の運動は、式で解けないことが多い。そこで、今の位置と速度から、少し先の位置と速度を計算し、これを繰り返す。刻みを半分にすれば誤差はどれだけ減るのか。1歩の誤差は小さくても、何万歩も進むと積もって答えが壊れないか。どこまでなら信用できるのか。
+
+いちばん簡単な例は、摩擦のない台の上で、ばねにつないだおもりの運動である（\cref{fig:02-spring}）。ばねは、自然な長さからのずれ$x$に比例する力$-kx$で、元へ戻そうとする（フックの法則。実験で確かめられた、ずれが小さいときの法則）。ニュートンの運動の法則（質量$\times$加速度$=$力）から$m\ddot x=-kx$で、$\omega=\sqrt{k/m}$とおくと$\dot x=v$、$\dot v=-\omega^2x$である。質量あたりのエネルギー$H=(v^2+\omega^2x^2)/2$は、時間がたっても変わらない。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small}]
+\draw[thick] (0,1.1)--(0,0)--(6.6,0);
+\foreach \y in {0.2,0.5,0.8} \draw (-0.2,\y-0.15)--(0,\y);
+\draw[thick] (0,0.45)--(0.4,0.45) \foreach \i in {0,...,9} { -- ++(0.15,0.2) -- ++(0.15,-0.4) -- ++(0.15,0.2)} -- (5.2,0.45);
+\draw[fill=bkorange!50] (5.2,0.05) rectangle (6.0,0.85);
+\node at (5.6,0.45) {$m$};
+\draw[dashed] (4.7,-0.1)--(4.7,1.1) node[above] {自然な長さの位置};
+\draw[->] (4.7,-0.3)--(5.6,-0.3) node[midway,below] {ずれ $x$};
+\draw[->,bkred,very thick] (5.2,1.05)--(4.0,1.05) node[left] {力 $-kx$};
+\end{tikzpicture}
+\caption{ばねにつないだおもり（摩擦と空気の抵抗は無視する）。}\label{fig:02-spring}
+\end{figure}
+
+今の値で傾きを計算し、その傾きのまま$h$だけ進むのが\emphx{陽的オイラー法}である。ばねでは$x_{n+1}=x_n+hv_n$、$v_{n+1}=v_n-h\omega^2x_n$となり、代入すると
+\begin{equation}\label{eq:02-energy}
+H_{n+1}=(1+h^2\omega^2)H_n
+\end{equation}
+である（PH1 第4章の式(4.15)の前後の議論と同じ）。本当は一定の$H$が、どんなに小さい刻みでも、毎歩増える。$\omega=1$、$h=0.1$なら200歩（約3周）で約$7.3$倍になる。$h=0.01$でも1万歩で約$2.7$倍である（\cref{fig:02-euler}）。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\linewidth]{第1版/figs/ch02_euler.pdf}
+\caption{$\omega=1$、初めの状態$(x,v)=(1,0)$、$h=0.1$で200歩。左は横軸が位置、縦軸が速度の図（相平面。1点が1つの状態を表す）。厳密解は円を回るが、オイラー法は外へ広がる。右はエネルギー。}\label{fig:02-euler}
+\end{figure}
+
+\section{定式化：解、1段階法、次数}\label{sec:02-setup}
+
+\subsection*{解があること}
+
+数値解を作る前に、近づく相手があるかを確かめる。扱うのは初期値問題$y'=f(t,y)$、$y(t_0)=y_0$（$y\in\R^d$）である。多くの定理で次を仮定する。
+
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $f:[t_0,T]\times\R^d\to\R^d$は連続で、定数$L>0$があって、すべての$t,u,v$で$\abs{f(t,u)-f(t,v)}\le L\abs{u-v}$（\emphx{大域リプシッツ}）。
+\item 解$y$は$C^2$級である（次数$p$の解法では$C^{p+1}$級とする）。
+\end{enumerate}
+
+(H1)があれば、解は$[t_0,T]$全体にただ1つある。局所的な存在はM5 定理3.8、一意性は定理3.9、区間全体に延びることは、$\abs{f(t,u)}\le\abs{f(t,0)}+L\abs u$に定理3.16を使えばよい（数学の定理）。ばねや振り子（$\dot\theta=v$、$\dot v=-\omega^2\sin\theta$）は(H1)をみたす。惑星の引力は太陽の位置で大きさが無限になるのでみたさないが、軌道が太陽から離れている間は、その近くで同様の不等式が使える（この局所版は証明しない）。
+
+\subsection*{1段階法と2つの誤差}
+
+\begin{teigi}[1段階法、局所打ち切り誤差、次数]\label{def:02-onestep}
+$y_{n+1}=y_n+h\,\Phi(t_n,y_n,h)$の形の解法を\emphx{1段階法}という。厳密な解の上の点から1歩だけ進んだ結果と、厳密な解との差
+\[
+\tau_{n+1}=y(t_n)+h\,\Phi(t_n,y(t_n),h)-y(t_{n+1})
+\]
+を\emphx{局所打ち切り誤差}という。$\max_n\abs{\tau_{n+1}}/h\to0$（$h\to0$）なら\emphx{整合}という。右辺$f$が十分滑らかなどの問題に対しても、定数$C,h_0$があって$h\le h_0$で$\max_n\abs{\tau_{n+1}}\le Ch^{p+1}$となるとき、\emphx{次数}は$p$以上という。
+\end{teigi}
+
+\noindent\textbf{当てはまる例}：オイラー法は$\Phi=f(t,y)$。\textbf{紛らわしい例}：$y_{n+2}$を$y_{n+1}$と$y_n$から作る公式は、2つ前の値も使うので1段階法ではない（\cref{sec:02-multi}）。\textbf{注意}：文献によっては$\tau/h$を局所打ち切り誤差と呼び、次数$p$を「それが$O(h^p)$」と定める。どちらでも$p$は同じである。
+
+\emphx{局所}打ち切り誤差は1歩で新しく入る誤差で、知りたいのは積もった\emphx{大域誤差}$e_n=y_n-y(t_n)$である。2つの関係は
+\begin{equation}\label{eq:02-recursion}
+e_{n+1}=e_n+h\{\Phi(t_n,y_n,h)-\Phi(t_n,y(t_n),h)\}+\tau_{n+1}
+\end{equation}
+である（定義から引き算するだけ）。前の誤差は、そのまま持ち越されるのではなく、右辺が$y$によって違う分だけ拡大や縮小を受ける。図で言えば、1歩ごとに隣の解の曲線へ乗り移り、その後は曲線どうしの開き方に従う（\cref{fig:02-jump}）。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small},yscale=0.82]
+\draw[->] (0,0)--(8.3,0) node[right] {$t$}; \draw[->] (0,0)--(0,4.3) node[above] {$y$};
+\draw[thick,bkblue] plot[domain=0:7.5] (\x,{0.8*exp(0.17*\x)});
+\draw[bkgray,dashed] plot[domain=2.5:7.5] (\x,{1.056*exp(0.17*\x)});
+\draw[bkgray,dashed] plot[domain=5:7.5] (\x,{1.366*exp(0.17*\x)});
+\draw[bkred,very thick] (0,0.8)--(2.5,1.615)--(5,2.470)--(7.5,3.898);
+\foreach \x/\y in {0/0.8,2.5/1.615,5/2.470,7.5/3.898} \fill[bkred] (\x,\y) circle (2pt);
+\draw[<->] (2.5,1.224)--(2.5,1.615); \node[above left] at (2.5,1.65) {$\abs{\tau_1}$};
+\draw[<->] (7.62,2.862)--(7.62,3.898) node[midway,right] {大域誤差 $\abs{e_3}$};
+\node[bkblue,below right] at (5.6,2.05) {初期値を通る厳密な解};
+\end{tikzpicture}
+\caption{局所打ち切り誤差と大域誤差（模式図）。灰色の破線は、数値解の点を通る別の厳密な解である。}\label{fig:02-jump}
+\end{figure}
+
+\subsection*{主張の身分}
+
+\begin{table}[H]
+\centering\small
+\caption{この章の主張の身分。}\label{tab:02-status}
+\begin{tabular}{L{62mm}L{32mm}L{56mm}}
+\toprule
+主張 & 身分 & 根拠 \\
+\midrule
+解がただ1つある & 数学の定理 & M5 定理3.8、3.9、3.16 \\
+解法の次数、大域誤差の上界 & 数学の定理 & テイラーの定理と\cref{lem:02-gronwall} \\
+この刻みで計算値は十分正しい & 数値実験による検証 & \cref{ch:01}の手順。証明ではない \\
+安全率$0.9$などの選び方 & 経験則 & 状況で外れる \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{陽的オイラー法の大域誤差}\label{sec:02-euler}
+
+\begin{hodai}[離散グロンウォールの不等式]\label{lem:02-gronwall}
+(H1) $a_n\ge0$、$\alpha>0$、$\beta\ge0$で、すべての$n$について$a_{n+1}\le(1+\alpha)a_n+\beta$。このとき
+\[
+a_n\le(1+\alpha)^na_0+\beta\,\frac{(1+\alpha)^n-1}{\alpha}\le e^{n\alpha}a_0+\beta\,\frac{e^{n\alpha}-1}{\alpha}.\qquad\Shoumei
+\]
+\end{hodai}
+\begin{proof}
+1つ目の不等式を帰納法で示す。$n=0$は等号である。$n$で正しければ、(H1)と$1+\alpha>0$より
+\[
+a_{n+1}\le(1+\alpha)^{n+1}a_0+\beta\Bigl\{\frac{(1+\alpha)^{n+1}-(1+\alpha)}{\alpha}+1\Bigr\}
+\]
+で、波括弧の中は$\{(1+\alpha)^{n+1}-1\}/\alpha$に等しい。2つ目は$1+\alpha\le e^\alpha$による。
+\end{proof}
+
+\noindent M5 定理3.5の(c)（積分の形の不等式から指数関数の上界を出す）の、和の版である。
+
+\begin{teiri}[陽的オイラー法の誤差]\label{thm:02-euler}
+次を仮定する。(H1) \cref{sec:02-setup}の大域リプシッツ条件。(H2) 解は$C^2$級で、$M=\max_{[t_0,T]}\abs{y''}$。このとき$y_0=y(t_0)$から始めた陽的オイラー法は、$t_n\le T$で
+\[
+\abs{\tau_n}\le\frac{M}{2}h^2,\qquad
+\abs{y_n-y(t_n)}\le\frac{hM}{2L}\bigl(e^{L(t_n-t_0)}-1\bigr).\qquad\Shoumei
+\]
+\end{teiri}
+\begin{proof}
+(H2)と(K1)より
+\[
+y(t_{n+1})=y(t_n)+h\,y'(t_n)+\int_{t_n}^{t_{n+1}}(t_{n+1}-s)\,y''(s)\,\dd s .
+\]
+$y'(t_n)=f(t_n,y(t_n))$だから、$\tau_{n+1}$は最後の積分の符号を変えたもので、$\abs{\tau_{n+1}}\le M\int_0^h r\,\dd r=Mh^2/2$。次に\cref{eq:02-recursion}で$\Phi=f$とし、(H1)を使うと
+\[
+\abs{e_{n+1}}\le(1+hL)\abs{e_n}+\frac{M}{2}h^2 .
+\]
+\cref{lem:02-gronwall}を$\alpha=hL$、$\beta=Mh^2/2$、$a_0=0$で使うと、$nh=t_n-t_0$より結論を得る。
+\end{proof}
+
+これで最初の問いの半分が答えられる。有限の区間では、上界は$h$に比例する（次数1）。刻みを半分にすると、上界は半分になる。ただし係数に$e^{LT}$の形の因子が入る。
+
+\noindent\textbf{例（上界に近い場合がある）}：$g(t)=t^2/2$として$y'=L\{y-g(t)\}+t$、$y(0)=0$を考える。解は$y=g$で$M=1$である。$\tau_{n+1}=g+hg'-g(t+h)=-h^2/2$が毎歩同じなので、$e_{n+1}=(1+hL)e_n-h^2/2$を解いて$\abs{e_n}=h\{(1+hL)^n-1\}/(2L)$となる。$L=1$、$T=1$、$h=0.01$では$0.00852$で、上界$0.00859$の$99\,\%$である。$L$と$M$だけを使う限り、この上界はほとんど改良できない。
+
+\noindent\textbf{例（上界が悲観的な場合）}：$y'=\lambda y$、$y(0)=1$では$L=\abs\lambda$である。$\lambda>0$なら$M=\lambda^2e^{\lambda T}$で、上界は$(h\lambda e^{\lambda T}/2)(e^{\lambda T}-1)$になる。実際の誤差は$h\to0$で主要部が$h\lambda^2Te^{\lambda T}/2$なので、上界との比は$(e^{\lambda T}-1)/(\lambda T)$である。$\lambda T$が小さければ$1$に近いが、$\lambda T=10$では約$2200$になる。$\lambda<0$では違いがもっと大きい。$\lambda=-10$、$T=5$、$h=0.01$の上界は約$2.6\times10^{20}$だが、実際の誤差は最大でも約$0.019$である。上界の$e^{LT}$は「隣の解どうしが$e^{LT}$で離れるかもしれない」という最悪の見積もりで、解が寄り集まる問題では起こらない。
+
+\begin{hanrei}[(H2)の$C^2$を外す]\label{cex:02-c1}
+$f(t)=\sum_{k\ge0}2^{-k/2}\{1-\cos(2\pi2^kt)\}$は一様収束するので連続で、$y$に依らない（(H1)をみたす）。$y'=f(t)$、$y(0)=0$の解は$C^1$級である。下で示す誤差の大きさは\cref{thm:02-euler}と両立しないので、$C^2$級ではない。$y(1)=\sum_{k\ge0}2^{-k/2}$である。$h=2^{-m}$のオイラー法は$y_N=h\sum_{n<2^m}f(nh)$で、$k\ge m$の項は格子点で$0$、$k<m$の項の平均はちょうど$2^{-k/2}$になる（余弦を周期全体で等間隔に足すと$0$）。よって$y_N=\sum_{k<m}2^{-k/2}$、誤差は
+\[
+\abs{y_N-y(1)}=\sum_{k\ge m}2^{-k/2}=\frac{h^{1/2}}{1-2^{-1/2}}
+\]
+で、どんな$C$についても$Ch$以下にならない。
+\end{hanrei}
+
+\begin{hanrei}[(H1)のリプシッツ条件を外す]\label{cex:02-sqrt}
+$y'=\sqrt{\abs y}$、$y(0)=0$。右辺は連続だが$y=0$の近くでリプシッツでない。解は$y=0$も$y=t^2/4$もあり、ほかにも無数にある（M5 命題3.1）。オイラー法は$y_n=0$のままで、滑らかな解$t^2/4$との差は、$h$をいくら小さくしても$T^2/4$である。
+\end{hanrei}
+
+\section{一般の1段階法の収束と、丸め誤差}\label{sec:02-conv}
+
+\begin{teiri}[1段階法の収束]\label{thm:02-conv}
+次を仮定する。(H1) 定数$\Lambda>0$、$h_0>0$があって、$0<h\le h_0$で$\abs{\Phi(t,u,h)-\Phi(t,v,h)}\le\Lambda\abs{u-v}$。(H2) $0<h\le h_0$で$\max_n\abs{\tau_n}\le Ch^{p+1}$。このとき$y_0=y(t_0)$から始めると
+\[
+\abs{y_n-y(t_n)}\le Ch^p\,\frac{e^{\Lambda(t_n-t_0)}-1}{\Lambda}\qquad(t_n\le T).\qquad\Shoumei
+\]
+(H2)の代わりに整合性（$\delta(h)=\max_n\abs{\tau_n}/h\to0$）だけでも、右辺の$Ch^p$を$\delta(h)$にした不等式が成り立ち、数値解は一様に解に収束する。
+\end{teiri}
+\begin{proof}
+\cref{eq:02-recursion}と(H1)より$\abs{e_{n+1}}\le(1+h\Lambda)\abs{e_n}+\abs{\tau_{n+1}}$。(H2)で$\abs{\tau_{n+1}}\le Ch^{p+1}$（整合性だけなら$\le h\,\delta(h)$）と置き、\cref{lem:02-gronwall}を使う。
+\end{proof}
+
+\noindent (H1)は、前の誤差が1歩で$(1+h\Lambda)$倍より大きくならないという\emphx{安定性}である。定理は「整合で安定なら収束する」という形をしている。\textbf{例}：オイラー法では$\Lambda=L$。\textbf{(H2)の整合性を外す}と、$y_{n+1}=y_n+2hf(t_n,y_n)$は(H1)をみたすが、$y'=1$で$y_N=2T$となり、$y(T)=T$に収束しない（別の方程式を解いている）。\textbf{(H1)を外す}と、\cref{cex:02-sqrt}のように、整合でも目当ての解に収束しないことがある。
+
+\subsection*{丸め誤差を入れる}
+
+計算機では、1歩ごとに丸め誤差も入る（\cref{eq:01-model}）。計算値$\hat y_n$が
+\[
+\hat y_{n+1}=\hat y_n+h\,\Phi(t_n,\hat y_n,h)+\rho_{n+1},\qquad\abs{\rho_{n+1}}\le\varepsilon_r
+\]
+をみたすと仮定する（$\Phi$の計算の誤差も$\rho$に含める）。
+
+\begin{kei}[刻みを小さくしすぎると悪化しうる]\label{cor:02-round}
+\cref{thm:02-conv}の(H1)(H2)と上の仮定のもとで、
+\[
+\abs{\hat y_n-y(t_n)}\le\Bigl(Ch^p+\frac{\varepsilon_r}{h}\Bigr)\frac{e^{\Lambda(t_n-t_0)}-1}{\Lambda}.\qquad\Shoumei
+\]
+\end{kei}
+\begin{proof}
+$e_n=\hat y_n-y(t_n)$とすると$\abs{e_{n+1}}\le(1+h\Lambda)\abs{e_n}+Ch^{p+1}+\varepsilon_r$。\cref{lem:02-gronwall}を$\beta=Ch^{p+1}+\varepsilon_r$で使う。
+\end{proof}
+
+\noindent 歩数が$1/h$に比例して増えるので、丸めの項は$\varepsilon_r/h$になる。\cref{thm:01-step}の差分と同じ形である。括弧の中は$h^{p+1}=\varepsilon_r/(pC)$で最小になる。$C=1$、$\varepsilon_r=10^{-16}$なら、$p=1$で$h=10^{-8}$、$p=4$で約$4.8\times10^{-4}$である。これは上界の最小点で、実際の丸め誤差は打ち消し合ってこれより小さいことが多い。
+
+\section{ルンゲ・クッタ法}\label{sec:02-rk}
+
+オイラー法は区間の左端の傾きだけで進む。区間の途中の傾きを試しに計算して使えば、曲がりを取り込める（\cref{fig:02-stages}）。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small},scale=0.85]
+\foreach \sh/\name in {0/中点法,8/ホイン法} {
+\begin{scope}[shift={(\sh,0)}]
+\draw[->] (0,0)--(5.2,0) node[right] {$t$};
+\draw[thick,bkblue] plot[domain=0.5:4.5] (\x,{0.6*exp(0.35*(\x-0.5))});
+\fill (0.5,0.6) circle (2pt);
+\draw (0.5,0)--(0.5,-0.1) node[below] {$t_n$}; \draw (4.5,0)--(4.5,-0.1) node[below] {$t_{n+1}$};
+\node at (2.5,3.4) {\name};
+\end{scope}}
+\draw[bkgray,dashed] (0.5,0.6)--(2.5,1.02);
+\fill[bkgray] (2.5,1.02) circle (2pt); \node[bkgray,below right] at (2.7,0.8) {中点で傾き $k_2$};
+\draw[->,bkgray] (2.5,1.02)--(3.4,1.34);
+\draw[bkred,very thick,->] (0.5,0.6)--(4.5,2.03); \node[bkred] at (1.7,2.1) {傾き $k_2$ で進む};
+\begin{scope}[shift={(8,0)}]
+\draw[bkgray,dashed] (0.5,0.6)--(4.5,1.44);
+\fill[bkgray] (4.5,1.44) circle (2pt); \node[bkgray,below] at (3.9,0.9) {右端で傾き $k_2$};
+\draw[->,bkgray] (4.5,1.44)--(5.2,1.95);
+\draw[bkred,very thick,->] (0.5,0.6)--(4.5,2.43);
+\node[bkred] at (1.7,2.4) {傾き $(k_1+k_2)/2$};
+\end{scope}
+\end{tikzpicture}
+\caption{2段の公式。灰色は傾きを調べるための仮の一歩、赤が実際の一歩（模式図。$k_1$は左端の傾き）。}\label{fig:02-stages}
+\end{figure}
+
+\begin{teigi}[陽的ルンゲ・クッタ法]\label{def:02-rk}
+$s$を段数とする。$i=1,\dots,s$の順に
+\[
+k_i=f\Bigl(t_n+c_ih,\;y_n+h\sum_{j<i}a_{ij}k_j\Bigr),\qquad y_{n+1}=y_n+h\sum_{i=1}^sb_ik_i
+\]
+とする（この章では$c_i=\sum_ja_{ij}$とする）。係数を$c$を左、$A=(a_{ij})$を右、$b$を下に並べた表を\emphx{ブッチャーの表}という。
+\end{teigi}
+
+\noindent\textbf{例}：オイラー法は$s=1$、$b_1=1$。\textbf{当てはまらない例}：$k_i$の式の右辺に$k_i$自身が現れる公式は陰的で、方程式を解く必要がある（第3章・予定）。(H1)があれば、各$k_i$は$y_n$についてリプシッツ（定数$L_i=L(1+h_0\sum_{j<i}\abs{a_{ij}}L_j)$）なので、\cref{thm:02-conv}の(H1)は自動的に成り立つ。残るのは局所打ち切り誤差の次数である。
+
+\begin{teiri}[2段2次の次数条件]\label{thm:02-rk2}
+(H1) $f$は$C^2$級で、解の近くで2階までの偏導関数が有界。このとき2段の公式は
+\[
+b_1+b_2=1,\qquad b_2c_2=\frac12,\qquad b_2a_{21}=\frac12
+\]
+をみたせば次数2以上である。逆に、すべての滑らかな$f$で次数2以上なら、この3つが成り立つ。\ \Shoumei
+\end{teiri}
+\begin{proof}
+解の上の点$(t,y)$で考え、偏導関数は$f_t,f_y$（ヤコビ行列）と書く。(H1)より解は$C^3$級で、$y''=f_t+f_yf$だから、(K1)より
+\[
+y(t+h)=y+hf+\frac{h^2}{2}(f_t+f_yf)+O(h^3).
+\]
+また$f$のテイラー展開より$k_2=f(t+c_2h,y+ha_{21}f)=f+h(c_2f_t+a_{21}f_yf)+O(h^2)$。したがって1歩は
+\[
+y+h(b_1+b_2)f+h^2b_2(c_2f_t+a_{21}f_yf)+O(h^3).
+\]
+係数が条件をみたせば差は$O(h^3)$である。必要性：$f=1$では差が$(b_1+b_2-1)h$なので$b_1+b_2=1$。そのもとで、$y(0)=0$で$f=t$とすると差は$(b_2c_2-\tfrac12)h^2$、$y(0)=1$で$f=y$とすると差は$(b_2a_{21}-\tfrac12)h^2+O(h^3)$になる。
+\end{proof}
+
+解は$b_2=\beta\ne0$、$b_1=1-\beta$、$c_2=a_{21}=1/(2\beta)$の1つの母数の族である。$\beta=1$が\emphx{中点法}（$k_2$は中点の傾き）、$\beta=\frac12$が\emphx{ホイン法}（両端の傾きの平均）である。\textbf{(H1)を外すと}次数は出ないことがある（\cref{sec:02-nonsmooth}）。
+
+\subsection*{古典的な4次の公式}
+
+\emphx{古典的ルンゲ・クッタ法}は4段で、
+\begin{gather*}
+k_1=f(t_n,y_n),\quad k_2=f\bigl(t_n+\tfrac h2,y_n+\tfrac h2k_1\bigr),\quad k_3=f\bigl(t_n+\tfrac h2,y_n+\tfrac h2k_2\bigr),\quad k_4=f(t_n+h,y_n+hk_3),\\
+y_{n+1}=y_n+\frac h6(k_1+2k_2+2k_3+k_4).
+\end{gather*}
+次数4の条件は、次の8個の式である（和は全部の添字にわたる。\Inyou\cite{butcher2016,hairer1993}）。
+\begin{gather*}
+\textstyle\sum b_i=1,\ \ \sum b_ic_i=\frac12,\ \ \sum b_ic_i^2=\frac13,\ \ \sum b_ia_{ij}c_j=\frac16,\ \ \sum b_ic_i^3=\frac14,\\
+\textstyle\sum b_ic_ia_{ij}c_j=\frac18,\ \ \sum b_ia_{ij}c_j^2=\frac1{12},\ \ \sum b_ia_{ij}a_{jk}c_k=\frac1{24}.
+\end{gather*}
+上の公式の係数は8個すべてをみたす（\texttt{check\_ch02.py}で確認）。一般の$f$で4次になることの証明は引用とする。スカラーの自励系$y'=f(y)$に限れば、1歩の展開が解のテイラー展開と$h^4$まで一致することを記号計算で確かめた（同じスクリプト）。ただし、これは連立の方程式の証明にはならない。
+
+\noindent\textbf{段と次数}：$s\le4$には$s$段で次数$s$の公式がある。次数5以上では、次数より多い段が要る（\Inyou\cite{butcher2016}）。次数条件を一般の次数で組み立てる理論（根つき木を使う）も、ここでは扱わない。
+
+\section{絶対安定領域}\label{sec:02-stab}
+
+\cref{thm:02-conv}は$h\to0$の話である。実際の計算は、刻みを1つに決めて何歩も進む。その振る舞いを、\emphx{試験方程式}$y'=\lambda y$（$\lambda\in\C$）で調べる。解の大きさは$e^{(\mathrm{Re}\,\lambda)t}$で、$\mathrm{Re}\,\lambda<0$なら減衰、$\mathrm{Re}\,\lambda=0$なら大きさは一定である。
+
+\begin{teigi}[安定性関数と絶対安定領域]\label{def:02-stab}
+1段階法を試験方程式に使うと$y_{n+1}=R(z)\,y_n$（$z=h\lambda$）の形になるとき、$R$を\emphx{安定性関数}、$S=\{z\in\C:\abs{R(z)}\le1\}$を\emphx{絶対安定領域}という。$y_0\ne0$のとき、$\abs{y_n}$が$n$によらず有界であることと$z\in S$は同値である。
+\end{teigi}
+
+\noindent\textbf{例}：オイラー法は$R(z)=1+z$で、$S$は中心$-1$、半径$1$の円板である。\textbf{混同しやすい例}：\cref{thm:02-conv}の安定性は、誤差の増え方が1歩あたり$1+h\Lambda$倍以下というもので、$\abs{y_n}$が増えないことではない。
+
+\begin{teiri}[陽的ルンゲ・クッタ法の安定性関数]\label{thm:02-poly}
+(H1) $s$段の陽的ルンゲ・クッタ法である。このとき次が成り立つ。\ \Shoumei
+\begin{enumerate}[label=(\arabic*)]
+\item $R(z)=1+\sum_{k=1}^s(b^\top A^{k-1}\mathbf 1)z^k$は$s$次以下の多項式である（$\mathbf1=(1,\dots,1)^\top$）。
+\item さらに(H2) 次数$p$以上なら、$k\le p$の係数は$1/k!$である。とくに$s=p$（$s\le4$）の公式はどれも$R(z)=\sum_{k=0}^sz^k/k!$をもつ。
+\item さらに(H3) 整合なら、$S$は有界である。
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+(1) $Y=(y_n+h\sum_ja_{ij}k_j)_i$を段の値のベクトルとすると、$k=\lambda Y$、$Y=y_n\mathbf1+zAY$。$A$は狭義の下三角だから$A^s=0$で、$Y=\sum_{k=0}^{s-1}(zA)^ky_n\mathbf1$。$y_{n+1}=y_n+zb^\top Y$に代入する。(2) $y(0)=1$から1歩の局所打ち切り誤差は$R(h\lambda)-e^{h\lambda}$で、(H2)よりこれが$O(h^{p+1})$。多項式と指数関数の展開の係数は$p$次まで一致する。(3) (H3)より$R(h)-e^h=o(h)$だから$R'(0)=1$で、$R$は定数でない。定数でない多項式は$\abs z\to\infty$で$\abs{R(z)}\to\infty$となるから、$S$は有界である。
+\end{proof}
+
+\noindent\textbf{(H1)を外すと}結論は壊れる。たとえば、新しい値の傾きを使う$y_{n+1}=y_n+h\lambda y_{n+1}$は$R=1/(1-z)$で、$S$は左半平面全体を含む（陰的解法。第3章・予定）。\textbf{(H3)を外した}$b=0$の公式は$R\equiv1$で$S=\C$だが、何も計算していない。
+
+\subsection*{実軸と虚軸}
+
+\begin{meidai}[安定区間]\label{prop:02-intervals}
+$R_p(z)=\sum_{k\le p}z^k/k!$とする。\ \Shoumei
+\begin{enumerate}[label=(\arabic*)]
+\item 実数$x<0$で$\abs{R_p(x)}\le1$となる範囲は、$p=1,2$では$[-2,0)$、$p=4$では$[x_*,0)$。ここで$x_*\approx-2.785$は$x^3+4x^2+12x+24=0$のただ1つの実根である。
+\item 虚軸$z=iy$では、$y\ne0$で$\abs{R_1}>1$、$\abs{R_2}>1$。$\abs{R_4(iy)}\le1\iff\abs y\le2\sqrt2$。
+\end{enumerate}
+\end{meidai}
+\begin{proof}
+(1) $p=1$：$-1\le1+x\le1$。$p=2$：$R_2(x)=\{(x+1)^2+1\}/2>0$で、$R_2(x)-1=x(x+2)/2\le0$。$p=4$：$R_4=R_2+\frac{x^3}{6}(1+\frac x4)$は、$R_4(x)=\frac1{24}\{(x^2+2x)^2+8(x+\tfrac32)^2+6\}>0$と書ける。$R_4(x)-1=x(x^3+4x^2+12x+24)/24$で、括弧の中の3次式は導関数$3x^2+8x+12>0$より単調増加だから、実根$x_*$はただ1つで、$x<0$で$R_4\le1$は$x\ge x_*$と同じである。数値は二分法で求めた（\texttt{check\_ch02.py}）。
+(2) 直接計算して
+\begin{gather*}
+\abs{R_1(iy)}^2=1+y^2,\qquad\abs{R_2(iy)}^2=\Bigl(1-\frac{y^2}{2}\Bigr)^2+y^2=1+\frac{y^4}{4},\\
+\abs{R_4(iy)}^2=\Bigl(1-\frac{y^2}{2}+\frac{y^4}{24}\Bigr)^2+\Bigl(y-\frac{y^3}{6}\Bigr)^2=1-\frac{y^6(8-y^2)}{576}.
+\end{gather*}
+\end{proof}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.47\linewidth]{第1版/figs/ch02_region.pdf}
+\caption{絶対安定領域の境界$\abs{R(z)}=1$。内側が安定。この3つのうち4次の公式だけが、原点以外の虚軸の点を含む。}\label{fig:02-region}
+\end{figure}
+
+\subsection*{ばねと、連立の方程式}
+
+線形の連立$y'=Ay$で$A$が対角化できるときは、固有ベクトルの方向ごとに試験方程式になるので、どの初期値でも数値解が有界であることと、すべての固有値で$h\lambda\in S$であることは同値である。非線形の方程式や、対角化できない行列では、この条件は目安で、定理ではない。
+
+ばねの固有値は$\lambda=\pm i\omega$で、虚軸の上にある。だからオイラー法では1歩で振幅が$\abs{1+ih\omega}=\sqrt{1+h^2\omega^2}$倍になり、これが\cref{eq:02-energy}である。4次の公式では$\omega h<2\sqrt2$で$\abs R<1$となり、逆に少しずつ減る（PH1 第4章の式(4.15)、PH2 第6章の速さの減り方）。$\omega h=2$では1歩で$\abs R^2=5/9$となる。本当は一定の振幅がなめらかに減り、摩擦があるように見える。
+
+虚軸の上で$\abs R>1$でも、\cref{thm:02-conv}とは矛盾しない。時刻$T$を固定すると、オイラー法の$H$の倍率は$(1+h^2\omega^2)^{T/h}\le e^{h\omega^2T}$で、$h\to0$なら$1$に近づく。壊れるのは、$h$を固定して$T$を大きくしたときである。
+
+\section{線形多段法}\label{sec:02-multi}
+
+ルンゲ・クッタ法は1歩に何回も$f$を計算する。計算済みの過去の値を使い回せば、1歩あたり1回で次数を上げられる。$y(t_{n+2})-y(t_{n+1})=\int_{t_{n+1}}^{t_{n+2}}f\,\dd t$の被積分関数を、$(t_n,f_n)$と$(t_{n+1},f_{n+1})$を通る1次式$f_{n+1}+\theta(f_{n+1}-f_n)$（$t=t_{n+1}+\theta h$）で置き換え、$\theta$を$0$から$1$まで積分すると
+\begin{equation}\label{eq:02-ab2}
+y_{n+2}=y_{n+1}+h\Bigl(\frac32f_{n+1}-\frac12f_n\Bigr),
+\end{equation}
+\emphx{2段のアダムス・バッシュフォース法}である。解を代入して$t_{n+1}$で展開すると、局所打ち切り誤差（計算値$-$真の値）は$-\frac5{12}h^3y'''+O(h^4)$で、次数は2である。
+
+\begin{teigi}[線形多段法、零安定]\label{def:02-multi}
+$f_{n}=f(t_n,y_n)$として
+$\sum_{j=0}^k\alpha_jy_{n+j}=h\sum_{j=0}^k\beta_jf_{n+j}$（$\alpha_k=1$）を\emphx{$k$段の線形多段法}という（$\beta_k=0$なら陽的）。$\rho(\zeta)=\sum\alpha_j\zeta^j$、$\sigma(\zeta)=\sum\beta_j\zeta^j$を第1、第2\emphx{特性多項式}という。$\rho(1)=0$かつ$\rho'(1)=\sigma(1)$なら\emphx{整合}という。$\rho$の根がすべて$\abs\zeta\le1$にあり、$\abs\zeta=1$の根が単根なら\emphx{零安定}という。
+\end{teigi}
+
+\noindent 零安定は、$y'=0$にこの公式を使った漸化式$\sum\alpha_jy_{n+j}=0$の解が、どれも有界であることに当たる。1段階法は$\rho=\zeta-1$なので零安定である。\cref{eq:02-ab2}は$\rho=\zeta(\zeta-1)$で零安定である。
+
+\begin{teiri}[ダールキストの等価定理]\label{thm:02-dahlquist}
+(H1) $f$は$[t_0,T]\times\R^d$で連続で、$y$について大域リプシッツ。(H2) 線形多段法で、出発の値$y_0,\dots,y_{k-1}$は$h\to0$で$y(t_0)$に収束する。(H1)をみたすすべての問題と(H2)をみたすすべての出発値で$\max_n\abs{y_n-y(t_n)}\to0$となるとき、公式は\emphx{収束する}という。公式が収束することと、整合かつ零安定であることは同値である（陰的な公式では$h$は十分小さいとする）。\ \Inyou\cite{dahlquist1956,hairer1993}
+\end{teiri}
+
+\noindent\textbf{具体例}：\cref{eq:02-ab2}は整合（$\rho'(1)=1=\sigma(1)$）で零安定だから収束する。\textbf{整合を外す}と、\cref{thm:02-conv}の後の$y_{n+1}=y_n+2hf_n$のように別の解へ近づく。零安定を外した例が次である。
+
+\begin{hanrei}[整合で次数は3なのに、収束しない]\label{cex:02-zero}
+$y_{n+2}+4y_{n+1}-5y_n=h(4f_{n+1}+2f_n)$。$\rho=(\zeta-1)(\zeta+5)$、$\sigma=4\zeta+2$で、$\rho'(1)=6=\sigma(1)$。局所打ち切り誤差は$O(h^4)$である。ところが$y'=0$、$y(0)=0$に使い、出発値を$y_0=0$、$y_1=\eta$とすると、漸化式$y_{n+2}=-4y_{n+1}+5y_n$の解は
+\[
+y_n=\frac{\eta}{6}\{1-(-5)^n\}.
+\]
+$\eta=h\to0$と出発値が正しい値に近づいても、$N=T/h$で$\abs{y_N}$は$h\,5^{T/h}/6$程度で発散する。$\eta$が丸め誤差ほどの$2^{-53}$でも、30歩で$\abs{y_{30}}$は約$1.7\times10^4$になる。
+\end{hanrei}
+
+\noindent 次数を高くするだけでは足りないことを示す例である。零安定な多段法の次数には上限があり（ダールキストの第1の障壁）、その内容は引用にとどめる\cite{hairer1993}。解を刻みの途中でも与える工夫（連続出力、密な出力）や、過去の値そのものが右辺に入る遅延方程式も扱わない。
+
+\section{刻みを自動で選ぶ}\label{sec:02-adaptive}
+
+惑星は太陽の近くで速く向きを変え、遠くではゆっくり動く。全体を一番細かい刻みで計算するのは無駄である。そこで、次数の違う2つの公式を同じ$y_n$から1歩ずつ進め、差で誤差を見積もる。同じ$k_i$を共有する組を\emphx{埋め込み型公式}という。
+
+点$y_n$を通る厳密な解を基準にした、次数$p$の公式の局所打ち切り誤差を$\tau^{(p)}=Kh^{p+1}+O(h^{p+2})$、次数$p+1$の公式のものを$\tau^{(p+1)}=O(h^{p+2})$とする。2つの1歩の結果の差は
+\[
+\mathrm{err}=\abs{\tau^{(p)}-\tau^{(p+1)}}=\abs K h^{p+1}+O(h^{p+2})
+\]
+である。$K\ne0$で$h$が十分小さく、$K$が隣の歩でほぼ同じと\emph{仮定}すると、刻みを$h'$に変えたときの誤差は$\mathrm{err}\,(h'/h)^{p+1}$と予想できる。これを許容値$\mathrm{tol}$にそろえ、安全率（$0.9$程度。経験則）を掛けて
+\begin{equation}\label{eq:02-step}
+h'=h\times\text{安全率}\times\Bigl(\frac{\mathrm{tol}}{\mathrm{err}}\Bigr)^{1/(p+1)}
+\end{equation}
+とする。$\mathrm{err}\le\mathrm{tol}$なら1歩を受け入れ、超えたら$h'$でやり直す。
+
+\noindent\textbf{例}：オイラー法とホイン法の組は$p=1$で、$\mathrm{err}=h\abs{k_2-k_1}/2$である。実際には、次数2と3の組（ボガッキ・シャンピン\cite{bogacki1989}）や、次数5と4の組（ドルマン・プリンス\cite{dormand1980}）がライブラリでよく使われる。
+
+この見積もりについて、3つの注意がある。(i) 見積もっているのは\emph{低い次数の側の局所}打ち切り誤差である。高い次数の値で進む（局所外挿）と、進んだ値の誤差は見積もられていない。(ii) $\mathrm{tol}$は大域誤差の保証ではない。$y'=y$、$0\le t\le10$を上の組（ホイン法の値で進む）で$\mathrm{tol}=10^{-3}$として解くと、終点の誤差は約$6$で、$\mathrm{tol}$の6000倍である。(iii) $K=0$になる所では見積もりが小さく出すぎる。
+
+\noindent\textbf{惑星の軌道で試す}：太陽を原点に固定し、惑星は距離の2乗に反比例する引力を受けるとする（万有引力の法則。PH1 第5章）。単位をうまくとると$\ddot{\bm r}=-\bm r/r^3$となり、半長軸$1$の楕円軌道は周期$2\pi$をもつ。離心率$0.6$の細長い楕円を、$\mathrm{tol}=10^{-4}$で1周解くと、刻みは太陽に近い所（$r=0.4$）で約$0.0023$、遠い所（$r=1.6$）で約$0.020$になった（735歩。\cref{fig:02-adaptive}）。終点の位置のずれは約$0.004$で、この場合も$\mathrm{tol}$より大きい。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\linewidth]{第1版/figs/ch02_adaptive.pdf}
+\caption{適応刻みで1周した軌道（点は各歩の位置）と、選ばれた刻み（\texttt{verify/sim\_ch02.py}）。右図の左端の跳びは、最初に試す刻みを$0.001$としたためである。}\label{fig:02-adaptive}
+\end{figure}
+
+\section{どこまで信用できるか}\label{sec:02-answer}
+
+最初の問いには、2つの定理で答える。第1に、有限の区間で解が滑らかなら、次数$p$の安定な1段階法の大域誤差は$Ch^p$で抑えられ、刻みを半分にすると上界は$1/2^p$になる。主要項が$Ch^p$（$C\ne0$）の形なら、実際の誤差も$h\to0$でこの割合で減る。ただし$C$は$e^{\Lambda T}$の形で時間とともに増えうる。第2に、刻みを固定して長く進むなら、$h\lambda$が絶対安定領域の外にあると、減衰するか大きさが一定のはずの成分が増える。
+
+極限で整理すると、次のようになる。
+\begin{itemize}
+\item $h\to0$（$T$固定）：数値解は解に近づく（\cref{thm:02-conv}）。丸めを入れると下限がある（\cref{cor:02-round}）。
+\item $T\to\infty$（$h$固定）：別の問題である。上界は$e^{\Lambda T}$で増える。エネルギーを長い時間よく保つ解法は第4章（予定）で扱う。
+\item $\lambda\to-\infty$：解の速い成分はすぐ消えるのに、陽的解法の刻みは$1/\abs\lambda$の数倍以下（オイラー法で$h\le2/\abs\lambda$）に縛られる。刻みを精度でなく安定性が決めるこの状況（硬い方程式）は、第3章（予定）で扱う。
+\end{itemize}
+
+\subsection{滑らかでない右辺では、次数が出ないことがある}\label{sec:02-nonsmooth}
+
+$y'=1+\abs{y-1}$、$y(0)=0$は(H1)をみたし（$L=1$）、解は$t<\log2$で$2-2e^{-t}$、その後$e^t/2$である。$y=1$を通る時刻で$y''$が$-1$から$1$へ跳ぶので、解は$C^2$級でない。4次の公式でも、折れ目をまたぐ1歩の誤差は、一般に$h^2$の大きさになる。係数は、折れ目が刻みのどの位置にあるかで変わるので、$h$を半分ずつにした実測の次数は乱れる。多くの$h$の中の最大をとると、次数は約$2$になる（\cref{sec:02-sim}）。逆に、折れ目がちょうど格子点に来るように$h$を選ぶと、4次が回復する。折れ目の位置が分かるなら、そこで区切って解くのがよい。
+
+\subsection{同じ手間で比べる}
+
+次数が高いほどよいとは限らない。比べるときは、右辺$f$を計算した回数をそろえる。$y'=-50y$、$0\le t\le1$で$f$を32回使うと、オイラー法（$h=1/32$、$z\approx-1.56$）は減衰するが、4次の公式（$h=1/8$、$z=-6.25$）は$\abs{R}\approx37$で発散する。1回の評価あたりの実軸の安定区間は、オイラー法が$2$、4次の公式が約$0.70$だからである。粗い精度で足り、安定性が刻みを決める場面では、低い次数が有利なことがある。
+
+\begin{warnbox}
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item \textbf{1歩の誤差が小さい}ことは、大域誤差が小さいことを意味しない（$y'=y$のように隣の解が離れる問題、\cref{sec:02-adaptive}の例）。
+\item \textbf{結果がなめらか}でも正しいとは限らない。安定領域の外では、振動しながら発散する（$y'=-50y$を$h=0.041$のオイラー法で解くと$R=-1.05$）。内側でも、4次の公式のばね（$\omega h=2$）のように、偽の減衰が出る。
+\item 次数の実測では、折れ目、丸め誤差、刻みが大きすぎることを疑う。刻みを半分にした2つの計算の一致だけでは、足りない。
+\end{enumerate}
+\end{warnbox}
+
+\section{数値実験}\label{sec:02-sim}
+
+乱数は使わない（\texttt{verify/sim\_ch02.py}）。基準と失敗の条件は、実行の前にスクリプトの冒頭に書き、変えていない。
+
+\noindent\textbf{(A) 次数。}\quad $y'=-y+\sin t$、$y(0)=1$、$0\le t\le5$を$N=40$から$640$で解き、隣り合う組の実測次数が$p\pm0.1$なら合格とした。オイラー法は$1.03$〜$1.00$、4次の公式は$4.00$で合格した。\textbf{中点法は不合格}で、$1.60$、$1.85$、$1.93$、$1.97$だった。粗い刻みの2組が、基準を外れた。結果を見た後で加えた$N=640$から$5120$の計算では$1.99$、$1.99$、$2.00$で、理論の$2$に近づく。粗い刻みでは高次の項がまだ効いていて、漸近域（\cref{sec:01-order}）に入っていなかったと考えられる。負の対照の折れ目の問題は、帯ごとの最大の誤差の次数が$1.88$で、基準$[1.7,2.3]$に入った（\cref{fig:02-order}）。
+
+\noindent\textbf{(B) 絶対安定。}\quad $y'=-50y$を200歩。安定の限界の$0.95$倍の刻みでは$\abs{y_{200}}<10^{-3}$、$1.05$倍では$>10^3$という基準を、オイラー法と4次の公式の両方がみたした（限界は$h=0.04$と約$0.0557$）。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.74\linewidth]{第1版/figs/ch02_order.pdf}
+\caption{終点の誤差と刻み（両対数）。傾きが次数である。}\label{fig:02-order}
+\end{figure}
+
+\begin{linkbox}
+\textbf{この冊}：第3章（予定）は陰的解法と、左半平面全体を安定領域に含む性質（A安定）。第4章（予定）はシンプレクティック解法とエネルギーの長時間の振る舞いで、下地はPH4 定理10.5（相空間の体積の保存）と定理11.13（運動は正準変換）。\textbf{ほかの冊}：M5 定理3.5が本章の離散版の元の不等式。確率微分方程式のオイラー・丸山法はオイラー法の確率版で、PR4 定理9.4が保証する強収束の次数は$1/2$である（雑音がないときの$1$より低い）。PH1 第4章の4次ルンゲ・クッタ法の倍率は\cref{prop:02-intervals}(2)である。
+\end{linkbox}
+
+\begin{linkbox}[数学の目と物理の目で見た整理]
+\textbf{数学で短く済むところ。}漸化不等式と多項式の大きさだけで、収束と安定が分かる。\textbf{物理として新しいところ。}保存するはずのエネルギーが、計算の規則のせいで増えたり減ったりする。\textbf{次元・単位。}$\lambda$と$\omega$は時間の逆数、$z=h\lambda$は無次元。$y'=\sqrt{\abs y}$や$\ddot{\bm r}=-\bm r/r^3$は、単位を選んで定数を$1$にした式である。\textbf{実験的背景。}フックの法則と万有引力の法則は実験と観測に基づく。計算の誤差が小さくても、法則の当てはまる範囲の外では現実と合わない（\cref{sec:01-vv}）。\textbf{極限・近似。}$h\to0$で解に近づき、$h$固定の長時間では別の性質が現れる。
+\end{linkbox}
+
+\begin{summarybox}
+\begin{itemize}
+\item 大域誤差は、局所打ち切り誤差$O(h^{p+1})$と$\Phi$のリプシッツ性から$O(h^p)$になる。定数は$e^{\Lambda T}$の形で、悲観的なことがある。
+\item 陽的ルンゲ・クッタ法の$R(z)$は多項式で、安定領域は有界。虚軸では1次・2次が不安定、4次は$\abs{h\omega}\le2\sqrt2$。
+\item 多段法の収束は、整合かつ零安定と同値（引用）。
+\item 適応刻みは局所誤差の見積もりで、大域誤差の保証ではない。
+\end{itemize}
+\textbf{訳語}：局所打ち切り誤差（local truncation error）、大域誤差（global error）、整合性（consistency）、零安定（zero-stability）、絶対安定領域（region of absolute stability）、安定性関数（stability function）、埋め込み型公式（embedded formula）、線形多段法（linear multistep method）、硬い方程式（stiff equation）。
+\end{summarybox}
+
+\section{演習}\label{sec:02-ex}
+
+\begin{enshu}\label{enshu:02-A1}\Nan{A}［計］（10分。道具：\cref{thm:02-euler}）\quad
+$y'=-2y$、$y(0)=1$を刻み$h=0.25$の陽的オイラー法で2歩解く。(1) $y_2$と、誤差$y_2-y(0.5)$を求めよ。(2) $L=2$、$M=\max_{[0,0.5]}\abs{y''}$として、時刻$0.5$の誤差の上界$\dfrac{hM}{2L}(e^{0.5L}-1)$を求め、(1)と比べよ。
+\end{enshu}
+\begin{enshu}\label{enshu:02-A2}\Nan{A}［計］（10分。道具：\cref{thm:02-rk2,thm:02-poly}）\quad
+2段の公式$k_1=f(t_n,y_n)$、$k_2=f(t_n+\tfrac23h,y_n+\tfrac23hk_1)$、$y_{n+1}=y_n+h(\tfrac14k_1+\tfrac34k_2)$について、(1) 次数が2以上であることを次数条件で確かめよ。(2) $y'=y$、$y(0)=1$を$h=0.2$で1歩解き、1歩の誤差を求めよ。
+\end{enshu}
+\begin{enshu}\label{enshu:02-A3}\Nan{A}［図の読み取り］（10分。道具：\cref{thm:01-order}）\quad
+区間$0\le t\le1$を解いた終点の誤差が、解法Pでは$h=0.1$で$3.0\times10^{-2}$、$h=0.05$で$1.5\times10^{-2}$、解法Qでは$h=0.1$で$2.0\times10^{-3}$、$h=0.05$で$5.0\times10^{-4}$だった。1歩の右辺の評価はPが1回、Qが2回である。(1) 次数を読め。(2) この傾向が小さい$h$でも続くと仮定して、誤差を$10^{-4}$にするのに必要な右辺の評価回数を、それぞれ見積もれ。
+\end{enshu}
+\begin{enshu}\label{enshu:02-B1}\Nan{B}［証明］（25分。道具：漸化式と二項展開）\quad
+$y'=\lambda y$（$\lambda<0$）、$y(0)=y_0$に陽的オイラー法を使う。$N=T/h$とする。(1) $\abs{1+h\lambda}\le1$なら$\abs{y_N-y(T)}\le TMh/2$（$M=\lambda^2\abs{y_0}$）を示せ。(2) $T$を固定して$h=T/N\to0$としたときの$(y_N-y(T))/h$の極限を求めよ。
+\end{enshu}
+\begin{enshu}\label{enshu:02-B2}\Nan{B}［反例］（25分。道具：\cref{def:02-multi,thm:02-dahlquist}）\quad
+公式$y_{n+2}-y_n=2hf_{n+1}$について、(1) 次数を求めよ。(2) 零安定であることを示せ。(3) $y'=\lambda y$（$\lambda<0$）に使うと、どんな$h>0$でも有界でない数値解があることを示せ。(4) (3)と、有限の区間での収束が矛盾しない理由を述べよ。
+\end{enshu}
+\begin{enshu}\label{enshu:02-B3}\Nan{B}［プログラム］（25分。計算機を使う）\quad
+ばね$\dot x=v$、$\dot v=-x$を、$x=1$、$v=0$から古典的ルンゲ・クッタ法で100歩解く短いプログラムを書き、$h=0.5,2,3$で$\sqrt{x_{100}^2+v_{100}^2}$を出力せよ。その値を、公式の安定性関数から予想した値と比べ、3つの結果の違いを説明せよ。
+\end{enshu}
+\begin{enshu}\label{enshu:02-C1}\Nan{C}［証明］（60分。道具：\cref{thm:02-conv}）\quad
+ホイン法$\Phi(t,y,h)=\tfrac12\{f(t,y)+f(t+h,y+hf(t,y))\}$を考える。$f$は$y$についてリプシッツ定数$L$をもつとする。(1) $\Phi$が$y$についてリプシッツ定数$L(1+hL/2)$をもつことを示せ。(2) 局所打ち切り誤差が$\abs{\tau_n}\le Ch^3$なら、$h\le h_0$で大域誤差が$O(h^2)$であることを示し、定数を書け。$h\to0$で、指数の中の定数はどうなるか。(3) $y'=\lambda y$、$y(0)=y_0$で、$h=T/N$、$\lim_{h\to0}(y_N-y(T))/h^2$を求めよ。
+\end{enshu}
+\begin{enshu}\label{enshu:02-C2}\Nan{C}［証明・計］（50分。道具：\cref{thm:02-poly}）\quad
+3段で次数3の陽的ルンゲ・クッタ法について、(1) $R(z)$を求めよ。(2) 虚軸上で$\abs{R(iy)}\le1$となる$y$の範囲を求めよ。(3) 実軸の負の側で$\abs{R(x)}\le1$となるのが$[x_3,0)$の形であることを示し、$x_3$を小数第1位まで求めよ。
+\end{enshu}
+\begin{enshu}\label{enshu:02-D1}\Nan{D}［研究への入口］（数時間）\quad
+太陽のまわりの楕円軌道（$\ddot{\bm r}=-\bm r/r^3$、離心率$0.6$）を、オイラー法とホイン法の組の適応刻みで何百周も解く。エネルギー$H=\abs{\dot{\bm r}}^2/2-1/r$の誤差は周の数とともにどう増えるか。固定刻みで同じ評価回数を使う場合と比べよ。分かっていること、確かめていないこと、達成の基準、最初の一手を書け。
+\end{enshu}
+
+\medskip\noindent\textbf{次の章へ}\quad 第3章（予定）は、安定性のために刻みが縛られる硬い方程式を、陰的解法で解く。この章の安定性関数が、そのまま道具になる。

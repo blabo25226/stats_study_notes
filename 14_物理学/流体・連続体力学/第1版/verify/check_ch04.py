@@ -243,4 +243,40 @@ ud = [sp.sin(kap * y), 0, 0]
 fd = nu * kap**2 * sp.sin(kap * y)
 assert zero(-nu * lap(ud[0]) - fd)
 
+# 演習B3(2)：表面張力と重力の比 gamma k^2/(rho g) と、両者が同じになる波長
+for lam_, val, tol in ((1.0, 2.9e-4, 1e-5), (0.005, 11.6, 0.05)):
+    assert abs(0.072 * (2 * math.pi / lam_) ** 2 / (1000 * 9.8) - val) < tol
+assert abs(2 * math.pi * math.sqrt(0.072 / (1000 * 9.8)) - 0.017) < 5e-4
+# 4.7節：細菌が止まる時間と距離
+tau_ = (1e-6) ** 2 / (18 * 1e-6)
+assert math.isclose(1000 * math.pi * 1e-18 / 6 / (3 * math.pi * 1e-3 * 1e-6), tau_)
+assert abs(tau_ - 6e-8) < 5e-9 and abs(30e-6 * tau_ - 2e-12) < 5e-13
+# 図4.2：法線の矢印 (-0.1, 0.8) が水面の接線とほぼ直交する
+tb = 4.2 / 4.5
+dyb = 3 * ((1 - tb) ** 2 * 0.3 + 2 * (1 - tb) * tb * (-0.6) + tb**2 * 0.3)
+assert abs((-0.1 * 4.5 + 0.8 * dyb) / math.hypot(4.5, dyb) / math.hypot(0.1, 0.8)) < 0.01
+
+
+# 演習D1(4)：コルモゴロフ流の線形化。x方向の波数 m ごとに y方向のフーリエ係数の行列を作る
+def growth(kap, Re, trunc):
+    U_ = Re * kap  # nu = 1
+    best = -np.inf
+    ns = np.arange(-trunc, trunc + 1)
+    for m_ in range(1, 2 * kap + 2):
+        q = m_**2 + ns**2
+        M_ = np.diag(-q.astype(float))
+        c_ = U_ * m_ / 2 * (1 - kap**2 / q)
+        for j in range(len(ns)):
+            if j + kap < len(ns):
+                M_[j + kap, j] -= c_[j]
+            if j - kap >= 0:
+                M_[j - kap, j] += c_[j]
+        best = max(best, np.linalg.eigvals(M_).real.max())
+    return best
+
+
+assert all(growth(1, Re, 48) < 0 for Re in (2, 10, 100))
+for trunc in (48, 80):
+    assert growth(4, 1.54, trunc) < 0 < growth(4, 1.56, trunc)
+
 print("check_ch04: all assertions passed")

@@ -340,6 +340,60 @@ def exercises():
     check("B3", np.allclose(Q @ L @ F0, 0) and abs(F0 @ W @ F0 / (A @ W @ A) - w0**2) < 1e-12)
 
 
+def added_examples():
+    """自由回転の C と K、調和振動子の森の F、非線形結合の 9、3SE、例題の数値。"""
+    import json
+    import pathlib
+
+    # 自由回転：p の密度 2/[pi(1+p^2)^2]。p = tan(a) と置くと重みは (4/pi) cos^2 a（a は 0 から pi/2）
+    a = np.linspace(0, np.pi / 2, 2_000_001)[:-1]
+    h = a[1]
+    w = 4 / np.pi * np.cos(a) ** 2
+    check("rotor norm", abs(trap(w, h) - 1) < 1e-5)
+    for t in (0.0, 0.7, 2.0):
+        check("rotor C", abs(trap(w * np.cos(np.tan(a) * t), h) - (1 + t) * np.exp(-t)) < 1e-4)
+    # C' = -int_0^t K(s) C(t-s) ds, K = exp(-2s)
+    for t in (0.5, 1.7, 4.0):
+        s = np.linspace(0, t, 20001)
+        conv = trap(np.exp(-2 * s) * (1 + t - s) * np.exp(-(t - s)), s[1])
+        check("rotor K", abs(-t * np.exp(-t) + conv) < 1e-7)
+    z = sp.symbols("z", positive=True)
+    t = sp.symbols("t", positive=True)
+    Ch = sp.laplace_transform((1 + t) * sp.exp(-t), t, z, noconds=True)
+    Kh = sp.laplace_transform(sp.exp(-2 * t), t, z, noconds=True)
+    check("rotor laplace", sp.simplify(Ch - 1 / (z + Kh)) == 0)
+    # 調和振動子、一様な位相
+    ph = 2 * np.pi * np.arange(1000) / 1000
+    x, p = np.cos(ph), np.sin(ph)
+    L = np.array([[0.0, -1.0], [1.0, 0.0]])  # 基底 (x, p)：L x = p, L p = -x
+    W = np.diag([np.mean(x * x), np.mean(p * p)])
+    A = np.array([1.0, 0.0])
+    Q = np.eye(2) - np.outer(A, A @ W) / (A @ W @ A)
+    F0 = Q @ L @ A
+    check("arcsine F", np.allclose(F0, [0, 1]) and np.allclose(Q @ L @ F0, 0)
+          and abs(F0 @ W @ F0 / (A @ W @ A) - 1) < 1e-12
+          and abs(np.mean(p**4) / np.mean(p**2) ** 2 - 1.5) < 1e-12)
+    # f(x) = x^2/(2 l)：x xi / l の標準化4次モーメント
+    u, gw = np.polynomial.hermite_e.hermegauss(20)
+    gw = gw / gw.sum()
+    m2, m4 = gw @ u**2, gw @ u**4
+    check("nonlinear ratio", abs(m4**2 / m2**4 - 9) < 1e-9)
+    # 保存した数値実験の結果が 3SE でも基準の内側か（参考。合否の基準は 4SE のまま）
+    res = json.loads((pathlib.Path(__file__).resolve().parent / "sim_ch11_result.json").read_text(encoding="utf-8"))
+    mz = res["max_z"]
+    check("3SE reference", max(mz.values()) < 3 and res["min_z_from_kT_theta15"] >= 69)
+    one = [r for r in res["runs"] if r["theta"] == 1.0 and r["dt"] == 0.05]
+    many = [r for r in res["runs"] if r["theta"] == 1.5]
+    check("theta scaling", all(abs(b["p2"][0] - 1.5 * a_["p2"][0]) < 1e-9 for a_, b in zip(one, many)))
+    # 例題11.1：丸める前の値から
+    r, rho, mu = 0.5e-6, 1.0e3, 1.0e-3
+    mass = 4 / 3 * np.pi * r**3 * rho
+    gam = 6 * np.pi * mu * r
+    taup, tauf = mass / gam, r**2 * rho / mu
+    shown = (f"{mass:.2e}", f"{gam:.2e}", f"{taup:.1e}", f"{tauf:.1e}", f"{tauf / taup:.1f}")
+    check("reidai shown", shown == ("5.24e-16", "9.42e-09", "5.6e-08", "2.5e-07", "4.5"))
+
+
 if __name__ == "__main__":
     bath = gle_residual()
     noise_cov(*bath)
@@ -350,5 +404,6 @@ if __name__ == "__main__":
     bath_example()
     master()
     exercises()
+    added_examples()
     print("FAIL" if FAILS else "OK", FAILS)
     sys.exit(1 if FAILS else 0)

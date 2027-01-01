@@ -188,7 +188,54 @@ def check_hs_norm_1d():
     ub_005 = math.sqrt(math.pi / (8.0 * 0.05))
     assert ub_005 - 1.0 < val_005 < ub_005
     assert abs(val_005 - 2.3025) < 1e-4
+    # 上下の評価の中点 sqrt(2.5 pi) - 1/2 との一致（小数第4位まで）と、外向きの丸め
+    mid = ub_005 - 0.5
+    assert round(val_005, 4) == round(mid, 4) == 2.3025
+    assert 1.80 <= ub_005 - 1.0 and ub_005 <= 2.81
     print("OK 5. HS norm bounds and 1D limit (Theorem 1.12, Ex B3)")
+
+
+def check_identity_not_smoothing():
+    # 定理の注意（t = 0 では平滑化しない）の例を (0, pi)^d, d = 1, 2, 3 で確かめる:
+    # lambda_{k_j}^{2 alpha} >= j^2 となる狭義増加列をとり c_{k_j} = lambda_{k_j}^{-s/2} / j
+    for d in (1, 2, 3):
+        r = {1: 6000, 2: 90, 3: 30}[d]
+        n = np.arange(1, r + 1, dtype=np.float64) ** 2
+        lam = n
+        for _ in range(d - 1):
+            lam = np.add.outer(lam, n).ravel()
+        lam = np.sort(lam[lam <= r * r])  # 下から漏れなく並ぶ
+        for alpha in (0.5, 1.0):
+            for s in (-1.0, 0.0, 2.0):
+                k, j, lo, hi = 0, 0, 0.0, 0.0
+                while True:
+                    j += 1
+                    while k < len(lam) and lam[k] ** (2 * alpha) < j * j:
+                        k += 1
+                    if k >= len(lam):
+                        break
+                    c2 = lam[k] ** (-s) / j ** 2
+                    lo += lam[k] ** s * c2
+                    hi += lam[k] ** (s + 2 * alpha) * c2
+                    k += 1
+                J = j - 1
+                assert J >= 20, (d, alpha, J)
+                assert lo < math.pi ** 2 / 6 + 1e-9, (d, alpha, s, lo)
+                assert hi >= J - 1e-9, (d, alpha, s, hi, J)
+    print("OK 8. non-smoothing example at t=0 (d=1,2,3)")
+
+
+def check_neumann_exercise_b1():
+    # 演習 B1: L = 1.25, w = 0.1
+    L, w = 1.25, 0.1
+    assert abs((math.sqrt(2.0) - L) - 0.1642) < 1e-4
+    assert w < math.sqrt(2.0) - L
+    h = (L + w) / (2.0 * math.sqrt(2.0))
+    assert 0.0 < 0.5 - h and 0.5 + h < 1.0
+    mu1 = min((math.pi / L) ** 2, (math.pi / w) ** 2)
+    assert abs(mu1 - 16.0 * math.pi ** 2 / 25.0) < 1e-12
+    assert mu1 < math.pi ** 2
+    print("OK 9. exercise B1 (L=1.25, w=0.1)")
 
 
 def check_neumann_counterexample():
@@ -287,4 +334,6 @@ if __name__ == "__main__":
     check_hs_norm_1d()
     check_neumann_counterexample()
     check_exercises()
+    check_identity_not_smoothing()
+    check_neumann_exercise_b1()
     print("\nALL CHECKS PASSED")

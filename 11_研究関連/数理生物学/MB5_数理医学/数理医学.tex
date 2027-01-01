@@ -255,7 +255,7 @@
 
 \textbf{重要な注意}\quad この冊は数理モデルの数学的構造と推定上の限界を学ぶための教材であり、医療上の診断・予後予測・治療方針の助言を目的としたものではない。
 
-\textbf{全8章の構成}\quad 書けた章から収める。今あるのは第1〜4章で、第5〜8章は予定である。章番号は冊全体の構成に従う。
+\textbf{全8章の構成}\quad 書けた章から収める。今あるのは第1〜5章で、第6〜8章は予定である。章番号は冊全体の構成に従う。
 
 \begin{center}\begin{minipage}{\linewidth}\centering\small
 \captionof{table}{全8章の構成}
@@ -267,7 +267,7 @@
 2 & 発がんの確率モデル & 収録 \\
 3 & がんの進化動態 & 収録 \\
 4 & 治療の数理 & 収録 \\
-5 & ウイルス・免疫動態 & 予定 \\
+5 & ウイルス・免疫動態 & 収録 \\
 6 & 薬物動態・薬力学 & 予定 \\
 7 & 感染症の統計モデル & 予定 \\
 8 & 機構モデルと臨床統計の接続 & 予定 \\
@@ -4016,6 +4016,983 @@ R_0 < \frac{\mu K}{r_R}
 \noindent\textbf{最初の一手}\quad まず$\mu=0$かつ線形殺傷$\kappa c$（$E_{\max}$型で$\kappa/c_{50}$を一定に保って$c_{50}\to\infty$とした極限）で\texttt{sim\_ch04.py}の模型に対し、$\Delta t=7$日の間欠的制御（$N\ge N^*$でオン、$N\le0.5N^*$でオフ）を実装し、連続フィードバック制御の$T_{\mathrm{AT}}\approx350.6$日と比べて何日ほど短くなるかを計測する。その次に$\mu=10^{-7}$を加えて$R_0=10^3,10^5,10^7$で比が$1$をまたぐかを確認する。
 \end{kaitou}
 
+% ===== ch05.tex =====
+\setcounter{chapter}{4}
+\chapter{ウイルス・免疫動態}\label{ch:05}
+
+\begin{goalbox}
+\begin{enumerate}
+\item 標的細胞制限モデルの解が$t\ge0$全体でただ1つ存在し、非負性・有界性を保つことを示せる（\cref{thm:05-wellposed}）。
+\item 感染のない状態のまわりの線形化から基本再生産数$R_0=\beta pT_0/(c\delta)$と初期増殖率$\lambda_+$を求め、$\lambda_+>0\iff R_0>1$と、$R_0\le1$での$V(t)\to0$・標的細胞の減り方の上界を証明できる（\cref{thm:05-threshold}、\cref{thm:05-extinct}）。
+\item $R_0>1$での最終状態の方程式とその一意解を示し、標的細胞の減少だけでウイルス量が頂点を打って下がりうること、および$c\gg\delta$の準定常近似で2変数SIR模型に帰着することを説明できる（\cref{thm:05-final}、\cref{prop:05-qssa}）。
+\item $V(t)$のみの観測では$(T_0,p)$（$I_0\ne0$なら$I_0$も）が尺度変換で交絡し、さらに$I_0$が未知なら$c$と$\delta$の入れ替えでも区別できないことを証明し、MB6の一般論と接続できる（\cref{prop:05-scale}、\cref{prop:05-swap}）。
+\item 慢性感染の治療モデルで逆転写阻害・プロテアーゼ阻害・2相性減衰・不完全阻止の解を導き、免疫応答を入れた最小模型で定常状態の構造と、代表的な5つの読み違え（反例・注意）を説明できる（\cref{sec:05-therapy}〜\cref{sec:05-counter}）。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad 微積分、線形代数（2次行列の固有値）、常微分方程式の存在・一意性・延長と特異摂動（M5第3章・第8章・第11章）、感染症の区画モデルと最終規模（MB1第4章・第5章）、線形出生死滅過程とマルコフ分枝過程の絶滅確率（MB2第2章・第3章）。識別可能性の一般論はPR9第8章およびMB6第1・2・8章、統計的推測はST1、非線形混合効果モデルはMS1-A第4章が正本である。生物学は高校程度でよく、必要な語は初出で1〜2文で説明する。
+
+\noindent\textbf{この章の立場}\quad この章は体内でのウイルスと免疫の\textbf{数理模型の構造・近似・識別可能性の限界}を学ぶ教材であり、診断・予後予測・治療方針の助言をするものではない。数値例に「説明用の値」と記したものは模型の挙動を示す仮想値であり、実測データではない。
+
+\noindent\textbf{証明なしに使う事実}
+\begin{enumerate}[label=(F\arabic*),leftmargin=*]
+\item （M5定義3.2・定理3.9・定理3.10・系3.14：存在・一意性・有界な解の延長）開集合$\Omega\subset\R^n$上の$C^1$級（または局所リプシッツ連続）な自律系$\dot x=f(x)$は、任意の$x_0\in\Omega$に対し$x(0)=x_0$を満たすただ1つの極大解をもつ。$t\ge0$で解がコンパクト集合$K_0\subset\Omega$にとどまるなら、解は$[0,\infty)$全体まで延長できる。
+\item （M5定理8.3・定理8.4：線形化による安定・不安定の判定）$f(x_*)=0$、$f$が局所リプシッツかつ$x_*$で微分可能のとき、$\mathrm Df(x_*)$の固有値の実部がすべて負なら$x_*$は指数安定、実部が正の固有値が1つでもあれば不安定である。
+\item （M5定理11.7・定理11.8：チホノフの定理）特異摂動系$\dot x=f(x,y)$、$\varepsilon\dot y=g(x,y)$において、孤立根$y=h(x)$が速い部分系の平衡点として一様に漸近安定（とくに固有値の実部が負）かつ初期値がその吸引域にあれば、$\varepsilon\to0$で遅い変数$x_\varepsilon$は縮約系$\dot x_0=f(x_0,h(x_0))$の解に一様収束する。
+\item （MB1定理4.1・定理4.3：SIR模型の基本性質と最終規模）$\beta,\gamma>0$、$s_0,i_0>0$、$r_0\ge0$、$s_0+i_0+r_0=1$のSIR模型では$s$は狭義減少し、$i(t)\to0$、残存率$s_\infty>0$は$\log(s_0/s_\infty)=R_0(s_0+i_0-s_\infty)$の$(0,1/R_0)$内の唯一解である。
+\item （MB2系2.4・命題3.10：出生死滅過程と分枝過程の絶滅確率）出生率$\lambda_b>0$、死亡率$\mu_{\mathrm d}>0$の線形出生死滅過程は爆発せず、初期数$m$からの絶滅確率は$\min(1,\mu_{\mathrm d}/\lambda_b)^m$。感染期間$T$の間、率$\beta$のポアソン過程で次を生む場合、$T\sim\Ex(\gamma)$なら$q=\min(1,1/R_0)$、$T=1/\gamma$（一定）なら$q$は$s=e^{-R_0(1-s)}$の$[0,1]$内の最小解である。
+\end{enumerate}
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{この章の記号と単位（濃度単位の例：細胞は$\text{個/mL}$、ウイルスは$\text{コピー/mL}$、時間は$\text{日}$）}\label{tab:05-symbols}
+\begin{tabular}{L{28mm}L{66mm}L{50mm}}
+\toprule
+記号 & 意味（他章との対応） & 次元・単位の例 \\
+\midrule
+$T(t)$ & \emphx{標的細胞}（ウイルスが感染しうる未感染の細胞）の濃度 & $[\text{細胞濃度}]$（個/mL） \\
+$I(t)$ & \emphx{感染細胞}（ウイルスを産生する細胞）の濃度 & $[\text{細胞濃度}]$（個/mL） \\
+$V(t)$ & 血中などの遊離\emphx{ウイルス}濃度（\cref{ch:01}の体積$V$とは別） & $[\text{ウイルス濃度}]$（コピー/mL） \\
+$\beta$ & 感染速度定数（1個のウイルスが標的細胞に感染する率の係数） & $[\text{ウイルス濃度}]^{-1}[\mathsf T]^{-1}$ \\
+$\delta$ & 感染細胞の死亡率（平均寿命$1/\delta$） & $[\mathsf T]^{-1}$（$\text{日}^{-1}$） \\
+$p$ & 感染細胞1個が単位時間に放出するウイルス数（産生率） & $[\text{ウイルス濃度}][\text{細胞濃度}]^{-1}[\mathsf T]^{-1}$ \\
+$c$ & 遊離ウイルスの除去率（平均滞留時間$1/c$。\cref{ch:04}の投与強度$c(t)$とは別） & $[\mathsf T]^{-1}$（$\text{日}^{-1}$） \\
+$R_0$ & 基本再生産数$R_0=\beta pT_0/(c\delta)$（慢性感染は$R_0^{\mathrm{chr}}$） & 無次元 \\
+$\lambda,d$ & \cref{sec:05-therapy,sec:05-immune}のみの標的細胞供給率と死亡率 & $[\text{細胞濃度}][\mathsf T]^{-1}$、$[\mathsf T]^{-1}$ \\
+$\varepsilon$ & 抗ウイルス薬の阻止有効性（$0\le\varepsilon\le1$） & 無次元 \\
+$E(t),k,s_E,d_E$ & \cref{sec:05-immune}の細胞傷害性免疫細胞、除去係数、増殖係数、死亡率 & 個/mL、$[\text{細胞濃度}]^{-1}[\mathsf T]^{-1}$ 等 \\
+$T_0,I_0,V_0$ & 初期値$T(0),I(0),V(0)$ & それぞれ$T,I,V$に同じ \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\section{最初の問いと導入図}\label{sec:05-intro}
+
+急性のウイルス感染（インフルエンザのように短期間で増えて収まる感染）では、血液や粘膜のウイルス量（体液単位体積あたりのウイルス粒子やRNAコピーの数）が数日で何桁も増え、頂点に達した後に下がる。一方、感染が長く続く慢性感染では、薬で新しい感染を抑えるとウイルス量が急に下がる。この章では、次の2つの問いから出発する。
+
+\begin{quote}
+\textbf{最初の問い}\quad 急性のウイルス感染では、体内のウイルス量は数日で何桁も増え、頂点に達した後、下がっていく。免疫がまだ十分に働いていない時期でも、ウイルス量は頂点を打って下がりうる。なぜか。また、血液中のウイルス量だけを測ったデータから、体の中の「感染できる細胞の数」や「1個の感染細胞が作るウイルスの数」を別々に知ることはできるのか。
+\end{quote}
+
+まず\cref{fig:05-opening}を見よう。これは\cref{sec:05-wellposed}で導入する標的細胞制限モデル（$T_0=10^6$、$I_0=0$、$V_0=10$、$\beta=4.5\times10^{-7}$、$\delta=0.5$、$p=10$、$c=3.0$、すなわち$R_0=3.0$、すべて説明用の値）の数値解から描いた曲線であり、\textbf{実際の患者や動物の測定データではない}。縦軸は対数目盛である。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\linewidth]{第1版/figs/fig_ch05_opening.pdf}
+\caption{標的細胞制限モデル（説明用の値、$R_0=3.0$）から作った時間変化（実測データではない）。(a) ウイルス量$V(t)$（対数目盛）は$t=20.3$日ごろに頂点（約$8.5\times10^5$）を打って下がる。(b) 標的細胞の比$T/T_0$は単調に減り、感染細胞$I/T_0$はしきい値$1/R_0$の近くで頂点を打つ。}\label{fig:05-opening}
+\end{figure}
+
+この模型には免疫の細胞が1つも入っていないのに、ウイルス量は頂点（約$10^6$近く）まで増えた後に急落する。なぜこのような山が生まれるのか、そして$V(t)$の曲線だけを見たときに$T_0$と$p$が本当に決まるのかを、以下で順に示す。なお、数理模型による体内ウイルス動態の解析は、ホーら\cite{ho1995}やペレルソンら\cite{perelson1996}、ノワックとメイの教科書\cite{nowakmay2000}によって広く定式化された（本書の本文は原論文を読んでいないため、書誌のみ確認して引用する）。
+
+\section{標的細胞制限モデルと適切性}\label{sec:05-wellposed}
+
+急性の短期間の感染では、標的細胞（感染しうる未感染の細胞）の新生や自然死をいったん無視し、感染による標的細胞の減少・感染細胞の産生と死亡・遊離ウイルスの放出と除去の3過程だけを質量作用則で書く。これが\emphx{標的細胞制限モデル}（target cell-limited model）である：
+\begin{equation}\label{eq:05-tcl}
+\dot T = -\beta TV,\qquad
+\dot I = \beta TV - \delta I,\qquad
+\dot V = pI - cV
+\end{equation}
+パラメータはすべて正（$\beta,\delta,p,c>0$）とし、初期値は$T(0)=T_0>0$、$I(0)=I_0\ge0$、$V(0)=V_0\ge0$、$I_0+V_0>0$とする。\cref{fig:05-comp}に区画の流れを示す。感染細胞1個が標的細胞$T_0$の中で平均寿命$1/\delta$の間に放出するウイルス数は平均$p/\delta$個、1個のウイルスが除去（平均滞留時間$1/c$）までに標的細胞へ感染する期待数は$(\beta T_0)/c$であるから、1個の感染細胞が生む2次感染細胞の平均数に当たる\emphx{基本再生産数}は
+\begin{equation}\label{eq:05-R0}
+R_0 := \frac{\beta p T_0}{c\delta}
+\end{equation}
+と定義される。これは\cref{tab:05-sir}のとおり、MB1第4章（ケルマック・マッケンドリック\cite{kermack1927}）のSIR模型と直接対応する。なお、設計書等でMB3のSIRとの対応に言及がある場合があるが、本リポジトリのMB3（細胞運命・遺伝子制御ネットワーク・地形）にSIR模型の章はなく、正本はMB1第4章である。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw=bkblue,thick,rounded corners=2pt,minimum width=18mm,minimum height=10mm,fill=bkblue!6,font=\small},
+  arr/.style={-{Stealth[length=2.2mm]},thick,draw=bkgray}
+]
+\node[box] (T) at (0,0) {$T$};
+\node[box,draw=bkorange,fill=bkorange!8] (I) at (3.2,0) {$I$};
+\node[box,draw=bkred,fill=bkred!6] (V) at (6.4,0) {$V$};
+\draw[arr] (T) -- node[above,font=\footnotesize] {$\beta TV$} (I);
+\draw[arr] (I) -- ++(0,-1.15) node[below,font=\footnotesize] {$\delta I$};
+\draw[arr,dashed] (I) -- node[above,font=\footnotesize] {$pI$（放出）} (V);
+\draw[arr] (V) -- ++(0,-1.15) node[below,font=\footnotesize] {$cV$};
+\draw[arr,dotted,draw=bkred] (V.north) to[bend right=32] node[above,font=\footnotesize] {感染に関与（$\beta TV$）} ($(T.north)!0.5!(I.north)+(0,0.05)$);
+\end{tikzpicture}
+\caption{標的細胞制限モデル\cref{eq:05-tcl}の区画図。$I$から$V$への破線は「細胞が消えずにウイルスを放出する」ことを表す。}\label{fig:05-comp}
+\end{figure}
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{標的細胞制限モデルとSIR模型（MB1第4章）の対応}\label{tab:05-sir}
+\begin{tabular}{L{46mm}L{50mm}L{50mm}}
+\toprule
+概念 & 標的細胞制限モデル\cref{eq:05-tcl} & SIR模型（MB1第4章） \\
+\midrule
+未感染の対象 & 標的細胞 $T$ & 感受性者 $S$ \\
+感染源 & 感染細胞 $I$ とウイルス $V$ & 感染者 $I$（媒体を介さない） \\
+感染率と除去率 & $\beta TV$、$\delta I$、$cV$ & $\beta SI$、$\gamma I$ \\
+基本再生産数 & $R_0=\beta pT_0/(c\delta)$ & $R_0=\beta S_0/\gamma$（割合変数で$\beta/\gamma$） \\
+準定常近似（\cref{prop:05-qssa}） & $V\approx(p/c)I$で$\tilde\beta=\beta p/c$ & 完全に一致（$\dot S=-\tilde\beta SI$、$\dot I=\tilde\beta SI-\delta I$） \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+まず、この方程式が生物学的に意味のある非負の解をすべての$t\ge0$で一意にもつこと（適切性）を証明する。初期値に$I_0=0$または$V_0=0$の境界点を含むため、非負象限を保つ議論を省いてはいけない。
+
+\begin{teiri}[標的細胞制限モデルの適切性]\label{thm:05-wellposed}\Shoumei\
+\textbf{仮定}\quad (H1) $\beta,\delta,p,c>0$。(H2) $T_0>0$、$I_0\ge0$、$V_0\ge0$、かつ$I_0+V_0>0$。
+
+\noindent\textbf{主張}\quad \cref{eq:05-tcl}は$[0,\infty)$全体でただ1つの解$(T,I,V)$をもち、すべての$t>0$で
+\[
+0 < T(t) < T_0,\qquad I(t) > 0,\qquad V(t) > 0
+\]
+が成り立つ。さらに$T(t)$は狭義単調減少し、
+\begin{equation}\label{eq:05-bounds}
+T(t)+I(t)\le T_0+I_0,\qquad
+V(t)\le \max\!\Bigl(V_0,\ \frac{p}{c}(T_0+I_0)\Bigr)\qquad(t\ge0)
+\end{equation}
+を満たす（したがって解は一様に有界である）。
+\end{teiri}
+
+\begin{proof}
+右辺$f(T,I,V)=(-\beta TV,\ \beta TV-\delta I,\ pI-cV)$は$\R^3$上の多項式（$C^\infty$級、したがって局所リプシッツ連続）であるから、事実(F1)（M5定理3.9・定理3.10）により、初期値$(T_0,I_0,V_0)$を通るただ1つの極大解が最大存在区間$[0,t_+)$（$0<t_+\le\infty$）上に存在する。
+
+\textbf{非負性と正値性。}\quad まず第1式より
+\begin{equation}\label{eq:05-T-int}
+T(t) = T_0\exp\!\Bigl(-\beta\int_0^t V(s)\,\dd s\Bigr) > 0\qquad(t\in[0,t_+))
+\end{equation}
+が(H2)の$T_0>0$から直ちに従う。次に$I(t)\ge0$と$V(t)\ge0$を示す。$(I,V)$の2成分について、任意の$\eta>0$に対し、わずかに増やした系
+\[
+\dot I_\eta = \beta T(t)V_\eta - \delta I_\eta + \eta,\qquad
+\dot V_\eta = pI_\eta - cV_\eta + \eta,\qquad
+I_\eta(0)=I_0+\eta,\ V_\eta(0)=V_0+\eta
+\]
+を考える（これは既知の連続関数$T(t)>0$を入れた非斉次線形系であり、$[0,t_+)$全体で一意解をもつ）。$I_\eta(0),V_\eta(0)>0$である。もし$I_\eta$または$V_\eta$が$0$以下になる時刻が$[0,t_+)$にあるなら、その最小の時刻を$\tau\in(0,t_+)$とする。$I_\eta(\tau)=0$かつ$V_\eta(\tau)\ge0$なら$\dot I_\eta(\tau)=\beta T(\tau)V_\eta(\tau)+\eta\ge\eta>0$（(H1)と$T(\tau)>0$）となり、$\tau$より手前で$I_\eta>0$であったことに矛盾する。$V_\eta(\tau)=0$かつ$I_\eta(\tau)\ge0$でも同様に$\dot V_\eta(\tau)=pI_\eta(\tau)+\eta\ge\eta>0$で矛盾する。ゆえに$[0,t_+)$全体で$I_\eta(t)>0$、$V_\eta(t)>0$である。さらに差$(u,v)=(I_\eta-I,V_\eta-V)$は$\dot u=\beta Tv-\delta u+\eta$、$\dot v=pu-cv+\eta$、$u(0)=v(0)=\eta$という線形系を満たし、任意の閉区間$[0,t_1]\subset[0,t_+)$上で$\eta\to0$のとき$(I_\eta,V_\eta)\to(I,V)$となる（線形系の初期値・非斉次項への連続依存性、またはグロンウォールの不等式で$|u|+|v|\le \eta(2+2t_1)e^{Mt_1}$、$M=\max(\delta+p,c+\beta\max_{[0,t_1]}T)$）。したがって$[0,t_+)$全体で$I(t)\ge0$、$V(t)\ge0$である。
+
+次に厳密な正値性を示す。(H1)と$T>0$より$\dot I\ge-\delta I$、$\dot V\ge-cV$なので、積分因子を掛けると
+\[
+I(t) \ge I_0 e^{-\delta t} + \int_0^t e^{-\delta(t-s)}\beta T(s)V(s)\,\dd s,\qquad
+V(t) \ge V_0 e^{-ct} + \int_0^t e^{-c(t-s)}pI(s)\,\dd s
+\]
+（後者は実際には等号）。(H2)の$I_0+V_0>0$により場合分けする。$V_0>0$なら全$t\in[0,t_+)$で$V(t)\ge V_0 e^{-ct}>0$となり、第1式から$t>0$で$I(t)>0$である。$I_0>0$なら全$t\in[0,t_+)$で$I(t)\ge I_0 e^{-\delta t}>0$となり、第2式から$t>0$で$V(t)>0$である。いずれの場合も、$t\in(0,t_+)$で$I(t)>0$かつ$V(t)>0$となる。すると$\dot T=-\beta TV<0$より$T$は狭義単調減少し、$0<T(t)<T_0$が成り立つ。
+
+\textbf{有界性と大域存在。}\quad 第1式と第2式を足すと$\frac{\dd}{\dd t}(T+I)=-\delta I\le0$（(H1)と$I\ge0$）だから、$T(t)+I(t)\le T_0+I_0$。とくに$0\le I(t)\le T_0+I_0$。これを$V$の定数変化法の式に入れると、
+\begin{align*}
+V(t) &= V_0 e^{-ct} + p\int_0^t e^{-c(t-s)}I(s)\,\dd s \\
+&\le V_0 e^{-ct} + \frac{p}{c}(T_0+I_0)(1-e^{-ct}) \le \max\!\Bigl(V_0,\ \frac{p}{c}(T_0+I_0)\Bigr)
+\end{align*}
+を得る（(H1)の$c,p>0$）。よって解は有界な閉箱（コンパクト集合）$[0,T_0]\times[0,T_0+I_0]\times[0,M_V]\subset\R^3$（$M_V=\max(V_0,\frac{p}{c}(T_0+I_0))$）にとどまる。事実(F1)（M5系3.14）により$t_+=\infty$である。
+\end{proof}
+
+\noindent\textbf{依存}\quad 事実(F1)（M5定理3.9・3.10・系3.14）。\quad\textbf{最小の具体例}\quad $\beta=\delta=p=c=1$、$(T_0,I_0,V_0)=(1,0,1)$では$0<T(t)<1$、$I(t)>0$、$V(t)>0$が$t>0$で保たれ、$T+I\le1$、$V\le1$となる。\quad\textbf{注}\quad (H2)の$I_0+V_0>0$だけを外して$I_0=V_0=0$とすると、解は$(T_0,0,0)$にとどまり、$T<T_0,I>0,V>0$の狭義不等式は成り立たない（存在・一意性・非負性・有界性は成り立つ）。\quad\textbf{反例}（(H2)の$V_0\ge0$だけを外す）：
+
+\begin{hanrei}[初期値$V_0<0$による非負性と上界評価の破れ]\label{cex:05-wellposed-neg}
+\cref{thm:05-wellposed}で(H1)と$T_0>0,I_0\ge0$は保ち、$V_0\ge0$だけを外して$\beta=\delta=p=c=1$、$(T_0,I_0,V_0)=(1,0,-1)$とする。すると$\dot T(0)=-T_0V_0=1>0$、$\dot I(0)=T_0V_0=-1<0$となり、$t=0$の直後から$T(t)>1$、$I(t)<0$、$V(t)<0$となって非負性が破れる。さらに$I<0$の領域では$\frac{\dd}{\dd t}(T+I)=-I>0$となるため、$T+I\le T_0+I_0=1$の上界も破れる（数値積分では$t=2$で$T\approx4.57$、$I\approx-2.00$、$V\approx-1.05$、$T+I\approx2.58$）。
+\end{hanrei}
+
+\section{しきい値と初期増殖率}\label{sec:05-threshold}
+
+\cref{eq:05-tcl}では、任意の$T_0>0$に対して$E_0=(T_0,0,0)$が平衡点（感染のない状態）である。感染がごく小さいときにウイルス量が増えるか減るかは、$E_0$のまわりの線形化で決まる。$T=T_0+u$（$u$小）、$I,V$小とおくと、$\beta TV=\beta T_0V+\beta uV$の2次の項$\beta uV$が落ち、
+\begin{equation}\label{eq:05-lin}
+\frac{\dd}{\dd t}\begin{pmatrix}I\\V\end{pmatrix}
+= A\begin{pmatrix}I\\V\end{pmatrix},\qquad
+A := \begin{pmatrix}-\delta & \beta T_0\\ p & -c\end{pmatrix}
+\end{equation}
+となる（$\dot u=-\beta T_0 V$は$(I,V)$に依存しないため、$3\times3$ヤコビ行列は固有値$0$と$A$の2固有値をもつ）。
+
+\begin{teiri}[感染のない状態の線形化としきい値]\label{thm:05-threshold}\Shoumei\
+\textbf{仮定}\quad (H1) $\beta,\delta,p,c>0$かつ$T_0>0$。$R_0=\beta pT_0/(c\delta)$とおく。
+
+\noindent\textbf{主張}\quad (a) \cref{eq:05-lin}の行列$A$の固有値$\lambda_-,\lambda_+$はともに実数で異なり、
+\begin{equation}\label{eq:05-eig}
+\lambda_{\pm} = \frac{-(c+\delta) \pm \sqrt{(c-\delta)^2 + 4c\delta R_0}}{2}
+\end{equation}
+で与えられる（$\lambda_-<0$が常に成り立つ）。
+
+\noindent (b) $\lambda_+>0 \iff R_0>1$、$\lambda_+=0 \iff R_0=1$、$\lambda_+<0 \iff R_0<1$。
+
+\noindent (c) $R_0$が$1$に近いときの1次近似は
+\[
+\lambda_+ = \frac{c\delta}{c+\delta}(R_0-1) + O\bigl((R_0-1)^2\bigr)\qquad(R_0\to1)
+\]
+であり、$R_0$が非常に大きいときの主要項は$\lambda_+\sim\sqrt{c\delta R_0}=\sqrt{\beta pT_0}$（$R_0\to\infty$）である。
+\end{teiri}
+
+\begin{proof}
+(a) $A$の特性方程式は
+\[
+\det(\lambda I_2 - A) = (\lambda+\delta)(\lambda+c) - \beta p T_0 = \lambda^2 + (c+\delta)\lambda + c\delta(1-R_0) = 0
+\]
+である（(H1)より$\beta pT_0=c\delta R_0$）。判別式を書き換えると
+\[
+\Delta = (c+\delta)^2 - 4c\delta(1-R_0) = (c-\delta)^2 + 4c\delta R_0 > 0
+\]
+となる（(H1)より$c\delta R_0>0$）。したがって2つの実固有値$\lambda_-<\lambda_+$が\cref{eq:05-eig}で与えられる。$\lambda_-\lambda_+$と和をみるか、直接$\sqrt{\Delta}>0$と$-(c+\delta)<0$から$\lambda_-<0$が出る。
+
+(b) 2根の和が$-(c+\delta)<0$（(H1)）より、$\lambda_+$の符号は「$\lambda_+$が正か0か負か」と、積$\lambda_-\lambda_+=c\delta(1-R_0)$の符号から決まる。$\lambda_-<0$であるから、
+\[
+\lambda_+ > 0 \iff \lambda_-\lambda_+ < 0 \iff c\delta(1-R_0)<0 \iff R_0>1
+\]
+（(H1)の$c\delta>0$）。同様に$\lambda_+=0\iff R_0=1$、$\lambda_+<0\iff R_0<1$である。
+
+(c) $f(r):=\frac12\bigl[-(c+\delta)+\sqrt{(c-\delta)^2+4c\delta r}\bigr]$とおくと、$r>0$で滑らかであり、$f(1)=0$（$\sqrt{(c-\delta)^2+4c\delta}=c+\delta$、$c+\delta>0$）。微分は
+\[
+f'(r) = \frac{c\delta}{\sqrt{(c-\delta)^2+4c\delta r}},\qquad f'(1)=\frac{c\delta}{c+\delta}
+\]
+であるから、テイラーの定理より$r\to1$の1次近似が出る。また$r\to\infty$のとき
+\[
+\frac{f(r)}{\sqrt{c\delta r}} = -\frac{c+\delta}{2\sqrt{c\delta r}} + \sqrt{\frac{(c-\delta)^2}{4c\delta r}+1} \longrightarrow 1
+\]
+である（(H1)より$c\delta>0$）。したがって$\lambda_+\sim\sqrt{c\delta R_0}=\sqrt{\beta pT_0}$となる。
+\end{proof}
+
+\noindent\textbf{依存}\quad 2次方程式の解の公式、テイラーの定理。事実(F2)（M5定理8.4）より、$R_0>1$なら$E_0$は不安定である（固有値$0$があっても、正の実部の固有値$\lambda_+$が1つあれば不安定）。\quad\textbf{最小の具体例}\quad 演習A1と同じ$\beta=3\times10^{-7}$、$p=20$、$T_0=10^6$、$c=2$、$\delta=1$では$R_0=3$、$\Delta=1+24=25$、$\lambda_+=1$、$\lambda_-=-4$。\quad\textbf{注意}\quad (H1)の$T_0>0$を外して$T_0=0$とすると、$R_0=0$、$A=\mathrm{diag}(-\delta,-c)$で$\lambda_+=-\min(c,\delta)<0$となり、やはり$R_0<1$と整合するが、$R_0=1$の境目は現れない。\quad\textbf{仮定の破れ（非線形性）}\quad 感染の式が$R_0\le1$でも$\lambda_+=0$（$R_0=1$）のとき、線形化だけでは$E_0$の安定性は決まらない。次定理のように非線形な\cref{eq:05-tcl}全体を使う必要がある。
+
+\begin{supbox}[$R_0$の生物学的意味と2次の成長の仕方]
+$R_0 = (\beta T_0)\cdot\frac{1}{\delta}\cdot\frac{p}{c}$は、1個の感染細胞が寿命（平均$1/\delta$）の間に放出するウイルス数$p/\delta$と、1個のウイルスが除去（平均$1/c$）までに標的細胞$T_0$に感染する期待数$\beta T_0/c$の積である。また$c\gg\delta$なら$R_0\approx1$の近くで$\lambda_+\approx\delta(R_0-1)$となり、$c$にはほとんど依らない。一方、$R_0$が極端に大きいときは$\lambda_+\sim\sqrt{\beta pT_0}$となり、$\delta$と$c$が消えて$\sqrt{c\delta R_0}$で効く。
+\end{supbox}
+
+\begin{teiri}[$R_0\le1$での消滅と標的細胞の減り方]\label{thm:05-extinct}\Shoumei\
+\textbf{仮定}\quad (H1) $\beta,\delta,p,c>0$。(H2) $T_0>0$、$I_0\ge0$、$V_0\ge0$、$I_0+V_0>0$。(H3) $R_0=\beta pT_0/(c\delta)\le1$。
+
+\noindent\textbf{主張}\quad (a) 重み付き和$W(t):=I(t)+\frac{\delta}{p}V(t)$は$[0,\infty)$上で狭義単調減少し、$\lim_{t\to\infty}I(t)=\lim_{t\to\infty}V(t)=0$である。
+
+\noindent (b) 極限$T_\infty:=\lim_{t\to\infty}T(t)$が$0<T_\infty<T_0$に存在し、初期の寄与$C_0:=R_0\frac{I_0}{T_0}+\frac{\beta}{c}V_0>0$を用いて、
+\begin{equation}\label{eq:05-small-drop}
+1 - \frac{T_\infty}{T_0} \le \begin{cases}
+\min\!\Bigl(\dfrac{C_0}{1-R_0},\ \sqrt{2C_0}\Bigr) & (R_0<1),\\[2mm]
+\sqrt{2C_0} & (R_0=1)
+\end{cases}
+\end{equation}
+が成り立つ。とくに$C_0$が小さければ、標的細胞の減り方も小さい。
+\end{teiri}
+
+\begin{proof}
+(a) \cref{thm:05-wellposed}により解は$[0,\infty)$全体に存在し、$t>0$で$0<T(t)<T_0$、$I(t)>0$、$V(t)>0$である。$W=I+(\delta/p)V$を\cref{eq:05-tcl}に沿って微分すると、
+\begin{equation}\label{eq:05-dW}
+\dot W(t) = \beta T(t)V(t) - \delta I(t) + \frac{\delta}{p}\bigl(pI(t)-cV(t)\bigr)
+= \frac{c\delta}{p}\Bigl(R_0\frac{T(t)}{T_0}-1\Bigr)V(t)
+\end{equation}
+である（(H1)(H2)より$R_0/T_0=\beta p/(c\delta)$）。(H3)と$T(t)<T_0$（$t>0$）より$R_0 T(t)/T_0<1$、かつ$V(t)>0$なので、すべての$t>0$で$\dot W(t)<0$。よって$W$は狭義単調減少する。
+
+さらに$I,V\to0$を示す（これは$R_0$の大小によらず、次定理でも使う）。$T(t)$は下に有界（$>0$）で狭義単調減少だから極限$T_\infty\ge0$をもつ。$\dot T+\dot I=-\delta I$を$[0,t]$で積分すると
+\begin{equation}\label{eq:05-intI}
+\delta\int_0^t I(s)\,\dd s = T_0+I_0-T(t)-I(t) \le T_0+I_0
+\end{equation}
+であり、$I\ge0$より$\int_0^\infty I(s)\,\dd s<\infty$。また$\dot V=pI-cV$の積分より
+\begin{equation}\label{eq:05-intV}
+c\int_0^t V(s)\,\dd s = V_0-V(t)+p\int_0^t I(s)\,\dd s \le V_0 + \frac{p}{\delta}(T_0+I_0)
+\end{equation}
+であるから$\int_0^\infty V(s)\,\dd s<\infty$。加えて\cref{thm:05-wellposed}により$T,I,V$は有界なので、$|\dot I|$と$|\dot V|$も$[0,\infty)$上で一様有界（定数$M_1$以下）である。もし$I(t)\not\to0$なら、ある$\eta>0$と時刻列$t_n\to\infty$があって$I(t_n)\ge\eta$となる（部分列をとって$t_{n+1}-t_n\ge\eta/M_1$とできる）。すると各区間$[t_n,\,t_n+\eta/(2M_1)]$上で$I(s)\ge I(t_n)-M_1(s-t_n)\ge\eta/2$となり、$\int_0^\infty I(s)\,\dd s\ge\sum_n \eta^2/(4M_1)=\infty$となって矛盾する。$V$も同様に$V(t)\to0$である。
+
+(b) $\frac{\dd}{\dd t}\log T=-\beta V$を$[0,t]$で積分し、\cref{eq:05-intV}・\cref{eq:05-intI}を代入すると
+\begin{equation}\label{eq:05-logT-t}
+\log\frac{T_0}{T(t)} = \frac{\beta}{c}\bigl(V_0-V(t)\bigr) + R_0\frac{T_0+I_0-T(t)-I(t)}{T_0}
+\end{equation}
+を得る。右辺は\cref{eq:05-bounds}から$C_0+R_0$以下であるから、$T(t)\ge T_0 e^{-(C_0+R_0)}>0$。よって$T_\infty>0$。$t\to\infty$で$I(t),V(t)\to0$（(a)）を代入すると
+\begin{equation}\label{eq:05-final-eq}
+\log\frac{T_0}{T_\infty} = R_0\Bigl(1-\frac{T_\infty}{T_0}\Bigr) + C_0
+\end{equation}
+となる。$u:=T_\infty/T_0\in(0,1)$とおき、$z:=1-u\in(0,1)$と書く。$- \log(1-z)=\sum_{n=1}^\infty z^n/n \ge z+\frac12 z^2$（$0<z<1$）より、\cref{eq:05-final-eq}から
+\[
+(1-R_0)z + \frac12 z^2 \le C_0
+\]
+が出る。(H3)より$1-R_0\ge0$なので、第1項を落として$\frac12 z^2\le C_0$すなわち$z\le\sqrt{2C_0}$。さらに$R_0<1$なら第2項を落として$z\le C_0/(1-R_0)$も得る。
+\end{proof}
+
+\noindent\textbf{依存}\quad \cref{thm:05-wellposed}、テイラー展開$-\log(1-z)=\sum_{n=1}^\infty z^n/n\ge z+z^2/2$。\quad\textbf{最小の具体例}\quad $R_0=0.9$、$C_0=0.005$では、$C_0/(1-R_0)=0.05$、$\sqrt{2C_0}=0.1$であり、真の$1-T_\infty/T_0$は$0.05$以下になる（検算スクリプトで一致を確認）。\quad\textbf{反例}（(H3)の$R_0\le1$だけを外す）：$R_0=3$、$I_0=0$、$V_0/T_0=10^{-5}$とすると$C_0$は極めて小さいのに、$T_\infty/T_0\approx0.0595$（約$94\%$が感染）となり、\cref{eq:05-small-drop}も$W$の単調減少も成り立たない。\quad\textbf{示せた範囲}\quad \cref{thm:05-extinct}は「感染のない平衡点$(T_0,0,0)$に収束する」とは主張しない。実際、感染がわずかに進めば$T$は$T_\infty<T_0$へ落ち、元の$(T_0,0,0)$ではなく$(T_\infty,0,0)$に収束する。
+
+\section{頂点・最終状態・準定常近似}\label{sec:05-peak-final}
+
+次に$R_0>1$の場合を調べる。最初の問いへの核心は、「$T$が減るだけで、免疫を入れずに感染が頂点を打って$0$へ収束する」ことにある。
+
+\begin{teiri}[最終状態の方程式と一意性・頂点の存在]\label{thm:05-final}\Shoumei\
+\textbf{仮定}\quad (H1) $\beta,\delta,p,c>0$。(H2) $T_0>0$、$I_0\ge0$、$V_0\ge0$、$I_0+V_0>0$。(H3) $R_0=\beta pT_0/(c\delta)>1$。
+
+\noindent\textbf{主張}\quad (a) $\lim_{t\to\infty}I(t)=\lim_{t\to\infty}V(t)=0$であり、極限$T_\infty:=\lim_{t\to\infty}T(t)$は$0<T_\infty<T_0/R_0$に存在して、最終状態の方程式
+\begin{equation}\label{eq:05-final}
+\log\frac{T_0}{T_\infty} = R_0\Bigl(1-\frac{T_\infty}{T_0}\Bigr) + R_0\frac{I_0}{T_0} + \frac{\beta}{c}V_0
+\end{equation}
+を満たす。さらに\cref{eq:05-final}は区間$(0,T_0)$の中にただ1つの解をもち、それは$(0,T_0/R_0)$に入る。
+
+\noindent (b) 重み付き和$W(t)=I(t)+(\delta/p)V(t)$は、$T(t_W)=T_0/R_0$となる唯一の時刻$t_W>0$まで狭義単調増加し、$(t_W,\infty)$で狭義単調減少して$0$に収束する。とくに$pI_0>cV_0$なら、$V(t)$は$t_W$より後のただ1つの時刻で極大（かつ大域的最大）に達する。
+\end{teiri}
+
+\begin{proof}
+(a) \cref{thm:05-extinct}の証明における$I,V\to0$、$T_\infty>0$、および\cref{eq:05-logT-t}→\cref{eq:05-final-eq}の導出は(H3)（$R_0\le1$）を使っていないので、ここでもそのまま成り立つ（$C_0:=R_0\frac{I_0}{T_0}+\frac{\beta}{c}V_0>0$）。一意性を示すため、
+\[
+H(x) := \log\frac{T_0}{x} - R_0\Bigl(1-\frac{x}{T_0}\Bigr) - C_0\qquad(x>0)
+\]
+とおく。微分は$H'(x)=\frac{R_0}{T_0}-\frac{1}{x}$であるから、$H$は$(0,T_0/R_0)$で狭義単調減少、$(T_0/R_0,\infty)$で狭義単調増加する。また$\lim_{x\downarrow0}H(x)=+\infty$、$H(T_0)=-C_0<0$である（(H2)の$I_0+V_0>0$より$C_0>0$）。(H3)の$R_0>1$より$T_0/R_0<T_0$だから、区間$[T_0/R_0,T_0]$での狭義増加性により$H(x)\le H(T_0)=-C_0<0$となり、この区間に零点はない。一方、$(0,T_0/R_0)$では$H$は連続かつ狭義単調減少で$+\infty$から$H(T_0/R_0)<0$まで変化するため、中間値の定理により$(0,T_0/R_0)$にただ1つの零点がある。$T_\infty\in(0,T_0)$が$H(T_\infty)=0$を満たすので、$T_\infty$はその唯一の零点であり、$0<T_\infty<T_0/R_0$が従う。
+
+(b) $T$は連続かつ狭義単調減少し、$T(0)=T_0>T_0/R_0>T_\infty$（(H3)と(a)）だから、$T(t_W)=T_0/R_0$を満たす$t_W>0$がただ1つある。\cref{eq:05-dW}より、$[0,t_W)$で$\dot W>0$（$t>0$）、$(t_W,\infty)$で$\dot W<0$だから、$W$は$t_W$で唯一の大域的最大に達した後、$0$に収束する。
+
+次に$V$の臨界点を調べる。$\dot V(t_1)=0$なら$pI(t_1)=cV(t_1)$であり、
+\begin{equation}\label{eq:05-ddV}
+\ddot V(t_1) = p\dot I(t_1) = p\bigl(\beta T(t_1)V(t_1)-\delta I(t_1)\bigr)
+= c\delta\Bigl(R_0\frac{T(t_1)}{T_0}-1\Bigr)V(t_1)
+\end{equation}
+となる（$V(t_1)>0$）。したがって$t_1<t_W$なら$\ddot V(t_1)>0$（狭義の極小）、$t_1>t_W$なら$\ddot V(t_1)<0$（狭義の極大）である。もし$pI_0>cV_0$なら$\dot V(0)>0$である。$[0,t_W]$に$\dot V=0$となる最初の時刻$t_1$があれば、その直前まで$\dot V>0$なので$\ddot V(t_1)\le0$となるはずだが、$t_1<t_W$では$\ddot V(t_1)>0$で矛盾する。$t_1=t_W$としても$\ddot V(t_W)=0$かつ$\dddot V(t_W)=c\delta\frac{R_0}{T_0}\dot T(t_W)V(t_W)<0$なので$\dot V$は$t_W$の手前でも負にならなければならず矛盾する（より正確には$t<t_W$で$\dot V=0$となる点がないことと$\dot V(0)>0$より$[0,t_W)$で$\dot V>0$、よって$t_W$で$\dot V(t_W)=0$なら$\dot V$は$t_W$で極小値$0$をとるはずで$\ddot V(t_W)=0$、$\dddot V(t_W)<0$は$\dot V$が$t_W$で厳密極大になることを意味するため矛盾する）。したがって$[0,t_W]$全体で$\dot V>0$である。一方、$V(t)\to0$（(a)）だから$(t_W,\infty)$で$V$が極大をとる時刻$t_V$が少なくとも1つ存在する。もし2つ以上あればその間に極小があるはずだが、$(t_W,\infty)$のすべての臨界点は$\ddot V<0$（極大）なので不可能である。よって$t_V>t_W$はただ1つであり、大域的最大を与える。
+\end{proof}
+
+\noindent\textbf{依存}\quad \cref{thm:05-wellposed}、\cref{thm:05-extinct}の(a)の論証、中間値の定理。\quad\textbf{MB1との接続}\quad \cref{eq:05-final}はMB1定理4.3の最終規模の式$\log(s_0/s_\infty)=R_0(s_0+i_0-s_\infty)$と同じ形であり、初期の遊離ウイルスの項$(\beta/c)V_0$だけが加わる（$V_0\to0$、$I_0\to0$では$T_\infty/T_0$は$R_0$だけで決まる）。\quad\textbf{反例}（(H3)だけを外す）：$R_0=1$なら$W$は単調減少し（\cref{thm:05-extinct}）、頂点は現れない。\quad\textbf{反例}（$pI_0>cV_0$の条件を外す）：$I_0=0$で$V_0$が非常に大きいと、$R_0>1$でも$V(t)$は一度も増えずに単調減少する（演習C2）。
+
+\begin{pointbox}[最初の問い（前半）への答え]
+標的細胞が$T_0/R_0$を下回ると、感染細胞1個が生み出す次の感染細胞が1個を下回るため、\textbf{免疫の応答がまったくなくても}、重み付き和$W=I+(\delta/p)V$（そして条件を満たせばウイルス量$V$も）は頂点を打って$0$へ下がる。ただし実際の感染曲線が下がったとき、「標的細胞が枯渇したから」か「免疫が立ち上がったから」か（あるいは両方か）は、\textbf{ウイルス量$V(t)$の曲線だけからは決められない}。
+\end{pointbox}
+
+\cref{fig:05-r0}は、$R_0$を$0.8,1.5,3.0,5.0$に変えたときのウイルス量曲線と、最終残存比$T_\infty/T_0$をしきい値$1/R_0$と比べたものである。$T_\infty/T_0<1/R_0$という「行き過ぎ」（MB1第4章と同じ現象）がはっきりと見える。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\linewidth]{第1版/figs/fig_ch05_r0.pdf}
+\caption{$R_0$を変えたときの挙動（説明用の値、$T_0=10^6,I_0=0,V_0=10,c=3,\delta=0.5,p=10$、$\beta$のみ変更）。(a) $R_0=0.8$では単調に減り、$R_0>1$では大きいほど早く高い頂点に達する。(b) 最終残存比$T_\infty/T_0$（実線）は、しきい値$1/R_0$（破線）を常に下回る。丸点は(a)の$R_0=1.5,3.0,5.0$に対応する値。}\label{fig:05-r0}
+\end{figure}
+
+\begin{reidai}[$R_0=2.5$での最終残存比の手計算]\label{reidai:05-final}
+\cref{eq:05-tcl}で$R_0=2.5$、$I_0=0$、かつ$(\beta/c)V_0\ll1$（$C_0\approx0$とみなせる）のとき、最終残存比$u:=T_\infty/T_0$を小数第2位程度まで求め、しきい値$1/R_0$と比べよ。
+
+\smallskip\noindent\textbf{解}\quad \cref{thm:05-final}の\cref{eq:05-final}で$C_0=0$とした方程式は$g(u):=-\log u-2.5(1-u)=0$（$0<u<1/2.5=0.4$）である。$u=0.10$と$u=0.11$を試す。付表より$\log10\approx2.3026$、$\log1.1\approx0.0953$だから、
+\begin{align*}
+g(0.10) &= \log10 - 2.5\times0.90 \approx 2.3026 - 2.25 = +0.0526 > 0,\\
+g(0.11) &= (\log10-\log1.1) - 2.5\times0.89 \approx 2.2073 - 2.225 = -0.0177 < 0.
+\end{align*}
+$g$は$(0,0.4)$で狭義減少なので、解は$(0.10,0.11)$に入る。線形補間すると
+\[
+u \approx 0.10 + 0.01\times\frac{0.0526}{0.0526+0.0177} \approx 0.1075
+\]
+（計算機による精密値は$0.1074$、MB1第4章の$z^*=1-u\approx0.8926$と一致する）。しきい値$1/R_0=0.40$を大きく下回り、約$89\%$の標的細胞が感染する。
+\end{reidai}
+
+\subsection*{準定常近似とSIR模型への帰着}
+
+多くの急性感染では、遊離ウイルスの除去率$c$が感染細胞の死亡率$\delta$よりずっと大きい（$c\gg\delta$）。このとき$V$は$I$の変化に速く追随して$\dot V=pI-cV\approx0$、すなわち$V\approx(p/c)I$となる。
+
+\begin{meidai}[準定常近似によるSIR模型への縮約]\label{prop:05-qssa}\Houshin\
+\textbf{仮定}\quad (H1) $\beta,\delta,p,c>0$で$\varepsilon_q:=\delta/c\ll1$。(H2) 初期値$T_0>0$、$I_0\ge0$、$V_0\ge0$、$I_0+V_0>0$とし、$\tilde\beta:=\beta p/c$と$\tau:=\delta t$で無次元時間に移り、$\tilde T:=T/T_0$、$\tilde I:=I/T_0$、$\tilde V:=cV/(pT_0)$とおく。
+
+\noindent\textbf{主張}\quad \cref{eq:05-tcl}は無次元の特異摂動系
+\begin{equation}\label{eq:05-qssa-sf}
+\frac{\dd\tilde T}{\dd\tau} = -R_0\tilde T\tilde V,\qquad
+\frac{\dd\tilde I}{\dd\tau} = R_0\tilde T\tilde V - \tilde I,\qquad
+\varepsilon_q\frac{\dd\tilde V}{\dd\tau} = \tilde I - \tilde V
+\end{equation}
+になる。$\varepsilon_q\to0$の極限で、$\tilde V=\tilde I$に縮約した方程式をもとの変数に戻すと、2変数のSIR型模型
+\begin{equation}\label{eq:05-qssa-sir}
+\dot T = -\tilde\beta TI,\qquad \dot I = \tilde\beta TI - \delta I\qquad\Bigl(\tilde\beta := \frac{\beta p}{c}\Bigr)
+\end{equation}
+を得る。基本再生産数$\tilde\beta T_0/\delta$はもとの$R_0$に等しい。任意の固定された有限時間区間$[\varepsilon_q L_{\varepsilon_q},\,\tau_1]$（$\varepsilon_q L_{\varepsilon_q}\to0$）上で、$(\tilde T,\tilde I)$は$[0,\tau_1]$一様に、$\tilde V$は境界層$0\le\tau\le\varepsilon_q L_{\varepsilon_q}$の外で一様に縮約解に収束する（誤差は$O(\varepsilon_q)$）。
+\end{meidai}
+
+\begin{proof}[証明の方針]
+連鎖律で$\dd/\dd\tau=(1/\delta)\dd/\dd t$を\cref{eq:05-tcl}に適用し、$R_0=\beta pT_0/(c\delta)$を用いれば\cref{eq:05-qssa-sf}を得る。速い部分系$\dd\tilde V/\dd s=\tilde I-\tilde V$（$s=\tau/\varepsilon_q$）は、固定された$(\tilde T,\tilde I)$に対し$\tilde V=\tilde I$をただ1つの孤立平衡点にもち、その線形化の固有値は$-1<0$である。また任意の初期値$\tilde V(0)$がこの吸引域に属し、縮約系$\dd\tilde T_0/\dd\tau=-R_0\tilde T_0\tilde I_0$、$\dd\tilde I_0/\dd\tau=(R_0\tilde T_0-1)\tilde I_0$は$[0,\tau_1]$上で滑らかに存在する（MB1定理4.1）。よって事実(F3)（M5定理11.7・11.8、チホノフの定理）の条件がすべて満たされ、収束および境界層外の$O(\varepsilon_q)$評価が従う。省いた段階：M5定理11.8の証明（特異摂動系の線形化とグロンウォール評価）および$I_0=0$での$O(\varepsilon_q)$境界層補正の明示計算。
+\end{proof}
+
+\noindent\textbf{注意}\quad この近似は\textbf{特異摂動}であり、時刻$t=0$の直後（幅$O(1/c)$の境界層）では$V_0\neq(p/c)I_0$のとき$V(t)$が急激に$(p/c)I_0$へ近づくため、縮約解\cref{eq:05-qssa-sir}の$V$は$t=0$付近を再現しない（たとえば$I_0=0,V_0>0$なら縮約系は$\tilde I\equiv0$となってしまい破綻するため、初期補正後の有効な$I(0)$を使う必要がある）。実際、$c$と$\delta$が同じ大きさ（$\varepsilon_q=O(1)$）なら近似は壊れる（演習B2）。
+
+\section{観測と識別可能性}\label{sec:05-ident}
+
+ここからは第1節の後半の問い、「血液中のウイルス量$V(t)$だけを測って、$T_0$や$p$などを別々に決められるか」を調べる。識別可能性（同じ観測結果が異なる母数を区別できるか）の一般定義はPR9定義8.1・MB6定義2.1にある。
+
+\begin{meidai}[標的細胞数と産生率の尺度不変性]\label{prop:05-scale}\Shoumei\
+\textbf{仮定}\quad (H1) $\beta,\delta,p,c>0$、$T_0>0$、$I_0\ge0$、$V_0\ge0$、$I_0+V_0>0$。(H2) $s>0$。
+
+\noindent\textbf{主張}\quad パラメータと初期値の組
+\[
+\theta = (\beta,\delta,c,p,T_0,I_0,V_0),\qquad
+\theta_s = \Bigl(\beta,\delta,c,\,sp,\,\frac{T_0}{s},\,\frac{I_0}{s},\,V_0\Bigr)
+\]
+は、すべての$t\ge0$で\textbf{まったく同じウイルス量$V(t)$}を与える（一方、$s\ne1$なら$T_s(t)=T(t)/s\ne T(t)$、$I_s(t)=I(t)/s$）。とくに$I_0=0$のときは、$(T_0,p)\mapsto(T_0/s,sp)$だけで$V(t)$が不変になる。したがって$V(t)$のみの観測からは、積$pT_0$（および$I_0\ne0$なら$pI_0$）は現れうるが、$T_0$と$p$を別々に識別することはできない。
+\end{meidai}
+
+\begin{proof}
+$\theta$に対する\cref{eq:05-tcl}の解を$(T,I,V)$とする（\cref{thm:05-wellposed}より一意に存在）。新しい関数を
+\[
+\widehat T(t) := \frac{T(t)}{s},\qquad \widehat I(t) := \frac{I(t)}{s},\qquad \widehat V(t) := V(t)
+\]
+とおく（(H2)より$s>0$なので割り算は意味があり、$\widehat T_0>0,\widehat I_0\ge0,\widehat V_0\ge0,\widehat I_0+\widehat V_0>0$）。微分して\cref{eq:05-tcl}を使うと、
+\begin{align*}
+\frac{\dd\widehat T}{\dd t} &= \frac{1}{s}(-\beta TV) = -\beta\widehat T\widehat V,\\
+\frac{\dd\widehat I}{\dd t} &= \frac{1}{s}(\beta TV-\delta I) = \beta\widehat T\widehat V-\delta\widehat I,\\
+\frac{\dd\widehat V}{\dd t} &= pI-cV = (sp)\Bigl(\frac{I}{s}\Bigr)-c\widehat V = (sp)\widehat I-c\widehat V
+\end{align*}
+である。初期値は$(\widehat T(0),\widehat I(0),\widehat V(0))=(T_0/s,I_0/s,V_0)$であるから、$(\widehat T,\widehat I,\widehat V)$は母数$\theta_s$の初期値問題の解である。\cref{thm:05-wellposed}の一意性により、これが$\theta_s$の唯一の解であり、その第3成分$\widehat V(t)=V(t)$は元の$V(t)$に完全に一致する。
+\end{proof}
+
+\noindent\textbf{依存}\quad \cref{thm:05-wellposed}。\quad\textbf{MB6との接続}\quad \cref{prop:05-scale}はMB6命題2.13「$p$と$T_0$の交絡」と同じ主張である。さらに$P:=pT$、$Q:=pI$とおくと、\cref{eq:05-tcl}は
+\begin{equation}\label{eq:05-PQ}
+\dot P = -\beta PV,\qquad \dot Q = \beta PV-\delta Q,\qquad \dot V = Q-cV
+\end{equation}
+となって$p$が完全に消える（\cref{fig:05-ident}に$s=10$の具体例を示す）。\quad\textbf{注意}\quad $V$に加えて$T(t)$（少なくとも$T_0$）を別に測れるなら、$p=(pT_0)/T_0$と分離できる。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\linewidth]{第1版/figs/fig_ch05_ident.pdf}
+\caption{尺度変換$(T_0,p)\mapsto(T_0/10,\,10p)$（$I_0=0$）の例（説明用の値）。(a) 組A（実線）と組B（赤破線）の$V(t)$は数値誤差（相対誤差$3.0\times10^{-14}$）の範囲で完全に重なる。負の対照（$\beta$のみ$10$倍、点線）は大きくずれる。(b) 観測できない$T(t)$は常に10倍異なる。}\label{fig:05-ident}
+\end{figure}
+
+次に、残るパラメータ$(\beta,\delta,c,P_0,Q_0,V_0)$（ただし$P_0=pT_0$、$Q_0=pI_0$）が$V(t)$だけから決まるかを調べる。第1の手がかりとして、初期の指数増殖率$\lambda_+$と頂点後の漸近減衰率（$T(t)\to T_\infty$での$(I,V)$の線形化行列の固有値）をみよう。\cref{eq:05-eig}から、2つの固有値の和と積は、
+\[
+\lambda_-+\lambda_+ = -(c+\delta),\qquad \lambda_-\lambda_+ = c\delta\Bigl(1-R_0\frac{T(t)}{T_0}\Bigr)
+\]
+である（$t=0$では$T(0)=T_0$、$t\to\infty$では$T(t)\to T_\infty$）。とくに$T_\infty$が小さいとき、頂点後の減衰の2つの固有値は$-c$と$-\delta$に近づく。ここで\textbf{和$c+\delta$と積$c\delta$は$c$と$\delta$について対称}であるから、漸近減衰率の組だけからはどちらが$c$でどちらが$\delta$かを決められない。実は、$I_0$が未知なら、減衰率の近似だけでなく\textbf{厳密な軌道$V(t)$全体}についても入れ替えが起きる。
+
+\begin{meidai}[2階方程式と$c,\delta$の入れ替え対称性]\label{prop:05-swap}\Shoumei\
+\textbf{仮定}\quad (H1) \cref{eq:05-PQ}で$\beta,\delta,c,P_0,V_0>0$、$Q_0\ge0$。(H2) $Q_0':=Q_0+(\delta-c)V_0\ge0$。
+
+\noindent\textbf{主張}\quad $(\beta,\delta,c,P_0,Q_0,V_0)$と$(\beta,c,\delta,P_0,Q_0',V_0)$は、すべての$t\ge0$でまったく同じウイルス量$V(t)$を与える。
+\end{meidai}
+
+\begin{proof}
+\cref{eq:05-PQ}の第3式を微分し、第2式と$Q=\dot V+cV$を代入すると、
+\[
+\ddot V + (c+\delta)\dot V + c\delta V = (\beta P)V,\qquad \frac{\dd(\beta P)}{\dd t} = -\beta(\beta P)V
+\]
+を得る。これは$(V,\dot V,\beta P)$に関する3次元多項式常微分方程式系であり、解は初期値$(V(0),\dot V(0),\beta P(0))$で一意に決まる（事実(F1)）。$c$と$\delta$を入れ替えても係数$c+\delta$、$c\delta$、$\beta$は不変で、初期値も$V(0)=V_0$、$\beta P(0)=\beta P_0$は同じ、さらに$\dot V(0)=Q_0'- \delta V_0 = Q_0-cV_0$となって一致する。(H2)より$Q_0'\ge0$なので、入れ替え後の系から$Q'=\dot V+\delta V$、$P'=(\beta P)/\beta$と戻せば非負初期値をもつ\cref{eq:05-PQ}の解となり、一意性より同じ$V(t)$を与える。
+\end{proof}
+
+\begin{supbox}[構造的識別可能性について示せた範囲（MB6の引用）]
+この章で証明したのは\cref{prop:05-scale}（$p$と$T_0$の交絡）と\cref{prop:05-swap}（$c$と$\delta$の入れ替え）の2つである。さらにMB6第2章では、ノイズのない連続な$V(t)$の厳密な観測の下で、次が証明されている\ \Inyou：
+\begin{itemize}
+\item $I_0=0$が\textbf{既知}なら、$(\beta,\delta,c,pT_0,V_0)$の5つはすべて大域的に識別できる（MB6定理2.15「$I_0=0$なら全部決まる」）。$c$と$\delta$の入れ替え相手は$Q_0'=(\delta-c)V_0\ne0$（$c\ne\delta$）となって除外されるためである。
+\item $I_0$も\textbf{未知}なら、測度$0$の例外集合を除き、同じ$V(t)$を与える組はもとの組と\cref{prop:05-swap}の入れ替え像だけである（MB6定理2.17「$I_0$も未知の場合の識別」）。
+\end{itemize}
+ただしこれは「ノイズのない連続観測」の理論的結論であり、離散・ノイズ・検出限界を含む現実のデータでは実用的に決められない方向がさらに広がる（演習D1）。また$V$自体の測定に未知の比例定数が掛かれば、$\beta$もその倍率と交絡する。
+\end{supbox}
+
+\begin{reidai}[初期増殖率と頂点後の減衰率から決まる量]\label{reidai:05-ident}
+ノイズのない曲線$V(t)$から、初期の増殖率$\lambda_+=1$、頂点後の速い・遅い減衰率の組$\{2,1\}$が読み取れたとする（$T_\infty/T_0\ll1$とみなす）。この情報だけから$c,\delta,R_0$は決まるか。
+
+\smallskip\noindent\textbf{解}\quad $\{c,\delta\}=\{2,1\}$なので、和$c+\delta=3$と積$c\delta=2$は決まるが、この情報だけでは$(c,\delta)=(2,1)$か$(1,2)$かは決まらない（$I_0$が未知なら\cref{prop:05-swap}で厳密にも区別不能）。一方、$R_0$は特性方程式$\lambda_+^2+(c+\delta)\lambda_++c\delta(1-R_0)=0$より、
+\[
+R_0 = 1 + \frac{\lambda_+^2+(c+\delta)\lambda_+}{c\delta} = 1 + \frac{1+3}{2} = 3
+\]
+と、$c$と$\delta$のどちらが$2$でも\textbf{一意に決まる}（対称式$c+\delta$と$c\delta$だけで書けるため）。
+\end{reidai}
+
+\section{治療下のウイルス量減衰}\label{sec:05-therapy}
+
+慢性感染（HIVやC型肝炎など、ウイルス量が長い間ほぼ一定の高さに保たれる状態）では、標的細胞の供給と自然死を無視できない。そこで\textbf{この節（と\cref{sec:05-immune}）に限り}、第1式に供給率$\lambda>0$と死亡率$d>0$を加えた慢性感染モデルを考える：
+\begin{equation}\label{eq:05-chronic}
+\dot T = \lambda - dT - \beta TV,\qquad
+\dot I = \beta TV - \delta I,\qquad
+\dot V = pI - cV
+\end{equation}
+ここでも$\beta,\delta,p,c>0$とし、感染のない平衡点は$E_0=(\lambda/d,0,0)$、慢性感染の基本再生産数は$R_0^{\mathrm{chr}}:=\frac{\beta p\lambda}{cd\delta}$とする。
+
+\begin{meidai}[慢性感染モデルの定常状態と存在条件]\label{prop:05-chronic}\Shoumei\
+\textbf{仮定}\quad (H1) $\lambda,d,\beta,\delta,p,c>0$。
+
+\noindent\textbf{主張}\quad \cref{eq:05-chronic}が正の定常状態$(T^*,I^*,V^*)\in(0,\infty)^3$をもつ必要十分条件は$R_0^{\mathrm{chr}}>1$であり、そのとき定常状態はただ1つ存在し、
+\begin{equation}\label{eq:05-chr-ss}
+T^* = \frac{c\delta}{\beta p} = \frac{\lambda/d}{R_0^{\mathrm{chr}}},\qquad
+I^* = \frac{\lambda}{\delta} - \frac{cd}{\beta p} = \frac{d}{\delta}\Bigl(\frac{\lambda}{d}-T^*\Bigr),\qquad
+V^* = \frac{p}{c}I^* = \frac{d}{\beta}\bigl(R_0^{\mathrm{chr}}-1\bigr)
+\end{equation}
+で与えられる。
+\end{meidai}
+
+\begin{proof}
+右辺を$0$とおく。第3式より$pI^*=cV^*$、すなわち$V^*=(p/c)I^*$。第2式に代入すると$(\beta pT^*/c-\delta)I^*=0$。正の定常状態では$I^*>0$だから$T^*=c\delta/(\beta p)$が決まる。これを第1式に入れると$\lambda-dT^*=\beta T^*V^*=\delta I^*$より
+\[
+I^* = \frac{\lambda-dT^*}{\delta} = \frac{\lambda}{\delta}\Bigl(1-\frac{1}{R_0^{\mathrm{chr}}}\Bigr),\qquad
+V^* = \frac{p}{c}I^* = \frac{d}{\beta}\bigl(R_0^{\mathrm{chr}}-1\bigr)
+\]
+を得る（(H1)より分母はすべて正）。$T^*>0$は常に成り立ち、$I^*>0$（同値に$V^*>0$）は$R_0^{\mathrm{chr}}>1$と同値である。逆に$R_0^{\mathrm{chr}}>1$なら\cref{eq:05-chr-ss}の3量はすべて正で3方程式を満たす。
+\end{proof}
+
+\noindent\textbf{依存}\quad 代数計算のみ。\quad\textbf{最小の具体例}\quad 数値実験（\cref{sec:05-sim}）の$\lambda=2\times10^4$、$d=0.02$、$\delta=0.5$、$c=3.0$、$p=100$、$\beta=4.5\times10^{-8}$では$R_0^{\mathrm{chr}}=3$、$(T^*,I^*,V^*)=(\frac13\times10^6,\frac83\times10^4,\frac89\times10^6)$。\quad\textbf{反例}（$R_0^{\mathrm{chr}}>1$を外す）：$R_0^{\mathrm{chr}}=1$では$I^*=V^*=0$となり、正の定常状態は存在しない。
+
+次に、時刻$t=0$で定常状態$(T^*,I^*,V^*)$にある感染者に抗ウイルス薬を投与した後の減衰を求める。作用の異なる2種類の薬――\emphx{逆転写酵素阻害剤}（新しい感染$\beta TV$を止める薬）と、\emphx{プロテアーゼ阻害剤}（感染細胞が作る新しいウイルスを非感染性にする薬）――を比べる。
+
+\begin{meidai}[完全阻止下のウイルス量減衰]\label{prop:05-therapy}\Shoumei\
+\textbf{仮定}\quad (H1) \cref{prop:05-chronic}のもと$R_0^{\mathrm{chr}}>1$で、時刻$t=0$の初期値が$(T^*,I^*,V^*)$（ただし$pI^*=cV^*$）。
+
+\noindent\textbf{主張}\quad (a) \textbf{完全な感染阻止（$\beta\to0$）}では、$T(t)$の変化に依存せず$I(t)=I^*e^{-\delta t}$となり、
+\begin{equation}\label{eq:05-decay-rt}
+V(t) = \begin{cases}
+V^*\dfrac{ce^{-\delta t}-\delta e^{-ct}}{c-\delta} & (c\ne\delta),\\[2mm]
+V^*(1+\delta t)e^{-\delta t} & (c=\delta)
+\end{cases}
+\end{equation}
+が成り立つ（初期傾きは$V'(0)=0$）。
+
+\noindent (b) \textbf{完全な感染性ウイルス産生阻止}（産生されるウイルス$V_{\mathrm{NI}}$が非感染性となり、感染性ウイルス$V_{\mathrm I}$は$\dot V_{\mathrm I}=-cV_{\mathrm I}$で消え、$\dot I=\beta T^*V_{\mathrm I}-\delta I$、$\dot V_{\mathrm{NI}}=pI-cV_{\mathrm{NI}}$、$V_{\mathrm I}(0)=V^*$、$V_{\mathrm{NI}}(0)=0$）で\textbf{$T(t)\equiv T^*$を定数とみなす近似}の下では、総ウイルス量$V(t)=V_{\mathrm I}(t)+V_{\mathrm{NI}}(t)$は
+\begin{equation}\label{eq:05-decay-pi}
+V(t) = \begin{cases}
+V^*\Bigl[e^{-ct} + \dfrac{c}{c-\delta}\Bigl\{\dfrac{c}{c-\delta}\bigl(e^{-\delta t}-e^{-ct}\bigr)-\delta te^{-ct}\Bigr\}\Bigr] & (c\ne\delta),\\[2mm]
+V^*\Bigl(1+\delta t+\dfrac{1}{2}\delta^2 t^2\Bigr)e^{-\delta t} & (c=\delta)
+\end{cases}
+\end{equation}
+で与えられる（$V'(0)=V''(0)=0$となり、治療直後に平らな肩が現れる）。
+\end{meidai}
+
+\begin{proof}
+(a) $\beta=0$なので$\dot I=-\delta I$、$I(0)=I^*$から$I(t)=I^*e^{-\delta t}$。これを$\dot V+cV=pI^*e^{-\delta t}=cV^*e^{-\delta t}$に入れ、積分因子$e^{ct}$を掛けて$[0,t]$で積分すると、
+\[
+e^{ct}V(t) - V^* = cV^*\int_0^t e^{(c-\delta)s}\,\dd s.
+\]
+$c\ne\delta$なら右辺は$\frac{cV^*}{c-\delta}(e^{(c-\delta)t}-1)$で、$e^{-ct}$を掛けて整理すると\cref{eq:05-decay-rt}の上段。$c=\delta$なら右辺は$\delta V^* t$で下段を得る。直接微分すると$V'(0)=pI^*-cV^*=0$である。
+
+(b) $\dot V_{\mathrm I}=-cV_{\mathrm I}$より$V_{\mathrm I}(t)=V^*e^{-ct}$。$\beta T^*V^*=\delta I^*$（\cref{prop:05-chronic}）を使うと$\dot I+\delta I=\delta I^*e^{-ct}$となる。これは(a)で$(I,V,c,\delta)$を$(V,I,\delta,c)$に役割交換したのと全く同じ方程式だから、
+\[
+I(t) = \begin{cases}
+I^*\dfrac{ce^{-\delta t}-\delta e^{-ct}}{c-\delta} & (c\ne\delta),\\[2mm]
+I^*(1+\delta t)e^{-\delta t} & (c=\delta)
+\end{cases}
+\]
+である。次に$\dot V_{\mathrm{NI}}+cV_{\mathrm{NI}}=pI(t)$に$e^{ct}$を掛け、$pI^*=cV^*$を用いて$[0,t]$で積分する。$c\ne\delta$なら
+\[
+e^{ct}V_{\mathrm{NI}}(t) = \frac{cV^*}{c-\delta}\int_0^t \bigl(ce^{(c-\delta)s}-\delta\bigr)\,\dd s
+= \frac{cV^*}{c-\delta}\Bigl[\frac{c}{c-\delta}(e^{(c-\delta)t}-1)-\delta t\Bigr].
+\]
+$e^{-ct}$を掛けて$V_{\mathrm I}(t)=V^*e^{-ct}$を加えれば\cref{eq:05-decay-pi}の上段。$c=\delta$なら$e^{\delta t}V_{\mathrm{NI}}(t)=\delta V^*\int_0^t(1+\delta s)\,\dd s=V^*(\delta t+\frac12\delta^2 t^2)$で、$V_{\mathrm I}(t)=V^*e^{-\delta t}$を加えて下段を得る。$V'(0)=pI^*-cV^*=0$、$V''(0)=p\dot I(0)-cV'(0)=0$も確認できる。
+\end{proof}
+
+\noindent\textbf{注意（文献との照合）}\quad \cref{eq:05-decay-pi}はペレルソンら\cite{perelson1996}が解析したプロテアーゼ阻害剤下の減衰の式と同じ構造をもつが、本書は同論文の本文を読んでいない（書誌のみ確認、R2）ため、細部の記号や細胞内遅延の項は照合していない。また、実際の薬は完全阻止ではなく、\emphx{2相性の減衰}（第1相が速く第2相が遅い）が観察されることが知られている\cite{perelson1997}（これも書誌のみ確認、R2。原文は未確認）。
+
+\begin{meidai}[2相性減衰と不完全阻止]\label{prop:05-biphasic}\Shoumei\
+\textbf{仮定}\quad (H1) $c,\delta,\mu_M,p,p_M>0$、$c\ne\delta$、$c\ne\mu_M$。
+
+\noindent\textbf{主張}\quad (a) \textbf{2種類の感染細胞（2相性減衰）}：短寿命感染細胞$I$（死亡率$\delta$）と長寿命感染細胞$M$（死亡率$\mu_M<\delta$）があり、治療開始時点$t=0$で定常$cV_0=pI_0+p_MM_0$にあるとする。新たな感染が完全に止まるとき（$\dot I=-\delta I$、$\dot M=-\mu_M M$、$\dot V=pI+p_MM-cV$）、
+\begin{equation}\label{eq:05-biphasic}
+V(t) = V_0e^{-ct} + \frac{pI_0}{c-\delta}\bigl(e^{-\delta t}-e^{-ct}\bigr) + \frac{p_MM_0}{c-\mu_M}\bigl(e^{-\mu_M t}-e^{-ct}\bigr).
+\end{equation}
+とくに$c\gg\delta\gg\mu_M$で$t\gg1/c$なら、$V(t)\approx \frac{pI_0}{c}e^{-\delta t}+\frac{p_MM_0}{c}e^{-\mu_M t}$という2つの指数の和になる。
+
+\noindent (b) \textbf{不完全な感染阻止（$\beta\mapsto(1-\varepsilon)\beta$、$0<\varepsilon<1$）}：\cref{eq:05-chronic}において$T(t)\equiv T^*$とみなす近似の下では、$(I,V)$の線形系の2つの固有値はともに負の実数で、遅い方の減衰率$-\lambda_+(\varepsilon)$は
+\begin{equation}\label{eq:05-imperfect}
+-\lambda_+(\varepsilon) = \frac{c+\delta-\sqrt{(c-\delta)^2+4(1-\varepsilon)c\delta}}{2} < \min(c,\delta)
+\end{equation}
+となり、$\delta$（または$c$）より\textbf{厳密に遅くなる}。$c>\delta$かつ$1-\varepsilon$が小さいとき、$-\lambda_+(\varepsilon)=\delta-\frac{c\delta}{c-\delta}(1-\varepsilon)+O((1-\varepsilon)^2)$である。
+\end{meidai}
+
+\begin{proof}
+(a) $I(t)=I_0e^{-\delta t}$、$M(t)=M_0e^{-\mu_M t}$を$\dot V+cV=pI_0e^{-\delta t}+p_MM_0e^{-\mu_M t}$に代入し、積分因子$e^{ct}$を掛けて$[0,t]$で積分すると
+\[
+e^{ct}V(t) - V_0 = \frac{pI_0}{c-\delta}\bigl(e^{(c-\delta)t}-1\bigr) + \frac{p_MM_0}{c-\mu_M}\bigl(e^{(c-\mu_M)t}-1\bigr)
+\]
+を得る（(H1)より$c\ne\delta,c\ne\mu_M$）。$e^{-ct}$を掛ければ\cref{eq:05-biphasic}となる。
+
+(b) $T\equiv T^*=c\delta/(\beta p)$より$\beta pT^*=c\delta$だから、$(I,V)$の係数行列は
+\[
+A_\varepsilon = \begin{pmatrix}-\delta & (1-\varepsilon)\beta T^*\\ p & -c\end{pmatrix},\qquad
+\mathrm{tr}\,A_\varepsilon = -(c+\delta),\qquad
+\det A_\varepsilon = \varepsilon c\delta > 0.
+\]
+判別式は$(c+\delta)^2-4\varepsilon c\delta=(c-\delta)^2+4(1-\varepsilon)c\delta>(c-\delta)^2\ge0$（$0<\varepsilon<1$、$c,\delta>0$）。したがって固有値はともに負の実数であり、大きい方（絶対値が小さい方）が\cref{eq:05-imperfect}の$\lambda_+(\varepsilon)$である。さらに$\sqrt{(c-\delta)^2+4(1-\varepsilon)c\delta}>|c-\delta|$より
+\[
+-\lambda_+(\varepsilon) < \frac{c+\delta-|c-\delta|}{2} = \min(c,\delta)
+\]
+が成り立つ。$c>\delta$のとき$s=1-\varepsilon$に関するテイラー展開$\sqrt{(c-\delta)^2+4cds}=(c-\delta)+\frac{2cd}{c-\delta}s+O(s^2)$を代入すれば1次近似を得る。
+\end{proof}
+
+\cref{fig:05-therapy}に、逆転写阻害（完全・不完全）・プロテアーゼ阻害・2相性減衰の曲線（説明用の値）を並べる。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\linewidth]{第1版/figs/fig_ch05_therapy.pdf}
+\caption{治療下のウイルス量減衰（説明用の値、縦軸は対数目盛）。(a) 完全な逆転写阻害（青実線）の傾きは短い遅れの後に$-\delta=-0.5$に近づく。プロテアーゼ阻害（赤破線）は初期の肩が長い。有効性$\varepsilon=0.8$（橙一点鎖線）は$T$の回復も加わってさらに遅く下がる。(b) 2相性モデル（短寿命$99\%$・長寿命$1\%$、$\delta=0.5$・$\mu_M=0.05$）。約10日を境に遅い第2相が支配する。}\label{fig:05-therapy}
+\end{figure}
+
+なお、C型肝炎治療のウイルス量減衰にも同様の標的細胞制限モデルが適用されている\cite{neumann1998}（書誌のみ確認、R2）。また、薬剤耐性とウイルス動態の関係についてはボンフェッファーら\cite{bonhoeffer1997}（書誌のみ確認、R2）が知られている。
+
+\section{免疫応答の入口}\label{sec:05-immune}
+
+ここまでは免疫の細胞を陽に入れていなかった。最後に最小の拡張として、感染細胞を殺す\emphx{細胞傷害性免疫細胞}（CTLなど）の濃度$E(t)$を1つだけ加える（\cref{fig:05-ctl}）：
+\begin{equation}\label{eq:05-ctl}
+\dot T = \lambda - dT - \beta TV,\qquad
+\dot I = \beta TV - \delta I - kIE,\qquad
+\dot V = pI - cV,\qquad
+\dot E = s_E IE - d_E E
+\end{equation}
+パラメータ$\lambda,d,\beta,\delta,p,c,k,s_E,d_E$はすべて正とする。$k$は免疫細胞による感染細胞除去の係数、$s_E$は感染細胞との出会いに応じた免疫増殖の係数、$d_E$は免疫細胞の死亡率である。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw=bkblue,thick,rounded corners=2pt,minimum width=16mm,minimum height=9mm,fill=bkblue!6,font=\small},
+  arr/.style={-{Stealth[length=2.2mm]},thick,draw=bkgray}
+]
+\node[box] (T) at (0,0) {$T$};
+\node[box,draw=bkorange,fill=bkorange!8] (I) at (2.8,0) {$I$};
+\node[box,draw=bkred,fill=bkred!6] (V) at (5.6,0) {$V$};
+\node[box,draw=bkgreen,fill=bkgreen!8] (E) at (2.8,-1.8) {$E$};
+\draw[arr] (-1.5,0) -- node[above,font=\footnotesize] {$\lambda$} (T);
+\draw[arr] (T) -- ++(0,-1.0) node[below,font=\footnotesize] {$dT$};
+\draw[arr] (T) -- node[above,font=\footnotesize] {$\beta TV$} (I);
+\draw[arr,dashed] (I) -- node[above,font=\footnotesize] {$pI$} (V);
+\draw[arr] (V) -- ++(0,-1.0) node[below,font=\footnotesize] {$cV$};
+\draw[arr,draw=bkgreen] (I) to[bend left=18] node[right,font=\footnotesize] {増殖 $s_E IE$} (E);
+\draw[arr,draw=bkred,dashed] (E) to[bend left=18] node[left,font=\footnotesize] {除去 $-kIE$} (I);
+\draw[arr] (E) -- ++(1.4,0) node[right,font=\footnotesize] {$d_E E$};
+\end{tikzpicture}
+\caption{免疫応答$E$を入れた最小模型\cref{eq:05-ctl}。$I$と$E$の間に負のフィードバック（捕食者・被食者に似た構造）がある。}\label{fig:05-ctl}
+\end{figure}
+
+\begin{meidai}[免疫応答モデルの不変性・有界性と定常状態]\label{prop:05-ctl}\Shoumei\
+\textbf{仮定}\quad (H1) \cref{eq:05-ctl}の全パラメータが正。(H2) $T_0>0$、$I_0,V_0,E_0\ge0$。
+
+\noindent\textbf{主張}\quad (a) 解は$[0,\infty)$全体でただ1つ存在し、すべての$t\ge0$で$T(t)>0$、$I(t),V(t),E(t)\ge0$かつ有界である（$E_0>0$なら$E(t)>0$）。
+
+\noindent (b) $R_0^{\mathrm{chr}}=\beta p\lambda/(cd\delta)>1$のときの免疫なし定常状態の感染細胞数を$I_1^*:=\frac{\lambda}{\delta}-\frac{cd}{\beta p}>0$とし、$R_E:=s_E I_1^*/d_E$とおく。$R_E>1$のとき、かつそのときに限り、4成分すべてが正の定常状態$(T_2^*,I_2^*,V_2^*,E_2^*)$がただ1つ存在し、
+\begin{equation}\label{eq:05-ctl-ss}
+I_2^* = \frac{d_E}{s_E},\qquad
+V_2^* = \frac{pd_E}{cs_E},\qquad
+T_2^* = \frac{\lambda}{d+\beta V_2^*},\qquad
+E_2^* = \frac{1}{k}\Bigl(\frac{\beta p T_2^*}{c}-\delta\Bigr)
+\end{equation}
+で与えられる。とくに\textbf{定常状態の感染細胞数$I_2^*$は免疫の母数$(d_E,s_E)$だけで決まり、感染率$\beta$や産生率$p$に依らない}。
+\end{meidai}
+
+\begin{proof}
+(a) 右辺は多項式なので極大解がただ1つある（事実(F1)）。$E(t)=E_0\exp\int_0^t(s_E I-d_E)\,\dd s\ge0$（$E_0>0$なら$>0$）。また$T$が初めて$0$になる時刻があれば$\dot T=\lambda>0$で矛盾するから$T(t)>0$。$(I,V)$の非負性は\cref{thm:05-wellposed}と同様に$\eta>0$を加えた系から従う。有界性は重み付き和$L(t):=T(t)+I(t)+\frac{k}{s_E}E(t)$をとると、$-kIE$と$+kIE$が打ち消し合って
+\[
+\dot L = \lambda - dT - \delta I - \frac{kd_E}{s_E}E \le \lambda - m_0 L,\qquad m_0 := \min(d,\delta,d_E)>0
+\]
+となる（(H1)と非負性）。$e^{m_0 t}$を掛けて積分すると$L(t)\le\max(L(0),\lambda/m_0)$だから$T,I,E$は有界であり、$V$の定数変化法から$V$も有界となる。事実(F1)（M5系3.14）より解は$[0,\infty)$全体で存在する。
+
+(b) 正の定常状態では$E_2^*>0$だから第4式より$I_2^*=d_E/s_E$が直ちに決まる。第3式から$V_2^*=(p/c)I_2^*=pd_E/(cs_E)$、第1式から$T_2^*=\lambda/(d+\beta V_2^*)$、第2式から$E_2^*=(\beta T_2^*V_2^*-\delta I_2^*)/(kI_2^*)=(\beta pT_2^*/c-\delta)/k$を得る。$T_2^*,I_2^*,V_2^*>0$は常に成り立ち、
+\[
+E_2^*>0 \iff \frac{\beta p\lambda}{c(d+\beta pd_E/(cs_E))} > \delta
+\iff \frac{\beta p\lambda}{cd\delta} - \frac{\beta pd_E}{cds_E} > 1
+\iff \frac{s_E}{d_E}\Bigl(\frac{\lambda}{\delta}-\frac{cd}{\beta p}\Bigr) > 1
+\iff R_E > 1
+\]
+と同値である（(H1)よりすべて正の量を掛けて変形した）。
+\end{proof}
+
+\noindent\textbf{読み方}\quad \cref{eq:05-ctl-ss}は、免疫が十分強く$R_E>1$の定常状態にあるとき、ウイルスの産生率$p$が上がっても感染細胞数$I_2^*$は増えず、その代わりに免疫細胞$E_2^*$が増え、標的細胞$T_2^*$は減ることを示している（ただしこれは$E$が$I$に比例して増える特定の形\cref{eq:05-ctl}の結果であり、免疫に飽和項を入れれば結論は変わる）。また本書の第5章では、これ以上の免疫模型や安定性の証明（ホップ分岐等）は扱わない。
+
+\section{反例と注意：よくある5つの読み違え}\label{sec:05-counter}
+
+\begin{hanrei}[(a) 「ウイルス量が下がり始めた＝免疫が効き始めた」は偽]\label{cex:05-a}
+標的細胞制限モデル\cref{eq:05-tcl}は免疫の細胞を一切含まないにもかかわらず、$R_0>1$かつ$pI_0>cV_0$なら\cref{thm:05-final}(b)により$V(t)$は頂点を打って$0$へ収束する（\cref{fig:05-opening}）。外されている仮定は「標的細胞が減らない（無限に供給される）」である。
+\end{hanrei}
+
+\begin{hanrei}[(b) 「曲線によく合った＝母数が分かった」は誤り]\label{cex:05-b}
+\cref{fig:05-ident}（\cref{prop:05-scale}）の2組A:$(T_0,p)=(10^6,10)$とB:$(T_0,p)=(10^5,100)$（ともに$I_0=0,V_0=10,\beta=4.5\times10^{-7},c=3.0,\delta=0.5$）は、$T_0$と$p$が$10$倍違うのに、$V(t)$は完全に一致する（残差$0$で当てはまる）。$I_0$が未知なら\cref{prop:05-swap}の入れ替えでも残差$0$になる。外されている仮定は「識別可能性（単射性）」である。
+\end{hanrei}
+
+\begin{hanrei}[(c) 「治療後の最初の減衰率はウイルス除去率$c$である」は一般に誤り]\label{cex:05-c}
+完全な逆転写阻害の式\cref{eq:05-decay-rt}（$c=3.0,\delta=0.5$、説明用の値）では、$t=0$での瞬間対数傾き$-V'(0)/V(0)=0$であり、$t=0.5$日でも$-V'(0.5)/V(0.5)\approx0.375<\delta$と$c=3.0$にははるかに届かない。さらに$t=5$日では$e^{-ct}=e^{-15}$が消えて$-V'(5)/V(5)\approx\delta=0.500$となる。$c\gg\delta$のとき短い遅れの後に観測される指数傾きは$c$ではなく$\delta$である（$c$を読むには$t\ll1/c$の極めて細かい観測と初期の肩の曲率が要る）。外されているのは「$I$が一定とみなせる時間尺度」である。
+\end{hanrei}
+
+\begin{chuui}[(d) 決定論で$V<1$でも排除ではなく、$R_0>1$でも確率的に絶滅しうる]\label{chuui:05-d}
+\cref{thm:05-wellposed}により、決定論モデルでは$V(t)>0$が永遠に続く。「$V(t)<1$コピー」を排除と読むのは外挿にすぎない（\cref{ch:04}の注意4.4と同様）。逆に、$R_0>1$でも感染細胞が$1$個だけから始まるとき、偶然に次を生まず死んで絶滅しうる。たとえば$c\gg\delta$の準定常近似下で、感染細胞が寿命$\Ex(\delta)$の間に連続的・独立に率$R_0\delta$で新たな感染細胞を生む（線形出生死滅過程）と仮定すれば、事実(F5)（MB2系2.4）より絶滅確率は
+\[
+q = \frac{1}{R_0}\qquad(R_0>1)
+\]
+となる（$R_0=2$なら$50\%$）。一方、もし寿命が一定$1/\delta$で子孫数が平均$R_0$のポアソン分布に従う（一括放出に近い極端な場合）なら、事実(F5)（MB2命題3.10）より$q=e^{-R_0(1-q)}$となり、$R_0=2$で$q\approx0.203$と大きく異なる。絶滅確率の値は「平均$R_0$」だけでなく「産生の仕方と寿命分布の仮定」に依存する。
+\end{chuui}
+
+\begin{chuui}[(e) $R_0$は「ウイルスだけの性質」ではない]\label{chuui:05-e}
+\cref{eq:05-R0}のとおり$R_0=\beta pT_0/(c\delta)$は宿主の初期標的細胞数$T_0$に比例する。同じウイルスでも、標的細胞の密度が半分の組織・宿主では$R_0$も半分になり、$R_0>1$と$R_0<1$が逆転しうる。
+\end{chuui}
+
+\section{数値実験}\label{sec:05-sim}
+
+\texttt{verify/sim\_ch05.py}（古典的4次ルンゲ・クッタ法、Python 3.12.5、NumPy 1.26.4、実行時間約11.7秒）で、実行前に固定した基準を検証した。パラメータはすべて説明用の値である。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{第5章数値実験の事前固定基準と結果（すべて合格）}\label{tab:05-sim}
+\begin{tabular}{L{12mm}L{66mm}L{50mm}C{14mm}}
+\toprule
+基準 & 事前固定した判定条件 & 実測結果 & 判定 \\
+\midrule
+C1a & 初期直線区間（$t\ge3$, $T/T_0\ge0.99$）の傾きと$\lambda_+$の相対誤差$<0.05$ & 理論$0.7122$、適合$0.7114$（相対誤差$0.0011$） & 合格 \\
+C1b & $t=40$での$T/T_0$と\cref{eq:05-final}の解の差$<10^{-4}$ & 理論$0.05952$、数値$0.05958$（差$5.7\times10^{-5}$） & 合格 \\
+C1c & 半刻み（$0.01\to0.005$）の最大差：$\log V<10^{-5}$、$T/T_0<10^{-6}$ & $1.3\times10^{-8}$、$5.2\times10^{-11}$ & 合格 \\
+C2a & $s=10$変換で$V$最大相対誤差$<10^{-9}$、$T$最大相対差$\ge0.85$ & $V$：$3.0\times10^{-14}$、$T$：$0.9000$ & 合格 \\
+C2b & 負の対照（$\beta$のみ$10$倍）で$V$最大相対差$>0.5$ & $2.582$ & 合格 \\
+C3a--c & 逆転写阻害・プロテアーゼ阻害（$T=T^*$）・2相性の数値解と厳密解の相対誤差$<10^{-6}$ & $3.3\times10^{-11}$、$6.3\times10^{-11}$、$3.3\times10^{-11}$ & 合格 \\
+C3d & $\varepsilon=0.8$の$T=T^*$誤差：$t=1$で$<0.05$かつ$t=10$で増大 & $t=1$で$0.0009$、$t=10$で$0.158$（$t=14$で$0.290$） & 合格 \\
+C3e & 治療計算の半刻み（$0.005\to0.0025$）最大相対差$<10^{-6}$ & 最大$6.0\times10^{-11}$ & 合格 \\
+C4 & 出生死滅近似（3シード各$10^4$回）の絶滅確率誤差$\le3\mathrm{SE}$ & $R_0=2$：$0.504,0.501,0.511$（許容$\pm0.015$） & 合格 \\
+ & & $R_0=3$：$0.329,0.343,0.328$（許容$\pm0.014$） & 合格 \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+とくにC3dと副次出力から、$T\equiv T^*$近似の誤差が治療の仕組みで大きく違うことが分かる。完全なプロテアーゼ阻害では感染性ウイルス$V_{\mathrm I}$が急速に消えるため、$t=14$日でも$V$の相対誤差は$0.14\%$にとどまった。一方、不完全阻止（$\varepsilon=0.8$）では$V$が長く残る間に$T$が$T^*$の$1.47$倍まで回復するため、$T\equiv T^*$近似の相対誤差は$t=1$日の$0.09\%$から$t=14$日の$29.0\%$まで拡大した。独立な数式・積分検算は\texttt{verify/check\_ch05.py}で実施し、全項目を通過した。
+
+\section{演習}\label{sec:05-ex}
+
+\begin{enshu}\label{enshu:05-A1}\Nan{A}（目安10分。道具：\cref{eq:05-R0}、\cref{thm:05-threshold}）\quad
+標的細胞制限モデル\cref{eq:05-tcl}において、$\beta=3\times10^{-7}$、$p=20$、$T_0=10^6$、$c=2$、$\delta=1$とする（単位は\cref{tab:05-symbols}と同じ）。(1) 基本再生産数$R_0$としきい値$1/R_0$を求めよ。(2) \cref{eq:05-lin}の2つの固有値$\lambda_-,\lambda_+$を求めよ。(3) \cref{thm:05-threshold}(c)の$R_0\approx1$での1次近似で$\lambda_+$を計算し、厳密値と比べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:05-A2}\Nan{A}（目安10分。道具：\cref{prop:05-therapy}(a)）\quad
+慢性感染モデルの定常状態（$R_0^{\mathrm{chr}}>1$）から、時刻$t=0$に完全な感染阻止（$\beta\to0$）の薬を開始する。(1) $c=2\,\text{日}^{-1}$、$\delta=1\,\text{日}^{-1}$のとき、$V(t)/V^*$を$t$の式で表せ。(2) $t=1$日での$V(1)/V^*$の近似値を求めよ（計算には付表を用いてよい）。(3) 同じ$\delta=1\,\text{日}^{-1}$で$c=1\,\text{日}^{-1}$の退化した場合はどうか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:05-A3}\Nan{A}（目安10分。道具：\cref{fig:05-ident}、\cref{fig:05-therapy}）\quad
+(1) \cref{fig:05-ident}を読み取り、組Aと組Bで一致する量と$10$倍異なる量を挙げ、なぜ一致するかを1〜2文で述べよ。(2) \cref{fig:05-therapy}(b)を読み取り、遅い第2相が第1相を上回るおおよその時刻を答え、$0$〜$30$日全体に単一の指数関数を当てはめることが不適切な理由を述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:05-B1}\Nan{B}（目安20分。道具：\cref{thm:05-extinct}）\quad
+標的細胞制限モデル\cref{eq:05-tcl}において$\beta,\delta,p,c,T_0>0$、$I_0\ge0$、$V_0\ge0$、$I_0+V_0>0$、かつ$R_0\le1$とする。(1) $W(t)=I(t)+(\delta/p)V(t)$が$t>0$で狭義単調減少することを直接微分で示せ。(2) 不等式$-\log(1-z)\ge z+\frac12 z^2$（$0<z<1$）を用いて、$C_0:=R_0 I_0/T_0+\beta V_0/c$とおくとき$1-T_\infty/T_0\le\sqrt{2C_0}$を示せ。(3) $R_0=0.9$、$C_0=0.005$のとき、この上界と$C_0/(1-R_0)$のどちらが厳しいかを比べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:05-B2}\Nan{B}（目安20分。道具：\cref{prop:05-qssa}、\cref{thm:05-threshold}）\quad
+\cref{eq:05-tcl}で$c=20$、$\delta=0.5$、$p=100$、$\beta=2\times10^{-7}$、$T_0=10^6$とする。(1) 準定常近似$V\approx(p/c)I$による2変数SIR模型の感染率係数$\tilde\beta$と基本再生産数$R_0$を求め、もとの$R_0$と一致することを確かめよ。(2) もとの3変数系の初期増殖率$\lambda_+$と、縮約した2変数系の初期増殖率$\tilde\beta T_0-\delta$を比べよ。(3) 同じ$R_0=2$、$\delta=0.5$を保ったまま$c=0.5$にしたとき、2つの増殖率の比がどうなるかを求め、近似が壊れる理由を述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:05-B3}\Nan{B}（目安25分。道具：\cref{prop:05-scale}、\cref{prop:05-swap}）\quad
+標的細胞制限モデル\cref{eq:05-tcl}において$V(t)$だけを観測し、$I_0$は未知とする。もとの母数と初期値の組を$(\beta,\delta,c,p,T_0,I_0,V_0)=(1,3,1,2,2,0.5,1)$とする。(1) $V(t)$が満たす2階方程式を導き、$\delta$と$c$を入れ替えたうえで同じ$V(t)$を与える別の組（$I_0'\ge0$）を1つ求めよ。(2) もし「$I_0=0$」が事前情報として既知なら、(1)の入れ替えが除外される理由を述べよ。(3) さらに尺度因子$s=5$を用いて、もとの組と同じ$V(t)$を与える別の組をもう1つ書け。
+\end{enshu}
+
+\begin{enshu}\label{enshu:05-B4}\Nan{B}（目安25分。道具：\cref{prop:05-biphasic}(b)）\quad
+慢性感染モデルの定常状態$T=T^*$を定数とみなす近似の下で、有効性$\varepsilon\in(0,1)$の逆転写酵素阻害剤を与える。$c=3\,\text{日}^{-1}$、$\delta=0.5\,\text{日}^{-1}$とする。(1) 遅い方の減衰率$-\lambda_+(\varepsilon)$を$\varepsilon$の式で表せ。(2) $\varepsilon=0.8$のときの厳密値と、$1-\varepsilon$の1次近似$\delta[1-\frac{c}{c-\delta}(1-\varepsilon)]$の値を求めよ。(3) 遅い方の減衰率が$0.9\delta$以上となるために必要な最小の有効性$\varepsilon$を厳密に求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:05-C1}\Nan{C}（目安50分。道具：\cref{prop:05-ctl}、事実(F1)）\quad
+免疫応答モデル\cref{eq:05-ctl}において、全パラメータ$\lambda,d,\beta,\delta,p,c,k,s_E,d_E$を正、初期値を$T_0,E_0>0$、$I_0,V_0\ge0$とする。(1) $L(t)=T(t)+I(t)+(k/s_E)E(t)$を用いて、解が$[0,\infty)$全体で一意に存在し、正値・非負性および有界性を保つことを証明せよ。(2) 3種類の平衡点（感染なし、免疫なし内部、免疫あり内部）をすべて求め、それぞれの存在条件を$R_0^{\mathrm{chr}}=\beta p\lambda/(cd\delta)$と$R_E=s_E I_1^*/d_E$（$I_1^*=\lambda/\delta-cd/(\beta p)$）で表せ。(3) $R_E>1$のとき、定常値$I_2^*$が$\beta,p$に依らないことを示し、$p$を増やしたときに$T_2^*,V_2^*,E_2^*$がそれぞれ増減どちらに動くかを微分または単調性で証明せよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:05-C2}\Nan{C}（目安55分。道具：\cref{thm:05-final}、\cref{thm:05-wellposed}）\quad
+標的細胞制限モデル\cref{eq:05-tcl}において$\beta,\delta,p,c,T_0>0$、$I_0\ge0$、$V_0\ge0$、$I_0+V_0>0$、かつ$R_0>1$とする。(1) $W(t)=I(t)+(\delta/p)V(t)$が、$T(t_W)=T_0/R_0$となる唯一の時刻$t_W>0$で大域的最大をとり、その後$0$に収束することを証明せよ。(2) $V$が臨界点$t_1$（$\dot V(t_1)=0$）をもつとき$\ddot V(t_1)=c\delta(R_0T(t_1)/T_0-1)V(t_1)$を示し、$V$の極小は$t<t_W$に高々1個、極大は$t>t_W$に高々1個しかないことを導け。(3) $R_0>1$であっても$pI_0\le cV_0$なら$V(t)$が一度も増えずに狭義単調減少しうることを、具体的なパラメータと初期値の組（$I_0=0,V_0>0$）を与えて証明せよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:05-D1}\Nan{D}（目安：数時間。計算機実験）\quad
+標的細胞制限モデル（$I_0=0$既知、真の値は説明用の$(T_0,V_0,\beta,\delta,p,c)=(10^6,10,4.5\times10^{-7},0.5,10,3.0)$）から、時刻$t_k=1,2,\dots,30$日に対数誤差付きの観測$y_k=\log_{10}V(t_k)+\varepsilon_k$（$\varepsilon_k\iid\Normal(0,0.2^2)$）と検出限界$V_{\mathrm{LOD}}=10^2$（未満は左打ち切り）を生成せよ。(a) $pT_0$を固定したまま$(T_0,p)$を変えたときのプロファイル尤度（打ち切りは正規累積分布で組み込む）を描け。(b) 日次観測のときに$c$と$\delta$の信頼領域がどのように広がるか調べ、観測間隔を短くした場合と比べよ。(c) $T(t_k)$の観測や治療後の減衰データを加えると何が識別しやすくなるかを報告せよ。
+\end{enshu}
+
+\begin{summarybox}
+\begin{itemize}
+\item \textbf{適切性}（\cref{thm:05-wellposed}）：$\beta,\delta,p,c,T_0>0$、$I_0,V_0\ge0$、$I_0+V_0>0$なら、標的細胞制限モデルの解は$[0,\infty)$全体で一意に存在し、$t>0$で$0<T<T_0$、$I>0$、$V>0$かつ有界である。
+\item \textbf{しきい値}（\cref{thm:05-threshold}、\cref{thm:05-extinct}）：$\beta,\delta,p,c,T_0>0$のもと、基本再生産数$R_0=\beta pT_0/(c\delta)$に対し$\lambda_+>0\iff R_0>1$。$R_0\le1$かつ$I_0+V_0>0$なら$I,V\to0$で、$1-T_\infty/T_0\le\sqrt{2C_0}$（$R_0<1$なら$C_0/(1-R_0)$も上界）と減り方が抑えられる。
+\item \textbf{頂点・最終状態・準定常状態近似}（\cref{thm:05-final}、\cref{prop:05-qssa}）：$R_0>1$かつ$I_0+V_0>0$なら$I,V\to0$で、$T_\infty\in(0,T_0/R_0)$が最終状態の方程式の唯一の解として決まる。$W=I+(\delta/p)V$は常に$T=T_0/R_0$で頂点を打ち、$pI_0>cV_0$なら$V$も唯一の頂点をもつ。$\varepsilon_q=\delta/c\ll1$では特異摂動（境界層の外）として2変数SIR模型に帰着する。
+\item \textbf{識別可能性}（\cref{prop:05-scale}、\cref{prop:05-swap}）：$V(t)$のみの観測では$(T_0,I_0,p)\mapsto(T_0/s,I_0/s,sp)$（$s>0$）が不変で$T_0$と$p$は分離できず、$I_0$未知で$Q_0+(\delta-c)V_0\ge0$なら$c$と$\delta$も入れ替えられる。厳密連続観測での識別結果はMB6定理2.15・2.17を引用した。
+\item \textbf{治療下と免疫}（\cref{prop:05-chronic}〜\cref{prop:05-ctl}）：慢性感染で$R_0^{\mathrm{chr}}>1$なら正の定常状態が存在する。完全阻止（$\beta\to0$）なら$V$は\cref{eq:05-decay-rt}で下がり、$c\gg\delta$の遅れ後の傾きは$\delta$になる。有効性$\varepsilon\in(0,1)$（$T\equiv T^*$近似）や2種類の感染細胞を入れると減衰率は$\delta$と異なる。CTL模型で$R_E>1$の定常値$I_2^*=d_E/s_E$は$\beta,p$に依らない。
+\end{itemize}
+\end{summarybox}
+
+\noindent\textbf{次章への橋}\quad この章では薬の有効性$\varepsilon$を時間によらない定数（または$0$と$1$の切り替え）として置いた。しかし体内に入った薬の血中濃度は投与のたびに上下し、濃度に応じて阻止効果$\varepsilon(t)$が変化する。第6章「薬物動態・薬力学」（予定）では、薬の吸収・分布・代謝・排泄の区画模型と、濃度から効果への対応を扱う。
+
+% ===== ch05_ans.tex =====
+\clearpage
+\section{演習の解答}\label{sec:05-ans}
+
+\begin{kaitou}{enshu:05-A1}
+$\beta=3\times10^{-7}$、$p=20$、$T_0=10^6$、$c=2$、$\delta=1$はいずれも正であり、\cref{thm:05-threshold}の仮定(H1)を満たす。
+
+(1) \cref{eq:05-R0}より
+\[
+R_0 = \frac{\beta p T_0}{c\delta} = \frac{3\times10^{-7}\times20\times10^6}{2\times1} = \frac{6}{2} = 3.
+\]
+したがってしきい値は$1/R_0=1/3$である。
+
+(2) \cref{eq:05-eig}において$c+\delta=3$、$(c-\delta)^2+4c\delta R_0=(2-1)^2+4\times2\times1\times3=1+24=25$なので、
+\[
+\lambda_{\pm} = \frac{-3\pm\sqrt{25}}{2} = \frac{-3\pm5}{2}.
+\]
+よって$\lambda_+=1$、$\lambda_-=-4$である（検算：和は$-3=-(c+\delta)$、積は$-4=c\delta(1-R_0)=2(1-3)$）。
+
+(3) \cref{thm:05-threshold}(c)の1次近似は
+\[
+\lambda_+ \approx \frac{c\delta}{c+\delta}(R_0-1) = \frac{2\times1}{2+1}(3-1) = \frac{4}{3} \approx 1.333.
+\]
+厳密値$\lambda_+=1$と比べると約$33\%$大きく見積もっている。$R_0=3$は$1$から離れているため、2次以上の項が無視できないからである。
+\end{kaitou}
+
+\begin{kaitou}{enshu:05-A2}
+$R_0^{\mathrm{chr}}>1$の定常状態$(T^*,I^*,V^*)$（とくに$pI^*=cV^*$）からの完全感染阻止（$\beta\to0$）なので、\cref{prop:05-therapy}(a)の仮定(H1)を満たす。
+
+(1) $c=2$、$\delta=1$（$c\ne\delta$）を\cref{eq:05-decay-rt}の上段に代入すると
+\[
+\frac{V(t)}{V^*} = \frac{2e^{-t}-e^{-2t}}{2-1} = 2e^{-t}-e^{-2t}.
+\]
+（検算：$t=0$で$2-1=1$、$t=0$の微分は$-2+2=0$。）
+
+(2) $t=1$を代入すると$V(1)/V^*=2e^{-1}-e^{-2}$。付表より$e^{-1}\approx0.3679$、$e^{-2}=(e^{-1})^2\approx0.1353$だから、
+\[
+\frac{V(1)}{V^*} \approx 2\times0.3679 - 0.1353 = 0.7358 - 0.1353 = 0.6005
+\]
+（精密値$0.6004$）。$e^{-t}\approx0.3679$より大きく、初期の遅れ（肩）があることが分かる。
+
+(3) $c=\delta=1$のときは\cref{eq:05-decay-rt}の下段より$V(t)/V^*=(1+t)e^{-t}$である。$t=1$では$V(1)/V^*=2e^{-1}\approx0.7358$（精密値$0.7358$）となる。
+\end{kaitou}
+
+\begin{kaitou}{enshu:05-A3}
+(1) \cref{fig:05-ident}では、組A（$(T_0,p)=(10^6,10)$）と組B（$(T_0,p)=(10^5,100)$）で、(a)のウイルス量$V(t)$が完全に一致し（実線と赤破線が重なる）、(b)の標的細胞数$T(t)$がすべての時刻で$10$倍異なる。$I_0=0$のもとで$(T_0,p)\mapsto(T_0/s,sp)$（$s=10$）と変換し$(T,I)\mapsto(T/s,I/s)$と置き換えても方程式と初期値が不変になるためである（\cref{prop:05-scale}）。
+
+(2) \cref{fig:05-therapy}(b)では、短寿命成分（緑破線）と長寿命成分（橙点線）が$t\approx10$日（精密には$\frac{\log 99}{0.5-0.05}\approx10.2$日）で交差し、それ以降は遅い第2相（傾き$-\mu_M=-0.05$）が支配する。対数目盛の曲線が$t\approx10$日付近で明確に折れ曲がっている（2つの指数の和である）ため、$0$〜$30$日全体を1本の直線（単一指数関数）で当てはめると前半の傾きも後半の傾きも大きく外す。
+\end{kaitou}
+
+\begin{kaitou}{enshu:05-B1}
+道具の選択：感染細胞の消失とウイルス除去を合わせた重み付き和$W$を微分して$T$の単調性を利用し、最終状態方程式に既知の対数不等式を当てはめる。
+
+(1) \cref{thm:05-wellposed}より解は$[0,\infty)$全体で存在し、$t>0$で$0<T(t)<T_0$、$I(t)>0$、$V(t)>0$である。$W(t)=I(t)+\frac{\delta}{p}V(t)$を\cref{eq:05-tcl}に沿って微分すると
+\[
+\dot W(t) = \beta T(t)V(t)-\delta I(t)+\frac{\delta}{p}\bigl(pI(t)-cV(t)\bigr)
+= \frac{c\delta}{p}\Bigl(R_0\frac{T(t)}{T_0}-1\Bigr)V(t).
+\]
+$R_0\le1$と$T(t)/T_0<1$（$t>0$）より括弧内は厳密に負であり、$c\delta/p>0$および$V(t)>0$から、すべての$t>0$で$\dot W(t)<0$となる。よって$W$は$[0,\infty)$上で狭義単調減少である。
+
+(2) \cref{thm:05-extinct}の証明の\cref{eq:05-final-eq}より、$I(t),V(t)\to0$および$T_\infty\in(0,T_0)$が成り立ち、$z:=1-T_\infty/T_0\in(0,1)$とおくと
+\[
+-\log(1-z) = R_0 z + C_0.
+\]
+与えられた不等式$-\log(1-z)\ge z+\frac12 z^2$を代入すると、$(1-R_0)z+\frac12 z^2\le C_0$。$R_0\le1$より$(1-R_0)z\ge0$なので$\frac12 z^2\le C_0$、すなわち$z=1-T_\infty/T_0\le\sqrt{2C_0}$を得る。
+
+(3) $R_0=0.9$、$C_0=0.005$のとき、
+\[
+\sqrt{2C_0} = \sqrt{0.01} = 0.10,\qquad \frac{C_0}{1-R_0} = \frac{0.005}{0.1} = 0.05.
+\]
+したがって$C_0/(1-R_0)=0.05$の方が厳しい（小さい）上界を与える（$R_0$が$1$から十分に離れているため、$1$次の項$(1-R_0)z$が$2$次の項より効く）。
+\end{kaitou}
+
+\begin{kaitou}{enshu:05-B2}
+道具の選択：準定常近似の定義から2変数SIR模型の係数を直接計算し、\cref{thm:05-threshold}の厳密な固有値式と比べる。
+
+(1) $\varepsilon_q=\delta/c=0.5/20=0.025\ll1$。$V\approx(p/c)I$を代入すると、
+\[
+\tilde\beta = \frac{\beta p}{c} = \frac{2\times10^{-7}\times100}{20} = 1.0\times10^{-6}.
+\]
+2変数系の基本再生産数は$\tilde\beta T_0/\delta=(1.0\times10^{-6}\times10^6)/0.5=2.0$である。もとの3変数系でも$R_0=\beta pT_0/(c\delta)=(2\times10^{-7}\times100\times10^6)/(20\times0.5)=2.0$となり一致する。
+
+(2) 2変数系では$\dot I=(\tilde\beta T_0-\delta)I$となるので、初期増殖率は$\tilde\beta T_0-\delta=1.0-0.5=0.5$。もとの3変数系では\cref{eq:05-eig}より
+\[
+\lambda_+ = \frac{-(20+0.5)+\sqrt{(20-0.5)^2+4\times20\times0.5\times2}}{2}
+= \frac{-20.5+\sqrt{380.25+80}}{2} = \frac{-20.5+\sqrt{460.25}}{2}.
+\]
+電卓または開平で$\sqrt{460.25}\approx21.4534$だから、$\lambda_+\approx0.4767$。比は$\lambda_+/(\tilde\beta T_0-\delta)\approx0.953$であり、約$4.7\%$の差に収まっている（$c=20$が$\delta=0.5$の$40$倍あるため近い）。
+
+(3) $c=0.5=\delta$、$R_0=2$のとき、2変数系は$R_0,\delta$が同じなので初期増殖率は依然として$\delta(R_0-1)=0.5$である。一方、3変数系では
+\[
+\lambda_+ = \frac{-(0.5+0.5)+\sqrt{0+4\times0.5\times0.5\times2}}{2} = \frac{-1+\sqrt{2}}{2} \approx 0.2071.
+\]
+比は$\lambda_+/0.5=\sqrt{2}-1\approx0.414$となり、2変数近似は初期増殖率を$2$倍以上過大に見積もる。理由は$\varepsilon_q=\delta/c=1$となって時間スケールの分離（\cref{prop:05-qssa}の仮定(H1)）が成り立たず、$V$が$I$に速く追随しないためである。
+\end{kaitou}
+
+\begin{kaitou}{enshu:05-B3}
+道具の選択：変数$P=pT,Q=pI$に書き換えて2階方程式を作り、$c,\delta$の対称性と\cref{prop:05-scale}の尺度変換を組み合わせる。
+
+(1) \cref{eq:05-PQ}より$\dot P=-\beta PV$、$\dot Q=\beta PV-\delta Q$、$\dot V=Q-cV$。第3式を微分し、第2式と$Q=\dot V+cV$を代入すると、
+\[
+\ddot V + (c+\delta)\dot V + c\delta V = (\beta P)V,\qquad \frac{\dd(\beta P)}{\dd t}=-\beta(\beta P)V.
+\]
+もとの組は$(\beta,\delta,c,p,T_0,I_0,V_0)=(1,3,1,2,2,0.5,1)$なので、$P_0=pT_0=4$、$Q_0=pI_0=1$、$\dot V(0)=Q_0-cV_0=1-1\times1=0$。$\delta'=c=1$、$c'=\delta=3$と入れ替えて$\dot V(0)$を保つ条件は$Q_0'-c'V_0=0$、すなわち$Q_0'=3\times1=3$（または公式$Q_0'=Q_0+(\delta-c)V_0=1+(3-1)\times1=3\ge0$）。$p=2$のままなら$I_0'=Q_0'/p=1.5\ge0$となり、
+\[
+(\beta,\delta',c',p,T_0,I_0',V_0) = (1,1,3,2,2,1.5,1)
+\]
+がもとの組とまったく同じ$V(t)$を与える（\cref{prop:05-swap}）。
+
+(2) もし$I_0=0$（したがって$Q_0=0$）が既知なら、入れ替え先の初期感染細胞数は$Q_0'=(\delta-c)V_0=2\times1=2\ne0$（$I_0'=1\ne0$）となり、「$I_0=0$」という条件に反するため候補から除外される（$c\ne\delta$かつ$V_0>0$のときは必ず$Q_0'\ne0$）。
+
+(3) \cref{prop:05-scale}の変換$(T_0,I_0,p)\mapsto(T_0/s,I_0/s,sp)$に$s=5$を代入すると、もとの組$(1,3,1,2,2,0.5,1)$に対して
+\[
+(\beta,\delta,c,5p,T_0/5,I_0/5,V_0) = (1,3,1,10,0.4,0.1,1)
+\]
+が同じ$V(t)$を与える（検算：$5p\cdot(T_0/5)=4=pT_0$、$5p\cdot(I_0/5)=1=pI_0$）。
+\end{kaitou}
+
+\begin{kaitou}{enshu:05-B4}
+道具の選択：\cref{prop:05-biphasic}(b)の$T=T^*$近似下の遅い固有値式\cref{eq:05-imperfect}に母数を代入し、不等式を2乗して$\varepsilon$について解く。
+
+(1) $c=3$、$\delta=0.5$を\cref{eq:05-imperfect}に入れると、$c+\delta=3.5$、$(c-\delta)^2=2.5^2=6.25$、$4c\delta=6$だから、
+\[
+-\lambda_+(\varepsilon) = \frac{3.5 - \sqrt{6.25 + 6(1-\varepsilon)}}{2}.
+\]
+
+(2) $\varepsilon=0.8$（$1-\varepsilon=0.2$）を代入すると、$6.25+6\times0.2=7.45$。$\sqrt{7.45}\approx2.7295$（$2.7295^2\approx7.4502$）だから、
+\[
+-\lambda_+(0.8) = \frac{3.5 - \sqrt{7.45}}{2} \approx \frac{3.5 - 2.7295}{2} \approx 0.3853.
+\]
+一方、1次近似は
+\[
+\delta\Bigl(1-\frac{c}{c-\delta}(1-\varepsilon)\Bigr) = 0.5\Bigl(1-\frac{3}{2.5}\times0.2\Bigr) = 0.5\times(1-0.24) = 0.380.
+\]
+厳密値$0.3853$は1次近似$0.380$よりわずかに大きく、$\delta=0.5$よりはかなり小さい。
+
+(3) 条件$-\lambda_+(\varepsilon)\ge0.9\delta=0.45$を解く。
+\[
+\frac{3.5 - \sqrt{6.25 + 6(1-\varepsilon)}}{2} \ge 0.45
+\iff \sqrt{6.25 + 6(1-\varepsilon)} \le 2.6.
+\]
+両辺は正なので2乗して同値に
+\[
+6.25 + 6(1-\varepsilon) \le 6.76
+\iff 6(1-\varepsilon) \le 0.51
+\iff 1-\varepsilon \le 0.085
+\iff \varepsilon \ge 0.915.
+\]
+したがって必要な最小の有効性は$\varepsilon=0.915$（$91.5\%$）である。
+\end{kaitou}
+
+\begin{kaitou}{enshu:05-C1}
+\textbf{(1) 存在・一意性・正値性・有界性。}\quad 右辺は$\R^4$上の多項式（$C^\infty$級・局所リプシッツ）なので、事実(F1)（M5定理3.9・3.10）により、初期値$(T_0,I_0,V_0,E_0)$を通る唯一の極大解が$[0,t_+)$上に存在する。第4式より
+\[
+E(t) = E_0\exp\!\Bigl(\int_0^t (s_E I(r)-d_E)\,\dd r\Bigr) > 0\qquad(t\in[0,t_+)).
+\]
+もし$T$が$0$以下になる時刻があればその最小時刻$\tau>0$で$T(\tau)=0$かつ$\dot T(\tau)=\lambda>0$となり矛盾するため、全$t\in[0,t_+)$で$T(t)>0$。次に$(I,V)$の非負性のため、任意の$\eta>0$に対して$\dot I_\eta=\beta T(t)V_\eta-(\delta+kE(t))I_\eta+\eta$、$\dot V_\eta=pI_\eta-cV_\eta+\eta$、$I_\eta(0)=I_0+\eta$、$V_\eta(0)=V_0+\eta$とおく（$T,E$は既知の正連続関数）。もし初めて$0$になる時刻$\tau>0$があれば、$I_\eta(\tau)=0$なら$\dot I_\eta(\tau)=\beta TV_\eta+\eta\ge\eta>0$、$V_\eta(\tau)=0$なら$\dot V_\eta(\tau)=pI_\eta+\eta\ge\eta>0$となりいずれも矛盾する。$\eta\downarrow0$の極限（線形系の連続依存性）より$I(t)\ge0$、$V(t)\ge0$。
+
+次に$L(t):=T(t)+I(t)+\frac{k}{s_E}E(t)$を微分すると$-kIE$と$+kIE$が打ち消し合い、
+\[
+\dot L = \lambda - dT - \delta I - \frac{kd_E}{s_E}E \le \lambda - m_0 L,\qquad m_0:=\min(d,\delta,d_E)>0.
+\]
+積分因子$e^{m_0 t}$を掛けて$[0,t]$で積分すると$L(t)\le L(0)e^{-m_0 t}+\frac{\lambda}{m_0}(1-e^{-m_0 t})\le\max(L(0),\lambda/m_0)=:M_L$。したがって$T,I,E$は一様有界である（とくに$I\le M_L$）。さらに$V$の定数変化法から$V(t)\le\max(V_0,\frac{p}{c}M_L)$も得る。解はコンパクト集合$[0,M_L]\times[0,M_L]\times\bigl[0,\max(V_0,\frac{p}{c}M_L)\bigr]\times\bigl[0,\frac{s_E}{k}M_L\bigr]$にとどまるため、事実(F1)（M5系3.14）より$t_+=\infty$である。
+
+\textbf{(2) 3種類の平衡点と存在条件。}\quad 右辺$=0$の第4式$E(s_E I-d_E)=0$で場合分けする。
+\begin{itemize}
+\item \emph{感染なし平衡点}：$I=0$なら$V=0,E=0,T=\lambda/d$。よって$E_0=(\lambda/d,0,0,0)$（全正パラメータで常に存在）。
+\item \emph{免疫なし内部平衡点}：$E=0$かつ$I>0$のとき、\cref{prop:05-chronic}と全く同じく$T_1^*=c\delta/(\beta p)$、$I_1^*=\lambda/\delta-cd/(\beta p)$、$V_1^*=(p/c)I_1^*$、$E_1^*=0$。正になる必要十分条件は$R_0^{\mathrm{chr}}=\beta p\lambda/(cd\delta)>1$。
+\item \emph{免疫あり内部平衡点}：$E>0$のとき第4式より$I_2^*=d_E/s_E>0$。第3式より$V_2^*=pd_E/(cs_E)>0$。第1式より$T_2^*=\lambda/(d+\beta V_2^*)>0$。第2式より$E_2^*=(\beta T_2^*V_2^*-\delta I_2^*)/(kI_2^*)=(\beta pT_2^*/c-\delta)/k$。$E_2^*>0$は
+\[
+\frac{\beta p\lambda}{c(d+\beta pd_E/(cs_E))} > \delta
+\iff \frac{\lambda}{\delta} > \frac{cd}{\beta p} + \frac{d_E}{s_E}
+\iff I_1^* > \frac{d_E}{s_E}
+\iff R_E = \frac{s_E I_1^*}{d_E} > 1
+\]
+と同値（分母はすべて正）。なお$R_E>1$は自動的に$I_1^*>0$すなわち$R_0^{\mathrm{chr}}>1$も含意する。
+\end{itemize}
+
+\textbf{(3) $p$の増加に対する単調性。}\quad $I_2^*=d_E/s_E$には$\beta$も$p$も現れないので、$R_E>1$の範囲で$I_2^*$は$\beta,p$に依らない。$p$について偏微分すると（$R_E>1$を保って動かす）、
+\[
+\frac{\partial V_2^*}{\partial p} = \frac{d_E}{cs_E} > 0,\qquad
+\frac{\partial T_2^*}{\partial p} = -\frac{\lambda\beta}{(d+\beta V_2^*)^2}\frac{\partial V_2^*}{\partial p} < 0.
+\]
+最後に$E_2^*$については、$T_2^*$の定義から$\beta p T_2^*/c = \beta p\lambda/(cd+\beta pd_E/s_E) = \lambda/(cd/(\beta p)+d_E/s_E)$と書ける。$p$が増えると分母の$cd/(\beta p)$が狭義に減り、分子$\lambda>0$は一定なので$\beta pT_2^*/c$は狭義に増加する。よって
+\[
+\frac{\partial E_2^*}{\partial p} = \frac{1}{k}\frac{\partial}{\partial p}\Bigl(\frac{\beta p T_2^*}{c}\Bigr) > 0.
+\]
+したがって$p$を増やすと$I_2^*$は不変、$V_2^*$と$E_2^*$は増加し、$T_2^*$は減少する。
+
+\medskip\noindent\textbf{採点基準（10点満点）}\quad (1) 設定・正値性と非負性の証明1.5点、$L$を用いた有界性と大域存在1.5点。(2) 3つの平衡点と正確な存在条件（$R_0^{\mathrm{chr}}>1$、$R_E>1$の同値変形）3点。(3) $I_2^*$の独立性1点、$V_2^*,T_2^*$の単調性1.5点、$E_2^*$の増加の厳密な証明1.5点。
+\end{kaitou}
+
+\begin{kaitou}{enshu:05-C2}
+\textbf{(1) $W(t)$の大域的最大と収束。}\quad \cref{thm:05-wellposed}より解は$[0,\infty)$全体で存在し、$t>0$で$0<T(t)<T_0$、$I(t)>0$、$V(t)>0$、$T$は狭義単調減少して極限$T_\infty$をもつ。\cref{thm:05-extinct}の証明（$R_0\le1$を使わない部分）により$I(t),V(t)\to0$、$T_\infty>0$、および最終状態方程式\cref{eq:05-final}が成り立つ。\cref{thm:05-final}(a)のとおり$H(x)=\log(T_0/x)-R_0(1-x/T_0)-C_0$の解析（$R_0>1$、$C_0>0$）から$0<T_\infty<T_0/R_0$が従う。$T$は連続・狭義単調減少で$T(0)=T_0>T_0/R_0>T_\infty$だから、中間値の定理により$T(t_W)=T_0/R_0$となる時刻$t_W>0$がただ1つ存在する。\cref{eq:05-dW}より
+\[
+\dot W(t) = \frac{c\delta}{p}\Bigl(R_0\frac{T(t)}{T_0}-1\Bigr)V(t)
+\]
+であるから、$t\in(0,t_W)$では$T(t)>T_0/R_0$より$\dot W(t)>0$、$t\in(t_W,\infty)$では$T(t)<T_0/R_0$より$\dot W(t)<0$となる。よって$W$は$t_W$で唯一の大域的最大をとり、その後狭義単調減少して$W(\infty)=I(\infty)+(\delta/p)V(\infty)=0$へ収束する。
+
+\textbf{(2) $V$の2階微分と臨界点の個数。}\quad $\dot V=pI-cV$を微分すると$\ddot V=p\dot I-c\dot V$。臨界点$t_1$では$\dot V(t_1)=0$すなわち$pI(t_1)=cV(t_1)$であるから、
+\[
+\ddot V(t_1) = p\bigl(\beta T(t_1)V(t_1)-\delta I(t_1)\bigr) = \bigl(\beta pT(t_1)-c\delta\bigr)V(t_1) = c\delta\Bigl(R_0\frac{T(t_1)}{T_0}-1\Bigr)V(t_1).
+\]
+$t_1>0$では$V(t_1)>0$（\cref{thm:05-wellposed}）。$T$が狭義単調減少なので、$t_1<t_W$なら$\ddot V(t_1)>0$（狭義極小）、$t_1>t_W$なら$\ddot V(t_1)<0$（狭義極大）である。もし$(0,t_W)$に臨界点が2つあれば、小さい方を$a$、大きい方を$b$とすると$a$は極小なので$a$の右で$\dot V>0$、$b$は極小なので$b$の左で$\dot V<0$となり、$(a,b)$内に極大（$\ddot V\le0$）が存在しなければならず矛盾する。よって$(0,t_W)$に極小は高々1個（極大は0個）。同様に$(t_W,\infty)$に極大が2つあればその間に極小（$\ddot V\ge0$）が存在しなければならず矛盾するので、$(t_W,\infty)$に極大は高々1個（極小は0個）。さらに$t_1=t_W$で$\dot V(t_W)=0$なら$\ddot V(t_W)=0$かつ$\dddot V(t_W)=c\delta\frac{R_0}{T_0}\dot T(t_W)V(t_W)<0$なので、$\dot V$は$t_W$で狭義の極大値$0$をとり、$t_W$は極値点ではなく変曲点（減少の途中）になる。
+
+\textbf{(3) $R_0>1$でも$V$が狭義単調減少する具体例。}\quad $\beta=2$、$\delta=p=c=1$、$T_0=1$、$I_0=0$、$V_0=10$とする。すべて正であり、$R_0=\beta pT_0/(c\delta)=2>1$かつ$pI_0=0<10=cV_0$である。\cref{thm:05-wellposed}より$t\ge0$で$I(t)\le T_0+I_0=1$、また$\dot V=I-V\ge-V$より$V(t)\ge10e^{-t}$である。区間$s\in[0,0.1]$では、不等式$e^{-s}\ge1-s$を用いて
+\[
+V(s) \ge 10e^{-0.1} \ge 10(1-0.1) = 9 > 1 \ge I(s).
+\]
+よって$[0,0.1]$全体で$\dot V(s)=I(s)-V(s)<0$である。さらに$t=0.1$での標的細胞数は\cref{eq:05-T-int}と$e^{1.8}>1+1.8=2.8>2$より
+\[
+T(0.1) = \exp\!\Bigl(-2\int_0^{0.1}V(s)\,\dd s\Bigr) \le e^{-2\times0.9} = e^{-1.8} < \frac{1}{2.8} < \frac{1}{2} = \frac{T_0}{R_0}.
+\]
+したがって$t_W<0.1$であり、すべての$t>0.1$で$T(t)<T(0.1)<T_0/R_0$となる。もし$t>0.1$に$\dot V=0$となる時刻があれば、その最小の時刻を$t_0>0.1$とする。$[0,t_0)$で$\dot V<0$なので$\ddot V(t_0)\ge0$でなければならないが、(2)より$\ddot V(t_0)=(2T(t_0)-1)V(t_0)<0$となり矛盾する。ゆえにすべての$t\ge0$で$\dot V(t)<0$、すなわち$V$は一度も増えずに狭義単調減少する。
+
+\medskip\noindent\textbf{採点基準（10点満点）}\quad (1) $I,V\to0$・$T_\infty<T_0/R_0$の確認と$t_W$の一意性・$\dot W$の符号変化3点。(2) $\ddot V(t_1)$の導出1.5点、各区間での臨界点の個数と$t_1=t_W$の扱い2点。(3) 具体的な組の設定0.5点、$[0,0.1]$での$\dot V<0$と$T(0.1)<T_0/R_0$の不等式評価2点、$t>0.1$での背理法1点。
+\end{kaitou}
+
+\begin{kaitou}{enshu:05-D1}
+この問題は単一の答えがない数値・推測の探究課題である。模範解答の代わりに、既知の理論・未決の部分・達成の判定基準・最初の一手を示す。
+
+\textbf{既知の部分}\quad ノイズのない連続観測で$I_0=0$既知なら$(\beta,\delta,c,pT_0,V_0)$は構造的に大域識別可能（MB6定理2.15）であり、$(T_0,p)$は\cref{prop:05-scale}により積$pT_0$しか決まらない。左打ち切り$y_k\le y_{\mathrm{LOD}}:=\log_{10}V_{\mathrm{LOD}}$の対数尤度への寄与は$\log\Phi\bigl((y_{\mathrm{LOD}}-\log_{10}V(t_k))/\sigma\bigr)$（$\Phi$は標準正規分布の累積分布関数）となる。
+
+\textbf{未知（実験で調べる）部分}\quad ノイズ標準偏差$0.2$・日次観測・左打ち切り$10^2$のもとで、(i) $c$と$\delta$のプロファイル尤度がどの程度平坦・細長くなるか、(ii) 観測間隔を半日・$6$時間にしたとき$c$の信頼区間幅がどう縮むか、(iii) 治療開始後の初期データや$T(t_k)$の追加でどの母数のプロファイル尤度が急峻になるか。
+
+\textbf{達成の判定基準}\quad (1) 独立な乱数シード3個以上で合成データを生成し、真の値をプロファイル尤度の$95\%$信頼区間（$\ell(\hat\theta)-\ell(\theta)\le\chi^2_{1,0.95}/2$）が覆う割合を確認する。(2) $pT_0$を固定した断面でプロファイル尤度が機械精度の範囲で平坦であることを確認する。(3) $c$と$\delta$の対数尤度等高線図に「日次」と「$6$時間おき」を重ねて示す。
+
+\textbf{最初の一手}\quad \texttt{sim\_ch05.py}の積分器を使って真の曲線$V(t_k)$を作り、$\beta,c,\delta,P_0=pT_0,V_0$を未知とする対数尤度関数を実装して、\texttt{scipy.optimize.minimize}を複数の初期値から走らせ、最尤推定量とプロファイル尤度を計算する。
+\end{kaitou}
+
 % ===== 99_bib.tex =====
 \begin{thebibliography}{99}\small\setlength{\itemsep}{2pt}
 \bibitem{gompertz1825} B. Gompertz, On the nature of the function expressive of the law of human mortality, and on a new mode of determining the value of life contingencies, \emph{Philosophical Transactions of the Royal Society of London}, 115 (1825), 513--583.（R2：Royal Society と JSTOR/文献DB で書誌確認。本文は読んでいない。）
@@ -4047,6 +5024,13 @@ R_0 < \frac{\mu K}{r_R}
 \bibitem{gatenby2009} R. A. Gatenby, A. S. Silva, R. J. Gillies, B. R. Frieden, Adaptive therapy, \emph{Cancer Research}, 69 (2009), 4894--4903.（R2：PubMed PMID 19487300/PMC3728826 と AACR Journals の DOI 10.1158/0008-5472.CAN-08-3658 で書誌確認。本文は読んでいない。）
 \bibitem{pontryagin1962} L. S. Pontryagin, V. G. Boltyanskii, R. V. Gamkrelidze, E. F. Mishchenko, \emph{The Mathematical Theory of Optimal Processes}, Interscience Publishers (John Wiley \& Sons), 1962.（R2：Cambridge Core 書誌記録と Internet Archive で書誌確認。本文は読んでいない。）
 \bibitem{swan1990} G. W. Swan, Role of optimal control theory in cancer chemotherapy, \emph{Mathematical Biosciences}, 101 (1990), 237--284.（R2：PubMed PMID 2134485 と Semantic Scholar の DOI 10.1016/0025-5564(90)90021-P で書誌確認。本文は読んでいない。）
+\bibitem{kermack1927} W. O. Kermack, A. G. McKendrick, A contribution to the mathematical theory of epidemics, \emph{Proceedings of the Royal Society of London. Series A}, 115 (1927), 700--721.（R2：Royal Society と PubMed/DOI 10.1098/rspa.1927.0118 で書誌確認。本文は読んでいない。）
+\bibitem{ho1995} D. D. Ho, A. U. Neumann, A. S. Perelson, W. Chen, J. M. Leonard, M. Markowitz, Rapid turnover of plasma virions and CD4 lymphocytes in HIV-1 infection, \emph{Nature}, 373 (1995), 123--126.（R2：PubMed PMID 7816094 と DOI 10.1038/373123a0 の書誌情報で確認。本文は読んでいない。）
+\bibitem{perelson1996} A. S. Perelson, A. U. Neumann, M. Markowitz, J. M. Leonard, D. D. Ho, HIV-1 dynamics in vivo: virion clearance rate, infected cell life-span, and viral generation time, \emph{Science}, 271 (1996), 1582--1586.（R2：PubMed PMID 8599114 と CiNii/NII の DOI 10.1126/science.271.5255.1582 で書誌確認。本文は読んでいない。）
+\bibitem{perelson1997} A. S. Perelson, P. Essunger, Y. Cao, M. Vesanen, A. Hurley, K. Saksela, M. Markowitz, D. D. Ho, Decay characteristics of HIV-1-infected compartments during combination therapy, \emph{Nature}, 387 (1997), 188--191.（R2：PubMed PMID 9144290 と ORCID/DOI 10.1038/387188a0 で書誌確認。本文は読んでいない。）
+\bibitem{bonhoeffer1997} S. Bonhoeffer, R. M. May, G. M. Shaw, M. A. Nowak, Virus dynamics and drug therapy, \emph{Proceedings of the National Academy of Sciences of the United States of America}, 94 (1997), 6971--6976.（R2：PNAS と OSTI の DOI 10.1073/pnas.94.13.6971 で書誌確認。本文は読んでいない。）
+\bibitem{neumann1998} A. U. Neumann, N. P. Lam, H. Dahari, D. R. Gretch, T. E. Wiley, T. J. Layden, A. S. Perelson, Hepatitis C viral dynamics in vivo and the antiviral efficacy of interferon-alpha therapy, \emph{Science}, 282 (1998), 103--107.（R2：PubMed PMID 9756471 と J-STAGE の DOI 10.1126/science.282.5386.103 で書誌確認。本文は読んでいない。）
+\bibitem{nowakmay2000} M. A. Nowak, R. M. May, \emph{Virus Dynamics: Mathematical Principles of Immunology and Virology}, Oxford University Press, 2000.（R2：Oxford University Press と国立国会図書館 NDL 書誌 ISBN 978-0-19-850417-7 で確認。本文は読んでいない。）
 \end{thebibliography}
 
 \end{document}

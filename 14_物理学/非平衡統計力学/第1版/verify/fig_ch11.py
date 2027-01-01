@@ -27,7 +27,7 @@ t = np.linspace(0, 55, 2201)
 gam_n = (g[None, :] * np.cos(np.outer(t, w))).sum(axis=1)
 fig, ax = plt.subplots(figsize=(6.4, 2.3))
 ax.plot(t, gam_n, color="#1F4E79", lw=1.0, label="振動子80個の和")
-ax.plot(t, np.exp(-t), color="#B35C00", lw=1.2, ls="--", label=r"連続の極限 $e^{-t}$")
+ax.plot(t, np.exp(-t), color="#B35C00", lw=1.2, ls="--", label=r"連続の極限 $e^{-t/\tau_c}$")
 ax.axhline(0, color="0.6", lw=0.5)
 for s in (1, 2):
     ax.axvline(s * 2 * np.pi / dw, color="0.6", lw=0.6, ls=":")
