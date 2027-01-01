@@ -184,6 +184,14 @@ for s_ in (0.125, 0.25, 0.375):
         ratios.append((np.sum(muh ** (s_ - 1)) - full) / 2 / dx ** (1 - 2 * s_))
     print("D1", s_, cs, ratios)
     check(f"D1 rate s={s_}", cs < 0 and abs(ratios[-1] / cs - 1) < 0.01 and abs(ratios[-1] - cs) < abs(ratios[0] - cs))
+    # 演習26.10 の解答の表（6桁）と、誤差そのものから見た次数
+    shown_row = {0.125: (-0.042659, -0.042589, -0.042584, -0.042584),
+                 0.25: (-0.134925, -0.134844, -0.134838, -0.134838),
+                 0.375: (-0.436274, -0.436178, -0.436172, -0.436171)}[s_]
+    check(f"D1 table s={s_}", all(abs(v - w) < 5.1e-7 for v, w in zip(ratios + [cs], shown_row)))
+    errs = [abs(r) * 2.0 ** (-p * (1 - 2 * s_)) for r, p in zip(ratios, (10, 14, 18))]
+    order = np.log(errs[1] / errs[2]) / np.log(16)
+    check(f"D1 observed order s={s_}", abs(order - (1 - 2 * s_)) < 1e-4)
 for M_ in (7, 15, 31):
     dx = 1 / (M_ + 1)
     mu1 = 4 / dx**2 * np.sin(pi * dx / 2) ** 2

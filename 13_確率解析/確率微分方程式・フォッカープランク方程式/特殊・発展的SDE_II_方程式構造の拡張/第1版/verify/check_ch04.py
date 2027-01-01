@@ -117,6 +117,22 @@ def main():
     d = sp.symbols("delta")
     zero(bracket(V1, sp.Matrix([b, h - d * y]))[1] - sg * h.diff(x))
 
+    # 数値実験の台形則: Var Y = Δ^3(1-1/(4M^2))/3
+    for M in (1, 2, 7, 256):
+        var_tr = sum((D / M) ** 2 * (j + sp.Rational(1, 2)) ** 2 for j in range(M)) * (D / M)
+        zero(var_tr - D**3 / 3 * (1 - sp.Rational(1, 4 * M**2)))
+    gap = float(sp.Rational(1, 4) ** 3 / (12 * 256**2))
+    assert 1.9e-8 < gap < 2.1e-8 and gap < 5.3e-5 / 2000
+
+    # D1: 区間平均のラグ1,2の共分散を2重積分から求め、式と比 e^{-θΔ} を確かめる
+    thp, Dp = sp.symbols("thp Dp", positive=True)
+    gm = []
+    for lag in (1, 2):
+        inner = sp.integrate(sp.exp(-thp * (lag * Dp + t - s)), (s, 0, Dp), conds="none")
+        gm.append(sig**2 / (2 * thp) * sp.integrate(inner, (t, 0, Dp), conds="none") / Dp**2)
+    zero(gm[0] - sig**2 / (2 * thp) * (1 - sp.exp(-thp * Dp)) ** 2 / (thp * Dp) ** 2)
+    zero(gm[1] / gm[0] - sp.exp(-thp * Dp))
+
     print("check_ch04: all asserts passed")
     return 0
 
