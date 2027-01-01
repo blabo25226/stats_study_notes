@@ -1,0 +1,509 @@
+\chapter{トークン化と埋め込み}\label{ch:02}
+
+\begin{goalbox}
+\begin{enumerate}[nosep,leftmargin=*]
+\item 文字列とトークン列を区別し、分割の個数と、併合の規則（BPE）による分割を手で求められる。
+\item 文字列の確率を全部の分割にわたる和として書き、前向きの漸化式・ビタビ・EMアルゴリズムで計算できる。標準の分割の確率との差がいつ$0$になるかを言える。
+\item 埋め込みを one-hot ベクトルへの線形写像として読み、余弦類似度や階数について、言えることと言えないことを区別できる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad 第1章（文の確率、カルバック・ライブラー情報量（KL）、加算平滑化、perplexity）。ML1 第4章（ロジスティック回帰）、ML2 第6章（softmax）。M1 第9章（階数）・第10章（行列の微分）。
+
+\noindent\textbf{最初の問い}\quad 計算機は「雨が降る」をそのままでは計算に入れられない。どこで切って、どんな数に直せばよいか。切り方を変えると、同じ文の確率は変わるのか。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\footnotesize\renewcommand{\arraystretch}{1.05}
+\captionof{table}{この章の記号（第1章に足すもの）}\label{tab:02-symbols}
+\begin{tabular}{L{36mm}L{114mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$\mathcal A$、$w\in\mathcal A^*$、$C=\abs w$ & 文字の集合（有限。バイトでもよい）、文字列、その文字数。$w_{i:j}$は第$i$〜$j$文字 \\
+$V\subset\mathcal A^+$、$\Vb$、$K$ & トークンの語彙（空でない文字列の有限集合。第1章の語彙$V$にあたる）、$V\cup\{\eos\}$、$\abs{\Vb}$ \\
+$z\in V^*$、$T$、$L$ & トークン列（第1章の「文」）、その長さ、トークンの最大の文字数 \\
+$d(z)$、$e(w)$、$\mathrm{Seg}(w)$ & 連結して文字列に戻す写像、符号化（決まった$1$つの分割。第1章の$z^*(w)$）、$\{z\in V^*:d(z)=w\}$ \\
+$m$、$n(x,y)$ & 併合の回数（この章では表の次数ではない）、組$(x,y)$の出現数 \\
+$P_{\mathrm{tok}}(z)$、$P(w)$ & トークン列の確率、文字列の確率 \\
+$\pi(u)$、$\alpha_i,\beta_i,\delta_i$ & unigram モデルの分布、漸化式の値（この$\alpha_i$は第1章の加算平滑化の$\alpha$とは別） \\
+$\bm e_a$、$E$、$U$、$u_a$、$h$、$d_{\mathrm h}$ & one-hot ベクトル（太字。符号化$e$とは別）、入力側・出力側の行列（$d_{\mathrm h}\times K$）、$U$の第$a$列、隠れベクトル、その次元（写像$d$とは別） \\
+$\eta_a=u_a\transp h$、$k$ & ロジット、正例$1$つあたりの負例の個数の比（\cref{sec:02-cooc}） \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\noindent\textbf{証明なしに使う事実}\quad
+\begin{enumerate}[label=(K\arabic*),leftmargin=*,nosep]
+\item （第1章）KL の非負性と分解（\cref{thm:01-decomp}）、標準の分割の確率は下界（\cref{prop:01-multi}）、加算平滑化（\cref{thm:01-smooth}）。
+\item （ML2 定理6.3(a)）$\mathrm{softmax}(\eta')=\mathrm{softmax}(\eta)$は、$\eta'=\eta+c\ind$となる実数$c$があることと同値。
+\item （M1 定義10.1、定理9.2）行列を変数とするフレシェ微分、特異値分解（階数$r$の$M$は、$r$列の行列の積$M=M_1M_2\transp$に書ける）。
+\item （RFC 3629 \cite{rfc3629}）UTF-8 は$1$文字を$1$〜$4$バイトで表す。ASCII の文字は$1$バイトである。
+\end{enumerate}
+
+\section{5つの語から語彙を作る}\label{sec:02-bpe-hand}
+
+「あめ」「あめが」を含む小さな\emphx{コーパス}（学習に使う文字列の標本）を、\cref{tab:02-corpus}の$5$語とする。最初は$1$文字を$1$トークンとする。次に、隣り合う$2$つのトークンの組を全部数え、一番多い組を$1$つのトークンにまとめる。これを繰り返すのが\emphx{バイト対符号化}（byte pair encoding、BPE）である。もとはデータ圧縮の方法で\cite{gage1994}、言語の分割に使われるようになった\cite{sennrich2016}。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\footnotesize
+\captionof{table}{BPE を$3$回行う（回数は語の出現回数）}\label{tab:02-corpus}
+\begin{tabular}{lcllll}
+\toprule
+語 & 回数 & 初め & $1$回目の後 & $2$回目の後 & $3$回目の後 \\
+\midrule
+あめ & $6$ & あ／め & あめ & あめ & あめ \\
+あめが & $4$ & あ／め／が & あめ／が & あめ／が & あめが \\
+かめ & $3$ & か／め & か／め & か／め & か／め \\
+かさ & $5$ & か／さ & か／さ & かさ & かさ \\
+あさ & $2$ & あ／さ & あ／さ & あ／さ & あ／さ \\
+\midrule
+\multicolumn{2}{l}{トークンの総数} & $44$ & $34$ & $29$ & $25$ \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+初めの組の回数は、(あ,め) が$6+4=10$、(か,さ) が$5$、(め,が) が$4$、(か,め) が$3$、(あ,さ) が$2$なので、(あ,め) をまとめる。数え直すと (か,さ) $5$、(あめ,が) $4$、(か,め) $3$、(あ,さ) $2$で、$2$回目は (か,さ)、$3$回目は (あめ,が) になる（\cref{fig:02-tree}）。トークンの総数は、まとめた組の回数$10,5,4$だけ減った。
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=1mm,y=1mm,n/.style={draw,rounded corners=1pt,inner sep=2pt},m/.style={n,fill=bkgreen!12}]
+\node[n] (a) at (0,0) {あ}; \node[n] (me) at (14,0) {め}; \node[n] (ga) at (28,0) {が};
+\node[n] (ka) at (52,0) {か}; \node[n] (sa) at (66,0) {さ};
+\node[m] (ame) at (7,9) {あめ（$1$回目、$10$）}; \node[m] (kasa) at (59,9) {かさ（$2$回目、$5$）};
+\node[m] (amega) at (19,18) {あめが（$3$回目、$4$）};
+\draw (a)--(ame)--(me); \draw (ame)--(amega)--(ga); \draw (ka)--(kasa)--(sa);
+\end{tikzpicture}
+\caption{併合の木。葉が文字、内側の頂点が併合で足したトークン（括弧内は何回目か、まとめた箇所の数）。}\label{fig:02-tree}
+\end{figure}
+
+覚えるのは、併合した組の\textbf{順序つきの列}である。学習に使わなかった文字列には、文字に分けてから同じ順に$1$回ずつ当てはめる。「かさめがあめ」は、(あ,め) で末尾が「あめ」になり、(か,さ) で先頭が「かさ」になり、(あめ,が) の出番はないので、かさ／め／が／あめ の$4$トークンになる。「あめがさ」は あめが／さ の$2$トークンである。
+
+\section{トークン化の枠組み}\label{sec:02-frame}
+
+上の操作を、確率の話に使える形に定める。区別するのは、文字の集合、文字列、トークンの語彙、トークン列と、$2$つの写像である。
+
+\begin{teigi}[文字列とトークン列]\label{def:02-token}
+$\mathcal A$を有限集合（\emphx{文字の集合}）、$\mathcal A^*$をその\emphx{文字列}（空の文字列を含む）の全体とする。\emphx{トークンの語彙}$V$は$\mathcal A^*$の空でない要素の有限集合、\emphx{トークン列}は$z=(z_1,\dots,z_T)\in V^*$である。$d(z)=z_1z_2\cdots z_T$（連結）を\emphx{復元}の写像、$d(e(w))=w$となるように文字列へトークン列を$1$つずつ対応させる写像$e$を\emphx{符号化}という。$\mathrm{Seg}(w)$の要素を$w$の\emphx{分割}という。
+\end{teigi}
+
+$V=\{a,b,ab\}$なら$\mathrm{Seg}(ab)=\{(a,b),(ab)\}$である。$V=\{ab\}$では$\mathrm{Seg}(a)$が空で、$a$を含むだけの文字列が扱えない。
+
+\begin{meidai}[可逆性と分割の存在]\label{prop:02-frame}
+(H1) $V$は\cref{def:02-token}の語彙。このとき次が成り立つ。\ \Shoumei
+\begin{enumerate}[label=(\alph*),nosep,leftmargin=*]
+\item 符号化$e$は単射である。
+\item すべての$w\in\mathcal A^*$で$\mathrm{Seg}(w)$が空でないのは、$\mathcal A\subset V$（全部の$1$文字が語彙にある）のとき、そのときに限る。
+\item $\mathcal A\subset V$なら$d:V^*\to\mathcal A^*$は全射で、単射になるのは$V=\mathcal A$のときに限る。
+\end{enumerate}
+\end{meidai}
+
+\begin{proof}
+(a) $e(w)=e(w')$なら$w=d(e(w))=d(e(w'))=w'$。(b) $\mathcal A\subset V$なら$1$文字ずつの列が分割である。逆に、$1$文字の文字列$a$の分割は、各トークンが$1$文字以上なので$(a)$しかなく、$a\in V$でなければならない。(c) 全射は (b)。$u\in V\setminus\mathcal A$があれば、長さ$1$の列$(u)$と、$u$の文字を並べた長さ$2$以上の列は異なるのに、$d$の値は同じ$u$である。$V=\mathcal A$なら$d$は列をそのまま文字列と読むだけで単射である。
+\end{proof}
+
+つまり、$1$文字を全部含む語彙に長いトークンを$1$つでも足すと、\textbf{符号化$e$は単射のままだが、復元$d$は単射でなくなる}。この非対称が\cref{sec:02-leak}の主題である。
+
+分割はいくつあるか。最後のトークンで場合分けすると数えられる。
+
+\begin{meidai}[分割の個数]\label{prop:02-count}
+(H1) $w$は$C$文字の文字列。$N_i=\abs{\mathrm{Seg}(w_{1:i})}$とすると$N_0=1$、$N_i=\sum_{u}N_{i-\abs u}$（和は$w_{1:i}$の末尾に一致する$u\in V$）。とくに (H2) $C\ge1$で$w$の空でない部分文字列がすべて$V$にあるとき、$N_C=2^{C-1}$。\ \Shoumei
+\end{meidai}
+
+\begin{proof}
+$\mathrm{Seg}(w_{1:i})$（$i\ge1$）の列は最後のトークン$u$で互いに排反に分かれ、$u$を除いた残りは$\mathrm{Seg}(w_{1:i-\abs u})$の任意の列である。(H2) のとき、分割は、文字の間の$C-1$か所のそれぞれで切るか切らないかの選び方と$1$対$1$に対応する（切る場所が違えばトークンの長さの列が違う）。
+\end{proof}
+
+$10$文字で$512$通り、$100$文字では$2^{99}$通りになる。和を$1$つずつ足すことはできない。
+
+\section{併合の規則を学ぶ：BPE}\label{sec:02-bpe}
+
+\begin{teigi}[BPE の学習と適用]\label{def:02-bpe}
+入力は、文字列$w^{(1)},\dots,w^{(n)}$、その回数$f_i\ge1$、併合の回数の上限$m$。初めは各$w^{(i)}$を文字の列にする。
+\begin{enumerate}[label=(\arabic*),nosep,leftmargin=*]
+\item 組$(x,y)$ごとに、隣り合う位置$(z_j,z_{j+1})=(x,y)$の数を$f_i$倍して全部の列で足し、$n(x,y)$とする（重なる位置も数える）。
+\item $n(x,y)$が最大の組を選ぶ。同数なら、あらかじめ決めた組の順序（たとえば左の文字列の辞書順、同じなら右の辞書順）で最初のものにする。
+\item 各列を左から見て、$x,y$と並ぶ所を連結$xy$の$1$トークンに置き換え、続きはその次から見る（\emphx{併合}）。
+\end{enumerate}
+(1)〜(3) を、$m$回行うか、隣り合う組がなくなるまで繰り返し、併合した組の列を\emphx{規則}とする。\emphx{適用}は、文字列を文字の列にし、規則の併合を順に$1$回ずつ行うこと。語彙は$V=\mathcal A\cup\{\text{規則で作った}xy\}$で、大きさは$\abs{\mathcal A}$に回数を足した値以下（同じ文字列が$2$度できることがある）。
+\end{teigi}
+
+(1) で数えた組の数と、(3) で置き換える箇所の数$r$は、同じとは限らない。
+
+\begin{meidai}[併合とトークンの総数]\label{prop:02-merge}
+(H1) 併合$(x,y)$を$1$回行い、置き換えた箇所の数（回数$f_i$で重みづけ）を$r$とする。このときトークンの総数はちょうど$r$減り、$r\le n(x,y)$。さらに (H2) $x\ne y$なら$r=n(x,y)$。$x=y$のときは、$x$が$\ell$個続く並び$1$つが、$n$に$\ell-1$、$r$に$\lfloor\ell/2\rfloor$だけ寄与する。\ \Shoumei
+\end{meidai}
+
+\begin{proof}
+置き換え$1$回でトークンは$2$個から$1$個になるので、総数は$r$減る。置き換える位置は$(x,y)$の出現の一部だから$r\le n$。$2$つの出現がトークンを共有するのは位置$j$と$j+1$の出現で、そのとき$z_{j+1}$は$y$でも$x$でもあるので$x=y$である。(H2) なら出現は重ならず、左からの走査はすべてを置き換える。$x=y$では、$\ell$個の並びの中の出現は$\ell-1$、左から$2$個ずつまとめる回数は$\lfloor\ell/2\rfloor$である。
+\end{proof}
+
+$aaa$では$n(a,a)=2$だが、できる列は$(aa,a)$で、減るのは$1$個である。
+
+\begin{teiri}[停止と可逆性]\label{thm:02-bpe}
+(H1) 入力の文字はすべて$\mathcal A$にあり、$\mathcal A$は有限。このとき次が成り立つ。\ \Shoumei
+\begin{enumerate}[label=(\alph*),nosep,leftmargin=*]
+\item 学習は有限回で止まる。併合の回数は$\sum_if_i\abs{w^{(i)}}$以下である。
+\item 規則を適用する写像$e$は、すべての$w\in\mathcal A^*$で$d(e(w))=w$をみたす。すなわち\cref{def:02-token}の符号化である。
+\item 学習に使った文字列に規則を適用すると、学習の終わりの列になる。
+\end{enumerate}
+\end{teiri}
+
+\begin{proof}
+(a) 選んだ組は$n\ge1$なので少なくとも$1$か所は置き換わり（左端の出現は必ず置き換わる）、\cref{prop:02-merge}より総数が$1$以上減る。総数の初めの値は$\sum f_i\abs{w^{(i)}}$で、負にならない。(b) 初めの文字の列は$d$で$w$に戻る。併合は隣り合う$2$つをその連結にするだけなので$d$の値を変えない。出てくるトークンは$\mathcal A$か規則の$xy$なので$V$にある。(c) 学習中の各列への操作は、ほかの列と無関係に、同じ併合を同じ順に行ったものである。
+\end{proof}
+
+BPE は最も多い組をその場で選ぶ。では、併合の回数を決めたとき、トークンの総数が一番少なくなるのだろうか。
+
+\begin{hanrei}[貪欲な選択は総数を最小にしない]\label{cex:02-greedy}
+偽の主張は「どのコーパスと$m$でも、BPE の$m$回の併合は、$m$回の併合の列の中でトークンの総数を最小にする」である。語 abab、ab が各$1$回、ba が$3$回で$m=2$とする（$12$文字。同じ文字は隣り合わないので、\cref{prop:02-merge}の重なりは起きない）。組の数は$n(\mathrm b,\mathrm a)=4$、$n(\mathrm a,\mathrm b)=3$で、BPE は$(\mathrm b,\mathrm a)$を選ぶ。abab は a／ba／b、ba は ba になり総数$12-4=8$。残る組は (a,ba)、(ba,b)、(a,b) が各$1$なので、$2$回目はどれを選んでも総数$7$である。一方、先に$(\mathrm a,\mathrm b)$（$3$か所）、次に$(\mathrm b,\mathrm a)$（$3$語の ba）を併合すると、列は ab／ab、ab、ba が$3$つで総数$\mathbf6$になる。同数の決め方を変えても BPE は$7$である。
+
+総当たりの計算で調べた範囲（\texttt{verify/search\_ch02.rs} とその出力）：どの語にも同じ文字が隣り合わないコーパスで$m=2$のとき、総文字数$11$以下に反例はなく、上の$12$文字の例がある。重なりを許すと、$7$文字の aaabaab（BPE は$4$トークン、$(\mathrm a,\mathrm b)$、$(\mathrm a,\mathrm{ab})$の順なら$3$）が反例になる。$m=1$では、重なりがなければ$r=n$なので BPE が最小だが、重なりがあると aaaaababab（$n(a,a)=4$で選ばれるが$r=2$、$(a,b)$なら$r=3$）が反例で、これより短い反例はない。
+\end{hanrei}
+
+\section{日本語・数字・数式}\label{sec:02-ja}
+
+\textbf{文字とバイト。}$\mathcal A$を文字にするかバイト（$256$通り）にするかで、$C$も分割も変わる。「雨が降る」は$4$文字だが、UTF-8 では各文字が$3$バイトで$12$バイトである。かなとふだん使う漢字の大部分は$3$バイト、ASCII は$1$バイトだが、全部ではない（常用漢字の𠮟は$4$バイト）。バイトを$\mathcal A$にすると、どんな文字列も\cref{prop:02-frame}(b) で分割できる。その代わり、BPE のトークンが文字の途中で切れることがある。「雨」の$3$バイトは E9 9B A8（$16$進）で、(E9,9B) を併合したトークンは単独では文字にならない。また、勝手なトークン列を$d$で戻すと、UTF-8 として読めないバイト列になりうる。
+
+\textbf{区切りのない言語。}日本語は語の間に空白を置かないので、どこで切るかは語彙と規則だけで決まる。語彙が$\{$雨, が, 降る, 雨が, 降, る$\}$なら、「雨が降る」には 雨／が／降る、雨が／降る、雨／が／降／る、雨が／降／る の$4$通りの分割がある。同じ意味の英語 ``it rains''（$8$文字、$8$バイト）と比べると、$1$文字$1$トークンの語彙では$4$対$8$、$1$バイト$1$トークンでは$12$対$8$と、大小が逆になる。トークン数は語彙の作り方で決まる量で、言語だけでは決まらない。
+
+\textbf{数字。}$1$〜$3$桁の数字列がすべて語彙にあるとする。左から$3$桁ずつ切る規則と右から切る規則は、どちらも$d(e(w))=w$をみたすが、分割が違う（\cref{tab:02-digits}）。左から切ると、同じトークン 123 が、$12345$では万から百の位を、$1234$では千から十の位を表し、トークンが受け持つ桁が文字列の長さでずれる。右から切れば、どのトークンも一の位から数えて$3$桁ごとの区切りにそろう。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\footnotesize
+\captionof{table}{数字の切り方（作った語彙の例）}\label{tab:02-digits}
+\begin{tabular}{lll}
+\toprule
+文字列 & 左から$3$桁 & 右から$3$桁 \\
+\midrule
+1234 & 123／4 & 1／234 \\
+12345 & 123／45 & 12／345 \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\textbf{数式。}見た目が近くても、文字が違えば分割は別である。x\textasciicircum2 は$3$文字$3$バイト、上付き数字を使った x$^{\text{2}}$（x と U+00B2）は$2$文字$3$バイトで、前者の規則は後者に当てはまらない。
+
+\section{unigram 言語モデル}\label{sec:02-unigram}
+
+BPE は分割を$1$つに決めるが、確率はつけない。分割に確率をつける最も簡単なモデルは、トークンを独立に同じ分布から出すものである（\emphx{unigram 言語モデル}）。分割の候補を確率で扱う方法は、工藤の分割\cite{kudo2018}で使われている。
+
+\begin{teigi}[unigram モデルと文字列の確率]\label{def:02-unigram}
+$\pi$を$\Vb$の上の確率分布で$\pi(\eos)>0$とする。トークンを$\eos$が出るまで独立に$\pi$から出すと、
+\[
+P_{\mathrm{tok}}(z)=\pi(\eos)\prod_{j=1}^{T}\pi(z_j),\qquad P(w)=\sum_{z\in\mathrm{Seg}(w)}P_{\mathrm{tok}}(z).
+\]
+\end{teigi}
+
+第1章の表の形では、すべての行が$\pi$で終端の確率の下限は$\pi(\eos)>0$なので、\cref{thm:01-floor}より$\sum_{z}P_{\mathrm{tok}}(z)=1$である。$z$は$d(z)$の値ごとに排反に分かれるので$\sum_wP(w)=1$になる。
+
+\begin{teiri}[前向きの漸化式とビタビ]\label{thm:02-dp}
+(H1) $\pi(u)\ge0$、$w$は$C$文字。(H2) $V$のトークンは$L$文字以下。$S_i=\{u\in V:u\text{は}w_{1:i}\text{の末尾}\}$とし、
+\[
+\alpha_0=\delta_0=1,\quad\alpha_i=\sum_{u\in S_i}\alpha_{i-\abs u}\,\pi(u),\quad\delta_i=\max_{u\in S_i}\delta_{i-\abs u}\,\pi(u)\quad(i=1,\dots,C)
+\]
+とする（$S_i$が空なら$0$）。このとき次が成り立つ。\ \Shoumei
+\begin{enumerate}[label=(\alph*),nosep,leftmargin=*]
+\item $P(w)=\pi(\eos)\alpha_C$、$\max_{z\in\mathrm{Seg}(w)}P_{\mathrm{tok}}(z)=\pi(\eos)\delta_C$。
+\item $\delta_C>0$なら、各$i$で最大を与えた$u$を覚えておき、$i=C$から$\abs u$ずつ戻ると、最大の分割が$1$つ得られる。
+\item 語彙の照会と$\pi(u)$の読み出しを$1$回と数えると、(a)(b) の演算は$O(CL)$回である。
+\end{enumerate}
+\end{teiri}
+
+\begin{proof}
+(a) $\alpha_i=\sum_{z\in\mathrm{Seg}(w_{1:i})}\prod_j\pi(z_j)$を$i$の帰納法で示す。$i=0$は空の列だけで$1$。$i\ge1$では、\cref{prop:02-count}の証明のとおり$z=(z',u)$（$u\in S_i$、$z'\in\mathrm{Seg}(w_{1:i-\abs u})$）と一意に分かれ、積は$\prod\pi(z'_j)\cdot\pi(u)$である。和を$u$ごとにまとめ、帰納法の仮定を使う。最大も同じで、(H1) の$\pi(u)\ge0$から、$u$を固定した中の最大は（$z'$の最大）$\times\pi(u)$になる。$i=C$で$\pi(\eos)$を掛ける。(b) $\delta_i>0$なら、覚えた$u$について$\delta_{i-\abs u}>0$で、$u$と、位置$i-\abs u$までの最大の分割をつなぐと値$\delta_i$になる。帰納法で得られる。(c) (H2) より、各$i$で調べる候補は長さ$1,\dots,\min(L,i)$の末尾の$L$個以下で、それぞれ照会、掛け算、加算か比較が$1$回ずつ。戻りは$C$回以下。
+\end{proof}
+
+(H2) は (c) だけに使う。外しても (a)(b) は成り立ち、演算の回数の上界が$L$を$C$に替えた$O(C^2)$になる。全部の分割を並べると\cref{prop:02-count}の指数的な数になるが、漸化式は位置ごとの値だけを持てばよい（\cref{fig:02-lattice}）。実装では、桁落ちを避けるために対数で持つ。
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[font=\scriptsize,>=Stealth,x=1mm,y=1mm,n/.style={draw,circle,inner sep=1.5pt}]
+\foreach \i/\x in {0/0,1/30,2/60,3/90} {\node[n] (p\i) at (\x,0) {$\alpha_\i$};}
+\draw[->] (p0)--node[below]{a} (p1); \draw[->] (p1)--node[below]{b} (p2); \draw[->] (p2)--node[below]{a} (p3);
+\draw[->] (p0) to[bend left=28] node[above]{ab} (p2);
+\draw[->] (p1) to[bend right=30] node[below]{ba} (p3);
+\end{tikzpicture}
+\caption{$w=\mathrm{aba}$、$V=\{$a, b, ab, ba$\}$の分割の格子。辺がトークン、左端から右端への道が分割（$3$本）。$\alpha_i$は、頂点$i$に入る辺ごとに「始点の値$\times\pi$」を足す。}\label{fig:02-lattice}
+\end{figure}
+
+\subsection{EMアルゴリズムで分布を推定する}\label{sec:02-em}
+
+$\pi$はデータから決める。観測するのは文字列だけで、どこで切れたかは見えない（欠測のあるデータ）。
+
+\textbf{確率モデル。}トークン列$Z_1,\dots,Z_N$は独立に\cref{def:02-unigram}の$P_{\mathrm{tok}}$に従い、観測は$w_i=d(Z_i)$。未知母数は$\Vb$の上の確率ベクトル$\pi$。\textbf{確率関数}は$P_\pi(w)=\sum_{z\in\mathrm{Seg}(w)}P_{\mathrm{tok}}(z)$、\textbf{尤度}は$\prod_iP_\pi(w_i)$、\textbf{対数尤度}は$\ell(\pi)=\sum_i\log P_\pi(w_i)$。和の対数なので、第1章の相対度数のようには解けない。そこで、いまの$\pi$で分割の事後確率$\rho_i(z)=P_{\mathrm{tok}}(z)/P_\pi(w_i)$（$z\in\mathrm{Seg}(w_i)$）を求め、各トークンの\textbf{期待回数}
+\[
+c(u)=\sum_{i=1}^N\sum_{z\in\mathrm{Seg}(w_i)}\rho_i(z)\,\#_u(z)\quad(u\in V),\qquad c(\eos)=N
+\]
+（$\#_u(z)$は$z$の中の$u$の個数）の相対度数に取り替える。
+
+\begin{teiri}[EM の$1$歩]\label{thm:02-em}
+(H1) $\pi(\eos)>0$で、各$w_i$（$i=1,\dots,N$、$N\ge1$）には、$\pi(z_j)>0$のトークンだけからなる分割がある。$S=\sum_{u\in\Vb}c(u)$、$\pi'(u)=c(u)/S$とする。このとき$\pi'$も (H1) をみたし、
+\[
+\ell(\pi')-\ell(\pi)\ge S\cdot\KL(\pi'\Vert\pi)\ge0.\qquad\Shoumei
+\]
+\end{teiri}
+
+\begin{proof}
+$Z_i=\{z\in\mathrm{Seg}(w_i):P_{\mathrm{tok}}(z)>0\}$は (H1) より空でなく有限で、$\rho_i$はその上の確率分布。$z\in Z_i$のトークンは$c>0$なので$\pi'>0$、また$\pi'(\eos)=N/S>0$。よって$\pi'$も (H1) をみたす。$\pi'$での列の確率を$P'_{\mathrm{tok}}$、$W_i=\sum_{z\in Z_i}P'_{\mathrm{tok}}(z)>0$、$\rho'_i=P'_{\mathrm{tok}}/W_i$とする。$P_{\pi'}(w_i)\ge W_i$で、各$z\in Z_i$について$W_i=P'_{\mathrm{tok}}(z)/\rho'_i(z)$、$P_\pi(w_i)=P_{\mathrm{tok}}(z)/\rho_i(z)$だから、対数の差を$\rho_i$で平均して
+\[
+\log\frac{W_i}{P_\pi(w_i)}=\sum_{z\in Z_i}\rho_i(z)\log\frac{P'_{\mathrm{tok}}(z)}{P_{\mathrm{tok}}(z)}+\KL(\rho_i\Vert\rho'_i).
+\]
+(K1) より$\KL\ge0$。$i$について足すと、$\log\{P'_{\mathrm{tok}}/P_{\mathrm{tok}}\}=\sum_{u\in\Vb}\#_u\log\{\pi'(u)/\pi(u)\}$（$\#_{\eos}=1$）より、
+\[
+\ell(\pi')-\ell(\pi)\ge\sum_{u:c(u)>0}c(u)\log\frac{\pi'(u)}{\pi(u)}=S\sum_u\pi'(u)\log\frac{\pi'(u)}{\pi(u)}=S\,\KL(\pi'\Vert\pi).
+\]
+\end{proof}
+
+期待回数は全部の分割を並べずに求まる。後ろ向きの値$\beta_C=1$、$\beta_i=\sum_u\pi(u)\beta_{i+\abs u}$（和は位置$i+1$から始まる$u$）を計算すると、位置$i+1$から$u$を使う事後確率は$\alpha_i\pi(u)\beta_{i+\abs u}/\alpha_C$である。この位置を含む分割の重みの和が、前の部分の和$\alpha_i$、$\pi(u)$、後の部分の和$\beta_{i+\abs u}$の積に分かれるからである。これを$i$と文字列について足すと$c(u)$になる。
+
+\begin{reidai}\label{reidai:02-em}
+$V=\{$a, b, ab$\}$、初めの$\pi$は$\Vb$の$4$個に$1/4$ずつ。文字列 ab と a を観測した。EM を$1$回行い、尤度を比べよ。
+\end{reidai}
+
+\begin{kaitou}{reidai:02-em}
+ab の分割は (a,b) と (ab) で、確率は$1/64$と$1/16$。事後確率は$1/5$と$4/5$。a の分割は (a) だけ。期待回数は a が$1/5+1=6/5$、b が$1/5$、ab が$4/5$、$\eos$が$2$で、和$S=21/5$。よって$\pi'=(6,1,4,10)/21$（順に a, b, ab, $\eos$）。尤度は、更新前が$(5/64)(1/16)=5/1024\approx0.0049$。更新後は$P(\mathrm a)=\frac6{21}\cdot\frac{10}{21}=\frac{60}{441}$、$P(\mathrm{ab})=(\frac6{21}\cdot\frac1{21}+\frac4{21})\frac{10}{21}=\frac{900}{9261}$で、積は約$0.0132$。増えている。
+\end{kaitou}
+
+(H1) を外して、ある$w_i$にそのような分割がないと、$P_\pi(w_i)=0$で事後確率が定義できない。\cref{thm:02-em}は尤度が減らないことを言うだけで、最大点に着くとは言っていない。たとえば文字列 ab だけを観測し、初めに$\pi(\mathrm{ab})=0$、a, b, $\eos$を各$1/3$とすると、$c(\mathrm{ab})=0$なので以後も$0$のままで、この$\pi$は動かない（尤度$1/27$）。$\pi(\mathrm{ab})=\pi(\eos)=1/2$なら尤度は$1/4$である。
+
+\section{文字列の確率とトークン列の確率}\label{sec:02-leak}
+
+一般の言語モデルは、トークン列に確率$P_{\mathrm{tok}}(z)$（和は$1$以下）を与える。文字列の確率は、$d$で写した分布$P(w)=\sum_{z\in\mathrm{Seg}(w)}P_{\mathrm{tok}}(z)$である。\cref{prop:01-multi}より、標準の分割の確率$P_{\mathrm{tok}}(e(w))$はその下界になる。$z\ne e(d(z))$の列（\emphx{非標準の列}）に置かれた確率の合計を\emphx{漏れ}$\Lambda=\sum_{z:z\ne e(d(z))}P_{\mathrm{tok}}(z)$と呼ぶ。$\Lambda=\sum_w\{P(w)-P_{\mathrm{tok}}(e(w))\}$でもある。
+
+\begin{rei}[unigram の漏れ]\label{ex:02-leak}
+$V=\{$a, b, ab$\}$、$e$は規則 (a,b) の BPE とする。非標準なのは a の直後に b がある列である。\cref{prop:01-multi}の後の例の$\pi$（a, b が$0.3$、ab が$0.2$、$\eos$が$0.2$）では$P(\mathrm{ab})=0.058$、$P_{\mathrm{tok}}(e(\mathrm{ab}))=0.04$。全体の漏れは、直前が a でないときと a のときに、残りが標準である確率$s_0,s_1$を考えると
+\[
+s_0=0.2+0.3s_1+0.5s_0,\qquad s_1=0.2+0.3s_1+0.2s_0\quad(\text{b は選べない}).
+\]
+解くと$s_0=20/29$で、$\Lambda=9/29\approx0.31$になる。
+\end{rei}
+
+漏れは、モデルを学習すればなくなるのだろうか。学習のデータは$e$で作るので、非標準の列は一度も現れない。
+
+\begin{teiri}[正しく指定されたモデルでは漏れがない]\label{thm:02-noleak}
+次を仮定する。(H1) $\mathcal A\subset V$、$e$は符号化で、データの文字列$W$は$\mathcal A^*$の上の分布$q$に従い、学習には$e(W)$を使う（その分布を$q_e$とする）。(H2) $H(q)<\infty$。(H3) モデルの族$\{P_\theta\}$（$V^*$の上、和は$1$以下）に$P_{\theta_0}=q_e$となる$\theta_0$がある。このとき、母集団の交差エントロピー$H(q_e,P_\theta)=-\E\log P_\theta(e(W))$を最小にする$\theta$は$P_\theta=q_e$となるものに限られ、そこでは$\Lambda=0$で、文字列の分布は$q$である。\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+(H1) より$e$は単射なので（\cref{prop:02-frame}(a)）、$q_e(e(w))=q(w)$、ほかの列は$0$で、(H2) より$H(q_e)=H(q)<\infty$。\cref{thm:01-decomp}より$H(q_e,P_\theta)\ge H(q_e)$で、等号は$P_\theta=q_e$に限る。(H3) よりこの下限は達成されるので、最小点では$P_\theta=q_e$。$q_e$は$e$の像の外に確率を置かないので$\Lambda=0$、また$d(e(W))=W$より文字列の分布は$q$である。
+\end{proof}
+
+(H2) を外して$H(q)=\infty$とすると、\cref{thm:01-decomp}より、どの$\theta$でも交差エントロピーが$\infty$になり、その値では$\theta$を選べない（\cref{cex:01-infent}と同じ事情）。
+
+第1章の表の形のモデルで$q_e$が次数の決まった表で書け、$\E[n]<\infty$なら、\cref{thm:01-limit}の行き先$\theta^*$はこの場合にあたる。有限のデータや、制約のあるモデルでは$\Lambda=0$とは限らない。たとえば\cref{thm:01-smooth}の加算平滑化はすべての次の記号に正の確率を与えるので、$V\ne\mathcal A$なら非標準の列にも正の確率が残り、$\Lambda>0$である。
+
+\begin{hanrei}[(H3) を外す]\label{cex:02-family}
+$q$は文字列 a, b, ab に$1/3$ずつ、$V=\{$a, b, ab$\}$、$e$は規則 (a,b)。(H1)(H2) は成り立つ。unigram の族は$q_e$を含まない（列は$1$トークンで必ず終わる、が表せない）。母集団の対数尤度の期待値は$\sum_u\E[\#_u]\log\pi(u)$で、\cref{lem:01-weighted}より最大点は、期待回数の割合$\pi(\mathrm a)=\pi(\mathrm b)=\pi(\mathrm{ab})=1/6$、$\pi(\eos)=1/2$。この$\pi$は列 (a,b) に正の確率を与え、\cref{ex:02-leak}と同じ連立式から$\Lambda=1/19$となる。最適点で残る漏れなので、同じモデルのままデータを増やしても消えない。
+\end{hanrei}
+
+\textbf{トークンの境界の問題。}文字列を途中で切って続きを予測するときは、$\Lambda=0$でも注意が要る。
+
+\begin{rei}\label{ex:02-boundary}
+$q$は ab に$0.7$、ac に$0.3$を置き、$V=\{$a, b, c, ab$\}$、$e$は規則 (a,b)、モデルは$P_{\mathrm{tok}}=q_e$（(ab) が$0.7$、(a,c) が$0.3$）とする。書き出し a の次の文字が b である確率は、文字列では$q(\mathrm{ab}\mid \mathrm a\text{で始まる})=0.7$である。ところが、書き出しを$e(\mathrm a)=(\mathrm a)$にしてから次のトークンを予測すると、
+\[
+P(Z_2=\mathrm b\mid Z_1=\mathrm a)=\frac{P_{\mathrm{tok}}(\mathrm a,\mathrm b)}{P(Z_1=\mathrm a)}=\frac{0}{0.3}=0
+\]
+で、次は必ず c になる。$Z_1=\mathrm a$という条件は、「a で始まる」に「そこでトークンが切れる」を足した条件だからである。文字列の条件付き確率を得るには、$d(z)$が書き出しで始まる列すべて（ここでは (ab) を含む）について和をとる。
+\end{rei}
+
+したがって、トークン列の長さで割った perplexity の比較に注意が要るだけでなく（\cref{prop:01-char}）、同じモデルでも「何の確率か」を決めないと値が定まらない。
+
+\begin{warnbox}[\textbf{誤り}：「トークン化は前処理にすぎないので、モデルの確率には影響しない」]
+\textbf{正しくは}：モデルが確率を与える対象はトークン列で、文字列の確率は全部の分割の和である（\cref{thm:02-dp,prop:01-multi}）。表せる分布も、標準の分割の確率も、途中で切った続きの予測も、語彙と分割の規則で変わる（\cref{ex:02-leak,ex:02-boundary,cex:02-family}）。同じと言えるのは、たとえば\cref{ex:01-tok}のように、$2$つのモデルが同じ文字列の分布を与えることを確かめた場合である。
+\end{warnbox}
+
+\section{埋め込み}\label{sec:02-embed}
+
+トークンは番号の付いた水準（質的変数）で、番号の大小に意味はない。回帰でダミー変数にするのと同じく、$a\in\Vb$を第$a$成分だけが$1$の\emphx{one-hot ベクトル}$\bm e_a\in\R^K$にする。$d_{\mathrm h}\times K$行列$E$を掛けた$E\bm e_a$は$E$の第$a$列である。この列を$a$の\emphx{埋め込み}という。水準ごとに$d_{\mathrm h}$個の母数を持ち、データから推定することにあたる。出力側では、文脈から作った$h\in\R^{d_{\mathrm h}}$と行列$U$の第$a$列$u_a$からロジット$\eta_a=u_a\transp h$を作り、次のトークンの確率を$\mathrm{softmax}(\eta)=\mathrm{softmax}(U\transp h)$とする（多項ロジットモデル。ML2 定義6.1）。
+
+\begin{meidai}[埋め込みの勾配]\label{prop:02-grad}
+$x_1,\dots,x_T\in\Vb$を文脈とする。(H1) 損失が$\ell=F(E\bm e_{x_1},\dots,E\bm e_{x_T})$と書け、$F$は微分可能。(H2) $\ell$は$E$にこれ以外の形で依存しない。$g_i\in\R^{d_{\mathrm h}}$を$F$の第$i$引数の勾配とすると
+\[
+\nabla_E\ell=\sum_{i=1}^Tg_i\,\bm e_{x_i}\transp .
+\]
+とくに文脈に現れないトークンの列は$0$である。\ \Shoumei
+\end{meidai}
+
+\begin{proof}
+$E$を$E+H$にすると、第$i$引数は$H\bm e_{x_i}$だけ動き、その大きさは$\norm H$以下である。(H1) の微分可能性（(K3) の定義）より$\ell$の変化は$\sum_ig_i\transp H\bm e_{x_i}+o(\norm H)$。$g\transp H\bm e=\sum_{j,a}H_{ja}(g\bm e\transp)_{ja}$なので、線形の部分は$\sum_ig_i\bm e_{x_i}\transp$と$H$の内積である。(H2) より、ほかの項はない。
+\end{proof}
+
+(H2) を外すと結論は壊れる。入力と出力で行列を共有して$U=E$とすると（\emphx{重み共有}\cite{press2017}）、正解$y$の損失$-\log\mathrm{softmax}(E\transp h)_y$の出力側の微分は第$a$列が$(p_a-\ind\{a=y\})h$で、$p_a\in(0,1)$（$K\ge2$）だから$h\ne0$なら$0$でない。文脈に現れない$a$では入力側の寄与がなく、これが列の全体なので、\textbf{現れないトークンの列も$0$でなくなる}。$E$に$\ell_2$罰則を付けた場合も、現れないトークンの列のうち$0$でないものには罰則の勾配が残る。また、勾配が$0$の列でも、モーメンタムのある最適化では過去の勾配で動く。
+
+\subsection{座標は決まらない}\label{sec:02-inv}
+
+\begin{teiri}[座標の取り替え]\label{thm:02-linear}
+次を仮定する。(H1) $h=G(WE\bm e_{x_1},\dots,WE\bm e_{x_T})$で、$E$はここにだけ現れ、直後が線形写像$W$。$G$は$E,W$によらない。(H2) ロジットは$U\transp h$で、$U$は$E$と別の母数。このとき任意の正則な$d_{\mathrm h}\times d_{\mathrm h}$行列$A$で、$(E,W)$を$(AE,WA^{-1})$に替えても、すべての文脈で$h$と次のトークンの確率は変わらない。さらに (H3) $G$の最後が線形写像$V_{\mathrm o}$（$h=V_{\mathrm o}h_0$）なら、任意の正則な$B$で$(U,V_{\mathrm o})$を$(B^{-\top}U,BV_{\mathrm o})$に替えても確率は変わらない。\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+$(WA^{-1})(AE)\bm e_x=WE\bm e_x$なので (H1) の$G$の引数が変わらず、$h$も、(H2) より$U\transp h$も変わらない。(H3) では$(B^{-\top}U)\transp(BV_{\mathrm o}h_0)=U\transp B^{-1}BV_{\mathrm o}h_0=U\transp h$。
+\end{proof}
+
+(H1) は落とせない。たとえば$h=WE\bm e_x+\norm{E\bm e_x}\ind$のように$E$が$W$を通らずにも使われると、$W=I$、$A=2I$への取り替えで第$2$項が$2$倍になる。
+
+埋め込みの近さは、\emphx{余弦類似度}$\cos(x,y)=x\transp y/(\norm x\,\norm y)$で測ることが多い。
+
+\begin{rei}[同じ関数で余弦の符号が変わる]\label{ex:02-cos}
+$E$の$2$つの列が$(1,1)\transp$と$(2,-1)\transp$なら、余弦は$1/\sqrt{2\cdot5}=1/\sqrt{10}$である。$A=\mathrm{diag}(1,2)$で列は$(1,2)\transp$と$(2,-2)\transp$になり、内積は$-2$、余弦は$-2/\sqrt{5\cdot8}=-1/\sqrt{10}$。\cref{thm:02-linear}より、$W$を$WA^{-1}$にした網は元と同じ関数である。直交行列$A$なら内積もノルムも保たれて余弦は変わらないが、(H1) の形の網は直交でない$A$も許す。
+\end{rei}
+
+出力側にも自由がある。全部の$u_a$に同じベクトル$v$を足すと、全部のロジットに$v\transp h$が足されるだけなので、(K2) より確率は変わらない。$v=tv_0$（$v_0\ne0$）で$t\to\infty$とすると、$(u_a+tv_0)/t\to v_0$だから、どの$2$つの出力の埋め込みの余弦も$1$に近づく。
+
+重み共有$U=E$では、$A$と$B$を別々に選べず、$B=A^{-\top}$に縛られる。それでも、最後が自由な線形写像なら$V_{\mathrm o}$を$A^{-\top}V_{\mathrm o}$にすればよく、どの正則行列も残る。最後に$h=V_{\mathrm o}h_0/\norm{V_{\mathrm o}h_0}$と長さ$1$にそろえる形でも、直交行列$A$は$V_{\mathrm o}$を$AV_{\mathrm o}$にして残る。また、$u_a$への共通の$v$は入力の埋め込みも動かすので、入力側で打ち消せる形（切片など）がなければ自由ではなくなる。
+
+\section{隠れ次元と表せる分布}\label{sec:02-rank}
+
+$n$個の文脈について、次のトークンの確率（どれも正）を列に並べた$K\times n$行列を$P$とする。$\log P$は成分ごとの対数である。
+
+\begin{teiri}[階数の制約]\label{thm:02-rank}
+(H1) ロジットの行列は$Z=U\transp H$（$U$は$d_{\mathrm h}\times K$、$H$は$d_{\mathrm h}\times n$）で、切片はない。$P$の第$j$列は$Z$の第$j$列の softmax。(H2) $H$の各列は自由に選べる。このとき次が成り立つ。\ \Shoumei
+\begin{enumerate}[label=(\alph*),nosep,leftmargin=*]
+\item $\mathrm{rank}\,Z\le d_{\mathrm h}$、$\mathrm{rank}\log P\le d_{\mathrm h}+1$。（(H1) だけでよい）
+\item 正の確率の行列$P$がこの形で表せることと、$\mathrm{rank}(\log P+\ind c\transp)\le d_{\mathrm h}$となる$c\in\R^n$があることは同値。
+\item $d_{\mathrm h}\ge K-1$なら、どんな$P$も表せる。
+\item $d_{\mathrm h}\le K-2$なら、$n=K$で表せない$P$がある。
+\end{enumerate}
+\end{teiri}
+
+\begin{proof}
+(a) $Z$は$d_{\mathrm h}$列の行列と$d_{\mathrm h}$行の行列の積である。softmax の定義から$\log P_{aj}=Z_{aj}-c_j$、$c_j=\log\sum_be^{Z_{bj}}$、すなわち$\log P=Z-\ind c\transp$で、階数$1$の行列を引くので階数は高々$1$増える。(b) 表せれば、(a) の$c$で$\log P+\ind c\transp=Z$。逆に、$Z=\log P+\ind c\transp$の階数が$d_{\mathrm h}$以下なら、(K3) の特異値分解と (H2) で$Z=U\transp H$と書ける。$Z$の第$j$列は$\log p_j$に定数を足したものなので、(K2) より softmax は$p_j$。(c) $c_j=-\log P_{1j}$とすると$Z$の第$1$行が$0$で、階数は$K-1$以下。(b) を使う。(d) $J$を全成分$1$の$K\times K$行列とし、$P=(J+I)/(K+1)$とする（各列の和は$1$）。$\log P=\log\frac1{K+1}J+(\log2)I$の固有値は、$\ind$に直交する方向で$\log2$（$K-1$重）、$\ind$の方向で$\log2-K\log(K+1)\ne0$。よって階数は$K\ge d_{\mathrm h}+2$で、(a) に反する。
+\end{proof}
+
+$K-1>d_{\mathrm h}$は、語彙が隠れ次元より大きいという、ありふれた状況である。たとえば$d_{\mathrm h}=1$、$K=3$で、文脈$j$の次が記号$j$である確率が$1/2$、ほかが$1/4$ずつ、という$3$つの分布は同時には表せない。(H1) の「切片はない」を外してロジットを$U\transp H+b\ind\transp$にすると、(a) の上界は$d_{\mathrm h}+2$に増える。実際$d_{\mathrm h}=1$、$U=H=(0,1,2)$（$1\times3$）、$b=(0,1,0)\transp$では$\mathrm{rank}\log P=3$になる（\texttt{verify/check\_ch02.py}）。
+
+\section{共起から作る埋め込み}\label{sec:02-cooc}
+
+埋め込みは、言語モデル全体を学習しなくても作れる。単語$a$と、その近くに現れた単語$c$（文脈語）の組を集める。観測した組（正例）$1$つにつき、$c$を別の分布$Q$から選び直した組（\emphx{負例}）を$k$個の比で作り、組がどちらかをロジスティック回帰で見分ける\cite{mikolov2013}。組$(a,c)$のスコアを$s_{ac}$とする。
+
+\textbf{確率モデル}は、組$(a,c)$が与えられたとき、正例の標識$Y=1$の確率が$\sigma(s)=1/(1+e^{-s})$（$s=s_{ac}$）、各観測は条件つきで独立、である。組$(a,c)$の正例が$n_1$個、負例が$n_0$個なら、\textbf{尤度}は$\sigma(s)^{n_1}\sigma(-s)^{n_0}$、\textbf{対数尤度}は$n_1\log\sigma(s)+n_0\log\sigma(-s)$で、これは ML1 命題4.2 のロジスティック損失の和の符号を変えたものである。観測数を増やすと、正例$1$つあたりの平均は次の$J$になる。$P(a,c)$を正例の分布、$P_{\mathrm w}(a)$を単語の周辺分布として、
+\[
+J(s)=\sum_{a,c}\bigl\{P(a,c)\log\sigma(s_{ac})+k\,P_{\mathrm w}(a)Q(c)\log\sigma(-s_{ac})\bigr\}.
+\]
+（和であり、罰則はない。）
+
+\begin{teiri}[スコアを自由に動かすときの最適値]\label{thm:02-pmi}
+(H1) $a,c$は有限集合を動き、$P_{\mathrm w}(a)>0$、$Q(c)>0$、$k>0$。(H2) すべての組で$P(a,c)>0$。(H3) $s_{ac}$は組ごとに自由な実数。このとき$J$はただ$1$つの最大点
+\[
+s^*_{ac}=\log\frac{P(a,c)}{P_{\mathrm w}(a)Q(c)}-\log k
+\]
+をもつ。$Q$が文脈語の周辺分布$P_{\mathrm c}$なら、右辺は\emphx{自己相互情報量}$\mathrm{PMI}(a,c)=\log\{P(a,c)/(P_{\mathrm w}(a)P_{\mathrm c}(c))\}$から$\log k$を引いた値である。(H2) を外して$P(a,c)=0$の組があると、有限の最大点はない。\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+(H3) より組ごとに別々に$f(s)=\alpha\log\sigma(s)+\gamma\log\sigma(-s)$（$\alpha=P(a,c)$、$\gamma=kP_{\mathrm w}(a)Q(c)>0$）を最大にすればよい（$\gamma>0$は (H1)）。$\sigma'=\sigma(1-\sigma)$、$\sigma(-s)=1-\sigma(s)$より$f'(s)=\alpha-(\alpha+\gamma)\sigma(s)$、$f''(s)=-(\alpha+\gamma)\sigma(1-\sigma)<0$。$\alpha>0$（(H2)）なら$f'=0$はただ$1$つの解$\sigma(s)=\alpha/(\alpha+\gamma)$、すなわち$s=\log(\alpha/\gamma)$をもち、狭義凹なのでこれが最大点。$\alpha=0$なら$f'=-\gamma\sigma<0$で$f$は狭義単調減少し、上限$0$は$s\to-\infty$の極限でしか近づけない。
+\end{proof}
+
+回数でいえば、正例が$0$回で負例が$1$回以上の組のスコアは$-\infty$へ向かう。この形は、レヴィとゴールドバーグが示した「負例を使う skip-gram は、ずらした PMI の行列を分解している」という結果である\cite{levy2014}（そこでは$Q$を周辺分布の$3/4$乗に比例させた場合にも触れている。その場合は$s^*$の式の$Q$がその分布になる）。
+
+これは$s_{ac}$に何の制限もないときの話である。実際には$s_{ac}=u_a\transp v_c$（$u_a,v_c\in\R^{d_{\mathrm h}}$）と低い次元に制限する。行列$(s^*_{ac})$の階数が$d_{\mathrm h}$以下なら$s^*$は表せる。階数が大きければ最適値には届かず、得られるのは近似で、しかも$J$の曲がり方が組ごとに違う重みつきの近似である。PMI の行列を特異値分解で打ち切ったもの（M1 定理9.7）と一致するとは言えない。
+
+\section{余弦類似度とトークン化について言えないこと}\label{sec:02-limits}
+
+埋め込みの内積や余弦類似度は、学習の目的（\cref{thm:02-pmi}なら$Q$と$k$に依存する）と、座標の取り方（\cref{ex:02-cos}）で決まる値である。\textbf{確率ではなく、意味の近さの絶対的な尺度でもない}。別々に学習した埋め込みを、座標を合わせずに成分ごとに比べることにも意味がない。使うなら、目的と学習の手順を固定し、その使い道（検索なら正解を上位に出せるか）で評価する。
+
+トークン化の良し悪しも、トークン数だけでは決まらない。数が少なくても語彙が大きければ母数が増え、\cref{ex:02-boundary}のような境界の問題も変わる。\cref{cex:02-greedy}で総数が最小の分割が、予測に最もよい分割だという保証もない。
+
+\section{数値実験}\label{sec:02-exp}
+
+$8$語（ame、kasa、sora など）を語の$1$次マルコフ連鎖でつないだ、空白のない人工の文を作る。訓練$4000$文で BPE の規則を学び、$m=0,2,5,10,20$回併合した分割の上に、次数$1$の表を加算平滑化（$\alpha=0.1$）で当てはめ、別の$4000$文で評価する。文字あたりは、終端記号も$1$文字と数える。合格の基準は実行前に \texttt{verify/sim\_ch02.py} に書いた（全部の分割の和は標準の分割の確率以上で$m=0$では一致する、$8$文字以下の評価文で漸化式と総当たりが一致する。予想として、$m=20$は$m=0$よりトークンあたりで悪く、文字あたりで良い）。表の形のモデルでは、和は直前のトークンを状態にした前向きの漸化式で計算する。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\footnotesize
+\captionof{table}{評価文の perplexity（乱数の種$101$。括弧は標準誤差。結果の全体と版は \texttt{verify/sim\_ch02\_output.txt}）}\label{tab:02-exp}
+\begin{tabular}{ccccc}
+\toprule
+$m$ & $K$ & トークンあたり（標準の分割） & 文字あたり（標準の分割） & 和との差（$1$文字あたりの対数） \\
+\midrule
+0 & 14 & 2.7504 (0.0045) & 2.7504 (0.0045) & $0$ \\
+2 & 16 & 2.5894 (0.0056) & 2.3604 (0.0063) & 約$4\times10^{-12}$ \\
+5 & 19 & 2.3800 (0.0058) & 1.9309 (0.0055) & 約$8\times10^{-7}$ \\
+10 & 24 & 2.3138 (0.0081) & 1.6128 (0.0036) & 約$4\times10^{-6}$ \\
+20 & 34 & 3.6892 (0.0133) & 1.5095 (0.0028) & 約$7\times10^{-6}$ \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+$3$つの種のすべてで基準をみたし、予想どおりになった。トークンあたりでは$m=10$が最小で$m=20$が最大なのに、文字あたりでは$m$を増やすほど小さくなり、\textbf{順位が入れ替わる}（\cref{fig:02-exp}）。$m=20$と$m=0$の平均負対数尤度の差は、同じ評価文の対応のある差で、標準誤差の$80$倍以上だった。和と標準の分割の差は正だが小さい。理由は確かめていないが、直前のトークンを見る表は、併合でまとまるはずの組がそのまま並ばないことをデータから学べるためと考えられる。\cref{ex:02-leak}の unigram の漏れが大きいこととは、モデルが違う。これは$1$つの人工の文法の実験で、定理の根拠ではない。
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=135mm]{第1版/figs/ch02_exp.pdf}
+\caption{併合回数$m$と評価文の perplexity（$3$反復の平均）。左はトークンあたり、右は文字あたり（右の$2$本は重なって見える）。}\label{fig:02-exp}
+\end{figure}
+
+\begin{summarybox}
+\begin{itemize}[leftmargin=*,nosep]
+\item $1$文字を全部含む語彙なら必ず分割できる。長いトークンを足すと、復元$d$は単射でなくなる（\cref{prop:02-frame}）。
+\item BPE は必ず止まり、可逆である。総数は置き換えた箇所の数だけ減る（\cref{prop:02-merge,thm:02-bpe}）。総数を最小にするとは限らない（\cref{cex:02-greedy}）。
+\item unigram モデルの文字列の確率と最良の分割は$O(CL)$で求まる（\cref{thm:02-dp}）。EM は尤度を減らさないが、最大点に着くとは限らない（\cref{thm:02-em}）。
+\item 文字列の確率は全部の分割の和。$q_e$を含むモデルの母集団の最適点では漏れがない（$\mathcal A\subset V$、$H(q)<\infty$、\cref{thm:02-noleak}）。含まなければ残りうる。
+\item 埋め込みの座標は、直後の線形写像で打ち消せる形なら決まらない（\cref{thm:02-linear}）。切片のないロジット$U\transp H$の対数確率の行列の階数は$d_{\mathrm h}+1$以下（\cref{thm:02-rank}）。
+\item 制限のないスコアの最適値は$\mathrm{PMI}-\log k$（$Q=P_{\mathrm c}$、全部の組の確率が正のとき。\cref{thm:02-pmi}）。
+\end{itemize}
+\textbf{最初の問いの答え}：語彙を決めて文字列を切り、各トークンを番号にして、埋め込みの列ベクトルに置き換える。切り方を変えると、トークン列に確率を与えるモデルが表す文字列の分布も、その計算の仕方も変わりうる。
+\end{summarybox}
+
+\noindent{\footnotesize\textbf{訳語}\quad トークン（token）、復元（detokenization）、バイト対符号化（byte pair encoding）、併合（merge）、前向きの漸化式（forward algorithm）、ビタビのアルゴリズム（Viterbi algorithm）、埋め込み（embedding）、重み共有（weight tying）、負例（negative sample）、自己相互情報量（pointwise mutual information）。\par}
+
+\begin{linkbox}
+\textbf{前の章から}：\cref{prop:01-multi}で予告した「標準の分割は下界」の中身が\cref{sec:02-leak}である。\textbf{ほかの冊}：EM の一般の形は ML2 第7章、ロジスティック回帰は ML1 第4章。\textbf{次の章へ}：埋め込みの列を受け取り$h$を作る$G$の中身（Transformer の数式）は\cref{ch:03}、この目的関数で大量の文章から母数を学ぶ事前学習は第4章（予定）で扱う。
+\end{linkbox}
+
+\section{演習}\label{sec:02-ex}
+
+共通の定義：$\mathcal A$は文字の集合、語彙$V$は空でない文字列の有限集合、$d$はトークン列の連結、$\Vb=V\cup\{\eos\}$。unigram モデルは、$\Vb$の上の分布$\pi$から$\eos$が出るまで独立にトークンを出すもので、列$z$の確率を$P_{\mathrm{tok}}(z)=\pi(\eos)\prod\pi(z_j)$と書き、文字列$w$の確率$P(w)$は$d(z)=w$となる列$z$の$P_{\mathrm{tok}}(z)$の和。BPE は、隣り合う組の数（重なりも数え、語の回数で重みづける）が最大の組を、左から順に重ならないように$1$トークンへまとめることを繰り返し、新しい文字列には文字に分けてから同じ組を順に当てはめる。対数は自然対数。
+
+\begin{enshu}\label{enshu:02-A1}\Nan{A}（目安10分。道具：\cref{def:02-bpe,prop:02-merge}）\quad
+語 xyz が$4$回、xy が$3$回、yz が$5$回のコーパスがある。
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item BPE の併合を$2$回行い、各回の組と、トークンの総数を求めよ。
+\item 得た規則を、文字列 xyzxy と xxyz に当てはめよ。
+\item $2$回の併合の選び方すべての中で、(1) の総数は最小か。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:02-A2}\Nan{A}（目安10分。道具：\cref{prop:02-count,thm:02-dp}）\quad
+$V=\{$a, b, ab, ba$\}$、$\pi(\mathrm a)=0.3$、$\pi(\mathrm b)=0.2$、$\pi(\mathrm{ab})=0.2$、$\pi(\mathrm{ba})=0.1$、$\pi(\eos)=0.2$の unigram モデルで、$w=\mathrm{abab}$を考える。
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item $w$の分割の個数を漸化式で求めよ。
+\item $P(w)$を前向きの漸化式で求め、分割を全部書き出す方法でも確かめよ。
+\item 確率が最大の分割と、その確率を求めよ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:02-A3}\Nan{A}（目安10分。道具：\cref{thm:02-linear}）\quad
+$\Vb$の$3$記号の入力の埋め込み（$2\times3$行列$E$の列）が$(1,1)\transp$、$(1,-1)\transp$、$(0,1)\transp$、直前の記号$x$の one-hot ベクトル（第$x$成分だけが$1$）$\bm e_x\in\R^3$から$h=WE\bm e_x$を作り、$W=I$、出力の行列$U$の列が$(1,0)\transp$、$(0,1)\transp$、$(0,0)\transp$で、次の記号の確率は$\mathrm{softmax}(U\transp h)$とする。$\cos(x,y)=x\transp y/(\norm x\norm y)$。
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item 直前が第$1$の記号のときのロジットを求めよ。
+\item $A=\mathrm{diag}(2,1)$として$E'=AE$、$W'=WA^{-1}$とする。ロジットが変わらないことを確かめ、第$1$と第$2$の記号の埋め込みの余弦類似度を前後で求めよ。
+\item $U$のすべての列に$(5,5)\transp$を足すと、次の記号の確率はどうなるか。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:02-B1}\Nan{B}（目安25分。道具：\cref{lem:01-weighted}、\cref{sec:02-leak}）\quad
+文字列の分布$q$は ab に$1/2$、a と b に各$1/4$。$V=\{$a, b, ab$\}$とし、符号化$e$は組 (a,b) を併合する BPE とする。$e(W)$（$W\sim q$）を観測とする unigram モデルを考える。
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item $\E_q\log P_{\mathrm{tok}}(e(W))$を最大にする$\pi$を求めよ。
+\item そのモデルでの文字列 ab の確率と、$e(\mathrm{ab})$の確率を求めよ。
+\item $z\ne e(d(z))$となるトークン列に置かれる確率の合計を求めよ。
+\item このモデルで、書き出しが a のとき次の文字が b である確率を、(i) トークン列$e(\mathrm a)$の次のトークンとして求めた値と、(ii) 文字列が a で始まる条件のもとで ab で始まる確率、の$2$通りで求めよ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:02-B2}\Nan{B}（目安25分。道具：\cref{thm:02-rank}）\quad
+$3$記号の次の分布を、$\mathrm{softmax}(U\transp h_j)$（$U$は$d_{\mathrm h}\times3$、文脈$j$ごとの$h_j\in\R^{d_{\mathrm h}}$は自由、切片なし）で表したい。$d_{\mathrm h}=1$とする。
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item $3$つの分布$(1/2,1/4,1/4)$、$(1/4,1/2,1/4)$、$(1/4,1/4,1/2)$は同時に表せるか。
+\item はじめの$2$つだけならどうか。
+\item $(1/2,1/4,1/4)$と$(2/3,1/6,1/6)$を同時に表す$U$と$h_1,h_2$を$1$組求めよ。
+\item (1) の$3$つを表すのに必要な最小の$d_{\mathrm h}$を求めよ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:02-C1}\Nan{C}（目安50分。道具：\cref{thm:02-pmi}、M1 第9章）\quad
+有限集合の組$(a,c)$について、正例の分布$P(a,c)$、その周辺分布$P_{\mathrm w}(a)$、正の分布$Q(c)$、$k>0$がある。組が与えられたとき正例である確率を$\sigma(s_{ac})=1/(1+e^{-s_{ac}})$とし、正例$1$つあたりの期待対数尤度$J(s)=\sum\{P(a,c)\log\sigma(s_{ac})+kP_{\mathrm w}(a)Q(c)\log\sigma(-s_{ac})\}$を考える。
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item 組$(a,c)$の正例$n_1$個、負例$n_0$個の尤度と対数尤度を書け。また、$P_{\mathrm w}(a)>0$、すべての$P(a,c)>0$のとき、$s_{ac}$が自由なら$J$の最大点がただ$1$つであることを示し、求めよ。
+\item $a,c\in\{1,2\}$、$P(1,1)=P(2,2)=2/5$、$P(1,2)=P(2,1)=1/10$、$Q$は$c$の周辺分布、$k=1$のとき、最大点の行列$S^*=(s^*_{ac})$を求めよ。
+\item (2) で$s_{ac}=u_av_c$（$u_a,v_c\in\R$）と制限すると、$J$の制限のない最大値に届かないことを示し、届くのに必要な$s_{ac}=u_a\transp v_c$の次元の最小値を答えよ。
+\item $P(a,c)=P_{\mathrm w}(a)Q(c)$のとき、$k$の値によって必要な次元はどうなるか。
+\item ある組で$P(a,c)=0$のとき、最大点はどうなるか。
+\end{enumerate}
+\end{enshu}

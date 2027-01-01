@@ -1,0 +1,461 @@
+\setcounter{chapter}{15}
+\chapter{メタアナリシスの発展}\label{ch:16}
+
+3つの試験をまとめて「有意」と出た。でも、まとめる試験が3つしかないとき、その5\%は本当に5\%か。
+
+まとめる推定値を$y_k$、研究内の分散を$\sigma_k^2$とし、既存参考書の「メタアナリシス」の変量効果モデル
+\begin{equation}\label{eq:16-model}
+y_k\sim\Normal(\mu,\sigma_k^2+\tau^2)\quad(k=1,\dots,K)\ \text{は独立}
+\end{equation}
+を使う。$\tau^2$をダーシモニアン・レアード法（DL）で推定し、正規分布で両側5\%の検定をすると、この章の数値実験の設定では、$K=3$で帰無仮説を誤って棄却する確率は約$0.12$だった（\cref{sec:16-sim}）。原因は、$\tau^2$の推定の不確かさを無視して、分散$1/\sum w_k$を既知のように使うことにある。この章は、まず小標本の区間の作り直し方を証明し、次に、割合$I^2$、0のある表、ネットワークメタアナリシス、出版バイアス、診断精度の統合で、手順が何を仮定し、どこで壊れるかを調べる。
+
+\begin{goalbox}
+\begin{enumerate}
+\item ハルトゥング・クナップの方法が、どの仮定のもとで正確な$t$分布になり、どこから近似になるかを説明できる。
+\item $I^2$が研究の精度に依存することを示し、0のある表で正規近似が使えない理由を尤度で説明できる。
+\item ネットワークメタアナリシスの最小2乗推定をグラフのラプラシアンで書き、差の分散が有効抵抗になることを証明できる。
+\item 出版バイアスの偏りを切断正規分布で計算し、バイアスがなくても漏斗プロットが非対称になりうる理由を述べられる。
+\item 診断精度の2変量モデルで、閾値の違いが負の相関を作ることを示し、順位づけの指標が何を隠すかを例で言える。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad 既存参考書の「メタアナリシス」（逆分散法、$Q$、$I^2$、DL、予測区間。計算例は繰り返さない）。第1分冊第4章（GLMM、条件つき尤度、ラプラス近似）、第2分冊第7章（潜在結果と識別）。M1第8章・第9章（正規直交基底、擬似逆行列）、PH2第5章（抵抗の回路網）。
+
+\needspace{12\baselineskip}
+\noindent\textbf{この章の記号}\par\nopagebreak
+{\footnotesize
+\begin{longtable}{@{}lL{0.74\linewidth}@{}}
+\toprule
+記号 & 意味\\
+\midrule\endhead
+$K$, $k$ & \emphx{研究の数}と番号（第13章の解析の回数ではない）\\
+$y_k$, $\sigma_k^2$, $\tau^2$ & 研究$k$の推定値、研究内の分散、研究間の分散\\
+$v_k$, $w_k$ & $y_k$の分散、重み\\
+$\hat\mu$, $\hat q$, $T$ & 重みつき平均、重みつき残差の平均平方、その$t$統計量。$T$は\cref{sec:16-nma}では治療の数\\
+$r_{Tk}$, $r_{Ck}$, $n_{Tk}$, $n_{Ck}$ & 試験治療群と対照群のイベント数と人数\\
+$\theta_k$, $\alpha_k$ & 研究$k$の対数オッズ比と対照群の対数オッズ。$\theta$は\cref{sec:16-pub}では真の効果\\
+$d_t$, $B$, $L$ & 治療$t$の相対的な効果、接続行列、重みつきラプラシアン\\
+$z$, $a$, $\pi$ & \cref{sec:16-pub}の有意の閾値、$z-\theta/\sigma$、有意でない結果が公表される確率\\
+$\mathrm{Se}_k$, $\mathrm{Sp}_k$ & 研究$k$の感度と特異度（\cref{sec:16-dta}）\\
+$\mathrm{TP}_k$, $\mathrm{FN}_k$, $\mathrm{TN}_k$, $\mathrm{FP}_k$ & 研究$k$の真陽性、偽陰性、真陰性、偽陽性の人数\\
+$\xi_k$, $\Sigma$, $\tau_1$, $\tau_2$, $\rho$ & $(\logit\mathrm{Se}_k,\logit\mathrm{Sp}_k)\transp$、その研究間の共分散行列、研究間の標準偏差と相関（\cref{sec:16-dta}。(K1)の$\xi$（任意の標準正規ベクトル）と\cref{thm:16-hksj}の証明の$\xi=Qz$、$\xi_j$は、この$\xi_k$とは別）\\
+$z_k$, $z_{\alpha/2}$ & \cref{thm:16-hksj}の証明の標準化した値と、標準正規の上側点（\cref{sec:16-pub}の$z$とは別）\\
+$c$ & \cref{sec:16-hksj}の定数と点、\cref{sec:16-exact}の補正値、\cref{sec:16-nma}の対比のベクトル、\cref{sec:16-dta}の閾値\\
+$s_k$, $s^2$ & 研究$k$のイベントの和と、$y_k$の不偏分散（\cref{thm:16-lap}の$s,t$は治療の番号）\\
+$\varphi$, $\Phi$ & 標準正規の密度と分布関数。$\expit x=e^x/(1+e^x)$\\
+\bottomrule
+\end{longtable}\addtocounter{table}{-1}}
+
+\noindent $\alpha$は、水準を表すとき以外は$\alpha_k$の意味で使う。
+
+\noindent\textbf{証明なしに使う事実}
+\begin{enumerate}[label=(K\arabic*),leftmargin=*]
+\item $\xi\sim\Normal_n(0,I)$と直交行列$Q$に対し$Q\xi\sim\Normal_n(0,I)$。$Z\sim\Normal(0,1)$と$\chi^2_\nu$に従う$W$が独立なら$Z/\sqrt{W/\nu}$は自由度$\nu$の$t$分布に従う。
+\item M1の系8.5（正規直交系の延長）、定理9.10・9.11（擬似逆行列と最小2乗解）。
+\item PH2の定理5.8（連結な回路網の解の存在と一意性）、命題5.10（有効コンダクタンス）、命題5.11（辺のコンダクタンスを増やしても有効コンダクタンスは減らない）。
+\end{enumerate}
+
+\begin{center}\small
+\begin{tabular}{@{}L{0.52\linewidth}L{0.42\linewidth}@{}}
+\toprule
+識別の仮定（データから確かめられないもの） & どこで効くか\\
+\midrule
+推移性（比較どうしで、効果を変える因子の分布が似る） & \cref{sec:16-nma}\\
+公表されるかどうかの仕組み & \cref{thm:16-pub}\\
+各研究内の無作為化と、欠けた研究がないこと & 全体\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{center}\small
+\begin{tabular}{@{}L{0.52\linewidth}L{0.42\linewidth}@{}}
+\toprule
+推定の仮定（モデルと正則条件） & どこで使うか\\
+\midrule
+$y_k$が独立な正規、重みが定数倍まで正しい & \cref{thm:16-hksj}\\
+二項・正規の階層モデル & \cref{sec:16-exact,sec:16-dta}\\
+辺の分散が既知、比較のグラフが連結 & \cref{thm:16-lap}\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{変量効果の小標本の推測}\label{sec:16-hksj}
+
+重み$w_k$で平均$\hat\mu=\sum w_ky_k/\sum w_k$を作る。$w_k=1/v_k$で$v_k$が分かっていれば$\hat\mu\sim\Normal(\mu,1/\sum w_k)$だが、実際には$\tau^2$を推定するので、この分散は楽観的になりうる。発想は、分散の大きさをデータの散らばりからもう一度推定することである。重みつきの平均平方
+\[
+\hat q=\frac{1}{K-1}\sum_{k=1}^Kw_k(y_k-\hat\mu)^2
+\]
+を使い、$\hat\mu$の標準誤差を$\sqrt{\hat q/\sum w_k}$とする。文献ではハルトゥング・クナップの方法、またはシディックとジョンクマンの名を加えてHKSJ法と呼ぶ\cite{hartung2001,sidik2002}。
+
+\begin{teiri}[HKSJの$t$分布]\label[teiri]{thm:16-hksj}
+$K\ge2$とし、次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $y_1,\dots,y_K$は独立で$y_k\sim\Normal(\mu,v_k)$。
+\item データを見る前に決まる正の重み$w_k$と未知の定数$c>0$があり、$v_k=c/w_k$。
+\end{enumerate}
+このとき$\hat\mu$と$\hat q$は独立で、$(K-1)\hat q/c\sim\chi^2_{K-1}$、
+\[
+T=\frac{\hat\mu-\mu}{\sqrt{\hat q/\sum w_k}}\sim t_{K-1}.
+\]
+したがって$\hat\mu\pm t_{K-1}(\alpha/2)\sqrt{\hat q/\sum w_k}$の被覆確率はちょうど$1-\alpha$である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$z_k=\sqrt{w_k/c}\,(y_k-\mu)$は、(H1)と(H2)より独立な標準正規で、$z=(z_1,\dots,z_K)\transp\sim\Normal_K(0,I)$。$u_k=\sqrt{w_k/\sum_jw_j}$とおくと$\norm u=1$である。(K2)の系8.5で$u$を正規直交基底に延長し、$u\transp$を第1行にもつ直交行列$Q$を作る。(H2)より$w_k$は定数だから$Q$も定数で、(K1)より$\xi=Qz\sim\Normal_K(0,I)$。まず$\xi_1=u\transp z=\sqrt{\sum w_k/c}\,(\hat\mu-\mu)$である。次に$y_k-\hat\mu=\sqrt{c/w_k}\,(z_k-u_k\xi_1)$だから、直交変換が長さを変えないことより
+\[
+(K-1)\hat q=c\sum_k(z_k-u_k\xi_1)^2=c\,(\norm z^2-\xi_1^2)=c\sum_{j=2}^K\xi_j^2.
+\]
+右辺は$\xi_1$と独立で、$\chi^2_{K-1}$の$c$倍である。$K\ge2$より$\hat q>0$（a.s.）で、$T=\xi_1/\sqrt{\sum_{j\ge2}\xi_j^2/(K-1)}$。(K1)より$t_{K-1}$に従う。どの量もデータ$y$の連続関数で、確率変数である。
+\end{proof}
+\noindent $T$は重みを定数倍しても変わらない（$\hat\mu$は不変で、$\hat q$と$\sum w_k$が同じ倍率を受ける）ので、(H2)では$c$を知る必要がない。一方、重みの\emph{比}が誤っていれば、結論は保証されない。
+
+\begin{hanrei}[重みの比だけが誤っている]\label[hanrei]{cex:16-weight}
+(H1)は満たし、$K=2$で$v_1=v_2=1$とする。重みを$(w_1,w_2)=(1,9)$とすると、(H2)だけが破れる。$e_k=y_k-\mu$とおくと$T=(e_1+9e_2)/(3\abs{e_1-e_2})$である。$U=(e_1+9e_2)/3$、$V=e_1-e_2$は2変量正規で、$\abs T=\abs{U/V}$。$U=mV+W$（$m=\Cov(U,V)/\Var V=-4/3$、$W$は$V$と独立）と分けると、$U/V=m+W/V$はコーシー分布（位置$-4/3$、尺度$\SD W/\SD V=5/3$）になる。付表より$t_1$の両側5\%点は$12.706$で、$\abs{U/V}>12.706$の確率は$0.084$である（\texttt{verify/check\_ch16.py}）。水準$0.05$は守られない。この例の誤りは重みの置き方だけである。
+\end{hanrei}
+
+\noindent $\tau^2$を推定して$w_k=1/(\sigma_k^2+\hat\tau^2)$を使うと、重みがデータに依存し、(H2)は一般には成り立たない。したがって、そのときのHKSJは\emph{近似}である。ただし、次の特別な場合は正確である。
+
+\begin{kei}[研究内分散がすべて等しい場合]\label[kei]{cor:16-equal}
+(H1)で$v_k=\sigma^2+\tau^2$（すべて同じ）とし、研究内分散を$\sigma^2$、$\hat\tau^2$を任意の非負の推定値（データに依存してよい）とする重み$1/(\sigma^2+\hat\tau^2)$を使う。このとき$T$は1標本の$t$統計量$(\bar y-\mu)/\sqrt{s^2/K}$に等しく、自由度$K-1$の$t$分布に従う（$s^2$は$y_k$の不偏分散）。\ \Shoumei
+\end{kei}
+\begin{proof}
+重みがすべて等しいので$\hat\mu=\bar y$、$\hat q=ws^2$、$\sum w_k=Kw$（$w$は共通の重み）で、$\hat q/\sum w_k=s^2/K$となる。重みが何であっても消えるので、\cref{thm:16-hksj}を$w_k=1$に当てた結果になる。
+\end{proof}
+
+\noindent\textbf{冒頭の問いの数値例}（人工データ）。$\sigma_k^2=0.04$の3研究で$y=(0.10,\,0.35,\,0.60)$とする。$\hat\mu=0.35$、$Q=(0.25^2+0+0.25^2)/0.04=3.125$、等分散ではDLは$\hat\tau^2=0.04\times(3.125-2)/2=0.0225$。重みは$1/0.0625$なので$1/\sum w=0.0625/3$、標準誤差$0.1443$で、正規近似の$z=2.42>1.96$となり「有意」と出る。HKSJでは$\hat q=0.125/0.0625/2=1$で標準誤差は同じだが、付表より$t_2(0.025)=4.303$、半幅$4.303\times0.1443=0.621$となり、区間$(-0.27,\,0.97)$は0を含む。\cref{cor:16-equal}より、この区間はモデル\eqref{eq:16-model}のもとで正確である。違うのは基準の値だけで、$\tau^2$を3研究から推定する不確かさを無視した分が、$1.96$と$4.303$の差に現れている。
+
+\subsection*{3つの方法は何が違うか}
+研究内分散がすべて$\sigma^2$なら、3つの方法を1つの式で比べられる。DLは$\hat\tau^2=\max(0,s^2-\sigma^2)$になるので$\sigma^2+\hat\tau^2=\max(\sigma^2,s^2)$である（$s^2$は$y_k$の不偏分散）。$\hat q=s^2/\max(\sigma^2,s^2)$、$\sum w_k=K/\max(\sigma^2,s^2)$を代入すれば次が分かる。
+
+\begin{meidai}[等分散の場合の3つの検定]\label[meidai]{prop:16-three}
+研究内分散がすべて$\sigma^2>0$（既知）で、DLの$\hat\tau^2$を使う両側検定$\mu=0$は、$z=z_{\alpha/2}$、$t=t_{K-1}(\alpha/2)$として次のとき棄却する。正規近似は$\sqrt K\abs{\bar y}>z\max(\sigma,s)$、HKSJは$\sqrt K\abs{\bar y}>ts$、$\max(1,\hat q)$の版は$\sqrt K\abs{\bar y}>t\max(\sigma,s)$。\ \Shoumei
+\end{meidai}
+\begin{proof}
+重みはすべて$1/\max(\sigma^2,s^2)$なので$\hat\mu=\bar y$、$1/\sum w_k=\max(\sigma^2,s^2)/K$で正規近似が出る。HKSJは\cref{cor:16-equal}の$T=\sqrt K\bar y/s$。変法は$\hat q/\sum w_k$の$\hat q$を$\max(1,\hat q)$にするので、$\max(\hat q,1)/\sum w_k=\max(s^2,\max(\sigma^2,s^2))/K=\max(\sigma^2,s^2)/K$になる。
+\end{proof}
+\noindent 正規近似は、散らばりが小さければ$\sigma$を下限にし、大きければ$s$を使うが、基準の値は$z$のままである。$s$が自由度$K-1$でばらつくことを無視した分だけ、棄却しやすい。$\mu=0$で$v=\sigma^2+\tau^2$とすると、$\sqrt K\bar y=\sqrt v\,Z$（$Z$は標準正規）と$s^2=vW/(K-1)$（$W\sim\chi^2_{K-1}$、独立）だから、正規近似の過誤は
+\[
+\E\Bigl[2\Bigl(1-\Phi\bigl(z\max(\sigma/\sqrt v,\sqrt{W/(K-1)})\bigr)\Bigr)\Bigr]
+\]
+である。$\sigma^2=\tau^2=0.05$では$K=3$で$0.095$、$K=10$で$0.073$になる（数値積分。\texttt{check\_ch16.py}）。研究内分散が不揃いだと、この閉じた式はなく、\cref{sec:16-sim}のように数値で調べる。$\tau^2>0$なのに$\hat\tau^2=0$と推定された試行では、$\max(\sigma,s)=\sigma<\sqrt v$となる。これが$\tau^2$の推定の不確かさが過誤になる仕組みの1つである。
+
+HKSJの区間がいつも広いわけではない。正規近似の区間（半幅$1.96/\sqrt{\sum w_k}$）より狭いのは$\hat q<(1.96/t_{K-1}(0.025))^2$のときで（$K=3$なら$\hat q<0.2075$）、$\hat q<1$でも$\hat q$がこの値より大きければ広いままである。例えば$y=(0.10,0.12,0.14)$なら$\hat\tau^2=0$、$\hat q=0.01$で、HKSJの半幅$0.050$は正規の半幅$0.226$より大幅に狭い。\cref{cor:16-equal}よりこの区間も正確だが、「偶然に推定値がそろった」ときに強い結論が出る点は、読み手に伝えるべきである。対策として$\hat q$を$\max(1,\hat q)$に置き換える変法を考える。(H1)(H2)のもとで、この変法の検定の第1種の過誤は$\alpha$以下である（$\max(1,\hat q)\ge\hat q$より$\abs{T^*}\le\abs T$が各標本で成り立ち、棄却域が包含されるから。\cref{thm:16-hksj}は重みの定数倍$c$が何でも成り立つ）。ただし正確さは失われ、\cref{sec:16-sim}のように小さい$K$では大幅に保守的になりうる。
+
+\begin{reidai}[研究内分散が不揃いな場合の計算]\label[reidai]{reidai:16-uneq}
+$y=(0.9,0.3,0.3)$、$\sigma_k^2=(0.04,0.04,0.16)$（人工データ）で、DLと正規近似の両側5\%検定と、HKSJの95\%信頼区間を比べよ。
+\end{reidai}
+\begin{kaitou}{reidai:16-uneq}
+固定効果の重みは$(25,25,6.25)$で和$56.25$、固定効果の平均は$(22.5+7.5+1.875)/56.25=0.5667$、$Q=25(0.333^2+0.267^2)+6.25\times0.267^2=5.00$。分母は$56.25-(625+625+39.06)/56.25=33.33$で、$\hat\tau^2=(5-2)/33.33=0.09$。重みは$(1/0.13,1/0.13,1/0.25)$で、$\sum w=19.38$、$\hat\mu=0.538$、DLの標準誤差は$1/\sqrt{19.38}=0.227$、$z=2.37>1.96$。HKSJは$\hat q=0.835$（1未満）、標準誤差$\sqrt{0.835}\times0.227=0.208$、付表より$t_2(0.025)=4.303$、半幅$0.893$で区間$(-0.36,\,1.43)$は0を含む。$\hat q<1$で標準誤差は小さくなったが、基準の値が大きいので区間はなお広い。重みがデータに依存するので、この区間は近似である。
+\end{kaitou}
+
+\subsection*{$I^2$は異質性の大きさではない}
+研究内分散がすべて$\sigma^2$のとき、観測のばらつきの分散$\tau^2+\sigma^2$のうち研究間の部分の割合は$\tau^2/(\tau^2+\sigma^2)$で、$I^2$はこれを推定する（既存参考書）。この量は$\sigma^2$にも依存する。
+
+\begin{meidai}[精度が上がると$I^2$は1に近づく]\label[meidai]{prop:16-i2}
+$\sigma_k=\sigma>0$、$\tau>0$を固定し、$K\ge2$とする。(a) $\sigma\downarrow0$で$\tau^2/(\tau^2+\sigma^2)\uparrow1$。(b) 同じ確率空間で$y_k=\mu+\tau\zeta_k+\sigma e_k$（$\zeta_k,e_k$は独立な標準正規）とすると、$\sigma\downarrow0$のとき$I^2=\max\{0,1-(K-1)/Q\}\to1$（a.s.）。ここで無限に大きくなるのは各研究の精度（人数）で、$K$は固定である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(a)は$\sigma^2$について狭義単調減少で、極限が1だから。(b) $\sigma^2Q=\sum(y_k-\bar y)^2\to\tau^2\sum(\zeta_k-\bar\zeta)^2$（各標本点で）。$\zeta_k$は連続分布で独立だから、a.s. で互いに異なり、$K\ge2$より右辺は正である。よって$Q\to\infty$。
+\end{proof}
+\noindent $\tau^2=0.04$でも、$\sigma^2=0.36$の小さい研究ばかりなら割合は$0.1$、$\sigma^2=0.004$の大きい研究なら$0.91$になる。$I^2$が大きいから「効果の違いが大きい」とは言えない。違いの大きさは$\tau$と、その尺度で意味のある差（予測区間）で述べる。逆に$\tau=0$でも（共通の$\sigma$で）$\Prob(I^2>0)=\Prob(\chi^2_{K-1}>K-1)$は正である。
+
+\section{正規近似を使わない解析}\label{sec:16-exact}
+
+研究$k$の2群で$r_{Ck}\sim\Bin(n_{Ck},\expit\alpha_k)$、$r_{Tk}\sim\Bin(n_{Tk},\expit(\alpha_k+\theta_k))$を独立とし、$\theta_k\sim\Normal(\mu,\tau^2)$とする。$\alpha_k$を研究ごとの定数（局外母数）にすると、尤度は
+\begin{equation}\label{eq:16-binom}
+L(\mu,\tau^2,\alpha)=\prod_{k=1}^K\int\Bin(r_{Ck};n_{Ck},\expit\alpha_k)\,\Bin(r_{Tk};n_{Tk},\expit(\alpha_k+\theta))\,\frac1\tau\varphi\Bigl(\frac{\theta-\mu}{\tau}\Bigr)\dd\theta
+\end{equation}
+である（$\tau>0$）。$\Bin(r;n,p)$は確率関数を表す。積分は閉じないので、ラプラス近似やガウス・エルミート求積で計算する。ラプラス近似の誤差は各研究の人数が大きくなるときに$O(1/n)$で（第1分冊第4章の定理4.9と命題4.8。条件はそこで確かめる必要がある）、稀なイベントや小さい研究では保証がない。また$\alpha_k$の数は$K$とともに増えるので、$K\to\infty$の最尤推定の一致性は自動的には出ない（第1分冊第4章の定理4.14は、各群1人の対で研究の数を増やすと、固定効果の局外母数をもつ最尤推定量が$2\beta$に収束する例である）。$\alpha_k$にも分布を置くか、次の条件つき尤度を使う。
+
+個人の応答で考えると、$\theta_k$と$\alpha_k$を与えたもとで各人は独立で、$\logit\Prob(Y=1)=\alpha_k+\theta_kx$（$x$は治療の指示）だから、第1分冊第4章の命題4.16の仮定が満たされる。和$s_k=r_{Tk}+r_{Ck}$を与えて同じ和の並びをまとめると、$\alpha_k$が消えて
+\begin{equation}\label{eq:16-hyp}
+\Prob(r_{Tk}=r\mid s_k,\theta_k)=\frac{\binom{n_{Tk}}{r}\binom{n_{Ck}}{s_k-r}e^{\theta_kr}}{\sum_{r'}\binom{n_{Tk}}{r'}\binom{n_{Ck}}{s_k-r'}e^{\theta_kr'}}
+\end{equation}
+（非心超幾何分布。和は$\max(0,s_k-n_{Ck})\le r'\le\min(n_{Tk},s_k)$）。注意が1つある。\eqref{eq:16-hyp}を$\Normal(\mu,\tau^2)$で積分した形（超幾何・正規の尤度\cite{stijnen2010}）は、\emph{$s_k$を与えたあとの$\theta_k$の分布がやはり$\Normal(\mu,\tau^2)$だとみなす近似}である。一般には$s_k$の分布が$\theta_k$に依存する。例えば各群10人、$\alpha=-2$、$\theta\sim\Normal(0,1)$で$s=2$を見ると、$\theta$の条件つき平均は$0$でなく$-0.27$である（数値積分）。$\tau^2=0$なら近似は入らず、\eqref{eq:16-hyp}がそのまま条件つき尤度になる（\cref{enshu:16-C2}）。
+
+\subsection*{0のある表と連続性の補正}
+正規近似は$y_k=\log\{r_{Tk}(n_{Ck}-r_{Ck})/((n_{Tk}-r_{Tk})r_{Ck})\}$と逆数の和の分散を使う。$r_{Tk}=0$では$y_k=-\infty$で、分散も定義できない。そこで全セルに$c$を足す「連続性の補正」が使われるが、値は$c$で動く。治療群$0/20$、対照群$4/20$では（人工データ、対数は付表の常用対数の$2.3026$倍）
+\begin{center}\small
+\begin{tabular}{@{}cccc@{}}
+\toprule
+$c$ & $y$ & $y$の分散 & $y/\text{標準誤差}$\\
+\midrule
+$0.5$ & $-2.41$ & $2.33$ & $-1.58$\\
+$0.1$ & $-3.94$ & $10.36$ & $-1.22$\\
+$0.01$ & $-6.22$ & $100.36$ & $-0.62$\\
+\bottomrule
+\end{tabular}
+\end{center}
+推定値も重み$1/\text{分散}$も$c$で大きく変わる。条件つき尤度\eqref{eq:16-hyp}には$c$は要らない。$s=4$で$r=0$の尤度は$\theta=0$で$4845/91390=0.053$、$\theta\to-\infty$で1に近づき、$\theta$について単調に下がる。この研究だけでは最尤推定量は$-\infty$で、この研究から分かるのは、対数オッズ比がどこまで大きくありうるか（上側の限界）だけである。
+
+\noindent\textbf{区間も補正なしで作れる。}この表では、$\theta=0,-1,-2$で$\Prob(r_T=0\mid s=4,\theta)$は$0.053$、$0.250$、$0.560$である（分母は$\sum_k\binom{20}{k}\binom{20}{4-k}e^{\theta k}$）。確率が$\theta$の減少関数なので、片側97.5\%の上側信頼限界は、観測値以下の確率がちょうど$0.025$になる$\theta$とすれば作れて、$0.35$（オッズ比$1.4$）になる（二分法。\texttt{check\_ch16.py}）。下側限界は$-\infty$である。イベント0は「効果が大きい証拠」でも「情報なし」でもなく、上側だけを限る情報である。多数の研究をまとめるときは、各研究の\eqref{eq:16-hyp}の積で$\mu$を推定する（上の混合の近似に注意）。
+
+\begin{meidai}[両群ともイベントが0の研究]\label[meidai]{prop:16-zero}
+$s_k=0$または$s_k=n_{Tk}+n_{Ck}$なら、\eqref{eq:16-hyp}の確率は$\theta_k$によらず1である。$\alpha_k$を定数の局外母数とする尤度でも、$r_{Tk}=r_{Ck}=0$の寄与は$\alpha_k\to-\infty$で上限1に近づき、その上限は$\theta_k$によらない。\ \Shoumei
+\end{meidai}
+\begin{proof}
+前半：和の範囲が1点だから。後半：寄与は$(1-\expit\alpha_k)^{n_{Ck}}(1-\expit(\alpha_k+\theta_k))^{n_{Tk}}\le1$で、各$\theta_k$で$\alpha_k\to-\infty$とすれば1に近づく。
+\end{proof}
+\noindent これに対し、補正では治療群$0/10$、対照群$0/30$の研究が$y=\log(61/21)$（オッズ比$2.9$）になる。イベントがないのに方向のある効果が現れる。$\alpha_k$に分布を置くモデルでは、$s=0$の研究も情報を持ちうる（仮定の力による）。何を仮定したかを報告する。
+
+\section{ネットワークメタアナリシス}\label{sec:16-nma}
+
+A対BとA対Cの試験はあるがB対Cの直接の試験が少ないとき、全部の比較を1つのモデルでまとめる。治療を$1,\dots,T$、基準治療を$\mathrm A$とし、治療$t$の相対的な効果を$d_t$（$d_{\mathrm A}=0$）と書く。治療$a,b$の差は$d_{ab}=d_b-d_a$で、
+\[
+d_{\mathrm{BC}}=d_{\mathrm{AC}}-d_{\mathrm{AB}}
+\]
+が\emphx{整合性}（consistency）である\cite{lu2004}。
+
+\subsection*{多群の試験の相関}
+研究内に3群以上あると、比較は対照群を共有し、独立でない。各治療に研究ごとの独立な変量効果$u_t$（平均0、分散$\tau^2/2$）を置くと、比較の変量効果$\delta_{ab}=u_b-u_a$の分散はどの組でも$\tau^2$で、整合性$\delta_{\mathrm{BC}}=\delta_{\mathrm{AC}}-\delta_{\mathrm{AB}}$は自動的に成り立ち、$\Cov(\delta_{\mathrm{AB}},\delta_{\mathrm{AC}})=\Var(u_{\mathrm A})=\tau^2/2$（相関$1/2$）である。これは便宜的な模型ではなく、次の意味で強制される。
+
+\begin{meidai}[相関$1/2$]\label[meidai]{prop:16-half}
+$\delta_{\mathrm{AB}},\delta_{\mathrm{AC}}$は2乗可積分で、$\delta_{\mathrm{BC}}=\delta_{\mathrm{AC}}-\delta_{\mathrm{AB}}$（a.s.）とし、3つの分散がすべて$\tau^2>0$なら、$\Cov(\delta_{\mathrm{AB}},\delta_{\mathrm{AC}})=\tau^2/2$。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$\tau^2=\Var(\delta_{\mathrm{AC}}-\delta_{\mathrm{AB}})=2\tau^2-2\Cov(\delta_{\mathrm{AB}},\delta_{\mathrm{AC}})$を解く。
+\end{proof}
+\noindent 「分散が共通」を外すと結論は崩れる。$u_{\mathrm A}$の分散が$a$、$u_{\mathrm B},u_{\mathrm C}$の分散が$b$なら、$\delta_{\mathrm{AB}}$と$\delta_{\mathrm{AC}}$の相関は$a/(a+b)$になる。標本誤差も対照群を共有するので相関する。多群の試験は比較ごとの研究に分けて数えず、ブロックの共分散行列を使う。
+
+\subsection*{最小2乗とラプラシアン}
+2群の研究だけの場合を考える。研究$e$が治療$a_e$と$b_e$を比べ、推定値$y_e$と分散$v_e$（変量効果があれば$\sigma_e^2+\tau^2$、$\tau^2$は既知）を持つとする。$m$研究で、\emphx{接続行列}$B\in\R^{m\times T}$の第$e$行は$b_e$の列が$1$、$a_e$の列が$-1$、ほかは$0$とし、$W=\operatorname{diag}(1/v_e)$、$L=B\transp WB$とする。$L$は、治療を節点、研究を辺とし、コンダクタンス$1/v_e$（\emph{抵抗}$v_e$）の回路網のラプラシアンである。同じ組の研究が複数あれば、並列の辺としてコンダクタンスを足す。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[nd/.style={circle,draw,thick,minimum size=7mm,inner sep=0pt},every node/.style={font=\small}]
+\node[nd] (a) at (0,0) {A}; \node[nd] (b) at (3,1.3) {B}; \node[nd] (c) at (3,-1.3) {C};
+\draw (a)--node[above left]{$y{=}0.2$, $v{=}0.04$}(b);
+\draw (a)--node[below left]{$y{=}0.7$, $v{=}0.09$}(c);
+\draw (b)--node[right]{$y{=}0.3$, $v{=}0.05$}(c);
+\node at (8.3,0.6) {直接：$v=0.04$};
+\node at (8.3,0) {C経由（直列）：$0.09+0.05=0.14$};
+\node at (8.3,-0.6) {並列：$1/R=1/0.04+1/0.14$};
+\end{tikzpicture}
+\caption{比較のグラフと回路網の対応。A対Bの分散$R=0.0311$は、直接の比較と、Cを経由する間接の比較の並列回路の抵抗である。}
+\label{fig:16-net}
+\end{figure}
+
+\noindent\textbf{行列の例。}\cref{fig:16-net}の3研究では、コンダクタンスはA--Bが$25$、A--Cが$100/9$、B--Cが$20$で、
+\[
+L=\begin{pmatrix}25+\tfrac{100}{9}&-25&-\tfrac{100}{9}\\-25&45&-20\\-\tfrac{100}{9}&-20&20+\tfrac{100}{9}\end{pmatrix},\qquad B\transp Wy=\begin{pmatrix}-5-\tfrac{70}{9}\\-1\\6+\tfrac{70}{9}\end{pmatrix}
+\]
+となる。行の和は0で、定数の方向は定まらない。$d_{\mathrm A}=0$と固定してBとCの行と列だけを解くと、行列式は$45\times(20+100/9)-400=1000$、解は$d_{\mathrm B}=0.244$、$d_{\mathrm C}=0.600$である。$d_{\mathrm B}$の分散は逆行列の対角成分$(20+100/9)/1000=0.0311$。定理は、基準の取り方によらない形でこれを述べる。
+
+\begin{teiri}[最小2乗推定と有効抵抗]\label[teiri]{thm:16-lap}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $y_1,\dots,y_m$は独立で$\E y_e=d_{b_e}-d_{a_e}$（整合性）、$\Var y_e=v_e>0$で既知。
+\item 比較のグラフ（治療が節点、研究が辺）は連結。
+\end{enumerate}
+このとき、$\sum_e(y_e-d_{b_e}+d_{a_e})^2/v_e$を最小にする$d$の全体は$L^+B\transp Wy+\R\mathbf 1$である。相異なる治療$s,t$の差の推定値$\hat d_{st}=c\transp L^+B\transp Wy$（$c=e_t-e_s$、$e_t$は第$t$単位ベクトル）は不偏で、分散は$c\transp L^+c$、これは$s,t$の間の有効抵抗$R_{\mathrm{eff}}(s,t)$に等しい。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$A=W^{1/2}B$、$b=W^{1/2}y$とおくと、目的関数は$\norm{Ad-b}^2$である。M1の定理9.11より、最小にする$d$の全体は$A^+b+\ker A$。$\ker A=\ker L$は、(H2)とPH2の定理5.8（連結なら$\ker L$は定数のみ）より$\R\mathbf 1$である。次に$A^+=L^+A\transp$を示す。$A=\sum_is_iu_iv_i\transp$（特異値分解、$s_i>0$）とすると$L=A\transp A=\sum s_i^2v_iv_i\transp$で、定理9.10の4条件から$L^+=\sum s_i^{-2}v_iv_i\transp$、よって$L^+A\transp=\sum s_i^{-1}v_iu_i\transp=A^+$。したがって最小解は$L^+B\transp Wy+\R\mathbf 1$。$c\transp\mathbf 1=0$なので$\hat d_{st}$は定数の選び方によらず$c\transp A^+b$である。(H1)より$\E b=Ad$、$\Cov b=I$。$A^+A$は$(\ker A)^\perp$への直交射影（定理9.10）で、$c\perp\mathbf 1$だから$\E\hat d_{st}=c\transp A^+Ad=c\transp d$。分散は$c\transp L^+A\transp AL^+c=c\transp L^+LL^+c=c\transp L^+c$（ムーア・ペンローズの条件2）。有効抵抗：$s$から単位電流を入れ$t$から取り出す。電流の和は0だから、PH2の定理5.8より$LV=e_s-e_t$の解は定数を除き1つで、$V=L^+(e_s-e_t)$（$e_s-e_t$は$L$の像にある）。電位差は$V_s-V_t=c\transp L^+c$。電位差が1のとき流れる電流が$G_{\mathrm{eff}}$（命題5.10）で、線形性から単位電流の電位差は$1/G_{\mathrm{eff}}=R_{\mathrm{eff}}$である。
+\end{proof}
+\noindent 2本の研究が直列（$s$--$a$--$t$しか道がない）なら分散は$v_1+v_2$（間接比較の分散は和）、並列なら$1/R=1/v_1+1/v_2$（直接と間接の統合）になる。命題5.11から、辺を増やす（研究を足す）とコンダクタンスは増え、分散は増えない。ただしこれは、整合性と$v_e$が正しい場合の話である。\cref{fig:16-net}のA対Bは、$\hat d_{\mathrm{AB}}=(25\times0.2+7.14\times0.4)/32.14=0.244$（間接の値は$0.7-0.3=0.4$）、分散$0.0311$になる。直接と間接の差$0.7-0.2-0.3=0.2$の分散は$0.04+0.09+0.05=0.18$で、$z=0.47$である。
+
+\noindent\textbf{仮定を外した例}：(H2)を外してグラフが2つに分かれると、別の成分の間の差は、成分ごとの定数を動かしても目的関数が変わらず、定まらない。\textbf{多群の試験}では(H1)の独立が破れる。ブロックの共分散$V$を使い、$A=V^{-1/2}B$、$L=B\transp V^{-1}B$とすれば、上の証明の式$c\transp L^+c$はそのまま成り立つ。3群で$y_{\mathrm{AB}},y_{\mathrm{AC}}$の分散が$v$、共分散が$v/2$なら、$L$は、B--Cの辺を含む三角形で、3辺のコンダクタンスがすべて$2/(3v)$の回路網と一致する。2つの独立な比較として数えると、B--Cの差の分散は$v+v=2v$になるが、正しくは$\Var(y_{\mathrm{AC}}-y_{\mathrm{AB}})=v+v-2\cdot v/2=v$で、分散が2倍に見積もられ、ほかの研究とまとめたときの重みも誤る。群の数が増えても同じことが言える。1つの試験で、群ごとの推定値が独立で分散$s_a^2>0$（標本誤差と群ごとの変量効果の和）を持ち、比較がその差であるとする。$w_a=1/s_a^2$、$S=\sum_aw_a$とおく。基準の群を$\mathrm A$とすると、比較$y_{\mathrm Ab}$（$b\ne\mathrm A$）の共分散行列は$V=\operatorname{diag}(s_b^2)+s_{\mathrm A}^2\mathbf 1\mathbf 1\transp$で、シャーマン・モリソンの公式から$V^{-1}=\operatorname{diag}(w_b)-w_{(\mathrm A)}w_{(\mathrm A)}\transp/S$となる（$w_{(\mathrm A)}$は$w_b$（$b\ne\mathrm A$）を並べた列ベクトル）。$L=B\transp V^{-1}B$は行の和が0だから、この試験の群の上で$\operatorname{diag}(w)-ww\transp/S$（$w$は全群の$w_a$）に等しい。つまり群$a$と$b$をコンダクタンス$w_aw_b/S>0$の辺で結んだ回路網である。上の3群の例は$s_a^2=v/2$、$w_a=2/v$で、$w_aw_b/S=2/(3v)$になる。独立な試験の$L$は足し合わせになるので、全体も非負のコンダクタンスの回路網である（グラフ理論による扱いは\cite{rucker2012}の主題）。
+
+\subsection*{整合性は推移性から出る。だがデータからは一部しか確かめられない}
+比較が違う集団で行われていると、整合性は成り立たないことがある。集団$P$（共変量$X$と潜在結果$Y(t)$の分布）に対して、差を$d_{ab}(P)=g(\E_PY(b))-g(\E_PY(a))$（$g$は平均の差なら恒等、対数オッズ比ならロジット）と定める。各研究で因果一致性、無作為化、両群への割り付け確率が正、可積分性が成り立てば、第2分冊の系7.10より各群の平均$\E[Y\mid\text{群}=t]$がその研究の集団$P_{ab}$の$\E_{P_{ab}}Y(t)$に等しく、$d_{ab}(P_{ab})$が識別できる。
+
+\begin{meidai}[推移性]\label[meidai]{prop:16-trans}
+必要な$\E_PY(t)$が有限で$g$の定義域に入る（ロジットなら$(0,1)$）なら、(a) \emph{同じ}集団$P$では$d_{bc}(P)=d_{ac}(P)-d_{ab}(P)$が恒等的に成り立つ。(b) $P_{ab}=P_{ac}=P_{bc}$なら、データが推定する量は整合する。(c) $g$が恒等で、どの集団$P$でも$\E_P[Y(b)-Y(a)\mid X]$が$X$にも集団にもよらない同じ定数$\delta_{ab}$なら、$X$の分布が違っても$d_{ab}$は同じで、整合する。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(a) 右辺の$g(\E_PY(a))$が打ち消し合う。(b)は(a)から。(c) 繰り返し期待値より$d_{ab}(P)=\E_P\delta_{ab}=\delta_{ab}$。(a)を1つの集団で使うと、定数の間にも$\delta_{bc}=\delta_{ac}-\delta_{ab}$が成り立つ。
+\end{proof}
+\noindent 条件(c)を外すと崩れる。$X\in\{0,1\}$（例えば重症か）で$\delta_{\mathrm{AB}}(x)=1+x$、$\delta_{\mathrm{AC}}(x)=2+3x$とする。A対Bの試験は$\Prob(X=1)=0.2$、A対Cの試験は$0.8$なら、間接推定$d_{\mathrm{AC}}-d_{\mathrm{AB}}=4.4-1.2=3.2$は、どちらの集団の真のB対C（$1.4$と$2.6$）とも違う。効果を変える因子$X$の分布がそろうこと（\emphx{推移性}）が、間接比較の根拠である。$g$がロジットのときは、条件つきの対数オッズ比が一定でも足りない。$\logit\Prob(Y=1\mid t,X)=\alpha_t+3X$、$\alpha_{\mathrm A}=-2$、$\alpha_{\mathrm B}=-1$では、周辺の対数オッズ比は$\Prob(X=1)=0$で$1$、$0.5$で$0.60$である（非併合性。第1分冊第4章の定理4.5）。予後因子の分布もそろえる必要がある。
+
+\begin{meidai}[閉路がなければ整合性は検証できない]\label[meidai]{prop:16-tree}
+各研究は2群とする。直接比較した組を辺とするグラフが連結で閉路を持たない（木）なら、辺ごとの任意の値$\delta_{ab}$に対して$d_b-d_a=\delta_{ab}$を満たす$d$がある。閉路があるときは、連結なグラフの辺の数を$E$として、独立な制約が$E-(T-1)$個ある。\ \Shoumei
+\end{meidai}
+\begin{proof}
+木では基準の節点から各節点への道がただ1つなので、道に沿って$\delta$を（向きに合わせて符号を付けて）足して$d$を定める。一般には$d\mapsto Bd$の核は定数（連結）なので、像の次元は$T-1$で、辺の値の空間の次元$E$との差が制約の数である。
+\end{proof}
+\noindent 閉路のない部分の辺（取り除くとグラフが分かれる辺）には、直接と間接を比べる相手がなく、その整合性はデータでは否定できない。また、1つの多群の試験の中の比較だけでできた閉路は、整合性の検査にならない。例えばA、B、Cの3群試験が1つだけだと、グラフは三角形で$E-(T-1)=1$だが、研究内で$y_{\mathrm{BC}}=y_{\mathrm{AC}}-y_{\mathrm{AB}}$が恒等的に成り立つので、データで確かめられる制約は0個である。別々の試験の比較をつないだ閉路では、向きをそろえて足した比較の和は、整合性があれば期待値が0で、独立な試験の間でずれうる。ただし、閉路の治療をすべて含む同じ群構成の試験どうしの間のずれは、同じ比較を推定する試験どうしの違い（異質性）であり、群構成（デザイン）の違う試験の間の食い違いである不整合とは区別される。この区別（デザインと治療の交互作用の考え方）はこの章では扱わない。閉路の検査に通っても、推移性が成り立つとは言えない（ずれが打ち消し合う場合や、対象集団の違いが小さく見える場合がある）。
+
+\subsection*{順位づけ}
+治療の順位を示す指標に、順位の確率の累積平均SUCRAがある\cite{salanti2011}。$d_t$を確率変数（例えば事後分布）とし、大きいほど良いとし、同順位の確率は0とする。$\mathrm{SUCRA}_t=\frac1{T-1}\sum_{r=1}^{T-1}\Prob(\text{順位}_t\le r)$と定める。
+
+\begin{meidai}[SUCRAは対の比較の平均]\label[meidai]{prop:16-sucra}
+$\mathrm{SUCRA}_t=\frac1{T-1}\sum_{s\ne t}\Prob(d_t>d_s)$。\ \Shoumei
+\end{meidai}
+\begin{proof}
+順位は$1+\#\{s\ne t:d_s>d_t\}$である。$\sum_{r=1}^{T-1}\ind\{\text{順位}\le r\}=T-\text{順位}=\#\{s\ne t:d_t>d_s\}$。期待値をとる。
+\end{proof}
+\noindent したがってSUCRAは対の勝つ確率だけで決まり、差の大きさを持たない。独立な正規の事後分布で、平均$(0,0.01,0.02)$・標準偏差$0.001$の場合と、平均$(0,1,2)$・標準偏差$0.1$の場合は、どちらもSUCRAは小数3桁で$(0,0.5,1)$になる（差は100倍違う）。不確かさも隠れる。平均$(0,0.1,-0.2)$・標準偏差$(0.05,0.05,2)$ではSUCRAは$(0.31,0.74,0.45)$だが、「最良である確率」は$(0.04,0.52,0.44)$で、情報の少ない治療3が高く出る（\texttt{check\_ch16.py}の模擬計算）。順位は差の推定値と区間と併せて読む。
+
+\section{出版バイアス}\label{sec:16-pub}
+
+有意な結果ほど公表されるなら、公表された研究だけを集めた平均は偏る。1研究で考える。
+
+\begin{teiri}[公表された推定値の平均]\label[teiri]{thm:16-pub}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $Y\sim\Normal(\theta,\sigma^2)$、$\sigma>0$。
+\item $Y/\sigma>z$なら必ず公表し、そうでなければ$Y$によらない確率$\pi\in[0,1]$で公表する。
+\end{enumerate}
+このとき$a=z-\theta/\sigma$として
+\[
+\E[Y\mid\text{公表}]=\theta+\frac{(1-\pi)\,\sigma\,\varphi(a)}{\pi+(1-\pi)\{1-\Phi(a)\}}.
+\]
+$\pi=0$で$z\ge0$なら、偏り$\sigma\varphi(a)/(1-\Phi(a))$は正で、$\sigma$について狭義に増える。\ \Shoumei
+\end{teiri}
+\begin{proof}
+公表の確率は$h(y)=\pi+(1-\pi)\ind\{y>\sigma z\}$で、$\E[Y\mid\text{公表}]=\E[Yh(Y)]/\E[h(Y)]$である。$Y=\theta+\sigma X$とすると$\{y>\sigma z\}=\{X>a\}$で、$\E[h]=\pi+(1-\pi)(1-\Phi(a))$（$\Phi(a)<1$より正）。$x\varphi(x)=-\varphi'(x)$より$\int_a^\infty x\varphi=\varphi(a)$なので、$\E[Yh]=\theta\E[h]+(1-\pi)\sigma\varphi(a)$。
+
+単調性。$\lambda(a)=\varphi(a)/(1-\Phi(a))$とする。$\lambda'=\lambda(\lambda-a)$で、$a>0$では$1-\Phi(a)<\int_a^\infty(x/a)\varphi=\varphi(a)/a$より$\lambda>a$（$a\le0$では$\lambda>0\ge a$）。また$g(a)=1-\Phi(a)-a\varphi(a)/(1+a^2)$は$g'(a)=-2\varphi(a)/(1+a^2)^2<0$で$a\to\infty$で$0$だから$g>0$、すなわち$a>0$で$\lambda<a+1/a$。$\frac{\dd a}{\dd\sigma}=\theta/\sigma^2$と$\theta/\sigma=z-a$から
+\[
+\frac{\dd}{\dd\sigma}\{\sigma\lambda(a)\}=\lambda+\lambda'\theta/\sigma=\lambda\{1+(\lambda-a)(z-a)\}.
+\]
+$a\le z$（$\theta\ge0$）なら波括弧は1以上。$a>z\ge0$（$\theta<0$）なら$0<\lambda-a<1/a$と$0<a-z\le a$より$(\lambda-a)(a-z)<1$で、波括弧は正。
+\end{proof}
+\noindent $\theta=0$、$z=1.96$、$\pi=0$、$\sigma=0.2$なら、付表より$\varphi(1.96)=e^{-1.92}/\sqrt{2\pi}\approx0.0585$で$\E[Y\mid\text{公表}]=0.2\times0.0585/0.025=0.47$。効果がなくても大きな効果が並ぶ。$\theta=0.2$では$\sigma=0.2$で$0.50$、$\sigma=0.05$で$0.20$である。小さい研究ほど偏るので、横軸に推定値、縦軸に精度をとる\emphx{漏斗プロット}は非対称になる（\cref{fig:16-pub}）。$\pi=1$（選択なし）なら偏りはない。$\pi>0$での単調性は主張しない。(H2)の「片側」は効いている。両側で有意（$\abs Y/\sigma>z$）なら公表する仕組みに換えると、$\theta=0$では正負が対称に残って偏りは0になり、「偏りは正」は成り立たない（推定値の絶対値が大きく出る偏りは残る）。
+
+\noindent\textbf{有意でない結果も一部出るとき。}$\theta=0$、$\sigma=0.2$で$\pi=0.2$（有意でない研究の2割が公表される）なら、偏りは$0.8\times0.2\times0.0585/(0.2+0.8\times0.025)=0.043$で、$\pi=0$の$0.47$より大幅に小さい。偏りの大きさは「公表されなかった研究がどれだけあるか」で決まり、公表された研究だけからは$\pi$を推定する根拠が別に要る。また、この偏りは研究の数$K$を増やしても消えない。独立な公表研究の平均は、大数の法則で$\E[Y\mid\text{公表}]$に収束し、$\theta$には収束しない。信頼区間が狭くなるぶん、誤った値を確信を持って示すことになる（ここで無限に大きくなるのは研究の数で、各研究の$\sigma$は固定している）。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.62\linewidth,height=4.6cm,xlabel={研究の標準誤差$\sigma$},ylabel={公表された平均},ymin=0,ymax=0.75,xmin=0,xmax=0.31,scaled x ticks=false,x tick label style={/pgf/number format/fixed},tick label style={font=\scriptsize},label style={font=\small},legend pos=north west,legend style={font=\scriptsize}]
+\addplot[thick,bkblue] coordinates {(0.02,0.047) (0.05,0.117) (0.08,0.187) (0.10,0.234) (0.13,0.304) (0.16,0.374) (0.20,0.468) (0.25,0.584) (0.30,0.701)};
+\addplot[thick,bkred,dashed] coordinates {(0.02,0.200) (0.05,0.203) (0.08,0.239) (0.10,0.277) (0.13,0.341) (0.16,0.408) (0.20,0.499) (0.25,0.614) (0.30,0.729)};
+\addlegendentry{$\theta=0$}
+\addlegendentry{$\theta=0.2$}
+\end{axis}
+\end{tikzpicture}
+\caption{$z=1.96$、$\pi=0$のときの公表された推定値の平均（\cref{thm:16-pub}の式）。右（小さい研究）ほど偏りが大きい。}
+\label{fig:16-pub}
+\end{figure}
+
+\subsection*{バイアスがなくても非対称になる}
+対数オッズ比では、$y$と標準誤差が同じ4つのセルから作られるので、独立でない。各群$20$人、$p_T=0.1$、$p_C=0.2$（真の対数オッズ比$-0.81$）で、全セルに$0.5$を足し、選択なしで全ての表を数え上げると、$\E y=-0.79$、$y$と標準誤差の相関は$-0.48$、標準誤差が1を超える研究（確率$0.33$）の$y$の平均は$-1.17$、1以下の研究は$-0.60$である（\texttt{check\_ch16.py}。$p_T=p_C$で群が同じ大きさなら、対称性から相関は0になる）。漏斗の非対称や回帰による検定\cite{egger1997}は、出版バイアスの証拠と同じではない。対数オッズ比については、標準誤差の代わりに総人数に基づく回帰検定が提案されている\cite{peters2006}（その性質は、この章では確かめていない）。非対称には、小さい研究で対象や介入が違う（異質性）という別の原因もある。
+
+\noindent 相関の出方を1研究の表で見る。$r_C=4$（20人中）を固定し、$r_T$だけを変えると、$r_T=0,2,4$で$y=-2.41,\,-0.70,\,0$、標準誤差は$1.53,\,0.86,\,0.75$である。治療群のイベントが少ない表ほど$y$が小さく（治療が良く見え）、同時に標準誤差が大きい。これは出版の仕組みとは無関係な、同じ4つのセルから作ることによる関連である。
+
+\section{診断精度の2変量モデル}\label{sec:16-dta}
+
+診断検査の研究$k$は、病気あり$n_{1k}$人の真陽性$\mathrm{TP}_k$と、なし$n_{0k}$人の真陰性$\mathrm{TN}_k$を報告する。感度と特異度を別々に統合すると、相関を捨てる。そこで研究ごとの$\xi_k=(\logit\mathrm{Se}_k,\logit\mathrm{Sp}_k)\transp\sim\Normal_2(\mu,\Sigma)$、$\Sigma=\begin{pmatrix}\tau_1^2&\rho\tau_1\tau_2\\\rho\tau_1\tau_2&\tau_2^2\end{pmatrix}$とし、$(\mathrm{Se}_k,\mathrm{Sp}_k)$を与えて$\mathrm{TP}_k\sim\Bin(n_{1k},\mathrm{Se}_k)$、$\mathrm{TN}_k\sim\Bin(n_{0k},\mathrm{Sp}_k)$を独立とする。独立なのは、2つが別々の人の集まりだからである。尤度は各研究で2次元の積分$\int\Bin(\mathrm{TP}_k;n_{1k},\expit\xi_1)\Bin(\mathrm{TN}_k;n_{0k},\expit\xi_2)\varphi_2(\xi;\mu,\Sigma)\dd\xi$の積で表される\cite{chu_cole2006}。正規近似版は
+\[
+\hat\xi_k=(\logit(\mathrm{TP}_k/n_{1k}),\logit(\mathrm{TN}_k/n_{0k}))\transp\mid\xi_k\approx\Normal(\xi_k,S_k),\quad S_k=\operatorname{diag}\Bigl(\tfrac1{\mathrm{TP}_k}+\tfrac1{\mathrm{FN}_k},\tfrac1{\mathrm{TN}_k}+\tfrac1{\mathrm{FP}_k}\Bigr)
+\]
+として（$\mathrm{FN}_k=n_{1k}-\mathrm{TP}_k$、$\mathrm{FP}_k=n_{0k}-\mathrm{TN}_k$）、周辺を$\hat\xi_k\sim\Normal(\mu,\Sigma+S_k)$とする（$\xi_k$と誤差が独立な正規の和）\cite{reitsma2005}。$\Sigma+S_k$の非対角成分は、研究間の共分散$\rho\tau_1\tau_2$だけである。4つの人数のどれかが0だと$\hat\xi_k$と$S_k$は定義できないので、そのときは二項の尤度を使う。比率の尺度では近似なしに次が言える。
+
+\begin{meidai}[比率の共分散]\label[meidai]{prop:16-cov}
+$\mathrm{TP}/n_1$と$\mathrm{TN}/n_0$（$n_1,n_0$は固定）は、上の条件つきの独立のもとで$\Cov(\mathrm{TP}/n_1,\mathrm{TN}/n_0)=\Cov(\mathrm{Se},\mathrm{Sp})$を満たす。\ \Shoumei
+\end{meidai}
+\begin{proof}
+有界な確率変数なので全共分散の公式が使える。条件つき期待値は$\mathrm{Se},\mathrm{Sp}$で、条件つき共分散は独立より0である。
+\end{proof}
+
+\noindent\textbf{要約点と要約曲線は別の量。}$\mu$は感度と特異度の「平均の点」（ロジット尺度）である。閾値が違う研究を1本の曲線で表すなら、$\xi_1\mid\xi_2$の回帰
+\[
+\E[\xi_1\mid\xi_2]=\mu_1+\rho\,\frac{\tau_1}{\tau_2}(\xi_2-\mu_2)
+\]
+か、$\xi_2\mid\xi_1$の回帰（横軸$\xi_2$、縦軸$\xi_1$の図では傾き$\tau_1/(\rho\tau_2)$）のように、複数の線が引ける（2変量正規の条件つき平均）。$\tau_1=1$、$\tau_2=0.8$、$\rho=-0.6$なら傾きは$-0.75$と$-2.08$で、大きく違う。$\abs\rho<1$のかぎり2本は一致せず、どちらを「曲線」と呼ぶかはモデルの外の約束である。
+
+研究ごとに\emph{陽性の閾値}が違うと、感度と特異度は逆に動く。
+
+\begin{meidai}[閾値の違いは負の相関を作る]\label[meidai]{prop:16-thr}
+$C$は確率変数で定数でないとする。$f$は狭義単調減少、$g$は狭義単調増加で、$\E f(C)^2,\E g(C)^2<\infty$なら、$\Cov(f(C),g(C))<0$。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$C'$を$C$の独立なコピーとすると$2\Cov=\E[\{f(C)-f(C')\}\{g(C)-g(C')\}]$。$C\ne C'$なら中の積は負、$C=C'$なら0で、$C$が定数でないので$\Prob(C\ne C')>0$。
+\end{proof}
+\noindent 検査の値が病気なしで$\Normal(0,1)$、ありで$\Normal(\Delta,1)$、閾値$c$を超えれば陽性とすると、$\mathrm{Se}=\Phi(\Delta-c)$、$\mathrm{Sp}=\Phi(c)$である。$\Delta=2$が研究間で共通で$c$が$0.5$か$1.5$（確率半々）なら$\Cov(\mathrm{Se},\mathrm{Sp})=-0.0146$となる（\cref{fig:16-thr}）。条件「$\Delta$が共通」を外すと符号は決まらない。例えば$\Delta\in\{1,3\}$、$c=\Delta/2$なら$\mathrm{Se}=\mathrm{Sp}$で正の相関になる（検査の性能の違い）。負の$\rho$は閾値の違いと矛盾しないが、その証明にはならない。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[xscale=1.35,yscale=2.4]
+\draw[->] (-2.8,0)--(5,0) node[right]{検査値};
+\draw[thick,bkblue,domain=-2.8:3,samples=50] plot (\x,{exp(-\x*\x/2)});
+\draw[thick,bkred,domain=-1:5,samples=50] plot (\x,{exp(-(\x-2)*(\x-2)/2)});
+\draw[dashed] (0.5,0)--(0.5,1.1) node[above]{$c=0.5$};
+\draw[dashed] (1.5,0)--(1.5,1.1) node[above]{$c=1.5$};
+\node[bkblue] at (-1.7,0.7) {病気なし}; \node[bkred] at (3.7,0.7) {病気あり};
+\end{tikzpicture}
+\caption{閾値$c$を右へ動かすと、病気ありの陽性（感度）は減り、病気なしの陰性（特異度）は増える。}
+\label{fig:16-thr}
+\end{figure}
+
+\section{数値実験}\label{sec:16-sim}
+
+冒頭の問いを確かめる（\texttt{verify/sim\_ch16.py}。条件と合否の基準は実行の前に書いた）。$\mu=0$、$\tau^2=0.05$、$\sigma_k^2$は反復ごとに中央値$0.05$・対数の標準偏差$0.8$の対数正規分布から引き、解析では既知とする。$K=3,5,10$、各40万回、シード20271601。合否を付けたのは、正しい重み（真の$\tau^2$）のHKSJが$0.05$であること（\cref{thm:16-hksj}。$\sigma_k^2$を与えた条件つきで成り立つ）だけで、$\abs{\hat p-0.05}\le z\,\SE$（$z$は3比較のボンフェローニ）とした。3つとも合格し、非有限の値は0件だった。
+\begin{table}[htbp]
+\centering\small
+\caption{両側5\%検定の第1種の過誤の推定値（括弧内はモンテカルロ標準誤差）}\label{tab:16-sim}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+方法 & $K=3$ & $K=5$ & $K=10$\\
+\midrule
+DLと正規分布 & $0.119$ (0.0005) & $0.104$ (0.0005) & $0.086$ (0.0004)\\
+HKSJ（DLの重み） & $0.062$ (0.0004) & $0.065$ (0.0004) & $0.062$ (0.0004)\\
+HKSJで$\max(1,\hat q)$ & $0.005$ (0.0001) & $0.033$ (0.0003) & $0.051$ (0.0003)\\
+HKSJ（真の$\tau^2$。定理） & $0.050$ (0.0003) & $0.050$ (0.0003) & $0.050$ (0.0003)\\
+\midrule
+$\hat\tau^2_{\mathrm{DL}}=0$の割合 & $0.39$ & $0.25$ & $0.11$\\
+$\hat q<1$の割合 & $0.71$ & $0.62$ & $0.54$\\
+\bottomrule
+\end{tabular}
+\end{table}
+\noindent DLの正規検定は、$K=3,5$で名目の2倍を超え、$K=10$でも$0.086$と名目を大きく超える。DLの重みのHKSJは$0.06$強で、研究内分散が不揃いの場合、正確でない（\cref{cor:16-equal}の条件外）。$\max(1,\hat q)$は$K=3$で過度に保守的になる。$K=10$の$0.051$は定理の保証（真の重みなら$\alpha$以下）の外（推定した重み）の値である。予想（DL正規は3つの$K$で$0.05$超、HKSJはそれより$0.05$に近い）はそのとおりだった。失敗条件は非有限の値で、0件だった。結果は、この分散の分布と$\tau^2$の設定のもとのもので、一般の大きさではない。
+
+\section{使えない場面}\label{sec:16-limits}
+\begin{enumerate}
+\item \textbf{研究内の分散を既知とできない。}小さい研究や稀なイベントでは$\sigma_k^2$も推定値で、\cref{thm:16-hksj}の(H1)(H2)は近似になる。二項の尤度（\cref{sec:16-exact}）を使う。
+\item \textbf{$K$が非常に小さい。}HKSJは区間を広くするが、$\tau^2$の情報は増えない。$K=2$では$t_1(0.025)=12.7$で、ほとんど何も言えないことがある。
+\item \textbf{研究内分散が極端に不揃いで$\tau^2$を推定する。}HKSJの過誤の保証はない。
+\item \textbf{推移性が疑わしいネットワーク。}閉路がなければ検査もできない（\cref{prop:16-tree}）。閉路があっても、1つの多群の試験の中の比較だけでできたものは検査にならない。
+\item \textbf{漏斗の非対称だけから出版バイアスを結論する。}尺度の性質と異質性が同じ形を作る。出版の仕組みを仮定しない補正はない。
+\item \textbf{順位だけを意思決定に使う。}差の大きさ、不確かさ、害の評価が要る。
+\item \textbf{個人データが必要な問い（効果修飾）。}集計値だけのメタ回帰は、研究の間の関連を見ているだけで、個人の効果修飾ではない。
+\end{enumerate}
+
+\begin{summarybox}
+\begin{itemize}
+\item HKSJは、$y_k$が独立な正規で、重みが分散の逆数の定数倍のとき、正確な$t_{K-1}$になる。$\tau^2$を推定すると一般には近似（研究内分散がすべて等しいときは正確）。$\hat q<(1.96/t_{K-1}(0.025))^2$なら正規近似より狭い。
+\item $I^2$は研究の精度に依存する割合で、研究内分散が共通なら、$\tau>0$を固定して精度を上げると1に近づく。
+\item 0のある表の正規近似は補正値に敏感。条件つき尤度は$\alpha_k$を消すが、$\theta_k$を混合する形は近似である。
+\item ネットワークの最小2乗推定は回路網の解で、差の分散は有効抵抗（2群の独立な研究、整合性、辺の分散が既知、グラフが連結）。整合性の根拠は推移性で、閉路がなければ検査できない。1つの多群の試験の中の比較だけでできた閉路も検査にならない。
+\item 片側で有意な結果だけが公表されると偏りは正で、$z\ge0$なら標準誤差が大きいほど大きい。対数オッズ比は選択がなくても漏斗が非対称になりうる。
+\item 閾値の違いは感度と特異度の負の相関を作る（性能が共通のとき）。SUCRAは差の大きさと不確かさを持たない。
+\end{itemize}
+訳語：変量効果（random effects）、ネットワークメタアナリシス（network meta-analysis）、整合性（consistency）、推移性（transitivity）、出版バイアス（publication bias）、漏斗プロット（funnel plot）、条件つき尤度（conditional likelihood）、有効抵抗（effective resistance）。
+\end{summarybox}
+
+\noindent 次の章（第17章）は臨床予測モデルを扱う。この章が「複数の研究をまとめる」問題だったのに対し、次は1人の患者のリスクを予測し、その予測の良し悪しを測る問題である。
+
+\section{演習}\label{sec:16-ex}
+
+\begin{enshu}\label[enshu]{enshu:16-A1}\Nan{A}（目安8分。道具：\cref{cor:16-equal}）\quad
+3研究の推定値が$y=(0.2,0.4,0.9)$、研究内分散がすべて$0.09$とする。DL推定量$\hat\tau^2$、平均$\hat\mu$、正規近似の両側5\%検定の結果と、HKSJの95\%信頼区間を求めよ。
+\end{enshu}
+\begin{enshu}\label[enshu]{enshu:16-A2}\Nan{A}（目安5分）\quad
+$\tau^2=0.02$が同じ2つのメタアナリシスで、研究内分散がそれぞれ$0.08$、$0.005$である。$\tau^2/(\tau^2+\sigma^2)$を求め、どちらの方が効果のばらつきが大きいか答えよ。
+\end{enshu}
+\begin{enshu}\label[enshu]{enshu:16-A3}\Nan{A}（目安10分。道具：\cref{thm:16-lap}）\quad
+独立な推定値が、A対Bで$0.30$（分散$0.02$）、B対Cで$0.20$（分散$0.03$）、A対Cで$0.80$（分散$0.05$）である。(a) A対Cの間接推定と分散。(b) 全部をまとめたA対Cの推定値と分散。(c) 直接と間接の差とその分散。
+\end{enshu}
+\begin{enshu}\label[enshu]{enshu:16-A4}\Nan{A}（目安8分。道具：\cref{thm:16-pub}）\quad
+真の効果$\theta=0$、$\sigma=0.3$の研究が、$Y/\sigma$が標準正規分布の上側$2.5$\%点を超えるときだけ公表される。公表された推定値の平均を付表の値で求めよ。
+\end{enshu}
+\begin{enshu}\label[enshu]{enshu:16-B1}\Nan{B}（目安20分。道具：DL推定量）\quad
+研究内分散がすべて等しく$\hat\tau^2_{\mathrm{DL}}>0$なら$\hat q=1$となることを示せ。また、分散$(0.01,0.04,0.25)$、$y=(0,0.5,1.4)$で$\hat q$がどうなるかを計算して、この性質が一般には成り立たないことを確かめよ。
+\end{enshu}
+\begin{enshu}\label[enshu]{enshu:16-B2}\Nan{B}（目安20分。道具：\cref{thm:16-hksj}）\quad
+$K=2$、$\tau^2=0$（既知）、研究内分散$\sigma_1^2,\sigma_2^2$が既知のとき、重み$1/\sigma_k^2$の$\hat q$を$y_1-y_2$で表し、帰無仮説$\mu$のもとで$\hat q$の分布を求めよ。正規近似の区間よりHKSJの区間が狭くなる確率を付表で求めよ。
+\end{enshu}
+\begin{enshu}\label[enshu]{enshu:16-B3}\Nan{B}（目安25分。道具：\cref{prop:16-tree,thm:16-lap}）\quad
+治療A、B、C、Dで、A--B、A--C、A--Dの比較がある（各研究は2群とする）。(a) 整合性はデータで検証できるか。(b) B--Cの比較が加わると、独立な制約は何個か。(c) 4辺の研究がすべて分散$1$のとき、A--B、A--D、B--Dの差の分散を求めよ。
+\end{enshu}
+\begin{enshu}\label[enshu]{enshu:16-B4}\Nan{B}（目安25分。道具：\cref{prop:16-thr}）\quad
+検査値は、病気なしでは位置$0$、ありでは位置$a$の標準ロジスティック分布（分散$\pi^2/3$。分布関数$\expit(x-\text{位置})$）に従い、閾値$c$を超えれば陽性とする。閾値$c$の感度と特異度を求め、$\logit\mathrm{Se}+\logit\mathrm{Sp}$が$c$によらないことを示せ。$a$が研究間で共通で$c$が確率変数（分散有限、定数でない）なら$(\logit\mathrm{Se},\logit\mathrm{Sp})$の相関はいくらか。$a$も研究で変わるとき、共分散が正になる条件を$\Cov(a,c)$と$\Var(c)$で述べよ（$a,c$は2乗可積分）。
+\end{enshu}
+\begin{enshu}\label[enshu]{enshu:16-C1}\Nan{C}（目安60分。道具：\cref{cex:16-weight}の形）\quad
+$K=2$、$y_k\sim\Normal(0,1)$（独立）とし、重みを$(1,r)$（$r>0$）とする。$\mu=0$のHKSJの統計量$T$について、$\abs T>c$（$c$は$t_1$の両側$100\alpha$\%点、$0<\alpha<1/2$）の確率が、$r\ne1$なら$\alpha$より大きいことを示せ。
+\end{enshu}
+\begin{enshu}\label[enshu]{enshu:16-C2}\Nan{C}（目安45分。道具：\eqref{eq:16-hyp}）\quad
+各群1人の研究で、$r_C\sim\Bin(1,\expit\alpha)$、$r_T\sim\Bin(1,\expit(\alpha+\theta))$（$\theta$を与えて独立）、$\theta\sim\Normal(\mu,\tau^2)$（$\tau>0$）とする。(a) $s=1$を与えた$r_T$の条件つき確率を$\theta$の関数で書け。(b) $\Prob(s=1\mid\theta)$を求め、$\theta$によらない条件を求めよ。(c) 条件が満たされないとき、超幾何・正規の尤度が正確な条件つき尤度でないことを説明せよ。
+\end{enshu}
+\begin{enshu}\label[enshu]{enshu:16-D1}\Nan{D}（計算機を使う。目安数時間）\quad
+研究内分散が不揃いで$K\le5$のとき、HKSJ（DLの重み）の第1種の過誤が$0.05$を大きく超える設定はあるか。$\tau^2$と研究内分散の分布を変えて調べる計画と、合否の基準を作れ。
+\end{enshu}

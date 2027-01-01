@@ -1,0 +1,780 @@
+\setcounter{chapter}{2}
+\chapter{線形混合効果モデル}\label{ch:03}
+
+3回しか測っていない患者の傾きを、その3回だけで決めてよいか。肺機能などの値を年に1回測り、患者ごとの下がり方を知りたいとする。3点に直線を当てれば傾きは出るが、測定には日ごとの揺れがあり、3点の傾きは大きくぶれる。一方、同じ病気の患者を何百人も見ていれば、「傾きはたいていこのくらいの範囲にある」という情報がある。線形混合効果モデルは、この2つの情報を分散の比で重みづけて合わせる。第2章の一般化推定方程式（GEE）は平均の式だけを仮定し、個人の予測はしなかった。この章は個人差の分布まで仮定する。その代わりに何が得られ、どこで壊れるかを調べる。
+
+\begin{goalbox}
+\begin{enumerate}
+\item 混合モデルを階層の形と周辺の形の両方で書き、REML（制限つき最尤法）の尤度を2通りに導ける。
+\item ヘンダーソンの方程式から一般化最小二乗推定量とBLUP（最良線形不偏予測量）を導き、誤差の共分散と最良性を証明できる。
+\item つり合い型一元配置で、推定量、F検定、分散の推定値が$0$になる確率を手で計算できる。
+\item 推定した分散を代入した標準誤差の弱点と、分散が$0$かどうかの検定の特殊さを説明できる。
+\item OU（オルンシュタイン・ウーレンベック）過程とその積分を使う個体内の相関を書き、少ない時点で何が推定できないかを示せる。
+\item 変量効果と共変量が相関するときの偏りを計算し、直し方を説明できる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad 第1章（クラスタ数$K\to\infty$の漸近論）、第2章（作業相関とサンドイッチ分散）。多変量正規分布と分散分析（統計検定1級の範囲）。行列の正定値性とガウス積分（M1）。3.6節ではST1（高度数理統計学）第14章、3.7節ではPR4（伊藤解析）第7章の結果を引く。周辺分布と一般化最小二乗推定量の導出は、既存参考書の「縦断データと線形混合モデル」の章にあるので繰り返さない。
+
+\medskip
+\needspace{18\baselineskip}
+\noindent\textbf{この章の記号}\par\nopagebreak
+{\footnotesize
+\begin{longtable}{@{}lL{0.74\linewidth}@{}}
+\toprule
+記号 & 意味\\
+\midrule\endhead
+$i,j$、$K$、$n_i$、$N$ & クラスタ（人）と測定の番号、クラスタ数、測定数、$N=\sum_in_i$。$n_i$は第1・2章の$N_i$にあたる\\
+$Y_i,X_i,Z_i$ & 応答（$n_i$次元）、固定効果と変量効果の計画行列（$n_i\times p$、$n_i\times q$）。添字なしの$Y,X,Z$は全員分\\
+$\beta$、$b_i$ & 固定効果、変量効果。既存参考書の$\gamma$をこの冊では$b$と書く\\
+$G,R_i,V_i$ & $\Var b_i$、$\Var\varepsilon_i$、$V_i=Z_iGZ_i\transp+R_i$。全員分の$G,R,V$はブロック対角行列。$R_i$は観測指示の$R$（第1章）とは別。$V_i$は第2章の作業共分散と違い、モデルの分散\\
+$\theta$ & この章では分散と相関の母数（$G,R$の中身）\\
+$\hat\beta_\theta$、$r_\theta$、$\Phi(\theta)$ & $\theta$を固定した一般化最小二乗推定量、残差$y-X\hat\beta_\theta$、$(X\transp V^{-1}X)^{-1}$\\
+$\sigma_b^2,\sigma^2$、$\lambda$、$\gamma$ & 変量切片と残差の分散、$\lambda=\sigma^2+n\sigma_b^2$、$\gamma$は3.2、3.3、3.6節では分散比$\sigma_b^2/\sigma^2$、3.8節では偏りの係数\\
+$H$、$Q$ & $H=X\transp V^{-1}X$、$Q$は3.2節の行列。3.2節の不つり合いの項だけは、$H$を$I+\gamma J$を並べた行列、$Q(\gamma)$を重みつき残差平方和とする\\
+$\alpha,\tau$ & OU過程$\dd U=-\alpha U\,\dd t+\tau\,\dd W$の係数。$t$は時刻（3.5節では$t$分布にも使う）\\
+\bottomrule
+\end{longtable}\addtocounter{table}{-1}}
+
+\noindent\textbf{証明なしに使う事実}
+\begin{enumerate}[label=(K\arabic*),leftmargin=*]
+\item （M1 定理5.19、ガウス積分）$A$が正定値の$p$次対称行列なら
+\[
+\int_{\R^p}\exp\bigl(-\tfrac12x\transp Ax+c\transp x\bigr)\dd x=(2\pi)^{p/2}\abs A^{-1/2}\exp\bigl(\tfrac12c\transp A^{-1}c\bigr).
+\]
+\item （PR2 系9.3、定理9.6）正規ベクトルの1次変換は正規ベクトルである。まとめて正規な2つのベクトルは、共分散が$0$なら独立である。
+\item （分散分析）$Y_{ij}=\mu+b_i+\varepsilon_{ij}$（$i\le K$、$j\le n$、$K,n\ge2$）、$b_i\sim\Normal(0,\sigma_b^2)$、$\varepsilon_{ij}\sim\Normal(0,\sigma^2)$がすべて独立なら、$\mathrm{SSW}=\sum_{i,j}(Y_{ij}-\bar Y_i)^2$、$\mathrm{SSB}=n\sum_i(\bar Y_i-\bar Y)^2$、全平均$\bar Y$は独立で、$\mathrm{SSW}/\sigma^2\sim\chisq_{K(n-1)}$、$\mathrm{SSB}/\lambda\sim\chisq_{K-1}$、$\bar Y\sim\Normal(\mu,\lambda/(Kn))$。
+\item （PR2）大数の法則、中心極限定理、スラツキーの定理、連続写像定理。
+\end{enumerate}
+
+\section{モデルと2つの読み方}\label{sec:03-model}
+
+\begin{teigi}[線形混合効果モデル]\label[teigi]{def:03-lmm}
+クラスタ$i=1,\dots,K$ごとに
+\begin{equation}\label{eq:03-lmm}
+Y_i=X_i\beta+Z_ib_i+\varepsilon_i,\qquad b_i\sim\Normal(0,G),\quad\varepsilon_i\sim\Normal(0,R_i),
+\end{equation}
+で、$b_1,\varepsilon_1,\dots,b_K,\varepsilon_K$がすべて独立なモデルを\emphx{線形混合効果モデル}という\cite{lairdware1982}。$X_i,Z_i$は定数とみる（確率変数なら条件つきで考える）。
+\end{teigi}
+
+\noindent\cref{eq:03-lmm}には2つの読み方がある。\emphx{階層の読み方}では、まず人ごとのずれ$b_i$が決まり、その人の測定が$Y_i\mid b_i\sim\Normal(X_i\beta+Z_ib_i,R_i)$で出る。\emphx{周辺の読み方}では$b_i$を積分して$Y_i\sim\Normal(X_i\beta,V_i)$、$V_i=Z_iGZ_i\transp+R_i$となる。$\beta$の推定に要るのは周辺の形だけで、$\theta$を知っていれば、尤度のスコアは$\sum_iX_i\transp V_i^{-1}(Y_i-X_i\beta)$、つまり第2章の一般化推定方程式で作業共分散を$V_i$にしたものになる。個人のずれ$b_i$を予測するには、階層の形が要る。
+
+当てはまる例は、切片と傾きが人ごとに違うモデル$Y_{ij}=\beta_0+\beta_1t_{ij}+b_{0i}+b_{1i}t_{ij}+\varepsilon_{ij}$である（$Z_i$の列は$1$と$t_{ij}$）。紛らわしい例は、平均が母数の非線形な関数の$Y_{ij}=\beta_0e^{-b_it_{ij}}+\varepsilon_{ij}$で、$b_i$について1次でないので線形混合モデルではない（\cref{sec:04-nlme}の非線形混合効果モデル）。
+
+\begin{reidai}[傾きの変量効果が作る分散と相関]\label[reidai]{reidai:03-rs}
+切片と傾きのモデルで$G=\begin{pmatrix}4&-1\\-1&1\end{pmatrix}$、$\sigma^2=2$とする。時刻$t$の分散と、時刻$0$と$2$、$2$と$4$の相関を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:03-rs}
+$z(t)=(1,t)\transp$とすると、$\Cov(Y(s),Y(t))=z(s)\transp Gz(t)+\sigma^2\ind\{s=t\}=4-(s+t)+st+2\ind\{s=t\}$。分散は$t^2-2t+6$で、$t=1$で最小の$5$、$t=0,2$で$6$、$t=4$で$14$になる。時刻$0$と$2$の共分散は$2$、相関は$2/6\approx0.33$。時刻$2$と$4$の共分散は$4-6+8=6$、相関は$6/\sqrt{6\cdot14}=\sqrt{3/7}\approx0.65$。同じ時間差でも時期で相関が違う。
+\end{kaitou}
+
+\noindent$G$の$3$つの成分だけで、時刻とともに変わる分散と相関が表される。これが、作業相関を直接選ぶ第2章と違う点である。その代わり、分散が$t$の2次式という形を仮定したことになる。$t$の原点を変えると$G$の値も変わる（同じ分布を別の切片で書くため）ので、切片と傾きの相関を解釈するときは、原点がどの時刻かを必ず添える。
+
+2つの読み方は同じではない。大きさ3のクラスタで、分散が$1$、どの2つの相関も$-0.3$の共分散行列は正定値なので、周辺の分布としては存在する。しかし変量切片の形$\sigma_b^2J+\sigma^2I$（$J$は全成分1の行列）では非対角成分が$\sigma_b^2\ge0$だから、この分布は階層の形では表せない。また、階層の母数が周辺の分布から決まらないこともある。
+
+\begin{meidai}[変量効果の分散が決まる条件]\label[meidai]{prop:03-ident}
+(H1) $Z$は階数$q$の$n\times q$行列。(H2) $n>q$。このとき、$(G,\sigma^2)\mapsto ZGZ\transp+\sigma^2I_n$（$G$は$q$次対称行列）は1対1である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$V=ZGZ\transp+\sigma^2I$とする。(H2)より$Z\transp a=0$をみたす$a\ne0$がある。$a\transp Va=\sigma^2\abs a^2$なので$\sigma^2$が決まる。(H1)より$Z\transp Z$は正則で、$G=(Z\transp Z)^{-1}Z\transp(V-\sigma^2I)Z(Z\transp Z)^{-1}$と決まる。
+\end{proof}
+
+\noindent 具体例：変量切片（$Z=\mathbf1$、$n\ge2$）。(H2)を外した反例：$Z=I_2$（$n=q=2$）では$(G,\sigma^2)=(I,1)$と$(\frac12I,\frac32)$がどちらも$V=2I$を与える。全員の$Z_i$がこの同じ行列なら、人数を増やしても2つは区別できない。依存：なし。使われる場所：分散の母数の推定の前提。
+
+\section{最尤法と制限つき最尤法}\label{sec:03-reml}
+
+\subsection*{最尤法は分散を小さく見積もる}
+
+全員分をまとめて$Y\sim\Normal_N(X\beta,V(\theta))$と書く。対数尤度は$\ell(\beta,\theta)=-\frac N2\log2\pi-\frac12\log\abs V-\frac12(y-X\beta)\transp V^{-1}(y-X\beta)$である。$\theta$を固定すると、最大にする$\beta$は一般化最小二乗推定量$\hat\beta_\theta=(X\transp V^{-1}X)^{-1}X\transp V^{-1}y$で、これを代入した$\ell(\hat\beta_\theta,\theta)$を$\theta$で最大にするのが\emphx{最尤法}（ML）である。困るのは、一番簡単な場合にも偏ることである。$Y_1,\dots,Y_N\iid\Normal(\mu,\sigma^2)$では$\hat\sigma^2_{\mathrm{ML}}=N^{-1}\sum(Y_i-\bar Y)^2$で、期待値は$(N-1)\sigma^2/N$である。平均をデータに合わせたぶん、残差が小さくなるのに、割る数は$N$のままだからである。
+
+そこで、$\beta$を「最大化して代入する」代わりに「積分して消す」。$\beta$の全体に一様な重みを置くと全確率が無限大になり、事前分布としては確率分布でない。そのため、ここでは尤度の積分そのものを定義にする。
+
+\begin{teigi}[制限つき尤度]\label[teigi]{def:03-reml}
+$L_R(\theta)=\int_{\R^p}\exp\ell(\beta,\theta)\,\dd\beta$が有限のとき、$\ell_R(\theta)=\log L_R(\theta)$を\emphx{制限つき対数尤度}といい、これを最大にする$\theta$の推定法を\emphx{REML}（restricted maximum likelihood。制限つき最尤法）という\cite{pattersonthompson1971,harville1974}。
+\end{teigi}
+
+\begin{teiri}[REMLの尤度]\label[teiri]{thm:03-reml}
+(H1) $X$は$N\times p$で階数$p<N$。(H2) $V=V(\theta)$は正定値。このとき$L_R(\theta)$は有限で
+\begin{equation}\label{eq:03-reml}
+\ell_R(\theta)=-\frac{N-p}{2}\log2\pi-\frac12\log\abs V-\frac12\log\abs{X\transp V^{-1}X}-\frac12r_\theta\transp V^{-1}r_\theta .
+\end{equation}
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+$H=X\transp V^{-1}X$とおく。$a\ne0$なら(H1)より$Xa\ne0$で、(H2)より$a\transp Ha=(Xa)\transp V^{-1}(Xa)>0$だから$H$は正定値である。$\hat\beta_\theta$の定義から$X\transp V^{-1}r_\theta=H\hat\beta_\theta-H\hat\beta_\theta=0$なので、$y-X\beta=r_\theta-X(\beta-\hat\beta_\theta)$を代入すると交差項が消えて
+\begin{equation}\label{eq:03-square}
+(y-X\beta)\transp V^{-1}(y-X\beta)=r_\theta\transp V^{-1}r_\theta+(\beta-\hat\beta_\theta)\transp H(\beta-\hat\beta_\theta).
+\end{equation}
+(K1)より
+\[
+\int_{\R^p}\exp\bigl\{-\tfrac12(\beta-\hat\beta_\theta)\transp H(\beta-\hat\beta_\theta)\bigr\}\,\dd\beta=(2\pi)^{p/2}\abs H^{-1/2}.
+\]
+これに$(2\pi)^{-N/2}\abs V^{-1/2}\exp(-\frac12r_\theta\transp V^{-1}r_\theta)$を掛けて対数をとる。
+\end{proof}
+
+\noindent 具体例：上の$\Normal(\mu,\sigma^2)$の標本では$X=\mathbf1$、$V=\sigma^2I$で、$\ell_R=\text{定数}-\frac{N-1}{2}\log\sigma^2-\sum(y_i-\bar y)^2/(2\sigma^2)$。最大点は不偏分散$\sum(y_i-\bar y)^2/(N-1)$である。反例（(H1)の階数を外す）：$X$の2列が同じ$\mathbf1$なら、尤度は$\beta_1+\beta_2$だけに依存し、$\beta_1-\beta_2$の方向に一定なので、積分は発散する。依存：(K1)。使われる場所：\cref{thm:03-oneway}、\cref{sec:04-likelihood}でラプラス近似が等号になる例。
+
+\subsection*{REMLは推定方程式としても偏らない}
+
+積分という作り方が偏りを直す理由は、スコアを計算すると分かる。分散の母数について$V(\theta)$が$C^1$級で正定値とし、$V_k=\partial V/\partial\theta_k$、$Q=V^{-1}-V^{-1}X\Phi X\transp V^{-1}$（$\Phi=(X\transp V^{-1}X)^{-1}$）とおく。$r_\theta\transp V^{-1}r_\theta=y\transp Qy$で、$QX=0$、$QVQ=Q$である。
+
+\begin{meidai}[REMLのスコアと不偏性]\label[meidai]{prop:03-score}
+(H1) $X$は階数$p$。(H2) $V(\theta)$は正定値で$C^1$級。このとき
+\begin{equation}\label{eq:03-score}
+\frac{\partial\ell_R}{\partial\theta_k}=-\frac12\mathrm{tr}(QV_k)+\frac12y\transp QV_kQy .
+\end{equation}
+(H3) さらに真の分布が$\E Y=X\beta$、$\Var Y=V(\theta)$をみたせば（正規でなくてよい）、この式の期待値は$0$である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+行列式と逆行列の微分（M1 定理10.4。$V$と$X\transp V^{-1}X$は(H1)(H2)より可逆）より、$\partial\log\abs V=\mathrm{tr}(V^{-1}V_k)$、$\partial\log\abs{X\transp V^{-1}X}=-\mathrm{tr}(\Phi X\transp V^{-1}V_kV^{-1}X)$。和は$\mathrm{tr}(QV_k)$である。次に$y\transp Qy=\min_\beta(y-X\beta)\transp V^{-1}(y-X\beta)$（\cref{eq:03-square}）で、最小点は$\hat\beta_\theta$である。$\theta_k$で微分すると、最小点の動きによる項は1階の条件で消え、$-r_\theta\transp V^{-1}V_kV^{-1}r_\theta=-y\transp QV_kQy$になる。$V^{-1}r_\theta=Qy$を使った。(H3)のもとでは$QX=0$より
+\[
+\E[Y\transp QV_kQY]=\mathrm{tr}(QV_kQ\,V)+\beta\transp X\transp QV_kQX\beta=\mathrm{tr}(V_kQVQ)=\mathrm{tr}(QV_k).
+\]
+\end{proof}
+
+\noindent MLの側で$\beta$を代入したスコアは$-\frac12\mathrm{tr}(V^{-1}V_k)+\frac12y\transp QV_kQy$で、期待値は$-\frac12\mathrm{tr}\{(V^{-1}-Q)V_k\}$となり、一般に$0$でない。$\Normal(\mu,\sigma^2)$の標本なら$-1/(2\sigma^2)$で、自由度1つ分がそのままずれになる。REMLのスコアが不偏であることは、推定量そのものの不偏性を意味しない（解は$y$の非線形な関数で、$0$で切ることもある）。また、不偏な推定方程式から一致性を言うには、第1章の条件が別に要る。依存：M1 定理10.4。使われる場所：REMLの解釈。反例（(H3)の分散の式を外す）：$\E Y=X\beta$のまま$\Var Y=2V(\theta)$なら、\cref{eq:03-score}の期待値は$\frac12\mathrm{tr}(QV_k)$で、$V_k=V$なら$(N-p)/2\ne0$である。
+
+\begin{warnbox}[固定効果の違うモデルをREMLの尤度で比べない]
+$X$を$XT$（$T$は正則）に取り替えると、同じモデルなのに$\ell_R$は$-\log\abs{\det T}$だけ変わる。$X$の列の単位を変えるだけで値が動く。列の数が違えば積分の次元も違う。固定効果の比較はMLかワルド検定・F検定で行い、REMLの尤度は固定効果が同じモデルで共分散の形を比べるのに使う。
+\end{warnbox}
+
+\noindent$\ell_R$は、$\beta$の影響を受けないように作った量$A\transp Y$（$A\transp X=0$をみたす$N\times(N-p)$行列$A$）の尤度としても得られる。定数の差を除いて同じ式になることは\cref{enshu:03-C1}で示す。「平均を引いた残差だけを使う尤度」という意味はこちらから分かる。
+
+\subsection*{不つり合いな変量切片モデルを実際に解く}
+
+人によって測定回数が違うと、閉じた式はなくなる。それでも変量切片モデルは、母数1つの最大化に落とせる。$\gamma=\sigma_b^2/\sigma^2$とおくと$V_i=\sigma^2(I+\gamma J)$である。$V_i=\sigma^2H_i$、$H_i=I+\gamma J$（大きさ$n_i$）と書き、$H$を全員分のブロック対角行列、$Q(\gamma)=\min_\beta(y-X\beta)\transp H^{-1}(y-X\beta)$とする。$\abs{V}=\sigma^{2N}\prod_i(1+n_i\gamma)$、$\abs{X\transp V^{-1}X}=\sigma^{-2p}\abs{X\transp H^{-1}X}$を\cref{eq:03-reml}に代入すると
+\[
+-2\ell_R=(N-p)\log(2\pi\sigma^2)+\sum_i\log(1+n_i\gamma)+\log\abs{X\transp H^{-1}X}+\frac{Q(\gamma)}{\sigma^2}.
+\]
+$Q>0$なら、$\sigma^2$については$\hat\sigma^2(\gamma)=Q(\gamma)/(N-p)$が最適である。代入すると、定数を除いて
+\begin{equation}\label{eq:03-profile}
+(N-p)\log Q(\gamma)+\sum_i\log(1+n_i\gamma)+\log\abs{X\transp H^{-1}X}
+\end{equation}
+を$\gamma\ge0$で最小にすればよい。$H_i^{-1}=I-\gamma J/(1+n_i\gamma)$なので、行列の逆を数値で求める必要もない。最小点が$\gamma=0$の端にあることがあるので、微分が$0$になる点を探すだけでなく、端の値と比べる。MLは$N-p$を$N$に変え、最後の項を除いた式である。
+
+平均だけのモデル（$X=\mathbf1$）では、$w_i=n_i/(1+n_i\gamma)$、$\hat\mu=\sum w_i\bar y_i/\sum w_i$、$Q=\mathrm{SSW}+\sum w_i(\bar y_i-\hat\mu)^2$、$\abs{X\transp H^{-1}X}=\sum w_i$になる。$\gamma=0$では$w_i=n_i$で全部の測定の単純平均、$\gamma\to\infty$では$w_i$が$1/\gamma$に近づくので人の平均の単純平均になる。大きさの違うクラスタの重みのつけ方が、分散の比で決まる（第1章と第2章の重みの議論と同じである）。
+
+\section{つり合い型一元配置で全部を計算する}\label{sec:03-oneway}
+
+変量切片だけで、全員が$n$回測る場合は、すべてが式で書ける。(K3)のモデルで$\mathrm{MSB}=\mathrm{SSB}/(K-1)$、$\mathrm{MSW}=\mathrm{SSW}/\{K(n-1)\}$とおく。
+
+\begin{teiri}[一元配置のREMLとML]\label[teiri]{thm:03-oneway}
+(H1) モデルは(K3)の形。(H2) 母数の範囲は$\mu\in\R$、$\sigma^2>0$、$\sigma_b^2\ge0$。(H3) $K,n\ge2$で、データは$\mathrm{SSW}>0$。このとき推定値はそれぞれ1つに定まり、$\hat\mu=\bar y$で
+\[
+\text{REML：}\quad
+\begin{cases}\hat\sigma^2=\mathrm{MSW},\ \ \hat\sigma_b^2=(\mathrm{MSB}-\mathrm{MSW})/n & (\mathrm{MSB}\ge\mathrm{MSW}),\\
+\hat\sigma^2=(\mathrm{SSB}+\mathrm{SSW})/(Kn-1),\ \ \hat\sigma_b^2=0 & (\mathrm{MSB}<\mathrm{MSW}).\end{cases}
+\]
+MLは、上の$\mathrm{MSB}$を$\mathrm{SSB}/K$に、$Kn-1$を$Kn$に取り替えた式である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$V_i=\sigma^2I+\sigma_b^2J$の固有値は、$\mathbf1$の方向が$\lambda=\sigma^2+n\sigma_b^2$、直交する$n-1$方向が$\sigma^2$である。よって$\abs{V_i}=\sigma^{2(n-1)}\lambda$で、残差を人の平均の方向とそれに直交する方向に分けると
+\begin{equation}\label{eq:03-oneway}
+-2\ell=Kn\log2\pi+K(n-1)\log\sigma^2+K\log\lambda+\frac{\mathrm{SSW}}{\sigma^2}+\frac{\mathrm{SSB}+Kn(\bar y-\mu)^2}{\lambda}.
+\end{equation}
+$\mu=\bar y$が最適である。REMLは$\mu$で積分するので、(K1)より$\int e^{-Kn(\bar y-\mu)^2/(2\lambda)}\dd\mu=\sqrt{2\pi\lambda/(Kn)}$を掛けて
+\[
+-2\ell_R=(Kn-1)\log2\pi+\log(Kn)+K(n-1)\log\sigma^2+(K-1)\log\lambda+\frac{\mathrm{SSW}}{\sigma^2}+\frac{\mathrm{SSB}}{\lambda}.
+\]
+どちらも、定数を除けば$g_1(s)+g_2(l)$、$g_1(s)=a\log s+A/s$、$g_2(l)=c\log l+B/l$を、$0<s\le l$（$s=\sigma^2$、$l=\lambda$）の上で最小にする問題である。$a=K(n-1)$、$A=\mathrm{SSW}>0$、$B=\mathrm{SSB}\ge0$、$c=K$（ML）または$K-1$（REML）。$g_1'(s)=(as-A)/s^2$だから$g_1$は$m_1=A/a$まで減り、そのあと増える。同様に$g_2$は$m_2=B/c$で最小になる（$B=0$なら$(0,\infty)$で増える）。$m_2\ge m_1$なら$(m_1,m_2)$が範囲に入り、これが最小点である。
+
+$m_2<m_1$の場合、範囲の点$(s,l)$に対して、対角線$s=l$の上に値が同じか小さい点がある。$s\ge m_1$なら$(s,s)$をとる（$l\ge s>m_2$で$g_2$は増加）。$l\le m_2$なら$(l,l)$をとる（$s\le l<m_1$で$g_1$は減少）。残りの$s<m_1$かつ$l>m_2$では、区間$[s,l]$と$[m_2,m_1]$が交わるので、共通の点$u$をとると$g_1(u)\le g_1(s)$、$g_2(u)\le g_2(l)$である。対角線の上では$(a+c)\log u+(A+B)/u$となり、最小点は$u=(A+B)/(a+c)$ただ1つである。$m_2<m_1$のとき対角線の外の点が最小点になれないことは、上の置き換えでどれかの不等号が狭義になることから分かる。$\sigma_b^2=(l-s)/n$で戻す。
+\end{proof}
+
+\noindent 依存：(K1)。使われる場所：\cref{eq:03-zero}、\cref{thm:03-lrt}、\cref{sec:03-small}、\cref{enshu:03-A1,enshu:03-C2}。
+
+\noindent 具体例は\cref{reidai:03-mme}のデータ（$\mathrm{MSB}=37$、$\mathrm{MSW}=1$で$\hat\sigma_b^2=12$）。(H3)の$\mathrm{SSW}>0$を外し、$\mathrm{SSW}=0$、$\mathrm{SSB}>0$とすると、$\lambda$を固定して$\sigma^2\to0$にすれば尤度はいくらでも大きくなり、最大点はない。
+
+\noindent$\sigma_b^2$の推定値は「モーメント法の値を$0$で切ったもの」である。$\mathrm{MSB}$の期待値は$\lambda$なので、切らなければ$(\mathrm{MSB}-\mathrm{MSW})/n$は不偏だが、切ると上に偏る。$K$を固定して$n\to\infty$とすると、$\mathrm{MSW}\to\sigma^2$、$\mathrm{MSB}/n=\sum_i(\bar Y_i-\bar Y)^2/(K-1)$は$\sigma_b^2\chisq_{K-1}/(K-1)$の分布に近づくので、$\hat\sigma_b^2$は$\sigma_b^2>0$に収束しない。測定を密にしても、人数の少なさは埋まらない（\cref{prop:01-fixK}と同じ現象）。
+
+\subsection*{F検定と、推定値が$0$になる確率}
+
+(K3)より、$F=\mathrm{MSB}/\mathrm{MSW}$を$\lambda/\sigma^2=1+n\gamma$（$\gamma=\sigma_b^2/\sigma^2$）で割ったものは、自由度$(K-1,K(n-1))$のF分布に従う。$H_0:\sigma_b^2=0$では$F$がそのままF分布なので、これは有限の標本で厳密な検定になる。さらに\cref{thm:03-oneway}より
+\begin{equation}\label{eq:03-zero}
+\begin{aligned}
+\text{REML：}\ \Prob(\hat\sigma_b^2=0)&=\Prob\Bigl(F_{K-1,K(n-1)}\le\frac1{1+n\gamma}\Bigr),\\
+\text{ML：}\ \Prob(\hat\sigma_b^2=0)&=\Prob\Bigl(F_{K-1,K(n-1)}\le\frac{K}{(K-1)(1+n\gamma)}\Bigr).
+\end{aligned}
+\end{equation}
+
+\begin{reidai}[3人を3回ずつ]\label[reidai]{reidai:03-zero}
+$K=n=3$で、\cref{eq:03-zero}の確率を$\gamma=0$と$\gamma=1$について求めよ。自由度$(2,d)$のF分布が$\Prob(F_{2,d}>x)=(1+2x/d)^{-d/2}$をみたすことを使う。
+\end{reidai}
+\begin{kaitou}{reidai:03-zero}
+$d=6$で$\Prob(F\le x)=1-(1+x/3)^{-3}$。$\gamma=0$では、REMLは$x=1$で$1-(3/4)^3=37/64\approx0.578$、MLは$x=3/2$で$1-(2/3)^3=19/27\approx0.704$。$\gamma=1$（人の間の分散が残差の分散と同じ）でも、REMLは$x=1/4$で$1-(12/13)^3=469/2197\approx0.213$である。人の差が大きくても、5回に1回は「差はない」という推定値が出る。
+\end{kaitou}
+
+\noindent MLとREMLの違いも数値で見る。$K=10$、$n=3$、$\sigma^2=\sigma_b^2=1$で乱数データを$20$万回作る（\texttt{sim\_ch03.py}、シード31003）。$0$で切った$\hat\sigma_b^2$の平均は、REMLが$1.002$（モンテカルロ標準誤差$0.001$）、MLが$0.870$（同$0.001$）で、数値積分で求めた期待値$1.002$、$0.869$と合う。MLの下への偏りは、$\mathrm{SSB}$を$K-1$でなく$K$で割ることから来る。\cref{eq:03-zero}の確率も、$K=3,10$、$\gamma=0,1$の全部で、標準誤差の4倍以内（実行前に決めた基準）で一致した。失敗した反復はなかった。
+
+\subsection*{分散比の信頼区間}
+
+$F/(1+n\gamma)$の分布が$\gamma$によらないF分布であることは、検定だけでなく区間にも使える。自由度$(K-1,K(n-1))$のF分布の上側$2.5\%$点を$f_U$、下側$2.5\%$点を$f_L$とすると、確率$0.95$で$f_L\le F/(1+n\gamma)\le f_U$だから、
+\[
+\frac{F/f_U-1}{n}\le\gamma\le\frac{F/f_L-1}{n}
+\]
+と$\gamma\ge0$の共通部分が$\gamma$の厳密な95\%信頼区間になる（共通部分が空になることもある）。\cref{reidai:03-mme}の3人のデータでは、$\mathrm{SSB}=74$、$\mathrm{SSW}=6$で$F=37$である。付表より$f_U=7.26$、下側の点は自由度を入れ替えた上側点の逆数で$f_L=1/39.33$。区間は$(37/7.26-1)/3=1.37$から$(37\times39.33-1)/3\approx485$になる。人の間の分散が残差より大きいことは言えるが、その大きさは3人ではほとんど決まらない。級内相関$\gamma/(1+\gamma)$の区間は、両端を同じ式で写せばよい（$\gamma$の増加関数だから）。
+
+\section{BLUPとヘンダーソンの方程式}\label{sec:03-blup}
+
+ここからは$\theta$を知っているとする。患者のずれ$b_i$は確率変数なので、「推定」ではなく\emphx{予測}という。目標を$w=c_\beta\transp\beta+c_b\transp b$（$c_\beta,c_b$は定数のベクトル）とし、$Y$の1次式$a\transp Y+a_0$で予測する。どんな$\beta$でも$\E(a\transp Y+a_0-w)=0$となるものを\emphx{線形不偏予測量}という。$\E b=0$だから、これは$X\transp a=c_\beta$かつ$a_0=0$と同じである。
+
+\needspace{10\baselineskip}
+\begin{teiri}[ヘンダーソンの方程式]\label[teiri]{thm:03-henderson}
+(H1) $X$は階数$p$。(H2) $G,R$は正定値の対称行列。このとき、連立方程式
+\begin{equation}\label{eq:03-henderson}
+\underbrace{\begin{pmatrix}X\transp R^{-1}X&X\transp R^{-1}Z\\ Z\transp R^{-1}X&Z\transp R^{-1}Z+G^{-1}\end{pmatrix}}_{C}
+\begin{pmatrix}\beta\\ b\end{pmatrix}=\begin{pmatrix}X\transp R^{-1}y\\ Z\transp R^{-1}y\end{pmatrix}
+\end{equation}
+の解はただ1つで、$\beta$の部分は$\hat\beta=(X\transp V^{-1}X)^{-1}X\transp V^{-1}y$、$b$の部分は$\hat b=GZ\transp V^{-1}(y-X\hat\beta)$である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$M=Z\transp R^{-1}Z+G^{-1}$は(H2)より正定値である。まず2つの恒等式を示す。
+\begin{equation}\label{eq:03-wood}
+V^{-1}=R^{-1}-R^{-1}ZM^{-1}Z\transp R^{-1},\qquad M^{-1}Z\transp R^{-1}=GZ\transp V^{-1}.
+\end{equation}
+第1式（ウッドベリーの公式）は、右辺に$V=ZGZ\transp+R$を左から掛けて確かめる。
+\begin{align*}
+&I+ZGZ\transp R^{-1}-(ZGZ\transp R^{-1}Z+Z)M^{-1}Z\transp R^{-1}\\
+&\quad=I+ZGZ\transp R^{-1}-ZG\,(Z\transp R^{-1}Z+G^{-1})M^{-1}Z\transp R^{-1}=I .
+\end{align*}
+$V$は正定値なので、右辺は$V^{-1}$である。第2式は、$MGZ\transp=Z\transp R^{-1}ZGZ\transp+Z\transp=Z\transp R^{-1}V$の両辺に、左から$M^{-1}$、右から$V^{-1}$を掛ける。
+
+\cref{eq:03-henderson}の第2行は$b=M^{-1}Z\transp R^{-1}(y-X\beta)$と同じである。これを第1行に代入すると$X\transp\{R^{-1}-R^{-1}ZM^{-1}Z\transp R^{-1}\}(y-X\beta)=0$、すなわち\cref{eq:03-wood}より$X\transp V^{-1}(y-X\beta)=0$。(H1)より$X\transp V^{-1}X$は正則なので$\beta=\hat\beta$で、$b$は\cref{eq:03-wood}の第2式より$GZ\transp V^{-1}(y-X\hat\beta)$である。これで解は高々1つだと分かった。$C$は正方行列だから正則で、解は存在する。
+\end{proof}
+
+\noindent 依存：なし（\cref{eq:03-wood}は証明の中で示した）。使われる場所：\cref{thm:03-blup,thm:03-cond}、\cref{kei:03-ri}、\cref{reidai:03-mme,reidai:03-three}。
+
+\noindent \cref{eq:03-henderson}は、$y$と$b$の同時密度の対数$-\frac12\{(y-X\beta-Zb)\transp R^{-1}(y-X\beta-Zb)+b\transp G^{-1}b\}+\text{定数}$を、$\beta$と$b$で微分して$0$とおいた式である。$b$の項$b\transp G^{-1}b$が「ずれは大きくないはず」という罰則になる。$N$次の$V$の逆行列を作らずに、$p+Kq$次の方程式を解けばよいという利点もある\cite{robinson1991}。(H1)を外した反例：$X$の2列がどちらも$\mathbf1$なら、$(\beta_1,\beta_2)$を$(\beta_1+t,\beta_2-t)$に変えても$X\beta$は変わらず、\cref{eq:03-henderson}の左辺も変わらない。$X$を1列にしたときの解$(\hat\beta,\hat b)$から、$\beta_1+\beta_2=\hat\beta$をみたすどの組も解になるので、解は1つでない。
+
+\subsection*{$G$が特異なとき}
+
+実際の当てはめでは、傾きの分散が$0$と推定されたり、変量効果の相関が$\pm1$になったりして、$G$が特異になることがある。このとき\cref{thm:03-henderson}の(H2)が外れ、$G^{-1}$を含む\cref{eq:03-henderson}は書けない。しかし$\hat b=GZ\transp V^{-1}(y-X\hat\beta)$は、$V$が正定値なら意味をもつ。方程式の形で残すには$b=Ga$とおき、
+\[
+\begin{pmatrix}X\transp R^{-1}X&X\transp R^{-1}ZG\\ Z\transp R^{-1}X&I+Z\transp R^{-1}ZG\end{pmatrix}\begin{pmatrix}\beta\\ a\end{pmatrix}=\begin{pmatrix}X\transp R^{-1}y\\ Z\transp R^{-1}y\end{pmatrix}
+\]
+を解く。解は1つで、$\beta=\hat\beta$、$Ga=\hat b$になる。実際、第2行は$a=Z\transp R^{-1}(y-X\beta-ZGa)$なので、$r=y-X\beta$とおくと$(R+ZGZ\transp)R^{-1}(r-ZGa)=r-ZGa+ZGa=r$、すなわち$R^{-1}(r-ZGa)=V^{-1}r$で、$a=Z\transp V^{-1}r$と決まる。第1行は$X\transp R^{-1}(r-ZGa)=X\transp V^{-1}r=0$だから$\beta=\hat\beta$である。逆に、この$\beta$と$a$は2つの行をみたす。$G=0$なら$\hat b=0$で、全員が集団の平均に一致すると予測される。
+
+\begin{teiri}[誤差の共分散と最良性]\label[teiri]{thm:03-blup}
+(A1) $\E b=0$、$\E\varepsilon=0$、$\Var b=G$、$\Var\varepsilon=R$、$\Cov(b,\varepsilon)=0$（正規性は仮定しない）。(A2) $X$は階数$p$で、$V=ZGZ\transp+R$は正定値、$\theta$は既知。$Y=X\beta+Zb+\varepsilon$とする。このとき
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $\hat w=c_\beta\transp\hat\beta+c_b\transp\hat b$は線形不偏予測量で、線形不偏予測量の中で平均2乗誤差$\E(\hat w-w)^2$を最小にする。最小にする係数$a$はただ1つである。$\hat w$を\emphx{BLUP}（best linear unbiased predictor）という。
+\item さらに$G,R$が正定値なら、$\Var\begin{pmatrix}\hat\beta-\beta\\ \hat b-b\end{pmatrix}=C^{-1}$（$C$は\cref{eq:03-henderson}の係数行列）。
+\end{enumerate}
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+(a) $H=X\transp V^{-1}X$、$P=I-XH^{-1}X\transp V^{-1}$とおくと$\hat b=GZ\transp V^{-1}PY$で、$\hat w=a_*\transp Y$、$a_*=V^{-1}XH^{-1}c_\beta+P\transp V^{-1}ZGc_b$。$PX=0$と$X\transp V^{-1}X=H$から$X\transp a_*=c_\beta$なので不偏である。任意の線形不偏予測量は$a=a_*+d$、$X\transp d=0$と書ける。鍵は、誤差$a_*\transp Y-w$と$d\transp Y$が無相関なことである。(A1)より$\Var Y=V$で
+\[
+\Cov(a_*\transp Y,d\transp Y)=a_*\transp Vd=c_\beta\transp H^{-1}X\transp d+c_b\transp GZ\transp V^{-1}PVd.
+\]
+$X\transp d=0$だから第1項は$0$で、$PVd=Vd-XH^{-1}X\transp d=Vd$より第2項は$c_b\transp GZ\transp d$。一方$d\transp Y=d\transp(Zb+\varepsilon)$だから、(A1)より$\Cov(w,d\transp Y)=c_b\transp GZ\transp d$。引くと$\Cov(a_*\transp Y-w,\,d\transp Y)=0$である。どちらも平均は$0$なので
+\[
+\E(a\transp Y-w)^2=\E(a_*\transp Y-w)^2+d\transp Vd,
+\]
+(A2)より$d\ne0$なら$d\transp Vd>0$。
+
+(b) $u=(\beta\transp,b\transp)\transp$、$W=(X\ Z)$と書くと$Y=Wu+\varepsilon$で、$C=W\transp R^{-1}W+\mathrm{diag}(0,G^{-1})$。\cref{eq:03-henderson}は$C\hat u=W\transp R^{-1}Y$である。両辺から$Cu$を引くと
+\[
+C(\hat u-u)=W\transp R^{-1}\varepsilon-\begin{pmatrix}0\\ G^{-1}b\end{pmatrix}.
+\]
+(A1)より右辺は平均$0$で、分散は$W\transp R^{-1}W+\mathrm{diag}(0,G^{-1})=C$。よって$\Var(\hat u-u)=C^{-1}CC^{-1}=C^{-1}$。
+\end{proof}
+
+\noindent 依存：\cref{thm:03-henderson}（(b)の係数行列）。使われる場所：\cref{kei:03-var}、\cref{reidai:03-mme,reidai:03-three}、\cref{enshu:03-C3}。
+
+\noindent$c_b=0$の場合が、一般化最小二乗推定量が線形不偏推定量の中で分散最小になること（ガウス・マルコフの定理の一般の形）で、第2章の\cref{thm:02-opt}に対応する。
+
+\begin{kei}[予測値は真の値より散らばりが小さい]\label[kei]{kei:03-var}
+(A1)(A2)のもとで$\Var(\hat b)=G-\Var(\hat b-b)$。\ \Shoumei
+\end{kei}
+\begin{proof}
+任意のベクトル$g$に対し、$g\transp\hat b$は$d\transp Y$（$X\transp d=0$）の形である（$\hat b=GZ\transp V^{-1}PY$と$PX=0$による）。\cref{thm:03-blup}の証明で$c_\beta=0$、$c_b=h$とすると、誤差$h\transp\hat b-h\transp b$は、$X\transp d=0$をみたすどの$d\transp Y$とも無相関である。よって任意の$g,h$で$\Cov(h\transp(\hat b-b),g\transp\hat b)=0$、すなわち$\Cov(\hat b-b,\hat b)=0$である。$b=\hat b-(\hat b-b)$の分散をとって$\Var b=\Var\hat b+\Var(\hat b-b)$。
+\end{proof}
+
+\noindent 依存：\cref{thm:03-blup}の証明。使われる場所：\cref{enshu:03-B1}。
+
+\begin{warnbox}
+$C^{-1}$の右下の部分は、\emphx{予測の誤差}の分散$\Var(\hat b-b)$であって、$\Var\hat b$ではない。$\hat b$は縮むので、$\hat b_i$のヒストグラムから$G$や$b_i$の分布の形を読んではいけない。
+\end{warnbox}
+
+\noindent\cref{thm:03-henderson,thm:03-blup}の具体例は、次の変量切片と\cref{reidai:03-three}である。最良性の仮定を外すと何が起きるかも見ておく。$\beta$のない$Y=b+\varepsilon$で、$\Var b=1$、$\varepsilon=2b$とする。(A1)のうち外れるのは$\Cov(b,\varepsilon)=0$だけである。$R=4$を使う式は$\hat b=Y/5$で、平均2乗誤差は$4/25$になる。ところが$Y=3b$だから、線形不偏な$Y/3$は誤差なしで$b$に当たる。
+
+\begin{kei}[変量切片の縮小]\label[kei]{kei:03-ri}
+$Z_i=\mathbf1$、$R_i=\sigma^2I$、$G=\sigma_b^2\ge0$、$\sigma^2>0$で、$X$が階数$p$なら
+\begin{equation}\label{eq:03-shrink}
+\hat b_i=\frac{n_i\sigma_b^2}{n_i\sigma_b^2+\sigma^2}\,(\bar Y_i-\bar x_i\transp\hat\beta).
+\end{equation}
+\ \Shoumei
+\end{kei}
+\begin{proof}
+$V_i\mathbf1=(\sigma^2+n_i\sigma_b^2)\mathbf1$より$\mathbf1\transp V_i^{-1}=\mathbf1\transp/(\sigma^2+n_i\sigma_b^2)$。クラスタは独立なので$\hat b_i=\sigma_b^2\mathbf1\transp V_i^{-1}(Y_i-X_i\hat\beta)$で、$\mathbf1\transp(Y_i-X_i\hat\beta)=n_i(\bar Y_i-\bar x_i\transp\hat\beta)$。
+\end{proof}
+
+\noindent 依存：$\hat b=GZ\transp V^{-1}(y-X\hat\beta)$（\cref{thm:03-henderson}の式を予測量の定義に使う）。使われる場所：\cref{enshu:03-A1,enshu:03-A2,enshu:03-B1}。
+
+\noindent 括弧の中は、その人の平均残差である。それに掛かる係数は、測定が多いほど、人の間の差が大きいほど$1$に近い。
+
+\begin{reidai}[切片も推定するヘンダーソンの方程式]\label[reidai]{reidai:03-mme}
+人工の例。3人を3回ずつ測り、値は$(12,14,13)$、$(9,8,10)$、$(15,17,16)$だった。$Y_{ij}=\mu+b_i+\varepsilon_{ij}$で$\sigma_b^2=4$、$\sigma^2=2$を既知とする。$\hat\mu,\hat b$と、誤差の分散を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:03-mme}
+未知数は$(\mu,b_1,b_2,b_3)$の4つ。\cref{eq:03-henderson}を2倍すると
+\[
+9\mu+3(b_1+b_2+b_3)=114,\qquad3\mu+\Bigl(3+\frac24\Bigr)b_i=T_i\quad(T_1,T_2,T_3)=(39,27,48).
+\]
+後の3式を足すと$9\mu+3.5\sum b_i=114$で、第1式との差から$\sum b_i=0$、$\hat\mu=38/3$。$\hat b_i=(T_i-38)/3.5$より$\hat b=(2/7,-22/7,20/7)$。人の平均の差$(1/3,-11/3,10/3)$が$6/7$倍されている。\cref{thm:03-blup}(b)の$C^{-1}$を計算すると、$\mu$の位置は$14/9=\lambda/(Kn)$、$b_i$の位置は$12/7$である。$\mu$が分かっていれば$b_i$の誤差の分散は$\sigma_b^2\sigma^2/\lambda=4/7$なので、切片を推定することの影響は大きい。これは、3人しかいないと集団の中心そのものがよく分からないからである。
+\end{kaitou}
+
+\subsection*{3回の測定と傾き}
+
+\begin{reidai}[3回だけの患者の傾き]\label[reidai]{reidai:03-three}
+人工の例。時刻$t=0,1,2$（年）で測る。集団の平均は$\beta_0+\beta_1t$（$\beta_1=-2$）、人のずれ$b=(b_0,b_1)\transp$は$G=\mathrm{diag}(8,2)$の正規分布、誤差は分散$8$で独立とし、これらは分かっているとする。ある患者の、集団の平均からの差は$r=(2,-1,-4)\transp$だった。傾きを予測せよ。
+\end{reidai}
+\begin{kaitou}{reidai:03-three}
+$\beta$が分かっているので、\cref{eq:03-henderson}は第2行だけで$(Z\transp Z/8+G^{-1})\hat b=Z\transp r/8$となる。両辺を8倍すると
+\[
+\Bigl\{\begin{pmatrix}3&3\\3&5\end{pmatrix}+\begin{pmatrix}1&0\\0&4\end{pmatrix}\Bigr\}\hat b=\begin{pmatrix}\sum r\\ \sum tr\end{pmatrix}=\begin{pmatrix}-3\\-9\end{pmatrix},\quad\hat b=\frac1{27}\begin{pmatrix}9&-3\\-3&4\end{pmatrix}\begin{pmatrix}-3\\-9\end{pmatrix}=\begin{pmatrix}0\\-1\end{pmatrix}.
+\]
+傾きの予測は$\beta_1+\hat b_1=-3$である。この患者の3点だけに直線を当てると、ずれの傾きは$(-4-2)/2=-3$、切片は$\bar r+3=2$で、傾きは$-5$になる。予測は、3点の傾き$-5$と集団の傾き$-2$の間に来る。誤差の大きさも比べる。3点の直線の傾きの分散は$8/\sum(t-1)^2=4$。BLUPの予測誤差の分散は、\cref{thm:03-blup}(b)で$\beta$を既知にした$(Z\transp Z/8+G^{-1})^{-1}$の右下で、$8\cdot4/27=32/27\approx1.19$である（\cref{fig:03-three}）。
+\end{kaitou}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=42mm,y=5mm,font=\small]
+\draw[-{Stealth}] (-0.1,88) -- (2.35,88) node[right]{$t$（年）};
+\draw[-{Stealth}] (-0.1,88) -- (-0.1,103.5) node[above]{値};
+\foreach \t in {0,1,2} \draw (\t,88.2) -- (\t,87.8) node[below]{\t};
+\foreach \y in {90,94,98,102} \draw (-0.085,\y) -- (-0.115,\y) node[left]{\y};
+\draw[bkgray,thick,dashed] (0,100) -- (2,96) node[right]{集団の平均};
+\draw[bkred,thick] (0,102) -- (2,92) node[right]{この人だけの直線（傾き$-5$）};
+\draw[bkblue,very thick] (0,100) -- (2,94) node[right]{BLUP（傾き$-3$）};
+\foreach \t/\y in {0/102,1/97,2/92} \fill (\t,\y) circle (2pt);
+\end{tikzpicture}
+\caption{\cref{reidai:03-three}の人工データ（$\beta_0=100$とした）。黒丸が3回の測定。}
+\label{fig:03-three}
+\end{figure}
+
+\noindent 冒頭の問いの答えはこうなる。3点の傾きは不偏だが、ぶれが大きい。集団の情報を使う予測は、この患者の傾きを集団の側へ寄せるぶん偏るが、患者を無作為に選ぶことまで平均すると、平均2乗誤差が小さい（\cref{thm:03-blup}(a)。$\beta$が分かっているこの例では、3点の直線の傾きも、ずれの線形不偏予測量である）。特定の1人（$b$を固定）については、この不等式は保証されない。
+
+\subsection*{正規性、条件つき期待値、ベイズ}
+
+\begin{teiri}[正規なら条件つき期待値]\label[teiri]{thm:03-cond}
+(N1) $b\sim\Normal(0,G)$と$\varepsilon\sim\Normal(0,R)$は独立。(N2) $V$は正定値。$\beta$は既知とする。このとき
+\[
+\E[b\mid Y]=GZ\transp V^{-1}(Y-X\beta),\qquad\Var(b\mid Y)=G-GZ\transp V^{-1}ZG,
+\]
+で、$\E[b\mid Y]$は、$Y$の任意の（1次とは限らない）2乗可積分な関数の中で、成分ごとの平均2乗誤差を最小にする。$G,R$が正定値なら$\Var(b\mid Y)=(Z\transp R^{-1}Z+G^{-1})^{-1}$。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$e=b-GZ\transp V^{-1}(Y-X\beta)$とおく。$(e,Y)$は$(b,\varepsilon)$の1次変換なので(K2)より正規で、$\Cov(e,Y)=GZ\transp-GZ\transp V^{-1}V=0$だから$e$と$Y$は独立である。よって$\E[b\mid Y]=GZ\transp V^{-1}(Y-X\beta)+\E e$で$\E e=0$、条件つき分散は$\Var e=G-GZ\transp V^{-1}ZG$。任意の2乗可積分な$g(Y)$には、$e$と$Y$の独立から$\E\{h\transp b-g(Y)\}^2=\Var(h\transp e)+\E\{h\transp\E(b\mid Y)-g(Y)\}^2$となる。最後の式は、\cref{eq:03-wood}の第2式と$M=Z\transp R^{-1}Z+G^{-1}$から$G-M^{-1}Z\transp R^{-1}ZG=M^{-1}(M-Z\transp R^{-1}Z)G=M^{-1}$。
+\end{proof}
+
+\noindent 依存：(K2)、\cref{eq:03-wood}。使われる場所：\cref{enshu:03-A2}、\cref{sec:03-ou}の$U_i(t)$の予測。
+
+\noindent 正規性を外した反例：$b=\pm1$を確率半々、$\varepsilon\sim\Normal(0,1)$を独立に、$Y=b+\varepsilon$とする。(A1)(A2)と独立性は成り立つ。BLUPは$Y/2$で平均2乗誤差$1/2$だが、条件つき期待値は、ベイズの定理より$\E[b\mid Y]=\tanh Y$で、誤差はもっと小さい（数値積分で約$0.450$）。BLUPは「線形の中で最良」にとどまる。
+
+\noindent$\beta$が未知の場合は、\cref{def:03-reml}と同じく$\beta$に一様な重みを置き、正規化した$\exp[-\frac12\{(y-Wu)\transp R^{-1}(y-Wu)+b\transp G^{-1}b\}]$を$u=(\beta,b)$の事後密度とする。平方完成すると指数の中は$-\frac12(u-\hat u)\transp C(u-\hat u)+\text{定数}$なので、事後分布は$\Normal(\hat u,C^{-1})$である（\cref{thm:03-henderson}の仮定のもと）。BLUPは事後平均、\cref{thm:03-blup}(b)の誤差の分散は事後分散と同じ行列になる。
+
+\subsection*{ジェームズ・スタイン推定との関係}
+
+\begin{meidai}[縮小の係数をデータから決める]\label[meidai]{prop:03-js}
+(K3)の形で$\mu=0$と$\sigma^2$が既知、$K\ge3$とする。$s^2=\sigma^2/n$、$X_i=\bar Y_i/s$、$\theta_i=b_i/s$、$B=\sigma^2/(\sigma^2+n\sigma_b^2)$とおく。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $\E\{(K-2)/\abs X^2\}=B$。
+\item $b$を固定すると、$\{1-(K-2)/\abs X^2\}\bar Y_i$の2乗誤差の和の期待値は、どの$b$でも$\bar Y_i$のもの$Ks^2$より小さい。
+\item $b$を固定すると、BLUP $(1-B)\bar Y_i$の2乗誤差の和の期待値は$s^2\{(1-B)^2K+B^2\abs\theta^2\}$で、$\abs\theta^2>K(2-B)/B$なら$Ks^2$より大きい。
+\end{enumerate}
+\ \Shoumei
+\end{meidai}
+\begin{proof}
+(a) 周辺では$X_i\iid\Normal(0,1/B)$なので$B\abs X^2\sim\chisq_K$。$K\ge3$なら$\E(1/\chisq_K)=1/(K-2)$。(b) $b$を固定すると$X\sim\Normal_K(\theta,I)$。ST1 定理6.29の仮定は、この正規性、次元$K\ge3$、定数$c=K-2$が$(0,2(K-2))$にあることで、すべてそろうから、$\E\abs{(1-c/\abs X^2)X-\theta}^2<K$。両辺に$s^2$を掛ける。(c) $(1-B)X-\theta=(1-B)(X-\theta)-B\theta$の2乗の期待値を計算する。$(1-B)^2K+B^2\abs\theta^2>K$は$\abs\theta^2>K(2-B)/B$と同じである。
+\end{proof}
+
+\noindent 依存：ST1 定理6.29。使われる場所：経験BLUPの考え方の説明。
+
+\noindent $\mu$と$\sigma^2$が分かっていれば、BLUPの係数$1-B$を知らなくても、人数が3以上なら$(K-2)/\abs X^2$で置き換えられる。混合モデルで$G$を推定して代入する（\emphx{経験BLUP}）のも同じ考え方である。(c)は、$\abs\theta$が大きい特定の集団では、真の分散を使ったBLUPでも生の平均に負けることを示す。
+
+\section{固定効果の小標本推測}\label{sec:03-small}
+
+実際には$\theta$は分からない。推定値$\hat\theta$を代入した$\hat\beta_{\hat\theta}$の標準誤差を$\Phi(\hat\theta)=(X\transp V(\hat\theta)^{-1}X)^{-1}$で出すと、2つの向きに小さく出る心配がある。$\hat\theta$が揺れることで$\hat\beta$の散らばりが増える分と、$\Phi(\hat\theta)$が$\Phi(\theta)$より平均して小さい分である。
+
+\begin{teiri}[分散を推定すると固定効果の散らばりは減らない]\label[teiri]{thm:03-kh}
+(H1) $Y\sim\Normal(X\beta,V(\theta_0))$、$V(\theta_0)$は正定値、$X$は階数$p$。(H2) $\hat\theta$は、最小2乗の残差$r_0=\{I-X(X\transp X)^{-1}X\transp\}Y$だけの可測な関数で、$V(\hat\theta)$は正定値。(H3) $\E\abs{\hat\beta_{\hat\theta}}^2<\infty$。このとき
+\[
+\Var\hat\beta_{\hat\theta}=\Phi(\theta_0)+\Var(\hat\beta_{\hat\theta}-\hat\beta_{\theta_0}).
+\]
+さらに$\hat\theta(-r_0)=\hat\theta(r_0)$なら$\E\hat\beta_{\hat\theta}=\beta$。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$\Delta=\hat\beta_{\hat\theta}-\hat\beta_{\theta_0}$とする。$y$に$Xc$を足すと、どんな正定値の重みの一般化最小二乗推定量も$c$だけ増え、(H2)より$\hat\theta$は変わらない。よって$\Delta$は変わらず、$r_0$だけの関数である。$\hat\beta_{\theta_0}$と$r_0$は$Y$の1次変換で正規、共分散は$\Phi(\theta_0)X\transp V^{-1}V\{I-X(X\transp X)^{-1}X\transp\}=0$（$V=V(\theta_0)$）だから、(K2)より独立である。したがって$\hat\beta_{\theta_0}$と$\Delta$は独立で、分散は和になる。$\Var\hat\beta_{\theta_0}=\Phi(\theta_0)$である。後半では、$r_0$の分布は原点対称で、$\hat\theta$が偶関数なら$\Delta$は$r_0$の奇関数だから、(H3)のもとで$\E\Delta=0$である。
+\end{proof}
+
+\noindent 依存：(K2)。使われる場所：固定効果の標準誤差の弱点と、つり合い型の厳密な分散。
+
+\noindent REMLとMLの尤度は、$y$に$Xc$を足しても、$r_\theta$の符号を変えても値が変わらないので、最大点があって、それを$r_0$の可測な関数として決めれば、(H2)と偶関数の条件をみたす。こうした推定量を代入した推定と予測の不偏性は文献\cite{kackarharville1981}で、標準誤差の近似は文献\cite{kackarharville1984}で扱われている。具体例は次の一元配置である。反例（(H2)を外す）：$Y_1,Y_2$が独立に$\Normal(\beta,1)$で真値$\beta=0$とし、$|Y_1|<|Y_2|$なら$V(\hat\theta)=\mathrm{diag}(1,4)$、そうでなければ$\mathrm{diag}(1,1/4)$と決める。この$\hat\theta$は残差だけの関数ではない。$\hat\beta_{\hat\theta}$は絶対値の小さい方に重み$0.8$を置くので、分散は$0.64(1-2/\pi)+0.04(1+2/\pi)\approx0.298$で、$\Phi=1/2$より小さい（$\E\min(Y_1^2,Y_2^2)=1-2/\pi$を使う）。正規性(H1)を外した反例は作っていない。
+
+\begin{meidai}[代入した分散は平均して小さい側]\label[meidai]{prop:03-concave}
+(H1) $X$は階数$p$で、推定した共分散行列$\hat V$は常に正定値、$\E\hat V=V$（$V$は正定値）。このとき$\E\{(X\transp\hat V^{-1}X)^{-1}\}\preceq(X\transp V^{-1}X)^{-1}$（$\preceq$は差が非負定値であること）。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$LX=I$をみたすどの行列$L$でも、$\hat\Phi=(X\transp\hat V^{-1}X)^{-1}\preceq L\hat VL\transp$である（$\hat\beta$の係数$L_*=\hat\Phi X\transp\hat V^{-1}$に対し$L=L_*+D$、$DX=0$と書くと、交差項$L_*\hat VD\transp=\hat\Phi(DX)\transp=0$が消える）。期待値をとって$\E\hat\Phi\preceq LVL\transp$。$L$を$V$に対する$L_*$に選べば、右辺は$(X\transp V^{-1}X)^{-1}$になる。
+\end{proof}
+
+\noindent 依存：なし。使われる場所：代入した標準誤差が小さく出る向きの説明。
+
+\noindent (H1)の不偏性を外すと結論は壊れる。常に$\hat V=2V$とすれば、左辺は右辺の2倍である。
+
+\noindent つまり、\cref{thm:03-kh,prop:03-concave}の仮定が両方そろうと、本当の分散は$\Phi(\theta_0)$以上なのに、報告する$\Phi(\hat\theta)$は平均して$\Phi(\theta_0)$以下になる。なお、分散の推定値を$0$で切ると$\hat V$の不偏性は崩れるので、この場合には\cref{prop:03-concave}をそのまま使えない。
+
+\noindent 不つり合いな例で大きさを見る。人数10、測定数が$1,1,1,1,1,2,2,8,8,20$、$\sigma^2=1$、$\sigma_b^2=0.5$の変量切片モデルで、平均だけを推定する実験を$4$万回行った（$\sigma_b^2$は$0$を含む格子上のREML。シード31004）。$\hat\mu$の実際の分散は$0.102$（標準誤差$0.0007$）で、$\theta$を知る場合の$\Phi(\theta_0)=0.0966$より大きく、報告される$\Phi(\hat\theta)$の平均は$0.0926$（標準誤差$0.0003$）だった。この設定では、報告する分散は実際より約1割小さい。
+
+\subsection*{つり合い型では何が起きるか}
+
+(K3)の$\hat\mu=\bar Y$は$\theta$によらないので、\cref{thm:03-kh}の$\Delta$は$0$で、分散は厳密に$\lambda/(Kn)$である。(K3)より$\bar Y$と$\mathrm{MSB}$は独立なので
+\begin{equation}\label{eq:03-t}
+T=\frac{\bar Y-\mu}{\sqrt{\mathrm{MSB}/(Kn)}}\sim t_{K-1}
+\end{equation}
+が厳密に成り立つ。測定の総数$Kn$が大きくても、自由度は人数で決まる。ここで、REMLの推定値を代入した分母は、$\mathrm{MSB}\ge\mathrm{MSW}$なら\cref{eq:03-t}と同じだが、$\hat\sigma_b^2=0$になった場合は$(\mathrm{SSB}+\mathrm{SSW})/(Kn-1)$で、これは$\mathrm{MSB}$より大きい。したがって$\abs T$を小さくする向きにだけ違い、$\abs T>t_{K-1}(0.025)$（上側2.5\%点）で棄却する検定の第1種の誤りは$0.05$より小さくなる（保守的になる）。推定値を$0$で切ると、厳密な$t$分布は失われる。
+
+\noindent 治療のように人ごとに決まる2群の比較でも同じ計算ができる。群$g=0,1$に$K_g$人（$K_g\ge2$）、全員$n$回で、群の平均の差を$\delta$とする。推定量$\hat\delta=\bar Y_{1}-\bar Y_{0}$は$\theta$によらず、分散は$(\lambda/n)(1/K_0+1/K_1)$である。各群の中の人の平均の平方和を足して$K-2$（$K=K_0+K_1$）で割り$n$倍した量$\mathrm{MSB}_w$は、(K3)を群ごとに使うと$\mathrm{MSB}_w/\lambda\sim\chisq_{K-2}/(K-2)$で$\hat\delta$と独立なので、
+\[
+\frac{\hat\delta-\delta}{\sqrt{\mathrm{MSB}_w(1/K_0+1/K_1)/n}}\sim t_{K-2}.
+\]
+1人の測定回数$n$をいくら増やしても自由度は$K-2$のままで、分散も$\sigma_b^2(1/K_0+1/K_1)$より小さくならない。これは人の平均の二標本$t$検定にほかならない（\cref{prop:02-t}と同じ形）。
+
+一般の場合の自由度は近似する。\emphx{サタスウェイトの方法}は、推定した分散$\hat v$を「$\chisq_\nu/\nu$の定数倍」とみて、平均と分散を合わせた$\nu=2\hat v^2/\widehat{\Var}(\hat v)$を使う\cite{satterthwaite1946}。$\hat v=\mathrm{MSB}/(Kn)$なら、$\Var\mathrm{MSB}=2\lambda^2/(K-1)$の$\lambda$を$\mathrm{MSB}$で置き換えて$\nu=K-1$となり、この場合は正確な自由度と一致する。\emphx{ケンワード・ロジャーの方法}は、分散の値を補正したうえで、自由度と検定統計量の尺度を決める\cite{kenwardroger1997}。式は導かず、次の形は\cite{halekoh2014}による。$V$が母数$\theta_r$の1次式のとき、$\theta$の$r$番目の成分で微分して
+\[
+P_r=X\transp\frac{\partial V^{-1}}{\partial\theta_r}X,\qquad Q_{rs}=X\transp\frac{\partial V^{-1}}{\partial\theta_r}V\frac{\partial V^{-1}}{\partial\theta_s}X,\qquad\Phi_A=\Phi+2\Phi\Bigl\{\sum_{r,s}W_{rs}(Q_{rs}-P_r\Phi P_s)\Bigr\}\Phi
+\]
+とおく（右辺は$\hat\theta$で評価する）。$W$は$\hat\theta$の漸近共分散行列で、REMLの期待情報量行列の逆行列を使う。対比1つ$\ell\transp\beta$を調べるときは、$a_r=\ell\transp\Phi P_r\Phi\ell/(\ell\transp\Phi\ell)$、$\eta=\sum_{r,s}W_{rs}a_ra_s$を作り
+\begin{gather*}
+B=\frac{7\eta}2,\quad E_F=\frac1{1-\eta},\quad V_F=\frac{2(1-B/7)}{(1-2B/7)^2(1-4B/7)},\quad\rho_F=\frac{V_F}{2E_F^2},\\
+m=4+\frac3{\rho_F-1},\qquad\kappa_F=\frac{m}{E_F(m-2)}
+\end{gather*}
+として、$\kappa_F\{\ell\transp(\hat\beta-\beta)\}^2/(\ell\transp\Phi_A\ell)$を自由度$(1,m)$のF分布とみる。$B$に代入すると$\rho_F=(1-\eta/2)/(1-2\eta)$、$m=2/\eta$となる。
+
+つり合い型の平均だけのモデルに当てはめる。$\theta=(\sigma^2,\sigma_b^2)$で、$\partial V_i/\partial\theta_r$は$I,J$だから、$\mathbf1$をそれぞれ$k_1=1$、$k_2=n$倍する。$V^{-1}\mathbf1=\mathbf1/\lambda$より$P_r=-k_rKn/\lambda^2$、$Q_{rs}=k_rk_sKn/\lambda^3$で、$\Phi=\lambda/(Kn)$だから$Q_{rs}=P_r\Phi P_s$。よって$\Phi_A=\Phi$で、分散の補正は$0$である。次に$a_r=-k_r/\lambda$なので、$\eta$は$\hat\lambda=\hat\sigma^2+n\hat\sigma_b^2$の漸近分散を$\lambda^2$で割った量になる。REMLの期待情報量は$(\sigma^2,\lambda)$について対角で、$\lambda$の分は$(K-1)/(2\lambda^2)$だから、$\eta=2/(K-1)$。$V_F$が正の有限値になる$K\ge6$では、$m=K-1$、$\kappa_F=m(1-\eta)/(m-2)=1$となる。したがって$\mathrm{MSB}\ge\mathrm{MSW}$なら、統計量は\cref{eq:03-t}の$T^2$、参照する分布は$F_{1,K-1}$（$t_{K-1}$の2乗）になり、上の正確な結果と一致する。$\hat\sigma_b^2=0$の場合の分母は、上で述べた$(\mathrm{SSB}+\mathrm{SSW})/(Kn-1)$になる（この式をそのまま当てはめた場合。ソフトウェアが端でどう扱うかは確かめていない）。2群の比較でも、$X$の列が人の中で一定なので同じ計算になり、補正は$0$、$K\ge7$なら$m=K-2$、$\kappa_F=1$である。不つり合いなデータや傾きの変量効果があるときは、どちらの方法も近似なので、どの方法を使ったかを報告する。
+
+平均の式は正しいが$V_i$の形が怪しいときは、第2章のサンドイッチ分散が候補になる。ただし\cref{thm:02-lz}の作業共分散は$\phi S_i^{1/2}R_iS_i^{1/2}$の形である。恒等リンクの変量切片モデルは、分散一定の交換可能な作業相関（$\alpha=\sigma_b^2/(\sigma_b^2+\sigma^2)$）なのでこの形になり、相関の推定の速さなど\cref{thm:02-lz}の残りの仮定がそろえば使える。傾きの変量効果があると分散が時刻で変わり、この形から外れるので、\cref{thm:02-lz}をそのまま引くことはできない。
+
+\section{分散が0かどうかの検定}\label{sec:03-boundary}
+
+「個人差はあるか」は$H_0:\sigma_b^2=0$という仮説である。$\sigma_b^2\ge0$なので、真値は母数の範囲の端にあり、尤度比統計量$\mathrm{LR}=2(\sup\ell-\sup_{H_0}\ell)$の極限は、通常の$\chisq_1$にならない。一元配置では直接示せる。
+
+\begin{teiri}[変量切片の尤度比検定]\label[teiri]{thm:03-lrt}
+(H1) (K3)のモデルで、母数の範囲は\cref{thm:03-oneway}の(H2)。(H2) 真値は$\sigma_b^2=0$。(H3) $n\ge2$を固定し$K\to\infty$。このときMLの尤度比統計量は
+\[
+\mathrm{LR}\xrightarrow{d}\tfrac12\chisq_0+\tfrac12\chisq_1
+\]
+（$\chisq_0$は$0$に集中する分布。右辺は2つを半々に混ぜた分布）。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$s=\mathrm{SSW}/\{K(n-1)\}$、$l=\mathrm{SSB}/K$、$u=l/s$とする。\cref{thm:03-oneway}より、$u>1$では対立仮説の下の最大点は$(\sigma^2,\lambda)=(s,l)$、$H_0$の下（$\lambda=\sigma^2$）の最大点は$t_0=\{(n-1)s+l\}/n$である。\cref{eq:03-oneway}に代入すると2次形式の部分はどちらも$Kn$になり
+\[
+\mathrm{LR}=Kn\log t_0-K(n-1)\log s-K\log l=K\,h(u),\qquad h(u)=n\log\frac{n-1+u}{n}-\log u.
+\]
+$u\le1$なら2つの最大点は一致して$\mathrm{LR}=0$。(H2)より$\sigma^2=\lambda$なので、(K3)と中心極限定理から$\sqrt K(l/\sigma^2-1)\xrightarrow{d}\Normal(0,2)$、$\sqrt K(s/\sigma^2-1)\xrightarrow{d}\Normal(0,2/(n-1))$で、2つは独立。よって$\sqrt K(u-1)\xrightarrow{d}\Normal(0,\frac{2n}{n-1})$（(K4)）。$h(1)=0$、$h'(1)=0$、$h''(1)=(n-1)/n$なので、テイラーの定理と$u\to1$（確率収束）より$Kh(u)=\frac{n-1}{2n}\{\sqrt K(u-1)\}^2(1+o_P(1))$。$Z\sim\Normal(0,1)$として、(K4)より$\mathrm{LR}=Kh(u)\ind\{\sqrt K(u-1)>0\}\xrightarrow{d}Z^2\ind\{Z>0\}$である。
+\end{proof}
+
+\noindent 依存：\cref{thm:03-oneway}、(K3)、(K4)。使われる場所：\cref{enshu:03-B2,enshu:03-C2}。
+
+\noindent 有意水準5\%では、$\frac12\Prob(\chisq_1>c)=0.05$となる$c$を使う。付表の$\chisq_1$の上側10\%点$c=2.706$である。$\chisq_1$の5\%点$3.841$を使うと、漸近的な第1種の誤りは半分の$0.025$になり、検出力を損する。
+
+\noindent 半々になる理由は、証明の中の$u-1$にある。$u-1$は、$0$で切らないモーメント推定量の符号を（MLの除数で）表す量で、真値が端の$0$なら、大きい$K$ではほぼ対称に正負へ振れる。負に出た半分は、推定値が端の$0$に貼りついて$\mathrm{LR}=0$になる。正に出た半分は、端がないときと同じ2次の近似が効いて$\chisq_1$になる。分散の母数が2つとも端にかかる場合は、混ぜる割合が情報量の相関にも依存する（ST1 系14.8(c)）。
+
+\noindent (H3)の$K\to\infty$を外すと成り立たない。$K$を固定すると、$\Prob(\mathrm{LR}=0)$は\cref{eq:03-zero}のMLの式（$\gamma=0$）で、$K=n=3$では$19/27\approx0.704$である。$n$を増やしても直らない。$n\to\infty$で$F_{K-1,K(n-1)}$は$\chisq_{K-1}/(K-1)$に近づくので$\Prob(\mathrm{LR}=0)\to\Prob(\chisq_{K-1}\le K)$となり、$K=3$なら$\Prob(\chisq_2\le3)=1-e^{-1.5}=0.777$である（付表より$e^{-1.5}=0.2231$）。「観測数が多い」ことと、この漸近論の「大きい」は別である。一元配置なら、近似を使わずF検定をすればよい。
+
+\noindent 有限の$K$でのずれは大きい。$n=3$、$\sigma_b^2=0$で、MLの尤度比が$2.706$と$3.841$を超える確率は\cref{tab:03-size}のとおりで、どちらの臨界値でも目標より小さい（保守的）。厳密値は、$\mathrm{LR}$が$F$の単調な関数であることから$F$分布で計算した。乱数実験（各$20$万回）は6通りすべてで標準誤差の4倍以内だった。
+
+\begin{center}\small
+\begin{minipage}{\linewidth}\centering
+\captionof{table}{MLの尤度比検定の実際の第1種の誤り（$n=3$、厳密値）}\label{tab:03-size}
+\begin{tabular}{ccc}
+\toprule
+人数$K$ & 臨界値$2.706$（目標$0.05$） & 臨界値$3.841$（漸近値$0.025$）\\
+\midrule
+3 & 0.025 & 0.012\\
+10 & 0.033 & 0.016\\
+100 & 0.043 & 0.021\\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\end{center}
+
+\noindent 一般の混合モデルでは、ST1 定理14.4と系14.8が枠組みになる。要る仮定は、独立で同分布のクラスタ、スコアの2次の積率とフィッシャー情報量の正則性、母数の範囲が真値で近似錐をもつこと、対数尤度の2次展開、推定量の$\sqrt K$の速さである。変量切片だけのモデルで分散$0$を調べるなら、錐は$[0,\infty)$で系14.8(a)の$\frac12\chisq_0+\frac12\chisq_1$になる。切片のみのモデルに傾きの変量効果を足す（$G$を$1\times1$から$2\times2$へ）場合は、切片の分散が正なら、真値の近くで「傾きの分散は$\ge0$、切片と傾きの共分散は自由」という錐になり、系14.8(b)の$\frac12\chisq_1+\frac12\chisq_2$になる。$q$個から$q+1$個へ増やす場合の$\frac12\chisq_q+\frac12\chisq_{q+1}$は文献\cite{stramlee1994}の結果で、この冊では仮定の確認も証明もしていない（この論文には訂正記事があるが、その中身は確かめていない）。施設と医師が交差する場合のように独立なクラスタに分けられないと、この枠組みは使えず、混ぜる割合が$1/2$になる保証はない。REMLの尤度比も一元配置では同じ極限になる（\cref{enshu:03-C2}）。
+
+\section{連続時間の相関：OU過程とその積分}\label{sec:03-ou}
+
+変量切片だけでは、どの2回の測定も同じ強さで相関する。実際には、近い時刻の値ほど似ていることが多く、測定の間隔は人によって違う。そこで人ごとの連続時間の揺らぎ$U_i(t)$を入れて
+\begin{equation}\label{eq:03-oumodel}
+Y_{ij}=x_{ij}\transp\beta+b_i+U_i(t_{ij})+\varepsilon_{ij}
+\end{equation}
+とする。$U_i$は定常な\emphx{OU（オルンシュタイン・ウーレンベック）過程}$\dd U=-\alpha U\,\dd t+\tau\,\dd W$（$\alpha,\tau>0$、$U(0)\sim\Normal(0,\tau^2/(2\alpha))$は$W$と独立）で、$b_i,U_i,\varepsilon_i$は独立とする。PR4 定理7.8(b)の$\theta,\mu,\sigma$を$\alpha,0,\tau$にすれば、$U$はガウス過程で$\Cov(U(s),U(t))=\frac{\tau^2}{2\alpha}e^{-\alpha\abs{t-s}}$。したがって$V_i$の$(j,k)$成分は$\sigma_b^2+\frac{\tau^2}{2\alpha}e^{-\alpha\abs{t_{ij}-t_{ik}}}+\sigma^2\ind\{j=k\}$である。等間隔$\Delta$なら相関の部分は$\rho=e^{-\alpha\Delta}$の1次の自己回帰（AR(1)）で、不等間隔でも同じ式が使える。
+
+値そのものではなく、変化の速さがOU過程に従うと考えるモデルもある。このとき値の揺らぎは積分$I(t)=\int_0^tU(u)\,\dd u$になる\cite{taylor1994}。
+
+\begin{teiri}[積分したOU過程の共分散]\label[teiri]{thm:03-iou}
+(H1) $U$は上の定常OU過程で、道は連続。$I(t)=\int_0^tU(u)\,\dd u$。このとき$I$は平均$0$のガウス過程で、$s,t\ge0$に対し
+\begin{equation}\label{eq:03-iou}
+\Cov(I(s),I(t))=\frac{\tau^2}{2\alpha^3}\bigl\{2\alpha\min(s,t)+e^{-\alpha s}+e^{-\alpha t}-1-e^{-\alpha\abs{t-s}}\bigr\}.
+\end{equation}
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+道が連続なので$I(t)$はリーマン和の極限で、確率変数である。有限個の時刻でのリーマン和の組は平均$0$の正規ベクトルで、その共分散は連続関数のリーマン和として収束する。和そのものは各$\omega$で収束するので特性関数も収束し、極限の特性関数は正規分布のものになる。$\E\abs{U(u)U(v)}\le\tau^2/(2\alpha)$は$[0,s]\times[0,t]$で可積分なので、フビニの定理より
+\[
+\Cov(I(s),I(t))=\frac{\tau^2}{2\alpha}\int_0^s\!\!\int_0^te^{-\alpha\abs{u-v}}\,\dd v\,\dd u.
+\]
+$s\le t$とする。$u\le s$に対し内側は$\int_0^ue^{-\alpha(u-v)}\dd v+\int_u^te^{-\alpha(v-u)}\dd v=\{2-e^{-\alpha u}-e^{-\alpha(t-u)}\}/\alpha$。これを$u$で$0$から$s$まで積分して
+\[
+\frac1\alpha\Bigl\{2s-\frac{1-e^{-\alpha s}}{\alpha}-\frac{e^{-\alpha(t-s)}-e^{-\alpha t}}{\alpha}\Bigr\}.
+\]
+$\tau^2/(2\alpha)$を掛けると\cref{eq:03-iou}になる。式は$s,t$について対称なので、$s>t$でも成り立つ。
+\end{proof}
+
+\noindent 依存：PR4 定理7.8(b)。使われる場所：\cref{kei:03-bm,kei:03-slope}、\cref{enshu:03-B4}。
+
+\noindent (H1)の定常性は式に効く。初期値だけを$U(0)=0$に変えると、小さい$t$で$U(u)\approx\tau W(u)$だから$\Var I(t)$は$\tau^2t^3/3$の大きさになる。\cref{eq:03-iou}の$\Var I(t)$は小さい$t$で$\tau^2t^2/(2\alpha)$なので、次数が違う。ソフトウェアや文献で積分OU過程を使うときは、初期値の約束を確かめる。
+
+\begin{kei}[ブラウン運動になる極限]\label[kei]{kei:03-bm}
+$\kappa>0$を固定し$\tau=\kappa\alpha$として$\alpha\to\infty$とすると、$\Cov(I(s),I(t))\to\kappa^2\min(s,t)$で、$I$の有限次元分布は$\kappa W$のものに収束する。\ \Shoumei
+\end{kei}
+\begin{proof}
+\cref{eq:03-iou}の第1項は$\kappa^2\min(s,t)$で、残りは$\frac{\kappa^2}{2\alpha}$と$[-2,2]$の値の積である。平均$0$の正規ベクトルは、共分散行列が収束すれば、特性関数の収束により分布収束する。
+\end{proof}
+
+\noindent 依存：\cref{thm:03-iou}。使われる場所：積分OU過程と他のモデルの関係。
+
+\noindent このとき$U$自身の分散$\kappa^2\alpha/2$は発散する。速さは激しく揺れるが、積分は穏やかになる。係数の比$\tau/\alpha$を固定することが要る（(H1)のもとで$\tau$を固定して$\alpha\to\infty$にすると、$I\to0$になる）。ブラウン運動の区間平均を観測する場合の相関はPR9 定理6.3、OU過程の区間平均はPR9 定理6.9にある。\cref{eq:03-oumodel}で$\beta$と分散が分かっていれば、$U_i(t)$のBLUPは、\cref{thm:03-cond}より正規のもとで条件つき期待値であり、時間順に計算するPR9 第7章のカルマンフィルタと平滑化がその逐次版になる。
+
+\subsection*{積分OU過程は、傾きの変量効果とブラウン運動の間にある}
+
+\begin{kei}[傾きの変量効果になる極限]\label[kei]{kei:03-slope}
+(H1) \cref{thm:03-iou}の仮定で、分散$v=\tau^2/(2\alpha)$を固定して$\alpha\downarrow0$とする。このとき$\Cov(I(s),I(t))\to v\,st$で、有限次元分布は$\xi t$（$\xi\sim\Normal(0,v)$）のものに収束する。\ \Shoumei
+\end{kei}
+\begin{proof}
+$s\le t$とする。\cref{eq:03-iou}の中括弧を$\alpha$で2次まで展開すると、1次の項は$2s-s-t+(t-s)=0$で、2次の項は$\frac{\alpha^2}2\{s^2+t^2-(t-s)^2\}=\alpha^2st$、残りは$O(\alpha^3)$である。$\tau^2/(2\alpha^3)=v/\alpha^2$を掛ける。分布の収束は\cref{kei:03-bm}と同じ。
+\end{proof}
+
+\noindent 依存：\cref{thm:03-iou}、\cref{kei:03-bm}の証明。使われる場所：積分OU過程と他のモデルの関係。
+
+\noindent$\alpha$が小さいと、各人の速さは観測期間中ほとんど変わらず、人ごとに違う一定の傾きになる。$\alpha$が大きい（$\tau/\alpha$を固定）と、速さはすぐに忘れられ、値はブラウン運動のようにさまよう。傾きの変量効果を入れるか、ブラウン運動を入れるかという2つのモデルを、1つの母数$\alpha$がつないでいる。ただし極限で固定する量が違う。傾きの変量効果の極限（$\alpha\downarrow0$）では$v=\tau^2/(2\alpha)$を、ブラウン運動の極限（$\alpha\to\infty$）では$\tau/\alpha$を固定する。
+
+値の相関が時間差でどう減るかを、3つのモデルで比べる（\cref{fig:03-corr}）。分散の合計を$1$にそろえると、変量切片と誤差だけなら相関は時間差によらず一定、OU過程と誤差なら$0$へ減り、3つとも入れると変量切片の分で下げ止まる。時間差$0$の近くで$1$にならないのは測定誤差の分である。短い間隔の測定がないと、この「$0$での段差」が見えないので、次に述べる識別の問題が起こる。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=18mm,y=36mm,font=\small]
+\draw[-{Stealth}] (0,0) -- (5.3,0) node[right]{時間差};
+\draw[-{Stealth}] (0,0) -- (0,1.1) node[above]{相関};
+\foreach \x in {1,2,3,4,5} \draw (\x,0.02) -- (\x,-0.02) node[below]{\x};
+\foreach \y in {0.5,1} \draw (0.04,\y) -- (-0.04,\y) node[left]{\y};
+\draw[bkgray,thick,dashed] (0.02,0.5) -- (5,0.5) node[right]{切片0.5＋誤差0.5};
+\draw[bkred,thick] plot[domain=0.02:5,samples=60] (\x,{0.8*exp(-0.7*\x)}) node[above right]{OU 0.8＋誤差0.2};
+\draw[bkblue,very thick] plot[domain=0.02:5,samples=60] (\x,{0.3+0.5*exp(-0.7*\x)}) node[above right]{切片0.3＋OU 0.5＋誤差0.2};
+\fill (0,1) circle (1.6pt);
+\end{tikzpicture}
+\caption{時間差と相関（$\alpha=0.7$。数字は分散の内訳）。時間差$0$では1。}
+\label{fig:03-corr}
+\end{figure}
+
+\subsection*{時点が少ないと、何が推定できないか}
+
+\begin{meidai}[等間隔の3時点では分けられない]\label[meidai]{prop:03-ou3}
+全員が時刻$0,1,2$だけで測られ、平均の式が同じ\cref{eq:03-oumodel}では、$(\sigma_b^2,v,\rho,\sigma^2)$（$v=\tau^2/(2\alpha)$、$\rho=e^{-\alpha}$）は$Y$の分布から決まらない。\ \Shoumei
+\end{meidai}
+\begin{proof}
+共分散行列の異なる成分は、分散$s_0=\sigma_b^2+v+\sigma^2$、時間差1の$c_1=\sigma_b^2+v\rho$、時間差2の$c_2=\sigma_b^2+v\rho^2$の3つだけで、母数は4つある。$(1,1,0.5,0.5)$は$(s_0,c_1,c_2)=(2.5,1.5,1.25)$を与える。$\rho=0.6$にすると、$v=(c_1-c_2)/\{\rho(1-\rho)\}=25/24$、$\sigma_b^2=c_1-v\rho=7/8$、$\sigma^2=s_0-\sigma_b^2-v=7/12$がすべて正で、同じ$(2.5,1.5,1.25)$を与える。
+\end{proof}
+
+\noindent 依存：\cref{eq:03-oumodel}の共分散。使われる場所：観測時点の計画（\cref{enshu:03-D1}）。
+
+\noindent 変量切片を外すと、3時点なら$\rho=c_2/c_1$から決まる。ただし、決まることと精度よく推定できることは別である。$\alpha=\log2=0.693$、$v=1$、$\sigma^2=0.5$、$K=100$で、正規分布のフィッシャー情報量$I_{ab}=\frac K2\mathrm{tr}(V^{-1}\partial_aV\,V^{-1}\partial_bV)$から漸近標準誤差を数値で求めると、\cref{tab:03-fisher}になる（$\tau^2=2\alpha v$。\texttt{check\_ch03.py}）。3時点では$\alpha$の標準誤差が真値の8割近くあり、$\hat\alpha$と$\hat\sigma^2$の漸近相関は$-0.94$である。「相関が速く減るが測定誤差は小さい」と「相関はゆっくり減るが測定誤差が大きい」が、データの上でよく似るからである。\Suuchi
+
+\begin{center}\small
+\begin{minipage}{\linewidth}\centering
+\captionof{table}{漸近標準誤差（$K=100$、間隔1、変量切片なし。数値）}\label{tab:03-fisher}
+\begin{tabular}{cccc}
+\toprule
+1人の測定数 & $\alpha$（真値0.693） & $\tau^2$（真値1.386） & $\sigma^2$（真値0.5）\\
+\midrule
+3 & 0.53 & 1.80 & 0.55\\
+6 & 0.25 & 0.85 & 0.27\\
+12 & 0.16 & 0.54 & 0.17\\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\end{center}
+
+\section{使えない場面}\label{sec:03-limits}
+
+\subsection*{変量効果が共変量と相関する}
+
+重症の患者ほど高い用量を使う、という状況では、人のずれ$b_i$と共変量が関係する。\cref{def:03-lmm}は$\E[b_i\mid X_i]=0$を含んでいるので、この仮定が崩れる。
+
+\begin{meidai}[人の平均を通した交絡]\label[meidai]{prop:03-mundlak}
+クラスタは独立同分布、大きさ$n\ge2$で、共変量$x_{ij}$はスカラー、2次の積率をもつ。$\bar x_i$はクラスタの平均、$d_{ij}=x_{ij}-\bar x_i$とする。$y_{ij}=\beta_0+\beta x_{ij}+\gamma\bar x_i+a_i+\varepsilon_{ij}$で、$a_i,\varepsilon_{ij}$は$x_i$を与えると平均$0$で、$\E a_i^2<\infty$、$\E\varepsilon_{ij}^2<\infty$とする。$S_w=\E\sum_jd_{ij}^2>0$、$S_b=n\Var\bar x_i>0$とする。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $\bar x_i$を入れずに、固定した$\sigma^2,\sigma_b^2$の変量切片モデルの一般化最小二乗法で切片と$x$の係数を推定すると、$K\to\infty$で傾きは
+\[
+\beta+w\gamma,\qquad w=\frac{S_b/\lambda}{S_w/\sigma^2+S_b/\lambda}
+\]
+に確率収束する（$\lambda=\sigma^2+n\sigma_b^2$）。
+\item $\bar x_i$を共変量に加えると、$x_{ij}$の係数は、クラスタ内の偏差だけを使う推定量$\sum d_{ij}y_{ij}/\sum d_{ij}^2$に、どの$\sigma^2,\sigma_b^2$でも一致する（大きさが違っていても成り立つ。要るのは$\sum d_{ij}^2>0$と$\bar x_i$が全員同じでないこと）。
+\end{enumerate}
+\ \Shoumei
+\end{meidai}
+\begin{proof}
+$V_i^{-1}=\sigma^{-2}(I-J/n)+\lambda^{-1}J/n$である（$\mathbf1$の方向とその直交方向で確かめる）。(a) 切片と傾きの候補$\tilde\beta_0,\tilde\beta_1$の正規方程式は、$r_{ij}=y_{ij}-\tilde\beta_0-\tilde\beta_1x_{ij}$の人の平均を$\bar r_i$として
+\[
+\frac n\lambda\sum_i\bar r_i=0,\qquad\sum_i\Bigl\{\frac1{\sigma^2}\sum_jd_{ij}r_{ij}+\frac n\lambda\bar x_i\bar r_i\Bigr\}=0
+\]
+である。第1式は$\tilde\beta_0=\bar y-\tilde\beta_1\bar x$（$\bar x,\bar y$は全体の平均）を与える。第2式に代入すると、傾きは$\tilde\beta_1=(\hat S_{wy}/\sigma^2+\hat S_{by}/\lambda)/(\hat S_w/\sigma^2+\hat S_b/\lambda)$となる。$\hat S_w=K^{-1}\sum d_{ij}^2$、$\hat S_{wy}=K^{-1}\sum d_{ij}y_{ij}$、$\hat S_b,\hat S_{by}$は人の平均の偏差の積和を$n/K$倍したものである。$\sum_jd_{ij}=0$より$\hat S_{wy}$には$\gamma,a_i$が入らず$\hat S_{wy}\to\beta S_w$、$\bar y_i=\beta_0+(\beta+\gamma)\bar x_i+a_i+\bar\varepsilon_i$より$\hat S_{by}\to(\beta+\gamma)S_b$（大数の法則）。代入する。
+
+(b) 平均の式を$c+\beta d_{ij}+(\beta+\gamma)\bar x_i$と書き直す。列$d_i$と列$\mathbf1,\bar x_i\mathbf1$は、$\mathbf1\transp V_i^{-1}d_i=\lambda_i^{-1}\mathbf1\transp d_i=0$より$V_i^{-1}$の内積で直交する。正規方程式が分かれ、$d$の係数は$\sum d_i\transp V_i^{-1}y_i/\sum d_i\transp V_i^{-1}d_i=\sum d_i\transp y_i/\sum d_i\transp d_i$になる。
+\end{proof}
+
+\noindent 依存：(K4)。使われる場所：\cref{enshu:03-B3}。
+
+\noindent 共変量の効果を、\emphx{クラスタ内}の効果（同じ人の中で$x$が増えたときの変化）と、\emphx{クラスタ間}の効果に分けて書く方法を、\emphx{ムンドラック型}の定式化という\cite{mundlak1978}。(a)の偏りは、$\E[b_i\mid x_i]=\gamma\bar x_i$を無視した結果である。数値で見る。$x_{ij}=m_i+e_{ij}$（$m_i,e_{ij}$は独立な分散1の量）、$\beta=\gamma=1$、$\sigma^2=\sigma_b^2=1$では、$S_w=n-1$、$S_b=n+1=\lambda$なので$w=1/n$となり、極限は$n=2$で$1.5$、$n=8$で$1.125$、$n=50$で$1.02$である。1人の測定を増やすと偏りは小さくなるが、$n$を固定して人数だけ増やしても消えない。
+
+(a)と(b)で、時間で変わらない$a_i$の効き方は違う。(b)の係数は
+\[
+\frac{\sum d_{ij}y_{ij}}{\sum d_{ij}^2}=\beta+\frac{\sum d_{ij}\varepsilon_{ij}}{\sum d_{ij}^2}
+\]
+である。$\sum_jd_{ij}=0$なので、$a_i$は$x_i$とどう関係していても消える。したがって(b)の一致性には$\E[a_i\mid x_i]=0$は要らず、$\E[\varepsilon_{ij}\mid x_i]=0$、$\E\varepsilon_{ij}^2<\infty$、$S_w>0$と$x$の2次の積率があればよい（$\E\abs{d_{ij}\varepsilon_{ij}}$がコーシー・シュワルツの不等式で有限になり、大数の法則が使える）。残るのは、時間とともに変わる交絡（$\varepsilon_{ij}$が$d_{ij}$と相関する場合）と、$x$の効果そのものが人によって違い、その違いが$x$のばらつきと関係する場合である。
+
+\noindent$x_{ij}$と$\bar x_i$の両方を共変量にすると、$\bar x_i$の係数が$\gamma$である。これを$0$とする仮説をワルド検定すれば、クラスタ内とクラスタ間の傾きが同じかを調べられる。棄却されなくても、偏りがないことの証明にはならない。クラスタの数が少なければ検出力は低い。また、時間とともに変わる交絡はクラスタ内の傾きにも入るので、2つの傾きが同じでも、そうした交絡がないことまでは確かめられない。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=13mm,y=9mm,font=\small]
+\draw[-{Stealth}] (-0.3,0) -- (6.4,0) node[right]{$x$};
+\draw[-{Stealth}] (0,-0.3) -- (0,5.2) node[above]{$y$};
+\foreach \m/\c in {1/0.6,3/2.0,5/3.4} {
+  \draw[bkblue,very thick] (\m-0.8,\c-0.24) -- (\m+0.8,\c+0.24);
+  \foreach \d in {-0.6,0,0.6} \fill[bkblue] (\m+\d,\c+0.3*\d) circle (1.8pt);
+}
+\draw[bkred,thick,dashed] (0.3,0.11) -- (5.8,3.96) node[right]{人の平均を結ぶ傾き};
+\node[bkblue,align=left,anchor=west] at (1.2,4.2) {同じ人の中の傾き（ゆるい）};
+\end{tikzpicture}
+\caption{3人のデータの模式図。人の中の傾き$\beta=0.3$と、人の平均の傾き$\beta+\gamma=0.7$が違うと、両方を混ぜた推定は中間の値になる。}
+\label{fig:03-mundlak}
+\end{figure}
+
+\subsection*{傾きの個人差を無視する}
+
+傾きに個人差があるのに変量切片だけを入れると、平均の傾きは正しく推定できても、その標準誤差が小さく出る。
+
+\begin{meidai}[変量傾きを落とした場合]\label[meidai]{prop:03-slope}
+(H1) 全員が同じ時刻$t_1,\dots,t_n$（$n\ge3$、$S_t=\sum(t_j-\bar t)^2>0$）で測られる。(H2) 真のモデルは$Y_{ij}=\beta_0+\beta_1t_j+b_{0i}+b_{1i}t_j+\varepsilon_{ij}$で、\cref{def:03-lmm}をみたし、$g_{11}=\Var b_{1i}$、$\Var\varepsilon_{ij}=\sigma^2$。このとき、変量切片だけのモデルの一般化最小二乗法の傾きは、分散の比をどう選んでも
+\[
+\hat\beta_1=\frac1K\sum_i\hat s_i,\quad\hat s_i=\frac{\sum_j(t_j-\bar t)Y_{ij}}{S_t},\quad\Var\hat\beta_1=\frac{\sigma^2+g_{11}S_t}{KS_t}.
+\]
+一方、同じデータで変量切片モデルの残差分散を「人ごとの切片と共通の傾き」の残差平均平方$\hat\sigma_w^2$で推定すると、$K\to\infty$で$\hat\sigma_w^2\to\sigma^2+g_{11}S_t/(n-1)$（確率収束）なので、報告される分散$\hat\sigma_w^2/(KS_t)$の$K$倍は$\{\sigma^2+g_{11}S_t/(n-1)\}/S_t$に近づく。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$V_i^{-1}=c_1(I-J/n)+c_2J/n$（$c_1,c_2>0$）の形で、時刻の偏差の列$t-\bar t\mathbf1$は$\mathbf1$と直交するから、切片の列とも$V_i^{-1}$の内積で直交する。よって傾きは偏差の列だけで決まり、上の$\hat\beta_1$になる。$\sum(t_j-\bar t)=0$より$\hat s_i=\beta_1+b_{1i}+\sum(t_j-\bar t)\varepsilon_{ij}/S_t$で、分散は$g_{11}+\sigma^2/S_t$。独立な$K$人の平均をとる。次に、人の中の残差は$r_{ij}=(\hat s_i-\hat\beta_1)(t_j-\bar t)+e_{ij}$と分かれ、$e_{ij}$は人ごとの直線の当てはめの残差で、第2項と直交する。$b_i$は直線の中に入るので$e_{ij}$には$\varepsilon$だけが残る。よって
+\[
+\sum_{ij}r_{ij}^2=S_t\sum_i(\hat s_i-\hat\beta_1)^2+\sum_{ij}e_{ij}^2 .
+\]
+大数の法則より$K^{-1}$倍は$S_t(g_{11}+\sigma^2/S_t)+(n-2)\sigma^2=(n-1)\sigma^2+g_{11}S_t$に収束する。自由度$K(n-1)-1$で割る。
+\end{proof}
+
+\noindent 依存：\cref{def:03-lmm}、(K4)。使われる場所：傾きの個人差を無視した標準誤差の説明。
+
+\noindent 時刻$0,1,2,3$（$S_t=5$）、$g_{11}=\sigma^2=1$では、本当の分散の$K$倍は$6/5$、報告される値は$(1+5/3)/5=8/15$に近づき、比は$9/4$である。標準誤差は$2/3$に縮んで出る。$g_{11}=0$なら2つは一致する。直し方は、傾きの変量効果を入れること、または$\beta_1$の標準誤差に第2章のサンドイッチ分散を使うことである（切片だけの作業モデルは交換可能な作業相関なので、平均の式が正しく\cref{thm:02-lz}の条件がそろえば使える）。
+
+\subsection*{そのほかの場面と仮定の表}
+
+クラスタが少ないと分散の推定値は不安定で、$0$になることも多い（\cref{reidai:03-zero}）。小標本の自由度の補正は近似である。脱落があるとき、尤度に基づく推定はMAR（missing at random）で、かつモデルが正しければ妥当になりうるが、その条件と証明は第5章の\cref{thm:05-ignor}にある。正規性や$V_i$の形が誤っていると、予測$\hat b_i$と分散の推定は影響を受ける。病院が少数で医師が入れ子になる、交差する、といった構造は、この章の独立なクラスタの理論の外である。
+
+\begin{center}\small
+\begin{minipage}{\linewidth}\centering
+\captionof{table}{識別の仮定と、データから調べられる度合い}\label{tab:03-ident}
+\begin{tabular}{L{66mm}L{72mm}}
+\toprule
+仮定 & データとの関係\\
+\midrule
+$\E[b_i\mid X_i]=0$（測っていない人の特性と共変量が無関係） & クラスタ内と間の係数の差は調べられるが、ずれの原因までは分からない\\
+$\beta$を効果と読むなら、交換可能性（未測定の交絡がない） & 否定できない\\
+脱落がMAR & 欠けた値への依存は調べられない\\
+\bottomrule
+\end{tabular}
+\end{minipage}
+
+\medskip
+\begin{minipage}{\linewidth}\centering
+\captionof{table}{推定の仮定（モデルと正則条件）}\label{tab:03-est}
+\begin{tabular}{L{66mm}L{72mm}}
+\toprule
+仮定 & どこで使うか\\
+\midrule
+平均の式$X_i\beta+Z_ib_i$ & すべて\\
+$b_i,\varepsilon_i$の平均$0$、無相関、$G,R_i$の形 & \cref{thm:03-henderson,thm:03-blup}\\
+正規性 & 尤度、\cref{thm:03-cond,thm:03-kh}、検定\\
+独立なクラスタ、$K\to\infty$ & \cref{thm:03-lrt}、サンドイッチ分散\\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\end{center}
+
+\begin{summarybox}
+\begin{itemize}
+\item 混合モデルは階層の形で書くが、$\beta$の推定は周辺の形$\Normal(X\beta,V)$で決まる。階層の母数が周辺から決まるには条件が要る。
+\item REMLは、$X$が列フルランク、$V$が正定値のとき、$\beta$で尤度を積分した量を最大にする。固定効果の違うモデルの比較には使わない。
+\item $G,R$が正定値、$X$が列フルランクなら、ヘンダーソンの方程式の解が一般化最小二乗推定量とBLUPで、係数行列の逆は$(\hat\beta-\beta,\hat b-b)$の分散。最良性は、分散が既知で$b,\varepsilon$が無相関・平均$0$のときの「線形不偏の中で」の話で、正規なら$\beta$既知の条件つき期待値は全関数の中で最良。
+\item 分散を推定すると、正規性と、推定量が残差だけの関数であることのもとで、2次の積率が有限なら、$\hat\beta$の散らばりは$\Phi(\theta_0)$以上になる。
+\item 分散$0$の検定の$\frac12\chisq_0+\frac12\chisq_1$は、一元配置では$n$固定・$K\to\infty$の結果である。
+\item 等間隔3時点では、変量切片・OU過程・測定誤差は分けられない。
+\end{itemize}
+\end{summarybox}
+
+\section{演習}\label{sec:03-ex}
+
+Aは定義や定理を1回当てはめる問題、Bは道具を選ぶ問題、Cは証明や構成をする問題、Dは答えが1つに決まらない問題である。
+
+\begin{enshu}\label[enshu]{enshu:03-A1}\Nan{A}（目安10分。道具：\cref{thm:03-oneway,kei:03-ri}）\quad
+$Y_{ij}=\mu+b_i+\varepsilon_{ij}$（$b_i\sim\Normal(0,\sigma_b^2)$、$\varepsilon_{ij}\sim\Normal(0,\sigma^2)$、すべて独立）で、3人のデータが$(4,5,6)$、$(7,8,9)$、$(5,7,6)$である。分散分析の2つの平均平方、REMLとMLの$\hat\sigma^2,\hat\sigma_b^2$、REMLの値を使った$\hat b_i$を求め、$\sigma_b^2=0$を有意水準5\%のF検定で調べよ。
+\end{enshu}
+
+\needspace{5\baselineskip}
+\begin{enshu}\label[enshu]{enshu:03-A2}\Nan{A}（目安10分。道具：\cref{kei:03-ri,thm:03-cond}）\quad
+変量切片モデルで$\mu$、$\sigma_b^2=4$、$\sigma^2=12$が分かっているとする。ある人の測定の平均が$\mu+6$のとき、測定が3回の場合と12回の場合の$\hat b$と予測誤差の分散を求めよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:03-A3}\Nan{A}（目安10分。道具：\cref{eq:03-oumodel}の共分散）\quad
+$Y_j=b+U(t_j)+\varepsilon_j$で、$\Var b=2$、$U$は定常なOU過程で分散$4$、時間差1の相関$1/2$、$\Var\varepsilon_j=1$、すべて独立とする。時刻$0,1,3$の測定の共分散行列を求めよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:03-B1}\Nan{B}（目安25分。道具：\cref{kei:03-ri,kei:03-var}）\quad
+つり合った変量切片モデル$Y_{ij}=\mu+b_i+\varepsilon_{ij}$（$K$人、$n$回、$\mu$は未知、$\sigma_b^2,\sigma^2$は既知）で、$\Var\hat b_i$と$\Var(\hat b_i-b_i)$を求め、和が$\sigma_b^2$になることを確かめよ。$K=5$、$n=3$、$\sigma_b^2=4$、$\sigma^2=12$の値も書け。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:03-B2}\Nan{B}（目安25分。道具：\cref{thm:03-lrt}の式）\quad
+$K=50$人を各4回測ったつり合った一元配置の変量切片モデルで、$\mathrm{SSB}=800$、$\mathrm{SSW}=1500$だった。MLの尤度比統計量を付表の対数を使って計算し、$\sigma_b^2=0$の検定の近似p値を求めよ。$\chisq_1$をそのまま使った場合とも比べよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:03-B3}\Nan{B}（目安20分。道具：\cref{prop:03-mundlak}）\quad
+真のモデルを$y_{ij}=\beta_0+\beta x_{ij}+\gamma\bar x_i+a_i+\varepsilon_{ij}$（$a_i,\varepsilon_{ij}$は平均$0$、分散$1$で、互いにも$x$とも独立）とし、$\beta=1$、$\gamma=-1.5$、$x_{ij}=m_i+e_{ij}$で$\Var m_i=2$、$\Var e_{ij}=1$（すべて独立）とする。$\bar x_i$を入れない変量切片モデルを、$\sigma^2=\sigma_b^2=1$を使う一般化最小二乗法で当てはめる。傾きの、$K\to\infty$の極限を$n=4$で求め、$n\to\infty$（$K\to\infty$の極限をとった後）でどうなるか述べよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:03-B4}\Nan{B}（目安30分。道具：\cref{thm:03-iou}）\quad
+$I$を積分したOU過程とし、$D_1=I(h)$、$D_2=I(2h)-I(h)$（$h>0$）とする。$\Var D_1$、$\Cov(D_1,D_2)$を求め、相関が$\alpha h\to0$と$\alpha h\to\infty$でどうなるかを調べよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:03-C1}\Nan{C}（目安60分。道具：行列式とブロック行列）\quad
+$Y\sim\Normal_N(X\beta,V)$で、$X$は階数$p$、$V$は正定値とする。$A$を$A\transp X=0$をみたす階数$N-p$の$N\times(N-p)$行列とする。$A\transp Y$の対数尤度が、$A$と$X$だけで決まる定数を除いて\cref{eq:03-reml}に一致することを示し、定数も求めよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:03-C2}\Nan{C}（目安45分。道具：\cref{thm:03-oneway,thm:03-lrt}）\quad
+\cref{thm:03-lrt}の仮定のもとで、REMLの尤度比統計量が$\frac12\chisq_0+\frac12\chisq_1$に分布収束することを示せ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:03-C3}\Nan{C}（目安60分。道具：\cref{thm:03-blup}の考え方）\quad
+$\E Y=X\beta$、$\Var Y=V$（正定値）、$X$は階数$p$とし、新しい値$Y_*$は$\E Y_*=x_*\transp\beta$、$\Var Y_*=v_*$、$\Cov(Y,Y_*)=c$をもつ。(a) $Y$の線形不偏予測量の中で平均2乗誤差を最小にするものを求め、証明せよ。(b) $\beta$が既知で$x_{ij}\transp\beta$を引いた残差が定常OU過程そのもの（測定誤差も変量切片もない）とき、時刻$t_1<\dots<t_m$の値から時刻$t_m+h$の値を予測する式を求めよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:03-D1}\Nan{D}（目安数時間。計算機を使う）\quad
+1人6回まで、観測期間が$[0,5]$の場合に、\cref{eq:03-oumodel}の$\alpha$を最も精度よく推定する観測時刻の配置を調べよ。同じ人の観測時刻は$0.1$以上離すものとする。
+\end{enshu}

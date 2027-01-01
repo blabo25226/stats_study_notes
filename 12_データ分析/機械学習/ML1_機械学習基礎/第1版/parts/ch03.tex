@@ -1,0 +1,623 @@
+\chapter{Lasso・Elastic Net と疎性}\label{ch:03}
+
+\begin{goalbox}
+\begin{enumerate}
+\item Lasso の解が$\lambda>0$なら$X$の階数によらず存在することを示し、ある点が解かどうかを KKT 条件で判定できる。
+\item 当てはめ値が一意であることと、係数が一意になる十分条件を説明できる。
+\item 直交する計画での軟しきい値と、座標降下の1回の更新を計算できる。
+\item 同じ列が2本あるときの Lasso の解の全体を求め、Elastic Net がそれを1つに決める理由を言える。
+\item 雑音がある大きさ以下である事象の上で、予測誤差の上界を導ける。
+\item 真の変数の符号が正しく回復される十分条件と、それが破れる例を説明できる。
+\item 縮小による偏り、自由度、選択後の信頼区間、ラプラス事前分布との対応の限界を説明できる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad 『現代数理統計学の基礎』第2章から第7章の程度の数理統計学と線形代数。\cref{ch:02}（Ridge、有効自由度、事後分布）。\cref{ch:01}の固定した説明変数での楽観。
+
+\noindent\textbf{証明なしに使う事実}\quad
+\begin{enumerate}[label=(K\arabic*),leftmargin=*]
+\item $\R^p$の空でない有界閉集合の上で、連続関数は最小値をとる。$\R^n$の中の$n+1$本以上のベクトルは一次従属である。
+\item （PR2 定理11.7、チェルノフ上界）独立で同じ分布に従う確率変数について、標本の大きさを$1$とすると、$\theta\ge0$と任意の$t$で$\Prob(Z\ge t)\le e^{-\{\theta t-\Lambda(\theta)\}}$。ここで$\Lambda(\theta)=\log\E e^{\theta Z}$で、$Z\sim\Normal(0,1)$なら$\Lambda(\theta)=\theta^2/2$である。
+\item （ST1 補題6.23、スタインの等式）$Z\sim\Normal(0,1)$、$W=\mu+Z$で、$h$が各有界閉区間で絶対連続かつ$\E\abs{h'(W)}<\infty$なら、$\E[(W-\mu)h(W)]=\E h'(W)$。
+\item （ノート「回帰診断と変数選択」）$X\transp X=I$のとき、$\norm{y-X\beta}^2+\lambda'\norm\beta_1$の最小点は、最小二乗推定値$b_j$に対する$\operatorname{sign}(b_j)(\abs{b_j}-\lambda'/2)_+$である。
+\item 座標降下の収束、Lasso の自由度、変数選択の一致性の必要条件は文献から引く。仮定は使う所で書く。
+\end{enumerate}
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{この章の記号}\label{tab:03-symbols}
+\begin{tabular}{L{38mm}L{114mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$X$、$x_j$、$y$ & 固定した$n\times p$の説明変数の行列、その第$j$列（$n$次）、$n$次の目的変数。第1章の$X_i$（$i$番目の観測）とは別 \\
+$p$、$\lambda$ & 罰則をかける係数の個数（切片を含めない）と、罰則の強さ \\
+$\norm v$、$\norm v_1$、$\norm v_\infty$ & $(\sum_jv_j^2)^{1/2}$、$\sum_j\abs{v_j}$、$\max_j\abs{v_j}$ \\
+$C$、$c$ & $C=X\transp X/n$、$c=X\transp y/n$。第2章の$G=X\transp X$の$1/n$倍が$C$ \\
+$g(\beta)$ & $X\transp(y-X\beta)/n=c-C\beta$（残差と各列の内積の平均） \\
+$F_\lambda(\beta)$、$\hatbeta$ & Lasso の目的関数と、その最小点の1つ \\
+$\operatorname{sign}(t)$、$(t)_+$ & $t>0,=0,<0$で$1,0,-1$。$\max(t,0)$ \\
+$T_\lambda$ & 軟しきい値の関数（\cref{def:03-soft}） \\
+$\mathcal E$ & 等相関集合（\cref{def:03-equi}）。期待値の$\E$とは別 \\
+$\lambda_1$、$\lambda_2$、$J(\beta)$ & Elastic Net の2つの罰則の強さと目的関数 \\
+$\beta^*$、$\varepsilon$、$\sigma^2$ & 真の係数（未知の定数）、誤差、誤差の分散 \\
+$S$、$s$、$\hatS$ & $\{j:\beta^*_j\ne0\}$、その要素の数、$\{j:\hatbeta_j\ne0\}$。$S^c$は補集合 \\
+$X_A$、$v_A$、$C_{AB}$ & 添字の集合$A$の列、成分、$C$の行$A$・列$B$の部分 \\
+$\Delta$、$w$、$\mathcal A$ & $\hatbeta-\beta^*$、$X\transp\varepsilon/n$、雑音の事象（\cref{sec:03-error}） \\
+$\kappa$ & 制限固有値（\cref{def:03-re}）。第1章の条件付き分布とは別 \\
+$\tau$ & ラプラス事前分布の率（平均絶対値$1/\tau$）。第1章の分位点の水準とは別 \\
+$\eta$、$\gamma$、$d$ & \cref{sec:03-select}の量、余裕、ずれ。$\eta$は第1章の事後確率とは別 \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\cref{sec:03-error}より前では、$X$と$y$を与えられた数として扱い、確率モデルを置かない。それ以降の期待値と確率は、特に断らない限り、\textbf{固定した$X$と$\beta^*$のもとでの誤差$\varepsilon$（学習用の応答$y$）について}とる。
+
+\section{係数をちょうど0にする罰則}\label{sec:03-why}
+
+100個の候補の説明変数があり、そのうち予測に効くのは数個だと考えているとする。第2章の Ridge は係数を縮めるが、ふつうは100個すべてが$0$でない値で残る。使わない変数の係数がちょうど$0$になれば、推定と変数選択を一度に行える。多くの成分が$0$であることを\emphx{疎}（sparse）であるといい、$0$でない成分の番号の集合を\emphx{台}（support、サポートともいう）という。
+
+そのために、罰則を係数の2乗和から絶対値の和$\norm\beta_1$に替える。これが\emphx{Lasso}（least absolute shrinkage and selection operator）である\cite{tibshirani1996}。\cref{fig:03-diamond}は、2つの係数の平面で両者を比べたものである。第2章の\cref{prop:02-sol}と同じ理由で（\cref{sec:03-def}で確かめる）、罰則つきの解は、$\norm\beta_1\le\norm{\hatbeta}_1$という菱形の上で残差平方和を最小にする点でもある。この例では、残差平方和の等高線が最初に触れるのは菱形の角で、$\beta_2=0$になる。同じ大きさの円では、接点は軸から外れる。
+
+\begin{figure}[!htb]
+\centering
+\begin{tikzpicture}[x=11mm,y=11mm,>={Stealth[length=1.8mm]},font=\scriptsize]
+\begin{scope}
+\draw[->] (-1.3,0) -- (3.9,0) node[right]{$\beta_1$};
+\draw[->] (0,-1.3) -- (0,2.4) node[above]{$\beta_2$};
+\draw[bkred,thick,fill=bkred!8] (1.04,0) -- (0,1.04) -- (-1.04,0) -- (0,-1.04) -- cycle;
+\draw[bkblue,rotate around={45:(2,0.6)}] (2,0.6) ellipse (1.1156 and 1.7041);
+\fill[bkblue] (2,0.6) circle (1.5pt) node[above,yshift=1pt]{最小二乗};
+\fill[bkred] (1.04,0) circle (1.8pt);
+\draw[bkred] (1.04,0) -- (1.6,-1.2) node[right]{$(1.04,0)$};
+\node[font=\footnotesize] at (1.2,-1.75) {Lasso（菱形）};
+\end{scope}
+\begin{scope}[xshift=72mm]
+\draw[->] (-1.3,0) -- (3.9,0) node[right]{$\beta_1$};
+\draw[->] (0,-1.3) -- (0,2.4) node[above]{$\beta_2$};
+\draw[bkgreen,thick,fill=bkgreen!8] (0,0) circle (1.04);
+\draw[bkblue,rotate around={45:(2,0.6)}] (2,0.6) ellipse (0.9555 and 1.4595);
+\fill[bkblue] (2,0.6) circle (1.5pt) node[above,yshift=1pt]{最小二乗};
+\fill[bkgreen] (0.930,0.465) circle (1.8pt);
+\draw[bkgreen] (0.930,0.465) -- (1.6,-1.2) node[right]{$(0.93,0.47)$};
+\node[font=\footnotesize] at (1.2,-1.75) {Ridge（円）};
+\end{scope}
+\end{tikzpicture}
+\caption{$C$の対角成分が$1$、非対角成分が$0.4$、最小二乗の解が$(2,0.6)$の場合。左は$\lambda=1.2$の Lasso、右は原点からの距離をそろえた Ridge。楕円は残差平方和の等高線。}\label{fig:03-diamond}
+\end{figure}
+
+この図は1つの数値例を描いたもので、証明ではない。最小二乗の解の位置や$\lambda$によっては、等高線は菱形の辺に触れ、2つの係数がともに残る。どの係数が$0$になるかは、\cref{sec:03-kkt}の条件で決まる。
+
+\section{定義と解の存在}\label{sec:03-def}
+
+\begin{teigi}[Lasso]\label{def:03-lasso}
+$\lambda>0$に対し、目的関数
+\begin{equation}\label{eq:03-obj}
+F_\lambda(\beta)=\frac1{2n}\norm{y-X\beta}^2+\lambda\norm\beta_1\qquad(\beta\in\R^p)
+\end{equation}
+の最小点$\hatbeta$を\emphx{Lasso 推定量}という。残差の2乗は\textbf{平均}に$1/2$を掛けた形で、この式に切片はない。切片を入れるときは罰則をかけない（この節の終わり）。
+\end{teigi}
+
+\noindent たとえば$n=1$、$X=(1)$、$y=3$、$\lambda=1$なら$F_1(\beta)=\frac12(3-\beta)^2+\abs\beta$である。$\beta>0$での導関数は$\beta-2$、$\beta<0$での導関数は$\beta-4<0$なので、Lasso の解は$\hatbeta=2$である。罰則を$\lambda\norm\beta_1^2$（絶対値の和の2乗）に替えたものは、この定義の Lasso ではない。
+
+\textbf{換算}。$F_\lambda$に$2n$を掛けても最小点は変わらず、$\norm{y-X\beta}^2+2n\lambda\norm\beta_1$になる。第2章や(K4)のように和の形で$1/2$を付けない目的関数の罰則の定数を$\lambda'$とすると、$\lambda'=2n\lambda$である。$\frac12\norm{y-X\beta}^2+\lambda''\norm\beta_1$（ST1-II 第16章の形）なら$\lambda''=n\lambda$である。たとえば$n=50$、$\lambda=0.1$は、和の形の$\lambda'=10$にあたる。scikit-learn の\texttt{Lasso(alpha)}の目的関数は、\texttt{fit\_intercept=False}を指定すれば\cref{eq:03-obj}と同じで、\texttt{alpha}$=\lambda$である\cite{sklearnlasso}。既定の\texttt{fit\_intercept=True}では切片のある問題になり、中心化したデータについて\cref{eq:03-obj}を解くことになる（この節の終わり）。
+
+$F_\lambda$を展開すると$F_\lambda(\beta)=\frac1{2n}\norm y^2-c\transp\beta+\frac12\beta\transp C\beta+\lambda\norm\beta_1$なので、解はデータに$(C,c)$を通してだけ依存する。以下の例では$(C,c)$を直接与えることがある。
+
+\begin{teiri}[解の存在]\label{thm:03-exist}
+(H1) $X$は$n\times p$の実行列、$y\in\R^n$（$n,p\ge1$）。(H2) $\lambda>0$。このとき$\norm\beta\to\infty$で$F_\lambda(\beta)\to\infty$となり、最小点の集合$\mathcal M$は空でなく、$\R^p$の有界閉凸集合である。$X$の階数は問わない。\ \Shoumei
+\end{teiri}
+\noindent\textbf{方針}\quad $F_\lambda(\beta)\ge\lambda\norm\beta_1\ge\lambda\norm\beta$から、探す範囲を有界閉集合$\{\beta:\lambda\norm\beta_1\le F_\lambda(0)\}$に限る。
+\begin{proof}
+第1項は$0$以上で、$\norm\beta^2=\sum_j\beta_j^2\le(\sum_j\abs{\beta_j})^2$だから$F_\lambda(\beta)\ge\lambda\norm\beta$。(H2)より右辺は$\norm\beta\to\infty$で$\infty$に行く。$K=\{\beta:F_\lambda(\beta)\le F_\lambda(0)\}$は$0$を含み、$F_\lambda$が連続なので閉じていて、$\norm\beta\le F_\lambda(0)/\lambda$だから有界である。(K1)より$K$の上の最小点があり、$K$の外では$F_\lambda>F_\lambda(0)$なので、それが全体の最小点である。$\mathcal M=\{\beta:F_\lambda(\beta)\le\min F_\lambda\}$は$K$に含まれ、閉じていて有界である。
+
+凸性を見る。$a,b\in\R^p$、$t\in[0,1]$に対し、展開すると恒等式
+\begin{equation}\label{eq:03-quad}
+\norm{y-X(ta+(1-t)b)}^2=t\norm{y-Xa}^2+(1-t)\norm{y-Xb}^2-t(1-t)\norm{X(a-b)}^2
+\end{equation}
+が成り立つ。また三角不等式から$\norm{ta+(1-t)b}_1\le t\norm a_1+(1-t)\norm b_1$。よって$F_\lambda(ta+(1-t)b)\le tF_\lambda(a)+(1-t)F_\lambda(b)$、すなわち$F_\lambda$は凸で、$a,b\in\mathcal M$なら間の点も$\mathcal M$に入る。
+\end{proof}
+
+\noindent\textbf{依存}：(K1)。\textbf{使われる場所}：以下で「解$\hatbeta$」というすべての所。
+
+\begin{rei}[観測1つ、係数2つ]\label{ex:03-exist}
+$n=1$、$X=(1,2)$、$y=3$、$\lambda=1$とする（(H1)(H2)をみたし、階数は$1<p$）。$F_1(0)=4.5$なので、解は$\norm\beta_1\le4.5$の中にある。実際の解は$(0,1.25)\transp$で$F_1=1.375$である（\cref{thm:03-kkt}で確かめられる）。
+\end{rei}
+
+\begin{hanrei}[(H2)を外す]\label{cex:03-exist}
+同じ$X,y$で$\lambda=0$とする（(H1)は成り立つ）。$\beta_1+2\beta_2=3$をみたす点はすべて最小点で、$\beta=(3-2t,t)$に沿って$t\to\infty$としても値は$0$のままである。壊れるのは「無限遠で大きくなる」ことと最小点の集合の有界性である。最小二乗の最小点そのものは存在する。
+\end{hanrei}
+
+\noindent\textbf{菱形の上の最小点}。$\norm\beta_1\le\norm{\hatbeta}_1$なら、$F_\lambda(\hatbeta)\le F_\lambda(\beta)$を移項して$\frac1{2n}\norm{y-X\beta}^2\ge\frac1{2n}\norm{y-X\hatbeta}^2+\lambda(\norm{\hatbeta}_1-\norm\beta_1)\ge\frac1{2n}\norm{y-X\hatbeta}^2$となる。
+
+\textbf{切片と尺度}。切片$\theta_0$に罰則をかけない$\frac1{2n}\norm{y-\theta_0\ind-X\beta}^2+\lambda\norm\beta_1$では、\cref{prop:02-intercept}の証明と同じ分解$\norm{y-\theta_0\ind-X\beta}^2=\norm{\tilde y-\tilde X\beta}^2+n(\theta_0-\bar y+\bar x\transp\beta)^2$が使える（$\tilde y,\tilde X$は中心化したもの）。この分解は罰則によらないので、中心化したデータで Lasso を解き、$\theta_0=\bar y-\bar x\transp\hatbeta$とすればよい。また列$x_j$を$d>0$倍すると、元の単位に戻した係数に対する罰則は$\lambda\abs{\beta_j}/d$になる。そこで、ふつうは各列を$\norm{x_j}^2=n$にそろえる。
+
+\section{KKT 条件}\label{sec:03-kkt}
+
+最小二乗法では、勾配が$0$になる点を探せばよかった。$\abs t$は$t=0$で折れ曲がっていて微分できないので、傾きの代わりになるものを用意する。
+
+\begin{teigi}[劣勾配と劣微分]\label{def:03-sub}
+凸関数$f:\R^p\to\R$と点$a$に対し、すべての$b\in\R^p$で$f(b)\ge f(a)+u\transp(b-a)$をみたす$u\in\R^p$を、$a$における$f$の\emphx{劣勾配}（subgradient）という。劣勾配の全体の集合$\partial f(a)$を\emphx{劣微分}（subdifferential）という。
+\end{teigi}
+
+\noindent 定義から、$0\in\partial f(a)$であることと$a$が最小点であることは同値である。$f(t)=\abs t$では、$\partial f(a)=\{\operatorname{sign}(a)\}$（$a\ne0$）、$\partial f(0)=[-1,1]$である。実際、$a=0$では条件は$\abs b\ge ub$（すべての$b$）で、$\abs u\le1$と同値である。$a>0$では、$a$の近くの両側に$b$をとると$u=1$しか残らず、$u=1$は$\abs b\ge b$より条件をみたす。$a<0$は$t$を$-t$に置き換えればよい。たとえば$u=0.5$は$0$での劣勾配だが、$u=2$は$b=1$で$1\ge2$が成り立たないので劣勾配ではない。
+
+\needspace{14\baselineskip}
+\begin{teiri}[Lasso の KKT 条件]\label{thm:03-kkt}
+(H1) $\lambda>0$で、目的関数は「損失$+\lambda\norm\beta_1$」の形である。(H2) 損失は$n\times p$の実行列$X$と$y\in\R^n$による凸な二乗の項$\frac1{2n}\norm{y-X\beta}^2$で、目的関数は\cref{eq:03-obj}である。$g=g(\hatbeta)$と書く。$\hatbeta\in\R^p$が最小点であることは、すべての$j$で
+\begin{equation}\label{eq:03-kkt}
+g_j=\lambda\operatorname{sign}(\hatbeta_j)\quad(\hatbeta_j\ne0),\qquad\abs{g_j}\le\lambda\quad(\hatbeta_j=0)
+\end{equation}
+が成り立つこと、つまり各$j$で$g_j\in\lambda\,\partial\abs{\cdot}(\hatbeta_j)$であることと同値である。さらに、このとき任意の$\beta$で
+\begin{equation}\label{eq:03-gap}
+F_\lambda(\beta)-F_\lambda(\hatbeta)\ge\frac1{2n}\norm{X(\beta-\hatbeta)}^2.
+\end{equation}
+\ \Shoumei
+\end{teiri}
+\noindent\textbf{方針}\quad 差を$F_\lambda(\beta)-F_\lambda(\hatbeta)=\frac1{2n}\norm{X(\beta-\hatbeta)}^2+\sum_j\{\lambda(\abs{\beta_j}-\abs{\hatbeta_j})-g_j(\beta_j-\hatbeta_j)\}$と分け、波かっこの各項を劣勾配の不等式で$0$以上にする。
+\begin{proof}
+$y-X\beta=(y-X\hatbeta)-X(\beta-\hatbeta)$を2乗して展開すると、(H2)の形から上の等式が出る。
+
+\textbf{十分性}。\cref{eq:03-kkt}が成り立てば、$g_j/\lambda$は$\hatbeta_j$での$\abs\cdot$の劣勾配なので、波かっこは各$j$で$0$以上である。よって\cref{eq:03-gap}が成り立ち、$\hatbeta$は最小点である。
+
+\textbf{必要性}。$\hatbeta$が最小点なら、$j$番目の成分だけを$h$動かした$q(h)=F_\lambda(\hatbeta+he_j)$は$h=0$で最小である。$q(h)-q(0)=-g_jh+\frac12C_{jj}h^2+\lambda(\abs{\hatbeta_j+h}-\abs{\hatbeta_j})$なので、右微分$q'_+(0)\ge0$、左微分$q'_-(0)\le0$でなければならない。$\hatbeta_j\ne0$では両方が$-g_j+\lambda\operatorname{sign}(\hatbeta_j)$に等しく、$0$以上かつ$0$以下なので$g_j=\lambda\operatorname{sign}(\hatbeta_j)$。$\hatbeta_j=0$では右微分$-g_j+\lambda\ge0$、左微分$-g_j-\lambda\le0$から$\abs{g_j}\le\lambda$。(H1)の$\lambda>0$により、$g_j$を$\lambda$で割って劣勾配と比べられる。
+\end{proof}
+
+\noindent\textbf{依存}：\cref{def:03-sub}。\textbf{使われる場所}：この章の残りのほぼすべて。
+
+$g_j$は、列$x_j$と残差の結びつきの強さである。残っている係数ではそれがちょうど$\lambda$につり合い、外れた係数では$\lambda$以下である。この条件は、制約つき最適化のカルーシュ・キューン・タッカー（KKT）条件にならって KKT 条件とよばれる。M1 第4章で触れた不等式制約の一般論は使わず、ここでは直接証明した。ST1-II の補題16.25は、$\lambda''=n\lambda$とした同じ条件である。
+
+\begin{reidai}[2変数で解を求める]\label{reidai:03-kkt}
+$C=\begin{pmatrix}1&1/2\\1/2&1\end{pmatrix}$、$c=(3,5/2)\transp$とする。$\lambda=1$と$\lambda=2$の解を求めよ。
+
+\noindent\textbf{解}：符号を仮定して等式を解き、\cref{thm:03-kkt}で確かめる。$\lambda=1$で両方正と仮定すると$\beta_1+\beta_2/2=2$、$\beta_1/2+\beta_2=3/2$から$\beta=(5/3,2/3)\transp$。仮定した符号と合うので解である。$\lambda=2$で同じ仮定をすると$\beta_1+\beta_2/2=1$、$\beta_1/2+\beta_2=1/2$から$(1,0)$となり、$\beta_2>0$に反する。$\beta_2=0$と仮定し直すと$\beta_1=3-2=1$で、$g_2=5/2-1/2=2\le\lambda$だから$(1,0)\transp$が解である。$C$は正定値なので、どちらも解はただ1つである（\cref{thm:03-unique}）。
+\end{reidai}
+
+\begin{hanrei}[(H2)の凸性を外す]\label{cex:03-kkt}
+$p=1$で、二乗の項を凸でない$f(\beta)=(\beta^2-4)^2/8$に替え、$f(\beta)+\abs\beta$を考える（$\lambda=1$で(H1)は成り立つ）。$g=-f'$と読み替えると、$f'(0)=0$なので$\beta=0$は$\abs g\le1$をみたす。しかし値は$\beta=0$で$2$、$\beta=1.8$で$0.76^2/8+1.8=1.8722$となり、$\beta=0$は最小点でない。壊れるのは十分性である。
+\end{hanrei}
+
+\begin{kei}[すべて$0$になる$\lambda$]\label{cor:03-lmax}
+\cref{thm:03-kkt}の(H1)(H2)のもとで$\lambda_{\max}=\norm{X\transp y}_\infty/n$とおく。$0$が解であることと$\lambda\ge\lambda_{\max}$は同値で、このとき解は$0$だけである。\ \Shoumei
+\end{kei}
+\begin{proof}
+$g(0)=X\transp y/n$なので、\cref{thm:03-kkt}の$\hatbeta=0$の場合は$\norm{X\transp y}_\infty/n\le\lambda$そのものである。ほかの解$\beta\ne0$があれば、\cref{eq:03-gap}から$X\beta=0$だが、すると$F_\lambda(\beta)=F_\lambda(0)+\lambda\norm\beta_1>F_\lambda(0)$となり矛盾する。
+\end{proof}
+
+\noindent\cref{reidai:03-kkt}では$\lambda_{\max}=3$である。$\lambda$の候補は、ふつう$\lambda_{\max}$から小さい方へ並べる。
+
+\section{何が一意で、何が一意でないか}\label{sec:03-unique}
+
+$p>n$では最小二乗の係数は1つに決まらない。Lasso では、計算の手順によって答えが変わると困るので、解の間で共通なものを調べる。
+
+\begin{teiri}[当てはめ値と$\norm{\hatbeta}_1$の一意性]\label{thm:03-fit}
+(H1)(H2)は\cref{thm:03-kkt}と同じとする。$a,b$がともに最小点なら、$Xa=Xb$かつ$\norm a_1=\norm b_1$である。したがって$g(\hatbeta)$も解の選び方によらない。\ \Shoumei
+\end{teiri}
+\noindent\textbf{方針}\quad 中点$m=(a+b)/2$で、\cref{eq:03-quad}の減少分$\frac1{8n}\norm{X(a-b)}^2$が正なら最小性に反する。
+\begin{proof}
+(H2)の形に\cref{eq:03-quad}を$t=1/2$で使い、$\norm m_1\le(\norm a_1+\norm b_1)/2$と合わせると
+\[
+F_\lambda(m)\le\tfrac12\{F_\lambda(a)+F_\lambda(b)\}-\tfrac1{8n}\norm{X(a-b)}^2.
+\]
+$F_\lambda(a)=F_\lambda(b)\le F_\lambda(m)$なので$Xa=Xb$。すると二乗の項が等しく、(H1)の$\lambda>0$で割って$\norm a_1=\norm b_1$を得る。
+\end{proof}
+
+\noindent たとえば$X=(x,x)$で$(1,0)$と$(0,1)$がともに解なら、当てはめ値はどちらも$x$、$\norm\cdot_1$はどちらも$1$である。
+
+\begin{hanrei}[(H2)を外す]\label{cex:03-fit}
+$n=p=1$、$X=(1)$とし、二乗の項の代わりに$(\beta^2-1)^2$を使った$(\beta^2-1)^2+\frac12\abs\beta$を考える（$\lambda=1/2$で(H1)は成り立つ）。この関数は偶関数で$\abs\beta\to\infty$のとき$\infty$に行き、$\beta=0$での値$1$は$\beta=1$での値$1/2$より大きい。よって最小点$\pm a$（$a>0$）があり、当てはめ値$a$と$-a$が異なる。
+\end{hanrei}
+
+\begin{teigi}[等相関集合]\label{def:03-equi}
+解に共通の$g=g(\hatbeta)$に対し、$\mathcal E=\{j:\abs{g_j}=\lambda\}$を\emphx{等相関集合}（equicorrelation set）という。
+\end{teigi}
+
+\noindent\cref{eq:03-kkt}より、どの解でも$\hatS\subset\mathcal E$である。\cref{reidai:03-kkt}の$\lambda=2$では$\mathcal E=\{1,2\}$だが$\hatS=\{1\}$で、2つは一致するとは限らない。$\abs{g_j}<\lambda$の$j$は$\mathcal E$に入らない。
+
+\begin{teiri}[係数の一意性の十分条件と、疎な解]\label{thm:03-unique}
+(H1) $X$は$n\times p$の実行列、$y\in\R^n$、$\lambda>0$、目的関数は\cref{eq:03-obj}。
+\begin{enumerate}[label=(\alph*),nosep]
+\item さらに(H2) $X_{\mathcal E}$の列が一次独立ならば、解はただ1つである。
+\item (H1)だけのもとで、$0$でない係数が$\min(n,p)$個以下で、その列が一次独立である解が少なくとも1つある。
+\end{enumerate}
+\ \Shoumei
+\end{teiri}
+\noindent\textbf{方針}\quad (a)は$X_{\mathcal E}(a_{\mathcal E}-b_{\mathcal E})=0$。(b)は$X_{\hatS}v=0$となる$v\ne0$に沿って、成分が1つ$0$になるまで動かす。
+\begin{proof}
+(a) 2つの解$a,b$は$\mathcal E$の外で$0$で、\cref{thm:03-fit}（その仮定は(H1)に含まれる）より$X_{\mathcal E}(a_{\mathcal E}-b_{\mathcal E})=0$。(H2)より$a=b$である。$\mathcal E$が空なら、どの解も$0$である。
+
+(b) \cref{thm:03-exist}より解はある。$0$でない成分の個数が最も少ない解$\hatbeta$をとる。$X_{\hatS}$の列が一次従属なら、$X_{\hatS}v=0$となる$v\ne0$がある。$v$を$\hatS$の外で$0$に延ばしたものを$\tilde v$とする。$\abs t$が十分小さければ$\hatbeta+t\tilde v$の各成分の符号は変わらない。この点の当てはめ値は同じで、$\norm{\hatbeta+t\tilde v}_1=\norm{\hatbeta}_1+t\sum_{j\in\hatS}v_j\operatorname{sign}(\hatbeta_j)$である。$t$の係数が$0$でなければ、$t$の向きを選んで$F_\lambda$を減らせてしまい矛盾する。よって$0$であり、符号が変わらない範囲の点はすべて解である。$v_j\operatorname{sign}(\hatbeta_j)<0$となる$j$がある向きに、どれかの成分が初めて$0$になるまで動かすと、その点も（連続性から）解で、$0$でない成分が少ない。これは選び方に反する。したがって$X_{\hatS}$の列は一次独立で、(K1)より個数は$\min(n,p)$以下である。
+\end{proof}
+
+\noindent $X$が列フルランクなら(H2)はみたされる。$p>n$でも、$X_{\mathcal E}$が一次独立でありうる。(H2)は十分条件として示した。(b)から、$p>n$でも$n$個以下の変数を使う解を選べる。$X$の成分の同時分布が$\R^{n\times p}$上で密度をもつ（ルベーグ測度に関して絶対連続である）なら、確率$1$で、どの$y$と$\lambda>0$についても解が一意になることが知られている\cite{tibshirani2013}\ \Inyou。
+
+\begin{rei}\label{ex:03-unique}
+\cref{ex:03-exist}の解$(0,1.25)\transp$では残差が$0.5$、$g=(0.5,1)$なので$\mathcal E=\{2\}$。1本の$0$でない列は一次独立で、解は一意である。$X$全体は列フルランクでない。
+\end{rei}
+
+\begin{hanrei}[(H2)を外す]\label{cex:03-unique}
+$C$の成分がすべて$1$（同じ列が2本）、$c=(2,2)\transp$、$\lambda=1$とする（(H1)は成り立つ）。$(1,0)$でも$(0,1)$でも$g=(1,1)$で\cref{eq:03-kkt}をみたす。$\mathcal E=\{1,2\}$で2列は従属であり、(a)の結論が壊れる。(b)のとおり、$0$でない成分が1個の解はある。
+\end{hanrei}
+
+\section{軟しきい値と座標降下}\label{sec:03-cd}
+
+\begin{teigi}[軟しきい値]\label{def:03-soft}
+$\lambda>0$に対し$T_\lambda(z)=\operatorname{sign}(z)(\abs z-\lambda)_+$を\emphx{軟しきい値}（soft thresholding）の関数という。
+\end{teigi}
+
+\noindent $T_1(-3)=-2$、$T_1(0.5)=0$である。$\abs z>\lambda$なら$z$をそのまま返す関数（硬しきい値）は軟しきい値ではない。
+
+\begin{hodai}[1変数の最小化]\label{lem:03-one}
+(H1) $a>0$、$\lambda>0$、$z\in\R$。このとき$\varphi(t)=\frac a2t^2-zt+\lambda\abs t$の最小点はただ1つで$t^*=T_\lambda(z)/a$であり、任意の$t$で$\varphi(t)-\varphi(t^*)\ge\frac a2(t-t^*)^2$。\ \Shoumei
+\end{hodai}
+\begin{proof}
+$u=(z-at^*)/\lambda$とおく。$z>\lambda$なら$at^*=z-\lambda$で$u=1$、$z<-\lambda$なら$u=-1$、$\abs z\le\lambda$なら$t^*=0$で$\abs u\le1$。どの場合も$u\in\partial\abs\cdot(t^*)$である。$z=at^*+\lambda u$を代入すると
+\[
+\varphi(t)-\varphi(t^*)=\tfrac a2(t-t^*)^2+\lambda\{\abs t-\abs{t^*}-u(t-t^*)\}
+\]
+で、波かっこは$0$以上である。(H1)の$a>0$より、$t\ne t^*$で差は正になる。
+\end{proof}
+
+\begin{meidai}[直交する計画]\label{prop:03-orth}
+(H1) $\lambda>0$、目的関数は\cref{eq:03-obj}。(H2) $C=X\transp X/n=I_p$。このとき解はただ1つで$\hatbeta_j=T_\lambda(c_j)$である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(H2)より$F_\lambda(\beta)$は定数と$\sum_j(\frac12\beta_j^2-c_j\beta_j+\lambda\abs{\beta_j})$の和なので、成分ごとに\cref{lem:03-one}（$a=1$）を使える。
+\end{proof}
+
+\noindent これは(K4)を本章の尺度で書いたものである。Ridge が各係数を一定の割合で縮めるのに対し、Lasso は$\abs{c_j}>\lambda$の係数を一定の量$\lambda$だけ$0$に近づけ、それ以外を$0$にする（\cref{fig:03-soft}）。
+
+\begin{hanrei}[(H2)を外す]\label{cex:03-orth}
+\cref{reidai:03-kkt}の$C$（非対角成分$1/2$）と$\lambda=1$では、$T_1(c)=(2,3/2)\transp$となり、解$(5/3,2/3)\transp$と違う。(H1)は成り立つ。
+\end{hanrei}
+
+\begin{figure}[!htb]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=62mm,height=62mm,xmin=-3,xmax=3,ymin=-3,ymax=3,axis lines=left,grid=major,grid style={black!10},
+xlabel={$c_j$},ylabel={$\hatbeta_j$},tick label style={font=\scriptsize},label style={font=\footnotesize},
+legend style={font=\scriptsize,at={(1.04,0.5)},anchor=west,draw=none,fill=none}]
+\addplot[bkgray,dashed,domain=-3:3]{x};\addlegendentry{最小二乗}
+\addplot[bkgreen,thick,domain=-3:3]{x/2};\addlegendentry{Ridge（$1/2$倍）}
+\addplot[bkred,very thick] coordinates{(-3,-2)(-1,0)(1,0)(3,2)};\addlegendentry{Lasso（$\lambda=1$）}
+\end{axis}
+\end{tikzpicture}
+\caption{直交する計画での、最小二乗推定値$c_j$と各推定量。}\label{fig:03-soft}
+\end{figure}
+
+列が相関していても、ほかの係数を固定すれば1変数の問題になる。係数を1つずつ順に最小点へ動かす方法を\emphx{座標降下法}（coordinate descent）という。
+
+\begin{teiri}[座標降下の更新]\label{thm:03-cd}
+(H1) $\lambda>0$、目的関数は\cref{eq:03-obj}で、すべての$j$で$C_{jj}>0$。(H2) 1回に1つの座標$j$だけを、ほかを現在の値に固定して更新する。$r=y-\sum_{k\ne j}x_k\beta_k$、$z_j=x_j\transp r/n$として
+\begin{equation}\label{eq:03-cd}
+\beta_j^{\mathrm{new}}=T_\lambda(z_j)/C_{jj}
+\end{equation}
+とおくと、これは第$j$座標についてのただ1つの最小点で、更新後の$\beta^{\mathrm{new}}$は$F_\lambda(\beta)-F_\lambda(\beta^{\mathrm{new}})\ge\frac{C_{jj}}2(\beta_j-\beta_j^{\mathrm{new}})^2\ge0$をみたす。\ \Shoumei
+\end{teiri}
+\noindent\textbf{方針}\quad $\frac1{2n}\norm{r-x_jt}^2+\lambda\abs t=\text{定数}+\frac{C_{jj}}2t^2-z_jt+\lambda\abs t$と書く。
+\begin{proof}
+(H2)より、ほかの座標の罰則は定数である。上の展開は$\norm{x_j}^2/n=C_{jj}$による。(H1)のもとで\cref{lem:03-one}を$a=C_{jj}$、$z=z_j$に使う。
+\end{proof}
+
+\noindent $C_{jj}=0$の列があれば、その係数を$0$に固定すればよい。1巡しても、どの座標も動かなければ、各$j$で$g_j=z_j-C_{jj}\beta_j$が\cref{lem:03-one}の証明の$\lambda u$に等しく、\cref{eq:03-kkt}が成り立つ。よってその点は解である。
+
+\begin{rei}\label{ex:03-cd}
+\cref{reidai:03-kkt}（$\lambda=1$）を原点から始める。$\beta_1=T_1(3)=2$、次に$z_2=5/2-1=3/2$で$\beta_2=1/2$。2巡目は$z_1=3-1/4$で$\beta_1=7/4$、$z_2=5/2-7/8$で$\beta_2=5/8$となり、$(5/3,2/3)$に近づく。
+\end{rei}
+
+\begin{hanrei}[(H2)を外す：同時に更新する]\label{cex:03-cd}
+同じ列が3本（$C$の成分がすべて$1$）、$c=(3,3,3)\transp$、$\lambda=1$とする（(H1)は成り立つ）。原点から3つを同時に$2$へ動かすと、$F_\lambda(\beta)-F_\lambda(0)=-c\transp\beta+\frac12\beta\transp C\beta+\norm\beta_1=-18+18+6=6$と増える。1つだけなら$(2,0,0)$で$-2$である。
+\end{hanrei}
+
+\begin{teiri}[座標降下の収束]\label{thm:03-conv}
+(H1) $f(\beta)=f_0(\beta)+\sum_{j=1}^pf_j(\beta_j)$で、$f_0:\R^p\to\R$は微分可能な凸関数、各$f_j:\R\to\R$は連続な凸関数。(H2) 初期値$\beta^{(0)}$に対し$\{\beta:f(\beta)\le f(\beta^{(0)})\}$は有界。(H3) 座標を$1,2,\dots,p,1,2,\dots$の順に、それぞれ正確な最小点へ更新する。このとき点列は有界で、その集積点はすべて$f$の最小点である。\ \Inyou
+\end{teiri}
+
+\noindent これは\cite{tseng2001}の結果を、この章で使う形に限って述べたものである。原論文はより一般の関数を扱い、集積点が停留点（どの向きにも減少しない点）になることを示す。凸関数では停留点が最小点である。Lasso では$f_0$が二乗の項、$f_j=\lambda\abs{\beta_j}$で、(H2)は\cref{thm:03-exist}から従う。解が一意なら点列はその解に収束する。実装では、\cref{eq:03-kkt}からのずれ$\max_j d_j$（$\beta_j\ne0$なら$d_j=\abs{g_j-\lambda\operatorname{sign}\beta_j}$、$\beta_j=0$なら$d_j=(\abs{g_j}-\lambda)_+$）が小さくなったら止める。
+
+\begin{hanrei}[(H1)の分離できる罰則を外す]\label{cex:03-conv}
+$f(\beta)=\frac12(\beta_1-1)^2+\frac12(\beta_2-1)^2+2\abs{\beta_1-\beta_2}$を原点から始める（$f$は凸で、(H2)(H3)は成り立つ）。$\beta_1$だけを動かすと$\frac12(t-1)^2+\frac12+2\abs t$で、$0$での右微分は$1$、左微分は$-3$だから最小点は$0$。$\beta_2$も同じで、点列は原点に止まる（値$1$）。2つを一緒に$(1,1)$へ動かせば値は$0$である。
+\end{hanrei}
+
+\section{同じ列と Elastic Net}\label{sec:03-enet}
+
+\begin{meidai}[同じ列が2本あるときの解の全体]\label{prop:03-dup}
+(H1) $X=(x,x)$、$\norm x^2=n$、$\lambda>0$。$z=x\transp y/n$、$m=T_\lambda(z)$とおく。Lasso の解の全体は$\{(tm,(1-t)m)\transp:0\le t\le1\}$である。$m\ne0$なら解は無数にあり、$m=0$（$\lambda\ge\lambda_{\max}$）なら$0$だけである。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$v=\beta_1+\beta_2$を固定すると二乗の項は同じで、$\abs{\beta_1}+\abs{\beta_2}\ge\abs v$、等号は2つが異符号でないときに限る。よって各$v$での最良の値は$\frac12v^2-zv+\lambda\abs v+$定数で、\cref{lem:03-one}より$v=m$がただ1つの最適な和である。和が$m$で異符号でない組が、上の集合である。
+\end{proof}
+
+\noindent\textbf{列がほかにもある場合}。一般の$n\times p$の$X$と$\lambda>0$で、$x_j=x_k$（$j\ne k$）とし、解$\hatbeta$が$\hatbeta_j\ne0$か$\hatbeta_k\ne0$をみたすなら、解は無数にある。実際、$v=\hatbeta_j+\hatbeta_k$とおく。第$j$、$k$成分を、和が$v$のほかの組に替えても当てはめ値は変わらない。$\hatbeta_j$と$\hatbeta_k$が異符号なら、$(v,0)$に替えると$\norm\cdot_1$が真に減るので、最小性に反する。よって異符号でなく、$v\ne0$で、第$j$、$k$成分を$(tv,(1-t)v)$（$0\le t\le1$）に替えた点はすべて当てはめ値と$\norm\cdot_1$が$\hatbeta$と同じになり、解である。
+
+\noindent \cref{prop:03-dup}の2列$X=(x,x)$の場合に戻る。原点から座標降下を始めると、先に更新した座標が$m$をすべて受け取る。どちらが選ばれるかは計算の順序で決まる。そこで2乗の罰則を混ぜる。
+
+\begin{teigi}[Elastic Net]\label{def:03-enet}
+$\lambda_1>0$、$\lambda_2>0$に対し
+\[
+J(\beta)=\frac1{2n}\norm{y-X\beta}^2+\lambda_1\norm\beta_1+\frac{\lambda_2}2\norm\beta^2
+\]
+の最小点を\emphx{Elastic Net}推定量という\cite{zou2005}。切片はなく、入れるなら罰則をかけない。
+\end{teigi}
+
+\noindent scikit-learn の\texttt{ElasticNet(alpha, l1\_ratio)}では$\lambda_1=\texttt{alpha}\cdot\texttt{l1\_ratio}$、$\lambda_2=\texttt{alpha}\,(1-\texttt{l1\_ratio})$である\cite{sklearnenet}。式の$J$そのものを解くには、\texttt{Lasso}と同じく切片なしを指定する。これは本章での定義で、文献によって尺度の取り方は違いうる。$\lambda_2=0$としたものは、ここでは Elastic Net とよばない。
+
+\needspace{14\baselineskip}
+\begin{teiri}[Elastic Net の3つの性質]\label{thm:03-enet}
+(H1) $X$は$n\times p$の実行列、$y\in\R^n$、$\lambda_1>0$。(H2) $\lambda_2>0$。
+\begin{enumerate}[label=(\alph*),nosep]
+\item $X_a=\begin{pmatrix}X\\\sqrt{n\lambda_2}I_p\end{pmatrix}$（$(n+p)\times p$）、$y_a=\begin{pmatrix}y\\0\end{pmatrix}$とすると$J(\beta)=\frac1{2n}\norm{y_a-X_a\beta}^2+\lambda_1\norm\beta_1$。
+\item $J$の最小点$\hatbeta$はただ1つで、$g_j-\lambda_2\hatbeta_j\in\lambda_1\partial\abs\cdot(\hatbeta_j)$（すべての$j$）で特徴づけられる。
+\item 任意の$j,k$で$\abs{\hatbeta_j-\hatbeta_k}\le\dfrac{\norm{x_j-x_k}\,\norm y}{n\lambda_2}$。とくに$x_j=x_k$なら$\hatbeta_j=\hatbeta_k$。
+\end{enumerate}
+\ \Shoumei
+\end{teiri}
+\noindent\textbf{方針}\quad (c)は2つの座標の条件を引いて$\lambda_2(\hatbeta_j-\hatbeta_k)=(x_j-x_k)\transp(y-X\hatbeta)/n-\lambda_1(u_j-u_k)$とし、$\hatbeta_j>\hatbeta_k$なら$u_j\ge u_k$であることを使う。
+\begin{proof}
+(a) $\norm{y_a-X_a\beta}^2=\norm{y-X\beta}^2+n\lambda_2\norm\beta^2$による。(b) (H2)より$X_a$の下半分は単位行列の正の定数倍なので、$X_a$は列フルランクである。$\frac n{n+p}J(\beta)=\frac1{2(n+p)}\norm{y_a-X_a\beta}^2+\frac n{n+p}\lambda_1\norm\beta_1$は$(X_a,y_a)$に対する\cref{eq:03-obj}の形そのものなので、(H1)の$\lambda_1>0$のもとで\cref{thm:03-exist,thm:03-kkt,thm:03-unique}が使える。KKT 条件の両辺を$\frac{n+p}n$倍して戻す。このとき$X_a\transp(y_a-X_a\beta)/n=g(\beta)-\lambda_2\beta$である。
+
+(c) $r=y-X\hatbeta$とし、$g_j-\lambda_2\hatbeta_j=\lambda_1u_j$（$u_j\in\partial\abs\cdot(\hatbeta_j)$）と書く。$\hatbeta_j>\hatbeta_k$とする。$\hatbeta_j>0$なら$u_j=1\ge u_k$、$\hatbeta_j\le0$なら$\hatbeta_k<0$で$u_k=-1\le u_j$。よって$\lambda_2(\hatbeta_j-\hatbeta_k)\le(x_j-x_k)\transp r/n\le\norm{x_j-x_k}\norm r/n$（コーシー・シュワルツの不等式）。$J(\hatbeta)\le J(0)$から$\norm r\le\norm y$である。(H2)の$\lambda_2$で割る。$\hatbeta_j<\hatbeta_k$なら$j$と$k$を入れ替える。
+\end{proof}
+
+\noindent $\norm{x_j}^2=\norm{x_k}^2=n$で$x_j\transp x_k=n\rho$なら$\norm{x_j-x_k}=\sqrt{2n(1-\rho)}$で、上界は$\sqrt{2(1-\rho)}\,(\norm y/\sqrt n)/\lambda_2$になる。相関が$1$に近いほど上界は小さい。行の数$n+p$で割るソフトウェアに$(X_a,y_a)$を渡すときは、罰則の定数を$\frac n{n+p}\lambda_1$にする。1座標についての関数は$\frac{C_{jj}+\lambda_2}2t^2-z_jt+\lambda_1\abs t$なので、座標降下の更新は\cref{lem:03-one}より$T_{\lambda_1}(z_j)/(C_{jj}+\lambda_2)$である。
+
+\begin{rei}\label{ex:03-enet}
+\cref{prop:03-dup}の設定で$z=3$、$\lambda_1=\lambda_2=1$とする。(c)より$\hatbeta=(t,t)$で、(b)から$3-2t-t=1$、$t=2/3$。Lasso（$\lambda=1$）なら和が$2$の無数の組に分かれる。
+\end{rei}
+
+\begin{hanrei}[(H2)を外す]\label{cex:03-enet}
+$\lambda_2=0$、$\lambda_1=1$とする（(H1)は成り立つ）。同じ列の\cref{cex:03-unique}では一意でなく、(b)が壊れる。$C=\begin{pmatrix}1&0.99\\0.99&1\end{pmatrix}$、$c=(2,1.97)\transp$では、$(1,0)\transp$で$g=(1,0.98)$となり解である（$C$は正定値なので一意）。ほとんど同じ2列の係数が$1$だけ違う。$\lambda_2=0$では(c)の上界は使えず、同じ列の例では「$x_j=x_k$なら$\hatbeta_j=\hatbeta_k$」も壊れる。
+\end{hanrei}
+
+\section{予測誤差の評価}\label{sec:03-error}
+
+ここから$y=X\beta^*+\varepsilon$とする。$\norm{X\Delta}^2/n$（$\Delta=\hatbeta-\beta^*$）は、学習に使ったのと同じ$n$個の点で、真の平均$X\beta^*$をどれだけ外したかの平均である。1つの実現した$\varepsilon$についての値で、$\varepsilon$についての期待値ではない。まず$\varepsilon$を固定したベクトルとみて、事象
+\[
+\mathcal A=\{\norm w_\infty\le\lambda/2\},\qquad w=X\transp\varepsilon/n
+\]
+の上で成り立つ不等式を導く。
+
+\begin{teiri}[基本不等式、遅い評価、錐]\label{thm:03-basic}
+(H1) $y=X\beta^*+\varepsilon$、$\lambda>0$、$\hatbeta$は\cref{eq:03-obj}の任意の解。(H2) $\varepsilon\in\mathcal A$、すなわち$\lambda\ge2\norm{X\transp\varepsilon}_\infty/n$。このとき
+\begin{align}
+\frac1{2n}\norm{X\Delta}^2&\le w\transp\Delta+\lambda(\norm{\beta^*}_1-\norm{\hatbeta}_1),\label{eq:03-basic}\\\frac1n\norm{X\Delta}^2&\le3\lambda\norm{\beta^*}_1,\label{eq:03-slow}\\
+\frac1{2n}\norm{X\Delta}^2+\frac\lambda2\norm\Delta_1&\le2\lambda\norm{\Delta_S}_1,\qquad\norm{\Delta_{S^c}}_1\le3\norm{\Delta_S}_1.\label{eq:03-cone}
+\end{align}
+ただし\cref{eq:03-basic}（\emphx{基本不等式}）は(H1)だけで成り立つ。\ \Shoumei
+\end{teiri}
+\noindent\textbf{方針}\quad $F_\lambda(\hatbeta)\le F_\lambda(\beta^*)$を展開し、$w\transp\Delta\le\frac\lambda2\norm\Delta_1$と$\norm{\beta^*}_1-\norm{\hatbeta}_1\le\norm{\Delta_S}_1-\norm{\Delta_{S^c}}_1$を入れる。
+\begin{proof}
+(H1)より$F_\lambda(\hatbeta)\le F_\lambda(\beta^*)$。$y-X\hatbeta=\varepsilon-X\Delta$、$y-X\beta^*=\varepsilon$なので、$\frac1{2n}(\norm\varepsilon^2-2\varepsilon\transp X\Delta+\norm{X\Delta}^2)+\lambda\norm{\hatbeta}_1\le\frac1{2n}\norm\varepsilon^2+\lambda\norm{\beta^*}_1$。整理すると\cref{eq:03-basic}になる。(H2)より$w\transp\Delta\le\norm w_\infty\norm\Delta_1\le\frac\lambda2\norm\Delta_1$。
+
+\cref{eq:03-slow}：$\norm\Delta_1\le\norm{\hatbeta}_1+\norm{\beta^*}_1$を入れると右辺は$\frac32\lambda\norm{\beta^*}_1-\frac\lambda2\norm{\hatbeta}_1$以下である。
+
+\cref{eq:03-cone}：$S^c$では$\abs{\hatbeta_j}=\abs{\Delta_j}$、$S$では$\abs{\beta^*_j}-\abs{\hatbeta_j}\le\abs{\Delta_j}$。よって
+\[
+\frac1{2n}\norm{X\Delta}^2\le\frac\lambda2(\norm{\Delta_S}_1+\norm{\Delta_{S^c}}_1)+\lambda(\norm{\Delta_S}_1-\norm{\Delta_{S^c}}_1).
+\]
+両辺に$\frac\lambda2\norm\Delta_1$を足すと第1式になる。左辺第1項を捨てて整理すると第2式になる。
+\end{proof}
+
+\noindent\cref{eq:03-slow}は$X$の階数や相関について何も仮定していない。$\norm{\Delta_{S^c}}_1\le3\norm{\Delta_S}_1$をみたすベクトルの集合を\emphx{錐}（cone）$\mathcal K(S)$とよぶ。$S^c$の側の誤差の合計が、$S$の側の3倍を超えないという意味である。
+
+\begin{rei}\label{ex:03-basic}
+$C=I_2$、$\beta^*=(3,0)\transp$、$w=(0.5,-0.5)\transp$、$\lambda=1$（(H2)をみたす）。$\hatbeta=(2.5,0)\transp$、$\norm{X\Delta}^2/n=0.25\le9$で、$\Delta=(-0.5,0)$は錐に入る。
+\end{rei}
+
+\begin{hanrei}[(H2)を外す]\label{cex:03-basic}
+$C=I_2$、$\beta^*=(1,0)\transp$、$w=(0,6)\transp$、$\lambda=1$（(H1)は成り立つ）。$\hatbeta=(0,5)\transp$、$\Delta=(-1,5)$で、$5>3$だから錐の外にあり、$\norm{X\Delta}^2/n=26>3$で\cref{eq:03-slow}も壊れる。\cref{eq:03-basic}は$13\le30+(1-5)=26$で成り立つ。
+\end{hanrei}
+
+誤差が錐に入るなら、$X$がその錐の向きで$\Delta$を当てはめ値に反映しさえすれば、係数の誤差を抑えられる。
+
+\begin{teigi}[制限固有値条件]\label{def:03-re}
+$s=\abs S\ge1$とする。
+\[
+\kappa=\inf\Bigl\{\frac{\norm{X\Delta}^2}{n\norm{\Delta_S}^2}:\Delta\in\mathcal K(S),\ \Delta\ne0\Bigr\}
+\]
+が正のとき、$X$は$S$について\emphx{制限固有値条件}（restricted eigenvalue condition）をみたすという。
+\end{teigi}
+
+\noindent $\Delta\in\mathcal K(S)$かつ$\Delta\ne0$なら$\Delta_S\ne0$なので、分母は$0$でない。$C=I_p$なら$\kappa=1$である。$C$の最小固有値を$\nu$とすると、$\norm{X\Delta}^2/n\ge\nu\norm\Delta^2\ge\nu\norm{\Delta_S}^2$だから$\kappa\ge\nu$である。$S$の中の列と同じ列が$S^c$にあると、$\Delta$をその2つで$(1,-1)$として$X\Delta=0$となり、$\kappa=0$で条件をみたさない。
+
+\begin{teiri}[速い評価]\label{thm:03-fast}
+(H1) \cref{thm:03-basic}の(H1)(H2)。(H2) $s\ge1$かつ$\kappa>0$。このとき
+\[
+\frac1n\norm{X\Delta}^2\le\frac{9s\lambda^2}\kappa,\qquad\norm\Delta_1\le\frac{12s\lambda}\kappa.
+\]
+\ \Shoumei
+\end{teiri}
+\noindent\textbf{方針}\quad $L=\norm{X\Delta}/\sqrt n$として$\frac12L^2\le\frac32\lambda\sqrt s\norm{\Delta_S}\le\frac32\lambda\sqrt{s/\kappa}\,L$。
+\begin{proof}
+$\Delta=0$なら成り立つ。以下$\Delta\ne0$とする。(H1)と\cref{thm:03-basic}の証明の式から$\frac12L^2\le\frac32\lambda\norm{\Delta_S}_1-\frac\lambda2\norm{\Delta_{S^c}}_1\le\frac32\lambda\norm{\Delta_S}_1$。コーシー・シュワルツの不等式で$\norm{\Delta_S}_1\le\sqrt s\norm{\Delta_S}$、錐の条件と(H2)で$\norm{\Delta_S}\le L/\sqrt\kappa$。$L>0$で割ると$L\le3\lambda\sqrt{s/\kappa}$で、第1式を得る。また$\norm\Delta_1\le4\norm{\Delta_S}_1\le4\sqrt{s/\kappa}\,L\le12s\lambda/\kappa$。
+\end{proof}
+
+\noindent $\lambda$が$\sqrt{(\log p)/n}$の程度なら（\cref{prop:03-prob}）、遅い評価は$\norm{\beta^*}_1\sqrt{(\log p)/n}$、速い評価は（$\kappa$を一定とみて）$s(\log p)/n$の次数になる。$\norm{\beta^*}_1$が$s$に比例し$(\log p)/n$が小さいとき、後者のほうが小さい。定数$9$、$12$と錐の$3$は、本章の$\lambda\ge2\norm w_\infty$と$\kappa$の定義から出た値である。たとえば\cite{bickel2009}は$\kappa$にあたる量を2乗する前の比で定め、大きさが$s$以下のすべての集合について最小をとり、同じ尺度の罰則に対して予測誤差の上界の定数を$16$としている。文献ごとに定義が違いうるので、定数だけを取り出して比べてはいけない。
+
+\begin{rei}\label{ex:03-fast}
+\cref{ex:03-basic}では$s=1$、$\kappa=1$で、上界は$9$と$12$、実際の値は$0.25$と$0.5$である。上界は緩いことがある。
+\end{rei}
+
+\begin{hanrei}[(H2)を外す]\label{cex:03-fast}
+同じ列2本（$C$の成分がすべて$1$）、$\beta^*=(100,0)\transp$、$\varepsilon=0$、$\lambda=1$とする（(H1)は成り立ち、$\kappa=0$）。解の1つ$\hatbeta=(0,99)\transp$では$\norm\Delta_1=199$で、$\lambda$を小さくするほど$200$に近づく。係数の誤差は$s\lambda$の程度に収まらない。一方$\norm{X\Delta}^2/n=1$で、予測は悪くない。なお$\kappa=0$では定理の右辺そのものが定まらない。
+\end{hanrei}
+
+\begin{meidai}[正規の誤差での事象の確率]\label{prop:03-prob}
+(H1) $X$は固定で、すべての$j$で$\norm{x_j}^2\le n$。(H2) $\varepsilon\sim\Normal_n(0,\sigma^2I)$、$\sigma>0$。(H3) $0<\alpha<1$に対し$\lambda=2\sigma\sqrt{2\log(2p/\alpha)/n}$。このとき$\Prob(\mathcal A)\ge1-\alpha$。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(H1)(H2)より$w_j\sim\Normal(0,v_j^2)$、$v_j=\sigma\norm{x_j}/n\le\sigma/\sqrt n$。$v_j=0$の列は無視してよい。(K2)を$Z=w_j/v_j$、$\theta=t>0$に使うと（1個の変数なので独立性の仮定は問題にならない）$\Prob(Z\ge t)\le e^{-t^2/2}$で、対称性から$\Prob(\abs Z\ge t)\le2e^{-t^2/2}$。$t=\sqrt{2\log(2p/\alpha)}$とすると、(H3)より$\lambda/2\ge tv_j$なので$\Prob(\abs{w_j}>\lambda/2)\le\alpha/p$。$p$個の和集合の上界から$\Prob(\mathcal A^c)\le\alpha$。列の間の独立性は要らない。
+\end{proof}
+
+\noindent $\norm w_\infty$は$\varepsilon$の連続関数なので、$\mathcal A$は確率の定まる事象である。$\mathcal A$の上では、どの解を選んでも上の評価が成り立つ。たとえば$n=100$、$p=10$、$\sigma=1$、$\alpha=0.1$なら、付表より$\log200=2.3026\times2.3010\approx5.298$で、$\lambda=0.2\sqrt{10.596}\approx0.651$となる。$\lambda$は$p$について対数の平方根でしか増えない。この選び方は$\sigma$を知っている必要があり、上界を重ねているので保守的である。
+
+\begin{hanrei}[(H1)を外す]\label{cex:03-prob}
+$n=100$、$p=1$、$\norm{x_1}^2=100n$、$\sigma=1$、$\alpha=0.1$（(H2)(H3)は成り立つ）。$v_1=1$で、$\lambda/2=t/10$、$t=\sqrt{2\log20}\approx2.448$。$\Prob(\mathcal A)=\Prob(\abs Z\le0.245)\approx0.19$（付表より$\Phi(0.24)=0.5948$、$\Phi(0.25)=0.5987$）で、$0.9$を大きく下回る。
+\end{hanrei}
+
+\section{正しい変数を選べるか}\label{sec:03-select}
+
+予測がよくても、選んだ変数が正しいとは限らない（\cref{cex:03-fast}）。$X_S$が列フルランクのとき
+\[
+\eta=C_{S^cS}C_{SS}^{-1}\operatorname{sign}(\beta^*_S)
+\]
+とおく。$\eta_j$は、$S^c$の列$x_j$を$X_S$に回帰した係数を、真の符号つきで足したものである。$\norm\eta_\infty<1$を \emphx{irrepresentable condition} という\cite{zhao2006}。
+
+\begin{teiri}[符号の回復の十分条件]\label{thm:03-sign}
+(H1) $y=X\beta^*+\varepsilon$、$\lambda>0$、$1\le s<p$、$X_S$は列フルランク。(H2) ある$\gamma\in(0,1]$で$\norm\eta_\infty\le1-\gamma$。(H3) $H_S=X_S(X_S\transp X_S)^{-1}X_S\transp$として$\norm{X_{S^c}\transp(I-H_S)\varepsilon}_\infty/n<\gamma\lambda$。(H4) $d=C_{SS}^{-1}(w_S-\lambda\operatorname{sign}(\beta^*_S))$として、すべての$j\in S$で$\abs{\beta^*_j}>\abs{d_j}$。このとき Lasso の解はただ1つで、$\operatorname{sign}(\hatbeta)=\operatorname{sign}(\beta^*)$である。\ \Shoumei
+\end{teiri}
+\noindent\textbf{方針}\quad 候補$b_S=\beta^*_S+d$、$b_{S^c}=0$を作り、$g_{S^c}(b)=X_{S^c}\transp(I-H_S)\varepsilon/n+\lambda\eta$を示す。
+\begin{proof}
+(H1)より$C_{SS}$は可逆である。(H4)より$b_S$の符号は$\beta^*_S$と同じである。$g_S(b)=w_S-C_{SS}d=\lambda\operatorname{sign}(b_S)$。残差は$y-Xb=\varepsilon-X_SC_{SS}^{-1}w_S+\lambda X_SC_{SS}^{-1}\operatorname{sign}(\beta^*_S)=(I-H_S)\varepsilon+\lambda X_SC_{SS}^{-1}\operatorname{sign}(\beta^*_S)$なので、上の$g_{S^c}(b)$を得る。(H2)(H3)より$\norm{g_{S^c}(b)}_\infty<\gamma\lambda+(1-\gamma)\lambda=\lambda$。\cref{thm:03-kkt}から$b$は解である。$S^c$では$\abs{g_j}<\lambda$なので$\mathcal E=S$となり、\cref{thm:03-unique}(a)より一意である。
+\end{proof}
+
+\noindent $\varepsilon$を固定すると、(H3)は$\lambda$が大きいほどみたされやすい。(H4)は、雑音がなければ$\lambda$が小さいほどみたされやすい。$p$、$\beta^*$、$C$を固定したまま$n\to\infty$とする場合（同じ行の組を繰り返し並べる場合など）を考える。$\norm\eta_\infty<1$で誤差が独立に$\Normal(0,\sigma^2)$に従うなら、(H3)の雑音の項と$C_{SS}^{-1}w_S$の各成分は平均$0$の正規分布に従い、標準偏差は$\sigma/\sqrt n$の定数倍である。$\gamma=1-\norm\eta_\infty$とし、$\lambda=\lambda_n\to0$かつ$\sqrt n\lambda_n\to\infty$と選ぶ。すると(H3)の閾値は標準偏差の$\sqrt n\lambda_n$倍の程度で遠ざかり、(H4)では$d\to0$（確率収束）となる。成分は有限個なので、(H3)(H4)がともに成り立つ確率は$1$に近づく。この意味で符号の回復は一致する。
+
+\cite{zhao2006}は、$p$と$\beta^*$を固定し、誤差が独立同分布で平均$0$・分散有限、$C$が正定値行列に収束するなどの条件のもとで、irrepresentable condition（余裕を正の定数でとる形）が符号の一致性の十分条件であり、$\norm\eta_\infty<1$という形が、「符号の合う$\lambda$が存在する確率が$1$に近づく」ための必要条件でもあることを示した\ \Inyou。
+
+\begin{rei}\label{ex:03-sign}
+$C=\begin{pmatrix}1&1/2\\1/2&1\end{pmatrix}$、$\beta^*=(2,0)\transp$、$\varepsilon=0$、$\lambda=1$。$\eta=1/2$で$\gamma=1/2$、$d=-1$、$\abs{\beta^*_1}=2>1$。解は$(1,0)\transp$で符号が合う。
+\end{rei}
+
+\begin{hanrei}[(H2)を外す]\label{cex:03-sign}
+$C=\begin{pmatrix}1&0&2/3\\0&1&2/3\\2/3&2/3&1\end{pmatrix}$（正定値）、$\beta^*=(2,2,0)\transp$、$\varepsilon=0$とする。$\eta=4/3>1$である。$\varepsilon=0$なので(H3)の左辺は$0$であり、どんな$\gamma>0$をとっても(H3)は成り立つ。$\lambda<2$なら$\abs{d_j}=\lambda<2$だから(H4)も成り立つ。もし、ある$\lambda>0$で$\hatbeta=(b_1,b_2,0)$（$b_1,b_2>0$）が解なら、$b_1=b_2=2-\lambda$で$g_3=\frac43\lambda>\lambda$となり\cref{eq:03-kkt}に反する。つまり、雑音がなくても、真の2変数だけを正しい符号で選ぶ$\lambda>0$はない。$0<\lambda<2$で$\hatbeta_3=0$とすると、直交する第1、2成分はともに$2-\lambda>0$でなければならず、上の矛盾に戻る。よってこの範囲の解には第3の変数が入る。$\lambda=1$では$c=(2,2,8/3)\transp$で、解は$(0,0,5/3)\transp$（$g_1=g_2=2-10/9=8/9\le1$）。真でない変数だけが選ばれる。
+\end{hanrei}
+
+\section{偏り、自由度、$\lambda$の選択、選択後の推測}\label{sec:03-infer}
+
+\textbf{偏り}。\cref{thm:03-sign}の条件のもとでは$\hatbeta_S-\beta^*_S=C_{SS}^{-1}w_S-\lambda C_{SS}^{-1}\operatorname{sign}(\beta^*_S)$で、第2項が縮小によるずれである。直交する計画で$c_j\sim\Normal(\beta^*_j,1)$、$\lambda=1$なら、$\E T_1(c_j)-\beta^*_j$は$\beta^*_j=1,2,5$で$-0.61,-0.92,-1.00$である（数値積分）。直交する計画では各係数が$0$の側へ縮むが、相関のある計画で成分ごとにそうなるとは限らない。
+
+\textbf{自由度}。Lasso の当てはめ値は$y$の線形関数でないので、\cref{thm:02-df}の$\operatorname{tr}S$は使えない。
+
+\begin{meidai}[直交する計画での自由度]\label{prop:03-df}
+(H1) $C=I_p$、$y=X\beta^*+\varepsilon$、$\varepsilon\sim\Normal_n(0,\sigma^2I)$、$\sigma>0$。(H2) $\lambda>0$は$y$によらず固定。このとき\cref{def:02-df}の有効自由度は$\mathrm{df}=\E\abs{\hatS}$。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$\sum_i\Cov((X\hatbeta)_i,y_i)=\E[\varepsilon\transp X\hatbeta]=n\sum_j\E[w_j\hatbeta_j]$。(H1)より$c_j=\beta^*_j+w_j$、$w_j\sim\Normal(0,\sigma^2/n)$。$v=\sigma/\sqrt n$、$h(t)=T_\lambda(vt)$とする。(K3)の$Z$、$\mu$、$W$を$Z=w_j/v$、$\mu=\beta^*_j/v$、$W=\mu+Z$にとると、$c_j=vW$、$\hatbeta_j=h(W)$、$\E[w_j\hatbeta_j]=v\E[(W-\mu)h(W)]$である。$h$は折れ線で有界閉区間上絶対連続、$h'(t)=v\ind\{\abs{vt}>\lambda\}$は有界なので(K3)が使え、$\E[w_j\hatbeta_j]=v\E h'(W)=v^2\Prob(\abs{c_j}>\lambda)$。(H2)はこの関数の形を固定する。足して$\sigma^2$で割ると$\sum_j\Prob(\hatbeta_j\ne0)=\E\abs{\hatS}$。
+\end{proof}
+
+\begin{teiri}[Lasso の自由度]\label{thm:03-df}
+(H1) $X$は固定、$y\sim\Normal_n(\mu,\sigma^2I)$、$\sigma^2>0$。(H2) $\lambda>0$は固定。(H3) $X$の階数は$p$。このとき$\mathrm{df}=\E\abs{\hatS}$である。(H3)がない場合は$\mathrm{df}=\E[\operatorname{rank}X_{\hatS}]$となる。\ \Inyou
+\end{teiri}
+
+\noindent 前半は\cite{zou2007}、後半と正規性の仮定の明示は\cite{tibshirani2012}による。等しいのは期待値であって、1つの標本での$\abs{\hatS}$は不偏な推定値にすぎない。
+
+\begin{hanrei}[(H1)の正規性を外す]\label{cex:03-df}
+$n=p=1$、$X=(1)$、$\beta^*=0$、$\lambda=0.5$で、$\varepsilon$は$\pm1$を確率$1/2$ずつでとる（平均$0$、分散$1$。(H2)(H3)は成り立つ）。$\hatbeta=\varepsilon/2$なので$\mathrm{df}=\E[\varepsilon\hatbeta]=1/2$だが、$\E\abs{\hatS}=1$である。
+\end{hanrei}
+
+\textbf{$\lambda$の選び方}。予測のためには、候補の$\lambda$ごとに交差検証の値（\cref{def:06-cv}）を計算して最小のものを選ぶのが一般的である。観測が独立同分布で、分け方がデータによらず、標準化を含めて評価の組を学習に使わないなら、固定した$\lambda$の交差検証の値の期待値は、小さい標本で学習する手順の平均のリスクである（\cref{thm:06-cv}）。選んだ後の最小値は楽観的になる（\cref{thm:06-max}、\cref{cor:06-nested}）。Lasso は列の尺度で解が変わるので、\cref{prop:06-affine}の不変性は当てはまらない。
+
+$X$を固定し$\sigma^2$が既知なら、$C_p$型の基準も使える。$\hat y=X\hatbeta$、$y'=\mu+\varepsilon'$（$\varepsilon'$は$\varepsilon$と独立同分布）とすると、$\E\norm{y-\hat y}^2=\E\norm{\mu-\hat y}^2+n\sigma^2-2\E[\varepsilon\transp\hat y]$、$\E\norm{y'-\hat y}^2=\E\norm{\mu-\hat y}^2+n\sigma^2$である（$\norm{y-\hat y}\le\norm y$なので期待値は有限）。よって\cref{thm:03-df}の(H1)〜(H3)のもとで、$\frac1n\norm{y-\hat y}^2+2\sigma^2\abs{\hatS}/n$は固定した$\lambda$の$\mathrm{Err}_{\mathrm{in}}$の不偏推定になる。これは\cref{prop:06-cp}の$p$を$\abs{\hatS}$に替えた形である。どちらの方法も予測誤差を目安にしており、正しい変数を選ぶ$\lambda$を与えるとは限らない。
+
+\textbf{選択後の信頼区間}。直交する計画の1つの係数を標準誤差で割った量にあたる$Z\sim\Normal(\mu,1)$を考え、$\abs Z>1.5$のときだけその変数を選び、選んだときに通常の区間$Z\pm1.96$を報告するとする。$\mu=0$では、選ばれたという条件のもとでの被覆率は
+\[
+\frac{\Prob(1.5<Z\le1.96)}{\Prob(Z>1.5)}=\frac{0.0668-0.0250}{0.0668}\approx0.626
+\]
+である（付表より上側確率$Q(1.5)=0.0668$、$Q(1.96)=0.0250$）。区間の中心を縮小した推定値$T_{1.5}(Z)$に替えると、被覆率は別の値になる。$\mu=0$を覆うのは$\abs{T_{1.5}(Z)}\le1.96$、つまり$\abs Z\le3.46$のときなので、選ばれた条件のもとでの被覆率は$(0.0668-0.0003)/0.0668\approx0.996$である（付表より$Q(3.46)=0.0003$）。ただし被覆率は$\mu$による。$\mu\to\infty$の極限では、ほぼ必ず選ばれ、区間は$Z-1.5\pm1.96$になるので、被覆率は$\Prob(-0.46\le Z-\mu\le3.46)=1-Q(3.46)-Q(0.46)\approx0.677$に近づく（付表より$Q(0.46)=0.3228$）。ST1-II の命題16.31は、相関のある2変数で一方を入れるかどうかを検定で決めてから区間を作る手順の被覆率を与えており、そこでは名目$95\%$が大きく下回られる場合がある。同反例16.20も同じデータの再利用を扱う。対策には、データを独立な2つに分ける方法（系16.19）や、$\lambda$を固定した Lasso の選択事象が多面体であること（命題16.26。$X$は列フルランク）を使い、共分散が既知の正規分布のもとで選択事象を条件にする方法（定理16.21、系16.23）がある。
+
+\section{ラプラス事前分布との対応}\label{sec:03-bayes}
+
+\emphx{確率モデル}：$\sigma^2>0$と$\tau>0$は既知、$X$は固定。$\beta_1,\dots,\beta_p$は独立にラプラス分布に従い、$\beta$を与えると$y_i$は独立に$\Normal((X\beta)_i,\sigma^2)$に従う。\emphx{密度}（台はそれぞれ$\R$）と\emphx{尤度}は
+\[
+\pi(\beta)=\prod_{j=1}^p\frac\tau2e^{-\tau\abs{\beta_j}},\qquad f(y_i\mid\beta)=\frac1{\sqrt{2\pi\sigma^2}}e^{-(y_i-(X\beta)_i)^2/(2\sigma^2)},\qquad L(\beta)=\prod_{i=1}^nf(y_i\mid\beta).
+\]
+
+\begin{meidai}[最頻値は Lasso、事後分布は疎でない]\label{prop:03-post}
+(H1) 上の尤度。(H2) 上の独立なラプラス事前分布。$\lambda=\tau\sigma^2/n$とおくと、事後密度$\pi(\beta\mid y)$を最大にする点の全体は Lasso の解の全体に一致する。一方、事後分布のもとで各$j$について$\Prob(\beta_j=0\mid y)=0$である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(H1)(H2)より$-\log\{L(\beta)\pi(\beta)\}=\frac n{\sigma^2}\bigl(\frac1{2n}\norm{y-X\beta}^2+\frac{\tau\sigma^2}n\norm\beta_1\bigr)+$定数。$L$は有界で$\pi$は可積分なので、正規化の定数は正で有限である。よって事後密度の最大点は$F_\lambda$の最小点である。事後分布は$\R^p$上の密度をもつので、1点$\{\beta_j=0\}$（$p\ge2$では超平面）の確率は$0$である。
+\end{proof}
+
+\noindent 1変数の計算はノート「ベイズ推定と損失関数」にある。$n=p=1$、$X=(1)$、$\sigma^2=\tau=1$（$\lambda=1$）、$y=0.5$では最頻値は$0$である。しかし$t>0$で事後密度の比は$\pi(t\mid y)/\pi(-t\mid y)=e^{2yt}>1$なので、事後平均$\int_0^\infty t\{\pi(t\mid y)-\pi(-t\mid y)\}\dd t$は正になる（数値積分で$0.241$）。同じ理由で、この1変数の例では事後平均の符号は$y$の符号に一致する。事後平均が$0$になるのは$y=0$のときだけで、$y$は密度をもつのでその確率は$0$である。一般の$p$で、事後平均の各成分が確率$1$で$0$にならないかどうかは、本章では示していない。少なくとも条件は要る。たとえば$x_j=0$の列があると、尤度は$\beta_j$によらないので、$\beta_j$の事後分布は事前分布のままで、事後平均はどの$y$でも$0$になる。第2章の Ridge（\cref{thm:02-post}）と違い、Lasso に対応するのは最頻値であって、事後平均ではない。
+
+\begin{hanrei}[(H2)を外す]\label{cex:03-post}
+$n=p=1$、$X=(1)$、$\sigma^2=1$（(H1)は成り立つ）で、事前分布を「確率$1/2$で$\beta=0$、確率$1/2$で$\Normal(0,1)$」にする。$y=0$での周辺尤度は前者が$1/\sqrt{2\pi}$、後者が$1/\sqrt{4\pi}$なので、$\Prob(\beta=0\mid y=0)=\sqrt2/(1+\sqrt2)\approx0.586>0$。このように、$\beta=0$に事後確率をもたせる1つの方法は、事前分布でそこに正の確率を置くことである。
+\end{hanrei}
+
+\section{数値で確かめる}\label{sec:03-sim}
+
+$n=100$、$p=30$の固定した$X$を使う。「互いに直交する真の変数2つと、その両方と相関$\rho$をもつ偽の変数1つ」の組を2つ置き、残りの24列はどの列とも直交させる。$C$はこの指定にぴったり合わせた。真の係数はすべて$2$、$\varepsilon\sim\Normal_n(0,I)$で、$\eta=2\rho$だから$\rho\ge0.5$で irrepresentable condition が破れる。$\lambda$は、\cref{prop:03-prob}で$\alpha=0.1$とした$0.715$と、$C_p$型の基準で15個の候補（$0.05$から$1$）から選ぶものの2通りを比べた。シード3個（20261231、20270101、20270102）で各$1000$回繰り返し、同じシードの中ではすべての$\rho$と規則に同じ$\varepsilon$を使った。
+
+自作の座標降下は KKT 条件のずれが$10^{-8}$以下で止め、scikit-learn 1.4.2との係数の差は$2\times10^{-8}$未満だった。実行前に決めた基準（ずれと実装間の差、$\mathcal A$上で\cref{thm:03-basic,thm:03-fast}の評価が成り立つこと、$\mathcal A$の頻度、自由度の比較、$\rho=0.6$で回復率が下がること）はすべてみたされた（\texttt{verify/sim\_ch03.py}、Python 3.12.5、NumPy 1.26.4、SciPy 1.13.1）。ただし自由度の比較は標準誤差が約$0.8$と大きく、検出力の低い確認である。$\mathcal A$の頻度は$0.986$以上だった。
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.95\linewidth]{第1版/figs/ch03_rho.pdf}
+\caption{相関$\rho$に対する標本内の予測誤差$\norm{X\Delta}^2/n$の平均（左）と、$\hatS=S$となった割合（右）。3000回分で、誤差棒は標準誤差の2倍。破線は$\eta=1$となる$\rho$。}\label{fig:03-sim}
+\end{figure}
+
+理論の$\lambda$では、$\rho$を$0$から$0.6$にすると回復率は$1.000$から$0.000$に落ちるが、予測誤差は$2.087$から$2.254$へ、$0.167$（対応のある差の標準誤差$0.001$）増えるだけである（\cref{fig:03-sim}）。$\rho=0$で雑音がないときの縮小だけの誤差が$4\lambda^2\approx2.05$なので、予測誤差の大部分は縮小から来ている。$\rho=0$で$C_p$型を使うと予測誤差は$0.134$と小さいが、平均$11.5$個の変数を選び、回復率は$0.017$（標準誤差$0.002$）にとどまる。予測誤差の比較は、この設定での記録である。
+
+\needspace{17\baselineskip}
+\begin{summarybox}
+\begin{itemize}
+\item Lasso は$\frac1{2n}\norm{y-X\beta}^2+\lambda\norm\beta_1$の最小点。和の形で$1/2$のない目的関数では罰則の定数は$2n\lambda$。$\lambda>0$なら解は存在し、KKT 条件\cref{eq:03-kkt}で判定できる。$\lambda\ge\norm{X\transp y}_\infty/n$と「解が$0$」は同値。
+\item $\lambda>0$なら$X\hatbeta$と$\norm{\hatbeta}_1$は一意。$X_{\mathcal E}$の列が一次独立なら係数も一意。
+\item $X\transp X/n=I_p$なら解は軟しきい値。すべての$C_{jj}>0$のとき、1座標ずつの正確な更新は目的関数を増やさない。
+\item $\lambda_1,\lambda_2>0$の Elastic Net の解は一意で、拡大したデータの Lasso として解ける。
+\item $y=X\beta^*+\varepsilon$で$\lambda\ge2\norm{X\transp\varepsilon}_\infty/n$なら$\norm{X\Delta}^2/n\le3\lambda\norm{\beta^*}_1$。さらに$s\ge1$、$\kappa>0$なら$9s\lambda^2/\kappa$以下。
+\item $1\le s<p$、$X_S$が列フルランクで、irrepresentable condition に余裕があり、雑音と信号の大きさの条件（\cref{thm:03-sign}）がみたされれば、符号を正しく回復する。
+\item 独立で等分散の正規誤差、$X$が列フルランク、固定した$\lambda$のもとで$\mathrm{df}=\E\abs{\hatS}$。正規誤差と独立なラプラス事前分布では、事後最頻値が Lasso の解に一致するが、事後分布は$0$に確率をもたない。
+\end{itemize}
+\end{summarybox}
+
+\noindent\textbf{訳語}：疎性（sparsity）、台（support）、劣勾配（subgradient）、劣微分（subdifferential）、等相関集合（equicorrelation set）、軟しきい値（soft thresholding）、座標降下法（coordinate descent）、基本不等式（basic inequality）、錐（cone）、制限固有値条件（restricted eigenvalue condition）。irrepresentable condition は英語のまま使った。
+
+\needspace{9\baselineskip}
+\begin{linkbox}
+\textbf{この冊}：\cref{ch:02}の Ridge と比べる。Lasso を解くもう1つの方法である近接勾配法は\cref{thm:05-pg,thm:05-pgrate}で扱う（\cref{ch:05}の凸最適化は1次の方法が中心で、制約つきの一般論は扱わない）。$\lambda$の選択は\cref{ch:06}。\textbf{既存のノート}：「回帰診断と変数選択」「ベイズ推定と損失関数」「単・重回帰」。\textbf{ほかの冊}：選択後の推測は ST1-II 第16章。\textbf{文献}：全体は\cite{hastie2009,wainwright2019}。\cite{tibshirani1996,zou2005,wainwright2019,hastie2009}は書誌を確かめただけで本文は読んでいない。\cite{tseng2001,zhao2006,zou2007,tibshirani2012,tibshirani2013,bickel2009}は該当する定理の周辺を読んだ。
+\end{linkbox}
+
+\section{演習}\label{sec:03-ex}
+
+断らない限り、Lasso の目的関数は\cref{eq:03-obj}（切片なし）、$C=X\transp X/n$、$c=X\transp y/n$、$g(\beta)=c-C\beta$とする。
+
+\begin{enshu}\label{enshu:03-A1}\Nan{A}（目安15分。道具：\cref{def:03-lasso}、\cref{cor:03-lmax}、\cref{prop:03-orth,prop:03-prob,prop:03-df}）\quad
+$n=20$、$X\transp X=20I_3$、$X\transp y=(30,-8,12)\transp$とする。(1) $\lambda_{\max}$を求めよ。(2) $\lambda=0.5$の解を求めよ。(3) 同じ解を与える、$\norm{y-X\beta}^2+\lambda'\norm\beta_1$の$\lambda'$を求めよ。
+(4)と(5)では、応答を$y=X\beta^*+\varepsilon$、$\varepsilon\sim\Normal_{20}(0,5I)$に従う確率変数と考える。(4) $\alpha=0.1$のとき、\cref{prop:03-prob}の$\lambda$を求めよ。(5) $\beta^*=0$、$\lambda=0.5$のときの有効自由度を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-A2}\Nan{A}（目安10分。道具：\cref{thm:03-kkt,thm:03-unique}）\quad
+$C=\begin{pmatrix}1&0.6\\0.6&1\end{pmatrix}$、$c=(2,1.3)\transp$とする。(1) $\lambda=0.5$のとき$\beta=(1.5,0)\transp$は解か。(2) $\lambda=0.2$のとき$\beta=(1.8,0)\transp$は解か。(3) $\lambda=0.5$の解はただ1つか。等相関集合を求めて判定せよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-A3}\Nan{A}（目安10分。道具：\cref{thm:03-cd}）\quad
+$C=\begin{pmatrix}2&1\\1&1\end{pmatrix}$、$c=(4,3)\transp$、$\lambda=1$とする。原点から出発し、$\beta_1$、$\beta_2$の順に座標降下を2巡行った各巡の終わりの値を求めよ。また、真の解を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-B1}\Nan{B}（目安20分。道具：\cref{prop:03-dup,thm:03-enet}）\quad
+$X=(x,-x)$、$\norm x^2=n$、$x\transp y/n=3$とする。(1) $\lambda=1$の Lasso の解をすべて求めよ。(2) $\lambda_1=1$、$\lambda_2=1$の Elastic Net（\cref{def:03-enet}）の解を求めよ。(3) $n=10$のとき、(2)を拡大したデータ$(X_a,y_a)$の Lasso として、二乗の項を$2(n+p)$で割るソフトウェアで解く。与える罰則の定数を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-B2}\Nan{B}（目安20分。道具：1変数の場合分け）\quad
+$z\in\R$、$\lambda>0$に対し、$\psi(t)=\frac12(z-t)^2+\frac{\lambda^2}2\ind\{t\ne0\}$を考える。(1) 最小点をすべて求めよ。(2) $\abs z>\lambda$のとき、$\psi$の最小点と$T_\lambda(z)$の、$z$からの距離を比べよ。(3) $\psi$が凸でないことを示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-B3}\Nan{B}（目安20分。道具：\cref{sec:03-def}の切片と尺度、\cref{lem:03-one}）\quad
+$x=(1,2,3,4)\transp$、$y=(1,3,4,8)\transp$とし、切片$\theta_0$に罰則をかけない$\frac1{2n}\sum_i(y_i-\theta_0-\beta x_i)^2+\lambda\abs\beta$を$\lambda=1$で最小にする。(1) 傾きと切片を求めよ。(2) $x$を$10$倍した列で同じ計算をし、元の単位での傾きを求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-B4}\Nan{B}（目安30分。道具：\cref{sec:03-select}の$\eta$、\cref{thm:03-sign}）\quad
+$p=3$、$S=\{1,2\}$で、$C$の対角成分は$1$、$C_{12}=u$、$C_{13}=C_{23}=v$（$0\le u<1$、$v>0$、$C$は正定値）とする。(1) $\operatorname{sign}(\beta^*_S)=(1,1)$のとき、$\norm\eta_\infty<1$となる条件を$u,v$で表せ。(2) $u=0.2$、$v=0.65$では成り立つか。$u=0.5$、$v=0.65$ではどうか。(3) 符号が$(1,-1)$のときはどうか。(4) $u=0.5$、$v=0.65$、$\beta^*=(2,2,0)\transp$、$\varepsilon=0$、$\lambda=1$とする。\cref{thm:03-sign}の(H1)〜(H4)がすべて成り立つことを確かめ、解を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-B5}\Nan{B}（目安25分。道具：\cref{def:03-re,thm:03-fast}）\quad
+$C=\begin{pmatrix}1&1&0\\1&1&0\\0&0&1\end{pmatrix}$とする。(1) $S=\{3\}$のときの$\kappa$を求めよ。(2) $S=\{1\}$のときの$\kappa$を求めよ。(3) $\beta^*=(0,0,4)\transp$、$\varepsilon=0$、$\lambda=1$のとき、$\norm{X\Delta}^2/n$の実際の値と\cref{thm:03-fast}の上界を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-C1}\Nan{C}（目安50分。道具：\cref{thm:03-basic,thm:03-fast}の証明）\quad
+$y=X\beta^*+\varepsilon$、$s=\abs S\ge1$、$\lambda>0$とし、$0<a<1$に対して$\norm{X\transp\varepsilon}_\infty/n\le a\lambda$が成り立つとする。(1) $\norm{\Delta_{S^c}}_1\le\frac{1+a}{1-a}\norm{\Delta_S}_1$を示せ。(2) この錐の上で\cref{def:03-re}と同じ比の下限を$\kappa_a>0$とする。$\norm{X\Delta}^2/n\le4(1+a)^2s\lambda^2/\kappa_a$を示せ。(3) $X$に条件を置かずに$\norm{X\Delta}^2/n\le2(1+a)\lambda\norm{\beta^*}_1$を示せ。(4) 正規誤差で$a$を小さく選ぶことの得失を述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-C2}\Nan{C}（目安50分。道具：\cref{thm:03-kkt}）\quad
+$C=\begin{pmatrix}1&\rho\\\rho&1\end{pmatrix}$（$0<\rho<1$）、$\beta^*=(b,0)\transp$（$b>0$）、$y=X\beta^*+\varepsilon$、$w=X\transp\varepsilon/n$とする。(1) $\lambda>0$に対し、解が$(\hatbeta_1,0)$かつ$\hatbeta_1>0$となるための必要十分条件を$w$で表せ。(2) $\varepsilon\sim\Normal_n(0,\sigma^2I)$のとき、$w_1$と$w_2-\rho w_1$が独立であることを示し、(1)の事象の確率を標準正規分布の分布関数$\Phi$で表せ。(3) $\varepsilon=0$のとき、符号を正しく回復する$\lambda$の範囲を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-C3}\Nan{C}（目安60分。道具：\cref{thm:03-kkt,thm:03-fit}）\quad
+$0<\lambda<\lambda'$とし、それぞれの解を$\hatbeta$、$\hatbeta'$とする。(1) $\norm{\hatbeta'}_1\le\norm{\hatbeta}_1$かつ$\norm{y-X\hatbeta'}^2\ge\norm{y-X\hatbeta}^2$を示せ。(2) $C=I_p$なら各成分でも$\abs{\hatbeta'_j}\le\abs{\hatbeta_j}$であることを示せ。(3) 一般の$C$では成分ごとの単調性が成り立たない例を挙げよ。$C=\begin{pmatrix}1&0&2/3\\0&1&2/3\\2/3&2/3&1\end{pmatrix}$、$c=(1,1,4/3)\transp$について、$\lambda=0.1$と$\lambda'=0.3$の解を求めて答えよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-D1}\Nan{D}（目安数時間。道具：数値実験、\cref{sec:03-infer}）\quad
+計算機を使う。$X\transp X=nI_p$の計画と正規誤差のもとで、Lasso で選ばれた係数について、同じデータから通常の$95\%$信頼区間を作る。選ばれたという条件のもとでの被覆率が、真の係数と$\lambda$によってどう変わるかを調べよ。さらに、列が相関する場合や$\lambda$を交差検証で選ぶ場合に広げ、標本分割と比べよ。
+\end{enshu}

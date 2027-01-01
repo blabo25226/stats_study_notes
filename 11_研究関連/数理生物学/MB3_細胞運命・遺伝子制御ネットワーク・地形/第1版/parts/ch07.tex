@@ -1,0 +1,671 @@
+\chapter{細胞集団の動力学}\label{ch:07}
+
+\begin{goalbox}
+\begin{itemize}[leftmargin=*]
+\item 分裂と死のある細胞の集団で、「細胞の数の平均」が、1つの細胞を追う確率過程に重み$\exp\int g$（$g$は分裂の率から死の率を引いた値）を掛けた期待値に等しいことを、分裂と死の率が有界という仮定のもとで証明できる。
+\item 割合の密度の方程式を導き、端から細胞が出入りしないなどの仮定のもとで、総数の成長率が$g$の集団平均になることを示せる。
+\item 状態が有限個で切り替えが既約のとき、集団の成長率と割合の極限を固有値問題で求め、割合だけから切り替えの率の比を読むとどれだけ偏るかを計算できる。
+\item 1つの系譜を前へ追う分布、いまの集団の分布、いまの細胞の先祖の分布を区別して計算できる。
+\item 分裂までの時間が独立で同じ分布に従い、死がないとき、安定な齢の分布と成長率を求め、安定な分布へ収束する条件を述べられる。
+\end{itemize}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad 連続時間マルコフ連鎖（PR3第7章）、伊藤の公式（PR4第3章）、大域リプシッツな係数の確率微分方程式の解とマルコフ性（PR5第3章）、行列の指数関数と線形系の安定性（M5第4章、第7章）、ペロン・フロベニウスの定理（M1第10章）、イェンセンの不等式。ファインマン・カッツの公式と$h$変換（PR5第6章）、齢の構造の節は再生方程式（M3第10章）も使う。反射壁の区間の固有値問題（\cref{prop:07-interval}）だけは、M7の作用素と関数空間の定理を使う（\cref{tab:07-facts}）。本冊のほかの章は前提にしない。第8章の増殖の節を読んだあとなら、問いの出どころが分かる。
+
+\section{何を問うのか}\label{sec:07-intro}
+
+血液の細胞は、もとになる細胞（\emphx{前駆細胞}：まだ型が決まりきらず、分裂しながら特定の型へ変わる細胞）から作られる。特定の型の細胞に変わっていくことを\emphx{分化}という。細胞は分裂して2個になり、また死ぬ。ある時刻に多数の細胞を調べて、型Aの細胞が全体の6割を占めていたとしよう。原因は2つ考えられる。型Bから型Aへ移りやすいのかもしれないし、型Aの細胞がよく増えるのかもしれない。\textbf{ある型の細胞が集団に多いのは、その型になりやすいからか、その型がよく増えるからか。}
+
+答えは、割合を1回測るだけでは決まらない、である。2つの型を1と2とし、型は$1\to2$に率$k_1$、$2\to1$に率$k_2$で切り替わるとする。増え方に差がなければ、長い時間のあと型1の割合は$k_2/(k_1+k_2)$になる。後で示すように（\cref{ex:07-golden}）、$k_1=k_2=1$でも型1の増える率が型2より$1$だけ大きければ、型1の割合は約$0.618$になる。この値は、増え方に差がなく$k_2/k_1\approx1.618$である集団と区別できない。
+
+この章では、次の3つを別々に扱う。(1) 1つの細胞を追ったときの状態の分布。(2) いま生きている細胞の状態の分布。(3) いま生きている細胞の\emph{先祖}が、昔どの状態にいたかの分布。増え方に差があると3つは違う（\cref{fig:07-tree}）。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,
+  A/.style={thick,bkblue},B/.style={thick,bkorange,densely dashed},
+  dot/.style={circle,fill,inner sep=1.4pt}]
+\draw[A] (0,0)--(1,0); \draw[thin] (1,1.2)--(1,-1.2);
+\draw[A] (1,1.2)--(2.6,1.2); \draw[B] (1,-1.2)--(5.6,-1.2);
+\draw[thin] (2.6,1.9)--(2.6,0.5);
+\draw[A] (2.6,1.9)--(4.2,1.9); \draw[A] (2.6,0.5)--(3.4,0.5); \draw[B] (3.4,0.5)--(5.6,0.5);
+\draw[thin] (4.2,2.4)--(4.2,1.4);
+\draw[A] (4.2,2.4)--(7,2.4); \draw[A] (4.2,1.4)--(7,1.4);
+\draw[B] (5.6,0.5)--(7,0.5); \draw[B] (5.6,-1.2)--(7,-1.2);
+\foreach \y in {2.4,1.4,0.5,-1.2} \node[dot] at (7,\y) {};
+\draw[-{Stealth}] (0,-2)--(7,-2) node[right] {\small 時刻};
+\draw[dotted] (2,2.7)--(2,-2) node[below] {\small 昔の時刻$s$};
+\node[below] at (7,-2) {\small いま$T$};
+\node[right,font=\small] at (7.2,1.4) {型A（実線）};
+\node[right,font=\small] at (7.2,-0.4) {型B（破線）};
+\end{tikzpicture}
+\caption{1個の細胞から出た系図。時刻$s$に生きていた2つの細胞は型Aと型Bが1個ずつだが、いまの4個の細胞の先祖を$s$でたどると、3個分が型Aの細胞に行き着く。子孫を多く残した細胞は、先祖として何度も数えられる。}\label{fig:07-tree}
+\end{figure}
+
+\subsection{子孫を数える小さな例}\label{sec:07-toy}
+式に入る前に、時間を1刻みずつ進む模型で、3つの分布を手で数える。型Aの細胞は1刻みで分裂して型Aが2個になる。型Bの細胞は分裂せずに残る。そのあと各細胞は、独立に確率$1/4$でもう一方の型へ変わる。型Aと型Bの細胞が$100$個ずつある集団から始める。数はすべて平均である。
+
+分裂のあと、型Aは$200$個、型Bは$100$個である。型の変化で、型Aの$200$個のうち$50$個がBへ、型Bの$100$個のうち$25$個がAへ移る。よって次の刻みの集団は型Aが$175$個、型Bが$125$個で、型Aの割合は$7/12\approx0.583$になる。型の変化は両方向とも確率$1/4$なので、1本の系譜を追えば型Aの割合は$0.5$のままである。違いは増え方だけから来る。
+
+次に先祖を数える。いまの$300$個の細胞の、1刻み前の母の型を調べると、母が型Aの細胞は$200$個、型Bの細胞は$100$個である。母の割合で言えば型Aは$2/3$である。1刻み前の集団の型Aの割合は$1/2$だったから、\textbf{いまの細胞の先祖は、当時の集団からの無作為な抜き取りではない}。子を2個残した細胞は、2回数えられる。この章の$\pi$（$0.5$）、$\rho$（集団の割合）、$a^\ast$（先祖の割合）は、この数え方を連続時間で行ったものである。
+
+生物の型や率の具体的な値は扱わない。以下の数値はすべて説明用の値である。
+
+\needspace{24\baselineskip}
+\section{この章の記号と、証明なしに使う事実}\label{sec:07-notation}
+
+\begin{center}\small
+\captionof{table}{この章の記号}\label{tab:07-symbols}
+\begin{tabular}{L{34mm}L{114mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$E$、$x,y,z$ & 1つの細胞の状態の集合と状態 \\
+$Y=(Y_t)$、$Q=(q_{xy})$ & 1つの細胞の状態の過程と、有限状態のときの生成行列。$q_x=-q_{xx}$ \\
+$b$、$\sigma$、$a=\sigma\sigma\transp$、$\varepsilon$、$L$、$L^*$ & 拡散のドリフト、雑音、その生成作用素と形式的な随伴。\textbf{$b$は分裂の率ではない} \\
+$\beta(x)$、$d(x)$、$g=\beta-d$ & 分裂の率、死の率、正味の増え方。$\gamma=\beta+d$。第3章の切り替え率$\beta$とは別。$d$は次元ではない \\
+$V_t$、$N_t=\#V_t$、$X_i(s)$ & 時刻$t$に生きている細胞の集合と数、細胞$i$（またはその先祖）の時刻$s$の状態 \\
+$n$、$N(t)$、$p=n/N$ & 細胞の数の平均（の密度）、その全体の和、割合の分布。$N(t)=\E N_t$ \\
+$\bar g$、$\lambda$ & $g$の集団平均$\sum g\,p$（または$\int gp\,\dd x$）、集団の成長率。$\lambda$はハザードではない \\
+$\pi$、$\rho$、$h$、$a^\ast$ & 1細胞の定常分布、集団の割合の極限、左固有ベクトル、先祖の分布$\rho h$（$a$と区別して$\ast$を付ける） \\
+$k_1,k_2$ & 2状態の切り替え率 $1\to2$、$2\to1$ \\
+$\tau$、$f$、$S$、$h_f=f/S$ & 分裂までの時間、その密度、生存関数、ハザード（\cref{sec:07-age}。$f$は他の節では試験関数） \\
+$u$ & 齢や分化の時間（\cref{sec:07-age}では齢を$a$と書く。この節の$a$は拡散行列ではない） \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\needspace{14\baselineskip}
+\noindent 次の結果は証明せずに使う。
+\begin{center}\small
+\captionof{table}{引用する事実}\label{tab:07-facts}
+\begin{tabular}{L{62mm}L{86mm}}
+\toprule
+内容 & 出どころ \\
+\midrule
+有限状態の連鎖のマルコフ性、$e^{tQ}$が推移確率 & PR3 定理7.5、定理7.13 \\
+伊藤の公式 & PR4 定理3.7 \\
+大域リプシッツな係数の解の存在と強マルコフ性 & PR5 系3.5 \\
+ファインマン・カッツの公式（古典解の一意性の向き）、$h$変換 & PR5 定理6.1、定理6.24 \\
+ペロン・フロベニウスの定理 & M1 定理10.16 \\
+実部がすべて負の行列の$e^{tA}$の指数的な減衰 & M5 定理7.7 \\
+再生過程の回数の平均が有限 & M3 定理10.22(a) \\
+閉な2次形式の表現定理、コンパクトなレゾルベント & M7（第II巻）定理11.6、命題11.11、定理12.17 \\
+レリッヒ・コンドラショフの定理、1次元の埋め込み & M7（第III巻）定理16.32、定理16.12 \\
+再生定理（非格子の場合） & \cite{asmussen2003}（\cref{thm:07-conv}で使う） \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{分裂と死のある細胞の模型}\label{sec:07-model}
+
+\subsection{規則}
+1つの細胞の状態は、状態空間$E$の上のマルコフ過程$Y$に従う。状態が$x$のとき、単位時間あたり$\beta(x)$の率で\emphx{分裂}し、$d(x)$の率で\emphx{死ぬ}。分裂すると、2つの娘は分裂の瞬間の母の状態から出発する。そのあとは、どの細胞も互いに独立に同じ規則に従う。
+
+\begin{teigi}[分裂と死のある細胞の集団]\label{def:07-model}
+(H1) $E$は有限集合か$\R^m$とし、$z\in E$から出る右連続で左極限をもつマルコフ過程$Y$が、独立な乱数$W$の可測な関数$Y=F(z,W)$として作れる。マルコフ性は次の形で仮定する。時刻$s$までの道を固定すると、$s$からあとの道は$F(Y_s,W')$（$W'$は新しい乱数）と同じ分布をもつ。(H2) $\beta,d:E\to[0,\infty)$は可測で有界、$\beta\le B$、$\gamma=\beta+d$とする。
+
+細胞を分裂の履歴の番号$u\in\{\varnothing,1,2,11,12,\dots\}$で区別し、番号ごとに独立な$(W_u,\eta_u,U_u)$を用意する（$\eta_u$は平均$1$の指数分布、$U_u$は$(0,1)$の一様分布）。状態$z$から生まれた細胞$u$の状態は$Y^u_r=F(z,W_u)_r$（$r$は生まれてからの時間）、寿命は$\ell_u=\inf\{r:\int_0^r\gamma(Y^u_v)\,\dd v\ge\eta_u\}$である。$\ell_u<\infty$のとき、$U_u\le\beta/\gamma$（$Y^u_{\ell_u}$での値）なら分裂して状態$Y^u_{\ell_u}$の娘$u1,u2$を生み、そうでなければ死ぬ。
+\end{teigi}
+
+有限状態の連鎖は(H1)をみたす（PR3定理7.5、定理7.13）。$E=\R^m$の拡散$\dd Y=b\,\dd t+\sqrt\varepsilon\,\sigma\,\dd W$は、$b,\sigma$が大域リプシッツなら(H1)をみたす（PR5系3.5）。寿命の定め方は、道を固定すると$\Prob(\ell_u>r)=\exp(-\int_0^r\gamma(Y^u))$となるようにしたもので、$r$で分裂する密度は$\beta(Y^u_r)\exp(-\int_0^r\gamma(Y^u))$である。
+
+当てはまらない例は、分裂の率が細胞の総数$N$にも依存する混み合いの模型（たとえば率が$\beta(x)/(1+cN)$、$c>0$で、$\beta$は$0$でない）である。1つの細胞の率がほかの細胞の数で変わるので、細胞は独立に動かず、この定義の外にある（\cref{sec:07-mean}）。
+
+\subsection{数は爆発しない}
+\begin{hodai}[生まれる細胞の数]\label{hodai:07-born}
+(H1)、(H2)のもとで、時刻$t$までに生まれた細胞（最初の1個を含む）の数$M_t$は、$\E_zM_t\le2e^{Bt}-1$をみたす。特に、有限の時間に起こる分裂と死は、確率$1$で有限回である。\ \Shoumei
+\end{hodai}
+\begin{proof}
+世代が$n$以下の細胞だけを数えたものを$M^{(n)}_t$、$m_n(t,z)=\E_zM^{(n)}_t$とする。$m_0=1$である。最初の細胞が$s\le t$で分裂すれば、2つの娘はそれぞれ状態$Y_s$から同じ構成を始め、最初の細胞の乱数と独立である。よって
+\[
+m_n(t,z)=1+\E_z\int_0^t\beta(Y_s)e^{-\int_0^s\gamma(Y)}\,2\,m_{n-1}(t-s,Y_s)\,\dd s .
+\]
+$m_{n-1}(t,\cdot)\le2e^{Bt}-1$と仮定する。$\Lambda_s=\int_0^s\beta(Y)$とおくと$\gamma\ge\beta$より$e^{-\int_0^s\gamma}\le e^{-\Lambda_s}$である。$\psi(s)=e^{-\Lambda_s}\{2e^{B(t-s)}-2\}$は$\psi(0)=2e^{Bt}-2$、$\psi(t)=0$で、(H2)の$\beta\le B$より
+\[
+-\psi'(s)=e^{-\Lambda_s}\bigl\{\beta_s(2e^{B(t-s)}-2)+2Be^{B(t-s)}\bigr\}\ge\beta_se^{-\Lambda_s}\,2\bigl(2e^{B(t-s)}-1\bigr)
+\]
+（$\beta_s=\beta(Y_s)$）。両辺を$[0,t]$で積分すると、$m_n(t,z)\le1+\psi(0)=2e^{Bt}-1$である。$M^{(n)}_t\uparrow M_t$なので、単調収束定理で結論を得る。
+\end{proof}
+
+\subsection{多対一の公式}
+集団の量の平均は、1つの細胞を追う過程の期待値で書ける。たとえば\cref{sec:07-toy}の例で2刻みの後の型Aの数を数えるには、どの細胞の子孫かを全部追わなくても、1本の道（型の列）を考えて、その道が分裂した回数に応じて$2$倍の重みを掛ければよい。連続時間では、この重みが$\exp\int g$になる。証明は、最初の出来事で場合を分けると左辺と右辺が同じ積分方程式をみたすこと、その方程式の解が1つであること、の2段である。
+
+\begin{teiri}[多対一の公式]\label{thm:07-many}
+(H1)、(H2)に加え、(H3) $F$は道の有界可測な関数で、時刻$t$までの道だけで決まるとする。$X_i(\cdot\wedge t)$を、細胞$i\in V_t$とその先祖をつないだ時刻$t$までの道とする。このとき
+\begin{equation}\label{eq:07-many}
+\E_z\Bigl[\sum_{i\in V_t}F(X_i)\Bigr]=\E_z\Bigl[F(Y)\exp\Bigl(\int_0^tg(Y_s)\,\dd s\Bigr)\Bigr],\qquad g=\beta-d .
+\end{equation}
+特に$\E_zN_t=\E_z\,e^{\int_0^tg(Y)}\le e^{Bt}<\infty$である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+左辺を$u(t,z;F)$、右辺を$v(t,z;F)$と書く。左辺は\cref{hodai:07-born}と(H3)より絶対収束し、$\abs u\le(2e^{Bt}-1)\sup\abs F$である。
+
+\textbf{左辺の式。}\quad 最初の出来事で場合を分ける。時刻$t$まで何も起こらなければ、数える細胞は1個で道は$Y$である。$s\le t$で死ねば$0$である。$s\le t$で分裂すれば、娘の子孫の道は「$s$までは$Y$、$s$からは娘の道$\omega'$」とつないだものになる。これを$Y\oplus_s\omega'$と書き、$F_s(\omega')=F(Y\oplus_s\omega')$とおく。娘の乱数は母と独立なので
+\[
+u(t,z;F)=\E_z\Bigl[F(Y)e^{-\int_0^t\gamma(Y)}\Bigr]+\E_z\int_0^t\beta(Y_s)e^{-\int_0^s\gamma(Y)}\,2\,u(t-s,Y_s;F_s)\,\dd s .
+\]
+
+\textbf{右辺も同じ式をみたす。}\quad $g=2\beta-\gamma$なので、道ごとに
+\[
+e^{\int_0^tg}=e^{-\int_0^t\gamma}\Bigl(1+\int_0^t2\beta_se^{\int_s^t2\beta}\,\dd s\Bigr)
+=e^{-\int_0^t\gamma}+\int_0^t2\beta_s\,e^{-\int_0^s\gamma}\,e^{\int_s^tg}\,\dd s
+\]
+が成り立つ（添字と積分の中の$(Y)$は省いた）。$F(Y)$を掛けて期待値をとる。被積分関数は有界なのでフビニの定理が使える。(H1)のマルコフ性より、時刻$s$までの道を固定した$F(Y)e^{\int_s^tg}$の条件付き期待値は$v(t-s,Y_s;F_s)$である。よって$v$は$u$と同じ式をみたす。
+
+\textbf{一意性。}\quad $w=u-v$は$w(t,z;F)=\E_z\int_0^t\beta(Y_s)e^{-\int_0^s\gamma}\,2w(t-s,Y_s;F_s)\,\dd s$をみたす。$t\le T$、$\abs F\le1$で$\abs w\le C$とする。$\abs{F_s}\le1$なので、$\abs{w(t,z;F)}\le C(2Bt)^n/n!$を仮定すると、右辺は$\int_0^t2BC(2B(t-s))^n/n!\,\dd s=C(2Bt)^{n+1}/(n+1)!$以下になる。帰納法でこの不等式はすべての$n$で成り立ち、$n\to\infty$で$w=0$である。最後の不等式は$F=1$と$g\le B$から出る。
+\end{proof}
+
+\cref{eq:07-many}は「多数の細胞の和」（左）を「1つの過程の重みつき平均」（右）に直すので、多対一の公式と呼ばれる。重み$e^{\int g}$は、その道をたどる細胞が平均して何個あるかを表す。右辺はファインマン・カッツの公式の形（PR5第6章）である。$E=\R^m$で$Y$が大域リプシッツな係数の拡散、$g$と$f$が連続とする。$w\in C([0,T]\times\R^m)$が$(0,T]\times\R^m$で$C^{1,2}$級で、$\partial_tw=Lw+gw$、$w(0,\cdot)=f$と多項式増大$\abs{w(t,x)}\le C(1+\abs x^p)$をみたすなら、PR5定理6.1（$V=-g$は下に有界）より$w(t,z)=\E_z[f(Y_t)e^{\int_0^tg}]$である。集団の平均$\E_z\sum_if(X_i(t))$も$w(t,z)$に等しい（$0\le t\le T$）。$f$が有界なら(H3)がみたされるので、\cref{thm:07-many}から直接出る。有界でない場合は打ち切る。$\abs f\wedge n$に\cref{thm:07-many}を使って$n\to\infty$とすると、単調収束定理より$\E_z\sum_i\abs{f(X_i(t))}=\E_z[\abs{f(Y_t)}e^{\int_0^tg}]$で、右辺は$g\le B$、$f$の多項式増大、解のモーメント評価（PR4命題6.8）より有限である。これを優関数にして、$f_n=\max\{-n,\min\{f,n\}\}$の等式で$n\to\infty$とする。
+
+\textbf{仮定のどこを使ったか。}\quad \cref{hodai:07-born}と一意性で使ったのは$\beta$の上限$B$で、死の率$d$の上限は使っていない。$d$については、道に沿った積分$\int_0^td(Y_s)\,\dd s$が確率$1$で有限なら、同じ証明がそのまま通る。たとえば$d(x)=cx^2$で$\beta$が定数の拡散は、(H2)の外だが、\cref{eq:07-many}は成り立つ。一方、$\beta$の上限は外せない（\cref{cex:07-unbounded}）。死は細胞を減らすだけだが、分裂は数を際限なく増やせるからである。
+
+\begin{rei}[定数の率]\label{ex:07-const}
+$\beta,d$が定数なら、\cref{eq:07-many}の重みは定数$e^{(\beta-d)t}$で、$\E\sum_if(X_i(t))=e^{(\beta-d)t}\,\E f(Y_t)$である。総数は指数関数で増え、割合は1細胞の分布と同じになる。増え方が状態によらなければ、増殖は割合に影響しない。
+\end{rei}
+
+\begin{hanrei}[有界性(H2)の$\beta$の上限だけを外す]\label{cex:07-unbounded}
+$E=\R$とする。状態$0$からは率$p_k=6/(\pi^2k^2)$で状態$k=1,2,\dots$へ跳び（率の和は$1$）、$0$以外の点からは動かない過程をとる。$\beta(x)=\abs x$、$d=0$とする。(H1)はみたされ、どの道も状態が変わるのは高々1回なので、各時刻の細胞の数は確率$1$で有限である。ところが、最初の細胞が時刻$t/2$より前に$k$へ移れば、そのあと率$k$で分裂を続け、時刻$t$の数の平均は$e^{k(t/2)}$以上になる。よって$\E_0N_t\ge(1-e^{-t/2})\sum_kp_ke^{kt/2}=\infty$（$t>0$）で、平均の有限性は成り立たない。
+\end{hanrei}
+
+\section{密度の方程式}\label{sec:07-density}
+
+\subsection{弱い形と、各点の形}
+時刻$0$の細胞の状態が分布$\mu$に従う1個（または平均の個数が測度$\mu$の独立な集団）とし、$n_t(f)=\E\sum_{i\in V_t}f(X_i(t))$と書く。$n_t$は細胞の数の平均を表す測度である。
+
+\begin{meidai}[密度の方程式]\label{prop:07-weak}
+\cref{def:07-model}の(H1)、(H2)を仮定し、$\mu$は有限測度とする。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $E$が有限で$Y$の生成行列が$Q$なら、列ベクトル$n(t)=(n_t(\{x\}))_x$は$n'=(Q\transp+G)n$をみたす。$G=\mathrm{diag}(g)$。
+\item $E=\R^m$で$Y$が\cref{def:07-model}のあとの拡散（$b,\sigma$は大域リプシッツ）なら、$f\in C_c^2(\R^m)$に対して
+\begin{equation}\label{eq:07-weak}
+n_t(f)=\mu(f)+\int_0^tn_s(Lf+gf)\,\dd s .
+\end{equation}
+\item (b)に加えて、$n_t$が密度$n(t,x)$をもち、$n$が$(0,\infty)\times\R^m$で$C^{1,2}$級かつ$[0,\infty)$まで連続、$b\in C^1$、$a\in C^2$、$g$が連続なら、各点で$\partial_tn=L^*n+gn$が成り立つ。$L^*n=-\nabla\cdot(bn)+\frac\varepsilon2\sum_{ij}\partial_{ij}(a_{ij}n)$。
+\end{enumerate}
+\ \Shoumei
+\end{meidai}
+\begin{proof}
+(a) $P^g_tf(z)=\E_z[f(Y_t)e^{\int_0^tg(Y)}]$とする。道ごとの恒等式$e^{\int_0^tg}=1+\int_0^tg(Y_s)e^{\int_s^tg}\,\dd s$に$f(Y_t)$を掛け、マルコフ性を時刻$s$で使うと$P^g_tf=e^{tQ}f+\int_0^te^{sQ}GP^g_{t-s}f\,\dd s$となる（PR3定理7.13より$\E_zh(Y_s)=(e^{sQ}h)(z)$）。右辺の積分を$r=t-s$で書き直して$t$で微分すると、$V(t)=P^g_tf$は$V'=(Q+G)V$、$V(0)=f$をみたす。よって$V=e^{t(Q+G)}f$である。\cref{thm:07-many}より$n_t(f)=\sum_z\mu_zP^g_tf(z)=\mu\transp e^{t(Q+G)}f$なので、$n(t)=e^{t(Q\transp+G)}\mu$である。
+
+(b) $A_t=\int_0^tg(Y)$は$t$について絶対連続である。伊藤の公式（PR4定理3.7）と積の微分より
+\[
+f(Y_t)e^{A_t}=f(Y_0)+\int_0^te^{A_s}(Lf+gf)(Y_s)\,\dd s+\sqrt\varepsilon\int_0^te^{A_s}\nabla f(Y_s)\transp\sigma(Y_s)\,\dd W_s .
+\]
+$s\le t$で$e^{A_s}\le e^{Bt}$、$\nabla f$は台がコンパクトで$\sigma$は連続だから、確率積分の被積分関数は有界で、期待値は$0$である。期待値をとり、\cref{thm:07-many}を使う。
+
+(c) \cref{eq:07-weak}の被積分関数$n_s(Lf+gf)=\int(Lf+gf)n(s,x)\,\dd x$は$s$について連続なので、$t$で微分できる。左辺も、台の上で$\partial_tn$が連続だから積分の中で微分できる。$f$の台がコンパクトなので部分積分の境界項はなく、$\int f\,\partial_tn\,\dd x=\int f(L^*n+gn)\,\dd x$となる。連続関数$\partial_tn-L^*n-gn$が、すべての$f\in C_c^2$と直交するので、それは$0$である（ある点で正なら、その近くに台をもつ$f\ge0$で積分が正になる）。
+\end{proof}
+
+(b)は密度の存在を仮定しない。(c)の滑らかさは仮定であり、この章では証明していない（存在の条件はPR6第2章）。これで第8章の\cref{eq:08-growth}は、(b)では弱い形で、(c)の仮定のもとでは各点で正当化される。
+
+\subsection{割合の方程式}
+\begin{teiri}[正規化した密度]\label{thm:07-normalized}
+開集合$D\subset\R^m$の上で次を仮定する。(P1) $n\ge0$は$C^{1,2}$級で$\partial_tn=L^*n+gn$をみたす。(P2) $0<N(t)=\int_Dn\,\dd x<\infty$で、$gn$は可積分、$N'(t)=\int_D\partial_tn\,\dd x$（微分と積分の交換）。(P3) $\int_DL^*n\,\dd x=0$（端や無限遠からの出入りがない）。このとき、$p=n/N$と$\bar g(t)=\int_Dg\,p\,\dd x$は
+\begin{equation}\label{eq:07-normalized}
+N'=\bar g\,N,\qquad\partial_tp=L^*p+(g-\bar g(t))\,p
+\end{equation}
+をみたす。また、$g$を定数$c$だけずらすと$n$は$e^{ct}n$になり、$p$は変わらない。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(P2)、(P1)、(P3)の順に使うと$N'=\int\partial_tn=\int L^*n+\int gn=\int gn=\bar gN$である。$p=n/N$を微分すると$\partial_tp=\partial_tn/N-pN'/N=L^*p+gp-\bar gp$（$L^*$は$x$についての線形の作用素なので$N(t)$で割れる）。後半は、$\tilde n=e^{ct}n$が$\partial_t\tilde n=L^*\tilde n+(g+c)\tilde n$をみたし、$\tilde n/\int\tilde n=p$となることによる。
+\end{proof}
+
+方程式を「割合」で書き直すと、なぜ$\bar g$を引くのかが見える。全体が同じ速さで増えるだけなら割合は変わらないので、割合を変えるのは\emph{平均との差}$g-\bar g$だけである。$g$が平均より大きい状態の割合は増え、小さい状態の割合は減る。項を足すと$\int(g-\bar g)p=0$なので、割合の合計は$1$のまま保たれる。
+
+\textbf{定常な割合と固有値問題。}\quad \cref{eq:07-normalized}の解が時間によらない（$\partial_tp=0$）なら、$\bar g$も定数で、$L^*p+gp=\bar g\,p$である。逆に、確率密度$p\in C^2(D)$で、$gp$が可積分、$\int_DL^*p\,\dd x=0$であるものが、定数$\lambda$について$L^*p+gp=\lambda p$をみたすとする。両辺を積分すると$\lambda=\int_Dgp\,\dd x$なので、$p$は\cref{eq:07-normalized}の定常解である。つまり定常な割合の分布は固有値問題$L^*p+gp=\lambda p$の解で、固有値$\lambda$が集団の成長率になる（$n=e^{\lambda t}p$は$\partial_tn=L^*n+gn$をみたす）。この固有値問題の解があるかは別の問題で、1次元の反射壁の場合を\cref{prop:07-interval}で示す。
+
+\cref{eq:07-normalized}は、「状態が動く」項$L^*p$と、「平均より速く増える状態の割合が増える」項$(g-\bar g)p$の和である。$\bar g$を通して$p$について非線形だが、線形の方程式を解いて割れば解ける。粒子の模型では、\cref{prop:07-weak}(b)の証明の恒等式を$f=1$で使うと$N(t)=N(0)+\int_0^tn_s(g)\,\dd s$が直接出るので、総数の成長率$\bar g$には端の仮定は要らない（細胞が外へ出て消えない模型だからである）。
+
+\begin{hanrei}[(P3)だけを外す]\label{cex:07-flux}
+$D=(0,\pi)$、$b=0$、$a=1$、$g=0$とし、端で$n=0$（端に着いた細胞を取り除く）の解$n=e^{-\varepsilon t/2}\sin x$をとる。(P1)、(P2)はみたすが、$\int_0^\pi L^*n=-\frac\varepsilon2\int_0^\pi n\ne0$である。$N'=-\frac\varepsilon2N$は$\bar gN=0$と一致せず、$p=\frac12\sin x$は時間によらないのに$L^*p+(g-\bar g)p=-\frac\varepsilon2p\ne0$である。端から出ていく分は、実質的に死の率と同じように数えなければならない。
+\end{hanrei}
+
+\section{状態が有限個の場合：ペロン・フロベニウス}\label{sec:07-finite}
+
+状態が有限個なら、集団の長い時間の振る舞いは行列$Q\transp+G$の固有値で決まる。増え方が違うと、割合は切り替えの定常分布$\pi$からずれる。
+
+\begin{teiri}[集団の成長率と割合の極限]\label{thm:07-pf}
+(H1) $E$は有限で、$Q$は既約な生成行列（どの状態からどの状態へも移れる）。(H2) $g:E\to\R$、$G=\mathrm{diag}(g)$。(H3) $n(0)\ge0$、$n(0)\ne0$で、$n'=(Q\transp+G)n$。このとき次が成り立つ。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $M=Q\transp+G$は固有多項式の単根である実の固有値$\lambda$をもち、ほかの固有値の実部は$\lambda$より小さい。$M\rho=\lambda\rho$、$(Q+G)h=\lambda h$となる正のベクトル$\rho,h$があり、$\sum\rho_x=1$、$\sum\rho_xh_x=1$と定められる。
+\item ある$\kappa_0>0$があって、$e^{-\lambda t}n(t)=(h\transp n(0))\,\rho+O(e^{-\kappa_0t})$、$p(t)=n(t)/N(t)=\rho+O(e^{-\kappa_0t})$である。
+\item $\lambda=\sum_xg_x\rho_x$で、$\min g\le\lambda\le\max g$。$g$が定数でなければ両方の不等号は真の不等号になる。
+\end{enumerate}
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+(a) $c>\max_x(q_x-g_x)$をとると、$A=M+cI$は成分が$0$以上で、対角成分は正である。(H1)より$Q$の正の非対角成分をつないで任意の2点が結べ、その転置も同じなので$A$は既約である。対角成分が正なので、長さ$\abs E-1$以下の道に自分へのループを足して長さをそろえられ、$A$は原始的である。M1定理10.16の(a)〜(c)を使う（その(H1)〜(H3)を確かめた）。$r=\rho(A)$は固有多項式の単根で、ほかの固有値$\mu$は$\abs\mu<r$である。$\lambda=r-c$とすると、$M$のほかの固有値$\nu=\mu-c$は$\mathrm{Re}\,\nu+c\le\abs{\nu+c}<r$、つまり$\mathrm{Re}\,\nu<\lambda$をみたす。$\rho$は$A$の正の固有ベクトル、$h$は$A\transp=Q+G+cI$の正の固有ベクトルである。
+
+(b) $P=\rho h\transp$は$P^2=P$、$MP=PM=\lambda P$をみたす。$B=M-\lambda I-P$の固有値は、$\rho$の方向で$-1$、不変な部分空間$\{h\transp x=0\}$で$\nu-\lambda$なので、実部がすべて負である。M5定理7.7より$\norm{e^{tB}x}\le Ce^{-\kappa_0t}\norm x$となる$C,\kappa_0>0$がある。$\{h\transp x=0\}$の上では$P=0$で$B=M-\lambda I$だから、$e^{t(M-\lambda I)}(I-P)=e^{tB}(I-P)$である。よって
+\[
+e^{-\lambda t}n(t)=Pn(0)+e^{tB}(I-P)n(0)=(h\transp n(0))\rho+O(e^{-\kappa_0t}).
+\]
+$h>0$と(H3)より$h\transp n(0)>0$なので、全体の和で割れて$p(t)\to\rho$が指数的な速さで成り立つ。
+
+(c) $M\rho=\lambda\rho$の成分をすべて足す。$\sum_x(Q\transp\rho)_x=\sum_y\rho_y\sum_xq_{yx}=0$なので、$\lambda=\sum g_x\rho_x$である。$\rho>0$、$\sum\rho=1$より、これは$g$の値の重みつき平均である。
+\end{proof}
+
+\begin{hanrei}[既約性(H1)だけを外す]\label{cex:07-reducible}
+2状態で$1\to2$の率が$k>0$、$2\to1$の率が$0$、$g_1-k>g_2$とする。状態$2$の細胞だけから出れば、状態$1$の細胞は現れず$p(t)=(0,1)$のままである。状態$1$の細胞を含めて出れば、$n_1\propto e^{(g_1-k)t}$が主になり、$p(t)$は両成分が正の極限に近づく。極限が初期分布によるので、(b)は成り立たない。
+\end{hanrei}
+
+\subsection{定常分布の平均より大きい}
+\begin{teiri}[成長率の下からの評価]\label{thm:07-lower}
+\cref{thm:07-pf}の(H1)、(H2)のもとで、$\pi$を$Q$の定常分布（$\pi\transp Q=0$、正）とする。このとき
+\begin{equation}\label{eq:07-lower}
+\lambda-\sum_x\pi_xg_x=\sum_{x\ne y}\pi_x\,q_{xy}\,\phi\Bigl(\frac{h_y}{h_x}\Bigr),\qquad\phi(r)=r-1-\log r\ge0 .
+\end{equation}
+特に$\lambda\ge\sum\pi_xg_x$で、等号は$g$が定数のときだけである。$Q$の可逆性は要らない。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$(Q+G)h=\lambda h$を$h_x>0$で割ると、$\lambda=g_x+\sum_{y\ne x}q_{xy}(r_{xy}-1)$、$r_{xy}=h_y/h_x$である。$\pi_x$を掛けて足し、$r-1=\phi(r)+\log r$と分ける。$\log r$の部分は$\sum_x\pi_x\sum_yq_{xy}(\log h_y-\log h_x)=\pi\transp Q\log h=0$（行の和が$0$であることと$\pi\transp Q=0$を使う）。これで\cref{eq:07-lower}を得る。$\phi\ge0$で、$\phi(r)=0$は$r=1$のときだけである。等号なら、$q_{xy}>0$のすべての組で$h_x=h_y$となり、(H1)より$h$は定数である。すると$(Q+G)h=\lambda h$から$g=\lambda$である。逆に$g$が定数なら$h$は定数で右辺は$0$である。
+\end{proof}
+
+この不等式は、イェンセンの不等式からも出る。最初の分布を$\pi$にすると、$N(t)=\E_\pi e^{\int_0^tg(Y)}\ge e^{\E_\pi\int_0^tg(Y)}=e^{t\sum\pi g}$で、\cref{thm:07-pf}(b)より$t^{-1}\log N(t)\to\lambda$だからである。\cref{eq:07-lower}は、差が何から来るかと、等号の条件を与える。最初の分布を$\pi$以外にした平均$\sum\nu_xg_x$は、$\lambda$を超えることがある。
+
+\needspace{20\baselineskip}
+\subsection{2状態の例}\label{sec:07-two}
+\begin{meidai}[2状態の割合の式]\label{prop:07-two}
+$k_1,k_2>0$を率とし、$\Delta=g_1-g_2$、$\theta=k_2/(k_1+k_2)$、$s=\Delta/(k_1+k_2)$とする。型$1$の割合$p=n_1/(n_1+n_2)$は
+\begin{equation}\label{eq:07-riccati}
+p'=F(p)=k_2(1-p)-k_1p+\Delta\,p(1-p)
+\end{equation}
+（リッカチ型）をみたす。$p(0)\in[0,1]$なら、$F$の$(0,1)$にあるただ1つの零点$p^*$に収束し、速さは$e^{-\sqrt Dt}$、$D=(\Delta-k_1+k_2)^2+4k_1k_2$である。さらに
+\begin{equation}\label{eq:07-bias}
+p^*-\theta=s\,p^*(1-p^*),\qquad\frac{p^*/(1-p^*)}{k_2/k_1}=\frac1{1-(\Delta/k_1)(1-p^*)},\qquad\lambda=g_2+\Delta p^* .
+\end{equation}
+特に$p^*=\theta$となるのは$\Delta=0$のときだけで、$\abs{p^*-\theta}\le\abs\Delta/\{4(k_1+k_2)\}$である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$n_1'=(g_1-k_1)n_1+k_2n_2$と$N'=g_1n_1+g_2n_2$（$N=n_1+n_2$）から、$p'=n_1'/N-pN'/N$を計算すると\cref{eq:07-riccati}になる。$F(0)=k_2>0$、$F(1)=-k_1<0$で、$F$は2次以下だから$(0,1)$の零点はちょうど1つである。$\Delta=0$なら$F$は1次で、$p-\theta=(p(0)-\theta)e^{-(k_1+k_2)t}$。$\Delta\ne0$なら$F(p)=-\Delta(p-p^*)(p-\tilde p)$で、$\tilde p$は$[0,1]$の外にあり
+\[
+p^*=\frac{\Delta-k_1-k_2+\sqrt D}{2\Delta},\qquad\tilde p=\frac{\Delta-k_1-k_2-\sqrt D}{2\Delta},\qquad\Delta(p^*-\tilde p)=\sqrt D .
+\]
+$R=(p-p^*)/(p-\tilde p)$は$R'/R=p'/(p-p^*)-p'/(p-\tilde p)=-\Delta(p^*-\tilde p)=-\sqrt D$をみたすので$R=R(0)e^{-\sqrt Dt}$である（$p$は$[0,1]$にとどまるので分母は$0$にならない）。\cref{eq:07-bias}の第1式は$F(p^*)=0$を$k_1+k_2$で割ったもの、第2式は$k_2(1-p^*)=p^*\{k_1-\Delta(1-p^*)\}$を書き直したもの、第3式は$\lambda=\sum g\rho$である。$p(1-p)\le1/4$から最後の不等式を得る。
+\end{proof}
+
+\cref{eq:07-bias}が最初の問いの答えである。割合$p^*$から切り替えの率の比を$k_2/k_1=p^*/(1-p^*)$と読むと、真の比との食い違いは、\textbf{増え方の差$\Delta$と切り替えの速さ$k_1+k_2$の比}$s$で決まる。1つの定常な割合は、$(k_1,k_2,\Delta)$についての1本の関係式しか与えない。
+
+\textbf{切り替えが速い極限と遅い極限。}\quad $k_i=\kappa k_i^\circ$とする。$\kappa\to\infty$では$s\to0$で、\cref{eq:07-bias}から$p^*=\theta+s\,\theta(1-\theta)+O(s^2)$、$\lambda\to\theta g_1+(1-\theta)g_2=\sum\pi g$である。速く行き来する細胞は、どちらの型の増え方も平均して受け取る。$\kappa\to0$で$\Delta>0$なら、$F(p)=0$を$p=1$の近くで解いて$1-p^*\approx\kappa k_1^\circ/\Delta$、$\lambda\to g_1=\max g$である。切り替えが遅ければ、速く増える型が集団を占める。
+
+切り替えの速さを変えて、どれだけ偏るかを数で見る。$k_1=k_2=\kappa$、$g_1-g_2=1$では$F(p)=0$が$p^2-(1-2\kappa)p-\kappa=0$になるので、$p^*=\{1-2\kappa+\sqrt{(1-2\kappa)^2+4\kappa}\}/2$で、平方根だけで計算できる（\cref{tab:07-bias}）。真の率の比は、どの$\kappa$でも$1$である。
+\needspace{14\baselineskip}
+\begin{center}\small
+\captionof{table}{割合から読んだ率の比の偏り（$g_1-g_2=1$、真の比は$1$）}\label{tab:07-bias}
+\begin{tabular}{C{24mm}C{30mm}C{40mm}C{30mm}}
+\toprule
+$\kappa$ & 集団の割合$p^*$ & 読み取った比$p^*/(1-p^*)$ & 先祖の割合$a^\ast_1$ \\
+\midrule
+$0.1$ & $0.910$ & $10.10$ & $0.990$ \\
+$0.5$ & $0.707$ & $2.41$ & $0.854$ \\
+$1$ & $0.618$ & $1.62$ & $0.724$ \\
+$2$ & $0.562$ & $1.28$ & $0.621$ \\
+$10$ & $0.512$ & $1.05$ & $0.525$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+切り替えが増え方の差より10倍速ければ偏りは数\%だが、10倍遅ければ、比を約10倍も読み誤る。先祖の割合の偏りはさらに大きい（$a^\ast$は\cref{sec:07-three}）。
+
+\begin{rei}[同じ割合を作る2つの仕組み]\label{ex:07-golden}
+$k_1=k_2=1$、$g_1-g_2=1$なら、$F(p)=1-p-p+p(1-p)=0$は$p^2+p-1=0$で、$p^*=(\sqrt5-1)/2\approx0.618$である。一方、$g_1=g_2$で$k_2/k_1=p^*/(1-p^*)=(\sqrt5+1)/2$の連鎖も同じ割合を与える。前者は「よく増える」、後者は「なりやすい」仕組みである。総数の成長率は、前者が$g_2+p^*$、後者が共通の値$g=g_1=g_2$である。$g_2$が未知なら$g=g_2+p^*$となりうるので、総数の成長率を足しても2つは区別できない。
+\end{rei}
+
+\subsection{固定した時刻の値を計算する}
+\begin{rei}[黄金比の例の総数]\label{ex:07-total}
+\cref{ex:07-golden}で$g=(1,0)$とする。$M=Q\transp+G=\begin{pmatrix}0&1\\1&-1\end{pmatrix}$の固有値は$x^2+x-1=0$の根$\lambda_1=(\sqrt5-1)/2$、$\lambda_2=-(\sqrt5+1)/2$である。最初の型が等確率の細胞1個から始めると、総数の平均$N(t)$は$e^{\lambda_1t}$と$e^{\lambda_2t}$の和で、$N(0)=1$、$N'(0)=\sum\pi g=1/2$だから
+\[
+N(t)=c_1e^{\lambda_1t}+c_2e^{\lambda_2t},\qquad c_1=\frac{1/2-\lambda_2}{\lambda_1-\lambda_2}=\frac{2+\sqrt5}{2\sqrt5}\approx0.947,\quad c_2=1-c_1\approx0.053 .
+\]
+第2項はすぐに消え、成長率は$\lambda_1\approx0.618$になる。\cref{thm:07-lower}の下界$\sum\pi g=0.5$よりも大きい。差$0.118$は、型1にいる細胞がよく増えるので、生きている細胞の中で型1が増える効果である。
+\end{rei}
+
+\begin{kei}[子孫の数の重み]\label{cor:07-value}
+\cref{thm:07-pf}の仮定のもとで、状態$x$の細胞1個から出た子孫の平均の総数は、$e^{-\lambda t}\E_xN_t\to h_x$である。ここで$g=\beta-d$で$\beta,d$は有界とする。\ \Shoumei
+\end{kei}
+\begin{proof}
+$n(0)=e_x$（$x$の成分だけ$1$）に\cref{thm:07-pf}(b)を使うと$e^{-\lambda t}n(t)\to h_x\rho$で、成分をすべて足すと$\sum\rho=1$より$h_x$である。粒子の模型の数の平均がこの$n$であることは\cref{prop:07-weak}(a)による。
+\end{proof}
+つまり$h_x$は、状態$x$から出発した細胞が、長い目でどれだけの子孫を残すかを表す相対的な重みである。先祖の分布$a^\ast=\rho h$は、いる割合$\rho$に、この子孫の残し方$h$を掛けたものである。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.98\textwidth]{第1版/figs/ch07_sim.pdf}
+\caption{左：$k_1=k_2=\kappa$、$g_1-g_2=1$のときの型1の割合。$\pi$は1細胞の定常分布、$p^*$はいまの集団、$a^\ast$は先祖の分布（\cref{sec:07-three}）。点は$\kappa=1$の数値実験（\cref{sec:07-num}）。右：分裂までの時間が形状$2$、率$2$のガンマ分布のときの齢の分布。棒は数値実験、実線は\cref{thm:07-stable}の式、破線は1回の分裂時間の密度$f$。}\label{fig:07-sim}
+\end{figure}
+
+\section{厳密に解ける拡散の例と、増殖が作る地形}\label{sec:07-diffusion}
+
+\subsection{2つのガウスの例}
+1次元で$\dd X=-\kappa X\,\dd t+\sqrt\varepsilon\,\dd W$（$\kappa>0$）とする。増えない集団の定常分布は$N(0,\varepsilon/(2\kappa))$で、ポテンシャル$U=\kappa x^2/2$により$p\propto e^{-2U/\varepsilon}$である。次の2つの$g$は有界でない。線形の$g$では分裂の率が有界にできず、\cref{thm:07-many}の仮定の外にある。2次の$g$は死の率が有界でないだけなので、\cref{sec:07-model}で述べたように多対一の公式は使えるが、密度の方程式の解が1つであることは別に要る。ここでは、ガウス分布が正規化した\cref{eq:07-normalized}の解であることを直接確かめる。粒子の模型の割合の分布と一致することは、どちらについても証明していない。
+
+\begin{meidai}[線形の$g$]\label{prop:07-linear}
+$g(x)=g_0+\alpha x$とする。$m'=-\kappa m+\alpha s$、$s'=-2\kappa s+\varepsilon$をみたす$(m(t),s(t))$（$s>0$）について、$p(t,\cdot)=N(m,s)$の密度は\cref{eq:07-normalized}をみたす。定常解は
+\[
+s=\frac\varepsilon{2\kappa},\qquad m=\frac{\alpha\varepsilon}{2\kappa^2},\qquad\lambda=g_0+\alpha m=g_0+\frac{\alpha^2\varepsilon}{2\kappa^2}.
+\]
+\ \Shoumei
+\end{meidai}
+\begin{meidai}[2次の$g$]\label{prop:07-quad}
+$g(x)=g_0-cx^2$（$c>0$）とする。$s$を$2cs^2+2\kappa s-\varepsilon=0$の正の根$s=(\sqrt{\kappa^2+2c\varepsilon}-\kappa)/(2c)$とすると、$N(0,s)$は\cref{eq:07-normalized}の定常解で、$\lambda=g_0-cs$である。$\kappa=0$（引き戻しがない）でも同じ式で解がある。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$p=N(m,s)$の密度に$y=x-m$とおくと、$\partial_xp=-(y/s)p$、$\partial_{xx}p=(y^2/s^2-1/s)p$、$\partial_tp=\{m'y/s+s'(y^2/s^2-1/s)/2\}p$である。$L^*p=\kappa\partial_x(xp)+\frac\varepsilon2\partial_{xx}p$で、$\bar g=\int gp$。線形の場合は$g-\bar g=\alpha y$なので、\cref{eq:07-normalized}を$p$で割ると
+\[
+\frac{m'y}s+\frac{s'}2\Bigl(\frac{y^2}{s^2}-\frac1s\Bigr)=\kappa-\frac{\kappa(y+m)y}s+\frac\varepsilon2\Bigl(\frac{y^2}{s^2}-\frac1s\Bigr)+\alpha y .
+\]
+$y$、$y^2$の係数を比べると$m'=-\kappa m+\alpha s$、$s'=-2\kappa s+\varepsilon$で、定数項はこのとき自動的に一致する。定常では$s=\varepsilon/(2\kappa)$、$m=\alpha s/\kappa$である。2次の場合は$g-\bar g=-c(y^2+2my-s)$で、同じ比べ方で$m'=-(\kappa+2cs)m$、$s'=-2\kappa s+\varepsilon-2cs^2$となり、定常解は$m=0$と2次方程式の正の根である。$\lambda=\bar g$は$g_0+\alpha m$と$g_0-cs$である。$\kappa=0$でも$s=\sqrt{\varepsilon/(2c)}$が正の根である。端の流れは、ガウス分布では$0$で、積分と微分の交換もできる。
+\end{proof}
+
+定常解の$-\varepsilon\log p$（定数を除く）を$2U=\kappa x^2$と比べると、
+\[
+\text{線形：}\ \ \kappa(x-m)^2=2U(x)-\frac{\alpha\varepsilon}\kappa x+\text{定数},\qquad
+\text{2次：}\ \ \frac{\varepsilon x^2}{2s}=(\kappa+cs)x^2
+\]
+となる（2次の式は、$2cs^2+2\kappa s=\varepsilon$より$\varepsilon/(2s)=\kappa+cs$）。どちらも$2U$と違う。これが第4章の予告した点で、\textbf{増える集団の分布から作った$-\varepsilon\log p$は、1つの細胞を動かす力の地形ではない}。ここでは$\alpha,c$を$\varepsilon$によらない定数としたので、差は$\varepsilon\to0$で消える。$g$が$1/\varepsilon$の大きさなら最も大きい項も変わるが、その極限は扱わない。
+
+\textbf{数値で比べる。}\quad $\kappa=1$、$\varepsilon=0.1$、$\alpha=1$なら、増えない集団の分布は$N(0,0.05)$で、増える集団の分布は平均が$\alpha\varepsilon/(2\kappa^2)=0.05$だけ右へずれた$N(0.05,0.05)$である。成長率は$g_0+0.05$で、増えない集団の定常分布での平均$\int g\,\dd\pi=g_0$より大きい。分布の形だけを見て「細胞を引き寄せる点は$x=0.05$にある」と読むと誤る。1つの細胞の力は$x=0$へ向かう。2次の$g$では中心は変わらず幅が狭くなるので、「引き戻しが強い」と読み違える。
+
+\subsection{増え方だけで峰が2つになる}
+\begin{rei}[3状態の鎖]\label{ex:07-peaks}
+3状態$1,2,3$が並び、端から中央へ率$2$、中央から各端へ率$1$で移るとする。$\pi=(1,2,1)/4$で、中央が最も多い。端だけが速く増える$g=(c,0,c)$を考える。対称性より$\rho=(u,v,u)$と置くと、$M\rho=\lambda\rho$の第1・2成分は$(c-2)u+v=\lambda u$、$4u-2v=\lambda v$である。$w=\lambda+2$とおくと$v=(w-c)u$、$(w-c)w=4$で、正の根は$w=(c+\sqrt{c^2+16})/2$、$v/u=4/w$である。端が中央より多い（峰が2つになる）のは$w>4$、すなわち$c>3$のときである。$c=21/5$なら$w=5$、$\lambda=3$、$\rho=(5,4,5)/14$である。$\rho$が正なので、\cref{thm:07-pf}(a)の固有ベクトルである。
+\end{rei}
+
+この例では、端から中央へは率$2$、中央から各端へは率$1$で移るので、増えなければ中央にいる時間が長い。端の細胞が中央へ戻る前に分裂する回数が多い（$c>3$）と、端の子孫の方が多数派になる。切り替えの速さを$\kappa$倍にすると、条件は$c>3\kappa$になる（$M$が$\kappa Q\transp+G$で、$w=\lambda/\kappa+2$と置けば同じ式になる）。速く切り替える細胞では、増え方の差は均されて分布に現れにくい。
+
+1細胞の力学は中央を好む（峰が1つ）のに、集団の分布は峰が2つになる。峰の数から安定な状態の数を読むことはできない。
+
+\subsection{固有値問題が解けること：反射壁の区間}
+一般の拡散で$L^*p+gp=\lambda p$の解があることは、条件が要る。ここでは1次元の有界な区間で、壁で反射する場合を示す。
+
+\begin{meidai}[反射壁の区間]\label{prop:07-interval}
+(H1) $U\in C^2([l,r])$、$b=-U'$、$\sigma=1$。(H2) $g\in C([l,r])$。$\pi$を$e^{-2U/\varepsilon}$に比例する密度の確率とする。このとき、実数$\lambda$と正の$h\in C^2$で、$Lh+gh=\lambda h$、$h'(l)=h'(r)=0$となるものがある。$p=\pi h$（定数倍して確率密度にする）は$L^*p+gp=\lambda p$と、端の流れ$bp-\frac\varepsilon2p'=0$をみたす。$\lambda$は固有値のうち最大で単純であり、$\lambda\ge\int g\,\dd\pi$、等号は$g$が定数のときだけである。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$\pi$の密度も$\pi$と書く。$H=L^2((l,r),\pi)$（複素数値）で、$D(q)=H^1(l,r)$の上の2次形式
+\[
+q(u,v)=\frac\varepsilon2\int u'\bar v'\,\dd\pi-\int gu\bar v\,\dd\pi
+\]
+を考える。$\pi$は有界閉区間で上下から正の定数で抑えられるので、$D(q)$は稠密、$q$はエルミートで下界$-\max g$をもち、そのノルムは$H^1$ノルムと同値だから閉である。M7定理11.6より、対応する自己共役作用素$A$がある。$z<-\max g$は命題11.11より$A$のレゾルベント集合にあり、$u=(A-z)^{-1}f$は$q(u,u)-z\norm u^2=\langle f,u\rangle$をみたすので、$H^1$ノルムが$\norm f$の定数倍で抑えられる。区間の境界はリプシッツだから、定理16.32より$(A-z)^{-1}$はコンパクトである。定理12.17より$A$の固有関数の完全正規直交系があり、固有値$\nu_k$は$\abs{\nu_k}\to\infty$（下に有界なので$+\infty$）である。最小の固有値を$\nu_0$とする。固有関数展開より$u\in D(A)$で$\langle Au,u\rangle\ge\nu_0\norm u^2$で、$D(A)$は$q$の芯（定理11.6）なので、すべての$u\in H^1$で$q(u,u)\ge\nu_0\norm u^2$である。
+
+$\nu_0$の固有関数$\varphi$は実数値にとれる。$w=\abs\varphi$は$H^1$にあって$\abs{w'}=\abs{\varphi'}$（a.e.）なので、$q(w,w)=\nu_0\norm w^2$である。したがって$w$は$q(u,u)-\nu_0\norm u^2\ge0$の最小を達成し、$w+tv$で$t=0$の微分をとると、すべての$v$で$q(w,v)=\nu_0\langle w,v\rangle$である。よって$w$も固有関数である。この式は、$z=\pi w'$が弱微分$z'=-(2/\varepsilon)(g+\nu_0)\pi w$をもち（右辺は定理16.12より連続）、$z(l)=z(r)=0$であることを意味する。$(w,z)$は連続な係数の線形の常微分方程式$w'=z/\pi$、$z'=-(2/\varepsilon)(g+\nu_0)\pi w$の解である。ある点で$w=0$なら、内点では$w\ge0$の最小だから$w'=0$、端では$z=0$なので、解の一意性より$w\equiv0$となって矛盾する。よって$w>0$で、$h=w$とする。$\pi\in C^2$より$h\in C^2$である。同じ固有値の固有関数は$z(l)=0$をみたすので、$l$での値で決まる。よって単純である。
+
+$\lambda=-\nu_0$とおく。$Lh=\frac\varepsilon2\pi^{-1}(\pi h')'$だから$Lh+gh=\lambda h$である。$\pi'=-(2/\varepsilon)U'\pi$より、$p=\pi h$の流れは$-U'p-\frac\varepsilon2p'=-\frac\varepsilon2\pi h'$で、端で$0$、$L^*p=\frac\varepsilon2(\pi h')'=(\lambda-g)p$である。最後に$u=1$を代入すると$\nu_0\le q(1,1)=-\int g\,\dd\pi$である。等号なら$1$が$\nu_0$の固有関数（上の最小化の議論）で$g=\lambda$となる。
+\end{proof}
+
+全直線や多次元の非勾配系で同じ固有値問題の解があることには、増大の条件などが要り、この章では\textbf{仮定する}。存在を示さずに「定常な割合の分布」と言うことはできない。
+
+\section{3つの分布}\label{sec:07-three}
+
+\cref{thm:07-pf}の$\pi$、$\rho$、$h$から、3つの分布ができる。
+\begin{enumerate}[leftmargin=*]
+\item \textbf{1系譜を前へ追う分布}$\pi$：1個の細胞を追い、分裂のたびに娘の一方を硬貨投げで選ぶ。
+\item \textbf{いまの集団の分布}$\rho$：いま生きている細胞の状態の割合。
+\item \textbf{先祖の分布}$a^\ast_x=\rho_xh_x$：いま生きている細胞の、昔の先祖の状態の分布。
+\end{enumerate}
+
+\begin{teiri}[3つの分布]\label{thm:07-three}
+$E$は有限、$Q$は既約とする。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $d$が定数なら、前へ追う系譜が時刻$t$まで生きている条件のもとで、その状態の過程は$Y$と同じ分布をもつ。特に$t\to\infty$で状態の分布は$\pi$に収束する。
+\item $\rho=\lim p(t)$である。
+\item $0<s_1<\dots<s_k<T$とし、$\Delta_j=s_{j+1}-s_j$を固定して$s_1\to\infty$、$T-s_k\to\infty$とする。$\beta,d$は有界とする。時刻$T$の細胞の先祖の状態を数えた比
+\[
+\frac{\E\#\{i\in V_T:X_i(s_j)=x_j\ (j\le k)\}}{\E N_T}
+\]
+は$a^\ast_{x_1}\prod_{j<k}P^h_{\Delta_j}(x_j,x_{j+1})$に収束する。$P^h_t=e^{tQ^h}$で、$Q^h=\mathrm{diag}(h)^{-1}(Q+G-\lambda I)\,\mathrm{diag}(h)$は生成行列、$q^h_{xy}=q_{xy}h_y/h_x$（$x\ne y$）であり、$a^\ast$はその定常分布である。
+\end{enumerate}
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+(a) 生きている系譜の道の関数の平均を$u(t,z;F)$とする。最初の出来事で場合を分けると、娘は一方だけを追うので、\cref{thm:07-many}の証明の式の$2$が$1$になる：
+\[
+u(t,z;F)=\E_z\Bigl[F(Y)e^{-\int_0^t\gamma(Y)}\Bigr]+\E_z\int_0^t\beta(Y_s)e^{-\int_0^s\gamma(Y)}\,u(t-s,Y_s;F_s)\,\dd s .
+\]
+一方、$\gamma=\beta+d$で$d$が定数だから、$e^{-dt}=e^{-\int_0^t\gamma}+\int_0^t\beta_se^{-\int_0^s\gamma}e^{-d(t-s)}\,\dd s$である（右辺の積分は$e^{-dt}(1-e^{-\int_0^t\beta})$）。$F(Y)$を掛けて期待値をとり、マルコフ性を使うと、$v=e^{-dt}\E_zF(Y)$も同じ式をみたす。\cref{thm:07-many}の一意性の議論（定数$2B$を$B$にする）より$u=v$である。生存の確率は$e^{-dt}$なので、生存で条件づけると$\E_zF(Y)$になる。$g=0$に\cref{thm:07-pf}を使うと$\lambda=0$、$h=1$、$\rho=\pi$なので、分布は$\pi$に収束する。
+
+(b)は\cref{thm:07-pf}(b)。
+
+(c) 初期の平均の個数を$\mu$とする。\cref{thm:07-many}の道の関数を使い、$P^g_t=e^{t(Q+G)}$とマルコフ性を順に使うと、分子は$(\mu\transp P^g_{s_1})_{x_1}\prod_{j<k}P^g_{\Delta_j}(x_j,x_{j+1})\,(P^g_{T-s_k}1)_{x_k}$、分母は$\mu\transp P^g_T1$である。\cref{thm:07-pf}(b)の転置より$e^{-\lambda t}P^g_t\to h\rho\transp$なので、比は
+\[
+\rho_{x_1}\Bigl(\prod_{j<k}e^{-\lambda\Delta_j}P^g_{\Delta_j}(x_j,x_{j+1})\Bigr)h_{x_k}
+\]
+に収束する。$h_{x_k}=h_{x_1}\prod_{j<k}h_{x_{j+1}}/h_{x_j}$と分け、$e^{-\lambda t}\mathrm{diag}(h)^{-1}e^{t(Q+G)}\mathrm{diag}(h)=e^{tQ^h}$を使うと求める形になる。$Q^h$の行の和は$\{(Q+G-\lambda)h\}_x/h_x=0$、非対角成分は$0$以上である。$\sum_xa^\ast_xQ^h_{xy}=h_y\{(Q\transp+G-\lambda)\rho\}_y=0$なので$a^\ast$は定常で、$\sum a^\ast=1$は正規化の条件である。
+\end{proof}
+
+(c)の比は、「平均の先祖の数」を「平均の総数」で割ったもので、1回の集団で測る割合の期待値そのものではない（\cref{sec:07-mean}）。先祖の道は、元の連鎖$Q$ではなく、\textbf{$h$で傾けた連鎖$Q^h$}に従う。子孫を多く残す状態へは移りやすく見える。系譜を記録して切り替えの回数から率を推定すると、得られるのは$q_{xy}$ではなく$q_{xy}h_y/h_x$である。
+
+\begin{meidai}[いつ一致するか]\label{prop:07-differ}
+\cref{thm:07-pf}の(H1)、(H2)のもとで、次が成り立つ。(a) $\rho=\pi$となるのは$g$が定数のときだけ。(b) $a^\ast=\rho$となるのも$g$が定数のときだけ。(c) 2状態で$g_1\ne g_2$なら、$\pi$、$\rho$、$a^\ast$はすべて違う。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(a) $\rho=\pi$なら$M\pi=(Q\transp+G)\pi=G\pi$が$\lambda\pi$に等しいので、$\pi>0$より$g=\lambda$。逆は明らかに$M\pi=g\pi$である。(b) $a^\ast=\rho h$で$\rho>0$なので、$a^\ast=\rho$は$h=1$を意味し、$(Q+G)h=\lambda h$より$g=\lambda$。逆も同様。(c) (a)、(b)より残るのは$a^\ast\ne\pi$である。2状態では$a^\ast_1/a^\ast_2=q^h_{21}/q^h_{12}=(k_2/k_1)(h_1/h_2)^2$で、$g_1\ne g_2$なら$h_1\ne h_2$（$h$が定数なら$g$が定数）だから、$k_2/k_1$と違う。
+\end{proof}
+
+\begin{rei}[黄金比の例の3つの分布]\label{ex:07-three}
+\cref{ex:07-golden}（$g_2=0$とする）では$\lambda=p^*\approx0.618$である。$(Q+G)h=\lambda h$の第1行は$-h_1+h_2+h_1=\lambda h_1$なので$h_2=\lambda h_1$。$a^\ast\propto(\rho_1,\rho_2\lambda)$で、$a^\ast_1=p^*/\{p^*+(1-p^*)p^*\}=1/(2-p^*)\approx0.724$である。型1の割合は、1系譜で$0.5$、いまの集団で$0.618$、先祖で$0.724$と3通りになる。先祖の切り替え率は$q^h_{12}=\lambda\approx0.618$、$q^h_{21}=1/\lambda\approx1.618$で、真の率$1,1$と違う。
+\end{rei}
+
+拡散の場合も、正の$h\in C^2$が$Lh+gh=\lambda h$をみたし、$g$が有界連続で$c=\sup g$とすると、$\tilde h(t,x)=e^{(c-\lambda)t}h(x)$は$\partial_t\tilde h+L\tilde h-(c-g)\tilde h=0$をみたす。さらに変換した確率微分方程式に解があるという仮定のもとで、PR5定理6.24より、先祖の道はドリフト$b+\varepsilon a\nabla\log h$の拡散の形になる（PR5の拡散行列はこの冊の$\varepsilon a$）。道の重みの比と、長い時間の極限の分布まで含めた主張は、この章では証明していない。
+
+\section{齢の構造}\label{sec:07-age}
+
+状態の代わりに、細胞が生まれてからの時間（\emphx{齢}）を考える。分裂までの時間$\tau$が細胞ごとに独立に同じ分布に従い、死はないとする（$\tau>0$ a.s.）。これは状態の模型の特別な形ではなく、分裂の率が齢で決まる模型である。
+
+\subsection{齢の密度の方程式}
+\begin{meidai}[齢の密度]\label{prop:07-age}
+$\tau$が$(0,\infty)$の上の有界で連続な密度$f$をもつとする。$S(a)=\int_a^\infty f$、$h_f=f/S$（$S>0$の範囲）とする。時刻$0$に齢$0$の細胞1個から始め、分裂で生まれる細胞の単位時間あたりの平均の個数を$B(t)$とする。このとき$B=2f+2f*B$（$(f*B)(t)=\int_0^tf(a)B(t-a)\,\dd a$）で、時刻$t$の齢の分布の平均は、齢$t$の1点の質量$S(t)$（最初の細胞）と、$0\le a<t$の密度$n(t,a)=B(t-a)S(a)$からなる。$S>0$の範囲で$n(t+r,a+r)$は$r$について微分でき、$\frac{\dd}{\dd r}n(t+r,a+r)\big|_{r=0}=-h_f(a)\,n(t,a)$。境界では$B(t)=2\{h_f(t)S(t)+\int_0^th_f(a)n(t,a)\,\dd a\}$である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+最初の細胞は密度$f$の時刻に分裂して2個を生み、時刻$t-a$に生まれた細胞（平均の密度$B(t-a)$）は、生まれた時刻と独立な寿命をもつので、密度$f(a)$で2個を生む。足し合わせて$B=2f+2f*B$である。この式の解は$B=\sum_{k\ge1}2^kf^{*k}$（$f^{*k}$は$f$の$k$重の畳み込み）で、第$k$項は第$k$世代の寄与である。和が有限であることは\cref{thm:07-conv}の証明で示す。時刻$t-a$に生まれた細胞が齢$a$で生きている確率は$S(a)$なので$n=B(t-a)S(a)$。斜めの線$r\mapsto(t+r,a+r)$（移流の方程式の特性曲線。M6第1章）に沿って$B(t-a)$は一定で、$S'=-f=-h_fS$である。境界の式は$h_fS=f$を代入すれば最初の式になる。
+\end{proof}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=1.5cm,y=1.1cm,>={Stealth}]
+\draw[->] (0,0)--(5.2,0) node[right] {\small 時刻$t$};
+\draw[->] (0,0)--(0,3.2) node[above] {\small 齢$a$};
+\draw[thick,bkblue] (0,0)--(2,2);
+\draw[thick,bkblue] (2,0.12)--(3.6,1.72);
+\draw[thick,bkblue] (2,0)--(5,3);
+\draw[thick,bkblue] (3.6,0)--(5,1.4);
+\draw[thick,bkblue] (3.6,0.12)--(5,1.52);
+\draw[dashed] (3.6,1.72)--(3.6,0);
+\draw[dashed] (2,2)--(2,0);
+\fill (2,2) circle (2pt) node[above left] {\small 母が分裂};
+\fill (2,0) circle (2pt) node[below] {\small 娘2個が齢$0$で誕生};
+\fill (3.6,1.72) circle (2pt) node[above left] {\small 分裂};
+\fill (3.6,0) circle (2pt) node[below right] {\small 孫2個が誕生};
+\draw[dotted] (4,0)--(4,3) node[above] {\small いまの集団};
+\end{tikzpicture}
+\caption{齢と時刻の図。1個の細胞は傾き$1$の直線を上り、分裂すると齢$0$の2個に置き換わる。時刻$t$で齢$a$の細胞は、時刻$t-a$に生まれた細胞のうち、まだ分裂していないものである。同じ時刻に生まれた2個は同じ齢をたどるので、2本の直線を少し上下にずらして描いた。}\label{fig:07-lexis}
+\end{figure}
+
+形式的に書けば$\partial_tn+\partial_an=-h_fn$、$n(t,0)=2\int h_fn\,\dd a$（マッケンドリック・フォン・フェルスター型の方程式。MB1第10章で扱う予定で、ここで使う範囲だけを導いた）。右辺の$-h_fn$は分裂で母が消える分、境界の$2$は娘が2個できることを表す。
+
+\subsection{安定な齢の分布と成長率}
+\begin{teiri}[オイラー・ロトカの式]\label{thm:07-stable}
+(H1) $\tau>0$ a.s.とする。(a) $2\E e^{-\lambda\tau}=1$をみたす実数$\lambda$はただ1つあって、正である。(b) $\tau$が密度$f$をもてば、$n(t,a)=Ce^{\lambda(t-a)}S(a)$（$C>0$は定数）は\cref{prop:07-age}の輸送の式と、境界の式$n(t,0)=2\int_0^\infty h_f(a)n(t,a)\,\dd a$をみたし（$S(a)=0$の所も含めて、$h_f(a)n(t,a)$は$f(a)Ce^{\lambda(t-a)}$と読む。$f$が連続でなければ、輸送の式はほとんどすべての$a$で成り立つ）、正規化した齢の密度は$p(a)=2\lambda e^{-\lambda a}S(a)$である。(c) $\E\tau=m<\infty$なら$\lambda\ge(\log2)/m$で、等号は$\tau$が定数のときだけである。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(a) $l(\lambda)=\E e^{-\lambda\tau}$は$\lambda\ge0$で連続で、(H1)より狭義に減少し、$l(0)=1$、$l(\lambda)\to0$（優収束）。よって$l=1/2$の根が$(0,\infty)$にただ1つある。$\lambda\le0$では$l\ge1$なので根はない。(b) 代入すると、輸送の式は$S'=-f=-h_fS$に帰着する。境界の式は、左辺が$n(t,0)=Ce^{\lambda t}$、右辺が$2\int_0^\infty f(a)Ce^{\lambda(t-a)}\,\dd a=2l(\lambda)Ce^{\lambda t}$で、$2l(\lambda)=1$より一致する。これは、最初の細胞を別に数える有限の時刻の式（\cref{prop:07-age}の$B$の式）とは違い、齢がいくらでも大きい細胞まで含む定常な形の式である。$\int_0^\infty e^{-\lambda a}S(a)\,\dd a=\E\int_0^\tau e^{-\lambda a}\,\dd a=(1-l(\lambda))/\lambda=1/(2\lambda)$なので、正規化して$2\lambda e^{-\lambda a}S(a)$。(c) 指数関数は狭義に凸だから、イェンセンの不等式より$1/2=\E e^{-\lambda\tau}\ge e^{-\lambda m}$で、等号は$\tau$が定数のときだけである。
+\end{proof}
+
+(c)は、\textbf{平均の分裂時間が同じなら、ばらつきのある分裂時間は、一定の分裂時間より速く増える}ことを言う。早く分裂した細胞の子が、早くから次の分裂を始めるからである。比べる相手は一定の場合である。ばらつきのある分布どうしの大小は、分散だけでは決まらない。平均$1$の2つの例で、$\tau$が$1/2$か$3/2$（確率$1/2$ずつ、分散$0.25$）なら、式を数値で解いて$\lambda\approx0.764$である。$\tau$が$10$（確率$0.01$）か$10/11$（確率$0.99$）なら分散は約$0.82$と大きいが、$\lambda\approx0.751$で、前者より遅い。
+
+\begin{rei}[分裂時間が一定]\label{ex:07-fixed}
+$\tau=T$（定数）なら$\lambda=(\log2)/T$である。密度がないので(b)の形は使えないが、$p(a)=2\lambda e^{-\lambda a}$（$0\le a<T$）は、そのまま時間がたっても保たれる分布である。$p(0)=2\lambda$、$p(T-)=2\lambda e^{-\log2}=\lambda$なので、\textbf{若い細胞は古い細胞の2倍いる}。
+\end{rei}
+
+\begin{rei}[ガンマ分布]\label{ex:07-gamma}
+$\tau$が形状$k$、平均$1$のガンマ分布（率$k$）なら、$l(\lambda)=\{k/(k+\lambda)\}^k=1/2$より$\lambda=k(2^{1/k}-1)$である。$k=1$で$1$、$k=2$で$2(\sqrt2-1)\approx0.828$、$k=4$で$4(\sqrt{\sqrt2}-1)\approx0.757$で、$k\to\infty$では付表の$\log2\approx0.6931$に近づく。ばらつきが小さいほど遅い。
+\end{rei}
+
+\begin{rei}[指数分布の場合を手で確かめる]\label{ex:07-yule}
+分裂時間が率$\mu$の指数分布なら、$f(a)=\mu e^{-\mu a}$、$S(a)=e^{-\mu a}$である。総数は率$\mu$の純粋な分裂で、時刻$t$に平均$e^{\mu t}$、生まれる率は$B(t)=2\mu e^{\mu t}$である（$B=2f+2f*B$に入れると、$2\mu e^{-\mu t}+2\int_0^t\mu e^{-\mu a}\,2\mu e^{\mu(t-a)}\,\dd a=2\mu e^{-\mu t}+2\mu(e^{\mu t}-e^{-\mu t})=2\mu e^{\mu t}$で合う）。\cref{thm:07-stable}では$2\mu/(\mu+\lambda)=1$より$\lambda=\mu$、$p(a)=2\mu e^{-2\mu a}$である。$m^*=2\int_0^\infty ae^{-\mu a}\mu e^{-\mu a}\,\dd a=1/(2\mu)$なので$e^{-\lambda t}B\to1/m^*=2\mu$で、\cref{thm:07-conv}と一致する。$t$が有限のときの齢の密度は、$0\le a<t$で$B(t-a)S(a)=2\mu e^{\mu t}e^{-2\mu a}$、ほかに齢$t$の質量$e^{-\mu t}$である。総数$e^{\mu t}$で割ると$2\mu e^{-2\mu a}$で、切り捨てた尾$e^{-2\mu t}$は最初の細胞の質量として齢$t$に残っている。
+\end{rei}
+
+\begin{rei}[形状2のガンマ分布の齢の分布]\label{ex:07-gamma2}
+$f(a)=4ae^{-2a}$（平均$1$）では$S(a)=(1+2a)e^{-2a}$、$\lambda=2(\sqrt2-1)$で、$r=\lambda+2=2\sqrt2$とおくと安定な齢の密度は$p(a)=2\lambda(1+2a)e^{-ra}$である。平均の齢は
+\[
+\int_0^\infty ap(a)\,\dd a=2\lambda\Bigl(\frac1{r^2}+\frac4{r^3}\Bigr)=2\lambda\cdot\frac{1+\sqrt2}{8}=\frac{(\sqrt2-1)(\sqrt2+1)}2=\frac12
+\]
+である（$4/r^3=\sqrt2/8$）。これに対して、1本の系譜だけを追う（分裂のたびに娘の一方を選ぶ）と、生まれる率の式は$B=f+f*B$になる。\cref{thm:07-conv}の証明と同じ再生定理（$\lambda=0$、$\varphi=f$）より$B(t)\to1/\E\tau$で、齢の密度は$S(a)/\E\tau=S(a)$に近づく。その平均は$\int_0^\infty aS(a)\,\dd a=3/4$である。増える集団は若い細胞に偏る。
+\end{rei}
+
+\subsection{安定な分布へ近づくか}
+\begin{teiri}[安定な分布への収束]\label{thm:07-conv}
+\cref{prop:07-age}の仮定（有界で連続な密度$f$、齢$0$の細胞1個から出発）のもとで、$m^*=2\int_0^\infty ae^{-\lambda a}f(a)\,\dd a$とすると、$e^{-\lambda t}B(t)\to1/m^*$で、正規化した齢の分布は$p(a)=2\lambda e^{-\lambda a}S(a)$に全変動の意味で収束する。\ \Shoumei （再生定理は引用。）
+\end{teiri}
+\begin{proof}
+$\varphi(a)=2e^{-\lambda a}f(a)$は\cref{thm:07-stable}(a)より確率密度である。$\tilde B=e^{-\lambda t}B$とおくと、\cref{prop:07-age}の式は$\tilde B=\varphi+\varphi*\tilde B$（再生方程式）で、$\tilde B=\sum_{k\ge1}\varphi^{*k}$である。$\varphi\le K$（定数）で$G$を$\varphi$の分布関数とすると$\varphi^{*(k+1)}\le KG^{*k}$で、M3定理10.22(a)（独立同分布の非負の変数で$0$に集中しない、という仮定は$\varphi$でみたされる）より$\sum_kG^{*k}(t)<\infty$だから、和は各有界区間で一様に収束し、$B$は有限で連続である。再生定理\cite{asmussen2003}は、分布が非格子（密度があればみたされる）で、$z$が直接リーマン積分可能なら、$z+\varphi*\tilde B$の形の再生方程式の解が$\int z/m^*$に収束することを述べる。$z=\varphi$は連続で、可積分な減少関数$2(\sup f)e^{-\lambda a}$で抑えられるので、直接リーマン積分可能である。$m^*<\infty$は$\lambda>0$による。よって$\tilde B\to1/m^*$で、$\tilde B$は有界である。
+
+$e^{-\lambda t}n(t,a)=\tilde B(t-a)e^{-\lambda a}S(a)$で、$a<t$の範囲は$t\to\infty$ですべての$a$を含み、定数倍の$e^{-\lambda a}S(a)$で抑えられる。優収束定理で$e^{-\lambda a}S(a)/m^*$に$L^1$収束する。最初の細胞の質量は$e^{-\lambda t}S(t)\to0$である。全体の質量は$1/(2\lambda m^*)>0$に収束するので、割れば結論になる。
+\end{proof}
+
+\begin{hanrei}[密度（非格子）の仮定だけを外す]\label{cex:07-lattice}
+$\tau=1$（定数）で齢$0$の細胞1個から始めると、整数でない時刻$t$のすべての細胞の齢は$t$の小数部分である。齢の分布は1点に集中したまま動き続け、収束しない。\cref{thm:07-stable}(a)の$\lambda=\log2$と、安定な分布$2\lambda e^{-\lambda a}$（$0\le a<1$）は存在する。存在することと、そこへ近づくことは別である。
+\end{hanrei}
+
+同じ考え方で、先祖の道での分裂時間の分布は$f$ではなく$2e^{-\lambda a}f(a)$になる（\cref{enshu:07-C1}）。短い周期の系譜ほど子孫を多く残す。
+
+\subsection{擬時間と時間の対応}\label{sec:07-time}
+第8章は、同じ道を一方向に進み、齢が一様で、増殖も死もないときに、分布の分位点が時間になることを述べた（\cref{prop:08-agefree}の前の段落）。増える集団では齢が一様でない。次がその補正である。
+
+\begin{meidai}[増える集団の時間の読み替え]\label{prop:07-time}
+(H1) 細胞は1本の道$\dot x=v(x)$（$v>0$は連続）を$x(0)=x_0$から進み、$u$は道に入ってからの時間とする（$0\le u<U$、$U<\infty$）。(H2) 時刻$t$に、平均の率$J_0e^{\lambda t}$で新しい細胞が$x_0$へ入る（$t\in\R$全体で流入が続いているとする）。(H3) 道の上の細胞は、状態を変えずに分裂と死をし、率は有界で$g(x)=\beta-d$は連続である。このとき、平均の意味で、$u$の割合の密度は
+\[
+p_u(u)=\frac{w(u)}{\int_0^Uw},\qquad w(u)=\exp\Bigl(\int_0^u\{g(x(r))-\lambda\}\,\dd r\Bigr).
+\]
+よって状態$x$の分布関数$F$と$W(u)=\int_0^uw/\int_0^Uw$により、$u=W^{-1}(F(x(u)))$である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+時刻$t-u$に入った細胞1個の子孫は、道の上の同じ位置$x(u)$にある（娘は母の状態を引き継ぐ）。状態として$u$をとれば、$Y_r=r$は乱数のないマルコフ過程で\cref{def:07-model}の(H1)をみたす。よって平均の個数は\cref{thm:07-many}より$\exp(\int_0^ug(x(r))\,\dd r)$である。流入の平均の密度$J_0e^{\lambda(t-u)}$を掛けると、$u$についての平均の密度は$J_0e^{\lambda t}w(u)$である。$x(u)$は$u$の狭義増加関数なので、$F(x(u))=W(u)$となる。
+\end{proof}
+
+\textbf{例。}\quad 道の上の速さが$v=1$で$x=u$、$U=1$、分裂も死もない区間$0\le u<1$に一定の流入（$\lambda=0$）があれば$w=1$で、状態の分位点がそのまま時間になる。同じ道で、道の上の細胞だけが率$1$で分裂し（$g=1$）、流入が一定（$\lambda=0$）なら$w(u)=e^u$で、$F(u)=(e^u-1)/(e-1)$、時間は$u=\log\{1+(e-1)F\}$となる。中央の分位点$F=1/2$では$u=\log(1+(e-1)/2)=\log1.8591$である。付表より$\log_{10}1.8591\approx0.2693$、$\log_{10}e=0.4343$なので$u\approx0.620$で、分位点をそのまま時間と読んだ$0.5$とは違う。後ろの方の細胞が多いので、素朴な読みは、道の後ろの部分を細胞がゆっくり進むと誤る。
+
+齢が一様になるのは$w$が定数、つまり道の上のすべての点で$g=\lambda$のときである。\textbf{$g$と$\lambda$を知らなければ、分布から時間は決まらない}。周期の場合は別の形になる。分裂時間が一定の$T$で、死がなく、状態が周期の中の齢の順に進み（齢の狭義増加関数）、齢の分布が安定な分布にあるなら、\cref{ex:07-fixed}より$F(u)=2(1-e^{-\lambda u})$で、$u=-T\log(1-F/2)/\log2$である。たとえば$F=1/2$の点は、素朴な$u=T/2$ではなく、$u/T=\log(4/3)/\log2$である。付表より$\log_{10}4=0.6021$、$\log_{10}3=0.4771$、$\log_{10}2=0.3010$なので$u/T\approx0.415$になる。
+
+\section{平均の式が言わないこと}\label{sec:07-mean}
+
+この章の式はどれも細胞の数の\emph{平均}についての式である。少数の細胞から始めた群れでは、次の3つに注意する。
+
+\textbf{割合の平均は、平均の割合ではない。}\quad 平均の式は、細胞の数の平均$n$を扱い、$p=n/N$はその比である。実験で1つの皿を調べて得る割合は、数の比$K_x/\sum_yK_y$という確率変数で、その期待値は$p$とは一般に違う。
+\begin{rei}[増えない細胞と増える細胞]\label{ex:07-ratio}
+型Aの細胞1個（分裂も死もない）と型Bの細胞1個（率$1$で分裂し、死なず、型は変わらない）から始める。型Bの数$K$は幾何分布$\Prob(K=j)=e^{-t}(1-e^{-t})^{j-1}$に従う（$j\ge1$。$p_j'=-jp_j+(j-1)p_{j-1}$を順に解くと分かる）。$q=1-e^{-t}$、$r=e^{-t}$とおくと、型Aの割合の平均は
+\[
+\E\frac1{1+K}=\sum_{j\ge1}\frac{rq^{j-1}}{j+1}=\frac r{q^2}\sum_{j\ge1}\frac{q^{j+1}}{j+1}=\frac{r\,(t-q)}{q^2}
+\]
+である（$-\log(1-q)=t$）。一方、平均の割合は$1/(1+e^t)$である。$t=\log2$では、付表の$\log2=0.6931$を使うと前者は$2(0.6931-0.5)=0.386$、後者は$1/3$である。
+\end{rei}
+最初の細胞の数が多ければ、両者は近い。最初の数が少ないと、時間がたって数が増えても、初めのころの偶然の分裂の順番が割合に残る（\cref{enshu:07-B4}）。
+
+\textbf{娘の細胞は独立な標本ではない。}\quad 2状態で$k_1=k_2=k$、母の状態が等確率とする（分裂は考えず、状態の切り替えだけを見る）。娘2個は母の状態から出て、そのあと独立に切り替わる。分裂のあと時間$r$の型1の指示変数$I_1,I_2$は、母の状態が$x$のとき確率$\frac12\pm\frac12e^{-2kr}$で独立だから、$\E I_1I_2=\frac14+\frac14e^{-4kr}$で、相関係数は$e^{-4kr}$である。集団の細胞数を標本の大きさと数えると、ばらつきを小さく見積もる。
+
+\textbf{娘が互いに依存していてもよい。}\quad 多対一の公式の証明で使ったのは、娘1個ずつが母の状態から出て、その後の子孫が同じ規則に従う、ということである。和の期待値は期待値の和なので、2つの娘が互いに依存していても、それぞれの周辺の分布が同じなら平均の式は変わらない。分散や割合の平均には依存が効く。たとえば型が等確率で決まる2つの娘が、「必ず一方が型A、他方が型B」に決まる場合と、独立に決まる場合とでは、平均の式は同じで、型Aの娘の数の分散は$0$と$1/2$で違う。
+
+\textbf{状態が受け継がれない場合。}\quad 分裂のときに娘の状態が母と変わり、母が$x$のとき娘の状態が平均して分布$K(x,\cdot)$に従うなら、平均の式は$n'=\{Q\transp-\mathrm{diag}(\beta+d)+2K\transp\mathrm{diag}(\beta)\}n$になる。行列の列の和は$g$のままなので、総数の式$N'=\sum gn$は変わらないが、割合の式は$\beta$と$d$を別々に含む。娘どうしの相関は平均の式に現れない。
+
+\textbf{混み合いで増殖が落ちる場合。}\quad 率が総数に依存すると、細胞は独立でなくなり、\cref{thm:07-many}は使えない。平均に置き換えた近似$n'=(Q\transp+G-cN\,I)n$（$N=\sum n$、$c>0$）では、状態によらない項を引くだけなので、\cref{thm:07-normalized}の後半と同じく割合の式は変わらない。混み合いが状態ごとに違う効き方をするなら、割合も変わる。この近似が確率の模型の平均になることは、ここでは示していない。
+
+\subsection{何を測れば何が決まるか}
+ここまでの結果を、最初の問いに戻してまとめる。2状態で、定常に近い集団を考える。
+\needspace{14\baselineskip}
+\begin{center}\small
+\captionof{table}{測定と、決まる量（2状態、率が一定、$d$は状態によらない）}\label{tab:07-identify}
+\begin{tabular}{L{50mm}L{46mm}L{48mm}}
+\toprule
+測るもの & 決まる量 & まだ決まらない量 \\
+\midrule
+集団の割合$p$ & $(k_1,k_2,\Delta)$の1本の関係（\cref{eq:07-riccati}） & 率の比も、増え方の差も \\
+$p$と総数の成長率$\lambda$ & 関係式に加え$g_2=\lambda-\Delta p$ & $\Delta$がなければ$k_1,k_2$ \\
+$p$と$\Delta$（増え方を別に測る） & $p$が決める$(k_1,k_2)$の直線 & 率の大きさ \\
+$p$、先祖の割合$a^\ast_1$、$\Delta$ & $\Delta\ne0$なら$k_1,k_2$（\cref{enshu:07-D1}） & 有限標本の誤差は別 \\
+先祖をたどった長い系譜の切り替え & $q_{xy}h_y/h_x$ & $h$を知らなければ$q_{xy}$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+どの行も、この章の模型（状態が受け継がれる、混み合いがない、定常）を仮定している。模型を仮定しないで、割合から仕組みを決めることはできない。
+
+\section{数値実験}\label{sec:07-num}
+
+分裂と死のある細胞を1個ずつ動かして、上の式と比べる（\texttt{verify/sim\_ch07.py}）。各細胞の次の出来事（切り替え、分裂、死）の時刻を指数分布から引くので、時間の刻みはない。細胞の数を一定に保つ操作はせず、木をそのまま伸ばすので、その操作による偏りはない。各量は、独立な30回の繰り返しの平均と、その標準誤差で評価する（乱数のシードは$20261231$で、そこから作った3系列を各10回繰り返す）。合否の基準は実行の前にスクリプトの冒頭に書いた。「理論値との差が$z\cdot$SE以内（$z$は両側確率$0.005/9$の$3.45$。9個の量を同時に判定するための調整）かつ SE が理論値の$2\%$以下」を9個すべてでみたすこと、および、増殖を無視した割合$0.5$が、いまの集団の割合と$10$SE以上離れることである。
+
+\needspace{16\baselineskip}
+\begin{center}\small
+\captionof{table}{数値実験の結果}\label{tab:07-num}
+\begin{tabular}{L{62mm}C{24mm}C{34mm}}
+\toprule
+量 & 理論値 & 実験（SE） \\
+\midrule
+集団の型1の割合（時刻8） & $0.6180$ & 0.6180（0.0007） \\
+成長率（時刻4〜8） & $0.6180$ & 0.6164（0.0016） \\
+先祖（時刻4）の型1の割合 & $0.7236$ & 0.7262（0.0039） \\
+型1から出た系譜の型1の割合（時刻2） & $0.5092$ & 0.5091（0.0009） \\
+安定な分布の平均の齢 & $0.5000$ & 0.4988（0.0006） \\
+齢が$0.5$未満の割合 & $0.6145$ & 0.6161（0.0007） \\
+齢の実験の成長率 & $0.8284$ & 0.8305（0.0007） \\
+刻み$h=0.1$の成長率 & $0.5997$ & 0.5983（0.0016） \\
+刻み$h=0.05$の成長率 & $0.6087$ & 0.6091（0.0019） \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+2状態の実験は$k_1=k_2=1$、$\beta=(1.5,0.5)$、$d=(0.5,0.5)$で$g=(1,0)$、時刻$8$まで。理論値は有限の時間の値（行列の指数関数）で計算した。系譜の実験は、型1から出た1本の系譜を追い、分裂では娘の一方を選ぶ。$d$が定数なので\cref{thm:07-three}(a)が使え、理論値は$(1+e^{-4})/2$である。齢の実験は形状$2$、率$2$のガンマ分布（平均$1$）で、時刻$7$まで。9個すべてが基準をみたし、理論値とのずれはどの量も$3$SE以内（最大で$2.84$SE）だった。増殖を無視した$0.5$は$10$SEをはるかに超えて外れた。刻みのある近似（各刻み$h$で確率$\beta h$で分裂、$dh$で死、$kh$で切り替え）では、平均の行列が$I+hM$になるので割合の極限は変わらず、成長率が$\log(1+h\lambda)/h$にずれる（$h=0.1$で$0.600$、$h=0.05$で$0.609$、真値$0.618$）。同じスクリプトでこの値も確かめた。齢の分布が安定な分布へ近づくという主張は、分裂時間が一定の場合には成り立たない（\cref{cex:07-lattice}。この場合は数式で示しただけで、実験はしていない）。
+
+\section{章末まとめ}
+
+\begin{summarybox}
+\begin{itemize}[leftmargin=*]
+\item 娘が母の状態から出て細胞が独立に動き、分裂と死の率が有界なら、細胞の数の平均は$\E[F(Y)e^{\int g}]$（多対一の公式、\cref{thm:07-many}）。
+\item 端からの出入りがなく微分と積分が交換できるなら、割合は$\partial_tp=L^*p+(g-\bar g)p$に従い、総数の成長率は$\bar g$である（\cref{thm:07-normalized}）。
+\item 有限状態で切り替えが既約なら、割合は固有ベクトル$\rho$に指数的に収束し、成長率は$\lambda\ge\sum\pi g$（等号は$g$が定数のときだけ）。割合から率の比を読むと、増え方の差と切り替えの速さの比だけ偏る（\cref{prop:07-two}）。
+\item 1系譜の分布$\pi$、集団の分布$\rho$、先祖の分布$\rho h$は区別する。先祖の道は$h$で傾けた連鎖に従う。
+\item 分裂時間が独立で同じ分布に従い死がないなら、$2\E e^{-\lambda\tau}=1$が成長率を決め、有界連続な密度があれば齢の分布は$2\lambda e^{-\lambda a}S(a)$に近づく。分裂時間が一定なら近づくとは限らない。
+\item これらは平均の式である。少数から始めた群れの割合の平均は、平均の割合と違う。
+\end{itemize}
+\end{summarybox}
+
+\begin{linkbox}[ほかの章・冊との接続]
+第4章の地形(ii)$\phi_\varepsilon=-\varepsilon\log p$は、増殖のある集団の割合から作ると1細胞の力の地形ではない（\cref{sec:07-diffusion}）。第5章の切り替えの率を型の割合から見積もる場合の偏りは\cref{prop:07-two}。第8章の増殖つきの密度の式の根拠は\cref{prop:07-weak}、擬時間の対応は\cref{sec:07-time}。化学マスター方程式の平均はMB2第4章、出生死滅過程はMB2第2章（絶滅確率は定理2.2と系2.4、時刻$t$の分布は定理2.5）、離散時間の分枝過程はPR3定理4.10とMB2第3章（定理3.2、定理3.4）、ファインマン・カッツの公式はPR5第6章。系譜と先祖の分布の研究には\cite{baake2007,leiblerkussell2010}、齢の分布と分裂時間の古典は\cite{powell1956}、集団の測定と1細胞の追跡の違いは\cite{thomas2017}、分枝過程の教科書は\cite{kimmelaxelrod2015}がある。
+\end{linkbox}
+
+\section{演習}\label{sec:07-ex}
+
+\begin{enshu}\label{enshu:07-A1}\Nan{A}（目安5分。道具：\cref{thm:07-many}）\quad
+有限状態の連鎖$Y$（初期分布$\mu$）の細胞が、状態によらない定数の率$\beta_0$で分裂し、定数の率$d_0$で死ぬ。時刻$t$の状態$x$の細胞の数の平均と、平均の割合を求め、増殖が割合を変えないことを示せ。
+\end{enshu}
+\begin{enshu}\label{enshu:07-A2}\Nan{A}（目安10分。道具：\cref{prop:07-quad}）\quad
+$\dd X=-X\,\dd t+\dd W$で、$g(x)=g_0-4x^2$の集団の定常な割合の分布、成長率、$-\varepsilon\log p$（定数を除く）を求め、$2U$と比べよ。ここで$\varepsilon=1$である。
+\end{enshu}
+\begin{enshu}\label{enshu:07-A3}\Nan{A}（目安10分。道具：\cref{prop:07-two,thm:07-three}）\quad
+型$1\to2$の率が$2$、$2\to1$の率が$1$、$g=(2,0)$とし、死の率は状態によらないとする。集団の型1の割合の極限、成長率、1系譜の分布、先祖の分布を求めよ。割合を切り替えの率の比と読むと何を誤るか。
+\end{enshu}
+\begin{enshu}\label{enshu:07-A4}\Nan{A}（目安10分。道具：\cref{ex:07-fixed}）\quad
+分裂時間がすべて$T=24$時間で、死がない。安定な齢の分布で、齢が$T/2$未満の細胞の割合を求めよ。
+\end{enshu}
+\begin{enshu}\label{enshu:07-B1}\Nan{B}（目安20分。道具：\cref{thm:07-three}、詳細釣り合い）\quad
+有限状態の既約な$Q$が定常分布$\pi$と詳細釣り合い$\pi_xq_{xy}=\pi_yq_{yx}$をみたすとする。$\rho_x\propto\pi_xh_x$を示し、$\rho_x^2/(\pi_xa^\ast_x)$が$x$によらないことを示せ。
+\end{enshu}
+\begin{enshu}\label{enshu:07-B2}\Nan{B}（目安20分。道具：\cref{thm:07-stable}）\quad
+分裂時間が形状$k$、平均$m$のガンマ分布である。$k=2$と$k=4$の成長率を求め、先祖の道の分裂時間の分布$2e^{-\lambda a}f(a)$の平均を$m$と比べよ。
+\end{enshu}
+\begin{enshu}\label{enshu:07-B3}\Nan{B}（目安20分。道具：\cref{prop:07-linear}）\quad
+$\dd X=-\kappa X\,\dd t+\sqrt\varepsilon\,\dd W$、$g=g_0+\alpha x$の集団を、時刻$0$の割合の分布$N(m_0,s_0)$（$s_0>0$）から始める。割合の分布が常にガウス分布であることを使い、平均$m(t)$と分散$s(t)$を求め、成長率$\bar g(t)$の極限を求めよ。
+\end{enshu}
+\begin{enshu}\label{enshu:07-B4}\Nan{B}（目安25分。道具：前進方程式、独立性）\quad
+型Aの細胞1個と型Bの細胞1個から始め、どちらも率$1$で分裂し、死も型の変化もない。時刻$t$の型Aの割合の分布と、$t\to\infty$の極限の分布を求めよ。割合の平均と分散はどうなるか。
+\end{enshu}
+\begin{enshu}\label{enshu:07-B5}\Nan{B}（目安15分。道具：\cref{sec:07-time}、付表）\quad
+分裂時間が一定の$T$の細胞で、死はなく、状態が周期の中の齢の順に進むとする。集団の齢の分布は安定な分布$2\lambda e^{-\lambda a}$（$0\le a<T$、$\lambda=(\log2)/T$。\cref{ex:07-fixed}）にあるとする。このとき、集団の状態の分布の分位点$F=1/4,1/2,3/4$にあたる齢$u/T$を求めよ。
+\end{enshu}
+\begin{enshu}\label{enshu:07-C1}\Nan{C}（目安50分。道具：独立性、\cref{thm:07-stable}）\quad
+分裂時間が独立に同じ分布に従い、死がない。第$n$世代の細胞$u$の、$n$人の先祖（最初の細胞を含む）の分裂時間を$\tau_1,\dots,\tau_n$とする。(1) 有界可測な$F$に対し$\E\sum_{\abs u=n}F(\tau_1,\dots,\tau_n)=2^n\E F(\tau_1,\dots,\tau_n)$（右辺の$\tau_j$は独立）を示せ。(2) 重み$e^{-\lambda(\tau_1+\dots+\tau_n)}$を掛けた左辺は、分裂時間が独立に同じ分布$\nu(\dd a)=2e^{-\lambda a}\Prob(\tau\in\dd a)$に従うときの$\E F$になることを示せ。(3) $\E\tau<\infty$のとき、$\nu$の平均は$\E\tau$以下で、等号は$\tau$が定数のときだけであることを示せ。
+\end{enshu}
+\begin{enshu}\label{enshu:07-C2}\Nan{C}（目安60分。道具：陰関数定理、ヘルダーの不等式）\quad
+\cref{thm:07-pf}の(H1)、(H2)のもとで、(1) $\lambda(g)$が$g$について微分可能で$\partial\lambda/\partial g_x=a^\ast_x$を示せ。(2) $\lambda(g)$が凸であることを示せ。(3) (1)、(2)と定数の$g$での値から$\lambda(g)\ge\sum\pi_xg_x$を導け。
+\end{enshu}
+\begin{enshu}\label{enshu:07-D1}\Nan{D}（目安数時間。道具：\cref{thm:07-three}、数値実験）\quad
+2状態の型で、集団の割合$p$、系譜をたどった先祖の割合$a^\ast_1$、増え方の差$\Delta$が分かれば、切り替え率$k_1,k_2$が決まるか。決まるならその式を導け。有限個の細胞の測定誤差、状態によって違う死の率、3状態以上の場合に何が決まり何が決まらないかを調べる計画を立てよ。
+\end{enshu}

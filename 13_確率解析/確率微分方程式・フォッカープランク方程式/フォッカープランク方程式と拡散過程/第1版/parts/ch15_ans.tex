@@ -1,0 +1,73 @@
+\section{演習の解答}\label{sec:15-ans}
+
+\begin{kaitou}{enshu:15-A1}
+(1) $\Delta\Phi=-bh/D=-4$で、セルペクレ数は$4>2$。\cref{prop:15-central}の条件が破れるので、反射端の中心差分は、非負のある初期値で負の値を出す。(2) 内側のセルは$\frac{D\Delta t}{h^2}\{B(-4)+B(4)\}\le1$。付表より$e^4=54.598$なので$B(4)=4/53.598=0.0746$、$B(-4)=B(4)+4=4.0746$。$D/h^2=2$だから$\Delta t\le1/(2\times4.149)=0.120$。
+\end{kaitou}
+
+\begin{kaitou}{enshu:15-A2}
+$Q_{21}=\rho_1$、$Q_{12}=\mu_2$などから
+\[
+Q=\begin{pmatrix}-2&1&0\\2&-2&1\\0&1&-1\end{pmatrix}.
+\]
+どの列の和も$0$で、保存である。$P^1=P^0+0.25\,QP^0=(0.25,\,0.5,\,0.25)$。和は$1$で、成分はすべて非負である。$\Delta t\max\abs{Q_{jj}}=0.25\times2=0.5\le1$なので、\cref{thm:15-explicit}の条件をみたす。
+\end{kaitou}
+
+\begin{kaitou}{enshu:15-A3}
+陰解法は$(I-2Q)P^1=P^0$、すなわち$\begin{pmatrix}3&-2\\-2&3\end{pmatrix}P^1=(1,0)^\top$で、$P^1=(\frac35,\frac25)$。クランク・ニコルソン法は$(I-Q)P^1=(I+Q)P^0$で、右辺は$(0,1)^\top$、$\begin{pmatrix}2&-1\\-1&2\end{pmatrix}P^1=(0,1)^\top$より$P^1=(\frac13,\frac23)$。厳密な半離散の解は$P_1(t)=(1+e^{-2t})/2$で、つねに$\frac12$より大きい。クランク・ニコルソン法は非負だが、大小が入れ替わる行き過ぎを起こしている。陰解法は行き過ぎないが、均一化がまだ進んでいない（厳密な値は$\frac12$に近い）。
+\end{kaitou}
+
+\begin{kaitou}{enshu:15-B1}
+(1) \cref{thm:15-stationary}より$P_{i+1}/P_i=e^{-\Delta\Phi_i}$（$D$は定数）。$\Phi=-bx/D=-4x$、$h=\frac18$で$\Delta\Phi=-0.5$、比は$e^{0.5}=1.6487$（付表より）。連続の定常密度は$p\propto e^{4x}$なので、中心での比は同じである。違いは正規化の定数だけになる。(2) \cref{prop:15-central}の後の式より、比は$(1+0.25)/(1-0.25)=5/3=1.6667$。セルペクレ数$0.5<2$で非負だが、定常解は正確でない。
+\end{kaitou}
+
+\begin{kaitou}{enshu:15-B2}
+(1) $B(0)=1$で$\rho=\mu=D/h^2$。内側の列は$\abs{Q_{jj}}=2D/h^2$。端の列は、隣への率$D/h^2$と、吸収の率$\kappa=2DB(0)/h^2=2D/h^2$で、$\abs{Q_{jj}}=3D/h^2$。(2) 端の面をもつ行列は劣保存だから、\cref{thm:15-explicit}とその最後の主張より、非負性は$\Delta t\max\abs{Q_{jj}}\le1$と同値で、$\Delta t\le h^2/(3D)$。(3) $\Delta t=h^2/(2D)$では$1+\Delta tQ_{11}=1-\frac32=-\frac12<0$なので、$P=e_1$を1ステップ進めると第1成分が負になる。内側だけを見た条件では足りない。
+\end{kaitou}
+
+\begin{kaitou}{enshu:15-B3}
+(1) $\pi_2/\pi_1=\rho_1/\mu_2=4$より$\pi=(0.2,0.8)$。(2) $T_{\Delta t}=I+\frac12Q=\begin{pmatrix}0.5&0.125\\0.5&0.875\end{pmatrix}$で、$T_{\Delta t}P=(0.3125,\,0.6875)$。普通の最大値は$0.5$から$0.6875$に増える。$P/\pi$は$(2.5,\,0.625)$から$(1.5625,\,0.859)$になり、最大値は$2.5$から$1.5625$に減る。(3) $T_{\Delta t}^\top$の行の和は$T_{\Delta t}$の列の和で、ここでは$1$、成分は非負である。各成分は$u$の重みつき平均になるので、$\max\abs u$を超えない。
+\end{kaitou}
+
+\begin{kaitou}{enshu:15-B4}
+次のように書く。
+\begin{verbatim}
+Phi = lambda x: (x**4/4 - x**2/2) / 0.1
+x, h, Q, out, k = operator(Phi, lambda x: 1.0, -3.05, 3.05, 61, scheme)
+P = np.zeros(61); P[45] = 1/h
+T = (sp.identity(61) + 4e-6*Q).tocsr()
+m = 0.0
+for n in range(20000):
+    P = T @ P; m = min(m, P.min())
+pe = np.exp(-Phi(x)); dP = np.diff(Phi(x))
+lam = bern(dP)/h if scheme == "sg" else (1 - dP/2)/h
+mu = bern(-dP)/h if scheme == "sg" else (1 + dP/2)/h
+flux = np.abs(lam*pe[:-1] - mu*pe[1:]).max() / pe.max()
+\end{verbatim}
+期待される出力は、中心差分で\texttt{m}が約$-0.185$、\texttt{flux}が約$0.21$。指数適合で\texttt{m}が$0$、\texttt{flux}が$10^{-14}$より小さい。どちらも$h\sum P$は$1$と$10^{-10}$以内で一致する。合格の基準は、指数適合の\texttt{m}$\ge-10^{-14}$と\texttt{flux}$\le10^{-12}$、両方の質量の誤差$\le10^{-10}$、対照の中心差分の\texttt{m}$<-0.1$である。刻み$4\times10^{-6}$は、$\Delta t\max\abs{Q_{jj}}\le1$を十分みたす。
+\end{kaitou}
+
+\begin{kaitou}{enshu:15-B5}
+合格の基準の例：4段階の両対数回帰の傾きが理論値から$0.15$以内（空間は$2$、陰解法の時間は$1$、クランク・ニコルソン法の時間は$2$）。期待される値は、空間の誤差$3.66\times10^{-3}$、$9.10\times10^{-4}$、$2.27\times10^{-4}$、$5.68\times10^{-5}$（次数$2.00$前後）、時間の次数は陰解法が$0.98,0.99,0.99$、クランク・ニコルソン法が$2.00$。時間の次数を厳密解との差で測ると、$\Delta t$が小さい所で空間の誤差（約$2\times10^{-4}$）が下限になって次数が崩れる。同じ格子の半離散の解を基準にするのはそのためである。$N=240$では$\max\abs{Q_{jj}}$が約$411$なので、時間の次数を測る4つの刻みはどれも\cref{prop:15-cn}(a)の条件$\Delta t\le2/411\approx0.0049$をみたさないが、\cref{prop:15-cn}(b)より重みつき$L^2$では安定である。
+\end{kaitou}
+
+\begin{kaitou}{enshu:15-C1}
+(1) $\rho_N=\kappa^+$、$\mathcal T_{N+1}=0$と約束すると、$(Q^\top\mathcal T)_i=\sum_jQ_{ji}\mathcal T_j=\rho_i(\mathcal T_{i+1}-\mathcal T_i)+\mu_i(\mathcal T_{i-1}-\mathcal T_i)$（左端の$\mu_1=0$）で、方程式は
+\[
+\rho_i(\mathcal T_i-\mathcal T_{i+1})-\mu_i(\mathcal T_{i-1}-\mathcal T_i)=1 .
+\]
+指数適合では$\pi_i\mu_i=\pi_{i-1}\rho_{i-1}$（\cref{hodai:15-B}(b)）。$\pi_i$を掛けて$F_i=\pi_i\rho_i(\mathcal T_i-\mathcal T_{i+1})$とおくと$F_i-F_{i-1}=\pi_i$、$F_0=0$なので$F_i=\sum_{j\le i}\pi_j$。$\mathcal T_i-\mathcal T_{i+1}=F_i/(\pi_i\rho_i)$を$i$から$N$まで加えると$\mathcal T_i=\sum_{k\ge i}F_k/(\pi_k\rho_k)$で、$\lambda_k=h\rho_k$で書き直せば問の式になる。解はこれで決まるので、ただ1つである。
+
+(2) $D$が定数なら、$k<N$で$\pi_k\lambda_k=e^{-\Phi_k}B(\Delta\Phi_k)/h$だから、$k$番目の項は
+\[
+\frac h{D}\,\frac{e^{\Phi_k}}{B(\Delta\Phi_k)}\Bigl(h\sum_{j\le k}e^{-\Phi_j}\Bigr).
+\]
+$\Phi\in C^1$より$\max\abs{\Delta\Phi_k}\to0$で、$B$は連続で$B(0)=1$だから$B(\Delta\Phi_k)\to1$は$k$について一様である。括弧は$\int_l^{x_{k+1/2}}e^{-\Phi}$の中点の和で、$k$について一様に収束する。外側の和は連続関数のリーマン和になる。最後の項$k=N$は$\lambda_N=2DB/h$で$O(h)$なので消える。$x_i\to x$とあわせて、極限は$\int_x^r\frac{e^{\Phi(y)}}D\int_l^ye^{-\Phi(z)}\,\dd z\,\dd y$である。これは、$s'$と速度測度で書いた反射端と吸収端の公式（\cref{thm:10-reflect}）と同じ量である。
+
+\textbf{採点基準}（10点）：$Q^\top$の行の式と端の扱い2点、詳細釣り合いの確認2点、和をとる計算3点、極限の一様性と最後の項の処理3点。
+\end{kaitou}
+
+\begin{kaitou}{enshu:15-C2}
+(1) \cref{eq:15-cn}は$P^m-P^{m-1}=\Delta t\,Q\bar P^m$と書ける。全成分を加えて$h$を掛けると、$\sum_iQ_{ij}=-\kappa_j$より$S^m-S^{m-1}=-\Delta t\,h\sum_j\kappa_j\bar P^m_j$。$m=1,\dots,n$で加えて移項する。(2) $\Delta t\max\abs{Q_{jj}}\le2$で$P^0\ge0$なら、\cref{prop:15-cn}(a)よりすべての$P^m\ge0$で$\bar P^m\ge0$、よって$S^m\le S^{m-1}$。(3) 1セルで$Q=-\kappa$、$S^0=1$とすると$S^m=g^m$、$g=(1-\Delta t\kappa/2)/(1+\Delta t\kappa/2)$。$\Delta t\kappa>2$なら$g<0$で、$S^1=g<0$、$S^2=g^2>0>S^1$となり、非増加でない。このときも(1)の収支は成り立つ。収支の検査だけでは、値が確率らしいかは分からない。(4) 流出を$\sum\Delta t\,h\,\kappa^{\mathrm{out}}\cdot\bar P^m$、消滅を$\sum\Delta t\,h\,k\cdot\bar P^m$とし、\texttt{march}を1ステップずつ呼んで足す。$P^0$を1つのセルに$1/h$、$\Delta t=0.01$、$60$ステップとすると、収支の残差は陰解法もクランク・ニコルソン法も$10^{-13}$より小さい。合格の基準は残差$\le10^{-10}$である。クランク・ニコルソン法では、この刻み（$\Delta t\max\abs{Q_{jj}}\approx38>2$）で負の成分が現れ、60ステップの最後まで残る。吸収の端の近く（端から5セル以内）から出発させると、$S^n$が増えるステップもある（(3)の現象）。陰解法ではどちらも起きない。
+
+\textbf{採点基準}（10点）：(1)の和の計算3点、(2)の条件と非負性の根拠2点、(3)の例の計算2点、(4)の実装と残差の報告、負の値への言及3点。
+\end{kaitou}

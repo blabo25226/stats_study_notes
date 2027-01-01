@@ -1,0 +1,561 @@
+% 章番号を 10 にそろえる
+\setcounter{chapter}{9}
+\chapter{ノンパラメトリック推定・モデル選択・適合度}\label{ch:10}
+
+ドリフトの形を仮定せずに、道だけから力の形を描けるだろうか。描けない場所はどこだろうか。\cref{fig:10-path}は、2つの井戸をもつ方程式$\dd X=-4X(X^2-1)\,\dd t+\dd W$の道を1本だけ長く観測し、各点$x$の近くにいたときの増分を平均して、ドリフトを点ごとに推定したものである。2つの井戸$x=\pm1$の近くでは真の曲線をよくなぞるが、間の障壁$x=0$では帯が広い。下の段の量は、道が$x$の近くで過ごした時間である。帯の広さは、この時間の少なさと対応している。道が一度も来なかった場所では、平均する増分がないので、推定値そのものが定義できない。
+
+\begin{center}\begin{minipage}{\linewidth}\centering
+\includegraphics[width=0.94\linewidth]{第1版/figs/ch10_path.pdf}
+\captionof{figure}{左：道（$T=100$、刻み$0.005$のオイラー・丸山法、$X_0=1$）。右上：\cref{def:10-nw}の推定値（幅$h=0.2$、実線）と真のドリフト（破線）。淡い帯は、雑音の項の大きさの目安$\pm2(\int_0^TK_h(X_t-x)^2\,\dd t)^{1/2}/D_T(x)$で、$b$の信頼区間ではない。右下：$D_T(x)$（$x$の近くで過ごした時間を窓の幅でならした量）。乱数は\texttt{SeedSequence(20261231)}から作った。$D_T(0)\approx8.1$、$D_T(1)\approx61$である。}
+\label{fig:10-path}
+\end{minipage}\end{center}
+
+この章は、3つの問いを順に扱う。第1に、ドリフトを関数として推定すると、何が精度を決めるか。観測の間隔を固定すると何が変わるか。第2に、母数の数の違うモデルをどう比べるか。第3に、当てはめたモデルがデータに合っているかをどう調べ、不確かさをどう述べるか。
+
+\begin{goalbox}
+\begin{enumerate}
+\item 核型推定量を、幅を固定した長時間の極限と、幅を小さくしたときの偏りと分散に分けて調べられる。
+\item 有効な標本の大きさが、点の近くで過ごした時間であることを説明できる。
+\item 間隔を固定した観測が非適切な逆問題になる理由を、固有値と固有関数の式から述べられる。
+\item 情報量規準の罰則が、同じデータを2回使うことの補正であることを、極限の平均として導ける。
+\item 母数を推定したあとの適合度検定が、普通の表を使えない理由を示し、パラメトリック・ブートストラップを実行できる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad 序章、第1章、第2章。\cref{sec:10-discrete}は第3章（\cref{prop:03-moments}）、\cref{sec:10-low}は第12章の非適切性の定義（\cref{def:12-wellposed}）を使う。PR4 定理3.4（伊藤の公式）、定理4.7（ダンビス・デュビンス・シュワルツの定理）、定理4.23（中心極限定理）。PR5 定理4.25（占有時間の公式）、系8.21（大数の法則）。ST1 第II巻の補題10.2（行列のスラツキー）、定義16.7（AICとTIC）。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{この章の記号}\label{tab:10-symbols}
+\begin{tabular}{L{36mm}L{116mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$I=(l,r)$、$b,\sigma$、$\pi$、$\mu$ & 状態の区間、真のドリフトと拡散係数、不変確率測度と、その密度（$\pi(\dd u)=\mu(u)\,\dd u$。序章のドリフト母数$\mu$とは別） \\
+$x$、$h$、$K$、$K_h^x$ & 推定する点、幅（\cref{ch:01}の定数項$h$とは別）、核、$K_h^x(u)=h^{-1}K((u-x)/h)$。\cref{ch:05}の乱数の本数$K$とは別 \\
+$\kappa_2$、$\norm K^2$ & $\int v^2K(v)\,\dd v$、$\int K(v)^2\,\dd v$ \\
+$D_T$、$\hat b_h(x)$ & $\int_0^TK_h^x(X_t)\,\dd t$、核型推定量 \\
+$B_T$、$N_T$ & $\hat b_h$のドリフトの部分と雑音の部分（$\hat b_h=B_T+N_T$） \\
+$\kappa_h$、$b_h^*$ & $\pi(K_h^x)$、$\pi(K_h^xb)/\kappa_h$ \\
+$\lambda$、$u$（\cref{sec:10-low}） & 生成作用素の固有値（$Lu=-\lambda u$）と固有関数 \\
+$\mathcal I_1$、$V$ & 単位時間の情報行列、誤ったモデルのスコアの分散（\cref{thm:02-miss}） \\
+$\Lambda_T$、$k$、$r$ & 対数尤度比の2倍、母数の数、追加の母数の数 \\
+$U_i$、$\hat U_i$、$Z_i$ & 確率積分変換した値、母数を推定して作った値、標準化した増分 \\
+$\varphi$、$\kappa$ & $\varphi$は\cref{sec:10-fixed,sec:10-bias}ではポアソン方程式の解、\cref{sec:10-gof}では標準正規密度。$\kappa$は$P_\Delta$の固有値で、$\kappa_h$、$\kappa_2$とは別 \\
+位置のモデルの$\mu$（\cref{sec:10-gof}、演習） & $X_t=\mu t+\sigma W_t$のドリフト母数。不変密度の$\mu$とは別 \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\section*{証明なしに使う事実}
+\cref{thm:02-linear,thm:02-miss}と\cref{thm:02-lan}は証明済みの結果として引く。\cref{sec:10-low}では、区間の上の反射壁をもつ拡散の定常密度の式と、固有関数の単調性、および推定の率の定理を引用する\cite{gobethoffmannreiss2004}。連続観測の最小最大率は\cite{dalalyan2005,aeckerlestrauch2018}、不変密度の推定の効率は\cite{kutoyants1997density}を引用する。
+
+\section{核型推定量と、道が過ごした時間}\label{sec:10-kernel}
+第2章の推定は、$b=\theta\transp f$という形を先に決めていた。形が分からないときは、点$x$ごとに考える。$x$の近くにいる間の増分$\dd X=b(X)\,\dd t+\sigma(X)\,\dd W$は、$b(X)$が$b(x)$に近いので、足し合わせて時間で割れば$b(x)$に近づくはずである。「近く」の度合いを重みで表す。
+
+\begin{teigi}[核型推定量]\label{def:10-nw}
+$K:\R\to[0,\infty)$を有界なボレル関数で$\int K=1$、台が$[-1,1]$に含まれるものとする（\emphx{核}）。$x\in I$と$h>0$で$[x-h,x+h]\subset I$とし、$K_h^x(u)=h^{-1}K((u-x)/h)$と置く。道$(X_t)_{t\le T}$に対し、$D_T=\int_0^TK_h^x(X_t)\,\dd t$が正のとき
+\[
+\hat b_h(x)=\frac{\int_0^TK_h^x(X_t)\,\dd X_t}{D_T}
+\]
+を\emphx{ナダラヤ・ワトソン型の核型推定量}という。$D_T=0$なら定義しない。
+\end{teigi}
+$K(v)=\frac12\ind_{[-1,1]}(v)$（一様な核）なら、分子は窓$\{\abs{X_t-x}\le h\}$にいる間の増分の和を$2h$で割ったもの、$D_T$は窓にいた時間を$2h$で割ったものである。したがって$\hat b_h(x)$は「窓にいた間の増分の合計$\div$窓にいた時間」である。なめらかな核は、点に近いほど重くする。本章ではエパネチニコフの核$K(v)=\frac34(1-v^2)\ind_{\{\abs v\le1\}}$（$\kappa_2=1/5$、$\norm K^2=3/5$）を使う。紛らわしいが当てはまらない例は、$x$から$h$以内の点の$X$だけを使って時間を数えない量$\int K_h^x(X_t)\,\dd X_t$で、滞在が長いほど大きくなるので、割り算をしないと推定量にならない。
+
+\begin{reidai}[窓の中の増分を数える]\label{reidai:10-hand}
+道を刻み$\Delta=0.1$で記録したところ、$\abs{X_{t_i}}\le0.5$をみたす$i$は$40$個で、それらの次の増分$X_{t_{i+1}}-X_{t_i}$の和は$-0.8$だった。$x=0$、$h=0.5$の一様な核で$\hat b_h(0)$を近似し、窓の滞在時間と$D_T$も求めよ。窓に入らない時刻の増分はどう扱うか。
+\end{reidai}
+\begin{kaitou}{reidai:10-hand}
+滞在時間は$40\times0.1=4$で、$D_T\approx4/(2h)=4$。分子は$-0.8/(2h)=-0.8$なので$\hat b_h(0)\approx-0.8/4=-0.2$（「増分の和$\div$滞在時間」でも$-0.2$）。窓に入らない時刻の増分は、分子にも分母にも入れない。刻みを細かくすれば、増分の和は窓にいた間の積分に、点の数$\times$刻みは真の滞在時間に近づく（$\sigma>0$の拡散の場合。$4$からずれることがある）。$\sigma=1$なら雑音の大きさの目安は$1/\sqrt4=0.5$（\cref{prop:10-window}の条件で厳密）で、推定値$-0.2$は雑音に比べて小さい。
+\end{kaitou}
+
+分子に$\dd X=b\,\dd t+\sigma\,\dd W$を代入すると、推定量は2つに分かれる。
+\begin{equation}\label{eq:10-split}
+\hat b_h(x)=B_T+N_T,\qquad B_T=\frac{\int_0^TK_h^x(X_t)\,b(X_t)\,\dd t}{D_T},\qquad N_T=\frac{\int_0^TK_h^x(X_t)\,\sigma(X_t)\,\dd W_t}{D_T}.
+\end{equation}
+$B_T$は「窓で重みをつけたドリフトの平均」で、窓が広いと$b(x)$からずれる。$N_T$は雑音の平均で、窓が狭いと$D_T$が小さくなって大きくなる。分母$D_T$は局所時間で書ける。PR5 定理4.25（占有時間の公式。仮定は$X$が通常の条件をみたすフィルトレーションの連続セミマルチンゲールであること。強解はこれをみたす）を、$I$の外で$0$とした有界な非負の関数$K_h^x/\sigma^2$に使い、$\dd\langle X\rangle=\sigma^2\,\dd t$より
+\begin{equation}\label{eq:10-occ}
+D_T=\int_{\R}K_h^x(a)\,\frac{L^a_T}{\sigma(a)^2}\,\dd a\qquad(\text{a.s.}).
+\end{equation}
+$L^a_T/\sigma(a)^2$は時間の密度で、$D_T$はその窓の中の重みつき平均である。$[x-h,x+h]$で$\sigma$が正の下限をもつことは、$\sigma$が正の連続関数であることから分かる。
+
+「$D_T$が有効な標本の大きさ」は、一様な核では正確な等式になる。
+
+\begin{meidai}[滞在時間を固定すると分散が決まる]\label{prop:10-window}
+(H1) $(\mathcal F_t)$は通常の条件をみたし、$X$は$\dd X=b(X)\,\dd t+\sigma\,\dd W$の$I$にとどまる解で、$\sigma>0$は定数。(H2) $A_t=\int_0^t\ind_{\{\abs{X_s-x}\le h\}}\,\dd s\to\infty$（a.s.）。$s>0$に対し$T_s=\inf\{t:A_t>s\}$とする。このとき、一様な核の推定量について、$N_{T_s}$は厳密に$\Normal(0,\sigma^2/s)$に従う。\ \Shoumei
+\end{meidai}
+\begin{proof}
+一様な核では$D_t=A_t/(2h)$で、分子の$2h$が打ち消し合い、$N_t=\sigma M_t/A_t$（$M_t=\int_0^t\ind_{\{\abs{X_s-x}\le h\}}\,\dd W_s$）となる。$M$は連続な局所マルチンゲールで$\langle M\rangle_t=A_t$、(H2)より$\langle M\rangle_\infty=\infty$である。PR4 定理4.7の仮定(H1)--(H3)がそろい、$\tilde W_s=M_{T_s}$はブラウン運動である。$A$は連続なので$A_{T_s}=s$で、$N_{T_s}=\sigma\tilde W_s/s\sim\Normal(0,\sigma^2/s)$。
+\end{proof}
+時刻を固定するのではなく「窓に$s$だけいた時点」で止めると、雑音の項の分散は$\sigma^2/s$で、$s$だけで決まる。道が窓を何回訪れたか、何秒かけたかは関係しない。(H2)はエルゴード的な拡散（次の節の(E1)、(E2)）なら成り立つ。窓の$\pi$測度が正なので$A_t/t\to\pi([x-h,x+h])>0$だからである。(H2)を外すと$T_s$が定義できない道が出る（\cref{cex:10-transient}）。
+
+\section{幅を固定して観測を長くする}\label{sec:10-fixed}
+漸近の枠組みは序章の(F1)（\cref{tab:00-frames}。連続観測、$T\to\infty$、エルゴード的）で、幅$h$は固定する。仮定(E1)、(E2)は第2章の\cref{sec:02-setting}のものである：(E1) $\sigma>0$と$b$は$I$で局所リプシッツで、$X_0$は任意の分布$\nu$をもつ$\mathcal F_0$-可測な変数。(E2) 尺度関数（scale function）は両端で発散し、速度測度（speed measure）は有限。このとき不変確率$\pi$は$I$の上の正の密度
+\[
+\mu(u)\propto\frac1{\sigma(u)^2}\exp\Bigl(\int_c^u\frac{2b}{\sigma^2}\Bigr)
+\]
+をもち、$(\sigma^2\mu)'=2b\mu$である。
+
+\begin{teiri}[幅を固定した長時間の極限]\label{thm:10-fixed}
+(E1)、(E2)を仮定する。(H3) $K$は\cref{def:10-nw}の核で、さらに連続である。$[x-h,x+h]\subset I$。$\kappa_h=\pi(K_h^x)$、$b_h^*=\pi(K_h^xb)/\kappa_h$とする。このとき、任意の$\nu$で次が成り立つ。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $D_T/T\to\kappa_h>0$（概収束）、$B_T\to b_h^*$、$N_T\to0$（ともに概収束）。したがって$\hat b_h(x)\to b_h^*$（概収束）。
+\item $\sqrt T\,N_T\xrightarrow{d}\Normal(0,V_h^N)$、$V_h^N=\pi\bigl((K_h^x\sigma)^2\bigr)/\kappa_h^2$。
+\item $\sqrt T\,(\hat b_h(x)-b_h^*)\xrightarrow{d}\Normal(0,V_h)$、$V_h=\pi\bigl(\sigma^2(K_h^x+\varphi')^2\bigr)/\kappa_h^2$。ここで
+\[
+\varphi'(u)=-\frac{2}{\sigma(u)^2\mu(u)}\int_l^uK_h^x(v)\,\bigl(b(v)-b_h^*\bigr)\mu(v)\,\dd v .
+\]
+\end{enumerate}
+\Shoumei
+\end{teiri}
+\begin{proof}
+(a) $K_h^x$は有界で台がコンパクトなので、$K_h^x$、$K_h^xb$、$(K_h^x\sigma)^2$は有界かつ$\pi$可積分である。PR5 系8.21（局所有界で$\pi$可積分な$f$の時間平均は$\pi(f)$に概収束する。(E1)、(E2)から仮定がそろう。出発点ごとの主張なので$X_0$で条件をつけて任意の$\nu$でよい）より、$D_T/T\to\kappa_h$と$\int_0^TK_h^xb\,\dd t/T\to\pi(K_h^xb)$。$\mu>0$で$K_h^x$は零でないので$\kappa_h>0$。$N_T$の分子は局所マルチンゲール$M_T$で$\langle M\rangle_T/T\to\pi((K_h^x\sigma)^2)>0$、よって$\langle M\rangle_T\to\infty$。\cref{hodai:02-slln}より$M_T/\langle M\rangle_T\to0$（概収束）、$D_T/T$と$\langle M\rangle_T/T$が正の極限をもつので$N_T\to0$。
+
+(c) $f=K_h^x(b-b_h^*)$と置く。$b_h^*$の定義から$\pi(f)=0$で、$f$は連続で台は$[x-h,x+h]$に含まれる。$F(u)=\int_l^uf\mu$は$C^1$級で、$u<x-h$では$0$、$u>x+h$でも$F(u)=\pi(f)=0$である。$\varphi'=-2F/(\sigma^2\mu)$は、$\sigma^2\mu$が正の$C^1$級なので$C^1$級で、台は$[x-h,x+h]$に含まれる。$\varphi=\int\varphi'$は$C^2$級で有界である。$(\sigma^2\mu\varphi')'=-2f\mu$の左辺は$\sigma^2\mu\varphi''+2b\mu\varphi'$だから
+\[
+b\varphi'+\tfrac12\sigma^2\varphi''=-f .
+\]
+PR4 定理3.4より$\varphi(X_T)-\varphi(X_0)=-\int_0^Tf(X_t)\,\dd t+\int_0^T\varphi'\sigma(X_t)\,\dd W_t$。$D_T(\hat b_h-b_h^*)=\int_0^Tf\,\dd t+\int_0^TK_h^x\sigma\,\dd W$なので、$D_T>0$のとき
+\begin{equation}\label{eq:10-rep}
+\sqrt T\,(\hat b_h-b_h^*)=\frac{T^{-1/2}\int_0^T\sigma(K_h^x+\varphi')(X_t)\,\dd W_t-T^{-1/2}\{\varphi(X_T)-\varphi(X_0)\}}{D_T/T}.
+\end{equation}
+$\varphi$は有界なので端の項は$0$に近づく。$T_n\to\infty$の列で$M^n_s=T_n^{-1/2}\int_0^{sT_n}\sigma(K_h^x+\varphi')(X)\,\dd W$（フィルトレーション$(\mathcal F_{sT_n})$）と置くと、$\langle M^n\rangle_1\to\pi(\sigma^2(K_h^x+\varphi')^2)$（概収束。PR5 系8.21）で、PR4 定理4.23より$M^n_1$は平均$0$、この分散の正規分布に分布収束する。分母$D_T/T\to\kappa_h$。ST1 第II巻の補題10.2で割り算の極限を取る。
+
+(b) (c)で$f=0$、つまり$\varphi'=0$とした議論で、分子は$\int K_h^x\sigma\,\dd W$である。
+\end{proof}
+証明の考え方を先にまとめる。(a)は大数の法則、(b)は雑音の項が確率積分であることによる。(c)の難所は、$B_T-b_h^*$が確率積分でなく時間積分であることである。そこで時間積分を、伊藤の公式で「確率積分と端の値」に書き換える。そのための関数$\varphi$は、$L\varphi=b\varphi'+\frac12\sigma^2\varphi''=-f$（ポアソン方程式）の解である。$1$次元では$(\sigma^2\mu\varphi')'=-2f\mu$と書けるので、$1$回の積分で$\varphi'$が求まる。$\pi(f)=0$が、$\varphi'$が両側で$0$に戻るための条件である。これは\cref{thm:02-miss}で、誤ったモデルの推定量の漸近分散に$\sigma\varphi'$が現れたのと同じ仕組みである。
+
+\cref{thm:10-fixed}の(c)は、$b_h^*$を中心にした主張で、$b(x)$ではない。$B_T$自身も$\sqrt T$の大きさで揺らぎ、その揺らぎは雑音の項と同じ順位である。$\varphi'$がその効果を表す。$x=1$の二重井戸（$h=0.25$）では$V_h\approx2.52$、$V_h^N\approx3.82$で、揺らぎが打ち消し合って全体の分散が雑音の項より小さい。$x=0$では$V_h\approx28.97$、$V_h^N\approx23.44$で、逆に大きい。$h$を小さくすると、この差は消える（\cref{thm:10-bias}(c)）。
+
+\paragraph{データから幅を測る}$V_h^N$は未知の$\pi$を含むが、道から計算できる量で置き換えられる。$\sigma$が既知（または道の二次変分から分かる）なら、$Q_T=\int_0^TK_h^x(X_t)^2\sigma(X_t)^2\,\dd t$は観測から決まり、\cref{thm:10-fixed}(a)と同じ理由で$Q_T/T\to\pi((K_h^x\sigma)^2)$である。したがって
+\[
+\frac{D_TN_T}{\sqrt{Q_T}}=\frac{\sqrt T\,N_T}{\sqrt{V_h^N}}\cdot\sqrt{\frac{V_h^N\,D_T^2}{T\,Q_T}}\ \xrightarrow{d}\ \Normal(0,1),
+\]
+（右の根号は$1$に概収束し、ST1 第II巻の補題10.2を使う）。したがって$\hat b_h(x)\pm1.96\sqrt{Q_T}/D_T$は、$B_T$を中心とする雑音の幅である。$b(x)$の信頼区間ではない。偏り$b_h^*-b(x)$と、$B_T$の揺らぎの2つが入っていないからである（揺らぎがあるので、$\hat b_h$全体の漸近分散は$V_h$で、$V_h^N$とは違う）。\cref{thm:10-bias}(c)より、$h$が小さいと$V_h$と$V_h^N$の相対的な差は小さい。偏りが幅$\sqrt{Q_T}/D_T$に比べて小さいと言えるときにだけ、この幅は$b(x)$の区間として働く。
+\begin{reidai}[図の帯の大きさ]\label{reidai:10-band}
+\cref{fig:10-path}では$\sigma=1$、$h=0.2$、エパネチニコフの核で、$D_T(0)\approx8.1$、$D_T(1)\approx61$だった。$Q_T\approx\norm K^2D_T/h$と近似して、$x=0,1$の雑音の幅（標準偏差）を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:10-band}
+$Q_T\approx\int_0^T\norm K^2K_h^x(X_t)/h\,\dd t$という置き換えは、窓の中で$\mu$がほぼ一定とみなす近似である。$\norm K^2/h=3$で、$\sqrt{Q_T}/D_T\approx\sqrt{3/D_T}$。$x=0$で$\sqrt{3/8.1}\approx0.61$、$x=1$で$\sqrt{3/61}\approx0.22$。道から直接計算した値（$0.60$と$0.22$）に近い。滞在が$7.5$倍なので、幅は$\sqrt{7.5}\approx2.7$分の$1$になる。
+\end{kaitou}
+
+\begin{hanrei}[エルゴード性を外す]\label{cex:10-transient}
+$X_t=t+W_t$（$b=1$、$\sigma=1$、$I=\R$、$X_0=0$）。(E1)と(H3)は成り立つが、尺度関数は右の端で有界なので(E2)だけが成り立たない。$x\ge h$とする。$D_\infty=\int_0^\infty K_h^x(X_t)\,\dd t$の期待値は、時刻$t$の密度$\varphi_t(a-t)$を$t$で積分した量$G(a)=\int_0^\infty\varphi_t(a-t)\,\dd t$（$a>0$で$1$）を使って$\int K_h^xG=1$で有限である。また$M_T=\int_0^TK_h^x(X_t)\,\dd W_t$は$\E\langle M\rangle_T\le\int(K_h^x)^2G<\infty$なので$L^2$有界で、$M_\infty$に概収束し、$\E M_\infty^2=\int(K_h^x)^2>0$である。道は右へ逃げる途中で窓を必ず通るので$D_\infty>0$。したがって$\hat b_h(x)\to1+M_\infty/D_\infty$（概収束）で、この極限は正の確率で$1$と異なる。どれだけ長く観測しても、推定値は真の値$1$に集まらない。
+\end{hanrei}
+
+\section{幅を小さくする：偏りと分散}\label{sec:10-bias}
+固定した幅の極限$b_h^*$は、窓で重みをつけた$b$の平均である。$h\to0$で$b_h^*$と分散がどう変わるかを調べる。これは$T\to\infty$を先に取り、後で$h\to0$とする順序の主張である。
+
+\begin{teiri}[偏りと分散の主要項]\label{thm:10-bias}
+\cref{thm:10-fixed}の仮定に加え、次を仮定する。(H4) $K$は対称、$K(-v)=K(v)$。(H5) $x$の近くで$b$は$C^2$級、$\sigma$は$C^1$級。このとき$h\to0$で次が成り立つ。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $b_h^*-b(x)=h^2\kappa_2\,c_b(x)+o(h^2)$、$c_b=\dfrac{b''}2+b'\dfrac{\mu'}{\mu}$。
+\item $V_h^N=\dfrac{\sigma(x)^2\norm K^2}{h\,\mu(x)}+o(h^{-1})$。
+\item $V_h=V_h^N+O(h)$。
+\end{enumerate}
+\Shoumei
+\end{teiri}
+\begin{proof}
+$\mu$は$\sigma^{-2}\exp(\int2b/\sigma^2)$に比例するので、(H5)より$x$の近くで$C^1$級で$\mu(x)>0$である。$v\in[-1,1]$について一様に
+\[
+b(x+hv)-b(x)=b'hv+\tfrac12b''h^2v^2+o(h^2),\qquad\mu(x+hv)=\mu+\mu'hv+o(h)
+\]
+（右辺の$b',\mu$などは$x$での値）。(a) $b_h^*-b(x)$の分子は$\int K(v)\{b(x+hv)-b(x)\}\mu(x+hv)\,\dd v$である。積は$b'\mu hv+h^2v^2(b'\mu'+\frac12b''\mu)+o(h^2)$。(H4)より$\int vK=0$で$1$次の項が消え、分子は$h^2\kappa_2(b'\mu'+\frac12b''\mu)+o(h^2)$、分母$\kappa_h=\mu(x)+o(h)$で割る。
+
+(b) $\pi((K_h^x\sigma)^2)=h^{-1}\int K(v)^2\sigma^2\mu(x+hv)\,\dd v=h^{-1}\{\sigma^2\mu(x)\norm K^2+o(1)\}$。$\kappa_h^2\to\mu(x)^2$。
+
+(c) 台の上で$\abs{b(v)-b_h^*}\le\sup_{\abs{v-x}\le h}\abs{b(v)-b(x)}+\abs{b(x)-b_h^*}=O(h)$（$b$は局所リプシッツ）。よって$\abs{F(u)}\le\int K_h^x\abs{b-b_h^*}\mu=O(h)$で、$\varphi'=O(h)$が台の上で一様に成り立つ。台の長さは$2h$だから$\pi(\sigma^2\varphi'^2)=O(h^3)$。交差項$2\pi(\sigma^2K_h^x\varphi')$は、$\abs{\varphi'}\le Ch$より$\le2Ch\,\pi(\sigma^2K_h^x)=O(h)$。$\kappa_h^2$で割っても順位は変わらず、$V_h=V_h^N+O(h)$。
+\end{proof}
+
+\begin{kei}[偏りと分散の釣り合い（形式的導出）]\label{kei:10-balance}
+(H1) \cref{thm:10-bias}の仮定があり、$c_b(x)\ne0$。(H2) $(\hat b_h(x)-b(x))$の平均2乗が$h^4\kappa_2^2c_b^2+\sigma^2\norm K^2/(Th\mu(x))$で近似できるとする。これを$h$で最小にすると
+\[
+h_*=\Bigl(\frac{\sigma^2\norm K^2}{4\kappa_2^2c_b^2\,\mu(x)\,T}\Bigr)^{1/5}\propto T^{-1/5},
+\]
+誤差の大きさは$T^{-2/5}$になる。\ \Keishiki
+\end{kei}
+\begin{proof}
+$g(h)=Ah^4+B/(Th)$（$A=\kappa_2^2c_b^2$、$B=\sigma^2\norm K^2/\mu$）は、$g'(h)=4Ah^3-B/(Th^2)=0$より$h^5=B/(4AT)$で最小になり、$g(h_*)$は$T^{-4/5}$の順位である。
+\end{proof}
+(H2)は証明していない。\cref{thm:10-bias}は、$T\to\infty$を先に取った式であり、$h=cT^{-1/5}$のように$h$と$T$を同時に動かす主張は、別の定理（二重の極限の一様性）が要る。分散に現れる$Th\,\mu(x)$は、窓に入った時間$\approx2hT\mu(x)$と同じ順位である。幅を小さくして一致させるには、$h\to0$と、窓での滞在時間$\to\infty$の両方が要る。$x$の近くの局所時間を$L$とすると滞在時間は約$2hL/\sigma^2$なので、条件は「局所時間$\times h\to\infty$」と言い換えられる。
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.6\linewidth,height=46mm,domain=0.12:0.9,samples=80,xlabel={幅$h$},ylabel={平均2乗（模式図）},ymin=0,ymax=1.2,
+  axis lines=left,every axis plot/.append style={thick},legend pos=outer north east,legend style={draw=none,font=\small}]
+\addplot[bkred,dashed] {1.6*x^4};
+\addplot[bkblue,dashdotted] {0.08/x};
+\addplot[black] {1.6*x^4+0.08/x};
+\legend{偏りの2乗$\propto h^4$,分散$\propto 1/(Th)$,和}
+\end{axis}
+\end{tikzpicture}
+\caption{偏りは幅の4乗で増え、分散は幅に反比例して減る。最小は2つが同じ程度の大きさになる幅にある。$T$を大きくすると分散の曲線が下がり、最小の位置は左へ動く。}
+\label{fig:10-tradeoff}
+\end{figure}
+
+\begin{reidai}[オルンシュタイン・ウーレンベック（OU）過程の偏り]\label{reidai:10-ou}
+$\dd X=-X\,\dd t+\dd W$で、$x=1$、$h=0.5$、エパネチニコフの核を使う。$b_h^*-b(1)$の主要項と、$V_h^N$の主要項を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:10-ou}
+$\mu=\Normal(0,\frac12)$の密度で$\mu'/\mu=-2u$。$b'=-1$、$b''=0$なので$c_b(1)=(-1)(-2)=2$。主要項は$h^2\kappa_2c_b=0.25\times0.2\times2=0.1$で、$b_h^*\approx-0.9$である（数値積分では$-0.908$）。$\mu(1)=e^{-1}/\sqrt{\pi}$で、付表より$e^{-1}\approx0.3679$、$\sqrt{\pi}\approx1.772$から$\mu(1)\approx0.2076$。$V_h^N\approx\norm K^2/(h\mu)=0.6/(0.5\times0.2076)\approx5.78$（数値積分の厳密値は$5.46$）。偏りは$x=0$への引き戻しを弱く見せる向きである。
+\end{kaitou}
+
+\begin{reidai}[釣り合う幅を計算する]\label{reidai:10-hstar}
+$\dd X=-X\,\dd t+\dd W$で$x=1$、$T=400$、エパネチニコフの核とする。\cref{kei:10-balance}の$h_*$と、そこでの偏りの2乗と分散を求めよ。$T$を何倍にすると$h_*$は半分になるか。$x=0$ではどうなるか。
+\end{reidai}
+\begin{kaitou}{reidai:10-hstar}
+\cref{reidai:10-ou}より$c_b=2$、$\mu(1)\approx0.2076$で、$\kappa_2=0.2$、$\norm K^2=0.6$である。
+\[
+h_*^5=\frac{0.6}{4\times0.04\times4\times0.2076\times400}\approx0.01129,\qquad h_*=\exp\Bigl(\frac{\log0.01129}{5}\Bigr)\approx0.41
+\]
+（付表より$\log0.01129\approx-4.484$、$\exp(-0.897)\approx0.408$）。偏りの2乗は$(h_*^2\kappa_2c_b)^2\approx0.0044$、分散は$0.6/(400\times0.408\times0.2076)\approx0.0177$で、分散が偏りの2乗のちょうど$4$倍になる（$g'(h_*)=0$は$4Ah_*^4=B/(Th_*)$だから、一般に成り立つ）。和の平方根は$0.15$である。$h_*\propto T^{-1/5}$より、半分にするには$T$を$2^5=32$倍にする。$x=0$では$c_b=0$で、(H1)が外れる。主要項の偏りが消えるので、この式は幅を決めず、次の順位の偏りを調べる必要がある。
+\end{kaitou}
+
+\paragraph{偏りの2つの出どころ}$c_b$の$b''/2$は、窓の中で$b$が曲がっていることから来る。直線なら$0$である。$b'\mu'/\mu$は、道が窓の片側に偏って滞在することから来る。$\mu'>0$（右ほど長くいる）で$b'<0$なら、右の値（小さい$b$）が重くなって$b_h^*$は$b(x)$より小さくなる。直線の$b=-\theta x$でも$x\ne0$で偏りが残るのはこのためで、窓の中で点の分布が一様でないかぎり避けられない。（重みつきの直線を当てはめる局所線形の推定量は、この項を除くために考えられた方法だが、この章では扱わない。）
+
+\paragraph{区間の端}$I$の端の近くでは、$[x-h,x+h]\subset I$がみたせないことがある。窓が$I$の外にはみ出ると、点は内側だけにあるので、核の対称性が実質的に失われる。次の反例が示すとおり、偏りは$h^2$でなく$h$の順位になる。反射壁のある区間では、端で核を作り直すなどの補正が要る。
+
+\begin{hanrei}[核の対称性だけを外す]\label{cex:10-asym}
+$K(v)=6v(1-v)\ind_{[0,1]}(v)$は連続で$\int K=1$、台は$[-1,1]$に含まれるが対称でない。$\int vK=1/2$なので、同じ展開で$b_h^*-b(x)=\frac h2b'(x)+o(h)$となり、偏りは$h^2$でなく$h$の順位である。OU過程$b=-\theta x$では$b'=-\theta\ne0$だから、(a)の結論が崩れる。
+\end{hanrei}
+\begin{hanrei}[$b$の滑らかさだけを外す]\label{cex:10-kink}
+$b(y)=-2y+\abs y$（$y>0$で$-y$、$y<0$で$-3y$）、$\sigma=1$。$b$は局所リプシッツで、両側で原点へ向かうのでエルゴード的で、$\mu\propto e^{-y^2}$（$y>0$）、$e^{-3y^2}$（$y<0$）は$C^1$級である。成り立たないのは$b\in C^2$だけである。$x=0$、対称な核では$\mu(hv)=\mu(0)(1+O(h^2))$で、$b(hv)=-2hv+h\abs v$の$v$の奇の項が消え、$b_h^*=h\int K\abs v+O(h^3)$。エパネチニコフの核では$b_h^*\approx\frac38h$で、偏りは$h$の順位である。
+\end{hanrei}
+
+\paragraph{幅をデータから選ぶときの注意}実際には$c_b(x)$も$\mu(x)$も未知なので、\cref{kei:10-balance}の$h_*$はそのまま使えない。幅をいくつか変えて、$\hat b_h(x)$と帯の動きを並べて見るのが第一歩である。帯が大きく動く幅は小さすぎ、$h$を広げると推定値が一方向へ動き続ける幅は大きすぎる（偏り）。データから自動で選ぶと、選んだ幅もデータの関数になり、この章の定理は固定した$h$についてだけ述べているので、そのままは適用できない。道の一部で幅を選び、別の部分で当てはまりを測る方法も、道の区間どうしは独立でないので、独立同分布の交差検証と同じ保証はない。
+
+\subsection*{最小の誤差と、密度の推定}
+ここまでは1つの推定量の振る舞いである。どんな推定量でもこれより速くはできない、という限界は、引用する。$\sigma\equiv1$で定常な出発、ドリフトが$k$階（$k$は正の整数）連続微分可能な拡散のクラスで、不変密度の2乗で重みをつけた2乗誤差（$\int\E(\hat b-b)^2\mu^2$）を考える。ダラリアン\cite{dalalyan2005}の定理1は、ある適応推定量について、中心の関数の近くの重みつきソボレフの球の上の最大の誤差が$T^{-2k/(2k+1)}$の順位で、定数まで指定した値になることを示す（上界。仮定は論文の条件C1--C4）。同じ論文は、この値が、そこで引く別の論文の下界と一致すると述べている。両方を合わせると、局所的な最小最大の値が定数まで決まる。2乗誤差の平方根では$T^{-k/(2k+1)}$で、$k=2$なら$T^{-2/5}$となり、\cref{kei:10-balance}の形式的な計算と合う。これは限界の一致であり、この核型推定量がその定数まで最良だという主張ではない。\ \Inyou
+
+ヘルダーの意味の滑らかさ$\beta$で測るクラスでも、指数の形は同じである。\cite{aeckerlestrauch2018}の定理13と14は、$\sigma\equiv1$で定常な出発（$X_0$が不変分布に従う）、$b$が局所リプシッツ、増え方が高々1次で、遠くでは原点の向きに一定以上の強さで引き戻し、不変密度$\mu$が次数$\beta+1$のヘルダー類に入るクラスを扱う。重みをつけた最大誤差$\sup_x\abs{\hat b(x)-b(x)}\,\mu(x)^2$の最小最大率は$(\log T/T)^{\beta/(2\beta+1)}$である（上界には核などの条件がある）。これは全域の最大で測る誤差の率で、対数の因子がつく。\ \Inyou
+
+不変密度の推定は、ドリフトより易しい。$D_T/T$は$\kappa_h$の推定量で、次が成り立つ。
+\begin{meidai}[密度の窓の平均の極限]\label{prop:10-density}
+(E1)、(E2)、(H3)に加えて、(H4') $X_0\sim\pi$。(H5') $\Pi(u)=\pi((l,u))$とし、ある$h_0>0$で$\int_l^{x+h_0}\Pi^2/(\sigma^2\mu)$と$\int_{x-h_0}^r(1-\Pi)^2/(\sigma^2\mu)$が有限。このとき$\sqrt T(D_T/T-\kappa_h)\xrightarrow{d}\Normal(0,\tau_h^2)$で、$\tau_h^2=4\int_l^rF_h^2/(\sigma^2\mu)$（$F_h(u)=\int_l^u(K_h^x-\kappa_h)\mu$）、かつ$h\to0$で
+\[
+\tau_h^2\to4\mu(x)^2\int_l^r\frac{(\ind_{\{u>x\}}-\Pi(u))^2}{\sigma(u)^2\mu(u)}\,\dd u<\infty .
+\]
+\Shoumei
+\end{meidai}
+\begin{proof}
+$f=K_h^x-\kappa_h$（$\pi(f)=0$）に対し、$\varphi'=-2F_h/(\sigma^2\mu)$は$C^1$級で$L\varphi=-f$（上の計算で$b-b_h^*$を$1$にした形）。伊藤の公式より$\int_0^Tf\,\dd t=\int_0^T\varphi'\sigma\,\dd W-\varphi(X_T)+\varphi(X_0)$。定常なので$\varphi(X_T)$と$\varphi(X_0)$の分布は固定で、$\sqrt T$で割ると$0$に確率収束する。$\pi(\sigma^2\varphi'^2)=4\int F_h^2/(\sigma^2\mu)$は、窓の左で$F_h=-\kappa_h\Pi$、右で$F_h=\kappa_h(1-\Pi)$だから(H5')より有限である。残りは\cref{thm:10-fixed}(c)と同じ中心極限定理。$h\to0$では$\int_l^uK_h^x\mu\to\mu(x)\ind_{\{u>x\}}$（$u\ne x$）、$\kappa_h\to\mu(x)$で$F_h\to\mu(x)(\ind_{\{u>x\}}-\Pi(u))$。$\abs{F_h}$は窓の外で$\kappa_h\Pi$か$\kappa_h(1-\Pi)$、中で$\kappa_h$以下で、(H5')と$\sigma^2\mu$の連続性から優関数があり、優収束で極限を得る。
+\end{proof}
+分散は$h\to0$でも\emph{有界}のまま残る。ドリフトの分散が$1/h$で増えるのと対照的である。OU過程は両側の裾が正規分布なので(H5')をみたす。密度そのもの（窓の平均でなく$\mu(x)$）について、核型の推定量と不偏推定量が$\sqrt T$の速さで一致し、漸近正規で漸近有効になることは、\cite{kutoyants1997density}の要旨が述べている。幅の選び方などの条件は、原文を確かめていないのでここには書かない。\ \Inyou
+
+\section{障壁と、道が来ない区間}\label{sec:10-barrier}
+\cref{thm:10-bias}(b)の式は、分散が$\mu(x)$に反比例することを示す。二重井戸$b=-4x(x^2-1)$、$\sigma=1$では$\mu\propto\exp\{-2(x^2-1)^2\}$なので、$\mu(0)/\mu(1)=e^{-2}$である。$h=0.25$の数値積分では、雑音の項の分散の比$V_h^N(0)/V_h^N(1)$は$6.13$で、窓の重みの比$\kappa_h(1)/\kappa_h(0)=6.39$に近い（主要項は$\mu$の比$e^2\approx7.39$で、$h=0.25$ではまだ窓の中の平均が効く）。推定の難しさは、障壁の高さに指数的に効く。雑音が小さく障壁が高いほど$\mu(0)$は小さく、観測時間$T$を指数的に長くしないと、障壁の形は分からない。これは、第2章の\cref{sec:02-well}で、線形なモデルの情報量が井戸の間の往復の回数で決まったことと同じ現象である。
+
+「どれだけ観測すれば障壁が見えるか」は、この式から見積もれる。$\hat b_h(0)$の雑音の標準偏差を$0.5$以下にしたいとする。$\sigma$を変えて$b=-4x(x^2-1)$のまま、$h=0.25$、$V_h^N\approx\sigma^2\norm K^2/(h\kappa_h)$（$\norm K^2=0.6$、$\kappa_h$は数値積分）で$T\ge V_h^N/0.25$を解くと、次の表になる。
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{障壁$x=0$と井戸$x=1$で、雑音の標準偏差を$0.5$にする観測期間の目安}\label{tab:10-need}
+\begin{tabular}{lccc}
+\toprule
+$\sigma$ & $1$ & $0.7$ & $0.5$ \\
+\midrule
+$\mu(0)/\mu(1)=e^{-2/\sigma^2}$ & $0.135$ & $0.017$ & $0.00034$ \\
+$x=0$で要る$T$ & 約$95$ & 約$235$ & 約$3700$ \\
+$x=1$で要る$T$ & 約$15$ & 約$5.3$ & 約$2.1$ \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+表の上では、雑音が小さいほど井戸の底は短い観測で分かり、障壁は分かりにくくなる。ただし表の$T$は、滞在時間を定常分布での平均$\kappa_hT$に置き換えて出した値である。$\sigma$が小さいと井戸の間の往復がまれで、定常な出発の道の約半分は左の井戸から始まる。道が観測の間ずっと左の井戸にいれば、$x=1$の窓には一度も入らず、$x=1$では何も分からない。$x=1$の欄は、道が右の井戸にいる場合の値でも、どの道でも足りる期間でもない。$x=0$の値も、有限の$T$では大数の法則が効いていない可能性があるので、楽観的な目安である。
+道が来なかった区間では$D_T=0$で、推定値は存在しない。来る確率が小さいだけでも、有限の$T$では区間がまるごと空くことがあり、外挿には何の根拠もない。ノンパラメトリック推定の帯が描けるのは、道が過ごした時間がある範囲だけである。
+
+\section{離散の観測：拡散は点の数、ドリフトは期間}\label{sec:10-discrete}
+実際のデータは時刻$t_i=i\Delta$の値で、$\dd X$の代わりに増分$\Delta X_i=X_{t_{i+1}}-X_{t_i}$を使う。
+\[
+\hat b_h(x)=\frac{\sum_iK_h^x(X_{t_i})\,\Delta X_i/\Delta}{\sum_iK_h^x(X_{t_i})},\qquad\hat a_h(x)=\frac{\sum_iK_h^x(X_{t_i})\,(\Delta X_i)^2/\Delta}{\sum_iK_h^x(X_{t_i})}
+\]
+（$a=\sigma^2$）。$\hat a_h$はフロレン・ズミルー\cite{florenszmirou1993}の型、両方を組にした推定は\cite{bandiphillips2003}が扱う。どちらの誤差が何で減るかは、条件つきの平均と分散で分かる。
+\begin{meidai}[誤差の2乗は対角の和]\label{prop:10-orth}
+(H1) $(X_{t_i})$はマルコフで、$m(y)=\E[\Delta X_i\mid X_{t_i}=y]$、$v(y)=\Var[\Delta X_i\mid X_{t_i}=y]$が$i$によらず定まる。(H2) $\Delta X_i$の4次のモーメントが有限。(H3) 重み$w_i=w(X_{t_i})$は有界で非負。$\varepsilon_i=\Delta X_i-m(X_{t_i})$、$\eta_i=\varepsilon_i^2-v(X_{t_i})$とする。このとき
+\[
+\E\Bigl(\sum_iw_i\varepsilon_i\Bigr)^2=\sum_i\E\bigl[w_i^2v(X_{t_i})\bigr],\qquad\E\Bigl(\sum_iw_i\eta_i\Bigr)^2=\sum_i\E\bigl[w_i^2\Var(\varepsilon_i^2\mid X_{t_i})\bigr].
+\]
+\Shoumei
+\end{meidai}
+\begin{proof}
+$i<j$のとき$w_i\varepsilon_i w_j$は時刻$t_j$までの情報で決まり、マルコフ性より$\E[\varepsilon_j\mid\mathcal F_{t_j}]=0$だから、塔の性質で$\E[w_i\varepsilon_iw_j\varepsilon_j]=0$。交差項が消え、対角の項の$\E[w_i^2\varepsilon_i^2]=\E[w_i^2v(X_{t_i})]$が残る。$\eta_i$も同じで、$\E[\eta_i\mid\mathcal F_{t_i}]=0$である。
+\end{proof}
+\cref{prop:03-moments}より、仮定の下で$m=b\Delta+O(\Delta^2)$、$v=a\Delta+O(\Delta^2)$である。指示関数の重みで窓に入った点が$n_x$個なら、ドリフトの推定量の雑音は$\sum w\varepsilon/(n_x\Delta)$で、大きさの目安は$\sqrt{n_xa\Delta}/(n_x\Delta)=\sqrt{a/(n_x\Delta)}$。$n_x\Delta=\tau$は窓で過ごした時間だから、ドリフトの誤差は観測点の数でなく時間で決まる。他方、$(\Delta X)^2/\Delta$の平均の雑音は、増分がほぼ正規分布（OU過程では厳密）なら$\Var(\varepsilon^2)=2v^2$なので$\sqrt{2a^2/n_x}$で、点の数で決まる。分母も確率変数なので、これは目安であって極限定理ではない。
+\paragraph{拡散の推定に残るドリフト}点の数を増やしても消えないずれもある。\cref{prop:03-moments}の式で、条件つきの$2$次モーメントは$v+m^2$だから
+\[
+\frac{\E[(\Delta X)^2\mid X_{t_i}=y]}{\Delta}=a(y)+\Delta\Bigl(b^2+\tfrac12ba'+ab'+\tfrac14aa''\Bigr)(y)+O(\Delta^2).
+\]
+$\hat a_h$は$a$より$\Delta$の$1$次だけずれる。OU過程（$b=-\theta y$、$a=\sigma^2$）では$\Delta(\theta^2y^2-\theta\sigma^2)$で、原点の近くでは小さめに、遠くでは大きめに出る。$\Delta$を小さくしないと、点の数$n_x$を増やすだけでは$\hat a_h$は$a$に近づかない。ドリフトの項$b^2\Delta$を引いた$(\Delta X-\hat b_h\Delta)^2$を使うと$b^2\Delta$の分は減るが、残りの$\Delta$の項は残る。
+
+\begin{reidai}[10分の1の窓]\label{reidai:10-grid}
+$a=1$の拡散を期間$T=100$観測し、道はそのうち割合$0.1$の時間を点$x$の窓で過ごした（観測点も同じ割合で窓に入るとする）。$\Delta=0.01$と$\Delta=1$で、$\hat b$と$\hat a$の雑音の目安を比べよ。
+\end{reidai}
+\begin{kaitou}{reidai:10-grid}
+$\tau=0.1\times100=10$で、ドリフトの目安はどちらも$\sqrt{a/\tau}=0.32$。拡散は$\Delta=0.01$で$n_x=1000$、$\sqrt{2/1000}\approx0.045$。$\Delta=1$で$n_x=10$、$\sqrt{2/10}\approx0.45$。細かく観測しても、ドリフトは良くならない。
+\end{kaitou}
+一致性には、$\Delta\to0$、$h\to0$、さらに$\hat b$では窓の滞在時間、$\hat a$では窓の点の数が無限に増えることが要る。条件の正確な形（$h$と$\Delta$の相対的な速さを含む）は\cite{florenszmirou1993,bandiphillips2003}の定理に従う。この章では証明も定理番号の引用もしない。
+
+\section{間隔を固定すると逆問題になる}\label{sec:10-low}
+OU過程$\dd X=-\theta X\,\dd t+\sigma\,\dd W$では、$\E[\Delta X\mid X=y]/\Delta=-(1-e^{-\theta\Delta})y/\Delta$である。$\theta=\Delta=1$では$-0.63y$で、$b(y)=-y$から大きくずれる。$\Delta$を固定すると、点の数を増やしても\cref{prop:10-orth}の雑音が消えるだけで、このずれは残る（\cref{thm:03-fixed}の偏り）。$\Delta$を固定すると、増分の条件つき平均は$b\Delta$ではなく$b$と$a$の非線形な汎関数になる。何が分かるのかは、遷移作用素$P_\Delta f(y)=\E[f(X_\Delta)\mid X_0=y]$の固有関数で考えると見える。区間$[0,1]$の上で、両端に反射壁をもつ拡散を考える。生成作用素は
+\[
+Lf=\tfrac12a f''+bf'=\frac1\mu\,(Sf')',\qquad S=\tfrac12a\mu,\qquad f'(0)=f'(1)=0
+\]
+で、定常密度は$\mu\propto a^{-1}\exp(\int_0^x2b/a)$である\cite{gobethoffmannreiss2004}。このとき$Lu=-\lambda u$（$\lambda>0$）なら$P_\Delta u=e^{-\lambda\Delta}u$で、$P_\Delta$の固有値$\kappa$から$\lambda=-\log\kappa/\Delta$が決まる。
+\paragraph{定常分布だけでは足りない}$1$点の分布$\mu$だけが分かる場合は、\cref{thm:09-flux}のとおり、反射壁で流れが$0$なので$b=(a\mu)'/(2\mu)$という関係が$1$本あるだけで、$a$を決めるには別の情報が要る。$\mu$が同じでも$a$を$c$倍、$b$も$c$倍にすると区別できない（時間の速さを変えただけである）。時間差のある$2$点の分布、つまり$P_\Delta$がその速さを教える。固有値$\lambda$が速さを、固有関数$u$が場所ごとの形を与える。
+
+\begin{meidai}[固有対から係数を戻す]\label{prop:10-eigen}
+(H1) $a>0$は$C^1$級、$b$は$[0,1]$で連続、$\mu$は上の定常密度。(H2) $u\in C^2[0,1]$で$Lu=-\lambda u$、$\lambda>0$、$u'(0)=u'(1)=0$。このとき$u'(x)\ne0$の点で
+\[
+a(x)=-\frac{2\lambda\int_0^xu\,\mu}{\mu(x)\,u'(x)},\qquad b(x)=\frac{(a\mu)'(x)}{2\mu(x)} .
+\]
+\Shoumei
+\end{meidai}
+\begin{proof}
+$Lu=\mu^{-1}(Su')'$は$(a\mu)'=2b\mu$（$\mu$の式から）より直接確かめられる。$(Su')'=\mu Lu=-\lambda\mu u$を$0$から$x$まで積分すると、$u'(0)=0$から$S(x)u'(x)=-\lambda\int_0^xu\mu$。$S=a\mu/2$で$a$を解く。$b$の式は$(a\mu)'=2b\mu$そのものである。
+\end{proof}
+$\mu$、固有値、固有関数は、$\Delta$固定の離散観測の列から推定できる量（定常分布と遷移作用素）で決まる。したがってこの式は、係数が識別できることと、復元の手順を同時に示す。$0$でない固有値$\lambda$のうち最小のもの（$P_\Delta$では$1$の次に大きい固有値）の固有関数$u_1$は、区間の内側で$u_1'$が$0$にならない\cite{gobethoffmannreiss2004}ので、内側のすべての点で使える。\ \Inyou
+\begin{rei}[反射壁をもつブラウン運動]\label{rei:10-reflect}
+$b=0$、$a=\sigma^2$定数なら$\mu=1$、$u_1=\cos\pi x$、$\lambda=\sigma^2\pi^2/2$。右辺は$-2\lambda(\sin\pi x/\pi)/(-\pi\sin\pi x)=2\lambda/\pi^2=\sigma^2$で、式が確かめられる。$\kappa=e^{-\sigma^2\pi^2\Delta/2}$なので、$\Delta$が大きいと$\kappa$は$0$に近く、$\lambda$の推定は不安定になる。
+\end{rei}
+\begin{reidai}[間隔が長すぎると何も残らない]\label{reidai:10-kappa}
+\cref{rei:10-reflect}で$\sigma=1$、$\lambda=-\log\kappa/\Delta$から$\sigma^2=-2\log\kappa/(\pi^2\Delta)$と推定する。$\kappa$の推定の誤差が$0.01$程度（$n=10^4$点の相関の誤差の大きさ）のとき、$\Delta=1$と$\Delta=0.1$で$\sigma^2$の誤差の目安を比べよ。
+\end{reidai}
+\begin{kaitou}{reidai:10-kappa}
+デルタ法で$\abs{\dd\sigma^2}=2\abs{\dd\kappa}/(\pi^2\Delta\kappa)$。$\Delta=1$では$\kappa=e^{-\pi^2/2}\approx0.0072$で、誤差$0.01$は$\kappa$そのものより大きく、$\log\kappa$が定まらない。$\Delta=0.1$では$\kappa\approx0.61$で、誤差は$2\times0.01/(\pi^2\times0.1\times0.61)\approx0.033$（$\sigma^2=1$の約$3$\%）。間隔が緩和の時間$1/\lambda\approx0.2$より長いと、観測どうしはほぼ独立になり、定常分布のほかの情報が失われる。指数の値は付表で計算できる。
+\end{kaitou}
+
+\paragraph{固有対をデータから作る}基底の関数$\psi_1,\dots,\psi_J$（区間$[0,1]$なら$1,\cos\pi y,\cos2\pi y,\dots$）を選び、$u=\sum_jc_j\psi_j$と置く。$P_\Delta u=\kappa u$の両辺に$\psi_k$を掛けて$\mu$で積分すると、$\sum_jA_{kj}c_j=\kappa\sum_jG_{kj}c_j$（$A_{kj}=\E[\psi_k(X_0)\psi_j(X_\Delta)]$、$G_{kj}=\E[\psi_k(X_0)\psi_j(X_0)]$）となる。$A,G$は観測の対の平均で推定でき、解くのは行列の固有値問題である。反射する拡散は時間を逆にしても同じ法則をもつので、$A$は対称で、推定でも対称化して使うと固有値が実数になる。$J$を大きくすると$u$の近似は良くなるが、高い周波数の成分は雑音が大きく、微分するとさらに増幅される。$J$を打ち切ることが、第12章の意味の正則化にあたる。上の\cite{gobethoffmannreiss2004}の推定量は、ウェーブレットの基底でこの方針をとる。
+
+問題は、式が微分を含むことである。$a$の式は$u'$（1回の微分）、$b$の式は$(a\mu)'$（さらに1回）を使う。微分は、値の小さなずれを大きなずれに変える。$f_n=f+n^{-1}\sin(n^2x)$は$f$との差が$1/n\to0$だが、$f_n'$との差は$n$まで大きくなる。\cref{def:12-wellposed}の意味で、微分を戻す問題は安定性が欠けた非適切な問題である。
+率の定理を引用する。\textbf{設定}は区間$[0,1]$の上の両端で反射する定常な拡散で、$\Delta$を固定し、$X_0,\dots,X_{n\Delta}$を観測する。$s>1$、定数$C\ge c>0$に対し、$\sigma\in H^s$、$b\in H^{s-1}$（$H^s$はソボレフ空間）で、ノルムが$C$以下、$\inf\sigma\ge c$のクラスを考える。ゴベ・ホフマン・ライス\cite{gobethoffmannreiss2004}の定理2.4と2.5は、$0<a_0<b_0<1$の内部の区間での$L^2$誤差の2乗平均の平方根の最小最大率が、$\sigma^2$で$n^{-s/(2s+3)}$、$b$で$n^{-(s-1)/(2s+3)}$であることを示す（上界はこの区間で、下界は$0\le a_0<b_0\le1$の任意の区間で）。\ \Inyou
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[box/.style={draw=bkblue,rounded corners=1pt,align=center,font=\small,inner sep=4pt},>=stealth,font=\footnotesize]
+\node[box] (obs) {間隔$\Delta$の\\観測$X_{i\Delta}$};
+\node[box,right=9mm of obs] (pair) {$\mu$と$(\kappa,u)$\\（安定）};
+\node[box,right=20mm of pair] (a) {$a=-2\lambda\int u\mu/(\mu u')$};
+\node[box,below=8mm of a] (b) {$b=(a\mu)'/(2\mu)$};
+\draw[->] (obs) -- (pair);
+\draw[->] (pair) -- node[above]{$u'$：微分1回} (a);
+\draw[->] (a) -- node[right]{微分をもう1回} (b);
+\end{tikzpicture}
+\caption{低頻度観測の復元の手順。$a$を得る段で微分が1回、$b$を得る段で2回入る。}
+\label{fig:10-inverse}
+\end{figure}
+
+比較の基準として、関数の値を雑音つきで直接観測する回帰をとると、滑らかさ$s$の関数の率は$n^{-s/(2s+1)}$である（連続観測のドリフトでは、$n$でなく期間$T$で決まり、$T^{-s/(2s+1)}$になる）。滑らかさ$s'$の関数の率が$n^{-s'/(2s'+2\rho+1)}$のとき、$\rho$を\emphx{非適切性の次数}と呼ぶことにする（直接の回帰は$\rho=0$）。$\sigma^2$は$s'=s$で$\rho=1$。$b$は$s'=s-1$（$b\in H^{s-1}$）とすると$2s+3=2(s-1)+5$なので$\rho=2$。$a$は微分1回、$b$は2回という\cref{fig:10-inverse}の段数と合う。条件を揃えるために、$b$の滑らかさを$\sigma$より1だけ低く取っている点に注意する。
+
+\section{モデル選択：罰則はどこから来るか}\label{sec:10-select}
+母数を増やせば、同じデータでの対数尤度は大きくなる。大きくなった分が本物の改善か、雑音に合わせただけかを区別する必要がある。線形なドリフトのモデル（\cref{thm:02-linear}の設定。枠組み(F1)、連続観測）で、$\ell_T$を\cref{prop:01-linear}の対数尤度とする。別の独立な新しい道$X'$（同じ法則で同じ長さ）を考えると、比較が正確にできる。
+
+\begin{teiri}[同じデータと新しいデータの差]\label{thm:10-optim}
+\cref{thm:02-linear}の(H1)--(H4)を仮定し、真の母数$\theta_0\in\Theta\subset\R^k$とする。$\hat\theta_T$を最尤推定量、$\ell'_T$を$X'$の対数尤度とし、$\Lambda_T=2\{\ell_T(\hat\theta_T)-\ell_T(\theta_0)\}$、$\Lambda'_T=2\{\ell'_T(\hat\theta_T)-\ell'_T(\theta_0)\}$とする。このとき
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $\Lambda_T\xrightarrow{d}\chi^2_k$。
+\item $\Lambda'_T\xrightarrow{d}2Z\transp Y-Z\transp\mathcal I_1Z$（$Z\sim\Normal(0,\mathcal I_1^{-1})$と$Y\sim\Normal(0,\mathcal I_1)$は独立）。この極限の平均は$-k$。
+\item $\Lambda_T-\Lambda'_T$の極限分布の平均は$2k$。
+\end{enumerate}
+\Shoumei
+\end{teiri}
+\begin{proof}
+$J_T=G_T/T$、$\Delta_T=M_T/\sqrt T$とする。大きい$T$で$\hat\theta_T=\theta_0+G_T^{-1}M_T$（\cref{prop:01-linear}(c)、\cref{thm:02-linear}(a)）で、$q(\hat\theta)-q(\theta_0)=(\hat\theta-\theta_0)\transp M_T-\frac12(\hat\theta-\theta_0)\transp G_T(\hat\theta-\theta_0)=\frac12M_T\transp G_T^{-1}M_T$。よって$\Lambda_T=\Delta_T\transp J_T^{-1}\Delta_T$。$\Delta_T\xrightarrow{d}\Normal(0,\mathcal I_1)$、$J_T\to\mathcal I_1$（\cref{thm:02-lan}の証明の後半）より(a)。(b) $Z_T=\sqrt T(\hat\theta_T-\theta_0)$と置くと、同じ計算で$\Lambda'_T=2Z_T\transp\Delta'_T-Z_T\transp J'_TZ_T$（$\Delta'_T,J'_T$は$X'$から作る）。$Z_T$は$X$だけ、$(\Delta'_T,J'_T)$は$X'$だけの関数で独立である。$Z_T\xrightarrow{d}Z$（\cref{thm:02-linear}(c)）、$\Delta'_T\xrightarrow{d}Y$、$J'_T\to\mathcal I_1$（確率収束）。独立な2列の結合の特性関数は積だから、PR2 定理6.20（レヴィの連続性定理）より$(Z_T,\Delta'_T)\xrightarrow{d}(Z,Y)$（$Z,Y$独立）で、$J'_T$はスラツキーで加える。$\E[2Z\transp Y]=0$、$\E[Z\transp\mathcal I_1Z]=\operatorname{tr}(\mathcal I_1\mathcal I_1^{-1})=k$。(c) $\Lambda_T$と$\Lambda'_T$は同じ$\hat\theta_T$を通して従属するので、差の極限は同時の収束から出す。$\Lambda_T=Z_T\transp J_TZ_T$（$Z_T=J_T^{-1}\Delta_T$）と書ける。$(Z_T,\Delta'_T)\xrightarrow{d}(Z,Y)$と、$J_T,J'_T\to\mathcal I_1$（確率収束）、スラツキーと連続写像定理より、$\Lambda_T-\Lambda'_T\xrightarrow{d}2Z\transp\mathcal I_1Z-2Z\transp Y$である。この極限の平均は$2k$。
+\end{proof}
+対数尤度の単位では、同じデータでの改善と新しいデータでの改善の差の極限の平均は$k$である。$-2\ell$の単位では$2k$で、これがAIC$=-2\ell_T(\hat\theta_T)+2k$の罰則の理由である。\textbf{注意}：これは極限分布の平均であり、有限の$T$の期待値$\E[\Lambda_T-\Lambda'_T]$が$2k$に収束するという主張ではない。後者には$\Lambda_T,\Lambda'_T$の一様可積分性が要り、ここでは確かめていない。$G_T$が特異に近いまれな道があると、有限の$T$の期待値が存在しないこともある。
+
+なぜ同じデータの改善が大きく出るかは、幾何で見える。$\ell_T$は$\theta$の関数として上に凸な2次式で、頂上は「たまたま雑音が最も合う点」$\hat\theta_T$にある。同じデータの$\Lambda_T$は、$\theta_0$から測った頂上の高さで、負にならない。新しいデータの$\Lambda'_T$は、そのデータと無関係に選んだ点$\hat\theta_T$で測る。(b)の極限$2Z\transp Y-Z\transp\mathcal I_1Z$は、平均$0$の振れ$2Z\transp Y$から、$\hat\theta_T$が$\theta_0$からずれた代償$Z\transp\mathcal I_1Z$を引いたものである。母数を$1$つ増やすごとに、頂上を合わせる自由が$1$つ増え、差の平均が$2$増える（$-2\ell$の単位）。
+
+モデルが誤っている場合は、$\theta^*$（\cref{thm:02-miss}）を中心にする。
+\begin{teiri}[誤ったモデルの罰則]\label{thm:10-tic}
+\cref{thm:02-miss}の(H1)--(H3)を仮定する。$q_T(\theta)=\theta\transp c_T-\frac12\theta\transp G_T\theta$を対数尤度、$\Lambda_T=2\{q_T(\tilde\theta_T)-q_T(\theta^*)\}$、新しい独立な道で作る同じ量を$\Lambda'_T=2\{q'_T(\tilde\theta_T)-q'_T(\theta^*)\}$とする。このとき$\Lambda_T\xrightarrow{d}Z\transp\mathcal I_1Z$、$\Lambda'_T\xrightarrow{d}2Z\transp Y-Z\transp\mathcal I_1Z$で、$Z\sim\Normal(0,\mathcal I_1^{-1}V\mathcal I_1^{-1})$、$Y\sim\Normal(0,V)$は独立。極限の平均の差は$2\operatorname{tr}(\mathcal I_1^{-1}V)$である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$S_T=c_T-G_T\theta^*$と置くと、$\tilde\theta_T-\theta^*=G_T^{-1}S_T$（$G_T$が正定値のとき）で、同じ平方完成から$\Lambda_T=S_T\transp G_T^{-1}S_T$。\cref{thm:02-miss}(b)と$G_T/T\to\mathcal I_1$より$S_T/\sqrt T=(G_T/T)\sqrt T(\tilde\theta_T-\theta^*)\xrightarrow{d}\Normal(0,V)$で、$\Lambda_T\xrightarrow{d}Z\transp\mathcal I_1Z$。新しい道では$\Lambda'_T=2Z_T\transp S'_T/\sqrt T-Z_T\transp J'_TZ_T$で、$Z_T=\sqrt T(\tilde\theta_T-\theta^*)$と$(S'_T,J'_T)$は独立。\cref{thm:10-optim}(b)と同じく$(Z_T,S'_T/\sqrt T)\xrightarrow{d}(Z,Y)$で、$J'_T\to\mathcal I_1$だから、$\Lambda'_T$の極限が出る。差は、$\Lambda_T=Z_T\transp J_TZ_T$（$J_T=G_T/T$）と書き、同じ同時収束を使うと$\Lambda_T-\Lambda'_T\xrightarrow{d}2Z\transp\mathcal I_1Z-2Z\transp Y$である。$\E[Z\transp Y]=0$、$\E[Z\transp\mathcal I_1Z]=\operatorname{tr}(\mathcal I_1\cdot\mathcal I_1^{-1}V\mathcal I_1^{-1})=\operatorname{tr}(\mathcal I_1^{-1}V)$より、平均は$2\operatorname{tr}(\mathcal I_1^{-1}V)$。
+\end{proof}
+正しいモデルでは$V=\mathcal I_1$なので$\operatorname{tr}=k$となり、\cref{thm:10-optim}に戻る。誤っていると罰則は$2\operatorname{tr}(\mathcal I_1^{-1}V)$になる。これはTIC（竹内の情報量規準。ST1 第II巻の定義16.7）の罰則である。拡散では$V$が、点ごとのスコアの2乗の平均ではなく$\pi((g+\sigma\varphi')(g+\sigma\varphi')\transp)$であることに注意する。\cref{rei:02-miss}では$\mathcal I_1=3/2$、$V=1/2$で$\operatorname{tr}=1/3$であり、正しい罰則は$2/3$で、AICの$2$はその$3$倍である。
+
+\begin{hanrei}[モデルが正しいという仮定だけを外す]\label{cex:10-zero}
+真のモデルを定常なOU過程$\dd X=-X\,\dd t+\dd W$、当てはめるモデルをドリフトが定数の$\dd X=\theta\,\dd t+\dd W$とする。$f=g=1$、$\theta^*=\pi(-x)=0$、$\mathcal I_1=1$で、$\varphi=-x$が$L\varphi=x=-ge$を解くので$V=\pi((1+\varphi')^2)=0$。$c_T=X_T-X_0$、$G_T=T$から$\tilde\theta_T=(X_T-X_0)/T$、$\Lambda_T=(X_T-X_0)^2/T\to0$（確率収束）で、$\chi^2_1$ではない。\cref{thm:02-linear}の(H2)--(H4)にあたる条件（真の過程のエルゴード性、$\pi(g^2)<\infty$、$\mathcal I_1>0$）は成り立ち、外れているのは「真がモデルに入る」ことだけである。
+\end{hanrei}
+
+\subsection*{入れ子のモデルと、罰則の大きさ}
+\begin{teiri}[追加の母数の尤度比]\label{thm:10-nested}
+\cref{thm:02-linear}の仮定をみたす$p=k+r$次元のモデルで、真の母数の後ろ$r$成分が$0$（小さいモデル$M_0$は後ろの成分を$0$に固定し、母数集合は開）とする。$\Lambda_T=2\{\max_{M_1}\ell_T-\max_{M_0}\ell_T\}$とすると$\Lambda_T\xrightarrow{d}\chi^2_r$。\ \Shoumei
+\end{teiri}
+\begin{proof}
+大きい$T$で両方の最大点は$\R^k,\R^{k+r}$の二次式の最大点である。$E$を$p\times k$の、前の$k$座標を埋め込む行列とすると$\theta_0=E\theta_0^{(0)}$で、小さいモデルのスコアは$E\transp M_T$、情報は$E\transp G_TE$である。\cref{thm:10-optim}の計算をそれぞれに使うと、$\theta_0$からの改善は$M_T\transp G_T^{-1}M_T$と$(E\transp M_T)\transp(E\transp G_TE)^{-1}(E\transp M_T)$で、差をとって$\Lambda_T=\Delta_T\transp\{J_T^{-1}-E(E\transp J_TE)^{-1}E\transp\}\Delta_T$。$\Delta_T\xrightarrow{d}\mathcal I_1^{1/2}\xi$（$\xi\sim\Normal(0,I_p)$）、$J_T\to\mathcal I_1$だから、極限は$\xi\transp(I_p-P)\xi$で、$P=\mathcal I_1^{1/2}E(E\transp\mathcal I_1E)^{-1}E\transp\mathcal I_1^{1/2}$。$P$は対称で$P^2=P$、階数$k$の直交射影だから、$I-P$は階数$r$の直交射影で、この2次形式は$\chi^2_r$。
+\end{proof}
+\begin{kei}[罰則の大きさと選択の確率]\label{kei:10-select}
+\cref{thm:10-nested}の仮定で、$-2\max\ell+\gamma_T\cdot(\text{母数の数})$を最小にする規準を使う。(a) $\gamma_T=2$（AIC型）なら、$M_1$を選ぶ確率は$\Prob(\chi^2_r>2r)$に収束する。(b) $\gamma_T\to\infty$なら$0$に収束する。(c) では\cref{thm:10-nested}の仮定のうち「後ろの成分が$0$」を外す。後ろの$r$成分が$0$でなく、$\gamma_T/T\to0$なら$1$に収束する。\ \Shoumei
+\end{kei}
+\begin{proof}
+$M_1$を選ぶのは$\Lambda_T>\gamma_Tr$。(a) 極限の分布は連続なので$\Prob(\Lambda_T>2r)\to\Prob(\chi^2_r>2r)$。(b) $\Lambda_T$は分布収束するので緊密で、$\gamma_Tr\to\infty$なら確率は$0$に近づく。(c) $M_0$の最大は、まず$\R^k$全体でとる。母数集合に制限すると$M_0$の最大は大きくならず、$\Lambda_T$は小さくならないので、$\R^k$でとった場合に示せば足りる。大きいモデルの対数尤度$\theta\transp c_T-\frac12\theta\transp G_T\theta$の1次の係数$c_T$は$c_T/T\to\mathcal I_1\theta_0$（概収束。\cref{prop:01-linear}(c)と\cref{hodai:02-slln}）をみたす。これと$J_T\to\mathcal I_1$から、$\Lambda_T/T\to\theta_0\transp\{\mathcal I_1-\mathcal I_1E(E\transp\mathcal I_1E)^{-1}E\transp\mathcal I_1\}\theta_0$。これは$\mathcal I_1^{1/2}\theta_0$の、$\mathcal I_1^{1/2}E$の列の像の直交補空間への射影の長さの2乗である。$\mathcal I_1$が正定値なので、$\mathcal I_1^{1/2}\theta_0$がその像に入るのは、$\theta_0$が$E$の列の像に入る（後ろが$0$である）ときだけである。したがって正である。$\gamma_Tr/T\to0$より結論。
+\end{proof}
+$r=1$では$\Prob(\chi^2_1>2)=2\{1-\Phi(\sqrt2)\}$で、付表より約$0.157$である。$T$がどれだけ大きくても、AIC型の罰則は余分な母数を約$16$\%の確率で選ぶ。罰則$\log T$（BIC型。$T$が標本の大きさの役をする）はこの確率を$0$にする。これは、AIC型が悪いという意味ではない。AICは予測の良さ（\cref{thm:10-optim}の意味）を狙い、真のモデルを当てる目的には向かない。離散観測で拡散係数の母数まで選ぶ場合は、ドリフトと拡散で情報の増え方が違う。内田の対比関数に基づく情報量規準\cite{uchida2010}がその設定を扱うが、式は引用せず、この章では扱わない。\ \Inyou
+
+\begin{reidai}[切片を入れるか]\label{reidai:10-aic}
+$\dd X=(\theta_1(-X)+\theta_2)\,\dd t+\dd W$を$T=200$観測した。$\int_0^TX^2\,\dd t=110$、$\int_0^TX\,\dd t=24$、$-\int_0^TX\,\dd X=100$、$X_T-X_0=1.2$である。切片ありの$M_1$と、$\theta_2=0$の$M_0$を、AIC型とBIC型で比べよ。
+\end{reidai}
+\begin{kaitou}{reidai:10-aic}
+$M_1$は$f=(-x,1)$で$G=\begin{pmatrix}110&-24\\-24&200\end{pmatrix}$、$c=(100,1.2)\transp$。$\Lambda=c\transp G^{-1}c-100^2/110$を、平方完成（シューア補行列）で
+\[
+\Lambda=\frac{(c_2-G_{21}G_{11}^{-1}c_1)^2}{G_{22}-G_{12}^2/G_{11}}=\frac{(1.2+24\times100/110)^2}{200-576/110}=\frac{(23.02)^2}{194.76}\approx2.72 .
+\]
+$\Lambda>2$なのでAIC型は$M_1$、$\Lambda<\log200\approx5.30$（付表より$\log2\approx0.693$、$\log10\approx2.303$）なのでBIC型は$M_0$を選ぶ。結論が分かれるのは、\cref{kei:10-select}の2つの罰則が違う目的をもつためである。
+\end{kaitou}
+
+\section{適合度：モデルはデータに合うか}\label{sec:10-gof}
+当てはまりの良いモデルを選んでも、どれも誤りかもしれない。遷移分布を使うと、モデルが正しいときに分布が分かる量を作れる。
+
+\begin{meidai}[確率積分変換]\label{prop:10-pit}
+(H1) $(X_{t_i})_{i=0}^n$はマルコフ連鎖で、$\mathcal F_{t_{i-1}}$を与えた$X_{t_i}$の条件つき分布関数は$F_\Delta(\cdot\mid X_{t_{i-1}};\theta_0)$である。(H2) すべての$y$で$z\mapsto F_\Delta(z\mid y;\theta_0)$は連続。$U_i=F_\Delta(X_{t_i}\mid X_{t_{i-1}};\theta_0)$とする。このとき$U_1,\dots,U_n$は独立で、$[0,1]$上の一様分布に従う。\ \Shoumei
+\end{meidai}
+\begin{proof}
+分布関数は$y$を固定して$z$について右連続で単調、$z$を固定して$y$の可測関数なので、$F_\Delta$は$(y,z)$の可測関数で、$U_i$は確率変数である。連続な分布関数$G$をもつ$Y$では$\Prob(G(Y)\le u)=u$（$u\in(0,1)$で、$\{G(Y)\le u\}$は$Y\le\sup\{z:G(z)\le u\}$という集合で、その確率は$u$）。(H1)より$\Prob(U_i\le u\mid\mathcal F_{t_{i-1}})=\Phi_u(X_{t_{i-1}})$で、$\Phi_u(y)=\Prob(F_\Delta(Y_y\mid y)\le u)$（$Y_y\sim F_\Delta(\cdot\mid y)$）。(H2)よりこれは$u$である。$U_1,\dots,U_{n-1}$は$\mathcal F_{t_{n-1}}$-可測だから、塔の性質より$\Prob(U_1\le u_1,\dots,U_n\le u_n)=u_n\,\Prob(U_1\le u_1,\dots,U_{n-1}\le u_{n-1})$。帰納法で$\prod u_i$になる。
+\end{proof}
+拡散は固定した時刻でマルコフ性をもつ（PR5 命題1.15の仮定の下で）。(H2)を外すと、一様でなくなる。$0,1$を確率$1/2$ずつで独立にとる連鎖では、$F(Y)$は$1/2$か$1$の2値で、(H1)は成り立つが$U$は一様でない。
+
+\begin{reidai}[OU過程の確率積分変換]\label{reidai:10-pit}
+$\dd X=-X\,\dd t+\dd W$を間隔$\Delta=\log2$で観測して$x_0,\dots,x_4=1.0,0.9,-0.2,0.3,0.1$を得た。$U_1,\dots,U_4$を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:10-pit}
+PR4 定理7.7より、遷移分布は$\Normal(x_{i-1}e^{-\Delta},(1-e^{-2\Delta})/2)=\Normal(x_{i-1}/2,\,0.375)$である。$z_i=(x_i-x_{i-1}/2)/\sqrt{0.375}$は順に$0.65,-1.06,0.65,-0.08$で、付表より$U_i=\Phi(z_i)\approx0.742,0.145,0.742,0.468$。\cref{prop:10-pit}より、モデルが正しければ$U_i$は独立な一様分布である。$4$個では判断できないが、多数集めて$U_i$の分布と、対$(U_i,U_{i+1})$の散らばりを見る。
+\end{kaitou}
+
+母数を推定値に置き換えると、この性質は失われる。最も簡単な例で見る。
+\paragraph{設定と最尤推定}$X_t=\mu t+\sigma W_t$、$\sigma>0$は既知、観測$X_{i\Delta}$（$i=0,\dots,n$）。(1) 確率モデル：増分$D_i$は独立に$\Normal(\mu\Delta,\sigma^2\Delta)$。(2) 密度$f(d;\mu)=(2\pi\sigma^2\Delta)^{-1/2}\exp\{-(d-\mu\Delta)^2/(2\sigma^2\Delta)\}$。(3) 尤度$L=\prod f(D_i;\mu)$。(4) $\ell=-\sum(D_i-\mu\Delta)^2/(2\sigma^2\Delta)+$定数、スコア$\sum(D_i-\mu\Delta)/\sigma^2$。(5) スコア$=0$の解で2階微分$-n\Delta/\sigma^2<0$。(6) $\hat\mu=(X_{n\Delta}-X_0)/(n\Delta)$。$Z_i=(D_i-\mu_0\Delta)/(\sigma\sqrt\Delta)$（真の母数）と$\hat Z_i=(D_i-\hat\mu\Delta)/(\sigma\sqrt\Delta)=Z_i-\bar Z$を比べる。
+\begin{meidai}[推定値を入れると独立でも一様でもなくなる]\label{prop:10-resid}
+$n\ge2$とする。(a) $\sum_i\hat Z_i=0$（すべての道で）。真の母数では$\sqrt n\,\bar Z\sim\Normal(0,1)$。(b) $\Var\hat Z_i=1-1/n$、$\Cov(\hat Z_i,\hat Z_j)=-1/n$（$i\ne j$）。$\hat U_i=\Phi(\hat Z_i)$は独立でなく、一様分布にも従わない。(c) $\hat F_n(z)=n^{-1}\sum_i\ind_{\{\hat Z_i\le z\}}$は
+\[
+n\Var\hat F_n(z)\to\Phi(z)\{1-\Phi(z)\}-\varphi(z)^2\qquad(n\to\infty),
+\]
+$\varphi$は標準正規密度。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(a) $\hat Z_i=Z_i-\bar Z$から和は$0$。$Z_i$は独立な標準正規。(b) $\Var(Z_i-\bar Z)=1-2/n+1/n$、$\Cov=-1/n-1/n+1/n$。$\Var\hat Z_i<1$なので$\hat Z_i$は標準正規でなく、$\hat U_i$は一様でない。独立なら連続な周辺をもつ$\hat Z_1,\dots,\hat Z_n$の和が$0$になる確率は$0$なので、(a)と両立しない。
+(c) $s^2=1-1/n$、$a=z/s$、$p=\Phi(a)=\E\hat F_n(z)$。$(\hat Z_1/s,\hat Z_2/s)$は相関$\rho=-1/(n-1)$の2次元標準正規で、
+\[
+n\Var\hat F_n(z)=p(1-p)+(n-1)C_\rho,\qquad C_\rho=\Prob(\hat Z_1\le z,\hat Z_2\le z)-p^2 .
+\]
+2次元標準正規の密度$\varphi_2(x,y;\rho)$は$\partial_\rho\varphi_2=\partial_x\partial_y\varphi_2$をみたす（特性関数$e^{-(t_1^2+t_2^2+2\rho t_1t_2)/2}$を使う反転公式で、どちらの微分でも被積分関数に$-t_1t_2$が掛かる）。これを$(-\infty,a]^2$で積分すると$\partial_\rho\Prob(\cdot)=\varphi_2(a,a;\rho)$で、$C_\rho=\int_0^\rho\varphi_2(a,a;r)\,\dd r$。$n\to\infty$で$\rho\to0$、$(n-1)\rho=-1$、$a\to z$だから$(n-1)C_\rho\to-\varphi_2(z,z;0)=-\varphi(z)^2$。
+\end{proof}
+$z=0$では、普通の経験分布の分散の係数は$1/4$だが、推定したあとは$1/4-1/(2\pi)\approx0.091$である。経験分布が一様からずれる幅が、標準的な理論より小さい。したがって、コルモゴロフ・スミルノフ（KS）検定の普通の表（$\sqrt nD_n$の$5$\%点は約$1.36$）の前提である「一様な独立標本」が崩れている。\cref{sec:10-num}の実験では、この表を使うと帰無仮説が正しくてもほとんど棄却しない。母数を推定したあとの経験過程の極限が別のガウス過程になることは、ダービン\cite{durbin1973}が示した。\ \Inyou
+
+\cref{fig:10-kslimit}は、$u=\Phi(z)$の点での経験分布の分散の係数を比べる。普通の経験分布（一様分布の独立標本）の$u(1-u)$に対し、推定した残差では$\varphi(\Phi^{-1}(u))^2$だけ小さい。差は中央で大きく、両端で$0$に近づく。
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.62\linewidth,height=46mm,xlabel={$u$},ylabel={$n\,\Var\hat F_n$の極限},xmin=0,xmax=1,ymin=0,ymax=0.27,
+  axis lines=left,every axis plot/.append style={thick},legend pos=outer north east,legend style={draw=none,font=\small},scaled y ticks=false,yticklabel style={/pgf/number format/fixed}]
+\addplot[bkblue,domain=0:1,samples=60]{x*(1-x)};
+\addplot[bkred,dashed] coordinates {(0.0002,0.0002)(0.0003,0.0003)(0.0005,0.0005)(0.0007,0.0007)(0.0010,0.0010)(0.0013,0.0013)(0.0019,0.0018)(0.0026,0.0025)(0.0035,0.0033)(0.0047,0.0045)(0.0062,0.0059)(0.0082,0.0076)(0.0107,0.0098)(0.0139,0.0125)(0.0179,0.0156)(0.0228,0.0193)(0.0287,0.0236)(0.0359,0.0284)(0.0446,0.0337)(0.0548,0.0395)(0.0668,0.0456)(0.0808,0.0518)(0.0968,0.0581)(0.1151,0.0641)(0.1357,0.0698)(0.1587,0.0749)(0.1841,0.0794)(0.2119,0.0831)(0.2420,0.0859)(0.2743,0.0880)(0.3085,0.0894)(0.3446,0.0902)(0.3821,0.0906)(0.4207,0.0908)(0.4602,0.0908)(0.5000,0.0908)(0.5398,0.0908)(0.5793,0.0908)(0.6179,0.0906)(0.6554,0.0902)(0.6915,0.0894)(0.7257,0.0880)(0.7580,0.0859)(0.7881,0.0831)(0.8159,0.0794)(0.8413,0.0749)(0.8643,0.0698)(0.8849,0.0641)(0.9032,0.0581)(0.9192,0.0518)(0.9332,0.0456)(0.9452,0.0395)(0.9554,0.0337)(0.9641,0.0284)(0.9713,0.0236)(0.9772,0.0193)(0.9821,0.0156)(0.9861,0.0125)(0.9893,0.0098)(0.9918,0.0076)(0.9938,0.0059)(0.9953,0.0045)(0.9965,0.0033)(0.9974,0.0025)(0.9981,0.0018)(0.9987,0.0013)(0.9990,0.0010)(0.9993,0.0007)(0.9995,0.0005)(0.9997,0.0003)(0.9998,0.0002)};
+\legend{母数が既知,母数を推定}
+\end{axis}
+\end{tikzpicture}
+\caption{経験分布の分散の係数（\cref{prop:10-resid}(c)）。推定で$\hat\mu$を引くと、残差の平均がちょうど$0$にそろい、経験分布の振れが小さくなる。}
+\label{fig:10-kslimit}
+\end{figure}
+
+\paragraph{パラメトリック・ブートストラップ}
+(1) データから$\hat\theta$を求め、統計量$D$を計算する。(2) $\hat\theta$のモデルから同じ大きさの疑似データを$B$個作る。(3) 各々で同じ方法で母数を推定し直し、同じ統計量$D^*_b$を計算する。(4) $p=(1+\#\{b:D^*_b\ge D\})/(B+1)$。推定し直しの段を省いてはいけない。
+\begin{meidai}[位置のモデルではブートストラップは正確]\label{prop:10-boot}
+上の$X_t=\mu t+\sigma W_t$（$\sigma$既知）で、$D$を$(\hat Z_i)$の任意の可測関数とし、疑似データを$\hat\mu$のモデルから独立に作る。このとき、真の$\mu$がいくらでも、すべての$\alpha\in(0,1)$で$\Prob(p\le\alpha)\le\alpha$。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$\hat Z_i=Z_i-\bar Z$の法則は$\mu$に依存しない。疑似データからの$\hat Z^*$も同じ法則で、元のデータと独立である。よって$D,D^*_1,\dots,D^*_B$は交換可能（独立同分布）である。$p$は、この$B+1$個の中で$D$以上の個数（$D$自身を含む）を$B+1$で割った値である。$p\le\alpha$は「$D$以上の個数が$\lfloor\alpha(B+1)\rfloor$以下」で、同点があっても、その条件をみたす添字は高々$\lfloor\alpha(B+1)\rfloor$個である。交換可能性より各添字がみたす確率は等しく、その和は$\lfloor\alpha(B+1)\rfloor$以下だから、1つの確率は$\alpha$以下。
+\end{proof}
+一般のモデルでは、$\hat\theta$のモデルが真のモデルと少し違うので、この正確さは成り立たず、漸近的な正しさが要る。独立同分布の場合の条件は\cite{stute1993,genestremillard2008}にある。拡散の遷移分布を使う依存データでの条件は、この章では確かめていない。\ \Inyou
+
+\paragraph{周辺だけを調べると、従属を見逃す}
+$U_i$が一様分布かどうかだけを調べても足りない。定常なOU過程を$\Delta$おきに観測し、「観測は定常分布$\Normal(0,v)$から独立に出る」という誤ったモデルを立てて$U_i=\Phi(X_{i\Delta}/\sqrt v)$を作る。$Z_i=X_{i\Delta}/\sqrt v$は相関$\rho=e^{-\theta\Delta}$の定常なガウス列だから、各$U_i$は一様だが、隣どうしは独立でない。$z=\Phi^{-1}(u)$に対する経験分布$n^{-1}\sum\ind_{\{Z_i\le z\}}$の平均は$u$で、分散は$n^{-2}\sum_{i,j}\Cov(\ind_{\{Z_i\le z\}},\ind_{\{Z_j\le z\}})$。対角でない項で、相関$r$の2つの指示関数の共分散は上の証明の$C_r=\int_0^r\varphi_2(z,z;s)\,\dd s$で、$\abs r\le\rho<1$では$\abs{C_r}\le\abs r/(2\pi\sqrt{1-\rho^2})$。$r=\rho^{\abs{i-j}}$で、対角の項は$1$以下だから、分散は$O(1/n)$で、経験分布は$u$に確率収束する。分布関数は単調で極限が連続なので収束は一様になり、KSの距離は$D_n\to0$（確率収束）である。$U$の分布の形からは、誤りは見えない。対$(U_i,U_{i+1})$の分布は、正方形の上の一様分布でなく、相関$\rho$の2次元正規分布を各成分の一様分布に直したものになり、誤りが現れる。
+
+ホン・リー\cite{hongli2005}の検定は、$(U_i,U_{i-j})$の同時密度を核型に推定し、一様密度$1$との違いを測る。\cref{prop:10-pit}より、正しいモデルでは同時密度が$1$になることを使う考え方で、ここでは統計量や棄却点は扱わない。\ \Inyou
+
+\section{不確かさの表し方}\label{sec:10-uncertain}
+同じ推定値でも、誤差の述べ方は何を仮定するかで変わる。\cref{tab:10-uncertain}にまとめる。
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{不確かさの表し方}\label{tab:10-uncertain}
+\begin{tabular}{L{26mm}L{62mm}L{62mm}}
+\toprule
+方法 & 何を仮定するか & モデルが違うとき \\
+\midrule
+サンドイッチ分散 $\mathcal I_1^{-1}V\mathcal I_1^{-1}/T$ & 推定方程式の解$\theta^*$の周りの中心極限定理（\cref{thm:02-miss}の(H1)--(H3)） & $\theta^*$の不確かさとして正しい。ただし$\theta^*$が欲しい量でなければ意味が違う。$V$を点ごとの2乗の平均で作ると、時間相関の項$\sigma\varphi'$が落ちる \\
+プロファイル尤度（\cref{def:08-profile}） & モデルが正しく、母数が内点で識別できること。閾値は$\chi^2$ & $\Lambda_T$の極限が$Z\transp\mathcal I_1Z$になり、$\chi^2$の閾値が合わない（\cref{thm:10-tic}）。境界でも合わない \\
+パラメトリック・ブートストラップ & 当てはめたモデルが真に近いこと、推定し直すこと & モデルの世界の中の不確かさしか出ない。真の依存構造が違えば小さすぎることも大きすぎることもある \\
+事後分布 & モデルと事前分布 & 当てはまりが最もよい$\theta^*$（\cref{thm:02-miss}）の周りに集まり、幅は$\mathcal I_1^{-1}/T$の形で、一般にはサンドイッチ分散と一致しない（$\theta^*$での確率的な局所漸近正規性と情報行列の正則性、$\theta^*$への$1/\sqrt T$の速さの集中、$\theta^*$の近くで正の連続な事前密度を仮定する定理\cite[定理2.1]{kleijnvaart2012}。局所漸近正規性と正則性は、\cref{thm:02-miss}(b)の条件をみたす線形ドリフトでは、対数尤度が$2$次式で$\mathcal I_1$が正定値なので成り立つ） \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+\paragraph{プロファイル尤度の具体例}\cref{reidai:10-aic}の$M_1$で$\theta_2$が知りたいとする。$\theta_1$について最大化した対数尤度は、二次式の平方完成から
+\[
+\ell_p(\theta_2)=\ell_{\max}-\frac12\Bigl(G_{22}-\frac{G_{12}^2}{G_{11}}\Bigr)(\theta_2-\hat\theta_2)^2,\qquad\hat\theta_2=\frac{c_2-G_{21}c_1/G_{11}}{G_{22}-G_{12}^2/G_{11}} .
+\]
+尤離度$d=2(\ell_{\max}-\ell_p)$が$\chi^2_1$の$5$\%点$3.84$以下の範囲は$\hat\theta_2\pm1.96/\sqrt{G_{22}-G_{12}^2/G_{11}}$である。数値では$\hat\theta_2=23.02/194.76\approx0.118$、幅は$1.96/\sqrt{194.76}\approx0.140$で、区間は約$[-0.022,0.259]$となり、$0$を含む。$d(0)=\Lambda\approx2.72<3.84$と同じことである。$95$\%信頼区間は$\theta_2=0$を含む（水準$5$\%の検定は棄却しない）のに、AIC型は$\theta_2$を入れる。AIC型の閾値$2$は、水準に直すと約$16$\%だからである。モデルが誤っていれば、この区間の幅は\cref{thm:02-miss}の漸近分散と合わなくなる。
+
+\cref{cex:10-zero}で、事前分布を平らにとると事後分布は$\Normal(\tilde\theta_T,1/T)$である。しかし$\tilde\theta_T$の本当の分散は$\Var(X_T-X_0)/T^2=(1-e^{-T})/T^2$で、$T$の2乗で小さくなる。事後分布は大きすぎる不確かさを述べる。モデルが誤っていると、不確かさは小さすぎる側にも大きすぎる側にも外れうる。
+
+\section{数値実験}\label{sec:10-num}
+乱数はNumPyの\texttt{SeedSequence(20261231)}から独立な流れを作り（\texttt{verify/sim\_ch10.py}）、合否の基準と失敗条件（どれか1つでも破ること）は実行の前に固定した。OU過程は定常分布から出発させ、厳密な遷移分布で刻み$0.01$ごとに作り、二重井戸はオイラー・丸山法（刻み$0.005$）で作った。
+実験は4つである。(A) OU過程で$T\Var\hat b_h(x)$を$6000$本の道から測り、\cref{thm:10-fixed}(c)の$V_h$と比べる。(B) 二重井戸で雑音の項$N_T$の分散を$3000$本で測り、$V_h^N$と比べる。出発点は定常分布から取る。(C) $n=200$の位置のモデルで、真の母数、推定した母数で普通の表、推定した母数でブートストラップの3通りの棄却の割合を$20000$回で測る。(D) (A)の道を使い、切片のある$M_1$と切片のない$M_0$を比べて、$M_1$を選ぶ割合を測る。合格の条件は、ずれが標準誤差の$3.3$倍と、有限の$T$・刻みの幅を足した範囲に入り、分散の相対標準誤差が$0.035$以下であること、と決めた。推定した母数で普通の表を使う場合は、棄却の割合が$0.01$未満であることを基準にした。
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{理論値と推定値（括弧内はモンテカルロ標準誤差）}\label{tab:10-sim}
+\begin{tabular}{L{86mm}ll}
+\toprule
+量 & 理論値 & 推定値（SE） \\
+\midrule
+OU（$\theta=\sigma=1$、$T=400$、$h=0.5$、$x=0$）の$T\Var\hat b_h$（$V_h$） & $1.83$ & $1.88$（$0.03$） \\
+同、$x=1$ & $4.48$ & $4.64$（$0.08$） \\
+同、$x=1$の平均（$b_h^*$） & $-0.908$ & $-0.911$（$0.001$） \\
+二重井戸（$T=400$、$h=0.25$、$x=0$）の$T\Var N_T$（$V_h^N$） & $23.44$ & $23.87$（$0.62$） \\
+同、$x=1$ & $3.82$ & $3.89$（$0.10$） \\
+窓の滞在の重み$D_T/T$（$x=0$）（$\kappa_h$） & $0.101$ & $0.103$（$0.0002$） \\
+同、$x=1$ & $0.645$ & $0.636$（$0.002$） \\
+KS検定（$n=200$、水準5\%）の棄却の割合。真の$\mu$ & $0.05$ & $0.0495$（$0.0015$） \\
+同、推定した$\mu$で普通の表 & $0.05$より小 & $0.0003$（$0.0001$） \\
+同、推定した$\mu$でブートストラップ & $0.05$ & $0.0483$（$0.0015$） \\
+余分な切片を選ぶ割合、罰則$2$（$P(\chi^2_1>2)$） & $0.157$ & $0.161$（$0.005$） \\
+同、罰則$\log400$ & $0.014$ & $0.015$（$0.002$） \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+合否の基準はすべて満たした。$D_T/T$には合否の基準を置いていない。理論値$\kappa_h$は元の拡散の値で、$x=0,1$のどちらも推定値との差は標準誤差より大きい（表の値で、$x=0$は約$10$倍、$x=1$は約$4.5$倍）。これはオイラー法の刻みの影響である。刻み$0.005$のオイラー法で作る連鎖の定常分布を数値で求めると、窓の平均は$x=0,1$で$0.103$、$0.638$になり、推定値と合う。分散の比は、$x=0$と$x=1$で$6.14$倍（理論$6.13$倍）で、滞在の重みの比$6.18$倍に近い。推定値を普通の表にかけた検定は、水準$5$\%のつもりで$0.03$\%しか棄却しない。棄却点はブートストラップで$0.067$（$n=200$の$D_n$の値）で、一様分布の独立標本の$n=200$の点$0.095$より小さい。一様分布の表を使うなという\cref{prop:10-resid}の結果が、そのまま現れている。数値は式の実装との整合を確かめたもので、定理の根拠ではない。
+
+\begin{summarybox}
+\begin{itemize}[leftmargin=*]
+\item 核型推定量は$B_T+N_T$に分かれる。エルゴード的で核が連続・コンパクト台、$h$固定、$T\to\infty$なら$b_h^*$に概収束し、$\sqrt T$の誤差は正規分布に分布収束する（\cref{thm:10-fixed}）。$B_T$の揺らぎも同じ順位である。
+\item $T\to\infty$のあと$h\to0$で、偏りは（対称な核、$b\in C^2$、$\sigma\in C^1$なら）$h^2\kappa_2c_b$、分散は$\sigma^2\norm K^2/(h\mu)$（\cref{thm:10-bias}）。$h\propto T^{-1/5}$は形式的な釣り合いである。
+\item 有効な標本の大きさは滞在時間である（\cref{prop:10-window}）。障壁では分散が$1/\mu$で増え、来ない区間では推定できない。離散観測では、ドリフトは期間$T$、拡散は点の数$n$で決まる。
+\item $\Delta$固定は非適切な逆問題で、反射壁の区間の上で$\sigma^2$は$n^{-s/(2s+3)}$、$b$は$n^{-(s-1)/(2s+3)}$（引用）。
+\item 線形なモデルが正しいとき、同じデータと新しいデータの対数尤度比の差の極限の平均は$k$（$-2\ell$では$2k$）。誤っていれば$\operatorname{tr}(\mathcal I_1^{-1}V)$に変わる。罰則$2k$は余分な母数を正の確率で選び、$\log T$は選ばない。
+\item 観測がマルコフ連鎖で、真の遷移分布関数が連続なら、それで変換した$U_i$は独立な一様分布。母数を推定すると独立でも一様でもなくなり、普通のKS表は使えない。
+\end{itemize}
+\end{summarybox}
+
+\begin{linkbox}
+母数ベクトルの漸近論は第2章と第3章、識別可能性とプロファイル尤度は第8章、定常分布からの推測は\cref{thm:09-flux}、非適切性と正則化は第12章が正本である。
+\end{linkbox}
+
+訳語：kernel estimator 核型推定量、bandwidth 幅、occupation time 滞在時間（占有時間）、information criterion 情報量規準、goodness of fit 適合度、probability integral transform 確率積分変換、parametric bootstrap パラメトリック・ブートストラップ、ill-posed problem 非適切な問題。
+
+\section{演習}
+
+\begin{enshu}\label{enshu:10-A1}\Nan{A}（目安10分。道具：\cref{prop:10-window}）\quad
+$\sigma=2$（定数）の拡散で、一様な核の窓$\abs{X-x}\le h$にいた時間が合計$25$になった時点で推定を止めた。窓にいた間の増分の和は$-30$だった。$\hat b_h(x)$と、雑音の項$N$の標準偏差を求めよ。$N$の分布は何か。
+\end{enshu}
+\begin{enshu}\label{enshu:10-A2}\Nan{A}（目安10分。道具：\cref{thm:10-bias}）\quad
+$\dd X=-\theta X\,\dd t+\sigma\,\dd W$（$\theta>0$）で、対称な核$K$（$\kappa_2,\norm K^2$をもつ）の$\hat b_h(x)$の偏りと分散の主要項を$\theta,\sigma,x,h,T$で書け。偏りが$0$になる点はどこか。
+\end{enshu}
+\begin{enshu}\label{enshu:10-B1}\Nan{B}（目安20分。道具：\cref{prop:10-eigen}）\quad
+$[0,1]$で反射する$\dd X=\sigma\,\dd W$で、$u=\cos2\pi x$を使って$a$を戻す式を書け。どの点で式が使えないか。
+\end{enshu}
+\begin{enshu}\label{enshu:10-B2}\Nan{B}（目安20分。道具：\cref{thm:10-tic}、\cref{kei:10-select}）\quad
+$\dd X=(\mu-X)\,\dd t+\dd W$（$\mu=1$）に、$\dd X=\theta(-X)\,\dd t+\dd W$を当てはめる。$\mathcal I_1=3/2$、$V=1/2$である。(1) 罰則を$2$（AIC）と$2\operatorname{tr}(\mathcal I_1^{-1}V)$にしたとき、差はいくらか。(2) $\Lambda_T$の極限の分布を述べよ。
+\end{enshu}
+\begin{enshu}\label{enshu:10-B3}\Nan{B}（目安30分。道具：\cref{prop:10-resid}）\quad
+$X_t=\mu t+\sigma W_t$（$\sigma>0$は既知）の推定した残差で、$n=2$とする。$\hat Z_1,\hat Z_2$の同時分布を述べ、$\Prob(\hat U_1>\frac12,\hat U_2>\frac12)$を求めよ。独立な一様分布なら何になるか。
+\end{enshu}
+\begin{enshu}\label{enshu:10-C1}\Nan{C}（目安60分。10点。道具：\cref{thm:02-linear,thm:10-nested}、contiguity（ST1 第II巻の命題17.10））\quad
+\cref{thm:10-nested}の設定で、後ろの母数が$\theta^{(1)}=\eta/\sqrt T$（$\eta\in\R^r$）の列で真の母数が動くとする（前の$k$成分は固定）。(1) $\Lambda_T$の極限分布を求めよ。(2) $r=1$で、AIC型が大きいモデルを選ぶ確率の極限を$\Phi$で書け。
+\end{enshu}
+\begin{enshu}\label{enshu:10-C2}\Nan{C}（目安60分。10点。道具：\cref{prop:10-boot}、正規分布の性質）\quad
+$X_t=\mu t+\sigma W_t$で$\mu,\sigma$とも未知、増分$D_1,\dots,D_n$（$n\ge3$）。(1) 最尤推定量を求めよ。(2) 推定値で標準化した残差$\hat Z_i$の法則が$(\mu,\sigma)$に依存しないことを示せ。(3) 統計量$D$を$(\hat Z_1,\dots,\hat Z_n)$の可測関数とし、疑似データは$(\hat\mu,\hat\sigma)$のモデルから元のデータと独立な乱数で作る。このとき、パラメトリック・ブートストラップの$p$値が、すべての$\alpha\in(0,1)$で$\Prob(p\le\alpha)\le\alpha$をみたすことを示せ。(4) $\sum\hat Z_i$と$\sum\hat Z_i^2$を求め、$\hat U_i$が独立でないことを示せ。
+\end{enshu}
+\begin{enshu}\label{enshu:10-D1}\Nan{D}（数時間以上。道具：\cref{thm:10-fixed,thm:10-bias}、計算機）\quad
+二重井戸で、点ごとの幅$h(x)$をデータから選ぶ方法を1つ作り、固定した幅と比べる実験を設計せよ。既知の部分、未知の部分、達成の判定基準、最初の一手を述べよ。
+\end{enshu}

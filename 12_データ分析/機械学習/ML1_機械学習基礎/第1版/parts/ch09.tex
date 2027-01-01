@@ -1,0 +1,610 @@
+\chapter{SVM とカーネル法}\label{ch:09}
+
+\begin{goalbox}
+\begin{enumerate}
+\item 2つの群を分ける余白（マージン）が最大の直線を手で求め、それが最大であることを2点の間の距離で確かめられる。
+\item ソフトマージンの問題の双対を導き、$\alpha_i=0$、$0<\alpha_i<C$、$\alpha_i=C$の3つの場合と$y_if(x_i)$の関係を、どちら向きに言えるかまで正しく述べられる。
+\item ヒンジ損失と2乗ノルムの罰則の形に書き直し、SVM のスコアが確率でないことを説明できる。
+\item 正定値カーネルの和と積が正定値であること、表現定理、カーネル Ridge とガウス過程回帰の事後平均の一致を、仮定つきで証明できる。
+\item カーネルの幅、尺度、半正定値でない類似度で何が起きるかを例で示せる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad 第4章（ヒンジ損失の母集団の最小点）、第2章（Ridge と双対の形）。第6章と第7章は一部で引くだけである。関数解析は M7 第28章（再生核ヒルベルト空間）の定義と定理を引く。ガウス分布は PR2 第9章。『現代数理統計学の基礎』第2章から第7章の程度の数理統計学と線形代数。
+
+\noindent\textbf{証明なしに使う事実}\quad
+\begin{enumerate}[label=(F\arabic*),leftmargin=*]
+\item 有界閉集合の上の連続関数は最小値をとる（M1 定理1.8）。
+\item 分離定理（M7 定理6.25）：閉凸集合と、交わらないコンパクト凸集合は、連続な線形汎関数で強く分離できる。
+\item 多次元正規分布の存在と性質（PR2 定理9.2、系9.3）、ガウス系の条件付き分布（PR2 定理9.9）、ガウス過程（PR2 定義9.13）。
+\item ヒルベルト空間の射影定理（M7 定理3.10）、再生核ヒルベルト空間（M7 定義28.6）、再生核の一意性（定理28.7）、ムーア・アロンシャインの定理（定理28.11）、最小点の存在（命題28.13）、マーサーの定理（定理28.16）、固有関数による表示（命題28.18）、見本関数の定理（定理28.19）。
+\item 大数の強法則（PR2 定理5.10）。
+\end{enumerate}
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{この章の記号}\label{tab:09-symbols}
+\begin{tabular}{L{40mm}L{112mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$x_i$、$y_i$、$n$ & 説明変数と、$\pm1$で表した群の番号（第4章と同じ）、観測の数 \\
+$p$ & 説明変数（特徴量）の次元 \\
+$w$、$b$、$f(x)=w\cdot x+b$ & 重み（係数）、切片、\emphx{スコア}（判定関数）。予測は$\operatorname{sign}f(x)$ \\
+$\xi_i$、$C$ & スラック変数（余白の破れの量）、破れの費用 \\
+$\alpha_i$、$\mu_i$ & 制約の未定乗数（双対変数）。\cref{sec:09-kkt}の$\mu_j$も乗数である \\
+$K(x,x')$、$\mathsf K$、$\mathsf k(x)$ & \textbf{カーネル}（正定値の関数）、行列$(K(x_i,x_j))$、ベクトル$(K(x_i,x))_i$。第8章の核は重みの関数で、役割が違う \\
+$\mathcal H_K$、$K_x$ & $K$の再生核ヒルベルト空間と、関数$K(\cdot,x)$ \\
+$\lambda$、$c$ & 罰則の強さ、カーネル Ridge の係数。M7 第28章の$\rho$がこの章の$\lambda$ \\
+$h$ & ガウスカーネルの幅（第8章の帯域幅と同じ文字） \\
+$\tau^2$、$\sigma^2$ & ガウス過程の事前分散の大きさと、雑音の分散 \\
+$\eta$ & $\Prob(Y=1\mid X=x)$ \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\section{直線は何本もある}\label{sec:09-why}
+
+この章の最初の問いは、こうである。\textbf{2つの群を分ける直線は何本もある。どれを選ぶと良いのか。直線では分けられないときはどうするか。}
+
+平面に5点ある。$y=+1$の群は$P_1=(2,2)$、$P_2=(3,1)$、$y=-1$の群は$P_3=(1,0)$、$P_4=(0,1)$、$P_5=(0,0)$である。直線$x_1=1.5$は2つの群を分ける。直線$x_1+x_2=2.5$も分ける。どちらも学習データの誤りは$0$なので、誤りの数だけでは選べない。そこで\textbf{直線からいちばん近い点までの距離}が大きい直線を選ぶ。この距離を\emphx{マージン}（margin、余白）という。点がわずかに動いても、判定が変わりにくいからである。
+
+直線を$f(x)=w\cdot x+b=0$と書き、すべての点で$y_if(x_i)\ge1$となるように$(w,b)$の定数倍を合わせる（直線は定数倍で変わらない）。$x_1=1.5$は$f(x)=2x_1-3$で、$y_if(x_i)$は順に$1,3,1,3,3$である。いちばん近い点までの距離は$1/\norm w=1/2$になる。
+
+次に$w=(\frac23,\frac23)$、$b=-\frac53$とする（直線$x_1+x_2=2.5$）。$y_if(x_i)$は$P_1$から順に$1,1,1,1,\frac53$で、どれも$1$以上である。$\norm w=\frac{2\sqrt2}3$なので、距離は$1/\norm w=\frac{3}{2\sqrt2}\approx1.06$で、$x_1=1.5$の2倍より大きい。
+
+これより大きくできないことは、次のように分かる。$p$を$P_1,P_2$を結ぶ線分の上の点、$q$を$P_3,P_4$を結ぶ線分の上の点とする。すべての点で$y_if(x_i)\ge1$なら、凸結合をとって$f(p)\ge1$、$f(q)\le-1$である。引くと$w\cdot(p-q)\ge2$となり、コーシー・シュワルツの不等式から$\norm w\ge2/\norm{p-q}$、つまり距離$1/\norm w$は$\norm{p-q}/2$以下になる。$p=(\frac52,\frac32)$、$q=(1,0)$では$p-q=(\frac32,\frac32)$で$\norm{p-q}/2=\frac{3}{2\sqrt2}$である。上の直線はこの値に達しているので、\textbf{最大}である（\cref{fig:09-margin}）。2つの群の凸包の間の最も近い2点を探す問題が、距離を最大にする問題の裏返しになっている。これが後で出てくる双対である。
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[x=13mm,y=13mm,every node/.style={font=\scriptsize}]
+\draw[-{Stealth},gray] (-0.4,0)--(3.7,0) node[right]{$x_1$};
+\draw[-{Stealth},gray] (0,-0.3)--(0,2.7) node[above]{$x_2$};
+\draw[bkblue,very thick] (-0.1,2.6)--(2.8,-0.3) node[below]{$f=0$};
+\draw[bkblue,dashed] (-0.2,1.2)--(1.3,-0.3) node[below]{$f=-1$};
+\draw[bkblue,dashed] (1.4,2.6)--(3.6,0.4) node[right]{$f=1$};
+\draw[bkred,dotted,very thick] (1.5,-0.3)--(1.5,2.6) node[above]{$x_1=1.5$};
+\draw[bkgreen,thick] (1,0)--(2.5,1.5);
+\fill[bkred] (2,2) circle (2.2pt) node[right]{$P_1$};
+\fill[bkred] (3,1) circle (2.2pt) node[above right]{$P_2$};
+\draw[bkblue,thick,fill=white] (1,0) circle (2.2pt) node[below left]{$P_3=q$};
+\draw[bkblue,thick,fill=white] (0,1) circle (2.2pt) node[above right]{$P_4$};
+\draw[bkblue,thick,fill=white] (0,0) circle (2.2pt) node[below left]{$P_5$};
+\fill[bkgreen] (2.5,1.5) circle (1.8pt) node[above]{$p$};
+\end{tikzpicture}
+\caption{黒丸が$y=+1$、白丸が$y=-1$。実線が最大マージンの直線$x_1+x_2=2.5$、破線が$f=\pm1$、点線が$x_1=1.5$。緑の線分$pq$の長さの半分が最大のマージンである。}\label{fig:09-margin}
+\end{figure}
+
+\section{マージンとハードマージンの問題}\label{sec:09-hard}
+
+まず、点と超平面の距離の式を確かめる。$\R^p$で$w\ne0$のとき$H=\{x:w\cdot x+b=0\}$を\emphx{超平面}という（$p=2$なら直線）。
+
+\begin{hodai}[点と超平面の距離]\label{lem:09-dist}
+$w\ne0$とする。点$x_0$と$H$の距離は$\abs{w\cdot x_0+b}/\norm w$で、$x_0-(w\cdot x_0+b)w/\norm w^2$が最も近い点である。\ \Shoumei
+\end{hodai}
+\begin{proof}
+$x\in H$なら$w\cdot(x_0-x)=w\cdot x_0+b$である。コーシー・シュワルツの不等式から$\abs{w\cdot x_0+b}\le\norm w\,\norm{x_0-x}$、すなわち$\norm{x_0-x}\ge\abs{w\cdot x_0+b}/\norm w$。上に挙げた点は$H$の上にあり（代入して確かめる）、$x_0$からの距離がこの値なので、下限は達成される。
+\end{proof}
+
+$(w,b)$がすべての点で$y_i(w\cdot x_i+b)>0$をみたすとき、$(w,b)$はデータを\emphx{分離する}という。データを分離する超平面があるとき、データは\emphx{線形分離可能}である。分離する$(w,b)$の\emphx{マージン}は、\cref{lem:09-dist}より
+\[
+\gamma(w,b)=\min_i\frac{y_i(w\cdot x_i+b)}{\norm w}
+\]
+である。$(w,b)$を正の定数倍しても超平面も$\gamma$も変わらないので、$\min_iy_i(w\cdot x_i+b)=1$にそろえられ、そのとき$\gamma=1/\norm w$になる。したがって$\gamma$を最大にすることは$\norm w$を最小にすることである。
+
+\begin{teiri}[ハードマージンの解の存在と一意性]\label{thm:09-hard}
+次を仮定する。\textbf{(H1)}$x_i\in\R^p$、$y_i\in\{-1,+1\}$（$i=1,\dots,n$）。\textbf{(H2)}$y_i=+1$の点と$y_i=-1$の点が少なくとも1つずつある。\textbf{(H3)}データは線形分離可能である。このとき
+\begin{equation}\label{eq:09-hard}
+\min_{w,b}\ \tfrac12\norm w^2\quad\text{ただし}\quad y_i(w\cdot x_i+b)\ge1\ \ (i=1,\dots,n)
+\end{equation}
+の解$(w^*,b^*)$があり、\textbf{ただ1つ}である。$w^*\ne0$で、超平面$w^*\cdot x+b^*=0$はマージンが最大の分離超平面で（超平面として一意）、最大のマージンは$1/\norm{w^*}$である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+\textbf{存在}。(H3)の$(w,b)$では$\min_iy_i(w\cdot x_i+b)>0$（有限個の最小値）なので、これで割れば制約をみたす点が得られる。制約をみたす$(w,b)$の集合$F$は閉集合である。$(w_0,b_0)\in F$を1つとると、最小点を探す範囲は$\norm w\le\norm{w_0}$に限れる。この範囲では$b$も有界である。(H2)より$y=+1$の点$x_+$と$y=-1$の点$x_-$があり、制約は$b\ge1-w\cdot x_+\ge1-\norm{w_0}\,\norm{x_+}$と$b\le-1-w\cdot x_-\le-1+\norm{w_0}\,\norm{x_-}$を与える。こうして$F\cap\{\norm w\le\norm{w_0}\}$は有界閉集合で空でないので、(F1)より最小点がある。
+
+\textbf{$w$の一意性と$w^*\ne0$}。$w=0$なら制約は$b\ge1$と$-b\ge1$を同時に要求し（(H2)）、不可能である。2つの解$(w_1,b_1)$、$(w_2,b_2)$があれば、中点も$F$に入る（制約は1次）。$\norm{w_1}=\norm{w_2}=r$で$w_1\ne w_2$なら、中線定理より$\norm{(w_1+w_2)/2}^2=r^2-\norm{w_1-w_2}^2/4<r^2$となり、最小に反する。
+
+\textbf{$b$の一意性}。$w=w^*$を固定すると、制約をみたす$b$の全体は区間$[l,u]$である。$l<u$なら、$b=(l+u)/2$とし$\delta=(u-l)/2>0$とおく。$y_i=+1$では$b\ge l+\delta$と$w^*\cdot x_i+l\ge1$から$y_i(w^*\cdot x_i+b)\ge1+\delta$、$y_i=-1$でも同様に$1+\delta$以上である。すると$(w^*,b)/(1+\delta)$も$F$に入り、そのノルムは$\norm{w^*}/(1+\delta)<\norm{w^*}$（$w^*\ne0$）で、最小に反する。よって$l=u$。
+
+\textbf{最大マージン}。分離する超平面は、向き（$y_i$の符号との一致）をもつ$(w,b)$を$\min_iy_i(w\cdot x_i+b)=1$にそろえて表せる。そのとき$(w,b)\in F$で、$\gamma=1/\norm w\le1/\norm{w^*}$。等号は$\norm w=\norm{w^*}$、すなわち$(w,b)$が\cref{eq:09-hard}の解のときで、一意性より$(w^*,b^*)$である。
+\end{proof}
+
+\noindent\textbf{具体例}。\cref{sec:09-why}の5点は(H1)〜(H3)をみたし、解は$w^*=(\frac23,\frac23)$、$b^*=-\frac53$、最大マージンは$\frac3{2\sqrt2}$である。
+
+\begin{hanrei}[(H2)だけを外す]\label{cex:09-oneclass}
+$y=+1$の点だけがある（(H1)は成り立ち、(H3)も$w=0$、$b=1$で成り立つ）。$w=0$、$b\ge1$がすべて最小点で、$b$は一意でなく、超平面もない。
+\end{hanrei}
+\begin{hanrei}[(H3)だけを外す]\label{cex:09-xor}
+$y=+1$が$(1,0),(0,1)$、$y=-1$が$(0,0),(1,1)$（排他的論理和、XOR とよばれる配置）。(H1)(H2)は成り立つ。制約は順に$w_1+b\ge1$、$w_2+b\ge1$、$b\le-1$、$w_1+w_2+b\le-1$である。はじめの2つの和は$w_1+w_2+2b\ge2$、あとの2つの和は$w_1+w_2+2b\le-2$で、矛盾する。\cref{eq:09-hard}には解がない。
+\end{hanrei}
+
+\section{ソフトマージンの問題}\label{sec:09-soft}
+
+実際のデータは分離できないか、分離できても外れた1点のためにマージンがひどく狭くなる。そこで制約の破れを$\xi_i\ge0$だけ許し、破れの量に費用$C>0$をかける。
+\begin{equation}\label{eq:09-primal}
+\min_{w,b,\xi}\ \frac12\norm w^2+C\sum_{i=1}^n\xi_i\quad\text{ただし}\quad y_i(w\cdot x_i+b)\ge1-\xi_i,\quad\xi_i\ge0 .
+\end{equation}
+これを\emphx{ソフトマージン SVM}（サポートベクターマシン、support vector machine）という。目的は、\textbf{和}の形の費用と、$\frac12$を付けた$w$の2乗で、\textbf{切片$b$には罰則をかけない}。$(w,b)$を固定すれば最良の$\xi_i$は$[1-y_i(w\cdot x_i+b)]_+$（$[t]_+=\max(0,t)$）なので、\cref{eq:09-primal}は次と同じである。
+\begin{equation}\label{eq:09-J}
+\min_{w,b}\ J(w,b)=\frac12\norm w^2+C\sum_{i=1}^n\bigl[1-y_i(w\cdot x_i+b)\bigr]_+ .
+\end{equation}
+
+\begin{meidai}[解の存在と$w$の一意性]\label{prop:09-exist}
+\textbf{(H1)}$x_i\in\R^p$、$y_i\in\{-1,+1\}$、\textbf{(H2)}$C>0$とする。\cref{eq:09-J}の最小点があり、最小点の$w$は1つに決まる。\ \Shoumei
+\end{meidai}
+\begin{proof}
+\textbf{存在}。すべての$y_i$が同じ値$y$なら、$w=0$、$b=y$で$J=0$となるのでこれが最小点である。両方の値があるとき、$J(0,0)=Cn$なので、$S=\{J\le Cn\}$の上だけを調べればよい。$S$では$\norm w^2\le2Cn$である。$y=+1$の点$x_+$では$C[1-w\cdot x_+-b]_+\le Cn$より$b\ge1-n-w\cdot x_+$、$y=-1$の点$x_-$では$b\le n-1-w\cdot x_-$である。$S$は有界閉集合（$J$は連続）で空でないので、(F1)が使える。
+
+\textbf{$w$の一意性}。$(w_1,b_1)$、$(w_2,b_2)$が最小点なら、中点で、$[\,\cdot\,]_+$の凸性と中線定理から
+\[
+J(\text{中点})\le\frac{J(w_1,b_1)+J(w_2,b_2)}2-\frac{\norm{w_1-w_2}^2}{8}
+\]
+となる。左辺は最小値以上なので$w_1=w_2$。
+\end{proof}
+
+\noindent 切片は1つに決まるとは限らない（\cref{ex:09-b}）。
+
+\begin{reidai}[外れた1点があるとき]\label{reidai:09-outlier}
+1次元で、$y=-1$の点が$x=-1$に3個、$y=+1$の点が$x=1$に3個と$x=-0.8$に1個ある。ハードマージンの解と、$C=1$のソフトマージンの解を比べよ。
+\end{reidai}
+\begin{kaitou}{reidai:09-outlier}
+\textbf{ハードマージン}。制約は$w-b\ge1$、$w+b\ge1$、$-0.8w+b\ge1$である。1つめと3つめを足すと$0.2w\ge2$、すなわち$w\ge10$で、$(w,b)=(10,9)$が解になる。マージンは$0.1$しかなく、境界$x=-0.9$は外れた1点のためだけに左へ寄る。
+
+\textbf{ソフトマージン}。$(w,b)=(1,0)$では、外れた点だけが$\xi=1.8$で、$J=\frac12+1.8=2.3$である。最小であることは双対で確かめる。外れた点の乗数を$C=1$、$x=1$の3点の乗数の和を$s$、$x=-1$の3点の和を$t$とする。$\sum\alpha_iy_i=0$は$t=s+1$、$v(\alpha)=t+s-0.8=w=1$は$s=0.4$、$t=1.4$を与える。3点に等分すればどの乗数も$[0,1]$に入る。$x=\pm1$の6点は$y_if_i=1$、外れた点は$\alpha=C$で$y_if_i=-0.8\le1$だから、\cref{thm:09-dual}(iii)の条件（この定理は少し後で証明する）が成り立つ。双対の値も$(1.4+0.4+1)-\frac12=2.3$である。境界は$x=0$、マージンは$1$で、その代わりに1点を誤る。
+\end{kaitou}
+
+\subsection*{凸な目的と1次の制約の最適性の条件}\label{sec:09-kkt}
+
+双対を導く道具を、この章に必要な形で証明しておく。制約が1次なら、追加の仮定（制約想定）なしに、最適性の条件（カルーシュ・キューン・タッカーの条件、\emphx{KKT 条件}）が必要十分になる。
+
+\begin{hodai}[有限個のベクトルの錐]\label{lem:09-cone}
+$a_1,\dots,a_m\in\R^d$とする。$\mathcal C=\{\sum_j\mu_ja_j:\mu_j\ge0\}$は閉凸集合で、$v\notin\mathcal C$なら、すべての$j$で$d_0\cdot a_j\le0$、かつ$d_0\cdot v>0$となる$d_0\in\R^d$がある。\ \Shoumei
+\end{hodai}
+\begin{proof}
+凸であることは定義から分かる。\textbf{閉}。$c\in\mathcal C$の表示$\sum\mu_ja_j$で、$\mu_j>0$の$a_j$が1次従属なら、$\sum\beta_ja_j=0$（ある$\beta_j>0$）となる$\beta$がある（符号を入れ替えればよい）。$t=\min\{\mu_j/\beta_j:\beta_j>0\}$として$\mu-t\beta$に替えると、和は変わらず、非負のままで、正の係数が1つ減る。これを繰り返すと、$\mathcal C$は「1次独立な部分集合$S$の錐」の和集合になる。1次独立な$S$では、写像$\mu\mapsto A_S\mu$は単射で$\norm\mu\le c_S\norm{A_S\mu}$なので、収束する列$A_S\mu_k$の$\mu_k$は有界で、収束する部分列の極限も非負である。よって各錐は閉で、部分集合は有限個だから$\mathcal C$も閉である。\textbf{分離}。(F2)を$A=\mathcal C$、$B=\{v\}$に使うと、$d_0$と$c_1<c_2$で$d_0\cdot c\le c_1$（$c\in\mathcal C$）、$c_2\le d_0\cdot v$となるものがある。$0\in\mathcal C$より$c_1\ge0$で、$d_0\cdot v>0$。$d_0\cdot a_j>0$なら$ta_j\in\mathcal C$（$t\to\infty$）で上界が破れるので、$d_0\cdot a_j\le0$。
+\end{proof}
+
+\begin{teiri}[1次の制約をもつ凸な最小化]\label{thm:09-kkt}
+\textbf{(H1)}$g:\R^d\to\R$は凸で連続微分可能、\textbf{(H2)}制約の集合は$F=\{z:a_j\cdot z\le c_j\ (j=1,\dots,m)\}$、\textbf{(H3)}$z^*\in F$とする。$z^*$が$F$の上の$g$の最小点である必要十分条件は、次をみたす$\mu_j\ge0$があることである。
+\[
+\nabla g(z^*)+\sum_j\mu_ja_j=0,\qquad\mu_j(c_j-a_j\cdot z^*)=0\ \ (j=1,\dots,m).
+\]
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+\textbf{必要}。$I=\{j:a_j\cdot z^*=c_j\}$とする。$-\nabla g(z^*)$が$\{a_j:j\in I\}$の錐に入らないとすると、\cref{lem:09-cone}より$a_j\cdot d_0\le0$（$j\in I$）で$\nabla g(z^*)\cdot d_0<0$となる$d_0$がある。小さい$t>0$で$z^*+td_0\in F$である（$j\in I$は(H2)の1次性から$a_j\cdot(z^*+td_0)\le c_j$、$j\notin I$は余裕がある）。(H1)の微分可能性から$g(z^*+td_0)=g(z^*)+t\nabla g(z^*)\cdot d_0+o(t)<g(z^*)$となり、最小に反する。よって$\mu_j\ge0$（$j\in I$）の表示があり、$j\notin I$では$\mu_j=0$とする。
+\textbf{十分}。$z\in F$なら、(H1)の凸性から$g(z)\ge g(z^*)+\nabla g(z^*)\cdot(z-z^*)=g(z^*)-\sum_j\mu_ja_j\cdot(z-z^*)$。$\mu_j>0$の$j$では$a_j\cdot z^*=c_j\ge a_j\cdot z$なので、右辺の和は$0$以下で、$g(z)\ge g(z^*)$。
+\end{proof}
+
+\noindent\textbf{具体例}。$g(z)=(z-2)^2$、制約$z\le1$。$z^*=1$で$g'(1)=-2$、$\mu=2$が条件をみたす。
+
+\begin{hanrei}[(H2)の1次性だけを外す]\label{cex:09-nonlinear}
+$g(z)=z$、制約$z^2\le0$（凸だが1次でない）。$F=\{0\}$で最小点は$0$だが、$g'(0)+\mu\cdot(2z)|_{z=0}=1\ne0$で、どんな$\mu$でも条件は成り立たない（M1 第4章の例）。
+\end{hanrei}
+\begin{hanrei}[(H1)の凸性だけを外す]\label{cex:09-nonconvex}
+$g(z)=-z^2$、制約$-1\le z\le1$。$z^*=0$は$g'(0)=0$、$\mu=0$で条件をみたすが、最小点ではない（最小値は$z=\pm1$の$-1$）。
+\end{hanrei}
+
+\subsection*{双対問題}
+
+$\mathcal A=\{\alpha\in\R^n:0\le\alpha_i\le C,\ \sum_i\alpha_iy_i=0\}$とおき、$\alpha\in\mathcal A$に対して
+\[
+v(\alpha)=\sum_i\alpha_iy_ix_i,\qquad q(\alpha)=\sum_i\alpha_i-\frac12\norm{v(\alpha)}^2=\sum_i\alpha_i-\frac12\sum_{i,j}\alpha_i\alpha_jy_iy_j\,x_i\cdot x_j
+\]
+とおく。$q$を$\mathcal A$の上で最大にする問題を\emphx{双対問題}、もとの\cref{eq:09-primal}を\emphx{主問題}という。$q$は、2次の項が$-\frac12\norm{v(\alpha)}^2$なので凹である。
+
+\begin{teiri}[SVM の双対]\label{thm:09-dual}
+\textbf{(H1)}$x_i\in\R^p$、$y_i\in\{\pm1\}$、\textbf{(H2)}$C>0$とする。$f_i=w\cdot x_i+b$と書く。
+\begin{enumerate}[label=(\roman*),leftmargin=2.4em]
+\item すべての$(w,b,\xi)$と$\alpha\in\mathcal A$で、$J_P=\frac12\norm w^2+C\sum\xi_i$とおくと
+\begin{equation}\label{eq:09-gap}
+J_P(w,b,\xi)-q(\alpha)=\tfrac12\norm{w-v(\alpha)}^2+\sum_i\alpha_i(y_if_i-1+\xi_i)+\sum_i(C-\alpha_i)\xi_i .
+\end{equation}
+\item 双対には最大点があり、$\max_{\mathcal A}q=\min J_P$（\emphx{強双対}）。
+\item 制約をみたす$(w,b,\xi)$と$\alpha\in\mathcal A$が、ともに最適である必要十分条件は
+\begin{equation}\label{eq:09-kkt}
+w=v(\alpha),\qquad\alpha_i(y_if_i-1+\xi_i)=0,\qquad(C-\alpha_i)\xi_i=0\qquad(\text{すべての}\ i).
+\end{equation}
+\end{enumerate}\Shoumei
+\end{teiri}
+\begin{proof}
+(i) $\sum\alpha_iy_i=0$なので$\sum_i\alpha_iy_if_i=w\cdot v(\alpha)+b\sum\alpha_iy_i=w\cdot v(\alpha)$。右辺を展開すると$\frac12\norm w^2-w\cdot v+\frac12\norm v^2+w\cdot v-\sum\alpha_i+\sum\alpha_i\xi_i+C\sum\xi_i-\sum\alpha_i\xi_i$で、$J_P-\sum\alpha_i+\frac12\norm v^2$に一致する。
+
+(ii) 制約をみたす$(w,b,\xi)$では、$\alpha\in\mathcal A$に対し\cref{eq:09-gap}の3項はどれも$0$以上なので$q(\alpha)\le J_P$（\emphx{弱双対}）。主問題には最小点$(w^*,b^*,\xi^*)$がある（\cref{prop:09-exist}）。変数$z=(w,b,\xi)$で、目的$J_P$は凸で連続微分可能、制約$-y_i(w\cdot x_i+b)-\xi_i\le-1$と$-\xi_i\le0$は1次だから、\cref{thm:09-kkt}が使える。前者の乗数を$\alpha_i$、後者を$\mu_i$とすると、$w,b,\xi_i$の偏微分の式は$w-v(\alpha)=0$、$-\sum\alpha_iy_i=0$、$C-\alpha_i-\mu_i=0$。$\alpha_i,\mu_i\ge0$から$\alpha\in\mathcal A$で、補完の条件$\mu_i\xi^*_i=0$は$(C-\alpha_i)\xi^*_i=0$である。もう一方の補完の条件と合わせて\cref{eq:09-gap}の右辺は$0$になり、$q(\alpha)=J_P(w^*,b^*,\xi^*)$。弱双対から、この$\alpha$は双対の最大点で、値が一致する。
+
+(iii) 両方が最適なら(ii)より$J_P=q$で、\cref{eq:09-gap}の非負の3項がすべて$0$、すなわち\cref{eq:09-kkt}。逆に\cref{eq:09-kkt}なら$J_P=q(\alpha)$で、弱双対から両方とも最適である。
+\end{proof}
+
+\noindent(H2)は主問題の解の存在（\cref{prop:09-exist}）に使った。双対の凹性は$q$の2次の項が$-\frac12\norm{v(\alpha)}^2$であることによる。これが崩れる場合は\cref{sec:09-care}で見る。(H1)(H2)は問題を定めるための条件で、これを外した反例は挙げない。\eqref{eq:09-kkt}の1つ目の式から、重みは\textbf{学習データの1次結合}になる。
+
+\subsection*{3つの場合}
+
+\begin{kei}[支持ベクトルの3分類]\label{cor:09-cases}
+\cref{thm:09-dual}の(H1)(H2)のもとで、$(w,b)$を\cref{eq:09-J}の最小点、$\alpha$を双対の最大点とする。$f_i=w\cdot x_i+b$とすると
+\begin{center}\small
+\begin{tabular}{lll}
+\toprule
+双対変数 & スコアについて言えること & 対偶 \\
+\midrule
+$\alpha_i=0$ & $y_if_i\ge1$ & $y_if_i<1$なら$\alpha_i>0$ \\
+$0<\alpha_i<C$ & $y_if_i=1$ & \\
+$\alpha_i=C$ & $y_if_i\le1$ & $y_if_i>1$なら$\alpha_i<C$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+とくに$y_if_i>1$なら$\alpha_i=0$、$y_if_i<1$なら$\alpha_i=C$である。$y_if_i=1$の点の$\alpha_i$は、$[0,C]$のどの値もとりうる。\ \Shoumei
+\end{kei}
+\begin{proof}
+主の最適解は$\xi_i=[1-y_if_i]_+$なので、\cref{thm:09-dual}(iii)が使える。$\alpha_i=0$なら$(C-0)\xi_i=0$より$\xi_i=0$で$y_if_i\ge1-\xi_i=1$。$0<\alpha_i<C$なら2つの式から$\xi_i=0$、$y_if_i=1$。$\alpha_i=C$なら$y_if_i=1-\xi_i\le1$。残りは対偶である。
+\end{proof}
+
+$\alpha_i>0$の点を\emphx{支持ベクトル}（support vector、サポートベクター）という。$\alpha_i=0$の点は$w=v(\alpha)$に現れない（\cref{fig:09-cases}）。逆向きは成り立たない。$y_if_i=1$で$\alpha_i=0$の点も（\cref{ex:09-alpha}）、$y_if_i=1$で$\alpha_i=C$の点もある（\cref{ex:09-b}）。
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[x=12mm,y=8mm,every node/.style={font=\scriptsize}]
+\draw[bkblue,very thick] (-0.3,0)--(6,0) node[right]{$f=0$};
+\draw[bkblue,dashed] (-0.3,1)--(6,1) node[right]{$f=1$};
+\draw[bkblue,dashed] (-0.3,-1)--(6,-1) node[right]{$f=-1$};
+\fill[bkred] (0.4,1.7) circle (2pt) node[right]{$\alpha=0$};
+\fill[bkred] (1.8,1) circle (2pt) node[above right]{$0\le\alpha\le C$};
+\fill[bkred] (3.6,0.45) circle (2pt) node[right]{$\alpha=C$};
+\fill[bkred] (5.0,-0.55) circle (2pt) node[right]{$\alpha=C$（誤り）};
+\draw[bkblue,thick,fill=white] (0.8,-1.7) circle (2pt) node[right]{$\alpha=0$};
+\draw[bkblue,thick,fill=white] (2.6,-1) circle (2pt) node[above right]{$0\le\alpha\le C$};
+\end{tikzpicture}
+\caption{模式図。黒丸は$y=+1$、白丸は$y=-1$。余白の外側の正しい点は$\alpha=0$、内側や反対側の点は$\alpha=C$、線の上の点はどの値もとりうる（$0<\alpha<C$なら必ず線の上）。}\label{fig:09-cases}
+\end{figure}
+
+\subsection*{切片の求め方}
+
+双対で$\alpha$を求めると$w$は$v(\alpha)$で決まる。$r_i=y_i-w\cdot x_i$（点$i$を$y_if_i=1$に置く$b$の値）とおく。
+
+\begin{meidai}[最適な切片の全体]\label{prop:09-b}
+\cref{thm:09-dual}の(H1)(H2)に加えて、\textbf{(H3)}両方の群の点があるとする。$\alpha$を双対の最大点の1つとし、
+\begin{align*}
+I_{\mathrm{lo}}&=\{i:\alpha_i=0,\ y_i=1\}\cup\{i:\alpha_i=C,\ y_i=-1\},\\
+I_{\mathrm{up}}&=\{i:\alpha_i=0,\ y_i=-1\}\cup\{i:\alpha_i=C,\ y_i=1\}
+\end{align*}
+とする。このとき最適な$b$の全体は、$b\ge r_i$（$i\in I_{\mathrm{lo}}$）、$b\le r_i$（$i\in I_{\mathrm{up}}$）、$b=r_i$（$0<\alpha_i<C$）をみたす$b$の集合で、有界な閉区間である。$0<\alpha_i<C$の点があれば$b$は1つに決まる。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$y_i^2=1$より$y_if_i-1=y_i(b-r_i)$である。$w=v(\alpha)$は最適な$w$（\cref{thm:09-dual}(iii)と\cref{prop:09-exist}）で、$b$が最適なのは、$\xi_i=[1-y_if_i]_+$とした組が\cref{eq:09-kkt}をみたすことと同じである（(iii)）。\cref{cor:09-cases}と同じ計算で、\cref{eq:09-kkt}は「$\alpha_i=0$なら$y_i(b-r_i)\ge0$、$0<\alpha_i<C$なら$b=r_i$、$\alpha_i=C$なら$y_i(b-r_i)\le0$」と同値で、$y_i=\pm1$で場合分けすれば主張の不等式になる。集合は区間の共通部分で閉区間、最適な$b$があるので空でない。有界性は、$0<\alpha_i<C$の点があれば明らかである。そのような点がないとき、$I_{\mathrm{lo}}$が空なら$y=+1$の点はすべて$\alpha_i=C$、$y=-1$の点はすべて$\alpha_i=0$で、$\sum\alpha_iy_i=C\cdot\#\{y=+1\}>0$（(H3)）となり矛盾する。$I_{\mathrm{up}}$も同様なので、両側から有界である。
+\end{proof}
+
+\noindent(H3)だけを外す。$y_i$がすべて$+1$なら、$w=0$、$b\ge1$がすべて最適で、$b$の全体は有界でない。
+
+実際の手順はこうなる。$0<\alpha_i<C$の点があれば、その$r_i$が$b$である（数値計算では誤差をならすために、そうした点すべての平均をとる）。そのような点がなければ、$b$は区間$\bigl[\max_{I_{\mathrm{lo}}}r_i,\ \min_{I_{\mathrm{up}}}r_i\bigr]$のどれでも、学習の目的$J$の値は同じである。中点をとるのは1つの約束で、区間の中のどの$b$を選ぶかによって、新しい点の判定は変わりうる。
+
+\begin{rei}[$b$が決まらない例と、$\alpha=C$で余白の上にある点]\label{ex:09-b}
+$x=-1$（$y=-1$）と$x=1$（$y=+1$）の2点。$\sum\alpha_iy_i=0$より$\alpha_1=\alpha_2=a$、$v=2a$、$q=2a-2a^2$。$C\ge\frac12$なら最大点は$a=\frac12$で$w=1$、$C<\frac12$なら$a=C$で$w=2C$。$C<\frac12$では両点が$\alpha=C$で、\cref{prop:09-b}から$b\in[2C-1,\,1-2C]$と\textbf{区間}になる。$C=\frac14$なら$[-\frac12,\frac12]$。$C=\frac12$では$\alpha=C$だが$y_if_i=1$（$b=0$）で、\cref{cor:09-cases}の等号の場合になる。
+\end{rei}
+
+\begin{rei}[$\alpha$が決まらない例]\label{ex:09-alpha}
+\cref{sec:09-why}の5点で、$C\ge\frac49$とする。$\alpha_5=0$（$y_5f_5=\frac53>1$）で、$w=v(\alpha)=(\frac23,\frac23)$と$\sum\alpha_iy_i=0$を解くと
+\[
+(\alpha_1,\alpha_2,\alpha_3,\alpha_4)=\Bigl(\tfrac49-t,\ t,\ \tfrac29+t,\ \tfrac29-t\Bigr),\qquad t\in[0,\tfrac29].
+\]
+どの$t$でも$q=\frac89-\frac12\cdot\frac89=\frac49=\frac12\norm w^2$で、すべて双対の最大点である。$w$は同じだが$\alpha$は決まらない。$t=0$では$P_2$が$y_2f_2=1$で$\alpha_2=0$である。
+\end{rei}
+
+\subsection*{双対は凸包の間の最も近い2点を探す}
+
+冒頭で使った2点$p$、$q$は、乗数から作れる。\cref{thm:09-hard}の(H1)〜(H3)のもとで、ハードマージンの問題\eqref{eq:09-hard}に\cref{thm:09-kkt}を使うと、解$(w,b)$には$w=\sum\alpha_iy_ix_i$、$\sum\alpha_iy_i=0$、$\alpha_i(y_if_i-1)=0$をみたす$\alpha_i\ge0$がある。両方の群があれば$w\ne0$なので$\alpha\ne0$で、$s=\sum_{y_i=1}\alpha_i=\sum_{y_i=-1}\alpha_i>0$。そこで
+\[
+p=\frac1s\sum_{y_i=1}\alpha_ix_i,\qquad q=\frac1s\sum_{y_i=-1}\alpha_ix_i
+\]
+とおくと、$p$、$q$はそれぞれの群の凸包の点で、$w=s(p-q)$である。$\alpha_i>0$の点は$f(x_i)=y_i$をみたすので$f(p)=1$、$f(q)=-1$、したがって$w\cdot(p-q)=2$。$w$と$p-q$は平行だから$\norm w\,\norm{p-q}=2$、つまり$\norm{p-q}/2=1/\norm w$で、\cref{sec:09-why}の上界$\norm{p-q}/2$が等号になる。凸包のほかの2点$p'$、$q'$でも$1/\norm w\le\norm{p'-q'}/2$だったので、$p$と$q$は2つの凸包の\textbf{最も近い2点}である。\cref{ex:09-alpha}の$t=0$では$p=(2,2)$、$q=(\frac12,\frac12)$になる。
+
+\section{ヒンジ損失との同値とスコアの意味}\label{sec:09-hinge}
+
+\begin{meidai}[SVM は罰則つきのヒンジ損失の最小化]\label{prop:09-hinge}
+$C>0$、$n\ge1$とする。$\lambda=\dfrac1{2nC}$とおくと
+\[
+J(w,b)=Cn\Bigl\{\frac1n\sum_{i=1}^n\bigl[1-y_i(w\cdot x_i+b)\bigr]_++\lambda\norm w^2\Bigr\}
+\]
+で、両者の最小点は一致する。波括弧の中は、損失が\textbf{平均}、罰則に$\frac12$がなく、切片に罰則をかけない形である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$Cn\lambda=\frac12$なので$Cn\{\cdots\}=C\sum[\cdot]_++\frac12\norm w^2$。正の定数$Cn$倍は最小点を変えない。
+\end{proof}
+
+\noindent$[1-yf]_+$は第4章の\emphx{ヒンジ損失}である。SVM は、代理損失にヒンジ損失を選び、係数の2乗和の罰則を加えた経験リスク最小化である。scikit-learn の\texttt{SVC}の\texttt{C}は\cref{eq:09-J}の$C$（和の形）に対応し、\cref{sec:09-sim}で双対の値が一致することを確かめた。
+
+\textbf{スコアは確率ではない}。第4章の\cref{thm:04-min}から、$0<\eta<1$、$\eta\ne\frac12$のとき、ヒンジリスクをすべての可測なスコアの中で最小にする値は$\operatorname{sign}(2\eta-1)$である。母集団で最良のスコアは、$\eta=0.6$でも$\eta=0.99$でも同じ$1$である（\cref{ex:04-hinge}）。有限のデータで関数のクラスと罰則を制限した SVM のスコアはこの値とは限らないが、確率を表すと読む根拠はない。
+
+スコアを確率に変える\emphx{プラットの方法}\cite{platt2000}は、次の確率モデルを\textbf{仮定する}。学習に使っていない$m$件のスコア$s_j$が与えられたとき、$Y_j\in\{0,1\}$は独立で、$\Prob(Y_j=1)=\pi_j=1/(1+e^{As_j+B})$。確率関数は$\pi_j^{y_j}(1-\pi_j)^{1-y_j}$、尤度は$L(A,B)=\prod_j\pi_j^{y_j}(1-\pi_j)^{1-y_j}$で、これを最大にする（第4章のロジスティック回帰をスコア1つに使ったもの。最尤推定値がない場合は\cref{prop:04-sep}を見る）。これは\textbf{形を仮定した近似}であって、SVM から確率が出るわけではない。学習データのスコアをそのまま使うと偏るので、別のデータか交差検証の予測値を使う。出てきた確率は第7章の方法で較正を確かめる。
+
+\section{カーネル：内積を置き換える}\label{sec:09-kernel}
+
+XOR（\cref{cex:09-xor}）は直線では分けられないが、特徴量を$(x_1,x_2,x_1x_2)$に増やせば分けられる。双対と判定には$x$が内積の形でしか現れない（$q$は$x_i\cdot x_j$、$f(x)=\sum\alpha_iy_i\,x_i\cdot x+b$）。そこで内積$x\cdot x'$を、特徴量$\phi(x)$の内積$K(x,x')=\langle\phi(x),\phi(x')\rangle$に置き換えれば、$\phi$を書き下さずに曲がった境界が作れる。これを\emphx{カーネル法}という。では、どんな$K$なら特徴量の内積と読めるのか。
+
+\begin{teigi}[正定値カーネル]\label{def:09-pd}
+集合$X$の上の関数$K:X\times X\to\R$が対称（$K(x,x')=K(x',x)$）で、すべての$m$、$x_1,\dots,x_m\in X$、$c\in\R^m$で$\sum_{i,j}c_ic_jK(x_i,x_j)\ge0$のとき、$K$を\emphx{正定値カーネル}という。これは\textbf{グラム行列}$\mathsf K=(K(x_i,x_j))$が半正定値ということで、「正定値」という名前だが$0$になる$c\ne0$を許す（M7 や PR2 もこの習慣である）。
+\end{teigi}
+
+$K(x,x')=\langle\phi(x),\phi(x')\rangle$の形なら、$\sum c_ic_jK(x_i,x_j)=\norm{\sum c_i\phi(x_i)}^2\ge0$なので正定値である。当てはまらない例は、$K(x,x')=-xx'$（$x=x'=1$で負）。
+
+\begin{teiri}[正定値カーネルの演算]\label{thm:09-ops}
+\textbf{(H1)}$K_1,K_2$は$X$の上の正定値カーネル、\textbf{(H2)}$a,b\ge0$、$g:X\to\R$は任意の関数とする。次も正定値カーネルである。(i)$aK_1+bK_2$、(ii)$K_1K_2$、(iii)$g(x)g(x')K_1(x,x')$。さらに、正定値カーネルの列が各点で収束すれば、極限も正定値カーネルである。\ \Shoumei
+\end{teiri}
+\begin{proof}
+対称性はどれも明らかである。(i)は(H2)より非負の和。(iii)は$c_i$を$c_ig(x_i)$に置き換えた$K_1$の不等式。極限は、有限和の不等式が極限で保たれる。(ii)は\textbf{シューアの積の定理}（半正定値行列の成分ごとの積は半正定値）である。点を固定し、$G_1,G_2$を$K_1,K_2$のグラム行列とする。(H1)より半正定値なので、PR2 定理9.2から$U\sim\Normal(0,G_1)$と$V\sim\Normal(0,G_2)$を独立にとれる。$W_i=U_iV_i$は、正規分布はすべてのモーメントをもつので2乗可積分で、独立性から$\E[W_iW_j]=\E[U_iU_j]\,\E[V_iV_j]=(G_1)_{ij}(G_2)_{ij}$。よって
+\[
+\sum_{i,j}c_ic_j(G_1)_{ij}(G_2)_{ij}=\E\Bigl[\Bigl(\sum_ic_iW_i\Bigr)^2\Bigr]\ge0 .
+\]
+\end{proof}
+
+\noindent(H2)の$a,b\ge0$だけを外すと、$K_1=K_2=xx'$、$a=1$、$b=-2$で$-xx'$になり、正定値でない。(H1)を片方だけ外すと、$K_1=1$、$K_2=-1$で$K_1K_2=-1$となる。
+
+\begin{meidai}[多項式カーネルとガウスカーネル]\label{prop:09-gauss}
+$X=\R^p$とする。(i)$c\ge0$、整数$m\ge1$で$(x\cdot x'+c)^m$（多項式カーネル）は正定値である。(ii)$h>0$で$K_h(x,x')=\exp\bigl(-\norm{x-x'}^2/(2h^2)\bigr)$（\emphx{ガウスカーネル}）は正定値である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(i) $x\cdot x'$は$\phi(x)=x$の内積、定数$c\ge0$は$\phi=\sqrt c$の内積で、\cref{thm:09-ops}(i)(ii)を使う。(ii) $\norm{x-x'}^2=\norm x^2-2x\cdot x'+\norm{x'}^2$から
+\[
+K_h(x,x')=g(x)\,g(x')\,\exp\Bigl(\frac{x\cdot x'}{h^2}\Bigr),\qquad g(x)=e^{-\norm x^2/(2h^2)}.
+\]
+$\exp(x\cdot x'/h^2)=\lim_{M\to\infty}\sum_{m=0}^M(x\cdot x'/h^2)^m/m!$の各部分和は、(i)の$c=0$と定数のカーネルの非負の1次結合なので正定値、極限も正定値（\cref{thm:09-ops}）。(iii)をかけて$K_h$を得る。
+\end{proof}
+
+\noindent$c<0$は外せない。$(x\cdot x'-1)^1$は$x=x'=0$で$-1<0$である。
+
+\begin{reidai}[XOR を2次のカーネルで解く]\label{reidai:09-xor}
+4点$(\pm1,\pm1)$に$y=x_1x_2$を与える。$K(x,x')=(x\cdot x'+1)^2$、$C\ge\frac18$で双対を解け。
+\end{reidai}
+\begin{kaitou}{reidai:09-xor}
+$x_i\cdot x_j$は、同じ点で$2$、反対の点で$-2$、その他で$0$なので、$\mathsf K$は対角が$9$、ほかが$1$、すなわち$\mathsf K=8I+\mathbf1\mathbf1\transp$。対称性から$\alpha_i=a$とする（$\sum y_i=0$なので制約をみたす）。$y\transp\mathsf Ky=8\norm y^2+(\mathbf1\transp y)^2=32$で、$q=4a-16a^2$、最大は$a=\frac18$。実際これが全体の最大点であることは次で分かる。$f(x)=\sum_i\alpha_iy_iK(x_i,x)+b$を計算すると$f(x)=x_1x_2+b$で、$b=0$とすると全点で$y_if_i=1$。\cref{thm:09-dual}(iii)の条件（下の\cref{thm:09-ksvm}のカーネル版）がすべて成り立つので、最適である。$\mathsf K=8I+\mathbf1\mathbf1\transp$の固有値は$12,8,8,8$ですべて正なので、$q$は狭義凹で、双対の最大点はこの1点だけである。$\norm f^2=\alpha\transp(yy\transp\circ\mathsf K)\alpha=\frac12$（$\circ$は成分ごとの積）で、特徴空間のマージンは$\sqrt2$である。
+\end{kaitou}
+
+\noindent\textbf{特徴量を書き下す}。この例の$K$の特徴量は、展開$(x\cdot x'+1)^2=1+2x_1x_1'+2x_2x_2'+x_1^2x_1'^2+2x_1x_2x_1'x_2'+x_2^2x_2'^2$から
+\[
+\phi(x)=(1,\ \sqrt2x_1,\ \sqrt2x_2,\ x_1^2,\ \sqrt2x_1x_2,\ x_2^2)
+\]
+と読める。上の解の重みは$w=\sum\alpha_iy_i\phi(x_i)=(0,0,0,0,1/\sqrt2,0)$で、$w\cdot\phi(x)=x_1x_2$、$\norm w^2=\frac12$になる。6次元の空間の超平面（第5の座標が$0$）が、もとの平面では2本の座標軸という曲がった境界に見える。双対は$4\times4$の行列だけで解け、$\phi$の次元は計算に現れなかった。次数や変数が増えると$\phi$の次元は急に大きくなるが、$\mathsf K$の大きさは観測の数のままである。
+
+\section{再生核ヒルベルト空間と表現定理}\label{sec:09-rkhs}
+
+$\phi$を書かずに、関数そのものを選ぶ対象にする言葉が\emphx{再生核ヒルベルト空間}（RKHS）である。$X$の上の関数のヒルベルト空間$H$で、どの点の値$f\mapsto f(x)$も連続なものをいい、各$x$に$K_x=K(\cdot,x)\in H$があって
+\[
+f(x)=\langle f,K_x\rangle\qquad(f\in H)
+\]
+が成り立つ（M7 定義28.6）。$\abs{f(x)}\le\norm f\,K(x,x)^{1/2}$なので、ノルムが小さければ値も小さい。
+
+点の値の連続性を要求する理由は、データに関数を当てはめるには「$x_i$での値」が意味をもち、罰則のノルムで値が抑えられる必要があるからである。$[0,1]$の連続関数を$L^2$のノルム$\int f^2$で測ると、これが壊れる。$f_m(t)=\max(0,1-m\abs{t-\frac12})$は$f_m(\frac12)=1$のままで$\int f_m^2\to0$となり、$\int f^2$をいくら小さく抑えても、点の値は抑えられない。一方、$f(0)=0$で$f'$が2乗可積分な絶対連続関数に、内積$\langle f,g\rangle=\int_0^1f'g'$を入れると、$K_x(t)=\min(x,t)$の導関数は$t<x$で$1$、$t>x$で$0$なので
+\[
+\langle f,K_x\rangle=\int_0^xf'(t)\,dt=f(x)
+\]
+となる。したがって$\min$はこの空間の再生核で、ノルムは\textbf{傾きの大きさ}を測る。$\lambda\norm f^2$の罰則は、急な傾きを避けることにあたる（M7 例28.8）。どんな正定値カーネル$K$にも、$K$を再生核にもつ RKHS $\mathcal H_K$がただ1つある（ムーア・アロンシャイン、M7 定理28.11）。$K=x\cdot x'$なら$\mathcal H_K=\{x\mapsto w\cdot x\}$、$\norm f=\norm w$で、線形の SVM の$\norm w^2$は$\norm f^2$である。$X$がコンパクト距離空間で$K$が連続なら、台が$X$全体の有限ボレル測度$\mu$を1つ決めると、$K$を核とする$L^2(\mu)$の積分作用素の正の固有値$\lambda_j$と正規直交な固有関数$e_j$（添字つきの$\lambda_j$は固有値で、罰則の強さ$\lambda$とは別）により$K(x,x')=\sum_j\lambda_je_j(x)e_j(x')$と展開できる（マーサーの定理、M7 定理28.16）。このとき$\mathcal H_K$は展開の係数の条件で書ける（M7 命題28.18）。この章ではこれらを証明しない。
+
+$\mathcal H_K$は一般に無限次元なのに、データ$n$個の問題の解は有限個の$K_{x_i}$で書ける。
+
+\begin{teiri}[表現定理]\label{thm:09-rep}
+\textbf{(H1)}$K$は$X$の上の正定値カーネル、$x_1,\dots,x_n\in X$。\textbf{(H2)}$L:\R^n\to(-\infty,\infty]$は任意の関数。\textbf{(H3)}$\Omega:[0,\infty)\to\R$は\textbf{狭義}単調増加。\textbf{(H4)}$f^*\in\mathcal H_K$は
+\[
+J(f)=L\bigl(f(x_1),\dots,f(x_n)\bigr)+\Omega(\norm f)
+\]
+の最小点で、$J(f^*)<\infty$。このとき$f^*\in V=\mathrm{span}\{K_{x_1},\dots,K_{x_n}\}$、すなわち$f^*=\sum_ic_iK_{x_i}$と書ける。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$V$は有限次元なので閉部分空間で、(H1)の$\mathcal H_K$で$f^*=f_V+f_\perp$（$f_V\in V$、$f_\perp\perp V$）と直交分解できる（射影定理、M7 定理3.10）。再生性から$f_\perp(x_i)=\langle f_\perp,K_{x_i}\rangle=0$なので、$f^*(x_i)=f_V(x_i)$で、(H2)の$L$の値は変わらない。三平方の定理から$\norm{f^*}^2=\norm{f_V}^2+\norm{f_\perp}^2$。$f_\perp\ne0$なら$\norm{f_V}<\norm{f^*}$で、(H3)と$L$の値が有限であること（(H4)）から$J(f_V)<J(f^*)$となり、(H4)の最小性に反する。よって$f_\perp=0$。
+\end{proof}
+
+\noindent$\norm f$の代わりに(H3)を「単調非減少」に弱めると、結論は「最小点があれば、$V$の中にも最小点がある」までになる（M7 定理28.12(i)。$J(f_V)\le J(f)$による）。全部の最小点が$V$に入るとは言えない。
+
+\begin{hanrei}[(H3)の狭義性だけを外す]\label{cex:09-flat}
+$X=\R^2$、$K(x,x')=x\cdot x'$、$n=1$、$x_1=(1,0)$。$L(t)=(t-\frac12)^2$、$\Omega(r)=\max(0,r-1)$（非減少）。$J(f_w)=(w_1-\frac12)^2+\max(0,\norm w-1)$は$0$以上で、$w_1=\frac12$、$\norm w\le1$がすべて最小点である。$w=(\frac12,\frac12)$は$V=\{w_2=0\}$に入らない。(H1)(H2)(H4)は成り立つ。
+\end{hanrei}
+
+\noindent\textbf{最小点があるかは別の問題である}。$K(x_1,x_1)=1$、$L(t)=1$（$t\le0$）、$L(t)=t$（$t>0$）、$\Omega(r)=r^2$（狭義単調増加）とする。$t=f(x_1)$を固定すると$\norm f\ge\abs t$で、$t>0$なら$\inf J=t+t^2$、$t\le0$なら$J\ge1$。$\inf J=0$だが達成されない。$L$が下半連続で下に有界、$\Omega$が単調非減少で連続かつ$\infty$に発散し、$J$がどこかで有限なら、最小点がある（M7 命題28.13）。
+
+\begin{teiri}[カーネル SVM]\label{thm:09-ksvm}
+\textbf{(H1)}$K$は$X$の上の正定値カーネル、$x_i\in X$、$y_i\in\{\pm1\}$、\textbf{(H2)}$C>0$。$f\in\mathcal H_K$、$b\in\R$についての
+\[
+\frac12\norm f^2+C\sum_i\bigl[1-y_i(f(x_i)+b)\bigr]_+
+\]
+には最小点があり、$f$は1つに決まる。$\alpha$を
+\[
+q_K(\alpha)=\sum_i\alpha_i-\tfrac12\sum_{i,j}\alpha_i\alpha_jy_iy_jK(x_i,x_j)\qquad(\alpha\in\mathcal A)
+\]
+の最大点とすると$f=\sum_i\alpha_iy_iK_{x_i}$で、\cref{thm:09-dual,cor:09-cases,prop:09-b}は、$x_i\cdot x_j$を$K(x_i,x_j)$に、$w\cdot x_i$を$f(x_i)$に置き換えて成り立つ。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$V=\mathrm{span}\{K_{x_i}\}$とする。\cref{thm:09-rep}の証明の分解を各$b$で使うと、$f$を$f_V$に替えてもヒンジの項は変わらず、$f\notin V$なら$\norm f^2$が真に小さくなる。よって最小化は$V$の上でよい。$V$の正規直交基底$e_1,\dots,e_r$をとり、$z_i=(e_k(x_i))_k\in\R^r$とおく（$V=\{0\}$なら$r=1$、$z_i=0$とすれば、最適な$w=0$が$f=0$に対応し、以下と同じである）。$f=\sum w_ke_k$なら$\norm f=\norm w$、$f(x_i)=w\cdot z_i$で、$z_i\cdot z_j=\sum_k\langle K_{x_i},e_k\rangle\langle K_{x_j},e_k\rangle=\langle K_{x_i},K_{x_j}\rangle=K(x_i,x_j)$。問題は説明変数$z_i$の\cref{eq:09-J}になるので、\cref{prop:09-exist,thm:09-dual}が使え、$w=\sum\alpha_iy_iz_i$は$f=\sum\alpha_iy_iK_{x_i}$を意味する。
+\end{proof}
+
+\noindent$\mathsf K$が特異なら、$f=\sum c_iK_{x_i}$と表す係数$c$は1つに決まらず（$\mathsf Kd=0$なら$\sum d_iK_{x_i}=0$）、$\alpha$も1つに決まらないことがある（\cref{ex:09-alpha}の線形カーネルはその例）。それでも関数$f$は1つである。$\mathsf K$が正則なら$\alpha$も1つに決まる。
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[x=12mm,y=10mm,every node/.style={font=\scriptsize}]
+\draw[bkgray,thick] (-0.5,0)--(4.6,0) node[right]{$V=\mathrm{span}\{K_{x_i}\}$};
+\draw[-{Stealth},bkblue,very thick] (0,0)--(3,0) node[below]{$f_V$（データの値を決める）};
+\draw[-{Stealth},bkred,very thick] (3,0)--(3,1.5) node[midway,right]{$f_\perp$（$f_\perp(x_i)=0$）};
+\draw[-{Stealth},bkgreen,very thick] (0,0)--(3,1.5) node[above]{$f$};
+\draw (2.82,0)--(2.82,0.18)--(3,0.18);
+\end{tikzpicture}
+\caption{直交分解。$f_\perp$は学習データでの値を変えずにノルムだけを増やすので、狭義の罰則があれば捨てる。}\label{fig:09-proj}
+\end{figure}
+
+\section{カーネル Ridge とガウス過程回帰}\label{sec:09-krr}
+
+回帰にも同じ道具が使える。目的は\textbf{和}の2乗誤差と、$\frac12$のない罰則で、切片は置かない。
+\[
+J_\lambda(f)=\sum_{i=1}^n\bigl(y_i-f(x_i)\bigr)^2+\lambda\norm f^2\qquad(f\in\mathcal H_K).
+\]
+
+\begin{teiri}[カーネル Ridge]\label{thm:09-krr}
+\textbf{(H1)}$K$は正定値カーネル、$x_i\in X$、$y\in\R^n$。\textbf{(H2)}$\lambda>0$。$J_\lambda$の最小点はただ1つで、$\hatf(x)=\mathsf k(x)\transp c$、$c=(\mathsf K+\lambda I)^{-1}y$である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+M7 定理28.14（$\rho=\lambda$）である。要点を書く。(H1)より$\mathsf K$は半正定値で、(H2)より$\mathsf K+\lambda I$は可逆。\cref{thm:09-rep}の直交分解から$f\notin V$の値は$f_V$より大きい。$f=\sum d_iK_{x_i}\in V$では$J_\lambda=\norm{y-\mathsf Kd}^2+\lambda d\transp\mathsf Kd$で、$y-\mathsf Kc=\lambda c$を使うと
+\[
+J_\lambda(f)-J_\lambda(\hatf)=\norm{\mathsf K(d-c)}^2+\lambda(d-c)\transp\mathsf K(d-c)\ge\lambda\norm{f-\hatf}^2 .
+\]
+交差項$-2(d-c)\transp\mathsf K(y-\mathsf Kc)+2\lambda(d-c)\transp\mathsf Kc$が消える。右辺は$f\ne\hatf$で正である。
+\end{proof}
+
+\noindent$K(x,x')=x\cdot x'$なら$\mathsf K=XX\transp$で、$\hatf(x_0)=x_0\transp X\transp(XX\transp+\lambda I)^{-1}y$は、\cref{thm:02-dual}の双対の形の Ridge そのものである。(H2)を外すと一意性が壊れる。$K=x\cdot x'$（$\R^2$）、$x_1=(1,0)$、$\lambda=0$では、$w_1=y_1$をみたすどの$w$も最小点である（(H1)は成り立つ）。
+
+\begin{reidai}[$\min$カーネルの2点]\label{reidai:09-krr}
+$K(s,t)=\min(s,t)$（$[0,1]$、M7 例28.8）、$x=(\frac12,1)$、$y=(1,0)$、$\lambda=\frac12$で$\hatf$を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:09-krr}
+$\mathsf K+\lambda I=\begin{pmatrix}1&1/2\\1/2&3/2\end{pmatrix}$（行列式$\frac54$）で$c=(\frac65,-\frac25)$。$\hatf(x)=\frac65\min(x,\frac12)-\frac25x$。$\hatf(\frac12)=\frac25$、$\hatf(1)=\frac15$で、$y-\hatf=\lambda c=(\frac35,-\frac15)$。$x\le\frac12$では傾き$\frac45$、それより右では傾き$-\frac25$の折れ線になる。
+\end{kaitou}
+
+\noindent\textbf{SVM との違い}。$y-\hatf=\lambda c$（\cref{reidai:09-krr}の計算）は一般に成り立ち、残差が$0$でない点の係数$c_i$はすべて$0$でない。2乗損失では、ふつうすべての点が予測の式に残る。ヒンジ損失は$y_if_i>1$の点の乗数を$0$にする（\cref{cor:09-cases}）ので、予測に使う点が減ることがある。どれだけ減るかはデータと$C$による。\cref{sec:09-sim}の実験でも、$0<\alpha<C$と$\alpha=C$の点が残る。
+
+\subsection*{同じ式のベイズ的な読み方}
+
+次の確率モデルを考える。\textbf{事前分布}：$f$は平均$0$、共分散$\tau^2K(s,t)$のガウス過程（PR2 定義9.13）。\textbf{観測}：$Y_i=f(x_i)+\varepsilon_i$、$\varepsilon_i\sim\Normal(0,\sigma^2)$は互いに独立で、$f$とも独立。
+
+\begin{teiri}[事後平均はカーネル Ridge]\label{thm:09-gp}
+\textbf{(H1)}$f$は平均$0$、共分散$\tau^2K$（$\tau^2>0$、$K$は正定値）のガウス過程。\textbf{(H2)}$\varepsilon=(\varepsilon_i)$は$\Normal(0,\sigma^2I)$（$\sigma^2>0$）。\textbf{(H3)}$\varepsilon$は$f$と独立。$Y_i=f(x_i)+\varepsilon_i$、$\lambda=\sigma^2/\tau^2$とおく。このとき$Y=y$を代入した$f(x_*)$の条件付き分布は、正規分布
+\[
+\Normal\Bigl(\mathsf k(x_*)\transp(\mathsf K+\lambda I)^{-1}y,\ \ \tau^2\bigl\{K(x_*,x_*)-\mathsf k(x_*)\transp(\mathsf K+\lambda I)^{-1}\mathsf k(x_*)\bigr\}\Bigr)
+\]
+である。平均は$\lambda=\sigma^2/\tau^2$のカーネル Ridge の値$\hatf(x_*)$に等しい。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(H1)より$(f(x_*),f(x_1),\dots,f(x_n))$はガウスベクトル、(H2)(H3)と PR2 系9.3から、これと$\varepsilon$を並べたものもガウスで、その1次変換$(f(x_*),Y)$もガウスである。平均は$0$、独立性から
+\[
+\Var Y=\tau^2\mathsf K+\sigma^2I,\quad\Cov(f(x_*),Y)=\tau^2\mathsf k(x_*)\transp,\quad\Var f(x_*)=\tau^2K(x_*,x_*).
+\]
+$\sigma^2>0$なので$\Var Y$は正則で、PR2 定理9.9の条件付き分布は平均$\Cov\,(\Var Y)^{-1}Y$、分散$\Var f-\Cov\,(\Var Y)^{-1}\Cov\transp$である。$\tau^2$をくくり出すと$\tau^2\mathsf K+\sigma^2I=\tau^2(\mathsf K+\lambda I)$から主張の式になる。\cref{thm:09-krr}より平均は$\hatf(x_*)$である（M7 定理28.15は$\tau=1$の場合）。
+\end{proof}
+
+\noindent\cref{reidai:09-krr}と同じ$\min$カーネルで$\tau^2=1$、$\sigma^2=\frac12$なら、$x_*=1$の事後平均は$\frac15$、事後分散は$1-\mathsf k\transp(\mathsf K+\lambda I)^{-1}\mathsf k=1-\frac7{10}=\frac3{10}$である（$\mathsf k=(\frac12,1)$）。
+
+\begin{hanrei}[(H3)だけを外す]\label{cex:09-noise}
+$n=1$、$K(x_1,x_1)=1$、$\tau^2=1$、$\sigma^2=4$で$\varepsilon_1=2f(x_1)$とする。$\varepsilon_1\sim\Normal(0,4)$で(H1)(H2)は成り立つが、$f$と独立でない。$Y=3f(x_1)$なので$f(x_1)$の条件付き期待値は$Y/3$で、公式の$Y/(1+4)=Y/5$と違う。
+\end{hanrei}
+
+\subsection*{事後平均は空間に入るが、見本関数は入らない}
+
+事後平均$\hatf$は有限個の$K_{x_i}$の和だから$\mathcal H_K$に入る。一方、事前分布から引いた$f$そのものは、$\mathcal H_K$が無限次元なら確率$1$で入らない。理由は、$\mathcal H_K$の正規直交基底$\sqrt{\lambda_j}e_j$（$\lambda_j>0$が無限個）で展開すると、ガウス過程の係数が独立な標準正規$Z_j$になり、ノルムの2乗$\sum Z_j^2$が発散するからである。
+
+\begin{meidai}[係数の2乗和は発散する]\label{prop:09-series}
+$Z_1,Z_2,\dots$が独立に$\Normal(0,1)$に従うなら、$\sum_jZ_j^2=\infty$（a.s.）である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$Z_j^2$は独立同分布で可積分、$\E Z_j^2=1$。(F5)より$\frac1m\sum_{j\le m}Z_j^2\to1$（a.s.）なので、部分和は$\infty$に発散する。
+\end{proof}
+
+\noindent 展開をもつ過程を実際に扱うには、展開の収束と可測性の条件が要る。M7 定理28.19は次を示す：$X$がコンパクト距離空間、$K$が連続な正定値カーネル、$\mu$が台が$X$全体の有限ボレル測度で、$T_K$（$K$を核とする積分作用素）の正の固有値が無限個あり、$f$が平均$0$、共分散$K$のガウス過程で$(t,\omega)$について可測なら、$f$の道が$\mathcal H_K$に入るのは零事象に含まれる。たとえば$K=\min$では、連続な道をもつ版の$f$はブラウン運動、$\mathcal H_K$は$f(0)=0$で$\int f'^2<\infty$の関数の空間で（M7 例28.8、例28.17）、ブラウン運動の道は確率$1$で入らない。無限次元でなければ話は違う。$K(s,t)=st$なら$f(t)=tZ$で、どの道も$\mathcal H_K$に入る。
+
+\section{使うときの注意}\label{sec:09-care}
+
+\textbf{幅を小さくすると丸暗記する}。ガウスカーネルは、$x_i$が互いに異なれば$h\to0$で$K_h(x_i,x_j)\to\delta_{ij}$になる。
+
+\begin{meidai}[極限の行列が単位行列の場合]\label{prop:09-memo}
+\textbf{(H1)}$\mathsf K=I_n$（$K(x_i,x_j)=\delta_{ij}$）、\textbf{(H2)}両方の群の点があり、\textbf{(H3)}$C\ge2$とする。$\bar y=\frac1n\sum y_i$とすると、$\alpha_i=1-y_i\bar y$、$b=\bar y$が最適である。学習データでは$y_if(x_i)=1$（誤り$0$）、$K(x,x_i)=0$（すべての$i$）の新しい点では$f(x)=\bar y$である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(H2)より$\abs{\bar y}<1$なので$0<\alpha_i<2\le C$（(H3)）。$\sum\alpha_iy_i=\sum(y_i-\bar y)=0$。(H1)より$f(x_j)=\alpha_jy_j+b=y_j-\bar y+\bar y=y_j$で、$y_jf(x_j)=1$。\cref{eq:09-kkt}（カーネル版、$\xi=0$）が成り立つので最適である。
+\end{proof}
+
+\noindent 離れた新しい点の判定は、$\bar y\ne0$なら説明変数によらず多い方の群になり、$\bar y=0$ならどちらとも決まらない。学習の誤りが$0$でも、新しい点については何も学んでいない。カーネル Ridge でも$\mathsf K=I$なら$\hatf(x_i)=y_i/(1+\lambda)$、離れた点では$0$である。(H1)は$h\to0$の極限であり、有限の$h$では$\alpha$がこれに近づく（双対の目的が一様に収束し、極限の最大点は1つだから）。\cref{sec:09-sim}で数値でも見る。
+
+\textbf{尺度をそろえる}。ガウスカーネルは距離で決まるので、第8章の kNN と同じく、変数の単位で結果が変わる。標準化の平均と標準偏差は、学習データ（交差検証では各回の学習分）だけから計算する（\cref{def:06-leak}）。$h$と$C$は交差検証で選ぶが、選んだあとの評価は第6章の入れ子の形にする。
+
+\begin{rei}[単位を変えると判定が入れ替わる]\label{ex:09-scale}
+学習データは$x_A=(3,\ 0.01)$（$y=+1$）と$x_B=(1,\ 0.1)$（$y=-1$）の2点で、第2の変数はメートルで測った長さとする。新しい点$z=(0,0)$を、幅$h>0$のガウスカーネルの SVM で判定する。2点だけなので、$k=K_h(x_A,x_B)<1$とおくと、$\sum\alpha_iy_i=0$より$\alpha_1=\alpha_2=a$で、$q_K=2a-a^2(1-k)$である。$C\ge1/(1-k)$なら最大点は$a=1/(1-k)$、切片は$b=0$（\cref{thm:09-ksvm,prop:09-b}）で、
+\[
+f(z)=a\bigl\{K_h(z,x_A)-K_h(z,x_B)\bigr\}.
+\]
+したがって判定は、$z$に近いほうの点の群になる。距離の2乗は$\norm{z-x_A}^2=9.0001$、$\norm{z-x_B}^2=1.01$なので、予測は$-1$である。第2の変数をセンチメートルにすると（値が100倍になる）、$x_A=(3,1)$、$x_B=(1,10)$で、距離の2乗は$10$と$101$になり、予測は$+1$に変わる（$C$は、両方の単位で$1/(1-k)$以上にとる）。幅$h$をどう選んでも（単位ごとに選び直しても）、判定は近いほうの点の群なので、単位の違いは消えない。標準化した値は単位の取り方によらない。
+\end{rei}
+
+\textbf{計算量}。$\mathsf K$は$n\times n$で、作るのに$O(n^2)$の記憶、カーネル Ridge の解は$O(n^3)$の計算が要る。SVM の予測は支持ベクトルの数に比例する。$n$が非常に大きいときは、そのままでは使えない。
+
+\textbf{半正定値でない類似度を使わない}。行列$\mathsf K$が半正定値でないと、$q_K$が\textbf{凹でなくなることがある}。（常に凹でなくなるわけではない。$\sum c_i=0$の方向だけが効くので、\cref{enshu:09-C3}の例は凹のままである。）2点$y=(1,-1)$、類似度$K=\begin{pmatrix}0&1\\1&0\end{pmatrix}$では$\alpha=(a,a)$で$q_K=2a+a^2$となり、凸である。3点$y=(1,1,-1)$、$C=1$、類似度
+\[
+\mathsf K=\begin{pmatrix}1&4&2\\4&1&1.9\\2&1.9&1\end{pmatrix},\qquad\alpha=(a,b,a+b),\quad q_K=2a+2b+a^2-1.1ab+0.9b^2
+\]
+（定義域は$a,b\ge0$、$a+b\le1$）では、$(a,b)=(1,0)$で値$3$（最大）、$(0,1)$で値$2.9$の\textbf{局所的な最大点}がある（$(0,1)$から定義域に入る向き$(s,-s-t)$（$s,t\ge0$）の方向微分は$-2.9s-3.8t<0$）。坂を登る解法は、出発点によって$(0,1)$で止まりうる。このとき\cref{thm:09-ksvm}の関数の空間も$\norm f$もない。類似度を使うなら、正定値であることを\cref{thm:09-ops}などで確かめる。
+
+\section{数値実験}\label{sec:09-sim}
+
+2つの実験をした。合格の基準と失敗の条件は実行の前に\texttt{verify/sim\_ch09.py}の冒頭に書き、独立な3個のシード（20260901、20260902、20260903）で確かめた。実行環境は Python 3.12.5、NumPy 1.26.4、scikit-learn 1.4.2 である。データは架空である。
+
+\textbf{(E1) 双対を2通りに解く}。2次元の2群各20点（平均$(\pm1,0)$、単位共分散の正規分布）で、線形とガウス（幅$1$）のカーネル、$C=0.5,5$を調べた。scikit-learn の\texttt{SVC}と、2変数ずつを厳密に最大化する自作の座標上昇（制約$\sum\alpha_iy_i=0$のため1変数だけは動かせない）で、12の設定すべてで双対の値の相対差は$10^{-13}$以下、判定関数の差は$2\times10^{-6}$以下、\cref{cor:09-cases}の関係の破れは$10^{-9}$以下、主と双対の値の差は相対$10^{-9}$以下だった。基準（順に$10^{-6},10^{-4},10^{-6},10^{-6}$）をすべて満たした。たとえば1つめのシードの線形、$C=0.5$では$\alpha=0$が24点、$0<\alpha<C$が3点、$\alpha=C$が13点である。
+
+\textbf{(E2) 幅の効果}。$X$は$[-1,1]^2$の一様分布、$\norm X^2<0.5$なら$\Prob(Y=1)=0.9$、それ以外は$0.1$（ベイズリスク$0.1$）。学習$n=100$、$C=10$、テスト4000点、各シードで100回繰り返した。$h=0.02,0.2,0.8,3.2$のテスト誤差は、1つめのシードで$0.391$（標準誤差$0.003$）、$0.208$（$0.003$）、$0.153$（$0.002$）、$0.385$（$0.005$）で、ほかの2つのシードも$0.01$程度の範囲で同じだった。訓練誤差は$h=0.02$でほぼ$0$（$0.0002$以下）、$0.2$で約$0.05$、$0.8$で約$0.12$、$3.2$で約$0.35$である。$h=0.02$と$0.8$の対応のある差は約$0.24$（標準誤差$0.004$以下）で、基準（差が標準誤差の4倍を超える）を満たした。幅が小さいと訓練データを覚え、大きすぎると当てはまらない。$h=3.2$には基準を置かなかった。
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.66\textwidth]{第1版/figs/ch09_sim.pdf}
+\caption{ガウスカーネルの幅と訓練誤差、テスト誤差（3シードの平均。誤差棒は標準誤差の2倍）。点線はベイズリスク。}\label{fig:09-sim}
+\end{figure}
+
+\begin{summarybox}
+\begin{itemize}
+\item 両方の群があって線形分離可能なら、$\frac12\norm w^2$を$y_if(x_i)\ge1$で最小にする$(w,b)$はただ1つで、最大のマージンは$1/\norm w$。
+\item $C>0$のソフトマージンは最小点をもち$w$は一意。$b$と$\alpha$は一意とは限らない。双対は強双対が成り立ち、$\alpha_i=0$なら$y_if_i\ge1$、$0<\alpha_i<C$なら$=1$、$\alpha_i=C$なら$\le1$（逆は余白の上では言えない）。
+\item $\lambda=1/(2nC)$で、平均ヒンジ損失$+\lambda\norm w^2$と同じ。スコアは確率ではない。
+\item 正定値カーネル（半正定値の意味）は和と積で閉じる。ガウスと$c\ge0$の多項式は正定値。
+\item 罰則が$\norm f$の狭義単調増加で、有限な値の最小点があれば、それは有限和$\sum c_iK_{x_i}$。最小点の存在は別の話。
+\item $\lambda>0$のカーネル Ridge は$c=(\mathsf K+\lambda I)^{-1}y$で、雑音が独立な正規分布で$\lambda=\sigma^2/\tau^2$のガウス過程回帰の事後平均と一致する。
+\end{itemize}
+\end{summarybox}
+
+\noindent\textbf{訳語}：サポートベクターマシン（support vector machine）、マージン（margin）、スラック変数（slack variable）、支持ベクトル（support vector）、双対問題（dual problem）、ヒンジ損失（hinge loss）、正定値カーネル（positive definite kernel）、再生核ヒルベルト空間（reproducing kernel Hilbert space）、表現定理（representer theorem）、ガウス過程回帰（Gaussian process regression）。
+
+\begin{linkbox}
+\textbf{この冊}：第4章のヒンジ損失の最小点（\cref{thm:04-min}）、第2章の Ridge の双対の形（\cref{thm:02-dual}）を使った。幅と$C$の選び方は第6章、確率としての評価は第7章。\textbf{ほかの冊}：空間、マーサーの定理、表現定理の一般形は M7 第28章が正本で、そこの$\rho$がこの章の$\lambda$である。分離定理は M7 第6章、ガウス系は PR2 第9章。\textbf{文献}：最大マージンの分類は\cite{boser1992}、ソフトマージンは\cite{cortes1995}、表現定理は\cite{kimeldorf1971,schoelkopf2001}、ガウス過程回帰は\cite{rasmussen2006}、カーネル法全般は\cite{schoelkopf2002,mohri2018}、凸最適化の双対は\cite{boyd2004}、スコアの確率化は\cite{platt2000}の主題である。この章の証明はこれらに依存せず書いた。いずれも書誌を確かめただけで本文は読んでいない。
+\end{linkbox}
+
+\section{演習}\label{sec:09-ex}
+
+\begin{enshu}\label{enshu:09-A1}\Nan{A}\ （道具：\cref{lem:09-dist,thm:09-hard}。目安8分）\par\nobreak
+平面の直線$3x_1+4x_2-12=0$について、(1)点$(0,0)$と点$(4,5)$との距離を求めよ。(2)$y=-1$の点$(0,0)$と$y=+1$の点$(4,5)$の2点だけをデータとするとき、この直線のマージンを求めよ。(3)この2点だけのデータで、マージンが最大の直線と、その値を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:09-A2}\Nan{A}\ （道具：\cref{thm:09-dual}。目安10分）\par\nobreak
+説明変数は1次元。$(x_i,y_i)$が$(3,+1),(1,+1),(-1,-1),(0.5,+1),(-0.5,-1)$の5点で、$C=\frac12$とする。$J(w,b)=\frac12w^2+C\sum_i[1-y_i(wx_i+b)]_+$を考える。$(w,b)=(1,0)$が$J$の最小点であることを、双対の変数$\alpha$を1組作り、KKT 条件（$\xi_i=[1-y_i(wx_i+b)]_+$）を確かめて示せ。主の値と双対の値も計算せよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:09-A3}\Nan{A}\ （道具：\cref{prop:09-hinge,thm:09-krr}。目安10分）\par\nobreak
+(1) $n=200$で、$\frac1n\sum_i[1-y_if(x_i)]_++\lambda\norm w^2$（$\lambda=0.01$、切片に罰則なし）と同じ最小点をもつ$\frac12\norm w^2+C\sum_i[\cdot]_+$の$C$を求めよ。(2) $K(s,t)=\min(s,t)$、$x=(\frac14,\frac34)$、$y=(1,2)$、$\lambda=\frac14$で、$J_\lambda(f)=\sum_i(y_i-f(x_i))^2+\lambda\norm f^2$の最小点$\hatf$と、$\hatf(\frac14),\hatf(\frac34)$を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:09-B1}\Nan{B}\ （道具：\cref{thm:09-hard,thm:09-dual}。目安20分）\par\nobreak
+$y=+1$の点$(0,2),(2,2)$と、$y=-1$の点$(1,0),(1,-1)$がある。$\frac12\norm w^2$を$y_i(w\cdot x_i+b)\ge1$のもとで最小にする$(w,b)$を求め、最適であることを2点の間の距離を使って示せ。さらに、$C=1$のソフトマージンの問題$\min\frac12\norm w^2+C\sum_i[1-y_i(w\cdot x_i+b)]_+$の最小点と、双対問題$\max\sum\alpha_i-\frac12\norm{\sum\alpha_iy_ix_i}^2$（$0\le\alpha_i\le C$、$\sum\alpha_iy_i=0$）の最大点をすべて求め、値が一致することを確かめよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:09-B2}\Nan{B}\ （道具：\cref{thm:09-dual,prop:09-b}。目安25分）\par\nobreak
+1次元の3点$(x,y)=(-1,-1),(1,+1),(1,+1)$で、$J(w,b)=\frac12w^2+C\sum_{i=1}^3[1-y_i(wx_i+b)]_+$（$C>0$）を考える。すべての$C>0$について、$J$の最小点$(w,b)$の全体と、双対問題の最大点$\alpha$の全体を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:09-B3}\Nan{B}\ （道具：\cref{thm:09-ops}。目安20分）\par\nobreak
+(1) $X=(-1,1)$で、$K(x,x')=1/(1-xx')$が正定値カーネルであることを示し、$K(x,x')=\sum_m\phi_m(x)\phi_m(x')$となる$\phi_m$を与えよ。(2) $X=\R$で$K(x,x')=\cos(x-x')$が正定値カーネルであることを示せ。(3) $X=\R$で$K(x,x')=-\abs{x-x'}$は正定値カーネルでないことを示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:09-B4}\Nan{B}\ （道具：\cref{thm:09-rep}、M7 命題28.13、再生性。目安25分）\par\nobreak
+$K$は$X$の上の正定値カーネル、$x_i\in X$、$y_i\in\{\pm1\}$、$\lambda>0$とする。$J(f)=\sum_{i=1}^n\log(1+e^{-y_if(x_i)})+\lambda\norm f^2$（$f\in\mathcal H_K$）について、(1)最小点がただ1つあることを示せ。(2)その形が$\sum c_iK_{x_i}$であり、$c_i=y_i/\{2\lambda(1+e^{y_i\hatf(x_i)})\}$とできることを示せ。(3)$\mathsf K$が正則なら、$\hatf=\sum c_iK_{x_i}$となる$c$はただ1つで、どの$c_i$も$0$でないことを示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:09-B5}\Nan{B}\ （道具：\cref{thm:09-gp}。目安20分）\par\nobreak
+$f$は$[0,1]$の上の平均$0$、共分散$\tau^2\min(s,t)$のガウス過程、$Y=f(\frac12)+\varepsilon$、$\varepsilon\sim\Normal(0,\sigma^2)$は$f$と独立（$\tau^2,\sigma^2>0$）とする。$\lambda=\sigma^2/\tau^2$とする。(1)$Y=y$のときの$f(t)$の条件付き分布（$t\in[0,1]$）を求めよ。(2)事後平均$m(t)$が$K=\min$の$\mathcal H_K$に入ることを示し、$\norm m^2$を求めよ。(3)事前分布の道$f$が確率$1$で$\mathcal H_K$に入らないことは、どの定理の結論か。仮定を述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:09-C1}\Nan{C}\ （道具：\cref{thm:09-kkt}。目安40分）\par\nobreak
+両方の群の点があるとする（$x_i\in\R^p$、$y_i\in\{\pm1\}$、$C>0$）。$\min\frac12\norm w^2+\frac C2\sum_i\xi_i^2$（制約$y_i(w\cdot x_i+b)\ge1-\xi_i$）の双対問題を導き、(1)強双対と最適性の条件、(2)双対の最大点がただ1つであること、(3)$w,b,\xi$がただ1つに決まることを示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:09-C2}\Nan{C}\ （道具：\cref{thm:09-kkt,thm:09-hard}。目安50分）\par\nobreak
+データは線形分離可能で、各群の点が2つ以上あるとする。ハードマージンの問題（$\frac12\norm w^2$を$y_i(w\cdot x_i+b)\ge1$で最小にする）について、(1)$w=\sum\alpha_iy_ix_i$、$\sum\alpha_iy_i=0$、$\alpha_i(y_if(x_i)-1)=0$をみたす$\alpha_i\ge0$があることを示せ。(2)$\alpha_i=0$のとき、点$i$を除いたデータの解は同じ$(w,b)$であることを示せ。(3)1つを除いて学習し、除いた点を予測する\emphx{一つ抜き}の誤りの数は、$\#\{i:\alpha_i>0\}$以下であることを示せ。(4)\cref{sec:09-why}の5点で、$\alpha$の取り方を変えると上界がどう変わるか調べ、一つ抜きの実際の誤りを数えよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:09-C3}\Nan{C}\ （道具：\cref{thm:09-dual}。目安45分）\par\nobreak
+両方の群があり、$C>0$とする。$\mathsf K$は対称行列、$q_K(\alpha)=\sum\alpha_i-\frac12\sum\alpha_i\alpha_jy_iy_jK_{ij}$、$\mathcal A=\{0\le\alpha_i\le C,\ \sum\alpha_iy_i=0\}$とする。(1)$q_K$が$\mathcal A$の上で凹である必要十分条件は、$\sum c_i=0$のすべての$c$で$c\transp\mathsf Kc\ge0$であることを示せ。(2)$x_i\in\R^p$、$K_{ij}=-\norm{x_i-x_j}^2$は正定値でない（点が全部同じ場合を除く）のに、$q_K$が凹であることを示せ。(3)この$K$を使う双対は、どんな線形の SVM の双対と同じか。$f(x)=\sum\alpha_iy_iK(x,x_i)+b'$が$x$の1次式になることも示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:09-C4}\Nan{C}\ （道具：\cref{thm:09-krr}。目安45分）\par\nobreak
+$K$は$X$の上の正定値カーネル、$x_1,\dots,x_n\in X$、$y\in\R^n$、$\lambda>0$とする。切片$b$に罰則をかけないカーネル Ridge $\min_{b\in\R,f\in\mathcal H_K}\sum_i(y_i-b-f(x_i))^2+\lambda\norm f^2$を考える。$M=(\mathsf K+\lambda I)^{-1}$、$\mathbf1=(1,\dots,1)\transp$とおく。(1)最小点$(b,f)$はただ1つで、$b=\mathbf1\transp My/\mathbf1\transp M\mathbf1$、$f=\sum c_iK_{x_i}$、$c=M(y-b\mathbf1)$となり、$\sum c_i=0$であることを示せ。(2)点$x$の予測値$b+f(x)$は$s(x)\transp y$の形で、$s(x)\transp\mathbf1=1$であることを示せ。(3)$\lambda\to\infty$で$b\to\bar y$、各$x$で$f(x)\to0$となることを示せ。(4)切片を置かず、カーネルを$K+\kappa$（$\kappa>0$は定数）に替えたカーネル Ridge の解を$f_\kappa$とする。$\kappa\to\infty$で、各$x$の$f_\kappa(x)$が(1)の$b+f(x)$に収束することを示せ。有限の$\kappa$では、$f_\kappa(x)=\sum_ic_{\kappa,i}\{K(x_i,x)+\kappa\}$の定数の部分$\kappa\sum_ic_{\kappa,i}$が(1)の$b$と一致するのはどんなときか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:09-D1}\Nan{D}\ （目安数時間）\par\nobreak
+プラットの方法の形$\Prob(Y=1\mid s)=1/(1+e^{As+B})$は、SVM のスコア$s=f(X)$についていつ正しいか。正しくないとき、どの程度の誤りになるかを調べよ。
+\end{enshu}

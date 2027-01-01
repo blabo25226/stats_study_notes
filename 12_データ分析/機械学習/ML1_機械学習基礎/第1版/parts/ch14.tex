@@ -1,0 +1,463 @@
+\chapter{補間と二重降下}\label{ch:14}
+
+\begin{goalbox}
+\begin{enumerate}
+\item 母数の数$p$が標本の大きさ$n$を超えるときの最小ノルムの最小二乗解を書き、$0$から始めた勾配降下がこの解に収束する条件を証明できる。
+\item 説明変数が独立な標準正規分布に従う設計で、超過リスクの期待値の式を$p\le n-2$と$p\ge n+2$の両側で導き、$p=n-1,n,n+1$で無限大になることを示せる。
+\item $p>n$の側の曲線の形を、信号対雑音比で分けて調べられる。真の模型を固定する場合と、真の母数の次元も動かす場合を区別できる。
+\item 罰則の重みを最良に選んだ Ridge が最小ノルム解より悪くならないことを、等方な設計で証明できる。
+\item 二重降下が偏り・分散分解と矛盾しないことと、この章の定理が深いニューラルネットについて何も証明していないことを説明できる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad 第1章のリスク（\cref{def:01-risk}）、偏り・分散分解（\cref{thm:01-bv}）、無作為な説明変数での予測誤差（\cref{thm:01-random}）。第2章の Ridge（\cref{prop:02-sol,thm:02-post,thm:02-dual}）。第5章の平滑性と勾配降下（\cref{def:05-smooth,thm:05-gd}）。第6章の交差検証の期待値（\cref{thm:06-cv}）。M1 第9章の特異値分解と擬似逆行列。PR2 第3章の独立性補題。『現代数理統計学の基礎』第2章から第7章の程度の数理統計学と線形代数。
+
+\noindent\textbf{証明なしに使う事実}\quad
+\begin{enumerate}[label=(F\arabic*),leftmargin=*]
+\item $g\sim\Normal_m(0,I_m)$と直交行列$Q$について$Qg$は$g$と同じ分布に従う。階数$\nu$の射影行列$H$（定数）について$\norm{Hg}^2\sim\chisq_\nu$。
+\item $\chisq_\nu$の密度は$x^{\nu/2-1}e^{-x/2}/\{2^{\nu/2}\Gamma(\nu/2)\}$（$x>0$）。
+\item 特異値分解（M1 定理9.2）と、最小二乗の解のうちノルムが最小のものが$X^+y$ただ1つであること（M1 定理9.11）。
+\item 独立性補題（PR2 定理3.14）：独立な$U,V$と非負の可測関数$h$について、$E[h(U,V)\mid U]$は、$U$の値$u$を固定して$E[h(u,V)]$を計算したものになる。PR2 定理3.14は$h(U,V)$が可積分な場合を述べる。可積分とは限らない非負の$h$では、左辺を、有界な$h\wedge N$の条件付き期待値の$N\to\infty$での増加する極限（値は$[0,\infty]$）と定める。$h\wedge N$に定理3.14を使い、右辺の$E[h(u,V)\wedge N]$に単調収束定理を使えば、同じ形が得られる。両辺の期待値をとる等式も、単調収束定理で成り立つ。
+\end{enumerate}
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{この章の記号}\label{tab:14-symbols}
+\begin{tabular}{L{40mm}L{112mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$n$、$p$ & 学習用の標本の大きさと、使う説明変数（係数）の数。切片は入れない \\
+$X$、$y$、$\varepsilon$ & $n\times p$の計画行列（行が$x_i\transp$）、長さ$n$の目的変数と誤差のベクトル \\
+$(x_0,y_0)$、$\varepsilon_0$ & 学習に使わない新しい1点とその誤差 \\
+$\beta$、$\hatbeta$、$\hatbeta_\lambda$ & 真の係数、最小ノルム最小二乗解$X^+y$、Ridge の解（$\hatbeta_0=\hatbeta$） \\
+$r^2=\norm\beta^2$、$\sigma^2$ & 信号の大きさと雑音の分散。$r^2/\sigma^2$を\emphx{信号対雑音比}と呼ぶ \\
+$X^+$、$P=X^+X$ & 擬似逆行列、$X$の行空間（行ベクトルの張る空間）への直交射影 \\
+$d_j$ & $X\transp X$の固有値（$j=1,\dots,p$。$0$も含める）。特異値の2乗 \\
+$D$、$S$、$\beta_S$、$\rho^2$、$\tau^2$ & \cref{sec:14-fixed}だけで使う。全変数の数、使う変数の添字の集合、$\beta$の使う部分、その2乗ノルム、使わない部分の2乗ノルム。第1章の学習用の標本$D_n$は添字を付けて区別する \\
+$\eta$、$\kappa$ & \cref{sec:14-min}の勾配降下の刻み（第4章の確率ではない）と反復の番号$\kappa=0,1,2,\dots$ \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\section{母数がデータより多いのに、予測が悪くならない}\label{sec:14-why}
+
+この章の最初の問いは、こうである。\textbf{母数の数がデータの数を超え、訓練データに完全に合わせたのに、予測が悪くならないことがあるのはなぜか。}
+
+訓練データのすべての点で予測が目的変数に一致することを\emphx{補間}（interpolation）という。統計学の言葉では、残差がすべて$0$の当てはめである。回帰の授業では、これは過学習（当てはめすぎ）の典型とされる。実際、第1章の\cref{ex:01-interp}の式は訓練データを補間するのに、予測はデータを何も使わないのと同じだった。ところが線形回帰で係数の数$p$を増やしていくと、次のことが起きる。$n=40$、雑音の分散$\sigma^2=1$、真の係数の2乗ノルム$r^2=5$とし、真の係数の次元も$p$とする（$p$ごとに別の問題である）。後で証明する式（\cref{thm:14-risk}）で新しい点に対する超過リスク（雑音の分を除いた二乗誤差）の平均を計算すると、次の表になる。
+\begin{center}\small
+\begin{tabular}{lrrrrrrrrr}
+\toprule
+$p$ & $10$ & $20$ & $30$ & $38$ & $42$ & $46$ & $50$ & $82$ & $200$ \\
+\midrule
+超過リスク & $0.34$ & $1.05$ & $3.33$ & $38$ & $40.2$ & $8.65$ & $5.44$ & $3.54$ & $4.25$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+$p$が$n$に近づくとリスクは急に大きくなる。$p$が$n$を超えると、当てはめは常に完全なのに、リスクはもう一度下がる。古典的には、$p$を増やすとリスクは下がってから上がると考える。$p$が$n$を超えるともう一度下がるという、この全体の形を\emphx{二重降下}（double descent）と呼ぶ\cite{belkin2019}。上の表の設定には最初の下がりがなく（$p<n$の側は$p$とともに増える）、見えるのは上がってから下がる部分である（$p$がさらに大きいと、値は$r^2=5$へゆるやかに戻る）。最初の下がりもある例は\cref{sec:14-fixed}の減衰する係数で、超過リスクは$p=0$の$5$から$p=8$の約$0.7$まで下がり、そこから上がって$p=n$の近くで無限大になり、$p\ge n+2$でもう一度下がる。母数の数がデータの数より多いことを\emphx{過剰母数}（overparameterization）という。
+
+先に、何について平均をとるかを決める。学習用の標本$D_n=(X,y)$を1つ固定すると、式$x\mapsto x\transp\hatbeta$のリスクは新しい1点についての平均$E[(y_0-x_0\transp\hatbeta)^2\mid D_n]$である。この章の表と定理は、それをさらに$D_n$について平均した値を扱う。
+
+\section{最小ノルムの最小二乗解}\label{sec:14-min}
+
+$p>n$で$X$の階数が$n$なら、$X\beta=y$をみたす$\beta$は無数にある。どれを選ぶかで予測は変わるので、「補間する」だけでは手法が決まらない。たとえば$n=1$、$p=2$で$x_1=(1,2)\transp$、$y_1=5$なら、$\beta_1+2\beta_2=5$の直線上の点はすべて補間する。$(5,0)$も$(1,2)$も$(-995,500)$も訓練データでは区別できないが、点$x=(2,-1)\transp$の予測は$10$、$0$、$-2490$である。そこで、係数のノルムが最小の解を選ぶ。
+
+\begin{teigi}[最小ノルムの最小二乗解]\label{def:14-min}
+$X\in\R^{n\times p}$、$y\in\R^n$に対し、$\norm{y-X\beta}^2$を最小にする$\beta$のうち$\norm\beta$が最小のものを\emphx{最小ノルムの最小二乗解}という。(F3) より、それは$\hatbeta=X^+y$ただ1つである。
+\end{teigi}
+
+\noindent 当てはまる例は上の直線の$(1,2)$で、紛らわしいが当てはまらない例は$(5,0)$である（補間するがノルムは$5>\sqrt5$）。
+
+\begin{meidai}[最小ノルム解の意味]\label{prop:14-null}
+次を仮定する。(H1) $X\in\R^{n\times p}$の階数は$n$（したがって$p\ge n$）。(H2) $y\in\R^n$。このとき$\hatbeta=X\transp(XX\transp)^{-1}y$で、$X\beta=y$の解の全体は$\{\hatbeta+v:Xv=0\}$である。各解について$\norm{\hatbeta+v}^2=\norm{\hatbeta}^2+\norm v^2$が成り立つ。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$\hatbeta$の式は、(H1) のもとで\cref{thm:02-dual}の後半による。(H2) の$y$に対して$X\hatbeta=y$だから、$X\beta=y$は$X(\beta-\hatbeta)=0$と同じである。$\hatbeta=X\transp c$（$c=(XX\transp)^{-1}y$）なので、$Xv=0$なら$\hatbeta\transp v=c\transp Xv=0$。よって2乗ノルムは和になる。
+\end{proof}
+
+\noindent$Xv=0$をみたす$v$の全体を$X$の\emphx{零空間}という。零空間の方向の係数は、訓練データの予測値$X\beta$をまったく変えないので、データから何も分からない。最小ノルム解は、その成分を$0$にする。逆に、大きな$v$を加えた補間解はいくらでも悪くできる。(H1) を外して$X=(1,1)\transp$（$n=2$、$p=1$）、$y=(0,2)\transp$とすると、$X\beta=y$の解はなく、$XX\transp$は逆をもたない。このとき$X^+y=1$は補間しない最小二乗解である。
+
+次に、この解が勾配降下で自然に現れることを示す。目的関数は、和に$\frac12$を付け、罰則と切片のない
+\[
+f(\beta)=\tfrac12\norm{y-X\beta}^2,\qquad\nabla f(\beta)=-X\transp(y-X\beta)
+\]
+とする。反復は$\beta_{\kappa+1}=\beta_\kappa+\eta X\transp(y-X\beta_\kappa)$である。
+
+\begin{meidai}[勾配降下の行き先]\label{prop:14-gd}
+次を仮定する。(H1) $X\ne0$で、$s_{\max}$をその最大特異値とする。(H2) $\beta_0=0$。(H3) $0<\eta<2/s_{\max}^2$。このとき、どの$y\in\R^n$でも$\beta_\kappa\to X^+y$（$\kappa\to\infty$）。$X$の階数は何でもよい。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(F3) より$X=\sum_{j=1}^qs_ju_jv_j\transp$（$q$は階数、$s_j>0$、$u_j$と$v_j$はそれぞれ正規直交）と書け、$X^+y=\sum_js_j^{-1}(u_j\transp y)v_j$である。更新の量$\eta X\transp(y-X\beta_\kappa)$は$v_1,\dots,v_q$の線形結合なので、(H2) から出発した$\beta_\kappa$もそうである。$\beta_\kappa=\sum_jc_{j,\kappa}v_j$と書き、反復の式に$v_j\transp$を掛けると
+\[
+c_{j,\kappa+1}=(1-\eta s_j^2)c_{j,\kappa}+\eta s_j(u_j\transp y),\qquad c_{j,0}=0.
+\]
+不動点は$u_j\transp y/s_j$で、差をとると$c_{j,\kappa}=\{1-(1-\eta s_j^2)^\kappa\}u_j\transp y/s_j$。(H3) より$0<\eta s_j^2\le\eta s_{\max}^2<2$だから$\abs{1-\eta s_j^2}<1$で、$(1-\eta s_j^2)^\kappa\to0$。
+\end{proof}
+
+\noindent $f$は$L$-平滑（\cref{def:05-smooth}）で$L=s_{\max}^2$だから、(H3) は第5章の刻み$1/L$を含み、その2倍未満まで許す。\cref{thm:05-gd}は関数の値の収束を述べるもので、どの最小点に近づくかは言わない。ここでは特異値の方向ごとに反復が解けるので、行き先まで分かる。
+
+\noindent\textbf{具体例と反例}。$X=(1,2)$、$y=5$、$\eta=0.1$（$s_{\max}^2=5$なので$\eta<0.4$）なら$\beta_\kappa=(1-0.5^\kappa)(1,2)\transp$で、$(1,2)$に近づく。(H2) だけを外して$\beta_0=(2,-1)\transp$（零空間の方向）とすると、この成分は更新で変わらず、行き先は$(3,1)\transp$になる。補間はするが最小ノルムではない（\cref{fig:14-geom}）。(H3) だけを外して$\eta=2/s_{\max}^2=0.4$にすると、$\beta_1=(2,4)\transp$、$\beta_2=0$を繰り返して収束しない。(H1) は、$X=0$では$s_{\max}=0$となり (H3) の上限が意味をもたないために置いた（この場合はすべての$\beta_\kappa=0=X^+y$で、結論は成り立つ）。
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[scale=0.95,>=Stealth]
+\draw[->] (-1,0)--(5.8,0) node[right]{$\beta_1$};
+\draw[->] (0,-1.4)--(0,3.2) node[above]{$\beta_2$};
+\draw[very thick,bkblue] (-0.8,2.9)--(5.6,-0.3);
+\node[bkblue,right] at (4.3,0.75) {$\beta_1+2\beta_2=5$（補間解の全体）};
+\draw[dashed,gray] (-0.8,0.4)--(2.6,-1.3);
+\node[gray,right] at (2.6,-1.15) {零空間の方向};
+\draw[thick,bkgreen,->] (0,0)--(0.5,1);
+\draw[thick,bkgreen,->] (0.5,1)--(0.75,1.5);
+\draw[thick,bkgreen,->] (0.75,1.5)--(1,2);
+\fill[bkgreen] (1,2) circle(2pt) node[above right]{$(1,2)$：$\beta_0=0$から};
+\draw[thick,bkred,->] (2,-1)--(2.5,0);
+\draw[thick,bkred,->] (2.5,0)--(3,1);
+\fill[bkred] (2,-1) circle(2pt) node[below]{$(2,-1)$};
+\fill[bkred] (3,1) circle(2pt) node[above right]{$(3,1)$};
+\end{tikzpicture}
+\caption{$X=(1,2)$、$y=5$の勾配降下。どこから始めても、進む向きは行ベクトル$(1,2)$の向きだけである。原点から始めると、補間解の直線のうち原点に最も近い点に着く。}\label{fig:14-geom}
+\end{figure}
+
+\section{超過リスクの式}\label{sec:14-risk}
+
+\subsection*{模型}
+
+最小ノルム解の良し悪しは、データの出方を決めないと論じられない。式が最後まで計算できる次の模型を使う。以後「模型 (M)」と呼ぶ。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $x_0,x_1,\dots,x_n$は独立で、それぞれ$\Normal_p(0,I_p)$に従う。共分散が単位行列であることを\emphx{等方}という。
+\item $\varepsilon_0,\dots,\varepsilon_n$は独立同分布で、平均$0$、分散$\sigma^2\ge0$。すべての$x_i$と独立である。
+\item $\beta\in\R^p$は、データによらない定数のベクトルで、$\norm\beta=r$。
+\end{enumerate}
+観測は$y_i=x_i\transp\beta+\varepsilon_i$である。$\hatbeta=X^+y$とする。$(x_0,\varepsilon_0)$は$D_n$と独立で$E[x_0x_0\transp]=I$だから、$D_n$を固定した条件付きリスクは
+\begin{equation}\label{eq:14-cond}
+E\bigl[(y_0-x_0\transp\hatbeta)^2\mid D_n\bigr]=\sigma^2+\norm{\hatbeta-\beta}^2
+\end{equation}
+になる。右辺の第2項が超過リスクである。
+
+\subsection*{2つの補題}
+
+必要な事実は2つある。雑音がどれだけ増幅されるかを決める$(X\transp X)^{-1}$などの跡の期待値と、行空間がどちらを向くかである。
+
+\begin{hodai}[正規乱数の行列の逆]\label{lem:14-trace}
+次を仮定する。(H1) $G$は$m\times k$行列で、成分は独立な$\Normal(0,1)$。(H2) $1\le k\le m$。このとき$G$の階数は確率$1$で$k$で、次が成り立つ。\ \Shoumei
+\[
+E\operatorname{tr}\bigl\{(G\transp G)^{-1}\bigr\}=\begin{cases}\dfrac{k}{m-k-1}&(m\ge k+2),\\[1mm]\infty&(m=k,\ k+1).\end{cases}
+\]
+\end{hodai}
+\begin{proof}
+\textbf{階数}。$G$の列を$g_1,\dots,g_k$とする。$g_1,\dots,g_{j-1}$を固定すると、その張る空間は$j-1<m$次元以下の部分空間で（(H2)）、独立な正規ベクトル$g_j$は密度をもつので、そこに入る確率は$0$である（(H1)、(F4)）。
+
+\textbf{対角成分}。$G_{-j}$を第$j$列を除いた行列、$H$を$G_{-j}$の列の張る空間への射影（$k=1$なら$H=0$）とする。$a$を$(G\transp G)^{-1}$の第$j$列とすると$G\transp Ga=e_j$、つまりベクトル$Ga$は$g_j$との内積が$1$で、ほかの列と直交する。$Ga=a_jg_j+(\text{ほかの列の線形結合})$の両辺に$I-H$を掛けると、左辺は$Ga$のまま、右辺は$a_j(I-H)g_j$になる。これと$g_j$の内積をとって$1=a_j\norm{(I-H)g_j}^2$。よって
+\[
+\bigl[(G\transp G)^{-1}\bigr]_{jj}=\frac1{\norm{(I-H)g_j}^2}.
+\]
+
+\textbf{期待値}。$G_{-j}$を固定すると$I-H$は階数$m-k+1$の定数の射影で、$g_j$は$G_{-j}$と独立だから、(F1) より分母は$\chisq_\nu$（$\nu=m-k+1$）に従う。この分布は固定した値によらないので、(F4) より分母の分布は無条件でも$\chisq_\nu$である。(F2) より
+\[
+E\Bigl[\frac1{\chisq_\nu}\Bigr]=\frac{\int_0^\infty x^{\nu/2-2}e^{-x/2}\,\dd x}{2^{\nu/2}\Gamma(\nu/2)}.
+\]
+積分は$\nu\le2$では$x=0$の近くで発散し、$\nu\ge3$では$2^{\nu/2-1}\Gamma(\nu/2-1)$なので、値は$\Gamma(\nu/2-1)/\{2\Gamma(\nu/2)\}=1/(\nu-2)$である。$j=1,\dots,k$について加える（どの項も非負）。
+\end{proof}
+
+\noindent$m\ge k+2$の場合の値は、\cref{thm:01-random}の証明で得たものと同じである。ここで足したのは、$m=k$（$\nu=1$）と$m=k+1$（$\nu=2$）で期待値が無限大になることである。
+
+\begin{hodai}[行空間の向き]\label{lem:14-proj}
+(H1) $X$は$n\times p$行列で、成分は独立な$\Normal(0,1)$。このとき$E[X^+X]=\{\min(n,p)/p\}\,I_p$。\ \Shoumei
+\end{hodai}
+\begin{proof}
+$P(X)=X^+X$は行空間への直交射影である。直交行列$Q$を右から掛けると、各行は$x_i\transp Q$になり、(F1) より$XQ$は$X$と同じ分布に従う。一方、$XQ$の行空間は$X$の行空間を$Q\transp$で回したものだから$P(XQ)=Q\transp P(X)Q$。射影の成分の絶対値は$1$以下なので期待値$M=E[P(X)]$があり、$M=Q\transp MQ$がすべての直交行列$Q$で成り立つ。$Q$として第$i$座標の符号だけを変える行列をとると$M_{ij}=-M_{ij}$（$j\ne i$）、座標$i,j$を入れ替える行列をとると$M_{ii}=M_{jj}$。よって$M=cI$である。(H1) と\cref{lem:14-trace}（$X$か$X\transp$に使う）から階数は確率$1$で$\min(n,p)$なので、$\operatorname{tr}P(X)=\min(n,p)$。両辺の跡の期待値をとって$cp=\min(n,p)$。
+\end{proof}
+
+\subsection*{定理}
+
+\begin{teiri}[等方な正規の設計での超過リスク]\label{thm:14-risk}
+模型 (M) の (H1) から (H3) を仮定する。$n,p\ge1$で、$\hatbeta=X^+y$とする。
+\begin{enumerate}[label=(\alph*)]
+\item $p\le n-2$なら$\displaystyle E\norm{\hatbeta-\beta}^2=\sigma^2\frac{p}{n-p-1}$。
+\item $p\ge n+2$なら$\displaystyle E\norm{\hatbeta-\beta}^2=r^2\Bigl(1-\frac np\Bigr)+\sigma^2\frac{n}{p-n-1}$。
+\item $p\in\{n-1,n,n+1\}$で$\sigma^2>0$なら、$E\norm{\hatbeta-\beta}^2=\infty$。
+\end{enumerate}
+期待値は学習用の標本$D_n$についてとる。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$y=X\beta+\varepsilon$より$\hatbeta-\beta=-(I-P)\beta+X^+\varepsilon$（$P=X^+X$）。(H1) と\cref{lem:14-trace}より$X$は確率$1$で階数$\min(n,p)$をもつ。$p\le n$なら$P=I$で第1項は$0$、$p>n$なら$X^+=X\transp(XX\transp)^{-1}$なので$X^+\varepsilon$は行空間にある。どちらの場合も2つの項は直交し、
+\begin{equation}\label{eq:14-split}
+\norm{\hatbeta-\beta}^2=\norm{(I-P)\beta}^2+\norm{X^+\varepsilon}^2.
+\end{equation}
+\textbf{第1項}。$I-P$は射影なので$\norm{(I-P)\beta}^2=\beta\transp(I-P)\beta$。(H3) より$\beta$は定数だから、\cref{lem:14-proj}より期待値は$r^2\{1-\min(n,p)/p\}$。
+
+\textbf{第2項}。(H2) より$\varepsilon$は$X$と独立で、平均$0$、共分散$\sigma^2I$だから、(F4) より$E[\norm{X^+\varepsilon}^2\mid X]=\sigma^2\operatorname{tr}\{X^+(X^+)\transp\}$。$p\le n$では$X^+(X^+)\transp=(X\transp X)^{-1}$、$p>n$では$X\transp(XX\transp)^{-2}X$で、跡の中を回して$\operatorname{tr}\{(XX\transp)^{-1}\}$になる。前者は\cref{lem:14-trace}を$(m,k)=(n,p)$、後者は$(m,k)=(p,n)$（$G=X\transp$）として使う。$\sigma^2>0$で跡の期待値が無限大なら、非負の第2項の期待値も無限大である。
+\end{proof}
+
+\noindent 新しい点の予測の二乗誤差$E(y_0-x_0\transp\hatbeta)^2$は、\cref{eq:14-cond}より、この値に$\sigma^2$を足したものである。\cref{eq:14-split}の2つの項には意味がある。第1項は、行空間の外にある$\beta$の成分で、データが何も教えてくれないので$0$と推定した分である。第2項は、雑音が$X^+$を通って係数に入る分である。\textbf{交差の項は、2つのベクトルが直交するので、平均をとる前から$0$である。}第1項の$r^2(1-n/p)$は、行空間が一様な向きをもつので、$\beta$の2乗ノルムのうち平均して$n/p$の割合しか行空間に入らないことを表す。
+
+(c) は$\sigma^2>0$が要る。$\sigma^2=0$なら\cref{eq:14-split}の第2項がなく、$p=n-1,n$では$0$、$p=n+1$では$r^2/(n+1)$で有限である。また$n$が小さくて$p\le n-2$をみたす$p\ge1$がないときは、(a) は空である。
+
+\noindent\textbf{具体例}。$n=1$、$p=3$なら$x=x_1$は3次元の正規ベクトル、$\hatbeta=xy/\norm x^2$で、(b) は$E\norm{\hatbeta-\beta}^2=\frac23r^2+\sigma^2$を与える。$\norm x^2\sim\chisq_3$だから雑音の項は$\sigma^2E[1/\chisq_3]=\sigma^2$で、直接の計算とも合う。
+
+\noindent\textbf{仮定を1つずつ外す}。どの例でも、書いた仮定のほかはすべて成り立つ。
+
+\begin{hanrei}[(H1) の正規性だけを外す]\label{cex:14-gauss}
+$n=1$、$p=3$とし、$x_0,x_1$を独立に、$J$が$\{1,2,3\}$の一様分布に従うときの$\sqrt3\,e_J$とする。$E[xx\transp]=I$なので等方である。$\hatbeta=x_1y_1/\norm{x_1}^2=e_J(\beta_J+\varepsilon_1/\sqrt3)$から、$\hatbeta-\beta$は第$J$成分が$\varepsilon_1/\sqrt3$、ほかの成分が$-\beta_k$になる。よって$E\norm{\hatbeta-\beta}^2=\frac23r^2+\sigma^2/3$で、雑音の項が (b) の$\sigma^2$と違う（$\sigma^2>0$）。
+\end{hanrei}
+
+\begin{hanrei}[(H1) の等方性だけを外す]\label{cex:14-iso}
+$x_i$を$\Normal_p(0,4I)$にする。$x_i=2g_i$（$g_i$は標準正規）、$y_i=g_i\transp(2\beta)+\varepsilon_i$なので、$2\hatbeta$は、係数$2\beta$の標準の場合の最小ノルム解である。$p\ge n+2$なら、\cref{thm:14-risk}(b)を係数$2\beta$に使って$4$で割ると$E\norm{\hatbeta-\beta}^2=r^2(1-n/p)+\sigma^2n/\{4(p-n-1)\}$になる。$\sigma>0$なら (b) の式と違う。予測の超過リスク$E[(x_0\transp(\hatbeta-\beta))^2]$はこの$4$倍の$4r^2(1-n/p)+\sigma^2n/(p-n-1)$で、$r>0$なら$\sigma=0$でも (b) の式と違う。
+\end{hanrei}
+
+\begin{hanrei}[(H2) の独立性だけを外す]\label{cex:14-noise}
+$\norm\gamma=\sigma>0$のベクトル$\gamma$をとり、$\varepsilon_i=x_i\transp\gamma$とする。$\varepsilon_i$は独立同分布で平均$0$、分散$\sigma^2$だが、$x_i$と独立でない。$y_i=x_i\transp(\beta+\gamma)$で、$p\le n$なら$\hatbeta=\beta+\gamma$となり$\norm{\hatbeta-\beta}^2=\sigma^2$。$n=10$、$p=1$では (a) の$\sigma^2/8$と違う。
+\end{hanrei}
+
+\begin{hanrei}[(H3) だけを外す]\label{cex:14-beta}
+$p\ge n+2$で、$X$を見てから、$\beta=rv$（$v$は$Xv=0$をみたす単位ベクトル）と決める。$P\beta=0$なので\cref{eq:14-split}の第1項は$r^2$になり、(b) の$r^2(1-n/p)$より大きい（$r>0$）。
+\end{hanrei}
+
+\section{曲線の形}\label{sec:14-shape}
+
+\cref{thm:14-risk}を$p$の関数とみる。この節では、$p$を増やすと\textbf{真の係数の次元も$p$になり}、$r^2=\norm\beta^2$を一定に保つ設定を考える（\textbf{設定A}）。$p$ごとに別の問題を比べていることに注意する。
+
+$p\le n-2$の側$\sigma^2p/(n-p-1)$は、$\sigma^2>0$なら$p$について増える。$p\ge n+2$の側は次のようになる。
+
+\begin{meidai}[$p>n$の側の形]\label{prop:14-shape}
+次を仮定する。(H1) 模型 (M) で、$p\ge n+2$。(H2) $\sigma>0$、$r\ge0$。$h(p)=r^2(1-n/p)+\sigma^2n/(p-n-1)$を実数$p>n+1$の関数とする。
+\begin{enumerate}[label=(\alph*)]
+\item $r\le\sigma$（信号対雑音比が$1$以下）なら、$h$は$p>n+1$全体で狭義に減り、内側の最小はない。
+\item $r>\sigma$なら、$h$は$p^*=r(n+1)/(r-\sigma)$で最小になり、その左で減り、右で増える。$s=\sigma/r$とおくと最小値は$r^2(1+2ns-ns^2)/(n+1)$である。
+\item どちらの場合も$h(p)\to r^2$（$p\to\infty$）。$r\le\sigma$なら常に$h(p)>r^2$で、上から近づく。$r>\sigma$なら$p>r^2(n+1)/(r^2-\sigma^2)$で$h(p)<r^2$となり、下から近づく。
+\end{enumerate}
+\ \Shoumei
+\end{meidai}
+\begin{proof}
+(H1) より$h(p)$は整数の$p\ge n+2$で超過リスクに等しい。微分すると
+\[
+h'(p)=n\Bigl\{\frac{r^2}{p^2}-\frac{\sigma^2}{(p-n-1)^2}\Bigr\}
+\]
+で、$p>n+1>0$と (H2) より、符号は$r(p-n-1)-\sigma p=(r-\sigma)p-r(n+1)$の符号と同じである。$r\le\sigma$なら常に負。$r>\sigma$なら$p^*$の左で負、右で正。$p=p^*$では$1-n/p^*=(1+ns)/(n+1)$、$p^*-n-1=(n+1)s/(1-s)$なので、代入して
+\[
+h(p^*)=\frac{r^2}{n+1}\Bigl\{1+ns+\frac{ns^2(1-s)}{s}\Bigr\}=\frac{r^2}{n+1}(1+2ns-ns^2).
+\]
+(c) は
+\[
+h(p)-r^2=\frac{n\{(\sigma^2-r^2)p+r^2(n+1)\}}{p(p-n-1)}
+\]
+の分子の符号から分かる。
+\end{proof}
+
+\noindent 整数の$p$での最小は、$n+2$以上の整数のうち$p^*$をはさむ2つのどちらか（$p^*<n+2$なら$n+2$）である。$n=40$、$r^2=5$、$\sigma^2=1$では$p^*=41\sqrt5/(\sqrt5-1)\approx74.2$、最小値は約$3.51$で、$p=74$の値$3.509$がほぼそれである。(H2) の$\sigma>0$を外すと$h(p)=r^2(1-n/p)$は増える一方で、(b) は成り立たない。
+
+\noindent\textbf{$p>n$の側が$p<n$の側に勝つとは限らない}。設定Aで$r>\sigma$、$n\ge3$なら、$p>n+1$側のどの値も$p=1$の値$\sigma^2/(n-2)$以上である。実際、(b) の最小値は$r^2(1+ns)/(n+1)$以上で、$r^2s^2=\sigma^2$だから、示すのは$(1+ns)(n-2)\ge s^2(n+1)$である。左辺は$0<s<1$のとき$s(n-2)+ns(n-2)=s(n-2)(n+1)$以上で、右辺は$s(n+1)$以下だから成り立つ。一方、信号が非常に弱く$r^2<\sigma^2/(n-2)$なら、(c) より十分大きな$p$の値は$p=1$の値を下回る。どちらもありうる。
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.78\textwidth,height=52mm,xmode=log,xmin=1,xmax=600,ymin=0,ymax=12,
+  xlabel={$p$（対数目盛り）},ylabel={超過リスク},legend style={font=\small,draw=none,at={(0.02,0.98)},anchor=north west}]
+\addplot[bkblue,thick,domain=1:36,samples=200]{x/(39-x)};
+\addlegendentry{$p<n$の側（$r^2$によらない）}
+\addplot[bkred,thick,domain=44.4:600,samples=600]{5*(1-40/x)+40/(x-41)};
+\addlegendentry{$p>n$の側、$r^2=5$}
+\addplot[bkgreen,thick,dashed,domain=44.4:600,samples=600]{0.5*(1-40/x)+40/(x-41)};
+\addlegendentry{$p>n$の側、$r^2=0.5$}
+\draw[gray,dotted] (axis cs:40,0)--(axis cs:40,12);
+\node[font=\small,gray] at (axis cs:75,11) {$p=n$};
+\end{axis}
+\end{tikzpicture}
+\caption{設定Aの超過リスク（$n=40$、$\sigma^2=1$、\cref{thm:14-risk}の式）。$r^2=5$では$p\approx74$に内側の最小があり、$r^2=0.5$では単調に減って上から$0.5$に近づく。}\label{fig:14-shape}
+\end{figure}
+
+\subsection*{山ができる理由}
+
+$p$が$n$に近いと、$X$の最小の特異値が$0$に近づくことが多い。雑音の項は$\sigma^2\sum_j1/s_j^2$（$s_j$は特異値）なので、1つでも小さい$s_j$があると大きくなる。$n=p=1$がいちばん簡単な例で、$\hatbeta=y/x=\beta+\varepsilon/x$、$E[\varepsilon^2/x^2]=\sigma^2E[1/\chisq_1]=\infty$である。$x$が$0$の近くに落ちると、雑音が大きく引き伸ばされる。$n=40$の乱数実験で最小の特異値の中央値は、$p=10,39,40,41,200$でそれぞれ約$3.6$、$0.19$、$0.09$、$0.18$、$8.1$だった。$p$が$n$から離れると、行列は細長くなり、最小の特異値は$0$から遠くなる。\cref{thm:14-risk}(c)の「期待値が無限大」は、各データで誤差が無限大という意味ではない。非常に大きな誤差が、平均を発散させる頻度で出るという意味である。
+
+\section{真の模型を固定して、使う変数を増やす}\label{sec:14-fixed}
+
+実際に知りたいのは、同じデータの仕組みに対して、模型に入れる変数を増やすとどうなるかである。そこで$D$個の変数をもつ真の模型を固定し、そのうち$p$個だけを使う（\textbf{設定B}）。
+
+\begin{meidai}[使わない変数は雑音になる]\label{prop:14-subset}
+次を仮定する。(H1) $x_0,\dots,x_n$は独立に$\Normal_D(0,I_D)$に従う。(H2) $\varepsilon_i$は模型 (M) の (H2) と同じで、すべての$x_i$と独立。(H3) $\beta\in\R^D$は定数で、$y_i=x_i\transp\beta+\varepsilon_i$。添字の集合$S$（$\abs S=p$）はデータを見ずに決める。$\hatbeta_S\in\R^p$を$x_{i,S}$だけを使った最小ノルム解とし、$\rho^2=\norm{\beta_S}^2$、$\tau^2=r^2-\rho^2$とおく。このとき
+\[
+E\bigl(y_0-x_{0,S}\transp\hatbeta_S\bigr)^2-\sigma^2=\tau^2+E\norm{\hatbeta_S-\beta_S}^2
+\]
+で、右辺の第2項は\cref{thm:14-risk}の$\sigma^2$を$\sigma^2+\tau^2$に、$r^2$を$\rho^2$に置き換えた値である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$\xi_i=x_{i,S^c}\transp\beta_{S^c}+\varepsilon_i$とおくと$y_i=x_{i,S}\transp\beta_S+\xi_i$。(H1) の等方な正規性より$x_{i,S^c}$は$x_{i,S}$と\textbf{独立}で（無相関だけではない）、(H2) と (H3) と合わせて、$\xi_i$は独立同分布、平均$0$、分散$\sigma^2+\tau^2$で、すべての$x_{j,S}$と独立である。つまり$(x_{\cdot,S},\xi)$は模型 (M) をみたす。新しい点では$y_0-x_{0,S}\transp\hatbeta_S=\xi_0+x_{0,S}\transp(\beta_S-\hatbeta_S)$で、$D_n$を固定して平均すると$\sigma^2+\tau^2+\norm{\hatbeta_S-\beta_S}^2$になる。
+\end{proof}
+
+\noindent$D=400$、$r^2=5$、$\sigma^2=1$、$n=40$、$S=\{1,\dots,p\}$とし、係数を2通りに決める。均等な場合は$\beta_j^2=r^2/D$、減衰する場合は$\beta_j^2$が$j^{-2}$に比例する。超過リスク（$\sigma^2$を超える分）は次のとおりである。$p=0$は何も使わない予測で、値は$r^2=5$である。
+\begin{center}\small
+\begin{tabular}{lrrrrrr}
+\toprule
+$p$ & $5$ & $10$ & $30$ & $50$ & $82$ & $400$ \\
+\midrule
+均等 & $5.81$ & $6.90$ & $23.4$ & $28.4$ & $9.35$ & $4.61$ \\
+減衰 & $0.77$ & $0.72$ & $3.73$ & $5.72$ & $3.58$ & $4.61$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+均等な場合は、$p<n$の側で変数を使うほど悪くなり、全部の$400$個を使うと$5$より小さい$4.61$になる。2度目の降下が、何も使わない予測を下回る例である。減衰する場合は、大事な変数が先頭にあるので、$p=8$前後の小さな模型がいちばん良く、$p>n$の側はどこもそれに及ばない。\textbf{大きい模型がいつも良いわけではない}。どちらになるかは、信号が変数にどう分かれているかで決まり、二重降下の形だけからは分からない。
+
+\subsection*{偏り・分散分解との関係}
+
+二重降下は偏り・分散分解（\cref{thm:01-bv}）を否定しない。この分解は二乗損失のもので、定理の仮定をみたすどの手順でも成り立つ恒等式だが、母数の数を増やすと分散が増える、とは言っていない。模型 (M) の$p\ge n+2$で分解を計算する。$E[\hatbeta]=E[P]\beta+E[X^+\varepsilon]=(n/p)\beta$なので、平均の予測は$\bar f(x)=(n/p)x\transp\beta$である。二次の量は\cref{thm:14-risk}で有限だから、(H1) から (H3)（\cref{thm:01-bv}の仮定）は成り立ち、
+\[
+\text{偏り}^2=r^2\Bigl(1-\frac np\Bigr)^2,\qquad\text{分散}=r^2\frac np\Bigl(1-\frac np\Bigr)+\sigma^2\frac n{p-n-1}
+\]
+で、和は\cref{thm:14-risk}(b) と一致する。(b) の第1項$r^2(1-n/p)$は、$X$を固定したときのずれの2乗の平均で、分解の偏りの2乗ではない。その一部は、行空間の向きが標本ごとに変わることによる分散である。$p\to\infty$では偏りの2乗が$r^2$に近づき、分散は$0$に近づく。偏りの2乗は$p$について増えるので、$p>n$の側の降下は分散が減ることで起きる。その中身は雑音の項$\sigma^2n/(p-n-1)$の減少である。分散の全体がいつも減るわけではない（$\sigma=0$なら$p=2n$まで増える）。$p\in\{n-1,n,n+1\}$で$\sigma^2>0$なら予測の2乗平均が無限大で、\cref{thm:01-bv}の仮定が成り立たない。
+
+\section{Ridge で山を消す}\label{sec:14-ridge}
+
+山は、小さな特異値の方向に雑音が引き伸ばされて生じた。その引き伸ばしを抑えるのは、第2章の Ridge である。目的関数は和の形$\norm{y-X\beta}^2+\lambda\norm\beta^2$（$\lambda>0$、切片なし）で、解は$\hatbeta_\lambda=(X\transp X+\lambda I)^{-1}X\transp y$（\cref{prop:02-sol}）。$\lambda\downarrow0$の極限が$\hatbeta=X^+y$である（\cref{thm:02-dual}）。
+
+\begin{teiri}[最良の Ridge]\label{thm:14-ridge}
+模型 (M) の (H1) から (H3) に加え、(H4) $r>0$、$\sigma>0$を仮定する。$\lambda^*=p\sigma^2/r^2$とおくと、すべての$n,p\ge1$と$\lambda>0$で
+\[
+E\norm{\hatbeta_{\lambda^*}-\beta}^2\le E\norm{\hatbeta_\lambda-\beta}^2,\qquad E\norm{\hatbeta_{\lambda^*}-\beta}^2\le E\norm{\hatbeta-\beta}^2,
+\]
+$\lambda\ne\lambda^*$なら不等号は狭義である。また
+\[
+E\norm{\hatbeta_{\lambda^*}-\beta}^2=\sigma^2E\operatorname{tr}\bigl\{(X\transp X+\lambda^*I)^{-1}\bigr\}\le r^2.
+\]
+期待値は学習用の標本についてとる。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$\lambda>0$とし、$A=X\transp X+\lambda I$とする。$\hatbeta_\lambda-\beta=-\lambda A^{-1}\beta+A^{-1}X\transp\varepsilon$で、(H2) より$X$を固定して平均すると交差項が消えて
+\[
+E\bigl[\norm{\hatbeta_\lambda-\beta}^2\mid X\bigr]=\lambda^2\beta\transp A^{-2}\beta+\sigma^2\operatorname{tr}(A^{-2}X\transp X).
+\]
+(H1) と (F1) から$XQ$は$X$と同じ分布で、$X$を$XQ$にすると$A^{-2}$は$Q\transp A^{-2}Q$になる。$A^{-2}$の成分は有界なので、\cref{lem:14-proj}の証明と同じ理由で$E[A^{-2}]=cI$。(H3) より$\beta$は定数だから、$E[\beta\transp A^{-2}\beta]=cr^2=(r^2/p)E\operatorname{tr}A^{-2}$。$X\transp X$の固有値$d_j$で書くと
+\begin{equation}\label{eq:14-hsum}
+E\norm{\hatbeta_\lambda-\beta}^2=E\sum_{j=1}^ph_\lambda(d_j),\qquad h_\lambda(d)=\frac{\lambda^2a+\sigma^2d}{(d+\lambda)^2},\quad a=\frac{r^2}p.
+\end{equation}
+ここで$\lambda$について微分すると
+\[
+\frac{\partial}{\partial\lambda}h_\lambda(d)=\frac{2d(\lambda a-\sigma^2)}{(d+\lambda)^3}.
+\]
+(H4) より$d>0$なら、$h_\lambda(d)$は$\lambda<\sigma^2/a=\lambda^*$で減り、$\lambda>\lambda^*$で増える。$d=0$では$h_\lambda(0)=a$で一定。$\lambda^*$は$d$によらないので、\textbf{すべての固有値の項が同じ$\lambda$で最小になる}。$X\ne0$（確率$1$）なら少なくとも1つの$d_j>0$があるので、$\lambda\ne\lambda^*$で和は狭義に大きい。最小ノルム解では\cref{eq:14-split}と\cref{lem:14-proj}から、$d_j=0$の項が$a$、$d_j>0$の項が$\sigma^2/d_j=\lim_{\lambda\downarrow0}h_\lambda(d_j)$となる。$d>0$で$h_{\lambda^*}(d)<h_0(d)=\sigma^2/d$だから2つ目の不等式も成り立つ（右辺が無限大でもよい）。最後に$a=\sigma^2/\lambda^*$を代入すると$h_{\lambda^*}(d)=\sigma^2/(d+\lambda^*)$。これは$\sigma^2/\lambda^*=a$以下なので、和は$pa=r^2$以下である。
+\end{proof}
+
+\noindent$\lambda^*=\sigma^2/(r^2/p)$は、事前分布$\Normal_p(0,(r^2/p)I)$のもとの事後平均（\cref{thm:02-post}）の$\lambda$と同じ形である。ここでは事前分布を仮定せず、固定した$\beta$で成り立つ。設計の回転で向きが平均されるからである。主張は$X$についての期待値で、$X$を固定した条件付きのリスクが$\lambda^*$で最小になるとは言っていない。
+
+\noindent\textbf{具体例}。$n=40$、$r^2=5$、$\sigma^2=1$、$p=40$では最小ノルム解の期待値は無限大だが、最良の Ridge は実験で約$1.8$である。$p=38,42$でも約$1.7$、$1.9$で、山はない。
+
+\begin{hanrei}[(H1) の等方性だけを外す]\label{cex:14-ridge}
+$p=2$、$x_i=(g_i,0)\transp$（$g_i$は標準正規）、$\beta=(r,0)\transp$とする。正規性（退化した正規分布）、雑音の独立性、$\norm\beta=r$は成り立つ。第2成分は使われず$\hatbeta_{\lambda,2}=0$なので、問題は$p=1$の場合と同じになる。\cref{thm:14-ridge}を$p=1$で使うと、最良の$\lambda$は$\sigma^2/r^2$ただ1つで、$p=2$の式$2\sigma^2/r^2$は狭義に劣る。
+\end{hanrei}
+
+設定Bでは、\cref{prop:14-subset}のとおり$\sigma^2$を$\sigma^2+\tau^2$に、$r^2$を$\rho^2$に置き換えて$\lambda^*=p(\sigma^2+\tau^2)/\rho^2$とすればよい。\cref{fig:14-sim}(b) の点線のように$p=n$の山は消える。しかし減衰する係数では、実験した点で見るかぎり、$p=10$より後は変数を足すほどリスクが増える。\textbf{Ridge の重みを最良にしても、変数を増やすのがいつも良いとは言えない。}ある等方な線形回帰の模型で、最良の罰則のもとのリスクが標本の大きさや模型の大きさについて単調になることは、ナッキランらが証明している\cite{nakkiran2021opt}（要約を読んだ。この章の設定Aとの模型の違いは確かめていない）。実際の解析では$r^2$と$\sigma^2$が分からないので、$\lambda$は交差検証（第6章）で選ぶ。上の定理は、選んだ$\lambda$が最良のときの保証である。
+
+\section{データを増やすと悪くなる区間}\label{sec:14-n}
+
+第6章では、手順のリスクが標本の大きさについて単調でないことがあると述べた。最小ノルム解はその例である。今度は$p$を固定して$n$を動かす。$R(n)=E\norm{\hatbeta-\beta}^2$と書く。
+
+\begin{meidai}[標本の大きさとリスク]\label{prop:14-n}
+模型 (M) の (H1) から (H3) と、(H4) $\sigma>0$を仮定し、$p$を固定する。
+\begin{enumerate}[label=(\alph*)]
+\item $n\le p-3$なら$\displaystyle R(n+1)-R(n)=-\frac{r^2}p+\frac{\sigma^2(p-1)}{(p-n-2)(p-n-1)}$。したがって$R(n+1)>R(n)$は$\sigma^2p(p-1)>r^2(p-n-2)(p-n-1)$と同じである。
+\item $p-1\le n\le p+1$では$R(n)=\infty$。
+\item $n\ge p+2$では$R(n)=\sigma^2p/(n-p-1)$で、狭義に減る。
+\end{enumerate}
+\ \Shoumei
+\end{meidai}
+\begin{proof}
+(a) は、(H1) から (H3) より\cref{thm:14-risk}(b) が$n$と$n+1$の両方に使え（$n+1\le p-2$）、
+\[
+\frac{n+1}{p-n-2}-\frac n{p-n-1}=\frac{p-1}{(p-n-2)(p-n-1)}
+\]
+だからである。両辺に正の$p(p-n-2)(p-n-1)$を掛ければ条件が出る。(b) は (H4) と\cref{thm:14-risk}(c)、(c) は (H4) と\cref{thm:14-risk}(a) である。
+\end{proof}
+
+\noindent$p=50$、$r^2=5$、$\sigma^2=1$では、条件は$(48-n)(49-n)<490$で、$27\le n\le47$がみたす。$R(27)=3.53$から$R(35)=4.00$、$R(47)=23.8$と増え、$R(48)=48.2$を経て$n=49,50,51$で無限大になる。$n\ge52$では減る。\textbf{データを足すと、かえって悪くなる区間がある。}
+
+これは\cref{thm:06-cv}の読み方を変える。$n=35$で$5$分割の交差検証をすると、各回の学習は$28$件なので、その定理より期待値は大きさ$28$の手順のリスク$\sigma^2+R(28)\approx4.53$になる。大きさ$35$の手順のリスク$\sigma^2+R(35)=5.00$より\textbf{小さい}。第6章で「リスクが$n$について増えないなら大きめに見積もる」と条件を付けたのは、この向きが逆になりうるからである。
+
+\section{この章の定理が言わないこと}\label{sec:14-limits}
+
+\begin{warnbox}[言い過ぎに注意]
+\begin{itemize}
+\item 証明したのは、等方な正規の説明変数をもつ線形回帰の、最小ノルム解と Ridge の式である。共分散が単位行列でない場合の$p>n$の側は扱っていない（$p\le n-2$の側の雑音の項は、説明変数が正規分布で$\Sigma$が正定値、切片のない線形模型が正しく雑音が独立なら、\cref{thm:01-random}で$\Sigma$によらない）。
+\item 深いニューラルネットで二重降下が見られるという報告\cite{belkin2019,nakkiran2021deep}は、実験の事実として別に確かめるものである。この章の定理からは出ない（ナッキランほかの報告は ML2 4.6節の終わりで紹介している。2つの文献は、この冊では書誌のみ確認）。
+\item 補間しても予測が悪くならないのはどういう場合かは、\cite{bartlett2020}などが調べている（書誌のみ確認）。過剰母数の当てはめに害がないとは、一般には言えない。\cref{sec:14-fixed}の減衰する係数がその例である。
+\end{itemize}
+\end{warnbox}
+
+$n,p\to\infty$で$p/n\to\gamma$とすると、\cref{thm:14-risk}の値は、$\gamma<1$で$\sigma^2\gamma/(1-\gamma)$、$\gamma>1$で$r^2(1-1/\gamma)+\sigma^2/(\gamma-1)$に近づく。有限の式から直接分かる。より一般の共分散での漸近の式は、ヘイスティらが扱う\cite{hastie2022}（要約を読んだ）。説明変数の一部を無作為に選ぶ形の模型はベルキンらが調べている\cite{belkin2020}（要約を読んだ）。
+
+\section{数値実験}\label{sec:14-sim}
+
+式を乱数で確かめる。合格の基準と失敗の条件は\texttt{verify/sim\_ch14.py}の冒頭に実行の前に書き、独立な3個のシード（20261401、20261402、20261403）を使った。$n=40$、$\sigma^2=1$で、設定Aは各条件$2000$回、設定Bは$1000$回反復した。$\abs{p-n}\le3$では誤差の分散が無限大で標準誤差に意味がないので、最小ノルム解の比較には$\abs{p-n}\ge6$だけを使った。Python 3.12.5、NumPy 1.26.4、人工のデータである。
+\begin{center}\small
+\captionof{table}{設定A（$r^2=5$）の平均と理論値（1つ目のシード。かっこ内は標準誤差）}\label{tab:14-sim}
+\begin{tabular}{rrrr}
+\toprule
+$p$ & 最小ノルム（実験） & 理論 & 最良の Ridge（実験） \\
+\midrule
+$10$ & $0.341$（$0.004$） & $0.345$ & $0.313$ \\
+$30$ & $3.35$（$0.044$） & $3.33$ & $1.30$ \\
+$46$ & $8.67$（$0.141$） & $8.65$ & $2.08$ \\
+$82$ & $3.53$（$0.011$） & $3.54$ & $3.15$ \\
+$400$ & $4.61$（$0.002$） & $4.61$ & $4.59$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+すべての基準を満たした。理論との差は標準誤差の$4$倍以内（設定Aで最大$2.3$倍、設定Bで$3.2$倍、$p$を固定して$n$を変える実験で$2.0$倍）で、Ridge の式（\cref{thm:14-ridge}の条件付きの和）との差も$3.4$倍以内だった。同じデータでの対応のある差では、$\lambda^*$の Ridge は$\lambda^*/4$、$4\lambda^*$、最小ノルム解のいずれより悪くなかった。
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.9\textwidth]{第1版/figs/ch14_sim.pdf}
+\caption{超過リスク（$n=40$、両軸とも対数目盛り）。(a) 設定A：実線が理論、丸が最小ノルム解、四角が最良の Ridge。(b) 設定B（$D=400$）：実線が理論、丸が最小ノルム解、点線と$\times$が最良の Ridge。点は3シードの平均。}\label{fig:14-sim}
+\end{figure}
+
+\begin{summarybox}
+\begin{itemize}
+\item $p>n$で$X$の階数が$n$なら、最小ノルム解は$X\transp(XX\transp)^{-1}y$で、零空間の成分が$0$の補間解である。$X\ne0$なら、$0$から始めて$0<\eta<2/s_{\max}^2$の勾配降下は（階数によらず）$X^+y$に収束する。
+\item 等方な正規の設計、独立な雑音（平均$0$、分散$\sigma^2$）、定数の$\beta$のもとで、超過リスクは$p\le n-2$で$\sigma^2p/(n-p-1)$、$p\ge n+2$で$r^2(1-n/p)+\sigma^2n/(p-n-1)$。$\sigma^2>0$なら$p=n-1,n,n+1$で無限大。
+\item 設定Aで$\sigma>0$なら、$p>n+1$の側（実数の$p$）の内側の最小は$r>\sigma$のときに限りある。$r\le\sigma$なら単調に減って上から$r^2$に近づく。
+\item 使わない変数は雑音に加わる。大きい模型が良いかは、信号の分かれ方で決まる。
+\item 同じ模型で$r,\sigma>0$なら、$\lambda^*=p\sigma^2/r^2$の Ridge は、期待値で、どの$\lambda$と最小ノルム解よりも悪くなく、リスクは$r^2$以下。
+\item $\sigma>0$で$p$を固定すると、$n$を増やしてリスクが増える区間がありうる。
+\end{itemize}
+\end{summarybox}
+
+\noindent\textbf{訳語}：補間（interpolation）、二重降下（double descent）、過剰母数（overparameterization）、最小ノルム最小二乗（minimum norm least squares）、等方（isotropic）、信号対雑音比（signal-to-noise ratio）、零空間（null space）。
+
+\begin{linkbox}
+\textbf{この冊}：第1章の\cref{thm:01-random}の$p>n$の側を$\Sigma=I$の場合に与え、第2章の\cref{thm:02-dual}の解の性能を調べた。第6章の「単調でない手順」の例が\cref{prop:14-n}である。第13章の上界は、式の族全体で成り立つ形だった。ここでは、特定の手順の期待値を直接計算した。\textbf{ほかの冊}：M1 第9章の擬似逆行列と条件数、ML2 第4章（4.6節の補間と二重降下）。\textbf{文献}：二重降下は\cite{belkin2019,nakkiran2021deep}、最小ノルム解の解析は\cite{hastie2022,belkin2020}、最良の正則化は\cite{nakkiran2021opt}、害のない過学習は\cite{bartlett2020}。この章の証明はこれらに依存せず書いた。
+\end{linkbox}
+
+\section{演習}\label{sec:14-ex}
+
+以下で「模型 (M)」は\cref{sec:14-risk}の模型、超過リスクは$E\norm{\hatbeta-\beta}^2$（学習用の標本についての平均）である。
+
+\begin{enshu}\label{enshu:14-A1}\Nan{A}\ （道具：\cref{thm:14-risk}。目安10分）\par\nobreak
+模型 (M) で$n=40$、$\sigma^2=1$、$r^2=4$とする。(1) $p=20,30,60,90$の超過リスクを分数で求めよ。(2) $p=39,40,41$ではどうか。(3) $\sigma^2=0$なら(2)の3つの値はいくらか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:14-A2}\Nan{A}\ （道具：\cref{prop:14-null,prop:14-gd}。目安10分）\par\nobreak
+$X=(1\ 2\ 2)$（$1\times3$）、$y=9$。(1) 最小ノルムの最小二乗解を求めよ。(2) 目的関数$\frac12(y-X\beta)^2$の勾配降下$\beta_{\kappa+1}=\beta_\kappa+\eta X\transp(y-X\beta_\kappa)$が、$\beta_0=0$からすべての$y$で収束する刻み$\eta>0$の範囲を求めよ。$\eta=1/9$と$\eta=2/9$では、$y=9$のとき$\beta_1,\beta_2$はどうなるか。(3) $\beta_0=(0,1,-1)\transp$、$\eta=1/9$なら何に収束するか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:14-B1}\Nan{B}\ （道具：\cref{thm:14-risk}と微分。目安20分）\par\nobreak
+模型 (M) で$n=40$、$\sigma^2=1$とし、真の係数の次元は$p$で$r^2$を固定する。(1) $r^2=4$のとき、整数$p\ge42$で超過リスクを最小にする$p$と最小値を求めよ。(2) 同じく$r^2=1$のときはどうなるか。$p\to\infty$の極限と、近づく向きも述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:14-B2}\Nan{B}\ （道具：対称性。目安25分）\par\nobreak
+$n=1$で、模型 (M) の$\hatbeta$は$x y/\norm x^2$（$x=x_1$）である。\cref{thm:14-risk}も補題も使わずに、(1) $p\ge3$のとき超過リスクを直接求めよ。(2) $p=2$で$\sigma^2>0$なら無限大であることを示せ。(3) $p=1$では超過リスクはどうなるか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:14-B3}\Nan{B}\ （道具：\cref{prop:14-subset}。目安20分）\par\nobreak
+$D=100$個の独立な標準正規の説明変数があり、$\beta$の第1から第10成分は$\beta_j^2=0.4$、ほかは$0$。雑音は模型 (M) の (H2) で$\sigma^2=1$、$n=40$。先頭の$p$個を使う最小ノルム解について、$E(y_0-x_{0,S}\transp\hatbeta_S)^2-\sigma^2$を求めよ。(1) $p=5,10,100$。(2) $42\le p\le100$の整数の中で、この値を最小にする$p$と、その最小値。(3) 何も使わない予測$0$と比べて、どれを選ぶべきか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:14-C1}\Nan{C}\ （道具：\cref{thm:14-risk,thm:06-cv}。目安40分）\par\nobreak
+模型 (M) で$p=50$、$r^2=5$、$\sigma^2=1$とし、最小ノルム解の超過リスクを$n$の関数$R(n)$とする。(1) $1\le n\le47$で$R(n+1)>R(n)$となる$n$の範囲を求めよ。($R(48)$は$p=n+2$なので定理の (b) が使える。)(2) すべての$n\ge1$について、$R(n)$の増減と無限大になる点を述べよ。(3) $n=35$で、データによらずに$7$件ずつの$5$組に分ける交差検証（損失は二乗誤差）をすると、その期待値は大きさ$35$の手順の新しい点の二乗誤差の期待値より大きいか小さいか。値を求めて答えよ。(4) $\sigma^2=0$なら(1)の答えはどうなるか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:14-C2}\Nan{C}\ （道具：平方完成と回転の不変性。目安60分）\par\nobreak
+模型 (M) で$r>0$、$\sigma>0$、$p\ge n+2$とする。$\hatbeta=X^+y$を定数$c$倍に縮める推定量$c\hatbeta$を考える。(1) $E\norm{c\hatbeta-\beta}^2$を最小にする$c$と最小値を求めよ。その式を実数$p$の関数とみて$p\to n+1$とするとどうなるか。(2) $X$を固定し、$\beta$が半径$r$の球面上の一様分布（$\varepsilon$と独立）に従うとして、$y$の線形な推定量$Ay$（$A$は$X$だけで決まる$p\times n$行列）の中で$E\norm{Ay-\beta}^2$を最小にするものを求めよ。(3) (2) を使って、固定した$\beta$で、$\lambda^*=p\sigma^2/r^2$の Ridge が、どの定数$c$の$c\hatbeta$よりも超過リスクが大きくないことを示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:14-D1}\Nan{D}\par\nobreak
+説明変数の共分散が単位行列でない場合を考える。$x_i\sim\Normal_p(0,\Sigma)$で、$\Sigma$の固有値が$j^{-a}$（$a\ge0$）の形のとき、最小ノルム解の超過リスクの$p$についての形はどう変わるか。ここでの超過リスクは、学習に使わない$x_0\sim\Normal_p(0,\Sigma)$に対する予測の超過リスク$E[(x_0\transp(\hatbeta-\beta))^2]$（学習用の標本と$x_0$についての平均）とする。
+\end{enshu}

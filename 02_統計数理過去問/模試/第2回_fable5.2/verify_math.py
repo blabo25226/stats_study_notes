@@ -233,11 +233,31 @@ check("Q4[4][5] B10 の正確な値", float(B10), 0.9130, tol=5e-4)
 approx = math.sqrt(2 * math.pi * n * 0.6 * 0.4) / (n + 1) * math.exp(lam_true / 2)
 check("Q4[5] 近似式（真の Λ）", approx, float(B10), tol=5e-3)
 e2017 = 2.7183 ** 2 * (1.0101 + 0.7 * (1.0202 - 1.0101))
+check("Q4[5] e^{0.017}（付表の線形補間）", 1.0101 + 0.7 * (1.0202 - 1.0101), 1.0172, tol=5e-5)
 check("Q4[5] e^{2.017}（付表）", e2017, math.exp(2.017), tol=2e-3)
+check("Q4[5] 7.3892×1.0172", 7.3892 * 1.0172, 7.516, tol=5e-4)
 approx_table = math.sqrt(2 * 3.1416 * 24) * e2017 / 101
 check("Q4[5] B10（付表による手計算）", approx_table, 0.91, tol=6e-3)
+check("Q4[5] B10（枠囲みの式による手計算）", approx_table * 101 / 100, 0.92, tol=5e-3)
+# 採点基準で認める Λ=4.02〜4.04 と2通りの式（n+1 と n）の値は、すべて許容範囲 0.90〜0.93 に入る
+b10_range = [math.sqrt(2 * math.pi * 24) / d * math.exp(L / 2) for L in (4.02, 4.04) for d in (101, 100)]
+check_true("Q4[5] B10 の許容範囲 0.90〜0.93", 0.90 <= min(b10_range) and max(b10_range) <= 0.93,
+           str([round(v, 4) for v in b10_range]))
 check("Q4[5] 2logB10 ≈ Λ - log n + log(2πp(1-p))", 2 * math.log(float(B10)),
       lam_true - math.log(n) + math.log(2 * math.pi * 0.24), tol=3e-2)
+# 2logB10 と BIC の差の違いは、p^ を固定すれば有界、x=√n（p^→0）では -∞ に発散する
+def bic_gap(nn, xx_):
+    log_b10 = nn * math.log(2) - math.log(nn + 1) - (special.gammaln(nn + 1) - special.gammaln(xx_ + 1) - special.gammaln(nn - xx_ + 1))
+    ph = xx_ / nn
+    d_bic = 2 * (xx_ * math.log(ph) + (nn - xx_) * math.log(1 - ph) + nn * math.log(2)) - math.log(nn)
+    return 2 * log_b10 - d_bic, d_bic
+
+
+check("Q4[5] p^=0.3 での差（n=10^6）", bic_gap(10 ** 6, 3 * 10 ** 5)[0], math.log(2 * math.pi * 0.21), tol=1e-4)
+gaps = [bic_gap(nn, math.isqrt(nn))[0] for nn in (10 ** 4, 10 ** 6, 10 ** 8)]
+check_true("Q4[5] x=√n では差が有界でない", gaps[0] > gaps[1] > gaps[2] and gaps[2] < -7, str([round(v, 3) for v in gaps]))
+gap, d_bic = bic_gap(30, 20)
+check_true("Q4[5] n=30,x=20 で BIC と B10 の選択が食い違う", d_bic < 0 < gap + d_bic, f"{d_bic:.4f}, {gap + d_bic:.4f}")
 # Λ を固定して n を増やすと B10 -> 0
 vals = []
 for nn in (100, 10_000, 1_000_000):
@@ -285,6 +305,9 @@ check("Q5[4a] 値", partial_stuff(0.48, 0.6, 0.8)[1], 0.0, tol=1e-12)
 check("Q5[4b] 値", partial_stuff(0.0, 0.6, 0.6)[1], -0.5625, tol=1e-12)
 check("Q5[4a] 行列式", np.linalg.det(partial_stuff(0.48, 0.6, 0.8)[0]), 0.2304, tol=1e-12)
 check("Q5[4b] 行列式", np.linalg.det(partial_stuff(0.0, 0.6, 0.6)[0]), 0.28, tol=1e-12)
+# X3 が途中の変数（X1 -> X3 -> X2）でも [4](a) と同じ相関行列になる
+L4 = np.array([[1, 0, 0], [0.8 * 0.6, 0.8 * 0.8, 0.6], [0.6, 0.8, 0]])
+check_true("Q5[4a] X1→X3→X2 のモデルの相関行列", np.allclose(L4 @ L4.T, [[1, 0.48, 0.6], [0.48, 1, 0.8], [0.6, 0.8, 1]]))
 # [6] rho13=0.6, rho23=0.8 のとき正定値となる rho12 の範囲
 grid = np.round(np.arange(-0.999, 1.0, 0.001), 3)
 pd = np.array([np.all(np.linalg.eigvalsh(np.array([[1, r, 0.6], [r, 1, 0.8], [0.6, 0.8, 1.0]])) > 1e-12) for r in grid])
@@ -298,6 +321,10 @@ for (r12, r13, r23) in [(0.3, -0.5, 0.2), (0.48, 0.6, 0.8), (-0.2, 0.7, 0.4)]:
     check(f"Q5[6] det = (1-r13^2)(1-r23^2)(1-pc^2) ({r12},{r13},{r23})",
           np.linalg.det(np.array([[1, r12, r13], [r12, 1, r23], [r13, r23, 1.0]])),
           (1 - r13 ** 2) * (1 - r23 ** 2) * (1 - pc ** 2), tol=1e-12)
+# rho13, rho23 > 0 のとき、rho12 の下限が0以上 <=> rho13^2 + rho23^2 >= 1（(ab)^2-(1-a^2)(1-b^2)=a^2+b^2-1）
+sa, sb = sp.symbols("a b", positive=True)
+check_true("Q5[6] 下限が0以上となる条件（記号計算）",
+           sp.expand((sa * sb) ** 2 - (1 - sa ** 2) * (1 - sb ** 2) - (sa ** 2 + sb ** 2 - 1)) == 0)
 A = np.array([[1, 0, -0.6], [0, 1, -0.8], [0, 0, 1.0]])
 S6 = np.array([[1, 0.3, 0.6], [0.3, 1, 0.8], [0.6, 0.8, 1.0]])
 check_true("Q5[6] AΣA^T の形", np.allclose(A @ S6 @ A.T, [[0.64, 0.3 - 0.48, 0], [0.3 - 0.48, 0.36, 0], [0, 0, 1]]))

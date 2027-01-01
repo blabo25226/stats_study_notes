@@ -1,0 +1,561 @@
+% !TEX program = lualatex
+% SV3 第11章　治癒モデルと長期生存
+\setcounter{chapter}{10}
+\chapter{治癒モデルと長期生存}\label{ch:11}
+
+手術を受けた患者を5年追った。カプラン・マイヤー曲線は3年を過ぎると$0.4$の高さで水平になった。6割は再発した。残りの4割は「治った」と言ってよいだろうか。曲線が水平なことと、治った人がいることは、同じことだろうか。
+
+\cref{fig:11-two}の2つの集団（人工の値）を比べる。集団アでは4割の人は再発せず、残りの6割は3年以内に一様に再発する。集団イでは全員がいつかは再発するが、4割の人の再発は5年より後に起こる。5年までの生存関数は2つの集団で完全に同じである。5年のデータからは、どれほど人数を増やしても区別できない。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=11mm,y=30mm,font=\small]
+\draw[->] (0,0)--(10.6,0) node[right]{年};
+\draw[->] (0,0)--(0,1.12) node[above]{生存関数};
+\foreach \x in {3,5,10} {\draw (\x,0.02)--(\x,-0.02) node[below]{$\x$};}
+\foreach \y/\l in {0.4/$0.4$,1/$1$} {\draw (0.06,\y)--(-0.06,\y) node[left]{\l};}
+\fill[bkgray!12] (5,0) rectangle (10.4,1.05);
+\node[bkgray] at (7.7,0.96) {追跡していない期間};
+\draw[very thick,bkblue] (0,1)--(3,0.4)--(10.4,0.4) node[pos=0.83,above]{ア：4割は再発しない};
+\draw[thick,bkred,dashed] plot[domain=5:10.4,samples=60] (\x,{0.4*exp(-(\x-5)/5)});
+\node[bkred] at (6.9,0.08) {イ：いつかは全員};
+\end{tikzpicture}
+\caption{5年までは同じで、その先が違う2つの生存関数（人工の値）}\label{fig:11-two}
+\end{figure}
+
+この章では、この区別を式にする。再発しない人の割合を母数にした2つのモデルを作り、その割合がデータから決まるのは何を仮定したときかを調べ、推定の方法と、推定できているように見えて実は仮定に頼っている場面を見る。
+
+\begin{goalbox}
+\begin{itemize}
+\item 混合治癒モデルと有界累積ハザード型を確率モデルから導き、互いに書き換えられる。
+\item 有限の追跡で治癒割合がどこまで決まるかを言え、十分な追跡の仮定が何を足すかを説明できる。
+\item 打ち切りのもとの尤度を書き、指数分布の場合の最尤推定量の有無を判定し、EMアルゴリズム（期待値と最大化の反復）で1回更新できる。
+\item カプラン・マイヤー曲線の平らな部分だけから治癒を結論しない理由を、反例で示せる。
+\end{itemize}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad SV1 の第2章（累積ハザードと$T=\infty$を許す生存関数）、第3章（独立打ち切りと尤度）、第4章（カプラン・マイヤー推定量）。この冊の\cref{ch:01,ch:05}。漸近的な性質を扱う\cref{sec:11-km}だけは SV2 の第2章と第5章を使う。
+
+\noindent\textbf{この章の記号}
+\begin{center}\small
+\begin{tabular}{@{}lL{0.74\linewidth}@{}}
+\toprule
+記号 & 意味\\
+\midrule
+$T,C,\tilde T,\delta$ & イベントの時刻（$\infty$を許す）、打ち切りの時刻、$T\wedge C$、$\ind\{T\le C\}$\\
+$B,\ \pi$ & 治癒の印（$1$が治癒、$0$が未治癒）と治癒割合$\Prob(B=1)$\\
+$S_u,f_u,\lambda_u$ & 未治癒の人の生存関数、密度、ハザード\\
+$S,f,\lambda$ & 集団全体の生存関数、有限の時刻の密度、ハザード\\
+$N,\theta,F$ & 原因の個数（ポアソン、平均$\theta$。この章では計数過程ではない）、原因が働くまでの時間の分布関数\\
+$\psi$ & $S_u$の母数\\
+$\tau,\ \tau_C,\ \tau_u$ & 追跡の終わり、打ち切り分布の上端、$S_u$の台の上端（\cref{ch:05}のケンドールの$\tau$とは別）\\
+$D,\ m,\ W,\ \bar t$ & イベント数、打ち切り数$n-D$、イベント時刻の和と平均\\
+$w_i$ & 打ち切られた人が未治癒である事後確率（\cref{ch:02}の打ち切り重みとは別）\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent\textbf{証明なしに使う定理}\quad SV1 定理2.10（生存関数と累積ハザード）、SV1 命題3.5（$T$と$C$が独立なら独立打ち切り）、SV1 定理4.6（カプラン・マイヤー推定量の一致性）、SV2 系2.4と定理5.3（補償過程と、誤差のマルチンゲール表示）、SV4 命題2.12（境界から離れるブラウン運動の初到達時刻）、ST1 第II巻 系14.8（境界の母数の尤度比検定）。
+
+\section{混合治癒モデル}\label{sec:11-mix}
+
+「再発しない人がいる」を式にする一番素直な方法は、集団を2種類の人に分けることである。治る人と、治らず、いつか再発する人である。
+
+\begin{teigi}[混合治癒モデル]\label[teigi]{def:11-mix}
+$B$は$\Prob(B=1)=\pi$（$0\le\pi<1$）のベルヌーイ変数とする。$B=1$なら$T=\infty$、$B=0$なら$T$は有限で、生存関数$S_u(t)=\Prob(T>t\mid B=0)$に従う。$S_u(0)=1$、$S_u(\infty)=0$とする。このモデルを混合治癒モデル（mixture cure model）、$\pi$を治癒割合という。
+\end{teigi}
+
+$S_u(\infty)=0$は「治らない人は必ずいつか再発する」という約束で、これがないと治癒割合の意味が定まらない（\cref{thm:11-complete}）。当てはまる例は、確率$0.4$で$T=\infty$、残りが平均$1$の指数分布に従う$T$である。当てはまらない例は、未治癒の人の一部も再発しないのに$\pi$に数えない、という分け方である。$B$は観測できるとは限らない。再発した人は$B=0$と分かるが、打ち切られた人はどちらか分からない。
+
+\begin{teiri}[混合治癒モデルの量]\label[teiri]{thm:11-mix}\Shoumei\
+(H1) $B\sim$ベルヌーイ$(\pi)$、$0\le\pi<1$。(H2) $B=1$なら$T=\infty$。(H3) $B=0$なら$T$は密度$f_u$をもち有限である。このとき
+\begin{equation}\label{eq:11-S}
+S(t)=\pi+(1-\pi)S_u(t),\qquad S(\infty)=\pi=\Prob(T=\infty)
+\end{equation}
+で、有限の時刻の密度は$f=(1-\pi)f_u$（全質量は$1-\pi$。不足密度という）、$S(t)>0$の$t$でのハザードは
+\begin{equation}\label{eq:11-haz}
+\lambda(t)=\frac{(1-\pi)f_u(t)}{\pi+(1-\pi)S_u(t)}.
+\end{equation}
+$\pi>0$なら、$t\to\infty$で$\lambda(t)\to0$となるのは$f_u(t)\to0$のとき、そのときに限る。とくに$\lambda_u=f_u/S_u$（$S_u>0$の所）が有界なら$\lambda(t)\to0$である。
+\end{teiri}
+\begin{proof}
+$\{T>t\}$を$B$で分けると、(H2)より$B=1$の側は常に起こり、(H3)より$B=0$の側の確率は$S_u(t)$なので\cref{eq:11-S}。$t\to\infty$とすると(H3)の有限性から$S_u(t)\to0$で、$S(\infty)=\pi$。事象$\{T=\infty\}=\bigcap_n\{T>n\}$の確率は同じ極限である。\cref{eq:11-S}を微分して$-S'=(1-\pi)f_u$（ほとんどすべての$t$で）。$\lambda=f/S$が\cref{eq:11-haz}である。$\pi>0$なら$\pi\le S(t)\le1$なので
+\[
+(1-\pi)f_u(t)\le\lambda(t)\le\frac{(1-\pi)f_u(t)}{\pi}.
+\]
+両側の不等式が、同値を与える。$\lambda_u\le M$なら$f_u=\lambda_uS_u\le MS_u\to0$（$S_u=0$の所は$f_u=0$）。
+\end{proof}
+ここで$f_u\to0$と書くときは、この密度の版をとった$t\to\infty$の極限である。
+
+$\pi>0$なら累積ハザードは$\Lambda(\infty)=-\log\pi<\infty$で（SV1 定理2.10）、集団のハザードが全体として有限にしか積もらない。ただし、積分が有限でもハザードが$0$に近づくとは限らない。
+
+\begin{hanrei}[ハザードが$0$に近づかない治癒モデル]\label[hanrei]{cex:11-spike}
+$\lambda_u$の有界性だけを外す（$0<\pi<1$、$S_u(\infty)=0$は保つ）。$f_u(t)=\frac12e^{-t}+\sum_{n\ge1}\max\{0,1-2^{n+1}\abs{t-n}\}$とする。右の和は時刻$n$を中心とする高さ$1$、幅$2^{-n}$の三角の山で、面積は$2^{-n-1}$、和は$\frac12$である。山は重ならず、$\int_0^\infty f_u=\frac12+\frac12=1$なので、$f_u$は連続な密度である。ところが$f_u(n)\ge1$だから、\cref{eq:11-haz}より$\lambda(n)\ge(1-\pi)\cdot1/1=1-\pi$で、$0$に近づかない。$\lambda_u(n)=f_u(n)/S_u(n)$は$S_u(n)\to0$のため無限大に発散する。$\pi>0$を外して$S_u(t)=e^{-t}$、$\pi=0$とすると、$\lambda_u$は有界でも$\lambda\equiv1$である。
+\end{hanrei}
+
+\begin{rei}[数で見る]\label[rei]{ex:11-mix}
+$\pi=0.4$、$S_u(t)=e^{-t}$とすると、付表より$e^{-1}=0.3679$、$e^{-5}=0.0067$で、$\lambda(0)=0.6$、$\lambda(1)=0.356$、$\lambda(5)=0.010$。未治癒の人のハザードは$1$のまま変わらないのに、集団のハザードは下がる。生き残った人の中で治癒した人の割合$\Prob(B=1\mid T>t)=\pi/S(t)$が増えるからで、\cref{ch:05}の生存者の選択と同じ仕組みである（\cref{cex:05-cure}の「$Z=0$の人」が、ここの治癒した人である）。
+\end{rei}
+
+2群で$S_u$が同じで治癒割合だけが違うとき、比例ハザードにはならない。
+
+\begin{meidai}[治癒割合だけの差は比例ハザードではない]\label[meidai]{prop:11-notph}\Shoumei\
+群$j=1,2$で、(H1) $0<\pi_j<1$、$\pi_1\ne\pi_2$。(H2) $S_u$は両群で同じで、密度$f_u$をもち$S_u(0)=1$、$S_u(\infty)=0$。このとき$f_u>0$の時刻で
+\[
+\frac{\lambda_2(t)}{\lambda_1(t)}=\frac{1-\pi_2}{1-\pi_1}\cdot g(S_u(t)),\qquad g(s)=\frac{\pi_1+(1-\pi_1)s}{\pi_2+(1-\pi_2)s}
+\]
+で、比は定数にならない。
+\end{meidai}
+\begin{proof}
+比の式は\cref{eq:11-haz}の割り算。$g'(s)$の分子は$(1-\pi_1)\pi_2-\pi_1(1-\pi_2)=\pi_2-\pi_1\ne0$なので$g$は$[0,1]$で狭義単調である。比が$f_u>0$の所でほとんど一定なら、そこで$S_u$が一定になる。ところが$S_u$は$1$から$0$まで連続に下がり、下がるのは$f_u>0$の時刻だけである。矛盾する。
+\end{proof}
+
+$\pi_1=0.4$、$\pi_2=0.2$なら、比は$t=0$で$0.8/0.6=4/3$、$S_u=0.5$の時点で$14/9$、遠い将来は$8/3$である。
+
+\section{有界累積ハザード型}\label{sec:11-bounded}
+
+治癒を「集団の分割」でなく「原因の数」から作る道もある。手術後に残った再発の原因（たとえば腫瘍の細胞）が$N$個あり、それぞれが独立な時間の後に再発を起こし、最初の再発がイベントになる、という機構である。1個もなければ再発しない。
+
+\begin{teigi}[潜在原因モデル]\label[teigi]{def:11-latent}
+$N\sim\Po(\theta)$（$\theta>0$）、$Z_1,Z_2,\dots$は$(0,\infty)$に値をとる独立な変数で分布関数は$F$、$N$は$(Z_i)$と独立とする。$T=\min(Z_1,\dots,Z_N)$（$N=0$なら$T=\infty$）。
+\end{teigi}
+
+\begin{teiri}[有界累積ハザード型]\label[teiri]{thm:11-bch}\Shoumei\
+(H1) \cref{def:11-latent}の$N\sim\Po(\theta)$。(H2) $Z_i$は独立で同じ分布$F$。(H3) $N$と$(Z_i)$は独立。このとき
+\[
+S(t)=\exp\{-\theta F(t)\},\qquad \Prob(T=\infty)=e^{-\theta}.
+\]
+$F$が密度$f$をもつなら、$\lambda(t)=\theta f(t)$、累積ハザードは$\theta F(t)\le\theta$で有界である。
+\end{teiri}
+\begin{proof}
+$\{T>t\}=\bigcup_{n\ge0}\{N=n,\ Z_1>t,\dots,Z_n>t\}$は互いに排反な可測事象の和なので、$T$は確率変数で、(H3)と(H2)より
+\[
+S(t)=\sum_{n=0}^\infty e^{-\theta}\frac{\theta^n}{n!}\{1-F(t)\}^n=e^{-\theta}e^{\theta\{1-F(t)\}}=e^{-\theta F(t)}.
+\]
+項はすべて非負で、和は指数関数の級数である。$t\to\infty$で$F\to1$（$Z_i<\infty$）だから$\Prob(T=\infty)=\lim S=e^{-\theta}$。$F$に密度があれば$-\log S=\theta F$を微分する。
+\end{proof}
+
+(H2)の独立性だけを外すと、式は成り立たない。$N\sim\Po(\theta)$と分布$F$の変数$Z$を独立にとり、すべての$i$で$Z_i=Z$とする（各$Z_i$の分布は$F$のままで、$N$と$(Z_i)$も独立である）。このとき$T$は、$N\ge1$なら$Z$、$N=0$なら$\infty$なので
+\[
+S(t)=\Prob(N=0)+\Prob(N\ge1)\Prob(Z>t)=e^{-\theta}+(1-e^{-\theta})\{1-F(t)\}.
+\]
+$\theta=1$で$F(t)=0.5$となる時刻では、付表より$e^{-1}=0.3679$なので$S(t)=0.3679+0.6321\times0.5=0.684$となる。$e^{-\theta F(t)}=e^{-0.5}=0.6065$（付表より）と違う。原因が同時に働くので、個数が多くても再発は早まらない。治癒割合$\Prob(T=\infty)=e^{-\theta}$は変わらない。
+
+$F$が跳ぶとき、$S=e^{-\theta F}$は成り立つが、累積ハザード$\Lambda$は$\theta F$ではない（$\Lambda$は離散部分で$S=\prod(1-\dd\Lambda)$を満たす。SV1 定理2.10）。「累積ハザードが$\theta F$」という呼び名は、$F$が連続な場合のものである。
+
+\begin{rei}[数で見る]\label[rei]{ex:11-bch}
+$\theta=1$、$F(t)=1-2^{-t}$とする。$t=1$で$F=0.5$、$S(1)=e^{-0.5}=0.6065$（付表より）、治癒割合は$e^{-1}=0.3679$である。
+\end{rei}
+
+\begin{meidai}[$\theta$にだけ共変量が入れば比例ハザード]\label[meidai]{prop:11-ph}\Shoumei\
+\cref{thm:11-bch}で、(H4) $\theta(\bm x)=\exp(\bm x\transp\bm\beta)$、(H5) $F$は$\bm x$によらず密度$f$をもつ、とする。このとき$\lambda(t\mid\bm x)=\theta(\bm x)f(t)$で、2人の比は$\exp\{(\bm x-\bm x')\transp\bm\beta\}$となり時間によらない（$f(t)>0$の時刻）。
+\end{meidai}
+\begin{proof}
+定理の$\lambda=\theta f$に(H4)と(H5)を代入し、$f(t)$を約す。
+\end{proof}
+(H5)を外すと成り立たない。$F_1(t)=1-e^{-t}$、$F_2(t)=1-e^{-2t}$で$\theta$が同じなら、比は$f_2/f_1=2e^{-t}$で時間とともに変わる。
+
+2つの型は別物に見えるが、共変量がなければ同じ生存関数の族である。
+
+\begin{teiri}[2つの型の書き換え]\label[teiri]{thm:11-convert}\Shoumei\
+(a) $\theta>0$と$(0,\infty)$上の分布関数$F$に対し、$e^{-\theta F(t)}=\pi+(1-\pi)S_u(t)$で
+\[
+\pi=e^{-\theta},\qquad S_u(t)=\frac{e^{-\theta F(t)}-e^{-\theta}}{1-e^{-\theta}}
+\]
+となり、$S_u$は有限な正の時間の生存関数である。これは$\Prob(T>t\mid N\ge1)$でもある。
+(b) 逆に、$0<\pi<1$と$S_u(0)=1$、$S_u(\infty)=0$の生存関数$S_u$に対し、$\theta=-\log\pi$、$F(t)=-\theta^{-1}\log\{\pi+(1-\pi)S_u(t)\}$は$\theta>0$と分布関数で、$e^{-\theta F}=\pi+(1-\pi)S_u$を満たす。$(\theta,F)$は一意である。
+\end{teiri}
+\begin{proof}
+(a) $F(0)=0$、$F$は非減少・右連続、$F(\infty)=1$なので、$S_u$は$1$から$0$へ下がる非増加で右連続な関数である。等式は$S_u$の定義を並べ替える。$\{N=0\}$は$\{T>t\}$に含まれるので、$\Prob(T>t\mid N\ge1)=\{S(t)-\Prob(N=0)\}/\Prob(N\ge1)$で右辺と同じ。
+(b) $G(t)=\pi+(1-\pi)S_u(t)$は$1$から$\pi$へ下がる非増加で右連続な関数なので、$-\log G$は$0$から$\theta$へ上がる。$F=-\log G/\theta$は分布関数である。$\theta$は$S(\infty)=e^{-\theta}$から、$F$は$F=-\log S/\theta$から決まるので一意である。
+\end{proof}
+
+$\pi=0$は有界累積ハザード型に含まれない（$\theta=\infty$になる）。$F$や$S_u$を指数分布などに限ると、2つの型は一般に違う分布の族になる。共変量を入れると、違いは係数の意味に出る。混合型は「治るか」と「治らない人がいつ起こすか」を別の式に置き、有界累積ハザード型は$\theta(\bm x)$の1つの式が両方を動かす（$S_u$が$\theta$に依る）。\cref{fig:11-types}は$\theta=1$、$F=1-e^{-t}$の例で、2群（$\theta=1$と$2$）はハザードが比例するが、$S_u$を$e^{-t}$に固定して治癒割合だけを$0.4$と$0.2$にした混合型は、比が時間で動く。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.47\linewidth,height=45mm,xlabel={$t$},ylabel={$S(t)$},ymin=0,ymax=1,xmin=0,xmax=5,
+  tick label style={font=\scriptsize},label style={font=\small},legend style={font=\scriptsize,draw=none},title style={font=\small},title={有界累積ハザード型}]
+\addplot[bkblue,thick,domain=0:5,samples=60]{exp(-(1-exp(-x)))};
+\addplot[bkred,thick,dashed,domain=0:5,samples=60]{exp(-2*(1-exp(-x)))};
+\legend{$\theta=1$,$\theta=2$}
+\end{axis}
+\end{tikzpicture}\hfill
+\begin{tikzpicture}
+\begin{axis}[width=0.47\linewidth,height=45mm,xlabel={$t$},ylabel={ハザード比},ymin=1,ymax=2.8,xmin=0,xmax=6,
+  tick label style={font=\scriptsize},label style={font=\small},legend style={font=\scriptsize,draw=none,at={(0.02,0.98)},anchor=north west},title style={font=\small},title={群2と群1の比}]
+\addplot[bkblue,thick,domain=0:6]{2};
+\addplot[bkorange,thick,dashed,domain=0:6,samples=60]{(0.8/0.6)*(0.4+0.6*exp(-x))/(0.2+0.8*exp(-x))};
+\legend{$\theta$が2倍,混合型}
+\end{axis}
+\end{tikzpicture}
+\caption{2つの型の違い。左は生存関数、右は2群のハザード比}\label{fig:11-types}
+\end{figure}
+
+\section{治癒割合はデータから決まるか}\label{sec:11-ident}
+
+推定の話の前に、データの分布が$\pi$を決めるかを調べる。まず、打ち切りがなく$T$の分布全体が分かる理想的な場合である。
+
+ここでいう\emphx{識別}は、観測されるものの分布が母数をただ1つに決める、という性質である。標本をいくら増やしても、観測の分布が同じ2つの母数は区別できない。推定量の作り方を考える前に、調べる側の分布を決め、その分布から何が読めるかを確かめる。以下では見える範囲を、全時間、時刻$\tau$まで、打ち切りを通したもの、の順に狭めて調べる。
+
+\begin{teiri}[全時間を観測できる場合]\label[teiri]{thm:11-complete}\Shoumei\
+(H1) $T$の分布は\cref{def:11-mix}の形$S=\pi+(1-\pi)S_u$で、$0\le\pi<1$。(H2) $S_u(\infty)=0$。このとき$(\pi,S_u)$は$S$から一意に決まり、$\pi=S(\infty)$、$S_u(t)=\{S(t)-\pi\}/(1-\pi)$。
+\end{teiri}
+\begin{proof}
+$t\to\infty$で(H2)より$S\to\pi$。残りは$S_u$について解くだけで、$\pi<1$で割れる。
+\end{proof}
+(H2)を外すと一意でない。$S_u(t)=0.5+0.5e^{-t}$（$S_u(\infty)=0.5$）、$\pi=0.2$と、$\pi'=0.6$、$S_u'(t)=e^{-t}$は、同じ$S=0.6+0.4e^{-t}$を与える（$0.2+0.8(0.5+0.5e^{-t})=0.6+0.4e^{-t}$）。「未治癒」に再発しない人が混ざると、治癒割合は約束しだいになる。
+
+\subsection{追跡が有限の場合}
+
+現実には$[0,\tau]$しか見えない。
+
+\begin{teiri}[追跡が$\tau$まで]\label[teiri]{thm:11-interval}\Shoumei\
+(H1) $[0,\tau]$の上で、$S$は\cref{def:11-mix}の形のある生存関数と一致し、$S(0)=1$。(H2) 観測は$S$の$[0,\tau]$の部分だけを決める。このとき、$[0,\tau]$の$S$と両立する$\pi$の集合は、区間$[0,S(\tau)]$から（$S(\tau)=1$なら$\pi=1$を除いたもの）である。
+\end{teiri}
+\begin{proof}
+必要性：$S(\tau)=\pi+(1-\pi)S_u(\tau)\ge\pi$。十分性：$0\le\pi\le S(\tau)$、$\pi<1$とする。$t\le\tau$で$S_u(t)=\{S(t)-\pi\}/(1-\pi)$、$t>\tau$で$S_u(t)=S_u(\tau)e^{-(t-\tau)}$とする。$S_u(0)=1$、$S_u(\tau)\ge0$で、$S_u$は非増加・右連続、$S_u(\infty)=0$だから、有限な時間の生存関数である。$[0,\tau]$では$\pi+(1-\pi)S_u=S$になる。
+\end{proof}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=12mm,y=22mm,font=\small]
+\draw[->] (0,0)--(8.4,0) node[right]{$\tau$};
+\draw[->] (0,0)--(0,1.15) node[above]{$\pi$の範囲の上端$S(\tau)$};
+\draw[very thick,bkblue,domain=0:8,samples=80] plot (\x,{0.4+0.6*exp(-\x/1.5)});
+\fill[bkblue!15] (0,0)--plot[domain=0:8,samples=80] (\x,{0.4+0.6*exp(-\x/1.5)})--(8,0)--cycle;
+\draw[very thick,bkblue,domain=0:8,samples=80] plot (\x,{0.4+0.6*exp(-\x/1.5)});
+\draw[dashed,bkred] (0,0.4)--(8,0.4) node[above left,xshift=-2mm]{真の治癒割合$0.4$};
+\foreach \y in {0.4,1} {\draw (0.06,\y)--(-0.06,\y) node[left]{$\y$};}
+\node[bkblue!60!black] at (2.2,0.2) {両立する$\pi$（塗った帯）};
+\end{tikzpicture}
+\caption{追跡の終わり$\tau$と、両立する$\pi$の区間$[0,S(\tau)]$（$S=0.4+0.6e^{-t/1.5}$の模式図）}\label{fig:11-width}
+\end{figure}
+
+\cref{fig:11-width}は、$S_u$の形を仮定しなければ、追跡を延ばすと上端は下がるが下端はいつも$0$であることを示す。冒頭の\cref{fig:11-two}の2つの集団がこの定理の実例である（$\tau=5$、$S(\tau)=0.4$。アは$\pi=0.4$、イは$\pi=0$で、イの$S_u$は5年より後を$S_u(t)=0.4\,e^{-(t-5)/5}$と延ばしたもの）。
+
+\begin{hanrei}[水平な曲線は治癒の証拠ではない]\label[hanrei]{cex:11-flat}
+全員が有限の時間で再発する集団でも、追跡の間は平らに見える。6割は再発が速く（率$2$の指数分布）、4割は遅い（平均$50$年の指数分布）とすると
+\[
+S(t)=0.6\,e^{-2t}+0.4\,e^{-t/50}
+\]
+で、$S(3)=0.378$、$S(5)=0.362$である（付表より$e^{-6}=0.0025$、$e^{-0.1}=0.9048$、$e^{-0.06}=1-0.06+0.0018=0.942$）。2年間の下がりは$0.016$しかない。それでも$S(\infty)=0$で治癒割合は$0$である。外れているのは「未治癒の人の再発は追跡の終わりまでにすべて起こる」という仮定だけである。
+\end{hanrei}
+
+\cref{thm:11-interval}の証明の作り方は、追跡の後を自由に選べることに尽きる。$\pi$を$S(\tau)$より小さくとれば、そのぶんの確率$S(\tau)-\pi$を「追跡の後に再発する人」に回せばよい。逆に$\pi$を大きくする向きは$S(\tau)$で止まる。治癒した人も追跡の終わりに生きているからである。したがってデータは治癒割合の\emph{上限}を与えるが、下限は与えない。下限を上げたければ、追跡の外の振る舞いについての知識が要る。
+
+\subsection{十分な追跡}
+
+打ち切りのあるとき、どこまで見えるかは打ち切りの分布が決める。$\tau_C=\sup\{t:\Prob(C>t)>0\}$を打ち切り分布の上端、$\tau_u=\sup\{t:S_u(t)>0\}$を未治癒の分布の台の上端とする。
+
+\begin{teiri}[十分な追跡のもとでの識別]\label[teiri]{thm:11-follow}\Shoumei\
+(H1) \cref{def:11-mix}で$S_u$は連続。(H2) $C$は$T$と独立で、$C<\infty$。このとき次が成り立つ。
+\begin{enumerate}[label=(\alph*),leftmargin=2.6em]
+\item 観測$(\tilde T,\delta)$の分布は、$[0,\tau_C]$の$S$（$\tau_C=\infty$なら$[0,\infty)$の$S$）を決め、その先の$S$には依らない。
+\item $\tau_C<\infty$で$S(\tau_C)<1$なら、両立する$\pi$の集合は$[0,S(\tau_C)]$である。$\tau_C=\infty$なら$\pi=S(\infty)$に決まる。
+\item $\tau_u\le\tau_C$（十分な追跡、sufficient follow-up）をみたすモデルに限れば、$\pi=S(\tau_C)$と一意に決まる。真のモデルがこの条件をみたすのは$S_u(\tau_C)=0$、すなわち$S(\tau_C)=\pi$のときである。
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+(a) (H2)より打ち切りは独立打ち切りである（SV1 命題3.5）。$t<\tau_C$で$S(t)>0$なら$\Prob(\tilde T\ge t)\ge S(t)\Prob(C\ge t)>0$で、観測の分布から作る累積ハザード$\Lambda^{\#}$は$\Lambda$に一致する（SV1 の独立打ち切りの定義）。$\Lambda^{\#}$の積積分が$S(t)$を与える。$\tau_C$と、$S$が$0$になった後の値は連続性（(H1)）から決まる。逆に、$\delta=1$の分布は$G(t-)\,\dd F_T(t)$、$\delta=0$の分布は$S(c)\,\dd\Prob_C(c)$（$G(t-)=\Prob(C\ge t)$）で、$C\le\tau_C$だから$\tau_C$より先は現れない。
+(b) $\tau_C<\infty$なら(a)により\cref{thm:11-interval}（$\tau=\tau_C$。そこで作った$S_u$は連続）が使える。$\tau_C=\infty$なら$S$全体が決まり\cref{thm:11-complete}。
+(c) $\tau_u\le\tau_C$なら$S_u(\tau_C)=0$（右連続性）で$S(\tau_C)=\pi$となり、これは観測が決める値である。$\tau_C=\infty$なら条件はいつも成り立ち$S(\infty)=\pi$。真のモデルについては、$S(\tau_C)=\pi+(1-\pi)S_u(\tau_C)$から読める。
+\end{proof}
+
+(c)の条件は、データから確かめる条件ではなく、\emphx{識別のための仮定}である。(b)が言うとおり、条件をみたすモデルと、みたさないモデル（$\pi'<S(\tau_C)$）が、同じデータの分布を作る。
+
+\begin{kei}[十分な追跡は検定では確かめられない]\label[kei]{cor:11-notest}\Shoumei\
+(H1) \cref{thm:11-follow}の(H1)と(H2)。(H2') $C$の分布は固定し、$\tau_C<\infty$、$0<S(\tau_C)<1$。このとき、「追跡は十分か」を判定するどの検定も、十分なモデルと不十分なモデルで棄却確率が等しい組をもつ。したがって、十分を帰無とする水準$\alpha$の検定の、その不十分な対立仮説に対する検出力は$\alpha$を超えない。
+\end{kei}
+\begin{proof}
+\cref{thm:11-follow}(b)で$\pi=S(\tau_C)$の十分なモデルと$\pi'=0$の不十分なモデルを作ると、観測の分布が同じである。
+\end{proof}
+
+話題として、マラーとジョウの検定（\cite{maller1994}）がある。考え方は、追跡が十分なら、最後のイベントの後に、イベントのない長い区間が残るはずだ、というものである。系が言うように、何も仮定しなければ確かめにはならないので、打ち切りや分布の裾についての仮定のもとでだけ意味をもつ。
+
+\subsection{カプラン・マイヤー推定量の最後の値}\label{sec:11-km}
+
+治癒割合の一番手軽な推定は、カプラン・マイヤー曲線の最後の値$\hat\pi=\hatS(t_{(n)})$（$t_{(n)}=\max_i\tilde T_i$）である。その極限は$S(\tau_C)$で、$\pi$とは限らない。
+
+\begin{teiri}[最後の値の極限]\label[teiri]{thm:11-km}\Shoumei\
+(H1) $(T_i,C_i)$は独立同分布で、$T_i$と$C_i$は独立、$0<C_i<\infty$。(H2) $S$は\cref{def:11-mix}の形で、$S_u$は連続。このとき$\hatS(t_{(n)})\to S(\tau_C)$（確率収束）。$\tau_C=\infty$なら右辺は$\pi$である。
+\end{teiri}
+\begin{proof}
+$c=S(\tau_C)$（$\tau_C=\infty$なら$c=\pi$）とし、$s^*=\sup\{s<\tau_C:S(s)>0\}$とする。$C_i>0$、$S(0)=1$と$S$の連続性から$s^*>0$である。$s<s^*$なら$s<\tau_C$かつ$S(s)>0$なので、SV1 定理4.6（(H1)独立同分布、イベントの分布が連続なことは(H2)から、$y(s)>0$、独立打ち切りは(H1)から）により$\hatS(s)\to S(s)$（概収束）。$\Prob(\tilde T>s)=S(s)\Prob(C>s)>0$なので、確率$1$で、$n$が大きければ$t_{(n)}>s$となり、$\hatS(t_{(n)})\le\hatS(s)$。よって$\limsup\hatS(t_{(n)})\le S(s)$で、$s\uparrow s^*$とすると右辺は$S(s^*)$になる（$s^*=\infty$なら$\pi$）。$s^*<\tau_C$なら、$S(s^*)>0$とすると連続性から$s^*$より少し先でも$S>0$となるので、$S(s^*)=0$であり、$c=0$である。$s^*=\tau_C$なら$S(s^*)=c$である。どちらの場合も$\limsup\hatS(t_{(n)})\le c$。
+
+$c=0$なら、下からは$\hatS\ge0$で終わる。$c>0$とする（このとき$s^*=\tau_C$）。$t_{(n)}\le\tau_C$（a.s.）で、上の議論から$t_{(n)}\to\tau_C$。$S(t)>0$の$t$を固定し、$M>t$をとる。$T_i$を$T_i\wedge M$に置き換えると、SV2 系2.4により、SV2 定義4.2の設定B（独立な記録。$[0,t]$でのハザードはもとと同じ）をみたし、$[0,t]$の記録は変わらない。観察中の人がいるのは$t_{(n)}$までなので、SV2 定理5.3の$S^*(t)$、すなわち観察中の人がいる時間のハザードだけを積んだ生存関数は、$S(t\wedge t_{(n)})$である。したがって定理5.3(b)より
+\begin{equation}\label{eq:11-mean1}
+\E\Bigl[\frac{\hatS(t)}{S(t\wedge t_{(n)})}\Bigr]=1.
+\end{equation}
+$\tau_C<\infty$なら$t=\tau_C$にとる。$\tau_C=\infty$なら$c=\pi>0$で、$t\to\infty$とすると、中身は$1/\pi$以下なので有界収束で同じ式が$\hatS(t_{(n)})/S(t_{(n)})$について成り立つ。どちらの場合も$X_n=\hatS(t_{(n)})/S(t_{(n)})$は$0\le X_n\le1/c$、$\E X_n=1$で、$S(t_{(n)})\to c>0$だから$\limsup X_n\le1$。有界収束で$\E(X_n-1)^+\to0$、$\E(X_n-1)^-=\E(X_n-1)^+\to0$となり、$X_n\to1$（$L^1$）。よって$\hatS(t_{(n)})=X_nS(t_{(n)})\to c$（確率収束）。
+\end{proof}
+
+\begin{rei}[追跡の長さと極限]\label[rei]{ex:11-kmlimit}
+$\pi=0.4$、$S_u(t)=e^{-t}$、$C\sim\mathrm U(0,c)$で、$C$は$T$と独立、組$(T_i,C_i)$は独立で同じ分布をもつとする。\cref{thm:11-km}より$\hat\pi$の極限は$S(c)=0.4+0.6e^{-c}$である。付表より$c=1$で$0.4+0.6\times0.3679=0.621$、$c=2$で$0.4+0.6\times0.1353=0.481$、$c=5$で$0.4+0.6\times0.0067=0.404$となる。打ち切りの上端が$2$年なら曲線の末尾は$0.48$、$5$年なら$0.40$のあたりになる。末尾の高さは追跡の長さで変わり、真の$0.4$に近いのは$c$が大きいときである。
+\end{rei}
+平らに見えるかどうかは、データから判断しにくい。$8$人を追い、時刻$1,2,3$で再発し、時刻$4,6$で打ち切られ、時刻$5$で再発し、残りの$2$人は時刻$7$で打ち切られた、という記録を考える（人工の値）。カプラン・マイヤー推定値は$\frac78$、$\frac34$、$\frac58$（時刻$3$まで）、時刻$5$のリスク集合は$\{5,6,7,7\}$の$4$人なので$\frac58\times\frac34=0.469$で、その後は下がらない。最後の値$0.47$は「治った割合」と読めそうだが、時刻$5$より後に観察していたのは$3$人だけで、次の再発が起こらなかったのか、起こる前に追跡が終わったのかは区別できない。
+
+$S(\tau_C)=\pi+(1-\pi)S_u(\tau_C)\ge\pi$で、追跡が十分でなければ$\hat\pi$は\emph{治癒割合より大きい値}に近づく。打ち切りと$T$の独立を外すと、どちらの向きにも壊れる。
+
+\begin{hanrei}[打ち切りが治癒に依存する]\label[hanrei]{cex:11-depcens}
+$\pi=0.4$、$S_u(t)=e^{-t}$で、治った人は時刻$1$で打ち切り（$C=1$）、治らない人は再発の後（$C=T+1$）に打ち切る。$T$と$C$の独立だけが外れる。時刻$1$より前は観測の累積ハザードは正しいが、$1$より後はリスク集合が未治癒の人だけになり、ハザードが$1$になる。$\hatS(t)$の極限は$S(1)\,e^{-(t-1)}\to0$で、$\hat\pi\to0$（$S(1)=0.621$）。
+\end{hanrei}
+
+ワイブル型のように$S_u$の形をうまく仮定すれば、有限の追跡でも$\pi$は決まる。形を仮定しても決まらないことはある。たとえば$S_u$が$[0,b]$の一様分布で$b>\tau$なら、$[0,\tau]$の$S$が決めるのは$(1-\pi)/b$だけである。
+
+\begin{teiri}[ワイブル型の$S_u$]\label[teiri]{thm:11-weib}\Shoumei\
+(H1) $S_u(t)=\exp(-at^k)$、$a>0$、$k>0$。(H2) $0\le\pi<1$。このとき、任意の$\tau>0$に対し、$[0,\tau]$の$S=\pi+(1-\pi)S_u$は$(\pi,a,k)$を一意に決める。
+\end{teiri}
+\begin{proof}
+$F(t)=1-S(t)=(1-\pi)(1-e^{-at^k})$で、$1-e^{-x}=x-x^2/2+O(x^3)$から、$t\downarrow0$で$F(t)/t^k\to(1-\pi)a>0$。別の組$(\pi',a',k')$が同じ$F$で$k<k'$なら、同じ$F(t)/t^k$が$(F(t)/t^{k'})\,t^{k'-k}\to0$となり矛盾。よって$k=k'$で、$c_1=(1-\pi)a$も一致する。次の項は$\{c_1t^k-F(t)\}/t^{2k}\to(1-\pi)a^2/2=c_1a/2$で、$a$が決まり、$\pi=1-c_1/a$。
+\end{proof}
+
+使ったのは$t=0$の近くの形だけである。識別ができたのは、短い追跡の形を同じ式で先まで延ばす\emphx{外挿の仮定}のおかげで、データが裾を見せたからではない。実際、$a$を決める情報は$t^{2k}$の次数の小さな差にしかなく、$\tau$が短いと推定の分散が大きい（\cref{sec:11-sim}）。
+
+\section{打ち切りのもとの尤度と推定}\label{sec:11-lik}
+
+\begin{teiri}[混合治癒モデルの尤度]\label[teiri]{thm:11-lik}\Shoumei\
+(H1) $(B_i,T_i,C_i)$（$i\le n$）は独立で、$(B_i,T_i)$は\cref{def:11-mix}に従う。$B_i=0$の人の$T_i$は密度$f_u(\cdot;\psi)$をもつ。(H2) $C_i$は$(B_i,T_i)$と独立で、$C_i<\infty$。(H3) $C_i$の分布は$(\pi,\psi)$を含まない。このとき尤度は、$(\pi,\psi)$を含まない因子を除いて
+\begin{equation}\label{eq:11-lik}
+L(\pi,\psi)=\prod_{i=1}^n\{(1-\pi)f_u(\tilde t_i;\psi)\}^{\delta_i}\,\{\pi+(1-\pi)S_u(\tilde t_i;\psi)\}^{1-\delta_i}.
+\end{equation}
+\end{teiri}
+\begin{proof}
+確率モデルは(H1)である。$\delta_i=1$は$\{B_i=0,\ T_i\le C_i\}$、$\delta_i=0$は$\{T_i>C_i\}$（$B_i=1$を含む）。独立性(H2)より、$A\subset(0,\infty)$に対し
+\[
+\Prob(\tilde T_i\in A,\delta_i=1)=\int_A(1-\pi)f_u(t)\,G_i(t-)\,\dd t,\qquad
+\Prob(\tilde T_i\in A,\delta_i=0)=\int_AS(c)\,\dd\Prob_{C_i}(c).
+\]
+$G_i$と$\Prob_{C_i}$は(H3)より母数を含まないので、密度の母数を含む部分が\cref{eq:11-lik}である。$T_i=\infty$がありうるので、SV1 定理3.10の仮定（$T$が$(0,\infty)$に密度）は一部外れる。そのためここで直接導いた。
+\end{proof}
+
+対数尤度$\ell=\log L$は$\ell=\sum_i\delta_i\{\log(1-\pi)+\log f_u\}+\sum_i(1-\delta_i)\log S$で、スコアは
+\begin{align*}
+\frac{\partial\ell}{\partial\pi}&=-\frac{D}{1-\pi}+\sum_{\delta_i=0}\frac{1-S_u(\tilde t_i)}{S(\tilde t_i)},&
+\frac{\partial\ell}{\partial\psi}&=\sum_{\delta_i=1}\frac{\partial_\psi f_u(\tilde t_i)}{f_u(\tilde t_i)}+(1-\pi)\sum_{\delta_i=0}\frac{\partial_\psi S_u(\tilde t_i)}{S(\tilde t_i)}.
+\end{align*}
+
+\subsection{指数分布と共通の打ち切り時刻}
+
+$S_u(t)=e^{-\lambda t}$で全員を時刻$\tau$で打ち切る場合は、最大点を紙と付表で判定できる。イベント時刻の和を$W=\sum_{\delta_i=1}\tilde t_i$、平均を$\bar t=W/D$、打ち切り数を$m=n-D$とする。
+
+\begin{teiri}[最尤推定量があるのはいつか]\label[teiri]{thm:11-exp}\Shoumei\
+(H1) \cref{thm:11-lik}の仮定で$S_u(t)=e^{-\lambda t}$、$C_i=\tau$。(H2) $D\ge1$、$m\ge1$。$0\le\pi<1$、$\lambda>0$の上で$\ell$を最大にする。次が成り立つ。
+\begin{enumerate}[label=(\alph*),leftmargin=2.6em]
+\item $\pi>0$の内点の最大点があるのは
+\begin{equation}\label{eq:11-cond}
+\frac{\bar t}{\tau}<\frac1{\log(n/m)}-\frac mD
+\end{equation}
+のとき、そのときに限る（右辺は$1/2$より小さい）。とくに$\bar t<\tau/2$が\emph{必要}である。最大点は、$h(x)=1/x-1/(e^x-1)$として$h(\hat x)=\bar t/\tau$の解$\hat x$により$\hat\lambda=\hat x/\tau$、$\hat\pi=1-(D/n)/(1-e^{-\hat x})$。
+\item \cref{eq:11-cond}が成り立たないとき、最大点は境界$\pi=0$にあり、$\hat\lambda=D/(W+m\tau)$。
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+$p=(1-\pi)(1-e^{-\lambda\tau})$は$\tau$までにイベントが起こる確率で、打ち切りの確率は$1-p$である。$(1-\pi)=p/(1-e^{-\lambda\tau})$を$\ell$に入れると
+\[
+\ell=\underbrace{D\log p+m\log(1-p)}_{A(p)}+\underbrace{D\log\frac{\lambda}{1-e^{-\lambda\tau}}-\lambda W}_{g(\lambda)}.
+\]
+$g$は「$\tau$以下で起こった」という条件のもとの密度$\lambda e^{-\lambda t}/(1-e^{-\lambda\tau})$の対数尤度である。$0\le\pi<1$、$\lambda>0$は、$R=\{(p,\lambda):0<p\le1-e^{-\lambda\tau}\}$にあたる（$\pi=0$は等号）。
+
+$g'(\lambda)=D/\lambda-D\tau/(e^{\lambda\tau}-1)-W=D\tau\{h(\lambda\tau)-\bar t/\tau\}$。$h'(x)=-x^{-2}+e^x/(e^x-1)^2$で、$(e^x-1)^2/e^x=4\sinh^2(x/2)>x^2$だから$h'<0$。また$x\downarrow0$で$h\to1/2$（$1/(e^x-1)=1/x-1/2+x/12+\cdots$）、$x\to\infty$で$h\to0$。よって$g$は狭義に凹で、$\bar t/\tau<1/2$なら$\hat\lambda$がただ1つの最大点、$\bar t/\tau\ge1/2$なら$g'<0$である。$A$は$p=D/n$で最大の凹関数である。
+
+$\bar t/\tau<1/2$の場合：全体の最大点$(D/n,\hat\lambda)$が$R$の内部にあるのは$D/n<1-e^{-\hat x}$、つまり$\hat x>x_p=\log(n/m)$のときである。$h$は減少するので$\bar t/\tau<h(x_p)$と同じで、$e^{x_p}-1=D/m$から$h(x_p)$は\cref{eq:11-cond}の右辺である。そのとき$\hat\pi>0$。そうでなければ$(D/n,\hat\lambda)$は$R$の外か境界にある。$R$は、$\lambda\tau\ge-\log(1-p)$（右辺は凸）なので凸で、$\ell$は凹だから、$R$の点からその点へ向かう線分上で$\ell$は減らない。線分は境界$\pi=0$を通るので、最大点は境界にある。
+
+$\bar t/\tau\ge1/2$の場合：各$p$で$g$は$\lambda$について減少するので、最大は許される最小の$\lambda$、すなわち$\pi=0$である。境界では$\ell=D\log\lambda-\lambda(W+m\tau)$で、最大は$\lambda=D/(W+m\tau)$。
+\end{proof}
+
+$D=0$なら$\ell=n\log S(\tau)$の上限は$0$で、$\lambda\to0$か$\pi\to1$で近づくが到達しない（母数が端へ逃げる）。$m=0$なら$\ell=D\log(1-\pi)+D\log\lambda-\lambda W$なので、$\pi=0$、$\lambda=D/W$が最大点である。\cref{thm:11-exp}は、$\bar t<\tau/2$だけでは内点の解が保証されないことも示す（打ち切りが少なすぎる場合）。
+
+条件\cref{eq:11-cond}の読み方を述べる。$\bar t/\tau$が小さいほど、イベントは追跡の早いうちに集中し、打ち切りの$m$人は「もう起こらない人」に見える。反対に、追跡の終わりまでイベントがほぼ一様に続くと$\bar t/\tau$は$1/2$に近づき、指数分布はそれを「率が小さく、打ち切りの人もいずれ起こす」と説明する。そのとき治癒割合を増やしても尤度は上がらない。打ち切りが少ないと右辺は小さくなる。たとえば$D=9$、$m=1$なら右辺は$1/\log10-1/9=0.323$である（$\log10=2.303$）。
+
+\noindent\textbf{境界の検定}\quad $H_0:\pi=0$は母数空間の端なので、$2\{\ell(\hat\pi,\hat\psi)-\ell(0,\hat\psi_0)\}$の帰無分布はふつうの$\chisq_1$ではない。ST1 第II巻 系14.8(a)の仮定（境界の母数が1つで、残りは内点。展開などの(H1)から(H5)）が確かめられる場合には$\frac12\chisq_0+\frac12\chisq_1$になる。本章ではこの指数モデルで仮定の確認はしていない。極限分布がこの混合分布のとき、$5\%$の棄却値は$\chisq_1$の上側$10\%$点$2.71$（付表より）で、$3.84$を使うと保守的になる。\Inyou
+
+\subsection{EM アルゴリズム}
+
+$B_i$が分かれば尤度は2つに分かれる。そこで$B_i$を潜在変数とする。時刻$\tilde t_i$で打ち切られた人が未治癒である事後確率は、ベイズの公式で
+\[
+w_i=\Prob(B_i=0\mid T_i>\tilde t_i)=\frac{(1-\pi)S_u(\tilde t_i)}{\pi+(1-\pi)S_u(\tilde t_i)}
+\]
+（$C_i$は$(B_i,T_i)$と独立なので$C_i=\tilde t_i$を条件に足しても変わらない）。イベントの人は$w_i=1$である。現在の値$\phi'=(\pi',\lambda')$で$w_i$を計算し（E段階）、完全データの対数尤度の期待値
+\[
+Q(\phi\mid\phi')=\sum_i\{w_i\log(1-\pi)+(1-w_i)\log\pi\}+\sum_i\{\delta_i\log f_u(\tilde t_i)+(1-\delta_i)w_i\log S_u(\tilde t_i)\}
+\]
+を最大にする（M段階）。指数分布なら、
+\[
+\pi_{\mathrm{new}}=\frac1n\sum_i(1-w_i),\qquad\lambda_{\mathrm{new}}=\frac{D}{\sum_iw_i\tilde t_i}\quad(D\ge1).
+\]
+
+\begin{meidai}[尤度は減らない]\label[meidai]{prop:11-em}\Shoumei\
+(H1) \cref{thm:11-lik}のモデルで$0<S(\tilde t_i)$。(H2) $\phi_{\mathrm{new}}$は$Q(\cdot\mid\phi')$を最大にするか、少なくとも$\phi'$以上の値を与える。このとき$\ell(\phi_{\mathrm{new}})\ge\ell(\phi')$。
+\end{meidai}
+\begin{proof}
+打ち切りの人で$q_b(\phi)=\Prob_\phi(B=b\mid T>\tilde t)$とする。$\log\Prob_\phi(T>\tilde t)=\sum_bq_b(\phi')\log\frac{\Prob_\phi(B=b,T>\tilde t)}{q_b(\phi')}+\mathrm{KL}\{q(\phi')\Vert q(\phi)\}$（右辺の和を$q_b(\phi)$の定義で展開すれば確かめられる）。和は$Q$と、$\phi$を含まない項である。イベントの人の寄与は$Q$そのもの。足すと$\ell(\phi)=Q(\phi\mid\phi')+H+\sum\mathrm{KL}$。$\mathrm{KL}\ge0$（$-\sum q_b'\log(q_b/q_b')\ge-\log\sum q_b=0$、イェンセン）で、$\phi=\phi'$では$\mathrm{KL}=0$だから、$\ell(\phi_{\mathrm{new}})-\ell(\phi')\ge Q(\phi_{\mathrm{new}}\mid\phi')-Q(\phi'\mid\phi')\ge0$。
+\end{proof}
+
+\begin{reidai}[6人の1回の更新]\label[reidai]{reidai:11-em}
+6人のうち3人が時刻$0.5,1,1.5$で再発し、3人は時刻$4$で打ち切られた。初期値$\pi=0.5$、$\lambda=0.5$で1回更新せよ。
+\end{reidai}
+\begin{kaitou}{reidai:11-em}
+打ち切りの人は$e^{-0.5\times4}=e^{-2}=0.1353$（付表より）で、$w=\dfrac{0.5\times0.1353}{0.5+0.5\times0.1353}=0.1192$。
+\[
+\pi_{\mathrm{new}}=\frac{3(1-0.1192)}6=0.4404,\qquad\lambda_{\mathrm{new}}=\frac3{3+3\times0.1192\times4}=\frac3{4.4304}=0.6771.
+\]
+$\bar t/\tau=0.25$で\cref{eq:11-cond}の右辺$1/\log2-1=0.443$より小さく、内点の最大点がある。対数尤度は$\ell=-7.36$から$-7.16$へ増える（値は計算機で確かめた）。
+\end{kaitou}
+
+\subsection{識別の仮定と推定の仮定}
+ここまでの仮定は、性質の違う2種類に分かれる。\cref{tab:11-assume}にまとめる。
+\begin{table}[htbp]
+\centering\small
+\caption{治癒割合についての仮定の分け方}\label{tab:11-assume}
+\begin{tabular}{@{}L{0.16\linewidth}L{0.4\linewidth}L{0.36\linewidth}@{}}
+\toprule
+種類 & 中身 & データで確かめられるか\\
+\midrule
+識別 & 打ち切りが独立（共変量があれば条件つき独立） & 確かめられない\\
+識別 & 十分な追跡$\tau_u\le\tau_C$、または$S_u$の形（裾を決める仮定） & 確かめられない（\cref{cor:11-notest}）\\
+推定 & $S_u$の形、比例ハザード、ロジスティック & 追跡の中の当てはまりは調べられる。裾は調べられない\\
+推定 & 独立な人の標本、人数が大きいこと & 研究の設計で確かめる\\
+\bottomrule
+\end{tabular}
+\end{table}
+同じ仮定でも、指数分布のような形の仮定は、追跡の中の推定を助けるだけでなく、裾を決める識別の役目もする。形が違えば治癒割合の推定値が大きく変わることは、\cref{sec:11-sim}で見る。
+
+\section{共変量を入れる}\label{sec:11-reg}
+
+混合治癒コックスモデル（mixture cure Cox model）は、未治癒の確率にロジスティック回帰、未治癒の人のハザードに比例ハザードを置く。共変量$\bm x,\bm z$を与えて
+\[
+\logit\Prob(B=0\mid\bm x)=b_0+\bm x\transp\bm b,\qquad\lambda_u(t\mid\bm z)=\lambda_{0u}(t)\exp(\bm z\transp\bm\beta).
+\]
+打ち切りは$\bm x,\bm z$を与えて$(B,T)$と独立（条件つき独立打ち切り）と仮定する。$\bm b$は「治らない側に入る確率」の対数オッズの効果、$\bm\beta$は「治らない人がいつ起こすか」の効果で、意味が違う。集団のハザード比を1つ報告すると、この2つが混ざる。共変量$(\bm x_j,\bm z_j)$の群$j=1,2$の治癒割合を$\pi_j$とする。$\lambda_{0u}(t)$が$t\downarrow0$で有限の正の値に近づくなら、\cref{eq:11-haz}より、$t\downarrow0$での群2と群1のハザード比は$(1-\pi_2)/(1-\pi_1)$と$\exp\{(\bm z_2-\bm z_1)\transp\bm\beta\}$（未治癒の人の密度の比）の積で、時間がたつと$\pi$と$S_u$の形に応じて動く。$\bm\beta=\bm0$でも\cref{prop:11-notph}のとおり比例しない。
+
+\begin{rei}[初めの比が同じで、長期が違う]\label[rei]{ex:11-mixreg}
+基準の群は$\pi=0.4$、$S_u=e^{-t}$とする。群Aは治癒割合だけを$0.2$に変える（$\beta=0$）。群Bは治癒割合を$0.4$のまま、$S_u=e^{-4t/3}$にする（$e^\beta=4/3$）。時刻$0$のハザードは、基準が$0.6$、Aが$0.8$、Bが$0.6\times4/3=0.8$で、どちらの群も比は$4/3$である。ところが長期の生存割合はAが$0.2$、Bが$0.4$で大きく違う。初期のハザード比だけを見ても、治る人が減ったのか、起こるのが早まったのかは分からない。
+\end{rei}
+これは混合治癒モデルが2つの回帰式を持つ理由であり、2つを分けて報告する理由でもある。
+
+推定は、$\lambda_{0u}$の形を決めずに、EM の M段階で$b$をロジスティック回帰、$\beta$を重み$w_i$つきの部分尤度にする方法がある（\cite{pengdear2000,sytaylor2000}）。識別の条件について、リー・テイラー・サイ（\cite{li2001}）の抄録は、標準的な混合治癒モデルは、未治癒の人の生存関数が共変量に依らず、治癒の確率が共変量の任意の関数である場合を除いて識別できる、と述べている（本文は読んでいない。正確な仮定は原文で確かめること）。十分な追跡の仮定は、ここでも別に要る。\Inyou
+
+\section{治癒の読み方と使えない場面}\label{sec:11-read}
+
+\subsection{分布だけからは個人の治癒は決まらない}
+\cref{def:11-mix}は、治癒の印$B$が時刻$0$に決まっていると読める。しかし同じ分布は別の機構からも出る。
+
+\begin{hanrei}[個人の「治った」の印は分布からは決まらない]\label[hanrei]{cex:11-bm}
+全員が同じ母数をもち、境界$0$から距離$x_0>0$の所を出発する$X_t=x_0-\mu t+\sigma W_t$に従うとする（$W$は標準ブラウン運動、$\sigma>0$。SV4 定義2.1の記号で、$\mu>0$が境界へ向かう向き）。$\mu<0$、すなわち平均として境界から離れるとし、$X_t$が最初に$0$以下になる時刻を$T$とする。SV4 命題2.12より$\Prob(T=\infty)=1-e^{-2\abs{\mu}x_0/\sigma^2}>0$で、$T<\infty$の条件つきの分布は逆ガウス分布である。よって$S$は\cref{eq:11-S}の形だが、時刻$0$には全員が同じで、$B=\ind\{T=\infty\}$は未来の道で初めて決まる。時刻$0$に$B$を振ってから逆ガウス分布に従わせる機構と$T$の分布は同じなので、$T$の観測はどちらかを決めない。
+\end{hanrei}
+
+\subsection{治癒割合が同じで、未治癒の時間が違う2群}
+$\pi=0.4$で、群1は$S_u=e^{-t}$、群2は$S_u=e^{-2t}$とする。付表より$S_1(1)=0.621$、$S_2(1)=0.481$で、早い時期の差は大きい。打ち切りがなく$[0,5]$で比べると、2群が半々のときのログランク統計量の1人あたりの極限は、群1の観測イベントから期待数を引いた量にあたる$\int_0^5\frac{y_1y_2}{y_1+y_2}(\lambda_1-\lambda_2)\,\dd t$（$y_j=S_j/2$）で、$-0.024$と$0$でない。群2の早いイベントが多いからである。しかし$S_1(5)=0.4040$、$S_2(5)=0.4000$で、長い目で見た差はほぼない。ハザードの検定が有意でも、長期の治癒の差を意味しない。
+
+\subsection{相対生存と統計的治癒}
+がんの追跡では、ほかの原因の死亡があるため、全死因の生存関数は$0$に近づき、治癒割合は現れない。一般の人口の生存関数$S_P$に対する比$R(t)=S_O(t)/S_P(t)$（$S_O$は患者の全死因の生存関数）を相対生存という。$R(t)$が正の定数に落ち着くとき、患者の超過死亡がなくなったといい、これを統計的治癒と呼ぶ。$R$を「がんだけがある世界の生存率」と読むには、超過死亡とほかの死亡の独立という、確かめられない仮定が要る（\cref{ch:01}の競合リスクと同じ事情）。$R$が平らでも、個人が治ったことの証明にはならない。
+
+\subsection{使えない場面}
+次の場面では治癒モデルの数値を信じない。(1) 追跡が短く、カプラン・マイヤー曲線がまだ下がっている。(2) 平らな部分があっても、その先の観察が少なく打ち切りだけである（\cref{cex:11-flat}）。(3) 打ち切りが治癒の見込みと関係する（\cref{cex:11-depcens}）。たとえば調子のよい人ほど早く通院をやめる。(4) ほかの原因の死亡が多い（死亡を打ち切り扱いしたカプラン・マイヤーの平坦部は治癒割合ではない。\cref{ch:01}）。(5) $S_u$の形を誤る（次節）。(6) 時間が離散で同時刻のイベントが多い場合は、この章の連続分布の定理はそのままは使えない。
+
+\section{数値実験}\label{sec:11-sim}
+
+$\pi=0.3$、$S_u$はワイブル（$S_u(t)=\exp\{-(t/2)^{1.5}\}$）、打ち切りは$\mathrm U(0,c)$の人工データで、$n=500$、反復$400$、シード$2$つ。合格の基準は実行の前に\texttt{verify/sim\_ch11.py}の先頭に固定した。\cref{fig:11-sim}と\cref{tab:11-sim}（シード$20261101$。もう一方も同じ傾向）が結果である。
+
+\begin{table}[htbp]
+\centering\small
+\caption{治癒割合の推定の平均（括弧内はモンテカルロ標準誤差）。真の値は$0.3$。$\pi=0$の行は負の対照}\label{tab:11-sim}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+$c$ & $S(c)$ & カプラン・マイヤー & ワイブル（正しい形） & 指数（誤った形）\\
+\midrule
+$2$ & $0.558$ & $0.557$ ($0.003$) & $0.265$ ($0.011$) & $0.000$ ($0.000$)\\
+$3$ & $0.411$ & $0.414$ ($0.003$) & $0.272$ ($0.006$) & $0.000$ ($0.000$)\\
+$5$ & $0.313$ & $0.315$ ($0.002$) & $0.296$ ($0.002$) & $0.033$ ($0.003$)\\
+$10$ & $0.300$ & $0.298$ ($0.001$) & $0.298$ ($0.001$) & $0.263$ ($0.001$)\\
+$2$（$\pi=0$） & $0.368$ & $0.367$ ($0.004$) & $0.096$ ($0.006$) & $0.000$ ($0.000$)\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\linewidth]{第1版/figs/ch11_sim.pdf}
+\caption{追跡の長さ$c$と推定値（点は平均、線は反復の2.5\%点から97.5\%点）}\label{fig:11-sim}
+\end{figure}
+
+基準はすべて合格した（最尤推定の失敗は$0$回）。最尤推定は複数の初期値から解き、成功かどうかは解での勾配で判定している。1回目の実行では初期値が$1$つで、最適化の「収束」の表示をそのまま信じたため、初期値がほぼそのまま返る回が多いのに失敗を$0$回と数えていた。解き方を直し、同じシードで実行し直したのが上の値である（経緯はスクリプトの先頭に記録した）。
+
+読み取るべきことは次のとおりである。カプラン・マイヤーの最後の値は、理論どおり$S(c)$に寄り、追跡が短いと大きく偏る。負の対照$\pi=0$でも$0.367$が出る。正しい形（ワイブル）のモデルでも、短い追跡では推定が下に寄り、大きくばらつく。$c=2$では標準偏差が約$0.22$で、$30\%$の回は$\hat\pi=0$の境界になった。負の対照では$54\%$の回が$\hat\pi=0$だが、残りの回は正の値を返し、$400$回全体（$0$の回を含む）の平均は$0.096$である（正の値の回だけの平均は約$0.21$）。形を誤ると（指数）、$c=2,3$ではすべての回で$\hat\pi=0$、$c=5$でも平均$0.03$で、$c=10$でも$0.26$と偏る。どの裾の形が正しいかは、追跡の中のデータだけでは決まらない。
+
+\subsection{追跡が足りないときの感度分析}\label{sec:11-sens}
+追跡が十分だと言えないときは、治癒割合を1つの値にまとめず、仮定を変えた結果を並べて示す。手順の例は次のとおりである。
+\begin{enumerate}[leftmargin=2em]
+\item 裾の形を仮定しない範囲を出す。\cref{thm:11-interval}より$[0,S(\tau)]$である。組$(T_i,C_i)$が独立で同じ分布をもち、打ち切りが$T$と独立で$0<C_i<\infty$、$S_u$が連続であり、追跡の終わりが打ち切りの上端$\tau_C$なら、$S(\tau)$はカプラン・マイヤーの最後の値$\hatS(t_{(n)})$で推定できる（\cref{thm:11-km}）。推定の誤差も添える。
+\item 裾の形の族（ワイブル、対数ロジスティック、指数など）と、各族の区間の作り方を、結果を見る前に決める。
+\item 族ごとに$\hat\pi$と区間を出し、追跡の中の当てはまり（推定した$S$とカプラン・マイヤー曲線の重ね描き）を併記する。合わない族には、そのことを書き添える。
+\item 族による違いや区間の幅が結論を変えるほど大きければ、1点の値を治癒割合として報告せず、手順1の範囲と族ごとの結果を示す。
+\end{enumerate}
+族ごとの結果を並べても、\cref{thm:11-interval}の範囲が狭まるわけではない。本当の裾がどの族にも入らなければ、どの値も外れうる。追跡の中で当てはまりがよいことも、裾が正しい証拠にはならない。また$\pi=0$の境界の近くでは$\hat\pi$の分布が正規分布で近似できないので、「推定値$\pm1.96\times$標準誤差」の区間はそのまま使わない。上の実験の$c=3$では、正しいワイブル型の$\hat\pi$の平均が$0.27$、指数型はすべての回で$0$だった。形の選び方だけで結論が変わる例である。
+
+\begin{linkbox}[確率微分方程式への橋（飛ばしてよい）]
+治癒割合は、時間とともに状態が動く過程からも自然に出る。(1) 境界から離れる向きに平均が動くブラウン運動（\cref{cex:11-bm}、SV4 命題2.12）では、境界に着かない道がある。SV4 の第3章は治癒割合と追跡期間の関係を回帰の中で扱う。(2) 1匹から始まる出生死亡過程で出生率が死亡率を超えると、絶滅しない確率が正で、絶滅時刻をイベントにすれば治癒割合になる（MB2）。(3) 消滅の率が$0$の状態へ吸収される過程では、吸収された人にイベントが起こらない。状態$0$から、率$a$で消滅率$0$の状態へ、率$b$でイベントへ移るなら、治癒割合は$a/(a+b)$である。
+\end{linkbox}
+
+\section{演習}\label{sec:11-ex}
+
+\begin{enshu}\label[enshu]{enshu:11-A1}\Nan{A}（目安10分。道具：\cref{thm:11-mix}）\quad
+$S(t)=0.3+0.7\max\{1-t/4,0\}$の分布について、$\pi$と$S_u$、$0<t<4$のハザード、$\Prob(B=1\mid T>2)$を求めよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:11-A2}\Nan{A}（目安10分。道具：\cref{thm:11-bch,thm:11-convert}）\quad
+有界累積ハザード型$S=e^{-\theta F}$で治癒割合が$0.25$、ある時刻$t_1$で$F(t_1)=0.5$である。$\theta$、$S(t_1)$、$S_u(t_1)$を求めよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:11-A3}\Nan{A}（目安10分。道具：\cref{thm:11-interval}と、台の上端$\tau_u$の定義）\quad
+真の生存関数が$[0,8]$で次の階段関数である。追跡は$8$まで、打ち切りは$T$と独立とする。
+\begin{center}\small
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+区間 & $[0,1)$ & $[1,2)$ & $[2,3)$ & $[3,4)$ & $[4,8]$\\
+$S(t)$ & $1$ & $0.80$ & $0.62$ & $0.48$ & $0.35$\\
+\bottomrule
+\end{tabular}
+\end{center}
+(a) 何も仮定しないとき、両立する$\pi$の範囲を求めよ。(b) $\tau_u\le8$を仮定すると$\pi$はいくらか。(c) $\pi=0.2$をとる$S_u$を1つ作れ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:11-B1}\Nan{B}（目安20分。道具：\cref{prop:11-notph}）\quad
+$S_u(t)=e^{-t}$が共通で、治癒割合が群1は$0.5$、群2は$0.2$である。ハザード比$\lambda_2(t)/\lambda_1(t)$を$t=0$、$S_u(t)=0.5$の時点、$t\to\infty$で求め、比例ハザードでないことを述べよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:11-B2}\Nan{B}（目安25分。道具：\cref{thm:11-exp}）\quad
+$S_u$は率$\lambda$の指数分布で、10人を時刻$5$まで追い、イベントのなかった人はすべて時刻$5$で打ち切る。次の3つのデータで、$\pi>0$の最尤推定量があるかを判定し、ないときは最尤推定値$\hat\lambda$を求めよ。(I) イベント5件でイベント時刻の和は$5$。(II) イベント5件でイベント時刻の和は$12.5$。(III) イベント8件でイベント時刻の和は$16$。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:11-B3}\Nan{B}（目安20分。道具：\cref{prop:11-em}の前の更新式）\quad
+指数分布の混合治癒モデルで、5人のうち2人が時刻$1$と$2$で再発し、3人が時刻$2,4,4$で打ち切られた。$\pi=0.5$、$\lambda=0.5$から EM を1回更新せよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:11-C1}\Nan{C}（目安50分。道具：\cref{thm:11-bch,thm:11-interval}）\quad
+有界累積ハザード型$S(t)=\exp\{-\theta F(t)\}$を考える。(a) $F(t)=1-e^{-at}$（$a>0$）なら、$[0,\tau]$の$S$が$(\theta,a)$を一意に決めることを示せ。(b) $F$を任意の分布関数とするとき、$S$の$[0,\tau]$の部分と両立する$\theta$の範囲を求め、構成を与えよ。ただし$0<S(\tau)<1$とする。(c) (a)と(b)の違いを、何が識別を与えたかの言葉で述べよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:11-C2}\Nan{C}（目安40分。道具：\cref{thm:11-lik}のスコア）\quad
+\cref{thm:11-exp}の設定で、$\pi=0$の最尤推定値$\lambda_0=D/(W+m\tau)$を使うと、$\pi$のスコアは$U=m(e^{\lambda_0\tau}-1)-D$であることを示せ。次に、$\bar t\ge\tau/2$なら$U\le0$を示せ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:11-D1}\Nan{D}（数時間以上。計算機を使う）\quad
+追跡が不十分なとき、外挿の形を仮定して$\pi$の範囲を感度分析として報告する方法を考える。既知の部分は、\cref{thm:11-interval}より仮定なしの範囲が$[0,S(\tau)]$であること。未知の部分は、どんな形の族に絞れば、妥当で意味のある狭い範囲になるかである。達成の基準は、\texttt{verify/sim\_ch11.py}の設定で、形の族（ワイブル、対数ロジスティックなど）と範囲の作り方を事前に決め（\cref{sec:11-sens}の手順が出発点になる）、その範囲が真の$\pi$を含む割合と範囲の幅を、モンテカルロ標準誤差つきで報告すること。最初の一手は、対数ロジスティックの$S_u$の尤度を1つ足すことである。
+\end{enshu}
+
+\begin{summarybox}
+\begin{itemize}
+\item 混合治癒モデルは$S=\pi+(1-\pi)S_u$。$\pi>0$なら集団のハザードは$f_u\to0$のとき$0$に向かう（$\lambda_u$が有界なら十分）。密度をもつ$S_u$が同じで$\pi\in(0,1)$だけ違う2群は比例ハザードでない。
+\item 有界累積ハザード型は、潜在原因の数がポアソンで、原因が働くまでの時間が独立で同じ分布$F$をもち個数とも独立なら$S=e^{-\theta F}$。共変量がなければ$\pi\in(0,1)$の混合型と同じ族で、$F$が共通で$\theta=e^{\bm x\transp\bm\beta}$なら比例ハザード。
+\item $S_u(\infty)=0$と全時間の観測があれば$\pi$は決まる。追跡が有限で$S_u$の形を仮定しなければ、$[0,S(\tau)]$の（$1$を除く）どれでもよい。$\tau_u\le\tau_C$はデータから確かめられない識別の仮定である。
+\item カプラン・マイヤーの最後の値は、打ち切りが独立で、標本が独立同分布、連続な$S_u$の下で$S(\tau_C)$に収束し、追跡が不足すると$\pi$より大きい。
+\item 指数分布と共通の打ち切り（イベントと打ち切りが1件以上）では、内点の最尤推定量があるのは\cref{eq:11-cond}のときに限る。$\bar t<\tau/2$は必要条件にすぎない。EM は尤度を下げない。
+\item 水平な曲線は治癒の証拠ではなく、ハザードの差は長期の治癒の差ではない。
+\item 追跡が足りないときは、仮定なしの範囲と、事前に決めた裾の形ごとの推定を並べて報告する。
+\end{itemize}
+訳語：混合治癒モデル（mixture cure model）、有界累積ハザード型（bounded cumulative hazard model。促進時間モデル promotion time model とも呼ばれる）、十分な追跡（sufficient follow-up）、相対生存（relative survival）、超過死亡（excess mortality）。文献は\cite{boag1949,berksongage1952,farewell1982,maller1992,maller1996,chen1999,taylor1995,amico2018}を参照。\par
+次の第12章（依存打ち切りと感度分析）では、この章で独立と仮定した打ち切りが、イベントや治癒の見込みと関係する場合を扱う。
+\end{summarybox}

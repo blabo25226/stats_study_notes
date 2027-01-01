@@ -1,0 +1,540 @@
+\chapter{直接法と弱解の入口}\label{ch:12}
+
+針金の枠に膜を張る。枠の高さを決めると、膜はエネルギー$\int\abs{\nabla u}^2$がいちばん小さい形になると考えられる。エネルギーは$0$以上なので下限はある。では、下限があることから、最小をとる形があると言ってよいか。言えない。\cref{cex:10-weier}では、$\int_{-1}^1x^2y'^2\,\dd x$の下限は$0$だが、両端の条件をみたす最小化関数はなかった。存在を示すには、関数の集まりを選び直し、その中で極限がとれることを確かめる必要がある。\cref{prop:10-direct}はその手順の骨組みを与えた。
+
+この章では、その中身を区間$(0,1)$の上で具体的に作る。まず、折れ曲がる関数にも意味をもつ微分（弱微分）を定める。次に、方程式$-(au')'+cu=f$を積分の式に直した弱解が、ただ1つあることを示す。最後に、有限次元で近似する有限要素法の誤差を評価する。関数解析を学ぶ前の読者のための入口であり、一般の次元は、ポアソン方程式の弱解がただ1つあることまでを扱う。その先の理論の正本は M7（関数解析）の第III巻である。
+
+\begin{goalbox}
+\begin{enumerate}[itemsep=0pt]
+\item 弱微分を定義から計算し、$H^1_0(0,1)$の関数の連続性とポアンカレの不等式を証明できる。
+\item $-(au')'+cu=f$の弱解の一意存在をリースの表現定理で示し、係数が跳ぶ場合の解を計算できる。多次元のポアソン方程式の弱解の一意存在を証明できる。
+\item 直接法の3段（最小化列、弱収束する部分列、弱下半連続性）を通し、どの段が壊れると最小点がなくなるかを言える。
+\item セアの補題を証明し、区分1次の有限要素法の誤差の次数を、解の滑らかさから導ける。
+\item 有限のエネルギーをもつ拡張のない連続な境界値があることを、フーリエ係数の計算で示せる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad M1（微積分）、PR1（ルベーグ積分、$L^2$空間、フビニの定理）。この冊の\cref{ch:03}（\cref{thm:03-poincare}）、\cref{ch:05}（\cref{thm:05-converse,thm:05-weak,thm:05-poisson}）、\cref{ch:10}（\cref{sec:10-exist}）。関数解析（M7）は、下の定理の主張を認めれば読める。
+
+\noindent\textbf{証明なしに使う事実}
+\begin{enumerate}[label=(K\arabic*),leftmargin=*,itemsep=0pt]
+\item （PR1、M7 系5.22）$L^2(0,1)$は内積$(u,v)=\int_0^1uv\,\dd x$について完備で、$C_c^\infty(0,1)$はその中で稠密である。多次元の開集合$\Omega$の$L^2(\Omega)$も完備である。コーシー・シュワルツの不等式とフビニの定理も使う。
+\item （M7 補題16.2）変分法の基本補題：局所可積分な$g$が、すべての$\varphi\in C_c^\infty$で$\int g\varphi\,\dd x=0$をみたせば、$g=0$（a.e.）。
+\item （M7 定理3.28、定理3.35）ヒルベルト空間のリースの表現定理と、ラックス・ミルグラムの定理。
+\item （M7 定義7.1、系7.23）$u_k$が$u$に\emphx{弱収束}する（$u_k\rightharpoonup u$と書く）とは、すべての有界線形汎関数$G$で$G(u_k)\to G(u)$となることである。ヒルベルト空間の有界な列は、弱収束する部分列をもつ。
+\item （M7 補題16.6）軟化（滑らかな核との畳み込み）は、弱微分と順序を交換できる。\cref{sec:12-hadamard}と\cref{enshu:12-C2}の解答で使う。
+\end{enumerate}
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{この章の記号}\label{tab:12-symbols}
+\renewcommand{\arraystretch}{1.05}
+\begin{tabular}{L{36mm}L{112mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$I$、$\norm v$、$(u,v)$ & $I=(0,1)$。ノルムと内積は、断らなければ$L^2(I)$のもの。関数は実数値 \\
+$u'$ & 弱微分（\cref{def:12-weak}）。古典的な導関数があれば一致する \\
+$H^1(I)$、$\norm v_{H^1}$ & $u,u'\in L^2(I)$となる$u$の全体と、$\norm v_{H^1}^2=\norm v^2+\norm{v'}^2$ \\
+$H^1_0(I)$ & $C_c^\infty(I)$の$H^1$ノルムでの閉包 \\
+$\Omega$、$\partial_iv$、$H^1(\Omega)$、$H^1_0(\Omega)$ & 有界な開集合と、多次元の弱微分・空間（\cref{sec:12-nd}） \\
+$a(x)$、$c(x)$、$a_0$ & 方程式の係数と、$a$の下限。第10章の拡散行列$a$とは別 \\
+$B(u,v)$、$F(v)$、$J[v]$ & 双線形形式、右辺の有界線形汎関数、エネルギー$\frac12B(v,v)-F(v)$。第10章の被積分関数$F$とは別 \\
+$\norm v_B$、$\norm F_*$ & $\sqrt{B(v,v)}$と、$\abs{F(v)}\le C\norm{v'}$（$v\in H^1_0$）となる最小の$C$ \\
+$M$、$\kappa$ & $B$の有界性の定数と強圧性の定数（M7 の$\alpha$を$\kappa$と書く） \\
+$h=1/N$、$x_i=ih$、$K_i$ & 分割の幅、節点、要素$K_i=(x_{i-1},x_i)$ \\
+$V_h$、$u_h$、$I_hu$ & 区分1次の空間、有限要素解、節点で$u$に一致する区分1次の補間 \\
+$\alpha$ & \cref{sec:12-fem}では特異な解$x^\alpha-x$の指数 \\
+$D$、$E(v)$ & \cref{sec:12-hadamard}の単位円板と、$E(v)=\int_D\abs{\nabla v}^2$ \\
+$m$ & \cref{sec:12-direct}では$J$の下限、\cref{sec:12-hadamard}ではフーリエ係数の番号 \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\section{弱微分}\label{sec:12-weak}
+
+$\abs x$は$x=0$で微分できないが、そこ以外の傾き$\pm1$を$u'$と思えば、$\int_{-1}^1\abs x'^{\,2}\dd x$には意味がありそうである。折れ線はエネルギーを小さくする列の中に自然に現れる（\cref{fig:10-exist}）ので、こうした関数を仲間に入れたい。微分の性質のうち、部分積分の式だけを残して定義にする。
+
+\begin{teigi}[弱微分]\label{def:12-weak}
+開区間$J$の上の局所可積分な関数$u,w$が、すべての$\varphi\in C_c^\infty(J)$で
+\begin{equation}\label{eq:12-weakd}
+\int_Ju\,\varphi'\,\dd x=-\int_Jw\,\varphi\,\dd x
+\end{equation}
+をみたすとき、$w$を$u$の\emphx{弱微分}（weak derivative）といい、$u'=w$と書く。
+\end{teigi}
+
+弱微分は、あればa.e.でただ1つである（2つの差は(K2)により$0$）。$u\in C^1$なら部分積分で\cref{eq:12-weakd}が成り立つから、古典的な導関数は弱微分である。定義は M7 定義16.1 の1次元の場合である。
+
+\begin{meidai}[区分的に滑らかな関数]\label{prop:12-piece}
+(H1) $u$は$\overline J=[\ell,r]$で連続。(H2) 分点$\ell=p_0<p_1<\dots<p_n=r$があり、各開区間$(p_{j-1},p_j)$への$u$の制限は、$[p_{j-1},p_j]$上の$C^1$級の関数$u_j$に拡張できる。このとき、区間ごとの導関数が$u$の弱微分である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(H2)の$u_j$で部分積分すると、$\int_{p_{j-1}}^{p_j}u\varphi'=[u_j\varphi]_{p_{j-1}}^{p_j}-\int_{p_{j-1}}^{p_j}u'\varphi$である。(H1)より$u_j$の端の値は$u$の値に等しい。$j$について足すと、分点での値は隣どうしで打ち消し合い、両端では$\varphi=0$である。
+\end{proof}
+
+たとえば$\abs x$の弱微分は、$(-1,1)$で$x<0$なら$-1$、$x>0$なら$1$の関数である。(H1)の連続性を外すと結論は壊れる。
+
+\begin{hanrei}[段差は弱微分をもたない]\label{cex:12-step}
+$(-1,1)$で$H=\ind_{(0,1]}$とする。(H2)は成り立つが、$0$で跳ぶので(H1)が成り立たない。区間ごとの導関数は$0$だが、$\int_{-1}^1H\varphi'\,\dd x=\int_0^1\varphi'\,\dd x=-\varphi(0)$なので、$0$は弱微分でない。それどころか、局所可積分な弱微分$w$は1つもない。あるとすれば$\int w\varphi=\varphi(0)$である。$\rho\in C_c^\infty(-1,1)$を$0\le\rho\le1$、$\rho(0)=1$にとり、$\varphi_\varepsilon(x)=\rho(x/\varepsilon)$とすると、優収束定理より$\int w\varphi_\varepsilon\to0$だが、$\varphi_\varepsilon(0)=1$で矛盾する。とくに$L^2$の弱微分はもたない。
+\end{hanrei}
+
+\section{\texorpdfstring{$H^1$}{H1}と\texorpdfstring{$H^1_0$}{H10}}\label{sec:12-h10}
+
+弱微分が$L^2$に入る関数を集めた$H^1(I)$で、$(u,v)+(u',v')$を内積にすると、これは完備である。実際、コーシー列では$u_n\to u$、$u_n'\to w$（$L^2$）となり、\cref{eq:12-weakd}の両辺は$L^2$の収束で極限がとれるので、$u'=w$である。エネルギーの計算には$u'$が$L^2$に入ればよく、完備性は極限をとるのに要る。
+
+境界条件$u(0)=u(1)=0$は、このままでは意味がはっきりしない。$L^2$の元は1点の値をもたないからである。そこで、端の近くで$0$の滑らかな関数の極限として定める：$H^1_0(I)$を$C_c^\infty(I)$の$H^1$ノルムでの閉包とする。閉部分空間なので、これも完備である。任意の有界な開区間$J$でも$H^1(J)$、$H^1_0(J)$を同じように定める。下の\cref{lem:12-rep}と\cref{thm:12-h10}(a)は、区間を平行移動して伸び縮みさせれば（証明も同じ）、$J$でも成り立つ。
+
+\begin{hodai}[定数と積分表示]\label{lem:12-rep}
+(a) (H1) $w\in L^1(I)$が、すべての$\varphi\in C_c^\infty(I)$で$\int w\varphi'=0$をみたせば、$w$はa.e.で定数である。(b) (H2) $u\in H^1(I)$なら、$[0,1]$で連続な$\tilde u$があって、$\tilde u=u$（a.e.）で、$\tilde u(x)=\tilde u(0)+\int_0^xu'(t)\,\dd t$となる。\ \Shoumei
+\end{hodai}
+\begin{proof}
+(a) $\int_I\rho=1$の$\rho\in C_c^\infty(I)$を固定する。$\varphi\in C_c^\infty(I)$に対し、$\chi=\varphi-(\int\varphi)\rho$は積分が$0$なので、$\eta(x)=\int_0^x\chi$は$C_c^\infty(I)$に入る。$\eta$に(H1)を使うと$\int w\chi=0$、つまり$\int w\varphi=(\int\varphi)(\int w\rho)$である。$k=\int w\rho$とおけば$\int(w-k)\varphi=0$で、(K2)より$w=k$。
+
+(b) $W(x)=\int_0^xu'$は連続である。フビニの定理（$u'\varphi'$は可積分）より
+\[
+\int_0^1W\varphi'\,\dd x=\int_0^1u'(t)\int_t^1\varphi'(x)\,\dd x\,\dd t=-\int_0^1u'\varphi\,\dd t
+\]
+なので、$W'=u'$。よって$u-W$の弱微分は$0$で、(a)より定数$k$である。$\tilde u=k+W$とすればよい。
+\end{proof}
+
+以後、$H^1$の関数はいつも連続な$\tilde u$を選び、同じ記号$u$で書く。こうすると点の値に意味ができる。
+
+\begin{teiri}[$H^1_0$の関数]\label{thm:12-h10}
+(H1) $u\in H^1(I)$とする。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $u\in H^1_0(I)$であることと、$u(0)=u(1)=0$は同値である。
+\item $u\in H^1_0(I)$なら、$x,y\in[0,1]$で
+\begin{equation}\label{eq:12-point}
+\abs{u(x)-u(y)}\le\sqrt{\abs{x-y}}\,\norm{u'},\qquad\abs{u(x)}\le\sqrt x\,\norm{u'},\qquad\abs{u(x)}\le\sqrt{1-x}\,\norm{u'}.
+\end{equation}
+\end{enumerate}
+\Shoumei
+\end{teiri}
+\begin{proof}
+(b) $\varphi_n\in C_c^\infty$を$u$に$H^1$で収束させる。$\varphi_n(x)=\int_0^x\varphi_n'$とコーシー・シュワルツの不等式より$\abs{\varphi_n(x)-\varphi_m(x)}\le\sqrt x\,\norm{\varphi_n'-\varphi_m'}$なので、$\varphi_n$は$[0,1]$で一様に収束する。極限は連続で、$L^2$の極限$u$にa.e.で等しいから、$u$そのものである。$\abs{\varphi_n(x)}\le\sqrt x\,\norm{\varphi_n'}$と$\abs{\varphi_n(x)-\varphi_n(y)}\le\sqrt{\abs{x-y}}\,\norm{\varphi_n'}$で$n\to\infty$とする。右端の評価は$\varphi_n(x)=-\int_x^1\varphi_n'$から同じように出る。とくに$u(0)=u(1)=0$である。
+
+(a) 必要性は示した。逆に$u(0)=u(1)=0$とする。\cref{lem:12-rep}より$\int_0^1u'=u(1)-u(0)=0$である。(K1)より$\psi_n\in C_c^\infty$で$\psi_n\to u'$（$L^2$）となるものをとる。$\int\psi_n\to\int u'=0$なので、$\chi_n=\psi_n-(\int\psi_n)\rho$（$\rho$は上の証明のもの）も$u'$に収束し、$\int\chi_n=0$である。よって$\varphi_n(x)=\int_0^x\chi_n$は$C_c^\infty(I)$に入り、$\varphi_n'=\chi_n\to u'$で、$\abs{\varphi_n(x)-u(x)}\le\norm{\chi_n-u'}\to0$である。
+\end{proof}
+
+(a)より、$x(1-x)$や、両端で$0$の折れ線は$H^1_0$に入る。定数$1$は$H^1$に入るが$H^1_0$に入らず、\cref{eq:12-point}の$\abs{u(0)}\le0$も破れる。$L^2$の関数には\cref{eq:12-point}にあたる評価がない（\cref{cex:12-step}の$H$は原点の値を決められない）。
+
+\begin{teiri}[ポアンカレの不等式]\label{thm:12-poincare}
+(H1) 区間$J$の長さ$\ell$は有限。(H2) $u\in H^1_0(J)$。このとき$\norm u_{L^2(J)}\le(\ell/\pi)\norm{u'}_{L^2(J)}$で、定数$\ell/\pi$は小さくできない。\ \Shoumei
+\end{teiri}
+\begin{proof}
+平行移動して$J=(0,\ell)$とする。$\varphi_n\in C_c^\infty(J)$には、\cref{thm:03-poincare}の(H1)の場合が使えて$\norm{\varphi_n}\le(\ell/\pi)\norm{\varphi_n'}$。(H2)より$\varphi_n\to u$（$H^1$）にとれるので、極限をとる。$u=\sin(\pi x/\ell)$は、\cref{thm:12-h10}(a)（区間$(0,\ell)$で使う）により$H^1_0(J)$に入り、等号を与える。
+\end{proof}
+
+(H2)を外すと$u=1$で壊れる。(H1)を外した$J=(0,\infty)$では、$H^1_0(J)$（$C_c^\infty(J)$の閉包）の上で、どんな定数も成り立たない。$\psi\in C_c^\infty(1,2)$、$\psi\ne0$として$u_R(x)=\psi(x/R)$とおくと、$\norm{u_R}^2=R\norm\psi^2$、$\norm{u_R'}^2=\norm{\psi'}^2/R$なので、$\norm{u_R}/\norm{u_R'}=R\norm\psi/\norm{\psi'}\to\infty$である。
+
+ポアンカレの不等式により、$H^1_0(I)$では$\norm{u'}\le\norm u_{H^1}\le\sqrt{1+\pi^{-2}}\,\norm{u'}$で、$\norm{u'}$だけをノルムにしてよい。
+
+\section{弱解}\label{sec:12-weaksol}
+
+熱伝導率が$x=\frac12$で$1$から$4$に変わる棒を考える。定常状態の方程式は$-(au')'=f$だが、$a$が跳ぶので、点ごとの微分としては書けない点ができる。両辺に$v$を掛けて部分積分し、微分を$u$と$v$に1つずつ分けると、
+\[
+B(u,v)=\int_0^1(a\,u'v'+c\,uv)\,\dd x=F(v)\qquad(v\in H^1_0(I)),\qquad F(v)=\int_0^1fv\,\dd x
+\]
+となる。この式には$u$と$v$の1階の弱微分しか現れない。これをすべての$v\in H^1_0$でみたす$u\in H^1_0$を、$-(au')'+cu=f$、$u(0)=u(1)=0$の\emphx{弱解}（weak solution）という。\cref{ch:09}の保存則の弱解や、PR4 の確率微分方程式の弱解とは、同じ語でも別の定義である。
+
+右辺は、有界な線形汎関数$F$（$\abs{F(v)}\le C\norm{v'}$）にまで広げておく。$f\in L^2$なら、\cref{thm:12-poincare}より$\abs{(f,v)}\le\norm f\,\norm v\le(\norm f/\pi)\norm{v'}$なので、$\norm F_*\le\norm f/\pi$である。点での値$F(v)=v(\frac13)$も、\cref{eq:12-point}より有界である。
+
+\begin{teiri}[弱解の一意存在]\label{thm:12-exist}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*,itemsep=0pt]
+\item $a\in L^\infty(I)$で、定数$a_0>0$があって$a\ge a_0$（a.e.）。
+\item $c\in L^\infty(I)$、$c\ge0$（a.e.）。
+\item $F$は$H^1_0(I)$の有界な線形汎関数。
+\end{enumerate}
+このとき、$B(u,v)=F(v)$（$v\in H^1_0$）をみたす$u\in H^1_0$がただ1つあり、$\norm{u'}\le\norm F_*/a_0$である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$B$は対称な双線形形式である。(H1)、(H2)と\cref{thm:12-poincare}より
+\[
+a_0\norm{v'}^2\le B(v,v)\le\Bigl(\norm a_\infty+\frac{\norm c_\infty}{\pi^2}\Bigr)\norm{v'}^2\qquad(v\in H^1_0).
+\]
+よって$B$は$H^1_0$の内積で、そのノルム$\norm v_B$は$\norm{v'}$と同値である。とくに$(H^1_0,B)$はヒルベルト空間である。(H3)より$\abs{F(v)}\le\norm F_*\norm{v'}\le(\norm F_*/\sqrt{a_0})\norm v_B$なので、$F$はこの空間で有界である。リースの表現定理（M7 定理3.28）より、$F(v)=B(u,v)$となる$u$がただ1つある。$v=u$とすると$a_0\norm{u'}^2\le B(u,u)=F(u)\le\norm F_*\norm{u'}$である。
+\end{proof}
+
+最小の例は$a=1$、$c=0$、$f=1$で、解は$u=x(1-x)/2$である。3つの仮定が何に使われるかを、外してみて確かめる。
+
+\begin{hanrei}[(H1)の下からの有界性を外す]\label{cex:12-degenerate}
+$a=x^2$、$c=0$、$f=1$とする。$a$は有界でa.e.に正だが、下限は$0$である。解$u\in H^1_0$があれば、$\int x^2u'v'=\int v=-\int xv'$（$v\in C_c^\infty$）なので$\int(x^2u'+x)v'=0$となり、\cref{lem:12-rep}(a)より$x^2u'+x=k$（定数）。$u'=-1/x+k/x^2$は、どの$k$でも$0$の近くで2乗可積分でない。よって弱解はない。
+\end{hanrei}
+
+\begin{hanrei}[(H2)を外す]\label{cex:12-negc}
+$a=1$、$c=-\pi^2$、$f=\sin\pi x$とする。$v=\sin\pi x$は$H^1_0$に入る。$u\in H^1_0$なら$u(0)=u(1)=0$なので、部分積分より$\int u'v'=\pi^2\int uv$で、$B(u,v)=0$である。一方$(f,v)=\frac12$なので、弱解はない。
+\end{hanrei}
+
+(H3)は必要である。解があれば$F(v)=B(u,v)$で、(H1)、(H2)より右辺は$v$について有界だからである。$a$と$c$の上からの有界性は、$B(u,v)$がすべての$u,v\in H^1_0$で有限であるために使った。外したときの存在は、ここでは調べない。
+
+\begin{meidai}[古典解との関係]\label{prop:12-classical}
+(H1) $a\in C^1[0,1]$、$a>0$。(H2) $c,f\in C[0,1]$。(H3) $u\in C^2[0,1]$、$u(0)=u(1)=0$。このとき、$-(au')'+cu=f$が各点で成り立つことと、すべての$v\in H^1_0$で$B(u,v)=(f,v)$となることは同値である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(H3)と\cref{thm:12-h10}(a)より$u\in H^1_0$。$g=-(au')'+cu-f$は(H1)〜(H3)より連続で、$v\in C_c^\infty$では部分積分より$B(u,v)-(f,v)=\int gv$である。$g=0$なら左辺は$C_c^\infty$で$0$で、左辺は$v$について$H^1$ノルムで連続だから、閉包$H^1_0$でも$0$。逆は(K2)より$g=0$（a.e.）で、連続性から各点で成り立つ。
+\end{proof}
+
+したがって、\cref{thm:06-green}のグリーン関数で作った両端$0$の解は、(H1)〜(H3)をみたせば弱解でもある。$a>0$、$c\ge0$なら、\cref{thm:12-exist}の一意性から、弱解はそれに限る。
+
+\subsection{対称でない場合}
+
+1階の項を加えた$-(au')'+bu'+cu=f$では、形式は$B_b(u,v)=B(u,v)+\int bu'v$になる。$b$が$0$でない定数なら、$B_b(u,v)-B_b(v,u)=2b\int u'v$で、$u=\sin\pi x$、$v=\sin2\pi x$では$\int u'v=\frac43\ne0$である。対称でないので内積にならず、リースの表現定理は直接には使えない。ここで\emphx{ラックス・ミルグラムの定理}（M7 定理3.35）を使う。仮定は、(1) 空間がヒルベルト空間、(2) 形式が有界、(3) \emphx{強圧的}（$B_b(v,v)\ge\kappa\norm{v'}^2$、$\kappa>0$）、(4) 右辺が有界、の4つである。
+
+\begin{meidai}[1階の項がある場合]\label{prop:12-lm}
+\cref{thm:12-exist}の(H1)〜(H3)に加えて、(H4) $b\in L^\infty(I)$が$\norm b_\infty<\pi a_0$をみたすか、$b$が定数であるとする。このとき、$B_b(u,v)=F(v)$（$v\in H^1_0$）をみたす$u\in H^1_0$がただ1つある。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(1) $(H^1_0,\norm{v'})$は完備。(2) $\abs{B_b(u,v)}\le(\norm a_\infty+\norm c_\infty/\pi^2+\norm b_\infty/\pi)\norm{u'}\,\norm{v'}$。(4) は(H3)。(3) 一般の$b$では$\abs{\int bv'v}\le\norm b_\infty\norm{v'}\,\norm v\le(\norm b_\infty/\pi)\norm{v'}^2$より$\kappa=a_0-\norm b_\infty/\pi>0$。$b$が定数なら、$\varphi\in C_c^\infty$で$\int\varphi'\varphi=0$で、$H^1$の極限をとって$\int v'v=0$となるので、$\kappa=a_0$。ラックス・ミルグラムの定理より結論を得る。
+\end{proof}
+
+(H4)の小ささは十分条件であり、破れても解があることは定数の$b$の例で分かる。$b$が有界、$c\ge0$、$f\in L^2$なら、最大値原理を使うと$b$の大きさによらず弱解がただ1つある（M7 系17.43）。
+
+\subsection{最小化との関係}
+
+\begin{teiri}[弱解は最小化関数]\label{thm:12-energy}
+\cref{thm:12-exist}の(H1)〜(H3)のもとで、$J[v]=\frac12B(v,v)-F(v)$（$v\in H^1_0$）とし、$u$を弱解とする。このとき、すべての$v\in H^1_0$で
+\begin{equation}\label{eq:12-energy}
+J[v]-J[u]=\frac12B(v-u,v-u)
+\end{equation}
+で、$u$は$J$のただ1つの最小点である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$w=v-u$とすると、$B$の対称性より$J[u+w]=J[u]+B(u,w)-F(w)+\frac12B(w,w)$で、弱解の定義より$B(u,w)=F(w)$。$B(w,w)\ge a_0\norm{w'}^2$なので、右辺が$0$になるのは$w=0$に限る。
+\end{proof}
+
+最小点が1つであることから、最小点を1つ見つければ、それが弱解である。一般の形は M7 系3.36 と定理17.16（ディリクレ原理）にある。\cref{eq:12-energy}は$B$の対称性を使っているので、1階の項があるときの$B_b$には使えない。
+
+\begin{reidai}[係数が跳ぶ]\label{reidai:12-rod}
+$c=0$、$f=1$、$a=k_1$（$x<\frac12$）、$a=k_2$（$x>\frac12$）の弱解を求める（$k_1,k_2>0$）。
+
+弱解の式は$\int au'v'=\int v=-\int xv'$（$v\in C_c^\infty$）なので、$\int(au'+x)v'=0$。\cref{lem:12-rep}(a)より
+\[
+a(x)\,u'(x)=C-x\qquad\text{（a.e.、$C$は定数）}.
+\]
+熱の流れ$au'$は連続である。$u'=(C-x)/a$を$\int_0^1u'=u(1)-u(0)=0$に入れると$\frac{C/2-1/8}{k_1}+\frac{C/2-3/8}{k_2}=0$、よって$C=\frac{3k_1+k_2}{4(k_1+k_2)}$で、
+\[
+u=\begin{cases}(Cx-x^2/2)/k_1&(x\le\frac12),\\\{Cx-x^2/2-(C-\frac12)\}/k_2&(x\ge\frac12).\end{cases}
+\]
+$u$は連続で両端で$0$、区分的に$C^1$級なので$u\in H^1_0$である（\cref{prop:12-piece,thm:12-h10}）。$au'=C-x$を$\int au'v'$に入れると$\int v$になるので、たしかに弱解である。$k_1=1$、$k_2=4$では$C=\frac7{20}$、$u(\frac12)=\frac1{20}$で、$u'(\frac12-0)=-\frac3{20}$、$u'(\frac12+0)=-\frac3{80}$（\cref{fig:12-rod}）。傾きは跳び、流れは跳ばない。$C^1$級でないので古典解ではない。両側で方程式を解いて$u'$を連続につなぐと、誤った答えになる。
+\end{reidai}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[name=A,width=0.49\linewidth,height=43mm,xmin=0,xmax=1.08,ymin=0,ymax=0.068,axis lines=left,xlabel={$x$},title={(a) $u$},title style={font=\small},tick label style={font=\small},
+ xtick={0,0.5,1},xticklabels={$0$,$\frac12$,$1$},ytick={0.05},yticklabels={$0.05$},scaled y ticks=false]
+\addplot[bkblue,thick,domain=0:0.5,samples=40] {0.35*x-x^2/2};
+\addplot[bkblue,thick,domain=0.5:1,samples=40] {(0.35*x-x^2/2+0.15)/4};
+\end{axis}
+\begin{axis}[at={(A.right of south east)},anchor=left of south west,width=0.49\linewidth,height=43mm,xmin=0,xmax=1.08,ymin=-0.7,ymax=0.45,axis lines=left,xlabel={$x$},title={(b) $u'$（青）と$au'$（橙、破線）},title style={font=\small},tick label style={font=\small},
+ xtick={0,0.5,1},xticklabels={$0$,$\frac12$,$1$}]
+\addplot[bkblue,thick,domain=0:0.5] {0.35-x};
+\addplot[bkblue,thick,domain=0.5:1] {(0.35-x)/4};
+\addplot[bkorange,thick,dashed,domain=0:1] {0.35-x};
+\addplot[bkblue,only marks,mark=o,mark size=1.6pt] coordinates {(0.5,-0.15) (0.5,-0.0375)};
+\end{axis}
+\end{tikzpicture}
+\caption{熱伝導率が$x=\frac12$で$1$から$4$に変わる棒（\cref{reidai:12-rod}）。傾き$u'$は跳ぶが、$au'$は連続な直線である。}\label{fig:12-rod}
+\end{figure}
+
+\subsection{多次元の場合：ポアソン方程式}\label{sec:12-nd}
+
+区間の上の議論は、ポアソン方程式$-\Delta u=f$にも通じる。$\Omega\subset\R^n$を空でない有界な開集合とし、ノルムと内積は$L^2(\Omega)$のものとする。$v,w_i\in L^2(\Omega)$が、すべての$\varphi\in C_c^\infty(\Omega)$で
+\begin{equation}\label{eq:12-weaknd}
+\int_\Omega v\,\partial_i\varphi\,\dd x=-\int_\Omega w_i\,\varphi\,\dd x
+\end{equation}
+をみたすとき、$\partial_iv=w_i$と書く（\cref{def:12-weak}の多次元版。M7 定義16.1）。(K2)より$w_i$はa.e.でただ1つである。$\nabla v=(\partial_1v,\dots,\partial_nv)$がすべて$L^2(\Omega)$に入る$v\in L^2(\Omega)$の全体を$H^1(\Omega)$とし、$\norm v_{H^1}^2=\norm v^2+\norm{\nabla v}^2$とおく。$H^1_0(\Omega)$は$C_c^\infty(\Omega)$のこのノルムでの閉包である。\cref{eq:12-weaknd}の両辺は$L^2$の収束で極限がとれるので、1次元と同じく、どちらも完備である。
+
+\begin{teiri}[多次元のポアンカレの不等式]\label{thm:12-poincare-nd}
+(H1) 開集合$\Omega\subset\R^n$は、帯$\{s<x_1<s+\ell\}$に含まれる。(H2) $u\in H^1_0(\Omega)$。このとき$\norm u\le(\ell/\pi)\norm{\partial_1u}\le(\ell/\pi)\norm{\nabla u}$である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$\varphi\in C_c^\infty(\Omega)$を$\Omega$の外で$0$として延ばす。$x'=(x_2,\dots,x_n)$を止めると、$x_1\mapsto\varphi(x_1,x')$は$C_c^\infty(s,s+\ell)$に入るので、\cref{thm:12-poincare}より$\int\varphi^2\,\dd x_1\le(\ell/\pi)^2\int(\partial_1\varphi)^2\,\dd x_1$である。$x'$で積分すると（フビニの定理）$\norm\varphi\le(\ell/\pi)\norm{\partial_1\varphi}$。(H2)より$\varphi_k\to u$（$H^1$）にとれるので、極限をとる。
+\end{proof}
+
+\begin{teiri}[ポアソン方程式の弱解]\label{thm:12-poisson}
+(H1) $\Omega$は空でない有界な開集合。(H2) $f\in L^2(\Omega)$。このとき、すべての$v\in H^1_0(\Omega)$で
+\[
+\int_\Omega\nabla u\cdot\nabla v\,\dd x=\int_\Omega fv\,\dd x
+\]
+となる$u\in H^1_0(\Omega)$がただ1つある。これを$-\Delta u=f$（境界で$u=0$）の弱解という。$u$は$J[v]=\frac12\norm{\nabla v}^2-(f,v)$の$H^1_0(\Omega)$でのただ1つの最小点である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$\Omega$は有界なので、ある$\ell$で\cref{thm:12-poincare-nd}の(H1)をみたす。よって$H^1_0(\Omega)$で$\norm{\nabla v}^2\le\norm v_{H^1}^2\le(1+\ell^2/\pi^2)\norm{\nabla v}^2$となり、$B(u,v)=(\nabla u,\nabla v)$を内積として$H^1_0(\Omega)$はヒルベルト空間である。(H2)より$\abs{(f,v)}\le(\ell/\pi)\norm f\,\norm{\nabla v}$なので、右辺は有界な線形汎関数である。リースの表現定理（(K3)）より$u$がただ1つある。弱解の式と$B$の対称性から$J[v]-J[u]=\frac12\norm{\nabla(v-u)}^2$となり、これは$v\ne u$なら正である。
+\end{proof}
+
+有界性は、ポアンカレの不等式に使った。境界の滑らかさは仮定していない。境界条件が$H^1_0(\Omega)$に入っているからである。古典解との関係と一般の楕円型方程式は M7 第17章（命題17.4、定理17.7）にある。
+
+\section{直接法}\label{sec:12-direct}
+
+\cref{thm:12-exist}は$J$が2次式であることを使った。2次式でないエネルギーにも通じる手順が直接法である。無限次元では有界な列が収束する部分列をもつとは限らず、取り出せるのは弱収束する部分列だけである（(K4)）。そこで、弱収束で$J$がどう振る舞うかが問題になる。$\sqrt2\sin n\pi x$は$L^2(I)$で$0$に弱収束するが（正規直交系）、ノルムはいつも$1$である。弱収束するとノルムは下がることはあるが、上がることはない。
+
+\begin{meidai}[ノルムの弱下半連続性]\label{prop:12-wlsc}
+(H1) $H$は実ヒルベルト空間。(H2) $H$で$u_k\rightharpoonup u$。このとき$\norm u_H\le\liminf_{k}\norm{u_k}_H$。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(H1)より$w\mapsto(w,u)_H$は有界線形汎関数なので、(H2)より$\norm u_H^2=\lim(u_k,u)_H$。右辺は$\liminf\norm{u_k}_H\,\norm u_H$以下である。$u\ne0$なら$\norm u_H$で割る。$u=0$なら左辺が$0$なので成り立つ。
+\end{proof}
+
+\cref{thm:12-exist}の仮定のもとで、$J$の最小点の存在を、リースの表現定理の結論を使わずにもう一度示す。$H=(H^1_0,B)$とする。$\abs{F(v)}\le C_F\norm v_B$（$C_F=\norm F_*/\sqrt{a_0}$）である。
+
+\textbf{第1段（最小化列）}。$J[v]\ge\frac12\norm v_B^2-C_F\norm v_B\ge-\frac12C_F^2$なので、下限$m=\inf J$は有限で、$J[v_k]\to m$となる$v_k$がとれる。
+
+\textbf{第2段（弱収束する部分列）}。$\frac12\norm{v_k}_B^2-C_F\norm{v_k}_B\le J[v_k]$で右辺は有界だから、$\norm{v_k}_B$は有界である（強圧性）。(K4)より、部分列$v_{k_j}$がある$u\in H$に弱収束する。$H$は空間全体なので、$u$は$J$を考えている集合の中にある。
+
+\textbf{第3段（弱下半連続性）}。$F$は有界線形なので$F(v_{k_j})\to F(u)$、\cref{prop:12-wlsc}より$\norm u_B\le\liminf\norm{v_{k_j}}_B$。よって$J[u]\le\liminf J[v_{k_j}]=m$で、$J[u]=m$である。
+
+最小点$u$では$t\mapsto J[u+tv]$が$t=0$で最小なので、微分して$B(u,v)=F(v)$を得る。こうして弱解の存在がもう一度出る。さらに\cref{eq:12-energy}から$\norm{v_k-u}_B^2=2(J[v_k]-m)\to0$なので、この問題では最小化列全体がノルムで収束する。一般には、第3段は「凸で連続な汎関数は弱下半連続」（M7 系7.16）から出る。
+
+\subsection{どの段が壊れるか}
+
+\cref{prop:10-direct}の3つの仮定を1つずつ外すと、最小点がなくなりうる。
+
+\textbf{弱収束で閉じていること(H1)を外す。}\cref{reidai:12-rod}（$k_1\ne k_2$）の$J$を、$\mathcal K=\{v\in C^1[0,1]:v(0)=v(1)=0\}$の上で考える。$\mathcal K$は$C_c^\infty$を含むので$H^1_0$で稠密で、$J$は$H^1_0$で連続だから、$\inf_{\mathcal K}J=J[u]$である。しかし、最小点は\cref{thm:12-energy}より$u$だけで、$u\notin\mathcal K$なので、$\mathcal K$の中には最小点がない。強圧性と弱下半連続性は成り立つ。最小化列の極限が集合の外へ出るのである。
+
+\textbf{強圧性(H2)を外す。}\cref{cex:10-weier}の$J[y]=\int_{-1}^1x^2y'^2$を、$\mathcal K=\{y\in H^1(-1,1):y(\pm1)=\pm1\}$で考える。$\mathcal K$は弱収束で閉じている（点の値$y\mapsto y(\pm1)$は$H^1$の有界な線形汎関数である）。$J$は$y$について凸で$H^1$で連続なので、弱下半連続である（M7 系7.16）。壊れるのは第2段で、どの最小化列でも$\norm{y'}$が有界にとどまらない。実際、$\delta\in(0,1)$で$2=\int_{-1}^1y'$を$\abs x<\delta$とその外に分けると、コーシー・シュワルツの不等式より
+\[
+2\le\sqrt{2\delta}\,\norm{y'}+\Bigl(\int_{\abs x>\delta}\frac{\dd x}{x^2}\Bigr)^{1/2}J[y]^{1/2}\le\sqrt{2\delta}\,\norm{y'}+\sqrt{\frac{2J[y]}{\delta}}
+\]
+である（このノルムは$(-1,1)$上）。$J[y_k]\to0$で$\norm{y_k'}\le R$なら、$k\to\infty$の次に$\delta\to0$として$2\le0$となる。さらに、最小点はない。\cref{cex:10-weier}の$y_\varepsilon$は$\mathcal K$に入るので下限は$0$である。$J[y]=0$なら$y'=0$（a.e.）で$y$は定数となり（\cref{lem:12-rep}(b)）、両端の条件に反する。
+
+\textbf{弱下半連続性(H3)を外す。}被積分関数が傾きについて凸でない
+\[
+J[v]=\int_0^1\bigl\{(v'^2-1)^2+v^2\bigr\}\,\dd x\qquad(v\in H^1_0,\ \text{値は$\infty$も許す})
+\]
+を考える。$(s-1)^2\ge s-\frac54$（$s=v'^2$）より$J[v]\ge\norm{v'}^2-\frac54$で強圧的、$H^1_0$は閉部分空間なので弱収束でも閉じている。$u_k(x)$を$x$から$\frac1k\mathbb Z$の最も近い点までの距離とする。傾き$\pm1$の折れ線で、$J[u_k]=\int u_k^2=\frac1{12k^2}\to0$である。$\norm{u_k'}=1$で有界で、$v\in C_c^\infty$では$\int u_k'v'=-\int u_kv''\to0$。$C_c^\infty$が$H^1_0$で稠密なことと有界性から、$u_k\rightharpoonup0$である。ところが$J[0]=1>0=\lim J[u_k]$。下限$0$をとる$v$は、$v=0$かつ$\abs{v'}=1$をみたすことになり、存在しない。第1段と第2段は通り、第3段だけが壊れる。傾き$\pm1$の振動は、弱収束の極限では平均の$0$になる。ところが$(p^2-1)^2$は傾き$p=\pm1$で$0$なのに、傾きの平均$p=0$では$1$である。凸でないので、極限で値が跳ね上がる。
+
+\section{ガレルキン法とセアの補題}\label{sec:12-galerkin}
+
+弱解の式は、$v$を有限次元の部分空間$V_h$の元に限れば連立1次方程式になる。その解$u_h\in V_h$（$B(u_h,v)=F(v)$、$v\in V_h$）を\emphx{ガレルキン解}という（ガレルキン法、Galerkin method）。誤差が$V_h$の近似の力だけで抑えられるというのがセアの補題である。
+
+\begin{teiri}[セアの補題]\label{thm:12-cea}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*,itemsep=0pt]
+\item $H$はノルム$\norm\cdot_H$の実ヒルベルト空間。
+\item $B$は$H$の双線形形式で、$\abs{B(u,v)}\le M\norm u_H\norm v_H$。
+\item $B(v,v)\ge\kappa\norm v_H^2$（$\kappa>0$）。
+\item $F$は有界な線形汎関数。
+\item $V_h$は$H$の有限次元部分空間。
+\end{enumerate}
+$u\in H$を$B(u,v)=F(v)$（$v\in H$）の解とする。このとき、(a) $u_h$はただ1つある。(b) すべての$v_h\in V_h$で$\norm{u-u_h}_H\le(M/\kappa)\norm{u-v_h}_H$。(c) (H6) $B$がさらに対称なら、$\norm v_B=\sqrt{B(v,v)}$で$\norm{u-u_h}_B\le\norm{u-v_h}_B$、かつ$\norm{u-u_h}_H\le\sqrt{M/\kappa}\,\norm{u-v_h}_H$。\ \Shoumei
+\end{teiri}
+\begin{proof}
+解$u$はラックス・ミルグラムの定理（(H1)〜(H4)）でただ1つある。(a) (H5)より$u_h$の式は、未知数と式の個数が同じ連立1次方程式である。右辺が$0$の解$w\in V_h$は、(H3)より$\kappa\norm w_H^2\le B(w,w)=0$で$0$。よって可解で解は1つである。
+
+(b) 2つの式の差から、\emphx{ガレルキンの直交性}
+\[
+B(u-u_h,w)=0\qquad(w\in V_h)
+\]
+が出る。$w=u_h-v_h$にとると、$B(u-u_h,u-u_h)=B(u-u_h,u-v_h)$である。(H3)と(H2)より$\kappa\norm{u-u_h}_H^2\le M\norm{u-u_h}_H\norm{u-v_h}_H$。
+
+(c) (H6)と(H3)より$B$は内積で、直交性は$u-u_h$が$V_h$に$B$直交することである。$u_h-v_h\in V_h$なので$\norm{u-v_h}_B^2=\norm{u-u_h}_B^2+\norm{u_h-v_h}_B^2\ge\norm{u-u_h}_B^2$。そして$\kappa\norm{u-u_h}_H^2\le\norm{u-u_h}_B^2\le\norm{u-v_h}_B^2\le M\norm{u-v_h}_H^2$である。
+\end{proof}
+
+対称な場合、$u_h$はエネルギーのノルムで最良の近似（射影）である。対称でないと、定数$M/\kappa$は本当に必要になる。$H=\R^2$（ユークリッドのノルム）、$B(u,v)=v\transp Au$、$A=\begin{pmatrix}1&-\gamma\\\gamma&1\end{pmatrix}$（$\gamma\ne0$）では$\kappa=1$、$M=\sqrt{1+\gamma^2}$である。$V_h$を第1軸、$u=(0,1)\transp$とすると$u_h=(-\gamma,0)\transp$で、$\norm{u-u_h}=\sqrt{1+\gamma^2}=M/\kappa$、最良の距離は$1$。比は$M/\kappa$に等しく、(c)の$\sqrt{M/\kappa}$を超える。外したのは(H6)だけである。
+
+(H3)を外すと、(a)が壊れる。$A=\begin{pmatrix}0&1\\1&0\end{pmatrix}$は対称で$B(u,v)=F(v)$はいつも解けるが、$V_h$を第1軸にすると$B(e_1,e_1)=0$で、$F(e_1)\ne0$なら$u_h$はない。
+
+\section{区分1次の有限要素法}\label{sec:12-fem}
+
+$I$を幅$h=1/N$の要素に分け、$V_h$を、各要素で1次式で両端が$0$の連続関数の全体とする。\cref{prop:12-piece,thm:12-h10}より$V_h\subset H^1_0$である。$u\in H^1_0$の節点の値を結んだ折れ線を$I_hu\in V_h$とする。$u\in H^2(I)$は、$u\in H^1$かつ$u'\in H^1$を意味する。
+
+\begin{hodai}[補間の誤差]\label{lem:12-interp}
+(H1) $K=(s,s+h)$、$e\in H^1(K)$、$e'\in H^1(K)$。(H2) $e(s)=e(s+h)=0$。このとき$\norm{e'}_K\le(h/\pi)\norm{e''}_K$、$\norm e_K\le(h/\pi)\norm{e'}_K$。\ \Shoumei
+\end{hodai}
+\begin{proof}
+2つ目は、(H2)と\cref{thm:12-h10}(a)より$e\in H^1_0(K)$なので、\cref{thm:12-poincare}である。1つ目は、(H2)より$\int_Ke'=0$であることを使う。連続な$\psi_n\to e''$（$L^2(K)$）をとり、$w_n(x)=e'(s)+\int_s^x\psi_n$とすると、\cref{lem:12-rep}(b)より$w_n\to e'$（$H^1(K)$）。$w_n-\frac1h\int_Kw_n$は$C^1$級で平均$0$なので、\cref{thm:03-poincare}の(H1$'$)の場合が使え、極限をとる（平均は$\frac1h\int_Ke'=0$に近づく）。
+\end{proof}
+
+$u\in H^1_0\cap H^2$に$e=u-I_hu$を使うと、各要素で$e''=u''$なので、2乗を足して
+\begin{equation}\label{eq:12-interp}
+\norm{(u-I_hu)'}\le\frac h\pi\norm{u''},\qquad\norm{u-I_hu}\le\Bigl(\frac h\pi\Bigr)^2\norm{u''}.
+\end{equation}
+
+\subsection{係数が定数のとき：節点で一致する}
+
+\begin{teiri}[節点での一致]\label{thm:12-nodal}
+(H1) $a=1$、$c=0$。(H2) $F$は$H^1_0$の有界な線形汎関数。弱解を$u$、有限要素解を$u_h$とすると、$u_h=I_hu$、つまり$u_h(x_i)=u(x_i)$である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$v\in V_h$の$v'$は各$K_i$で定数$v_i'$である。\cref{lem:12-rep}(b)より
+\[
+\int_0^1(I_hu)'v'=\sum_iv_i'\{u(x_i)-u(x_{i-1})\}=\sum_iv_i'\int_{K_i}u'=\int_0^1u'v'.
+\]
+(H1)より右端は$B(u,v)$で、(H2)の弱解の定義から$F(v)$に等しい。よって$I_hu$はガレルキン解の式をみたし、\cref{thm:12-cea}(a)より$u_h=I_hu$である。
+\end{proof}
+
+右辺の積分$(f,\varphi_i)$を正確に計算することが前提で、数値積分で近似すると一致は崩れる。(H1)を外すと一般には一致しない。$a=1$、$c=12$で、解が$u=x(1-x)$になる$f=2+12x(1-x)$をとる。$N=2$の基底は$\varphi=1-\abs{2x-1}$の1個で、$\int\varphi'^2=4$、$\int\varphi^2=\frac13$、$(f,\varphi)=\frac94$だから、$u_h(\frac12)=\frac{9/4}{4+12/3}=\frac9{32}$。真の値$\frac14$と違う。
+
+\subsection{誤差の次数}
+
+\begin{teiri}[$H^2$の解の収束の次数]\label{thm:12-order}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*,itemsep=0pt]
+\item $a\in C^1[0,1]$、$a\ge a_0>0$。
+\item $c\in L^\infty(I)$、$c\ge0$。
+\item $f\in L^2(I)$。
+\end{enumerate}
+このとき、弱解$u$は$H^2$に入り、$\norm{u''}\le C_r\norm f$である。ここで$C_r=\{1+\norm c_\infty/(\pi^2a_0)+\norm{a'}_\infty/(\pi a_0)\}/a_0$。また$C_e^2=(\norm a_\infty+\norm c_\infty h^2/\pi^2)/a_0$とすると、
+\[
+\norm{(u-u_h)'}\le C_e\,\frac h\pi\,\norm{u''},\qquad\norm{u-u_h}\le a_0C_e^2C_r\Bigl(\frac h\pi\Bigr)^2\norm{u''}.
+\]
+\Shoumei
+\end{teiri}
+\begin{proof}
+\textbf{正則性。}$\sigma=au'$とおく。弱解の式で$v\in C_c^\infty$をとると$\int\sigma v'=-\int(cu-f)v$なので、$\sigma'=cu-f\in L^2$（(H2)、(H3)）。つまり$\sigma\in H^1$である。$u'=\sigma/a$は、$C^1$級の$g=1/a$（(H1)）と$\sigma$の積である。\cref{lem:12-rep}(b)より$\sigma$は$C^1$級の$\sigma_n$で$H^1$近似できるので、$(\sigma g)'=\sigma'g+\sigma g'$が弱微分でも成り立つ。よって$u'\in H^1$で、$u''=(cu-f-a'u')/a$。\cref{thm:12-exist}より$\norm{u'}\le\norm f/(\pi a_0)$、\cref{thm:12-poincare}より$\norm u\le\norm f/(\pi^2a_0)$。これを入れて$\norm{u''}\le C_r\norm f$を得る。
+
+\textbf{$H^1$の誤差。}$e=u-u_h$、$w=u-I_hu$とする。\cref{thm:12-cea}(c)より
+\[
+a_0\norm{e'}^2\le\norm e_B^2\le\norm w_B^2\le\norm a_\infty\norm{w'}^2+\norm c_\infty\norm w^2\le a_0C_e^2\Bigl(\frac h\pi\Bigr)^2\norm{u''}^2
+\]
+（最後は\cref{eq:12-interp}）。
+
+\textbf{$L^2$の誤差（双対の議論）。}$e$を右辺にした問題の解$z\in H^1_0$、すなわち$B(v,z)=(e,v)$（$v\in H^1_0$）をとる（\cref{thm:12-exist}。$B$は対称）。正則性より$\norm{z''}\le C_r\norm e$。$v=e$とし、ガレルキンの直交性$B(e,I_hz)=0$を引くと
+\[
+\norm e^2=B(e,z)=B(e,z-I_hz)\le\norm e_B\,\norm{z-I_hz}_B\le a_0C_e^2\Bigl(\frac h\pi\Bigr)^2\norm{u''}\,\norm{z''}.
+\]
+最後の不等式は、上の$H^1$の評価の途中の式を$e$と$z-I_hz$に使った。$\norm{z''}\le C_r\norm e$を入れて$\norm e$で割る。
+\end{proof}
+
+この議論を\emphx{オーバン・ニッチェの方法}（Aubin--Nitsche）という。双対の議論の詳しい扱いは\cite{brenner2008}にある。誤差そのものを右辺にした問題を解くと、滑らかな解$z$を通じて$h$がもう1つ稼げる。M7 定理17.29 は同じ結果を$p\in C^1$の形で述べる。
+
+(H1)の滑らかさを外すと次数は落ちる。\cref{reidai:12-rod}の$k_1=1$、$k_2=4$で$N$を奇数（$h\le\frac15$）にすると、$x=\frac12$が要素の中点に来る。その要素で$u_h'$は定数$s$だが、$u'$の左半分と右半分の平均$m_-$、$m_+$は$m_--m_+=-\frac9{80}+\frac{5h}{16}$で、大きさは$\frac1{20}$以上ある。半分ずつにコーシー・シュワルツを使うと
+\[
+\norm{u'-u_h'}^2\ge\frac h2\{(m_--s)^2+(m_+-s)^2\}\ge\frac h4(m_--m_+)^2\ge\frac h{1600}
+\]
+で、$H^1$の誤差は$h^{1/2}$より速くは減らない。分割の節点を跳びの位置に合わせれば、この下限は消える。
+
+\subsection{特異性のある解}
+
+\begin{teiri}[特異な解の次数]\label{thm:12-sing}
+(H1) $\frac12<\alpha<\frac32$、$\alpha\ne1$、$a=1$、$c=0$。$u=x^\alpha-x$を、$F(v)=(u',v')$の弱解とする。このとき、$h$によらない正の定数$C_1,C_2,C_3,C_4$があって、
+\[
+C_1h^{\alpha-1/2}\le\norm{(u-u_h)'}\le C_2h^{\alpha-1/2},\qquad C_3h^{\alpha+1/2}\le\norm{u-u_h}\le C_4h^{\alpha+1/2}.
+\]
+\Shoumei
+\end{teiri}
+\begin{proof}
+$u'=\alpha x^{\alpha-1}-1$は$\alpha>\frac12$なので$L^2$に入り、$u(0)=u(1)=0$だから$u\in H^1_0$（\cref{thm:12-h10}(a)）。$F$は有界で、$u$はその弱解である。\cref{thm:12-nodal}より$u_h=I_hu$。最初の要素$(0,h)$では$u-I_hu=x^\alpha-h^{\alpha-1}x$で、$x=ht$とおくと
+\[
+\int_0^h(\alpha x^{\alpha-1}-h^{\alpha-1})^2\,\dd x=h^{2\alpha-1}\int_0^1(\alpha t^{\alpha-1}-1)^2\,\dd t=h^{2\alpha-1}\frac{(\alpha-1)^2}{2\alpha-1}.
+\]
+これが下限である。上限のため、$j=1,\dots,N-1$の要素$(jh,(j+1)h)$では$u$が滑らかなので、\cref{lem:12-interp}を使う。そこで$u''^2\le\alpha^2(\alpha-1)^2(jh)^{2\alpha-4}$（$\alpha<\frac32$より指数は負）だから、要素の寄与は$\alpha^2(\alpha-1)^2\pi^{-2}h^{2\alpha-1}j^{2\alpha-4}$以下である。$2\alpha-4<-1$なので$\sum_jj^{2\alpha-4}$は収束する。$L^2$の下限は最初の要素の$\int_0^h(x^\alpha-h^{\alpha-1}x)^2=h^{2\alpha+1}\int_0^1(t^\alpha-t)^2\,\dd t$。上限を示す。各要素$K$で$e=u-I_hu$は両端で$0$の$H^1(K)$の関数なので、\cref{thm:12-h10}(a)と\cref{thm:12-poincare}より$\norm e_K\le(h/\pi)\norm{e'}_K$である（最初の要素では$e''$が$L^2$に入らないことがあるので、\cref{lem:12-interp}は使わない）。2乗を足して$\norm{u-I_hu}\le(h/\pi)\norm{(u-I_hu)'}$となる。
+\end{proof}
+
+$\alpha<\frac32$では$f=-u''=\alpha(1-\alpha)x^{\alpha-2}$は$L^2$に入らない。そのため右辺は汎関数$F(v)=(u',v')$で与えた。誤差の大部分は原点の要素から来る。$\alpha=\frac32$の境目は\cref{enshu:12-B3}で調べる。$\alpha>\frac32$なら$u\in H^2$で、$H^1$の次数は$1$になる。
+
+\subsection{数値で次数を確かめる}
+
+\cref{fig:12-conv}は、$N=8,16,\dots,256$の誤差である（数値計算による。乱数は使わない）。滑らかな解は$a=1+x$、$c=1$、$u=\sin\pi x$、特異な解は$a=1$、$c=0$で$\alpha=\frac34,\frac54$とした。両対数の傾き（最小2乗）は、滑らかな解の$H^1$で$1.00$、$L^2$で$2.00$。特異な解の$H^1$は$0.25$と$0.74$（理論$\frac14$、$\frac34$）、$L^2$は$1.25$と$1.74$（理論$\frac54$、$\frac74$）であった。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{loglogaxis}[name=A,width=0.48\linewidth,height=46mm,xlabel={$N$},title={(a) $\norm{(u-u_h)'}$},title style={font=\small},tick label style={font=\small},xtick={8,32,128},xticklabels={$8$,$32$,$128$},ymin=2.5e-3,ymax=0.4]
+\addplot[bkblue,thick,mark=*] coordinates {(8,2.5121e-1) (16,1.2584e-1) (32,6.2947e-2) (64,3.1477e-2) (128,1.5739e-2) (256,7.8696e-3)};
+\addplot[bkorange,thick,mark=square*] coordinates {(8,4.7922e-2) (16,2.8953e-2) (32,1.7405e-2) (64,1.0429e-2) (128,6.2339e-3) (256,3.7206e-3)};
+\addplot[bkgray,thick,mark=triangle*] coordinates {(8,2.1168e-1) (16,1.7804e-1) (32,1.4973e-1) (64,1.2591e-1) (128,1.0588e-1) (256,8.9031e-2)};
+\end{loglogaxis}
+\begin{loglogaxis}[at={(A.right of south east)},anchor=left of south west,width=0.48\linewidth,height=46mm,xlabel={$N$},title={(b) $\norm{u-u_h}$},title style={font=\small},tick label style={font=\small},xtick={8,32,128},xticklabels={$8$,$32$,$128$}]
+\addplot[bkblue,thick,mark=*] coordinates {(8,9.3068e-3) (16,2.3295e-3) (32,5.8254e-4) (64,1.4565e-4) (128,3.6412e-5) (256,9.1031e-6)};
+\addplot[bkorange,thick,mark=square*] coordinates {(8,1.7996e-3) (16,5.4455e-4) (32,1.6387e-4) (64,4.9129e-5) (128,1.4692e-5) (256,4.3858e-6)};
+\addplot[bkgray,thick,mark=triangle*] coordinates {(8,5.8679e-3) (16,2.4683e-3) (32,1.0379e-3) (64,4.3642e-4) (128,1.8350e-4) (256,7.7152e-5)};
+\end{loglogaxis}
+\end{tikzpicture}
+\caption{有限要素法の誤差（両対数）。丸（青）は滑らかな解、四角（橙）は$\alpha=\frac54$、三角（灰）は$\alpha=\frac34$。特異性が強いほど傾きがゆるい。}\label{fig:12-conv}
+\end{figure}
+
+\section{連続な境界値でも、エネルギーが有限の拡張がないことがある}\label{sec:12-hadamard}
+
+円板$D=\{x^2+y^2<1\}$で、境界の値$g$を与えて$E(v)=\int_D\abs{\nabla v}^2$を最小にする問題に戻る。直接法を使うには、まず$E(v)<\infty$の拡張が1つは必要である（\cref{prop:10-direct}の「少なくとも1点で有限」）。$g$が連続ならいつもあるように思えるが、そうではない。
+
+\begin{meidai}[拡張のエネルギーの下界]\label{prop:12-lower}
+(H1) $v\in C(\overline D)$。(H2) $v$の1階の弱微分（\cref{eq:12-weaknd}）が$L^2(D)$に入る。$g(\theta)=v(\cos\theta,\sin\theta)$、$c_m=\frac1\pi\int_0^{2\pi}g(\theta)\cos m\theta\,\dd\theta$とおく。このとき、有限個の$m\ge1$のどの集合$S$でも
+\[
+E(v)\ge\pi\sum_{m\in S}m\,c_m^2.
+\]
+\Shoumei
+\end{meidai}
+\begin{proof}
+$\rho<1$を固定し、半径$\rho$の閉円板$\overline{D_\rho}$で考える。まず$v$が$\overline{D_\rho}$で$C^1$級とする。$v_m(r)=\frac1\pi\int_0^{2\pi}v(r\cos\theta,r\sin\theta)\cos m\theta\,\dd\theta$は$[0,\rho]$で$C^1$級で、$v$が原点で連続なので$v_m(0)=v(0)\cdot\frac1\pi\int\cos m\theta\,\dd\theta=0$。円周上のベッセルの不等式を$\partial_rv$と$\partial_\theta v$に使うと（$\partial_\theta v$の$\sin m\theta$の係数は部分積分で$-mv_m$）、
+\[
+\int_{D_\rho}\abs{\nabla v}^2=\int_0^\rho\!\!\int_0^{2\pi}\Bigl\{(\partial_rv)^2+\frac{(\partial_\theta v)^2}{r^2}\Bigr\}\dd\theta\,r\,\dd r\ge\pi\sum_{m\in S}\int_0^\rho\Bigl(v_m'^2+\frac{m^2v_m^2}{r^2}\Bigr)r\,\dd r.
+\]
+ここで相加平均と相乗平均の不等式より$v_m'^2r+m^2v_m^2/r\ge2m\abs{v_mv_m'}\ge m\,(v_m^2)'$なので、各項の積分は$m\,v_m(\rho)^2$以上である。よって$\int_{D_\rho}\abs{\nabla v}^2\ge\pi\sum_Smv_m(\rho)^2$。
+
+一般の$v$では、$\rho<1$の円板の上で軟化$v_\varepsilon$（$\varepsilon<1-\rho$）をとる。$v_\varepsilon$は$C^1$級で、(K5)より$\nabla v_\varepsilon$は$\nabla v$の軟化だから$L^2(D_\rho)$で$\nabla v$に収束し、(H1)より$v_\varepsilon\to v$は$\overline{D_\rho}$で一様である。(H2)より上の不等式の極限がとれる。最後に$\rho\to1$とすると、(H1)の一様連続性から$v_m(\rho)\to c_m$である。
+\end{proof}
+
+\begin{teiri}[アダマールの例]\label{thm:12-hadamard}
+$g(\theta)=\sum_{n\ge1}2^{-n}\cos(4^n\theta)$とする。このとき、(a) $g$は連続で、境界値$g$のディリクレ問題の古典解$U=\sum_n2^{-n}r^{4^n}\cos4^n\theta$がただ1つある。(b) $v\in C(\overline D)$で境界値が$g$のもので、1階の弱微分が$L^2(D)$に入るものは1つもない。とくに$E(U)=\infty$。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(a) 級数は$\overline D$で一様収束する（$\sum2^{-n}<\infty$）ので$U$は連続で、境界値は$g$。各項は調和で、一様収束する調和関数の和は平均値の性質をもつから、\cref{thm:05-converse}より調和である。一意性は\cref{thm:05-weak}（\cref{thm:05-poisson}のポアソン核による解とも一致する）。
+
+(b) 一様収束より項別に積分でき、$c_{4^n}=2^{-n}$。そのような$v$があれば、\cref{prop:12-lower}で$S=\{4,16,\dots,4^N\}$とすると$E(v)\ge\pi\sum_{n=1}^N4^n\cdot4^{-n}=\pi N$。$N$は任意なので$E(v)=\infty$となり、矛盾する。$U$は$C(\overline D)$に入り境界値が$g$なので、その勾配は2乗可積分でない。
+\end{proof}
+
+上で示したのは、連続な拡張についてである。直接法では、跡（境界での値。M7 定理16.44）が$g$である$H^1(D)$の関数を比べるのが自然で、この関数は連続とは限らない。しかし、そのような関数もない。同定理より、円周上の跡の全体は$H^{1/2}(\partial D)$で、$g\in L^2(\partial D)$のうち$\iint\abs{g(x)-g(y)}^2/\abs{x-y}^2$が有限のものである\ \Inyou。$g=\sum_mc_m\cos m\theta$（$\sum c_m^2<\infty$）では、$t=\theta-\theta'$とおくと$\abs{x-y}=2\abs{\sin(t/2)}$で、この二重積分は
+\[
+\pi\sum_mc_m^2\int_0^{2\pi}\frac{\sin^2(mt/2)}{\sin^2(t/2)}\,\dd t=2\pi^2\sum_mm\,c_m^2
+\]
+に等しい（左の積分はフェイェール核の積分で$2\pi m$）。$g$では$m=4^n$で$m\,c_m^2=1$なので、和は$\infty$である。
+
+この問題には古典解がある。しかし、エネルギーの最小化では見つからない。比べる関数の$E$がすべて$\infty$だからである。ディリクレの原理（解はエネルギーを最小にする）を使うには、有限のエネルギーをもつ拡張があることを、別に確かめなければならない。ポアソン核のように解を直接に作る方法と、最小化で存在を示す方法は、使える境界値の範囲が違う。
+
+\begin{linkbox}
+\textbf{確率とのつながり。}$a\in C^1$が正で$c=0$のとき、$B(u,v)=\int au'v'$は、生成作用素$(au')'$をもつ可逆な拡散のディリクレ形式である（PR6 命題6.7、M7 定理24.14。定常分布を区間の一様分布とし、拡散行列を$2a$とした場合）。境界条件$u=0$は、端に着いたら消すことに当たる。$a=\frac12$、$c=0$、$f=1$の弱解$u=x(1-x)$は、標準ブラウン運動が$(0,1)$を出るまでの平均時間である（\cref{prop:06-mfpt}）。
+
+\textbf{M7 との対応。}多次元の定義は M7 定義16.1、ポアンカレの不等式は定理16.37、1次元の特徴づけは定理16.11、弱解の一意存在は定理17.7、ディリクレ原理は定理17.16、セアの補題は定理17.26、1次元の収束の次数は定理17.29 にある。一般の境界値は、境界値をもつ関数を1つ引いて考える。どんな境界値が許されるか（跡）は M7 定理16.44 にある。有限要素法の一般論は\cite{brenner2008}、ソボレフ空間と弱解は\cite{brezis2011,evans2010}が扱う。最小値の列から解を作る議論の限界を示す例はアダマール\cite{hadamard1906}による。セアの補題の原典は\cite{cea1964}である。
+\end{linkbox}
+
+\section{演習}\label{sec:12-ex}
+
+解答はこの章の直後にある。難易度は、A が確認、B が標準、C が院試・発展である。$I=(0,1)$で、$\norm\cdot$は$L^2(I)$のノルムである。
+
+\begin{enshu}\label{enshu:12-A1}\Nan{A}（目安10分。道具：\cref{prop:12-piece,thm:12-poincare}）\quad
+$u(x)=\min(x,1-x)$の弱微分を求め、$u\in H^1_0(I)$を確かめよ。$\norm u/\norm{u'}$を計算し、ポアンカレの不等式の定数と比べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:12-A2}\Nan{A}（目安10分。道具：\cref{thm:12-exist}）\quad
+$v\in H^1_0(I)$に$F(v)=v(\frac13)$を対応させる。(1) $F$が有界であることを示せ。(2) すべての$v\in H^1_0(I)$で$\int_0^1u'v'=v(\frac13)$となる$u\in H^1_0(I)$を求め、古典解かを答えよ。(3) $\abs{F(v)}\le C\norm{v'}$となる最小の$C$を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:12-A3}\Nan{A}（目安10分。道具：\cref{thm:12-cea}）\quad
+$-u''+u=1$、$u(0)=u(1)=0$を、$V_h$を$x(1-x)$で張られる1次元の空間としてガレルキン法で近似せよ。$x=\frac12$で真の解の値と比べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:12-B1}\Nan{B}（目安20分。道具：\cref{thm:12-h10}）\quad
+$u\in H^1_0(I)$と$x\in(0,1)$で$\abs{u(x)}\le\sqrt{x(1-x)}\,\norm{u'}$を示せ。各$x$で、定数$\sqrt{x(1-x)}$は小さくできないことも示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:12-B2}\Nan{B}（目安30分。道具：\cref{prop:12-wlsc}、直接法）\quad
+$\mathcal K=\{v\in H^1_0(I):v(\frac12)\ge1\}$の上で$J[v]=\frac12\int_0^1v'^2$を考える。(1) 直接法の3段を使って、最小点があることを示せ。(2) 最小点がただ1つであることを示し、求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:12-B3}\Nan{B}（目安30分。道具：\cref{thm:12-nodal,lem:12-interp}）\quad
+$u=x^{3/2}-x$、$a=1$、$c=0$とする。(1) $f=-u''$は$L^2(I)$に入るか。(2) $N\ge2$で$\norm{(u-u_h)'}\le C_2h\sqrt{1+\log N}$を示せ。(3) $\norm{(u-u_h)'}\ge C_1h\sqrt{\log(N+1)-\log2}$も示せ（$C_1,C_2>0$は$N$によらない定数）。
+\end{enshu}
+
+\begin{enshu}\label{enshu:12-C1}\Nan{C}（目安60分。10点。道具：\cref{thm:12-cea}、双対の議論）\quad
+$b$を定数、$f\in L^2(I)$とし、$-u''+bu'=f$、$u(0)=u(1)=0$の弱解$u$と区分1次の有限要素解$u_h$を考える。$M=1+\abs b/\pi$とする。(1) 強圧性の定数と有界性の定数を$\norm{v'}$で与え、$u\in H^2$と$\norm{u''}\le M\norm f$を示せ。(2) $\norm{(u-u_h)'}\le M(h/\pi)\norm{u''}$を示せ。(3) $\norm{u-u_h}\le M^3(h/\pi)^2\norm{u''}$を示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:12-C2}\Nan{C}（目安60分。10点。道具：\cref{prop:12-lower}）\quad
+$\beta>0$、$g_\beta(\theta)=\sum_{n\ge1}2^{-\beta n}\cos4^n\theta$、$U_\beta$をその調和な拡張とする。境界値$g_\beta$をもつ$v\in C(\overline D)$で1階の弱微分（\cref{eq:12-weaknd}）が$L^2(D)$に入るものの全体を$\mathcal A_\beta$とする。(1) $E(U_\beta)<\infty$となる$\beta$をすべて求めよ。(2) そのとき、$U_\beta$は$\mathcal A_\beta$で$E$のただ1つの最小点であることを示せ。(3) 残りの$\beta$で$\mathcal A_\beta$はどうなるか。
+\end{enshu}
+
+\begin{summarybox}
+\begin{itemize}[leftmargin=*,itemsep=0pt]
+\item 弱微分は部分積分の式で定める。連続で区分的に$C^1$級なら区間ごとの導関数が弱微分だが、跳ぶ関数はもたない（\cref{prop:12-piece,cex:12-step}）。
+\item $H^1_0(0,1)$は、$H^1$のうち両端の値が$0$の関数で、$\norm u\le\norm{u'}/\pi$（\cref{thm:12-h10,thm:12-poincare}）。
+\item $a$が有界で下から正、$c\ge0$で有界、$F$が有界なら、弱解はただ1つで、$J$の最小点（\cref{thm:12-exist,thm:12-energy}）。1階の項があるとラックス・ミルグラムを使う（\cref{prop:12-lm}）。
+\item 有界な開集合$\Omega\subset\R^n$と$f\in L^2(\Omega)$では、$-\Delta u=f$の弱解が$H^1_0(\Omega)$にただ1つある（\cref{thm:12-poincare-nd,thm:12-poisson}）。
+\item 直接法は、最小化列、弱収束する部分列、弱下半連続性の3段。集合が弱収束で閉じ、汎関数が強圧的で弱下半連続、という3つの条件は十分条件である。どれか1つを外すと最小点がなくなる例があることを確かめた。
+\item セアの補題の定数は、強圧的なら$M/\kappa$、対称なら$\sqrt{M/\kappa}$（\cref{thm:12-cea}）。
+\item 区分1次の有限要素法は、$a\in C^1$（正）、$c\ge0$有界、$f\in L^2$なら$H^1$で1次、$L^2$で2次（\cref{thm:12-order}）。$x^\alpha-x$（$a=1$、$c=0$、$\frac12<\alpha<\frac32$、$\alpha\ne1$）では$\alpha-\frac12$と$\alpha+\frac12$（\cref{thm:12-sing}）。
+\item 連続な境界値でも、有限のエネルギーをもつ拡張がないことがある（\cref{thm:12-hadamard}）。
+\end{itemize}
+\textbf{訳語}\quad 弱微分（weak derivative）、弱解（weak solution）、強圧的（coercive）、弱下半連続（weakly lower semicontinuous）、ガレルキン法（Galerkin method）、有限要素法（finite element method）。
+\end{summarybox}

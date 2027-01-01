@@ -1,0 +1,834 @@
+\setcounter{chapter}{6}
+\chapter[Joint Model I：共有変量効果モデルと尤度]{Joint Model I：\\共有変量効果モデルと尤度}\label{ch:07}
+
+通院のたびに血液の検査値を測っている。検査値が高い人ほど早く亡くなるのかを知りたい。測った値をそのまま時間依存共変量にしてコックスモデルに入れればよさそうに見える。何がまずいのか。
+
+まず、\cref{fig:07-intro}を見る。説明用の人工データとして、4人の患者について真の軌跡$m_i(t)$（実線）、半年ごとの来院で得た測定値$y_i(t_{ij})$（点）、死亡（$\times$）と打ち切り（$\circ$）の時刻を描いた。検査値が高い患者A・Bほど早く亡くなり、低い患者C・Dは追跡の終わりまで生存している。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\linewidth]{第1版/figs/ch07_intro.pdf}
+\caption{説明用の人工データ4人分の縦断測定とイベント時刻。実線は真の軌跡$m_i(t)$、点は測定値$y_i(t_{ij})$、縦の点線は測定誤差$\varepsilon_{ij}$を表す。$\times$は死亡、$\circ$は打ち切り。患者Aの破線部分は死亡後の真の軌跡であり、実際には観測されない。}\label{fig:07-intro}
+\end{figure}
+
+この図から、測定値をそのまま時間依存共変量としてコックスモデルに入れることのまずい点が3つ読み取れる。
+\begin{enumerate}[label=(\arabic*),itemsep=1.5pt,topsep=2pt]
+\item \textbf{測定誤差がある}：各測定値$y_i(t_{ij})$は、真の軌跡$m_i(t_{ij})$に測定誤差や短期的な変動$\varepsilon_{ij}$が乗った値である。誤差を含む変数を回帰に入れると、単純な設定では、推定した関連係数$\alpha$が$0$の側へ縮む（減衰。\cref{sec:07-atten}）。
+\item \textbf{測定の間の値が分からない}：検査はとびとびの来院時刻$t_{ij}$でしか行われない。直前の測定値を次の来院まで持ち越す（LOCF）と、イベント時刻$t$における真の値$m_i(t)$とずれる。しかも、検査値は生きている人でしか測れない\emphx{内的な時間依存共変量}なので、コックスモデルから将来の生存確率を計算する通常の式は使えない（SV1 定義9.11、反例9.13）。
+\item \textbf{亡くなると測定が止まる}：患者Aのように値が高い人ほど早く死亡し、その後の測定が得られない。縦断側だけで平均の軌跡を推定すると、値が高い人が先に抜けていくため、残った人の平均は低く偏る。
+\end{enumerate}
+
+\cref{ch:06}では、2値の内的共変量を誤差なく観察できる場面で、ランドマーク解析やマンテル・バイアー検定を学んだ。本章では、連続値の縦断測定と生存時間を1つの確率モデルで同時に結ぶ\emphx{Joint Model}（共有変量効果モデル）を導入し\cite{wulfsohn1997,henderson2000,tsiatis2004,rizopoulos2012}、尤度の導出、測定誤差による減衰、二段階法が偏る理由、脱落の欠測分類、関連構造、数値計算を整理する。定理・系・命題のうち、尤度の分解（\cref{thm:07-lik}）は点過程の尤度の公式を本書で証明せずに使うので【証明の方針】にとどめ、ほかは証明をつける。求積の精度の一部、漸近理論、EMアルゴリズム、動的予測は引用にとどめる。既存の教材（『医療統計学参考書』第2版の第8〜10章、概念ノート『Cox比例ハザードモデル』『欠測データ』）と重複する基礎は繰り返さず、題で案内する。用語は辞書に従い、一般の同時分布モデルとの混同を避けるため\textbf{Joint Model}で統一する。
+
+\begin{goalbox}\small
+\begin{itemize}[itemsep=0.5pt,topsep=1pt]
+\item 共有変量効果 Joint Model の仮定（識別・推定の区別、条件付き独立性、測定時刻と打ち切りの非情報性）を列挙し、観測データの尤度が変量効果$b_i$についての積分に分解される理由を、使う仮定ごとに説明できる。
+\item 最も単純な設定で、測定誤差による時刻$0$での減衰係数$\rho$と、$t>0$での比例ハザード性の崩壊を厳密に導ける。
+\item 二段階法で使うべき事後分布$p(b_i\mid y_i,T_i>t)$が混合モデルの$p(b_i\mid y_i)$と異なることと、平均の差の符号を証明できる。
+\item 死亡による測定の打ち切りがMAR（missing at random）ではなくMNAR（missing not at random）になることを式で示し、縦断側のみの解析が偏る向きを導ける。
+\item 4つの関連構造を書き分け、ランダム切片モデルで現在値と変量効果共有が区別できないことを示せる。
+\item ガウス・エルミート求積の変数変換と、区分定数基準ハザードでの累積ハザードの閉じた式を導き、手計算できる。
+\end{itemize}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad SV1の第8章（部分尤度）と第9章（時間依存共変量・内的共変量）、\cref{ch:06}（ランドマーク解析）。線形混合効果モデルと変量効果の予測は『医療統計学発展編I』（MS1-A）の第3章、欠測の分類と無視可能性はMS1-Aの第5章、積分記号下の微分はPR1の第5章を番号で引く。測定誤差と回帰較正はMS1-C 第18章で扱う。第12・13章は予定である。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\footnotesize
+\renewcommand{\arraystretch}{1.0}
+\captionof{table}{この章の記号}\label{tab:07-symbols}
+\begin{tabular}{L{34mm}L{124mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$t_{ij}$、$n_i$ & 個体$i$の$j$番目の測定時刻（$0\le t_{i1}<\dots<t_{in_i}<\tilde T_i$）と、観測された測定回数 \\
+$y_i(t_{ij})$、$y_i$ & 測定値$y_i(t_{ij})=m_i(t_{ij})+\varepsilon_{ij}$、および観測された測定値のベクトル$(y_i(t_{i1}),\dots,y_i(t_{in_i}))\transp$ \\
+$m_i(t)$、$\varepsilon_{ij}$ & 真の縦断軌跡$x_i(t)\transp\beta+z_i(t)\transp b_i$、測定誤差$\varepsilon_{ij}\iid\Normal(0,\sigma^2)$（$\sigma>0$） \\
+$b_i$、$D$、$q$ & 個体$i$の変量効果$b_i\sim\Normal(0,D)$（$\R^q$値、$D$は正定値対称行列）。$D$は死亡指示ではなく共分散行列 \\
+$T_i,C_i,\tilde T_i,\delta_i$ & 真のイベント時刻、打ち切り時刻、観測時刻$\tilde T_i=T_i\wedge C_i$、イベント指示$\delta_i=\ind\{T_i\le C_i\}$ \\
+$w_i$、$\lambda_0(t)$、$\Lambda_0(t)$ & 時刻$0$の共変量ベクトル、基準ハザード、基準累積ハザード \\
+$\gamma$、$\alpha$ & 生存モデルの共変量係数ベクトル、縦断軌跡と生存を結ぶ関連係数（\cref{ch:06}の遷移強度$\alpha_{kl}$とは別） \\
+$S_i(t\mid b_i)$ & 条件付き生存関数$\Prob(T_i>t\mid b_i,w_i)$。跳びがあるときは左極限$S_i(t-\mid b_i)$と区別する \\
+$\rho$、$W$ & 時刻$0$の1回測定$W=b+\varepsilon$における信頼度$\rho=\sigma_b^2/(\sigma_b^2+\sigma^2)$ \\
+$R_i$、$\theta,\psi$ & 測定の観測指示ベクトル（または2時点目の$R_2=\ind\{T>t_2\}$）。関心母数$\theta$と撹乱母数$\psi$ \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\noindent\textbf{記号の衝突と約束}\quad MS1-A 第3章では変量効果の共分散行列を$G$と書くが、本章では文献の慣習に合わせて$D$と書く。個体$i$の測定値ベクトル$y_i$はリスク過程$Y_i(t)=\ind\{\tilde T_i\ge t\}$と区別するため小文字を使う。また$z_i(t)$は変量効果の設計ベクトルであり、\cref{ch:05}のフレイルティ$Z$や\cref{ch:06}の奏効指示$Z(t)$とは別である。以下では「証明なしに使う既知の結果」を列挙する。
+\begin{description}[leftmargin=3.2em,style=sameline,itemsep=0.5pt,topsep=1pt]\small
+\item[(U1)] SV1 定義8.1（コックスモデルと部分尤度）、命題9.10（区間分割データ）、定義9.11・定理9.12・反例9.13（外的・内的共変量と生存確率式）。
+\item[(U2)] \cref{ch:06}の定義6.1・定理6.2（ランドマーク解析とその妥当性の条件）。
+\item[(U3)] MS1-A 定義3.1（線形混合効果モデル）、定理3.7（ヘンダーソンの方程式）、系3.10（変量切片の縮小）、定理3.11（正規条件付き期待値）。
+\item[(U4)] MS1-A 定義5.1（MCAR（missing completely at random）・MAR・MNAR）。
+  \item[(U5)] PR1 第5章（トネリの定理、優収束定理、積分記号下の微分）。
+\end{description}
+
+% ============================================================
+\section{共有変量効果モデルと尤度の導出}\label{sec:07-lik}
+
+測定誤差・間欠測定・死亡による測定停止の3つの問題を一度に扱うため、縦断の観測モデルと生存時間のモデルを、各個体がもつ観測されない変量効果$b_i$で結びつける。これをウルフソンとチアティス\cite{wulfsohn1997}、ヘンダーソン・ディグル・ドブソン\cite{henderson2000}、チアティスとダヴィディアン\cite{tsiatis2004}の枠組みに沿って定式化する。
+
+\begin{teigi}[共有変量効果 Joint Model]\label[teigi]{def:07-jm}
+独立な個体$i=1,\dots,n$について、次の3つの部品からなる階層モデルを\emphx{共有変量効果 Joint Model}という（以下では時刻$0$の共変量ベクトル$w_i$および計画上の設計行列の引数$x_i(t),z_i(t)$を与えた条件付きで考える）。
+\begin{enumerate}[label=(\arabic*),itemsep=1pt,topsep=1pt]
+\item \textbf{変量効果モデル}：$b_i\iid\Normal(0,D)$。ここで$D$は$q\times q$の正定値対称行列（母数$\theta_b$）。
+\item \textbf{縦断サブモデル}：任意の測定時刻$t\ge 0$について、真の軌跡$m_i(t)=x_i(t)\transp\beta+z_i(t)\transp b_i$（$\beta\in\R^p$）があり、測定時刻$t_{ij}$における観測値は
+\begin{equation}\label{eq:07-long}
+y_i(t_{ij})=m_i(t_{ij})+\varepsilon_{ij},\qquad \varepsilon_{ij}\iid\Normal(0,\sigma^2)\quad(\sigma>0)
+\end{equation}
+に従う（母数$\theta_y=(\beta,\sigma^2)$）。$j$回目の誤差$\varepsilon_{ij}$は、$b_i$、$T_i$、およびその測定までに決まる事柄（それまでの誤差と測定時刻$t_{ij}$、その時点で打ち切られていないこと）と独立である。
+\item \textbf{生存サブモデル}：真のイベント時刻$T_i>0$の、$b_i$（と$w_i$）を与えた条件付きハザードを
+\begin{equation}\label{eq:07-surv}
+\lambda_i(t\mid b_i)=\lambda_0(t)\exp\{\gamma\transp w_i+\alpha\,m_i(t)\}\qquad(t\ge 0)
+\end{equation}
+とする（母数$\theta_s=(\gamma,\alpha,\lambda_0)$）。ここで$\lambda_0(t)\ge 0$は基準ハザードで、任意の有限区間$[0,t]$で積分が有限（$\Lambda_0(t)=\int_0^t\lambda_0(s)\,\dd s<\infty$）とする。この関連構造を\emphx{現在値}型と呼ぶ（ほかの関連構造は\cref{sec:07-assoc}）。
+\end{enumerate}
+関心母数をまとめて$\theta=(\theta_b,\theta_y,\theta_s)$と書く。
+\end{teigi}
+
+\cref{fig:07-dag}にモデルの依存構造を示す。$b_i$は$y_i$と$T_i$の共通の親であり、来院時刻が固定なら、$b_i$を与えると縦断測定どうし、および縦断測定とイベント時刻が互いに独立になるという構造が、次節以降のすべての議論の土台になる。なお\cref{eq:07-long}の線形混合効果モデルそのものはMS1-A 定義3.1の特別な場合（$R_i=\sigma^2 I_{n_i}$）である。紛らわしいが\cref{def:07-jm}に当てはまらない例は、測定誤差$\varepsilon_{ij}$が$b_i$と相関するモデルや、ハザードに測定誤差つきの$y_i(t)$そのものが入るモデルである（後者は\cref{sec:07-atten}で扱う）。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[>=Stealth,every node/.style={font=\small},
+  latent/.style={draw=bkpurple,circle,minimum size=10mm,fill=bkpurple!6,thick},
+  obs/.style={draw=bkblue,rounded corners=2pt,minimum width=18mm,minimum height=8mm,fill=bkblue!5},
+  param/.style={draw=bkgray,rounded corners=2pt,minimum width=14mm,minimum height=6mm,fill=bkgray!6,font=\footnotesize}]
+\node[latent] (b) {$b_i$};
+\node[obs,above left=10mm and 20mm of b] (y1) {$y_i(t_{i1})$};
+\node[obs,left=20mm of b] (y2) {$y_i(t_{i2})$};
+\node[obs,below left=10mm and 20mm of b] (y3) {$y_i(t_{i3})$};
+\node[obs,right=24mm of b] (T) {$T_i$};
+\node[obs,below=10mm of T] (C) {$C_i$};
+\node[obs,below right=3mm and 16mm of T] (obsT) {$(\tilde T_i,\delta_i)$};
+\node[param,above=9mm of b] (w) {$w_i,x_i,z_i$};
+\draw[->,thick,bkpurple] (b) -- (y1);
+\draw[->,thick,bkpurple] (b) -- (y2);
+\draw[->,thick,bkpurple] (b) -- (y3);
+\draw[->,thick,bkpurple] (b) -- (T);
+\draw[->,bkgray] (w) -- (y1);
+\draw[->,bkgray] (w) -- (T);
+\draw[->,bkblue] (T) -- (obsT);
+\draw[->,bkblue] (C) -- (obsT);
+\draw[->,dashed,bkorange] (y3) to[bend right=24] node[below,font=\scriptsize,yshift=-1pt]{観察された過去のみ可} (C);
+\node[font=\scriptsize,bkred,align=center] at ($(b)!0.5!(C)+(0,-0.45)$) {$b_i\not\to C_i$};
+\end{tikzpicture}
+\caption{共有変量効果 Joint Model の条件付き独立構造。来院時刻が固定なら、$b_i$を固定すると、縦断測定$y_i(t_{ij})$どうし、および$y_i(t_{ij})$とイベント時刻$T_i$は互いに独立になる。打ち切り$C_i$は観測された過去（破線）と共変量のみに依存し、$b_i$や未観測の測定値・$T_i$には依存しない（仮定(H2)(H3)）。共変量から$C_i$への矢印は図では省いた。}\label{fig:07-dag}
+\end{figure}
+
+実際に観測されるデータは、個体$i$ごとに
+\[
+\mathcal D_i=\bigl(\tilde T_i,\ \delta_i,\ \mathbf t_i,\ y_i\bigr),
+\qquad \mathbf t_i=(t_{i1},\dots,t_{in_i}),\quad y_i=\bigl(y_i(t_{i1}),\dots,y_i(t_{in_i})\bigr)
+\]
+である。ここで測定時刻は$\tilde T_i$より前のもの（$0\le t_{i1}<\dots<t_{in_i}<\tilde T_i$）だけが残る。なお、来院時刻$t_{ij}$そのものがランダムに決まることもあるため、観測データから尤度を組み立てるには、測定時刻と打ち切りの仕組みに関する仮定を明示しなければならない\cite{tsiatis2004}。以下では\textbf{識別の仮定}（データから確かめられない）と\textbf{推定・モデル化の仮定}を分けて述べる。
+
+\begin{teiri}[共有変量効果 Joint Model の尤度]\label[teiri]{thm:07-lik}\Houshin\
+個体$i=1,\dots,n$のデータは互いに独立で、\cref{def:07-jm}のモデルが成り立つとし、$w_i$は条件づけ済みとする。$\mathcal H_i(s-)$を、時刻$s$より前に観測された測定時刻と測定値（と$w_i$）とする。観測中に起きる事象は測定、打ち切り、イベントの3種類で、打ち切りかイベントで観測が終わる。以下の「強度」は$\mathcal H_i(s-)$と$b_i$を条件にしたもので、累積強度は時刻を固定した来院のような跳びをもってよい。測定と打ち切りは同時に起きないとする。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item （測定値の条件付き分布：\textbf{識別}）各$k$で、$k$回目の測定が時刻$s$に起きるとき、過去の履歴と$b_i$を与えた$y_i(t_{ik})$の分布は$\Normal(m_i(s),\sigma^2)$である。
+\item （測定時刻の非情報性：\textbf{識別}）測定の累積強度は$A_v(\dd s\mid\mathcal H_i(s-);\psi_v)$で、$b_i$と$\theta$に依存しない。
+\item （非情報的な打ち切り：\textbf{識別}）打ち切りの累積強度は$A_c(\dd s\mid\mathcal H_i(s-);\psi_c)$で、$b_i$と$\theta$に依存しない。
+\item （母数の分離：\textbf{推定}）$\psi=(\psi_v,\psi_c)$と$\theta=(\theta_b,\theta_y,\theta_s)$の母数空間は直積$\Theta\times\Psi$であり、観測点上で測定時刻および打ち切りの仕組みが与える因子$K_i(\psi)$は正である。
+\item （連続なイベント時刻：\textbf{モデル化}）過去の履歴と$b_i$を与えた$T_i$の強度は、測定の起こり方によらず$\lambda_i(s\mid b_i;\theta_s)$である。$S_i(t\mid b;\theta_s)=\exp\{-\int_0^t\lambda_i(s\mid b;\theta_s)\,\dd s\}$とおくと、$\int p(y_i\mid b;\theta_y)\,\lambda_i(\tilde T_i\mid b;\theta_s)^{\delta_i}\,S_i(\tilde T_i\mid b;\theta_s)\,p(b;\theta_b)\,\dd b<\infty$である。
+\end{enumerate}
+このとき、個体$i$の観測データ$\mathcal D_i=(\tilde T_i,\delta_i,\mathbf t_i,y_i)$の尤度は、$\theta$を含まない因子$K_i(\psi)$と$\theta$のみに依存する積分の積に分かれ、全体尤度は
+\begin{equation}\label{eq:07-lik}
+\begin{aligned}
+L(\theta,\psi)&=\Bigl\{\prod_{i=1}^n K_i(\psi)\Bigr\}\,L_{\mathrm{JM}}(\theta),\\
+L_{\mathrm{JM}}(\theta)&=\prod_{i=1}^n\int_{\R^q} p(y_i\mid b;\theta_y)\,\lambda_i(\tilde T_i\mid b;\theta_s)^{\delta_i}\,S_i(\tilde T_i\mid b;\theta_s)\,p(b;\theta_b)\,\dd b
+\end{aligned}
+\end{equation}
+となる。ここで$p(y_i\mid b;\theta_y)=\prod_{j=1}^{n_i}p(y_i(t_{ij})\mid b;\theta_y)$である。さらに$\sup_\theta L_{\mathrm{JM}}(\theta)>0$なら、$(\theta,\psi)$の尤度の最大点の集合は、$L_{\mathrm{JM}}$の最大点の集合と$\prod_iK_i$の最大点の集合の直積である（どちらかが空なら空）。
+\end{teiri}
+
+\begin{proof}[証明の方針]
+添字$i$を略す。\textbf{本書で証明していない段}は次の公式である：複数の種類の事象をもつ観測の密度は、起きた事象の強度の積、その他の時刻で事象が起きないことを表す積積分、各事象に付く値の条件付き密度、の3つの積になる（計数過程の尤度を扱う\cite{abgk1993}を参照先に挙げる。書誌だけ確認したR2で、該当箇所の本文は照合していない）。これを$b$を条件にした観測に使うと、(H1)(H2)(H3)(H5)より、密度は
+\begin{itemize}[itemsep=0.5pt,topsep=1pt]
+\item 測定時刻での$A_v$、打ち切り（$\delta=0$）の時刻での$A_c$の値と、$(0,\tilde T]$のうち測定と打ち切りが起きた時刻を除いた所で、どちらも起きないことを表す$A_v+A_c$の積積分（これらの積が$K(\psi)$で、$b$を含まない）、
+\item 測定値の密度$\prod_{k=1}^{n}p(y(t_k)\mid b;\theta_y)$、
+\item $\exp\{-\int_0^{\tilde T}\lambda(s\mid b;\theta_s)\,\dd s\}$と、$\delta=1$なら$\lambda(\tilde T\mid b;\theta_s)$
+\end{itemize}
+の積になる（$T$は連続なので、イベントの因子は$A_v,A_c$の跳びと分けて掛けられる）。残りは初等的である。$p(b;\theta_b)$を掛けて$b$で積分すると、$K(\psi)$は積分の外に出て\cref{eq:07-lik}を得る。積分は(H5)より有限である。(H4)より$\Theta\times\Psi$は直積で$K>0$なので、最大点の集合は直積になる。
+\end{proof}
+
+\noindent\textbf{依存}：上の点過程の尤度の公式（本書では未証明）。\textbf{使われる場所}：\cref{sec:07-comp,sec:07-sim}、\cref{enshu:07-B1}、第8章。
+
+来院の時刻は過去の測定値で決まってよい（例：$t_1=0$、$t_2=1$で、$y_1+y_2>0$なら$t_3=2$、そうでなければ$t_3=3$）。このとき$b$と3回の来院時刻の全体を与えると、$t_3$から$y_1+y_2$の符号が分かるので、$y_1$と$y_2$は独立でなくなる。そのため、(H1)は測定1回ごとの条件として述べる。
+
+\begin{supbox}[イベント時刻が離散の場合と$S_i(\tilde T_i-\mid b)$]
+\cref{thm:07-lik}の(H5)は連続時間を仮定した。累積基準ハザード$\Lambda_0$が跳びをもつ場合は、群化した比例ハザードの形を使う。$\Lambda_i(t\mid b)=\int_{(0,t]}e^{\gamma\transp w_i+\alpha m_i(s)}\,\dd\Lambda_0(s)$、$S_i(t\mid b)=\exp\{-\Lambda_i(t\mid b)\}$とおくと、跳びの時刻での$\delta_i=1$の寄与は
+\[
+\Prob(T_i=\tilde T_i\mid b)=S_i(\tilde T_i-\mid b)\bigl\{1-e^{-\Delta\Lambda_i(\tilde T_i\mid b)}\bigr\}
+\]
+で、生存関数には\textbf{左極限}が付く。$\Delta\Lambda_i$は1を超えうる（$\Delta\Lambda_0=0.5$、$\alpha=1$、$m_i=1$で$1.36$）ので、$\Delta\Lambda_i$そのものを条件付き確率にはできない。同時刻の扱い（死亡と打ち切りなら死亡が先、など）も定める。
+\end{supbox}
+
+\begin{supbox}[識別可能性の注意：データから確かめられない仮定]
+\cref{thm:07-lik}の(H1)(H2)(H3)はいずれも、観測されていない$b_i$や$\tilde T_i$より後の測定値に関する仮定である。したがって、手元のデータ$(\tilde T_i,\delta_i,\mathbf t_i,y_i)$だけから(H1)〜(H3)を直接検定することはできない。たとえば、患者が自覚症状（$b_i$に反映されない体調悪化）を感じて早めに受診したり、通院をやめたりしても、データからはそれが「観測値$y_i$に基づく受診変更」なのか「未観測因子による受診変更」なのかを区別しきれない。
+\end{supbox}
+
+\begin{rei}[固定来院・指数ハザードの最小の例]\label[rei]{ex:07-lik}
+全個体で来院時刻が$t_1=0,t_2=1$と事前に固定され（よって(H2)が自明に成立）、打ち切りが時刻$C_i=2$の管理打ち切り（よって(H3)が成立）とする。$m_i(t)=b_i\sim\Normal(0,\sigma_b^2)$、$\varepsilon_{ij}\iid\Normal(0,\sigma^2)$、$\lambda_i(t\mid b_i)=\lambda_0 e^{\alpha b_i}$（$\lambda_0>0$）とし、測定誤差は$(b_i,T_i)$と独立とする（(H1)(H5)）。母数空間を$(\sigma_b^2,\sigma^2,\lambda_0,\alpha)$とすれば(H4)も成り立つ。$\tilde T_i=1.5,\ \delta_i=1$の個体は$n_i=2$（$y_{i1},y_{i2}$を観測）であり、尤度への寄与は
+\[
+\int_{\R} \phi\Bigl(\frac{y_{i1}-b}{\sigma}\Bigr)\frac{1}{\sigma}\,
+\phi\Bigl(\frac{y_{i2}-b}{\sigma}\Bigr)\frac{1}{\sigma}\,
+\bigl(\lambda_0 e^{\alpha b}\bigr)\exp\bigl(-1.5\,\lambda_0 e^{\alpha b}\bigr)\,
+\phi\Bigl(\frac{b}{\sigma_b}\Bigr)\frac{1}{\sigma_b}\,\dd b
+\]
+となる（$\phi$は標準正規密度）。一方、$\tilde T_i=0.6,\ \delta_i=1$の個体は$y_{i1}$のみが観測され、2回目の測定は起きないので尤度に現れない。
+\end{rei}
+
+\begin{hanrei}[(H2)だけを外す：未観測の$b_i$に依存する来院]\label[hanrei]{cex:07-visit}
+\cref{thm:07-lik}の仮定のうち(H2)だけを外し、測定の仕組みを無視すると$b$の分布母数の推定が偏ることを最小の例で示す。
+\cref{def:07-jm}の$b_i$の正規分布を2点分布$b_i\in\{-1,+1\}$（真の確率$\theta=\Prob(b_i=+1)=1/2$）に置き換え、$b_i$を与えたとき$y_{i1},y_{i2}\iid\Normal(b_i,1)$とする（(H1)成立）。来院は時刻$0$と$1$に固定し、$C_i=2$の管理打ち切りとする。ハザードは$b_i$によらず（$\alpha=0$）、$\lambda_0(t)$は$t\le1$で$0$、$t>1$で正の定数とする（全員が$T_i>1$なので測定は死亡で欠けず、生存の因子は$\theta$によらず約分される。(H3)(H4)(H5)成立）。母数空間は$\theta\in(0,1)$とし、2回目の測定を得る指示$R_i\in\{0,1\}$が
+\[
+\Prob(R_i=1\mid b_i=+1)=0.8,\qquad \Prob(R_i=1\mid b_i=-1)=0.2
+\]
+で決まる（未観測の$b_i$に依存するため(H2)のみが破れる）。ここで観測データ$y_{i,\mathrm{obs}}$（$R_i=1$なら$(y_{i1},y_{i2})$、$R_i=0$なら$y_{i1}$のみ）から、測定の有無の因子$\Prob(R_i\mid b_i)$を落とした擬似尤度
+\[
+L_{\mathrm{ign}}(\theta)=\prod_{i=1}^n\Bigl\{\theta\,f(y_{i,\mathrm{obs}}\mid +1)+(1-\theta)\,f(y_{i,\mathrm{obs}}\mid -1)\Bigr\}
+\]
+を最大化する。真値$\theta=1/2$での期待スコアをガウス・エルミート求積で評価すると、
+\[
+\E_{\theta=1/2}\Bigl[\left.\frac{\dd}{\dd\theta}\log L_{\mathrm{ign},1}(\theta)\right|_{\theta=1/2}\Bigr]\approx +0.1311\ne 0
+\]
+となり、$L_{\mathrm{ign}}$の極限の最大点は$\theta^*\approx 0.5499\ne 0.5$へ偏る（\texttt{check\_ch07.py}で確認）。直観的には、$R_i=1$の個体は$b_i=+1$である確率が$0.8$と高く、しかも2回の測定をもつため、無視した尤度の中で$b_i=+1$の重みが強く効きすぎるためである。なお、同じ設定で$\Prob(R_i=1\mid b_i=+1)=\Prob(R_i=1\mid b_i=-1)=0.5$に戻して(H2)を回復すると、期待スコアは厳密に$0$となる。(H4)も成り立つ（$0.8,0.2$は$\theta$を含まない定数）。
+\end{hanrei}
+
+% ============================================================
+\section{測定誤差による減衰}\label{sec:07-atten}
+
+冒頭で挙げた3つの問題のうち、まず(1)測定誤差がコックスモデルの係数に何をもたらすかを、厳密に計算できる最小の設定で確かめる。一般に「観測値をそのまま時間依存共変量に入れると係数が$0$へ偏る」と言われるが、厳密な閉じた式が成り立つのは時刻$0$などの特別な場合であり、$t>0$では比例ハザード性そのものが崩れる。この2つを混同しないことが大切である。
+
+\begin{teiri}[時刻$0$における測定誤差による減衰]\label[teiri]{thm:07-atten}\Shoumei\
+時間によらないスカラー変量効果$b$と誤差$\varepsilon$、および生存時間$T>0$について、次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $b\sim\Normal(0,\sigma_b^2)$（$\sigma_b>0$）と$\varepsilon\sim\Normal(0,\sigma^2)$（$\sigma>0$）は独立である。
+\item 時刻$0$に$W=b+\varepsilon$を1回観測する（真の軌跡は$m(t)=b$で定数）。
+\item $b$を与えたとき$T$のハザードは$\lambda(t\mid b)=\lambda_0(t)e^{\alpha b}$（$t\ge 0$、$\alpha\in\R$）であり、基準ハザード$\lambda_0(t)\ge 0$は$[0,\infty)$上で$t=0$において連続し、$\lambda_0(0)>0$とする。また任意の有限区間で積分が有限とする（$t=0$での連続性と$\lambda_0(0)>0$から、ある$t_0>0$があって$[0,t_0]$で$\lambda_0(t)\le M$）。
+\item $T$と$\varepsilon$は$b$を与えて独立である（したがって$T$と$W$は$b$を与えて独立）。
+\end{enumerate}
+信頼度を$\rho=\dfrac{\sigma_b^2}{\sigma_b^2+\sigma^2}\in(0,1)$とおくと、次が成り立つ。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item 条件付き分布は$b\mid W=w\sim\Normal(\rho w,\,\rho\sigma^2)$である。
+\item 時刻$0$における$W=w$を与えた条件付きハザード$\lambda(0\mid W=w)=\lim_{t\downarrow 0}\frac{1}{t}\Prob(T\le t\mid W=w)$は
+\begin{equation}\label{eq:07-atten}
+\lambda(0\mid W=w)=\lambda_0(0)\exp\Bigl(\alpha\rho\,w+\frac{\alpha^2}{2}\rho\sigma^2\Bigr)
+\end{equation}
+となる。したがって、時刻$0$での対数ハザードの$w$についての傾きは$\alpha$ではなく$\alpha\rho$（$|\alpha\rho|<|\alpha|$、$\alpha\ne 0$のとき$0$の側へ減衰）である。
+\end{enumerate}
+\end{teiri}
+
+\begin{proof}
+(a) (H1)(H2)より$b$と$W=b+\varepsilon$の同時密度は、$\sigma_b^2,\sigma^2>0$のもとで
+\[
+p(b,w)\propto\exp\Bigl\{-\frac{b^2}{2\sigma_b^2}-\frac{(w-b)^2}{2\sigma^2}\Bigr\}
+=\exp\Bigl\{-\frac{1}{2}\Bigl(\frac{1}{\sigma_b^2}+\frac{1}{\sigma^2}\Bigr)b^2+\frac{w}{\sigma^2}b-\frac{w^2}{2\sigma^2}\Bigr\}.
+\]
+$\frac{1}{\sigma_b^2}+\frac{1}{\sigma^2}=\frac{\sigma_b^2+\sigma^2}{\sigma_b^2\sigma^2}=\frac{1}{\rho\sigma^2}$であるから、$b$について平方完成すると
+\[
+p(b\mid W=w)\propto\exp\Bigl\{-\frac{(b-\rho w)^2}{2\rho\sigma^2}\Bigr\}.
+\]
+よって$b\mid W=w\sim\Normal(\rho w,\rho\sigma^2)$である（平均$\rho w$、分散$\rho\sigma^2$）。
+
+(b) まず$t\in(0,t_0]$で$\Prob(T\le t\mid W=w)$を書き下す。(H4)とトネリの定理（非負関数）より
+\[
+\Prob(T\le t\mid W=w)=\E\bigl[\Prob(T\le t\mid b)\mid W=w\bigr]
+=\E\Bigl[1-\exp\bigl(-\Lambda_0(t)e^{\alpha b}\bigr)\Bigm| W=w\Bigr],
+\]
+ここで$\Lambda_0(t)=\int_0^t\lambda_0(s)\,\dd s$である。初等不等式$0\le 1-e^{-x}\le x$（$x\ge 0$）と(H3)の有界性$\Lambda_0(t)\le M t$（$t\in(0,t_0]$）を使うと、
+\[
+0\le \frac{1-\exp(-\Lambda_0(t)e^{\alpha b})}{t}\le \frac{\Lambda_0(t)}{t}e^{\alpha b}\le M e^{\alpha b}.
+\]
+(a)より$b\mid W=w\sim\Normal(\rho w,\rho\sigma^2)$だから、右辺の優関数は正規分布の積率母関数により可積分である：
+\[
+\E[M e^{\alpha b}\mid W=w]=M\exp\Bigl(\alpha\rho w+\frac{\alpha^2}{2}\rho\sigma^2\Bigr)<\infty.
+\]
+さらに(H3)の連続性より、各$b\in\R$について$t\downarrow 0$で$\Lambda_0(t)/t\to\lambda_0(0)$、したがって$\{1-\exp(-\Lambda_0(t)e^{\alpha b})\}/t\to\lambda_0(0)e^{\alpha b}$と収束する。よって優収束定理により極限と期待値を交換でき、
+\[
+\lambda(0\mid W=w)=\lim_{t\downarrow 0}\frac{\Prob(T\le t\mid W=w)}{t}
+=\lambda_0(0)\,\E[e^{\alpha b}\mid W=w]
+=\lambda_0(0)\exp\Bigl(\alpha\rho w+\frac{\alpha^2}{2}\rho\sigma^2\Bigr)
+\]
+を得る（最後の等号は$b\mid W=w\sim\Normal(\rho w,\rho\sigma^2)$の積率母関数）。$\sigma_b>0,\sigma>0$より$0<\rho<1$だから、$\alpha\ne 0$なら$|\alpha\rho|<|\alpha|$となる。
+\end{proof}
+
+\noindent\textbf{依存}：正規分布の積率母関数、優収束定理、トネリの定理。\textbf{使われる場所}：\cref{cor:07-nonph,sec:07-sim}、\cref{enshu:07-A1,enshu:07-B4,enshu:07-C2}。
+
+\begin{kei}[$t>0$では比例ハザード性が崩れる]\label[kei]{cor:07-nonph}\Shoumei\
+\cref{thm:07-atten}の(H1)〜(H4)が成り立ち、$t>0$、$\alpha\ne 0$とする（$\lambda_0(0)>0$より$\Lambda_0(t)>0$）。このとき、
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item 生き残った人の変量効果の条件付き密度は
+\begin{equation}\label{eq:07-post-t}
+p(b\mid W=w,\,T>t)\propto \exp\Bigl\{-\frac{(b-\rho w)^2}{2\rho\sigma^2}-\Lambda_0(t)\,e^{\alpha b}\Bigr\}
+\end{equation}
+であり、正規分布ではない。
+\item $\lambda_0$が点$t$で連続なら$\lambda(t\mid W=w)=\lambda_0(t)\,\E[e^{\alpha b}\mid W=w,T>t]$である。また$w_1\ne w_2$のとき、どんな定数$k$についても、「$(0,t]$のほとんどすべての$s$で$\lambda(s\mid W=w_1)=k\,\lambda(s\mid W=w_2)$」は成り立たない（比例ハザードでない）。
+\end{enumerate}
+\end{kei}
+
+\begin{proof}
+(a) ベイズの定理と(H4)より$p(b\mid W=w,T>t)\propto p(b\mid W=w)\,S(t\mid b)$。これに\cref{thm:07-atten}(a)と$S(t\mid b)=\exp\{-\Lambda_0(t)e^{\alpha b}\}$を代入すれば\cref{eq:07-post-t}を得る。対数密度の3階微分は$-\alpha^3\Lambda_0(t)e^{\alpha b}\ne 0$で、正規分布の対数密度の3階微分は恒等的に$0$だから、正規ではない。
+
+(b) $S(s\mid w)=\Prob(T>s\mid W=w)=\E[\exp(-\Lambda_0(s)e^{\alpha b})\mid W=w]$である。$t$の近くで$\lambda_0\le M$なので、$s$についての差分商は$Me^{\alpha b}$（可積分）で抑えられる。優収束定理で微分と期待値を交換して$-\dd\log S(s\mid w)/\dd s$を$s=t$で計算すれば、1つ目の式を得る。
+
+2つ目。$Z\sim\Normal(0,1)$、$X=e^{\alpha\sqrt{\rho}\,\sigma Z}$、$c_w=e^{\alpha\rho w}$とおくと、$W=w$の下で$e^{\alpha b}$は$c_wX$と同じ分布だから、$\varphi(u)=-\log\E[e^{-uX}]$により$-\log S(s\mid w)=\varphi(c_w\Lambda_0(s))$と書ける。$X$と$X^2$は可積分なので、優収束定理で期待値の中を2回微分でき、重み$e^{-uX}/\E[e^{-uX}]$の下の平均と分散を$\E_u,\Var_u$と書くと$\varphi'(u)=\E_u[X]$、$\varphi''(u)=-\Var_u(X)<0$（$\alpha\ne0$より$X$は定数でない）。$\varphi(0)=0$で$\varphi'$は狭義減少だから、$\varphi(u)/u=\int_0^1\varphi'(vu)\,\dd v$は$u>0$で狭義減少で、$u\downarrow0$で$\E X$に収束する。
+比例関係があるとして$0$から$s$まで積分すると、$(0,t]$の$s$で$\varphi(c_{w_1}\Lambda_0(s))=k\,\varphi(c_{w_2}\Lambda_0(s))$となる（$\varphi(c_w\Lambda_0)$は絶対連続）。$\Lambda_0$は連続なので、$u=\Lambda_0(s)$は$(0,\Lambda_0(t)]$の全部の値をとる。両辺を$u$で割って$u\downarrow0$とすると$c_{w_1}\E X=k\,c_{w_2}\E X$、よって$k=c_{w_1}/c_{w_2}$で、
+\[
+\frac{\varphi(c_{w_1}u)}{c_{w_1}u}=\frac{\varphi(c_{w_2}u)}{c_{w_2}u}\qquad(0<u\le\Lambda_0(t)).
+\]
+$c_{w_1}\ne c_{w_2}$だから、$\varphi(u)/u$が狭義減少であることに反する。
+\end{proof}
+
+\cref{tab:07-atten-t}の数値例（$\sigma_b=\sigma=1,\ \alpha=1,\ \lambda_0(t)=0.2$）でも、対数ハザード比は$t=0$の$0.5000$から$t=1,3,5$で$0.4283,0.3627,0.3278$と減り、$W=0,T>3$の下の$b$の歪度は$-0.1237\ne0$である。
+
+\noindent\textbf{依存}：\cref{thm:07-atten}、優収束定理。\textbf{使われる場所}：\cref{sec:07-sim}の解釈。
+
+\begin{center}\small
+\captionof{table}{$\sigma_b=\sigma=1,\ \alpha=1,\ \lambda_0(t)=0.2$（定数）のときの$W=1$対$W=0$のハザード比と生存者の$b$分布（\texttt{check\_ch07.py}の数値積分）。}\label{tab:07-atten-t}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+時刻 $t$ & $0$ & $1$ & $3$ & $5$ \\
+\midrule
+$\lambda(t\mid W=1)/\lambda(t\mid W=0)$ & $1.6487$ & $1.5347$ & $1.4372$ & $1.3879$ \\
+$\log\{\lambda(t\mid W=1)/\lambda(t\mid W=0)\}$ & $0.5000$ & $0.4283$ & $0.3627$ & $0.3278$ \\
+$b\mid W=0,T>t$ の平均（$t=0$は$0$） & $0.0000$ & $-0.1117$ & $-0.2759$ & $-0.3996$ \\
+$b\mid W=0,T>t$ の歪度（正規なら$0$） & $0.0000$ & $-0.0634$ & $-0.1237$ & $-0.1552$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{warnbox}[厳密な主張と数値実験での観察の区別]
+「観測値をそのまま入れたコックスモデルの係数は$0$のほうへ偏る」という言い方は、\cref{thm:07-atten}では\textbf{定数の$m_i(t)=b_i$・時刻$0$の1回測定・正規独立誤差のもとでの時刻$0$における傾き$\alpha\rho$}という厳密な主張である。一方、複数の測定点があり$t>0$のイベントを含む一般の時間依存コックスモデルでは、比例ハザード性そのものが崩れるため（\cref{cor:07-nonph}）、部分尤度推定量は、SV1 定理9.15の状況と同様に、打ち切り分布に依存しうる値に向かうと考えられる（本章では示していない）。\cref{sec:07-sim}で見る$\hat\alpha$の減衰は、その一般の設定での\textbf{数値実験上の観察}である。なお、測定誤差モデルの回帰較正はMS1-C 第18章で扱う。
+\end{warnbox}
+
+\begin{hanrei}[(H1)の独立性だけを外す：誤差が$b$に依存する場合]\label[hanrei]{cex:07-corr-err}
+\cref{thm:07-atten}で$b\sim\Normal(0,1)$とし、誤差を$\varepsilon=b+\eta$（$\eta\sim\Normal(0,1)$は$b$と独立、$T$と$\eta$は$b$を与えて独立）とする。したがって$\Var(\varepsilon)=2$で、$b$と$\varepsilon$の独立性（(H1)の一部）だけが破れ、(H2)(H3)(H4)はすべて成り立つ。$W=b+\varepsilon=2b+\eta$であるから、$\Var(W)=5$、$\Cov(b,W)=2$となり、$b\mid W=w\sim\Normal(\tfrac{2}{5}w,\,\tfrac{1}{5})$である。$\alpha=1$のとき、時刻$0$での真の対数ハザードの傾きは$0.4000$である。これに対して独立誤差の公式をそのまま使うと$\rho_{\text{誤}}=\frac{1}{1+2}=\frac{1}{3}\approx 0.3333$となり、真の傾き$0.4$と一致しない（\cref{enshu:07-B4}で一般の$\sigma_b,\sigma_\eta,\alpha$を扱う）。
+\end{hanrei}
+
+% ============================================================
+\section{二段階法が偏る理由}\label{sec:07-twostage}
+
+測定誤差をなくすため、「第1段階で縦断データ$y_i$だけに線形混合効果モデル（MS1-A 定義3.1）を当てはめて$\hat b_i=\E[b_i\mid y_i]$を予測し（MS1-A 定理3.7、定理3.11）、第2段階で予測軌跡$\hat m_i(t)=x_i(t)\transp\hat\beta+z_i(t)\transp\hat b_i$をコックスモデル（SV1 定義8.1）に入れる」という\emphx{二段階法}がよく思いつく。しかし、二段階法はJoint Modelの代わりにならない。その最大の理由は、\textbf{生き残っている人の変量効果の分布が、縦断データだけから出した分布と違う}ことにある。
+
+\begin{teiri}[生存情報で条件づけた変量効果の分布と平均の偏り]\label[teiri]{thm:07-twostage}\Shoumei\
+\cref{def:07-jm}の下で、$y_i$は固定した時刻（$\le t$）の測定値で、測定誤差は$(b_i,T_i)$と独立（したがって$y_i\indep T_i\mid b_i$）とし、$S_i(t\mid b)=\exp\{-\int_0^t\lambda_i(s\mid b)\,\dd s\}$とする。母数$\theta$を既知とする。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item 時点$t\ge 0$まで生存している（$T_i>t$）個体について、観測された縦断データ$y_i$と$T_i>t$をともに与えた$b_i$の条件付き密度は
+\begin{equation}\label{eq:07-bpost-surv}
+p(b\mid y_i,\,T_i>t)=\frac{p(y_i\mid b)\,S_i(t\mid b)\,p(b)}{\int_{\R^q} p(y_i\mid b')\,S_i(t\mid b')\,p(b')\,\dd b'}
+\propto p(b\mid y_i)\,S_i(t\mid b)
+\end{equation}
+である。特に$S_i(t\mid b)$が$b$について定数でなければ、この分布は混合モデルだけから得る$p(b\mid y_i)$と異なる。現在値型では、$x_i,z_i$が$[0,t]$で有界、$\alpha\ne0$で、$\lambda_0(s)>0$かつ$z_i(s)\ne0$となる$s\in[0,t]$の集合が正の測度をもてば、定数でない（$-\log S_i(t\mid b)$の$b$についての2階微分の跡が$\alpha^2\int_0^t\lambda_i(s\mid b)\|z_i(s)\|^2\,\dd s>0$だから）。
+\item ランダム切片モデル$m_i(t)=b_i\sim\Normal(0,\sigma_b^2)$（$\sigma_b>0$）、$y_{ij}=b_i+\varepsilon_{ij}$（$\varepsilon_{ij}\iid\Normal(0,\sigma^2)$、$\sigma>0$、$n_i\ge 1$回測定）、定数基準ハザード$\lambda_0(t)=\lambda_0>0$（$w_i$なし）の下では、$t>0$のとき
+\begin{equation}\label{eq:07-ts-sign}
+\E[b_i\mid y_i,\,T_i>t] \begin{cases}
+< \E[b_i\mid y_i] & (\alpha>0),\\
+= \E[b_i\mid y_i] & (\alpha=0),\\
+> \E[b_i\mid y_i] & (\alpha<0)
+\end{cases}
+\end{equation}
+がすべての$y_i\in\R^{n_i}$で成り立つ。
+\end{enumerate}
+\end{teiri}
+
+\begin{proof}
+(a) ベイズの定理と、$y_i$と$T_i$が$b_i$を与えて独立であることより
+\[
+p(b\mid y_i,\,T_i>t)
+=\frac{p(y_i,T_i>t\mid b)\,p(b)}{p(y_i,T_i>t)}
+=\frac{p(y_i\mid b)\,S_i(t\mid b)\,p(b)}{\int p(y_i\mid b')\,S_i(t\mid b')\,p(b')\,\dd b'}.
+\]
+分子の$p(y_i\mid b)p(b)$は$p(y_i)p(b\mid y_i)$に等しいので、$p(y_i)>0$を約分すれば$p(b\mid y_i,T_i>t)\propto p(b\mid y_i)S_i(t\mid b)$を得る。$p(b\mid y_i)$は$D$が正定値・$\sigma>0$なので$\R^q$全体で正の連続密度である。よって$p(b\mid y_i,T_i>t)=p(b\mid y_i)$となるのは$S_i(t\mid b)$が$b$に関してほとんど至る所一定であるとき（連続な$S_i$ならすべての$b$で一定）に限られる。
+
+(b) $m_i(t)=b_i$、$\lambda_0(t)=\lambda_0>0$のとき、$S_i(t\mid b)=\exp(-\lambda_0 t\,e^{\alpha b})$である。またMS1-A 定理3.11（系3.10）より、$B\sim p(b\mid y_i)$は正規分布$\Normal(\mu_i,v_i)$（ここで$\mu_i=\frac{n_i\sigma_b^2}{n_i\sigma_b^2+\sigma^2}\bar y_i$、$v_i=(\frac{n_i}{\sigma^2}+\frac{1}{\sigma_b^2})^{-1}>0$）に従う。したがって$w(b)=S_i(t\mid b)\in(0,1]$とおくと、
+\[
+\E[b_i\mid y_i,T_i>t]-\E[b_i\mid y_i]
+=\frac{\E[B\,w(B)]}{\E[w(B)]}-\E[B]
+=\frac{\Cov(B,w(B))}{\E[w(B)]}.
+\]
+（$w(B)\in(0,1]$で$B\in L^2$なので、すべての期待値と共分散は有限かつ$\E[w(B)]>0$である。）ここで$B'$を$B$と独立同分布な確率変数とすると、
+\[
+\Cov(B,w(B))=\frac{1}{2}\,\E\bigl[(B-B')\{w(B)-w(B')\}\bigr]
+\]
+が成り立つ（右辺を展開すると$\frac12(\E[Bw(B)]-\E[B]\E[w(B)]-\E[B']\E[w(B')]+\E[B'w(B')])=\Cov(B,w(B))$）。
+\begin{itemize}[itemsep=0.5pt,topsep=1pt]
+\item $\alpha=0$のとき：$w(b)=e^{-\lambda_0 t}$は定数なので$\Cov(B,w(B))=0$。
+\item $\alpha>0$のとき：$t>0,\lambda_0>0$より$b\mapsto w(b)=\exp(-\lambda_0 t\,e^{\alpha b})$は狭義単調減少だから、$B\ne B'$ならば必ず$(B-B')\{w(B)-w(B')\}<0$である。$v_i>0$より$\Prob(B\ne B')=1$なので$\Cov(B,w(B))<0$となり、$\E[b_i\mid y_i,T_i>t]<\E[b_i\mid y_i]$を得る。
+\item $\alpha<0$のとき：$b\mapsto w(b)$は狭義単調増加だから、同じ議論で$\Cov(B,w(B))>0$となり、$\E[b_i\mid y_i,T_i>t]>\E[b_i\mid y_i]$を得る。
+\end{itemize}
+\end{proof}
+
+\noindent\textbf{依存}：MS1-A 定理3.11・系3.10。\textbf{使われる場所}：\cref{sec:07-sim}、\cref{enshu:07-A3}。
+
+二段階法が偏る仕組みは、\cref{thm:07-twostage}が示す生存選択の無視だけにとどまらない。実際には次の3つの偏りが重なる。
+\begin{enumerate}[label=(\arabic*),itemsep=1pt,topsep=1pt]
+\item \textbf{生存選択による事後分布のずれ}：\cref{thm:07-twostage}(b)の設定（ランダム切片、定数$\lambda_0$）で$\alpha>0$なら、生き残った人の$b_i$の条件付き平均は混合モデルの予測値$\hat b_i$より小さい。また縦断データの当てはめ自体も死亡による脱落（\cref{sec:07-mnar}のMNAR）を無視しているため、第1段階の$\hat\beta,\hat D,\hat\sigma^2$も偏りうる。
+\item \textbf{予測値$\hat b_i$の縮小と不確実性の無視}：第2段階では真の$b_i$の代わりに$\hat b_i$を誤差のない共変量として代入する。特に測定回数$n_i$が人ごとに違うと、予測分散$\Var(b_i\mid y_i)$も人ごとに異なる。なお、$y_i$に「$t$より後の測定」まで含めて第1段階を当てはめると、将来の情報を使うことにもなり、時点$t$までの情報だけを使うランドマーク解析の考え方（\cref{ch:06}）に反する。
+\item \textbf{標準誤差の過小評価}：第1段階の推定誤差を第2段階に伝播させないため、通常のコックスモデルの標準誤差は不確実性を過小に見積もる。
+\end{enumerate}
+
+\begin{rei}[2つの事後平均の数値差]\label[rei]{ex:07-ts}
+ランダム切片モデル$y_{i1}=b_i+\varepsilon_{i1}$、$\sigma_b=\sigma=1$、$\lambda_0=0.2$（定数）で$y_{i1}=1.0$が観測されたとする。混合モデルだけの事後分布は$b_i\mid y_{i1}\sim\Normal(0.5,0.5)$なので平均は常に$0.5000$である。一方、$T_i>t$をあわせて条件づけた事後平均$\E[b_i\mid y_{i1}=1,T_i>t]$を数値積分で求めると（\texttt{check\_ch07.py}）、次のようになる。
+\begin{center}\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+$(\alpha,t)$ & $(+1.0,\ 1.0)$ & $(+1.0,\ 3.0)$ & $(0.0,\ 3.0)$ & $(-1.0,\ 3.0)$ \\
+\midrule
+$\E[b_i\mid y_{i1}=1,T_i>t]$ & $0.3286$ & $0.1034$ & $0.5000$ & $0.6859$ \\
+差（JM $-$ LMM） & $-0.1714$ & $-0.3966$ & $0.0000$ & $+0.1859$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+\cref{thm:07-twostage}(b)の符号どおり、$\alpha>0$では$t$が長いほど事後平均が強く下へ引き下げられ、$\alpha=0$では一致し、$\alpha<0$では上へ引き上げられる。また$n_i=2$、$y_i=(1,1)$、$t=2$、$\alpha=1$でもLMMの$0.6667$に対してJMは$0.4320$（差$-0.2347$）となる。
+\end{rei}
+
+\begin{hanrei}[独立性$y_i\indep T_i\mid b_i$だけを外す：$\varepsilon$が直接$T$に効くとき符号が逆転する]\label[hanrei]{cex:07-ts-num}
+\cref{thm:07-twostage}(b)で$b_i\sim\Normal(0,1)$、$\varepsilon_{i1}\sim\Normal(0,1)$独立、$y_{i1}=b_i+\varepsilon_{i1}$、定数$\lambda_0=0.2$とし、ハザードを現在値$\alpha b_i$に誤差の項を加えた$\lambda_i(t\mid b_i,\varepsilon_{i1})=\lambda_0 e^{\alpha b_i+\kappa\varepsilon_{i1}}$、$\alpha=1$、$\kappa=2$とする（一時的な急性変動が直接イベントの危険を上げる状況）。$y_{i1}$を与えると指数は$\alpha b+\kappa(y_{i1}-b)=\kappa y_{i1}-(\kappa-\alpha)b$なので、
+\[
+p(b\mid y_{i1},T_i>t)\propto p(b\mid y_{i1})\exp\bigl\{-\lambda_0 t\,e^{\kappa y_{i1}-(\kappa-\alpha)b}\bigr\}
+\]
+となる。$\kappa>\alpha$だから、右の重みは\cref{thm:07-twostage}(b)とは逆に$b$について狭義単調\textbf{増加}で、$t>0$なら$\alpha>0$でも$\E[b_i\mid y_{i1},T_i>t]>\E[b_i\mid y_{i1}]$となる（$y_{i1}=1,\ t=1$ではLMMの$0.5000$に対し$0.8702$）。
+\end{hanrei}
+
+% ============================================================
+\section{死亡による脱落の欠測分類と縦断解析の偏り}\label{sec:07-mnar}
+
+次に、冒頭の問題(3)「亡くなると測定が止まる」ことを、MS1-A 定義5.1の欠測の分類（MCAR・MAR・MNAR）で厳密に位置づける。この視点は、縦断マーカーの変化そのものが主目的である臨床試験（たとえば腎機能や肺活量の推移の比較）でも不可欠である。
+
+固定された2時点$t_1=0<t_2$で測定を計画し、1時点目の値$y_1=m(0)+\varepsilon_1$は全員で観測されるが、2時点目の値$y_2=m(t_2)+\varepsilon_2$は$T>t_2$のときだけ観測される（打ち切りはないか、あるいは$(T,b,y)$と独立な管理打ち切りが$t_2$より後にある）とする。観測指示を$R_2=\ind\{T>t_2\}$と書く。
+
+\begin{teiri}[共有変量効果モデルにおける脱落のMNAR性]\label[teiri]{thm:07-mnar}\Shoumei\
+ランダム切片モデル$m(t)=\mu(t)+b$（$\mu(t)$は既知の決定論的関数）について、次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $b\sim\Normal(0,\sigma_b^2)$（$\sigma_b>0$）と$\varepsilon_1,\varepsilon_2\iid\Normal(0,\sigma^2)$（$\sigma>0$）はすべて独立であり、$y_k=\mu(t_k)+b+\varepsilon_k$（$k=1,2$）。
+\item $b$を与えたとき、$T$は$(y_1,y_2)$と独立で、ハザード$\lambda(t\mid b)=\lambda_0(t)\exp\{\alpha m(t)\}$をもち、$\Lambda_*(t_2)=\int_0^{t_2}\lambda_0(s)e^{\alpha\mu(s)}\,\dd s>0$（有限）とする。
+\item 時点$t_2$に打ち切りはなく、$R_2=\ind\{T>t_2\}$である。
+\end{enumerate}
+このとき次が成り立つ。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $\alpha\ne 0$ならば、観測された$y_1$をどのように固定しても、$\Prob(R_2=1\mid y_1,y_2)$は未観測となりうる値$y_2$について狭義単調（$\alpha>0$で狭義減少、$\alpha<0$で狭義増加）である。したがって$y_2$の欠測はMARではなく\textbf{MNAR}である（MS1-A 定義5.1）。
+\item $\alpha=0$ならば、$\Prob(R_2=1\mid y_1,y_2)=e^{-\Lambda_*(t_2)}$は$(y_1,y_2)$によらない定数となり、$y_2$の欠測は\textbf{MCAR}である。
+\end{enumerate}
+\end{teiri}
+
+\begin{proof}
+(H1)より$r_k=y_k-\mu(t_k)=b+\varepsilon_k$とおくと、$(b,r_1,r_2)$は同時正規分布に従う。$b\mid (y_1,y_2)$の密度は
+\[
+p(b\mid y_1,y_2)\propto\exp\Bigl\{-\frac{b^2}{2\sigma_b^2}-\frac{(r_1-b)^2+(r_2-b)^2}{2\sigma^2}\Bigr\}
+\]
+だから、平方完成（またはMS1-A 定理3.11）により
+\[
+b\mid(y_1,y_2)\sim\Normal\bigl(\kappa(r_1+r_2),\ v\bigr),\qquad
+\kappa=\frac{\sigma_b^2}{\sigma^2+2\sigma_b^2}>0,\quad
+v=\Bigl(\frac{1}{\sigma_b^2}+\frac{2}{\sigma^2}\Bigr)^{-1}>0.
+\]
+次に(H2)(H3)とトネリの定理より、
+\[
+\Prob(R_2=1\mid y_1,y_2)=\E\bigl[\Prob(T>t_2\mid b)\mid y_1,y_2\bigr]
+=\E\Bigl[\exp\bigl(-\Lambda_*(t_2)e^{\alpha b}\bigr)\Bigm| y_1,y_2\Bigr].
+\]
+ここで標準正規変数$Z\sim\Normal(0,1)$を用いると、$b\mid(y_1,y_2)\overset{d}{=}\kappa(r_1+r_2)+\sqrt v\,Z$だから、
+\[
+h(y_1,y_2):=\Prob(R_2=1\mid y_1,y_2)
+=\E\Bigl[\exp\Bigl(-\Lambda_*(t_2)\exp\bigl\{\alpha\kappa(y_1-\mu(t_1)+y_2-\mu(t_2))+\alpha\sqrt v\,Z\bigr\}\Bigr)\Bigr].
+\]
+\begin{itemize}[itemsep=0.5pt,topsep=1pt]
+\item (a) $\alpha>0$とする。$\Lambda_*(t_2)>0$、$\kappa>0$だから、$y_1$と$Z$を固定したとき、内側の$\exp\{\cdots\}$は$y_2$について狭義単調増加、したがって外側の$\exp(-\Lambda_*(t_2)\exp\{\cdots\})\in(0,1)$はすべての$Z\in\R$で$y_2$について狭義単調減少である。$Z$で期待値をとると（確率$1$の事象上の狭義不等号は期待値でも保存される）、$h(y_1,y_2)$は$y_2$について狭義単調減少である。$\alpha<0$ならまったく同様に狭義単調増加となる。いずれにせよ、同じ$y_1$に対して$y_2\ne y_2'$ならば$h(y_1,y_2)\ne h(y_1,y_2')$となり、MS1-A 定義5.1の「全ての値でのMAR」が破れるのでMNARである。
+\item (b) $\alpha=0$なら内側の$\exp(\cdots)=1$となり、$h(y_1,y_2)=e^{-\Lambda_*(t_2)}$で$(y_1,y_2)$に依存しない。よってMCARである。
+\end{itemize}
+\end{proof}
+
+\noindent\textbf{依存}：MS1-A 定義5.1・定理3.11、トネリの定理。\textbf{使われる場所}：\cref{cor:07-mnar-bias}、\cref{enshu:07-B2}。
+
+\noindent\textbf{注（打ち切りがある場合）}\quad $\alpha=0$で、$t_2$より前の打ち切り$C$もあるときは、$R_2=\ind\{T>t_2,\ C>t_2\}$と定め直す。$C$が$y_1$を与えて$(T,b,y_2)$と条件付き独立なら$\Prob(R_2=1\mid y_1,y_2)=e^{-\Lambda_*(t_2)}\Prob(C>t_2\mid y_1)$なのでMARである（$y_1$への依存があればMCARでない）。
+
+\begin{kei}[縦断側だけの解析で平均が偏る向き]\label[kei]{cor:07-mnar-bias}\Shoumei\
+\cref{thm:07-mnar}の(H1)〜(H3)が成り立つとし、$\mu_k=\mu(t_k)$と書く。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $\E[y_2\mid R_2=1]-\E[y_2]=\E[b\mid T>t_2]$で、これは$\alpha>0$なら負、$\alpha=0$なら$0$、$\alpha<0$なら正である。したがって、生存者の$y_2$の標本平均と全員の$y_1$の標本平均の差は、真の変化$\mu_2-\mu_1$からこの分だけ偏る。
+\item $\mu_1,\mu_2$を未知母数、$\sigma_b^2,\sigma^2$を真値に固定し、死亡の仕組みを無視した縦断データだけの正規尤度を考える。$\mu_2$の最尤推定量は$\hat\mu_2=\bar y_2^{\mathrm c}+\rho(\bar y_1-\bar y_1^{\mathrm c})$（$\bar y_1$は全員の平均、$\mathrm c$は2回目がある人の平均、$\rho=\sigma_b^2/(\sigma_b^2+\sigma^2)$）で、$n\to\infty$で$\mu_2+(1-\rho)\,\E[b\mid T>t_2]$に確率収束する。
+\end{enumerate}
+\end{kei}
+
+\begin{proof}
+(a) (H1)(H2)より$y_2=\mu_2+b+\varepsilon_2$で、$\varepsilon_2$は$(b,T)$と独立で平均$0$だから$\E[y_2\mid R_2=1]=\mu_2+\E[b\mid T>t_2]$、$\E[y_2]=\mu_2$。$w(b)=\exp(-\Lambda_*(t_2)e^{\alpha b})$に\cref{thm:07-twostage}(b)の共分散恒等式を使うと$\E[b\mid T>t_2]=\Cov(b,w(b))/\E[w(b)]$で、符号は述べたとおりである。
+
+(b) $y_1\sim\Normal(\mu_1,\sigma_b^2+\sigma^2)$、$y_2\mid y_1\sim\Normal(\mu_2+\rho(y_1-\mu_1),\ \sigma^2(1+\rho))$。尤度は全員の$y_1$の密度と、2回目がある人の$y_2\mid y_1$の密度の積である。$c=\mu_2-\rho\mu_1$とおくと$\mu_1$と$c$に分かれ、最大点は$\hat\mu_1=\bar y_1$、$\hat c=\bar y_2^{\mathrm c}-\rho\bar y_1^{\mathrm c}$（2回目がある人が1人以上のとき）。$\hat\mu_2=\hat c+\rho\hat\mu_1$が上の式である。大数の法則より$\bar y_1\to\mu_1$、$\bar y_1^{\mathrm c}\to\mu_1+\E[b\mid T>t_2]$、$\bar y_2^{\mathrm c}\to\mu_2+\E[b\mid T>t_2]$（確率収束）なので、極限を得る。
+\end{proof}
+
+\noindent\textbf{依存}：\cref{thm:07-mnar,thm:07-twostage}。\textbf{使われる場所}：縦断解析の偏りの説明、\cref{enshu:07-B2}。
+
+数値で確認すると、\cref{thm:07-mnar}で$\sigma_b=\sigma=1$、$\lambda_0=0.2$、$\mu\equiv 0$、$t_2=2$、$y_1=0$のとき、$\Prob(R_2=1\mid y_1=0,y_2)$は$y_2=-2,0,2$に対して$\alpha=+1$で$0.7929,\ 0.6469,\ 0.4505$と単調減少し、$\alpha=0$ではすべて$e^{-0.4}\approx 0.6703$、$\alpha=-1$では$0.4505,\ 0.6469,\ 0.7929$と単調増加する。また生存者の変量効果平均は$\E[b\mid T>2]=-0.3855$（$\alpha=+1$）、$0.0000$（$\alpha=0$）、$+0.3855$（$\alpha=-1$）である（\texttt{check\_ch07.py}）。
+
+数値例では$\rho=0.5$なので、$\alpha=1$のとき標本平均の偏り$-0.3855$に対し、\cref{cor:07-mnar-bias}(b)の最尤推定量の偏りの極限は約$-0.19$である。$y_1$で補正しても偏りは消えない。\textbf{Joint Model は欠測の有無の仕組みを$y_2$の関数として書かず、$b_i$を介して表し、$(y_i,\tilde T_i,\delta_i)$を同時にモデル化する}ことで、このMNARの機構を尤度に取り込む。なお、$\sigma_b=0$（個体差がなく誤差だけ）とすると(H1)が外れ、$y_1,y_2$が$T$と独立になるためMCARに戻る。
+
+% ============================================================
+\section{関連構造とランダム切片モデルにおける識別}\label{sec:07-assoc}
+
+ここまでは生存モデルのハザードに「その時刻の真の値$\alpha m_i(t)$」を入れてきたが、病気によっては「値が急上昇しているか（傾き）」や「これまでの累積的な曝露（面積）」のほうがリスクを決めることもある。主要な4つの関連構造を並べ、ランダム切片と傾きのモデルで書き下す。
+
+生存モデルの線形予測子を$\eta_i(t)$とし、$\lambda_i(t\mid b_i)=\lambda_0(t)\exp\{\gamma\transp w_i+\eta_i(t)\}$と書く。真の軌跡が$m_i(t)=(\beta_0+b_{i0})+(\beta_1+b_{i1})t$（$b_i=(b_{i0},b_{i1})\transp\sim\Normal(0,D)$）のとき、4つの代表的な関連構造は次のとおりである（\cref{fig:07-assoc}は一般の滑らかな軌跡を曲線で描いた模式図）。
+\begin{enumerate}[label=(\arabic*),itemsep=1pt,topsep=1pt]
+\item \textbf{現在値}：$\eta_i(t)=\alpha m_i(t)=\alpha(\beta_0+\beta_1 t)+\alpha b_{i0}+\alpha t\,b_{i1}$。
+\item \textbf{現在値と傾き}：$\eta_i(t)=\alpha m_i(t)+\alpha_2 m_i'(t)=\alpha\beta_0+\alpha_2\beta_1+\alpha\beta_1 t+\alpha b_{i0}+(\alpha t+\alpha_2)b_{i1}$。同じ現在値でも上昇中の人と下降中の人でリスクを区別できる。
+\item \textbf{累積効果（面積）}：$\eta_i(t)=\alpha\int_0^t m_i(s)\,\dd s=\alpha(\beta_0 t+\tfrac12\beta_1 t^2)+\alpha t\,b_{i0}+\tfrac12\alpha t^2\,b_{i1}$。なお$\alpha$の単位は「$[\text{マーカー}]^{-1}[\text{時間}]^{-1}$」となり、現在値型の$\alpha$（$[\text{マーカー}]^{-1}$）とは単位が違う。
+\item \textbf{変量効果の共有}：$\eta_i(t)=\alpha_0 b_{i0}+\alpha_1 b_{i1}$。固定効果を含めず、個体固有のずれ$b_i$だけを時間に依らない係数で生存側へ渡す。
+\end{enumerate}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[>=Stealth,every node/.style={font=\footnotesize}]
+% Axes
+\draw[->] (0,0) -- (6.2,0) node[right]{$s$};
+\draw[->] (0,0) -- (0,3.1) node[above]{$m_i(s)$};
+% Shaded area for cumulative effect
+\fill[bkblue!15] (0,0) -- (0,0.9) -- plot[domain=0:4.2,samples=40] (\x,{0.9+0.32*\x+0.04*\x*\x}) -- (4.2,0) -- cycle;
+% Trajectory
+\draw[thick,bkblue,domain=0:5.5,samples=60] plot (\x,{0.9+0.32*\x+0.04*\x*\x});
+% Vertical line at t
+\draw[dashed,bkgray] (4.2,0) node[below,black]{$t$} -- (4.2,{0.9+0.32*4.2+0.04*4.2*4.2});
+% Current value dot
+\fill[bkred] (4.2,{0.9+0.32*4.2+0.04*4.2*4.2}) circle (2.2pt);
+\node[bkred,right] at (4.25,{0.9+0.32*4.2+0.04*4.2*4.2-0.05}) {現在値 $m_i(t)$};
+% Tangent line (slope)
+\draw[thick,bkorange] (3.0,{0.9+0.32*4.2+0.04*4.2*4.2 - 1.2*(0.32+0.08*4.2)}) -- (5.4,{0.9+0.32*4.2+0.04*4.2*4.2 + 1.2*(0.32+0.08*4.2)});
+\node[bkorange,above left,xshift=-4pt,yshift=5pt] at (4.1,{0.9+0.32*4.2+0.04*4.2*4.2+0.15}) {傾き $m_i'(t)$};
+% Area label
+\node[bkblue,align=center] at (2.1,0.65) {累積効果\\$\int_0^t m_i(s)\,\dd s$};
+% Intercept dot (random effect)
+\fill[bkgreen] (0,0.9) circle (2.2pt);
+\node[bkgreen,left] at (-0.05,0.9) {$\beta_0+b_{i0}$};
+\end{tikzpicture}
+\caption{真の軌跡$m_i(s)$に対する関連構造の幾何学的な意味。現在値は時刻$t$の高さ、傾きは時刻$t$での接線の傾き、累積効果は$0$から$t$までの曲線下の面積、変量効果の共有は軌跡を決める切片・傾きなどの潜在パラメータ$b_i$そのものをハザードに組み込む。図は一般の滑らかな軌跡の例である（本文の1次式の軌跡では、接線は軌跡に重なる）。}\label{fig:07-assoc}
+\end{figure}
+
+関連構造の選び方はデータへの当てはまりだけでなく解釈にも関わるが、ランダム切片だけのモデルでは、現在値型と変量効果共有型が実質的に同じモデルになってしまう。
+
+\begin{meidai}[ランダム切片モデルにおける現在値型と変量効果共有型の同値性]\label[meidai]{prop:07-assoc-equiv}\Shoumei\
+ランダム切片モデル$m_i(t)=x_0(t)\transp\beta_0+w_i\transp\beta_w+b_i$（ここで$x_0(t)$は全個体に共通な時間の関数、$w_i$は時刻$0$の共変量、$b_i\sim\Normal(0,\sigma_b^2)$）を考える。基準ハザード$\lambda_0(t)\ge 0$が未知の非負可測関数（任意の有限区間で可積分）であり、$\gamma\in\R^r$が未知で、$x_0(t)\transp\beta_0$が任意の有限区間で有界のとき、
+\begin{enumerate}[label=(\arabic*),itemsep=1pt,topsep=1pt]
+\item 現在値モデル：$\lambda_i(t\mid b_i)=\lambda_0(t)\exp\{\gamma\transp w_i+\alpha m_i(t)\}$、
+\item 変量効果共有モデル：$\lambda_i(t\mid b_i)=\tilde\lambda_0(t)\exp\{\tilde\gamma\transp w_i+\alpha b_i\}$
+\end{enumerate}
+は、$\tilde\lambda_0(t)=\lambda_0(t)\exp\{\alpha x_0(t)\transp\beta_0\}$、$\tilde\gamma=\gamma+\alpha\beta_w$と置き直すことで\textbf{完全に同一の条件付きハザード}を与える。したがって、生存サブモデル側だけから$\gamma$と$\tilde\gamma$（または$\lambda_0$と$\tilde\lambda_0$）を区別することはできない。
+\end{meidai}
+
+\begin{proof}
+現在値モデルの指数の中身を展開すると、
+\[
+\gamma\transp w_i+\alpha m_i(t)
+=\alpha x_0(t)\transp\beta_0+(\gamma+\alpha\beta_w)\transp w_i+\alpha b_i.
+\]
+$\exp\{\alpha x_0(t)\transp\beta_0\}>0$は全個体に共通な$t$の関数なので、$\tilde\lambda_0(t)=\lambda_0(t)\exp\{\alpha x_0(t)\transp\beta_0\}\ge 0$とおけば（$x_0(t)\transp\beta_0$が有限区間で有界なので、$\tilde\lambda_0$も同じクラスの基準ハザードである）、(1)は$\tilde\lambda_0(t)\exp\{\tilde\gamma\transp w_i+\alpha b_i\}$と恒等的に一致する。逆向きも$\lambda_0(t)=\tilde\lambda_0(t)\exp\{-\alpha x_0(t)\transp\beta_0\}$、$\gamma=\tilde\gamma-\alpha\beta_w$で成り立つ。
+\end{proof}
+
+\noindent\textbf{依存}：指数法則のみ。\textbf{使われる場所}：\cref{enshu:07-B3}、第8章のモデル比較。
+
+なお、\cref{prop:07-assoc-equiv}は「$m_i(t)$に個体固有の時間変動（たとえば$b_{i1}t$や、時刻$0$に決まらない個体ごとの外的共変量$x_i(t)$）がない」ことに依存する。ランダム切片と傾きのモデルで$\Var(b_{i1})>0$かつ$\alpha\ne 0$なら、現在値型では$b_{i1}$の係数が$\alpha t$と時刻に比例して変わるため、定数係数の変量効果共有型とは異なるモデルになる（\cref{enshu:07-B3}）。また\cref{prop:07-assoc-equiv}で同じになるのは$\lambda_i(t\mid b_i)$全体であり、縦断サブモデルから$\beta_0,\beta_w$が識別されていれば、Joint Model全体では$\gamma=\tilde\gamma-\alpha\beta_w$を通じて「$w_i$の直接効果$\gamma$」と「縦断マーカーを介した間接的な対応$\alpha\beta_w$」を分けられる点に注意する（ただし因果的な直接・間接効果と読むには、媒介の因果推論（MS1-B 第12章）の仮定が別途必要である）。
+
+% ============================================================
+\section{計算手法と手計算の例題}\label{sec:07-comp}
+
+\cref{thm:07-lik}の対数尤度$\ell_{\mathrm{JM}}(\theta)=\sum_{i=1}^n\log L_i(\theta)$、
+\[
+L_i(\theta)=\int_{\R^q} p(y_i\mid b;\theta_y)\,\lambda_i(\tilde T_i\mid b;\theta_s)^{\delta_i}\,
+\exp\Bigl\{-\int_0^{\tilde T_i}\lambda_i(s\mid b;\theta_s)\,\dd s\Bigr\}\,p(b;\theta_b)\,\dd b
+\]
+には、2つの積分が現れる。(i) 外側の$b\in\R^q$についての積分と、(ii) 内側の生存時間$s\in[0,\tilde T_i]$についての累積ハザードの積分である。一般にどちらも閉じた式にはならない。
+
+\subsection{ガウス・エルミート求積}\label{subsec:07-gh}
+
+外側の積分は、$b\sim\Normal(0,D)$の重み付き積分である。$D$は正定値対称行列だから、コレスキー分解などにより$D=LL\transp$（$L$は可逆な$q\times q$行列）と分解できる。変数変換
+\[
+b=\sqrt{2}\,L u\qquad(u\in\R^q)
+\]
+を行うと、ヤコビアンは$|\det(\sqrt{2}L)|=2^{q/2}|D|^{1/2}$、また$-\frac12 b\transp D^{-1}b=-\frac12\cdot 2 u\transp L\transp(L\transp)^{-1}L^{-1}L u=-\|u\|^2$だから、
+\[
+p(b;\theta_b)\,\dd b=\frac{1}{(2\pi)^{q/2}|D|^{1/2}}\exp\Bigl(-\frac12 b\transp D^{-1}b\Bigr)\,\dd b
+=\pi^{-q/2}e^{-\|u\|^2}\,\dd u
+\]
+となる。したがって、$b$以外の被積分関数を$g_i(b)=p(y_i\mid b;\theta_y)\lambda_i(\tilde T_i\mid b;\theta_s)^{\delta_i}S_i(\tilde T_i\mid b;\theta_s)$とおくと、
+\[
+L_i(\theta)=\pi^{-q/2}\int_{\R^q} g_i(\sqrt{2}\,Lu)\,e^{-\|u\|^2}\,\dd u.
+\]
+1次元（$q=1$、$L=\sigma_b$）の$Q$点\emphx{ガウス・エルミート求積}では、$Q$次エルミート多項式の根（節点）$u_1,\dots,u_Q$と重み$w_1,\dots,w_Q>0$（$\sum_{k=1}^Q w_k=\sqrt\pi$）を使って
+\begin{equation}\label{eq:07-gh}
+L_i(\theta)\approx \frac{1}{\sqrt\pi}\sum_{k=1}^Q w_k\,g_i\bigl(\sqrt{2}\,\sigma_b\,u_k\bigr)
+\end{equation}
+と近似する。多次元（$q\ge 2$）では各成分に$Q$点を置いた直積（テンソル積）となり、節点数は$Q^q$個に増える（次元の呪い。$q=2,Q=15$なら$225$点、$q=4,Q=15$なら$50{,}625$点）。
+
+\Inyou （主張のみ。書誌だけ2つの情報源で確認したR2）1次元の$Q$点ガウス・エルミート求積は、$g_i$が$2Q-1$次以下の多項式のときに厳密に一致する\cite{davisrabinowitz1984}。しかし Joint Model の被積分関数は$\exp\{-c e^{\alpha b}\}$という二重指数を含むため、$b=0$を中心に置いた非適応型の求積は、特に測定回数$n_i$が多く$p(y_i\mid b)$が鋭い場合や$\alpha b$が大きい場合に収束が遅くなりやすい。
+
+\cref{tab:07-gh}に1個体（$\sigma_b=1,\ \sigma=0.8,\ \beta_0=0.1,\ \beta_1=0.3,\ \lambda_0=0.25,\ \alpha=0.9$、観測$t=(0,1),\ y=(0.5,1.2),\ \tilde T=2,\ \delta=1$）での数値検証を示す（\texttt{check\_ch07.py}）。非適応型$Q=15$でも相対誤差が約$0.27\%$残るが、対数被積分関数の最大点$\hat b_i$と曲率$s_i=\{-(\log\text{同時密度})''(\hat b_i)\}^{-1/2}$に合わせて$b=\hat b_i+\sqrt{2}\,s_i u$と変換する\emphx{適応型ガウス・エルミート求積}\cite{rizopoulos2012}（1点の場合がラプラス近似。MS1-A 命題4.8）では、$f_i(b)=g_i(b)\,p(b;\theta_b)$に$e^{u^2}e^{-u^2}$を掛けて
+\[
+L_i(\theta)\approx\sqrt{2}\,s_i\sum_{k=1}^Q w_k\,e^{u_k^2}\,f_i\bigl(\hat b_i+\sqrt{2}\,s_i u_k\bigr)
+\]
+と近似する。この方法はわずか$Q=5$点で相対誤差$7.8\times 10^{-6}$に達する。
+
+\begin{center}\small
+\captionof{table}{1個体の尤度寄与$L_i$（厳密値$0.0215823296$）に対する非適応型および適応型ガウス・エルミート求積の相対誤差（\texttt{check\_ch07.py}）。}\label{tab:07-gh}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+求積法（節点数 $Q$） & 非適応 $Q=5$ & 非適応 $Q=9$ & 非適応 $Q=15$ & 非適応 $Q=21$ & 適応 $Q=5$ \\
+\midrule
+近似値 & $0.0190436$ & $0.0206499$ & $0.0215251$ & $0.0215837$ & $0.0215825$ \\
+相対誤差 & $1.18\times 10^{-1}$ & $4.32\times 10^{-2}$ & $2.65\times 10^{-3}$ & $6.34\times 10^{-5}$ & $7.80\times 10^{-6}$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{区分定数基準ハザードでの累積ハザードの閉じた式}\label{subsec:07-cumhaz}
+
+内側の積分$H_i(t\mid b)=\int_0^t\lambda_0(s)\exp\{\gamma\transp w_i+\alpha m_i(s)\}\,\dd s$は、$m_i(s)$が$s$の1次式で基準ハザードが区分的に定数なら閉じた式で計算できる。
+
+\begin{meidai}[累積ハザードの閉じた式]\label[meidai]{prop:07-cumhaz}\Shoumei\
+刻み$0=s_0<s_1<\dots<s_K$上で基準ハザードが区分定数$\lambda_0(s)=\lambda_{0,\ell}\ge 0$（$s\in[s_{\ell-1},s_\ell)$）であり、真の軌跡が$m_i(s)=a_i+c_i s$（$a_i,c_i\in\R$は$s$に依存しない定数）とする。$t\in[0,s_K]$に対し$t_\ell=(s_\ell\wedge t)$とおくと、$t_\ell>s_{\ell-1}$となる区間$\ell$の寄与は
+\begin{equation}\label{eq:07-cumhaz}
+\int_{s_{\ell-1}}^{t_\ell}\lambda_{0,\ell}\exp\{\gamma\transp w_i+\alpha(a_i+c_i s)\}\,\dd s
+=\lambda_{0,\ell}e^{\gamma\transp w_i}\times
+\begin{cases}
+\dfrac{e^{\alpha(a_i+c_i t_\ell)}-e^{\alpha(a_i+c_i s_{\ell-1})}}{\alpha c_i} & (\alpha c_i\ne 0),\\[2.5ex]
+e^{\alpha a_i}\,(t_\ell-s_{\ell-1}) & (\alpha c_i=0)
+\end{cases}
+\end{equation}
+となり、$H_i(t\mid b)$はこれを$\ell=1,\dots,K$（ただし$s_{\ell-1}<t$）について足し合わせた値である。
+\end{meidai}
+
+\begin{proof}
+区間$[0,t]$は$s_{\ell-1}<t$をみたす$[s_{\ell-1},t_\ell)$の有限和（端点$s_\ell$の測度は$0$）に分かれ、各区間上で$\lambda_0(s)=\lambda_{0,\ell}$は定数である。$e^{\gamma\transp w_i}$も積分の外に出せる。$\alpha c_i=0$のとき、被積分関数は$s$に依らない定数$e^{\alpha a_i}$だから積分は$e^{\alpha a_i}(t_\ell-s_{\ell-1})$。$\alpha c_i\ne 0$のとき、原始関数が$\frac{1}{\alpha c_i}e^{\alpha(a_i+c_i s)}$である（微分すると元の被積分関数に一致する）ので、$s_{\ell-1}$から$t_\ell$までの差が\cref{eq:07-cumhaz}の1行目を与える。
+\end{proof}
+
+\noindent\textbf{依存}：微積分学の基本定理。\textbf{使われる場所}：\cref{sec:07-sim}、\cref{enshu:07-A2}。
+
+なお、数値計算の実装では$\alpha c_i$が$0$にごく近いとき、分子の桁落ちを防ぐため$e^{\alpha(a_i+c_i s_{\ell-1})}\,(t_\ell-s_{\ell-1})\bigl(1+\tfrac12 x+\tfrac16 x^2\bigr)$（$x=\alpha c_i(t_\ell-s_{\ell-1})$）のようなテイラー展開に切り替える。また、$m_i(s)$がスプラインなどの非線形関数である場合や基準ハザードがワイブル・Bスプラインの場合には、一般に閉じた式がないため、各区間上でガウス・クロンロッド求積などの1次元数値積分を使う\cite{rizopoulos2012}。
+
+\begin{reidai}[1回測定・定数ハザードの1人分対数尤度の手計算]\label[reidai]{reidai:07-hand}
+ランダム切片モデル$y_i=b_i+\varepsilon_i$（時刻$0$に1回測定）、$b_i\sim\Normal(0,\sigma_b^2)$、$\varepsilon_i\sim\Normal(0,\sigma^2)$（独立）、定数基準ハザード$\lambda_0>0$の下で$\lambda_i(t\mid b_i)=\lambda_0 e^{\alpha b_i}$とし、$y_i$と$T_i$は$b_i$を与えて独立とする（\cref{thm:07-lik}の仮定が成り立つ）。母数$\theta=(\sigma_b^2,\sigma^2,\lambda_0,\alpha)$に対する1人分の尤度構成の手順を示し、$\sigma_b^2=1,\ \sigma^2=1,\ \lambda_0=0.2,\ \alpha=1.0$のとき、観測$(y_i,\tilde T_i,\delta_i)=(0,1,1)$が対数尤度に与える寄与を3点ガウス・エルミート求積と付表で近似せよ。
+\end{reidai}
+
+\begin{kaitou}{reidai:07-hand}
+\textbf{手順1（確率モデル）}：各個体で$b_i\sim\Normal(0,\sigma_b^2)$、$y_i\mid b_i\sim\Normal(b_i,\sigma^2)$、$T_i\mid b_i\sim\Ex(\text{率}\,\lambda_0 e^{\alpha b_i})$（$y_i\indep T_i\mid b_i$）、母数空間は$\sigma_b^2>0,\ \sigma^2>0,\ \lambda_0>0,\ \alpha\in\R$である。
+
+\textbf{手順2（密度関数）}：$p(b)=\frac{1}{\sqrt{2\pi}\sigma_b}e^{-b^2/(2\sigma_b^2)}$、$p(y\mid b)=\frac{1}{\sqrt{2\pi}\sigma}e^{-(y-b)^2/(2\sigma^2)}$、$T_i$の密度は$f(t\mid b)=\lambda_0 e^{\alpha b}\exp(-\lambda_0 t e^{\alpha b})$（$t>0$）、生存関数は$S(t\mid b)=\exp(-\lambda_0 t e^{\alpha b})$である。
+
+\textbf{手順3（尤度関数）}：\cref{thm:07-lik}より1人分の寄与は
+\[
+L_i(\theta)=\int_{\R} p(y_i\mid b)\,(\lambda_0 e^{\alpha b})^{\delta_i}\exp(-\lambda_0\tilde T_i e^{\alpha b})\,p(b)\,\dd b.
+\]
+\cref{thm:07-atten}(a)と同様に$p(y_i\mid b)p(b)=p(y_i)\,p(b\mid y_i)$と分解すると、$y_i\sim\Normal(0,\sigma_b^2+\sigma^2)$かつ$b\mid y_i\sim\Normal(\rho y_i,\rho\sigma^2)$（$\rho=\sigma_b^2/(\sigma_b^2+\sigma^2)$）なので、
+\[
+L_i(\theta)=p(y_i)\int_{\R}(\lambda_0 e^{\alpha b})^{\delta_i}\exp(-\lambda_0\tilde T_i e^{\alpha b})\,p(b\mid y_i)\,\dd b
+\]
+と書ける（この変数変換は$p(y_i\mid b)$をすでに解析的に取り込んでおり、計算しやすい）。
+
+\textbf{手順4（対数尤度・スコア）}：全体では$\ell(\theta)=\sum_{i=1}^n\log L_i(\theta)$であり、たとえば$\alpha$に関するスコアは（積分の外と内の微分交換が可能なら）
+\[
+\begin{aligned}
+\frac{\partial\ell}{\partial\alpha}&=\sum_{i=1}^n\frac{1}{L_i(\theta)}\int_{\R} b\bigl(\delta_i-\lambda_0\tilde T_i e^{\alpha b}\bigr)p(y_i\mid b)\,(\lambda_0e^{\alpha b})^{\delta_i}\exp(-\lambda_0\tilde T_ie^{\alpha b})\,p(b)\,\dd b\\
+&=\sum_{i=1}^n\E\bigl[b_i(\delta_i-\lambda_0\tilde T_i e^{\alpha b_i})\mid \mathcal D_i\bigr]
+\end{aligned}
+\]
+の形になる（$\frac{\partial}{\partial\alpha}\log L_i=\E[\frac{\partial}{\partial\alpha}\log p(\mathcal D_i,b_i)\mid\mathcal D_i]$）。
+
+\textbf{手順5（最大化）}：上の積分は陽に解けず、スコア方程式$\nabla_\theta\ell(\theta)=0$は閉じた解をもたない。そのためEMアルゴリズムや準ニュートン法（BFGSなど）で数値的に最大化する（2階微分の負定値性も解の近くで数値的に確認する）。
+
+\textbf{数値計算（3点ガウス・エルミート求積と付表）}：$\sigma_b^2=\sigma^2=1$より$\rho=1/2$、$\rho\sigma^2=1/2$。観測$y_i=0$なので$b\mid y_i=0\sim\Normal(0,1/2)$であり、変数変換$b=\sqrt{2}\cdot(1/\sqrt{2})\,u=u$となる。3点ガウス・エルミートの節点は$u_k\in\{-\sqrt{3/2},\,0,\,+\sqrt{3/2}\}$（約$-1.2247,0,+1.2247$）、正規化重み$w_k/\sqrt\pi$は$\{1/6,\,4/6,\,1/6\}$である。手計算しやすいよう$\sqrt{3/2}\approx 1.2$で丸め、指数関数の付表から$e^{1.2}=3.3201$、$e^{-1.2}=0.3012$、$e^{-0.2}=0.8187$、$e^{-0.06}=0.9418$、$e^{-0.6}=0.5488$を引く。$s(b)=0.2 e^b\exp(-0.2 e^b)$とおくと、$0.2e^{-1.2}=0.06024$、$0.2e^{1.2}=0.66402$で、
+\begin{align*}
+e^{-0.06024}&\approx 0.9418\times(1-0.00024)=0.9416,& s(-1.2)&\approx 0.06024\times 0.9416=0.05672,\\
+&& s(0)&=0.2\times 0.8187=0.16374,\\
+e^{-0.66402}&\approx 0.5488\times0.9418\times(1-0.00402)=0.5148,& s(+1.2)&\approx 0.66402\times 0.5148=0.34184.
+\end{align*}
+重み付き平均は
+\[
+\frac{s(-1.2)+4s(0)+s(+1.2)}{6}\approx\frac{0.05672+0.65496+0.34184}{6}=\frac{1.05352}{6}\approx 0.17559.
+\]
+一方、$y_i\sim\Normal(0,2)$より$p(0)=1/(2\sqrt\pi)\approx 1/(2\times1.7725)=0.28209$。よって$L_i\approx 0.28209\times 0.17559\approx 0.04953$。常用対数の付表より$\log_{10}4.953=0.6949$だから、$\log L_i=(0.6949-2)\times 2.3026\approx -3.005$となる（厳密な積分値は$\log L_i=-3.0034$、節点$\pm\sqrt{3/2}$そのままの3点求積では$-3.0037$であり、誤差は約$0.002$に収まる。\texttt{check\_ch07.py}で確認）。
+\end{kaitou}
+
+\subsection{引用にとどめる発展的な話題（EM・漸近理論・動的予測）}\label{subsec:07-cite}
+
+次の3点は本章では証明せず、主張と前提の概要だけを引用として記す（いずれも書誌のみ2つの情報源で確認した段階R2であり、原論文の本文・定理番号は未確認である）。
+\begin{itemize}[itemsep=1pt,topsep=1pt]
+\item \textbf{セミパラメトリック最尤推定量の漸近理論}\ \Inyou ゼンとカイ\cite{zengcai2005}は、共有変量効果をもつ Joint Model のセミパラメトリック最尤推定量の一致性・漸近正規性・有効性を示した文献である（モデルと条件は原論文による）。なお、基準ハザード$\lambda_0$を特定しないときは、イベントが1件以上あれば、\cref{thm:07-lik}の形の尤度は$\lambda_0$をイベント時刻の近くに尖らせればいくらでも大きくなり、最大点がない。そのため$\Lambda_0$がイベント時刻で跳ぶ形に広げて尤度を定義し、最大化する。
+\item \textbf{EMアルゴリズムと適応型求積}\ \Inyou \cref{reidai:07-hand}の手順4のとおり、変量効果$b_i$を欠測データとみなすと、E段階で$\E[h(b_i)\mid \mathcal D_i;\theta^{(m)}]$をガウス・エルミート求積（または適応型求積）で評価し、M段階で$(\sigma^2,D)$を閉じた式、$(\beta,\gamma,\alpha)$をニュートン法の1段、$\lambda_0$をブレスロー型で更新するEMアルゴリズム（\cref{def:07-jm}では$\beta$が生存側の$\alpha m_i(t)$にも現れるので、基準ハザードを止めて更新する$\beta$は閉じた式にならない）が標準的に使われる\cite{wulfsohn1997,tsiatis2004,rizopoulos2012}。なお、EMの詳細は第8章で扱う。
+\item \textbf{動的予測}\ \Inyou Joint Modelを当てはめた後は、ある時点$t$まで生存している新しい患者$j$の観測履歴$\mathcal Y_j(t)$を用いて、将来の条件付き生存確率$\pi_j(u\mid t)=\Prob(T_j\ge u\mid T_j>t,\mathcal Y_j(t))$（$u>t$）を更新しながら予測できる。\cref{ch:06}のランドマーク解析は、時点$t$で生存している人を取り出し、$t$までの情報を共変量にして$t$以後の生存を直接当てはめ、マーカーの将来の推移のモデルを置かない。Joint Model は縦断の経路と生存を同時にモデル化し、そのモデルの下で$\pi_j(u\mid t)$を計算する（経路のモデルが誤れば偏る）。詳しい比較は第8章で扱う。
+\end{itemize}
+実装面では、Rの\texttt{JM}や\texttt{JMbayes2}（付属データとして\texttt{pbc2}、\texttt{aids}など）が広く使われているが\cite{rizopoulos2012}、本章ではこれらを使わず（実データでの解析例は本書では扱わない）、次節でNumPyとSciPyのみによる実験を行う。
+
+% ============================================================
+\section{数値実験：3つの推定法の比較}\label{sec:07-sim}
+
+\Suuchi\ \cref{sec:07-atten,sec:07-twostage}で見た偏りの大きさを、同じデータ生成モデルの上で比べる。実験の設定・合格基準・失敗条件・シードは、\texttt{verify/sim\_ch07.py}の先頭に実行前に記述し、結果を見た後で変更していない。
+
+\textbf{データ生成モデル}：症例数$n=250$、来院時刻は$t_j\in\{0,0.5,1.0,\dots,4.0\}$（最大9回、$t_j<\tilde T_i$のみ観測）。
+\[
+y_i(t_{ij})=\beta_0+\beta_1 t_{ij}+b_i+\varepsilon_{ij},\qquad
+\beta_0=0,\ \beta_1=0.3,\ b_i\sim\Normal(0,1^2),\ \varepsilon_{ij}\iid\Normal(0,0.8^2).
+\]
+生存モデルは定数基準ハザード$\lambda_0=0.15$、真の関連係数$\alpha=0.8$とし、$\lambda_i(t\mid b_i)=\lambda_0\exp\{\alpha(\beta_0+\beta_1 t+b_i)\}$から累積ハザードの逆関数で厳密に$T_i$を生成した。打ち切りは$C_i\sim\Unif(2.0,4.5)$（$(T_i,b_i,\varepsilon_{ij})$と独立なランダム打ち切り）。なお時刻$0$における信頼度は$\rho=1/(1+0.8^2)=0.6098$であり、\cref{thm:07-atten}の単純設定での時刻$0$傾きは$\alpha\rho=0.4878$である。
+
+\textbf{比較する3法}：
+(i) \textbf{素朴な時間依存コックス（LOCF）}：イベント時刻の直前の観測値$y_i(t_{ij})$をそのまま持ち越して1変数部分尤度を最大化。
+(ii) \textbf{二段階法}：観測された縦断データのみにランダム切片・固定傾きの線形混合モデルを最尤法で当てはめ、予測値$\hat m_i(t)=\hat\beta_0+\hat\beta_1 t+\hat b_i$をコックス部分尤度に代入。
+(iii) \textbf{Joint Modelの最尤推定}：定数基準ハザード（母数$\log\lambda_0$）の下で、$Q=15$点のガウス・エルミート求積と\cref{prop:07-cumhaz}の閉じた式を使い、$(\beta_0,\beta_1,\log\sigma_b,\log\sigma,\log\lambda_0,\alpha)$をBFGSで同時最大化（初期値は二段階法の推定値）。
+
+\textbf{反復・シード・合否基準}：独立なシード3個（\texttt{20270701}, \texttt{20270702}, \texttt{20270703}）について各$R=60$反復（計$180$反復）。正式な判定項目は次の2つである。(P1) Joint Model (iii) の統合平均が真値$0.8$から$3\,\mathrm{MCSE}$以内。(P2) 素朴な時間依存コックス (i) の統合平均が真値$0.8$から$0$の向きに$3\,\mathrm{MCSE}$を超えて外れる（かつ平均が正）。二段階法 (ii) については「真値$0.8$から偏る」という予想のみを事前に置き、合否判定には使わない。失敗条件は、(F1) 負の対照$\alpha=0$（シード\texttt{20270799}、$R=60$）でJoint Modelの平均が$0$から$3\,\mathrm{MCSE}$を超えて外れたら実装の誤りとみなす、(F2) 収束率が$98\%$未満なら失敗、とした。
+
+なお実行の過程で、最初の実行では二段階法の線形混合モデル（BFGSの有限差分勾配）に精度低下の警告が約25反復出たため、設定・シード・データを一切変えずに\texttt{fit\_lmm\_ri}に解析勾配を与えて再実行した（この修正の前後で二段階法の平均は$0.7029$から$0.7034$へ$0.0005$しか変わっていない。二段階法の推定値は Joint Model の初期値にも使うが、修正前の Joint Model の結果の記録は残っていないので、判定(P1)が修正の前後で同じかは確かめられない）。環境は Python 3.12.5、NumPy 1.26.4、SciPy 1.13.1 で、再実行の所要時間は約36秒だった。
+
+\begin{center}\small
+\captionof{table}{数値実験の結果（真値$\alpha=0.8$、$n=250$、各シード$R=60$、計$180$反復）。括弧内はモンテカルロ標準誤差（MCSE）。平均イベント割合は約$53.4\%$、平均測定回数は約$5.07$回。}\label{tab:07-sim}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+シード & (i) TD-Cox (LOCF) & (ii) 二段階法 & (iii) Joint Model & 収束数 (i/ii/iii) \\
+\midrule
+20270701 & $0.4365\ (0.0068)$ & $0.6904\ (0.0119)$ & $0.7795\ (0.0133)$ & $60/60/60$ \\
+20270702 & $0.4506\ (0.0089)$ & $0.7106\ (0.0137)$ & $0.8073\ (0.0170)$ & $60/60/60$ \\
+20270703 & $0.4556\ (0.0083)$ & $0.7091\ (0.0134)$ & $0.8078\ (0.0153)$ & $60/60/60$ \\
+\midrule
+統合（180反復） & $0.4476\ (0.0047)$ & $0.7034\ (0.0075)$ & $0.7982\ (0.0088)$ & $180/180/180$ \\
+偏り（$/\mathrm{MCSE}$） & $-0.3524\ (-75.61)$ & $-0.0966\ (-12.87)$ & $-0.0018\ (-0.20)$ & — \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.88\linewidth]{第1版/figs/ch07_sim.pdf}
+\caption{3つの推定法による関連係数$\hat\alpha$の分布（\cref{tab:07-sim}の図示）。小さい丸は3つのシードそれぞれの平均$\pm\mathrm{MCSE}$、大きな四角は全180反復の統合平均$\pm 3\,\mathrm{MCSE}$。緑の破線は真値$\alpha=0.8$。}\label{fig:07-sim}
+\end{figure}
+
+\textbf{結果の読み取り}：\cref{tab:07-sim}と\cref{fig:07-sim}のとおり、事前に定めた判定(P1)(P2)と失敗条件(F1)は合格した。収束の条件(F2)は主実験（180反復）では満たしたが、負の対照では$57/60=95\%$で基準の$98\%$を下回った（スクリプトの判定\texttt{f2\_pass}は主実験だけを数えている）。
+\begin{itemize}[itemsep=1pt,topsep=1pt]
+\item (i) 素朴な時間依存コックスは$0.4476$と真値$0.8$から$0$の側へ約$44\%$縮んだ（$-75.6\,\mathrm{MCSE}$）。時刻$0$での減衰値$\alpha\rho=0.4878$よりもわずかに小さいのは、$t>0$の生存選択によるさらなる減衰（\cref{cor:07-nonph}）と、来院と来院の間の持ち越し誤差が加わるためと解釈できる。
+\item (ii) 二段階法は$0.7034$と(i)より大きく改善したが、それでも真値$0.8$から$-0.0966$（$-12.9\,\mathrm{MCSE}$）下へ偏った。なお二段階法は$\alpha$を過大にも過小にもしうるが、本設定では予測値の縮小と生存選択が重なり負の偏りが生じている。
+\item (iii) Joint Modelは$0.7982$（$-0.20\,\mathrm{MCSE}$）で真値をよく回収した。ほかの母数の統合平均も$\hat\beta_0=0.0057$（真値$0$）、$\hat\beta_1=0.2971$（$0.3$）、$\hat\sigma_b=0.9814$（$1.0$）、$\hat\sigma=0.7998$（$0.8$）、$\hat\lambda_0=0.1520$（$0.15$）と良好だった。負の対照$\alpha=0$では$57/60$反復が収束し、$\bar{\hat\alpha}_{\mathrm{JM}}=0.0017\ (0.0169)$、$z=0.10$で(F1)に合格した（非収束の$3$反復はそのまま記録している）。
+\end{itemize}
+
+% ============================================================
+\section{Joint Model の3つの目的と使えない場面}\label{sec:07-limits}
+
+ここまでの議論を、分析の目的ごとに整理すると\cref{tab:07-purposes}のようになる。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{縦断データと生存時間データがともにあるときの3つの目的と、素朴な方法の偏り。}\label{tab:07-purposes}
+\begin{tabular}{@{}L{34mm}L{40mm}L{34mm}L{44mm}@{}}
+\toprule
+分析の目的 & 素朴な代用法 & 主な偏りの原因 & Joint Model での扱い \\
+\midrule
+誤差のある内的共変量とイベントの関連$\alpha$ & 測定値をそのまま時間依存コックス（LOCF） & 測定誤差（\cref{thm:07-atten}）と持ち越し誤差 & 真の軌跡$m_i(t)$を生存ハザードに入れる \\
+情報のある脱落の下での縦断平均軌跡$\beta$ & 縦断データのみの線形混合モデル & 死亡によるMNAR脱落（\cref{thm:07-mnar}） & $(y_i,\tilde T_i,\delta_i)$の同時尤度で脱落を反映する \\
+将来の生存確率の動的予測$\Prob(T>u\mid T>t,\mathcal Y(t))$ & 誤った生存関数式または将来の値を使う二段階法 & 内的共変量の将来経路の条件づけ（SV1 反例9.13） & $b_i$の事後分布で積分して予測（第8章） \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+一方、\textbf{Joint Model がそのままでは使えない（または強く偏る）場面}もはっきりさせておく必要がある。
+\begin{enumerate}[label=(\arabic*),itemsep=1.5pt,topsep=1pt]
+\item \textbf{縦断モデルや変量効果分布の誤特定}：真の軌跡が非線形（たとえば急激な屈曲や回復）なのに1次式で置いたり、変量効果$b_i$の分布が強く歪んでいる・多峰であるのに正規分布を仮定したりすると、$p(b_i\mid y_i)$が歪み、関連係数$\alpha$も動的予測も偏りうる。
+\item \textbf{関連構造の誤特定}：実際には傾きや累積効果がリスクを決めているのに現在値型だけを当てはめると、$\alpha$の解釈も適合度も崩れる。
+\item \textbf{変量効果で説明できない情報的な打ち切り・来院}：\cref{thm:07-lik}の(H2)(H3)はデータから検証できない。$b_i$とは別の未観測因子（急な体調悪化など）が打ち切りや受診間隔とイベントの両方を動かすなら、尤度の分解そのものが破れる（\cref{cex:07-visit}）。打ち切りの感度分析は第12章で扱う。
+\item \textbf{競合リスクや多状態イベント}：本章の生存サブモデルは単一の終末イベントに限った。複数原因の死亡や再発・病態遷移がある場合は、\cref{ch:01,ch:03,ch:04}のように原因別ハザードや遷移強度ごとに変量効果を共有させる拡張が要る。
+\item \textbf{高次元の変量効果と計算量}：スプライン基底を多く入れたり複数マーカーを同時に扱ったりして$q$が大きくなると、テンソル積のガウス・エルミート求積の節点数$Q^q$が爆発する。マルコフ連鎖モンテカルロ法（MCMC）や疑似適応型求積、ラプラス近似などの工夫が要る（第8章）。
+\item \textbf{因果効果としての誤読}：たとえモデルが正しくても、係数$\alpha$は真の軌跡の値$m_i(t)$と生存の\textbf{関連}を表すにすぎず、ハザード比の非併合性や生き残った集団の選択の問題（\cref{ch:09}）も残る。「マーカーを下げる治療をすれば$\alpha$の分だけ死亡率が下がる」と読むには、時間依存交絡への対処と因果推論の仮定（\cref{ch:10}）が不可欠である。
+\end{enumerate}
+
+連続時間の確率過程を加えた拡張（真の軌跡$m_i(t)$に$U_i(t)$を加える潜在確率過程版のJoint Model）は第8章で、初到達時刻や拡散過程のハザードとの合流はSV4（第5・6・8・9章は執筆済み）で扱う。
+
+% ============================================================
+\section{演習}\label{sec:07-enshu}
+
+\begin{enshu}\Nan{A}\label[enshu]{enshu:07-A1}
+（目安8分／道具：\cref{thm:07-atten}）
+時間によらないスカラー変量効果$b\sim\Normal(0,4)$と誤差$\varepsilon\sim\Normal(0,1)$が独立であり、時刻$0$に$W=b+\varepsilon$を1回観測する。生存時間$T>0$は連続な基準ハザード$\lambda_0(t)$（$\lambda_0(0)=0.4$）のもとで$\lambda(t\mid b)=\lambda_0(t)e^{0.5\,b}$（$t\ge 0$）をもち、$T$と$\varepsilon$は$b$を与えて独立とする。
+(1) 信頼度$\rho=\sigma_b^2/(\sigma_b^2+\sigma^2)$と条件付き分布$b\mid W=w$を求めよ。
+(2) 時刻$0$の条件付きハザード$\lambda(0\mid W=w)$の厳密な式を導け。
+(3) $w=2$のときの$\lambda(0\mid W=2)$を付表を用いて小数第3位まで求めよ。
+\end{enshu}
+
+\begin{enshu}\Nan{A}\label[enshu]{enshu:07-A2}
+（目安8分／道具：\cref{prop:07-cumhaz}）
+ある個体の真の縦断軌跡が$m(s)=0.5+0.2\,s$（$s\in[0,5]$）、基準ハザードが$\lambda_0(s)=0.1$（$0\le s<2$）、$0.3$（$2\le s\le 5$）である。$\alpha=1$、$\lambda(s)=\lambda_0(s)\exp\{\alpha m(s)\}$とするとき、
+(1) 累積ハザード$H(4)=\int_0^4\lambda(s)\,\dd s$を$\exp(\cdot)$の形で正確に求めよ。
+(2) 付表を用いて$H(4)$を小数第3位まで求めよ。
+\end{enshu}
+
+\begin{enshu}\Nan{A}\label[enshu]{enshu:07-A3}
+（目安8分／道具：MS1-A 定理3.11、\cref{thm:07-twostage}）
+ランダム切片モデル$y_j=b+\varepsilon_j$（$j=1,2,3$）で、$b\sim\Normal(0,1)$、$\varepsilon_1,\varepsilon_2,\varepsilon_3\iid\Normal(0,1)$（$b$と独立）、標本平均$\bar y=1.2$とする。$T>0$は定数基準ハザード$\lambda_0=0.2$のもとで$\lambda(t\mid b)=\lambda_0 e^{\alpha b}$をもち、$T$と$(y_1,y_2,y_3)$は$b$を与えて独立とする。
+(1) $b\mid(y_1,y_2,y_3)$の平均と分散を求めよ。
+(2) $b\mid(y_1,y_2,y_3,T>2)$の密度を正規化定数を除いた形で書け。
+(3) $\alpha=0$と$\alpha=1$のそれぞれで、$\E[b\mid y_1,y_2,y_3,T>2]$と$\E[b\mid y_1,y_2,y_3]$の大小関係を理由とともに述べよ。
+\end{enshu}
+
+\begin{enshu}\Nan{B}\label[enshu]{enshu:07-B1}
+（目安20分／道具：\cref{thm:07-lik}、トネリの定理）
+固定された来院時刻$0=t_{i1}<t_{i2}<\dots<t_{iM}$と時刻$0$の共変量$w_i$をもつ個体$i=1,\dots,n$について、$y_i\indep T_i\mid(b_i,w_i)$とし、打ち切り$C_i$の条件付き密度$g_\psi(c\mid w_i,y_{i1})$が$w_i$と時刻$0$の観測値$y_{i1}$のみに依存する（$(T_i,b_i,y_{i2},\dots,y_{iM})$には依存しない）とする。母数空間は直積$\Theta\times\Psi$で、観測は$\tilde T_i=T_i\wedge C_i$、$\delta_i=\ind\{T_i\le C_i\}$、$y_{i,\mathrm{obs}}=\{y_{ij}:t_{ij}<\tilde T_i\}$（$y_{i1}$は常に観測）である。
+(1) $(\tilde T_i,\delta_i,y_{i,\mathrm{obs}})$の同時密度を$\delta_i=1$と$\delta_i=0$に分けて$(y_{i,\mathrm{mis}},b_i)$の積分で書け。
+(2) $g_\psi$が積分の外に括り出され、$\theta$の推測の尤度が\cref{eq:07-lik}の$L_{\mathrm{JM}}(\theta)$に一致することを示せ。
+\end{enshu}
+
+\begin{enshu}\Nan{B}\label[enshu]{enshu:07-B2}
+（目安20分／道具：\cref{thm:07-mnar,cor:07-mnar-bias}、ベイズの定理）
+$b\in\{0,1\}$が$\Prob(b=0)=\Prob(b=1)=1/2$に従い、$b$を与えて$y_1,y_2\in\{0,1\}$が独立に$\Prob(y_k\ne b\mid b)=1/4$（$k=1,2$）に従うとする。$T$は$b$を与えて$(y_1,y_2)$と独立で$\Prob(T>t_2\mid b=0)=3/4$、$\Prob(T>t_2\mid b=1)=1/4$とする。$y_1$は全員で観測され、$y_2$は$R_2=\ind\{T>t_2\}=1$のときだけ観測される。
+(1) $\Prob(R_2=1\mid y_1=1,y_2=0)$と$\Prob(R_2=1\mid y_1=1,y_2=1)$を既約分数で求め、$y_2$の欠測がMNARであることを示せ。
+(2) $\E[y_2]$と$\E[y_2\mid R_2=1]$を既約分数で求め、偏りの値と向きを示せ。
+\end{enshu}
+
+\begin{enshu}\Nan{B}\label[enshu]{enshu:07-B3}
+（目安20分／道具：\cref{sec:07-assoc}、\cref{prop:07-assoc-equiv}）
+$m_i(t)=(\beta_0+b_{i0})+(\beta_1+b_{i1})t$（$b_i\sim\Normal(0,D)$）、$\lambda_i(t\mid b_i)=\lambda_0(t)\exp\{\gamma\transp w_i+\eta_i(t)\}$とする。
+(1) (a) 現在値$\alpha m_i(t)$、(b) 現在値と傾き$\alpha m_i(t)+\alpha_2 m_i'(t)$、(c) 累積効果$\alpha\int_0^t m_i(s)\,\dd s$、(d) 変量効果共有$\alpha_0 b_{i0}+\alpha_1 b_{i1}$について$\eta_i(t)$を展開せよ。
+(2) $b_{i1}\equiv 0$のとき、(a)と(b)（任意の$\alpha_2$）が$\lambda_0(t)$の取り直しで(d)（$\alpha_1=0$）と同じになることを示せ。
+(3) $\Var(b_{i1})>0$かつ$\alpha\ne 0$のとき、(a)と(d)が同一でない理由を$b_{i1}$の係数から説明せよ。
+\end{enshu}
+
+\begin{enshu}\Nan{B}\label[enshu]{enshu:07-B4}
+（目安25分／道具：\cref{thm:07-atten}、\cref{cex:07-corr-err}）
+$b\sim\Normal(0,\sigma_b^2)$（$\sigma_b>0$）と$\varepsilon=b+\eta$（$\eta\sim\Normal(0,\sigma_\eta^2)$、$\sigma_\eta>0$は$b$と独立）を考え、$W=b+\varepsilon$を時刻$0$に観測する。$T>0$は連続な$\lambda_0(t)$（$\lambda_0(0)>0$）の下で$\lambda(t\mid b)=\lambda_0(t)e^{\alpha b}$をもち、$T\indep\eta\mid b$とする。
+(1) $b\mid W=w$の正確な分布を求めよ。
+(2) $\lambda(0\mid W=w)$を求めよ。
+(3) $\alpha\ne 0$のとき、$\log\lambda(0\mid W=w)$の傾きが独立誤差の公式$\alpha\sigma_b^2/(\sigma_b^2+\Var(\varepsilon))$と一致しないことを示し、$\sigma_b^2=\sigma_\eta^2=1,\ \alpha=1$で両者を比較せよ。
+\end{enshu}
+
+\begin{enshu}\Nan{C}\label[enshu]{enshu:07-C1}
+（目安45分／道具：MS1-A 定理3.11、\cref{thm:07-atten,thm:07-twostage}）
+$m(t)=b_0+b_1 t=z(t)\transp b$（$z(t)=(1,t)\transp$、$b\sim\Normal(0,D)$、$D$は$2\times 2$正定値対称）、$y=(y(t_1),\dots,y(t_m))\transp=Zb+\varepsilon$（$Z$の第$j$行は$(1,t_j)$、$\varepsilon\sim\Normal(0,\sigma^2 I_m)$は$b$と独立、$\sigma>0$）、$\lambda(t\mid b)=\lambda_0(t)e^{\alpha m(t)}$（$\lambda_0$は連続、$T\indep\varepsilon\mid b$）とする。
+(1) $V=ZDZ\transp+\sigma^2 I_m$を用いて$m(t)\mid y\sim\Normal(\mu_m(t;y),v_m(t))$の$\mu_m,v_m$を求めよ。
+(2) 生存選択を無視した仮想のハザード$\tilde\lambda(t\mid y)=\E[\lambda_0(t)e^{\alpha m(t)}\mid y]$を求め、$\log\tilde\lambda(t\mid y)$の$t,y$への依存を説明せよ。さらに実際の$\lambda(t\mid y,T\ge t)$と一般に異なる理由を述べよ。
+(3) $D=\operatorname{diag}(1,0.5)$、$\sigma^2=1$、$m=2$、$t_1=0,t_2=2$のとき、$\Var(m(2))$と$\Var(m(2)\mid y)$を既約分数で求めよ。
+\end{enshu}
+
+\begin{enshu}\Nan{C}\label[enshu]{enshu:07-C2}
+（目安50分／道具：ベイズの定理、\cref{thm:07-atten}）
+離散変量効果$b\in\{-1,+1\}$（$\Prob(b=\pm 1)=1/2$）と独立な誤差$\varepsilon\sim\Normal(0,\sigma^2)$（$\sigma>0$）で、時刻$0$に$W=b+\varepsilon$を観測する。$T>0$は連続な$\lambda_0(t)$（$\lambda_0(0)>0$）の下で$\lambda(t\mid b)=\lambda_0(t)e^{\alpha b}$をもち、$T\indep\varepsilon\mid b$とする。
+(1) $\Prob(b=+1\mid W=w)$と$\E[b\mid W=w]$を$\tanh$で表せ。
+(2) $\lambda(0\mid W=w)$を$\lambda_0(0),\alpha,w,\sigma^2$と$\cosh,\sinh,\tanh$で表せ。
+(3) $\alpha\ne 0$のとき$\log\lambda(0\mid W=w)$が$w$の1次式でないことを示し、$w=0$での傾きを正規公式の傾き$\alpha\Var(b)/(\Var(b)+\sigma^2)$と比較せよ（$\alpha\to 0$の極限と有限の$\alpha\ne 0$での大小）。
+\end{enshu}
+
+\begin{enshu}\Nan{D}\label[enshu]{enshu:07-D1}
+（目安数時間以上／研究への入口）
+真の軌跡に定常な平均$0$の連続時間ガウス過程（たとえばオルンシュタイン・ウーレンベック過程）$U_i(t)$を加えたモデル$m_i(t)=x_i(t)\transp\beta+z_i(t)\transp b_i+U_i(t)$、$y_i(t_{ij})=m_i(t_{ij})+\varepsilon_{ij}$（$\varepsilon_{ij}\iid\Normal(0,\sigma^2)$、$b_i$、$U_i$、誤差は互いに独立）、$\lambda_i(t\mid b_i,U_i)=\lambda_0(t)\exp\{\gamma\transp w_i+\alpha m_i(t)\}$を考える。
+(1) 縦断データ$y_i$だけの周辺尤度が有限次元の正規分布で閉じる理由を説明せよ。
+(2) イベント時刻$(\tilde T_i,\delta_i)$を合わせた同時尤度で、本章の有限次元ガウス・エルミート求積がそのまま使えない理由を述べよ。
+(3) 累積ハザード$\int_0^{\tilde T_i}\lambda_0(s)\exp\{\alpha m_i(s)\}\,\dd s$を含む尤度の数値評価法を2つ以上提案し、利点・難点・誤差の発生源を整理せよ。
+\end{enshu}
+
+\needspace{12\baselineskip}
+\begin{summarybox}\small
+\begin{itemize}[itemsep=0.2pt,topsep=0.5pt]
+\item 測定値をそのまま時間依存共変量に入れると、測定誤差、測定間の欠落、死亡による測定停止の3つが同時に問題になる。共有変量効果 Joint Model は$b_i\sim\Normal(0,D)$（$D$正定値）を媒介に縦断サブモデルと生存サブモデルを結ぶ。
+\item 尤度分解（\cref{thm:07-lik}、証明の方針）：測定値の条件付き分布(H1)、測定と打ち切りの強度の非情報性(H2)(H3)、母数空間の直積と因子の正値性(H4)、連続なイベント時刻と積分有限性(H5)の下で、観測尤度は測定・打ち切り因子と$b$についての積分の積に分かれる。(H1)〜(H3)はデータから確かめられない。離散時刻では生存関数に左極限$S_i(\tilde T_i-\mid b)$が付く。
+\item 測定誤差による減衰（\cref{thm:07-atten}、\cref{cor:07-nonph}）：定数$m=b\sim\Normal(0,\sigma_b^2)$、独立誤差$\varepsilon\sim\Normal(0,\sigma^2)$、1回測定$W=b+\varepsilon$、$t=0$で連続で$\lambda_0(0)>0$、$T\indep\varepsilon\mid b$のとき、$\lambda(0\mid W=w)=\lambda_0(0)\exp(\alpha\rho w+\tfrac12\alpha^2\rho\sigma^2)$（$\rho=\sigma_b^2/(\sigma_b^2+\sigma^2)$）。$t>0$（$\alpha\ne 0$）では$b\mid W,T>t$は正規でなくなり、比例ハザード性も崩れる。
+\item 二段階法（\cref{thm:07-twostage}）：固定時刻の測定で$y_i\indep T_i\mid b_i$なら、生存者の変量効果の分布は$p(b\mid y_i,T_i>t)\propto p(b\mid y_i)S_i(t\mid b)$。ランダム切片・定数$\lambda_0>0$・$t>0$で$\alpha>0$なら$\E[b_i\mid y_i,T_i>t]<\E[b_i\mid y_i]$。
+\item 脱落の分類（\cref{thm:07-mnar}、\cref{cor:07-mnar-bias}）：ランダム切片・2時点・独立正規誤差・打ち切りなしのとき、$\alpha\ne 0$で$\Lambda_*(t_2)>0$なら$y_2$の欠測はMNARであり、$\E[y_2\mid R_2=1]-\E[y_2]=\E[b\mid T>t_2]$の向きに偏る（$\alpha>0$で負）。縦断だけの正規尤度で分散成分を真値にすると、$\mu_2$の最尤推定量の偏りの$n\to\infty$での極限は$(1-\rho)\E[b\mid T>t_2]$である。$\alpha=0$ならMCAR。
+\item 関連構造と計算：現在値・傾き・累積効果・変量効果共有を使い分ける。ランダム切片のみ（$x_0(t)$共通）では現在値型と変量効果共有型は基準ハザードと$\gamma$の取り直しで同じモデルになる（\cref{prop:07-assoc-equiv}）。計算には適応型を含むガウス・エルミート求積と、区分定数$\lambda_0$・1次軌跡での閉じた累積ハザード（\cref{prop:07-cumhaz}）を用いる。
+\end{itemize}
+\end{summarybox}
+
+\begin{linkbox}[次の章（第8章 Joint Model II）への橋]
+本章では共有変量効果 Joint Model の定式化・尤度・偏りの仕組み・基本的な求積計算を扱った。第8章では、EMアルゴリズムと適応型求積、基準ハザードの柔軟な特定と標準誤差、動的予測とランドマーク解析（\cref{ch:06}）の比較、潜在確率過程$U_i(t)$を組み込んだ拡張を扱う。
+\end{linkbox}

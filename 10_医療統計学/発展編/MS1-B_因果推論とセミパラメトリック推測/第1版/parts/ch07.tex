@@ -1,0 +1,698 @@
+\setcounter{chapter}{6}
+\chapter{潜在結果・DAG・識別}\label{ch:07}
+
+薬を飲んだ人のほうが長生きだった。薬のおかげと言うには、データのほかに何を仮定すればよいか。観察研究では、薬を飲む人は飲まない人と初めから違っていることが多い。元気な人ほど通院を続けて薬を飲むなら、薬が何もしなくても、飲んだ人のほうが長生きする。反対に、重症の人にだけ薬を出すなら、効く薬が害に見えることもある。
+
+この章は、この問いに式で答える準備をする（この分野を通して扱う本に\cite{hernanrobins2020}がある）。まず「薬の効果」を、観測できない量を含めて定義する（潜在結果）。次に、どんな仮定があれば、その量が観測できるデータの分布から決まるのか（識別）を調べる。変数の間の因果の向きを図にすると、どの変数をそろえて比べればよいかが読める。最後に、仮定がないときに何が言えるかを確かめる。推定のしかたは\cref{ch:08}と\cref{ch:09}で扱う。
+
+\begin{goalbox}
+\begin{enumerate}
+\item 潜在結果で処置の効果を定義し、因果一致性と干渉なしの仮定が何を意味するかを言える。
+\item 交換可能性、正値性、因果一致性の下で、標準化と逆確率の重みの2つの式が同じ量を表すことを、仮定を1つずつ示しながら証明できる。
+\item 有向非巡回グラフの道と合流点から d 分離を判定し、バックドア基準を満たす調整の集合を選べる。
+\item バックドア基準による調整の公式を証明できる。
+\item 調整してはいけない変数（合流点、処置の後の変数）を、数値の例で説明できる。
+\item 因果一致性だけを仮定したときの効果の上下限を求め、識別できない量は人数を増やしても決まらないことを説明できる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad MS1-A の第1章（人数$K\to\infty$の漸近論、識別の仮定と推定の仮定の区別）、第4章（条件つきと周辺の効果）、第5章と第6章（欠測の仕組み、逆確率の重み）。PR2 第3章（条件つき期待値）。交絡、層別、効果修飾は既存参考書の「研究デザインと効果指標」と層別解析の章、傾向スコアのバランス特性と層別の計算はノート『傾向スコア』、層の併合で向きが逆転する例はノート『交絡とシンプソンのパラドックス』にある。ここでは繰り返さない。
+
+\medskip
+\needspace{14\baselineskip}
+\noindent\textbf{この章の記号}\par\nopagebreak
+{\footnotesize
+\begin{longtable}{@{}lL{0.76\linewidth}@{}}
+\toprule
+記号 & 意味\\
+\midrule\endhead
+$A$ & 処置（$1$は受けた、$0$は受けない）\\
+$X$ & 処置より前に決まる共変量。グラフの節では調整に使う変数の集合\\
+$Y$、$Y^a$ & 観測した結果と、処置を$a$にしたときの潜在結果\\
+$\psi_a$、$\psi$ & $\E[Y^a]$と、平均処置効果$\psi_1-\psi_0$\\
+$\ind_a$ & $\ind\{A=a\}$\\
+$\pi_a(X)$、$e(X)$ & $\Prob(A=a\mid X)$と$e(X)=\pi_1(X)$（傾向スコア）\\
+$\mu_a(x)$ & $\E[Y\mid A=a,X=x]$\\
+$G$、$\mathrm{pa}(v)$ & 有向非巡回グラフと、頂点$v$の親の集合。$\mathrm{pa}(A)$の変数をまとめて$P$と書く\\
+$\Prob_a$、$\E_a$ & $A$を$a$にする介入の後の分布と期待値\\
+$U_j$ & 構造方程式の外からの乱れ（グラフの図では測らない変数も$U$と書く）\\
+$Z$ & d分離の定義では条件づける頂点の集合。\cref{sec:07-collapse}では層を表す2値の変数\\
+$S$ & 補題では頂点の集合、選択の例では選ばれたことの指示\\
+\bottomrule
+\end{longtable}\addtocounter{table}{-1}}
+
+\noindent\textbf{証明なしに使う事実}
+\begin{enumerate}[label=(K\arabic*),leftmargin=*]
+\item （PR2 定理3.7）条件つき期待値の線形性、単調性、塔性、取り出し（$Z$が$\mathcal G$可測で$ZX$が可積分なら$\E[ZX\mid\mathcal G]=Z\E[X\mid\mathcal G]$）。（PR2 定理3.10）条件つき期待値の単調収束と優収束。
+\item （PR2 命題3.17）$\E[Y\mid W]$は$W$の可測関数$g(W)$と書け、$g$は$W$の分布についてほとんど至る所で1つに定まる。
+\item （PR2 定理3.14）$\mathcal G$可測な$W$と、$\mathcal G$と独立な$U$について、$\E[\varphi(W,U)\mid\mathcal G]=\E[\varphi(w,U)]\big|_{w=W}$（可積分なとき）。
+\item （PR2 補題3.4）$\mathcal G$可測で可積分な$W$が、$\mathcal G$を生成する$\pi$系の上と全体で$\E[W\ind_C]=\E[X\ind_C]$を満たせば、$W=\E[X\mid\mathcal G]$。
+\item （PR1 定理5.4、定理5.16、定理6.11）単調収束定理、優収束定理、トネリの定理。
+\end{enumerate}
+
+\section{潜在結果で効果を定義する}\label{sec:07-po}
+
+4人の患者を考える。薬を飲んだかどうかを$A$、1年後に生存していれば$Y=1$とする。各患者には、薬を飲んだ場合の結果$Y^1$と、飲まなかった場合の結果$Y^0$があると考える。実際に観測できるのは、その人がとった方の結果だけである。\cref{tab:07-four}の左の欄が手元のデータで、「?」は観測できない。
+
+\begin{center}
+\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{見える結果と見えない結果。右の2組は、見えない欄の埋め方の例}\label{tab:07-four}
+\begin{tabular}{c|cc|cc|cc|cc}
+\toprule
+ & & & \multicolumn{2}{c|}{手元} & \multicolumn{2}{c|}{埋め方1} & \multicolumn{2}{c}{埋め方2}\\
+患者 & $A$ & $Y$ & $Y^1$ & $Y^0$ & $Y^1$ & $Y^0$ & $Y^1$ & $Y^0$\\
+\midrule
+1 & $1$ & $1$ & $1$ & ? & $1$ & $1$ & $1$ & $0$\\
+2 & $1$ & $1$ & $1$ & ? & $1$ & $1$ & $1$ & $0$\\
+3 & $0$ & $0$ & ? & $0$ & $0$ & $0$ & $1$ & $0$\\
+4 & $0$ & $0$ & ? & $0$ & $0$ & $0$ & $1$ & $0$\\
+\midrule
+\multicolumn{3}{l|}{$Y^1-Y^0$の平均} & \multicolumn{2}{c|}{決まらない} & \multicolumn{2}{c|}{$\mathbf 0$} & \multicolumn{2}{c}{$\mathbf 1$}\\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\end{center}
+
+\noindent 飲んだ2人は生存し、飲まなかった2人は死亡した。生存の割合の差は$1$である。しかし埋め方1では、薬は誰にも何もしていない（元気な人が飲んだだけである）。埋め方2では、薬は全員の命を救っている。手元のデータはどちらとも合う。どちらに近いかは、データの外の知識が決める。これが因果推論の出発点である。
+
+\begin{teigi}[潜在結果と因果効果]\label[teigi]{def:07-po}
+確率空間の上に、共変量$X$（値は可測空間$\mathcal X$）、処置$A\in\{0,1\}$、実数値の潜在結果$Y^0,Y^1$があるとする。$Y^a$は、その人の処置を$a$にしたときの結果である。観測するのは$(X,A,Y)$で、$Y$は観測した結果である。個人の因果効果は$Y^1-Y^0$、\emphx{平均処置効果}（average treatment effect, ATE）は
+\[
+\psi=\E[Y^1]-\E[Y^0]=\psi_1-\psi_0
+\]
+である（期待値が存在するとき）。MS1-A の第1章で$Y(1)$、$Y(0)$と書いた量を、この冊では$Y^1$、$Y^0$と書く。
+\end{teigi}
+
+\noindent 1人の人について$Y^0$と$Y^1$を同時に見ることはできない。これを因果推論の根本的な難しさという。このため個人の効果は一般に分からず、目標は集団の平均にする。
+
+\noindent\textbf{因果一致性（consistency）}は、$A=a$の人では観測した結果が潜在結果$Y^a$に一致する、つまり
+\begin{equation}\label{eq:07-consist}
+A=a\ \Longrightarrow\ Y=Y^a\qquad(\text{a.s.}),\qquad\text{いいかえると}\qquad Y=Y^A
+\end{equation}
+という仮定である。推定量の一致性（確率収束）とは別の言葉である。潜在結果で処置の効果を定義する考え方は、ルービンが整理した\cite{rubin1974}。\cref{eq:07-consist}は、$Y^a$の意味が1つに決まっていることを要求する。他の人の処置が自分の結果に影響しない（\emphx{干渉}がない）という条件と、処置の版が複数ないという条件は、まとめて SUTVA（stable unit treatment value assumption）と呼ばれる。版が複数あるとは、たとえば「薬を飲む」に低用量と高用量が混じっていて、結果が違う場合である。このとき$Y^1$は1人に1つの値として決まらず、$\E[Y\mid A=1]$は、版の混ざり方を含んだ量になる。
+
+\begin{rei}[干渉：ワクチン]\label[rei]{ex:07-vaccine}
+2人の家族を考える。$i=1$の人の感染は、自分の接種$a_1$と相手の接種$a_2$の両方で変わる。結果を$Y_1^{(a_1,a_2)}$と書くと、観測するのは$Y_1=Y_1^{(A_1,A_2)}$で、「自分の接種だけで決まる$Y_1^{a_1}$」はない。$A_1,A_2$が独立に確率$q$で$1$になる無作為化で、$(Y_1^{(a_1,a_2)})$と独立とする。感染の確率を
+\[
+p(0,0)=0.4,\quad p(0,1)=0.2,\quad p(1,0)=0.1,\quad p(1,1)=0.05
+\]
+とする。無作為化により$\E[Y_1\mid A_1=a]=(1-q)\,p(a,0)+q\,p(a,1)$なので、接種した人としない人の感染の割合の差は
+\[
+\{0.1(1-q)+0.05q\}-\{0.4(1-q)+0.2q\}=-0.3+0.15q
+\]
+である。接種率$q=0.1$なら$-0.285$、$q=0.9$なら$-0.165$になる。差は接種率に依存する。また、全員接種と全員非接種の差は$p(1,1)-p(0,0)=-0.35$で、どの$q$の差とも違う。干渉があるときは、「接種の効果」と言う前に、誰の接種を動かして何と比べるかを決める必要がある。
+\end{rei}
+
+\section{識別の条件と g-formula}\label{sec:07-ident}
+
+手元のデータ$(X,A,Y)$の分布は、標本を増やせばいくらでも正確に分かる。しかし欲しいのは$(X,A,Y^0,Y^1)$の分布の一部である。この2つを結ぶのが識別の仮定である。
+
+\begin{teigi}[識別可能]\label[teigi]{def:07-ident}
+$(X,A,Y^0,Y^1,Y)$の分布の集まり$\mathcal M$（仮定を満たすもの全体）を考える。量$\theta$が$\mathcal M$で\emphx{識別可能}であるとは、$\mathcal M$の任意の2つの分布で、$(X,A,Y)$の分布が同じなら$\theta$の値も同じであることをいう。
+\end{teigi}
+
+\noindent 使う仮定は次の4つである。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item \emphx{因果一致性}：$Y=Y^A$（a.s.）。
+\item \emphx{条件つき交換可能性}：各$a\in\{0,1\}$について$Y^a\indep A\mid X$。
+\item \emphx{正値性}：$0<e(X)<1$（a.s.）。
+\item \emphx{可積分性}：$\E\abs{Y^0}<\infty$、$\E\abs{Y^1}<\infty$。
+\end{enumerate}
+ここで条件つき独立$U\indep W\mid V$は、有界な可測関数$f,g$について$\E[f(U)g(W)\mid V]=\E[f(U)\mid V]\,\E[g(W)\mid V]$（a.s.）で定義する。(H2)は「同じ$X$の人の中では、治療を受けるかどうかは、潜在結果と関係しない」という意味で、観察研究では、交絡する要因をすべて$X$に含められた、という主張になる。(H2)の形は観測した$Y$の条件つき独立$Y\indep A\mid X$とまったく違う。後者は、$X$を与えると処置と結果が関係しないという意味で、効果がないことに近い主張である。
+
+(H3)の正値性は、どの$X$の値の人も、両方の処置を受ける可能性があるという条件である。$X$が連続なら$\Prob(X=x)=0$なので、各点ではなく「$X$の分布についてほとんど至る所で」正であればよい。このことは、$\mu_a$の意味にも関係する。
+
+\begin{hodai}[回帰関数の版]\label[hodai]{lem:07-version}
+次を仮定する。(H1) $\E\abs{Y}<\infty$。(H2) $\pi_a(X)>0$（a.s.）。$m$を、$m(A,X)=\E[Y\mid A,X]$（a.s.）を満たす可測関数とし、$\mu_a(x)=m(a,x)$とおく。このとき$\mu_a(X)$は、このような$m$の選び方によらず a.s. で定まる。\ \Shoumei
+\end{hodai}
+\begin{proof}
+(H1)により$\E[Y\mid A,X]$が定まる。$m,m'$がともに条件を満たすとする。(K2)より$m(A,X)=m'(A,X)$（a.s.）である。$B=\{x:m(a,x)\ne m'(a,x)\}$とおくと、
+\[
+0=\Prob(A=a,\,X\in B)=\E\bigl[\ind_B(X)\,\E[\ind_a\mid X]\bigr]=\E[\ind_B(X)\,\pi_a(X)]
+\]
+である（2番目の等号は塔性と取り出し）。(H2)より$\pi_a>0$なので、$\Prob(X\in B)=0$である。
+\end{proof}
+
+\noindent 依存：(K1)、(K2)。使われる場所：\cref{thm:07-gformula}。正値性がないと、$\pi_a(x)=0$の$x$では$m(a,x)$は自由に決められる。そのような版の選び方で$\E[\mu_a(X)]$の値が変わるので、式そのものが意味を持たなくなる。
+
+\begin{teiri}[g-formula]\label[teiri]{thm:07-gformula}
+(H1)から(H4)を仮定する。各$a\in\{0,1\}$について次が成り立つ。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $\mu_a(X)=\E[Y^a\mid X]$（a.s.）。
+\item （標準化）$\psi_a=\E[\mu_a(X)]$。
+\item （逆確率の重み）$\ind_aY/\pi_a(X)$は可積分で、$\psi_a=\E\bigl[\ind_aY/\pi_a(X)\bigr]$。
+\end{enumerate}
+したがって$\psi=\E[\mu_1(X)-\mu_0(X)]$は$(X,A,Y)$の分布だけで決まる。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(H1)より$\ind_aY=\ind_aY^a$である。(H4)より$\E\abs Y\le\E\abs{Y^0}+\E\abs{Y^1}<\infty$。まず(H2)から
+\begin{equation}\label{eq:07-factor}
+\E[\ind_aY^a\mid X]=\pi_a(X)\,\E[Y^a\mid X]
+\end{equation}
+を示す。(H2)は有界な関数についての式なので、$Y_n=Y^a\ind\{\abs{Y^a}\le n\}$で切ると$\E[Y_n\ind_a\mid X]=\E[Y_n\mid X]\,\pi_a(X)$である。$\abs{Y_n}\le\abs{Y^a}$で、(H4)より$\abs{Y^a}$は可積分なので、$n\to\infty$で条件つき優収束定理(K1)が使え、\cref{eq:07-factor}を得る。
+
+(a)
+\begin{align*}
+\E[\ind_aY\mid X]
+&=\E\bigl[\E[\ind_aY\mid A,X]\,\big|\,X\bigr] &&\text{（塔性）}\\
+&=\E\bigl[\ind_a\,m(A,X)\,\big|\,X\bigr] &&\text{（取り出し）}\\
+&=\E\bigl[\ind_a\,\mu_a(X)\,\big|\,X\bigr] &&\text{（$\ind_a=1$では$A=a$）}\\
+&=\mu_a(X)\,\pi_a(X). &&\text{（取り出し）}
+\end{align*}
+取り出しに要る$\ind_a\mu_a(X)$の可積分性は、$\ind_am(A,X)=\E[\ind_aY\mid A,X]$から従う。左辺は(H1)と\cref{eq:07-factor}より$\E[\ind_aY^a\mid X]=\pi_a(X)\E[Y^a\mid X]$である。(H3)より$\pi_a(X)>0$なので割ることができ、$\mu_a(X)=\E[Y^a\mid X]$。$\mu_a(X)$が版によらないことは\cref{lem:07-version}で、ここでも(H3)を使っている。
+
+(b) (a)と塔性より$\E[\mu_a(X)]=\E[\E[Y^a\mid X]]=\E[Y^a]=\psi_a$。右辺の可積分性は(H4)である。
+
+(c) $1/\pi_a$は有界とは限らないので、$W_n=\ind\{\pi_a(X)\ge1/n\}/\pi_a(X)$（有界、$X$の関数）で切る。$W_n$を取り出し、(H1)と\cref{eq:07-factor}の$\abs{Y^a}$版を使うと
+\[
+\E[W_n\ind_a\abs Y]=\E\bigl[W_n\,\E[\ind_a\abs{Y^a}\mid X]\bigr]=\E\bigl[W_n\,\pi_a(X)\,\E[\abs{Y^a}\mid X]\bigr]=\E\bigl[\ind\{\pi_a(X)\ge1/n\}\,\E[\abs{Y^a}\mid X]\bigr].
+\]
+$n\to\infty$とすると、(H3)より$\ind\{\pi_a(X)\ge1/n\}\uparrow1$（a.s.）なので、単調収束定理から$\E[\ind_a\abs Y/\pi_a(X)]=\E\abs{Y^a}<\infty$。同じ式を$\abs{\ }$なしで書き、優収束定理（優関数は、左辺で$\ind_a\abs Y/\pi_a$、右辺で$\E[\abs{Y^a}\mid X]$）で$n\to\infty$とすれば$\E[\ind_aY/\pi_a(X)]=\E[\E[Y^a\mid X]]=\psi_a$。
+\end{proof}
+
+\noindent 依存：(K1)、\cref{lem:07-version}。使われる場所：\cref{thm:07-sem}で得る交換可能性と合わせた識別、\cref{sec:07-split}、\cref{ch:08}。(H2)は、証明では\cref{eq:07-factor}と、その$\abs{Y^a}$版にだけ使った。(a)と(b)に要るのは\cref{eq:07-factor}だけで、これは平均の意味の交換可能性$\E[Y^a\mid A,X]=\E[Y^a\mid X]$からも出る。(c)は、これに加えて$\E[\abs{Y^a}\mid A,X]=\E[\abs{Y^a}\mid X]$を仮定するか、$Y$が有界なら成り立つ。どちらもないと破れることがある。たとえば、$X$が$(0,1)$の一様分布、$e(X)=X$で、$A=1$の人の$Y^1$は$\pm1/X$を半々にとり、$A=0$の人の$Y^1$と全員の$Y^0$は$0$とする。$\E[Y^1\mid A,X]=0$、$\E\abs{Y^1}=\E[e(X)/X]=1$だが、$\E\abs{\ind_1Y/e(X)}=\E[1/X]=\infty$である。
+
+\begin{reidai}[重症度で標準化する]\label[reidai]{reidai:07-severity}
+重症度$X$（軽症$0$、重症$1$）の割合は$\Prob(X=1)=0.4$。薬を飲む割合は$e(0)=0.7$、$e(1)=0.2$。生存の割合は、飲んだ人$\mu_1(0)=0.9$、$\mu_1(1)=0.6$、飲まない人$\mu_0(0)=0.8$、$\mu_0(1)=0.4$である。(H1)から(H4)を仮定して、飲んだ人と飲まない人の単純な比較と、平均処置効果を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:07-severity}
+$\Prob(A=1)=0.6\times0.7+0.4\times0.2=0.50$。飲んだ人の生存は$(0.6\times0.7\times0.9+0.4\times0.2\times0.6)/0.5=0.852$、飲まない人は$(0.6\times0.3\times0.8+0.4\times0.8\times0.4)/0.5=0.544$で、\textbf{単純な差は$0.308$}。標準化では$\psi_1=0.6\times0.9+0.4\times0.6=0.78$、$\psi_0=0.6\times0.8+0.4\times0.4=0.64$、\textbf{$\psi=0.14$}。逆確率の重みでも、飲んで生存した割合を層ごとに$e$で割って足すと$0.378/0.7+0.048/0.2=0.78$、飲まずに生存した割合を$1-e$で割って足すと$0.144/0.3+0.128/0.8=0.64$で一致する。軽症の人ほど薬を飲むので、単純な比較は効果を2倍以上に見せている。
+\end{kaitou}
+
+\noindent $\psi=0.14$という数は、(H1)から(H4)が正しいときの値である。データは$\mu_a$と$e$と$X$の分布を与えるが、(H2)が成り立つことは教えない。次の反例は、\cref{thm:07-gformula}の仮定を1つずつ外す。
+
+\begin{hanrei}[交換可能性(H2)だけを外す]\label[hanrei]{cex:07-noexch}
+$X$はなし（定数）、$\Prob(A=1)=0.5$で、\cref{tab:07-four}の埋め方1のように、元気な人（$Y^0=Y^1=1$）が$A=1$、そうでない人（$Y^0=Y^1=0$）が$A=0$とする。$Y=Y^A$（(H1)）、$0<e<1$（(H3)）、有界（(H4)）は成り立つが、$Y^a$は$A$と独立でない。標準化の式は$\mu_1-\mu_0=1-0=1$を与えるが、真の$\psi=0$である。
+\end{hanrei}
+
+\begin{hanrei}[因果一致性(H1)だけを外す]\label[hanrei]{cex:07-noconsist}
+$A$を無作為に決め、$Y^0=Y^1=0$（定数）とする。$Y^a$は$A$と独立（(H2)）、$e=0.5$（(H3)）。ところが実際の観測が$Y=A$だとする。薬を飲んだ人には薬に加えて手厚い看護が付き、$Y^1$は「薬だけ」を指しているのに、観測した結果は「薬と看護」の結果である、という場合である。式は$1$を与え、$\psi=0$である。
+\end{hanrei}
+
+\begin{hanrei}[正値性(H3)だけを外す]\label[hanrei]{cex:07-nopos}
+$\Prob(X=1)=0.5$、$e(0)=0.5$、$e(1)=0$（重症の人には薬を出さない）。$X=0$の層では$(Y^0,Y^1)$は$A$と独立とする。重症の層では$\mu_1(1)$を定めるデータがない。$X=1$の人の$Y^1$を$0$とする世界と$1$とする世界は、(H1)、(H2)（$X=1$では$A$が定数なので成り立つ）、(H4)を満たし、$(X,A,Y)$の分布が同じで、$\psi_1$が$0.5$だけ違う。逆確率の重みの式で$0/0$を$0$と約束すると、$\E[\ind_1Y/e(X)]=\E[Y^1\ind\{X=0\}]$で、重症の層を落とした量になる。
+\end{hanrei}
+
+\begin{hanrei}[可積分性(H4)だけを外す]\label[hanrei]{cex:07-noint}
+$X$は$\Prob(X>x)=1/x$（$x\ge1$）に従い（$\E X=\infty$）、$\varepsilon=\pm1$は半々で$X$と独立、$A$は$(X,\varepsilon)$と独立な公平なコイン、$Y^a=X\varepsilon$（$a=0,1$）とする。(H1)から(H3)は成り立つ。$X$を与えると$Y^a$の平均は$0$なので、$X$の値ごとに計算した$\mu_a(x)=0$は可積分で、標準化の式は$0$を返す。しかし$\E\abs{Y^a}=\E X=\infty$で、$\E[Y^a]$は定義されず、$\psi$がない。
+\end{hanrei}
+
+\begin{kei}[無作為化]\label[kei]{cor:07-rct}
+(H1) 因果一致性$Y=Y^A$、(H2') 無作為化$A\indep(X,Y^0,Y^1)$、(H3') $0<\Prob(A=1)<1$、(H4) 可積分性を仮定する。このとき$\psi_a=\E[Y\mid A=a]$で、$\psi=\E[Y\mid A=1]-\E[Y\mid A=0]$である。\ \Shoumei
+\end{kei}
+\begin{proof}
+(H2')より$\E[\ind_aY^a]=\Prob(A=a)\E[Y^a]$。(H1)より左辺は$\E[\ind_aY]$で、(H3')より割ると$\E[Y\mid A=a]=\psi_a$。
+\end{proof}
+
+\noindent 無作為化は、(H2)を$X$を選ばず（$X$なしで）成り立たせる。(H2)の形（$X$を与えた条件つき独立）より強い条件で、結論も単純になる。ただし無作為化をした試験でも、途中の脱落や治療の中止は、ここでの仮定の外に出る（MS1-A の第6章）。割り付けた治療を守らない人がいる（不遵守）と、実際に受けた治療は無作為ではなくなる。この場合の扱いの1つである操作変数は\cref{sec:11-iv}で述べる。
+
+\subsection*{欠測との対応}
+
+潜在結果は、半分が欠測したデータである。$Y^a$が観測されるのは$A=a$の人だけなので、観測指示を$R=\ind_a$、欠測のある変数を$Y^a$と読む。MS1-A の定義5.1の MAR（missing at random。$R$は観測した$X$を与えると欠けうる値と独立）は、条件つき交換可能性(H2)そのものである。\cref{tab:07-missing}に対応をまとめる。
+
+\begin{center}
+\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{欠測データと因果推論の対応（章と番号は MS1-A のもの）}\label{tab:07-missing}
+\begin{tabular}{L{48mm}L{48mm}L{46mm}}
+\toprule
+欠測 & 因果推論 & MS1-A の結果\\
+\midrule
+欠けうる変数$Y$ & 潜在結果$Y^a$ & \\
+観測指示$R$ & $\ind_a$（$A=a$の指示） & \\
+MAR & 条件つき交換可能性 & 定義5.1\\
+観測確率が正 & 正値性$\pi_a(X)>0$ & 定理1.15\\
+重みつき推定方程式 & 逆確率の重み（IPW） & 定理1.15、定理6.3\\
+拡張IPW & AIPW（\cref{ch:09}） & 命題6.9\\
+指数傾斜・$\delta$ & 未測定交絡の感度分析（\cref{sec:12-linear}） & 定理6.10、系6.13\\
+観測データから決まらない$\gamma$ & 識別できない量 & 定理6.11\\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\end{center}
+
+\noindent 対応が完全でない点が2つある。欠測では1つの$R$があるが、ここでは$Y^0$と$Y^1$の2つが、互いに反対の指示で欠ける。また、$(Y^0,Y^1)$の同時分布は、無作為化をしても決まらない。$Y^0,Y^1$がそれぞれ$0,1$を半々にとる場合、$Y^0=Y^1$でも$Y^1=1-Y^0$でも観測データの分布は同じになる（$A$は$(Y^0,Y^1)$と独立で公平なコインとする）。平均の差はどちらも$0$だが、薬で結果が変わる（悪化するか改善する）人の割合$\Prob(Y^0\ne Y^1)$は$0$と$1$である。
+
+\section{有向非巡回グラフとd分離}\label{sec:07-dag}
+
+(H2)で$X$に何を含めるべきかは、変数の間の因果の向きを考えないと決まらない。多く含めれば安全、とは言えない。後で見るように、含めると偏りが生じる変数がある。向きを図にする道具が有向非巡回グラフである。
+
+\begin{teigi}[有向非巡回グラフの言葉]\label[teigi]{def:07-dag}
+有限個の頂点と向きのある辺$u\to v$からなり、$v_0\to v_1\to\dots\to v_0$の形の閉じた回路がないグラフを\emphx{有向非巡回グラフ}（directed acyclic graph, DAG）という。$u\to v$なら$u$は$v$の\emphx{親}。$u\to v$のとき$v$を$u$の\emphx{子}という。$u$から矢印の向きにたどって着く$v\ne u$を$u$の\emphx{子孫}といい、このとき$u$を$v$の\emphx{祖先}という。頂点の重複がなく、隣どうしが（どちら向きでも）辺で結ばれた列を\emphx{道}という。道の内側の頂点$w$が、両側の辺がともに$w$に向かう（$\to w\leftarrow$）とき$w$をその道の上の\emphx{合流点}（collider）といい、そうでない内側の頂点を非合流点という。
+\end{teigi}
+
+\begin{teigi}[道の遮断とd分離]\label[teigi]{def:07-dsep}
+$Z$を頂点の集合とする。道$p$が$Z$で\emphx{遮断}されるとは、$p$の内側の頂点$w$で、次のどちらかが成り立つものがあることをいう。(i) $w$は非合流点で$w\in Z$。(ii) $w$は合流点で、$w$もその子孫も$Z$に入らない。$U,W,Z$が互いに重ならないとき、$U$と$W$の間のどの道も$Z$で遮断されるなら、$U$と$W$は$Z$で\emphx{d分離}されるという。
+\end{teigi}
+
+\noindent\cref{fig:07-three}の3つの形が基本である。$X\to M\to Y$（連鎖）と$X\leftarrow C\to Y$（分岐）では、真ん中を$Z$に入れると道が閉じる。合流点$X\to S\leftarrow Y$はその逆で、何も与えなければ閉じており、$S$（または$S$の子孫）を与えると開く。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[v/.style={circle,draw,minimum size=7mm,inner sep=0pt},cond/.style={circle,draw,fill=bkorange!25,minimum size=7mm,inner sep=0pt},>={Stealth[length=2mm]}]
+\node[v] (x1) at (0,0) {$X$}; \node[cond] (m1) at (1.4,0) {$M$}; \node[v] (y1) at (2.8,0) {$Y$};
+\draw[->] (x1)--(m1); \draw[->] (m1)--(y1);
+\node[font=\footnotesize,align=center] at (1.4,-1.1) {連鎖\\$M$を与えると遮断};
+\node[v] (x2) at (4.8,0) {$X$}; \node[cond] (c2) at (6.2,0.9) {$C$}; \node[v] (y2) at (7.6,0) {$Y$};
+\draw[->] (c2)--(x2); \draw[->] (c2)--(y2);
+\node[font=\footnotesize,align=center] at (6.2,-1.1) {分岐\\$C$を与えると遮断};
+\node[v] (x3) at (9.6,0.9) {$X$}; \node[v] (s3) at (11,0) {$S$}; \node[v] (y3) at (12.4,0.9) {$Y$};
+\draw[->] (x3)--(s3); \draw[->] (y3)--(s3);
+\node[font=\footnotesize,align=center] at (11,-1.1) {合流\\$S$を与えると開く};
+\end{tikzpicture}
+\caption{道の3つの基本形。塗った頂点を$Z$に入れると、道は遮断される。合流は、$S$を$Z$に入れていないときに遮断されている。}\label{fig:07-three}
+\end{figure}
+
+合流点が開く理由は、数で確かめられる。$X,Y$を独立な公平なコインとし、$S=X+Y$とする。何も与えなければ$X$と$Y$は独立だが、$S=1$と分かると$Y=1$なら$X=0$、$Y=0$なら$X=1$である。2つの原因は、共通の結果を見ると、互いに情報を持つようになる。
+
+\section{因果グラフとバックドア基準}\label{sec:07-backdoor}
+
+\subsection*{観測の分布と介入の分布}
+
+グラフの頂点$1,\dots,J$に確率変数$V_j$を置き、値の空間には$\sigma$有限な測度$\nu_j$があるとする。$A$の測度は数え上げ測度である。
+
+\begin{teigi}[因果ベイジアンネットワーク]\label[teigi]{def:07-cbn}
+各$j$について、親の値を与えたときの密度$k_j(v_j\mid v_{\mathrm{pa}(j)})$（可測で非負、\textbf{すべての}親の値で$\int k_j\,\dd\nu_j=1$）があり、
+\begin{equation}\label{eq:07-fact}
+f(v)=\prod_{j=1}^Jk_j(v_j\mid v_{\mathrm{pa}(j)})
+\end{equation}
+が$(V_1,\dots,V_J)$の密度であるとき、分布は$G$に\emphx{従って分解する}（因果マルコフ性）。さらに$A$を$a$にする\emphx{介入}の後の、$A$以外の変数の密度が
+\begin{equation}\label{eq:07-trunc}
+f_a(v_{-A})=\prod_{j\ne A}k_j(v_j\mid v_{\mathrm{pa}(j)})\Big|_{v_A=a}
+\end{equation}
+である（\emphx{切断した因数分解}）と仮定するモデルを因果ベイジアンネットワークという。この分布を$\Prob_a$と書く。
+\end{teigi}
+
+\noindent \cref{eq:07-trunc}は定義であり、因果の仮定である。$A$の値を外から決めると、$A$への矢印が消え、$A$の密度の因子がなくなる。ほかの変数の仕組み$k_j$は変わらない、という主張である。\cref{fig:07-do}に図を示す。密度$k_j$は、観測では起こらない親の値でも定まっている必要がある。介入はそこを使うことがあるからである。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[v/.style={circle,draw,minimum size=7mm,inner sep=0pt},>={Stealth[length=2mm]}]
+\node[v] (x) at (1.3,1.4) {$X$}; \node[v] (a) at (0,0) {$A$}; \node[v] (y) at (2.6,0) {$Y$};
+\draw[->] (x)--(a); \draw[->] (x)--(y); \draw[->] (a)--(y);
+\node[font=\footnotesize] at (1.3,-0.9) {観測：$k(x)\,k(a\mid x)\,k(y\mid a,x)$};
+\node[v] (x2) at (7.3,1.4) {$X$}; \node[v,fill=bkorange!25] (a2) at (6,0) {$a$}; \node[v] (y2) at (8.6,0) {$Y$};
+\draw[->] (x2)--(y2); \draw[->] (a2)--(y2);
+\node[font=\footnotesize] at (7.3,-0.9) {介入：$k(x)\,k(y\mid a,x)$};
+\end{tikzpicture}
+\caption{介入は、$A$に入る矢印を消し、$A$の密度の因子を取り除く。}\label{fig:07-do}
+\end{figure}
+
+観測の分布で条件づけることと、介入することは違う。$A=a$の人を選ぶと$X$の分布は$k(x\mid a)$に変わるが、介入では$X$の分布は$k(x)$のままである。
+
+d分離から条件つき独立が出ることは、次の定理にまとめる。証明は省く。
+
+\begin{teiri}[グローバルマルコフ性]\label[teiri]{thm:07-markov}
+(H1) 分布が$G$に従って\cref{eq:07-fact}の形に分解する。(H2) $U$と$W$が$Z$でd分離される。このとき、$U\indep W\mid Z$である\cite{lauritzen1990}。\ \Inyou
+\end{teiri}
+
+\noindent 逆（条件つき独立ならd分離）は一般には成り立たない（\cref{cex:07-cancel}）。逆が成り立つという仮定を\emphx{忠実性}というが、この章の定理では使わない。
+
+\begin{hodai}[親で閉じた集合の周辺]\label[hodai]{lem:07-ancestral}
+(H1) 頂点の集合$S$は親で閉じている（$j\in S$なら$\mathrm{pa}(j)\subset S$）。\cref{eq:07-fact}の下で、$V_S$の密度は$\prod_{j\in S}k_j(v_j\mid v_{\mathrm{pa}(j)})$である。\ \Shoumei
+\end{hodai}
+\begin{proof}
+$S$にない頂点がある限り、その中に、$S$の外の子を持たないものがある（非巡回なので、矢印をたどると終わる）。(H1)より$S$の頂点の親は$S$の中なので、その頂点$j$は、残った頂点のどれの親でもなく、$v_j$を含む因子は$k_j$だけである。トネリの定理(K5)で$v_j$について先に積分すると$\int k_j\,\dd\nu_j=1$。これを繰り返すと$S$の因子だけが残る。
+\end{proof}
+
+\noindent 依存：(K5)。使われる場所：\cref{thm:07-backdoor}。$A$を含まない、$A$の子孫でない頂点からなる親で閉じた集合$S$では、切断した因数分解$f_a$（$A$の因子がなく、$S$の頂点の親に$A$がない）を同じ順で積分しても、$\prod_{j\in S}k_j$が残る。$A$の子孫でない頂点（$A$を除く）の全体はこのような集合なので、その分布は介入をしても変わらない。
+
+\subsection*{バックドア基準}
+
+\noindent グラフを使って調整する変数を選ぶ基準は、パールによる\cite{pearl1995,pearl2009}。
+
+\begin{teigi}[バックドア基準]\label[teigi]{def:07-backdoor}
+$A$から$Y$への道のうち、最初の辺が$A$に向かうもの（$A\leftarrow\cdots$）を\emphx{バックドア経路}という。$A,Y$を含まない頂点の集合$X$が$(A,Y)$について\emphx{バックドア基準}を満たすとは、次の2つが成り立つことをいう。(B1) $X$は$A$の子孫を含まない。(B2) $X$はすべてのバックドア経路を遮断する。
+\end{teigi}
+
+\begin{teiri}[バックドア基準による調整]\label[teiri]{thm:07-backdoor}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $G$上の因果ベイジアンネットワーク（\cref{def:07-cbn}）で、$A$は2値、$Y$は実数値の1つの頂点。
+\item $X$は$(A,Y)$についてバックドア基準を満たす。
+\item $\Prob(A=a\mid X)>0$（a.s.）。
+\end{enumerate}
+このとき、$Y$の可測集合$B$について
+\begin{equation}\label{eq:07-adjust}
+\Prob_a(Y\in B)=\int\Prob(Y\in B\mid A=a,X=x)\,\Prob_X(\dd x)
+\end{equation}
+が成り立つ。さらに$\E\abs Y<\infty$かつ$\E_a\abs Y<\infty$なら、$\E_a[Y]=\E[\mu_a(X)]$である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$P=\mathrm{pa}(A)$の変数、$\pi(p)=k_A(a\mid p)$とおく。$\pi(P)=\Prob(A=a\mid P)$（a.s.）である。実際、$A$の子孫でない頂点（$A$を除く）の全体を$N$とすると、$N$と$N\cup\{A\}$はどちらも親で閉じていて、$\mathrm{pa}(A)\subset N$である。\cref{lem:07-ancestral}より、$V_{N\cup\{A\}}$の密度は、$V_N$の密度$\prod_{j\in N}k_j$に$k_A(v_A\mid p)$を掛けたものである。よって$\Prob(A=a\mid V_N)=k_A(a\mid P)$で、塔性で$P$について条件づければよい。(エ)の段まで、追加で$\pi(P)>0$（a.s.）を仮定する。
+
+\textbf{(ア) 介入の後の分布。}$g_n(p)=\ind\{\pi(p)\ge1/n\}/\pi(p)$とおく。$v_A=a$の点では\cref{eq:07-fact}と\cref{eq:07-trunc}より$f=f_a\,\pi(p)$なので、
+\[
+\E[\ind_a\ind_B(Y)\,g_n(P)]=\int\ind_B(y)\,g_n(p)\,\pi(p)\,f_a(v_{-A})\,\dd\nu=\Prob_a\bigl(Y\in B,\ \pi(P)\ge1/n\bigr).
+\]
+$n\to\infty$とする。右辺は単調収束で$\Prob_a(Y\in B,\pi(P)>0)$になる。$P$は$A$の子孫でないので、\cref{lem:07-ancestral}より$\Prob_a$の下の$P$の分布は観測の分布と同じで、$\Prob_a(\pi(P)=0)=\Prob(\pi(P)=0)=0$。よって
+\begin{equation}\label{eq:07-ipwpa}
+\Prob_a(Y\in B)=\lim_n\E[\ind_a\ind_B(Y)g_n(P)]=\E\Bigl[\frac{\ind_a\ind_B(Y)}{\pi(P)}\Bigr].
+\end{equation}
+
+\textbf{(イ) 親で調整する公式。}\cref{eq:07-ipwpa}で塔性を使い、\cref{thm:07-gformula}の(c)と同じく$\E[\ind_a\ind_B(Y)\mid P]=\pi(P)\Prob(Y\in B\mid A=a,P)$とすれば、$\Prob_a(Y\in B)=\E[\Prob(Y\in B\mid A=a,P)]$である。親はいつでも調整に使える。
+
+\textbf{(ウ) 親を$X$に置き換える。}次の2つの条件つき独立を使う。
+\begin{enumerate}[label=(I\arabic*),leftmargin=*]
+\item $X\indep A\mid P$。
+\item $Y\indep P\mid(A,X)$。
+\end{enumerate}
+(I1)：$X$のうち$P$にも入る成分は条件に含まれるので、$x\in X\setminus P$が$A$と$P$でd分離されることを示せばよい。$A$から$x$への道を取る。最初の辺が$A$に向かうなら、次の頂点$p\in P$は、$x$ではなく内側の非合流点（辺は$p\to A$で$p$から出る）なので、道は遮断される。最初の辺が$A$から出るなら、道全体が$A$から$x$へ向かう向きだと$x$は$A$の子孫になり、(B1)に反する。よって向きが初めて変わる頂点が内側にあり、それは合流点$w$で、$A$の子孫である。$w$かその子孫が$P$に入ると、$A\to\dots\to w\to\dots\to p\to A$の回路ができるので、入らない。よって$w$で遮断される。\cref{thm:07-markov}から(I1)が出る。
+
+(I2)：$p\in P\setminus X$と$Y$が$X\cup\{A\}$でd分離されることを示す。(B2)より$Y\notin P$である（$Y\to A$は内側の頂点のないバックドア経路で遮断できない）。$p$から$Y$への道$q$が$X\cup\{A\}$で遮断されないと仮定する。まずバックドア経路$s$を作る。$A$が$q$の上にないなら、$s$は$A\leftarrow p$に$q$をつないだ道とする。$A$が$q$の上にあるなら、$A$は$q$の非合流点ではありえない（$A$を与えて遮断される）ので合流点であり、$q$の$A$から$Y$までの部分を$s$とする。どちらでも$s$の最初の辺は$A$に向かう。(B2)より$s$は$X$で遮断される。$s$の内側の頂点は、$p$（これは非合流点で$p\notin X$）を除けば$q$の内側の頂点で、合流点かどうかも同じである。非合流点が$X$にあれば$q$も遮断されるので、遮断するのは、自分も子孫も$X$に入らない合流点である。そのような$s$の上の合流点の集まりを$\mathcal C$とする（空でない）。$q$は$X\cup\{A\}$で遮断されないので、$w\in\mathcal C$は、自分か子孫が$A$でなければならない。$A$は$s$の端にあるので、$w$は$A$の祖先である。
+
+$\mathcal C$の中で、$s$の上で最も$Y$に近いものを$w$とする。$w$から$A$への向きのある道$w=d_0\to d_1\to\dots\to d_m=A$のうち、$s$の$w$から$Y$までの部分にある頂点で添字が最大のものを$u=d_i$とする（$A$はこの部分にない）。新しい道$r$を、$A\leftarrow d_{m-1}\leftarrow\dots\leftarrow u$の後に、$s$の$u$から$Y$までをつないで作る。頂点は重ならず、$r$の最初の辺は$A$に向かうのでバックドア経路である。$r$の内側の頂点を調べる。$d_{i+1},\dots,d_{m-1}$は、非合流点で、$w$の子孫なので$X$にない。$u$は$r$の上で$d_{i+1}$（$i+1=m$なら$A$）へ出る辺を持つので非合流点で、$u$は$w$か$w$の子孫なので$X$にない。$u$より$Y$側の頂点は$s$と同じ性質を持つ。そこの非合流点は$X$にない（$q$が遮断されないから）。そこの合流点は、$\mathcal C$で$Y$に最も近いのが$w$なので$\mathcal C$に入らず、自分か子孫が$X$にある。よって$r$は$X$で遮断されず、(B2)に反する（$u=Y$の場合は$r$は$A\leftarrow\dots\leftarrow Y$で、同じ理由で遮断されない）。これで(I2)が出る。
+
+\textbf{まとめ。}$h(A,X)=\Prob(Y\in B\mid A,X)$とおく。(I2)より$\Prob(Y\in B\mid A,P,X)=h(A,X)$である（条件つき独立$U\indep W\mid V$なら$\E[f(U)\mid V,W]=\E[f(U)\mid V]$であることは、$C\in\sigma(V)$、$D\in\sigma(W)$について$\E[f(U)\ind_C\ind_D]=\E[\ind_C\E[f(U)\mid V]\ind_D]$が定義から従うことと(K4)で出る）。(H3)より$h(a,x)$は$X$の分布についてa.e.で定まる（\cref{lem:07-version}）。そこで
+\begin{align*}
+\E[\ind_a\ind_B(Y)g_n(P)]
+&=\E[\ind_a\,g_n(P)\,h(a,X)] &&\text{（$(A,P,X)$で条件づける。(I2)）}\\
+&=\E\bigl[g_n(P)\,h(a,X)\,\E[\ind_a\mid P,X]\bigr] &&\text{（$(P,X)$で条件づける）}\\
+&=\E[g_n(P)\,\pi(P)\,h(a,X)] &&\text{（(I1)より$\E[\ind_a\mid P,X]=\pi(P)$）}\\
+&=\E\bigl[\ind\{\pi(P)\ge1/n\}\,h(a,X)\bigr]\to\E[h(a,X)].
+\end{align*}
+\cref{eq:07-ipwpa}と合わせて\cref{eq:07-adjust}を得る。
+
+\textbf{(エ) $\pi(P)>0$の仮定を外す。}$0<t<1$で、$A$の密度を$k_A^t(a'\mid p)=(1-t)k_A(a'\mid p)+t/2$に変えたモデル$\Prob^t$を作る。グラフは同じで、$\Prob^t(A=a\mid P)\ge t/2>0$なので、ここまでの結論が使える。介入の分布$\Prob_a$は$k_A$を含まないので変わらず、$A$の子孫でない$X$の分布も\cref{lem:07-ancestral}より変わらない。よって$\Prob_a(Y\in B)=\int h_t(a,x)\,\Prob_X(\dd x)$（$h_t$は$\Prob^t$の下の$h$）。密度は$k_A$について1次式だから、$\Prob^t(A=a,X\in C,Y\in B)$は、もとの分布と、$A$を親と無関係な公平なコインにした分布$\Prob^1$の、$(1-t):t$の混合である。$\pi_0(x)=\Prob(A=a\mid X=x)$、$h_0=h$、$h_1$を$\Prob^1$の下の値とすると、$\Prob^1(A=a\mid X)=1/2$なので
+\[
+h_t(a,x)=\frac{(1-t)\pi_0(x)h_0(a,x)+(t/2)h_1(a,x)}{(1-t)\pi_0(x)+t/2}.
+\]
+(H3)より$\pi_0>0$（a.e.）で、そこでは$t\to0$で$h_t\to h_0$。$0\le h_t\le1$なので優収束定理(K5)より、\cref{eq:07-adjust}が$\pi(P)>0$なしで成り立つ。
+
+平均については、\cref{eq:07-adjust}を単関数と単調収束で非負の可測関数へ広げる。$\E\abs Y<\infty$より$\mu_a$は\cref{lem:07-version}のとおり定まり、$\E_a\abs Y=\int\E[\abs Y\mid A=a,X=x]\,\Prob_X(\dd x)<\infty$なので、正の部分と負の部分に分けて$\E_a[Y]=\E[\mu_a(X)]$。
+\end{proof}
+
+\noindent 依存：\cref{thm:07-markov,lem:07-ancestral,lem:07-version}。使われる場所：\cref{ch:08}以降の調整の根拠。(B1)は(I1)と(エ)の「$X$の分布が介入で変わらない」で、(B2)は(I2)で、(H3)は$h(a,x)$が定まることと(エ)の極限で使った。(H3)は$\mathrm{pa}(A)$についての正値性より弱い。親に、$A$だけに影響して$A$を決めきってしまう変数があっても、$X$に入れなければ困らない。
+
+\noindent\textbf{具体例}\quad \cref{reidai:07-severity}の数は、$X\to A$、$X\to Y$、$A\to Y$のグラフの因果ベイジアンネットワークと読める。$\{X\}$はバックドア経路$A\leftarrow X\to Y$を遮断する。\cref{eq:07-adjust}は標準化の式で、$\Prob_1(Y=1)=0.78$である。このグラフで$X$を与えない（空集合を使う）と(B2)だけが壊れ、単純な比較は$0.852$で、$\Prob_1(Y=1)$と違う。
+
+\subsection*{構造方程式から潜在結果を作る}
+
+\cref{thm:07-backdoor}は、介入の後の分布についての結果で、個人の潜在結果は出てこない。潜在結果の言葉（\cref{thm:07-gformula}の(H1)と(H2)）とつなぐには、個人の結果がどう決まるかまで書く。各変数を
+\[
+V_j=g_j(V_{\mathrm{pa}(j)},U_j)\qquad(j=1,\dots,J)
+\]
+（$g_j$は可測、$U_1,\dots,U_J$は互いに独立）で作るモデルを、独立な乱れを持つ\emphx{構造方程式}という。潜在結果は、$A$の式を$A=a$に置き換え、\textbf{同じ}$U$で順に解いたときの$Y$を$Y^a$とする。
+
+\begin{teiri}[構造方程式から交換可能性]\label[teiri]{thm:07-sem}
+(H1) 独立な乱れを持つ構造方程式（DAG $G$、$A$は2値。各$g_j(v_{\mathrm{pa}(j)},U_j)$の分布は、$\nu_j$に関する密度$k_j(\cdot\mid v_{\mathrm{pa}(j)})$を持つ）。(H2) $X$はバックドア基準を満たす。このとき、次の3つが成り立つ。(a) $A=a$なら$Y=Y^a$。(b) $A$以外の変数を$a$で解き直した$V^a_{-A}$の分布は、$k_j$（$g_j(v_{\mathrm{pa}(j)},U_j)$の分布）の切断した因数分解\cref{eq:07-trunc}である。(c) $Y^a\indep A\mid X$。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(a) $A=a$の人では、解き直しても各変数の式と入力が順に同じになる（矢印の順に帰納法）。(b) $j\ne A$の式は$V^a_j=g_j(V^a_{\mathrm{pa}(j)},U_j)$で（$v_A$には$a$を入れる）、$U_j$は矢印の順で前にある変数を作った乱れと独立なので、条件つきの分布は$k_j$である。順に掛け合わせると\cref{eq:07-trunc}になる。
+
+(c) 補助のコイン$\xi_t\sim\Be(t)$と$\zeta\sim\Be(1/2)$を、互いに、また$U$と独立にとり、$A$の式を$A_t=(1-\xi_t)g_A(P,U_A)+\xi_t\zeta$に変える。これも独立な乱れの構造方程式で、$t>0$なら$\Prob(A_t=a\mid P)\ge t/2$。$X$と$Y^a$は$A$の式を使わないので変わらない。$N$を$A$の子孫でない変数（$A$を除く）とすると、$Y^a$は$(V_N,(U_j)_{j\text{は子孫}})$の関数$G_a$で、子孫の乱れは$(V_N,A_t)$と独立である。$B$を$Y$の可測集合、$\varphi(v_N)=\Prob(G_a(v_N,U)\in B)$とする。(K3)より$\Prob(Y^a\in B\mid V_N,A_t)=\varphi(V_N)$。$A_t$は$P$と新しい乱れ$(U_A,\xi_t,\zeta)$の関数で、その乱れは$V_N$と独立なので、$(P,X)\subset V_N$から$\E[\varphi(V_N)\mid P,X,A_t]=\E[\varphi(V_N)\mid P,X]=:\rho(P,X)$である（$(P,X,A_t)$は、$(P,X)$と新しい乱れで決まり、塔性を使う）。
+
+次に、改変した模型を解いて得る結果を$Y_t$と書く（$Y_t=Y^{A_t}$）。$A_t=a$では(a)より$Y_t=Y^a$である。$h_t(a,x)=\Prob(Y_t\in B\mid A_t=a,X=x)$とすると、\cref{thm:07-backdoor}の(I2)（(b)と同じ理由で観測の分布は$G$に従って分解するので使える）より$\Prob(Y_t\in B\mid A_t,P,X)=h_t(A_t,X)$。2つの式を$A_t=a$の上で$(A_t,P,X)$で条件づけて比べると$\ind\{A_t=a\}\{h_t(a,X)-\rho(P,X)\}=0$（a.s.）。$(P,X)$で条件づけると$\Prob(A_t=a\mid P,X)\ge t/2>0$なので、$h_t(a,X)=\rho(P,X)$。よって
+\[
+\Prob(Y^a\in B\mid A_t,X)=\E[\rho(P,X)\mid A_t,X]=h_t(a,X).
+\]
+右辺は$A_t$によらないので、$\Prob(Y^a\in B\mid A_t,X)=\Prob(Y^a\in B\mid X)=:q(X)$である。つまり任意の$a'$と可測集合$C$で
+\[
+\E[\ind\{Y^a\in B\}\ind\{A_t=a'\}\ind_C(X)]=\E\bigl[q(X)\,\Prob(A_t=a'\mid X)\,\ind_C(X)\bigr].
+\]
+両辺とも$t$の1次式の混合（$A_t$は確率$1-t$で$A$、確率$t$でコイン）で、$t\to0$とすると$A$についての同じ式になる。これが$Y^a\indep A\mid X$である。
+\end{proof}
+
+\noindent 依存：(K3)、\cref{thm:07-backdoor}の(I2)。使われる場所：\cref{thm:07-gformula}の(H2)を、グラフで点検するときの根拠。
+
+グラフの言葉と潜在結果の言葉は、次のようにつながる。\cref{thm:07-backdoor}は、切断した因数分解（\cref{def:07-cbn}）だけから、介入の後の分布が調整の式になることを言う。\cref{thm:07-sem}は、独立な乱れの構造方程式という、より強い模型で、個人の潜在結果について交換可能性$Y^a\indep A\mid X$を言う。同じ主張ではない。前者は$Y^a$と実際の$A$の同時分布については何も言わない。どちらの模型でも、矢印がないことと乱れが独立であることは仮定で、データだけでは確かめ切れない（観測する変数の間の条件つき独立を含意する部分は調べられる）。独立な乱れの模型は\cite{pearl2009}が扱う。また、交換可能性はバックドア基準が満たされなくても成り立つことがある（次節の\cref{cex:07-suff}）。
+
+\section{調整してはいけない変数：反例集}\label{sec:07-counter}
+
+「処置より前の変数は全部調整する」「関連する変数は調整する」という規則は、一般には正しくない。次の反例は、どれも仮定を1つだけ外し、偏りの値を手で計算する。
+
+\subsection*{M字型の偏り}
+
+\begin{hanrei}[M字型の偏り：(B2)だけを外す]\label[hanrei]{cex:07-mbias}
+\cref{fig:07-bias}の左の形である（この型の偏りはグラフを使う疫学の文献で論じられる\cite{greenland1999}）。$U_1,U_2$は独立な公平なコインで、測れない。$A$は$\Prob(A=1\mid U_1)=0.2+0.6U_1$、$Y$は$\Prob(Y=1\mid U_2)=0.2+0.6U_2$（$A$の効果はなく、$Y^1=Y^0=Y$、$\psi=0$）。処置より前に測れる変数$X=\max(U_1,U_2)$（どちらかがあれば$1$）がある。(B1)は成り立つ（$X$は$A$の子孫でない）。$X$を与えると経路$A\leftarrow U_1\to X\leftarrow U_2\to Y$の合流点が開くので、(B2)だけが壊れる。$\Prob(A=1\mid X=0)=0.2$、$\Prob(A=1\mid X=1)=0.6$で正値性はある。
+
+$X=1$の$(U_1,U_2)$は$(1,0),(0,1),(1,1)$で、各$1/3$。$A=1$の重みは$0.8,0.2,0.8$で
+\[
+\mu_1(1)=\frac{0.8\times0.2+0.2\times0.8+0.8\times0.8}{1.8}=\frac{0.96}{1.8}=\frac8{15},\qquad\mu_0(1)=\frac{0.04+0.64+0.16}{1.2}=0.7.
+\]
+$X=0$では$U_2=0$なので$\mu_1(0)=\mu_0(0)=0.2$。$\Prob(X=1)=3/4$で標準化すると
+\[
+\E[\mu_1(X)]-\E[\mu_0(X)]=\tfrac34\Bigl(\tfrac8{15}-0.7\Bigr)=-\tfrac18=-0.125.
+\]
+何もしない薬が生存を$12.5$ポイント下げるように見える。調整しなければ、$A$は$U_1$だけ、$Y$は$U_2$だけに依存するので独立で、単純な差は$0$（正しい）。
+\end{hanrei}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[v/.style={circle,draw,minimum size=7mm,inner sep=0pt},u/.style={circle,draw,dashed,minimum size=7mm,inner sep=0pt},cond/.style={circle,draw,fill=bkorange!25,minimum size=7mm,inner sep=0pt},>={Stealth[length=2mm]}]
+\node[u] (u1) at (0,1.6) {$U_1$}; \node[u] (u2) at (3,1.6) {$U_2$}; \node[cond] (x) at (1.5,0.8) {$X$}; \node[v] (a) at (0,0) {$A$}; \node[v] (y) at (3,0) {$Y$};
+\draw[->] (u1)--(a); \draw[->] (u1)--(x); \draw[->] (u2)--(x); \draw[->] (u2)--(y);
+\node[font=\footnotesize] at (1.5,-0.8) {M字型};
+\node[v] (a2) at (5.5,0) {$A$}; \node[cond] (m2) at (7,0) {$M$}; \node[v] (y2) at (8.5,0) {$Y$};
+\draw[->] (a2)--(m2); \draw[->] (m2)--(y2);
+\node[font=\footnotesize] at (7,-0.8) {中間の変数};
+\node[v] (a3) at (10.5,1.2) {$A$}; \node[v] (y3) at (13,1.2) {$Y$}; \node[cond] (s3) at (11.75,0) {$S$};
+\draw[->] (a3)--(s3); \draw[->] (y3)--(s3);
+\node[font=\footnotesize] at (11.75,-0.8) {選ばれた人だけ};
+\end{tikzpicture}
+\caption{塗った変数で条件づけると偏る3つの形。破線の円は測れない変数。}\label{fig:07-bias}
+\end{figure}
+
+\noindent この例では周辺の交換可能性$Y^a\indep A$は成り立つが、$X$を与えた交換可能性は成り立たない。$\Prob(Y=1\mid A=1,X=1)=8/15$と$\Prob(Y=1\mid A=0,X=1)=0.7$が違うからである。
+
+\subsection*{処置の後の変数と、選ばれた人だけの解析}
+
+\begin{hanrei}[処置の後の変数の調整：(B1)だけを外す]\label[hanrei]{cex:07-mediator}
+\cref{fig:07-bias}の中央の形である。$A$は無作為で$\Prob(A=1)=0.5$。血圧などの中間の値$M$は$\Prob(M=1\mid A)=0.2+0.6A$、$Y$は$\Prob(Y=1\mid M)=0.3+0.4M$。真の値は$\psi_1=0.3+0.4\times0.8=0.62$、$\psi_0=0.38$、$\psi=0.24$。$\{M\}$はバックドア経路がない（$A$に入る矢印がない）ので(B2)を満たし、$\Prob(A=1\mid M)$は$0$と$1$の間（$M=0$で$0.2$、$M=1$で$0.8$）なので正値性もある。壊れるのは(B1)だけである。$M$で標準化すると$\mu_a(m)=0.3+0.4m$で$a$によらず、差は$0$、偏りは$-0.24$。効果の通り道を塞いだのである。
+\end{hanrei}
+
+標本の選び方も同じ形になる。研究の対象を、ある条件を満たした人（$S=1$）だけにするのは、$S$で条件づけることである。$S$が合流点なら偏る。これを\emphx{選択バイアス}という。
+
+\begin{hanrei}[選ばれた人だけの比較：(B1)だけを外す]\label[hanrei]{cex:07-select}
+$A,Y$は独立な公平なコイン（薬は何もしない）で、入院する確率は$\Prob(S=1\mid A=a,Y=y)=0.1+0.4a+0.4y$。$X=\{S\}$は、$S$が$A$の子孫なので(B1)を満たさない。入院した人だけを見ると
+\[
+\Prob(Y=1\mid A=1,S=1)=\frac{0.9}{0.9+0.5}=\frac9{14},\qquad\Prob(Y=1\mid A=0,S=1)=\frac{0.5}{0.5+0.1}=\frac56.
+\]
+差は$9/14-5/6=-4/21\approx-0.19$である。入院していない人（$S=0$）でも差は$1/6-5/14=-4/21$なので、$S$で標準化しても$-4/21$になる。入院の確率が$a$の関数と$y$の関数の積なら、オッズ比は保たれる（MS1-A の第5章の演習）。ここは和の形なので保たれない。
+\end{hanrei}
+
+\subsection*{条件つきと周辺の交換可能性は、互いに含まない}
+
+\cref{cex:07-mbias}は、周辺では交換可能（$Y^a\indep A$）だが、$X$を与えると交換可能でない例だった。逆向きの例が\cref{reidai:07-severity}である。$Y^a$を、$X$を与えると$A$と独立で、平均が$\mu_a(X)$となるように作る。$X$を与えれば交換可能だが、
+\[
+\E[Y^0\mid A=1]=\frac{0.6\times0.7\times0.8+0.4\times0.2\times0.4}{0.5}=0.736,\qquad\E[Y^0\mid A=0]=0.544
+\]
+となり、周辺では交換可能でない。つまり、「より多く調整する方が、より弱い仮定になる」とは言えない。
+
+\subsection*{正値性の破れと外挿}
+
+\begin{hanrei}[外挿はモデルだけに依存する]\label[hanrei]{cex:07-extrap}
+$X$は$0,1,2$を各$1/3$でとり、$X=2$の人は全員$A=0$とする（正値性(H3)だけが壊れる）。$X=0,1$の処置群の観測が$\mu_1(0)=0.2$、$\mu_1(1)=0.4$とする。直線$\mu_1(x)=\alpha+\beta x$を当てはめると$\mu_1(2)=0.6$となり、$\psi_1=0.4$。しかし$X=2$の$Y^1$が確率$c$で$1$である世界は、どの$c\in[0,1]$でも観測データの分布が同じで、$\psi_1=(0.2+0.4+c)/3$は$0.2$から$0.533$まで動く。データは$c$を何も決めない。直線の値$0.6$は、直線というモデルの仮定が決めたものである。
+\end{hanrei}
+
+\subsection*{道の打ち消しと、忠実性の破れ}
+
+\begin{hanrei}[道があっても関連が$0$]\label[hanrei]{cex:07-cancel}
+$C,\varepsilon,\eta$は独立な$\Normal(0,1)$で、$A=C+\varepsilon$、$Y=A-2C+\eta$（グラフは$C\to A$、$C\to Y$、$A\to Y$）。ここで$A$は連続な処置である。$\Cov(A,Y)=\Var A-2\Cov(A,C)=2-2=0$で、$(A,Y)$は同時に正規なので\textbf{独立}である。$A$と$Y$は辺で直接つながるのでd分離されない。介入$A\leftarrow a$の後は$Y=a-2C+\eta$で、$\E_a[Y]=a$、処置を1単位増やすと平均は$1$上がる。$C$で調整した回帰の$A$の係数は$1$で正しい。調整しないと$0$で、偏りは$-1$である。\textbf{関連がないことは効果がないことを意味しない}。
+\end{hanrei}
+
+\noindent この反例は、\cref{thm:07-backdoor}の仮定を外したものではなく、「独立ならd分離」（忠実性）が成り立たないことを示す。打ち消しは係数がちょうど$-2$のときだけに起こるので「まれ」と言いたくなるが、まれかどうかはモデルの族の置き方による。
+
+\begin{hanrei}[バックドア基準は必要条件でない]\label[hanrei]{cex:07-suff}
+$C\to A$、$C\to Y$、$A\to Y$のグラフで、$Y$の密度$k_Y(y\mid a,c)$が実際には$c$によらないとする。$X$を空にすると(B2)を満たさないが、$C$の調整なしで$\Prob_a(Y\in B)=\Prob(Y\in B\mid A=a)$が成り立つ。矢印は「依存してよい」という意味で、「依存する」という意味ではないからである。潜在結果を独立な乱れの構造方程式（\cref{thm:07-sem}の(H1)）で作ると、交換可能性$Y^a\indep A$も成り立つ。$Y^a=g_Y(a,C,U_Y)$で、$g_Y(a,c,U_Y)$の分布は$c$によらず、$U_Y$は$(C,U_A)$と独立なので、(K3)より$Y^a$は$(C,U_A)$と独立、したがって$A=g_A(C,U_A)$と独立である。
+\end{hanrei}
+
+\noindent バックドア基準を満たす集合がなくても効果が識別できる場合もある。中間の変数を使うフロントドア基準は\cref{sec:11-frontdoor}で扱う。
+
+\cref{tab:07-cex}に反例をまとめる。
+
+\begin{center}
+\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{反例の一覧。外した仮定は、それぞれ1つ（または何も外さない）}\label{tab:07-cex}
+\begin{tabular}{L{50mm}L{58mm}r}
+\toprule
+反例 & 外した仮定 & 偏り（手計算）\\
+\midrule
+M字型（\cref{cex:07-mbias}） & (B2)（合流点を開いた） & $-0.125$\\
+中間の変数（\cref{cex:07-mediator}） & (B1) & $-0.24$\\
+選ばれた人（\cref{cex:07-select}） & (B1) & $-4/21$\\
+打ち消し（\cref{cex:07-cancel}） & 外さない（忠実性が成り立たない） & （未調整）$-1$\\
+依存しない矢印（\cref{cex:07-suff}） & (B2)だが結論は成り立つ & $0$\\
+外挿（\cref{cex:07-extrap}） & 正値性 & 決まらない\\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\end{center}
+
+\section{併合できない効果の指標}\label{sec:07-collapse}
+
+交絡がなくても、層ごとのオッズ比と全体のオッズ比が違うことがある（非併合性、非可縮性）。定義と例は既存参考書の「研究デザインと効果指標」の章、ロジスティック混合モデルでの縮みは MS1-A の第4章の定理4.5と例題4.1にある。ここでは、全体の（周辺の）オッズ比を、層のある観察データから計算する。
+
+\begin{reidai}[周辺オッズ比を標準化と重みで求める]\label[reidai]{reidai:07-or}
+$Z$は$0,1$を半々にとる共変量で、結果の確率は
+\begin{center}
+\begin{tabular}{lcc}
+\toprule
+ & $Z=0$ & $Z=1$\\
+\midrule
+対照（$a=0$） & $0.1824$ & $0.8176$\\
+治療（$a=1$） & $0.5$ & $0.9526$\\
+\bottomrule
+\end{tabular}
+\end{center}
+である。交絡は$Z$だけで、(H1)から(H4)（$X=Z$）が成り立ち、$\Prob(A=1\mid Z=0)=0.2$、$\Prob(A=1\mid Z=1)=0.6$とする。層ごとのオッズ比、単純なオッズ比、周辺オッズ比$\{\psi_1/(1-\psi_1)\}/\{\psi_0/(1-\psi_0)\}$を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:07-or}
+層ごとのオッズ比は、$Z=0$で$0.8176/0.1824\cdot0.5/0.5=4.48$、$Z=1$で$(0.9526/0.0474)/(0.8176/0.1824)=4.48$（丸めの範囲）。\textbf{標準化}：$\psi_1=(0.5+0.9526)/2=0.7263$、$\psi_0=(0.1824+0.8176)/2=0.5$。周辺オッズ比は$(0.7263/0.2737)/1=\mathbf{2.65}$。\textbf{逆確率の重み}：治療して発症した割合は$Z=0$で$0.5\times0.2\times0.5=0.05$、$Z=1$で$0.5\times0.6\times0.9526=0.2858$。$0.05/0.2+0.2858/0.6=0.7263$で一致する。\textbf{単純な比較}：治療群の発症の割合は$(0.05+0.2858)/0.4=0.8394$、対照群は$(0.0730+0.1635)/0.6=0.3941$で、オッズ比は$\mathbf{8.0}$。$8.0$は交絡を含み、$4.48$は層ごとの（条件つきの）量、$2.65$は集団全体を治療する場合としない場合を比べた量で、3つとも別の数である。
+\end{kaitou}
+
+\noindent 周辺オッズ比が$4.48$より小さいのは、交絡のせいではない。$A\indep Z$で無作為化していても同じく$2.65$になる。リスク差$\psi_1-\psi_0=0.2263$は、いつでも層ごとの因果リスク差を$\Prob(Z=z)$で重みづけた平均になる（オッズ比にはこの性質がない）。$A\indep Z$なら、治療群と対照群の単純なリスク差もこれに等しい。因果の言葉で言えば、「層ごとの効果」と「集団全体での効果」は、尺度を決めなければ同じとも違うとも言えない。推定のしかたは\cref{ch:08}で扱う。
+
+\section{識別と推定は別の仕事}\label{sec:07-split}
+
+\cref{thm:07-gformula}は、仮定の下で、観測分布の量$\E[\mu_1(X)-\mu_0(X)]$が$\psi$に等しいと言うだけで、推定量は指定しない。同じ識別の式に対して、$\mu_a$を回帰で推定して平均する、$e$を推定して重みをかける、両方を使う（AIPW、\cref{ch:09}）、似た人どうしを組にする（\cref{sec:08-match}）など、多くの推定量がある。どれを選ぶかは効率と安定性の問題で、(H1)から(H4)が正しいかどうかには答えない。
+
+逆に、識別の仮定がないと、人数をいくら増やしても量が決まらないことがある。
+
+\begin{teiri}[仮定のない上下限]\label[teiri]{thm:07-bounds}
+(H1) $Y^0,Y^1$は$0,1$をとり、因果一致性$Y=Y^A$が成り立つ。このとき
+\begin{equation}\label{eq:07-bounds}
+-\Prob(A=1,Y=0)-\Prob(A=0,Y=1)\ \le\ \psi\ \le\ \Prob(A=1,Y=1)+\Prob(A=0,Y=0).
+\end{equation}
+区間の幅は$1$で、区間の中のどの値も、同じ$(A,Y)$の分布と(H1)を満たす分布で実現する。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$p_{ay}=\Prob(A=a,Y=y)$とする。$\psi_1=\Prob(Y^1=1,A=1)+\Prob(Y^1=1,A=0)$で、(H1)より第1項は$p_{11}$、第2項は$0$以上$\Prob(A=0)$以下。よって$p_{11}\le\psi_1\le p_{11}+p_{00}+p_{01}$。同様に$p_{01}\le\psi_0\le p_{01}+p_{10}+p_{11}$。引き算すると\cref{eq:07-bounds}で、幅は$(p_{11}+p_{00}+p_{01}-p_{11})+(p_{01}+p_{10}+p_{11}-p_{01})=\Prob(A=0)+\Prob(A=1)=1$。実現：観測されない$Y^{1-A}$を、$(A,Y)$を与えて独立に、$A=0$なら$Y^1\sim\Be(q_1)$、$A=1$なら$Y^0\sim\Be(q_0)$とする。$\psi_1=p_{11}+q_1\Prob(A=0)$、$\psi_0=p_{01}+q_0\Prob(A=1)$は$q_1,q_0\in[0,1]$を動かすと区間の端から端まで連続に動く。
+\end{proof}
+
+\noindent 使われる場所：\cref{enshu:07-C1}。区間は必ず$0$を含む（左端は$0$以下、右端は$0$以上）。したがって、因果一致性のほかに仮定がなければ、2値の結果のデータから効果の符号は決まらない。この上下限はマンスキーの議論に当たる\cite{manski1990}。共変量$X$を使っても同じ形の上下限が$X$の値ごとに得られ、平均すると幅は$1$のままである。幅を縮めるには、仮定が要る。
+
+\begin{teiri}[識別できない量は推定できない]\label[teiri]{thm:07-noconsist}
+(H1) 完全データの2つの分布$P_1,P_2$は、観測$(X,A,Y)$の分布が同じで、$\psi(P_1)\ne\psi(P_2)$。(H2) 観測の列$O_1,\dots,O_n$は独立同分布で、$n\to\infty$とする。このとき、$\psi$を$P_1$でも$P_2$でも一致推定する推定量の列$T_n(O_1,\dots,O_n)$はない。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(H1)、(H2)より$T_n$の分布は$P_1$の下でも$P_2$の下でも同じである。$\varepsilon=\abs{\psi(P_1)-\psi(P_2)}/2>0$とする。両方で一致するなら、$\Prob(\abs{T_n-\psi(P_1)}<\varepsilon)\to1$かつ$\Prob(\abs{T_n-\psi(P_2)}<\varepsilon)\to1$が同じ分布について成り立つ。2つの事象は重ならないので、確率の和が$1$を超えて矛盾する。
+\end{proof}
+
+\noindent 具体例：\cref{reidai:07-severity}の観測分布は、(H2)が成り立つ世界（$\psi=0.14$）とも、$Y^1=Y^0=Y$で薬が誰にも何もしない世界（$\psi=0$。$Y^a=Y$が$A$に依存するので(H2)は壊れる）とも合う。一致推定の対象は、仮定が決める。\cref{tab:07-sim}は、\cref{reidai:07-severity}の分布からデータを作り、$\mu_a$と$X$の割合を標本から推定した標準化の推定値を4000回繰り返したものである（\texttt{verify/sim\_ch07.py}、シード20261231）。理論値$0.14$と、デルタ法で得る漸近の標準偏差$\sqrt{0.99954/n}$は実験の前に書き、基準は、(i) $n\ge2000$で平均と$0.14$の差がモンテカルロ標準誤差の3倍以内、(ii) $n\ge2000$で標準偏差の比が$0.95$から$1.05$、とした。
+
+\begin{center}
+\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{標準化の推定量の繰り返し（4000回）。人数$n\to\infty$で標準偏差は$0$に近づくが、中心は$0.14$で、薬が何もしない世界の$0$にはならない}\label{tab:07-sim}
+\begin{tabular}{rcccc}
+\toprule
+$n$ & 平均（MC標準誤差） & 標準偏差 & 理論の標準偏差 & 計算できなかった回数\\
+\midrule
+$200$ & $0.1390$（$0.0012$） & $0.0732$ & $0.0707$ & $0$\\
+$2000$ & $0.1397$（$0.0004$） & $0.0227$ & $0.0224$ & $0$\\
+$20000$ & $0.1401$（$0.0001$） & $0.0070$ & $0.0071$ & $0$\\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\end{center}
+
+\noindent 「計算できなかった回数」は、ある層と処置の組に人がいない標本の数で、そのとき推定量は定義できないので除いた。ここでの漸近は人数$n\to\infty$で、層の数は固定である。\ \Suuchi
+
+識別の仮定と推定の仮定を分けて表にする。
+
+\begin{center}
+\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{識別の仮定（データから確かめられないもの。正値性は観測分布の性質）}\label{tab:07-idass}
+\begin{tabular}{L{50mm}L{94mm}}
+\toprule
+仮定 & データとの関係\\
+\midrule
+因果一致性、干渉なし & 観測データだけからは確かめられない。処置の定義の話\\
+条件つき交換可能性 & 観測データだけからは否定できない（正値性の下で、欠けた$Y^a$の分布を観測した群と同じにとれば、どの観測分布とも合う）\\
+グラフの矢印の欠如と乱れの独立 & 観測する変数の間の条件つき独立を含意する部分は調べられる。測らない変数に関する部分は調べられない\\
+正値性 & 観測分布の性質。標本で偶然に空の層が出るかどうかは調べられるが、母集団で$e(x)>0$かは外挿を含む\\
+\bottomrule
+\end{tabular}
+\end{minipage}
+
+\medskip
+\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{推定の仮定（モデルと正則条件）}\label{tab:07-est}
+\begin{tabular}{L{50mm}L{94mm}}
+\toprule
+仮定 & どこで使うか\\
+\midrule
+人の独立同分布、人数$n\to\infty$ & 一致性、標本からの推定（\cref{thm:07-noconsist}）\\
+$\mu_a$や$e$のパラメトリックモデル & 推定量の構成。\cref{ch:08,ch:09}\\
+可積分性（分散の推定には2次の積率） & \cref{thm:07-gformula}、漸近分散\\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\end{center}
+
+\section{使えない場面}\label{sec:07-limits}
+
+この章の道具が使えない、または注意が要る場面を挙げる。
+\begin{itemize}
+\item \textbf{処置が決定的に決まる層がある。}治療指針により重症の人は必ず治療を受けるなら、その層の効果はデータから定まらない（\cref{cex:07-nopos,cex:07-extrap}）。効果を考える集団を、両方の処置がありうる人に限る方法があるが、対象が変わる。
+\item \textbf{干渉がある。}感染症のワクチン（\cref{ex:07-vaccine}）や、教室単位の介入では、潜在結果の定義から直す必要がある。
+\item \textbf{介入があいまい。}「肥満をやめたら」のように、同じ値に至る方法が複数あると、$Y^a$が定まらない。
+\item \textbf{グラフが分からない、または測れない交絡がある。}\cref{thm:07-backdoor}はグラフが正しいことを前提にする。感度分析（\cref{sec:12-sens}）や、交換可能性によらない方法（\cref{ch:11}）が要る。
+\item \textbf{処置が時間とともに変わり、途中の状態が次の処置を決める。}この章の一時点の調整は使えない（\cref{ch:10}）。
+\item \textbf{標本の選び方が結果に依存する。}\cref{cex:07-select}のように偏る。症例対照研究では、オッズ比など一部の量だけが残る（既存参考書の「研究デザインと効果指標」の章）。
+\end{itemize}
+
+\begin{summarybox}
+\begin{itemize}
+\item 効果は潜在結果$Y^1,Y^0$で定義する。観測できるのは片方だけで、残りは欠測と読める。
+\item 因果一致性、条件つき交換可能性、正値性、可積分性の下で、$\psi_a=\E[\mu_a(X)]=\E[\ind_aY/\pi_a(X)]$。
+\item 因果ベイジアンネットワークで介入の分布は切断した因数分解で定め、バックドア基準と$\Prob(A=a\mid X)>0$の下で調整の式が成り立つ。独立な乱れの構造方程式（密度がある場合）では、同じ基準の下で$Y^a\indep A\mid X$も出る。基準は十分条件で、必要条件ではない。
+\item 合流点や処置の後の変数で条件づけると偏ることがある。関連がないことは効果がないことを意味しない。
+\item 因果一致性しか仮定しなければ、2値の結果の効果は幅$1$の区間までしか決まらない。識別できない量は、人数を増やしても推定できない。
+\end{itemize}
+\end{summarybox}
+
+\section{演習}\label{sec:07-ex}
+
+Aは定義や定理を1回当てはめる問題、Bは道具を選ぶ問題、Cは証明や構成をする問題、Dは答えが1つに決まらない問題である。
+
+\begin{enshu}\label[enshu]{enshu:07-A1}\Nan{A}（目安10分。道具：\cref{thm:07-bounds}）\quad
+2値の処置と2値の結果の100人で、$(A,Y)=(1,1),(1,0),(0,1),(0,0)$の人数が$30,20,10,40$だった。割合を分布の確率とみなし、因果一致性だけを仮定したときの$\psi$の上下限と、単純な差$\Prob(Y=1\mid A=1)-\Prob(Y=1\mid A=0)$を求めよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:07-A2}\Nan{A}（目安10分。道具：\cref{thm:07-gformula}）\quad
+$X$と$Y$は$0$か$1$の値をとる。$\Prob(X=1)=0.5$、$e(0)=0.25$、$e(1)=0.75$、$\mu_1(0)=0.5$、$\mu_1(1)=0.3$、$\mu_0(0)=0.4$、$\mu_0(1)=0.1$とする。仮定がすべて成り立つとして、$\psi$を標準化で求め、$\psi_1$を逆確率の重みで確かめよ。単純な差とも比べよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:07-A3}\Nan{A}（目安10分。道具：\cref{def:07-dsep,def:07-backdoor}）\quad
+グラフが$C\to A$、$C\to Y$、$A\to M$、$M\to Y$、$A\to S$、$Y\to S$である。空集合、$\{C\}$、$\{C,M\}$、$\{C,S\}$のうち、$(A,Y)$についてバックドア基準を満たすものはどれか。理由も述べよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:07-A4}\Nan{A}（目安10分。道具：\cref{ex:07-vaccine}の考え方）\quad
+2人組で、$A_1,A_2$は独立に確率$q$で$1$、潜在結果と独立とする。1人目の感染の確率が$p(0,0)=0.5$、$p(0,1)=0.3$、$p(1,0)=0.2$、$p(1,1)=0.1$のとき、接種した人としない人の感染の割合の差を$q$の式で表し、$q=0.2,0.8$の値と、全員接種と全員非接種の差を求めよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:07-B1}\Nan{B}（目安20分。道具：d分離）\quad
+グラフが$U_1\to A$、$U_1\to L$、$U_2\to L$、$U_2\to Y$、$L\to A$、$L\to Y$、$A\to Y$である。$L,U_1,U_2$の部分集合のうち、$(A,Y)$についてバックドア基準を満たすものをすべて挙げ、理由を述べよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:07-B2}\Nan{B}（目安25分。道具：\cref{cex:07-mediator}の考え方、合流点）\quad
+$A,U$は独立な公平なコイン（$A$は無作為化）で、$Y$の分布は$U$だけで決まり（$U$を与えると$Y$は$(A,M)$と独立）、$\Prob(Y=1\mid U)=0.2+0.6U$である（薬は何もしない）。処置の後に測る$M$は$\Prob(M=1\mid A=a,U=u)=0.1+0.4a+0.4u$である。$M$の値ごとの$\mu_1(m)-\mu_0(m)$と、$M$で標準化した値を求め、真の効果と比べよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:07-B3}\Nan{B}（目安25分。道具：正規変数の回帰）\quad
+$U_1,U_2,e_X,e_A,e_Y$は独立な$\Normal(0,1)$で、$X=U_1+U_2+e_X$、$A=U_1+e_A$、$Y=U_2+e_Y$とする（$A$の効果はない）。$Y$の$A$だけへの回帰と、$A,X$への回帰で、$A$の係数（母集団の値）を求めよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:07-B4}\Nan{B}（目安25分。道具：\cref{thm:07-gformula}の証明）\quad
+処置を受けた人の効果（ATT）$\psi_{\mathrm{ATT}}=\E[Y^1-Y^0\mid A=1]$を考える。因果一致性、$Y^0\indep A\mid X$、$\Prob(A=1)>0$、$e(X)<1$（a.s.）、$\E\abs{Y^0},\E\abs{Y^1}<\infty$の下で、
+\[
+\psi_{\mathrm{ATT}}=\E[Y\mid A=1]-\E[\mu_0(X)\mid A=1]
+\]
+を示せ。$e(x)>0$が要らないのはなぜか。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:07-C1}\Nan{C}（目安60分。道具：\cref{thm:07-bounds}の証明、分布の構成）\quad
+$Y^0,Y^1\in\{0,1\}$、因果一致性に加えて、薬は誰も悪化させない（$Y^1\ge Y^0$ a.s.。$Y=1$が良い結果）とする。(a) $0\le\psi\le\Prob(A=1,Y=1)+\Prob(A=0,Y=0)$を示せ。(b) この区間のどの値も実現することを示せ。(c) さらに無作為化（$A\indep(Y^0,Y^1)$、$0<\Prob(A=1)<1$）を加えると$\psi$はどうなるか。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:07-C2}\Nan{C}（目安60分。道具：\cref{eq:07-fact}の分解）\quad
+(a) 分解\cref{eq:07-fact}から、グラフ$X\to M\to Y$と$X\leftarrow C\to Y$で、それぞれ$X\indep Y\mid M$、$X\indep Y\mid C$を示せ（変数はすべて有限個の値とし、条件の確率は正とする）。(b) $X\to S\leftarrow Y$で$X\indep Y$を示せ。(c) $X,Y$を独立な公平なコイン、$S=\ind\{X=Y\}$、$S$の子$T$を$\Prob(T=1\mid S)=0.1+0.8S$とする。$T=1$を与えると$X$と$Y$は独立か。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:07-D1}\Nan{D}（目安数時間。計算機を使う）\quad
+2値の結果で、未測定の交絡の大きさを$\delta$で表し、$a=0,1$について
+\[
+\abs{\E[Y^a\mid A=1-a,X]-\E[Y^a\mid A=a,X]}\le\delta
+\]
+とする。$\delta$を$0$から大きくしたとき、\cref{reidai:07-severity}の分布で$\psi$の区間がどう広がるかを調べ、効果が正と言えなくなる$\delta$を求めよ。$\delta$の値をどう決めるべきかも議論せよ。
+\end{enshu}

@@ -1,0 +1,671 @@
+\setcounter{chapter}{3}
+\chapter{一般化線形混合モデルと非線形混合効果モデル}\label{ch:04}
+
+同じ薬の効果なのに、患者1人についてのオッズ比と、集団全体のオッズ比が違うのはなぜか。どちらかが間違いなのか。答えを先に言うと、間違いではなく、答えている問いが違う。前者は「この人に薬を使うと、この人のオッズは何倍になるか」、後者は「全員に使った場合と全員に使わない場合で、集団のオッズは何倍違うか」を尋ねている。交絡がまったくなくても、2つは一般に一致しない。この章では、まず手で計算できる例でこの違いを確かめ、次に第3章の線形混合モデルを2値などの応答へ広げた一般化線形混合モデル（GLMM）と、平均が母数の非線形な関数になる非線形混合効果モデルを扱う。どちらも尤度が積分を含むので、近似が必要になる。近似が何を捨てているかを式で示す。
+
+\begin{goalbox}
+\begin{enumerate}
+\item 条件つきの効果と周辺の効果を区別し、プロビット、対数、ロジットの3つのリンクで周辺の効果がどう変わるかを、成り立つ仮定とともに導ける。
+\item 適応ガウス・エルミート求積とラプラス近似の関係と、ラプラス近似の誤差がクラスタの大きさで決まることを説明し、証明できる。
+\item PQL（penalized quasi-likelihood、罰則つき準尤度）の反復がヘンダーソンの方程式になることを導き、偏りが出る条件を述べられる。
+\item 個体の切片を母数にすると推定量が真の値の2倍に向かう例を証明し、条件つき尤度で直せる。
+\item 非線形混合効果モデルの1次の近似、個体ごとの最頻値の近似、確率近似EMアルゴリズム（期待値最大化法の確率近似版）が何を置き換えるかを述べられる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad 第1章（クラスタ数$K\to\infty$の漸近論）、第2章（一般化推定方程式、GEE）、第3章（ヘンダーソンの方程式、変量効果）。\cref{sec:04-compare}では第5章の欠測の理論を使う。第5章を先に読んでいない場合は、その段落を後で読めばよい。一般化線形モデル（指数型分布族とリンク関数）とマクネマー検定は、既存参考書の「ロジスティック回帰」と「2値データと分割表」の章にある。近似の漸近論ではM3（複素解析・フーリエ・ラプラス）第6章、識別可能性ではPR9（SDE（確率微分方程式）の統計的推測と逆問題）第8章とMB6（数理生物学の逆問題）第2章を参照する。
+
+\medskip
+\needspace{14\baselineskip}
+\noindent\textbf{この章の記号}\par\nopagebreak
+{\footnotesize
+\begin{longtable}{@{}lL{0.72\linewidth}@{}}
+\toprule
+記号 & 意味\\
+\midrule\endhead
+$i,j$、$K$、$n_i$ & クラスタと測定の番号、クラスタ数、測定数。全員同じときは$n$\\
+$x_{ij},z_{ij}$、$\beta$、$b_i$、$G$ & 固定効果と変量効果の説明変数、固定効果、変量効果（$q$次元）とその分散行列。変量切片だけなら$G=\sigma_b^2$\\
+$h$、$g=h^{-1}$ & 応答関数（線形予測子を平均にする関数）とリンク関数。$\expit u=1/(1+e^{-u})$はロジットの応答関数\\
+$\eta$ & 線形予測子の固定効果の部分$x\transp\beta$（第1章の局外母数ではない）\\
+$\beta_C,\beta_M$ & 条件つき（$b$を固定した）効果と周辺の効果\\
+$\Phi,\varphi$ & 標準正規分布の分布関数と密度（第1章の影響関数$\varphi$ではない）。$\varphi_G$は$\Normal(0,G)$の密度\\
+$\psi_i(b)$ & 尤度の被積分関数の対数の符号を変えたもの。$\hat b_i$はその最小点（最頻値）、$H_i=\nabla^2\psi_i(\hat b_i)$\\
+$W$、$y^*$ & PQLの重みの対角行列と作業変量（第6章の重み$W$とは別）\\
+$\alpha_i$ & 母数として扱う個体の切片（第3章のオルンシュタイン・ウーレンベック（OU）過程の係数とは別）\\
+$\phi_i$、$f$、$J$ & 非線形モデルの個体の母数、平均の関数、$f$のヤコビ行列。\cref{sec:04-nlme}だけで使う。\cref{thm:04-atten}の$I(p)=h'(g(p))$は情報行列ではない\\
+\bottomrule
+\end{longtable}\addtocounter{table}{-1}}
+
+\noindent\textbf{証明なしに使う事実}
+\begin{enumerate}[label=(K\arabic*),leftmargin=*]
+\item （PR1 定理5.16、定理5.29）優収束定理と、積分記号の下の微分。
+\item （PR2）独立な正規確率変数の1次結合は正規分布に従う。大数の法則、連続写像定理、スラツキーの定理、チェビシェフの不等式。
+\item （M1 定理5.19、ガウス積分）$b\sim\Normal(0,G)$なら$\E e^{a\transp b}=e^{a\transp Ga/2}$。$A$が$n\times q$、$B$が$q\times n$の行列なら$\abs{I_n+AB}=\abs{I_q+BA}$（ブロック行列の行列式を2通りに計算する）。
+\item （M1 定理3.25）陰関数定理。
+\item （M3 定理6.10、例6.11）ラプラスの方法の1次の補正と、スターリングの公式$\Gamma(m+1)=\sqrt{2\pi m}\,m^me^{-m}\{1+1/(12m)+O(m^{-2})\}$。
+\item （数値積分）標準正規の期待値を$\E f(Z)\approx\sum_{k=1}^Qw_kf(z_k)$で近似する$Q$点のガウス・エルミート求積は、次数$2Q-1$以下の多項式で正確になる。この章の証明で使うのは$Q=1$（節点$0$、重み$1$。$1$と$Z$の期待値が合う）だけである。
+\end{enumerate}
+
+\section{条件つきモデル}\label{sec:04-model}
+
+\subsection*{2人の型の患者で考える}
+
+病気の悪化しやすさが違う2つの型の患者が半数ずついるとする。型は測っていない。薬を使わないと、改善するオッズは型1で$1/4$、型2で$4$である。薬はどちらの型でも改善のオッズを$4$倍にする。薬は型と無関係に無作為に割り付けるので、交絡はない。
+
+\begin{reidai}[条件つきオッズ比と周辺オッズ比]\label[reidai]{reidai:04-two}
+集団全体で、薬を使う場合と使わない場合の改善のオッズ比を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:04-two}
+使わないと改善の確率は型1で$1/5$、型2で$4/5$なので、集団では$(0.2+0.8)/2=0.5$、オッズは$1$。使うとオッズは$1$と$16$、確率は$1/2$と$16/17$で、集団では$(0.5+0.9412)/2=0.7206$、オッズは$0.7206/0.2794=2.58$。周辺のオッズ比は$\mathbf{2.58}$で、どの型でも$4$なのに$4$より小さい。
+\end{kaitou}
+
+\noindent どの患者にも効果は$4$倍で、集団全体では$2.58$倍になる。確率は平均できるが、オッズは平均できないからである。どちらの数も正しい。個人への助言には$4$が、集団の政策の評価には$2.58$が近い。ただし$4$は、型という測っていないものを固定した話なので、データから求めるには型の分布についての仮定が要る。これがこの章の主題である。交絡がなくても層別と併合で値が変わるこの性質（非可縮性）は、既存参考書の「研究デザインと効果指標」の章でも扱う。
+
+\begin{teigi}[一般化線形混合モデル]\label[teigi]{def:04-glmm}
+クラスタ$i=1,\dots,K$で、変量効果$b_i\sim\Normal(0,G)$は説明変数$X_i,Z_i$と独立で、クラスタ間でも独立とする。$b_i$と$X_i,Z_i$を与えると$Y_{i1},\dots,Y_{in_i}$は独立で、指数型分布族に従い、平均$\mu_{ij}=\E[Y_{ij}\mid b_i,X_i,Z_i]$が
+\begin{equation}\label{eq:04-glmm}
+g(\mu_{ij})=x_{ij}\transp\beta+z_{ij}\transp b_i
+\end{equation}
+をみたすモデルを\emphx{一般化線形混合モデル}（GLMM）という。$\beta$を\emphx{条件つき}（個体を固定した）効果という。
+\end{teigi}
+
+当てはまる例は、2値の応答の変量切片ロジスティックモデル$\logit\mu_{ij}=x_{ij}\transp\beta+b_i$と、件数の応答の$\log\mu_{ij}=x_{ij}\transp\beta+b_i$である。紛らわしい例は、第2章の周辺モデル$\logit\Prob(Y_{ij}=1\mid X_i)=x_{ij}\transp\beta$で、$b_i$を条件に入れないのでGLMMではない。「$b_i$が$X_i$と独立」という約束は定義の中に入れた。次の節の周辺の効果の結果は、どれもこの約束に依存する。\cref{fig:04-curves}は、$b$の値が違う5人の確率の曲線と、その平均を描いたものである。個人の曲線はどれも同じ傾きのロジスティック曲線だが、平均の曲線はそれより緩い。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.78\linewidth,height=56mm,xlabel={線形予測子の固定効果の部分$\eta$},ylabel={確率},
+  domain=-7:7,samples=80,ymin=0,ymax=1,legend style={font=\footnotesize,at={(0.5,-0.3)},anchor=north,legend columns=2}]
+\addplot[bkgray,thin] {1/(1+exp(-x+3))};\addlegendentry{個人（$b=-3,-1.5,0,1.5,3$）}
+\addplot[bkgray,thin,forget plot] {1/(1+exp(-x+1.5))};
+\addplot[bkgray,thin,forget plot] {1/(1+exp(-x))};
+\addplot[bkgray,thin,forget plot] {1/(1+exp(-x-1.5))};
+\addplot[bkgray,thin,forget plot] {1/(1+exp(-x-3))};
+\addplot[bkblue,very thick] {(1/(1+exp(-x+3))+1/(1+exp(-x+1.5))+1/(1+exp(-x))+1/(1+exp(-x-1.5))+1/(1+exp(-x-3)))/5};\addlegendentry{5人の平均}
+\end{axis}
+\end{tikzpicture}
+\caption{個人の曲線（灰色）と、その平均（青）。平均は個人の曲線より緩く立ち上がる。5人の値は説明用である。}\label{fig:04-curves}
+\end{figure}
+
+\section{周辺の効果と条件つきの効果}\label{sec:04-marginal}
+
+モデル\cref{eq:04-glmm}のもとで、$b$を積分した$\E[Y\mid X=x,Z=z]=\E\,h(x\transp\beta+z\transp b)$を\emphx{周辺平均}という。GEEが直接モデル化するのはこちらである。3つのリンクで周辺平均がどうなるかを順に調べる。以下の式は、1回の測定（1つの時点）の周辺分布についての式である。共変量が個体の中で時間とともに変わる場合も、各時点の周辺平均がこの式になるという意味で、測定どうしの相関は別に残る。
+
+\begin{teiri}[プロビットリンクと対数リンクの厳密な式]\label[teiri]{thm:04-exact}
+(H1) $b\sim\Normal(0,G)$。(H2) $b$は$(x,z)$と独立。このとき次が成り立つ。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $\Prob(Y=1\mid b,x,z)=\Phi(x\transp\beta+z\transp b)$なら
+\begin{equation}\label{eq:04-probit}
+\Prob(Y=1\mid x,z)=\Phi\Bigl(\frac{x\transp\beta}{\sqrt{1+z\transp Gz}}\Bigr).
+\end{equation}
+\item $\E[Y\mid b,x,z]=\exp(x\transp\beta+z\transp b)$なら
+\begin{equation}\label{eq:04-log}
+\E[Y\mid x,z]=\exp\bigl(x\transp\beta+\tfrac12z\transp Gz\bigr).
+\end{equation}
+\end{enumerate}
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+(H2) より、$(x,z)$を固定した値として$b$の分布$\Normal(0,G)$で平均してよい。(a) $b$と独立な$\xi\sim\Normal(0,1)$をとると、$\Phi(x\transp\beta+z\transp b)=\Prob(\xi\le x\transp\beta+z\transp b\mid b)$である。両辺を$b$で平均すると左辺は$\Prob(Y=1\mid x,z)$、右辺は$\Prob(\xi-z\transp b\le x\transp\beta)$になる。(H1) と (K2) より$\xi-z\transp b\sim\Normal(0,1+z\transp Gz)$なので\cref{eq:04-probit}を得る。(b) (H1) と (K3) より$\E e^{z\transp b}=e^{z\transp Gz/2}$である。
+\end{proof}
+\noindent 依存：(K2)、(K3)。使われる場所：\cref{tab:04-links}、\cref{prop:04-het}。
+
+変量切片だけ（$z=1$、$G=\sigma_b^2$）なら、(a)の周辺の係数は全部$\beta/\sqrt{1+\sigma_b^2}$に縮み、(b)では傾きは変わらず、切片に$\sigma_b^2/2$が加わる。変量傾き（$z=(1,x)\transp$、$G$の成分を$g_{00},g_{01},g_{11}$）があると、(b)の指数に$(g_{00}+2g_{01}x+g_{11}x^2)/2$が加わる。周辺の対数平均は$x$の2次式で、条件つきの傾きとは違う。(a)では分母が$x$に依存し、周辺の式は$x$について線形なプロビットではない。
+
+\begin{hanrei}[独立性(H2)だけを外す]\label[hanrei]{cex:04-indep}
+$b\sim\Normal(0,1)$とし、説明変数を$x=\ind\{b>0\}$とする。条件つきの効果は$0$、つまり$\Prob(Y=1\mid b,x)=\Phi(b)$で、$x$は現れない。(H1)は成り立ち、(H2)だけが破れる。$x=1$の人は
+\[
+\Prob(Y=1\mid x=1)=2\int_0^\infty\Phi(b)\varphi(b)\,\dd b=2\Bigl[\frac{\Phi(b)^2}2\Bigr]_0^\infty=\frac34,
+\]
+$x=0$の人は$1/4$である。条件つきの効果が$0$なのに、周辺の確率は$0.5$違う。対数リンク$\E[Y\mid b,x]=e^b$でも、$\E[e^b\mid b>0]/\E[e^b\mid b\le0]=\Phi(1)/\Phi(-1)$で、付表より$0.8413/0.1587=5.30$倍の見かけの比が出る。
+\end{hanrei}
+
+\subsection*{ロジットリンク}
+
+ロジットでは周辺平均が閉じた式にならない。しかも、周辺の形はどの係数のロジスティック曲線でもない。
+
+\begin{teiri}[周辺はロジスティックでない]\label[teiri]{thm:04-logit}
+(H1) $Z\sim\Normal(0,1)$、$\sigma_b>0$。(H2) $m(\eta)=\E\expit(\eta+\sigma_bZ)$。このとき
+\[
+\logit m(\eta)-\eta\to\tfrac12\sigma_b^2\quad(\eta\to-\infty),\qquad
+\logit m(\eta)-\eta\to-\tfrac12\sigma_b^2\quad(\eta\to\infty).
+\]
+したがって、どの定数$a,\kappa$についても、全ての$\eta$で$\logit m(\eta)=a+\kappa\eta$となることはない。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$e^{-\eta}\expit(\eta+b)=e^b/(1+e^{\eta+b})\le e^b$で、(H1) と (K3) より$\E e^{\sigma_bZ}=e^{\sigma_b^2/2}$は有限である。$\eta\to-\infty$で左辺は$e^b$に収束するから、(K1) の優収束定理より$e^{-\eta}m(\eta)\to e^{\sigma_b^2/2}$。とくに$m(\eta)\to0$である。よって$\logit m-\eta=\log\{e^{-\eta}m\}-\log(1-m)\to\sigma_b^2/2$。$Z$の分布は$0$について対称なので、$m(-\eta)=\E\{1-\expit(\eta-\sigma_bZ)\}=1-m(\eta)$、すなわち$\logit m(-\eta)=-\logit m(\eta)$である。これから2つめの極限が出る。$\logit m(\eta)=a+\kappa\eta$なら、$-\infty$の極限が有限であるために$\kappa=1$、$a=\sigma_b^2/2$が必要で、$+\infty$の極限からは$a=-\sigma_b^2/2$となり、$\sigma_b>0$と矛盾する。
+\end{proof}
+\noindent 依存：(K1)、(K3)。使われる場所：\cref{fig:04-atten}。説明変数が2値だけなら、周辺の確率は2つで、ロジスティックの式（切片と傾き）で必ず表せる。定理が否定するのは、$\eta$がいろいろな値をとるときの1本の式である。
+
+\subsection*{向きは同じで、大きさは小さくなる}
+
+\cref{reidai:04-two}の「$4$が$2.58$に縮む」は、正規分布に限らない現象である。必要なのは、確率の尺度での傾き$I(p)=h'(g(p))$の形だけである。
+
+\begin{teiri}[変量切片の周辺の効果]\label[teiri]{thm:04-atten}
+(H1) $h:\R\to J$（$J$は開区間）は全射で$C^1$級、$h'>0$で有界。$g=h^{-1}$。(H2) 変量切片$b$は説明変数と独立（分布は任意）で、$m(\eta)=\E h(\eta+b)$が有限。このとき$m$は狭義単調増加で、$g(m(\eta_1))-g(m(\eta_0))$の符号は$\eta_1-\eta_0$の符号と同じである。さらに次を仮定する。(H3) $I(p)=h'(g(p))$は$J$で狭義凹。(H4) $b$は定数でない。このとき$\eta_1\ne\eta_0$なら
+\begin{equation}\label{eq:04-atten}
+\bigl\lvert g(m(\eta_1))-g(m(\eta_0))\bigr\rvert<\lvert\eta_1-\eta_0\rvert.
+\end{equation}
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+$p=h(\eta+b)$と書く。これは$J$に値をとる確率変数で、(H2) よりその平均$m(\eta)$は有限で$J$の点である（開区間に値をとる確率変数の平均は同じ開区間にある）。(H1) より$h'$は有界なので、(K1) より$m'(\eta)=\E h'(\eta+b)=\E I(p)$で、$h'>0$から$m'>0$。これで単調性と符号が出る。次に$g'(m)=1/h'(g(m))$より
+\[
+\frac{\dd}{\dd\eta}g(m(\eta))=\frac{\E I(p)}{I(\E p)}>0.
+\]
+(H3) より、点$\bar p=\E p$で$I$のグラフを上から抑える直線（支持直線）がとれる。すなわち定数$a$があって、$p\ne\bar p$で$I(p)<I(\bar p)+a(p-\bar p)$である。(H4) と$h$の狭義単調性より$p$は定数でないから、両辺の平均をとると$\E I(p)<I(\bar p)$となる。よって上の導関数は$0$より大きく$1$より小さい。平均値の定理より\cref{eq:04-atten}を得る。
+\end{proof}
+\noindent 依存：(K1)。使われる場所：\cref{tab:04-links}。
+
+ロジットでは$I(p)=p(1-p)$、プロビットでは$I(p)=\varphi(\Phi^{-1}(p))$（$I''=-1/\varphi(\Phi^{-1}p)<0$）、補対数対数では$I(p)=-(1-p)\log(1-p)$（$I''=-1/(1-p)<0$）で、どれも狭義凹である。したがって正規でない$b$でも、周辺の対数オッズの差は条件つきの差より小さい。恒等リンク（$I=1$）は$I$が1次式で(H3)の境目にあり、$\E b$が有限なら周辺の差は条件つきの差と等しい。対数リンク（$I=p$）も1次式だが、$h'$が有界でないので(H1)の外である。$\E e^b$が有限なら$m(\eta)=e^\eta\E e^b$から直接に差が等しいと分かり、\cref{thm:04-exact}(b)で傾きが変わらないことと合う。
+
+\begin{hanrei}[狭義凹性(H3)だけを外す]\label[hanrei]{cex:04-cauchit}
+コーシー分布関数をリンクにする$h(u)=\tfrac12+\arctan(u)/\pi$では、$I(p)=\sin^2(\pi p)/\pi$で、$I''=2\pi\cos(2\pi p)$は$p<1/4$で正、つまり凹でない。(H1)、(H2)、(H4)は成り立つ。$b=\pm3$を半々とすると$m(-6)=0.0688$、$m(-5)=0.0936$で、$g(m(-5))-g(m(-6))=1.25>1$となる（数値計算）。周辺の効果が条件つきより\textbf{大きく}なる。向きは変わらない。
+\end{hanrei}
+
+(H2)の独立性を外すと、向きも保証されない。\cref{cex:04-indep}の$x=\ind\{b>0\}$でロジットの条件つき効果を$-0.5$にすると、周辺の対数オッズ比は正になる（値は検算スクリプトで確かめた）。
+
+\subsection*{よく使われる近似式と、その誤差}
+
+正規の変量切片のロジットでは、次の近似がよく使われる\cite{zeger1988}。
+\begin{equation}\label{eq:04-approx}
+\beta_M\approx\frac{\beta_C}{\sqrt{1+c^2\sigma_b^2}},\qquad c=\frac{16\sqrt3}{15\pi}\approx0.588,\quad c^2\approx0.346.
+\end{equation}
+導き方は、$\expit u\approx\Phi(cu)$と近似してから\cref{thm:04-exact}(a)を使うものである。$c$の選び方には基準がいくつかある。検算スクリプトで$\max_u\lvert\expit u-\Phi(cu)\rvert$を最小にする値を求めると$c=0.5876$で、上の$c$（$0.5881$）はこれにほぼ一致し、最大の差は約$0.0095$である。$u=0$の傾きを合わせる$c=\sqrt{2\pi}/4=0.627$では最大の差が$0.018$、分散を合わせる$c=\sqrt3/\pi=0.551$では$0.023$になる。
+
+一方、\cref{eq:04-approx}の誤差は$\eta$の位置で変わる。\cref{fig:04-atten}は、$x$が$0$から$1$に変わると$\eta$が$\eta_0$から$\eta_0+1$になる（$\beta_C=1$）ときの、厳密な周辺の対数オッズ比である。$\eta_0=-1$では$\sigma_b=1,2,3$で厳密値が$0.832,0.609,0.461$、近似は$0.862,0.648,0.493$である。$\lvert\eta_0\rvert$が大きいと厳密値は$1$に近づき、縮みがなくなる。これは\cref{thm:04-logit}の2つの極限から分かる（差$\logit m(\eta_0+1)-\logit m(\eta_0)\to1$）。めったに起きない事象や、ほとんど起きる事象では、\cref{eq:04-approx}は縮みを大きく見積もりすぎる。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.82\linewidth,height=62mm,xlabel={$\eta_0$（$x=0$の固定効果の部分）},ylabel={周辺の対数オッズ比},
+  ymin=0.3,ymax=1.05,xmin=-10,xmax=9,legend style={font=\footnotesize,at={(0.5,-0.3)},anchor=north,legend columns=3}]
+\addplot[bkblue,thick] coordinates {(-10,1)(-9,.999)(-8,.998)(-7,.996)(-6,.989)(-5,.974)(-4,.946)(-3,.905)(-2,.861)(-1,.832)(0,.832)(1,.861)(2,.905)(3,.946)(4,.974)(5,.989)(6,.996)(7,.998)(8,.999)(9,1)};\addlegendentry{$\sigma_b=1$}
+\addplot[bkgreen,thick] coordinates {(-10,.982)(-9,.964)(-8,.935)(-7,.893)(-6,.839)(-5,.778)(-4,.719)(-3,.667)(-2,.629)(-1,.609)(0,.609)(1,.629)(2,.667)(3,.719)(4,.778)(5,.839)(6,.893)(7,.935)(8,.964)(9,.982)};\addlegendentry{$\sigma_b=2$}
+\addplot[bkred,thick] coordinates {(-10,.799)(-9,.749)(-8,.698)(-7,.647)(-6,.598)(-5,.555)(-4,.518)(-3,.490)(-2,.471)(-1,.461)(0,.461)(1,.471)(2,.490)(3,.518)(4,.555)(5,.598)(6,.647)(7,.698)(8,.749)(9,.799)};\addlegendentry{$\sigma_b=3$}
+\addplot[bkblue,dashed,domain=-10:9,forget plot]{0.862};
+\addplot[bkgreen,dashed,domain=-10:9,forget plot]{0.648};
+\addplot[bkred,dashed,domain=-10:9,forget plot]{0.493};
+\end{axis}
+\end{tikzpicture}
+\caption{条件つき対数オッズ比が$1$のときの周辺の対数オッズ比（実線、数値積分）と近似\cref{eq:04-approx}（破線）。横軸は$x=0$の$\eta_0$。}\label{fig:04-atten}
+\end{figure}
+
+\begin{center}\small
+\begin{minipage}{\linewidth}\centering
+\captionof{table}{3つのリンクの比較（正規の変量切片、$b$は説明変数と独立）}\label{tab:04-links}
+\begin{tabular}{@{}L{20mm}L{42mm}L{36mm}L{40mm}@{}}
+\toprule
+リンク & 周辺平均 & 周辺の傾き & 変量傾きがあると\\
+\midrule
+プロビット & $\Phi\bigl(\eta/\sqrt{1+\sigma_b^2}\bigr)$（厳密） & $\beta/\sqrt{1+\sigma_b^2}$に縮む & 分母が共変量に依存\\
+対数 & $e^{\eta+\sigma_b^2/2}$（厳密） & 変わらない（切片だけ） & 指数に2次の項\\
+ロジット & 閉じた式なし。ロジスティックでない & 縮む。近似\cref{eq:04-approx}の誤差は$\eta$で変わる & 単純な式なし\\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\end{center}
+
+\subsection*{1人1回の測定では条件つきの効果の大きさは決まらない}
+
+$\beta_C$を知るには、個人のばらつきの大きさ$\sigma_b$が必要である。1人を1回しか測らないと、それがデータに現れない。
+
+\begin{meidai}[1回の測定では$\sigma_b$と$\beta$が分けられない]\label[meidai]{prop:04-n1}
+$x\in\{0,1\}$、$\Prob(x=0),\Prob(x=1)>0$、1人1回の測定で、$\logit\Prob(Y=1\mid b,x)=\beta_0+\beta_1x+b$、$b\sim\Normal(0,\sigma_b^2)$、$b\indep x$とする。$0<p_0,p_1<1$を観測の周辺確率とすると、どの$\sigma_b\ge0$にも、$\Prob(Y=1\mid x)=p_x$をみたす$(\beta_0,\beta_1)$がある。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$m_{\sigma}(\eta)=\E\expit(\eta+\sigma Z)$は$\eta$について連続で狭義単調増加（\cref{thm:04-atten}の前半）で、優収束定理より$\eta\to-\infty$で$0$、$\eta\to\infty$で$1$に近づく。よって$m_{\sigma_b}(\beta_0)=p_0$、$m_{\sigma_b}(\beta_0+\beta_1)=p_1$をみたす$\beta_0$と$\beta_1$が中間値の定理から定まる。
+\end{proof}
+\noindent 解の$\beta_1$を$\beta_1(\sigma_b)$と書く。$m_\sigma$は狭義単調増加なので、$\beta_1(\sigma_b)$の符号は$p_1-p_0$の符号と同じで、$p_0=p_1$ならどの$\sigma_b$でも$\beta_1=0$である。$p_0\ne p_1$なら、$\sigma_b=0$では$\beta_1(0)=\logit p_1-\logit p_0$で、$\sigma_b>0$では\cref{thm:04-atten}より$\lvert\beta_1(0)\rvert<\lvert\beta_1(\sigma_b)\rvert$である。$(\beta_0,\beta_1,\sigma_b)$が違っても観測の分布が同じなので、$p_0\ne p_1$のとき、1回の測定では条件つきの効果の大きさは識別されない。繰り返し測定がある場合も、$\beta_C$が識別されるのは、正規性や独立性などの仮定と合わせてのことである（\cref{sec:04-misspec}）。
+
+\section{尤度の数値計算}\label{sec:04-likelihood}
+
+GLMMの尤度はクラスタごとの積分の積である。
+\begin{equation}\label{eq:04-lik}
+\begin{split}
+L_i(\beta,G)&=\int_{\R^q}\prod_{j=1}^{n_i}f(y_{ij}\mid b;\beta)\,\varphi_G(b)\,\dd b=\int_{\R^q}e^{-\psi_i(b)}\,\dd b,\\
+\psi_i(b)&=-\sum_j\log f(y_{ij}\mid b;\beta)-\log\varphi_G(b).
+\end{split}
+\end{equation}
+正規の線形混合モデルなら積分は第3章の式で解けるが、2値や件数の応答では解けない。2つの近似法を見る。
+
+\emphx{ラプラス近似}は、$\psi_i$を最小点$\hat b_i$のまわりで2次まで展開して、ガウス積分に置き換える。$H_i=\nabla^2\psi_i(\hat b_i)$が正定値なら$L_i\approx(2\pi)^{q/2}\abs{H_i}^{-1/2}e^{-\psi_i(\hat b_i)}$となる（$L_{i}^{\mathrm{Lap}}$と書く）。$\psi$が正定値の2次式なら2次の展開に残りがないので、この式は等号になる。第3章の\cref{thm:03-reml}で$\beta$について積分した制限つき尤度がその例で、$\psi(\beta)=-\ell(\beta,\theta)$は$\beta$の2次式、$H=X\transp V^{-1}X$である。
+
+\emphx{適応ガウス・エルミート求積}（AGHQ）は、同じ中心$\hat b$と曲率$H$を使って節点を移動・伸縮する\cite{liu1994,pinheiro1995}。$b=\hat b+H^{-1/2}u$と変数を変え、標準正規の密度$\varphi_I(u)$を掛けて割ると、
+\[
+\int e^{-\psi(b)}\dd b=(2\pi)^{q/2}\abs H^{-1/2}\int e^{-\psi(\hat b+H^{-1/2}u)+u\transp u/2}\,\varphi_I(u)\,\dd u.
+\]
+右の積分は標準正規の期待値なので、各座標に$Q$点のガウス・エルミート求積（節点$z_k$、重み$w_k$）を直積で使う。節点を移動しない求積との違いは、被積分関数の山がある場所に節点を置くことである。クラスタが大きいと山は鋭くなり、$0$のまわりの固定した節点では山を外す。
+
+\cref{tab:04-quad}は、$\eta=0$、$\sigma_b=2$の変量切片ロジスティックモデルで、$n$回中$s$回が1のクラスタの尤度を、節点の数$Q$を変えて近似した値を、高精度の数値積分の値で割ったものである。移動しない求積は、節点を$\sigma_bz_k$に置く。
+
+\begin{center}\small
+\begin{minipage}{\linewidth}\centering
+\captionof{table}{近似値$/$正確な値（$Q=1$の適応求積はラプラス近似）}\label{tab:04-quad}
+\begin{tabular}{@{}llcccc@{}}
+\toprule
+$(n,s)$ & 求積 & $Q=1$ & $Q=3$ & $Q=5$ & $Q=15$\\
+\midrule
+$(2,1)$ & 移動しない & 1.65 & 1.17 & 1.052 & 1.0007\\
+ & 適応 & 0.953 & 0.998 & 1.0000 & 1.0000\\
+$(50,45)$ & 移動しない & $8\times10^{-8}$ & 0.098 & 1.05 & 0.84\\
+ & 適応 & 0.987 & 0.991 & 0.999 & 1.0000\\
+$(50,25)$ & 移動しない & 7.1 & 4.7 & 3.8 & 2.3\\
+ & 適応 & 0.995 & 1.0000 & 1.0000 & 1.0000\\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\end{center}
+
+\noindent クラスタが大きいと、移動しない求積は節点の数を15にしても大きく外れる。山の幅が節点の間隔より狭くなるからである。$(50,45)$では山の位置が$\hat b=2.09$で$0$から離れ、$Q=1$の値は桁違いになる。適応求積は山に節点を合わせるので、これらの例では少ない節点で足りる。
+
+\begin{meidai}[1点の適応求積はラプラス近似]\label[meidai]{prop:04-aghq}
+(H1) $\psi:\R^q\to\R$は$C^2$級で、$\int e^{-\psi}$は有限。(H2) $\hat b$は$\nabla\psi=0$の点で、$H=\nabla^2\psi(\hat b)$が正定値。このとき、節点$\hat b$（$u=0$）1点（重み$1$）の適応求積は$(2\pi)^{q/2}\abs H^{-1/2}e^{-\psi(\hat b)}$である。$q=1$でも多次元でも成り立つ。\ \Shoumei
+\end{meidai}
+\begin{proof}
+直積の1点求積は節点$u=0\in\R^q$、重み$1$である (K6)。上の式の被積分関数の値は$\exp\{-\psi(\hat b)+0\}$なので、結果は$(2\pi)^{q/2}\abs H^{-1/2}e^{-\psi(\hat b)}$となる。これはラプラス近似の定義と一致する。
+\end{proof}
+\noindent 依存：(K6)。使われる場所：\cref{sec:04-pql,sec:04-nlme}。等式は$\hat b$と$H$が同じことだけで決まる。$\psi$が複数の谷をもてば、どちらの方法も1つの谷だけを見るので、節点を増やしても大きく外れうる。
+
+\subsection*{ラプラス近似の誤差はクラスタの大きさで決まる}
+
+クラスタの中の測定が多いほど$\psi$の谷は鋭くなり、2次近似がよくなる。クラスタを増やしても、1つの谷の形は変わらない。これを定理にする。以下、$n=n_i\to\infty$は\textbf{1つのクラスタの大きさ}である。
+
+\begin{teiri}[ラプラス近似の相対誤差]\label[teiri]{thm:04-laplace}
+$\psi_n:\R\to\R$の列について、定数$c,C,\delta>0$があり、次を仮定する。(H1) $\psi_n$は凸で$C^4$級。(H2) 最小点$\hat b_n$がある。(H3) $\lvert b-\hat b_n\rvert\le\delta$で$\psi_n''(b)\ge cn$。(H4) 同じ区間で$\psi_n'',\lvert\psi_n'''\rvert,\lvert\psi_n''''\rvert\le Cn$。$I_n=\int e^{-\psi_n}$、$L_n=e^{-\psi_n(\hat b_n)}\sqrt{2\pi/\psi_n''(\hat b_n)}$とする。このとき、$c,C,\delta$だけで決まる$M$と$n_0$があって、$n\ge n_0$で$\lvert I_n/L_n-1\rvert\le M/n$である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$t=b-\hat b_n$、$a=\psi_n''(\hat b_n)\in[cn,Cn]$、$\Delta(t)=\psi_n(\hat b_n+t)-\psi_n(\hat b_n)$とする。(H2) より$\Delta'(0)=0$なので、テイラーの定理で$\Delta(t)=at^2/2+dt^3/6+r(t)$、$d=\psi_n'''(\hat b_n)$である。(H4) より$\lvert d\rvert\le Cn$、$\lvert r(t)\rvert\le Cnt^4/24$（$\lvert t\rvert\le\delta$）。$s(t)=dt^3/6+r(t)$とおく。$\delta_1=\min\{\delta,1,c/C\}$とすると、$\lvert t\rvert\le\delta_1$で$\lvert s\rvert\le Cn\lvert t\rvert^3(1/6+\lvert t\rvert/24)\le5Cn\delta_1t^2/24\le at^2/4$（$a\ge cn$と$C\delta_1\le c$を使う）。
+
+\textbf{中心の部分}。$e^{-s}=1-s+R$、$\lvert R\rvert\le s^2e^{\lvert s\rvert}/2$を使う。
+\[
+\int_{\lvert t\rvert\le\delta_1}e^{-\Delta}\dd t-\int_{\lvert t\rvert\le\delta_1}e^{-at^2/2}\dd t=\int_{\lvert t\rvert\le\delta_1}e^{-at^2/2}(-s+R)\,\dd t.
+\]
+$dt^3/6$は奇関数なので対称な区間で積分すると$0$である。残りは$\lvert r\rvert$と$\lvert R\rvert$で、$e^{-at^2/2}e^{\lvert s\rvert}\le e^{-at^2/4}$と$\lvert s\rvert\le5Cn\lvert t\rvert^3/24$より、差の絶対値は
+\[
+\frac{Cn}{24}\int t^4e^{-at^2/2}\dd t+\frac{(5Cn/24)^2}{2}\int t^6e^{-at^2/4}\dd t=\frac{Cn}{24}\cdot\frac{3\sqrt{2\pi}}{a^{5/2}}+\frac{(5Cn/24)^2}2\cdot\frac{15\sqrt{2\pi}\,2^{7/2}}{a^{7/2}}
+\]
+以下である。$\sqrt{2\pi/a}$で割ると、$a\ge cn$より、どちらの項も$n^{-1}$の定数倍で抑えられる。
+
+\textbf{尾の部分}。(H1) の凸性と$\Delta'(0)=0$、(H3) より、$\Delta(\pm\delta_1)\ge cn\delta_1^2/2$で、凸性から$\lvert t\rvert>\delta_1$では$\Delta(t)\ge(\lvert t\rvert/\delta_1)\Delta(\pm\delta_1)\ge cn\delta_1\lvert t\rvert/2$。よって$\int_{\lvert t\rvert>\delta_1}e^{-\Delta}\le\frac{4}{cn\delta_1}e^{-cn\delta_1^2/2}$。ガウス積分の尾$\int_{\lvert t\rvert>\delta_1}e^{-at^2/2}$も$\frac{2}{a\delta_1}e^{-a\delta_1^2/2}$以下である。どちらも$\sqrt{2\pi/a}$で割ると指数的に小さい（$a\le Cn$）。以上を合わせて$\lvert I_n/L_n-1\rvert\le M/n$を得る。
+\end{proof}
+\noindent 依存：テイラーの定理、凸関数の性質。使われる場所：\cref{sec:04-pql}。
+
+変量切片ロジスティックモデルでは$\psi_n''=\sum_j\pi_j(1-\pi_j)+1/\sigma_b^2$（$\pi_j=\expit(\eta_{ij}+b)$）で、凸で、3次と4次の導関数は$n/4$以下、2次は$n/4+1/\sigma_b^2$以下である。条件は(H3)だけで、「最頻値$\hat b_n$と$\eta_{ij}$が有界にとどまる」と成り立つ。たとえば1の割合が$0$と$1$から離れていれば$\hat b_n$は有界である（$\hat b_n$が大きすぎると$\hat b_n/\sigma_b^2=\sum_j(y_j-\pi_j)$の両辺の符号が合わない）。つまり条件は、最頻値の一意性（凸性と(H3)）と、曲率が$n$に比例して大きくなることである。1次の係数まで知りたければ、観測の割合を固定した列（$\psi_n=n\psi_0-\log\varphi_{\sigma_b}$）にM3 定理6.10（指数の関数を$\psi_0$、前に掛かる関数を$g=\varphi_{\sigma_b}$とする）を使う。その展開を、$L_n$自身を$1/n$の項まで展開した式で割ると、$g$の導関数を含む項は打ち消し合う。たとえば$\eta_{ij}=0$、1の割合$1/4$（$\psi_0(b)=\log(1+e^b)-b/4$、$n$は4の倍数）、$\sigma_b=1$では、$n(I_n/L_n-1)$は$5\psi_3^2/(24\psi_2^3)-\psi_4/(8\psi_2^2)=0.361$に近づく（$\psi_k$は$\psi_0$の$k$階導関数の最小点での値。検算では$n=1024$で$0.355$）。
+
+\begin{hanrei}[曲率の下界(H3)だけを外す]\label[hanrei]{cex:04-zero}
+上の例で$n$回の応答がすべて$0$とする（$\eta_{ij}=0$、$\sigma_b=1$）。$\psi_n$は凸で最小点をもち、(H4)も成り立つ。しかし$\hat b_n$は$n$とともに$-\infty$へ動き（$n=4$で$-1.04$、$n=1024$で$-5.27$）、$\psi_n''(\hat b_n)$は$6.2$（$n=1024$）程度にしか増えない。(H3)は成り立たず、$n(I_n/L_n-1)$は$n=4,16,64,256,1024$で$0.04,\ 0.11,\ 0.41,\ 1.7,\ 6.7$と増え続ける（数値確認）。全員が$0$のクラスタは、稀な事象の研究では珍しくない。
+\end{hanrei}
+
+\begin{reidai}[ラプラス近似を手で計算する]\label[reidai]{reidai:04-laplace}
+$n=2$、$y=(1,0)$、$\eta=0$、$\sigma_b=2$の変量切片ロジスティックモデルの、ラプラス近似の尤度を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:04-laplace}
+$\psi(b)=-\{b-2\log(1+e^b)\}+b^2/8+\log(2\sqrt{2\pi})$。$\psi'(b)=2\expit b-1+b/4$は$b=0$で$0$なので$\hat b=0$。$\psi''(0)=2\times\frac14+\frac14=\frac34$。$e^{-\psi(0)}=\frac14\cdot\frac1{2\sqrt{2\pi}}$より
+\[
+L^{\mathrm{Lap}}=\sqrt{\frac{2\pi}{3/4}}\cdot\frac1{8\sqrt{2\pi}}=\frac1{8}\sqrt{\frac43}=\frac1{4\sqrt3}=\mathbf{0.144}.
+\]
+数値積分の値は$0.151$で、相対誤差は約$5\%$である。
+\end{kaitou}
+
+\subsection*{$n$を固定して$K$を増やしても消えない}
+
+\cref{thm:04-laplace}の誤差は1クラスタあたり$O(1/n)$である。$n$を固定すれば誤差は一定の大きさで残り、クラスタ数$K$を増やしても平均されるだけで消えない。最尤推定量の代わりにラプラス近似の尤度を最大化すると、何に収束するかを次の命題が教える。
+
+\begin{meidai}[固定した$n$では一致しない]\label[meidai]{prop:04-fixn}
+切片だけの変量切片ロジスティックモデル（母数$\theta=(\beta_0,\sigma_b)$、真値$\theta_0=(-1,2)$）で、$n=2$、$K\to\infty$とする。$s\in\{0,1,2\}$を1の個数、$p_s$をその真の確率、$\hat p_s$を観測の割合とし、ラプラス近似の対数尤度の平均$Q_K(\theta)=\sum_s\hat p_s\log L^{\mathrm{Lap}}(s;\theta)$を考える。$\hat\theta_K$が$Q_K$の停留点ならば、$\hat\theta_K$は$\theta_0$に確率収束しない。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$\psi''\ge1/\sigma_b^2>0$なので最頻値$\hat b(s,\theta)$は(K4)より$\theta$の$C^1$級の関数で、$\log L^{\mathrm{Lap}}(s;\theta)$も$\theta_0$の近くで$C^1$級である。大数の法則より$\hat p_s\to p_s$（確率収束）なので、$\theta_0$の小さな近傍で$\nabla Q_K$は$\nabla Q(\theta)=\sum_sp_s\nabla\log L^{\mathrm{Lap}}(s;\theta)$に一様に確率収束する。数値計算すると$\nabla Q(\theta_0)\approx(-0.0085,-0.0175)\ne0$である。もし$\hat\theta_K\to\theta_0$（確率収束）なら、$0=\nabla Q_K(\hat\theta_K)\to\nabla Q(\theta_0)\ne0$となり矛盾する。
+\end{proof}
+\noindent 依存：(K2)、(K4)、数値計算した勾配。同じ方法でラプラス近似の対数尤度の極限$Q$を最大化する点を求めると$(\beta_0,\sigma_b)=(-0.935,1.60)$で、真値$(-1,2)$から離れる。正確な尤度なら$Q$にあたる関数は$\theta_0$で最大になる（カルバック・ライブラー情報量の非負性）。
+
+\section{PQL}\label{sec:04-pql}
+
+罰則つき準尤度（PQL）は、ブレスロー・クレイトンが提案した計算法である\cite{breslow1993}。$\sum\log f(y_{ij}\mid b_i)-\sum b_i\transp G^{-1}b_i/2$を$(\beta,b)$について最大化し、$G$は作業上の線形混合モデルで更新する。最大化の1歩は、第3章のヘンダーソンの方程式そのものになる。
+
+\begin{meidai}[PQLの1歩はヘンダーソンの方程式]\label[meidai]{prop:04-pql}
+(H1) $\log f(y\mid\mu)$の$\mu$についての導関数は$(y-\mu)/v(\mu)$で、$v(\mu)=\Var Y>0$（指数型分布族）。(H2) $\mu=h(\eta)$、$\eta=X\beta+Zb$、$h'\ne0$。(H3) $X$は列フルランク、$G$は正定値。$\ell_P=\sum\log f-b\transp G^{-1}b/2$とし、$W=\mathrm{diag}\{h'(\eta)^2/v(\mu)\}$、作業変量$y^*=\eta+(y-\mu)/h'(\eta)$とする（成分ごと）。このとき、現在の値からのフィッシャーのスコア法の1歩（期待情報量を使うニュートン法）の更新値$(\beta',b')$は
+\begin{equation}\label{eq:04-henderson}
+\begin{pmatrix}X\transp WX&X\transp WZ\\ Z\transp WX&Z\transp WZ+G^{-1}\end{pmatrix}\begin{pmatrix}\beta'\\ b'\end{pmatrix}=\begin{pmatrix}X\transp Wy^*\\ Z\transp Wy^*\end{pmatrix}
+\end{equation}
+の解である。これは\cref{thm:03-henderson}で$R=W^{-1}$、$y=y^*$としたものである。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(H1)、(H2) より、$\eta$についてのスコアは$(y-\mu)h'/v=W(y^*-\eta)$である。よって$\ell_P$のスコアは$\bigl(X\transp W(y^*-\eta),\ Z\transp W(y^*-\eta)-G^{-1}b\bigr)$で、期待情報量は\cref{eq:04-henderson}の左の行列$C$になる（$\E\{(Y-\mu)^2\}=v(\mu)$）。スコア法の更新は$C(\theta'-\theta)=$スコアで、$\theta=(\beta,b)$。右辺を$C\theta$に足すと、第1の成分は$X\transp W\{X\beta+Zb+y^*-\eta\}=X\transp Wy^*$、第2の成分は$Z\transp Wy^*+G^{-1}b-G^{-1}b=Z\transp Wy^*$である。(H3) と$h'\ne0$より$W$と$G$は正定値なので、\cref{thm:03-henderson}の条件がそろい、解はただ1つである。
+\end{proof}
+\noindent 依存：\cref{thm:03-henderson}。反復が収束した点はスコアが$0$の点、つまり$\ell_P$の停留点である。反復の収束そのものは、この命題の主張ではない。
+
+ヘンダーソンの方程式を解くことは、作業変量$y^*$が$\Normal(X\beta+Zb,W^{-1})$に従う線形混合モデルを解くことなので、$G$の更新にはそのモデルの最尤法（または制限つき最尤法）が使える。この章の実験では最尤法を使う。\textbf{この作業モデルは実際の分布ではない。}2値の$y^*$は正規にほど遠い。
+
+計算の手順は次の4つを収束するまで繰り返すことである。(1) 現在の$(\beta,b)$から$\eta,\mu$を作る。(2) 重み$W$と作業変量$y^*$を作る。(3) 作業モデルで$G$を更新する。(4) \cref{eq:04-henderson}を解いて$(\beta,b)$を更新する。2値の変量切片で$x_{ij}=x_i$がクラスタ内で一定の場合は、同じクラスタの重みは共通の値$w_i$になる。このとき、大きさ$n$のクラスタ$i$の作業変量の平均$\bar y_i^*$が$\Normal(x_i\transp\beta,\sigma_b^2+v_i)$に従うとして、$\sigma_b^2$を最尤法で更新できる（$v_i=1/(nw_i)$は作業誤差の平均の分散）。重みは反復のたびに変わるので、(3)の尤度の値を反復の間で比べても意味はない。
+
+PQLの$\beta$の式は、ラプラス近似の対数尤度の導関数と少しだけ違う。
+
+\begin{meidai}[PQLが落とす項]\label[meidai]{prop:04-logdet}
+正準リンク（$h'=v$）のGLMMで$G$を固定する。$h_P(\beta,b)=\ell_P$、$\hat b(\beta)$を$h_P$を最大にする$b$、$H(\beta,b)=Z\transp WZ+G^{-1}$とすると、ラプラス近似の対数尤度$\ell_L(\beta)=h_P(\beta,\hat b(\beta))-\tfrac12\log\abs{H(\beta,\hat b(\beta))}+\text{定数}$の導関数は
+\[
+\frac{\dd\ell_L}{\dd\beta}=\frac{\partial h_P}{\partial\beta}\Big|_{b=\hat b}-\frac12\frac{\dd}{\dd\beta}\log\abs{H(\beta,\hat b(\beta))}
+\]
+である。PQLは右辺の第1項だけを$0$とする。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$\log f$は$\eta$について凹なので$h_P$は$b$について狭義凹で、$-\partial^2h_P/\partial b\partial b\transp=H$は正定値である。(K4) より$\hat b(\beta)$は微分可能で、合成関数の微分で現れる$(\partial h_P/\partial b)\,(\dd\hat b/\dd\beta)$は、$\hat b$で$\partial h_P/\partial b=0$なので消える。
+\end{proof}
+\noindent 2値で$n$が小さく$\sigma_b$が大きいと、重み$\pi(1-\pi)$が$b$と$\beta$に強く依存して第2項が無視できず、さらに$G$の更新で$y^*$の非正規性も効く。この場合、PQLの$\beta$と$\sigma_b$は$0$の方向へ偏る傾向がある。これは証明した主張ではない。この偏りの補正を扱う文献\cite{breslowlin1995}があり、下の実験でも確かめる。
+
+\subsection*{数値実験}
+
+$\logit\Prob(Y_{ij}=1\mid b_i,x_i)=\beta_0+\beta_1x_i+b_i$、$b_i\sim\Normal(0,\sigma_b^2)$、$x_i\in\{0,1\}$はクラスタ単位で半々、真値$(\beta_0,\beta_1)=(-1,1)$、$K=500$、反復$500$回、シード$20261401$（\texttt{verify/sim\_ch04.py}）。偏りは、データを作った真の値との差として読む。合否は真の値との差では判定せず、各方法の推定値の平均と、同じ方法の$K\to\infty$の値との差が、$\beta_0,\beta_1$では$3\times$MCSE（モンテカルロ標準誤差）$+0.03$以内、$\sigma_b$では$3\times$MCSE$+0.05$以内かで判定し、全条件で合格した。合否の基準と失敗の条件（発散、分離、非収束）は実行の前に書いた。$\sigma_b$が$0.01$未満（境界）になった反復は失敗にせず、そのまま平均に入れた。$n=2$、$\sigma_b=1$の3つの方法で1件ずつあり、ほかはない。発散と非収束は$0$件だった。\cref{tab:04-sim}の括弧内は平均のモンテカルロ標準誤差である。
+
+\begin{center}\small
+\begin{minipage}{\linewidth}\centering
+\captionof{table}{推定値の平均（括弧内はモンテカルロ標準誤差）。真値は$\beta_1=1$、$\sigma_b$は表の値}\label{tab:04-sim}
+\begin{tabular}{@{}rrcccc@{}}
+\toprule
+$n$ & $\sigma_b$ & 量 & PQL & ラプラス & 15点AGHQ\\
+\midrule
+2 & 1 & $\beta_1$ & 0.846 (0.007) & 0.946 (0.008) & 1.005 (0.008)\\
+  &   & $\sigma_b$ & 0.612 (0.004) & 0.729 (0.007) & 0.992 (0.009)\\
+2 & 2 & $\beta_1$ & 0.643 (0.007) & 0.920 (0.011) & 0.994 (0.011)\\
+  &   & $\sigma_b$ & 1.004 (0.003) & 1.574 (0.010) & 2.005 (0.011)\\
+5 & 1 & $\beta_1$ & 0.877 (0.005) & 0.988 (0.006) & 0.997 (0.006)\\
+  &   & $\sigma_b$ & 0.812 (0.003) & 0.930 (0.003) & 0.994 (0.004)\\
+5 & 2 & $\beta_1$ & 0.759 (0.007) & 1.007 (0.010) & 1.010 (0.010)\\
+  &   & $\sigma_b$ & 1.431 (0.003) & 1.888 (0.005) & 1.999 (0.006)\\
+20 & 1 & $\beta_1$ & 0.941 (0.004) & 0.997 (0.004) & 0.998 (0.004)\\
+  &    & $\sigma_b$ & 0.933 (0.002) & 0.989 (0.002) & 0.998 (0.002)\\
+20 & 2 & $\beta_1$ & 0.870 (0.007) & 0.984 (0.008) & 0.984 (0.008)\\
+  &    & $\sigma_b$ & 1.747 (0.003) & 1.959 (0.004) & 1.986 (0.004)\\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\end{center}
+
+PQLは$\sigma_b$も$\beta_1$も小さく出る。$n=2$、$\sigma_b=2$では$\beta_1$が約$36\%$、$\sigma_b$が半分に縮む。$n$が$20$まで増えると差は小さくなるが、$\sigma_b=2$では残る。ラプラス近似は$n=2$、$\sigma_b=2$で$\sigma_b$が約$2$割小さい。同じ方法を$K\to\infty$で計算した極限も検算スクリプトで求めた。たとえば$n=2$、$\sigma_b=2$の$\beta_1$の極限はPQLが$0.648$、ラプラスが$0.923$で、$K$を増やしても$1$にはならない。この表の15点AGHQの値は真値に近い。これはこの設定での結果で、どんな設定でも15点で足りるという主張ではない。
+
+\section{個体の切片を母数にする}\label{sec:04-incidental}
+
+変量効果の分布を仮定したくないなら、個体ごとの切片$\alpha_i$を固定した母数にすればよいと考えるかもしれない。クラスタの大きさが固定のとき、これは一般には一致しない（一致する場合もある。\cref{enshu:04-C2}）。母数の数がクラスタ数$K$とともに増えるのが原因である（ネイマン・スコットの付随母数問題\cite{neymanscott1948}）。大きさ$2$で全部計算する。
+
+\begin{teiri}[対応のある2値データ]\label[teiri]{thm:04-incid}
+(H1) $Y_{ij}$（$i\le K$、$j=1,2$）は独立で、$\logit\Prob(Y_{ij}=1)=\alpha_i+\beta x_j$、$x_1=0$、$x_2=1$。(H2) ある定数$M$があって全ての$i$で$\lvert\alpha_i\rvert\le M$。$n_{01}$を$(Y_{i1},Y_{i2})=(0,1)$の組の数、$n_{10}$を$(1,0)$の組の数とする。このとき$K\to\infty$で、次の2つが成り立つ。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item 各$\alpha_i$について上限をとった尤度（$\alpha_i\to\pm\infty$の極限も許す）を最大にする$\beta$は、$n_{01},n_{10}>0$のときただ1つで、$\hat\beta=2\log(n_{01}/n_{10})$である。$n_{01},n_{10}>0$の確率は$1$に近づき、$\hat\beta\to2\beta$（確率収束）。
+\item 和$Y_{i1}+Y_{i2}$で条件づけた尤度の最大点は$\hat\beta_c=\log(n_{01}/n_{10})$で、$\hat\beta_c\to\beta$（確率収束）。
+\end{enumerate}
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+確率モデルは (H1) のベルヌーイ分布の積で、尤度は$\prod_i\prod_j\pi_{ij}^{y_{ij}}(1-\pi_{ij})^{1-y_{ij}}$、$\pi_{ij}=\expit(\alpha_i+\beta x_j)$。組$i$の対数尤度は$\alpha_is_i+\beta y_{i2}-\log(1+e^{\alpha_i})-\log(1+e^{\alpha_i+\beta})$（$s_i=y_{i1}+y_{i2}$）である。同時の尤度の上限は、各$i$で$\alpha_i$について先に上限をとり、残った$\beta$の関数の上限をとれば得られる。この関数を$\beta$の\textbf{プロファイル尤度}という（PR9 定義8.17）。
+
+$s_i=0$では$\alpha_i\to-\infty$、$s_i=2$では$\alpha_i\to\infty$で尤度が$1$に近づくが、有限の$\alpha_i$では$1$にならない（上限は$1$で、$\beta$によらない）。よってこれらの組は$\beta$の推定に寄与しない。このような組が1つでもあると、同時の尤度を最大にする有限の$\alpha_i$はないので、(a)は上限の形で述べた。$s_i=1$の組では$\alpha_i$についての導関数は$1-\pi_{i1}-\pi_{i2}$、2階微分は負なので最大点は一意で、$\pi_{i1}+\pi_{i2}=1$をみたす$\alpha_i=-\beta/2$である。このとき$(0,1)$の組の確率は$\expit(\beta/2)^2$、$(1,0)$の組の確率は$\expit(-\beta/2)^2$になる。プロファイル対数尤度は
+\[
+\ell_p(\beta)=2n_{01}\log\expit(\beta/2)+2n_{10}\log\expit(-\beta/2)
+\]
+で、導関数は$n_{01}-(n_{01}+n_{10})\expit(\beta/2)$、2階微分は$-(n_{01}+n_{10})\expit(\beta/2)\expit(-\beta/2)/2<0$。$n_{01},n_{10}>0$なら最大点は$\expit(\beta/2)=n_{01}/(n_{01}+n_{10})$、すなわち$\hat\beta=2\log(n_{01}/n_{10})$である。
+
+(b) $s_i=1$のとき、$\Prob(Y_{i2}=1\mid s_i=1)=\frac{e^{\alpha_i+\beta}}{e^{\alpha_i+\beta}+e^{\alpha_i}}=\expit\beta$で、$\alpha_i$が消える。条件つき尤度$\expit(\beta)^{n_{01}}\expit(-\beta)^{n_{10}}$の最大点は$\hat\beta_c=\log(n_{01}/n_{10})$である。
+
+\textbf{収束}。$p_i=\Prob(Y_{i1}=1,Y_{i2}=0)$とおくと$\Prob(0,1)=e^\beta p_i$である（どの$\alpha_i$でも比は$e^\beta$）。(H2) より$p_i$は正の定数$c_0$以上である。$n_{10}/K-\frac1K\sum p_i$は独立な有界変数の平均なので、分散が$1/K$以下で、チェビシェフの不等式から$0$に確率収束する。$n_{01}$も同様に$\frac1K\sum e^\beta p_i$に近づく。$\frac1K\sum p_i\ge c_0>0$だから、$n_{01}/n_{10}\to e^\beta$（確率収束）で、$n_{01},n_{10}>0$の確率は$1$に近づく。連続写像定理より$\hat\beta\to2\beta$、$\hat\beta_c\to\beta$。
+\end{proof}
+\noindent 依存：(K2)。使われる場所：\cref{sec:04-compare}。$\hat\beta$はオッズ比$n_{01}/n_{10}$の2乗を推定する。$n_{01}/n_{10}$はマクネマー検定の条件つきオッズ比（既存参考書「2値データと分割表」の章）である。
+
+\begin{hanrei}[有界性(H2)だけを外す]\label[hanrei]{cex:04-alpha}
+$\alpha_i=i$とする。(H1)は成り立つ。$p_i\le\Prob(Y_{i2}=0)=1/(1+e^{i+\beta})$は和が有限なので、ボレル・カンテリの補題より$(1,0)$の組は確率$1$で有限個しか現れない。$(0,1)$の組も同じである。$(1,0)$の組も$(0,1)$の組も$1$つも現れない確率は正で、そのとき$\hat\beta$は定まらない。$K$を増やしても$n_{01},n_{10}$は増えず、有限の確率変数にとどまるので、$\hat\beta$も$\hat\beta_c$も$2\beta$や$\beta$に収束しない。列$\alpha_i$への条件がないと、(a)(b)は成り立たない。
+\end{hanrei}
+
+\begin{reidai}[2つの推定を比べる]\label[reidai]{reidai:04-pairs}
+同じ患者の治療前後で、（治療前の結果, 治療後の結果）が$(0,1)$の組が$30$、$(1,0)$の組が$12$だった。条件つき最尤法のオッズ比と、個体の切片を母数にした最尤法のオッズ比を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:04-pairs}
+条件つきは$30/12=\mathbf{2.5}$。個体の切片を母数にすると$\hat\beta=2\log2.5$なので、オッズ比は$2.5^2=\mathbf{6.25}$になる。同じ組の数から、後者は前者の2乗を返す。
+\end{kaitou}
+
+条件つき尤度は大きさ$n$でも作れる。
+
+\begin{meidai}[和を与えると個体の切片が消える]\label[meidai]{prop:04-cml}
+(H1) $b$（任意の確率変数、または定数）と$x_1,\dots,x_n$を与えると、$Y_1,\dots,Y_n$は独立で$\logit\Prob(Y_j=1\mid b,x)=b+x_j\transp\beta$。このとき$s\in\{0,\dots,n\}$と、和が$s$の$0,1$の列$y$について
+\[
+\Prob\Bigl(Y=y\,\Big|\,\sum_jY_j=s,b,x\Bigr)=\frac{\exp(\sum_jy_jx_j\transp\beta)}{\sum_{y':\sum y'_j=s}\exp(\sum_jy'_jx_j\transp\beta)}
+\]
+で、右辺は$b$を含まない。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(H1) より$\Prob(Y=y\mid b,x)=\prod_j\frac{e^{y_j(b+x_j\transp\beta)}}{1+e^{b+x_j\transp\beta}}=\frac{e^{bs+\sum y_jx_j\transp\beta}}{\prod_j(1+e^{b+x_j\transp\beta})}$。和が$s$の全ての列について足したもので割ると、$e^{bs}$と分母の積が約分される。
+\end{proof}
+\noindent $b$の分布についても、$b$と$x$の関係についても何も仮定していない。右辺は$b$によらないので、$b$を与える条件を外しても同じ値である。したがって変量効果が説明変数と相関していても使える（第3章の\cref{prop:03-mundlak}の線形モデルでのクラスタ内の推定量と同じ考え方である）。ただしクラスタ内で変わらない共変量の係数は、分子と分母から約分されるので推定できない。和が$0$か$n$のクラスタは右辺が$1$で、情報をもたない。
+
+\section{変量効果の分布の誤特定}\label{sec:04-misspec}
+
+変量効果の分布は観測できない。正規と仮定して当てはめた結果は、仮定が違うとどうなるか。2つの種類を分ける。\textbf{形}（正規でない）の違いと、\textbf{説明変数との関係}の違いである。第3章の\cref{prop:03-mundlak}は、後者のうち変量切片の\textbf{平均}がクラスタの平均$\bar x_i$と相関する場合である。ここではもう1つ、平均は$0$のまま\textbf{分散}が説明変数に依存する場合を見る\cite{heagerty2001}。
+
+\begin{meidai}[分散が説明変数に依存するとき]\label[meidai]{prop:04-het}
+(H1) $b\mid x\sim\Normal(0,\sigma_x^2)$。(H2) $\Prob(Y=1\mid b,x)=\Phi(\beta_0+\beta_1x+b)$。このとき$\Prob(Y=1\mid x)=\Phi\bigl((\beta_0+\beta_1x)/\sqrt{1+\sigma_x^2}\bigr)$。$x\in\{0,1\}$で$\beta_1=0$、$\beta_0\ne0$、$\sigma_0\ne\sigma_1$なら、条件つきの効果が$0$でも周辺の確率は$x$で違う。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$x$を固定すれば$b\sim\Normal(0,\sigma_x^2)$なので、\cref{thm:04-exact}(a)の証明がそのまま使える。$\beta_0\ne0$なら$\beta_0/\sqrt{1+\sigma_x^2}$は$\sigma_x$の値ごとに違う。
+\end{proof}
+\noindent 依存：\cref{thm:04-exact}。共通の$\sigma_b$を仮定して当てはめると、この違いを$\beta_1$の値で説明しようとする。\textbf{条件つきの効果があると読み違える。}これが別のリンクでも起こることは、次の数値の例で確かめる。
+
+以下は、ロジットのモデル$\logit\Prob(Y=1\mid b,x)=\beta_0+\beta_1x+b$で計算する（\cref{prop:04-het}のプロビットとは別である）。次の数値は、真の分布のもとでのパターンの確率を計算し、それに正規の変量切片モデルを当てはめた$K\to\infty$の極限（擬似真値）である。乱数は使わない。$n=5$（クラスタ単位の$x$）と$n=4$（クラスタ内で$x=(0,0,1,1)$）、真値$\beta_0=-1$、$\beta_1=1$、$b$の標準偏差$2$（平均$0$）。当てはめるモデルは正しい条件つきの式と正規の$b$である。
+
+\begin{center}\small
+\begin{minipage}{\linewidth}\centering
+\captionof{table}{ロジットのモデルで誤特定した正規の当てはめの極限$(\beta_0,\beta_1,\sigma_b)$。真値は$(-1,1,2)$}\label{tab:04-mis}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+真の$b$の分布 & $x$がクラスタ単位、$n=5$ & $x$がクラスタ内、$n=4$\\
+\midrule
+正規（確認用） & $(-1,1,2)$ & $(-1,1,2)$\\
+2点（$\pm2$を半々） & $(-1.07,1.07,2.91)$ & $(-1.03,0.99,3.00)$\\
+ずらした指数分布（$2(E-1)$） & $(-1.31,1.01,1.86)$ & $(-1.31,0.99,1.87)$\\
+分散が$x$に依存（$\sigma=1,3$） & $(-1.23,1.23,1.88)$ & ---\\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\end{center}
+
+この設定では、形の違いは$\beta_1$（傾き）にはあまり効かず、切片と$\sigma_b$に強く出た。分散が$x$に依存する場合は$\beta_1$が$1.23$になった。同じ依存で$\beta_1$の真値を$0$にすると、極限は$0.45$で、ないはずの効果が出る。「形の誤りは傾きにあまり影響しない」という話は文献にもある\cite{neuhaus1992,mcculloch2011}が、この表は特定の設定の計算で、一般の保証ではない。$\beta_1$が$b$の分布の影響を受ける設定がないとは言えない。クラスタ内で変わる$x$の係数だけが目的なら、分布を仮定しない条件つき尤度（\cref{sec:04-incidental}）と比べるのが点検になる。
+
+\section{GEEとGLMMの使い分け}\label{sec:04-compare}
+
+GEEは周辺平均だけをモデル化し、GLMMは個体のばらつきまで分布で表す。\cref{reidai:04-two}の$4$と$2.58$のうちどちらが必要かを、まず決める。
+
+\begin{center}\small
+\begin{minipage}{\linewidth}\centering
+\captionof{table}{GEEとGLMMの比較}\label{tab:04-compare}
+\begin{tabular}{@{}L{18mm}L{62mm}L{62mm}@{}}
+\toprule
+ & GEE（第2章） & GLMM（最尤法）\\
+\midrule
+対象とする効果 & 周辺の効果（集団の平均） & 条件つきの効果（同じ個体で変えたとき）。周辺へは積分で戻せる\\
+欠測の仮定 & 完全データの平均が正しく、観測指示が共変量を与えて応答と独立なら一致（\cref{kei:02-missing}） & 尤度全体が正しく、MAR（missing at random）と母数の直積があれば無視できる（\cref{thm:05-ignor}）\\
+クラスタの大きさ & $n$は有界のまま$K\to\infty$（第2章の定理） & 正確な尤度ならよい。近似の尤度は$n$が小さいと偏りうる\\
+計算 & 反復で解く。積分はない & 次元$q$の積分。求積は$q$が大きいと節点が$Q^q$で増える\\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\end{center}
+
+欠測の行は注意が要る。\cref{thm:05-ignor}の「MAR」は、欠け方が$y$の観測された部分だけで決まるという条件で、$b_i$は現れない。欠け方$R$が、$b_i$を与えると$y$と独立で、観測されない$b_i$に依存するとする（たとえば悪化しやすい人ほど来なくなる）。このとき$h(r\mid y)=\E[h(r\mid b)\mid y]$（共変量は固定する）は一般に欠けた値にも依存し、MARではなくなる。変量効果を入れただけでは、この欠測は無視できない。GEEも\cref{cex:02-mar}のように、観測した応答に依存する脱落では偏る。
+
+\section{非線形混合効果モデル}\label{sec:04-nlme}
+
+薬の血中濃度のように、平均が母数の非線形な関数になる場合を考える。
+\begin{equation}\label{eq:04-nlme}
+Y_{ij}=f(t_{ij},\phi_i)+\varepsilon_{ij},\quad\phi_i=A_i\beta+b_i,\quad b_i\sim\Normal(0,G),\quad\varepsilon_{ij}\sim\Normal(0,\sigma^2),
+\end{equation}
+$b_i$と$\varepsilon_{ij}$は独立である\cite{lindstrom1990}。たとえば、静脈内投与の1コンパートメントモデルは$f=(D/V)\exp(-kt)$（$D$は投与量、$V$は分布容積、$k$は消失の速さ。値は説明用の値を使うことが多い）で、個体ごとに$\log V,\log k$を変量にする。$f$は常微分方程式の解でもよい。周辺尤度は\cref{eq:04-lik}と同じ形の積分である。使われる近似が何を捨てるかを順に見る。
+
+\subsection*{1次展開（FO法）は周辺平均を取り違える}
+
+FO法は$b_i=0$のまわりで$f$を1次まで展開する：$Y_i\approx f(A_i\beta)+J_i(0)b_i+\varepsilon_i$。するとモデルの周辺平均は$f(A_i\beta)$である。しかし非線形な$f$では、$\E f(A_i\beta+b_i)\ne f(A_i\beta)$である。
+
+\begin{meidai}[指数関数のFO法]\label[meidai]{prop:04-fo}
+(H1) $Y_{ij}=e^{\phi_i}+\varepsilon_{ij}$、$\phi_i\sim\Normal(\beta_0,\sigma_b^2)$。(H2) クラスタは独立同分布、大きさ$n$は固定。FO法の平均$e^{\beta}$と固定した作業共分散$V$（$\mathbf1\transp V^{-1}\mathbf1>0$で、成分がすべて同じ形の複合対称）を使う一般化最小二乗の推定は、$K\to\infty$で$\beta_0+\sigma_b^2/2$に確率収束する。\ \Shoumei
+\end{meidai}
+\begin{proof}
+複合対称の$V$では$V^{-1}\mathbf1$は$\mathbf1$の定数倍なので、推定方程式$\sum_i\mathbf1\transp V^{-1}(y_i-e^\beta\mathbf1)=0$は$e^{\hat\beta}=\frac1K\sum_i\bar y_i$と解ける。(H1) と (K3) より$\E\bar Y_i=\E e^{\phi_i}=e^{\beta_0+\sigma_b^2/2}$で、大数の法則と連続写像定理より$\hat\beta\to\beta_0+\sigma_b^2/2$である。$\bar y_i$の平均が正でないと$\hat\beta$は定義されないが、その確率は$0$に近づく。
+\end{proof}
+\noindent 依存：(K2)、(K3)。$\sigma_b\ne0$なら真値$\beta_0$と違う。$n$を増やしても$\E\bar Y_i$は変わらない。FO法の最尤法は分散が$\beta$に依存するため極限の式は違うが、たとえば$\beta_0=1$、$\sigma_b=0.5$、$\sigma=1$、$n=5$（分散は既知）では$\beta$の極限は$1.146$で、真値$1$にも$1.125$にもならない（数値計算）。分散成分が$0$でない限り、FO法は$n$や$K$を増やしても一般に一致しない。
+
+\subsection*{個体ごとの最頻値の近似（FOCE法）}
+
+FOCE法（条件つき1次推定法）は、$0$ではなく個体ごとの最頻値$\hat b_i$のまわりで展開する。ラプラス近似との関係は次のとおりで、違いは曲率の行列だけである。
+
+\begin{teiri}[FOCE法とラプラス近似]\label[teiri]{thm:04-foce}
+(H1) $f:\R^q\to\R^n$は$C^2$級（$\phi=\beta+b$の関数）、$\sigma^2>0$、$G$は正定値で、$\sigma,G$は$\phi$によらない。(H2) $\hat b$は$\psi(b)=\lvert y-f(\beta+b)\rvert^2/(2\sigma^2)+b\transp G^{-1}b/2$の停留点で、$H=\nabla^2\psi(\hat b)$が正定値。$J$を$\hat b$での$f$のヤコビ行列、$r=y-f(\beta+\hat b)$とする。$\hat b$のまわりの1次展開で作る周辺の正規密度を$L^{\mathrm{FOCE}}$とし、ラプラス近似を$L^{\mathrm{Lap}}$とする。$H_{\mathrm{GN}}=J\transp J/\sigma^2+G^{-1}$とおくと
+\[
+L^{\mathrm{FOCE}}=L^{\mathrm{Lap}}\sqrt{\abs H/\abs{H_{\mathrm{GN}}}},\qquad H=H_{\mathrm{GN}}-\sigma^{-2}\sum_{m=1}^nr_m\nabla^2f_m.
+\]
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+展開$y\approx f(\beta+\hat b)+J(b-\hat b)+\varepsilon$で$b$を積分すると、$e=y-f(\beta+\hat b)+J\hat b=r+J\hat b$は$\Normal(0,V)$、$V=JGJ\transp+\sigma^2I_n$である。まず2次形式について、$e\transp V^{-1}e=\min_b\{\lvert e-Jb\rvert^2/\sigma^2+b\transp G^{-1}b\}$である（正規の線形モデルの同時密度を$b$で最小化した値が周辺の2次形式になる）。最小点は$-J\transp(e-Jb)/\sigma^2+G^{-1}b=0$の解である。停留点の条件$\nabla\psi(\hat b)=-J\transp r/\sigma^2+G^{-1}\hat b=0$と$e-J\hat b=r$より$\hat b$がこの解で、値は$\lvert r\rvert^2/\sigma^2+\hat b\transp G^{-1}\hat b=2\psi(\hat b)$。次に行列式は (K3) より$\abs V=\sigma^{2n}\abs{I_q+GJ\transp J/\sigma^2}=\sigma^{2n}\abs G\,\abs{H_{\mathrm{GN}}}$。したがって
+\[
+L^{\mathrm{FOCE}}=(2\pi\sigma^2)^{-n/2}\abs G^{-1/2}\abs{H_{\mathrm{GN}}}^{-1/2}e^{-\psi(\hat b)}.
+\]
+一方、同時密度は$(2\pi\sigma^2)^{-n/2}(2\pi)^{-q/2}\abs G^{-1/2}e^{-\psi(b)}$で、ラプラス近似は最頻値の値に$(2\pi)^{q/2}\abs H^{-1/2}$を掛けるから、$L^{\mathrm{Lap}}=(2\pi\sigma^2)^{-n/2}\abs G^{-1/2}\abs H^{-1/2}e^{-\psi(\hat b)}$。比をとれば主張を得る。$H$の式は$\psi$を2回微分して得る。
+\end{proof}
+\noindent 依存：(K3)。2つが一致するのは$\abs H=\abs{H_{\mathrm{GN}}}$のときで、$f$が$\phi$の1次式（このとき近似も正確）か、$\sum_mr_m\nabla^2f_m=0$なら一致する。残差が小さければ2つは近い。$\sigma$が$\phi$に依存するモデルは(H1)の外で、展開の作り方がいくつもある。どちらの近似も、個体内の情報が多く（$n$が大きく$J\transp J/n$が正定値に保たれる）谷が鋭いほど、精度が上がると期待できる。\cref{thm:04-laplace}は1次元のラプラス近似についての定理で、多次元の場合とFOCE法についてはここでは証明しない。反復計算としてのFOCE法が収束する条件も、この冊では確かめていない。
+
+\subsection*{1人のデータで3つの近似を比べる}
+
+説明用の値で、$f(t)=e^{\phi_1}\exp(-e^{\phi_2}t)$（$\phi_1$は対数の初期値、$\phi_2$は対数の消失速度）、$t=0.5,1,2,4$、$\beta=(1,-0.5)$、$G=\begin{pmatrix}0.2&0.05\\0.05&0.1\end{pmatrix}$、$\sigma=0.3$、観測$y=(2.2,1.4,0.9,0.1)$とする。この人の周辺尤度は2次元の積分なので、数値積分で正確に求められる。最頻値は$\hat b=(0.073,0.062)$で、近似値を正確な値で割ると、ラプラス近似$0.981$、FOCE法$0.985$、FO法$1.046$になる。FOCE法とラプラス近似の比は$\sqrt{\abs H/\abs{H_{\mathrm{GN}}}}=\sqrt{1706/1692}=1.004$で、\cref{thm:04-foce}のとおりである。この例はうまくいく場合で、測定が少ない、個体差が大きい、$f$の曲がりが強いと、差は大きくなりうる。
+
+\subsection*{確率近似EM（SAEM）}
+
+EM法のE段は、欠けた量（ここでは$\phi_i$）の条件つき期待値$Q_k(\theta)=\E[\log p(y,\phi;\theta)\mid y,\theta_{k-1}]$を計算する。非線形モデルではこの期待値が書けない。SAEMは、条件つき分布から$\phi^{(k)}$を抽出して（直接抽出できなければ、条件つき分布を保つマルコフ連鎖で抽出して）、
+\[
+Q_k(\theta)=Q_{k-1}(\theta)+\gamma_k\{\log p(y,\phi^{(k)};\theta)-Q_{k-1}(\theta)\}
+\]
+と確率近似で置き換え、M段で$Q_k$を最大化する\cite{delyon1999,kuhn2004}。$\gamma_k=1$は前の値を忘れるだけで、後半では$\gamma_k$を小さくして平均する。原論文\cite{delyon1999}は、要旨で、実用上の多くの場合に当てはまる条件の下でSAEMの収束を示したと述べている。条件の内容はこの冊では確かめていないので、書かない。実際の計算では、母数の値を反復の番号に対して描き、$\gamma_k$を小さくしていく間に落ち着くかを見る。さらに、初期値と乱数の種を変えて実行し、同じ値に着くかを比べる。どちらも点検であって、収束の証明ではない。
+
+\begin{rei}[抽出を平均しないと収束しない]\label[rei]{ex:04-saem}
+$y_i=\phi_i+e_i$、$\phi_i\sim\Normal(\mu,g)$、$e_i\sim\Normal(0,s^2)$（$g,s^2$は既知、$i\le K$）で$\mu$を推定する。最尤推定値は$\bar y$である。E段の抽出は$\phi_i^{(k)}\sim\Normal(\lambda y_i+(1-\lambda)\mu_{k-1},\lambda s^2)$、$\lambda=g/(g+s^2)$（条件つき分布）で、M段は$\mu_k=S_k$、$S_k=S_{k-1}+\gamma_k(\bar\phi^{(k)}-S_{k-1})$。$\gamma_k=1$のままだと
+\[
+\mu_k-\bar y=(1-\lambda)(\mu_{k-1}-\bar y)+u_k,\qquad u_k\sim\Normal(0,\lambda s^2/K)\ \text{i.i.d.}
+\]
+である。$\mu_k$が有限の値に収束すれば、この式から$u_k$も収束する。しかし、同じ正規分布に従う独立な$u_k$は、どの$c>0$についても$u_k>c$と$u_k<-c$がそれぞれ確率$1$で無限回起こるので（ボレル・カンテリの第2補題）、収束しない。$\mu_k$は$\bar y$のまわりを揺れ続け、定常な分散は$(\lambda s^2/K)/\{1-(1-\lambda)^2\}=s^2/\{K(2-\lambda)\}$である。$\gamma_k$を小さくしていくのは、この揺れを消すためである。
+\end{rei}
+
+\subsection*{個体内で識別できない母数は混合効果でも決まらない}
+
+$f$の構造的な識別可能性は、PR9 第8章（定義8.1、補題8.2）とMB6 第2章（出力が決まる母数の組。命題2.13の尺度の交絡、定理2.20）が正本である。個体ごとに決まらない組合せは、混合効果モデルにしても自動的には決まらない。経口投与で吸収が瞬間的とみなせると$f=(F\,D/V)e^{-kt}$で、吸収される割合$F$と分布容積$V$は$F/V$の形でしか現れない。もっと簡単な形で示す。
+
+\begin{meidai}[積だけに依存する場合]\label[meidai]{prop:04-product}
+(H1) $Y_{ij}=\phi_{1i}\phi_{2i}g_j+\varepsilon_{ij}$、$\varepsilon_{ij}\sim\Normal(0,\sigma^2)$、$\phi_{ki}=e^{\eta_{ki}}$、$(\eta_{1i},\eta_{2i})\sim\Normal(\beta,G)$で独立。(H2) $j=1,\dots,n$（$n\ge2$）で、少なくとも2つの$j$で$g_j\ne0$。このとき$Y_i$の分布は$(\beta,G,\sigma^2)$を通して$m=\beta_1+\beta_2$、$v=\mathbf1\transp G\mathbf1$、$\sigma^2$だけに依存する。逆に$m,v,\sigma^2$は$Y_i$の分布から決まる。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$P=\phi_1\phi_2=e^{\eta_1+\eta_2}$で、$\eta_1+\eta_2\sim\Normal(m,v)$である。$Y$は$P$と$\varepsilon$だけから作られるので、分布は$(m,v,\sigma^2)$で決まる。逆に$g_1,g_2\ne0$の2つの測定について、$\E Y_1=g_1\E P$、$\Cov(Y_1,Y_2)=g_1g_2\Var P$から$\E P$と$\Var P$が決まる。$P$は対数正規なので$v=\log(1+\Var P/(\E P)^2)$、$m=\log\E P-v/2$。$\sigma^2=\Var Y_1-g_1^2\Var P$である。
+\end{proof}
+\noindent $\beta$を$(a,-a)$だけずらしても分布は変わらないので、$\beta_1,\beta_2$は識別されない。$G$の成分も和$v$しか決まらない。一方、$\beta_2=0$と$G_{22},G_{12}$が既知という制約を置けば、残りの$\beta_1,G_{11}$は$m,v$から決まる。平均と共分散に制約を置くと識別できる場合があるのはこのためである。ソフトウェアが数値を返しても、その値が制約や事前の設定から来ていないかを確かめる必要がある。
+
+\section{使えない場面}\label{sec:04-limits}
+
+\begin{itemize}
+\item \textbf{クラスタが小さいのに近似の尤度を使う。}2値で$n$が小さく$\sigma_b$が大きいと、PQLもラプラス近似も偏りうる（\cref{prop:04-fixn}と\cref{tab:04-sim}）。$K$を増やしても直らない。
+\item \textbf{全員$0$（または全員$1$）のクラスタが多い。}最頻値が遠くに動き、ラプラス近似の誤差が$1/n$の速さで減らないことがある（\cref{cex:04-zero}）。
+\item \textbf{変量効果が説明変数と相関する、または分散が説明変数に依存する。}周辺の効果の向きや大きさが読み違えられる（\cref{cex:04-indep,prop:04-het}）。
+\item \textbf{条件つき効果を1回の測定から求める。}周辺の確率が群で違うとき、効果の大きさは識別されない（\cref{prop:04-n1}とその下の説明）。
+\item \textbf{個体の切片を母数にして、小さいクラスタを2値で解析する。}大きさ2で切片が有界なら$\hat\beta\to2\beta$（\cref{thm:04-incid}）。
+\item \textbf{脱落が個体の変量効果に依存する。}一般にMARにならず、尤度法でも欠け方を無視できない（\cref{sec:04-compare}）。
+\end{itemize}
+
+\begin{center}\small
+\begin{minipage}{\linewidth}\centering
+\captionof{table}{識別の仮定（データから確かめられないもの、または確かめるのが難しいもの）}\label{tab:04-ident}
+\begin{tabular}{L{66mm}L{76mm}}
+\toprule
+仮定 & データとの関係\\
+\midrule
+$b$が説明変数と独立（分散も含めて） & 平均の依存は一部調べられる（クラスタの平均を入れる）。一般には確かめきれない\\
+$b$の分布の形（正規） & 2値では情報が少ない。感度を調べる\\
+欠測がMAR（$b$を通した依存がない） & 観測分布だけからは確かめられない（第6章）\\
+個体内で決まらない母数への制約 & 観測分布に現れない（\cref{prop:04-product}）\\
+\bottomrule
+\end{tabular}
+\end{minipage}
+
+\medskip
+\begin{minipage}{\linewidth}\centering
+\captionof{table}{推定の仮定（モデルと正則条件）}\label{tab:04-est}
+\begin{tabular}{L{66mm}L{76mm}}
+\toprule
+仮定 & どこで使うか\\
+\midrule
+条件つきの平均の式と分布が正しい & 最尤法の一致性\\
+クラスタが独立で$K\to\infty$ & 標準誤差と一致性\\
+$n\to\infty$（1クラスタの大きさ）、曲率が$n$に比例 & ラプラス近似の誤差$O(1/n)$（\cref{thm:04-laplace}）\\
+正確な積分（十分な節点の求積） & 固定した$n$での一致性（\cref{prop:04-fixn}）\\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\end{center}
+
+\needspace{14\baselineskip}
+\begin{summarybox}
+\begin{itemize}
+\item 正規の変量切片が説明変数と独立なら、プロビットは$1/\sqrt{1+\sigma_b^2}$倍に縮み、対数は切片だけがずれる。ロジットの周辺はロジスティックでなく、近似\cref{eq:04-approx}の誤差は$\eta$で変わる。
+\item 応答関数が$C^1$級で導関数が正で有界、$I(p)=h'(g(p))$が狭義凹で、定数でない$b$が説明変数と独立で、周辺平均が有限なら、周辺の差は条件つきの差より小さく、向きは同じ（$h$は開区間$J$への全射）。
+\item 1点の適応求積はラプラス近似に等しい。ラプラス近似の相対誤差は、凸性、曲率が$n$に比例して大きくなること、4次までの導関数が$n$の定数倍以下であることの下で$O(1/n)$である。$n$を固定して$K$を増やすだけでは減らず、2値の例では推定量が真値に収束しない。
+\item PQLの1歩は作業変量の線形混合モデルのヘンダーソンの方程式である。
+\item 大きさ2の対応のある2値データ（ロジット）で個体の切片を母数にすると$2\beta$に、和で条件づけると$\beta$に収束する（切片が有界な場合）。
+\item FO法は周辺平均を取り違える。FOCE法とラプラス近似の違いは曲率の行列だけ。個体内で決まらない母数は、混合効果でも自動的には決まらない。
+\end{itemize}
+\end{summarybox}
+
+\section{演習}\label{sec:04-ex}
+
+\begin{enshu}\label[enshu]{enshu:04-A1}\Nan{A}（目安10分。道具：\cref{reidai:04-two}の計算）\quad
+型が半々の2種類の患者がいる。薬を使わない改善のオッズは型1で$1/3$、型2で$3$、薬は両方の型でオッズを$3$倍にする。集団全体のオッズ比を求め、$3$と比べよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:04-A2}\Nan{A}（目安10分。道具：\cref{thm:04-exact}）\quad
+件数の応答で$\log\E[Y\mid b,x]=0.5+0.3x+b_0+b_1x$、$(b_0,b_1)$は平均$0$、分散$0.2,0.1$、共分散$-0.05$の2変量正規分布で、$x$と独立とする。周辺の$\log\E[Y\mid x]$を$x$の式で表し、$x$が$0$から$1$、$1$から$2$に変わるときの周辺の対数比を求めよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:04-A3}\Nan{A}（目安10分。道具：\cref{thm:04-incid}）\quad
+対応のある2値データで、（前の回の結果, 後の回の結果）が$(1,1)$の組が$20$、$(1,0)$の組が$12$、$(0,1)$の組が$30$、$(0,0)$の組が$38$だった。条件つき最尤法と、個体の切片を母数にした最尤法の、後の回と前の回のオッズ比を求めよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:04-B1}\Nan{B}（目安15分。道具：\cref{thm:04-exact}）\quad
+$\Prob(Y=1\mid b,x)=\Phi(-1+1.2x+b)$、$b\sim\Normal(0,3)$は$x$と独立とする。$x=0,1$の周辺の確率と、$b=0$の個体の確率を、付表を使って求めよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:04-B2}\Nan{B}（目安25分。道具：ラプラス近似の定義）\quad
+件数の応答で、$Y_j\mid b$は独立に平均$e^{\beta+b}$のポアソン分布、$b\sim\Normal(0,\sigma_b^2)$、$j=1,\dots,n$とする。(1) 最頻値$\hat b$の方程式と曲率を書け。(2) $\beta=0$、$n=4$、$\sum y_j=4$、$\sigma_b^2=2$のとき、$L^{\mathrm{Lap}}/\prod_jf(y_j\mid b=0)$を求めよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:04-B3}\Nan{B}（目安25分。道具：\cref{prop:04-pql}）\quad
+切片だけの変量切片ロジスティックモデルで$\sigma_b^2=1$を固定する。$2$つのクラスタ（大きさ$4$）で、1の個数は$4$と$2$だった。初期値$\beta=0$、$b=0$から、PQLの1歩の$\beta'$と$b'$をヘンダーソンの方程式で求めよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:04-B4}\Nan{B}（目安20分。道具：\cref{thm:04-foce}）\quad
+$y=e^{b}+\varepsilon$、$\varepsilon\sim\Normal(0,1)$、$b\sim\Normal(0,1)$で、観測が$y=2+\tfrac12\log2$とする。$b$の最頻値が$\hat b=\log2$であることを確かめ、$H$、$H_{\mathrm{GN}}$、$L^{\mathrm{FOCE}}/L^{\mathrm{Lap}}$を求めよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:04-B5}\Nan{B}（目安20分。道具：\cref{thm:04-atten,thm:04-logit}）\quad
+変量切片$b$は定数でなく、説明変数と独立とする。$\eta$は線形予測子の固定効果の部分である。
+(1) 補対数対数リンク、すなわち$\Prob(Y=1\mid b,\eta)=1-\exp(-e^{\eta+b})$を考える。$\eta_1\ne\eta_0$のとき、周辺の確率を同じリンクで変換した値の差は、絶対値が$\lvert\eta_1-\eta_0\rvert$より小さく、符号が$\eta_1-\eta_0$と同じであることを示せ。
+(2) ロジットリンク$\logit\Prob(Y=1\mid b,x)=\eta_0+\beta x+b$、$b\sim\Normal(0,\sigma_b^2)$、$\sigma_b>0$、$\beta\ne0$、$x\in\{0,1\}$を考える。周辺の対数オッズ比の、$\eta_0\to-\infty$と$\eta_0\to\infty$の極限を求めよ。有限の$\eta_0$での絶対値は、その極限の絶対値と比べて大きいか小さいか。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:04-C1}\Nan{C}（目安50分。道具：\cref{prop:04-het}）\quad
+$x\in\{0,1\}$、$\Prob(Y=1\mid b,x)=\Phi(\beta_0+\beta_1x+b)$、$b\mid x\sim\Normal(0,\sigma_x^2)$とする。(1) 周辺の確率を導け。(2) $\beta_1=0$のとき、周辺の確率が$x$で等しくなる条件を述べよ。(3) $\beta_0=-1$、$\beta_1=0$、$\sigma_0=1$、$\sigma_1=3$で、$\Prob(Y=1\mid x)$を付表で求め、オッズ比を計算せよ。この値を条件つきの効果と呼べない理由を述べよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:04-C2}\Nan{C}（目安60分。道具：\cref{thm:04-incid}の方法）\quad
+$Y_{ij}$（$i\le K$、$j=1,2$）は独立に平均$e^{\alpha_i+\beta x_j}$のポアソン分布、$x_1=0$、$x_2=1$、$\lvert\alpha_i\rvert\le M$とする。(1) $\alpha_i$を母数にした最尤推定量を求めよ。(2) $K\to\infty$でそれが$\beta$に確率収束することを示せ。(3) 2値の場合との違いを述べよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:04-C3}\Nan{C}（目安60分。道具：\cref{thm:04-laplace}、スターリングの公式）\quad
+$Y_1,\dots,Y_n\mid u$は独立に平均$u$のポアソン分布で、$u$は形状$a>0$、率$r>0$のガンマ分布（密度は$r^au^{a-1}e^{-ru}/\Gamma(a)$、平均$a/r$）に従う。$s=\sum y_j$、$m=s+a$とする。$b=\log u$を積分変数にする。(1) ラプラス近似を求めよ。(2) 正確な周辺尤度との比を$m$の関数で表せ。(3) 比が$1$に近づく条件を述べ、$s=0$の場合と\cref{cex:04-zero}を比べよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:04-D1}\Nan{D}（目安数時間。計算機を使う）\quad
+説明変数$x\in\{0,1\}$はクラスタ単位で、$\Prob(x=0),\Prob(x=1)>0$とする。$\logit\Prob(Y_{ij}=1\mid b_i,x_i)=\beta_0+\beta_1x_i+b_i$、$b_i\mid x_i\sim\Normal(0,\sigma_{x_i}^2)$、$\sigma_0,\sigma_1\ge0$で、$b_i,x_i$を与えると$Y_{i1},\dots,Y_{in}$は独立とする。
+(1) $n=1,2,5$のそれぞれで、母数$(\beta_0,\beta_1,\sigma_0,\sigma_1)$が識別できるかを調べよ。
+(2) $n=2$で、有限のクラスタ数$K$での推定がどのくらい安定するかを、計算機で調べよ。
+\end{enshu}

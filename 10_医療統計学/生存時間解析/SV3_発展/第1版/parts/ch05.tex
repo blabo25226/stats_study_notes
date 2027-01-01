@@ -1,0 +1,781 @@
+\chapter[フレイルティと多変量生存時間]{フレイルティと多変量生存時間}\label{ch:05}
+
+どの患者にも、薬はハザードをいつも半分にする。それなのに、集団で見るとハザード比は時間とともに$1$に近づいていった。薬が効かなくなったのだろうか。
+
+数字で見る。患者ごとに「起こりやすさ」$Z$があり、平均$1$・分散$1$のガンマ分布（指数分布）に従うとする。$Z=z$の患者のハザードは、対照では$z$（年あたり）、治療では$z/2$である。どちらの群も$Z$の分布は同じである。ところが集団のハザードの比は、後で示すように$\tfrac12(1+t)/(1+t/2)$になる。
+\begin{center}\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+時点$t$（年） & $0$ & $1$ & $4$ & $18$ \\
+\midrule
+集団のハザード比 & $0.50$ & $0.67$ & $0.83$ & $0.95$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+個々の患者では、薬の効果は最後まで変わらない。変わるのは、\emph{生き残っている人の顔ぶれ}である。起こりやすい人は早くいなくなり、対照群では治療群よりも速くいなくなる。$18$年の時点で、対照群の生存者は治療群の生存者よりずっと起こりにくい人の集まりになっている。ハザード比はこの2つの違う集まりを比べている。
+
+この章は、観測されない個人差を確率変数として持ち込み、この現象を式で調べる。さらに、同じ確率変数を2人以上で共有させると、生存時間どうしの従属性が作れる。最後に、この個人差がデータから分かるのはどういうときかを調べる。
+
+\begin{goalbox}
+\begin{itemize}
+\item 集団の生存関数がラプラス変換と累積ハザードの合成になること、集団のハザードが生存者の平均$\E[Z\mid T>t]$で決まることを、条件つきで証明できる。
+\item ガンマ・逆ガウス・正安定のフレイルティについて、集団ハザード比の形と極限を導き、「フレイルティがあればハザード比は$1$に近づく」が誤りである理由を例で示せる。
+\item 共有フレイルティがアルキメデス型コピュラになること、ケンドールの$\tau$と相互比を導ける。
+\item 共変量のない単変量データではフレイルティの分布を決められないことと、2群の比例ハザードでは、独立と有限平均などの仮定のもとで決まることを示せる。
+\item ガンマ共有フレイルティの EMアルゴリズムの E 段階と尤度を書け、罰則つき部分尤度との関係と、分散$0$の検定が境界の問題になることを説明できる。
+\end{itemize}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad SV1 の第2章（累積ハザード）、第7章（比例ハザードと線形変換モデル）、第8章（部分尤度とブレスロー推定量）。SV2 の第2章は、強度とフレイルティの例だけを使う。ラプラス変換の微分には PR1 定理5.29（積分記号下の微分）、一意性には PR2 命題6.22、境界の検定には ST1 第II巻第14章を使う。\cref{ch:01,ch:02}の結果は使わない。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{この章の記号}\label{tab:05-symbols}
+\begin{tabular}{L{34mm}L{124mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$Z$、$Z'$ & フレイルティ（非負の確率変数）と、その独立なコピー。\cref{ch:02}の共変量$Z$とは違う \\
+$x$、$\beta$、$r$ & 共変量、回帰係数、治療群の条件つきハザード比$r>0$ \\
+$\lambda_0$、$\Lambda_0$ & 基準ハザードと累積基準ハザード $\Lambda_0(t)=\int_0^t\lambda_0$ \\
+$L(s)$ & $\E[e^{-sZ}]$（$s\ge0$）。$Z$のラプラス変換 \\
+$m(s)$ & $-L'(s)/L(s)=\E[Z\mid T>t]$（$s=\Lambda_0(t)>0$） \\
+$\E_s$、$\Var_s$ & 密度$e^{-sZ}/L(s)$で重みをかけた期待値と分散（生存者の中の分布） \\
+$\mu(t)$、$\rho(t)$ & 集団のハザード、2群の集団ハザードの比 \\
+$\theta$、$\alpha$ & ガンマと逆ガウスの分散$\theta>0$、正安定と PVF の指数$\alpha\in(0,1)$ \\
+$T_1,T_2$、$S(t_1,t_2)$ & 同じ組の2人の時間と、$\Prob(T_1>t_1,T_2>t_2)$ \\
+$D_i$、$H_i$、$w_i$ & 組$i$のイベント数、$\sum_j\Lambda_0(\tilde T_{ij})e^{\beta\transp x_{ij}}$、$\E[Z_i\mid\text{観測}]$ \\
+$\tilde T$、$\delta$、$C$ & 観測時刻$T\wedge C$、イベント指示$\ind\{T\le C\}$、打ち切り時刻 \\
+$q$、$\nu_1$ & 2状態の入れ替わりの率と、最小固有値（\cref{sec:05-bridge}） \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\noindent\textbf{証明なしに使う事実}
+\begin{description}[leftmargin=3.2em,style=sameline]
+\item[(K1)] PR1 定理5.29（積分記号下の微分）、単調収束定理、優収束定理、トネリの定理。
+\item[(K2)] PR2 命題6.22（非負の確率変数は、整数点でのラプラス変換の値で分布が決まる）。
+\item[(K3)] SV1 命題6.4（逆ガウス分布の密度）。
+\item[(K4)] ST1 第II巻 定理14.4と系14.8（境界での尤度比統計量）。
+\end{description}
+
+\section{なぜ個人差を確率変数にするのか}\label{sec:05-why}
+
+血圧、年齢、病期は測って共変量に入れられる。しかし、同じ値の患者どうしでも、遺伝的な素因や生活の違いで起こりやすさは違う。これを測れないまま捨てると、ハザードの形と比較の結果が変わる。起こりやすさを1人に1つの正の数$Z$で表し、ハザードに掛ける。死亡の研究でこの考えを定式化したのはボーペルらで\cite{vaupel1979}、多変量の生存時間をまとめた本にハウガードのものがある\cite{hougaard2000}。
+
+\begin{teigi}[フレイルティモデル]\label[teigi]{def:05-frailty}
+$Z$を$[0,\infty)$に値をとる確率変数で$\Prob(Z>0)>0$をみたすもの、$\lambda_0\colon[0,\infty)\to[0,\infty)$を連続関数、$\Lambda_0(t)=\int_0^t\lambda_0$とする。生存時間$T\in(0,\infty]$が、すべての$t\ge0$で
+\begin{equation}
+\Prob(T>t\mid Z)=e^{-Z\Lambda_0(t)}\qquad\text{a.s.}\label{eq:05-model}
+\end{equation}
+をみたすとき、$Z$を\emphx{フレイルティ}（frailty）という。
+\end{teigi}
+
+\cref{eq:05-model}は、「$Z=z$の人の条件つきハザードは$z\lambda_0(t)$」という意味である。$Z=0$の人はイベントを起こさないので、$T=\infty$になりうる（治癒の考え方につながる。\cref{ch:11}）。$\Lambda_0$が有界でも$T=\infty$が起こる。
+
+当てはまる例は、上の薬の例（$Z\sim\Ex(1)$、$\lambda_0=1$）である。当てはまらない例は、$\Prob(T>t\mid Z_t)$が時間とともに動く過程$Z_t$で決まる場合である。$Z$は1人について1つの固定した値でなければならない。
+
+\begin{rei}[2種類の患者]\label[rei]{ex:05-two}
+患者の半分が$Z=0.5$、半分が$Z=1.5$で、$\lambda_0=1$とする。平均は$1$である。時刻$t$まで生きた人のうち、$Z=1.5$の人の割合は
+\[
+\frac{\tfrac12e^{-1.5t}}{\tfrac12e^{-0.5t}+\tfrac12e^{-1.5t}}=\frac1{1+e^{t}}
+\]
+で、$t=0,1,2,4$で$0.500,0.269,0.119,0.018$である（付表の$e^{-1},e^{-2},e^{-4}$から出る）。生存者の$Z$の平均は$0.5+1/(1+e^t)$で、$1$から$0.5$へ下がる。集団のハザードは、この平均に$\lambda_0$を掛けたものになる。各人のハザードは一定なのに、集団のハザードは下がる（\cref{fig:05-comp}）。
+\end{rei}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=26mm,y=30mm]
+\foreach \t/\h [count=\i from 0] in {0/0.500,1/0.269,2/0.119,4/0.018}{
+  \fill[bkblue!25] (\i,0) rectangle ++(0.6,1-\h);
+  \fill[bkred!60] (\i,1-\h) rectangle ++(0.6,\h);
+  \draw (\i,0) rectangle ++(0.6,1);
+  \node[below,font=\small] at (\i+0.3,0) {$t=\t$};
+  \node[above,font=\small] at (\i+0.3,1) {\h};
+}
+\node[right,font=\small] at (3.75,0.85) {\textcolor{bkred}{$Z=1.5$の割合}};
+\node[right,font=\small] at (3.75,0.35) {\textcolor{bkblue}{$Z=0.5$の割合}};
+\end{tikzpicture}
+\caption{生存者の中の2種類の割合（\cref{ex:05-two}）。棒の高さはそれぞれの時点の生存者全体を$1$としたもので、上の数は$Z=1.5$の割合。生存者の人数は時間とともに減る}\label{fig:05-comp}
+\end{figure}
+
+\section{集団の生存関数とハザード}\label{sec:05-pop}
+
+観測できるのは$Z$ではなく、集団の$T$である。$Z$を積分で消すと、ラプラス変換が現れる。
+
+\begin{teiri}[集団の生存関数とハザード]\label[teiri]{thm:05-pop}\Shoumei\
+\cref{def:05-frailty}の(H1) $Z\ge0$（有限）、(H2) $\lambda_0$は連続、(H3) \cref{eq:05-model}、を仮定する。$S(t)=\Prob(T>t)$とする。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $S(t)=L(\Lambda_0(t))>0$。
+\item $L$は$(0,\infty)$で何回でも微分でき、$L^{(k)}(s)=(-1)^k\E[Z^ke^{-sZ}]$（$k=1,2,\dots$）。
+\item $\Lambda_0(t)>0$なら$\E[Z\mid T>t]=m(\Lambda_0(t))<\infty$で、$T$のハザード$\mu(t)=-S'(t)/S(t)$は
+\begin{equation}
+\mu(t)=\lambda_0(t)\,\E[Z\mid T>t]=\lambda_0(t)\,m(\Lambda_0(t)).\label{eq:05-mu}
+\end{equation}
+\item すべての$t\ge0$で$S(t)=\exp\{-\int_0^t\mu(u)\,\dd u\}$。ただし$\Lambda_0(u)=0$の$u$では被積分関数を$0$とする（そこでは$\lambda_0(u)=0$）。
+\end{enumerate}
+$\E[Z]<\infty$なら、(c)は$\Lambda_0(t)=0$の$t$でも右微分として成り立ち、$\mu(t)=\lambda_0(t)\E[Z]$である。
+\end{teiri}
+\begin{proof}
+(a) (H3)の期待値をとる（塔性）。$Z<\infty$なので$e^{-sZ}>0$がつねに成り立ち、$L(s)>0$である。
+
+(b) $s>0$を固定し、開区間$\Theta=(s/2,2s)$で\textbf{PR1 定理5.29}を使う。$f(\omega,\theta)=e^{-\theta Z(\omega)}$は有界なので可積分である（PR1 定理5.29の(H1)）。どの$\omega$でも$\theta$で微分でき（同(H2)）、$\theta>s/2$では
+\[
+\abs{\partial_\theta f}=Ze^{-\theta Z}\le Ze^{-sZ/2}\le\sup_{z\ge0}ze^{-sz/2}=\frac{2}{es}
+\]
+で、定数は確率測度について可積分である（同(H3)）。よって$L'(s)=-\E[Ze^{-sZ}]$。$f(\omega,\theta)=-Ze^{-\theta Z}$に同じ定理を使う。こんどは$\abs{\partial_\theta f}=Z^2e^{-\theta Z}\le\sup z^2e^{-sz/2}=16/(es)^2$で、$L''(s)=\E[Z^2e^{-sZ}]$。3回目以降は帰納法で示す。$k$回目の式$L^{(k)}(s)=\E[(-Z)^ke^{-sZ}]$が$(0,\infty)$で成り立つとし、$f(\omega,\theta)=(-Z)^ke^{-\theta Z}$に同じ定理を使う。$f$は有界で、$\theta>s/2$では
+\[
+\abs{\partial_\theta f}=Z^{k+1}e^{-\theta Z}\le\sup_{z\ge0}z^{k+1}e^{-sz/2}=\Bigl(\frac{2(k+1)}{es}\Bigr)^{k+1}
+\]
+だから、$L^{(k+1)}(s)=\E[(-Z)^{k+1}e^{-sZ}]$。
+
+(c) $\E[Z\mid T>t]=\E[Z\ind\{T>t\}]/S(t)$である。分子は、$Z$で条件づけると$\E[Ze^{-Z\Lambda_0(t)}]=-L'(\Lambda_0(t))$で、$\Lambda_0(t)>0$では(b)より有限。$t$の近くで$\Lambda_0>0$なので、合成関数の微分（$\Lambda_0'=\lambda_0$は(H2)より連続）により$S'(t)=L'(\Lambda_0(t))\lambda_0(t)$。これを$-S(t)$で割れば\cref{eq:05-mu}になる。
+
+(d) $a=\sup\{u:\Lambda_0(u)=0\}$とする（$a=\infty$なら$S\equiv1$で明らかに成り立つ。$\lambda_0\equiv0$なので）。$t\le a$では両辺とも$1$である。$t>a$と$\varepsilon\in(a,t)$をとると、$[\varepsilon,t]$で(c)より$-\log S$は微分が連続な$\mu$をもち、
+\[
+-\log S(t)+\log S(\varepsilon)=\int_\varepsilon^t\mu(u)\,\dd u .
+\]
+$\varepsilon\downarrow a$とする。$\Lambda_0(\varepsilon)\to0$で、$L(s)\to1$（$s\downarrow0$。$e^{-sZ}\to1$、$0\le e^{-sZ}\le1$で優収束。$Z<\infty$が要る）なので$\log S(\varepsilon)\to0$。右辺は$\mu\ge0$なので単調収束により$\int_a^t\mu$に行く。
+
+$\E[Z]<\infty$なら、$0\le(1-e^{-sZ})/s\le Z$と優収束により、$L$の$0$での右微分は$-\E[Z]$である。$\Lambda_0(t)=0$の点では右側の合成関数の微分で$S'(t+)=-\E[Z]\lambda_0(t)$となる。
+\end{proof}
+
+\noindent\textbf{依存}：PR1 定理5.29。\textbf{使われる場所}：この章の全体。
+
+\noindent 仮定を確かめる最小の例は\cref{ex:05-two}である。$Z$は有界で、$\lambda_0=1$は連続で、$L(s)=\tfrac12(e^{-0.5s}+e^{-1.5s})$、$m(s)=0.5+1/(1+e^s)$になる。
+
+\begin{rei}[個人のハザードは増え続けるのに、集団は山型]\label[rei]{ex:05-hump}
+$Z\sim\Ex(1)$、$\lambda_0(t)=2t$とする。$\Lambda_0=t^2$、$m(s)=1/(1+s)$なので$\mu(t)=2t/(1+t^2)$で、$t=1$まで増えて、その後は減る。集団のハザードの形だけから、個人の危険が下がったとは言えない。
+\end{rei}
+
+\begin{hanrei}[$\Lambda_0$が跳ぶ：(H2)だけを外す]\label[hanrei]{cex:05-jump}
+$Z\in\{1,3\}$が半々で、$\Lambda_0(t)=\ind\{t\ge1\}$とする。\cref{eq:05-model}は$\Prob(T>t\mid Z)=e^{-Z\Lambda_0(t)}$のまま意味をもち、(a)の$S(t)=L(\Lambda_0(t))$は成り立つ。しかし時刻$1$の集団の離散ハザードは、全員が生きているので
+\[
+\frac{S(1-)-S(1)}{S(1-)}=1-\frac{e^{-1}+e^{-3}}2=1-\frac{0.3679+0.0498}2=0.791
+\]
+（付表より$e^{-1}=0.3679$、$e^{-3}=e^{-1}e^{-2}=0.0498$）。\cref{eq:05-mu}の形$\Delta\Lambda_0(1)\E[Z\mid T\ge1]=1\times2=2$は離散ハザードが$1$を超えられないのに$2$になる。跳びがあるときに正しいのは、各人の離散ハザード$1-e^{-Z\Delta\Lambda_0}$を生存者$T\ge t$で平均することである。連続な場合は$\Prob(T=t)=0$なので、$T>t$と$T\ge t$の区別が消える。
+\end{hanrei}
+
+\section{生存者の中のフレイルティの分布}\label{sec:05-surv}
+
+\cref{eq:05-mu}の形を決めるのは$m(s)$である。$s=\Lambda_0(t)$まで生き残ることは、$Z$の分布に重み$e^{-sZ}$を掛けることと同じである。起こりやすい人ほど重みが小さい。
+
+\begin{teiri}[生存者の中の分布]\label[teiri]{thm:05-surv}\Shoumei\
+\cref{thm:05-pop}の仮定のもとで、$s>0$について$\Prob_s(B)=\E[\ind_Be^{-sZ}]/L(s)$と置く。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $\Lambda_0(t)=s$なら、$\Prob_s(Z\in B)=\Prob(Z\in B\mid T>t)$。
+\item $m'(s)=-\Var_s(Z)$。とくに$m$は広義単調減少で、$Z$が定数でなければ（退化していなければ）狭義に減少する。
+\item $\E[Z]<\infty$なら$m(s)\to\E[Z]$、$\E[Z]=\infty$なら$m(s)\to\infty$（$s\downarrow0$）。
+\item $s\to\infty$で$m(s)\to a$。$a=\sup\{x:\Prob(Z<x)=0\}$は$Z$の本質的下限である。
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+(a) $\Prob(Z\in B,T>t)=\E[\ind\{Z\in B\}e^{-sZ}]$（(H3)）を$S(t)=L(s)$で割る。
+
+(b) \cref{thm:05-pop}(b)より$L',L''$がある。$m=-L'/L$を微分して
+\[
+m'(s)=-\frac{L''}{L}+\Bigl(\frac{L'}{L}\Bigr)^2=-\E_s[Z^2]+(\E_sZ)^2=-\Var_s(Z).
+\]
+$\Prob_s$の密度$e^{-sZ}/L(s)$は正なので、$Z$が$\Prob$で定数でないことと$\Prob_s$で定数でないことは同じである。
+
+(c) $s\downarrow0$で$Ze^{-sZ}\uparrow Z$（単調収束）なので$-L'(s)\uparrow\E[Z]$（有限でも無限大でも）。$L(s)\to1$と合わせる。
+
+(d) $Z\ge a$ a.s.なので$m(s)\ge a$。$\varepsilon>0$をとると$p=\Prob(Z<a+\varepsilon)>0$である。$U=Z-a\ge0$とおくと$m(s)-a=\E[Ue^{-sU}]/\E[e^{-sU}]$。分母は$pe^{-s\varepsilon}$以上。分子は$U\le2\varepsilon$の部分が$2\varepsilon\E[e^{-sU}]$以下。$U>2\varepsilon$の部分は、$s\ge1/(2\varepsilon)$なら$ue^{-su}$が$u\ge2\varepsilon$で減少するので$2\varepsilon e^{-2s\varepsilon}$以下である。よって
+\[
+m(s)-a\le2\varepsilon+\frac{2\varepsilon e^{-2s\varepsilon}}{pe^{-s\varepsilon}}=2\varepsilon+\frac{2\varepsilon}{p}e^{-s\varepsilon}.
+\]
+$s\to\infty$の上極限は$2\varepsilon$以下で、$\varepsilon$は任意だった。
+\end{proof}
+
+\noindent\textbf{依存}：\cref{thm:05-pop}。\textbf{使われる場所}：\cref{thm:05-hr,thm:05-ident}。
+
+\noindent $Z$の分散が正なら、$\E[Z\mid T>t]$は$\Lambda_0(t)$が増えるにつれて狭義に下がる。集団のハザードは「全員を平均したハザード」$\E[Z]\lambda_0$より小さい（$\E[Z]<\infty$、$\Lambda_0(t)>0$、$\lambda_0(t)>0$のとき）。ただし\cref{ex:05-hump}のように、$\mu$自体は増えることもある。下がるのは$\lambda_0$に掛かる係数である。SV2 例2.18と PR3 例6.26は、この係数をガンマの場合に強度の言葉で求めた。SV1 演習2.8の$\E[\Theta\mid T>t]=\lambda(t)$は、(c)の$\lambda_0\equiv1$の場合である。
+
+\begin{hanrei}[フレイルティが時間で変わる：時間不変性だけを外す]\label[hanrei]{cex:05-dyn}
+$W\in\{1,3\}$が半々で、$Z(t)=1$（$t<1$）、$Z(t)=W$（$t\ge1$）とし、ハザードは$Z(t)$（$\lambda_0=1$）とする。ほかの仮定は同じである。$t<1$では全員のハザードが同じなので、$t=1$の生存者の$W$はまだ半々で、$\E[Z(t)\mid T>t]$は$t=1$で$1$から$2$へ上がる。生存者の平均が下がるのは、$Z$が固定されているからである。
+\end{hanrei}
+
+\begin{warnbox}[集団のハザードは個人のハザードではない]
+$\mu(t)$が下がっても、ある人の危険が下がったとは限らない。下がるのは、生き残った人の集まりの平均である。個人の値と集団の値は、この章の式の両辺として区別して書く。
+\end{warnbox}
+
+\section{代表的なフレイルティの分布}\label{sec:05-dist}
+
+$\mu$の形は$m(s)=-(\log L)'(s)$で決まる。扱いやすいのは、$L$が閉じた式で書ける分布である。
+
+\begin{teigi}[4つの分布]\label[teigi]{def:05-dist}
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item \emphx{ガンマ}：形状$1/\theta$、率$1/\theta$。平均$1$、分散$\theta$。
+\item \emphx{逆ガウス}：平均$1$、分散$\theta$。SV1 命題6.4の密度で$\mu=1$、$\phi=1/\theta$（分散は$\mu^3/\phi=\theta$）とおいたもの。
+\item \emphx{正安定}（指数$\alpha\in(0,1)$）：$L(s)=e^{-s^\alpha}$をみたす正の確率変数の分布。
+\item \emphx{PVF族}（power variance function。ハウガードの族）：$0<\alpha<1$、$\theta>0$で
+\[
+L(s)=\exp\Bigl\{\frac{1-\alpha}{\alpha\theta}\Bigl[1-\Bigl(1+\frac{\theta s}{1-\alpha}\Bigr)^{\alpha}\Bigr]\Bigr\}.
+\]
+\end{enumerate}
+\end{teigi}
+
+分布の母数の取り方は文献で違う。ここでは平均$1$と分散$\theta$でそろえた。正安定は、後で示すように平均が無限大なので、この正規化ができない。(c)と(d)の分布があること（完全単調性）は引用する\cite{hougaard1986,aalen2008}。ただし$\alpha=\tfrac12$の正安定は下で直接示す。PVF 族は、$m(s)=(1+\theta s/(1-\alpha))^{\alpha-1}$（計算すればよい）なので、平均$1$、分散$-m'(0)=\theta$で、$\alpha=\tfrac12$が逆ガウス、$\alpha\downarrow0$の極限がガンマになる。位置づけは「ガンマと逆ガウスをつなぐ族」で、この章ではこれ以上は使わない。
+
+\begin{meidai}[3つの分布の変換と生存者の分布]\label[meidai]{prop:05-three}\Shoumei\
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item ガンマ：$L(s)=(1+\theta s)^{-1/\theta}$、$m(s)=1/(1+\theta s)$。$T>t$の条件つきで$Z$は形状$1/\theta$、率$1/\theta+s$のガンマ分布（$s=\Lambda_0(t)$）。$\Var_s=\theta m(s)^2$で、相対的なばらつき$\Var_s/m^2=\theta$は変わらない。
+\item 逆ガウス：$c=\sqrt{1+2\theta s}$として$L(s)=e^{(1-c)/\theta}$、$m(s)=1/c$。生存者の$Z$は平均$1/c$、$\phi=1/\theta$の逆ガウス分布で、$\Var_s=\theta/c^3$、$\Var_s/m^2=\theta/c$は$0$に向かう。
+\item 正安定：$m(s)=\alpha s^{\alpha-1}$、$\Var_s=\alpha(1-\alpha)s^{\alpha-2}$、$\Var_s/m^2=(1-\alpha)/(\alpha s^\alpha)$。$\E[Z]=\infty$。
+\end{enumerate}
+\end{meidai}
+\begin{proof}
+(a) 密度$\theta^{-1/\theta}z^{1/\theta-1}e^{-z/\theta}/\Gamma(1/\theta)$に$e^{-sz}$を掛けて積分すると、ガンマ関数の積分から$(1+\theta s)^{-1/\theta}$。掛けた密度は$z^{1/\theta-1}e^{-(1/\theta+s)z}$に比例するので、率$1/\theta+s$のガンマ分布である。平均$(1/\theta)/(1/\theta+s)$、分散$(1/\theta)/(1/\theta+s)^2$。
+
+(b) 密度は$(2\pi\theta z^3)^{-1/2}\exp\{-(z-1)^2/(2\theta z)\}$。指数に$-sz$を加えると$-\{(z-1)^2+2\theta sz^2\}/(2\theta z)$で、$(1+2\theta s)z^2-2z+1=(cz-1)^2+2(c-1)z$なので、指数は
+\[
+-\frac{(cz-1)^2}{2\theta z}-\frac{c-1}{\theta}
+\]
+になる。残る$(2\pi\theta z^3)^{-1/2}e^{-(cz-1)^2/(2\theta z)}$は、平均$1/c$、$\phi=1/\theta$の逆ガウス密度そのものである（(K3)の式に$\mu=1/c$、$\phi=1/\theta$を代入すると指数は$-(cz-1)^2/(2\theta z)$）。積分は$1$なので$L(s)=e^{(1-c)/\theta}$で、生存者の分布もこの逆ガウス分布である。$m=1/c$、分散は$\mu^3/\phi=\theta/c^3$。
+
+(c) $L=e^{-s^\alpha}$を微分すると$m=\alpha s^{\alpha-1}$、$\Var_s=-m'$。\cref{thm:05-surv}(c)より、$s\downarrow0$で$m(s)\to\infty$は$\E[Z]=\infty$を意味する。
+\end{proof}
+
+\noindent\textbf{依存}：\cref{thm:05-pop,thm:05-surv}、(K3)。\textbf{使われる場所}：\cref{thm:05-hr,thm:05-cross,thm:05-tau}。
+
+\begin{rei}[指数$\tfrac12$の正安定]\label[rei]{ex:05-levy}
+密度$f(z)=(2\sqrt{\pi})^{-1}z^{-3/2}e^{-1/(4z)}$（$z>0$）を考える。$-sz-1/(4z)=-(2\sqrt s\,z-1)^2/(4z)-\sqrt s$なので、$e^{-sz}f(z)$は$e^{-\sqrt s}$に平均$1/(2\sqrt s)$、$\phi=\tfrac12$の逆ガウス密度を掛けたものになり、$L(s)=e^{-\sqrt s}$。$s\downarrow0$の単調収束で$f$の積分も$1$になる。
+\end{rei}
+
+\noindent 正安定で\cref{eq:05-mu}を使うときは注意が要る。$\E[Z]=\infty$なので、$\E[Z]\lambda_0$という「全員を平均したハザード」は定義できない。$\Lambda_0(t)=0$では$\E[Z\mid T>t]=\E[Z]=\infty$である。$\Lambda_0(t)>0$では(c)より有限で、
+\[
+\mu(t)=\alpha\lambda_0(t)\Lambda_0(t)^{\alpha-1},\qquad S(t)=e^{-\Lambda_0(t)^\alpha}
+\]
+となる。$\lambda_0(0)>0$なら$\mu(t)\to\infty$（$t\downarrow0$）だが、積分できる。また$L$は$0$で右微分をもたないので、\cref{thm:05-pop}の「$\E[Z]<\infty$のとき」の部分は使えない。
+
+\section{集団のハザード比}\label{sec:05-hr}
+
+治療群と対照群の条件つきハザードを$Zr\lambda_0$、$Z\lambda_0$とする。ランダム化などにより、$Z$の分布は群によらない（$Z$と群の独立）と仮定する。観測される集団ハザードの比は
+\begin{equation}
+\rho(t)=\frac{\mu_1(t)}{\mu_0(t)}=\frac{r\,m(r\Lambda_0(t))}{m(\Lambda_0(t))}\qquad(\lambda_0(t)>0,\ \Lambda_0(t)>0).\label{eq:05-hr}
+\end{equation}
+\cref{thm:05-pop}を、累積ハザード$r\Lambda_0$と$\Lambda_0$にそれぞれ使えばよい。
+
+\begin{teiri}[集団ハザード比の形と極限]\label[teiri]{thm:05-hr}\Shoumei\
+(H1) $Z$は群と独立、(H2) 条件つきハザードは$Z\lambda_0$と$Zr\lambda_0$、(H3) $\lambda_0$は連続、とし、$\lambda_0(t)>0$、$\Lambda_0(t)>0$の$t$で考える。$s=\Lambda_0(t)$と書く。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item ガンマ：$\rho=r\,\dfrac{1+\theta s}{1+\theta rs}$。$s\to\infty$で$1$に向かう。
+\item 逆ガウス：$\rho=r\sqrt{\dfrac{1+2\theta s}{1+2\theta rs}}$。$s\to\infty$で$\sqrt r$に向かう。
+\item 正安定：すべての$s>0$で$\rho=r^\alpha$。
+\item $\E[Z]<\infty$なら、$s\downarrow0$で$\rho\to r$。
+\item ある$c_0>0$、$\kappa\ge0$で$m(s)\sim c_0s^{-\kappa}$（$s\to\infty$）なら$\rho\to r^{1-\kappa}$。とくに、$Z$の本質的下限が正なら$\kappa=0$で$\rho\to r$。
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+(a)(b)は\cref{prop:05-three}を\cref{eq:05-hr}に代入する。(c)は$\rho=r(rs)^{\alpha-1}/s^{\alpha-1}=r^\alpha$。(d)は\cref{thm:05-surv}(c)より$m(rs)$と$m(s)$がどちらも$\E[Z]\in(0,\infty)$に向かう。(e)は$\rho=r\,m(rs)/m(s)\to r\cdot r^{-\kappa}$。下限が$a>0$なら\cref{thm:05-surv}(d)より$m\to a$で、$c_0=a$、$\kappa=0$にあたる。
+\end{proof}
+
+\noindent\textbf{依存}：\cref{thm:05-pop,thm:05-surv}、\cref{prop:05-three}。\textbf{使われる場所}：\cref{cex:05-two,thm:05-ident2}、\cref{kei:09-comp,thm:09-collapse}の周辺の議論。
+
+\noindent $r<1$なら、(a)(b)の$\rho$は$s$について増える（分数の微分の符号は$1-r>0$）。(a)は冒頭の問いの答えである。薬が効かなくなったのではない。比べている2つの集まりの顔ぶれが、群ごとに違う速さで変わる。(c)は、集団でも比例ハザードのまま残るが、比は$r^\alpha$で、$r<1$なら$1$に近く見える（$\alpha=\tfrac12$、$r=\tfrac12$で$r^\alpha=\sqrt{0.5}=0.707$）。(e)は3つを1つにまとめる。生存者の平均$m$がどの速さで下がるかが、極限を決める。
+
+\begin{hanrei}[「必ず$1$に近づく」は誤り]\label[hanrei]{cex:05-two}
+$Z\in\{0.1,1.9\}$が半々（平均$1$）、$\lambda_0=1$、$r=\tfrac12$とする。$Z$の下限$0.1$は正なので、(e)より$\rho\to r=\tfrac12$に\emph{戻る}。しかも、途中で$1$を超える。\cref{ex:05-two}と同じ計算で
+\[
+m(s)=0.1+\frac{1.8}{1+e^{1.8s}} .
+\]
+付表より$e^{4.5}=e^4e^{0.5}=54.598\times1.6487=90.02$、$e^{2.25}=e^2e^{0.25}=7.389\times1.2840=9.488$なので、$s=2.5$で$m(2.5)=0.1198$、$m(1.25)=0.2716$となり
+\[
+\rho=\frac{0.5\times0.2716}{0.1198}=1.13 .
+\]
+この時点では、治療群の集団ハザードのほうが高い。各人のハザードは半分なのに、である。対照群の生存者はほとんど$Z=0.1$の人になったが、治療群の生存者にはまだ$Z=1.9$の人が残っているからである。$s=10$では$m(10)\approx0.1$、$m(5)=0.1002$で$\rho=0.50$に戻る。非単調になるのは、混合の中身が入れ替わる時期がずれるからである。対照群では$Z=1.9$の人が早くいなくなり、治療群では同じことが2倍の時間をかけて起こる。
+\end{hanrei}
+
+\begin{meidai}[生存曲線の大小は変わらない]\label[meidai]{prop:05-order}\Shoumei\
+(H1) $Z$は群と独立、(H2) 条件つきハザードは$Z\lambda_0$と$Zr\lambda_0$、とする。$r<1$なら、すべての$t$で$S_1(t)\ge S_0(t)$である。
+\end{meidai}
+\begin{proof}
+$S_1(t)=L(r\Lambda_0(t))$、$S_0(t)=L(\Lambda_0(t))$で、$e^{-sz}$は$s$について減少するので$L$は広義に減少する。
+\end{proof}
+
+\noindent ハザード比が$1$を超えても、生存曲線は交差しない（$\Prob(Z>0)>0$なので、$\Lambda_0(t)>0$では$S_1>S_0$である）。集団で効果を述べるには、生存確率の差や、$\tau$年までの平均生存時間の差を使うのがよい。因果の目標量の選び方は\cref{sec:09-estimand,sec:09-report}で扱う。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=112mm,height=64mm,xlabel={$s=\Lambda_0(t)$},ylabel={$\rho$},xmin=0,xmax=6,ymin=0.4,ymax=1.2,axis lines=left,
+ legend style={font=\footnotesize,draw=none,at={(1.02,1)},anchor=north west},tick label style={font=\small},label style={font=\small}]
+\addplot[bkblue,very thick,domain=0:6,samples=80]{0.5*(1+x)/(1+0.5*x)};
+\addplot[bkgreen,thick,domain=0:6,samples=80]{0.5*sqrt((1+2*x)/(1+x))};
+\addplot[bkorange,thick,dashed,domain=0:6]{0.6156};
+\addplot[bkred,thick,dotted,domain=0:6,samples=200]{0.5*(0.1+1.8/(1+exp(0.9*x)))/(0.1+1.8/(1+exp(1.8*x)))};
+\addplot[bkgray,thin,domain=0:6]{1};
+\legend{ガンマ $\theta=1$,逆ガウス $\theta=1$,正安定 $\alpha=0.7$,2点 $\{0.1{,}1.9\}$}
+\end{axis}
+\end{tikzpicture}
+\caption{$r=0.5$の集団ハザード比。出発点は、ガンマ・逆ガウス・2点では$r$、正安定では最初から$r^{0.7}=0.616$。ガンマは$1$へ、逆ガウスは$\sqrt r=0.707$へ向かい、2点は$1$を超えてから$r$へ戻る}\label{fig:05-hr}
+\end{figure}
+
+\section{共有フレイルティとコピュラ}\label{sec:05-shared}
+
+双子、両眼、同じ施設の患者、同じ人の左右の腎臓では、生存時間が独立でない。共通の起こりやすさが1つあると考える。
+
+それだけで従属が生まれることを、\cref{ex:05-two}の2種類で見る。同じ組の2人は同じ$Z\in\{0.5,1.5\}$をもち、$Z$を知れば独立で、ハザードは2人とも$Z$（$\lambda_0=1$）とする。1人が時刻$1$まで生きる確率は$(e^{-0.5}+e^{-1.5})/2=(0.6065+0.2231)/2=0.415$である（付表より$e^{-0.5}=0.6065$、$e^{-1}=0.3679$）。2人とも時刻$1$まで生きる確率は$(e^{-1}+e^{-3})/2=(0.3679+0.0498)/2=0.209$で、独立の場合の$0.415^2=0.172$より大きい。相方が生きていると分かると、その組は$Z$が小さい可能性が高くなり、自分の生存の見込みも上がる。
+
+\begin{teigi}[共有フレイルティ]\label[teigi]{def:05-shared}
+(H1) $Z\ge0$で$\Prob(Z>0)>0$、(H2) $Z$を与えると$T_1,T_2$は独立で、$\Prob(T_j>t\mid Z)=e^{-Z\Lambda_{0j}(t)}$（$\Lambda_{0j}=\int_0^t\lambda_{0j}$、$\lambda_{0j}$は連続）。
+\end{teigi}
+
+\noindent\textbf{コピュラ}は、$[0,1]$上の一様分布を2つもつ組の同時分布関数$C(u,v)$である。周辺分布と従属の形を分けて書くために使う。$\psi$が減少関数で$\psi(0)=1$のとき、$C(u,v)=\psi(\psi^{-1}(u)+\psi^{-1}(v))$の形のものを\emphx{アルキメデス型}という。
+
+\begin{teiri}[同時生存関数はアルキメデス型コピュラ]\label[teiri]{thm:05-copula}\Shoumei\
+\cref{def:05-shared}の仮定のもとで、次が成り立つ。$s_j=\Lambda_{0j}(t_j)$と書く。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $S(t_1,t_2)=L(s_1+s_2)$、$S_j(t_j)=L(s_j)$。
+\item $S(t_1,t_2)\ge S_1(t_1)S_2(t_2)$（正の従属）。
+\item さらに(H3) $\Prob(Z>0)=1$とする。$L$は$[0,\infty)$から$(0,1]$への連続な狭義減少の全単射で、
+\[
+S(t_1,t_2)=C_L(S_1(t_1),S_2(t_2)),\qquad C_L(u,v)=L(L^{-1}(u)+L^{-1}(v)).
+\]
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+(a) (H2)より$\Prob(T_1>t_1,T_2>t_2\mid Z)=e^{-Z(s_1+s_2)}$で、期待値をとる。$s_2=0$として周辺が出る。
+
+(b) $Z'$を$Z$の独立なコピーとする。$g(z)=e^{-s_1z}$、$h(z)=e^{-s_2z}$はどちらも$z$について広義に減少するので、$(g(Z)-g(Z'))(h(Z)-h(Z'))\ge0$である。期待値をとると$2\{\E[gh]-\E g\,\E h\}\ge0$になる。$g,h$は有界なので期待値はすべて有限である。$\E[gh]=L(s_1+s_2)$である。
+
+(c) $L$の連続性は優収束（$0\le e^{-sZ}\le1$）。$Z>0$ a.s.なので$s<s'$なら$e^{-sZ}-e^{-s'Z}>0$ a.s.で、$L(s)>L(s')$。$L(0)=1$、$s\to\infty$で$e^{-sZ}\to\ind\{Z=0\}$だから$L(s)\to\Prob(Z=0)=0$。よって全単射で、$s_j=L^{-1}(S_j(t_j))$を(a)に代入する。
+\end{proof}
+
+\noindent\textbf{依存}：\cref{def:05-shared}。\textbf{使われる場所}：\cref{thm:05-cross,thm:05-tau}。
+
+\noindent $C_L$がコピュラ（一様な周辺をもつ分布関数）であることは次のように分かる。(c)の(H3)（$Z>0$）のもとで$\Lambda_{0j}\to\infty$にとると、$U_j=S_j(T_j)$は$(0,1)$の一様分布になり、$(U_1,U_2)$の同時分布関数$\Prob(U_1\le u,U_2\le v)$が$C_L(u,v)$になる。正確には$C_L$は$(S_1,S_2)$を$S(t_1,t_2)$に写す\emph{生存コピュラ}である。
+
+\begin{rei}[クレイトンとガンベル]\label[rei]{ex:05-clayton}
+ガンマ（分散$\theta$）では$L^{-1}(u)=(u^{-\theta}-1)/\theta$なので、
+\[
+C_L(u,v)=(u^{-\theta}+v^{-\theta}-1)^{-1/\theta}\qquad\text{（\emphx{クレイトン}のコピュラ）。}
+\]
+正安定では$L^{-1}(u)=(-\log u)^{1/\alpha}$で、
+\[
+C_L(u,v)=\exp\bigl[-\{(-\log u)^{1/\alpha}+(-\log v)^{1/\alpha}\}^\alpha\bigr]\qquad\text{（ガンベル・ハウガード型）。}
+\]
+\end{rei}
+
+\noindent 共有フレイルティでは、同じ$L$が周辺のハザードの形（\cref{thm:05-pop}）と従属の強さ（次の2定理）の両方を決める。一方、\emphx{コピュラモデル}は周辺分布を自由に決めてから$C_L$で結ぶ。コピュラ側では、群ごとの周辺ハザードを比例ハザードにしてもよい。フレイルティ側では、ガンマの場合に$Z$を与えた比例性があっても、周辺は比例しない（\cref{thm:05-hr}(a)）\cite{oakes1989,clayton1978}。
+
+\subsection{局所的な従属：相互比}
+
+\begin{teiri}[相互比]\label[teiri]{thm:05-cross}\Shoumei\
+\cref{def:05-shared}の仮定に加えて、(H3) $\lambda_{0j}(t_j)>0$、(H4) $s_2=\Lambda_{02}(t_2)>0$、とする。$s=s_1+s_2$と書く。\emphx{相互比}（cross ratio）を、$T_2=t_2$の人の相方のハザードと、$T_2>t_2$の人の相方のハザードの比
+\[
+\theta^*(t_1,t_2)=\frac{\lambda_1(t_1\mid T_2=t_2)}{\lambda_1(t_1\mid T_2>t_2)}
+\]
+で定める。このとき
+\[
+\theta^*=\frac{L(s)\,L''(s)}{L'(s)^2}=1+\frac{\Var_s(Z)}{m(s)^2}.
+\]
+\end{teiri}
+\begin{proof}
+(H4)より$s\ge s_2>0$なので\cref{thm:05-pop}(b)が使え、$S(t_1,t_2)=L(s_1+s_2)$は2回まで偏微分できる。条件つきハザードの分母は$\lambda_1(t_1\mid T_2>t_2)=-\partial_1\log S=\lambda_{01}(t_1)m(s)$。$T_2=t_2$の条件つき分布の生存関数は、$\partial_2S(t_1,t_2)/\partial_2S(0,t_2)$である。$\partial_2S(t_1,t_2)=\lambda_{02}(t_2)L'(s)$、$\partial_2S(0,t_2)=\lambda_{02}(t_2)L'(s_2)$で、(H3)の$\lambda_{02}(t_2)>0$と、$\Prob(Z>0)>0$から出る$L'<0$より、どちらも$0$でない（$L'(s_2)$が有限なのは(H4)の$s_2>0$による）。よって$\lambda_1(t_1\mid T_2=t_2)=-\partial_1\log(-L'(s))=\lambda_{01}(t_1)L''(s)/\{-L'(s)\}$。比をとると第1の等式になる。第2の等式は$L''/L=\E_s[Z^2]$と$-L'/L=m$から出る。
+\end{proof}
+
+\noindent 同じ組の相方にイベントが時刻$t_2$で起きたと分かると、相方が$t_2$を超えて生きていると分かる場合に比べて、本人の時刻$t_1$のハザードは$\theta^*$倍になる。$\theta^*-1$は、生存者の中の$Z$の\emph{相対的な}ばらつきである。\cref{prop:05-three}より
+\[
+\text{ガンマ：}\theta^*=1+\theta,\quad\text{逆ガウス：}\theta^*=1+\frac{\theta}{\sqrt{1+2\theta s}},\quad
+\text{正安定：}\theta^*=1+\frac{1-\alpha}{\alpha s^\alpha}.
+\]
+すべての$s>0$で$\theta^*$が$1$より大きい定数になるのは、ガンマ（尺度を除く）だけである。$g=L/(-L')$とおくと$g'=\theta^*-1$なので、$\theta^*=1+\theta$（定数、$\theta>0$）なら$g(s)=g(0+)+\theta s$。$g(0+)=0$だと$-\log L=\int ds/g$が$0$の近くで発散して$L(0)=1$に反するので$g(0+)>0$で、積分すると$L(s)=(1+\theta s/g(0+))^{-1/\theta}$となり、尺度を除いてガンマである。
+
+逆ガウスは従属が時間とともに薄れ、正安定は始めが強い（\cref{fig:05-cross}）。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=105mm,height=52mm,xlabel={$s=\Lambda_{01}(t_1)+\Lambda_{02}(t_2)$},ylabel={$\theta^*$},xmin=0,xmax=4,ymin=1,ymax=5,axis lines=left,
+ legend style={font=\footnotesize,draw=none,at={(1.02,1)},anchor=north west},tick label style={font=\small},label style={font=\small}]
+\addplot[bkblue,very thick,domain=0:4]{2};
+\addplot[bkgreen,thick,domain=0:4,samples=80]{1+1/sqrt(1+2*x)};
+\addplot[bkorange,thick,dashed,domain=0.06:4,samples=100]{1+1/sqrt(x)};
+\legend{ガンマ $\theta=1$,逆ガウス $\theta=1$,正安定 $\alpha=0.5$}
+\end{axis}
+\end{tikzpicture}
+\caption{相互比。$\theta^*=1$が独立。ガンマは一定、逆ガウスは$1$に向かい、正安定は$s\downarrow0$で無限大になる}\label{fig:05-cross}
+\end{figure}
+
+\subsection{全体の従属の強さ：ケンドールの\texorpdfstring{$\tau$}{tau}}
+
+独立な2組$(T_1,T_2)$と$(T_1',T_2')$をとり、大小の向きが一致する確率から食い違う確率を引いた
+\[
+\tau=\Prob\{(T_1-T_1')(T_2-T_2')>0\}-\Prob\{(T_1-T_1')(T_2-T_2')<0\}
+\]
+を\emphx{ケンドールの$\tau$}という。単調な時間の目盛り換えで変わらないので、$\Lambda_{0j}$によらない量になるはずである。
+
+\begin{teiri}[ケンドールの$\tau$]\label[teiri]{thm:05-tau}\Shoumei\
+\cref{def:05-shared}の仮定に加えて、(H3) $\Prob(Z>0)=1$、(H4) $\Lambda_{0j}(t)\to\infty$（$t\to\infty$）、とする。このとき
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $\tau=1-4\int_0^\infty s\,L'(s)^2\,\dd s$。
+\item $\tau=\E\Bigl[\Bigl(\dfrac{Z-Z'}{Z+Z'}\Bigr)^2\Bigr]$（$Z'$は$Z$の独立なコピー）。とくに$0\le\tau<1$で、$\tau=0$は$Z$が定数のときに限る。
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+(H3)(H4)より$T_j<\infty$ a.s.で、$T_j$は連続分布をもつので同順位の確率は$0$である。よって$\tau=2\Prob(\text{一致})-1$。一致は「$T_1<T_1'$かつ$T_2<T_2'$」か、その入れ替えで、2つの組は同じ分布なので$\Prob(\text{一致})=2\Prob(T_1<T_1',T_2<T_2')$。2つの組は独立なので、$(T_1,T_2)$を固定して$(T_1',T_2')$について確率をとると$S(T_1,T_2)$になり、
+\[
+\tau=4\,\E[S(T_1,T_2)]-1 .
+\]
+
+(a) $Z$を与えた同時密度は$Z^2\lambda_{01}(t_1)\lambda_{02}(t_2)e^{-Z(s_1+s_2)}$で、$Z$について平均すると（非負なのでトネリ）$L''(s_1+s_2)\lambda_{01}\lambda_{02}$である。(H4)と$\lambda_{0j}$の連続性により$s_j=\Lambda_{0j}(t_j)$の置換ができ（$s_j$は$0$から$\infty$まで動く）、
+\[
+\E[S(T_1,T_2)]=\int_0^\infty\!\!\int_0^\infty L(s_1+s_2)L''(s_1+s_2)\,\dd s_1\dd s_2=\int_0^\infty s\,L(s)L''(s)\,\dd s .
+\]
+最後は$s=s_1+s_2$とおいたもので、$s_1$は$0$から$s$まで動くから長さ$s$が出る。$[\varepsilon,R]$で部分積分すると
+\[
+\int_\varepsilon^R sLL''\,\dd s=\bigl[sLL'\bigr]_\varepsilon^R-\int_\varepsilon^R(L+sL')L'\,\dd s
+=\bigl[sLL'\bigr]_\varepsilon^R-\Bigl[\frac{L^2}2\Bigr]_\varepsilon^R-\int_\varepsilon^R sL'^2\,\dd s .
+\]
+$-sL'(s)=\E[sZe^{-sZ}]$は、中身が$e^{-1}$以下で、$s\downarrow0$でも$s\to\infty$（(H3)より$Z>0$）でも各点で$0$に行くので、優収束により両端で$0$になる。$L(\varepsilon)\to1$、$L(R)\to0$（(H3)）だから、$[L^2/2]_\varepsilon^R\to-\tfrac12$。よって$\E[S(T_1,T_2)]=\tfrac12-\int_0^\infty sL'^2\,\dd s$。$\tau$の式に入れて(a)を得る。
+
+(b) 2組の$Z$を$Z,Z'$とする。$(Z,Z')$を与えると2つの成分は独立で、$T_1\sim$累積ハザード$Z\Lambda_{01}$。$T_1>T_1'$の確率は、(H4)で目盛りを$s=\Lambda_{01}(t)$に換えると、率$Z$と$Z'$の指数分布の比較になり、$Z'/(Z+Z')$である。よって$\E[\mathrm{sgn}(T_1-T_1')\mid Z,Z']=(Z'-Z)/(Z+Z')$で、成分2も同じ値になる。2成分は条件つき独立なので、積の期待値は値の2乗になる。$(Z-Z')^2<(Z+Z')^2$（$Z,Z'>0$）なので$\tau<1$で、$\tau=0$は$Z=Z'$ a.s.、すなわち$Z$が定数の場合である。
+\end{proof}
+
+\noindent\textbf{依存}：\cref{thm:05-pop,thm:05-copula}。\textbf{使われる場所}：\cref{kei:05-taus}、\cref{enshu:05-C1}。
+
+\begin{kei}[ガンマと正安定の$\tau$]\label[kei]{kei:05-taus}\Shoumei\
+\cref{thm:05-tau}の仮定のもとで、ガンマ（分散$\theta$）では$\tau=\theta/(\theta+2)$、正安定では$\tau=1-\alpha$。
+\end{kei}
+\begin{proof}
+ガンマは$L'=-(1+\theta s)^{-1/\theta-1}$なので$sL'^2=s(1+\theta s)^{-p}$、$p=2/\theta+2>2$。$u=1+\theta s$とおくと
+\[
+\int_0^\infty s(1+\theta s)^{-p}\,\dd s=\frac1{\theta^2}\int_1^\infty(u-1)u^{-p}\,\dd u=\frac1{\theta^2}\Bigl(\frac1{p-2}-\frac1{p-1}\Bigr).
+\]
+$p-2=2/\theta$、$p-1=(2+\theta)/\theta$なので、かっこは$\theta/2-\theta/(\theta+2)=\theta^2/\{2(\theta+2)\}$。積分は$1/\{2(\theta+2)\}$で、$\tau=1-2/(\theta+2)=\theta/(\theta+2)$。
+
+正安定は$L'=-\alpha s^{\alpha-1}e^{-s^\alpha}$なので、$u=s^\alpha$（$\dd u=\alpha s^{\alpha-1}\dd s$）とおくと
+\[
+\int_0^\infty\alpha^2s^{2\alpha-1}e^{-2s^\alpha}\,\dd s=\alpha\int_0^\infty ue^{-2u}\,\dd u=\frac\alpha4 .
+\]
+$\tau=1-\alpha$。
+\end{proof}
+
+\noindent ガンマの値は、(b)からも出る。$Z,Z'$が独立に同じガンマ分布なら$Z/(Z+Z')$はベータ分布$\mathrm{Be}(1/\theta,1/\theta)$なので、$\E[(2B-1)^2]=4\Var B=1/(2/\theta+1)=\theta/(\theta+2)$である。$\tau=\tfrac12$となるのは、ガンマでは$\theta=2$、正安定では$\alpha=\tfrac12$である。同じ$\tau$でも、\cref{thm:05-cross}の相互比の形は違う。
+
+\begin{hanrei}[$Z=0$の人がいる：(H3)だけを外す]\label[hanrei]{cex:05-cure}
+$Z\in\{0,2\}$が半々、$\Lambda_{0j}(t)=t$とする。$L(s)=(1+e^{-2s})/2$で、(a)の式は$1-4\int_0^\infty se^{-4s}\dd s=1-\tfrac14=\tfrac34$を与える。しかし実際の$\tau$は$\tfrac12$である。$Z=0$の組は$(\infty,\infty)$、$Z=2$の組は独立な指数分布の組である。一方が$\infty$で他方が有限なら一致（確率$\tfrac12$）、両方が有限なら成分が独立なので一致と不一致が打ち消し合い、両方が$\infty$なら同順位である。$Z>0$の仮定は、(a)で$L(R)\to0$に使った。同順位（治癒する組）がある場合は、$\tau$の定義から考え直す必要がある。
+\end{hanrei}
+
+\subsection{相関フレイルティ}
+
+共有フレイルティは、2人のばらつきと従属が同じ$Z$から出るため、切り離せない。\emphx{相関フレイルティ}（correlated frailty）は、2人に別々の$Z_1,Z_2$を与えて相関させる。$(Z_1,Z_2)$を与えると$T_1,T_2$は独立で、ハザードは$Z_j\lambda_{0j}$とすると、$S(t_1,t_2)=\E[e^{-Z_1s_1-Z_2s_2}]$である。共有の場合は$Z_1=Z_2$である。加法的な作り方（ガンマの和）の例は\cref{enshu:05-C3}に置く。この章では定義と位置づけにとどめる。
+
+\section{識別：データから分かることと分からないこと}\label{sec:05-ident}
+
+\cref{thm:05-pop}は$S=L\circ\Lambda_0$と言っている。観測できるのは$S$だけである。$L$と$\Lambda_0$の2つは、$S$から分けられるだろうか。
+
+\begin{teiri}[単変量では分けられない]\label[teiri]{thm:05-ident}\Shoumei\
+(H1) $S$は$[0,\infty)$で連続な生存関数で、$S(0)=1$、すべての$t$で$S(t)>0$。(H2) $Z$を$\Prob(Z>0)=1$の\emph{任意の}確率変数とし、$L$をそのラプラス変換とする。このとき、$\Lambda_0^*=L^{-1}\circ S$は連続で非減少、$\Lambda_0^*(0)=0$である。\cref{def:05-frailty}の$\Lambda_0$を、連続で非減少な関数（$\Lambda_0(0)=0$）に広げた意味で、フレイルティモデル$(Z,\Lambda_0^*)$の生存関数は$S$である。$Z$を決めれば、このような$\Lambda_0^*$はただ1つである。さらに、$S$が$C^1$級で$\E[Z]<\infty$なら、$\Lambda_0^*$も$C^1$級で、その微分$\lambda_0^*$は$\lambda_0^*=-S'/\{m(\Lambda_0^*)S\}$である。
+\end{teiri}
+\begin{proof}
+\cref{thm:05-copula}(c)の証明により、(H2)のもとで$L$は$[0,\infty)$から$(0,1]$への連続な狭義減少の全単射で、逆$L^{-1}$も連続で狭義に減少する。(H1)より$S(t)\in(0,1]$だから$\Lambda_0^*(t)=L^{-1}(S(t))$が定まり、連続で非減少、$\Lambda_0^*(0)=L^{-1}(1)=0$。$L(\Lambda_0^*(t))=S(t)$なので、\cref{eq:05-model}の形で$T$を作れば生存関数は$S$になる。$L$が単射なので$\Lambda_0^*$は1つである。$\E[Z]<\infty$なら$L$は$[0,\infty)$で$C^1$級（$s=0$では右微分$-\E[Z]<0$）で$L'<0$なので、逆関数の微分と合成により$\Lambda_0^*$は$C^1$級で、$S'=L'(\Lambda_0^*)\lambda_0^*=-m(\Lambda_0^*)S\lambda_0^*$である。
+\end{proof}
+
+\noindent\textbf{依存}：\cref{thm:05-pop,thm:05-copula}。\textbf{使われる場所}：\cref{sec:05-unusable,sec:05-est}。
+
+\noindent 分かりやすい例が、指数分布$S(t)=e^{-t}$である。$Z\equiv1$なら$\lambda_0=1$（一定）である。$Z$が分散$\theta$のガンマなら$\Lambda_0^*=(e^{\theta t}-1)/\theta$、すなわち個人のハザード$\lambda_0^*=e^{\theta t}$（年とともに指数的に上がる）でも同じ$S$になる。正安定なら$\Lambda_0^*=t^{1/\alpha}$（ワイブル型）でもよい。どんなに大きなデータでも、この3つは区別できない。打ち切りがあれば、分かるのは追跡範囲の$S$だけなので、状況はさらに悪い。
+
+\begin{warnbox}[分散が推定できたという結果の読み方]
+$\lambda_0$をワイブルなどの母数型にすると、単変量データからでも$\theta$が推定値を出すことがある。その$\theta$は、基準ハザードの形の仮定から出たもので、データが個人差を教えたわけではない。$\lambda_0$の形を変えれば値は変わる。
+\end{warnbox}
+
+\noindent 共変量があると事情が変わる。$S(t\mid x)=L(\phi(x)\Lambda_0(t))$というモデルについて、Elbers と Ridder は、$Z$と$x$が独立で、$\E[Z]$が有限で、$\phi(x)$が一定でないなどの条件のもとで、$\phi$、$\Lambda_0$、$Z$の分布が、尺度の取り方を除いて決まることを示した\cite{elbersridder1982}\ \Inyou（原論文は読んでいないので、仮定の正確な形は原論文で確かめる）。要点が見える2群の場合は、ここで直接証明できる。
+
+\begin{teiri}[2群の比例ハザードの識別]\label[teiri]{thm:05-ident2}\Shoumei\
+2群$x\in\{0,1\}$で$S_x(t)=L(r^x\Lambda_0(t))$とする。次を仮定する。(H1) $Z>0$ a.s.で、群と独立、$\E[Z]=1$。(H2) $r>0$、$r\ne1$。(H3) $\Lambda_0$は連続で非減少、$\Lambda_0(0)=0$、$\Lambda_0(t)\to\infty$。このとき、$(S_0,S_1)$から$r$、$\Lambda_0$、$Z$の分布がただ1通りに決まる（(H1)--(H3)をみたすものの中で）。
+\end{teiri}
+\begin{proof}
+同じ$(S_0,S_1)$を与える2組$(L,r,\Lambda_0)$と$(\tilde L,\tilde r,\tilde\Lambda_0)$が(H1)--(H3)をみたすとする。$Z>0$なので$L(s)<1$（$s>0$）で、$\Lambda_0(t)=0$と$S_0(t)=1$と$\tilde\Lambda_0(t)=0$は同じである。$a=\sup\{t:\Lambda_0(t)=0\}$とする。
+
+\textbf{$r$が決まる}。$\E[Z]=1$から$L$の$0$での右微分は$-1$で、$-\log L(s)/s\to1$（$s\downarrow0$）。$t\downarrow a$で$\Lambda_0(t)\downarrow0$なので
+\[
+\frac{-\log S_1(t)}{-\log S_0(t)}=r\cdot\frac{-\log L(r\Lambda_0(t))/(r\Lambda_0(t))}{-\log L(\Lambda_0(t))/\Lambda_0(t)}\to r .
+\]
+左辺はデータだけで決まるので$r=\tilde r$。ここで(H1)の$\E[Z]=1$（有限）を使った。
+
+\textbf{$L$と$\Lambda_0$が決まる}。$r=\tilde r$が分かったので、$r<1$としてよい（$r>1$なら2組とも群の番号を入れ替え、$r\Lambda_0$と$r\tilde\Lambda_0$を基準にする。$r$は$1/r$になる）。$\varphi=\tilde L^{-1}\circ L$（$[0,\infty)\to[0,\infty)$、連続で増加、$\varphi(0)=0$）とおくと、$S_0$が同じことから$\tilde\Lambda_0=\varphi(\Lambda_0)$、$S_1$が同じことから$L(r\Lambda_0)=\tilde L(r\tilde\Lambda_0)$、すなわち$\varphi(r\Lambda_0(t))=r\varphi(\Lambda_0(t))$。(H3)より$\Lambda_0(t)$は$[0,\infty)$全体を動くので、すべての$u\ge0$で$\varphi(ru)=r\varphi(u)$。また$u\downarrow0$で$v=\varphi(u)\to0$で、$-\log L(u)=-\log\tilde L(v)$の両辺はそれぞれ$u$と$v$に漸近的に等しいので$\varphi(u)/u\to1$。$\varphi(ru)=r\varphi(u)$を$n$回使うと
+\[
+\varphi(u)=\frac{\varphi(r^nu)}{r^n}=u\cdot\frac{\varphi(r^nu)}{r^nu}\xrightarrow[n\to\infty]{}u .
+\]
+よって$\varphi$は恒等写像で、$L=\tilde L$、$\Lambda_0=\tilde\Lambda_0$。ラプラス変換の一意性(K2)より$Z$の分布も同じである。
+\end{proof}
+
+\noindent\textbf{依存}：\cref{thm:05-pop,thm:05-copula}、PR2 命題6.22。\textbf{使われる場所}：\cref{cex:05-ps}。
+
+\begin{hanrei}[{平均が無限大：$\E[Z]<\infty$だけを外す}]\label[hanrei]{cex:05-ps}
+$Z$が指数$\alpha$の正安定なら$S_x=\exp\{-(r^x\Lambda_0)^\alpha\}=\exp\{-(r^\alpha)^x\Lambda_0^\alpha\}$となる。これは$Z\equiv1$（平均有限）、比$r^\alpha$、基準$\Lambda_0^\alpha$のモデルと同じ生存関数である。ほかの仮定（$Z>0$で群と独立、$r\ne1$、$\Lambda_0^\alpha$は連続で$0$から$\infty$まで）はそのまま成り立つ。比例ハザードのまま残るので、条件つきの効果$r$と個人差の指数$\alpha$は分けられない。$r^\alpha$だけが分かる。
+\end{hanrei}
+
+\noindent 証明は、$t$が$0$に近いところの累積ハザードの比から$r$を読んだ。早い時期では、起こりやすい人もまだ抜けていないので、集団の比は条件つきの比$r$に近いからである（\cref{thm:05-hr}(d)）。識別できることと、有限の標本でうまく推定できることは別である。追跡の初めはイベントが少なく、$r$と$\theta$の推定は分布の形の仮定に大きく頼ることになる。
+
+\noindent ここで使った仮定は2種類に分けられる。\emph{識別の仮定}は、「条件つき比例ハザード」「$Z$と$x$の独立」「$\E[Z]<\infty$」で、データからは確かめられない。\emph{推定の仮定}は、打ち切りの独立性や$\lambda_0$の形である。打ち切りについては次節で述べる。同じ組に2人いるクラスターのデータでは、組の中の従属が$L$の情報を与える（\cref{thm:05-cross,thm:05-tau}）ので状況は違うが、この章ではその識別定理は扱わない。
+
+\section{推定：ガンマ共有フレイルティ}\label{sec:05-est}
+
+\subsection{モデルと尤度}
+
+組$i=1,\dots,G$、組の中の人$j=1,\dots,n_i$とする。組どうしは独立である。
+\begin{description}[leftmargin=3.2em,style=sameline]
+\item[(E1)] $Z_i$は分散$\theta>0$のガンマ分布（平均$1$）で、共変量$x_{ij}$と独立。
+\item[(E2)] $Z_i$と$x_i$を与えると、$T_{ij}$（$j=1,\dots,n_i$）は独立で、ハザードは$Z_i\lambda_0(t)e^{\beta\transp x_{ij}}$。
+\item[(E3)] $x_i$を与えると、打ち切り$(C_{i1},\dots,C_{in_i})$は$(Z_i,T_{i1},\dots,T_{in_i})$と独立で（条件つき独立打ち切り）、その分布は$(\beta,\theta,\lambda_0)$を含まない。
+\end{description}
+(E1)--(E2)は確率モデル、(E3)は推定の仮定で、データからは確かめられない。(E3)は$Z_i$とも独立であることを含む。$Z_i$が大きい組ほど早く脱落するなら、この章の式は使えない。
+
+1人の観測$(\tilde t_{ij},\delta_{ij})$の、$Z_i=z$を与えた寄与は、打ち切りの因子（母数を含まない）を除いて
+\[
+\bigl(z\lambda_0(\tilde t_{ij})e^{\beta\transp x_{ij}}\bigr)^{\delta_{ij}}\exp\{-z\Lambda_0(\tilde t_{ij})e^{\beta\transp x_{ij}}\}
+\]
+である（$\delta=1$は密度、$\delta=0$は生存関数で、(E3)を使う）。組の尤度は、これを$j$について掛けて$z$で積分する。
+
+\begin{teiri}[E 段階と観測尤度]\label[teiri]{thm:05-estep}\Shoumei\
+(E1)--(E3)のもとで、$D_i=\sum_j\delta_{ij}$、$H_i=\sum_j\Lambda_0(\tilde t_{ij})e^{\beta\transp x_{ij}}$とする。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item 観測を与えた$Z_i$の分布は、形状$1/\theta+D_i$、率$1/\theta+H_i$のガンマ分布で
+\[
+w_i=\E[Z_i\mid\text{観測}]=\frac{1+\theta D_i}{1+\theta H_i}.
+\]
+\item 組$i$の尤度は、母数を含まない因子を除いて
+\[
+L_i=\Bigl\{\prod_j(\lambda_0(\tilde t_{ij})e^{\beta\transp x_{ij}})^{\delta_{ij}}\Bigr\}\Bigl\{\prod_{k=0}^{D_i-1}(1+k\theta)\Bigr\}(1+\theta H_i)^{-1/\theta-D_i},
+\]
+観測の対数尤度は
+\[
+\ell=\sum_i\Bigl[\sum_j\delta_{ij}\{\log\lambda_0(\tilde t_{ij})+\beta\transp x_{ij}\}+\sum_{k=0}^{D_i-1}\log(1+k\theta)-\Bigl(\frac1\theta+D_i\Bigr)\log(1+\theta H_i)\Bigr].
+\]
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+$Z_i=z$の寄与の積は$z^{D_i}e^{-zH_i}$と$z$を含まない$\prod(\lambda_0e^{\beta\transp x})^{\delta}$の積である。これに$Z_i$の密度$\theta^{-1/\theta}z^{1/\theta-1}e^{-z/\theta}/\Gamma(1/\theta)$を掛けると、$z$の部分は$z^{1/\theta+D_i-1}e^{-(1/\theta+H_i)z}$に比例する。ベイズの定理から(a)の事後分布が出る。平均は形状／率$=(1/\theta+D)/(1/\theta+H)=(1+\theta D)/(1+\theta H)$。
+
+(b) $z$で積分すると
+\[
+\frac{\theta^{-1/\theta}}{\Gamma(1/\theta)}\frac{\Gamma(1/\theta+D_i)}{(1/\theta+H_i)^{1/\theta+D_i}} .
+\]
+$\Gamma(1/\theta+D)/\Gamma(1/\theta)=\prod_{k<D}(1/\theta+k)=\theta^{-D}\prod_{k<D}(1+k\theta)$、$(1/\theta+H)^{-(1/\theta+D)}=\theta^{1/\theta+D}(1+\theta H)^{-(1/\theta+D)}$である。掛けると$\theta$のべきはすべて消える。
+\end{proof}
+
+\noindent\textbf{依存}：\cref{def:05-shared}の$n_i$人版。\textbf{使われる場所}：\cref{meidai:05-ppl,meidai:05-score}。
+
+\begin{reidai}[EM の1回の更新]\label{reidai:05-em}
+2人組が3つあり、観測（年）は、組1が$(1,2)$で2人ともイベント、組2が$(4,5)$で2人とも打ち切り、組3が$(1,6)$で時刻1の人だけがイベントだった。共変量はなく、$\lambda_0$は定数とする。$\theta=1$を固定し、現在の値を$\lambda_0=0.2$として、EM を1回更新せよ。
+\end{reidai}
+\begin{kaitou}{reidai:05-em}
+E 段階。$H_i=0.2\times(\text{観察時間の和})$で$(0.6,\ 1.8,\ 1.4)$、$D_i=(2,0,1)$なので
+\[
+w=\Bigl(\frac{3}{1.6},\ \frac{1}{2.8},\ \frac{2}{2.4}\Bigr)=(1.875,\ 0.357,\ 0.833).
+\]
+M 段階。$w$を固定すると、$\lambda_0$が定数の場合の対数尤度は$\sum_iD_i\log\lambda_0-\lambda_0\sum_iw_iW_i$（$W_i=(3,9,7)$は組の観察時間の和）で、最大点は
+\[
+\lambda_0=\frac{\sum D_i}{\sum w_iW_i}=\frac{3}{5.625+3.214+5.833}=0.204 .
+\]
+重みの大きい組1（早くイベントが起きた組）の時間が重く数えられ、重みの小さい組2の時間は軽く数えられる。$\theta$を大きくするほど$w_i$は$D_i/H_i$に近づく。
+\end{kaitou}
+
+\noindent $H_i$は「$Z_i=1$なら起きると期待されるイベント数」である。$D_i>H_i$の組は起こりやすいと推定され、$w_i>1$になる。$\theta\to0$で$w_i\to1$、$\theta$が大きいほど実測の$D_i/H_i$に近づく。
+
+\subsection{EMアルゴリズム}
+
+$\lambda_0$を決めないセミパラメトリックな場合は、$\Lambda_0$をイベント時刻でだけ跳ぶ階段関数にし、(b)の$\lambda_0(\tilde t)$を跳びの大きさに置き換えた式を尤度とする。閉じた形の最大点はない。$Z_i$が観測できれば簡単なので、$Z_i$を欠測と見て EM を回す\cite{klein1992}。完全データの対数尤度は$\sum_i\log f(Z_i;\theta)$と、$\sum_{ij}[\delta_{ij}\{\log\Delta\Lambda_0+\beta\transp x_{ij}+\log Z_i\}-Z_i\Lambda_0(\tilde t_{ij})e^{\beta\transp x_{ij}}]$の和である。
+\begin{enumerate}[label=(\arabic*),leftmargin=*]
+\item E 段階：現在の母数で\cref{thm:05-estep}(a)の$w_i$（と、$\theta$の更新に使う$\E[\log Z_i\mid\text{観測}]$）を計算する。
+\item M 段階（$\beta,\Lambda_0$）：$Z_i$を$w_i$に置き換えた式を最大化する。$\Lambda_0$の跳びについては、イベント時刻$t_k$で$d_k/\sum_{R(t_k)}w_ie^{\beta\transp x_{ij}}$（重みつきブレスロー）。これを代入すると、$\log w_i$をオフセットにしたコックスの部分尤度が出る（SV1 定理8.7と同じ計算）。
+\item M 段階（$\theta$）：$\sum_i\E[\log f(Z_i;\theta)\mid\text{観測}]$を$\theta$について1次元で最大化する。
+\end{enumerate}
+EM の1回の更新は観測尤度を減らさない（事後分布どうしのカルバック・ライブラー情報量が非負なため）。ただし、大域的な最大に収束するとは限らないので、複数の初期値を試す。M 段階のコックスのプログラムが出す標準誤差は$w_i$を定数と見たものなので、そのまま使わない。分散の推定は別の計算が要る。
+
+\noindent\Inyou\ $\Lambda_0$を階段関数にして観測尤度を最大にする推定量（ノンパラメトリック最尤推定量）は、適当な正則条件のもとで一致性と漸近正規性をもち、漸近分散も一致推定できる。共変量のないガンマ共有フレイルティでは、一致性はマーフィ\cite{murphy1994}、漸近正規性と分散の推定は同じくマーフィ\cite{murphy1995}の結果である。共変量のある相関ガンマフレイルティ（共有フレイルティを含む）についてはパーナー\cite{parner1998}の結果がある。パーナーは、離散化した観測情報行列の逆行列が漸近分散の一致推定量になることを示している。いずれも原論文の本文は読んでいないので、正則条件は原論文で確かめる。
+
+\subsection{罰則つき部分尤度との関係}
+
+$b_i=\log Z_i$を母数のように扱い、部分尤度に罰則を加えたもの
+\[
+\mathrm{PPL}(\beta,b;\theta)=\sum_{(ij):\delta_{ij}=1}\Bigl\{\beta\transp x_{ij}+b_i-\log\sum_{(kl)\in R(\tilde t_{ij})}e^{\beta\transp x_{kl}+b_k}\Bigr\}+\frac1\theta\sum_i(b_i-e^{b_i})
+\]
+を考える。ソフトウェアで使われる方法で、$\theta$を固定すれば EM と同じ推定値を与える\cite{therneau2003}。
+
+\begin{meidai}[固定した$\theta$での一致]\label[meidai]{meidai:05-ppl}\Shoumei\
+イベント時刻に同順位はないとし、$\theta>0$を固定する。$(\beta,b)$が$\mathrm{PPL}$の停留点であることと、$w_i=e^{b_i}$、$\Lambda_0$を$(\beta,w)$の重みつきブレスロー推定量としたとき、$(\beta,w,\Lambda_0)$が EM の更新で変わらないことは同じである。$\mathrm{PPL}$は$(\beta,b)$について凹なので、停留点があれば最大点である。
+\end{meidai}
+\begin{proof}
+$b_i$で微分する。部分尤度の項は、組$i$のイベント数$D_i$から、各イベント時刻で組$i$の人がリスク集合に占める重みの割合を足したものを引く。並べ替えると後者は$\sum_je^{\beta\transp x_{ij}+b_i}\Lambda_0(\tilde t_{ij})=w_iH_i$である（$\Lambda_0$はブレスローの形）。罰則の微分は$(1-w_i)/\theta$なので、
+\[
+D_i-w_iH_i+\frac{1-w_i}\theta=0\iff w_i=\frac{1+\theta D_i}{1+\theta H_i}.
+\]
+これは\cref{thm:05-estep}(a)の E 段階の式である。$\beta$の微分はオフセット$b_i$のコックスのスコアで、M 段階の方程式と同じである。凹性は、部分尤度の各項が線形予測子について凹（$\log\sum\exp$が凸）で、$(\beta,b)\mapsto$線形予測子が線形、$b-e^b$が凹だからである。
+\end{proof}
+
+\noindent $\mathrm{PPL}$は$\theta$を選ばない。$\theta$は、各$\theta$で$(\beta,\Lambda_0)$を求めて観測尤度$\ell$を比べて選ぶ。$\mathrm{PPL}$の値そのものを$\theta$の比較に使ってはいけない。タイがあるときは、近似の方法（SV1 第8章）で結果がわずかに変わる。
+
+\subsection{分散が\texorpdfstring{$0$}{0}かどうかの検定}
+
+$H_0:\theta=0$（独立、個人差なし）は、母数空間$[0,\infty)$の\emph{端}にある。
+
+\begin{meidai}[$\theta=0$でのスコア]\label[meidai]{meidai:05-score}\Shoumei\
+$\beta$と$\Lambda_0$を固定すると、$\theta\downarrow0$で
+\[
+\frac{\partial\ell_i}{\partial\theta}\Big|_{0+}=\frac{(D_i-H_i)^2-D_i}2 .
+\]
+\end{meidai}
+\begin{proof}
+$\ell_i$の$\theta$による部分は$\sum_{k<D}\log(1+k\theta)-(1/\theta+D)\log(1+\theta H)$である。第1項は$\theta D(D-1)/2+O(\theta^2)$。$\log(1+\theta H)=\theta H-\theta^2H^2/2+O(\theta^3)$なので、第2項は$-H+\theta H^2/2-\theta DH+O(\theta^2)$。和の$\theta$の係数は$\{D(D-1)-2DH+H^2\}/2$である。
+\end{proof}
+
+\noindent これは過分散の検定と同じ形である。組のイベント数$D_i$が$H_i$から大きくずれる（ポアソンより散らばる）ほど正になる。$\lambda_0$が有限次元の母数型で、ST1 第II巻 定理14.4の仮定が成り立つ場合には、系14.8(a)により尤度比統計量$2\{\ell(\hat\theta)-\ell(0)\}$の帰無分布は$\tfrac12\chisq_0+\tfrac12\chisq_1$になる。仮定を確かめる責任は使う側にある。このとき$5\%$の棄却限界は$2.706$で、$3.84$を使うと保守的になる。セミパラメトリック（$\Lambda_0$が無限次元）の場合は、この定理の範囲の外で、この章では示さない。また、1人1組で共変量がなく、$\Lambda_0$の形を決めない場合は、\cref{thm:05-ident}により$\theta$が識別できないので、この検定はできない。$\lambda_0$を母数型にすると$\theta$が識別できて検定を計算できる場合もあるが、個人差があるかどうかは$\lambda_0$の形の仮定に頼って決まる。
+
+\section{静的なフレイルティと動く潜在過程}\label{sec:05-bridge}
+
+フレイルティは、1人の起こりやすさを最初から固定する。健康状態が病気や治療で動くなら、起こりやすさは過程$Z_t$になる。2状態の簡単な例で違いを見る。$Z_t\in\{a,b\}$（$0\le a<b$）が率$q>0$で入れ替わり、始めは半々で、ハザードは$Z_t$（治療群は$rZ_t$）とする。$p(t)=(\Prob(T>t,Z_t=a),\Prob(T>t,Z_t=b))\transp$は、次の方程式に従うものとしてモデルを定める（入れ替わりとイベントによる流出。SV4 第9章）。
+\[
+\frac{\dd p}{\dd t}=-Ap,\qquad A=\begin{pmatrix}a+q&-q\\-q&b+q\end{pmatrix},\qquad p(0)=\Bigl(\tfrac12,\tfrac12\Bigr)\transp .
+\]
+
+\begin{meidai}[動くフレイルティの極限]\label[meidai]{meidai:05-switch}\Shoumei\
+上のモデルで、$S=p_1+p_2$のハザードは、$t\to\infty$で
+\[
+\nu_1(a,b,q)=\frac{a+b}2+q-\sqrt{\Bigl(\frac{b-a}2\Bigr)^2+q^2}
+\]
+に向かう。治療群の集団ハザード比の極限は$\nu_1(ra,rb,q)/\nu_1(a,b,q)$である（$\det A=ab+q(a+b)>0$なので$\nu_1>0$）。
+\end{meidai}
+\begin{proof}
+$A$は対称で、固有値は$\nu_{1,2}=\frac{a+b}2+q\mp\sqrt{\cdot}$。$\nu_1$の固有ベクトル$v$は$(a+q-\nu_1)v_1=qv_2$をみたし、$a+q-\nu_1=-\frac{b-a}2+\sqrt{(\frac{b-a}2)^2+q^2}>0$なので$v_1,v_2$は同じ符号にとれる。$p(t)=c_1'e^{-\nu_1t}v+c_2'e^{-\nu_2t}u$（$u$は$\nu_2$の固有ベクトル）で、$c_1'=v\transp p(0)/\abs v^2>0$、$\mathbf1\transp v>0$だから、$S$の主要項の係数は正である。$S=c_1e^{-\nu_1t}+c_2e^{-\nu_2t}$（$c_1>0$、$\nu_2>\nu_1$）のハザードは$\nu_1$に向かう。
+\end{proof}
+
+\noindent $q\to0$では$\nu_1\to a$（$a>0$なら比は$r$）、$q\to\infty$では$\nu_1\to(a+b)/2$（比は$r$）である。中間の$q$では$r$と違う値になる（\cref{enshu:05-C4}）。静的な場合の極限と比べた表を示す。
+
+\begin{center}\small
+\begin{tabular}{@{}L{32mm}L{56mm}L{62mm}@{}}
+\toprule
+ & 静的なフレイルティ $Z$ & 動く潜在過程 $X_t$（イベント率$k(X_t)$） \\
+\midrule
+潜在変数 & 時間で変わらない & 時間とともに動く \\
+集団ハザード & $\lambda_0\,\E[Z\mid T>t]$ & $\E[k(X_t)\mid T>t]$ \\
+長時間の極限 & $\lambda_0$と$Z$の分布（下限、$m$の減り方）で決まる & 2状態の例では$\nu_1$。一般には生成作用素のスペクトルと初期分布の条件が要る（有限状態は SV4 第1章、有界区間で消滅率のある拡散は PR6 定理8.12・命題16.18、二次の消滅率は SV4 第6章） \\
+集団ハザード比の極限 & $m(s)\sim c_0s^{-\kappa}$なら$r^{1-\kappa}$ & 2状態の例では$\nu_1(ra,rb,q)/\nu_1(a,b,q)$。$r$とも$1$とも一般に違う \\
+生存者の条件づけ & 重み$e^{-s Z}$ & 経路の重み$\exp\{-\int_0^tk(X_u)\,\dd u\}$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent 静的なフレイルティは、$X_t$が動かない特別な場合にあたる。$X_t$が拡散過程の場合は SV4 第6章と第9章で扱う。
+
+\section{使えない場面}\label{sec:05-unusable}
+
+\textbf{単変量のデータで個人差の大きさを言いたいとき。} \cref{thm:05-ident}により、基準ハザードを決めないかぎり分からない。
+
+\textbf{共変量の効果が有限平均の仮定に頼るとき。} 正安定のように平均が無限大の個人差があると、集団の比例ハザードから条件つきの効果は取り出せない（\cref{cex:05-ps}）。
+
+\textbf{従属が負のとき。} 共有フレイルティは正の従属しか作れない（\cref{thm:05-copula}(b)）。一方が起きると他方が起きにくくなる場面には使えない。
+
+\textbf{$Z$を生物学的な量として読むとき。} $Z$は測れないばらつきをまとめた仮定の量である。分布を変えると、時間とともに集団ハザード比がどう動くかが変わる。分布の選択はデータだけでは確かめにくい。
+
+\textbf{組の大きさがイベントの起こりやすさに関係するとき。} この章の尤度は$n_i$を固定したもので、情報をもつクラスターサイズには別の扱いが要る。
+
+\textbf{打ち切りが$Z$に依存するとき。} (E3)が破れると\cref{thm:05-estep}は使えない。
+
+\textbf{起こりやすさが時間とともに動くとき。} \cref{cex:05-dyn,meidai:05-switch}の場合で、静的な$Z$ではなく過程を使う。
+
+\section{数値実験}\label{sec:05-sim}
+
+2群（$r=0.5$、$\lambda_0=1$）で、$Z$の分布は、ガンマ（$\theta=1$）、逆ガウス（$\theta=1$）、正安定（$\alpha=0.5$）、2点$\{0.1,1.9\}$の4通り。群ごとに$2$万人、反復$200$回、シード$20261231$（\texttt{verify/sim\_ch05.py}）。集団のハザード比は、時点では推定できないので、区間$[u,v]$での累積ハザードの増分の比$\{\Lambda_1(v)-\Lambda_1(u)\}/\{\Lambda_0(v)-\Lambda_0(u)\}$を、生存割合から推定した。理論値は\cref{thm:05-pop}の$-\log S$から閉じた式で出る。実行の前に固定した合否の基準は、(C1) 12個すべての比で、平均と理論値の差がモンテカルロ標準誤差（MCSE）の$3.53$倍以内（両側$0.005/12$に対応）、(C2) MCSE が理論値の$1\%$以下、(C3) ガンマの比が区間の順に増える、である。
+
+\begin{center}\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+分布（かっこ内は$t\to\infty$の極限） & $[0,0.5]$ & $[1,2]$ & $[4,8]$ \\
+\midrule
+ガンマ（$1$） & $0.551$\;($0.550$) & $0.709$\;($0.710$) & $0.865$\;($0.869$) \\
+逆ガウス（$0.707$） & $0.543$\;($0.543$) & $0.632$\;($0.631$) & $0.680$\;($0.680$) \\
+正安定（$0.707$） & $0.708$\;($0.707$) & $0.708$\;($0.707$) & $0.704$\;($0.707$) \\
+2点（$0.5$） & $0.559$\;($0.560$) & $1.054$\;($1.054$) & $0.565$\;($0.565$) \\
+\bottomrule
+\end{tabular}
+\end{center}
+2列目から4列目のかっこ内は区間の比の理論値である。3つの基準はすべて満たした（MCSE は$0.0007$から$0.0020$）。2点分布では比が$1$を超えてから下がり、\cref{cex:05-two}の非単調性が見える。失敗条件として、治療群の$Z$だけを$1.5$倍にした（$Z$と群の独立を壊した）ガンマの実験では、$[0,0.5]$の比が$0.787$となり、独立の場合の理論値$0.550$から大きくずれた。集団の比から条件つきの$r$を読むには、独立の仮定が要る。
+
+同じスクリプトで、$\tau=0.5$になる2つの分布（ガンマ$\theta=2$、正安定$\alpha=0.5$）から$2000$組の標本$\tau$を$200$回取ると、平均はそれぞれ$0.5011$、$0.5016$（MCSE は$0.0007$と$0.0008$）で、\cref{kei:05-taus}と合った。実験は式との一致を見ただけで、証明の代わりではない。
+
+\subsection{実データ：kidney と rats}
+
+R の \texttt{survival} パッケージ（3.8-3）にある2つのデータに、ガンマ共有フレイルティを当てはめた（\texttt{coxph} の \texttt{frailty(method = "em")}、同順位はエフロンの近似。\texttt{verify/check\_ch05.py}）。\texttt{kidney} は透析患者38人の、カテーテル挿入部の感染までの日数で、1人に2回の記録がある（患者が組）。共変量は性別（女性の男性に対する比を見る）である。\texttt{rats} は同じ腹から生まれた3匹のうち1匹に薬を与えた発がん実験で、雌の50腹150匹（イベント40件）を使い、腹を組にした。
+\begin{center}\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+データ & 係数（フレイルティなし） & 係数（ガンマ共有） & $\hat\theta$ \\
+\midrule
+\texttt{kidney}（性別） & $-0.838$ & $-1.563$ & $0.398$ \\
+\texttt{kidney}（1人を除く37人） & $-1.680$ & $-1.680$ & $0.000$ \\
+\texttt{rats}（薬） & $0.905$ & $0.914$ & $0.499$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+\texttt{kidney} では、フレイルティを入れると係数の絶対値が大きくなる。係数の意味も、集団の比較から「同じ$Z$をもつ人の中の比較」に変わる。ただし、感染までの時間が長い男性の患者1人（番号21）を除くと、$\hat\theta$はほぼ$0$になり、フレイルティのないモデルの係数がはじめから$-1.680$になる。この例の「個人差の分散」は、ほとんど1人の観測が作っている。$\hat\theta$が正に出たときは、少数の組の影響を調べる。\texttt{rats} では、$\hat\theta$が$0.5$でも係数はほとんど変わらない。イベントが少なく、累積ハザードが小さい範囲では、集団の比が条件つきの比に近いことと合う（\cref{thm:05-hr}(a)で$s$が小さい場合）。上の$\hat\theta$は推定値だけで、$0$でないことを検定したものではない。
+
+\begin{summarybox}
+\begin{itemize}
+\item $Z$を与えた比例ハザード\cref{eq:05-model}と$\lambda_0$の連続性のもとで、$S=L(\Lambda_0)$、$\mu=\lambda_0\E[Z\mid T>t]$（$\Lambda_0>0$）。$m(s)=\E[Z\mid T>t]$の微分は$-\Var_s$で、$Z$が定数でなければ下がる。
+\item $Z$と群が独立で条件つきの比が$r$のとき、集団の比は、$\Lambda_0\to\infty$で、ガンマなら$1$へ、逆ガウスなら$\sqrt r$へ向かい、正安定では$r^\alpha$で一定。$Z$の下限が正なら$r$へ戻り、途中で$1$を超えることもある。生存曲線の大小は変わらない。
+\item 共有フレイルティは$S=L(s_1+s_2)$で、$Z>0$ならアルキメデス型コピュラ。相互比は$1+$生存者の$Z$の相対分散。$\tau=1-4\int sL'^2\dd s$（$Z>0$、$\Lambda_{0j}\to\infty$）。
+\item 共変量のない単変量データでは、$Z$の分布は決まらない（$\Lambda_0$を自由にするとき）。2群の場合は、条件つき比例ハザード（$r\ne1$）、$Z>0$で群と独立、$\E[Z]=1$、$\Lambda_0$が連続で$0$から$\infty$まで動く、という仮定のもとで決まる。
+\item ガンマ共有フレイルティでは$Z$の事後分布がガンマで、$w_i=(1+\theta D_i)/(1+\theta H_i)$。固定した$\theta$で罰則つき部分尤度と EM は同じ（同順位なし）。$\theta=0$の検定は境界の問題。
+\end{itemize}
+\textbf{訳語}：フレイルティ（frailty）、共有フレイルティ（shared frailty）、相関フレイルティ（correlated frailty）、正安定分布（positive stable distribution）、逆ガウス分布（inverse Gaussian distribution）、相互比（cross ratio）、罰則つき部分尤度（penalized partial likelihood）、アルキメデス型コピュラ（Archimedean copula）。
+\end{summarybox}
+
+\section{演習}\label{sec:05-ex}
+
+難易度は A（確認）、B（標準）、C（発展）、D（研究の入口）である。解答は次の節にある。特に断らないかぎり、\cref{eq:05-model}の形で$Z$は時間によらず、群とは独立とする。
+
+\begin{enshu}[\Nan{A}]\label{enshu:05-A1}
+$Z$が分散$0.5$（平均$1$）のガンマ分布で、$\lambda_0=0.1$（/年）とする。$t=10$の$S$、生き残った人の$Z$の平均と分散、集団のハザードを求めよ。
+\par\noindent 使う道具：\cref{prop:05-three}。目安8分。
+\end{enshu}
+\begin{enshu}[\Nan{A}]\label{enshu:05-A2}
+$r=0.5$とする。(1) 分散$2$のガンマで$s=1,3$の集団ハザード比と極限を求めよ。(2) 分散$1$の逆ガウスで$s=4$の値と極限を求めよ。
+\par\noindent 使う道具：\cref{thm:05-hr}。目安8分。
+\end{enshu}
+\begin{enshu}[\Nan{A}]\label{enshu:05-A3}
+分散$2$のガンマ共有フレイルティをもつ組について、$S_1=S_2=0.5$の時点の$S(t_1,t_2)$、ケンドールの$\tau$、相互比を求め、独立の場合の$S(t_1,t_2)$と比べよ。
+\par\noindent 使う道具：\cref{ex:05-clayton,kei:05-taus,thm:05-cross}。目安8分。
+\end{enshu}
+\begin{enshu}[\Nan{B}]\label{enshu:05-B1}
+$Z\in\{0.5,1.5\}$が半々、$\lambda_0=1$とする。$\Lambda_0=2$で、生存者のうち$Z=1.5$の割合、集団ハザード、$r=0.5$の集団ハザード比を求めよ。極限はいくつか。
+\par\noindent 使う道具：\cref{thm:05-pop,thm:05-surv,thm:05-hr}。目安20分。
+\end{enshu}
+\begin{enshu}[\Nan{B}]\label{enshu:05-B2}
+指数$\alpha$の正安定の共有フレイルティをもつ2群で、群ごとの集団ハザード比が$0.7$、組の中のケンドールの$\tau$が$0.5$と分かった。条件つきハザード比$r$を求めよ。何を仮定したから求められたかも述べよ。
+\par\noindent 使う道具：\cref{thm:05-hr,kei:05-taus}。目安15分。
+\end{enshu}
+\begin{enshu}[\Nan{B}]\label{enshu:05-B3}
+分散$0.5$のガンマ共有フレイルティで、ある組の3人のうち2人がイベントを起こし、$H_i=0.8$だった。$Z_i$の事後分布、$w_i$、事後分散を求め、この組の尤度のうち$\theta,\ H_i$による因子を計算せよ。
+\par\noindent 使う道具：\cref{thm:05-estep}。目安15分。
+\end{enshu}
+\begin{enshu}[\Nan{B}]\label{enshu:05-B4}
+4つの組の$(D_i,H_i)$が$(3,1.5),(0,1.0),(2,1.0),(0,1.5)$である（$\beta$と$\Lambda_0$は固定）。$\theta=0$での対数尤度のスコアを求め、符号の意味を述べよ。さらに、$\theta=0$のもとで$\sum_i H_i=\sum_iD_i$となることの意味を述べよ。
+\par\noindent 使う道具：\cref{meidai:05-score}。目安15分。
+\end{enshu}
+\begin{enshu}[\Nan{B}]\label{enshu:05-B5}
+$S(t)=(1+t)^{-2}$を、(1) $Z\equiv1$、(2) 分散$1$のガンマ、(3) 指数$\tfrac12$の正安定、の3通りのフレイルティで表すとき、それぞれの$\Lambda_0$と$\lambda_0$を求めよ。
+\par\noindent 使う道具：\cref{thm:05-ident}。目安20分。
+\end{enshu}
+\begin{enshu}[\Nan{C}]\label{enshu:05-C1}
+分散$\theta$の逆ガウス共有フレイルティ（$\Lambda_{0j}\to\infty$）について、(1) $\lambda_{0j}(t_j)>0$、$\Lambda_{02}(t_2)>0$の点で、$s=\Lambda_{01}(t_1)+\Lambda_{02}(t_2)$とすると、相互比が$1+\theta/\sqrt{1+2\theta s}$であることを示せ。(2) $E_1(x)=\int_x^\infty e^{-u}/u\,\dd u$を使い、$\tau=\tfrac12-\dfrac1\theta+\dfrac2{\theta^2}e^{2/\theta}E_1(2/\theta)$を導け。(3) $0<\tau<\tfrac12$を示せ。
+\par\noindent 使う道具：\cref{thm:05-tau,thm:05-cross}。目安60分。
+\end{enshu}
+\begin{enshu}[\Nan{C}]\label{enshu:05-C2}
+$Z\in\{0.1,1.9\}$が半々、$\lambda_0=1$、$r=\tfrac12$とする。(1) $s=2.5$で集団ハザード比が$1$を超えることを示せ。(2) それでもすべての$s>0$で$S_1>S_0$であることを示し、累積ハザードの比較と矛盾しないことを述べよ。(3) $s\to\infty$の比の極限を、\cref{thm:05-surv}を使わずに直接示せ。
+\par\noindent 使う道具：\cref{thm:05-pop,prop:05-order}。目安45分。
+\end{enshu}
+\begin{enshu}[\Nan{C}]\label{enshu:05-C3}
+$Y_0,Y_1,Y_2$を独立で、率$1/\theta$、形状がそれぞれ$k_0,k_1,k_1$のガンマ変数とし、$k_0+k_1=1/\theta$とする。$Z_j=Y_0+Y_j$（相関ガンマフレイルティ）で、$Z_1,Z_2$を与えると$T_1,T_2$は独立で累積ハザードは$Z_j\Lambda_{0j}$とする。(1) 周辺の$Z_j$の分布と$\Corr(Z_1,Z_2)$を求めよ。(2) 同時生存関数を求めよ。(3) 時間の原点（$s_1=s_2=0$）での相互比を求め、共有フレイルティと比べよ。
+\par\noindent 使う道具：ガンマのラプラス変換、\cref{def:05-shared}。目安45分。
+\end{enshu}
+\begin{enshu}[\Nan{C}]\label{enshu:05-C4}
+\cref{meidai:05-switch}で$a=0.5$、$b=1.5$、$r=0.5$とする。(1) $q=0.5$の集団ハザード比の極限を、平方根だけで計算せよ。(2) $q\to0$と$q\to\infty$の極限を求めよ。(3) 静的な2点分布$\{a,b\}$（$q=0$の場合）の極限と比べ、何が違うかを述べよ。
+\par\noindent 使う道具：\cref{meidai:05-switch,thm:05-hr}。目安40分。
+\end{enshu}
+\begin{enshu}[\Nan{D}]\label{enshu:05-D1}
+組の大きさは$2$で、組の中の1人は$x=0$、もう1人は$x=1$とする。真のモデルでは、組に共通の$Z$が指数$\alpha=0.5$の正安定で（$x$と独立）、$Z$を与えると2人は独立、条件つきハザードは$Ze^{\beta x}\lambda_0(t)$（$\lambda_0\equiv1$、$e^{\beta}=0.5$）である。打ち切りは$(Z,T_1,T_2)$と独立とする。解析者がガンマ共有フレイルティ（$\Lambda_0$の形は決めない）を当てはめると、$\hat\theta$と$\hat\beta$は組の数を増やすと何に向かうか。打ち切りの分布を変えて調べよ。
+\par\noindent 目安は数時間以上。
+\end{enshu}

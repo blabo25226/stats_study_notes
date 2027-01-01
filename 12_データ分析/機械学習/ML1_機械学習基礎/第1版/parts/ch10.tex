@@ -1,0 +1,635 @@
+\chapter{決定木・バギング・ランダムフォレスト}\label{ch:10}
+
+\begin{goalbox}
+\begin{enumerate}
+\item 回帰木の1回の分割を手で計算し、葉の定数が平均になることと、二乗誤差の減り方の式を証明できる。分類では、不純度が凹なら分割で重みつき不純度が増えないことと、誤分類率が良い分割を見逃す理由を説明できる。
+\item 相関のある予測を$B$個平均したときの分散の式を使い、「平均でどこまで良くなるか」を言える。
+\item バギングが$B\to\infty$で何に収束するかを証明し、「母集団から学習データを引き直す理想の集計」と「実際のバギング」を区別できる。
+\item out-of-bag 誤差が何を見積もっているかを、確率$(1-1/n)^n$から説明できる。
+\item 不純度の重要度と置換重要度の偏りを計算で示し、どちらにも因果の意味がないことを説明できる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad 第1章（リスク、経験リスク最小化、偏り・分散分解）、第6章（交差検証、楽観）。条件付き期待値は PR2 第3章。『現代数理統計学の基礎』第2章から第7章の程度の数理統計学と線形代数。
+
+\noindent\textbf{証明なしに使う事実}\quad
+\begin{enumerate}[label=(K\arabic*),leftmargin=*]
+\item PR2 の独立性補題（定理3.14）、条件付き期待値の塔の性質と取り出し（定理3.7）、分散の分解$\Var Z=\E\,\Var(Z\mid\mathcal G)+\Var\E[Z\mid\mathcal G]$（命題3.16、$\E Z^2<\infty$）。
+\item PR2 の大数の強法則（定理5.10）：対ごとに独立で同分布な、可積分な確率変数の平均は、期待値に概収束する。
+\item 凸関数$\varphi$のイェンセンの不等式$\varphi(\E Z)\le\E\,\varphi(Z)$（$Z$と$\varphi(Z)$は可積分。PR2 定理3.11で$\mathcal G$を自明な$\sigma$加法族にしたもの）。
+\item 第6章の交差検証の期待値（\cref{thm:06-cv}）と、選ぶと楽観的になること（\cref{thm:06-max}）。
+\item （引用）スコルネ、ビオー、ヴェールの一致性定理（\cref{thm:10-cons}）。
+\end{enumerate}
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{この章の記号}\label{tab:10-symbols}
+\begin{tabular}{L{38mm}L{114mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$d=((x_i,y_i))_{i=1}^n$、$D_n$ & 学習用の標本の値と、確率変数としての標本。$x_i\in\R^p$、$p$は変数の数 \\
+$A$、$n_A$、$\bar y_A$ & 節（領域）。その中の学習の点の数と、目的変数の平均。この章の$A$は第6章の「学習の手順」ではない \\
+$S(A)$ & $\sum_{i\in A}(y_i-\bar y_A)^2$（\textbf{和}。平均ではない） \\
+$J$、$\bm p_A$、$\varphi$ & クラスの数、節のクラスの割合のベクトル、不純度の関数。$J$は第6章の候補の数ではない \\
+$T$、$\abs T$、$\alpha$ & 木、葉の数、費用複雑度の係数。$T$は第6章の訓練誤差ではない \\
+$B$、$b$、$q$ & 木の本数、木の番号、各節で調べる変数の数 \\
+$W_b=(I_b,U_b)$ & $b$本目の木の乱数。$I_b$はブートストラップで引いた番号の列、$U_b$は変数を引く乱数 \\
+$g(x;d,w)$ & 標本$d$と乱数$w$で作った1本の木の、点$x$での予測 \\
+$\hatf_B(x)$、$G(x;d)$ & $B$本の平均と、乱数についての平均$\E\,g(x;d,W)$ \\
+$\pi_n$ & $(1-1/n)^n$（円周率でも、第7章の陽性の割合でもない） \\
+$\sigma^2,\rho$ & \cref{thm:10-avg}の共通の分散と相関 \\
+$r$ & \cref{prop:10-vote}と\cref{enshu:10-B2}で、分類器が1を出す確率$P(c=1)$（$p$は変数の数） \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\section{1本の木は不安定である}\label{sec:10-why}
+
+この章の最初の問いは、こうである。\textbf{1本では当てにならない予測を、たくさん平均すると良くなるのはなぜか。どこまで良くなるのか。}
+
+次の6点を考える。$x$が1つだけの回帰の問題である。
+
+\begin{center}\small
+\begin{tabular}{ccccccc}
+\toprule
+$x$ & 1 & 2 & 3 & 4 & 5 & 6 \\
+$y$ & 5 & 1 & 2 & 6 & 8 & 8 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\emphx{回帰木}（regression tree）は、説明変数の空間を「$x\le t$か、$x>t$か」という問いで区切り、区切った領域ごとに定数を予測する。統計学の言葉でいえば、区間ごとに定数の回帰モデルで、区切りの位置もデータから選ぶ。まず区切りを1か所だけ選ぼう。候補は隣り合う$x$の中点$1.5,2.5,\dots,5.5$の5つである。
+
+区切らずに全体の平均$5$で予測すると、二乗誤差の和は$44$になる。$x\le3.5$で区切ると、左の平均は$8/3$、右の平均は$22/3$で、誤差の和は$34/3$まで下がる。他の4か所でも同じ計算ができる（\cref{reidai:10-six}）。最も下がるのは$3.5$である。
+
+次に$x=4$の$y$を$6$から$2$に変えてみる。同じ計算をすると、最良の区切りは$4.5$に移る（左の平均$2.5$、右の平均$8$）。1点の値が変わっただけで、$3.5<x\le4.5$の範囲の予測は$22/3$から$2.5$へ大きく変わる。区切りを選ぶ操作は不連続なので、木は学習の標本に敏感である。このような敏感さは、標本を引き直したときの予測の分散の大きさとして現れる。そこで、木をたくさん作って平均し、分散を減らす。その限界を決めるのが、木どうしの相関である（\cref{sec:10-avg}）。
+
+\section{回帰木と分類木}\label{sec:10-tree}
+
+\begin{teigi}[決定木]\label{def:10-tree}
+$\R^p$を、「$x_j\le t$か$x_j>t$か」という分割を繰り返して、有限個の直方体の形の領域$A_1,\dots,A_M$に分ける。各領域に定数$c_m$を対応させた
+\[
+f_T(x)=\sum_{m=1}^Mc_m\ind\{x\in A_m\}
+\]
+を\emphx{決定木}（decision tree）の予測という。分割の場所を\textbf{節}（node）、それ以上分けない領域を\textbf{葉}（leaf）といい、葉の数$M$を$\abs T$と書く。
+\end{teigi}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[font=\footnotesize,>=Stealth,
+nd/.style={draw,rounded corners=2pt,inner sep=3pt},lf/.style={draw,circle,inner sep=1.5pt,fill=bkblue!10}]
+\node[nd] (r) at (0,0) {$x_1\le 3$};
+\node[lf] (a) at (-1.5,-1.3) {$A_1$};
+\node[nd] (s) at (1.4,-1.3) {$x_2\le 2$};
+\node[lf] (b) at (0.4,-2.6) {$A_2$};
+\node[lf] (c) at (2.4,-2.6) {$A_3$};
+\draw[->] (r) -- node[left]{はい} (a); \draw[->] (r) -- node[right]{いいえ} (s);
+\draw[->] (s) -- node[left]{はい} (b); \draw[->] (s) -- node[right]{いいえ} (c);
+\begin{scope}[shift={(5.4,-2.7)},scale=0.62]
+\draw[->] (0,0) -- (6,0) node[below]{$x_1$}; \draw[->] (0,0) -- (0,4.6) node[left]{$x_2$};
+\draw (0,0) rectangle (5.5,4.2);
+\draw[thick] (3,0) -- (3,4.2); \draw[thick] (3,2) -- (5.5,2);
+\node at (1.5,2.1) {$A_1$}; \node at (4.25,1) {$A_2$}; \node at (4.25,3.1) {$A_3$};
+\node[below] at (3,0) {3}; \node[left] at (0,2) {2};
+\end{scope}
+\end{tikzpicture}
+\caption{2変数の決定木（左）と、それが作る領域（右）。各領域で予測は定数である。}\label{fig:10-tree}
+\end{figure}
+
+区切りを決めると、残るのは各葉の定数$c_m$を選ぶ問題と、区切りを選ぶ問題である。二乗誤差では、どちらにも閉じた式がある。
+
+\begin{teiri}[葉の定数と分割の効果]\label{thm:10-leaf}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $A$は有限個（$n_A\ge1$）の番号の集合で、各$i\in A$に実数$y_i$がある。
+\item 分割$L,R$は空でなく、互いに交わらず、$L\cup R=A$である。
+\end{enumerate}
+このとき次が成り立つ。\ \Shoumei
+\begin{enumerate}[label=(\alph*)]
+\item すべての$c\in\R$で$\sum_{i\in A}(y_i-c)^2=S(A)+n_A(c-\bar y_A)^2$である。よって二乗誤差の和を最小にする定数は$\bar y_A$で、ほかにない。（(H1)だけで成り立つ。）
+\item 分割による減り方は
+\begin{equation}\label{eq:10-gain}
+\Delta=S(A)-S(L)-S(R)=\frac{n_Ln_R}{n_L+n_R}\,(\bar y_L-\bar y_R)^2\ge0
+\end{equation}
+で、$\Delta=0$となるのは$\bar y_L=\bar y_R$のときに限る。
+\end{enumerate}
+\end{teiri}
+
+\begin{proof}
+(a) $(y_i-c)^2=(y_i-\bar y_A)^2+2(y_i-\bar y_A)(\bar y_A-c)+(\bar y_A-c)^2$を加える。(H1)より和は有限で、$\sum_{i\in A}(y_i-\bar y_A)=0$なので中央の項は消える。右辺の第2項は$c=\bar y_A$のときだけ0になる。
+
+(b) (H2)より$n_A=n_L+n_R$で、$\bar y_A=(n_L\bar y_L+n_R\bar y_R)/n_A$。$A$の上の和は(H2)より$L$の上の和と$R$の上の和に分かれ、それぞれに(a)を$c=\bar y_A$で使うと
+\[
+S(A)=S(L)+n_L(\bar y_A-\bar y_L)^2+S(R)+n_R(\bar y_A-\bar y_R)^2 .
+\]
+$\bar y_L-\bar y_A=\frac{n_R}{n_A}(\bar y_L-\bar y_R)$、$\bar y_R-\bar y_A=-\frac{n_L}{n_A}(\bar y_L-\bar y_R)$を代入すると、係数は$(n_Ln_R^2+n_Rn_L^2)/n_A^2=n_Ln_R/n_A$になる。$n_L,n_R\ge1$だから、$\Delta=0$は$\bar y_L=\bar y_R$と同値である。
+\end{proof}
+
+\noindent\textbf{和と平均の書き方}\quad \cref{eq:10-gain}は誤差の\textbf{和}の減り方である。節の平均二乗誤差$S(A)/n_A$で書くと、重みつきの減り方は$S(A)/n_A-\frac{n_L}{n_A}\frac{S(L)}{n_L}-\frac{n_R}{n_A}\frac{S(R)}{n_R}=\Delta/n_A$である。同じ節の中で分割を比べるときはどちらでも順位が同じだが、木全体で足すときや罰則と比べるときは、どちらかを決めなければならない。この章は和を使う。\cref{eq:10-gain}は、分散分析の群間平方和を2群の場合に書いたものである。葉の定数を平均にすることは、区切りを固定したときの経験リスク最小化（第1章の\cref{def:01-erm}）である。
+
+\noindent\textbf{仮定を外すと}\quad (H2)の「交わらない」だけを外す。$y_1=0,y_2=2$、$A=\{1,2\}$、$L=\{1,2\}$、$R=\{2\}$とすると$L\cup R=A$は成り立つが、左辺は$2-2-0=0$、右辺は$\frac{2\cdot1}{3}(1-2)^2=\frac23$で合わない。損失を絶対値に替えると(a)は成り立たない。$y=(0,0,3)$の平均$1$では$\sum\abs{y_i-c}=4$だが、中央値$0$では$3$である。
+
+\begin{reidai}[6点の最初の分割]\label{reidai:10-six}
+\cref{sec:10-why}の6点で、5つの区切りの$\Delta$を\cref{eq:10-gain}で求めよ。
+
+\noindent\textbf{解}：$S(A)=44$である。
+\begin{center}\small
+\begin{tabular}{cccccc}
+\toprule
+区切り$t$ & 1.5 & 2.5 & 3.5 & 4.5 & 5.5 \\
+\midrule
+$(n_L,n_R)$ & $(1,5)$ & $(2,4)$ & $(3,3)$ & $(4,2)$ & $(5,1)$ \\
+$\bar y_L,\ \bar y_R$ & $5,\ 5$ & $3,\ 6$ & $\frac83,\ \frac{22}3$ & $\frac72,\ 8$ & $\frac{22}5,\ 8$ \\
+$\Delta$ & 0 & 12 & $\frac{98}3$ & 27 & $\frac{54}5$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+たとえば$t=3.5$では$\frac{3\cdot3}{6}\bigl(\frac{14}3\bigr)^2=\frac{98}3$。最大は$t=3.5$で、誤差の和は$44-\frac{98}3=\frac{34}3$になる。$t=1.5$は左右の平均が等しいので、何も良くならない。
+\end{reidai}
+
+\subsection*{分類木と不純度}
+
+$Y$が$J$個のクラスのどれかである分類では、節$A$の中のクラスの割合を$\bm p_A=(p_{A1},\dots,p_{AJ})$とする。$\bm p_A$は単体$\Delta_J=\{\bm p:p_j\ge0,\ \sum_jp_j=1\}$の点である。節の「混ざり具合」を関数$\varphi:\Delta_J\to\R$で測り、これを\emphx{不純度}（impurity）という。よく使うのは次の3つである。
+\[
+\text{ジニ指数}\ \sum_jp_j(1-p_j),\quad
+\text{エントロピー}\ -\sum_jp_j\log p_j\ (0\log0=0),\quad
+\text{誤分類率}\ 1-\max_jp_j .
+\]
+節の大きさを掛けた$n_A\varphi(\bm p_A)$が、回帰の$S(A)$の役を持つ。分割の良さは$n_A\varphi(\bm p_A)-n_L\varphi(\bm p_L)-n_R\varphi(\bm p_R)$である。
+
+\begin{teiri}[凹な不純度は分割で増えない]\label{thm:10-imp}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $\varphi:\Delta_J\to\R$は凹である。
+\item $L,R$は空でなく交わらず、$L\cup R=A$である。
+\end{enumerate}
+このとき$n_A\varphi(\bm p_A)\ge n_L\varphi(\bm p_L)+n_R\varphi(\bm p_R)$。さらに$\varphi$が狭義凹なら、等号は$\bm p_L=\bm p_R$のときに限る。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(H2)より、クラス$j$の点の数は$L$と$R$の数の和だから、$\lambda=n_L/n_A\in(0,1)$として$\bm p_A=\lambda\bm p_L+(1-\lambda)\bm p_R$。(H1)より$\varphi(\bm p_A)\ge\lambda\varphi(\bm p_L)+(1-\lambda)\varphi(\bm p_R)$で、両辺に$n_A$を掛ければよい。狭義凹なら、$\lambda\in(0,1)$なので等号は$\bm p_L=\bm p_R$のときに限る。
+\end{proof}
+
+ジニ指数とエントロピーは狭義凹である。ジニ指数$1-\sum_jp_j^2$では、直接計算すると
+\[
+\varphi(\lambda\bm a+(1-\lambda)\bm b)-\lambda\varphi(\bm a)-(1-\lambda)\varphi(\bm b)=\lambda(1-\lambda)\norm{\bm a-\bm b}^2
+\]
+で、$\bm a\ne\bm b$なら正である。エントロピーは$h(t)=-t\log t$の和である。$h$は$[0,1]$で連続で、$(0,1)$で$h''(t)=-1/t<0$なので、$[0,1]$で狭義凹である。$\bm a\ne\bm b$なら少なくとも1つの成分が違い、その成分で狭義の不等式が出る。誤分類率は、$1-\max_jp_j=\min_j(1-p_j)$が1次関数の最小値なので凹だが、\textbf{狭義ではない}。
+
+\begin{hanrei}[誤分類率は良い分割を見逃す]\label{cex:10-miss}
+2クラスで、節に$(70,20)$（クラス0が70個、クラス1が20個）ある。分割で$L=(40,0)$、$R=(30,20)$に分ける。誤りの数は、分割前が$20$、後が$0+20=20$で、減らない。ところが$L$は完全に純粋な節である。これは狭義凹だけが欠けた例で、(H1)(H2)は成り立つが、$\bm p_L\ne\bm p_R$なのに等号になる。ジニ指数では、$n\varphi$が分割前$\frac{280}9$、後が$0+24$で、$\frac{64}9$だけ良くなる。
+\end{hanrei}
+
+\noindent (H1)の凹性だけを外した例：$\varphi(\bm p)=\sum_jp_j^2$（凸）は、$(1,1)$を$(1,0)$と$(0,1)$に分けると、$n\varphi$が$1$から$2$に増える。
+
+\noindent\textbf{尤度との関係}\quad 葉の割合は、最尤推定でも出てくる。葉$A$の中の$Y_i$（$i\in A$、$x_i$は固定）が独立に$P(Y_i=j)=\theta_j$（$\theta\in\Delta_J$）に従うとする。1観測の確率関数は$\prod_j\theta_j^{\ind\{y_i=j\}}$、尤度は$L(\theta)=\prod_j\theta_j^{n_{Aj}}$（$n_{Aj}$はクラス$j$の数）、対数尤度は$\ell(\theta)=\sum_jn_{Aj}\log\theta_j$（$n_{Aj}=0$の項は0）である。$\hat\theta=\bm p_A$で最大になる。実際、$\log t\le t-1$より
+\[
+\ell(\theta)-\ell(\bm p_A)=n_A\sum_{j:p_{Aj}>0}p_{Aj}\log\frac{\theta_j}{p_{Aj}}\le n_A\sum_{j:p_{Aj}>0}(\theta_j-p_{Aj})\le0
+\]
+（$n_{Aj}>0$で$\theta_j=0$なら$\ell(\theta)=-\infty$）。最大値は$-n_A\times$（エントロピー）なので、エントロピーの減り方は、分割で最大対数尤度が増える量である。2クラスで$y\in\{0,1\}$なら、\cref{thm:10-leaf}の$S(A)$は$n_A\bar y_A(1-\bar y_A)$で、ジニ指数の$n\varphi$はその2倍だから、ジニ指数の分割は二乗誤差の分割と同じものを選ぶ。
+
+\section{貪欲な分割と、深さ、枝刈り}\label{sec:10-greedy}
+
+すべての分け方を調べるのは、木が深くなると現実的でない。実際には、根の節から始めて、その場で最も良い分割を選んで子の節に進む。これを\emphx{貪欲}（greedy）な分割という。CART\cite{breiman1984}はこの型の代表である。
+
+\noindent\textbf{手順}\quad 節$A$で、候補の変数$j$（後の\cref{sec:10-forest}では一部だけ）と、その節の隣り合う値の中点$t$をすべて調べ、\cref{eq:10-gain}の$\Delta$（分類では不純度の減り方）が最大の$(j,t)$で分ける。同点は、$j$の小さい方、次に$t$の小さい方を選ぶと決めておく。節の点の数が下限に達した、深さが上限に達した、分けられる$x$がない、などの条件で止める。同点の決め方を固定すれば、手順は有限回の大小比較でできるので、予測$g(x;d,w)$は$(x,d,w)$の可測な関数である。
+
+\noindent\textbf{深さと過学習}\quad $x_i$がすべて異なり、「減り方が0でも分けられる限り分ける」という規則なら、深さに上限がない木は各点を別の葉にでき、訓練誤差は0になる。訓練誤差が0でも、新しい点での誤差が小さいとは限らない（学習点の値を覚えるだけの極端な例は第1章の\cref{ex:01-interp}）。深さや葉の数が、木の複雑さを決める調整母数である。
+
+\begin{hanrei}[貪欲な分割は最適な木を見つけない]\label{cex:10-xor}
+$x_1,x_2\in\{0,1\}$で、$y$が排他的論理和（$x_1\ne x_2$なら1）の4点を考える。どちらの変数で最初に分けても、両方の子の平均は$\frac12$で、$\Delta=0$になる。「減り方が正のときだけ分ける」規則は、ここで止まり、深さ2の木が誤差0を達成できるのに気づかない。分け続けても、次の例のように間違った順序を選びうる。
+
+2つずつの8点
+\begin{center}\small
+\begin{tabular}{lcccccccc}
+\toprule
+$x_1$ & 0&0&1&1&0&0&1&1\\
+$x_2$ & 0&1&0&1&0&1&0&1\\
+$x_3$ & 0&0&0&0&0&1&1&0\\
+$y$ & 0&1&1&0&0&1&1&0\\
+\bottomrule
+\end{tabular}
+\end{center}
+で、$y=x_1$と$x_2$の排他的論理和、$x_3$は$y$と中途半端に関係する変数である。根の$\Delta$は$x_1,x_2$が$0$、$x_3$が$\frac23$なので、貪欲な木は$x_3$で分ける。$x_3=1$の側は純粋だが、$x_3=0$の6点では$x_1,x_2$の$\Delta$が0のままで、深さ2では誤差の和が$\frac43$になる。一方、$x_1$で分けてから$x_2$で分ける深さ2の木は、誤差0である。
+\end{hanrei}
+
+\noindent 最適な決定木を作る問題は、ある定式化ではNP完全であることが知られている\cite{hyafil1976}（そこで扱うのは対象を識別するための木で、回帰木の訓練誤差の最小化と形が同じではない）。
+
+\subsection*{枝刈り}
+
+深く育てた木$T_{\max}$の下の節をまとめて葉に戻す操作を\emphx{枝刈り}（pruning）という。CART の\emphx{費用複雑度}（cost complexity）の基準は、$T_{\max}$を枝刈りして得られる木$T$の中で
+\begin{equation}\label{eq:10-ccp}
+C_\alpha(T)=\sum_{m=1}^{\abs T}S(A_m)+\alpha\abs T\qquad(\alpha\ge0)
+\end{equation}
+を最小にするものを選ぶ。第1項は訓練データの二乗誤差の\textbf{和}、第2項は葉の数の罰則である。$\alpha$が大きいほど葉の少ない木が選ばれる（\cref{enshu:10-B4}）。$\alpha$は訓練誤差では選べないので、交差検証で選ぶ。すなわち、分割の組ごとに$\alpha$の値の格子で木を作り直し、評価の組の誤差の平均が小さい$\alpha$を決めて、全データで作り直す。このとき選ぶのは$\alpha$であって、特定の木ではない。交差検証の値の意味は\cref{thm:06-cv}のとおりで、選んだ最小の値は楽観的になりうる（\cref{thm:06-max}）。
+
+\noindent ソフトウェアの係数は和と平均で違う。scikit-learn の\texttt{ccp\_alpha}は、葉の不純度を全体の点数$n$で割った重みで足した値に罰則を足すので、二乗誤差の木では$\texttt{ccp\_alpha}=\alpha/n$にあたる（6点の木で一致することを確かめた）。
+
+\begin{reidai}[6点の木を枝刈りする]\label{reidai:10-prune}
+6点の木を分けきるまで育てる。葉の数$1$〜$5$の最小の誤差の和を求め、$\alpha$による選ばれる木を述べよ。
+
+\noindent\textbf{解}：根で$3.5$に分けた後、左の$\{5,1,2\}$は$x\le1.5$で分けると$\Delta=\frac{49}6$、右の$\{6,8,8\}$は$x\le4.5$で$\Delta=\frac83$になる。さらに左の$\{1,2\}$を分けると$\Delta=\frac12$で、全部の葉が定数になる。葉の数$1,2,3,4,5$の誤差の和は$44,\ \frac{34}3,\ \frac{19}6,\ \frac12,\ 0$。隣どうしの差は$\frac{98}3,\frac{49}6,\frac83,\frac12$と順に減る。葉を1つ増やして下がる量が$\alpha$より大きいときだけ増やすのがよいので、$\alpha<\frac12$なら5葉、$\frac12<\alpha<\frac83$なら4葉、$\frac83<\alpha<\frac{49}6$なら3葉、$\frac{49}6<\alpha<\frac{98}3$なら2葉、$\alpha>\frac{98}3$なら1葉である（境界では2つが同点）。
+\end{reidai}
+
+\section{平均はどこまで分散を減らすか}\label{sec:10-avg}
+
+木を平均する効果を、まず木と切り離して調べる。$B$個の推定値$Z_1,\dots,Z_B$の平均$\bar Z$の分散は、相関がなければ$\sigma^2/B$で、いくらでも小さくできる。同じ学習データから作った予測は、そうはならない。
+
+\begin{teiri}[相関のある平均の分散]\label{thm:10-avg}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $\E Z_b^2<\infty$（$b=1,\dots,B$、$B\ge2$）。
+\item どの$b$でも$\Var Z_b=\sigma^2$。
+\item どの$b\ne c$でも$\Cov(Z_b,Z_c)=\rho\sigma^2$。
+\end{enumerate}
+このとき次が成り立つ。\ \Shoumei
+\begin{equation}\label{eq:10-var}
+\Var(\bar Z)=\rho\sigma^2+\frac{(1-\rho)\sigma^2}{B}=\frac{\sigma^2\{1+(B-1)\rho\}}{B}.
+\end{equation}
+さらに$\sigma^2>0$なら$\rho\ge-1/(B-1)$である。逆に、$-1/(B-1)\le\rho\le1$のどの$\rho$についても、(H1)〜(H3)を満たす確率変数の組がある。
+\end{teiri}
+\begin{proof}
+(H1)より分散と共分散は有限で、$\Var(\bar Z)=B^{-2}\bigl\{\sum_b\Var Z_b+\sum_{b\ne c}\Cov(Z_b,Z_c)\bigr\}$。(H2)(H3)より中括弧は$B\sigma^2+B(B-1)\rho\sigma^2$で、\cref{eq:10-var}が出る。分散は非負だから$1+(B-1)\rho\ge0$。
+
+存在：$\xi=(\xi_1,\dots,\xi_B)\transp$を独立な標準正規の組、$\mathsf J$をすべての成分が$1/B$の行列とする（$\mathsf J^2=\mathsf J$）。
+\[
+\bm Z=\sigma\bigl\{\sqrt{1-\rho}\,(I-\mathsf J)+\sqrt{1+(B-1)\rho}\,\mathsf J\bigr\}\xi
+\]
+は、根号の中が非負なので定義でき、共分散行列は$\sigma^2\{(1-\rho)(I-\mathsf J)+(1+(B-1)\rho)\mathsf J\}=\sigma^2\{(1-\rho)I+\rho B\mathsf J\}$となる。対角は$\sigma^2$、非対角は$\rho\sigma^2$である。
+\end{proof}
+
+\noindent\textbf{読み方}\quad $B\to\infty$とすると$\Var(\bar Z)\to\rho\sigma^2$で、木の数では消えない部分が残る。どの$B$についても同じ性質を持つ無限列があるなら、すべての$B$で$\rho\ge-1/(B-1)$なので$\rho\ge0$である。$\rho=0$なら$\sigma^2/B$に戻る。平均は、共通の平均$\E Z_b=\mu$を変えない。目標$\theta$との平均二乗誤差は$(\mu-\theta)^2+\Var(\bar Z)$なので、偏り$\mu-\theta$は平均しても減らない。
+
+\noindent\textbf{(H3)を外すと}\quad $Z_1=Z_2=X$、$Z_3$は$X$と独立で同じ分散$\sigma^2$とする。(H1)(H2)は成り立つ。組$(1,2)$の相関$1$を$\rho$として\cref{eq:10-var}に入れると$\sigma^2$だが、実際は$\Var\bigl((2X+Z_3)/3\bigr)=\frac59\sigma^2$である。相関が組ごとに違うときは、証明の和をそのまま計算する。
+
+\section{バギング}\label{sec:10-bag}
+
+\emphx{ブートストラップ}（bootstrap）は、大きさ$n$の標本から、$n$回の復元抽出で大きさ$n$の標本を作る操作である\cite{efron1979}（既存のノート「ブートストラップとジャックナイフ」）。作った標本ごとに予測の式を作り、平均する（分類では多数決をとる）方法を\emphx{バギング}（bagging, bootstrap aggregating）という\cite{breiman1996}。
+
+\begin{teigi}[バギングの予測]\label{def:10-bag}
+$W_b=(I_b,U_b)$（$b=1,2,\dots$）を、独立で同じ分布に従う乱数で、学習データ$D_n$と独立とする。$I_b$は$\{1,\dots,n\}$から一様に独立に引いた$n$個の番号の列、$U_b$は木の中の乱数（変数の抽出など）で$I_b$とも独立とする。$g(x;d,W_b)$を、番号$I_b$の点を集めた標本で作った木の予測とし、
+\[
+\hatf_B(x)=\frac1B\sum_{b=1}^Bg(x;D_n,W_b),\qquad G(x;d)=\E\,g(x;d,W_1)
+\]
+と書く。
+\end{teigi}
+
+$\hatf_B$は、学習データと乱数の両方で決まる。$D_n$を固定すると、乱数だけが動き、$B$を大きくすると、その平均に近づくはずである。次の定理はこれを厳密にする。
+
+\begin{teiri}[$B\to\infty$の極限と分散の分解]\label{thm:10-bag}
+$x$を固定し、次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $W_1,W_2,\dots$は独立同分布で、$D_n$と独立である。
+\item $g(x;d,w)$は$(d,w)$の可測な関数である。
+\item $\E\,g(x;D_n,W_1)^2<\infty$である。
+\end{enumerate}
+$G(x;d)$は$\E\abs{g(x;d,W_1)}<\infty$の$d$で定義し、他では$0$とする。このとき次が成り立つ。\ \Shoumei
+\begin{enumerate}[label=(\alph*)]
+\item $\hatf_B(x)\to G(x;D_n)$（$B\to\infty$、a.s.）。
+\item $\E\bigl[(\hatf_B(x)-G(x;D_n))^2\bigr]=\dfrac1B\,\E\bigl[\Var(g(x;D_n,W_1)\mid D_n)\bigr]$。
+\item $\Var\hatf_B(x)=\Var G(x;D_n)+\dfrac1B\,\E\bigl[\Var(g(x;D_n,W_1)\mid D_n)\bigr]$。
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+(H1)(H2)(H3)と PR2 の定理3.14より$\E[g(x;D_n,W_1)\mid D_n]=G(x;D_n)$。また(H1)の独立性と(H3)のトネリの定理から、$D_n$の分布についてほとんどすべての$d$で$\E g(x;d,W_1)^2<\infty$である。
+
+(a) そのような$d$を固定すると、(H1)より$g(x;d,W_b)$は独立同分布で可積分だから、大数の強法則（PR2 定理5.10）で平均は$G(x;d)$に概収束する。$(d,w_1,w_2,\dots)$のうち平均が$G(x;d)$に収束する点の集合は可測で、(H1)より$D_n$と$(W_b)$は独立なので、フビニの定理でその確率は$\int P\{\text{平均が}G(x;d)\text{に収束}\}\,P_{D_n}(\dd d)=1$である。
+
+(b) $\xi_b=g(x;D_n,W_b)-G(x;D_n)$とおく。(H3)より二乗可積分である。$b\ne c$なら、(H1)より$W_b,W_c$は互いにも$D_n$とも独立なので、PR2 の定理3.14で$\E[\xi_b\xi_c\mid D_n]=\E\xi_b(d)\,\E\xi_c(d)\big|_{d=D_n}=0$（$\xi_b(d)=g(x;d,W_b)-G(x;d)$）。また$\E[\xi_b^2\mid D_n]=\Var(g\mid D_n)$である。$(\sum\xi_b/B)^2$の期待値をとれば(b)が出る。
+
+(c) $\E[\hatf_B\mid D_n]=G(x;D_n)$、$\Var(\hatf_B\mid D_n)=\Var(g\mid D_n)/B$（(b)の計算の条件つきの形）なので、分散の分解（PR2 命題3.16）から出る。
+\end{proof}
+
+\noindent (a)は$\E\abs g<\infty$だけで成り立つ（可積分性を二乗可積分性に強めているのは(b)(c)のためである）。回帰木の予測は葉の中の$y_i$の平均なので$\abs{g}\le\max_i\abs{y_i}$で、$g^2\le\sum_iY_i^2$だから、$\E Y^2<\infty$なら(H3)は満たされる。
+
+\noindent\textbf{(H1)の「$W_b$どうしの独立」だけを外すと}\quad すべての$b$で$W_b=W_1$とする（$D_n$とは独立で同分布）。$\hatf_B(x)=g(x;D_n,W_1)$は$B$によらず、$g(x;D_n,W_1)$が乱数で変わる（$\E\,\Var(g(x;D_n,W_1)\mid D_n)>0$）なら、$G(x;D_n)$には収束しない。
+
+\begin{kei}[木の相関]\label{cor:10-rho}
+\cref{thm:10-bag}の(H1)〜(H3)に加えて(H4)$\Var g(x;D_n,W_1)>0$を仮定する。このとき異なる2本の木の予測の相関は
+\[
+\rho=\frac{\Var G(x;D_n)}{\Var g(x;D_n,W_1)}\in[0,1]
+\]
+で、$\sigma^2=\Var g$とおくと\cref{thm:10-bag}(c)は\cref{thm:10-avg}の式と一致する。\ \Shoumei
+\end{kei}
+\begin{proof}
+共分散の分解$\Cov(g_b,g_c)=\E\,\Cov(g_b,g_c\mid D_n)+\Cov(\E[g_b\mid D_n],\E[g_c\mid D_n])$で、第1項は(H1)より0、第2項は$\Var G(x;D_n)$。$\Var g=\Var G+\E\,\Var(g\mid D_n)\ge\Var G$なので$\rho\le1$。
+\end{proof}
+
+\noindent つまり、分散は\textbf{学習データが変わることによる部分}$\Var G$と、\textbf{乱数による部分}$\E\Var(g\mid D_n)$に分かれ、木を増やすと後者だけが減る。限界の$\rho\sigma^2=\Var G$は、乱数をすべて平均した予測そのものが、学習データのせいで揺れる量である。
+
+\subsection*{理想の集計は、凸な損失なら1本より悪くならない}
+
+母集団から学習データを何度でも引き直せるなら、平均する予測$f_{\mathrm{ag}}(x)=\E\,g(x;D,U)$が作れる。ここで$D$は母集団からの大きさ$n$の標本、$U$は木の乱数で、$g(x;D,U)$は乱数$U$で作る木の予測である（ブートストラップを使う手順なら、$U$に$I$も含める）。これを\textbf{理想の集計}と呼ぶ。実際には手元の$D_n$しかないので、作れない。
+
+\begin{teiri}[理想の集計の誤り]\label{thm:10-ideal}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $(D,U)$は新しい1点$(X,Y)$と独立である。
+\item 損失$\ell(y,a)\ge0$は可測で、各$y$で$a$の凸関数である。
+\item $g(x;d,u)$は$(x,d,u)$の可測な関数で、$P_X$についてほとんどすべての$x$で$\E\abs{g(x;D,U)}<\infty$、$f_{\mathrm{ag}}(x)=\E\,g(x;D,U)$。
+\end{enumerate}
+このとき$\E\,\ell(Y,f_{\mathrm{ag}}(X))\le\E\,\ell(Y,g(X;D,U))$。二乗損失で$\E Y^2<\infty$、$\E\,g(X;D,U)^2<\infty$なら、右辺と左辺の差は$\E\bigl[\Var(g(X;D,U)\mid X)\bigr]$である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(H1)より、$(X,Y)=(x,y)$を固定したとき$(D,U)$の分布は変わらない。(H3)と(H2)の凸性からイェンセンの不等式で$\ell(y,f_{\mathrm{ag}}(x))\le\E\,\ell(y,g(x;D,U))$（右辺が$\infty$なら自明）。(H1)と(H3)の可測性から、トネリの定理で両辺を$(x,y)$の分布で積分すればよい。二乗損失では、$(x,y)$を固定して$\E(y-g)^2=(y-f_{\mathrm{ag}}(x))^2+\Var g(x;D,U)$が成り立つので、積分すれば差の式になる。これは第1章の偏り・分散分解（\cref{thm:01-bv}）と同じ計算である。
+\end{proof}
+
+\noindent\textbf{(H1)だけを外すと}\quad $D=Y$（学習に新しい点の答えが混じる。\cref{def:06-leak}）、$g(x;D,U)=D$、$\Var Y>0$とする。(H2)(H3)は二乗損失で成り立つが、1本の誤りは$0$で、$f_{\mathrm{ag}}=\E Y$の誤りは$\Var Y>0$である。
+
+\subsection*{分類の多数決は悪くなりうる}
+
+0-1損失$\ind\{y\ne a\}$は$a\in\{0,1\}$の凸関数ではないので、\cref{thm:10-ideal}は使えない。実際に、多数決は悪くなることがある。
+
+\begin{meidai}[多数決の損得]\label{prop:10-vote}
+点$x$を固定し、$Y\in\{0,1\}$で$\eta=P(Y=1)$、分類器の出力$c\in\{0,1\}$は$Y$と独立で$r=P(c=1)\ne\frac12$とする。多数決の極限$c^*=\ind\{r>\frac12\}$と$c$の誤りの確率の差は
+\[
+P(c^*\ne Y)-P(c\ne Y)=\begin{cases}(1-2\eta)(1-r)&(r>\frac12),\\ (2\eta-1)\,r&(r<\frac12).\end{cases}
+\]
+よって$\eta\ne\frac12$のとき、$c^*$がベイズ規則$\ind\{\eta>\frac12\}$と一致すれば誤りは増えず、投票が割れていれば（$0<r<1$）減る。一致しなければ誤りは減らず、投票が割れていれば増える。$\eta=\frac12$なら差は0である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$Y$と$c$は独立なので$P(c\ne Y)=\eta(1-r)+(1-\eta)r$。$r>\frac12$なら$P(c^*\ne Y)=1-\eta$で、差は$(1-\eta)-\eta(1-r)-(1-\eta)r=(1-2\eta)(1-r)$。$r<\frac12$なら$P(c^*\ne Y)=\eta$で、差は$\eta-\eta(1-r)-(1-\eta)r=(2\eta-1)r$。
+\end{proof}
+
+\noindent\textbf{(H2)の凸性だけを外すと}\quad $\ell(y,a)=\ind\{\abs{y-a}\ge\frac12\}$は、$y,a\in\{0,1\}$では0-1損失に一致し、平均した値$a\in[0,1]$を$\frac12$で丸める多数決の誤りを表す（$r\ne\frac12$のとき）。$a$の凸関数ではない。$Y=1$（定数）とし、$g$は学習データによって確率$0.4$で1、$0.6$で0をとるとする。(H1)(H3)は成り立つが、1つの分類器の誤り率は$0.6$、平均$f_{\mathrm{ag}}=0.4$を使う多数決の誤り率は$1$である。多数決が良くするのは、\cref{prop:10-vote}のとおり、平均してベイズ規則と同じ側を向いている点である。クラスの確率の予測を平均してブライアースコアで測る場合は、二乗損失が凸なので、理想の集計について\cref{thm:10-ideal}が使える。
+
+\subsection*{実際のバギングは理想の集計ではない}
+
+実際のバギングは、母集団ではなく、手元の標本の経験分布から引き直す。このため、\cref{thm:10-ideal}の不等式はそのままは言えない。
+
+\begin{hanrei}[バギングで二乗誤差が増える]\label{cex:10-max}
+$Y\in\{0,1\}$は$P(Y=1)=\theta=0.95$、説明変数はなく、$n=2$とする。手順$g(d)$は標本の最大値で予測する。$d$にある1の数が2、1、0の確率は$0.9025,\ 0.095,\ 0.0025$である。$d$を与えたブートストラップの最大値の平均は、順に$1,\ \frac34,\ 0$（1が1個なら、引いた2点の両方が0になる確率が$\frac14$）。新しい点の雑音$\theta(1-\theta)$を除いた二乗誤差は、次の値になる。
+\begin{center}\small
+\begin{tabular}{lc}
+\toprule
+予測 & $\E(\text{予測}-\theta)^2$ \\
+\midrule
+1本（最大値） & $0.9975\times0.0025+0.0025\times0.9025=0.00475$ \\
+実際のバギング（$B=\infty$） & $0.9025\times0.0025+0.095\times0.04+0.0025\times0.9025=0.00831$ \\
+理想の集計 & $(0.9975-0.95)^2=0.00226$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+理想の集計は1本より良いが、実際のバギングは1本より悪い。\cref{thm:10-ideal}の(H1)〜(H3)は成り立つが、結論は理想の集計についてのもので、経験分布から引き直す予測には当てはまらない。
+\end{hanrei}
+
+一方、不安定な手順では、バギングが大きく効くことがある\cite{breiman1996}。\cref{fig:10-bag}は6点の切り株（分割1回の木）の例で、$6^6=46656$通りのブートストラップ標本をすべて数えた$B=\infty$の予測である。1本の切り株は$3.5$で1段だけ跳ぶが、平均は段が細かくなり、跳びがなだらかになる。
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[x=13mm,y=4.6mm,font=\footnotesize]
+\draw[->] (0.3,0) -- (6.7,0) node[below]{$x$};
+\draw[->] (0.3,0) -- (0.3,9) node[left]{$y$};
+\foreach \k in {1,...,6} \draw (\k,0) -- (\k,-0.2) node[below]{\k};
+\foreach \k in {2,4,6,8} \draw (0.3,\k) -- (0.25,\k) node[left]{\k};
+\draw[bkblue,very thick,dashed] (0.6,2.667) -- (3.5,2.667) (3.5,7.333) -- (6.4,7.333);
+\draw[bkred,very thick]
+(0.6,2.792) -- (1.5,2.792) (1.5,2.733) -- (2,2.733) (2,2.727) -- (2.5,2.727) (2.5,2.730) -- (3,2.730)
+(3,3.586) -- (3.5,3.586) (3.5,5.770) -- (4,5.770) (4,6.793) -- (4.5,6.793) (4.5,7.245) -- (5,7.245) (5,7.277) -- (6.4,7.277);
+\foreach \a/\b in {1/5,2/1,3/2,4/6,5/8,6/8} \fill (\a,\b) circle (1.7pt);
+\node[bkblue,anchor=west] at (0.8,6.6) {- - 切り株1本};
+\node[bkred,anchor=west] at (0.8,5.4) {--- ブートストラップ平均};
+\end{tikzpicture}
+\caption{6点の切り株と、すべてのブートストラップ標本の平均。平均は階段が細かくなり、$3.5$付近の予測がなだらかになる。}\label{fig:10-bag}
+\end{figure}
+
+\section{ランダムフォレスト}\label{sec:10-forest}
+
+\cref{cor:10-rho}から、木を増やした後に残るのは$\rho\sigma^2=\Var G$である。似た木ばかりができると、平均の効果が小さい。\emphx{ランダムフォレスト}（random forest）\cite{breiman2001}は、バギングに加えて、各節で$p$個の変数から$q$個を無作為に（重複なく、節ごとに独立に）選び、その中だけで最良の分割を探す。$q=p$がバギングである。強い変数がいつも最初に使われることが減るので、木どうしの相関は下がることが多い。
+
+ただし代わりに失うものがある。\cref{tab:10-q}は、$x$が$[0,1]^6$の一様分布、$Y=2\ind\{x_1>0.5\}+2x_2+x_3+(\text{標準正規の雑音})$、$n=100$の実験である（方法は\cref{sec:10-sim}）。
+
+\begin{table}[h]
+\centering\small
+\caption{候補の変数の数$q$と分散、偏り。値は20個の固定点の平均で、各30本の森を600組の学習の標本で作った。$\E$MSE は雑音の分散を除いた値。括弧内は標準誤差。}\label{tab:10-q}
+\begin{tabular}{cccccc}
+\toprule
+$q$ & $\sigma^2=\Var g$ & $\rho\sigma^2=\Var G$ & $\rho$ & 偏り$^2$ & $B=\infty$の$\E$MSE \\
+\midrule
+1 & 1.93 & 0.100 (0.002) & 0.052 (0.001) & 0.260 & 0.359 (0.006) \\
+2 & 1.64 & 0.123 (0.003) & 0.075 (0.002) & 0.121 & 0.244 (0.005) \\
+4 & 1.36 & 0.175 (0.004) & 0.129 (0.002) & 0.057 & 0.233 (0.005) \\
+6 & 1.27 & 0.218 (0.005) & 0.171 (0.003) & 0.045 & 0.264 (0.005) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+$q$を小さくすると、相関$\rho$と$\Var G$は下がる。しかし1本の分散$\sigma^2$は大きくなり、偏りも増える。この表の値では、$B=\infty$の誤差は中間の$q=4$が最も小さい。ただし$q=2$との差は$0.011$（同じ学習の標本での対応のある差の標準誤差$0.004$）と小さく、この差は実行の前に決めた合否の基準には入れていない。$q$は調整母数で、小さいほど良いわけでも、大きいほど良いわけでもない。$q=1$では、節の半分で、効果のない3つの変数（$x_4,x_5,x_6$）のどれかで分けることになり、偏りが大きい。
+
+\subsection*{木を増やしても過学習しない、とはどういう意味か}
+
+\cref{thm:10-bag}(a)より、$B$を大きくすると予測は$G(x;D_n)$に近づくだけである。新しい点の二乗誤差は、$B$を増やしても大きくならない：$(D_n,X,Y)$と$(W_b)$が独立で、$\E Y^2<\infty$、$\E g(X;D_n,W)^2<\infty$なら、\cref{thm:10-bag}(b)の計算を$(D_n,X,Y)$を固定して行うと
+\begin{equation}\label{eq:10-mseB}
+\E\bigl[(Y-\hatf_B(X))^2\bigr]=\E\bigl[(Y-G(X;D_n))^2\bigr]+\frac1B\,\E\bigl[\Var(g(X;D_n,W)\mid D_n,X)\bigr]
+\end{equation}
+となる（交差項は、乱数の平均が$G$に等しいので消える）。これは\textbf{平均}の話で、乱数を固定した1回の実行では上下する。また分類の多数決の0-1誤りは、\cref{prop:10-vote}のとおり単調とは限らない。大事なのは、\cref{eq:10-mseB}の第1項、極限$G$の誤りは、$B$を増やしても変わらないことである。$G$が過学習していれば、そのまま残る。
+
+\cref{fig:10-depth}は、雑音の分散を4にし、ほかは同じ模型と$n=100$で、$q=2$の森を深さ2、4、分けきりの3通りで作り、独立な500点での誤差を$B$に対して描いたものである。どれも$B$とともに下がって平らになるが、平らになる高さは深さで違う。分けきりの森は、$B=100$でも深さ4の森より平均二乗誤差が$0.097$大きい（対応のある差の標準誤差$0.005$）。
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.68\textwidth]{第1版/figs/ch10_depth.pdf}
+\caption{木の数$B$と、独立な点での平均二乗誤差（$q=2$、独立な500点。450組の学習用の標本の平均、誤差棒は標準誤差の2倍）。灰色の線は雑音の分散。}\label{fig:10-depth}
+\end{figure}
+
+\subsection*{森は重みつきの近傍である}
+
+1本の木の予測は、葉に入った学習の点の$y$の平均だから、森の予測$G(x;d)$は$\sum_iw_i(x)y_i$（$w_i\ge0$、$\sum_iw_i=1$）の形に書ける。重み$w_i(x)$は、$x$と点$i$が同じ葉に入る度合いで、$x$だけでなく$y$にも依存する。近傍法（\cref{ch:08}）に似ているが、「近さ」をデータから学ぶ。分けきりの森では、学習点は自分を強く覚えている。
+
+\begin{meidai}[学習点の残差]\label{prop:10-self}
+次を仮定する。(H1) $x_1,\dots,x_n$は互いに異なる（$n\ge2$）。(H2) 各木は、節に異なる$x$が2つ以上ある限り分ける。(H3) 葉の予測はその葉の$y$の平均で、$W$は\cref{def:10-bag}のとおり。$c_i=\E\bigl[g(x_i;d,W)\mid i\notin I\bigr]$（点$i$を引かなかった木だけの平均）とすると
+\[
+y_i-G(x_i;d)=\pi_n\,(y_i-c_i),\qquad\pi_n=\Bigl(1-\frac1n\Bigr)^n .
+\]
+\ \Shoumei
+\end{meidai}
+\begin{proof}
+点$i$が引かれた木では、$x_i$の入る葉には(H1)(H2)より異なる$x$が$x_i$しかないので、葉の点はすべて番号$i$の写しで、予測は$y_i$。引かれない確率は\cref{thm:10-oobprob}より$\pi_n$だから、$G(x_i;d)=(1-\pi_n)y_i+\pi_nc_i$。
+\end{proof}
+
+\noindent したがって$G$の訓練誤差は、$(y_i-c_i)^2$の平均（各点を引かなかった木で測った誤差）の$\pi_n^2<e^{-2}$倍になる。$B$を無限にしても、訓練誤差は新しい点の誤差の見積もりにはならない。
+
+\section{out-of-bag 誤差}\label{sec:10-oob}
+
+$n$回の復元抽出で点$i$が一度も引かれない木は、点$i$にとって「学習に使っていない木」である。このような木を点$i$の\emphx{out-of-bag}（OOB）の木という。
+
+\begin{teiri}[引かれない確率]\label{thm:10-oobprob}
+(H1) $I_1,\dots,I_n$は$\{1,\dots,n\}$の上の一様分布から独立に引く。このとき、番号$i$がどの$I_k$にも現れない確率は$\pi_n=(1-1/n)^n$。$\pi_n$は$n\ge1$で狭義単調増加で、$\pi_n\to e^{-1}$。よって$\pi_n<e^{-1}$である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(H1)より、各回で$i$が外れる確率は$1-1/n$で独立だから$\pi_n$。単調性は相加平均と相乗平均の不等式による。$1$を1個、$1-1/n$を$n$個、合わせて$n+1$個の数の相加平均は$\{1+n-1\}/(n+1)=n/(n+1)=1-1/(n+1)$、相乗平均は$\pi_n^{1/(n+1)}$である。$n\ge1$では$1-1/n<1$だから数は全部は等しくなく、狭義の不等式になって$\pi_n<\bigl(1-\frac1{n+1}\bigr)^{n+1}=\pi_{n+1}$。極限は$\log\pi_n=n\log(1-1/n)\to-1$（$\log(1-t)=-t+O(t^2)$）。
+\end{proof}
+
+\noindent $\pi_2=0.25$、$\pi_{10}=0.349$、$\pi_{100}=0.366$で、$e^{-1}=0.3679$（付表より）に下から近づく。逆に、1つの標本に入る異なる点の割合の平均は$1-\pi_n$で、約$0.63$である。
+
+\textbf{OOB 予測}は、点$i$について、OOB の木の予測だけを平均した$\hatf^{\mathrm{oob}}_i$である。OOB の木が1本もない点は除き、二乗誤差（分類では誤り）を平均したものを\textbf{OOB 誤差}という。これは何を測っているのか。
+
+\begin{meidai}[OOB 予測の分布]\label{prop:10-oob}
+次を仮定する。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $n\ge2$。
+\item $(X_1,Y_1),\dots,(X_n,Y_n)$は独立同分布で$\E Y^2<\infty$。
+\item 乱数は\cref{def:10-bag}のとおりで、葉の予測はその葉の$y$の平均である。
+\end{enumerate}
+$K_i$を点$i$の OOB の木の数とし、$D^{(-i)}$を点$i$を除いた$n-1$点の標本とする。$g'(x;d',W')$を、$n-1$点の標本$d'$から$n$回復元抽出して作る木の予測、$G'(x;d')=\E g'$とする。このとき次が成り立つ。\ \Shoumei
+\begin{enumerate}[label=(\alph*)]
+\item $K_i\sim\Bin(B,\pi_n)$。
+\item $k\ge1$で、$K_i=k$の条件の下の$(\hatf^{\mathrm{oob}}_i,Y_i)$は、$D_{n-1}$から作った$k$本の森を新しい1点$(X,Y)$で使うときの（予測、答え）と同じ分布を持つ。したがって
+\[
+\E\bigl[(Y_i-\hatf^{\mathrm{oob}}_i)^2\mid K_i=k\bigr]=R'+\frac{V'}k,
+\]
+ただし$R'=\E(Y-G'(X;D_{n-1}))^2$、$V'=\E\,\Var(g'(X;D_{n-1},W')\mid D_{n-1},X)$。
+\item データを固定して$B\to\infty$とすると$\hatf^{\mathrm{oob}}_i\to G'(x_i;D^{(-i)})$（a.s.）。
+\end{enumerate}
+\end{meidai}
+\begin{proof}
+(a) 木ごとに$i$が引かれない確率は\cref{thm:10-oobprob}より$\pi_n$（$n\ge2$で$0<\pi_n<1$）で、木は独立。
+
+(b) 点$i$を引かなかった木の番号の集合$\mathcal K$を固定する。これは$I_b$だけで決まり、データと独立である。$i\notin I_b$の条件の下で、$I_b$の$n$個の番号は$\{1,\dots,n\}\setminus\{i\}$から独立で一様であり、木ごとに独立で、$U_b$とも独立である。よって$\mathcal K$の木は、大きさ$n-1$の標本$D^{(-i)}$から作る独立な$\abs{\mathcal K}$本の森になる。(H2)より$(X_i,Y_i)$は$D^{(-i)}$と独立で、新しい1点と同じ分布を持つ。これは$\abs{\mathcal K}=k$のどの集合でも同じである。式は、$W'$を引き直す森についての\cref{eq:10-mseB}で、葉が平均だから$\abs{g'}$は$y$の絶対値の最大値以下で、二乗可積分性が成り立つ。
+
+(c) 点$i$の OOB の木の予測の和を$B$で割ると$\E[g(x_i;D_n,W)\ind\{i\notin I\}]$に、OOB の割合は$\pi_n>0$に、それぞれ大数の強法則で概収束する。比の極限は条件付き平均$\E[g(x_i;D_n,W)\mid i\notin I]$で、(b)の分布の形よりこれは$G'(x_i;D^{(-i)})$である。
+\end{proof}
+
+\noindent (b)が OOB 誤差の意味である。OOB 予測は、約$K_i\approx B\pi_n\approx B/e$本の木の森の予測であり、点ごとに使う木の数は違う（\cref{prop:10-oob}(a)より二項分布で、$0$本の点もある）。$V'/k$の項があるので、OOB 誤差は$B$本の森の誤差より大きめに出やすい。また$B\to\infty$の極限は、「$n-1$点から$n$回引き直して平均する手順」の一つ抜き交差検証（\cref{thm:06-cv}）で、$n$点のバギングそのものとはわずかに違う。それでも OOB 誤差は、木を作り直さず、別の評価用データも使わずに求められる。ただし、OOB 誤差を見て$q$や深さを選ぶと、選んだ値は楽観的になりうる（\cref{thm:06-max}）。また、同じ患者の複数の行があるような、独立でないデータでは、(H2)が破れ、OOB 誤差は漏れのある評価になる（\cref{sec:06-leak}）。
+
+\section{変数の重要度}\label{sec:10-imp}
+
+\subsection*{不純度の重要度}
+
+変数$j$の\emphx{不純度の重要度}（mean decrease in impurity, MDI）は、$j$で分けた節の減り方を$\Delta/n$の形で足し、木について平均したものである。訓練データの上の値なので、ある偏りを持つ。
+
+\begin{meidai}[効果のない分割の減り方]\label{prop:10-null}
+次を仮定する。(H1) $y_i$（$i\in A$）は平均$\mu$、分散$\sigma^2$で、互いに無相関である。(H2) 分割$L,R$は空でなく、$y$を見ずに決める（定数とみなせる）。このとき$\E\Delta=\sigma^2$。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(H1)より$\bar y_L-\bar y_R$は平均$0$、分散$\sigma^2(1/n_L+1/n_R)$（$L,R$は交わらないので2つの平均は無相関）。\cref{eq:10-gain}より$\E\Delta=\frac{n_Ln_R}{n_A}\sigma^2\bigl(\frac1{n_L}+\frac1{n_R}\bigr)=\sigma^2$。
+\end{proof}
+
+\noindent どの固定した分割も、効果がなくても平均で$\sigma^2$の減り方を示す。実際の木は候補の中の\textbf{最大}を選ぶので、その期待値は$\sigma^2$以上で、候補の多い変数ほど大きくなりやすい。(H2)だけを外した例：$y_i$が独立に$\pm1$（確率$\frac12$ずつ）、$n_A=3$で、$\{1\mid23\}$と$\{12\mid3\}$のうち$\Delta$の大きい方を選ぶ。8通りを数えると、固定した分割では$\E\Delta=1$だが、選ぶと$\E\Delta=1.5$になる。
+
+\cref{tab:10-imp}は、$Y$が説明変数と独立な標準正規の場合の実験である。$x_1$は2値、$x_2$は4値、$x_3$は連続で、どれも効果はない。
+
+\begin{table}[h]
+\centering\small
+\caption{効果のない変数の重要度（$n=200$、25本、分けきり、$q=3$（全変数を使うバギング）。置換重要度は独立な500点で測る。300組のデータ、括弧内は標準誤差）}\label{tab:10-imp}
+\begin{tabular}{lccc}
+\toprule
+ & $x_1$（2値） & $x_2$（4値） & $x_3$（連続） \\
+\midrule
+不純度の重要度の割合 & 0.075 (0.001) & 0.146 (0.001) & 0.779 (0.001) \\
+置換重要度（独立な点） & $-0.003$ (0.002) & $0.001$ (0.003) & $-0.001$ (0.004) \\
+根の最良の分割の$\Delta$の平均 & 0.87 (0.08) & 1.89 (0.10) & 5.08 (0.14) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+効果が何もないのに、連続変数の不純度の重要度は全体の約8割を占める。水準の多い変数への偏りは、\cite{strobl2007}でも調べられている。
+
+\subsection*{置換重要度と分布の外}
+
+\emphx{置換重要度}（permutation importance）は、評価用のデータで変数$j$の列だけを並べ替えて予測し、誤差が増えた量である。母集団の形では、$X_j'$を、$X_j$と同じ分布を持ち、$(X,Y)$全体と独立にとる。$X_{-j}$をほかの変数とすると、増えた量は$\E\,\ell(Y,f(X_j',X_{-j}))-\E\,\ell(Y,f(X))$と書ける。独立な評価用データを使えば訓練データの偏りは避けられるが、別の問題がある。並べ替えた点は、実際には起こらない組合せになりうる。
+
+\begin{rei}[相関した変数と分布の外]\label{ex:10-perm}
+$Z=\pm1$（確率$\frac12$ずつ）で$X_1=X_2=Z$、$Y=Z$とする。予測$f_c(x_1,x_2)=x_1+c(x_1-x_2)$は、実際に起こる点（$x_1=x_2$）では、どの$c$でも$Y$に一致する。$X_1'$を独立にとると
+\[
+\E\bigl(Y-f_c(X_1',X_2)\bigr)^2=\E\bigl\{(1+c)(Z-X_1')\bigr\}^2=2(1+c)^2 .
+\]
+$f_c(X_1,X_2)=Y$の二乗誤差は$0$だから、$x_1$の置換重要度は$2(1+c)^2$である。$c=-1$なら$0$、$c=0$なら$2$、$c=10$なら$242$となり、データの上では区別できないモデルの間で、いくらでも違う値になる。並べ替えた点の半分は$x_1\ne x_2$で、学習データにも評価用データにも現れない。
+\end{rei}
+
+\noindent 学習した木も、分布の外の点では、学習データがほとんど情報を持たない値を返す。並べ替えがモデルに外挿をさせることは\cite{hooker2021}の主題である。相関した変数があるときは、重要度の値を1本ずつの変数の寄与と読まない。
+
+\subsection*{重要度に因果の意味はない}
+
+どちらの重要度も、「この予測の式が、この変数をどれだけ使っているか」を測る量である。変数に介入したら目的変数がどう変わるか、ではない。たとえば架空の例で、病気$Y$が原因で上がる検査値は、$Y$をよく予測するので重要度が大きくなる。しかし検査値を下げても病気はなくならない。予測と因果の区別は\cref{ch:15}で扱う。
+
+\section{一致性}\label{sec:10-cons}
+
+森が本当の回帰関数$m(x)=\E[Y\mid X=x]$に近づくかという問いは、解析が難しい。分割の選び方がデータに依存するからである。
+
+\begin{teiri}[加法モデルでの一致性（引用）]\label{thm:10-cons}
+次を仮定する。(H1) $X$は$[0,1]^p$（$p$は固定）の一様分布に従い、$Y=\sum_jm_j(X^{(j)})+\varepsilon$。各$m_j$は連続で、$\varepsilon$は$X$と独立な、平均0の正規分布（分散は正）に従う。学習の標本の$(X_1,Y_1),\dots,(X_n,Y_n)$は$(X,Y)$の独立な写しである。(H2) 各木は、$n$点から非復元抽出した$a_n$点（$a_n\le n$）を使う。各節で$q$個（$1\le q\le p$、$q$は固定）の変数を無作為に選び、二乗誤差の減り方が最大の分割を中点に置く（減り方が0でも分ける）。節は浅いものから順に分け（同じ深さでは作った順）、点が1つの節は分けない。葉の数が$t_n$（$t_n\le a_n$）になったら止める。森は木の数を無限にした平均$\hat m_n$をとる。(H3) $a_n\to\infty$、$t_n\to\infty$、$t_n(\log a_n)^9/a_n\to0$。このとき$\E\bigl[(\hat m_n(X)-m(X))^2\bigr]\to0$である\cite{scornet2015}。\ \Inyou
+\end{teiri}
+
+\noindent この定理は、ブートストラップでなく\textbf{非復元}の部分抽出で、深さを葉の数で制限した森についてのものである。分けきりまで育てる、実際によく使われる設定の一般の保証ではない。また、ブレイマンが提案したものを含め、木を集計する分類器の中には、すべての分布で一致するとはいえないものがあることが示されている\cite{biau2008}。また\cref{thm:10-cons}は、平均の二乗誤差が0に近づくことをいうだけで、速さは言っていない。
+
+\section{数値で確かめる}\label{sec:10-sim}
+
+\cref{tab:10-q,tab:10-imp}と\cref{fig:10-depth}の値を出した実験は、冊のフォルダの\texttt{sim\_ch10.py}にある。乱数はシード$20261231$から作る独立な3本の流れを使い、3本それぞれで合否を確かめた。表の値は3本をまとめたものである。標準誤差は学習用の標本の間のばらつきから出した。合否の基準は実行の前にスクリプトの冒頭に書いた。最初の実行（木を1節ずつ作る版）は全項目合格だったが時間がかかったので、深さごとに一括で分割する版に書き直して再実行した。シード、反復数、模型、基準は変えていない。重要度の実験を除き、模型は\cref{sec:10-forest}のものである（深さの実験だけは雑音の分散を$4$にした）。以下の組の数は、断らない限りシード1本あたりである。
+
+\textbf{分散の式}（$q=6$、25本、推定用と測定用の標本を別々に150組ずつ）。推定用の標本から$\Var G$と$\E\Var(g\mid D)$を見積もり、別の標本で$B$本の平均の分散を直接測ると、次のとおりで、どの$B$でも標準誤差の4倍以内で一致した。
+
+\begin{center}\small
+\begin{tabular}{cccc}
+\toprule
+$B$ & 1 & 5 & 25 \\
+\midrule
+直接の分散 & 1.264 (0.025) & 0.432 (0.009) & 0.260 (0.006) \\
+$\Var G+\E\Var(g\mid D)/B$ & 1.272 (0.012) & 0.428 (0.006) & 0.260 (0.006) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{OOB と独立なテスト誤差}（$q=2$、25本、150組、テストは独立な2000点。すべて同じ標本の対応のある比較）。OOB 誤差は$1.447$、25本の森のテスト誤差は$1.332$、約$B/e$にあたる9本の森のテスト誤差は$1.445$だった。OOB と9本の森の差は$0.0015$（標準誤差$0.011$）で区別できず、OOB と25本の森の差は$0.114$（標準誤差$0.011$）だった。\cref{prop:10-oob}(b)の$R'+V'\,\E[1/K\mid K\ge1]$に、テストから見積もった$R'$と$V'$（$n$点の値で代用した）を入れた予測値との差は、$-0.009$（標準誤差$0.011$）である。この代用の誤差は、合否の基準で系統誤差$0.03$まで許した。$\E[1/K\mid K\ge1]=0.119$は、$1/\E K=0.109$より大きい。
+
+\textbf{そのほかの基準}\quad 候補の数の実験（\cref{tab:10-q}、200組、30本）で合否の基準にしたのは$\rho(q=1)<\rho(q=6)$だけで、3本とも差は標準誤差の4倍を超えた。深さの実験（\cref{fig:10-depth}、150組、独立な500点）では、$B=100$で分けきりの森の誤差が深さ4の森より大きいことと、$B=100$が$B=1$より小さいことを基準にした。重要度の実験では、不純度の割合が連続変数で2値より大きいこと、置換重要度が理論値0の周り（標準誤差の4倍以内）にあること、固定した分割の$\Delta$の平均が$1$に合うことを基準にした。すべて満たした。
+
+\textbf{実験の限界}\quad 1つの模型、$n=100$または$200$の小さな実験である。$q$の最適値や深さの効果は模型に依存し、一般の法則ではない。
+
+\section{章末まとめ}
+\begin{summarybox}
+\begin{itemize}
+\item 区切りを固定すれば、二乗誤差を最小にする葉の定数は平均で、分割の効果は$\frac{n_Ln_R}{n_L+n_R}(\bar y_L-\bar y_R)^2$（和の形）。
+\item 不純度が凹なら分割で重みつき不純度は増えない。狭義凹なら、左右の割合が同じでない限り減る。誤分類率は狭義でない。
+\item 貪欲な分割は最適な木を保証しない。枝刈りの$\alpha$は交差検証で選ぶ。
+\item 分散と相関が同じ$B$個の平均の分散は$\rho\sigma^2+(1-\rho)\sigma^2/B$。
+\item 乱数が独立同分布で学習データと独立なら、$B\to\infty$で$\hatf_B\to G(x;D_n)$。二乗可積分なら、残る分散は$\Var G$（学習データによる分）。
+\item 学習データを母集団から引き直す理想の集計は、凸な損失で1本以下の誤りになる（新しい点と独立で可積分のとき）。経験分布から引く実際のバギングや、0-1損失の多数決には、そのまま当てはまらない。
+\item 1点が抽出されない確率$(1-1/n)^n$は増加して$e^{-1}$に近づく。OOB 誤差は約$B/e$本の森の誤差を見ている。
+\item 不純度の重要度は候補の多い変数に偏り、置換重要度は相関した変数で分布の外の点を使う。どちらも因果の意味はない。
+\end{itemize}
+\end{summarybox}
+
+\noindent\textbf{訳語}：決定木（decision tree）、回帰木（regression tree）、不純度（impurity）、ジニ指数（Gini index）、貪欲法（greedy algorithm）、枝刈り（pruning）、費用複雑度（cost complexity）、ブートストラップ（bootstrap）、バギング（bagging）、ランダムフォレスト（random forest）、置換重要度（permutation importance）。out-of-bag は訳さず英語で書く。
+
+\begin{linkbox}
+\textbf{この冊}：第1章の偏り・分散分解と経験リスク最小化、第6章の交差検証と楽観を使った。\cref{ch:11}の勾配ブースティングは、同じ回帰木を関数空間の降下の1歩として足していく。重みつきの近傍としての見方は\cref{ch:08}、解釈の道具は\cref{ch:15}。\textbf{既存のノート}：「ブートストラップとジャックナイフ」、「交差検証」。\textbf{文献}：CART は\cite{breiman1984}、ブートストラップは\cite{efron1979}、バギングは\cite{breiman1996}、ランダムフォレストは\cite{breiman2001}、手法全般は\cite{hastie2009}、置換重要度の分布の外の問題は\cite{hooker2021}、重要度の偏りは\cite{strobl2007}の主題である。\cite{scornet2015}は定理の仮定と主張の部分を読み、ほかはこの章では書誌を確かめただけで本文は読んでいない。
+\end{linkbox}
+
+\section{演習}\label{sec:10-ex}
+\begin{enshu}\label{enshu:10-A1}\Nan{A}（目安8分。道具：\cref{thm:10-leaf}）\quad
+$x=1,2,3,4,5$で、$y=1,3,2,8,9$とする。隣り合う$x$の中点で1回分けるとき、二乗誤差の和を最も下げる分割点と、下がる量を求めよ。分割後の誤差の和を、定義どおりにも計算して確かめよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:10-A2}\Nan{A}（目安10分。道具：\cref{thm:10-imp}）\quad
+2クラスで、節にクラス0が60個、クラス1が40個ある。分割S1は子を$(54,16)$と$(6,24)$に、分割S2は$(38,0)$と$(22,40)$に分ける（各組はクラス0、1の数）。誤分類の数と、ジニ指数$\sum_jp_j(1-p_j)$に節の大きさを掛けた量の、分割による減り方を、両方の分割について求めよ。2つの基準はどちらの分割を選ぶか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:10-A3}\Nan{A}（目安8分。道具：\cref{thm:10-avg}）\quad
+分散がすべて$4$、どの2つの相関も$0.25$の$B$個の予測がある。(1) $B=1,4,16$のときの平均の分散と、$B\to\infty$の極限を求めよ。(2) 極限の$1.1$倍以下になる最小の$B$を求めよ。(3) 5個の予測の分散がすべて4で、どの2つの相関も同じであるとき、その相関がとれる最小の値を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:10-B1}\Nan{B}（目安20分。道具：\cref{thm:10-bag}）\quad
+学習の値が$0,1,5$の3点で、手順はこの3点（または引き直した3点）の中央値で予測する。(1) ブートストラップ標本の中央値の分布と、$B\to\infty$の予測を求めよ。(2) 1本の条件付き分散と、$B=10$本の平均の条件付き分散（学習データを固定）を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:10-B2}\Nan{B}（目安20分。道具：\cref{prop:10-vote}）\quad
+点$x$で$P(Y=1)=0.8$とする。分類器の出力$c_1,c_2,\dots$は独立で同じ分布に従い、$P(c_b=1)=r$である。出力の列は$Y$とも独立とする。1個の分類器には$c_1$を、3個の多数決には$c_1,c_2,c_3$を使う。$r=0.7$と$r=0.4$のそれぞれについて、(1) 1個の分類器の誤りの確率、(2) 3個の多数決の誤りの確率、(3) 個数を無限にした多数決の誤りの確率を求め、集計が有利か不利かを述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:10-B3}\Nan{B}（目安25分。道具：\cref{thm:10-oobprob}）\quad
+大きさ$n$の標本から$n$回復元抽出する操作を$B$回独立に行う。(1) $n=5$、$B=10$で、点1が抽出されない回の数の期待値と、すべての回で抽出される確率を求めよ。(2) 1回の操作で、点1と点2の両方が抽出されない確率を求め、$n\ge2$で2つの事象が負の相関を持つことを示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:10-B4}\Nan{B}（目安25分。道具：\cref{eq:10-ccp}の基準）\quad
+(1) $0\le\alpha_1<\alpha_2$で、$C_{\alpha_i}(T)=R(T)+\alpha_i\abs T$（$R(T)$は訓練データの二乗誤差の和）を、有限個の木の中で最小にする木を$T_i$とする。$\abs{T_1}\ge\abs{T_2}$を示せ。(2) 葉の数が$1,2,3,4$の最良の木の誤差の和が$30,12,7,5$のとき、各$\alpha\ge0$で選ばれる葉の数を述べよ。(3) 誤差の和が$30,12,11,5$のとき、どの$\alpha$でも選ばれない葉の数はあるか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:10-C1}\Nan{C}（目安60分。道具：\cref{thm:10-bag,thm:10-avg,thm:10-leaf}）\quad
+$Y_1,\dots,Y_n$（$n\ge2$）と新しい値$Y$は独立で同じ分布に従い、平均$\mu$、分散$\sigma^2>0$とする。説明変数はなく、手順は、引き直した標本の平均で予測する。
+\begin{enumerate}[label=(\arabic*),leftmargin=*]
+\item $n$回の復元抽出で作る1本の予測$f_b$について、学習データを与えた平均と分散を求め、$\Var f_b$と、異なる2本の相関を求めよ。
+\item $B$本の平均$\hatf_B$の分散を求め、新しい値の二乗誤差$\E(Y-\hatf_B)^2$を、学習データの平均$\bar Y$と比べよ。
+\item $n$点から非復元抽出で$m$点（$1\le m<n$）を選ぶ場合に、(1)と同じ量を求めよ。$m=n/2$では、ブートストラップと比べて相関はどうなるか。
+\item (1)の場合に、$n$を固定して$B\to\infty$とした予測の二乗誤差を、理想の集計の二乗誤差と比べよ。理想の集計は、母集団から学習データを引き直し、復元抽出もして作る1本の予測を、平均したものである。
+\end{enumerate}
+\end{enshu}

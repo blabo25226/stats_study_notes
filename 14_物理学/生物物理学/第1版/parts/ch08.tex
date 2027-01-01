@@ -1,0 +1,569 @@
+\chapter{遺伝子発現のノイズ}\label{ch:08}
+
+\begin{goalbox}
+\begin{enumerate}
+\item 転写・翻訳・分解の速さの桁を言い、mRNAとタンパク質の数の平均とばらつきを、モーメント方程式から導ける。
+\item テレグラフモデル（遺伝子がオンとオフを行き来する模型）のファノ因子を導き、「バースト」の近似がいつ使えるかを言える。
+\item ばらつきを内因性と外因性に分ける2色の実験の式を証明し、それが何を仮定しているかを言える。
+\item 測れるもの（1分子の計数、蛍光、配列解析）と測れないもの（時間の尺度、原因）を区別できる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad \cref{ch:01}（転写、翻訳、細胞の数の桁）、\cref{ch:03}（プロモーター、転写因子）、PR3第7章（連続時間マルコフ連鎖と定常分布）。分布そのものの導出はMB2第5章の結果を引用する。物理の新しい法則は使わない。使うのは、分子の反応が確率的に起こるというモデルである。
+
+\noindent\textbf{この章の問い}\quad 同じ遺伝子をもち、同じ皿で育つ細胞で、なぜタンパク質の数が何倍も違うのか。
+
+\subsection*{この章の記号}
+\begin{center}\small
+\begin{tabular}{L{30mm}L{116mm}}
+\toprule
+記号 & 意味（単位） \\
+\midrule
+$m,\ n$ & 1個の細胞のmRNAの数、タンパク質の数（整数値の確率変数）。MB2第5章では$M,N$ \\
+$g$ & 遺伝子の状態（$0$はオフ、$1$はオン） \\
+$k_m,\ k_p$ & 転写の速さ（個$/$時間）、mRNA 1個あたりの翻訳の速さ（$1/$時間） \\
+$k_{\mathrm{syn}}$ & オンのときの転写の速さ（個$/$時間） \\
+$k_{\mathrm{on}},k_{\mathrm{off}}$ & オフからオン、オンからオフの速さ（$1/$時間） \\
+$\delta_m,\ \delta_p$ & mRNA、タンパク質の分解の速さ（$1/$時間） \\
+$\bar m,\ \bar n$ & 定常状態の平均 \\
+$F$ & ファノ因子$\Var X/\E X$（どの量かは添字か文脈で示す） \\
+$\mathrm{CV}^2$ & 変動係数の2乗$\Var X/(\E X)^2$（MB2第9章の$\eta^2$） \\
+$b$ & mRNA 1個の寿命の間に作られるタンパク質の平均の数$k_p/\delta_m$ \\
+$b_{\mathrm m}$ & 1回のオンの間に作られるmRNAの平均の数$k_{\mathrm{syn}}/k_{\mathrm{off}}$（$b$とは別） \\
+$\NB(\alpha,\beta)$ & 形状$\alpha$、尺度$\beta$の負の二項分布（平均$\alpha\beta$。\cref{sec:08-burst}） \\
+$\eta$ & $\delta_p/\delta_m$（\cref{ch:03}の誤り率の比$\eta$とは別。MB2の$\eta^2$とも別） \\
+$p_{\mathrm{on}}$ & $k_{\mathrm{on}}/(k_{\mathrm{on}}+k_{\mathrm{off}})$ \\
+$p$ & 分子1個が数えられる確率（\cref{sec:08-measure}） \\
+$Z$ & 環境（細胞ごとに違う、2つの遺伝子に共通の条件）を表す確率変数。\cref{ch:03}の結合多項式とは別 \\
+$\Lambda$ & 環境を与えたときの定常の平均の数 \\
+$\rho$ & 合成の速さ$/\delta_m$（定常の平均の上限。無次元） \\
+$r,\ \nu_r,\ a_r$ & 反応の番号、数の変化、起こる速さ。$e_i$は第$i$成分だけが$1$のベクトル \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection*{証明なしに使う定理}
+定常分布の釣り合いの式（PR3第7章）。出生と分解の過程の時刻$t$の分布（MB2定理5.6）。テレグラフモデルと2段階モデルの定常分布の存在とモーメントの有限性（MB2定理5.8、定理5.16）。バースト極限の分布（MB2定理5.14）。全分散の公式$\Var X=\E\Var(X\mid Z)+\Var\E(X\mid Z)$。優収束定理。
+
+% =====================================================
+\section{同じ遺伝子なのに、数が違う}\label{sec:08-scene}
+
+\cref{ch:03}で見たように、\emphx{遺伝子}はDNA上の区間で、\emphx{RNAポリメラーゼ}が\emphx{プロモーター}に付いてmRNAを作る（転写）。mRNAは\emphx{リボソーム}に読まれてタンパク質になる（翻訳）。mRNAもタンパク質も、やがて壊される（\emphx{分解}）。また細胞が2つに分かれると中の分子も分かれるので、1個の細胞あたりの数は減る。これを\emphx{希釈}という。同じ親から分かれた、遺伝子の同じ細胞の集まりを\emphx{クローン}という。クローンを同じ皿で育てても、ある1つのタンパク質の数は細胞ごとに大きく違う\cite{elowitz2002,taniguchi2010}。
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\scriptsize}]
+\foreach \x/\n in {0/5,4.2/16,8.4/9}{
+\begin{scope}[xshift=\x cm]
+\draw[thick,rounded corners=9mm,fill=bkblue!5] (0,0) rectangle (3.4,1.8);
+\draw[bkred,thick] plot[smooth,tension=0.9] coordinates {(0.35,0.9)(0.7,1.35)(1.0,0.8)(0.75,0.45)(1.15,0.55)};
+\pgfmathsetseed{\n*7}
+\foreach \i in {1,...,\n}{\pgfmathsetmacro\px{1.45+1.6*rnd}\pgfmathsetmacro\py{0.3+1.2*rnd}\fill[bkgreen] (\px,\py) circle (2pt);}
+\node at (1.7,-0.3) {\n 個};
+\end{scope}}
+\node[bkred] at (0.95,1.52) {DNA};
+\end{tikzpicture}
+\caption{状況の図。遺伝子が同じ3個の細胞。緑の点がある1種類のタンパク質。数は説明用の値である。}\label{fig:08-cells}
+\end{figure}
+
+理由の候補は大きく分けて2つある。第1に、反応は分子の出会いで起こるので、いつ起こるかは偶然に決まる。分子が少ないほど、この偶然が数に大きく響く。第2に、細胞ごとに条件（大きさ、リボソームの数、分裂からの時間など）が違う。この章は、それぞれがどれだけのばらつきを生むかを計算し、実験で分けられるかを調べる。ばらつきは、ファノ因子$F=\Var X/\E X$と変動係数の2乗$\mathrm{CV}^2=\Var X/(\E X)^2$で測る。$F$はポアソン分布で$1$になる。$\mathrm{CV}$は単位によらない相対的な幅である。
+
+\subsection*{速さの桁}
+
+\begin{table}[!ht]\centering\small
+\caption{転写、翻訳、分解の桁。}\label{tab:08-rates}
+\begin{tabular}{L{62mm}L{46mm}L{34mm}}
+\toprule
+量 & 値 & 出どころ \\
+\midrule
+転写の速さ（大腸菌、最大） & $40$〜$80$塩基$/$秒 & \cite{milo2015} \\
+翻訳の速さ（大腸菌、最大） & 約$20$アミノ酸$/$秒 & \cite{milo2015} \\
+mRNAの半減期（大腸菌） & 中央値約$5$分 & \cite{milo2015} \\
+mRNAの半減期（ヒトの細胞） & 平均約$10$時間 & \cite{milo2015} \\
+タンパク質の半減期（分裂しないHeLa細胞） & 中央値約$36$時間 & \cite{milo2015} \\
+タンパク質が減る主な理由（速く増える細菌） & 分解より希釈 & \cite{milo2015} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+転写と翻訳の速さは、途中の段階をまとめてよいかの目安になる。長さ$1000$塩基（塩基はmRNAの文字にあたる部分）のmRNAと$300$アミノ酸のタンパク質（どちらも説明用の値）なら、上の速さで1個を作り終えるまでは十数秒から数十秒で、大腸菌のmRNAの半減期約$5$分より短い。このようなときは、途中の段階を1回の反応にまとめる。遺伝子がずっと長い場合や、寿命が作る時間と同じ程度の場合は、まとめられない。
+
+\emphx{半減期}$t_{1/2}$は、新しく作るのを止めたときに数が半分になる時間である。分子が1個ずつ独立に、単位時間あたり確率の割合$\delta$で壊れるなら、平均の数は$e^{-\delta t}$倍になるので、$\delta=\log2/t_{1/2}$である。平均の寿命は$1/\delta\approx1.44\,t_{1/2}$となる。大腸菌のmRNAの半減期$5$分は、$\delta_m\approx0.139\,\mathrm{min^{-1}}$にあたる（付表より$\log2=0.693$）。
+
+\subsection*{何を無視するか}
+以下のモデルは、細胞の中の場所を区別しない（よく混ざっているとする）。転写や翻訳の途中の多くの段階を、1回の確率的な反応にまとめる。分裂による希釈は、分解と同じ形の速さで代用する。分裂の間隔$T$ごとに細胞1個あたりの数はほぼ半分になるので、平均として速さ$\log2/T$の減りとみなし、分解もあれば$\delta_p$を「分解の速さ$+\log2/T$」とする。これは一般には近似である。体積が指数的に増えて間隔$T$で2倍になり、合成の速さが体積に比例し、分裂で分子が1個ずつ独立に確率$1/2$で2つの細胞に分かれるなら、濃度（数$/$体積）の平均は、分解の速さに$\log2/T$を足した式で正しく出る（MB2命題9.22）。このときも数そのものの平均は、分裂からの時間で変わる。速さは定数とする。反応は、次の短い時間$\Delta t$に確率$a\,\Delta t+o(\Delta t)$で起こるとし、$a$をその反応の\emphx{速さ}（傾向関数）という。
+
+% =====================================================
+\section{道具：定常分布のモーメントの式}\label{sec:08-lemma}
+
+分子の数の分布を全部求めなくても、平均と分散は短く出る。状態を$x\in E\subset\mathbb Z_{\ge0}^d$（各成分は分子の数か$g$）、反応$r$が起こると$x$は$x+\nu_r$に移り、$\nu_r$は$\pm e_i$のどれかとする。関数$f$に対して
+\[
+Lf(x)=\sum_ra_r(x)\{f(x+\nu_r)-f(x)\}
+\]
+は、状態$x$にいるときの$f$の平均の増える速さである。
+
+\begin{hodai}[定常分布のモーメントの式]\label{lem:08-moment}
+(H1) 反応は有限個で、$a_r(x)\ge0$は$x+\nu_r\notin E$なら$0$で、ある$C$があって$a_r(x)\le C(1+\lvert x\rvert)$（$\lvert x\rvert=\sum_ix_i$）。(H2) 確率分布$\pi$が釣り合いの式$\sum_r\pi(x-\nu_r)a_r(x-\nu_r)=\pi(x)\sum_ra_r(x)$（$x-\nu_r\notin E$の項は$0$）を各$x\in E$でみたす。(H3) $\E_\pi\lvert X\rvert^2<\infty$。このとき、$2$次以下の多項式$f$について$\E_\pi[Lf(X)]=0$。\ \Shoumei
+\end{hodai}
+
+\begin{proof}
+まず有界な$g$について示す。釣り合いの式に$g(x)$を掛けて$x$で加える。左辺は$y=x-\nu_r$と置くと$\sum_r\sum_y\pi(y)a_r(y)g(y+\nu_r)$である。$g$が有界で、(H1)と(H3)より$\sum_y\pi(y)a_r(y)<\infty$なので、すべての和は絶対収束し、順序を入れ替えられる。よって$\E_\pi[Lg(X)]=0$。
+
+次に$f$を$2$次以下の多項式とし、各成分を$K$で頭打ちにした$T_Kx=(x_1\wedge K,\dots,x_d\wedge K)$を使って$f_K(x)=f(T_Kx)$と置く。$f_K$は有界なので$\E_\pi[Lf_K]=0$。$x$を固定すると、$K$が$\max_ix_i+1$以上なら$Lf_K(x)=Lf(x)$である。また$T_K(x+\nu_r)-T_Kx$は$0$か$\nu_r$なので、$\lvert f_K(x+\nu_r)-f_K(x)\rvert\le\lvert f(T_Kx+\nu_r)-f(T_Kx)\rvert\le C'(1+\lvert x\rvert)$（$2$次式の差分は$1$次以下）。(H1)と合わせて$\lvert Lf_K(x)\rvert\le C''(1+\lvert x\rvert)^2$で、(H3)より右辺は$\pi$で可積分である。優収束定理で$\E_\pi[Lf]=0$。
+\end{proof}
+
+(H2)は「分布が時間で変わらない」ことを表す。外すと結論は成り立たない。例えば分子が$0$個の状態に集中した分布で$f(n)=n$とすると、合成の速さ$k>0$があれば$\E[Lf]=k\ne0$である。(H3)を外した反例は、ここで扱う反応では定常分布のモーメントがすべて有限になる（MB2第5章）ため、作っていない。(H3)は証明の優関数に使う。
+
+% =====================================================
+\section{合成と分解だけ：ポアソンの基準}\label{sec:08-bd}
+
+最も簡単なモデルは、mRNAが一定の速さ$k_m$で作られ、1個ずつ速さ$\delta_m$で壊れるものである。反応は$m\to m+1$（速さ$k_m$）と$m\to m-1$（速さ$\delta_mm$）の2つである。
+
+\begin{teiri}[合成と分解の定常状態]\label{thm:08-bd}
+(H1) $k_m,\delta_m>0$は定数。(H2) $m$の分布は定常分布で、$\E m^2<\infty$。このとき$\E m=\Var m=k_m/\delta_m$、したがって$F=1$。\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+\cref{lem:08-moment}を使う。$f=m$：$k_m-\delta_m\E m=0$より$\bar m=k_m/\delta_m$。$f=m^2$：合成で$f$は$2m+1$増え、分解で$2m-1$減るので
+$k_m(2\bar m+1)-\delta_m\E[m(2m-1)]=0$。$\delta_m\bar m=k_m$を使うと$\E m^2=\bar m(\bar m+1)$で、$\Var m=\bar m$。
+\end{proof}
+
+実際には分布もポアソン分布$\Po(\bar m)$になる（MB2定理5.6）。次元の確認：$k_m/\delta_m$は$(1/\text{時間})/(1/\text{時間})$で無次元の個数である。極限：$\delta_m\to\infty$なら$\bar m\to0$。
+
+\begin{hanrei}[定常という仮定を外す]\label{cex:08-transient}
+(H2)を外し、どの細胞もちょうど$\rho=k_m/\delta_m$個（整数とする）から始めて時刻$t$で数える。MB2定理5.6より$m$は二項分布$\Bin(\rho,e^{-\delta_mt})$と独立なポアソン分布$\Po(\rho(1-e^{-\delta_mt}))$の和で、平均は$\rho$のまま、分散は$\rho(1-e^{-2\delta_mt})$である。よって$F=1-e^{-2\delta_mt}<1$で、ばらつきはポアソンより小さい。
+\end{hanrei}
+
+% =====================================================
+\section{2段階モデル：mRNAからタンパク質へ}\label{sec:08-two}
+
+タンパク質の数を知るには、翻訳の段階を足す。mRNA 1個は速さ$k_p$でタンパク質を作り、タンパク質は1個ずつ速さ$\delta_p$で減る（分解と希釈）。mRNAは翻訳されても減らない。これを\emphx{2段階モデル}という。
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\scriptsize},box/.style={draw,rounded corners,thick,minimum width=20mm,minimum height=8mm,align=center}]
+\node[box,fill=bkred!8] (d) at (0,0) {遺伝子};
+\node[box,fill=bkorange!8] (m) at (4,0) {mRNA\ $m$};
+\node[box,fill=bkgreen!8] (n) at (8,0) {タンパク質\ $n$};
+\draw[-{Stealth},thick] (d)--node[above]{転写 $k_m$} (m);
+\draw[-{Stealth},thick] (m)--node[above]{翻訳 $k_pm$} (n);
+\draw[-{Stealth},thick] (m)--node[right]{分解 $\delta_mm$} (4,-1.3);
+\draw[-{Stealth},thick] (n)--node[right]{分解・希釈 $\delta_pn$} (8,-1.3);
+\node at (4,-1.55) {$\varnothing$};\node at (8,-1.55) {$\varnothing$};
+\node at (4,0.7) {翻訳しても残る};
+\end{tikzpicture}
+\caption{2段階モデルの反応の図。矢印の脇は起こる速さ。$\varnothing$は消えることを表す。}\label{fig:08-two}
+\end{figure}
+
+\begin{teiri}[2段階モデルの定常状態]\label{thm:08-two}
+(H1) $k_m,k_p,\delta_m,\delta_p>0$は定数。(H2) $(m,n)$の分布は定常分布で、$\E(m^2+n^2)<\infty$。$\bar m=k_m/\delta_m$、$\bar n=k_p\bar m/\delta_p$とおくと、$\E m=\Var m=\bar m$、$\E n=\bar n$で
+\begin{equation}\label{eq:08-two}
+\Cov(m,n)=\frac{k_p\bar m}{\delta_m+\delta_p},\qquad F_n=\frac{\Var n}{\bar n}=1+\frac{k_p}{\delta_m+\delta_p}=1+\frac{b}{1+\eta}.
+\end{equation}
+\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+反応は$m\pm1$、$n\pm1$で、速さは$k_m$、$\delta_mm$、$k_pm$、$\delta_pn$だから(H1)により\cref{lem:08-moment}の条件をみたす。
+\begin{itemize}
+\item $f=m,\,m^2$：\cref{thm:08-bd}と同じで$\E m=\Var m=\bar m$。
+\item $f=n$：$k_p\E m-\delta_p\E n=0$より$\E n=\bar n$。
+\item $f=mn$：$k_m\E n+k_p\E m^2-(\delta_m+\delta_p)\E[mn]=0$。$k_m=\delta_m\bar m$、$\E m^2=\bar m+\bar m^2$、$k_p\bar m=\delta_p\bar n$を入れると$(\delta_m+\delta_p)\{\E[mn]-\bar m\bar n\}=k_p\bar m$。
+\item $f=n^2$：$k_p\E[m(2n+1)]-\delta_p\E[n(2n-1)]=0$より$\E n^2=(k_p/\delta_p)\E[mn]+\bar n$。$\E[mn]=\bar m\bar n+\Cov$を入れて$\Var n=\bar n+(k_p/\delta_p)\Cov(m,n)$。
+\end{itemize}
+最後の2つから$F_n=1+k_p/(\delta_m+\delta_p)$。
+\end{proof}
+
+同じ式はMB2系5.17にもある。定常分布と有限なモーメントがあることは、MB2定理5.16が保証する。$k_p/(\delta_m+\delta_p)$の分子と分母を$\delta_m$で割ると$b/(1+\eta)$になる。$b=k_p/\delta_m$は、mRNA 1個が壊れるまでに作るタンパク質の平均の数で、\emphx{翻訳のバーストの大きさ}と呼ぶ。次元は$k_p/\delta_m$で無次元。
+
+\textbf{極限で読む。}\quad $\eta\ll1$（タンパク質がmRNAより長生き）なら$F_n\approx1+b$。mRNAが1個現れるたびにタンパク質がまとまって増えるからである。$\eta\gg1$なら$F_n\approx1+b/\eta=1+k_p/\delta_p$。$b\to0$なら$F_n\to1$である。また
+\begin{equation}\label{eq:08-cv}
+\mathrm{CV}_n^2=\frac1{\bar n}+\frac{\eta}{1+\eta}\cdot\frac1{\bar m}
+\end{equation}
+と分けられる。第1項は、タンパク質1個ずつの増減の偶然、第2項はmRNAの数の偶然が伝わった分である。$\eta/(1+\eta)$は、長生きのタンパク質がmRNAの変動を時間で均すことを表す（MB2定理9.12の減衰の例）。$\bar n$をいくら大きくしても、$\bar m$が小さければ第2項は残る。
+
+\begin{reidai}[大腸菌の桁]\label{reidai:08-ecoli}
+説明用の値として、mRNAの半減期を$5$分、細胞の分裂の間隔を$30$分（タンパク質の分解は無視し、$\delta_p=\log2/30\,\mathrm{min^{-1}}$とみなす）、$b=20$、$\bar m=0.5$とする。$\bar n$、$F_n$、$\mathrm{CV}_n$を求めよ。
+\end{reidai}
+\noindent\textbf{解}\quad $\delta_m=0.693/5=0.139\,\mathrm{min^{-1}}$、$\delta_p=0.693/30=0.0231\,\mathrm{min^{-1}}$（付表より$\log2=0.693$）なので$\eta=1/6$。$\bar n=b\bar m/\eta=20\times0.5\times6=60$。$F_n=1+20\times6/7=18.1$。$\mathrm{CV}_n^2=F_n/\bar n=0.302$で$\mathrm{CV}_n=0.55$。同じ平均$60$のポアソン分布なら$\mathrm{CV}=1/\sqrt{60}=0.13$である。
+
+この値では、標準偏差は約$60\times0.55=33$個で、$30$個の細胞と$90$個の細胞がどちらも珍しくない。冒頭の「何倍も違う」は、このモデルでは条件の違いがなくても起こりうる。ただし実際の細胞でどの原因がどれだけかは、測定なしには言えない（\cref{sec:08-ext}）。また$\Cov$を相関係数にすると$\sqrt{\eta b/F_n}/(1+\eta)$で、この値では約$0.37$、$\eta\to0$で$0$に近づく。大腸菌の一細胞で、ある遺伝子のタンパク質とmRNAの数が相関しないという報告がある\cite{taniguchi2010}。$\eta$が小さいときのモデルの予言と矛盾しないが、原因を1つに決めるものではない。
+
+2段階モデルの仮定のうち「速さが定数」を外すと、\cref{eq:08-two}は一般に成り立たない。次の節のテレグラフモデルと、\cref{sec:08-mixed}の混合がその例である。
+
+% =====================================================
+\section{テレグラフモデル：遺伝子が点いたり消えたりする}\label{sec:08-tele}
+
+\cref{ch:03}では、プロモーターの状態が速く入れ替わるとして、その平均で転写の速さを決めた。入れ替わりがmRNAの寿命と同じくらい遅いと、状態の偶然がmRNAの数に残る。そこで、プロモーターが\emphx{オン}（転写できる）と\emphx{オフ}の2状態を行き来し、オンの間だけ速さ$k_{\mathrm{syn}}$で転写するモデルを考える。実際の細胞では、例えば抑制因子が付いたり外れたりすること（\cref{ch:03}）でこの切り替えが起こる。モデルは切り替えの原因を区別せず、速さ$k_{\mathrm{on}},k_{\mathrm{off}}$だけで表す。信号が2値を行き来する形から\emphx{テレグラフ（電信）モデル}という\cite{peccoud1995}。
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\scriptsize}]
+\draw[very thick] (-0.3,0)--(3.2,0);\draw[very thick,bkred] (0.4,0)--(1.4,0) node[midway,below] {プロモーター};
+\node at (1.5,1.2) {オフ（$g=0$）};
+\draw[fill=bkgray!40] (0.9,0.28) ellipse (0.45 and 0.22) node {抑制};
+\begin{scope}[xshift=5cm]
+\draw[very thick] (-0.3,0)--(3.2,0);\draw[very thick,bkred] (0.4,0)--(1.4,0);
+\draw[fill=bkblue!30] (1.2,0.25) ellipse (0.38 and 0.2) node {P};
+\draw[thick,bkorange,decorate,decoration={snake,amplitude=1pt,segment length=5pt}] (1.6,0.45)--(2.9,0.8) node[right] {mRNA};
+\node at (1.5,1.2) {オン（$g=1$）};
+\end{scope}
+\draw[-{Stealth},thick] (3.4,0.55)--node[above]{$k_{\mathrm{on}}$}(4.5,0.55);
+\draw[-{Stealth},thick] (4.5,0.15)--node[below]{$k_{\mathrm{off}}$}(3.4,0.15);
+\begin{scope}[yshift=-2.9cm]
+\draw[-{Stealth}] (0,0)--(8.8,0) node[right] {時間};
+\draw[-{Stealth}] (0,0)--(0,1.7) node[above] {mRNAの数（概念図）};
+\foreach \a/\b in {1.0/1.5,4.0/4.4,6.6/7.3}{\fill[bkorange!25] (\a,0) rectangle (\b,1.6);}
+\draw[thick,bkblue] (0,0)--(1.0,0)--(1.1,0.3)--(1.2,0.6)--(1.35,0.9)--(1.5,1.2)--(2.0,0.9)--(2.5,0.6)--(3.3,0.3)--(4.0,0.3)--(4.15,0.7)--(4.4,1.1)--(5.0,0.8)--(5.7,0.4)--(6.6,0.1)--(6.8,0.5)--(7.0,1.0)--(7.3,1.5)--(7.9,1.1)--(8.6,0.6);
+\end{scope}
+\end{tikzpicture}
+\caption{状況の図。上は2つの状態で、「抑制」は抑制因子（\cref{ch:03}）、PはRNAポリメラーゼを表す。下は時間の経過で、色の付いた区間がオン。オンの間にmRNAがまとめて作られ、その後ゆっくり減る。これを\emphx{転写バースト}という。}\label{fig:08-tele}
+\end{figure}
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\scriptsize},s/.style={circle,draw,thick,minimum size=7mm,inner sep=0pt}]
+\foreach \i in {0,1,2,3}{\node[s] (a\i) at (2.4*\i,0) {$0,\i$};\node[s,fill=bkorange!15] (b\i) at (2.4*\i,1.9) {$1,\i$};}
+\foreach \i [evaluate=\i as \j using int(\i+1)] in {0,1,2}{
+\draw[-{Stealth}] (a\j)--node[below]{$\j\delta_m$}(a\i);
+\draw[-{Stealth}] ([yshift=-1.2mm]b\j.west)--node[below]{$\j\delta_m$}([yshift=-1.2mm]b\i.east);
+\draw[-{Stealth}] ([yshift=1.2mm]b\i.east)--node[above]{$k_{\mathrm{syn}}$}([yshift=1.2mm]b\j.west);}
+\foreach \i in {0,1,2,3}{
+\draw[-{Stealth}] ([xshift=-1.2mm]a\i.north)--node[left]{$k_{\mathrm{on}}$}([xshift=-1.2mm]b\i.south);
+\draw[-{Stealth}] ([xshift=1.2mm]b\i.south)--node[right]{$k_{\mathrm{off}}$}([xshift=1.2mm]a\i.north);}
+\node at (8.4,0.0) {$\cdots$};\node at (8.4,1.9) {$\cdots$};
+\end{tikzpicture}
+\caption{状態の図。丸は状態$(g,m)$。右に進むのは転写（オンの段だけ）、左は分解、上下は切り替わり。}\label{fig:08-state}
+\end{figure}
+
+\begin{teiri}[テレグラフモデルの平均とファノ因子]\label{thm:08-tele}
+(H1) $k_{\mathrm{on}},k_{\mathrm{off}},k_{\mathrm{syn}},\delta_m>0$は定数。(H2) $(g,m)$の分布は定常分布で、$\E m^2<\infty$。このとき$\Prob(g=1)=p_{\mathrm{on}}$、$\E m=k_{\mathrm{syn}}p_{\mathrm{on}}/\delta_m$で
+\begin{equation}\label{eq:08-tele}
+F_m=1+\frac{k_{\mathrm{syn}}k_{\mathrm{off}}}{(k_{\mathrm{on}}+k_{\mathrm{off}})(k_{\mathrm{on}}+k_{\mathrm{off}}+\delta_m)}.
+\end{equation}
+\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+反応は$g:0\to1$（速さ$k_{\mathrm{on}}(1-g)$）、$1\to0$（$k_{\mathrm{off}}g$）、$m\to m+1$（$k_{\mathrm{syn}}g$）、$m\to m-1$（$\delta_mm$）で、\cref{lem:08-moment}を使える。
+\begin{itemize}
+\item $f=g$：$k_{\mathrm{on}}(1-\E g)=k_{\mathrm{off}}\E g$より$\E g=p_{\mathrm{on}}$。
+\item $f=m$：$k_{\mathrm{syn}}p_{\mathrm{on}}=\delta_m\E m$。
+\item $f=gm$：切り替えで$f$は$\pm m$変わり、転写では$g$、分解では$-g$だけ変わる。$g^2=g$なので
+$k_{\mathrm{on}}\E m-(k_{\mathrm{on}}+k_{\mathrm{off}}+\delta_m)\E[gm]+k_{\mathrm{syn}}p_{\mathrm{on}}=0$。両辺から$p_{\mathrm{on}}\E m$の分を引くと
+$\Cov(g,m)=k_{\mathrm{syn}}p_{\mathrm{on}}(1-p_{\mathrm{on}})/(k_{\mathrm{on}}+k_{\mathrm{off}}+\delta_m)$。
+\item $f=m^2$：$k_{\mathrm{syn}}\E[g(2m+1)]-\delta_m\E[m(2m-1)]=0$。$k_{\mathrm{syn}}p_{\mathrm{on}}=\delta_m\E m$を使うと$\delta_m\Var m=\delta_m\E m+k_{\mathrm{syn}}\Cov(g,m)$。
+\end{itemize}
+$F_m=1+k_{\mathrm{syn}}\Cov(g,m)/(\delta_m\E m)=1+\Cov(g,m)/p_{\mathrm{on}}$で、$1-p_{\mathrm{on}}=k_{\mathrm{off}}/(k_{\mathrm{on}}+k_{\mathrm{off}})$。
+\end{proof}
+
+定常分布そのものは、オンの確率$\Phi$を乱数にしたポアソン分布$\Po(\rho\Phi)$（$\rho=k_{\mathrm{syn}}/\delta_m$、$\Phi$はベータ分布$\Be(k_{\mathrm{on}}/\delta_m,k_{\mathrm{off}}/\delta_m)$）の混合になる（MB2定理5.11）。極限の確認：$k_{\mathrm{off}}\to0$（いつもオン）や$k_{\mathrm{on}}\to\infty$（切り替えが速い）で$F_m\to1$。次元は、分子も分母も（$1/$時間）$^2$で無次元である。
+
+\begin{reidai}[ファノ因子の値]\label{reidai:08-tele}
+$\delta_m=1$を単位にして$(k_{\mathrm{on}},k_{\mathrm{off}},k_{\mathrm{syn}})=(2,0.7,15)$のとき、$\E m$と$F_m$を求め、$1+k_{\mathrm{syn}}/k_{\mathrm{off}}$と比べよ。
+\end{reidai}
+\noindent\textbf{解}\quad $p_{\mathrm{on}}=2/2.7=0.741$で$\E m=15\times0.741=11.1$。$F_m=1+15\times0.7/(2.7\times3.7)=2.05$。一方$1+15/0.7=22.4$で、10倍以上違う。この近似は次の節の極限でしか使えず、ここでは$k_{\mathrm{off}}$が$k_{\mathrm{on}}$より小さい。
+
+\subsection*{線形の系ではリアプノフ方程式}
+
+上の2つの定理は、行列でまとめて書ける。反応の速さがすべて$x$の1次式（定数項を含む）のとき、$u(x)=\sum_r\nu_ra_r(x)=Ax+c$、$D(x)=\sum_r\nu_r\nu_r^{\top}a_r(x)$とおく。
+
+\begin{meidai}[定常の共分散]\label{prop:08-lyap}
+\cref{lem:08-moment}の(H1)〜(H3)に加え、(H4) 各$a_r$は$x$の1次式。このとき平均$\mu=\E X$は$A\mu+c=0$をみたし、共分散行列$\Sigma$は
+\begin{equation}\label{eq:08-lyap}
+A\Sigma+\Sigma A^{\top}+D(\mu)=0 .
+\end{equation}
+\ \Shoumei
+\end{meidai}
+
+\begin{proof}
+$f=x_i$で$\E u_i(X)=0$、すなわち$A\mu+c=0$。よって$u(X)=A(X-\mu)$。$f=x_ix_j$では$Lf=u_ix_j+x_iu_j+D_{ij}$（反応の変化$\nu_r$を2次まで展開した）。期待値をとり、$\E[u_i(X)X_j]=(A\Sigma)_{ij}$、(H4)より$\E D_{ij}(X)=D_{ij}(\mu)$を使う。
+\end{proof}
+
+\cref{eq:08-lyap}の$A$を含む2つの項は、反応の速さが状態によって変わることが平均からのずれに及ぼす働き（上の2つのモデルでは、対角成分はずれを戻し、非対角成分は上流のずれを下流へ伝える）を表す。$D(\mu)$は反応1回ごとの偶然が分散を増やす速さで、定常では両者が打ち消し合う。
+
+2段階モデルでは$A=\begin{pmatrix}-\delta_m&0\\k_p&-\delta_p\end{pmatrix}$、$D(\mu)=\mathrm{diag}(2\delta_m\bar m,\,2\delta_p\bar n)$、テレグラフモデル（$x=(g,m)$）では$A=\begin{pmatrix}-(k_{\mathrm{on}}+k_{\mathrm{off}})&0\\k_{\mathrm{syn}}&-\delta_m\end{pmatrix}$、$D(\mu)=\mathrm{diag}(2k_{\mathrm{on}}(1-p_{\mathrm{on}}),\,2k_{\mathrm{syn}}p_{\mathrm{on}})$である。成分ごとに解くと上の2つの定理の式になる。ここで$A$の固有値（対角成分）はすべて負なので、解はただ1つである。速さが1次式でない反応（2つの分子が出会うなど）では、例えば$a=cx^2$なら$\E a(X)=c(\mu^2+\Var X)$で平均と分散が絡み、式は閉じない。平均のまわりで1次式に直して\cref{eq:08-lyap}を使うのが\emphx{線形ノイズ近似}で、分子が多いときの近似である（MB2第8章、定理8.19）。上の2つのモデルでは近似ではなく厳密である（MB2命題8.17）。
+
+% =====================================================
+\section{バースト極限：いつ使える近似か}\label{sec:08-burst}
+
+オフの時間が長く、オンが短いと、mRNAはまとまって作られる。オン1回の長さの平均は$1/k_{\mathrm{off}}$、その間に作られる数の平均は$b_{\mathrm m}=k_{\mathrm{syn}}/k_{\mathrm{off}}$である。そこで「$k_{\mathrm{off}}$と$k_{\mathrm{syn}}$をともに大きくし、比$b_{\mathrm m}$を固定する」極限をとる。
+
+\begin{meidai}[バースト極限の平均とファノ因子]\label{prop:08-burst}
+(H1) $k_{\mathrm{on}},\delta_m,b_{\mathrm m}>0$を固定する。(H2) $k_{\mathrm{syn}}=b_{\mathrm m}k_{\mathrm{off}}$とする。このとき定常状態で
+\begin{equation}\label{eq:08-burst}
+\E m=\frac{b_{\mathrm m}k_{\mathrm{on}}}{\delta_m}\cdot\frac{k_{\mathrm{off}}}{k_{\mathrm{on}}+k_{\mathrm{off}}},\qquad F_m-1=\frac{b_{\mathrm m}}{(1+x)(1+y)},\quad x=\frac{k_{\mathrm{on}}}{k_{\mathrm{off}}},\ y=\frac{k_{\mathrm{on}}+\delta_m}{k_{\mathrm{off}}}.
+\end{equation}
+したがって$k_{\mathrm{off}}\to\infty$で$\E m\to b_{\mathrm m}k_{\mathrm{on}}/\delta_m$、$F_m\to1+b_{\mathrm m}$。また$0\le b_{\mathrm m}-(F_m-1)\le b_{\mathrm m}(x+y)$。\ \Shoumei
+\end{meidai}
+
+\begin{proof}
+\cref{thm:08-tele}の式に(H2)を入れて$k_{\mathrm{off}}^2$で割ると\cref{eq:08-burst}になる。誤差の上の評価は$1-1/\{(1+x)(1+y)\}\le x+y$による。$x+y\ge1$なら明らかで、$x+y<1$なら$(1-x-y)(1+x+y+xy)=1-(x+y)^2+(1-x-y)xy\le1$（$xy\le(x+y)^2/4$を使う）。
+\end{proof}
+
+近似$F_m\approx1+b_{\mathrm m}$の条件は、無次元量で$x\ll1$、$y\ll1$、すなわち$k_{\mathrm{off}}\gg k_{\mathrm{on}},\delta_m$である。分布は、MB2定理5.14により、この極限で負の二項分布$\NB(k_{\mathrm{on}}/\delta_m,b_{\mathrm m})$に法則収束する。ここで$\NB(\alpha,\beta)$は、形状$\alpha>0$、尺度$\beta>0$の負の二項分布
+\[
+\Prob(m=j)=\frac{\Gamma(\alpha+j)}{\Gamma(\alpha)\,j!}\Bigl(\frac1{1+\beta}\Bigr)^{\alpha}\Bigl(\frac{\beta}{1+\beta}\Bigr)^{j}\qquad(j=0,1,\dots)
+\]
+で、確率母関数は$\{1-\beta(z-1)\}^{-\alpha}$、平均は$\alpha\beta$、ファノ因子は$1+\beta$である。\cref{tab:08-burst}は$k_{\mathrm{on}}=\delta_m=1$、$b_{\mathrm m}=10$の値である。
+
+\begin{table}[!ht]\centering\small
+\caption{バースト近似の誤差（近似は$F_m=11$、$\E m=10$）。}\label{tab:08-burst}
+\begin{tabular}{rrrr}
+\toprule
+$k_{\mathrm{off}}/\delta_m$ & $\E m$ & $F_m$（厳密） & $F_m-1$の相対誤差 \\
+\midrule
+1 & 5.00 & 2.67 & $83\,\%$ \\
+10 & 9.09 & 8.58 & $24\,\%$ \\
+100 & 9.90 & 10.71 & $2.9\,\%$ \\
+1000 & 9.99 & 10.97 & $0.30\,\%$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+「バーストの大きさ$b_{\mathrm m}$」には2つの数え方がある。上の$b_{\mathrm m}$は、1個も作らずに終わるオンも数えた平均で、このときの分布は$\{0,1,\dots\}$上の幾何分布になる（MB2補題5.13）。1個以上作ったオンだけを数えると平均は$1+b_{\mathrm m}$である。したがって、定常のmRNAのファノ因子の極限$1+b_{\mathrm m}$は、この数え方の平均に等しい。文献の「$1+b$」と「$b$」は、どちらの数え方かを確かめて読む。
+
+% =====================================================
+\section{ファノ因子が1を超えても、バーストとは限らない}\label{sec:08-mixed}
+
+細胞ごとに条件が違えば、切り替えもバーストもなくてもばらつきは大きくなる。
+
+\begin{teiri}[混合ポアソン]\label{thm:08-mixed}
+(H1) $\Lambda\ge0$は$\E\Lambda^2<\infty$、$\E\Lambda>0$の確率変数。(H2) $\Lambda$を与えたとき$m\sim\Po(\Lambda)$。このとき$\E m=\E\Lambda$、$\Var m=\E\Lambda+\Var\Lambda$で
+\[
+F_m=1+\frac{\Var\Lambda}{\E\Lambda}.
+\]
+$F_m>1$は$\Lambda$が定数でないことと同じである。\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+$\E[m\mid\Lambda]=\Var(m\mid\Lambda)=\Lambda$を全分散の公式に入れる。$F_m>1$は$\Var\Lambda>0$と同じである。
+\end{proof}
+
+各細胞の中では合成が一定の速さで、速さだけが細胞ごとに違い、どの細胞も定常に達していれば、(H2)は$\Lambda=k_{\mathrm{cell}}/\delta_m$で成り立つ（\cref{thm:08-bd}）。これは\cref{thm:08-bd}の「速さが全細胞で同じ」という仮定を外した反例である。例えば$\Lambda$が確率$1/2$ずつで$5$と$15$なら$\E m=10$、$\Var\Lambda=25$で$F_m=3.5$。\emphx{細胞周期}も同じ働きをする。細胞は分裂までの間にDNAを複製するので、遺伝子の数は途中で1個から2個になる。mRNAの寿命が細胞周期より十分短く、合成が遺伝子の数に比例するなら、$\Lambda$は$\lambda$か$2\lambda$になる。半々で$\lambda=12$なら$\E m=18$、$\Var\Lambda=36$で$F_m=3$である。さらに$\Lambda$がガンマ分布なら、$m$は負の二項分布にちょうど一致する（MB2反例5.21）。\cref{thm:08-tele}の分布も、切り替えのない細胞の集まりから作れる（MB2反例5.22）。
+
+したがって「ファノ因子が$1$より大きい」「分布が負の二項分布に合う」は、バーストがあることの証拠にはならない。「バースト時のファノ因子は$1+b$」も、(a) バースト極限が成り立つ、(b) 外因性のばらつきがない、(c) 検出の損失がない、(d) mRNAかタンパク質か、$b$の定義がそろっている、という条件の下でだけ使える。
+
+% =====================================================
+\section{内因性と外因性：2色で分ける}\label{sec:08-ext}
+
+反応の偶然で生じる部分（\emphx{内因性ノイズ}）と、細胞ごとに違う条件が生む部分（\emphx{外因性ノイズ}）を分けたい。全分散の公式は$\Var X=\E\Var(X\mid Z)+\Var\E(X\mid Z)$と分けるが、$Z$は直接は測れない。そこで同じ細胞に、同じプロモーターを持つ遺伝子を2つ入れ、赤と緑の\emphx{蛍光タンパク質}（光を当てると色を出すタンパク質）を作らせる\cite{elowitz2002}。このように、ある遺伝子の働きを知るために入れる、目印になる遺伝子（とそのタンパク質）を\emphx{レポーター}という。
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\scriptsize}]
+\foreach \x/\y/\r/\g/\t in {0/0/6/6/{両方少ない},3.6/0/15/15/{両方多い},7.2/0/14/6/{色が偏る}}{
+\begin{scope}[xshift=\x cm,yshift=\y cm]
+\draw[thick,rounded corners=8mm] (0,0) rectangle (3,1.6);
+\pgfmathsetseed{\r*13+\g}
+\foreach \i in {1,...,\r}{\pgfmathsetmacro\px{0.35+2.3*rnd}\pgfmathsetmacro\py{0.25+1.1*rnd}\fill[bkred] (\px,\py) circle (1.7pt);}
+\foreach \i in {1,...,\g}{\pgfmathsetmacro\px{0.35+2.3*rnd}\pgfmathsetmacro\py{0.25+1.1*rnd}\fill[bkgreen] (\px,\py) circle (1.7pt);}
+\node at (1.5,-0.3) {\t};
+\end{scope}}
+\end{tikzpicture}
+\caption{状況の図。赤と緑の点は2つのレポーターのタンパク質。2色がそろって増減するのは共通の条件の違い（外因性）、色が偏るのは各遺伝子で別々の偶然（内因性）にあたる。}\label{fig:08-dual}
+\end{figure}
+
+\begin{teiri}[2色のレポーター]\label{thm:08-dual}
+(H1) $\E X_1^2,\E X_2^2<\infty$。(H2) $Z$を与えたとき$X_1,X_2$は独立。(H3) $Z$を与えたときの$X_1,X_2$の分布は同じ。このとき
+\[
+\Cov(X_1,X_2)=\Var\E(X_1\mid Z),\qquad\tfrac12\E(X_1-X_2)^2=\E\Var(X_1\mid Z).
+\]
+\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+$h(Z)=\E(X_1\mid Z)$とする。(H3)より$h(Z)=\E(X_2\mid Z)$。(H2)より$\E(X_1X_2\mid Z)=h(Z)^2$なので、$\E[X_1X_2]=\E h^2$、$\E X_1=\E X_2=\E h$で、第1式が出る。第2式は$\E[(X_1-X_2)^2\mid Z]=\Var(X_1\mid Z)+\Var(X_2\mid Z)=2\Var(X_1\mid Z)$（(H2)、(H3)より）の期待値である。
+\end{proof}
+
+2式の和は$\Var X_1$になる。$\E X_1>0$とすると、(H3)より$\E X_2=\E X_1$である。
+\[
+\mathrm{CV}^2_{\mathrm{ext}}=\frac{\Var\E(X_1\mid Z)}{(\E X_1)^2}=\frac{\Cov(X_1,X_2)}{\E X_1\,\E X_2},\qquad
+\mathrm{CV}^2_{\mathrm{int}}=\frac{\E\Var(X_1\mid Z)}{(\E X_1)^2}=\frac{\E(X_1-X_2)^2}{2\,\E X_1\,\E X_2}
+\]
+と定めると、$\mathrm{CV}^2$の分解$\mathrm{CV}^2_{\mathrm{tot}}=\Var X_1/(\E X_1)^2=\mathrm{CV}^2_{\mathrm{int}}+\mathrm{CV}^2_{\mathrm{ext}}$になる（MB2定理9.7と同じ主張）。何を$Z$にするかで分け方は変わる（MB2定理9.2）。
+
+\textbf{仮定が1つ破れると。}\quad (H2)だけを外す例：$Z$が定数で、$X_1=X_2\sim\Po(\lambda)$（同じ分子を2回測る）。条件の違いはないのに$\Cov=\lambda$となる。(H3)だけを外す例：$Z$が定数で、$X_1\sim\Po(\lambda)$と、それと独立な$Y\sim\Po(\lambda)$を使って$X_2=Y+c$（$c$は正の整数）。$\Cov(X_1,X_2)=0$は保たれるが、$\tfrac12\E(X_1-X_2)^2=\lambda+c^2/2$で、内因性の分散$\E\Var(X_1\mid Z)=\lambda$とはどの$\lambda>0$でも違う。実験では次が破れの候補になる。2つの遺伝子が、$Z$に入れていない同じ経路を共有する（(H2)）。2つの遺伝子の複製の時刻が違い、細胞周期の途中で数が異なる（(H3)）。蛍光タンパク質は作られてから光るまでに\emphx{成熟}の時間が要り\cite{balleza2018}、2色で違えば分布が違う（(H3)）。明るさの単位が色で違うだけなら、各$X_i$を平均で割ってから式を使えばよいが、分布の形の違いは直らない。条件が時間とともに変わるときにも注意が要る。条件の時間経過の全体を$Z$と取れば、(H1)〜(H3)が成り立つ限り定理は使える。しかし、そうして出る内因性の値が、条件の変動を無視した模型で計算した内因性のノイズと一致するのは特別な場合に限る、という指摘がある\cite{hilfinger2011}。大腸菌では、内因性と外因性の両方がばらつきに大きく寄与すると報告された\cite{elowitz2002}。
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=0.82\linewidth]{第1版/figs/ch08_dual.pdf}
+\caption{分布の図。\texttt{verify/sim\_ch08.py}の模擬実験で、2色のmRNAの数を1500個の細胞について打った（点は少しずらした）。条件$Z$は転写の速さを$10Z$にする（分解の速さは$1$）。左は全細胞で$Z=1$、右は細胞ごとに$Z$が$0.5$か$1.5$。簡単のため翻訳を省き、mRNAの数で示す。右では対角線に沿って広がる。対角線に直交する方向の幅が内因性を表す。}\label{fig:08-scatter}
+\end{figure}
+
+% =====================================================
+\section{定常分布は時間の尺度を決めない}\label{sec:08-time}
+
+\begin{meidai}[時間の尺度]\label{prop:08-time}
+速さ$a_r(x)$が時間によらない反応の系（\cref{lem:08-moment}の形）の定常分布は、すべての$a_r$を同じ正の定数$c$倍しても変わらない。\ \Shoumei
+\end{meidai}
+
+\begin{proof}
+釣り合いの式の両辺はすべての$a_r$について1次の同次式なので、$c$が約せる。
+\end{proof}
+
+だからmRNAの分布は、$k_{\mathrm{on}}/\delta_m$、$k_{\mathrm{off}}/\delta_m$、$k_{\mathrm{syn}}/\delta_m$という比にしか依存しない。例えば$(k_{\mathrm{on}},k_{\mathrm{off}},k_{\mathrm{syn}},\delta_m)=(0.5,2,40,1)\,\mathrm{h^{-1}}$と、その$6$倍$(3,12,240,6)\,\mathrm{h^{-1}}$は、同じ分布$\E m=8$、$F_m=10.1$を与える。一度だけ数えた集まり（\emphx{スナップショット}）からは、この2つを区別できない（MB6命題2.23）。時間の情報には、1個の細胞を追う観測か、$\delta_m$を別に測ること（転写を止めてmRNAの減り方を見るなど）が要る。合成と分解の定常状態では$\E[m_{t+s}\mid m_t]=m_te^{-\delta_ms}+\bar m(1-e^{-\delta_ms})$（MB2定理5.6）なので
+\begin{equation}\label{eq:08-acf}
+\Cov(m_t,m_{t+s})=\bar m\,e^{-\delta_ms},\qquad\Corr(m_t,m_{t+s})=e^{-\delta_ms}.
+\end{equation}
+相関が減る速さは$\delta_m$そのものである。したがって、定常分布が同じで速さだけが違う系は、時間差の相関を見れば区別できる。\cref{eq:08-acf}は切り替えのない場合の式である。テレグラフモデルでは、遺伝子の状態の記憶が速さ$k_{\mathrm{on}}+k_{\mathrm{off}}$で消えていく項も加わる。
+
+% =====================================================
+\section{何が測れるか}\label{sec:08-measure}
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\scriptsize}]
+\draw[thick,rounded corners=10mm] (0,0) rectangle (3.6,2);
+\foreach \p in {(0.6,0.6),(1.2,1.4),(2.1,0.9),(2.8,1.5),(3.0,0.5),(1.7,0.4)}{\fill[bkorange] \p circle (3pt);\draw[bkorange!60] \p circle (5.5pt);}
+\node at (1.8,-0.35) {1分子FISH：固定した細胞で};
+\node at (1.8,-0.7) {光る点を数える};
+\begin{scope}[xshift=5.6cm]
+\draw[thick,rounded corners=10mm,dashed] (0,0) rectangle (3.6,2);
+\foreach \p in {(0.6,0.6),(1.2,1.4),(2.8,1.5),(3.0,0.5),(1.7,0.4),(2.1,0.9)}{\draw[bkgray] \p circle (3pt);}
+\fill[bkorange] (1.2,1.4) circle (3pt) (3.0,0.5) circle (3pt);
+\node at (1.8,-0.35) {配列解析：細胞を壊して読む};
+\node at (1.8,-0.7) {（色を塗った丸＝読み取れた分子）};
+\end{scope}
+\end{tikzpicture}
+\caption{状況の図。mRNAの数え方の違い。右は一部の分子だけが読み取られる。}\label{fig:08-measure}
+\end{figure}
+
+\textbf{1分子FISH}では、mRNAの文字の並びと対になる（決まった文字どうしで結びつく）短いDNAに色素を付け、固定した（生きていない）細胞に入れる。このDNAが1本のmRNAの何か所にも結びつくようにしておくと色素が集まるので、蛍光顕微鏡で分子1個が1つの明るい点に見え、それを数える\cite{femino1998,raj2006}。\textbf{蛍光タンパク質}は生きた細胞で追えるが、成熟の遅れがあり\cite{balleza2018}、明るさ$I$は数の定数倍$I=an$（背景と雑音を除いて）である。このとき$\Var I/\E I=aF_n$なので、$a$を別に決めなければ$F_n$は分からない。一方$\mathrm{CV}^2$は$a$によらない。\textbf{生きた細胞での転写の観察}では、遺伝子に目印の並びを何個も足し、その並びに付く蛍光タンパク質を同じ細胞で作らせる。mRNAができると蛍光が集まって点になるので、作られる瞬間を追える\cite{golding2005}。ただし、目印の付いたmRNAは壊れにくくなることがある。\textbf{配列解析}では、細胞を壊してRNAを取り出し、文字の並びを読んで数える。多数の遺伝子を同時に数えられるが、取り出しや読み取りの途中で多くの分子が失われる。
+
+\begin{teiri}[検出の損失]\label{thm:08-thin}
+(H1) $N$は非負の整数値で$\E N^2<\infty$、$\mu=\E N>0$、$F=\Var N/\mu$。(H2) 各分子は、$N$と独立に、互いに独立な同じ確率$p\in(0,1]$で数えられ、数えた数を$Y$とする。このとき$\E Y=p\mu$で
+\[
+\frac{\Var Y}{\E Y}=1+p(F-1),\qquad\mathrm{CV}_Y^2=\mathrm{CV}_N^2+\frac{1-p}{p\mu}.
+\]
+\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+(H2)より$N$を与えると$Y\sim\Bin(N,p)$。全分散の公式で$\Var Y=p(1-p)\mu+p^2\Var N$。$p\mu$で割ると第1式、$(p\mu)^2$で割ると第2式。
+\end{proof}
+
+例えば$F=11$の分布は、$p=0.1$（説明用の値）で数えると$F_Y=2.0$、$p=0.9$なら$10.0$に見える。損失はファノ因子を$1$へ近づけ、$\mathrm{CV}^2$は大きくする。(H2)のうち「どの細胞も同じ$p$」を外して$p$が細胞ごとに違うとすると、真のファノ因子が$1$（ポアソン分布）でも$F_Y$が$1$を超え、真の$F$より大きく見える（\cref{enshu:08-C2}）。バースト極限の負の二項分布では、定数倍の薄化で$\NB(k_{\mathrm{on}}/\delta_m,b_{\mathrm m})$が$\NB(k_{\mathrm{on}}/\delta_m,pb_{\mathrm m})$になり、$p$を知らなければ$b_{\mathrm m}$は決まらない（MB2命題5.23、MB6命題2.24）。検出の損失を含むデータの尤度はPR9第11章（例題11.2）とMB6第7章（7.5節）が扱う。
+
+\textbf{実験の例。}\quad 哺乳類の細胞で、挿入した遺伝子のmRNAは短く激しいバーストで作られ、その半減期は約$4\pm1$時間と測られた\cite{raj2006}。半減期$4$時間は$\delta_m=\log2/4\approx0.17\,\mathrm{h^{-1}}$にあたる。$F_m\approx1+b_{\mathrm m}$を使うには、オンの時間がオフの時間とmRNAの寿命の両方より十分短いことが要る。大腸菌の生きた細胞でも、オンの時間の平均が約$6$分、オフが約$37$分のバーストが観察され、定常のmRNAの分散と平均の比は$4.1\pm0.5$だった\cite{golding2005}（比の測定と時間の測定は温度が違う）。時間の値は$k_{\mathrm{off}}\approx1/6\,\mathrm{min^{-1}}$、$k_{\mathrm{on}}\approx1/37\,\mathrm{min^{-1}}$にあたり、$x=k_{\mathrm{on}}/k_{\mathrm{off}}\approx0.16$である。$F_m-1$が$b_{\mathrm m}$にどこまで近いかは、残りの$y=(k_{\mathrm{on}}+\delta_m)/k_{\mathrm{off}}$、つまり$\delta_m$で決まる。哺乳類の培養細胞で5000以上の遺伝子を測ると、mRNAとタンパク質の半減期に相関はなかった\cite{schwanhausser2011}。このため$\eta=\delta_p/\delta_m$は、一方の半減期から推し量らず、遺伝子ごとに両方を測る必要がある。大腸菌のタンパク質では、多く発現する遺伝子のばらつきは外因性が主だった\cite{taniguchi2010}。\cref{enshu:08-C1}のモデルで、$b$と$\eta$が同じで転写の速さの違いによって平均$\bar n$が大きくなるなら、$\bar n$が大きいほど反応の偶然の項$F_n/\bar n$が小さくなり、条件の違いの項$c_Z^2$が残ることにあたる。翻訳の段階がばらつきを大きく左右すること（\cref{eq:08-two}の$b$の項）は、早くから模型で指摘された\cite{thattai2001}。内因性と外因性の分解の理論は\cite{swain2002}にある。
+
+% =====================================================
+\section{数値実験：直接法で確かめる}\label{sec:08-sim}
+\cref{thm:08-tele,thm:08-two,thm:08-dual}を、反応を1回ずつ起こす\emphx{直接法}（ギレスピー法、MB2第6章）の模擬実験で確かめる（\texttt{verify/sim\_ch08.py}。シード$801,802,803$、各$40000$細胞）。次の反応の時刻を指数分布で、どの反応かを速さに比例する確率で選び、$0$個から始めて時刻$T$の値を読む。合否の基準は実行の前に決めた。「3シードの平均と理論値の差が標準誤差の$3.3$倍以内で、かつ標準誤差が理論値の$2\,\%$以下」である。倍率を$3$でなく$3.3$にしたのは、下の表の8個の量を同時に判定するためである（1個あたり両側で約$0.001$）。今回の結果は8個とも$3$倍以内でもあった。
+
+\begin{center}\small
+\begin{tabular}{L{62mm}rrr}
+\toprule
+量（母数は$\delta_m=1$が単位） & 理論 & 実験 & 標準誤差 \\
+\midrule
+テレグラフ$(1,4,20)$、$T=12$：$\E m$ & 4 & 4.004 & 0.012 \\
+同：$F_m$ & 3.667 & 3.651 & 0.016 \\
+2段階$k_m=2,k_p=5,\delta_p=0.2$、$T=40$：$\E n$ & 50 & 49.95 & 0.041 \\
+同：$F_n$ & 5.167 & 5.154 & 0.021 \\
+同：$\Cov(m,n)$ & 8.333 & 8.346 & 0.078 \\
+2色（$Z=0.5,1.5$、合成$10Z$）：$\mathrm{CV}^2_{\mathrm{ext}}$ & 0.25 & 0.2502 & 0.0010 \\
+同：$\mathrm{CV}^2_{\mathrm{int}}$ & 0.1 & 0.0998 & 0.0005 \\
+同：片方の$F$ & 3.5 & 3.508 & 0.010 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+すべて基準を満たした。\textbf{失敗条件の確認}として、わざと定常に達する前に打ち切り、ずれが検出できることを確かめる。2段階モデルを$T=2$で打ち切ると$\E n=9.8$で、理論値$50$から大きく外れた。一方$F_n$は$5.10$で定常値$5.17$に近かった。最初に決めた失敗条件は「$F_n$が大きくずれる」だったが満たされず、結果を見た後で平均の方に改めた。ファノ因子が理論に合っていても、定常に達した証拠にはならない。
+
+% =====================================================
+\section{章末の整理}
+
+\noindent\textbf{数学で短縮できる点}\quad 生成作用素を$2$次式に当てれば平均と分散が出る。1次の系は共分散がリアプノフ方程式になる。分解は全分散の公式である。
+
+\noindent\textbf{物理として新しいところ}\quad 分子が少ないので、反応の偶然がそのまま数のばらつきになる。測定には固定、成熟、捕捉の効率があり、測った値は分子の数そのものではない。
+
+\noindent\textbf{次元・単位の確認}\quad $k_m,k_{\mathrm{syn}}$は個$/$時間、$k_p,\delta_m,\delta_p,k_{\mathrm{on}},k_{\mathrm{off}}$は$1/$時間。$F$、$\mathrm{CV}^2$、$b$、$b_{\mathrm m}$、$\eta$は無次元。分子の数は細胞1個あたり。
+
+\noindent\textbf{実験的背景}\quad 2色のレポーター\cite{elowitz2002}、1分子FISHによる哺乳類の転写バースト\cite{raj2006}、大腸菌での転写の実時間観察\cite{golding2005}。
+
+\needroom{55mm}
+\noindent\textbf{極限と近似の条件}
+\begin{center}\small
+\begin{tabular}{L{44mm}L{56mm}L{48mm}}
+\toprule
+近似 & 条件（無次元） & 破れる例 \\
+\midrule
+$F_n\approx1+b$ & $\delta_p/\delta_m\ll1$ & 不安定なタンパク質 \\
+$F_m\approx1+b_{\mathrm m}$ & $k_{\mathrm{on}}/k_{\mathrm{off}},(k_{\mathrm{on}}+\delta_m)/k_{\mathrm{off}}\ll1$ & オンが長い \\
+希釈を分解とみなす（濃度の平均） & 体積が指数的に増えて分裂の間隔で2倍、合成が体積に比例、分子が半々に分かれる（MB2命題9.22） & 合成が体積に比例しない \\
+線形ノイズ近似 & 分子の数$\gg1$（1次の系の平均と共分散は、数によらず厳密） & 少数の2分子反応 \\
+定常の式を使う & 観測までの時間$\times\min(\delta_m,\delta_p,k_{\mathrm{on}}+k_{\mathrm{off}})\gg1$（使うモデルにある速さだけをとる） & 誘導の直後、切り替えの遅い遺伝子 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{summarybox}
+\begin{itemize}
+\item 合成と分解の定常状態：$F=1$（全細胞で速さが同じとき）。
+\item 2段階：$F_n=1+b/(1+\eta)$、$\mathrm{CV}_n^2=1/\bar n+\{\eta/(1+\eta)\}/\bar m$。
+\item テレグラフ：$F_m=1+k_{\mathrm{syn}}k_{\mathrm{off}}/\{(k_{\mathrm{on}}+k_{\mathrm{off}})(k_{\mathrm{on}}+k_{\mathrm{off}}+\delta_m)\}$。$1+k_{\mathrm{syn}}/k_{\mathrm{off}}$はバースト極限だけ。
+\item $F>1$は細胞ごとの速さの違いでも起こる。
+\item 2色の実験の式は、条件を与えた独立と同分布を仮定する。
+\item 検出の損失（どの細胞も同じ確率$p$で、分子ごとに独立に数える場合）：$F_Y=1+p(F-1)$。定常分布からは時間の尺度が決まらない。
+\end{itemize}
+\end{summarybox}
+
+\noindent\textbf{ほかの教材との分担}\quad 分布の導出はMB2第5章、ノイズの分解と伝播はMB2第9章、データからの推定と識別はMB6（識別は第2章、推定は第5〜7章）とPR9が受け持つ。既存ノート「確率的遺伝子発現の数理」は同じ模型の数学的な扱いを述べる。
+
+\noindent\textbf{この章の外}\quad 制御（フィードバック）のある遺伝子回路のノイズはMB2第9章、状態の切り替わりの速さはMB2第10章、感知の情報量は\cref{ch:09}、細胞状態の地形は\cref{ch:12}。
+
+% =====================================================
+\section{演習}\label{sec:08-ex}
+問題文で使う定数は各問に書く。$\exp$と$\log$の値は付表を引く。
+
+\begin{enshu}[\Nan{A}]\label{enshu:08-A1}
+（使う道具：\cref{thm:08-bd}。目安$10$分）mRNAが速さ$0.2772\,\mathrm{min^{-1}}$（個$/$分）で作られ、1個ずつ半減期$5$分で壊れる。定常状態の平均と標準偏差、mRNAが$0$個の細胞の割合を求めよ。分布はポアソン分布としてよい。
+\end{enshu}
+
+\begin{enshu}[\Nan{A}]\label{enshu:08-A2}
+（使う道具：\cref{thm:08-two}。目安$10$分）$k_m=0.4$、$k_p=4$、$\delta_m=0.2$、$\delta_p=0.02$（いずれも$\mathrm{min^{-1}}$）の2段階モデルの定常状態で、$\bar m,\bar n,b,\eta,F_n,\mathrm{CV}_n$を求めよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{A}]\label{enshu:08-A3}
+（使う道具：\cref{thm:08-tele}。目安$10$分）$\delta_m=1$を単位に$(k_{\mathrm{on}},k_{\mathrm{off}},k_{\mathrm{syn}})=(1,3,20)$のテレグラフモデルで、平均、分散、$F_m$を求め、$1+k_{\mathrm{syn}}/k_{\mathrm{off}}$と比べよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{A}]\label{enshu:08-A4}
+（使う道具：\cref{thm:08-thin}。目安$10$分）真の数が平均$40$、ファノ因子$5$である。各分子を独立に確率$0.1$で数えるときの、数えた数の平均、ファノ因子、$\mathrm{CV}^2$を求めよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{B}]\label{enshu:08-B1}
+（使う道具：\cref{eq:08-cv}。目安$20$分）\cref{enshu:08-A2}の細胞で、$\bar n$と$\delta_m,\delta_p$を変えずに、転写を$2$倍にして翻訳の速さを半分にした。$F_n$と$\mathrm{CV}_n^2$を求め、もとと比べよ。一般に、$\bar n$と$\delta_m,\delta_p$を固定したとき、$\bar m$を増やすと$\mathrm{CV}_n^2$がどう変わるかを答えよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{B}]\label{enshu:08-B2}
+（使う道具：\cref{eq:08-acf}。目安$20$分）合成と分解の定常状態のmRNAで、平均は$2$個だった。生きた細胞を多数追い、同じ細胞の$10$分離れた2時刻の数の組から求めた相関係数は$0.25$だった。$\delta_m$と合成の速さを求めよ。1回の測定の分布だけでは何が決まらないかも述べよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{B}]\label{enshu:08-B3}
+（使う道具：\cref{thm:08-dual}。目安$20$分）2色のレポーターで$\E X_1=\E X_2=100$、$\E[X_1X_2]=10900$、$\E(X_1-X_2)^2=800$だった。仮定(H1)〜(H3)の下で、$\mathrm{CV}^2$の外因性と内因性、片方の色の分散を求めよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{B}]\label{enshu:08-B4}
+（使う道具：混合ポアソン。目安$25$分）$m\mid\Lambda\sim\Po(\Lambda)$で$\Lambda$が形状$\alpha$、尺度$\beta$のガンマ分布（平均$\alpha\beta$）のとき、$m$の確率母関数を求め、負の二項分布になることを示せ。平均$20$、分散$120$のデータを、(a) バースト極限のテレグラフモデル、(b) 細胞ごとに速さの違うポアソンの混合、のそれぞれで説明する母数を求めよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{B}]\label{enshu:08-B5}
+（使う道具：\cref{eq:08-burst}。目安$25$分）$k_{\mathrm{on}}=\delta_m=1$のとき、$F_m-1$が$b_{\mathrm m}$の$90\,\%$以上になる$k_{\mathrm{off}}$の下限を求めよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{C}]\label{enshu:08-C1}
+（使う道具：\cref{thm:08-two,thm:08-dual}。目安$50$分）2段階モデルで、転写の速さが$k_mZ$、$Z$は細胞ごとに決まる正の確率変数（$\E Z=1$、$\Var Z=c_Z^2$）とする。各細胞は$Z$を固定したまま定常に達している。(1) $\E n$と$\mathrm{CV}_n^2$を$\bar n,b,\eta,c_Z^2$で表せ。(2) $b=20$、$\eta=0.1$を固定して転写の速さで$\bar n$を変える。$c_Z=0.3$で$\bar n=100$と$\bar n=10000$の$\mathrm{CV}_n^2$を求め、$\bar n\to\infty$で何が残るかを述べよ。(3) 同じ細胞内の2つの同じ遺伝子（$Z$を与えると独立）を用いれば、2つの部分が分けられることを示せ。
+\end{enshu}
+
+\begin{enshu}[\Nan{C}]\label{enshu:08-C2}
+（使う道具：全分散の公式。目安$45$分）\cref{thm:08-thin}で、検出の確率が細胞ごとに違う、$[0,1]$に値をとる確率変数$P$（$N$と独立、$\E P=\bar p>0$、$\Var P=s^2$）であり、$N,P$を与えると$Y\sim\Bin(N,P)$とする。(1) $\Var Y/\E Y$を$\mu,F,\bar p,s^2$で表せ。(2) $N\sim\Po(40)$、$\bar p=0.1$、$s=0.03$で値を求め、結論を述べよ。(3) $F>1$の場合に、$\Var Y/\E Y$が$F$より大きくなる例を1つ挙げよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{C}]\label{enshu:08-C3}
+（使う道具：\cref{prop:08-lyap}。目安$50$分）テレグラフモデルのmRNAが、2段階モデルと同じようにタンパク質を作る（mRNA 1個あたり速さ$k_p$。タンパク質は1個ずつ速さ$\delta_p$で減る）。状態は$x=(g,m,n)$である。$k_{\mathrm{on}},k_{\mathrm{off}},k_{\mathrm{syn}},\delta_m,k_p,\delta_p>0$は定数で、有限な2次モーメントをもつ定常分布があるとする。(1) \cref{prop:08-lyap}の$A$と$D(\mu)$を書け。(2) タンパク質のファノ因子$F_n$を、$k_p,\delta_m,\delta_p$、$K=k_{\mathrm{on}}+k_{\mathrm{off}}$と、\cref{eq:08-tele}の$F_m$で表せ。(3) $\delta_m=1$を単位に$(k_{\mathrm{on}},k_{\mathrm{off}},k_{\mathrm{syn}})=(1,3,20)$、$k_p=5$、$\delta_p=0.2$のときの値を求め、mRNAの平均が同じ2段階モデルと比べよ。
+\end{enshu}
+
+\begin{enshu}[\Nan{D}]\label{enshu:08-D1}
+（目安：数時間以上）1種類の細胞を1回だけ1分子FISHで数えたデータがある。mRNAの分布は負の二項分布によく合う。これだけから、転写バーストがあるのか、細胞ごとの速さの違いがあるのかを区別できるかを調べ、区別するための実験を設計せよ。
+\end{enshu}

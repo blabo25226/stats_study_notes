@@ -1,0 +1,2367 @@
+% ===== 00_preamble.tex =====
+% !TEX program = lualatex
+% 大規模言語モデル（ML3）プリアンブル。ML1・ML2 の体裁にそろえた
+\documentclass[a4paper,11pt,openany]{ltjsbook}
+\usepackage[haranoaji,deluxe]{luatexja-preset}
+\usepackage[top=24mm,bottom=24mm,left=22mm,right=22mm,headsep=8mm]{geometry}
+
+% ---------- 数式 ----------
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,bm,mathtools}
+\allowdisplaybreaks[2]
+
+% ---------- 表・リスト・図 ----------
+\usepackage{booktabs,longtable,array,multirow,tabularx,makecell}
+\usepackage{enumitem}
+\usepackage{needspace}
+\usepackage{multicol}
+% 第2版：2段組の目次で「第10章」が章題に重ならないよう章番号の幅を広げる（ltjsbook の \l@chapter の幅だけ変更）
+\makeatletter
+\renewcommand*{\l@chapter}[2]{%
+  \ifnum \c@tocdepth >\m@ne
+    \addpenalty{-\@highpenalty}%
+    \addvspace{1.0em \@plus\jsc@mpt}
+    \begingroup
+      \parindent\z@
+      \rightskip\@tocrmarg
+      \parfillskip-\rightskip
+      \leavevmode\headfont
+      \setlength\@lnumwidth{\jsc@tocl@width}\advance\@lnumwidth 4.2\zw
+      \advance\leftskip\@lnumwidth \hskip-\leftskip
+      #1\nobreak\hfil\nobreak\hbox to\@pnumwidth{\hss#2}\par
+      \penalty\@highpenalty
+    \endgroup
+  \fi}
+\makeatother
+\setlist{itemsep=0.2\baselineskip,topsep=0.4\baselineskip}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,calc,fit,backgrounds}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepgfplotslibrary{fillbetween}
+\usepackage{caption}
+\captionsetup{font=small,labelsep=quad}
+\usepackage[most]{tcolorbox}
+
+% ---------- 色 ----------
+\definecolor{bkblue}{HTML}{1F4E79}
+\definecolor{bkgreen}{HTML}{2E6B30}
+\definecolor{bkred}{HTML}{A12A2A}
+\definecolor{bkorange}{HTML}{B35C00}
+\definecolor{bkgray}{HTML}{555555}
+\definecolor{bkpurple}{HTML}{5B3A8C}
+
+% ---------- ハイパーリンク・相互参照 ----------
+\usepackage[unicode,bookmarksnumbered=true,colorlinks=true,
+  linkcolor=bkblue,citecolor=bkgreen,urlcolor=bkpurple,
+  pdftitle={大規模言語モデル},
+  pdfsubject={ML3}]{hyperref}
+\usepackage{bookmark}
+
+% ---------- 定理型環境 ----------
+% cleveref は \newtheorem より前に読み込む（共有カウンタの環境も正しい名前で参照される）
+\usepackage[nameinlink]{cleveref}
+\newtheorem{teigi}{定義}[chapter]
+\newtheorem{teiri}[teigi]{定理}
+\newtheorem{meidai}[teigi]{命題}
+\newtheorem{hodai}[teigi]{補題}
+\newtheorem{kei}[teigi]{系}
+\newtheorem{rei}[teigi]{例}
+\newtheorem{hanrei}[teigi]{反例}
+% 番号を共有する環境では、cleveref が種類をすべて「定義」と記録する。環境ごとに種類名を付け直す
+\newcommand{\sharetype}[1]{\AddToHook{env/#1/begin}{\crefalias{teigi}{#1}}}
+\sharetype{teiri}\sharetype{meidai}\sharetype{hodai}\sharetype{kei}\sharetype{rei}\sharetype{hanrei}
+\newtheorem{reidai}{例題}[chapter]
+\newtheorem{enshu}{演習}[chapter]
+\tcolorboxenvironment{teigi}{enhanced,breakable,colback=bkblue!4,colframe=bkblue!70,
+  boxrule=0.5pt,left=4pt,right=4pt,top=2pt,bottom=2pt,arc=1pt}
+\tcolorboxenvironment{teiri}{enhanced,breakable,colback=bkgreen!4,colframe=bkgreen!70,
+  boxrule=0.5pt,left=4pt,right=4pt,top=2pt,bottom=2pt,arc=1pt}
+\tcolorboxenvironment{meidai}{enhanced,breakable,colback=bkgreen!4,colframe=bkgreen!70,
+  boxrule=0.5pt,left=4pt,right=4pt,top=2pt,bottom=2pt,arc=1pt}
+\tcolorboxenvironment{reidai}{enhanced,breakable,colback=white,colframe=bkorange!80,
+  boxrule=0.5pt,left=4pt,right=4pt,top=2pt,bottom=2pt,arc=1pt,borderline west={2pt}{0pt}{bkorange}}
+
+\crefname{teigi}{定義}{定義}
+\crefname{teiri}{定理}{定理}
+\crefname{meidai}{命題}{命題}
+\crefname{reidai}{例題}{例題}
+\crefname{hodai}{補題}{補題}
+\crefformat{hodai}{#2補題#1#3}
+\crefmultiformat{hodai}{#2補題#1#3}{、#2補題#1#3}{、#2補題#1#3}{、#2補題#1#3}
+\crefname{kei}{系}{系}
+\crefformat{kei}{#2系#1#3}
+\crefmultiformat{kei}{#2系#1#3}{、#2系#1#3}{、#2系#1#3}{、#2系#1#3}
+\crefname{rei}{例}{例}
+\crefformat{rei}{#2例#1#3}
+\crefmultiformat{rei}{#2例#1#3}{、#2例#1#3}{、#2例#1#3}{、#2例#1#3}
+\crefname{hanrei}{反例}{反例}
+\crefformat{hanrei}{#2反例#1#3}
+\crefmultiformat{hanrei}{#2反例#1#3}{、#2反例#1#3}{、#2反例#1#3}{、#2反例#1#3}
+\crefname{enshu}{演習}{演習}
+\crefformat{enshu}{#2演習#1#3}
+\crefmultiformat{enshu}{#2演習#1#3}{、#2演習#1#3}{、#2演習#1#3}{、#2演習#1#3}
+\crefname{table}{表}{表}
+\crefname{figure}{図}{図}
+\crefformat{equation}{#2式(#1)#3}
+\crefrangeformat{equation}{#3式(#1)#4〜#5(#2)#6}
+\crefmultiformat{equation}{#2式(#1)#3}{、#2(#1)#3}{、#2(#1)#3}{、#2(#1)#3}
+\crefformat{chapter}{#2第#1章#3}
+\crefformat{appendix}{#2付録#1#3}
+\crefformat{section}{#2#1節#3}
+\crefformat{subsection}{#2#1項#3}
+\crefformat{teigi}{#2定義#1#3}
+\crefformat{teiri}{#2定理#1#3}
+\crefformat{meidai}{#2命題#1#3}
+\crefformat{reidai}{#2例題#1#3}
+\crefformat{table}{#2表#1#3}
+\crefformat{figure}{#2図#1#3}
+\crefname{chapter}{章}{章}
+\crefname{section}{節}{節}
+\crefname{subsection}{項}{項}
+\crefname{appendix}{付録}{付録}
+% 項の書式は文書開始時に再設定しないと「項 2.3.4」の語順になる
+\AtBeginDocument{\crefformat{subsection}{#2#1項#3}}
+\crefname{equation}{式}{式}
+\newcommand{\crefpairconjunction}{、}
+\newcommand{\crefmiddleconjunction}{、}
+\newcommand{\creflastconjunction}{、}
+\newcommand{\crefpairgroupconjunction}{、}
+\newcommand{\crefmiddlegroupconjunction}{、}
+\newcommand{\creflastgroupconjunction}{、}
+\newcommand{\crefrangeconjunction}{〜}
+\crefmultiformat{chapter}{#2第#1章#3}{、#2第#1章#3}{、#2第#1章#3}{、#2第#1章#3}
+\crefrangeformat{chapter}{#3第#1章#4〜#5第#2章#6}
+\crefmultiformat{section}{#2#1節#3}{、#2#1節#3}{、#2#1節#3}{、#2#1節#3}
+\crefmultiformat{table}{#2表#1#3}{、#2表#1#3}{、#2表#1#3}{、#2表#1#3}
+\crefmultiformat{figure}{#2図#1#3}{、#2図#1#3}{、#2図#1#3}{、#2図#1#3}
+\crefmultiformat{teigi}{#2定義#1#3}{、#2定義#1#3}{、#2定義#1#3}{、#2定義#1#3}
+\crefmultiformat{meidai}{#2命題#1#3}{、#2命題#1#3}{、#2命題#1#3}{、#2命題#1#3}
+\crefmultiformat{teiri}{#2定理#1#3}{、#2定理#1#3}{、#2定理#1#3}{、#2定理#1#3}
+\crefmultiformat{reidai}{#2例題#1#3}{、#2例題#1#3}{、#2例題#1#3}{、#2例題#1#3}
+
+% 定理環境の見出しの後に改行を入れない・本文は立体
+\makeatletter
+\def\th@plain{\normalfont}
+% ltjsbook の定理の見出しはハイパーリンクの飛び先を作らないので足す（番号と見た目は変えない）
+\def\@begintheorem#1#2{\trivlist\labelsep=1\zw
+  \item[\MakeLinkTarget{\@currentcounter}\hskip \labelsep{\headfont #1\ #2}]}
+\def\@opargbegintheorem#1#2#3{\trivlist\labelsep=1\zw
+  \item[\MakeLinkTarget{\@currentcounter}\hskip \labelsep{\headfont #1\ #2（#3）}]}
+\makeatother
+
+% ---------- 証明環境 ----------
+\newenvironment{proof}[1][証明]{\par\smallskip\noindent{\sffamily\bfseries #1}\quad\ignorespaces}{\nobreak\hfill$\square$\par\medskip}
+
+% ---------- 解答環境 ----------
+% \begin{kaitou}{reidai:label} ... \end{kaitou}
+\newenvironment{kaitou}[1]{%
+  \par\medskip\noindent
+  \begin{tcolorbox}[enhanced,breakable,colback=bkgray!3,colframe=bkgray!60,boxrule=0.4pt,
+    left=4pt,right=4pt,top=2pt,bottom=2pt,arc=1pt,
+    title={{\hypersetup{linkcolor=white}\cref{#1}}の解答},fonttitle=\bfseries\small,coltitle=white,colbacktitle=bkgray!80]}%
+  {\end{tcolorbox}\par}
+
+% ---------- 本書独自のボックス ----------
+\newtcolorbox{goalbox}{enhanced,breakable,colback=bkblue!3,colframe=bkblue,boxrule=0.6pt,arc=1pt,
+  title={この章でできるようになること},fonttitle=\bfseries,colbacktitle=bkblue,coltitle=white,
+  left=4pt,right=4pt}
+\newtcolorbox{pointbox}[1][要点]{enhanced,breakable,colback=bkgreen!3,colframe=bkgreen!80,boxrule=0.5pt,arc=1pt,
+  title={#1},fonttitle=\bfseries\small,colbacktitle=bkgreen!80,coltitle=white,left=4pt,right=4pt}
+\newtcolorbox{warnbox}[1][よくある誤り]{enhanced,breakable,colback=bkred!3,colframe=bkred!80,boxrule=0.5pt,arc=1pt,
+  title={#1},fonttitle=\bfseries\small,colbacktitle=bkred!80,coltitle=white,left=4pt,right=4pt}
+\newtcolorbox{linkbox}[1][ほかの章・冊との接続]{enhanced,breakable,colback=bkpurple!3,colframe=bkpurple!70,boxrule=0.5pt,arc=1pt,
+  title={#1},fonttitle=\bfseries\small,colbacktitle=bkpurple!70,coltitle=white,left=4pt,right=4pt}
+% 補足・発展（過去問に直接ない内容。出典を併記する）
+\newtcolorbox{supbox}[1][補足]{enhanced,breakable,colback=white,colframe=bkgray!70,boxrule=0.4pt,arc=1pt,
+  borderline west={2pt}{0pt}{bkgray!70},title={#1},fonttitle=\bfseries\small,
+  colbacktitle=white,coltitle=bkgray,left=4pt,right=4pt,attach title to upper={\quad}}
+\newtcolorbox{summarybox}{enhanced,breakable,colback=bkblue!2,colframe=bkblue!60,boxrule=0.5pt,arc=1pt,
+  title={章末まとめ},fonttitle=\bfseries,colbacktitle=bkblue!60,coltitle=white,left=4pt,right=4pt}
+% ---------- 重要度ラベル ----------
+\newcommand{\tagbox}[2]{\tcbox[on line,boxsep=0.5pt,left=2pt,right=2pt,top=0.5pt,bottom=0.5pt,
+  colframe=#1,colback=#1!10,boxrule=0.4pt,arc=1pt]{\scriptsize\bfseries\textcolor{#1}{#2}}}
+\newcommand{\Hissu}{\tagbox{bkred}{必須}}
+\newcommand{\Hinshutsu}{\tagbox{bkorange}{頻出}}
+\newcommand{\Youchui}{\tagbox{bkpurple}{要注意}}
+\newcommand{\Hatten}{\tagbox{bkgray}{発展}}
+% ---------- 数式マクロ ----------
+% 確率 P、期待値 E は斜体、分散は Var（.agents/terminology/notation.yaml）
+\newcommand{\E}{E}
+\newcommand{\V}{\mathrm{Var}}
+\newcommand{\Var}{\mathrm{Var}}
+\newcommand{\Cov}{\mathrm{Cov}}
+\newcommand{\Corr}{\mathrm{Corr}}
+\newcommand{\Prob}{P}
+\newcommand{\SE}{\mathrm{SE}}
+\newcommand{\SD}{\mathrm{SD}}
+\newcommand{\dd}{\mathrm{d}}
+\newcommand{\logit}{\operatorname{logit}}
+\newcommand{\indep}{\mathop{\perp\!\!\!\perp}}
+\newcommand{\iid}{\overset{\text{i.i.d.}}{\sim}}
+\newcommand{\Normal}{\mathrm{N}}
+\newcommand{\Bin}{\mathrm{Bin}}
+\newcommand{\Po}{\mathrm{Po}}
+\newcommand{\Ga}{\mathrm{Ga}}
+\newcommand{\Be}{\mathrm{Be}}
+\newcommand{\Ex}{\mathrm{Exp}}
+\newcommand{\NB}{\mathrm{NB}}
+\newcommand{\Unif}{\mathrm{U}}
+\newcommand{\chisq}{\chi^2}
+\newcommand{\transp}{^{\top}}
+\newcommand{\ind}{\mathbf{1}}
+\newcommand{\hatS}{\widehat{S}}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\abs}[1]{\left\lvert #1\right\rvert}
+\newcommand{\norm}[1]{\left\lVert #1\right\rVert}
+
+% ---------- 厳密さのラベル（品質基準・執筆規約 §2.3） ----------
+\newcommand{\Shoumei}{\tagbox{bkgreen}{証明}}
+\newcommand{\Houshin}{\tagbox{bkblue}{証明の方針}}
+\newcommand{\Keishiki}{\tagbox{bkorange}{形式的導出}}
+\newcommand{\Inyou}{\tagbox{bkpurple}{引用}}
+\newcommand{\Suuchi}{\tagbox{bkgray}{数値確認のみ}}
+% 演習の難易度 A〜D
+\newcommand{\Nan}[1]{\tagbox{bkblue}{#1}}
+
+% ---------- その他 ----------
+\setcounter{tocdepth}{1}
+\setcounter{secnumdepth}{2}
+\renewcommand{\arraystretch}{1.15}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+% 条件の番号（前2）などを行の途中で切らない
+\newcommand{\jno}[1]{\mbox{(#1)}}
+\newcommand{\emphx}[1]{\textbf{\textcolor{bkblue}{#1}}}
+
+% この冊の記号
+\newcommand{\eos}{\mathsf{eos}}
+\newcommand{\bos}{\mathsf{bos}}
+\newcommand{\KL}{\mathrm{KL}}
+\newcommand{\PPL}{\mathrm{PPL}}
+\newcommand{\Vb}{\bar V}
+
+% ===== 01_front.tex =====
+\begin{document}
+\begin{titlepage}
+\centering
+\vspace*{45mm}
+{\Huge\sffamily\bfseries\color{bkblue} 大規模言語モデル\par}
+\vspace{6mm}
+{\LARGE\sffamily\bfseries\color{bkblue} 原理・推論・評価\par}
+\vspace{12mm}
+{\large 学習用参考書シリーズ ML3（全11章の予定）　第1版\par}
+\vfill
+{\small 独自に執筆した学習用教材である。AIが作成した。検証の状態は、案内ノートの表に章ごとに示す。\par}
+\vspace{20mm}
+\end{titlepage}
+\frontmatter
+\tableofcontents
+
+\chapter{まえがき}
+この冊は、『現代数理統計学の基礎』第2章から第7章の程度の数理統計学と線形代数を知っていて、『機械学習基礎』（ML1）の第1章から第7章と『深層学習・生成モデル』（ML2）の第1章から第6章（ニューラルネット、逆伝播、最適化、系列のモデル）を読み終えた人が、言語モデルを初めて学ぶための参考書である。言語モデルは、確率モデルとして見れば「次の語の条件付き分布を掛け合わせたもの」である。難しさは、その分布をどう作るかに加えて、どう使い、どう評価するかにある。この冊では、確率論と統計学の言葉で、主張がどの条件で成り立つかを区別する。製品名や価格のように変化の速い事柄は書かない。
+
+第1版に収めるのは、次の表で「第1版」と書いた章である。ほかの章は予定である。
+
+\begin{center}\small
+\begin{tabular}{cL{112mm}c}
+\toprule
+章 & 題 & 状態 \\
+\midrule
+1 & 言語モデルの確率論 & 第1版 \\
+2 & トークン化と埋め込み & 第1版 \\
+3 & Transformer の数式 & 第1版 \\
+4 & 事前学習とスケーリング & 予定 \\
+5 & 事後学習：SFT（教師ありの微調整）・RLHF（人間のフィードバックによる強化学習）・選好学習 & 予定 \\
+6 & 推論とサンプリング & 予定 \\
+7 & 計算量・メモリ・費用・量子化 & 予定 \\
+8 & 検索拡張生成（RAG） & 予定 \\
+9 & 構造化出力・ツール利用・エージェント & 予定 \\
+10 & 評価の統計学 & 予定 \\
+11 & 幻覚・信頼性・安全性・データの取扱い & 予定 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+ほかの冊は略号で呼び、前提の定理は冊の略号と番号で引く。略号は次のとおりである。
+
+\begin{center}\small
+\begin{tabular}{ll}
+\toprule
+略号 & 冊 \\
+\midrule
+ML1 & 機械学習基礎 \\
+ML2 & 深層学習・生成モデル \\
+PR1 & 測度論・ルベーグ積分 \\
+PR2 & 測度論的確率論 \\
+ST1 & 高度数理統計学（第I巻 有限標本理論、第II巻 漸近理論。第II巻は ST1-II と書く） \\
+M1 & 微積分・線形代数 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+記号は章ごとの記号表にまとめる。冊を通じて、語彙を$V$、終端記号を$\eos$、データを生む分布を$q$、モデルの分布を$p$（母数を明示するとき$p_\theta$）と書き、対数は自然対数とする。\Shoumei は、引用した定理のほかに隙間のない証明があること、\Inyou は証明せずに文献や他の冊から引くことを示す。演習の難易度は、A（確認）、B（標準）、C（発展）で示す。
+
+\mainmatter
+\setcounter{chapter}{0}
+
+% ===== ch01.tex =====
+\chapter{言語モデルの確率論}\label{ch:01}
+
+\begin{goalbox}
+\begin{enumerate}[nosep,leftmargin=*]
+\item 次の語の確率の表から文の確率を作り、連鎖律と拡張定理で、無限の列の上の確率分布が1つ定まることを示せる。
+\item 有限の長さの文の確率の和が$1$になる条件と、$1$に満たない例を、終端記号の確率で説明できる。
+\item 交差エントロピーをエントロピーとカルバック・ライブラー情報量に分け、次の語を当てる学習が系列の最尤推定であることを導ける。
+\item 表の形のモデルの最尤推定量と加算平滑化を導き、perplexity の値を、何を数えたかまで含めて読める。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad ML1 第1・7章（リスク、対数損失）、ML2 第1〜6章のうち softmax（第6章）と系列のモデル（第5・6章）。PR1 第2章（測度の連続性）、PR2 第5章・第12章。ST1-II 第9章（情報不等式）。
+
+\noindent\textbf{最初の問い}\quad 「雨が」の次に来る言葉の確率を$1$つずつ当てるだけの機械が、なぜ文章全体の確率を持っていると言えるのか。その機械の良し悪しを$1$つの数で比べてよいか。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\footnotesize
+\captionof{table}{この章で扱う主張の区分}\label{tab:01-status}
+\begin{tabular}{L{60mm}L{50mm}L{38mm}}
+\toprule
+証明すること & 経験的な知識（この章では扱わない） & 扱わないこと \\
+\midrule
+表から分布が定まること、確率の和の条件、交差エントロピーの分解、最尤推定との一致、perplexity の性質 & 大きいモデルや長い文脈がよい予測を与えること & perplexity と文の正しさ・有用さの関係（一般には結び付かない） \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\begin{center}\begin{minipage}{\linewidth}\centering\footnotesize\renewcommand{\arraystretch}{1.05}
+\captionof{table}{この章の記号}\label{tab:01-symbols}
+\begin{tabular}{L{36mm}L{114mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$V$、$\eos$、$\Vb=V\cup\{\eos\}$、$K$ & 語彙（有限集合）、終端記号、出力できる記号の集合、その個数$K=\abs{\Vb}$ \\
+$V^*$、$s$、$\abs s$ & $V$の記号を有限個並べた文の全体（空の文を含む）、文、その長さ \\
+$x_{1:T}$、$x_{<t}$ & $(x_1,\dots,x_T)$、$x_{1:t-1}$（$t=1$では空）。大文字$X_t$は確率変数 \\
+$p(a\mid h)$、$p(s)$ & 履歴$h$の次が$a$の確率、文$s$の確率。母数を明示するとき$p_\theta$ \\
+$q$ & データを生む分布 \\
+$\tau$、$R_t$ & 最初に$\eos$が出る時刻、長さ$t$まで終わらない確率（ML1 のリスク$R$とは別） \\
+$\rho_t$ & 過去によらないときの、第$t$番目の記号が$\eos$である確率（\cref{thm:01-indep}） \\
+$n=\abs s+1$、$N$、$n_i$、$N_{\mathrm{tok}}$ & $\eos$を含むトークン数、文書数、第$i$文書のトークン数、$\sum_in_i$ \\
+$N(c,a)$、$N(c)$ & 文脈$c$の次に$a$が現れた回数、$\sum_aN(c,a)$ \\
+$H(q)$、$H(q,r)$、$\KL(q\Vert r)$ & エントロピー、交差エントロピー、カルバック・ライブラー情報量（対数は自然対数） \\
+$M$、$\PPL$ & 評価に使うトークン数、perplexity \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\noindent\textbf{証明なしに使う事実}\quad
+\begin{enumerate}[label=(K\arabic*),leftmargin=*,nosep]
+\item （PR1 定理2.2）減少する事象の列の確率は、共通部分の確率に収束する。
+\item （PR2 定理12.6、コルモゴロフの拡張定理）添字の有限部分集合ごとの分布の族が整合的なら、それらを有限次元分布にもつ確率測度がただ$1$つある。
+\item （PR2 定理5.10、大数の強法則）対ごとに独立で同分布の可積分な確率変数の標本平均は、期待値に概収束する。
+\item （ST1-II 補題9.16、情報不等式）$p,q\ge0$、$\int p\,\dd\mu=1$、$\int q\,\dd\mu\le1$なら、密度$p$の分布$P$で$P\log(q/p)\in[-\infty,0]$が定まり、$0$になるのは$q=p$（$\mu$-a.e.）のときに限る。
+\item ディリクレ分布 $\mathrm{Dir}(\beta_1,\dots,\beta_K)$（$\beta_a>0$）の正規化定数は$B(\beta)=\prod_a\Gamma(\beta_a)/\Gamma(\sum_a\beta_a)$。また$\Gamma(x+1)=x\Gamma(x)$、$1-x\le e^{-x}$。非負の項の級数は和の順序を交換できる。
+\end{enumerate}
+
+\section{小さな言語の文の確率}\label{sec:01-toy}
+
+語彙を$V=\{\text{雨},\text{傘}\}$の$2$語とし、これに終端記号$\eos$を加える。$\eos$は「ここで文が終わる」を表す記号である。次の語の確率は直前の語だけで決まるとして、\cref{tab:01-toy}で与える（説明用の値）。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{次の語の確率の表（行の和は$1$）}\label{tab:01-toy}
+\begin{tabular}{lccc}
+\toprule
+直前 & 雨 & 傘 & $\eos$ \\
+\midrule
+文の始め & $0.6$ & $0.3$ & $0.1$ \\
+雨 & $0.2$ & $0.5$ & $0.3$ \\
+傘 & $0.1$ & $0.1$ & $0.8$ \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+文「雨　傘」の確率は、始めに雨、次に傘、次に$\eos$を選ぶ確率の積$0.6\times0.5\times0.8=0.24$である。長さが$2$以下の文は$7$個あり、確率は空の文$0.1$、雨$0.18$、傘$0.24$、雨雨$0.036$、雨傘$0.24$、傘雨$0.009$、傘傘$0.024$で、和は$0.829$になる。全部の和が$1$なら（\cref{sec:01-mass}で確かめる）残りの$0.171$は長さ$3$以上の文の分で、$2$語を選び終えた状態の確率$0.12+0.30+0.03+0.03=0.48$から、そこで$\eos$が出る分$0.309$を引いた値と一致する（\cref{fig:01-tree}）。
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[font=\scriptsize,>=Stealth,
+  n/.style={draw,rounded corners=1pt,inner sep=2pt,minimum width=9mm},
+  e/.style={draw,fill=bkgray!15,rounded corners=1pt,inner sep=2pt},
+  x=1mm,y=1mm]
+\node[n] (s) at (0,0) {始め};
+\node[n] (a) at (32,15) {雨}; \node[n] (b) at (32,-9) {傘}; \node[e] (se) at (32,-25) {$\eos$　$0.1$};
+\draw[->] (s)--node[above left]{$0.6$}(a); \draw[->] (s)--node[above]{$0.3$}(b); \draw[->] (s)--node[below left]{$0.1$}(se);
+\node[n] (aa) at (70,23) {雨雨}; \node[n] (ab) at (70,15) {雨傘}; \node[e] (ae) at (70,7) {雨$\,\eos$　$0.18$};
+\node[n] (ba) at (70,-3) {傘雨}; \node[n] (bb) at (70,-11) {傘傘}; \node[e] (be) at (70,-19) {傘$\,\eos$　$0.24$};
+\draw[->] (a)--node[above]{$0.2$}(aa); \draw[->] (a)--node[above,pos=0.65]{$0.5$}(ab); \draw[->] (a)--node[below]{$0.3$}(ae);
+\draw[->] (b)--node[above]{$0.1$}(ba); \draw[->] (b)--node[above,pos=0.65]{$0.1$}(bb); \draw[->] (b)--node[below]{$0.8$}(be);
+\node[anchor=west] at (78,23) {到達 $0.12$。ここで終わる $0.036$};
+\node[anchor=west] at (78,15) {到達 $0.30$。ここで終わる $0.240$};
+\node[anchor=west] at (78,-3) {到達 $0.03$。ここで終わる $0.009$};
+\node[anchor=west] at (78,-11) {到達 $0.03$。ここで終わる $0.024$};
+\end{tikzpicture}
+\caption{\cref{tab:01-toy}の確率の木。灰色の箱は文が終わる葉で、数は文の確率。右の列は、その$2$語まで進む確率と、直後に$\eos$が出る確率。}\label{fig:01-tree}
+\end{figure}
+
+この計算で暗黙に使ったことが$2$つある。第1に、枝に沿って掛けた値が「文の確率」になること（\cref{sec:01-chain}）。第2に、いくらでも長い文まで数えたとき、和が$1$になることである。第2の点は、いつでも成り立つわけではない（\cref{sec:01-mass}）。
+
+\section{系列の確率と連鎖律}\label{sec:01-chain}
+
+\begin{teigi}[次の語の表と言語モデル]\label{def:01-model}
+履歴$h\in V^*$ごとに$\Vb$の上の確率分布$p(\cdot\mid h)$を与えたものを\emphx{次の語の表}という。表が与える文$s=x_{1:\abs s}\in V^*$の確率を、$x_n=\eos$（$n=\abs s+1$）とおいて
+\begin{equation}\label{eq:01-sent}
+p(s)=\prod_{t=1}^{n}p(x_t\mid x_{<t})
+\end{equation}
+とする。母数$\theta$で表を決める模型を$p_\theta$と書く。
+\end{teigi}
+
+ニューラルネットの言語モデルでは、$h$を入力して$K$個の実数（\emphx{ロジット}）を出し、softmax（ML2 定義6.1）で確率にする。\cref{tab:01-toy}は直前の$1$語だけを見る表の例である。一方、「先に文の長さを分布$\lambda$で決め、各位置の語を独立に選ぶ」生成法は、そのままでは表の形をしていない。長さが$t-1$語以上の条件のもとで、そこで終わる確率$\lambda(t-1)/\sum_{k\ge t-1}\lambda(k)$を終端の確率にすれば、表に書き直せる。
+
+確率変数の列について、同時確率を条件付き確率の積に分けるのが連鎖律である。条件の確率が$0$の場合の扱いを決めておく。
+
+\begin{meidai}[連鎖律]\label{prop:01-chain}
+(H1) $A$は有限集合、$X_1,\dots,X_T$は$A$値の確率変数。各$t$と$x_{<t}$について、$\Prob(X_{<t}=x_{<t})>0$なら$p_t(a\mid x_{<t})=\Prob(X_t=a\mid X_{<t}=x_{<t})$とし、$0$なら$p_t(\cdot\mid x_{<t})$を$A$の上の任意の確率分布とする。このとき、すべての$x_{1:T}\in A^T$で
+\[
+\Prob(X_{1:T}=x_{1:T})=\prod_{t=1}^Tp_t(x_t\mid x_{<t}).\qquad\Shoumei
+\]
+\end{meidai}
+
+\begin{proof}
+左辺が正なら、すべての接頭辞の確率$\Prob(X_{1:t}=x_{1:t})$が正なので、$p_t=\Prob(X_{1:t}=x_{1:t})/\Prob(X_{<t}=x_{<t})$（$t=1$の分母は$1$）の積は左辺になる。左辺が$0$なら、$\Prob(X_{1:s}=x_{1:s})=0$となる最小の$s$がある。$\Prob(X_{<s}=x_{<s})>0$なので$p_s(x_s\mid x_{<s})=0$となり、右辺も$0$。任意に決めた部分の値は、この$0$があるので結果に影響しない。
+\end{proof}
+
+逆向き、つまり表を勝手に決めたときに確率分布が本当に存在するかが、言語モデルでは先に問題になる。モデルは表を出力するだけで、どこかに確率変数があるわけではないからである。
+
+\begin{teiri}[表から分布が定まる]\label{thm:01-table}
+次を仮定する。(H1) $A$は有限集合。(H2) 各$t\ge1$と$x_{<t}\in A^{t-1}$に対し、$p_t(\cdot\mid x_{<t})$は$A$の上の確率分布。このとき、$A^{\N}$（積$\sigma$加法族）の上の確率測度$\Prob$で、すべての$t$と$x_{1:t}$に対し
+\begin{equation}\label{eq:01-prefix}
+\Prob(X_{1:t}=x_{1:t})=\prod_{s=1}^tp_s(x_s\mid x_{<s})
+\end{equation}
+となるものが、ただ$1$つある（$X_t$は第$t$座標）。\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+$A$を有限個の実数と同一視する。$\mu_n$を、$A^n$の点$x_{1:n}$に\cref{eq:01-prefix}の右辺の質量を置く$\R^n$の測度とする。(H2) を$t=n,n-1,\dots,1$の順に使うと全質量は$1$である。最後の座標$x_n$について和をとると、(H2) の$\sum_{x_n}p_n(x_n\mid x_{<n})=1$から$\mu_{n-1}$が得られる。有限集合$J\subset\N$には、$n\ge\max J$の$\mu_n$を座標$J$へ写した分布$\mu_J$を対応させる。いま示したことから$n$の選び方によらず、$J\subset J'$なら$\mu_J$は$\mu_{J'}$を座標$J$へ写したものなので、整合的である。(K2) より$\R^{\N}$の上に確率測度がただ$1$つある。各座標が$A$に値をとる確率は$1$で、その可算個の共通部分の確率も$1$だから、$A^{\N}$の上の測度になる。$A^{\N}$の$2$つの測度が\cref{eq:01-prefix}をみたせば、$\R^{\N}$の測度とみて有限次元分布が一致するので、(K2) の一意性から等しい。(H1) は$\mu_n$が有限個の質点で書けること、(K2) の前提に乗せることに使った。
+\end{proof}
+
+一意なのは分布で、表ではない。確率$0$の履歴の行は、どう変えても\cref{eq:01-prefix}は変わらない。(H2) を外して、たとえばすべての行の和を$1/2$にすると、\cref{eq:01-prefix}の右辺の総和は$2^{-t}$になり、確率にならない。(H1) の有限性は、可算集合に弱めても同じ証明が通るので、反例は作らない。
+
+\textbf{言語モデルへの当てはめ。}$A=\Vb$とし、$\eos$を含む履歴では次も確率$1$で$\eos$とする（終わった後は何も変わらない）。$\tau=\min\{t:X_t=\eos\}$は、$\{\tau\le t\}=\bigcup_{s\le t}\{X_s=\eos\}$が$X_{1:t}$で決まるので停止時刻である。文$s$が出る事象は$\{X_{1:n}=(s,\eos)\}$で、その確率は\cref{eq:01-prefix}より\cref{eq:01-sent}の$p(s)$になる。
+
+\section{終端記号と確率の和}\label{sec:01-mass}
+
+\cref{eq:01-sent}の$p(s)$を全部の文について足すと$1$になるだろうか。
+
+\begin{meidai}[文の確率の和]\label{prop:01-mass}
+(H1) 次の語の表が与えられている。$R_t=\Prob(\tau>t)$とおくと
+\[
+\sum_{s\in V^*}p(s)=\Prob(\tau<\infty)=1-\lim_{t\to\infty}R_t.\qquad\Shoumei
+\]
+\end{meidai}
+
+\begin{proof}
+$\{\tau<\infty\}$は、互いに排反な事象$\{X_{1:n}=(s,\eos)\}$（$s\in V^*$、$n=\abs s+1$）の可算和なので、その確率は$\sum_sp(s)$。事象$\{\tau>t\}$は$t$とともに減少し、共通部分は$\{\tau=\infty\}$だから、(K1) より$R_t\to\Prob(\tau=\infty)$。
+\end{proof}
+
+和が$1$に満たないとは、確率$\lim R_t$で「いつまでも$\eos$が出ない」ということである。まず、和が$1$になる十分条件を述べる。
+
+\begin{teiri}[終端の確率の下限]\label{thm:01-floor}
+(H1) ある$\varepsilon>0$があって、$\Prob(X_{1:\abs h}=h)>0$であるすべての履歴$h\in V^*$で$p(\eos\mid h)\ge\varepsilon$。このとき$R_t\le(1-\varepsilon)^t$で$\sum_sp(s)=1$、さらに$\E[\tau]\le1/\varepsilon$。\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+$R_t=\sum_{h\in V^t}\Prob(X_{1:t}=h)$で、次が$\eos$でない確率は$1-p(\eos\mid h)$だから
+\[
+R_{t+1}=\sum_{h\in V^t}\Prob(X_{1:t}=h)\,\{1-p(\eos\mid h)\}\le(1-\varepsilon)R_t
+\]
+（確率$0$の$h$は項が$0$なので (H1) が要らない）。$R_0=1$より$R_t\le(1-\varepsilon)^t\to0$で、\cref{prop:01-mass}から和は$1$。$\E[\tau]=\sum_{t\ge0}R_t\le1/\varepsilon$。
+\end{proof}
+
+\begin{rei}\label{ex:01-floor}
+\cref{tab:01-toy}では終端の確率が$0.1,0.3,0.8$のどれかなので$\varepsilon=0.1$で、和は$1$、$\E[\tau]\le10$。softmax の入力（ロジット）$z_a(h)$がすべての$h$と$a$で$\abs{z_a(h)}\le B$なら、$p(\eos\mid h)\ge e^{-B}/(Ke^{B})$となり (H1) が成り立つ。また、次の語の分布が直前の$w$語（文頭からの長さによらない）だけで決まり、どの行も$p(\eos\mid\cdot)>0$なら、行は有限種類しかないので、その最小値を$\varepsilon$にとれる。
+\end{rei}
+
+各行の$\eos$の確率がどれも正でも、下限がなければ結論は壊れうる。文頭からの長さだけで終端の確率が決まる場合は、完全な判定ができる。
+
+\begin{teiri}[終端の確率が過去の語によらない場合]\label{thm:01-indep}
+(H1) $\rho_1,\rho_2,\dots\in[0,1]$があって、すべての$h\in V^*$で$p(\eos\mid h)=\rho_{\abs h+1}$。このとき$R_t=\prod_{s=1}^t(1-\rho_s)$で、
+\[
+\sum_{s\in V^*}p(s)=1\iff\text{ある}t\text{で}\rho_t=1,\ \text{または}\ \sum_{t}\rho_t=\infty.\qquad\Shoumei
+\]
+\end{teiri}
+
+\begin{proof}
+\cref{thm:01-floor}の証明の等式で、(H1) より$1-p(\eos\mid h)=1-\rho_{t+1}$は$h$によらないので$R_{t+1}=(1-\rho_{t+1})R_t$。よって積の式。\cref{prop:01-mass}より、和が$1$は$\prod(1-\rho_s)\to0$と同じ。ある$\rho_t=1$なら以後の積は$0$。すべて$\rho_t<1$とする。$\sum\rho_t=\infty$なら(K5) の$1-x\le e^{-x}$より$R_t\le\exp(-\sum_{s\le t}\rho_s)\to0$。$\sum\rho_t<\infty$なら、$\sum_{t>m}\rho_t\le1/2$となる$m$がある。$a_1,\dots,a_k\in[0,1]$で$\prod(1-a_i)\ge1-\sum a_i$（帰納法：$(1-S)(1-a)=1-S-a+Sa\ge1-S-a$、$1-a\ge0$を使う）なので、$t>m$で$\prod_{s=m+1}^t(1-\rho_s)\ge1/2$。これに正の数$\prod_{s\le m}(1-\rho_s)$を掛けても正のままで、極限は正である。
+\end{proof}
+
+\noindent 終端の確率が過去の語にもよる場合（\cref{thm:01-indep}の (H1) がない場合）、各長さでの下限$\rho_t=\inf_{h\in V^{t-1}}p(\eos\mid h)$の和が$\infty$であることは、和が$1$になる十分条件である（\cref{enshu:01-B1}(3)）が、必要ではない。たとえば最初の語は$b$、$a$の次は必ず$b$、$b$の次は$a$か$\eos$を各$1/2$とする。$2$語ごとに確率$1/2$で終わるので和は$1$だが、$a$で終わる履歴では$\eos$の確率が$0$で、各長さの下限は$0$になる（下限は$V^{t-1}$の全部の列についてとる）。
+
+\begin{hanrei}[下限を外す]\label{cex:01-half}
+$\rho_t=1/(t+1)^2$とする。表の各行は確率分布で、終端の確率もつねに正である。外れているのは\cref{thm:01-floor}の (H1) の下限だけ（$\rho_t\to0$）である。
+\[
+R_n=\prod_{t=1}^n\frac{t(t+2)}{(t+1)^2}=\Bigl(\prod_{t=1}^n\frac{t}{t+1}\Bigr)\Bigl(\prod_{t=1}^n\frac{t+2}{t+1}\Bigr)=\frac1{n+1}\cdot\frac{n+2}{2}=\frac{n+2}{2(n+1)}\to\frac12 .
+\]
+したがって\textbf{どの行も和が$1$なのに、有限の長さの文の確率の和は$\frac12$}である。softmax でも起こる。$V=\{\text{雨}\}$で、雨のロジットを$0$、$\eos$のロジットを$z_t=\log\{\rho_t/(1-\rho_t)\}=-\log\{t(t+2)\}$とすると$p(\eos\mid h)=\rho_t>0$である。ロジットが$-\infty$へ向かう、つまり有界でないことが原因である。
+\end{hanrei}
+
+これに対し$\rho_t=1/(t+1)$なら$R_t=1/(t+1)\to0$で、下限はないのに和は$1$である（\cref{fig:01-rt}）。下限は十分条件であって、必要条件ではない。
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[font=\scriptsize]
+\begin{axis}[width=120mm,height=42mm,xmin=0,xmax=30,ymin=0,ymax=1.05,xlabel={長さ$t$},ylabel={$R_t$},
+  legend style={draw=none,at={(1.02,0.5)},anchor=west,font=\scriptsize},domain=0:30,samples=31]
+\addplot[bkred,thick,mark=*,mark size=0.7pt] {(x+2)/(2*(x+1))};
+\addlegendentry{$\rho_t=1/(t+1)^2$}
+\addplot[bkblue,thick,mark=square*,mark size=0.7pt] {1/(x+1)};
+\addlegendentry{$\rho_t=1/(t+1)$}
+\addplot[bkgreen,thick,mark=triangle*,mark size=0.9pt] {0.8^x};
+\addlegendentry{$\rho_t=0.2$}
+\addplot[bkgray,dashed,domain=0:30,samples=2] {0.5};
+\end{axis}
+\end{tikzpicture}
+\caption{長さ$t$まで終わらない確率$R_t$。破線は$1/2$。$\rho_t=1/(t+1)^2$だけが$0$に近づかない。}\label{fig:01-rt}
+\end{figure}
+
+\section{交差エントロピーとカルバック・ライブラー情報量}\label{sec:01-ce}
+
+モデルがよいかは、データを生む分布$q$との近さで測りたい。次の$2$つの量を使う。
+
+\begin{teigi}[エントロピーと交差エントロピー]\label{def:01-ce}
+$A$を可算集合、$q$を$A$の上の確率分布、$r\ge0$を$\sum_{x}r(x)\le1$の関数とする（$\sum<1$を許すのは\cref{cex:01-half}のようなモデルのため）。$0\log0=0$として
+\[
+H(q)=-\sum_xq(x)\log q(x),\quad H(q,r)=-\sum_xq(x)\log r(x),\quad
+\KL(q\Vert r)=\sum_{x:q(x)>0}q(x)\log\frac{q(x)}{r(x)}.
+\]
+$q(x)>0$かつ$r(x)=0$の点があれば$H(q,r)=\KL(q\Vert r)=\infty$とする。
+\end{teigi}
+
+$H(q)$と$H(q,r)$の項は非負なので、値は$[0,\infty]$に定まる。$\KL$は正負の項を含むが、(K4) を$\mu=$数え上げ測度、密度$p=q$、$q=r$として使うと、$q$の分布で平均した$\log(r/q)$が$[-\infty,0]$に定まる。よって$\KL(q\Vert r)\in[0,\infty]$で、$0$になるのは$r=q$（数え上げ測度なので全点で）のときに限る。
+
+\begin{teiri}[交差エントロピーの分解]\label{thm:01-decomp}
+次を仮定する。(H1) $q$は可算集合$A$の上の確率分布。(H2) $r\ge0$、$\sum r\le1$。このとき$[0,\infty]$の値として
+\begin{equation}\label{eq:01-decomp}
+H(q,r)=H(q)+\KL(q\Vert r).
+\end{equation}
+さらに (H3) $H(q)<\infty$なら、$H(q,r)\ge H(q)$（等号は$r=q$のときに限る）で、どんな$r$の集まりでも、$H(q,r)$の最小点と$\KL(q\Vert r)$の最小点は一致する。\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+$q>0$の点に$r=0$があれば両辺が$\infty$である。そうでないとき、$q(x)>0$の点で
+\[
+-q\log r=-q\log q+q\log(q/r).
+\]
+右辺の第1項は非負である。第2項が負になるのは$r>q$の点で、その大きさは$q\log(r/q)\le q(r/q-1)\le r$なので、負の部分の和は (H2) より$1$以下である。負の部分が総和可能な級数は、項ごとに足し分けられるので\cref{eq:01-decomp}。(H3) のとき$\KL=H(q,r)-H(q)$と引き算でき、$H(q)$は$r$によらないので残りの主張が従う（等号条件は$\KL$の性質）。
+\end{proof}
+
+(H2) を外して$r(x)=1$（全点）とすると、$H(q,r)=0$となり、$H(q)>0$なら$H(q,r)\ge H(q)$が壊れる。
+
+\begin{hanrei}[(H3) を外す]\label{cex:01-infent}
+$A=\{2,3,\dots\}$、$q(n)=c/\{n(\log n)^2\}$（$c$は正規化定数）とする。$\sum q<\infty$だが、大きい$n$で$q(n)(-\log q(n))\ge c/(n\log n)$なので$H(q)=\infty$。このとき\cref{eq:01-decomp}は成り立つ（両辺$\infty$）が、後半の主張は壊れる。$r_1=q$と$r_2=(q+\delta_2)/2$（$\delta_2$は点$2$の$1$点分布）はどちらも$H(q,r)=\infty$だが、$\KL(q\Vert r_1)=0$、$r_2\ge q/2$と$r_2\ne q$より$0<\KL(q\Vert r_2)\le\log2$。交差エントロピーの値では、よいほうを選べない。
+\end{hanrei}
+
+系列では、$\KL$も連鎖律をもつ。
+
+\begin{teiri}[KL の連鎖律]\label{thm:01-klchain}
+(H1) $A$は有限集合、$T$は固定、$q,r$は$A^T$の上の確率分布で、$q_t(\cdot\mid x_{<t})$、$r_t(\cdot\mid x_{<t})$はその条件付き分布（確率$0$の履歴では任意）。このとき
+\[
+\KL(q\Vert r)=\sum_{t=1}^T\E_q\bigl[\KL\bigl(q_t(\cdot\mid X_{<t})\,\Vert\,r_t(\cdot\mid X_{<t})\bigr)\bigr].\qquad\Shoumei
+\]
+\end{teiri}
+
+\begin{proof}
+\cref{prop:01-chain}より$q(x)=\prod q_t$、$r(x)=\prod r_t$。まず、$q(x)>0$の点ではいつも$r(x)>0$であるとする。このとき$q$の台の上で$\log\{q(x)/r(x)\}=\sum_t\log\{q_t(x_t\mid x_{<t})/r_t(x_t\mid x_{<t})\}$。$q$で平均し、第$t$項は$x_{<t}$でまとめると$\sum_{x_{<t}}q(x_{<t})\sum_aq_t(a\mid x_{<t})\log\{q_t/r_t\}$、すなわち右辺の第$t$項になる（有限和）。次に、$q(x)>0$で$r(x)=0$の点があれば左辺は$\infty$。$\prod r_t=0$より、ある$t$で$q_t(x_t\mid x_{<t})>0$、$r_t(x_t\mid x_{<t})=0$で、$q(x_{<t})>0$だから右辺の第$t$項が$\infty$。ほかの項は非負なので右辺も$\infty$。
+\end{proof}
+
+右辺の期待値は、$r$ではなく$q$の下での履歴についてとる。長さに上限がある文は、$\eos$で埋めれば固定長になる。
+
+\begin{rei}\label{ex:01-klchain}
+$A=\{a,b\}$、$T=2$、$q(aa)=q(bb)=0.4$、$q(ab)=q(ba)=0.1$。$X_1$の分布は一様、$q_2(a\mid a)=0.8$、$q_2(a\mid b)=0.2$。$r$を一様な$4$点の分布とすると、第$1$項は$0$、第$2$項は$\KL(q_2(\cdot\mid a)\Vert\text{一様})=0.8\log1.6+0.2\log0.4$（$b$でも同じ）で、全体の$\KL$はこれに等しい。$\KL$が「前の語から次の語が分かる度合い」を拾っている。
+\end{rei}
+
+\section{次の語を当てる学習は最尤推定である}\label{sec:01-mle}
+
+\subsection{確率モデルから尤度まで}\label{sec:01-lik}
+
+文書$S_1,\dots,S_N$を独立に同じ分布$p_\theta$に従う$V^*$値の確率変数とする。母数$\theta\in\Theta$は、確率の和が$1$になる表を指定するものに限る（\cref{prop:01-mass}）。$1$文書の確率関数は、$s=x_{1:n-1}$、$x_n=\eos$として
+\[
+p_\theta(s)=\prod_{t=1}^np_\theta(x_t\mid x_{<t})\qquad(s\in V^*).
+\]
+観測した$s_1,\dots,s_N$の尤度は$L(\theta)=\prod_{i}p_\theta(s_i)$、対数尤度は
+\[
+\ell(\theta)=\sum_{i=1}^N\sum_{t=1}^{n_i}\log p_\theta(x_{i,t}\mid x_{i,<t}).
+\]
+機械学習で「次の語の交差エントロピー」と呼ぶ損失は、各位置で正解の記号の対数確率の符号を変えたもの$-\log p_\theta(x_{i,t}\mid x_{i,<t})$で、位置ごとの予測の損失（ML1 の対数損失）である。
+
+\begin{teiri}[次トークンの損失の最小化と最尤推定]\label{thm:01-nll}
+(H1) 上の独立同分布のモデル。(H2) 各文書は$\eos$まで観測されている。このとき次の量の最小点の集合は、$\ell$の最大点の集合と同じである（空のこともある）。
+\begin{enumerate}[label=(\alph*),nosep,leftmargin=*]
+\item 次トークンの損失の和$-\ell(\theta)$、およびそのトークン平均$-\ell(\theta)/N_{\mathrm{tok}}$。
+\item 文書の経験分布$\hat q=\frac1N\sum_i\delta_{s_i}$との交差エントロピー$H(\hat q,p_\theta)$と、$\KL(\hat q\Vert p_\theta)$。\ \Shoumei
+\end{enumerate}
+\end{teiri}
+
+\begin{proof}
+(a) は$N_{\mathrm{tok}}=\sum_in_i$が$\theta$によらない正の定数だから。(b) は$H(\hat q,p_\theta)=-\frac1N\sum_i\log p_\theta(s_i)=-\ell(\theta)/N$で、$\hat q$の台は有限だから$H(\hat q)<\infty$、\cref{thm:01-decomp}により$\KL$の最小点と一致する。(H2) がないと$\eos$の因子を掛けてよいか分からず、尤度の式が変わる（\cref{enshu:01-C1}）。
+\end{proof}
+
+\textbf{平均のとり方で目的関数が変わる。}「文書ごとの損失の平均を、さらに文書で平均する」量$\frac1N\sum_i\frac1{n_i}\sum_t\{-\log p_\theta\}$は、文書の長さ$n_i$がそろっていないと、一般に$-\ell/N_{\mathrm{tok}}$と別の関数で、最小点も違う。これを見るには次の補題が要る。
+
+\begin{hodai}[重み付きの対数の最大化]\label{lem:01-weighted}
+(H1) $A$は有限集合、$c_a\ge0$、$C=\sum_ac_a>0$。確率ベクトル$p$の上で$f(p)=\sum_ac_a\log p_a$（$c_a=0$の項は$0$、$c_a>0$で$p_a=0$なら$-\infty$）は、$p_a=c_a/C$でただ$1$つの最大をとる。\ \Shoumei
+\end{hodai}
+
+\begin{proof}
+$\hat c_a=c_a/C$とすると、\cref{thm:01-decomp}（$H(\hat c)<\infty$）より$f(p)=-C\,H(\hat c,p)=-C\{H(\hat c)+\KL(\hat c\Vert p)\}\le-CH(\hat c)$で、等号は$p=\hat c$に限る。端の$p_a=0$の場合も含めた最大である。
+\end{proof}
+
+\begin{rei}[トークン平均と文書平均]\label{ex:01-docavg}
+$V=\{a\}$、毎回確率$\vartheta$で$\eos$、$1-\vartheta$で$a$を出すモデル（長さは幾何分布）。文書が空の文（$n_1=1$）と$a$が$9$個の文（$n_2=10$）のとき、トークンは$\eos$が$2$個、$a$が$9$個で、\cref{lem:01-weighted}より最尤推定は$\hat\vartheta=2/11$。文書平均では、文書$1$の$\eos$の重みが$1$、文書$2$の各トークンの重みが$1/10$なので、$\eos$に$1.1$、$a$に$0.9$となり、最小点は$\vartheta=11/20$。\textbf{最尤推定と一致するのはトークン平均}である。
+\end{rei}
+
+\subsection{表の形のモデル}\label{sec:01-ngram}
+
+直前の$m$個の記号だけで次の記号が決まるとするモデルを\emphx{次数$m$のマルコフ連鎖}の表（$n$グラムで$n=m+1$）という。文頭を、$V$にも$\Vb$にも入らない記号$\bos$を$m$個並べて埋め、文脈$c$を直前の$m$個とする。
+
+\begin{teiri}[表の形のモデルの最尤推定量]\label{thm:01-ngram}
+(H1) 行$\theta_c=(\theta_{c,a})_{a\in\Vb}$は$c$ごとに自由な確率ベクトル（行の間の制約がない）で、$p_\theta(a\mid x_{<t})=\theta_{c,a}$。(H2) $N\ge1$個の文書が$\eos$まで観測されている。このとき次が成り立つ。
+\begin{enumerate}[label=(\alph*),nosep,leftmargin=*]
+\item 尤度は$\prod_c\prod_a\theta_{c,a}^{N(c,a)}$。
+\item $N(c)>0$の行は$\hat\theta_{c,a}=N(c,a)/N(c)$がただ$1$つの最大点である。$N(c)=0$の行は尤度に現れず、決まらない。
+\item 現れなかった行を任意に埋めた$\hat\theta$の表は、確率の和が$1$になる。
+\item $N(c)>0$、$N(c,a)=0$の組$(c,a)$を含む文の確率は$0$である。\ \Shoumei
+\end{enumerate}
+\end{teiri}
+
+\begin{proof}
+(a) 尤度の各因子$\theta_{c,a}$を$(c,a)$でまとめる。(b) (H1) より行ごとに別々に最大化でき、\cref{lem:01-weighted}を$c_a=N(c,a)$に使う。(c) $L=\max_in_i$とする。文頭の文脈は$N(c)>0$である。$N(c)>0$の文脈$c$で$\hat\theta_{c,a}>0$なら$N(c,a)>0$で、$a\ne\eos$ならその出現の次のトークンが、$c$から$a$を進めた文脈$c'$で出ているので$N(c')>0$。つまり$\hat\theta$の下で到達する文脈はすべて観測されたものである。各文脈$c$の出現を$1$つ選ぶと、(H2) よりその文書は$L$歩以内に$\eos$に至り、途中の各確率は正である。観測された文脈は有限個だから、そのどこからでも$L$歩以内に終わる確率は、ある$\delta>0$以上である。よって$R_{kL}\le(1-\delta)^k\to0$で、\cref{prop:01-mass}より和は$1$。(d) 積の因子に$\hat\theta_{c,a}=0$が入る。
+\end{proof}
+
+\begin{rei}\label{ex:01-corpus}
+文書「雨 傘」「傘」「雨 雨 傘」に次数$1$の表を当てはめる。文頭の次は雨$2$回・傘$1$回、雨の次は傘$2$回・雨$1$回、傘の次は$\eos$が$3$回である。最尤推定は、文頭$(2/3,1/3,0)$、雨$(1/3,2/3,0)$、傘$(0,0,1)$（順に雨、傘、$\eos$）。訓練の尤度は$(2/3)^2(1/3)\times(1/3)(2/3)^2=(4/27)^2$で、トークン数は$3+2+4=9$。一方、文「傘 雨」は傘の次が雨で$N=0$なので確率$0$になる。
+\end{rei}
+
+\cref{thm:01-ngram}の(H1) を外して、雨の行と傘の行が同じという制約を置くと、(b) の式は使えず、両方の行の回数を足した相対度数が最大点になる。表が大きくなるとほとんどの行が$N(c)$が小さく、(d) の$0$が起こる。
+
+\subsection{加算平滑化}\label{sec:01-smooth}
+
+回数に小さな数$\alpha$を足して$0$を避ける方法は、ベイズ推定として読める。
+
+\begin{teiri}[加算平滑化と事後平均]\label{thm:01-smooth}
+(H1) 行$\theta_c$が、事前に$c$ごとに独立なディリクレ分布$\mathrm{Dir}(\alpha,\dots,\alpha)$（$\alpha>0$）に従う。(H2) データの尤度は\cref{thm:01-ngram}(a) の形。このとき事後分布でも行は独立で、行$c$は$\mathrm{Dir}(\alpha+N(c,\cdot))$、事後平均は
+\[
+\E[\theta_{c,a}\mid\text{データ}]=\frac{N(c,a)+\alpha}{N(c)+K\alpha},
+\]
+これは文脈$c$の次の記号の事後予測確率でもある。\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+事後密度は事前と尤度の積に比例し、(H1)(H2) より$\prod_c\prod_a\theta_{c,a}^{N(c,a)+\alpha-1}$。行ごとの積に分かれるので独立で、各行はディリクレ分布。$\beta_a=\alpha+N(c,a)$、$e_a$を第$a$単位ベクトルとすると、(K5) より$\E[\theta_a]=B(\beta+e_a)/B(\beta)=\beta_a/\sum\beta$（$\Gamma(x+1)=x\Gamma(x)$を使う）。予測確率は$\E[\theta_{c,a}\mid\text{データ}]$そのもの。
+\end{proof}
+
+事後平均はすべて正で、有限個の文脈しかないので\cref{thm:01-floor}により確率の和は$1$になる。\cref{ex:01-corpus}で$\alpha=1$、$K=3$なら、傘の行は$(1/6,1/6,4/6)$で「傘 雨」は正の確率をもつ。
+
+\begin{warnbox}[事後平均と MAP を取り違えない]
+この$(N(c,a)+\alpha)/(N(c)+K\alpha)$は事後\textbf{平均}である。事後密度の最大点（MAP）は、$\alpha\ge1$で分母が正のとき$(N(c,a)+\alpha-1)/\{N(c)+K(\alpha-1)\}$で、$\alpha=1$（一様な事前分布）なら最尤推定量と同じで$0$が残る。
+\end{warnbox}
+
+\section{perplexity}\label{sec:01-ppl}
+
+評価用のデータの$M$個のトークン（$\eos$も数える）に、モデルが順に確率$p_1,\dots,p_M$（$p_j=p(x_j\mid\text{その直前まで})$）を与えるとする。
+
+\begin{teigi}[perplexity]\label{def:01-ppl}
+\[
+\PPL=\exp\Bigl(-\frac1M\sum_{j=1}^M\log p_j\Bigr)\qquad(p_j=0\text{があれば}\infty).
+\]
+\end{teigi}
+
+「次の記号を、何個の等しい候補の中から当てているのと同じか」を表す数である。
+
+\begin{meidai}[perplexity の性質]\label{prop:01-ppl}
+(H1) $p_j\in[0,1]$、$M\ge1$。このとき次が成り立つ。
+(a) $\PPL=\bigl(\prod_j1/p_j\bigr)^{1/M}$、すなわち確率の逆数の幾何平均（$p_j>0$のとき）。
+(b) 底$b>1$を使い$b^{-\frac1M\sum\log_bp_j}$としても同じ値。
+(c) $\PPL\ge1$で、$1$になるのはすべての$p_j=1$のときに限る。$\PPL=\infty$はある$p_j=0$のとき。
+(d) どの$p_j$も$1/K$（$\Vb$の$K$個の一様分布）なら$\PPL=K$。\ \Shoumei
+\end{meidai}
+
+\begin{proof}
+(a) 指数と対数の関係。(b) $b^{\log_bx}=x$を(a) の形に使う。(c) $-\log p_j\ge0$で$0$は$p_j=1$に限る。(d) (a) に代入する。
+\end{proof}
+
+逆数の\textbf{算術}平均ではない。$p=(1,0.01)$なら逆数の算術平均は$50.5$だが、$\PPL=\sqrt{1\times100}=10$である。同じ理由で、いくつかの文書の PPL を平均しても全体の PPL にはならない（トークン数で重みを付けた幾何平均になる）。\cref{ex:01-corpus}の訓練の値は$(27/4)^{2/9}$で、付表より$\log_{10}3=0.4771$、$\log_{10}2=0.3010$を使うと$\log_{10}(27/4)=0.8293$、$\frac29$倍は$0.1843$、常用対数表から$\PPL\approx1.53$である。
+
+\subsection{評価データを増やしたときの行き先}\label{sec:01-lim}
+
+\begin{teiri}[独立な文書での perplexity の極限]\label{thm:01-heldout}
+(H1) 評価用の文書$S_1,S_2,\dots$は独立に$q$に従う$V^*$値の確率変数。(H2) $\E_q[n]<\infty$（$n=\abs S+1$）。(H3) モデル$p$は評価データと無関係に固定され、$H(q,p)<\infty$。このとき$N\to\infty$で
+\[
+\PPL_N\to\exp\Bigl(\frac{H(q,p)}{\E_q[n]}\Bigr)\quad\text{a.s.}
+\]
+また (H1) のもとで$q(s)>0$、$p(s)=0$の文があれば、a.s.に十分大きい$N$で$\PPL_N=\infty$。\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+$Y_i=-\log p(S_i)\ge0$は (H1) で独立同分布、(H3) より$\E Y_i=H(q,p)<\infty$。$n_i$も同様に$\E n_i<\infty$（(H2)）。(K3) より$\frac1N\sum Y_i\to H(q,p)$、$\frac1N\sum n_i\to\E_q[n]\ge1$（a.s.）。$\log\PPL_N=\sum Y_i/\sum n_i$は比の極限になる。後半は、$s$が$N$個の中に一度も現れない確率$(1-q(s))^N\to0$なので、確率$1$でいつかは現れ、以後$\PPL_N=\infty$。
+\end{proof}
+
+訓練に使ったデータの$p$は (H3) をみたさないので、この定理の対象ではない。極端には、評価する$1$文書に確率$1$を与えるモデルをその文書を見て作れば$\PPL=1$になる。(H2) を外した場合は、この証明が使えない（必要かどうかは確かめていない）。$p=q$のときの極限$\exp\{H(q)/\E n\}$を、\textbf{1トークンあたりのエントロピー}の指数という。この$H(q)$は (H2) から自動的に有限である。実際$r(s)=K^{-(\abs s+1)}$は$\sum_{s\in V^*}r(s)=\sum_{k\ge0}\abs V^k/K^{k+1}=1$の確率分布で、\cref{thm:01-decomp}より$H(q)\le H(q,r)=\E_q[n]\log K$。
+
+\begin{rei}[マルコフ連鎖の厳密な値]\label{ex:01-entropy}
+文書が次数$m$の表$P(\cdot\mid c)$から生まれ、確率の和が$1$で$\E n<\infty$とする。$\nu_c$を「文脈$c$に居る回数の期待値」とすると、$-\log q(S)=\sum_{t=1}^{n}\{-\log P(X_t\mid c_t)\}$の期待値は、非負の項の順序を交換して$\sum_c\nu_c\,h_c$（$h_c=H(P(\cdot\mid c))$）、また$\E n=\sum_c\nu_c$。よって$1$トークンあたりのエントロピーは$\sum\nu_ch_c/\sum\nu_c$である。$\nu$は、文頭の文脈で$1$、それ以降は「$c$へ入る回数」の連立$1$次方程式$\nu_{c'}=\ind\{c'=\text{文頭}\}+\sum\nu_c\,P(a\mid c)$（$c$に$a$を足して$c'$になる組の和、$a\ne\eos$）の解である。
+\end{rei}
+
+長い$1$本の系列の場合には、次の定理がある。
+
+\begin{teiri}[Shannon–McMillan–Breiman の定理]\label{thm:01-smb}
+(H1) 有限アルファベットの確率過程$(X_t)$。(H2) 定常。(H3) エルゴード的。このときエントロピー率$h=\lim_TH(X_{1:T})/T$が存在し、$-\frac1T\log q(X_{1:T})\to h$（a.s.）。\ \Inyou\ \cite{covert2006,breiman1957}
+\end{teiri}
+
+\begin{hanrei}[(H3) を外す]\label{cex:01-smb}
+最初に$1$回だけ硬貨を投げて表の確率$\vartheta$を$1/2$か$0.9$に決め、以後は独立に表裏を出す。定常だがエルゴード的でない。$q=\frac12q_1+\frac12q_2$（$q_J$は$\vartheta$を固定した列の確率）で、$q\ge\frac12q_J$。他方の成分$q_K$について$\E_J[q_K/q_J]\le1$なので$\Prob_J(q_K/q_J>T^2)\le T^{-2}$となり、ボレル・カンテリの補題（PR2 補題2.14）より、十分大きい$T$で$q\le T^2q_J$。よって$-\frac1T\log q(X_{1:T})$は、選ばれた$J$のエントロピーに概収束し、値が偶然で変わる（$\vartheta=1/2$と$0.9$でエントロピーは違う）。
+\end{hanrei}
+
+独立同分布の場合は、$-\log q(X_{1:T})=\sum_t\{-\log q(X_t)\}$に (K3) を使えば、$h=H(q)$として証明できる。この定理は真の確率$q$についての主張で、モデル$p\ne q$の perplexity の行き先は与えない。エントロピーはシャノンが情報の量として導入した\cite{shannon1948}。
+
+\section{トークン化が違うモデルの比較}\label{sec:01-tok}
+
+文章をどんな単位（\emphx{トークン}）に切るかはモデルごとに違う。同じ文字列を、あるモデルは$1$文字ずつ、別のモデルは$2$文字ずつ扱うことがある。
+
+\begin{meidai}[文字あたりへの換算]\label{prop:01-char}
+(H1) $C$文字の文字列$w$に、モデルが確率$P>0$を与え、$w$を$T$個のトークンに切る。$\PPL_{\mathrm{tok}}=P^{-1/T}$、$\PPL_{\mathrm{char}}=P^{-1/C}$と定めると
+\[
+\log\PPL_{\mathrm{char}}=\frac TC\log\PPL_{\mathrm{tok}}.\qquad\Shoumei
+\]
+\end{meidai}
+
+\begin{proof}
+両辺とも$-\frac1C\log P$に等しい。
+\end{proof}
+
+\begin{rei}\label{ex:01-tok}
+$C=8$の$a,b$の文字列を考える。モデル$1$は$a,b$を各$1/2$で$1$文字ずつ、モデル$2$は$aa,ab,ba,bb$を各$1/4$で$2$文字ずつ出す（終端記号は省いて、長さ$8$の部分の確率だけを比べる）。どちらも全部の長さ$8$の文字列に$2^{-8}$を与える、同じ分布である。しかしトークン数は$8$と$4$で、$\PPL_{\mathrm{tok}}$は$2$と$4$、$\PPL_{\mathrm{char}}$はどちらも$2$である。
+\end{rei}
+
+バイトあたりも、$C$をバイト数にすれば同じである。ただし換算してよいのは、同じ文章、同じ数え方（終端記号など）で測った確率どうしに限る。
+
+\textbf{1つの文字列に複数のトークン列がある場合。}文字列を復元する写像を$d$、トークン列の確率を$P_{\mathrm{tok}}$（和は$1$以下）とする。文字列の確率は$P(w)=\sum_{z:d(z)=w}P_{\mathrm{tok}}(z)$である。計算では、決まった$1$つの分割$z^*(w)$の確率だけを使うことがある。
+
+\begin{meidai}[標準の分割は下界]\label{prop:01-multi}
+(H1) $z^*(w)$が$d(z)=w$をみたす。このとき$P_{\mathrm{tok}}(z^*(w))\le P(w)$で、等号はほかの分割の確率がすべて$0$のときに限る。したがって$z^*$から計算した文字あたりの perplexity は、文字列の確率で測った値\textbf{以上}である。\ \Shoumei
+\end{meidai}
+
+\begin{proof}
+非負の項の和$P(w)$は、そのうち$1$つの項以上である。$-\log$は減少関数なので、perplexity は逆向きの大小になる。
+\end{proof}
+
+たとえば、各回$a,b$を確率$0.3$、$ab$を$0.2$、$\eos$を$0.2$で出すモデルでは、文字列$ab$の確率は$0.2\cdot0.2+0.3\cdot0.3\cdot0.2=0.058$で、トークン$ab$だけの分割は$0.04$である。詳しくはこの冊の第2章で扱う。
+
+\textbf{数え方の違い。}値は次の点でも変わる。第1に、終端記号を数えるかどうか。本文の確率が$1/2$（$1$トークン）、その後の$\eos$が$1/8$なら、$\eos$を数えると$\PPL=(1/16)^{-1/2}=4$、数えないと$2$。第2に、長い文章を窓に区切って評価する場合。始めは$a$か$b$を各$1/2$、以後は$a,b$を確率$1$で交互に出すモデルと、$8$文字の$abab\cdots$を考える。通しでは$\PPL=2^{1/8}$、$2$文字の窓$4$つに区切って各窓の先頭を文頭から始めると$\PPL=2^{4/8}=\sqrt2$になる。
+
+\section{perplexity が言わないこと}\label{sec:01-limits}
+
+perplexity は、評価に使う分布に対する予測のよさである。\textbf{小さいことは、出力する文が正しいことも、役に立つことも意味しない}。誤った文を多く含むデータで測れば、その文に高い確率を与えるモデルが、正しい文に高い確率を与えるモデルより小さい値になりうる。また、評価の文章の分布$q'$が訓練の分布$q$と違えば、\cref{thm:01-decomp}より$H(q',p)=H(q')+\KL(q'\Vert p)$で、$q$によく合う$p$でも$\KL(q'\Vert p)$は大きくなりうる（$1$記号で$q=(0.9,0.1)$、$q'=(0.1,0.9)$、$p=q$なら$\KL(q'\Vert p)=0.9\log9+0.1\log(1/9)=0.8\log9$）。
+
+最尤推定が$q$そのものに近づくと言えるのは、モデルが$q$を含むときの話である。含まないときの行き先は、表の形のモデルなら完全に書ける。
+
+\begin{teiri}[表の形の最尤推定量の行き先]\label{thm:01-limit}
+(H1) 文書は独立に$q$に従い$\eos$まで観測される。(H2) $\E_q[n]<\infty$。(H3) 次数$m$の表の形のモデル（\cref{thm:01-ngram}の (H1)）。$N_i(c,a)$を第$i$文書の回数とし、$\E[N_1(c)]>0$の文脈$c$で
+\[
+\hat\theta_{c,a}\to\theta^*_{c,a}=\frac{\E N_1(c,a)}{\E N_1(c)}\quad\text{a.s.}
+\]
+また$\theta^*$は$H(q,p_\theta)$を（したがって$\KL(q\Vert p_\theta)$を）モデルの中で最小にする。\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+$N_i(c,a)\le n_i$は$i$について独立同分布で、(H2) より可積分。(K3) より$\frac1N\sum_iN_i(c,a)\to\E N_1(c,a)$、$c$についても同じ。比の極限（分母は$N$が大きいと正）が$\theta^*$。最小性は、$-\log p_\theta(S)=\sum_{c,a}N_1(c,a)(-\log\theta_{c,a})$の期待値を非負の項ごとにとって$H(q,p_\theta)=\sum_c\sum_a\E N_1(c,a)(-\log\theta_{c,a})$とし、行ごとに\cref{lem:01-weighted}を使う。$H(q)<\infty$は (H2) から出るので\cref{thm:01-decomp}より$\KL$の最小点と一致する。
+\end{proof}
+
+$\E N_1(c)=0$の文脈は$q$のもとで現れないので、行は決まらない。$\theta^*$は$q$の$\KL$の意味の最も近いモデル（射影）である。一般の母数モデルでの対応する結果は ST1-II 系9.28で、最小点の存在と一意性を仮定する。$H(q,p_{\theta^*})>H(q)$となる場合、データを増やしても perplexity は$\exp\{H(q)/\E n\}$に届かない。
+
+\begin{warnbox}[\textbf{誤り}：「次の語を当てる学習では、文全体のことは学べない」]
+\textbf{正しくは}：次の語の分布の積は、文全体の分布そのものである（\cref{thm:01-table}、\cref{eq:01-sent}）。次トークンの損失の最小化は、文の分布の最尤推定と同じである（\cref{thm:01-nll}）。学べる範囲を決めるのは、目的関数の形ではなく、モデルが表せる範囲（文脈の長さなど）、データの量、最適化である。文の長さや文末を学ぶには、終端記号も損失に含める必要がある。
+\end{warnbox}
+
+\section{数値実験}\label{sec:01-exp}
+
+語$3$個と$\eos$の、次数$2$のマルコフ連鎖から文書を作る（表は固定の種で生成し、終端の確率は$0.1$以上$0.25$以下）。次数$0,1,2$の表を最尤推定で当てはめる。$1$回の実験は訓練$2$万文書と独立な検証$2$万文書で、独立な$3$反復を行う。比較の基準は\cref{ex:01-entropy}の式で厳密に解いた値で、$\E n=5.49$、次数$0,1$のモデルの中の最良値と真の値を$1$トークンあたりの平均負対数尤度で$1.3557$、$1.2549$、$1.0631$（perplexity $3.879$、$3.508$、$2.895$）とした。合格の基準は実行前に \texttt{verify/sim\_ch01.py} に書いた（検証値と基準の差が、多重比較を補正した$z$倍の標準誤差以内、次数を上げた差が$5$標準誤差超、など）。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\footnotesize
+\captionof{table}{$1$トークンあたりの平均負対数尤度と標準誤差（反復$0$。乱数の種と版は \texttt{verify/sim\_ch01.py}）}\label{tab:01-exp}
+\begin{tabular}{cccccc}
+\toprule
+次数 & 訓練 & 検証 & 検証の標準誤差 & 基準 & 検証の perplexity \\
+\midrule
+0 & 1.3554 & 1.3557 & 0.0007 & 1.3557 & 3.879 \\
+1 & 1.2556 & 1.2547 & 0.0014 & 1.2549 & 3.507 \\
+2 & 1.0626 & 1.0616 & 0.0019 & 1.0631 & 2.891 \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+$3$反復すべてで、検証の値は基準から$1.9$標準誤差以内、次数を$1$つ上げる差は同じ検証データで約$0.10$と約$0.19$（どちらも標準誤差の$80$倍以上）だった（\cref{fig:01-ppl}）。訓練の値は次数とともに下がる（入れ子のモデルの最尤推定の性質）が、検証と訓練の差は標本誤差の大きさで、この設定では過学習は見えない。
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=100mm]{第1版/figs/ch01_ppl.pdf}
+\caption{表の次数と perplexity（$3$反復の平均）。点線は真の分布の値$2.895$。}\label{fig:01-ppl}
+\end{figure}
+
+終端の確率が$1/(t+1)^2$の機械を$10$万回走らせると、長さ$N=1,10,100,1000$までに終わった割合は、$3$反復とも$N/\{2(N+1)\}$と$1$標準誤差程度で一致し、$N=1000$では約$0.499$だった。反対に、理論の仮定から外れる失敗の例として、訓練を$10$文書にして次数$2$を当てはめると、$3$反復とも検証の約$11$万トークンのうち$1.8$万から$2.1$万個の確率が$0$になり、perplexity は無限大だった。これらは設定を固定した実験で、定理の根拠ではない。
+
+\begin{summarybox}
+\begin{itemize}[leftmargin=*,nosep]
+\item 次の語の表は、$\Vb^{\N}$の上の分布をただ$1$つ定める（\cref{thm:01-table}）。文の確率は$\eos$までの積（\cref{eq:01-sent}）。
+\item 文の確率の和は$1-\lim R_t$。終端の確率に下限があれば$1$（\cref{thm:01-floor}）。下限がなければ$1$未満になりうる（\cref{cex:01-half}）。
+\item $H(q,r)=H(q)+\KL(q\Vert r)$。最小化の一致には$H(q)<\infty$が要る（\cref{thm:01-decomp}）。
+\item 次トークンの損失の最小化は最尤推定で、トークン平均が対応し、文書平均は一般に対応しない（\cref{thm:01-nll,ex:01-docavg}）。表の形のモデルは相対度数（\cref{thm:01-ngram}）、加算平滑化は事後平均（\cref{thm:01-smooth}）。
+\item perplexity は確率の逆数の幾何平均。比べてよいのは、同じ文章、同じ数え方、同じ単位で測ったときだけで、その数が小さくても正しさや有用さは保証されない。
+\end{itemize}
+\textbf{最初の問いの答え}：表が決める文の確率の和が$1$なら、機械は文全体の分布を持つ。$1$つの数で比べられるのは、何をどう数えたかをそろえた場合の予測のよさだけである。
+\end{summarybox}
+
+\noindent{\footnotesize\textbf{訳語}\quad 言語モデル（language model）、語彙（vocabulary）、終端記号（end-of-sequence token）、トークン化（tokenization）、交差エントロピー（cross-entropy）、相対度数（relative frequency）、加算平滑化（additive smoothing）、エントロピー率（entropy rate）。perplexity は訳さない。\par}
+
+\begin{linkbox}
+\textbf{前の冊から}：ML2 の逆伝播と最適化は、$p_\theta$の表をニューラルネットで作るときの学習の道具で、この章の目的関数をそのまま最小化する。既存のノート「カルバック・ライブラー情報量」に KL の基本がある。\textbf{次の章へ}：トークン化と埋め込み（第2章）、Transformer（第3章）、復号（第6章）、評価（第10章）のうち、第3章より後はいずれも予定である。
+\end{linkbox}
+
+\section{演習}\label{sec:01-ex}
+
+以下、語彙$V$は有限、$\eos\notin V$は終端記号で、$\Vb=V\cup\{\eos\}$。「次の語の表」は、履歴$h\in V^*$ごとの$\Vb$の上の確率分布$p(\cdot\mid h)$で、文$s=x_{1:n-1}$の確率は$p(s)=\prod_{t=1}^np(x_t\mid x_{<t})$（$x_n=\eos$）、$\abs s=n-1$。対数は自然対数。
+
+\begin{enshu}\label{enshu:01-A1}\Nan{A}（目安10分。道具：\cref{def:01-model,thm:01-floor}）\quad
+$V=\{\text{雨},\text{傘}\}$で、次の語の分布は直前の語だけで決まる。(雨, 傘, $\eos$) の順に、文頭は$(0.5,0.3,0.2)$、雨の後は$(0.1,0.6,0.3)$、傘の後は$(0.4,0.1,0.5)$である。
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item 文「雨 傘」「傘 雨」の確率を求めよ。
+\item 長さ$2$以上の文の確率の和を、$2$通りの方法で求めよ。
+\item 全部の文の確率の和を求めよ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:01-A2}\Nan{A}（目安10分。道具：\cref{thm:01-ngram,thm:01-smooth}）\quad
+$V=\{a,b\}$。文書が「$a\,b$」「$a\,a$」「$b$」の$3$つある。直前の$1$記号で次の記号が決まる表（文頭も$1$つの文脈）を考える。
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item 最尤推定量を求めよ。文「$b\,a\,a$」の確率を求めよ。
+\item 各行の事前分布を$\mathrm{Dir}(1,1,1)$（行は独立）とする。事後平均の表を求め、それによる文「$b\,a\,a$」の、終端記号を含むトークン数で測った perplexity を求めよ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:01-A3}\Nan{A}（目安10分。道具：\cref{prop:01-ppl,prop:01-char}）\quad
+$12$文字の文字列に、モデル A は$1$文字ずつの$12$トークンで確率$2^{-12}$、モデル B は$3$トークンで確率$2^{-9}$を与える（終端記号は数えない）。それぞれのトークンあたりと文字あたりの perplexity を求め、どちらのモデルがよい予測かを述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:01-B1}\Nan{B}（目安20分。道具：\cref{thm:01-indep}）\quad
+終端の確率が履歴の長さだけで決まり、$p(\eos\mid h)=\rho_{\abs h+1}$とする。$\tau$は最初に$\eos$が出る時刻（出ないときは$\infty$）。
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item $\rho_t=1/(t+1)$のとき、文の確率の和と$\E[\tau]$を求めよ。
+\item $\rho_t=1/(t+2)^2$のとき、文の確率の和を求めよ。
+\item $p(\eos\mid h)$が履歴の中身にもよる一般の表で、$\rho_t=\inf_{h\in V^{t-1}}p(\eos\mid h)$が$\sum_t\rho_t=\infty$をみたすなら、文の確率の和は$1$であることを示せ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:01-B2}\Nan{B}（目安25分。道具：\cref{lem:01-weighted}、イェンセンの不等式）\quad
+$V=\{a\}$で、各回、確率$\vartheta\in(0,1)$で$\eos$、$1-\vartheta$で$a$を出すモデルを考える。文書$i=1,\dots,N$はトークン数（$\eos$を含む）$n_i$をもつ。
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item 最尤推定量$\hat\vartheta_{\mathrm{tok}}$と、$\frac1N\sum_i\frac1{n_i}\sum_t\{-\log p_\vartheta(x_{i,t}\mid x_{i,<t})\}$を最小にする$\hat\vartheta_{\mathrm{doc}}$を求めよ（どちらも$(0,1]$に入る値とし、$\vartheta=1$も許してよい）。
+\item つねに$\hat\vartheta_{\mathrm{doc}}\ge\hat\vartheta_{\mathrm{tok}}$であることと、等号の条件を示せ。
+\item 文書が独立にこのモデル（真の値$\vartheta$）から生まれるとき、$N\to\infty$でのそれぞれの極限を求め、$\vartheta=1/2$での値を数値で述べよ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:01-B3}\Nan{B}（目安25分。道具：\cref{thm:01-klchain,lem:01-weighted}）\quad
+$A=\{a,b\}$、$q(aa)=q(bb)=0.4$、$q(ab)=q(ba)=0.1$。$r(x_1x_2)=r_1(x_1)r_2(x_2)$の形の分布（$2$つの位置が独立）の中で$\KL(q\Vert r)$を考える。
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item 最小にする$r_1,r_2$を求めよ。
+\item 最小値を$\KL$の連鎖律で分解し、$2$つの項の値を式で書け。
+\item 最小値と、$1$記号あたりに直した perplexity の比$\exp(\text{最小値}/2)$を数値で求めよ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:01-C1}\Nan{C}（目安50分。道具：\cref{thm:01-ngram,thm:01-indep}）\quad
+長い文書を、先頭$\Lambda$個のトークンまでで打ち切って記録する。$\eos$が第$\Lambda$番目までに現れれば文書全体を、そうでなければ先頭$\Lambda$個（$\eos$を含まない）を記録する。$\Lambda\ge1$は固定で、打ち切りは文書の内容と無関係である。文書は独立とする。
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item $V=\{a\}$、毎回確率$\vartheta\in[0,1]$で$\eos$を出すモデルで、$N$文書のうち$D$個が終端まで記録され、記録された$a$の総数が$A$（$D+A>0$）のとき、尤度を書き最尤推定量を求めよ。
+\item 打ち切られた文書にも$\eos$を付け足して数える場合の推定量を求め、(1) との大小を比べよ。
+\item 直前の$1$記号で次が決まる表（$V$は有限、行は自由）の最尤推定量を求めよ。
+\item (3) の推定量の表は、確率の和が$1$になるとは限らない。$D>0$でも和が$1$未満になるデータの例を$1$つ作り、和を求めよ。
+\end{enumerate}
+\end{enshu}
+
+% ===== ch01_ans.tex =====
+\clearpage
+\section{演習の解答}\label{sec:01-ans}\normalsize
+
+\begin{kaitou}{enshu:01-A1}
+(1) 「雨 傘」は$0.5\times0.6\times0.5=0.15$、「傘 雨」は$0.3\times0.4\times0.3=0.036$。
+
+(3) を先に示す。どの行の終端の確率も$0.2$以上なので、\cref{thm:01-floor}（$\varepsilon=0.2$）より全部の文の確率の和は$1$である。
+
+(2) 第1の方法：全体の$1$から、空の文$0.2$、「雨」$0.5\times0.3=0.15$、「傘」$0.3\times0.5=0.15$を引いて$0.5$。第2の方法：長さ$2$以上の文の確率は$R_2$（最初の$2$記号が語である確率）から$\lim R_t=0$を引いたものなので
+\[
+R_2=0.5\times(0.1+0.6)+0.3\times(0.4+0.1)=0.35+0.15=0.5 .
+\]
+\end{kaitou}
+
+\begin{kaitou}{enshu:01-A2}
+(1) 文脈ごとに数える。文頭の次は$a$が$2$回、$b$が$1$回。$a$の次は$b$、$a$、$\eos$が各$1$回。$b$の次は$\eos$が$2$回。\cref{thm:01-ngram}より、$(a,b,\eos)$の順に文頭$(2/3,1/3,0)$、$a$の行$(1/3,1/3,1/3)$、$b$の行$(0,0,1)$。「$b\,a\,a$」は$b$の次が$a$を含み、その確率は$0$なので、文の確率は$0$。
+
+(2) \cref{thm:01-smooth}（$\alpha=1$、$K=3$）より、文頭$(3/6,2/6,1/6)$、$a$の行$(2/6,2/6,2/6)$、$b$の行$(1/5,1/5,3/5)$。「$b\,a\,a$」の確率は
+\[
+\underbrace{\tfrac13}_{b}\cdot\underbrace{\tfrac15}_{a\mid b}\cdot\underbrace{\tfrac13}_{a\mid a}\cdot\underbrace{\tfrac13}_{\eos\mid a}=\frac1{135}.
+\]
+トークンは$\eos$を含めて$4$個なので、$\PPL=135^{1/4}=\sqrt{\sqrt{135}}$。$\sqrt{135}\approx11.619$、$\sqrt{11.619}\approx3.409$。
+\end{kaitou}
+
+\begin{kaitou}{enshu:01-A3}
+A：トークンあたり$(2^{-12})^{-1/12}=2$。文字あたりも$C=12$なので$2$。B：トークンあたり$(2^{-9})^{-1/3}=8$。文字あたり$(2^{-9})^{-1/12}=2^{3/4}=\sqrt{\sqrt8}\approx\sqrt{2.828}\approx1.682$。トークンあたりでは A が小さいが、この文字列に与える確率は B が大きい（$2^{-9}>2^{-12}$）。よって B がよい予測である。比べられるのは文字あたりの値である。
+\end{kaitou}
+
+\begin{kaitou}{enshu:01-B1}
+(1) \cref{thm:01-indep}より$R_t=\prod_{s=1}^t\frac{s}{s+1}=\frac1{t+1}\to0$なので和は$1$。$\E[\tau]=\sum_{t\ge0}\Prob(\tau>t)=\sum_{t\ge0}\frac1{t+1}=\infty$。確率$1$で終わるが、長さの期待値は有限でない。
+
+(2) $1-\rho_t=\frac{(t+1)(t+3)}{(t+2)^2}$なので
+\[
+R_n=\Bigl(\prod_{t=1}^n\frac{t+1}{t+2}\Bigr)\Bigl(\prod_{t=1}^n\frac{t+3}{t+2}\Bigr)=\frac{2}{n+2}\cdot\frac{n+3}{3}\to\frac23 .
+\]
+和は$1-\lim R_n=1/3$。（$R_n$は終わらない確率なので、和はその余事象の確率である。）
+
+(3) $R_t=\sum_{h\in V^{t-1}}\Prob(X_{1:t-1}=h)\{1-p(\eos\mid h)\}\le(1-\rho_t)R_{t-1}$。よって$R_t\le\prod_{s\le t}(1-\rho_s)\le\exp(-\sum_{s\le t}\rho_s)\to0$。\cref{prop:01-mass}より和は$1$。
+\end{kaitou}
+
+\begin{kaitou}{enshu:01-B2}
+$-\log p_\vartheta$は、$\eos$のとき$-\log\vartheta$、$a$のとき$-\log(1-\vartheta)$。文書$i$は$a$を$n_i-1$個、$\eos$を$1$個もつ。
+
+(1) 全体の$\eos$は$N$個、$a$は$\sum(n_i-1)$個なので、\cref{lem:01-weighted}より$\hat\vartheta_{\mathrm{tok}}=N/\sum_in_i$。文書平均では$\eos$の重みが$\sum_i1/n_i$、$a$の重みが$\sum_i(n_i-1)/n_i$で、和は$N$。同じ補題より$\hat\vartheta_{\mathrm{doc}}=\frac1N\sum_i1/n_i$。重みが$0$の項（すべて$n_i=1$）でも補題は使え、値は$1$になる。
+
+(2) $x\mapsto1/x$は$x>0$で狭義凸なので、イェンセンの不等式より$\frac1N\sum\frac1{n_i}\ge\bigl(\frac1N\sum n_i\bigr)^{-1}$。等号はすべての$n_i$が等しいときに限る。
+
+(3) $n_i$は$\Prob(n=k)=\vartheta(1-\vartheta)^{k-1}$で$\E n=1/\vartheta$。大数の強法則より$\hat\vartheta_{\mathrm{tok}}\to\vartheta$（a.s.）。$\hat\vartheta_{\mathrm{doc}}\to\E[1/n]=\frac{\vartheta}{1-\vartheta}\sum_{k\ge1}\frac{(1-\vartheta)^k}{k}=-\frac{\vartheta\log\vartheta}{1-\vartheta}$（a.s.）。$\vartheta=1/2$では$\log2$で、付表より$\log_{10}2=0.3010$、$\log2=2.3026\times0.3010\approx0.693$。真の値$0.5$と違う。文書平均の最小化は最尤推定ではない。
+\end{kaitou}
+
+\begin{kaitou}{enshu:01-B3}
+(1) $-\sum_{x}q(x)\log r(x)=-\sum_aq_1(a)\log r_1(a)-\sum_bq_2(b)\log r_2(b)$（$q_1,q_2$は$q$の周辺分布）。\cref{lem:01-weighted}を各項に使うと、最小は$r_1=q_1$、$r_2=q_2$。ここでは両方とも$(1/2,1/2)$。
+
+(2) \cref{thm:01-klchain}より、第$1$項$\KL(q_1\Vert r_1)=0$、第$2$項$\E_q\KL(q_2(\cdot\mid X_1)\Vert r_2)$。$q_2(\cdot\mid a)=(0.8,0.2)$、$q_2(\cdot\mid b)=(0.2,0.8)$で、どちらも
+\[
+0.8\log\frac{0.8}{0.5}+0.2\log\frac{0.2}{0.5}=0.8\log1.6+0.2\log0.4 .
+\]
+第$2$項はこの値で、全体の最小値もこの値。直接の計算$\sum q\log(q/0.25)=0.8\log1.6+0.2\log0.4$とも一致する。
+
+(3) 付表より$\log_{10}1.6=0.2041$、$\log_{10}0.4=-0.3979$。$2.3026$を掛けて$\log1.6\approx0.4700$、$\log0.4\approx-0.9162$。最小値は$0.8\times0.4700-0.2\times0.9162=0.3760-0.1832\approx0.193$。比は$\exp(0.0964)$で、常用対数は$0.0964\times0.4343\approx0.0419$だから常用対数表より約$1.10$。
+\end{kaitou}
+
+\begin{kaitou}{enshu:01-C1}
+\textbf{モデル。}文書の長さ（$\eos$を含む）を$n$とする。記録は、$n\le\Lambda$なら文書全体、$n>\Lambda$なら先頭$\Lambda$個。記録の確率は、前者が$p(s)$、後者が\cref{eq:01-prefix}の接頭辞の確率で、$\eos$の因子はない。
+
+(1) 記録が$k$個の$a$と$\eos$なら$(1-\vartheta)^k\vartheta$、打ち切りなら$(1-\vartheta)^\Lambda$。積をとると
+\[
+L(\vartheta)=\vartheta^D(1-\vartheta)^A,\qquad 0\le\vartheta\le1 .
+\]
+$D+A>0$より\cref{lem:01-weighted}を$c=(D,A)$に使い、$\hat\vartheta=D/(D+A)$がただ$1$つの最大点。$D=0$なら$\hat\vartheta=0$で、このモデルは決して終わらない（文の確率の和は$0$）。
+
+(2) 打ち切り文書にも$\eos$を足すと、尤度は$\vartheta^N(1-\vartheta)^A$、推定量は$N/(N+A)$。$x\mapsto x/(x+A)$は$A>0$で増加なので$N/(N+A)\ge D/(D+A)$で、等号は$D=N$か$A=0$のとき（$A=0$なら打ち切りはなく$D=N$）。打ち切りがあると、終端の確率を過大に見積もる。
+
+(3) 記録の確率は、記録された各記号の条件付き確率の積なので、尤度は$\prod_c\prod_a\theta_{c,a}^{N(c,a)}$（$N(c,a)$は記録に現れた回数。$\eos$の回数は終端まで記録された文書だけ）。行ごとに\cref{lem:01-weighted}を使い、$N(c)>0$で$\hat\theta_{c,a}=N(c,a)/N(c)$。$N(c)=0$の行は決まらない。
+
+(4) $V=\{a,b\}$、$\Lambda=3$で、記録「$b\,\eos$」と打ち切りの記録「$a\,a\,a$」。文頭は$a,b$が各$1/2$、$a$の次は$a$が$2$回で確率$1$、$b$の次は$\eos$が確率$1$。$a$を選ぶと永遠に終わらないので、文の確率の和は$1/2$（文「$b$」の確率）である。$D=1>0$でも起こる。\cref{thm:01-ngram}(c) は、全文書を終端まで観測する仮定を使っていた。
+
+\textbf{採点基準}（10点）：(1) 打ち切りの寄与に$\eos$の因子がないことと尤度2点、最大の確認と$D=0$の扱い1点。(2) 推定量1点、大小と等号1点。(3) 寄与の分解2点、相対度数1点。(4) 例と和の計算2点。
+\end{kaitou}
+
+% ===== ch02.tex =====
+\chapter{トークン化と埋め込み}\label{ch:02}
+
+\begin{goalbox}
+\begin{enumerate}[nosep,leftmargin=*]
+\item 文字列とトークン列を区別し、分割の個数と、併合の規則（BPE）による分割を手で求められる。
+\item 文字列の確率を全部の分割にわたる和として書き、前向きの漸化式・ビタビ・EMアルゴリズムで計算できる。標準の分割の確率との差がいつ$0$になるかを言える。
+\item 埋め込みを one-hot ベクトルへの線形写像として読み、余弦類似度や階数について、言えることと言えないことを区別できる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad 第1章（文の確率、カルバック・ライブラー情報量（KL）、加算平滑化、perplexity）。ML1 第4章（ロジスティック回帰）、ML2 第6章（softmax）。M1 第9章（階数）・第10章（行列の微分）。
+
+\noindent\textbf{最初の問い}\quad 計算機は「雨が降る」をそのままでは計算に入れられない。どこで切って、どんな数に直せばよいか。切り方を変えると、同じ文の確率は変わるのか。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\footnotesize\renewcommand{\arraystretch}{1.05}
+\captionof{table}{この章の記号（第1章に足すもの）}\label{tab:02-symbols}
+\begin{tabular}{L{36mm}L{114mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$\mathcal A$、$w\in\mathcal A^*$、$C=\abs w$ & 文字の集合（有限。バイトでもよい）、文字列、その文字数。$w_{i:j}$は第$i$〜$j$文字 \\
+$V\subset\mathcal A^+$、$\Vb$、$K$ & トークンの語彙（空でない文字列の有限集合。第1章の語彙$V$にあたる）、$V\cup\{\eos\}$、$\abs{\Vb}$ \\
+$z\in V^*$、$T$、$L$ & トークン列（第1章の「文」）、その長さ、トークンの最大の文字数 \\
+$d(z)$、$e(w)$、$\mathrm{Seg}(w)$ & 連結して文字列に戻す写像、符号化（決まった$1$つの分割。第1章の$z^*(w)$）、$\{z\in V^*:d(z)=w\}$ \\
+$m$、$n(x,y)$ & 併合の回数（この章では表の次数ではない）、組$(x,y)$の出現数 \\
+$P_{\mathrm{tok}}(z)$、$P(w)$ & トークン列の確率、文字列の確率 \\
+$\pi(u)$、$\alpha_i,\beta_i,\delta_i$ & unigram モデルの分布、漸化式の値（この$\alpha_i$は第1章の加算平滑化の$\alpha$とは別） \\
+$\bm e_a$、$E$、$U$、$u_a$、$h$、$d_{\mathrm h}$ & one-hot ベクトル（太字。符号化$e$とは別）、入力側・出力側の行列（$d_{\mathrm h}\times K$）、$U$の第$a$列、隠れベクトル、その次元（写像$d$とは別） \\
+$\eta_a=u_a\transp h$、$k$ & ロジット、正例$1$つあたりの負例の個数の比（\cref{sec:02-cooc}） \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\noindent\textbf{証明なしに使う事実}\quad
+\begin{enumerate}[label=(K\arabic*),leftmargin=*,nosep]
+\item （第1章）KL の非負性と分解（\cref{thm:01-decomp}）、標準の分割の確率は下界（\cref{prop:01-multi}）、加算平滑化（\cref{thm:01-smooth}）。
+\item （ML2 定理6.3(a)）$\mathrm{softmax}(\eta')=\mathrm{softmax}(\eta)$は、$\eta'=\eta+c\ind$となる実数$c$があることと同値。
+\item （M1 定義10.1、定理9.2）行列を変数とするフレシェ微分、特異値分解（階数$r$の$M$は、$r$列の行列の積$M=M_1M_2\transp$に書ける）。
+\item （RFC 3629 \cite{rfc3629}）UTF-8 は$1$文字を$1$〜$4$バイトで表す。ASCII の文字は$1$バイトである。
+\end{enumerate}
+
+\section{5つの語から語彙を作る}\label{sec:02-bpe-hand}
+
+「あめ」「あめが」を含む小さな\emphx{コーパス}（学習に使う文字列の標本）を、\cref{tab:02-corpus}の$5$語とする。最初は$1$文字を$1$トークンとする。次に、隣り合う$2$つのトークンの組を全部数え、一番多い組を$1$つのトークンにまとめる。これを繰り返すのが\emphx{バイト対符号化}（byte pair encoding、BPE）である。もとはデータ圧縮の方法で\cite{gage1994}、言語の分割に使われるようになった\cite{sennrich2016}。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\footnotesize
+\captionof{table}{BPE を$3$回行う（回数は語の出現回数）}\label{tab:02-corpus}
+\begin{tabular}{lcllll}
+\toprule
+語 & 回数 & 初め & $1$回目の後 & $2$回目の後 & $3$回目の後 \\
+\midrule
+あめ & $6$ & あ／め & あめ & あめ & あめ \\
+あめが & $4$ & あ／め／が & あめ／が & あめ／が & あめが \\
+かめ & $3$ & か／め & か／め & か／め & か／め \\
+かさ & $5$ & か／さ & か／さ & かさ & かさ \\
+あさ & $2$ & あ／さ & あ／さ & あ／さ & あ／さ \\
+\midrule
+\multicolumn{2}{l}{トークンの総数} & $44$ & $34$ & $29$ & $25$ \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+初めの組の回数は、(あ,め) が$6+4=10$、(か,さ) が$5$、(め,が) が$4$、(か,め) が$3$、(あ,さ) が$2$なので、(あ,め) をまとめる。数え直すと (か,さ) $5$、(あめ,が) $4$、(か,め) $3$、(あ,さ) $2$で、$2$回目は (か,さ)、$3$回目は (あめ,が) になる（\cref{fig:02-tree}）。トークンの総数は、まとめた組の回数$10,5,4$だけ減った。
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=1mm,y=1mm,n/.style={draw,rounded corners=1pt,inner sep=2pt},m/.style={n,fill=bkgreen!12}]
+\node[n] (a) at (0,0) {あ}; \node[n] (me) at (14,0) {め}; \node[n] (ga) at (28,0) {が};
+\node[n] (ka) at (52,0) {か}; \node[n] (sa) at (66,0) {さ};
+\node[m] (ame) at (7,9) {あめ（$1$回目、$10$）}; \node[m] (kasa) at (59,9) {かさ（$2$回目、$5$）};
+\node[m] (amega) at (19,18) {あめが（$3$回目、$4$）};
+\draw (a)--(ame)--(me); \draw (ame)--(amega)--(ga); \draw (ka)--(kasa)--(sa);
+\end{tikzpicture}
+\caption{併合の木。葉が文字、内側の頂点が併合で足したトークン（括弧内は何回目か、まとめた箇所の数）。}\label{fig:02-tree}
+\end{figure}
+
+覚えるのは、併合した組の\textbf{順序つきの列}である。学習に使わなかった文字列には、文字に分けてから同じ順に$1$回ずつ当てはめる。「かさめがあめ」は、(あ,め) で末尾が「あめ」になり、(か,さ) で先頭が「かさ」になり、(あめ,が) の出番はないので、かさ／め／が／あめ の$4$トークンになる。「あめがさ」は あめが／さ の$2$トークンである。
+
+\section{トークン化の枠組み}\label{sec:02-frame}
+
+上の操作を、確率の話に使える形に定める。区別するのは、文字の集合、文字列、トークンの語彙、トークン列と、$2$つの写像である。
+
+\begin{teigi}[文字列とトークン列]\label{def:02-token}
+$\mathcal A$を有限集合（\emphx{文字の集合}）、$\mathcal A^*$をその\emphx{文字列}（空の文字列を含む）の全体とする。\emphx{トークンの語彙}$V$は$\mathcal A^*$の空でない要素の有限集合、\emphx{トークン列}は$z=(z_1,\dots,z_T)\in V^*$である。$d(z)=z_1z_2\cdots z_T$（連結）を\emphx{復元}の写像、$d(e(w))=w$となるように文字列へトークン列を$1$つずつ対応させる写像$e$を\emphx{符号化}という。$\mathrm{Seg}(w)$の要素を$w$の\emphx{分割}という。
+\end{teigi}
+
+$V=\{a,b,ab\}$なら$\mathrm{Seg}(ab)=\{(a,b),(ab)\}$である。$V=\{ab\}$では$\mathrm{Seg}(a)$が空で、$a$を含むだけの文字列が扱えない。
+
+\begin{meidai}[可逆性と分割の存在]\label{prop:02-frame}
+(H1) $V$は\cref{def:02-token}の語彙。このとき次が成り立つ。\ \Shoumei
+\begin{enumerate}[label=(\alph*),nosep,leftmargin=*]
+\item 符号化$e$は単射である。
+\item すべての$w\in\mathcal A^*$で$\mathrm{Seg}(w)$が空でないのは、$\mathcal A\subset V$（全部の$1$文字が語彙にある）のとき、そのときに限る。
+\item $\mathcal A\subset V$なら$d:V^*\to\mathcal A^*$は全射で、単射になるのは$V=\mathcal A$のときに限る。
+\end{enumerate}
+\end{meidai}
+
+\begin{proof}
+(a) $e(w)=e(w')$なら$w=d(e(w))=d(e(w'))=w'$。(b) $\mathcal A\subset V$なら$1$文字ずつの列が分割である。逆に、$1$文字の文字列$a$の分割は、各トークンが$1$文字以上なので$(a)$しかなく、$a\in V$でなければならない。(c) 全射は (b)。$u\in V\setminus\mathcal A$があれば、長さ$1$の列$(u)$と、$u$の文字を並べた長さ$2$以上の列は異なるのに、$d$の値は同じ$u$である。$V=\mathcal A$なら$d$は列をそのまま文字列と読むだけで単射である。
+\end{proof}
+
+つまり、$1$文字を全部含む語彙に長いトークンを$1$つでも足すと、\textbf{符号化$e$は単射のままだが、復元$d$は単射でなくなる}。この非対称が\cref{sec:02-leak}の主題である。
+
+分割はいくつあるか。最後のトークンで場合分けすると数えられる。
+
+\begin{meidai}[分割の個数]\label{prop:02-count}
+(H1) $w$は$C$文字の文字列。$N_i=\abs{\mathrm{Seg}(w_{1:i})}$とすると$N_0=1$、$N_i=\sum_{u}N_{i-\abs u}$（和は$w_{1:i}$の末尾に一致する$u\in V$）。とくに (H2) $C\ge1$で$w$の空でない部分文字列がすべて$V$にあるとき、$N_C=2^{C-1}$。\ \Shoumei
+\end{meidai}
+
+\begin{proof}
+$\mathrm{Seg}(w_{1:i})$（$i\ge1$）の列は最後のトークン$u$で互いに排反に分かれ、$u$を除いた残りは$\mathrm{Seg}(w_{1:i-\abs u})$の任意の列である。(H2) のとき、分割は、文字の間の$C-1$か所のそれぞれで切るか切らないかの選び方と$1$対$1$に対応する（切る場所が違えばトークンの長さの列が違う）。
+\end{proof}
+
+$10$文字で$512$通り、$100$文字では$2^{99}$通りになる。和を$1$つずつ足すことはできない。
+
+\section{併合の規則を学ぶ：BPE}\label{sec:02-bpe}
+
+\begin{teigi}[BPE の学習と適用]\label{def:02-bpe}
+入力は、文字列$w^{(1)},\dots,w^{(n)}$、その回数$f_i\ge1$、併合の回数の上限$m$。初めは各$w^{(i)}$を文字の列にする。
+\begin{enumerate}[label=(\arabic*),nosep,leftmargin=*]
+\item 組$(x,y)$ごとに、隣り合う位置$(z_j,z_{j+1})=(x,y)$の数を$f_i$倍して全部の列で足し、$n(x,y)$とする（重なる位置も数える）。
+\item $n(x,y)$が最大の組を選ぶ。同数なら、あらかじめ決めた組の順序（たとえば左の文字列の辞書順、同じなら右の辞書順）で最初のものにする。
+\item 各列を左から見て、$x,y$と並ぶ所を連結$xy$の$1$トークンに置き換え、続きはその次から見る（\emphx{併合}）。
+\end{enumerate}
+(1)〜(3) を、$m$回行うか、隣り合う組がなくなるまで繰り返し、併合した組の列を\emphx{規則}とする。\emphx{適用}は、文字列を文字の列にし、規則の併合を順に$1$回ずつ行うこと。語彙は$V=\mathcal A\cup\{\text{規則で作った}xy\}$で、大きさは$\abs{\mathcal A}$に回数を足した値以下（同じ文字列が$2$度できることがある）。
+\end{teigi}
+
+(1) で数えた組の数と、(3) で置き換える箇所の数$r$は、同じとは限らない。
+
+\begin{meidai}[併合とトークンの総数]\label{prop:02-merge}
+(H1) 併合$(x,y)$を$1$回行い、置き換えた箇所の数（回数$f_i$で重みづけ）を$r$とする。このときトークンの総数はちょうど$r$減り、$r\le n(x,y)$。さらに (H2) $x\ne y$なら$r=n(x,y)$。$x=y$のときは、$x$が$\ell$個続く並び$1$つが、$n$に$\ell-1$、$r$に$\lfloor\ell/2\rfloor$だけ寄与する。\ \Shoumei
+\end{meidai}
+
+\begin{proof}
+置き換え$1$回でトークンは$2$個から$1$個になるので、総数は$r$減る。置き換える位置は$(x,y)$の出現の一部だから$r\le n$。$2$つの出現がトークンを共有するのは位置$j$と$j+1$の出現で、そのとき$z_{j+1}$は$y$でも$x$でもあるので$x=y$である。(H2) なら出現は重ならず、左からの走査はすべてを置き換える。$x=y$では、$\ell$個の並びの中の出現は$\ell-1$、左から$2$個ずつまとめる回数は$\lfloor\ell/2\rfloor$である。
+\end{proof}
+
+$aaa$では$n(a,a)=2$だが、できる列は$(aa,a)$で、減るのは$1$個である。
+
+\begin{teiri}[停止と可逆性]\label{thm:02-bpe}
+(H1) 入力の文字はすべて$\mathcal A$にあり、$\mathcal A$は有限。このとき次が成り立つ。\ \Shoumei
+\begin{enumerate}[label=(\alph*),nosep,leftmargin=*]
+\item 学習は有限回で止まる。併合の回数は$\sum_if_i\abs{w^{(i)}}$以下である。
+\item 規則を適用する写像$e$は、すべての$w\in\mathcal A^*$で$d(e(w))=w$をみたす。すなわち\cref{def:02-token}の符号化である。
+\item 学習に使った文字列に規則を適用すると、学習の終わりの列になる。
+\end{enumerate}
+\end{teiri}
+
+\begin{proof}
+(a) 選んだ組は$n\ge1$なので少なくとも$1$か所は置き換わり（左端の出現は必ず置き換わる）、\cref{prop:02-merge}より総数が$1$以上減る。総数の初めの値は$\sum f_i\abs{w^{(i)}}$で、負にならない。(b) 初めの文字の列は$d$で$w$に戻る。併合は隣り合う$2$つをその連結にするだけなので$d$の値を変えない。出てくるトークンは$\mathcal A$か規則の$xy$なので$V$にある。(c) 学習中の各列への操作は、ほかの列と無関係に、同じ併合を同じ順に行ったものである。
+\end{proof}
+
+BPE は最も多い組をその場で選ぶ。では、併合の回数を決めたとき、トークンの総数が一番少なくなるのだろうか。
+
+\begin{hanrei}[貪欲な選択は総数を最小にしない]\label{cex:02-greedy}
+偽の主張は「どのコーパスと$m$でも、BPE の$m$回の併合は、$m$回の併合の列の中でトークンの総数を最小にする」である。語 abab、ab が各$1$回、ba が$3$回で$m=2$とする（$12$文字。同じ文字は隣り合わないので、\cref{prop:02-merge}の重なりは起きない）。組の数は$n(\mathrm b,\mathrm a)=4$、$n(\mathrm a,\mathrm b)=3$で、BPE は$(\mathrm b,\mathrm a)$を選ぶ。abab は a／ba／b、ba は ba になり総数$12-4=8$。残る組は (a,ba)、(ba,b)、(a,b) が各$1$なので、$2$回目はどれを選んでも総数$7$である。一方、先に$(\mathrm a,\mathrm b)$（$3$か所）、次に$(\mathrm b,\mathrm a)$（$3$語の ba）を併合すると、列は ab／ab、ab、ba が$3$つで総数$\mathbf6$になる。同数の決め方を変えても BPE は$7$である。
+
+総当たりの計算で調べた範囲（\texttt{verify/search\_ch02.rs} とその出力）：どの語にも同じ文字が隣り合わないコーパスで$m=2$のとき、総文字数$11$以下に反例はなく、上の$12$文字の例がある。重なりを許すと、$7$文字の aaabaab（BPE は$4$トークン、$(\mathrm a,\mathrm b)$、$(\mathrm a,\mathrm{ab})$の順なら$3$）が反例になる。$m=1$では、重なりがなければ$r=n$なので BPE が最小だが、重なりがあると aaaaababab（$n(a,a)=4$で選ばれるが$r=2$、$(a,b)$なら$r=3$）が反例で、これより短い反例はない。
+\end{hanrei}
+
+\section{日本語・数字・数式}\label{sec:02-ja}
+
+\textbf{文字とバイト。}$\mathcal A$を文字にするかバイト（$256$通り）にするかで、$C$も分割も変わる。「雨が降る」は$4$文字だが、UTF-8 では各文字が$3$バイトで$12$バイトである。かなとふだん使う漢字の大部分は$3$バイト、ASCII は$1$バイトだが、全部ではない（常用漢字の𠮟は$4$バイト）。バイトを$\mathcal A$にすると、どんな文字列も\cref{prop:02-frame}(b) で分割できる。その代わり、BPE のトークンが文字の途中で切れることがある。「雨」の$3$バイトは E9 9B A8（$16$進）で、(E9,9B) を併合したトークンは単独では文字にならない。また、勝手なトークン列を$d$で戻すと、UTF-8 として読めないバイト列になりうる。
+
+\textbf{区切りのない言語。}日本語は語の間に空白を置かないので、どこで切るかは語彙と規則だけで決まる。語彙が$\{$雨, が, 降る, 雨が, 降, る$\}$なら、「雨が降る」には 雨／が／降る、雨が／降る、雨／が／降／る、雨が／降／る の$4$通りの分割がある。同じ意味の英語 ``it rains''（$8$文字、$8$バイト）と比べると、$1$文字$1$トークンの語彙では$4$対$8$、$1$バイト$1$トークンでは$12$対$8$と、大小が逆になる。トークン数は語彙の作り方で決まる量で、言語だけでは決まらない。
+
+\textbf{数字。}$1$〜$3$桁の数字列がすべて語彙にあるとする。左から$3$桁ずつ切る規則と右から切る規則は、どちらも$d(e(w))=w$をみたすが、分割が違う（\cref{tab:02-digits}）。左から切ると、同じトークン 123 が、$12345$では万から百の位を、$1234$では千から十の位を表し、トークンが受け持つ桁が文字列の長さでずれる。右から切れば、どのトークンも一の位から数えて$3$桁ごとの区切りにそろう。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\footnotesize
+\captionof{table}{数字の切り方（作った語彙の例）}\label{tab:02-digits}
+\begin{tabular}{lll}
+\toprule
+文字列 & 左から$3$桁 & 右から$3$桁 \\
+\midrule
+1234 & 123／4 & 1／234 \\
+12345 & 123／45 & 12／345 \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\textbf{数式。}見た目が近くても、文字が違えば分割は別である。x\textasciicircum2 は$3$文字$3$バイト、上付き数字を使った x$^{\text{2}}$（x と U+00B2）は$2$文字$3$バイトで、前者の規則は後者に当てはまらない。
+
+\section{unigram 言語モデル}\label{sec:02-unigram}
+
+BPE は分割を$1$つに決めるが、確率はつけない。分割に確率をつける最も簡単なモデルは、トークンを独立に同じ分布から出すものである（\emphx{unigram 言語モデル}）。分割の候補を確率で扱う方法は、工藤の分割\cite{kudo2018}で使われている。
+
+\begin{teigi}[unigram モデルと文字列の確率]\label{def:02-unigram}
+$\pi$を$\Vb$の上の確率分布で$\pi(\eos)>0$とする。トークンを$\eos$が出るまで独立に$\pi$から出すと、
+\[
+P_{\mathrm{tok}}(z)=\pi(\eos)\prod_{j=1}^{T}\pi(z_j),\qquad P(w)=\sum_{z\in\mathrm{Seg}(w)}P_{\mathrm{tok}}(z).
+\]
+\end{teigi}
+
+第1章の表の形では、すべての行が$\pi$で終端の確率の下限は$\pi(\eos)>0$なので、\cref{thm:01-floor}より$\sum_{z}P_{\mathrm{tok}}(z)=1$である。$z$は$d(z)$の値ごとに排反に分かれるので$\sum_wP(w)=1$になる。
+
+\begin{teiri}[前向きの漸化式とビタビ]\label{thm:02-dp}
+(H1) $\pi(u)\ge0$、$w$は$C$文字。(H2) $V$のトークンは$L$文字以下。$S_i=\{u\in V:u\text{は}w_{1:i}\text{の末尾}\}$とし、
+\[
+\alpha_0=\delta_0=1,\quad\alpha_i=\sum_{u\in S_i}\alpha_{i-\abs u}\,\pi(u),\quad\delta_i=\max_{u\in S_i}\delta_{i-\abs u}\,\pi(u)\quad(i=1,\dots,C)
+\]
+とする（$S_i$が空なら$0$）。このとき次が成り立つ。\ \Shoumei
+\begin{enumerate}[label=(\alph*),nosep,leftmargin=*]
+\item $P(w)=\pi(\eos)\alpha_C$、$\max_{z\in\mathrm{Seg}(w)}P_{\mathrm{tok}}(z)=\pi(\eos)\delta_C$。
+\item $\delta_C>0$なら、各$i$で最大を与えた$u$を覚えておき、$i=C$から$\abs u$ずつ戻ると、最大の分割が$1$つ得られる。
+\item 語彙の照会と$\pi(u)$の読み出しを$1$回と数えると、(a)(b) の演算は$O(CL)$回である。
+\end{enumerate}
+\end{teiri}
+
+\begin{proof}
+(a) $\alpha_i=\sum_{z\in\mathrm{Seg}(w_{1:i})}\prod_j\pi(z_j)$を$i$の帰納法で示す。$i=0$は空の列だけで$1$。$i\ge1$では、\cref{prop:02-count}の証明のとおり$z=(z',u)$（$u\in S_i$、$z'\in\mathrm{Seg}(w_{1:i-\abs u})$）と一意に分かれ、積は$\prod\pi(z'_j)\cdot\pi(u)$である。和を$u$ごとにまとめ、帰納法の仮定を使う。最大も同じで、(H1) の$\pi(u)\ge0$から、$u$を固定した中の最大は（$z'$の最大）$\times\pi(u)$になる。$i=C$で$\pi(\eos)$を掛ける。(b) $\delta_i>0$なら、覚えた$u$について$\delta_{i-\abs u}>0$で、$u$と、位置$i-\abs u$までの最大の分割をつなぐと値$\delta_i$になる。帰納法で得られる。(c) (H2) より、各$i$で調べる候補は長さ$1,\dots,\min(L,i)$の末尾の$L$個以下で、それぞれ照会、掛け算、加算か比較が$1$回ずつ。戻りは$C$回以下。
+\end{proof}
+
+(H2) は (c) だけに使う。外しても (a)(b) は成り立ち、演算の回数の上界が$L$を$C$に替えた$O(C^2)$になる。全部の分割を並べると\cref{prop:02-count}の指数的な数になるが、漸化式は位置ごとの値だけを持てばよい（\cref{fig:02-lattice}）。実装では、桁落ちを避けるために対数で持つ。
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[font=\scriptsize,>=Stealth,x=1mm,y=1mm,n/.style={draw,circle,inner sep=1.5pt}]
+\foreach \i/\x in {0/0,1/30,2/60,3/90} {\node[n] (p\i) at (\x,0) {$\alpha_\i$};}
+\draw[->] (p0)--node[below]{a} (p1); \draw[->] (p1)--node[below]{b} (p2); \draw[->] (p2)--node[below]{a} (p3);
+\draw[->] (p0) to[bend left=28] node[above]{ab} (p2);
+\draw[->] (p1) to[bend right=30] node[below]{ba} (p3);
+\end{tikzpicture}
+\caption{$w=\mathrm{aba}$、$V=\{$a, b, ab, ba$\}$の分割の格子。辺がトークン、左端から右端への道が分割（$3$本）。$\alpha_i$は、頂点$i$に入る辺ごとに「始点の値$\times\pi$」を足す。}\label{fig:02-lattice}
+\end{figure}
+
+\subsection{EMアルゴリズムで分布を推定する}\label{sec:02-em}
+
+$\pi$はデータから決める。観測するのは文字列だけで、どこで切れたかは見えない（欠測のあるデータ）。
+
+\textbf{確率モデル。}トークン列$Z_1,\dots,Z_N$は独立に\cref{def:02-unigram}の$P_{\mathrm{tok}}$に従い、観測は$w_i=d(Z_i)$。未知母数は$\Vb$の上の確率ベクトル$\pi$。\textbf{確率関数}は$P_\pi(w)=\sum_{z\in\mathrm{Seg}(w)}P_{\mathrm{tok}}(z)$、\textbf{尤度}は$\prod_iP_\pi(w_i)$、\textbf{対数尤度}は$\ell(\pi)=\sum_i\log P_\pi(w_i)$。和の対数なので、第1章の相対度数のようには解けない。そこで、いまの$\pi$で分割の事後確率$\rho_i(z)=P_{\mathrm{tok}}(z)/P_\pi(w_i)$（$z\in\mathrm{Seg}(w_i)$）を求め、各トークンの\textbf{期待回数}
+\[
+c(u)=\sum_{i=1}^N\sum_{z\in\mathrm{Seg}(w_i)}\rho_i(z)\,\#_u(z)\quad(u\in V),\qquad c(\eos)=N
+\]
+（$\#_u(z)$は$z$の中の$u$の個数）の相対度数に取り替える。
+
+\begin{teiri}[EM の$1$歩]\label{thm:02-em}
+(H1) $\pi(\eos)>0$で、各$w_i$（$i=1,\dots,N$、$N\ge1$）には、$\pi(z_j)>0$のトークンだけからなる分割がある。$S=\sum_{u\in\Vb}c(u)$、$\pi'(u)=c(u)/S$とする。このとき$\pi'$も (H1) をみたし、
+\[
+\ell(\pi')-\ell(\pi)\ge S\cdot\KL(\pi'\Vert\pi)\ge0.\qquad\Shoumei
+\]
+\end{teiri}
+
+\begin{proof}
+$Z_i=\{z\in\mathrm{Seg}(w_i):P_{\mathrm{tok}}(z)>0\}$は (H1) より空でなく有限で、$\rho_i$はその上の確率分布。$z\in Z_i$のトークンは$c>0$なので$\pi'>0$、また$\pi'(\eos)=N/S>0$。よって$\pi'$も (H1) をみたす。$\pi'$での列の確率を$P'_{\mathrm{tok}}$、$W_i=\sum_{z\in Z_i}P'_{\mathrm{tok}}(z)>0$、$\rho'_i=P'_{\mathrm{tok}}/W_i$とする。$P_{\pi'}(w_i)\ge W_i$で、各$z\in Z_i$について$W_i=P'_{\mathrm{tok}}(z)/\rho'_i(z)$、$P_\pi(w_i)=P_{\mathrm{tok}}(z)/\rho_i(z)$だから、対数の差を$\rho_i$で平均して
+\[
+\log\frac{W_i}{P_\pi(w_i)}=\sum_{z\in Z_i}\rho_i(z)\log\frac{P'_{\mathrm{tok}}(z)}{P_{\mathrm{tok}}(z)}+\KL(\rho_i\Vert\rho'_i).
+\]
+(K1) より$\KL\ge0$。$i$について足すと、$\log\{P'_{\mathrm{tok}}/P_{\mathrm{tok}}\}=\sum_{u\in\Vb}\#_u\log\{\pi'(u)/\pi(u)\}$（$\#_{\eos}=1$）より、
+\[
+\ell(\pi')-\ell(\pi)\ge\sum_{u:c(u)>0}c(u)\log\frac{\pi'(u)}{\pi(u)}=S\sum_u\pi'(u)\log\frac{\pi'(u)}{\pi(u)}=S\,\KL(\pi'\Vert\pi).
+\]
+\end{proof}
+
+期待回数は全部の分割を並べずに求まる。後ろ向きの値$\beta_C=1$、$\beta_i=\sum_u\pi(u)\beta_{i+\abs u}$（和は位置$i+1$から始まる$u$）を計算すると、位置$i+1$から$u$を使う事後確率は$\alpha_i\pi(u)\beta_{i+\abs u}/\alpha_C$である。この位置を含む分割の重みの和が、前の部分の和$\alpha_i$、$\pi(u)$、後の部分の和$\beta_{i+\abs u}$の積に分かれるからである。これを$i$と文字列について足すと$c(u)$になる。
+
+\begin{reidai}\label{reidai:02-em}
+$V=\{$a, b, ab$\}$、初めの$\pi$は$\Vb$の$4$個に$1/4$ずつ。文字列 ab と a を観測した。EM を$1$回行い、尤度を比べよ。
+\end{reidai}
+
+\begin{kaitou}{reidai:02-em}
+ab の分割は (a,b) と (ab) で、確率は$1/64$と$1/16$。事後確率は$1/5$と$4/5$。a の分割は (a) だけ。期待回数は a が$1/5+1=6/5$、b が$1/5$、ab が$4/5$、$\eos$が$2$で、和$S=21/5$。よって$\pi'=(6,1,4,10)/21$（順に a, b, ab, $\eos$）。尤度は、更新前が$(5/64)(1/16)=5/1024\approx0.0049$。更新後は$P(\mathrm a)=\frac6{21}\cdot\frac{10}{21}=\frac{60}{441}$、$P(\mathrm{ab})=(\frac6{21}\cdot\frac1{21}+\frac4{21})\frac{10}{21}=\frac{900}{9261}$で、積は約$0.0132$。増えている。
+\end{kaitou}
+
+(H1) を外して、ある$w_i$にそのような分割がないと、$P_\pi(w_i)=0$で事後確率が定義できない。\cref{thm:02-em}は尤度が減らないことを言うだけで、最大点に着くとは言っていない。たとえば文字列 ab だけを観測し、初めに$\pi(\mathrm{ab})=0$、a, b, $\eos$を各$1/3$とすると、$c(\mathrm{ab})=0$なので以後も$0$のままで、この$\pi$は動かない（尤度$1/27$）。$\pi(\mathrm{ab})=\pi(\eos)=1/2$なら尤度は$1/4$である。
+
+\section{文字列の確率とトークン列の確率}\label{sec:02-leak}
+
+一般の言語モデルは、トークン列に確率$P_{\mathrm{tok}}(z)$（和は$1$以下）を与える。文字列の確率は、$d$で写した分布$P(w)=\sum_{z\in\mathrm{Seg}(w)}P_{\mathrm{tok}}(z)$である。\cref{prop:01-multi}より、標準の分割の確率$P_{\mathrm{tok}}(e(w))$はその下界になる。$z\ne e(d(z))$の列（\emphx{非標準の列}）に置かれた確率の合計を\emphx{漏れ}$\Lambda=\sum_{z:z\ne e(d(z))}P_{\mathrm{tok}}(z)$と呼ぶ。$\Lambda=\sum_w\{P(w)-P_{\mathrm{tok}}(e(w))\}$でもある。
+
+\begin{rei}[unigram の漏れ]\label{ex:02-leak}
+$V=\{$a, b, ab$\}$、$e$は規則 (a,b) の BPE とする。非標準なのは a の直後に b がある列である。\cref{prop:01-multi}の後の例の$\pi$（a, b が$0.3$、ab が$0.2$、$\eos$が$0.2$）では$P(\mathrm{ab})=0.058$、$P_{\mathrm{tok}}(e(\mathrm{ab}))=0.04$。全体の漏れは、直前が a でないときと a のときに、残りが標準である確率$s_0,s_1$を考えると
+\[
+s_0=0.2+0.3s_1+0.5s_0,\qquad s_1=0.2+0.3s_1+0.2s_0\quad(\text{b は選べない}).
+\]
+解くと$s_0=20/29$で、$\Lambda=9/29\approx0.31$になる。
+\end{rei}
+
+漏れは、モデルを学習すればなくなるのだろうか。学習のデータは$e$で作るので、非標準の列は一度も現れない。
+
+\begin{teiri}[正しく指定されたモデルでは漏れがない]\label{thm:02-noleak}
+次を仮定する。(H1) $\mathcal A\subset V$、$e$は符号化で、データの文字列$W$は$\mathcal A^*$の上の分布$q$に従い、学習には$e(W)$を使う（その分布を$q_e$とする）。(H2) $H(q)<\infty$。(H3) モデルの族$\{P_\theta\}$（$V^*$の上、和は$1$以下）に$P_{\theta_0}=q_e$となる$\theta_0$がある。このとき、母集団の交差エントロピー$H(q_e,P_\theta)=-\E\log P_\theta(e(W))$を最小にする$\theta$は$P_\theta=q_e$となるものに限られ、そこでは$\Lambda=0$で、文字列の分布は$q$である。\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+(H1) より$e$は単射なので（\cref{prop:02-frame}(a)）、$q_e(e(w))=q(w)$、ほかの列は$0$で、(H2) より$H(q_e)=H(q)<\infty$。\cref{thm:01-decomp}より$H(q_e,P_\theta)\ge H(q_e)$で、等号は$P_\theta=q_e$に限る。(H3) よりこの下限は達成されるので、最小点では$P_\theta=q_e$。$q_e$は$e$の像の外に確率を置かないので$\Lambda=0$、また$d(e(W))=W$より文字列の分布は$q$である。
+\end{proof}
+
+(H2) を外して$H(q)=\infty$とすると、\cref{thm:01-decomp}より、どの$\theta$でも交差エントロピーが$\infty$になり、その値では$\theta$を選べない（\cref{cex:01-infent}と同じ事情）。
+
+第1章の表の形のモデルで$q_e$が次数の決まった表で書け、$\E[n]<\infty$なら、\cref{thm:01-limit}の行き先$\theta^*$はこの場合にあたる。有限のデータや、制約のあるモデルでは$\Lambda=0$とは限らない。たとえば\cref{thm:01-smooth}の加算平滑化はすべての次の記号に正の確率を与えるので、$V\ne\mathcal A$なら非標準の列にも正の確率が残り、$\Lambda>0$である。
+
+\begin{hanrei}[(H3) を外す]\label{cex:02-family}
+$q$は文字列 a, b, ab に$1/3$ずつ、$V=\{$a, b, ab$\}$、$e$は規則 (a,b)。(H1)(H2) は成り立つ。unigram の族は$q_e$を含まない（列は$1$トークンで必ず終わる、が表せない）。母集団の対数尤度の期待値は$\sum_u\E[\#_u]\log\pi(u)$で、\cref{lem:01-weighted}より最大点は、期待回数の割合$\pi(\mathrm a)=\pi(\mathrm b)=\pi(\mathrm{ab})=1/6$、$\pi(\eos)=1/2$。この$\pi$は列 (a,b) に正の確率を与え、\cref{ex:02-leak}と同じ連立式から$\Lambda=1/19$となる。最適点で残る漏れなので、同じモデルのままデータを増やしても消えない。
+\end{hanrei}
+
+\textbf{トークンの境界の問題。}文字列を途中で切って続きを予測するときは、$\Lambda=0$でも注意が要る。
+
+\begin{rei}\label{ex:02-boundary}
+$q$は ab に$0.7$、ac に$0.3$を置き、$V=\{$a, b, c, ab$\}$、$e$は規則 (a,b)、モデルは$P_{\mathrm{tok}}=q_e$（(ab) が$0.7$、(a,c) が$0.3$）とする。書き出し a の次の文字が b である確率は、文字列では$q(\mathrm{ab}\mid \mathrm a\text{で始まる})=0.7$である。ところが、書き出しを$e(\mathrm a)=(\mathrm a)$にしてから次のトークンを予測すると、
+\[
+P(Z_2=\mathrm b\mid Z_1=\mathrm a)=\frac{P_{\mathrm{tok}}(\mathrm a,\mathrm b)}{P(Z_1=\mathrm a)}=\frac{0}{0.3}=0
+\]
+で、次は必ず c になる。$Z_1=\mathrm a$という条件は、「a で始まる」に「そこでトークンが切れる」を足した条件だからである。文字列の条件付き確率を得るには、$d(z)$が書き出しで始まる列すべて（ここでは (ab) を含む）について和をとる。
+\end{rei}
+
+したがって、トークン列の長さで割った perplexity の比較に注意が要るだけでなく（\cref{prop:01-char}）、同じモデルでも「何の確率か」を決めないと値が定まらない。
+
+\begin{warnbox}[\textbf{誤り}：「トークン化は前処理にすぎないので、モデルの確率には影響しない」]
+\textbf{正しくは}：モデルが確率を与える対象はトークン列で、文字列の確率は全部の分割の和である（\cref{thm:02-dp,prop:01-multi}）。表せる分布も、標準の分割の確率も、途中で切った続きの予測も、語彙と分割の規則で変わる（\cref{ex:02-leak,ex:02-boundary,cex:02-family}）。同じと言えるのは、たとえば\cref{ex:01-tok}のように、$2$つのモデルが同じ文字列の分布を与えることを確かめた場合である。
+\end{warnbox}
+
+\section{埋め込み}\label{sec:02-embed}
+
+トークンは番号の付いた水準（質的変数）で、番号の大小に意味はない。回帰でダミー変数にするのと同じく、$a\in\Vb$を第$a$成分だけが$1$の\emphx{one-hot ベクトル}$\bm e_a\in\R^K$にする。$d_{\mathrm h}\times K$行列$E$を掛けた$E\bm e_a$は$E$の第$a$列である。この列を$a$の\emphx{埋め込み}という。水準ごとに$d_{\mathrm h}$個の母数を持ち、データから推定することにあたる。出力側では、文脈から作った$h\in\R^{d_{\mathrm h}}$と行列$U$の第$a$列$u_a$からロジット$\eta_a=u_a\transp h$を作り、次のトークンの確率を$\mathrm{softmax}(\eta)=\mathrm{softmax}(U\transp h)$とする（多項ロジットモデル。ML2 定義6.1）。
+
+\begin{meidai}[埋め込みの勾配]\label{prop:02-grad}
+$x_1,\dots,x_T\in\Vb$を文脈とする。(H1) 損失が$\ell=F(E\bm e_{x_1},\dots,E\bm e_{x_T})$と書け、$F$は微分可能。(H2) $\ell$は$E$にこれ以外の形で依存しない。$g_i\in\R^{d_{\mathrm h}}$を$F$の第$i$引数の勾配とすると
+\[
+\nabla_E\ell=\sum_{i=1}^Tg_i\,\bm e_{x_i}\transp .
+\]
+とくに文脈に現れないトークンの列は$0$である。\ \Shoumei
+\end{meidai}
+
+\begin{proof}
+$E$を$E+H$にすると、第$i$引数は$H\bm e_{x_i}$だけ動き、その大きさは$\norm H$以下である。(H1) の微分可能性（(K3) の定義）より$\ell$の変化は$\sum_ig_i\transp H\bm e_{x_i}+o(\norm H)$。$g\transp H\bm e=\sum_{j,a}H_{ja}(g\bm e\transp)_{ja}$なので、線形の部分は$\sum_ig_i\bm e_{x_i}\transp$と$H$の内積である。(H2) より、ほかの項はない。
+\end{proof}
+
+(H2) を外すと結論は壊れる。入力と出力で行列を共有して$U=E$とすると（\emphx{重み共有}\cite{press2017}）、正解$y$の損失$-\log\mathrm{softmax}(E\transp h)_y$の出力側の微分は第$a$列が$(p_a-\ind\{a=y\})h$で、$p_a\in(0,1)$（$K\ge2$）だから$h\ne0$なら$0$でない。文脈に現れない$a$では入力側の寄与がなく、これが列の全体なので、\textbf{現れないトークンの列も$0$でなくなる}。$E$に$\ell_2$罰則を付けた場合も、現れないトークンの列のうち$0$でないものには罰則の勾配が残る。また、勾配が$0$の列でも、モーメンタムのある最適化では過去の勾配で動く。
+
+\subsection{座標は決まらない}\label{sec:02-inv}
+
+\begin{teiri}[座標の取り替え]\label{thm:02-linear}
+次を仮定する。(H1) $h=G(WE\bm e_{x_1},\dots,WE\bm e_{x_T})$で、$E$はここにだけ現れ、直後が線形写像$W$。$G$は$E,W$によらない。(H2) ロジットは$U\transp h$で、$U$は$E$と別の母数。このとき任意の正則な$d_{\mathrm h}\times d_{\mathrm h}$行列$A$で、$(E,W)$を$(AE,WA^{-1})$に替えても、すべての文脈で$h$と次のトークンの確率は変わらない。さらに (H3) $G$の最後が線形写像$V_{\mathrm o}$（$h=V_{\mathrm o}h_0$）なら、任意の正則な$B$で$(U,V_{\mathrm o})$を$(B^{-\top}U,BV_{\mathrm o})$に替えても確率は変わらない。\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+$(WA^{-1})(AE)\bm e_x=WE\bm e_x$なので (H1) の$G$の引数が変わらず、$h$も、(H2) より$U\transp h$も変わらない。(H3) では$(B^{-\top}U)\transp(BV_{\mathrm o}h_0)=U\transp B^{-1}BV_{\mathrm o}h_0=U\transp h$。
+\end{proof}
+
+(H1) は落とせない。たとえば$h=WE\bm e_x+\norm{E\bm e_x}\ind$のように$E$が$W$を通らずにも使われると、$W=I$、$A=2I$への取り替えで第$2$項が$2$倍になる。
+
+埋め込みの近さは、\emphx{余弦類似度}$\cos(x,y)=x\transp y/(\norm x\,\norm y)$で測ることが多い。
+
+\begin{rei}[同じ関数で余弦の符号が変わる]\label{ex:02-cos}
+$E$の$2$つの列が$(1,1)\transp$と$(2,-1)\transp$なら、余弦は$1/\sqrt{2\cdot5}=1/\sqrt{10}$である。$A=\mathrm{diag}(1,2)$で列は$(1,2)\transp$と$(2,-2)\transp$になり、内積は$-2$、余弦は$-2/\sqrt{5\cdot8}=-1/\sqrt{10}$。\cref{thm:02-linear}より、$W$を$WA^{-1}$にした網は元と同じ関数である。直交行列$A$なら内積もノルムも保たれて余弦は変わらないが、(H1) の形の網は直交でない$A$も許す。
+\end{rei}
+
+出力側にも自由がある。全部の$u_a$に同じベクトル$v$を足すと、全部のロジットに$v\transp h$が足されるだけなので、(K2) より確率は変わらない。$v=tv_0$（$v_0\ne0$）で$t\to\infty$とすると、$(u_a+tv_0)/t\to v_0$だから、どの$2$つの出力の埋め込みの余弦も$1$に近づく。
+
+重み共有$U=E$では、$A$と$B$を別々に選べず、$B=A^{-\top}$に縛られる。それでも、最後が自由な線形写像なら$V_{\mathrm o}$を$A^{-\top}V_{\mathrm o}$にすればよく、どの正則行列も残る。最後に$h=V_{\mathrm o}h_0/\norm{V_{\mathrm o}h_0}$と長さ$1$にそろえる形でも、直交行列$A$は$V_{\mathrm o}$を$AV_{\mathrm o}$にして残る。また、$u_a$への共通の$v$は入力の埋め込みも動かすので、入力側で打ち消せる形（切片など）がなければ自由ではなくなる。
+
+\section{隠れ次元と表せる分布}\label{sec:02-rank}
+
+$n$個の文脈について、次のトークンの確率（どれも正）を列に並べた$K\times n$行列を$P$とする。$\log P$は成分ごとの対数である。
+
+\begin{teiri}[階数の制約]\label{thm:02-rank}
+(H1) ロジットの行列は$Z=U\transp H$（$U$は$d_{\mathrm h}\times K$、$H$は$d_{\mathrm h}\times n$）で、切片はない。$P$の第$j$列は$Z$の第$j$列の softmax。(H2) $H$の各列は自由に選べる。このとき次が成り立つ。\ \Shoumei
+\begin{enumerate}[label=(\alph*),nosep,leftmargin=*]
+\item $\mathrm{rank}\,Z\le d_{\mathrm h}$、$\mathrm{rank}\log P\le d_{\mathrm h}+1$。（(H1) だけでよい）
+\item 正の確率の行列$P$がこの形で表せることと、$\mathrm{rank}(\log P+\ind c\transp)\le d_{\mathrm h}$となる$c\in\R^n$があることは同値。
+\item $d_{\mathrm h}\ge K-1$なら、どんな$P$も表せる。
+\item $d_{\mathrm h}\le K-2$なら、$n=K$で表せない$P$がある。
+\end{enumerate}
+\end{teiri}
+
+\begin{proof}
+(a) $Z$は$d_{\mathrm h}$列の行列と$d_{\mathrm h}$行の行列の積である。softmax の定義から$\log P_{aj}=Z_{aj}-c_j$、$c_j=\log\sum_be^{Z_{bj}}$、すなわち$\log P=Z-\ind c\transp$で、階数$1$の行列を引くので階数は高々$1$増える。(b) 表せれば、(a) の$c$で$\log P+\ind c\transp=Z$。逆に、$Z=\log P+\ind c\transp$の階数が$d_{\mathrm h}$以下なら、(K3) の特異値分解と (H2) で$Z=U\transp H$と書ける。$Z$の第$j$列は$\log p_j$に定数を足したものなので、(K2) より softmax は$p_j$。(c) $c_j=-\log P_{1j}$とすると$Z$の第$1$行が$0$で、階数は$K-1$以下。(b) を使う。(d) $J$を全成分$1$の$K\times K$行列とし、$P=(J+I)/(K+1)$とする（各列の和は$1$）。$\log P=\log\frac1{K+1}J+(\log2)I$の固有値は、$\ind$に直交する方向で$\log2$（$K-1$重）、$\ind$の方向で$\log2-K\log(K+1)\ne0$。よって階数は$K\ge d_{\mathrm h}+2$で、(a) に反する。
+\end{proof}
+
+$K-1>d_{\mathrm h}$は、語彙が隠れ次元より大きいという、ありふれた状況である。たとえば$d_{\mathrm h}=1$、$K=3$で、文脈$j$の次が記号$j$である確率が$1/2$、ほかが$1/4$ずつ、という$3$つの分布は同時には表せない。(H1) の「切片はない」を外してロジットを$U\transp H+b\ind\transp$にすると、(a) の上界は$d_{\mathrm h}+2$に増える。実際$d_{\mathrm h}=1$、$U=H=(0,1,2)$（$1\times3$）、$b=(0,1,0)\transp$では$\mathrm{rank}\log P=3$になる（\texttt{verify/check\_ch02.py}）。
+
+\section{共起から作る埋め込み}\label{sec:02-cooc}
+
+埋め込みは、言語モデル全体を学習しなくても作れる。単語$a$と、その近くに現れた単語$c$（文脈語）の組を集める。観測した組（正例）$1$つにつき、$c$を別の分布$Q$から選び直した組（\emphx{負例}）を$k$個の比で作り、組がどちらかをロジスティック回帰で見分ける\cite{mikolov2013}。組$(a,c)$のスコアを$s_{ac}$とする。
+
+\textbf{確率モデル}は、組$(a,c)$が与えられたとき、正例の標識$Y=1$の確率が$\sigma(s)=1/(1+e^{-s})$（$s=s_{ac}$）、各観測は条件つきで独立、である。組$(a,c)$の正例が$n_1$個、負例が$n_0$個なら、\textbf{尤度}は$\sigma(s)^{n_1}\sigma(-s)^{n_0}$、\textbf{対数尤度}は$n_1\log\sigma(s)+n_0\log\sigma(-s)$で、これは ML1 命題4.2 のロジスティック損失の和の符号を変えたものである。観測数を増やすと、正例$1$つあたりの平均は次の$J$になる。$P(a,c)$を正例の分布、$P_{\mathrm w}(a)$を単語の周辺分布として、
+\[
+J(s)=\sum_{a,c}\bigl\{P(a,c)\log\sigma(s_{ac})+k\,P_{\mathrm w}(a)Q(c)\log\sigma(-s_{ac})\bigr\}.
+\]
+（和であり、罰則はない。）
+
+\begin{teiri}[スコアを自由に動かすときの最適値]\label{thm:02-pmi}
+(H1) $a,c$は有限集合を動き、$P_{\mathrm w}(a)>0$、$Q(c)>0$、$k>0$。(H2) すべての組で$P(a,c)>0$。(H3) $s_{ac}$は組ごとに自由な実数。このとき$J$はただ$1$つの最大点
+\[
+s^*_{ac}=\log\frac{P(a,c)}{P_{\mathrm w}(a)Q(c)}-\log k
+\]
+をもつ。$Q$が文脈語の周辺分布$P_{\mathrm c}$なら、右辺は\emphx{自己相互情報量}$\mathrm{PMI}(a,c)=\log\{P(a,c)/(P_{\mathrm w}(a)P_{\mathrm c}(c))\}$から$\log k$を引いた値である。(H2) を外して$P(a,c)=0$の組があると、有限の最大点はない。\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+(H3) より組ごとに別々に$f(s)=\alpha\log\sigma(s)+\gamma\log\sigma(-s)$（$\alpha=P(a,c)$、$\gamma=kP_{\mathrm w}(a)Q(c)>0$）を最大にすればよい（$\gamma>0$は (H1)）。$\sigma'=\sigma(1-\sigma)$、$\sigma(-s)=1-\sigma(s)$より$f'(s)=\alpha-(\alpha+\gamma)\sigma(s)$、$f''(s)=-(\alpha+\gamma)\sigma(1-\sigma)<0$。$\alpha>0$（(H2)）なら$f'=0$はただ$1$つの解$\sigma(s)=\alpha/(\alpha+\gamma)$、すなわち$s=\log(\alpha/\gamma)$をもち、狭義凹なのでこれが最大点。$\alpha=0$なら$f'=-\gamma\sigma<0$で$f$は狭義単調減少し、上限$0$は$s\to-\infty$の極限でしか近づけない。
+\end{proof}
+
+回数でいえば、正例が$0$回で負例が$1$回以上の組のスコアは$-\infty$へ向かう。この形は、レヴィとゴールドバーグが示した「負例を使う skip-gram は、ずらした PMI の行列を分解している」という結果である\cite{levy2014}（そこでは$Q$を周辺分布の$3/4$乗に比例させた場合にも触れている。その場合は$s^*$の式の$Q$がその分布になる）。
+
+これは$s_{ac}$に何の制限もないときの話である。実際には$s_{ac}=u_a\transp v_c$（$u_a,v_c\in\R^{d_{\mathrm h}}$）と低い次元に制限する。行列$(s^*_{ac})$の階数が$d_{\mathrm h}$以下なら$s^*$は表せる。階数が大きければ最適値には届かず、得られるのは近似で、しかも$J$の曲がり方が組ごとに違う重みつきの近似である。PMI の行列を特異値分解で打ち切ったもの（M1 定理9.7）と一致するとは言えない。
+
+\section{余弦類似度とトークン化について言えないこと}\label{sec:02-limits}
+
+埋め込みの内積や余弦類似度は、学習の目的（\cref{thm:02-pmi}なら$Q$と$k$に依存する）と、座標の取り方（\cref{ex:02-cos}）で決まる値である。\textbf{確率ではなく、意味の近さの絶対的な尺度でもない}。別々に学習した埋め込みを、座標を合わせずに成分ごとに比べることにも意味がない。使うなら、目的と学習の手順を固定し、その使い道（検索なら正解を上位に出せるか）で評価する。
+
+トークン化の良し悪しも、トークン数だけでは決まらない。数が少なくても語彙が大きければ母数が増え、\cref{ex:02-boundary}のような境界の問題も変わる。\cref{cex:02-greedy}で総数が最小の分割が、予測に最もよい分割だという保証もない。
+
+\section{数値実験}\label{sec:02-exp}
+
+$8$語（ame、kasa、sora など）を語の$1$次マルコフ連鎖でつないだ、空白のない人工の文を作る。訓練$4000$文で BPE の規則を学び、$m=0,2,5,10,20$回併合した分割の上に、次数$1$の表を加算平滑化（$\alpha=0.1$）で当てはめ、別の$4000$文で評価する。文字あたりは、終端記号も$1$文字と数える。合格の基準は実行前に \texttt{verify/sim\_ch02.py} に書いた（全部の分割の和は標準の分割の確率以上で$m=0$では一致する、$8$文字以下の評価文で漸化式と総当たりが一致する。予想として、$m=20$は$m=0$よりトークンあたりで悪く、文字あたりで良い）。表の形のモデルでは、和は直前のトークンを状態にした前向きの漸化式で計算する。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\footnotesize
+\captionof{table}{評価文の perplexity（乱数の種$101$。括弧は標準誤差。結果の全体と版は \texttt{verify/sim\_ch02\_output.txt}）}\label{tab:02-exp}
+\begin{tabular}{ccccc}
+\toprule
+$m$ & $K$ & トークンあたり（標準の分割） & 文字あたり（標準の分割） & 和との差（$1$文字あたりの対数） \\
+\midrule
+0 & 14 & 2.7504 (0.0045) & 2.7504 (0.0045) & $0$ \\
+2 & 16 & 2.5894 (0.0056) & 2.3604 (0.0063) & 約$4\times10^{-12}$ \\
+5 & 19 & 2.3800 (0.0058) & 1.9309 (0.0055) & 約$8\times10^{-7}$ \\
+10 & 24 & 2.3138 (0.0081) & 1.6128 (0.0036) & 約$4\times10^{-6}$ \\
+20 & 34 & 3.6892 (0.0133) & 1.5095 (0.0028) & 約$7\times10^{-6}$ \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+$3$つの種のすべてで基準をみたし、予想どおりになった。トークンあたりでは$m=10$が最小で$m=20$が最大なのに、文字あたりでは$m$を増やすほど小さくなり、\textbf{順位が入れ替わる}（\cref{fig:02-exp}）。$m=20$と$m=0$の平均負対数尤度の差は、同じ評価文の対応のある差で、標準誤差の$80$倍以上だった。和と標準の分割の差は正だが小さい。理由は確かめていないが、直前のトークンを見る表は、併合でまとまるはずの組がそのまま並ばないことをデータから学べるためと考えられる。\cref{ex:02-leak}の unigram の漏れが大きいこととは、モデルが違う。これは$1$つの人工の文法の実験で、定理の根拠ではない。
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=135mm]{第1版/figs/ch02_exp.pdf}
+\caption{併合回数$m$と評価文の perplexity（$3$反復の平均）。左はトークンあたり、右は文字あたり（右の$2$本は重なって見える）。}\label{fig:02-exp}
+\end{figure}
+
+\begin{summarybox}
+\begin{itemize}[leftmargin=*,nosep]
+\item $1$文字を全部含む語彙なら必ず分割できる。長いトークンを足すと、復元$d$は単射でなくなる（\cref{prop:02-frame}）。
+\item BPE は必ず止まり、可逆である。総数は置き換えた箇所の数だけ減る（\cref{prop:02-merge,thm:02-bpe}）。総数を最小にするとは限らない（\cref{cex:02-greedy}）。
+\item unigram モデルの文字列の確率と最良の分割は$O(CL)$で求まる（\cref{thm:02-dp}）。EM は尤度を減らさないが、最大点に着くとは限らない（\cref{thm:02-em}）。
+\item 文字列の確率は全部の分割の和。$q_e$を含むモデルの母集団の最適点では漏れがない（$\mathcal A\subset V$、$H(q)<\infty$、\cref{thm:02-noleak}）。含まなければ残りうる。
+\item 埋め込みの座標は、直後の線形写像で打ち消せる形なら決まらない（\cref{thm:02-linear}）。切片のないロジット$U\transp H$の対数確率の行列の階数は$d_{\mathrm h}+1$以下（\cref{thm:02-rank}）。
+\item 制限のないスコアの最適値は$\mathrm{PMI}-\log k$（$Q=P_{\mathrm c}$、全部の組の確率が正のとき。\cref{thm:02-pmi}）。
+\end{itemize}
+\textbf{最初の問いの答え}：語彙を決めて文字列を切り、各トークンを番号にして、埋め込みの列ベクトルに置き換える。切り方を変えると、トークン列に確率を与えるモデルが表す文字列の分布も、その計算の仕方も変わりうる。
+\end{summarybox}
+
+\noindent{\footnotesize\textbf{訳語}\quad トークン（token）、復元（detokenization）、バイト対符号化（byte pair encoding）、併合（merge）、前向きの漸化式（forward algorithm）、ビタビのアルゴリズム（Viterbi algorithm）、埋め込み（embedding）、重み共有（weight tying）、負例（negative sample）、自己相互情報量（pointwise mutual information）。\par}
+
+\begin{linkbox}
+\textbf{前の章から}：\cref{prop:01-multi}で予告した「標準の分割は下界」の中身が\cref{sec:02-leak}である。\textbf{ほかの冊}：EM の一般の形は ML2 第7章、ロジスティック回帰は ML1 第4章。\textbf{次の章へ}：埋め込みの列を受け取り$h$を作る$G$の中身（Transformer の数式）は\cref{ch:03}、この目的関数で大量の文章から母数を学ぶ事前学習は第4章（予定）で扱う。
+\end{linkbox}
+
+\section{演習}\label{sec:02-ex}
+
+共通の定義：$\mathcal A$は文字の集合、語彙$V$は空でない文字列の有限集合、$d$はトークン列の連結、$\Vb=V\cup\{\eos\}$。unigram モデルは、$\Vb$の上の分布$\pi$から$\eos$が出るまで独立にトークンを出すもので、列$z$の確率を$P_{\mathrm{tok}}(z)=\pi(\eos)\prod\pi(z_j)$と書き、文字列$w$の確率$P(w)$は$d(z)=w$となる列$z$の$P_{\mathrm{tok}}(z)$の和。BPE は、隣り合う組の数（重なりも数え、語の回数で重みづける）が最大の組を、左から順に重ならないように$1$トークンへまとめることを繰り返し、新しい文字列には文字に分けてから同じ組を順に当てはめる。対数は自然対数。
+
+\begin{enshu}\label{enshu:02-A1}\Nan{A}（目安10分。道具：\cref{def:02-bpe,prop:02-merge}）\quad
+語 xyz が$4$回、xy が$3$回、yz が$5$回のコーパスがある。
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item BPE の併合を$2$回行い、各回の組と、トークンの総数を求めよ。
+\item 得た規則を、文字列 xyzxy と xxyz に当てはめよ。
+\item $2$回の併合の選び方すべての中で、(1) の総数は最小か。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:02-A2}\Nan{A}（目安10分。道具：\cref{prop:02-count,thm:02-dp}）\quad
+$V=\{$a, b, ab, ba$\}$、$\pi(\mathrm a)=0.3$、$\pi(\mathrm b)=0.2$、$\pi(\mathrm{ab})=0.2$、$\pi(\mathrm{ba})=0.1$、$\pi(\eos)=0.2$の unigram モデルで、$w=\mathrm{abab}$を考える。
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item $w$の分割の個数を漸化式で求めよ。
+\item $P(w)$を前向きの漸化式で求め、分割を全部書き出す方法でも確かめよ。
+\item 確率が最大の分割と、その確率を求めよ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:02-A3}\Nan{A}（目安10分。道具：\cref{thm:02-linear}）\quad
+$\Vb$の$3$記号の入力の埋め込み（$2\times3$行列$E$の列）が$(1,1)\transp$、$(1,-1)\transp$、$(0,1)\transp$、直前の記号$x$の one-hot ベクトル（第$x$成分だけが$1$）$\bm e_x\in\R^3$から$h=WE\bm e_x$を作り、$W=I$、出力の行列$U$の列が$(1,0)\transp$、$(0,1)\transp$、$(0,0)\transp$で、次の記号の確率は$\mathrm{softmax}(U\transp h)$とする。$\cos(x,y)=x\transp y/(\norm x\norm y)$。
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item 直前が第$1$の記号のときのロジットを求めよ。
+\item $A=\mathrm{diag}(2,1)$として$E'=AE$、$W'=WA^{-1}$とする。ロジットが変わらないことを確かめ、第$1$と第$2$の記号の埋め込みの余弦類似度を前後で求めよ。
+\item $U$のすべての列に$(5,5)\transp$を足すと、次の記号の確率はどうなるか。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:02-B1}\Nan{B}（目安25分。道具：\cref{lem:01-weighted}、\cref{sec:02-leak}）\quad
+文字列の分布$q$は ab に$1/2$、a と b に各$1/4$。$V=\{$a, b, ab$\}$とし、符号化$e$は組 (a,b) を併合する BPE とする。$e(W)$（$W\sim q$）を観測とする unigram モデルを考える。
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item $\E_q\log P_{\mathrm{tok}}(e(W))$を最大にする$\pi$を求めよ。
+\item そのモデルでの文字列 ab の確率と、$e(\mathrm{ab})$の確率を求めよ。
+\item $z\ne e(d(z))$となるトークン列に置かれる確率の合計を求めよ。
+\item このモデルで、書き出しが a のとき次の文字が b である確率を、(i) トークン列$e(\mathrm a)$の次のトークンとして求めた値と、(ii) 文字列が a で始まる条件のもとで ab で始まる確率、の$2$通りで求めよ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:02-B2}\Nan{B}（目安25分。道具：\cref{thm:02-rank}）\quad
+$3$記号の次の分布を、$\mathrm{softmax}(U\transp h_j)$（$U$は$d_{\mathrm h}\times3$、文脈$j$ごとの$h_j\in\R^{d_{\mathrm h}}$は自由、切片なし）で表したい。$d_{\mathrm h}=1$とする。
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item $3$つの分布$(1/2,1/4,1/4)$、$(1/4,1/2,1/4)$、$(1/4,1/4,1/2)$は同時に表せるか。
+\item はじめの$2$つだけならどうか。
+\item $(1/2,1/4,1/4)$と$(2/3,1/6,1/6)$を同時に表す$U$と$h_1,h_2$を$1$組求めよ。
+\item (1) の$3$つを表すのに必要な最小の$d_{\mathrm h}$を求めよ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:02-C1}\Nan{C}（目安50分。道具：\cref{thm:02-pmi}、M1 第9章）\quad
+有限集合の組$(a,c)$について、正例の分布$P(a,c)$、その周辺分布$P_{\mathrm w}(a)$、正の分布$Q(c)$、$k>0$がある。組が与えられたとき正例である確率を$\sigma(s_{ac})=1/(1+e^{-s_{ac}})$とし、正例$1$つあたりの期待対数尤度$J(s)=\sum\{P(a,c)\log\sigma(s_{ac})+kP_{\mathrm w}(a)Q(c)\log\sigma(-s_{ac})\}$を考える。
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item 組$(a,c)$の正例$n_1$個、負例$n_0$個の尤度と対数尤度を書け。また、$P_{\mathrm w}(a)>0$、すべての$P(a,c)>0$のとき、$s_{ac}$が自由なら$J$の最大点がただ$1$つであることを示し、求めよ。
+\item $a,c\in\{1,2\}$、$P(1,1)=P(2,2)=2/5$、$P(1,2)=P(2,1)=1/10$、$Q$は$c$の周辺分布、$k=1$のとき、最大点の行列$S^*=(s^*_{ac})$を求めよ。
+\item (2) で$s_{ac}=u_av_c$（$u_a,v_c\in\R$）と制限すると、$J$の制限のない最大値に届かないことを示し、届くのに必要な$s_{ac}=u_a\transp v_c$の次元の最小値を答えよ。
+\item $P(a,c)=P_{\mathrm w}(a)Q(c)$のとき、$k$の値によって必要な次元はどうなるか。
+\item ある組で$P(a,c)=0$のとき、最大点はどうなるか。
+\end{enumerate}
+\end{enshu}
+
+% ===== ch02_ans.tex =====
+\clearpage
+\section{演習の解答}\label{sec:02-ans}\normalsize
+
+\begin{kaitou}{enshu:02-A1}
+(1) 初めの総数は$3\cdot4+2\cdot3+2\cdot5=28$。$n(\mathrm x,\mathrm y)=4+3=7$、$n(\mathrm y,\mathrm z)=4+5=9$なので (y,z) を併合する。xyz は x／yz になり、総数は$28-9=19$。次は (x,yz) が$4$、(x,y) が$3$なので (x,yz) を併合し、総数は$15$。
+
+(2) xyzxy：(y,z) で x／yz／x／y、(x,yz) で xyz／x／y。xxyz：x／x／yz、次に x／xyz。
+
+(3) $1$回目の組は (x,y)（$7$減る）か (y,z)（$9$減る）。(x,y) の後は$21$で、組は (xy,z) が$4$、(y,z) が$5$なので、$2$回目で最小は$16$。(y,z) の後は$19$で、(x,yz) なら$15$、(x,y) なら$16$。よって$15$が最小で、このコーパスでは BPE の選び方が最小になる（\cref{cex:02-greedy}のとおり、いつもではない）。
+\end{kaitou}
+
+\begin{kaitou}{enshu:02-A2}
+(1) $N_0=1$。位置$1$の末尾のトークンは a：$N_1=1$。位置$2$は b と ab：$N_2=N_1+N_0=2$。位置$3$は a と ba：$N_3=N_2+N_1=3$。位置$4$は b と ab：$N_4=N_3+N_2=5$。
+
+(2) $\alpha_1=0.3$、$\alpha_2=0.3\cdot0.2+1\cdot0.2=0.26$、$\alpha_3=0.26\cdot0.3+0.3\cdot0.1=0.108$、$\alpha_4=0.108\cdot0.2+0.26\cdot0.2=0.0736$。$P(w)=0.2\times0.0736=0.01472$。書き出すと、a/b/a/b $0.0036$、ab/a/b $0.012$、a/ba/b $0.006$、a/b/ab $0.012$、ab/ab $0.04$で、和は$0.0736$。$\eos$の$0.2$を掛けて一致する。
+
+(3) $\delta_1=0.3$、$\delta_2=\max(0.06,0.2)=0.2$、$\delta_3=\max(0.2\cdot0.3,0.3\cdot0.1)=0.06$、$\delta_4=\max(0.06\cdot0.2,0.2\cdot0.2)=0.04$。最後の最大は ab を使い、位置$2$の最大も ab なので、分割は ab/ab、確率は$0.2\times0.04=0.008$。
+\end{kaitou}
+
+\begin{kaitou}{enshu:02-A3}
+(1) $h=(1,1)\transp$、$U\transp h=(1,1,0)\transp$。
+
+(2) $W'E'\bm e_x=WA^{-1}AE\bm e_x=WE\bm e_x$なので$h$もロジットも同じ。第$1$、第$2$の列は前が$(1,1),(1,-1)$で余弦$0$。後は$(2,1),(2,-1)$で、内積$3$、ノルムはどちらも$\sqrt5$、余弦$3/5$。
+
+(3) どの記号のロジットにも$(5,5)h$という同じ値が足されるので、softmax は変わらない。
+\end{kaitou}
+
+\begin{kaitou}{enshu:02-B1}
+(1) $e(\mathrm{ab})=(\mathrm{ab})$、$e(\mathrm a)=(\mathrm a)$、$e(\mathrm b)=(\mathrm b)$。期待回数は ab $1/2$、a $1/4$、b $1/4$、$\eos$ $1$。目的は$\sum_u\E[\#_u]\log\pi(u)$なので、\cref{lem:01-weighted}より最大点は割合$\pi(\mathrm{ab})=1/4$、$\pi(\mathrm a)=\pi(\mathrm b)=1/8$、$\pi(\eos)=1/2$（ただ$1$つ）。
+
+(2) $e(\mathrm{ab})$の確率は$\frac14\cdot\frac12=\frac18$。列 (a,b) が$\frac18\cdot\frac18\cdot\frac12=\frac1{128}$なので$P(\mathrm{ab})=\frac{17}{128}$。
+
+(3) 標準でないのは a の直後に b がある列。直前が a でないとき、a のときに残りが標準である確率を$s_0,s_1$とすると
+\[
+s_0=\tfrac12+\tfrac18s_1+\tfrac38s_0,\qquad s_1=\tfrac12+\tfrac18s_1+\tfrac14s_0 .
+\]
+第$2$式から$s_1=(4+2s_0)/7$。第$1$式に入れて$56$倍すると$35s_0=28+4+2s_0$、$s_0=32/33$。合計は$1-s_0=1/33$。
+
+(4) (i) トークン (a) の次が b で始まるトークンは b だけで、確率$\pi(\mathrm b)=1/8$。(ii) a で始まるのは最初のトークンが a か ab のときで$\frac18+\frac14=\frac38$。ab で始まるのは、最初が ab、または a の次が b のときで$\frac14+\frac18\cdot\frac18=\frac{17}{64}$。比は$17/24$。(i) は「最初のトークンが a で切れる」という条件を足しているので、値が大きく違う。
+\end{kaitou}
+
+\begin{kaitou}{enshu:02-B2}
+(1) 表せない。$\log P=(\log\frac14)J+(\log2)I$（$J$は全成分$1$）の固有値は$\log2$（$2$重）と$\log2-3\log4=-\log32$で、どれも$0$でないので階数$3$。\cref{thm:02-rank}(a) の上界は$d_{\mathrm h}+1=2$。
+
+(2) 表せない。\cref{thm:02-rank}(b) より、$\log P+\ind c\transp$の$2$列が$1$次従属になる$c$があるかを調べる。$x=c_1-\log4$、$y=c_2-\log4$、$g=\log2$とすると$2$列は$(x+g,x,x)\transp$と$(y,y+g,y)\transp$。どちらも$0$ベクトルになれないので、従属なら$(y,y+g,y)=t(x+g,x,x)$、$t\ne0$。第$1$、第$3$成分から$t(x+g)=tx$となり$g=0$で矛盾する。
+
+(3) $1$つ目は$\log$の差が$(\log2,0,0)$、$2$つ目は$(\log4,0,0)$。$U=(1,0,0)$（$1\times3$）、$h_1=\log2$、$h_2=\log4$とすると、$\mathrm{softmax}$はそれぞれ$(2,1,1)/4$、$(4,1,1)/6$になる。
+
+(4) $d_{\mathrm h}\ge K-1=2$なら\cref{thm:02-rank}(c) で表せ、$1$では (1) で表せない。最小は$2$。
+\end{kaitou}
+
+\begin{kaitou}{enshu:02-C1}
+(1) 組を固定し$s=s_{ac}$。各観測はベルヌーイ試行で、尤度$\sigma(s)^{n_1}\{1-\sigma(s)\}^{n_0}$、対数尤度$n_1\log\sigma(s)+n_0\log\sigma(-s)$。$J$は組ごとの項$f(s)=\alpha\log\sigma(s)+\gamma\log\sigma(-s)$（$\alpha=P(a,c)>0$、$\gamma=kP_{\mathrm w}(a)Q(c)>0$）の和で、$f'=\alpha-(\alpha+\gamma)\sigma$、$f''=-(\alpha+\gamma)\sigma(1-\sigma)<0$。$f'=0$の解$s=\log(\alpha/\gamma)$が$f$のただ$1$つの最大点で、各組が自由だから$J$の最大点も$s^*_{ac}=\log\{P(a,c)/(P_{\mathrm w}(a)Q(c))\}-\log k$ただ$1$つ。
+
+(2) 周辺分布はどちらも$1/2$で、$P_{\mathrm w}Q=1/4$。$s^*_{11}=s^*_{22}=\log(8/5)$、$s^*_{12}=s^*_{21}=\log(2/5)$。
+
+(3) $g=\log(8/5)>0$、$f=\log(2/5)<0$とする。$s_{ac}=u_av_c$の行列は階数$1$以下で行列式$0$だが、$\det S^*=g^2-f^2=(g-f)(g+f)\ne0$（$g>0>f$、$g+f=\log(16/25)<0$）。最大点はただ$1$つなので、階数$1$以下の$s$では$J(s)<J(s^*)$。さらに上限にも届かない：$J$は各$s_{ac}\to\pm\infty$で$-\infty$になるので、値が大きい範囲は有界閉で、階数$1$以下の行列の集合は閉じている。よって制限つきの最大値がある点で達成され、それは$J(s^*)$より小さい。$S^*$の階数は$2$なので、必要な次元の最小値は$2$。
+
+(4) $s^*_{ac}=-\log k$で全成分が同じ。$k=1$なら$0$行列で次元$0$でもよい（スコアがすべて$0$）。$k\ne1$なら階数$1$なので次元$1$が要り、$u_a=1$、$v_c=-\log k$で足りる。
+
+(5) その組の項は$\gamma\log\sigma(-s)$（$\gamma>0$）で、$s$を減らすほど大きくなり、上限$0$に届かない。自由なスコアでは最大点はない（ほかの組の最適値は同じ）。
+
+\textbf{採点基準}（10点）：設定と尤度$2$、(1) の凹性と一意性$2$、(2) の値$1$、(3) 階数と「届かない」の理由$3$、(4)(5) 各$1$。
+\end{kaitou}
+
+% ===== ch03.tex =====
+\chapter{Transformer の数式}\label{ch:03}
+
+\begin{goalbox}
+\begin{enumerate}[nosep,leftmargin=*]
+\item 層を積んだ Transformer を、行列の型を付けて式で書き、次の語の確率の表になることを示せる。
+\item 内積を$\sqrt{d_k}$で割る理由を、分散の計算と softmax のヤコビ行列の大きさから説明し、その仮定が何かを言える。
+\item 正規化の不変性、残差結合と正規化の位置、回転を使う位置符号（positional encoding）の性質を証明できる。
+\item 母数と掛け算の回数を数え、過去の鍵と値を保存してよい理由を示せる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad 第1章（次の語の表、\cref{def:01-model,thm:01-table,thm:01-floor}）、第2章（埋め込み）。ML2 第3章（初期化、スケール不変性）・第6章（softmax、自己注意、位置符号、因果性）。PR2 第3章（条件付き期待値）。
+
+\noindent\textbf{最初の問い}\quad 同じ材料（行列の掛け算と softmax）なのに、内積を$\sqrt{d_k}$で割らないと、始めから学習が進まないことがある。割る数はどこから来るのか。次の語を$1$つ出すたびに、文の最初から全部計算し直さなければならないのか。
+
+まず現象を見る。問い合わせのベクトル$q$と$8$個の鍵$k_j$（どれも成分は乱数、長さ$d_k$）の内積を softmax に通すと、$d_k$を大きくするにつれて、割らない場合の重みは$1$つの鍵に集まる（\cref{fig:03-conc}の下の段）。
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[font=\scriptsize]
+\pgfplotsset{every axis/.style={width=58mm,height=30mm,ymin=0,ymax=1.05,xmin=0.4,xmax=8.6,ybar,bar width=4pt,xtick={1,...,8},ytick={0,0.5,1}}}
+\begin{axis}[name=a,title={$d_k=4$},ylabel={割る}]
+\addplot[fill=bkblue!60] coordinates {(1,.0999)(2,.0716)(3,.1546)(4,.1017)(5,.0885)(6,.1661)(7,.1281)(8,.1895)};
+\end{axis}
+\begin{axis}[name=b,at={(a.right of south east)},anchor=left of south west,title={$d_k=64$}]
+\addplot[fill=bkblue!60] coordinates {(1,.0586)(2,.1816)(3,.2436)(4,.0224)(5,.1478)(6,.0843)(7,.1241)(8,.1378)};
+\end{axis}
+\begin{axis}[name=c,at={(b.right of south east)},anchor=left of south west,title={$d_k=1024$}]
+\addplot[fill=bkblue!60] coordinates {(1,.1618)(2,.0870)(3,.0999)(4,.0260)(5,.3926)(6,.0821)(7,.0713)(8,.0793)};
+\end{axis}
+\begin{axis}[name=d,at={(a.below south west)},anchor=north west,ylabel={割らない}]
+\addplot[fill=bkred!60] coordinates {(1,.0729)(2,.0374)(3,.1744)(4,.0754)(5,.0571)(6,.2013)(7,.1197)(8,.2618)};
+\end{axis}
+\begin{axis}[at={(b.below south west)},anchor=north west]
+\addplot[fill=bkred!60] coordinates {(1,0)(2,.0844)(3,.8859)(4,0)(5,.0162)(6,.0002)(7,.0040)(8,.0093)};
+\end{axis}
+\begin{axis}[at={(c.below south west)},anchor=north west]
+\addplot[fill=bkred!60] coordinates {(1,0)(2,0)(3,0)(4,0)(5,1)(6,0)(7,0)(8,0)};
+\end{axis}
+\end{tikzpicture}
+\caption{$8$個の鍵への重み。上は$q\transp k_j/\sqrt{d_k}$、下は$q\transp k_j$を softmax に通した値。独立な標準正規乱数の$1$組（長さ$1024$の先頭$d_k$成分を使う。小数第$4$位に丸めた）。}\label{fig:03-conc}
+\end{figure}
+
+\begin{center}\begin{minipage}{\linewidth}\centering\footnotesize
+\captionof{table}{この章で扱う主張の区分}\label{tab:03-status}
+\begin{tabular}{L{66mm}L{44mm}L{36mm}}
+\toprule
+証明すること & 数値で確かめるだけのこと & 扱わないこと \\
+\midrule
+網が次の語の表を定めること、内積の分散、softmax のヤコビ行列の上下界、正規化の不変性、残差の枝の分散、回転の性質、母数と掛け算の回数、鍵と値の保存の正しさ & $d_k$を変えたときの重みの最大値の平均、逆伝播の式の実装 & 学習した大きな網の性能、復号の方法（第6章、予定） \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\begin{center}\begin{minipage}{\linewidth}\centering\footnotesize\renewcommand{\arraystretch}{1.05}
+\captionof{table}{この章の記号}\label{tab:03-symbols}
+\begin{tabular}{L{38mm}L{112mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$T$、$t,j$、$w_{1:T}$ & 入力の長さ、位置（$1$から）、入力の記号の列（$w_1=\bos$、$w_t=x_{t-1}$） \\
+$d$、$h$、$d_k=d/h$、$L$ & 幅（第2章の$d_{\mathrm h}$）、頭の数（$h$は第2章の隠れベクトルとは別）、$1$つの頭の幅、層の数（第2章のトークンの最大文字数とは別） \\
+$x_{<t}$、$x_t$ & 言語の記号（上付きの添字がある$x_t^{(l)}$は行のベクトル） \\
+$X^{(l)}$、$Y$、$Z$ & 第$l$層の出力、正規化した行列、最後の正規化の出力（どれも$T\times d$。第$t$行を縦ベクトルにして$x_t^{(l)},y_t,z_t$と書く） \\
+$\bm Q,\bm K,\bm V$、$q_t,k_j,v_j$ & 問い合わせ・鍵・値の行列（太字。語彙の$V$、記号の個数$K=\abs{\Vb}$とは別）とその行 \\
+$E,U$ & 入力側・出力側の埋め込み行列（$d\times K$。$E$は行列、$\E$は期待値） \\
+$S_t$、$A=(a_{tj})$、$s_{tj}$ & $\{1,\dots,t\}$、重み、スコア \\
+$C=I-\ind\ind\transp/d$ & 中心化の行列（第2章の文字数$C$とは別） \\
+$\gamma,\beta,\varepsilon$、$N$ & 正規化の母数と小さい定数、正規化の写像（第1章の文書数とは別） \\
+$J(p)=\mathrm{diag}(p)-pp\transp$、$\norm\cdot$ & softmax のヤコビ行列。ノルムはベクトルがユークリッド、行列が作用素ノルム \\
+$R_m$、$\theta_j$ & 位置$m$の回転行列、回転の角の刻み（第1章の$R_t$、母数$\theta$とは別） \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+ML2 第6章とは、文字と埋め込みの向きが次のように違う。
+
+\begin{center}\small
+\begin{tabular}{lll}
+\toprule
+事柄 & ML2 第6章 & この章 \\
+\midrule
+系列の長さ、頭の数 & $n$、$H$ & $T$、$h$ \\
+トークンの並べ方 & 行（$X\in\R^{n\times d}$） & 行（同じ）。第2章の埋め込み$E\bm e_a$は列なので転置して並べる \\
+値の幅、出力の行列 & $d_v$、$W_O$ & $d_v=d_k$、$W_O\in\R^{d\times d}$ \\
+因果マスク & スコアを$-\infty$にする & 和をとる位置の集合を$S_t$にする（同じ重みになる） \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent\textbf{証明なしに使う事実}\quad
+\begin{enumerate}[label=(K\arabic*),leftmargin=*,nosep]
+\item （ML2 定理6.3）softmax のヤコビ行列は$J(p)$で、対称な半正定値。$c\to\infty$で$\mathrm{softmax}(cg)$は$g$の最大の成分の集合上の一様分布に収束する。
+\item （ML2 定理6.16）固定した行列と因果マスクをもつ自己注意、行ごとの写像、残差結合、それらの合成は因果的である。
+\item （PR2 第3章）条件付き期待値の塔性と、$\mathcal G$-可測な因子の取り出し。独立な確率変数は、一方の値を固定して他方の期待値をとってから平均してよい。
+\end{enumerate}
+
+\section{1層の式}\label{sec:03-layer}
+
+第2章までで、記号を埋め込みのベクトルにする所と、最後のベクトルから確率を作る所ができた。残るのは、過去の記号の列から$1$本のベクトル$z_t$を作る中身である。「雨　が　降っ」の次を当てるには、直前の語だけでなく離れた語も使いたい。しかも、どの語を使うかは文によって違う。そこで、各位置が過去の位置の情報を重み付きで集める操作（自己注意）と、位置ごとに同じ非線形の変換をかける操作（全結合層。統計の言葉では、共通の説明変数変換）を交互に積む。
+
+\begin{teigi}[因果的な自己注意]\label{def:03-attn}
+$Y\in\R^{T\times d}$と、頭$r=1,\dots,h$ごとの行列$W_Q^{(r)},W_K^{(r)},W_V^{(r)}\in\R^{d\times d_k}$に対し、$\bm Q=YW_Q^{(r)}$、$\bm K=YW_K^{(r)}$、$\bm V=YW_V^{(r)}$（どれも$T\times d_k$、添字$r$は省く）とする。$s_{tj}=q_t\transp k_j/\sqrt{d_k}$を$j\in S_t=\{1,\dots,t\}$についてだけ作り、
+\begin{equation}\label{eq:03-weight}
+a_{tj}=\frac{e^{s_{tj}}}{\sum_{l\in S_t}e^{s_{tl}}}\ (j\in S_t),\qquad a_{tj}=0\ (j\notin S_t)
+\end{equation}
+とする。頭$r$の出力は$A\bm V\in\R^{T\times d_k}$、$h$個の出力を横に並べた$T\times d$行列に$W_O\in\R^{d\times d}$を右から掛けたものが$\mathrm{Attn}(Y)\in\R^{T\times d}$である（\emphx{多頭注意}）。
+\end{teigi}
+
+第$t$行の重みは、許される位置の集合$S_t$の上の softmax そのものである。$-\infty$を足すと書く流儀と同じ値になるが、ここでは無限大の計算の約束は要らない。たとえば$d_k=1$、$\bm Q=(1,1,1)\transp$、$\bm K=(0,\log2,\log3)\transp$なら、$A$の$3$つの行は$(1,0,0)$、$(1/3,2/3,0)$、$(1/6,2/6,3/6)$である。
+
+\begin{teigi}[正規化]\label{def:03-norm}
+$x\in\R^d$、$\gamma,\beta\in\R^d$、$\varepsilon\ge0$とする。$\bar x$を成分の平均、$s^2=\norm{x-\bar x\ind}^2/d$、$r^2=\norm x^2/d$とおき、
+\[
+\mathrm{LN}(x)=\gamma\odot\frac{x-\bar x\ind}{\sqrt{s^2+\varepsilon}}+\beta,\qquad
+\mathrm{RMSNorm}(x)=\gamma\odot\frac{x}{\sqrt{r^2+\varepsilon}}
+\]
+（$\odot$は成分ごとの積。$\varepsilon=0$では分母が$0$でない$x$に限る）。行列には行ごとに作用させる。前者を\emphx{層正規化}\cite{ba2016}、後者を\emphx{RMSNorm}\cite{zhang2019}という。
+\end{teigi}
+
+\begin{teigi}[前に正規化を置く Transformer]\label{def:03-net}
+$X^{(0)}$の第$t$行を$(E\bm e_{w_t})\transp$とする（位置の情報の入れ方は\cref{sec:03-rope}）。$l=1,\dots,L$について、層ごとの母数を使い
+\begin{align}
+X'&=X^{(l-1)}+\mathrm{Attn}_l\bigl(\mathrm{LN}_{l,1}(X^{(l-1)})\bigr),\label{eq:03-layer1}\\
+X^{(l)}&=X'+\mathrm{MLP}_l\bigl(\mathrm{LN}_{l,2}(X')\bigr)\label{eq:03-layer2}
+\end{align}
+とする。$\mathrm{MLP}_l$は各行$y$に$W_2\transp\phi(W_1\transp y+b_1)+b_2$（$W_1\in\R^{d\times4d}$、$W_2\in\R^{4d\times d}$、$\phi$は成分ごとの活性化関数）を掛ける（MLP は、この$2$枚の全結合層からなる網の略）。最後に$Z=\mathrm{LN}_{\mathrm f}(X^{(L)})$として、
+\[
+p(a\mid x_{<t})=\mathrm{softmax}(U\transp z_t)_a\qquad(a\in\Vb).
+\]
+\end{teigi}
+
+右辺の$X+F(\mathrm{LN}(X))$の形を\emphx{残差結合}、$F(\mathrm{LN}(X))$の部分を\emphx{残差の枝}という。$\bos$と$V$を合わせた入力の記号は$K$個なので、$E,U$はどちらも$d\times K$である。各演算の型を\cref{tab:03-shape}にまとめ、\cref{fig:03-flow}に$1$層の流れを示す。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\footnotesize
+\captionof{table}{各演算の型、母数の個数（$1$層、$\gamma,\beta$と切片は別の列）、掛け算の回数（因果マスクあり、長さ$T$）}\label{tab:03-shape}
+\begin{tabular}{lllll}
+\toprule
+演算 & 入力 $\to$ 出力 & 行列の母数 & ほかの母数 & 掛け算の回数 \\
+\midrule
+層正規化 $2$個 & $T\times d\to T\times d$ & なし & $4d$ & $O(Td)$ \\
+$\bm Q,\bm K,\bm V$（全部の頭） & $T\times d\to$ 各$T\times d$ & $3d^2$ & なし & $3Td^2$ \\
+スコア（各頭） & $\to$ 下三角の$T(T+1)/2$個 & なし & なし & 合計 $T(T+1)d/2$ \\
+$A\bm V$（各頭） & $\to T\times d_k$ & なし & なし & 合計 $T(T+1)d/2$ \\
+$W_O$ & $T\times d\to T\times d$ & $d^2$ & なし & $Td^2$ \\
+MLP（$W_1$、$W_2$） & $T\times d\to T\times4d\to T\times d$ & $8d^2$ & $5d$ & $8Td^2$ \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[>=Latex,font=\scriptsize,b/.style={draw,rounded corners=1pt,inner sep=3pt,align=center},p/.style={draw,circle,inner sep=0.5pt},x=1mm,y=1mm]
+\node[b] (x) at (0,0) {$X^{(l-1)}$\\$T\times d$};
+\node[b] (n1) at (20,-11) {LN};
+\node[b,fill=bkblue!8] (at) at (43,-11) {多頭注意\\（$h$個の頭、因果）};
+\node[p] (p1) at (62,0) {$+$};
+\node[b] (n2) at (75,-11) {LN};
+\node[b,fill=bkgreen!8] (m) at (97,-11) {MLP\\$d\to4d\to d$};
+\node[p] (p2) at (114,0) {$+$};
+\node[b] (o) at (131,0) {$X^{(l)}$\\$T\times d$};
+\draw[->] (x)--(p1); \draw[->] (p1)--(p2); \draw[->] (p2)--(o);
+\draw[->] (x.east)-|(9,-11)--(n1); \draw[->] (n1)--(at); \draw[->] (at)-|(p1);
+\draw[->] (66,0)|-(n2); \draw[->] (n2)--(m); \draw[->] (m)-|(p2);
+\end{tikzpicture}
+\caption{$1$層の流れ。上の線が恒等写像の道、下が残差の枝（\cref{eq:03-layer1,eq:03-layer2}）。}\label{fig:03-flow}
+\end{figure}
+
+\begin{teiri}[網は次の語の表を定める]\label{thm:03-model}
+次を仮定する。(H1) 母数は固定していて、入力の長さ$T$によらない。(H2) 注意は\cref{eq:03-weight}の因果的な重みを使う（スコアに\cref{sec:03-rope}の回転を使ってもよい）。(H3) 注意のほかの演算は行ごとで、$T$によらない。このとき次が成り立つ。
+\begin{enumerate}[label=(\alph*),nosep,leftmargin=*]
+\item $s\le t\le T$なら、長さ$T$の入力$w_{1:T}$から計算した$X^{(l)}$と$Z$の第$s$行は、長さ$t$の入力$w_{1:t}$から計算した第$s$行に等しい。
+\item $\mathrm{softmax}(U\transp z_t)$は$x_{<t}$だけで決まる$\Vb$上の分布で、\cref{def:01-model}の次の語の表になる。$\eos$を含む履歴の行も$1$つ決めれば、$\Vb^{\N}$の上の分布がただ$1$つ定まる（文の確率はその決め方によらない）。
+\item 文$s$（$n=\abs s+1$）の負の対数確率は$\sum_{t=1}^n\{-\log\mathrm{softmax}(U\transp z_t)_{x_t}\}$で、入力$(\bos,x_1,\dots,x_{n-1})$の順伝播$1$回で全部の項が求まる。
+\item さらに (H4) 最後が\cref{def:03-norm}の$\mathrm{LN}$で$\varepsilon>0$なら、ある$\delta>0$がすべての履歴$h'$で$p(\eos\mid h')\ge\delta$をみたし、$\sum_{s\in V^*}p(s)=1$。
+\end{enumerate}
+\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+(a) 演算を順にたどる帰納法。入力が「第$1$〜$t$行は長さ$t$の計算と同じ」とする（$X^{(0)}$は成り立つ）。行ごとの演算と残差の和は、(H3) より第$s$行が入力の第$s$行だけで決まるので保たれる。注意の第$s$行は$\sum_{j\in S_s}a_{sj}v_j\transp$を並べて$W_O$を掛けたもので、(H1)(H2) より$q_s,k_j,v_j$と位置の番号$s,j$（$j\le s\le t$）だけの式であり、$T$は現れない。よって保たれる。
+(b) (a) で$s=t$とすると$z_t$は$w_{1:t}=(\bos,x_{<t})$の関数である。softmax の値は正で和が$1$だから表になる。$\eos$を含む履歴には任意の分布を決めると\cref{thm:01-table}の仮定がそろう。文の確率（\cref{eq:01-sent}）に現れる履歴は$\eos$を含まない。(a) から、後ろの記号を変えても$z_t$は変わらない（(K2) の因果性）。
+(c) 連鎖の積（\cref{eq:01-sent}）の対数で、(a) より各$t$の$z_t$は長さ$n$の$1$回の計算の第$t$行である。
+(d) $u=(x-\bar x\ind)/\sqrt{s^2+\varepsilon}$は$\norm u\le\sqrt d$だから、$\norm{z_t}\le\max_i\abs{\gamma_i}\sqrt d+\norm\beta=:M_1$。$M=M_1\max_a\norm{U\bm e_a}$とすれば、全部のロジットは$[-M,M]$にあり、$p(\eos\mid h')\ge e^{-M}/(Ke^M)=:\delta$。\cref{thm:01-floor}を使う。
+\end{proof}
+
+(d) は、第1章で心配した「いつまでも終わらない確率」がこの形の網では$0$になることを言う。ただし$\delta$は母数しだいでいくらでも小さくでき、文の長さが現実的であることは保証しない。(H2) を外してマスクをやめると (a) が壊れる：$\bm Q=\bm K=0$なら重みは一様で、$\bm V$の値が$(0)$なら出力は$0$だが、$(0,2)$に延ばすと第$1$行は$1$になる。なお、位置の番号ごとの学習する埋め込み$P\in\R^{T_{\max}\times d}$を$X^{(0)}$に足す方式では、長さ$T_{\max}$を超える入力が定義されず、(b) の表はすべての履歴では定まらない。
+
+\begin{rei}[$1$層を通しで計算する]\label{ex:03-forward}
+$d=2$、$h=1$、$\Vb=\{a,b,\eos\}$とする。$d=2$では、定数でないベクトルの層正規化（$\gamma=\ind$、$\beta=0$、$\varepsilon=0$）は$(1,-1)$か$(-1,1)$になるので、手で追える。入力$(\bos,b)$の埋め込みを$X^{(0)}$の行$(2,0)$、$(0,4)$とすると、$Y$の行は$y_1=(1,-1)$、$y_2=(-1,1)$。$W_Q=(\log2/\sqrt2)I$、$W_K=W_V=W_O=I$、$\mathrm{MLP}=0$とする。$s_{tj}=q_t\transp k_j/\sqrt2=(\log2/2)\,y_t\transp y_j$は$\pm\log2$で、重みは第$1$行が$(1,0)$、第$2$行が$(1/5,4/5)$（$e^{-\log2}:e^{\log2}=1:4$）。注意の出力は$(1,-1)$と$(-3/5,3/5)$、残差で足した$X^{(1)}$の行は$(3,-1)$と$(-3/5,23/5)$になる。最後の層正規化で$z_1=(1,-1)$、$z_2=(-1,1)$。$U$の列を$u_a=(\log2/2)(1,-1)\transp$、$u_b=-u_a$、$u_\eos=0$とすれば、ロジットは第$1$行で$(\log2,-\log2,0)$となり、
+\[
+p(\cdot\mid\ \text{空})=\Bigl(\tfrac47,\tfrac17,\tfrac27\Bigr),\qquad p(\cdot\mid b)=\Bigl(\tfrac17,\tfrac47,\tfrac27\Bigr)
+\]
+（順は$a,b,\eos$）。文「$b$」の確率は$p(b\mid\text{空})\,p(\eos\mid b)=\frac17\cdot\frac27=\frac2{49}$である。第$1$行の計算には、後ろの$b$は一度も現れない。
+\end{rei}
+
+\noindent\textbf{多頭注意を足し算で書く}\quad $W_O$を行で$h$個に分け、$W_O^{(r)}\in\R^{d_k\times d}$とすると、行列の区分けの積から
+\[
+\mathrm{Attn}(Y)=\sum_{r=1}^hA^{(r)}\,Y\,\bigl(W_V^{(r)}W_O^{(r)}\bigr)
+\]
+となる。各項は「どの位置を読むか（$T\times T$の$A^{(r)}$）」と「読んだものを何に変えて書き込むか（$d\times d$の$W_V^{(r)}W_O^{(r)}$）」の積である。後者の階数は$d_k$以下なので、頭を増やすと（$d_k=d/h$なら）読み方の種類は増えるが、$1$つの頭が運べる情報の次元は減る。
+
+\noindent\textbf{頭を複数にする理由}\quad $1$つの頭は、各位置で$1$組の重みしか作れず、値の加重平均は値の凸包を出ない（ML2 定理6.21）。頭を$h$個にすると、異なる$W_Q^{(r)},W_K^{(r)}$で$h$組の重みを作り、$W_O$で混ぜられる。「直前の語を見る頭」と「離れた語を見る頭」を別に持てる、という表し方の余地である。ただし、学習した網の頭がそのような分かりやすい役割を持つ保証はない。
+
+\section{なぜ $\sqrt{d_k}$ で割るのか}\label{sec:03-scale}
+
+\subsection{内積の大きさ}
+
+$q$と$k$の成分が$\pm1$を半々にとる独立な乱数なら、$q\transp k$は$d_k$個の$\pm1$の和で、大きさは$\sqrt{d_k}$の程度である。この計算を一般にする。
+
+\begin{teiri}[内積の平均と分散]\label{thm:03-var}
+$q,k$を$\R^{d_k}$値の確率変数とする。(H1) $q$と$k$は独立。(H2) すべての$i$で$\E q_i=0$、$\E q_i^2=1$。(H3) $i\ne i'$で$\Cov(q_i,q_{i'})=0$。(H4) すべての$i$で$\E k_i^2=1$。このとき$\E[q\transp k]=0$、$\Var(q\transp k)=d_k$。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$\abs{q_iq_{i'}}\le(q_i^2+q_{i'}^2)/2$と (H2)(H4) より、以下の積はすべて可積分である。(H1) より$\E[q\transp k]=\sum_i\E q_i\,\E k_i=0$（(H2)）。また (H1) より
+\[
+\E(q\transp k)^2=\sum_{i,i'}\E[q_iq_{i'}]\,\E[k_ik_{i'}].
+\]
+(H2)(H3) より$\E[q_iq_{i'}]$は$i=i'$で$1$、ほかで$0$なので、右辺は$\sum_i\E k_i^2=d_k$（(H4)）。
+\end{proof}
+
+$2d_k$個の成分が全部独立で平均$0$、分散$1$という条件は、この特別な場合である。独立が要るのは$q$と$k$の間だけで、$q$の成分どうしは無相関でよく、$k$には$2$次モーメントしか要らない。証明の途中の式は、一般に$\E(q\transp k)^2=\mathrm{tr}(M_qM_k)$（$M_q=\E qq\transp$）と読める。
+
+\begin{hanrei}[仮定を1つずつ外す]\label{cex:03-var}
+$\xi,\eta$と$\xi_i$は独立で$\pm1$を半々にとるとする。
+\begin{itemize}[nosep,leftmargin=*]
+\item (H1) を外す：$k=q=(\xi_1,\dots,\xi_{d_k})\transp$。(H2)〜(H4) は成り立つが、$q\transp k=d_k$で、平均は$d_k$、分散は$0$。
+\item (H3) を外す：$q=\xi\ind$、$k=\eta\ind$。(H1)(H2)(H4) は成り立つが、$q\transp k=d_k\xi\eta$で分散は$d_k^2$。
+\item (H2) の平均$0$を外す：$q=k=\ind$（定数）。$\E q_i^2=1$、$\Cov=0$、(H1)(H4) は成り立つが、$q\transp k=d_k$で、平均も分散も違う。
+\end{itemize}
+\end{hanrei}
+
+同じ問い合わせに対する$T$個のスコアは、$q$を共有する。
+
+\begin{meidai}[同じ問い合わせのスコア]\label{prop:03-cond}
+(H1) $q,k_1,\dots,k_T$は独立。(H2) 各$k_j$の成分は平均$0$、分散$1$、互いに無相関。$s_j=q\transp k_j$とする。このとき、$q$を固定すると$s_1,\dots,s_T$は独立で、平均$0$、分散$\norm q^2$である。さらに (H3) $\E\norm q^4<\infty$なら、$j\ne m$で$\Cov(s_j,s_m)=0$、$\Cov(s_j^2,s_m^2)=\Var(\norm q^2)$。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(H1) と (K3) より、$q$を固定して$k_j$について計算してよい。固定した$q$では$s_j$は$k_j$だけの関数だから独立で、(H2) より平均$0$、分散$\sum_iq_i^2=\norm q^2$。したがって$\E[s_js_m\mid q]=0$、$\E[s_j^2s_m^2\mid q]=\norm q^4$、$\E[s_j^2\mid q]=\norm q^2$。(H3) のもとで平均をとると、$\Cov(s_j,s_m)=0$と$\E\norm q^4-(\E\norm q^2)^2=\Var(\norm q^2)$が出る。
+\end{proof}
+
+よって$\norm q^2$が定数でなければ、$s_j$と$s_m$は無相関だが独立\textbf{ではない}（$q$が長いときは、全部のスコアが一緒に大きくばらつく）。定数のとき（たとえば$q$の成分が$\pm1$）は、この理由からは何も言えない。
+
+では、網の中の$q,k$は\cref{thm:03-var}の仮定をみたすか。初期化の直後には、次の意味でみたす。
+
+\begin{meidai}[初期化の直後のスコア]\label{prop:03-init}
+(H1) $y,y'\in\R^d$は$\norm y^2=\norm{y'}^2=d$をみたす確率ベクトル。(H2) $W_Q,W_K\in\R^{d\times d_k}$の全成分は独立で、平均$0$、分散$1/d$、$(y,y')$とも独立。$q=W_Q\transp y$、$k=W_K\transp y'$とする。このとき$\E[q\transp k]=0$、$\Var(q\transp k)=d_k$。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(H2) と (K3) より$y,y'$を固定して計算する。$q_i=\sum_ay_aW_{Q,ai}$は平均$0$、分散$\norm y^2/d=1$（(H1)）で、異なる$i$は別の列を使うので独立。$k$も同じで、$q$は$W_Q$、$k$は$W_K$だけで決まるので独立。\cref{thm:03-var}を固定した$y,y'$ごとに使い、平均をとる（固定した値での平均が$0$なので、分散の平均が全体の分散になる）。
+\end{proof}
+
+$\gamma=\ind$、$\beta=0$、$\varepsilon=0$の層正規化の出力は、入力が定数ベクトルでなければ$\norm y^2=d$なので (H1) をみたす。第$l$層の$W_Q,W_K$を前の層と独立に選べば (H2) も成り立つ。$y=y'$（$j=t$）でもよい。これは ML2 定理3.2 の「層ごとに独立な重み」の$2$次モーメントの計算と同じ考え方である。したがって初期化の直後は、$s_{tj}=q_t\transp k_j/\sqrt{d_k}$の分散は$d_k$によらず$1$になる。学習を始めると$W_Q,W_K$は$y$に依存し、この保証はなくなる。
+
+仮定が外れる形を$1$つ計算しておく。鍵と問い合わせの行列を同じにする（$W_K=W_Q$）と、$j=t$では$k_t=q_t$で、(H2) の「独立な行列」が成り立たない。\cref{prop:03-init}の残りの条件のもとで、$\E[q_t\transp k_t]=\E\norm{q_t}^2=d_k$となり、割った後のスコアでも平均が$\sqrt{d_k}$になる。ほかの位置$j$へのスコアの平均は$\sqrt{d_k}\,y_t\transp y_j/d$で、$\abs{y_t\transp y_j}\le d$より$\sqrt{d_k}$を超えない。平均で見れば、初めから自分自身へのスコアが最も大きい。
+
+\subsection{softmax の勾配の大きさ}
+
+スコアが大きいと何が困るかは、ヤコビ行列を見ると分かる。
+
+\begin{teiri}[ヤコビ行列の上下界]\label{thm:03-jac}
+(H1) $p=\mathrm{softmax}(s)$、$s\in\R^n$、$n\ge2$。$m=\max_ip_i$とする。このとき
+\[
+\max_ip_i(1-p_i)\ \le\ \norm{J(p)}\ \le\ 2\max_ip_i(1-p_i)\ \le\ 2(1-m).\qquad\Shoumei
+\]
+\end{teiri}
+\begin{proof}
+$J=J(p)$は対称半正定値（(K1)）なので$\norm J$は最大固有値である。左：$e_i$を第$i$成分だけが$1$のベクトルとして、$\norm J\ge e_i\transp Je_i=p_i(1-p_i)$。中：固有値$\lambda$の固有ベクトル$u$で、$\abs{u_i}$が最大の$i$をとる。$\lambda u_i=\sum_jJ_{ij}u_j$より
+\[
+\abs\lambda\le\sum_j\abs{J_{ij}}=p_i(1-p_i)+p_i\sum_{j\ne i}p_j=2p_i(1-p_i).
+\]
+右：$p_i=m$の$i$では$p_i(1-p_i)\le1-m$。ほかの$i$では$p_i\le1-p_{i^*}=1-m$（$i^*$は最大の位置）だから、同じ上界が成り立つ。
+\end{proof}
+
+$n=2$では$\norm J=2p_1p_2$で、中の不等号は等号になる。重みが$1$点に集まる（$m\to1$）と$\norm J\to0$である。どういうときに集まるかを次に示す。
+
+\begin{meidai}[スコアを大きくした極限]\label{prop:03-limit}
+(H1) $g\in\R^n$、$n\ge2$は固定、$c>0$、$p=\mathrm{softmax}(cg)$。
+\begin{enumerate}[label=(\alph*),nosep,leftmargin=*]
+\item (H2) 最大の成分が$g_{i^*}$ただ$1$つで、$\Delta=g_{i^*}-\max_{j\ne i^*}g_j>0$なら、$1-p_{i^*}\le(n-1)e^{-c\Delta}$、$\norm{J(p)}\le2(n-1)e^{-c\Delta}$。
+\item 最大の成分が$r\ge2$個なら、$c\to\infty$で$p$はその上の一様分布に、$\norm{J(p)}$は$1/r$に収束する。
+\end{enumerate}
+\ \Shoumei
+\end{meidai}
+\begin{proof}
+(a) $j\ne i^*$で$p_j/p_{i^*}=e^{-c(g_{i^*}-g_j)}\le e^{-c\Delta}$だから、$p_{i^*}\le1$を使って$1-p_{i^*}=\sum_{j\ne i^*}p_j\le(n-1)e^{-c\Delta}$。最大の重みは$m\ge p_{i^*}$なので、\cref{thm:03-jac}より$\norm J\le2(1-m)\le2(1-p_{i^*})$。(b) (K1) より$p\to u$（$r$個の位置で$1/r$、ほかは$0$）。$J(u)$はその$r$次元で$\frac1r(I-\frac1r\ind\ind\transp)$、固有値は$1/r$（$r-1$重）と$0$。$J(p)$は$p$に連続で、作用素ノルムも連続である。
+\end{proof}
+
+割らないことは、分散$1$にそろえたスコア$g=s/\sqrt{d_k}$に$c=\sqrt{d_k}$を掛けることに当たる。$g$に関する softmax の微分は$cJ(\mathrm{softmax}(cg))$で、(a) より$2(n-1)ce^{-c\Delta}\to0$である。頭の出力$o=\sum_ja_{tj}v_j=\bm V\transp a$の$q_t$に関する微分は$\bm V\transp J(a)\bm K/\sqrt{d_k}$（許される行だけをとる）だから、$J\approx0$なら\textbf{この位置の$q,k$を通る勾配}が小さくなる。重みの大きい値$v_j$を通る勾配は残るので、「何も学習できない」わけではない。また (b) のとおり、最大が同点なら重みは$1$点には集まらず、ヤコビ行列は$0$にならない。
+
+\begin{rei}[重みの集中とヤコビ行列]\label{ex:03-conc}
+$g=(1,0,0)\transp$、$c=\kappa\log2$（$\kappa=1,2,\dots$）とすると$p=(2^\kappa,1,1)/(2^\kappa+2)$である。$\kappa=1$では$p=(\frac12,\frac14,\frac14)$で、\cref{thm:03-jac}の上下界は$\frac14\le\norm J\le\frac12$（正しい値は$\frac38$。ML2 例6.4）。$\kappa=6$では$p=(64,1,1)/66$で、$1-m=\frac1{33}$だから$\norm J\le\frac2{33}\approx0.061$。$q,k$へ戻る勾配は、この因子の分だけ小さくなる。一方$g=(1,1,0)\transp$では$p\to(\frac12,\frac12,0)$で、$\norm J\to\frac12$のまま$0$にならない。
+\end{rei}
+
+\cref{prop:03-limit}は$g$を固定した主張である。乱数のスコアで$d_k$を動かす様子は数値で確かめた：$T=16$個の鍵、成分は独立な標準正規、各$2000$回（種$3$個）で、重みの最大値の平均は、割ると$d_k=4$〜$1024$で$0.23$〜$0.25$（標準誤差約$0.002$）のまま、割らないと$0.42$〜$0.43$、$0.69$、$0.84$〜$0.85$、$0.92$、$0.96$（$d_k=4,16,64,256,1024$。標準誤差$0.005$以下）と増えた。$\norm{J}$の平均は、割ると約$0.19$〜$0.21$、割らないと$d_k=1024$で約$0.05$だった。
+
+\section{正規化}\label{sec:03-norm}
+
+残差結合で足し続けると、表現の大きさは層ごとに変わる。正規化は、各位置のベクトルの大きさを決まった値に戻してから枝に入れる。統計の言葉では、$1$つの標本の中の$d$個の成分を使う標準化（層正規化）である。ML2 第3章のバッチ正規化と違い、ほかの位置やほかの標本を使わないので、\cref{thm:03-model}の (H3) をみたす。
+
+\begin{teiri}[正規化の不変性]\label{thm:03-inv}
+$N_\varepsilon$を$\mathrm{RMSNorm}$とする。(H1) $x\in\R^d$。
+\begin{enumerate}[label=(\alph*),nosep,leftmargin=*]
+\item 層正規化は$\mathrm{LN}(x)=N_\varepsilon(Cx)+\beta$と書ける。したがって、すべての$b\in\R$で$\mathrm{LN}(x+b\ind)=\mathrm{LN}(x)$（定義できる範囲で）。
+\item (H2) $\varepsilon=0$、$c>0$なら、$N_0(cx)=N_0(x)$（$x\ne0$）、$\mathrm{LN}(cx)=\mathrm{LN}(x)$（$Cx\ne0$）。
+\item $\varepsilon>0$、$x\ne0$なら、$c>0$に対し$N_\varepsilon(cx)=\rho(c)\,N_0(x)$、$\rho(c)=cr/\sqrt{c^2r^2+\varepsilon}$。$\rho$は$c$とともに増え、$c\to0$で$0$、$c\to\infty$で$1$に近づく。
+\end{enumerate}
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+(a) $Cx=x-\bar x\ind$で、$\norm{Cx}^2/d=s^2$だから定義の式になる。$C\ind=0$なので$C(x+b\ind)=Cx$。(b) $cx/(cr)=x/r$。$\mathrm{LN}$は (a) と$C(cx)=c\,Cx$から。(c) $N_\varepsilon(cx)=\gamma\odot cx/\sqrt{c^2r^2+\varepsilon}=\rho(c)\,\gamma\odot x/r$。$\rho(c)=(1+\varepsilon/(c^2r^2))^{-1/2}$。
+\end{proof}
+
+RMSNorm は足し算には不変でない：$d=2$、$\gamma=\ind$で$x=(1,-1)\transp$なら$N_0(x)=x$だが、$x+\ind=(2,0)\transp$では$(\sqrt2,0)\transp$である。層正規化はどちらにも$(1,-1)\transp$を返す（$\beta=0$）。$c<0$では符号が反転するので (b) の$c>0$は落とせない。$\varepsilon$は$0$で割らないために入れるが、(c) のとおり不変性は近似になる。$x=(1,-1)\transp$、$\varepsilon=0.01$なら、$\rho(1)=1/\sqrt{1.01}\approx0.995$、$\rho(0.01)=0.01/\sqrt{0.0101}\approx0.100$である。
+
+\begin{teiri}[RMSNorm のヤコビ行列]\label{thm:03-normjac}
+(H1) $d\ge2$、$\gamma=\ind$、$\rho=\sqrt{r^2+\varepsilon}>0$。このとき
+\[
+DN_\varepsilon(x)=\frac1\rho\Bigl(I-\frac{xx\transp}{d\rho^2}\Bigr).
+\]
+固有値は、$x$の向きに$\varepsilon/\rho^3$、直交する向きに$1/\rho$（$x=0$なら全部$1/\rho$）。とくに$\varepsilon=0$では$DN_0(x)=\frac1r(I-\hat x\hat x\transp)$（$\hat x=x/\norm x$）で、$DN_0(x)x=0$、$\norm{DN_0(x)}=1/r$、$DN_0(cx)=DN_0(x)/c$（$c>0$）。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$\partial\rho/\partial x_j=x_j/(d\rho)$（$\rho^2=\norm x^2/d+\varepsilon$を微分する）より、$\partial(x_i/\rho)/\partial x_j=\delta_{ij}/\rho-x_ix_j/(d\rho^3)$。$x$には$\rho^{-1}(1-r^2/\rho^2)=\varepsilon/\rho^3$倍、$x$に直交する向きには$1/\rho$倍で働く。直交する向きは$d\ge2$なので存在し、$\varepsilon/\rho^3\le1/\rho$。
+\end{proof}
+
+つまり、ヤコビ行列は入力の大きさに反比例し、$\varepsilon=0$では\textbf{入力の向き（$x$自身の方向）の変化を消す}。下流の損失を$f(N_0(x))$とすると、$x$への勾配は$x$に直交する。これは ML2 定理3.22（スケール不変な関数の勾配）の例である。層正規化のヤコビ行列は、\cref{thm:03-inv}(a) と連鎖律から$\mathrm{diag}(\gamma)\,DN_\varepsilon(Cx)\,C$（$DN_\varepsilon$は$\gamma=\ind$のもの）である。$d=1$では$N_0(x)=x/\abs x$で微分は$0$になり、ノルム$1/r$の式は成り立たない。
+
+$\varepsilon>0$では、原点の近くでの暴れ方も抑えられる。\cref{thm:03-normjac}より$\norm{DN_\varepsilon(x)}=1/\rho\le1/\sqrt\varepsilon$がすべての$x$で成り立つ。$\varepsilon=0$では$x\to0$で$1/r$がいくらでも大きくなる。小さい$\varepsilon$は$0$で割らないためだけでなく、この上界を与える定数でもある。ただし$\varepsilon=10^{-5}$なら上界は約$316$で、小さいとは言えない。
+
+\section{残差結合と正規化の位置}\label{sec:03-residual}
+
+\subsection{ヤコビ行列の形}
+
+\cref{def:03-net}は正規化を枝の中に置く（\emphx{前置き}）。最初に提案された形は、足した後に正規化する$x\mapsto N(x+F(x))$（\emphx{後置き}）だった\cite{vaswani2017}。$1$層の微分を連鎖律で書くと、
+\[
+D\{x+F(N(x))\}=I+DF(N(x))\,DN(x),\qquad D\{N(x+F(x))\}=DN(x+F(x))\,\{I+DF(x)\}.
+\]
+$L$層を重ねると、前置きの積$(I+B_L)\cdots(I+B_1)$（$B_l=DF_l\,DN_l$）を展開した$2^L$項の中に、どの枝も通らない$I$が残る。後置きの積$P_L(I+A_L)\cdots P_1(I+A_1)$（$P_l=DN_l$、$A_l=DF_l$）では、どの項も全部の$P_l$を通る。とくに$N=N_0$なら、左端の$P_L$の階数が$d-1$（\cref{thm:03-normjac}）なので、積の階数は$d-1$以下である。
+
+\begin{rei}[$2$次元で比べる]\label{ex:03-prepost}
+$d=2$、$N=N_0$、$x=(\sqrt2,0)\transp$、枝を線形写像$F(y)=My$、$M=\mathrm{diag}(a,b)$（$a>-1$）とする。$r=1$なので$DN_0(x)=\mathrm{diag}(0,1)$である。前置きの$1$層の微分は
+\[
+I+M\,DN_0(x)=\mathrm{diag}(1,\;1+b)
+\]
+で、$x$の向きの変化がそのまま$1$倍で通る。後置きでは$x+Mx=((1+a)\sqrt2,0)\transp$で$r=1+a$だから
+\[
+DN_0(x+Mx)\,(I+M)=\mathrm{diag}\Bigl(0,\;\frac{1+b}{1+a}\Bigr)
+\]
+となり、$x$の向き（大きさを変える向き）の変化は出力に伝わらない。直交する向きは、前置きで$1+b$、後置きで$(1+b)/(1+a)$倍になる。
+\end{rei}
+
+これは「前置きなら必ず安定」という意味ではない。$\varepsilon>0$では$DN_\varepsilon(x)$は正則なので、ある点$x$で$F(y)=-DN_\varepsilon(x)^{-1}y$という枝をとると$I+DF\,DN_\varepsilon=0$となり、恒等の道があっても微分は$0$になる。前置きが学習を安定させやすいという議論は、初期化の近くの勾配の大きさを調べたもので\cite{xiong2020}、仮定つきの結果である。
+
+\subsection{表せる関数の違い}
+
+\begin{meidai}[後置きと前置きの出力の大きさ]\label{prop:03-class}
+(H1) $N=\mathrm{LN}$で$\gamma=\ind$、$\beta=0$、$\varepsilon=0$。(H2) 後置きの層を$1$層以上重ね、出力が定義できる入力をとる。このとき後置きの網の出力は、つねに$\norm{\cdot}=\sqrt d$。一方、前置きの層に最後の正規化を付けない網は恒等写像を含み、出力の大きさは一定でない。\ \Shoumei
+\end{meidai}
+\begin{proof}
+後置きの最後の演算は$N$で、(H1) より$\norm{N(v)}^2=\norm{Cv}^2/s^2=d$。前置きは全部の$F_l=0$（行列と切片が$0$）とすれば入力をそのまま返し、入力の大きさは自由である。
+\end{proof}
+
+前置きでも最後の$\mathrm{LN}_{\mathrm f}$を付ければ出力の大きさは$\sqrt d$になる。最後の正規化は$U$を掛ける前の大きさをそろえる働きをもつ（\cref{thm:03-model}(d)）。
+
+\subsection{枝の分散の積み上がり}
+
+初期化の直後に、残差の枝を足すと分散がどれだけ増えるかを数える。$1$つの座標を考え、$x_l=x_{l-1}+c\,r_l$（$r_l$は第$l$の枝の出力、$c$は定数）とする。
+
+\begin{teiri}[残差の枝の分散]\label{thm:03-resvar}
+(H1) $\sigma$加法族の増大列$\mathcal F_0\subset\cdots\subset\mathcal F_L$があり、$x_0$は$\mathcal F_0$-可測、$r_l$は$\mathcal F_l$-可測で、どれも$2$乗可積分。(H2) $\E[r_l\mid\mathcal F_{l-1}]=0$。(H3) $\E r_l^2=\sigma^2$。このとき
+\[
+\E x_L^2=\E x_0^2+c^2L\sigma^2 .
+\]
+$\E x_0=0$なら、左辺は$\Var x_L$、右辺の第$1$項は$\Var x_0$である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$\E x_l^2=\E x_{l-1}^2+2c\,\E[x_{l-1}r_l]+c^2\E r_l^2$。$x_{l-1}$は$\mathcal F_{l-1}$-可測なので、塔性（(K3)）と (H2) より$\E[x_{l-1}r_l]=\E\{x_{l-1}\E[r_l\mid\mathcal F_{l-1}]\}=0$（積はコーシー・シュワルツの不等式で可積分）。(H3) を入れて$l=1,\dots,L$で加える。$\E x_0=0$なら (H2) より$\E x_L=0$。
+\end{proof}
+
+\textbf{枝の出力が互いに独立で、$x_0$とも独立、平均$0$、分散$\sigma^2$}という仮定は、この特別な場合である。実際の網の枝は前の層の出力を入力にするので独立ではないが、(H2) は次の形で成り立つ。ベクトルの列$\bm x_l=\bm x_{l-1}+\bm r_l$で、枝が$\bm r_l=W_l\bm y_{l-1}$（$\bm y_{l-1}$は$\bm x_{l-1}$を層正規化した$\norm{\bm y_{l-1}}^2=d$のベクトル、$W_l$の成分は$\bm x_0,W_1,\dots,W_{l-1}$と独立に平均$0$、分散$\sigma^2/d$、$\bm x_0$は$2$乗可積分、各$\bm x_l$は定数ベクトルにならない）とする。$\mathcal F_l$を$\bm x_0,W_1,\dots,W_l$の生成する$\sigma$加法族とすれば、$\bm r_l$の各座標$r_l$は$\E[r_l\mid\mathcal F_{l-1}]=0$、$\E[r_l^2\mid\mathcal F_{l-1}]=\sigma^2\norm{\bm y_{l-1}}^2/d=\sigma^2$をみたす。切片が$0$で、枝の最後の行列（$W_O$や$W_2$）をそれまでの量と独立に平均$0$で選べば、可積分なら (H2) が成り立つが、(H3) の分散が層によらないことは別に要る。
+
+\begin{hanrei}[(H2) を外す]\label{cex:03-resvar}
+$x_0,r$は独立で平均$0$、$\E r^2=\sigma^2>0$とし、全部の$l$で$r_l=r$、$\mathcal F_0=\sigma(x_0)$、$\mathcal F_l=\sigma(x_0,r)$（$l\ge1$）とする。(H1)(H3) は成り立つが$\E[r_2\mid\mathcal F_1]=r\ne0$。$x_L=x_0+cLr$で$\E x_L^2=\E x_0^2+c^2L^2\sigma^2$となり、$L\ge2$で結論と違う。
+\end{hanrei}
+
+$c=1/\sqrt L$とすれば（$L$は枝の数。$1$層に注意と MLP の$2$本あるので、層の数の$2$倍）、仮定のもとで$\E x_L^2=\E x_0^2+\sigma^2$となり、深さによらない。枝の出力をこのように小さく初期化するのは、この式に基づく対処である。学習後の分散は、この定理からは何も言えない。
+
+\section{回転位置符号}\label{sec:03-rope}
+
+位置の情報がなければ、$1$層の因果的な注意は、第$t$行より前の行を並べ替えても第$t$行の出力が変わらない。つまり過去の記号の順序を見ていない（層を重ねると、下の層の過去の行の出力が順序で変わるので、順序は影響しうる。ML2 反例6.17）。ML2 の正弦波の位置符号は、入力$X^{(0)}$に位置のベクトルを足した。これに対し\emphx{回転位置符号}（RoPE）は、注意の中で$q,k$を位置に応じて回す\cite{su2021}。$d_k$は偶数で、角の刻み$\theta_1,\dots,\theta_{d_k/2}$を決め、位置$m$の行列を
+\[
+R_m=\mathrm{diag}\bigl(R(m\theta_1),\dots,R(m\theta_{d_k/2})\bigr),\qquad R(\alpha)=\begin{pmatrix}\cos\alpha&-\sin\alpha\\\sin\alpha&\cos\alpha\end{pmatrix}
+\]
+（$2$次元の回転をブロックに並べた直交行列）とし、スコアを$s_{tj}=(R_tq_t)\transp(R_jk_j)/\sqrt{d_k}$にする（\cref{fig:03-rope}）。値$v_j$は回さない。
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[font=\scriptsize,>=Latex,scale=1.25]
+\draw[bkgray] (0,0) circle (1);
+\draw[->,thick,bkblue] (0,0)--(20:1) node[right]{$R_mq$};
+\draw[->,thick,bkred] (0,0)--(80:1) node[above]{$R_nk$};
+\draw[->] (20:0.4) arc (20:80:0.4); \node at (50:0.65) {$\varphi$};
+\begin{scope}[xshift=40mm]
+\draw[bkgray] (0,0) circle (1);
+\draw[->,thick,bkblue] (0,0)--(110:1) node[above]{$R_{m+s}q$};
+\draw[->,thick,bkred] (0,0)--(170:1) node[left]{$R_{n+s}k$};
+\draw[->] (110:0.4) arc (110:170:0.4); \node at (140:0.65) {$\varphi$};
+\end{scope}
+\end{tikzpicture}
+\caption{$1$組の$2$次元を回す。両方を同じだけ余分に回しても、間の角$\varphi$は変わらない。}\label{fig:03-rope}
+\end{figure}
+
+\begin{teiri}[回転位置符号の性質]\label{thm:03-rope}
+(H1) $\theta_j$は位置によらない定数。$m,n,s$は整数、$q,k\in\R^{d_k}$。
+\begin{enumerate}[label=(\alph*),nosep,leftmargin=*]
+\item $(R_mq)\transp(R_nk)=q\transp R_{n-m}k$。
+\item $\norm{R_mq}=\norm q$。
+\item (H2) 値は回さない。このとき全部の位置を$s$だけずらして$R_{t+s}q_t,R_{j+s}k_j$にしても、重みと出力は変わらない。
+\end{enumerate}
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+加法定理から$R(\alpha)R(\alpha')=R(\alpha+\alpha')$、$R(\alpha)\transp=R(-\alpha)$。よって (H1) より$R_m\transp R_n=R_{n-m}$、$R_m\transp R_m=I$で、(a)(b) が出る。(c) (a) よりスコアは$q_t\transp R_{j-t}k_j/\sqrt{d_k}$で$s$によらない。出力は重みと$v_j$だけで決まる（(H2)）。
+\end{proof}
+
+値も回すと (c) は壊れる：$d_k=2$、$\theta_1=\pi/2$で記号が$1$つなら出力は$R_{1+s}v_1$で、$v_1\ne0$なら$s$で変わる。回転は母数を持たず、(b) よりスコアの大きさの上界$\norm{q}\norm k$も変えない。どこまで離れた差を区別できるかは角で決まる。
+
+\begin{meidai}[回転が一致する条件]\label{prop:03-period}
+(H1) $\Delta,\Delta'$は整数。$R_\Delta=R_{\Delta'}$であることは、すべての$j$で$(\Delta-\Delta')\theta_j\in2\pi\Z$と同値である。とくに (a) すべての$\theta_j=2\pi a_j/b_j$（既約分数、$b_j\ge1$）なら、$b_j$の最小公倍数が$\Delta-\Delta'$を割り切ることと同値。(b) ある$\theta_j/(2\pi)$が無理数なら、$\Delta\ne\Delta'$で$R_\Delta\ne R_{\Delta'}$。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$R(\alpha)=R(\alpha')$は$\alpha-\alpha'\in2\pi\Z$と同値だから、最初の主張が出る。(a) $(\Delta-\Delta')a_j/b_j\in\Z$は、$a_j,b_j$が互いに素なので$b_j\mid\Delta-\Delta'$と同値。(b) $(\Delta-\Delta')\theta_j/(2\pi)$は$\Delta\ne\Delta'$で無理数なので整数でない。
+\end{proof}
+
+たとえば$d_k=4$で$\theta=(\pi/2,\pi/3)$なら、$b_1=4$、$b_2=6$で、回転は差が$12$ずれるごとに一致する。$1$組だけなら周期は$4$か$6$なので、速く回る組と遅く回る組を並べると、区別できる範囲が広がる。
+
+(b) は回転が厳密に一致しないというだけで、いくらでも近くならないとは言っていない。また回転が違っても、特定の$q,k$ではスコアが同じになりうる。
+
+「スコアが差$j-t$だけで決まる」ことは、因果マスクのもとで、文頭からの位置の情報が使えないという意味ではない。第$t$行は$t$個の位置しか見ないからである。
+
+\begin{rei}[文頭からの位置が分かる]\label{ex:03-bos}
+$d_k=2$、$\theta_1=\pi/2$、$q_t=(\sqrt2\log2,0)\transp$、$k_j=(1,0)\transp$（全部の位置で同じ）、値は$\bos$だけ$v_1=1$、ほか（同じ記号$a$）は$v_j=0$とする。スコアは$\log2\cdot\cos\{(j-t)\pi/2\}$で、$t=1,2,3$の重みのうち$\bos$へのものは$1$、$1/(1+2)=1/3$、$\frac12/(\frac12+1+2)=1/7$。出力は$1,1/3,1/7$で、$a$が同じでも位置で違う。
+\end{rei}
+
+\begin{center}\small
+\begin{tabular}{L{30mm}L{56mm}L{56mm}}
+\toprule
+ & 正弦波の加算（ML2 定理6.14） & 回転位置符号 \\
+\midrule
+入れる場所 & 入力$X^{(0)}$に足す & 各層の$q,k$を回す \\
+値への影響 & 値も位置を含む & 値は位置を含まない \\
+スコアの位置依存 & 内容と位置の交差の項を通して、一般に$t,j$の両方 & $j-t$だけ（内容$q,k$を固定したとき） \\
+大きさ & 足すと変わる & 変えない \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+正弦波の位置符号が位置のずれを回転で表せること（ML2 定理6.14(a)）と、RoPE が使う回転行列は同じ形である。足すのではなく掛けるので、内積で位置の差だけが残る。
+
+\noindent\textbf{学習する位置の情報}\quad 位置の情報を母数として学習する方法もある。第$1$は、位置の番号ごとの埋め込みを$X^{(0)}$に足す方法で、\cref{sec:03-layer}の終わりで見たとおり、学習した長さより先は定義されない。第$2$は、スコアに差$\Delta=t-j$だけで決まる母数$b_\Delta$を足して$s_{tj}+b_{t-j}$とする方法（\emphx{相対位置の偏り}）である。全部の位置を同じだけずらしても$t-j$は変わらないので、\cref{thm:03-rope}(c) と同じく重みと出力は変わらない。ただし用意した$b_\Delta$の範囲を超える差には、値を決める規則が別に要る。回転位置符号は、差の効き方を$q,k$の内容に応じて変えられ、母数を持たない。
+
+\section{母数と掛け算の回数}\label{sec:03-cost}
+
+\begin{meidai}[母数の個数]\label{prop:03-param}
+(H1) \cref{def:03-net}の網で、$d_k=d/h$、MLP の中間の幅は$4d$、注意に切片はなく、$E,U$は別の行列。このとき全部の母数は
+\[
+L(12d^2+9d)+2d+2dK
+\]
+個。うち正規化と切片を除く層の部分は$12Ld^2$（注意$4d^2$、MLP $8d^2$）。\ \Shoumei
+\end{meidai}
+\begin{proof}
+\cref{tab:03-shape}を足す。$h$個の頭の$W_Q,W_K,W_V$は$3h\cdot d\,d_k=3d^2$、$W_O$は$d^2$。MLP は$d\cdot4d+4d\cdot d$と切片$4d+d$。層正規化$2$個で$4d$。最後の正規化が$2d$、$E,U$が$2dK$。
+\end{proof}
+
+$h d_k=d$なので頭の数は現れない。$d_k$を固定して$h$を増やせば注意の母数は$4dhd_k$で増える。$U=E$（重み共有、第2章）なら$2dK$は$dK$になる。
+
+大きさの感覚をつかむために$d=512$、$h=8$（$d_k=64$）とすると、$1$層の行列の母数は注意が$4d^2=1{,}048{,}576$、MLP が$2{,}097{,}152$で、合わせて約$315$万である。切片と正規化の$9d=4608$はその$0.2\%$に満たない。埋め込みの$2dK$は語彙の大きさに比例するので、$K$が大きく層が少ない網では、層の母数より多くなる（$2dK>12Ld^2$は$K>6Ld$）。
+
+\textbf{掛け算の数え方}：行列の積$(m\times n)(n\times n')$を$mnn'$回と数え、softmax の指数と割り算、$\sqrt{d_k}$の割り算、正規化、回転（位置あたり$O(d)$）は下の次数なので除く。足し算もほぼ同じ回数あるので、足し算と掛け算を別々に数える流儀の値は約$2$倍になる。
+
+因果マスクのもとでは、$t$番目の行のスコアと$A\bm V$は$t$個の位置だけを使えばよいので、\cref{tab:03-shape}の合計は$1$層で
+\begin{equation}\label{eq:03-flop}
+12Td^2+T(T+1)d
+\end{equation}
+回である（下三角を使わず$T\times T$全部を計算すると$12Td^2+2T^2d$）。最後の$U\transp z_t$は別に$TdK$回。語ごとの行列（射影と MLP、$12Td^2$）と、位置の組の計算（$2T^2d$）は、マスクを使わない数え方で$T=6d$で等しく、$T\ll6d$では前者、$T\gg6d$では後者が多い。\cref{eq:03-flop}の数え方では釣り合う点は$T+1=12d$である。「長い文では注意が支配的」は、この$T$と$d$の比の話である。
+
+\section{1語ずつ計算するときの使い回し}\label{sec:03-cache}
+
+文を作るときは、$x_{<t}$から$p(\cdot\mid x_{<t})$を計算して$x_t$を$1$つ選び、また次を計算する。毎回全部を計算し直すと無駄に見える。実際、過去の行は変わらない。
+
+\begin{teiri}[鍵と値の保存]\label{thm:03-cache}
+\cref{thm:03-model}の (H1)〜(H3) を仮定し、計算は丸め誤差なしとする。長さ$t$の計算で、各層の鍵$k_j$と値$v_j$（$j\le t$）を保存しておく。このとき、記号を$1$つ足した長さ$t+1$の計算は、各層で第$t+1$行だけを計算すればよく、結果は全部を計算し直したものに等しい。$1$層の掛け算は$12d^2+2(t+1)d$回である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+\cref{thm:03-model}(a) より、全部の層で第$1$〜$t$行は記号を足しても変わらない。したがって保存した$k_j,v_j$は長さ$t+1$の計算のものと同じである。第$t+1$行については、下の層から順に、第$t+1$行の入力$x_{t+1}^{(l-1)}$（下の層で今計算した行）を正規化して$q_{t+1},k_{t+1},v_{t+1}$を作り、$k_{t+1},v_{t+1}$を保存に足し、$j\le t+1$の$k_j,v_j$で注意を計算し、$W_O$と MLP を通す。回数は、射影$3d^2$、スコア$(t+1)d$、値の和$(t+1)d$、$W_O$の$d^2$、MLP の$8d^2$の和である。
+\end{proof}
+
+\begin{rei}[保存した値で$1$行を足す]\label{ex:03-cache}
+\cref{ex:03-forward}の入力$(\bos,b)$に$a$を足す。保存してあるのは、鍵と値の行$k_1=v_1=(1,-1)$、$k_2=v_2=(-1,1)$である。$a$の埋め込みを$(2,0)$とすると、新しい行は$y_3=(1,-1)$、$q_3=(\log2/\sqrt2)(1,-1)$、$k_3=v_3=(1,-1)$。スコアは$(\log2,-\log2,\log2)$で、重みは$(2,\frac12,2)$に比例し$(\frac49,\frac19,\frac49)$になる。出力は$\frac79(1,-1)$、残差で足して$(\frac{25}9,-\frac79)$、層正規化で$z_3=(1,-1)$、したがって$p(\cdot\mid b\,a)=(\frac47,\frac17,\frac27)$。第$1$、第$2$行は一度も計算し直していない。この網では$z_3$が$z_1$と同じなので分布も同じになる（過去が違っても次の分布が同じになることはある）。
+\end{rei}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[x=4.2mm,y=4.2mm,font=\scriptsize]
+\foreach \r in {1,...,5}{\foreach \c in {1,...,\r}{\fill[bkgray!25] (\c,-\r) rectangle ++(0.9,0.9);}}
+\foreach \c in {1,...,6}{\fill[bkblue!55] (\c,-6) rectangle ++(0.9,0.9);}
+\foreach \r in {1,...,6}{\foreach \c in {1,...,6}{\draw[bkgray] (\c,-\r) rectangle ++(0.9,0.9);}}
+\node[anchor=east] at (0.8,-5.55) {第$t+1$行};
+\node[anchor=west,align=left] at (8,-2) {灰色：長さ$t$までに計算した重み（変わらない）\\青：新しい記号で計算する行（保存した鍵$k_1,\dots,k_t$と$k_{t+1}$を使う）\\白：因果マスクで使わない};
+\end{tikzpicture}
+\caption{注意の重み行列（$t+1=6$）。}\label{fig:03-cache}
+\end{figure}
+
+$t=1,\dots,T$の$1$語ずつの回数を足すと、$1$層あたり$\sum_t(12d^2+2td)=12Td^2+T(T+1)d$で、\cref{eq:03-flop}の順伝播$1$回と同じになる。毎回長さ$t$を全部計算し直すと、
+\begin{equation}\label{eq:03-recompute}
+\sum_{t=1}^T\{12td^2+t(t+1)d\}=6T(T+1)d^2+\frac{T(T+1)(T+2)}3d
+\end{equation}
+回で、$d$が大きければ約$T/2$倍である。代わりに保存する数は、層ごとに$2Td$個（鍵$Td$個と値$Td$個）になる。丸め誤差があると積の足し順が違うぶん値はわずかにずれる（数値実験の差は$10^{-15}$の程度だった）。
+
+マスクがない（未来も見る）網では、この使い回しはできない。(H2) を外して$\bm Q=0$（一様な重み）、値を入力そのものとすると、入力が$(0)$のとき第$1$行の出力は$0$だが、$(0,2)$では$1$になる。$1$層目の鍵と値（入力の行だけで決まる）は変わらなくても、$1$層目の過去の行の出力が変わるので、$2$層目より上の過去の鍵と値は作り直しになる。(H3) を外した場合も壊れる。各位置から「全部の位置の平均」を引く層を入れると、記号を足すたびに平均が変わり、過去の行の値はすべて変わる。ある位置より後ろを使う部品が$1$つでもあれば、保存は使えない。
+
+保存する量の大きさも見ておく。$d=512$、長さ$1000$なら、$1$層の鍵と値は$2Td=1{,}024{,}000$個である。$2Td>12d^2$、つまり$T>6d$では、保存する数が$1$層の行列の母数より多くなる。
+
+復号の方法そのもの（どの記号を選ぶか）は第6章（予定）で扱う。
+
+\section{逆伝播と実装の確かめ}\label{sec:03-backward}
+
+学習では、\cref{thm:03-model}(c) の損失の勾配を逆向きに求める（ML2 定理2.1）。手で書くのに要る式は\cref{tab:03-back}で足りる。上の線$\bar M$は、$M$の成分ごとの損失の偏微分を並べた行列である。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\footnotesize
+\captionof{table}{逆向きの式（$\bar M$は出力側で得た勾配から、入力側の勾配を作る）}\label{tab:03-back}
+\begin{tabular}{L{40mm}L{106mm}}
+\toprule
+順向き & 逆向き \\
+\midrule
+$M=YW$ & $\bar W=Y\transp\bar M$、$\bar Y=\bar MW\transp$ \\
+$O=A\bm V$ & $\bar{\bm V}=A\transp\bar O$、$\bar A=\bar O\bm V\transp$ \\
+$a_t=\mathrm{softmax}(s_t)$（$S_t$上） & $\bar s_t=a_t\odot(\bar a_t-(a_t\transp\bar a_t)\ind)$（$S_t$の外は$0$） \\
+$S=\bm Q\bm K\transp/\sqrt{d_k}$ & $\bar{\bm Q}=\bar S\bm K/\sqrt{d_k}$、$\bar{\bm K}=\bar S\transp\bm Q/\sqrt{d_k}$ \\
+$y=N_\varepsilon(Cx)$（$\gamma,\beta$つき） & $g=\gamma\odot\bar y$、$v=Cx$、$\rho=\sqrt{\norm v^2/d+\varepsilon}$、$\bar x=C\{g/\rho-v(v\transp g)/(d\rho^3)\}$ \\
+損失（位置の平均） & ロジットの勾配は$(p_t-\bm e_{x_t})/T$（$p_t$は予測確率） \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+$2$つの行は導いておく。softmax：$a=\mathrm{softmax}(s)$の微分は$da=J(a)\,ds$なので、$\bar a\transp da=(J(a)\bar a)\transp ds$となり（$J$は対称）、$\bar s=J(a)\bar a=a\odot\bar a-a(a\transp\bar a)$。表の式になる。$O=A\bm V$：損失の微小変化の$O$を通る部分は$\mathrm{tr}(\bar O\transp dO)=\mathrm{tr}(\bar O\transp dA\,\bm V)+\mathrm{tr}(\bar O\transp A\,d\bm V)$で、トレースの中を巡回して$\mathrm{tr}\{(\bar O\bm V\transp)\transp dA\}+\mathrm{tr}\{(A\transp\bar O)\transp d\bm V\}$と書けば、$\bar A$と$\bar{\bm V}$が読める。ほかの行列の積の行も同じ方法で出る。因果的な注意では、$S_t$の外のスコアは出力に現れないので、そこの勾配は$0$である。
+
+表の$y=N_\varepsilon(Cx)$の行は\cref{thm:03-normjac}の転置である。この式を numpy だけで実装し、次の確認をした（$T=5$、$d=8$、$h=2$の$1$層の網、種$3$個、刻み$10^{-5}$の中心差分、全部の母数）。相対誤差$\norm{g-g_{\mathrm{num}}}/(\norm g+\norm{g_{\mathrm{num}}})$の最大は$4\times10^{-10}$で、事前に決めた基準$10^{-6}$をみたした。また$L=3$の網で、位置$t$より後の入力を全部取り替えても、$t$行目までの出力は$1$ビットも変わらなかった。マスクを外すと変わった（差は$0.2$以上）。これは実装の確認であり、定理の証明の代わりではない。コードは\texttt{verify/sim\_ch03.py}にある。
+
+\begin{warnbox}
+\begin{enumerate}[label=(\alph*),leftmargin=*,nosep]
+\item \textbf{「$\sqrt{d_k}$で割れば、学習中もスコアの分散は$1$」は誤り}。\cref{prop:03-init}の仮定（重みが入力と独立に、分散$1/d$で選ばれる）が外れる。たとえば$W_Q$が$10$倍になれば、スコアは$10$倍、分散は$100$倍になる。
+\item \textbf{「注意の重みが大きい語が、出力の理由である」は一般には言えない}。出力は重みと値の積の和で、重みが違っても出力が同じことがある（ML2 定理6.18、例6.19）。
+\item \textbf{「頭を増やすと母数が増える」は$d_k=d/h$なら誤り}（\cref{prop:03-param}）。混同しているのは「頭の数」と「全体の幅」である。
+\item \textbf{「因果マスクは学習のときだけの工夫」は誤り}。マスクなしで学習すると、網は答えを見て答えられる。$x_1\in\{a,b\}$を半々にとる文で考える。マスクなしの網では、位置$1$（入力$\bos$）が位置$2$（入力$x_1$）の値を重み$1$に近く読めば、$x_1$の予測の損失を$0$にいくらでも近づけられる。例：$k_{\bos}=0$、$k_a=k_b=1$、$q_{\bos}=c$、$v_a=1$、$v_b=-1$とし、$a$のロジットを注意の出力の$\lambda$倍、$b$のロジットを$0$とする（$c,\lambda$は大きい正の数）。ところが$1$語目を作るときは位置$2$がなく、$\bos$だけを見る。$v_{\bos}=1$なら$a$を確率$\to1$で出し、正解が$b$のとき損失は$\to\infty$になる。マスクありでは位置$1$の出力が$x_1$によらないので、平均の損失は$\log2$より小さくできない（\cref{thm:01-decomp}）。
+\end{enumerate}
+\end{warnbox}
+
+\begin{summarybox}
+\begin{itemize}[leftmargin=*,nosep]
+\item 母数を固定した前置きの Transformer は、因果的な注意と行ごとの演算からなり、次の語の表を定める。長さ$n$の文の損失は順伝播$1$回で求まる。最後に層正規化（$\varepsilon>0$）があれば、文の確率の和は$1$（\cref{thm:03-model}）。
+\item $q,k$が独立で、$q$の成分が平均$0$、分散$1$、無相関、$k$の成分の$2$乗の平均が$1$なら$\Var(q\transp k)=d_k$。softmax のヤコビ行列は$\max p(1-p)$の$1$〜$2$倍で、最大がただ$1$つのスコアを大きくすると$0$に近づく（\cref{thm:03-var,thm:03-jac,prop:03-limit}）。
+\item 層正規化は$c>0$倍と定数の加算、RMSNorm は$c>0$倍に不変（$\varepsilon=0$）。RMSNorm のヤコビ行列は入力の大きさに反比例する（$\varepsilon=0$、$d\ge2$。\cref{thm:03-inv,thm:03-normjac}）。
+\item 枝の出力の直前までの情報に関する条件付き期待値が$0$で、$2$乗の平均が$\sigma^2$なら、枝$L$本で$2$乗平均は$c^2L\sigma^2$増える（\cref{thm:03-resvar}）。
+\item 回転位置符号のスコアは位置の差だけで決まる（値を回さない場合。\cref{thm:03-rope}）。
+\item $d_k=d/h$、全結合層の中間幅$4d$なら、層の行列の母数は$12d^2$。因果マスクのもとで順伝播の掛け算は$12Td^2+T(T+1)d$、鍵と値を保存すれば$1$語あたり$O(d^2+td)$（\cref{prop:03-param,thm:03-cache}）。
+\end{itemize}
+\textbf{最初の問いの答え}：$\sqrt{d_k}$は、独立な成分の内積の標準偏差である。割らないと、初期化の直後のスコアの標準偏差が$\sqrt{d_k}$になり、重みが$1$点に寄って$q,k$を通る勾配が小さくなりうる（必ず学習が進まないという意味ではない）。過去の鍵と値は変わらないので、因果マスクのある網では文の最初から計算し直す必要はない。
+\end{summarybox}
+
+\noindent{\footnotesize\textbf{訳語}\quad 多頭注意（multi-head attention）、残差の枝（residual branch）、前置き・後置き正規化（pre-norm, post-norm）、層正規化（layer normalization）、二乗平均平方根による正規化（RMSNorm）、回転位置符号（rotary position embedding、RoPE）、鍵と値の保存（key–value cache）、順伝播（forward pass）。\par}
+
+\begin{linkbox}
+\textbf{前の章・冊から}：第2章の埋め込みから$h$を作る$G$の中身が\cref{def:03-net}である。ML2 第6章が残した「計算量」「学習する位置符号・相対位置」は\cref{sec:03-cost,sec:03-rope}で扱った。ML2 第2・3章が残した残差結合と正規化の置き場所は\cref{sec:03-residual}である。\textbf{次の章へ}：この網の母数を大量の文章から学ぶ事前学習と、大きさを増やしたときの性能（スケーリング）は第4章（予定）で扱う。
+\end{linkbox}
+
+\section{演習}\label{sec:03-ex}
+
+共通の定義：$T$個の位置の行列は行に位置を並べる。因果的な注意は、問い合わせ$q_t$、鍵$k_j$、値$v_j$から$s_{tj}=q_t\transp k_j/\sqrt{d_k}$を$j\le t$について作り、$a_{tj}=e^{s_{tj}}/\sum_{l\le t}e^{s_{tl}}$、出力$o_t=\sum_{j\le t}a_{tj}v_j$とする。softmax は$\mathrm{softmax}(s)_i=e^{s_i}/\sum_le^{s_l}$、$J(p)=\mathrm{diag}(p)-pp\transp$、ノルムは行列では作用素ノルム。回転$R(\alpha)$は角$\alpha$の$2$次元の回転行列。対数は自然対数。
+
+\begin{enshu}\label{enshu:03-A1}\Nan{A}（目安10分。道具：\cref{def:03-attn,def:03-net}）\quad
+幅$d=8$、頭$h=2$（$d_k=4$）、入力$5$個（$T=5$）、出力の記号$K=100$個の$1$層の網で、各行に注意と全結合層（中間幅$32$）を使う。次の行列の型を答えよ：$\bm Q$（$1$つの頭）、スコアと重み（$1$つの頭）、$1$つの頭の出力、$W_O$、全結合層の$2$つの行列、$U$、ロジット。また、重み行列の$0$でなくてよい成分は何個か。
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-A2}\Nan{A}（目安10分。道具：\cref{prop:03-param}）\quad
+$d=64$、$h=4$、層$L=2$、記号$K=1000$の網を考える。各層は多頭注意（切片なし、$d_k=d/h$）、中間幅$4d$の全結合層（切片あり）、その前の$\gamma,\beta$をもつ層正規化$2$個からなり、最後に層正規化$1$個、入力側と出力側の埋め込み行列（$d\times K$）が別にある。母数の個数を求めよ。$h=8$にするとどうなるか。$d_k=16$のまま$h=8$、$d=64$とした場合の注意の母数（$1$層）は何個か。
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-A3}\Nan{A}（目安10分。道具：\cref{def:03-attn}）\quad
+$d_k=1$、$T=3$の因果的な注意で、$(q_1,q_2,q_3)=(1,1,1)$、$(k_1,k_2,k_3)=(0,\log2,\log3)$、$(v_1,v_2,v_3)=(6,0,6)$とする。
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item 重み行列と出力$o_1,o_2,o_3$を求めよ。
+\item $k_3,v_3$を変えたとき、変わりうる出力はどれか。
+\item マスクをやめて全部の位置で softmax をとると、$o_1$はいくつか。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-A4}\Nan{A}（目安10分。道具：\cref{thm:03-rope,prop:03-period}）\quad
+$d_k=2$、$q=k=(1,0)\transp$、位置$m$の回転を$R(m\theta)$、$\theta=\pi/3$とする。
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item $(R(2\theta)q)\transp(R(5\theta)k)$を、回転してから内積をとる方法と、位置の差を使う方法の両方で求めよ。
+\item 差$n-m=0,1,2,3$の内積を求め、回転が一致する最小の正の周期を答えよ。
+\item $\theta=1$（ラジアン）なら周期はあるか。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-B1}\Nan{B}（目安20分。道具：\cref{thm:03-var}）\quad
+$q,k\in\R^{d_k}$は独立で、$q$の成分は独立、平均$0$、分散$1$、$\E q_i^4=\kappa<\infty$とする。
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item $k$の成分が独立で平均$\mu$、分散$1$のとき、$q\transp k$の平均と分散を求めよ。
+\item 代わりに$k=q$（独立でない）とすると、平均と分散はいくつか。成分が$\pm1$を半々にとる場合の値も述べよ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-B2}\Nan{B}（目安25分。道具：\cref{thm:03-inv,thm:03-normjac}）\quad
+$d=2$、$x=(3,-1)\transp$。$\gamma=\ind$、$\beta=0$の層正規化$\mathrm{LN}(x)=(x-\bar x\ind)/\sqrt{s^2+\varepsilon}$（$s^2$は成分の平均との差の$2$乗の平均）と、$\mathrm{RMSNorm}(x)=x/\sqrt{r^2+\varepsilon}$（$r^2=\norm x^2/2$）を考える。
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item $\varepsilon=0$で、$x$、$5x$、$x+\ind$に対する$2$つの値を求めよ。
+\item $\varepsilon=1$で、$\mathrm{LN}(x)$と$\mathrm{LN}(5x)$を求め、$\varepsilon=0$の値との比を述べよ。
+\item $\varepsilon=0$の$\mathrm{RMSNorm}$のヤコビ行列を$x$で求め、$x$を掛けると$0$になることと、ノルムを確かめよ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-B3}\Nan{B}（目安20分。道具：\cref{thm:03-cache}）\quad
+幅$d=64$、$1$層の網で、記号を$1$つずつ作って長さ$T=100$にする（$t=1,\dots,100$の順に、長さ$t$の第$t$行が要る）。長さ$t$の順伝播の掛け算は、射影と全結合層（中間幅$4d$）で$12td^2$回、スコアと値の和で$t(t+1)d$回、鍵と値を保存して第$t$行だけを計算するときは$12d^2+2td$回と数える。
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item 毎回全部を計算し直す場合と、保存する場合の総回数と、その比を求めよ。
+\item 長さ$100$で保存している数は何個か。
+\item 長さ$t$の順伝播$1$回（下三角だけを計算）で、$t(t+1)d$が$12td^2$を超える$t$の範囲を求めよ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-B4}\Nan{B}（目安20分。道具：\cref{thm:03-resvar}）\quad
+$1$座標の$x_l=x_{l-1}+c\,r_l$（$l=1,\dots,48$）で、$x_0$は平均$0$、分散$1$、各$r_l$は平均$0$、分散$1$とする。
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item $x_0,r_1,\dots,r_{48}$が互いに独立で$c=1$のとき、$\Var x_{48}$を求めよ。
+\item $c=1/\sqrt{48}$ではいくつか。
+\item $x_0$と独立な同じ変数$r$を全部の$r_l$に使うとき、$c=1$と$c=1/\sqrt{48}$の値を求めよ。
+\item (1) の独立性の仮定を、同じ結論が保たれる弱い条件に取り替えよ。条件は$1$つの式で述べよ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-C1}\Nan{C}（目安40分。道具：\cref{thm:03-jac,prop:03-limit}）\quad
+$n\ge2$、$s\in\R^n$、$p=\mathrm{softmax}(s)$、$v_1,\dots,v_n\in\R^{d}$、$o(s)=\sum_jp_jv_j$とする。$m=\max p_i$。
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item $o$の$s$に関する微分（$d\times n$行列）を求め、任意の$c\in\R^d$で$\norm{Do(s)}\le\norm{M_c}\,\norm{J(p)}$を示せ。$M_c$は第$j$列が$v_j-c$の行列。
+\item $\norm{J(p)}\le2(1-m)$を示せ。
+\item 最大の成分が$1$つで、$2$番目との差が$\Delta>0$のとき、$\norm{Do(s)}$を$n,\Delta,\max_j\norm{v_j-v_{i^*}}$で上から抑えよ（$i^*$は最大の位置）。
+\item $s=\lambda g$（$g$の最大が$r$個同点）で$r\ge2$、$\lambda\to\infty$のとき、$\norm{J(p)}$の極限を求め、(3) のような指数的な減少が起きないことを述べよ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-C2}\Nan{C}（目安40分。道具：\cref{thm:03-rope}）\quad
+整数$m$ごとに直交行列$B_m\in\R^{d\times d}$があり、$B_0=I$とする。
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item すべての$q,k\in\R^d$と整数$m,n$で$(B_mq)\transp(B_nk)$が$q,k,n-m$だけで決まることと、直交行列$B$があって$B_m=B^m$となることが同値であることを示せ。
+\item 直交性をやめて$B_m=2^mI$とすると、内積は何で決まるか。
+\item (1) の形の$B_m$で、位置$t$の問い合わせに$B_{t+s}$、位置$j$の鍵に$B_{j+s}$を掛け、値は回さないとき、因果的な注意の出力が$s$によらないことを示せ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-C3}\Nan{C}（目安40分。道具：\cref{thm:03-cache}）\quad
+$2$層の網で、各層の写像は$x_t'=f_l(\,o_t,\,x_t)$（$f_l$は固定した関数、$o_t$はその層の因果的な注意の出力で、$q_t,k_t,v_t$は層の入力の第$t$行$x_t$だけで決まる）とする。
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item 記号を$1$つ足したとき、過去の行の鍵・値・出力が変わらないことと、第$t+1$行が保存した鍵と値から計算できることを、層の順に示せ。
+\item 具体例：$d_k=1$で、全部の$q=0$（重みは一様）、$v_t=x_t$、$f_l(o,x)=o$とする。入力が$(6,0)$から$(6,0,12)$に延びるとき、各層の出力を求めよ。
+\item (2) でマスクをやめた場合の出力を求め、保存した値のうち使えなくなるものを指摘せよ。
+\end{enumerate}
+\end{enshu}
+
+% ===== ch03_ans.tex =====
+\clearpage
+\section{演習の解答}\label{sec:03-ans}\normalsize
+
+\begin{kaitou}{enshu:03-A1}
+$\bm Q$は$5\times4$、スコアと重みは$5\times5$、$1$つの頭の出力は$5\times4$（$2$つ並べて$5\times8$）、$W_O$は$8\times8$、全結合層の行列は$8\times32$と$32\times8$、$U$は$8\times100$、ロジットは$5\times100$。重みで$0$でなくてよい成分は$j\le t$の$5\cdot6/2=15$個。
+\end{kaitou}
+
+\begin{kaitou}{enshu:03-A2}
+$1$層は$12d^2+9d=49152+576=49728$個。$2$層で$99456$、最後の正規化$2d=128$、埋め込み$2dK=128000$を足して$227584$個。$h=8$でも$d_k=8$となるだけで同じ。$d_k=16$、$h=8$なら、$W_Q,W_K,W_V$が$3hdd_k=24576$個、$W_O$（$128\times64$）が$8192$個で、合計$32768$個（$d_k=d/h$のときの$4d^2=16384$の$2$倍）。
+\end{kaitou}
+
+\begin{kaitou}{enshu:03-A3}
+(1) $s_{tj}=k_j$なので、重みの行は$(1,0,0)$、$(1/3,2/3,0)$、$(1/6,1/3,1/2)$。$o_1=6$、$o_2=6/3+0=2$、$o_3=6/6+0+6/2=4$。
+
+(2) $o_3$だけ。$o_1,o_2$の式に$k_3,v_3$は現れない。
+
+(3) 第$1$行の重みが$(1/6,1/3,1/2)$になり、$o_1=4$。
+\end{kaitou}
+
+\begin{kaitou}{enshu:03-A4}
+(1) 回すと$R(2\pi/3)q=(-\tfrac12,\tfrac{\sqrt3}2)\transp$、$R(5\pi/3)k=(\tfrac12,-\tfrac{\sqrt3}2)\transp$で、内積は$-\tfrac14-\tfrac34=-1$。差は$3$なので$q\transp R(3\theta)k=\cos\pi=-1$。
+
+(2) 内積は$\cos(\Delta\pi/3)$で、$1,\ \tfrac12,\ -\tfrac12,\ -1$。$\theta=2\pi\cdot\frac16$だから最小の周期は$6$。
+
+(3) $1/(2\pi)$は無理数なので、異なる整数の差で回転は一致せず、周期はない。
+\end{kaitou}
+
+\begin{kaitou}{enshu:03-B1}
+(1) $\E[q\transp k]=\sum_i\E q_i\,\E k_i=0$。$q$は平均$0$で独立だから$\E q_iq_{i'}=\delta_{ii'}$、よって$\E(q\transp k)^2=\sum_i\E k_i^2=d_k(1+\mu^2)$。分散も$d_k(1+\mu^2)$。
+
+(2) $q\transp q=\sum q_i^2$。平均は$d_k$、$q_i^2$は独立なので分散は$d_k(\kappa-1)$。$\pm1$なら$\kappa=1$で分散は$0$（値はつねに$d_k$）。
+\end{kaitou}
+
+\begin{kaitou}{enshu:03-B2}
+(1) $\bar x=1$、$x-\bar x\ind=(2,-2)\transp$、$s=2$で$\mathrm{LN}(x)=(1,-1)\transp$。$5x$と$x+\ind$でも同じ。$r^2=5$で$\mathrm{RMSNorm}(x)=(3,-1)\transp/\sqrt5$、$5x$でも同じ。$x+\ind=(4,0)\transp$では$r^2=8$で$(\sqrt2,0)\transp$。
+
+(2) $\mathrm{LN}(x)=(2,-2)\transp/\sqrt5$、$\mathrm{LN}(5x)=(10,-10)\transp/\sqrt{101}$。$\varepsilon=0$の値との比は$2/\sqrt5\approx0.894$と$10/\sqrt{101}\approx0.995$で、入力が大きいほど$1$に近い。
+
+(3)
+\[
+DN(x)=\frac1{\sqrt5}\Bigl(I-\frac{xx\transp}{10}\Bigr)=\frac1{10\sqrt5}\begin{pmatrix}1&3\\3&9\end{pmatrix}.
+\]
+$(1,3)x=3-3=0$、$(3,9)x=9-9=0$。固有値は$1/\sqrt5$と$0$で、ノルムは$1/\sqrt5=1/r$。
+\end{kaitou}
+
+\begin{kaitou}{enshu:03-B3}
+(1) 全部計算し直す場合は$6T(T+1)d^2+T(T+1)(T+2)d/3=248217600+21977600=270195200$回。保存する場合は$12Td^2+T(T+1)d=4915200+646400=5561600$回。比は約$48.6$倍。
+
+(2) 鍵と値で$2Td=12800$個。
+
+(3) $t(t+1)d>12td^2$は$t+1>12d=768$、つまり$t\ge768$。
+\end{kaitou}
+
+\begin{kaitou}{enshu:03-B4}
+(1) 独立なので分散が加わり、$1+48=49$。(2) $1+48\cdot\frac1{48}=2$。(3) $x_{48}=x_0+48cr$で分散は$1+48^2c^2$。$c=1$で$2305$、$c=1/\sqrt{48}$で$49$。(4) 各$r_l$の平均$0$、分散$1$はそのままで、すべての$l$で$\E[x_{l-1}r_l]=0$であれば足りる（\cref{thm:03-resvar}の (H2) の$\E[r_l\mid\mathcal F_{l-1}]=0$からこれが出る）。
+\end{kaitou}
+
+\begin{kaitou}{enshu:03-C1}
+(1) $M=(v_1,\dots,v_n)$とすると$o=Mp$で、$Do(s)=MJ(p)$。$J(p)$は対称で$J(p)\ind=0$なので$\ind\transp J(p)=0$。よって$MJ=(M-c\ind\transp)J=M_cJ$で、作用素ノルムの劣乗法性から出る。
+
+(2) $J=J(p)$は対称半正定値だから、ノルムは最大固有値$\lambda$である。固有ベクトル$u$の$\abs{u_i}$が最大の$i$で、$\lambda\abs{u_i}\le\sum_j\abs{J_{ij}}\abs{u_j}\le\abs{u_i}\sum_j\abs{J_{ij}}$。行の絶対値の和は$2p_i(1-p_i)$。$p_i=m$なら$p_i(1-p_i)\le1-m$、そうでない$i$でも$p_i\le1-m$なので$p_i(1-p_i)\le1-m$。よって$\lambda\le2(1-m)$。
+
+(3) $j\ne i^*$で$p_j\le p_j/p_{i^*}=e^{s_j-s_{i^*}}\le e^{-\Delta}$だから$1-m\le(n-1)e^{-\Delta}$。$D=\max_j\norm{v_j-v_{i^*}}$、$c=v_{i^*}$とすると、$\norm{M_c}^2$は列の$2$乗ノルムの和$(n-1)D^2$以下。よって
+\[
+\norm{Do(s)}\le2(n-1)^{3/2}De^{-\Delta}.
+\]
+
+(4) $p$は同点の$r$個の上の一様分布に近づき、$J$は$\mathrm{diag}(u)-uu\transp$に近づく。その固有値は$1/r$（$r-1$重）と$0$なので、ノルムの極限は$1/r>0$。最大と$2$番目の差が$\lambda$を大きくしても$0$のままで、(3) の仮定$\Delta>0$がみたされないからである。
+
+\textbf{採点基準}（10点）：(1) 微分$2$、$\ind$を使った中心の移動$2$。(2) $2$。(3) $1-m$の評価$1$、$\norm{M_c}$の評価$1$。(4) 極限$1$、理由$1$。
+\end{kaitou}
+
+\begin{kaitou}{enshu:03-C2}
+(1) $B$が直交で$B_m=B^m$なら、$B\transp=B^{-1}$より$(B_mq)\transp(B_nk)=q\transp B^{n-m}k$。逆に、内積が$q,k,n-m$だけで決まるとする。$q,k$は任意なので行列$B_m\transp B_n$が$n-m$だけで決まり、$(m,n)$を$(0,n-m)$に替えて$B_m\transp B_n=B_0\transp B_{n-m}=B_{n-m}$。左から$B_m$を掛け、直交性$B_mB_m\transp=I$を使うと$B_n=B_mB_{n-m}$、つまりすべての整数$m,l$で$B_{m+l}=B_mB_l$。$B=B_1$とおくと、帰納法で$m\ge0$に対し$B_m=B^m$。また$B_{-m}B_m=B_0=I$より$B_{-m}=B^{-m}$。
+
+(2) $2^{m+n}q\transp k$で、和$m+n$で決まる。
+
+(3) スコアは$(B_{t+s}q_t)\transp(B_{j+s}k_j)=q_t\transp B^{j-t}k_j$を$\sqrt{d_k}$で割ったもので、$s$を含まない。重みが同じで、値$v_j$には何も掛けないので、出力も同じ。
+
+\textbf{採点基準}（10点）：(1) の十分性$2$、必要性で$B_m\transp B_n=B_{n-m}$を出す$2$、加法性$2$、負の整数まで$1$。(2) $1$。(3) $2$。
+\end{kaitou}
+
+\begin{kaitou}{enshu:03-C3}
+(1) 第$1$層の入力の過去の行は、記号を足しても同じである。$q_s,k_s,v_s$は第$s$行だけで決まるので変わらず、$o_s$は$j\le s$の$k_j,v_j$と$q_s$の式なので変わらない。よって出力$x_s'=f_1(o_s,x_s)$も同じで、これが第$2$層の入力の過去の行だから、同じ議論が第$2$層でも成り立つ。第$t+1$行は、第$1$層で入力$x_{t+1}$から$q,k,v$を作り、保存した$k_j,v_j$（$j\le t$）と合わせて$o_{t+1}$と出力を求め、それを第$2$層の入力の第$t+1$行として同じことをする。
+
+(2) 因果的なら出力は入力の先頭からの平均である。$(6,0)$では第$1$層$(6,3)$、第$2$層$(6,4.5)$。$(6,0,12)$では第$1$層$(6,3,6)$、第$2$層$(6,4.5,5)$。過去の行は変わらない。
+
+(3) 全体の平均になる。$(6,0)$では第$1$層$(3,3)$、第$2$層$(3,3)$。$(6,0,12)$では第$1$層$(6,6,6)$、第$2$層$(6,6,6)$。第$1$層の値（入力$6,0$）は変わらないが、第$2$層の値（第$1$層の出力）は$3$から$6$に変わるので使えない。各層の出力も同じく変わる。
+
+\textbf{採点基準}（10点）：(1) の不変性を層の順に$3$、新しい行の計算$2$。(2) $2$。(3) 値$1$、指摘$2$。
+\end{kaitou}
+
+% ===== 99_bib.tex =====
+\clearpage
+\begin{thebibliography}{99}
+\bibitem{breiman1957}
+L. Breiman, The individual ergodic theorem of information theory, \emph{The Annals of Mathematical Statistics} \textbf{28}(3) (1957), 809--811. 訂正：\textbf{31}(3) (1960), 809--810.（書誌を確認。本文は読んでいない）
+
+\bibitem{covert2006}
+T. M. Cover, J. A. Thomas, \emph{Elements of Information Theory}, 2nd ed., Wiley-Interscience, 2006.（書誌を確認。本文は読んでいない）
+
+\bibitem{shannon1948}
+C. E. Shannon, A mathematical theory of communication, \emph{The Bell System Technical Journal} \textbf{27}(3), 379--423; \textbf{27}(4), 623--656 (1948).（書誌を確認。本文は読んでいない）
+\bibitem{gage1994}
+P. Gage, A new algorithm for data compression, \emph{The C Users Journal} \textbf{12}(2) (1994), 23--38.（書誌を確認。本文は読んでいない）
+
+\bibitem{sennrich2016}
+R. Sennrich, B. Haddow, A. Birch, Neural machine translation of rare words with subword units, \emph{Proceedings of the 54th Annual Meeting of the Association for Computational Linguistics} (2016), 1715--1725.
+
+\bibitem{kudo2018}
+T. Kudo, Subword regularization: improving neural network translation models with multiple subword candidates, \emph{Proceedings of the 56th Annual Meeting of the Association for Computational Linguistics} (2018), 66--75.
+
+\bibitem{press2017}
+O. Press, L. Wolf, Using the output embedding to improve language models, \emph{Proceedings of the 15th Conference of the European Chapter of the Association for Computational Linguistics}, Volume 2 (2017), 157--163.
+
+\bibitem{mikolov2013}
+T. Mikolov, I. Sutskever, K. Chen, G. Corrado, J. Dean, Distributed representations of words and phrases and their compositionality, \emph{Advances in Neural Information Processing Systems} 26 (2013).（書誌を確認。本文は読んでいない）
+
+\bibitem{levy2014}
+O. Levy, Y. Goldberg, Neural word embedding as implicit matrix factorization, \emph{Advances in Neural Information Processing Systems} 27 (2014), 2177--2185.
+
+\bibitem{rfc3629}
+F. Yergeau, \emph{UTF-8, a transformation format of ISO 10646}, RFC 3629, Internet Engineering Task Force, 2003.（書誌を確認。本文は読んでいない）
+\bibitem{vaswani2017}
+A. Vaswani, N. Shazeer, N. Parmar, J. Uszkoreit, L. Jones, A. N. Gomez, {\L}. Kaiser, I. Polosukhin, Attention is all you need, \emph{Advances in Neural Information Processing Systems} 30 (2017). arXiv:1706.03762.（書誌を確認。本文は読んでいない）
+
+\bibitem{su2021}
+J. Su, Y. Lu, S. Pan, B. Wen, Y. Liu, RoFormer: Enhanced transformer with rotary position embedding, arXiv:2104.09864 (2021). 学術誌版は \emph{Neurocomputing} \textbf{568} (2024), 127063.（書誌を確認。本文は読んでいない）
+
+\bibitem{ba2016}
+J. L. Ba, J. R. Kiros, G. E. Hinton, Layer normalization, arXiv:1607.06450 (2016).（書誌を確認。本文は読んでいない）
+
+\bibitem{zhang2019}
+B. Zhang, R. Sennrich, Root mean square layer normalization, \emph{Advances in Neural Information Processing Systems} 32 (2019). arXiv:1910.07467.（書誌を確認。本文は読んでいない）
+
+\bibitem{xiong2020}
+R. Xiong, Y. Yang, D. He, K. Zheng, S. Zheng, C. Xing, H. Zhang, Y. Lan, L. Wang, T. Liu, On layer normalization in the Transformer architecture, \emph{Proceedings of the 37th International Conference on Machine Learning}, PMLR \textbf{119} (2020), 10524--10533.（書誌を確認。本文は読んでいない）
+\end{thebibliography}
+
+\end{document}

@@ -1,0 +1,706 @@
+\setcounter{chapter}{4}
+\chapter{欠測データの理論と尤度・多重代入法}\label{ch:05}
+
+途中で来なくなった患者を除いて2群の平均を比べると、何を比べたことになるのだろうか。12週の試験で、実薬群では症状の重い患者ほど来院をやめ、対照群ではやめる人が重症度と関係しないとする。残った人だけの平均を比べると、実薬群は軽症の人が多い集団になる。対照群との差には、薬の効果のほかに、残った人の顔ぶれの違いが混じる。この章は、この混じり方を式にし、欠けた値について何を仮定すれば目的の量が取り出せるかを調べる。道具は、欠測の仕組みの分類、観測データの尤度、そして欠けた値を何度も埋める多重代入法（既存参考書では多重補完）である。
+
+\begin{goalbox}
+\begin{enumerate}
+\item MCAR（missing completely at random）、MAR（missing at random）、MNAR（missing not at random）を式で書き、MARの「実現した値で成り立つ」と「全ての値で成り立つ」を区別できる。
+\item 欠測の仕組みを尤度で無視できるための条件を述べて証明し、条件を外すと何が起きるかを例で示せる。
+\item 2時点のMMRMの最尤推定量を尤度の因数分解で導き、脱落者の値がどう補われているかを読める。
+\item 共分散の誤りがMARの下で偏りを生みうること、標準誤差に観測情報量を使う理由を、式で示せる。
+\item ルービンの規則の$(1+1/m)$を証明し、代入モデルと解析モデルが食い違うと分散がどちらに外れるかを計算できる。
+\item 完全ケース解析が正しい条件を述べ、「MCARでなければ偏る」が誤りであることを示せる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad 第1章（クラスタ数$K\to\infty$の漸近論。識別の仮定と推定の仮定の区別）、第2章（作業相関。\cref{cex:02-mar}）、第3章（REMLの定義）。多変量正規分布、条件つき期待値、大数の法則と中心極限定理（PR2）。事前分布と事後分布（統計検定1級の範囲）。欠測の3分類、IPW、EMアルゴリズム、ルービンの規則の式と分散分解は、既存参考書の「欠測データとEMアルゴリズム」の章にある。ここでは繰り返さず、その先を扱う。
+
+\medskip
+\needspace{18\baselineskip}
+\noindent\textbf{この章の記号}\par\nopagebreak
+{\footnotesize
+\begin{longtable}{@{}lL{0.74\linewidth}@{}}
+\toprule
+記号 & 意味\\
+\midrule\endhead
+$i$、$K$、$j$、$n$ & 人（クラスタ）の番号と人数、時点の番号と数。漸近論では$K\to\infty$で、$n$は固定\\
+$Y_i$、$R_i$ & 人$i$の完全データ（$n$次元）と観測指示（成分が$1$なら観測）。2時点では$R_i$は$Y_{i2}$の観測指示（$0$か$1$）\\
+$y_{(r)}$、$y_{(-r)}$ & $r$の下で観測される成分と欠ける成分。$y_{\mathrm{obs}}$、$y_{\mathrm{mis}}$とも書く\\
+$f(y;\theta)$、$h_\psi(r\mid y)$ & 完全データの密度と、$\Prob(R=r\mid Y=y)$（欠測の仕組み）。$h$は第2章のリンクの逆関数とは別\\
+$\pi(y_1)$、$p$ & 2時点で$\Prob(R=1\mid Y_1=y_1)$と$p=\Prob(R=1)$。この章の$p$は次元ではない\\
+$\mu_t,\sigma_{st}$、$\alpha,\beta,\tau^2$ & 平均と共分散の成分、$Y_2$の$Y_1$への回帰の切片・傾き・残差分散。5.6節の$\beta_0,\hat\beta$は回帰係数のベクトル\\
+$m$ & 代入の回数（第1章の$m_{\max}$、$m(x)$とは別）\\
+$m_R$ & $\E[Y_1\mid R=1]$（観測された人の$Y_1$の平均）\\
+$\rho$ & 事前分布の密度（観測確率$\pi(y_1)$と区別する）\\
+$Q$、$\hat Q_k$、$W_k$、$\bar Q_m$ & 知りたい量、$k$番目の代入データでの推定値と分散、$\hat Q_k$の平均（第3章の行列$Q$とは別）\\
+$\bar W$、$B$、$T$ & 代入内分散、代入間分散、合成した分散（第1章の行列$B$とは別）\\
+\bottomrule
+\end{longtable}\addtocounter{table}{-1}}
+
+\noindent\textbf{証明なしに使う事実}
+\begin{enumerate}[label=(K\arabic*),leftmargin=*]
+\item （PR2 定理5.10、定理8.1、定理8.20、定理4.15）大数の強法則、中心極限定理（1次元と多次元）、スラツキーの定理。
+\item （PR2 定理3.7）条件つき期待値の性質（塔性、取り出し）。$\E Z^2<\infty$なら、$\Var Z=\E\{\Var(Z\mid\mathcal G)\}+\Var\{\E(Z\mid\mathcal G)\}$（塔性から直接確かめられる）。
+\item （PR1 定理6.11）非負の可測関数の積分は順序を入れ替えられる（トネリの定理）。
+\end{enumerate}
+
+\section{欠測の記号とMCAR・MAR・MNAR}\label{sec:05-mech}
+
+まず、残った人だけの比較がずれる様子を、手で計算できる例で見る。
+
+\begin{reidai}[残った人だけを比べる]\label[reidai]{reidai:05-cc}
+重症度$X$（軽症$0$、重症$1$）が半々の集団を、2群に無作為に分ける。群$a$（実薬$1$、対照$0$）の応答$Y$の平均は、軽症で$10-2a$、重症で$20-2a$とする。観測される確率は、対照群では重症度によらず$0.9$、実薬群では軽症$0.9$、重症$0.5$とする。観測された人だけで比べた平均の差（人数が無限大の極限）を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:05-cc}
+真の群差は、重症度の分布が両群で同じなので$-2$である。実薬群で観測される人の割合は$0.5\times0.9+0.5\times0.5=0.7$で、観測された人の平均は$(0.45\times8+0.25\times18)/0.7=8.1/0.7\approx11.57$。対照群は観測確率が共通なので平均は$15$のまま。差は$\mathbf{-3.43}$で、効果を$1.7$倍に大きく見せる。比べたのは、軽症が$0.45/0.7\approx64\%$の実薬群と、軽症が$50\%$の対照群である。
+\end{kaitou}
+
+\noindent この例では、$X$を与えれば観測は$Y$と関係しない。それでも$X$を無視した比較は偏る。大事なのは、欠け方が何と関係するか、と、解析がそれを使っているか、の2つである。
+
+\begin{teigi}[欠測の仕組み]\label[teigi]{def:05-mech}
+完全データ$Y\in\R^n$は、直積測度$\nu=\nu_1\otimes\dots\otimes\nu_n$（各$\nu_j$はルベーグ測度か数え上げ測度）に関する密度$f(y;\theta)$をもつとする。観測指示$R\in\{0,1\}^n$の条件つき確率を$h_\psi(r\mid y)=\Prob(R=r\mid Y=y)$（$y$について可測、$\sum_rh_\psi(r\mid y)=1$）とする。
+\begin{itemize}
+\item \emphx{MCAR}（missing completely at random）：$h_\psi(r\mid y)$が$y$によらない。
+\item \emphx{全ての値でのMAR}：すべての$r,\psi$と、$y_{(r)}=y'_{(r)}$となるすべての$y,y'$について$h_\psi(r\mid y)=h_\psi(r\mid y')$。
+\item \emphx{実現した値でのMAR}：手元に観測された$(\tilde r,\tilde y_{(\tilde r)})$について、$y_{(\tilde r)}=\tilde y_{(\tilde r)}$となる$y$の上で、$h_\psi(\tilde r\mid y)$がすべての$\psi$で欠けた成分$y_{(-\tilde r)}$によらない。
+\item \emphx{MNAR}（missing not at random）：全ての値でのMARでない。
+\end{itemize}
+$K$人のデータでは、各人について同じ条件を課す。
+\end{teigi}
+
+\noindent 条件は密度のある値の上で考え、測度$0$の集合では版の違いを無視する。MARという言葉は、この2つの意味で使われることがあり、混同を避けるには毎回どちらかを言う\cite{seaman2013}。尤度やベイズの推測には「実現した値」で足り（\cref{thm:05-ignor}）、繰り返し抽出したときの推定量の分布を語るには「全ての値」が要る。2つは一致しない。
+
+\begin{rei}[2時点の脱落]\label[rei]{ex:05-two}
+$Y=(Y_1,Y_2)$で$Y_1$は常に観測、$Y_2$が欠けることがある。$r$は$(1,1)$か$(1,0)$の2通りで、$R$は$Y_2$の観測指示$0,1$で書ける。$h_\psi((1,0)\mid y)$が$y_1$だけの関数なら全ての値でのMARで、これは条件つき独立$R\indep Y_2\mid Y_1$と同じである。$h_\psi((1,0)\mid y)$が$y_2$に依存する仕組みは、MNARである。ところが、ある人で$Y_1,Y_2$が両方観測されたとする。欠けた成分がないので、\cref{def:05-mech}の実現した値でのMARは、仕組みがMNARでも自動的に成り立つ。欠けが1件もないデータでは、実現した値でのMARは何の制限でもない。一方、そのデータを生んだ仕組みがMNARなら、「次に同じ調査をしたら」の話（推定量の偏り）はMARのときと違う。
+\end{rei}
+
+\begin{reidai}[尤度は無視できるが、推定量は偏る]\label[reidai]{reidai:05-realised}
+$Y\sim\Be(\theta)$の$K$人で、$Y=1$の人は必ず、$Y=0$の人は確率$0.5$で観測される（MNAR）。たまたま全員が観測され、$1$が$s$人だった。$\theta$の尤度と、観測された値の割合という推定量の繰り返しの性質を調べよ。
+\end{reidai}
+\begin{kaitou}{reidai:05-realised}
+全員観測なので、正しい尤度は$\theta^s\{0.5(1-\theta)\}^{K-s}$で、$\theta$の関数としては仕組みを無視した$\theta^s(1-\theta)^{K-s}$に比例する。実現した値でのMARが成り立っているからで、尤度だけを使う推測は変わらない。しかし「同じ調査を繰り返して、観測された値の割合を計算する」手続きは、$K\to\infty$で$\theta/\{\theta+0.5(1-\theta)\}$に収束する。$\theta=0.5$なら$2/3$である。繰り返しのなかでは欠ける人が現れ、そのとき尤度は無視できないので、手元の1回の尤度の形だけから、推定量の偏りは読めない。
+\end{kaitou}
+
+\noindent 時点が3つ以上で欠け方が不規則なとき（1回休んでまた来るなど）は、どの成分が観測されるかが$r$ごとに違うので、MARは一般に1つの条件つき独立の形には書けない。脱落して戻らない（\emphx{単調}な欠測）なら、各時点の脱落がそれまでの値だけに依存する、という形で書ける。
+
+MARかMNARかは、観測データの分布だけからは決まらない。単調な2時点の場合、どんな観測分布にも、欠けた$Y_2$の分布として「同じ$Y_1$で観測された人の$Y_2$の分布」を当てはめれば、観測分布を変えずにMARになる（\cref{sec:01-picture}の\cref{tab:01-ident}の直前で述べた1変数の議論と同じ）。同じ理由で、MNARの仕組みも当てはめられる。MARは識別の仮定であって、データが確かめるものではない。
+
+\begin{reidai}[同じ観測データ、違う答え]\label[reidai]{reidai:05-ident}
+100人の2値の応答で、$Y_1$は全員分ある。$Y_1=0$の40人のうち10人は$Y_2$が欠け、残り30人のうち$Y_2=1$は6人。$Y_1=1$の60人のうち30人は$Y_2$が欠け、残り30人のうち$Y_2=1$は21人。この表から読める割合を母集団の値とみなし、$\Prob(Y_2=1)$を、(a) 残った人の割合、(b) MAR、(c) 欠けた人の割合が同じ$Y_1$の残った人より$0.2$高い、の3通りで求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:05-ident}
+(a) $27/60=\mathbf{0.45}$。(b) $Y_1$の層ごとに、欠けた人にも残った人の割合（$0.2$と$0.7$）を当てる。$0.4\times0.2+0.6\times0.7=\mathbf{0.50}$。(c) 層の中で残った人と欠けた人を分けて足す。$0.4\times(0.75\times0.2+0.25\times0.4)+0.6\times(0.5\times0.7+0.5\times0.9)=0.1+0.48=\mathbf{0.58}$。
+\end{kaitou}
+
+\noindent (b)と(c)は、観測できる量（$Y_1$の分布、層ごとの欠測の割合、残った人の$Y_2$の分布）がまったく同じである。違うのは欠けた人の$Y_2$だけで、データはそこについて何も言わない。欠けた全員が$0$なら$0.27$、全員が$1$なら$0.67$なので、仮定なしに分かるのはこの区間だけである。MARは区間の中の1点を選ぶ仮定である。(a)の$0.45$はMARの答えとも違う。残った人には$Y_1=1$の人が半分（母集団では6割）しかいないからである。
+
+\section{無視可能性}\label{sec:05-ignor}
+
+観測できるのは$(R,Y_{(R)})$である。その尤度には、欠けた成分を積分した形が入る。積分の中に欠測の仕組み$h_\psi$が混じると、$\theta$の推測のたびに欠測のモデルが要る。MARは、$h_\psi$を積分の外へ出せるという条件である。
+
+\begin{teiri}[無視可能性（ルービン）]\label[teiri]{thm:05-ignor}
+$(Y_i,R_i)$（$i=1,\dots,K$）は独立で、\cref{def:05-mech}の密度$f(y;\theta)h_\psi(r\mid y)$をもち（$\nu$と数え上げ測度の積に関して）、観測されたのは$(\tilde r_i,\tilde y_{i,\mathrm{obs}})$とする。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item 各人で実現した値でのMARが成り立つ。$h_\psi(\tilde r_i\mid y)=g_i(\psi)$（$y_{(-\tilde r_i)}$によらない）。
+\item 母数の範囲は直積$(\theta,\psi)\in\Theta\times\Psi$である。
+\end{enumerate}
+$L_{\mathrm{ig}}(\theta)=\prod_i\int f(\tilde y_{i,\mathrm{obs}},y_{\mathrm{mis}};\theta)\,\nu_{\mathrm{mis}}(\dd y_{\mathrm{mis}})$とおく。このとき
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item 尤度は$L(\theta,\psi)=\bigl\{\prod_ig_i(\psi)\bigr\}L_{\mathrm{ig}}(\theta)$である。
+\item $\prod_ig_i(\psi)>0$と$L_{\mathrm{ig}}(\theta')>0$をみたす所では、$L(\theta,\psi)/L(\theta',\psi)=L_{\mathrm{ig}}(\theta)/L_{\mathrm{ig}}(\theta')$で、$\psi$によらない。$\sup_\psi\prod_ig_i(\psi)$が正で最大値をとり、$\sup_\theta L_{\mathrm{ig}}(\theta)>0$なら、同時の最尤推定量の集合は「$L_{\mathrm{ig}}$を最大にする$\theta$」と「$\prod g_i$を最大にする$\psi$」の直積である。
+\item さらに(H3)事前分布が独立で密度が$\rho_1(\theta)\rho_2(\psi)$であり、$0<\int L_{\mathrm{ig}}(\theta)\rho_1(\theta)\dd\theta<\infty$、$0<\int\prod_ig_i(\psi)\,\rho_2(\psi)\dd\psi<\infty$なら、$\theta$の事後分布の密度は$L_{\mathrm{ig}}(\theta)\rho_1(\theta)/\int L_{\mathrm{ig}}\rho_1$である。
+\end{enumerate}
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+(a) 観測$(R=r,\,Y_{(r)}\in A)$の確率は、(K3)より
+\[
+\Prob(R=r,Y_{(r)}\in A)=\int_A\Bigl\{\int f(y;\theta)h_\psi(r\mid y)\,\nu_{\mathrm{mis}}(\dd y_{\mathrm{mis}})\Bigr\}\nu_{\mathrm{obs}}(\dd y_{\mathrm{obs}})
+\]
+で、波かっこが$(R,Y_{(R)})$の密度である。(H1)より、観測値では$h_\psi(\tilde r_i\mid y)$は$y_{\mathrm{mis}}$によらないので積分の外に出る。残りは$f$の$y_{\mathrm{mis}}$についての積分である。独立な人について掛ける。(b) 比の性質は(a)から直ちに従う。(H2)より、$\theta$を動かしても$\psi$の範囲は変わらず、逆も同じである。非負の2つの因子の積の最大値は、それぞれの最大値の積で、$\prod g_i$の最大値が正、$\sup L_{\mathrm{ig}}>0$なので、最大点は各因子の最大点の組である。(c) 事後密度は$\prod g_i(\psi)L_{\mathrm{ig}}(\theta)\rho_1(\theta)\rho_2(\psi)$に比例する。(H3)より$\psi$で積分できて定数になる。
+\end{proof}
+
+\noindent 依存：(K3)。使われる場所：\cref{thm:05-mmrm}。欠測の仕組みを無視できる条件として、MARと母数が別々であることを示したのはルービンである\cite{rubin1976}。
+
+\noindent 具体例：2時点の正規モデル。(H1)が全ての値でのMAR（$h_\psi$が$\pi(y_1;\psi)$）で成り立ち、$\theta=(\mu,\Sigma)$と$\psi$が無関係なら、
+\[
+L_{\mathrm{ig}}(\theta)=\prod_{i=1}^K\phi(y_{i1};\mu_1,\sigma_{11})\prod_{i:R_i=1}\phi(y_{i2}\mid y_{i1};\theta)
+\]
+（$\phi$は正規密度）で、欠けた人は$Y_1$の密度だけを寄与する。これを\emphx{無視可能}という。
+
+\noindent 「無視できる」は、欠けた人を捨ててよいという意味ではない。$L_{\mathrm{ig}}$には欠けた人の$Y_1$が残っていて、その分が$\mu_1$と$\sigma_{11}$の推定に効き、$\mu_2$の推定にも伝わる。無視するのは、$R$の確率の式$h_\psi$だけである。また、定理は尤度の関数の形についての主張で、推定量の分布については何も言わない。推定量の偏りや分散を調べるときは、$R$が繰り返しのたびに変わることを考える必要があり、そこで全ての値でのMARが使われる（\cref{prop:05-consist}の(H1)）。
+
+\cref{reidai:05-ident}の(b)は、$L_{\mathrm{ig}}$の最大化そのものである。母数を$q=\Prob(Y_1=1)$、$r_y=\Prob(Y_2=1\mid Y_1=y)$とすると、$L_{\mathrm{ig}}=q^{60}(1-q)^{40}\cdot r_0^6(1-r_0)^{24}\cdot r_1^{21}(1-r_1)^9$で、$\hat q=0.6$、$\hat r_0=0.2$、$\hat r_1=0.7$、$\Prob(Y_2=1)$の最尤推定値は$(1-\hat q)\hat r_0+\hat q\hat r_1=0.5$である。尤度を因数に分け、条件つき分布を残った人から、条件の分布を全員から推定して合わせる。次節はこれを正規分布で行う。
+
+次の2つの反例は、仮定を1つずつ外す。
+
+\begin{hanrei}[(H1)だけを外す]\label[hanrei]{cex:05-mnar}
+$Y\sim\Be(\theta)$（$0<\theta<1$）で、観測確率は$\Prob(R=1\mid Y=1)=0.5$、$\Prob(R=1\mid Y=0)=0.9$と分かっている。$\psi$の範囲は1点なので(H2)は成り立つ。欠けた人があると$h_\psi(0\mid y)$が$y$に依存し、(H1)は壊れる。正しい尤度は、観測の$1$が$a$件、$0$が$b$件、欠測が$c$件なら
+\[
+L(\theta)=(0.5\theta)^a\{0.9(1-\theta)\}^b(0.1+0.4\theta)^c
+\]
+で、$0.1+0.4\theta=1-0.5\theta-0.9(1-\theta)$は欠測の確率である。$\theta=0.5$の100人なら、期待される件数は$(a,b,c)=(25,45,30)$で、正しいスコア$a/\theta-b/(1-\theta)+0.4c/(0.1+0.4\theta)$は$\theta=0.5$で$50-90+40=0$である。一方、欠測を無視した尤度は観測した人の割合$a/(a+b)=25/70\approx0.357$を最大点にする。$K\to\infty$でも偏りは消えない。
+\end{hanrei}
+
+\begin{hanrei}[(H2)だけを外す]\label[hanrei]{cex:05-distinct}
+$Y\sim\Be(\theta)$、$R\sim\Be(\theta)$で独立（仕組みはMCARなので(H1)は成り立つ）とする。$\psi=\theta$なので母数の範囲は直積でない。$K$人のうち観測が$c$人で、観測値に$1$が$s$個あるとき、正しい尤度は
+\[
+L(\theta)=\theta^c(1-\theta)^{K-c}\,\theta^s(1-\theta)^{c-s}
+\]
+で、最尤推定量は$(c+s)/(K+c)$である。無視した尤度の最大点は$s/c$である。$K=10$、$c=6$、$s=3$なら$9/16$と$1/2$で違う。この例ではどちらも$K\to\infty$で$\theta$に一致する。無視できないとは、尤度が変わるという意味で、必ず偏るという意味ではない（無視した方は、観測指示がもつ$\theta$の情報を捨てる）。
+\end{hanrei}
+
+\noindent$L_{\mathrm{ig}}$を使うときの注意は2つある。第1に、$f(y_{\mathrm{obs}};\theta)$の\textbf{モデル全体}（平均だけでなく分散と共分散も）が正しい必要がある。第2に、標準誤差には観測情報量を使う。期待情報量を「観測指示を固定して」計算すると、MARの下では値がずれる。どちらも次節の2時点の例で計算して確かめる（\cref{prop:05-wrongcov,prop:05-info}）。事後分布の(H3)の独立は(H2)の直積より強い仮定である（\cref{enshu:05-C2}）。
+
+\section{MMRM}\label{sec:05-mmrm}
+
+臨床試験の反復測定でよく使う方法が\emphx{MMRM}（mixed model for repeated measures）である。各群・各時点の平均を自由にし、個人内の共分散を制約しない（無構造の）正規モデルに、尤度を使う。第3章と違って変量効果を陽に置かず、共分散行列をそのまま母数にする。尤度なので、\cref{thm:05-ignor}の仮定があれば欠測の仕組みは要らない。2時点の場合を、尤度の因数分解で全部解く。
+
+\subsection*{モデルと尤度}
+
+2群$a\in\{0,1\}$があり、群$a$に$K_a$人、全体で$K=K_0+K_1$人とする。$Y_{1}$は全員観測、$Y_{2}$は$R=1$の人だけ観測される。モデルは、群$a$で$(Y_1,Y_2)\sim\Normal_2\bigl((\mu_{a1},\mu_{a2}),\Sigma\bigr)$（$\Sigma$は2群共通）で、欠測は全ての値でのMAR、$\psi$は$(\mu,\Sigma)$と無関係とする。\cref{thm:05-ignor}より、尤度は$Y_1$の密度を全員分、$Y_2\mid Y_1$の密度を観測した人の分掛けたものである。母数を
+\[
+\alpha_a=\mu_{a2}-\beta\mu_{a1},\qquad\beta=\sigma_{12}/\sigma_{11},\qquad\tau^2=\sigma_{22}-\sigma_{12}^2/\sigma_{11}
+\]
+に変える。$(\mu_{a1},\mu_{a2},\Sigma)\mapsto(\mu_{a1},\sigma_{11},\alpha_a,\beta,\tau^2)$は、$\Sigma$が正定値の範囲から$\sigma_{11}>0,\tau^2>0$の直積へ1対1に写る（シューア補行列。M1 定理8.28）。$Y_2\mid Y_1=y_1\sim\Normal(\alpha_a+\beta y_1,\tau^2)$なので、対数尤度は定数を除いて
+\begin{align}
+\ell={}&\sum_a\sum_{i\in a}\Bigl\{-\tfrac12\log\sigma_{11}-\frac{(y_{i1}-\mu_{a1})^2}{2\sigma_{11}}\Bigr\}\notag\\
+&+\sum_a\sum_{i\in a,R_i=1}\Bigl\{-\tfrac12\log\tau^2-\frac{(y_{i2}-\alpha_a-\beta y_{i1})^2}{2\tau^2}\Bigr\}.\label{eq:05-factor}
+\end{align}
+2つの行は別の母数だけを含むので、別々に最大化できる。これが尤度の因数分解である。
+
+\begin{teiri}[2時点の単調欠測の最尤推定量]\label[teiri]{thm:05-mmrm}
+群$a$の観測した人数を$c_a$、$c=c_0+c_1$とし、群$a$の$R=1$の人の平均を$\bar y^{c}_{at}$、全員の$Y_1$の平均を$\bar y_{a1}$とする。
+\[
+S_{st}=\sum_a\sum_{i\in a,R_i=1}(y_{is}-\bar y^c_{as})(y_{it}-\bar y^c_{at}),\qquad S=\sum_a\sum_{i\in a}(y_{i1}-\bar y_{a1})^2
+\]
+とする。(H1) $c_a\ge1$。(H2) $S_{11}>0$、$S>0$。(H3) $\mathrm{RSS}=S_{22}-S_{12}^2/S_{11}>0$。このとき\cref{eq:05-factor}の最大点はただ1つで
+\begin{gather*}
+\hat\mu_{a1}=\bar y_{a1},\quad\hat\sigma_{11}=S/K,\quad\hat\beta=S_{12}/S_{11},\quad\hat\alpha_a=\bar y^c_{a2}-\hat\beta\,\bar y^c_{a1},\quad\hat\tau^2=\mathrm{RSS}/c,\\
+\hat\mu_{a2}=\hat\alpha_a+\hat\beta\bar y_{a1}=\bar y^c_{a2}+\hat\beta(\bar y_{a1}-\bar y^c_{a1})=\frac1{K_a}\sum_{i\in a}\{R_iy_{i2}+(1-R_i)(\hat\alpha_a+\hat\beta y_{i1})\}.
+\end{gather*}
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+第1行は群ごとの正規標本の尤度である。どの$\sigma_{11}>0$でも$\mu_{a1}=\bar y_{a1}$が最大点で、代入した$-\frac K2\log\sigma_{11}-S/(2\sigma_{11})$は、(H2)より$\sigma_{11}=S/K$でただ1つの最大値をとる（導関数の符号が$+$から$-$に変わる）。第2行は、残差平方和
+\[
+\sum_a\sum_{i\in a}R_i(y_{i2}-\alpha_a-\beta y_{i1})^2=\sum_ac_a(\bar y^c_{a2}-\alpha_a-\beta\bar y^c_{a1})^2+S_{22}-2\beta S_{12}+\beta^2S_{11}
+\]
+を小さくする問題である。群ごとに$y_{i2}-\alpha_a-\beta y_{i1}$を平均と偏差に分けると、交差項が消える。右辺の第1項は$\alpha_a=\bar y^c_{a2}-\beta\bar y^c_{a1}$で$0$になり（(H1)）、残りは$S_{11}(\beta-S_{12}/S_{11})^2+\mathrm{RSS}$で、(H2)より$\beta=\hat\beta$でただ1つの最小値$\mathrm{RSS}$をとる。(H3)より$-\frac c2\log\tau^2-\mathrm{RSS}/(2\tau^2)$は$\tau^2=\hat\tau^2$で最大になる。母数の変換は1対1なので、最大点も対応する（最尤推定量の不変性）。$\hat\mu_{a2}$の最後の等式は、群ごとに$\sum_iR_i(y_{i2}-\hat\alpha_a-\hat\beta y_{i1})=0$（$\hat\alpha_a$の式）だからである。
+\end{proof}
+
+\noindent 依存：\cref{thm:05-ignor}、M1 定理8.28。使われる場所：\cref{prop:05-consist,prop:05-info}、\cref{enshu:05-B1,enshu:05-C1}。
+
+\noindent\cref{thm:05-mmrm}の最後の形が、MMRMが暗黙にしていることである。欠けた$Y_2$は、\textbf{完全ケースの回帰}の予測値で埋まり、それを全員で平均する。欠けがなければ$\hat\mu_{a2}=\bar y_{a2}$である。MMRMはREMLで当てはめることもあるが、この単調な2時点なら、$\hat\beta$と$\hat\mu_{a2}$は同じである。$\Sigma$を固定して尤度を平均の母数$(\mu_{a1},\alpha_a)$で積分しても（$(\mu_{a1},\mu_{a2})\to(\mu_{a1},\alpha_a)$のヤコビアンは$1$）、因数分解は保たれ、$\beta$を含むのは$-\mathrm{RSS}(\beta)/(2\tau^2)$だけで、$\beta$の最大点は$S_{12}/S_{11}$のままだからである（$\hat\sigma_{11}$は$S/(K-2)$、$\hat\tau^2$は$\mathrm{RSS}/(c-2)$に変わる。$K>2$、$c>2$のとき）。
+
+\begin{reidai}[MMRMの推定値を手で計算する]\label[reidai]{reidai:05-mmrm}
+1つの群で$(y_1,y_2)$が$(1,2),(2,3),(3,5)$の3人と、$y_1=4,5$で$y_2$が欠けた2人がいる。$\hat\mu_2$を求め、完全ケースの平均と比べよ。
+\end{reidai}
+\begin{kaitou}{reidai:05-mmrm}
+群が1つの場合として\cref{thm:05-mmrm}を使う。$\bar y_1^c=2$、$\bar y_2^c=10/3$、$S_{11}=2$、$S_{12}=(-1)(-4/3)+0+1\cdot(5/3)=3$なので$\hat\beta=3/2$、$\hat\alpha=10/3-3=1/3$。全員の$\bar y_1=3$より$\hat\mu_2=1/3+9/2=\mathbf{29/6}\approx4.83$。完全ケースの平均$10/3\approx3.33$より大きい。欠けた2人は$y_1$が大きく、回帰の予測$\hat\alpha+\hat\beta y_1$は$19/3$と$47/6$である。$(2+3+5+19/3+47/6)/5=29/6$で一致する。
+\end{kaitou}
+
+\begin{center}
+\begin{minipage}{\linewidth}\centering
+\begin{tikzpicture}[x=11mm,y=6.6mm,font=\small]
+\draw[-{Stealth}] (0,0) -- (6,0) node[right]{$y_1$};
+\draw[-{Stealth}] (0,0) -- (0,8.8) node[above]{$y_2$};
+\foreach \x in {1,...,5} \draw (\x,0) -- (\x,-0.12) node[below]{\x};
+\draw[bkblue,thick] (0.3,0.783) -- (5.4,8.433);
+\foreach \x/\y in {1/2,2/3,3/5} \fill[bkblue] (\x,\y) circle (2.2pt);
+\foreach \x/\y in {4/6.333,5/7.833} \draw[bkred,thick] (\x,\y) circle (2.6pt);
+\foreach \x in {4,5} \draw[bkred,thick] (\x-0.1,0.0) -- (\x+0.1,0.0);
+\draw[dashed,bkgray] (0,3.333) node[left]{$10/3$} -- (2,3.333) -- (2,0);
+\draw[dashed,bkred] (0,4.833) node[left]{$29/6$} -- (3,4.833) -- (3,0);
+\node[anchor=west,bkblue] at (2.3,1.6) {完全ケースの回帰};
+\node[anchor=west,bkred] at (4.2,5.2) {欠けた人の予測値};
+\end{tikzpicture}
+\captionof{figure}{\cref{reidai:05-mmrm}。丸は観測した3人、白丸は欠けた2人の予測値。完全ケースの平均は3人の$\bar y_1=2$の高さ、MMRMの推定は全員の$\bar y_1=3$の高さを回帰直線で読む。}
+\label{fig:05-mmrm}
+\end{minipage}
+\end{center}
+
+\subsection*{群差の標準誤差}
+
+試験の主な解析では、群差$\hat\Delta=\hat\mu_{12}-\hat\mu_{02}$の標準誤差が要る。観測した人の傾きが共通なので、2つの群の推定値は独立でない。
+
+\begin{kei}[群差の観測情報量による分散]\label[kei]{kei:05-diff}
+\cref{thm:05-mmrm}の仮定(H1)から(H3)のもとで、$D_a=\bar y_{a1}-\bar y^c_{a1}$とする。観測情報量とデルタ法による$\hat\Delta$の分散は
+\[
+\hat\beta^2\hat\sigma_{11}\Bigl(\frac1{K_0}+\frac1{K_1}\Bigr)+\hat\tau^2\Bigl\{\frac1{c_0}+\frac1{c_1}+\frac{(D_1-D_0)^2}{S_{11}}\Bigr\}
+\]
+である。\ \Shoumei
+\end{kei}
+\begin{proof}
+$\hat\Delta$の式は$\hat\alpha_1-\hat\alpha_0+\hat\beta(\bar y_{11}-\bar y_{01})$である。\cref{eq:05-factor}より観測情報量は$(\mu_{01},\mu_{11})$、$(\alpha_0,\alpha_1,\beta)$、分散の母数のブロックに分かれる（交差する項は残差の和で、最大点で$0$）。$\mu_{a1}$の分散は$\hat\sigma_{11}/K_a$で、勾配は$\pm\beta$だから第1項が出る。$(\alpha_0,\alpha_1,\beta)$は群の切片と共通の傾きの回帰で、$\alpha_a=\gamma_a-\beta\bar y^c_{a1}$（$\gamma_a$は群$a$の中心での高さ）と書き直すと、$\gamma_0,\gamma_1,\beta$の情報量は対角行列$\mathrm{diag}(c_0,c_1,S_{11})/\hat\tau^2$になる。$\alpha_1-\alpha_0+\beta(\mu_{11}-\mu_{01})=\gamma_1-\gamma_0+\beta\{(\mu_{11}-\bar y^c_{11})-(\mu_{01}-\bar y^c_{01})\}$なので、勾配は$(-1,1,D_1-D_0)$で、第2項が出る。
+\end{proof}
+
+\noindent$D_a$は、群$a$で残った人と全員の$Y_1$の平均のずれである。2群の欠け方が似ていれば$D_1\approx D_0$で、傾きの推定の誤差は群差で打ち消し合う。群で違う方向に欠けると、$(D_1-D_0)^2/S_{11}$の分だけ分散が増える。\cref{reidai:05-cc}のように重い人が片方の群だけで抜けると、点推定だけでなく精度にも響く。
+
+\subsection*{時点が3つ以上の単調な欠測}
+
+因数分解は時点が増えても同じように働く。単調な欠測で、実現した値でのMAR（\cref{thm:05-ignor}の(H1)）と母数の直積（同(H2)）が成り立ち、共分散が群に共通で無構造なら、密度を$f(y_1)f(y_2\mid y_1)\cdots f(y_n\mid y_1,\dots,y_{n-1})$と分ける。正規分布では、各因子は群ごとの切片と群に共通の傾きをもつ線形回帰で、母数の変換は共分散行列のコレスキー分解と同じく1対1である。よって$t$番目の回帰は、時点$t$まで残った人だけで当てはめる。最後の時点の平均は、各回帰の予測を順に積み上げて求める。1つの群で書くと
+\[
+\hat\mu_1=\bar y_1,\qquad\hat\mu_t=\hat\alpha_t+\sum_{s<t}\hat\beta_{ts}\hat\mu_s
+\]
+（$t=2,\dots,n$）である。各回帰が推定できること（残った人の計画行列が列フルランクで、残差平方和が正）が条件になる。
+
+\begin{reidai}[3時点を順に解く]\label[reidai]{reidai:05-three}
+1つの群の6人のうち、4人は$(y_1,y_2,y_3)$がそろい、値は
+\[
+(0,0,1),\quad(2,0,3),\quad(0,2,4),\quad(2,2,8)
+\]
+である。5人目は$y_1=6$、$y_2=7$で$y_3$が欠け、6人目は$y_1=4$だけがある。$y_3$の平均の最尤推定値を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:05-three}
+第1段は全員で$\hat\mu_1=14/6=7/3$。第2段は5人で$y_2$を$y_1$に回帰する。$y_1$の平均は$2$、$y_2$の平均は$11/5$、偏差の2乗和と積和はともに$24$なので$\hat\beta_{21}=1$、$\hat\alpha_2=1/5$、$\hat\mu_2=1/5+7/3=38/15$。第3段は4人で$y_3$を$(y_1,y_2)$に回帰する。4点は$y_1,y_2$が直交する配置なので$\hat\beta_{31}=(-1+3-4+8)/4=3/2$、$\hat\beta_{32}=(-1-3+4+8)/4=2$、$\hat\alpha_3=4-3/2-2=1/2$（残差平方和は$1>0$）。$\hat\mu_3=1/2+\frac32\cdot\frac73+2\cdot\frac{38}{15}=\mathbf{136/15}\approx9.07$。完全ケースの平均$4$の2倍を超える。欠けた値を順に予測で埋めても同じになる。5人目は$y_3$が$23.5$、6人目は$y_2=4.2$、$y_3=14.9$で、$(1+3+4+8+23.5+14.9)/6=136/15$。予測に使う$y_1,y_2$が4人の範囲の外にあるので、この答えは直線の仮定に強く頼っている。
+\end{kaitou}
+
+\subsection*{一致するための条件}
+
+\cref{thm:05-mmrm}は正規モデルから出た式だが、一致性には正規性は要らない。要るのは、条件つき平均が直線で、傾きが群で共通なことである。
+
+\begin{meidai}[MMRMの平均の一致性]\label[meidai]{prop:05-consist}
+群ごとに$(Y_{i1},Y_{i2},R_i)$が独立同分布で、群の間も独立とし、$K_a\to\infty$（$a=0,1$）、$K_a/K$は$(0,1)$の値に収束するとする。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $R\indep Y_2\mid Y_1$（群ごと）、$\Prob(R=1)>0$、$\Var(Y_1\mid R=1)>0$。
+\item $\E Y_1^2<\infty$、$\E Y_2^2<\infty$。
+\item 群$a$で$\E[Y_2\mid Y_1]=\alpha_a+\beta Y_1$（傾きは共通）。
+\end{enumerate}
+このとき\cref{thm:05-mmrm}の$\hat\mu_{a2}$は$\E[Y_2]$（群$a$）に確率収束する。\ \Shoumei
+\end{meidai}
+\begin{proof}
+以下の期待値は群ごとに考える。(H1)の条件つき独立と(H3)、塔性（(K2)）より
+\[
+\E[R(Y_2-\alpha_a-\beta Y_1)\mid Y_1]=\Prob(R=1\mid Y_1)\,\E[Y_2-\alpha_a-\beta Y_1\mid Y_1]=0.
+\]
+したがって$\E[Y_2\mid R=1]=\alpha_a+\beta\,\E[Y_1\mid R=1]$で、$\Cov(Y_1,Y_2\mid R=1)=\beta\Var(Y_1\mid R=1)$である（(H2)より積は可積分）。(K1)の大数の法則で、$c_a/K_a\to\Prob(R=1)>0$、$S_{11}/c$と$S_{12}/c$は、群の割合で重みづけた$\Var(Y_1\mid R=1)$と$\Cov(Y_1,Y_2\mid R=1)$の平均に収束する。(H1)より分母の極限は正で、(H3)の共通の$\beta$より比は$\beta$に収束する。よって$\hat\alpha_a\to\E[Y_2\mid R=1]-\beta\E[Y_1\mid R=1]=\alpha_a$、$\hat\mu_{a2}=\hat\alpha_a+\hat\beta\bar y_{a1}\to\alpha_a+\beta\E Y_1=\E Y_2$。
+\end{proof}
+
+\noindent 依存：(K1)(K2)。使われる場所：\cref{enshu:05-B1}の解釈。
+
+\begin{hanrei}[(H3)の直線性だけを外す]\label[hanrei]{cex:05-nonlinear}
+群は1つで、$Y_1\sim\Normal(0,1)$、$Y_2=Y_1^2+e$（$e$は平均$0$、分散$1$で$(Y_1,R)$と独立）とする。$Y_1<0$なら必ず、$Y_1\ge0$なら確率$0.2$で$Y_2$を観測する。(H1)(H2)は成り立ち、真の$\E Y_2=1$である。$Z\sim\Normal(0,1)$の$\E[Z\ind\{Z<0\}]=-1/\sqrt{2\pi}\approx-0.3989$、$\E[Z^3\ind\{Z<0\}]=-2/\sqrt{2\pi}$を使うと、$\Prob(R=1)=0.6$で、$m_R=\E[Y_1\mid R=1]\approx-0.532$、$\E[Y_1^2\mid R=1]=1$、$\E[Y_1^3\mid R=1]\approx-1.064$、$\Var(Y_1\mid R=1)\approx0.717$である。完全ケースの直線の傾きは$(\E[Y_1^3\mid R=1]-m_R)/\Var(Y_1\mid R=1)\approx-0.742$になり、$\hat\mu_2$の極限は$\E[Y_2\mid R=1]-\text{傾き}\times m_R\approx1-0.742\times0.532=\mathbf{0.605}$で、$1$と違う。直線の当てはめを観測されにくい$y_1>0$の側へ外挿するからである。
+\end{hanrei}
+
+\begin{hanrei}[(H3)の共通の傾きだけを外す]\label[hanrei]{cex:05-slopes}
+2群の人数は同じで、どちらも$Y_1\sim\Normal(0,1)$、観測の仕組みは\cref{cex:05-nonlinear}と同じとする（$\Prob(R=1)=0.6$、$\E[Y_1\mid R=1]\approx-0.532$）。$\E[Y_2\mid Y_1]$は群$a$で直線$\alpha_a+\beta_aY_1$、$\beta_0=0.4$、$\beta_1=1.2$とする。直線性は成り立ち、共通の傾きだけが崩れている。共通の傾きの推定量は、2群の重みが同じなので$\bar\beta=(\beta_0+\beta_1)/2=0.8$に収束する。$\hat\mu_{a2}$の極限は$\alpha_a+\beta_am_R-\bar\beta(m_R-0)$（$m_R=\E[Y_1\mid R=1]$）で、真値$\alpha_a$からの偏りは$(\beta_a-\bar\beta)m_R$である。群0は$+0.21$、群1は$-0.21$で、群差は$\mathbf{-0.43}$ずれる。欠け方が2群で同じでも、群差の偏りは消えない。傾きを群ごとに分ければ（群と$Y_1$の交互作用を入れれば）、この偏りはなくなる。
+\end{hanrei}
+
+\subsection*{共分散を誤ると何が起きるか}
+
+次に、尤度のモデル全体が正しい必要を示す。群を1つにして添字を落とし、$\Sigma$を誤った値$\Sigma_w$に固定して$\mu$を最尤推定する。$\Sigma_w$から決まる傾きを$\beta_w=\sigma_{w,12}/\sigma_{w,11}$とする。
+
+\begin{meidai}[固定した誤った共分散での偏り]\label[meidai]{prop:05-wrongcov}
+$(Y_{i1},Y_{i2},R_i)$は独立同分布で$K\to\infty$とする。$\Sigma_w$が正定値で、$c\ge1$なら、$\Sigma_w$を固定した最尤推定量は
+\[
+\hat\mu_1=\bar y_1,\qquad\hat\mu_2=\bar y_2^c+\beta_w(\bar y_1-\bar y_1^c)
+\]
+である。さらに(H1) $R\indep Y_2\mid Y_1$、$p=\Prob(R=1)>0$、(H2) $\E Y_1^2,\E Y_2^2<\infty$、(H3) $\E[Y_2\mid Y_1]=\alpha+\beta Y_1$とすると、$m_R=\E[Y_1\mid R=1]$として
+\begin{equation}\label{eq:05-bias}
+\hat\mu_2\to\mu_2+(\beta-\beta_w)(m_R-\mu_1)\qquad(\text{確率収束}).
+\end{equation}
+\ \Shoumei
+\end{meidai}
+\begin{proof}
+母数を$(\mu_1,\alpha')$（$\alpha'=\mu_2-\beta_w\mu_1$）に変えると、$\Sigma_w$で尤度は2つの行に分かれる（\cref{eq:05-factor}と同じ）。第1の行から$\hat\mu_1=\bar y_1$、第2の行は傾きが$\beta_w$に固定された回帰で$\hat\alpha'=\bar y_2^c-\beta_w\bar y_1^c$。$\hat\mu_2=\hat\alpha'+\beta_w\hat\mu_1$。(H1)(H3)より\cref{prop:05-consist}の証明と同じく$\E[Y_2\mid R=1]=\alpha+\beta m_R$。大数の法則より極限は$\alpha+\beta m_R+\beta_w(\mu_1-m_R)=\mu_2+(\beta-\beta_w)(m_R-\mu_1)$である。
+\end{proof}
+
+\noindent 依存：\cref{prop:05-consist}の証明。使われる場所：\cref{thm:05-ignor}の注意。
+
+\noindent\cref{eq:05-bias}の偏りは、傾きの誤り$\beta-\beta_w$と、観測された人の顔ぶれのずれ$m_R-\mu_1$の積である。どちらかが$0$なら消える。\textbf{欠けがない}（$R\equiv1$）と$m_R=\mu_1$で、どんな$\beta_w$でも正しい。MCARでも同じである。MARで顔ぶれが$Y_1$に依存すると、共分散の誤りが平均の偏りに変わる。作業独立（$\beta_w=0$）は、完全ケースの平均になり、第2章の\cref{cex:02-mar}で見た一般化推定方程式（GEE）の偏りと同じ仕組みである。$\beta=0.8$、$\beta_w=0$、$m_R-\mu_1=-0.532$なら偏りは$-0.43$である。
+
+\subsection*{観測情報量を使う理由}
+
+\begin{meidai}[2時点の漸近分散と情報量]\label[meidai]{prop:05-info}
+1つの群の独立同分布の$(Y_{i1},Y_{i2},R_i)$で、$K\to\infty$とする。(H1) $R\indep Y_2\mid Y_1$、$p>0$、$v=\Var(Y_1\mid R=1)>0$。(H2) $\E Y_1^2<\infty$。(H3) $e=Y_2-\alpha-\beta Y_1$は$\E[e\mid Y_1]=0$、$\E[e^2\mid Y_1]=\tau^2<\infty$。$\sigma_{11}=\Var Y_1$、$d=\E[Y_1\mid R=1]-\mu_1$とする。このとき
+\begin{equation}\label{eq:05-avar}
+\sqrt K(\hat\mu_2-\mu_2)\xrightarrow{d}\Normal\Bigl(0,\ \beta^2\sigma_{11}+\frac{\tau^2}{p}\Bigl(1+\frac{d^2}{v}\Bigr)\Bigr).
+\end{equation}
+また、正規モデルの観測情報量（対数尤度の2階微分の符号を変えたもの）を最尤推定値で評価して逆にし、デルタ法で得る$\hat\mu_2$の分散は
+\[
+\widehat{\Var}_{\mathrm{obs}}(\hat\mu_2)=\frac{\hat\beta^2\hat\sigma_{11}}K+\hat\tau^2\Bigl\{\frac1c+\frac{(\bar y_1-\bar y_1^c)^2}{S_{11}}\Bigr\}
+\]
+で、$K$倍は\cref{eq:05-avar}の分散に確率収束する。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$\bar y_2^c=\alpha+\beta\bar y_1^c+\bar e^c$を$\hat\mu_2=\bar y_2^c+\hat\beta(\bar y_1-\bar y_1^c)$に代入すると、$\hat\mu_2-\mu_2=\beta(\bar y_1-\mu_1)+\bar e^c+(\hat\beta-\beta)(\bar y_1-\bar y_1^c)$である（$\bar e^c$は観測した人の$e$の平均、$\hat\beta-\beta=\sum R_i(y_{i1}-\bar y_1^c)e_i/S_{11}$）。大数の法則で$c/K\to p$、$S_{11}/K\to pv$、$\bar y_1-\bar y_1^c\to-d$なので、(K1)のスラツキーの定理より
+\[
+\sqrt K(\hat\mu_2-\mu_2)=\frac1{\sqrt K}\sum_i\Bigl[\beta(y_{i1}-\mu_1)+\frac{R_ie_i}p\Bigl\{1-\frac{d\,(y_{i1}-\mu_1-d)}v\Bigr\}\Bigr]+o_P(1)
+\]
+となる。（$\bar e^c$の係数$1/c$を$1/(Kp)$に直した誤差と、$\bar y_1^c$を$\mu_1+d$に直した誤差は、$\sum R_ie_i/\sqrt K$などが確率的に有界なので$0$に確率収束する。）和の中は独立同分布で平均$0$である。交差項は(H1)(H3)より$\E[(y_1-\mu_1)Re\{\cdot\}]=\E[(y_1-\mu_1)\pi(y_1)\{\cdot\}\E[e\mid y_1]]=0$で消える。第2項の2乗の期待値は、(H1)(H3)より$\tau^2/p^2\cdot\E[R\{1-d(Y_1-\mu_1-d)/v\}^2]=(\tau^2/p)(1+d^2/v)$（$R=1$の下で$Y_1-\mu_1-d$は平均$0$、分散$v$）。中心極限定理を使う。観測情報量について、母数$(\mu_1,\sigma_{11},\alpha,\beta,\tau^2)$では\cref{eq:05-factor}が行に分かれるので、ヘッセ行列は$\mu_1$、$(\alpha,\beta)$、分散の母数のブロックに分かれる。平均と分散の交差は残差の和に比例し、最尤推定値で$0$になる。逆行列は$\Var\hat\mu_1=\hat\sigma_{11}/K$と、$(\hat\alpha,\hat\beta)$の共分散$\hat\tau^2(X\transp X)^{-1}$（$X$は観測した人の$(1,y_{i1})$）で、$\hat\mu_2=\alpha+\beta\mu_1$の勾配$(\beta,\,1,\,\mu_1)$にデルタ法を使うと上の式になる（$(1,\bar y_1)(X\transp X)^{-1}(1,\bar y_1)\transp=1/c+(\bar y_1-\bar y_1^c)^2/S_{11}$）。(H1)(H3)と大数の法則より$\hat\beta\to\beta$、$\hat\tau^2\to\tau^2$、$\hat\sigma_{11}\to\sigma_{11}$なので、$K$倍は\cref{eq:05-avar}の分散に収束する。
+\end{proof}
+
+\noindent 依存：(K1)、\cref{thm:05-mmrm}。使われる場所：観測情報量の説明、\cref{enshu:05-B3}。
+
+\noindent では「期待情報量」はどうずれるか。欠測の指示を固定し、$Y$の周辺分布で期待値をとると、$\E[R(Y_1-\mu_1)]=0$、$\E[R(Y_1-\mu_1)^2]=p\sigma_{11}$という、\textbf{MCARのときの値}を使うことになる。そのとき$\hat\mu_2$の分散の$K$倍は$\beta^2\sigma_{11}+\tau^2/p$となり、\cref{eq:05-avar}の$\tau^2d^2/(pv)$が落ちる。例：$\sigma_{11}=1$、$\beta=0.8$、$\tau^2=0.36$で、$Y_1<0$なら必ず、$Y_1\ge0$なら確率$0.2$で観測する場合、$p=0.6$、$d\approx-0.532$、$v\approx0.717$である。正しい値は$0.64+0.6\times(1+0.395)=\mathbf{1.477}$、ずれた値は$0.64+0.6=\mathbf{1.240}$で、比は$1.19$である。期待情報量そのものが悪いのではない。欠測の仕組みまで含めて期待値をとれば$d$が入って正しくなるが、そのためには$\pi$が要る。観測情報量なら、$\pi$を知らずに正しい値に近づく。この指摘は文献で議論されている\cite{kenwardmolenberghs1998}。乱数実験（\texttt{verify/sim\_ch05.py}、シード20261231、$K=400$、$2$万回）では、$K\times$標本分散（sample variance）は$1.494$（モンテカルロ標準誤差$0.015$）で$1.477$と合い、観測情報量による分散の$K$倍の平均は$1.479$、指示を固定した$1.240$とは合わなかった。\ \Suuchi
+
+\noindent 欠け方が単調でないときは閉じた式がなく、EMアルゴリズムや反復計算を使う（EMの一般形は既存参考書の章）。2時点の単調な場合にEMを使うと、不動点が\cref{thm:05-mmrm}と一致することは\cref{enshu:05-B2}で確かめる。
+
+\section{多重代入法}\label{sec:05-mi}
+
+MMRMは尤度を解析の式にする。これに対し、欠けた値を一度埋めて、完全データ用の解析を使いたい場面がある。問題は、埋めた値を観測値と同じに扱うと、欠けていたことの不確かさが消えて、標準誤差が小さく出ることである。そこで、欠けた値を予測分布から何度も引き、埋めるたびに解析して、結果のばらつきも分散に加える。これが\emphx{多重代入法}である\cite{rubin1987,littlerubin2019}。
+
+\begin{teigi}[多重代入法とルービンの規則]\label[teigi]{def:05-mi}
+$Q$を知りたい量とする。(1) 代入モデルの事後分布から母数を引き、その母数で欠けた値$y_{\mathrm{mis}}$を引く（事後予測分布からの抽出）。(2) 完全になったデータに解析者の方法を適用し、推定値$\hat Q_k$と分散$W_k$を得る。(3) これを$k=1,\dots,m$（$m\ge2$）で繰り返し、
+\[
+\bar Q_m=\frac1m\sum_k\hat Q_k,\quad\bar W=\frac1m\sum_kW_k,\quad B=\frac1{m-1}\sum_k(\hat Q_k-\bar Q_m)^2,\quad T=\bar W+\Bigl(1+\frac1m\Bigr)B
+\]
+とする。$\bar Q_m$を推定値、$T$をその分散の推定値とするのが\emphx{ルービンの規則}である。
+\end{teigi}
+
+\noindent この規則の根拠は2つの層に分かれる。事後分布の分解から出る部分は証明できる。繰り返し抽出の性質（頻度論）は、追加の条件が要る。
+
+\subsection*{事後分布の分解から出る部分}
+
+\begin{teiri}[有限回の代入とルービンの分散]\label[teiri]{prop:05-bayes}
+$(Q,Y_{\mathrm{mis}})$の$y_{\mathrm{obs}}$を与えた事後分布があり、(H1) $\E[Q^2\mid y_{\mathrm{obs}}]<\infty$。(H2) 解析者の完全データの推定値と分散が事後の平均と分散である：$\hat Q(Y)=\E[Q\mid Y]$、$W(Y)=\Var(Q\mid Y)$（$Y=(y_{\mathrm{obs}},Y_{\mathrm{mis}})$）。(H3) $Y_{\mathrm{mis}}^{(1)},\dots,Y_{\mathrm{mis}}^{(m)}$は、$y_{\mathrm{obs}}$を与えると独立で、各々が$Y_{\mathrm{mis}}$の事後予測分布に従い、$Q$とも独立に生成する。以下の期待値はすべて$y_{\mathrm{obs}}$を与えたもので、$Q_\infty=\E Q$、$W_\infty=\E\,W(Y)$、$B_\infty=\Var\hat Q(Y)$とする。このとき
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $Q_\infty=\E\,\hat Q(Y)$、$\Var Q=W_\infty+B_\infty$。
+\item $\E\bar Q_m=Q_\infty$、$\E\bar W=W_\infty$、$\E B=B_\infty$、$\Var\bar Q_m=B_\infty/m$。
+\item $\E(Q-\bar Q_m)^2=W_\infty+\bigl(1+\tfrac1m\bigr)B_\infty=\E T$。
+\end{enumerate}
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+(a) (H1)より$\E[\hat Q^2]\le\E Q^2<\infty$で、塔性（(K2)）より$\E Q=\E\,\E[Q\mid Y]=\E\hat Q$。分散の分解（(K2)）$\Var Q=\E\Var(Q\mid Y)+\Var\E[Q\mid Y]$が後半である。(b) (H2)(H3)より$\hat Q_k$は独立同分布で平均$Q_\infty$、分散$B_\infty$。よって$\bar Q_m$の平均と分散が出る。$\E\sum_k(\hat Q_k-\bar Q_m)^2=(m-1)B_\infty$（不偏分散）から$\E B=B_\infty$。$W_k$は同じ分布で、平均$W_\infty$。(c) $Q-\bar Q_m=(Q-Q_\infty)-(\bar Q_m-Q_\infty)$と分ける。(H3)より2つは独立で平均$0$なので、交差項は消え、$\E(Q-\bar Q_m)^2=\Var Q+\Var\bar Q_m=W_\infty+B_\infty+B_\infty/m$。最後は(b)から。
+\end{proof}
+
+\noindent 依存：(K2)。使われる場所：\cref{def:05-mi}の根拠、\cref{enshu:05-B4}。
+
+\noindent$1/m$の意味はここで明らかになる。$\bar Q_m$は、無限回代入した平均$Q_\infty$の代わりに$m$回の平均を使っていて、そのばらつき$B_\infty/m$だけ余分に$Q$から離れる。$T$が推定しているのは、「$\bar Q_m$を使ったときの$Q$の2乗誤差」である。(c)は推定値$T$がその\textbf{期待値で}一致することを言っていて、1回の$T$が誤差に等しいわけではない。
+
+\noindent 具体例：分散$\sigma^2$が既知の正規の平均$Q=\mu$を、平坦な事前分布で推定する。$K$人のうち$c\ge1$人を観測し、観測平均を$\bar y_o$とする。代入は$\mu^*\sim\Normal(\bar y_o,\sigma^2/c)$を引いてから欠けた値を$\Normal(\mu^*,\sigma^2)$から引く。$\hat Q$は完全データの平均$\bar y$、$W=\sigma^2/K$。$\bar y=\{c\bar y_o+\sum_{\mathrm{mis}}y\}/K$で、$y_{\mathrm{obs}}$を与えると
+\[
+B_\infty=\frac1{K^2}\Bigl\{(K-c)^2\frac{\sigma^2}c+(K-c)\sigma^2\Bigr\}=\frac{\sigma^2(K-c)}{Kc}.
+\]
+$W_\infty+B_\infty=\sigma^2/c$で、観測データだけの事後分散$\Var(\mu\mid y_{\mathrm{obs}})$に一致する。欠けが$K-c=0$なら$B_\infty=0$である。
+
+\begin{hanrei}[(H3)の事後予測からの抽出だけを外す]\label[hanrei]{cex:05-improper}
+上の例で、$\mu^*$を引かず$\bar y_o$に固定して代入すると、$B_\infty=\sigma^2(K-c)/K^2$となる。$W_\infty+B_\infty=\sigma^2(2K-c)/K^2$で、$c<K$では$c(2K-c)<K^2$なので$\sigma^2/c$より小さい。母数の不確かさを引かない代入（improper）は分散を過小にする。2値の場合の計算は既存参考書の章にある。
+\end{hanrei}
+
+\begin{hanrei}[(H3)の代入どうしの独立だけを外す]\label[hanrei]{cex:05-same}
+1回だけ事後予測分布から正しく引き、その値を$m$回使い回す。どの$Y_{\mathrm{mis}}^{(k)}$も正しい分布に従うが、独立ではない。$\bar Q_m=\hat Q_1$なので$\Var\bar Q_m=B_\infty$、$\E(Q-\bar Q_m)^2=W_\infty+2B_\infty$である。一方$B=0$だから$\E T=W_\infty$で、$2B_\infty$だけ小さい。
+\end{hanrei}
+
+\begin{reidai}[ルービンの規則を$m=3$で手で確かめる]\label[reidai]{reidai:05-hand}
+上の具体例で$K=10$、$c=6$、$\sigma^2=6$、$\bar y_o=3$とする。3回の代入で、欠けた4人に引いた値の合計が$16,8,12$だった。$\bar Q_3$、$B$、$T$を求め、$W_\infty+B_\infty$と比べよ。
+\end{reidai}
+\begin{kaitou}{reidai:05-hand}
+完全データの平均は$\hat Q_k=(6\times3+\text{合計})/10$で$3.4,2.6,3.0$。$\bar Q_3=3.0$、$B=(0.4^2+0.4^2+0)/2=0.16$、$W_k=\sigma^2/K=0.6$なので$T=0.6+(4/3)\times0.16\approx\mathbf{0.813}$。理論値は$B_\infty=\sigma^2(K-c)/(Kc)=0.4$、$W_\infty+B_\infty=\sigma^2/c=1.0$、$\E T=0.6+(4/3)\times0.4\approx1.13$である。今回の$T$が小さいのは、3個の値から作った$B$がたまたま$B_\infty$を下回ったからである。$m$が小さいと$T$自体が大きく揺れる。
+\end{kaitou}
+
+\subsection*{2時点の回帰で代入する}
+
+定義の(1)を、2時点の単調な欠測で具体的に書く。$Y_1$は固定して考え、残った$c$人の回帰$y_2=\alpha+\beta y_1+e$（$e\sim\Normal(0,\tau^2)$）に、事前分布$\rho(\alpha,\beta,\tau^2)\propto1/\tau^2$を置く。$X$を残った人の行$(1,y_{i1})$の行列、$\hat\gamma=(\hat\alpha,\hat\beta)\transp$を最小二乗推定量、$\mathrm{RSS}$を残差平方和とし、$S_{11}>0$、$\mathrm{RSS}>0$、$c\ge5$とする。尤度は$(\tau^2)^{-c/2}\exp[-\{\mathrm{RSS}+(\gamma-\hat\gamma)\transp X\transp X(\gamma-\hat\gamma)\}/(2\tau^2)]$に比例する（$\gamma=(\alpha,\beta)\transp$）。事前分布を掛けて$\gamma$について積分すると、$\tau^2$の事後密度は$(\tau^2)^{-c/2}\exp\{-\mathrm{RSS}/(2\tau^2)\}$に比例し、$\mathrm{RSS}/\tau^2$は自由度$c-2$のカイ二乗分布に従う。したがって、(i) $\mathrm{RSS}/\tau^{*2}$を$\chisq_{c-2}$から引いて$\tau^{*2}$を作り、(ii) $\gamma^*$を$\Normal(\hat\gamma,\tau^{*2}(X\transp X)^{-1})$から引き、(iii) 欠けた人の値を$y_{i2}^*=\alpha^*+\beta^*y_{i1}+\tau^*z_i$（$z_i$は標準正規）とする。母数の不確かさ（(i)と(ii)）と、個人のばらつき（(iii)の$z_i$）の両方を引くのが要点である。予測値$\hat\alpha+\hat\beta y_{i1}$をそのまま入れると、どちらも消える。
+
+\begin{meidai}[同じモデルの代入はMMRMの点推定に戻る]\label[meidai]{prop:05-mi-mmrm}
+上の代入で、解析を完全データの$y_2$の平均とする（1群）。このとき$y_{\mathrm{obs}}$を与えた$\hat Q_k$の期待値は、\cref{thm:05-mmrm}の$\hat\mu_2$に一致する。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$\hat Q_k=K^{-1}\{\sum_{R=1}y_{i2}+\sum_{R=0}(\alpha^*+\beta^*y_{i1}+\tau^*z_i)\}$。$c\ge5$なので$\E\tau^{*2}=\mathrm{RSS}/(c-4)<\infty$で、期待値は有限である。$\E[\gamma^*\mid\tau^*]=\hat\gamma$、$\E[z_i]=0$で$z_i$は$\tau^*$と独立だから、条件つき期待値は$K^{-1}\{\sum_{R=1}y_{i2}+\sum_{R=0}(\hat\alpha+\hat\beta y_{i1})\}$になる。\cref{thm:05-mmrm}の最後の表示である。
+\end{proof}
+
+\noindent 使われる場所：MMRMと多重代入法の使い分け。$\bar Q_\infty=\hat\mu_2$なので、同じモデルなら2つの方法は点推定では同じで、有限の$m$の$\bar Q_m$はそれにモンテカルロの揺れを足したものになる。多重代入法が別の役に立つのは、解析に使わない補助の変数を代入に入れたいとき、解析が尤度で書きにくいとき、そして欠けた値の分布をわざとずらす感度分析（第6章の\cref{sec:06-delta}）のときである。第1の場合は、解析と代入が食い違う場面でもある。
+
+\noindent 有限の$m$では、推定値$\bar Q_m$がモンテカルロで揺れる。揺れの分散は$B_\infty/m$で、全体$W_\infty+B_\infty$に対する割合は$\lambda/m$（$\lambda=B_\infty/(W_\infty+B_\infty)$）である。$\lambda=0.3$、$m=5$なら約$6\%$、$m=30$なら$1\%$になる。信頼区間には、自由度$\nu=(m-1)\{1+\bar W/((1+1/m)B)\}^2$の$t$分布を使う方法が提案されている\cite{rubin1987}。これは近似の根拠が別にあり、ここでは引用にとどめる。\ \Inyou
+
+\subsection*{頻度論の性質}
+
+\noindent 実際に知りたいのは、データを繰り返し取ったときに$\bar Q_m$がどう散らばり、$T$がその大きさを言い当てるかである。ルービンは、代入が\emphx{適切}（proper）であること、おおよそ次の3つが成り立つことを条件にした\cite{rubin1987}（以下は内容の要約で、原文の書き方ではない）。(i) $\hat Q_\infty$（無限回代入の推定値）が、欠けがなければ使う推定値$\hat Q_{\mathrm{com}}$を偏りなく近似する。(ii) $\bar W$が$\hat Q_{\mathrm{com}}$の分散を言い当てる。(iii) $B_\infty$が$\hat Q_\infty-\hat Q_{\mathrm{com}}$の分散を言い当てる。\ \Inyou
+
+\begin{meidai}[ルービンの分散が合うための条件]\label[meidai]{prop:05-decomp}
+$\hat Q_\infty,\hat Q_{\mathrm{com}}$の2次の積率が有限なら
+\[
+\Var\hat Q_\infty=\Var\hat Q_{\mathrm{com}}+\Var(\hat Q_\infty-\hat Q_{\mathrm{com}})+2\Cov(\hat Q_{\mathrm{com}},\hat Q_\infty-\hat Q_{\mathrm{com}}).
+\]
+したがって、$\E\bar W=\Var\hat Q_{\mathrm{com}}$、$\E B_\infty=\Var(\hat Q_\infty-\hat Q_{\mathrm{com}})$なら、$\E(\bar W+B_\infty)-\Var\hat Q_\infty=-2\Cov(\hat Q_{\mathrm{com}},\hat Q_\infty-\hat Q_{\mathrm{com}})$である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+和$\hat Q_{\mathrm{com}}+(\hat Q_\infty-\hat Q_{\mathrm{com}})$の分散の展開である。
+\end{proof}
+
+\noindent$T_\infty=\bar W+B_\infty$が$\Var\hat Q_\infty$と合うのは、この共分散が$0$のときである。解析者の完全データの推定値が効率的で、代入と解析が同じモデルを使えば、$0$になることが期待できる。では使うモデルが食い違うとどうなるか。
+
+\section{congeniality}\label{sec:05-cong}
+
+\emphx{congeniality}（解析と代入の両立性）は、解析者の手続きと代入者のモデルが、1つのベイズモデルから出たものとして説明できる、という性質である。大まかには、あるベイズモデルがあって、次の2つが成り立つことをいう。第1に、観測データだけでも完全データでも、事後の平均と分散が、解析者の手続き（それぞれ不完全データ用と完全データ用）の推定値と分散に大標本で一致する。第2に、そのモデルでの欠けた値の事後予測分布が、代入者の抽出分布になる。このとき、そのモデルについて\cref{prop:05-bayes}の(H2)にあたる一致が大標本で成り立ち、代入は(H3)の事後予測分布からの抽出になる（$m$回を独立に引くことは別に要る）。厳密な定義はメンの論文にある\cite{meng1994}。成り立たない場合が\emphx{uncongenial}で、ここでは分散$\sigma^2$が既知の正規の平均で、計算できる3つの型を見る。どの型も人数$K$、観測の位置は固定（値と無関係。つまりMCAR）で、観測人数を$c=pK\ge1$とする。以下の式は有限の$K$でも正確である。
+
+\begin{reidai}[両立する場合を先に確かめる]\label[reidai]{reidai:05-congenial}
+\cref{prop:05-bayes}の後の例（正規の平均、$c$人を観測、代入も解析も同じモデル）で、繰り返し抽出の分散と$W+B_\infty$を比べよ。
+\end{reidai}
+\begin{kaitou}{reidai:05-congenial}
+$\hat Q_\infty$は観測平均$\bar y_o$で、$\Var\bar y_o=\sigma^2/c$。$W+B_\infty=\sigma^2/K+\sigma^2(K-c)/(Kc)=\sigma^2/c$で一致する。完全データの推定値$\bar y$との差$\bar y_o-\bar y$と$\bar y$の共分散は$\Cov(\bar y_o,\bar y)-\Var\bar y=\sigma^2/K-\sigma^2/K=0$で、\cref{prop:05-decomp}の条件どおりである。以下の3つの型は、この状況から代入と解析のどちらかを1か所変えたものである。
+\end{kaitou}
+
+\begin{meidai}[型1：代入が解析の構造を落とす]\label[meidai]{prop:05-type1}
+2群$a\in\{0,1\}$の各$K$人で、$Y\sim\Normal(\mu_a,\sigma^2)$、各群$c=pK$人を観測する（$0<p<1$）。解析者は群の差$\delta=\mu_1-\mu_0$を完全データの平均の差で推定する（$W=2\sigma^2/K$）。代入者は群を無視し、共通の平均$\mu$の正規モデル（平坦な事前分布）で代入する。このとき$\hat Q_\infty=p(\bar y_{1o}-\bar y_{0o})$、$\E\hat Q_\infty=p\delta$、$\Var\hat Q_\infty=2\sigma^2p/K$で、$W+B_\infty=2\sigma^2(2-p)/K$である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$\bar y_o$を全体の観測平均とする。代入値は$\mu^*+\sigma z$（$\mu^*\sim\Normal(\bar y_o,\sigma^2/(2c))$、$z$は独立な標準正規）で、完全データの差は
+\[
+\frac1K\Bigl\{c(\bar y_{1o}-\bar y_{0o})+\sum_{\text{群1の欠け}}(\mu^*+\sigma z)-\sum_{\text{群0の欠け}}(\mu^*+\sigma z')\Bigr\}
+\]
+である。両群の欠けの数が同じなので$\mu^*$は消える。$z$について平均すると$\hat Q_\infty$が出る。$B_\infty$は$z$の部分の分散$2\sigma^2(K-c)/K^2=2\sigma^2(1-p)/K$。残りは$\bar y_{ao}\sim\Normal(\mu_a,\sigma^2/c)$から。
+\end{proof}
+
+\noindent 推定値は$0$の方へ縮む（偏り$-(1-p)\delta$）。分散$T_\infty=W+B_\infty$は実際の散らばりより大きい（比は$(2-p)/p$）が、ずれの主役は偏りである。交互作用や非線形項、結果の変数を代入モデルから落とすときも、この型になる。
+
+\begin{reidai}[結果の変数を入れずに共変量を代入する]\label[reidai]{reidai:05-omit-y}
+$X\sim\Normal(0,1)$、$Y=\beta X+e$（$e$は$X$と独立、平均$0$）で、$X$が値と無関係に割合$1-p$だけ欠ける。$Y$を使わず$\Normal(0,1)$から$X$を代入したとき、$Y$を$X$に回帰する傾きの極限を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:05-omit-y}
+代入後の$X^*$は、確率$p$で本物の$X$、確率$1-p$で$Y$と独立な新しい値である。分散は$1$のままで、$\Cov(X^*,Y)=p\Cov(X,Y)=p\beta$。傾きの極限は$\mathbf{p\beta}$で、関連が弱く見える。$X$の分布は正しく代入できていても、$Y$との関係を代入モデルが$0$と決めているからである。結果の変数は、解析で使うのだから代入モデルにも入れる。因果や予測の関係を先取りすることにはならない。代入モデルは、欠けた値の予測分布を作るだけである。
+\end{kaitou}
+
+\begin{meidai}[型2：代入者が解析者より多くの正しい情報を使う]\label[meidai]{prop:05-type2}
+2つの層（$g=1,2$）の各$K$人で、$Y\sim\Normal(\mu_g,\sigma^2)$、実際に$\mu_1=\mu_2$とする。層1は$c=pK$人を観測、層2は全員観測。解析者は層1の平均だけを完全データの層1の平均で推定する（$W=\sigma^2/K$）。代入者は共通の平均の正規モデル（平坦な事前分布）で代入する。このとき$\E\hat Q_\infty=\mu_1$、$\Var\hat Q_\infty=\sigma^2/K$、$W+B_\infty=(\sigma^2/K)(3-p)/(1+p)$である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+観測の総数は$c+K=K(1+p)$で、$\bar y_o=(p\bar y_{1o}+\bar y_2)/(1+p)$。$\hat Q_\infty=p\bar y_{1o}+(1-p)\bar y_o=\{2p\,\bar y_{1o}+(1-p)\bar y_2\}/(1+p)$。$\bar y_{1o},\bar y_2$は独立で分散$\sigma^2/(pK)$、$\sigma^2/K$なので
+\[
+\Var\hat Q_\infty=\frac{\sigma^2}K\cdot\frac{4p+(1-p)^2}{(1+p)^2}=\frac{\sigma^2}K.
+\]
+平均は$\mu_1$。代入間分散は$\mu^*\sim\Normal(\bar y_o,\sigma^2/(K(1+p)))$と欠けた$K(1-p)$個の誤差から
+\[
+B_\infty=\frac{\sigma^2}K\Bigl\{\frac{(1-p)^2}{1+p}+(1-p)\Bigr\}=\frac{\sigma^2}K\cdot\frac{2(1-p)}{1+p}.
+\]
+$W+B_\infty$は$(\sigma^2/K)(3-p)/(1+p)$。
+\end{proof}
+
+\noindent$p=0.5$なら、実際の分散$\sigma^2/K$に対してルービンの分散は$5/3$倍である。推定値は偏らず、代入者の使った追加の情報（層2）のおかげで、欠けがあっても完全データと同じ散らばりになる。解析者はその情報を知らないので、$\bar W$を完全データの値にして$B$を足し、多めに見積もる。\cref{prop:05-decomp}の共分散が負（$-(1-p)\sigma^2/\{(1+p)K\}$）になっている。ただし$\mu_1\ne\mu_2$なら、この代入は偏る（偏り$(1-p)(\mu_2-\mu_1)/(1+p)$）。「情報が正しい」ことが要る。
+
+\begin{meidai}[型3：参照群に基づく代入]\label[meidai]{prop:05-type3}
+実薬群と参照群の各$K$人の1時点の応答が$\Normal(\mu_1,\sigma^2)$、$\Normal(\mu_0,\sigma^2)$で、参照群は全員、実薬群は$c=pK$人を観測する。脱落した実薬の人の値は、参照群の分布で代入する（jump to reference、以下J2R）。具体的には、代入のたびに参照群の平均$\mu_0^*$を平坦な事前分布の事後分布$\Normal(\bar y_0,\sigma^2/K)$（$\bar y_0$は参照群の平均）から引き、欠けた値を$\Normal(\mu_0^*,\sigma^2)$から引く。解析は完全データの平均の差（$W=2\sigma^2/K$）。このとき$\hat Q_\infty=p(\bar y_{1o}-\bar y_0)$で、
+\[
+\Var\hat Q_\infty=\frac{\sigma^2}Kp(1+p),\qquad W+B_\infty=\frac{\sigma^2}K(4-3p+p^2).
+\]
+\ \Shoumei
+\end{meidai}
+\begin{proof}
+代入値は$\mu_0^*+\sigma z$（$\mu_0^*\sim\Normal(\bar y_0,\sigma^2/K)$）で、$\hat Q_\infty=p\bar y_{1o}+(1-p)\bar y_0-\bar y_0$。$\bar y_{1o},\bar y_0$は独立で、分散は$\sigma^2/(pK)$と$\sigma^2/K$なので$\Var\hat Q_\infty=(\sigma^2/K)(p^2/p+p^2)$。$\bar y_0$を固定すると、差で揺れるのは代入した部分だけで
+\[
+B_\infty=\frac1{K^2}\Bigl\{(K-c)^2\frac{\sigma^2}K+(K-c)\sigma^2\Bigr\}=\frac{\sigma^2}K(1-p)(2-p).
+\]
+$2+(1-p)(2-p)=4-3p+p^2$。
+\end{proof}
+
+\noindent$p=0.5$では$0.75$と$2.75$で、ルービンの分散は繰り返し抽出の分散の$3.7$倍になる（\cref{fig:05-j2r}）。脱落が増える（$p$が下がる）ほど、繰り返し抽出の分散は小さくなる。参照群で埋める約束が強いので、脱落した人の値はデータから独立な情報のように扱われ、脱落するほど推定は安定するように見える。ここで推定しているのは$\mu_1$と$\mu_0$の差ではなく、「脱落した実薬の人は参照群と同じになる」という約束の下の量$p(\mu_1-\mu_0)$である。\textbf{どちらの分散を報告するかは、約束を真とみなす推定対象か、約束を感度分析の仮定とみなすかという問題}で、この計算だけでは決まらない。後者の立場には、欠測で失う情報の割合を主要な解析（MAR）とそろえる、という考え方（information-anchored）がある\cite{cro2019}。この例で、脱落のないときのJ2Rの分散$2\sigma^2/K$にMARの情報の失い方（MARの分散$\sigma^2(1+1/p)/K$と$2\sigma^2/K$の比）を掛けると$\sigma^2(1+p)/(pK)$で、$p=0.5$では$3$とルービンの$2.75$に近いが、$p=0.25$では$5$と$3.31$で離れる。参照群に基づく代入の枠組みは文献にある\cite{carpenter2013}。ここでは$\sigma^2$が既知、1時点、参照群に欠けなし、という条件の下の結果で、一般の設定に広げてはいけない。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.72\linewidth,height=55mm,xlabel={観測割合$p$},ylabel={分散$\times K/\sigma^2$},
+ domain=0.05:1,samples=80,legend pos=north east,legend style={font=\footnotesize},ymin=0,ymax=5,tick label style={font=\footnotesize}]
+\addplot[bkblue,very thick] {x*(1+x)};\addlegendentry{繰り返し抽出$p(1+p)$}
+\addplot[bkred,very thick,dashed] {4-3*x+x^2};\addlegendentry{ルービン$4-3p+p^2$}
+\end{axis}
+\end{tikzpicture}
+\caption{型3（参照群に基づく代入）の2つの分散。欠けがない$p=1$で一致する。}
+\label{fig:05-j2r}
+\end{figure}
+
+\noindent 有限の$m$では、$\bar Q_m$の分散は$\Var\hat Q_\infty+B_\infty/m$、$T$の期待値は$W+(1+1/m)B_\infty$になる（代入の乱数がデータと独立だから）。3つの型を$K=200$、$p=0.5$、$m=5$、$2$万回の乱数実験（同じスクリプト）で実際に欠けた値を引いて計算し、平均、分散、$T$の平均が理論値とモンテカルロ標準誤差の3倍以内で合った。\ \Suuchi
+
+\noindent 3つの例はどれもルービンの分散が大きい側に外れるが、一般にいつも大きいわけではない。
+
+\begin{hanrei}[ルービンの分散はいつも大きすぎるとは限らない]\label[hanrei]{cex:05-under}
+$K=4$で、解析者が固定の重み$w=(0.4,0.4,0.1,0.1)$の加重平均$\sum w_iy_i$を完全データの推定値とする（$W=\sigma^2\sum w_i^2=0.34\sigma^2$）。最初の2人を観測し、代入者は共通の平均の正規モデルで代入する。$\hat Q_\infty=0.4y_1+0.4y_2+0.2(y_1+y_2)/2$で$\Var=0.5\sigma^2$。$B_\infty=\Var(0.2\mu^*+0.1\sigma z_3+0.1\sigma z_4)=0.04\sigma^2/2+0.02\sigma^2=0.04\sigma^2$。$W+B_\infty=0.38\sigma^2<0.5\sigma^2$である。代入モデルは正しく、解析者の推定値が非効率なだけである。これは観測の位置を固定した話である。4人から観測する2人を等確率に選んで6通りを平均すると、$\Var\hat Q_\infty=0.53\sigma^2$、$W+B_\infty$の平均は$0.65\sigma^2$で、大小は逆になる。
+\end{hanrei}
+
+\begin{center}\small
+\begin{minipage}{\linewidth}\centering
+\captionof{table}{congenialityの3つの型（上の例の結果）}\label{tab:05-cong}
+\begin{tabular}{L{40mm}L{46mm}L{56mm}}
+\toprule
+型 & 点推定 & ルービンの分散と実際の散らばり\\
+\midrule
+1 構造を落とす & 偏る（期待値$p\delta$、偏り$-(1-p)\delta$） & 大きい（比$(2-p)/p$）が、主な誤りは偏り\\
+2 多くの正しい情報 & 偏らない & 大きい（比$(3-p)/(1+p)$）\\
+3 参照群に基づく & 約束の下の量を推定 & 大きい。どちらを報告するかは推定対象の問題\\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\end{center}
+
+\noindent 比の大きさの感覚をつかむため、観測割合を変えた値を並べる（\cref{tab:05-ratio}）。欠けが少なければ3つの型はどれも$1$に近づく。型1は比だけでなく偏り$-(1-p)\delta$があるので、$K$を大きくするほど区間が真の値を外す。型2と型3は、繰り返し抽出の散らばりを基準にすると区間が広すぎる。その分、検定の第1種過誤は名目より小さくなり、検出力は落ちる。
+
+\begin{center}\small
+\begin{minipage}{\linewidth}\centering
+\captionof{table}{$W+B_\infty$と$\Var\hat Q_\infty$の比（小数第2位まで）}\label{tab:05-ratio}
+\begin{tabular}{lccc}
+\toprule
+型 & $p=0.25$ & $p=0.5$ & $p=0.75$\\
+\midrule
+1：$(2-p)/p$ & $7.00$ & $3.00$ & $1.67$\\
+2：$(3-p)/(1+p)$ & $2.20$ & $1.67$ & $1.29$\\
+3：$(4-3p+p^2)/\{p(1+p)\}$ & $10.60$ & $3.67$ & $1.76$\\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\end{center}
+
+\noindent 実務で型1を避けるには、代入モデルに、解析で使う変数（群、交互作用、結果の変数）をすべて入れる。群ごとに別々に代入するのも1つの方法である。型2は、補助の変数を入れることの利点の裏返しで、点推定が良くなる一方、ルービンの分散がその利益を全部は反映しないことがある。
+
+\section{完全ケース解析が正しい場合}\label{sec:05-cc}
+
+「MCARでなければ完全ケース解析は偏る」は誤りである。回帰では、欠ける確率が共変量だけに依存するなら、残った人だけの回帰は正しい。しかもその共変量の値が欠けているのでもよい。これは共変量の欠測がMNARでも成り立つ。
+
+\begin{teiri}[完全ケースの回帰が正しい条件]\label[teiri]{thm:05-cc}
+$(X_i,Y_i,R_i)$は独立同分布とし、$R=1$は回帰に使う変数がすべて観測されることを表す。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $\E[Y\mid X]=X\transp\beta_0$（$X$は定数項を含むベクトル）で、$\E\norm X^2<\infty$、$\E\abs Y^2<\infty$。
+\item $R\indep Y\mid X$。
+\item $H=\E[RXX\transp]$は正定値。
+\end{enumerate}
+このとき完全ケースの最小二乗推定量$\hat\beta=(\sum R_iX_iX_i\transp)^{-1}\sum R_iX_iY_i$は、$K\to\infty$で$\beta_0$にa.s.収束する（大きい$K$では逆行列がa.s.で存在する）。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(H1)より$\abs{XY}$は可積分である。(H2)と塔性より
+\[
+\E[RXY]=\E\bigl[X\,\E[R\mid X]\,\E[Y\mid X]\bigr]=\E[RXX\transp]\beta_0=H\beta_0.
+\]
+(K1)の大数の強法則より$K^{-1}\sum R_iX_iX_i\transp\to H$、$K^{-1}\sum R_iX_iY_i\to H\beta_0$（a.s.）で、(H3)より逆行列の写像は$H$で連続である。
+\end{proof}
+
+\noindent 依存：(K1)(K2)。使われる場所：\cref{enshu:05-A3}。
+
+\noindent 理由は、$R=1$の人の中で$X$を与えた$Y$の分布が全体と同じ、$f(y\mid x,R=1)=f(y\mid x)$だからである。$\pi(X)=\Prob(R=1\mid X)$が$X$に強く依存していても、回帰は壊れない。$X$の欠けやすさが$X$の値に依存する（MNAR）場合も、(H2)が保てれば同じである。ただし、平均$\E Y$の完全ケースの平均は、この場合も偏る（\cref{reidai:05-cc}）。IPWの恒等式は既存参考書の章と第1章で扱った。
+
+\noindent 無視可能な尤度との関係を見ると、完全ケース解析で何を失うかが分かる。$X$が全員分あって$Y$だけが欠け、MARで、$X$の分布の母数が$\beta$と無関係なら、$L_{\mathrm{ig}}=\prod_{\text{全員}}f(x_i;\eta)\prod_{R=1}f(y_i\mid x_i;\beta)$である。$\beta$を含むのは残った人の因子だけなので、尤度を全部使っても$\beta$の推定は完全ケースと同じになる。欠けた人は$\beta$の情報をもたない。一方、$Y$があって$X$が欠けた人や、$X$の一部だけが欠けた人は、$\beta$の情報を残している。そのとき完全ケース解析は、正しくても情報を捨てている。取り戻すには$X$の分布のモデルと、欠け方についての仮定（たとえばMAR）が新しく要る。$X$の欠けやすさが$X$の値で決まる場合はMARでないので、\textbf{より単純な完全ケース解析が正しく、MARを仮定した尤度法や多重代入法のほうが偏りうる}。
+
+\begin{hanrei}[(H2)だけを外す]\label[hanrei]{cex:05-ccy}
+$X\in\{0,1\}$を半々、$\Prob(Y=1\mid X=0)=0.2$、$\Prob(Y=1\mid X=1)=0.6$とする（傾き$0.4$。2値の$X$なので(H1)は成り立つ）。観測確率が$Y$に依存し、$Y=0$で$0.9$、$Y=1$で$0.5$とする。(H3)は成り立つ。観測された人の中では$\Prob(Y=1\mid X=0,R=1)=0.1/(0.1+0.72)\approx0.122$、$\Prob(Y=1\mid X=1,R=1)=0.3/(0.3+0.36)\approx0.455$で、傾きの極限は$\mathbf{0.333}$になる。ところがオッズ比は、真の値$(0.6/0.4)/(0.2/0.8)=6$が観測された集団でも$6$のままである。欠けやすさが$Y$だけに依存するなら、ロジスティック回帰の傾きは正しく、直線の回帰は偏る。何が正しいかはモデルに依存する（\cref{enshu:05-B5}）。
+\end{hanrei}
+
+\begin{hanrei}[(H1)の直線の式だけを外す]\label[hanrei]{cex:05-cclin}
+$X$が$0,1,2$を等確率でとり、$\E[Y\mid X]=X^2$とする。$\pi(0)=\pi(1)=0.9$、$\pi(2)=0.3$で$Y$とは独立とする。(H2)(H3)は成り立つ。母集団の直線（最小二乗の射影）の傾きは$2$だが、観測された人の重み$(0.9,0.9,0.3)$の下の射影の傾きは$7/4=1.75$である。モデルが誤っていると、完全ケースは重みの違う射影を推定する。
+\end{hanrei}
+
+\section{使えない場面}\label{sec:05-limits}
+
+\begin{itemize}
+\item \textbf{MNAR。}\cref{thm:05-ignor}の(H1)が壊れる。MMRMも多重代入法も、MARのまま使うと偏りうる（偏る例は\cref{cex:05-mnar}）。MARは否定できないので、仮定を動かす感度分析を行う（第6章の\cref{sec:06-sm,sec:06-delta}）。
+\item \textbf{正値性がない範囲。}ある$y_1$の値で$\Prob(R=1\mid Y_1)=0$なら、その領域の回帰は外挿になる。直線の仮定はそこでは確かめられない。
+\item \textbf{共分散が誤り。}尤度法は平均の式だけでなく共分散の形にも頼る（\cref{prop:05-wrongcov}）。重みつきの推定方程式（第6章の\cref{thm:06-wgee}）は別の仮定を使う。
+\item \textbf{代入モデルと解析の食い違い。}交互作用、非線形項、結果の変数、解析に使う群を代入モデルに入れる。
+\item \textbf{小標本。}情報量や$T$の近似は$K\to\infty$の話である。数十人以下では、区間の被覆率を別に確かめる。
+\end{itemize}
+
+\noindent 実際の解析では、次の順で決めると抜けが少ない。第1に、知りたい量（脱落した人が治療を続けたときの値なのか、やめた後の値も含むのか）を書く。estimandの5つの要素は既存参考書の章にある。第2に、その量について何が欠測かを数える。第3に、欠けた理由の記録と、欠測の割合を群と時点ごとに表にする。第4に、主解析の仮定（多くはMAR）と方法を決め、第5に、その仮定を動かす感度分析を計画する。データを見てから方法を選ぶと、仮定を結果に合わせることになる。手法ごとの前提を\cref{tab:05-methods}にまとめる。
+
+\begin{center}\small
+\begin{minipage}{\linewidth}\centering
+\captionof{table}{方法ごとの主な前提}\label{tab:05-methods}
+\begin{tabular}{L{30mm}L{62mm}L{46mm}}
+\toprule
+方法 & 正しくなる条件の主なもの & 失うもの\\
+\midrule
+完全ケースの回帰 & $R\indep Y\mid X$、平均の式が正しい & 欠けた人の情報\\
+MMRM（尤度） & MAR、母数の直積、平均と共分散の全体が正しい & 補助の変数は自然には入らない\\
+多重代入法 & MAR、代入モデルが正しく解析と両立する & モンテカルロの揺れ（$m$有限）\\
+IPW（\cref{thm:06-wgee}） & MAR、観測確率のモデルが正しい、正値性 & 重みの大きい人で分散が増える\\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\end{center}
+
+\begin{center}\small
+\begin{minipage}{\linewidth}\centering
+\captionof{table}{識別の仮定と、データから調べられる度合い}\label{tab:05-ident}
+\begin{tabular}{L{62mm}L{78mm}}
+\toprule
+仮定 & データとの関係\\
+\midrule
+MAR（または$R\indep Y_2\mid Y_1$） & 否定できない。欠けた$Y_2$の分布は見えない\\
+参照群に基づく代入（J2R） & 否定できない。脱落後の挙動の仮定\\
+$R\indep Y\mid X$（完全ケースの回帰） & 否定できない\\
+\bottomrule
+\end{tabular}
+\end{minipage}
+
+\medskip
+\begin{minipage}{\linewidth}\centering
+\captionof{table}{推定の仮定（モデルと正則条件）}\label{tab:05-est}
+\begin{tabular}{L{62mm}L{78mm}}
+\toprule
+仮定 & どこで使うか\\
+\midrule
+母数の直積、事前分布の独立 & \cref{thm:05-ignor}\\
+平均と共分散の全体が正しい & \cref{thm:05-ignor}の尤度の前提。崩れた例は\cref{prop:05-wrongcov}\\
+$\E[Y_2\mid Y_1]$が共通の傾きの直線 & \cref{prop:05-consist}\\
+代入モデルが解析と両立、母数の不確かさを引く & \cref{prop:05-bayes,prop:05-decomp}\\
+$K\to\infty$（時点の数は固定） & 一致性と漸近分散\\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\end{center}
+
+\needspace{14\baselineskip}
+\begin{summarybox}
+\begin{itemize}
+\item MARには「実現した値」と「全ての値」の2つがある。尤度の無視可能性は前者と母数の直積（ベイズは独立な事前分布）で足り、推定量の繰り返しの性質には後者を使う。
+\item 2時点の単調な欠測の正規モデル（共通の$\Sigma$、全ての値でのMAR）では、MMRMは完全ケースの回帰を全員の$Y_1$で平均する。一致には直線の条件つき平均と共通の傾きが要る。
+\item MARの下では共分散の誤りが平均の偏りになりうる。標準誤差は観測情報量から求める。
+\item 多重代入法の$T$は、事後分布の分解の下で、$\bar Q_m$の2乗誤差の期待値に合う。繰り返し抽出の分散と合うには、代入と解析が食い違わないことが要る。
+\item 回帰の完全ケース解析は、$R\indep Y\mid X$、平均の式の正しさ、$\E[RXX\transp]$の正定値性があれば、MCARでなくても正しい。
+\end{itemize}
+\end{summarybox}
+
+\section{演習}\label{sec:05-ex}
+
+Aは定義や定理を1回当てはめる問題、Bは道具を選ぶ問題、Cは証明や構成をする問題、Dは答えが1つに決まらない問題である。
+
+\begin{enshu}\label[enshu]{enshu:05-A1}\Nan{A}（目安10分。道具：\cref{def:05-mech}）\quad
+$Y=(Y_1,Y_2)$で$Y_1$は常に観測される。$Y_2$が欠ける確率が、(a) $Y_1>0$で$0.2$、それ以外で$0.1$、(b) $Y_2>0$で$0.3$、それ以外で$0.1$、(c) 常に$0.2$、の3つの仕組みを、MCAR、全ての値でのMAR、MNARに分けよ。(b)の仕組みから、全員の$Y_2$が観測されたデータが出たとき、実現した値でのMARは成り立つか。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:05-A2}\Nan{A}（目安10分。道具：\cref{def:05-mi}）\quad
+$m=5$の代入で$\hat Q_k=1.2,1.5,0.9,1.4,1.0$、各$W_k=0.25$だった。$\bar Q_m$、$B$、$T$、自由度$\nu$を求め、95\%信頼区間を作れ。$T$の代わりに$\bar W+B$を使うとどれだけ違うか。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:05-A3}\Nan{A}（目安10分。道具：\cref{thm:05-cc}）\quad
+線形回帰$Y=\beta_0+\beta_1X+e$（$X$と$e$は独立、$\E e=0$）で、完全ケース解析が傾きを一致推定するのはどれか。理由も述べよ。(a) 観測確率が$X$だけに依存し、$Y$が欠ける。(b) 観測確率が$Y$に依存する。(c) $X$が欠け、欠ける確率が$X$の値に依存し、$Y$とは$X$を与えると独立。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:05-B1}\Nan{B}（目安25分。道具：\cref{thm:05-mmrm}）\quad
+2群の試験で、群0は$(y_1,y_2)$が$(1,2),(2,3),(3,5)$の3人と$y_1=4,5$で$y_2$が欠けた2人、群1は$(2,5),(4,7),(3,6)$の3人と$y_1=1$で欠けた1人である。共通の共分散のMMRMの最尤推定量で群ごとの時点2の平均と群差を求め、完全ケースの群差と比べよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:05-B2}\Nan{B}（目安30分。道具：EMと\cref{thm:05-mmrm}の考え方）\quad
+1群の2時点で、$Y_1$は全員観測、$Y_2$は$R=1$の人だけ観測する。母数を$(\alpha,\beta,\tau^2)$（$Y_2\mid Y_1\sim\Normal(\alpha+\beta Y_1,\tau^2)$）として、欠けた$Y_2$を欠測値とするEMの1回の反復を書け。不動点が完全ケースの回帰になることを示し、Eステップで$Y_2^2$の条件つき分散$\tau^2$を落とすと何が起きるか述べよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:05-B3}\Nan{B}（目安25分。道具：\cref{prop:05-info}）\quad
+1群の2時点で、$K$人は独立同分布とする。$Y_1\sim\Normal(0,1)$（$\sigma_{11}=1$）は全員観測する。$Y_2=\alpha+\beta Y_1+e$で、$e$は$Y_1$と観測指示から独立、平均$0$、分散$\tau^2$、$\beta=0.6$、$\tau^2=0.64$である。$Y_2$は、$Y_1<0$なら必ず、$Y_1\ge0$なら確率$0.5$で観測する。$\mu_2=\E Y_2$の推定量$\hat\mu_2$（\cref{thm:05-mmrm}の最尤推定量の1群の場合）について、$\sqrt K(\hat\mu_2-\mu_2)$の漸近分散を求めよ。また、情報量の期待値を、観測指示を固定して$Y$の周辺分布でとった場合に得られる分散（$K$倍した値）も求めよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:05-B4}\Nan{B}（目安25分。道具：\cref{prop:05-type3}、\cref{prop:05-bayes}の考え方）\quad
+型3の設定で、代入を$m$回（代入ごとの乱数は独立）したときの$\bar Q_m$の繰り返し抽出の分散と、$T$の期待値を求めよ。$p=0.5$、$m=5$の値も書け。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:05-B5}\Nan{B}（目安20分。道具：ベイズの定理）\quad
+$Y\in\{0,1\}$の観測確率が$\Prob(R=1\mid X=x,Y=y)=a(x)b(y)$（$a,b>0$）の形とする。完全ケースのオッズ比
+\[
+\frac{\Prob(Y=1\mid x_1,R=1)/\Prob(Y=0\mid x_1,R=1)}{\Prob(Y=1\mid x_0,R=1)/\Prob(Y=0\mid x_0,R=1)}
+\]
+が母集団のオッズ比と一致することを示せ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:05-C1}\Nan{C}（目安60分。道具：尤度の因数分解、正規の最尤推定）\quad
+1群で$(Y_1,Y_2)$が2変量正規（5母数すべて未知）、$K$人のうち先の$c$人は両方、残りは$Y_1$だけを観測し、仕組みは全ての値でのMARで母数は無関係とする。$\mu_1,\mu_2,\sigma_{11},\sigma_{12},\sigma_{22}$の最尤推定量を導き、存在とただ1つになる条件を述べよ。また、$\hat\sigma_{22}$と完全ケースの$y_2$の分散の関係を示せ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:05-C2}\Nan{C}（目安45分。道具：\cref{thm:05-ignor}）\quad
+\cref{cex:05-distinct}と同じく$Y\sim\Be(\theta)$、$R\sim\Be(\psi)$が独立で、$\theta,\psi\in(0,1)$は自由に動く（母数の直積）。事前分布が、$\theta$を$(0,1)$の一様分布に従わせて$\psi=\theta$とおいたものの場合と、$\theta$と$\psi$が独立にそれぞれ一様分布に従う場合とで、$\theta$の事後分布を求めよ。$K=10$、$c=6$、$s=3$の場合の事後平均も求めよ。このことから、母数の直積と事前分布の独立の違いを述べよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:05-C3}\Nan{C}（目安50分。道具：\cref{prop:05-type2}の証明）\quad
+\cref{prop:05-type2}で、層2の人数を$kK$（$k>0$）に変える。$\Var\hat Q_\infty$、$W+B_\infty$とその比を求め、$k\to0$と$k\to\infty$の比を解釈せよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:05-D1}\Nan{D}（目安数時間。計算機を使う）\quad
+拡散過程$\dd X=-\theta X\,\dd t+\sigma\,\dd W$を粗い間隔$\Delta$で観測する。間の時点の値を欠測とみなしてデータを足し（データ拡大）、母数と経路を交互に引くと、事後分布が得られる。この方法と多重代入法は、何が同じで何が違うか。足す点の数を増やすと何が起きるかを数値で調べよ。
+\end{enshu}

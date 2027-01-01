@@ -1,0 +1,655 @@
+\setcounter{chapter}{7}
+\chapter[統計的推測とSDEとの接続]{統計的推測とSDEとの接続}\label{ch:08}% term-ok: abbr.sde
+
+一人ひとりについて、ときどき測った検査値と、発症した時刻（または打ち切り）が記録されている。この2種類の記録を、1つの確率モデルの尤度にどうまとめるか。発症時刻だけを使う場合と比べて、何が新しく分かり、何は分からないままか。これがこの章の問いである。章の題の「SDE」は確率微分方程式のことである。
+
+\cref{fig:08-paths}は3人分の模型の道である。体の状態$X_t>0$は目に見えない体調で、$0$に達した時が発症である。検査は年に1回で、発症した人はそれ以後検査を受けない。青の人は時刻$3.48$に発症し、検査は3回だけある。橙の人は時刻$4.5$で追跡が終わり（打ち切り）、緑の人は時刻$6$の観察の終わりまで発症していない。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.9\linewidth,height=52mm,xlabel={時刻$t$},ylabel={状態$X_t$},xmin=0,xmax=6.4,ymin=-0.15,ymax=4,
+ tick label style={font=\scriptsize},label style={font=\small}]
+\addplot[bkblue,thick] coordinates {(0.00,2.00)(0.12,2.20)(0.24,2.33)(0.36,2.23)(0.48,2.35)(0.60,2.11)(0.72,2.02)(0.84,1.79)(0.96,1.63)(1.00,1.56)(1.08,1.31)(1.20,0.94)(1.32,0.89)(1.44,1.19)(1.56,1.22)(1.68,0.81)(1.80,1.13)(1.92,1.58)(2.00,1.70)(2.04,1.64)(2.16,1.75)(2.28,1.32)(2.40,1.20)(2.52,1.22)(2.64,1.30)(2.76,1.08)(2.88,1.06)(3.00,0.72)(3.12,0.62)(3.24,0.57)(3.36,0.15)(3.48,0.00)};
+\addplot[bkorange,thick] coordinates {(0.00,2.00)(0.12,1.96)(0.24,1.84)(0.36,1.69)(0.48,1.51)(0.60,1.54)(0.72,1.70)(0.84,1.60)(0.96,1.27)(1.00,1.37)(1.08,1.52)(1.20,1.47)(1.32,2.08)(1.44,2.00)(1.56,1.95)(1.68,1.82)(1.80,2.13)(1.92,2.05)(2.00,2.07)(2.04,2.06)(2.16,1.97)(2.28,2.16)(2.40,2.01)(2.52,2.32)(2.64,2.66)(2.76,2.69)(2.88,2.83)(3.00,3.09)(3.12,2.94)(3.24,2.76)(3.36,2.71)(3.48,2.91)(3.60,2.98)(3.72,2.75)(3.84,2.35)(3.96,1.88)(4.00,1.82)(4.08,1.66)(4.20,1.75)(4.32,1.52)(4.44,1.38)(4.50,1.08)};
+\addplot[bkgreen,thick] coordinates {(0.00,2.00)(0.24,1.91)(0.36,2.13)(0.60,1.89)(0.72,1.53)(0.84,1.72)(0.96,1.40)(1.00,1.53)(1.20,1.65)(1.44,2.01)(1.68,1.79)(1.92,2.48)(2.00,2.38)(2.16,2.35)(2.40,1.78)(2.64,2.04)(2.88,2.70)(3.00,2.59)(3.12,2.45)(3.24,2.17)(3.48,2.21)(3.72,2.17)(3.96,2.41)(4.00,2.41)(4.20,2.94)(4.32,3.15)(4.56,2.72)(4.68,3.00)(4.92,2.76)(5.00,3.15)(5.04,3.28)(5.16,3.50)(5.40,3.54)(5.64,3.40)(5.88,3.57)(6.00,3.78)};
+\addplot[only marks,mark=*,bkblue] coordinates {(1,1.56)(2,1.70)(3,0.72)};
+\addplot[only marks,mark=square*,bkorange] coordinates {(1,1.37)(2,2.07)(3,3.09)(4,1.82)};
+\addplot[only marks,mark=triangle*,mark size=2.6pt,bkgreen] coordinates {(1,1.53)(2,2.38)(3,2.59)(4,2.41)(5,3.15)(6,3.78)};
+\addplot[only marks,mark=x,mark size=5pt,very thick,bkred] coordinates {(3.48,0)};
+\addplot[only marks,mark=o,mark size=4pt,very thick,bkorange] coordinates {(4.5,1.08)};
+\addplot[only marks,mark=o,mark size=4pt,very thick,bkgreen] coordinates {(6,3.78)};
+\addplot[bkred,dashed,domain=0:6.4] {0};
+\node[font=\scriptsize,text=bkred,anchor=south west] at (axis cs:3.55,0.02) {発症};
+\node[font=\scriptsize,text=bkorange,anchor=north west] at (axis cs:4.55,1.08) {打ち切り};
+\node[font=\scriptsize,text=bkgreen,anchor=north east] at (axis cs:6.05,3.6) {観察の終わり};
+\end{axis}
+\end{tikzpicture}
+\caption{模型の図（実データではない）。線は状態の道、点は毎年の測定値。この図では測定に誤差がないものとした。道は観測できず、記録に残るのは点と、発症の時刻（×）または打ち切りの時刻（○）だけである。}\label{fig:08-paths}
+\end{figure}
+
+\begin{goalbox}
+\begin{itemize}[itemsep=0pt,topsep=0pt]
+\item 「まだ発症していない」という事実を含めた尤度を、確率モデルから組み立てられる。
+\item 生き残った人の測定値だけを使うと推定がどちらにずれるかを示し、正しい尤度に直せる。
+\item 発症時刻だけで決まる量、測定を足すと決まる量、どちらでも決まらない量を区別できる。
+\item 推移密度が式で書けない場合の近似尤度と、その近似が何に対して不偏かを説明できる。
+\end{itemize}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad \cref{ch:02}（初到達時刻）、\cref{ch:07}（劣化過程の推定）、SV1 第3章（打ち切りと尤度）。PR9 第1章（道の尤度）、第7章（フィルタ）、第8章（識別可能性）を引く。SV2は使わない。準備は\cref{ch:00}にある。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{この章の記号}\label{tab:08-symbols}
+\begin{tabular}{L{44mm}L{110mm}}
+\toprule
+記号 & 意味\\
+\midrule
+$X_t$、$T$ & 目に見えない状態（大きいほど良い）、$T=\inf\{t\ge0:X_t\le0\}$（$\inf\emptyset=\infty$）\\
+$x_0,\mu,\sigma$、$W_t$ & \cref{ch:02}の約束$X_t=x_0-\mu t+\sigma W_t$（$\mu>0$が$0$へ向かう向き）\\
+$C$、$r$、$\delta$ & 打ち切り時刻、$\tilde T=T\wedge C$の値、発症の指示$\delta=\ind_{\{T\le C\}}$\\
+$\rho$、$s$ & $\rho=T\wedge C$（\cref{sec:08-ident}）、追跡の終わりの定数\\
+$t_j$、$Z_j$、$J$ & 測定の予定時刻（$t_0=0$）、測定値、実際に測った回数。\cref{ch:02}の$m$（平均）とは別\\
+$g(z\mid y)$、$\tau^2$ & 状態が$y$のときの測定値の密度、測定誤差の分散\\
+$p^{\mathrm{ab}}(u;x,y)$ & $x$から出て、時間$u$の間に発症せず$y$にいる密度（吸収つき推移密度）\\
+$f(u\mid x)$、$S(u\mid x)$ & $x$から出たときの$T$の密度と生存確率\\
+$\alpha_j$、$\mathcal L$ & 前向きの量（\cref{thm:08-lik}）、尤度。\cref{ch:07}のガンマ過程の$\alpha$とは別\\
+$\phi_v(u)$、$\Phi$ & 平均$0$、分散$v$の正規密度、標準正規分布関数\\
+$q_t(y)$、$H_t$ & 生き残った人の時刻$t$の状態の密度、\cref{thm:08-surv-mean}の量\\
+$a_Z$、$d$ & 測定値$Z=d+a_ZX_t+\varepsilon$の換算係数と、$X=0$に当たる測定の値\\
+$\mathfrak d$ & 記録$D$のとる値（閾値の位置$d$とは別）\\
+$\xi$、$\psi$ & 状態の変数変換、非負の可測な試験関数\\
+$h_c$、$b_c$ & \cref{sec:08-nonunique}の関数とドリフト。$c$は打ち切り時刻の値ではない\\
+$\theta,m$ & \cref{sec:08-ou}のオルンシュタイン・ウーレンベック（OU）過程の戻る速さと平均\\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{証明せずに使う結果}\label{tab:08-used}
+\begin{tabular}{L{60mm}L{94mm}}
+\toprule
+番号 & 使い方\\
+\midrule
+\cref{prop:02-dens,prop:02-bridge,prop:02-neg-drift,cor:02-moments} & 初到達の密度、橋の通過確率、負のドリフト\\
+PR9 定理1.1 & ギルサノフの定理（ノビコフ条件）\\
+PR9 定理1.23 & 停止時刻までの道の情報量\\
+PR9 定理7.7・定理7.13 & カルマンフィルタ、粒子フィルタの不偏性\\
+PR9 定理8.15・命題8.18 & 到達時刻だけの識別、平坦なプロファイル尤度\\
+SV3 定理7.8 & 生存している人に限ったときの偏り\\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+% ============================================================
+\section{観測の記録と確率モデル}\label{sec:08-model}
+
+状態$X_t$の道を全部見られれば、尤度はPR9 第1章の道の尤度で書ける。実際の記録はそうではない。道は飛び飛びに、しばしば誤差つきで見え、発症すると記録が終わる。そこで「どんな記録が、どんな確率で現れるか」を仮定から組み立てる。記号の添字（何番目の人か）は省く。人どうしは独立とし、全体の尤度は1人分の積である。
+
+\begin{teigi}[観測の模型]\label[teigi]{def:08-model}
+次の4つを置く。
+\begin{enumerate}[label=(M\arabic*),leftmargin=*]
+\item $X$は道が連続な時間一様マルコフ過程で、$X_0$の分布$\pi_0$は$(0,\infty)$上にある（$X_0=x_0$が既知の定数なら$\pi_0$は$x_0$の点質量）。マルコフ性は、$s$以後の道の関数の、$s$までの道を与えた条件つき期待値が、$X_s$から出発し直した期待値に等しいという意味で使う。
+\item $x>0$、$u>0$について、$x$から出た過程は$\Prob_x(X_u\in\dd y,\,T>u)=p^{\mathrm{ab}}(u;x,y)\,\dd y$と、$(0,\infty)$上の$T$の密度$f(u\mid x)$をもつ（どちらも変数の組について可測）。$S(u\mid x)=\Prob_x(T>u)$、$S(0\mid x)=1$。
+\item 測定の予定時刻$t_1<t_2<\cdots$は定数で、$t_j$の測定は$t_j<T$かつ$t_j\le C$のときに行う。測定値は、$X$の道を与えると互いに独立で、$Z_j$の密度は$g(z\mid X_{t_j})$である。
+\item $C$は$X$と測定の誤差から独立で、その分布は母数によらない。
+\end{enumerate}
+記録は$D=(J,Z_1,\dots,Z_J,\tilde T,\delta)$である。
+\end{teigi}
+
+(M1)の連続性から$\{T>u\}=\{\min_{[0,u]}X>0\}$で、$T$は停止時刻になる。(M3)の$t_j<T$という条件は軽く見えるが、この章の要である。測定が打ち切りまで続いたかどうかは、発症したかどうかで変わる。したがって測定の回数$J$そのものが母数に依存する量で、「$J$回分の測定値がある」という事実は$T>t_J$という情報を含む。
+
+(M1)〜(M4)はそれぞれ別の役割をもつ。(M1)は「今の状態が分かれば、この先は過去によらない」という性質で、尤度を測定の区間ごとの積に分けるのに使う。(M2)は道を全部は見ないので、区間の両端と「間で発症しなかった」ことだけを1つの密度にまとめるための記号である。(M3)は、測定値のばらつきが状態を通してだけ決まることと、検査の予定が体調によらないことを言う。(M4)は打ち切りの仕組みを尤度の外に出すための独立打ち切り（SV1 命題3.5のランダム打ち切り）である。
+
+記録の型は、打ち切りと発症の分かり方で分かれる。
+
+\begin{center}\small
+\begin{tabular}{L{62mm}L{92mm}}
+\toprule
+記録の型 & 最後に分かっていること\\
+\midrule
+発症の時刻$r$が分かる & 最後の測定の後、時刻$r$に初めて$0$に達した\\
+時刻$r$で打ち切り & 時刻$r$まで一度も$0$に達していない\\
+区間打ち切り & $0$に達した時刻は$(L,R]$にある（次の検査で初めて分かる場合）\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent どの型でも、それより前の測定値は「その時刻まで発症していない」状態の値である。この条件を尤度に入れるかどうかが、この章の主題である。
+
+% ============================================================
+\section{尤度：発症していないことを含む前向きの再帰}\label{sec:08-lik}
+
+測定値を順に取り込みながら、「ここまで発症せず、状態がこの辺りにある」確率の重みを更新する。
+
+\begin{teiri}[観測の型ごとの尤度]\label[teiri]{thm:08-lik}\Shoumei\
+(M1)〜(M4)を仮定し、$(0,\infty)$上の測度$\alpha_j$を$\alpha_0=\pi_0$と
+\begin{equation}\label{eq:08-forward}
+\alpha_j(\dd y)=g(z_j\mid y)\Bigl\{\int\alpha_{j-1}(\dd x)\,p^{\mathrm{ab}}(t_j-t_{j-1};x,y)\Bigr\}\dd y
+\end{equation}
+で定める。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item 非負の可測関数$\psi$と$\varphi$に対し、$Z_{1:j}=(Z_1,\dots,Z_j)$を$t_j$で測ったはずの値とすると
+\[
+\E\bigl[\ind_{\{T>t_j\}}\psi(X_{t_j})\varphi(Z_{1:j})\bigr]=\int\varphi(z_{1:j})\Bigl\{\int\psi\,\dd\alpha_j\Bigr\}\dd z_{1:j}.
+\]
+\item $J$回測った記録の尤度は、次のとおり（母数によらない因子を除く）。
+\begin{align}
+\text{発症}\ (\delta=1,\ t_J<r\le t_{J+1}):&\quad\mathcal L=\int\alpha_J(\dd x)\,f(r-t_J\mid x),\label{eq:08-event}\\
+\text{打ち切り}\ (\delta=0,\ t_J\le r<t_{J+1}):&\quad\mathcal L=\int\alpha_J(\dd x)\,S(r-t_J\mid x).\label{eq:08-cens}
+\end{align}
+\item 定数$L,R$（$t_J\le L<R\le t_{J+1}$）について、「$J$回測り、あとは$T\in(L,R]$かつ$C\ge R$であることだけが分かる」記録（区間打ち切り）の尤度は、母数によらない因子$\Prob(C\ge R)$を除いて
+\begin{equation}\label{eq:08-interval}
+\mathcal L=\int\alpha_J(\dd x)\,\{S(L-t_J\mid x)-S(R-t_J\mid x)\}.
+\end{equation}
+\end{enumerate}
+(c)の$R\le t_{J+1}$は外せない。$T>t_{J+1}\,(\le C)$なら(M3)により$J+1$回目を測るからである。$t_{J+1}$より後まで検査をしない人がいる場合は、(M3)の予定時刻そのものを、状態と無関係に決めたその人の予定に置き換える。また(c)の証明は$T$の密度$f$を使わないので、(M2)のうち$p^{\mathrm{ab}}$があれば成り立つ。
+\end{teiri}
+
+\begin{proof}
+(a) (M3)より、道を与えた$Z_{1:j}$の密度は$\prod_{i\le j}g(z_i\mid X_{t_i})$である。被積分関数が非負なのでトネリの定理で順序を替えられ、示すべきことは、$z$を固定して
+\[
+\E\Bigl[\ind_{\{T>t_j\}}\psi(X_{t_j})\prod_{i\le j}g(z_i\mid X_{t_i})\Bigr]=\int\psi\,\dd\alpha_j
+\]
+となる。$j$の帰納法で示す。$j=0$は$\int\psi\,\dd\pi_0$で正しい（$X_0>0$なので$T>0$）。$j-1$まで正しいとし、$\Delta_j=t_j-t_{j-1}$とおく。$\ind_{\{T>t_j\}}$は、$\ind_{\{T>t_{j-1}\}}$と「$t_{j-1}$以後の道が長さ$\Delta_j$の間正にとどまる」の積である。$t_{j-1}$までの道を条件に置くと、(M1)と(M2)より後半は$\Psi_j(X_{t_{j-1}})$、$\Psi_j(x)=\int p^{\mathrm{ab}}(\Delta_j;x,y)g(z_j\mid y)\psi(y)\,\dd y$になる。帰納法の仮定を$\psi$の代わりに$\Psi_j$へ使うと$\int\alpha_{j-1}(\dd x)\Psi_j(x)$で、\cref{eq:08-forward}より$\int\psi\,\dd\alpha_j$に等しい。
+
+(b) 発症。$(a,b]\subset(t_J,t_{J+1}]$をとる。$T\in(a,b]$なら測定回数は$J$で、$\delta=1$は$C\ge T$のことである。(M4)より$G(u)=\Prob(C\ge u)$は母数によらず、$\Prob(Z\in\dd z,T\in(a,b],C\ge T)$は$\varphi(Z)\,\ind_{\{T\in(a,b]\}}G(T)$の期待値で調べられる。$t_J$までの道を条件に置くと、(M1)と(M2)より
+\[
+\E\bigl[\ind_{\{T\in(a,b]\}}G(T)\,\big|\,X_s,s\le t_J\bigr]=\ind_{\{T>t_J\}}\int_a^bG(u)f(u-t_J\mid X_{t_J})\,\dd u.
+\]
+$g(z_i\mid X_{t_i})$は$t_J$までの道で決まる。(a)を右辺の積分を$\psi$として使うと、記録の密度は$G(r)\int\alpha_J(\dd x)f(r-t_J\mid x)$となる。打ち切りでは$C$の値$r\in[t_J,t_{J+1})$について同じことをし、$\Prob(T>r\mid X_s,s\le t_J)=\ind_{\{T>t_J\}}S(r-t_J\mid X_{t_J})$を使う。$C$の分布は母数によらない因子になる。
+
+(c) $t_J\le L<R\le t_{J+1}$なので、$T\in(L,R]$かつ$C\ge R$なら測定回数は$J$である。(M4)より、この事象と測定値の確率は$\Prob(C\ge R)$と$\Prob(Z\in\dd z,T\in(L,R])$の積である。後者には、$\Prob(T\in(L,R]\mid X_s,s\le t_J)=\ind_{\{T>t_J\}}\{S(L-t_J\mid X_{t_J})-S(R-t_J\mid X_{t_J})\}$を(a)の$\psi$にする。
+\end{proof}
+
+\noindent\textbf{依存}：条件つき期待値（PR2）、マルコフ性(M1)。\textbf{使われる場所}：以下のすべての節。\textbf{最小の例}：$J=0$で$X_0=x_0$なら、$\mathcal L=f(r\mid x_0)$か$S(r\mid x_0)$で、発症時刻だけの通常の打ち切り尤度（SV1 定理3.10）になる。
+
+区間打ち切りの式\cref{eq:08-interval}は、SV1 命題3.19の$S(L)-S(R)$という形を、途中の測定値で条件づけた形にしたものである。検査の予定が体調と関係する場合にこの形が壊れることは、SV1 反例3.20と、この章の\cref{cex:08-visit}が示している。
+
+数値で見ておく。$x_0=2$、$\mu=0.5$、$\sigma=1$で、時刻$1$の値が$2$（誤差なし）、時刻$2$の検査で発症が分かったとする。最後の測定値が$2$なので、尤度は$p^{\mathrm{ab}}(1;2,2)\{1-S(1\mid2)\}$である。第1因子は$\phi_1(0.5)(1-e^{-8})=0.352$、第2因子は\cref{prop:02-dens}と付表より$1-\{\Phi(1.5)-e^{2}\Phi(-2.5)\}=0.113$で、尤度は約$0.040$になる。ここで発症の時刻を区間の中央$1.5$や右端$2$に置き換えて$f$を掛けると、分かっていない時刻を分かったことにしてしまい、値の意味も確率から密度に変わる。区間の情報しかないときは、$S$の差のまま使う。
+
+\begin{kei}[誤差のない測定]\label[kei]{cor:08-exact}\Shoumei\
+(M1)〜(M4)の測定を$Z_j=X_{t_j}$（誤差なし）に置き換え、$X_0=x_0$、$y_0=x_0$とする。測定値を$y_1,\dots,y_J$とすれば、尤度は$\prod_{j=1}^Jp^{\mathrm{ab}}(t_j-t_{j-1};y_{j-1},y_j)$に、発症なら$f(r-t_J\mid y_J)$を、打ち切りなら$S(r-t_J\mid y_J)$を掛けたものである。
+\end{kei}
+\begin{proof}
+非負の可測関数$\psi(y_1,\dots,y_j)$について
+\begin{multline*}
+\E\bigl[\ind_{\{T>t_j\}}\psi(X_{t_1},\dots,X_{t_j})\bigr]\\
+=\int\psi(y_1,\dots,y_j)\prod_{i\le j}p^{\mathrm{ab}}(t_i-t_{i-1};y_{i-1},y_i)\,\dd y_1\cdots\dd y_j
+\end{multline*}
+を$j$の帰納法で示す。$t_{j-1}$までの道を条件に置くと、(M1)(M2)より左辺の内側は、$\ind_{\{T>t_{j-1}\}}$と
+\[
+\int\psi(X_{t_1},\dots,X_{t_{j-1}},y_j)\,p^{\mathrm{ab}}(t_j-t_{j-1};X_{t_{j-1}},y_j)\,\dd y_j
+\]
+の積になるので、帰納法の仮定を使えばよい。そのうえで\cref{thm:08-lik}(b)の条件つけを行うと、$J$個の値の密度に$f$または$S$が掛かる。
+\end{proof}
+
+吸収のない推移密度の積と形は同じだが、因子が$p^{\mathrm{ab}}$であること、最後に$f$か$S$が掛かることが違う。
+
+\cref{eq:08-forward}を読むと、$\alpha_{j-1}$（直前まで生き残って状態が$x$にある重み）を$p^{\mathrm{ab}}$で次の検査時刻まで運び、測定値$z_j$と合わない状態の重みを$g$で下げる、という順になっている。$\alpha_j$の全体の重さは$1$ではなく、ここまでの記録の尤度そのものである。
+
+\begin{reidai}[誤差つきの測定1回と打ち切り]\label[reidai]{reidai:08-noisy}
+$X_t=2-0.5t+W_t$とする。時刻$1$に$Z=X_1+\varepsilon$（$\varepsilon\sim\Normal(0,0.75^2)$、独立）を測ると$0.5$で、その直後に打ち切った。尤度を求めよ。
+\end{reidai}
+\noindent\textbf{解}\quad \cref{eq:08-cens}は$S(0\mid x)=1$より$\mathcal L=\int\alpha_1(\dd y)$。$\alpha_1(y)=\phi_{0.5625}(0.5-y)\,p^{\mathrm{ab}}(1;2,y)$で、$p^{\mathrm{ab}}(1;2,y)=\phi_1(y-1.5)(1-e^{-4y})$である。2つの正規密度の積は
+\[
+\phi_{0.5625}(0.5-y)\,\phi_1(y-1.5)=\phi_{1.5625}(0.5-1.5)\,\phi_{0.36}(y-0.86)
+\]
+と書き直せる（右の第2因子は、分散$0.36$、平均$(0.5625\times1.5+1\times0.5)/1.5625=0.86$の正規密度）。$y>0$で$1-e^{-4y}$を掛けて積分すると、平方完成により
+\[
+\int_0^\infty\phi_{0.36}(y-0.86)(1-e^{-4y})\,\dd y=\Phi(0.86/0.6)-e^{-0.56}\,\Phi(-0.58/0.6).
+\]
+付表より$\Phi(1.43)=0.9236$、$\Phi(-0.97)=0.1660$、$e^{-0.56}=0.5712$を使うと$0.829$である。第1因子は$\phi_{1.5625}(1)=0.232$なので、$\mathcal L=0.232\times0.829=0.192$。第1因子だけなら「吸収のない模型で$0.5$が測れる」密度であり、$0.829$は「その測定値が出たとき、道が時刻$1$まで一度も$0$に達していない」条件つき確率である。
+
+\begin{reidai}[2種類の記録を1つの尤度にまとめる]\label[reidai]{reidai:08-two}
+$x_0=2$、$\sigma=1$は既知とする。Aさんは測定がなく時刻$2$に発症した。Bさんは時刻$1$の値が$2.5$（誤差なし）で、その直後に打ち切られた。$\mu$の最尤推定値を求めよ。
+\end{reidai}
+\noindent\textbf{解}\quad \emph{模型}：2人の状態は独立に$X_t=2-\mu t+W_t$、打ち切りは状態と独立。\emph{密度}：Aさんは$f_\mu(2\mid2)$、Bさんは\cref{cor:08-exact}と$S(0\mid2.5)=1$より$p^{\mathrm{ab}}_\mu(1;2,2.5)$。\emph{尤度}：\cref{prop:02-dens,prop:08-pab}の$\mu$を含む部分を取り出すと、$\mathcal L(\mu)\propto e^{2\mu-\mu^2}\times e^{-0.5\mu-\mu^2/2}$。\emph{対数尤度とスコア}：$\log\mathcal L=1.5\mu-1.5\mu^2+\text{定数}$、スコアは$1.5-3\mu$。\emph{最大の確認}：2階の微分は$-3<0$なので$\hat\mu=0.5$がただ1つの最大である。Aさんだけなら$x_0/r=1$、Bさんの値を吸収のない模型で読むだけなら$(2-2.5)/1=-0.5$で、2つの記録は反対のことを言う。1つの尤度にまとめると、速さの分子（下がった量$2+(-0.5)$）と分母（観察した時間$2+1$）がそれぞれ足される。Bさんが生き残っていたという事実は$p^{\mathrm{ab}}$の因子$1-e^{-10}$に入るが、これは$\mu$によらない。
+
+\subsection{測定の時刻と打ち切りが過去の測定値で決まる場合}
+
+実際には、前の検査値を見て次の予約日を決めることが多い。
+
+\begin{meidai}[過去の記録だけで決まる設計]\label[meidai]{prop:08-adaptive}\Shoumei\
+(M1)(M2)を仮定し、$t_0=0$とする。一様乱数$U_0,U_1,\dots$は互いに独立で、$X$と測定の誤差からも独立で、分布は母数によらない。$j$回目の測定の後（$j=0$は出発時）に、それまでの測定時刻と測定値と$U_j$だけから、次の予定時刻$t_{j+1}\in(t_j,\infty]$と打ち切りの予定$c_j\in[t_j,\infty]$を決める。$c_j<t_{j+1}$なら追跡を$c_j$で打ち切り、以後は測らない（$C=c_j$）。$c_j\ge t_{j+1}$で$t_{j+1}<T$なら、時刻$t_{j+1}$に測る。測定値は、道と乱数とそれまでの測定値を与えたとき密度$g(z_j\mid X_{t_j})$をもつ。このとき、実際の測定時刻と測定値を含む記録で測定回数が有限のものの尤度は、実際の時刻$t_j$を入れた\cref{eq:08-event,eq:08-cens}（$t_{J+1}$は次の予定時刻）に、母数によらない因子を掛けたものである。
+\end{meidai}
+\begin{proof}
+乱数の値と$z$を固定すると、$t_j$と$c_j$はただの定数になる。\cref{thm:08-lik}(a)の帰納法は、固定した$z$と定数の時刻についての等式なので、そのまま成り立つ。最後の因子も、(b)の条件つけで、発症なら$f(r-t_J\mid x)$（$t_J<r\le\min(t_{J+1},c_J)$）、打ち切りなら$S(r-t_J\mid x)$（$r=c_J<t_{J+1}$）になる。記録の時刻を固定すると$\alpha_J$も最後の因子も乱数によらないので、乱数についての積分は「決め方が記録の時刻と打ち切りを生む確率（または密度）」を外に出すだけである。これは母数によらない。
+\end{proof}
+
+「過去の記録だけで決まる」の例は、前の値が$1$より小さければ次の検査を半年後にし、そうでなければ1年後にする、という予約の決め方である。予約は体調に関係するが、関係は記録に残った値を通してだけなので、尤度の形は変わらない。ただし、推定量の分布は検査時刻を定数とした場合と同じとは限らない。
+
+\begin{hanrei}[測定の時刻が体調で決まる]\label[hanrei]{cex:08-visit}
+$X_t=1-\mu t+W_t$、時刻$1$の検査は$X_1<1$（具合が悪い）のときだけ受け、そのほかの仮定(M1)(M2)(M4)と誤差のない測定は保つ。追跡は時刻$s>1$で終える。時刻$1$に来院せず$s$まで発症しなかった人の正しい確率は$\int_1^\infty p^{\mathrm{ab}}_\mu(1;1,y)S_\mu(s-1\mid y)\,\dd y$である（添字$\mu$はドリフトの母数）。「予定の検査がなかった」を母数と無関係とみなして$S_\mu(s\mid1)=\int_0^\infty p^{\mathrm{ab}}_\mu(1;1,y)S_\mu(s-1\mid y)\,\dd y$を使うと、正の量$\int_0^1p^{\mathrm{ab}}_\mu(1;1,y)S_\mu(s-1\mid y)\,\dd y$だけ大きい。差と正しい確率の比は$\mu$で変わる。たとえば$s=2$では、数値積分で$\mu=0$のとき$0.227$、$\mu=0.5$のとき$0.300$である。したがって誤った式は正しい尤度の定数倍ではない。外れたのは(M3)だけである。誤差のある測定なら、来院した人の因子にも$X_1<1$の条件が残り、同じことが起こる。
+\end{hanrei}
+
+来院の決め方が状態に依存するときは、来院そのものを模型に入れる必要がある。来院の確率が$X_1$の関数として分かっていれば、上の例のように尤度の積分の中に掛ければよい。分かっていなければ、データからは確かめられない仮定を置くことになる。
+
+% ============================================================
+\section{定数ドリフトの場合：生き残った人の状態}\label{sec:08-bm}
+
+ここからは$X_t=x_0-\mu t+\sigma W_t$（$x_0>0$、$\sigma>0$、$\mu\in\R$）とする。(M1)はブラウン運動のマルコフ性から、(M2)の$f$は\cref{prop:02-dens}から成り立つ。
+
+\begin{meidai}[吸収つき推移密度]\label[meidai]{prop:08-pab}\Shoumei\
+$t>0$、$x,y>0$で
+\begin{equation}\label{eq:08-pab}
+p^{\mathrm{ab}}(t;x,y)=\phi_{\sigma^2t}(y-x+\mu t)\,\bigl(1-e^{-2xy/(\sigma^2t)}\bigr).
+\end{equation}
+ドリフトが$\mu$であることを添字で表すと、$p^{\mathrm{ab}}_\mu=e^{-\mu(y-x)/\sigma^2-\mu^2t/(2\sigma^2)}\,p^{\mathrm{ab}}_0$である。
+\end{meidai}
+\begin{proof}
+$X_t$の密度は$\phi_{\sigma^2t}(y-x+\mu t)$で、$y\le0$なら$T\le t$である。$y>0$のとき、\cref{prop:02-bridge}（区間$(0,t)$）より、$X_t=y$を与えた$T\le t$の確率は$e^{-2xy/(\sigma^2t)}$である。2つを掛ければ\cref{eq:08-pab}を得る。後半は指数の肩の$(y-x+\mu t)^2$を展開する。
+\end{proof}
+
+生き残った人の時刻$t$の状態の密度は$q_t(y)=p^{\mathrm{ab}}(t;x_0,y)/S(t\mid x_0)$（$y>0$）である。吸収のない場合の正規密度に、$0$の近くを削る因子$1-e^{-2x_0y/(\sigma^2t)}$が掛かる（\cref{fig:08-surv}）。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.72\linewidth,height=46mm,xlabel={時刻$4$の状態$y$},ylabel={密度},xmin=-4,xmax=7,ymin=0,ymax=0.36,
+ tick label style={font=\scriptsize},label style={font=\small},legend style={font=\scriptsize,at={(0.02,0.98)},anchor=north west,draw=none},
+ scaled y ticks=false,yticklabel style={/pgf/number format/fixed,/pgf/number format/precision=2}]
+\addplot[bkgray,thick,dashed,domain=-4:7,samples=120] {exp(-x^2/8)/sqrt(8*pi)};
+\addlegendentry{吸収がないとき（平均$0$）}
+\addplot[bkblue,very thick,domain=0:7,samples=120] {exp(-x^2/8)/sqrt(8*pi)*(1-exp(-x))/0.3319};
+\addlegendentry{生き残った人（平均$2.026$）}
+\draw[bkred,thick] (axis cs:0,0) -- (axis cs:0,0.3);
+\node[font=\scriptsize,text=bkred,anchor=east] at (axis cs:-0.1,0.13) {発症の壁};
+\end{axis}
+\end{tikzpicture}
+\caption{$x_0=2$、$\mu=0.5$、$\sigma=1$、$t=4$の状態の密度。生き残ったのは$33\%$で、その密度は$y>0$にだけある。}\label{fig:08-surv}
+\end{figure}
+
+\begin{teiri}[生き残った人の状態の平均]\label[teiri]{thm:08-surv-mean}\Shoumei\
+仮定(H1) $x_0>0$、(H2) $\sigma>0$、(H3) $t>0$。このとき
+\begin{equation}\label{eq:08-mean}
+\E[X_t-x_0\mid T>t]=-\mu t+\frac{2x_0H_t}{S(t\mid x_0)},\qquad H_t=e^{2\mu x_0/\sigma^2}\Phi\Bigl(-\frac{x_0+\mu t}{\sigma\sqrt t}\Bigr),
+\end{equation}
+で、とくに$\E[X_t-x_0\mid T>t]>-\mu t$である。生き残った人は、集団全体の平均の変化$-\mu t$ほどは悪くなっていない。
+\end{teiri}
+\begin{proof}
+\textbf{不等式}\quad $Y\sim\Normal(x_0-\mu t,\sigma^2t)$、$w(y)=(1-e^{-2x_0y/(\sigma^2t)})\ind_{\{y>0\}}$とおくと、(H1)(H2)より$w$は$y$について非減少で、$y>0$では狭義に増える。\cref{eq:08-pab}より$\E[X_t\mid T>t]=\E[Yw(Y)]/\E[w(Y)]$である。$Y'$を$Y$の独立な複製とすると
+\[
+\E[Yw(Y)]-\E[Y]\,\E[w(Y)]=\frac12\E\bigl[(Y-Y')\{w(Y)-w(Y')\}\bigr].
+\]
+右辺の中身は非負で、$Y,Y'>0$かつ$Y\ne Y'$（確率は正）では正である。$\E w(Y)=S(t\mid x_0)>0$で割ると$\E[X_t\mid T>t]>\E Y=x_0-\mu t$。
+
+\textbf{式}\quad $a=x_0-\mu t$、$b=-x_0-\mu t$、$v=\sigma^2t$とおく。指数を平方完成すると$\phi_v(y-a)e^{-2x_0y/v}=e^{2\mu x_0/\sigma^2}\phi_v(y-b)$である。$N(a,v)$の密度の$y>0$での1次の積分は$a\Phi(a/\sqrt v)+\sqrt v\,\phi_1(a/\sqrt v)$だから、
+\[
+\E[Yw(Y)]=a\Phi\Bigl(\frac a{\sqrt v}\Bigr)-e^{2\mu x_0/\sigma^2}b\,\Phi\Bigl(\frac b{\sqrt v}\Bigr),
+\]
+（$\sqrt v$の項は$e^{2\mu x_0/\sigma^2}\phi_1(b/\sqrt v)=\phi_1(a/\sqrt v)$で打ち消し合う）。$S(t\mid x_0)=\Phi(a/\sqrt v)-H_t$（\cref{prop:02-dens}）と$\E[Yw(Y)]=a\Phi(a/\sqrt v)-bH_t$から、$\E[Yw(Y)]-aS=(a-b)H_t=2x_0H_t$。
+\end{proof}
+
+\noindent\textbf{反例（(H2)だけを外す）}：$\sigma=0$、$0<x_0-\mu t$とすると、道は$X_t=x_0-\mu t$で全員が生き残り、$\E[X_t-x_0\mid T>t]=-\mu t$となって厳密な不等号は成り立たない。
+
+\begin{reidai}[生き残った人の平均]\label[reidai]{reidai:08-mean}
+$x_0=2$、$\mu=0.5$、$\sigma=1$、$t=4$で、集団全体の平均と、生き残った人の平均を比べよ。
+\end{reidai}
+\noindent\textbf{解}\quad 全体の平均は$x_0-\mu t=0$。$a=0$、$b=-4$、$\sqrt v=2$で、付表より$\Phi(0)=0.5$、$\Phi(-2)=0.02275$、$e^2=7.389$。$H_4=7.389\times0.02275=0.1681$、$S=0.5-0.1681=0.3319$。\cref{eq:08-mean}より$\E[X_4\mid T>4]=0+2\times2\times0.1681/0.3319=2.026$。平均として$2$ずつ下がる模型なのに、生き残った人の平均は出発点とほぼ同じである。
+
+% ============================================================
+\section{生き残りを無視した推定}\label{sec:08-naive}
+
+検査値だけを集めて、「吸収のない推移密度$\phi_{\sigma^2t}(z-x_0+\mu t)$に従う」として尤度を作ると、発症した人の値が抜けている分を取り違える。
+
+\begin{teiri}[生き残りを無視した推定の偏り]\label[teiri]{thm:08-bias}\Shoumei\
+$x_0,\sigma$は既知とする。$n$人が独立に同じ定数ドリフトの模型に従い、固定した時刻$t>0$に、発症していない人だけを誤差なく1回測る（それより前の打ち切りはない）。$k\ge1$人分の測定値$Z_i$を吸収のない密度の積に入れて最大化した推定量は$\hat\mu=(x_0-\bar Z)/t$である。このとき
+\[
+\E[\hat\mu\mid k]=\mu-\frac{2x_0H_t}{t\,S(t\mid x_0)}<\mu,
+\]
+しかも$n\to\infty$で$\hat\mu$は右辺に確率収束する。
+\end{teiri}
+\begin{proof}
+吸収のない対数尤度$-\sum(Z_i-x_0+\mu t)^2/(2\sigma^2t)$を$\mu$で最大化すると$\hat\mu=(x_0-\bar Z)/t$。$k$を与えると、$Z_i$は独立に$q_t$に従うので、\cref{thm:08-surv-mean}より$\E\bar Z=x_0-\mu t+2x_0H_t/S$。代入して式を得る。$S>0$より$k\to\infty$（確率収束の意味）で、$q_t$の平均は有限だから大数の法則が使える。
+\end{proof}
+
+偏りの式の$2x_0H_t/\{tS(t\mid x_0)\}$は、ほかの母数と$t$を固定して$x_0$を大きくする（壁を遠くする）と$0$に近づく。ただし、偏りの大きさは発症する人の割合だけでは決まらない。たとえば$x_0=2$、$\mu=0.5$、$t=8$では、$\sigma=0.1$（$t$までの発症割合はほぼ$1$）で偏りは$0.256$、$\sigma=1$（発症割合$0.885$）で$0.547$である。偏りが無視できるかは、発症割合からではなく式で確かめる。
+
+推定するのは「$0$へ向かう速さ」$\mu$なので、生き残った人だけを見ると\emph{悪化の速さを小さく}見積もる。言いかえると状態のドリフト$-\mu$は上へずれる。偏りは標本を増やしても消えない。\cref{reidai:08-mean}の条件では極限が$(2-2.026)/4=-0.0065$で、本当の速さ$0.5$に対して「誰も悪化していない」という結論になる。直し方は2つある。条件つきの密度$q_t(z)=p^{\mathrm{ab}}/S$を使うか（生き残った人の中での尤度）、発症者も含む\cref{thm:08-lik}の尤度を使うかである。正しい尤度ならスコアの期待値は$0$になる。条件つき尤度の効き方は次のとおりである。\cref{reidai:08-mean}の状況で生存者の測定値の平均が$\bar z=2.026$だったとする。無視した推定は$(2-2.026)/4=-0.0065$を返す。条件つき尤度の最尤推定は$\E_\mu[X_4\mid T>4]=\bar z$を解くことになり（\cref{enshu:08-C1}）、\cref{reidai:08-mean}の計算から解は$\mu=0.5$である。同じ平均値でも、生き残ったという条件を式に入れるかどうかで、結論が正反対になる。
+
+\begin{teiri}[正しい尤度のスコアの期待値は$0$]\label[teiri]{thm:08-score}\Shoumei\
+仮定(H1) 定数ドリフトの模型で$x_0,\sigma$は既知、(H2) 時刻$t_j$と(M3)(M4)が成り立ち、$g$は$\mu$によらない（誤差のない測定でもよい）、(H3) ある定数$\bar s$で$C\le\bar s$ a.s.。$\rho=T\wedge C$とする。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item \cref{thm:08-lik}の尤度は、$\mu$によらない測度$\nu_{\mathfrak d}(\dd y)$を使って、記録の値$\mathfrak d$の尤度を$\mathcal L_\mu(\mathfrak d)=\int e^{-\mu(y-x_0)/\sigma^2-\mu^2r/(2\sigma^2)}\,\nu_{\mathfrak d}(\dd y)$と書ける。$y$は時刻$\rho$の状態で、発症した記録では$y=0$である。
+\item $\E_\mu\bigl[\partial_\mu\log\mathcal L_\mu(D)\bigr]=0$。
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+(a) 各因子に\cref{prop:08-pab}を使うと、指数の肩は$-\mu(\text{状態の増分の和})/\sigma^2-\mu^2(\text{時間の和})/(2\sigma^2)$で、和は打ち消し合って$y-x_0$と$r$になる。発症の因子も、\cref{prop:02-dens}の式を展開すると$f_\mu(u\mid x)=e^{\mu x/\sigma^2-\mu^2u/(2\sigma^2)}f_0(u\mid x)$で同じ形である（$y=0$）。打ち切りの$S_\mu$は$p^{\mathrm{ab}}_\mu$を$y$で積分したものなので、この$y$が$X_\rho$になる。測定値の$g$は$\mu$によらず$\nu_{\mathfrak d}$に入る。
+
+(b) $\mu_0$の近く$\abs{\mu-\mu_0}\le1$で、被積分関数の$\mu$の微分は$K=\abs{y-x_0}+(\abs{\mu_0}+1)\bar s$、$\beta_0=(\abs{\mu_0}+1)/\sigma^2$を使って$(K/\sigma^2)e^{\beta_0\abs{y-x_0}}$で抑えられる（(H3)で$r\le\bar s$）。この上界を$\nu_{\mathfrak d}(\dd y)$と記録の基準測度で積分したものは、$\mu=0$の下の期待値で、$\abs{X_\rho-x_0}\le\sigma\max_{s\le\bar s}\abs{W_s}$はすべての指数モーメントをもつので有限である。優収束定理により積分と微分が交換でき、$\int\mathcal L_\mu=1$の両辺を微分して$\int\partial_\mu\mathcal L_\mu=0$。$\mathcal L_\mu>0$の所で$\partial_\mu\mathcal L_\mu=\mathcal L_\mu\partial_\mu\log\mathcal L_\mu$だから(b)を得る。
+\end{proof}
+
+無視した尤度のスコアは$-(z-x_0+\mu t)/\sigma^2$の和で、生き残った人についての期待値は1人あたり$-2x_0H_t/(\sigma^2S)<0$、$0$ではない。
+
+\begin{warnbox}[「回帰してから生存モデルに入れる」は同じではない]
+検査値の時間への回帰を先に作り、その予測値を発症時刻の回帰の説明変数にすると、1段目は生き残って測れた値だけから作られ（上の偏り）、予測値の誤差は2段目で無視される。共有変量効果の同時モデルでこの偏りの向きを示したのがSV3 定理7.8である。同時に扱うには、この章のように1つの尤度にまとめる。
+\end{warnbox}
+
+% ============================================================
+\section{測定を足すと何が決まるか}\label{sec:08-ident}
+
+\cref{ch:02}で見たように、発症時刻だけからは比$x_0/\sigma$と$\mu/\sigma$しか決まらない（\cref{prop:02-scale-id}、PR9 定理8.15）。状態を1回でも測ると単位が決まる。
+
+\begin{teiri}[1回の測定で3つの母数が決まる]\label[teiri]{thm:08-id}\Shoumei\
+仮定(H1) $x_0>0$、$\sigma>0$、$\mu\in\R$はすべて未知、(H2) 追跡の終わり$s$は定数で、$0<t<s$、(H3) $T$の時刻と$\delta$（$s$で打ち切り）に加え、$t$で発症していない人は$Z=X_t+\varepsilon$を記録する。$\varepsilon$は$X$と独立で$\E\varepsilon=0$、分散$\tau^2<\infty$。このとき記録の法則は$(x_0,\mu,\sigma,\tau^2)$をただ1つに決める。
+\end{teiri}
+\begin{proof}
+(H2)より$T$は$(0,s)$の上に密度をもち（\cref{prop:02-dens}）、$a=x_0/\sigma$、$b=\mu/\sigma$を使うと$f(u)=a(2\pi u^3)^{-1/2}\exp\{-(a-bu)^2/(2u)\}$。2組の$(a,b)$で法則が同じなら、両方の密度は$(0,s)$で一致する（どちらも連続）。$\log\{f(u)u^{3/2}\sqrt{2\pi}\}=\log a+ab-a^2/(2u)-b^2u/2$は区間全体で一致するので、$1/u$の係数から$a^2$、$u$の係数から$b^2$、定数項から$\log a+ab$が決まる。$a>0$なので$a$が決まり、続いて$b$が決まる。
+
+次に$U=X_t/\sigma$とする。$T>t$の下の$U$の密度は\cref{eq:08-pab}より$a,b,t$だけで決まる正の量$\propto\phi_t(u-a+bt)(1-e^{-2au/t})$（$u>0$）である。(H3)より$\E[Z\mid T>t]=\sigma\E[U\mid T>t]$で、$\E[U\mid T>t]>0$だから$\sigma$が決まる。よって$x_0=a\sigma$、$\mu=b\sigma$。最後に$\Var(Z\mid T>t)=\sigma^2\Var(U\mid T>t)+\tau^2$から$\tau^2$が決まる。
+\end{proof}
+
+この定理の支えは、測定値と状態を結ぶ単位の換算が分かっていることである。たとえば測定値が$Z=a_ZX_t+\varepsilon$で$a_Z>0$が未知なら、$(x_0,\mu,\sigma,a_Z)$と$(\lambda x_0,\lambda\mu,\lambda\sigma,a_Z/\lambda)$（$\lambda>0$）は同じ記録の法則を与える（\cref{enshu:08-B1}）。
+
+\noindent\textbf{閾値の位置が未知の場合}\quad 閾値（発症が起こる値）が測定の単位でどこにあるか分からなければ、$Z=d+X_t+\varepsilon$の$d$も未知である。生き残った人の測定値の平均と分散の2つの式では、$d,\sigma,\tau^2$の3つを分けられない。しかし記録には、各人の測定値とその後の発症時刻が組で残る。\cref{thm:08-id}の(H1)〜(H3)で$Z$を$d+X_t+\varepsilon$に置き換えると、記録の法則は$(x_0,\mu,\sigma,d,\tau^2)$をただ1つに決める。
+\begin{proof}
+$a=x_0/\sigma$、$b=\mu/\sigma$は発症時刻の法則で決まる。$U=X_t/\sigma$とし、$t<v<s$とする。マルコフ性より、$T=v$を与えた$U$の密度は、$t$での吸収つき推移密度と、そこから残り時間$v-t$で初到達する密度の積に比例する。
+\[
+\phi_t(u-a+bt)(1-e^{-2au/t})\cdot u\,e^{-\{u-b(v-t)\}^2/\{2(v-t)\}}\ \propto\ u\sinh(au/t)\,e^{-\lambda u^2/2}\quad(u>0),
+\]
+ここで$\lambda=v/\{t(v-t)\}=1/t+1/(v-t)$であり、$b$を含む項は打ち消し合う。$e(v)=\E[U\mid T=v]$とおくと、積分の下の微分（正規型の上界がある）より$\dd e/\dd\lambda=-\Cov(U,U^2)/2<0$である（$U>0$は定数でなく、$U^2$は$U$について狭義に増える）。$\lambda$は$v$の減少関数なので、$e(v)$は$v$について狭義に増える。$\varepsilon$は$X$と独立で平均$0$だから、$\E[Z\mid T=v]=d+\sigma e(v)$（ほとんどすべての$v\in(t,s)$）。左辺は記録の法則で決まり、右辺は$v$の連続関数なので、$e(v_1)\ne e(v_2)$となる2点から$\sigma$が、続いて$d$が決まる。最後に$\tau^2=\Var(Z\mid T>t)-\sigma^2\Var(U\mid T>t)$。
+\end{proof}
+\noindent 換算$a_Z$も未知（$Z=d+a_ZX_t+\varepsilon$）なら、同じ議論で$d$、$a_Z\sigma$、$\tau^2$が決まる。この結論は、測定より後に発症する人がいること（$t<s$）と、定数ドリフトの模型の形に頼っている。
+
+後の発症時刻と対応させず、生き残った人の測定値の分布だけを見るなら、事情は違う。誤差の分布を任意とすると$d,\sigma$は決まらない。$U'$を、$T>t$の下の$U$と同じ分布をもち$X$と独立な乱数、$\eta$をそれらと独立な平均$0$の乱数とし、$0<\sigma_1<\sigma_2$とする。「$\sigma=\sigma_1$、$\varepsilon=\sigma_2(U'-\E U')+\eta$」と「$\sigma=\sigma_2$、$\varepsilon=\sigma_1(U'-\E U')+\eta$」は、$d+\sigma\E U'$をそろえれば、$U$と$U'$を入れ替えられるので同じ測定値の分布を与える。誤差を正規と仮定すれば、$Z$の3次の中心モーメントは$\sigma^3$と$U$の3次の中心モーメントの積になる。後者が$0$でなければ$\sigma$が決まる（たとえば$a=2$、$b=0.5$、$t=4$では数値積分で約$1.39$）。
+
+\begin{reidai}[比から3つの母数を戻す]\label[reidai]{reidai:08-recover}
+発症時刻の分布から$x_0/\sigma=2$、$\mu/\sigma=0.5$と分かり、時刻$4$で発症していない人の状態の測定値（誤差の平均は$0$）の平均が$6.08$だった。$x_0,\mu,\sigma$を求めよ（どれも母集団の値とみなす）。
+\end{reidai}
+\noindent\textbf{解}\quad $U=X_4/\sigma$は、$x_0=2$、$\mu=0.5$、$\sigma=1$の模型の状態と同じ法則をもつので、\cref{reidai:08-mean}より$\E[U\mid T>4]=2.026$。\cref{thm:08-id}の証明の式$\E[Z\mid T>4]=\sigma\,\E[U\mid T>4]$から$\sigma=6.08/2.026=3.0$、よって$x_0=2\sigma=6.0$、$\mu=0.5\sigma=1.5$。発症時刻の情報は形（比）を、測定値は目盛りを与えている。実際のデータでは、比も平均も推定値なので、3つをまとめて尤度で推定する。
+
+\begin{center}\small
+\captionof{table}{定数ドリフトの模型で、記録から決まる量}\label{tab:08-ident}
+\begin{tabular}{L{84mm}L{70mm}}
+\toprule
+記録 & 決まる量\\
+\midrule
+発症時刻（打ち切りつき） & $x_0/\sigma$、$\mu/\sigma$\\
+＋状態の1回の測定（誤差は平均$0$、閾値と単位は既知） & $x_0,\mu,\sigma$と誤差の分散\\
+＋閾値の位置$d$が未知の測定（単位は既知、追跡は測定より後まで） & $x_0,\mu,\sigma,d$と誤差の分散\\
+＋単位の換算$a_Z$が未知の測定 & $x_0/\sigma,\mu/\sigma,a_Z\sigma$と誤差の分散（$d$が未知なら$d$も）\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+この表の「決まる」は、記録の法則が母数をただ1つに決める、という意味（PR9 定義8.1）で、少ない標本でよく推定できるという意味ではない。
+
+\subsection{$\mu$の情報量：どの人の測定が効くか}
+
+$x_0,\sigma$が既知で$\mu$だけを推定するとき、測定はどれだけ情報を増やすか。
+
+\begin{teiri}[$\mu$の情報量]\label[teiri]{thm:08-info}\Shoumei\
+\cref{thm:08-score}の仮定(H1)〜(H3)の下で、記録$D$の$\mu$のフィッシャー情報量は
+\begin{equation}\label{eq:08-info}
+I_D(\mu)=\frac{\E_\mu\rho}{\sigma^2}-\frac1{\sigma^4}\E_\mu\bigl[(1-\delta)\Var_\mu(X_\rho\mid D)\bigr],\qquad\rho=T\wedge C.
+\end{equation}
+\end{teiri}
+\begin{proof}
+$\Psi=-(X_\rho-x_0+\mu\rho)/\sigma^2$とおく。\cref{thm:08-score}(a)より$\partial_\mu\log\mathcal L_\mu(\mathfrak d)$は、$\mu$の下で$D=\mathfrak d$を与えた$X_\rho$の分布（$\mathcal L_\mu$を分母にした重み）による$\Psi$の条件つき期待値$\E_\mu[\Psi\mid D]$である。$\Psi$は道を全部見た場合のスコアで、PR9 定理1.23(b)（$\E\rho<\infty$は(H3)から）より$\E\Psi^2=\E\rho/\sigma^2$。\cref{thm:08-score}(b)より平均は$0$なので
+\[
+I_D=\E\bigl(\E[\Psi\mid D]\bigr)^2=\E\Psi^2-\E\Var(\Psi\mid D).
+\]
+$\rho$は$D$で分かるから$\Var(\Psi\mid D)=\Var(X_\rho\mid D)/\sigma^4$。発症した記録では$X_\rho=0$と分かっているのでこの分散は$0$。
+\end{proof}
+
+$D$が$(\rho,\delta)$だけなら$I_{\mathrm{time}}$になり、PR9 定理1.23(c)と一致する。道を全部見れば分散は消えて上限$\E\rho/\sigma^2$になる。測定を足すと、打ち切られた人の分散が全分散の分解の意味で平均として小さくなるので、$I_{\mathrm{time}}\le I_D\le\E\rho/\sigma^2$である。$x_0=2$、$\mu=0.5$、$\sigma=1$で追跡を時刻$4$までとし、誤差のない測定をするときの値を\cref{tab:08-info}に示す（数値積分）。
+
+\begin{center}\small
+\captionof{table}{1人あたりの$\mu$の情報量}\label{tab:08-info}
+\begin{tabular}{lcccccc}
+\toprule
+記録 & 発症時刻だけ & 時刻1 & 時刻2 & 時刻3 & 時刻1,2,3 & 道の全部\\
+\midrule
+$I$ & $2.19$ & $2.22$ & $2.28$ & $2.41$ & $2.41$ & $2.66$\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent 3回測っても時刻$3$の1回と同じである。誤差がなければ、マルコフ性により打ち切られた人の$\Var(X_4\mid D)$は最後の値だけで決まるからである。打ち切りの直前に測るほど情報が多く、早い時刻の測定はほとんど効かない。測定誤差があると、過去の値も最後の状態の推定に役立つので、この等しさは一般には成り立たない。
+
+\begin{kei}[発症した人の測定は$\mu$を変えない]\label[kei]{cor:08-onset}\Shoumei\
+\cref{thm:08-lik}の仮定を定数ドリフトの模型に置き、$g$は$\mu$によらないとする。発症した人の尤度は、$x_0,\sigma$の値を固定すると、測定値がいくつあっても、$\mu$の関数として$e^{\mu x_0/\sigma^2-\mu^2r/(2\sigma^2)}$に比例する。したがって$x_0$が既知で、$n$人全員が発症まで追跡され打ち切りがなければ、$\sigma$が既知でも未知でも、$\mu$の最尤推定値は（尤度の最大値があれば）$nx_0/\sum_ir_i$で、測定値によらない。
+\end{kei}
+\begin{proof}
+\cref{thm:08-score}(a)の等式は(H3)を使わない。発症では$y=0$なので指数は$\mu x_0/\sigma^2-\mu^2r/(2\sigma^2)$で、積分の外に出る。全員分を掛けた指数は$\{\mu nx_0-\mu^2\sum r_i/2\}/\sigma^2$で、どの$\sigma$でも$\mu=nx_0/\sum r_i$で最大になる。
+\end{proof}
+
+\begin{reidai}[全員が発症まで追跡できた場合の最尤推定]\label[reidai]{reidai:08-mle}
+$x_0=2$、$\sigma=1$は既知で、3人の発症時刻が$2,4,6$だった。途中の測定値があるとき、$\mu$の最尤推定値を求めよ。
+\end{reidai}
+\noindent\textbf{解}\quad \emph{模型}：各人の状態は独立に$X_t=2-\mu t+W_t$で、測定は$\mu$によらない誤差をもつ。\emph{密度}：$i$番目の人の記録の密度は\cref{eq:08-event}で、\cref{cor:08-onset}より$\mu$の部分は$e^{2\mu-\mu^2r_i/2}$。\emph{尤度}：$\mathcal L(\mu)\propto\exp\{6\mu-\mu^2(2+4+6)/2\}$。\emph{対数尤度とスコア}：$\log\mathcal L=6\mu-6\mu^2+\text{定数}$、スコアは$6-12\mu$。\emph{最大の確認}：2階の微分は$-12<0$だから、$\hat\mu=0.5$がただ1つの最大である。測定値は答えに現れない。\emph{情報}：観測情報量は$\sum r_i=12$で、標準誤差の目安は$1/\sqrt{12}=0.29$。
+
+「測定を多くすれば、どの母数もよく決まる」は誤りである。\cref{ch:07}の\cref{thm:07-mle}でも、$\nu$の精度は最後の時刻だけで決まった。測定が増えると詳しく分かるのは$\sigma$や測定誤差の大きさのほうである。
+
+\noindent\textbf{反例（$x_0$が既知という仮定だけを外す）}：\cref{cor:08-onset}で$x_0$を未知にすると、尤度を$\mu$で最大にする値は$x_0$の値ごとに$nx_0/\sum r_i$であり、$x_0$の推定に合わせて動く。発症時刻だけでは$x_0,\mu,\sigma$は決まらず（\cref{prop:02-scale-id}）、状態の測定を足すと決まる（\cref{thm:08-id}）。つまりこのとき測定値は$\mu$の推定に決定的に効く。「測定値は$\mu$を変えない」は、出発点$x_0$が分かっている場合の結論である。
+
+\noindent\textbf{尤度が最大でも識別できたことにはならない}\quad 発症時刻だけで$(x_0,\mu,\sigma)$を全部母数にすると、$(cx_0,c\mu,c\sigma)$の線上で尤度は一定で、線上の点はすべて最大値を与える（PR9 命題8.18の(H1)(H2)を満たす）。最適化の計算は1点を返して終わるので、母数を固定した場合を順に調べる（プロファイル、PR9 定義8.17）必要がある。
+
+% ============================================================
+\section{発症時刻だけからは方程式が決まらない}\label{sec:08-nonunique}
+
+では、状態の方程式の形まで分からない場合はどうか。まず、単位を変えるだけでなく、曲げて変えても発症時刻は変わらない。
+
+\begin{meidai}[単調な変数変換]\label[meidai]{prop:08-transform}\Shoumei\
+(H1) $X$は$T$まで$\dd X_t=b(X_t)\,\dd t+\sigma(X_t)\,\dd W_t$を満たし、$X_0=x_0>0$。(H2) $\xi\in C^2([0,\infty))$、$\xi(0)=0$、$\xi'>0$。このとき$Y=\xi(X)$は$T$まで
+\[
+\dd Y_t=\Bigl(\xi'(x)b(x)+\tfrac12\xi''(x)\sigma^2(x)\Bigr)\dd t+\xi'(x)\sigma(x)\,\dd W_t,\qquad x=\xi^{-1}(Y_t),
+\]
+を満たし、$Y$が$0$に達する時刻は$T$である。
+\end{meidai}
+\begin{proof}
+伊藤の公式（$\xi$は$\R$上の$C^2$関数に延長する）で式を得る。$t<T$では$X_t>0$なので(H2)より$Y_t>0$、$t=T$では$Y_T=\xi(0)=0$である。
+\end{proof}
+
+たとえば$\xi(x)=e^x-1$なら、定数係数のブラウン運動が$\dd Y=(Y+1)\{(\sigma^2/2-\mu)\dd t+\sigma\,\dd W\}$に変わるが、発症時刻は道ごとに同じである。尤度も同じになる。なお(H2)の$\xi'>0$だけを外すと結論は壊れる。$\xi(x)=x(x-1)^2$は$C^2$で$\xi(0)=0$だが、$x=1$でも$\xi=0$なので、$x_0>1$から出た$Y=\xi(X)$が$0$に達するのは$X$が$1$に着いた時で、$T$より早い。拡散係数を$1$にそろえて、この自由度を固定しても、なお区別できない例がある。
+
+\begin{teiri}[ドリフトの違う方程式が、発症者について同じ法則を与える]\label[teiri]{thm:08-htrans}\Shoumei\
+仮定(H1) $\mu>0$、$x_0>0$、$X_t=x_0-\mu t+B_t$（$B$はブラウン運動）、(H2) $c\ge0$、$h_c(x)=1+c(e^{2\mu x}-1)$、(H3) $Y$は$Y_0=x_0$から$b_c=-\mu+h_c'/h_c$をドリフト、拡散係数$1$として$0$に達するまで動く。$A$は時刻$s$までの道の事象とする。このとき
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $\Prob(Y\in A,\,T_Y\le s)=\Prob(X\in A,\,T\le s)/h_c(x_0)$、
+\item $Y$が発症する確率は$\Prob(T_Y<\infty)=1/h_c(x_0)$。$0<s\le\infty$について、$\{T_Y\le s\}$を条件とした$Y$の道の法則は、$\{T\le s\}$を条件とした$X$の道の法則と同じである。
+\item $\Prob(Y_s\in\dd y,\,T_Y>s)=p^{\mathrm{ab}}(s;x_0,y)\,h_c(y)/h_c(x_0)\,\dd y$。
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+$h=h_c$は$x\ge0$で$h\ge1$、$h(0)=1$で、$Lh=-\mu h'+\frac12h''=c\,e^{2\mu x}(-2\mu^2+2\mu^2)=0$である。$h'/h=2\mu c\,e^{2\mu x}/h$は、$x\ge0$で$[0,2\mu\max(c,1)]$に入り、導関数も有界である。よって$b_c$は有界でリプシッツで、$0$より左を定数で延長すれば方程式の解は法則の意味でただ1つである。
+
+$\gamma_u=(h'/h)(X_u)\ind_{\{u<T\}}$は有界だからPR9 定理1.1が使え、$M_u=\exp\{\int\gamma\,\dd B-\frac12\int\gamma^2\,\dd v\}$はマルチンゲールで平均$1$。伊藤の公式で$\dd\log h(X)=\gamma\,\dd B-\frac12\gamma^2\,\dd u$（$Lh=0$を使う）なので$M_u=h(X_{u\wedge T})/h(x_0)$。$\dd\mathsf Q=M_s\,\dd\Prob$の下で$\tilde B_u=B_u-\int_0^u\gamma\,\dd v$はブラウン運動で、$X$は$T$まで$\dd X=b_c(X)\,\dd u+\dd\tilde B$を満たす。法則の一意性より、$\mathsf Q$の下の$X$は$Y$と同じ法則をもつ（$T$まで）。
+
+(a) $\{T\le s\}$の上では$M_s=h(0)/h(x_0)=1/h(x_0)$。期待値をとれば(a)。(c) $\{T>s\}$の上では$M_s=h(X_s)/h(x_0)$で、$\Prob(X_s\in\dd y,T>s)=p^{\mathrm{ab}}\dd y$を掛ければよい。(b) 有限の$s$は(a)を$\{T\le s\}$の確率（$A$を全体にした式）で割る。$s=\infty$は、$A$が時刻$u$までの事象のとき(a)を$s'\ge u$で使い$s'\to\infty$とする。$\mu>0$より$\Prob(T<\infty)=1$だから$\Prob(Y\in A,T_Y<\infty)=\Prob(X\in A)/h(x_0)$で、$A$を全体にすると発症確率$1/h(x_0)$を得る。割れば、条件つきの法則は$\Prob(X\in A)$になる。
+\end{proof}
+
+この定理の仕組みは、ベイズの定理で読むとわかりやすい。$b_c$で動く人の集まりは、「$0$に必ず着く人」と「着かずに離れていく人」の混ざりである。状態$y$の人が将来発症する確率は$1/h_c(y)$で（定理を$x_0=y$で使う）、$y$が大きいほど小さい。発症した人だけを取り出すと、離れていく向きへ引くドリフト$h_c'/h_c$がちょうど打ち消されて、元の$-\mu$だけが残る。$c$は「着かない人がどれだけ混ざっているか」を表すので、着いた人をいくら詳しく見ても分からない。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.74\linewidth,height=44mm,xlabel={状態$x$},ylabel={ドリフト$b_c(x)$},xmin=0,xmax=5,ymin=-0.62,ymax=1.5,
+ tick label style={font=\scriptsize},label style={font=\small},legend style={font=\scriptsize,at={(0.98,0.98)},anchor=north east,draw=none,legend columns=4}]
+\addplot[bkblue,very thick,domain=0:5,samples=80] {-0.5};
+\addplot[bkorange,very thick,domain=0:5,samples=80] {-0.5+0.3*exp(x)/(0.7+0.3*exp(x))};
+\addplot[bkgreen,very thick,domain=0:5,samples=80] {0.5};
+\addplot[bkred,very thick,dashed,domain=0:5,samples=80] {-0.5+3*exp(x)/(-2+3*exp(x))};
+\legend{$c=0$,$c=0.3$,$c=1$,$c=3$}
+\addplot[bkgray,densely dotted,domain=0:5] {0};
+\end{axis}
+\end{tikzpicture}
+\caption{$\mu=0.5$の$b_c$。$c>0$なら、$x$が$0$から離れると$+\mu$（壁から遠ざかる向き）に近づく（$c=0$は$-\mu$のまま）。それでも、発症した人の道の法則は4本とも同じである。}\label{fig:08-drift}
+\end{figure}
+
+\noindent\textbf{何が言えるか}\quad たとえば$\mu=0.5$、$x_0=1$では、発症する確率は$c=0,0.3,1,3$の順に$1,\ 0.66,\ 0.37,\ 0.16$と大きく違う。それでも発症した人の時刻の分布は同じである。$c=1$はドリフトが$+\mu$の過程で、\cref{prop:02-neg-drift}と\cref{ex:02-sign-id}（符号が分からない）はこの定理の$c=1$の場合である。発症した人だけのデータからは$c$が分からない。(a)は状態の道の法則が同じだと言うので、\emph{発症した人の途中の測定値を足しても区別できない}。最終的な発症割合$1/h_c(x_0)$、または期間内の割合$\Prob(T\le s)/h_c(x_0)$を知る（全員を追跡する）と、$\mu,x_0$を（発症者の時刻から）決めた上で$c$が決まる。これはこの族$(x_0,\mu,c)$の中の話で、一般の関数$b$がすべて決まるとは主張しない。生存者の測定も$c$を区別する（(c)の$h_c(y)/h_c(x_0)$は$y$によって違う）。一方、(a)の等式は$T\le s$の道だけに関わり、生き残った人の道には何も言わない。
+
+% ============================================================
+\section{推移密度が式で書けないとき}\label{sec:08-approx}
+
+一般の$\dd X=b(X)\,\dd t+\sigma(X)\,\dd W$では$p^{\mathrm{ab}}$も$f$も式で書けない。以下、$\abs b\le B$、$0<\sigma_1\le\sigma(x)\le\sigma_2$で、$b,\sigma$はリプシッツとする。時間を刻み$\Delta$で区切り、1刻みの中では係数を区間の始めの値に固定すると、\cref{prop:08-pab}が使える。
+\[
+q_\Delta(x,y)=\phi_{\sigma(x)^2\Delta}\bigl(y-x-b(x)\Delta\bigr)\Bigl(1-e^{-2xy/(\sigma(x)^2\Delta)}\Bigr)\quad(y>0),
+\]
+刻みの中の時刻$u\in(0,\Delta]$の発症の密度は$f_\Delta(u\mid x)=\dfrac{x}{\sigma(x)\sqrt{2\pi u^3}}\exp\Bigl\{-\dfrac{(x+b(x)u)^2}{2\sigma(x)^2u}\Bigr\}$とする。これはオイラー近似に通過確率の補正（\cref{prop:02-bridge}の形）を付けた擬似尤度（PR9 定義3.1の考え方）で、係数が定数なら厳密、そうでなければ近似である。誤差の大きさはここでは評価しない。
+
+係数が定数でないと近似であることは、OU過程で見ると分かる。$\dd X=-0.5(X-1)\,\dd t+\dd W$、$X_0=2$の$S(1)$は、細かい格子の計算では$0.947$である。1刻み$\Delta=1$で係数を始めの値（$b=-0.5$）に固定すると、\cref{prop:02-dens}（$\mu=0.5$、$x_0=2$、$t=1$）から$\Phi(1.5)-e^{2}\Phi(-2.5)=0.9332-7.389\times0.0062=0.887$となる（付表より）。引き戻しの力は状態が下がるほど弱まり、$m=1$より下では上向きになるが、固定した係数はそれを見ない。刻みを細かくすると差は小さくなる。補正を省いて$\ind_{\{y>0\}}$だけを重みにすると、刻みの間に$0$を越えて戻った道を数え落とす。同じ設定の1刻みでは$\Prob(Y>0)=\Phi(1.5)=0.933$となり、補正した$0.887$との差がその数え落としである。真値$0.947$に近いのは補正なしの$0.933$のほうだが、これは係数を固定した誤差（この例では下向き）と通過の見落とし（上向き）が打ち消し合うためで、補正なしが良いわけではない。
+
+刻みを重ねると多重積分になるので、粒子で平均する。
+
+\begin{pointbox}[生き残りを重みにする粒子フィルタ（1人分）]
+\begin{enumerate}[label=\arabic*.,leftmargin=*,itemsep=0pt]
+\item 粒子$N$個を$x_0$に置く。刻みの点$s_k=k\Delta$は、測定時刻と（打ち切りなら）打ち切り時刻を含むように取る。$\hat{\mathcal L}=1$。
+\item 各刻みで、前の重みに比例して親を選び直し（多項リサンプリング）、$y\sim\Normal(x+b(x)\Delta,\sigma(x)^2\Delta)$を生成する。
+\item 重みは$w=\ind_{\{y>0\}}(1-e^{-2xy/(\sigma(x)^2\Delta)})$。測定時刻なら$g(z_j\mid y)$を掛ける。$\hat{\mathcal L}$に$w$の平均を掛ける。$w$がすべて$0$なら$\hat{\mathcal L}=0$で終える。
+\item 発症が$r\in(s_K,s_K+\Delta]$なら、最後の刻み$K$では、手順3で$w$の平均を掛ける代わりに、$w\,f_\Delta(r-s_K\mid y)$の平均を$\hat{\mathcal L}$に掛ける（$K=0$なら$\hat{\mathcal L}=f_\Delta(r\mid x_0)$）。打ち切り（$r=s_K$）なら3のままでよい。
+\end{enumerate}
+\end{pointbox}
+
+\begin{meidai}[不偏性]\label[meidai]{prop:08-pf}\Shoumei\
+上の条件（$b$の有界性と$\sigma$の上下の有界性）に加え、$g(z\mid\cdot)$が有界とする。すべての$N\ge1$で$\E\hat{\mathcal L}=\mathcal L_\Delta$。ここで$\mathcal L_\Delta$は、1刻みを$q_\Delta$と$f_\Delta$に置き換えた模型の尤度である。
+\end{meidai}
+\begin{proof}
+刻みの状態を組$(x_{k-1},x_k)$にすると、遷移は正規分布のマルコフ連鎖で、観測は「発症していない」（確率$w$）と測定値（密度$g$）である。発症した人の最後の刻みの観測には「次の刻みの時刻$r-s_K$に発症」（密度$f_\Delta(r-s_K\mid x_K)$）が加わる。定数係数に固定した刻みでは$\int_0^\Delta f_\Delta\,\dd u=1-\int_0^\infty q_\Delta\,\dd y$（\cref{prop:02-dens,prop:08-pab}）なので、確率の分け方に矛盾はない。PR9 定義7.1の状態空間モデルになる。PR9 定理7.13の仮定は、(H1) 観測の因子は非負で有限（$w\le1$、$g$は有界、$f_\Delta$は$x$について有界）、(H2) 手順は毎刻みの多項リサンプリングで粒子を遷移から出す、(H3) 重みの積の平均は有限、と確かめられる。
+\end{proof}
+
+不偏なのは離散化した模型の尤度$\mathcal L_\Delta$に対してで、元の連続時間の尤度$\mathcal L$に対してではない。また$\log\hat{\mathcal L}$は下に偏る（PR9 系7.17）。不偏な推定値を受理率に使う方法（擬似周辺法、PR9 定理7.24）は$\mathcal L_\Delta$の事後分布を正しく狙う。
+
+\noindent\textbf{方法の使い分け}\quad 状態が1次元なら、格子の上の遷移行列で$\alpha_j$を直接回すのが安定で、結果に乱数のばらつきがない（次節）。状態が多次元になると格子の点が急に増えるので、粒子を使う。粒子の方法では、母数を変えるたびに推定値が乱数で揺れるため、そのまま最大化に使うと最大値の場所が乱れる。乱数を固定する、または擬似周辺法で事後分布を調べる、といった工夫が要る。
+
+% ============================================================
+\section{潜在OU過程と測定誤差}\label{sec:08-ou}
+
+体調が平均値$m>0$に引き戻される模型を$\dd X=-\theta(X-m)\,\dd t+\sigma\,\dd W$（$\theta>0$）とし、$X=0$で発症、$t_j$で$Z_j=X_{t_j}+\varepsilon_j$（$\varepsilon_j$は独立な$\Normal(0,\tau^2)$、$X$と独立）を測る。\cref{prop:08-transform}の$\xi(x)=cx$より、$(\theta,cm,c\sigma,cx_0)$は同じ発症時刻を与えるので、発症時刻だけから決まるのは多くても$\theta,m/\sigma,x_0/\sigma$である。
+
+線形で正規なので、カルマンフィルタ（PR9 定理7.7）が使えそうに見える。しかし吸収があると使えない。
+
+\begin{meidai}[吸収があると正規でなくなる]\label[meidai]{prop:08-kalman}\Shoumei\
+(a) $\Prob(T>t_j)>0$の各時刻で、過去の測定値と$T>t_j$を与えた$X_{t_j}$の分布は$(0,\infty)$の外に確率をもたず、正規分布ではない。
+(b) 吸収を無視した尤度$\mathcal L_{\mathrm{free}}(z)=\E\prod_{j\le J}g(z_j\mid X_{t_j})$と、生き残りを含む$\mathcal L_{\mathrm{ab}}(z)=\E[\ind_{\{T>t_J\}}\prod g]$は$\int\abs{\mathcal L_{\mathrm{free}}-\mathcal L_{\mathrm{ab}}}\,\dd z=\Prob(T\le t_J)$を満たす。
+\end{meidai}
+\begin{proof}
+(a) $\alpha_j$は$(0,\infty)$の上の測度で、正規化しても$y\le0$に確率がない。分散が正の正規密度は$\R$全体で正なので異なる（生き残った人の$X_{t_j}$は(M2)より密度をもつので、1点に集中した分布でもない）。(b) $\mathcal L_{\mathrm{free}}-\mathcal L_{\mathrm{ab}}=\E[\ind_{\{T\le t_J\}}\prod g]\ge0$で、$z$で積分すると$g$は密度なので$\Prob(T\le t_J)$になる（トネリ）。
+\end{proof}
+
+カルマンフィルタが計算するのは$\mathcal L_{\mathrm{free}}$である。測定期間内に$0$に達する確率が小さい範囲では、この近似が使える可能性がある。ただし(b)は全体の差の上界で、個々の人の尤度の相対誤差は別に確かめる。次節の設定（$x_0=2$、$\theta=0.5$、$m=1$、$\sigma=1$）では$\Prob(T\le5)=0.55$で、吸収を無視する近似は使えない。$m\ne0$のOU過程では、初到達の密度の閉じた式は知られていない（\cref{ch:04}）。この模型で(M2)の$p^{\mathrm{ab}}$は吸収のない正規密度で抑えられるので存在する。$f$の存在はここでは示さないので、発症時刻は区間で記録して\cref{eq:08-interval}を使う（区間は測定時刻をまたがないように取る。\cref{thm:08-lik}(c)は$f$を使わない）。計算するには、$y$を格子に区切り、1刻みの遷移行列$K_{ab}\approx q_\Delta(y_a,y_b)\times$幅で\cref{eq:08-forward}の再帰を回せばよい。これは\cref{sec:08-approx}の$q_\Delta$の正規部分に、OU過程の厳密な推移の平均と分散を使った近似である。手順は、(1) $x_0$を出発点にした1刻み分の重みを格子の上に置く、(2) 刻みごとに行列$K$を掛ける、(3) 測定時刻には$g(z_j\mid y_b)$を成分ごとに掛ける、(4) 発症の区間$(L,R]$の両端で重みの総和を読み、差を尤度にする（打ち切りは総和そのもの）、である。重みは次第に小さくなるので、測定のたびに総和で割り、割った値の対数を足しておく。人ごとに状態の重みを持つので、計算量は（人数）$\times$（刻みの数）$\times$（格子の点の数）$^2$になる。
+
+% ============================================================
+\section{数値実験}\label{sec:08-sim}
+
+基準と乱数の種（$20270201$〜$20270203$の3個）は実行の前に\texttt{verify/sim\_ch08.py}の先頭に書き、結果を見た後で変えていない。
+(i) 定数ドリフト（$x_0=2$、$\mu=0.5$、$\sigma=1$、時刻$1,2,3$の誤差のない測定、打ち切り$4$、$n=400$人を$400$回）で$\mu$を3通りに推定する。無視した推定の極限は先に数値積分で$0.241$と求めた。
+(ii) 潜在OU過程（$x_0=2$、$\theta=0.5$、$m=1$、$\sigma=1$、$\tau=0.3$。$\sigma,\tau,x_0$は既知、$n=300$人を$100$回）で$\theta,m$を、発症時刻だけと測定値を足した場合で推定する。発症時刻は幅$0.25$の区間で記録した。格子の幅$0.1$、刻み$0.125$の誤差は、細かい格子との$S(t)$の差で$0.00006$だった。
+(iii) \cref{thm:08-htrans}の$c=0.3$と$c=2$（$\mu=0.5$、$x_0=1$、各$2$万人）の発症者の$T$を比べる。
+
+(i)のデータは近似なしで作った。発症時刻は逆ガウス分布から引き、それを与えた道は3次元のブラウン橋の長さとして作れるからである。合格の基準は、(i)では正しい尤度と発症時刻だけの平均が真値から$4$ MCSE以内、無視した推定の平均が極限から$4$ MCSE$+0.005$以内で真値より$4$ MCSEを超えて小さいこと、2つの正しい推定の標準偏差が情報量からの値の$0.85$〜$1.15$倍にあること。(ii)は測定を足した方が$\theta,m$の標準偏差が小さいこと。(iii)は2標本コルモゴロフ・スミルノフ統計量が$1.95\sqrt{(n_1+n_2)/(n_1n_2)}$以下で、発症割合は理論値に合い、2つの$c$では違うことである。
+
+\begin{center}\small
+\captionof{table}{実験の結果（種$20270201$。MCSEはモンテカルロ標準誤差）}\label{tab:08-sim}
+\begin{tabular}{lccc}
+\toprule
+(i) $\mu$の推定 & 平均（MCSE） & 標準偏差 & 情報量からの値\\
+\midrule
+発症時刻だけ & $0.4994\ (0.0016)$ & $0.0328$ & $0.0338$\\
+測定値だけ（生き残りを無視） & $0.2402\ (0.0013)$ & $0.0252$ & 極限$0.241$\\
+正しい尤度 & $0.4992\ (0.0016)$ & $0.0311$ & $0.0322$\\
+\midrule
+(ii) 発症時刻だけ → 測定を足す & $\theta$の平均 & $m$の平均 & 標準偏差の比\\
+\midrule
+ & $0.65\to0.50$ & $0.88\to1.00$ & $\theta:0.10$、$m:0.24$\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent すべての基準を3個の種で満たした。無視した推定は本当の$0.5$の半分以下である。(i)で正しい尤度の標準偏差が発症時刻だけより小さい量は、情報量の差どおりわずかである。(ii)の効果は大きく、$\theta$の標準偏差は約$1/10$になった。発症時刻だけでは$100$回のうち$6$回、推定値が探索範囲の端に止まった（種$20270201$。ほかの種は$8$回）。測定を足すとそれはない。(iii)では発症割合が$0.641$と$0.211$（理論値$0.634$と$0.216$）と大きく違うのに、発症者の$T$の平均は$1.53$と$1.55$で、コルモゴロフ・スミルノフ統計量は$0.018$（基準$0.035$以下）だった。
+
+\noindent この実験が示すのは、模型が正しく、誤差の分散と$x_0,\sigma$が分かっている場合の振る舞いである。模型が誤っていれば、測定を足すほど誤った形に強く合わせることになりうる。測定値がある場合には、予測した状態の分布と実際の値を比べて、模型の当てはまりを確かめる。
+
+% ============================================================
+\section{使える条件と使えない場面}\label{sec:08-limits}
+
+\noindent\textbf{識別の仮定と推定の仮定}\quad データから確かめられない仮定は、測定の単位の換算が分かっていること（閾値の位置が未知でも決まるという結果は、次の方程式の形に頼る）、状態が定めた形の方程式に従うこと、測定時刻と打ち切りが状態に依存しないこと（依存するなら過去の記録だけで決まること）、発症時刻が閾値到達で決まること。推定に使う仮定は、人どうしの独立、母数の共通性、$\mu$の推定の計算で置いた$x_0,\sigma$の既知性である。打ち切りは(M4)の独立打ち切り、または\cref{prop:08-adaptive}の条件つき独立（過去の記録だけで決まる）とする。
+
+\noindent\textbf{使えない場面}\quad 状態の悪い人が理由なく脱落する、検査を状態に応じて受ける（\cref{cex:08-visit}）、測定の誤差が測定どうしで相関する（誤差の独立が外れると前向き再帰は誤る。PR9 反例7.4）、治療で途中から方程式が変わる（時点を区切って模型を変える必要がある）、イベントが複数種類ある（第9章）。発症が検査で定義され、閾値到達より遅れて分かる場合は、$T$を診断の時刻とみなせない。
+
+\noindent\textbf{解析の進め方}\quad 実際のデータに当てはめるときは、次の順に確かめる。はじめに、何が状態で、どの値で発症するのかを言葉で決め、測定値がその状態とどう結びつくか（単位、基準の値、誤差）を書く。次に、検査の予定と打ち切りがどう決まったかを記録から確認し、状態に依存していないと言える理由を書く。それから\cref{def:08-model}の形の模型を置き、\cref{thm:08-lik}の尤度を作る。最大化する前に、どの母数が記録から決まるかを\cref{tab:08-ident}のように整理し、疑わしい母数はプロファイル尤度で調べる（PR9 定義8.17）。推定の後には、模型から計算した生存曲線をカプラン・マイヤー推定量と、各時点の生存者の状態の予測分布を実際の測定値と比べる。生存曲線が合っていても、状態の方程式が正しいとは言えない（\cref{thm:08-htrans}）。
+
+\noindent\textbf{生物への応用}\quad 細胞の中の遺伝子の発現量が閾値に達した時に運命が決まる、という考え方では、状態が発現量、$T$が決定の時刻になる。蛍光で測った値は発現量に比例する換算と背景の値を含むので、換算が分からなければ決まる量は限られる（\cref{enshu:08-D1}）。
+
+\begin{linkbox}[確率微分方程式への橋]
+発症時刻だけから状態の方程式が決まらない理由は、単位の変換（\cref{prop:08-transform}）だけではない。\cref{thm:08-htrans}のようにドリフトの異なる方程式が同じ条件つき法則を与え、\cref{ch:06}の\cref{thm:06-same}のように同じ生存曲線を別の仕組みで作ることもできる。生存関数をブラウン運動の時間変更として再現する見方は第9章で扱う。
+\end{linkbox}
+
+\subsection*{最初の問いへの答え}
+
+2種類の記録は、別々の尤度にして足すのではなく、同じ状態の道についての1つの出来事として尤度にする。測定値は、その時刻まで発症していない状態の値なので、区間ごとに吸収つき推移密度$p^{\mathrm{ab}}$を使い、発症の時刻か打ち切りを最後の因子にする（\cref{thm:08-lik}）。発症時刻だけを使う場合と比べて新しく分かるのは、状態の目盛りである。閾値と単位が分かっている測定が1回あれば、比$x_0/\sigma,\mu/\sigma$が$x_0,\mu,\sigma$になる（\cref{thm:08-id}）。打ち切られた人については、打ち切りの時点の状態がどこかという不確かさが減り、$\mu$の情報が増える（\cref{thm:08-info}）。閾値の位置が不明でも、測定より後の発症時刻と対応させれば、この模型では決まる。分からないままのものは、測定の単位の換算が不明な場合の目盛り、発症した人の情報だけから決まらない方程式の形（\cref{thm:08-htrans}）、そして状態が本当にその方程式に従うのかという模型の仮定である。
+
+\begin{summarybox}
+\begin{itemize}[itemsep=0.5pt,topsep=1pt]
+\item (M1)〜(M4)の下の尤度は、$\alpha_j$の前向き再帰と、最後の因子（発症$f$、打ち切り$S$、区間は$S$の差）で書ける。測定回数$J$は$T>t_J$の情報を含む。
+\item 定数ドリフト（$x_0,\sigma>0$）で生き残った人の状態の平均は$x_0-\mu t$より大きい。$x_0,\sigma$が既知のとき、誤差なしの1回の測定だけを吸収のない尤度にかけると、$\mu$は下へ偏り、標本を増やしても消えない。
+\item 発症時刻だけでは$x_0/\sigma,\mu/\sigma$まで。単位が分かる状態の1回の測定（平均$0$の誤差つき）で、$x_0,\mu,\sigma,\tau^2$が決まる。閾値の位置が未知でも、後の発症時刻と対応させれば決まる。
+\item $x_0,\sigma$が既知なら、$\mu$の情報は打ち切られた人の状態の分散の分だけ失われ、発症した人の測定値は$\mu$に寄与しない。
+\item 単調な変換と$h$変換は発症者の$T$の法則を変えない。後者は発症者の途中の測定値でも区別できない。
+\item 式が書けない模型では、補正つきのオイラー近似と粒子フィルタが使える。不偏なのは離散化した模型の尤度に対してである。
+\end{itemize}
+\end{summarybox}
+
+\noindent\textbf{次の章へ}\quad ここまでは出口が1つ（発症）だった。次の第9章では、出口が複数ある場合、状態の方程式が途中で切り替わる場合、観測や治療の影響を、同じ部品の組み替えとして扱う。
+
+\noindent\textbf{訳語一覧}\quad 吸収つき推移密度（absorbed transition density）、前向き再帰（forward recursion）、区間打ち切り（interval censoring）、粒子フィルタ（particle filter）、擬似尤度（pseudo-likelihood）、識別可能性（identifiability）、$h$変換（h-transform）。文献は、到達時刻と、状態と相関する目印（マーカー）の過程の測定を合わせる2変量ウィーナー過程の模型\cite{whitmore1998}、誤差つきの測定\cite{whitmore1995}、閾値回帰\cite{leewhitmore2006}がある。この章で扱ったのは状態そのものを測る$Z=X_t+\varepsilon$の型（閾値の位置$d$や換算$a_Z$を含む）だけである。相関する目印の過程と、消滅率（killing rate）の模型に測定を結合する場合は、この冊では扱わない（測定値と生存時間の同時モデルはSV3の第7・8章）。状態に依存する打ち切りと、イベントの有無を観測として使うフィルタは第9章で扱う。
+
+% ============================================================
+\needspace{10\baselineskip}
+\section*{演習問題}
+\addcontentsline{toc}{section}{演習問題}
+断りのない限り、$X_t=x_0-\mu t+\sigma W_t$（$x_0>0$、$\sigma>0$、$W$は標準ブラウン運動）、発症は$T=\inf\{t\ge0:X_t\le0\}$である。
+
+\begin{enshu}\label[enshu]{enshu:08-A1}\Nan{A}（道具：\cref{cor:08-exact,prop:08-pab}、指数と正規分布の付表。目安10分）\quad
+$x_0=1$、$\mu=0$、$\sigma=1$とする。検査は時刻$1,2,\dots$に行い、値は誤差なく$X_t$である。3人の記録の尤度を求めよ。打ち切りは状態と独立とする。
+(1) 時刻$1$の値が$2$で、時刻$5$まで発症せず打ち切り（以後の検査はない）。
+(2) 時刻$1$の値が$2$で、時刻$2$の検査で発症が分かった（$1<T\le2$）。
+(3) 時刻$1$の検査で発症が分かった（$0<T\le1$）。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:08-A2}\Nan{A}（道具：\cref{thm:08-surv-mean,thm:08-bias}、正規分布の付表。目安10分）\quad
+$x_0=1$、$\mu=0$、$\sigma=1$、$t=4$とする。(1) $\E[X_4\mid T>4]$を求めよ。(2) 発症していない人の値だけを吸収のない密度の尤度に入れ、$x_0,\sigma$を既知として$\mu$を推定すると、人数が多いときいくらに近づくか。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:08-A3}\Nan{A}（道具：\cref{thm:08-htrans}、指数の付表。目安10分）\quad
+$\mu=0.5$、$x_0=1$、$c=0.5$と$c=2$について、(1) $\dd Y=b_c(Y)\,\dd t+\dd B$が$0$に達する確率、(2) $x=0$でのドリフトの値、(3) 発症する条件の下での$T_Y$の平均を求めよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:08-B1}\Nan{B}（道具：\cref{thm:08-id,prop:08-transform}。目安20分）\quad
+追跡は定数$s$で打ち切り、定数$t<s$で発症していない人は$Z=a_ZX_t+\varepsilon$を記録する。$a_Z>0$は未知、$\varepsilon$は$X$と独立で平均$0$、分散$\tau^2$。記録の法則から$x_0/\sigma$、$\mu/\sigma$、$a_Z\sigma$、$\tau^2$が決まることを示し、$x_0,\sigma,a_Z$のそれぞれは決まらないことを示せ。$\mu$は決まるか。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:08-B2}\Nan{B}（道具：\cref{prop:08-transform}。目安20分）\quad
+$Y=(1+X)^2-1$とする。(1) $Y$が$T$まで満たす確率微分方程式を求め、$Y$が$0$に達する時刻が$T$であることを示せ。(2) 発症時刻と打ち切りだけの記録（打ち切りは独立）について、$X$と$Y$のどちらの模型の尤度も同じになることを説明せよ。(3) $Y$を誤差なく測った値がある場合、$X$の模型と何が違うか。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:08-B3}\Nan{B}（道具：\cref{prop:08-pf,prop:08-pab}、指数と正規分布の付表。目安25分）\quad
+$x_0=1$、$\mu=0$、$\sigma=1$、刻み$\Delta=0.5$とし、粒子フィルタの最初の刻みで3個の粒子が$x=1$から$y=0.5,1.5,-0.2$に移った（測定なし）。(1) 3つの重みと、尤度の推定値に掛かる因子を求めよ。(2) 1個の粒子の重みの期待値が$S(\Delta\mid x_0)$に等しいことを示し、その値を求めよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:08-C1}\Nan{C}（道具：\cref{prop:08-pab}、指数型分布族。目安60分）\quad
+$x_0,\sigma,t$は既知で、発症していない$n\ge1$人の値$z_i>0$を誤差なく観測した。$T>t$を条件にした密度$q_{t,\mu}(z)=p^{\mathrm{ab}}_\mu(t;x_0,z)/S_\mu(t\mid x_0)$の積を$\mu\in\R$で最大化する。(1) 最尤推定量は$\E_\mu[X_t\mid T>t]=\bar z$の解であることを示せ。(2) $\mu\mapsto\E_\mu[X_t\mid T>t]$は連続で狭義減少し、値域は$(0,\infty)$であることを示せ。(3) 解がただ1つあることと、\cref{thm:08-bias}の推定量との違いを述べよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:08-C2}\Nan{C}（道具：PR9 定理1.1、伊藤の公式。目安60分）\quad
+$\mu=0$、$X_t=x_0+B_t$（$x_0>0$）、$c>0$とし、$Y$は$Y_0=x_0$から$\dd Y=c/(1+cY)\,\dd t+\dd B$で$0$に達するまで動く。(1) $\Prob(T_Y<\infty)$を求めよ。(2) $\{T_Y<\infty\}$の条件の下の$T_Y$の密度を求め、$c$によらないことを示せ。(3) この結果が、発症者のデータだけで推定するときに何を意味するか述べよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:08-C3}\Nan{C}（道具：\cref{thm:08-score,thm:08-info,thm:08-surv-mean}。目安45分）\quad
+$x_0,\sigma$は既知とする。打ち切りは定数$s$で、定数$t\in(0,s)$で発症していない人は$X_t$を誤差なく測る。この記録を$D$、測定値を捨てた記録を$D_0=(T\wedge s,\delta)$とし、$\Psi=-(X_\rho-x_0+\mu\rho)/\sigma^2$（$\rho=T\wedge s$）とおく。
+(1) $\mu$の情報量について$I_D-I_{D_0}=\E\bigl(\E[\Psi\mid D]-\E[\Psi\mid D_0]\bigr)^2$を示せ。(2) $m(y)=\E[X_s\mid X_t=y,T>s]$が定数でないことを示せ。(3) $I_D>I_{D_0}$を示せ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:08-D1}\Nan{D}（目安数時間）\quad
+ある細胞の遺伝子の発現量$V_t$が閾値$v^*$に初めて達した時刻に、細胞の運命が決まるとする。観測できるのは、(ア) 蛍光の強さ$Z=kV_t+\beta+$誤差（$k>0$は換算係数、$\beta$は背景の値。どちらも未知）を、決定の前の固定した時刻に何回か測った値、(イ) 決定の時刻（顕微鏡で分かる）か、観察の終わりで打ち切り、の2つである。模型を置き、観測量の法則から決まる母数と決まらない母数を整理せよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:08-D2}\Nan{D}（目安数時間）\quad
+検査に来るかどうかが、そのときの体調で決まるとする（\cref{cex:08-visit}）。来院の決め方が分かる場合と分からない場合について、尤度の作り方と、何が決まり何が決まらないかを整理せよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:08-D3}\Nan{D}（目安数時間）\quad
+状態が$\dd X=b(X)\,\dd t+\dd W$に従うとする。発症時刻に状態の測定を足すと、ドリフト$b$はどこまで区別できるか。まず\cref{thm:08-htrans}の族で考え、次に一般の$b$について分かることと分からないことを分けて書け。
+\end{enshu}

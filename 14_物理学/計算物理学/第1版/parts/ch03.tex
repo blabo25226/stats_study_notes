@@ -1,0 +1,424 @@
+\chapter{ODE II：剛性と陰的解法}\label{ch:03}
+
+\begin{goalbox}
+\begin{enumerate}
+\item 刻みが精度ではなく安定性で決まる状況（剛性）を見分け、陽的解法の刻みの上限を固有値から出せる。
+\item 陰的オイラー法、台形則、$\theta$法、2段の後退差分公式の安定性を調べ、A安定とL安定を区別して方法を選べる。
+\item 陽的解法がA安定になれない理由と、陰的オイラー法の誤差がリプシッツ定数によらないことを証明できる。
+\item 陰的解法で毎歩解く方程式の扱いと手間、保存則と正の値の扱いを説明できる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad \cref{ch:01}（誤差、次数の実測、創成解の方法）、\cref{ch:02}（局所打ち切り誤差と大域誤差、安定性関数、多段法と零安定）、M1（固有値と対角化）、M3（最大値原理）、PH1（第1章の過減衰）。化学反応と熱の流れの言葉はこの章で説明する。
+
+\noindent\textbf{証明なしに使う事実}
+\begin{enumerate}[label=(K\arabic*),leftmargin=*]
+\item 1変数のテイラーの定理（高次の剰余項をもつ形。M1で既習として扱う事実。2次の積分剰余の多変数版はM1 定理3.14）と、行列の対角化（M1 定理7.14）。
+\item 縮小写像の原理（M7 定理1.16）と、正則関数の最大値原理（M3 定理2.15）。
+\item ダールキストの等価定理（\cref{thm:02-dahlquist}）と、後退差分公式の零安定の限界、ダールキストの第2の障壁（\cref{sec:03-bdf}。引用）。
+\end{enumerate}
+
+\begin{table}[htbp]
+\centering\small
+\caption{この章の記号（\cref{tab:02-symbols}に加えるもの）}\label{tab:03-symbols}
+\begin{tabular}{L{36mm}L{120mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$\lambda$、$z=h\lambda$ & 試験方程式$y'=\lambda y$の定数（減衰なら$\mathrm{Re}\,\lambda<0$）。\cref{sec:03-question}の例だけは、速さ$\lambda>0$を使い$y'=-\lambda(\cdots)$と書く。$\lambda_j$は行列$A$の固有値 \\
+$\theta$、$\nu$ & $\theta$法の母数（\cref{ch:02}の振り子の角とは別）、片側リプシッツ定数 \\
+$J$、$I$、$\bm c$ & 右辺のヤコビ行列$\partial f/\partial y$、単位行列、保存量の係数ベクトル \\
+$D$、$\Delta x$、$m$、$r$ & 拡散係数、空間の刻み、内点の数、$r=Dh/\Delta x^2$（この章では時間の刻み$\Delta t$を$h$と書く） \\
+$M$ & $\max\abs{y''}$（$m$とは別） \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{最初の問い}\label{sec:03-question}
+
+解はゆっくりしか変わらないのに、刻みを極端に小さくしないと数値が爆発することがある。なぜか。1歩ごとに方程式を解く手間をかけてでも、刻みを大きくできる方法はあるか。
+
+例として、温度計を考える（\cref{fig:03-thermo}）。周りの湯の温度がゆっくり変わるとき、温度計の読みは、湯との温度差に比例する速さで湯の温度に近づく（ニュートンの冷却の法則。温度差が大きすぎないときに成り立つ経験則で、ここではモデルとして使う）。比例の定数は時間の逆数の単位をもち、小さい温度計ほど大きい。温度計にたまる熱の量は体積に、熱が出入りする速さは表面積におよそ比例し、小さいほど体積の割に表面積が大きいからである。
+
+数値で扱うために、温度と時間を無次元にする。温度は、湯の温度が上下する中心の値を$0$、振れ幅を$1$として測る。時間は、湯の温度の1回の上下の時間が$2\pi$になる単位$\tau_0$で測る。以後の$t$は実際の時刻を$\tau_0$で割った値、$\lambda$は比例の定数に$\tau_0$を掛けた値で、どちらも無次元である。読みを$y$とすると、湯の温度は$\cos t$で、$y'=-\lambda(y-\cos t)$となる。厳密な解が知れた形で確かめるために、右辺に$-\sin t$を足す（\cref{ch:01}の創成解の方法）。この項は物理の効果ではなく、解を$\cos t$にするために人工的に加えた外からの項である。足さない式では、過渡が消えた後の読みは湯よりおよそ$1/\lambda$の時間だけ遅れて追いかける。ただし刻みの制限は同じになる（外から加える項は、下で見る誤差の漸化式の係数$1-h\lambda$を変えない）。
+\begin{equation}\label{eq:03-test}
+y'=-\lambda(y-\cos t)-\sin t,\qquad y(0)=y_0 .
+\end{equation}
+$u=y-\cos t$とおくと$u'=-\lambda u$なので、解は$y=\cos t+(y_0-1)e^{-\lambda t}$である。$y_0=1$なら、解は$\lambda$によらず$\cos t$で、変化の速さは$1$の程度しかない。$y_0\ne1$なら、時間$1/\lambda$の程度で消える速い部分（\emphx{過渡}の部分）が現れ、その後は$\cos t$になる。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small}]
+\draw[thick] (0,1.7)--(0,0)--(3.2,0)--(3.2,1.7);
+\fill[bkblue!12] (0.02,0.02) rectangle (3.18,1.2);
+\draw[thick,fill=white] (1.45,0.4) rectangle (1.75,2.35);
+\fill[bkred] (1.6,0.4) circle (0.23); \fill[bkred] (1.55,0.4) rectangle (1.65,1.55);
+\node[anchor=west] at (2.0,2.1) {温度計の読み $y$};
+\node at (0.7,0.7) {湯 $\cos t$};
+\draw[->,bkorange,thick] (0.75,0.35)--(1.3,0.35); \draw[->,bkorange,thick] (2.45,0.35)--(1.9,0.35);
+\node[anchor=west,align=left] at (4.0,1.1) {差 $y-\cos t$ が大きいほど\\速く熱が移る\\[2pt]速さの定数 $\lambda$\,（大きいほど追従が速い）};
+\end{tikzpicture}
+\caption{温度がゆっくり変わる湯に入れた温度計（熱の流れを1つの速さ$\lambda$にまとめた模型）。矢印は、読みが湯の温度より低い場合の熱の向き。}\label{fig:03-thermo}
+\end{figure}
+
+陽的オイラー法で$\lambda=50$、$y_0=1$を解くと、\cref{fig:03-blow}のようになる。刻み$h=0.038$では$t=4$まで最大誤差$7.2\times10^{-4}$で解けるが、$h=0.042$では誤差が振動しながら増え、最大$3.6$になる。境目は$h=2/\lambda=0.04$である。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.90\linewidth]{第1版/figs/ch03_blowup.pdf}
+\caption{\cref{eq:03-test}（$\lambda=50$、$y_0=1$）の陽的オイラー法（\texttt{verify/sim\_ch03.py}）。解はなめらかなのに、刻みが境目$0.04$を$5\,\%$超えるだけで壊れる（左は境目の$5\,\%$下、右は$5\,\%$上）。}\label{fig:03-blow}
+\end{figure}
+
+理由は、誤差$e_n=y_n-\cos t_n$の漸化式を書けば分かる。
+\[
+e_{n+1}=(1-h\lambda)e_n+\{\cos t_n-h\sin t_n-\cos t_{n+1}\}.
+\]
+波括弧の中は$O(h^2)$の小さい打ち切り誤差である。しかし$h\lambda>2$なら$\abs{1-h\lambda}>1$で、前の誤差が毎歩拡大される。解の中に速い過渡の部分がなくても、打ち切り誤差や丸め誤差がその形の成分を毎歩作り、増幅される。
+
+\section{剛性}\label{sec:03-stiff}
+
+このように、必要な精度のためではなく、安定性のために刻みを小さくしなければならない状況を、方程式が\emphx{硬い}（stiff。\emphx{剛性}がある）という。これは数学の厳密な定義ではなく、求める精度、時間の長さ、解法に依存する言い方である（この語を題名に持つ早い論文に\cite{curtiss1952}がある）。線形の系では、固有値で次のように表せる。
+
+\begin{teiri}[陽的オイラー法の刻みの上限]\label{thm:03-stiff}
+次を仮定する。(H1) $A\in\R^{d\times d}$は$\C$上で対角化できる。(H2) 固有値$\lambda_j$はすべて$\mathrm{Re}\,\lambda_j<0$。$y'=Ay$に陽的オイラー法を使い、$h_{\mathrm b}=\min_j2\abs{\mathrm{Re}\,\lambda_j}/\abs{\lambda_j}^2$とする。\ \Shoumei
+\begin{enumerate}[label=(\arabic*)]
+\item すべての初期値で数値解が有界であることと$h\le h_{\mathrm b}$は同値である。すべての初期値で$0$に収束することと$h<h_{\mathrm b}$は同値である。
+\item 固有値がすべて実数なら$h_{\mathrm b}=2/\max_j\abs{\lambda_j}$である。解の最も遅い成分が$1/e$になる時間は$1/\min_j\abs{\lambda_j}$で、そこまで安定に進むには、少なくとも$\max_j\abs{\lambda_j}/(2\min_j\abs{\lambda_j})$歩が要る。
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+$y_n=(I+hA)^ny_0$で、(H1)より$A=V\,\mathrm{diag}(\lambda_j)V^{-1}$だから$y_n=V\,\mathrm{diag}((1+h\lambda_j)^n)V^{-1}y_0$。すべての$\abs{1+h\lambda_j}\le1$なら有界である。逆に$v$を固有ベクトルとすると、$A$は実だから$y_0=\mathrm{Re}\,v$と$\mathrm{Im}\,v$の数値解はそれぞれ実で、両方が有界なら$y_0=v$の解$(1+h\lambda_j)^nv$も有界となり$\abs{1+h\lambda_j}\le1$である。$0$への収束も同じで、不等号が真になる。
+$\abs{1+h\lambda}^2=1+2h\,\mathrm{Re}\,\lambda+h^2\abs\lambda^2\le1$は$h\le2\abs{\mathrm{Re}\,\lambda}/\abs\lambda^2$と同じである((H2)を使う)。(2) 実数なら右辺は$2/\abs{\lambda_j}$で、最小は最も大きい$\abs{\lambda_j}$で決まる。時間$1/\min\abs{\lambda_j}$を$h\le h_{\mathrm b}$で割れば歩数が出る。
+\end{proof}
+
+固有値が複素数のときは、$\abs{\lambda}$が最大の固有値が刻みを決めるとは限らない（$\mathrm{Re}\,\lambda$が小さい固有値のほうが厳しいことがある）。\textbf{例}：$\lambda=-1,-1000$なら$h\le0.002$で、時間$1$を進むのに$500$歩以上かかる。\textbf{PH1の例}：第1章の過減衰の方程式（$y'=w$、$\varepsilon w'=-(w+y)$）は固有値がおよそ$-1$と$-1/\varepsilon$で、そこで観察した刻みの上限$\approx2\varepsilon$はこの定理である。
+
+\begin{hanrei}[(H1)の対角化可能性を外す]\label{cex:03-jordan}
+$A=\begin{pmatrix}-1&1\\0&-1\end{pmatrix}$（固有値は$-1$の重根、$h_{\mathrm b}=2$）で$h=2$とすると、$I+hA=\begin{pmatrix}-1&2\\0&-1\end{pmatrix}$で、$(I+2A)^n=(-1)^n\begin{pmatrix}1&-2n\\0&1\end{pmatrix}$は有界でない。(H2)は成り立つ。
+\end{hanrei}
+
+\section{陰的な方法と安定性関数}\label{sec:03-theta}
+
+陽的オイラー法は、今の傾きで進む。代わりに\emphx{行き先の傾き}を使い、$y_{n+1}=y_n+hf(t_{n+1},y_{n+1})$とするのが\emphx{陰的オイラー法}（後退オイラー法）である。$y_{n+1}$が右辺にも入るので、毎歩、方程式を解く必要がある（\cref{sec:03-solve}）。2つの傾きの平均を使う\emphx{台形則}（PDEの分野ではクランク・ニコルソン法と呼ぶ時間の進め方）も含めて、次の\emphx{$\theta$法}にまとめる。
+\begin{equation}\label{eq:03-theta}
+y_{n+1}=y_n+h\{(1-\theta)f(t_n,y_n)+\theta f(t_{n+1},y_{n+1})\}.
+\end{equation}
+$\theta=0$が陽的オイラー法、$\theta=1/2$が台形則、$\theta=1$が陰的オイラー法である。
+
+\begin{teigi}[A安定とL安定]\label{def:03-a}
+1段階法が\emphx{A安定}（A-stable）であるとは、$\mathrm{Re}\,z\le0$のすべての$z$で安定性関数$R$が定まり$\abs{R(z)}\le1$となることをいう。線形多段法では、そのような$z$のすべてで$\rho(\zeta)-z\sigma(\zeta)$の根が$\abs\zeta\le1$にあり、$\abs\zeta=1$の根が単根で、$\zeta^k$の係数が$0$でないことをいう。A安定な1段階法で、実数$z\to-\infty$のとき$R(z)\to0$なら\emphx{L安定}（L-stable）という。多段法でも、A安定で、$z\to-\infty$のとき特性根がすべて$0$に近づくものを、L安定と呼ぶことがある。2段の後退差分公式はこれに当たる（\cref{thm:03-bdf2}(3)(4)）。
+\end{teigi}
+
+\noindent A安定なら、減衰する線形の系（固有値が左半平面にあり対角化できる）は、どんな刻みでも爆発しない。\textbf{当てはまる例}：陰的オイラー法。\textbf{紛らわしい例}：台形則はA安定だが、L安定ではない。
+
+\begin{teiri}[$\theta$法の安定性と次数]\label{thm:03-theta}
+(H1) $0\le\theta\le1$とする。\ \Shoumei
+\begin{enumerate}[label=(\arabic*)]
+\item $R(z)=\dfrac{1+(1-\theta)z}{1-\theta z}$。
+\item A安定であることと$\theta\ge1/2$は同値である。
+\item L安定であることと$\theta=1$は同値である。
+\item さらに(H2) $f$が$y$について大域リプシッツ（定数$L$）で滑らかなら、次数は$\theta=1/2$のとき$2$、そのほかは$1$である。
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+(1) \cref{eq:03-theta}に$f=\lambda y$を入れて$(1-\theta z)y_{n+1}=\{1+(1-\theta)z\}y_n$。$\mathrm{Re}\,z\le0$なら$\abs{1-\theta z}\ge1$で$R$は定まる。(2) 2つの絶対値の2乗の差は
+\[
+\abs{1+(1-\theta)z}^2-\abs{1-\theta z}^2=2\,\mathrm{Re}\,z+(1-2\theta)\abs z^2 .
+\]
+$\theta\ge1/2$かつ$\mathrm{Re}\,z\le0$なら$0$以下で、$\abs R\le1$。$\theta<1/2$なら$z=-x$（$x>2/(1-2\theta)$）で正になる。(3) $\theta>0$なら$R(z)\to-(1-\theta)/\theta$で、$0$になるのは$\theta=1$だけ。$\theta=0$は(2)よりA安定でない。
+(4) 厳密な解を公式に入れたずれ$d=y(t_n)+h\{(1-\theta)y'(t_n)+\theta y'(t_{n+1})\}-y(t_{n+1})$は、(K1)より
+\[
+d=\Bigl(\theta-\frac12\Bigr)h^2y''(t_n)+\Bigl(\frac\theta2-\frac16\Bigr)h^3y'''(t_n)+O(h^4).
+\]
+局所打ち切り誤差$\tau=\hat y-y(t_{n+1})$（$\hat y$は$y(t_n)$から1歩解いた値）は$\tau-d=h\theta\{f(t_{n+1},\hat y)-f(t_{n+1},y(t_{n+1}))\}$をみたすから、(H2)より$\abs{\tau-d}\le h\theta L\abs\tau$。したがって$h\theta L<1$で$\abs d/(1+h\theta L)\le\abs\tau\le\abs d/(1-h\theta L)$となり、$\tau$と$d$は同じ大きさの順になる。$d=O(h^2)$、$\theta=1/2$なら$d=h^3y'''/12+O(h^4)$。それより高くないことは、$f$が$y$によらない例で$\tau=d$になることから分かる。$y=t^2$では$d=(\theta-\frac12)2h^2$、$\theta=1/2$のとき$y=t^3$では$d=h^3/2$で、どちらも$0$でない。
+\end{proof}
+
+\noindent 陰的解法でも\cref{thm:02-conv}が使える。$h_0\theta L<1$となる$h_0$をとると、$h\le h_0$で1歩の解は(K2)でただ1つ定まり、$\Phi$のリプシッツ定数は$L/(1-h_0\theta L)$以下になる（2つの初期値の解の差を$\abs{\hat u-\hat v}\le\{1+h(1-\theta)L\}\abs{u-v}/(1-h\theta L)$と抑えて代入する）。\textbf{(H1)を外した}$\theta>1$でも$R$の式は同じだが、$R\to(\theta-1)/\theta<1$で、A安定は(2)の計算のとおり保たれる（普通は使わない）。\textbf{A安定でない例}：$\theta=1/4$は陰的だがA安定でない。陰的なら安定、ではない。
+
+\cref{fig:03-region}の左は、負の実数$z$での$\abs{R(z)}$を両対数で描いたものである。深い谷は$R=0$になる点（陽的オイラー法は$-z=1$、台形則は$-z=2$）で、そこで精度がよいという意味ではない。谷より右では$R<0$となり、数値解は毎歩符号を変える。点線の厳密な倍率$e^z$は常に正である。$-z$が大きいと$e^z$はほとんど$0$なのに、陰的オイラー法の$R=1/(1-z)$はゆっくりしか$0$に近づかず、台形則の$\abs R$は$1$に近づく。右は安定領域の境界で、左半平面全体を含むかどうかがA安定の見分け方である。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.96\linewidth]{第1版/figs/ch03_region.pdf}
+\caption{左：負の実軸上の倍率$\abs{R}$。台形則は$\abs R\to1$、陰的オイラー法は$0$へ向かう。右：安定領域の境界。}\label{fig:03-region}
+\end{figure}
+
+\section{陽的な方法はA安定になれない}\label{sec:03-explicit}
+
+\begin{teiri}[陽的解法とA安定]\label{thm:03-explicit}
+次の陽的な解法はA安定でない。\ \Shoumei
+\begin{enumerate}[label=(\arabic*)]
+\item (H1) 陽的ルンゲ・クッタ法で、(H2) $\sum_ib_i=1$（整合）。
+\item (H3) 陽的な線形多段法（$\beta_k=0$）で、(H4) $\sigma$が恒等的に$0$でない。
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+(1) \cref{thm:02-poly}より$R$は多項式で、(H1)(H2)より$R(z)=1+z+\cdots$と定数でない。定数でない多項式は$z=-x$（$x\to\infty$）で$\abs{R}\to\infty$。
+(2) A安定と仮定する。(H3)より$\rho(\zeta)-z\sigma(\zeta)$の$\zeta^k$の係数は$1$で、$z$によらない。根がすべて$\abs\zeta\le1$なら、ほかの係数は根の基本対称式だから$\binom kj$以下である。ところが$\zeta^j$の係数は$\alpha_j-z\beta_j$で、(H4)よりある$j<k$で$\beta_j\ne0$だから、$z=-x$で有界でない。矛盾。
+\end{proof}
+
+\noindent\textbf{例}：古典的な4次のルンゲ・クッタ法の安定区間は$[-2.785,0)$で有界である（\cref{prop:02-intervals}）。\textbf{(H2)を外す}と、$b=0$の公式は$R\equiv1$でA安定だが何も計算しない。\textbf{(H3)を外す}と陰的オイラー法がA安定になる。\textbf{(H4)を外す}と、$y_{n+1}=y_n$はA安定だがやはり計算していない。
+
+\section{陰的オイラー法の誤差は剛性によらない}\label{sec:03-be}
+
+\cref{thm:02-euler}の上界には$e^{L(t-t_0)}$が入り、$L$が大きい硬い問題では役に立たない。しかし減衰する問題では、隣り合う解は離れないはずである。これを$\abs{f(t,u)-f(t,v)}\le L\abs{u-v}$ではなく、内積で表す。\emphx{片側リプシッツ条件}$\langle f(t,u)-f(t,v),u-v\rangle\le\nu\abs{u-v}^2$である。$f=-\lambda y$なら$\nu=-\lambda$で、$L=\lambda$と違い、大きな減衰が有利に働く。
+
+\begin{teiri}[陰的オイラー法の誤差]\label{thm:03-be}
+次を仮定する。(H1) $f$は連続で、$\nu\le0$の片側リプシッツ条件をすべての$t,u,v$でみたす。(H2) 解は$C^2$級で$M=\max_{[t_0,T]}\abs{y''}$。(H3) 各段の方程式$y_{n+1}=y_n+hf(t_{n+1},y_{n+1})$に解がある。このとき各段の解はただ1つで、$t_n\le T$のとき
+\[
+\abs{y_n-y(t_n)}\le\abs{y_0-y(t_0)}+(t_n-t_0)\,\frac h2M .\qquad\Shoumei
+\]
+\end{teiri}
+\begin{proof}
+\textbf{一意性。}$u,v$がどちらも解なら$u-v=h\{f(u)-f(v)\}$（$t_{n+1}$は略す）。$u-v$との内積をとると(H1)より$\abs{u-v}^2\le h\nu\abs{u-v}^2\le0$だから$u=v$。
+\textbf{誤差。}(H2)と(K1)より、解を$t_{n+1}$を中心に展開して
+\[
+y(t_{n+1})=y(t_n)+hf(t_{n+1},y(t_{n+1}))-q_{n+1},\qquad q_{n+1}=\int_{t_n}^{t_{n+1}}(s-t_n)\,y''(s)\,\dd s,\qquad\abs{q_{n+1}}\le\frac{M}{2}h^2 .
+\]
+数値解の式から引くと$e_{n+1}=e_n+h\{f(y_{n+1})-f(y(t_{n+1}))\}+q_{n+1}$。$e_{n+1}$との内積をとり、(H1)で中ほどの項を$h\nu\abs{e_{n+1}}^2\le0$と抑えると
+\[
+\abs{e_{n+1}}^2\le\langle e_n+q_{n+1},e_{n+1}\rangle\le(\abs{e_n}+\abs{q_{n+1}})\abs{e_{n+1}} .
+\]
+よって$\abs{e_{n+1}}\le\abs{e_n}+Mh^2/2$（$e_{n+1}=0$なら自明）。足し合わせる。
+\end{proof}
+
+\noindent (H1)が$\nu\le0$なら、(H3)は実は$f$の連続性だけで成り立つ（$u-hf(u)$は強単調で連続な写像で、$\R^d$全体へうつる。\ \Inyou\cite{ortega1970}）。\textbf{\cref{thm:02-euler}と比べる}と、$e^{L(t_n-t_0)}$が消え、時間に比例するだけになった。リプシッツ定数は現れない。\textbf{例}：\cref{eq:03-test}は$\nu=-\lambda$で、$y_0=1$なら$M\le1$。誤差は$\lambda$がどれだけ大きくても$t_nh/2$以下である。$\lambda=10^6$でも、$h=0.01$なら時刻$2$の誤差は$0.01$以下である。ただし$y_0=1.5$なら$M$は$\lambda^2/2$の程度になる（$\lambda=50$で約$1249$）。過渡の部分そのものを正しく追うには、最初の時間$1/\lambda$の程度の間、刻みを$1/\lambda$より小さくする必要がある。過渡が消えたら刻みを大きくする。
+
+\begin{hanrei}[(H1)の$\nu\le0$を外す]\label{cex:03-nu}
+$y'=y$、$y(0)=1$は$\nu=1>0$で、ほかの仮定は$h<1$でみたされる。$y_n=(1-h)^{-n}$、$t_n=T$で$y_n=\exp\{(T/h)(-\log(1-h))\}\ge e^{T}e^{Th/2}$。したがって誤差は$e^T(e^{Th/2}-1)>e^TTh/2$で、$M=e^T$の上界$ThM/2$を超える。
+\end{hanrei}
+
+\section{毎歩の方程式の解き方と手間}\label{sec:03-solve}
+
+$\theta$法の1歩では、$u=y_{n+1}$について$F(u)=u-y_n-h(1-\theta)f(t_n,y_n)-h\theta f(t_{n+1},u)=0$を解く。いちばん簡単な解き方は、右辺に今の近似を入れ直す\emphx{不動点反復}$u^{(k+1)}=u^{(k)}-F(u^{(k)})$である。$h\theta L<1$なら縮小写像で、(K2)より収束する。しかし硬い問題では、これは陽的な方法と同じ制約に戻る。
+
+\begin{meidai}[不動点反復の収束]\label{prop:03-fixed}
+(H1) $f=Ay+g(t)$（$A$は$\C$上で対角化できる）。このとき不動点反復がどの出発値でも同じ極限に収束することと、すべての固有値で$h\theta\abs{\lambda_j}<1$であることは同値である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+反復は$u^{(k+1)}=h\theta Au^{(k)}+b$の形である（$b$は$k$によらない）。全固有値で$h\theta\abs{\lambda_j}<1$なら、$1$は$h\theta A$の固有値でないので$I-h\theta A$は正則で、解$u^*$がただ1つある。逆にどの出発値でも同じ極限に収束するなら、その共通の極限$u^*$は、反復の式で$k\to\infty$として$u^*=h\theta Au^*+b$をみたすので、解である。どちらの向きでも、この$u^*$について$u^{(k)}-u^*=(h\theta A)^kw$（$w=u^{(0)}-u^*$）となる。したがって、どの出発値でも同じ極限に収束することは、すべての実ベクトル$w$（線形性より複素ベクトル$w$でも同じ）で$(h\theta A)^kw\to0$となることと同じである。(H1)より$(h\theta A)^k=V\,\mathrm{diag}((h\theta\lambda_j)^k)V^{-1}$だから、これは全固有値で$\abs{h\theta\lambda_j}<1$と同じである。
+\end{proof}
+
+\noindent\textbf{「同じ極限」を外す}と同値でなくなる。$d=1$、$A=10$、$g=0$、$h=0.1$、$\theta=1$、$y_n=0$では反復は$u^{(k+1)}=u^{(k)}$で、どの出発値でも収束する（極限は出発値そのもの）が、$h\theta\abs\lambda=1$である。
+
+\noindent 陰的オイラー法で$\lambda=1000$なら$h<0.001$が要り、陽的オイラー法の$h\le0.002$より厳しい。そこで\emphx{ニュートン法}を使う。ヤコビ行列$J=\partial f/\partial y$を使って
+\begin{equation}\label{eq:03-newton}
+(I-h\theta J)\,\delta=-F(u^{(k)}),\qquad u^{(k+1)}=u^{(k)}+\delta
+\end{equation}
+と進む。線形の問題（$f=Ay+g$）では$F$が1次式なので、どの出発値からでも1回で解に着く。つまり連立1次方程式を1回解くだけである。非線形なら、近い出発値（前の段の値など）から数回繰り返す。ニュートン法の収束の理論はここでは扱わない（ノート「非線形方程式の数値解法」）。
+
+手間は「1歩の手間$\times$歩数」で比べる。密な$d$次の行列の連立1次方程式は$d^3$に比例する演算が要る。隣どうししか結ばない三重対角の行列なら$d$に比例する。\cref{sec:03-diffusion}の$m=99$の問題を$t=0.5$まで解くと、陽的オイラー法は$h\approx5\times10^{-5}$で約1万歩、陰的オイラー法は$h=0.01$なら50歩である。1歩の演算をそれぞれ点の数の約5倍、約8倍と数えると、手間の比はおよそ100倍になる。ただし精度は同じではないので、必要な精度をみたす刻みで比べる。
+
+\section{後退差分公式}\label{sec:03-bdf}
+
+行き先$t_{n+1}$での傾きを、過去の点も通る多項式の傾きで置き換える公式が\emphx{後退差分公式}（BDF）である。$(t_{n-1},y_{n-1})$、$(t_n,y_n)$、$(t_{n+1},y_{n+1})$を通る2次式の$t_{n+1}$での傾きは$(3y_{n+1}-4y_n+y_{n-1})/(2h)$なので、
+\begin{equation}\label{eq:03-bdf2}
+\tfrac32y_{n+1}-2y_n+\tfrac12y_{n-1}=hf(t_{n+1},y_{n+1}).
+\end{equation}
+1段目の値$y_1$は、次数を落とさない方法（台形則など）で作る。
+
+\begin{teiri}[2段のBDF]\label{thm:03-bdf2}
+\cref{eq:03-bdf2}は、(1) 次数$2$で、(2) 零安定で、(3) A安定であり、(4) $z\to-\infty$で2つの特性根が$0$に近づく。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(1) $s=t_{n+1}$で展開すると、(K1)より$\frac32y(s)-2y(s-h)+\frac12y(s-2h)-hy'(s)=-\frac13h^3y'''(s)+O(h^4)$。\cref{def:02-multi}の形（最高次の係数が$1$）に直すと$\tau=\frac29h^3y'''+O(h^4)$で、$y'''\ne0$の問題があるので次数は$2$である。
+(2) $\rho$は$\frac32\zeta^2-2\zeta+\frac12=\frac32(\zeta-1)(\zeta-\frac13)$で、零安定の条件をみたす。整合でもあるから\cref{thm:02-dahlquist}より収束する。
+(3) 試験方程式の特性方程式は$(\frac32-z)\zeta^2-2\zeta+\frac12=0$で、$\mathrm{Re}\,z\le0$なら$\zeta^2$の係数は$0$でなく、$\zeta=0$は根でない。$w=1/\zeta$とおくと
+\[
+z=Z(w)=\tfrac32-2w+\tfrac12w^2 .
+\]
+$\abs w=1$、$w=e^{i\varphi}$では$\mathrm{Re}\,Z=\frac32-2\cos\varphi+\frac12\cos2\varphi=(1-\cos\varphi)^2\ge0$。正則関数$e^{-Z(w)}$の絶対値は$e^{-\mathrm{Re}\,Z}$だから、円周上で$1$以下で、(K2)の最大値原理より円板の内部でも$1$以下、しかも定数でないので$\abs w<1$では$1$より真に小さい。つまり$\abs w<1$なら$\mathrm{Re}\,Z(w)>0$。よって$\mathrm{Re}\,z\le0$の根は$\abs w\ge1$、すなわち$\abs\zeta\le1$である。$\abs\zeta=1$の根では$\mathrm{Re}\,z=(1-\cos\varphi)^2\le0$より$\varphi=0$、$z=0$で、そのときの根は$1$と$1/3$で単根である。
+(4) 根の和は$2/(\frac32-z)$、積は$1/\{2(\frac32-z)\}$で、どちらも$z\to-\infty$で$0$になる。根$\zeta$は$\zeta^2=(\text{和})\zeta-(\text{積})$をみたすから、$\abs\zeta$も$0$に近づく。
+\end{proof}
+
+\noindent (4)が、陰的オイラー法の$R\to0$に当たる性質である。\textbf{引用する事実}（証明しない）：$k$段のBDF（次数$k$）は$k\le6$で零安定で、$k\ge7$では零安定でない\ \Inyou\cite{cryer1972,hairer1996}。また\emphx{ダールキストの第2の障壁}：A安定な線形多段法の次数は$2$以下である\ \Inyou\cite{dahlquist1963}。したがって、次数$3$以上のBDFはA安定でない（$3\le k\le6$では、安定領域は左半平面全体を含まないが負の実軸は含むので、硬い問題によく使われる\ \Inyou\cite{hairer1996}）。この障壁は線形多段法の話で、陰的ルンゲ・クッタ法には高次でA安定なもの（ラダウ型など）がある\ \Inyou\cite{hairer1996}。
+
+\section{拡散方程式を差分にした系}\label{sec:03-diffusion}
+
+硬い系は、偏微分方程式を空間だけ差分にすると現れる。熱い所から冷たい所へ、温度の傾きに比例して熱が流れる（フーリエの法則、経験則）。熱の出入りの収支を書くと、棒の温度$u(x,t)$は\emphx{拡散方程式}$u_t=Du_{xx}$に従う。$D$の単位は$\mathrm{m^2/s}$である。両端を温度$0$に保ち、内点$x_j=j\Delta x$（$j=1,\dots,m$、$\Delta x=L/(m+1)$。この節の$L$は棒の長さ）の値だけを追うと、2階差分（\cref{eq:01-fd}と同じ形）で
+\[
+u_j'=\frac{D}{\Delta x^2}(u_{j-1}-2u_j+u_{j+1}),\qquad u_0=u_{m+1}=0 .
+\]
+これは$u'=Au$の形の$m$次の線形の系である（\cref{fig:03-rod}）。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small}]
+\fill[bkblue!15] (0,0) rectangle (0.5,0.7); \fill[bkblue!15] (8.5,0) rectangle (9,0.7);
+\draw[thick] (0.5,0) rectangle (8.5,0.7);
+\foreach \x in {1.5,2.5,3.5,4.5,5.5,6.5,7.5} \fill[bkred] (\x,0.35) circle (2.2pt);
+\node[above] at (3.5,0.7) {$u_{j-1}$}; \node[above] at (4.5,0.7) {$u_j$}; \node[above] at (5.5,0.7) {$u_{j+1}$};
+\draw[<->] (4.5,-0.15)--(5.5,-0.15) node[midway,below] {$\Delta x$};
+\draw[->,bkorange,very thick] (3.6,0.35)--(4.4,0.35); \draw[->,bkorange,very thick] (5.4,0.35)--(4.6,0.35);
+\node[left] at (0,0.35) {$u=0$}; \node[right] at (9,0.35) {$u=0$};
+\end{tikzpicture}
+\caption{熱を伝える棒を点に分けた模型。各点は、隣の点との温度差に比例して熱をやりとりする（矢印は$u_j$が隣より低い場合）。}\label{fig:03-rod}
+\end{figure}
+
+\begin{meidai}[固有値と安定条件]\label{prop:03-diff}
+(H1) $D>0$、$\Delta x=L/(m+1)$、両端$0$。$k=1,\dots,m$、$s_k=\sin^2\dfrac{k\pi}{2(m+1)}$とする。\ \Shoumei
+\begin{enumerate}[label=(\arabic*)]
+\item $v_k=(\sin\frac{k\pi j}{m+1})_j$は固有ベクトルで、固有値は$\lambda_k=-\dfrac{4D}{\Delta x^2}s_k$である。
+\item $r=Dh/\Delta x^2$とする。陽的オイラー法の数値解がすべて有界であることと$r\le1/(2s_m)$は同値で、$r\le1/2$はどの$m$でも安定になる十分条件である。
+\item 最も速い成分と遅い成分の速さの比は$s_m/s_1=\cot^2\dfrac{\pi}{2(m+1)}$で、$m\to\infty$で$4(m+1)^2/\pi^2$の程度になる。
+\end{enumerate}
+\end{meidai}
+\begin{proof}
+(1) $a=k\pi/(m+1)$とする。$\sin a(j-1)+\sin a(j+1)-2\sin aj=2(\cos a-1)\sin aj=-4\sin^2(a/2)\sin aj$。端の値は$\sin0=0$、$\sin a(m+1)=\sin k\pi=0$で条件をみたす。$a/2\in(0,\pi/2)$で$s_k$は相異なるので、$v_k$は$m$個の固有ベクトルの基底である。(2) \cref{thm:03-stiff}で$h\le2/\abs{\lambda_m}$。$s_m<1$だから$1/(2s_m)>1/2$。(3) $s_m=\sin^2\{\pi/2-\pi/(2(m+1))\}=\cos^2\{\pi/(2(m+1))\}$。
+\end{proof}
+
+\noindent $m=1$なら$s_1=1/2$で条件は$r\le1$であり、$r\le1/2$は必要ではない。ただし$m\to\infty$で$1/(2s_m)\to1/2$なので、どの$m$にも通じる定数としてはこれ以上大きくできない。$m=99$、$D=L=1$では$\Delta x=0.01$で$h\le5.0\times10^{-5}$程度となり、速さの比は約$4\times10^3$である。
+
+\subsection*{台形則の振動}
+
+台形則は、固有値ごとの倍率が$R_k=(1-2rs_k)/(1+2rs_k)$になる。A安定なので爆発しないが、$rs_k$が大きい高い波数（短い波長）では$R_k\to-1$である。つまり、ほとんど減衰せずに符号を毎歩変えて残る。\cref{fig:03-diff}では$\Delta x=0.01$、$h=0.01$なので$r=100$であり、最も短い波長の成分（$k=99$）では$rs_k\approx100$、$R_k\approx-0.99$である。角や段差のある初期値は高い波数の成分を多くもつので、角のところに鋭い振動が残る（\cref{fig:03-diff}）。陰的オイラー法は$R_k=1/(1+4rs_k)$が正で$0$に近く、滑らかになる。よく使われる対策は、最初の数歩だけ陰的オイラー法を使ってから台形則に移る方法である（紹介にとどめる）。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.90\linewidth]{第1版/figs/ch03_diffusion.pdf}
+\caption{$D=1$、$L=1$、$m=99$、$h=0.01$。初期値は$0.3\le x\le0.7$で$1$。「時間は厳密」は$u'=Au$を固有ベクトルで解いたもので、空間の差分の誤差は含む（\texttt{verify/sim\_ch03.py}）。}\label{fig:03-diff}
+\end{figure}
+
+\section{保存量と正の値、化学反応の例}\label{sec:03-conserve}
+
+\begin{meidai}[線形の保存量]\label{prop:03-inv}
+次を仮定する。(H1) ある定ベクトル$\bm c$がすべての$t,y$で$\bm c\cdot f(t,y)=0$。(H2) 各段の方程式は正確に解くか、ニュートン法\cref{eq:03-newton}（BDFでは$I$の係数を$\frac32$、$h\theta$を$h$と読み替える。$J$は$f$のヤコビ行列で、連立1次方程式は正確に解く）を、任意の出発値から1回以上行う。このとき、丸め誤差を除いて次が成り立つ。\ \Shoumei
+\begin{enumerate}[label=(\arabic*)]
+\item $\theta$法では$\bm c\cdot y_n=\bm c\cdot y_0$。
+\item 2段のBDFでは、(H3) $\bm c\cdot y_1=\bm c\cdot y_0$も仮定すれば、$\bm c\cdot y_n=\bm c\cdot y_0$。
+\end{enumerate}
+\end{meidai}
+\begin{proof}
+正確に解くなら、\cref{eq:03-theta}と$\bm c$の内積をとり(H1)を使えば$\bm c\cdot y_{n+1}=\bm c\cdot y_n$。ニュートン法では、(H1)を$y$で微分して$\bm c^\top J=0$。\cref{eq:03-newton}に$\bm c^\top$を掛けると$\bm c^\top\delta=-\bm c^\top F(u^{(k)})=-\bm c\cdot(u^{(k)}-y_n)$、つまり$\bm c\cdot u^{(k+1)}=\bm c\cdot y_n$。反復が収束していなくてもよい。(2) \cref{eq:03-bdf2}と内積をとると（ニュートン法でも同じ計算で同じ式になる）、$d_{n}=\bm c\cdot(y_n-y_{n-1})$は$d_{n+1}=d_n/3$に従い、(H3)より$d_1=0$。
+\end{proof}
+
+\noindent\textbf{(H3)を外す}と、$d_1\ne0$のとき$\bm c\cdot y_n=\bm c\cdot y_0+\frac32(1-3^{-n})d_1$となり、保存されない。\textbf{例}：2つの物質の濃度$x\to y$の反応$x'=-\lambda x$、$y'=\lambda x$は$\bm c=(1,1)$をもつ。
+
+\begin{hanrei}[保存しても正とは限らない]\label{cex:03-positive}
+上の反応を台形則で$x_0=1$、$y_0=0$から解くと、$x_1=(1-h\lambda/2)/(1+h\lambda/2)$で、$h\lambda>2$なら濃度が負になる。合計$x+y=1$は正しく保たれている。
+\end{hanrei}
+
+\subsection*{ロバートソンの反応系}
+
+硬い系の標準的な例が、ロバートソンの反応系\cite{robertson1966}である。化学反応の速さは、反応する物質の濃度の積に比例するとするモデル（質量作用の法則）を使う。3つの物質の濃度$y_1,y_2,y_3$（単位を選んで無次元化する）が\cref{fig:03-rober}の反応で変わり、
+\[
+y_1'=-0.04y_1+10^4y_2y_3,\quad y_2'=0.04y_1-10^4y_2y_3-3\times10^7y_2^2,\quad y_3'=3\times10^7y_2^2,
+\]
+$y(0)=(1,0,0)$とする。$y_1+y_2+y_3=1$が保たれる（$\bm c=(1,1,1)$）。
+
+反応式の読み方は次のとおりである。A$\to$Bは、A 1個がBに変わる。B$+$C$\to$A$+$Cは、BとCが出会うとBがAに変わり、Cは変わらない。B$+$B$\to$C$+$Bは、B 2個が出会うと1個がCに変わる。括弧の数は速さの定数で、反応の速さは順に$0.04y_1$、$10^4y_2y_3$、$3\times10^7y_2^2$である（$y_2^2$はBどうしの出会いから来る）。この速さを、減る物質の式から引き、増える物質の式に足すと、上の3本の式になる。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small},sp/.style={circle,draw,thick,minimum size=9mm}]
+\node[sp] (a) at (0,0) {A $y_1$}; \node[sp,fill=bkorange!20] (b) at (4,0) {B $y_2$}; \node[sp] (c) at (10,0) {C $y_3$};
+\draw[->,thick] (a) to[bend left=20] node[above] {A$\to$B（$0.04$、遅い）} (b);
+\draw[->,thick] (b) to[bend left=20] node[below] {B$+$C$\to$A$+$C（$10^4$）} (a);
+\draw[->,very thick,bkred] (b) -- node[above] {B$+$B$\to$C$+$B（$3\times10^7$）} (c);
+\end{tikzpicture}
+\caption{ロバートソンの反応。中間の物質Bは、作られるのは遅く、消えるのは非常に速いので、量はごく少ないまま周りの物質に追随する。}\label{fig:03-rober}
+\end{figure}
+
+右辺のヤコビ行列の固有値は、$t=0$では$\{-0.04,0,0\}$で硬くない。$y_2$が増えると変わり、$t=40$では$\{-3.4\times10^3,-0.021,0\}$になる。硬さは状態で変わる。
+
+非線形の系で固有値を刻みの目安に使う理由は次のとおりである。解$y(t)$のまわりの小さいずれ$\delta$は、近似的に$\delta'=J(y(t))\delta$に従う。短い時間では$J$を定数とみて、\cref{thm:03-stiff}を目安にする（非線形の系についての定理ではない）。固有値$0$は合計$y_1+y_2+y_3$が保たれることから来るもので、この方向のずれは増えも減りもしない。残りの固有値を見ると、$t=40$付近の陽的オイラー法の目安は$h\le2/3400\approx6\times10^{-4}$である。解がゆるやかに変わる時刻でも、この程度の刻みが要る。
+
+$0\le t\le40$を同じ許容誤差でSciPyの適応刻みの解法に解かせる。許容誤差は相対$10^{-6}$と絶対$10^{-10}$の2つで指定し、各成分の局所誤差の見積もりをおよそ（絶対の許容値）$+$（相対の許容値）$\times\abs{y_i}$以下にする。RK45は\cref{ch:02}で挙げた次数5と4のドルマン・プリンスの組、\texttt{Radau}は次数5の陰的ルンゲ・クッタ法である。陽的なRK45は右辺を$242066$回、陰的なBDF（次数$1$〜$5$の可変次数）は$366$回、ラダウ型の\texttt{Radau}は$647$回計算した。終点の相対誤差は$7\times10^{-6}$、$2\times10^{-6}$、$7\times10^{-9}$、合計の$1$からのずれはどれも$10^{-14}$以下である。
+
+中間の物質が非常に速く変わる構造は、酵素反応にも現れる。酵素（反応を助ける分子）と基質（酵素が働きかける分子）がいったん結びついた複合体は、基質の量の全体の変化よりずっと速く増減することがある。その複合体の変化の速さを$0$とおき、代数式で解いて消すのが準定常状態近似である（詳しくはMB1。誤差の評価はMB1 定理5.5）。これは\emphx{速い変数を消して}遅い変数だけの式にする方法である。ここでの方法は、\emphx{速い変数をもったまま}陰的に解く。前者は近似の条件が要り、後者は条件は要らないが毎歩の方程式を解く。
+
+\section{硬さの扱いで誤りやすい所}\label{sec:03-traps}
+
+\begin{warnbox}
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item \textbf{「硬いとは係数が大きいこと」ではない。}$y'=-\lambda(y-\cos\lambda t)-\lambda\sin\lambda t$（$y(0)=1$）の解は$\cos\lambda t$で、解自体が速さ$\lambda$で変わる。$\lambda=50$なら周期は約$0.126$で、刻み$0.1$では、どの方法で解いても格子点の値から波の形が分からない。解も同じ速さで変わるときは、精度のためにも小さい刻みが要るので、硬いとは呼ばない。
+\item \textbf{A安定でも速い成分がすぐ消えるとは限らない。}台形則は$h\lambda=-100$で$R=-49/51\approx-0.961$。10歩後も約$0.67$倍残る。
+\item \textbf{陰的な方法でも刻みはいくらでも大きくはできない。}$y'=-y$を$h=1$で陰的オイラー法で解くと$y_1=0.5$で、真の値（付表より$e^{-1}=0.3679$）との差は$0.13$である。安定性と精度は別である。
+\item \textbf{安定でも解に似ているとは限らない。}$y'=\lambda y$（$\lambda>0$）は増えるのに、陰的オイラー法は$h\lambda=3$で$R=1/(1-3)=-1/2$となり、符号を変えながら減る。$\abs{1-z}\ge1$の右側の領域も安定領域だからである。
+\end{enumerate}
+\end{warnbox}
+
+\begin{hanrei}[線形のテスト方程式で分かる範囲：時間に依る係数]\label{cex:03-time}
+A安定性は定数$\lambda$の話である。刻み$h=0.1$を固定し、$\lambda(t)=-1000\max(0,1-t/h)$とすると、$\lambda(t)\le0$で解は減るだけである。ところが台形則は$y_1=\{1+h\lambda(0)/2\}y_0/\{1-h\lambda(h)/2\}=-49y_0$と大きくなる。陰的オイラー法は$y_{n+1}=y_n/\{1-h\lambda(t_{n+1})\}$で、分母が$1$以上だから$\abs{y_{n+1}}\le\abs{y_n}$である。この問題は\cref{thm:03-be}の(H1)（$\nu=0$）をみたす。ただし解は$t=h$で$C^2$級でない（$y''$が跳ぶ）ので、同じ定理の誤差の上界は$[0,h]$を超える区間には使えない。非線形の問題でも、定数の線形の解析だけでは足りない。
+\end{hanrei}
+
+\section{数値実験}\label{sec:03-sim}
+
+乱数は使わない（\texttt{verify/sim\_ch03.py}）。合格の基準と失敗の条件は実行の前にスクリプトの冒頭に書き、結果を見た後で変えていない。\textbf{5項目のうち3項目が合格し、2項目が不合格}だった。
+
+\begin{itemize}[leftmargin=*]
+\item \textbf{次数（合格）}：\cref{eq:03-test}（$\lambda=1,10,100$、$0\le t\le2$、刻み$0.02/2^k$）で、最も細かい2つの刻みから出した次数は、陰的オイラー法が$1.00$、台形則と2段のBDFが$2.00$。
+\item \textbf{安定の境目（合格）}：$\lambda=50$で$h=0.0396$は誤差$8\times10^{-4}$、$h=0.0404$は$6\times10^{13}$。
+\item \textbf{角のある初期値（不合格）}：$h=0.01$で5歩後の、隣どうしの差の符号の変化は、陰的オイラー法が$1$回、台形則が$9$回で、基準「$10$回以上」に届かなかった。高い波数（$k\ge50$）の成分の大きさは台形則が$0.54$、陰的オイラー法が$6\times10^{-13}$で、比の基準（$100$倍以上）はみたした。振動は\cref{fig:03-diff}のとおり角の周りに残る。
+\item \textbf{ロバートソン（合格）}：\cref{sec:03-conserve}の値。
+\item \textbf{硬くない問題（負の対照、不合格）}：$y'=-(y-\cos t)-\sin t$を$0\le t\le10$で同じ許容誤差にすると、右辺の計算はRK45が$278$回、BDFが$254$回、\texttt{Radau}が$713$回で、RK45が少ないという基準はBDFに対して外れた。ただし終点の誤差はRK45が$2\times10^{-7}$、BDFが$2\times10^{-6}$で、許容誤差が同じでも実際の誤差はそろっていなかった。\textbf{結果を見た後で加えた}比較（合否に入れない）で誤差をそろえると、RK45は$632$回で$2\times10^{-9}$、BDFは$926$回で$9\times10^{-10}$だった。手間を比べるときは、同じ実際の誤差でそろえる必要がある。
+\end{itemize}
+
+\begin{linkbox}
+\textbf{この冊}：\cref{ch:02}の安定性関数（\cref{thm:02-poly}）に、分母をもつ$R$を足した。\textbf{ほかの冊}：PH1 第1章の硬い方程式（\cref{sec:03-stiff}）、MB1 第5章の準定常状態近似。フォッカープランク方程式の陰的な差分の非負性と定常解の保持はPR6 第15章が正本で、ここの反例（正の値が保たれるとは限らない）はその動機の1つである。偏微分方程式の差分法の安定性の一般論は\cref{ch:05}で扱う。
+\end{linkbox}
+
+\begin{linkbox}[数学の目と物理の目で見た整理]
+\textbf{数学で短く済むところ。}固有値と$\abs{R(z)}$の大小で、線形の安定性が分かる。\textbf{物理として新しいところ。}解はゆっくりでも、その背後の速い過程（温度計の追従、中間の物質、短い波長の熱の凹凸）が刻みを縛る。\textbf{次元・単位。}単位をつけたままなら$\lambda$は時間の逆数で、$z=h\lambda$と$r=Dh/\Delta x^2$は無次元。温度計の例の$\lambda$は、時間を無次元にした後の値。\textbf{実験的背景。}冷却の法則、フーリエの法則、質量作用の法則は、適用範囲のある経験則やモデルである。\textbf{極限・近似。}$h\to0$で、この章の方法は解に近づく（2段のBDFは出発値が正しい値に近づくとき）。$h\lambda\to-\infty$では、陰的オイラー法と2段のBDFは速い成分を消し、台形則は符号を変えて残す。
+\end{linkbox}
+
+\pagebreak
+\begin{summarybox}
+最初の問いの答え：陽的な解法は$h\lambda$が安定領域の内側でないと、速い成分の形の誤差が毎歩増幅される。解の中にその成分がなくても同じである。陰的な解法には、毎歩の方程式を解く代わりに、安定領域が左半平面全体を含むものがある（すべてではない）。
+\begin{itemize}
+\item 剛性は、安定性が刻みを決める状況（厳密な定義ではない）。
+\item A安定：$\theta\ge1/2$の$\theta$法と2段のBDF。陽的解法はA安定になれない。L安定：$\theta$法では$\theta=1$（2段のBDFも多段法の意味でL安定）。
+\item 陰的オイラー法の誤差は、$\nu\le0$ならリプシッツ定数によらない。過渡の部分では小さい刻みが要る。
+\item 不動点反復は硬い問題に向かない。ニュートン法と線形の解法を使う。
+\item 線形の保存量は保たれる（2段のBDFは、1段目の値が保存していれば）が、正の値は保たれるとは限らない。
+\end{itemize}
+\textbf{訳語}：剛性・硬い方程式（stiffness、stiff equation）、陰的解法（implicit method）、陰的オイラー法（backward Euler method）、台形則（trapezoidal rule）、A安定・L安定（A-stability, L-stability）、後退差分公式（backward differentiation formula、BDF）、片側リプシッツ条件（one-sided Lipschitz condition）、不動点反復（fixed-point iteration）。
+\end{summarybox}
+
+\section{演習}\label{sec:03-ex}
+
+\begin{enshu}\label{enshu:03-A1}\Nan{A}［計］（10分。道具：\cref{thm:03-theta}）\quad
+$y'=-10y$、$y(0)=1$を刻み$h=0.3$で、陽的オイラー法、陰的オイラー法、台形則の1歩と2歩を解き、$y_1,y_2$を求めよ。$y(0.6)$と比べ、正の値を保つ方法はどれか述べよ。
+\end{enshu}
+\begin{enshu}\label{enshu:03-A2}\Nan{A}［計］（10分。道具：\cref{thm:03-stiff}）\quad
+$\bm y'=A\bm y$、$A=\begin{pmatrix}-501&499\\499&-501\end{pmatrix}$について、(1) 陽的オイラー法で、どの初期値でも数値解が有界となる最大の刻みを求めよ。(2) その刻みで時刻$3$まで進むのに要る歩数を求めよ。(3) 陰的オイラー法で$\bm y_0=(1,0)^\top$から$h=0.1$で1歩解け。
+\end{enshu}
+\begin{enshu}\label{enshu:03-A3}\Nan{A}［計］（10分。道具：\cref{eq:03-bdf2}）\quad
+$y'=-\mu y$（$\mu>0$）、$y_0=1$とし、$y_1$は陰的オイラー法の1歩で作る。$x=h\mu$とおく。(1) 2段のBDFの$y_2$を$x$で表せ。(2) $\mu=4$、$h=0.5$の値を求めよ。(3) $y_2<0$となる$x$の範囲を求めよ。
+\end{enshu}
+\begin{enshu}\label{enshu:03-A4}\Nan{A}［計］（10分。道具：\cref{eq:03-theta,thm:03-stiff}）\quad
+温度一定$T_{\mathrm s}$の湯に入れた温度計の読み$T$（単位K）が、$T'=-\lambda(T-T_{\mathrm s})$に従う（$\lambda>0$の単位は$\mathrm s^{-1}$、刻み$h$の単位は$\mathrm s$）。(1) 陰的オイラー法の$T_{n+1}$を求め、式に現れる$h\lambda$が無次元であることと、両辺の単位が合うことを確かめよ。(2) 同じ式で、$T_n$を固定して$h\to0$としたとき$(T_{n+1}-T_n)/h$が何に近づくか、$h\lambda\to\infty$としたとき$T_{n+1}$が何に近づくかを求めよ。(3) $\lambda=0.5\,\mathrm s^{-1}$のとき、陽的オイラー法で$\abs{T_n-T_{\mathrm s}}$が増えない$h$の上限を、単位をつけて求めよ。
+\end{enshu}
+\begin{enshu}\label{enshu:03-B1}\Nan{B}［証明］（25分。道具：\cref{thm:03-be}）\quad
+$f(t,y)=-50(y-\sin t)-(y-\sin t)^3+\cos t$、$y(0)=0$の方程式に陰的オイラー法を使う。(1) 片側リプシッツ定数$\nu$を1つ求め、各段の方程式にただ1つ解があることを示せ。(2) \cref{thm:03-be}の上界を使って、$0\le t_n\le2$で誤差が$0.01$以下であることを保証する刻みの条件を1つ求めよ。(3) この問題で、陽的オイラー法の刻みの目安が$h\approx0.04$以下になる理由を述べよ。
+\end{enshu}
+\begin{enshu}\label{enshu:03-B2}\Nan{B}［証明］（30分。道具：内積と1歩の式）\quad
+\emphx{陰的中点法}$y_{n+1}=y_n+hf\bigl(t_n+\tfrac h2,\tfrac{y_n+y_{n+1}}2\bigr)$について、(1) 安定性関数が台形則と同じであることを示せ。(2) $f$が連続で片側リプシッツ定数$\nu\le0$をもつとき、各段の解をもつ2つの数値解$u_n,v_n$は$\abs{u_{n+1}-v_{n+1}}\le\abs{u_n-v_n}$をみたすことを示せ。(3) \cref{cex:03-time}の$\lambda(t)$と$h$でこの方法の$y_1/y_0$を求め、台形則と比べよ。
+\end{enshu}
+\begin{enshu}\label{enshu:03-B3}\Nan{B}［計］（25分。道具：\cref{prop:03-diff}）\quad
+$D=L=1$の拡散方程式の差分で$m=3$とする。(1) 3つの固有値を根号で表せ。(2) 陽的オイラー法が安定な$h$の上限を求め、$r=1/2$との関係を述べよ。(3) $h=0.5$の台形則と陰的オイラー法で、3つの成分の倍率を小数で求め、違いを述べよ。必要なら$\sqrt2=1.4142$を使え。
+\end{enshu}
+\begin{enshu}\label{enshu:03-B4}\Nan{B}［証明・計］（20分。道具：\cref{thm:03-explicit}）\quad
+ホイン法$k_1=f(t_n,y_n)$、$k_2=f(t_n+h,y_n+hk_1)$、$y_{n+1}=y_n+h(k_1+k_2)/2$と、2段のアダムス・バッシュフォース法$y_{n+1}=y_n+h(\frac32f_n-\frac12f_{n-1})$（$f_n=f(t_n,y_n)$）を考える。(1) \cref{thm:03-explicit}の仮定を確かめ、どちらもA安定でないことを示せ。(2) ホイン法の安定性関数を求め、負の実数$z$で$\abs{R(z)}\le1$となる範囲を求めよ。(3) アダムス・バッシュフォース法で$z=-2$のとき、絶対値が$1$を超える特性根があることを示せ。必要なら$\sqrt2=1.4142$を使え。
+\end{enshu}
+\begin{enshu}\label{enshu:03-B5}\Nan{B}［証明・計］（25分。道具：\cref{eq:03-bdf2}）\quad
+2段のBDFを試験方程式に使い、$z=h\lambda=-x$（$x>0$）とする。(1) $x>1/2$では特性根が互いに共役な複素数で、$\abs\zeta^2=1/(3+2x)$であることを示せ。(2) $0<x\le1/2$でも、根の絶対値が$1$より小さいことを示せ。(3) $x=100$での根の絶対値を、陰的オイラー法の倍率と比べよ。必要なら$\sqrt{203}=14.25$を使え。(4) $x\to0$で大きいほうの根が$1-x+O(x^2)$であること（厳密な倍率$e^{-x}$と1次まで一致すること）を確かめよ。
+\end{enshu}
+\begin{enshu}\label{enshu:03-C1}\Nan{C}［証明・計］（60分。道具：\cref{prop:03-inv,thm:03-theta}）\quad
+可逆な反応$x'=-ax+by$、$y'=ax-by$（$a,b>0$、$x_0,y_0\ge0$、$x_0+y_0=s>0$）を考える。(1) $x+y$が保存量であることを示し、2段のBDFで1段目の値$(x_1,y_1)$の作り方が任意のとき、$x_n+y_n$を求めよ。(2) 陰的オイラー法が、どの$h>0$でも$x_n,y_n$を非負に保つことを示せ。(3) $x_0=s$、$y_0=0$、$a>b$のとき、台形則の1歩目で$x_1<0$となる$h$の範囲を求めよ。
+\end{enshu}
+\begin{enshu}\label{enshu:03-C2}\Nan{C}［証明・計］（50分。道具：\cref{thm:03-stiff,thm:03-theta}）\quad
+\cref{sec:03-stiff}のPH1の例$y'=w$、$\varepsilon w'=-(w+y)$を考える（無次元の量。$0<\varepsilon<1/4$）。(1) 固有値を求め、陽的オイラー法で数値解がすべて有界となる刻みの上限$h_{\mathrm b}$が、$\varepsilon\to0$で$2\varepsilon$に近いこと（$h_{\mathrm b}/(2\varepsilon)\to1$）を示せ。(2) 陰的オイラー法は、どの$h>0$でも数値解が$0$に収束することを示せ。(3) $h$と$(y_n,w_n)$を固定して$\varepsilon\to0$としたときの1歩の極限を、陰的オイラー法と台形則で求めよ。$s_n=w_n+y_n$はそれぞれどうなるか。
+\end{enshu}
+\begin{enshu}\label{enshu:03-C3}\Nan{C}［証明］（50分。道具：内積と\cref{eq:03-bdf2}）\quad
+$f$が連続で、片側リプシッツ定数$\nu\le0$をもつとする。2段のBDFの2つの数値解$u_n,v_n$（各段の解はあるとする）の差を$\Delta_n=u_n-v_n$とする。(1) 任意のベクトル$a,b,c$について
+\[
+\bigl\langle\tfrac32a-2b+\tfrac12c,\ a\bigr\rangle=\tfrac14\bigl(\abs a^2+\abs{2a-b}^2\bigr)-\tfrac14\bigl(\abs b^2+\abs{2b-c}^2\bigr)+\tfrac14\abs{a-2b+c}^2
+\]
+を示せ。(2) $V_n=\abs{\Delta_n}^2+\abs{2\Delta_n-\Delta_{n-1}}^2$は$n\ge1$で増えないことを示せ。(3) すべての$n\ge1$で$\abs{\Delta_n}^2\le V_1$を示せ。(4) $y'=\lambda y$（$\mathrm{Re}\,\lambda\le0$）の複素数の解を$\R^2$の解とみて、(3)から数値解が有界であることを導け。
+\end{enshu}
+\begin{enshu}\label{enshu:03-D1}\Nan{D}［計算機］（数時間。道具：\cref{prop:03-diff}、\texttt{verify/sim\_ch03.py}）\quad
+台形則の振動を、最初の$k$歩だけ陰的オイラー法を使ってから台形則に移る方法で抑えたい。\cref{fig:03-diff}の問題（$D=1$、$m=99$、段差のある初期値）で、$k$をどう選ぶとよいか調べよ。
+\end{enshu}
+
+\medskip\noindent\textbf{次の章へ}\quad \cref{ch:04}（幾何学的数値積分）では、長い時間の計算で、エネルギーのような量や相空間の構造を保つ解法を扱う。この章の陰的解法のうち、台形則や陰的中点法はそこでも現れる。

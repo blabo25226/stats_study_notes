@@ -1,0 +1,791 @@
+\setcounter{chapter}{7}
+\chapter[Joint Model II：推定・動的予測・潜在確率過程版]{Joint Model II：\\推定・動的予測・潜在確率過程版}\label{ch:08}
+
+1人の患者の検査値が届くたびに、「この先の生存の見通し」は書き換わる。\cref{fig:08-intro}は説明用の人工データである。左は1人分の測定値、右は時刻$t=0.5,2,3$年までの測定を使って計算した、$u$年まで生きている条件付き確率$\pi(u\mid t)$の曲線である。検査値が上がっていく記録まで使うと、遠い先の生存確率は下がる（図の右端$u=6$年では、$t$が遅い曲線ほど低い）。手前の$u$では、条件づける時刻$t$が遅い曲線ほど$1$に近い（$u=t$で$1$から始まるため）。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.94\linewidth]{第1版/figs/ch08_intro.pdf}
+\caption{人工のデータ（1人分）の動的予測。母数は\cref{sec:08-sim}の正しい設定の値を使った。点線は右の各曲線を計算した時刻で、その時刻までの測定だけを使う。}\label{fig:08-intro}
+\end{figure}
+
+\cref{ch:07}では、検査値の軌跡と生存時間を1つの尤度（\cref{thm:07-lik}）に書いた。残っている問いは3つある。(1) その尤度を実際にどう最大化するのか。(2) 今日の検査値が出た患者について、「この先2年を生きる確率」をどう出し、次の値が出たらどう書き換えるのか。(3) 人の検査値は、まっすぐな線のまわりを独立な誤差で揺れるのではなく、ゆっくりうねる。このうねりをどう模型に入れるか。本章はこの順に答える。
+
+\begin{goalbox}\small
+\begin{itemize}[itemsep=0.3pt,topsep=1pt]
+\item 変量効果を欠測データとみなす EMアルゴリズムを導き、閉じた式になる更新と、ならない更新を分けられる。
+\item 適応型ガウス・エルミート求積の変数変換を導き、節点1個がラプラス近似になることと、固定した節点が山を外す理由を説明できる。
+\item 基準ハザードを指定しないときの更新式を導き、標準誤差が小さく出うる理由を曲率の不等式で説明できる。
+\item 動的予測の式と更新式を導き、ランドマーク解析が推定する量との違いを式で区別できる。
+\item 定常なOU（オルンシュタイン・ウーレンベック）過程を加えた軌跡を状態空間の形に書き、カルマンフィルタで尤度を計算できる。ハザードがその過程に依ると閉じない理由を言える。
+\end{itemize}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad \cref{ch:06}（ランドマーク解析）、\cref{ch:07}（定義と尤度）。正規分布の条件付けと線形混合モデルは MS1-A 第3章。OU過程は PR4 の命題3.12、フィルタは PR9 の第7章（番号は使う所で示す）。第13章は予定である。時間依存の AUC とブライアースコアは第13章（予定）で扱う。本章で使うのは、時点$t$で生存している人について「$\{T\ge u\}$の指示と予測値の差の2乗の平均」（打ち切り（censoring）がないときのブライアースコア）だけである。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\footnotesize
+\renewcommand{\arraystretch}{1.0}
+\captionof{table}{この章で足す記号（ほかは\cref{tab:07-symbols}と同じ）}\label{tab:08-symbols}
+\begin{tabular}{L{38mm}L{118mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$\theta^{\mathrm{old}},\theta^{\mathrm{new}}$、$Q(\theta\mid\theta^{\mathrm{old}})$ & EMの現在の母数と次の母数、完全データ対数尤度の事後期待値（引数のない$Q$は求積の点数で別物） \\
+$\E_i$、$p_i(b)$ & 現在の母数のもとでの事後期待値と事後密度$p(b\mid\tilde T_i,\delta_i,y_i;\theta^{\mathrm{old}})$ \\
+$\hat b_i$、$G_i$ & 事後の最頻値と、そこでの$-\log$事後密度のヘッセ行列 \\
+$u_k,w_k$ & ガウス・エルミート求積の節点と重み（\cref{ch:07}と同じ。共変量$w_i$、予測の時刻$u$とは別） \\
+$\xi_1<\dots<\xi_K$、$\Delta_k$ & 異なるイベント時刻と、そこでの累積基準ハザードの跳び \\
+$\mathcal Y_i(t)$、$\pi_i(u\mid t)$ & 時刻$t$までの測定の全体、動的予測$\Prob(T_i\ge u\mid T_i>t,\mathcal Y_i(t))$（$u>t$） \\
+$U_i(t)$ & 潜在確率過程（定常な OU 過程） \\
+$\omega$、$\tau$、$v$ & OU の平均回帰の速さ、雑音の強さ、定常分散$v=\tau^2/(2\omega)$（SV4 第6章の$\theta$にあたる速さを$\omega$と書く。$\theta$は本章では母数の全体。PR9 第6章の$\omega$は観測の雑音で別物。$\tau$は\cref{ch:06}の追跡の上限とも別） \\
+$a_k$ & 測定の間隔$\Delta t_k=t_k-t_{k-1}$に対する$a_k=e^{-\omega\Delta t_k}$ \\
+$\mu_{k|j}$、$P_{k|j}$、$\Sigma_k$ & $j$番目までの測定を与えた$U_{t_k}$の平均と分散、予測誤差の分散 \\
+$p(t,u)$、$q(t,u)$ & \cref{eq:08-fk}以降。$u$はここでは$U_t$の値（予測の時刻ではない）、$q$は密度（変量効果の次元$q$とは別） \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\noindent\textbf{証明なしに使う結果}
+\begin{description}[leftmargin=3.2em,style=sameline,itemsep=0.3pt,topsep=1pt]\small
+\item[(U1)] \cref{def:07-jm}、\cref{thm:07-lik}（【証明の方針】の定理。仮定(H1)〜(H5)）、\cref{def:06-lm}。
+\item[(U2)] PR4 命題3.12（OU過程の解の表示）、PR9 命題7.11（線形確率微分方程式（SDE）の厳密な離散化）、PR9 定理7.7（カルマンフィルタ）。
+\item[(U3)] SV4 定理6.2・定理6.4（潜在拡散ハザードモデル）、PR9 命題6.12。
+\item[(U4)] 正規分布の条件付き分布、イェンセンの不等式、優収束定理と積分記号下の微分（PR1 第5章）。
+\end{description}
+
+% ============================================================
+\section{EMアルゴリズム}\label{sec:08-em}
+
+\cref{thm:07-lik}の対数尤度$\ell(\theta)=\sum_i\log\int p(y_i\mid b)\,\lambda_i(\tilde T_i\mid b)^{\delta_i}S_i(\tilde T_i\mid b)\,p(b)\,\dd b$は、積分の対数の和である。母数がすべて積分の中に入っているので、微分すると分母に積分が現れ、母数ごとに解ける形にならない。一方、もし$b_i$が見えていれば、尤度は普通の回帰と生存時間の積に分かれる。そこで$b_i$を欠測データとみなす。これが\emphx{EMアルゴリズム}\cite{dempster1977,wulfsohn1997,tsiatis2004}である。
+
+\subsection{完全データと事後分布}
+
+$b_i$も観測したとした\emphx{完全データ}の対数尤度は、\cref{thm:07-lik}の被積分関数の対数で、
+\begin{equation}\label{eq:08-complete}
+\begin{aligned}
+\ell_c(\theta)=\sum_{i=1}^n\Bigl[&-\frac{n_i}{2}\log(2\pi\sigma^2)-\frac{\norm{y_i-X_i\beta-Z_ib_i}^2}{2\sigma^2}
++\delta_i\bigl\{\log\lambda_0(\tilde T_i)+\gamma\transp w_i+\alpha m_i(\tilde T_i)\bigr\}\\
+&-\int_0^{\tilde T_i}\lambda_0(s)\,e^{\gamma\transp w_i+\alpha m_i(s)}\,\dd s
+-\frac q2\log 2\pi-\frac12\log\abs D-\frac12 b_i\transp D^{-1}b_i\Bigr]
+\end{aligned}
+\end{equation}
+である（$X_i,Z_i$は測定時刻の$x_i(t)\transp,z_i(t)\transp$を行に並べた行列、$m_i(s)=x_i(s)\transp\beta+z_i(s)\transp b_i$）。
+
+\begin{meidai}[事後分布の形]\label[meidai]{prop:08-post}\Shoumei\
+(H1) \cref{def:07-jm}のモデルと\cref{thm:07-lik}の仮定が成り立つ。(H2) $x_i(s),z_i(s)$は$s\in[0,\tilde T_i]$で有界、$\lambda_0$は可積分で、$\delta_i=1$なら$\lambda_0(\tilde T_i)>0$。(H3) $D$は正定値、$\sigma>0$。このとき、$b_i$の事後密度は
+\[
+p(b\mid\tilde T_i,\delta_i,y_i;\theta)\propto p(y_i\mid b)\,p(\tilde T_i,\delta_i\mid b)\,p(b),
+\qquad p(\tilde T_i,\delta_i\mid b)=\lambda_i(\tilde T_i\mid b)^{\delta_i}S_i(\tilde T_i\mid b)
+\]
+（打ち切りと測定時刻の因子は$b$を含まないので消える）で、その対数は$b$の狭義凹関数であり、
+\begin{equation}\label{eq:08-hess}
+-\nabla_b^2\log p(b\mid\cdots)=D^{-1}+\frac{Z_i\transp Z_i}{\sigma^2}+\alpha^2\int_0^{\tilde T_i}\lambda_i(s\mid b)\,z_i(s)z_i(s)\transp\,\dd s .
+\end{equation}
+第3項が$0$でなければ（$\alpha\ne0$で、正の測度の集合で$\lambda_0>0$かつ$z_i\ne0$なら）事後分布は正規分布ではない。
+\end{meidai}
+\begin{proof}
+1つ目の式は\cref{thm:07-lik}の分解とベイズの定理である。対数をとると、(H3)より$-\frac12 b\transp D^{-1}b-\norm{y_i-X_i\beta-Z_ib}^2/(2\sigma^2)$、(H2)より有限な1次式$\delta_i\alpha z_i(\tilde T_i)\transp b$、そして$-\int_0^{\tilde T_i}\lambda_i(s\mid b)\,\dd s$と定数の和になる。$\lambda_i(s\mid b)$は$e^{\alpha z_i(s)\transp b}$に比例し、(H2)の有界性で$b$の有界な範囲では微分が一様に抑えられるから、積分の中で2回微分して\cref{eq:08-hess}を得る。右辺は$D^{-1}$以上なので正定値である。正規分布なら$-\nabla^2\log$密度は$b$によらない定数である。第3項が$0$でなければ、$\lambda_0>0$の集合の正の測度の部分で$z_i(s)\transp h\ne0$となる向き$h$がある。$b=\rho h$に沿った$h\transp(\text{第3項})h=\alpha^2\int\lambda_i(s\mid0)\,e^{\rho\alpha z_i\transp h}(z_i\transp h)^2\dd s$は$\rho$の狭義凸関数なので、定数でない。
+\end{proof}
+\noindent\textbf{依存}：\cref{thm:07-lik}。\textbf{使われる場所}：\cref{thm:08-em,def:08-agh}。
+最小の例は$q=1$、$z=1$で、事後の$-\log$密度の2階微分は$D^{-1}+n_i/\sigma^2+\alpha^2\int_0^{\tilde T_i}\lambda_i(s\mid b)\,\dd s$となる。$\alpha=0$（仮定ではなく第3項を消す場合）なら$b$によらず、事後分布は正規分布である。
+
+\subsection{単調性}
+
+現在の母数$\theta^{\mathrm{old}}$のもとでの事後期待値を$\E_i$と書き、
+\[
+Q(\theta\mid\theta^{\mathrm{old}})=\sum_{i=1}^n\E_i\bigl[\log f_i(o_i,b_i;\theta)\bigr]
+\]
+（$o_i$は観測データ、$f_i$は完全データの密度）とおく。事後分布を計算する段を E ステップ、$Q$を大きくする$\theta$を選ぶ段を M ステップという。
+
+\begin{teiri}[EMの単調性]\label[teiri]{thm:08-em}\Shoumei\
+1人分について（和にしても同じ）、(H1) 完全データの密度$f(o,b;\theta)$が、$\theta$によらない基準測度$\dd b$について定まり、$f>0$の集合が$\theta^{\mathrm{old}}$と$\theta^{\mathrm{new}}$で同じ。(H2) 観測密度$g(o;\theta)=\int f(o,b;\theta)\,\dd b$が両方の母数で正で有限。(H3) E ステップの期待値は、$\theta^{\mathrm{old}}$のもとの\emphx{厳密な}事後密度$p(b)=f(o,b;\theta^{\mathrm{old}})/g(o;\theta^{\mathrm{old}})$についての期待値で、$Q(\theta^{\mathrm{old}}\mid\theta^{\mathrm{old}})$は有限。このとき
+\begin{equation}\label{eq:08-mono}
+\log g(o;\theta^{\mathrm{new}})-\log g(o;\theta^{\mathrm{old}})\ge Q(\theta^{\mathrm{new}}\mid\theta^{\mathrm{old}})-Q(\theta^{\mathrm{old}}\mid\theta^{\mathrm{old}}).
+\end{equation}
+したがって$Q$を下げない更新は、観測対数尤度を下げない。
+\end{teiri}
+\begin{proof}
+$R(b)=f(o,b;\theta^{\mathrm{new}})/f(o,b;\theta^{\mathrm{old}})$とおくと、(H1)より$p$の台の上で$R>0$で、(H1)(H2)より$\int R\,p\,\dd b=g(o;\theta^{\mathrm{new}})/g(o;\theta^{\mathrm{old}})$は有限である。$\log$は凹なので、イェンセンの不等式から$\int(\log R)\,p\,\dd b\le\log\int R\,p\,\dd b$（左辺は$-\infty$でもよい）。(H3)より左辺は$Q(\theta^{\mathrm{new}}\mid\theta^{\mathrm{old}})-Q(\theta^{\mathrm{old}}\mid\theta^{\mathrm{old}})$に等しい。
+\end{proof}
+\noindent\textbf{依存}：イェンセンの不等式。\textbf{使われる場所}：\cref{thm:08-mstep,sec:08-base}。
+最小の例：$b\in\{0,1\}$が確率$\theta\in(0,1)$で$1$をとり、$o$の密度が$f_b(o)$なら、E ステップは$p(1)=\theta f_1/\{\theta f_1+(1-\theta)f_0\}$、M ステップは$\theta^{\mathrm{new}}=p(1)$で、\cref{eq:08-mono}は2点に対する$\log$の凹性（イェンセンの不等式）そのものである。単調に増えることは、大域的な最大に着くことではない。極大点や鞍点で止まりうる。
+
+\begin{hanrei}[(H3)だけを外す：粗い求積の E ステップ]\label[hanrei]{cex:08-quad}
+ランダム切片モデルに区分定数の基準ハザードを置いた40人の人工データ（\texttt{check\_ch08.py}）で、最尤推定値$\hat\theta$を求め、そこから E ステップの積分だけを$2$点のガウス・エルミート求積に置き換えて1回更新する。(H1)(H2)は変わらない。観測対数尤度は$6.46$下がる。最大点から動けば下がるしかなく、近似した E ステップでは$\hat\theta$が不動点でないからである。節点を十分細かくすれば差は小さくなるが、\emphx{求積で近似した EM の単調性は厳密には保証されない}。節点が$D$と一緒に動く求積では、母数を変えると近似の式そのものが変わる。
+\end{hanrei}
+
+\subsection{EM はどこで止まるか、どれほど速いか}
+
+\begin{meidai}[内点の不動点は尤度方程式の解]\label[meidai]{prop:08-fixed}\Shoumei\
+(H1) 完全データの密度$f(o,b;\theta)$の台は$\theta$によらない。(H2) $\theta^\ast$は母数空間の内点で、その近くで$g(o;\theta)=\int f\,\dd b$と$Q(\theta\mid\theta^\ast)$は積分記号の下で微分でき、$g>0$。(H3) $\theta^\ast$は$Q(\cdot\mid\theta^\ast)$の最大点である。このとき$\nabla\log g(o;\theta^\ast)=0$。
+\end{meidai}
+\begin{proof}
+(H1)(H2)より、任意の$\theta$（$\theta^\ast$の近く）で
+\[
+\nabla\log g(o;\theta)=\frac{\int\nabla f\,\dd b}{g}=\int\bigl(\nabla\log f\bigr)\frac{f}{g}\,\dd b=\E_\theta\bigl[\nabla\log f(o,b;\theta)\bigm|o\bigr]
+\]
+（フィッシャーの恒等式。$f=0$の所は台の外で積分に寄与しない）。右辺を$\theta=\theta^\ast$で読むと$\nabla_\theta Q(\theta\mid\theta^\ast)\big|_{\theta=\theta^\ast}$で、(H2)(H3)より内点の最大点だから$0$である。
+\end{proof}
+\noindent\textbf{依存}：積分記号下の微分。\textbf{使われる場所}：下の例、\cref{sec:08-base}の情報量の式。
+\textbf{反例}（(H2)の「内点」だけを外す）：下の例の$s=1$、$S=2$（一般には$S-s<2$）で母数空間を$D\ge2$に制限すると、$D=2$は$Q$の最大点として不動点になるが、尤度の微分は$0$でない。境界の不動点は尤度方程式を満たすとは限らない。
+
+\begin{reidai}[分散成分の EM は$D$が小さいほど遅い]\label[reidai]{rei:08-emrate}
+$b_i\sim\Normal(0,D)$、$\bar y_i=b_i+\bar\varepsilon_i$、$\bar\varepsilon_i\sim\Normal(0,s)$（$s=\sigma^2/n_i$は既知で全員同じ）、$i=1,\dots,n$。生存の部分を除いた、最も簡単な場合である。$S=n^{-1}\sum\bar y_i^2$とおく（生存関数とは別）。
+
+正規分布の条件付けから、現在の$D$のもとで$k=D/(D+s)$として$\E_ib_i=k\bar y_i$、$\Var_i(b_i)=ks$。M ステップは\cref{thm:08-mstep}(c)の形で
+\begin{equation}\label{eq:08-emrate}
+D^{\mathrm{new}}=\frac1n\sum_i\E_ib_i^2=k^2S+ks=D+k^2\{S-(D+s)\}
+\end{equation}
+（$D-k^2(D+s)=Ds/(D+s)=ks$を使った）。$S>s$なら不動点は$\hat D=S-s$で、これは$\bar y_i\sim\Normal(0,D+s)$の最尤推定量に一致する。誤差$D-\hat D$は1回の反復で$(1-k^2)$倍になるので、$\hat D$の近くでの縮小率は$1-\{\hat D/(\hat D+s)\}^2$である。
+
+数値で：$s=1$、$S=2$（$\hat D=1$、縮小率$3/4$）を$D=3$から始めると、$D=3\to1.875\to1.503\to\cdots$と下がる。$s=9$、$S=10$（$\hat D=1$）なら縮小率は$0.99$で、誤差を$1/10$にするのに200回を超える反復が要る。$S\le s$なら不動点は$D\to0$の側にしかなく、$D$は\emphx{何回反復しても$0$にならないまま}ゆっくり下がり続ける。反復の変化が小さいことは、最大点に近いことを意味しない。収束の判定には、変化の大きさだけでなく勾配も見る。
+\end{reidai}
+
+\subsection{M ステップ}
+
+\begin{teiri}[閉じた式になる更新と、ならない更新]\label[teiri]{thm:08-mstep}\Shoumei\
+\cref{prop:08-post}の仮定のもとで、基準ハザードを区間$I_l=(s_{l-1},s_l]$ごとに定数$\lambda_l$とする。$d_l=\sum_i\delta_i\ind\{\tilde T_i\in I_l\}$（観測されたイベント数）、
+\[
+E_l(\beta,\gamma,\alpha)=\sum_{i=1}^n\int_{I_l\cap(0,\tilde T_i]}\E_i\bigl[e^{\gamma\transp w_i+\alpha m_i(s)}\bigr]\,\dd s
+\]
+（事後期待の曝露）とする。追加の仮定は、(H4) $E_l>0$、$N=\sum_in_i\ge1$で、下の(b)の右辺が正。次が成り立つ。
+\begin{enumerate}[label=(\alph*),leftmargin=*,itemsep=1pt]
+\item $\beta,\gamma,\alpha$を固定すると、$Q$を最大にする$\lambda_l$は$\lambda_l=d_l/E_l$（$d_l=0$なら境界の$\lambda_l=0$）。
+\item $\beta$を固定すると、$Q$を最大にする$\sigma^2$は$\sigma^2=N^{-1}\sum_i\E_i\norm{y_i-X_i\beta-Z_ib_i}^2$。ここで$\E_i\norm{\cdot}^2=\norm{y_i-X_i\beta-Z_i\E_ib_i}^2+\mathrm{tr}\{Z_i\transp Z_i\,\Var_i(b_i)\}$。
+\item $Q$を最大にする$D$は$D=n^{-1}\sum_i\E_i[b_ib_i\transp]$（右辺が正定値のとき）。
+\item $\lambda_0$を固定した$Q$の勾配は、$r_i(s)=\E_i[e^{\gamma\transp w_i+\alpha m_i(s)}]$として
+\begin{align*}
+\nabla_\beta Q&=\sum_i\Bigl[\frac{X_i\transp(y_i-X_i\beta-Z_i\E_ib_i)}{\sigma^2}+\alpha\Bigl\{\delta_ix_i(\tilde T_i)-\int_0^{\tilde T_i}\lambda_0(s)x_i(s)r_i(s)\,\dd s\Bigr\}\Bigr],\\
+\nabla_\gamma Q&=\sum_iw_i\Bigl\{\delta_i-\int_0^{\tilde T_i}\lambda_0(s)r_i(s)\,\dd s\Bigr\},\\
+\partial_\alpha Q&=\sum_i\Bigl[\delta_i\E_im_i(\tilde T_i)-\int_0^{\tilde T_i}\lambda_0(s)\,\E_i\bigl\{m_i(s)e^{\gamma\transp w_i+\alpha m_i(s)}\bigr\}\dd s\Bigr].
+\end{align*}
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+$\E_i$は$\theta^{\mathrm{old}}$で固定されている。(H2)の有界性と$\delta_i=1$でも事後分布の裾が正規分布より軽いこと（\cref{eq:08-hess}が$D^{-1}$以上）から、すべての$c$で$\E_ie^{c\norm{b_i}}<\infty$で、期待値・時間の積分・微分の順は優収束で入れ替えられる。
+(a) $Q$の$\lambda_l$を含む部分は$d_l\log\lambda_l-\lambda_lE_l$で、$d_l>0$なら狭義凹で$d_l/\lambda_l=E_l$が最大点、$d_l=0$なら$-\lambda_lE_l$は$\lambda_l=0$で最大である（(H4)）。
+(b) $\sigma^2$を含む部分は$-\frac N2\log\sigma^2-\frac{A}{2\sigma^2}$（$A$は右辺の和）で、$x=A/(N\sigma^2)$と置くと$\frac N2(\log x-x)$に定数を足したもの。$\log x-x$は$x=1$でただ1つの最大をもつ。$A>0$は(H4)である（$Z_i\ne0$の人がいれば、$\Var_i(b_i)$が正定値なので自動的に成り立つ）。恒等式は$y_i-X_i\beta-Z_ib_i$を平均と偏差に分ければよい。
+(c) $\Omega=D^{-1}$、$S=\sum_i\E_ib_ib_i\transp$とすると該当部分は$\frac n2\log\abs\Omega-\frac12\mathrm{tr}(\Omega S)$。$S^{1/2}\Omega S^{1/2}/n$の固有値を$\nu_j>0$とすると、これは定数$+\frac n2\sum_j(\log\nu_j-\nu_j)$で、すべて$\nu_j=1$、つまり$\Omega=nS^{-1}$で最大。
+(d) \cref{eq:08-complete}の期待値を項ごとに微分する。$\beta$は縦断の残差と、$m_i$を通じて生存の2項に現れる。
+\end{proof}
+\noindent\textbf{依存}：\cref{prop:08-post}。\textbf{使われる場所}：\cref{sec:08-base,sec:08-sim}、\cref{enshu:08-B1,enshu:08-A1}。
+最小の例：$b$がなく（$b\equiv0$と固定）$\alpha=0,\gamma=0$なら$E_l$は区間$l$の総観察時間で、(a)は指数分布の率の最尤推定「事象数÷人年」になる。反例として(H4)の$E_l>0$だけを外すと、誰も区間$l$に達しないので$d_l=0$、$Q$は$\lambda_l$によらず、$\lambda_l$は決まらない。
+
+基準ハザードを止めると、$\beta,\gamma,\alpha$は閉じた式にならない。指数の中にあるからである（定数項だけは、基準ハザードと同時に動かせば閉じる。\cref{enshu:08-B1}の解答）。そこで勾配とヘッセ行列を使ったニュートン法を\emphx{1回}だけ行う。ヘッセ行列は3つの和である。$(\beta,\beta)$区画の$-\sum_iX_i\transp X_i/\sigma^2$、全区画にわたる$-\sum_i\int_0^{\tilde T_i}\lambda_0\,\E_i\{e^{\eta_i}h_ih_i\transp\}\dd s$（$\eta_i=\gamma\transp w_i+\alpha m_i$、$h_i=(\alpha x_i\transp,w_i\transp,m_i)\transp$）、$(\beta,\alpha)$区画（と転置の区画）だけの$\sum_i\{\delta_ix_i(\tilde T_i)-\int_0^{\tilde T_i}\lambda_0\,\E_i(e^{\eta_i})x_i\dd s\}$である。最後の交差項のためにヘッセ行列が負定値でないことがある。ニュートンの向きが上り方向でなければ勾配の向きに替え、$Q$が下がる間は刻みを半分にする。1回の反復は、(i) $\lambda_l$（\cref{thm:08-mstep}(a)）、(ii) $\beta,\gamma,\alpha$のニュートン1回、(iii) 新しい$\beta$で$\sigma^2$、(iv) $D$の順に行えば、どの段も$Q$を下げない。よって\cref{thm:08-em}から、E ステップが厳密なら観測対数尤度は減らない。全部を閉じた式で解かず$Q$を増やすだけなので、この形を一般化EM（または条件付き最大化）という。固定した細かい格子の上の和を積分とみなせば、\cref{thm:08-em}の仮定がそのまま成り立つ。その実験では25回の反復で対数尤度が単調に$-205.0$から$-180.0$へ増えた（\texttt{check\_ch08.py}）。
+
+\begin{reidai}[EM の1回分を手で計算する]\label[reidai]{rei:08-emhand}
+2人の患者で、変量効果は$b\in\{-1,+1\}$（事前確率$1/2$ずつ）、ハザードは定数$\lambda r(b)$、$r(+1)=2$、$r(-1)=1/2$とする。$r$は既知で、推定するのは$\lambda$だけである。患者1は$\tilde T=1$でイベント、測定の尤度比$p(y_1\mid+1)/p(y_1\mid-1)=3$。患者2は$\tilde T=2$で打ち切り（非情報的）、尤度比は$1/3$。現在の値は$\lambda=1$とする。
+
+\textbf{E ステップ}：事後確率は、（測定の尤度）$\times$（生存の因子$r^\delta e^{-\lambda r\tilde T}$）に比例する。指数関数の付表から$e^{-2}=0.1353$、$e^{-1/2}=0.6065$、$e^{-4}=0.0183$、$e^{-1}=0.3679$。
+\begin{center}\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+ & $b=+1$の重み & $b=-1$の重み & $\Prob(b=+1\mid\text{データ})$ \\
+\midrule
+患者1 & $3\times2\times0.1353=0.8118$ & $1\times0.5\times0.6065=0.3033$ & $0.728$ \\
+患者2 & $1\times0.0183=0.0183$ & $3\times0.3679=1.1037$ & $0.016$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+患者1はイベントと高い測定値で$+1$側へ、患者2は「2年生きた」ことで$-1$側へ強く寄る。
+
+\textbf{M ステップ}：\cref{thm:08-mstep}(a)の形で、事後期待の曝露は
+\[
+E=1\times(2\times0.728+0.5\times0.272)+2\times(2\times0.016+0.5\times0.984)=1.592+1.048=2.640,
+\]
+イベントは1件なので$\lambda^{\mathrm{new}}=1/E=0.379$。
+
+\textbf{確認}：観測対数尤度は、$\lambda$に依らない定数を除いて$\log g(\lambda)=\sum_i\log\sum_bp(y_i\mid b)\{\lambda r(b)\}^{\delta_i}e^{-\lambda r(b)\tilde T_i}/2$で、$\lambda=1$から$0.379$へ移ると約$0.80$増える。$Q$の増加は$\log\lambda^{\mathrm{new}}+(1-\lambda^{\mathrm{new}})E\approx0.67$で、\cref{eq:08-mono}のとおり$\log g$の増加の方が大きい（対数の値は計算機で出した）。2回目は、$\lambda=0.379$で事後確率を計算し直すところから始める。\textbf{事後確率を固定したまま M ステップを繰り返しても意味がない}（同じ$0.379$が出るだけである）。
+\end{reidai}
+
+実際の計算では、E ステップで要る事後期待$\E_i[h(b_i)]$（$h$は$b$、$bb\transp$、$e^{\alpha z\transp b}$、$be^{\alpha z\transp b}$など）を、\cref{eq:08-agh}の節点$b_{i\mathbf k}$と重み$\nu_{i\mathbf k}\propto W_{\mathbf k}e^{\norm{u_{\mathbf k}}^2}f_i(b_{i\mathbf k})$（和が$1$になるように正規化）を使い、$\E_i[h]\approx\sum_{\mathbf k}\nu_{i\mathbf k}h(b_{i\mathbf k})$で出す。正規化定数がそのまま患者$i$の尤度の近似になるので、対数尤度も同じ計算で得られる。
+
+% ============================================================
+\section{適応型ガウス・エルミート求積}\label{sec:08-agh}
+
+E ステップの積分は、山が$b=0$の近くの広さ$\sqrt D$の領域にあるとは限らない。\cref{eq:08-hess}の$Z_i\transp Z_i/\sigma^2$は測定の数とともに大きくなるので、測定が多い人ほど事後分布は狭くなり、位置も$0$から離れる。
+
+\begin{teigi}[適応型ガウス・エルミート求積]\label[teigi]{def:08-agh}
+$f(b)=p(y\mid b)\,\lambda(\tilde T\mid b)^{\delta}S(\tilde T\mid b)\,p(b)$（$b\in\R^q$）の最頻値を$\hat b$、$G=-\nabla^2\log f(\hat b)$、$CC\transp=G^{-1}$とする。$b=\hat b+\sqrt2\,Cu$と置くと$\dd b=2^{q/2}\abs{\det C}\,\dd u$なので、
+\begin{equation}\label{eq:08-agh}
+\begin{aligned}
+\int f(b)\,\dd b&=2^{q/2}\abs{\det C}\int \bigl\{f(\hat b+\sqrt2Cu)\,e^{\norm u^2}\bigr\}e^{-\norm u^2}\dd u\\
+&\approx 2^{q/2}\abs{\det C}\sum_{\mathbf k}W_{\mathbf k}\,e^{\norm{u_{\mathbf k}}^2}f(\hat b+\sqrt2Cu_{\mathbf k}).
+\end{aligned}
+\end{equation}
+$u_{\mathbf k}$は1次元の節点を並べた点、$W_{\mathbf k}$は重みの積である（節点数は$Q^q$）。
+\end{teigi}
+\cref{prop:08-post}の仮定では$\log f$は狭義凹で、$\norm b\to\infty$で$-\infty$に向かうので、$\hat b$はただ1つ存在し、$G$は正定値である。当てはまらない例は、節点を$\sqrt2\,L u$（$LL\transp=D$）と置く非適応型で、中心も広がりも人に依らない。
+
+\noindent\textbf{最頻値の求め方。}\quad$\log f$が狭義凹なので、ニュートン法$b\leftarrow b+G(b)^{-1}\nabla\log f(b)$（下がるときは刻みを半分にする）で$\hat b$を求める。\cref{tab:08-agh}の$n_i=5$の人では、$\log f(b)=-b^2/2-5(1.5-b)^2/2-0.6e^{b}+$定数、$\nabla\log f=-b+5(1.5-b)-0.6e^{b}$、$G(b)=6+0.6e^{b}$である。$b=0$から始めると（計算機の値で）$0\to1.045\to0.983\to0.9828$と3回で止まり、$G=7.603$、$G^{-1/2}=0.363$を得る。事前の平均$0$、広がり$1$の正規分布を中心にして節点を置くのに比べ、中心が$1$へ移り、幅が約$1/3$になる。
+
+\begin{meidai}[節点1個はラプラス近似]\label[meidai]{prop:08-laplace}\Shoumei\
+(H1) $\log f$は$\hat b$で最大になる$C^2$級の関数で、$G$は正定値。このとき$Q=1$の適応型求積は
+\[
+(2\pi)^{q/2}\abs{G}^{-1/2}f(\hat b)
+\]
+で、$\log f$を$\hat b$で2次まで展開した正規型の関数の積分（\emphx{ラプラス近似}）に等しい。
+\end{meidai}
+\begin{proof}
+1点のガウス・エルミート求積は$H_1(u)=2u$の根$u=0$を節点とし、重みは$\int e^{-u^2}\dd u=\sqrt\pi$である。$q$次元では節点$0$、重み$\pi^{q/2}$だから、\cref{eq:08-agh}の右辺は$2^{q/2}\abs{\det C}\pi^{q/2}f(\hat b)=(2\pi)^{q/2}\abs G^{-1/2}f(\hat b)$。他方、(H1)より$\hat b$で勾配が$0$なので2次の展開は$\log f(\hat b)-\frac12(b-\hat b)\transp G(b-\hat b)$で、その指数の積分は正規分布の正規化定数から同じ値になる。
+\end{proof}
+\noindent\textbf{依存}：ガウス・エルミート求積。\textbf{使われる場所}：\cref{enshu:08-B2}。
+最小の例：$f$が正規型（$\alpha=0$の事後分布）なら近似は厳密である。正規型でなければ誤差が残る。仮定(H1)だけを外し、$\log f=-\abs b$（$\hat b=0$で微分できない）とすると$G$が定まらず式が作れない。
+
+固定した節点の失敗を数で見る。ランダム切片、$\sigma_b=\sigma=1$、$\lambda_0=0.2$、$\alpha=1$、$\tilde T=3$、$\delta=0$、測定$n_i$回の平均$\bar y=1.5$の人で、5点の求積の相対誤差は\cref{tab:08-agh}のようになる。
+
+\begin{center}\small
+\captionof{table}{5点求積の相対誤差（\texttt{check\_ch08.py}）。固定は$b=\sqrt2\,\sigma_bu_k$、適応は\cref{eq:08-agh}。}\label{tab:08-agh}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+$n_i$ & $1$ & $5$ & $20$ & $50$ \\
+\midrule
+事後の最頻値／広がり$G^{-1/2}$ & $0.33$／$0.59$ & $0.98$／$0.36$ & $1.32$／$0.21$ & $1.42$／$0.14$ \\
+固定した節点 & $-2.2\times10^{-2}$ & $-6.1\times10^{-2}$ & $1.6$ & $2.6$ \\
+適応型 & $1.0\times10^{-4}$ & $7.8\times10^{-6}$ & $1.0\times10^{-7}$ & $2.2\times10^{-9}$ \\
+ラプラス近似（1点） & $6.3\times10^{-3}$ & $2.2\times10^{-3}$ & $4.4\times10^{-4}$ & $1.0\times10^{-4}$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+固定した節点は間隔が変わらないのに、山の幅は$\sigma/\sqrt{n_i}$のように狭くなる。山が節点の間に落ちると、近似は何倍も違う値になる。適応型では測定が増えるほど事後分布が正規分布に近づき、誤差が小さくなる。ラプラス近似の誤差が$n_i$の$-1$乗の程度で減るという評価は漸近論の結果で、ここでは引用にとどめる\cite{tierney1986}（正則条件付きの主張。本書では原文の条件を確かめていない）。母数を更新するたびに$\hat b_i$と$G_i$を解き直すのは重いので、縦断の部分だけの事後分布（正規）に節点を合わせて固定する\emphx{疑似適応型}も使われる\cite{rizopoulos2012}。\cref{sec:08-sim}はこれを使う。
+
+\noindent\textbf{次元の壁。}\quad{}節点数は$Q^q$で、$Q=9$なら$q=1,2,3,5$に対して$9$、$81$、$729$、$59049$点になる。これを患者ごと、反復ごとに計算する。傾きや共変量の変量効果を増やすほど急に重くなるので、$q$が大きいときは、ラプラス近似、モンテカルロ積分（誤差は点の数$N$に対して$N^{-1/2}$の程度で、次元にあまり依らないが遅い）、マルコフ連鎖モンテカルロ法（MCMC）を使う。どの方法でも、点を増やして対数尤度と推定値が変わらないことを確かめて報告する。適応型求積は、事後分布が1つの山で正規分布に近いことに支えられている。\cref{prop:08-post}の凹性はこの節のモデルで成り立つ性質で、変量効果の分布を混合分布にするなどすると山が複数になりうる。
+
+% ============================================================
+\section{基準ハザードを指定しないとき}\label{sec:08-base}
+
+区分定数より柔らかいやり方は、$\Lambda_0$を各イベント時刻$\xi_k$で跳ぶ階段関数とし、跳びの大きさ$\Delta_k$をすべて母数にすることである（\cref{ch:07}で述べたとおり、密度の形のまま$\lambda_0$を自由にすると尤度に最大がない）。このとき尤度は、$\lambda_0(\tilde T_i)$を$\Delta\Lambda_0(\tilde T_i)$に、$\int_0^{\tilde T_i}$を$\sum_{\xi_k\le\tilde T_i}\Delta_k$に置き換えた\emphx{拡張した尤度}を使う。これは離散時間の条件付き確率$1-e^{-\Delta\Lambda_i}$（\cref{sec:07-lik}の補足）とは別の定義である。
+
+\noindent\textbf{なぜ密度の形のままではいけないか。}\quad{}観測データの尤度で、$\lambda_0(\tilde T_i)$は$b$に依らないので積分の外に出る。そこで$\lambda_0$に、異なるイベント時刻$\xi_1<\dots<\xi_K$のそれぞれで、半開区間$(\xi_k-M^{-2},\xi_k]$の上に高さ$M$を上乗せする（$M$は大きく、$M^{-2}<\min_k(\xi_k-\xi_{k-1})$、$\xi_0=0$）。上乗せした分の積分は全体で$KM^{-1}\to0$なので、生存の因子を含む$b$の積分は元の値に近づく。一方、$\delta_i=1$の人では$\log\lambda_0(\tilde T_i)\ge\log M$が限りなく大きくなる。尤度は上に有界でなく、最大点がない（イベントが1件でもあればよい）。滑らかさを課すか（区分定数、スプライン）、累積ハザードの跳びを母数にするかの、どちらかが要る。
+
+\begin{meidai}[ブレスロー型の更新]\label[meidai]{prop:08-breslow}\Shoumei\
+拡張した尤度の$Q$を考え、(H1) $\beta,\gamma,\alpha$を固定し、(H2) $\xi_k$でのイベント数を$d_k\ge1$（同時刻の事象があってよい）、リスク集合を$R_k=\{i:\tilde T_i\ge\xi_k\}$とする。このとき$Q$を最大にする跳びはただ1つで、
+\begin{equation}\label{eq:08-breslow}
+\hat\Delta_k=\frac{d_k}{\sum_{i\in R_k}\E_i\bigl[e^{\gamma\transp w_i+\alpha m_i(\xi_k)}\bigr]} .
+\end{equation}
+\end{meidai}
+\begin{proof}
+完全データ対数尤度の$\Delta$を含む部分は$\sum_k\{d_k\log\Delta_k-\Delta_k\sum_{i\in R_k}e^{\gamma\transp w_i+\alpha m_i(\xi_k)}\}$（$\sum_i\sum_{\xi_k\le\tilde T_i}$の順を入れ替えた）。$\E_i$をとると$k$ごとに分かれた$d_k\log\Delta_k-c_k\Delta_k$（$c_k$は分母）になる。(H2)より$d_k\ge1$で、$\xi_k$でイベントを起こした人が$R_k$にいるから$c_k>0$。狭義凹で、微分$=0$が$\Delta_k=d_k/c_k$を与える。
+\end{proof}
+\noindent\textbf{依存}：\cref{thm:08-mstep}の(a)と同じ計算。\textbf{使われる場所}：\cref{enshu:08-A1}、下の標準誤差。
+$\alpha=0$にすると$\E_i$が要らなくなり、コックスモデルのブレスロー推定量（SV1 第8章）になる。違いは、分母が\emphx{事後期待で重みづけた和}であること、そしてこの重みが反復ごとに変わることである。
+
+この形には、母数の数（$K$個の跳び）がイベント数とともに増えるという性質がある。ここで標準誤差の落とし穴がある。$\theta$を$(\beta,\gamma,\alpha,D,\sigma)$、$\Lambda$を跳びの全体とすると、$\theta$の情報量として正しいのは、$\Lambda$を$\theta$ごとに最大化し直した\emphx{プロファイル尤度}$p\ell(\theta)=\max_\Lambda\ell(\theta,\Lambda)$の曲率である。$\Lambda$を止めたままのヘッセ行列を使うと、曲率を大きく、標準誤差を小さく見積もる。
+
+\begin{meidai}[止めた曲率はプロファイルの曲率以上]\label[meidai]{prop:08-curv}\Shoumei\
+(H1) $\ell(\theta,\eta)$は$C^2$級で、$(\hat\theta,\hat\eta)$は内点の最大点、そこでの$J=-\nabla^2\ell$は正定値。$J$を$\theta,\eta$の区画$J_{\theta\theta},J_{\theta\eta},J_{\eta\eta}$に分ける。このとき$\hat\theta$の近くで$\hat\eta(\theta)=\arg\max_\eta\ell(\theta,\eta)$が$C^1$級に定まり、
+\[
+-\nabla^2 p\ell(\hat\theta)=J_{\theta\theta}-J_{\theta\eta}J_{\eta\eta}^{-1}J_{\eta\theta}\preceq J_{\theta\theta},
+\qquad\bigl(J^{-1}\bigr)_{\theta\theta}=\{-\nabla^2p\ell(\hat\theta)\}^{-1}\succeq J_{\theta\theta}^{-1}.
+\]
+等号になるのは$J_{\theta\eta}=0$のときに限る。
+\end{meidai}
+\begin{proof}
+$\partial_\eta\ell(\theta,\eta)=0$を$(\hat\theta,\hat\eta)$の近くで解く。$\partial_{\eta\eta}\ell=-J_{\eta\eta}$は正則なので、陰関数定理で$C^1$級の$\hat\eta(\theta)$があり、$\partial_\theta\hat\eta=-J_{\eta\eta}^{-1}J_{\eta\theta}$。$J_{\eta\eta}$は正定値だから$\hat\eta(\theta)$は極大点である。$\nabla p\ell(\theta)=\partial_\theta\ell(\theta,\hat\eta(\theta))$をもう一度微分すると$-\nabla^2p\ell=J_{\theta\theta}+J_{\theta\eta}\,\partial_\theta\hat\eta$で1つ目の等式を得る。引く項$J_{\theta\eta}J_{\eta\eta}^{-1}J_{\eta\theta}$は$\succeq0$で、$J_{\eta\eta}^{-1}$が正定値なので$0$になるのは$J_{\eta\theta}=0$のときだけである。逆行列の$\theta$区画がシューア補行列の逆であることは区分行列の逆の公式、不等号は正定値行列の逆が順序を逆にすることによる。
+\end{proof}
+\noindent\textbf{依存}：陰関数定理。\textbf{使われる場所}：\cref{enshu:08-C1}。
+\textbf{例}：$y_i=a+cx_i+\varepsilon_i$（$\varepsilon_i\iid\Normal(0,1)$）、$x=(1,2,3)$では$J=\begin{pmatrix}3&6\\6&14\end{pmatrix}$で、切片$a$の曲率は傾きを止めれば$3$、プロファイルでは$3-36/14=3/7$、分散は$1/3$と$7/3$である。\textbf{反例}（$J_{\theta\eta}\ne0$だけを外す）：正規分布の平均と分散では最尤点で交差項が$0$になり、止めても同じ曲率になる。「止めると小さく見積もる」は、交差項が$0$でないときの話である。
+
+\begin{reidai}[コックスモデルで見る過小評価の大きさ]\label[reidai]{rei:08-frozen}
+$b$のない場合、$\lambda_i(t)=\lambda_0(t)e^{\alpha x_i}$の拡張した尤度で跳びを最大化し直すと、プロファイル対数尤度は定数を除いて部分対数尤度になる（同時刻の事象はないとする）。時刻$\xi_k$のリスク集合の重み$\propto e^{\alpha x_i}$についての平均を$\E_k$と書くと、$\alpha$の曲率は
+\[
+\text{プロファイル}：\sum_k\bigl\{\E_k[x^2]-(\E_kx)^2\bigr\},\qquad
+\text{跳びを}\hat\Delta_k\text{に止める}：\sum_i x_i^2e^{\alpha x_i}\sum_{\xi_k\le\tilde T_i}\hat\Delta_k=\sum_k\E_k[x^2]
+\]
+（右は和の順を入れ替え、$\hat\Delta_k=1/\sum_{R_k}e^{\alpha x_i}$を使った）。差は$\sum_k(\E_kx)^2\ge0$で、\cref{prop:08-curv}の引く項にあたる。3人の観測時刻$1,2,3$がすべてイベントで$x=(1,0,1)$、$\alpha=0$で評価すると、$\E_kx=2/3,1/2,1$、$\E_k[x^2]$も同じ値なので、止めた曲率は$13/6$、プロファイルは$2/9+1/4+0=17/36$である。分散は$6/13$と$36/17$で、\emphx{約$4.6$分の1}に見積もる。共変量を中心化すれば差は小さくなることがあるが、$0$になる保証はない（$\E_kx$は時刻で動く）。
+\end{reidai}
+
+同時モデルでは、跳び$\Delta_k$と$\beta,\alpha$は\cref{eq:08-breslow}を通じて結びついているので、一般に$J_{\theta\eta}\ne0$である。そのうえ、EM の M ステップで使う$Q$のヘッセ行列（の符号を変えたもの）は、$b_i$を知っている場合の情報量の事後期待値$\E[-\nabla^2\log f\mid o]$で、観測データの情報量以上になる。微分と積分を交換できる滑らかなモデルでは、$\log g=\log\int f\,\dd b$を2回微分すると
+\[
+-\nabla^2\log g=\E\bigl[-\nabla^2\log f\bigm| o\bigr]-\Var\bigl(\nabla\log f\bigm| o\bigr)\preceq\E\bigl[-\nabla^2\log f\bigm| o\bigr]
+\]
+となるからである（1回の微分は$\nabla\log g=\E[\nabla\log f\mid o]$で、もう1回微分すると事後密度の微分$\nabla\log p=\nabla\log f-\nabla\log g$が共分散を生む）。つまり、$\lambda_0$を固定した$Q$のヘッセ行列は二重に楽観的である。同時モデルでの過小評価の大きさは\emphx{引用と数値の報告による}\cite{rizopoulos2012}（本章の実験では調べていない）。対処は次のとおりである。
+
+\begin{center}\small
+\begin{tabular}{@{}L{44mm}L{108mm}@{}}
+\toprule
+対処 & 内容と注意 \\
+\midrule
+ブートストラップ & 患者を単位に再標本し、当てはめ直す。計算が重い。収束しない反復を数えて報告する \\
+プロファイル尤度の数値微分 & $\theta$を少しずらすごとに$\Lambda$を最大化し直し、$p\ell$の差分で曲率を出す \\
+有限次元にする & 区分定数やスプラインの基準ハザードにして、全母数の観測情報行列を逆行列にする。区切りの選び方が結果に依る \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+セミパラメトリック最尤推定量が一致性と漸近正規性をもつことは、ゼンとカイが示している\cite{zengcai2005}（\Inyou。\cref{ch:07}と同じく書誌を確かめた段階で、原文の条件は確かめていない）。
+
+% ============================================================
+\section{動的予測}\label{sec:08-dyn}
+
+推定が終わると、新しい患者に戻れる。時刻$t$に生きていて、それまでの測定$\mathcal Y(t)$がある患者について、$u>t$まで生きる確率を聞く。使うのは\emphx{条件付き}の確率で、$t$までの生存と測定の両方を条件にする。
+
+\begin{teigi}[動的予測]\label[teigi]{def:08-dyn}
+$\pi(u\mid t)=\Prob(T\ge u\mid T>t,\mathcal Y(t))$（$u>t$）を\emphx{動的予測}という\cite{rizopoulos2011}。$\mathcal Y(t)$は$t_j\le t$の測定時刻と値である。測定が1回も無くてもよい。
+\end{teigi}
+当てはまる例は$t=0$で初診の値を使う予測である。紛らわしいが違うものに、$t$より後の測定の値や将来の経路を固定して読む確率がある。内的共変量では将来の経路を条件にできない（SV1 反例9.13）。
+
+\begin{teiri}[動的予測の表示と逐次の更新]\label[teiri]{thm:08-dyn}\Shoumei\
+次を仮定する。(H1) 新しい患者は\cref{def:07-jm}のモデルに従い、母数$\theta$は既知。(H2) 測定時刻は前もって決まっていて、測定誤差は$(b,T)$と独立。(H3) 打ち切りの仕組みは観測された過去だけを使う。すなわち各$t$で、$T>t$と$\mathcal Y(t)$を与えると事象$\{C>t\}$は$(b,T)$と条件付き独立（$C>t$を加えて条件にしても$(b,T)$の分布は変わらない）。(H4) $\Lambda_i(s\mid b)<\infty$で、$\Lambda_0$は連続。このとき
+\begin{equation}\label{eq:08-dyn}
+\pi(u\mid t)=\int_{\R^q}\frac{S(u\mid b)}{S(t\mid b)}\,p\bigl(b\mid T>t,\mathcal Y(t)\bigr)\,\dd b,
+\qquad p\bigl(b\mid T>t,\mathcal Y(t)\bigr)\propto p(\mathcal Y(t)\mid b)\,S(t\mid b)\,p(b).
+\end{equation}
+さらに、$t'>t$で新しい測定$y$が加わり、その間に測定がなければ
+\begin{equation}\label{eq:08-update}
+p\bigl(b\mid T>t',\mathcal Y(t')\bigr)\propto p(y\mid b)\,\frac{S(t'\mid b)}{S(t\mid b)}\,p\bigl(b\mid T>t,\mathcal Y(t)\bigr).
+\end{equation}
+\end{teiri}
+\begin{proof}
+(H2)より、$b$を与えて$T$と$\mathcal Y(t)$は独立である（固定した時刻の値は$m(t_j)+\varepsilon_j$）。したがって$\mathcal Y(t),\ind\{T>t\}$の$b$のもとの同時密度は$p(\mathcal Y(t)\mid b)\,S(t\mid b)$で、ベイズの定理から2つ目の式を得る（(H4)より$S(t\mid b)>0$、分母は正）。実際の患者は$t$で打ち切られていないことも分かっているが、(H3)より条件に$C>t$を加えても$(b,T)$の分布は変わらないので、以下では書かない。次に塔の性質と独立性から
+\[
+\pi(u\mid t)=\E\bigl[\Prob(T\ge u\mid T>t,b,\mathcal Y(t))\bigm|T>t,\mathcal Y(t)\bigr],
+\quad\Prob(T\ge u\mid T>t,b,\mathcal Y(t))=\frac{\Prob(T\ge u\mid b)}{S(t\mid b)}
+\]
+で、(H4)の連続性から$\Prob(T\ge u\mid b)=S(u\mid b)$。これが\cref{eq:08-dyn}である。
+\cref{eq:08-update}は、$p(\mathcal Y(t')\mid b)=p(\mathcal Y(t)\mid b)\,p(y\mid b)$（(H2)）と$S(t'\mid b)=S(t\mid b)\cdot S(t'\mid b)/S(t\mid b)$を$\mathcal Y(t')$版の事後密度に代入すればよい。正規化定数は$y$の観測と$(t,t']$を生き延びることの確率である。
+\end{proof}
+\noindent\textbf{依存}：\cref{def:07-jm}。\textbf{使われる場所}：\cref{thm:08-monotone,prop:08-lm}、\cref{enshu:08-B3}。
+来院時刻が過去の測定値で決まる場合も、\cref{thm:07-lik}の(H2)(H3)のもとでは来院の因子が$b$を含まないので同じ式になる（その場合の導出は\cref{thm:07-lik}と同じく【方針】の段に依る）。$\Lambda_0$が跳ぶ場合は、分子が左極限$S(u-\mid b)$になる。\textbf{反例}（(H2)の独立性だけを外す）：測定誤差$\varepsilon$が$T$に直接効くなら（\cref{cex:07-ts-num}）、$\mathcal Y(t)$と$T$は$b$を与えても独立でなく、\cref{eq:08-dyn}の分子・分母が正しくない。
+
+\cref{eq:08-update}は、前の事後分布に\emphx{2つの因子を順に掛ける}操作である（\cref{fig:08-update}）。第1は「その間を生き延びた」という情報、第2は測定である。生き延びたという情報は、測定がなくても分布を動かす。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[>=Stealth,every node/.style={font=\footnotesize},
+ bx/.style={draw=bkblue,rounded corners=2pt,fill=bkblue!5,align=center,inner sep=4pt}]
+\node[bx] (a) {$p(b\mid T>t,\mathcal Y(t))$\\時刻$t$の事後分布};
+\node[bx,right=14mm of a] (c) {$\times\ \dfrac{S(t'\mid b)}{S(t\mid b)}$\\$(t,t']$を生き延びた};
+\node[bx,right=14mm of c] (d) {$\times\ p(y\mid b)$\\新しい測定$y$};
+\node[bx,below=7mm of c] (e) {正規化して$p(b\mid T>t',\mathcal Y(t'))$を得る\\これを次の出発点にする};
+\draw[->,thick] (a)--(c); \draw[->,thick] (c)--(d); \draw[->,thick] (d) |- (e); \draw[->,thick,dashed] (e) -| (a);
+\end{tikzpicture}
+\caption{事後分布の逐次更新（\cref{eq:08-update}）。過去の測定を読み直さなくてよい。}\label{fig:08-update}
+\end{figure}
+
+\begin{reidai}[閉じた式になる動的予測]\label[reidai]{rei:08-gamma}
+同じ構造を手で追える例を作る（\cref{def:07-jm}の正規の模型ではない）。$Z\sim$ガンマ分布（形状$k$、率$k$、平均$1$）、$Z$を与えて$T$のハザードは$Z\lambda_0(t)$、時刻$0$の測定$Y$は平均$cZ$のポアソン分布で、$Y$と$T$は$Z$を与えて独立、打ち切りは非情報的とする。事後密度は
+\[
+p(z\mid T>t,Y=y)\propto z^{k-1}e^{-kz}\cdot z^ye^{-cz}\cdot e^{-z\Lambda_0(t)}
+\]
+で、形状$k+y$、率$r_t=k+c+\Lambda_0(t)$のガンマ分布である。\cref{eq:08-dyn}の形の式に代入し、ガンマ分布の積率母関数を使うと
+\[
+\pi(u\mid t)=\E\bigl[e^{-Z\{\Lambda_0(u)-\Lambda_0(t)\}}\bigm|T>t,y\bigr]=\Bigl(\frac{r_t}{r_t+\Lambda_0(u)-\Lambda_0(t)}\Bigr)^{k+y}.
+\]
+$k=2$、$c=1$、$\lambda_0=0.1$、$t=2$、$u=4$では$r_t=3.2$で、$\pi=(16/17)^{2+y}$。$y=0,2,4$に対して$0.886$、$0.785$、$0.695$となる。測定がない場合（$c=0,y=0$）は$(11/12)^2=0.840$である。読み取れることは3つ。(1) 大きい$y$は危険の高い$Z$を支持し予測を下げる。(2) $t$まで生きた事実は$r_t$を大きくし、$Z$の事後分布を小さい側へ寄せる。(3) $y=0$という測定は、何も測らない場合より予測を上げる。「異常がない」という記録も情報である。
+\end{reidai}
+
+\subsection{測定値について単調であること}
+
+ランダム切片・現在値型に限ると、1次元の積分になる。軌跡を$m(s)=x_0(s)\transp\beta+b$（$b\sim\Normal(0,\sigma_b^2)$）、ハザードを$\lambda_0(s)e^{\gamma\transp w+\alpha m(s)}$とすると、$S(t\mid b)=\exp\{-e^{\alpha b}A(t)\}$、$A(t)=\int_0^t\lambda_0(s)e^{\gamma\transp w+\alpha x_0(s)\transp\beta}\dd s$と書ける。$n$回の測定の残差$r_j=y_j-x_0(t_j)\transp\beta$に対し、
+\begin{equation}\label{eq:08-mu}
+v_n=\Bigl(\frac n{\sigma^2}+\frac1{\sigma_b^2}\Bigr)^{-1},\qquad\mu_n=\frac{v_n}{\sigma^2}\sum_{j=1}^nr_j,
+\qquad
+\pi(u\mid t)=\frac{\int\varphi_{\mu_n,v_n}(b)\,e^{-e^{\alpha b}A(u)}\,\dd b}{\int\varphi_{\mu_n,v_n}(b)\,e^{-e^{\alpha b}A(t)}\,\dd b}
+\end{equation}
+（$\varphi_{\mu,v}$は正規密度）。測定値は$\mu_n$（と$n$）を通じてしか効かない。
+
+\begin{teiri}[動的予測の単調性]\label[teiri]{thm:08-monotone}\Shoumei\
+\cref{thm:08-dyn}の仮定に加え、(H5) 変量効果がランダム切片だけ（$q=1$、$z=1$）の現在値型、(H6) $A(u)>A(t)>0$、$n\ge1$。このとき$\pi(u\mid t)$は、測定時刻と$n$を固定して、各$y_j$について、$\alpha>0$なら狭義単調減少、$\alpha<0$なら狭義単調増加で、$\alpha=0$なら測定値に依らず$e^{-\{A(u)-A(t)\}}$である。
+\end{teiri}
+\begin{proof}
+$\alpha=0$なら$S(u\mid b)/S(t\mid b)=e^{-(A(u)-A(t))}$は$b$に依らず、\cref{eq:08-dyn}の積分の外に出る。$\alpha\ne0$とする。\cref{eq:08-mu}より$p(b\mid T>t,\mathcal Y(t))\propto\varphi_{\mu_n,v_n}(b)e^{-e^{\alpha b}A(t)}$で、$\mu_n$は各$y_j$について狭義増加だから、$\mu=\mu_n$についての単調性を示せばよい。事後分布のもとの期待値を$\E_\mu$、$g(b)=e^{-e^{\alpha b}\{A(u)-A(t)\}}\in(0,1)$とすると$\pi=\E_\mu g(b)$。$\mu$に依るのは因子$e^{\mu b/v_n}$（と定数）だけで、被積分関数は正規型で優収束が使えるから、微分して
+\[
+\frac{\dd}{\dd\mu}\E_\mu g(b)=\frac{\Cov_\mu(g(b),b)}{v_n}.
+\]
+$b'$を$b$の独立な写しとすると$\Cov_\mu(g(b),b)=\frac12\E_\mu[\{g(b)-g(b')\}(b-b')]$。(H6)より$g$は$\alpha>0$で狭義減少なので、$b\ne b'$なら中身は負、$\Prob(b\ne b')=1$だから共分散は負である。$\alpha<0$は$g$が狭義増加になる。
+\end{proof}
+\noindent\textbf{依存}：\cref{thm:08-dyn}。\textbf{使われる場所}：\cref{enshu:08-C2}。
+
+数値例：$\sigma_b=1$、$\sigma=0.8$、$x_0(s)\transp\beta=0.3s$、$\lambda_0=0.1$、$\alpha=0.6$、測定時刻$0,1,2$。$y=(-0.8,-0.1,0.5),(0.2,0.9,1.5),(1.2,1.9,2.5)$に対して$\pi(4\mid2)=0.755,\ 0.634,\ 0.482$。$\alpha=0$にすると付表から$e^{-0.2}=0.8187$で、測定値に依らない。同じ中央の人で$\pi(5\mid2)=0.475$、時刻$3$まで生きて新しい測定がなければ$\pi(5\mid3)=0.585$、時刻$3$に$y=2.6$を測れば$0.534$になる（\texttt{check\_ch08.py}）。生き延びた期間は未来の予測を上げる向きに働く（期間も縮む）が、高い測定値はそれを打ち消す。
+
+\begin{hanrei}[(H5)のランダム切片だけを外す]\label[hanrei]{cex:08-slope}
+(H1)〜(H4)と(H6)を保ったまま傾きの変量効果を加える。$m(s)=b_0+b_1s$、$(b_0,b_1)\sim\Normal(0,\mathrm{diag}(1,0.5))$、$\sigma=0.5$、$\lambda_0=0.1$、$\alpha=1>0$、$y(0)=y_0$、$y(1)=1$、$t=1$、$u=6$とする。$\pi(6\mid1)$は$y_0=-1,0,1$で$0.063,\ 0.154,\ 0.288$と\emphx{増える}。初めの値が低いのに次が$1$なら傾きが急だと推定され、先の危険が高くなるからである。時刻$0$の値が高いほど危険が高い、とは言えない（\texttt{check\_ch08.py}で数値積分）。
+\end{hanrei}
+
+\begin{reidai}[事後平均を代入してはいけない]\label[reidai]{rei:08-plugin}
+\cref{eq:08-mu}で$\mu_n=0$、$v_n=1$、$e^{\alpha}=2$（$\alpha=\log2$）、$A(t)=0.5$、$A(u)=1$とする。2点のガウス・エルミート求積は$b=\mu_n\pm\sqrt{v_n}=\pm1$に重み$1/2$ずつを置くので、$e^{\alpha b}$は$2$と$1/2$である。指数関数の付表から
+\[
+\pi(u\mid t)\approx\frac{e^{-2}+e^{-1/2}}{e^{-1}+e^{-1/4}}=\frac{0.1353+0.6065}{0.3679+0.7788}=\frac{0.7418}{1.1467}=0.647 .
+\]
+分母の内訳から、$t$まで生きたことを知ると$b=-1$側の確率は$0.7788/1.1467=0.68$に上がる。一方、測定だけから出した事後平均$b=0$を代入すると$e^{-\{A(u)-A(t)\}}=e^{-1/2}=0.607$になる。代入した値は、$b$のばらつきと、生き延びた事実による選び出しの両方を落としている。この例では予測を低く出したが、代入が常に低く出るとは限らない。求積の点数を増やせば$0.647$の値も少し変わるので、実際の計算では節点を増やして確かめる。
+\end{reidai}
+
+\subsection{母数の不確かさと、ベイズ推定}
+
+\begin{pointbox}[モンテカルロ計算の手順（方針）]
+(1) 母数を漸近分布$\Normal(\hat\theta,\hat V)$から$\theta^{(l)}$として引く（ベイズなら事後分布から引く）。(2) $\theta^{(l)}$のもとで$b^{(l)}$を$p(b\mid T>t,\mathcal Y(t))$から引く。(3) 比$S(u\mid b^{(l)};\theta^{(l)})/S(t\mid b^{(l)};\theta^{(l)})$を計算する。(4) 繰り返して、平均・中央値・分位点を出す。
+\end{pointbox}
+平均は$\theta$の不確かさを均した$\pi(u\mid t)$の近似である。分位点の区間は何の区間かに注意する。(3)の値は「この患者の$b$が分かったときの条件付き生存確率」で、その分位点は$b$の事後のばらつきと$\theta$の不確かさを合わせた\emphx{信用区間に近いもの}である。頻度論の被覆確率は保証されない。$\pi(u\mid t)$自体の不確かさ（母数だけ）が欲しいときは、(1)で引いた$\theta^{(l)}$ごとに$\pi(u\mid t;\theta^{(l)})$を計算してその分位点をとる。2つの区間は違うので、どちらを出したかを書く。
+
+手順(2)は、たとえば独立提案のメトロポリス・ヘイスティングス法で行う。提案密度を$h$、事後密度に比例する関数を$f$として、候補$b'$を確率$\min\{1,f(b')h(b)/(f(b)h(b'))\}$で採る。$h$に$\Normal(\hat b,G^{-1})$をそのまま使うと危ない。すべての$s\in[0,\tilde T_i]$で$\alpha z(s)\transp d\le0$となる向き$d$（$z=1$の1次元なら$\alpha b\to-\infty$の向き）に$b=\rho d$と進むと、生存の因子は下から抑えられ、$f$の裾は分散が$(D^{-1}+Z\transp Z/\sigma^2)^{-1}$の正規分布の程度になる。$d\transp\{\alpha^2\int_0^{\tilde T_i}\lambda_i(s\mid\hat b)zz\transp\dd s\}d>0$なら$h$はこれより速く減るので、$f/h$は有界でなくなり、連鎖が裾で長く止まる。そこで中心$\hat b$、尺度$G^{-1}$の多変量$t$分布のように裾の重い提案を使う。
+
+最尤法のかわりにベイズで推定するときは、事前分布$p(\theta)$を置き、事後分布
+\[
+p(\theta,b_1,\dots,b_n\mid\text{データ})\propto p(\theta)\prod_{i=1}^np(y_i\mid b_i,\theta)\,p(\tilde T_i,\delta_i\mid b_i,\theta)\,p(b_i\mid\theta)
+\]
+からMCMCで引く。$b_i$を1人ずつ（メトロポリス法）、$\theta$をかたまりごとに引き、$\lambda_0$はスプラインの係数などにする。予測では、引いた$\theta$ごとに新しい患者の$b$を引けば、母数の不確かさが自然に入る。R には\texttt{JM}・\texttt{JMbayes2}・\texttt{joineR}があるが、本章では使わない。
+
+% ============================================================
+\section{ランドマーク解析との比較}\label{sec:08-lm}
+
+\cref{ch:06}のランドマーク解析（\cref{def:06-lm}）は、時刻$t$に生きている人だけを集め、直近の測定値$Y_{\mathrm L}$を固定の共変量にして$t$以後を当てはめ直す\cite{vanhouwelingen2007,vanhouwelingenputter2012}（\cref{ch:06}は2値の状態の場合）。何を推定しているかを区別する。
+
+\begin{meidai}[ランドマーク解析の目標と、その関係]\label[meidai]{prop:08-lm}\Shoumei\
+(H1) \cref{thm:08-dyn}の仮定で$\theta$は真の値。(H2) $t$以下の測定が少なくとも1回あり、$Y_{\mathrm L}$はその最後の値（と時刻）。$g(Y_{\mathrm L})=\Prob(T\ge u\mid T>t,Y_{\mathrm L})$とする。このとき
+\begin{align*}
+g(Y_{\mathrm L})&=\E\bigl[\pi(u\mid t)\bigm|T>t,Y_{\mathrm L}\bigr],\\
+\E\bigl[(\ind\{T\ge u\}-h(Y_{\mathrm L}))^2\bigm|T>t\bigr]&=\E\bigl[(\ind\{T\ge u\}-\pi)^2\bigm|T>t\bigr]+\E\bigl[(\pi-h(Y_{\mathrm L}))^2\bigm|T>t\bigr]
+\end{align*}
+が任意の可測な$h\in[0,1]$で成り立つ（$\pi=\pi(u\mid t)$）。とくに、直近の値だけを使う予測のブライアースコアの期待値は、$\pi$を下回らない。
+\end{meidai}
+\begin{proof}
+$Y_{\mathrm L}$は$\mathcal Y(t)$の関数だから、$T>t$の上で条件付き期待値の塔の性質より$\E[\ind\{T\ge u\}\mid Y_{\mathrm L}]=\E[\pi\mid Y_{\mathrm L}]$。2つ目は$\ind-h=(\ind-\pi)+(\pi-h)$と分けて2乗する。交差項は$\E[(\ind-\pi)(\pi-h)\mid T>t,\mathcal Y(t)]=(\pi-h)\,(\E[\ind\mid T>t,\mathcal Y(t)]-\pi)=0$で消える。
+\end{proof}
+\noindent\textbf{依存}：\cref{thm:08-dyn}、塔の性質。\textbf{使われる場所}：\cref{sec:08-sim}、\cref{enshu:08-C3}。
+最小の例：測定が時刻$0$の1回だけで$t$が次の来院より前なら$\mathcal Y(t)=Y_{\mathrm L}$で、$g=\pi$。
+
+この命題が言うのは、2つが\emphx{違う量}であることである。ランドマーク解析の$g$は、情報が粗いだけで、それ自体は正しい条件付き確率になりうる。ただし当てはめる回帰の形（コックス、指数）が$g$の形に合うとは限らない。また、$\pi$の方が良いという結論は\emphx{模型が正しい}ことに依っている。仮定(H1)の「正しい」だけを外すと、誤った模型の予測$\pi'$のブライアースコアは$g$より大きくなりうる。たとえば基準ハザードを極端に大きく誤ると$\pi'\approx0$で、ブライアースコアの期待値は$\Prob(T\ge u\mid T>t)=\E g$になり、$g$のブライアースコアの期待値$\E\{g(1-g)\}$より大きい（$\Prob(g>0\mid T>t)>0$なら。$\E$は$T>t$の上でとる）。どちらがよいかはデータの仕組みに依る。\cref{sec:08-sim}で両方を試す。
+
+2つの方法が何を必要とするかを並べる。
+
+\begin{center}\small
+\begin{tabular}{@{}L{30mm}L{60mm}L{62mm}@{}}
+\toprule
+ & 同時モデル & ランドマーク解析（コックス） \\
+\midrule
+縦断の値の模型 & 軌跡と誤差と変量効果の分布が要る & 要らない（値は共変量） \\
+生存の模型 & 全期間の関連構造と基準ハザード & 時刻$t$以後の$g$の形（回帰式）だけ \\
+測定の時刻 & 非情報的な来院が要る & 直近の値の古さが人で違うと、その影響を受ける \\
+打ち切り & 観測された過去だけに依り非情報的 & 共変量$Y_{\mathrm L}$を与えて独立 \\
+別の時刻$t'$の予測 & 同じ当てはめから出る & $t'$のリスク集合で当てはめ直す \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+表の打ち切りの行は違いに注意する。打ち切りが過去の測定の全体に依る場合、同時モデルの尤度では無視できるが、$Y_{\mathrm L}$だけで条件づけるランドマーク解析では独立にならないことがある。また、時刻$t$より前の値が古い人の$Y_{\mathrm L}$は、新しい人の$Y_{\mathrm L}$と同じ意味をもたない。値と一緒に測定からの経過時間を共変量にするなどの工夫が要る。
+
+\subsection{較正とブライアースコアは何を測るか}
+
+予測値$h\in[0,1]$と2値の結果$Y=\ind\{T\ge u\}$（時点$t$の生存者の上で考える）について、$c(h)=\Prob(Y=1\mid h)$とおく。$c(h)=h$がほとんど確実に成り立つとき、予測は\emphx{較正されている}という。
+
+\begin{meidai}[ブライアースコアの分解]\label[meidai]{prop:08-brier}\Shoumei\
+(H1) $Y\in\{0,1\}$、$h\in[0,1]$は確率変数で、この分解を考える集団を固定する（打ち切りで$Y$が欠けない）。このとき
+\[
+\E(Y-h)^2=\underbrace{\E\{h-c(h)\}^2}_{\text{較正のずれ}}+\underbrace{\E\bigl[c(h)\{1-c(h)\}\bigr]}_{\text{予測値で分けた組の中のばらつき}}.
+\]
+\end{meidai}
+\begin{proof}
+$Y-h=\{Y-c(h)\}+\{c(h)-h\}$と分ける。$h$を与えた条件付き期待値で、交差項は$\{c(h)-h\}\E[Y-c(h)\mid h]=0$、$\E[\{Y-c(h)\}^2\mid h]=c(h)\{1-c(h)\}$である。
+\end{proof}
+\noindent\textbf{依存}：条件付き期待値。\textbf{使われる場所}：\cref{sec:08-sim}の読み方。
+第2項は、人をよく分ける予測ほど（$c(h)$が$0$や$1$に寄るほど）小さい。たとえば全員に集団の生存割合$p$を答える予測は、較正のずれは$0$だが第2項が$p(1-p)$と大きい。逆に、人を鋭く分けるが値がずれた予測は、第1項があっても合計が小さくなりうる。較正だけでもブライアースコアだけでも予測の良さは決まらないので、両方を見る。打ち切りがあると$Y$が欠ける人が出るので、重みづけなどの補正が要る（第13章（予定））。
+
+% ============================================================
+\section{潜在確率過程版}\label{sec:08-latent}
+
+ここまでの軌跡は、人ごとの少数の係数$b_i$で形が決まる曲線である。現実の検査値は、体調とともにゆっくり上下する。そこで、平均$0$に引き戻されながら揺れる過程を足す\cite{taylor1994,henderson2000}：
+\begin{equation}\label{eq:08-latent}
+m_i(t)=x_i(t)\transp\beta+z_i(t)\transp b_i+U_i(t),\qquad
+\dd U_i=-\omega U_i\,\dd t+\tau\,\dd W_i\quad(\omega>0,\ \tau>0),
+\end{equation}
+$U_i(0)\sim\Normal(0,v)$（$v=\tau^2/(2\omega)$）はブラウン運動$W_i$と独立である。$b_i$、$U_i$、誤差$\varepsilon_{ij}\iid\Normal(0,\sigma^2)$は互いに独立とする。来院時刻は前もって決まっているとする（$U_i$は観測されないので、体調の揺れを見て早く受診する仕組みがあると、\cref{thm:07-lik}の(H2)にあたる仮定が破れる）。
+
+\subsection{縦断の部分の尤度：状態空間とカルマンフィルタ}
+
+\begin{teiri}[OU過程の観測の状態空間表現]\label[teiri]{thm:08-ss}\Shoumei\
+(H1) $U$は\cref{eq:08-latent}の定常なOU過程（$\omega>0,\tau>0$、$U_0\sim\Normal(0,v)$は$W$と独立）。(H2) $\varepsilon_1,\dots,\varepsilon_n\iid\Normal(0,\sigma^2)$（$\sigma>0$）は$(U_0,W)$と独立。(H3) 測定時刻$0\le t_1<\dots<t_n$は固定。$r_k=U_{t_k}+\varepsilon_k$（$b$を与えたときの残差$r_k=y_k-x(t_k)\transp\beta-z(t_k)\transp b$）とする。このとき
+\begin{enumerate}[label=(\alph*),leftmargin=*,itemsep=1pt]
+\item $(U_{t_1},\dots,U_{t_n})$は平均$0$、共分散$\Cov(U_s,U_t)=v\,e^{-\omega\abs{t-s}}$の正規分布である。
+\item $t_0=0$、$a_k=e^{-\omega(t_k-t_{k-1})}$として$U_{t_k}=a_kU_{t_{k-1}}+\eta_k$、$\eta_k\sim\Normal(0,v(1-a_k^2))$は過去と独立。
+\item $\mu_{1|0}=0$、$P_{1|0}=v$から始めて、$k=1,\dots,n$について（$K_k$はカルマンゲインで、イベント時刻の数$K$とは別）
+\[
+\Sigma_k=P_{k|k-1}+\sigma^2,\qquad K_k=\frac{P_{k|k-1}}{\Sigma_k},
+\]
+\[
+\mu_{k|k}=\mu_{k|k-1}+K_k(r_k-\mu_{k|k-1}),\qquad P_{k|k}=(1-K_k)P_{k|k-1},
+\]
+\[
+\mu_{k+1|k}=a_{k+1}\mu_{k|k},\qquad P_{k+1|k}=a_{k+1}^2P_{k|k}+v(1-a_{k+1}^2)
+\]
+と進めると、残差の密度は$\prod_{k=1}^n\Sigma_k^{-1/2}(2\pi)^{-1/2}\exp\{-(r_k-\mu_{k|k-1})^2/(2\Sigma_k)\}$で、手間は$n$に比例する。
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+PR4 命題3.12（$\nu=0$、速さ$\omega$、強さ$\tau$）より$U_t=U_0e^{-\omega t}+\tau\int_0^te^{-\omega(t-r)}\dd W_r$。右辺は独立な正規量の線形変換なので、有限個の時刻の値は同時正規である。$s<t$では同じ表示を$s$から始めて$U_t=e^{-\omega(t-s)}U_s+\tau\int_s^te^{-\omega(t-r)}\dd W_r$で、後ろの積分は時刻$s$までの事柄と独立、分散は$\tau^2(1-e^{-2\omega(t-s)})/(2\omega)=v(1-e^{-2\omega(t-s)})$である。よって$\Var U_t=v$が保たれ、$\Cov(U_s,U_t)=e^{-\omega(t-s)}\Var U_s=ve^{-\omega(t-s)}$。これが(a)(b)である（(b)はPR9 命題7.11の1次元の場合でもある。$A=-\omega$、$b=0$、$F_k=a_k$、$Q_k=v(1-a_k^2)$）。
+(c)は PR9 定理7.7 に次のように当てはめる。状態の系列を$X_0=U_0$、$X_k=U_{t_k}$、観測を$Y_k=r_k$とする。(H1)の線形性は(b)と$r_k=U_{t_k}+\varepsilon_k$（$t_1=0$なら$a_1=1$、雑音の分散$0$。定理は分散が特異でもよい）、(H2)の独立性は$X_0\sim\Normal(0,v)$と$\eta_k,\varepsilon_k$が独立なこと、(H3)の$S_t$の正則性は$\Sigma_k\ge\sigma^2>0$。初期の予測は$\Normal(0,v)$である。定理の予測誤差分解が上の積である。
+
+$n=2$を直接確かめる。$a=a_2$として、$(r_1,r_2)$は平均$0$、共分散$\begin{pmatrix}v+\sigma^2&va\\va&v+\sigma^2\end{pmatrix}$。正規分布の条件付けで、$r_2\mid r_1$は平均$\frac{va}{v+\sigma^2}r_1$、分散$v+\sigma^2-\frac{v^2a^2}{v+\sigma^2}$。フィルタでは$\mu_{1|1}=\frac{v}{v+\sigma^2}r_1$なので予測の平均は$a\mu_{1|1}$、$P_{1|1}=\frac{v\sigma^2}{v+\sigma^2}$なので
+\[
+\Sigma_2=a^2\frac{v\sigma^2}{v+\sigma^2}+v(1-a^2)+\sigma^2=v+\sigma^2-a^2v\Bigl(1-\frac{\sigma^2}{v+\sigma^2}\Bigr)=v+\sigma^2-\frac{a^2v^2}{v+\sigma^2}.
+\]
+2つは一致し、$p(r_1)p(r_2\mid r_1)$が2次元の正規密度になる。一般の$n$は、この条件付けを$k$について繰り返す帰納法で示せる（PR9 定理7.7の証明）。
+\end{proof}
+\noindent\textbf{依存}：PR4 命題3.12、PR9 命題7.11・定理7.7。\textbf{使われる場所}：\cref{prop:08-ident,sec:08-latent}、\cref{enshu:08-A2}。
+\textbf{反例}（(H2)の誤差の独立性だけを外す）：$\varepsilon_1=\varepsilon_2=\varepsilon$（共通の雑音）なら$\Cov(r_1,r_2)=va+\sigma^2$で、上の再帰の$\Cov=va$と合わない（PR9 反例7.4と同じ）。
+
+$b$も同時に扱うなら、状態を$(b,U)$にして$b$の成分を時間で変えない（雑音$0$）行列を作る。PR9 定理7.7は雑音の分散が特異でよいので、そのまま使える。\cref{fig:08-filter}は人工のデータでの様子である。測定の直後は帯が細くなり、測定の間は広がって$0$に引き戻される。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.9\linewidth]{第1版/figs/ch08_filter.pdf}
+\caption{人工のデータ（$\omega=1$、$v=1$、$\sigma=0.5$、不等間隔の測定）。灰色が真の道$U$、青がフィルタの平均と$\pm2$標準偏差。}\label{fig:08-filter}
+\end{figure}
+
+\noindent\textbf{情報は時間とともに薄れる。}\quad{}最後の測定$t_n$より後の時刻$t_n+h$（ここの$h$は時間の幅）では、(b)の漸化式を測定なしで進めて、$U_{t_n+h}$は平均$a\mu_{n|n}$、分散$a^2P_{n|n}+v(1-a^2)$（$a=e^{-\omega h}$）の正規分布である。たとえば$v=1$、$\mu_{n|n}=0.8$、$P_{n|n}=0.2$のとき、$a=1/2$なら平均$0.4$・分散$0.80$、$a=1/4$なら平均$0.2$・分散$0.95$で、定常分布$\Normal(0,1)$へ戻っていく。ランダム切片や傾きの模型では、過去の測定の情報はこのように薄れない。どちらの想定かで、古い測定が予測に与える重みが違う。ここで出したのは\emphx{測定だけ}を与えた分布である。生存の条件$T>t_n+h$も与えると、次の節で述べるように正規分布でなくなる。
+
+\noindent\textbf{母数が決まりにくい場面}\quad $v$を固定して$\omega\to\infty$（$\tau^2=2\omega v\to\infty$）とすると$a_k\to0$で、$U$の異なる時刻の値は独立になり、残差の共分散は$(v+\sigma^2)I$に近づく。測定誤差と区別できない。逆に$\omega\to0$では$a_k\to1$、$U$はほぼ時間で変わらない定数になり、$v\mathbf1\mathbf1\transp+\sigma^2I$はランダム切片と同じ形である。ランダム切片の分散$\sigma_b^2$と$v$は和しか決まらない。有限の$\omega$では次が成り立つ。
+
+\begin{meidai}[3つの間隔で決まる]\label[meidai]{prop:08-ident}\Shoumei\
+$r(t)=b+U_t+\varepsilon(t)$（$b\sim\Normal(0,\sigma_b^2)$、$\sigma_b\ge0$、$U$と$\varepsilon$は\cref{thm:08-ss}の(H1)(H2)、互いに独立）の共分散は$\Var r(t)=\sigma_b^2+v+\sigma^2$、$f(\Delta)=\Cov(r(t),r(t+\Delta))=\sigma_b^2+ve^{-\omega\Delta}$（$\Delta>0$）である。(H) 分散と、相異なる3つの間隔$\Delta_1<\Delta_2<\Delta_3$の$f$が分かる。このとき$(\sigma_b^2,v,\omega,\sigma^2)$（$v>0,\omega>0$）はただ1つに決まる。
+\end{meidai}
+\begin{proof}
+$R=\{f(\Delta_1)-f(\Delta_2)\}/\{f(\Delta_2)-f(\Delta_3)\}=\int_{\Delta_1}^{\Delta_2}e^{-\omega s}\dd s\big/\int_{\Delta_2}^{\Delta_3}e^{-\omega s}\dd s$。$\omega$で微分すると$\frac{\dd}{\dd\omega}\log R=-\E_1[s]+\E_2[s]$（$\E_k$は区間$[\Delta_k,\Delta_{k+1}]$上の密度$\propto e^{-\omega s}$についての平均）で、$\E_2[s]>\Delta_2>\E_1[s]$だから$R$は$\omega$の狭義増加関数である。よって$\omega$が決まり、$v=\{f(\Delta_1)-f(\Delta_2)\}/(e^{-\omega\Delta_1}-e^{-\omega\Delta_2})$、$\sigma_b^2=f(\Delta_1)-ve^{-\omega\Delta_1}$、$\sigma^2=\Var r-\sigma_b^2-v$が順に決まる。
+\end{proof}
+\noindent\textbf{依存}：共分散の計算。\textbf{使われる場所}：\cref{enshu:08-C4}。
+\textbf{反例}（3つ目の間隔だけを外す）：間隔$1,2$だけで$f(1)=3$、$f(2)=2$、$\Var r=5$のとき、$a=e^{-\omega}\in[1/2,2/3]$を好きに選んで$v=1/\{a(1-a)\}$、$\sigma_b^2=3-va=3-1/(1-a)$、$\sigma^2=5-\sigma_b^2-v=2-1/a$とすると、分散はすべて非負で、どれも同じ分散と2つの共分散を与える（\cref{enshu:08-C4}）。この結果は共分散が\emphx{分かる}場合の話である。有限の標本では、間隔が短い範囲しかないと$\omega$の推定はほとんど定まらない。
+
+\noindent\textbf{予測の重みで比べる。}\quad 測定が時刻$t_1$の残差$r_1$の1回だけのとき、時刻$t_1+h$の軌跡のずれ$b+U_{t_1+h}$の条件付き期待値は、正規分布の条件付けから$\dfrac{\sigma_b^2+ve^{-\omega h}}{\sigma_b^2+v+\sigma^2}\,r_1$である。$\sigma_b^2=v=\sigma^2=1$なら重みは、$e^{-\omega h}=1$で$2/3$、$1/2$で$1/2$、$0.1$で約$0.37$となり、$h\to\infty$で$1/3$に落ち着く。落ち着く先はその人に固有の定数$b$の分、そこより上は一時的な体調の分である。ランダム切片だけの模型を当てると、この重みは$h$に依らず一定になる。
+
+\noindent\textbf{データで様子を見る：変動図。}\quad{}上のモデルの残差で、間隔$\Delta>0$の2点の差の2乗の期待値の半分は、共分散の式から
+\[
+\tfrac12\E\{r(t+\Delta)-r(t)\}^2=\sigma^2+v\,(1-e^{-\omega\Delta})
+\]
+となり、$\sigma_b^2$が消える。$\Delta\to0+$の値が測定誤差の分散、大きい$\Delta$で頭打ちになる高さが$\sigma^2+v$、そこへ近づく速さが$\omega$に対応する。傾きの変量効果$b_1$（分散$D_1$、他と独立）があると右辺に$D_1\Delta^2/2$が加わり、頭打ちにならない。固定効果を引いた残差の組を間隔ごとに平均すれば、この形を図で確かめられる。ただし、長い間隔の組をもつのは長く生きた人だけなので、生存と関連があるときの変動図は偏った集団の図になる。当てはめの代わりではなく、模型を選ぶ前の点検に使う。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[>=Stealth,every node/.style={font=\footnotesize}]
+\draw[->] (0,0)--(6.6,0) node[right]{間隔$\Delta$};
+\draw[->] (0,0)--(0,3.3) node[above]{差の2乗の期待値の半分};
+\draw[thick,bkblue] (0.05,0.6)--(6,0.6) node[right]{独立な誤差だけ};
+\draw[thick,bkorange,domain=0.05:6,samples=60] plot (\x,{0.6+1.2*(1-exp(-\x))}) node[right]{$+$定常OU};
+\draw[thick,densely dashed,domain=0.05:4.2,samples=60] plot (\x,{0.6+1.2*(1-exp(-\x))+0.08*\x*\x}) node[right]{$+$定常OU$+$傾きの変量効果};
+\draw[dotted] (0,0.6) node[left]{$\sigma^2$}--(0.05,0.6);
+\draw[dotted] (0,1.8) node[left]{$\sigma^2+v$}--(6,1.8);
+\end{tikzpicture}
+\caption{3つの模型の変動図の形（模式図）。ランダム切片は差をとると消えるので、どの線の高さも変えない。}\label{fig:08-vario}
+\end{figure}
+
+\subsection{ハザードが潜在過程に依るとき}
+
+生存の部分も同じ軌跡で結ぶと、$\lambda_i(t\mid b,U)=\lambda_0(t)\exp\{\gamma\transp w_i+\alpha m_i(t)\}$で、
+\[
+S_i(t\mid b)=\E\Bigl[\exp\Bigl\{-\int_0^t\lambda_0(s)\,e^{\gamma\transp w_i+\alpha(x_i(s)\transp\beta+z_i(s)\transp b+U_s)}\,\dd s\Bigr\}\Bigr]
+\]
+（$U$の道についての期待値。$b$は固定）となる。\cref{ch:07}のガウス・エルミート求積は$b$の有限次元の積分には使えたが、ここでは期待値の中が\emphx{道全体}の汎関数である。しかも指数の中は、$U$の1次式の指数の時間積分、つまり対数正規な量の積分である。$U$が正規でも、$e^{\alpha U_s}$の和の指数の期待値は、2次式の指数を正規分布で積分する公式では計算できない。
+
+$S$だけではなく、\emphx{生き残った人の$U_t$の分布}も崩れる。まず、$x,\lambda_0$が時間に依らず$b$を固定した場合は、SV4 定理6.2の形（消滅率$k(u)=ce^{\alpha u}$、$c>0$）である。仮定の(H1)道の連続、(H2)$k$の連続と非負、(H3)指数分布の閾値の独立、(H4)$\E\sup_{s\le t}k(U_s)<\infty$はそろう。(H4)は、$N_s=\tau\int_0^se^{\omega r}\dd W_r$と置くと$\abs{U_s}=e^{-\omega s}\abs{U_0+N_s}\le\abs{U_0}+\abs{N_s}$で、$N$は時刻を取り替えたブラウン運動だから鏡像原理により$\max_{s\le t}N_s$と$\max_{s\le t}(-N_s)$はどちらも$\abs{N_t}$と同じ分布をもち、$U_0$と$N$が独立な正規量の指数積率はすべて有限であることから出る。よって$S(t)=\E[e^{-\int_0^tk(U_s)\dd s}]$、集団のハザードは$\E[k(U_t)\mid T>t]$である。
+
+分布そのものは、次の\emphx{消滅（killing）つきの前進方程式}で追う。\Keishiki\ $p(t,u)$を$(U_t=u,\ T>t)$の密度、$\lambda(t,u)$を$U_t=u$のときのハザードとし、滑らかさ、遠方で境界項が消えること、微分と期待値の交換を仮定する。$A_t=\int_0^t\lambda(s,U_s)\,\dd s$とおくと、滑らかで台が有界な$f$に対して$\int f(u)p(t,u)\,\dd u=\E[f(U_t)e^{-A_t}]$である。$e^{-A_t}$は有界変動なので、伊藤の公式と積の微分から
+\[
+\dd\bigl\{f(U_t)e^{-A_t}\bigr\}=e^{-A_t}\Bigl\{-\omega U_tf'(U_t)+\frac{\tau^2}2f''(U_t)-\lambda(t,U_t)f(U_t)\Bigr\}\dd t+e^{-A_t}f'(U_t)\,\tau\,\dd W_t .
+\]
+$f'$は有界なので最後の項の期待値は$0$で、
+\[
+\frac{\dd}{\dd t}\int fp\,\dd u=\int\Bigl(-\omega uf'+\frac{\tau^2}2f''-\lambda f\Bigr)p\,\dd u=\int f\Bigl\{\partial_u(\omega up)+\frac{\tau^2}2\partial_u^2p-\lambda p\Bigr\}\dd u .
+\]
+$f$は任意だから次の式を得る。$S(t)=\int p\,\dd u$は$\frac{\dd}{\dd t}S=-\bar\lambda S$をみたし（前の2項の積分は$0$）、$q=p/S$に商の微分を使うと$\bar\lambda q$の項が現れる。
+\begin{equation}\label{eq:08-fk}
+\partial_tp=\partial_u(\omega up)+\frac{\tau^2}2\partial_u^2p-\lambda(t,u)\,p,
+\qquad q=\frac{p}{\int p\,\dd u}\ \text{は}\ \partial_tq=L^*q-\bigl(\lambda(t,u)-\bar\lambda(t)\bigr)q
+\end{equation}
+をみたす（$L^*$は前の2項、$\bar\lambda=\int\lambda q$）。同じ形は PR6 定理16.3（有界区間・時間によらない率）と命題15.14（離散版の収支）にあるが、ここの条件はそれらの仮定を満たさないので、形式的導出として扱う。最後の項は、「生きている」こと自体が危険の低い状態にいる証拠になることを表す（$\lambda>\bar\lambda$の場所の確率が減る）。
+
+\noindent\textbf{測定の時刻の更新。}\quad\cref{eq:08-fk}は測定の間の動きである。時刻$t_k$に$y_k=\mu_k+U_{t_k}+\varepsilon_k$（$\mu_k$は$b$を与えた固定部分）が観測されると、誤差が独立で来院時刻が固定なら、ベイズの定理から
+\[
+q(t_k,u)=\frac{\varphi_{0,\sigma^2}(y_k-\mu_k-u)\,q(t_k-,u)}{\int\varphi_{0,\sigma^2}(y_k-\mu_k-u')\,q(t_k-,u')\,\dd u'}
+\]
+と飛ぶ。「方程式で進め、測定で掛け直す」という繰り返しは\cref{eq:08-update}と同じ形で、状態が時間とともに動くようになったものである。$\lambda\equiv0$で$q(t_k-,\cdot)$が正規なら、これはカルマンフィルタの1段になる。
+
+\begin{meidai}[生き残った人の分布は正規でない]\label[meidai]{prop:08-nonnormal}\Keishiki\
+(H1) $q(t,\cdot)$が\cref{eq:08-fk}の$q$の方程式をみたす。(H2) $\lambda(t,u)=c(t)e^{\alpha u}$で$c(t)>0$、$\alpha\ne0$。このとき、長さが正のどの時間区間をとっても、その区間のすべての$t$で$q(t,\cdot)$が正規分布（平均と分散が$C^1$）になることはない。
+\end{meidai}
+\begin{proof}
+$q(t,\cdot)=\Normal(\mu_t,\gamma_t)$（$\gamma_t>0$）とすると、$\partial_t\log q$は$u$の2次式である。$q_u=-\{(u-\mu_t)/\gamma_t\}q$より、$L^*q/q=\omega-\omega u(u-\mu_t)/\gamma_t+\frac{\tau^2}2\{(u-\mu_t)^2/\gamma_t^2-1/\gamma_t\}$も2次式である。したがって$\lambda(t,u)-\bar\lambda(t)$が$u$の2次式でなければならないが、(H2)の$c(t)e^{\alpha u}$は多項式でない。矛盾。
+\end{proof}
+\noindent\textbf{依存}：\cref{eq:08-fk}（形式的導出）。\textbf{使われる場所}：\cref{sec:08-latent}の対処。
+\textbf{仮定(H2)だけを外した場合}：$\lambda(t,u)=\frac\kappa2u^2$なら$\bar\lambda$を引いた項も2次式で、正規分布が保たれる（SV4 定理6.4、\cite{aalen2008}）。数値では、$\omega=\tau=1$、$\lambda=0.5e^u$のとき$t=2$の生き残った人の$U$は平均$-0.205$、分散$0.452$（定常分散$0.5$）、歪度$-0.039$になる（格子解と経路の平均の$S(2)=0.337,0.336$が一致することも確かめた。\texttt{check\_ch08.py}）。
+
+正規分布でなくなるので、カルマンフィルタは使えず、非線形フィルタリングになる。対処の紹介にとどめると、(i) 時間を細かく区切り、生存の因子の積分の中では$U$を区間ごとに定数とみなして、離散時間の状態空間モデルにする（$U$の遷移は\cref{thm:08-ss}(b)のとおり厳密である。生存の因子も観測と同じように重みに掛ける。PR9 例7.5）、(ii) 粒子フィルタ（PR9 定理7.13は尤度の推定量が不偏であることを示す。ただし積分は時間の刻みの近似を含む）、(iii) ラプラス近似、(iv) ハザードを$U$の2次式にして閉じさせる（SV4 定理6.4の形）か、SV4 定理6.10の CIR（コックス・インガーソル・ロス）型にする。どれも模型か計算の側に条件を足すので、使った近似を報告する。SV4 第6章末尾の「生存時間だけでは尺度が決まらない」という問題に対しては、体調の測定を足すと$\sigma$や$v$を縦断の部分から推定できるという意味で手がかりになる。ただし識別には上の命題のような条件が要り、イベント時刻との結合全体の識別は本章では示していない。
+
+\subsection{積分OU過程と累積効果型}
+
+傾きそのものがうねる軌跡は、OU過程の積分$V_t=\int_0^tU_s\,\dd s$を足した$m(t)=x(t)\transp\beta+z(t)\transp b+V_t$で表す（\emphx{積分OU過程}）。$V_t$の共分散は
+\begin{equation}\label{eq:08-iou}
+\Cov(V_s,V_t)=\frac v{\omega^2}\bigl(2\omega\min(s,t)-1+e^{-\omega s}+e^{-\omega t}-e^{-\omega\abs{t-s}}\bigr)
+\end{equation}
+（\cref{enshu:08-B4}で導く）。$V$だけではマルコフでないが、$(U,V)$の組は線形ガウスのマルコフ過程で、PR9 命題6.12が1刻みの分布$(U_{t_k},V_{t_k}-V_{t_{k-1}})$を与える。したがって縦断の部分は、状態を$(b,U,V)$にしたカルマンフィルタで計算できる。1刻みの分布は自分でも出せる。間隔$h$、$a=e^{-\omega h}$とすると
+\[
+U_{t+h}=aU_t+\eta,\qquad V_{t+h}-V_t=\frac{1-a}{\omega}U_t+\zeta,
+\]
+\[
+\eta=\tau\int_0^he^{-\omega(h-r)}\dd W'_r,\qquad\zeta=\tau\int_0^h\frac{1-e^{-\omega(h-r)}}{\omega}\dd W'_r
+\]
+（$W'_r=W_{t+r}-W_t$）。$\zeta$は、時刻$t+r$に入った雑音が残りの時間$h-r$の積分に効く分である。伊藤の等長性で$x=h-r$と置くと
+\[
+\Var\eta=v(1-a^2),\quad\Cov(\eta,\zeta)=\frac{v(1-a)^2}{\omega},\quad\Var\zeta=\frac{v}{\omega^2}(2\omega h-3+4a-a^2)
+\]
+となる。$h$が小さいと$\Var\zeta\approx\tfrac23v\omega h^3$で、$h$の3乗でしか増えない。積分した量は滑らかに動くので、間隔の短い測定では直前の傾き$U$がほぼそのまま続く。
+
+累積効果型の関連構造$\alpha\int_0^tm(s)\,\dd s$（\cref{sec:07-assoc}）は、\emphx{潜在過程の積分を通してハザードが決まる}形である。$\lambda_0(t)\exp\{\alpha\int_0^tm\}$には指数の中に$V_t$が入り、生存の因子はその指数の時間積分になる。潜在過程の積分を観測するモデル（PR9 定義6.1）と構造が近いが、こちらは積分が観測値ではなくハザードに入る点が違う（\cref{enshu:08-D1}）。
+
+% ============================================================
+\section{数値実験：同時モデルとランドマーク解析}\label{sec:08-sim}
+
+\Suuchi\ 設定・基準・失敗条件・シードは\texttt{verify/sim\_ch08.py}の先頭に実行前に書き、結果を見た後で変えていない。軌跡は$m(t)=b_0+(0.3+b_1)t$（$\beta_0=0$、$(b_0,b_1)\sim\Normal(0,\mathrm{diag}(1,0.09))$）、測定$y=m(t_j)+\varepsilon$（$\sigma=0.8$、$t_j=0,0.5,\dots,4$、観察中のみ）。\emphx{正しい設定}は$\lambda=0.1e^{0.6m(t)}$、\emphx{誤らせた設定}は真が累積型$\lambda=0.1\exp(0.3\int_0^tm)$で、当てるモデルは現在値型である。訓練は$n=500$、打ち切り$C\sim\Unif(2.5,6)$。検証は反復ごとに新しい4000人で打ち切りなし。時刻$t_{\mathrm L}=2$に生きている人（平均で約3000人）について$u=4$までの生存確率を予測する。
+
+\begin{itemize}[itemsep=1pt,topsep=2pt]
+\item (i) 同時モデル：定数基準ハザードの最尤推定。積分は、線形混合モデルの事後分布に節点を合わせた$9\times9$点の疑似適応型求積（\cref{sec:08-agh}）。
+\item (ii) ランドマーク解析：訓練データの観測時刻$>2$の人で、直近の値$y(2)$を共変量にしたコックスモデル（追跡は$4$で打ち切る）とブレスロー推定量。
+\end{itemize}
+指標は、ブライアースコア（打ち切りなし）、予測の値で5組に分けた較正（組の実際の生存割合$-$予測の平均）、真の母数と真の$b_i$を知る予測（\emphx{オラクル}）との平均2乗の差である。反復は各設定でシード3個$\times40=120$、MCSE は反復間の標準偏差$/\sqrt{120}$。合格基準は(C1)正しい設定で (i) の5組の差がすべて$3$ MCSE以内、(C2) オラクルとの差が (i) $<$ (ii)（対にした差の平均が負で、$3$ MCSEを超える）。事前の予想(P3)「誤らせた設定では (i) の較正が崩れる」は合否に使わない。失敗条件は(F1)収束率98\%未満、(F2)各シードの最初の反復で、推定値での対数尤度の$9\times9$点と$15\times15$点の差が$0.5$超。
+
+\begin{center}\small
+\captionof{table}{数値実験の結果（\texttt{sim\_ch08\_results.json}）。括弧はMCSE。較正は組1（予測が低い）から組5の順の差。}\label{tab:08-sim}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+& \multicolumn{2}{c}{正しい設定} & \multicolumn{2}{c}{誤らせた設定（真は累積型）}\\
+& (i) 同時モデル & (ii) ランドマーク & (i) 同時モデル & (ii) ランドマーク\\
+\midrule
+ブライアースコア & $0.1876\,(0.0003)$ & $0.1928\,(0.0004)$ & $0.1743\,(0.0004)$ & $0.1837\,(0.0004)$\\
+オラクルとの差 & $0.0090\,(0.00005)$ & $0.0141\,(0.0001)$ & $0.0104\,(0.0001)$ & $0.0200\,(0.0001)$\\
+組1 & $-0.0094\,(0.0031)$ & $-0.0111\,(0.0045)$ & $-0.0801\,(0.0030)$ & $-0.0232\,(0.0047)$\\
+組2 & $-0.0031\,(0.0023)$ & $-0.0091\,(0.0030)$ & $-0.0236\,(0.0023)$ & $-0.0088\,(0.0035)$\\
+組3 & $-0.0027\,(0.0023)$ & $-0.0042\,(0.0030)$ & $\phantom{-}0.0018\,(0.0019)$ & $-0.0038\,(0.0027)$\\
+組4 & $\phantom{-}0.0001\,(0.0021)$ & $-0.0022\,(0.0027)$ & $\phantom{-}0.0134\,(0.0020)$ & $\phantom{-}0.0048\,(0.0026)$\\
+組5 & $-0.0006\,(0.0018)$ & $\phantom{-}0.0026\,(0.0028)$ & $\phantom{-}0.0193\,(0.0016)$ & $\phantom{-}0.0084\,(0.0024)$\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.82\linewidth]{第1版/figs/ch08_calib.pdf}
+\caption{較正の図。横軸は組ごとの予測の平均、縦軸は実際の生存割合。誤差の棒は$\pm3$MCSE。}\label{fig:08-calib}
+\end{figure}
+
+正しい設定では(C1)(C2)に合格し、(F1)(F2)にも当たらなかった。ただし組1の差は、丸める前の値で$-0.00937$（MCSE $0.00313$）、つまり$2.99$ MCSEで、基準ぎりぎりである（母数の推定誤差を除いた較正ではないので、小さい偏りが残っても不思議はない）。$\hat\alpha$の平均は$0.600$（MCSE $0.006$）。ブライアースコアと予測の正確さは同時モデルが良く、(i) と (ii) の差は対にした差で$-0.0052$（MCSE $0.0002$）である。
+
+表の2行は互いに整合する。$\pi^\ast$をオラクルとすると、$\pi^\ast$は$b$まで知った条件付き確率なので、\cref{prop:08-lm}の証明と同じ直交性で$\E(Y-h)^2=\E(Y-\pi^\ast)^2+\E(h-\pi^\ast)^2$になる（$h$は訓練データと検証の人の測定から作る。訓練データは検証の人と独立で、測定の誤差は$(b,T)$と独立なので、$b$、測定、訓練データを与えると交差項の期待値は$0$になる）。オラクルのブライアースコアを引き算で求めると、正しい設定では$0.1876-0.0090=0.1786$と$0.1928-0.0141=0.1787$、誤らせた設定では$0.1743-0.0104=0.1639$と$0.1837-0.0200=0.1637$で、2つの方法から同じ値が（丸めとモンテカルロ誤差の範囲で）出る。実装の点検としても使える関係である。ランドマーク解析とのブライアースコアの差は小さく見えるが、どの方法でも減らせない部分$\E(Y-\pi^\ast)^2$が大半を占めるためで、オラクルとの差で見ると$0.0090$対$0.0141$と約$1.6$倍の開きがある。
+
+誤らせた設定では、予想(P3)どおり同時モデルの較正が大きく崩れた。組1の人の実際の生存割合は$0.345$なのに、予測の平均は$0.425$で、危険の高い人を\emphx{楽観的に}予測する。ランドマーク解析は崩れが小さい（組1で$-0.023$）。それでも\emphx{ブライアースコアとオラクルとの差は、誤ったモデルの同時モデルの方が小さかった}。較正と、個人ごとの差を言い当てる力は別の性質で、片方が悪くてももう片方が良いことがある。「誤ったモデルならランドマーク解析が勝つ」と一般化しない。
+
+% ============================================================
+\section{使えない場面}\label{sec:08-limits}
+
+\begin{itemize}[itemsep=2pt,topsep=2pt]
+\item \textbf{変量効果の分布（正規）の誤特定}：繰り返し測定が増えると、母数の推定への影響の一部が小さくなると報告されている\cite{rizopoulos2008}（書誌を確認。本文は読んでいないので、条件は確かめていない）。しかし動的予測は一人ひとりの事後分布を使うので、母数の推定が大きく変わらなくても、個人の予測の較正は崩れうる。本章ではこの誤特定を実験していない。
+\item \textbf{関連構造の誤特定}：真は累積型なのに現在値型を当てると、\cref{tab:08-sim}のように危険の高い人の生存を過大に予測した。傾きや累積を含めた形を比べ、較正を調べる。
+\item \textbf{基準ハザードを指定しないときの標準誤差}：\cref{prop:08-curv}のとおり、跳びを止めたヘッセ行列は小さく出うる。
+\item \textbf{測定の時刻が体調に依る}：\cref{thm:07-lik}の(H2)（来院の非情報性）が破れ、事後分布も予測も偏りうる（\cref{cex:07-visit}）。データからは確かめられない。
+\item \textbf{潜在過程版の弱い識別}：測定の間隔がほぼ同じで短い範囲しかないと、$\omega$と誤差分散$\sigma^2$、$\sigma_b^2$と$v$が分けにくい（\cref{prop:08-ident}の周辺）。
+\item \textbf{追跡の終わり近くの予測}：$\pi(u\mid t)$は$(t,u]$の基準ハザードに依る。最後のイベント時刻より後には跳び$\Delta_k$がないので、未指定の基準ハザードでは$u$をそれ以上延ばしても予測が変わらず、見かけ上楽観的になる。区分定数やスプラインで延ばすと、その形が外挿そのものになる。
+\item \textbf{因果の読み違い}：$\pi$はその患者の予測であって、検査値を下げる治療の効果ではない（第9章、第10章）。
+\end{itemize}
+
+\noindent\textbf{死亡で途切れる測定と、軌跡の意味。}\quad{}同時モデルは、イベントで測定が止まる仕組みを$b$を通じて書いている。測定が止まる理由が、まだ測っていない値（$b$）と関係するので、縦断データだけに線形混合モデルを当てると母数の推定は偏りうる。一方、同時モデルの$x(t)\transp\beta$は「全員の軌跡が$t$まで続くとした平均」であって、\emphx{その時刻に生きている人の平均}ではない。ランダム切片の現在値型で、$A(t)$が微分できるとすると、生存者の$b$の平均は、\cref{thm:08-monotone}の証明と同じ微分の計算（正規分布の裾で優収束が使える）により
+\[
+\frac{\dd}{\dd t}\E[b\mid T>t]=-A'(t)\,\Cov_t\bigl(b,e^{\alpha b}\bigr)
+\]
+（$\Cov_t$は$T>t$を与えた分布の共分散）となる。$\sigma_b>0$、$A'(t)>0$なら、右辺は$\alpha>0$で負、$\alpha<0$で正である。各人の値が上がらなくても、生きている人の平均は危険の低い側へ移っていく。観察された平均の推移が横ばいや下降でも、各人の軌跡が改善しているとは言えない。死亡後の値は定義されないので、$x(t)\transp\beta$を「この集団の検査値」と読まず、何についての平均かを書く。
+
+\noindent\textbf{識別の仮定と推定の仮定を分けて書く。}\quad{}報告では、データから確かめられない仮定と、データで点検できる選択や近似を分ける。
+
+\begin{center}\small
+\begin{tabular}{@{}L{46mm}L{106mm}@{}}
+\toprule
+データから確かめられない（識別） & 打ち切りが非情報的であること。来院の時刻が$b$や$U$、誤差に依らないこと。変量効果を与えれば、測定の誤差とイベントが独立であること。欠けた測定が$b$に直接依らないこと \\
+データで点検できる（模型の形） & 軌跡の形、関連構造、基準ハザードの区切り、誤差の分散の一定性。変動図、残差、較正で調べる。ただし生き残った人だけのデータになる偏りがある \\
+計算の近似 & 求積の節点数、時間の刻み、MCMC の長さ、粒子数。増やして結果が変わらないことを確かめる \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{linkbox}[次の章・ほかの冊への橋]
+第9章（因果推論I）では、予測の道具と因果の問いを分ける。共変量の経路を治療で変えた世界の生存は、本章の$\pi$からは出ない。SV4 第6章（潜在拡散ハザード、ファインマン・カッツ）は、\cref{eq:08-fk}の消滅つきの前進方程式の理論の側で、観測されない過程がハザードを決める模型を生存時間だけから調べる。PR9 第6章（積分観測）と第7章（カルマンフィルタ・粒子フィルタ）は、本章の縦断の部分の尤度と、累積効果型の計算の道具である。
+\end{linkbox}
+
+% ============================================================
+\section{演習}\label{sec:08-enshu}
+
+打ち切りはどの問でも非情報的とする（仕組みは観測された過去だけを使う。\cref{thm:08-dyn}の(H3)）。
+
+\begin{enshu}\Nan{A}\label[enshu]{enshu:08-A1}
+（目安10分／道具：\cref{prop:08-breslow}）
+イベント時刻が$\xi_1=1$と$\xi_2=2$（各1件）で、3人の観測時刻は$\tilde T=(1,2,3)$、$\delta=(1,1,0)$である。現在の事後分布のもとで$r_i(s)=\E_i[e^{\gamma\transp w_i+\alpha m_i(s)}]$の値は、時刻$1$で$(r_1,r_2,r_3)=(2,1,1)$、時刻$2$で$r_2=1.5$、$r_3=2.5$であった。
+(1) $Q$を最大にする跳び$\Delta_1,\Delta_2$を求めよ。(2) 累積基準ハザード$\Lambda_0(2)$を求め、$r_i$がすべて$1$のときの値と比べよ。
+\end{enshu}
+
+\begin{enshu}\Nan{A}\label[enshu]{enshu:08-A2}
+（目安10分／道具：\cref{thm:08-ss}）
+定常なOU過程の定常分散を$v=1$、測定間隔の自己相関を$a=1/2$、測定誤差の分散を$\sigma^2=1$とする。残差$r_1=2$、$r_2=1$のとき、フィルタの平均と分散、予測誤差の分散$\Sigma_1,\Sigma_2$を順に求め、尤度を式で書け。
+\end{enshu}
+
+\begin{enshu}\Nan{B}\label[enshu]{enshu:08-B1}
+（目安20分／道具：\cref{thm:08-mstep}）
+ランダム切片モデル$y_{ij}=\beta_0+b_i+\varepsilon_{ij}$（$b_i\sim\Normal(0,D)$、$\varepsilon_{ij}\sim\Normal(0,\sigma^2)$）の2人で、$y_1=(1,2)$、$y_2=(-1,0)$。現在の母数のもとの事後平均は$(0.5,-0.5)$、事後分散は$0.25$ずつである。$\beta_0=0.5$を固定する。
+(1) M ステップの$\sigma^2$と$D$を求めよ。(2) 生存の部分も含むモデルで、基準ハザードを止めて$\beta_0$を更新すると閉じた式にならない理由を述べよ。
+\end{enshu}
+
+\begin{enshu}\Nan{B}\label[enshu]{enshu:08-B2}
+（目安25分／道具：\cref{prop:08-laplace}、指数関数の付表）
+$f(b)=\exp\{n(b-e^b)\}$（$b\in\R$、$n$は正の整数）の積分$I_n=\int_{\R}f(b)\,\dd b$を考える。
+(1) $x=e^b$の置換で$I_n=(n-1)!/n^n$を示せ。(2) 最頻値$\hat b$と$G$を求め、節点1個の適応型求積の値を式で書け。(3) $n=1,4$で(1)(2)の値を付表を使って計算し、比を述べよ（$\sqrt{2\pi}=2.5066$としてよい）。
+\end{enshu}
+
+\begin{enshu}\Nan{B}\label[enshu]{enshu:08-B3}
+（目安20分／道具：\cref{thm:08-dyn}）
+変量効果は$b\in\{-1,+1\}$（事前確率は各$1/2$）、生存確率は$\Prob(T>t\mid b)$が$b=-1$で$t=1,2,3$のとき$0.9,0.8,0.7$、$b=+1$で$0.8,0.6,0.4$である。ほかの時刻の$\Prob(T>t\mid b)$は、各$b$について$t$の非増加な連続関数（$t=0$で$1$）になるように定めてよい。時刻$1$の測定の尤度比$p(y\mid b=+1)/p(y\mid b=-1)$は$3$、時刻$2$の測定では$1/3$であった。
+(1) 時刻$1$に生存している人の$b$の事後分布と$\pi(3\mid1)$を求めよ。(2) 逐次の更新で時刻$2$の事後分布を求め、$\pi(3\mid2)$を求めよ。
+\end{enshu}
+
+\begin{enshu}\Nan{B}\label[enshu]{enshu:08-B4}
+（目安25分／道具：\cref{thm:08-ss}(a)、重積分）
+定常なOU過程（定常分散$v$、速さ$\omega$）の積分$V_t=\int_0^tU_s\,\dd s$について、$0\le s\le t$で$\Cov(V_s,V_t)$を求め、$\Var V_t$を求めよ。また$\omega\to0$で$\Var V_t\approx vt^2$となることを確かめよ。
+\end{enshu}
+
+\begin{enshu}\Nan{C}\label[enshu]{enshu:08-C1}
+（目安50分／道具：\cref{prop:08-curv}）
+打ち切りのない指数分布の回帰で、$x_j\in\{0,1\}$の群の生存時間がハザード$\lambda_0e^{\alpha x_j}$をもつ。$\eta=\log\lambda_0$とする。各群の観測時間の合計を$S_0,S_1$、人数を$d_0,d_1$（$d_0,d_1\ge1$）とする。
+(1) 尤度の方程式から$\hat\eta,\hat\alpha$を求め、$(\eta,\alpha)$の観測情報行列$J$を書け。(2) $\eta$を$\hat\eta$に止めた場合と、$\eta$をプロファイルした場合の$\hat\alpha$の分散の近似値を求めよ。(3) $d_0=4$、$d_1=8$のとき、2つを比べよ。
+\end{enshu}
+
+\begin{enshu}\Nan{C}\label[enshu]{enshu:08-C2}
+（目安45分／道具：\cref{thm:08-monotone}の証明の考え方）
+ランダム切片$b\sim\Normal(0,\sigma_b^2)$（$\sigma_b>0$）、定数の基準ハザード$\lambda_0>0$、$\lambda(t\mid b)=\lambda_0e^{\alpha b}$（$\alpha\ne0$）で、測定が1回もないとする。$h>0$を固定して$\pi(t+h\mid t)$が$t$の狭義単調増加関数であることを示せ。集団のハザードについて何を意味するかを述べよ。
+\end{enshu}
+
+\begin{enshu}\Nan{C}\label[enshu]{enshu:08-C3}
+（目安40分／道具：\cref{prop:08-lm}）
+2値の過去の値$Y_0$と直近の値$Y_{\mathrm L}$がある。$t$で生存している人の$(Y_0,Y_{\mathrm L})$の確率は、$(0,0),(1,0),(0,1),(1,1)$が$0.4,0.1,0.1,0.4$、$\pi=\Prob(T\ge u\mid T>t,Y_0,Y_{\mathrm L})$はこの順に$0.9,0.7,0.6,0.4$である。$g(Y_{\mathrm L})=\Prob(T\ge u\mid T>t,Y_{\mathrm L})$とする。
+(1) $g(Y_{\mathrm L})$を求めよ。(2) 2つの予測のブライアースコアの期待値を計算し、差が$\E(\pi-g)^2$に一致することを確かめよ。(3) ランドマーク解析が推定するものを言葉で述べよ。
+\end{enshu}
+
+\begin{enshu}\Nan{C}\label[enshu]{enshu:08-C4}
+（目安45分／道具：\cref{prop:08-ident}）
+$r(t)=b+U_t+\varepsilon(t)$で、$\Var r(t)=6$。間隔$1,2,3$の共分散が$3,2,1.5$であった。
+(1) $e^{-\omega}$、$v$、$\sigma_b^2$、$\sigma^2$を求めよ。(2) 分散$6$と、間隔$1,2$の共分散$3,2$だけが分かる場合、非負の分散をもつ母数の組がいくつも作れることを、$a=e^{-\omega}$をパラメータにして示せ。
+\end{enshu}
+
+\begin{enshu}\Nan{D}\label[enshu]{enshu:08-D1}
+（目安数時間以上／研究への入口）
+累積効果型の関連構造$\lambda(t)=\lambda_0(t)\exp\{\alpha\int_0^tm(s)\,\dd s\}$、$m(s)=x(s)\transp\beta+z(s)\transp b+U_s$を、潜在過程の積分を通してハザードが決まるモデルとして定式化し、PR9 の枠組み（状態空間と積分観測）で尤度を書け。何が閉じて何が閉じないか、数値計算の難所を挙げよ。
+\end{enshu}
+
+\begin{enshu}\Nan{D}\label[enshu]{enshu:08-D2}
+（目安数時間以上／研究への入口）
+潜在過程版の$\omega$の誤特定（たとえば真はOUの揺れがあるのにランダム切片だけを当てる）が、動的予測の較正とブライアースコアに与える影響を調べる数値実験を設計せよ。データの生成、比べるモデル、指標、合格と失敗の基準、反復数の決め方を、実行の前に書くこと。
+\end{enshu}
+
+\begin{summarybox}\small
+\begin{itemize}[itemsep=0.2pt,topsep=0.5pt]
+\item 厳密な事後期待を使う EM は、$Q$を下げない更新で観測対数尤度を下げない（\cref{thm:08-em}）。区分定数ハザードの高さ、$\sigma^2$、$D$は閉じた式（\cref{thm:08-mstep}）、$\beta,\gamma,\alpha$はニュートン1回。求積で近似すると単調性は保証されない。
+\item 適応型求積は事後の最頻値と曲率に節点を合わせる。節点1個はラプラス近似（\cref{prop:08-laplace}）。
+\item 跳びを全部母数にした更新はブレスロー型で、分母は事後期待の和。跳びを止めた曲率はプロファイルの曲率以上（\cref{prop:08-curv}。最大点で$J$が正定値のとき）。
+\item $\pi(u\mid t)$は、測定が固定時刻・誤差が$(b,T)$と独立・打ち切り非情報・$\Lambda_0$連続のもとで、事後分布についての$S(u)/S(t)$の平均（\cref{thm:08-dyn}）。ランダム切片の現在値型なら$\alpha>0$で測定値の減少関数（\cref{thm:08-monotone}）。傾きの変量効果を入れると単調とは限らない（\cref{cex:08-slope}）。
+\item ランドマーク解析は直近の値を与えた確率を目標にする。模型が正しければ全履歴を使う$\pi$のブライアースコアが直近の値だけの予測より大きくなることはないが、模型が誤ればどちらが良いとも言えない。
+\item 定常OUを足した縦断の部分は、誤差が独立で時刻が固定なら、状態空間とカルマンフィルタで線形の手間（\cref{thm:08-ss}）。ハザードが$U$の指数に依ると閉じず、生き残った人の分布は正規でなくなる。
+\end{itemize}
+\end{summarybox}

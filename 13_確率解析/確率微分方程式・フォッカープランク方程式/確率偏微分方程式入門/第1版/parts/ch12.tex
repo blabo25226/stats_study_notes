@@ -1,0 +1,641 @@
+\setcounter{chapter}{11}
+\chapter{数値解法}\label{ch:12}
+両端を $0$ に固定した針金を $50$ 個の区間に区切り、区切りの点ごとに、毎回の時間刻み $\Delta t$ で乱数を足して温度をシミュレーションした。普通の確率微分方程式にならって乱数の大きさを $\sqrt{\Delta t}$ にし、区切りを細かくしたら、ゆらぎが消えてしまった。乱数の大きさを何倍にすればよかったのか。
+
+まず数を見る。基準の方程式 $\dd X=\Delta X\,\dd t+\dd W$（$(0,\pi)$、ディリクレ条件）を $J$ 個の区間に区切り（$\Delta x=\pi/J$）、時間刻み $\Delta t=0.2\,\Delta x^2$ の差分法で進める。中点の値の定常分散を、差分の式から計算したものが \cref{tab:12-intro} と \cref{fig:12-var} である。連続の方程式の値は $\pi/8=0.3927$（\cref{thm:04-inv}）で、正しい係数では格子を細かくするとこの値に近づく。誤った係数では、区間を2倍にするたびに分散がほぼ半分になる。
+\begin{center}\begin{minipage}{\linewidth}\centering\footnotesize
+\captionof{table}{差分法（$\Delta t=0.2\Delta x^2$）の中点の定常分散}\label{tab:12-intro}
+\begin{tabular}{lcccc}
+\toprule
+区間の数 $J$ & $16$ & $32$ & $64$ & $128$ \\
+\midrule
+係数 $\sqrt{\Delta t/\Delta x}$ & $0.4054$ & $0.3990$ & $0.3959$ & $0.3943$ \\
+係数 $\sqrt{\Delta t}$（誤り） & $0.0796$ & $0.0392$ & $0.0194$ & $0.0097$ \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.7\linewidth]{第1版/figs/ch12_var.pdf}
+\caption{中点の定常分散と区間の数（両対数）。}\label{fig:12-var}
+\end{figure}
+答えは $1/\sqrt{\Delta x}$ 倍である（$J=50$ なら $\sqrt{50/\pi}\approx3.99$ 倍）。この章では、この係数がどこから来るかを時空ホワイトノイズの定義から導き、時間の刻み方が何を正しく再現し、何を再現しないかを、固有モードごとの計算で調べる。
+
+\begin{goalbox}
+\begin{enumerate}[leftmargin=1.6em]
+\item 格子上のノイズの係数 $\sqrt{\Delta t/\Delta x^d}$ を導き、差分法の定常共分散を計算できる。
+\item 時間の方法ごとに、安定条件、定常分散、道の誤差（強い誤差）を1つのモードで計算し、全部のモードの和の次数を導ける。
+\item 乗法的ノイズで、伊藤型とストラトノビッチ型のどちらを離散化しているかを判定し、厳密値で検算できる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad M1（級数、広義積分）、PR1（優収束定理）、PR2（条件付き期待値）、PR4（伊藤解析、ストラトノビッチ積分、ホイン法）、PR6（勾配系の定常密度）、PR8 第1〜5章。この章が近似するのは、第5章の mild 解（解析的に弱く、確率論的に強い解）で、誤差は同じノイズで作った解どうしで測る。第6〜11章は保留なので使わない。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\footnotesize
+\captionof{table}{この章で証明なしに使う事実}\label{tab:12-tools}
+\begin{tabular}{L{104mm}L{46mm}}
+\toprule
+事実 & 出典 \\
+\midrule
+ホワイトノイズの性質、同時ガウスで無相関なら独立 & \cref{def:02-stwn,prop:02-wn-props}、PR2 定理9.6 \\
+ウィーナー積分の分散と等長性、オルンシュタイン・ウーレンベック（OU）過程の解 & PR4 定理2.13、命題3.12 \\
+確率畳み込みと不変測度、グリーン関数の展開 & \cref{thm:04-exist,thm:04-colored,thm:04-inv}、\cref{lem:04-green} \\
+条件付き期待値による2乗誤差の最小化 & PR2 第3章 \\
+固有値の単調性と数え上げ & \cref{thm:01-monotone,lem:01-count} \\
+ストラトノビッチ型と伊藤型の変換 & PR4 定理5.9 \\
+勾配系の定常密度の候補 & PR6 定理5.13 \\
+全直線の乗法的ノイズの mild 解の存在と一意性 & \Inyou\ \cite{foondunkhoshnevisan2009,walsh1986} \\
+差分法の収束次数、次数の限界、指数オイラー法の次数 & \Inyou\ \cite{gyongy1999,daviegaines2001,jentzenkloeden2009,djurdjevac2024} \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\begin{center}\begin{minipage}{\linewidth}\centering\footnotesize
+\captionof{table}{この章の主な記号}\label{tab:12-symbols}
+\begin{tabular}{L{30mm}L{120mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$J$、$\Delta x$ & 空間の区間の数と幅（$(0,\pi)$ では $\Delta x=\pi/J$、内部の点 $x_j=j\Delta x$） \\
+$\Delta t$、$t_n$、$\rho$ & 時間刻み、$t_n=n\Delta t$、$\rho=\Delta t/\Delta x^2$ \\
+$A_\Delta$、$\mu_k$ & 3点差分のラプラシアンと、$-A_\Delta$ の固有値（測度や非等方な距離の記号とは別） \\
+$\lambda$、$z$、$m$、$g$ & モードの減衰率、$z=\lambda\Delta t$、時間の方法の1歩 $x_{n+1}=mx_n+g\Delta\beta_n$ の係数 \\
+$\mathsf e(z)$ & 定常の2乗誤差の形を表す関数（\cref{thm:12-mode}） \\
+$\gamma$、$\chi$ & 有色ノイズ $Q=(-A)^{-\gamma}$ の指数、$\chi=1+\gamma-d/2$ \\
+$N$、$M$ & 固有モードの数、時間の歩数（計算量の節） \\
+$\kappa$、$\Phi$ & 乗法的ノイズの強さ（第4章のヘルダー指数とは別）、標準正規分布の分布関数 \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+% ======================================================
+\section{ノイズを格子に切る}\label{sec:12-space}
+時空ホワイトノイズは、点の値をもたない（\cref{cex:02-pointwise}）。格子の点に足せるのは、点のまわりの小さな箱で均した量である。時間の区間 $I_n=(t_n,t_{n+1}]$ と、点 $x_j$ を中心とする幅 $\Delta x$ の立方体 $Q_j$ をとる（\cref{fig:12-cell}）。
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=13mm,y=8mm,font=\small]
+\foreach \i in {0.5,1.5,...,5.5} \draw[bkgray!60] (\i,0) -- (\i,3);
+\foreach \j in {0,1,2,3} \draw[bkgray!60] (0.5,\j) -- (5.5,\j);
+\fill[bkblue!25] (2.5,1) rectangle (3.5,2);
+\foreach \i in {1,2,3,4,5} \fill (\i,0) circle (1.3pt);
+\node[below] at (3,0) {$x_j$};
+\node at (3,1.5) {$I_n\times Q_j$};
+\draw[<->] (2.5,3.25) -- node[above]{$\Delta x$} (3.5,3.25);
+\draw[<->] (5.8,1) -- node[right]{$\Delta t$} (5.8,2);
+\draw[->] (0.1,0) -- (0.1,3.3) node[above]{$t$};
+\node[left] at (0.1,1) {$t_n$};
+\end{tikzpicture}
+\caption{時空の箱 $I_n\times Q_j$。点 $x_j$ の $n$ 歩目に足す乱数は、この箱で均したノイズである。}\label{fig:12-cell}
+\end{figure}
+
+この量をとる理由は、差分法を「区間ごとの熱の収支」として読むと分かる。形式的に書いた $\partial_tu=\partial_x^2u+\dot W$ を $I_n\times Q_j$（$d=1$）で積分して $\Delta x$ で割ると
+\[
+\bar u_j(t_{n+1})-\bar u_j(t_n)=\frac1{\Delta x}\int_{t_n}^{t_{n+1}}\bigl\{\partial_xu(s,x_j+\tfrac{\Delta x}2)-\partial_xu(s,x_j-\tfrac{\Delta x}2)\bigr\}\dd s+\frac{W(\ind_{I_n\times Q_j})}{\Delta x}
+\]
+となる（$\bar u_j$ は $Q_j$ の上の平均）。右辺第1項の境界の傾きを隣の点との差分 $(u_{j\pm1}-u_j)/(\pm\Delta x)$ で置き換え、時刻を $t_n$ に固定すると、$\Delta t\,(A_\Delta u)_j$ になる。第2項は近似ではなく、ノイズの箱の上の平均そのものである。時空ホワイトノイズの解は $x$ で微分できないので、この計算は方法の作り方を説明する形式計算である。作った方法の正しさは、以下で別に調べる。
+
+\begin{meidai}[箱で均したノイズの分散]\label{prop:12-cell}
+\textbf{仮定} \jno{H1} $W$ は $[0,\infty)\times D$ の時空ホワイトノイズ（\cref{def:02-stwn}。$D\subset\R^d$ は有界開集合）。\jno{H2} $Q_j\subset D$ は体積 $\Delta x^d$ の立方体で、互いに重なりの体積が $0$。$\Delta t>0$。\par
+\textbf{主張} $\Delta W_j^n:=W(\ind_{I_n\times Q_j})/\Delta x^d$ は、$(n,j)$ について独立な $N(0,\Delta t/\Delta x^d)$ である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(H1) より、有限個の $W(\ind_{I_n\times Q_j})$ は平均 $0$ の同時ガウスベクトルで、共分散は箱の重なりの体積である（条件 (W1)〜(W3)）。(H2) と区間 $I_n$ の重なりのなさから、異なる箱の重なりは体積 $0$、同じ箱は $\Delta t\,\Delta x^d$ である。$\Delta x^{2d}$ で割ると分散 $\Delta t/\Delta x^d$、共分散 $0$ になる。同時ガウスで無相関だから独立である（PR2 定理9.6）。
+\end{proof}
+\noindent したがって、格子の点に足す乱数は $\sqrt{\Delta t/\Delta x^d}\,\eta_j^n$（$\eta_j^n$ は独立な標準正規変数）である。$\Delta W_j^n$ は時間の増分を空間で均した量で、時間の刻み $\Delta t$ はもう含まれているので、さらに $\Delta t$ を掛けない。
+
+\begin{reidai}[次元による係数]\label{reidai:12-coef}
+$\Delta t=0.01$、$\Delta x=0.1$ とする。$d=1$ と $d=3$ で、乱数に掛ける係数を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:12-coef}
+$d=1$ は $\sqrt{0.01/0.1}=\sqrt{0.1}\approx0.316$。$d=3$ は $\sqrt{0.01/0.001}=\sqrt{10}\approx3.16$。同じ $\Delta x$ でも次元が上がると乱数は大きくなる。
+\end{kaitou}
+\noindent\textbf{重なりを許すと}\quad (H2) の重なりのなさだけを外す。$d=1$ で隣の区間を半分重ねると、$\Cov(\Delta W_j^n,\Delta W_{j+1}^n)=\Delta t(\Delta x/2)/\Delta x^2=\Delta t/(2\Delta x)\ne0$ で、独立ではない。
+
+\subsection{3点差分の定常共分散}\label{ssec:12-semi}
+$(0,\pi)$、ディリクレ条件で、空間だけを離散化する。内部の点の値のベクトル $u=(u_1,\dots,u_{J-1})$ に対し
+\[
+(A_\Delta u)_j=\frac{u_{j+1}-2u_j+u_{j-1}}{\Delta x^2}\qquad(u_0=u_J=0)
+\]
+とする。計算はこの行列の固有ベクトルで行う。
+\begin{hodai}[3点差分の固有ベクトル]\label{lem:12-eigen}
+\textbf{仮定} \jno{H1} $J\ge2$、$\Delta x=\pi/J$、$A_\Delta$ は上の行列。\par
+\textbf{主張} $\varphi_k(j)=\sqrt{2/J}\,\sin(k x_j)$（$k=1,\dots,J-1$）は $\R^{J-1}$ の正規直交基底で、$-A_\Delta\varphi_k=\mu_k\varphi_k$、$\mu_k=(4/\Delta x^2)\sin^2(k\Delta x/2)$ が成り立つ。$\mu_k$ は $k$ について増加する。\ \Shoumei
+\end{hodai}
+\begin{proof}
+加法定理より $\sin k(x_j+\Delta x)+\sin k(x_j-\Delta x)=2\cos(k\Delta x)\sin kx_j$。$j=1$ と $j=J-1$ では $\sin kx_0=\sin kx_J=0$ なので、境界の条件 $u_0=u_J=0$ と矛盾しない。よって $A_\Delta\varphi_k=\Delta x^{-2}\{2\cos(k\Delta x)-2\}\varphi_k$ で、$2-2\cos\theta=4\sin^2(\theta/2)$ から固有値が出る。$0<k\Delta x/2<\pi/2$ なので $\mu_k$ は増加し、とくに相異なる。対称行列の相異なる固有値の固有ベクトルは直交する。長さは $\sum_{j=1}^{J-1}\sin^2kx_j=\frac{J-1}2-\frac12\sum_{j=1}^{J-1}\cos2kx_j$ で、$e^{2ik\pi/J}\ne1$ より $\sum_{j=0}^{J-1}\cos2kx_j=0$ だから $\sum_{j=1}^{J-1}\cos2kx_j=-1$、したがって和は $J/2$ である。
+\end{proof}
+\noindent 低い番号では $\mu_k\approx k^2$ で、連続の固有値に近い。最も高い番号では $\mu_{J-1}\approx4/\Delta x^2$ で、連続の値 $(J-1)^2\approx\pi^2/\Delta x^2$ の $4/\pi^2\approx0.41$ 倍しかない。\cref{prop:12-cell} の点ごとのノイズは $\Delta x^{-1/2}\dd\beta_j$ なので、
+\begin{equation}\label{eq:12-semi}
+\dd u=A_\Delta u\,\dd t+\Delta x^{-1/2}\,\dd\beta,\qquad\beta=(\beta_1,\dots,\beta_{J-1})\ \text{は独立な標準ブラウン運動}
+\end{equation}
+という有限次元の線形の確率微分方程式になる（境界に接する半分の区間には点がないので使わない）。
+
+\begin{teiri}[格子点では定常共分散が厳密]\label{thm:12-semi}
+\textbf{仮定} \jno{H1} $D=(0,\pi)$、ディリクレ条件、等間隔の格子（$J\ge2$）と3点差分。\jno{H2} ノイズは \cref{eq:12-semi} の係数 $\Delta x^{-1/2}$。\par
+\textbf{主張} \cref{eq:12-semi} の不変確率測度はただ1つ $N(0,C)$ で、$C_{ij}=\tfrac12G(x_i,x_j)$。ここで $G(x,y)=\min(x,y)(\pi-\max(x,y))/\pi$ である。すなわち、連続の方程式の定常解（\cref{thm:04-inv}）の格子点での共分散と、$J$ によらず一致する。\ \Shoumei
+\end{teiri}
+\begin{proof}
+固有座標 $\ip u{\varphi_k}$ は、$\varphi_k$ の正規直交性から、独立なブラウン運動で駆動される OU 過程 $\dd y_k=-\mu_ky_k\,\dd t+\Delta x^{-1/2}\dd\tilde\beta_k$ に分かれる（(H2)）。$\mu_k>0$ なので PR4 命題3.12 より各 $y_k$ の分布は $N(0,1/(2\mu_k\Delta x))$ に収束し、初期値の影響は消える。独立な $y_k$ の組の分布も、どの初期分布からでも同じ正規分布に弱収束するので、不変確率測度はこれだけである。作用素で書くと $C=\frac1{2\Delta x}(-A_\Delta)^{-1}$ で、$C$ は定常共分散の方程式（リヤプノフ方程式）$A_\Delta C+CA_\Delta+\Delta x^{-1}I=0$ の解である。\par
+残りは $(-A_\Delta)^{-1}_{ij}=\Delta x\,G(x_i,x_j)$ を示すことである（(H1)）。$j$ を固定して $w_i=G(x_i,x_j)$ とおく。$w_0=w_J=0$ で、$x\mapsto G(x,x_j)$ は $x_j$ だけで折れる折れ線であり、傾きは左で $(\pi-x_j)/\pi$、右で $-x_j/\pi$ である。したがって2階差分は $w_{i+1}-2w_i+w_{i-1}=0$（$i\ne j$）、$i=j$ では傾きの差に $\Delta x$ を掛けた $-\Delta x$ になる。すなわち $-A_\Delta w=\Delta x^{-1}e_j$（$e_j$ は第 $j$ 単位ベクトル）で、$w=\Delta x^{-1}(-A_\Delta)^{-1}e_j$。これは $(-A_\Delta)^{-1}_{ij}=\Delta x\,w_i$ である。
+\end{proof}
+
+\noindent\textbf{例（$J=2$）}\quad 点は $\pi/2$ の1つで、$A_\Delta=-8/\pi^2$、$C=\frac1{2(\pi/2)(8/\pi^2)}=\pi/8$。1点だけの格子でも、中点の定常分散は正しい。
+
+\noindent\textbf{例（$J=3$）}\quad 点は $\pi/3$、$2\pi/3$ の2つで、$\Delta x^{-2}=9/\pi^2$。2つの固有ベクトルは $(1,1)/\sqrt2$ と $(1,-1)/\sqrt2$、固有値は $\mu_1=9/\pi^2$、$\mu_2=27/\pi^2$ である。各座標の定常分散 $1/(2\Delta x\,\mu_k)$ は $\pi/6$ と $\pi/18$ だから、
+\[
+\Var u_1=\tfrac12\Bigl(\frac\pi6+\frac\pi{18}\Bigr)=\frac\pi9,\qquad\Cov(u_1,u_2)=\tfrac12\Bigl(\frac\pi6-\frac\pi{18}\Bigr)=\frac\pi{18}.
+\]
+グリーン関数の側は $\frac12G(\pi/3,\pi/3)=\pi/9$、$\frac12G(\pi/3,2\pi/3)=\pi/18$ で、一致する。個々の固有値は連続の値 $1,4$ と違う（$\mu_1\approx0.912$、$\mu_2\approx2.74$）のに、足し合わせた共分散は厳密である。
+
+\noindent\textbf{作用素を変えると}\quad (H1) の作用素に零次の項 $-u$ を加える（格子もノイズの係数もそのまま）。$J=2$ の定常分散は $1/\{2\Delta x(8/\pi^2+1)\}\approx0.176$、連続の方程式の $\pi/2$ の定常分散は $\sum_k e_k(\pi/2)^2/\{2(k^2+1)\}=\tanh(\pi/2)/4\approx0.229$ で一致しない。格子点で厳密になるのは、ディリクレ・ラプラシアンのグリーン関数が折れ線だからである。
+ただし一致しないのは有限の格子での話で、この例では格子を細かくすると連続の値に近づく。\cref{lem:12-eigen} の固有座標で中点の分散 $\sum_k\varphi_k(J/2)^2/\{2\Delta x(\mu_k+1)\}$ を計算すると、$J=2,4,8,16,32$ で $0.1758,0.2120,0.2246,0.2281,0.2290$ となる（極限は $0.2293$）。「どの格子でも厳密」と「細かくすれば正しい」を区別する。
+
+\subsection{誤った係数と、時間も離散にした場合}\label{ssec:12-wrong}
+ノイズを $\sqrt{\Delta t}\,\eta_j^n$ にすると、分散は正しいノイズの $\Delta x$ 倍になる。線形なので、共分散も $\Delta x$ 倍になる。次の系はこれを定量化する。陽的オイラー法
+\begin{equation}\label{eq:12-explicit}
+u^{n+1}=(I+\Delta t\,A_\Delta)u^n+\sqrt{\Delta t/\Delta x}\,\eta^n
+\end{equation}
+を考える。
+
+\begin{kei}[誤った係数ではゆらぎが消える]\label{kei:12-wrong}
+\textbf{仮定} \jno{H1} \cref{thm:12-semi} の格子で $J$ は偶数、\cref{eq:12-explicit} で $\Delta t=\rho\Delta x^2$、$0<\rho<1/2$ は $J$ によらず固定。\par
+\textbf{主張} (i) \cref{eq:12-explicit} の中点の定常分散 $v_J$ は $\pi/8\le v_J\le\pi/\{8(1-2\rho)\}$ をみたす。(ii) ノイズを $\sqrt{\Delta t}\,\eta^n$ にすると定常分散は $\Delta x\,v_J$ で、$J\to\infty$ で $0$ に近づく。\ \Shoumei
+\end{kei}
+\begin{proof}
+固有座標では1歩が $y^{n+1}=(1-z_k)y^n+\sqrt{\Delta t/\Delta x}\,\tilde\eta^n$（$z_k=\mu_k\Delta t\le4\rho<2$、$\tilde\eta^n$ は標準正規）なので、定常分散は $\frac{\Delta t/\Delta x}{1-(1-z_k)^2}=\frac{1}{\Delta x\,\mu_k(2-z_k)}$ で、$2-z_k\in[2-4\rho,2]$ より、半離散の値 $\frac1{2\Delta x\mu_k}$ の $1$ 倍以上 $1/(1-2\rho)$ 倍以下である。$\varphi_k(J/2)^2$ を掛けて足すと、半離散の中点の値 $\pi/8$（\cref{thm:12-semi}）の同じ倍数の範囲に入る。(ii) は共分散がノイズの共分散に比例することと (i) から従う。
+\end{proof}
+\noindent \textbf{端の $\rho=1/2$}\quad すべてのモードで $z_k<2$ なので定常分布はあるが、$J$ が偶数なら中点の定常分散は\emph{ちょうど} $\pi/4$ で、連続の値の2倍である。実際、$z_k=2\sin^2(k\Delta x/2)$ より各モードの分散は
+\[
+\frac1{\Delta x\,\mu_k(2-z_k)}=\frac{\Delta x}{8\sin^2\!\frac{k\Delta x}2\cos^2\!\frac{k\Delta x}2}=\frac{\Delta x}8\Bigl(\frac1{\sin^2(k\Delta x/2)}+\frac1{\cos^2(k\Delta x/2)}\Bigr)
+\]
+で、第1項は半離散の値 $1/(2\Delta x\mu_k)$、第2項は番号 $J-k$ のモードの第1項である。中点で残るのは奇数の $k$ で、$J$ が偶数なら $J-k$ も奇数だから、和は半離散の2倍になる。安定であることと、分散が正しいことは別である。
+
+\subsection{2次元では点の分散が発散する}\label{ssec:12-2d}
+$(0,\pi)^2$ の内部の点に、5点差分 $A_\Delta$ とノイズ $\Delta x^{-1}\dd\beta_j$（\cref{prop:12-cell} の $d=2$）をとる。固有ベクトルは $\varphi_k(j_1)\varphi_l(j_2)$、固有値は $\mu_k+\mu_l$ である。
+
+\begin{meidai}[2次元の点の分散]\label{prop:12-2d}
+\textbf{仮定} \jno{H1} 上の半離散系で $J\ge4$ は偶数。\par
+\textbf{主張} 中心の点の定常分散 $V_J$ は
+\[
+V_J=\frac2{\pi^2}\sum_{k,l<J,\ \text{奇}}\frac1{\mu_k+\mu_l}\ \ge\ \frac{2}{\pi^2}\cdot\frac{p}{32},\qquad p=\lfloor\log_2(J-1)\rfloor-1
+\]
+をみたし、$J\to\infty$ で $V_J\to\infty$。\ \Shoumei
+\end{meidai}
+\begin{proof}
+固有座標は独立な OU 過程で、定常分散は $1/\{2\Delta x^2(\mu_k+\mu_l)\}$。中心では $\varphi_k(J/2)^2=2/J$（$k$ 奇数）、$0$（$k$ 偶数）なので、足すと等号の式になる（$4/(2J^2\Delta x^2)=2/\pi^2$）。$\sin t\le t$ より $\mu_k\le k^2$。$M=2,4,\dots,2^p$ の区画 $k,l\in(M,2M]$ は重ならず、$2^{p+1}\le J-1$ なので範囲に入る。各区画には奇数の組が $M^2/4$ 個あり、$\mu_k+\mu_l\le k^2+l^2\le8M^2$ だから、区画の和は $1/32$ 以上である。
+\end{proof}
+\noindent 格子を細かくしても値が収束しないのは、数値の誤りではない。$d=2$ の連続の定常解は関数ではなく（\cref{prop:04-gff}）、点の値がないことが現れている。格子を細かくすれば必ず良くなる、とは言えない。
+
+発散は遅い。等号の式を直接足すと、$J=8,16,32,64,128$ で $V_J=0.244,0.300,0.355,0.410,0.466$ となり、$J$ を2倍にするごとに約 $0.055$（数値では $(\log2)/(4\pi)$ に近い）ずつ増える。この範囲だけを眺めると「収束が遅い」と読み違えやすい。2次元で意味があるのは、点の値ではなく、有界な関数 $\phi$ で均した量 $U_J(\phi)=\sum_ju_j\phi(x_j)\Delta x^2$ である。こちらの定常分散は格子によらず抑えられる。実際、定常共分散は $C=(-A_\Delta)^{-1}/(2\Delta x^2)$ なので、$\Var U_J(\phi)=\frac{\Delta x^2}2\phi^\top(-A_\Delta)^{-1}\phi\le\Delta x^2\abs\phi^2/(2\nu)$ である（$\nu=2\mu_1$ は最小の固有値、$\abs\phi^2=\sum_j\phi(x_j)^2$）。$t\in[0,\pi/2]$ で $\sin t\ge2t/\pi$ だから $\mu_1\ge4/\pi^2$、また $\Delta x^2\abs\phi^2\le\pi^2\sup\abs\phi^2$ なので、$\Var U_J(\phi)\le\pi^4\sup\abs\phi^2/16$ となる。シミュレーションの出力は、点の値ではなくこの形の量で報告する。
+
+% ======================================================
+\section{時間を刻む}\label{sec:12-time}
+数値解が「どれだけ合っているか」には、2つの測り方がある。時刻 $t_n$ で
+\[
+\text{強い誤差}\ \bigl(\E\norm{X(t_n)-X_n}^2\bigr)^{1/2},\qquad\text{弱い誤差}\ \abs{\E\phi(X(t_n))-\E\phi(X_n)}
+\]
+をとる（$\phi$ は調べたい量を表す関数）。強い誤差は、同じノイズで作った厳密解の道からのずれを測る。弱い誤差は分布の量のずれだけを測るので、$X_n$ をまったく別の乱数で作っても変わらない。\cref{sec:12-num} の対照はこの違いを使う。独立な道どうしの差は、分布が合っていても刻みを細かくして小さくならない。また三角不等式から $\abs{(\E\norm{X(t_n)}^2)^{1/2}-(\E\norm{X_n}^2)^{1/2}}$ は強い誤差以下なので、強い誤差が小さければ分散も合うが、逆は言えない。
+\subsection{1つのモード}\label{ssec:12-mode}
+線形の加法的ノイズでは、固有座標ごとに $\dd x=-\lambda x\,\dd t+\dd\beta$ という1次元の問題になる。時間の方法の多くは、$\Delta\beta_n=\beta(t_{n+1})-\beta(t_n)$ を使って $x_{n+1}=mx_n+g\Delta\beta_n$ と書ける（$z=\lambda\Delta t$）。例えば、線形陰的オイラー法は $x_{n+1}=x_n-\lambda\Delta t\,x_{n+1}+\Delta\beta_n$ を解いたもので、$m=g=1/(1+z)$ である。クランク・ニコルソン法は減衰項を両端の平均にする。$x_{n+1}=x_n-\frac z2(x_n+x_{n+1})+\Delta\beta_n$ を解いて
+\[
+x_{n+1}=\frac{1-z/2}{1+z/2}\,x_n+\frac1{1+z/2}\,\Delta\beta_n
+\]
+となる。半群オイラー法は $x_{n+1}=e^{-z}(x_n+\Delta\beta_n)$ とする（素朴にノイズにも $e^{-z}$ を掛ける方法である）。
+
+何を比べるかを先に決めておく。定常分散は $x_n$ の分布だけで決まり、乱数を別のものに取り替えても変わらない。道の誤差 $\E\abs{x(t_n)-x_n}^2$ は、厳密解と\emph{同じ}ブラウン運動を使って初めて意味をもつ。そのため下の定理では、分散と、厳密解との共分散を別々に計算する。
+
+\begin{teiri}[1つのモードの定常分散と道の誤差]\label{thm:12-mode}
+\textbf{仮定} \jno{H1} $\lambda>0$、$\Delta t>0$、$\beta$ は標準ブラウン運動、$x$ は $\dd x=-\lambda x\,\dd t+\dd\beta$、$x(0)=0$ の解。\jno{H2} $x_{n+1}=mx_n+g\Delta\beta_n$、$x_0=0$（$m,g$ は定数）。\jno{H3} $\abs m<1$。\par
+\textbf{主張} (i) $\Var x_n\to v:=g^2\Delta t/(1-m^2)$ で、$N(0,v)$ はこの差分方程式のただ1つの定常分布である。\par
+(ii) $\E[x(t_n)x_n]\to c:=\dfrac{g(1-e^{-z})}{\lambda(1-me^{-z})}$。\par
+(iii) $\E\abs{x(t_n)-x_n}^2$ は $n$ について増加し、$\mathsf e(z)/\lambda:=\frac1{2\lambda}+v-2c$ に収束する。ここで
+\[
+\mathsf e(z)=\frac12+\frac{g^2z}{1-m^2}-\frac{2g(1-e^{-z})}{1-me^{-z}}.
+\]\Shoumei
+\end{teiri}
+\begin{proof}
+$x_n=g\sum_{i=1}^nm^{i-1}\Delta\beta_{n-i}$ で、増分は独立だから $\Var x_n=g^2\Delta t\sum_{i\le n}m^{2(i-1)}\to v$（(H3)）。定常分布 $\pi$ があれば、$x_0\sim\pi$ をノイズと独立にとると $x_n=m^nx_0+g\sum\cdots$ で、$m^nx_0\to0$、和の部分は $N(0,v)$ に弱収束するので $\pi=N(0,v)$。逆に $N(0,v)$ は $m^2v+g^2\Delta t=v$ より定常である。\par
+(ii) $x(t_n)=\sum_{i=1}^n\int_{t_{n-i}}^{t_{n-i+1}}e^{-\lambda(t_n-s)}\dd\beta$（(H1)、PR4 命題3.12）。同じ区間の項だけが相関をもち、等長性より
+\[
+\E[x(t_n)\Delta\beta_{n-i}]=\int_{t_{n-i}}^{t_{n-i+1}}e^{-\lambda(t_n-s)}\dd s=e^{-z(i-1)}\frac{1-e^{-z}}\lambda.
+\]
+$gm^{i-1}$ を掛けて足すと等比級数で、$\abs{me^{-z}}<1$ より $c$ に収束する。\par
+(iii) 差は $x(t_n)-x_n=\sum_{i=1}^n\int_{t_{n-i}}^{t_{n-i+1}}\{e^{-\lambda(t_n-s)}-gm^{i-1}\}\dd\beta(s)$ で、項は独立、分散は $n$ によらない非負の数 $a_i$ の和 $\sum_{i\le n}a_i$ である。よって増加し、極限は $\lim\{\Var x(t_n)+\Var x_n-2\E[x(t_n)x_n]\}=\frac1{2\lambda}+v-2c$。最後に $\lambda v=g^2z/(1-m^2)$、$\lambda c=g(1-e^{-z})/(1-me^{-z})$ を入れる。
+\end{proof}
+
+\noindent 主な方法を当てはめると \cref{tab:12-schemes} になる（$\Var x(\infty)=1/(2\lambda)$ が正しい値）。指数オイラー法は、増分 $\Delta\beta_n$ ではなく、確率畳み込みの1歩 $\int_{t_n}^{t_{n+1}}e^{-\lambda(t_{n+1}-s)}\dd\beta(s)$（分散 $(1-e^{-2z})/(2\lambda)$ の正規変数）を直接使う方法で、線形の場合は $x_n=x(t_n)$ になり誤差は $0$ である。
+\begin{center}\begin{minipage}{\linewidth}\centering\footnotesize
+\captionof{table}{時間の方法の係数と定常分散（$z=\lambda\Delta t$）}\label{tab:12-schemes}
+\begin{tabular}{L{38mm}ccll}
+\toprule
+方法 & $m$ & $g$ & 定常分散 & 定常分布をもつ条件 \\
+\midrule
+陽的オイラー & $1-z$ & $1$ & $\dfrac1{\lambda(2-z)}$（過大） & $z<2$ \\
+線形陰的オイラー & $\dfrac1{1+z}$ & $\dfrac1{1+z}$ & $\dfrac1{\lambda(2+z)}$（過小） & すべての $z>0$ \\
+クランク・ニコルソン & $\dfrac{1-z/2}{1+z/2}$ & $\dfrac1{1+z/2}$ & $\dfrac1{2\lambda}$（厳密） & すべての $z>0$ \\
+半群オイラー & $e^{-z}$ & $e^{-z}$ & $\dfrac{\Delta t}{e^{2z}-1}$（過小） & すべての $z>0$ \\
+指数オイラー & $e^{-z}$ & — & $\dfrac1{2\lambda}$（厳密） & すべての $z>0$ \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+\noindent\textbf{(H3) を外すと}\quad 陽的オイラー法で $z>2$ なら $\abs m>1$ で、$\Var x_n=\Delta t\sum_{i<n}m^{2i}$ は指数的に発散する。端の $z=2$ では $m=-1$ で $\Var x_n=n\Delta t$ となり、ブラウン運動と同じ速さで発散する。
+
+表の見方を $z=1$ で確かめる。正しい値 $1/(2\lambda)$ に対する比は、陽的オイラー法が $2/(2-z)=2$ 倍、線形陰的オイラー法が $2/(2+z)=2/3$ 倍、半群オイラー法が $2z/(e^{2z}-1)=2/(e^2-1)\approx0.31$ 倍である。格子では最も高いモードの $z$ が $4\rho$ に近いので、$\rho$ を固定したまま格子を細かくしても、高いモードの比は $1$ に近づかない。
+
+\noindent\textbf{格子の安定条件}\quad 差分法 \cref{eq:12-explicit} ではモードの減衰率は $\mu_k$ で、最大は $\mu_{J-1}=(4/\Delta x^2)\cos^2(\pi/(2J))$。すべてのモードで $z<2$ となる条件は
+\[
+\Delta t<\frac{\Delta x^2}{2\cos^2(\pi/(2J))}.
+\]
+$\Delta t\le\Delta x^2/2$ はどの $J$ でも十分だが、1つの $J$ については少し大きい刻み（$J=10$ では $0.5125\,\Delta x^2$ 未満）でも安定である。比 $\rho$ を固定して格子を細かくするなら、すべての $J$ で安定な条件は $\rho\le1/2$ である。
+
+この条件は計算の手間に直接効く。$J=100$ なら $\Delta x^2/2=(\pi/100)^2/2\approx4.9\times10^{-4}$ で、時刻 $1$ まで少なくとも約 $2030$ 歩が要る。$J=200$ にすると刻みは $1/4$、歩数は $4$ 倍になり、点の数の $2$ 倍と合わせて手間は $8$ 倍になる。線形陰的オイラー法にはこの制限がなく、刻みは精度だけから決められる。ただし制限がないことは、大きい刻みで正確であることを意味しない（\cref{tab:12-schemes} の定常分散は過小である）。
+
+\subsection{全部のモードの和：時間の次数は $1/4$}\label{ssec:12-sum}
+$Q=I$ の基準の方程式では、$\lambda_k=k^2$ のモードを全部足す。1つのモードの誤差は $\mathsf e(k^2\Delta t)/k^2$ である。$\Delta t\to0$ の大きさを出すには、和を積分に直す。
+
+\begin{hodai}[単調な優関数がある場合のリーマン和]\label{lem:12-riemann}
+\textbf{仮定} \jno{H1} $F:(0,\infty)\to\R$ は連続。\jno{H2} 非増加な $\bar F\ge0$ で $\abs F\le\bar F$、$\int_0^\infty\bar F<\infty$ となるものがある。\par
+\textbf{主張} $h\sum_{k\ge1}F(kh)\to\int_0^\infty F(y)\,\dd y$（$h\downarrow0$）。\ \Shoumei
+\end{hodai}
+\begin{proof}
+$F_h(y):=F(kh)$（$y\in((k-1)h,kh]$）とおくと $\int_0^\infty F_h=h\sum_kF(kh)$。$kh\ge y$ と (H2) の単調性より $\abs{F_h(y)}\le\bar F(kh)\le\bar F(y)$。(H1) より各 $y>0$ で $F_h(y)\to F(y)$。優収束定理（PR1）を使う。
+\end{proof}
+
+$F$ に求めるのは連続性と優関数だけで、$0$ の近くで発散してもよい。
+
+先に答えの見当をつける。時間刻み $\Delta t$ で追えるのは、$z=k^2\Delta t$ が $1$ より小さいモード、すなわち $k<\Delta t^{-1/2}$ である。それより高いモードは1歩の間に何度も緩和するので、増分1個では追えず、誤差は解の分散 $1/(2k^2)$ と同じ大きさになる。後者を足すだけで $\sum_{k>\Delta t^{-1/2}}1/(2k^2)\approx\sqrt{\Delta t}/2$ となる。低いモードの誤差は $z^2/k^2=k^2\Delta t^2$ の程度で、$k<\Delta t^{-1/2}$ まで足すと $\Delta t^{-3/2}\cdot\Delta t^2=\sqrt{\Delta t}$ の程度である。両方とも $\sqrt{\Delta t}$ なので、平方根の次数は $1/4$ になる。以下でこれを極限の形にする。
+
+上界を作るため、まず $\mathsf e$ の式を整理する。線形陰的オイラー法では $m=g=1/(1+z)$ より $g^2z/(1-m^2)=1/(z+2)$、$1-me^{-z}=(1+z-e^{-z})/(1+z)$。次の上界を使う。$a:=1-e^{-z}$（$z-z^2/2\le a\le z-z^2/2+z^3/6$）と書くと、線形陰的オイラー法では
+\begin{equation}\label{eq:12-eimp}
+\mathsf e(z)=\frac12+\frac1{2+z}-\frac{2a}{z+a}=\frac{z^2+4(z-a)-3az}{2(2+z)(z+a)}.
+\end{equation}
+$a=z-\frac{z^2}2+\frac{z^3}6-\frac{z^4}{24}+\cdots$ を入れると、分子の $z^2$ の項は $1+2-3=0$ で消え、主要項は $\frac56z^3$、分母の主要項は $8z$ である。$0<z\le1$ では、$4(z-a)\le2z^2$、$-3az\le-3z^2+\frac32z^3$ より分子は $\frac32z^3$ 以下、分母は $a\ge z/2$ より $4z$ 以上だから $0\le\mathsf e(z)\le\frac38z^2$。また $\mathsf e(z)\le\frac12+\frac1{2+z}\le1$ がすべての $z$ で成り立つ（非負性は \cref{thm:12-mode}(iii) より）。$z\to0$ の主要項は $\mathsf e(z)=\frac5{48}z^2+O(z^3)$ である。クランク・ニコルソン法では $\mathsf e(z)=1-\frac{4a}{2a+z(2-a)}=\frac{2(z-a)-az}{2a+z(2-a)}$ で、$z\le1$ では分子の絶対値は $2z^2$ 以下、分母は $z$ 以上だから $\mathsf e(z)\le2z$、また $0\le\mathsf e\le1$。半群オイラー法の $\mathsf e(z)=\frac12+\frac z{e^{2z}-1}-\frac2{e^z+1}$ も有界で、$z=0$ で値 $0$ をもつ解析関数に延びるので $\abs{\mathsf e(z)}\le cz$（$z\le1$）となる。
+
+\begin{teiri}[全モードの強い誤差]\label{thm:12-strong}
+\textbf{仮定} \jno{H1} $D=(0,\pi)$、ディリクレ条件、$Q=I$、零初期値、条件 (B) のブラウン運動 $\beta_k$。\jno{H2} 各固有モード $k$ を、同じ $\beta_k$ の増分を使う線形陰的オイラー法、クランク・ニコルソン法、半群オイラー法のいずれかで進め、$X_n=\sum_kx_n^ke_k$ とする。\par
+\textbf{主張} $S(\Delta t):=\sum_{k\ge1}\mathsf e(k^2\Delta t)/k^2$ とおくと、$\sup_n\E\norm{X(t_n)-X_n}^2=S(\Delta t)$ で、
+\[
+\frac{S(\Delta t)}{\sqrt{\Delta t}}\to c^2:=\int_0^\infty\frac{\mathsf e(y^2)}{y^2}\,\dd y\quad(\Delta t\downarrow0),\qquad0<c^2<\infty.
+\]
+したがって誤差の2乗平均平方根は $c\,\Delta t^{1/4}$ の大きさで、強い次数は $1/4$ である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(H1) の独立性より $\E\norm{X(t_n)-X_n}^2=\sum_k\E\abs{x^k(t_n)-x_n^k}^2$。\cref{thm:12-mode}(iii) より各項は $n$ について増加して $\mathsf e(k^2\Delta t)/k^2$ に収束するので（(H2) で $\abs m<1$）、単調収束定理より $\sup_n$ と和を交換でき、$\sup_n=S(\Delta t)$ である。次に $\tau=\sqrt{\Delta t}$ とおくと
+\[
+S(\Delta t)=\sum_k\Delta t\,\frac{\mathsf e((k\tau)^2)}{(k\tau)^2}=\tau\cdot\Bigl(\tau\sum_kF(k\tau)\Bigr),\qquad F(y)=\frac{\mathsf e(y^2)}{y^2}.
+\]
+上の上界より $\abs{F(y)}\le c'\min(1,y^{-2})$ で、右辺は非増加で可積分だから、\cref{lem:12-riemann} より $\tau\sum F(k\tau)\to\int_0^\infty F$。積分が正であることは、$\mathsf e(z)>0$（$z>0$。\cref{thm:12-mode}(iii) の $i=1$ の項 $\int_0^{\Delta t}(e^{-\lambda s}-g)^2\dd s$ が正）から従う。
+\end{proof}
+
+\noindent\textbf{零初期値を外すと}\quad 決定論的な初期値 $\sum_kx_0^ke_k$ を与えると、解は初期値の減衰とノイズの項の和で、ノイズの項は平均 $0$ だから
+\[
+\E\norm{X(t_n)-X_n}^2=\sum_k\bigl(e^{-k^2t_n}-m_k^n\bigr)^2(x_0^k)^2+(\text{零初期値の誤差})
+\]
+となる（$m_k$ はモード $k$ の $m$）。第1項は次数 $1/4$ の話とは別の誤差である。$k=100$、$\Delta t=0.01$（$z=100$）で10歩進むと、厳密な減衰は $e^{-1000}$ でほぼ $0$、線形陰的オイラー法は $101^{-10}$ だが、クランク・ニコルソン法は $m=-49/51$ なので $(49/51)^{10}\approx0.67$ が残る。角のある初期値や点に集中した初期値にクランク・ニコルソン法を使うと、格子の細かさの振動が長く消えない。最初の数歩だけ線形陰的オイラー法を使うのが簡単な対策である（この対策の誤差の評価は、ここではしない）。
+
+\begin{meidai}[分散の欠損は $1/2$ 次]\label{prop:12-deficit}
+\textbf{仮定} \jno{H1} \cref{thm:12-strong} の (H1) で線形陰的オイラー法を使う。\par
+\textbf{主張} $D(\Delta t):=\lim_n\{\E\norm{X(t_n)}^2-\E\norm{X_n}^2\}=\sum_k\Bigl(\frac1{2k^2}-\frac1{k^2(2+k^2\Delta t)}\Bigr)$ は
+\[
+\frac{D(\Delta t)}{\sqrt{\Delta t}}\to\frac{\pi}{4\sqrt2}\qquad(\Delta t\downarrow0).
+\]\Shoumei
+\end{meidai}
+\begin{proof}
+各モードの分散は $n$ とともに増え、極限は $1/(2k^2)$ と $1/(k^2(2+k^2\Delta t))$ で抑えられるので、単調収束で和と極限を交換できる。差の項は $\frac{\Delta t}{2(2+k^2\Delta t)}$ だから $D=\tau\cdot\tau\sum_k\frac1{2(2+(k\tau)^2)}$（$\tau=\sqrt{\Delta t}$）。$F(y)=1/(2(2+y^2))$ は非増加で可積分だから \cref{lem:12-riemann} が使え、$\int_0^\infty F=\frac12\cdot\frac{\pi}{2\sqrt2}$。
+\end{proof}
+
+\noindent $D$ は $\phi(v)=\norm v^2$ に対する定常状態の弱い誤差である。この方程式と方法では、弱い誤差は $1/2$ 次、強い誤差は $1/4$ 次で、次数が2倍違う。理由は式で見える。$z$ が大きいモードで、弱い誤差と2乗の強い誤差はどちらも分散 $1/(2k^2)$ の程度なので、和はともに $\sqrt{\Delta t}$ になる。強い誤差はその\emph{平方根}である。
+
+定数を数値で求めると \cref{tab:12-const} になる（$c^2$ と欠損の定数 $c'$ は数値積分。クランク・ニコルソン法の欠損は $0$）。
+\begin{center}\begin{minipage}{\linewidth}\centering\footnotesize
+\captionof{table}{2乗平均誤差 $\approx c^2\sqrt{\Delta t}$、誤差の平方根 $\approx c\,\Delta t^{1/4}$、分散の欠損 $\approx c'\sqrt{\Delta t}$}\label{tab:12-const}
+\begin{tabular}{lccc}
+\toprule
+方法 & $c^2$ & $c$ & $c'$ \\
+\midrule
+線形陰的オイラー & $0.3049$ & $0.552$ & $\pi/(4\sqrt2)\approx0.5554$ \\
+クランク・ニコルソン & $0.4540$ & $0.674$ & $0$ \\
+半群オイラー & $0.4323$ & $0.657$ & $0.915$ \\
+指数オイラー & $0$ & $0$ & $0$ \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\subsection{分布が正しいことと、道が正しいこと}\label{ssec:12-law}
+クランク・ニコルソン法は、各モードの定常分散が厳密である。ところが道の誤差は線形陰的オイラー法より大きい。理由は高い波数にある。$z\to\infty$ で $m\to-1$ なので、この方法の高いモードはほとんど減衰せず、毎回符号を変えながら分散 $1/(2\lambda)$ を保つ。厳密解との相関はなくなるので、誤差の分散は厳密解と数値解の分散の和 $1/\lambda$、つまり $\mathsf e\to1$ になる。線形陰的オイラー法の高いモードは分散が $0$ に近づき、誤差は厳密解の分散 $1/(2\lambda)$ だけ（$\mathsf e\to1/2$）である（\cref{fig:12-mode}）。\emph{不変な分布が正しいことと、道が正しいことは別の性質}である。目的が定常分布の量なら前者で足りるが、時間の相関や到達時刻を調べるなら後者が要る。$z=10$ の1つのモードで比べると、定常分散の比は線形陰的オイラー法が $2/(2+z)=1/6$、クランク・ニコルソン法が $1$ だが、$\mathsf e(10)$ はそれぞれ約 $0.40$ と $0.67$ で、順位が逆になる。
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.72\linewidth]{第1版/figs/ch12_mode.pdf}
+\caption{$\mathsf e(z)=\lambda\times$（1つのモードの定常の2乗誤差）。点線は $1/2$ と $1$。}\label{fig:12-mode}
+\end{figure}
+
+\begin{reidai}[$\Delta t=0.01$ の誤差]\label{reidai:12-error}
+基準の方程式を全モードで解くとき、$\Delta t=0.01$ の線形陰的オイラー法とクランク・ニコルソン法の、定常の誤差の2乗平均平方根と分散の欠損を見積もれ。解の大きさ $\sqrt{\E\norm{X}^2}$ と比べよ。
+\end{reidai}
+\begin{kaitou}{reidai:12-error}
+$\Delta t^{1/4}=\sqrt{\sqrt{0.01}}=\sqrt{0.1}\approx0.316$ なので、\cref{tab:12-const} より誤差は $0.552\times0.316\approx0.175$、クランク・ニコルソン法は $0.674\times0.316\approx0.213$。定常状態の $\E\norm X^2=\sum1/(2k^2)=\pi^2/12$ の平方根は約 $0.907$ なので、相対誤差は約2割である。分散の欠損は $0.5554\times\sqrt{0.01}\approx0.056$（$\Delta t=0.01$ の和を直接足すと $0.054$）で、全体の約 $7\%$。時間刻みを $1/16$ にして、ようやく道の誤差が半分になる。
+\end{kaitou}
+
+\begin{warnbox}[小さい刻みで次数を測るときの注意]
+モードを $N$ 個で打ち切ると、$N^2\Delta t$ が小さいところではすべてのモードが $z\ll1$ で、誤差は $\sum_{k\le N}\frac5{48}k^2\Delta t^2$ となり、次数 $1$ に見える（$N=8$、$\Delta t\le2^{-12}$ で傾き $0.999$）。無限次元の次数 $1/4$ が見えるのは $N^2\Delta t\gg1$ の範囲である。
+\end{warnbox}
+
+\subsection{有色ノイズ：次数は $\chi/2$}\label{ssec:12-colored}
+ノイズを $Q=(-A)^{-\gamma}$ にすると、モード $k$ の誤差は $\lambda_k^{-\gamma}\mathsf e(\lambda_k\Delta t)/\lambda_k$ になる。滑らかなノイズほど高い波数の寄与が小さく、次数が上がる。
+
+\begin{teiri}[有色ノイズの強い次数]\label{thm:12-colored}
+\textbf{仮定} \jno{H1} $D\subset\R^d$ は空でない有界開集合、ディリクレ条件、$Q=(-A)^{-\gamma}$、$\gamma\ge0$、零初期値。\jno{H2} $\chi:=1+\gamma-\frac d2\in(0,2)$。\jno{H3} 各固有モードを、同じブラウン運動の増分を使う線形陰的オイラー法で進める。\par
+\textbf{主張} $E(\Delta t):=\sup_n\E\norm{X(t_n)-X_n}^2=\sum_k\lambda_k^{-1-\gamma}\mathsf e(\lambda_k\Delta t)$ は、(i) 定数 $0<c_1\le c_2$ と $\Delta t_0>0$ があって $c_1\Delta t^{\chi}\le E(\Delta t)\le c_2\Delta t^\chi$（$\Delta t\le\Delta t_0$）。(ii) $d=1$、$D=(0,\pi)$ なら $E(\Delta t)/\Delta t^\chi\to\int_0^\infty\mathsf e(y^2)y^{-2-2\gamma}\,\dd y$。したがって誤差の2乗平均平方根の次数は $\chi/2=\frac12(1+\gamma-\frac d2)$ である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+等式は \cref{thm:12-strong} の証明と同じで、(H1) より各モードが独立だからである。\par
+(ii) $d=1$ では $\lambda_k=k^2$、$\chi=\gamma+\frac12$ で、(H2) は $0\le\gamma<\frac32$。$\tau=\sqrt{\Delta t}$ とおくと $E=\tau^{1+2\gamma}\cdot\tau\sum_kF(k\tau)$、$F(y)=\mathsf e(y^2)/y^{2+2\gamma}$、$1+2\gamma=2\chi$。\cref{eq:12-eimp} の後の上界から $F(y)\le c\,y^{2-2\gamma}$（$y\le1$）、$F(y)\le y^{-2-2\gamma}$（$y\ge1$）。そこで $\bar F(y)=c'\max(1,y^{2-2\gamma})$（$y<1$）、$c'y^{-2-2\gamma}$（$y\ge1$）とおけば非増加で、$\gamma<\frac32$ より $0$ で可積分である。\cref{lem:12-riemann} を使う。\par
+(i) 固有値の上下の評価を使う。$D$ は1辺 $b$ の立方体に含まれ、1辺 $a$ の立方体を含むので、\cref{thm:01-monotone} より $\lambda_k$ はこの2つの立方体の第 $k$ 固有値で上下から挟まれる。\cref{lem:01-count} の個数の上下評価から、立方体の第 $k$ 固有値は $k^{2/d}$ の定数倍で上下から挟めるので、$a_1k^{2/d}\le\lambda_k\le a_2k^{2/d}$。\emph{上界}：$\mathsf e(z)\le c\min(z^2,1)$。$K=\Delta t^{-d/2}$ で和を分ける。$k\le K$ では項は $c\,\Delta t^2\lambda_k^{1-\gamma}\le c'\Delta t^2k^{(2-2\gamma)/d}$ で、(H2) の $\chi<2$ は指数が $-1$ より大きいことと同じだから、和は $c''\Delta t^2K^{(2-2\gamma)/d+1}=c''\Delta t^{\chi}$。$k>K$ では項は $c\lambda_k^{-1-\gamma}\le c'k^{-2(1+\gamma)/d}$ で、$\chi>0$ より指数が $-1$ より小さく、和は $c''K^{1-2(1+\gamma)/d}=c''\Delta t^{\chi}$。\emph{下界}：$K_1=(a_1\Delta t)^{-d/2}$、$k\in[K_1,2K_1]$ では $z=\lambda_k\Delta t\in[1,L]$（$L=2^{2/d}a_2/a_1$）。$\mathsf e$ は連続で正だから $[1,L]$ で $e_0>0$ 以上。$K_1\ge2$ ならこの範囲の整数は $K_1/2$ 個以上で、各項は $e_0\lambda_k^{-1-\gamma}\ge e_0(L/\Delta t)^{-1-\gamma}$ だから、和は $c\,\Delta t^{1+\gamma-d/2}$ 以上である。
+\end{proof}
+\noindent $d=1$ で $\gamma=0,\frac12,1$ なら次数は $\frac14,\frac12,\frac34$ である（打ち切った和の両対数の傾きは $0.250,0.500,0.749$）。$\chi\le0$ では解が $L^2(D)$ 値で定まらない（\cref{thm:04-colored}）。上の端 $\chi=2$ では対数が付き、$\chi>2$ では低いモードだけで決まる $\Delta t$ の1次（誤差の平方根）で頭打ちになる（\cref{enshu:12-C2}）。仮定 (H2) の上端を外すと、主張の $\Delta t^{\chi}$ は成り立たなくなる。
+
+% ======================================================
+\section{次数の壁と計算量}\label{sec:12-wall}
+\subsection{ブラウン運動の増分だけを使う限界}\label{ssec:12-barrier}
+時間の次数 $1/4$ は、方法の工夫が足りないからではない。使う乱数を決めると、どんな公式を作っても下回れない誤差がある。線形の場合は、条件付き期待値が2乗誤差を最小にすることから直接示せる。
+
+\begin{meidai}[増分だけを使う方法の誤差の下限]\label{prop:12-lower}
+\textbf{仮定} \jno{H1} \cref{thm:12-strong} の (H1)。$\Delta t>0$、$\mathcal G$ はすべての増分 $\beta_k(t_{i+1})-\beta_k(t_i)$（$k\ge1$、$i\ge0$）が生成する $\sigma$ 加法族。\jno{H2} $Y$ は $\mathcal G$ 可測な $L^2(0,\pi)$ 値確率変数で、$\E\norm Y^2<\infty$。\par
+\textbf{主張} $r(z):=\dfrac12-\dfrac{\tanh(z/2)}z$ とおくと
+\[
+\E\norm{X(t_n)-Y}^2\ge\sum_{k\ge1}\bigl(1-e^{-2k^2t_n}\bigr)\frac{r(k^2\Delta t)}{k^2}=:R_n(\Delta t),
+\]
+等号は $Y=\E[X(t_n)\mid\mathcal G]$ のときである。$R_n$ は $n\to\infty$ で $R(\Delta t)=\sum_kr(k^2\Delta t)/k^2$ に増加し、
+\[
+\frac{R(\Delta t)}{\sqrt{\Delta t}}\to c_*^2:=\int_0^\infty\frac{r(y^2)}{y^2}\,\dd y\approx0.2805\qquad(\Delta t\downarrow0).
+\]\Shoumei
+\end{meidai}
+\begin{proof}
+$x^k:=\ip X{e_k}$、$y^k:=\ip Y{e_k}$ とする。(H2) より $y^k$ は $\mathcal G$ 可測で2乗可積分だから、$x^k(t_n)-\E[x^k(t_n)\mid\mathcal G]$ は $\E[x^k(t_n)\mid\mathcal G]-y^k$ と直交し、
+\[
+\E\abs{x^k(t_n)-y^k}^2\ge\E\abs{x^k(t_n)-\E[x^k(t_n)\mid\mathcal G]}^2.
+\]
+右辺を計算する。区間 $[t_i,t_{i+1}]$ の積分 $\xi=\int f\,\dd\beta_k$ と増分 $\Delta\beta$ は同時ガウスで、$\xi-(\Delta t^{-1}\int f\,\dd s)\Delta\beta$ は $\Delta\beta$ と無相関、したがって独立である。他の区間と他の $k$ の増分とも独立だから、残差の分散は $\int f^2\,\dd s-(\int f\,\dd s)^2/\Delta t$ になる。$f(s)=e^{-\lambda(t_n-s)}$、$\lambda=k^2$、終点から $i$ 番目の区間では
+\[
+e^{-2z(i-1)}\Bigl(\frac{1-e^{-2z}}{2\lambda}-\frac{a^2}{\lambda z}\Bigr),\qquad z=\lambda\Delta t,\ a=1-e^{-z}.
+\]
+区間ごとの残差は独立なので $i=1,\dots,n$ で足す。等比級数の和は $(1-e^{-2zn})/(1-e^{-2z})$ で、$1-e^{-2z}=a(2-a)$、$a/(2-a)=\tanh(z/2)$ だから、和は $(1-e^{-2\lambda t_n})\,r(z)/\lambda$ になる。$k$ で足して下限を得る。$Y=\E[X(t_n)\mid\mathcal G]$ は (H2) をみたし、等号を与える。
+
+$r\ge0$ は残差の分散だからで、$\tanh x\ge x-x^3/3$（$x\ge0$）より $r(z)\le z^2/24$、また $r(z)\le\frac12$。よって $F(y)=r(y^2)/y^2$ は $F\le\frac12\min(1,y^{-2})$ をみたし、\cref{thm:12-strong} の証明と同じく \cref{lem:12-riemann} が使える。$R_n\uparrow R$ は単調収束定理による。$c_*^2$ の値は数値積分である。
+\end{proof}
+\noindent 最小を与える $Y$ は漸化式で書ける。各モードを $x_{n+1}=e^{-z}x_n+\frac{1-e^{-z}}z\Delta\beta_n$ と進めればよい。\cref{thm:12-mode} の式に $m=e^{-z}$、$g=a/z$ を入れると $\mathsf e(z)=r(z)$ になる。最良でも次数は $1/4$ で、定数は $c_*\approx0.530$ である。線形陰的オイラー法の $c\approx0.552$（\cref{tab:12-const}）との差は約 $4\%$ にすぎず、増分を使う限り、公式の改良で得られるものは少ない。例えば $\Delta t=0.01$ なら下限は $0.530\times0.316\approx0.167$ である（\cref{reidai:12-error} の $0.175$ と比べる）。
+
+\noindent\textbf{(H2) を外すと}\quad $Y$ に増分以外の情報、具体的には $\int_{t_i}^{t_{i+1}}e^{-k^2(t_{i+1}-s)}\dd\beta_k$ を使わせると、指数オイラー法で $Y=X(t_n)$ となり、誤差は $0$ である。下限は方程式の性質ではなく、\emph{乱数の選び方}の性質である。
+
+デイヴィーとゲインズは、格子の上の長方形の増分を使う方法についても同じ型の下限を示した\ \Inyou\ \cite{daviegaines2001}（ここでは書誌を確かめ、内容は \cite{djurdjevac2024} の序論の記述で読んだ）。その記述では、時間 $M^{-1}$、空間 $N^{-1}$ の刻みで、時刻 $t$ の1点の値のばらつきのうち増分から決まらない部分が $M^{-1/4}+N^{-1/2}$ の定数倍以上残る。同じ次数の上界は、差分法とオイラー法についてギェンジが示している\ \cite{gyongy1999}（同上）。指数の $1/4$ と $1/2$ は、解の時間と空間のヘルダー指数（\cref{thm:04-holder,prop:04-lower}）と同じ数である。解が時間 $\Delta t$ の間に $\Delta t^{1/4}$ だけ動くのに、増分 $\Delta\beta$ からはその動きが決まらない。空間でも、$N$ 個のモードで打ち切ると、落ちる分は $\sum_{k>N}1/(2k^2)$ で、$1/(2(N+1))$ 以上 $1/(2N)$ 以下だから、誤差の平方根は $N^{-1/2}$ の大きさである。
+
+壁を越えるには、増分の代わりに確率畳み込みそのもの（\cref{tab:12-schemes} の指数オイラー法の乱数）を使う。非線形の項がある場合、ジェンツェンとクローデンが指数オイラー法を提案した\ \cite{jentzenkloeden2009}（要旨を読んだ。加法的な時空ホワイトノイズで、線形陰的オイラー法などより速く収束し、全体の計算量の次数が $1/6$ から $1/3$ に上がることを示すとされる）。その非線形項の仮定は強く、実質的に1次式しか扱えないことが後に指摘された\ \cite{djurdjevac2024}。同じ論文は、増大度が1次を超える非線形項も含む広いクラスについて、指数オイラー型の方法で時間の次数がほぼ $1$、空間がほぼ $1/2$ になることを証明した\ \Inyou\ \cite{djurdjevac2024}（要旨と序論を読んだ。トーラス上の定式化で、条件の詳細はここでは確かめていない）。
+
+\subsection{時間と空間の釣り合い}\label{ssec:12-cost}
+$N$ 個のモード、$M$ 歩の時間で、計算量を $NM$ とする（線形や対角な場合。非線形項を格子で計算すれば変換の手間が加わる）。
+
+\begin{meidai}[計算量あたりの誤差]\label{prop:12-cost}
+\textbf{仮定} \jno{H1} $a,b>0$。誤差が $\mathrm{err}(N,M)=N^{-a}+M^{-b}$ の形で、$N,M$ は正の整数。\jno{H2} 計算量の上限が $NM\le R$、$R\ge1$。\par
+\textbf{主張} $q=ab/(a+b)$ とすると、$R^{-q}\le\min\mathrm{err}\le(2^a+2^b)R^{-q}$。\ \Shoumei
+\end{meidai}
+\begin{proof}
+上界：$N=\lfloor R^{b/(a+b)}\rfloor$、$M=\lfloor R^{a/(a+b)}\rfloor$ は (H2) をみたし、切り捨てても半分以上だから $N^{-a}\le2^aR^{-q}$、$M^{-b}\le2^bR^{-q}$。下界：$\varepsilon=R^{-q}$ とする。$N^{-a}<\varepsilon$ かつ $M^{-b}<\varepsilon$ なら $NM>\varepsilon^{-1/a-1/b}=R$ となり (H2) に反する。よって $\mathrm{err}\ge\varepsilon$。
+\end{proof}
+\noindent この形の誤差の上界は、線形陰的オイラー法を $N$ 個のモードで打ち切る場合には定数まで分かる。
+\begin{kei}[打ち切りと時間刻みを合わせた上界]\label{kei:12-total}
+\textbf{仮定} \jno{H1} \cref{thm:12-strong} の (H1) で線形陰的オイラー法を使い、$X_n^N=\sum_{k\le N}x_n^ke_k$ とする。$\Delta t>0$。\par
+\textbf{主張} すべての $n$ で $\E\norm{X(t_n)-X_n^N}^2\le2\sqrt{\Delta t}+\dfrac1{2N}$。\ \Shoumei
+\end{kei}
+\begin{proof}
+$X_n^N$ は $N$ 番までのモードしかもたないので、直交性より誤差は $\sum_{k\le N}\E\abs{x^k(t_n)-x^k_n}^2+\sum_{k>N}\E\abs{x^k(t_n)}^2$ に分かれる。第1項は \cref{thm:12-strong} の $S(\Delta t)=\tau\cdot\tau\sum_kF(k\tau)$ 以下（$\tau=\sqrt{\Delta t}$）。\cref{eq:12-eimp} の後の上界 $\mathsf e(z)\le\min(\frac38z^2,1)$（$z\le1$）、$\mathsf e\le1$ より $F(y)\le\min(1,y^{-2})$ で、右辺は非増加だから $\tau\sum_kF(k\tau)\le\int_0^\infty\min(1,y^{-2})\,\dd y=2$。第2項は $\sum_{k>N}1/(2k^2)\le1/(2N)$ である。
+\end{proof}
+\noindent 時刻 $T$ まで $M$ 歩で進むなら、右辺は $2\sqrt{T/M}+1/(2N)$ で、誤差の平方根は $M^{-1/4}$ と $N^{-1/2}$ の和の定数倍で抑えられる。定数 $2$ は粗く、漸近的な値は \cref{tab:12-const} の $c^2\approx0.30$ である。
+
+\begin{reidai}[目標の精度から $N$ と $M$ を決める]\label{reidai:12-NM}
+基準の方程式を時刻 $T=1$ まで線形陰的オイラー法で解き、$\E\norm{X(1)-X_M^N}^2\le0.02$ にしたい。誤差を打ち切りと時間刻みに $0.01$ ずつ割り当てて、$N$ と $M$ を決めよ。
+\end{reidai}
+\begin{kaitou}{reidai:12-NM}
+\cref{kei:12-total} より $1/(2N)\le0.01$ から $N=50$、$2\sqrt{1/M}\le0.01$ から $M=40000$ とすれば、目標は確実にみたされる。時間の項を漸近的な定数で $c^2\sqrt{\Delta t}\approx0.305/\sqrt M$ と見積もると、$\sqrt M\ge30.5$ より $M\approx930$ で足りる。前者は証明のある上界、後者は $\Delta t\to0$ の漸近値を使った見積もりで、約 $40$ 倍の開きは上界の定数の粗さから来る。指数オイラー法なら、線形の場合は時間の誤差がないので $M=1$ でよい。
+\end{kaitou}
+\noindent 増分を使う方法（$a=1/2$、$b=1/4$）では $q=1/6$、時間誤差が $M^{-1}$ になる方法（$a=1/2$、$b=1$）では $q=1/3$ である。ただし $M^{-1}$ は引用した次数の「ほぼ」の $\varepsilon$ と対数を落とした見積もりで、前提の誤差の形そのものは証明していない。線形の指数オイラー法は時間の誤差が $0$ なので、そもそも $M=1$ でよい。
+
+指数の違いは、必要な計算量の桁に現れる。定数を $1$ とみなすと、誤差を $0.1$ の程度にするには、$q=1/6$ で $R=10^6$、$q=1/3$ で $R=10^3$ の程度が要る。誤差をさらに $1/10$ にすると、前者は $10^6$ 倍、後者は $10^3$ 倍の計算量になる。
+
+% ======================================================
+\section{乗法的ノイズ}\label{sec:12-mult}
+ノイズの強さが解に依存する方程式 $\dd u=\partial_x^2u\,\dd t+\sigma(u)\,\dd W$ を、格子で
+\begin{equation}\label{eq:12-forward}
+u_j^{n+1}=u_j^n+\Delta t(A_\Delta u^n)_j+\sigma(u_j^n)\,\Delta W_j^n
+\end{equation}
+と進める（$\Delta W_j^n$ は \cref{prop:12-cell}）。右辺の $\sigma$ を $u^n$（区間の左端）で評価し、$\Delta W^n$ は $u^n$ と独立なので、$\E[\sigma(u_j^n)\Delta W_j^n\mid u^n]=0$ である。これは伊藤型の規約である。格子の解が連続の mild 解（伊藤・ウォルシュの解）に収束することは、$\sigma$ がリプシッツ連続などの条件の下で知られている\ \Inyou\ \cite{gyongy1999}（条件の詳細は確かめていない）。
+
+\subsection{ストラトノビッチ型は格子ごとに別の方程式}\label{ssec:12-strato}
+同じ格子でストラトノビッチ型を考えると、伊藤型との差は格子幅に依存する。
+\begin{meidai}[格子のストラトノビッチ補正]\label{prop:12-strato}
+\textbf{仮定} \jno{H1} $\sigma\in C^2(\R)$。\jno{H2} 有限次元の系 $\dd u_j=(A_\Delta u)_j\,\dd t+\sigma(u_j)\,\Delta x^{-1/2}\circ\dd\beta_j$（$\beta_j$ は独立）。\par
+\textbf{主張} (i) 伊藤型で書くと、ドリフトに $\dfrac{\sigma(u_j)\sigma'(u_j)}{2\Delta x}$ が加わる。(ii) $\sigma(u)=\kappa u$ なら、補正は $\kappa^2u_j/(2\Delta x)$ で、伊藤型の解 $y$ との間に $u(t)=e^{\kappa^2t/(2\Delta x)}y(t)$ が成り立つ。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(i) 拡散係数行列は $\sigma_{jk}(u)=\delta_{jk}\sigma(u_j)\Delta x^{-1/2}$ で、PR4 定理5.9 の補正 $\frac12\sum_{k,l}\sigma_{lk}\partial_l\sigma_{jk}$ は $k=l=j$ の項だけが残り、$\frac{\sigma(u_j)\sigma'(u_j)}{2\Delta x}$ になる（(H1)）。(ii) 代入する。$y$ を伊藤型の解 $\dd y=A_\Delta y\,\dd t+\kappa\Delta x^{-1/2}y\,\dd\beta$ とし、$u=e^{at}y$（$a=\kappa^2/(2\Delta x)$）とおくと、積の公式（$e^{at}$ は有界変動）より $\dd u=(A_\Delta+aI)u\,\dd t+\kappa\Delta x^{-1/2}u\,\dd\beta$。線形の系の解は一意なので、これが解である。
+\end{proof}
+\noindent $\kappa\ne0$ で格子を細かくすると、補正は $\Delta x^{-1}$ で発散する。例えば周期的な格子で $u_0=1$ なら、伊藤型の解は $\E y_j(t)=1$（$A_\Delta$ は定数を $0$ にする）なので、$\E u_j(t)=e^{\kappa^2t/(2\Delta x)}\to\infty$ である。予測子と修正子を使うホイン法は、SDEではストラトノビッチ型の解に収束する（PR4 定理10.9。滑らかさと有界性の仮定の下）。格子の上で使うと、格子ごとに補正の違う別の方程式を解くことになる（\cref{enshu:12-C1}）。連続の方程式として意味があるのは、前進型 \cref{eq:12-forward} の伊藤型である。
+
+\subsection{検算に使える厳密値}\label{ssec:12-exact}
+乗法的な場合は、解の分布が分からないことが多い。しかし全直線の $\dd Z=\partial_x^2Z\,\dd t+\kappa Z\,\dd W$、$Z(0,x)=1$ では、2次モーメントが厳密に求まる。熱核 $p_r(x)=(4\pi r)^{-1/2}e^{-x^2/(4r)}$ で mild 解は $Z(t,x)=1+\kappa\int_0^t\!\int_\R p_{t-s}(x-y)Z(s,y)\,W(\dd s\,\dd y)$ である。
+\begin{teiri}[2次モーメントの厳密値]\label{thm:12-moment}
+\textbf{仮定} \jno{H1} $Z$ は上の方程式の mild 解（予測可能で $\sup_{t\le T,x}\E Z(t,x)^2<\infty$。存在と一意性は \cite{foondunkhoshnevisan2009} の定理2.1。ウォルシュの確率積分\ \cite{walsh1986} の等長性を使う）。\par
+\textbf{主張} $\E Z(t,x)^2$ は $x$ によらず、
+\[
+\E Z(t,x)^2=2\,e^{\kappa^4t/8}\,\Phi\Bigl(\frac{\kappa^2\sqrt t}2\Bigr).
+\]\Shoumei
+\end{teiri}
+\begin{proof}
+$q(t,x):=\E Z(t,x)^2$ とする。確率積分の項の平均は $0$ で、等長性より2乗の平均は $\kappa^2\int_0^t\!\int p_{t-s}(x-y)^2q(s,y)\,\dd y\,\dd s$ だから（(H1)）、
+\begin{equation}\label{eq:12-renewal}
+q(t,x)=1+\kappa^2\int_0^t\!\int_\R p_{t-s}(x-y)^2\,q(s,y)\,\dd y\,\dd s.
+\end{equation}
+熱核は $\int p_r(y)^2\,\dd y=p_{2r}(0)=(8\pi r)^{-1/2}$ をみたす。そこで $x$ によらない解 $m(t)$ を先に作る。\cref{eq:12-renewal} は
+\begin{equation}\label{eq:12-volterra}
+m(t)=1+b\,(I m)(t),\qquad(If)(t):=\int_0^t\frac{f(s)}{\sqrt{\pi(t-s)}}\,\dd s,\quad b:=\frac{\kappa^2}{\sqrt8}
+\end{equation}
+になる。\emph{解の構成}：$\psi_n(t)=t^{n/2}/\Gamma(n/2+1)$ は、ベータ積分より $I\psi_n=\psi_{n+1}$ をみたす。級数 $m=\sum_{n\ge0}b^n\psi_n$ は $[0,T]$ で一様収束し、項ごとに $I$ を掛けられるので \cref{eq:12-volterra} をみたす。偶数項は $\sum_k(b^2t)^k/k!=e^{b^2t}$。奇数項は $x=b\sqrt t$ で $s(x)=\sum_kx^{2k+1}/\Gamma(k+3/2)$ となり、$s'(x)=2\sum_kx^{2k}/\Gamma(k+1/2)=2/\sqrt\pi+2xs(x)$、$s(0)=0$。$e^{x^2}\mathrm{erf}(x)$ も同じ方程式と初期値をみたすので $s(x)=e^{x^2}\mathrm{erf}\,x$。よって $m(t)=e^{b^2t}\{1+\mathrm{erf}(b\sqrt t)\}$。$1+\mathrm{erf}\,x=2\Phi(\sqrt2x)$、$b^2=\kappa^4/8$、$\sqrt2b\sqrt t=\kappa^2\sqrt t/2$ より主張の右辺になる。\par
+\emph{$q=m$}：$w=q-m$ は (H1) より $[0,T]\times\R$ で有界で（$\abs w\le K$）、\cref{eq:12-renewal} の差から $w(t,x)=\kappa^2\int_0^t\!\int p_{t-s}(x-y)^2w(s,y)\,\dd y\,\dd s$ をみたす。$\abs{w(s,y)}\le Kb^n\psi_n(s)$ がすべての $s,y$ で成り立てば、右辺の絶対値は $Kb^{n+1}(I\psi_n)(t)=Kb^{n+1}\psi_{n+1}(t)$ 以下である。$n=0$ から帰納して、すべての $n$ で成り立ち、$b^n\psi_n(t)\to0$ だから $w=0$。
+\end{proof}
+\noindent 結果を読む。$\kappa$ が小さいとき $\E Z^2=1+b\psi_1+\cdots=1+\kappa^2\sqrt{t/(2\pi)}+O(\kappa^4)$ である。第1の補正 $\kappa^2\int_0^t\!\int p_{t-s}^2=\kappa^2\sqrt{t/(2\pi)}$ は、ノイズを加法的にした $\kappa W$ の場合の分散そのもので、高次の項が解に比例するノイズの効果である。$t$ が大きいと $\E Z^2\approx2e^{\kappa^4t/8}$ と指数的に増える。平均は $\E Z=1$ のままなので、標本平均で $\E Z^2$ を推定すると、まれな大きな値に左右されて誤差が大きい。乗法的ノイズの検算を乱数なしの漸化式で行うのは、このためでもある。
+
+\noindent\textbf{次元を上げると}\quad $d=2$ の時空ホワイトノイズでは $\int p_r^2=(8\pi r)^{-1}$ が $r=0$ の近くで可積分でなく、等長性の式の右辺が定まらない。この方程式の mild 解の定式化そのものが $d=1$ に限られる。
+
+格子でも2次モーメントは乱数なしで計算できる。周期的な格子で \cref{eq:12-forward} の $\sigma(u)=\kappa u$、$u^0=1$ をとる。1歩は $u_j^{n+1}=(Pu^n)_j+\kappa u_j^n\,\Delta W_j^n$ で、$(Pv)_j=p_{-1}v_{j-1}+p_0v_j+p_1v_{j+1}$、$p_{\pm1}=\rho$、$p_0=1-2\rho$ である。$u^n$ と $\Delta W^n$ は独立で $\E\,\Delta W^n=0$ なので、積の期待値の交差項は消える。初期値が定数で格子が周期的だから $R^n(r)=\E u_j^nu_{j+r}^n$ は $j$ によらず、
+\[
+R^{n+1}(r)=\sum_{a,b\in\{-1,0,1\}}p_ap_b\,R^n(r+b-a)+\delta_{r0}\,\frac{\kappa^2\Delta t}{\Delta x}\,R^n(0),\qquad R^0(r)=1
+\]
+となる。第1項は熱の差分を両側の点に1回ずつ掛けたもの、第2項は同じ点の乱数どうしの積である。$\kappa=1.5$、$t=1$、周期 $20$、$\Delta t=0.2\Delta x^2$ の値は \cref{tab:12-moment} で、厳密値 $3.2751$ に近づく。
+\begin{center}\footnotesize
+\captionof{table}{格子の2点関数の漸化式による $\E Z(1,x)^2$（$\kappa=1.5$）}\label{tab:12-moment}
+\begin{tabular}{lccccc}
+\toprule
+$\Delta x$ & $0.1$ & $0.05$ & $0.025$ & 外挿 $2R_{0.025}-R_{0.05}$ & 厳密値 \\
+\midrule
+$R(0)$ & $3.3868$ & $3.3334$ & $3.3048$ & $3.2763$ & $3.2751$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+\noindent 誤差の大部分は時間の刻みから来る（空間だけを離散化した系の値は、ヴォルテラ方程式を数値で解くと $3.2703,3.2739,3.2748$）。同じ格子でストラトノビッチ型にすると、\cref{prop:12-strato}(ii) より値は $e^{\kappa^2t/\Delta x}$ 倍になり（$\Delta x=0.1$ で約 $e^{22.5}$ 倍）、格子を細かくするほど大きくなる。
+
+\begin{reidai}[格子の値から極限を外挿する]\label{reidai:12-richardson}
+\cref{tab:12-moment} の $R(0)$ の3つの値だけを使って、誤差が $\Delta x$ の何次かを調べ、$\Delta x\to0$ の値を推定せよ。
+\end{reidai}
+\begin{kaitou}{reidai:12-richardson}
+隣どうしの差は $3.3868-3.3334=0.0534$、$3.3334-3.3048=0.0286$ で、比は約 $1.87$ である。誤差が $C\,\Delta x^p$ なら比は $2^p$ だから、$p\approx1$ と見てよい。$R_h\approx R+Ch$ を $h$ と $h/2$ で解くと $R\approx2R_{h/2}-R_h$ である。細かい2つから $2\times3.3048-3.3334=3.2762$、粗い2つから $2\times3.3334-3.3868=3.2800$ となり、細かい組のほうが厳密値 $3.2751$ に近い。時間刻みは $\Delta t=0.2\Delta x^2$ なので、$\Delta x$ の1次は $\sqrt{\Delta t}$ の次数にあたる。次数を確かめずに2次の式 $(4R_{h/2}-R_h)/3$ を使うと、$3.2953$ となって外れる。
+\end{kaitou}
+
+% ======================================================
+\section{非線形項と検証の順序}\label{sec:12-verify}
+非線形項が $F=-V'$ の形なら、格子の系は $\dd u_j=\{(A_\Delta u)_j-V'(u_j)\}\dd t+\Delta x^{-1/2}\dd\beta_j$ である。$\mathcal E_\Delta(u)=\Delta x\sum_j\{\frac12((u_{j+1}-u_j)/\Delta x)^2+V(u_j)\}$（$j=0,\dots,J-1$、$V(u_0)$ は定数なので省いてよい）とおくと、右辺のドリフトは $-\Delta x^{-1}\nabla\mathcal E_\Delta$ だから、離散化した系も勾配系で、定常密度の候補は $e^{-2\mathcal E_\Delta(u)}$ である（PR6 定理5.13。$V$ が下に有界なら積分できる）。大域解の存在と不変性には、$V$ の増大の条件が要る。連続の方程式の解の存在は第6章（保留）の話題である。
+
+\subsection{1歩の計算手順}\label{ssec:12-impl}
+基準の方程式の1歩は、次のどちらかで書く。$\xi,\eta$ は毎回新しく作る独立な標準正規変数である。
+\begin{itemize}[leftmargin=1.4em]
+\item \textbf{差分法（線形陰的オイラー）}：$(I-\Delta t\,A_\Delta)u^{n+1}=u^n+\sqrt{\Delta t/\Delta x}\,\eta^n$。左辺は三重対角行列なので、1歩は $J$ に比例する手間で解ける。非線形項 $F$ は右辺に $\Delta t\,F(u^n)$ を足す。
+\item \textbf{固有モード（指数オイラー）}：$x^k_{n+1}=e^{-z}x^k_n+\dfrac{1-e^{-z}}{k^2}F_k(X_n)+\sqrt{\dfrac{1-e^{-2z}}{2k^2}}\,\xi^k_n$、$z=k^2\Delta t$。$F_k$ は $F(X_n)$ の第 $k$ 係数で、点の値は正弦変換で得る。
+\end{itemize}
+$z$ が小さいモードでは $1-e^{-z}$ が桁落ちするので、$\mathrm{expm1}$ を使う。同じノイズで細かい解と比べるときは注意が要る。指数オイラー法の乱数 $\zeta=\int_0^{\Delta t}e^{-\lambda(\Delta t-s)}\dd\beta$ を刻み半分の2歩から作る式は、$\zeta=e^{-\lambda\Delta t/2}\zeta_1+\zeta_2$ である（$\zeta_1,\zeta_2$ は前半と後半の乱数）。増分の和 $\Delta\beta_1+\Delta\beta_2$ のように単純に足すと、別のノイズになる。
+
+\subsection{検証の順序}\label{ssec:12-order}
+数値計算の検証は、次の順に行う。(1) 線形の定常共分散（\cref{thm:12-semi}）。(2) 厳密値のある乗法的ノイズ（\cref{thm:12-moment}）。(3) 不変な分布（上の $e^{-2\mathcal E_\Delta}$）。(4) 細かい刻みの解との比較（自己収束）。それぞれが見つける誤りは \cref{tab:12-checks} のとおりである。
+\begin{center}\begin{minipage}{\linewidth}\centering\footnotesize
+\captionof{table}{検査と、その検査で見つかる誤り}\label{tab:12-checks}
+\begin{tabular}{L{40mm}L{60mm}L{48mm}}
+\toprule
+検査 & 見つかる誤り & 見つからない誤り \\
+\midrule
+(1) 定常分散 & ノイズの係数、拡散係数、境界の扱い & 時間の相関、道の誤差 \\
+(2) 乗法的な2次モーメント & 伊藤型とストラトノビッチ型の取り違え、$\sigma$ の評価点 & 非線形のドリフトの誤り \\
+(3) 不変な分布 & ドリフトの非線形項の符号と係数 & 緩和の速さ \\
+(4) 自己収束 & 収束しない実装、次数の低下 & 定数倍の誤り \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+(3) では、ドリフトとノイズの比が合っていれば分布は一致するので、両方を同じ率で取り違える誤り（時間の単位の誤り）は残る。自己収束だけで合格にしてはいけない。ノイズの係数を $\sqrt2$ 倍に間違えても、格子を細かくすると解は「ノイズが $\sqrt2$ 倍の方程式」の解に収束し、自己収束の検査は通る。定常分散だけが2倍になる。(1) の検査で初めて分かる。
+
+線形の場合にこれを式で見る。零初期値で係数を $c$ 倍した方法の解 $u^{(c)}$ は、同じ乱数なら $u^{(c)}=c\,u^{(1)}$ である。粗い刻みと細かい刻みの差も $c$ 倍になるだけなので、相対誤差も、両対数の傾きも、$c$ によらない。自己収束が確かめるのは「ある方程式の解に近づいていること」で、「目的の方程式であること」ではない。
+
+% ======================================================
+\section{数値実験}\label{sec:12-num}
+\noindent\textbf{目的と設定（実行前に固定）}\quad \texttt{verify/sim\_ch12.py}。乱数は \texttt{SeedSequence([20270102, 12, i])} の系列、合否は次のとおり。(12-A) \cref{eq:12-explicit}、$\Delta t=0.2\Delta x^2$、$J=8,16,32$、$T=4$、$R=25000$ 本。中点の分散が離散系の厳密値と $3$ 標準誤差（SE）以内、SEは $1\%$ 以下。誤った係数の値は厳密値から $3$SE を超えて離れ、$\Delta x$ 倍の値と $3$SE 以内。$\rho=0.52$（$J=16$）では分散が発散。(12-B) $N=1024$ モード、$T=1$、$\Delta t=2^{-4},\dots,2^{-10}$、$400$ 本。同じブラウン運動の2方法で、$\E\norm{X(1)-X_n}^2$ が $N$ モード・$n$ 歩の厳密な和と $3.57$SE 以内、SEは $2\%$ 以下、$\Delta t\le2^{-6}$ の傾きが $0.25\pm0.06$。対照として独立な道どうしの差は傾きの絶対値が $0.02$ 未満。(12-C) 確率アレン・カーン方程式 $\dd X=(\partial_x^2X+X-X^3)\dd t+\dd W$、$128$ モード、$T=0.5$、参照解は指数オイラー法の $\Delta t=2^{-13}$、$100$ 本。傾きが指数オイラー法で $0.75$ 以上、線形陰的オイラー法で $0.40$ 以下。(12-D) \cref{tab:12-moment} の外挿が厳密値と $0.5\%$ 以内。当初の予定から、12-A の終端時刻と 12-B のモード数は、時間がかかりすぎて結果が出る前に小さくした。
+
+\noindent\textbf{結果}\quad 12-A はすべて合格（$J=8,16$ の $\hat v$ は $0.4221$、$0.4036$、離散系の値は $0.4180$、$0.4054$。SE約 $0.004$）。12-B の2方法はすべての $\Delta t$ で理論値と合い、傾きは $0.254$（陰的）、$0.252$（クランク・ニコルソン）で合格（\cref{tab:12-runA,tab:12-runB}、\cref{fig:12-strong}）。誤差の平方根は陰的が $0.276$ から $0.095$、クランク・ニコルソンが $0.325$ から $0.115$ で、理論どおり後者が大きい。\textbf{対照は1回目が不合格}だった（傾き $-0.026$）。独立な道どうしの差は、少数の低いモードの大きなゆらぎが支配するためと考え、基準は変えずに、対照だけを新しい乱数の系列と4倍の $1600$ 本で1回やり直した。その値を \cref{tab:12-rerun} に示す。
+\begin{center}\begin{minipage}{\linewidth}\centering\footnotesize
+\captionof{table}{12-A の中点の分散（$25000$ 本）}\label{tab:12-runA}
+\begin{tabular}{lccc}
+\toprule
+$J$ & $8$ & $16$ & $32$ \\
+\midrule
+正しい係数：標本（SE） & $0.4221$（$0.0038$） & $0.4036$（$0.0036$） & $0.3945$（$0.0035$） \\
+正しい係数：厳密値 & $0.4180$ & $0.4054$ & $0.3990$ \\
+誤った係数：標本 & $0.1658$ & $0.0793$ & $0.0387$ \\
+誤った係数：$\Delta x\times$厳密値 & $0.1642$ & $0.0796$ & $0.0392$ \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+\noindent 誤った係数のシミュレーションだけを見ると、ばらつきは小さく、値は安定して見える。間違いは、格子を変えた結果を並べるか、厳密値と比べて初めて分かる。
+\begin{center}\begin{minipage}{\linewidth}\centering\footnotesize
+\captionof{table}{12-B の2乗平均誤差 $\E\norm{X(1)-X_n}^2$：標本（$400$ 本）と $N=1024$ モードの厳密な和}\label{tab:12-runB}
+\begin{tabular}{lcccc}
+\toprule
+$\Delta t$ & 陰的：標本 & 陰的：厳密 & CN：標本 & CN：厳密 \\
+\midrule
+$2^{-4}$ & $0.07626$ & $0.07568$ & $0.10551$ & $0.10320$ \\
+$2^{-6}$ & $0.03692$ & $0.03762$ & $0.05312$ & $0.05381$ \\
+$2^{-8}$ & $0.01848$ & $0.01857$ & $0.02709$ & $0.02721$ \\
+$2^{-10}$ & $0.00903$ & $0.00904$ & $0.01325$ & $0.01321$ \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+\noindent 刻みを $1/4$ にするごとに2乗誤差がほぼ半分になる。これが平方根の次数 $1/4$ である。
+\begin{center}\footnotesize
+\captionof{table}{対照の再実行と、12-C（確率アレン・カーン）}\label{tab:12-rerun}
+\begin{tabular}{L{56mm}L{90mm}}
+\toprule
+量 & 値 \\
+\midrule
+対照の再実行（独立な道） & 傾き $-0.009$（合格）。誤差の平方根 $1.206$（$\Delta t=2^{-6}$）、$1.234$（$2^{-10}$）。理論値の傾きは $-0.006$ \\
+12-C 指数オイラー法 & 傾き $0.961$。誤差の平方根 $0.0161$（$\Delta t=2^{-4}$）から $0.00059$（$2^{-9}$） \\
+12-C 線形陰的オイラー法 & 傾き $0.291$。誤差の平方根 $0.272$ から $0.098$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+\noindent 12-C はどちらも合格した。ただし参照解も離散解（刻み $2^{-13}$）で、最も細かい水準の $\Delta t=2^{-9}$ は参照の $16$ 倍にすぎないため、傾きは大きめに出うる。指数オイラー法の刻みごとの傾きは $0.79$ から $1.07$ とばらつく（標本の相対SEは最大 $5\%$）。この結果は \cref{sec:12-wall} の引用と矛盾しないが、次数の証明ではない。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.72\linewidth]{第1版/figs/ch12_strong.pdf}
+\caption{12-B の誤差の平方根（点は標本、線は $N$ モードの厳密な和）。}\label{fig:12-strong}
+\end{figure}
+
+\needspace{16\baselineskip}
+\begin{summarybox}
+\begin{itemize}[leftmargin=1.4em]
+\item 幅 $\Delta x$ の格子では、ノイズの1歩は $\sqrt{\Delta t/\Delta x^d}\,\eta$（\cref{prop:12-cell}）。
+\item $(0,\pi)$・ディリクレ条件・等間隔の3点差分の半離散系の定常共分散は、格子点で厳密（\cref{thm:12-semi}）。$\sqrt{\Delta t}$ だけだと $\Delta x$ 倍になって消える（$\rho<1/2$ 固定。\cref{kei:12-wrong}）。$2$ 次元の点の分散は発散する（\cref{prop:12-2d}）。
+\item 定常分散と道の誤差は、モードごとに \cref{thm:12-mode} の3つの式で分かる。
+\item 零初期値・$(0,\pi)$・ディリクレ・$Q=I$・増分を使う線形陰的オイラー法、クランク・ニコルソン法、半群オイラー法の強い次数は $1/4$。陰的法の分散の欠損は $1/2$ 次（\cref{thm:12-strong,prop:12-deficit}）。
+\item 同じ設定で、増分だけを使うどんな方法も、定常の時間の次数 $1/4$ を超えない（\cref{prop:12-lower}）。
+\item 有色ノイズ（$\chi\in(0,2)$、線形陰的オイラー法、有界開集合）では次数 $\chi/2$（\cref{thm:12-colored}）。
+\item 格子のストラトノビッチ型は $\kappa^2u/(2\Delta x)$ の補正をもち、格子ごとに別の方程式になる（\cref{prop:12-strato}）。
+\end{itemize}
+\end{summarybox}
+
+\noindent\textbf{この冊のここまで}\quad 第6〜11章と第13章は保留で、次の表の右は予定である。第4章で後の章に送った、定常解の時間の2次・4次の変分の収束と、$u(\cdot,x)$ が半マルチンゲールでないことの証明は、この章では扱わず第13章に回す。
+\begin{center}\footnotesize
+\begin{tabular}{L{14mm}L{66mm}L{14mm}L{54mm}}
+\toprule
+章 & 書いた内容 & 章 & 保留の章で扱うはずのこと \\
+\midrule
+1 & 固有値、$H^s$、熱半群 & 6 & 半線形方程式の解 \\
+2 & ガウス測度、ホワイトノイズ & 7 & 確率場の方法と乗法的ノイズ \\
+3 & ウィーナー過程と確率積分 & 8 & 変分法 \\
+4 & 確率熱方程式の正則性と不変測度 & 9 & 長時間挙動と準安定性 \\
+5 & 解の概念 & 10 & 粒子系・フィルタリング \\
+12 & 数値解法 & 11, 13 & 特異確率偏微分方程式、空間モデルと推測 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+% ======================================================
+\section{演習}\label{sec:12-enshu}
+\begin{enshu}\label{enshu:12-A1}\Nan{A}\ （使う道具：\cref{prop:12-cell}／目安5分）\par\nobreak
+$d=2$ の時空ホワイトノイズを、幅 $\Delta x=0.1$ の正方形の格子、時間刻み $\Delta t=0.001$ で離散化する。1歩で1つの格子点に足す乱数は、標準正規変数の何倍か。同じ刻みの $d=1$ では何倍か。
+\end{enshu}
+\begin{enshu}\label{enshu:12-A2}\Nan{A}\ （使う道具：固有値の式、\cref{thm:12-mode}／目安10分）\par\nobreak
+$(0,1)$、ディリクレ条件で $\dd u=2\,\partial_x^2u\,\dd t+\dd W$ を、幅 $\Delta x=0.01$ の等間隔の3点差分と陽的オイラー法で解く。(1) どの $\Delta x$ でも安定である（定常分布がある）ために十分な $\Delta t$ の範囲を求めよ。(2) この格子で定常分布がある最大の $\Delta t$（上限）を、$\cos$ を使って表せ。
+\end{enshu}
+\begin{enshu}\label{enshu:12-A3}\Nan{A}\ （使う道具：\cref{prop:12-cost}／目安8分）\par\nobreak
+誤差が $N^{-1/2}+M^{-1/4}$ の方法で、計算量 $NM=10^6$ を使う。$(N,M)=(100,10^4)$ と $(1000,1000)$ の誤差を比べよ。$\sqrt{10}\approx3.162$、$\sqrt{31.62}\approx5.623$ を使ってよい。
+\end{enshu}
+\begin{enshu}\label{enshu:12-B1}\Nan{B}\ （使う道具：1歩の式を解いて分散の漸化式を作る／目安20分）\par\nobreak
+$\dd x=-\lambda x\,\dd t+\dd\beta$（$\lambda>0$）に $\theta$ 法 $x_{n+1}=x_n-\lambda\Delta t\{(1-\theta)x_n+\theta x_{n+1}\}+\Delta\beta_n$（$0\le\theta\le1$）を使う。定常分布がある $z=\lambda\Delta t$ の範囲と、定常分散を求めよ。厳密な定常分散になる $\theta$ はどれか。
+\end{enshu}
+\begin{enshu}\label{enshu:12-B2}\Nan{B}\ （使う道具：\cref{thm:12-semi} の式を手で解く／目安20分）\par\nobreak
+$J=4$（内部の点3個）の半離散系 \cref{eq:12-semi} で、$(-A_\Delta)^{-1}$ を求め、定常共分散行列が連続の方程式の格子点の値と一致することを確かめよ。
+\end{enshu}
+\begin{enshu}\label{enshu:12-B3}\Nan{B}\ （使う道具：\cref{prop:12-deficit} の考え方と部分分数を使わない積分／目安20分）\par\nobreak
+基準の方程式を全モードで線形陰的オイラー法により解く。$\lim_{\Delta t\downarrow0}D(\Delta t)/\sqrt{\Delta t}$ を、和を積分に直して初等的な積分で求めよ。$\Delta t=0.0016$ のとき、分散の欠損はおよそいくらか。$\pi/\sqrt2\approx2.221$ を使ってよい。
+\end{enshu}
+\begin{enshu}\label{enshu:12-B4}\Nan{B}\ （使う道具：2つの誤差の釣り合い／目安25分）\par\nobreak
+$2$ 次元のある方法で、誤差が $N^{-1/2}+M^{-1/2}$（$N$ は1方向の格子点数、$M$ は時間の歩数）、計算量が $N^2M$ である。計算量の上限 $R$ のもとで最小の誤差は $R$ の何乗の大きさか。上下の評価で示せ。
+\end{enshu}
+\begin{enshu}\label{enshu:12-C1}\Nan{C}\ （使う道具：独立な乱数の期待値、\cref{prop:12-strato}／目安60分）\par\nobreak
+$\sigma(u)=\kappa u$、有限次元の格子の系で、ホイン法の1歩
+\begin{gather*}
+\tilde u=u^n+\Delta tA_\Delta u^n+\kappa\,\mathrm{diag}(u^n)\Delta W^n,\\
+u^{n+1}=u^n+\tfrac{\Delta t}2A_\Delta(u^n+\tilde u)+\tfrac\kappa2\,\mathrm{diag}(u^n+\tilde u)\Delta W^n
+\end{gather*}
+を考える（$\Delta W_j^n$ は独立な $N(0,\Delta t/\Delta x)$ で $u^n$ と独立）。(1) $\E[u^{n+1}\mid u^n]$ を $\Delta t$ の式で正確に求めよ。(2) 伊藤型の前進法 \cref{eq:12-forward} の $\E[u^{n+1}\mid u^n]$ と比べて、増えた1次の項を答え、それがどの方程式の伊藤型のドリフトに当たるかを述べよ。(3) 周期的な格子で $u^0=1$ のとき、(1) の式から $\E u_j^n$ を求め、$\Delta t\to0$ の後に $\Delta x\to0$ とした極限を述べよ。
+\end{enshu}
+\begin{enshu}\label{enshu:12-C2}\Nan{C}\ （使う道具：\cref{thm:12-colored} の証明の分割、$\mathsf e(z)$ の原点の展開／目安60分）\par\nobreak
+$(0,\pi)$、ディリクレ条件、$Q=(-A)^{-\gamma}$、線形陰的オイラー法で、$E(\Delta t)=\sum_{k\ge1}k^{-2-2\gamma}\mathsf e(k^2\Delta t)$ とする。$\mathsf e(z)=\frac5{48}z^2+O(z^3)$（$z\downarrow0$）と $0\le\mathsf e(z)\le\min(\frac38z^2,1)$（$z\le1$ では $\frac38z^2$）を使ってよい。(1) $\gamma>\frac32$ のとき $E(\Delta t)/\Delta t^2$ の極限を求めよ（$\zeta(s)=\sum k^{-s}$ を使ってよい）。(2) $\gamma=\frac32$ のとき $E(\Delta t)/(\Delta t^2\log(1/\Delta t))$ の極限を求めよ。(3) それぞれの強い次数を述べよ。
+\end{enshu}
+\begin{enshu}\label{enshu:12-D1}\Nan{D}\ （使う道具：有限体積法、数値実験／目安数時間）\par\nobreak
+$(0,\pi)$ の内部の点 $0=x_0<x_1<\dots<x_J=\pi$ が等間隔でない格子で、基準の方程式の差分法を作る。点 $x_j$ の受け持つ区間を $(x_{j-1/2},x_{j+1/2})$（中点どうしの間）とする。(1) 各点に足すノイズの分散を求め、定常共分散を調べよ。(2) 時間も離散化したときの安定条件と、非線形や2次元の非構造格子について何が分かっていて何が分かっていないかを整理し、正しさを確かめる検証の計画を立てよ。
+\end{enshu}

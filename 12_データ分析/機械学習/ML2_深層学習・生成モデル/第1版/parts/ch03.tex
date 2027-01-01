@@ -1,0 +1,621 @@
+\chapter{学習の実際：初期化・Adam・正規化}\label{ch:03}
+
+\begin{goalbox}\footnotesize
+\begin{enumerate}[nosep,leftmargin=*]
+\item 重みを乱数で始めたとき、層を1つ進むごとに値の2次モーメントが何倍になるかを、仮定を明示して計算し、ReLUで分散を$2/d_{l-1}$にとる理由を証明できる。
+\item 後ろ向きの値$\delta^{(l)}$について同じ計算をするときに要る「独立の仮定」が、どこで使われ、どこで成り立たないかを説明できる。
+\item Adamの偏り補正を導き、勾配の期待値が時間で変わるときと、比の期待値については何も言えないことを例で示せる。
+\item 1次元の凸な問題で、Adamが最適な点と逆の端へ進む例を、自分で計算して確かめられる。
+\item $\ell_2$罰則と重みの減衰が確率的勾配降下法（SGD）では同じ更新で、Adamでは違うこと、バッチ正規化が標本の間に依存を持ち込み、直前の重みの大きさを（$\varepsilon_{\mathrm{BN}}=0$のとき）無意味にすることを、式で示せる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad ML2 \cref{ch:01}（全結合網の定義と記号）、\cref{ch:02}（逆伝播。\cref{thm:02-bp}）。ML1 第5章（勾配降下と確率的勾配降下法）。PR2 第1・2章（分布、独立、積の期待値）。M1 第3章（連鎖律）。測度論の言葉は、確率変数の独立と期待値だけを使う。
+
+\noindent\textbf{最初の問い}\quad $50$層の網の重みを、分散$1$の乱数で始めると、出力はどのくらいの大きさになるか。分散を$1/100$にするとどうなるか。
+
+幅$2$の小さな例で、$1$層進むと値が何倍になるかを手で計算する。重みは$+1$か$-1$を確率$\frac12$ずつでとる（平均$0$、分散$1$）とし、切片は$0$、活性化は掛けないでおく。入力が$h=(1,0)\transp$なら、$a=Wh=(W_{11},W_{21})\transp$の成分はどちらも$\pm1$で、$\norm{a}^2=2$である。$\norm{h}^2=1$だったので、$2$乗の長さは$2$倍になった。次の層の入力がたとえば$h=(1,1)\transp$なら、$a_i=W_{i1}+W_{i2}$は$2,0,0,-2$を等しい確率でとり、$a_i^2$の平均は$(4+0+0+4)/4=2$、$\norm{a}^2$の平均は$4$で、$\norm{h}^2=2$のやはり$2$倍である。この「$2$」は、幅$2$と分散$1$の積である（\cref{thm:03-fwd}）。活性化にReLUを掛けると、負の成分が$0$になり、$2$乗の平均は半分になる。
+
+幅が$100$なら、倍率は幅と分散の積で決まり、層の数だけ掛かる。$1$層あたりの倍率を$\rho$と書くと、$50$層の後では$\rho^{50}$倍である。
+
+\begin{center}\small
+\begin{tabular}{cccc}
+\toprule
+重みの分散 & 活性化 & $1$層の倍率$\rho$ & $50$層の後$\rho^{50}$ \\
+\midrule
+$1$ & 掛けない（恒等写像） & $100$ & $10^{100}$ \\
+$1$ & ReLU & $50$ & 約$8.9\times10^{84}$ \\
+$1/100$ & 掛けない & $1$ & $1$ \\
+$1/100$ & ReLU & $1/2$ & 約$8.9\times10^{-16}$ \\
+$2/100$ & ReLU & $1$ & $1$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+分散$1$では値が桁あふれに向かい、分散$1/100$でもReLUを掛けると$0$へつぶれる。倍率をちょうど$1$にする分散が、活性化ごとに決まる。この章の前半は、この表を定理にする。後半は、勾配を使って母数を動かす手順（Adam、重みの減衰、バッチ正規化）について、言えることと言えないことを分ける。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\footnotesize\renewcommand{\arraystretch}{1.05}
+\captionof{table}{この章で扱う主張の区分}\label{tab:03-status}
+\begin{tabular}{L{50mm}L{45mm}L{46mm}}
+\toprule
+証明されていること & 経験則 & 未解決・この冊で扱わないこと \\
+\midrule
+重みが独立で平均$0$のとき、初期の時点での前向きの2次モーメントの漸化式。対称な重みとReLUでの係数$\frac12$。線形の網での後ろ向きの式。Adamの偏り補正（勾配の期待値が一定のとき）。Adamが逆の端へ進む$1$次元の例。SGDでの$\ell_2$罰則と重みの減衰の一致。スケール不変な関数の勾配の性質。 & ヒー・グロロットの初期化で深い網の学習が始めやすくなる。Adamは刻みの調整に鈍感で、多くの問題でそのまま動く。バッチ正規化を入れると、大きい刻みで学習できることが多い。 & 活性化のある網で、後ろ向きの「独立の仮定」が有限の幅でどのくらい正しいか（この章では数値で見るだけ）。学習が進んだ後の値の大きさ。バッチ正規化がなぜ効くか（原論文の説明は確立した事実ではない）。非凸な問題でのAdamの振る舞い。 \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\noindent\textbf{証明なしに使う事実}\quad
+\begin{enumerate}[label=(K\arabic*),leftmargin=*,nosep]
+\item （PR2 系2.7）独立な確率変数の族を重ならない組に分け、組ごとに、その組の変数だけの可測な関数を作ると、できた確率変数は独立である。
+\item （PR2 命題2.10）$X,Y$が独立で、どちらも可積分なら、$XY$も可積分で$\E[XY]=\E[X]\,\E[Y]$。
+\item （PR2 定理2.9、定理1.7）独立な確率変数の組の同時分布は、それぞれの分布の積である。同じ分布をもつ確率変数に同じ可測関数を掛けると、期待値は（一方が存在すれば）等しい。
+\item （M1 第3章）全微分可能な写像の合成の連鎖律（\cref{ch:02}の(K1)と同じ）。
+\end{enumerate}
+
+\begin{center}\begin{minipage}{\linewidth}\centering\footnotesize\renewcommand{\arraystretch}{1.05}
+\captionof{table}{この章の記号}\label{tab:03-symbols}
+\begin{tabular}{L{42mm}L{108mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$d_l$、$W^{(l)}$、$b^{(l)}$、$a^{(l)}$、$h^{(l)}$、$\sigma$、$\delta^{(l)}$、$J$ & \cref{ch:01,ch:02}と同じ。$a^{(l)}=W^{(l)}h^{(l-1)}+b^{(l)}$、$h^{(l)}=\sigma(a^{(l)})$、$\delta^{(l)}=\partial J/\partial a^{(l)}$。文献の$n_{\mathrm{in}}$、$n_{\mathrm{out}}$は、$W^{(l)}$については$d_{l-1}$、$d_l$ \\
+$s_l^2$、$\kappa$ & 第$l$層の重みの分散。$s_l^2=\kappa/d_{l-1}$と書くときの定数 \\
+$Q_l$、$D_l$、$\chi_l$ & $\E\norm{h^{(l)}}^2/d_l$、$\E\norm{\delta^{(l)}}^2/d_l$、$\frac1{d_l}\sum_j\E[\sigma'(a^{(l)}_j)^2]$（成分についての平均） \\
+$\rho$ & $1$層あたりの倍率 \\
+$\theta_t$、$g_t$、$\eta_t$、$\lambda$ & $t$歩目の母数（ML1 第5章の$x_t$）、そこで使う勾配、刻み、罰則の係数 \\
+$m_t,v_t,\hat m_t,\hat v_t$、$\beta_1,\beta_2$、$\varepsilon$ & Adamの移動平均と、偏りを補正したもの、移動平均の係数、分母に足す定数 \\
+$f_t$、$c_t$、$C$、$R_T$、$\Pi$ & \cref{sec:03-noconv}の例：$t$歩目の損失$f_t(\theta)=c_t\theta$、大きい勾配の値、後悔、$[-1,1]$への射影 \\
+$A_1,A_2,A_3$、$\Delta^*$、$r$ & 同じ例での$v_t$の極限、$1$周期の正味の進み、刻み$\eta_t=\eta t^{-r}$の指数 \\
+$B$、$z$、$\bar z$、$S_z^2$、$\gamma$、$\tau$、$\varepsilon_{\mathrm{BN}}$ & ミニバッチの大きさ、$1$つの素子のバッチ内の値、その平均と分散、正規化の後の倍率と切片、分母に足す定数 \\
+$\alpha$ & 正の定数倍（\cref{sec:03-bn}）。\cref{enshu:03-B1}だけは傾き \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+$v_t$は\cref{ch:01}では出力の重み、\cref{ch:02}では計算の図の節の値だったが、この章ではAdamの移動平均に使う。$c$は\cref{ch:01}の定数ではなく、例の勾配$c_t$にだけ使う。正規分布の分散と同じく、重みの分散も$s^2$と書き、活性化関数$\sigma$と重ねない。
+
+\section{前向きの値の大きさ}\label{sec:03-fwd}
+
+勾配法は、母数の初めの値を決めないと動かない。最小点のある滑らかな凸関数の勾配降下では、初めの値は最小点までの距離として誤差の上界に入るだけだが（ML1 定理5.5）、深い網では、初めの値が悪いと値と勾配が桁あふれするか$0$につぶれて、$1$歩目から進めない。そこで、初めの値を乱数でとり、層ごとの値の大きさを期待値で調べる。確率が入るのは重みだけで、入力$x$は固定する。したがって、この節と次の節の期待値$\E$は、\textbf{重みの乱数についての平均}であり、データについての平均ではない。
+
+\begin{teigi}[乱数による初期化]\label{def:03-init}
+\cref{def:01-net}の全結合網の母数を、次のように確率変数として決めることを\emphx{乱数による初期化}という。(I1) 切片は$b^{(l)}=0$。(I2) 重みのすべての成分$W^{(l)}_{ij}$（$1\le l\le L+1$、$1\le i\le d_l$、$1\le j\le d_{l-1}$）は独立で、$\E[W^{(l)}_{ij}]=0$、$\Var(W^{(l)}_{ij})=s_l^2\in(0,\infty)$。さらに(I3) 各成分の分布が$0$について対称、つまり$W^{(l)}_{ij}$と$-W^{(l)}_{ij}$が同分布のとき、\emphx{対称な初期化}という。入力$x\in\R^{d_0}$は確率変数ではない定数とし、$Q_l=\E\norm{h^{(l)}}^2/d_l$（$Q_0=\norm{x}^2/d_0$）と書く。
+\end{teigi}
+正規分布$\Normal(0,s_l^2)$、一様分布$\Unif(-\sqrt3s_l,\sqrt3s_l)$、$\pm s_l$を確率$\frac12$ずつとる分布は、どれも(I2)(I3)をみたす。$\Prob(W=2)=\frac15$、$\Prob(W=-\frac12)=\frac45$は、平均$0$、分散$\frac45+\frac15=1$で(I2)をみたすが、対称でないので(I3)をみたさない。$\sigma$が連続なら、$a^{(l)},h^{(l)}$は$x$と重みの連続な関数なので、確率変数である。
+
+\begin{teiri}[前向きの2次モーメント]\label{thm:03-fwd}
+次を仮定する。(H1) \cref{def:01-net}の全結合網で、$x\in\R^{d_0}$は定数、活性化関数$\sigma$は連続で、すべての$z$で$\abs{\sigma(z)}\le\abs z$。(H2) 母数は\cref{def:03-init}の(I1)(I2)で決める。このとき、
+\begin{enumerate}[label=(\alph*),leftmargin=*,nosep]
+\item すべての$1\le l\le L+1$と$i$について、$\E[a^{(l)}_i]=0$で、
+\begin{equation}\label{eq:03-fwd}
+\Var(a^{(l)}_i)=\E[(a^{(l)}_i)^2]=s_l^2\,\E\norm{h^{(l-1)}}^2=d_{l-1}s_l^2\,Q_{l-1}<\infty.
+\end{equation}
+特に、$\E[(h^{(l-1)}_j)^2]$が$j$によらない値$q$なら、$\Var(a^{(l)}_i)=d_{l-1}s_l^2\,q$。
+\item $\sigma$が恒等写像（$\sigma(z)=z$）なら、$Q_l=d_{l-1}s_l^2\,Q_{l-1}$（$1\le l\le L$）。したがって$s_l^2=1/d_{l-1}$ととれば、$Q_l=Q_0$がすべての$l$で成り立つ。
+\item (H3) $\sigma=\relu$で、初期化が対称（(I3)）とする。このとき各$a^{(l)}_i$の分布は$0$について対称で、$\E[\relu(a^{(l)}_i)^2]=\frac12\E[(a^{(l)}_i)^2]$、$Q_l=\frac12d_{l-1}s_l^2\,Q_{l-1}$（$1\le l\le L$）。したがって$s_l^2=2/d_{l-1}$ととれば（\emphx{ヒーの初期化}）、$Q_l=Q_0$、$\E[(a^{(l)}_i)^2]=2Q_0$がすべての$l$で成り立つ。\ \Shoumei
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+\textbf{(a)}\quad $l$についての帰納法で、「$h^{(l-1)}$は$W^{(1)},\dots,W^{(l-1)}$だけの連続な関数で、$\E\norm{h^{(l-1)}}^2<\infty$」を示しながら進む。$l=1$では$h^{(0)}=x$が定数なので成り立つ。$l$で成り立つとする。(H2)の(I1)より$a^{(l)}_i=\sum_jW^{(l)}_{ij}h^{(l-1)}_j$。(I2)と(K1)より、第$l$層の重みだけで決まる$W^{(l)}_{ij}W^{(l)}_{ik}$と、それより前の層の重みだけで決まる$h^{(l-1)}_jh^{(l-1)}_k$は独立である。コーシー・シュワルツの不等式より$\E\abs{W^{(l)}_{ij}W^{(l)}_{ik}}\le s_l^2$、$\E\abs{h^{(l-1)}_jh^{(l-1)}_k}\le\E\norm{h^{(l-1)}}^2<\infty$なので、どちらも可積分で、(K2)が使える。有限個の和なので期待値と和を入れ替えてよく、
+\[
+\E[(a^{(l)}_i)^2]=\sum_{j,k}\E\bigl[W^{(l)}_{ij}W^{(l)}_{ik}\bigr]\,\E\bigl[h^{(l-1)}_jh^{(l-1)}_k\bigr]=s_l^2\sum_j\E[(h^{(l-1)}_j)^2]=s_l^2\,\E\norm{h^{(l-1)}}^2.
+\]
+2つ目の等号では、$j\ne k$なら(I2)の独立と平均$0$から(K2)で$\E[W^{(l)}_{ij}W^{(l)}_{ik}]=\E[W^{(l)}_{ij}]\E[W^{(l)}_{ik}]=0$、$j=k$なら$s_l^2$であることを使った。同じく(K2)より$\E[a^{(l)}_i]=\sum_j\E[W^{(l)}_{ij}]\E[h^{(l-1)}_j]=0$（$h^{(l-1)}_j$は2乗が可積分なので可積分）。よって分散は2次モーメントに等しい。最後に(H1)の$\abs{\sigma(z)}\le\abs z$より$\E\norm{h^{(l)}}^2\le\E\norm{a^{(l)}}^2=d_ls_l^2\,\E\norm{h^{(l-1)}}^2<\infty$で、$h^{(l)}=\sigma(a^{(l)})$は$W^{(1)},\dots,W^{(l)}$の連続な関数だから、帰納法が進む。
+
+\textbf{(b)}\quad $h^{(l)}=a^{(l)}$なので、\cref{eq:03-fwd}を$i=1,\dots,d_l$について加えて$\E\norm{h^{(l)}}^2=d_ls_l^2\,\E\norm{h^{(l-1)}}^2$。両辺を$d_l$で割り、$\E\norm{h^{(l-1)}}^2=d_{l-1}Q_{l-1}$を入れると$Q_l=d_{l-1}s_l^2Q_{l-1}$。
+
+\textbf{(c)}\quad (I2)(I3)より、$-W^{(l)}$の成分は独立で、$W^{(l)}$の成分と同じ分布をもつ。(K1)より$W^{(l)}$の成分と$h^{(l-1)}$は独立なので、(K3)より、組$(-W^{(l)},h^{(l-1)})$と組$(W^{(l)},h^{(l-1)})$の同時分布は、同じ分布の積で、等しい。$a^{(l)}=W^{(l)}h^{(l-1)}$はこの組の連続な関数だから、$-a^{(l)}$と$a^{(l)}$は同分布である。$\varphi(z)=z^2\ind\{z>0\}$とおくと、$\relu(z)^2=\varphi(z)$で、すべての実数$z$で$z^2=\varphi(z)+\varphi(-z)$（$z=0$では両辺とも$0$）。$0\le\varphi(a^{(l)}_i)\le(a^{(l)}_i)^2$は可積分で、(K3)より$\E[\varphi(-a^{(l)}_i)]=\E[\varphi(a^{(l)}_i)]$だから、
+\[
+\E[(a^{(l)}_i)^2]=\E[\varphi(a^{(l)}_i)]+\E[\varphi(-a^{(l)}_i)]=2\,\E[\relu(a^{(l)}_i)^2].
+\]
+これを$i$について加え、(a)を使うと$\E\norm{h^{(l)}}^2=\frac12d_ls_l^2\E\norm{h^{(l-1)}}^2$、つまり$Q_l=\frac12d_{l-1}s_l^2Q_{l-1}$。$s_l^2=2/d_{l-1}$なら$Q_l=Q_{l-1}$で、\cref{eq:03-fwd}より$\E[(a^{(l)}_i)^2]=2Q_{l-1}=2Q_0$。$\relu$は連続で$\abs{\relu(z)}\le\abs z$なので、(H1)はみたされている。
+\end{proof}
+(c)では$\Prob(a^{(l)}_i=0)=0$を仮定していない。$z=0$で$z^2$が$0$になるので、$0$に確率が乗っていても等式は変わらない。この条件が要るのは、次の節で$\sigma'(a)^2$の期待値を計算するときである。(a)の式は成分$i$ごとの等式で、$\E[(h^{(l-1)}_j)^2]$が$j$によらないことは要らない。$\abs{\sigma(z)}\le\abs z$は、$h^{(l)}$の2乗が可積分であることを示すのに使った十分条件である。$\sigma$が有界でも可積分になるので、この条件は(a)に必要なわけではない。
+
+\begin{rei}\label{ex:03-fwd}
+冒頭の計算は、$d_0=d_1=2$、$s_1^2=1$、$x=(1,0)\transp$、$\sigma$が恒等写像の場合である。$Q_0=\frac12$、\cref{eq:03-fwd}より$\E[(a^{(1)}_i)^2]=1\cdot\norm x^2=1$、$Q_1=d_0s_1^2Q_0=1$で、$\norm{a^{(1)}}^2=2$と合う。ReLUなら(c)より$Q_1=\frac12$で、$\pm1$の重みの$4$通りを数えた値（成分ごとに確率$\frac12$で$1$、$\frac12$で$0$）と一致する。
+\end{rei}
+
+\begin{hanrei}[\cref{thm:03-fwd}の仮定を1つずつ外す]\label{cex:03-fwd}
+\begin{enumerate}[label=(\alph*),leftmargin=*,nosep]
+\item \textbf{(H3)の対称性を外す。}$d_0=d_1=1$、$x=1$とし、$\Prob(W^{(1)}=2)=\frac15$、$\Prob(W^{(1)}=-\frac12)=\frac45$とする。(H1)(H2)は成り立つ（平均$0$、分散$1$）。$a^{(1)}=W^{(1)}$なので$\E[\relu(a^{(1)})^2]=4\cdot\frac15=\frac45$で、$\frac12\E[(a^{(1)})^2]=\frac12$と違う。壊れるのは(c)で、(a)は成り立ったままである。
+\item \textbf{(H2)の平均$0$を外す。}$d_0=2$、$d_1=1$、$x=(1,1)\transp$とし、$W^{(1)}_{11},W^{(1)}_{12}$は独立で、$0$と$2$を確率$\frac12$ずつとる（平均$1$、分散$1$）。$a^{(1)}_1$は$0,2,2,4$を等確率でとるので$\E[(a^{(1)}_1)^2]=6$だが、\cref{eq:03-fwd}の右辺は$s_1^2\norm x^2=2$である。独立と分散の有限性は成り立っている。この例では$\E[a^{(1)}_1]=2\ne0$で、分散は$6-2^2=2$で、\cref{eq:03-fwd}の右辺と等しいままである。壊れたのは「$a$の平均が$0$」と、そこから出る「分散と2次モーメントが等しい」である。
+\item \textbf{(H2)の独立を外す。}(b)と同じ$x$で、$W^{(1)}_{11}=W^{(1)}_{12}$を、$\pm1$を確率$\frac12$ずつとる同じ$1$つの確率変数とする。どちらも平均$0$、分散$1$だが、$a^{(1)}_1=2W^{(1)}_{11}$で$\E[(a^{(1)}_1)^2]=4\ne2$。
+\end{enumerate}
+\end{hanrei}
+
+\subsection*{$\tanh$では近似にとどまる}
+$\tanh$は原点の近くで$\tanh z\approx z$である。ずれは$\abs{\tanh z-z}\le\abs z^3/3$で抑えられる（$g(z)=\tanh z-z+z^3/3$は$g(0)=0$、$g'(z)=z^2-\tanh^2z\ge0$なので、$z\ge0$で$z-z^3/3\le\tanh z\le z$。$z<0$は奇関数であることから従う）。したがって$a$が小さいうちは恒等写像と同じに振る舞い、\cref{thm:03-fwd}(b)の$s_l^2=1/d_{l-1}$が目安になる。ただし、これは$\abs a$が小さいという条件つきの近似で、等式ではない。正確に言えるのは次の不等式である。
+
+\begin{meidai}[$\tanh$では2次モーメントが必ず減る]\label{prop:03-tanh}
+(H1) \cref{thm:03-fwd}の(H2)を仮定し、$\sigma=\tanh$、$x\ne0$とする。このとき、すべての$1\le l\le L$で$0<Q_l<d_{l-1}s_l^2\,Q_{l-1}$。特に$s_l^2=1/d_{l-1}$なら、$Q_l$は$l$について狭義に減る。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$\tanh$は連続で$\abs{\tanh z}\le\abs z$だから、\cref{thm:03-fwd}の(H1)がみたされ、(a)が使える。$z\ne0$なら$0<\tanh^2z<z^2$、$z=0$なら両方$0$である。$Q_{l-1}>0$とする（$l=1$では$x\ne0$より成り立つ）。\cref{eq:03-fwd}より$\E[(a^{(l)}_i)^2]=d_{l-1}s_l^2Q_{l-1}>0$なので、$\Prob(a^{(l)}_i\ne0)>0$。非負の確率変数$(a^{(l)}_i)^2-\tanh^2(a^{(l)}_i)$は、この正の確率の事象の上で正だから、期待値が正である。よって$0<\E[\tanh^2(a^{(l)}_i)]<\E[(a^{(l)}_i)^2]$。$i$について加えて$d_l$で割ると$0<Q_l<d_{l-1}s_l^2Q_{l-1}$で、帰納法が進む。
+\end{proof}
+どのくらいの速さで減るかは、この命題からは分からない。\cref{sec:03-exp}の実験では、幅$256$、$s_l^2=1/d_{l-1}$のとき、$Q_1,Q_{10},Q_{20},Q_{30}$の推定値は$0.393,0.052,0.026,0.017$で、ゆっくり減った。$s_l^2=2/d_{l-1}$では$Q_l$は$2^l$倍にはならず、$0.31$付近で止まった（$\tanh$の値は$1$を超えないので、線形の近似が使えない）。
+
+\section{後ろ向きの値の大きさ}\label{sec:03-bwd}
+
+勾配は$\partial J/\partial W^{(l)}=\delta^{(l)}(h^{(l-1)})\transp$である（\cref{eq:02-bp-grad}）。$h^{(l-1)}$の大きさは前の節で分かったので、次は$\delta^{(l)}$の大きさを調べる。漸化式は\cref{eq:02-bp-delta}の$\delta^{(l)}=\sigma'(a^{(l)})\odot(W^{(l+1)})\transp\delta^{(l+1)}$で、形は前向きと同じである。ReLUの$\sigma'(0)$は$0$と約束する（\cref{sec:02-nonsmooth}）。前向きと違うのは、$\delta^{(l+1)}$が$W^{(l+1)}$と独立とは限らないことである。$\delta^{(l+1)}$は$\sigma'(a^{(l+1)})$を含み、$a^{(l+1)}=W^{(l+1)}h^{(l)}$は$W^{(l+1)}$で決まるからである。そこで、まず独立を\textbf{仮定として置いた}ときに何が出るかを計算し、次に、その仮定が本当に成り立つ場合と成り立たない場合を分ける。
+
+\begin{teiri}[後ろ向きの2次モーメント（仮定つき）]\label{thm:03-bwd}
+$1\le l\le L$を1つ決め、次を仮定する。(B0) $\sigma'(a^{(l)}_j)$（微分できない点では約束した値）は確率変数で$\abs{\sigma'(a^{(l)}_j)}\le1$、$\E\norm{\delta^{(l+1)}}^2<\infty$、$\delta^{(l)}$は\cref{eq:02-bp-delta}で決まる。(B1) $W^{(l+1)}$の成分は互いに独立で、平均$0$、分散$s_{l+1}^2$をもち、さらに$W^{(l+1)}$の成分の全体は、組$(a^{(l)},\delta^{(l+1)})$と独立である。(B2) 各$j$で、$\sigma'(a^{(l)}_j)^2$と$\norm{\delta^{(l+1)}}^2$は無相関である。このとき、各$j$で
+\begin{equation}\label{eq:03-bwd}
+\E[(\delta^{(l)}_j)^2]=s_{l+1}^2\,\E[\sigma'(a^{(l)}_j)^2]\,\E\norm{\delta^{(l+1)}}^2,
+\qquad\text{したがって}\quad D_l=d_{l+1}s_{l+1}^2\,\chi_l\,D_{l+1}.
+\end{equation}
+ノルムで書けば$\E\norm{\delta^{(l)}}^2=d_ls_{l+1}^2\chi_l\,\E\norm{\delta^{(l+1)}}^2$である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(B0)の漸化式を成分で書くと$\delta^{(l)}_j=\sigma'(a^{(l)}_j)\sum_iW^{(l+1)}_{ij}\delta^{(l+1)}_i$で、
+\[
+(\delta^{(l)}_j)^2=\sum_{i,k}W^{(l+1)}_{ij}W^{(l+1)}_{kj}\cdot\sigma'(a^{(l)}_j)^2\delta^{(l+1)}_i\delta^{(l+1)}_k .
+\]
+(B1)より、$W^{(l+1)}_{ij}W^{(l+1)}_{kj}$と$\sigma'(a^{(l)}_j)^2\delta^{(l+1)}_i\delta^{(l+1)}_k$は独立である。前者は$\E\abs{\cdot}\le s_{l+1}^2$、後者は(B0)より絶対値が$\norm{\delta^{(l+1)}}^2$以下で、どちらも可積分だから、(K2)より積の期待値は期待値の積になる。(B1)より$\E[W^{(l+1)}_{ij}W^{(l+1)}_{kj}]$は$i=k$なら$s_{l+1}^2$、$i\ne k$なら$0$なので、
+\begin{align*}
+\E[(\delta^{(l)}_j)^2]&=s_{l+1}^2\sum_i\E\bigl[\sigma'(a^{(l)}_j)^2(\delta^{(l+1)}_i)^2\bigr]=s_{l+1}^2\,\E\bigl[\sigma'(a^{(l)}_j)^2\norm{\delta^{(l+1)}}^2\bigr]\\
+&=s_{l+1}^2\,\E[\sigma'(a^{(l)}_j)^2]\,\E\norm{\delta^{(l+1)}}^2 .
+\end{align*}
+最後の等号が(B2)である。$j$について加えると$\E\norm{\delta^{(l)}}^2=s_{l+1}^2\,d_l\chi_l\,\E\norm{\delta^{(l+1)}}^2$。両辺を$d_l$で割り、$\E\norm{\delta^{(l+1)}}^2=d_{l+1}D_{l+1}$を入れると\cref{eq:03-bwd}の後半になる。
+\end{proof}
+
+この定理は「(B1)(B2)が成り立てば」という形で、(B1)(B2)が成り立つことは主張していない。成り立つと証明できるのは、次の場合である。
+
+\begin{meidai}[線形の網では仮定が成り立つ]\label{prop:03-lin}
+(H1) $\sigma$は恒等写像で、母数は\cref{def:03-init}の(I1)(I2)で決める。(H2) 目的関数は$J=u\transp a^{(L+1)}$で、$u\in\R^{d_{L+1}}$は定数とする。このとき、すべての$1\le l\le L$で\cref{thm:03-bwd}の(B0)(B1)(B2)が成り立ち、
+\[
+\E\norm{\delta^{(l)}}^2=d_ls_{l+1}^2\,\E\norm{\delta^{(l+1)}}^2,\qquad
+\E\norm{\delta^{(l)}}^2=\norm u^2\prod_{k=l+1}^{L+1}d_{k-1}s_k^2 .\quad\Shoumei
+\]
+\end{meidai}
+\begin{proof}
+(H2)より$\delta^{(L+1)}=\nabla_a(u\transp a)=u$で定数、(H1)より$\sigma'\equiv1$なので、\cref{eq:02-bp-delta}は$\delta^{(l)}=(W^{(l+1)})\transp\delta^{(l+1)}$となる。$l$を$L$から下げる帰納法で、$\delta^{(l+1)}$は$W^{(l+2)},\dots,W^{(L+1)}$だけの連続な関数（$l=L$では定数）で、$\E\norm{\delta^{(l+1)}}^2<\infty$であることが分かる（有限であることは、1つ前の段の結論から出る）。$a^{(l)}$は$W^{(1)},\dots,W^{(l)}$だけの関数だから、(I2)と(K1)より、$W^{(l+1)}$の成分の全体は組$(a^{(l)},\delta^{(l+1)})$と独立で、(B1)が成り立つ。$\sigma'(a^{(l)}_j)^2=1$は定数なので(B0)と(B2)も成り立つ。$\chi_l=1$を\cref{thm:03-bwd}に入れると前半の式、それを$l,l+1,\dots,L$について掛け合わせると後半の式になる。
+\end{proof}
+
+\begin{hanrei}[独立の仮定が成り立たない場合]\label{cex:03-bwd}
+\begin{enumerate}[label=(\alph*),leftmargin=*,nosep]
+\item \textbf{(B1)だけを外す。}幅がすべて$1$、$L=1$の線形の網$a^{(1)}=w_1x$、$a^{(2)}=w_2a^{(1)}$で、損失を$J=\frac12(a^{(2)}-y)^2$とし、$w_1,w_2$は独立に$\Normal(0,s^2)$（$s>0$）に従い、$x\ne0$とする。$\delta^{(2)}=w_2w_1x-y$は$w_2$と独立でないので（独立なら$\E[w_2^2(\delta^{(2)})^2]=\E[w_2^2]\,\E[(\delta^{(2)})^2]$のはずだが、下の計算でこの2つは違う）、(B1)は成り立たない。$\sigma'\equiv1$なので(B0)(B2)は成り立つ。$\delta^{(1)}=w_2\delta^{(2)}$で、$\E[w^2]=s^2$、$\E[w^3]=0$、$\E[w^4]=3s^4$より
+\[
+\E[(\delta^{(1)})^2]=\E[w_2^4]\E[w_1^2]x^2-2xy\,\E[w_2^3]\E[w_1]+y^2\E[w_2^2]=3s^6x^2+s^2y^2,
+\]
+一方\cref{eq:03-bwd}の右辺は$s^2\,\E[(\delta^{(2)})^2]=s^2(s^4x^2+y^2)=s^6x^2+s^2y^2$で、$2s^6x^2>0$だけ小さい。$x=0$なら$a^{(1)}=0$、$\delta^{(2)}=-y$が定数で(B1)が成り立ち、両辺は$s^2y^2$で一致する。
+\item \textbf{(B1)(B2)の両方が外れる。}幅がすべて$1$、$L=2$のReLUの網$a^{(1)}=w_1$（$x=1$）、$a^{(2)}=w_2\relu(a^{(1)})$、$J=w_3\relu(a^{(2)})$で、$w_1,w_2,w_3$は独立に$\Normal(0,s^2)$に従うとする。$a^{(2)}>0$となるのは$w_1>0$かつ$w_2>0$のときで、$\delta^{(2)}=\ind\{w_1>0,w_2>0\}w_3$、$\delta^{(1)}=\ind\{w_1>0\}w_2\delta^{(2)}=\ind\{w_1>0,w_2>0\}w_2w_3$。よって
+\[
+\E[(\delta^{(1)})^2]=\Prob(w_1>0)\,\E[w_2^2\ind\{w_2>0\}]\,\E[w_3^2]=\tfrac12\cdot\tfrac{s^2}2\cdot s^2=\tfrac{s^4}4 .
+\]
+\cref{eq:03-bwd}の右辺は$s^2\cdot\E[\sigma'(a^{(1)})^2]\cdot\E[(\delta^{(2)})^2]=s^2\cdot\frac12\cdot\frac{s^2}4=\frac{s^4}8$で、半分である。$\delta^{(2)}$は$w_2<0$のとき必ず$0$で、$w_2$と独立でないので(B1)が、$\sigma'(a^{(1)})^2=\ind\{w_1>0\}$と$(\delta^{(2)})^2$がどちらも$w_1>0$のときだけ正なので(B2)が、成り立たない。
+\end{enumerate}
+(B2)だけを外した例は作っていない。(B2)は証明の最後の等号で使う。
+\end{hanrei}
+(a)で重みを$\pm s$（確率$\frac12$ずつ）に替えると、$\E[w^4]=s^4$なので両辺が一致する。このときも(B1)は成り立っていない（\cref{enshu:03-C2}(3)）。仮定が成り立たなくても、結論が成り立つことはある。活性化のある幅の広い網で\cref{eq:03-bwd}がどのくらい合うかは、\cref{sec:03-exp}で数値で確かめる。
+
+\subsection*{ReLUと$\tanh$での係数、前向きとの折り合い}
+ReLUで、$a^{(l)}_j$の分布が$0$について対称なら（\cref{thm:03-fwd}(c)の仮定の下では対称である）、$\Prob(a^{(l)}_j>0)=\Prob(a^{(l)}_j<0)$なので、$\E[\sigma'(a^{(l)}_j)^2]=\Prob(a^{(l)}_j>0)=\frac12\bigl(1-\Prob(a^{(l)}_j=0)\bigr)$である。$\Prob(a^{(l)}_j=0)=0$なら$\chi_l=\frac12$となり、\cref{eq:03-bwd}は$D_l=\frac12d_{l+1}s_{l+1}^2D_{l+1}$と読める。$\Prob(a^{(l)}_j=0)=0$は、たとえば$l=1$、$x\ne0$で重みが密度をもつときに成り立つ。$l\ge2$では、前の層の素子が全部$0$になる事象（(b)の例では確率$\frac12$）の上で$a^{(l)}=0$となるので、厳密には成り立たない。
+
+成分あたりの2次モーメントで比べると、$W^{(l)}$を通るとき、前向きは$d_{l-1}s_l^2$倍（ReLUならその半分）、後ろ向きは$d_ls_l^2$倍（同じく半分）になる。$d_{l-1}\ne d_l$なら、両方を$1$にする$s_l^2$はない。\emphx{グロロットの初期化}$s_l^2=2/(d_{l-1}+d_l)$は、$1/d_{l-1}$と$1/d_l$の間をとった折り合いで\cite{glorot2010}、$\tanh$のように原点の近くで線形とみなせる活性化を想定した近似である。ヒーの初期化\cite{he2015}は、ReLUについて前向きの条件$s_l^2=2/d_{l-1}$をとる（後ろ向きの条件$2/d_l$をとる流儀もある）。
+
+\section{深さについての帰結}\label{sec:03-depth}
+
+\begin{kei}[倍率は層の数だけ掛かる]\label{cor:03-depth}
+\cref{thm:03-fwd}の(H1)(H2)を仮定し、幅がすべて等しく（$d_0=\dots=d_L=d$）、$s_l^2=\kappa/d$（$\kappa>0$）とする。(i) $\sigma$が恒等写像なら$Q_L=\kappa^LQ_0$。(ii) $\sigma=\relu$で初期化が対称（(H3)）なら$Q_L=(\kappa/2)^LQ_0$。つまり、$1$層あたりの倍率を$\rho$（(i)では$\kappa$、(ii)では$\kappa/2$）とすると、2次モーメントは$\rho^L$倍、標準偏差の目安$\sqrt{Q_L}$は$\rho^{L/2}$倍になる。\ \Shoumei
+\end{kei}
+\begin{proof}
+\cref{thm:03-fwd}(b)より(i)では$Q_l=d\cdot(\kappa/d)\,Q_{l-1}=\kappa Q_{l-1}$、(c)より(ii)では$Q_l=\frac\kappa2Q_{l-1}$。これを$l=1,\dots,L$について掛け合わせる。
+\end{proof}
+後ろ向きも、\cref{prop:03-lin}の線形の網では$\E\norm{\delta^{(l)}}^2$が$1$層ごとに$d_ls_{l+1}^2$倍で、同じ形になる。$\rho$が$1$から少し外れただけで、$L=50$では次のようになる。
+
+\begin{center}\small
+\begin{tabular}{cccccccc}
+\toprule
+$\rho$ & $0.5$ & $0.9$ & $0.99$ & $1$ & $1.01$ & $1.1$ & $1.5$ \\
+\midrule
+$\rho^{50}$ & $8.9\times10^{-16}$ & $5.2\times10^{-3}$ & $0.61$ & $1$ & $1.64$ & $1.2\times10^{2}$ & $6.4\times10^{8}$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+たとえば$\rho=0.9$は、付表（常用対数）より$\log_{10}9=0.9542$なので$\log_{10}0.9=-0.0458$、$50$倍して$-2.29=-3+0.71$、付表より$10^{0.71}\approx5.13$だから$0.9^{50}\approx5.1\times10^{-3}$である（$4$桁の付表で出せるのはここまでである。対数の丸めの誤差が$50$倍されるので、正確な値$5.15\times10^{-3}$とは$3$桁目が違う。表には正確な値を丸めた$5.2\times10^{-3}$を載せた）。$\rho=1.1$は$\log_{10}1.1=0.0414$、$50$倍して$2.07$、$10^{0.07}\approx1.175$だから$1.1^{50}\approx1.2\times10^2$。ReLUで$\kappa=1.8$と$\kappa=2.2$の違いが、$50$層で$4$桁以上の違いになる。値や勾配が層を重ねるごとに$0$へつぶれることを\emphx{勾配消失}、大きくなることを\emphx{勾配爆発}とよぶ。
+
+\begin{warnbox}[この計算が言っていること]
+\cref{thm:03-fwd,thm:03-bwd,cor:03-depth}は、\textbf{学習を始める前の時点}で、\textbf{重みの乱数について平均した}大きさの式である。個々の網の値は、この平均のまわりにばらつく。学習が$1$歩でも進むと重みはデータに依存し、(I2)の独立と平均$0$は一般に成り立たなくなる（\cref{sec:03-limits}(a)）。
+\end{warnbox}
+
+\section{数値で確かめる（その1）：層ごとの2次モーメント}\label{sec:03-exp}
+
+幅$d=256$（入力・隠れ層・出力とも）、$L=30$の網で、重みを$\Normal(0,\kappa/d)$、切片を$0$、入力を$x=(1,\dots,1)\transp$（$Q_0=1$）、目的関数を$J=u\transp a^{(L+1)}$、$u=(1,\dots,1)\transp$として、$\relu$（$\kappa=1,2,3$）と$\tanh$（$\kappa=0.5,1,2$）の$6$通りを調べた（\texttt{verify/sim\_ch03.py}）。独立な$3$個のシード（\texttt{SeedSequence(20260303).spawn(3)}）で$200$個ずつ、計$600$個の網を作り、$6$通りには同じ乱数を使った（対応のある比較）。標準誤差は$600$個の網の間のばらつきから求めた。
+
+\textbf{実行前に固定した合格基準}\quad (i) \cref{eq:03-fwd}：網ごとの差$\frac1d\norm{a^{(l)}}^2-\kappa\frac1d\norm{h^{(l-1)}}^2$の平均が、$l=2,11,21,31$の各層で標準誤差の$4$倍以内（厳密な等式なので、系統誤差の許容幅は$0$）。(ii) ReLUの$\frac1d\E\norm{a^{(l)}}^2=\kappa(\kappa/2)^{l-1}$（$l=11,21,31$）も同じ基準。(iii) \cref{eq:03-bwd}：比$r_l=\widehat{\E}[D]_l/(\kappa\,\widehat\chi_l\,\widehat{\E}[D]_{l+1})$（3つの期待値を別々に推定して割る）が、$l=1,10,20,30$で$\abs{r_l-1}\le4\,\mathrm{SE}+0.05$。この式は仮定つきなので、有限の幅によるずれの許容幅を$0.05$とした。(iv) ReLUで$D_1=(\kappa/2)^{30}$（許容幅$0.10$）。(v) $\tanh$の$\kappa=0.5,1$で$Q_{30}<Q_1$。(vi) ReLUの$a^{(l)}_i$がちょうど$0$になる成分が$0$個。
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.86\linewidth]{第1版/figs/fig03_var.pdf}
+\caption{層ごとの2次モーメントの推定値（$600$個の網の平均、縦軸は対数）。左は前向きの$\frac1d\norm{a^{(l)}}^2$、右は後ろ向きの$\frac1d\norm{\delta^{(l)}}^2$（出力側の$l=31$から左へ伝わる）。実線がReLU、破線が$\tanh$、点線はReLUの式$\kappa(\kappa/2)^{l-1}$と$(\kappa/2)^{31-l}$。平均$\pm$標準誤差の帯も描いてあるが、標準誤差は平均の$4\%$以下で、線の太さに隠れている。}\label{fig:03-var}
+\end{figure}
+
+結果はすべて基準をみたした（\texttt{verify/sim\_ch03.log}）。(i)の$24$個の検査で、平均を標準誤差で割った値の絶対値は最大$2.9$だった。(ii)の実測と理論の比は、$l=11,21,31$で$1.004$、$1.018$、$0.968$（標準誤差$0.020$、$0.030$、$0.032$）。ReLUは正の定数倍と入れ替えられるので、同じ乱数を使った$\kappa=1,2,3$の比は同じ値になる。(iii)の$r_l$は、ReLUで$0.989$、$0.996$、$1.007$、$1.001$（標準誤差$0.005$〜$0.007$）、$\tanh$の$\kappa=1$で$0.990$、$0.995$、$0.999$、$1.002$（標準誤差$0.004$〜$0.005$）で、$30$層すべてを通じた$\abs{r_l-1}$の最大は、$6$通りのどれでも$0.015$以下だった。(iv)の比は$1.007$（標準誤差$0.039$）。幅$256$では、独立の仮定から出した式は、標準誤差の$2$〜$3$倍の範囲で実測と合った。
+
+仮定がどのくらい効いているかを見るために、幅を$d=4$、深さを$L=5$に下げた網（$60$万個）でも$r_l$を計算した（合否には使わない報告）。ReLU（$\kappa=2$）では$r_1=1.058$、$r_3=1.214$（標準誤差$0.007$、$0.004$）、$\tanh$（$\kappa=1$）では$r_3=0.957$（標準誤差$0.002$）で、\cref{eq:03-bwd}は$1$層ごとの式としては合わない。この幅では$\widehat\chi_3=0.44$で、$\frac12$より小さい（素子が全部$0$になる網がある）。一方、ReLUで$D_1$を$(\kappa/2)^5$と比べた比は$0.989$（標準誤差$0.009$）で、\cref{eq:03-bwd}に$\chi_l=\frac12$を入れて掛け合わせた式とは合った。これは数値で見ただけで、証明ではない。
+
+\section{Adamと偏り補正}\label{sec:03-adam}
+
+ここからは、勾配を使って母数を動かす手順を扱う。ML1 第5章の確率的勾配降下法（SGD）は、$\theta_{t+1}=\theta_t-\eta_tg_t$と更新する。$g_t$は、データの一部（\emphx{ミニバッチ}）だけで計算した勾配で、無作為に選べば、全データの勾配の不偏な推定になる。ML1 命題5.29は各標本の損失が凸の場合の命題で、網の損失は母数について凸でないので、ここで直接確かめておく。$J=\frac1n\sum_{i=1}^nJ_i$で、各$J_i$が$\theta_t$で微分可能とする。大きさ$B$のミニバッチに番号$i$が現れる回数を$N_i$とすると$g_t=\frac1B\sum_iN_i\nabla J_i(\theta_t)$である。番号の選び方が$\theta_t$と独立で、$\E[N_i]=B/n$なら、$0\le N_i\le B$は有界なので、$\E[g_t\mid\theta_t]=\frac1B\sum_i\E[N_i]\,\nabla J_i(\theta_t)=\nabla J(\theta_t)$となる。凸性は使っていない。前の節までで見たとおり、深い網では、層によって勾配の大きさが何桁も違うことがある。全部の座標に同じ刻み$\eta_t$を使うと、勾配の大きい座標に合わせれば小さい座標が動かず、小さい座標に合わせれば大きい座標が発散する。そこで、座標ごとに、過去の勾配の大きさで割って刻みをそろえる方法が使われる。
+
+\begin{teigi}[Adam]\label{def:03-adam}
+$\beta_1,\beta_2\in[0,1)$、$\varepsilon\ge0$、刻み$\eta_t>0$、初めの値$\theta_1\in\R^p$を決める。$m_0=v_0=0\in\R^p$とし、$t=1,2,\dots$について、$\theta_t$での勾配（またはその推定）$g_t\in\R^p$を使って
+\begin{equation}\label{eq:03-adam}
+\begin{gathered}
+m_t=\beta_1m_{t-1}+(1-\beta_1)g_t,\qquad v_t=\beta_2v_{t-1}+(1-\beta_2)\,g_t\odot g_t,\\
+\hat m_t=\frac{m_t}{1-\beta_1^t},\qquad \hat v_t=\frac{v_t}{1-\beta_2^t},\qquad
+\theta_{t+1}=\theta_t-\eta_t\,\frac{\hat m_t}{\sqrt{\hat v_t}+\varepsilon}
+\end{gathered}
+\end{equation}
+と更新する手順を\emphx{Adam}という\cite{kingma2015}。平方根と割り算は座標ごとに行う。$\hat m_t,\hat v_t$を作る段を\emphx{偏り補正}という。$\varepsilon=0$のときは、$\hat v_t$の成分が$0$でない場合にだけ定義する。
+\end{teigi}
+$\beta_1=0.9$、$\beta_2=0.999$、$\varepsilon=10^{-8}$がよく使われる。$\beta_1=\beta_2=0$、$\varepsilon=0$なら$\hat m_t=g_t$、$\hat v_t=g_t\odot g_t$で、更新は$\theta_{t+1}=\theta_t-\eta_t\,\mathrm{sign}(g_t)$、つまり勾配の符号だけを使う方法になる。SGDは\cref{eq:03-adam}の形ではない（分母がない）。$m_t$だけを使い$v_t$で割らない方法（モーメンタムつきのSGD）も、Adamではない。
+
+偏り補正が要る理由を見る。$m_0=0$から始めるので、$m_1=(1-\beta_1)g_1$は、$\beta_1=0.9$なら勾配の$\frac1{10}$しかない。初めのうち、$m_t$は勾配の平均より小さく出る。どれだけ小さいかは、次のように正確に分かる。
+
+\begin{meidai}[偏り補正]\label{prop:03-bias}
+(H1) $\beta\in[0,1)$、$m_0=0$、$m_t=\beta m_{t-1}+(1-\beta)g_t$（$t\ge1$。$g_t$は実数）とする。このとき
+\begin{equation}\label{eq:03-ema}
+m_t=(1-\beta)\sum_{s=1}^t\beta^{t-s}g_s\qquad(\beta=0\text{ では }\beta^0=1\text{ と読む}).
+\end{equation}
+(H2) さらに、$g_1,\dots,g_t$が可積分な確率変数で、$\E[g_s]=\mu$が$s$によらないとする。このとき$\E[m_t]=(1-\beta^t)\mu$で、$\hat m_t=m_t/(1-\beta^t)$は$\E[\hat m_t]=\mu$をみたす。$g_s$を$g_s^2$に、$\mu$を$\E[g_s^2]$（$s$によらず有限とする）に替えれば、$v_t$と$\hat v_t$について同じことが言える。\ \Shoumei
+\end{meidai}
+\begin{proof}
+\cref{eq:03-ema}を$t$についての帰納法で示す。$t=1$では(H1)より$m_1=(1-\beta)g_1$。$t-1$で正しければ、$m_t=\beta(1-\beta)\sum_{s=1}^{t-1}\beta^{t-1-s}g_s+(1-\beta)g_t=(1-\beta)\sum_{s=1}^t\beta^{t-s}g_s$。次に(H2)より各$g_s$は可積分なので、有限和の期待値は期待値の和で、$\E[m_t]=(1-\beta)\mu\sum_{k=0}^{t-1}\beta^k=(1-\beta)\mu\cdot\frac{1-\beta^t}{1-\beta}=(1-\beta^t)\mu$。$t\ge1$、$\beta<1$より$1-\beta^t>0$なので割ることができ、$\E[\hat m_t]=\mu$。$v_t$については、同じ計算を$g_s^2$に行う。独立性は使っていない。
+\end{proof}
+\cref{eq:03-ema}から、$\hat m_t=\sum_{s\le t}\omega_{t,s}g_s$、$\omega_{t,s}=(1-\beta)\beta^{t-s}/(1-\beta^t)$と書ける。重み$\omega_{t,s}$は正で、和が$1$である。偏り補正は、「重みの和を$1$に直す」操作である。たとえば$\beta=\frac12$、$t=3$なら、重みは新しい順に$\frac47,\frac27,\frac17$となる。
+
+\begin{hanrei}[(H2)を外す：勾配の期待値が時間で変わる]\label{cex:03-bias}
+$\E[g_s]=s$（$1$歩ごとに$1$ずつ増える）とする。(H1)と可積分性は成り立つ。\cref{eq:03-ema}より
+\[
+\E[\hat m_t]=\frac{1-\beta}{1-\beta^t}\sum_{s=1}^t\beta^{t-s}s=t-\frac{\beta}{1-\beta}+\frac{t\beta^t}{1-\beta^t}
+\]
+（$\sum_{k=0}^{t-1}k\beta^k$を計算して整理した。検算は\texttt{verify/check\_ch03.py}）。$\beta=0.9$、$t=2$なら$\E[\hat m_2]=\frac{0.1}{0.19}(0.9\cdot1+2)=\frac{29}{19}\approx1.53$で、今の期待値$\E[g_2]=2$と合わない。$t$が大きいと$\E[\hat m_t]\approx t-9$で、$9$歩前の期待値を見ていることになる。偏り補正が直すのは「$0$から始めたこと」による偏りだけで、過去を平均することによる遅れは直さない。
+\end{hanrei}
+
+\begin{warnbox}[比の期待値は、期待値の比ではない]
+\cref{prop:03-bias}から$\E[\hat m_t]=\mu$、$\E[\hat v_t]=\E[g^2]$が言えても、更新に使う比について$\E[\hat m_t/\sqrt{\hat v_t}]=\mu/\sqrt{\E[g^2]}$とは言えない。$t=1$、$\varepsilon=0$では$\hat m_1/\sqrt{\hat v_1}=g_1/\abs{g_1}=\mathrm{sign}(g_1)$である。$g_1$が$3$と$-1$を確率$\frac12$ずつとるなら、$\mu=1$、$\E[g^2]=5$、$\mu/\sqrt{\E[g^2]}=1/\sqrt5\approx0.45$だが、$\E[\mathrm{sign}(g_1)]=0$である。同じ式から、Adamの最初の$1$歩は、勾配の大きさによらず、各座標で長さがちょうど$\eta_1$になる。
+\end{warnbox}
+
+\section{Adamが収束しない例}\label{sec:03-noconv}
+
+SGDは、凸な問題で、勾配の2次モーメントが有界なら、刻みを適切にとれば、反復の平均での関数の値が期待値の意味で最小値に近づく（ML1 定理5.26）。Adamには、同じ形の保証がない。レッディ、カーレ、クマールは、凸な問題でAdamが最適な点に近づかない例を示した\cite{reddi2018}。ここでは、その例を、定数を自分で決めて計算し直す。
+
+設定は\emphx{オンライン最適化}である。毎回、凸な損失$f_t$が1つ来て、その勾配で$\theta_t$を動かす。良さは\emphx{後悔}
+\[
+R_T=\sum_{t=1}^Tf_t(\theta_t)-\min_{\theta\in[-1,1]}\sum_{t=1}^Tf_t(\theta)
+\]
+で測り、$R_T/T\to0$なら「平均して、最もよい固定点と同じだけよい」と言える。$f_t$が独立同分布の標本の損失なら、これは期待損失の最小化にあたる。
+
+\textbf{例}\quad $\theta\in[-1,1]$、$C>2$とし、
+\[
+f_t(\theta)=c_t\theta,\qquad c_t=\begin{cases}C&(t=1,4,7,\dots)\\-1&(\text{それ以外})\end{cases}
+\]
+とする。勾配は$\theta$によらず$g_t=c_t$である。どの$T\ge1$でも$\sum_{t\le T}c_t>0$（$3$歩ごとの和が$C-2>0$、端数は$C$か$C-1$）なので、和$\sum_{t\le T}f_t(\theta)$を最小にする固定点は$\theta=-1$で、$R_T=\sum_{t\le T}c_t(\theta_t+1)$である。更新のたびに$\Pi(z)=\max(-1,\min(1,z))$で区間へ戻す。
+
+$\beta_1=\beta_2=0$、$\varepsilon=0$の符号だけの方法では、$3$歩の間に、$-\eta$、$+\eta$、$+\eta$と動く（刻みが一定なら）。大きい勾配$C$は$1$回しか来ないのに、割り算で大きさが消えるので、小さい勾配$-1$の$2$回に負ける。$\theta$は、最もよい$-1$とは逆の$+1$へ進む。$\beta_2$が小さい正の数でも同じことが起こる。
+
+\begin{teiri}[Adamが逆の端へ進む]\label{thm:03-noconv}
+上の例で、次を仮定する。(H1) $C>2$。(H2) Adam（\cref{def:03-adam}）を$\beta_1=0$、$\beta_2\in[0,1)$、$\varepsilon=0$で使い、$\theta_{t+1}=\Pi\bigl(\theta_t-\eta_tg_t/\sqrt{\hat v_t}\bigr)$と更新する。$\hat v_t$は、偏り補正をした$v_t/(1-\beta_2^t)$でも、しない$v_t$でもよい。$\theta_1\in[-1,1]$は任意。(H3) 刻みは$\eta_t=\eta\,t^{-r}$（$\eta>0$、$0\le r\le1$）。(H4)
+\[
+A_1=\frac{C^2+\beta_2+\beta_2^2}{1+\beta_2+\beta_2^2},\quad
+A_2=\frac{1+\beta_2C^2+\beta_2^2}{1+\beta_2+\beta_2^2},\quad
+A_3=\frac{1+\beta_2+\beta_2^2C^2}{1+\beta_2+\beta_2^2}
+\]
+とおくとき、$\Delta^*=\dfrac1{\sqrt{A_2}}+\dfrac1{\sqrt{A_3}}-\dfrac{C}{\sqrt{A_1}}>0$。
+このとき、ある$k_*$があって、すべての$k\ge k_*$で$\theta_{3k+1}=1$となり、
+\[
+\liminf_{T\to\infty}\frac{R_T}{T}\ \ge\ \frac{2(C-2)}3>0 .\quad\Shoumei
+\]
+\end{teiri}
+\begin{proof}
+\textbf{第1段（$v_t$の極限）}\quad 漸化式を$3$回使うと、$t\ge1$で$v_{t+3}=\beta_2^3v_t+(1-\beta_2)(g_{t+3}^2+\beta_2g_{t+2}^2+\beta_2^2g_{t+1}^2)$。$t=3k+i$（$i=1,2,3$）のとき、括弧の中は$k$によらず、$(1+\beta_2+\beta_2^2)A_i$に等しい（$i=1$なら$g^2$は新しい順に$C^2,1,1$、$i=2$なら$1,C^2,1$、$i=3$なら$1,1,C^2$）。$(1-\beta_2)(1+\beta_2+\beta_2^2)=1-\beta_2^3$なので、$v_{3(k+1)+i}-A_i=\beta_2^3(v_{3k+i}-A_i)$、したがって$v_{3k+i}-A_i=\beta_2^{3k}(v_i-A_i)\to0$（$k\to\infty$）。$1-\beta_2^t\to1$なので、偏り補正をしてもしなくても$\hat v_{3k+i}\to A_i$。また$g_1=C\ne0$と\cref{eq:03-ema}より$v_t>0$（$t\ge1$）で、割り算は定義できる。$A_i>0$である。
+
+\textbf{第2段（$1$周期の動き）}\quad $e_t=\eta_t\abs{c_t}/\sqrt{\hat v_t}>0$とおく。$t=3k+1$では$g_t=C>0$なので$\theta_{t+1}=\max(\theta_t-e_t,-1)$（$\theta_t\le1$から引くので、上の端には当たらない）。$t=3k+2,3k+3$では$g_t=-1$なので$\theta_{t+1}=\min(\theta_t+e_t,1)$。$b\ge0$なら$\min(\min(a,1)+b,1)=\min(a+b,1)$だから、
+\begin{equation}\label{eq:03-period}
+\theta_{3k+4}=\min\bigl(\max(\theta_{3k+1}-e_{3k+1},-1)+e_{3k+2}+e_{3k+3},\,1\bigr)\ \ge\ \min\bigl(\theta_{3k+1}+e_{3k+2}+e_{3k+3}-e_{3k+1},\,1\bigr).
+\end{equation}
+
+\textbf{第3段（正味の進みは正）}\quad 第1段より、$k\to\infty$で$e_{3k+1}/\eta_{3k+1}\to C/\sqrt{A_1}$、$e_{3k+2}/\eta_{3k+2}\to1/\sqrt{A_2}$、$e_{3k+3}/\eta_{3k+3}\to1/\sqrt{A_3}$。(H3)より$\eta_t$は$t$について増えず、$\eta_{3k+1}/\eta_{3k+3}=\bigl(\frac{3k+3}{3k+1}\bigr)^r\to1$、$\eta_{3k+2}\ge\eta_{3k+3}$。よって
+\[
+\liminf_{k\to\infty}\frac{e_{3k+2}+e_{3k+3}-e_{3k+1}}{\eta_{3k+3}}\ \ge\ \frac1{\sqrt{A_2}}+\frac1{\sqrt{A_3}}-\frac C{\sqrt{A_1}}=\Delta^* .
+\]
+(H4)より$\Delta^*>0$なので、ある$k_0$があって、$k\ge k_0$なら$e_{3k+2}+e_{3k+3}-e_{3k+1}\ge\frac12\Delta^*\eta_{3k+3}$。
+
+\textbf{第4段（$1$に着いて、動かない）}\quad $k\ge k_0$では、\cref{eq:03-period}より$\theta_{3k+4}\ge\min(\theta_{3k+1}+\frac12\Delta^*\eta_{3k+3},1)$。$\min(\min(a,1)+b,1)=\min(a+b,1)$をくり返し使うと、$k>k_0$で
+\[
+\theta_{3k+1}\ \ge\ \min\Bigl(\theta_{3k_0+1}+\frac{\Delta^*}2\sum_{j=k_0}^{k-1}\eta_{3j+3},\ 1\Bigr)\ \ge\ \min\Bigl(-1+\frac{\Delta^*\eta}2\sum_{j=k_0}^{k-1}(3j+3)^{-r},\ 1\Bigr).
+\]
+(H3)の$r\le1$より$\sum_j(3j+3)^{-r}=\infty$なので、ある$k_*$から先は右辺が$1$になる。射影があるので$\theta_{3k+1}\le1$で、$k\ge k_*$なら$\theta_{3k+1}=1$。
+
+\textbf{第5段（後悔）}\quad $k\ge k_*$の周期では、$c_{3k+1}(\theta_{3k+1}+1)=2C$、残りの$2$歩は$\theta\le1$より$-(\theta_t+1)\ge-2$ずつなので、$3$歩の合計は$2C-4$以上。$k<k_*$の周期では、$0\le\theta_t+1\le2$より合計は$-4$以上。$T=3n$（$n>k_*$）なら$R_T\ge(n-k_*)(2C-4)-4k_*$で、$R_T/T\ge\frac{2(C-2)}3-\frac{2Ck_*}{3n}$。$T$が$3$の倍数でないときは、端数の$1$〜$2$歩の寄与が$-4$以上なので、$T\to\infty$での下極限は変わらない。(H1)より$2(C-2)/3>0$。
+\end{proof}
+
+\begin{rei}\label{ex:03-noconv}
+$\beta_2=0$なら$A_1=C^2$、$A_2=A_3=1$で$\Delta^*=1+1-1=1>0$。上で見た符号だけの方法である。$C=3$、$\beta_2=0.1$なら$A_1=8.207$、$A_2=1.721$、$A_3=1.072$、$\Delta^*=0.762+0.966-1.047=0.681>0$。原論文の選び方$\beta_2=1/(1+C^2)$は、すべての$C>2$で(H4)をみたす。実際、このとき$\beta_2C^2=1-\beta_2$、$0<\beta_2<\frac15$で、$C/\sqrt{A_1}<\sqrt{1+\beta_2+\beta_2^2}$、$A_2=\frac{2-\beta_2+\beta_2^2}{1+\beta_2+\beta_2^2}$、$A_3=\frac{1+2\beta_2-\beta_2^2}{1+\beta_2+\beta_2^2}$なので、$2-\beta_2+\beta_2^2\le2$、$1+2\beta_2-\beta_2^2\le1.36$より
+\[
+\Delta^*>\sqrt{1+\beta_2+\beta_2^2}\,\Bigl(\frac1{\sqrt2}+\frac1{\sqrt{1.36}}-1\Bigr)>0.707+0.857-1>0 .
+\]
+\end{rei}
+
+\begin{hanrei}[(H4)を外す]\label{cex:03-noconv}
+$C=3$、$\beta_2=0.9$、$\eta_t=0.01$（$r=0$）とする。(H1)〜(H3)は成り立つが、$A_1=3.952$、$A_2=3.657$、$A_3=3.391$で$\Delta^*=0.523+0.543-1.509=-0.443<0$。\cref{eq:03-period}の等式の部分から、$\theta_{3k+4}+1\le\max\bigl(\theta_{3k+1}+1+(e_{3k+2}+e_{3k+3}-e_{3k+1}),\ e_{3k+2}+e_{3k+3}\bigr)$。$k$が大きいと、第1の候補は$1$周期ごとに約$0.0044$ずつ減り、第2の候補は約$0.0107$なので、$\theta_{3k+1}$はやがて$-1+0.02$以下にとどまり、定理の結論は成り立たない。数値でも、$\theta_1=0$から始めて$\theta_{30001}=-0.989$、$R_T/T=0.013$だった。
+\end{hanrei}
+
+\textbf{主張の範囲}\quad \cref{thm:03-noconv}が言うのは、「周期$3$のこの例で、$\beta_1=0$、$\varepsilon=0$、区間への射影つきで、(H4)をみたす$(\beta_2,C)$、刻み$\eta t^{-r}$（$0\le r\le1$）のとき」だけである。$C=3$では、$\Delta^*>0$となるのは$\beta_2$が約$0.4723$より小さい範囲で（$\Delta^*=0$を数値で解くと根は$0.4723\dots$で、$[0,1)$で符号が変わるのはこの$1$回だけであることも数値で確かめた）、よく使う$\beta_2=0.999$は入らない。$C$を止めて$\beta_2\to1$とすると$A_1,A_2,A_3$はどれも$(C^2+2)/3$に近づき、$\Delta^*\to(2-C)/\sqrt{(C^2+2)/3}<0$だから、$\beta_2$を$1$に近づけると$\Delta^*$は負になる。$\Delta^*<0$のときは、\cref{eq:03-period}の等式の部分から$\theta_{3k+4}+1\le\max\bigl(\theta_{3k+1}+1-(e_{3k+1}-e_{3k+2}-e_{3k+3}),\,e_{3k+2}+e_{3k+3}\bigr)$なので、$r>0$なら$\theta_t\to-1$となり、刻みが一定（$r=0$）なら$\theta_t+1$はやがて$\eta$の定数倍以下になる。したがって、$r>0$か、一定の刻みが十分小さければ、$\theta_t$は正しい端の側へ向かう。一定の刻みが大きいと、そうはならない（$C=3$、$\beta_2=0.9$、$\theta_1=0$、$\eta_t=10$では、射影のために$k\ge1$で$\theta_{3k+1}=1$となる）。原論文\cite{reddi2018}は、$\beta_1<\sqrt{\beta_2}$をみたす任意の定数$\beta_1,\beta_2\in[0,1)$について、（$\beta$に応じて作った）オンラインの凸な問題と確率的な凸な問題で、Adamが収束しないことを主張している（定理の文は原文で確かめた。この章では証明しない）。$\beta_1>0$の場合も、この章では証明していない。
+
+原論文は、直し方として\emphx{AMSGrad}を提案した。$\hat v_t=\max(\hat v_{t-1},v_t)$（$\hat v_0=0$、偏り補正なし）とし、$\theta_{t+1}=\Pi(\theta_t-\eta_tm_t/\sqrt{\hat v_t})$と更新する。分母が減らないので、刻みが勝手に大きくなることがない。原論文は後悔の上界を与えているが、この章では紹介にとどめる。上の例では、$v_t$は\cref{eq:03-ema}より$g_s^2\le C^2$の重みつきの和（重みの和は$1-\beta_2^t\le1$）なので$C^2$以下で、$\hat v_t$は減らず、$\hat v_1=(1-\beta_2)C^2>0$である。上に有界で減らない数列だから、$\hat v_t$はある正の値に収束する。したがって、$t$が大きくなると、どの勾配もほぼ同じ数で割られ、$\beta_1=0$なら、刻みを定数倍したSGDとほぼ同じ動きになる。
+
+\subsection*{数値で確かめる（その2）}
+$C=3$、$T=30000$、$\beta_2=0.1$で、Adam（偏り補正あり）、SGD（$\theta_{t+1}=\Pi(\theta_t-\eta_tc_t)$）、AMSGradを比べた。刻みは$\eta_t=0.5/\sqrt t$と$\eta_t=0.01$の$2$通り、初めの値は$3$個のシード（\texttt{SeedSequence(20260304).spawn(3)}）から$\Unif(-1,1)$で$5$点ずつ、計$15$点である。この例に、ほかの乱数はない。
+
+\textbf{実行前に固定した合格基準}\quad (i) Adam：最後の$\frac13$の周期で$\theta_{3k+1}$がちょうど$1$、$R_T/T\ge0.60$（下限$\frac23$から、$1$に着くまでの分を見込んで引いた）。(ii) SGDとAMSGrad：最後の$\frac13$の時刻で$\theta_t+1\le0.05$、$R_T/T\le0.05$。(iii) $\beta_2$を$0,0.1,\dots,0.9,0.99,0.999$と動かしたAdam（$\eta_t=0.01$、$\theta_1=0$）で、$\Delta^*>0$なら$\theta_{T+1}=1$、$\Delta^*<0$なら$\theta_{T+1}+1\le0.05$。
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.62\linewidth]{第1版/figs/fig03_adam.pdf}
+\caption{周期$3$の例（$C=3$、$\eta_t=0.01$、$\theta_1=0$）での$\theta_t$の動き。Adam（$\beta_1=0$、$\beta_2=0.1$）は最適な$-1$と逆の$+1$へ進み、SGDとAMSGradは$-1$へ進む。細かい上下は$3$歩の周期による。}\label{fig:03-adam}
+\end{figure}
+
+結果はすべて基準をみたした。Adamは$15$点すべてで、遅くとも$27$周期目（$\eta_t=0.5/\sqrt t$）、$269$周期目（$\eta_t=0.01$）から$\theta_{3k+1}=1$となり、$R_T/T$は$0.663$〜$0.671$だった。SGDの$R_T/T$は最大$0.010$と$0.023$、AMSGradは最大$0.005$と$0.025$で、最後の$\frac13$での$\theta_t+1$の最大は、SGDが$0.007$と$0.020$、AMSGradが$0.002$と$0.007$だった。(iii)では、$\beta_2\le0.4$（$\Delta^*\ge0.10$）で$\theta_{T+1}=1$、$\beta_2\ge0.5$（$\Delta^*\le-0.036$）で$\theta_{T+1}\le-0.987$となり、$\Delta^*$の符号と合った。SGDがこの例で、$\eta_t=\eta/\sqrt t$のとき$-1$に収束することは、\cref{enshu:03-C1}で証明する。刻みが一定（$\eta_t=\eta$、$\eta\le1$）のときは、$-1$に収束しない。\cref{enshu:03-C1}(2)の不等式は刻みが増えなければ成り立つので、$p_k=\theta_{3k+1}+1$が$2\eta$より大きい間は、$1$周期ごとに$(C-2)\eta$以上減るか、$2\eta$以下に入る。いったん入れば$2\eta$以下にとどまる。そこから先は、$C>2$より、$\theta_t+1$が$0$、$\eta$、$2\eta$を順にくり返す。上の$0.020$は、この$2\eta$である。
+
+\section{$\ell_2$罰則と重みの減衰}\label{sec:03-decay}
+
+Ridge回帰（ML1 第2章）と同じく、網の学習でも、損失の平均$J(\theta)$に罰則を足した
+\[
+J_\lambda(\theta)=J(\theta)+\frac\lambda2\norm\theta^2\qquad(\lambda\ge0)
+\]
+を最小にすることがある。$J$は標本についての\textbf{平均}（和ではない）、罰則には$\frac12$を付ける。罰則は重みにだけかけ、切片にはかけないのが普通で、その場合、この節の$\theta$は罰則をかける成分だけを表す。これとは別に、更新のたびに母数を少し縮める\emphx{重みの減衰}という操作がある。2つが同じかどうかは、更新の方法による。
+
+\begin{meidai}[SGDでは同じ更新になる]\label{prop:03-sgd-decay}
+(H1) $G_t:\R^p\to\R^p$（$t\ge1$）を任意の写像（$J$の勾配、またはミニバッチでの推定）とし、$\eta_t>0$、$\lambda\ge0$、初めの値$\theta_1$を共通にとる。罰則つきのSGD $\theta_{t+1}=\theta_t-\eta_t\bigl(G_t(\theta_t)+\lambda\theta_t\bigr)$と、重みの減衰$\theta'_{t+1}=(1-\eta_t\lambda)\theta'_t-\eta_tG_t(\theta'_t)$（$\theta'_1=\theta_1$）は、すべての$t$で$\theta_t=\theta'_t$をみたす。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$t$についての帰納法による。$\theta_1=\theta'_1$。$\theta_t=\theta'_t$なら、$\theta_{t+1}=\theta_t-\eta_tG_t(\theta_t)-\eta_t\lambda\theta_t=(1-\eta_t\lambda)\theta'_t-\eta_tG_t(\theta'_t)=\theta'_{t+1}$。$\nabla(\frac\lambda2\norm\theta^2)=\lambda\theta$なので、前者は$J_\lambda$に対するSGDである。
+\end{proof}
+縮める割合を$w$と書いて$\theta\leftarrow(1-w)\theta-\eta g$と実装する流儀では、対応する罰則の係数は$\lambda=w/\eta$で、刻みを変えると変わる。ソフトウェアの引数がどちらの意味かは、確かめてから使う。
+
+Adamでは事情が変わる。罰則つきの目的関数$J_\lambda$にAdamを使うと、$g_t$に$\lambda\theta_t$が足され、それが$m_t$と$v_t$の両方に入る。
+
+\begin{meidai}[Adamでは同じにならない]\label{prop:03-adam-decay}
+(H1) $\varepsilon=0$、$\beta_1,\beta_2\in[0,1)$、$\eta>0$、$\lambda\ge0$とし、$\theta_1,g_1\in\R^p$は、すべての座標$i$で$g_{1,i}\ne0$、$g_{1,i}+\lambda\theta_{1,i}\ne0$をみたすとする。
+\begin{enumerate}[label=(\alph*),leftmargin=*,nosep]
+\item 罰則つきのAdam（\cref{eq:03-adam}の$g_1$を$g_1+\lambda\theta_1$に替えたもの）の$1$歩目は$\theta_2=\theta_1-\eta\,\mathrm{sign}(g_1+\lambda\theta_1)$。特に、すべての$i$で$\abs{g_{1,i}}>\lambda\abs{\theta_{1,i}}$なら、$\theta_2$は$\lambda=0$のときと同じである。
+\item 減衰を勾配と分けて行う$\theta_2=(1-\eta\lambda)\theta_1-\eta\,\hat m_1/\sqrt{\hat v_1}$（$\hat m_1,\hat v_1$は$g_1$だけから作る）は、$\theta_2=(1-\eta\lambda)\theta_1-\eta\,\mathrm{sign}(g_1)$。
+\item したがって、(a)の条件の下で$\lambda\theta_1\ne0$なら、2つの$\theta_2$は$\eta\lambda\theta_1$だけ違う。\ \Shoumei
+\end{enumerate}
+\end{meidai}
+\begin{proof}
+\cref{eq:03-adam}で$t=1$とすると、$m_1=(1-\beta_1)\tilde g$、$\hat m_1=\tilde g$、$v_1=(1-\beta_2)\tilde g\odot\tilde g$、$\hat v_1=\tilde g\odot\tilde g$（$\tilde g$は使った勾配）。(H1)より$\tilde g$の成分は$0$でないので、$\hat m_1/\sqrt{\hat v_1}=\tilde g/\abs{\tilde g}=\mathrm{sign}(\tilde g)$（座標ごと）。(a)は$\tilde g=g_1+\lambda\theta_1$、(b)は$\tilde g=g_1$の場合である。$\abs{g_{1,i}}>\lambda\abs{\theta_{1,i}}$なら$g_{1,i}+\lambda\theta_{1,i}$は$g_{1,i}$と同じ符号なので、(a)の後半と(c)が出る。
+\end{proof}
+(a)は、罰則の係数$\lambda$をどうとっても（符号が変わらない範囲では）$1$歩目が変わらないことを言っている。罰則の勾配$\lambda\theta$が、割り算で消えてしまうのである。$2$歩目から先も、仕組みは同じである。\cref{prop:03-bias}の重み$\omega_{t,s}$で$\mathcal A_t[x]=\sum_{s\le t}\omega_{t,s}x_s$と書くと、$\hat m_t$は使った勾配について線形なので、罰則つきのAdamの更新は
+\begin{equation}\label{eq:03-l2adam}
+\theta_{t+1,i}=\theta_{t,i}-\eta\,\frac{\mathcal A_t[g]_i}{\sqrt{\hat v_{t,i}}+\varepsilon}-\eta\,\frac{\lambda}{\sqrt{\hat v_{t,i}}+\varepsilon}\,\mathcal A_t[\theta]_i
+\end{equation}
+と分かれる（$\hat v_t$は$g+\lambda\theta$から作る）。$\beta_1=0$なら$\mathcal A_t[\theta]=\theta_t$で、最後の項は「$\theta_{t,i}$を割合$\eta\lambda/(\sqrt{\hat v_{t,i}}+\varepsilon)$だけ縮める」操作である。縮める強さが、座標ごとに、過去の勾配の大きさ$\sqrt{\hat v_{t,i}}$で割られる。
+
+\begin{rei}[2座標での計算]\label{ex:03-decay}
+$\beta_1=0$、$\varepsilon=0$、$\lambda=0.1$、$\theta_t=(1,1)\transp$で、$\sqrt{\hat v_t}=(10,0.1)\transp$とする（第$1$座標は勾配が大きく、第$2$座標は小さい）。\cref{eq:03-l2adam}の縮める項は、第$1$座標が$\eta\cdot0.1\cdot1/10=0.01\eta$、第$2$座標が$\eta\cdot0.1\cdot1/0.1=\eta$で、$100$倍違う。勾配の大きい重みほど、縮められない。SGDなら、\cref{prop:03-sgd-decay}より、どちらも$\eta\lambda\theta_{t,i}=0.1\eta$である。
+\end{rei}
+
+そこで、減衰を割り算の外に出した
+\begin{equation}\label{eq:03-adamw}
+\theta_{t+1}=(1-\eta_t\lambda)\,\theta_t-\eta_t\,\frac{\hat m_t}{\sqrt{\hat v_t}+\varepsilon}\qquad(\hat m_t,\hat v_t\text{ は }J\text{ の勾配だけから作る})
+\end{equation}
+が使われる。これを\emphx{AdamW}という\cite{loshchilov2019}。AdamWは、どの座標も同じ割合で縮めるが、$J_\lambda$という$1$つの目的関数に対するAdamではない。「重みの減衰$\lambda$」と「$\ell_2$罰則$\lambda$」を同じ意味で使ってよいのは、\cref{prop:03-sgd-decay}の、割り算のないSGDの場合である。
+
+\section{バッチ正規化}\label{sec:03-bn}
+
+初期化で値の大きさをそろえても、学習が進めば崩れる。そこで、層の途中で値を\textbf{その場で}標準化してしまう方法がある。統計学でいう、説明変数の標準化（平均を引いて標準偏差で割る）を、隠れ層の値に対して、ミニバッチごとに行う。
+
+\begin{teigi}[バッチ正規化]\label{def:03-bn}
+$B\ge2$、$\gamma,\tau\in\R$、$\varepsilon_{\mathrm{BN}}\ge0$とする。$z=(z_1,\dots,z_B)\in\R^B$に対して$\bar z=\frac1B\sum_iz_i$、$S_z^2=\frac1B\sum_i(z_i-\bar z)^2$とおき、
+\[
+\mathrm{BN}_{\gamma,\tau}(z)_i=\gamma\,\frac{z_i-\bar z}{\sqrt{S_z^2+\varepsilon_{\mathrm{BN}}}}+\tau\qquad(i=1,\dots,B)
+\]
+と定める（$\varepsilon_{\mathrm{BN}}=0$のときは$S_z^2>0$の$z$に限る）。網の第$l$層に入れるときは、ミニバッチ$x_1,\dots,x_B$のそれぞれについて$a_i=W^{(l)}h^{(l-1)}(x_i)+b^{(l)}$を計算し、素子$j$ごとに$z=(a_{1j},\dots,a_{Bj})$へ$\mathrm{BN}_{\gamma_j,\tau_j}$を掛けた値を、$a_{ij}$の代わりに活性化関数へ渡す。$\gamma_j,\tau_j$は学習する母数である。これを\emphx{バッチ正規化}という\cite{ioffe2015}。
+\end{teigi}
+たとえば$z=(3,5,5,11)$なら$\bar z=6$、$S_z^2=(9+1+1+25)/4=9$で、$\mathrm{BN}_{1,0}(z)=(-1,-\frac13,-\frac13,\frac53)$。学習用のデータ全体の平均と標準偏差を先に求め、定数として引いて割る前処理は、これとは違う（割る数がバッチによらない定数である）。
+
+\begin{meidai}[出力は同じバッチのほかの標本に依存する]\label{prop:03-bn-dep}
+(H1) $B=2$、$\varepsilon_{\mathrm{BN}}=0$、$z_1\ne z_2$とする。このとき$\mathrm{BN}_{\gamma,\tau}(z)=\bigl(\tau+\gamma\,\mathrm{sign}(z_1-z_2),\ \tau-\gamma\,\mathrm{sign}(z_1-z_2)\bigr)$。したがって$\gamma\ne0$なら、標本$1$の出力は$z_1$だけでは決まらず、「バッチの出力が、ある関数$F$によって$(F(x_1),\dots,F(x_B))$と書ける」という形にならない。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$\bar z=\frac{z_1+z_2}2$、$z_1-\bar z=\frac{z_1-z_2}2=-(z_2-\bar z)$、$S_z^2=\frac{(z_1-z_2)^2}4>0$なので、$(z_1-\bar z)/S_z=(z_1-z_2)/\abs{z_1-z_2}$。後半は、$z_1=0$を止めて$z_2$を$1$と$-1$に替えると、標本$1$の出力が$\tau-\gamma$と$\tau+\gamma$に変わることから分かる。$F(x_1)$という形なら、$x_2$を替えても変わらないはずである。
+\end{proof}
+
+この命題から、次の2つのことが分かる。
+
+\textbf{(i) 学習時の損失は、独立な標本の損失の和ではない。}バッチ正規化のない網では、ミニバッチの損失は$\frac1B\sum_i\ell(y_i,f_\theta(x_i))$で、各項は$1$つの標本だけの関数だった。だから、無作為なミニバッチの勾配は全データの勾配の不偏な推定になった（\cref{sec:03-adam}の冒頭の計算）。バッチ正規化を入れると、標本$i$の項が、同じバッチのほかの標本にも依存する。最小にしているのは「大きさ$B$のバッチを無作為に選んだときの、バッチの損失の期待値」で、これは$\theta$の関数ではあるが、固定した予測式$f_\theta$のリスクではない。
+
+\textbf{(ii) 推論時は別の関数になる。}新しい$1$点を予測するときは、バッチがない。そこで、学習中に$\bar z$と$S_z^2$の移動平均$\mu_{\mathrm{run}},S^2_{\mathrm{run}}$を記録しておき、推論時（学習が済んだ網で予測するとき）は$z\mapsto\gamma(z-\mu_{\mathrm{run}})/\sqrt{S^2_{\mathrm{run}}+\varepsilon_{\mathrm{BN}}}+\tau$という、$1$点ごとの$1$次式を使う。これは学習時の写像とは別の関数である。たとえば$B=2$の学習時の出力は$\tau\pm\gamma$の$2$つの値しかとらないが、推論時の出力は$z$の$1$次式で、どんな値もとる。学習時の損失が小さくても、推論時の関数の損失が小さいとは限らない。評価のときにバッチの統計量を使うと、評価用の標本どうしが影響し合い、ML1 第6章の意味での情報の漏れにもなる。
+
+\subsection*{スケール不変性}
+$\varepsilon_{\mathrm{BN}}=0$なら、バッチ正規化の直前の重みは、正の定数を掛けても出力を変えない。
+
+\begin{hodai}\label{lem:03-bn-inv}
+$\varepsilon_{\mathrm{BN}}=0$、$S_z^2>0$、$\alpha>0$、$t\in\R$とし、$\mathbf 1=(1,\dots,1)$とする。このとき$\mathrm{BN}_{\gamma,\tau}(\alpha z+t\mathbf 1)=\mathrm{BN}_{\gamma,\tau}(z)$。\ \Shoumei
+\end{hodai}
+\begin{proof}
+$z'=\alpha z+t\mathbf 1$の平均は$\alpha\bar z+t$、$z'_i-\bar z'=\alpha(z_i-\bar z)$、$S_{z'}^2=\alpha^2S_z^2>0$。$\alpha>0$より$\sqrt{S_{z'}^2}=\alpha S_z$なので、$(z'_i-\bar z')/S_{z'}=(z_i-\bar z)/S_z$。
+\end{proof}
+素子$j$に入る値は$z_i=w_j\transp h^{(l-1)}(x_i)+b^{(l)}_j$（$w_j$は$W^{(l)}$の第$j$行）である。$w_j$を$\alpha w_j$に、$b^{(l)}_j$を任意の値に替えると、$z$は$\alpha z+t\mathbf 1$の形に変わるだけなので、\cref{lem:03-bn-inv}より、バッチの損失は変わらない（切片$b^{(l)}_j$は働かないので、ふつうは置かない）。つまり、ほかの母数を止めて$w_j$の関数と見た損失$F(w_j)$は、$S_z^2>0$となる$w_j$の集合（開集合で、正の定数倍で閉じている）の上で$F(\alpha w)=F(w)$をみたす。このような関数の勾配には、強い制約がある。
+
+\begin{teiri}[スケール不変な関数の勾配]\label{thm:03-scale}
+次を仮定する。(H1) $U\subset\R^p$は開集合で、$w\in U$、$\alpha>0$なら$\alpha w\in U$。(H2) $F:U\to\R$は$U$の各点で全微分可能。(H3) すべての$w\in U$と$\alpha>0$で$F(\alpha w)=F(w)$。このとき、すべての$w\in U$と$\alpha>0$で
+\[
+\text{(a)}\ \ \nabla F(w)\transp w=0,\qquad\text{(b)}\ \ \nabla F(\alpha w)=\frac1\alpha\nabla F(w).\quad\Shoumei
+\]
+\end{teiri}
+\begin{proof}
+(a) $w\in U$を止め、$\phi(\alpha)=F(\alpha w)$（$\alpha>0$）とおく。(H1)より$\alpha w\in U$で、(H2)と連鎖律(K4)より$\phi'(\alpha)=\nabla F(\alpha w)\transp w$。(H3)より$\phi$は定数だから$\phi'(1)=\nabla F(w)\transp w=0$。(b) $\alpha>0$を止め、$G(w)=F(\alpha w)$（$w\in U$）とおく。(H2)と(K4)より$\nabla G(w)=\alpha\nabla F(\alpha w)$。(H3)より$G=F$なので$\alpha\nabla F(\alpha w)=\nabla F(w)$。
+\end{proof}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[scale=0.95,>=Latex,font=\small]
+\draw[bkgray!70] (0,0)--(5.6,2.8);
+\draw[bkgray!70,dashed] (0,0)--(5.2,0.9);
+\draw[bkgray!70,dashed] (0,0)--(3.0,2.75);
+\fill (0,0) circle (1.2pt) node[below left] {$0$};
+\fill[bkblue] (2,1) circle (1.6pt) node[below right,inner sep=2pt] {$w$};
+\fill[bkblue] (4,2) circle (1.6pt) node[below right,inner sep=2pt] {$2w$};
+\draw[->,bkred,thick] (2,1)--(1.4,2.2) node[left,inner sep=2pt] {$-\eta\nabla F(w)$};
+\draw[->,bkred,thick] (4,2)--(3.7,2.6) node[above,inner sep=2pt] {$-\eta\nabla F(2w)$};
+\fill[bkgreen] (1.4,2.2) circle (1.6pt) node[above right,inner sep=2pt] {$w^+$};
+\draw[bkgray] (1.82,0.91)--(1.73,1.09)--(1.91,1.18);
+\node[align=left,font=\footnotesize] at (8.6,1.9) {原点からの半直線の上で$F$は一定。\\勾配は半直線に直交する。\\$2$倍の点では勾配は半分。\\$1$歩進むと原点から遠ざかる。};
+\end{tikzpicture}
+\caption{スケール不変な関数の勾配（\cref{thm:03-scale}）と勾配降下の$1$歩（\cref{cor:03-scale}(a)）。}\label{fig:03-scale}
+\end{figure}
+
+\begin{kei}[勾配降下の1歩と$\ell_2$罰則]\label{cor:03-scale}
+\cref{thm:03-scale}の(H1)〜(H3)を仮定し、$w\in U$、$\eta>0$とする。
+\begin{enumerate}[label=(\alph*),leftmargin=*,nosep]
+\item $w^+=w-\eta\nabla F(w)$なら$\norm{w^+}^2=\norm w^2+\eta^2\norm{\nabla F(w)}^2\ge\norm w^2$。
+\item $\lambda>0$、$\eta\lambda<1$とし、$F_\lambda(w)=F(w)+\frac\lambda2\norm w^2$の勾配降下の$1$歩を$w^+=(1-\eta\lambda)w-\eta\nabla F(w)$とする。$w\ne0$で$w^+\in U$なら、$\bar w=w/\norm w$、$\eta_{\mathrm{eff}}=\eta/\bigl((1-\eta\lambda)\norm w^2\bigr)$として、
+\[
+\norm{w^+}^2=(1-\eta\lambda)^2\norm w^2+\eta^2\norm{\nabla F(w)}^2,\qquad F(w^+)=F\bigl(\bar w-\eta_{\mathrm{eff}}\nabla F(\bar w)\bigr).
+\]
+\item さらに$0\notin U$とする。$\lambda>0$なら、$F_\lambda$は$U$の上に最小点をもたず、$\inf_UF_\lambda=\inf_UF$。\ \Shoumei
+\end{enumerate}
+\end{kei}
+\begin{proof}
+(a) $\norm{w^+}^2=\norm w^2-2\eta\nabla F(w)\transp w+\eta^2\norm{\nabla F(w)}^2$で、\cref{thm:03-scale}(a)より中央の項が$0$。(b) 前半は(a)と同じ計算で、交差項$-2\eta(1-\eta\lambda)\nabla F(w)\transp w$が$0$になる。後半は、\cref{thm:03-scale}(b)を$w=\norm w\bar w$に使うと$\nabla F(w)=\nabla F(\bar w)/\norm w$なので、
+\[
+w^+=(1-\eta\lambda)\norm w\,\bar w-\frac\eta{\norm w}\nabla F(\bar w)=(1-\eta\lambda)\norm w\,\bigl(\bar w-\eta_{\mathrm{eff}}\nabla F(\bar w)\bigr).
+\]
+$w\ne0$と$\eta\lambda<1$より$(1-\eta\lambda)\norm w>0$で、$w^+\in U$と(H1)より括弧の中も$U$の点だから、(H3)より$F(w^+)$は括弧の中の点での$F$の値に等しい。(c) $w\in U$なら(H1)より$\frac12w\in U$で、(H3)より$F_\lambda(\frac12w)=F(w)+\frac\lambda8\norm w^2<F_\lambda(w)$（$0\notin U$より$\norm w>0$）。よって、どの$w\in U$も最小点ではない。また$F_\lambda(\alpha w)=F(w)+\frac\lambda2\alpha^2\norm w^2\to F(w)$（$\alpha\to0$）と$F_\lambda\ge F$より$\inf_UF_\lambda=\inf_UF$。
+\end{proof}
+(b)の$w\ne0$は、$0\notin U$なら自動的に成り立つ。バッチ正規化の直前の重み$w_j$では、$w_j=0$のとき$z$の成分がすべて等しく$S_z^2=0$となるので、$0\notin U$である。$0\in U$の場合は、(H1)より$U=\R^p$、(H3)と$0$での連続性より$F$は定数である。このとき(b)の2つの式は自明な等式になる。(c)は仮定$0\notin U$の外で、結論（最小点がない）は成り立たない（$F_\lambda$は$0$で最小になる）。(b)と(c)は、スケール不変な重みにかけた$\ell_2$罰則が、表す関数を制限していないことを示す。$F$の値の動きは、向き$\bar w$と、実効的な刻み$\eta_{\mathrm{eff}}=\eta/((1-\eta\lambda)\norm w^2)$だけで決まる。罰則がなければ(a)より$\norm w$は減らず（勾配が$0$でなければ増え）、実効的な刻みは増えない。罰則は$\norm w$を縮めて、実効的な刻みが小さくなりすぎるのを防ぐ。つまり、この場合の罰則は「関数を変えずに、刻みの実効値を変える」働きをしている。Ridgeのように係数を縮めて予測式を滑らかにする、という説明は当てはまらない。
+
+\begin{hanrei}[\cref{thm:03-scale}の(H3)を外す]\label{cex:03-scale}
+(a) $U=\R^p\setminus\{0\}$、$F(w)=\frac12\norm w^2$は(H1)(H2)をみたすが、$\nabla F(w)\transp w=\norm w^2\ne0$。(b) $\varepsilon_{\mathrm{BN}}>0$のバッチ正規化では(H3)が成り立たない。$B=2$、$z=(1,-1)$、$\varepsilon_{\mathrm{BN}}=1$、$\gamma=1$、$\tau=0$なら、$\mathrm{BN}(z)_1=1/\sqrt2\approx0.71$、$\mathrm{BN}(2z)_1=2/\sqrt5\approx0.89$。一般に$\mathrm{BN}(\alpha z)$は、$\varepsilon_{\mathrm{BN}}$を$\varepsilon_{\mathrm{BN}}/\alpha^2$に替えた$\mathrm{BN}(z)$に等しいので、$\varepsilon_{\mathrm{BN}}\ll\alpha^2S_z^2$のとき、不変性は近似として成り立つ。
+\end{hanrei}
+
+\textbf{層正規化}\quad \emphx{層正規化}\cite{ba2016}は、$1$つの標本の、同じ層の値$a\in\R^{d_l}$の成分の間で標準化する：$\mathrm{LN}(a)_j=\gamma_j(a_j-\bar a)/\sqrt{S_a^2+\varepsilon_{\mathrm{BN}}}+\tau_j$（$\bar a,S_a^2$は$a$の$d_l$個の成分の平均と分散）。ほかの標本を使わないので、標本の間の依存はなく、学習時と推論時で同じ関数である。$\varepsilon_{\mathrm{BN}}=0$、$S_a^2>0$で、切片が$b^{(l)}=0$なら、直前の重み行列$W^{(l)}$の全体を$\alpha>0$倍すると$a$は$\alpha a$になり、\cref{lem:03-bn-inv}と同じ計算で出力は変わらない。切片が$0$でないときは、重みだけを定数倍しても不変でない。$d_l=2$、$\gamma_j=1$、$\tau_j=0$、$W^{(l)}h^{(l-1)}=(1,-1)\transp$、$b^{(l)}=(0,3)\transp$なら、$a=(1,2)\transp$で$\mathrm{LN}(a)=(-1,1)\transp$だが、重みを$4$倍すると$a=(4,-1)\transp$で$\mathrm{LN}(a)=(1,-1)\transp$になる。バッチ正規化では、切片は素子ごとにバッチの中で共通の値$t\mathbf 1$を足すだけなので消えた。層正規化では、成分ごとに違う値が足されるので消えない。重みと切片を同時に$\alpha$倍する変更については、切片があっても不変である。
+
+\textbf{なぜ効くのか}\quad 原論文\cite{ioffe2015}は、バッチ正規化が効く理由を、学習中に各層への入力の分布が変わること（内部共変量シフト）を減らすからだと説明した。これは原論文の説明であって、確立した事実ではない。サントゥルカルらは、この説明に合わない実験を報告し、損失の変化が滑らかになることを理由に挙げている\cite{santurkar2018}（要旨で確かめた）。この章で証明したのは、依存（\cref{prop:03-bn-dep}）と不変性（\cref{thm:03-scale}）だけである。
+
+\section{使えない場面と誤りやすい点}\label{sec:03-limits}
+
+\textbf{(a) 初期化の計算は、初めの時点だけの話である。}幅$1$の線形の式$a=wx$を、損失$\frac12(wx-y)^2$で$1$歩だけ動かすと、$w'=w-\eta(wx-y)x$となる。$\E[w]=0$でも$\E[w']=\eta xy$で、$xy\ne0$なら平均$0$でない。\cref{thm:03-fwd}の(H2)は、$1$歩目の後にはもう成り立たない。学習が進んだ後の値の大きさは、この章の定理からは分からない。
+
+\textbf{(b) 全部同じ値で始めると、素子が区別できないままになる。}
+
+\begin{meidai}[同じ値の素子は同じ更新を受ける]\label{prop:03-symm}
+(H1) \cref{thm:02-bp}の仮定の下で（微分できない点では$\sigma'$の値を$1$つ約束して）、\cref{eq:02-bp-delta,eq:02-bp-grad}で勾配を計算する。(H2) ある隠れ層$l$（$1\le l\le L$）の素子$j\ne j'$について、$W^{(l)}$の第$j$行と第$j'$行が等しく、$b^{(l)}_j=b^{(l)}_{j'}$で、$W^{(l+1)}$の第$j$列と第$j'$列が等しい。このとき、$\partial J/\partial W^{(l)}$の第$j$行と第$j'$行、$\partial J/\partial b^{(l)}$の第$j$成分と第$j'$成分、$\partial J/\partial W^{(l+1)}$の第$j$列と第$j'$列は、それぞれ等しい。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(H2)より$a^{(l)}_j=a^{(l)}_{j'}$、したがって$h^{(l)}_j=h^{(l)}_{j'}$、$\sigma'(a^{(l)}_j)=\sigma'(a^{(l)}_{j'})$。\cref{eq:02-bp-delta}の$\delta^{(l)}_j=\sigma'(a^{(l)}_j)\sum_iW^{(l+1)}_{ij}\delta^{(l+1)}_i$は、(H2)の列の条件より$j$と$j'$で等しい。\cref{eq:02-bp-grad}より、$\partial J/\partial W^{(l)}$の第$j$行は$\delta^{(l)}_j(h^{(l-1)})\transp$、$\partial J/\partial b^{(l)}_j=\delta^{(l)}_j$、$\partial J/\partial W^{(l+1)}$の第$j$列は$\delta^{(l+1)}h^{(l)}_j$で、どれも$j$と$j'$で等しい。
+\end{proof}
+データが何点あっても、勾配は点ごとの和なので同じことが言える。更新が「座標ごとに、その座標の勾配の履歴の同じ関数」である方法（SGD、Adam、罰則や減衰を足したもの）では、(H2)が$1$歩後にも成り立つので、帰納法により、素子$j$と$j'$はいつまでも同じ値のままである。層の重みを全部同じ値にすると、その層は素子$1$個の層と同じ関数しか表せない。全部$0$で始めると、さらに悪い。$\sigma(0)=0$（$\tanh$やReLU）なら、$h^{(l)}=0$、$\delta^{(l)}=0$（$l\le L$）となり、動くのは出力の切片$b^{(L+1)}$だけである（\texttt{verify/check\_ch03.py}で確かめた）。乱数で始めるのは、この対称性を壊すためでもある。
+
+\textbf{(c) \cref{thm:03-noconv}は「Adamは使えない」という意味ではない。}言っているのは、「凸な問題でも、Adamには収束の保証がない設定がある」ことである。SGDの保証（ML1 定理5.26）をAdamにそのまま当てはめてはいけない。逆に、この例から、実際の網の学習でAdamが失敗すると結論することもできない。
+
+\textbf{(d) 勾配の切り詰めには、向きを変えない型と変える型がある。}勾配が大きすぎるときに抑える操作を\emphx{勾配の切り詰め}（クリッピング）という。ノルムで切る型$g\mapsto g\cdot\min(1,\,c_0/\norm g)$（$c_0>0$）は、向きを変えない。成分ごとに$[-c_0,c_0]$へ切る型は、向きを変える。$g=(3,0.5)\transp$、$c_0=1$なら、前者は$g/\norm g$、後者は$(1,0.5)\transp$で、$g$と平行でない。また、向きを変えない型でも、確率的な勾配の\textbf{期待値}は変わる。$g$が$3$を確率$\frac14$、$-1$を確率$\frac34$でとるなら$\E[g]=0$だが、$c_0=1$で切ると期待値は$\frac14-\frac34=-\frac12$になる。
+
+\begin{summarybox}\footnotesize
+\begin{itemize}[leftmargin=*,nosep]
+\item 切片が$0$、重みが独立で平均$0$・分散$s_l^2$、$\abs{\sigma(z)}\le\abs z$なら、初めの時点で$\E[(a^{(l)}_i)^2]=s_l^2\E\norm{h^{(l-1)}}^2$（期待値は重みの乱数について）。恒等写像では$s_l^2=1/d_{l-1}$、重みが対称でReLUなら$s_l^2=2/d_{l-1}$で、成分あたりの2次モーメントが保たれる。$\tanh$では$1/d_{l-1}$は近似で、2次モーメントは必ず減る。
+\item 後ろ向きの式$\E\norm{\delta^{(l)}}^2=d_ls_{l+1}^2\chi_l\E\norm{\delta^{(l+1)}}^2$は、「$W^{(l+1)}$が$(a^{(l)},\delta^{(l+1)})$と独立」「$\sigma'(a^{(l)}_j)^2$と$\norm{\delta^{(l+1)}}^2$が無相関」という仮定の下の式である。線形の網で$J=u\transp a^{(L+1)}$なら仮定は成り立つ。活性化があると一般には成り立たず、幅$256$では数値でよく合った。
+\item 幅が等しく、上の仮定の下で$1$層の倍率が$\rho$なら、$L$層で$\rho^L$。$0.9^{50}\approx5.2\times10^{-3}$、$1.1^{50}\approx1.2\times10^2$。
+\item $m_0=0$で、$\E[g_s]$が$s$によらなければ$\E[m_t]=(1-\beta_1^t)\mu$で、偏り補正で期待値が合う。期待値が時間で変わるときは合わない。比$\hat m_t/\sqrt{\hat v_t}$の期待値は、期待値の比ではない。
+\item 周期$3$の勾配$C,-1,-1$（$C>2$）の例で、$\beta_1=0$、$\varepsilon=0$、区間への射影つきで、$\Delta^*>0$、刻み$\eta t^{-r}$（$0\le r\le1$）なら、Adamは最適な$-1$と逆の$+1$に着き、$R_T/T$は$0$に近づかない。$\Delta^*<0$の$\beta_2$では、$r>0$か一定の刻みが十分小さければ、この結論は成り立たない。
+\item SGDでは、$\frac\lambda2\norm\theta^2$を足すことと、毎回$(1-\eta_t\lambda)$倍することは同じ。Adamでは、罰則の勾配が$\sqrt{\hat v_t}$で割られるので同じでない。AdamWは減衰を割り算の外で行う。
+\item バッチ正規化の出力は同じバッチのほかの標本に依存し、推論時は別の関数になる。$\varepsilon_{\mathrm{BN}}=0$なら直前の重みの正の定数倍で損失が変わらず、全微分可能な範囲で、勾配は重みと直交し、$\alpha$倍の点では$1/\alpha$倍になる。この重みへの$\ell_2$罰則は、関数を変えずに実効的な刻みを変える。
+\end{itemize}
+\end{summarybox}
+
+\noindent{\footnotesize\textbf{訳語}：初期化（initialization）、ヒーの初期化（He initialization）、グロロットの初期化（Glorot initialization、Xavier initializationともいう）、勾配消失・勾配爆発（vanishing / exploding gradients）、ミニバッチ（mini-batch）、偏り補正（bias correction）、オンライン最適化（online optimization）、後悔（regret）、重みの減衰（weight decay）、バッチ正規化（batch normalization）、層正規化（layer normalization）、内部共変量シフト（internal covariate shift）、推論（inference。ここでは学習済みの網での予測のことで、統計的推測とは別）、勾配の切り詰め（gradient clipping）。}
+
+\begin{linkbox}\footnotesize
+\textbf{前の章から}：\cref{ch:02}の逆伝播の式\cref{eq:02-bp-delta,eq:02-bp-grad}を、乱数の重みについて平均した。\cref{prop:01-symm}の並べ替えの対称性が、\cref{prop:03-symm}の理由である。\textbf{次の章へ}：勾配法がどの解を選ぶか（暗黙の偏り、implicit bias）は\cref{ch:04}、残差接続と正規化の置き場所はML3 第3章（予定）で扱う。\textbf{冊をまたぐ}：SGDの収束はML1 定理5.26・定理5.31、ミニバッチの不偏性はML1 命題5.29（凸の場合。微分可能な場合は\cref{sec:03-adam}の冒頭）、独立な確率変数の積の期待値はPR2 命題2.10が正本である。\textbf{文献}：初期化は\cite{glorot2010,he2015}、Adamは\cite{kingma2015,reddi2018}、重みの減衰は\cite{loshchilov2019}、正規化は\cite{ioffe2015,ba2016,santurkar2018}、全体の教科書として\cite{goodfellow2016}。\cite{reddi2018}は定理の文と例を原文で確かめた。ほかは書誌を確かめただけで、本文は読んでいない。
+\end{linkbox}
+
+\section{演習}\label{sec:03-ex}\footnotesize\setlength{\parskip}{2pt}
+
+\begin{enshu}\label{enshu:03-A1}\Nan{A}（目安8分。道具：\cref{thm:03-fwd}）\quad
+隠れ層が$2$つ（$L=2$）で幅が$d_0=4$、$d_1=8$、$d_2=2$、$d_3=1$の全結合網を考える。活性化はReLU、切片は$0$、重みの成分はすべて独立で、平均$0$、$0$について対称な分布に従い、第$l$層の分散は$s_1^2=\frac12$、$s_2^2=\frac14$、$s_3^2=1$とする。入力$x$は$\norm x^2=4$の定数である。期待値は重みについてとる。
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item $\E[(a^{(1)}_i)^2]$、$\E\norm{h^{(1)}}^2$、$\E[(a^{(2)}_i)^2]$、$\E\norm{h^{(2)}}^2$、$\E[(a^{(3)}_1)^2]$を順に求めよ。
+\item 各層の分散が$s_l^2=2/d_{l-1}$をみたしているかを確かめよ。
+\item $3$つの分散をすべて$2$倍にすると、$\E[(a^{(3)}_1)^2]$は何倍になるか。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-A2}\Nan{A}（目安8分。道具：\cref{prop:03-bias}）\quad
+$m_0=0$、$m_t=\beta_1m_{t-1}+(1-\beta_1)g_t$、$\hat m_t=m_t/(1-\beta_1^t)$とする。$\beta_1=\frac12$、$g_1=4$、$g_2=2$、$g_3=1$のとき、
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item $m_1,m_2,m_3$と$\hat m_1,\hat m_2,\hat m_3$を求めよ。
+\item $\hat m_3$を$g_1,g_2,g_3$の重みつき平均として書き、重みの和が$1$であることを確かめよ。
+\item $v_0=0$、$v_t=\beta_2v_{t-1}+(1-\beta_2)g_t^2$、$\hat v_t=v_t/(1-\beta_2^t)$（$0\le\beta_2<1$）とする。$g_1\ne0$のとき、$\hat m_1/\sqrt{\hat v_1}$を求めよ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-A3}\Nan{A}（目安10分。道具：\cref{def:03-bn,lem:03-bn-inv}）\quad
+$z=(z_1,\dots,z_B)$に対して$\bar z=\frac1B\sum_iz_i$、$S_z^2=\frac1B\sum_i(z_i-\bar z)^2$、$\mathrm{BN}(z)_i=(z_i-\bar z)/S_z$とする（$S_z>0$のとき）。
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item $z=(3,5,5,11)$のとき$\mathrm{BN}(z)$を求めよ。
+\item $z_4$だけを$3$に替えた$z'=(3,5,5,3)$について$\mathrm{BN}(z')$を求め、値を変えていない第$2$成分の出力が変わることを確かめよ。
+\item $2z=(6,10,10,22)$について$\mathrm{BN}(2z)$を求めよ。
+\item 推論時に、記録しておいた平均$\mu_{\mathrm{run}}=4$と分散$S^2_{\mathrm{run}}=4$を使って$z\mapsto(z-\mu_{\mathrm{run}})/\sqrt{S^2_{\mathrm{run}}}$とするとき、$z=5$の出力を求め、(1)(2)の第$2$成分と比べよ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-B1}\Nan{B}（目安20分。道具：\cref{thm:03-fwd}とその証明）\quad
+$0\le\alpha\le1$を定数とし、活性化関数を$\sigma_\alpha(z)=\max(z,\alpha z)$（$z\ge0$で$z$、$z<0$で$\alpha z$）とする。全結合網の切片は$0$、重みの成分はすべて独立で、平均$0$、$0$について対称な分布に従い、第$l$層の分散は$s_l^2$（有限）とする。入力$x$は定数である。
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item 確率変数$a$の分布が$0$について対称で$\E[a^2]<\infty$のとき、$\E[\sigma_\alpha(a)^2]=\frac{1+\alpha^2}2\E[a^2]$を示せ。
+\item $Q_l=\E\norm{h^{(l)}}^2/d_l$が$l$によらなくなる$s_l^2$を求めよ。$\alpha=0$、$\alpha=1$、$\alpha=\frac12$の場合の値も書け。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-B2}\Nan{B}（目安20分。道具：\cref{cor:03-depth}）\quad
+幅がすべて$d$のReLUの全結合網で、切片は$0$、重みの成分は独立で、平均$0$、$0$について対称、分散$\kappa/d$とする。入力は$0$でない定数で、$Q_l=\E\norm{h^{(l)}}^2/d$と書く。
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item $\kappa=1.8$と$\kappa=2.2$のそれぞれについて、$Q_{50}/Q_0$のおよその値を求めよ。
+\item $\kappa=1.8$のとき、$Q_L/Q_0<\frac1{100}$となる最小の$L$を求めよ。
+\item (1)の2つの場合について、$\sqrt{Q_{50}/Q_0}$のおよその値を求めよ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-B3}\Nan{B}（目安20分。道具：\cref{prop:03-sgd-decay,prop:03-adam-decay}）\quad
+$\theta_1=(2,2)\transp$、損失$J$の勾配$g_1=(8,-0.3)\transp$、$\eta=0.1$、$\lambda=0.1$とする。次の方法のそれぞれで、$1$歩後の$\theta_2$を求めよ。Adamは$m_0=v_0=0$、$m_1=\beta_1m_0+(1-\beta_1)\tilde g$、$v_1=\beta_2v_0+(1-\beta_2)\tilde g\odot\tilde g$、$\hat m_1=m_1/(1-\beta_1)$、$\hat v_1=v_1/(1-\beta_2)$（$\tilde g$は使う勾配、$\beta_1,\beta_2\in[0,1)$）とし、演算は座標ごとに行う。
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item 罰則つきのSGD $\theta_2=\theta_1-\eta(g_1+\lambda\theta_1)$と、重みの減衰$\theta_2=(1-\eta\lambda)\theta_1-\eta g_1$。
+\item 罰則つきのAdam：$\tilde g=g_1+\lambda\theta_1$として$\theta_2=\theta_1-\eta\,\hat m_1/\sqrt{\hat v_1}$。
+\item 減衰を分けたAdam：$\tilde g=g_1$として$\theta_2=(1-\eta\lambda)\theta_1-\eta\,\hat m_1/\sqrt{\hat v_1}$。
+\item (2)の$\theta_2$が、$\lambda=0$のときの$\theta_2$と一致するような$\lambda\ge0$の範囲を求めよ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-B4}\Nan{B}（目安25分。道具：\cref{thm:03-scale,cor:03-scale}）\quad
+$U=\R^2\setminus\{0\}$の上の関数$F(w)=\dfrac{w_1w_2}{w_1^2+w_2^2}$を考える。
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item すべての$\alpha>0$で$F(\alpha w)=F(w)$であることを確かめ、$\nabla F(w)$を計算して、$w=(1,2)\transp$で$\nabla F(w)\transp w=0$を直接確かめよ。
+\item $\nabla F$を$(2,4)\transp$で計算し、(1)の$(1,2)\transp$での値と比べよ。
+\item $w=(1,2)\transp$、$\eta=5$として$w^+=w-\eta\nabla F(w)$を求め、$\norm{w^+}^2=\norm w^2+\eta^2\norm{\nabla F(w)}^2$を数値で確かめよ。
+\item $\lambda>0$のとき、$F_\lambda(w)=F(w)+\frac\lambda2\norm w^2$の$U$の上での下限を求め、最小点がないことを示せ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-C1}\Nan{C}（目安60分。道具：\cref{thm:03-noconv}の証明の進め方）\quad
+$C>2$とし、$\theta\in[-1,1]$の上の損失$f_t(\theta)=c_t\theta$（$t=1,4,7,\dots$では$c_t=C$、それ以外では$c_t=-1$）を考える。$\Pi(z)=\max(-1,\min(1,z))$、$\eta_t=\eta/\sqrt t$（$\eta>0$）、$\theta_1\in[-1,1]$とし、後悔を$R_T=\sum_{t=1}^Tf_t(\theta_t)-\min_{\theta\in[-1,1]}\sum_{t=1}^Tf_t(\theta)$と定める。
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item すべての$T\ge1$で、$\sum_{t\le T}f_t(\theta)$を$[-1,1]$の上で最小にする点は$\theta=-1$であり、$R_T=\sum_{t\le T}c_t(\theta_t+1)$であることを示せ。
+\item SGD $\theta_{t+1}=\Pi(\theta_t-\eta_tc_t)$について、$p_k=\theta_{3k+1}+1$（$k\ge0$）が$p_{k+1}\le\max\bigl(p_k-(C-2)\eta_{3k+1},\ 2\eta_{3k+2}\bigr)$をみたすことを示せ。
+\item (2)から、SGDでは$\theta_t\to-1$（$t\to\infty$）、$R_T/T\to0$（$T\to\infty$）となることを示せ。
+\item 符号だけを使う方法$\theta_{t+1}=\Pi(\theta_t-\eta_t\,\mathrm{sign}(c_t))$では、ある$k_*$から先で$\theta_{3k+1}=1$となり、$\liminf_{T\to\infty}R_T/T\ge2(C-2)/3$となることを示せ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-C2}\Nan{C}（目安50分。道具：\cref{thm:03-bwd,prop:03-lin,thm:02-bp}）\quad
+活性化が恒等写像で切片が$0$の全結合網を考える。重みの成分はすべて独立で、平均$0$、第$l$層の分散は$s_l^2$とする。入力$x$は定数、期待値は重みについてとる。$\delta^{(l)}=\partial J/\partial a^{(l)}$とする。
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item $J=u\transp a^{(L+1)}$（$u$は定数のベクトル）のとき、成分あたりの2次モーメント$\frac1{d_l}\E\norm{a^{(l)}}^2$が$l-1$から$l$へ進むと何倍になるか、$\frac1{d_{l-1}}\E\norm{\delta^{(l-1)}}^2$が$l$から$l-1$へ戻ると何倍になるかを、$d_{l-1},d_l,s_l^2$で表せ（$2\le l\le L$）。両方を$1$にできる条件を述べ、$d_{l-1}=100$、$d_l=400$、$s_l^2=2/(d_{l-1}+d_l)$のときの2つの倍率を求めよ。
+\item $L=1$、幅がすべて$1$、損失が$J=\frac12(a^{(2)}-y)^2$（$y$は定数）で、重み$w_1,w_2$が独立に正規分布$\Normal(0,s^2)$に従うとする。$\E[(\delta^{(1)})^2]$を求め、$s^2\,\E[(\delta^{(2)})^2]$と比べよ。違いが出る理由を、独立性の言葉で述べよ。
+\item (2)で、$w_1,w_2$の分布を「$+s$と$-s$を確率$\frac12$ずつ」に替えると、2つの量は一致することを示せ。このことは\cref{thm:03-bwd}と矛盾するか。
+\end{enumerate}
+\end{enshu}
