@@ -698,7 +698,22 @@ def check_simulation_text() -> None:
     near(sim._H_MAX, 1.328, 5e-4)
 
 
+def check_general_rates_monotone() -> None:
+    """k=3,4 with distinct (and partly equal) rates: hazard increases and stays below every rate."""
+    from scipy.linalg import expm
+    for rates in ([0.3, 1.0, 2.5], [2.0, 0.5, 1.2], [1.0, 1.0, 3.0, 0.4]):
+        k = len(rates)
+        gen = np.diag([-u for u in rates]) + np.diag(rates[:-1], 1)
+        hs = []
+        for t in np.linspace(0.05, 12.0, 240):
+            p = expm(gen * t)[0]  # occupation probabilities of stages 0..k-1
+            hs.append(rates[-1] * p[k - 1] / p.sum())
+        assert np.all(np.diff(hs) > 0), rates
+        assert max(hs) < min(rates), rates
+
+
 def main() -> None:
+    check_general_rates_monotone()
     check_text_numbers()
     check_multistage_bounds()
     check_tissue_and_ad()
