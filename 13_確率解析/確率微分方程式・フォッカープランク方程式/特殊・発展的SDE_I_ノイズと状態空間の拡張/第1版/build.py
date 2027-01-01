@@ -15,7 +15,7 @@ PARTS = WORK / "parts"
 OUT = WORK.parent / "特殊・発展的SDE_I.tex"
 BUILD = WORK.parent / "build_out"  # lualatex は非ASCIIの出力先を扱えないため
 
-CHAPTERS = [1, 2, 3, 4]  # 書けた章の番号を足していく
+CHAPTERS = [1, 2, 3, 4, 8]  # 書けた章の番号を足していく
 
 ORDER = [
     "00_preamble.tex",
@@ -33,6 +33,13 @@ def concat() -> None:
         if not p.exists():
             raise SystemExit(f"missing part: {name}")
         text = p.read_text(encoding="utf-8").rstrip() + "\n"
+        m = re.fullmatch(r"ch(\d+)\.tex", name)
+        if m:
+            i = int(m.group(1))
+            k = CHAPTERS.index(i)
+            # 飛ばした章があるときは、章番号を合わせる
+            if k and CHAPTERS[k - 1] != i - 1:
+                text = f"\\setcounter{{chapter}}{{{i - 1}}}\n" + text
         chunks.append(f"% ===== {name} =====\n" + text)
     body = "\n".join(chunks)
     if "\\begin{document}" not in body:
