@@ -4,7 +4,9 @@
 と比べる。根の位置は、遅延方程式の生成作用素のチェビシェフ離散化の固有値で調べる。
 不一致があれば非0で終わる。乱数は使わない。
 """
+import re
 import sys
+from pathlib import Path
 
 import numpy as np
 import sympy as sp
@@ -223,6 +225,53 @@ check("C3", abs(Kh - 1.25578) < 2e-4 and abs(K0 - Kh**2 / K0 - 0.779) < 5e-4)
 check("ENSO 爆発しない評価", all(y * ((y + w) - (y + w) ** 3 - z) < 0
                             for M1 in [0.5, 3] for B in [0.5, 4] for w in [-M1, 0, M1] for z in [-B, B]
                             for y in [M1 + B + 2.001, -(M1 + B + 2.001), 40.0, -40.0]))
+
+# --- 図9.4 の座標と c_m の表（本文の原稿を読み、公式と照合する） ---
+tex = (Path(__file__).resolve().parent.parent / "parts" / "ch09.tex").read_text(encoding="utf-8")
+
+
+def c_formula(m):
+    return m * np.tan(np.pi / (2 * m)) / np.cos(np.pi / (2 * m)) ** m
+
+
+pts = re.search(r"only marks[^;]*?coordinates\{((?:\([\d.]+,[\d.]+\))+)\}", tex).group(1)
+pts = [(int(m), float(v)) for m, v in re.findall(r"\(([\d.]+),([\d.]+)\)", pts)]
+check("図の座標は公式の値", len(pts) == 7 and all(abs(v - c_formula(m)) < 6e-5 for m, v in pts))
+row = re.search(r"\$c_m\$ & \$\\infty\$ & (.*?) & \$\\pi/2", tex).group(1)
+vals_cm = [float(x) for x in row.split("&")]
+check("c_m の表", all(abs(v - c_formula(m)) < 6e-4 for m, v in zip([2, 3, 4, 5, 10, 100], vals_cm)) and len(vals_cm) == 6)
+
+
+# --- 数値実験の節の決定論的な値（乱数は使わない） ---
+def disc_cov(N, h=0.01):
+    M = np.zeros((N + 1, N + 1))
+    rhs = np.zeros(N + 1)
+    for k in range(1, N + 1):
+        M[k - 1, k] += 1.0
+        M[k - 1, k - 1] -= 1.0
+        M[k - 1, N - k + 1] += h
+    M[N, N] += 2.0
+    M[N, 0] -= h
+    rhs[N] = 1.0
+    return np.linalg.solve(M, rhs)
+
+
+for tau, c0, cN in [(0.5, 0.84773, 0.504), (1.0, 1.72005, 0.509), (1.2, 2.70328, 0.514)]:
+    cc = disc_cov(int(round(tau / 0.01)))
+    check(f"離散の厳密値 tau={tau}", abs(cc[0] - c0) < 6e-6 and abs(cc[-1] - cN) < 6e-4)
+rd_ = np.zeros(6000)
+rd_[0] = 1.0
+for j in range(5999):
+    rd_[j + 1] = rd_[j] - (0.01 * rd_[j - 170] if j >= 170 else 0.0)
+m2 = 0.01 * np.cumsum(rd_**2)
+check("tau=1.7 の離散の厳密値", abs(m2[1999] - 22.5) < 0.06 and abs(m2[3999] - 111) < 0.6 and abs(m2[5999] - 458) < 0.6)
+check("遺伝子の分散の比 約9.5", abs(K(0.1, 0.2, 10, 0) / K(0.1, 0.2, 0, 0) - 9.5) < 0.1)
+
+# --- 演習D1の数値（指数分布と2段のアーラン分布、b=sigma=tau=1） ---
+for m, pred in [(1, 1.0), (2, 7 / 6)]:
+    Q = np.zeros((m + 1, m + 1))
+    Q[0, 0] = 1
+    check(f"D1 m={m}", abs(solve_continuous_lyapunov(erl_matrix(m, 1.0, 1.0), -Q)[0, 0] - pred) < 1e-8)
 
 print("failures:", len(FAIL), FAIL)
 sys.exit(1 if FAIL else 0)

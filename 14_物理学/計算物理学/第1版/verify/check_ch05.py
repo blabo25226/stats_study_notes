@@ -481,6 +481,35 @@ for J in (50, 100, 200):
                 peak = max(peak, np.linalg.norm(M, 2))
         ok(f"C3 norm bounded J={J} cmax={cmax}", peak < 2, peak)
 
+# ---- SOR 法：最適な omega で固有値 omega-1 が対角化できないこと（小さい J）と k rho^k の形（J=50） ----
+def sor2d(J, w):
+    n = J - 1
+    T = 2 * np.eye(n) - np.eye(n, k=1) - np.eye(n, k=-1)
+    A = np.kron(T, np.eye(n)) + np.kron(np.eye(n), T)
+    D = np.diag(np.diag(A))
+    return np.linalg.solve(D + w * np.tril(A, -1), (1 - w) * D - w * np.triu(A, 1)), A
+
+
+for J in (3, 4, 6):
+    M, _ = sor2d(J, 2 / (1 + math.sin(math.pi / J)))
+    N = M - (2 / (1 + math.sin(math.pi / J)) - 1) * np.eye(len(M))
+    nul = []
+    for p in (1, 2):
+        sv = np.linalg.svd(np.linalg.matrix_power(N, p), compute_uv=False)
+        nul.append(int((sv < 1e-9 * sv[0]).sum()))
+    ok(f"SOR not diagonalizable J={J}", nul == [1, 2], nul)
+
+w = 2 / (1 + math.sin(math.pi / 50))
+M, A = sor2d(50, w)
+e = -np.linalg.solve(A, np.full(len(A), 1 / 50 ** 2))
+e0 = np.linalg.norm(e)
+ratios = []
+for k in range(1, 301):
+    e = M @ e
+    if k >= 60:
+        ratios.append(np.linalg.norm(e) / (e0 * k * (w - 1) ** k))
+ok("SOR error / (k rho^k) nearly constant", 0.25 < min(ratios) and max(ratios) < 0.4, (min(ratios), max(ratios)))
+
 print("iterations", ITER)
 print("python", platform.python_version(), "numpy", np.__version__, "scipy", scipy.__version__)
 print("failed:", bad)

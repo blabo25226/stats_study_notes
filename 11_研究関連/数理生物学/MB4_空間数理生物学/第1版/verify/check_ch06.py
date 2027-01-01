@@ -138,7 +138,10 @@ close(m2 - m1**2, (2 + xi) / 4, 1e-8, "variance")
 F = c_half(2.0, 1.0) / math.exp(-2)
 close(F, 0.372, 1e-3, "early F")
 close(1 - norm.cdf(2.83), 0.0023, 5e-5, "table value")
-close(0.5 * (1 - 54.60 * 0.0047), 0.37, 5e-3, "early arithmetic")
+close(2 * 0.0023, 0.0046, 1e-12, "erfc(2) from table")
+close(0.5 * (1 - 54.60 * 0.0046), 0.37, 5e-3, "early arithmetic")
+close(1.26 ** 3, 2.0004, 5e-5, "cube root check")
+close(1 - 1 / 1.26, 0.206, 5e-4, "cube root shift")
 true(0.37 * math.exp(-2) < 0.1, "below threshold")
 close(math.log(10), 2.30, 3e-3, "boundary xi")
 
@@ -393,6 +396,24 @@ close(b2["shift"], 0.20641, 5e-6, "table shift n2")
 close(abs(b1["shift"] - f1["shift"]), 1.4e-5, 5e-7, "table refine n1")
 close(abs(b2["shift"] - f2["shift"]), 8.1e-5, 5e-7, "table refine n2")
 close(S["L5_error"], 0.15, 5e-3, "L5")
+close(abs(f1["c3"] / b1["c3"] - 1), 5.9e-5, 5e-7, "table c3 refine n1")
+close(abs(f2["c3"] / b2["c3"] - 1), 1.2e-4, 5e-6, "table c3 refine n2")
+
+# 有限区間の影響の見積もり 0.5((x+1)/(L+1))^6 は上界でない（連続の定常境界値問題を第一積分で解く）
+def _length(b):
+    # c(L) = b, c'(L) = 0, c(0)^3 = 216 + b^3 (流束 12, D = k = 1)。c = b + u^2 で端の特異性を消す
+    top = (216 + b**3) ** (1 / 3)
+    g = lambda u: 2 / math.sqrt(2 / 3 * (3 * b * b + 3 * b * u * u + u**4))
+    return quad(g, 0, math.sqrt(top - b), limit=400, epsrel=1e-13)[0]
+
+
+_b = brentq(lambda b: _length(b) - 40, 1e-4, 0.1, xtol=1e-16)
+_c0 = (216 + _b**3) ** (1 / 3)
+true(_c0 / 6 - 1 > 0.5 * (1 / 41) ** 6 if _c0 / 6 - 1 > 1e-14 else True, "estimate is not an upper bound at x=0")
+_c10 = brentq(lambda c: quad(lambda y: 1 / math.sqrt(2 / 3 * (y**3 - _b**3)), c, _c0, epsrel=1e-13)[0] - 10, 2 * _b, _c0)
+close(_c10 / (6 / 121) - 1, 1.71e-4, 2e-6, "finite-length effect at x=10")
+true(_c10 / (6 / 121) - 1 < 0.5 * (11 / 41) ** 6, "estimate vs actual at x=10")
+close(0.5 * (11 / 41) ** 6, 1.865e-4, 5e-7, "estimate at x=10")
 true(all(S["checks"].values()), "all criteria passed")
 
 print(f"all {N_CHECK} checks passed")

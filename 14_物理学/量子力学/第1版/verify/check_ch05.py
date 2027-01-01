@@ -257,6 +257,79 @@ for xi, C, D in ((1.0, 1.2649, 0.4631), (1.1188, 1.0, 0.0), (1.24, 0.7252, -0.40
     psi, dp = integrate(lambda x: -V0, E, -1.0, 1.0, [1.0, q])
     check(f"fig shooting xi={xi}", abs((psi - dp / q).real / 2 - C) < 2e-3 and abs((psi + dp / q).real / 2 - D) < 2e-3)
 
+
+# 定理5.4の反例（局所有界を外す）：u=x^2 e^{-x} が E=0 の式をみたし、V/C は下に有界
+x = np.linspace(0.05, 12, 400)
+hh = 1e-4
+u = lambda t: t ** 2 * np.exp(-t)
+upp = (u(x + hh) - 2 * u(x) + u(x - hh)) / hh ** 2
+VC = 2 / x ** 2 - 4 / x + 1
+check("nondeg cex local", np.max(np.abs(-upp + VC * u(x))) < 1e-5)
+xx = np.linspace(0.01, 100, 100000)
+check("nondeg cex lower bound", np.min(2 / xx ** 2 - 4 / xx + 1) >= -1 - 1e-12)
+# 定理5.4の反例（下に有界を外す）：u''=-x^4 u の2つの解はどちらも |x u| が有界
+for y0 in ([1.0, 0.0], [0.0, 1.0]):
+    sol = solve_ivp(lambda t, z: [z[1], -t ** 4 * z[0]], (0, 12), y0, rtol=1e-10, atol=1e-12,
+                    method="DOP853", dense_output=True)
+    F = lambda t: (t * sol.sol(t)[0]) ** 2 + ((sol.sol(t)[0] + t * sol.sol(t)[1]) / t ** 2) ** 2
+    t = np.linspace(1, 12, 5000)
+    bound_F = F(1.0) * np.exp(2 / 9 * (3 - 3 / t ** 3))
+    check(f"nondeg cex -x^4 {y0}", np.all(F(t) <= bound_F * (1 + 1e-6)))
+# 例題5.1の外側の確率の式
+for z, odd, val in ((1.119, False, 0.0577), (2.147, True, 0.2933)):
+    eta = np.sqrt(2.5613 ** 2 - z ** 2)
+    s = -1 if odd else 1
+    o = (np.sin(z) if odd else np.cos(z)) ** 2 / eta
+    P = o / (1 + s * np.sin(2 * z) / (2 * z) + o)
+    check(f"ex5.1 formula odd={odd}", abs(P - val) < 2e-3, P)
+# 図5.1の説明文：k>2 の成分の割合と、そこから来る透過確率
+k = np.linspace(1e-4, 8, 40001)
+w = np.exp(-(k - 1.5) ** 2 / (2 * 0.4 ** 2))
+w /= np.sum(w)
+kap = np.sqrt(4 - k ** 2 + 0j)
+Tk = 1 / (1 + np.real(4 * np.sinh(kap) ** 2 / (2 * k ** 2 * (2 - k ** 2 / 2) + 1e-300)))
+check("packet above barrier", abs(np.sum(w[k > 2]) - 0.106) < 1e-3 and abs(np.sum((w * Tk)[k > 2]) - 0.064) < 2e-3,
+      (np.sum(w[k > 2]), np.sum((w * Tk)[k > 2]), np.sum(w * Tk)))
+# 図5.4左：共鳴のときの |psi|（右に振幅1の波を置いて左へ解く）
+xr, b = 2.863, 10 / 2.863
+k = xr  # d=1
+for xp in (0.0, 0.4, 1.0, 1.9, 2.5, xr):
+    # 右の壁を通った直後の値から、跳びを戻して左へ自由に進める
+    psi_d = np.exp(1j * k)
+    dpsi_left = 1j * k * psi_d - 2 * k * b * psi_d
+    s = xp / k - 1
+    psi = psi_d * np.cos(k * s) + dpsi_left * np.sin(k * s) / k
+    F = np.sqrt(1 + 2 * b * b - 2 * b * b * np.cos(2 * xp) + 2 * b * np.sin(2 * xp))
+    check(f"fig resonance kx={xp}", abs(abs(psi) - F) < 2e-3, (abs(psi), F))
+check("fig resonance max", abs(np.sqrt(1 + b * b) + b - 7.1) < 0.05)
+# 演習C1：1本の式の根の個数
+for xi0 in (0.3, 1.0, 2.0, 4.0, 5.0, 10.0):
+    f = lambda z: z - np.arccos(min(z / xi0, 1.0))
+    roots = [brentq(lambda z: f(z) - j * np.pi / 2, 0.0, xi0) for j in range(int(2 * xi0 / np.pi) + 2)
+             if j * np.pi / 2 < xi0]
+    res = [(z * np.tan(z) if j % 2 == 0 else -z / np.tan(z)) - np.sqrt(xi0 ** 2 - z ** 2) for j, z in enumerate(roots)]
+    check(f"C1 one equation xi0={xi0}", len(roots) == int(np.ceil(2 * xi0 / np.pi)) and max(map(abs, res)) < 1e-6)
+# 演習C2：1/t を beta と kd だけで書いた式
+for l1, l2, k, d in ((2.0, 5.0, 1.5, 0.7), (0.4, 0.9, 3.0, 2.2)):
+    b1, b2 = l1 / k, l2 / k
+    inv = (1 + 1j * b1) * (1 + 1j * b2) + b1 * b2 * np.exp(2j * k * d)
+    check(f"C2 1/t k={k}", abs(delta_T(k, [(0.0, l1), (d, l2)]) - 1 / abs(inv) ** 2) < 1e-10)
+# 演習D1：帯の端 |h|=1 と、行列の大きさによる T の式
+gam, N = 2.0, 5
+for z in (np.pi, brentq(lambda z: np.cos(z) + gam / z * np.sin(z) + 1, 3.5, 4.5)):
+    T = delta_T(z, [(float(n), gam) for n in range(N)])
+    check(f"D1 band edge x={z:.3f}", abs(T - 1 / (1 + gam ** 2 * N ** 2 / z ** 2)) < 1e-8, T)
+z, eps = 2.0, 0.1
+pos = [0.0]
+for un in (0.3, -0.8, 0.5, 0.9):
+    pos.append(pos[-1] + 1 + eps * un)
+D = np.array([[1, 0], [2 * gam / z, 1]])
+M = D.copy()
+for a1, a2 in zip(pos[:-1], pos[1:]):
+    th = z * (a2 - a1)
+    M = D @ np.array([[np.cos(th), np.sin(th)], [-np.sin(th), np.cos(th)]]) @ M
+check("D1 norm identity", abs(delta_T(z, [(p, gam) for p in pos]) - 4 / (np.sum(M ** 2) + 2)) < 1e-10)
+
 if fails:
     raise SystemExit(f"NG: {fails}")
 print("ALL OK")

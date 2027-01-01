@@ -163,5 +163,31 @@ for tt in (0.001, 0.05, 0.3):
     total = np.sum((np.exp(-mu * tt) * m0) ** 2) + v.sum() + np.sum(1 / (2 * (np.arange(n + 1, 10**6) * np.pi) ** 2))
     check(f"heat example bound t={tt}", abs(total - 1 / 12) <= (1 + 1 / 12) * np.exp(-2 * np.pi**2 * tt) + 1e-3)
 
+# 14. 共分散の打ち切りの最大誤差（本文の値）と、差分の量の収束の速さ（演習26.10）
+from math import gamma, pi, sqrt
+
+grid = np.linspace(0, 1, 401)
+for N, shown in ((10, 0.0202), (100, 0.00203), (1000, 0.000203)):
+    om = (np.arange(1, N + 1) - 0.5) * np.pi
+    E = np.sqrt(2) * np.sin(np.outer(grid, om))
+    err = np.max(np.abs(np.minimum.outer(grid, grid) - (E / om**2) @ E.T))
+    tail = 0.5 - np.sum(1 / om**2)
+    check(f"cov truncation N={N}", abs(err - 2 * tail) < 1e-10 and abs(err - shown) < 0.005 * shown)
+for s_ in (0.125, 0.25, 0.375):
+    cs = 2 ** (2 * s_ - 3) * gamma(s_ - 0.5) / (sqrt(pi) * gamma(s_))
+    J = 4_000_000
+    full = np.sum((np.arange(1, J + 1) * pi) ** (2 * s_ - 2)) + pi ** (2 * s_ - 2) * (J + 0.5) ** (2 * s_ - 1) / (1 - 2 * s_)
+    ratios = []
+    for M_ in (2**10 - 1, 2**14 - 1, 2**18 - 1):
+        dx = 1 / (M_ + 1)
+        muh = 4 / dx**2 * np.sin(np.arange(1, M_ + 1) * pi * dx / 2) ** 2
+        ratios.append((np.sum(muh ** (s_ - 1)) - full) / 2 / dx ** (1 - 2 * s_))
+    print("D1", s_, cs, ratios)
+    check(f"D1 rate s={s_}", cs < 0 and abs(ratios[-1] / cs - 1) < 0.01 and abs(ratios[-1] - cs) < abs(ratios[0] - cs))
+for M_ in (7, 15, 31):
+    dx = 1 / (M_ + 1)
+    mu1 = 4 / dx**2 * np.sin(pi * dx / 2) ** 2
+    check(f"T=1 residual M={M_}", (1 + 2e-3 * mu1) ** -1000 < 1e-8 and np.exp(-2 * pi**2) < 1e-8)
+
 print("failed:", fails if fails else "none")
 sys.exit(1 if fails else 0)

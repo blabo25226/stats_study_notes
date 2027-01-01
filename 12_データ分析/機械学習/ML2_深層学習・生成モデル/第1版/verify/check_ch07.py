@@ -185,9 +185,28 @@ def counterexamples():
     assert np.argmax(evidence) == 1 and np.argmax(bound) == 0
     close(np.exp(bound), [.4, .3])
     scale = np.array([.1, .01, .001])
-    peak = density(0, np.array([[0], [1]]), scale**2).mean(axis=0)
-    assert np.all(np.diff(peak) > 0)
-    assert np.all(peak * scale >= 0.5 / np.sqrt(2 * np.pi) - 1e-15)
+    means = np.array([0., 0.3])
+    each = density(means[:, None, None], means[None, :, None], scale**2).mean(axis=1)
+    close(each[0], each[1])
+    close(each[0], (1 + np.exp(-9 / (200 * scale**2))) / (2 * np.sqrt(2 * np.pi) * scale))
+    likelihood = each.prod(axis=0)
+    assert np.all(np.diff(likelihood) > 0)
+    assert np.all(likelihood >= (1 - 1e-14) / (8 * np.pi * scale**2))
+
+    # |z|^2 に比例する角度で回す非線形写像は、面積を保つ。
+    def twist(z, sign=1):
+        angle = sign * (z @ z)
+        c, s = np.cos(angle), np.sin(angle)
+        return np.array([c * z[0] - s * z[1], s * z[0] + c * z[1]])
+
+    h = 1e-6
+    for z in ([0., 0.], [0.7, -0.4], [-1.3, 0.9]):
+        z = np.array(z)
+        jac = np.column_stack([(twist(z + h * e) - twist(z - h * e)) / (2 * h)
+                               for e in np.eye(2)])
+        close(np.linalg.det(jac), 1, 1e-8)
+        close(twist(twist(z), -1), z)
+        close(np.linalg.norm(twist(z)), np.linalg.norm(z))
     assert np.all(density(0, 0, 1 + scale**2) < 1 / np.sqrt(2 * np.pi))
     u = np.array([[0, 1], [1, 0]])
     a = np.array([[1., 0.]])
