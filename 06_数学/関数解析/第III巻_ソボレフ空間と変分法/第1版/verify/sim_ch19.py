@@ -1,12 +1,20 @@
 """Deterministic experiment fixed before execution.
 
-T=1; 257 uniform nodes; N=32,64,128,256,512; float64.
+Check the Galerkin energy identity and the N**(-1/2) errors
+derived in Chapter 19, Section 19.7. The time formula is exact in
+each retained mode; the time nodes are only evaluation points.
+Testing the V norm at t=0 instead of L2(0,T;V) is an invalid comparison
+for this initial datum, whose initial V norm is infinite.
+
+T=1; 257 uniform nodes, spacing 1/256; N=32,64,128,256,512; float64.
 No seed, replications, or standard error (no random sampling).
 Pass: max scaled energy residual <= 32 eps; each successive slope
 in [0.48, 0.52] in both norms; the reference squared tail interval
 has relative width <= 1e-6 for every N.
 """
+from importlib.metadata import version
 from pathlib import Path
+from platform import python_version
 
 import matplotlib
 import numpy as np
@@ -51,6 +59,7 @@ def tail_errors(n):
 
 
 def main():
+    print(f"Python {python_version()}, NumPy {np.__version__}, SciPy {version('scipy')}")
     errors = np.array([tail_errors(n) for n in N_VALUES])
     residuals = np.array([energy_residual(n) for n in N_VALUES])
     slopes = np.log2(errors[:-1] / errors[1:])

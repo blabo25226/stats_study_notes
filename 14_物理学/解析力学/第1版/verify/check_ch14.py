@@ -435,6 +435,171 @@ def check_5_lyapunov_sum_zero():
     )
 
 
+def _d(f, x, h=1e-6):
+    return (f(x + h) - f(x - h)) / (2.0 * h)
+
+
+def check_6_w1_and_eigs():
+    """(6) 本文14.3節と演習14.1〜14.4の W1・固有値・振動数のずれ（ホモロジー方程式の残差で確かめる）。"""
+    ths = np.linspace(0.1, 6.1, 13)
+    # 14.3節: H1 = J^2 sin^4(theta), omega0 = 1
+    J = 0.7
+    W = lambda th: J * J * (0.25 * math.sin(2 * th) - math.sin(4 * th) / 32.0)
+    for th in ths:
+        assert abs(_d(W, th) + J * J * (math.sin(th) ** 4 - 3.0 / 8.0)) < 1e-8
+    # 演習 A1: omega = (1, sqrt2)
+    w2 = math.sqrt(2.0)
+    WA = lambda a, b: math.sin(2 * a - 3 * b) / (3 * w2 - 2)
+    for a in ths:
+        b = 0.4 * a + 1.0
+        res = _d(lambda x: WA(x, b), a) + w2 * _d(lambda y: WA(a, y), b) + math.cos(2 * a - 3 * b)
+        assert abs(res) < 1e-8
+    # 演習 A2: H1 = a q^3
+    m, w0, a = 1.3, 0.8, -0.6
+    amp = a * (2 * J / (m * w0)) ** 1.5
+    WB = lambda th: amp / w0 * (0.75 * math.cos(th) - math.cos(3 * th) / 12.0)
+    for th in ths:
+        assert abs(w0 * _d(WB, th) + amp * math.sin(th) ** 3) < 1e-8
+    # 演習 B1: H1 = beta q^6
+    beta, eps = 0.9, 0.01
+    fine = np.linspace(0.0, TWO_PI, 2000, endpoint=False)
+    mean = lambda j: float(np.mean(beta * (2 * j / (m * w0)) ** 3 * np.sin(fine) ** 6))
+    assert abs(eps * _d(mean, J) - 15 * eps * beta * J * J / (2 * (m * w0) ** 3)) < 1e-9
+    amp6 = beta * (2 * J / (m * w0)) ** 3
+    WC = lambda th: amp6 / w0 * (15 / 64 * math.sin(2 * th) - 3 / 64 * math.sin(4 * th) + math.sin(6 * th) / 192)
+    for th in ths:
+        assert abs(w0 * _d(WC, th) + amp6 * (math.sin(th) ** 6 - 5 / 16)) < 1e-8
+    # 演習 A3 と反例14.11(c): 固定点の固有値
+    r5 = math.sqrt(5.0)
+    expected = {
+        (1.0, 0.0): [(3 - r5) / 2, (3 + r5) / 2],
+        (1.0, math.pi): [complex(0.5, -math.sqrt(3) / 2), complex(0.5, math.sqrt(3) / 2)],
+        (5.0, 0.0): [(7 - 3 * r5) / 2, (7 + 3 * r5) / 2],
+        (5.0, math.pi): [(-3 - r5) / 2, (-3 + r5) / 2],
+    }
+    for (K, th), vals in expected.items():
+        c = K * math.cos(th)
+        eig = np.sort_complex(np.linalg.eigvals(np.array([[1 + c, 1.0], [c, 1.0]])))
+        assert np.allclose(eig, np.sort_complex(np.array(vals, dtype=complex)), atol=1e-10)
+    for K in (0.3, 2.0, 5.0):
+        lam = (2 + K + math.sqrt(K * K + 4 * K)) / 2
+        eig = np.linalg.eigvals(np.array([[1 + K, 1.0], [K, 1.0]]))
+        assert lam > 1 and abs(max(eig.real) - lam) < 1e-10
+    print("[PASS] check_6: W1 (14.3, A1, A2, B1), B1 dw, fixed-point eigenvalues")
+
+
+def _rk4(f, y, dt, n):
+    for _ in range(n):
+        k1 = f(y)
+        k2 = f(y + 0.5 * dt * k1)
+        k3 = f(y + 0.5 * dt * k2)
+        k4 = f(y + dt * k3)
+        y = y + dt / 6.0 * (k1 + 2 * k2 + 2 * k3 + k4)
+    return y
+
+
+def check_7_resonance_signs():
+    """(7) 共鳴の運動方程式の符号と、等エネルギー非退化を外した反例。H の数値勾配から正準方程式を作る。"""
+    eps = 0.1
+
+    def field(H):
+        def f(y):
+            g = np.zeros(4)
+            for i in range(4):
+                e = np.zeros(4)
+                e[i] = 1e-6
+                g[i] = (H(y + e) - H(y - e)) / 2e-6
+            return np.array([g[2], g[3], -g[0], -g[1]])
+        return f
+
+    # 演習 C1: phi'' = +2 eps sin(phi)
+    f = field(lambda y: 0.5 * (y[2] ** 2 + y[3] ** 2) + eps * math.cos(y[0] - y[1]))
+    y0 = np.array([1.0, 0.0, 0.4, 0.4])
+    h = 1e-2
+    phi = lambda y: y[0] - y[1]
+    acc = (phi(_rk4(f, y0, h, 1)) - 2 * phi(y0) + phi(_rk4(f, y0, -h, 1))) / h**2
+    assert abs(acc - 2 * eps * math.sin(1.0)) < 1e-4, acc
+    # 14.5節の反例: H = (J1^2 - J2^2)/2 + eps cos(th1 - th2)
+    f = field(lambda y: 0.5 * (y[2] ** 2 - y[3] ** 2) + eps * math.cos(y[0] - y[1]))
+    y = _rk4(f, np.array([math.pi / 2, 0.0, 0.0, 0.0]), 0.1, 1000)  # t = 100
+    assert abs(y[2] - eps * 100) < 1e-5 and abs(y[3] + eps * 100) < 1e-5
+    assert abs(y[0] - y[1] - math.pi / 2) < 1e-5
+    # 反例（命題14.5の(H1)を外す）: tau = 0.5, gamma = 0.5, N = 4
+    for alpha in np.linspace(0.0, 1.0, 10001):
+        assert any(abs(q * alpha - round(q * alpha)) < 0.5 / q**0.5 for q in range(1, 5))
+    # K = 0 の遅い収束は (0,1) で現れる
+    N = 20000
+    v = np.linalg.matrix_power(np.array([[1.0, 1.0], [0.0, 1.0]]), N) @ np.array([0.0, 1.0])
+    lam = math.log(np.linalg.norm(v)) / N
+    assert abs(lam - 0.5 * math.log(N * N + 1.0) / N) < 1e-12 and lam > 0
+    print(f"[PASS] check_7: phi''={acc:.6f} (=+2 eps sin phi), drift J1(100)={y[2]:.4f}, tau<1 measure 1")
+
+
+def check_8_recorded_values():
+    """(8) 表14.2 と (E1)(E2) の値を、接ベクトルを成分で直接更新する別の実装で確かめる（基準は変えない）。"""
+    def run(K, th, p, n, tangent=True):
+        p0, dev, a, b, s = p, 0.0, 1.0, 0.0, 0.0
+        for _ in range(n):
+            if tangent:
+                b_new = b + K * math.cos(th) * a
+                a, b = a + b_new, b_new
+                r = math.hypot(a, b)
+                s += math.log(r)
+                a, b = a / r, b / r
+            p = p + K * math.sin(th)
+            th = math.fmod(th + p, TWO_PI)
+            dev = max(dev, abs(p - p0))
+        return s / n, dev
+
+    # カオス軌道の有限時間の値は丸めの順序で変わるので、K>=2 は幅をもたせる（K=2 は島への張り付きで揺れが大きい）
+    p_g = TWO_PI * PHI
+    assert run(0.0, 0.0, p_g, 5000, False)[1] <= 1e-12
+    assert abs(run(0.3, 0.0, p_g, 5000, False)[1] - 0.229971) < 1e-5
+    assert run(2.0, 0.1, 0.0, 2000, False)[1] > 2 * TWO_PI
+    for K, th0, p0, val, tol in [(0.0, 0.0, p_g, 0.0, 1e-12), (0.5, 0.0, p_g, 0.00044, 2e-4),
+                                 (2.0, 0.1, 0.0, 0.42897, 0.1), (5.0, 0.1, 0.0, 0.97081, 0.02),
+                                 (10.0, 0.1, 0.0, 1.62500, 0.02)]:
+        lam = run(K, th0, p0, 20000)[0]
+        assert abs(lam - val) <= tol, (K, lam, val)
+    print("[PASS] check_8: table 14.2, (E1), (E2)")
+
+
+def check_9_exercise_D1():
+    """(9) 演習14.8: 対照 (mu=0) の合格基準が正しいコードで破れないこと、シンプレクティック性の確認。"""
+    K = 0.5
+    p = np.linspace(-0.02, 0.02, 20)
+    p0 = p.copy()
+    th = np.full(20, 0.05)
+    dev = np.zeros(20)
+    for _ in range(100000):
+        p = p + K * np.sin(th)
+        th = np.mod(th + p, TWO_PI)
+        np.maximum(dev, np.abs(p - p0), out=dev)
+    assert dev.max() < 2.0, dev.max()
+    assert dev.min() > 1.0  # 基準を 1.0 にすると正しいコードでも不合格になる
+
+    def step(y, mu, one_sided=False):
+        t1, t2, p1, p2 = y
+        c = mu * math.sin(t1 + t2)
+        q1 = p1 + K * math.sin(t1) + c
+        q2 = p2 + K * math.sin(t2) + (0.0 if one_sided else c)
+        return np.array([t1 + q1, t2 + q2, q1, q2])
+
+    Om = np.block([[np.zeros((2, 2)), np.eye(2)], [-np.eye(2), np.zeros((2, 2))]])
+    y = np.array([0.3, 1.1, 0.2, -0.4])
+    for one_sided in (False, True):
+        cols = []
+        for i in range(4):
+            e = np.zeros(4)
+            e[i] = 1e-6
+            cols.append((step(y + e, 0.1, one_sided) - step(y - e, 0.1, one_sided)) / 2e-6)
+        DF = np.array(cols).T
+        err = np.max(np.abs(DF.T @ Om @ DF - Om))
+        assert abs(np.linalg.det(DF) - 1.0) < 1e-6  # 誤ったコードでも det = 1
+        assert (err > 1e-3) if one_sided else (err < 1e-6), err
+    print(f"[PASS] check_9: D1 control max dev={dev.max():.4f} < 2.0, symplectic condition")
+
+
 def main():
     print(f"Python {sys.version.split()[0]}, NumPy {np.__version__}")
     check_1_homological_eq()
@@ -442,6 +607,10 @@ def main():
     check_3_anharmonic_freq()
     check_4_standard_map()
     check_5_lyapunov_sum_zero()
+    check_6_w1_and_eigs()
+    check_7_resonance_signs()
+    check_8_recorded_values()
+    check_9_exercise_D1()
     print("ALL CHECKS PASSED")
 
 

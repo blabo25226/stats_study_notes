@@ -319,6 +319,67 @@ assert rdobs / kappa == F(1, 5)
 ppv, fo = p * F(9, 10) / q, p * F(1, 10) / (1 - q)
 assert F(650, 5900) - fo * F(1, 5) == F(1, 10)
 print("B2", float(kappa), float(rdobs))
+# 結果の誤差: e=-epsilon は Ee=0, Cov(e,X)=0 だが残差分散が 0 になる（Cov(e,eps)=0 が要る）
+S = np.diag([1.0, 2.0])  # (X, eps)
+Xv, ev = np.array([1.0, 0]), np.array([0, 1.0])
+Yp = 0.7 * Xv + ev - ev
+sl = (Xv @ S @ Yp) / (Xv @ S @ Xv)
+close(sl, 0.7); close((Yp - sl * Xv) @ S @ (Yp - sl * Xv), 0.0)
+# 感度 < 1: 2値の X は傾きが縮むだけ、3点ではロジットが1直線に乗らない
+g = lambda x: np.log(0.8 * expit(-0.5 + 1.2 * x) / (1 - 0.8 * expit(-0.5 + 1.2 * x)))
+assert 0 < g(1) - g(0) < 1.2 and (g(2) - g(1)) < (g(1) - g(0)) - 1e-3
+# 回帰較正: E[X|W] が非線形で eps が無相関なだけだと、m の係数がずれる（X ベルヌーイ、U 正規）
+pm, bxv = 0.5, 1.0
+nodes, wts = np.polynomial.hermite_e.hermegauss(100); wts = wts / wts.sum()
+Xa = np.repeat([0.0, 1.0], 100); Ua = np.tile(nodes, 2); Pa = np.tile(wts, 2) * pm
+Wa = Xa + Ua
+ma = expit(Wa - 0.5)  # N(0,1) の誤差のもとでの E[X|W]
+D3 = np.stack([np.ones_like(Wa), Xa, Ua], 1)
+proj = D3 @ np.linalg.solve((D3 * Pa[:, None]).T @ D3, (D3 * Pa[:, None]).T @ ma)
+eps = ma - proj
+assert max(abs((D3 * Pa[:, None]).T @ eps)) < 1e-10
+mc = ma - Pa @ ma
+slope_m = (Pa @ (mc * (bxv * Xa + eps))) / (Pa @ mc**2)
+close(slope_m, bxv + (Pa @ eps**2) / (Pa @ mc**2), 1e-6)
+assert Pa @ eps**2 > 1e-6
+# 定数ドリフト: 平均を引かない積率を使ったときの偏り
+for s2, su2, nu, Dl in [(F(1), F(1, 100), F(2), F(1, 10)), (F(3), F(1, 5), F(-1, 2), F(2))]:
+    V, C = F(2, 3) * s2 * Dl + 2 * su2, s2 * Dl / 6 - su2
+    m2, m11 = V + (nu * Dl) ** 2, C + (nu * Dl) ** 2
+    assert (m2 + 2 * m11) / Dl - s2 == 3 * nu**2 * Dl
+    assert (m2 - 4 * m11) / 6 - su2 == -(nu * Dl) ** 2 / 2
+# 演習 B4（SIMEX）
+bs = [F(3, 5), F(9, 20), F(9, 25)]
+assert 3 * bs[0] - 3 * bs[1] + bs[2] == F(81, 100)
+inv = [1 / b for b in bs]
+assert inv[1] - inv[0] == inv[2] - inv[1] == F(5, 9) and 1 / (inv[0] - F(5, 9)) == F(9, 10)
+cc = inv[0] / F(5, 9)
+assert cc == 3 and (1 - 1 / cc) * F(9, 10) == bs[0]
+assert F(9, 10) * (1 - F(6) / (cc * (cc + 1) * (cc + 2))) == F(81, 100)
+# 演習 C2（プロビットの回帰較正）
+lam = F(9, 12); v_ = lam * 3
+assert lam == F(3, 4) and v_ == F(9, 4) and (1 - lam) ** 2 * 9 + lam**2 * 3 == v_
+assert 1 - F(2, 5) ** 2 * v_ == F(16, 25) and 1 + F(1, 2) ** 2 * v_ == F(5, 4) ** 2
+assert F(1, 2) / F(5, 4) == F(2, 5) and F(-1) / F(5, 4) == F(-4, 5)
+mu_, a_, b_ = 0.7, -1.0, 0.5
+for w0 in (-2.0, 0.3, 4.0):
+    m0 = mu_ + 0.75 * (w0 - mu_)
+    close(float(gw @ Phi(a_ + b_ * (m0 + 1.5 * gh))), float(Phi((a_ + b_ * m0) / 1.25)), 1e-7)
+# 演習 C3（バークソンと古典的の2つの読み方が同じ共分散を与える）
+def cov_zwy(coef_x, coef_z, var_eps, classical):
+    # 独立成分 (Z, V か R, U, eps)。Var Z は 1.7
+    Sg = np.diag([1.7, 3.0 if classical else 4.0, 1.0, var_eps])
+    Zc = np.array([1.0, 0, 0, 0]); base = np.array([0.5, 1.0, 0, 0]); Uc = np.array([0, 0, 1.0, 0])
+    Xc, Wc = (base, base + Uc) if classical else (base + Uc, base)
+    Yc = coef_x * Xc + coef_z * Zc + np.array([0, 0, 0, 1.0])
+    M = np.stack([Zc, Wc, Yc])
+    return M @ Sg @ M.T
+
+
+assert np.allclose(cov_zwy(0.6, 0.3, 1.64, False), cov_zwy(0.8, 0.2, 1.52, True))
+lam = F(3, 4)
+assert F(3, 5) / lam == F(4, 5) and F(3, 10) - F(3, 5) * (1 - lam) * F(1, 2) / lam == F(1, 5)
+assert 2 - F(9, 25) == F(164, 100) and 2 - (1 - lam) * F(16, 25) * 3 == F(152, 100)
 # D1: 2つの積率から解き戻す
 for s2D, su2 in [(F(3, 10), F(1, 100)), (F(2), F(5))]:
     V, C = F(2, 3) * s2D + 2 * su2, s2D / 6 - su2

@@ -152,19 +152,21 @@ def make_smalldiv_fig():
         ("有理数 $3/5$", 3.0 / 5.0, "#A12A2A", ":", 1.3),
     ]
     fig, ax = plt.subplots(figsize=(7.6, 3.0))
-    for label, a, col, ls, lw in alphas:
+    # 線で結ぶと点の下端が読めないので、点だけで描く（0 は対数軸の下端付近 1e-3 に置く）
+    for (label, a, col, _ls, _lw), marker, size in zip(alphas, ("o", "^", "x"), (3.0, 3.0, 3.6)):
         v = min_q_dist(a)
-        ax.plot(q_arr, np.maximum(v, 1e-6), label=label, color=col, linestyle=ls, linewidth=lw)
+        ax.plot(q_arr, np.where(v < 1e-9, 1e-3, v), label=label, color=col,
+                linestyle="none", marker=marker, markersize=size)
     bound = 1.0 / (math.sqrt(5.0) + 1.0)
     ax.axhline(bound, color="#B35C00", linestyle="-.", linewidth=1.1,
                label=f"証明した下界 $1/(\\sqrt{{5}}+1)\\approx {bound:.3f}$")
     ax.set_yscale("log")
     ax.set_xlim(1, 200)
-    ax.set_ylim(5e-4, 1.0)
+    ax.set_ylim(5e-4, 2e2)
     ax.set_xlabel("整数 $q$")
     ax.set_ylabel("$q\\,\\min_{p\\in\\mathbb{Z}}|q\\alpha - p|$")
     ax.grid(True, which="both", alpha=0.25)
-    ax.legend(fontsize=8.2, loc="lower left", ncol=2)
+    ax.legend(fontsize=8.2, loc="center right", bbox_to_anchor=(1.0, 0.25), ncol=2)
     fig.tight_layout()
     out = FIGS / "ch14_smalldiv.pdf"
     fig.savefig(out, dpi=200)

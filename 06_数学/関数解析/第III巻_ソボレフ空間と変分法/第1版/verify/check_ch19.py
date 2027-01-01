@@ -1,6 +1,4 @@
 """Independent checks of spatial forms, finite examples, and modal integrals."""
-from fractions import Fraction
-
 import numpy as np
 from scipy.integrate import quad
 
@@ -33,17 +31,27 @@ def main():
             dissipation = quad(lambda r: rate*c(r)**2, 0, t)[0]
             work = quad(c, 0, t)[0]
             assert abs(0.5*c(t)**2 + dissipation - 0.5*a**2 - work) < 3e-13
-    # Example point load and two exact finite identities in the exercises.
-    assert 2 * quad(lambda x: (1-x)**2, 0, 1)[0] == 2/3 or np.isclose(
-        2 * quad(lambda x: (1-x)**2, 0, 1)[0], 2/3
-    )
-    assert sum(Fraction(1, 2**k) for k in range(1, 5)) == Fraction(15, 16)
-    for n in (1, 2, 3):
-        p = np.array([[1.0, float(n)], [0.0, 0.0]]) / (1 + n*n)
-        # H-orthogonal projection onto span(1,n), V has diagonal weights.
-        p[1] = n * p[0]
-        assert np.allclose(p @ p, p) and np.allclose(p, p.T)
-        assert np.isclose((p @ np.array([1.0, 0.0]))[1], n/(1+n*n))
+    # Point force: norm from the tent, evaluated by quadrature.
+    mass = 2 * quad(lambda x: (x/2)**2, 0, 0.5)[0]
+    stiffness = 2 * quad(lambda x: 0.25, 0, 0.5)[0]
+    assert np.isclose(mass, 1/48) and np.isclose(stiffness, 1/4)
+    assert np.isclose(2 * quad(lambda x: (1-x)**2, 0, 1)[0], 2/3)
+    assert np.isclose(quad(lambda t: t**-0.5 / 4, 0, 1)[0], 1/2)
+
+    # Coordinates are recovered by solving the Gram system.
+    basis = np.array([[1, 1], [0, 1]])
+    u0 = np.array([0, 1])
+    gram = basis.T @ basis
+    assert np.array_equal(gram, np.array([[1, 1], [1, 2]]))
+    assert np.array_equal(np.linalg.solve(gram, basis.T @ u0), [-1, 1])
+    for m in (2, 5, 11):
+        direction = np.eye(m)[0] + np.eye(m)[-1]
+        projection = np.outer(direction, direction) / (direction @ direction)
+        assert np.allclose(projection @ projection, projection)
+        assert np.isclose(np.linalg.norm(projection, 2), 1)
+        projected = projection @ np.eye(m)[0]
+        assert np.isclose(np.linalg.norm(np.arange(1, m + 1) * projected),
+                          np.sqrt(1 + m*m) / 2)
     print("Chapter 19: quadrature, finite projections and energy identities passed.")
 
 

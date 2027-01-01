@@ -293,7 +293,42 @@ def check_4_maxwell_prediction_and_examples():
     # もし d_He = 2.2e-10 m なら
     mu_he_ce_22 = mu_ce_hs(T, m_he, 2.2e-10)
     print(f"    He (d=0.22nm): mu_ce={mu_he_ce_22:.3e}")
-    print("[OK] (4) Maxwell prediction & physical numbers")
+
+    # 本文・解答に印字した値を、許容差つきで照合する
+    def close(val, printed, rel, name):
+        assert abs(val - printed) <= rel * abs(printed), (name, val, printed)
+
+    # 例題 10.1（λ = 6.8e-8 m）と演習 A1
+    lam0 = 6.8e-8
+    close(lam_air, lam0, 0.01, "lambda_air")
+    close(lam0 / 1.0, 6.8e-8, 1e-12, "Kn L=1m")
+    close(lam0 / 1.0e-6, 0.068, 1e-9, "Kn L=1um")
+    close(lam0 * 1e5 / 0.10, 0.068, 1e-9, "Kn p=1Pa")
+    close(lam0 * 1e7 / 0.10, 6.8, 1e-9, "Kn p=1e-2Pa")
+    close(lam0 / 5.0e-6, 0.0136, 1e-9, "A1(1)")
+    close(lam0 * (1e5 / 10.0) / 0.20, 3.4e-3, 1e-9, "A1(2)")
+    close(lam0 * (1e5 / 0.050) / 0.20, 0.68, 1e-9, "A1(3)")
+    # 例題 10.2
+    close(mu_air_bgk, 1.45e-5, 0.005, "mu air BGK")
+    close(mu_air_ce, 1.82e-5, 0.005, "mu air HS")
+    close(cp_ar, 520.0, 0.002, "cp Ar")
+    close(np.sqrt(m_ar * kB * T / np.pi) / d_ar**2, 8.09e-5, 0.002, "Ar scale")
+    close(mu_ar_bgk, 2.02e-5, 0.005, "mu Ar BGK")
+    close(mu_ar_ce, 2.53e-5, 0.005, "mu Ar HS")
+    close(kappa_ar_bgk, 0.0105, 0.005, "kappa Ar BGK")
+    close(kappa_ar_ce, 0.0197, 0.005, "kappa Ar HS")
+    close(kappa_ar_ce / kappa_ar_bgk, 1.875, 1e-12, "kappa ratio")
+    # 演習 A2
+    mu_he_b = mu_ce_hs(T, m_he, d_he) * 4.0 / 5.0
+    close(mu_he_bgk, mu_he_b, 1e-12, "He BGK = 4/5 HS")
+    close(np.sqrt(m_he * kB * T / np.pi), 2.96e-24, 0.002, "He sqrt")
+    close(mu_he_bgk, 1.09e-5, 0.005, "mu He BGK")
+    close(mu_he_ce, 1.37e-5, 0.005, "mu He HS")
+    close(cp_he, 5.20e3, 0.002, "cp He")
+    close(kappa_he_bgk, 0.0568, 0.002, "kappa He")
+    # 演習 A3
+    close(1.01e3 * 1.85e-5 / 0.0262, 0.713, 0.001, "A3 Pr")
+    print("[OK] (4) Maxwell prediction & physical numbers (printed values asserted)")
 
 
 def check_5_shear_wave_expansion():
@@ -348,6 +383,66 @@ def check_6_exercise_b3():
     print("[OK] (6) exercise B3 positivity violation checks")
 
 
+def check_7_shear_quadrature():
+    """(7) 表10.3 と本文の N_q = 160 の値、演習 B4 の比と次数を独立に計算して照合.
+
+    行列 A の固有値問題を、固有値の満たす式 1 = sum_a w_a / (1 - Gamma + i alpha xi_a)
+    と同じ行列を別に組んで解く（sim_ch10.py は読み込まない）。
+    """
+    def min_rate(alpha, nq):
+        z, om = hermgauss(nq)
+        xi = np.sqrt(2.0) * z
+        w = om / np.sqrt(np.pi)
+        # sqrt(w) による相似変換（固有値は変わらない）
+        A = np.outer(np.sqrt(w), np.sqrt(w)) - np.diag(1.0 + 1j * alpha * xi)
+        return float(np.min(-np.linalg.eigvals(A).real))
+
+    for alpha, vals in ((1.0, (0.729, 0.723, 0.699)), (2.0, (0.794, 0.848, 0.890))):
+        for nq, printed in zip((40, 80, 160), vals):
+            g = min_rate(alpha, nq)
+            assert abs(g - printed) < 6e-4, (alpha, nq, g, printed)
+
+    e = [abs(min_rate(a, 80) - a**2) / a**2 for a in (0.05, 0.1, 0.2)]
+    assert abs(e[0] - 0.00248) < 1e-5 and abs(e[1] - 0.00963) < 1e-5 and abs(e[2] - 0.03488) < 1e-5, e
+    r1, r2 = e[1] / e[0], e[2] / e[1]
+    assert abs(r1 - 3.88) < 0.01 and abs(r2 - 3.62) < 0.01, (r1, r2)
+    assert abs(np.log2(r1) - 1.96) < 0.01 and abs(np.log2(r2) - 1.86) < 0.01
+    print("[OK] (7) shear-wave values (N_q = 40, 80, 160) and exercise B4 ratios")
+
+
+def check_8_fluid_modes():
+    """(8) 演習 D1: 線形化 NSF の3モードの減衰率（mu = p tau, v_th = tau = 1）."""
+    k = 1e-3
+    gam = 5.0 / 3.0
+    for pr in (1.0, 2.0 / 3.0):
+        chi = 1.0 / pr
+        # 変数 (rho'/rho, i k u, T'/T)
+        A = np.array([
+            [0.0, -1.0, 0.0],
+            [k**2, -(4.0 / 3.0) * k**2, k**2],
+            [0.0, -(gam - 1.0), -gam * chi * k**2],
+        ])
+        ev = np.linalg.eigvals(A)
+        thermal = ev[np.argmin(np.abs(ev.imag))]
+        sound = ev[np.argmax(ev.imag)]
+        assert abs(-thermal.real / k**2 - 1.0 / pr) < 1e-4, (pr, thermal)
+        assert abs(-sound.real / k**2 - 0.5 * (4.0 / 3.0 + 2.0 / (3.0 * pr))) < 1e-4, (pr, sound)
+    print("[OK] (8) exercise D1 fluid-mode damping rates")
+
+
+def check_9_c1_real_roots():
+    """(9) 演習 C1(3): 実の解は alpha < alpha_c で 0 < Gamma < 1 だけ."""
+    def F(eps, alpha):
+        f = lambda x: eps / (eps**2 + (alpha * x) ** 2) * np.exp(-0.5 * x**2) / np.sqrt(2 * np.pi)
+        return 2.0 * integrate.quad(f, 0.0, np.inf, limit=200)[0]
+
+    for alpha in (0.3, 1.0, 2.0):
+        assert F(1.0, alpha) < 1.0 and F(3.0, alpha) < F(1.0, alpha)
+        assert F(-0.5, alpha) < 0.0
+        assert abs(F(1e-4, alpha) - np.sqrt(np.pi / 2.0) / alpha) < 1e-2 / alpha**2
+    print("[OK] (9) exercise C1(3) sign and bound checks")
+
+
 def main():
     check_1_gaussian_moments()
     check_2_f1_solvability_and_euler()
@@ -355,6 +450,9 @@ def main():
     check_4_maxwell_prediction_and_examples()
     check_5_shear_wave_expansion()
     check_6_exercise_b3()
+    check_7_shear_quadrature()
+    check_8_fluid_modes()
+    check_9_c1_real_roots()
     print("ALL CHECKS PASSED")
 
 
