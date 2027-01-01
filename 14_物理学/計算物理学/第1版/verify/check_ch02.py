@@ -292,4 +292,11 @@ for a, v in [(0.95 * 0.04, 0.038), (1.05 * 0.04, 0.042), (-0.95 * root / 50, 0.0
 gfun = lambda s: s ** 3 + 3 * s ** 2 + 6 * s + 12
 assert gfun(-2.5) == 0.125 and gfun(-2.55) < 0 and gfun(-3) == -6 and gfun(-2) == 4
 close(gfun(-2.55), -0.37, abs_=0.01, rel=0)
+# 2.10節(A): 結果を見た後で加えた中点法の実測次数。合否の基準には使わず、本文の表示値と照合する
+fa = lambda s, v: -v + np.sin(s)
+exa = (np.sin(5) - np.cos(5)) / 2 + 1.5 * np.exp(-5)
+Ea = [abs(sim.solve(sim.midpoint, fa, 1.0, 5.0, N)[-1] - exa) for N in (640, 1280, 2560, 5120)]
+shown = ["%.2f" % math.log2(a / b) for a, b in zip(Ea, Ea[1:])]
+print("中点法 N=640..5120 の実測次数", ["%.4f" % math.log2(a / b) for a, b in zip(Ea, Ea[1:])])
+assert shown == ["1.98", "1.99", "2.00"], shown
 print("ALL ASSERTIONS PASSED")
