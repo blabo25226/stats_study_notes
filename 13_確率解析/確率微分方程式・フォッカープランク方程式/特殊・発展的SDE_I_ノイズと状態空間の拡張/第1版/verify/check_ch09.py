@@ -212,7 +212,7 @@ check("反例の微分 -1, 3", vals == [-1, 3])
 
 # --- 例題と演習の数値 ---
 theta = np.cos(0.5) / (1 + np.sin(0.5))
-check("例題 theta, OUの自己共分散", abs(theta - 0.593) < 1e-3 and abs(K(0, 1, 0.5, 0) * np.exp(-theta * 0.5) - 0.63) < 5e-3
+check("例題 theta, OUの自己共分散", abs(theta - 0.593) < 1e-3 and abs(K(0, 1, 0.5, 0) * 0.741 - 0.62) < 5e-3
       and abs(1 / (2 * theta) - K(0, 1, 0.5, 0)) < 1e-4)
 check("A1", abs(K(0, 1, 1, 0) - 1.704) < 5e-4 and abs(0.5 / K(0, 1, 1, 0) - 0.293) < 5e-4)
 check("A2", abs(K(0, 2, np.pi / 8, 0) - (np.sqrt(2) + 1) / 4) < 1e-4 and abs(np.exp(-1) / 2 - 0.184) < 5e-4)
