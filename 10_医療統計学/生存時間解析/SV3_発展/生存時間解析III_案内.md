@@ -31,7 +31,7 @@ tags:
   - 時間依存交絡
   - 周辺構造モデル
   - 目標試験の模倣
-source: AI作成（執筆は第1・2・5・9章が Claude Sonnet 5.6、第3章が Grok 4.7、第4・6・7章が Gemini Helium。第3章の数学の査読は GPT-6.2 Sol、直しと再検証は Claude Sonnet 5.6。第6・7章の数学の査読は Claude Sonnet 5.6（別枠）。第8章は執筆 Claude Sonnet 5.6（別枠）・数学の査読 Gemini Helium。第10章は Claude Sonnet 5.6（別枠））
+source: AI作成（執筆は第1・2・5・9章が Claude Sonnet 5.6、第3章が Grok 4.7、第4・6・7章が Gemini Helium。第3章の数学の査読は GPT-6.2 Sol、直しと再検証は Claude Sonnet 5.6。第6・7章の数学の査読は Claude Sonnet 5.6（別枠）。第8章は執筆 Claude Sonnet 5.6（別枠）・数学の査読 Gemini Helium。第10章は執筆 Claude Sonnet 5.6（別枠）・数学の査読と直しは Claude Sonnet 5.6）
 created: 2026-12-31
 updated: 2027-01-02
 ---
@@ -272,7 +272,7 @@ updated: 2027-01-02
 | 第7章 Joint Model I：共有変量効果モデルと尤度 | 検証済み（2027-01-01） |
 | 第8章 Joint Model II：推定・動的予測・潜在確率過程版 | 検証済み（2027-01-01） |
 | 第9章 因果推論I：推定対象・調整生存曲線・ハザード比の解釈 | 検証済み（2026-12-31） |
-| 第10章 因果推論II：時間依存交絡・競合事象・目標試験の模倣 | 自己点検済み（2027-01-02） |
+| 第10章 因果推論II：時間依存交絡・競合事象・目標試験の模倣 | 検証済み（2027-01-02） |
 | 第11章〜第13章 | 予定 |
 
 ## 正本とPDF
