@@ -20,9 +20,14 @@ Exits non-zero if any assertion fails.
 
 from __future__ import annotations
 
+import json
 import math
+import pathlib
+from decimal import Decimal
 import numpy as np
 from scipy import integrate, optimize
+from scipy.linalg import solve_banded
+from scipy.stats import binom, poisson
 
 
 # ---------------------------------------------------------------------------
@@ -191,14 +196,14 @@ def check_birth_death() -> None:
     assert math.isclose(lam_extant_quad, lam_ext_neutral_closed, rel_tol=1e-8)
 
     # Check expected number of resistant CELLS at T_M (deterministic mean ODE):
-    # dR/dt = u*b*exp((b-d)t) + (b'-d')*R(t), R(0) = 0
-    # For (b'-d') = (b-d): R(t) = u*b*t*exp((b-d)t) = u*b*M*log(M)/(b-d)
-    E_R_quad, _ = integrate.quad(
+    # dZ_r/dt = u*b*exp((b-d)t) + (b'-d')*Z_r(t), Z_r(0) = 0
+    # For (b'-d') = (b-d): Z_r(t) = u*b*t*exp((b-d)t) = u*b*M*log(M)/(b-d)
+    E_Zr_quad, _ = integrate.quad(
         lambda tau: u * b * M * math.exp(-(b - d) * tau) * math.exp((bp - dp) * tau),
         0.0, T_M, epsabs=1e-12, epsrel=1e-10
     )
-    E_R_exact = u * b * M * math.log(M) / (b - d)
-    assert math.isclose(E_R_quad, E_R_exact, rel_tol=1e-9)
+    E_Zr_exact = u * b * M * math.log(M) / (b - d)
+    assert math.isclose(E_Zr_quad, E_Zr_exact, rel_tol=1e-9)
 
     # Also test subcritical resistant cells (b'=0.4, d'=0.6 -> P_surv=0, yet P_extant>0)
     lam_ext_sub, _ = integrate.quad(
@@ -219,7 +224,7 @@ def check_birth_death() -> None:
     print(f"[OK] Birth-death checks | neutral b=b'=1,d=d'=0.5,u=1e-8,M=1e8: "
           f"lam_surv={lam_surv_th:.4f} (P={p_surv:.4f}), "
           f"lam_ext={lam_extant_quad:.4f} (P={p_extant:.4f}), "
-          f"E[R]={E_R_exact:.2f} | crit P_ext={p_ext_crit:.4f} | sub P_ext={p_ext_sub:.4f}")
+          f"E[Z_r]={E_Zr_exact:.2f} | crit P_ext={p_ext_crit:.4f} | sub P_ext={p_ext_sub:.4f}")
 
 
 # ---------------------------------------------------------------------------
@@ -415,11 +420,173 @@ def check_examples_and_exercises() -> None:
           f"C2(2): seq={seq_closed:.6f}")
 
 
+# ---------------------------------------------------------------------------
+# 5. 本文に出る数値の再計算（本文の閉じた式とは別の経路：常微分方程式・直接の和）
+# ---------------------------------------------------------------------------
+
+def _solve_end(rhs, y0, t_end: float) -> np.ndarray:
+    sol = integrate.solve_ivp(rhs, (0.0, t_end), y0, method="DOP853",
+                              rtol=1e-12, atol=1e-14)
+    assert sol.success
+    return sol.y[:, -1]
+
+
+def _lambda_extant_ode(bp: float, dp: float, b: float, d: float, u: float, M: float) -> float:
+    """後ろ向き方程式 q' = dp - (bp+dp) q + bp q^2 と積分を同時に解く。"""
+    T_M = math.log(M) / (b - d)
+    def rhs(tau, y):
+        q, _ = y
+        return [dp - (bp + dp) * q + bp * q * q,
+                u * b * M * math.exp(-(b - d) * tau) * (1.0 - q)]
+    return float(_solve_end(rhs, [0.0, 0.0], T_M)[1])
+
+
+def _ld_moments_ode(N0: float, R: float, u: float, b: float = 1.0) -> tuple[float, float]:
+    """移入 u b S(t)、出生率 b の純出生過程の平均と分散の方程式を解く。"""
+    def rhs(t, y):
+        m, v = y
+        imm = u * b * N0 * math.exp(b * t)
+        return [imm + b * m, 2.0 * b * v + imm + b * m]
+    m, v = _solve_end(rhs, [0.0, 0.0], math.log(R) / b)
+    return float(m), float(v)
+
+
+def check_text_values() -> None:
+    # 例題3.2：臨界・亜臨界の現存クローン
+    lam_c = _lambda_extant_ode(0.5, 0.5, 1.0, 0.5, 1e-8, 1e8)
+    assert abs(lam_c - 1.193) < 5e-4
+    assert abs((1.0 - math.exp(-lam_c)) - 0.697) < 5e-4
+    lam_sub = _lambda_extant_ode(0.4, 0.6, 1.0, 0.5, 1e-8, 1e8)
+    assert abs((1.0 - math.exp(-lam_sub)) - 0.648) < 5e-4
+    # 超臨界：現存クローンはあるが、生き残るクローンはない確率
+    lam_e = _lambda_extant_ode(1.0, 0.5, 1.0, 0.5, 1e-8, 1e8)
+    assert abs(lam_e - 1.3863) < 5e-5
+    gap = (1.0 - math.exp(-lam_e)) - (1.0 - math.exp(-1.0))
+    assert abs(gap - math.exp(-1.0) * (1.0 - math.exp(-(lam_e - 1.0)))) < 1e-7
+    assert abs(gap - 0.118) < 5e-4
+
+    # 例題3.3
+    m1, v1 = _ld_moments_ode(1.0, 1000.0, 5e-4)
+    assert abs(m1 - 3.454) < 5e-4
+    assert abs(v1 - 995.55) < 5e-2
+    assert abs(v1 / m1 - 288.2) < 5e-2
+    assert abs(math.exp(-m1) - 0.0316) < 5e-5
+    assert poisson.sf(14, m1) < 1e-5 and poisson.sf(4, m1) > 0.2  # 図3.4の説明
+
+    # 反例(a)
+    u_a = 0.5 / (1000.0 * math.log(1000.0))
+    m_a, v_a = _ld_moments_ode(1.0, 1000.0, u_a)
+    assert abs(m_a - 0.5) < 1e-8 and abs(v_a - 144.1) < 5e-2
+    assert abs(u_a - 7.238e-5) < 5e-9
+
+    # 反例(c)：耐性細胞数の平均の方程式
+    T_M = math.log(1e8) / 0.5
+    z_end = _solve_end(lambda t, z: [1e-8 * math.exp(0.5 * t) + 0.5 * z[0]], [0.0], T_M)[0]
+    assert abs(z_end - 36.84) < 5e-3
+
+    # 反例(d)の表と Prob(Z=0)
+    for m, p0, rse, tol_p, tol_r in [(0.01, 0.9900, 1.003, 6e-5, 6e-4),
+                                     (1.593624, 0.2032, 0.124, 5e-5, 5e-4),  # 表の 1.594 は m*
+                                     (10.0, 4.54e-5, 1.484, 5e-8, 5e-4)]:
+        assert abs(poisson.pmf(0, m) - p0) < tol_p
+        assert abs(math.sqrt(math.expm1(m)) / m / math.sqrt(100) - rse) < tol_r
+    assert abs(binom.pmf(0, 100, math.exp(-10.0)) - 0.9955) < 5e-5
+    assert abs(binom.pmf(100, 100, math.exp(-0.01)) - 0.37) < 5e-3
+
+    # 演習B2：過剰分の上界
+    x = float(Decimal("-9.5").exp())
+    assert abs(x - 7.49e-5) < 5e-8
+    assert abs((0.05 / 1.05) * x / (1.0 - x) - 3.6e-6) < 5e-8
+
+    # 演習B4
+    m4, v4 = _ld_moments_ode(1.0, 100.0, 1e-2)
+    assert abs(v4 / m4 - 41.99) < 6e-3  # 付表の丸め値で 41.99（丸めなしでは 41.995）
+    p0_4 = math.exp(-integrate.quad(lambda t: 1e-2 * math.exp(t), 0.0, math.log(100.0))[0])
+    assert abs(p0_4 - 0.3716) < 5e-5
+
+    # 付表と四則だけでたどる計算（例題3.1・3.3、反例、演習B4）
+    a5 = (20.0 / 21.0) ** 5
+    a10 = round(a5, 6) ** 2
+    a20 = round(a10, 6) ** 2
+    a40 = round(a20, 6) ** 2
+    a80 = round(a40, 6) ** 2
+    assert abs(round(a80, 6) * round(a20, 6) - 0.007604) < 2e-6
+    assert abs(0.6065 * 1.0005 - 0.6068) < 5e-5
+    assert abs(0.3679 ** 3 * 0.6065 * (1 + 0.046 + 0.046 ** 2 / 2) - 0.0316) < 5e-5
+    y = 0.07231
+    assert abs((y - y ** 2 / 2 + y ** 3 / 6) - 0.0698) < 5e-5
+    assert abs(0.3679 * (1 + 0.01 + 0.01 ** 2 / 2) - 0.3716) < 5e-5
+    assert abs(8 * 2.3026 - 18.42) < 5e-3
+
+    # 時間刻み Δt の模型（各区間の中点に変異を置く）の理論上の平均・分散
+    N0, R, u = 1.0, 1000.0, 5e-4
+    t_f = math.log(R)
+    fano_cont = v1 / m1
+    for dt in (0.10, 0.02):
+        edges = np.append(np.arange(0.0, t_f, dt), t_f)
+        mean = var = 0.0
+        for t0, t1 in zip(edges[:-1], edges[1:]):
+            lam = u * N0 * (math.exp(t1) - math.exp(t0))
+            p = math.exp(-(t_f - 0.5 * (t0 + t1)))
+            k = np.arange(1, int(60 / p) + 1, dtype=np.float64)  # 幾何分布を直接足す
+            pmf = p * np.exp((k - 1.0) * math.log1p(-p)) if p < 1.0 else (k == 1.0)
+            mean += lam * float(np.sum(k * pmf))
+            var += lam * float(np.sum(k * k * pmf))
+        print(f"     dt={dt}: mean={mean:.4f}, var={var:.2f}, Fano={var / mean:.2f} (cont {fano_cont:.2f})")
+        assert abs(var / mean - fano_cont) / fano_cont < 1e-3
+
+    # 反例3.4：N=2, r=1, mu=0.3, nu=0.1
+    mu, nu = 0.3, 0.1
+    daughter_mut = 0.5 * (1 - nu) + 0.5 * mu
+    up = daughter_mut * 0.5
+    down = (1 - daughter_mut) * 0.5
+    assert math.isclose(up, 0.3) and math.isclose(down, 0.2)
+    assert math.isclose(up / (up + down), 0.6)
+
+    # 演習C1(3)：解答に書く階差の関係式
+    g = {1: 4.0 / 3.0, 2: 1.0, 3: 4.0 / 5.0}
+    A = np.zeros((3, 3))
+    rhs_v = np.zeros(3)
+    for i in (1, 2, 3):  # rho_{i+1} - (1+g) rho_i + g rho_{i-1} = 0
+        for j, c in ((i + 1, 1.0), (i, -(1.0 + g[i])), (i - 1, g[i])):
+            if 1 <= j <= 3:
+                A[i - 1, j - 1] += c
+            elif j == 4:
+                rhs_v[i - 1] -= c
+    assert np.allclose(np.linalg.solve(A, rhs_v), np.array([15, 35, 55]) / 71.0)
+
+    # 注意の枠(2)：M に達する道に条件を付けた分裂回数の平均（d/b=0.9）
+    def cond_divisions(M: int, ratio: float) -> float:
+        p = 1.0 / (1.0 + ratio)
+        q = 1.0 - p
+        h = (1.0 - ratio ** np.arange(M + 1)) / (1.0 - ratio ** M)
+        ab = np.zeros((3, M - 1))
+        ab[0, 1:] = -p
+        ab[1, :] = 1.0
+        ab[2, :-1] = -q
+        g_vec = solve_banded((1, 1), ab, p * h[2:M + 1])
+        return float(g_vec[0] / h[1])
+    rel = [abs(cond_divisions(M, 0.9) / ((M - 1) / 0.1) - 1.0) for M in (100, 1000, 10000)]
+    print("     conditional divisions, relative gap:", [round(x, 4) for x in rel])
+    assert rel[0] > rel[1] > rel[2] and rel[1] < 0.03 and rel[2] < 0.003
+
+    # 数値実験の分解能：保存した出力の標準誤差 / 理論値（1シードと3シード合算）
+    saved = json.loads((pathlib.Path(__file__).with_name("sim_ch03_results.json")).read_text(encoding="utf-8"))
+    ratios = {(s["N"], s["r"]): s["se_th"] / s["rho_th"] for s in saved["moran"]["summary"]}
+    print("     SE_th/rho_th:", {k: round(v, 3) for k, v in ratios.items()})
+    assert abs(ratios[(50, 0.9)] - 0.42) < 0.01
+    assert all(0.02 < v < 0.085 for k, v in ratios.items() if k != (50, 0.9))
+    assert 0.23 < ratios[(50, 0.9)] / math.sqrt(3) < 0.25
+    assert abs(saved["fluctuation"]["se_m_th"] / saved["fluctuation"]["m_R"] - 0.011) < 5e-4
+    print("[OK] text values")
+
+
 def main() -> None:
     check_moran()
     check_birth_death()
     check_luria_delbruck()
     check_examples_and_exercises()
+    check_text_values()
     print("ALL CHECKS PASSED")
 
 
