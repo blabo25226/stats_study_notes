@@ -182,7 +182,7 @@ check("A1 metric", g_uv == sp.Matrix([[0, -sp.Rational(1, 2), 0, 0], [-sp.Ration
                                       [0, 0, 1, 0], [0, 0, 0, 1]]) and g_uv.det() == -sp.Rational(1, 4)
       and g_uv.inv()[0, 1] == -2)
 
-# --- 演習 A2：数値。時間の比は双曲線の固有時を数値積分して比べる ---
+# --- 演習 A2：本文の式 alpha0 h / c^2 の数値を確かめる ---
 al0, H, cc, year = 9.80, 1.0e3, 3.00e8, 3.16e7
 eps = al0 * H / cc**2
 check("A2 ratio 1.09e-13", abs(eps - 1.09e-13) < 0.005e-13)
@@ -303,6 +303,54 @@ for small in (1e-3, 1e-4):
     exact = np.sqrt(1 + 2 * phi - (1 - 2 * phi) * beta2)
     lin = 1 + phi - beta2 / 2
     check(f"weak field first order (eps={small})", abs(exact - lin) < 3 * small**2)
+
+# --- 2階の微分が消せない時空の例：R^theta_{phi theta phi} = sin^2 theta ---
+ts, zs, th, ph4 = sp.symbols("t z theta varphi")
+asq = sp.symbols("a", positive=True)
+x4 = [ts, zs, th, ph4]
+g4 = sp.diag(-c**2, 1, asq**2, asq**2 * sp.sin(th) ** 2)
+G4 = christoffel(g4, x4)
+
+
+def riemann(G_, x_, i, j, k, l):
+    n_ = len(x_)
+    return sp.simplify(sp.diff(G_[i][l][j], x_[k]) - sp.diff(G_[i][k][j], x_[l])
+                       + sum(G_[i][k][m] * G_[m][l][j] - G_[i][l][m] * G_[m][k][j] for m in range(n_)))
+
+
+check("product spacetime R^th_{ph th ph} = sin^2 th (any radius)",
+      sp.simplify(riemann(G4, x4, 2, 3, 2, 3) - sp.sin(th) ** 2) == 0)
+check("product spacetime: Gamma with t,z index vanish",
+      all(G4[i][j][k] == 0 for i in range(4) for j in range(4) for k in range(4) if min(i, j, k) < 2))
+
+# --- 弱い場の g00 の1階・2階の微分の符号、3次の項で d_i d_j g00 が変わること ---
+xs = sp.symbols("x1 x2 x3")
+Phi = sp.Function("Phi")(*xs)
+g00 = -(1 + 2 * Phi / c**2)
+K = -Phi.diff(xs[0], xs[1])
+check("weak field derivatives", sp.simplify(g00.diff(xs[0]) + 2 * Phi.diff(xs[0]) / c**2) == 0
+      and sp.simplify(g00.diff(xs[0], xs[1]) - 2 * K / c**2) == 0)
+q0, q1, Cq = sp.symbols("q0 q1 C")
+g_cub = pullback(sp.diag(-1, 1), [q0 + Cq * q0 * q1**2 / 2, q1], [q0, q1])
+check("cubic term shifts d1 d1 g00 by -2C", sp.simplify(g_cub[0, 0].diff(q1, 2).subs({q0: 0, q1: 0}) + 2 * Cq) == 0)
+
+# --- A1(4): du dv = 2 c dt dx ---
+ctv, xv = sp.symbols("ct x")
+check("A1 jacobian |d(u,v)/d(ct,x)| = 2",
+      abs(sp.Matrix([ctv - xv, ctv + xv]).jacobian([ctv, xv]).det()) == 2)
+
+# --- 6.7: n^mu d_mu f = g(n,n)、球面波の位相と4元波数 ---
+xx, yy, zz_, om_ = sp.symbols("x y z omega", positive=True)
+rr = sp.sqrt(xx**2 + yy**2 + zz_**2)
+X4 = [ctv, xx, yy, zz_]
+for fname, f_, want in (("f=ct", ctv, -1), ("f=ct-r", ctv - rr, 0)):
+    df = sp.Matrix([sp.diff(f_, s_) for s_ in X4])
+    nv = eta4.inv() * df
+    check(f"n.df ({fname})", sp.simplify((nv.T * df)[0] - want) == 0)
+phase = om_ * (rr - ctv) / c
+kup = eta4.inv() * sp.Matrix([sp.diff(phase, s_) for s_ in X4])
+nv = eta4.inv() * sp.Matrix([sp.diff(ctv - rr, s_) for s_ in X4])
+check("k = -(omega/c) n", sp.simplify(kup + om_ / c * nv) == sp.zeros(4, 1))
 
 print("failures:", len(FAIL))
 sys.exit(1 if FAIL else 0)

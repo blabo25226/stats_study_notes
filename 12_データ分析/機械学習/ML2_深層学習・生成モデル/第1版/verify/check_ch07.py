@@ -36,6 +36,13 @@ def discrete_bound():
     close(bound(post), np.log(contributions.sum()))
     assert bound(np.array([0.5, 0.5])) < bound(post)
 
+    rates = np.array([0.2, 0.75, 0.4])
+    images = np.array(list(np.ndindex(2, 2, 2)))
+    pixel_probabilities = np.where(images, rates, 1 - rates)
+    pmf = pixel_probabilities.prod(axis=1)
+    close(pmf.sum(), 1)
+    close(np.log(pmf), images @ np.log(rates) + (1 - images) @ np.log1p(-rates))
+
 
 def em_once():
     x = np.array([-0.5, 0.5])
@@ -80,8 +87,10 @@ def normal_and_gradients():
         close(np.trapz(q * np.log(q / p), grid), float(theory.subs({mu: loc, s: sd})))
 
     def normal_expectation(poly):
-        return sp.simplify(sp.integrate(
-            sp.expand(poly) * sp.exp(-e**2 / 2) / sp.sqrt(2 * sp.pi), (e, -sp.oo, sp.oo)
+        normal_density = sp.exp(-e**2 / 2) / sp.sqrt(2 * sp.pi)
+        return sp.simplify(sum(
+            sp.integrate(term * normal_density, (e, -sp.oo, sp.oo))
+            for term in sp.Add.make_args(sp.expand(poly))
         ))
 
     for variable, mean, variance in (
@@ -93,6 +102,12 @@ def normal_and_gradients():
         assert sp.simplify(normal_expectation(variable) - mean) == 0
         assert sp.simplify(normal_expectation((variable - mean)**2) - variance) == 0
     assert normal_expectation((2 * (mu + e)).subs(mu, 1)**2) - 4 == 4
+    expected_log_likelihood = -(1 - mu)**2 / 2 - s**2 / 2
+    for gradient, derivative in (
+        (1 - e, sp.diff(expected_log_likelihood, mu)),
+        ((1 - e) * e, s * sp.diff(expected_log_likelihood, s)),
+    ):
+        assert sp.simplify(normal_expectation(gradient) - derivative.subs({mu: 0, s: 1})) == 0
 
 
 def posterior_grid(W, noise, offset, x):
@@ -137,7 +152,7 @@ def linear_examples():
         v = 1 / np.diag(A)
         ld_cov = np.linalg.slogdet(grid_cov)[1]
         gap = lambda variance: 0.5 * (
-            np.dot(np.diag(A), variance) - len(v) + ld_cov - np.log(variance).sum(axis=-1)
+            variance @ np.diag(A) - len(v) + ld_cov - np.log(variance).sum(axis=-1)
         )
         close(gap(v), np.log(ratio) / 2)
         axis = np.array([0.95, 1., 1.05])
@@ -147,6 +162,20 @@ def linear_examples():
     U = np.array([[1, -1], [1, 1]]) / np.sqrt(2)
     close(U.T @ U, np.eye(2))
     close(np.array([1, 1]) @ U, [np.sqrt(2), 0])
+
+    t = sp.symbols("t", positive=True)
+    profile = -(2 * sp.log(1 + 2*t) + 4/(1 + 3*t) + 2/(1 + t)) / 2
+    numerator, _ = sp.fraction(sp.factor(sp.diff(profile, t)))
+    assert sp.expand(numerator) == -18*t**4 - 18*t**3 + 7*t**2 + 16*t + 5
+    assert numerator.subs(t, 0) > 0 and numerator.subs(t, 1) < 0
+
+    a, z = sp.symbols("a z", real=True)
+    penalties = [
+        sp.integrate(((z - x/2)**2 - (z-a)**2)
+                     * sp.exp(-(z-a)**2) / sp.sqrt(sp.pi), (z, -sp.oo, sp.oo))
+        for x in (R(-1), R(1))
+    ]
+    assert sp.expand(sum(penalties)) == 2*a**2 + R(1, 2)
 
 
 def counterexamples():
@@ -158,7 +187,7 @@ def counterexamples():
     scale = np.array([.1, .01, .001])
     peak = density(0, np.array([[0], [1]]), scale**2).mean(axis=0)
     assert np.all(np.diff(peak) > 0)
-    assert np.all(peak >= (0.5 / np.sqrt(2 * np.pi)) / scale)
+    assert np.all(peak * scale >= 0.5 / np.sqrt(2 * np.pi) - 1e-15)
     assert np.all(density(0, 0, 1 + scale**2) < 1 / np.sqrt(2 * np.pi))
     u = np.array([[0, 1], [1, 0]])
     a = np.array([[1., 0.]])

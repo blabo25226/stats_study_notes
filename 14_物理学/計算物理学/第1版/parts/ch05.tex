@@ -1,0 +1,506 @@
+\chapter{PDE I：差分法と安定性}\label{ch:05}
+
+\begin{goalbox}
+\begin{enumerate}
+\item 熱・移流・波の方程式を格子の上で刻み、整合性（consistency）・安定性・収束を区別して、収束と次数を証明できる。
+\item 周期境界・定数係数のスキームの増幅率を計算し、安定条件を導ける。CFL条件が必要条件にすぎないことを示せる。
+\item 移流拡散で、時間の安定条件と、定常解が振動しない条件（セル ペクレ数）を区別できる。
+\item 修正方程式で数値拡散と波の速さのずれを読み取り、ポアソン方程式の反復回数を見積もれる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad \cref{ch:01}（誤差、収束次数の測り方、基準を先に書く約束）、\cref{ch:02}（打ち切り誤差、次数）、\cref{ch:03}（$\theta$法、A安定、\cref{prop:03-diff}）、\cref{ch:04}（調和振動子の$h\omega<2$）、M1（固有値、行列のべき）、M3（フーリエ級数）、M6（熱方程式、波動方程式）、PH1 第11章（弦の波）。
+
+\noindent\textbf{証明なしに使う事実}
+\begin{enumerate}[label=(K\arabic*),leftmargin=*]
+\item テイラーの定理（M1 定理3.14ほか）。正方行列$A$のべき$A^k$が$0$へ向かうことと、固有値の絶対値の最大が$1$未満であることは同値（M1 定理7.39）。
+\item 熱方程式の最大値原理（M6 定理3.7）。\cref{sec:05-question}で「温度は初めの最高を超えない」と言う根拠にする。定理は有界な領域の形だが、輪でも$\varepsilon>0$に対する$v=u-\varepsilon t$は$t>0$で最大をとれない（とれば$v_t\ge0$、$v_{xx}\le0$となり、$v_t=Dv_{xx}-\varepsilon$に反する）ので、同じ結論になる。
+\item ラックスの等価定理の逆向き（収束$\Rightarrow$安定）と、反復法のうちガウス・ザイデル法などの収束の速さは引用する。
+\end{enumerate}
+
+\begin{table}[htbp]
+\centering\small
+\caption{この章の記号（前の章の表に加える。意味が変わる文字はここで確かめる）}\label{tab:05-symbols}
+\begin{tabular}{L{40mm}L{116mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$u(x,t)$、$U^n_j$、$u^n_j$ & 厳密な解、格子点$x_j=j\Delta x$、時刻$t_n=n\Delta t$の数値解、厳密な解の格子点の値$u(x_j,t_n)$ \\
+$J$、$L$ & 格子の区間の数（$\Delta x=L/J$）と区間の長さ（この章の$L$は長さ） \\
+$\norm U^2=\Delta x\sum_j\abs{U_j}^2$ & 離散$L^2$ノルム。行列のノルムはこれから決まるもの \\
+$\Delta=(\Delta t,\Delta x)$ & 刻みの組。$\Delta\to0$の仕方を\emphx{刻みの道筋}という \\
+$D$、$a$ & 拡散係数、移流の速さ（波の方程式では波の速さ$\abs a$） \\
+$r=D\Delta t/\Delta x^2$、$c=a\Delta t/\Delta x$ & 無次元の刻み。$c$はクーラント数（クーラン数ともいう） \\
+$\theta$、$s=\sin^2(\theta/2)$ & 格子1つあたりの位相（波数$k$なら$\theta=k\Delta x$）。第3章の$\theta$法の母数は、この章では$\vartheta$と書く \\
+$G(\theta)$ & 増幅率（波$e^{i\theta j}$が1歩で何倍になるか） \\
+$P=\abs a\Delta x/D$ & セル ペクレ数 \\
+$\Delta u$ & ラプラシアン$u_{xx}+u_{yy}$（\cref{sec:05-poisson}と演習。刻みの組の$\Delta$とは別） \\
+使い回す文字 & $C_\Delta$はスキームの行列、\cref{sec:05-wave}の$C$は$a\Delta t/\Delta x$、\cref{cex:05-nonnormal}の$C$は固定端の行列。$q$は\cref{sec:05-question}では熱の流れ、ほかでは差分の幅や次数。$\kappa_{\mathrm h}$は熱伝導率、\cref{sec:05-wave}の$\kappa$は漸化式の係数 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{最初の問い}\label{sec:05-question}
+
+針金の温度の変化を計算する。空間の刻みを半分にしてもっと正確にしようとしたら、答えが爆発した。なぜ、細かくすると悪くなるのか。
+
+温度は物の熱さを表す量で、熱は温度の違いによって移るエネルギーである（PH3）。細い金属の針金を輪につなぎ、輪に沿う位置を$x$、温度を$u(x,t)$とする（\cref{fig:05-ring}）。側面から熱は逃げず、太さ方向の温度の違いは無視し、密度$\rho$、比熱$c_{\mathrm p}$（$1\,\mathrm{kg}$を$1\,\mathrm K$温めるのに要る熱）、熱伝導率$\kappa_{\mathrm h}$は一定とする。熱は高温側から低温側へ流れ、単位面積・単位時間あたりの流れ$q$は温度の傾きに比例する（\emphx{フーリエの法則}$q=-\kappa_{\mathrm h}u_x$。多くの物質でよく成り立つ経験則）。小さい区間に出入りする熱の差が温度を変える（エネルギーの保存）から、$\rho c_{\mathrm p}u_t=-q_x$、合わせて\emphx{熱方程式}
+\begin{equation}\label{eq:05-heat}
+u_t=Du_{xx},\qquad D=\frac{\kappa_{\mathrm h}}{\rho c_{\mathrm p}}
+\end{equation}
+となる。$D$（熱拡散率）の単位は$\mathrm{m^2/s}$で、時間$t$の間に温度の乱れが広がる距離は$\sqrt{Dt}$の程度である（1点に集めた熱は、分散$2Dt$のガウス分布の形で広がるから）。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small}]
+\draw[very thick,bkgray] (0,0) circle (1.0);
+\draw[line width=3pt,bkred] (60:1.0) arc (60:120:1.0);
+\node[above] at (90:1.05) {熱い部分};
+\foreach \a in {0,30,...,330}{\fill (\a:1.0) circle (0.045);}
+\draw[->,thick,bkred] (130:1.25) arc (130:165:1.25); \draw[->,thick,bkred] (50:1.25) arc (50:15:1.25);
+\node[anchor=west] at (1.55,0.65) {熱の流れ $q$（高温$\to$低温）};
+\node[anchor=west] at (1.55,0.0) {黒点：格子点$x_j$（間隔$\Delta x$）};
+\node[anchor=west] at (1.55,-0.65) {輪なので$u(x+L,t)=u(x,t)$（周期境界）};
+\end{tikzpicture}
+\caption{輪にした針金。格子点の温度だけを記録し、隣どうしの差から熱の流れを近似する。}\label{fig:05-ring}
+\end{figure}
+
+格子点$x_j$、時刻$t_n=n\Delta t$で、時間の微分を前進差分、空間の2階微分を中心差分（\cref{ch:01}）にすると
+\begin{equation}\label{eq:05-ftcs}
+U^{n+1}_j=U^n_j+r\,(U^n_{j+1}-2U^n_j+U^n_{j-1}),\qquad r=\frac{D\Delta t}{\Delta x^2}.
+\end{equation}
+これを\emphx{FTCS}（時間は前進、空間は中心）という。輪の長さ$L=0.5\,\mathrm m$、$\Delta x=1\,\mathrm{cm}$、$D=1.0\times10^{-4}\,\mathrm{m^2/s}$（説明用の値）で、中央の3分の1が$100\,^\circ\mathrm C$、ほかが$0\,^\circ\mathrm C$から出発して、$31.2\,\mathrm s$後を計算したのが\cref{fig:05-blowup}である。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.94\linewidth]{第1版/figs/ch05_blowup.pdf}
+\caption{同じ初期値から同じ時刻まで計算した温度。左は$r=0.48$、右は$r=0.52$（\texttt{verify/sim\_ch05.py}）。}\label{fig:05-blowup}
+\end{figure}
+
+$r$が$0.5$を少し超えるだけで、隣どうしが交互に上下する形が育ち、温度は$-238$から$358\,^\circ\mathrm C$まで振れる。熱が高温から低温へ流れるだけの現象で、初めの最高温度を超えることはありえないから、これは計算が生んだ偽の形である。$\Delta x=1\,\mathrm{cm}$で安全な時間の刻みは$\Delta t\le\Delta x^2/(2D)=0.5\,\mathrm s$（理由は\cref{thm:05-ftcs}）。$\Delta x$を半分にすると上限は$0.125\,\mathrm s$に下がる。$\Delta t=0.48\,\mathrm s$のまま細かくすると$r=1.92$となって、爆発する。以下、この条件の理由と、ほかの方程式で同じことを調べる方法を作る。
+
+\section{整合性・安定性・収束}\label{sec:05-lax}
+
+線形の偏微分方程式を刻むと、1歩は
+\begin{equation}\label{eq:05-scheme}
+U^{n+1}=C_\Delta U^n+\Delta t\,F^n
+\end{equation}
+の形になる（$C_\Delta$は刻みで決まる行列、$F^n$は熱源などの与えられた項）。「細かくすれば正しい解に近づくか」を3つに分ける。
+
+\begin{teigi}[整合性・安定性・収束]\label{def:05-lax}
+刻みの道筋$\Delta\to0$と有限の時間$T$を固定する。厳密な解を格子に制限した$u^n$に対し、$\tau^n=(u^{n+1}-C_\Delta u^n)/\Delta t-F^n$を\emphx{局所打ち切り誤差}という。$\max_{(n+1)\Delta t\le T}\norm{\tau^n}\to0$なら\emphx{整合}（適合）している。$\tau^n$が$O(\Delta t^p+\Delta x^q)$なら次数$(p,q)$という。定数$K_T\ge1$があって、刻みによらず$\norm{C_\Delta^n}\le K_T$（$n\Delta t\le T$、$\Delta t$は小さい）なら\emphx{安定}という。$\norm{U^0-u^0}\to0$のとき$\max_{n\Delta t\le T}\norm{U^n-u^n}\to0$となることを\emphx{収束}という。
+\end{teigi}
+
+整合性は「厳密な解を代入したときのはみ出し」が小さいこと、安定性は「1歩の誤差がその後で何倍にも膨らまない」こと、収束は望みの性質である。
+
+\begin{teiri}[整合性と安定性から収束]\label{thm:05-lax}
+(H1) スキームは\cref{eq:05-scheme}の形（線形）。(H2) 安定（定数$K_T$）。(H3) 厳密な解は、$\tau^n$が定義できる滑らかさをもち、整合している。このとき$n\Delta t\le T$で
+\[
+\norm{U^n-u^n}\le K_T\Bigl(\norm{U^0-u^0}+t_n\max_{m<n}\norm{\tau^m}\Bigr).
+\]
+特に収束し、$\norm{U^0-u^0}$と$\tau$が$O(\Delta t^p+\Delta x^q)$なら誤差も同じ次数である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$e^n=U^n-u^n$とする。(H1)の式から、$\tau^n$の定義を書き直した$u^{n+1}=C_\Delta u^n+\Delta t(F^n+\tau^n)$を引くと、熱源が消えて$e^{n+1}=C_\Delta e^n-\Delta t\,\tau^n$。これを$n$回くり返すと
+\[
+e^n=C_\Delta^n e^0-\Delta t\sum_{m=0}^{n-1}C_\Delta^{\,n-1-m}\tau^m.
+\]
+(H2)より$\norm{C_\Delta^k}\le K_T$（$k\le n$。$k=0$は$K_T\ge1$）。三角不等式で$\norm{e^n}\le K_T\norm{e^0}+K_T\,n\Delta t\max\norm{\tau^m}$。(H3)より右辺は$0$へ向かう。
+\end{proof}
+
+陰的なスキーム$MU^{n+1}=NU^n$では、$C_\Delta=M^{-1}N$で、残差$\tilde\tau=(Mu^{n+1}-Nu^n)/\Delta t$を使うと$\tau=M^{-1}\tilde\tau$だから、$\norm{M^{-1}}$が刻みによらず有界なら整合性は$\tilde\tau$で調べればよい。初期値の問題が適切（解が一意にあり、初期値に連続に依る）な線形の場合、整合なスキームでは\textbf{安定性と、すべての初期値についての収束は同値}である（ラックスの等価定理\ \Inyou\cite{laxrichtmyer1956}）。ここで証明したのは安定$\Rightarrow$収束の向き（滑らかな解について）だけである。
+
+\begin{hanrei}[(H2)を外す]\label{cex:05-unstable}
+熱方程式で$u\equiv0$（整合性の$\tau=0$）、FTCSを$r=0.6$の道筋で使い、$J$を偶数、$U^0_j=\Delta x^2(-1)^j$とする。$\norm{U^0}\to0$である。この形は1歩で$1-4r=-1.4$倍になるので、$n=T/\Delta t=TD/(0.6\Delta x^2)$歩後の大きさは$\Delta x^2\cdot1.4^{\,n}\sqrt L\to\infty$で、収束しない。
+\end{hanrei}
+
+逆向きの定理が「すべての初期値」を要することは大事である。移流の中心差分FTCS（\cref{sec:05-adv}）を$c$を固定して使うと不安定だが、波数$k$を固定した1つの波だけを初期値にすると、$n=T/\Delta t$歩後の倍率の2乗$(1+c^2\sin^2k\Delta x)^n$の指数は$\approx c^2k^2\Delta x^2\,aT/(c\Delta x)\to0$で、丸め誤差のない計算では収束してしまう。1つの解で収束を確かめても、安定性の確認にはならない。
+
+\section{フォン・ノイマン解析}\label{sec:05-vn}
+
+不安定さを見つける最短の道は、波1つずつの倍率を調べることである。周期境界の格子では、$\theta_k=2\pi k/J$の波$e^{i\theta_kj}$（$k=0,\dots,J-1$）が基底になる。実際、等比級数の和から$\frac1J\sum_je^{i(\theta_k-\theta_l)j}$は$k=l$で$1$、ほかは$0$なので、
+\[
+U_j=\sum_k\hat U_ke^{i\theta_kj},\quad\hat U_k=\frac1J\sum_jU_je^{-i\theta_kj},\qquad\norm U^2=L\sum_k\abs{\hat U_k}^2
+\]
+（離散フーリエ変換とパーセバルの等式）が成り立つ。
+
+\begin{teiri}[フォン・ノイマン解析]\label{thm:05-vn}
+(H1) 周期境界の格子。(H2) 係数が$j$と$n$によらない（定数係数）。(H3) 未知量が1つで2時刻のスキーム$\sum_m\alpha_mU^{n+1}_{j+m}=\sum_m\beta_mU^n_{j+m}$で、$\hat\alpha(\theta)=\sum_m\alpha_me^{im\theta}$がどの$\theta_k$でも$0$でない。$G=\hat\beta/\hat\alpha$とする。このとき
+\begin{enumerate}[label=(\arabic*),leftmargin=*]
+\item $\norm{C_\Delta^n}=\max_k\abs{G(\theta_k)}^n$。
+\item 刻みの道筋で安定であることと、定数$K$、$\Delta_0>0$があって、$\Delta t\le\Delta_0$のすべての刻みと$k$で$\abs{G_\Delta(\theta_k)}\le1+K\Delta t$となることは同値。\ \Shoumei
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+(1) $U^n_j=\sum_k\hat U^n_ke^{i\theta_kj}$をスキームに入れる。(H1)(H2)より、$e^{i\theta_k(j+m)}=e^{im\theta_k}e^{i\theta_kj}$で波ごとに分かれ、基底の一意性から$\hat\alpha(\theta_k)\hat U^{n+1}_k=\hat\beta(\theta_k)\hat U^n_k$、(H3)より$\hat U^n_k=G(\theta_k)^n\hat U^0_k$。パーセバルから$\norm{U^n}\le\max_k\abs{G}^n\norm{U^0}$で、最大の$k$の波1つを初期値にすると等号になる。(2) 十分：$(1+K\Delta t)^n\le e^{Kn\Delta t}\le e^{KT}$。必要：$\Delta t\le T/2$で$n=\lfloor T/\Delta t\rfloor$とすると$n\ge T/(2\Delta t)$、(1)と安定性より$\abs G\le K_T^{1/n}\le e^{a_0\Delta t}$（$a_0=2\log K_T/T$）。$a_0\Delta t\le1$なら$e^{a_0\Delta t}\le1+2a_0\Delta t$。
+\end{proof}
+
+\noindent\textbf{実用の基準。}厳密な解の$L^2$の大きさが増えない方程式（熱、移流）では、普通、もっと強い$\abs G\le1$を求める。$1+K\Delta t$を許すと、丸め誤差やはじめの誤差が$e^{KT}$倍まで育ちうるからで、$T$が長いと使えない。なお、この定理は(H1)(H2)を使う。境界や変数係数のある場合は\cref{sec:05-nonnormal}で扱う。
+
+\section{熱方程式：FTCS、$\vartheta$法、最大値の原理}\label{sec:05-diff}
+
+\begin{teiri}[FTCSの安定性と最大値]\label{thm:05-ftcs}
+(H1) \cref{eq:05-ftcs}、周期境界、$J\ge3$。このとき
+\begin{enumerate}[label=(\arabic*),leftmargin=*]
+\item $G(\theta)=1-4r\sin^2(\theta/2)$。すべての$\theta$で$\abs G\le1$であることと$r\le1/2$は同値。
+\item すべての初期値で、$\max_jU^{n+1}_j\le\max_jU^n_j$、$\min_jU^{n+1}_j\ge\min_jU^n_j$となることと$r\le1/2$は同値。\ \Shoumei
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+(1) $e^{i\theta}+e^{-i\theta}-2=-4\sin^2(\theta/2)$。$G$は実数で$G\le1$、$G\ge-1\iff2r\sin^2(\theta/2)\le1$で、$\theta=\pi$が最も厳しい。(2) $U^{n+1}_j=rU^n_{j-1}+(1-2r)U^n_j+rU^n_{j+1}$。$r\le1/2$なら係数は非負で和が$1$、つまり重みつき平均なので、最大も最小も超えない。$r>1/2$なら$U^0_j=\delta_{j0}$で$U^1_0=1-2r<0$。
+\end{proof}
+
+格子の波数$\theta_k$に$\pi$が入るのは$J$が偶数のときで、奇数$J$では$r$を少しだけ超えても有界なことがある。どの格子でも安定な条件が$r\le1/2$である（\cref{prop:03-diff}と同じ結論）。時間を陰的にする\emphx{$\vartheta$法}
+\[
+U^{n+1}_j-U^n_j=r\bigl\{\vartheta\,\delta^2U^{n+1}_j+(1-\vartheta)\,\delta^2U^n_j\bigr\},\qquad\delta^2U_j=U_{j+1}-2U_j+U_{j-1}
+\]
+（$\vartheta=0$がFTCS、$1$が陰的オイラー法、$1/2$が\emphx{クランク・ニコルソン法}\cite{cranknicolson1947}）では、$G=\dfrac{1-4(1-\vartheta)rs}{1+4\vartheta rs}=R(-4rs)$で、$R$は\cref{thm:03-theta}の安定性関数である。$-4rs\le0$だから、$\vartheta\ge1/2$のA安定性より$\abs G\le1$がどの$r$でも成り立つ。$\vartheta<1/2$では$r\le1/\{2(1-2\vartheta)\}$が要る（\cref{enshu:05-B1}）。
+
+\noindent\textbf{安定でも最大値の原理は別。}クランク・ニコルソン法は$\abs G\le1$でも、最大値の原理を$r$が大きいと失う。$M=I+\frac r2A$、$A=\mathrm{tridiag}(-1,2,-1)$（周期境界では角も$-1$）と書くと$U^{n+1}=M^{-1}(I-\frac r2A)U^n$である。$r\le1$なら右の行列の成分は非負で、$V=U^{n+1}$の最大$m>0$を点$j$でとると$(1+r)m\le rm+\{(I-\frac r2A)U^n\}_j$なので、$m\le\max(0,\max U^n)$。最小も同じである（両端を$0$に固定した場合も同様。M6 命題3.17）。$r>1$はこの十分条件の外で、実際、内点が1つの固定端の格子では$U^1=\frac{1-r}{1+r}U^0<0$となる。したがって「どの格子でも非負の初期値が非負に保たれる」のは$r\le1$に限る。ただし格子を1つ決めると、境目はもっと大きいことがある：長い固定端の格子の境目は$r=4-2\sqrt2\approx1.17$、長い周期格子では$r=3/2$である（計算で確認）。例えば周期の長い格子で$r=4$、$U^0=\delta_{j0}$とすると、$U^1_0\approx2/\sqrt{1+2r}-1=-1/3$となる。さらに$r$が非常に大きいと$G(\pi)=(1-2r)/(1+2r)\to-1$で、隣どうしが交互の成分がほとんど減らずに符号を変え続ける（$r=50$で$G=-0.980$。厳密な解の1歩の倍率$e^{-\pi^2r}$はほぼ$0$）。「無条件安定だから$\Delta t$を自由に選べる」は誤りである。陰的オイラー法（L安定、\cref{thm:03-theta}）ならこの成分はすぐ消える。
+
+\begin{meidai}[打ち切り誤差の次数]\label{prop:05-tau}
+(H1) $u$は滑らかで（$x$について6回、$t$について3回まで有界な導関数）、$u_t=Du_{xx}$。FTCSの打ち切り誤差は
+\[
+\tau=\frac{D\Delta x^2}2\Bigl(r-\frac16\Bigr)u_{xxxx}+O(\Delta t^2+\Delta x^4).
+\]
+クランク・ニコルソン法の残差は$O(\Delta t^2+\Delta x^2)$。\ \Shoumei
+\end{meidai}
+\begin{proof}
+テイラーの定理より$(u(t+\Delta t)-u)/\Delta t=u_t+\frac{\Delta t}2u_{tt}+O(\Delta t^2)$、$\delta^2u/\Delta x^2=u_{xx}+\frac{\Delta x^2}{12}u_{xxxx}+O(\Delta x^4)$。(H1)より$u_t=Du_{xx}$、$u_{tt}=D^2u_{xxxx}$なので、差は$\frac{D^2\Delta t}2u_{xxxx}-\frac{D\Delta x^2}{12}u_{xxxx}$と剰余で、$D\Delta t=r\Delta x^2$から式が出る。クランク・ニコルソン法は$t+\Delta t/2$のまわりに展開する。時間の差分は$u_t+O(\Delta t^2)$、両時刻の平均$\frac12\{u_{xx}(t)+u_{xx}(t+\Delta t)\}$は$u_{xx}+O(\Delta t^2)$、空間の差分の誤差は$O(\Delta x^2)$である。
+\end{proof}
+したがって$r\le1/2$のFTCSは、\cref{thm:05-lax}と\cref{thm:05-vn}から、誤差$O(\Delta t+\Delta x^2)=O(\Delta x^2)$で収束する。$r=1/6$に固定すると主要項が消えて$O(\Delta x^4)$に上がる。クランク・ニコルソン法は$\Delta t$を$\Delta x$に比例させて2次になる（$M^{-1}$の固有値は$1/(1+2rs)\le1$なので$\tilde\tau$でよい）。
+
+\section{移流方程式：風上、ラックス・ウェンドロフ、CFL条件}\label{sec:05-adv}
+
+流れる水の管に染料を垂らすと、染料の濃度$u$は水と一緒に速さ$a$で運ばれる（\emphx{移流}）。染料自身が混ざる効果を無視すると$u_t+au_x=0$で、厳密な解は$u(x,t)=u_0(x-at)$、形を変えずに右へ$at$ずれる（$a>0$）。空間に中心差分、時間に前進差分を使うと
+\[
+U^{n+1}_j=U^n_j-\frac c2(U^n_{j+1}-U^n_{j-1}),\quad G=1-ic\sin\theta,\qquad\abs G^2=1+c^2\sin^2\theta.
+\]
+$c$を固定して$\Delta\to0$とすると、$J\ge3$でどの格子にも$\sin^2\theta_k\ge3/4$の波があるので$\abs G$は$1$より一定の量だけ大きく、\cref{thm:05-vn}より不安定である。一方、$\Delta t=\mu\Delta x^2$の道筋では$c^2=a^2\mu\,\Delta t$で$\abs G\le1+a^2\mu\Delta t/2$となり、(2)の意味では安定になる（ただし$\abs G>1$で、誤差は$e^{a^2\mu T/2}$倍まで育ちうる）。「無条件不安定」は、$c$を固定する（$\Delta t$を$\Delta x$に比例させる）道筋と、$\abs G\le1$を求める基準についての言い方である。
+
+そこで、流れの上流側の差分を使う\emphx{風上差分}（$a>0$）と、$u_{tt}=a^2u_{xx}$を使って時間2次の項まで入れた\emphx{ラックス・ウェンドロフ法}\cite{laxwendroff1960}を調べる。
+\begin{align*}
+\text{風上：}&&U^{n+1}_j&=U^n_j-c\,(U^n_j-U^n_{j-1}),\\
+\text{LW：}&&U^{n+1}_j&=U^n_j-\tfrac c2(U^n_{j+1}-U^n_{j-1})+\tfrac{c^2}2\delta^2U^n_j.
+\end{align*}
+\begin{teiri}[移流の安定条件]\label{thm:05-adv}
+(H1) 周期境界で、$c$は定数とする。(1) 風上の$G=1-c+ce^{-i\theta}$、$\abs G^2=1-2c(1-c)(1-\cos\theta)$。すべての$\theta$で$\abs G\le1$は$0\le c\le1$と同値。(2) LWの$G=1-ic\sin\theta-2c^2s$、$\abs G^2=1-4c^2(1-c^2)s^2$（$s=\sin^2(\theta/2)$）。$\abs G\le1$は$\abs c\le1$と同値。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(1) $G=(1-c+c\cos\theta)-ic\sin\theta$を2乗して足すと$(1-c)^2+2c(1-c)\cos\theta+c^2$で、書き直すと式になる。$\cos\theta<1$の$\theta$があるから、$\abs G\le1$は$c(1-c)\ge0$と同値。(2) $\sin^2\theta=4s(1-s)$より$\abs G^2=(1-2c^2s)^2+4c^2s(1-s)$を展開する。$s>0$で$c^2(1-c^2)\ge0$が条件で、$\abs c\le1$と同値。
+\end{proof}
+$a<0$（$c<0$）で左側の差分をそのまま使うと風下の差分になり、(1)の式から$\theta\ne0$の波で$\abs G>1$になる。$a<0$では右側の差分が風上で、$c$を$\abs c$に替えれば同じ条件になる。\cref{fig:05-gplane}は$G(\theta)$を複素平面に描いたもので、単位円の外にはみ出すのが不安定である。
+
+\begin{meidai}[移流のスキームの次数と収束]\label{prop:05-adv-order}
+(H1) $u_t+au_x=0$（$a>0$）の解$u$は周期的で、$t$と$x$についての3階までの導関数が連続で有界。(H2) 刻みの道筋で$0\le c\le1$。このとき局所打ち切り誤差は、風上で$O(\Delta t+\Delta x)$、LWで$O(\Delta t^2+\Delta x^2)$である。したがって、初期値の誤差が同じ次数なら、$n\Delta t\le T$で解の誤差も同じ次数で$0$へ向かう。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(H1)より$u_{tt}=-a\,(u_t)_x=a^2u_{xx}$。風上は、テイラーの定理より
+\[
+\tau=\Bigl(u_t+\frac{\Delta t}2u_{tt}\Bigr)+a\Bigl(u_x-\frac{\Delta x}2u_{xx}\Bigr)+O(\Delta t^2+\Delta x^2)=-\frac{a\Delta x}2(1-c)\,u_{xx}+O(\Delta t^2+\Delta x^2).
+\]
+LWは$\tau=\{u(x,t+\Delta t)-u\}/\Delta t+a\{u(x+\Delta x)-u(x-\Delta x)\}/(2\Delta x)-(a^2\Delta t/2)\,\delta^2u/\Delta x^2$である（$c^2/\Delta t=a^2\Delta t/\Delta x^2$を使った）。第1項は$u_t+\frac{\Delta t}2u_{tt}+O(\Delta t^2)$、第2項は$au_x+O(\Delta x^2)$、$\delta^2u/\Delta x^2$は$u_{xx}+O(\Delta x)$。$u_t+au_x=0$と$u_{tt}=a^2u_{xx}$で主な項が消え、残りは$O(\Delta t^2+\Delta x^2+\Delta t\,\Delta x)=O(\Delta t^2+\Delta x^2)$である。安定性は、(H2)と\cref{thm:05-adv}、\cref{thm:05-vn}より$\norm{C_\Delta^n}\le1$。あとは\cref{thm:05-lax}による。
+\end{proof}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.94\linewidth]{第1版/figs/ch05_gplane.pdf}
+\caption{増幅率$G(\theta)$（$0\le\theta\le2\pi$）。破線は単位円。}\label{fig:05-gplane}
+\end{figure}
+
+\subsection*{CFL条件}
+
+厳密な解の点$(x,t)$の値は、$t=0$の点$x-at$だけで決まる（\emphx{依存域}）。陽的なスキーム$U^{n+1}_j=\sum_{m=-p}^q\beta_mU^n_{j+m}$の値は、$t=0$の区間$[x-np\Delta x,\,x+nq\Delta x]$の格子点だけで決まる。$\lambda_{\mathrm g}=\Delta t/\Delta x$を固定すると、この区間は$[x-pt/\lambda_{\mathrm g},\,x+qt/\lambda_{\mathrm g}]$である（\cref{fig:05-cfl}）。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small},scale=0.8]
+\draw[->] (-4,0)--(3,0) node[right] {$x$}; \draw[->] (-4,0)--(-4,2.5) node[above] {$t$};
+\fill (0,2) circle (0.07) node[above] {$(x,t)$};
+\fill[bkblue!15] (0,2)--(-2,0)--(0,0)--cycle;
+\foreach \i in {0,...,4}{\foreach \k in {0,...,\i}{\fill[bkblue] (-0.5*\k,2-0.5*\i) circle (0.045);}}
+\draw[bkblue,very thick] (-2,0)--(0,0); \node[anchor=north west,bkblue] at (-0.8,0) {数値の依存域};
+\draw[bkred,thick,->] (-3,0)--(0,2); \fill[bkred] (-3,0) circle (0.08);
+\node[anchor=north,bkred] at (-3.7,0) {$x-at$（厳密な依存域）};
+\end{tikzpicture}
+\caption{風上差分（$p=1$、$q=0$）で$c>1$の場合。厳密な値を決める点$x-at$が、スキームの使う区間の外にある。}\label{fig:05-cfl}
+\end{figure}
+
+\begin{teiri}[CFL条件は収束の必要条件]\label{thm:05-cfl}
+(H1) 直線全体の格子の線形で陽的な有限の幅のスキーム（上の形、$\beta_m$は刻みに依ってよい）。(H2) $\lambda_{\mathrm g}=\Delta t/\Delta x$を固定する。(H3) $a\lambda_{\mathrm g}\notin[-q,p]$。このとき、滑らかで台が有界な初期値で、数値解が厳密な解に収束しないものがある。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(H3)は点$x_0=x^*-at^*$が区間$I=[x^*-pt^*/\lambda_{\mathrm g},x^*+qt^*/\lambda_{\mathrm g}]$の外にあることと同じで、距離を$d>0$とする。$\eta=d/4$とし、$[x_0-\eta,x_0+\eta]$で$1$、$[x_0-2\eta,x_0+2\eta]$の外で$0$の滑らかな関数$\phi$をとる。$u_0$と$u_0+\phi$から出発する。$\abs{x-x^*}\le\eta$の格子点の数値解は、$I$を$x-x^*$ずらした区間の初期値だけで決まり、その区間は$\phi$の台と交わらない。よって2つの数値解はここで一致する。一方、厳密な解の差は$\phi(x-at^*)=1$である。だから両方が収束することはなく、差の離散$L^2$ノルムも$\sqrt{2\eta-\Delta x}$以上残る。（$x^*,t^*$を格子点にする刻みの列を選ぶ。）
+\end{proof}
+この条件を\emphx{CFL条件}（クーラント・フリードリヒス・レヴィ\cite{courant1928}）という。風上は$0\le c\le1$、中心差分やLWは$\abs c\le1$である。しかし中心差分FTCSは$\abs c\le1$でも$c$固定で不安定だから（ラックスの等価定理より、収束しない初期値がある）、CFL条件は\textbf{十分ではない}。熱方程式を陽的なスキームで解くときは、厳密な依存域が全直線なので、数値の依存域も広がらねばならず、$\Delta t/\Delta x\to0$が要る（$r\le1/2$はこれをみたす）。
+
+\subsection*{段差を運ぶ}
+
+1周分（$c=0.8$、$J=100$、125歩）段差を運ぶと\cref{fig:05-step}になる。風上は段差がなまり、LWは段差の後ろにさざ波（$-0.17$から$1.17$）が出る。どちらも$\abs G\le1$で安定である。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.94\linewidth]{第1版/figs/ch05_step.pdf}
+\caption{段差の移流。輪を1周すると厳密な解は初めと同じになる。}\label{fig:05-step}
+\end{figure}
+
+\section{移流拡散：2つの条件}\label{sec:05-ad}
+
+管の中で染料が運ばれながら混ざる（拡散する）場合を考える。断面を単位時間に通る染料の量（流れ）は、水に運ばれる分$au$と、濃い方から薄い方へ移る分$-Du_x$（\emphx{フィックの法則}。実験に基づく関係で、$D$を分子拡散係数という）の和である。量の保存$u_t=-(\text{流れ})_x$から$u_t+au_x=Du_{xx}$が出る。移流も拡散も中心差分にしたFTCSを調べる。
+
+\begin{teiri}[移流拡散のFTCS]\label{thm:05-ad}
+周期境界で$r>0$とする。$G=1-4rs-ic\sin\theta$で、すべての$\theta$で$\abs G\le1$となることは$c^2\le2r\le1$と同値。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$\sin^2\theta=4s(1-s)$より$\abs G^2=(1-4rs)^2+4c^2s(1-s)=1-4s\{(2r-c^2)-s(4r^2-c^2)\}$。$f(s)=(2r-c^2)-s(4r^2-c^2)$は$s$の1次式で、条件は$s\in(0,1]$で$f\ge0$。$s\to0$と$s=1$を見ればよく、$f(0)=2r-c^2\ge0$、$f(1)=2r(1-2r)\ge0$、つまり$c^2\le2r$かつ$r\le1/2$。逆に両端が非負なら1次式は区間全体で非負である。
+\end{proof}
+$c^2\le2r$は$\Delta t\le2D/a^2$（$\Delta x$によらない）である。$\Delta t\to0$の道筋の安定性だけなら、$r\le1/2$で$\abs G^2\le1+c^2=1+a^2r\Delta t/D$となるので足りる。$\abs G\le1$はそれより強い、有限の刻みで成長させない条件である。
+
+\noindent\textbf{定常解の振動。}長さ$L$の管を速さ$a>0$で流れる液体の温度（染料の濃度でも同じ）を、入口と出口で一定の値に固定する。$D$は熱（染料なら分子）の拡散係数である。時間が経つと、温度は時間によらない形になり、$-Du''+au'=0$、$u(0)=u_0$、$u(L)=u_L$をみたす。この解は
+\[
+u(x)=u_0+(u_L-u_0)\,\frac{e^{ax/D}-1}{e^{aL/D}-1}
+\]
+で、単調である。$aL/D$が大きいと、変化は出口の手前の幅$D/a$程度の急な層に集まる。これを中心差分で解くと、隣との値の比を決めるのは$P=a\Delta x/D=\Delta x/(D/a)$、つまり層の幅に対する格子の幅の比である。
+
+\begin{teiri}[セル ペクレ数]\label{thm:05-peclet}
+(H1) $a>0$、$D>0$、$J\ge2$、$u_0\ne u_L$。中心差分の定常解が単調（隣との差の符号が変わらない）であることと$P\le2$は同値。風上差分の定常解はすべての$P>0$で単調。\ \Shoumei
+\end{teiri}
+\begin{proof}
+中心差分の式は$(1-\frac P2)U_{j+1}-2U_j+(1+\frac P2)U_{j-1}=0$。$P=2$なら$U_j=U_{j-1}$（$j<J$）で$U_j=u_0$、最後だけ$u_L$なので単調。$P\ne2$では、$U_j=z^j$の特性方程式の根が$1$と$z=(1+\frac P2)/(1-\frac P2)$で、境界値から$U_j=u_0+(u_L-u_0)(z^j-1)/(z^J-1)$（(H1)より分母は$0$でない）。差は$z^j(z-1)$に比例する。$P<2$なら$z>1$で符号は一定、$P>2$なら$z<-1$で交互に変わる。$J\ge2$なら差は2つ以上あるので振動する。風上は$U_{j+1}-(2+P)U_j+(1+P)U_{j-1}=0$で根が$1$と$1+P>1$、差の符号は一定。
+\end{proof}
+
+\cref{fig:05-steady}のように、$P>2$の中心差分の解は、厳密な解にない上下の振動をする。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.94\linewidth]{第1版/figs/ch05_steady.pdf}
+\caption{定常解（$a=1$、$D=0.02$、$L=1$、$u(0)=0$、$u(1)=1$。説明用の値）。左は$J=10$（$P=5$）、右は$J=40$（$P=1.25$）。}\label{fig:05-steady}
+\end{figure}
+
+風上差分は振動しないかわりに、
+\[
+\frac{a(U_j-U_{j-1})}{\Delta x}=\frac{a(U_{j+1}-U_{j-1})}{2\Delta x}-\frac{a\Delta x}2\,\frac{\delta^2U_j}{\Delta x^2}
+\]
+という恒等式のとおり、拡散係数を$a\Delta x/2$だけ大きくした中心差分と同じである（\emphx{数値拡散}）。2つの条件は別である。\cref{fig:05-region}の青い領域（$2r<c$、つまり$P=c/r>2$）では、時間の計算は安定でも定常解は振動する。例えば$c=0.2$、$r=0.04$は$c^2\le2r\le1$をみたすが$P=5$で、時間を進めると振動する定常解に近づく（計算で確認）。「安定なら解は振動しない」は誤りである。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small},xscale=4.6,yscale=2.4]
+\fill[bkblue!18] plot[domain=0:1,samples=60] (\x,{\x*\x}) -- (0,1) -- cycle;
+\fill[bkorange!35] (0,0)--(1,1)--(0,1)--cycle;
+\draw[->] (0,0)--(1.25,0) node[right] {$c$}; \draw[->] (0,0)--(0,1.25) node[above] {$2r$};
+\draw[thick] plot[domain=0:1,samples=60] (\x,{\x*\x});
+\draw[thick] (0,1)--(1,1); \draw[thick,dashed] (0,0)--(1,1);
+\draw (1,0.02)--(1,-0.02) node[below] {$1$}; \draw (0.02,1)--(-0.02,1) node[left] {$1$};
+\node[font=\footnotesize] at (0.3,0.72) {安定かつ単調};
+\node[font=\footnotesize,anchor=south] at (0.55,1.02) {直線$2r=1$の上も不安定};
+\node[font=\footnotesize,anchor=west] at (1.08,0.62) {青：安定だが定常解は振動};
+\draw[->] (1.07,0.6)--(0.72,0.6);
+\node[font=\footnotesize,anchor=west] at (1.08,0.3) {曲線$2r=c^2$の下：不安定};
+\end{tikzpicture}
+\caption{$(c,2r)$平面（$a>0$）。橙は$2r\ge c$かつ$2r\le1$（$P\le2$で安定）、青は$c^2\le2r<c$。}\label{fig:05-region}
+\end{figure}
+
+\section{修正方程式と波の速さ}\label{sec:05-mod}
+
+差分解が「本当に解いている方程式」を、テイラー展開で探す\cite{warming1974}。スキームを滑らかな関数$v$がそのままみたすとして展開し、時間の高い導関数を低い次数の式で書き直す。\ \Keishiki
+
+\noindent\textbf{風上。}$v_t+\frac{\Delta t}2v_{tt}+a\bigl(v_x-\frac{\Delta x}2v_{xx}\bigr)=O(\Delta^2)$で、主要な項から$v_{tt}=a^2v_{xx}+O(\Delta)$なので
+\[
+v_t+av_x=\nu_{\mathrm{num}}v_{xx}+O(\Delta^2),\qquad\nu_{\mathrm{num}}=\frac{a\Delta x}2(1-c).
+\]
+拡散が勝手に足される。$c=1$では$0$で、1歩がちょうど格子1つ分のずらしになる。\textbf{LW}は時間の展開を$v_{ttt}$の項まで進める。
+\[
+v_t+\frac{\Delta t}2v_{tt}+\frac{\Delta t^2}6v_{ttt}+av_x+\frac{a\Delta x^2}6v_{xxx}-\frac{a^2\Delta t}2v_{xx}=O(\Delta^3).
+\]
+ここに$v_{tt}=a^2v_{xx}+O(\Delta^2)$、$v_{ttt}=-a^3v_{xxx}+O(\Delta)$を入れると、$v_{xx}$の項が打ち消し合い、次の項が残る：
+\[
+v_t+av_x=-\frac{a\Delta x^2}6(1-c^2)\,v_{xxx}+O(\Delta^3).
+\]
+これは\emphx{数値分散}である（波数ごとに波の速さが違うことを分散という）。波$e^{i(kx-\omega t)}$を入れると、$k\Delta x$が小さい範囲で$\omega=ak\{1-(k\Delta x)^2(1-c^2)/6\}$となり、波の速さ$\omega/k$は$a$より遅い（$0<\abs c<1$）。波の束が進む速さ（群速度）$\dd\omega/\dd k=a\{1-(k\Delta x)^2(1-c^2)/2\}$も$a$より小さい。そのため段差に含まれる短い波は後ろ（上流側）に取り残され、さざ波になる（\cref{fig:05-step}）。
+
+増幅率の偏角でも同じことが言える。厳密には1歩で位相が$-c\theta$進むので、数値の速さと$a$の比は$-\arg G/(c\theta)$で、$\theta\to0$で
+\[
+\text{風上：}\ 1-\frac{(1-c)(1-2c)}6\theta^2+\cdots,\qquad\text{LW：}\ 1-\frac{1-c^2}6\theta^2+\cdots
+\]
+となる（$\arg G$を展開する）。LWは遅れ、風上は$c<1/2$で遅れ、$1/2<c<1$で進む。
+
+\section{波の方程式}\label{sec:05-wave}
+
+張った弦のずれ$u$は$u_{tt}=a^2u_{xx}$に従う（PH1 第11章。$a^2=$張力$/$線密度）。時間も空間も中心差分にすると、3つの時刻を使う
+\[
+U^{n+1}_j-2U^n_j+U^{n-1}_j=C^2\,\delta^2U^n_j,\qquad C=\frac{a\Delta t}{\Delta x}.
+\]
+計算を始めるには$U^0$と$U^1$の両方が要る。初めの形$U^0_j$と初速度$g_j$から、$U^1_j=U^0_j+\Delta t\,g_j+\frac{C^2}2\delta^2U^0_j$と作る（\cref{prop:04-three}の出発の式を各格子点の運動に使った形）。この節の「有界」は、波ごとに、$n$を大きくしても大きさが一定の値を超えないことをいう。\cref{def:05-lax}の安定性は調べていない。
+
+固定端の弦は、PH1 命題11.18で$\abs C\sin(\theta_m/2)<1$（$\theta_m=m\pi/J$）なら有界と示した。輪の弦の場合は次のとおりである。
+
+\begin{meidai}[3時刻の中心差分]\label{prop:05-wave}
+周期境界の波$U^n_j=a_ne^{i\theta j}$は$a_{n+1}-2\kappa a_n+a_{n-1}=0$、$\kappa=1-2C^2s$。(1) $0<\abs C<1$なら$\theta\ne0$の波はすべて有界で、$\theta=0$の波は$a_n=\alpha+\beta n$（弦全体が一定の速さで平行移動する厳密な解にも当たる）。(2) $\abs C=1$、$J$偶数なら、$\theta=\pi$に$a_n=(\alpha+\beta n)(-1)^n$がある。(3) $\abs C>1$、$J$偶数なら$\theta=\pi$に指数的に育つ波がある。\ \Shoumei
+\end{meidai}
+\begin{proof}
+代入すれば漸化式が出る。特性根$z$は$z^2-2\kappa z+1=0$で、積は$1$。(1) $s>0$なら$0<C^2s<1$より$\abs\kappa<1$で、根は単位円上の相異なる2つ。$s=0$は重根$1$。(2) $\kappa=-1$の重根。(3) $\kappa<-1$で、実根の一方は$\abs z>1$。
+\end{proof}
+$C=1$の$\theta=\pi$の$n$に比例する成長は、厳密な解にない偽の成長である。$\abs C\le1$はCFL条件でもある。この式は、空間だけを刻んだ各波が角振動数$\omega_\theta=2\abs a\sin(\theta/2)/\Delta x$の調和振動子になり、それに\cref{prop:04-three}の3項の形のベレ法を使ったものである。\cref{thm:04-osc}の$h\omega<2$は$\abs C\sin(\theta/2)<1$にほかならない。
+
+\section{ポアソン方程式と反復法}\label{sec:05-poisson}
+
+正方形の板を縁で$0\,^\circ\mathrm C$に保ち、内部に時間によらない熱源を置く。単位体積・単位時間あたりの発熱を$Q$（$\mathrm{W/m^3}$）とすると、板の面から熱が逃げなければ、エネルギーの保存は$\rho c_{\mathrm p}u_t=\kappa_{\mathrm h}\Delta u+Q$、つまり$u_t=D(\Delta u+f)$、$f=Q/\kappa_{\mathrm h}$（単位は$\mathrm{K/m^2}$）である（$\Delta u=u_{xx}+u_{yy}$はラプラシアン）。時間が経った後の温度は$-\Delta u=f$をみたす。これは静電気の電位など、多くの定常問題の形である。単位正方形を$h=\Delta x=1/J$の格子にし、内点$(i,j)$で
+\[
+\frac{4U_{ij}-U_{i+1,j}-U_{i-1,j}-U_{i,j+1}-U_{i,j-1}}{h^2}=f_{ij}
+\]
+（\cref{fig:05-stencil}。\emphx{5点差分}、縁は$U=0$）とする。行列を$A$と書く。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[every node/.style={font=\footnotesize},scale=0.55]
+\fill[bkorange!12] (0,0) rectangle (4,4);
+\foreach \i in {0,...,4}{\draw[bkgray!50] (\i,0)--(\i,4); \draw[bkgray!50] (0,\i)--(4,\i);}
+\draw[very thick] (0,0) rectangle (4,4);
+\foreach \p in {(2,2),(1,2),(3,2),(2,1),(2,3)}{\fill[bkblue] \p circle (0.13);}
+\draw[bkblue,thick] (1,2)--(3,2) (2,1)--(2,3);
+\node[anchor=west] at (4.4,2.9) {縁：$u=0$（冷たい枠）};
+\node[anchor=west] at (4.4,2.0) {内部：熱源$f$};
+\node[anchor=west] at (4.4,1.1) {青：ある点の式に使う5点};
+\end{tikzpicture}
+\caption{板の格子と5点差分。}\label{fig:05-stencil}
+\end{figure}
+
+\begin{teiri}[固有値、条件数、ヤコビ法]\label{thm:05-jacobi}
+(H1) 正方形、縁$0$、$J\ge3$。$A$の固有値は$\lambda_{ml}=\frac4{h^2}\{\sin^2\frac{m\pi h}2+\sin^2\frac{l\pi h}2\}$（$1\le m,l\le J-1$）で、条件数は$\cot^2(\pi h/2)\approx4/(\pi h)^2$。ヤコビ法$U^{(k+1)}=U^{(k)}+\frac{h^2}4(f-AU^{(k)})$の反復行列の固有値の絶対値の最大は$\cos\pi h$。\ \Shoumei
+\end{teiri}
+\begin{proof}
+1次元の$\mathrm{tridiag}(-1,2,-1)/h^2$の固有ベクトルは$\sin m\pi ih$で、固有値$4\sin^2(m\pi h/2)/h^2$（$1\le m\le J-1$。内点は$J-1$個。\cref{prop:03-diff}）。相異なるので直交基底になり、積$v_{ij}=\sin m\pi ih\,\sin l\pi jh$が$A$の$(J-1)^2$個の固有ベクトルで、固有値は和になる。最小は$\lambda_{11}$、最大は$m=l=J-1$で、比が$\cot^2(\pi h/2)$。反復行列$I-\frac{h^2}4A$の固有値は$1-\sin^2\frac{m\pi h}2-\sin^2\frac{l\pi h}2=\frac12(\cos m\pi h+\cos l\pi h)$で、絶対値の最大は$\cos\pi h$。
+\end{proof}
+なお$\lambda_{11}\ge8$（$\sin(\pi h/2)\ge h$）なので、行列のノルムは$\norm{A^{-1}}\le1/8$である（安定性にあたる）。厳密な解$u$が閉じた正方形で$C^4$級なら、打ち切り誤差$\tau=Au-f$（$u$は格子点の値）は$O(h^2)$で、$A(u-U)=\tau$から解の誤差も$O(h^2)$になる。ただし$f=1$の正方形はこの仮定をみたさない。縁で$u=0$だから、$u$が角まで$C^2$級なら角で$u_{xx}=u_{yy}=0$となり、$-\Delta u=1$と合わない。ヤコビ法の誤差は1回に最大$\cos\pi h$倍（$\approx1-\pi^2h^2/2$）にしか減らないので、誤差を$\varepsilon$倍にする回数は$k\approx2\log(1/\varepsilon)/(\pi h)^2$で、$h^{-2}$に比例する。
+
+\begin{table}[htbp]
+\centering\small
+\caption{反復回数（$h=1/50$、$f=1$、$U=0$から誤差を$10^{-6}$倍にするまで。実測は\texttt{verify/check\_ch05.py}）}\label{tab:05-iter}
+\begin{tabular}{L{34mm}L{48mm}cc}
+\toprule
+方法 & 目安 & 見積もり & 実測 \\
+\midrule
+ヤコビ法 & $2\log(1/\varepsilon)/(\pi h)^2$ & $7000$ & $6992$ \\
+ガウス・ザイデル法 & ヤコビの約半分 & $3500$ & $3497$ \\
+SOR法（$\omega=2/(1+\sin\pi h)$） & $\log(1/\varepsilon)/(2\pi h)$ & $110$ & $141$ \\
+共役勾配法 & $\log(2/\varepsilon)/(\pi h)$（$A$ノルムの誤差の上界） & $231$ & $66$ \\
+多重格子法 & $h$によらずほぼ一定 & --- & --- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+SOR法の実測が見積もりより多いのは、見積もりが反復行列の固有値の絶対値の最大$\rho=\omega-1$だけを使うからである。この$\omega$では反復行列が対角化できず、誤差はおよそ$k\rho^k$（$k$は回数）の形で減る。ガウス・ザイデル法は新しく求めた値をすぐ使う。SOR法はその修正量を$\omega$（$1<\omega<2$）倍して進める\cite{leveque2007}。共役勾配法は対称正定値の行列に対して、互いに直交する方向を順に使う\cite{hestenes1952}。多重格子法は、反復で減りにくいなめらかな誤差を粗い格子で取り除く\cite{leveque2007}。\ \Inyou
+
+\section{周期でない場合と「細かくすればよい」の誤り}\label{sec:05-nonnormal}
+
+\cref{thm:05-vn}は、周期境界と定数係数に頼っていた。固定端などでは、固有値がすべて単位円の中にあっても安定とは限らない（\cref{cex:05-nonnormal}）。また、内部の式で$\abs G\le1$を確かめても、端の扱いを調べたことにはならない（\cref{cex:05-boundary}）。
+
+\begin{hanrei}[固有値がすべて単位円の中でも大きく育つ]\label{cex:05-nonnormal}
+固定端の風上差分（$U_0=0$、$j=1,\dots,N$）の行列$C$は、対角が$1-c$、下の対角が$c$で、固有値はすべて$1-c$である。$1<c<2$なら$\abs{1-c}<1$で$C^n\to0$（$n\to\infty$、(K1)）。しかし$U^0_j=(-1)^j$とすると、左端の影響が届かない$j>n$では$U^n_j=(1-2c)^n(-1)^j$となるので
+\[
+\frac{\norm{U^n}}{\norm{U^0}}\ge(2c-1)^n\sqrt{1-n/N}\qquad(n<N).
+\]
+$c=1.6$、$N=40$、$n=20$で、$2.2^{20}\sqrt{1/2}\approx5\times10^6$倍である。$N=L/\Delta x$、$c$固定で$\Delta x\to0$とすると、どの時間$T>0$でも$\norm{C^n}$（$n\Delta t\le T$）は$1/\Delta x$について指数的に大きくなるので、ラックスの意味で不安定である。
+\end{hanrei}
+行列が正規でない（$CC\transp\ne C\transp C$）と、固有値は$n\to\infty$の様子しか決めない\cite{trefethen2005}。変数係数の場合に、各点の係数で$G$を調べる（凍結する）方法は目安である。係数の滑らかさなどの条件を足さなければ、それだけでは安定性の証明にならない。滑らかな係数で証明できる例を\cref{enshu:05-C3}で扱う。
+
+\begin{hanrei}[内部の式の$\abs G\le1$だけでは足りない]\label{cex:05-boundary}
+熱方程式のFTCSを、半直線の格子$j=0,1,2,\dots$で$r=0.4$として使う。内部の式は、すべての$\theta$で$\abs G\le1$をみたす。左端は断熱（$u_x=0$）とし、$(U_1-U_0)/\Delta x=2\,(U_2-U_1)/\Delta x$、つまり$U_0=3U_1-2U_2$で与える（両辺はどちらも端の$u_x$を近似するので、この式は極限で$u_x=2u_x$、つまり$u_x=0$を表す）。初期値$U^0_j=2^{-j}$は端の式をみたし、$j\ge1$で$\delta^2U^0_j=2^{-j}/2$である。端の式は定数倍で変わらないから、$U^n_j=(1+r/2)^n2^{-j}$となる。ノルムを$j\ge1$の格子点でとると$\norm{U^0}^2=\Delta x/3$、$\norm{U^n}/\norm{U^0}=1.2^n$である。$\Delta x\to0$とすると、どの時間$T>0$でも$n\approx T/\Delta t=TD/(0.4\,\Delta x^2)$は限りなく大きくなるので、$\norm{C^n}$は有界でなく、不安定である。
+\end{hanrei}
+育つのは端の近くに集まった成分で、端のない（周期の）格子を調べるフォン・ノイマン解析には現れない。
+
+\noindent\textbf{細かくすればよい、は誤り。}$\Delta t$を固定して$\Delta x$だけを小さくすると、$r=D\Delta t/\Delta x^2$が大きくなり、FTCSは$r>1/2$で爆発する。最初の問いの答えである。安全に細かくするには、$\Delta x$を半分にするとき$\Delta t$を$1/4$にする。1次元では格子の点が2倍、歩数が4倍で、手間は8倍になる。陰的な方法なら$\Delta t$の制限はないが、精度の制限（\cref{sec:05-diff}）は残る。
+
+\section{数値実験}\label{sec:05-sim}
+
+\texttt{verify/sim\_ch05.py}（乱数は使わない）の合格の基準と失敗の条件は、実行の前に冒頭へ書いた。12項目のうち\textbf{11項目が合格、1項目が不合格}だった。基準は変えていない。(収束次数の格子の数は、歩数が整数にならないことが実行時の検査で分かったので、誤差を1つも出す前に直した。)
+
+\textbf{(i) 増幅。}1つの波（$J=64$、200歩）の大きさの比は、8通りのすべてで$\abs{G}^{200}$と相対差$10^{-14}$程度で一致した（安定な4通り（$r=0.49$、$c=0.99$の2つ、クランク・ニコルソン法）では、$\abs G$が最大の波は定数の波$\abs G=1$なので、これは大きさが保たれることの確認にとどまる）。丸め誤差から育つ場合、拡散の$r=0.55$では最大値が$10$を超えるのが$226$歩（見積もりは$\log(10/10^{-16})/\log1.2\approx215$、合格の範囲は$170$〜$270$）、移流の中心差分$c=0.5$では$355$歩（見積もり$351$）だった。
+
+\textbf{(ii) 滑らかな解の次数}（\cref{fig:05-order}の実線）は、FTCS（$r=0.4$）$2.00$、クランク・ニコルソン法$2.00$、風上$0.99$、LW $2.00$で理論どおりだった（\cref{prop:05-tau,prop:05-adv-order}）。解いた問題は、長さ$1$の周期で初期値$\sin2\pi x$である。拡散は$D=1$、$t=0.1$まで（FTCSは$r=0.4$、クランク・ニコルソン法は$\Delta t=\Delta x/4$）、移流は$a=1$、$t=1$（1周）まで（風上とLWは$c=0.8$）とし、次数は最も細かい2つの格子から出した。
+
+\textbf{(iii) 負の対照。}段差の初期値では、$L^2$誤差の次数は風上$0.25$、LW $0.30$に落ちた。拡散の$r=0.6$では$J=20,40,80$で誤差が$3\times10^{-3}$、$2\times10^6$、$5\times10^{76}$と増えた。不合格は風上$c=1.25$で、誤差は$J=50,100,200$で$7.3\times10^{-2}$、$3.7\times10^{-2}$、$5.7\times10^{11}$となり、$J=100$が$J=50$より小さかった。倍率$1.5$の波が丸め誤差から$10^{-2}$の大きさになるには約80歩が要り、$J=100$はちょうど境目だった。基準を書くときにこの歩数を見積もらなかったのが原因で、理論に反する結果ではないが、失敗として残す。\textbf{不安定なスキームが、粗い格子では正しそうに見える}ことを示す例でもある。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.94\linewidth]{第1版/figs/ch05_order.pdf}
+\caption{$L^2$誤差と格子の数（両対数）。破線は段差の初期値。実線のFTCSとクランク・ニコルソン法はほぼ重なる。}\label{fig:05-order}
+\end{figure}
+
+\begin{linkbox}
+\textbf{この冊}：$\vartheta$法は\cref{ch:03}の\cref{thm:03-theta}、波の条件は\cref{thm:04-osc}。\textbf{ほかの冊}：M6 第1章の風上差分（速さが場所で変わる）については、定数係数の場合の安定条件を\cref{thm:05-adv}で、CFL条件の必要性を\cref{thm:05-cfl}で扱った。変係数でも$0\le c_j\le1$なら、風上差分は重みつき平均で最大値が増えない。滑らかな係数のLWは\cref{enshu:05-C3}で扱う。M6 命題3.17は固定端の$\vartheta$法、PH1 命題11.18は固定端の波の差分。フォッカー・プランク方程式の差分法（非負性と定常解）はPR6 第15章が正本で、FTCSの$r\le1/2$はPR6 定理15.11の拡散だけの場合に当たる。有限体積法と衝撃波は第6章（予定）、スペクトル法と有限要素法は第7章（予定）。
+\end{linkbox}
+
+\begin{linkbox}[数学の目と物理の目で見た整理]
+\textbf{数学で短く済むところ。}定数係数・周期境界では、スキームはフーリエ変換で対角になり、安定性は複素数の絶対値の話になる。\textbf{物理として新しいところ。}「熱は高温から低温へ」「染料は流れの速さで運ばれる」という性質を、スキームが守るかを調べる。\textbf{次元・単位。}$r=D\Delta t/\Delta x^2$、$c=a\Delta t/\Delta x$、$P=a\Delta x/D$はすべて無次元。\textbf{実験的背景。}フーリエの法則は経験則、熱の保存は物理の原理である。\textbf{極限・近似。}$\Delta\to0$は刻みの道筋を決めて初めて意味をもつ。
+\end{linkbox}
+
+\begin{summarybox}
+最初の問いの答え：FTCSは$r=D\Delta t/\Delta x^2\le1/2$でなければ不安定で、$\Delta x$を半分にするなら$\Delta t$を$1/4$にする。
+\begin{itemize}
+\item 整合$+$安定$\Rightarrow$収束（次数も同じ）。逆向きはラックスの等価定理（すべての初期値についての収束）。
+\item 周期・定数係数：$\norm{C^n}=\max\abs{G(\theta_k)}^n$。$\abs G\le1+K\Delta t$が安定、実用では$\abs G\le1$。
+\item 拡散：FTCSは$r\le1/2$、$\vartheta\ge1/2$はすべての$r$で安定。安定でも最大値の原理と精度は別。
+\item 移流：中心差分FTCSは$c$固定で不安定、風上は$0\le c\le1$、LWは$\abs c\le1$。CFL条件は必要条件。滑らかな解の誤差は風上が1次、LWが2次。
+\item 周期でない場合は、固有値や内部の式の$\abs G\le1$だけでは安定と言えない。
+\item 移流拡散：$\abs G\le1\iff c^2\le2r\le1$、定常解が単調$\iff P\le2$。
+\item ポアソン：ヤコビ法の回数は$h^{-2}$に比例する。
+\end{itemize}
+\textbf{訳語}：整合性・適合性（consistency）、安定性（stability）、増幅率（amplification factor）、風上差分（upwind scheme）、クーラント数（Courant number）、数値拡散（numerical diffusion）、数値分散（numerical dispersion）、修正方程式（modified equation）、ペクレ数（Péclet number）、反復法（iterative method）。
+\end{summarybox}
+
+\noindent\textbf{次の章へ}\quad ここでは「滑らかな解」を前提に次数を論じた。移流が非線形になると、滑らかな初期値からも段差（衝撃波）ができる（M6 定理1.10）。第6章（予定。PDE II：有限体積法と保存則）では、量の出入りをそのまま刻む形で、段差の速さと総量の保存を扱う。
+
+\section{演習}\label{sec:05-ex}
+
+\begin{enshu}\label{enshu:05-A1}\Nan{A}［計］（10分。道具：\cref{thm:05-ftcs}）\quad
+長さ$1.0\,\mathrm m$の針金を輪にし、熱拡散率$D=1.0\times10^{-4}\,\mathrm{m^2/s}$（説明用の値）の熱方程式を、FTCSで$\Delta x=2.0\,\mathrm{cm}$として解く。格子の点の数は偶数とする。(1) どの初期値でも安定（すべての$\theta$で$\abs G\le1$）となる$\Delta t$の上限を単位をつけて求めよ。(2) (1)の上限で$10$分後まで計算すると何歩か。(3) $\Delta x=1.0\,\mathrm{cm}$にすると、上限と、(点の数)$\times$(歩数)は何倍になるか。(4) $r$が無次元であることを確かめ、$D\to0$のとき上限がどうなるかを述べよ。
+\end{enshu}
+\begin{enshu}\label{enshu:05-A2}\Nan{A}［計］（10分。道具：\cref{thm:05-adv}、修正方程式）\quad
+流速$a=0.30\,\mathrm{m/s}$の管を染料が流れる。$\Delta x=5.0\,\mathrm{cm}$、$\Delta t=0.10\,\mathrm s$の風上差分を使う。(1) クーラント数を求め、安定条件をみたすか。(2) 数値拡散の係数を単位をつけて求めよ。(3) 染料の分子拡散係数が$1\times10^{-9}\,\mathrm{m^2/s}$（説明用の値）のとき、(2)は何倍か。(4) $\Delta t$の上限を求め、その上限で数値拡散がどうなるかを述べよ。(5) (2)の単位を次元から確かめよ。$c$を固定して$\Delta x\to0$とすると数値拡散はどうなるか。
+\end{enshu}
+\begin{enshu}\label{enshu:05-A3}\Nan{A}［計］（10分。道具：\cref{prop:05-wave}、PH1 命題11.18）\quad
+長さ$0.60\,\mathrm m$の固定端の弦で波の速さ$a=240\,\mathrm{m/s}$（説明用の値）、$J=60$とする。(1) すべての波が有界となる十分条件$a\Delta t/\Delta x\le1$から、$\Delta t$の上限を求めよ。(2) 空間だけを刻んだ固有角振動数は$2a/\Delta x$より小さい。\cref{thm:04-osc}の条件$h\omega<2$を使って、同じ上限が出ることを示せ。(3) 弦の張力を$4$倍にすると、上限は何倍になるか（$a^2$は張力に比例する）。(4) (1)の上限の単位を確かめ、長さを変えずに$J$を限りなく大きくすると上限がどうなるかを述べよ。
+\end{enshu}
+\begin{enshu}\label{enshu:05-A4}\Nan{A}［計］（10分。道具：\cref{thm:05-cfl}）\quad
+流速$a=2.0\,\mathrm{m/s}$の移流方程式を、$U^{n+1}_j=\beta_{-2}U^n_{j-2}+\beta_{-1}U^n_{j-1}+\beta_0U^n_j$の形の陽的なスキームで解く。$\Delta x=0.10\,\mathrm m$とし、$\Delta t/\Delta x$を一定に保って細かくする。(1) CFL条件をみたす$\Delta t$の上限を単位をつけて求めよ。(2) 流れが逆向き（$a=-2.0\,\mathrm{m/s}$）のとき、このスキームはどうなるか。(3) $a\Delta t/\Delta x$が無次元であることを確かめ、$a\to0+$のとき(1)の上限がどうなるかを述べよ。(4) (1)の条件をみたせば収束するといえるか。
+\end{enshu}
+\begin{enshu}\label{enshu:05-B1}\Nan{B}［証明・計］（25分。道具：\cref{thm:05-vn}）\quad
+周期境界の熱方程式の$\vartheta$法（$0\le\vartheta\le1$、$r>0$）を考える。(1) 増幅率$G(\theta)$を導け。(2) すべての$\theta\in[0,2\pi)$で$\abs G\le1$となる$r$の範囲を$\vartheta$ごとに求めよ。(3) すべての非負の初期値で非負性が保たれる十分条件として、$2r(1-\vartheta)\le1$を示せ。(4) $\vartheta=1/2$で(2)と(3)の範囲の違いを述べよ。
+\end{enshu}
+\begin{enshu}\label{enshu:05-B2}\Nan{B}［証明・計］（25分。道具：増幅率の特性方程式）\quad
+周期境界の移流方程式$u_t+au_x=0$の\emphx{蛙跳び法}$U^{n+1}_j=U^{n-1}_j-c\,(U^n_{j+1}-U^n_{j-1})$（$c=a\Delta t/\Delta x>0$）を考える。格子の数$J$は$4$の倍数とする。(1) 波$U^n_j=z^ne^{i\theta j}$の$z$の方程式を導け。(2) $0<c<1$なら、どの波も有界であることを示せ。(3) $c=1$と$c>1$のとき、有界でない波があることを示せ。
+\end{enshu}
+\begin{enshu}\label{enshu:05-B3}\Nan{B}［証明・計］（20分。道具：\cref{thm:05-vn}、修正方程式）\quad
+周期境界の\emphx{ラックス・フリードリヒス法}$U^{n+1}_j=\frac12(U^n_{j+1}+U^n_{j-1})-\frac c2(U^n_{j+1}-U^n_{j-1})$を考える（$c>0$）。(1) すべての$\theta$で$\abs G\le1$となる$c$を求めよ。(2) 修正方程式の主要な拡散の項$\nu_{\mathrm{num}}v_{xx}$を求めよ。(3) $\Delta t\to0$で$\Delta x$を固定すると何が起こるか。
+\end{enshu}
+\begin{enshu}\label{enshu:05-B4}\Nan{B}［証明・計］（25分。道具：\cref{thm:05-vn}）\quad
+輪にした針金の側面から、$0\,^\circ\mathrm C$の周囲へ、温度に比例して熱が逃げる。温度は$u_t=Du_{xx}-k_{\mathrm r}u$（$k_{\mathrm r}>0$、単位$\mathrm s^{-1}$）に従う。これを周期境界のFTCS
+$U^{n+1}_j=U^n_j+r\,\delta^2U^n_j-k_{\mathrm r}\Delta t\,U^n_j$で解く。(1) すべての$\theta$で$\abs G\le1$となる条件を求めよ。(2) すべての非負の初期値で$U^n\ge0$となる必要十分条件を求めよ。(3) $D=1.0\times10^{-4}\,\mathrm{m^2/s}$、$\Delta x=1.0\,\mathrm{cm}$、$k_{\mathrm r}=0.50\,\mathrm s^{-1}$のとき、(1)と(2)の$\Delta t$の上限を求めよ。
+\end{enshu}
+\begin{enshu}\label{enshu:05-B5}\Nan{B}［証明］（25分。道具：\cref{thm:05-lax}、\cref{thm:05-vn}）\quad
+\cref{enshu:05-B3}のラックス・フリードリヒス法を考える。$u_t+au_x=0$（$a>0$）の解$u$は周期的で、3階までの導関数が連続で有界とする。(1) 局所打ち切り誤差が$O(\Delta t+\Delta x^2/\Delta t)$であることを示せ（$\Delta t\le1$）。(2) $c\le1$を保ち、$\Delta x^2/\Delta t\to0$となる道筋では、$U^0=u^0$から収束することを示せ。(3) $c$を固定する道筋と、$\Delta t=\Delta x^{3/2}$の道筋で、誤差の次数を$\Delta x$で表せ。
+\end{enshu}
+\begin{enshu}\label{enshu:05-C1}\Nan{C}［証明］（50分。道具：\cref{thm:05-vn,thm:05-ad}の計算）\quad
+移流拡散$u_t+au_x=Du_{xx}$（$a>0$）を、時間は陰的オイラー法、空間は中心差分で解く。(1) 周期境界で、すべての$c,r>0$で$\abs G\le1$を示せ。(2) 固定端（両端の値$0$、内点$N$個）で、$c\le2r$なら非負の$U^n$から非負の$U^{n+1}$が得られることを示せ。(3) $c>2r$なら、$N=2$で非負の$U^n$から負の成分をもつ$U^{n+1}$が出る例を示せ。(4) (2)の条件を$P$で書き、FTCSの安定条件$c^2\le2r\le1$との違いを述べよ。
+\end{enshu}
+\begin{enshu}\label{enshu:05-C2}\Nan{C}［証明・計］（50分。道具：\cref{thm:05-jacobi}、\cref{thm:05-vn}の2次元版）\quad
+単位正方形（縁$0$）で$u_t=D(u_{xx}+u_{yy}+f)$を、5点差分と前進オイラー法で解く：$U^{(n+1)}=U^{(n)}+D\Delta t\,(f-AU^{(n)})$（$A$は\cref{sec:05-poisson}の行列）。$r=D\Delta t/h^2$とする。(1) $r=1/4$でこの反復がヤコビ法そのものであることを示せ。(2) 縁を忘れて周期境界の2次元の波$e^{i(\theta_1i+\theta_2j)}$を入れ、すべての$\theta_1,\theta_2$で$\abs G\le1$となるのは$r\le1/4$であることを示せ。(3) 固定端（内点）では、誤差がどの初期値でも$0$に向かうのは$r<1/\{4\cos^2(\pi h/2)\}$であることを示せ。(4) 1歩の最大の縮小率$\max_{m,l}\abs{1-rh^2\lambda_{ml}}$を最小にする$r$を求めよ。
+\end{enshu}
+\begin{enshu}\label{enshu:05-C3}\Nan{C}［証明］（50分。道具：\cref{def:05-lax}、和の番号のずらし）\quad
+速さが場所で変わる移流$u_t+a(x)u_x=0$（$a(x)=1+0.5\sin2\pi x$、周期$1$）に、各点で係数を固定した形のラックス・ウェンドロフ法
+\[
+U^{n+1}_j=U^n_j-\frac{c_j}2(U^n_{j+1}-U^n_{j-1})+\frac{c_j^2}2\delta^2U^n_j,\qquad c_j=a(x_j)\,\frac{\Delta t}{\Delta x}
+\]
+を使う。$\max_jc_j\le1$とし、右辺を$CU^n$と書く。$(KU)_j=(U_{j+1}-U_{j-1})/2$、$(LU)_j=-\delta^2U_j$、$E_j=U_{j+1}-U_j$とおく。
+\begin{enumerate}[label=(\arabic*),leftmargin=*]
+\item 格子点の単純な和の内積で、$\norm{CU}^2=\norm U^2-2\langle U,cKU\rangle-\langle U,c^2LU\rangle+\norm{cKU+\frac12c^2LU}^2$を示せ。
+\item $\norm{CU}^2\le\norm U^2-\frac14\sum_jc_j^2(1-c_j^2)(LU)_j^2+15\pi\Delta t\,\norm U^2$を示せ。
+\item $n\Delta t\le1$で$\norm{C^n}$が$J$によらない定数以下であることを示せ。
+\item 局所打ち切り誤差が、$a'(x)\ne0$の所では一般に$\Delta t$の1次であることを示せ（解は滑らかとし、$c_j$は一定の範囲に保つ）。
+\end{enumerate}
+\end{enshu}
+\begin{enshu}\label{enshu:05-D1}\Nan{D}［計算機］（数時間。道具：\texttt{verify/sim\_ch05.py}）\quad
+\cref{enshu:05-C3}のスキームで、速さを跳びのある$a(x)=0.5$（$0\le x<1/2$）、$a(x)=1.5$（$1/2\le x<1$）に替える。$\max c_j\le1$のとき、$\norm{C^n}$（$n\Delta t\le1$）は$J$によらず有界か。合否の基準を先に決め、行列のノルムを$J$を変えて調べよ。
+\end{enshu}

@@ -324,15 +324,17 @@ U = sp.triu(A, 1)
 
 
 def count(M, Nm):
-    M = M.tocsr()
+    # M は下三角行列。並べ替えなしの LU 分解を使い回して、M u_new = Nm u + f を解く
+    lu = spl.splu(M.tocsc(), permc_spec="NATURAL", diag_pivot_thresh=0.0)
+    Nm = Nm.tocsr()
     u = np.zeros(N * N)
     for k in range(1, 100000):
-        u = spl.spsolve_triangular(M, Nm @ u + f, lower=True)
+        u = lu.solve(Nm @ u + f)
         if np.linalg.norm(u - ue) <= target:
             return k
 
 
-nJ = count(D.tocsr(), -(L + U))
+nJ = count(D, -(L + U))
 nGS = count(D + L, -U)
 w = 2 / (1 + math.sin(math.pi * h))
 nSOR = count(D / w + L, (1 / w - 1) * D - U)
@@ -436,6 +438,48 @@ for r in (0.25, 0.2501):
     S = np.sin(q / 2) ** 2
     g = 1 - 4 * r * (S[:, None] + S[None, :])
     ok(f"C2 von Neumann r={r}", (np.abs(g).max() <= 1 + 1e-12) == (r <= 0.25))
+
+# ---- 端の扱いの反例（切り詰めた半直線で、端の影響が届く範囲を比べる） ----
+r, N, n = 0.4, 80, 20
+j = np.arange(N + 1)
+u = 0.5 ** j.astype(float)
+for _ in range(n):
+    v = u.copy()
+    v[1:-1] = u[1:-1] + r * (u[2:] - 2 * u[1:-1] + u[:-2])
+    v[0] = 3 * v[1] - 2 * v[2]
+    u = v
+ok("boundary cex growth (1+r/2)^n", np.allclose(u[:40] / 0.5 ** j[:40], (1 + r / 2) ** n, rtol=1e-9), u[0])
+
+# ---- 移流のスキームの打ち切り誤差の次数 ----
+for sch, want in (("up", 1), ("lw", 2)):
+    es = []
+    for J in (64, 128):
+        dx = 1 / J
+        dt = 0.8 * dx
+        x = np.arange(J) * dx
+        M = upw(J, 0.8) if sch == "up" else lw(J, 0.8)
+        es.append(np.abs(np.sin(2 * np.pi * (x - dt)) - M @ np.sin(2 * np.pi * x)).max() / dt)
+    ok(f"adv tau order {sch}", abs(math.log2(es[0] / es[1]) - want) < 0.1, es)
+
+# ---- 演習 A4, C3 ----
+ok("A4", abs(2 * 0.10 / 2.0 - 0.10) < 1e-12)
+for J in (50, 100, 200):
+    h = 1 / J
+    for cmax in (0.6, 1.0):
+        lam = cmax / 1.5
+        dt = lam * h
+        cj = lam * (1 + 0.5 * np.sin(2 * np.pi * np.arange(J) * h))
+        K = circ(J, {1: 0.5, -1: -0.5})
+        Lm = circ(J, {-1: -1, 0: 2, 1: -1})
+        C = np.eye(J) - np.diag(cj) @ K - np.diag(cj ** 2) @ Lm / 2
+        Q = (1 + 15 * math.pi * dt) * np.eye(J) - Lm.T @ np.diag(cj ** 2 * (1 - cj ** 2) / 4) @ Lm - C.T @ C
+        ok(f"C3 energy inequality J={J} cmax={cmax}", np.linalg.eigvalsh((Q + Q.T) / 2)[0] >= -1e-10)
+        M, peak = np.eye(J), 1.0
+        for m in range(1, int(1 / dt) + 1):
+            M = C @ M
+            if m % 10 == 0:
+                peak = max(peak, np.linalg.norm(M, 2))
+        ok(f"C3 norm bounded J={J} cmax={cmax}", peak < 2, peak)
 
 print("iterations", ITER)
 print("python", platform.python_version(), "numpy", np.__version__, "scipy", scipy.__version__)

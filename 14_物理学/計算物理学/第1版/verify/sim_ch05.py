@@ -44,6 +44,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import matplotlib.ticker
 import numpy as np
 import scipy
 
@@ -258,7 +259,7 @@ save(fig, "ch05_blowup.pdf")
 
 # ---------- 図2：増幅率の複素平面 ----------
 th = np.linspace(0, 2 * np.pi, 721)
-fig, axs = plt.subplots(1, 3, figsize=(6.4, 2.6), sharex=True, sharey=True, layout="constrained")
+fig, axs = plt.subplots(1, 3, figsize=(6.4, 3.0), sharex=True, sharey=True, layout="constrained")
 panels = [("中心差分（移流）", "cen", [0.8]), ("風上差分", "up", [0.8, 1.2]),
           ("ラックス・ウェンドロフ", "lw", [0.8, 1.2])]
 for ax, (title, sc, cs) in zip(axs, panels):
@@ -271,7 +272,8 @@ for ax, (title, sc, cs) in zip(axs, panels):
     ax.set_xlim(-2.0, 1.5)
     ax.set_ylim(-1.6, 1.6)
     ax.set_xlabel("実部")
-    ax.legend(loc="upper left", fontsize=6.5, frameon=False, handlelength=1.2)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.27), ncol=3, fontsize=6.5, frameon=False,
+              handlelength=1.0, columnspacing=0.6)
 axs[0].set_ylabel("虚部")
 save(fig, "ch05_gplane.pdf")
 
@@ -297,9 +299,41 @@ for (name, (Js, es)), mk, col in zip(errs.items(), "os^D", ["#1F4E79", "#2E6B30"
 for (name, es), mk, col in zip(box_err.items(), "^D", ["#B35C00", "#5B3A8C"]):
     ax.loglog(Jb, es, marker=mk, ms=4, color=col, ls="--", mfc="none", label=name + "（段差）")
 ax.set_xlabel("格子の数 $J$")
+ax.set_xticks([20, 40, 80, 160, 320, 800], ["20", "40", "80", "160", "320", "800"])
+ax.xaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
 ax.set_ylabel("$L^2$ 誤差")
 ax.legend(loc="center left", bbox_to_anchor=(1.01, 0.5), fontsize=7, frameon=False)
 save(fig, "ch05_order.pdf")
+
+# ---------- 図5：移流拡散の定常解 ----------
+def steady(J, P, up=False):
+    A = np.zeros((J - 1, J - 1))
+    b = np.zeros(J - 1)
+    lo, di, hi = (-(1 + P), 2 + P, -1.0) if up else (-(1 + P / 2), 2.0, -(1 - P / 2))
+    for i in range(J - 1):
+        A[i, i] = di
+        if i > 0:
+            A[i, i - 1] = lo
+        if i < J - 2:
+            A[i, i + 1] = hi
+    b[-1] = -hi  # u(0)=0, u(1)=1
+    return np.concatenate([[0.0], np.linalg.solve(A, b), [1.0]])
+
+
+Dv = 0.02
+xx = np.linspace(0, 1, 801)
+fig, axs = plt.subplots(1, 2, figsize=(6.4, 2.35), sharey=True, layout="constrained")
+for ax, J in zip(axs, [10, 40]):
+    P = 1.0 / J / Dv
+    xj = np.linspace(0, 1, J + 1)
+    ax.plot(xx, np.expm1(xx / Dv) / np.expm1(1 / Dv), color="0.5", ls="--", lw=1, label="厳密な解")
+    ax.plot(xj, steady(J, P), "o-", ms=2.8, lw=0.9, color="#1F4E79", label="中心差分")
+    ax.plot(xj, steady(J, P, up=True), "s-", ms=2.4, lw=0.9, color="#B35C00", label="風上差分")
+    ax.set_title(fr"$J={J}$（$P={P:g}$）", fontsize=9)
+    ax.set_xlabel("位置 $x$")
+axs[0].set_ylabel("$u$")
+axs[0].legend(loc="upper left", fontsize=7.5, frameon=False)
+save(fig, "ch05_steady.pdf")
 
 print("python", platform.python_version(), "numpy", np.__version__, "scipy", scipy.__version__,
       "time %.1fs" % (time.time() - T0))
