@@ -125,7 +125,7 @@ n_phi = lambda x: 1 / (2 * PI)
 mean = quad(lambda x: x * n_phi(x), 0, 2 * PI)[0]
 sd = math.sqrt(quad(lambda x: (x - mean) ** 2 * n_phi(x), 0, 2 * PI)[0])
 close([sd, mean], [PI / math.sqrt(3), PI])
-close(sd, 1.81, rel=3e-3)
+close(sd, 1.81, rel=0, ab=0.005)          # 本文の表示値の丸めの確認（絶対誤差）
 u = lambda x: (1 + np.exp(1j * x) * (0.5 - 0.3j) + 0.2 * np.exp(-2j * x)) / math.sqrt(2 * PI * (1 + 0.34 + 0.04))
 close(ip(u, u, 0, 2 * PI), 1)
 lhs = (ip(lambda x: x * u(x), lambda x: -1j * D(u)(x), 0, 2 * PI)
@@ -205,7 +205,9 @@ close(4 / PI ** 2, 0.405, rel=2e-3)
 # A3（問題文の丸めた定数）
 E1q = (1.055e-34) ** 2 * PI ** 2 / (2 * 9.11e-31 * (5.0e-10) ** 2)
 close([E1q, E1q / 1.602e-19], [2.41e-19, 1.505], rel=2e-3)
-close([4 * E1q / 1.602e-19, 3 * E1q / 1.602e-19, 1240 / (3 * E1q / 1.602e-19)], [6.02, 4.52, 274], rel=3e-3)
+dE = 3 * E1q / 1.602e-19                  # 丸める前の値から波長を出す
+close([4 * E1q / 1.602e-19, dE], [6.02, 4.516], rel=0, ab=0.005)
+close(1240 / dE, 275, rel=0, ab=0.5)
 # B1
 s, beta = 0.8, 0.9
 f = lambda x: (2 * PI * s * s) ** -0.25 * np.exp(-x * x / (4 * s * s) + 0.5j * beta * x * x)
@@ -254,5 +256,67 @@ for V0 in (1e4, 1e8):
     edge.append(math.cos(k / 2) / math.sqrt(norm))
     assert abs(k - PI) < 10 / math.sqrt(V0)
 close(edge[0] / edge[1], 100, rel=3e-2)
+
+# 中点差分の固有値は (2/h) tan(kh/2)、k = theta + 2 pi n（N は奇数）
+for theta in (0.0, 1.0, 2.5):
+    N_ = 9
+    h_ = 1 / N_
+    S = np.diag(np.ones(N_ - 1, complex), 1)
+    S[-1, 0] = np.exp(1j * theta)
+    M = (2 / h_) * (-1j) * (S - np.eye(N_)) @ np.linalg.inv(S + np.eye(N_))
+    ks = theta + 2 * PI * np.arange(-(N_ // 2), N_ // 2 + 1)
+    close(np.sort(np.linalg.eigvals(M).real), np.sort((2 / h_) * np.tan(ks * h_ / 2)), rel=1e-8, ab=1e-8)
+
+# 例題：箱の基底状態の運動量の分布
+Lb = 1.7
+box = lambda x: math.sqrt(2 / Lb) * math.sin(PI * x / Lb)
+dens = lambda k: 4 * PI * Lb * math.cos(k * Lb / 2) ** 2 / (PI ** 2 - (k * Lb) ** 2) ** 2
+for k in (0.0, 0.8, -3.0, 7.5):
+    ft = cquad(lambda x: box(x) * np.exp(-1j * k * x), 0, Lb) / math.sqrt(2 * PI)
+    close(abs(ft) ** 2, dens(k))
+close(dens(PI / Lb * (1 + 1e-5)), Lb / (4 * PI), rel=1e-4)
+close(dens(0), 4 * Lb / PI ** 3)
+close(4 / PI ** 3, 0.129, rel=0, ab=0.0005)
+# 全確率（|k|>R の裾は (L k)^{-4} で評価できる）と <k^2>=(pi/L)^2
+R = 2000.0
+total = 2 * sum(quad(dens, a_, a_ + 20, limit=200)[0] for a_ in np.arange(0, R, 20))
+close(total, 1, rel=0, ab=1e-6)
+close(quad(lambda x: (math.sqrt(2 / Lb) * PI / Lb * math.cos(PI * x / Lb)) ** 2, 0, Lb)[0], (PI / Lb) ** 2)
+
+# A1：x^2 の期待値
+close(quad(lambda x: x * x * 2 * 1.7 * math.exp(-2 * 1.7 * x), 0, np.inf)[0], 1 / (2 * 1.7 ** 2))
+
+# C1：psi=1+(alpha-1)x が A_alpha^* の定義域に入るのは |alpha|=1 のときだけ
+for alpha, ok in ((np.exp(0.9j), True), (0.0, False), (0.5, False), (2j, False)):
+    psi0, psi1 = 1.0, alpha
+    assert np.isclose(psi0, np.conj(alpha) * psi1) == ok
+
+# D1：偶の基底状態と端の値、ディリクレへの近づき方（z = ka/2、cos z = z/z0）
+for z0, ratio in ((5, 0.692), (50, 0.961), (500, 0.996)):
+    z = brentq(lambda z: z + math.asin(z / z0) - PI / 2, 0, min(z0, PI / 2))
+    close((2 * z / PI) ** 2, ratio, rel=0, ab=0.0005)
+
+
+def robin_well(gam, q0):
+    """a=1, hbar^2/2m=1。偶の最低の k^2（負なら k は虚数）。V0=q0^2。"""
+    def F(E):
+        q = math.sqrt(q0 ** 2 - E)
+        if E > 0:
+            k = math.sqrt(E)
+            return k * math.tan(k / 2) - (gam + q - q0)
+        m = math.sqrt(-E)
+        return -m * math.tanh(m / 2) - (gam + q - q0)
+    return brentq(F, 1e-9, PI ** 2 - 1e-6) if gam > 0 else brentq(F, -100, -1e-9)
+
+
+for gam, vals, lim in ((2, (2.805, 2.945, 2.959, 2.961), 2.961), (-2, (-4.839, -5.645, -5.745, -5.756), -5.757)):
+    got = [robin_well(gam, q0) for q0 in (10, 1e2, 1e3, 1e4)]
+    close(got, vals, rel=0, ab=0.0006)
+    close(robin_well(gam, 1e7), lim, rel=0, ab=0.0006)
+# D1：壁の内側の層。u=sin k(a/2-x) の傾き／値に跳び (gamma-1/d) を引くと -gamma に近づく
+for d in (1e-2, 1e-3, 1e-4):
+    k, gam = 2.3, 1.4
+    inner = -k / math.tan(k * d) - (gam - 1 / d)
+    assert abs(inner + gam) < 2 * k * k * d
 
 print("check_ch03: ALL PASS")

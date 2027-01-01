@@ -16,8 +16,10 @@
     sigma_phi sigma_L >= |1 - 2 pi |psi(0)|^2| / 2 - 1e-8。
 """
 import math
+import sys
 
 import numpy as np
+import scipy
 from scipy.special import eval_hermite, factorial, roots_legendre
 
 PI = math.pi
@@ -133,6 +135,7 @@ def part_iii():
 
 
 if __name__ == "__main__":
+    print(f"Python {sys.version.split()[0]}, numpy {np.__version__}, scipy {scipy.__version__}")
     part_i()
     part_ii()
     part_iii()
