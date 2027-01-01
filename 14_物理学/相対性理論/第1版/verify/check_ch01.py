@@ -414,7 +414,9 @@ def test_exercises_values() -> None:
     assert abs(d_a3[0]) == sp.Rational(48, 5)
     assert abs(float(abs(d_a3[0])) / c_val * 1e9 - 32.0) < 0.05
     # A3(2): 4.0 c ns = 1.20 m
-    assert abs(4.0e-9 * c_val - 1.20) < 0.005
+    dx_a3 = g3 * b3 * 3  # dx = gamma * beta * c * dtau（単位は c ns）
+    assert dx_a3 == 4
+    assert abs(float(dx_a3) * 1e-9 * c_val - 1.20) < 0.005
     # A2(3): (u + v) - w = 33/130 c
     assert sp.Rational(11, 10) - w_a2 == sp.Rational(33, 130)
     assert round(33 / 130, 3) == 0.254
