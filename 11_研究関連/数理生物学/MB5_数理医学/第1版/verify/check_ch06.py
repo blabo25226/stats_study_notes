@@ -113,6 +113,10 @@ for n in (1, 3, 10):
     close(x / (D / V / (1 - q)), 1 - q ** n, 1e-10)
 close(round(1 / np.log10(2), 2), 3.32, 1e-12)
 assert round(2 / np.log10(2), 2) == 6.64
+# 90% に最初に達する投与回数 N = ceil(log10/(ke tau))
+for k_, tau_ in ((0.1, 12.0), (0.2, 3.0), (0.05, 5.0), (1.0, 7.0)):
+    N = int(np.ceil(np.log(10) / (k_ * tau_)))
+    assert 1 - np.exp(-k_ * N * tau_) >= 0.9 > 1 - np.exp(-k_ * (N - 1) * tau_)
 # 負荷投与: 静注は最初から定常、経口は最初の間隔の s=0 で 0
 x = D / V / (1 - q)
 for n in range(5):
@@ -271,6 +275,7 @@ for _ in range(50):
         close(c_oral(obs, 100, *p2), c_oral(obs, 100, *p), 1e-8)
 S = Tm @ np.diag([0.3, 0.2, 0.1]) @ Tm.T
 close(S[0, 2], 0.2, 1e-12)  # 変換後の対角でない成分 = Var(log ke)
+close(S[1, 2], -0.3, 1e-12)  # もう1つは -Var(log ka)
 
 # ---- 例題と追加の例
 assert round(150 / 3, 6) == 50 and round(5 * np.exp(-1), 2) == 1.84 and round(10 * np.log(5), 1) == 16.1
