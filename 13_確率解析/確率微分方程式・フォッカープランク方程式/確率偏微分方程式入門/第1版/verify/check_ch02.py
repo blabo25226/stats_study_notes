@@ -141,6 +141,21 @@ def check_infinite_products() -> None:
         assert 0.0 <= p_c2 <= 1.0
 
 
+def check_hellinger_table() -> None:
+    """本文の表（ヘリンガー積分の有限積）の掲載値16個を表示桁で照合する。"""
+    rows = (
+        (lambda k: 1.0 + 1.0 / k, ("0.9468", "0.9420", "0.9415", "0.9414")),
+        (lambda k: k**2 / (k + 1.0) ** 2, ("0.8094", "0.7932", "0.7914", "0.7912")),
+        (lambda k: 1.0 + 1.0 / np.sqrt(k), ("0.8977", "0.7970", "0.6959", "0.6043")),
+        (lambda k: np.full_like(k, 2.0), ("0.7449", "0.0526", "0.0000", "0.0000")),
+    )
+    for ratio, printed in rows:
+        for N, value in zip((10, 100, 1000, 10000), printed):
+            t = ratio(np.arange(1, N + 1, dtype=np.float64))
+            got = math.exp(float(0.25 * np.sum(np.log(4.0 * t / (1.0 + t) ** 2))))
+            assert f"{got:.4f}" == value, f"table mismatch: N={N}: {got} vs {value}"
+
+
 def check_dimension_table() -> None:
     """次元の表：空間 -(d/2)^-, 時空 -((d+2)/2)^-, 解 (1-d/2)^-。"""
     for d, sp_reg, st_reg, sol_reg in (
@@ -247,10 +262,13 @@ def check_exercises() -> None:
     assert abs(err2 - 0.61352164) < 1e-5
     assert abs(0.5 * (err1 + err2) - 0.41709650) < 1e-5
 
-    # C2 (3) 付表値 0.6931 を使ったときの近似定数
+    # 付表値 log 2 = 0.6931 から本文・解答の表示値を再現する
     l2 = 0.6931
-    assert abs(2.0 / (2.0 * l2 - 1.0) ** 2 - 13.40) < 0.02
-    assert abs(2.0 / (1.0 - l2) ** 2 - 21.24) < 0.02
+    assert f"{2.0 * l2:.4f}" == "1.3862"
+    assert f"{2.0 * l2 - 1.0:.4f}" == "0.3862"
+    assert f"{1.0 - l2:.4f}" == "0.3069"
+    assert f"{2.0 / round(2.0 * l2 - 1.0, 4) ** 2:.2f}" == "13.41"
+    assert f"{2.0 / round(1.0 - l2, 4) ** 2:.2f}" == "21.23"
 
     # N=10, 100 での正規近似の目安値確認（本文表との照合用）
     # (1.5-1)/sqrt(2/N), (2-1.5)/sqrt(8/N)
@@ -264,6 +282,7 @@ if __name__ == "__main__":
     check_hellinger_gaussian()
     check_elementary_inequalities()
     check_infinite_products()
+    check_hellinger_table()
     check_dimension_table()
     check_brownian_sheet_and_lattice()
     check_exercises()
