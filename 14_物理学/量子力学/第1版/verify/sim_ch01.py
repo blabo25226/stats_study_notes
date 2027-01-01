@@ -84,6 +84,9 @@ def bisect_root(func, a: float, b: float, n_iter: int = 60) -> float:
 def make_figure() -> None:
     plt.rcParams.update({
         "font.size": 10,
+        "font.family": ["Yu Gothic", "MS Gothic", "DejaVu Sans"],
+        "pdf.fonttype": 42,
+        "axes.unicode_minus": False,
         "axes.labelsize": 11,
         "legend.fontsize": 9,
         "xtick.labelsize": 9.5,
@@ -112,13 +115,13 @@ def make_figure() -> None:
     T0 = 5000.0
     y_p0 = u_lam_planck(lam_m, T0)
     y_max = float(np.max(y_p0)) * 1.35
-    ax1.axvspan(380, 750, color="#ffe8a3", alpha=0.38, label="Visible (380-750 nm)")
-    ax1.plot(lam_nm, y_p0, color="#1F4E79", lw=2.1, label="Planck")
-    ax1.plot(lam_nm, u_lam_rj(lam_m, T0), color="#A12A2A", lw=1.6, ls="--", label="Rayleigh-Jeans")
-    ax1.plot(lam_nm, u_lam_wien(lam_m, T0), color="#2E6B30", lw=1.6, ls="-.", label="Wien approx.")
+    ax1.axvspan(380, 750, color="#ffe8a3", alpha=0.38, label="可視光（380〜750 nm）")
+    ax1.plot(lam_nm, y_p0, color="#1F4E79", lw=2.1, label="プランク")
+    ax1.plot(lam_nm, u_lam_rj(lam_m, T0), color="#A12A2A", lw=1.6, ls="--", label="レイリー・ジーンズ")
+    ax1.plot(lam_nm, u_lam_wien(lam_m, T0), color="#2E6B30", lw=1.6, ls="-.", label="ウィーンの近似")
     ax1.set_xlim(120, 2200)
     ax1.set_ylim(0, y_max)
-    ax1.set_xlabel(r"Wavelength $\lambda$ (nm)")
+    ax1.set_xlabel(r"波長 $\lambda$ (nm)")
     ax1.set_ylabel(r"$u_\lambda$ ($\mathrm{mJ\,m^{-3}\,nm^{-1}}$)")
     ax1.set_title(r"$T = 5000\,\mathrm{K}$")
     ax1.legend(loc="upper right", frameon=True, framealpha=0.92)
@@ -135,9 +138,9 @@ def make_figure() -> None:
     ax2.axvspan(380, 750, color="#ffe8a3", alpha=0.38)
     ax2.set_xlim(120, 2200)
     ax2.set_ylim(0, y_max)
-    ax2.set_xlabel(r"Wavelength $\lambda$ (nm)")
+    ax2.set_xlabel(r"波長 $\lambda$ (nm)")
     ax2.set_ylabel(r"$u_\lambda$ ($\mathrm{mJ\,m^{-3}\,nm^{-1}}$)")
-    ax2.set_title("Shift of peak wavelength")
+    ax2.set_title("ピーク波長の移動")
     ax2.legend(loc="upper right", frameon=True, framealpha=0.92)
     ax2.grid(alpha=0.25)
 
