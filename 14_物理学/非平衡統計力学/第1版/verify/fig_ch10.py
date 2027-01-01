@@ -1,7 +1,9 @@
 """非平衡統計力学 第10章 図10.2（BGKの1次分布の形）を作る.
 
 左は単純せん断流（c_z = 0 断面）、右は温度勾配。右は c_y = c_z = 0 の断面と、
-c_y, c_z で積分した分布（どちらもピークで割った形）を重ねる。乱数は使わない。
+c_y, c_z で積分した分布を重ねる。縦軸は分布のずれを (ピーク値 × tau v_th d_x log T) で
+割った値で、ピーク値は断面では 3 次元の M_max、積分後では 1 次元マクスウェル分布の
+最大値 n/(sqrt(2 pi) v_th)。曲線の最大値を 1 にそろえる規格化ではない。乱数は使わない。
 数値実験 sim_ch10.py とは独立に動く。出力は figs/ch10_f1_modes.pdf。
 """
 
@@ -50,7 +52,7 @@ def main() -> None:
     ax2.set_xlim(-3.8, 3.8)
     ax2.set_ylim(-1.9, 2.9)
     ax2.set_xlabel(r"$\xi_x=c_x/v_{\mathrm{th}}$")
-    ax2.set_ylabel(r"ずれ（ピーク値で規格化）")
+    ax2.set_ylabel(r"ずれ／（ピーク値$\times\,\tau v_{\mathrm{th}}\,\partial_x\log T$）")
     ax2.set_title(r"温度勾配（$\partial_x T>0$）")
     ax2.grid(True, alpha=0.25)
     ax2.legend(loc="upper center", fontsize=12)
