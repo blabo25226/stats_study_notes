@@ -210,7 +210,7 @@ def make_fig_bifurcation():
     ax2.text(0.08, 0.72, "上げる", fontsize=7.5, color=BKORANGE)
     ax2.text(-1.42, 0.50, "下げる", fontsize=7.5, color=BKGREEN)
     ax2.set_xlim(-1.5, 0.8)
-    ax2.set_ylim(-1.85, 1.85)
+    ax2.set_ylim(-2.75, 1.85)
     ax2.set_xlabel(r"臨界からの距離 $\sigma$", fontsize=9.5)
     ax2.set_ylabel(r"定常振幅 $A$", fontsize=9.5)
     ax2.set_title(r"(b) 亜臨界型：$A' = \sigma A + 2A^3 - A^5$（跳びと履歴）", fontsize=9.5)
