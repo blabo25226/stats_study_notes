@@ -5,6 +5,9 @@
 
 次の条件は、実行の前に決めて書いた。実行の後に変えない。
   シード: SeedSequence(20270102).spawn(3) の3個。独立に3回行う。
+  記録：設計書 S7 7.1節の規格（SeedSequence(20261223, spawn_key=(分野番号, 実験番号)) と
+  12_データ分析/simulation_lab/ への配置）とは違う。simulation_lab はまだないのでコードは冊の verify/ に置き、
+  本文の表はこのシードで得た値なので、シードは後から取り替えない。
   反復数: 各量につき 200000 本。
   実験A (b=0, sigma=1, X_0=0, T=1):
     射影オイラー法 h=0.04, 0.01, 0.0025 の E l_1 を、離散の厳密値 sqrt(h/(2 pi)) sum_{k<=1/h} k^(-1/2) と比べる。
@@ -134,17 +137,18 @@ def figure(out):
     hs = np.array([1 / round(1 / h) for h in hs])
     bias = [CONT - exact_proj(h) for h in hs]
     approx = [1.4603545088 / math.sqrt(2 * math.pi) * math.sqrt(h) for h in hs]
-    plt.rcParams.update({"font.size": 10, "pdf.fonttype": 42})
+    plt.rcParams.update({"font.size": 10, "pdf.fonttype": 42,
+                         "font.family": ["Yu Gothic", "MS Gothic"], "axes.unicode_minus": False})
     fig, ax = plt.subplots(figsize=(5.6, 3.2))
-    ax.loglog(hs, approx, "--", color="0.5", label=r"$0.5826\sqrt{h}$")
-    ax.loglog(hs, bias, "-", color="#1F4E79", label="exact bias (discrete formula)")
+    ax.loglog(hs, approx, "--", color="0.5", label=r"主要項 $0.5826\sqrt{h}$")
+    ax.loglog(hs, bias, "-", color="#1F4E79", label="離散の厳密な偏り")
     for j, h in enumerate(HS):
         for i, (res, _, _) in enumerate(out):
             _, est, se, _ = res[j]
             ax.errorbar(h * (1 + 0.06 * (i - 1)), CONT - est, yerr=4 * se, fmt="o", ms=3, color="#A12A2A",
-                        capsize=2, label="simulation (4 SE)" if (i == 0 and j == 0) else None)
-    ax.set_xlabel("step size $h$")
-    ax.set_ylabel(r"$\sqrt{2/\pi}-E\,\ell_1$ (projection)")
+                        capsize=2, label="実験（±4 SE）" if (i == 0 and j == 0) else None)
+    ax.set_xlabel("刻み幅 $h$")
+    ax.set_ylabel(r"$\sqrt{2/\pi}-E\,\ell_1$（射影オイラー法）")
     ax.legend(frameon=False, loc="upper left")
     ax.grid(True, which="both", lw=0.3, alpha=0.5)
     fig.tight_layout()

@@ -216,10 +216,35 @@ mm = optimize.brentq(lambda m: math.exp(-2 * (u_ - m) * (v_ - m) / 0.04) - math.
 close(mm, -0.0146, 6e-5)
 close(v_ - mm, 0.1746, 6e-5)
 # 例題：罰則法で床の下の確率（密度の数値積分）
-for e_, want in ((0.01, 0.17), (0.0001, 0.017)):
+for e_, want, half in ((0.01, 0.17, 0.005), (0.0001, 0.018, 0.0005)):
     I = integrate.quad(lambda u: math.exp(2 * u - u * u / e_), 0, 40 * math.sqrt(e_))[0]
     close(I, math.sqrt(math.pi * e_) * math.exp(e_) * Phi(math.sqrt(2 * e_)), 1e-9)
-    assert abs(I / (0.5 + I) - want) < want * 0.05
+    assert abs(I / (0.5 + I) - want) < half  # 本文の表示桁で一致
+# 付表の補間で計算した本文の値
+close(0.5040 + (0.0141 - 0.01) / 0.01 * (0.5080 - 0.5040), 0.5056, 5e-5)
+close(0.01772 * 1.0001 * 0.5056, 0.00896, 5e-6)
+# 弾性・吸収：終点が正の条件つきの密度と、床に当たらない道の密度は違う
+x_, h_ = 0.1, 0.01
+kill = lambda y: phi(y, x_, math.sqrt(h_)) - phi(y, -x_, math.sqrt(h_))
+kz = integrate.quad(kill, 0, 2)[0]
+assert abs(kill(0.05) / kz - phi(0.05, x_, math.sqrt(h_)) / Phi(x_ / math.sqrt(h_))) > 0.5
+# (H5) の反例：p=exp(-x-t) は前進方程式をみたすが流れは -exp(-t)
+xs_, ts_ = sp.symbols("xs_ ts_")
+pe = sp.exp(-xs_ - ts_)
+assert sp.simplify(sp.diff(pe, ts_) - sp.diff(pe, xs_)) == 0
+# 多次元の境界条件：半平面、a=[[1,r],[r,1]] の部分積分の恒等式を数値積分で確かめる
+r_ = 0.6
+u1, u2 = sp.symbols("u1 u2", real=True)
+p2 = (1 + u1 + u2 / 3) * sp.exp(-u1 - u2 ** 2)
+f2 = (2 + u1 ** 2 + u2) * sp.exp(-2 * u1 - u2 ** 2)
+b1, b2 = -1 + u2 / 4, u1 / 5
+Lf2 = b1 * sp.diff(f2, u1) + b2 * sp.diff(f2, u2) + (sp.diff(f2, u1, 2) + 2 * r_ * sp.diff(f2, u1, u2) + sp.diff(f2, u2, 2)) / 2
+Ls2 = -sp.diff(b1 * p2, u1) - sp.diff(b2 * p2, u2) + (sp.diff(p2, u1, 2) + 2 * r_ * sp.diff(p2, u1, u2) + sp.diff(p2, u2, 2)) / 2
+J1 = b1 * p2 - (sp.diff(p2, u1) + r_ * sp.diff(p2, u2)) / 2
+bd = f2 * J1 + p2 * (sp.diff(f2, u1) + r_ * sp.diff(f2, u2)) / 2  # n=(1,0), an=(1,r)
+left = integrate.dblquad(sp.lambdify((u2, u1), p2 * Lf2 - f2 * Ls2, "math"), 0, 40, -7, 7)[0]
+right = -integrate.quad(sp.lambdify(u2, bd.subs(u1, 0), "math"), -7, 7)[0]
+close(left, right, 1e-6)
 # OU の橋の中点の分散（多変量正規の条件付き分散を直接計算）
 th, sg, h = 1.3, 0.8, 0.7
 vst = sg ** 2 / (2 * th)
