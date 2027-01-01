@@ -308,4 +308,9 @@ El = quad(lambda u: math.log(phi(u)), 0, 1)[0]
 close(El, -1.086, 5e-4, "E log phi")
 close(math.log(ndtr(1) - ndtr(0)) - El, 0.011, 5e-4, "jensen gap")
 
+# ---- 仮定を外した例 ----
+kf = lambda x0, t: solve_ivp(lambda s, y: np.abs(y), (0, t), [x0], rtol=1e-11, atol=1e-14).y[0, -1]
+h = 1e-4
+close([(kf(h, 1) - kf(0, 1)) / h, (kf(0, 1) - kf(-h, 1)) / h], [math.e, 1 / math.e], 1e-5, "kink flow")
+
 print(f"check_ch09: {N} 件すべて合格")

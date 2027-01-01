@@ -2,7 +2,7 @@
 
 本文と解答の式・数値を、本文の式をそのまま写すのとは別の方法（数値積分、
 差分法、行列の固有値と指数関数、差分連鎖のドゥーブ変換、記号計算）で確かめる。
-乱数は使わない。不一致があれば非0で終了する。定理の証明そのものは検査しない。
+図0.3（figs/ch00_hazard.pdf）も作る。乱数は使わない。不一致があれば非0で終了する。定理の証明そのものは検査しない。
 """
 import math
 
@@ -235,13 +235,6 @@ check("x=π/2 は下から、x=π/6 は 1/2 を超える山をもつ",
       and abs(math.sin(3 * PI / 6) / math.sin(PI / 6) - 2) < 1e-12)
 S0, mS0 = series(0.02, PI / 2, 401)
 check("出発直後のハザードは 0 に近い", mS0 / S0 < 1e-6)
-# 図の打ち切り項数（x=π/2 は 9 まで、x=π/6 は 11 まで）の誤差
-for x, nmax in ((PI / 2, 9), (PI / 6, 11)):
-    err = max(abs(series(t, x, nmax)[1] / series(t, x, nmax)[0] - series(t, x)[1] / series(t, x)[0]) for t in tt)
-    assert err < 0.02, (x, err)
-check("図の打ち切りの誤差は 0.02 未満", True)
-
-
 # ---------- 演習 ----------
 # A3：境界条件で ∫(f L*p - p L f)=0 になる。p'(1)=0 に置き換えると（b≠0）残る
 b, s2 = sp.Rational(3, 2), 2
@@ -310,4 +303,84 @@ def hit_density(drift):
 
 ratio = hit_density(-mu) / hit_density(0.0)
 check("到達密度の比が exp(μx/σ²-μ²t/(2σ²))", abs(ratio / math.exp(mu * x0 - mu ** 2 * t / 2) - 1) < 3e-3)
+# ---------- 追加した例 ----------
+# 平均余命：状態が 1 か 2 で動かない人の集団
+for t0 in (0.0, 1.0, 5.0):
+    mrl = integrate.quad(mix_S, t0, np.inf)[0] / mix_S(t0)
+    claimed = (math.exp(-t0) + 0.5 * math.exp(-2 * t0)) / (math.exp(-t0) + math.exp(-2 * t0))
+    assert abs(mrl - claimed) < 1e-8
+check("平均余命は 3/4 から 1 へ増える", abs(integrate.quad(mix_S, 0, np.inf)[0] - 0.75) < 1e-10)
+
+# ドリフトのある到達時刻の平均 x/μ（生存関数の差分解を時間で積分する）
+h_ = 0.01
+ys_ = np.arange(1, int(25 / h_)) * h_
+A = generator(ys_, lambda z: -1.0 + 0 * z, 1.0)
+dt = 0.005
+I_ = sparse.identity(A.shape[0], format="csc")
+lhs = splu((I_ - dt / 2 * A).tocsc())
+rhs_ = (I_ + dt / 2 * A).tocsr()
+u = np.ones_like(ys_)
+i2 = int(round(2.0 / h_)) - 1
+vals = [1.0]
+for _ in range(8000):
+    u = lhs.solve(rhs_ @ u)
+    vals.append(u[i2])
+check("X=2-t+W の平均到達時刻は 2", abs(integrate.trapezoid(vals, dx=dt) - 2.0) < 1e-2)
+
+# 部分積分の恒等式（記号計算、b と a が場所による場合）
+b_, a_ = y ** 2 - 1, 1 + y ** 2
+pp, ff = 1 + y + y ** 3, 2 - y + 3 * y ** 2
+J_ = b_ * pp - sp.diff(a_ * pp, y) / 2
+lhs_ = sp.integrate(sp.expand(pp * (b_ * sp.diff(ff, y) + a_ * sp.diff(ff, y, 2) / 2) + ff * sp.diff(J_, y)), (y, 0, 2))
+bd = ff * J_ + a_ * pp * sp.diff(ff, y) / 2
+check("部分積分の端の項", sp.simplify(lhs_ - (bd.subs(y, 2) - bd.subs(y, 0))) == 0)
+
+# 二次の消滅率：u が方程式をみたし、x=0 のハザードが (g/2)tanh(gt)
+tv, g = sp.symbols("t g", positive=True)
+U = sp.exp(-g / 2 * y ** 2 * sp.tanh(g * tv)) / sp.sqrt(sp.cosh(g * tv))
+res = (sp.diff(U, tv) - sp.diff(U, y, 2) / 2 + g ** 2 * y ** 2 / 2 * U) / U
+check("ファインマン・カッツの例の方程式と初期値",
+      sp.simplify(res.rewrite(sp.exp)) == 0 and sp.simplify(U.subs(tv, 0)) == 1
+      and sp.simplify((-sp.diff(U, tv) / U).subs(y, 0) - g / 2 * sp.tanh(g * tv)) == 0)
+
+
+# 到達時刻からのドリフトの最尤推定：密度の対数を数値的に最大化する
+Ts = np.array([0.7, 1.9, 2.4, 5.0])
+x_, s_ = 3.0, 1.5
+nll = lambda m: -np.sum(np.log(x_ / (s_ * np.sqrt(2 * PI * Ts ** 3))) - (x_ - m * Ts) ** 2 / (2 * s_ ** 2 * Ts))
+from scipy.optimize import minimize_scalar
+check("μ の最尤推定値 n x/ΣT", abs(minimize_scalar(nll).x - len(Ts) * x_ / Ts.sum()) < 1e-6)
+
+
+# ---------- 図0.3 ----------
+def make_figure():
+    import pathlib
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    plt.rcParams.update({"font.family": ["Yu Gothic", "MS Gothic"], "pdf.fonttype": 42,
+                         "mathtext.fontset": "cm", "font.size": 9})
+    ts = np.linspace(0.005, 3, 900)
+    fig, ax = plt.subplots(figsize=(5.4, 1.9))
+    for x, style, color, label in ((PI / 2, "-", "#1F4E79", r"出発点 $x=\pi/2$"),
+                                   (PI / 6, "--", "#B35C00", r"出発点 $x=\pi/6$")):
+        vals_ = [series(t, x, 401) for t in ts]
+        hz_x = [mS / S for S, mS in vals_]
+        assert hz_x[0] < 1e-3
+        ax.plot(ts, hz_x, style, color=color, label=label)
+    assert max(mS / S for S, mS in (series(t, PI / 6, 401) for t in ts)) < 2.0
+    ax.axhline(0.5, color="#555555", ls=":", label="極限 1/2")
+    ax.set_xlim(0, 3)
+    ax.set_ylim(0, 2)
+    ax.set_xlabel("時刻 $t$")
+    ax.set_ylabel("ハザード")
+    ax.legend(frameon=False, loc="upper right")
+    fig.tight_layout(pad=0.3)
+    out = pathlib.Path(__file__).resolve().parent.parent / "figs" / "ch00_hazard.pdf"
+    fig.savefig(out, metadata={"CreationDate": None})
+    print("wrote", out.name)
+
+
+make_figure()
 print("すべて合格")

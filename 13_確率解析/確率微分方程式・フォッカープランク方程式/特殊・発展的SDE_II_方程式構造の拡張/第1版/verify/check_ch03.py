@@ -294,3 +294,28 @@ for a, b, q, rr in ((0.5, 1.5, 0.3, 1.2), (1.0, 2.0, 0.8, 0.4)):
 assert abs(math.erf(1 / math.sqrt(2 * 0.2)) - math.erf(1 / math.sqrt(2 * 0.8))) > 0.2
 
 print("check_ch03: all assertions passed")
+
+# ---- 例題（鍵の場所、3地点の歩き、|X_t|） ----
+for d in (1.0, 3.0):
+    close(mean_time_bvp(1.0, 1.0, [d], [1.0], d), math.exp(d) - 1, 2e-3)
+fixed = 0.5 * (mean_time_bvp(1.0, 1.0, [1.0], [1.0], 1.0) + mean_time_bvp(1.0, 1.0, [3.0], [1.0], 3.0))
+close(fixed, 10.40, 0.01)
+phi_mix = (math.exp(-1) + math.exp(-3)) / 2
+close((1 - phi_mix) / phi_mix, 3.79, 0.005)
+close(mean_time_bvp(1.0, 1.0, [1.0, 3.0], [0.5, 0.5], 1.0) * 0.5 + mean_time_bvp(1.0, 1.0, [1.0, 3.0], [0.5, 0.5], 3.0) * 0.5, 3.79, 0.006)
+P3 = np.array([[0.5, 0.5, 0.0], [0.5, 0.0, 0.5], [0.0, 1.0, 0.0]])
+close(np.linalg.matrix_power(P3, 400)[0, 0], 0.4, 1e-9)
+for al in (0.2, 0.9):
+    close(split_int(lambda y: abs(y) * p_skew(al, 1.4, 0.0, y or 1e-300)), math.sqrt(2 * 1.4 / math.pi), 1e-9)
+print("check_ch03 (examples): passed")
+
+# ---- kappa の率への依存 ----
+top = optimize.minimize_scalar(lambda r: -kappa_of(r), bounds=(0.5, 30), method="bounded")
+close(top.x, 3.19, 0.01)
+close(-top.fun, 0.648, 5e-4)
+close(hazard_pde(3.19), 0.648, 2e-3)
+for rr in (0.05, 3.0, 40.0):
+    k = kappa_of(rr)
+    close(k, rr * math.exp(-math.sqrt(rr - k)), 1e-7)
+    assert k <= rr
+print("check_ch03 (kappa): passed")
