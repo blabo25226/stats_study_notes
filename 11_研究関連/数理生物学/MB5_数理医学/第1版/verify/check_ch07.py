@@ -303,7 +303,7 @@ for nt, pt, est, sd in ((30, .8, 37.5, 6.8), (18, .5, 36, 8.5), (8, .2, 40, 14.1
     close(nt / pt, est)
     assert round(math.sqrt(est / pt), 1) == sd
 
-# ---------- 逆算 ----------
+# ---------- 逆計算 ----------
 f = np.array([1, 4, 6, 4, 1]) / 16
 t = np.arange(0, 60)
 alt = np.convolve(5 + 3 * (-1.0) ** t, f)[4:60]
@@ -350,5 +350,12 @@ bh = brentq(lambda b: (sir_ll(b + 1e-6, 0.4) - sir_ll(b - 1e-6, 0.4)), 0.01, 5)
 gh = brentq(lambda gm: (sir_ll(0.244, gm + 1e-6) - sir_ll(0.244, gm - 1e-6)), 0.01, 5)
 close(bh, 1 / 4.1, 1e-5)
 close(gh, 0.4, 1e-5)
+
+# ---------- 裁定で足した記述の確認 ----------
+assert abs(0.8 ** -1 - 1.25) < 1e-12
+# 形状5の負の二項の共通平均のスコアは、標本平均の前後で正から負に変わる
+_I = [24.0] * 7
+_score = lambda mu: sum((i - mu) / (mu * (1 + mu / 5)) for i in _I)
+assert _score(23.9) > 0 > _score(24.1)
 
 print("check_ch07: all passed")
