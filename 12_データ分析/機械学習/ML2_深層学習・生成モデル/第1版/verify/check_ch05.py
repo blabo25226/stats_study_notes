@@ -329,7 +329,8 @@ for n in (4, 6, 8):
     a, x = rng.normal(size=n), rng.normal(size=n)
     ok(np.isclose(F(a, S @ S @ x), F(a, x)), "B1 two-shift")
 ok(2 / 4 * conv([2, 1, 0, 0], np.eye(4)[0])[::2].sum() == 1 and 2 / 4 * conv([2, 1, 0, 0], np.eye(4)[1])[::2].sum() == 0.5, "B1 example")
-ok(2 - 1 != 0 and 0.5 - 0.5 == 0, "B1 alternating sums")
+sign = (-1.0) ** np.arange(4)
+ok(not np.isclose(sign @ np.array([2, 1, 0, 0]), 0) and np.isclose(sign @ np.array([0.5, 0.5, 0, 0]), 0), "B1 alternating sums")
 # B2（厳密な有理数）
 w, u = Fr(1, 2), Fr(1)
 xs_, ys_ = [1, 0, 0], [0, 0, 1]
@@ -372,5 +373,50 @@ for e_ in np.eye(n):
     ok(np.isclose(g1, g2_, atol=1e-6), "C1 grad")
 wv4 = np.array([1.0, 1, 0, 0])
 ok(all((wv4 @ np.eye(4)[p] > 0.5) == (p < 2) for p in range(4)) and wv4.mean() == 0.5, "C1 example")
+
+# 5.2節の重ね合わせの例：n は4以上の偶数。n=3 では積が sqrt(3)
+for n in (4, 6, 8, 10):
+    avg = np.r_[0.5, 0.5, np.zeros(n - 2)]
+    dif = np.r_[1.0, -1, np.zeros(n - 2)]
+    ok(np.allclose(conv(avg, dif), np.r_[0.5, 0, -0.5, np.zeros(n - 3)]), "a*b even n")
+    ok(np.isclose(np.linalg.norm(circ(avg), 2) * np.linalg.norm(circ(dif), 2), 2)
+       and np.linalg.norm(circ(conv(avg, dif)), 2) <= 1 + 1e-12, "norm product even n")
+ok(np.isclose(np.linalg.norm(circ([0.5, 0.5, 0]), 2) * np.linalg.norm(circ([1, -1, 0]), 2), np.sqrt(3)), "n=3 product")
+
+# 共有した核の勾配：J = sum sin(y_i)*c_i を数値微分と比べる
+n = 7
+a, x, c = rng.normal(size=n), rng.normal(size=n), rng.normal(size=n)
+Jk = lambda a: c @ np.sin(conv(a, x))
+delta = c * np.cos(conv(a, x))
+formula = np.array([sum(delta[i] * x[(i - k) % n] for i in range(n)) for k in range(n)])
+numeric = np.array([(Jk(a + 1e-6 * e_) - Jk(a - 1e-6 * e_)) / 2e-6 for e_ in np.eye(n)])
+ok(np.allclose(formula, numeric, atol=1e-7), "shared kernel gradient")
+
+
+# 定理5.14の周期版：J_L が n を割り切るとき、Z に延長した値と一致する
+def periodic_net(x, ws, ss, Z):
+    n = len(x)
+    if Z:
+        def h(l, i):
+            if l == 0:
+                return x[i % n]
+            return np.tanh(sum(ws[l - 1][k] * h(l - 1, ss[l - 1] * i - k) for k in range(len(ws[l - 1]))))
+        J = int(np.prod(ss))
+        return np.array([h(len(ws), i) for i in range(n // J)])
+    v = x
+    for w_, s in zip(ws, ss):
+        m = len(v)
+        v = np.array([np.tanh(sum(w_[k] * v[(s * i - k) % m] for k in range(len(w_)))) for i in range(m // s)])
+    return v
+
+
+x = rng.normal(size=12)
+ws = [rng.normal(size=3) for _ in range(3)]
+for ss in ((2, 3, 1), (2, 1, 2), (3, 2, 2)):
+    ok(np.allclose(periodic_net(x, ws, ss, True), periodic_net(x, ws, ss, False)), "periodic stride")
+
+# 歩幅 (5,1)、幅 (2,2)：区間の中に使われない入力が残る
+dep, right = receptive((2, 2), (5, 1), [[1.0, 1.3], [1.1, 1.7]])
+ok(dep == [right - 6, right - 5, right - 1, right] and R((2, 2), (5, 1)) == 7, "gap example")
 
 print(f"all {checks} checks passed")
