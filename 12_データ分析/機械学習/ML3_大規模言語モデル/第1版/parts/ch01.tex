@@ -1,0 +1,580 @@
+\chapter{言語モデルの確率論}\label{ch:01}
+
+\begin{goalbox}
+\begin{enumerate}[nosep,leftmargin=*]
+\item 次の語の確率の表から文の確率を作り、連鎖律と拡張定理で、無限の列の上の確率分布が1つ定まることを示せる。
+\item 有限の長さの文の確率の和が$1$になる条件と、$1$に満たない例を、終端記号の確率で説明できる。
+\item 交差エントロピーをエントロピーとカルバック・ライブラー情報量に分け、次の語を当てる学習が系列の最尤推定であることを導ける。
+\item 表の形のモデルの最尤推定量と加算平滑化を導き、perplexity の値を、何を数えたかまで含めて読める。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad ML1 第1・7章（リスク、対数損失）、ML2 第1〜6章のうち softmax（第6章）と系列のモデル（第5・6章）。PR1 第2章（測度の連続性）、PR2 第5章・第12章。ST1-II 第9章（情報不等式）。
+
+\noindent\textbf{最初の問い}\quad 「雨が」の次に来る言葉の確率を$1$つずつ当てるだけの機械が、なぜ文章全体の確率を持っていると言えるのか。その機械の良し悪しを$1$つの数で比べてよいか。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\footnotesize
+\captionof{table}{この章で扱う主張の区分}\label{tab:01-status}
+\begin{tabular}{L{60mm}L{50mm}L{38mm}}
+\toprule
+証明すること & 経験的な知識（この章では扱わない） & 扱わないこと \\
+\midrule
+表から分布が定まること、確率の和の条件、交差エントロピーの分解、最尤推定との一致、perplexity の性質 & 大きいモデルや長い文脈がよい予測を与えること & perplexity と文の正しさ・有用さの関係（一般には結び付かない） \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\begin{center}\begin{minipage}{\linewidth}\centering\footnotesize\renewcommand{\arraystretch}{1.05}
+\captionof{table}{この章の記号}\label{tab:01-symbols}
+\begin{tabular}{L{36mm}L{114mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$V$、$\eos$、$\Vb=V\cup\{\eos\}$、$K$ & 語彙（有限集合）、終端記号、出力できる記号の集合、その個数$K=\abs{\Vb}$ \\
+$V^*$、$s$、$\abs s$ & $V$の記号を有限個並べた文の全体（空の文を含む）、文、その長さ \\
+$x_{1:T}$、$x_{<t}$ & $(x_1,\dots,x_T)$、$x_{1:t-1}$（$t=1$では空）。大文字$X_t$は確率変数 \\
+$p(a\mid h)$、$p(s)$ & 履歴$h$の次が$a$の確率、文$s$の確率。母数を明示するとき$p_\theta$ \\
+$q$ & データを生む分布 \\
+$\tau$、$R_t$ & 最初に$\eos$が出る時刻、長さ$t$まで終わらない確率（ML1 のリスク$R$とは別） \\
+$\rho_t$ & 過去によらないときの、第$t$番目の記号が$\eos$である確率（\cref{thm:01-indep}） \\
+$n=\abs s+1$、$N$、$n_i$、$N_{\mathrm{tok}}$ & $\eos$を含むトークン数、文書数、第$i$文書のトークン数、$\sum_in_i$ \\
+$N(c,a)$、$N(c)$ & 文脈$c$の次に$a$が現れた回数、$\sum_aN(c,a)$ \\
+$H(q)$、$H(q,r)$、$\KL(q\Vert r)$ & エントロピー、交差エントロピー、カルバック・ライブラー情報量（対数は自然対数） \\
+$M$、$\PPL$ & 評価に使うトークン数、perplexity \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\noindent\textbf{証明なしに使う事実}\quad
+\begin{enumerate}[label=(K\arabic*),leftmargin=*,nosep]
+\item （PR1 定理2.2）減少する事象の列の確率は、共通部分の確率に収束する。
+\item （PR2 定理12.6、コルモゴロフの拡張定理）添字の有限部分集合ごとの分布の族が整合的なら、それらを有限次元分布にもつ確率測度がただ$1$つある。
+\item （PR2 定理5.10、大数の強法則）対ごとに独立で同分布の可積分な確率変数の標本平均は、期待値に概収束する。
+\item （ST1-II 補題9.16、情報不等式）$p,q\ge0$、$\int p\,\dd\mu=1$、$\int q\,\dd\mu\le1$なら、密度$p$の分布$P$で$P\log(q/p)\in[-\infty,0]$が定まり、$0$になるのは$q=p$（$\mu$-a.e.）のときに限る。
+\item ディリクレ分布 $\mathrm{Dir}(\beta_1,\dots,\beta_K)$（$\beta_a>0$）の正規化定数は$B(\beta)=\prod_a\Gamma(\beta_a)/\Gamma(\sum_a\beta_a)$。また$\Gamma(x+1)=x\Gamma(x)$、$1-x\le e^{-x}$。非負の項の級数は和の順序を交換できる。
+\end{enumerate}
+
+\section{小さな言語の文の確率}\label{sec:01-toy}
+
+語彙を$V=\{\text{雨},\text{傘}\}$の$2$語とし、これに終端記号$\eos$を加える。$\eos$は「ここで文が終わる」を表す記号である。次の語の確率は直前の語だけで決まるとして、\cref{tab:01-toy}で与える（説明用の値）。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{次の語の確率の表（行の和は$1$）}\label{tab:01-toy}
+\begin{tabular}{lccc}
+\toprule
+直前 & 雨 & 傘 & $\eos$ \\
+\midrule
+文の始め & $0.6$ & $0.3$ & $0.1$ \\
+雨 & $0.2$ & $0.5$ & $0.3$ \\
+傘 & $0.1$ & $0.1$ & $0.8$ \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+文「雨　傘」の確率は、始めに雨、次に傘、次に$\eos$を選ぶ確率の積$0.6\times0.5\times0.8=0.24$である。長さが$2$以下の文は$7$個あり、確率は空の文$0.1$、雨$0.18$、傘$0.24$、雨雨$0.036$、雨傘$0.24$、傘雨$0.009$、傘傘$0.024$で、和は$0.829$になる。全部の和が$1$なら（\cref{sec:01-mass}で確かめる）残りの$0.171$は長さ$3$以上の文の分で、$2$語を選び終えた状態の確率$0.12+0.30+0.03+0.03=0.48$から、そこで$\eos$が出る分$0.309$を引いた値と一致する（\cref{fig:01-tree}）。
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[font=\scriptsize,>=Stealth,
+  n/.style={draw,rounded corners=1pt,inner sep=2pt,minimum width=9mm},
+  e/.style={draw,fill=bkgray!15,rounded corners=1pt,inner sep=2pt},
+  x=1mm,y=1mm]
+\node[n] (s) at (0,0) {始め};
+\node[n] (a) at (32,15) {雨}; \node[n] (b) at (32,-9) {傘}; \node[e] (se) at (32,-25) {$\eos$　$0.1$};
+\draw[->] (s)--node[above left]{$0.6$}(a); \draw[->] (s)--node[above]{$0.3$}(b); \draw[->] (s)--node[below left]{$0.1$}(se);
+\node[n] (aa) at (70,23) {雨雨}; \node[n] (ab) at (70,15) {雨傘}; \node[e] (ae) at (70,7) {雨$\,\eos$　$0.18$};
+\node[n] (ba) at (70,-3) {傘雨}; \node[n] (bb) at (70,-11) {傘傘}; \node[e] (be) at (70,-19) {傘$\,\eos$　$0.24$};
+\draw[->] (a)--node[above]{$0.2$}(aa); \draw[->] (a)--node[above,pos=0.65]{$0.5$}(ab); \draw[->] (a)--node[below]{$0.3$}(ae);
+\draw[->] (b)--node[above]{$0.1$}(ba); \draw[->] (b)--node[above,pos=0.65]{$0.1$}(bb); \draw[->] (b)--node[below]{$0.8$}(be);
+\node[anchor=west] at (78,23) {到達 $0.12$。ここで終わる $0.036$};
+\node[anchor=west] at (78,15) {到達 $0.30$。ここで終わる $0.240$};
+\node[anchor=west] at (78,-3) {到達 $0.03$。ここで終わる $0.009$};
+\node[anchor=west] at (78,-11) {到達 $0.03$。ここで終わる $0.024$};
+\end{tikzpicture}
+\caption{\cref{tab:01-toy}の確率の木。灰色の箱は文が終わる葉で、数は文の確率。右の列は、その$2$語まで進む確率と、直後に$\eos$が出る確率。}\label{fig:01-tree}
+\end{figure}
+
+この計算で暗黙に使ったことが$2$つある。第1に、枝に沿って掛けた値が「文の確率」になること（\cref{sec:01-chain}）。第2に、いくらでも長い文まで数えたとき、和が$1$になることである。第2の点は、いつでも成り立つわけではない（\cref{sec:01-mass}）。
+
+\section{系列の確率と連鎖律}\label{sec:01-chain}
+
+\begin{teigi}[次の語の表と言語モデル]\label{def:01-model}
+履歴$h\in V^*$ごとに$\Vb$の上の確率分布$p(\cdot\mid h)$を与えたものを\emphx{次の語の表}という。表が与える文$s=x_{1:\abs s}\in V^*$の確率を、$x_n=\eos$（$n=\abs s+1$）とおいて
+\begin{equation}\label{eq:01-sent}
+p(s)=\prod_{t=1}^{n}p(x_t\mid x_{<t})
+\end{equation}
+とする。母数$\theta$で表を決める模型を$p_\theta$と書く。
+\end{teigi}
+
+ニューラルネットの言語モデルでは、$h$を入力して$K$個の実数（\emphx{ロジット}）を出し、softmax（ML2 定義6.1）で確率にする。\cref{tab:01-toy}は直前の$1$語だけを見る表の例である。一方、「先に文の長さを分布$\lambda$で決め、各位置の語を独立に選ぶ」生成法は、そのままでは表の形をしていない。長さが$t-1$語以上の条件のもとで、そこで終わる確率$\lambda(t-1)/\sum_{k\ge t-1}\lambda(k)$を終端の確率にすれば、表に書き直せる。
+
+確率変数の列について、同時確率を条件付き確率の積に分けるのが連鎖律である。条件の確率が$0$の場合の扱いを決めておく。
+
+\begin{meidai}[連鎖律]\label{prop:01-chain}
+(H1) $A$は有限集合、$X_1,\dots,X_T$は$A$値の確率変数。各$t$と$x_{<t}$について、$\Prob(X_{<t}=x_{<t})>0$なら$p_t(a\mid x_{<t})=\Prob(X_t=a\mid X_{<t}=x_{<t})$とし、$0$なら$p_t(\cdot\mid x_{<t})$を$A$の上の任意の確率分布とする。このとき、すべての$x_{1:T}\in A^T$で
+\[
+\Prob(X_{1:T}=x_{1:T})=\prod_{t=1}^Tp_t(x_t\mid x_{<t}).\qquad\Shoumei
+\]
+\end{meidai}
+
+\begin{proof}
+左辺が正なら、すべての接頭辞の確率$\Prob(X_{1:t}=x_{1:t})$が正なので、$p_t=\Prob(X_{1:t}=x_{1:t})/\Prob(X_{<t}=x_{<t})$（$t=1$の分母は$1$）の積は左辺になる。左辺が$0$なら、$\Prob(X_{1:s}=x_{1:s})=0$となる最小の$s$がある。$\Prob(X_{<s}=x_{<s})>0$なので$p_s(x_s\mid x_{<s})=0$となり、右辺も$0$。任意に決めた部分の値は、この$0$があるので結果に影響しない。
+\end{proof}
+
+逆向き、つまり表を勝手に決めたときに確率分布が本当に存在するかが、言語モデルでは先に問題になる。モデルは表を出力するだけで、どこかに確率変数があるわけではないからである。
+
+\begin{teiri}[表から分布が定まる]\label{thm:01-table}
+次を仮定する。(H1) $A$は有限集合。(H2) 各$t\ge1$と$x_{<t}\in A^{t-1}$に対し、$p_t(\cdot\mid x_{<t})$は$A$の上の確率分布。このとき、$A^{\N}$（積$\sigma$加法族）の上の確率測度$\Prob$で、すべての$t$と$x_{1:t}$に対し
+\begin{equation}\label{eq:01-prefix}
+\Prob(X_{1:t}=x_{1:t})=\prod_{s=1}^tp_s(x_s\mid x_{<s})
+\end{equation}
+となるものが、ただ$1$つある（$X_t$は第$t$座標）。\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+$A$を有限個の実数と同一視する。$\mu_n$を、$A^n$の点$x_{1:n}$に\cref{eq:01-prefix}の右辺の質量を置く$\R^n$の測度とする。(H2) を$t=n,n-1,\dots,1$の順に使うと全質量は$1$である。最後の座標$x_n$について和をとると、(H2) の$\sum_{x_n}p_n(x_n\mid x_{<n})=1$から$\mu_{n-1}$が得られる。有限集合$J\subset\N$には、$n\ge\max J$の$\mu_n$を座標$J$へ写した分布$\mu_J$を対応させる。いま示したことから$n$の選び方によらず、$J\subset J'$なら$\mu_J$は$\mu_{J'}$を座標$J$へ写したものなので、整合的である。(K2) より$\R^{\N}$の上に確率測度がただ$1$つある。各座標が$A$に値をとる確率は$1$で、その可算個の共通部分の確率も$1$だから、$A^{\N}$の上の測度になる。$A^{\N}$の$2$つの測度が\cref{eq:01-prefix}をみたせば、$\R^{\N}$の測度とみて有限次元分布が一致するので、(K2) の一意性から等しい。(H1) は$\mu_n$が有限個の質点で書けること、(K2) の前提に乗せることに使った。
+\end{proof}
+
+一意なのは分布で、表ではない。確率$0$の履歴の行は、どう変えても\cref{eq:01-prefix}は変わらない。(H2) を外して、たとえばすべての行の和を$1/2$にすると、\cref{eq:01-prefix}の右辺の総和は$2^{-t}$になり、確率にならない。(H1) の有限性は、可算集合に弱めても同じ証明が通るので、反例は作らない。
+
+\textbf{言語モデルへの当てはめ。}$A=\Vb$とし、$\eos$を含む履歴では次も確率$1$で$\eos$とする（終わった後は何も変わらない）。$\tau=\min\{t:X_t=\eos\}$は、$\{\tau\le t\}=\bigcup_{s\le t}\{X_s=\eos\}$が$X_{1:t}$で決まるので停止時刻である。文$s$が出る事象は$\{X_{1:n}=(s,\eos)\}$で、その確率は\cref{eq:01-prefix}より\cref{eq:01-sent}の$p(s)$になる。
+
+\section{終端記号と確率の和}\label{sec:01-mass}
+
+\cref{eq:01-sent}の$p(s)$を全部の文について足すと$1$になるだろうか。
+
+\begin{meidai}[文の確率の和]\label{prop:01-mass}
+(H1) 次の語の表が与えられている。$R_t=\Prob(\tau>t)$とおくと
+\[
+\sum_{s\in V^*}p(s)=\Prob(\tau<\infty)=1-\lim_{t\to\infty}R_t.\qquad\Shoumei
+\]
+\end{meidai}
+
+\begin{proof}
+$\{\tau<\infty\}$は、互いに排反な事象$\{X_{1:n}=(s,\eos)\}$（$s\in V^*$、$n=\abs s+1$）の可算和なので、その確率は$\sum_sp(s)$。事象$\{\tau>t\}$は$t$とともに減少し、共通部分は$\{\tau=\infty\}$だから、(K1) より$R_t\to\Prob(\tau=\infty)$。
+\end{proof}
+
+和が$1$に満たないとは、確率$\lim R_t$で「いつまでも$\eos$が出ない」ということである。まず、和が$1$になる十分条件を述べる。
+
+\begin{teiri}[終端の確率の下限]\label{thm:01-floor}
+(H1) ある$\varepsilon>0$があって、$\Prob(X_{1:\abs h}=h)>0$であるすべての履歴$h\in V^*$で$p(\eos\mid h)\ge\varepsilon$。このとき$R_t\le(1-\varepsilon)^t$で$\sum_sp(s)=1$、さらに$\E[\tau]\le1/\varepsilon$。\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+$R_t=\sum_{h\in V^t}\Prob(X_{1:t}=h)$で、次が$\eos$でない確率は$1-p(\eos\mid h)$だから
+\[
+R_{t+1}=\sum_{h\in V^t}\Prob(X_{1:t}=h)\,\{1-p(\eos\mid h)\}\le(1-\varepsilon)R_t
+\]
+（確率$0$の$h$は項が$0$なので (H1) が要らない）。$R_0=1$より$R_t\le(1-\varepsilon)^t\to0$で、\cref{prop:01-mass}から和は$1$。$\E[\tau]=\sum_{t\ge0}R_t\le1/\varepsilon$。
+\end{proof}
+
+\begin{rei}\label{ex:01-floor}
+\cref{tab:01-toy}では終端の確率が$0.1,0.3,0.8$のどれかなので$\varepsilon=0.1$で、和は$1$、$\E[\tau]\le10$。softmax の入力（ロジット）$z_a(h)$がすべての$h$と$a$で$\abs{z_a(h)}\le B$なら、$p(\eos\mid h)\ge e^{-B}/(Ke^{B})$となり (H1) が成り立つ。また、次の語の分布が直前の$w$語（文頭からの長さによらない）だけで決まり、どの行も$p(\eos\mid\cdot)>0$なら、行は有限種類しかないので、その最小値を$\varepsilon$にとれる。
+\end{rei}
+
+各行の$\eos$の確率がどれも正でも、下限がなければ結論は壊れうる。文頭からの長さだけで終端の確率が決まる場合は、完全な判定ができる。
+
+\begin{teiri}[終端の確率が過去の語によらない場合]\label{thm:01-indep}
+(H1) $\rho_1,\rho_2,\dots\in[0,1]$があって、すべての$h\in V^*$で$p(\eos\mid h)=\rho_{\abs h+1}$。このとき$R_t=\prod_{s=1}^t(1-\rho_s)$で、
+\[
+\sum_{s\in V^*}p(s)=1\iff\text{ある}t\text{で}\rho_t=1,\ \text{または}\ \sum_{t}\rho_t=\infty.\qquad\Shoumei
+\]
+\end{teiri}
+
+\begin{proof}
+\cref{thm:01-floor}の証明の等式で、(H1) より$1-p(\eos\mid h)=1-\rho_{t+1}$は$h$によらないので$R_{t+1}=(1-\rho_{t+1})R_t$。よって積の式。\cref{prop:01-mass}より、和が$1$は$\prod(1-\rho_s)\to0$と同じ。ある$\rho_t=1$なら以後の積は$0$。すべて$\rho_t<1$とする。$\sum\rho_t=\infty$なら(K5) の$1-x\le e^{-x}$より$R_t\le\exp(-\sum_{s\le t}\rho_s)\to0$。$\sum\rho_t<\infty$なら、$\sum_{t>m}\rho_t\le1/2$となる$m$がある。$a_1,\dots,a_k\in[0,1]$で$\prod(1-a_i)\ge1-\sum a_i$（帰納法：$(1-S)(1-a)=1-S-a+Sa\ge1-S-a$、$1-a\ge0$を使う）なので、$t>m$で$\prod_{s=m+1}^t(1-\rho_s)\ge1/2$。これに正の数$\prod_{s\le m}(1-\rho_s)$を掛けても正のままで、極限は正である。
+\end{proof}
+
+\noindent 終端の確率が過去の語にもよる場合（\cref{thm:01-indep}の (H1) がない場合）、各長さでの下限$\rho_t=\inf_{h\in V^{t-1}}p(\eos\mid h)$の和が$\infty$であることは、和が$1$になる十分条件である（\cref{enshu:01-B1}(3)）が、必要ではない。たとえば最初の語は$b$、$a$の次は必ず$b$、$b$の次は$a$か$\eos$を各$1/2$とする。$2$語ごとに確率$1/2$で終わるので和は$1$だが、$a$で終わる履歴では$\eos$の確率が$0$で、各長さの下限は$0$になる（下限は$V^{t-1}$の全部の列についてとる）。
+
+\begin{hanrei}[下限を外す]\label{cex:01-half}
+$\rho_t=1/(t+1)^2$とする。表の各行は確率分布で、終端の確率もつねに正である。外れているのは\cref{thm:01-floor}の (H1) の下限だけ（$\rho_t\to0$）である。
+\[
+R_n=\prod_{t=1}^n\frac{t(t+2)}{(t+1)^2}=\Bigl(\prod_{t=1}^n\frac{t}{t+1}\Bigr)\Bigl(\prod_{t=1}^n\frac{t+2}{t+1}\Bigr)=\frac1{n+1}\cdot\frac{n+2}{2}=\frac{n+2}{2(n+1)}\to\frac12 .
+\]
+したがって\textbf{どの行も和が$1$なのに、有限の長さの文の確率の和は$\frac12$}である。softmax でも起こる。$V=\{\text{雨}\}$で、雨のロジットを$0$、$\eos$のロジットを$z_t=\log\{\rho_t/(1-\rho_t)\}=-\log\{t(t+2)\}$とすると$p(\eos\mid h)=\rho_t>0$である。ロジットが$-\infty$へ向かう、つまり有界でないことが原因である。
+\end{hanrei}
+
+これに対し$\rho_t=1/(t+1)$なら$R_t=1/(t+1)\to0$で、下限はないのに和は$1$である（\cref{fig:01-rt}）。下限は十分条件であって、必要条件ではない。
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[font=\scriptsize]
+\begin{axis}[width=120mm,height=42mm,xmin=0,xmax=30,ymin=0,ymax=1.05,xlabel={長さ$t$},ylabel={$R_t$},
+  legend style={draw=none,at={(1.02,0.5)},anchor=west,font=\scriptsize},domain=0:30,samples=31]
+\addplot[bkred,thick,mark=*,mark size=0.7pt] {(x+2)/(2*(x+1))};
+\addlegendentry{$\rho_t=1/(t+1)^2$}
+\addplot[bkblue,thick,mark=square*,mark size=0.7pt] {1/(x+1)};
+\addlegendentry{$\rho_t=1/(t+1)$}
+\addplot[bkgreen,thick,mark=triangle*,mark size=0.9pt] {0.8^x};
+\addlegendentry{$\rho_t=0.2$}
+\addplot[bkgray,dashed,domain=0:30,samples=2] {0.5};
+\end{axis}
+\end{tikzpicture}
+\caption{長さ$t$まで終わらない確率$R_t$。破線は$1/2$。$\rho_t=1/(t+1)^2$だけが$0$に近づかない。}\label{fig:01-rt}
+\end{figure}
+
+\section{交差エントロピーとカルバック・ライブラー情報量}\label{sec:01-ce}
+
+モデルがよいかは、データを生む分布$q$との近さで測りたい。次の$2$つの量を使う。
+
+\begin{teigi}[エントロピーと交差エントロピー]\label{def:01-ce}
+$A$を可算集合、$q$を$A$の上の確率分布、$r\ge0$を$\sum_{x}r(x)\le1$の関数とする（$\sum<1$を許すのは\cref{cex:01-half}のようなモデルのため）。$0\log0=0$として
+\[
+H(q)=-\sum_xq(x)\log q(x),\quad H(q,r)=-\sum_xq(x)\log r(x),\quad
+\KL(q\Vert r)=\sum_{x:q(x)>0}q(x)\log\frac{q(x)}{r(x)}.
+\]
+$q(x)>0$かつ$r(x)=0$の点があれば$H(q,r)=\KL(q\Vert r)=\infty$とする。
+\end{teigi}
+
+$H(q)$と$H(q,r)$の項は非負なので、値は$[0,\infty]$に定まる。$\KL$は正負の項を含むが、(K4) を$\mu=$数え上げ測度、密度$p=q$、$q=r$として使うと、$q$の分布で平均した$\log(r/q)$が$[-\infty,0]$に定まる。よって$\KL(q\Vert r)\in[0,\infty]$で、$0$になるのは$r=q$（数え上げ測度なので全点で）のときに限る。
+
+\begin{teiri}[交差エントロピーの分解]\label{thm:01-decomp}
+次を仮定する。(H1) $q$は可算集合$A$の上の確率分布。(H2) $r\ge0$、$\sum r\le1$。このとき$[0,\infty]$の値として
+\begin{equation}\label{eq:01-decomp}
+H(q,r)=H(q)+\KL(q\Vert r).
+\end{equation}
+さらに (H3) $H(q)<\infty$なら、$H(q,r)\ge H(q)$（等号は$r=q$のときに限る）で、どんな$r$の集まりでも、$H(q,r)$の最小点と$\KL(q\Vert r)$の最小点は一致する。\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+$q>0$の点に$r=0$があれば両辺が$\infty$である。そうでないとき、$q(x)>0$の点で
+\[
+-q\log r=-q\log q+q\log(q/r).
+\]
+右辺の第1項は非負である。第2項が負になるのは$r>q$の点で、その大きさは$q\log(r/q)\le q(r/q-1)\le r$なので、負の部分の和は (H2) より$1$以下である。負の部分が総和可能な級数は、項ごとに足し分けられるので\cref{eq:01-decomp}。(H3) のとき$\KL=H(q,r)-H(q)$と引き算でき、$H(q)$は$r$によらないので残りの主張が従う（等号条件は$\KL$の性質）。
+\end{proof}
+
+(H2) を外して$r(x)=1$（全点）とすると、$H(q,r)=0$となり、$H(q)>0$なら$H(q,r)\ge H(q)$が壊れる。
+
+\begin{hanrei}[(H3) を外す]\label{cex:01-infent}
+$A=\{2,3,\dots\}$、$q(n)=c/\{n(\log n)^2\}$（$c$は正規化定数）とする。$\sum q<\infty$だが、大きい$n$で$q(n)(-\log q(n))\ge c/(n\log n)$なので$H(q)=\infty$。このとき\cref{eq:01-decomp}は成り立つ（両辺$\infty$）が、後半の主張は壊れる。$r_1=q$と$r_2=(q+\delta_2)/2$（$\delta_2$は点$2$の$1$点分布）はどちらも$H(q,r)=\infty$だが、$\KL(q\Vert r_1)=0$、$r_2\ge q/2$と$r_2\ne q$より$0<\KL(q\Vert r_2)\le\log2$。交差エントロピーの値では、よいほうを選べない。
+\end{hanrei}
+
+系列では、$\KL$も連鎖律をもつ。
+
+\begin{teiri}[KL の連鎖律]\label{thm:01-klchain}
+(H1) $A$は有限集合、$T$は固定、$q,r$は$A^T$の上の確率分布で、$q_t(\cdot\mid x_{<t})$、$r_t(\cdot\mid x_{<t})$はその条件付き分布（確率$0$の履歴では任意）。このとき
+\[
+\KL(q\Vert r)=\sum_{t=1}^T\E_q\bigl[\KL\bigl(q_t(\cdot\mid X_{<t})\,\Vert\,r_t(\cdot\mid X_{<t})\bigr)\bigr].\qquad\Shoumei
+\]
+\end{teiri}
+
+\begin{proof}
+\cref{prop:01-chain}より$q(x)=\prod q_t$、$r(x)=\prod r_t$。まず、$q(x)>0$の点ではいつも$r(x)>0$であるとする。このとき$q$の台の上で$\log\{q(x)/r(x)\}=\sum_t\log\{q_t(x_t\mid x_{<t})/r_t(x_t\mid x_{<t})\}$。$q$で平均し、第$t$項は$x_{<t}$でまとめると$\sum_{x_{<t}}q(x_{<t})\sum_aq_t(a\mid x_{<t})\log\{q_t/r_t\}$、すなわち右辺の第$t$項になる（有限和）。次に、$q(x)>0$で$r(x)=0$の点があれば左辺は$\infty$。$\prod r_t=0$より、ある$t$で$q_t(x_t\mid x_{<t})>0$、$r_t(x_t\mid x_{<t})=0$で、$q(x_{<t})>0$だから右辺の第$t$項が$\infty$。ほかの項は非負なので右辺も$\infty$。
+\end{proof}
+
+右辺の期待値は、$r$ではなく$q$の下での履歴についてとる。長さに上限がある文は、$\eos$で埋めれば固定長になる。
+
+\begin{rei}\label{ex:01-klchain}
+$A=\{a,b\}$、$T=2$、$q(aa)=q(bb)=0.4$、$q(ab)=q(ba)=0.1$。$X_1$の分布は一様、$q_2(a\mid a)=0.8$、$q_2(a\mid b)=0.2$。$r$を一様な$4$点の分布とすると、第$1$項は$0$、第$2$項は$\KL(q_2(\cdot\mid a)\Vert\text{一様})=0.8\log1.6+0.2\log0.4$（$b$でも同じ）で、全体の$\KL$はこれに等しい。$\KL$が「前の語から次の語が分かる度合い」を拾っている。
+\end{rei}
+
+\section{次の語を当てる学習は最尤推定である}\label{sec:01-mle}
+
+\subsection{確率モデルから尤度まで}\label{sec:01-lik}
+
+文書$S_1,\dots,S_N$を独立に同じ分布$p_\theta$に従う$V^*$値の確率変数とする。母数$\theta\in\Theta$は、確率の和が$1$になる表を指定するものに限る（\cref{prop:01-mass}）。$1$文書の確率関数は、$s=x_{1:n-1}$、$x_n=\eos$として
+\[
+p_\theta(s)=\prod_{t=1}^np_\theta(x_t\mid x_{<t})\qquad(s\in V^*).
+\]
+観測した$s_1,\dots,s_N$の尤度は$L(\theta)=\prod_{i}p_\theta(s_i)$、対数尤度は
+\[
+\ell(\theta)=\sum_{i=1}^N\sum_{t=1}^{n_i}\log p_\theta(x_{i,t}\mid x_{i,<t}).
+\]
+機械学習で「次の語の交差エントロピー」と呼ぶ損失は、各位置で正解の記号の対数確率の符号を変えたもの$-\log p_\theta(x_{i,t}\mid x_{i,<t})$で、位置ごとの予測の損失（ML1 の対数損失）である。
+
+\begin{teiri}[次トークンの損失の最小化と最尤推定]\label{thm:01-nll}
+(H1) 上の独立同分布のモデル。(H2) 各文書は$\eos$まで観測されている。このとき次の量の最小点の集合は、$\ell$の最大点の集合と同じである（空のこともある）。
+\begin{enumerate}[label=(\alph*),nosep,leftmargin=*]
+\item 次トークンの損失の和$-\ell(\theta)$、およびそのトークン平均$-\ell(\theta)/N_{\mathrm{tok}}$。
+\item 文書の経験分布$\hat q=\frac1N\sum_i\delta_{s_i}$との交差エントロピー$H(\hat q,p_\theta)$と、$\KL(\hat q\Vert p_\theta)$。\ \Shoumei
+\end{enumerate}
+\end{teiri}
+
+\begin{proof}
+(a) は$N_{\mathrm{tok}}=\sum_in_i$が$\theta$によらない正の定数だから。(b) は$H(\hat q,p_\theta)=-\frac1N\sum_i\log p_\theta(s_i)=-\ell(\theta)/N$で、$\hat q$の台は有限だから$H(\hat q)<\infty$、\cref{thm:01-decomp}により$\KL$の最小点と一致する。(H2) がないと$\eos$の因子を掛けてよいか分からず、尤度の式が変わる（\cref{enshu:01-C1}）。
+\end{proof}
+
+\textbf{平均のとり方で目的関数が変わる。}「文書ごとの損失の平均を、さらに文書で平均する」量$\frac1N\sum_i\frac1{n_i}\sum_t\{-\log p_\theta\}$は、文書の長さ$n_i$がそろっていないと、一般に$-\ell/N_{\mathrm{tok}}$と別の関数で、最小点も違う。これを見るには次の補題が要る。
+
+\begin{hodai}[重み付きの対数の最大化]\label{lem:01-weighted}
+(H1) $A$は有限集合、$c_a\ge0$、$C=\sum_ac_a>0$。確率ベクトル$p$の上で$f(p)=\sum_ac_a\log p_a$（$c_a=0$の項は$0$、$c_a>0$で$p_a=0$なら$-\infty$）は、$p_a=c_a/C$でただ$1$つの最大をとる。\ \Shoumei
+\end{hodai}
+
+\begin{proof}
+$\hat c_a=c_a/C$とすると、\cref{thm:01-decomp}（$H(\hat c)<\infty$）より$f(p)=-C\,H(\hat c,p)=-C\{H(\hat c)+\KL(\hat c\Vert p)\}\le-CH(\hat c)$で、等号は$p=\hat c$に限る。端の$p_a=0$の場合も含めた最大である。
+\end{proof}
+
+\begin{rei}[トークン平均と文書平均]\label{ex:01-docavg}
+$V=\{a\}$、毎回確率$\vartheta$で$\eos$、$1-\vartheta$で$a$を出すモデル（長さは幾何分布）。文書が空の文（$n_1=1$）と$a$が$9$個の文（$n_2=10$）のとき、トークンは$\eos$が$2$個、$a$が$9$個で、\cref{lem:01-weighted}より最尤推定は$\hat\vartheta=2/11$。文書平均では、文書$1$の$\eos$の重みが$1$、文書$2$の各トークンの重みが$1/10$なので、$\eos$に$1.1$、$a$に$0.9$となり、最小点は$\vartheta=11/20$。\textbf{最尤推定と一致するのはトークン平均}である。
+\end{rei}
+
+\subsection{表の形のモデル}\label{sec:01-ngram}
+
+直前の$m$個の記号だけで次の記号が決まるとするモデルを\emphx{次数$m$のマルコフ連鎖}の表（$n$グラムで$n=m+1$）という。文頭を、$V$にも$\Vb$にも入らない記号$\bos$を$m$個並べて埋め、文脈$c$を直前の$m$個とする。
+
+\begin{teiri}[表の形のモデルの最尤推定量]\label{thm:01-ngram}
+(H1) 行$\theta_c=(\theta_{c,a})_{a\in\Vb}$は$c$ごとに自由な確率ベクトル（行の間の制約がない）で、$p_\theta(a\mid x_{<t})=\theta_{c,a}$。(H2) $N\ge1$個の文書が$\eos$まで観測されている。このとき次が成り立つ。
+\begin{enumerate}[label=(\alph*),nosep,leftmargin=*]
+\item 尤度は$\prod_c\prod_a\theta_{c,a}^{N(c,a)}$。
+\item $N(c)>0$の行は$\hat\theta_{c,a}=N(c,a)/N(c)$がただ$1$つの最大点である。$N(c)=0$の行は尤度に現れず、決まらない。
+\item 現れなかった行を任意に埋めた$\hat\theta$の表は、確率の和が$1$になる。
+\item $N(c)>0$、$N(c,a)=0$の組$(c,a)$を含む文の確率は$0$である。\ \Shoumei
+\end{enumerate}
+\end{teiri}
+
+\begin{proof}
+(a) 尤度の各因子$\theta_{c,a}$を$(c,a)$でまとめる。(b) (H1) より行ごとに別々に最大化でき、\cref{lem:01-weighted}を$c_a=N(c,a)$に使う。(c) $L=\max_in_i$とする。文頭の文脈は$N(c)>0$である。$N(c)>0$の文脈$c$で$\hat\theta_{c,a}>0$なら$N(c,a)>0$で、$a\ne\eos$ならその出現の次のトークンが、$c$から$a$を進めた文脈$c'$で出ているので$N(c')>0$。つまり$\hat\theta$の下で到達する文脈はすべて観測されたものである。各文脈$c$の出現を$1$つ選ぶと、(H2) よりその文書は$L$歩以内に$\eos$に至り、途中の各確率は正である。観測された文脈は有限個だから、そのどこからでも$L$歩以内に終わる確率は、ある$\delta>0$以上である。よって$R_{kL}\le(1-\delta)^k\to0$で、\cref{prop:01-mass}より和は$1$。(d) 積の因子に$\hat\theta_{c,a}=0$が入る。
+\end{proof}
+
+\begin{rei}\label{ex:01-corpus}
+文書「雨 傘」「傘」「雨 雨 傘」に次数$1$の表を当てはめる。文頭の次は雨$2$回・傘$1$回、雨の次は傘$2$回・雨$1$回、傘の次は$\eos$が$3$回である。最尤推定は、文頭$(2/3,1/3,0)$、雨$(1/3,2/3,0)$、傘$(0,0,1)$（順に雨、傘、$\eos$）。訓練の尤度は$(2/3)^2(1/3)\times(1/3)(2/3)^2=(4/27)^2$で、トークン数は$3+2+4=9$。一方、文「傘 雨」は傘の次が雨で$N=0$なので確率$0$になる。
+\end{rei}
+
+\cref{thm:01-ngram}の(H1) を外して、雨の行と傘の行が同じという制約を置くと、(b) の式は使えず、両方の行の回数を足した相対度数が最大点になる。表が大きくなるとほとんどの行が$N(c)$が小さく、(d) の$0$が起こる。
+
+\subsection{加算平滑化}\label{sec:01-smooth}
+
+回数に小さな数$\alpha$を足して$0$を避ける方法は、ベイズ推定として読める。
+
+\begin{teiri}[加算平滑化と事後平均]\label{thm:01-smooth}
+(H1) 行$\theta_c$が、事前に$c$ごとに独立なディリクレ分布$\mathrm{Dir}(\alpha,\dots,\alpha)$（$\alpha>0$）に従う。(H2) データの尤度は\cref{thm:01-ngram}(a) の形。このとき事後分布でも行は独立で、行$c$は$\mathrm{Dir}(\alpha+N(c,\cdot))$、事後平均は
+\[
+\E[\theta_{c,a}\mid\text{データ}]=\frac{N(c,a)+\alpha}{N(c)+K\alpha},
+\]
+これは文脈$c$の次の記号の事後予測確率でもある。\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+事後密度は事前と尤度の積に比例し、(H1)(H2) より$\prod_c\prod_a\theta_{c,a}^{N(c,a)+\alpha-1}$。行ごとの積に分かれるので独立で、各行はディリクレ分布。$\beta_a=\alpha+N(c,a)$、$e_a$を第$a$単位ベクトルとすると、(K5) より$\E[\theta_a]=B(\beta+e_a)/B(\beta)=\beta_a/\sum\beta$（$\Gamma(x+1)=x\Gamma(x)$を使う）。予測確率は$\E[\theta_{c,a}\mid\text{データ}]$そのもの。
+\end{proof}
+
+事後平均はすべて正で、有限個の文脈しかないので\cref{thm:01-floor}により確率の和は$1$になる。\cref{ex:01-corpus}で$\alpha=1$、$K=3$なら、傘の行は$(1/6,1/6,4/6)$で「傘 雨」は正の確率をもつ。
+
+\begin{warnbox}[事後平均と MAP を取り違えない]
+この$(N(c,a)+\alpha)/(N(c)+K\alpha)$は事後\textbf{平均}である。事後密度の最大点（MAP）は、$\alpha\ge1$で分母が正のとき$(N(c,a)+\alpha-1)/\{N(c)+K(\alpha-1)\}$で、$\alpha=1$（一様な事前分布）なら最尤推定量と同じで$0$が残る。
+\end{warnbox}
+
+\section{perplexity}\label{sec:01-ppl}
+
+評価用のデータの$M$個のトークン（$\eos$も数える）に、モデルが順に確率$p_1,\dots,p_M$（$p_j=p(x_j\mid\text{その直前まで})$）を与えるとする。
+
+\begin{teigi}[perplexity]\label{def:01-ppl}
+\[
+\PPL=\exp\Bigl(-\frac1M\sum_{j=1}^M\log p_j\Bigr)\qquad(p_j=0\text{があれば}\infty).
+\]
+\end{teigi}
+
+「次の記号を、何個の等しい候補の中から当てているのと同じか」を表す数である。
+
+\begin{meidai}[perplexity の性質]\label{prop:01-ppl}
+(H1) $p_j\in[0,1]$、$M\ge1$。このとき次が成り立つ。
+(a) $\PPL=\bigl(\prod_j1/p_j\bigr)^{1/M}$、すなわち確率の逆数の幾何平均（$p_j>0$のとき）。
+(b) 底$b>1$を使い$b^{-\frac1M\sum\log_bp_j}$としても同じ値。
+(c) $\PPL\ge1$で、$1$になるのはすべての$p_j=1$のときに限る。$\PPL=\infty$はある$p_j=0$のとき。
+(d) どの$p_j$も$1/K$（$\Vb$の$K$個の一様分布）なら$\PPL=K$。\ \Shoumei
+\end{meidai}
+
+\begin{proof}
+(a) 指数と対数の関係。(b) $b^{\log_bx}=x$を(a) の形に使う。(c) $-\log p_j\ge0$で$0$は$p_j=1$に限る。(d) (a) に代入する。
+\end{proof}
+
+逆数の\textbf{算術}平均ではない。$p=(1,0.01)$なら逆数の算術平均は$50.5$だが、$\PPL=\sqrt{1\times100}=10$である。同じ理由で、いくつかの文書の PPL を平均しても全体の PPL にはならない（トークン数で重みを付けた幾何平均になる）。\cref{ex:01-corpus}の訓練の値は$(27/4)^{2/9}$で、付表より$\log_{10}3=0.4771$、$\log_{10}2=0.3010$を使うと$\log_{10}(27/4)=0.8293$、$\frac29$倍は$0.1843$、常用対数表から$\PPL\approx1.53$である。
+
+\subsection{評価データを増やしたときの行き先}\label{sec:01-lim}
+
+\begin{teiri}[独立な文書での perplexity の極限]\label{thm:01-heldout}
+(H1) 評価用の文書$S_1,S_2,\dots$は独立に$q$に従う$V^*$値の確率変数。(H2) $\E_q[n]<\infty$（$n=\abs S+1$）。(H3) モデル$p$は評価データと無関係に固定され、$H(q,p)<\infty$。このとき$N\to\infty$で
+\[
+\PPL_N\to\exp\Bigl(\frac{H(q,p)}{\E_q[n]}\Bigr)\quad\text{a.s.}
+\]
+また (H1) のもとで$q(s)>0$、$p(s)=0$の文があれば、a.s.に十分大きい$N$で$\PPL_N=\infty$。\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+$Y_i=-\log p(S_i)\ge0$は (H1) で独立同分布、(H3) より$\E Y_i=H(q,p)<\infty$。$n_i$も同様に$\E n_i<\infty$（(H2)）。(K3) より$\frac1N\sum Y_i\to H(q,p)$、$\frac1N\sum n_i\to\E_q[n]\ge1$（a.s.）。$\log\PPL_N=\sum Y_i/\sum n_i$は比の極限になる。後半は、$s$が$N$個の中に一度も現れない確率$(1-q(s))^N\to0$なので、確率$1$でいつかは現れ、以後$\PPL_N=\infty$。
+\end{proof}
+
+訓練に使ったデータの$p$は (H3) をみたさないので、この定理の対象ではない。極端には、評価する$1$文書に確率$1$を与えるモデルをその文書を見て作れば$\PPL=1$になる。(H2) を外した場合は、この証明が使えない（必要かどうかは確かめていない）。$p=q$のときの極限$\exp\{H(q)/\E n\}$を、\textbf{1トークンあたりのエントロピー}の指数という。この$H(q)$は (H2) から自動的に有限である。実際$r(s)=K^{-(\abs s+1)}$は$\sum_{s\in V^*}r(s)=\sum_{k\ge0}\abs V^k/K^{k+1}=1$の確率分布で、\cref{thm:01-decomp}より$H(q)\le H(q,r)=\E_q[n]\log K$。
+
+\begin{rei}[マルコフ連鎖の厳密な値]\label{ex:01-entropy}
+文書が次数$m$の表$P(\cdot\mid c)$から生まれ、確率の和が$1$で$\E n<\infty$とする。$\nu_c$を「文脈$c$に居る回数の期待値」とすると、$-\log q(S)=\sum_{t=1}^{n}\{-\log P(X_t\mid c_t)\}$の期待値は、非負の項の順序を交換して$\sum_c\nu_c\,h_c$（$h_c=H(P(\cdot\mid c))$）、また$\E n=\sum_c\nu_c$。よって$1$トークンあたりのエントロピーは$\sum\nu_ch_c/\sum\nu_c$である。$\nu$は、文頭の文脈で$1$、それ以降は「$c$へ入る回数」の連立$1$次方程式$\nu_{c'}=\ind\{c'=\text{文頭}\}+\sum\nu_c\,P(a\mid c)$（$c$に$a$を足して$c'$になる組の和、$a\ne\eos$）の解である。
+\end{rei}
+
+長い$1$本の系列の場合には、次の定理がある。
+
+\begin{teiri}[Shannon–McMillan–Breiman の定理]\label{thm:01-smb}
+(H1) 有限アルファベットの確率過程$(X_t)$。(H2) 定常。(H3) エルゴード的。このときエントロピー率$h=\lim_TH(X_{1:T})/T$が存在し、$-\frac1T\log q(X_{1:T})\to h$（a.s.）。\ \Inyou\ \cite{covert2006,breiman1957}
+\end{teiri}
+
+\begin{hanrei}[(H3) を外す]\label{cex:01-smb}
+最初に$1$回だけ硬貨を投げて表の確率$\vartheta$を$1/2$か$0.9$に決め、以後は独立に表裏を出す。定常だがエルゴード的でない。$q=\frac12q_1+\frac12q_2$（$q_J$は$\vartheta$を固定した列の確率）で、$q\ge\frac12q_J$。他方の成分$q_K$について$\E_J[q_K/q_J]\le1$なので$\Prob_J(q_K/q_J>T^2)\le T^{-2}$となり、ボレル・カンテリの補題（PR2 補題2.14）より、十分大きい$T$で$q\le T^2q_J$。よって$-\frac1T\log q(X_{1:T})$は、選ばれた$J$のエントロピーに概収束し、値が偶然で変わる（$\vartheta=1/2$と$0.9$でエントロピーは違う）。
+\end{hanrei}
+
+独立同分布の場合は、$-\log q(X_{1:T})=\sum_t\{-\log q(X_t)\}$に (K3) を使えば、$h=H(q)$として証明できる。この定理は真の確率$q$についての主張で、モデル$p\ne q$の perplexity の行き先は与えない。エントロピーはシャノンが情報の量として導入した\cite{shannon1948}。
+
+\section{トークン化が違うモデルの比較}\label{sec:01-tok}
+
+文章をどんな単位（\emphx{トークン}）に切るかはモデルごとに違う。同じ文字列を、あるモデルは$1$文字ずつ、別のモデルは$2$文字ずつ扱うことがある。
+
+\begin{meidai}[文字あたりへの換算]\label{prop:01-char}
+(H1) $C$文字の文字列$w$に、モデルが確率$P>0$を与え、$w$を$T$個のトークンに切る。$\PPL_{\mathrm{tok}}=P^{-1/T}$、$\PPL_{\mathrm{char}}=P^{-1/C}$と定めると
+\[
+\log\PPL_{\mathrm{char}}=\frac TC\log\PPL_{\mathrm{tok}}.\qquad\Shoumei
+\]
+\end{meidai}
+
+\begin{proof}
+両辺とも$-\frac1C\log P$に等しい。
+\end{proof}
+
+\begin{rei}\label{ex:01-tok}
+$C=8$の$a,b$の文字列を考える。モデル$1$は$a,b$を各$1/2$で$1$文字ずつ、モデル$2$は$aa,ab,ba,bb$を各$1/4$で$2$文字ずつ出す（終端記号は省いて、長さ$8$の部分の確率だけを比べる）。どちらも全部の長さ$8$の文字列に$2^{-8}$を与える、同じ分布である。しかしトークン数は$8$と$4$で、$\PPL_{\mathrm{tok}}$は$2$と$4$、$\PPL_{\mathrm{char}}$はどちらも$2$である。
+\end{rei}
+
+バイトあたりも、$C$をバイト数にすれば同じである。ただし換算してよいのは、同じ文章、同じ数え方（終端記号など）で測った確率どうしに限る。
+
+\textbf{1つの文字列に複数のトークン列がある場合。}文字列を復元する写像を$d$、トークン列の確率を$P_{\mathrm{tok}}$（和は$1$以下）とする。文字列の確率は$P(w)=\sum_{z:d(z)=w}P_{\mathrm{tok}}(z)$である。計算では、決まった$1$つの分割$z^*(w)$の確率だけを使うことがある。
+
+\begin{meidai}[標準の分割は下界]\label{prop:01-multi}
+(H1) $z^*(w)$が$d(z)=w$をみたす。このとき$P_{\mathrm{tok}}(z^*(w))\le P(w)$で、等号はほかの分割の確率がすべて$0$のときに限る。したがって$z^*$から計算した文字あたりの perplexity は、文字列の確率で測った値\textbf{以上}である。\ \Shoumei
+\end{meidai}
+
+\begin{proof}
+非負の項の和$P(w)$は、そのうち$1$つの項以上である。$-\log$は減少関数なので、perplexity は逆向きの大小になる。
+\end{proof}
+
+たとえば、各回$a,b$を確率$0.3$、$ab$を$0.2$、$\eos$を$0.2$で出すモデルでは、文字列$ab$の確率は$0.2\cdot0.2+0.3\cdot0.3\cdot0.2=0.058$で、トークン$ab$だけの分割は$0.04$である。詳しくはこの冊の第2章（予定）で扱う。
+
+\textbf{数え方の違い。}値は次の点でも変わる。第1に、終端記号を数えるかどうか。本文の確率が$1/2$（$1$トークン）、その後の$\eos$が$1/8$なら、$\eos$を数えると$\PPL=(1/16)^{-1/2}=4$、数えないと$2$。第2に、長い文章を窓に区切って評価する場合。始めは$a$か$b$を各$1/2$、以後は$a,b$を確率$1$で交互に出すモデルと、$8$文字の$abab\cdots$を考える。通しでは$\PPL=2^{1/8}$、$2$文字の窓$4$つに区切って各窓の先頭を文頭から始めると$\PPL=2^{4/8}=\sqrt2$になる。
+
+\section{perplexity が言わないこと}\label{sec:01-limits}
+
+perplexity は、評価に使う分布に対する予測のよさである。\textbf{小さいことは、出力する文が正しいことも、役に立つことも意味しない}。誤った文を多く含むデータで測れば、その文に高い確率を与えるモデルが、正しい文に高い確率を与えるモデルより小さい値になりうる。また、評価の文章の分布$q'$が訓練の分布$q$と違えば、\cref{thm:01-decomp}より$H(q',p)=H(q')+\KL(q'\Vert p)$で、$q$によく合う$p$でも$\KL(q'\Vert p)$は大きくなりうる（$1$記号で$q=(0.9,0.1)$、$q'=(0.1,0.9)$、$p=q$なら$\KL(q'\Vert p)=0.9\log9+0.1\log(1/9)=0.8\log9$）。
+
+最尤推定が$q$そのものに近づくと言えるのは、モデルが$q$を含むときの話である。含まないときの行き先は、表の形のモデルなら完全に書ける。
+
+\begin{teiri}[表の形の最尤推定量の行き先]\label{thm:01-limit}
+(H1) 文書は独立に$q$に従い$\eos$まで観測される。(H2) $\E_q[n]<\infty$。(H3) 次数$m$の表の形のモデル（\cref{thm:01-ngram}の (H1)）。$N_i(c,a)$を第$i$文書の回数とし、$\E[N_1(c)]>0$の文脈$c$で
+\[
+\hat\theta_{c,a}\to\theta^*_{c,a}=\frac{\E N_1(c,a)}{\E N_1(c)}\quad\text{a.s.}
+\]
+また$\theta^*$は$H(q,p_\theta)$を（したがって$\KL(q\Vert p_\theta)$を）モデルの中で最小にする。\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+$N_i(c,a)\le n_i$は$i$について独立同分布で、(H2) より可積分。(K3) より$\frac1N\sum_iN_i(c,a)\to\E N_1(c,a)$、$c$についても同じ。比の極限（分母は$N$が大きいと正）が$\theta^*$。最小性は、$-\log p_\theta(S)=\sum_{c,a}N_1(c,a)(-\log\theta_{c,a})$の期待値を非負の項ごとにとって$H(q,p_\theta)=\sum_c\sum_a\E N_1(c,a)(-\log\theta_{c,a})$とし、行ごとに\cref{lem:01-weighted}を使う。$H(q)<\infty$は (H2) から出るので\cref{thm:01-decomp}より$\KL$の最小点と一致する。
+\end{proof}
+
+$\E N_1(c)=0$の文脈は$q$のもとで現れないので、行は決まらない。$\theta^*$は$q$の$\KL$の意味の最も近いモデル（射影）である。一般の母数モデルでの対応する結果は ST1-II 系9.28で、最小点の存在と一意性を仮定する。$H(q,p_{\theta^*})>H(q)$となる場合、データを増やしても perplexity は$\exp\{H(q)/\E n\}$に届かない。
+
+\begin{warnbox}[\textbf{誤り}：「次の語を当てる学習では、文全体のことは学べない」]
+\textbf{正しくは}：次の語の分布の積は、文全体の分布そのものである（\cref{thm:01-table}、\cref{eq:01-sent}）。次トークンの損失の最小化は、文の分布の最尤推定と同じである（\cref{thm:01-nll}）。学べる範囲を決めるのは、目的関数の形ではなく、モデルが表せる範囲（文脈の長さなど）、データの量、最適化である。文の長さや文末を学ぶには、終端記号も損失に含める必要がある。
+\end{warnbox}
+
+\section{数値実験}\label{sec:01-exp}
+
+語$3$個と$\eos$の、次数$2$のマルコフ連鎖から文書を作る（表は固定の種で生成し、終端の確率は$0.1$以上$0.25$以下）。次数$0,1,2$の表を最尤推定で当てはめる。$1$回の実験は訓練$2$万文書と独立な検証$2$万文書で、独立な$3$反復を行う。比較の基準は\cref{ex:01-entropy}の式で厳密に解いた値で、$\E n=5.49$、次数$0,1$のモデルの中の最良値と真の値を$1$トークンあたりの平均負対数尤度で$1.3557$、$1.2549$、$1.0631$（perplexity $3.879$、$3.508$、$2.895$）とした。合格の基準は実行前に \texttt{verify/sim\_ch01.py} に書いた（検証値と基準の差が、多重比較を補正した$z$倍の標準誤差以内、次数を上げた差が$5$標準誤差超、など）。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\footnotesize
+\captionof{table}{$1$トークンあたりの平均負対数尤度と標準誤差（反復$0$。乱数の種と版は \texttt{verify/sim\_ch01.py}）}\label{tab:01-exp}
+\begin{tabular}{cccccc}
+\toprule
+次数 & 訓練 & 検証 & 検証の標準誤差 & 基準 & 検証の perplexity \\
+\midrule
+0 & 1.3554 & 1.3557 & 0.0007 & 1.3557 & 3.879 \\
+1 & 1.2556 & 1.2547 & 0.0014 & 1.2549 & 3.507 \\
+2 & 1.0626 & 1.0616 & 0.0019 & 1.0631 & 2.891 \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+$3$反復すべてで、検証の値は基準から$1.9$標準誤差以内、次数を$1$つ上げる差は同じ検証データで約$0.10$と約$0.19$（どちらも標準誤差の$80$倍以上）だった（\cref{fig:01-ppl}）。訓練の値は次数とともに下がる（入れ子のモデルの最尤推定の性質）が、検証と訓練の差は標本誤差の大きさで、この設定では過学習は見えない。
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=100mm]{第1版/figs/ch01_ppl.pdf}
+\caption{表の次数と perplexity（$3$反復の平均）。点線は真の分布の値$2.895$。}\label{fig:01-ppl}
+\end{figure}
+
+終端の確率が$1/(t+1)^2$の機械を$10$万回走らせると、長さ$N=1,10,100,1000$までに終わった割合は、$3$反復とも$N/\{2(N+1)\}$と$1$標準誤差程度で一致し、$N=1000$では約$0.499$だった。反対に、理論の仮定から外れる失敗の例として、訓練を$10$文書にして次数$2$を当てはめると、$3$反復とも検証の約$11$万トークンのうち$1.8$万から$2.1$万個の確率が$0$になり、perplexity は無限大だった。これらは設定を固定した実験で、定理の根拠ではない。
+
+\begin{summarybox}
+\begin{itemize}[leftmargin=*,nosep]
+\item 次の語の表は、$\Vb^{\N}$の上の分布をただ$1$つ定める（\cref{thm:01-table}）。文の確率は$\eos$までの積（\cref{eq:01-sent}）。
+\item 文の確率の和は$1-\lim R_t$。終端の確率に下限があれば$1$（\cref{thm:01-floor}）。下限がなければ$1$未満になりうる（\cref{cex:01-half}）。
+\item $H(q,r)=H(q)+\KL(q\Vert r)$。最小化の一致には$H(q)<\infty$が要る（\cref{thm:01-decomp}）。
+\item 次トークンの損失の最小化は最尤推定で、トークン平均が対応し、文書平均は一般に対応しない（\cref{thm:01-nll,ex:01-docavg}）。表の形のモデルは相対度数（\cref{thm:01-ngram}）、加算平滑化は事後平均（\cref{thm:01-smooth}）。
+\item perplexity は確率の逆数の幾何平均。比べてよいのは、同じ文章、同じ数え方、同じ単位で測ったときだけで、その数が小さくても正しさや有用さは保証されない。
+\end{itemize}
+\textbf{最初の問いの答え}：表が決める文の確率の和が$1$なら、機械は文全体の分布を持つ。$1$つの数で比べられるのは、何をどう数えたかをそろえた場合の予測のよさだけである。
+\end{summarybox}
+
+\noindent{\footnotesize\textbf{訳語}\quad 言語モデル（language model）、語彙（vocabulary）、終端記号（end-of-sequence token）、トークン化（tokenization）、交差エントロピー（cross-entropy）、相対度数（relative frequency）、加算平滑化（additive smoothing）、エントロピー率（entropy rate）。perplexity は訳さない。\par}
+
+\begin{linkbox}
+\textbf{前の冊から}：ML2 の逆伝播と最適化は、$p_\theta$の表をニューラルネットで作るときの学習の道具で、この章の目的関数をそのまま最小化する。既存のノート「カルバック・ライブラー情報量」に KL の基本がある。\textbf{次の章へ}：トークン化と埋め込み（第2章）、Transformer（第3章）、復号（第6章）、評価（第10章）はいずれも予定である。
+\end{linkbox}
+
+\section{演習}\label{sec:01-ex}
+
+以下、語彙$V$は有限、$\eos\notin V$は終端記号で、$\Vb=V\cup\{\eos\}$。「次の語の表」は、履歴$h\in V^*$ごとの$\Vb$の上の確率分布$p(\cdot\mid h)$で、文$s=x_{1:n-1}$の確率は$p(s)=\prod_{t=1}^np(x_t\mid x_{<t})$（$x_n=\eos$）、$\abs s=n-1$。対数は自然対数。
+
+\begin{enshu}\label{enshu:01-A1}\Nan{A}（目安10分。道具：\cref{def:01-model,thm:01-floor}）\quad
+$V=\{\text{雨},\text{傘}\}$で、次の語の分布は直前の語だけで決まる。(雨, 傘, $\eos$) の順に、文頭は$(0.5,0.3,0.2)$、雨の後は$(0.1,0.6,0.3)$、傘の後は$(0.4,0.1,0.5)$である。
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item 文「雨 傘」「傘 雨」の確率を求めよ。
+\item 長さ$2$以上の文の確率の和を、$2$通りの方法で求めよ。
+\item 全部の文の確率の和を求めよ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:01-A2}\Nan{A}（目安10分。道具：\cref{thm:01-ngram,thm:01-smooth}）\quad
+$V=\{a,b\}$。文書が「$a\,b$」「$a\,a$」「$b$」の$3$つある。直前の$1$記号で次の記号が決まる表（文頭も$1$つの文脈）を考える。
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item 最尤推定量を求めよ。文「$b\,a\,a$」の確率を求めよ。
+\item 各行の事前分布を$\mathrm{Dir}(1,1,1)$（行は独立）とする。事後平均の表を求め、それによる文「$b\,a\,a$」の、終端記号を含むトークン数で測った perplexity を求めよ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:01-A3}\Nan{A}（目安10分。道具：\cref{prop:01-ppl,prop:01-char}）\quad
+$12$文字の文字列に、モデル A は$1$文字ずつの$12$トークンで確率$2^{-12}$、モデル B は$3$トークンで確率$2^{-9}$を与える（終端記号は数えない）。それぞれのトークンあたりと文字あたりの perplexity を求め、どちらのモデルがよい予測かを述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:01-B1}\Nan{B}（目安20分。道具：\cref{thm:01-indep}）\quad
+終端の確率が履歴の長さだけで決まり、$p(\eos\mid h)=\rho_{\abs h+1}$とする。$\tau$は最初に$\eos$が出る時刻（出ないときは$\infty$）。
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item $\rho_t=1/(t+1)$のとき、文の確率の和と$\E[\tau]$を求めよ。
+\item $\rho_t=1/(t+2)^2$のとき、文の確率の和を求めよ。
+\item $p(\eos\mid h)$が履歴の中身にもよる一般の表で、$\rho_t=\inf_{h\in V^{t-1}}p(\eos\mid h)$が$\sum_t\rho_t=\infty$をみたすなら、文の確率の和は$1$であることを示せ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:01-B2}\Nan{B}（目安25分。道具：\cref{lem:01-weighted}、イェンセンの不等式）\quad
+$V=\{a\}$で、各回、確率$\vartheta\in(0,1)$で$\eos$、$1-\vartheta$で$a$を出すモデルを考える。文書$i=1,\dots,N$はトークン数（$\eos$を含む）$n_i$をもつ。
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item 最尤推定量$\hat\vartheta_{\mathrm{tok}}$と、$\frac1N\sum_i\frac1{n_i}\sum_t\{-\log p_\vartheta(x_{i,t}\mid x_{i,<t})\}$を最小にする$\hat\vartheta_{\mathrm{doc}}$を求めよ（どちらも$(0,1]$に入る値とし、$\vartheta=1$も許してよい）。
+\item つねに$\hat\vartheta_{\mathrm{doc}}\ge\hat\vartheta_{\mathrm{tok}}$であることと、等号の条件を示せ。
+\item 文書が独立にこのモデル（真の値$\vartheta$）から生まれるとき、$N\to\infty$でのそれぞれの極限を求め、$\vartheta=1/2$での値を数値で述べよ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:01-B3}\Nan{B}（目安25分。道具：\cref{thm:01-klchain,lem:01-weighted}）\quad
+$A=\{a,b\}$、$q(aa)=q(bb)=0.4$、$q(ab)=q(ba)=0.1$。$r(x_1x_2)=r_1(x_1)r_2(x_2)$の形の分布（$2$つの位置が独立）の中で$\KL(q\Vert r)$を考える。
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item 最小にする$r_1,r_2$を求めよ。
+\item 最小値を$\KL$の連鎖律で分解し、$2$つの項の値を式で書け。
+\item 最小値と、$1$記号あたりに直した perplexity の比$\exp(\text{最小値}/2)$を数値で求めよ。
+\end{enumerate}
+\end{enshu}
+
+\begin{enshu}\label{enshu:01-C1}\Nan{C}（目安50分。道具：\cref{thm:01-ngram,thm:01-indep}）\quad
+長い文書を、先頭$\Lambda$個のトークンまでで打ち切って記録する。$\eos$が第$\Lambda$番目までに現れれば文書全体を、そうでなければ先頭$\Lambda$個（$\eos$を含まない）を記録する。$\Lambda\ge1$は固定で、打ち切りは文書の内容と無関係である。文書は独立とする。
+\begin{enumerate}[label=(\arabic*),leftmargin=*,nosep]
+\item $V=\{a\}$、毎回確率$\vartheta\in[0,1]$で$\eos$を出すモデルで、$N$文書のうち$D$個が終端まで記録され、記録された$a$の総数が$A$（$D+A>0$）のとき、尤度を書き最尤推定量を求めよ。
+\item 打ち切られた文書にも$\eos$を付け足して数える場合の推定量を求め、(1) との大小を比べよ。
+\item 直前の$1$記号で次が決まる表（$V$は有限、行は自由）の最尤推定量を求めよ。
+\item (3) の推定量の表は、確率の和が$1$になるとは限らない。$D>0$でも和が$1$未満になるデータの例を$1$つ作り、和を求めよ。
+\end{enumerate}
+\end{enshu}

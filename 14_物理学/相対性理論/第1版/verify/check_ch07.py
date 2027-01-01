@@ -249,6 +249,15 @@ for eps in (1e-2, 1e-3):
 assert max(errs) < 5 and abs(errs[0] - errs[1]) < 0.1 * errs[1]
 assert abs(GM / (6.371e6 * C**2) - 7e-10) < 5e-11 and abs((3.0e4 / C)**2 - 1e-8) < 1e-12
 
+# 投げたボール: 静的な計量 -(1+gz/c^2)^2 c^2 dt^2+dx^2+dz^2 の測地線を 1 秒ぶん積分する
+gE = 9.8
+x0s, xh, z = sp.symbols("x0s xh z")
+ball = geodesic_rhs(sp.diag(-(1 + gE * z / C**2)**2, 1, 1), [x0s, xh, z])
+yb = solve_ivp(ball, (0, 1.0), [0, 0, 0, C, 10.0, 0.0], rtol=1e-12, atol=1e-12, method="DOP853").y[:, -1]
+assert abs(yb[0] / C - 1.0) < 1e-9 and abs(yb[1] - 10.0) < 1e-9 and abs(-yb[2] - 4.9) < 1e-6
+bend = 2 * abs(yb[2]) / yb[0]**2  # |d^2 z / d(ct)^2|
+assert abs(1 / bend - 9.2e15) < 0.05e15 and abs(1 / bend / (C * 3.156e7) - 1) < 0.04
+
 # ---------- 8. 演習 B2: 円軌道・静止・半径方向の測地線 ----------
 r0 = 7.00e6
 P = 2 * np.pi * np.sqrt(r0**3 / GM)
@@ -302,5 +311,24 @@ for t, (xv, vv_) in zip(sol.t, sol.y.T):
     assert abs(xv + 1 / al - (x0 + 1 / al) / np.cosh(al * t)) < 1e-8
     N_, N0 = 1 + al * xv, 1 + al * x0
     assert abs(vv_**2 - (N_**2 - N_**4 / N0**2)) < 1e-8
+
+# ---------- 裁定で足した記述の検算 ----------
+# 球面の赤道を一定の速さでたどる曲線は測地線の式をみたす
+tq, ph = sp.symbols("tq ph")
+Gs = christoffel(sp.diag(1, sp.sin(tq)**2), [tq, ph])
+assert all(sp.simplify(Gs[m][1][1].subs(tq, sp.pi / 2)) == 0 for m in range(2))
+# 捩れのある例の平行移動: dV^x/dy=-V^y, dV^y/dy=V^x
+Vx, Vy = sp.symbols("Vx Vy")
+assert [-sum(T[m][1][a] * [Vx, Vy][a] for a in range(2)) for m in range(2)] == [-Vy, Vx]
+# 往復する時計と静止した時計の固有時の差 (1/c^2 を除く)
+tt, P, gE = sp.symbols("tt P gE", positive=True)
+z = gE * tt * (P - tt) / 2
+assert sp.simplify(sp.integrate(gE * z - z.diff(tt)**2 / 2, (tt, 0, P)) - gE**2 * P**3 / 24) == 0
+# B2: 円軌道を軌道面の外へずらした道の固有時の増分 (1/c^2 を除く)
+r0, GMs, ep = sp.symbols("r0 GMs ep", positive=True)
+Po = 2 * sp.pi * sp.sqrt(r0**3 / GMs)
+z = ep * sp.sin(sp.pi * tt / Po)
+integrand = sp.series(-GMs / sp.sqrt(r0**2 + z**2) + GMs / r0, ep, 0, 3).removeO() - z.diff(tt)**2 / 2
+assert sp.simplify(sp.integrate(sp.expand(integrand), (tt, 0, Po)) - 3 * sp.pi**2 * ep**2 / (4 * Po)) == 0
 
 print("check_ch07: all assertions passed")

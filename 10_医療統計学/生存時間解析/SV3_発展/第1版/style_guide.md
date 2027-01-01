@@ -2,7 +2,7 @@
 
 正本は `parts/*.tex`。`生存時間解析III.tex` と PDF は `python build.py compile` で作る生成物なので、手で直さない。章を足すときは `build.py` の `CHAPTERS` に番号を足し、`parts/chNN.tex` と `parts/chNN_ans.tex` を置く。冊はシリーズID SV3（第1章から第13章）で、途中の章を飛ばすときは各章の先頭で `\setcounter{chapter}{N-1}` とする。
 
-- 書けている章は第1・2・3・5・9章（`build.py` の `CHAPTERS`）。ほかの冊の略号は `01_front.tex` の表にそろえ、新しく引いたら表に足す。
+- 書けている章は第1〜11章（`build.py` の `CHAPTERS`）。ほかの冊の略号は `01_front.tex` の表にそろえ、新しく引いたら表に足す。
 - 共通の基準：`00_学習管理/総合強化計画/品質基準・執筆規約.md`。文体は「だ・である」調、句読点は「、。」。
 - 環境：`teigi` 定義、`teiri` 定理、`meidai` 命題、`hodai` 補題、`kei` 系、`rei` 例、`hanrei` 反例（ここまで通し番号）、`reidai` 例題、`enshu` 演習、`proof` 証明、`kaitou{ラベル}` 解答。
 - ラベルは `\label[環境名]{キー}` の形で付ける。キーは `ch:NN`、`sec:NN-x`、`def:NN-x`、`thm:`、`prop:`、`lem:`、`cor:`、`ex:`、`cex:`、`reidai:`、`enshu:`、`eq:`、`fig:`、`tab:`（章番号を頭に付ける）。参照は `\cref`。

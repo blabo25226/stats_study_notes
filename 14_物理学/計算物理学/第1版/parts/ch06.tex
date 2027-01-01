@@ -1,0 +1,453 @@
+\chapter{PDE II：有限体積法と保存則}\label{ch:06}
+\providecommand{\TV}{\mathrm{TV}}
+
+\begin{goalbox}
+\begin{enumerate}
+\item 保存則を区間の収支の形に書き、面の流束の差で値を更新する保存形のスキームを作り、総量の変化を端の流束だけで説明できる。
+\item ラックス・ウェンドロフの定理を証明し、非保存形が誤った衝撃波を作ることを説明できる。
+\item 単調なスキームの性質を証明し、ゴドゥノフの定理と、流束制限でそれを避ける仕組みを説明できる。
+\item 移流拡散の面の流束を作り、値が負にならない刻みの条件を決められる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad \cref{ch:01}（収束次数の測り方、基準を先に書く約束）、\cref{ch:05}（整合性（consistency）、安定性、移流のスキーム、セル ペクレ数）、M6 第1章（積分形の解と跳びの条件）と第9章（保存則とエントロピー解）、PH9 第1章（輸送定理）。
+
+\noindent\textbf{証明なしに使う事実}
+\begin{enumerate}[label=(K\arabic*),leftmargin=*]
+\item 滑らかな解の存在時間（M6 定理1.10）、積分形の解（M6 定義1.13）、ランキン・ユゴニオの条件（M6 定理1.14）。
+\item エントロピー解（M6 定義9.5）、衝撃波のエントロピー条件（M6 定理9.7）、粘性を消した極限（M6 定理9.8）、クルシュコフの一意性と$L^1$縮小（M6 定理9.9、引用\cite{kruzkov1970}）。
+\item 優収束定理、ルベーグの微分定理、$L^1$の関数は平行移動について$L^1$で連続であること（測度論）。
+\item 単調なスキームの収束と誤差の次数（\cref{sec:06-monotone}で引用する）。
+\end{enumerate}
+
+\begin{table}[htbp]
+\centering\small
+\caption{この章の記号（前の章の表に加える）}\label{tab:06-symbols}
+\begin{tabular}{L{40mm}L{116mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$C_j=[x_{j-1/2},x_{j+1/2}]$、$U^n_j$ & 幅$\Delta x$のセル（中心$x_j$）、時刻$t_n$のセル平均の近似 \\
+$f$、$F_{j+1/2}=F(U_j,U_{j+1})$ & 流束の関数、面$x_{j+1/2}$の数値流束（右向きが正） \\
+$\lambda=\Delta t/\Delta x$、$c=a\lambda$ & 刻みの比（\cref{thm:05-cfl}の$\lambda_{\mathrm g}$）、クーラント数 \\
+$\Delta_{j+1/2}=U_{j+1}-U_j$、$\TV(U)=\sum_j\abs{\Delta_{j+1/2}}$ & 隣との差、総変動 \\
+$\Lambda=\max\abs{f'}$ & 値の範囲$[m,M]$での波の速さの最大 \\
+$s$、$\rho$ & 衝撃波の速さ（\cref{sec:06-question}の$\rho$は車の密度） \\
+$\psi$、$\psi^n_j=\psi(x_j,t_n)$ & 試験関数とその格子点の値 \\
+$\varphi(r)$、$r_j$ & 制限関数と、滑らかさの比（下付きのない$r=D\Delta t/\Delta x^2$とは別） \\
+$k$ & エントロピーの定数（第5章の波数とは別）。$L$はこの章ではリプシッツ定数 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{最初の問い}\label{sec:06-question}
+
+高速道路の渋滞の最後尾が、後ろ（上流側）へ伝わる速さを計算機で求めたい。1車線を上から見て、単位長さあたりの車の数を\emphx{密度}$\rho$（台/km）、1点を単位時間に通る台数を\emphx{流量}（流束）という。流量が密度だけで決まり、車が湧きも消えもしないとするモデル（\emphx{交通流の保存則}。M6 例9.1\cite{lighthill1955}）では、渋滞の端は密度の跳びとして現れる。差分法で方程式をそのまま刻んだところ、格子をいくら細かくしても、端が全く動かない答えに収束した。正しくは後ろへ動く。方程式は正しく、刻みは安定で、十分細かい。何が悪かったのか。
+
+無次元の密度$\rho\in[0,1]$（渋滞で止まる密度を$1$）で、車の速さを$1-\rho$とすると、$w=1-2\rho$は\emphx{バーガース方程式}$w_t+(w^2/2)_x=0$に従う（M6 第9章）。そこで以下では、記号を$u$にしてバーガース方程式を調べる。左が$u=1$、右が$u=0$の段差（交通では、左が空の道、右が密度$0.5$の車の流れで、流れの後ろの端に当たる）の正しい解は、速さ$1/2$で右へ動く（\cref{thm:06-lw}の後で確かめる）。\cref{fig:06-first}の右が、方程式$u_t+uu_x=0$をそのまま差分にした結果、左が面の流束の差で更新した結果である。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.94\linewidth]{第1版/figs/ch06_first.pdf}
+\caption{$\Delta x=0.02$、$\lambda=0.5$、$t=1$。左：面の流束の差で更新（\cref{sec:06-fv}）。右：$u\,u_x$を風上差分にした非保存形。どちらも安定な刻みである（\texttt{verify/sim\_ch06.py}）。}\label{fig:06-first}
+\end{figure}
+
+渋滞の場合も同じで、密度$0.2$の車が密度$1$で止まった列に追いつくと、正しい端の速さは$-0.2$（最高速度が時速60\,kmなら時速12\,kmで後ろへ）だが、密度の式$\rho_t+(1-2\rho)\rho_x=0$を各点の速さの向きに応じた風上差分にすると、端は全く動かない（\cref{enshu:06-A2}）。原因は方程式の誤りでも刻みの粗さでもなく、\textbf{車の台数の出入りをスキームが守っていない}ことにある。この章では、台数の出入りを崩さない刻み方を作り、それがどこまで正しさを保証するかを調べる。
+
+\section{保存則と有限体積法}\label{sec:06-fv}
+
+\subsection*{区間の収支}
+
+何かの量（車の台数、染料の量、熱）の単位長さあたりの量を$u(x,t)$、点$x$を右向きに単位時間に通る量を$f(u(x,t))$とする。この\emphx{流束}が$u$だけで決まるというのは、物理のモデルである（法則ではない）。量が湧きも消えもしなければ、区間$[\alpha,\beta]$の量の変化は、左端から入る量から右端から出る量を引いたものになる（\cref{fig:06-cells}）。これは量の保存という原理の式である。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small}]
+\draw[bkgray,thick] (0,0)--(10,0) (0,0.9)--(10,0.9);
+\foreach \x in {0,2,4,6,8,10}{\draw[dashed,bkgray] (\x,-0.15)--(\x,1.05);}
+\foreach \x in {0.35,1.0,1.65,2.5,3.5,4.3,4.8,5.3,5.8,6.4,6.9,7.4,7.9,8.4,8.9,9.4}{\fill[bkblue] (\x-0.12,0.35) rectangle (\x+0.12,0.55);}
+\node[above] at (3,1.05) {セル$C_{j-1}$}; \node[above] at (5,1.05) {$C_j$}; \node[above] at (7,1.05) {$C_{j+1}$};
+\draw[->,very thick,bkred] (3.6,-0.35)--(4.4,-0.35) node[midway,below] {$F_{j-1/2}$};
+\draw[->,very thick,bkred] (5.6,-0.35)--(6.4,-0.35) node[midway,below] {$F_{j+1/2}$};
+\node[below] at (4,-0.9) {面$x_{j-1/2}$}; \node[below] at (6,-0.9) {面$x_{j+1/2}$};
+\end{tikzpicture}
+\caption{道路を幅$\Delta x$のセルに切る。記録するのは各セルの平均の台数（密度）$U_j$で、変わるのは面を通る車の分だけである。}\label{fig:06-cells}
+\end{figure}
+
+滑らかな解なら$\frac{\dd}{\dd t}\int_\alpha^\beta u\,\dd x=f(u(\alpha,t))-f(u(\beta,t))$で、左右を微分の形にすると$u_t+f(u)_x=0$（\emphx{保存則}）になる。流れの中で量が運ばれる3次元の場合は、PH9 定理1.12（輸送定理）が同じ収支を与える。ただし、滑らかな初期値からも有限の時刻で微分が発散して段差ができる（M6 定理1.10）ので、微分の形では解を定義できない。収支の形は、$u$が跳んでいても意味をもつ。
+
+\begin{meidai}[収支の形と弱い形]\label{prop:06-weak}
+(H1) $f$は連続、$u$と$u_0$は有界可測。(H2) $t\mapsto u(\cdot,t)$は$[0,\infty)$で$L^1_{\mathrm{loc}}$の意味で連続で、$u(\cdot,0)=u_0$。このとき次は同値。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $u$は$u_0$の積分形の解（弱解。M6 定義1.13）。
+\item すべての$0\le t_1<t_2$と、ほとんどすべての$\alpha<\beta$で
+\[
+\int_\alpha^\beta\{u(x,t_2)-u(x,t_1)\}\,\dd x=\int_{t_1}^{t_2}\{f(u(\alpha,t))-f(u(\beta,t))\}\,\dd t .
+\]
+\end{enumerate}
+\ \Shoumei
+\end{meidai}
+\begin{proof}
+弱い形は$\iint\{u\psi_t+f(u)\psi_x\}+\int u_0\psi(\cdot,0)=0$（すべての$\psi\in C^1_c(\R\times[0,\infty))$）である。
+\textbf{(a)$\Rightarrow$(b)。}$t_1>0$とする。積分が$1$の滑らかな山$\eta_\delta(y)=\delta^{-1}\eta(y/\delta)$（$\eta$の台は$(-1,1)$）を使い、$\chi_\delta'(x)=\eta_\delta(x-\alpha)-\eta_\delta(x-\beta)$、$\theta_\epsilon'(t)=\eta_\epsilon(t-t_1)-\eta_\epsilon(t-t_2)$となる台がコンパクトな$\chi_\delta,\theta_\epsilon$を選び、$\psi=\chi_\delta\theta_\epsilon$を代入する（初期値の項は$\theta_\epsilon(0)=0$で消える）。(H2)より$U(t)=\int u(x,t)\chi_\delta\,\dd x$は連続なので、$\iint u\chi_\delta\theta_\epsilon'\to U(t_1)-U(t_2)$（$\epsilon\to0$）。流束の項は優収束で$\int\chi_\delta'(x)F(x)\,\dd x$（$F(x)=\int_{t_1}^{t_2}f(u(x,t))\,\dd t$）に向かう。よって$U(t_2)-U(t_1)=\int\chi_\delta'F\,\dd x$。$\delta\to0$で左辺は優収束により$\int_\alpha^\beta\{u(t_2)-u(t_1)\}$に、右辺は$F$のルベーグ点$\alpha,\beta$で$F(\alpha)-F(\beta)$に向かう。$t_1=0$は(H2)で$t_1\to0$とする。
+
+\textbf{(b)$\Rightarrow$(a)。}$u$と$g=f(u)$を、$x,t$について$\eta_\epsilon$で平均した$u_\epsilon,g_\epsilon$（$t>\epsilon$で定義）をつくる。(b)を区間と時間の平行移動について平均すると（フビニ）、ほとんどすべての$\alpha<\beta$と$t_1<t_2$で$\int_\alpha^\beta\{u_\epsilon(t_2)-u_\epsilon(t_1)\}=\int_{t_1}^{t_2}\{g_\epsilon(\alpha,t)-g_\epsilon(\beta,t)\}$。両辺は連続なので全ての端点で成り立ち、$\beta,t_2$で微分して$\partial_tu_\epsilon+\partial_xg_\epsilon=0$。台が$t>0$にある$\psi$を掛けて部分積分し、$\epsilon\to0$（$u_\epsilon\to u$、$g_\epsilon\to f(u)$は$L^1_{\mathrm{loc}}$）で$\iint\{u\psi_t+f(u)\psi_x\}=0$。一般の$\psi$には、$t\le\delta$で$0$、$t\ge2\delta$で$1$の滑らかな単調な$\theta_\delta(t)$を掛ける。$\iint\{u\psi_t+f(u)\psi_x\}\theta_\delta+\iint u\psi\,\theta_\delta'=0$で$\delta\to0$とすると、第1項は全体の積分に、第2項は(H2)より$\int u_0\psi(\cdot,0)$に向かう。
+\end{proof}
+
+\subsection*{有限体積法}
+
+区間の収支を時刻$t_n$から$t_{n+1}$まで、セル$C_j$に使うと、セル平均$\bar u^n_j=\frac1{\Delta x}\int_{C_j}u(x,t_n)\,\dd x$は\textbf{厳密に}
+\[
+\bar u^{n+1}_j=\bar u^n_j-\frac{1}{\Delta x}\Bigl\{\int_{t_n}^{t_{n+1}}f(u(x_{j+1/2},t))\,\dd t-\int_{t_n}^{t_{n+1}}f(u(x_{j-1/2},t))\,\dd t\Bigr\}
+\]
+に従う。近似が入るのは、面を通る量の時間平均を、隣のセルの値から見積もる所だけである。
+
+\begin{teigi}[保存形のスキーム]\label{def:06-conservative}
+$F:\R^2\to\R$を\emphx{数値流束}とし、$\lambda=\Delta t/\Delta x$として
+\[
+U^{n+1}_j=U^n_j-\lambda\,\bigl(F^n_{j+1/2}-F^n_{j-1/2}\bigr),\qquad F^n_{j+1/2}=F(U^n_j,U^n_{j+1})
+\]
+の形を\emphx{保存形}という。$F(u,u)=f(u)$を\emphx{整合性}という。この章の$F$は、値の範囲$[-M,M]^2$でリプシッツ連続（各引数について定数$L$）とする。
+\end{teigi}
+
+定数の状態では$F(u,u)$が正しい流量$f(u)$になる、というのが整合性の意味である。保存形でない例は\cref{cex:06-noncons}で扱う。
+
+\begin{meidai}[総量の収支と、点の値との差]\label{prop:06-total}
+(H1) 保存形のスキーム。このとき
+\[
+\Delta x\sum_{j=J_1}^{J_2}U^{n+1}_j=\Delta x\sum_{j=J_1}^{J_2}U^{n}_j-\Delta t\,\bigl(F^n_{J_2+1/2}-F^n_{J_1-1/2}\bigr).
+\]
+周期境界では$\sum_jU^n_j\Delta x$は$n$によらず一定である（丸め誤差を除く）。また$u\in C^2$なら$\abs{\bar u_j-u(x_j)}\le\Delta x^2\max\abs{u''}/24$。\ \Shoumei
+\end{meidai}
+\begin{proof}
+式を$j$について足すと、中の面の流束は2回現れて符号が逆なので打ち消し合い、両端だけが残る。周期境界では$F_{J_2+1/2}=F_{J_1-1/2}$。後半は$u(x_j+y)=u(x_j)+u'(x_j)y+\frac12u''(\xi)y^2$を$y\in[-\Delta x/2,\Delta x/2]$で平均する。1次の項は$0$、2次の項の平均は$\max\abs{u''}\Delta x^2/24$以下である。
+\end{proof}
+台数は、端の面を通る車の分だけ変わる。これは方程式の近似の良し悪しとは別に、式の形が与える性質である。セル平均と格子点の値の差は$\Delta x^2$の程度なので、2次より低い精度の比較ではどちらで測っても同じである。
+
+\section{ラックス・ウェンドロフの定理}\label{sec:06-lw}
+
+保存形の利点は、収束先が正しい形の方程式を満たすことにある。
+
+\begin{teiri}[ラックス・ウェンドロフ\cite{laxwendroff1960}]\label{thm:06-lw}
+(H1) $F$は$[-M,M]^2$で（定数$L$で）リプシッツ連続で整合的。(H2) 保存形のスキームを刻み$\Delta x,\Delta t\to0$で使い、$\abs{U^n_j}\le M$。(H3) $C_j\times[t_n,t_{n+1})$で値$U^n_j$をとる関数$u_\Delta$が、ある$u$へ$L^1_{\mathrm{loc}}(\R\times[0,\infty))$で収束する。(H4) $u_\Delta(\cdot,0)\to u_0$（$L^1_{\mathrm{loc}}(\R)$）。このとき$u$は$u_0$の弱解である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$\psi\in C^1_c(\R\times[0,\infty))$をとる。スキームに$\Delta x\,\psi^n_j$を掛けて$j$と$n\ge0$で足す（$\psi$の台がコンパクトなので有限和）。$n$と$j$の和の順をずらす（部分和分）と、
+\[
+\Delta x\sum_j\psi^0_jU^0_j+\Delta x\sum_{n\ge1}\sum_jU^n_j(\psi^n_j-\psi^{n-1}_j)+\Delta t\sum_{n\ge0}\sum_jF^n_{j+1/2}(\psi^n_{j+1}-\psi^n_j)=0 .
+\]
+第1項は(H4)と$\psi$の一様連続性より$\int u_0\psi(x,0)\,\dd x$へ向かう。第2項は$u_\Delta$と$(\psi^n_j-\psi^{n-1}_j)/\Delta t$の積の積分（$t\ge\Delta t$）で、後者は平均値の定理と$\psi_t$の一様連続性より$\psi_t$に一様収束し、(H3)より$\iint u\,\psi_t$へ向かう。除いた$t<\Delta t$の分は$O(\Delta t)$である。
+
+第3項は$F_\Delta=F^n_{j+1/2}$（$C_j\times[t_n,t_{n+1})$）と$D\psi=(\psi^n_{j+1}-\psi^n_j)/\Delta x\to\psi_x$（一様）の積の積分なので、$F_\Delta\to f(u)$（$L^1_{\mathrm{loc}}$）を示せばよい。(H1)より
+\[
+\abs{F(U^n_j,U^n_{j+1})-f(U^n_j)}=\abs{F(U^n_j,U^n_{j+1})-F(U^n_j,U^n_j)}\le L\,\abs{U^n_{j+1}-U^n_j}.
+\]
+右辺は$L\abs{u_\Delta(x+\Delta x,t)-u_\Delta(x,t)}$で、有界な集合$K$の積分は、$\int_K\abs{u_\Delta(x+\Delta x)-u(x+\Delta x)}+\int_K\abs{u(x+\Delta x)-u(x)}+\int_K\abs{u-u_\Delta}$以下である。第1・3項は(H3)で（少し広い集合の上で）$0$へ、第2項は(K3)の平行移動の連続性で$0$へ向かう。また(H1)より$f(a)=F(a,a)$は定数$2L$でリプシッツ連続なので、$f(u_\Delta)\to f(u)$。合わせて$F_\Delta\to f(u)$となり、極限は$\iint\{u\psi_t+f(u)\psi_x\}+\int u_0\psi(\cdot,0)=0$である。
+\end{proof}
+定理は$u_\Delta$が\textbf{収束することを仮定している}。収束するかどうか、極限がどの弱解かは言っていない。上のバーガースの段差では、弱解であることと跳びの条件が同値なので（M6 定理1.14）、極限が1本の段差なら、その速さは$s=(f(1)-f(0))/(1-0)=1/2$でなければならない。
+
+\begin{hanrei}[非保存形]\label{cex:06-noncons}
+$u_t+uu_x=0$（$u\ge0$）に風上差分を使った
+\[
+U^{n+1}_j=U^n_j-\lambda U^n_j\,(U^n_j-U^n_{j-1})
+\]
+で、$U^0_j=1$（$j\le0$）、$0$（$j\ge1$）とする。$j\le0$では$U_j-U_{j-1}=0$、$j\ge1$では$U_j=0$なので、更新の項はどこでも$0$で、\textbf{すべての$n$で$U^n=U^0$}である。段差は全く動かない（M6 演習9.7）。
+\end{hanrei}
+このスキームは、滑らかな解の所では整合的（1次の風上差分）で、$0\le U\le M$、$\lambda M\le1$なら$U^{n+1}_j=(1-\lambda U_j)U_j+\lambda U_jU_{j-1}$が隣2つの重みつき平均なので、値の範囲を超えず安定である。それでも極限（動かない段差）は弱解でない。跳びの条件は$0\cdot1=1/2$を要求するからである。整合性と安定性だけでは、非線形の段差は正しくならない（\cref{thm:05-lax}は線形と滑らかな解を仮定していた）。
+
+右の値が正のときは動くが、速さが違う。左$1$、右$0.2$（正しい速さ$0.6$）では、位置を値$0.6$を横切る点で測ると、$t=1$の位置は$\Delta x=1/50$から$1/400$で$0.457,0.462,0.465,0.466$となり、$0.6$に近づかない（数値で見た。保存形のゴドゥノフ流束では$0.600$）。非保存形でなぜ違う値に落ち着くかの理論は\cite{houlefloch1994}にある。形式的には、風上差分の数値の粘性が$u\,u_{xx}$の形で、ある量の流束の微分になっていないため、段差の所で総量が正しく保たれないためである（【形式的導出】）。
+
+\section{弱解は1つではない}\label{sec:06-entropy}
+
+初期値が左$0$、右$1$のバーガース方程式には、広がる扇形の解（$x/t$でつなぐ。\emphx{希薄波}）と、$x=t/2$を境にした広がらない段差（衝撃波）の両方がある。跳びの速さは$s=(f(1)-f(0))/1=1/2$で、段差の両側は定数なので、どちらも弱解である（M6 例題9.1、定理1.14）。しかも解は無限個ある（M6 第1章）。
+
+物理では、方程式を導くときに落とした小さな粘性$\nu u_{xx}$を残し、$\nu\to0$の極限として現れる解を選ぶ。これが\emphx{エントロピー解}である（M6 定義9.5、定理9.8。名前は、気体の衝撃波でエントロピーが増える向きを選ぶことに由来する）。凸な$f$では、跳びが許されるのは左の値が右より大きいとき、つまり\emphx{エントロピー条件}$f'(u_l)>s>f'(u_r)$が成り立つときである（特性の波が両側から段差に流れ込む。M6 定理9.7）。左$0$右$1$の段差はこれに反し、正しいのは扇形である（\cref{fig:06-riemann}）。一意性はクルシュコフの定理（M6 定理9.9）による。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=0.85,>=Stealth,every node/.style={font=\small}]
+\begin{scope}
+\draw[->] (-1.8,0)--(2,0) node[right]{$x$}; \draw[->] (0,0)--(0,2.1) node[above]{$t$};
+\foreach \y/\e in {-1.5/0.8,-1.1/0.8,-0.7/0.8,-0.3/0.52}{\draw[bkblue] (\y,0)--(\y+\e,\e);}
+\foreach \y/\e in {0.3/0.62,0.7/1.45,1.1/1.6,1.5/1.6}{\draw[bkorange] (\y,0)--(\y-0.0625*\e,\e);}
+\draw[very thick,bkred] (0,0)--(0.8,1.9);
+\node at (0.1,-0.4) {(a) $u_l>u_r$：衝撃波};
+\end{scope}
+\begin{scope}[xshift=5.4cm]
+\draw[->] (-1.8,0)--(2,0) node[right]{$x$}; \draw[->] (0,0)--(0,2.1) node[above]{$t$};
+\foreach \y in {-1.4,-0.9,-0.4}{\draw[bkorange] (\y,0)--(\y-0.6,1.8);}
+\foreach \a in {-0.33,0.0,0.33,0.67,1.0}{\draw[bkgreen] (0,0)--(1.8*\a,1.8);}
+\foreach \y in {0.4,0.9,1.4}{\draw[bkblue] (\y,0)--(\y+0.6,0.6);}
+\node at (0.1,-0.4) {(b) $u_l<0<u_r$：扇形};
+\end{scope}
+\begin{scope}[xshift=10.8cm]
+\draw[->] (-1.8,0)--(2,0) node[right]{$x$}; \draw[->] (0,0)--(0,2.1) node[above]{$t$};
+\draw[very thick,dashed,bkred] (0,0)--(0,1.9) node[right]{面};
+\node[align=left,anchor=west] at (0.2,1.35) {面$x=0$の値$u^*$で};
+\node[align=left,anchor=west] at (0.2,0.85) {流束を$f(u^*)$とする};
+\node at (0.1,-0.4) {(c) ゴドゥノフの考え};
+\end{scope}
+\end{tikzpicture}
+\caption{隣り合う2つの値から始まる問題（リーマン問題）の特性線。(b)の扇形は、面$x=0$の上で$u=0$（$f'=0$の値）をとる。}\label{fig:06-riemann}
+\end{figure}
+
+\section{単調なスキーム}\label{sec:06-monotone}
+
+正しい解を選ぶ性質をスキームに持たせる。保存形の1歩を$U^{n+1}_j=H(U^n_{j-1},U^n_j,U^n_{j+1})$、$H(a,b,c)=b-\lambda\{F(b,c)-F(a,b)\}$と書く。
+
+\begin{teigi}[単調なスキーム]\label{def:06-monotone}
+$H$が$[m,M]^3$でどの引数についても減少しないとき、（値が$[m,M]$にある範囲で）\emphx{単調}という。
+\end{teigi}
+
+2つの代表的な流束を調べる。$\Lambda=\max_{[m,M]}\abs{f'}$とする。
+
+\begin{itemize}
+\item \emphx{ラックス・フリードリヒス流束}\cite{lax1954}：$F(a,b)=\frac12\{f(a)+f(b)\}-\frac{b-a}{2\lambda}$。1歩は$U^{n+1}_j=\frac12(U_{j+1}+U_{j-1})-\frac\lambda2\{f(U_{j+1})-f(U_{j-1})\}$になる。
+\item \emphx{ゴドゥノフ流束}\cite{godunov1959}：面の両側の値$a,b$を初期値とする問題（リーマン問題）を解き、面の上の値の$f$を流束とする（\cref{fig:06-riemann}(c)）。$f$が$C^2$で$f''>0$なら、$a>b$は衝撃波で、速さ$s=(f(a)-f(b))/(a-b)$が正なら面の値は$a$、負なら$b$なので$F=\max(f(a),f(b))$。$a<b$は扇形（M6 演習9.5）で、$f'(a)\ge0$なら$a$、$f'(b)\le0$なら$b$、そのほかは$f'=0$の値をとる。まとめて
+\[
+F(a,b)=\min_{[a,b]}f\quad(a\le b),\qquad F(a,b)=\max_{[b,a]}f\quad(a>b).
+\]
+\end{itemize}
+
+\begin{meidai}[2つの流束の単調性]\label{prop:06-flux}
+(H1) $f\in C^1$。ラックス・フリードリヒス流束のスキームが$[m,M]$で単調なことと、$\lambda\Lambda\le1$は同値。(H2) $f\in C^2$、$f''>0$なら、ゴドゥノフ流束も$\lambda\Lambda\le1$で単調である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+LF：$H=\frac12(a+c)-\frac\lambda2\{f(c)-f(a)\}$は$b$によらず、$\partial_aH=\frac12\{1+\lambda f'(a)\}$、$\partial_cH=\frac12\{1-\lambda f'(c)\}$。全ての$a,c$で非負なのは$\lambda\abs{f'}\le1$のとき、かつそのときに限る。ゴドゥノフ：$F(a,b)$は$a$を増やすと（$a\le b$では区間が狭まって最小が増え、$a>b$では区間が広がって最大が増える。$a=b$では連続）減らず、$b$を増やすと同様に増えない。よって$H$は$a,c$について減らない。$b$については、$F(b,c)$と$-F(a,b)$の$b$微分が、存在する所で$f'(b)$の値を使って抑えられる。$b<c$の最小値$\min_{[b,c]}f$は$f'(b)>0$のとき$f(b)$で、微分は$\max(f'(b),0)$。$b>c$の最大値は端の値で、微分は$f(b)>f(c)$のときだけ$f'(b)$（凸なので正）、ほかは$0$。どちらも$0$以上$\max(f'(b),0)$以下である。同様に$-\partial_bF(a,b)$は$0$以上$\max(-f'(b),0)$以下。よって
+\[
+\partial_bH=1-\lambda\{\partial_bF(b,c)-\partial_bF(a,b)\}\ge1-\lambda\abs{f'(b)}\ge0 .
+\]
+$F$はリプシッツ連続で、微分のない点は有限個なので、$b$について減らない。
+\end{proof}
+バーガース方程式では$\Lambda=\max(\abs m,\abs M)$で、条件は第5章の$0\le\abs c\le1$にあたる。
+
+\begin{teiri}[単調で保存形のスキーム]\label{thm:06-monotone}
+(H1) $F$は整合的でリプシッツ連続。(H2) $[m,M]$で単調。(H3) データの値は$[m,M]$。このとき
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $U^{n+1}_j$は$U^n_{j-1},U^n_j,U^n_{j+1}$の最小と最大の間にある（新しい極値を作らない）。
+\item $\sum_j\abs{U^n_j-V^n_j}<\infty$の2つの解で、$\sum_j\abs{U^{n+1}_j-V^{n+1}_j}\le\sum_j\abs{U^n_j-V^n_j}$。
+\item $\TV(U^n)<\infty$なら$\TV(U^{n+1})\le\TV(U^n)$。
+\item すべての実数$k$で、$Q(a,b)=F(a\vee k,b\vee k)-F(a\wedge k,b\wedge k)$（$a\vee k=\max(a,k)$、$a\wedge k=\min(a,k)$）とすると
+$\abs{U^{n+1}_j-k}\le\abs{U^n_j-k}-\lambda\,\{Q(U^n_j,U^n_{j+1})-Q(U^n_{j-1},U^n_j)\}$。
+\end{enumerate}
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+(a) 整合性より$H(c,c,c)=c$。3つの値の最大を$A$とすると、(H2)より$H\le H(A,A,A)=A$。最小も同じ。帰納法で値は$[m,M]$に留まる。(b) $W_j=\max(U_j,V_j)$とする。(H2)より$H(W)\ge H(U)$、$H(W)\ge H(V)$なので、$(H(U)-H(V))^+\le H(W)-H(V)$（位置$j$ごと。$H(W)_j$は$H(W_{j-1},W_j,W_{j+1})$）。$W-V=(U-V)^+$は絶対和が有限なので、$F(W_j,W_{j+1})-F(V_j,V_{j+1})$は$\abs j\to\infty$で$0$になり、和をとると流束の差は打ち消し合って
+\[
+\sum_j(H(W)-H(V))_j=\sum_j(W-V)_j=\sum_j(U-V)^+_j .
+\]
+$U,V$を入れ替えた式と足すと(b)。(c) $V_j=U_{j+1}$とすると、1歩の写像は番号のずらしと交換するので$V^{n+1}_j=U^{n+1}_{j+1}$で、$\sum\abs{U-V}=\TV$。(b)を使う。(d) $k\in[m,M]$なら、(H2)より$H(U\vee k)\ge H(U)\vee H(k,k,k)=U^{n+1}\vee k$、同様に$H(U\wedge k)\le U^{n+1}\wedge k$。差をとると$\abs{U^{n+1}-k}\le H(U\vee k)-H(U\wedge k)$で、右辺は保存形を書き下すと(d)の右辺になる。$k>M$では$a\vee k=k$、$a\wedge k=a$なので$Q(a,b)=f(k)-F(a,b)$、$\abs{U-k}=k-U$となり、(d)はスキームそのもの（等号）である。$k<m$も同じ。
+\end{proof}
+
+\begin{kei}[極限はエントロピー解]\label{cor:06-entropy}
+\cref{thm:06-monotone}の仮定と\cref{thm:06-lw}の(H3)(H4)のもとで、極限$u$は$u_0$のエントロピー解（M6 定義9.5）である。\ \Shoumei
+\end{kei}
+\begin{proof}
+$\psi\ge0$に$\Delta x\psi^n_j$を掛けて(d)を足し、\cref{thm:06-lw}の証明と同じ部分和分をする（不等号の向きは$\psi\ge0$で保たれる）。$\vee,\wedge$は定数$1$でリプシッツ連続なので$Q$もリプシッツ連続で、$Q(a,a)=f(a\vee k)-f(a\wedge k)=\operatorname{sgn}(a-k)\{f(a)-f(k)\}=q_k(a)$と整合的だから、同じ極限の議論で$\iint\{\abs{u-k}\psi_t+q_k(u)\psi_x\}+\int\abs{u_0-k}\psi(\cdot,0)\ge0$となる。
+\end{proof}
+さらに$u(\cdot,t)\to u_0$（$t\downarrow0$）なら、クルシュコフの一意性（M6 定理9.9）から、その解は1つに決まる。収束そのものは(H3)の仮定だが、有界で総変動が有限な初期値に対し、CFL条件の下の単調な保存形のスキームは（$\lambda$を固定して）エントロピー解に収束し、時刻$T$の$L^1$誤差は$C\Delta x^{1/2}$以下であることが知られている（【引用】\cite{crandallmajda1980,kuznetsov1976}）。
+
+\begin{hanrei}[(H2)単調性を外す]\label{cex:06-murman}
+整合的な$F(a,b)=\frac12\{f(a)+f(b)\}-\frac12\abs{s}(b-a)$（$s=(f(b)-f(a))/(b-a)$、$a=b$では$f'(a)$。局所の速さで風上を選ぶ流束）を、バーガース方程式の左$-1$、右$1$の段差に使う。$a+b\ge0$で$F=a^2/2$、$a+b<0$で$F=b^2/2$だから、面$(-1,1)$でも定数の面でも$F=1/2$となり、\textbf{段差は全く動かない}。保存形なので\cref{thm:06-lw}から極限は弱解（$f(-1)=f(1)$で跳びの速さは$0$）だが、左$<$右の跳びはエントロピー条件に反する。欠けているのは単調性で、$b=0.5$を固定すると$F(a,0.5)$は$-0.5<a<0$で$a$とともに減る（この流束の振る舞いは\cref{enshu:06-B1,enshu:06-C3}で調べる）。
+\end{hanrei}
+この例では総量が正しく保たれている。「総量が保存されれば正しい」わけではない。
+
+\section{ゴドゥノフの定理：線形のスキームの限界}\label{sec:06-godunov}
+
+単調なスキームは段差に強いが、精度は低い。移流$u_t+au_x=0$の線形のスキーム$U^{n+1}_j=\sum_k\gamma_kU_{j+k}$（有限和、$\gamma_k$は$c=a\Delta t/\Delta x$だけで決まる定数）で、それが避けられないことを示す。
+
+\begin{teiri}[ゴドゥノフ\cite{godunov1959}]\label{thm:06-godunov}
+(H1) 上の線形のスキーム。(1) 単調な（増えていく）列を必ず単調な列に移すことと、すべての$\gamma_k\ge0$は同値。(2) (H2) 滑らかなどんな解にも局所打ち切り誤差が$O(\Delta x^2)$（$c$固定）で、(1)の性質をもつなら、$c$は整数である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(1) $\gamma\ge0$なら$U^{n+1}_{j+1}-U^{n+1}_j=\sum_k\gamma_k(U_{j+1+k}-U_{j+k})\ge0$。逆に$U_i=1$（$i>0$）、$0$（$i\le0$）を入れると、差$U_{i+1}-U_i$は$i=0$だけで$1$なので、$U^{n+1}_{j+1}-U^{n+1}_j=\gamma_{-j}\ge0$。(2) $u_0(x)=\sin x$の解を$x=\pi/4$で展開する。$u_0,u_0',u_0''$はすべて$0$でなく、$\Delta t\propto\Delta x$なので、
+\[
+\Delta t\,\tau=u_0(x-c\Delta x)-\sum_k\gamma_ku_0(x+k\Delta x)=O(\Delta x^3)
+\]
+となるには、$\Delta x^0,\Delta x^1,\Delta x^2$の係数が$0$、つまり$\sum\gamma_k=1$、$\sum k\gamma_k=-c$、$\sum k^2\gamma_k=c^2$が要る。(1)より$\gamma_k\ge0$なので$\gamma$は確率分布で、分散は
+\[
+\sum_k(k+c)^2\gamma_k=c^2-2c^2+c^2=0 .
+\]
+分散$0$の分布は1点$k=-c$に集中するので、$-c$は整数である。
+\end{proof}
+$c$が整数なら$\gamma_{-c}=1$、つまり丸ごとの番号のずらしで厳密である。$\gamma_k$は、値を運ぶ1歩の\emphx{ずらす先の分布}（酔歩の1歩の分布）と読める：$n$歩後の値は$U^0_{j+S_n}$の平均で、$S_n$の平均は$-nc$、分散は$n\sigma^2$（$\sigma^2$は1歩の分散）。正しい移流の分散は$0$なので、$\sigma^2>0$の分は広がり、1次の精度のスキームの\emphx{数値拡散}の係数$\sigma^2\Delta x^2/(2\Delta t)$にあたる（風上では$\sigma^2=c(1-c)$で、\cref{ch:05}の修正方程式の$a\Delta x(1-c)/2$に一致する）。
+
+\section{流束制限}\label{sec:06-limiter}
+
+\cref{thm:06-godunov}(2)の制約を避けるには、スキームを\textbf{非線形}にする。$a>0$、$0\le c\le1$の移流で、面の流束を風上の流束（低次）とラックス・ウェンドロフ（LW）の流束（高次）の混合にする。
+\[
+F_{j+1/2}=aU_j+\tfrac12a(1-c)\,\varphi(r_j)\,\Delta_{j+1/2},\qquad r_j=\frac{\Delta_{j-1/2}}{\Delta_{j+1/2}} .
+\]
+$\varphi=0$が風上、$\varphi=1$がLWである。$r_j$は隣り合う傾きの比で、滑らかで単調な所では$1$に近く、極値や段差では$1$から離れる。$\varphi$を\emphx{制限関数}という（$\Delta_{j+1/2}=0$のときは補正項を$0$とする）。
+
+\begin{hodai}[ハーテン\cite{harten1983}]\label{lem:06-harten}
+(H1) $U^{n+1}_j=U_j-C_{j-1/2}\Delta_{j-1/2}+D_{j+1/2}\Delta_{j+1/2}$（$C,D$は$U$に依ってよい）。(H2) すべての面で$C_{j+1/2}\ge0$、$D_{j+1/2}\ge0$、$C_{j+1/2}+D_{j+1/2}\le1$。このとき$\TV(U)<\infty$なら$\TV(U^{n+1})\le\TV(U)$。\ \Shoumei
+\end{hodai}
+\begin{proof}
+$\Delta'_{j+1/2}=U^{n+1}_{j+1}-U^{n+1}_j$を書き出すと
+\[
+\Delta'_{j+1/2}=(1-C_{j+1/2}-D_{j+1/2})\Delta_{j+1/2}+C_{j-1/2}\Delta_{j-1/2}+D_{j+3/2}\Delta_{j+3/2}.
+\]
+(H2)より係数はどれも非負である。絶対値をとって$j$で足し、番号をずらすと、右辺は$\sum_j\{(1-C-D)+C+D\}_{j+1/2}\abs{\Delta_{j+1/2}}=\TV(U)$となる。
+\end{proof}
+
+\begin{teiri}[流束制限のTVD性]\label{thm:06-limiter}
+(H1) $a>0$、$0\le c\le1$。(H2) $0\le\varphi(r)\le\min(2,2r)$（$r\le0$では$\varphi=0$）。このとき$U^{n+1}_j$は$U_{j-1}$と$U_j$の間にあり、総変動は増えない。\ \Shoumei
+\end{teiri}
+\begin{proof}
+スキームは$U^{n+1}_j=U_j-c\Delta_{j-1/2}-\frac{c(1-c)}2\{\varphi(r_j)\Delta_{j+1/2}-\varphi(r_{j-1})\Delta_{j-1/2}\}$。$\Delta_{j-1/2}\ne0$、$\Delta_{j+1/2}\ne0$のとき、$\varphi(r_j)\Delta_{j+1/2}=\{\varphi(r_j)/r_j\}\Delta_{j-1/2}$なので
+\[
+U^{n+1}_j=U_j-C_{j-1/2}\Delta_{j-1/2},\qquad C_{j-1/2}=c+\tfrac12c(1-c)\Bigl\{\frac{\varphi(r_j)}{r_j}-\varphi(r_{j-1})\Bigr\}.
+\]
+(H2)より$\varphi(r)/r$は$[0,2]$（$r\le0$では$0$とする）、$\varphi(r_{j-1})\in[0,2]$なので、括弧は$[-2,2]$、$C\in[c^2,c(2-c)]\subset[0,1]$。差が$0$の場合は該当する項が$0$になるので、同じ形が$0\le C\le1$で成り立つ。したがって$U^{n+1}_j=(1-C)U_j+CU_{j-1}$で、値は$U_{j-1}$と$U_j$の間にある。総変動は、$D=0$で\cref{lem:06-harten}（$C+D=C\le1$）による。
+\end{proof}
+$C$は$U$によるので、方程式が線形でもスキームは非線形である。これが\cref{thm:06-godunov}をすり抜ける理由である。
+
+\begin{meidai}[次数]\label{prop:06-order}
+(H1) $u_t+au_x=0$の周期的な解$u\in C^3$、$c\in(0,1]$を固定。(H2) \cref{thm:06-limiter}の$\varphi$が$1$の近くでリプシッツ連続で$\varphi(1)=1$。(a) $\abs{u_x}$が下から正の定数で抑えられる範囲の内側の点では、局所打ち切り誤差は$O(\Delta x^2)$。(b) $0<c<1$で、極大$x_*$（$u_{xx}(x_*)<0$）が格子点$x_j$に対し$x_*=x_j-c\Delta x$となる格子では、その点の打ち切り誤差は$\Delta x$の1次より小さくならない。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(a) $g(x)=\int_0^1u'(x+\sigma\Delta x)\,\dd\sigma$とおくと$\Delta_{j+1/2}=\Delta x\,g(x_j)$、$r_j=g(x_j-\Delta x)/g(x_j)$。$g$は$C^2$で$0$から離れているので、$r_j=1+O(\Delta x)$、$r_j-r_{j-1}=O(\Delta x^2)$。LWとの流束の差は$\frac12a(1-c)(\varphi(r_j)-1)\Delta_{j+1/2}$である。打ち切り誤差の差は、その隣どうしの差を$\Delta x$で割ったもので、
+\[
+(\varphi(r_j)-1)(\Delta_{j+1/2}-\Delta_{j-1/2})+(\varphi(r_j)-\varphi(r_{j-1}))\Delta_{j-1/2}=O(\Delta x)\,O(\Delta x^2)+O(\Delta x^2)\,O(\Delta x)
+\]
+（(H2)を使う）を$\Delta x$で割った$O(\Delta x^2)$。LWの打ち切り誤差は$O(\Delta x^2)$（\cref{prop:05-adv-order}、$\Delta t\propto\Delta x$）なので和も同じ。(b) 厳密な新しい値は$u(x_j-c\Delta x)=u(x_*)$。\cref{thm:06-limiter}より数値の値は$\max(u(x_{j-1}),u(x_j))$以下で、$x_*$からの距離はそれぞれ$(1-c)\Delta x$と$c\Delta x$だから、差は$\frac12\abs{u_{xx}(x_*)}\min(c,1-c)^2\Delta x^2+O(\Delta x^3)$以上。打ち切り誤差は差を$\Delta t=c\Delta x/a$で割ったもので、$\Delta x$の1次以上である。
+\end{proof}
+代表的な制限関数は次の3つで、いずれも(H2)と$\varphi(1)=1$を満たす（\cref{fig:06-limiter}）。
+\emphx{minmod} $\max\{0,\min(1,r)\}$、\emphx{ファン・レール}$\frac{r+\abs r}{1+\abs r}$\cite{vanleer1974}、\emphx{スーパービー} $\max\{0,\min(2r,1),\min(r,2)\}$。3つとも$\varphi(r)/r=\varphi(1/r)$（$r>0$）という左右の対称性をもち、値は minmod $\le$ ファン・レール $\le$ スーパービーの順に大きい。大きいほど補正が強く、段差は鋭くなるが、滑らかな波を角ばらせる傾向がある（$\varphi$の領域の考え方は\cite{sweby1984}）。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=1,every node/.style={font=\small},xscale=1.5,yscale=1.4]
+\fill[bkblue!15] (0,0)--(1,2)--(4.2,2)--(4.2,0)--cycle;
+\draw[->] (-0.2,0)--(4.5,0) node[right]{$r$}; \draw[->] (0,-0.1)--(0,2.45) node[above]{$\varphi$};
+\foreach \x in {1,2,3,4}{\draw (\x,0.03)--(\x,-0.03) node[below]{$\x$};}
+\foreach \y in {1,2}{\draw (0.03,\y)--(-0.03,\y) node[left]{$\y$};}
+\draw[thick,bkgreen] (0,0)--(1,1)--(4.2,1) node[right]{minmod};
+\draw[thick,bkred] plot[domain=0:4.2,samples=60] (\x,{2*\x/(1+\x)}) node[above right=-1pt]{ファン・レール};
+\draw[thick,bkorange] (0,0)--(0.5,1)--(1,1)--(2,2)--(4.2,2) node[above]{スーパービー};
+\draw[dashed] (0,1)--(1,1); \fill (1,1) circle (0.04);
+\end{tikzpicture}
+\caption{青：\cref{thm:06-limiter}の領域$0\le\varphi\le\min(2,2r)$。ラックス・ウェンドロフ$\varphi=1$は$r<1/2$で領域の外に出る。}\label{fig:06-limiter}
+\end{figure}
+
+\cref{fig:06-square}は四角い波を1周運んだ結果である。LWには角の前後に上下の振動（値が$-0.23$から$1.23$）が出るが、流束制限を使った解には出ない。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.94\linewidth]{第1版/figs/ch06_square.pdf}
+\caption{$a=1$、$c=0.5$、200セル、1周後（$t=1$）。破線は厳密解。}\label{fig:06-square}
+\end{figure}
+
+\section{移流拡散：面の流束と非負性}\label{sec:06-ad}
+
+管の中の染料は、流れに運ばれ（$aU$）、濃い方から薄い方へ混ざる（$-D\,\partial_xu$。フィックの法則。第5章）。面の流束を$F_{j+1/2}=F^{\mathrm{adv}}-D(U_{j+1}-U_j)/\Delta x$とし、移流の部分を中心$a(U_j+U_{j+1})/2$か風上（$a>0$なら$aU_j$）にする。濃度は負にならないので、非負の値を非負に保つかを調べる。
+
+\begin{meidai}[非負性]\label{prop:06-nonneg}
+(H1) 周期境界、$J\ge3$、$r=D\Delta t/\Delta x^2>0$、$c=a\Delta t/\Delta x$。すべての非負の初期値で1歩後が非負であることは、中心差分では$\abs c/2\le r\le1/2$、風上差分では$2r+\abs c\le1$と同値。\ \Shoumei
+\end{meidai}
+\begin{proof}
+1歩は$U^{n+1}_j=\gamma_{-1}U_{j-1}+\gamma_0U_j+\gamma_1U_{j+1}$で、3つの係数が非負なら明らかに非負を保ち、逆に$U=\delta_{j0}$を入れると各係数が値として現れるので、非負性には全係数の非負が要る。中心差分では$(\gamma_{-1},\gamma_0,\gamma_1)=(r+c/2,\,1-2r,\,r-c/2)$。風上は$a$の符号の側で差分をとり、$c^+=\max(c,0)$、$c^-=\max(-c,0)$として$(r+c^+,\,1-2r-\abs c,\,r+c^-)$。
+\end{proof}
+中心差分の条件は$P=\abs a\Delta x/D=\abs c/r\le2$（格子の条件）と$r\le1/2$（時間の条件）である。$P\le2$は定常解が振動しない条件（\cref{thm:05-peclet}）と同じ境目で、FTCSの安定条件$c^2\le2r\le1$（\cref{thm:05-ad}）より強い。風上は$P$によらず、時間の刻みの条件だけで非負を保つ（その代わり数値拡散が加わる）。
+
+\begin{hanrei}[$P>2$の中心差分と、負の値の切り捨て]\label{cex:06-negative}
+$c=0.2$、$r=0.04$（$P=5$。$\abs G\le1$で安定）で$U=\delta_{j0}$から1歩進めると、$(U^1_{-1},U^1_0,U^1_1)=(-0.06,\,0.92,\,0.14)$で、負の濃度が出る。総量は$1$で正しい。そこで負の値を$0$にして総量が$1$になるように定数倍すると$(0,\,0.868,\,0.132)$になる。非負で総量も保たれるが、重心$\sum_jjU_j$は$0.132$で、正しい$c=0.2$（1歩で流れが運ぶ距離。元の1歩は$0.14+0.06=0.2$）ではない。保存と非負は必要な条件で、正しさの保証ではない。
+\end{hanrei}
+
+\textbf{確率の分布への案内。}$U_j\Delta x$を1つの粒子がセル$j$にいる確率とみると、保存形と非負性は、そのまま確率の保存（PR6 定理15.1）と非負性（PR6 定理15.11）になる。フォッカー・プランク方程式に固有の、定常解を保つ指数適合の流束（PR6 定理15.6）、チャン・クーパーの方法\cite{changcooper1970}などは、PR6 第15章で扱う。
+
+\section{数値実験}\label{sec:06-exp}
+
+\texttt{verify/sim\_ch06.py}で、合否の基準を実行前に書いて固定し、バーガース方程式のリーマン問題と定数係数の移流拡散を解いた（乱数なし。区間$[-1,2]$の段差は端に届かない）。全50項目が基準を満たした。
+\begin{itemize}
+\item \textbf{総量}：ゴドゥノフ流束とLF流束、$\Delta x=1/50$〜$1/400$で、総量の変化は端の流束の和と$10^{-14}$以内で一致した。
+\item \textbf{衝撃波の速さ}：左$1$右$0$の$t=1$の位置（値$0.5$を横切る点）と正しい$0.5$の差は、ゴドゥノフで$0.02\Delta x$、LFで$0.53\Delta x$以下（基準は$2\Delta x$以内）。
+\item \textbf{非負性と極値}：$P<2$の中心差分と$P=5$の風上は200歩で非負。3つの流束制限は、滑らかな山と四角い波の全歩で最大・最小を超えず、総変動も増えなかった。
+\item \textbf{負の対照}：非保存形は段差が動かず、LWは$-0.23$と$1.23$、$P=5$の中心差分は$-0.060$、\cref{cex:06-murman}の流束は全く動かなかった（同じ初期値のゴドゥノフは扇形に広がる）。
+\item \textbf{収束次数}（$N=100,200,400,800$の$L^1$誤差）：\cref{tab:06-order}。
+\end{itemize}
+\begin{table}[htbp]
+\centering\small
+\caption{移流（$c=0.5$、$t=1$）の$L^1$誤差の次数}\label{tab:06-order}
+\begin{tabular}{lccccc}
+\toprule
+初期値 & 風上 & LW & minmod & ファン・レール & スーパービー \\
+\midrule
+滑らか$\sin2\pi x$ & $0.98$ & $2.00$ & $1.90$ & $2.17$ & $1.94$ \\
+四角い波 & $0.50$ & $0.60$ & $0.65$ & $0.74$ & $1.00$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\linewidth]{第1版/figs/ch06_order.pdf}
+\caption{セルの数と$L^1$誤差（両対数）。}\label{fig:06-order}
+\end{figure}
+
+「2次の方法だから誤差は2次で減る」は、段差のある解には当てはまらない。四角い波の$L^1$の次数はどれも$1$以下で、最大値の誤差は、どの方法でも$N$を8倍にしても減らなかった（例：LW $0.60\to0.63$、スーパービー$0.34\to0.34$）。滑らかな解でも、打ち切り誤差は格子の位置によって極値で1次になる（\cref{prop:06-order}(b)）が、$L^1$ノルムの誤差の測定では$1.9$〜$2.2$だった。1つの初期値の実測で、一般の次数は決まらない。
+
+\section{この章の整理}\label{sec:06-summary}
+
+\begin{warnbox}
+「保存形なら正しい解に収束する」ではない。ラックス・ウェンドロフは収束を仮定した上で極限が弱解だと言うだけで、エントロピー解を選ぶには単調性などが要る。非保存形が悪いのは、段差のある解で保存則を崩すからで、滑らかな解だけを見れば整合的である。流束制限のTVD性は、ここでは定数係数の移流について示した。非線形の保存則で衝撃波の近くの誤差やエントロピー解への収束まで言ったものではない。
+\end{warnbox}
+
+\begin{linkbox}
+\textbf{この冊}：安定性と整合性は\cref{def:05-lax}、移流のスキームは\cref{thm:05-adv}、セル ペクレ数は\cref{thm:05-peclet}。\textbf{ほかの冊}：保存則とエントロピー解はM6 第1・9章、確率の保存と定常解はPR6 第15章。多次元・連立の保存則の数値解法は\cite{leveque2002}。単調性、高分解能の方法は\cite{harten1983,sweby1984,leveque2002}。
+\end{linkbox}
+
+\begin{linkbox}[数学の目と物理の目で見た整理]
+\textbf{数学で短く済むところ。}弱解、エントロピー解、一意性はM6の結果を使えば済む。\textbf{物理として新しいところ。}量の保存は区間の収支で、面の流束の打ち消し合いがそれを刻みの上に写す。交通の速さや衝撃波の向きは、式の形ではなく「何が保存するか」で決まる。\textbf{次元・単位。}流束は（量の単位）$\times$長さ／時間、$\lambda=\Delta t/\Delta x$は時間／長さ、$c,r,P$は無次元。\textbf{実験的背景。}量の保存は原理、流量が密度だけで決まるという交通のモデルやフィックの法則は経験に基づく近似である。\textbf{極限・近似。}$\nu\to0$の粘性の極限がエントロピー解を選ぶ。$\Delta x\to0$の正しい極限は、保存形と単調性で保証できる。
+\end{linkbox}
+
+\begin{summarybox}
+最初の問いの答え：非保存形の差分は、段差の所で量の出入りを守らないので、整合的で安定でも、保存則の正しい速さでない極限に落ち着く。面の流束の差で更新する保存形なら、収束すれば弱解になる。
+\begin{itemize}
+\item 保存形：$U^{n+1}=U^n-\lambda(F_{j+1/2}-F_{j-1/2})$。総量は端の流束だけで変わる。
+\item 単調＋保存形：極値を作らず、$L^1$縮小、TVD、極限はエントロピー解。ただし線形の場合は1次の精度まで。
+\item 流束制限は非線形にすることで2次に近い精度とTVDを両立する（極値の所では打ち切り誤差が1次になる格子がある）。
+\item 移流拡散の非負性：中心は$P\le2$かつ$r\le1/2$、風上は$2r+\abs c\le1$。
+\end{itemize}
+\textbf{訳語}：有限体積法（finite volume method）、保存形（conservative form）、数値流束（numerical flux）、整合性（consistency）、単調スキーム（monotone scheme）、総変動（total variation）、流束制限（flux limiter）、希薄波（rarefaction wave）、エントロピー解（entropy solution）。
+\end{summarybox}
+
+\noindent\textbf{次の章へ}\quad 有限体積法は段差に強いが、滑らかな解では2次程度の精度にとどまりやすい。第7章（予定。PDE III：スペクトル法と有限要素法）では、滑らかな解で刻みよりはるかに速く誤差が減る方法と、その方法が段差に弱いことを調べる。
+
+\section{演習}\label{sec:06-ex}
+
+\begin{enshu}\label{enshu:06-A1}\Nan{A}［計］（10分。道具：\cref{prop:06-total}）\quad
+断面が一定の管を液が速さ$v=0.20\,\mathrm{m/s}$で右へ流れ、溶けた物質の濃度を長さ$\Delta x=0.10\,\mathrm m$の4つのセルで表す。左端から濃度$4.0\,\mathrm{mol/m^3}$の液が入り、右端の出口の流束は$vU_4$とする。初めの濃度は順に$4.0,\,4.0,\,1.0,\,0.0\,\mathrm{mol/m^3}$。面の流束は風上（左のセルの値$\times v$）で、$\Delta t=0.25\,\mathrm s$。(1) 1歩後の4つの濃度を求めよ。(2) 断面積あたりの総量の変化が、(入った量)$-$(出た量)に一致することを単位をつけて確かめよ。(3) 面の流束の単位は何か。
+\end{enshu}
+\begin{enshu}\label{enshu:06-A2}\Nan{A}［計］（10分。道具：跳びの条件、エントロピー条件）\quad
+1車線の道路で、車の速さが$v(\rho)=v_{\max}(1-\rho/\rho_{\max})$、流量が$Q=\rho v(\rho)$（$v_{\max}=60\,\mathrm{km/h}$、$\rho_{\max}=150$台/km）というモデルを使う。$x<0$に密度$\rho_l$、$x>0$に密度$\rho_r$で始める。(1) $(\rho_l,\rho_r)=(30,150)$の跳びの速さを求めよ。(2) $(30,150)$と$(150,30)$のうち、衝撃波として許されるのはどちらか。流束$Q$が$\rho$について\textbf{凹}であることに注意する。(3) (1)の場合に、$\rho_t+Q'(\rho)\rho_x=0$を、各点の速さ$Q'(\rho)$の符号に応じた風上差分にすると何が起こるか、理由とともに述べよ。
+\end{enshu}
+\begin{enshu}\label{enshu:06-A3}\Nan{A}［計］（10分。道具：制限関数の定義）\quad
+隣り合う3つのセルの値が(i) $(1.0,\,1.2,\,2.0)$、(ii) $(1.0,\,1.8,\,2.0)$、(iii) $(1.0,\,2.0,\,1.5)$のとき、中央のセルの$r$と、minmod、ファン・レール、スーパービーの$\varphi(r)$を求めよ。
+\end{enshu}
+\begin{enshu}\label{enshu:06-B1}\Nan{B}［証明・計］（25分。道具：流束の定義）\quad
+バーガース方程式で、値が$[-1/2,1]$のとき、(1) 左右の値$(a,b)=(-0.5,1)$と$(1,-0.5)$について、ゴドゥノフ流束、$\lambda=0.5$のLF流束、流束$F(a,b)=\frac12\{f(a)+f(b)\}-\frac12\abs{(a+b)/2}(b-a)$を求めよ。(2) ゴドゥノフとLFのスキームが単調である$\lambda$の範囲を述べよ。(3) 第3の流束が単調でないことを、値の範囲内の例で示せ。
+\end{enshu}
+\begin{enshu}\label{enshu:06-B2}\Nan{B}［証明］（25分。道具：\cref{thm:06-limiter}の条件）\quad
+(1) $1\le\beta\le2$の関数$\varphi_\beta(r)=\max\{0,\min(\beta r,1),\min(r,\beta)\}$が$0\le\varphi\le\min(2,2r)$（$r\le0$で$0$）と$\varphi(1)=1$を満たすことを示し、$\beta=1,2$がそれぞれ何になるか述べよ。(2) $\varphi(r)=(r^2+r)/(1+r^2)$は同じ条件を満たすか。満たすように直せ。(3) $\varphi(r)=r$はどうか。
+\end{enshu}
+\begin{enshu}\label{enshu:06-B3}\Nan{B}［計］（25分。道具：非負性の条件）\quad
+流速$a=0.10\,\mathrm{m/s}$、拡散係数$D=1.0\times10^{-3}\,\mathrm{m^2/s}$（説明用の値）の移流拡散を、周期境界、$\Delta x=0.05\,\mathrm m$の陽的解法で解く。(1) $P$を求め、中心差分で非負性を保つ$\Delta t$があるか述べよ。(2) 風上差分で非負性を保つ$\Delta t$の上限を単位つきで求めよ。(3) 中心差分で非負性を保つには$\Delta x$をいくつ以下にすればよいか。そのとき$\Delta t$の上限はいくらか。
+\end{enshu}
+\begin{enshu}\label{enshu:06-B4}\Nan{B}［証明］（25分。道具：\cref{def:06-monotone}、\cref{thm:06-monotone}）\quad
+バーガース方程式の流束$F(a,b)=\frac12\max(a,0)^2+\frac12\min(b,0)^2$を考える。(1) 整合的であることを示せ。(2) 値が$[-M,M]$にあるとき、$\lambda M\le1$なら単調であることを示せ。(3) ゴドゥノフ流束と異なる値になる$(a,b)$をすべて述べ、そこでの大小を比べよ。
+\end{enshu}
+\begin{enshu}\label{enshu:06-C1}\Nan{C}［証明］（50分。道具：\cref{thm:06-monotone}の(b)と(c)）\quad
+単調で保存形のスキーム（$F$は各引数で定数$L$のリプシッツ連続、値は$[m,M]$）で、初期値の総変動は有限とする。(1) $U^0\le V^0$（すべての$j$）ならすべての$n$で$U^n\le V^n$であることを示せ。(2) $\sum_j\abs{U^1_j-U^0_j}\le2L\lambda\,\TV(U^0)$を示せ。(3) $\Delta x\sum_j\abs{U^n_j-U^m_j}\le2L\,\TV(U^0)\,\abs{t_n-t_m}$を示せ。
+\end{enshu}
+\begin{enshu}\label{enshu:06-C2}\Nan{C}［証明・計］（45分。道具：\cref{lem:06-harten}）\quad
+(1) LF流束の非線形のスキーム$U^{n+1}_j=\frac12(U_{j+1}+U_{j-1})-\frac\lambda2\{f(U_{j+1})-f(U_{j-1})\}$（$f\in C^1$、$\lambda\max\abs{f'}\le1$）を、\cref{lem:06-harten}の(H1)の形に書き、(H2)を確かめて総変動が増えないことを示せ。(2) 移流のラックス・ウェンドロフ法は、$0<c<1$のとき総変動を増やす段差の初期値があることを示せ。
+\end{enshu}
+\begin{enshu}\label{enshu:06-C3}\Nan{C}［証明・計］（50分。道具：\cref{thm:06-monotone}の(d)、\cref{cex:06-murman}）\quad
+\cref{cex:06-murman}の左$-1$右$1$の動かない状態に、$k=0$の離散エントロピー不等式
+$\abs{U^{n+1}_j-k}\le\abs{U^n_j-k}-\lambda\{Q_{j+1/2}-Q_{j-1/2}\}$（$Q(a,b)=F(a\vee k,b\vee k)-F(a\wedge k,b\wedge k)$）を調べる。(1) 面$(-1,1)$と定数の面で$Q$を求め、どのセルで不等式が破れるか示せ。(2) ゴドゥノフ流束（$\lambda\le1$）では1歩後の値はどうなるか。面の左右のセルについて求め、不等式が成り立つ理由を述べよ。(3) 流束$F$の場合の極限が、弱解だがエントロピー解でないことを示せ。
+\end{enshu}
+\begin{enshu}\label{enshu:06-D1}\Nan{D}［計算機］（数時間。道具：保存形の離散化）\quad
+浅い水路の水の深さ$h$と流速$v$は、重力加速度$g=9.8\,\mathrm{m/s^2}$として$h_t+(hv)_x=0$、$(hv)_t+(hv^2+\frac12gh^2)_x=0$（浅水波方程式。底は平らで摩擦を無視するモデル）に従う。$x<0$で$h=2\,\mathrm m$、$x>0$で$h=1\,\mathrm m$、$v=0$の堰の崩壊を、未知量$(h,hv)$の保存形で解け。(a) 成分ごとに何がそのまま言え、何が言えないか。(b) 合否の基準を先に決めて調べよ。
+\end{enshu}

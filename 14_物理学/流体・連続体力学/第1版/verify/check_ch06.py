@@ -274,6 +274,24 @@ for Qs, aa, d in [(2.0, 1.0, 1.5), (-3.0, 0.5, 2.0), (1.0, 1.0, 10.0)]:
     close(Fx, 1.3 * Qs**2 * aa**2 / (2 * np.pi * d * (d**2 - aa**2)), 1e-9, "B1")
     close(Fy, 0, 1e-9)
 
+# ---- 6.7節: 湧き出しと円柱に一様流を重ねると抗力が出る（表面の圧力の積分） ----
+for Qs, aa, d, Us in [(2.0, 1.0, 1.5, 0.7), (-3.0, 0.5, 2.0, 1.4)]:
+    e = aa * aa / d
+
+    def p_mix(th):
+        z = aa * np.exp(1j * th)
+        f = Us * (1 - aa**2 / z**2) + Qs / (2 * np.pi) * (1 / (z - d) + 1 / (z - e) - 1 / z)
+        close((f * z).real, 0, 1e-9, "mix: 不透過")
+        return -0.5 * RHO * abs(f) ** 2
+
+    Fx = -pint(lambda th: p_mix(th) * np.cos(th) * aa)
+    close(Fx, RHO * Qs**2 * aa**2 / (2 * np.pi * d * (d**2 - aa**2)) - RHO * Us * Qs * aa**2 / d**2, 1e-9, "mix drag")
+    # 表面の速さ（演習B1の解答）
+    for th in [0.4, 2.0, 4.5]:
+        z = aa * np.exp(1j * th)
+        f = Qs / (2 * np.pi) * (1 / (z - d) + 1 / (z - e) - 1 / z)
+        close(abs(f), abs(Qs) * d * abs(np.sin(th)) / (np.pi * abs(z - d) ** 2), 1e-9, "B1 speed")
+
 # ---- 演習B2: 楕円（パネル法は別の方法） ----
 for ratio in [0.2, 0.5]:
     al_e = 0.1
