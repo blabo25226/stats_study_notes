@@ -218,7 +218,88 @@ def vorticity_transport_and_flux():
             close(sum(strengths[j]/(point-points[j]) for j in range(3) if j != i), 0)
 
 
+def conservation_identities():
+    # エネルギーとヘリシティの局所的な保存の式。u は発散0の一般の場とし、
+    # 時間微分はオイラー方程式 du/dt = -(u・∇)u - ∇q（q = p/ρ）で置き換える。
+    x, y, z = coordinates = sp.symbols("x y z", real=True)
+    potential = sp.Matrix([sp.Function(name)(x, y, z) for name in ("A", "B", "C")])
+    u = curl(potential, coordinates)
+    q = sp.Function("q")(x, y, z)
+
+    def grad(f):
+        return sp.Matrix([sp.diff(f, axis) for axis in coordinates])
+
+    def div(field):
+        return sum(sp.diff(field[i], coordinates[i]) for i in range(3))
+
+    ut = -u.jacobian(coordinates)*u - grad(q)
+    omega = curl(u, coordinates)
+    speed = u.dot(u)/2
+    assert sp.expand(u.dot(ut) + div(u*(speed+q))) == 0
+    helicity = ut.dot(omega) + u.dot(curl(ut, coordinates))
+    assert sp.expand(helicity + div(u*u.dot(omega) + omega*(q-speed))) == 0
+
+
+def point_vortex_weak_form():
+    # Σ_ij Γ_iΓ_j H_φ(x_i,x_j) と d/dt ΣΓ_i φ(x_i) を乱数でない固定の点で比べる。
+    points = np.array([[-0.55, 0.15], [0.55, 0.0], [0.15, 0.8]])
+    strengths = np.array([2.0, 1.1, -0.8])
+
+    def kernel(r):
+        return np.array([-r[1], r[0]])/(2*np.pi*np.dot(r, r))
+
+    def phi(p):
+        return math.exp(-np.dot(p-[0.2, -0.1], p-[0.2, -0.1]))
+
+    def grad_phi(p):
+        return -2*(p-[0.2, -0.1])*phi(p)
+
+    velocity = np.array([
+        sum(strengths[j]*kernel(points[i]-points[j]) for j in range(3) if j != i)
+        for i in range(3)
+    ])
+    step = 1e-5
+    lhs = sum(
+        strengths[i]*(phi(points[i]+step*velocity[i])-phi(points[i]-step*velocity[i]))/(2*step)
+        for i in range(3)
+    )
+    rhs = sum(
+        strengths[i]*strengths[j]
+        * np.dot(kernel(points[i]-points[j]), grad_phi(points[i])-grad_phi(points[j]))/2
+        for i in range(3) for j in range(3) if i != j
+    )
+    close(lhs, rhs, 1e-8)
+
+
+def stretched_tube_check():
+    # 演習C1(3)：軸へ寄せながら回る流れで、渦度の式と ω=ω0 λ を確かめる。
+    x, y, z, t, w0 = sp.symbols("x y z t omega0", real=True)
+    coordinates = (x, y, z)
+    lam = sp.Function("lam")(t)
+    beta = lam.diff(t)/lam
+    spin = w0*lam/2
+    u = sp.Matrix([-beta*x/2-spin*y, spin*x-beta*y/2, beta*z])
+    omega = curl(u, coordinates)
+    assert sp.simplify(omega - sp.Matrix([0, 0, w0*lam])) == sp.zeros(3, 1)
+    residual = (omega.diff(t) + omega.jacobian(coordinates)*u
+                - u.jacobian(coordinates)*omega)
+    assert sp.simplify(residual) == sp.zeros(3, 1)
+    acceleration = u.diff(t) + u.jacobian(coordinates)*u
+    assert sp.simplify(curl(acceleration, coordinates)) == sp.zeros(3, 1)
+
+
+def fixed_frame_quadratic():
+    # f(y)=c y^2 の固定した枠と運んだ輪の循環。
+    c, ell, yb, yt, v, t = sp.symbols("c ell y_b y_t V t")
+    fixed = ell*(c*(yb-v*t)**2 - c*(yt-v*t)**2)
+    assert sp.expand(fixed + c*ell*(yt-yb)*(yt+yb-2*v*t)) == 0
+
+
 if __name__ == "__main__":
+    conservation_identities()
+    point_vortex_weak_form()
+    stretched_tube_check()
+    fixed_frame_quadratic()
     symbolic_checks()
     pressure_and_meter_checks()
     circulation_checks()
