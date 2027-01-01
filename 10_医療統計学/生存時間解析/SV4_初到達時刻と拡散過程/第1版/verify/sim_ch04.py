@@ -383,11 +383,11 @@ def run_all():
     ax1.legend(loc="upper right", fontsize=7.6, frameon=True, framealpha=0.92, edgecolor="#cccccc")
     ax1.grid(alpha=0.22)
 
-    ax2.plot(t_grid_plot, s_closed_plot, color="#1F4E79", lw=2.2, label="Closed form (Thm 4.5)")
+    ax2.plot(t_grid_plot, s_closed_plot, color="#1F4E79", lw=2.2, label="Closed form (Thm 4.8)")
     ax2.plot(t_grid_plot, s_eig_plot, color="#A12A2A", lw=1.35, ls="--", label="FD eigenexpansion ($R=6$)")
     ax2.plot(t_grid_plot[::5], surv_mc_plot[::5], "o", ms=3.5, mfc="none", mec="#2E6B30", mew=1.0,
              label="MC + bridge ($\\Delta t=0.005$)")
-    ax2.plot(t_grid_plot, surv_coarse_plot, color="#B35C00", lw=1.2, ls=":", label="Coarse Euler ($\\Delta t=0.05$)")
+    ax2.plot(t_grid_plot, surv_coarse_plot, color="#B35C00", lw=1.2, ls=":", label="Coarse monitoring ($\\Delta t=0.05$)")
     ax2.set_xlim(0, 3.0)
     ax2.set_ylim(0, 1.04)
     ax2.set_xlabel("$t$")

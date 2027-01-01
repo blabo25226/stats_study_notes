@@ -6,7 +6,7 @@
 検証項目:
 1. 平均初到達時刻の二重積分公式（反射・吸収、両端吸収）と境界値問題 Lm=-1 の有限差分・ODE 解の照合
 2. 最小の例（ドリフトなし BM）、線形障壁（付表計算含む）の厳密一致
-3. OU 過程の平均値 0 到達（定理4.5）の後退 PDE 残差、密度・ハザード、t->0 / t->infty / theta->0 極限
+3. OU 過程の平均値 0 到達（定理4.8）の後退 PDE 残差、密度・ハザード、t->0 / t->infty / theta->0 極限
 4. 固有関数展開（両端吸収および C1 の反射・吸収）とクランク・ニコルソン PDE 数値解の照合、および C1 級数恒等式
 5. OU 過程の一般の壁 a != 0 のラプラス変換（放物柱関数 D_{-alpha/theta}）の ODE 残差と数値積分の照合
 6. 演習 A1〜A3、B1〜B4、C1〜C2 および本文・反例・表の全数値の独立計算による確認
@@ -131,7 +131,7 @@ def check_mfpt_formulas():
 
 
 def check_ou_zero_barrier():
-    print("[2] Checking OU hitting 0 (Thm 4.5): backward PDE residual, density, hazard, limits...")
+    print("[2] Checking OU hitting 0 (Thm 4.8): backward PDE residual, density, hazard, limits...")
     theta, sigma = 1.3, 0.9
 
     def s_fun(t):
@@ -176,11 +176,15 @@ def check_ou_zero_barrier():
     assert abs(u_small - u_bm) < 1e-5
 
     # Check Table values for ch04 OU (theta=1, sigma=1, x0=1.5)
+    table = {0.25: (0.9916, 0.1665, 0.1679), 0.5: (0.8944, 0.5515, 0.6166), 1.0: (0.5987, 0.5445, 0.9096),
+             2.0: (0.2280, 0.2258, 0.9905), 3.0: (0.0842, 0.0841, 0.9988)}
     for t in [0.25, 0.5, 1.0, 2.0, 3.0]:
         s = np.expm1(2.0 * t) / 2.0
         u = 2.0 * norm.cdf(1.5 / math.sqrt(s)) - 1.0
         f = 1.5 * math.exp(2.0 * t) / (s**1.5) * norm.pdf(1.5 / math.sqrt(s))
         h = f / u
+        for got, want in zip((u, f, h), table[t]):
+            assert abs(got - want) < 5.1e-5, f"Table 4.2 mismatch at t={t}: {got} vs {want}"
         print(f"    OU(1,1,1.5) t={t:4.2f}: S={u:.4f}, f={f:.4f}, lam={h:.4f}")
     print(f"    max PDE residual = {max_res:.2e}, max |f + u_t| = {max_f_res:.2e}, mass = {mass:.8f}")
 
@@ -290,7 +294,7 @@ def check_ou_laplace_general_wall():
                 1e-6, 15.0, epsabs=1e-10, epsrel=1e-9, limit=200,
             )
             assert abs(ratio - num_int) < 1e-6, f"a=0 Laplace mismatch: {ratio} vs {num_int}"
-    print("    a=0 Laplace ratio matches numerical integral of Thm 4.5 density")
+    print("    a=0 Laplace ratio matches numerical integral of Thm 4.8 density")
 
     # 3. Verify alpha = theta identity: w_theta(x) == const * e^{theta x^2/sigma^2} * Phi(-x sqrt(2 theta)/sigma)
     for x in [-1.0, 0.0, 0.5, 1.5]:
@@ -340,18 +344,26 @@ def check_ou_laplace_general_wall():
 
 def check_exercises_and_counterexamples():
     print("[5] Checking exercises and counterexamples...")
-    # A1: BM on (0,4), sigma=2, x=1
-    m_a1 = (4.0 - 1.0) * (1.0 - 0.0) / (2.0**2)
-    assert abs(m_a1 - 0.75) < 1e-12
-    assert abs((1.0 / 4.0) - 0.25) < 1e-12
+    # Reflect at 0, absorb at r: m(0) from the double integral, by nested quadrature
+    def m0_reflect(b, a, r):
+        def psi(y):
+            return math.exp(integrate.quad(lambda u: 2.0 * b / a, 0.0, y)[0])
+
+        def inner(y):
+            return integrate.quad(lambda z: psi(z) / a, 0.0, y, epsabs=1e-13, epsrel=1e-13)[0]
+
+        return integrate.quad(lambda y: 2.0 * inner(y) / psi(y), 0.0, r, epsabs=1e-13, epsrel=1e-13)[0]
+
+    # A1: BM on (0,4), sigma=2, x=1; finite differences for (sigma^2/2) m'' = -1, m(0)=m(4)=0
+    n = 399
+    h = 4.0 / (n + 1)
+    L = (2.0**2 / 2.0) * (-2 * np.eye(n) + np.eye(n, k=1) + np.eye(n, k=-1)) / h**2
+    m_fd = linalg.solve(L, -np.ones(n))
+    assert abs(m_fd[99] - 0.75) < 1e-9
 
     # A2: dX = dt + sqrt(2) dW on [0, 2], 0 reflect, 2 absorb
-    # psi(y) = e^y, psi/a = e^y/2, int_0^y = (e^y - 1)/2, m(x) = int_x^2 (1 - e^{-y}) dy = (2 - x) - (e^{-x} - e^{-2})
-    m_a2_0 = 2.0 - (1.0 - math.exp(-2.0))
-    # WAIT: check sign carefully! b = +1, a = 2 => 2b/a = +1 => psi(y) = e^y.
-    # m(x) = 2 int_x^2 e^{-y} (int_0^y (e^z / 2) dz) dy = int_x^2 e^{-y} (e^y - 1) dy = int_x^2 (1 - e^{-y}) dy = (2 - x) + (e^{-2} - e^{-x}).
-    # Check ODE: m'(x) = -1 + e^{-x} (m'(0)=0!), m''(x) = -e^{-x}, Lm = m' + m'' = -1! m(2) = 0!
-    assert abs(m_a2_0 - (1.0 + math.exp(-2.0))) < 1e-12
+    m_a2_0 = m0_reflect(1.0, 2.0, 2.0)
+    assert abs(m_a2_0 - (1.0 + math.exp(-2.0))) < 1e-10
     print(f"    A2 (b=+1, sig^2=2, r=2): m(0) = 1 + e^-2 = {m_a2_0:.6f}")
 
     # A3: OU theta=1, sigma=sqrt(2), x0=2, t = 0.5*log(2) -> s(t)=1 -> S(t) = 2*Phi(2)-1
@@ -369,8 +381,8 @@ def check_exercises_and_counterexamples():
     q2 = lambda x: 1.0 - x**2
     assert abs(q2(1.0)) < 1e-12 and abs(q2(0.0) - 0.0 - 1.0) < 1e-12
     # m(x) for b=1, a=2, [0,1]: m(x) = (1-x) + (e^{-1} - e^{-x})
-    m_b1_0 = math.exp(-1.0)
-    assert abs(m_b1_0 - (1.0 + math.exp(-1.0) - 1.0)) < 1e-12
+    m_b1_0 = m0_reflect(1.0, 2.0, 1.0)
+    assert abs(m_b1_0 - math.exp(-1.0)) < 1e-10
     print(f"    B1: m(0) = e^-1 = {m_b1_0:.6f}")
 
     # B3: linear barrier U(x)=mu*x (b=-mu, a=2D), D=1, mu=1, r=2
@@ -408,10 +420,163 @@ def check_exercises_and_counterexamples():
             print("    sim_ch04_results.json verified (all_pass=True)")
 
 
+def check_added_claims():
+    print("[6] Checking further exercises, counterexamples and statements...")
+    # A3
+    assert abs((2.0 * norm.cdf(2.0) - 1.0) - 0.9545) < 5e-5
+    haz = lambda t: (2.0 * 2.0 * math.exp(2 * t) / math.expm1(2 * t) ** 1.5 * norm.pdf(2.0 / math.sqrt(math.expm1(2 * t)))
+                     / (2.0 * norm.cdf(2.0 / math.sqrt(math.expm1(2 * t))) - 1.0))
+    assert abs(haz(10.0) - 1.0) < 1e-6
+    # B3(3): double integral with D=1, mu=1, r=2
+    m0 = integrate.quad(lambda y: math.exp(y) * integrate.quad(lambda z: math.exp(-z), 0, y)[0], 0, 2)[0]
+    assert abs(m0 - 4.3891) < 5e-5 and abs(math.exp(2) - 7.3891) < 5e-5
+    assert abs((math.exp(2) - m0) / m0 - 0.6835) < 5e-5
+
+    # Counterexample (iii) / C2(4): repelling OU, corrected m satisfies Lm=-1, m(0)=0, m<0, slope -1/(theta x)
+    for th, sg in [(1.0, 1.0), (0.7, 1.4)]:
+        k = th / sg**2
+        mp_ = lambda y: -(2.0 / sg**2) * integrate.quad(lambda z: math.exp(k * (z**2 - y**2)), 0, y, epsabs=1e-13, epsrel=1e-13, limit=200)[0]
+        m = lambda x: integrate.quad(mp_, 0, x, epsabs=1e-12, epsrel=1e-12, limit=200)[0]
+        assert m(0.0) == 0.0
+        for x in [0.4, 1.0, 1.9]:
+            h = 1e-3
+            d1 = (m(x + h) - m(x - h)) / (2 * h)
+            d2 = (m(x + h) - 2 * m(x) + m(x - h)) / h**2
+            assert abs(th * x * d1 + 0.5 * sg**2 * d2 + 1.0) < 1e-4
+            assert m(x) < 0
+        assert abs(mp_(12.0) * th * 12.0 + 1.0) < 0.02
+    # (iv): r^2-x^2 from the formula; with absorption at 0 the chance of reaching r first is x/r < 1
+    assert abs(integrate.quad(lambda y: 2 * y, 0.5, 2.0)[0] - (4.0 - 0.25)) < 1e-12
+    n = 199
+    A = -2 * np.eye(n) + np.eye(n, k=1) + np.eye(n, k=-1)
+    rhs = np.zeros(n); rhs[-1] = -1.0
+    assert abs(linalg.solve(A, rhs)[49] - 0.25) < 1e-10
+
+    # B4(2): inequality and integrability of the tail
+    z = np.linspace(0, 8, 801)
+    assert np.all(2 * norm.cdf(z) - 1 <= math.sqrt(2 / math.pi) * z + 1e-15)
+    th, sg, x0 = 0.8, 1.3, 1.1
+    s = lambda t: sg**2 * math.expm1(2 * th * t) / (2 * th)
+    for t in [1.0, 2.0, 5.0]:
+        bound = 2 * x0 * math.sqrt(th) / (sg * math.sqrt(math.pi * (1 - math.exp(-2 * th)))) * math.exp(-th * t)
+        assert 2 * norm.cdf(x0 / math.sqrt(s(t))) - 1 <= bound
+
+    # C2(2),(3): w_theta solves Lw=theta w, is decreasing and bounded; ratio of v exceeds the true value
+    for th, sg in [(1.0, 1.0), (0.6, 1.5)]:
+        k = th / sg**2
+        I = lambda x: math.sqrt(math.pi / k) * norm.cdf(-x * math.sqrt(2 * k))
+        w = lambda x: math.exp(k * x**2) * I(x)
+        v = lambda x: math.exp(k * x**2)
+        for x in [-1.2, 0.3, 1.4]:
+            h = 1e-4
+            assert abs(I(x) - integrate.quad(lambda y: math.exp(-k * y**2), x, np.inf)[0]) < 1e-8
+            d1 = (w(x + h) - w(x - h)) / (2 * h)
+            d2 = (w(x + h) - 2 * w(x) + w(x - h)) / h**2
+            assert abs(-th * x * d1 + 0.5 * sg**2 * d2 - th * w(x)) < 1e-5 * w(x)
+            assert d1 < 0
+        for x in [0.5, 2.0, 4.0]:
+            assert 0 < w(x) <= sg**2 / (2 * th * x)
+        for a, x in [(-2.0, 0.0), (-1.0, 1.0), (0.5, 1.5)]:
+            assert w(x) / w(a) < v(x) / v(a)
+    # boundary term bound in C2(3): kappa > 1 and the bound goes to 0
+    th, t = 1.0, 2.0
+    h = 0.5 * math.log1p(math.exp(-2 * th * t)) / (2 * th)
+    kappa = 1 / (math.exp(2 * th * h) - math.exp(-2 * th * t))
+    assert kappa > 1
+    nn = math.ceil(t / h)
+    assert nn * math.exp(min(700.0, th * 1000.0**2 - kappa * th * 999.0**2)) < 1e-12
+
+    # alpha = 2 theta: D_{-2}, and the integral representation R_p (p = alpha/theta)
+    def R(p, z):
+        return integrate.quad(lambda u: math.exp(-z * u - u * u / 2) * p, 0, np.inf)[0] if p == 0 else (
+            integrate.quad(lambda u: math.exp(-z * u**(1 / p) - u**(2 / p) / 2), 0, np.inf, epsabs=1e-13, epsrel=1e-13, limit=200)[0]
+            / special.gamma(p + 1))  # substitution u = xi^p
+    for z in [-1.0, 0.3, 1.7]:
+        d2 = math.exp(-z * z / 4) - z * math.exp(z * z / 4) * math.sqrt(2 * math.pi) * norm.cdf(-z)
+        assert abs(d2 - special.pbdv(-2.0, z)[0]) < 1e-10
+        w2 = lambda s: 1 - s * math.exp(s * s / 2) * math.sqrt(2 * math.pi) * norm.cdf(-s)
+        h = 1e-4
+        assert abs((w2(z + h) - 2 * w2(z) + w2(z - h)) / h**2 - z * (w2(z + h) - w2(z - h)) / (2 * h) - 2 * w2(z)) < 1e-5
+        for p in [0.5, 1.0, 2.0, 3.5]:
+            assert abs(R(p, z) - math.exp(z * z / 4) * special.pbdv(-p, z)[0]) < 1e-7 * R(p, z)
+            h = 1e-3
+            d1 = (R(p, z + h) - R(p, z - h)) / (2 * h)
+            dd = (R(p, z + h) - 2 * R(p, z) + R(p, z - h)) / h**2
+            assert abs(dd - z * d1 - p * R(p, z)) < 1e-4 * R(p, z) and d1 < 0
+
+    # C1(2): m(0) > 1/nu_1 (finite differences; reflect at 0, absorb at a)
+    for b, sig, a in [(lambda x: 0 * x, lambda x: 1 + 0 * x, 1.0), (lambda x: 6 + 0 * x, lambda x: math.sqrt(2) + 0 * x, 1.0),
+                      (lambda x: -3 * x + 1, lambda x: 1 + 0.5 * x, 2.0)]:
+        N = 500; h = a / N; xs = np.arange(N) * h
+        bb, aa = b(xs), sig(xs) ** 2
+        L = np.zeros((N, N))
+        L[0, 0], L[0, 1] = -aa[0] / h**2, aa[0] / h**2
+        for i in range(1, N):
+            L[i, i - 1] = aa[i] / (2 * h**2) - bb[i] / (2 * h)
+            L[i, i] = -aa[i] / h**2
+            if i + 1 < N:
+                L[i, i + 1] = aa[i] / (2 * h**2) + bb[i] / (2 * h)
+        m0 = linalg.solve(L, -np.ones(N))[0]
+        nu1 = min(linalg.eigvals(-L).real)
+        assert m0 * nu1 > 1.01, (m0, nu1)
+
+    # Example 4.2: image representation equals the series; counterexample: derivative at 0 is negative
+    def hh(t, x):
+        return 2 * sum(norm.cdf(-(2 * k + 1 - x) / math.sqrt(t)) - norm.cdf(-(2 * k + 1 + x) / math.sqrt(t)) for k in range(60))
+    for t in [0.02, 0.3]:
+        assert abs(hh(t, 1.0) - 1) < 1e-12
+        for x in [0.1, 0.5, 0.8]:
+            ser = sum(4 / ((2 * k + 1) * math.pi) * math.sin((2 * k + 1) * math.pi * x) * math.exp(-((2 * k + 1) * math.pi) ** 2 * t / 2) for k in range(200))
+            assert abs(1 - hh(t, x) - hh(t, 1 - x) - ser) < 1e-10
+        e = 1e-5
+        d = -(hh(t, e) - hh(t, 0.0)) / e
+        assert abs(d + 4 / math.sqrt(t) * sum(norm.pdf((2 * k + 1) / math.sqrt(t)) for k in range(60))) < 1e-6 and d < 0
+
+    # Half-line Brownian motion: three hazard regimes (x0 = sigma = 1)
+    def haz_bm(t, mu):  # mu > 0: toward the barrier
+        f = math.exp(-(1 - mu * t) ** 2 / (2 * t)) / math.sqrt(2 * math.pi * t**3)
+        S = norm.cdf((1 - mu * t) / math.sqrt(t)) - math.exp(2 * mu) * norm.cdf((-1 - mu * t) / math.sqrt(t))
+        return f / S, f, S
+    lam = integrate.quad(lambda u: math.exp(-u / 2) * (200 / (200 + u)) ** 1.5 * math.exp(-((1 / (200 + u)) - 1 / 200) / 2), 0, np.inf)[0]
+    assert abs((1 / lam - 0.5) / (3 / (2 * 200)) - 1) < 0.05
+    assert abs(haz_bm(1e4, 0.0)[0] * 2e4 - 1) < 1e-3
+    assert abs(haz_bm(40.0, -1.0)[2] - (1 - math.exp(-2))) < 1e-6 and haz_bm(40.0, -1.0)[0] < 1e-9
+
+    # D1(3): conditional density at entry integrates to 1
+    t0, x0 = 0.7, 1.3
+    v, mu = (1 - math.exp(-2 * t0)) / 2, x0 * math.exp(-t0)
+    dens = lambda y: (norm.pdf(y, mu, math.sqrt(v)) - norm.pdf(y, -mu, math.sqrt(v))) / (2 * norm.cdf(mu / math.sqrt(v)) - 1)
+    assert abs(integrate.quad(dens, 0, np.inf)[0] - 1) < 1e-10
+
+    # Truncation error of the k-th eigenvalue (reflect at R, theta=sigma=1): powers of R seen numerically
+    import mpmath as mp
+    mp.mp.dps = 60
+
+    def shift(k, R):
+        f = lambda nu: mp.diff(lambda x: x * mp.hyp1f1((1 - nu) / 2, mp.mpf(3) / 2, x * x), R)
+        root = 2 * k - 1
+        guess = root + mp.mpf(R) ** (4 * k - 3) * mp.e ** (-R * R)
+        return mp.findroot(f, guess) - root
+    powers = []
+    for k in (1, 2, 3):
+        e6, e8 = shift(k, 6), shift(k, 8)
+        powers.append(float(mp.log((e8 / mp.e ** -64) / (e6 / mp.e ** -36)) / mp.log(mp.mpf(8) / 6)))
+    print(f"    observed powers of R for k=1,2,3: {[round(q, 2) for q in powers]}")
+    assert abs(powers[0] - 1) < 0.2 and powers[1] > powers[0] + 2 and powers[2] > powers[1] + 2
+    data = json.loads((HERE / "sim_ch04_results.json").read_text(encoding="utf-8"))
+    assert {3.0, 4.0} <= {row["R"] for row in data["E1"]["truncation_sweep"]}
+    for row in data["E1"]["truncation_sweep"]:
+        if row["R"] in (3.0, 4.0):
+            ratio = row["err"] / (2 / math.sqrt(math.pi) * row["R"] * math.exp(-row["R"] ** 2))
+            print(f"    E1 R={row['R']}: error / ((2/sqrt(pi)) R e^-R^2) = {ratio:.3f}")
+            assert 0.9 < ratio < 1.0
+
+
 if __name__ == "__main__":
     check_mfpt_formulas()
     check_ou_zero_barrier()
     check_eigenexpansion()
     check_ou_laplace_general_wall()
     check_exercises_and_counterexamples()
+    check_added_claims()
     print("ALL CHECKS PASSED.")

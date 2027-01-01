@@ -1,5 +1,9 @@
 """第3章の数値・恒等式・有限の反例を、本文の式を写すのとは別の計算で確かめる。不一致は非0で終了。"""
+import pathlib
+import re
+
 import numpy as np
+import sympy as sp
 from scipy.integrate import quad, solve_ivp
 from scipy.spatial.transform import Rotation
 from scipy.special import erfc
@@ -186,12 +190,42 @@ def rhs(t, w):
 sol = solve_ivp(rhs, (0, 1.0), np.zeros(N - 1), method="BDF", rtol=1e-9, atol=1e-11)
 close(sol.y[:, -1], 2 * (1 - norm.cdf(z[1:-1] / np.sqrt(2.0))), 2e-4, rel=False)
 close(erfc(z / 2), 2 * (1 - norm.cdf(z / np.sqrt(2))), 1e-12)
-# 図の点（y は mm、nu=1e-6）
-for uu, ymm, t in [(0.724, 0.5, 1), (0.480, 1, 1), (0.289, 1.5, 1), (0.157, 2, 1), (0.034, 3, 1), (0.005, 4, 1),
-                   (0.724, 1.58, 10), (0.480, 3.16, 10), (0.289, 4.74, 10), (0.157, 6.32, 10), (0.034, 9.49, 10),
-                   (0.005, 12.65, 10), (0.724, 5, 100), (0.480, 10, 100), (0.289, 15, 100), (0.157, 20, 100),
-                   (0.034, 30, 100)]:
-    close(erfc(ymm * 1e-3 / (2 * np.sqrt(nu * t))), uu, 1e-3, rel=False)
+# 図の点（y は mm、nu=1e-6）。本文の座標を読み取って厳密値と比べる
+tex = (pathlib.Path(__file__).resolve().parent.parent / "parts" / "ch03.tex").read_text(encoding="utf-8")
+curves = re.findall(r"\\addplot\[[^\]]*\] coordinates \{([^}]*)\}", tex)
+true(len(curves) == 3)
+for body, t in zip(curves, (1, 10, 100)):
+    for uu, ymm in re.findall(r"\(([\d.]+),([\d.]+)\)", body):
+        close(erfc(float(ymm) * 1e-3 / (2 * np.sqrt(nu * t))), float(uu), 1e-3, rel=False)
+
+# 局所エントロピー生成の式（記号計算）。密度は連続の式をみたすように時間微分を置き換える
+X = sp.symbols("x y z")
+tm = sp.symbols("t")
+rho_, T_ = [sp.Function(n)(*X, tm) for n in ("rho", "T")]
+u_ = [sp.Function(f"u{i}")(*X, tm) for i in range(3)]
+q_ = [sp.Function(f"q{i}")(*X, tm) for i in range(3)]
+th_ = sum(u_[i].diff(X[i]) for i in range(3))
+D = lambda f: f.diff(tm) + sum(u_[i] * f.diff(X[i]) for i in range(3))
+cont = {rho_.diff(tm): -sum((rho_ * u_[i]).diff(X[i]) for i in range(3))}
+true(sp.simplify(D(1 / rho_).subs(cont).doit() - th_ / rho_) == 0)
+phi_ = sp.Symbol("phi")  # tau:e
+lhs = (phi_ - sum(q_[i].diff(X[i]) for i in range(3))) / T_
+rhs_ = (-sum((q_[i] / T_).diff(X[i]) for i in range(3)) + phi_ / T_
+        - sum(q_[i] * T_.diff(X[i]) for i in range(3)) / T_ ** 2)
+true(sp.simplify(lhs - rhs_) == 0)
+
+# 水の粘性率の表の値（IAPWS 2008、臨界点近くの補正を除く式）
+H0 = [1.67752, 2.20462, 0.6366564, -0.241605]
+H1 = {(0, 0): 0.520094, (1, 0): 0.0850895, (2, 0): -1.08374, (3, 0): -0.289555, (0, 1): 0.222531,
+      (1, 1): 0.999115, (2, 1): 1.88797, (3, 1): 1.26613, (5, 1): 0.120573, (0, 2): -0.281378,
+      (1, 2): -0.906851, (2, 2): -0.772479, (3, 2): -0.489837, (4, 2): -0.257040, (0, 3): 0.161913,
+      (1, 3): 0.257399, (0, 4): -0.0325372, (3, 4): 0.0698452, (4, 5): 0.00872102, (3, 6): -0.00435673,
+      (5, 6): -0.000593264}
+for Tk, rw, val in [(298.15, 998.0, 889.7351), (373.15, 1000.0, 307.883622)]:
+    tr_, d_ = Tk / 647.096, rw / 322.0
+    m0 = 100 * tr_ ** 0.5 / sum(h_ / tr_ ** i for i, h_ in enumerate(H0))
+    m1 = np.exp(d_ * sum(v * (1 / tr_ - 1) ** i * (d_ - 1) ** j for (i, j), v in H1.items()))
+    close(m0 * m1, val, 1e-6)
 
 # ---- 演習 ----
 gd = 0.50 / 2.0e-3  # A1
@@ -204,6 +238,9 @@ close(np.sum(tau * e), 0.236, 1e-9, rel=False)
 close(1.0e5 - np.trace(tau) / 3, 99999.992, 1e-7, rel=False)
 z75 = norm.ppf(0.75)  # A3
 close(z75, 0.6745, 5e-5, rel=False)
+up67, up68 = round(norm.sf(0.67), 4), round(norm.sf(0.68), 4)  # 付表の4桁の値と直線補間
+close([up67, up68], [0.2514, 0.2483], 1e-12, rel=False)
+close(0.67 + 0.01 * (up67 - 0.25) / (up67 - up68), 0.6745, 5e-5, rel=False)
 close(0.005 ** 2 / (2 * 1e-6 * z75 ** 2), 27.48, 0.02, rel=False)
 close(0.005 ** 2 / (2 * 7e-3 * z75 ** 2), 3.93e-3, 1e-5, rel=False)
 # B1（2層：界面条件を連立）

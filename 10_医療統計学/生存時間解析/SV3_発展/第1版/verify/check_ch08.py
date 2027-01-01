@@ -227,6 +227,9 @@ for i in range(N):
 th_bad, _ = em_step(thm, post2)
 drop = loglik(th_bad) - loglik(thm)
 check("EM: 2点求積の E ステップでは下がる", drop < -0.5, f"{drop:.2f}")
+close("本文: 下がる量 6.46", -drop, 6.46, 5e-3)
+close("本文: 対数尤度の初期値 -205.0", lls[0], -205.0, 0.05)
+close("本文: 25回後 -180.0", lls[-1], -180.0, 0.05)
 
 # ---------------------------------------------------------------- (2) 求積
 def target(n, ybar=1.5, alpha=1.0, T=3.0, lam=0.2):
@@ -252,6 +255,15 @@ for n in (1, 5, 20, 50):
     table[n] = (mode, sd, fixed / exact - 1, adap / exact - 1, lap / exact - 1)
     print("    n=%d mode=%.4f sd=%.4f fixed=%.3e adapt=%.3e laplace=%.3e" % (n, *table[n]))
 check("固定節点の誤差は n=50 で大きい", abs(table[50][2]) > 0.5 > abs(table[1][2]) and abs(table[50][3]) < 1e-4)
+# 表8.2の各値（最頻値, 広がり, 固定, 適応, ラプラス）。有効2桁の丸めを許容
+_tab = {1: (0.33, 0.59, -2.2e-2, 1.0e-4, 6.3e-3), 5: (0.98, 0.36, -6.1e-2, 7.8e-6, 2.2e-3),
+        20: (1.32, 0.21, 1.6, 1.0e-7, 4.4e-4), 50: (1.42, 0.14, 2.6, 2.2e-9, 1.0e-4)}
+for _n, _row in _tab.items():
+    close("表8.2 n=%d 最頻値" % _n, table[_n][0], _row[0], 5e-3)
+    close("表8.2 n=%d 広がり" % _n, table[_n][1], _row[1], 5e-3)
+    for _j, _lab in ((2, "固定"), (3, "適応"), (4, "ラプラス")):
+        _unit = 10.0 ** (math.floor(math.log10(abs(_row[_j]))) - 1)
+        close("表8.2 n=%d %s" % (_n, _lab), table[_n][_j], _row[_j], 0.51 * _unit)
 # 節点1個 = ラプラス近似
 u1, w1 = hermgauss(1)
 logf, mode, m, exact, sd = target(5)
@@ -335,6 +347,21 @@ before = pi_dyn(5, 2, *hist)
 between = pi_dyn(5, 3, *hist)
 after = pi_dyn(5, 3, [0.0, 1.0, 2.0, 3.0], [0.2, 0.9, 1.5, 2.6])
 print("    pi(5|2)=%.4f pi(5|3, no new)=%.4f pi(5|3,y=2.6)=%.4f" % (before, between, after))
+# 定理8.12の数値例。quad とは別に、b の格子上で事後分布を直接作って照合する
+def pi_grid(u, t, times, ys):
+    w_ = stats.norm.pdf(b, 0, SB) * S(t)
+    for s_, y_ in zip(times, ys):
+        w_ = w_ * lik(s_, y_)
+    return float((w_ * S(u) / S(t)).sum() / w_.sum())
+
+
+_h3 = [0.0, 1.0, 2.0]
+for _ys, _val in (([-0.8, -0.1, 0.5], 0.755), ([0.2, 0.9, 1.5], 0.634), ([1.2, 1.9, 2.5], 0.482)):
+    close("pi(4|2) %.3f" % _val, pi_grid(4, 2, _h3, _ys), _val, 5e-4)
+close("pi(5|2)", pi_grid(5, 2, *hist), 0.475, 5e-4)
+close("pi(5|3) 測定なし", pi_grid(5, 3, *hist), 0.585, 5e-4)
+close("pi(5|3) y=2.6", pi_grid(5, 3, [0.0, 1.0, 2.0, 3.0], [0.2, 0.9, 1.5, 2.6]), 0.534, 5e-4)
+close("付表 e^{-0.2}", p0, 0.8187, 5e-5)
 # 反例: 傾きの変量効果があると単調でない
 D2 = np.diag([1.0, 0.5])
 
@@ -358,6 +385,8 @@ def pi_slope(y0, y1, u=6.0, t=1.0, sig=0.5, al=1.0, lam=0.1):
 vals = [pi_slope(y0, 1.0) for y0 in (-1.0, 0.0, 1.0)]
 print("    slope counterexample:", [round(v, 4) for v in vals])
 check("反例: 時刻0の値が高いほど予測生存が上がる", vals[0] < vals[1] < vals[2])
+for _y0, _v_, _val in zip((-1, 0, 1), vals, (0.063, 0.154, 0.288)):
+    close("反例8.13 y0=%d" % _y0, _v_, _val, 5e-4)
 
 # ---------------------------------------------------------------- (6) カルマン
 def kalman(times, r, om, v, s2):
@@ -408,7 +437,7 @@ for s, t in [(1.0, 2.5), (2.0, 2.0)]:
 
 # 消滅つき前進方程式: 生き残った人の分布はパス計算と一致し、正規でない
 om, tau, c, al = 1.0, 1.0, 0.5, 1.0
-x = np.linspace(-6, 6, 481)
+x = np.linspace(-7, 7, 1121)
 h = x[1] - x[0]
 p = stats.norm.pdf(x, 0, tau / math.sqrt(2 * om))
 M = len(x)
@@ -423,7 +452,7 @@ for i in range(M - 1):
     Lop[i + 1, i] += jl / h
     Lop[i + 1, i + 1] += jr / h
 Lop -= np.diag(c * np.exp(al * x))
-dt, nt = 0.01, 200
+dt, nt = 0.004, 500
 Ainv = np.linalg.inv(np.eye(M) - dt / 2 * Lop)
 Step = Ainv @ (np.eye(M) + dt / 2 * Lop)
 for _ in range(nt):
@@ -450,6 +479,11 @@ se = wgt.std() / math.sqrt(npath)
 check("S(2): 前進方程式とパス平均", abs(S_fp - S_mc) < 4 * se + 1e-3, f"{S_fp:.4f} vs {S_mc:.4f} se {se:.4f}")
 print("    survivors at t=2: mean %.4f var %.4f skew %.4f (stationary var %.2f)" % (mean, var, skew, tau ** 2 / (2 * om)))
 check("生き残った人の分布は正規でない（歪度）", skew < -0.02)
+close("生存者の平均 -0.205", mean, -0.205, 5e-4)
+close("生存者の分散 0.452", var, 0.452, 5e-4)
+close("生存者の歪度 -0.039", skew, -0.039, 5e-4)
+close("S(2) 格子解 0.337", S_fp, 0.337, 5e-4)
+close("S(2) 経路の平均 0.336", S_mc, 0.336, 5e-4)
 
 # ---------------------------------------------------------------- 演習の数値
 # A2
@@ -471,6 +505,7 @@ b0hat = 0.5
 num = sum(((y - b0hat - m) ** 2).sum() + len(y) * v_ for y, m, v_ in zip(ys, mu_, V_))
 close("B1 sigma^2", num / 4, 0.75, 1e-12)
 close("B1 D", np.mean(mu_ ** 2 + V_), 0.5, 1e-12)
+close("B1 定数項（基準ハザードと同時に最大化）", sum((y - m).sum() for y, m in zip(ys, mu_)) / 4, 0.5, 1e-12)
 # B2 スターリング
 for n, lap_expect in ((1, 0.9221), (4, 0.02296)):
     lap = math.exp(-n) * math.sqrt(2 * math.pi / n)

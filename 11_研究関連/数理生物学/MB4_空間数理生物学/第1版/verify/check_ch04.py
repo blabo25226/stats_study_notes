@@ -140,21 +140,29 @@ def check_cubic_quintic():
                     assert abs(f(Am, s)) < 1e-10
                     assert fpm > 0  # 中間枝は不安定
 
-    # 本文・例題の具体値: a = 2 のとき sigma_sn = -1, sigma_M = -3/4, A_+^2(sigma_M) = 3/2
-    assert abs(-2.0**2 / 4.0 - (-1.0)) < 1e-14
-    assert abs(-3.0 * 2.0**2 / 16.0 - (-0.75)) < 1e-14
-    # a = 1 (演習) のとき sigma_sn = -1/4, sigma_M = -3/16
-    assert abs(-1.0 / 4.0 - (-0.25)) < 1e-14
-    assert abs(-3.0 / 16.0 - (-0.1875)) < 1e-14
-    # 演習: a=2, sigma=-0.75 での上枝 A_+ = sqrt(3/2), 下枝 A_- = sqrt(1/2)
-    a, s = 2.0, -0.75
-    assert abs((a + math.sqrt(a**2 + 4 * s)) / 2 - 1.5) < 1e-12
-    assert abs((a - math.sqrt(a**2 + 4 * s)) / 2 - 0.5) < 1e-12
+    # 本文・例題・演習の具体値 (a = 2): 平衡点を多項式の根として数値で求める
+    def positive_roots(s):
+        rs = np.roots([-1.0, 0.0, 2.0, 0.0, s, 0.0])
+        return sorted(r.real for r in rs if abs(r.imag) < 1e-6 and r.real > 1e-6)
+
+    assert len(positive_roots(-1.0 - 1e-4)) == 0 and len(positive_roots(-1.0 + 1e-4)) == 2  # sigma_sn = -1
+    Am, Ap = positive_roots(-0.75)
+    assert abs(Ap - math.sqrt(1.5)) < 1e-10 and abs(Am - math.sqrt(0.5)) < 1e-10
+    grid = np.linspace(0.0, Ap, 20001)  # V(A_+) = -int_0^{A_+} f dA = 0 がマクスウェル点
+    fv = -0.75 * grid + 2.0 * grid**3 - grid**5
+    assert abs(np.sum(0.5 * (fv[1:] + fv[:-1]) * np.diff(grid))) < 1e-8
+
+    # 定理 (c): 固定した sigma での長時間の行き先
+    for s, A0, target in [(0.3, 0.01, None), (-1.2, 2.0, 0.0), (-0.75, 0.75, math.sqrt(1.5)), (-0.75, 0.65, 0.0)]:
+        end = rk4_scalar(lambda t, A, ss=s: ss * A + 2.0 * A**3 - A**5, A0, 200.0, 20000)
+        if target is None:
+            target = positive_roots(s)[-1]
+        assert abs(end - target) < 1e-6, (s, A0, end)
     print("[OK] Cubic-quintic equilibria, stability, potential, Maxwell point")
 
 
 def check_lyapunov_and_truncation():
-    """(3) リャプノフ汎関数の微分 (dF/dt = -int u_t^2 dx) と (4) 1モード射影係数 3/4。"""
+    """(3) リヤプノフ汎関数の微分 (dF/dt = -int u_t^2 dx) と (4) 1モード射影係数 3/4。"""
     # (3) 複数の滑らかな周期関数で F[u] の時間微分を擬スペクトルで検証
     N = 128
     x = np.linspace(0.0, 2.0 * np.pi, N, endpoint=False)
@@ -329,12 +337,37 @@ def check_multiscale_coeffs():
 
     # スケール変換 A_T = A + 4 A_{XX} - 3 |A|^2 A -> tilde{A}_T = tilde{A} + tilde{A}_{tilde{X}tilde{X}} - |tilde{A}|^2 tilde{A}
     # X = 2 * tilde{X}, A = tilde{A} / sqrt(3)
-    # Check: (1/sqrt(3)) A_tilde_T = (1/sqrt(3)) A_tilde + 4 * (1/4) * (1/sqrt(3)) A_tilde_XX - 3 * (1/3) * (1/sqrt(3)) |A_tilde|^2 A_tilde
-    assert abs(4.0 / (2.0**2) - 1.0) < 1e-15
-    assert abs(3.0 / (math.sqrt(3.0)**2) - 1.0) < 1e-15
+    # 平面波 At = sqrt(1-q^2) e^{iq Xt} を A(X) = At(X/2)/sqrt(3) に戻し、
+    # A_T = A + 4 A_XX - 3|A|^2 A の定常解になることを差分で確かめる
+    for q in [0.3, 0.7]:
+        def A_of(X, qq=q):
+            return math.sqrt(1.0 - qq**2) * np.exp(1j * qq * X / 2.0) / math.sqrt(3.0)
+        X0, d = 0.37, 1e-4
+        A0v = A_of(X0)
+        Axx = (A_of(X0 + d) - 2.0 * A0v + A_of(X0 - d)) / d**2
+        assert abs(A0v + 4.0 * Axx - 3.0 * abs(A0v)**2 * A0v) < 1e-6
 
-    # e^{3ix} の項: L_0 e^{3ix} = -(1 - 9)^2 e^{3ix} = -64 e^{3ix} => u_3 の非共鳴解係数 = -A^3 / 64
-    assert abs((1.0 - 3.0**2)**2 - 64.0) < 1e-15
+    # e^{3ix} の項: L_0 u_3 + (-u_1^3 の 3x 成分) = 0 を数値で解くと u_3 の係数は -A^3/64
+    wave = np.fft.fftfreq(N, d=1.0 / N)
+    A = 0.5 + 0.3j
+    u1 = 2.0 * (A * np.exp(1j * x)).real
+    forcing = np.fft.fft(u1**3)[3] / N
+    assert abs(forcing / (-(1.0 - wave[3]**2)**2) - (-A**3 / 64.0)) < 1e-12
+    # 1モード値への相対補正 eps/384: cos x, cos 3x, ... の定常解をニュートン法で解く
+    modes = np.arange(1, 10, 2)
+    xx = np.linspace(0.0, 2.0 * np.pi, 256, endpoint=False)
+    C = np.cos(np.outer(xx, modes))
+    for eps_ in [0.01, 0.04, 0.09]:
+        a_star = 2.0 * math.sqrt(eps_ / 3.0)
+        coef = np.zeros(len(modes))
+        coef[0] = a_star
+        for _ in range(20):
+            u = C @ coef
+            res = (eps_ - (1.0 - modes**2)**2) * coef - (2.0 / len(xx)) * (C.T @ u**3)
+            jac = np.diag(eps_ - (1.0 - modes**2)**2) - (2.0 / len(xx)) * (C.T @ (3.0 * u[:, None]**2 * C))
+            coef = coef - np.linalg.solve(jac, res)
+        assert abs((coef[0] / a_star - 1.0) / (eps_ / 384.0) - 1.0) < 0.02
+        assert abs(coef[1] / (-coef[0]**3 / 256.0) - 1.0) < 0.02
     print("[OK] Multiscale expansion coefficients (4, 3, 64) and rescaling")
 
 
@@ -466,7 +499,26 @@ def check_stripes_hexagons():
     y_h2 = np.array([A_h2, A_h2, A_h2, 0.0, 0.0, 0.0])
     ev_h6_u = np.sort(np.linalg.eigvals(num_jac_c6(y_h2, 5.0, gamma, h)).real)
     assert ev_h6_u[-1] > 0.0
-    print("[OK] Stripes/hexagons real 3D stability bounds and complex 6D numerical check")
+    # 定理 (d): 6次元の固有値 = 実3次元の固有値 + 虚部の3個
+    for gamma in [1.0, 0.5, -0.8]:
+        for h in [1.5, 2.0, 3.0]:
+            for s in [0.5, 2.0, 5.0]:
+                r = math.sqrt(s)
+                tr = [(1.0 - h) * s + gamma * r, (1.0 - h) * s - gamma * r]
+                cases = [([r, 0.0, 0.0], [-2.0 * s] + tr + [0.0] + tr)]
+                for sg in [1.0, -1.0]:
+                    A = (gamma + sg * math.sqrt(gamma**2 + 4.0 * (1.0 + 2.0 * h) * s)) / (2.0 * (1.0 + 2.0 * h))
+                    mr = gamma * A - 2.0 * (1.0 + 2.0 * h) * A**2
+                    mt = 2.0 * A * ((h - 1.0) * A - gamma)
+                    cases.append(([A, A, A], [mr, mt, mt, -3.0 * gamma * A, 0.0, 0.0]))
+                for a_eq, expect in cases:
+                    y = np.array(list(a_eq) + [0.0, 0.0, 0.0])
+                    assert np.linalg.norm(rhs_complex6(y, s, gamma, h)) < 1e-10
+                    J6 = num_jac_c6(y, s, gamma, h)
+                    assert np.max(np.abs(J6[:3, 3:])) < 1e-8 and np.max(np.abs(J6[3:, :3])) < 1e-8
+                    got = np.sort(np.linalg.eigvals(J6).real)
+                    assert np.max(np.abs(got - np.sort(expect))) < 1e-5, (gamma, h, s, got, expect)
+    print("[OK] Stripes/hexagons real 3D stability bounds and complex 6D eigenvalues")
 
 
 def check_exercises_numbers():
@@ -481,11 +533,20 @@ def check_exercises_numbers():
     y_ex = 1.0 / math.sqrt(4.0 + 12.0 * math.exp(-4.0 * t))
     assert abs(y_num - y_ex) < 1e-10
 
-    # A2: Cubic-quintic A' = sigma*A + 2A^3 - A^5
-    assert abs(-2.0**2 / 4.0 - (-1.0)) < 1e-15
-    assert abs(-3.0 * 2.0**2 / 16.0 - (-0.75)) < 1e-15
-    assert abs(math.sqrt(1.5) - 1.224744871391589) < 1e-12
-    assert abs(math.sqrt(0.5) - 0.7071067811865476) < 1e-12
+    # A2 の値は check_cubic_quintic で方程式から確かめる
+
+    # 例4.2: sigma=0.5, g=2, A0=0.1 の先端の差 -6 e^{-t}
+    t_e = 8.0
+    y_e = rk4_scalar(lambda tt, A: 0.5 * A - 2.0 * A**3, 0.1, t_e, 4000)
+    assert abs((y_e - 0.5) / math.exp(-t_e) - (-6.0)) < 0.05
+
+    # 図4.4 の説明: eps=0.04, 流れ0 の初期値での F(0) は約 46.4
+    rng = np.random.default_rng(np.random.SeedSequence(202704).spawn(3)[0])
+    u_init = 0.01 * rng.standard_normal(64)
+    kk = np.fft.fftfreq(64, d=1.0 / 64)
+    op0 = np.fft.ifft((1.0 - kk**2) * np.fft.fft(u_init)).real
+    F0 = (2.0 * np.pi / 64) * np.sum(-0.5 * 0.04 * u_init**2 + 0.5 * op0**2 + 0.25 * u_init**4)
+    assert abs(F0 - 46.4) < 0.1, F0
 
     # A3: Eckhaus for SH, eps = 0.04 => |k-1| < 0.1 (existence), <= 0.1/sqrt(3) (stable)
     eps = 0.04
@@ -536,23 +597,24 @@ def check_exercises_numbers():
     assert abs(sigs - 1.0) < 1e-15
     assert abs(sigh - 5.0) < 1e-15
 
-    # C1: Complex GL with dispersion or modified cubic (Eckhaus on finite periodic domain L)
-    # A_T = A + A_XX - |A|^2 A on periodic [0, L]: allowed ell_n = 2*pi*n / L (n=1,2,...)
-    # Wait: plane wave q = 2*pi*m/L also discrete! Check largest unstable ell_n:
-    # ell_n^2 < 2*(3q^2 - 1) => for n=1 to be unstable: (2pi/L)^2 < 2*(3q^2 - 1)
-    # => q^2 > 1/3 + (2pi^2)/(3*L^2)
+    # C1: 実係数GL方程式の有限周期 L でのエックハウス条件
     for L in [10.0, 20.0]:
         q2_thr = 1.0 / 3.0 + 2.0 * math.pi**2 / (3.0 * L**2)
         ell1 = 2.0 * math.pi / L
         for q2 in [q2_thr - 0.01, q2_thr + 0.01]:
             if q2 >= 1.0:
                 continue
-            r02 = 1.0 - q2
             c = ell1**2 * (ell1**2 + 2.0 * (1.0 - 3.0 * q2))
             if q2 < q2_thr:
                 assert c > 0.0
             else:
                 assert c < 0.0
+    # C1(2): L=10, m=1 (q=pi/5): q^2 = pi^2/25 > 1/3 だが q^2 < 1/3 + 2*pi^2/300 (pi^2 < 10)
+    q_c1 = math.pi / 5.0
+    assert q_c1**2 > 1.0 / 3.0
+    assert q_c1**2 < 1.0 / 3.0 + 2.0 * math.pi**2 / 300.0
+    # L=2*pi では q=m (整数), q^2<1 => m=0 のみ
+    assert [m for m in range(-5, 6) if (2.0 * math.pi * m / (2.0 * math.pi))**2 < 1.0] == [0]
 
     # C2: Swift-Hohenberg with quadratic + cubic: u_t = eps*u - (1+d_x^2)^2 u + alpha*u^2 - u^3
     # Lyapunov functional: F[u] = int { -eps/2 u^2 + 1/2 ((1+d_x^2)u)^2 - alpha/3 u^3 + 1/4 u^4 } dx
@@ -591,9 +653,18 @@ def check_exercises_numbers():
     c0_t = 2.0 * alpha * abs(A_test)**2
     c2_t = alpha * A_test**2 / 9.0
     u2_t = (c0_t + c2_t * np.exp(2j * x) + np.conj(c2_t) * np.exp(-2j * x)).real
-    # Check L_0 u2_t == -alpha * u1_t^2
+    # Check L_0 u2_t == -alpha * u1_t^2 (Nyquist モードの (1-k^2)^2 増幅による丸め誤差を考慮)
     L0_u2 = -np.fft.ifft(((1.0 - k**2)**2) * np.fft.fft(u2_t)).real
-    assert np.max(np.abs(L0_u2 + alpha * u1_t**2)) < 1e-12
+    assert np.max(np.abs(L0_u2 + alpha * u1_t**2)) < 1e-7
+    # D1 の波数判定確認: L = 32*pi, eps = 0.09
+    L_d1 = 32.0 * math.pi
+    Lt_d1 = 0.3 * L_d1 / 2.0
+    q2_thr_d1 = 1.0 / 3.0 + 2.0 * math.pi**2 / (3.0 * Lt_d1**2)
+    assert abs(q2_thr_d1 - (1.0 / 3.0 + 2.0 / 69.12)) < 1e-12
+    q_k15 = (15.0 / 16.0 - 1.0) / 0.15
+    q_k18 = (18.0 / 16.0 - 1.0) / 0.15
+    assert q_k15**2 < 1.0 / 3.0
+    assert q_k18**2 > q2_thr_d1 and abs(18.0 / 16.0 - 1.0) < 0.15
     # Check e^{ix} coeff of (2*alpha*u1_t*u2_t - u1_t^3)
     nl3 = 2.0 * alpha * u1_t * u2_t - u1_t**3
     c1_nl3 = np.sum(nl3 * np.exp(-1j * x)) / N
