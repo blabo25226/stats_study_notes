@@ -6346,6 +6346,572 @@ $\ell(q)=12\log q+10\log(1-q)+4\log(1+2q)$は$(0,1)$で狭義に凹（3項とも
 \textbf{既知の部分}：遅れの分布が分かれば、各日の届いた数は\cref{prop:07-thin}の間引き（ポアソンの発生の場合）で補正でき、遅れの分布は切断の尤度で推定できる（\cref{thm:07-trunc}）。\textbf{この教材で確かめていないこと}：2つを同時に推定したときの偏りと区間の被覆率。\textbf{達成の判定}：データの作り方（真の$R_t$、$w$、遅れの分布、締め切り）、推定法、比べる量を実行前に書き、直近の数日と過去の日の偏りと被覆率を複数の乱数の種で示す。\textbf{最初の一手}：日ごとの発生$I_t$を潜在変数、届いた数を$\Bin(I_t,G(T-t))$として、$G$を固定した場合のEMアルゴリズムかマルコフ連鎖モンテカルロ法から始め、次に$G$を切断の尤度の推定と交互に更新する。交互の更新は出発点にすぎず、これだけでは$G$の不確かさが$R_t$の区間に入らない。最後は$G$の母数も$R_t$と一緒に事後分布から抽出し、$G$を固定した場合と区間の幅や被覆率を比べる。$G$を推定するには日ごとの合計では足りないので、データには発生日と遅れの組（報告の三角表）を持たせる。
 \end{kaitou}
 
+% ===== ch08.tex =====
+\setcounter{chapter}{7}
+\chapter{機構モデルと臨床統計の接続}\label{ch:08}
+
+\begin{goalbox}
+\begin{enumerate}
+\item 縮む細胞と増える細胞の和の模型から悪化の時刻を定め、母数を動かしたときの向きを判定できる（\cref{thm:08-tau}、\cref{prop:08-depth}）。
+\item 個人差や確率過程から生存時間の分布を作り、時刻だけでは機構が決まらないことと、大きさの経過で分かることを示せる（\cref{prop:08-frailty}、\cref{prop:08-nomech}、\cref{prop:08-incr}）。
+\item 残った細胞の模型から比例ハザードが出る条件と、壊れる条件を示せる（\cref{thm:08-cure}）。
+\item 大きさの経過と生存時間の同時の尤度を、仮定を挙げて書ける（\cref{prop:08-joint}）。
+\item 検査の間隔、測定誤差、群の分け方が「悪化までの時間」や群の比較をどう変えるかを、式で説明できる（\cref{thm:08-interval}、\cref{prop:08-false}、\cref{prop:08-confirm}、\cref{prop:08-landmark}）。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad 確率と統計（ST1：尤度、正規分布、幾何分布）、大数の強法則（PR2第5章の定理5.10）、生存関数とハザード（SV1）。腫瘍の増殖と治療の模型はこの冊の第1〜4章、混合効果モデルはMS1-A第4章、ジョイントモデル（英語でJoint Model。経時測定と生存時間の同時の模型）とランドマーク解析と治癒モデルはSV3第6・7・11章、初到達時刻はSV4第2章、区間打ち切りはSV1第3・12章が正本である。
+
+\noindent\textbf{この章の立場}\quad この章は模型と統計の数学を扱うもので、治療の判断や助言をするものではない。実データは使わず、数値はすべて説明用の値である。
+
+\noindent\textbf{証明なしに使う定理}
+\begin{enumerate}[label=(F\arabic*),leftmargin=*,itemsep=1pt]
+\item （SV3第7章）定理7.5：時刻$0$の1回の測定に誤差があると傾きが$\rho$倍に縮む。系7.12：脱落すると縦断側だけの解析の平均が偏る。
+\item （SV3第11章）定理11.7：残った原因の数がポアソンなら$S(t)=e^{-\theta F(t)}$。命題11.9：$\theta$にだけ共変量が入れば比例ハザード。
+\item （SV4第2章、命題2.2・2.7と系2.4）ドリフトのあるブラウン運動の初到達時刻の分布（逆ガウス分布）。
+\item （SV3第6章）定理6.2：ランドマーク解析の妥当性。定理6.5：定数強度のもとでの薄まり。
+\item （PR2第5章の定理5.10）独立同分布で可積分な確率変数の標本平均は、平均にa.s.収束する。
+\end{enumerate}
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{この章の記号}\label{tab:08-symbols}
+\begin{tabular}{L{38mm}L{102mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$y(t)$、$y_0$、$u(t)=y(t)/y_0$ & 時刻$t$の腫瘍の大きさ、治療開始時の大きさ、その比 \\
+$p$、$d$、$g$ & 増える細胞の割合、縮む速さ、増える速さ（第1章の比成長率$g(N)$とは別） \\
+$\kappa$ & 悪化の基準の割合。第4章の$\kappa$（殺傷の効き目）は、この章では$\kappa_4$と書く \\
+$t_*$、$u_*$、$\tau$ & $u$の最小点と最小値、真の値で決まる悪化の時刻（第4章の投与間隔$\tau$とは別） \\
+$T$、$\Delta$、$T_\Delta$ & 悪化などの事象の時刻（確率変数）、検査の間隔、記録される時刻 \\
+$N$、$Z_i$、$F$、$f$、$D$ & 再び増える力のある細胞の数、各細胞が再発を起こすまでの時間、その分布関数と密度、線量 \\
+$\alpha$ & \cref{sec:08-cure}では線量の効き目、\cref{sec:08-joint}では大きさとハザードの結びつき（SV3と同じ） \\
+$\lambda$、$h(t\mid b)$、$h_0$ & ハザードまたは指数分布の率、個人差$b$を与えたハザード、基準ハザード \\
+$\sigma$、$\sigma_W$、$\varepsilon_j$ & 測定誤差の標準偏差、ブラウン運動の係数、測定誤差 \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\section{最初の問い}\label{sec:08-intro}
+
+\begin{quote}
+\textbf{最初の問い}\quad 2つの治療で、腫瘍の大きさの変わり方はまったく同じなのに、「悪化までの時間」の中央値が1か月違った。違っていたのは検査の間隔だけだった。悪化までの時間は、体の中で起きることと、測り方と、決め方のどれで決まっているのか。
+\end{quote}
+
+\emphx{腫瘍}は、体の中で細胞が勝手に増えてできたかたまりである。治療でいったん縮み、その後また大きくなることがある。大きさは画像などで測るが、\emphx{壊死}（死んだ細胞が組織に残ること）などがあるので、大きさは生きた細胞の数そのものではない。また、小さすぎるものは見つからない（見分けられる最小の大きさを\emphx{検出限界}という）。
+
+人工の値で、開始時の大きさを$1$とした曲線を$u(t)=0.8e^{-0.15t}+0.2e^{0.028t}$（$t$は週）とし、「それまでの最小値の$1.2$倍に達したら悪化」と決める。この曲線では、悪化の時刻は約$29.0$週である。4週ごとに検査すれば初めて基準を超えて見つかるのは$32$週、12週ごとなら$36$週になる（\cref{fig:08-open}）。全員がこの曲線をたどるなら、2つの群の中央値は4週（約1か月）違う。曲線は同じで、違うのは検査の予定だけである。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\linewidth]{第1版/figs/fig_ch08_opening.pdf}
+\caption{同じ大きさの曲線（灰色）を4週ごと（左）と12週ごと（右）に測る。破線は最小値の$1.2$倍、点線は悪化が記録される時刻。人工の値。}\label{fig:08-open}
+\end{figure}
+
+この章は、体の中の模型（\cref{sec:08-size,sec:08-indiv,sec:08-cure,sec:08-joint}）と、測り方・決め方（\cref{sec:08-interval,sec:08-error,sec:08-response}）を順に分けて調べる。
+
+\section{大きさの模型と悪化の時刻}\label{sec:08-size}
+
+「悪化までの時間」を曲線から計算するには、縮んでから増える曲線が要る。第4章の\cref{thm:04-logkill}を、効き方の違う2つの集団に別々に使うと得られる。薬の効く集団は増殖率$r_S>0$、効き目$\kappa_4>0$、一定の濃度$c$で$\dot S=(r_S-\kappa_4c)S$、効かない集団は濃度$0$と同じ扱いで$\dot R=r_RR$とする（競争は無視する。\cref{thm:04-comp-inv}の競争模型で$K$が十分大きい場合に当たる近似）。定理の仮定（増殖率と効き目が正、初期値が正、$c$は非負で有界）はどちらも満たされる。$d=\kappa_4c-r_S>0$、$g=r_R>0$、開始時の効かない集団の割合を$p$とすると
+\begin{equation}\label{eq:08-size}
+u(t)=(1-p)e^{-dt}+pe^{gt}\qquad(t\ge0,\ 0<p<1,\ d>0,\ g>0).
+\end{equation}
+大きさが2倍になる時間を\emphx{倍加時間}という。増える部分だけの倍加時間は$\log2/g$である。
+
+\begin{teigi}[悪化の時刻]\label{def:08-tau}
+\cref{eq:08-size}の$u$と$\kappa>0$に対し、$\underline u(t)=\min_{0\le s\le t}u(s)$を「それまでの最小値」とし、
+\[
+\tau=\inf\{t\ge0:u(t)\ge(1+\kappa)\,\underline u(t)\}
+\]
+を（真の値で決まる）\emphx{悪化の時刻}という。
+\end{teigi}
+
+\noindent 例えば$u$が下がり続ける間は$u(t)=\underline u(t)$なので悪化ではない。開始時の大きさの$1.2$倍を超えたかどうか、という決め方は別の定義で、これは\cref{prop:08-depth}で比べる。固形がんの効果判定の基準として広く名前の挙がるものにRECIST 1.1\cite{eisenhauer2009}があるが、本文を読んでいないので内容はここでは使わない。この章の$\kappa$は説明用の値である。
+
+\begin{teiri}[最小点と悪化の時刻]\label{thm:08-tau}
+(H1) $0<p<1$。(H2) $d>0$。(H3) $g>0$。このとき次が成り立つ。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $u$は狭義凸で、$[0,\infty)$の最小点$t_*$はただ1つである。$t_*>0$となるのは$(1-p)d>pg$のときに限り、そのとき
+\begin{equation}\label{eq:08-tstar}
+t_*=\frac{1}{d+g}\log\frac{d(1-p)}{gp}.
+\end{equation}
+そうでなければ$t_*=0$である。
+\item $u_*=u(t_*)$とおくと、$u(t)=(1+\kappa)u_*$をみたす$t>t_*$がただ1つあり、それが$\tau$である。$t\ge0$で「$u(t)\ge(1+\kappa)\underline u(t)$」と「$t\ge\tau$」は同値である。
+\item $\tau$は$y_0$によらない。
+\end{enumerate}
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+(a) $u''(t)=d^2(1-p)e^{-dt}+g^2pe^{gt}>0$（(H1)〜(H3)）だから$u'$は狭義に増える。$u'(0)=pg-(1-p)d$で、(H3)と$p>0$より$u'(t)\to\infty$。$u'(0)<0$なら$u'$の零点がただ1つ正の所にあり、$d(1-p)e^{-dt}=gpe^{gt}$を解いて\cref{eq:08-tstar}。$u'(0)\ge0$なら$t>0$で$u'>0$なので最小点は$0$だけである。(b) $t\le t_*$では$u$が減るので$\underline u(t)=u(t)$、$u(t)>0$と$\kappa>0$より不等式は成り立たない。$t>t_*$では$\underline u(t)=u_*$で、$u$は$u_*$から$\infty$へ狭義に増える（(H3)と$p>0$）。中間値の定理より$u(t)=(1+\kappa)u_*$となる$t>t_*$がただ1つあり、以後は不等式が成り立つ。(c) $y=y_0u$で、不等式の両辺の$y_0$は消える。
+\end{proof}
+
+\noindent (H3)を外して$g=0$とすると、$u(t)=(1-p)e^{-dt}+p$は減り続け、悪化は起きない（$\tau=\infty$）。
+
+例として$p=0.2$、$d=0.15$、$g=0.028$では、$t_*=\log(0.12/0.0056)/0.178=17.2$週、$u_*=0.384$、$\tau=29.0$週（数値は求根で計算。\cref{fig:08-curve}の左）。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.94\linewidth]{第1版/figs/fig_ch08_curve.pdf}
+\caption{左：大きさ$u(t)$と2つの成分、2つの基準の線（$p=0.2$、$d=0.15$、$g=0.028$）。右：縮む速さ$d$と悪化の時刻。実線は最小値が基準、破線は開始時が基準。点線は$\log1.2/g$。}\label{fig:08-curve}
+\end{figure}
+
+\begin{meidai}[縮む速さと悪化の時刻の向き]\label{prop:08-depth}
+(H1)〜(H3)は\cref{thm:08-tau}と同じとし、$p,g,\kappa$を固定して$d$を動かす。$d_0=pg/(1-p)$とする。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $d>d_0$の範囲で、$t_*$は$g$について減る。$d$については、$L=\log\{d(1-p)/(gp)\}$が$1+g/d$より小さい所で増え、大きい所で減る。
+\item $0<d\le d_0$では$u_*=1$（縮まない）で、$\tau$は$d$について増える。
+\item $d>d_0$では、$d$が大きいほど$u_*$は小さい（深く縮む）。一方、$d\to\infty$で$\tau\to\log(1+\kappa)/g$で、この値は$\tau(d_0)$より小さい。したがって$d$を大きくすると最小値が下がるのに$\tau$が早まる所があり、「深く縮むほど悪化が遅い」は一般には成り立たない。
+\item 基準を開始時の大きさにした時刻$\tau_0=\inf\{t\ge0:u(t)\ge1+\kappa\}$は、$d$について増える。
+\end{enumerate}
+\ \Shoumei
+\end{meidai}
+\begin{proof}
+(a) $t_*=L/(d+g)$。$\partial_gL=-1/g$、$\partial_dL=1/d$より
+\[
+\partial_gt_*=-\frac{(d+g)/g+L}{(d+g)^2}<0,\qquad\partial_dt_*=\frac{1+g/d-L}{(d+g)^2}.
+\]
+$d>d_0$では$L>0$である。
+次に、$d_1<d_2$なら$t>0$で$u(t;d_2)<u(t;d_1)$である。(b) $d\le d_0$では\cref{thm:08-tau}(a)より$t_*=0$、$u_*=1$。$u(\tau(d_1);d_1)=1+\kappa$だから$u(\tau(d_1);d_2)<1+\kappa$で、\cref{thm:08-tau}(b)より$\tau(d_2)>\tau(d_1)$。(c) $d_1>d_0$の最小点は正なので$u_*(d_2)\le u(t_*(d_1);d_2)<u_*(d_1)$。極限は次のとおり。$u(t)\ge pe^{gt}\ge p$だから$u_*\ge p$、一方$u_*\le u(d^{-1/2};d)=(1-p)e^{-\sqrt d}+pe^{g/\sqrt d}\to p$。よって$u_*\to p$。$t_1=\log(1+\kappa)/g$とおく。$pe^{g\tau}\le u(\tau)=(1+\kappa)u_*$より$\tau\le g^{-1}\log\{(1+\kappa)u_*/p\}\to t_1$。また固定した$t\in(0,t_1)$では、$d$が大きいと$t_*<t$で$\underline u(t)=u_*\ge p$、$u(t;d)\to pe^{gt}<(1+\kappa)p$なので$u(t)<(1+\kappa)\underline u(t)$、つまり$\tau>t$。よって$\tau\to t_1$。他方$d=d_0$では$u(t_1;d_0)=(1-p)e^{-d_0t_1}+p(1+\kappa)<1+p\kappa<1+\kappa$だから$\tau(d_0)>t_1$。(d) $u(t;d)$は$t>0$で$d$について狭義に減り、$u$は凸で$u(0)=1$なので、$\tau_0$は$u=1+\kappa$となる唯一の正の時刻である。$d_1<d_2$なら$u(\tau_0(d_1);d_2)<1+\kappa$より$\tau_0(d_2)>\tau_0(d_1)$。
+\end{proof}
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{$p=0.2$、$g=0.028$、$\kappa=0.2$での値（週。$d_0=0.007$）}\label{tab:08-d}
+\begin{tabular}{lcccc}
+\toprule
+$d$ & 0.005 & 0.02 & 0.15 & 0.6 \\
+\midrule
+最小値$u_*$ & 1（縮まない） & 0.886 & 0.384 & 0.255 \\
+$\tau$（最小値が基準） & 34.6 & 47.3 & 29.0 & 15.2 \\
+$\tau_0$（開始時が基準） & 34.6 & 55.0 & 64.0 & 64.0 \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\noindent $d=0.02$から$0.6$にすると最小値は$0.886$から$0.255$へ下がるが、基準の線も一緒に下がるので、悪化は$47.3$週から$15.2$週へ早まる。同じ曲線でも、開始時を基準にすれば$d$が大きいほど遅い。「何を基準に悪化と呼ぶか」が、向きまで変える。
+
+理由は次のように読める。$d$がとても大きいと、縮む部分はすぐに消えて最小値は増える部分の初期値$p$にほぼ等しくなる。そこから基準を超えるには、$p$が$1.2p$に増えるだけでよく、時間は$\log1.2/g\approx6.5$週である。開始時の大きさを基準にすると、$p=0.2$から$1.2$まで6倍に増える必要があるので、$\log6/g\approx64$週かかる。最小値を基準にする決め方は「よく効いた人ほど、わずかな再増加で悪化と呼ぶ」決め方である。そのため、深く縮んだことと悪化が遅いことは、同じ意味にはならない。
+
+\section{個人差と生存時間の分布}\label{sec:08-indiv}
+
+曲線が決定論でも、母数が人ごとに違えば、閾値に達する時刻は確率変数になる。最も簡単な$y(t)=y_0e^{gt}$で、閾値$K>y_0$に達する時刻$T=\inf\{t\ge0:y(t)\ge K\}$を考え、$a=\log(K/y_0)>0$とおく。
+
+\begin{meidai}[個人差から分布]\label{prop:08-frailty}
+(H1) $y_0$と$K$は全員共通の定数で$0<y_0<K$。(H2) $g$は確率変数。このとき$g>0$なら$T=a/g$、$g\le0$なら$T=\infty$で、$T$は確率変数である。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $\log g\sim\Normal(\mu,s^2)$なら$\log T\sim\Normal(\log a-\mu,s^2)$、つまり$T$は対数正規分布に従う。
+\item $g\sim\Normal(m,s^2)$（$s>0$）なら$\Prob(T\le t)=\Phi\{(m-a/t)/s\}$（$t>0$）、$\Prob(T=\infty)=\Phi(-m/s)>0$。$m>0$なら$T$の中央値は$a/m$である。
+\end{enumerate}
+\ \Shoumei
+\end{meidai}
+\begin{proof}
+$T$の式は$e^{gt}\ge K/y_0\iff gt\ge a$から。$T$は$g$の可測な関数である。(a) $\log T=\log a-\log g$。(b) $T\le t\iff g\ge a/t$で、$\Prob(g\ge a/t)=\Phi\{(m-a/t)/s\}$。$T=\infty$は$g\le0$。中央値は$\Prob(T\le t)=1/2\iff m=a/t$。
+\end{proof}
+
+(H1)の「全員共通」だけを外すと形は保たれない。$\log g\sim\Normal(\mu,s^2)$のまま、$g$と独立に$a$が確率$1/2$ずつで$a_1\ne a_2$をとるなら、$\log T=\log a-\log g$は同じ分散$s^2$で平均の違う2つの正規分布の半々の混合になる。その分散は$s^2+(\log a_1-\log a_2)^2/4$で、4次の中心モーメントが分散の2乗の3倍にならないので正規分布ではない。
+
+(b)では、生存関数が$0$まで下がらず$\Phi(-m/s)$で止まる。SV3第11章の\emphx{治癒割合}をもつ分布と同じ形である。ただし、この割合の人が治ったわけではなく、模型の上で$g\le0$（増えない）の人の割合である。$m=s$なら$\Phi(-1)=0.1587$（正規分布の付表より）。
+
+個人差のない確率過程からも、似た分布が作れる。$\log\{y(t)/y_0\}=\nu t+\sigma_WW_t$（$W$は標準ブラウン運動、$\sigma_W>0$）とすると、$\log K$への初到達時刻$T_W$は、SV4の定義2.1で$x_0=a$、$\mu=\nu$、拡散の係数$\sigma_W$とした時刻である（$-W$もブラウン運動）。$\nu>0$なら平均$a/\nu$、分散$a\sigma_W^2/\nu^3$の逆ガウス分布（SV4の系2.4・命題2.7）、$\nu<0$なら$\Prob(T_W=\infty)=1-e^{2\nu a/\sigma_W^2}>0$（SV4の命題2.2）で、これも治癒割合の形になる。平均$35$週、変動係数$0.5$にそろえた対数正規分布と逆ガウス分布は、分布関数の差の最大が約$0.007$しかない（数値計算。この値の例の話で、一般の近さの主張ではない）。次の表は、その2つの生存関数の値である。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{平均$35$週・変動係数$0.5$の2つの分布の$\Prob(T>t)$}\label{tab:08-two-dist}
+\begin{tabular}{lccc}
+\toprule
+$t$（週） & 20 & 35 & 52 \\
+\midrule
+対数正規分布（個人差のある指数増殖） & 0.829 & 0.407 & 0.141 \\
+逆ガウス分布（個人差のないブラウン運動） & 0.824 & 0.406 & 0.145 \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\noindent 数百人の打ち切りのある生存データでは、この程度の差は見分けにくい。さらに、分布の形をぴったり一致させることもできる。
+
+\begin{meidai}[時刻だけでは機構が決まらない]\label{prop:08-nomech}
+$T^\circ$を$(0,\infty]$に値をとる任意の確率変数とし、$y_0,K,a$は\cref{prop:08-frailty}の(H1)のとおりとする。$g=a/T^\circ$（$T^\circ=\infty$なら$g=0$）とおくと、$y_0e^{gt}$が$K$に達する時刻は$T^\circ$に等しい。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$T^\circ<\infty$なら$g=a/T^\circ>0$で、\cref{prop:08-frailty}より時刻は$a/g=T^\circ$。$T^\circ=\infty$なら$g=0$で時刻は$\infty$。
+\end{proof}
+
+\noindent $T^\circ=T_W$とすれば、個人の中ではまったくゆらがない指数増殖の集団が、ブラウン運動の模型と同じ生存曲線を与える。「生存曲線が合うから機構が正しい」とは言えない（外した仮定はなく、言い過ぎの例である）。区別するには大きさの経過を見る。
+
+\begin{meidai}[増分の分散]\label{prop:08-incr}
+$Z_t=\log\{y(t)/y_0\}$を$t=0,h,2h,3h$で$X_j=Z_{jh}+\varepsilon_j$と測る。(H1) $\varepsilon_0,\dots,\varepsilon_3$は互いに独立で平均$0$、分散$\sigma^2$、かつ$Z$の過程と独立。(H2) 分散は全員の分布についてとる（悪化した人を除かない）。$V(k)=\Var(X_k-X_0)$、$\Delta^2V=V(3)-2V(2)+V(1)$とおく。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $Z_t=gt$で$\Var(g)=s^2$なら$V(k)=s^2h^2k^2+2\sigma^2$、$\Delta^2V=2s^2h^2$。
+\item $Z_t=\nu t+\sigma_WW_t$（$\nu,\sigma_W$は定数）なら$V(k)=\sigma_W^2hk+2\sigma^2$、$\Delta^2V=0$。
+\end{enumerate}
+\ \Shoumei
+\end{meidai}
+\begin{proof}
+(H1)より$V(k)=\Var(Z_{kh}-Z_0)+2\sigma^2$。(a) は$\Var(gkh)$、(b) は$\Var(\sigma_WW_{kh})$。$k^2$の2階差分は$9-8+1=2$、$k$と定数の2階差分は$0$。
+\end{proof}
+
+\noindent (H1)の「分散が共通」だけを外す。測定誤差が時間とともに大きくなり$\Var(\varepsilon_j)=\sigma^2(1+j^2)$なら（平均$0$、独立は保つ）、ブラウン運動の模型でも$V(k)=\sigma_W^2hk+\sigma^2(2+k^2)$、$\Delta^2V=2\sigma^2>0$となり、傾きの個人差があるように見える。大きさとともに誤差が増える測定では、この点を先に確かめる。
+
+2時点（$V(1),V(2)$）だけでは区別できない。$V(1)\le V(2)\le2V(1)$なら、(a) は$s^2h^2=\{V(2)-V(1)\}/3$、(b) は$\sigma_W^2h=V(2)-V(1)$として、どちらも非負の$\sigma^2$で合わせられるからである。3時点目が要る。また(H2)を外して、悪化していない人だけで分散を計算すると、増えるのが遅い人が残るので、この式は使えない。
+
+\section{残った細胞と再発のハザード}\label{sec:08-cure}
+
+治療後に再び増える力のある細胞の数を$N$、$i$番目の細胞が再発を起こすまでの時間を$Z_i$とすると、再発の時刻は$T=\min(Z_1,\dots,Z_N)$（$N=0$なら$\infty$）である。線量$D$の治療は、\cref{thm:04-logkill}の対数殺傷（\cref{prop:04-lk-periodic}の瞬間投与）では、細胞数を$e^{-\alpha D}$倍にする。もとの数が$\Po(N_0)$で、各細胞が独立に確率$e^{-\alpha D}$で残るとすれば、残る数は$\Po(N_0e^{-\alpha D})$になる（確率母関数$\E s^N=\exp\{N_0e^{-\alpha D}(s-1)\}$）。
+
+\begin{teiri}[線量と比例ハザード]\label{thm:08-cure}
+(H1) $N\sim\Po(\theta)$、$\theta=N_0e^{-\alpha D}$（$N_0>0$、$\alpha>0$）。(H2) $Z_i$は独立で同じ分布$F$に従い、$N$と独立。(H3) $F$は$D$によらず密度$f$をもつ。このとき
+\[
+S(t\mid D)=\exp\{-N_0e^{-\alpha D}F(t)\},\qquad h(t\mid D)=N_0e^{-\alpha D}f(t),\qquad\Prob(T=\infty)=\exp(-N_0e^{-\alpha D}),
+\]
+で、線量$D_1,D_2$の2群の対数ハザード比は、$f(t)>0$の時刻で$-\alpha(D_1-D_2)$（時刻によらない）。再発しない確率は$D$の増加関数である。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(H1)(H2)はSV3の定理11.7の仮定そのもので、$S=e^{-\theta F}$と$\Prob(T=\infty)=e^{-\theta}$を得る。$\theta=\exp(\log N_0-\alpha D)$は$\bm x=(1,D)$、$\bm\beta=(\log N_0,-\alpha)$の指数の形で、(H3)とあわせて命題11.9が使える。$\theta$は$D$の減少関数なので$e^{-\theta}$は増える。
+\end{proof}
+
+\noindent $N_0=1000$、$\alpha=2$なら、$D=3$で$\theta=2.479$、$\Prob(T=\infty)=0.084$、$D=4$で$\theta=0.335$、$0.715$（指数の値は付表より）。ハザード比は$e^{-2}=0.135$である。
+
+この結論は(H1)〜(H3)がそろった特別な場合のものである。「比例ハザードは機構から自然に出る」とは言えない。
+
+\begin{hanrei}[(H3)の「$D$によらない」だけを外す]\label{cex:08-rate}
+$Z_i$が指数分布で、率$r(D)$が線量で変わるとする。$h=\theta r(D)e^{-r(D)t}$なので、$\theta_1=1$、$r_1=0.1$、$\theta_2=0.5$、$r_2=0.05$では比が$4e^{-0.05t}$となり、$t=0$で$4$、$t=40$で$0.54$と$1$をまたぐ。
+\end{hanrei}
+
+\begin{hanrei}[(H1)のポアソン分布だけを外す]\label{cex:08-binom}
+残る数が$\Bin(2,q_D)$なら$S=(1-q_DF)^2$、$h=2q_Df/(1-q_DF)$。$q_1=1/2$、$q_2=1/4$の比$2(1-F/4)/(1-F/2)$は、$F=0$で$2$、$F=1/2$で$7/3$と時刻で変わる。
+\end{hanrei}
+
+\section{大きさの経過と生存時間を同時に扱う}\label{sec:08-joint}
+
+大きさの測定値と、死亡などの事象の時刻は、同じ人の中で関係している。人$i$の大きさの対数$m(t;\phi_i)=\log y_i(t)$が\cref{eq:08-size}の機構から来て、事象のハザードが$h_0(t)e^{\alpha m(t;\phi_i)}$であるとする。混合効果モデル（MS1-A第4章）とSV3第7章の共有変量効果Joint Model（定義7.1）の組合せで、違いは$m$が個人差に非線形なことである。腫瘍の大きさの経過を生存の予測に使う研究の例に\cite{claret2009}がある。模型と解析の全体は\cite{tsiatis2004,rizopoulos2012}を見よ（いずれも本文は読んでいない）。
+
+\begin{meidai}[1人分の尤度]\label{prop:08-joint}
+次を仮定する。
+\begin{enumerate}[label=(J\arabic*),leftmargin=*]
+\item $b\sim\Normal(0,\Sigma)$で、$\phi=\Phi(b)$（$\Phi$は可測）は$y_0>0$、$0<p<1$、$d\ge0$、$g\ge0$をみたす有界閉集合の値をとる（例：各母数をロジスティック変換で有限の区間に写す）。
+\item 検査の予定時刻$s_1<s_2<\dots$は固定で、$s_j<\tilde T$の時刻に$X_j=m(s_j;\phi)+\varepsilon_j$を測る。$\varepsilon_j$は独立に$\Normal(0,\sigma^2)$（$\sigma>0$）で、$(b,T,C)$と独立。
+\item $b$を与えた$T$のハザードは$h(t\mid b)=h_0(t)e^{\alpha m(t;\Phi(b))}$。$h_0\ge0$は有限区間で可積分。
+\item 打ち切り時刻$C$は$(b,T,\varepsilon)$と独立で、密度$c$をもち、その分布は推定する母数を含まない。$\tilde T=T\wedge C$、$\delta=\ind\{T\le C\}$。
+\end{enumerate}
+このとき観測$(\tilde T=t,\delta,X)$の密度の、母数を含む部分は
+\begin{equation}\label{eq:08-lik}
+L_i=\int\Bigl\{\prod_{s_j<t}\varphi_\sigma\bigl(X_j-m(s_j;\Phi(b))\bigr)\Bigr\}h(t\mid b)^{\delta}S(t\mid b)\,p(b)\,\dd b,\qquad S(t\mid b)=e^{-\int_0^th(s\mid b)\,\dd s},
+\end{equation}
+である。$\varphi_\sigma$は$\Normal(0,\sigma^2)$の密度で、積分は有限である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$b$を与えると、(J2)(J4)より$T$、$C$、$\varepsilon$は独立である。$\delta=1$の事象$\{T\in\dd t,\ C\ge t\}$では$s_j<t$の測定があり、密度は$h(t\mid b)S(t\mid b)\Prob(C\ge t)\prod\varphi_\sigma$。$\delta=0$の$\{C\in\dd t,\ T>t\}$では$c(t)S(t\mid b)\prod\varphi_\sigma$。$\Prob(C\ge t)$と$c(t)$は母数を含まず$b$にもよらない。$b$で積分すれば\cref{eq:08-lik}。有限性は、$\varphi_\sigma\le(2\pi\sigma^2)^{-1/2}$、$S\le1$、(J1)より$m$が$[0,t]\times$値域で有界なので$h(t\mid b)\le h_0(t)e^{|\alpha|M}$となることから従う。
+\end{proof}
+
+\noindent 推定の順は、確率モデル（(J1)〜(J4)）、密度、尤度$\prod_iL_i$、対数尤度、最大化である。\cref{eq:08-lik}の積分は閉じた形にならないので、最大点の存在と一意性は数値で調べるしかなく、ここでは示さない。SV3の定理7.2は$m$が線形で、測定時刻が過去の測定値に依存してよい場合の版で、その仮定(H1)〜(H5)は順に(J2)の誤差、(J2)の固定した時刻、(J4)、母数の分離、(J3)と積分の有限性に対応する。$m$が非線形でも尤度の形は同じになる。(J1)の有界性は可積分性を簡単に保つための仮定で、例えば$d=d_{\max}/(1+e^{-b_1})$のようにロジスティック変換で$[0,d_{\max}]$に写せばよい。
+
+\paragraph{仮定が外れると何が起きるか}
+尤度\cref{eq:08-lik}が積の形になるのは、$b$を与えると測定の誤差と事象の時刻が独立だからである。例えば体調が悪くなった人ほど腫瘍が大きめに測られるなら（(J2)の独立性が外れる）、$\varphi_\sigma$の積と$h$を掛けるだけでは同時の密度にならない。SV3第7章には、この独立性だけを外すと偏りの向きが逆になる例がある。また、(J2)の固定した検査時刻を外し、具合の悪い人が早く検査を受けるようになると、検査時刻そのものが$b$の情報をもち、定理7.2の(H2)が外れる。
+
+\paragraph{測定誤差と脱落の偏りを大きさの模型で}
+第1に、大きさが変わらない人（$d=g=0$）なら$m\equiv\log y_0=\mu_0+b$で、SV3の定理7.5の仮定(H1)（$b$と$\varepsilon$が独立な正規）、(H2)（$m$が時間で変わらず、時刻$0$に1回測る）、(H3)（ハザード$\lambda_0(t)e^{\alpha b}$。$e^{\alpha\mu_0}$は$\lambda_0$に含める。$\lambda_0$は$0$で連続で正）、(H4)（$T$と$\varepsilon$が条件つき独立）を置ける。$b$の標準偏差$0.5$、$\sigma=0.25$なら$\rho=0.25/(0.25+0.0625)=0.8$で、測定値$W=b+\varepsilon$に対する時刻$0$のハザードの傾きは$\alpha$の$0.8$倍になる。大きさが時間で変わる場合は定理の仮定の外である。
+
+第2に、$p,d,g$が全員共通で$y_0$だけが違うと、$\log y_i(t)=b_i+\log u(t)$はランダム切片モデルになり、SV3の系7.12が使える（$b$と誤差が独立な正規、$b$を与えて$T$と測定値が独立、2回目の時刻$t_2$まで打ち切りなし）。$b$の標準偏差$0.5$、$\sigma=0.25$、$\alpha=1$、$h_0=0.05$、上の曲線で$t_2=12$週なら、生き残った人の切片の平均は$\E[b\mid T>12]=-0.093$（数値積分）。生存者の2回目と全員の1回目の平均の差はこの分だけ下に偏り、死亡の仕組みを無視した正規尤度の推定量も$(1-\rho)\times(-0.093)=-0.019$ずれる。小さくなったように見える一部は、大きい人が抜けたためである。
+
+\section{検査の間隔と区間打ち切り}\label{sec:08-interval}
+
+悪化は検査と検査の間に起きるが、記録されるのは検査の日である。
+
+\begin{center}
+\begin{tikzpicture}[x=0.9cm,y=0.9cm]
+\draw[-{Stealth}] (0,0)--(13.4,0) node[right]{時間};
+\foreach \k/\lab in {0/0,3/\Delta,6/2\Delta,9/3\Delta,12/4\Delta}{\draw[thick] (\k,0.15)--(\k,-0.15) node[below]{$\lab$};}
+\fill[bkred] (7.3,0) circle (2.4pt) node[above=2pt]{$T$（真の時刻）};
+\draw[-{Stealth},bkblue,thick] (7.3,0.9)--(9,0.9) node[midway,above]{記録は次の検査};
+\fill[bkblue] (9,0) circle (2.4pt);
+\node[bkblue,above right] at (9,0) {$T_\Delta$};
+\end{tikzpicture}
+\captionof{figure}{記録される時刻$T_\Delta$は、$T$を$\Delta$の倍数に切り上げた値。}\label{fig:08-grid}
+\end{center}
+
+\begin{teiri}[記録される時刻]\label{thm:08-interval}
+$T>0$を確率変数とする。(H1) 検査の時刻は$\Delta,2\Delta,\dots$と固定され（$T$と無関係）、いつまでも続く。(H2) 時刻$k\Delta$の検査で悪化と分かるのは、$T\le k\Delta$のときに限り、そのときは必ず分かる（$T=k\Delta$はその検査で分かる）。記録される時刻は$T_\Delta=\Delta\lceil T/\Delta\rceil$（$T=\infty$なら$\infty$）で、
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $T<\infty$なら$T\le T_\Delta<T+\Delta$。
+\item すべての$t\ge0$で$\Prob(T_\Delta>t)=S_T(\Delta\lfloor t/\Delta\rfloor)$（$S_T(t)=\Prob(T>t)$）。
+\item 中央値を$\mathrm{med}(X)=\inf\{t:\Prob(X>t)\le1/2\}$とし、$\mathrm{med}(T)<\infty$なら、$\mathrm{med}(T_\Delta)=\Delta\lceil\mathrm{med}(T)/\Delta\rceil$。
+\item $\Delta_2$が$\Delta_1$の整数倍なら$T_{\Delta_1}\le T_{\Delta_2}$。
+\end{enumerate}
+\ \Shoumei
+\end{teiri}
+\begin{proof}
+(H1)(H2)より$T_\Delta$は$k\Delta\ge T$をみたす最小の$k\Delta$で、(a)はこれから。(b) $T_\Delta$は$\Delta$の倍数なので、$T_\Delta\le t$は$T_\Delta\le\Delta\lfloor t/\Delta\rfloor$と同じで、右は倍数だから$T\le\Delta\lfloor t/\Delta\rfloor$と同じ。(c) (b)より$\Prob(T_\Delta>t)\le1/2$は$S_T(\Delta\lfloor t/\Delta\rfloor)\le1/2$。$S_T$は右連続で非増加なので、これは$\Delta\lfloor t/\Delta\rfloor\ge\mathrm{med}(T)$と同値で、最小の$t$は$\Delta\lceil\mathrm{med}(T)/\Delta\rceil$。(d) $\Delta_2$の倍数は$\Delta_1$の倍数でもあるので、最小値をとる範囲が狭くなる。
+\end{proof}
+
+\noindent (d)の倍数の条件は外せない。$T=29$なら$\Delta=4$の記録は$32$、$\Delta=6$の記録は$30$で、細かい$4$週の方が遅い。
+
+\begin{warnbox}[大きさで判定するときは(H2)が成り立たない]
+「それまでの最小値」を検査で見た値から決めると、誤差がなくても(H2)は成り立たない。検査で見た最小値は真の最小値以上なので、$u(k\Delta)\ge(1+\kappa)\min_{j\le k}u(j\Delta)$なら$u(k\Delta)\ge(1+\kappa)\underline u(k\Delta)$、つまり\cref{thm:08-tau}(b)より$k\Delta\ge\tau$。よってこの判定の記録$T'_\Delta$は$T'_\Delta\ge\Delta\lceil\tau/\Delta\rceil$で、逆向きの不等式は言えず、$\tau+\Delta$以上になる人もいる（\cref{sec:08-sim}では3〜5\%）。
+\end{warnbox}
+
+(H2)だけを外し、悪化後の各検査が独立に確率$\eta\in(0,1]$でしか悪化を見つけないとする（まだ悪化していないときに誤って見つけることはない）。記録は切り上げた時刻の$G$回後になり、$\Prob(G=j)=\eta(1-\eta)^j$（$j\ge0$）で$\E[G]=(1-\eta)/\eta$。$\eta=0.8$なら平均で$0.25\Delta$、$\eta=0.5$なら$\Delta$だけ余分に遅れる。
+
+\begin{meidai}[平均のずれ]\label{prop:08-half}
+\cref{thm:08-interval}の(H1)(H2)に加え、(H3) $T$は有限で密度$f$をもち、$f$は$[0,\infty)$で絶対連続、$V=\int_0^\infty|f'(t)|\,\dd t<\infty$とする。このとき
+\[
+\Bigl|\E[T_\Delta-T]-\frac\Delta2\Bigr|\le\frac{V}{2}\Delta^2 .
+\]
+$T$が率$\lambda$の指数分布なら$\E[T_\Delta-T]=\Delta/(1-e^{-\lambda\Delta})-1/\lambda$（厳密な値）。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$x_k=(k-1)\Delta$とおく。$\E[T_\Delta-T]=\sum_{k\ge1}\int_0^\Delta(\Delta-w)f(x_k+w)\,\dd w$で、$\Delta/2=\sum_k\int_0^\Delta(\Delta/2)f(x_k+w)\,\dd w$だから、差は$\sum_k\int_0^\Delta(\Delta/2-w)f(x_k+w)\,\dd w$。$\int_0^\Delta(\Delta/2-w)\,\dd w=0$なので$f(x_k+w)$を$f(x_k+w)-f(x_k)$にしてよく、(H3)より$|f(x_k+w)-f(x_k)|\le\int_{x_k}^{x_k+\Delta}|f'|$、$|\Delta/2-w|\le\Delta/2$。各区間の積分は$(\Delta/2)\Delta\int_{x_k}^{x_k+\Delta}|f'|$以下で、足すと結論になる。指数分布では$\Prob(T_\Delta=k\Delta)=e^{-\lambda\Delta(k-1)}q$、$q=1-e^{-\lambda\Delta}$（幾何分布）なので$\E T_\Delta=\Delta/q$。
+\end{proof}
+
+\noindent 密度の仮定だけを外し$T=1$と定数にすると、$\Delta=1/n$で$T_\Delta=T$、ずれは$0$で$\Delta/2$にならない。指数分布で$\lambda=1/30$（週）のとき、$\Delta=4$ではずれが$2.04$週、$\Delta=12$では$6.40$週である。
+
+\begin{teiri}[指数分布の区間データの最尤推定量]\label{thm:08-mle}
+(H1) $T_1,\dots,T_n$は独立に率$\lambda>0$の指数分布。(H2) \cref{thm:08-interval}の(H1)(H2)が各人で成り立ち、打ち切りはない。$K_i=T_{i,\Delta}/\Delta$、$\bar K$を平均とする。$\bar K>1$なら最尤推定量はただ1つで
+\begin{equation}\label{eq:08-mle}
+\hat\lambda=-\frac1\Delta\log\Bigl(1-\frac1{\bar K}\Bigr).
+\end{equation}
+$\bar K=1$なら$(0,\infty)$に最尤推定量はない。$\hat\lambda\to\lambda$（a.s.）。記録値を真の時刻とみなした推定量$\tilde\lambda=1/(\Delta\bar K)$は$(1-e^{-\lambda\Delta})/\Delta<\lambda$にa.s.収束する。\ \Shoumei
+\end{teiri}
+\begin{proof}
+確率モデル：(H1)(H2)より$K_i$は独立な$\{1,2,\dots\}$上の幾何分布。確率関数：$q=1-e^{-\lambda\Delta}\in(0,1)$として$\Prob(K=k)=(1-q)^{k-1}q$。尤度：$L(q)=q^n(1-q)^{M}$、$M=\sum(K_i-1)$。対数尤度とスコア：$\ell=n\log q+M\log(1-q)$、$\ell'=n/q-M/(1-q)$。最大の確認：$M>0$なら$\ell''<0$で、$q\to0,1$の両端で$-\infty$なので、$\ell'=0$の解$q=n/(n+M)=1/\bar K$がただ1つの最大点。$M=0$なら$\ell=n\log q$は増え続け最大がない。$\lambda\mapsto q$は$(0,\infty)$から$(0,1)$への1対1対応なので\cref{eq:08-mle}を得る。収束：(F5)より$\bar K\to\E K=1/q$（a.s.）で、$\hat\lambda$は$\bar K$の連続関数、$\tilde\lambda\to q/\Delta$。$x=\lambda\Delta>0$で$1-e^{-x}<x$。
+\end{proof}
+
+\noindent この尤度の寄与$S(k\Delta-\Delta)-S(k\Delta)$は、SV1の区間打ち切りの尤度（命題3.19）と同じである。$\tilde\lambda/\lambda$の極限$(1-e^{-x})/x$は、$\lambda=1/30$で$\Delta=4$なら$0.94$、$12$なら$0.82$。区間の中点を時刻とみなす推定量も一致しない（\cref{enshu:08-C1}）。SV1の反例12.2は、中点の代入で2群に見かけの差が出る例である。
+
+\begin{reidai}\label{reidai:08-two}
+$T$が率$1/30$（週）の指数分布で、全く同じ分布の2群を、A群は$4$週ごと、B群は$12$週ごとに検査する。記録される時刻の中央値を求めよ。
+\end{reidai}
+\noindent\textbf{解答}\quad 指数分布の中央値は$30\log2$で、付表より$\log2=0.6931$だから$20.8$週。\cref{thm:08-interval}(c)より、A群は$4\lceil20.8/4\rceil=24$週、B群は$12\lceil20.8/12\rceil=24$週で、この中央値では差が出ない。$T$の中央値が$26$週（$26\in(24,28]$）なら、A群は$28$週、B群は$36$週になる。つまり、中央値のずれは間隔の差の大きさではなく、中央値が検査の区切りのどこにあるかで決まる。平均はそれぞれ$\Delta/(1-e^{-\Delta/30})$で、付表の値$e^{-4/30}=0.8752$、$e^{-12/30}=0.6703$を使うと$32.0$週と$36.4$週である。
+
+\begin{meidai}[間隔の違う2群]\label{prop:08-two}
+2群の$T$の分布が同じで、\cref{thm:08-interval}の(H1)(H2)が各群の間隔$\Delta_1<\Delta_2$で成り立ち、$\Prob(T\le\Delta_1)>0$なら、$T_{\Delta_1}$と$T_{\Delta_2}$の分布は違う。したがって「記録される時刻の分布が2群で同じ」という帰無仮説は、$T$の分布が同じでも成り立たない。\ \Shoumei
+\end{meidai}
+\begin{proof}
+\cref{thm:08-interval}(b)より$\Prob(T_{\Delta_1}>\Delta_1)=\Prob(T>\Delta_1)<1$、$\Prob(T_{\Delta_2}>\Delta_1)=S_T(0)=1$。
+\end{proof}
+
+\noindent 仮定$\Prob(T\le\Delta_1)>0$を外し、$T=12$と定数にすると、$\Delta=4$と$12$の記録はどちらも$12$になる。これが最初の問いの数学で、「悪化までの時間に差があれば腫瘍の経過に差がある」は誤りである。検査の予定が違う2群をログランク検定で比べると、経過の差でなく予定の差を検出しうる。検査の予定が無増悪の期間の推定に影響することは\cite{panageas2007}が扱う（本文は読んでいない）。
+
+\section{測定誤差と判定}\label{sec:08-error}
+
+実際の測定には誤差がある。真には基準を超えていないのに、測定値が超えることがある。
+
+\begin{meidai}[検査が多いと誤判定が増える]\label{prop:08-false}
+検査$j$の真の値を$x_j$、測定値を$x_j+\varepsilon_j$とし、固定した閾値$c$に対して$x_j<c$（本当は悪化していない）とする。(H1) $\varepsilon_j$は互いに独立。(H2) ある$q>0$があって、すべての$j$で$\Prob(x_j+\varepsilon_j\ge c)\ge q$。このとき$k$回の検査のどれかで悪化と判定される確率は$1-(1-q)^k$以上で、$k\to\infty$で$1$に近づく。\ \Shoumei
+\end{meidai}
+\begin{proof}
+どれも判定されない確率は(H1)より$\prod_{j\le k}\Prob(x_j+\varepsilon_j<c)$で、(H2)より各因子は$1-q$以下。
+\end{proof}
+
+\noindent 余裕$c-x_j$が一定で、$\varepsilon_j$が同じ分布で$\Prob(\varepsilon\ge c-x_j)>0$なら(H2)は成り立つ。また、粗い予定の検査時刻が細かい予定に含まれ、共通の時刻で同じ誤差なら、同じ期間内の誤判定の事象は包含関係にあるので、細かい予定の方が確率が小さくなることはない。「検査を細かくすれば必ず正確になる」は、事象の時刻の分解能については(\cref{thm:08-interval}(d))そうでも、誤判定については逆である。
+
+仮定を1つずつ外す。(H2)だけを外す：$|\varepsilon_j|<c-x_j$のように誤差が余裕より小さければ、確率はいつも$0$。(H1)だけを外す：全検査で同じ誤差$\varepsilon_j=\varepsilon$（人ごとの系統的なずれ）で余裕が一定なら、何回検査しても$\Prob(\varepsilon\ge c-x_1)$のまま。
+
+\begin{meidai}[確認の規則]\label{prop:08-confirm}
+(H1) $\varepsilon_j$は独立。(H2) 閾値は固定で、$\Prob(x_j+\varepsilon_j\ge c)=q$（$0<q<1$）がすべての$j$で同じ。「次の検査でも基準を超えたら悪化」（連続2回）とすると、
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item 特定の1組の誤判定の確率は$q^2$。$k\ge2$回の検査に連続2回の超過がある確率$P_k$は$1-(1-q^2)^{\lfloor k/2\rfloor}\le P_k\le(k-1)q^2$。したがって、減るが、$k\to\infty$で$P_k\to1$。
+\item $a_k=1-P_k$は$a_0=a_1=1$、$a_k=(1-q)a_{k-1}+q(1-q)a_{k-2}$。
+\end{enumerate}
+\ \Shoumei
+\end{meidai}
+\begin{proof}
+(a) 下は、重ならない組$(1,2),(3,4),\dots$の事象が独立で各確率$q^2$であることから。上は$k-1$組の和事象の上界。(b) 超過がないまま$k$回終わる列は、最後が「超過なし」（確率$1-q$、残り$k-1$回に条件なし）か、最後が「超過」で直前が「超過なし」（$q(1-q)$、残り$k-2$回）のどちらか。
+\end{proof}
+
+\noindent $q=0.05$のとき、1回で判定すると$k=6$で$0.265$、$k=18$で$0.603$。確認の規則では$0.012$と$0.040$になる。代償は本当の悪化の発見の遅れである。悪化後の各検査が独立に確率$r\in(0,1]$で超過するとする。1回で判定なら、超過が最初に出る検査の番号の平均は$1/r$。連続2回では、2回目の番号の平均$E_0$が、直前が超過の状態の$E_1$と
+\[
+E_0=1+rE_1+(1-r)E_0,\qquad E_1=1+(1-r)E_0
+\]
+をみたす（待ち時間は幾何分布の和で抑えられ有限）。解くと$E_0=(1+r)/r^2$。組の1回目の番号は$E_0-1$なので、記録の遅れの増し分は$(E_0-1-1/r)\Delta=\{(1-r^2)/r^2\}\Delta$、判定が確定するのはさらに$\Delta$後である。$r=0.8$で$0.56\Delta$、$r=0.5$で$3\Delta$。
+
+基準が「それまでの最小値」だと、閾値は固定でなく同じ誤差を共有するので、(H1)(H2)の計算は当てはまらない。
+
+\begin{reidai}\label{reidai:08-rule}
+開始時を$1$とした大きさの測定値が、検査$0,1,\dots,5$で$1.00$、$0.60$、$0.42$、$0.52$、$0.46$、$0.55$だった。「それまでの測定値の最小の$1.2$倍以上」を超過とする。(1) 超過が1回出た検査で悪化とする場合と、(2) 超過が2回続いた組の1回目で悪化とする場合（2回目の超過も、1回目の検査までの最小値と比べる）の記録を求めよ。
+\end{reidai}
+\noindent\textbf{解答}\quad 各検査までの最小値は$1.00$、$0.60$、$0.42$、$0.42$、$0.42$、$0.42$で、その$1.2$倍は検査2以降で$0.504$である。超過は検査3（$0.52$）と検査5（$0.55$）で、検査4（$0.46$）は超えない。(1) 検査3で悪化となる。(2) 2回続いていないので、検査5の次の測定が$0.504$以上なら検査5、そうでなければ記録はない。もし検査2の測定が誤差で低く出た値（真の値が$0.48$）なら、本来の閾値は$0.576$で、どの超過も生じない。低く出た1回の値が、その後の判定を全部変える。
+
+確認の規則は、閾値のもとになる最小値の誤差には効かない。
+
+\begin{meidai}[測定値の最小は下に偏る]\label{prop:08-nadir}
+$z_j=x_j+\varepsilon_j$（$j=1,\dots,k$）で$\E[\varepsilon_j]=0$、$x_j$は定数とする。$j_*$を$x_j$の最小の番号とすると$\E[\min_jz_j]\le x_{j_*}=\min_jx_j$で、等号は$\min_jz_j=z_{j_*}$（a.s.）のときに限る。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$z_{j_*}-\min_jz_j\ge0$の平均は$x_{j_*}-\E[\min_jz_j]$。非負の確率変数の平均が$0$なのは、a.s.で$0$のときに限る。
+\end{proof}
+
+\noindent 独立は要らない。例えば独立な正規誤差で$k\ge2$なら不等号は真である。真の値が2回とも同じ$x$で、誤差が独立な$\Normal(0,\sigma^2)$なら、$\min(z_1,z_2)=(z_1+z_2)/2-|z_1-z_2|/2$で$z_1-z_2\sim\Normal(0,2\sigma^2)$、$\E|z_1-z_2|=2\sigma/\sqrt\pi$だから$\E[\min]=x-\sigma/\sqrt\pi$である。$\sigma=0.08$なら$0.045$だけ低い（対数の値）。最小値が低く見積もられると基準の線が下がり、早い悪化の記録につながる。検出限界より小さい大きさは「限界未満」という打ち切りの観測になる（SV1第3章）。
+
+\section{途中の反応で人を分ける比べ方}\label{sec:08-response}
+
+「腫瘍が縮んだ人は長く生きた」から「縮ませれば長く生きる」は出ない。まず、反応（縮むこと）が生存にまったく影響しない場合でも、差が出ることを見る。反応の時刻$R\in\{2,\infty\}$を確率$1/2$ずつ、死亡時刻$T\in\{1,3,5,7\}$を確率$1/4$ずつ、互いに独立とする（単位は月）。「縮んだ」は$R\le T$、つまり生きている間に縮んだ人である。縮んだ人は$R=2$かつ$T\in\{3,5,7\}$で平均生存$5$。縮まなかった人は$R=\infty$（平均$4$、確率$1/2$）と$R=2,T=1$（確率$1/8$）で、平均$(0.5\cdot4+0.125\cdot1)/0.625=3.4$。縮むまで生きていた人だけが「縮んだ」に入るために差が出る。これを\emphx{不死時間の偏り}という。
+
+この例は偶然ではない。反応に効果がなければ、「反応した人」はいつも長く生きる側に寄る。
+
+\begin{meidai}[不死時間の偏りの向き]\label{prop:08-immortal}
+$R\in(0,\infty]$と$T>0$が独立で、$\Prob(R\le T)>0$とする。このときすべての$t\ge0$で$\Prob(T>t\mid R\le T)\ge\Prob(T>t)$。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$G(x)=\Prob(R\le x)$は非減少で、独立より$\Prob(R\le T\mid T)=G(T)$。よって$\Prob(T>t,R\le T)=\E[\ind_{\{T>t\}}G(T)]$。$h(x)=\ind_{\{x>t\}}$も非減少なので、$T$と独立で同じ分布の$T'$をとると$(h(T)-h(T'))(G(T)-G(T'))\ge0$。両辺の平均をとり展開すると
+\[
+2\,\E[h(T)G(T)]-2\,\E[h(T)]\,\E[G(T)]\ge0 .
+\]
+$h,G$は有界だから平均は有限である。$\E[G(T)]=\Prob(R\le T)>0$で割れば結論になる。
+\end{proof}
+
+\noindent 等号も起きる。$R$が定数で$\Prob(T\ge R)=1$なら、全員が反応するので差はない。独立の仮定を外すと向きは決まらない。例えば反応した人ほど早く亡くなる効果があれば、偏りと打ち消し合う。
+
+\begin{meidai}[ランドマークで偏りが消える場合]\label{prop:08-landmark}
+$R\in(0,\infty]$と$T>0$が独立で、時点$s$を結果を見ずに固定し、$\Prob(T>s)>0$、$0<\Prob(R\le s)<1$とする。このとき$t\ge s$で
+\[
+\Prob(T>t\mid T>s,R\le s)=\Prob(T>t\mid T>s,R>s)=\frac{\Prob(T>t)}{\Prob(T>s)} .
+\]
+\ \Shoumei
+\end{meidai}
+\begin{proof}
+独立より$\Prob(T>t,R\le s)=\Prob(T>t)\Prob(R\le s)$、分母も同様で$\Prob(R\le s)$が消える。$R>s$も同じ。
+\end{proof}
+
+\noindent 上の例で$s=2.5$なら、両群とも$T\in\{3,5,7\}$が等確率で、平均は$5$で一致する。比べているのは\emph{時点$s$で生きている人}であり、全員ではない。連続時間で強度がマルコフ的な場合の一般の主張がSV3の定理6.2、反応に効果があるときの差の薄まりが定理6.5である。反応別の生存の比較の問題は\cite{anderson1983}が扱う（本文は読んでいない）。
+
+ランドマークは不死時間の偏りを除くが、因果の向きは与えない。独立の仮定だけを外し、体の状態$U\in\{$良,悪$\}$が等確率で、良なら反応しやすく（$\Prob(R\le s\mid U)=0.8$、悪は$0.2$）、生きやすい（$s$後の生存$\Prob(T>t\mid T>s,U)=0.8$、悪は$0.4$）とする。$U$を与えると$R$と$T$は独立で、反応は何もしていない。簡単のため$s$まで死亡はないとすると、反応した群の$t$までの生存は$0.8\cdot0.8+0.2\cdot0.4=0.72$、しなかった群は$0.2\cdot0.8+0.8\cdot0.4=0.48$である。
+
+腫瘍の縮みを生存の代わりの指標（代理エンドポイント）にできるかは、これとも別の問題である。治療の効果を代理の指標で判定してよいための条件は\cite{prentice1989}が議論の出発点とされる（本文は読んでいない）。SV3とMS1にはこの章で使える定理が見つからなかったので、ここでは立ち入らない。
+
+\section{数値実験}\label{sec:08-sim}
+
+\texttt{verify/sim\_ch08.py}（合格の基準・種・失敗の条件は実行前にファイル冒頭に固定）。各人の$\logit p$、$\log d$、$\log g$に正規の個人差（標準偏差$0.4$、$0.3$、$0.3$。中心は$p=0.2$、$d=0.15$、$g=0.028$）を入れ、$\kappa=0.2$、追跡$96$週、対数の大きさの誤差の標準偏差$0.08$、1群$200$人、1シードあたり$1000$試行、独立な3シード。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{事前に固定した基準と結果（3シードすべて合格）}\label{tab:08-sim}
+\begin{tabular}{L{10mm}L{76mm}L{54mm}}
+\toprule
+基準 & 判定条件 & 結果 \\
+\midrule
+C1 & 誤差なし・真の値で判定：全員$\tau\le T_\Delta<\tau+\Delta$、中央値の差$T_{12}-T_4$が$[0,12)$ & 成立。中央値は$32$週と$36$週 \\
+C2 & 検査で見た値の最小で判定：全員$T'_\Delta\ge T_\Delta$ & 成立 \\
+C3 & 経過の分布が同じで$\Delta=4$と$12$の2群：ログランク（両側5\%）の棄却割合$r$が$r-0.05>4\SE$ & $r=1.000$（全試行で棄却） \\
+C4 & 負の対照（間隔も同じ）：$|r-0.05|\le3\sqrt{0.05\cdot0.95/1000}=0.021$ & $0.048$〜$0.051$ \\
+C5 & 誤差あり：早すぎる悪化の記録の割合が、確認の規則で$4\SE$を超えて減る & $\Delta=4$で$0.586\to0.476$、$\Delta=12$で$0.123\to0.122$ \\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+基準ではない記述として、誤差なしの$\Delta=2,4,6,12$の記録値の中央値は$30,32,30,36$週（真の中央値約$28.7$週）で、倍数の関係にない$4$と$6$では順序が逆になる。C2の判定で$T'_\Delta\ge\tau+\Delta$となる人は3〜5\%だった。誤差があるときの記録値の中央値は、$\Delta=4$で$28$週（真の中央値より早い）、$12$で$36$週である。確認の規則の効果は小さい。とくに$\Delta=4$では、早すぎる記録が半分近く残る。基準の「それまでの最小値」が低く見積もられると、その低い線は次の検査にも共通なので、2回の超過は独立でなくなる（\cref{prop:08-confirm}の仮定の外）。この設定での結果であり、確認の規則一般の効果の主張ではない。真の時刻は二分法で求め、時間の刻みの近似はない。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\linewidth]{第1版/figs/fig_ch08_result.pdf}
+\caption{左：真の時刻と、4週・12週ごとの記録の生存曲線（シード0、誤差なし）。右：早すぎる悪化の記録の割合（3シードの平均）。}\label{fig:08-result}
+\end{figure}
+
+\section{演習}\label{sec:08-ex}
+
+\begin{enshu}\label{enshu:08-A1}\Nan{A}（目安10分。道具：\cref{thm:08-tau}）\quad
+$t\ge0$で$u(t)=(1-p)e^{-0.3t}+pe^{0.1t}$とする。$p=0.2$と$p=0.8$のそれぞれで、$u$の最小点が正の時刻にあるかを判定し、あるならその時刻を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-A2}\Nan{A}（目安10分。道具：\cref{thm:08-mle}）\quad
+悪化の時刻が独立に率$\lambda$（1週あたり）の指数分布に従う20人を、$6,12,18,\dots$週に検査した。悪化は起きた後の最初の検査で必ず分かり、全員の悪化が記録された。初めて分かった検査が1回目の人は8人、2回目は6人、3回目は6人だった。(1) $\lambda$の最尤推定値を求めよ。(2) 記録された時刻を悪化の時刻とみなした推定値を求め、(1)と比べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-A3}\Nan{A}（目安10分。道具：\cref{prop:08-confirm}）\quad
+各検査で、本当は悪化していないのに基準を超える確率は$0.1$で、検査どうしは独立、閾値は固定とする。6回の検査で、(1) 1回でも超えたら悪化とする規則、(2) 連続する2回が超えたら悪化とする規則の、誤って悪化と判定する確率を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-B1}\Nan{B}（目安20分）\quad
+大きさが$y_0e^{gt}$で、閾値が$2y_0$、増える速さ$g$（1週あたり）が人ごとに$\Normal(0.02,\,0.02^2)$に従うとする。$T$を大きさが初めて閾値以上になる時刻とする。(1) $\Prob(T=\infty)$を求めよ。(2) $T$の中央値を求めよ。(3) $\Prob(T\le100)$を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-B2}\Nan{B}（目安25分）\quad
+治療後に残る増殖力のある細胞の数は$\Po(10^6e^{-2D})$（$D$は線量）、各細胞が再発を起こすまでの時間は独立に同じ連続分布に従い、その分布は$D$によらない。(1) 再発しない確率を$0.9$以上にする最小の$D$を求めよ。(2) 線量が1単位違う2群のハザード比を求めよ。(3) 各細胞の時間の分布が指数分布で率が$D$とともに変わる場合、(2)の比は時間によらないか。
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-B3}\Nan{B}（目安25分）\quad
+死亡時刻$T$は$\{2,4,6,8\}$の一様分布、反応の時刻$R$は確率$0.4$で$3$、確率$0.6$で$\infty$で、$T$と独立とする（単位は月）。(1) 「$R\le T$の人」と「その他の人」の平均生存時間を求めよ。(2) 時点$3.5$を固定し、その時点で生きている人を、その時点までに反応したかで分けて、それぞれの平均生存時間を求めよ。(3) (1)の差は反応の効果か。
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-C1}\Nan{C}（目安60分）\quad
+$T_1,\dots,T_n$は独立に率$\lambda$の指数分布。検査は$\Delta,2\Delta,\dots,m\Delta$（$m\ge1$）で、悪化は起きた後の最初の検査で必ず分かる。$m\Delta$まで分からなければ打ち切る。(1) 尤度を書け。$D$を悪化が分かった人数、$A$を全員が受けた検査の回数の合計（分かった人は分かった回まで）とする。(2) 最尤推定量を求め、存在しない場合を述べよ。(3) 打ち切りがないとき（$m=\infty$）、分かった区間の中点を時刻とみなす推定量の$n\to\infty$の極限を求め、$\lambda$より小さいことを示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-C2}\Nan{C}（目安60分）\quad
+各人の対数の大きさの変化が$Z_t=gt+\sigma_WW_t$で、$g$は平均$\nu$、分散$s^2$の確率変数、$W$は$g$と独立な標準ブラウン運動とする。$t=0,h,2h,3h$で$X_j=Z_{jh}+\varepsilon_j$を測り、$\varepsilon_j$は独立に平均$0$、分散$\sigma^2$で$(g,W)$と独立とする。$V(k)=\Var(X_k-X_0)$。(1) $V(k)$を求めよ。(2) $V(1),V(2),V(3)$から$s^2,\sigma_W^2,\sigma^2$を求める式を作れ。(3) $V(1),V(2)$だけでは決まらないことを、具体例で示せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-D1}\Nan{D}（目安：数時間。計算機実験）\quad
+大きさが「それまでの最小値の$1.2$倍」を超えたら悪化とする判定で、測定誤差があるときに、早すぎる記録と遅すぎる記録の両方が少ない判定の規則を作れ。人工データの作り方、比べる基準、合否の条件を、自分で決めて実行前に書け。
+\end{enshu}
+
+\begin{pointbox}[最初の問いへの答え]
+悪化までの時間は、体の中の経過だけでは決まらない。同じ経過でも、記録されるのは検査の予定で切り上げた時刻で、判定の規則と測定誤差がさらに動かす。群を比べるには、検査の予定と判定の規則がそろっていることを確かめる必要がある。
+\end{pointbox}
+
+\begin{summarybox}
+\begin{itemize}
+\item \textbf{大きさの模型}（\cref{thm:08-tau,prop:08-depth}）：$0<p<1$、$d,g>0$で最小点はただ1つ、正の時刻にあるのは$(1-p)d>pg$のとき。最小値を基準にした悪化の時刻は、深く縮むほど遅いとは限らない。
+\item \textbf{分布と機構}（\cref{prop:08-nomech,prop:08-incr}）：時刻の分布は個人差でいつでも再現できる。誤差が独立で全員の分散が測れるなら、3時点の増分の分散で、個人差の傾きとブラウン運動のゆらぎを区別できる。
+\item \textbf{ハザード}（\cref{thm:08-cure}）：残る数がポアソンで、細胞の時間の分布が線量によらないとき、線量の違いは比例ハザードになる。
+\item \textbf{検査}（\cref{thm:08-interval,thm:08-mle}）：固定した予定で必ず分かるなら記録は切り上げ。予定の違う群の記録は、$\Prob(T\le\Delta_1)>0$なら分布が違う。
+\item \textbf{誤差}（\cref{prop:08-false,prop:08-confirm,prop:08-nadir}）：独立な誤差で超過の確率が下から抑えられれば、検査を重ねると誤判定は$1$に近づく。確認の規則は減らすが消さない。
+\item \textbf{反応で分ける}（\cref{prop:08-landmark}）：反応と生存が独立なら、時点を固定して比べれば不死時間の偏りはない。共通の原因があれば差は残る。
+\end{itemize}
+\end{summarybox}
+
+\noindent\textbf{冊全体のまとめ}\quad 機構の模型は、仮定を置けば何が起こるかを決め、観測はその母数の一部だけを決める。第1章では、観測した範囲でよく合う増殖の曲線も、範囲の外の予測は大きく違った。第2章では、発生の頻度の傾きは段階の数と同じとは限らなかった。第3章では、耐性のある細胞の平均の数と、存在する確率は別の量だった。第4章では、投与の総量で決まるのは特定の模型の場合で、競争や飽和があると違った。第5章では、ウイルス量から決まるのは$pT_0$の積であり、第6章では、経口の濃度曲線は2組の母数を区別できなかった。第7章の$R_t$は、世代時間と報告の仮定に依存した。この章の悪化の時刻は、経過、基準、検査、誤差の順に組み立てて決まり、生存曲線だけから機構は決まらない。どの章でも、決まらないものを決めるには、仮定を足すか、違う種類の観測を足す必要がある。
+
+% ===== ch08_ans.tex =====
+\clearpage
+\section{演習の解答}\label{sec:08-ans}
+
+\begin{kaitou}{enshu:08-A1}
+$d=0.3$、$g=0.1$で\cref{thm:08-tau}の(H1)〜(H3)が成り立つ。$p=0.2$では$(1-p)d=0.24>pg=0.02$なので最小点は正で、$t_*=\log(0.24/0.02)/0.4=\log12/0.4$。付表より$\log12=2\log2+\log3=2.4849$だから$t_*=6.21$。$p=0.8$では$(1-p)d=0.06\le pg=0.08$なので$t_*=0$（はじめから増える）。
+\end{kaitou}
+
+\begin{kaitou}{enshu:08-A2}
+$\Delta=6$、$n=20$、$\sum K_i=8+12+18=38$、$\bar K=1.9>1$。(1) \cref{eq:08-mle}より$\hat\lambda=-\log(1-1/1.9)/6=(\log19-\log9)/6$。付表より$\log19=2.9444$、$\log9=2.1972$なので$\hat\lambda=0.1245$（1週あたり）。(2) $\tilde\lambda=1/(\Delta\bar K)=1/11.4=0.0877$。悪化を遅く記録するので率を小さく見積もる。
+\end{kaitou}
+
+\begin{kaitou}{enshu:08-A3}
+独立で閾値固定、$q=0.1$。(1) $1-0.9^6=0.4686$。(2) \cref{prop:08-confirm}(b)の$a_k=0.9a_{k-1}+0.09a_{k-2}$、$a_0=a_1=1$より$a_2=0.99$、$a_3=0.981$、$a_4=0.972$、$a_5=0.96309$、$a_6=0.954261$。確率は$1-a_6=0.0457$。
+\end{kaitou}
+
+\begin{kaitou}{enshu:08-B1}
+道具の選択：$g$が正規分布なので、$T$の分布関数を$g$の事象に言い換える\cref{prop:08-frailty}(b)を使う。$a=\log2$、$m=s=0.02$。(1) $\Prob(T=\infty)=\Phi(-1)=0.1587$（正規分布の付表より）。(2) 中央値は$a/m=\log2/0.02$で、付表より$\log2=0.6931$だから$34.7$週。(3) $\Prob(T\le100)=\Phi\{(0.02-0.006931)/0.02\}=\Phi(0.653)=0.743$（付表の$0.65$と$0.66$の値を直線で補う）。
+\end{kaitou}
+
+\begin{kaitou}{enshu:08-B2}
+道具の選択：残る数がポアソンで時間の分布が$D$によらないので\cref{thm:08-cure}を使う。$\alpha=2$、$N_0=10^6$。(1) 再発しない確率は$\exp(-10^6e^{-2D})\ge0.9\iff10^6e^{-2D}\le-\log0.9$。付表より$\log10=2.3026$、$-\log0.9=0.10536$、$\log0.10536=-2.2504$。よって$2D\ge6\times2.3026+2.2504=16.066$、$D\ge8.04$（丸めは切り上げる。$8.033$）。(2) 線量の高い方と低い方の比は$e^{-2}=0.135$（付表より）。(3) 時間の分布が指数分布で率$r_D$なら、比は$e^{-2}(r_1/r_2)e^{-(r_1-r_2)t}$で、$r_1\ne r_2$なら時刻による。時間によらないのは$r_1=r_2$のときだけで、\cref{thm:08-cure}の(H3)が外れる。
+\end{kaitou}
+
+\begin{kaitou}{enshu:08-B3}
+道具の選択：$R$と$T$が独立な離散分布なので、条件に当たる組を列挙し、(2)には\cref{prop:08-landmark}を使う。(1) $R\le T$は$R=3$かつ$T\in\{4,6,8\}$（確率$0.3$）で平均$6$。その他は$R=\infty$（確率$0.6$、平均$5$）と$R=3,T=2$（確率$0.1$）で、平均$(0.6\cdot5+0.1\cdot2)/0.7=32/7=4.57$。(2) $T>3.5$は$T\in\{4,6,8\}$で、$R=3$でも$R=\infty$でも同じ分布なので両群とも平均$6$。(3) 反応と死亡は独立で、反応は何もしていない。(1)の差は、反応した人が時刻$3$まで生きていた人に限られることから生じる。
+\end{kaitou}
+
+\begin{kaitou}{enshu:08-C1}
+(1) $q=1-e^{-\lambda\Delta}$とおく。$k$回目で分かる確率は$(1-q)^{k-1}q$、打ち切りは$\Prob(T>m\Delta)=(1-q)^m$。各人の独立から
+\[
+L(\lambda)=q^{D}(1-q)^{A-D},\qquad A=\sum_{\text{分かった人}}k_i+(n-D)m.
+\]
+(2) $\ell=D\log q+(A-D)\log(1-q)$。$0<D<A$なら$\ell$は$q\in(0,1)$で狭義に凹で両端が$-\infty$、$\ell'=D/q-(A-D)/(1-q)=0$から$\hat q=D/A$、$\hat\lambda=-\log(1-D/A)/\Delta$（$q$と$\lambda$は1対1）。$D=0$（全員打ち切り）では$\ell$は$q$の減少関数、$D=A$（全員が1回目で分かる。打ち切りがあれば$A-D>0$なので$D=n$）では増加関数で、どちらも$(0,\infty)$に最尤推定量はない。
+
+(3) 打ち切りがないとき$K_i$は$\{1,2,\dots\}$上の幾何分布で、中点は$(K_i-1/2)\Delta$。推定量は$1/\{\Delta(\bar K-1/2)\}$で、大数の強法則より$\bar K\to1/q$（a.s.）だから、極限は$q/\{\Delta(1-q/2)\}$。$x=\lambda\Delta$とすると$q/(1-q/2)=2(1-e^{-x})/(1+e^{-x})=2\tanh(x/2)$なので、極限を$\lambda$で割ると$\tanh(x/2)/(x/2)$。$\phi(z)=z-\tanh z$は$\phi(0)=0$、$\phi'(z)=\tanh^2z>0$（$z>0$）より$\tanh z<z$。よって極限は$\lambda$より小さい。
+
+\textbf{採点基準（10点）}：尤度（打ち切りの項と$A$を含む）3、凹性と解と一意性2、存在しない2つの場合2、中点の推定量の極限と大数の法則1、$\tanh$の不等式で$\lambda$より小さいこと2。
+\end{kaitou}
+
+\begin{kaitou}{enshu:08-C2}
+(1) $X_k-X_0=gkh+\sigma_WW_{kh}+\varepsilon_k-\varepsilon_0$。3つの部分は独立だから、$V(k)=s^2h^2k^2+\sigma_W^2hk+2\sigma^2$。
+
+(2) 2階差分は$V(3)-2V(2)+V(1)=2s^2h^2$なので$s^2=\{V(3)-2V(2)+V(1)\}/(2h^2)$。次に$V(2)-V(1)=3s^2h^2+\sigma_W^2h$より$\sigma_W^2=\{V(2)-V(1)-3s^2h^2\}/h$、最後に$\sigma^2=\{V(1)-s^2h^2-\sigma_W^2h\}/2$。
+
+(3) $h=1$で$(s^2,\sigma_W^2,\sigma^2)=(1,0,1.5)$と$(0,3,0.5)$は、どちらも$V(1)=4$、$V(2)=7$になる。$V(3)$は$12$と$10$で、3時点目で区別できる。
+
+\textbf{採点基準（10点）}：独立性を挙げた$V(k)$の導出3、2階差分の利用2、3つの母数を解く式2、2時点で決まらない例3。
+\end{kaitou}
+
+\begin{kaitou}{enshu:08-D1}
+答えは1つに決まらない。\textbf{分かっていること}：測定値の最小は下に偏る（\cref{prop:08-nadir}）。最小値を基準にすると、確認の規則の2回の超過は同じ誤差を共有する（\cref{sec:08-sim}の設定では効果が小さかった）。\textbf{分かっていないこと}：早すぎる記録と遅すぎる記録の両方を最小にする規則は、この教材では調べていない。\textbf{合否の条件の例}：事前に、早すぎる記録の割合の上限と、本当の悪化からの遅れの中央値の上限を決め、独立な3シードで両方を満たすことを求める。\textbf{最初の一手}：\texttt{verify/sim\_ch08.py}の判定の関数で、最小値を直前の2回の平均から作る規則と、最小値を曲線の当てはめで推定する規則を比べる。
+\end{kaitou}
+
 % ===== 99_bib.tex =====
 \begin{thebibliography}{99}\small\setlength{\itemsep}{2pt}
 \bibitem{gompertz1825} B. Gompertz, On the nature of the function expressive of the law of human mortality, and on a new mode of determining the value of life contingencies, \emph{Philosophical Transactions of the Royal Society of London}, 115 (1825), 513--583.（R2：Royal Society と JSTOR/文献DB で書誌確認。本文は読んでいない。）
@@ -6397,6 +6963,14 @@ $\ell(q)=12\log q+10\log(1-q)+4\log(1+2q)$は$(0,1)$で狭義に凹（3項とも
 \bibitem{keeling2008} M. J. Keeling, P. Rohani, \emph{Modeling Infectious Diseases in Humans and Animals}, Princeton University Press, 2008.（R2：Princeton University Press の書誌ページとウォーリック大学の機関リポジトリ（ISBN 978-0-691-11617-4）で確認。本文は読んでいない。）
 \bibitem{richardson1972} W. H. Richardson, Bayesian-based iterative method of image restoration, \emph{Journal of the Optical Society of America}, 62 (1972), 55--59.（R2：図書館目録とScilit、DOI 10.1364/JOSA.62.000055で確認。要旨の範囲のみ。）
 \bibitem{lucy1974} L. B. Lucy, An iterative technique for the rectification of observed distributions, \emph{The Astronomical Journal}, 79 (1974), 745--754.（R2：ADSとScilit、DOI 10.1086/111605で確認。本文は読んでいない。）
+\bibitem{tsiatis2004} A. A. Tsiatis, M. Davidian, Joint modeling of longitudinal and time-to-event data: an overview, \emph{Statistica Sinica}, 14 (2004), 809--834.（R2：Statistica Sinica の目次と Duke 大学の業績データベースで書誌確認。本文は読んでいない。）
+\bibitem{rizopoulos2012} D. Rizopoulos, \emph{Joint Models for Longitudinal and Time-to-Event Data: With Applications in R}, Chapman \& Hall/CRC, 2012.（R2：出版社の書籍ページと大学図書館の目録で書誌確認。本文は読んでいない。）
+\bibitem{claret2009} L. Claret, P. Girard, P. M. Hoff, E. Van Cutsem, K. P. Zuideveld, K. Jorga, J. Fagerberg, R. Bruno, Model-based prediction of phase III overall survival in colorectal cancer on the basis of phase II tumor dynamics, \emph{Journal of Clinical Oncology}, 27 (2009), 4103--4108.（R2：Certara の業績一覧と Scilit の書誌で確認。本文は読んでいない。）
+\bibitem{eisenhauer2009} E. A. Eisenhauer et al., New response evaluation criteria in solid tumours: revised RECIST guideline (version 1.1), \emph{European Journal of Cancer}, 45 (2009), 228--247.（R2：PubMed PMID 19097774 と Memorial Sloan Kettering の業績データベースで書誌確認。本文は読んでいない。）
+\bibitem{panageas2007} K. S. Panageas, L. Ben-Porat, M. N. Dickler, P. B. Chapman, D. Schrag, When you look matters: the effect of assessment schedule on progression-free survival, \emph{Journal of the National Cancer Institute}, 99 (2007), 428--432.（R2：Memorial Sloan Kettering と Weill Cornell の業績データベースで書誌確認。本文は読んでいない。）
+\bibitem{anderson1983} J. R. Anderson, K. C. Cain, R. D. Gelber, Analysis of survival by tumor response, \emph{Journal of Clinical Oncology}, 1 (1983), 710--719.（R2：ASCO の巻号目次と Scilit の書誌で確認。本文は読んでいない。）
+\bibitem{prentice1989} R. L. Prentice, Surrogate endpoints in clinical trials: definition and operational criteria, \emph{Statistics in Medicine}, 8 (1989), 431--440.（R2：PubMed PMID 2727467 と別の論文の参考文献一覧（JCI）で書誌確認。本文は読んでいない。）
+\bibitem{chen1999} M.-H. Chen, J. G. Ibrahim, D. Sinha, A new Bayesian model for survival data with a surviving fraction, \emph{Journal of the American Statistical Association}, 94 (1999), 909--919.（R2：Scilit の書誌と Memorial University の学位論文の参考文献で確認。本文は読んでいない。）
 \end{thebibliography}
 
 \end{document}

@@ -103,11 +103,19 @@ g3 = sp.Matrix([[1 + y * z / 3 + x**2 / 5, z / 5, y / 9],
                 [y / 9, x / 7, 2 + x * z / 3 + y / 5]])
 G3 = christoffel(g3, X3, False)
 Gf = sp.lambdify((x, y, z), G3, "numpy")
-R3 = riemann(g3, X3, False)
+dG = [[[[sp.diff(G3[r][m][s], X3[k]) for s in range(3)] for m in range(3)] for r in range(3)] for k in range(3)]
+dGf = sp.lambdify((x, y, z), dG, "numpy", cse=True)
+
+
+def Rnum(p):
+    """R^r_{s m v}。Γ とその偏微分の数値から組み立てる。"""
+    G_, dG_ = np.array(Gf(*p), dtype=float), np.array(dGf(*p), dtype=float)
+    return (np.einsum("mrvs->rsmv", dG_) - np.einsum("vrms->rsmv", dG_)
+            + np.einsum("rmk,kvs->rsmv", G_, G_) - np.einsum("rvk,kms->rsmv", G_, G_))
+
+
 P = np.array([0.2, 0.3, 0.1])
-sub3 = dict(zip(X3, [sp.Rational(1, 5), sp.Rational(3, 10), sp.Rational(1, 10)]))
-R3P = np.array([[[[float(R3[r][s][m][v].subs(sub3)) for v in range(3)] for m in range(3)]
-                 for s in range(3)] for r in range(3)])
+R3P = Rnum(P)
 
 
 def transport(V0, p0, d):
@@ -132,9 +140,6 @@ for h in (0.02, 0.01):
 check("一周の残りは h^3 の大きさ", abs(errs[0] / errs[1] - 1) < 0.2)
 
 # ---------- 測地線偏差：隣の測地線を数値積分する（本文の偏差の式を使わずに左辺を作る） ----------
-dG = [[[[sp.diff(G3[r][m][s], X3[k]) for s in range(3)] for m in range(3)] for r in range(3)] for k in range(3)]
-
-
 def geo(t, Y):
     p, u = Y[:3], Y[3:]
     gam = np.array(Gf(*p), dtype=float)
@@ -162,9 +167,7 @@ for i in range(1, 4):
     Dxi.append(d + np.einsum("rms,m,s->r", gam, c[3:, i], xi[:, i]))
 gam = np.array(Gf(*c[:3, 2]), dtype=float)
 D2 = (Dxi[2] - Dxi[0]) / 2e-2 + np.einsum("rms,m,s->r", gam, c[3:, 2], Dxi[1])
-sub = dict(zip(X3, c[:3, 2]))
-Rt = np.array([[[[float(R3[r][s][m][v].subs(sub)) for v in range(3)] for m in range(3)]
-                for s in range(3)] for r in range(3)])
+Rt = Rnum(c[:3, 2])
 rhs = -np.einsum("rsmv,s,m,v->r", Rt, c[3:, 2], xi[:, 2], c[3:, 2])
 check(f"測地線偏差（差 {np.linalg.norm(D2 - rhs):.1e}、大きさ {np.linalg.norm(rhs):.1e}）",
       np.linalg.norm(D2 - rhs) < 1e-2 * np.linalg.norm(rhs))
@@ -260,25 +263,22 @@ for r, s, m, v in itertools.product(range(3), repeat=4):
 check("局所慣性座標の R の式", ok)
 
 # ---------- ビアンキ恒等式（一般の3次元の計量の1点で） ----------
-Gg = christoffel(g3, X3, False)
-gi3 = g3.inv()
-Rlow = [[[[sum(g3[r, k] * R3[k][s][m][v] for k in range(3)) for v in range(3)] for m in range(3)]
-         for s in range(3)] for r in range(3)]
+g3f = sp.lambdify((x, y, z), g3, "numpy")
 
 
-def val(e):
-    return float(e.xreplace(sub3))
+def Rlow(p):
+    return np.einsum("rk,ksmv->rsmv", np.array(g3f(*p), dtype=float), Rnum(p))
 
 
-G0 = np.array([[[val(Gg[r][m][s]) for s in range(3)] for m in range(3)] for r in range(3)])
-RL = np.array([[[[val(Rlow[r][s][m][v]) for v in range(3)] for m in range(3)] for s in range(3)] for r in range(3)])
-dRL = np.array([[[[[val(sp.diff(Rlow[r][s][m][v], X3[l])) for v in range(3)] for m in range(3)]
-                  for s in range(3)] for r in range(3)] for l in range(3)])
+G0, RL = np.array(Gf(*P), dtype=float), Rlow(P)
+h = 1e-3
+dRL = np.array([(-Rlow(P + 2 * e) + 8 * Rlow(P + e) - 8 * Rlow(P - e) + Rlow(P - 2 * e)) / (12 * h)
+                for e in h * np.eye(3)])
 nab = (dRL - np.einsum("klr,ksmv->lrsmv", G0, RL) - np.einsum("kls,rkmv->lrsmv", G0, RL)
        - np.einsum("klm,rskv->lrsmv", G0, RL) - np.einsum("klv,rsmk->lrsmv", G0, RL))
 cyc = nab + np.einsum("mrsvl->lrsmv", nab) + np.einsum("vrslm->lrsmv", nab)
 check("ビアンキ恒等式", np.abs(cyc).max() < 1e-9 and np.abs(nab).max() > 1e-3)
-gP = np.array(g3.subs(sub3).tolist(), dtype=float)
+gP = np.array(g3f(*P), dtype=float)
 giP = np.linalg.inv(gP)
 # nabla_l Ric_{sv}, nabla_l R
 nRic = np.einsum("rm,lrsmv->lsv", giP, nab)
@@ -458,6 +458,34 @@ acc = lambda p: -GM * p / np.linalg.norm(p)**3
 check("1km の相対加速度 1.5 mm/s^2", abs(-(acc(x2) - acc(x1))[0] / 1.5e-3 - 1) < 0.05)
 aE = 6.4e6
 check("地球の大きさの球", abs(aE**2 / 4.1e13 - 1) < 0.01 and abs(2 / aE**2 / 4.9e-14 - 1) < 0.01)
+
+# 査読の指摘で足した例
+r, w = sp.symbols("r w")
+g4 = sp.diag(-1, 1, (1 + r**2)**2, 1)
+xs4 = [sp.Symbol("T4"), r, w, sp.Symbol("Z4")]
+R4 = riemann(g4, xs4)
+Ric4, S4 = ricci(R4, g4)
+G4c = christoffel(g4, xs4)
+gi4 = g4.inv()
+
+
+def div_r(Tm, nu):
+    return sp.simplify(sum(gi4[m, l] * (sp.diff(Tm[m, nu], xs4[l]) - sum(
+        G4c[k][l][m] * Tm[k, nu] + G4c[k][l][nu] * Tm[m, k] for k in range(4)))
+        for m in range(4) for l in range(4)))
+
+
+check("R=-4/(1+r^2)", zero(S4 + 4 / (1 + r**2)))
+check("リッチの発散 4r/(1+r^2)^2", zero(div_r(Ric4, 1) - 4 * r / (1 + r**2)**2))
+check("G の発散は0", zero(div_r(Ric4 - S4 * g4 / 2, 1)))
+for d_ in (0.1, 0.01):
+    diff_ = math.cos(math.pi / 2) - math.cos(math.pi / 2 + d_) - d_
+    check(f"演習B3 赤道の4次の項 d={d_}", abs(diff_ / (-d_**3 / 6) - 1) < 0.01)
+gpw = sp.Matrix([[xx**2 - yy**2, -1, 0, 0], [-1, 0, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]])
+Gpw = christoffel(gpw, [u, v_, xx, yy])
+want = {(2, 0, 0): -xx, (3, 0, 0): yy, (1, 0, 2): -xx, (1, 2, 0): -xx, (1, 0, 3): yy, (1, 3, 0): yy}
+check("平面波の Γ", all(zero(Gpw[a_][b_][c2] - want.get((a_, b_, c2), 0))
+                        for a_, b_, c2 in itertools.product(range(4), repeat=3)))
 
 print("FAIL:", len(FAILS))
 raise SystemExit(1 if FAILS else 0)

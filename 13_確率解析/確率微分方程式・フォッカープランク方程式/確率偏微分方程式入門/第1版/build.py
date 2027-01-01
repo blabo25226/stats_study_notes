@@ -15,7 +15,7 @@ PARTS = WORK / "parts"
 OUT = WORK.parent / "確率偏微分方程式入門.tex"
 BUILD = WORK.parent / "build_out"  # lualatex は非ASCIIの出力先を扱えないため
 
-CHAPTERS = [1, 2, 3, 4, 5, 12]  # 書けた章の番号を足していく（第6〜11章は保留）
+CHAPTERS = [0, 1, 2, 3, 4, 5, 12]  # 書けた章の番号を足していく（第6〜11章は保留）
 
 ORDER = [
     "00_preamble.tex",
