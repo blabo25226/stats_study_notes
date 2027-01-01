@@ -510,5 +510,11 @@ for _dt in [10.0, 1.0, 0.1, 1e-3, 1e-5]:
     check("total bound dt=%g" % _dt, np.sum(_e / _k**2) <= 2 * np.sqrt(_dt))
     check("e le min dt=%g" % _dt, np.all(_e <= np.minimum(1, np.where(_z <= 1, 3 / 8 * _z**2, 1)) + 1e-12))
 
+# ---- N, M の決め方と安定条件の歩数 ----
+check("NM bound", 2 * np.sqrt(1 / 40000) + 1 / 100 <= 0.02 + 1e-12)
+close("NM asympt", (0.3049 / 0.01) ** 2, 930, rel=1e-3)
+close("NM ratio", 40000 / 930, 43, rel=1e-2)
+close("explicit steps", 2 / (np.pi / 100) ** 2, 2026.4, rel=1e-4)
+
 print(f"{N_ALL - N_FAIL}/{N_ALL} passed")
 sys.exit(1 if N_FAIL else 0)
