@@ -270,7 +270,7 @@
 \midrule
 1 & 拡散と輸送の導出 & 収録\\
 2 & スカラー反応拡散方程式と進行波 & 収録\\
-3 & チューリング不安定性 & 予定\\
+3 & チューリング不安定性 & 収録\\
 4 & パターン選択と弱非線形解析 & 予定\\
 5 & 走化性 & 予定\\
 6 & 形態形成の勾配とロバストネス & 予定\\
@@ -1672,6 +1672,966 @@ $0<U<7/8$ では $\nabla g_3\cdot F>0$ となり、ベクトル場は斜辺の�
 
 \clearpage
 
+% ===== ch03.tex =====
+\setcounter{chapter}{2}
+\chapter{チューリング不安定性}\label{ch:03}
+
+拡散は濃度のむらをならすはずである。それなのに、2種類の物質が反応しながら拡散すると、一様な状態が壊れて縞や斑点が現れることがある。ならす働きが、なぜ模様を作るのか。模様の幅は何で決まるのか。
+
+\begin{center}
+\includegraphics[width=\linewidth]{第1版/figs/ch03_spacetime.pdf}
+\captionof{figure}{1次元シュナーケンベルク模型（\cref{sec:03-schnak}、説明用の値：$a=0.1,\ b=0.9,\ D_u=1,\ d=D_v/D_u=10,\ L=20$、両端ノイマン境界条件）に、一様定常解 $(u^*,v^*)=(1,0.9)$ のまわりで小さな正規乱数（標準偏差 $0.02$、シード $101$）を入れた数値解の時空図（半陰解法 $\Delta x=0.1,\ \Delta t=0.01$）。時刻 $t=100$ を過ぎるころから、一様な状態が壊れて周期的な山と谷（$u$ の値でおよそ $0.71$〜$1.30$）が育つ。}\label{fig:03-spacetime}
+\end{center}
+
+\cref{ch:02}では、1種類の物質（スカラー）の反応拡散方程式で、一様な平衡点の間を結ぶ進行波を調べた。1種類の物質では、両端が流束なし（ノイマン境界条件）の区間に置いた一様な安定状態は、拡散を加えても自発的には壊れない。しかし、相互作用する2種類の物質が\emph{異なる速さ}で拡散すると、拡散のないときには安定だった一様状態が、特定の波長で不安定になりうる。これがチューリング不安定性（拡散誘導不安定性）である。
+
+\begin{goalbox}
+\begin{enumerate}
+\item 2成分反応拡散系を一様定常解のまわりで線形化し、ノイマン境界条件の余弦モードに対する特性方程式と分散関係 $\lambda(k^2)$ を導ける。
+\item 拡散なしで線形安定な一様定常解が、全空間（連続波数）で拡散によって不安定化するための4つの必要十分条件を証明し、臨界波数と不安定帯を計算できる。
+\item 条件から2つの拡散係数の大小とヤコビ行列の符号の2つの型を導き、不安定固有ベクトルから2成分の山が同位相か逆位相かを判定できる。
+\item 有限区間 $[0,L]$ で許される離散波数と領域長の閾値 $L\le\pi/k_+$ を示し、$h(k^2)$ の最小位置ではなく $\lambda(k^2)$ の最大位置で最速モードが決まることを説明できる。
+\item シュナーケンベルク模型の臨界拡散比・不安定帯・モード番号を手計算で求め、線形解析が決めることと決めないことを区別できる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad M1（2次関数・連立1次方程式）、M3第8章「フーリエ変換」（全空間との比較）、M5第8章「線形化と不変多様体」（定義8.1、定理8.3・8.4）、M6第6章「固有関数展開とグリーン関数」（定理6.12とそこで認める完全性(K4)）・第8章「反応拡散・進行波・チューリング不安定性」（定義8.14〜命題8.19）、MB1第1章（無次元化）・第3章（2変数常微分方程式の線形安定性）。\cref{ch:01}の\cref{thm:01-balance}（収支の局所化）。生物学の専門知識は仮定しない。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{この章の記号}\label{tab:03-symbols}
+\begin{tabular}{lll}
+\toprule
+記号 & 意味 & 次元（次元つき／無次元）\\
+\midrule
+$x,t$ & 空間座標、時刻 & $\mathsf L,\ \mathsf T$ ／ $1,\ 1$\\
+$L$ & 1次元区間の長さ（$[0,L]$） & $\mathsf L$ ／ $1$\\
+$u,v$ & 2種類の物質の濃度 & $\mathsf C_u,\ \mathsf C_v$ ／ $1,\ 1$\\
+$D_u,D_v$ & $u,v$ の拡散係数（$D_u,D_v>0$） & $\mathsf L^2/\mathsf T$ ／ $1,\ d$\\
+$d$ & 拡散係数の比 $D_v/D_u$ & $1$ ／ $1$\\
+$f,g$ & $u,v$ の反応項（$C^1$ 級） & $\mathsf C_u/\mathsf T,\ \mathsf C_v/\mathsf T$ ／ $1,\ 1$\\
+$(u^*,v^*)$ & 一様定常解（$f(u^*,v^*)=g(u^*,v^*)=0$） & $\mathsf C_u,\ \mathsf C_v$ ／ $1,\ 1$\\
+$J$ & $(u^*,v^*)$ でのヤコビ行列 $\begin{pmatrix}f_u&f_v\\g_u&g_v\end{pmatrix}$ & 成分による ／ $1$\\
+$D$ & 対角の拡散行列 $\mathrm{diag}(D_u,D_v)$ & $\mathsf L^2/\mathsf T$ ／ $1$\\
+$k,k_n$ & 波数、ノイマン条件の波数 $n\pi/L$ & $1/\mathsf L$ ／ $1$\\
+$s$ & 波数の2乗 $k^2$（簡略表記） & $1/\mathsf L^2$ ／ $1$\\
+$\lambda(k^2)$ & モードの成長率（$A_k=J-k^2D$ の固有値） & $1/\mathsf T$ ／ $1$\\
+$h(k^2)$ & 特性方程式の定数項 $\det(J-k^2D)$ & $1/\mathsf T^2$ ／ $1$\\
+$k_c^2,k_*^2$ & $h(k^2)$ の最小位置、$\operatorname{Re}\lambda(k^2)$ の最大位置 & $1/\mathsf L^2$ ／ $1$\\
+$k_\pm^2$ & 不安定帯 $h(k^2)<0$ の両端 & $1/\mathsf L^2$ ／ $1$\\
+$d_c$ & 臨界の拡散比 & $1$ ／ $1$\\
+$\Delta x,\Delta t,\mu_n$ & 差分法の格子幅、時間刻み、離散固有値 & $1,\ 1,\ 1$\\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+無次元化の後では $D_u=1$、$D_v=d$ と置くことが多い。本章の $d$ は拡散比 $D_v/D_u$ を表し、\cref{ch:01}の空間次元 $d$ とは別の量である。また、$D$ は拡散行列 $\mathrm{diag}(D_u,D_v)$（および演習の難易度名）として用い、スカラーの拡散係数は必ず添字つきで $D_u,D_v$ と書く。$\mathsf C_u,\mathsf C_v$ はそれぞれの物質の濃度の次元を表す。$a,b$ はシュナーケンベルク模型の正の母数である。
+
+\noindent\textbf{証明なしに使う結果}\quad
+ノイマン条件の余弦関数系 $\{\cos(n\pi x/L)\}_{n=0}^\infty$ の $L^2(0,L)$ における完全性は、M6第6章定理6.12で認めた(K4)（M5第6章定理6.12では証明の方針のみ）を\Inyou として使う。有限次元の線形化不安定性は M5第8章定理8.4を引く。無限次元（偏微分方程式）での「線形化不安定性から非線形定常解の不安定性が従う」という原理、チューリングの原論文\cite{turing1952}、ギーラー・マインハルト模型\cite{gierermeinhardt1972}、化学反応系での実験確認\cite{castets1990}、成長する領域でのモードの移り変わり\cite{crampin1999}は、文献の書誌情報のみを独立した2情報源で確認した上で（R2、原文の定理番号・頁は未確認）、主張と仮定を明示して\Inyou として紹介する。なお、本冊の主定理・系・有限領域の条件・最速波数は M6第8章の定理8.16〜命題8.19と同じ数学的内容であり、本章では数理生物学の記号 $D_u,D_v,h(k^2)$ と独学者が自力で追える粒度で証明を与える。
+
+\section{反応拡散系と線形化・分散関係}\label{sec:03-linear}
+
+発生の途中で、もとは一様だった組織に縞や斑点、指の配置などの空間構造が生じる現象を\emphx{形態形成}という。この過程を化学物質の濃度差で説明しようとする仮想的な信号分子を\emphx{形態形成因子}（morphogen）とよぶ。ある物質が自身の合成を促すとき\emphx{活性因子}、合成や反応を抑えるとき\emphx{抑制因子}とよぶ。
+
+\cref{thm:01-balance}（収支の局所化）を2種類の物質の濃度 $u(x,t),v(x,t)$ にそれぞれ適用し、フィックの法則 $J_u=-D_u u_x,\ J_v=-D_v v_x$（\emphx{拡散係数} $D_u,D_v>0$ は単位時間あたりの広がりやすさを決める定数）と反応項 $f(u,v),g(u,v)$ を入れると、1次元の2成分反応拡散系
+\begin{equation}\label{eq:03-rd}
+\frac{\partial u}{\partial t}=D_u\frac{\partial^2 u}{\partial x^2}+f(u,v),\qquad
+\frac{\partial v}{\partial t}=D_v\frac{\partial^2 v}{\partial x^2}+g(u,v)
+\end{equation}
+を得る。ここでは $f,g:\Omega\subset\R^2\to\R$ を $C^1$ 級とし、基本の空間領域を有限区間 $[0,L]$（$L>0$）とする。両端で物質の出入りがないとする\emphx{ノイマン境界条件}（無流束条件）
+\begin{equation}\label{eq:03-neumann}
+\frac{\partial u}{\partial x}(0,t)=\frac{\partial u}{\partial x}(L,t)=0,\qquad
+\frac{\partial v}{\partial x}(0,t)=\frac{\partial v}{\partial x}(L,t)=0\qquad (t>0)
+\end{equation}
+を課す。境界を通して外部から模様を押しつけない設定であり、それでも模様が出るなら、原因は系の内部の反応と拡散にあると言える。
+
+次元を確認する。$D_u,D_v$ の次元は $\mathsf L^2/\mathsf T$ であり、比 $d=D_v/D_u$ は無次元である。反応項の代表時間尺度を $t_*$、空間尺度を $x_*=\sqrt{D_u t_*}$ とし、$\tilde t=t/t_*,\ \tilde x=x/x_*$ とおけば、\cref{eq:03-rd}は $u$ の拡散係数が $1$、$v$ の拡散係数が $d$ となる形に帰着する（具体例は\cref{sec:03-schnak}）。本章の一般論では、後で具体的な拡散係数の影響を読みやすくするため $D_u,D_v$ を両方残す。
+
+\subsection{一様定常解のまわりの線形化}
+
+空間に依存しない定数解 $(u(x,t),v(x,t))\equiv(u^*,v^*)\in\Omega$ が\cref{eq:03-rd}・\cref{eq:03-neumann}を満たす条件は、
+\begin{equation}\label{eq:03-steady}
+f(u^*,v^*)=0,\qquad g(u^*,v^*)=0
+\end{equation}
+である。これを\emphx{一様定常解}という。$(u^*,v^*)$ の近傍に小さな乱れ
+\[
+w_1(x,t)=u(x,t)-u^*,\qquad w_2(x,t)=v(x,t)-v^*,\qquad \bm w=\begin{pmatrix}w_1\\w_2\end{pmatrix}
+\]
+を加える。$f,g$ は $(u^*,v^*)$ を含む開集合 $\Omega$ で $C^1$ 級だから、1次テイラー展開の剰余は $o(\abs{\bm w})$ である。2次以上を落とした\emphx{線形化方程式}は、\emphx{ヤコビ行列}と拡散行列
+\[
+J=\begin{pmatrix}f_u(u^*,v^*) & f_v(u^*,v^*)\\ g_u(u^*,v^*) & g_v(u^*,v^*)\end{pmatrix},\qquad
+D=\begin{pmatrix}D_u & 0\\ 0 & D_v\end{pmatrix}
+\]
+を用いて
+\begin{equation}\label{eq:03-lin}
+\frac{\partial \bm w}{\partial t}=D\frac{\partial^2 \bm w}{\partial x^2}+J\bm w
+\qquad (0<x<L,\ t>0),\qquad
+\frac{\partial \bm w}{\partial x}(0,t)=\frac{\partial \bm w}{\partial x}(L,t)=\bm 0
+\end{equation}
+と書ける。以下、簡潔のため偏微分係数 $f_u(u^*,v^*)$ などを $f_u,f_v,g_u,g_v$ と略記する。
+
+なぜフーリエ余弦展開を使うのか。ノイマン境界条件 \cref{eq:03-neumann} を満たす2階微分の固有関数が $\varphi_n(x)=\cos(n\pi x/L)$（$n=0,1,2,\dots$）であり、$\varphi_n''(x)=-k_n^2\varphi_n(x)$（$k_n=n\pi/L$）となって空間微分が単なる定数倍に変わるからである。
+
+\begin{meidai}[余弦モード展開と分散関係]\label{prop:03-disp}
+\textbf{仮定}\quad (H1) $J\in\R^{2\times2}$、$D=\mathrm{diag}(D_u,D_v)$（$D_u,D_v>0$）、$L>0$。(H2) $\bm w(\cdot,t)$ は各 $t>0$ で $[0,L]$ 上 $C^2$ 級かつノイマン条件を満たし、$\bm w_t$ は $[0,L]\times(0,\infty)$ で連続、さらに $t\downarrow0$ で $L^2(0,L)$ の意味で初期値 $\bm w_0\in L^2(0,L)^2$ に収束する。
+
+\textbf{主張}\quad $k_n=n\pi/L$（$n=0,1,2,\dots$）に対する余弦展開の係数を
+\[
+\bm c_n(t)=\frac{\langle \bm w(\cdot,t),\varphi_n\rangle}{\norm{\varphi_n}_{L^2}^2},\qquad
+\varphi_n(x)=\cos(k_n x)
+\]
+とおくと、各 $\bm c_n$ は常微分方程式系
+\begin{equation}\label{eq:03-ode-mode}
+\frac{\dd \bm c_n}{\dd t}=A_{k_n}\bm c_n,\qquad A_k=J-k^2D=\begin{pmatrix}f_u-D_uk^2 & f_v\\ g_u & g_v-D_vk^2\end{pmatrix}
+\end{equation}
+を満たす。したがって $\bm c_n(t)=e^{tA_{k_n}}\bm c_n(0)$ であり、$A_k$ の固有値 $\lambda$ は2次方程式
+\begin{equation}\label{eq:03-char}
+\lambda^2-\bigl(\operatorname{tr}J-(D_u+D_v)k^2\bigr)\lambda+h(k^2)=0,
+\end{equation}
+\begin{equation}\label{eq:03-h}
+h(k^2)=\det(J-k^2D)=D_uD_vk^4-(D_vf_u+D_ug_v)k^2+\det J
+\end{equation}
+の根である。ここで $\operatorname{tr}J=f_u+g_v$、$\det J=f_ug_v-f_vg_u$ である。\ \Shoumei（完全性は\Inyou）
+\end{meidai}
+
+\begin{proof}
+$n\ge0$ を固定し、$\bm w$ の第1成分 $w_1$ について調べる。(H2) より $w_{1,t}$ は $[0,L]\times(0,\infty)$ で連続なので、積分記号下の微分により
+\[
+\frac{\dd}{\dd t}\int_0^L w_1(x,t)\varphi_n(x)\,\dd x
+=\int_0^L w_{1,t}(x,t)\varphi_n(x)\,\dd x
+=D_u\int_0^L w_{1,xx}\varphi_n\,\dd x+\int_0^L (f_uw_1+f_vw_2)\varphi_n\,\dd x.
+\]
+第1項に部分積分を2回適用する。
+\[
+\int_0^L w_{1,xx}\varphi_n\,\dd x
+=\bigl[w_{1,x}\varphi_n-w_1\varphi_n'\bigr]_0^L+\int_0^L w_1\varphi_n''\,\dd x.
+\]
+(H2) のノイマン条件より $w_{1,x}(0,t)=w_{1,x}(L,t)=0$ であり、$\varphi_n'(x)=-k_n\sin(k_nx)$ は $x=0,L$ で $0$ になる。したがって境界項はすべて消え、$\varphi_n''=-k_n^2\varphi_n$ だから
+\[
+\int_0^L w_{1,xx}\varphi_n\,\dd x=-k_n^2\int_0^L w_1\varphi_n\,\dd x.
+\]
+第2成分 $w_2$ も同様に計算し（$D_u,f_u,f_v$ を $D_v,g_u,g_v$ に置き換える）、$\norm{\varphi_n}_{L^2}^2$（$n=0$ で $L$、$n\ge1$ で $L/2$。いずれも正）で割れば \cref{eq:03-ode-mode} が得られる。
+
+(H2) の $L^2$ 収束とコーシー・シュワルツの不等式より $t\downarrow0$ で $\bm c_n(t)\to\bm c_n(0)$ であるから、定数係数の線形常微分方程式系の一意解（M5第4章）として $\bm c_n(t)=e^{tA_{k_n}}\bm c_n(0)$ を得る。M6第6章定理6.12の(K4)（余弦関数系 $\{\varphi_n\}_{n=0}^\infty$ が $L^2(0,L)$ の完全正規直交系であること、\Inyou）により、すべての $n$ の係数 $\bm c_n(t)$ が $L^2$ の意味で $\bm w(\cdot,t)$ を一意に定める。
+
+最後に、$A_k$ の特性多項式 $\det(\lambda I-A_k)=0$ を展開すると
+\begin{align*}
+\det\begin{pmatrix}\lambda-f_u+D_uk^2 & -f_v\\ -g_u & \lambda-g_v+D_vk^2\end{pmatrix}
+&=(\lambda-f_u+D_uk^2)(\lambda-g_v+D_vk^2)-f_vg_u\\
+&=\lambda^2-\bigl(f_u+g_v-(D_u+D_v)k^2\bigr)\lambda\\
+&\quad+\bigl(D_uD_vk^4-(D_vf_u+D_ug_v)k^2+f_ug_v-f_vg_u\bigr)=0
+\end{align*}
+となり、\cref{eq:03-char}・\cref{eq:03-h} を得る。
+\end{proof}
+
+\noindent 依存：M6第6章定理6.12の(K4)（\Inyou）、M5第4章（線形系の解）／使われる場所：\cref{thm:03-turing}、\cref{thm:03-domain}、\cref{sec:03-numerics}。
+
+\begin{supbox}[全空間 $\R$ と有限区間 ${[0,L]}$（ノイマン条件）の違い]
+\cref{eq:03-lin} を全空間 $x\in\R$ で考え、空間変数にフーリエ変換 $\widehat{\bm w}(k,t)=\int_\R \bm w(x,t)e^{-ikx}\,\dd x$（M3第8章の規約）を施すと、同じ行列 $A_k=J-k^2D$ による $\partial_t\widehat{\bm w}=A_k\widehat{\bm w}$ が得られる（形式的には $e^{ikx}$ の代入と同じ）。違いを\cref{tab:03-domain-comp}にまとめる。
+\end{supbox}
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{全空間と有限区間（ノイマン境界条件）における線形化モードの比較}\label{tab:03-domain-comp}
+\begin{tabular}{lll}
+\toprule
+項目 & 全空間 $\R$（フーリエ変換） & 有限区間 $[0,L]$（ノイマン条件）\\
+\midrule
+空間モード & $e^{ikx}$（連続な波） & $\cos(n\pi x/L)$（端で傾き $0$）\\
+許される波数 $k$ & 実数全体 $k\in\R$（連続） & $k_n=n\pi/L$（$n=0,1,2,\dots$、離散）\\
+$k=0$ の意味 & 無限に長い波長（空間一様） & 定数モード（空間一様）\\
+不安定化の条件 & ある $k^2>0$ で $\operatorname{Re}\lambda(k^2)>0$ & ある整数 $n\ge1$ で $\operatorname{Re}\lambda(k_n^2)>0$\\
+最小波数の制約 & なし（$k>0$ を任意に小さくできる） & $k_1=\pi/L>0$（領域長が上限を課す）\\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+波数 $k$ から成長率 $\lambda(k^2)$ を与える対応（\cref{eq:03-char}の根）を\emphx{分散関係}とよぶ。$\operatorname{Re}\lambda(k_n^2)>0$ のモードがあれば、線形化方程式 \cref{eq:03-lin} の解は指数的に増大する。
+
+\begin{warnbox}[線形化方程式の不安定と非線形方程式の不安定]
+\cref{prop:03-disp}と次節の定理が直接証明するのは、「\emph{線形化方程式} \cref{eq:03-lin} のあるモードの解が指数的に増大すること」である。もとの\emph{非線形方程式} \cref{eq:03-rd} の一様定常解 $(u^*,v^*)$ が（適切な関数空間のノルムで）不安定であることは、別の定理（線形化不安定性の原理）を要する。有限次元の常微分方程式（各モードを1つの常微分方程式とみなす場合、あるいは空間を離散化した系）では M5第8章定理8.4がそのまま根拠になる。無限次元の放物型偏微分方程式についても、$f,g$ が滑らかで $A_k$ に実部正の固有値があるとき、一様定常解は不安定になることが知られている（\Inyou、本書では証明しない）。また、初期の乱れが育った後には2次以上の非線形項が無視できなくなり、無限に増大せず有限の振幅の模様に飽和する（\cref{fig:03-spacetime}）。
+\end{warnbox}
+
+\section{チューリング不安定性の必要十分条件}\label{sec:03-cond}
+
+拡散のない常微分方程式系 $u'=f(u,v),\ v'=g(u,v)$（すなわち $k=0$、空間一様モード）では線形安定なのに、拡散を入れるとある波数 $k>0$ のモードが成長し始める現象を厳密に定義する。
+
+\needspace{6\baselineskip}
+\begin{teigi}[拡散誘導不安定性（チューリング不安定性）]\label{def:03-turing}
+$f,g$ を $(u^*,v^*)$ を含む開集合で $C^1$ 級とし、$f(u^*,v^*)=g(u^*,v^*)=0$、$D_u,D_v>0$ とする。$(u^*,v^*)$ におけるヤコビ行列 $J$ の固有値の実部がすべて負であり、かつある実数 $k>0$ に対して $A_k=J-k^2D$ が実部正の固有値をもつとき、\emphx{拡散誘導不安定性}（チューリング不安定性）が起こるという。
+\end{teigi}
+
+この定義は全空間（連続波数 $k>0$）での線形不安定性の条件である。有限区間 $[0,L]$ では、さらに $k$ が許される離散値 $n\pi/L$（$n\ge1$）のどれかに一致する必要がある（\cref{sec:03-domain}）。まず、2次の実正方行列に対する基本的な判定を補題として確認する。
+
+\begin{hodai}[実$2\times2$行列の固有値の符号]\label{lem:03-2x2}
+\textbf{仮定}\quad (H1) $M\in\R^{2\times2}$ とする。
+
+\textbf{主張}\quad (a) $M$ の2つの固有値の実部がともに負であることは、$\operatorname{tr}M<0$ かつ $\det M>0$ と同値である。
+(b) $\operatorname{tr}M<0$ を仮定するとき、$M$ が実部正の固有値をもつことは $\det M<0$ と同値である。さらにこのとき、2つの固有値はともに実数で、一方は正、他方は負である。\ \Shoumei
+\end{hodai}
+
+\begin{proof}
+$M$ の固有値（重複度込み）を $\mu_1,\mu_2\in\C$ とする。特性方程式 $\mu^2-(\operatorname{tr}M)\mu+\det M=0$ の解と係数の関係から $\mu_1+\mu_2=\operatorname{tr}M$、$\mu_1\mu_2=\det M$ である。
+
+(a) $\mu_1,\mu_2$ が実数のとき：ともに負なら和 $\operatorname{tr}M<0$、積 $\det M>0$。逆に和が負で積が正なら、同符号で和が負なのでともに負である。$\mu_1,\mu_2$ が実数でない共役複素対 $p\pm iq$（$p,q\in\R,\ q\ne0$）のとき：$\operatorname{tr}M=2p$ かつ $\det M=p^2+q^2>0$ が成り立つ。よって $p<0$ であることと、$\operatorname{tr}M<0$ かつ $\det M>0$ であることは同値である。
+
+(b) $\operatorname{tr}M<0$ とする。共役複素対なら $\operatorname{Re}\mu_1=\operatorname{Re}\mu_2=\operatorname{tr}M/2<0$ かつ $\det M>0$ だから、実部正の固有値も $\det M<0$ も成り立たない。実数のとき：$\det M=\mu_1\mu_2<0$ なら異符号なので、一方は正、他方は負である。逆に実数で一方が正なら、和 $\mu_1+\mu_2=\operatorname{tr}M<0$ より他方は負でなければならないから、積 $\det M=\mu_1\mu_2<0$ である。
+\end{proof}
+
+\noindent 依存：2次方程式の解と係数の関係／使われる場所：\cref{thm:03-turing}、\cref{cex:03-equal}、\cref{cex:03-unstable0}。
+
+\begin{teiri}[チューリング不安定性の必要十分条件]\label{thm:03-turing}
+\textbf{仮定}\quad (H1) $f,g$ は $(u^*,v^*)$ の近傍で $C^1$ 級、$f(u^*,v^*)=g(u^*,v^*)=0$ とし、$J$ はそこでのヤコビ行列。(H2) 拡散係数はともに正：$D_u>0,\ D_v>0$。(H3) 波数は全空間の連続値 $k>0$ を動かす。
+
+\textbf{主張}\quad \cref{def:03-turing}のチューリング不安定性が起こるための必要十分条件は、次の4つの不等式がすべて成り立つことである。
+\begin{align}
+\text{(i)}\quad & f_u+g_v<0, \label{eq:03-c1}\\
+\text{(ii)}\quad & f_ug_v-f_vg_u>0, \label{eq:03-c2}\\
+\text{(iii)}\quad & D_vf_u+D_ug_v>0, \label{eq:03-c3}\\
+\text{(iv)}\quad & (D_vf_u+D_ug_v)^2>4D_uD_v(f_ug_v-f_vg_u). \label{eq:03-c4}
+\end{align}
+これらの条件が成り立つとき、不安定な波数（$A_k$ が実部正の固有値をもつ $k>0$）は
+\begin{equation}\label{eq:03-band}
+k_-^2<k^2<k_+^2,\qquad
+k_\pm^2=\frac{(D_vf_u+D_ug_v)\pm\sqrt{(D_vf_u+D_ug_v)^2-4D_uD_v\det J}}{2D_uD_v}
+\end{equation}
+の全体であり、$0<k_-^2<k_+^2$ を満たす。$h(k^2)$ が最小値をとる臨界波数（の2乗）は
+\begin{equation}\label{eq:03-kc}
+k_c^2=\frac{D_vf_u+D_ug_v}{2D_uD_v}=\frac{k_-^2+k_+^2}{2}>0
+\end{equation}
+であり、不安定化するどの波数でも $A_k$ の固有値は実数（一方が正、他方が負）であって、振動しながら増大する型は起こらない。
+
+なお、(i)〜(iii) が成り立ち (iv) で等号が成り立つ\emph{臨界}の場合には、$h(k^2)\ge0$ がすべての $k$ で成り立ち、$k^2=k_c^2$ でのみ一方の固有値が $0$（他方は負）となり、残りの $k$ では2つの固有値の実部がすべて負である。したがって臨界の等号は不安定（\cref{def:03-turing}）には含めない。\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+(H1) により $J$ が定義でき、\cref{lem:03-2x2}(a) より、拡散なし（$k=0$）で $J$ の固有値の実部がすべて負であることは、(i) $\operatorname{tr}J=f_u+g_v<0$ かつ (ii) $\det J=f_ug_v-f_vg_u>0$ と同値である。以下では (i)・(ii) が成り立つとする。
+
+任意の $k>0$ に対し、(H2) の $D_u,D_v>0$ と (i) より
+\[
+\operatorname{tr}A_k=\operatorname{tr}J-(D_u+D_v)k^2<0
+\]
+である。したがって \cref{lem:03-2x2}(b) より、$A_k$ が実部正の固有値をもつことは $h(k^2)=\det A_k<0$ と同値であり、そのとき固有値は実数（正と負が1つずつ）である。これが、2成分系では振動しながら増大する型（共役複素固有値の実部が正になる型）が起こらない理由である。
+
+(H3) より $s=k^2$ は $(0,\infty)$ 全体を動く。(H2) より $D_uD_v>0$ だから、\cref{eq:03-h}の
+\[
+h(s)=D_uD_v\,s^2-(D_vf_u+D_ug_v)\,s+\det J
+\]
+は下に凸な2次関数である。平方完成すると
+\begin{equation}\label{eq:03-h-comp}
+h(s)=D_uD_v\left(s-\frac{D_vf_u+D_ug_v}{2D_uD_v}\right)^2
++\det J-\frac{(D_vf_u+D_ug_v)^2}{4D_uD_v}
+\end{equation}
+となる。
+
+（必要性）ある $s>0$ で $h(s)<0$ とする。もし $D_vf_u+D_ug_v\le0$ なら、$s>0$ と $D_uD_v>0$ と (ii) より $h(s)=D_uD_vs^2-(D_vf_u+D_ug_v)s+\det J\ge\det J>0$ となり矛盾する。よって (iii) $D_vf_u+D_ug_v>0$ が必要である。次に \cref{eq:03-h-comp} の最小値 $\det J-(D_vf_u+D_ug_v)^2/(4D_uD_v)$ が負でなければならないから、$4D_uD_v>0$ を掛けて (iv) を得る。
+
+（十分性）(iii)・(iv) を仮定する。(H2) と (iii) より、\cref{eq:03-h-comp} の頂点 $k_c^2=(D_vf_u+D_ug_v)/(2D_uD_v)$ は正である。(iv) より $h(k_c^2)<0$ で、$h(s)=0$ の判別式 $(D_vf_u+D_ug_v)^2-4D_uD_v\det J$ は正なので、相異なる2つの実根 $k_-^2<k_+^2$（\cref{eq:03-band}）をもつ。根と係数の関係より $k_-^2+k_+^2=(D_vf_u+D_ug_v)/(D_uD_v)>0$ かつ $k_-^2k_+^2=\det J/(D_uD_v)>0$（(ii) と (H2) より）だから、$0<k_-^2<k_+^2$ である。$h$ は下に凸なので、$s>0$ で $h(s)<0$ となる範囲は開区間 $(k_-^2,k_+^2)$ に一致する。
+
+最後に臨界（(i)〜(iii) と (iv) の等号）では、\cref{eq:03-h-comp} から $h(s)=D_uD_v(s-k_c^2)^2\ge0$ となり、等号は $s=k_c^2>0$ のみ。$\operatorname{tr}A_{k_c}<0$ なので固有値は $0$ と $\operatorname{tr}A_{k_c}<0$ であり、他の $k>0$ では $h(k^2)>0$ かつ $\operatorname{tr}A_k<0$ より2固有値の実部はともに負である。よって不安定には含まれない。
+\end{proof}
+
+\noindent 依存：\cref{prop:03-disp}、\cref{lem:03-2x2}／使われる場所：\cref{cor:03-types}、\cref{thm:03-domain}、\cref{sec:03-schnak}、\cref{enshu:03-A1}〜\cref{enshu:03-C1}。
+
+\begin{rei}[最小の数値例]\label{ex:03-min}
+ヤコビ行列を $J=\begin{pmatrix}1 & -2\\ 1 & -1.5\end{pmatrix}$、$D_u=1,\ D_v=d>0$ とする（説明用の値）。(i) $\operatorname{tr}J=1-1.5=-0.5<0$、(ii) $\det J=-1.5+2=0.5>0$ だから、拡散なしでは安定である（M5第8章定理8.3）。(iii) は $d-1.5>0$ すなわち $d>1.5$、(iv) は $(d-1.5)^2>4\cdot1\cdot d\cdot0.5=2d$、整理して
+\[
+d^2-5d+2.25=(d-0.5)(d-4.5)>0.
+\]
+$d>1.5$ と合わせると、臨界拡散比はちょうど $d_c=4.5$ である。
+\begin{itemize}
+\item $d=4$ のとき：(i)〜(iii) は満たす（$d-1.5=2.5>0$）が、(iv) は $2.5^2=6.25<8=4\cdot4\cdot0.5$ で破れる。よって不安定化しない。
+\item $d=4.5$（臨界）のとき：$D_vf_u+D_ug_v=3$、$k_c^2=3/9=1/3$ で $h(1/3)=4.5/9-3/3+0.5=0$ となり接する。
+\item $d=6$ のとき：(iii) は $4.5>0$、(iv) は $4.5^2=20.25>12$ で成り立ち、$k_c^2=4.5/12=0.375$、不安定帯は $k_\pm^2=(4.5\pm\sqrt{8.25})/12$（約 $0.136$〜$0.614$）である。
+\end{itemize}
+\end{rei}
+
+\begin{hanrei}[拡散係数が等しい場合（(a)）]\label{cex:03-equal}
+\cref{thm:03-turing}で (H2) を満たしつつ $D_u=D_v=D>0$ とすると、(iii) が $D(f_u+g_v)>0$ すなわち $f_u+g_v>0$ となり、(i) $f_u+g_v<0$ と矛盾する。実際、$A_k=J-Dk^2I$ の固有値は $J$ の固有値 $\mu_j$ から $Dk^2>0$ を引いた $\mu_j-Dk^2$ なので、$J$ の固有値の実部がすべて負なら、どの $k>0$ でも $\operatorname{Re}(\mu_j-Dk^2)<0$ である。2つの物質が同じ速さで拡散するなら、2成分のチューリング不安定性は起こらない。
+\end{hanrei}
+
+\begin{hanrei}[拡散なしで既に不安定な場合（(e)）]\label{cex:03-unstable0}
+$J=\begin{pmatrix}2 & -5\\ 1 & -3\end{pmatrix}$、$D_u=1,\ D_v=10$ とする（説明用の値）。(i) $\operatorname{tr}J=-1<0$ だが、(ii) $\det J=-6+5=-1<0$ であり、拡散なし（$k=0$）で既に正の固有値をもつ（不安定）。このとき $h(0)=-1<0$ だから十分小さい $k>0$ でも $h(k^2)<0$ となるが、一様な状態そのものが壊れているため、\cref{def:03-turing}の意味のチューリング不安定性ではない。$\operatorname{tr}J>0$ の場合も同様で、たとえば $J=\begin{pmatrix}1 & -2\\ 2 & -0.5\end{pmatrix}$ は $\operatorname{tr}J=0.5>0,\ \det J=3.5>0$ なので $k=0$ で既に不安定（振動しながら増大）であり、チューリング不安定性から除かれる。
+\end{hanrei}
+
+\cref{fig:03-dispersion}に、\cref{sec:03-schnak}で詳しく計算するシュナーケンベルク模型（$a=0.1,\ b=0.9,\ D_u=1$）の $h(k^2)$ と $\operatorname{Re}\lambda(k^2)$ を $d=7,\ d_c\approx8.57,\ 10$ について描いた。右のパネルで $\operatorname{Re}\lambda(k^2)$ が $k^2=0.1$ 付近で深い谷を作るのは、$k^2$ が小さいところでは共役複素固有値（実部は $\operatorname{tr}A_k/2$ で直線的に減少）になっており、判別式が $0$ を越えて実固有値に分かれた後に大きい方の枝が持ち上がるからである。
+
+\begin{center}
+\includegraphics[width=\linewidth]{第1版/figs/ch03_dispersion.pdf}
+\captionof{figure}{シュナーケンベルク模型（$a=0.1,\ b=0.9,\ D_u=1$）における $h(k^2)=\det(J-k^2D)$（左）と最大実部成長率 $\operatorname{Re}\lambda(k^2)$（右）。$d=7$（灰点線）は常に $h>0,\ \operatorname{Re}\lambda<0$。$d=d_c\approx8.57$（橙破線）は $k^2=k_c^2$ でちょうど $0$ に接する。$d=10$（青実線）では帯 $0.2<k^2<0.5$（薄い青帯）で $h<0,\ \operatorname{Re}\lambda>0$ となる。$h$ の最小位置 $k_c^2=0.35$ と $\lambda$ の最大位置 $k_*^2\approx0.319$（\cref{prop:03-fastest}）が異なる点に注意。}\label{fig:03-dispersion}
+\end{center}
+
+\section{拡散比の条件と2つの相互作用の型}\label{sec:03-types}
+
+\cref{thm:03-turing}の4条件は代数的な不等式だが、生物の言葉に読み直すと「短い距離の自己活性化と、長い距離の抑制」という仕組みが浮かび上がる。さらに、2つの成分の模様の山が同じ場所に来るか、互い違いになるかもヤコビ行列の符号だけで決まる。
+
+\begin{kei}[異符号条件・拡散比・2つの符号の型]\label{cor:03-types}
+\textbf{仮定}\quad \cref{thm:03-turing}の (H1)〜(H3) および条件 (i)〜(iv) がすべて成り立つとする。
+
+\textbf{主張}
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item 対角成分 $f_u,g_v$ は異符号である（$f_ug_v<0$）。
+\item $f_u>0>g_v$ なら $D_v>D_u$（すなわち $d=D_v/D_u>1$）であり、$g_v>0>f_u$ なら $D_u>D_v$（$d<1$）である。特に $D_u=D_v$ では起こらない。
+\item 非対角成分は $f_vg_u<0$ を満たす。
+\item 不安定な波数 $k$（$k_-^2<k^2<k_+^2$）に対する正の固有値 $\lambda>0$ の固有ベクトル $\bm\xi=(\xi_u,\xi_v)^\top\ne\bm0$ は、両成分とも $0$ でない。自己活性の側を $u$（すなわち $f_u>0>g_v$）に選ぶと、$J$ の符号の型は次の2通りに限られ、それぞれで $\xi_u$ と $\xi_v$ の符号の関係が決まる。
+\begin{itemize}
+\item \textbf{活性因子・抑制因子型}：$\operatorname{sgn}J=\begin{pmatrix}+&-\\+&-\end{pmatrix}$（$f_v<0<g_u$）のとき、$\xi_u\xi_v>0$（$u$ と $v$ の山が同じ位置、\emph{同位相}）。
+\item \textbf{交差型（基質消費型）}：$\operatorname{sgn}J=\begin{pmatrix}+&+\\-&-\end{pmatrix}$（$f_v>0>g_u$）のとき、$\xi_u\xi_v<0$（$u$ と $v$ の山が逆の位置、\emph{逆位相}）。
+\end{itemize}
+$v$ が自己活性の側（$g_v>0>f_u$）のときは、$u$ と $v$ の役割を入れ替えれば同じ2型になる（$\operatorname{sgn}J=\begin{pmatrix}-&+\\-&+\end{pmatrix}$ が活性因子・抑制因子型で同位相、$\begin{pmatrix}-&-\\+&+\end{pmatrix}$ が交差型で逆位相）。\ \Shoumei
+\end{enumerate}
+\end{kei}
+
+\begin{proof}
+(a) (i) より $f_u+g_v<0$ なので、$f_u,g_v$ がともに非負ということはありえない。(iii) より $D_vf_u+D_ug_v>0$ で、(H2) より $D_u,D_v>0$ だから、$f_u,g_v$ がともに非正ということもありえない。したがって一方は正、他方は負（$f_ug_v<0$）である。
+
+(b) (H2) より $D_u,D_v>0$。(iii) から $D_u\times$(i) を引くと $(D_v-D_u)f_u>0$ を得る。よって $f_u>0$ なら $D_v>D_u$、$f_u<0$（このとき (a) より $g_v>0$）なら $D_v<D_u$ である。いずれにせよ $D_u\ne D_v$。
+
+(c) (a) より $f_ug_v<0$ であり、(ii) より $f_ug_v-f_vg_u>0$ だから、$f_vg_u<f_ug_v<0$ である。
+
+(d) $k_-^2<k^2<k_+^2$ とする。\cref{thm:03-turing}より正の固有値 $\lambda>0$ は実数で、固有ベクトル $\bm\xi=(\xi_u,\xi_v)^\top$ は
+\begin{align}
+(f_u-D_uk^2-\lambda)\xi_u+f_v\xi_v&=0, \label{eq:03-eig1}\\
+g_u\xi_u+(g_v-D_vk^2-\lambda)\xi_v&=0 \label{eq:03-eig2}
+\end{align}
+を満たす。(c) より $f_v\ne0,\ g_u\ne0$ だから、もし $\xi_u=0$ なら \cref{eq:03-eig1} より $\xi_v=0$ となり $\bm\xi\ne\bm0$ に矛盾する。同様に $\xi_v\ne0$ である。
+
+$f_u>0>g_v$ の場合、\cref{eq:03-eig2} を解いて
+\[
+\frac{\xi_v}{\xi_u}=\frac{g_u}{\lambda+D_vk^2-g_v}
+\]
+を得る。$\lambda>0$、$D_vk^2>0$（(H2) と $k>0$）、$-g_v>0$ だから分母は常に正である。よって $\operatorname{sgn}(\xi_u\xi_v)=\operatorname{sgn}(g_u)$ である。(c) より $f_v$ と $g_u$ は異符号なので、$f_v<0<g_u$ なら $\xi_u\xi_v>0$（同位相）、$f_v>0>g_u$ なら $\xi_u\xi_v<0$（逆位相）となる。
+
+$g_v>0>f_u$ の場合は、\cref{eq:03-eig1} から
+\[
+\frac{\xi_v}{\xi_u}=\frac{\lambda+D_uk^2-f_u}{f_v}
+\]
+を得る。分子は $\lambda>0,\ D_uk^2>0,\ -f_u>0$ より正だから $\operatorname{sgn}(\xi_u\xi_v)=\operatorname{sgn}(f_v)$ であり、$f_v>0>g_u$ なら同位相、$f_v<0<g_u$ なら逆位相となる（これは $u$ と $v$ の添字を交換した結論と一致する）。
+\end{proof}
+
+\noindent 依存：\cref{thm:03-turing}／使われる場所：\cref{sec:03-schnak}、\cref{reidai:03-eigvec}、\cref{enshu:03-B3}。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{自己活性側を $u$（$f_u>0>g_v,\ D_v>D_u$）に選んだときの2つの型}\label{tab:03-types}
+\begin{tabular}{llll}
+\toprule
+型 & $\operatorname{sgn}J$ & 相互作用の意味 & 模様の位相\\
+\midrule
+活性因子・抑制因子型 & $\begin{pmatrix}+&-\\+&-\end{pmatrix}$ & $u$ は自分と $v$ を増やし、$v$ は $u$ と自分を抑える & 同位相（山が同じ）\\
+交差型（基質消費型） & $\begin{pmatrix}+&+\\-&-\end{pmatrix}$ & $u$ は $v$ を消費して自分を増やし、$v$ は $u$ を増やす & 逆位相（山が逆）\\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=0.9]
+  % Left: In-phase (activator-inhibitor)
+  \begin{scope}[xshift=0cm]
+    \draw[->,bkgray] (0,0) -- (5.2,0) node[right,font=\footnotesize]{$x$};
+    \draw[->,bkgray] (0,-1.2) -- (0,1.35) node[above,font=\footnotesize]{ずれ};
+    \draw[bkblue,very thick,domain=0:4.8,samples=100] plot (\x,{0.95*cos(deg(pi*\x/1.6))});
+    \draw[bkred,thick,dashed,domain=0:4.8,samples=100] plot (\x,{0.55*cos(deg(pi*\x/1.6))});
+    \node[font=\footnotesize\bfseries] at (2.4,-1.55) {(a) 活性因子・抑制因子型（同位相）};
+    \draw[bkblue,very thick] (3.1,1.15) -- (3.6,1.15) node[right,font=\scriptsize,black]{$w_1\ (u)$};
+    \draw[bkred,thick,dashed] (3.1,0.8) -- (3.6,0.8) node[right,font=\scriptsize,black]{$w_2\ (v)$};
+  \end{scope}
+  % Right: Out-of-phase (cross / substrate-depletion)
+  \begin{scope}[xshift=7.2cm]
+    \draw[->,bkgray] (0,0) -- (5.2,0) node[right,font=\footnotesize]{$x$};
+    \draw[->,bkgray] (0,-1.2) -- (0,1.35) node[above,font=\footnotesize]{ずれ};
+    \draw[bkblue,very thick,domain=0:4.8,samples=100] plot (\x,{0.95*cos(deg(pi*\x/1.6))});
+    \draw[bkred,thick,dashed,domain=0:4.8,samples=100] plot (\x,{-0.55*cos(deg(pi*\x/1.6))});
+    \node[font=\footnotesize\bfseries] at (2.4,-1.55) {(b) 交差型（逆位相）};
+    \draw[bkblue,very thick] (3.1,1.15) -- (3.6,1.15) node[right,font=\scriptsize,black]{$w_1\ (u)$};
+    \draw[bkred,thick,dashed] (3.1,0.8) -- (3.6,0.8) node[right,font=\scriptsize,black]{$w_2\ (v)$};
+  \end{scope}
+\end{tikzpicture}
+\caption{成長する余弦モード $\bm\xi\cos(k_nx)$ における2成分の位相関係。(a) 活性因子・抑制因子型では $u$ と $v$ の山が一致する。(b) 交差型（シュナーケンベルク模型など）では $u$ が高い所で $v$ が低い。}\label{fig:03-phase}
+\end{figure}
+
+直観を言葉にすればこうなる。活性因子・抑制因子型では、ある地点で $u$ がわずかに増えると、$u$ は自分自身をさらに増やすと同時に $v$ も作る。しかし $v$ は $u$ より速く周囲へ広がるので（$D_v>D_u$）、$u$ の山の上では $v$ による抑制が弱く山が成長する一方、少し離れた周囲では広がってきた $v$ が $u$ の増加を抑えて谷を作る。交差型では、$u$ が増えた地点で $v$（基質）が速く消費されて凹み、周囲から速く拡散して流れ込む $v$ が谷を保ちながら次の山を支える。
+
+\begin{reidai}[固有ベクトルの符号判定]\label{reidai:03-eigvec}
+\cref{ex:03-min}の $J=\begin{pmatrix}1 & -2\\ 1 & -1.5\end{pmatrix}$、$D_u=1,\ D_v=6$ のとき、$k^2=k_c^2=3/8$ での正の固有値 $\lambda$ と固有ベクトルの成分比 $\xi_v/\xi_u$ を求め、位相を判定せよ。
+
+\noindent\textbf{解}\quad $A_{k_c}=J-\frac38\mathrm{diag}(1,6)=\begin{pmatrix}5/8 & -2\\ 1 & -15/4\end{pmatrix}$ である。$\operatorname{tr}A_{k_c}=-25/8$、$\det A_{k_c}=h(3/8)=-8.25/24=-11/32$ となる。特性方程式は $\lambda^2+\frac{25}{8}\lambda-\frac{11}{32}=0$ であり、正の固有値は
+\[
+\lambda=\frac{-25+\sqrt{625+44}}{16}=\frac{-25+\sqrt{669}}{16}\approx0.0541>0.
+\]
+\cref{eq:03-eig2} より $\xi_v/\xi_u=1/(\lambda+15/4)\approx0.263>0$ である。$f_u=1>0>g_v=-1.5$ かつ $f_v=-2<0<g_u=1$ の活性因子・抑制因子型なので、\cref{cor:03-types}(d) のとおり同位相となる。
+\end{reidai}
+
+\section{有限領域でのモード選択と最速成長波数}\label{sec:03-domain}
+
+全空間の条件 (i)〜(iv) は「ある実数 $k>0$ が存在して $h(k^2)<0$」を保証するだけである。ところが生物の組織や実験容器は有限の大きさ $L$ をもち、ノイマン境界条件では波数が $k_n=n\pi/L$（$n=0,1,2,\dots$）の離散値しか許されない。
+
+\begin{teiri}[有限区間における不安定モードの条件]\label{thm:03-domain}
+\textbf{仮定}\quad \cref{thm:03-turing}の (H1)・(H2) および条件 (i)〜(iv) が成り立ち、不安定帯の端を $0<k_-<k_+$（\cref{eq:03-band}の正の平方根）とする。空間領域は $[0,L]$（$L>0$）、境界条件はノイマン条件 \cref{eq:03-neumann} とする。
+
+\textbf{主張}
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item モード $n\ge0$ が不安定（$\operatorname{Re}\lambda(k_n^2)>0$）になるのは、$n\ge1$ かつ
+\begin{equation}\label{eq:03-mode-cond}
+k_-<\frac{n\pi}{L}<k_+
+\qquad\Longleftrightarrow\qquad
+\frac{n\pi}{k_+}<L<\frac{n\pi}{k_-}
+\end{equation}
+のとき、またそのときに限る。
+\item 特に $L\le\pi/k_+$ なら、どの $n\ge0$ も不安定帯に入らず、条件 (i)〜(iv) が成り立っていても不安定化しない。
+\item 十分条件として、$L(\,k_+-k_-)>\pi$ なら、少なくとも1つの整数 $n\ge1$ が \cref{eq:03-mode-cond} を満たす。
+\item $L$ を $0$ から連続的に大きくしていくとき、最初に不安定化するモードは $n=1$ であり、その臨界長さは $L_1=\pi/k_+$ である。一般に第 $n$ モード（$n\ge1$）が不安定化し始める長さは $L_n=n\pi/k_+$、再び安定に戻る長さは $U_n=n\pi/k_-$ である。\ \Shoumei
+\end{enumerate}
+\end{teiri}
+
+\begin{proof}
+(a) $n=0$ では $k_0=0$ であり、(i)・(ii) より $A_0=J$ の固有値の実部はすべて負なので、$n=0$ は不安定にならない。$n\ge1$ では $k_n=n\pi/L>0$ だから、\cref{thm:03-turing}より $\operatorname{Re}\lambda(k_n^2)>0\iff k_-^2<k_n^2<k_+^2$。$k_-,k_n,k_+>0$ なので平方根をとって $k_-<n\pi/L<k_+$。$L>0$ を掛けて $k_-,k_+>0$ で割れば \cref{eq:03-mode-cond} の右式を得る。
+
+(b) $L\le\pi/k_+$ とする。任意の $n\ge1$ に対し $k_n=n\pi/L\ge\pi/L\ge k_+$ だから、(a) の不等式 $k_n<k_+$ を満たす $n$ は存在しない。
+
+(c) $L(k_+-k_-)>\pi$ より、開区間 $(k_-,k_+)$ の長さ $k_+-k_-$ は格子間隔 $\pi/L$ より厳密に大きい。$n=\lfloor Lk_-/\pi\rfloor+1$ とおくと、$Lk_-/\pi<n\le Lk_-/\pi+1<Lk_+/\pi$ が成り立つ。$k_->0,\ L>0$ より $n\ge1$ であり、$k_-<n\pi/L<k_+$ を満たす。
+
+(d) 各 $n\ge1$ が不安定になる $L$ の開区間は $(n\pi/k_+,\ n\pi/k_-)$ である。$n\ge1$ について左端 $n\pi/k_+$ は $n$ に関して狭義単調増加なので、最も小さい左端は $n=1$ の $L_1=\pi/k_+$ である。よって $L$ を $0$ から増やすと、最初に不安定化するのは $n=1$（半波長が領域長 $L$ に収まるモード $\cos(\pi x/L)$）である。
+\end{proof}
+
+\noindent 依存：\cref{prop:03-disp}、\cref{thm:03-turing}／使われる場所：\cref{cex:03-smallL}、\cref{sec:03-schnak}、\cref{sec:03-numerics}、\cref{enshu:03-A3}・\cref{enshu:03-C1}。
+
+\begin{hanrei}[狭い領域では条件 (i)〜(iv) でも模様が出ない（(c)）]\label{cex:03-smallL}
+\cref{ex:03-min}の $J=\begin{pmatrix}1 & -2\\ 1 & -1.5\end{pmatrix}$、$D_u=1,\ D_v=6$ は条件 (i)〜(iv) をすべて満たし、$k_+^2=(4.5+\sqrt{8.25})/12\approx0.6144$（$k_+\approx0.7838$）である。しかし領域を $L=4.0$（$\pi/k_+\approx4.008$ 未満）にとると、最小の非零波数 $k_1=\pi/4\approx0.7854>k_+$ となり、\cref{thm:03-domain}(b) よりどのモードも成長しない。外した条件は全空間の連続波数 (H3)（言い換えれば有限領域での条件 $n\pi/L\in(k_-,k_+)$）である。
+\end{hanrei}
+
+\subsection{最も速く育つ波数}
+
+複数のモード $n$ が不安定帯に入るとき、初期の小さな乱れ（すべてのモードをほぼ同じ桁で含む）から最も速く立ち上がるのは、\emph{成長率 $\lambda(k^2)$ が最大となる}モードである。ここでよくある混同に注意したい。$h(k^2)$ の最小点 $k_c^2=(k_-^2+k_+^2)/2$ と、$\lambda(k^2)$ の最大点 $k_*^2$ は一般に一致しない。特性方程式 \cref{eq:03-char} の1次の係数 $-\operatorname{tr}A_k=-\operatorname{tr}J+(D_u+D_v)k^2$ が $k^2$ とともに大きくなるため、大きい波数ほど減衰の引き戻しが強くなり、$\lambda(k^2)$ の頂点は $k_c^2$ より少し小さい側へずれる。
+
+\begin{meidai}[最も速く育つ波数]\label{prop:03-fastest}
+\textbf{仮定}\quad \cref{thm:03-turing}の (H1)〜(H3) と条件 (i)〜(iv) が成り立ち、$f_u>0>g_v$ とする（$g_v>0>f_u$ のときは $u$ と $v$ を入れ替える）。$d=D_v/D_u>1$、$\beta=\sqrt{-f_vg_u}>0$ とおき、$s=k^2$ に対して
+\[
+w(s)=(f_u-g_v)+(D_v-D_u)s
+\]
+とおく。
+
+\textbf{主張}\quad 不安定帯 $(k_-^2,k_+^2)$ 上で、$A_k$ の正の固有値 $\lambda(s)$ が最大になるのは
+\begin{equation}\label{eq:03-kstar}
+w(s_*)=\beta\,\frac{d+1}{\sqrt d},
+\qquad\text{すなわち}\qquad
+k_*^2=s_*=\frac{\beta(d+1)/\sqrt d-(f_u-g_v)}{D_v-D_u}
+\end{equation}
+のただ1点であり、$k_-^2<k_*^2<k_c^2<k_+^2$ を満たす。\ \Shoumei
+\end{meidai}
+
+\begin{proof}
+\cref{cor:03-types}(b)(c) より $D_v>D_u>0$（$d>1$）、$f_u>0>g_v$、$-f_vg_u>0$ だから $\beta>0$、さらに $s\ge0$ で $w(s)>0$ である。$\tau(s)=\operatorname{tr}A_k=(f_u+g_v)-(D_u+D_v)s<0$ とおくと、\cref{eq:03-char} の判別式は
+\[
+\tau(s)^2-4h(s)
+=\bigl[(f_u-D_us)-(g_v-D_vs)\bigr]^2+4f_vg_u
+=w(s)^2-4\beta^2
+\]
+となる（$f_vg_u=-\beta^2$）。不安定帯 $s\in(k_-^2,k_+^2)$ では $h(s)<0$ だから $\tau(s)^2-4h(s)>\tau(s)^2>0$、すなわち $w(s)>2\beta$ が成り立ち、大きい方の固有値は $C^1$ 級で
+\[
+\lambda(s)=\frac{\tau(s)+\sqrt{w(s)^2-4\beta^2}}{2}
+\]
+と表される。帯の端点 $s=k_\pm^2$ では $h(s)=0$ かつ $\tau(s)<0$ より $\lambda(k_\pm^2)=0$、帯の内部では $\lambda(s)>0$ なので、連続関数 $\lambda$ は開区間 $(k_-^2,k_+^2)$ の内部で最大値をとる。
+
+$s$ で微分する。$\tau'(s)=-(D_u+D_v)$、$w'(s)=D_v-D_u>0$ なので
+\begin{equation}\label{eq:03-lam-prime}
+\lambda'(s)=\frac{1}{2}\left[-(D_u+D_v)+(D_v-D_u)\frac{w(s)}{\sqrt{w(s)^2-4\beta^2}}\right].
+\end{equation}
+$\lambda'(s)=0$ は
+\[
+\frac{w}{\sqrt{w^2-4\beta^2}}=\frac{D_u+D_v}{D_v-D_u}=\frac{d+1}{d-1}
+\]
+と同値である。両辺は正なので2乗して整理すると
+\[
+w^2(d-1)^2=(d+1)^2(w^2-4\beta^2)
+\iff 4dw^2=4\beta^2(d+1)^2
+\iff w=\beta\,\frac{d+1}{\sqrt d}
+\]
+を得る（$w>0$ より正の根のみ）。$w\mapsto w/\sqrt{w^2-4\beta^2}$ は $w>2\beta$ で狭義単調減少（微分すると $-4\beta^2/(w^2-4\beta^2)^{3/2}<0$）かつ $w(s)$ は狭義単調増加だから、$\lambda'(s)$ は $s_*$ の左で正、右で負である。よって最大点は $s_*$ のただ1点である。
+
+最後に $s_*<k_c^2$ を確かめる。$k_c^2$ では $h'(k_c^2)=0$ である。$\lambda(s)^2-\tau(s)\lambda(s)+h(s)=0$ を $s$ で微分すると $(2\lambda-\tau)\lambda'=\tau'\lambda-h'$ を得る。$s=k_c^2$ では $2\lambda-\tau=\sqrt{\tau^2-4h}>0$、$\tau'=-(D_u+D_v)<0$、$\lambda(k_c^2)>0$、$h'(k_c^2)=0$ だから $\lambda'(k_c^2)<0$ である。$\lambda'$ は $s_*$ の左で正・右で負だから $s_*<k_c^2$ である。
+\end{proof}
+
+\noindent 依存：\cref{thm:03-turing}、\cref{cor:03-types}／使われる場所：\cref{sec:03-schnak}、\cref{reidai:03-modes}、\cref{enshu:03-B4}。
+
+有限区間で最も速く育つモードの番号 $n$ を決めるときは、不安定帯 $(k_-^2,k_+^2)$ に入るすべての整数 $n\ge1$ について $\lambda(k_n^2)$ を比べる。$\lambda(s)$ は $s_*$ まで単調に増え、その後で単調に減るため、実務的には $k_*$ の両隣にある整数モード $n=\lfloor Lk_*/\pi\rfloor$ と $\lceil Lk_*/\pi\rceil$（帯の中にあるもの）を比べるだけでよい。
+
+\begin{reidai}[$L$ を広げたときに育つモード]\label{reidai:03-modes}
+\cref{ex:03-min}の系（$D_u=1,\ D_v=6$、$k_-^2\approx0.1356,\ k_+^2\approx0.6144$）で、$L=10$ のときに不安定になるモード番号 $n$ をすべて求め、最も速く育つモードを決めよ。
+
+\noindent\textbf{解}\quad $k_n=n\pi/10\approx0.3142n$ である。不安定帯は $k_-\approx0.3683<k<k_+\approx0.7838$ だから、$k_1\approx0.314$（帯の下）、$k_2\approx0.628$（帯の中）、$k_3\approx0.942$（帯の上）となる。よって育つモードは $n=2$ のみであり、最も速く育つモードも $n=2$ である。
+\end{reidai}
+
+\section{シュナーケンベルク模型}\label{sec:03-schnak}
+
+具体的な非線形反応拡散系で、ここまでの全手順を最初から最後まで計算する。シュナーケンベルク\cite{schnakenberg1979}（R2確認、原文未確認）が提案した単純な化学反応系は、無次元形で
+\begin{equation}\label{eq:03-schnak}
+u_t=D_u u_{xx}+a-u+u^2v,\qquad
+v_t=D_v v_{xx}+b-u^2v
+\end{equation}
+と表される。ここで $a>0,\ b>0$ は外部から一定速度で供給される前駆物質に由来する無次元の正の母数であり、$u^2v$ は $2$ 分子の $u$ と $1$ 分子の $v$ が反応して $3$ 分子の $u$ を生む自己触媒反応を表す。
+
+\subsection{一様定常解・ヤコビ行列・臨界拡散比}
+
+反応項は $f(u,v)=a-u+u^2v$、$g(u,v)=b-u^2v$（多項式なので $\R^2$ 上で $C^\infty$ 級）である。$f=0,\ g=0$ を解くと、2式を足して $a+b-u=0$、よって $u^*=a+b>0$、これを $g=0$ に代入して $v^*=b/(a+b)^2>0$ となり、一様定常解
+\[
+(u^*,v^*)=\left(a+b,\ \frac{b}{(a+b)^2}\right)
+\]
+がただ1つ存在する。偏微分は $f_u=-1+2uv,\ f_v=u^2,\ g_u=-2uv,\ g_v=-u^2$ なので、$(u^*,v^*)$ でのヤコビ行列は
+\begin{equation}\label{eq:03-J-schnak}
+J=\begin{pmatrix}
+\dfrac{b-a}{a+b} & (a+b)^2 \\[8pt]
+-\dfrac{2b}{a+b} & -(a+b)^2
+\end{pmatrix}
+\end{equation}
+である。$f_v>0>g_u$ なので、$f_u>0$ の領域では\cref{cor:03-types}(d) の\emph{交差型}にあたり、$u$ と $v$ の模様は逆位相（$u$ の山で $v$ が谷）になる。
+
+ここで説明用の値として $a=0.1,\ b=0.9$、$D_u=1$、$D_v=d>0$ をとる。すると $(u^*,v^*)=(1,\ 0.9)$ であり、
+\[
+J=\begin{pmatrix}0.8 & 1\\ -1.8 & -1\end{pmatrix}.
+\]
+\cref{thm:03-turing}の4条件を順に確かめる。
+\begin{itemize}
+\item (i) $\operatorname{tr}J=0.8-1=-0.2<0$。成り立つ。
+\item (ii) $\det J=0.8(-1)-1(-1.8)=1>0$。成り立つ。
+\item (iii) $D_vf_u+D_ug_v=0.8d-1>0\iff d>1.25$。
+\item (iv) $(0.8d-1)^2>4\cdot1\cdot d\cdot1=4d$。左辺を展開して整理すると
+\[
+0.64d^2-5.6d+1>0.
+\]
+\end{itemize}
+等式 $0.64d^2-5.6d+1=0$ の判別式は $(-5.6)^2-4(0.64)(1)=31.36-2.56=28.8=(2.4\sqrt{5})^2$ だから、2根は
+\[
+d=\frac{5.6\pm2.4\sqrt{5}}{1.28}=\frac{35\pm15\sqrt{5}}{8}
+\]
+である。$\sqrt{5}\approx2.23607$ より、小さい根 $(35-15\sqrt{5})/8\approx0.182$ は (iii) の $d>1.25$ を満たさない（$0.8d-1<0$）。したがって臨界の拡散比は
+\begin{equation}\label{eq:03-dc-schnak}
+d_c=\frac{35+15\sqrt{5}}{8}\approx8.5676
+\end{equation}
+である（別法：$\sqrt{d_c}=(\sqrt{\det J}+\sqrt{-f_vg_u})/f_u=(1+\sqrt{1.8})/0.8$ を2乗しても同じ $(35+15\sqrt{5})/8$ を得る）。臨界波数の2乗は $k_c^2(d_c)=\sqrt{\det J/d_c}=1/\sqrt{d_c}\approx0.3416$ である。
+
+\subsection{$d=10$ での不安定帯とモード番号}
+
+臨界値 $d_c\approx8.57$ より大きい $d=10$ を選ぶ。このとき $D_vf_u+D_ug_v=7>0$ で、(iv) の判別式は $7^2-4\cdot10\cdot1=9=3^2$ と平方数になる。よって不安定帯は
+\[
+k_\pm^2=\frac{7\pm3}{20}\implies k_-^2=0.2,\quad k_+^2=0.5,
+\]
+すなわち $k_-=\sqrt{0.2}\approx0.4472<k<\sqrt{0.5}=k_+\approx0.7071$ である。$h(k^2)=10k^4-7k^2+1$ の最小位置は $k_c^2=0.35$（最小値 $h(0.35)=-0.225$）。一方、\cref{prop:03-fastest} の最速成長波数は $\beta=\sqrt{1.8}\approx1.3416$、$f_u-g_v=1.8$ より
+\[
+k_*^2=\frac{\sqrt{1.8}\cdot11/\sqrt{10}-1.8}{9}=\frac{1.1\sqrt{18}-1.8}{9}=\frac{3.3\sqrt{2}-1.8}{9}\approx0.3185
+\]
+（$k_*\approx0.5644$、対応する波長 $2\pi/k_*\approx11.13$）であり、$k_*^2<k_c^2$ である。\cref{fig:03-dispersion}の $d=10$ の曲線で最大成長率は $\lambda(k_*^2)\approx0.0572$、$\lambda(k_c^2)\approx0.0548$ となる。
+
+有限区間 $[0,L]$（ノイマン条件）で \cref{thm:03-domain} を使う。$L_1=\pi/k_+=\sqrt{2}\pi\approx4.4429$、$U_1=\pi/k_-=\sqrt{5}\pi\approx7.0248$ だから、$L$ に応じて育つモード番号は次のようになる。
+\begin{itemize}
+\item $L=4$：$L<\sqrt{2}\pi$ なので不安定モードはなし。
+\item $L=6$：$\sqrt{2}\pi<6<\sqrt{5}\pi$ なので $n=1$ のみ。
+\item $L=12$：$k_1\approx0.262,\ k_2\approx0.524,\ k_3\approx0.785$ なので $n=2$ のみ。
+\item $L=20$：$k_3=3\pi/20\approx0.4712$（$k_3^2\approx0.2221,\ \lambda\approx0.0230$）と $k_4=4\pi/20\approx0.6283$（$k_4^2\approx0.3948,\ \lambda\approx0.0447$）の2つ。最速モードは $n=4$ である。
+\end{itemize}
+\cref{fig:03-spacetime}の $L=20$ で山が2つ（$x=5,15$）、谷が3つ（$x=0,10,20$）並んでいるのは、$\cos(4\pi x/20)$ の2周期分の模様に対応している。
+
+\subsection{チューリング空間の狭さ（(d)）}
+
+条件 (i)〜(iv) をすべて満たす母数の領域を\emph{チューリング空間}という。シュナーケンベルク模型で $a+b=1$（定常値 $u^*=1$）と $d=10$ を固定して $b\in(0,1)$ を動かしてみよう。$f_u=2b-1,\ f_v=1,\ g_u=-2b,\ g_v=-1$ だから、(i) $\operatorname{tr}J=2b-2<0$ は $b<1$、(ii) $\det J=1>0$ は常に成立、(iii) $10(2b-1)-1=20b-11>0$ は $b>0.55$、(iv) $(20b-11)^2>40$ は
+\[
+b>\frac{11+2\sqrt{10}}{20}\approx0.8662
+\]
+を要求する。許される幅は $0.8662<b<1$ のわずか約 $0.134$ であり、しかも $d>d_c\approx8.57$ という大きな拡散係数の差が要る。$(a,b)$ 平面で $d=10$ のチューリング空間を模式的に描いたのが\cref{fig:03-turing-space}である。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=1.0]
+\begin{axis}[
+  width=9.6cm, height=4.8cm,
+  xmin=0, xmax=0.25, ymin=0.45, ymax=1.35,
+  xlabel={$a$}, ylabel={$b$},
+  grid=major, grid style={bkgray!12},
+  legend pos=south west, legend style={font=\scriptsize,fill=white,fill opacity=0.92},
+  tick label style={font=\footnotesize}, label style={font=\small},
+]
+% Exact parametric boundaries for d=10, u=a+b, v=b-a:
+% Hopf (i): v = u^3, u in [u0, 1.0]
+\addplot[name path=hopf,bkred,thick,dashed] coordinates {
+  (0.1779,0.5249) (0.1706,0.5592) (0.1617,0.5951) (0.1511,0.6327)
+  (0.1389,0.6719) (0.1248,0.7130) (0.1090,0.7559) (0.0912,0.8007)
+  (0.0715,0.8474) (0.0497,0.8962) (0.0259,0.9470) (0.0000,1.0000)
+};
+\addlegendentry{ホップ境界 $\operatorname{tr}J=0$}
+% Turing (iv): v = (u^3 + 2*sqrt(10)*u^2)/10, u in [u0, sqrt(10)*(sqrt(2)-1)]
+\addplot[name path=turing,bkblue,thick] coordinates {
+  (0.1779,0.5249) (0.1761,0.5734) (0.1724,0.6237) (0.1668,0.6760)
+  (0.1594,0.7302) (0.1499,0.7863) (0.1385,0.8445) (0.1250,0.9047)
+  (0.1095,0.9669) (0.0919,1.0312) (0.0721,1.0976) (0.0503,1.1662)
+  (0.0262,1.2369) (0.0000,1.3099)
+};
+\addlegendentry{境界 (iv)：$(df_u+g_v)^2=4d\det J$}
+\addplot[name path=axiszero,draw=none,forget plot] coordinates {(0,1.0) (0,1.3099)};
+\addplot[bkblue!15,forget plot] fill between[of=hopf and turing];
+\addplot[only marks,mark=*,mark size=2.3pt,bkgreen!80!black] coordinates {(0.1,0.9)};
+\node[font=\scriptsize,bkgreen!80!black,anchor=south west] at (axis cs:0.103,0.905) {$(0.1,0.9)$};
+\node[font=\scriptsize,bkgray] at (axis cs:0.06,1.18) {安定};
+\node[font=\scriptsize,bkgray] at (axis cs:0.10,0.62) {拡散なしで};
+\node[font=\scriptsize,bkgray] at (axis cs:0.10,0.57) {不安定};
+\end{axis}
+\end{tikzpicture}
+\caption{シュナーケンベルク模型（$d=10$）の $(a,b)$ 平面におけるチューリング空間（2つの境界で囲まれた領域、$u=a+b,\ v=b-a$ で表すとホップ境界が $v=u^3$、境界 (iv) が $v=(u^3+2\sqrt{10}\,u^2)/10$）。交点は $u=2\sqrt{10}/9\approx0.703$（$(a,b)\approx(0.178,0.525)$）で、$(a,b)=(0.1,0.9)$ はこの細長い領域の内側にある。}\label{fig:03-turing-space}
+\end{figure}
+
+\subsection{関連する研究・引用による展開}
+
+以下はすべて、書誌情報のみを独立した2情報源で確認した文献（R2、原文の定理番号・頁は未確認）に基づく位置づけの\Inyou である。
+
+\begin{itemize}
+\item \textbf{チューリングの原論文}：チューリング\cite{turing1952}は、反応し拡散する2種類の仮想物質（形態形成因子）によって、空間一様な状態が自発的に壊れ周期的な構造が生じうることを線形解析で示した。
+\item \textbf{ギーラー・マインハルト模型}：ギーラーとマインハルト\cite{gierermeinhardt1972}は、短い距離の自己活性化と長い距離の抑制という原理を発生生物学のパターン形成模型として定式化した。
+\item \textbf{化学反応系での実験確認}：理論の提案から約40年後、ゲル反応器を用いた非平衡化学反応系（塩素二酸化物・ヨウ素・マロン酸系）において、定常なチューリング型模様が実験的に確認された\cite{castets1990}。拡散係数に実質的な差を作り出す工夫（ゲル中での錯体形成など）が鍵であったと説明されることが多いが、詳細は原文未確認のため述べない。
+\item \textbf{成長する領域でのモードの移り変わり}：\cref{thm:03-domain}(d) が示すように、領域長 $L$ が広がると不安定になるモード番号 $n$ が増えていく。発生過程のように組織が成長する領域における反応拡散模様の形成とロバストネスは\cite{crampin1999}などで調べられている（定式化は第7章（予定）で扱う）。
+\item \textbf{3成分以上の場合}：すべての成分の拡散係数が完全に等しい（$D_1=D_2=\dots=D_m=D>0$）なら、成分数がいくつであっても $J-Dk^2I$ の固有値は $\mu_j-Dk^2$ にしかならず、拡散誘導不安定性は起こらない（M6第8章系8.17、\cref{enshu:03-C2}）。一方、1つの成分が固定されて拡散しない（$D_3=0$）といった形で拡散係数に差がある3成分以上の系では、動く成分どうしの拡散係数が近くても不安定化しうることが知られている（具体的な定量条件は原文未確認のためここでは主張しない）。
+\end{itemize}
+
+\section{線形解析の限界と誤りやすい点の整理}\label{sec:03-limits}
+
+本章の線形解析が与えるのは、あくまで「一様定常解の近くで、どの波数が指数的に育ち始めるか」という\emph{最初の立ち上がり}だけである。たとえば次の問いには答えられない。
+\begin{itemize}
+\item 振幅が $O(1)$ まで育ったとき、最終的にどこで飽和するか。
+\item 2次元領域では、同じ波数 $k$ をもつ波の重ね合わせ（縞模様か、六角形の斑点模様か）のうち、どれが選ばれるか。
+\item 非線形の効果が強いとき、線形解析が安定と判定した母数域でも大きな乱れから模様が維持されないか（亜臨界分岐と履歴）。
+\end{itemize}
+これらは第4章「パターン選択と弱非線形解析」（予定）の主題である。ここまでの反例・注意 (a)〜(e) を、外した仮定または言い過ぎの箇所ごとに\cref{tab:03-pitfalls}へまとめる。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{チューリング不安定性に関する反例と注意の整理}\label{tab:03-pitfalls}
+\begin{tabular}{p{1.2cm}p{5.0cm}p{5.6cm}p{2.2cm}}
+\toprule
+項目 & 誤りやすい主張 & 外した仮定・言い過ぎの箇所 & 参照\\
+\midrule
+(a) & 拡散係数が等しくても2成分で模様が出る & (i) と (iii) が両立しない（$D_u=D_v$ では不可） & \cref{cex:03-equal}\\
+(b) & 線形解析で最終の形（縞か斑点か）と振幅が決まる & 2次以上の非線形項を無視した局所解析のみ & 本節、第4章\\
+(c) & (i)〜(iv) ならどんな領域でも模様が出る & 全空間の連続波数 (H3) を有限領域に無断転用 & \cref{cex:03-smallL}\\
+(d) & 抑える側が速ければいつでも模様が出る & (iv) が要求する大きな拡散比と狭い母数域を省略 & \cref{sec:03-schnak}\\
+(e) & 拡散なしで不安定な系の模様もチューリング型 & (i)・(ii)（拡散なしの線形安定性）を落としている & \cref{cex:03-unstable0}\\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\section{数値実験：1次元シュナーケンベルク模型}\label{sec:03-numerics}
+
+1次元シュナーケンベルク模型 \cref{eq:03-schnak}（$a=0.1,\ b=0.9,\ D_u=1$、ノイマン境界条件）を半陰解法（拡散項はクランク・ニコルソン法、反応項は2段予測子・修正子のホイン法）で解く。格子点 $x_i=i\Delta x$（$i=0,1,\dots,N,\ \Delta x=L/N$）に鏡像端点 $u_{-1}=u_1,\ u_{N+1}=u_{N-1}$ を課した2次中心差分のラプラシアンは、離散余弦モード $\cos(n\pi i/N)$ を固有ベクトルに持ち、固有値は
+\begin{equation}\label{eq:03-disc-eig}
+-\mu_n=-\frac{4}{\Delta x^2}\sin^2\left(\frac{n\pi}{2N}\right)
+\end{equation}
+である（$\Delta x\to0$ で $-(n\pi/L)^2$ に近づく）。したがって離散系の線形化理論成長率 $\lambda_{\mathrm{disc}}(n)$ は、$J-\mu_n\mathrm{diag}(1,d)$ の固有値の実部の最大値になる。
+
+\paragraph{事前基準（実行前に固定）。}\quad
+乱数シードは $101,202,303$ の3個とし、初期値は $u(x_i,0)=1+10^{-4}z_u(x_i)$、$v(x_i,0)=0.9+10^{-4}z_v(x_i)$（$z_u,z_v$ は独立標準正規乱数）とする。
+\begin{enumerate}
+\item 主実験（$d=10,\ L=20,\ \Delta x=0.1,\ \Delta t=0.01,\ t\in[0,30]$）：区間 $t\in[12,24]$ の対数振幅の最小二乗傾きで測った成長率 $\lambda_{\mathrm{meas}}(n)$ が、$\lambda_{\mathrm{disc}}(n)$ と $n=3,4$ で許容幅 $0.005$ 以内、$n=2,5$ で許容幅 $0.010$ 以内に収まること。また $t=30$ で最大振幅の非ゼロモードが全3シードで予測どおり $n=4$ であること。
+\item 負の対照1（$d=7,\ L=20,\ \Delta x=0.1,\ \Delta t=0.01,\ t\in[0,30]$）：全3シードで $t=30$ の最大ずれが初期の最大ずれより小さいこと。
+\item 負の対照2（$d=10,\ L=4.0<\pi/k_+\approx4.443,\ \Delta x=0.05,\ \Delta t=0.005,\ t\in[0,30]$）：全3シードで $t=30$ の最大ずれが初期の最大ずれより小さいこと。
+\item 細分化の検証（$d=10,\ L=20$、シード $101$）：$\Delta x,\Delta t$ を半分（$0.05,0.005$）にしたときの $n=3,4$ の成長率の差が $0.002$ 以内であること。
+\end{enumerate}
+
+\paragraph{結果と判定（基準は変更していない）。}\quad
+Python 3.12.5、NumPy 1.26.4 で実行した（所要約25秒）。結果を\cref{tab:03-sim}と\cref{fig:03-growth}に示す。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{1次元シュナーケンベルク模型（$d=10,\ L=20,\ \Delta x=0.1,\ \Delta t=0.01$）の成長率の比較（3シード）}\label{tab:03-sim}
+\begin{tabular}{rrrrrr}
+\toprule
+モード $n$ & 連続理論 $\lambda_{\mathrm{cont}}$ & 離散理論 $\lambda_{\mathrm{disc}}$ & 測定平均 $\pm$ SE & 最大誤差 & 細分化差\\
+\midrule
+$1$ & $-0.235707$ & $-0.235704$ & $-0.234783\pm0.001211$ & （参考） & ---\\
+$2$ & $-0.561027$ & $-0.561585$ & $-0.550544\pm0.001564$ & $0.013839$（不合格） & ---\\
+$3$ & $0.023006$ & $0.022971$ & $0.022972\pm0.000000$ & $0.000001$（合格） & $0.000026$（合格）\\
+$4$ & $0.044676$ & $0.044715$ & $0.044716\pm0.000000$ & $0.000002$（合格） & $0.000030$（合格）\\
+$5$ & $-0.070441$ & $-0.070229$ & $-0.070230\pm0.000001$ & $0.000002$（合格） & ---\\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\begin{center}
+\includegraphics[width=\linewidth]{第1版/figs/ch03_growth.pdf}
+\captionof{figure}{連続の分散曲線 $\operatorname{Re}\lambda(k^2)$（青実線）、離散固有値での理論値 $\lambda_{\mathrm{disc}}(n)$（橙四角）、および3シードの測定成長率の平均 $\pm$ 標準誤差（赤丸）の比較（$d=10,\ L=20,\ \Delta x=0.1,\ \Delta t=0.01$）。不安定モード $n=3,4$ と安定モード $n=5$ は理論値と視覚的に完全に重なる。}\label{fig:03-growth}
+\end{figure}
+
+負の対照1（$d=7$）では、$t=30$ と $t=0$ の最大ずれの比が3シードで $0.00283,\ 0.00406,\ 0.00147$ となり合格。負の対照2（$d=10,\ L=4.0$）でも比は $0.00470,\ 0.00479,\ 0.00285$ となり合格。格子・時間刻みの細分化（$\Delta x=0.05,\ \Delta t=0.005$）での成長率は $n=3$ で $0.022998$、$n=4$ で $0.044687$ となり、基準格子との差はそれぞれ $0.000026,\ 0.000030$（$\le0.002$）で合格し、連続理論値へ近づいた。
+
+一方で、事前基準のうち次の2項目は\textbf{不合格}となり、総合判定は不合格である。
+\begin{enumerate}
+\item $t=30$ における最大振幅モードは3シードで $[4,3,3]$ であり、「全3シードで $n=4$」を満たさなかった。理由は、$n=4$ と $n=3$ の成長率差が $0.0217$ と小さいため、$t=30$ までの増幅比が $e^{0.0217\times30}\approx1.92$ 倍にとどまり、正規乱数で初期の $n=3$ 成分が $n=4$ 成分の約 $3.3\text{〜}3.4$ 倍あったシード $202,303$ では、まだ $n=3$ が逆転されていなかったためである。
+\item モード $n=2$ の誤差が最大 $0.013839$ となり許容幅 $0.010$ を超えた。$n=2$ は分散関係の谷（$\lambda\approx-0.562$）に位置するため、$t=12$〜$24$ では初期振幅 $10^{-4}$ から $10^{-8}$〜$10^{-10}$ 桁まで急速に減衰し、成長するモードや時間刻みの微小な残差・振動の影響を受けたためである。
+\end{enumerate}
+これらの基準は事後的に変更せず、不合格のまま記録する。数値の一致は計算誤差の範囲で理論と矛盾しないことの確認であり、定理の証明の代わりではない。
+
+\section{演習}\label{sec:03-exercises}
+
+\begin{enshu}\label{enshu:03-A1}\Nan{A}（目安8分。道具：\cref{thm:03-turing}）\quad
+2成分反応拡散系の一様定常解でのヤコビ行列が $J=\begin{pmatrix}2&-5\\1&-3\end{pmatrix}$、拡散係数が $D_u=1,\ D_v=d>0$ とする。(1) \cref{thm:03-turing}の条件 (i)〜(iv) のそれぞれを調べよ。(2) 十分小さい $k>0$ に対し $h(k^2)<0$ となるか確認し、この不安定性がチューリング不安定性にあたるかどうかを理由とともに答えよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-A2}\Nan{A}（目安10分。道具：\cref{thm:03-turing}）\quad
+一様定常解でのヤコビ行列が $J=\begin{pmatrix}1&-1\\2&-1.5\end{pmatrix}$、拡散係数が $D_u=1,\ D_v=d>0$ とする。(1) 拡散なしの線形安定性 (i)・(ii) を確かめ、全空間でチューリング不安定性が起こる $d$ の範囲（臨界拡散比 $d_c$）を求めよ。(2) $d=8$ のとき、$h(k^2)$ の最小位置 $k_c^2$ と不安定帯 $k_-^2<k^2<k_+^2$ を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-A3}\Nan{A}（目安8分。道具：\cref{thm:03-domain}）\quad
+\cref{sec:03-schnak}のシュナーケンベルク模型（$a=0.1,\ b=0.9,\ D_u=1,\ d=10$）を両端ノイマン境界条件の区間 $[0,L]$ で考える。不安定帯は $0.2<k^2<0.5$ である。$L=4,\ 6,\ 10,\ 20$ のそれぞれについて、成長する余弦モード $\cos(n\pi x/L)$ の番号 $n$ をすべて挙げよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-B1}\Nan{B}（目安20分。道具：\cref{thm:03-turing}）\quad
+ブラッセレーター模型 $u_t=u_{xx}+A-(B+1)u+u^2v,\ v_t=dv_{xx}+Bu-u^2v$（$A>0,\ B>0,\ d>0$）を考える。(1) 一様定常解 $(u^*,v^*)$ とそこでのヤコビ行列 $J$ を求めよ。(2) 拡散なしの線形安定性 (i)・(ii) が成り立つ条件を $A,B$ で表せ。(3) $A=2,\ B=4$ とするとき、臨界拡散比 $d_c$ を求め、$d=6$ における不安定帯 $k_-^2<k^2<k_+^2$ を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-B2}\Nan{B}（目安18分。道具：\cref{thm:03-turing}）\quad
+シュナーケンベルク模型 \cref{eq:03-schnak} で $a+b=1$（$0<a<1,\ 0<b<1$）、$D_u=1,\ D_v=10$ に固定する。(1) ヤコビ行列 $J$ を $b$ のみで表し、条件 (i)・(ii) を確かめよ。(2) 条件 (iii)・(iv) をすべて満たす $b$ の範囲を求め、チューリング空間が狭いことを確認せよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-B3}\Nan{B}（目安20分。道具：\cref{cor:03-types}）\quad
+一様定常解でのヤコビ行列が $J=\begin{pmatrix}-2&-2\\2&1\end{pmatrix}$、拡散係数が $D_u=1,\ D_v=d>0$ とする。(1) 拡散なしの線形安定性を確かめ、全空間でチューリング不安定性が起こる $d$ の範囲を求めよ（特に $d<1$ が必要になることを示せ）。(2) $d=1/16$ のとき、$k^2=k_c^2$ での正の固有値の固有ベクトル $\bm\xi=(\xi_u,\xi_v)^\top$ について $\xi_u\xi_v$ の符号を判定し、$u$ と $v$ の模様が同位相か逆位相かを答えよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-B4}\Nan{B}（目安20分。道具：\cref{prop:03-fastest}、\cref{fig:03-dispersion}）\quad
+\cref{sec:03-schnak}のシュナーケンベルク模型（$a=0.1,\ b=0.9,\ D_u=1,\ d=10$）を考える。(1) \cref{fig:03-dispersion}で $d=10$ の $\operatorname{Re}\lambda(k^2)$ の頂点 $k_*^2$ が $h(k^2)$ の最小位置 $k_c^2=0.35$ より左（小さい側）にある理由を、特性方程式 \cref{eq:03-char} を用いて1〜3文で説明せよ。(2) $k^2=0.30$ と $k^2=0.35$（$h$ の最小位置 $k_c^2$）について、$h(k^2)$ の値と最大固有値 $\lambda(k^2)$ を計算し、$h$ がより小さい側で $\lambda$ が小さくなることを確かめよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-C1}\Nan{C}（目安45分。道具：\cref{thm:03-domain}）\quad
+\cref{thm:03-turing}の条件 (i)〜(iv) が成り立つ2成分系を区間 $[0,L]$（$L>0$）で考える。不安定帯の正の端を $0<k_-<k_+$ とする。(1) ノイマン境界条件の下で、第 $n$ モード（$n\ge1$）と第 $n+1$ モードが同時に不安定になりうる最小の領域長 $L$ を $k_-,k_+$ で表し、さらにすべての $L>L_{\mathrm{ov}}$ で常に少なくとも1つのモードが不安定となる $L_{\mathrm{ov}}$ を求めよ（根拠を丁寧に書くこと）。(2) 境界条件を両端ディリクレ条件（$u=u^*,\ v=v^*$）に変えたとき、許される空間モードと波数を挙げ、$n=0$ が除かれること以外に不安定化の条件（(a)〜(d)）が変わるかどうかを判定して証明せよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-C2}\Nan{C}（目安50分。道具：\cref{lem:03-2x2}、線形代数）\quad
+一般の $m$ 成分（$m\ge2$）の反応拡散系 $\bm u_t=D\bm u_{xx}+\bm f(\bm u)$ の一様定常解でのヤコビ行列を $J\in\R^{m\times m}$、対角拡散行列を $D=\mathrm{diag}(D_1,\dots,D_m)$（$D_j\ge0$）とする。(1) すべての拡散係数が等しい場合（$D_1=\dots=D_m=D_0>0$）、$J$ の固有値の実部がすべて負なら、どの $k>0$ でも $J-k^2D$ の固有値の実部はすべて負であることを証明せよ。(2) $m=3$ かつ2成分は同じ正の拡散係数 $D_1=D_2=1$ だが第3成分が拡散しない（$D_3=0$）とき、$J$ の固有値の実部がすべて負であるにもかかわらず、ある $k>0$ で $J-k^2D$ が正の固有値をもつ具体例を1つ構成し、3成分すべてが等拡散でない限り不安定化しうることを確かめよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:03-D1}\Nan{D}（目安数時間。道具：計算機と\cref{sec:03-numerics}の半陰解法）\quad
+1次元シュナーケンベルク模型（$a=0.1,\ b=0.9,\ D_u=1,\ d=10$、ノイマン境界条件）について、\cref{sec:03-numerics}の実験を拡張し、次の2点を調べよ。(1) $L=20$ で初期乱数シードを多数（例：20個）変え、時刻 $t=30,60,120$ のそれぞれで支配的なモード $n$ の割合を測り、成長率差から予測される「$n=4$ が $n=3$ を逆転する時間」と比較せよ。(2) $L=20$ で $t=200$ まで計算し、$n=3$ と $n=4$ のどちらのモードが最終的な定常パターンとして生き残るかを初期値依存性とあわせて調べ、刻み $\Delta x,\Delta t$ を半分にしても結果が変わらないか確かめよ。
+\end{enshu}
+
+\section{章末まとめ}\label{sec:03-summary}
+
+\begin{summarybox}
+$C^1$ 級の反応項 $f,g$ と正の拡散係数 $D_u,D_v>0$ をもつ2成分反応拡散系を一様定常解 $(u^*,v^*)$ のまわりで線形化すると、区間 $[0,L]$（ノイマン境界条件）では余弦モード $\cos(k_nx)$（$k_n=n\pi/L,\ n=0,1,2,\dots$）ごとに独立な常微分方程式 $\bm c_n'=(J-k_n^2D)\bm c_n$ に分かれる（余弦系の完全性は引用）。全空間の連続波数 $k>0$ で、拡散なしに線形安定な $(u^*,v^*)$ が拡散によって不安定化するための必要十分条件は、(i) $f_u+g_v<0$、(ii) $f_ug_v-f_vg_u>0$、(iii) $D_vf_u+D_ug_v>0$、(iv) $(D_vf_u+D_ug_v)^2>4D_uD_v(f_ug_v-f_vg_u)$ の4つである（臨界の等号は不安定に含めない）。このとき2成分では実の固有値が $0$ を横切るため、振動しながら増える型は起こらない。
+
+(i)〜(iv) のもとでは $f_u,g_v$ は異符号（自己活性側を $u$ とすれば $D_v>D_u$、特に $D_u=D_v$ では不可）かつ $f_vg_u<0$ であり、活性因子・抑制因子型は同位相、交差型は逆位相の模様を作る。有限区間 $[0,L]$ では $n\pi/L\in(k_-,k_+)$（$n\ge1$）を満たすモードだけが成長し、$L\le\pi/k_+$ では (i)〜(iv) が成り立っても不安定化しない。最も速く育つ波数は $h(k^2)$ の最小点 $k_c^2$ ではなく $\operatorname{Re}\lambda(k^2)$ の最大点 $k_*^2$（$k_*^2<k_c^2$）で決まる。
+
+シュナーケンベルク模型（$a=0.1,\ b=0.9,\ D_u=1$）の臨界拡散比は $d_c=(35+15\sqrt{5})/8\approx8.57$ であり、大きな拡散差と狭い母数域（$a+b=1,\ d=10$ で $0.8662<b<1$）が要る。1次元の数値実験では $n=3,4,5$ の成長率が離散理論値と $2\times10^{-6}$ 以内で一致し、臨界未満（$d=7$）と狭領域（$L=4$）で乱れが減衰した一方、$t=30$ の支配モード（成長率差が小さく初期比の影響が残る）と谷底の $n=2$ の誤差の2項目は事前基準で不合格となった。
+\end{summarybox}
+
+\paragraph{次章へ。}\quad この章では、一様定常解の近くでの線形化解析により、チューリング模様が生じる条件と最初に育つ波長を決めた。しかし、育ち始めたモードが有限の振幅でどう飽和するか、2次元で縞模様と六角形の斑点模様のどちらが選ばれるか、そして履歴（亜臨界分岐）がどう現れるかは、非線形項を取り入れた解析が必要である。これが第4章「パターン選択と弱非線形解析」（予定）の主題である。
+
+% ===== ch03_ans.tex =====
+\clearpage
+\section{演習の解答}\label{sec:03-answers}
+
+\begin{kaitou}{enshu:03-A1}
+(1) $J=\begin{pmatrix}2&-5\\1&-3\end{pmatrix}$ より $f_u=2,\ f_v=-5,\ g_u=1,\ g_v=-3$ である。
+\begin{itemize}
+\item (i) $\operatorname{tr}J=f_u+g_v=2+(-3)=-1<0$。成り立つ。
+\item (ii) $\det J=f_ug_v-f_vg_u=2(-3)-(-5)(1)=-6+5=-1<0$。成り立たない。
+\item (iii) $D_vf_u+D_ug_v=2d-3>0\iff d>3/2$。
+\item (iv) $(2d-3)^2>4\cdot1\cdot d\cdot(-1)=-4d$。左辺は $0$ 以上、右辺は $d>0$ で負だから、すべての $d>0$ で成り立つ。
+\end{itemize}
+(2) $h(k^2)=dk^4-(2d-3)k^2-1$ であり、$h(0)=-1<0$ である。$h$ は連続なので、十分小さい $k>0$ で $h(k^2)<0$（したがって $\operatorname{tr}A_k=-1-(1+d)k^2<0$ と合わせて正の固有値が存在する）。しかし (ii) が破れており、拡散なし（$k=0$）の一様定常解の時点で既に正の固有値をもつ（不安定）ため、\cref{def:03-turing}のチューリング不安定性にはあたらない。
+\end{kaitou}
+
+\begin{kaitou}{enshu:03-A2}
+(1) $J=\begin{pmatrix}1&-1\\2&-1.5\end{pmatrix}$ より、(i) $\operatorname{tr}J=1-1.5=-0.5<0$、(ii) $\det J=1(-1.5)-(-1)(2)=0.5>0$ であり、拡散なしで線形安定である。次に
+\begin{itemize}
+\item (iii) $D_vf_u+D_ug_v=d-1.5>0\iff d>1.5$。
+\item (iv) $(d-1.5)^2>4\cdot1\cdot d\cdot0.5=2d\iff d^2-5d+2.25=(d-0.5)(d-4.5)>0$。
+\end{itemize}
+(iii) の $d>1.5$ と合わせると、全空間でチューリング不安定性が起こる範囲は $d>d_c=4.5$ である。
+
+(2) $d=8$ のとき $D_vf_u+D_ug_v=8-1.5=6.5$、$h(k^2)=8k^4-6.5k^2+0.5$ である。最小位置は
+\[
+k_c^2=\frac{6.5}{2\cdot8}=\frac{13}{32}=0.40625.
+\]
+判別式は $6.5^2-4\cdot8\cdot0.5=42.25-16=26.25=105/4$ だから、不安定帯は
+\[
+k_\pm^2=\frac{6.5\pm\sqrt{26.25}}{16}=\frac{13\pm\sqrt{105}}{32}
+\]
+（$k_-^2\approx0.0860,\ k_+^2\approx0.7265$）である。検算：$k_-^2+k_+^2=13/16=6.5/8$、$k_-^2k_+^2=(169-105)/1024=64/1024=1/16=0.5/8$ で一致。
+\end{kaitou}
+
+\begin{kaitou}{enshu:03-A3}
+ノイマン条件の波数は $k_n=n\pi/L$（$n=0,1,2,\dots$）であり、$n\ge1$ が不安定帯に入る条件は $0.2<(n\pi/L)^2<0.5$、すなわち
+\[
+\frac{\sqrt{0.2}\,L}{\pi}<n<\frac{\sqrt{0.5}\,L}{\pi}
+\]
+である（$\sqrt{0.2}\approx0.4472,\ \sqrt{0.5}\approx0.7071$、$\pi\approx3.1416$）。各 $L$ について範囲を計算すると、
+\begin{itemize}
+\item $L=4$：$0.569<n<0.900$。該当する整数はない（なし）。
+\item $L=6$：$0.854<n<1.350$。$n=1$ のみ。
+\item $L=10$：$1.424<n<2.251$。$n=2$ のみ。
+\item $L=20$：$2.847<n<4.502$。$n=3,\ 4$。
+\end{itemize}
+検算：$L=20$ で $k_3^2=9\pi^2/400\approx0.2221$、$k_4^2=16\pi^2/400\approx0.3948$（いずれも $(0.2,0.5)$ 内）、$k_2^2\approx0.0987$、$k_5^2\approx0.6169$（いずれも外）。
+\end{kaitou}
+
+\begin{kaitou}{enshu:03-B1}
+(1) $f(u,v)=A-(B+1)u+u^2v=0$、$g(u,v)=Bu-u^2v=0$ を加えると $A-u=0$ より $u^*=A>0$。これを $g=0$ に入れて $v^*=B/A>0$ を得る。偏微分は $f_u=-(B+1)+2uv,\ f_v=u^2,\ g_u=B-2uv,\ g_v=-u^2$ なので、$(u^*,v^*)=(A,B/A)$ において
+\[
+J=\begin{pmatrix}B-1 & A^2\\ -B & -A^2\end{pmatrix}.
+\]
+(2) $\operatorname{tr}J=B-1-A^2$、$\det J=-(B-1)A^2+BA^2=A^2>0$ である。よって (ii) は任意の $A>0$ で常に成り立ち、(i) より拡散なしの線形安定性の条件は $B<1+A^2$ である。
+
+(3) $A=2,\ B=4$ のとき $B=4<1+4=5$ で安定であり、$J=\begin{pmatrix}3&4\\-4&-4\end{pmatrix}$（$\operatorname{tr}J=-1<0,\ \det J=4>0$）。
+\begin{itemize}
+\item (iii) $3d-4>0\iff d>4/3$。
+\item (iv) $(3d-4)^2>4\cdot1\cdot d\cdot4=16d\iff 9d^2-40d+16=(9d-4)(d-4)>0$。
+\end{itemize}
+$d>4/3$ と合わせると、臨界拡散比は $d_c=4$ である（小さい根 $4/9$ は (iii) を満たさない）。
+
+$d=6$ のとき $3d-4=14>0$、$h(k^2)=6k^4-14k^2+4$ となる。判別式は $14^2-4\cdot6\cdot4=196-96=100=10^2$ だから、
+\[
+k_\pm^2=\frac{14\pm10}{12}\implies k_-^2=\frac{1}{3},\quad k_+^2=2.
+\]
+よって不安定帯は $\frac{1}{3}<k^2<2$ である。検算：$h(1/3)=6/9-14/3+4=(6-42+36)/9=0$、$h(2)=24-28+4=0$。
+\end{kaitou}
+
+\begin{kaitou}{enshu:03-B2}
+(1) $a+b=1$ より $a=1-b$、$(u^*,v^*)=(1,b)$ である。\cref{eq:03-J-schnak} に代入して
+\[
+J=\begin{pmatrix}2b-1 & 1\\ -2b & -1\end{pmatrix}.
+\]
+(i) $\operatorname{tr}J=(2b-1)-1=2(b-1)$ は $0<b<1$ で常に負。(ii) $\det J=-(2b-1)+2b=1>0$ も常に成り立つ。
+
+(2) $D_u=1,\ D_v=10$ を入れると $D_vf_u+D_ug_v=10(2b-1)-1=20b-11$ である。
+\begin{itemize}
+\item (iii) $20b-11>0\iff b>11/20=0.55$。
+\item (iv) $(20b-11)^2>4\cdot1\cdot10\cdot1=40$。(iii) の下では左辺は正なので正の平方根をとって $20b-11>2\sqrt{10}\iff b>(11+2\sqrt{10})/20$。
+\end{itemize}
+$\sqrt{10}\approx3.1623$ より $(11+2\sqrt{10})/20\approx0.8662$ だから、$0<b<1$ と合わせたチューリング空間は
+\[
+\frac{11+2\sqrt{10}}{20}<b<1
+\]
+（幅およそ $0.1338$）に限られる。検算：$b=0.86$ で $(20b-11)^2=6.2^2=38.44<40$、$b=0.87$ で $6.4^2=40.96>40$。
+\end{kaitou}
+
+\begin{kaitou}{enshu:03-B3}
+(1) $J=\begin{pmatrix}-2&-2\\2&1\end{pmatrix}$ より、(i) $\operatorname{tr}J=-2+1=-1<0$、(ii) $\det J=(-2)(1)-(-2)(2)=2>0$ だから拡散なしで線形安定である。次に
+\begin{itemize}
+\item (iii) $D_vf_u+D_ug_v=-2d+1>0\iff d<1/2$。
+\item (iv) $(-2d+1)^2>4\cdot1\cdot d\cdot2=8d\iff 4d^2-12d+1>0$。
+\end{itemize}
+$4d^2-12d+1=0$ の根は $d=(12\pm\sqrt{144-16})/8=(3\pm2\sqrt{2})/2$ である。$d<1/2$ を満たすのは小さい根の側なので（$(3+2\sqrt{2})/2\approx2.914>1/2$）、求める範囲は
+\[
+0<d<\frac{3-2\sqrt{2}}{2}\approx0.0858
+\]
+である。$g_v=1>0>f_u=-2$（$v$ が自己活性側）であるため、\cref{cor:03-types}(b) のとおり $d<1$（すなわち $D_u>D_v$）が必要になる。
+
+(2) $d=1/16$ のとき $-2d+1=7/8>0$、判別式は $(7/8)^2-8/16=49/64-32/64=17/64>0$ で不安定化する。$k_c^2=(7/8)/(2\cdot1/16)=7$ である。$g_v>0>f_u$ だから、\cref{cor:03-types}(d) の証明より \cref{eq:03-eig1} から
+\[
+\frac{\xi_v}{\xi_u}=\frac{\lambda+D_uk_c^2-f_u}{f_v}=\frac{\lambda+7+2}{-2}=-\frac{\lambda+9}{2}<0
+\]
+（$\lambda>0$ より分子は正、分母は $-2<0$）。したがって $\xi_u\xi_v<0$ であり、$u$ と $v$ の模様は\textbf{逆位相}（交差型）である。
+\end{kaitou}
+
+\begin{kaitou}{enshu:03-B4}
+(1) 特性方程式 \cref{eq:03-char} は $\lambda^2-\tau(s)\lambda+h(s)=0$（$s=k^2$、$\tau(s)=\operatorname{tr}J-(D_u+D_v)s<0$）である。これを $s$ で微分すると $(2\lambda-\tau)\lambda'=\tau'\lambda-h'$ となり、$h'(k_c^2)=0$ かつ $\lambda(k_c^2)>0,\ \tau'=-(D_u+D_v)<0,\ 2\lambda-\tau>0$ だから $\lambda'(k_c^2)<0$ である。すなわち大きい波数ほど対角の拡散減衰 $-\tau(s)$ が強くなるため、$\lambda$ の最大点 $k_*^2$ は $h$ の最小点 $k_c^2$ より小さい側へずれる。
+
+(2) $d=10$ では $h(s)=10s^2-7s+1$、$\tau(s)=-0.2-11s$ である。
+\begin{itemize}
+\item $s=0.30$：$h(0.30)=0.9-2.1+1=-0.200$、$\tau(0.30)=-3.50$。判別式は $(-3.50)^2-4(-0.200)=12.25+0.8=13.05$ だから、
+\[
+\lambda(0.30)=\frac{-3.50+\sqrt{13.05}}{2}\approx\frac{-3.50+3.61248}{2}\approx0.05624.
+\]
+\item $s=0.35$（$h$ の最小点 $k_c^2$）：$h(0.35)=1.225-2.45+1=-0.225$、$\tau(0.35)=-4.05$。判別式は $(-4.05)^2-4(-0.225)=16.4025+0.9=17.3025$ だから、
+\[
+\lambda(0.35)=\frac{-4.05+\sqrt{17.3025}}{2}\approx\frac{-4.05+4.15963}{2}\approx0.05481.
+\]
+\end{itemize}
+したがって $h(0.35)=-0.225<h(0.30)=-0.200$ であるにもかかわらず、成長率は $\lambda(0.35)\approx0.05481<\lambda(0.30)\approx0.05624$ となり、逆転する。
+\end{kaitou}
+
+\begin{kaitou}{enshu:03-C1}
+\textbf{採点基準（10点満点）}：(1) 隣接モードの重なり条件 $L_n,U_n$ の立式と最小の $L$・$L_{\mathrm{ov}}$ の導出（根拠つき）4点。(2) ディリクレ条件の固有関数・波数の特定と、$(n=0$ を除く) (a)〜(d) が不変であることの証明 4点。結論の整理・境界の等号の扱い 2点。
+
+\medskip
+(1) \cref{thm:03-domain}(a) より、モード $n\ge1$ が不安定になる $L$ の範囲は開区間 $I_n=(n\pi/k_+,\ n\pi/k_-)$ である。$I_n$ と $I_{n+1}$ はともに開区間であり、左端は $n\pi/k_+<(n+1)\pi/k_+$、右端は $n\pi/k_-<(n+1)\pi/k_-$ だから、$I_n\cap I_{n+1}\ne\emptyset$ となる必要十分条件は
+\[
+\frac{(n+1)\pi}{k_+}<\frac{n\pi}{k_-}
+\iff n\left(\frac{1}{k_-}-\frac{1}{k_+}\right)>\frac{1}{k_+}
+\iff n>\frac{k_-}{k_+-k_-}
+\]
+である。このとき、2つのモード $n,n+1$ が同時に不安定になりうる領域長の下限は $(n+1)\pi/k_+$ である。
+
+したがって、初めて「隣り合う2つのモードの区間が重なる」のは $n_0=\lfloor k_-/(k_+-k_-)\rfloor+1$ のときであり、その領域長の下限は
+\[
+L_{\mathrm{ov}}=\frac{(n_0+1)\pi}{k_+}=\left(\left\lfloor\frac{k_-}{k_+-k_-}\right\rfloor+2\right)\frac{\pi}{k_+}
+\]
+である。また、ある整数 $n\ge1$ が $n\ge n_0$ を満たす限り $I_n$ と $I_{n+1}$ は重なる（$n$ に関して $n>k_-/(k_+-k_-)$ は単調なので $n_0+1,n_0+2,\dots$ でもすべて重なる）から、和集合 $\bigcup_{n\ge n_0} I_n=(n_0\pi/k_+,\ \infty)$ には隙間がない。よってすべての $L>n_0\pi/k_+$（もちろん $L>L_{\mathrm{ov}}$ でも）で、少なくとも1つのモードが常に不安定である。（特に $k_-/(k_+-k_-)$ が整数 $m$ のときは $I_m$ と $I_{m+1}$ は端点 $m\pi/k_-=(m+1)\pi/k_+$ で接するだけで重ならず、その点だけはどちらのモードも不安定にならない。$n_0=m+1$ から隙間なく覆われる。）
+
+（別解として、\cref{thm:03-domain}(c) の十分条件 $L(k_+-k_-)>\pi$ から $L>\pi/(k_+-k_-)$ を得ることもできるが、最小の重なり開始点はこの $n_0$ で厳密に決まる。）
+
+(2) 両端ディリクレ境界条件 $\bm w(0,t)=\bm w(L,t)=\bm0$ を満たす2階微分の固有関数は、
+\[
+\psi_n(x)=\sin\left(\frac{n\pi x}{L}\right)\qquad (n=1,2,3,\dots)
+\]
+であり、固有値は $-k_n^2=-(n\pi/L)^2$ である（$n=0$ は恒等的に $0$ なので固有関数ではない）。部分積分を2回行うと、$\bm w(0,t)=\bm w(L,t)=\bm0$ かつ $\psi_n(0)=\psi_n(L)=0$ より境界項がすべて消え、展開係数 $\bm b_n(t)=\langle \bm w,\psi_n\rangle/\norm{\psi_n}_{L^2}^2$ はノイマン条件とまったく同じ常微分方程式 $\bm b_n'=A_{k_n}\bm b_n$ を満たす（正弦系の完全性は M6第6章定理6.12の(K4) による）。
+
+\cref{thm:03-domain}では、$n=0$ は $A_0=J$ が安定なためもともと不安定モードの候補から除かれており、$n\ge1$ についての波数集合 $\{n\pi/L:n\ge1\}$ はノイマン条件と完全に同一である。したがって線形解析における (a)〜(d) の条件・臨界長さ $L_1=\pi/k_+$・不安定モード番号はすべて変わらない（違いは、模様の空間形が $\cos(n\pi x/L)$ から $\sin(n\pi x/L)$ になること、および非線形問題で $(u^*,v^*)$ を端で固定することにある）。
+\end{kaitou}
+
+\begin{kaitou}{enshu:03-C2}
+\textbf{採点基準（10点満点）}：(1) 固有値の平行移動による厳密な証明（対角化できない場合にも通る特性多項式の議論）4点。(2) $D=\mathrm{diag}(1,1,0)$ で全仮定（拡散なしで全固有値の実部が負、かつある $k>0$ で正の固有値）を満たす具体例と計算確認 4点。結論・仮定の確認 2点。
+
+\medskip
+(1) $D=D_0 I$（$I$ は $m\times m$ 単位行列、$D_0>0$）とする。任意の $\lambda\in\C$ と $k>0$ に対し、
+\[
+\det\bigl(\lambda I-(J-k^2D_0I)\bigr)=\det\bigl((\lambda+k^2D_0)I-J\bigr)
+\]
+が成り立つ。したがって $\lambda$ が $J-k^2D$ の固有値であることは、$\mu=\lambda+k^2D_0$ が $J$ の固有値であることと同値である（$J$ が対角化可能でなくても成り立つ）。$k>0$ かつ $D_0>0$ より $k^2D_0>0$ は実数だから、
+\[
+\operatorname{Re}\lambda=\operatorname{Re}\mu-k^2D_0<\operatorname{Re}\mu<0
+\]
+がすべての固有値 $\lambda$ について成り立つ。よって $J-k^2D$ の固有値の実部はすべて負である。
+
+(2) $m=3$、$D=\mathrm{diag}(1,1,0)$ とし、
+\[
+J=\begin{pmatrix}
+-1 & 0 & 0\\
+0 & 1 & -2\\
+0 & 1 & -1.5
+\end{pmatrix}
+\]
+と置く（第1成分は独立に減衰させ、第2・3成分に \cref{ex:03-min} の行列を入れる）。$J$ はブロック対角なので、固有値は $-1$ と $\begin{pmatrix}1&-2\\1&-1.5\end{pmatrix}$ の固有値である。後者は $\operatorname{tr}=-0.5<0,\ \det=0.5>0$ だから \cref{lem:03-2x2}(a) より固有値の実部はともに負である。よって $J$ の固有値の実部はすべて負である。
+
+ところが $k>0$ を入れると
+\[
+J-k^2D=\begin{pmatrix}
+-1-k^2 & 0 & 0\\
+0 & 1-k^2 & -2\\
+0 & 1 & -1.5
+\end{pmatrix}
+\]
+となり、右下の $2\times2$ ブロックの行列式は
+\[
+h_2(k^2)=(1-k^2)(-1.5)+2=1.5k^2+0.5>0
+\]
+でこれだけでは負にならないので、第2・3成分の配置を入れ替えて $D_1=D_2=1,\ D_3=0$ のまま第2・3ブロックを
+\[
+J=\begin{pmatrix}
+-1 & 0 & 0\\
+0 & -1.5 & 1\\
+0 & -2 & 1
+\end{pmatrix}
+\]
+と選べば、右下ブロック $M_k=\begin{pmatrix}-1.5-k^2 & 1\\ -2 & 1\end{pmatrix}$ の行列式は
+\[
+\det M_k=(-1.5-k^2)(1)+2=0.5-k^2
+\]
+となる！$k=1$（$k^2=1$）をとると $\det M_1=-0.5<0$、$\operatorname{tr}M_1=-1.5<0$ だから、\cref{lem:03-2x2}(b) より $M_1$（したがって $J-D$）は正の実固有値 $\lambda=(-1.5+\sqrt{4.25})/2\approx0.281>0$ をもつ。実際、拡散係数 $D_1=D_2=1$ と $D_3=0$ が等しくないため、(1) の前提（すべての $D_j$ が等しい）が外れ、チューリング不安定性が起きる。
+\end{kaitou}
+
+\begin{kaitou}{enshu:03-D1}
+\textbf{既知の部分}：線形化解析（\cref{prop:03-fastest}・\cref{sec:03-schnak}）によれば、$L=20,\ d=10$ では不安定モードは $n=3$（$\lambda_3\approx0.0230$）と $n=4$（$\lambda_4\approx0.0447$）の2つで、成長率差は $\Delta\lambda=\lambda_4-\lambda_3\approx0.0217$ である。初期の振幅比を $r_0=|c_3(0)|/|c_4(0)|$ とすれば、線形領域にとどまる間は $t_{\mathrm{cross}}\approx(\log r_0)/\Delta\lambda$ の時刻で $n=4$ が $n=3$ を追い抜く（例えば $r_0=3$ なら $t_{\mathrm{cross}}\approx1.099/0.0217\approx50.6$。付表より $\log3\approx1.0986$）。また、$t=100$ を過ぎると振幅が $O(1)$ に達し、非線形項（$u^2v$）による飽和とモード間結合が効く。
+
+\textbf{未知の部分（この教材では答えを確かめていない）}：初期値 $u_0=1+\varepsilon z_u,\ v_0=0.9+\varepsilon z_v$（特に $\varepsilon=0.02$ のような中程度の乱れ）から始めたとき、20個以上のシードのうち何割が最終的に $n=3$ の定常パターンへ落ち着き、何割が $n=4$ へ落ち着くか（吸引域の相対的な大きさ）は、本書の線形解析だけでは決まらない。
+
+\textbf{達成の判定基準}：(1) 各時刻 $t=30,60,120$ の $n=4$ 支配割合をシード数・二項標準誤差つきで記録し、理論の逆転時間 $t_{\mathrm{cross}}$ と矛盾しないこと。(2) 最終時刻 $t=200$ で $\norm{u(t)-u(t-10)}_\infty<10^{-4}$ 程度の定常到達を確認し、$\Delta x=0.1,\ \Delta t=0.01$ と $\Delta x=0.05,\ \Delta t=0.005$ で同じ初期波形（粗い格子の補間または同じ余弦モード初期値）から同じ最終モードに到達すること。
+
+\textbf{最初の一手}：\texttt{verify/sim\_ch03.py} の \texttt{solve\_schnak} を使い、初期乱数を $\varepsilon=10^{-4}$ として $t_{\mathrm{end}}=200$、シードを $1\text{〜}20$ に増やす。まず各シードの $|c_3(t)|,|c_4(t)|$ の時間推移を片対数グラフに描き、線形予測の交点と非線形飽和の開始時刻を読み取る。
+\end{kaitou}
+
 % ===== 99_bib.tex =====
 \begin{thebibliography}{9}
 \bibitem{lawlerlimic}
@@ -1710,6 +2670,26 @@ K.~P. Hadeler and F. Rothe,
 \'E. Brunet and B. Derrida,
 ``Shift in the velocity of a front due to a cutoff,''
 \textit{Physical Review E}, 56(3), 2597--2604, 1997.
+\bibitem{turing1952}
+A.~M. Turing,
+``The chemical basis of morphogenesis,''
+\textit{Philosophical Transactions of the Royal Society of London. Series B, Biological Sciences}, 237(641), 37--72, 1952.
+\bibitem{schnakenberg1979}
+J. Schnakenberg,
+``Simple chemical reaction systems with limit cycle behaviour,''
+\textit{Journal of Theoretical Biology}, 81(3), 389--400, 1979.
+\bibitem{gierermeinhardt1972}
+A. Gierer and H. Meinhardt,
+``A theory of biological pattern formation,''
+\textit{Kybernetik}, 12(1), 30--39, 1972.
+\bibitem{castets1990}
+V. Castets, E. Dulos, J. Boissonade, and P. De Kepper,
+``Experimental evidence of a sustained standing Turing-type nonequilibrium chemical pattern,''
+\textit{Physical Review Letters}, 64(24), 2953--2956, 1990.
+\bibitem{crampin1999}
+E.~J. Crampin, E.~A. Gaffney, and P.~K. Maini,
+``Reaction and diffusion on growing domains: scenarios for robust pattern formation,''
+\textit{Bulletin of Mathematical Biology}, 61, 1093--1120, 1999.
 \end{thebibliography}
 
 \end{document}

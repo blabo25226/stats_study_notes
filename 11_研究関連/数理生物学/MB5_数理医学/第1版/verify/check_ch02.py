@@ -9,7 +9,9 @@ Exits non-zero if any assertion fails.
 
 from __future__ import annotations
 
+import json
 import math
+import pathlib
 import numpy as np
 from scipy import integrate, stats
 
@@ -199,8 +201,12 @@ def check_tissue_and_ad() -> None:
     se = math.sqrt(S_th * (1.0 - S_th) / M)
     assert abs(S_emp - S_th) < 4 * se, f"MC S_org mismatch: {S_emp} vs {S_th}"
 
-    # Counterexample cex:02-corr: perfectly correlated cells -> h_org = h_1 != N*h_1
-    assert abs(erlang_h(1.0, 2, 0.5) - 5 * erlang_h(1.0, 2, 0.5)) > 0.1
+    # Counterexample cex:02-corr: T_2 = ... = T_N = T_1, so min = T_1 (rate u, not N*u)
+    T1 = rng.exponential(scale=1.0 / 0.5, size=M)
+    T_corr = np.tile(T1[:, None], (1, 5)).min(axis=1)
+    S_corr = float(np.mean(T_corr > t_test))
+    assert abs(S_corr - math.exp(-0.5 * t_test)) < 4 * se + 0.005
+    assert abs(S_corr - math.exp(-5 * 0.5 * t_test)) > 0.4
     print("[OK] check_tissue_and_ad")
 
 
@@ -247,7 +253,6 @@ def check_erlang_and_k2diff() -> None:
     for x in [0.5, 1.0, 2.0, 4.0, 10.0]:
         s_val = erlang_s(x, 5, 1.0)
         assert 0.0 < s_val < 4.0
-    assert abs(erlang_s(1.0, 5, 1.0) - (139.0 / 65.0 - 0.0)) or True  # compute below
     # Verify exact rational formula for s_5(1):
     # Q_5(1) = 1 + 1 + 1/2 + 1/6 + 1/24 = 65/24
     # num(1) = 4*1 + 3*1 + 2*(1/2) + 1*(1/6) = 4 + 3 + 1 + 1/6 = 49/6 = 196/24
@@ -524,7 +529,177 @@ def check_frailty_and_traps() -> None:
     print("[OK] check_frailty_and_traps")
 
 
+def near(value: float, printed: float, tol: float) -> None:
+    assert abs(value - printed) <= tol, f"text value {printed} vs computed {value}"
+
+
+def check_text_numbers() -> None:
+    """Every number printed in ch02.tex / ch02_ans.tex, with rounding tolerance."""
+    # Example 2.1
+    N, u = 1e7, 0.01
+    Q = lambda x: sum(x ** j / math.factorial(j) for j in range(5))
+    near(Q(0.05), 1.0513, 5e-5)
+    near(Q(0.20), 1.2214, 5e-5)
+    I_AD = lambda t: N * u ** 5 * t ** 4 / 24.0
+    I = lambda t: N * erlang_h(t, 5, u)
+    near(I_AD(5.0), 0.0260, 5e-5)
+    near(I(5.0), 0.0248, 5e-5)
+    near(I(5.0) / I_AD(5.0), 0.951, 5e-4)
+    near(I_AD(20.0), 6.667, 5e-4)
+    near(I(20.0), 5.458, 5e-4)
+    near(I(20.0) / I_AD(20.0), 0.819, 5e-4)
+    near(N * u ** 5 * 5.0 ** 5 / 120.0, 0.0260, 5e-5)
+    near(N * u ** 5 * 20.0 ** 5 / 120.0, 26.67, 5e-3)
+    F5 = float(stats.poisson.sf(4, 0.05))
+    near(N * F5, 0.0250, 5e-5)
+    near((N * u ** 5 * 5.0 ** 5 / 120.0) * math.exp(-0.05) * (1 + 0.05 / 6), 0.0250, 5e-5)
+    near(-math.expm1(N * math.log1p(-F5)), 0.0247, 5e-5)
+    near(math.exp(-0.05), 0.9512, 5e-5)
+    near(math.exp(-0.025), 0.9753, 5e-5)
+
+    # Exercise 2.1
+    rates = [0.01, 0.02, 0.04]
+    h3 = hypoexp_pdf_quad(10.0, rates) / (1.0 - hypoexp_cdf_quad(10.0, rates))
+    lo = math.exp(-0.4)
+    hi = math.exp(-0.1) / (1.0 - 4.0 / 3.0 * 1e-3)
+    assert lo <= h3 / 4e-4 <= hi < 1.0
+    near(lo, 0.6703, 5e-5)
+    near(hi, 0.9060, 5e-5)
+    near(1.0 - hi, 0.094, 5e-4)
+    near(1.0 - lo, 0.330, 5e-4)
+
+    # Counterexamples 2.3 and 2.15
+    near(1.0 - math.exp(-0.005), 0.00499, 5e-6)
+    near(0.01 ** 2 / 2.0, 5e-5, 1e-12)
+    near(2 * math.exp(-2) / (1 + math.exp(-2)), 0.238, 5e-4)
+
+    # Slope traps
+    near(erlang_s(20.0, 5, 0.05), 3.015, 5e-4)
+    near(erlang_s(40.0, 5, 0.05), 2.190, 5e-4)
+    near(erlang_s(20.0, 5, 0.05) + 1, 4.0, 0.05)
+    near(erlang_s(40.0, 5, 0.05) + 1, 3.2, 0.05)
+    near(erlang_s(1.0, 5, 1.0), 196.0 / 65.0, 1e-12)
+
+    def slope(f, t: float) -> float:
+        e = 1e-5
+        return (math.log(f(t * math.exp(e))) - math.log(f(t * math.exp(-e)))) / (2 * e)
+
+    ts = lambda t: tsce_h_closed(t, 1e-2, 1.0, 0.8, 1e-4)
+    near(slope(ts, 15.0), 3.02, 5e-3)
+    near(slope(ts, 20.0), 3.60, 5e-3)
+    near(slope(ts, 50.0), 0.17, 5e-3)
+    hp = lambda t: 1e-6 * t ** 4 / (1.0 + 50.0 * 1e-6 * t ** 5 / 5.0)
+    near((20.0 / 5e-5) ** 0.2, 13.2, 0.05)
+    near(slope(hp, 10.0), 1.50, 5e-3)
+    near(slope(hp, 20.0), -0.85, 5e-3)
+    near(slope(hp, 40.0), -1.00, 5e-3)
+
+    # Figure 2.1: N = 2400 gives the same prefactor 1e-8; blue stays below the power law
+    near(2400 * 0.01 ** 5 / 24.0, 1e-8, 1e-20)
+    near(2400 * erlang_h(10.0, 5, 0.01) / (1e-8 * 10.0 ** 4), 0.905, 5e-3)
+    assert 3.89 < erlang_s(10.0, 5, 0.01) < 4.0
+
+    # Remark after Cor. 2.6: exact N*h_2 determines N and {u1, u2}
+    for N0, a1, a2 in [(1000.0, 0.02, 0.05), (1000.0, 0.03, 0.03)]:
+        I2 = lambda t: N0 * hypo2_h(t, a1, a2)
+        d = 1e-3
+        q1, q2 = I2(d) / d, I2(2 * d) / (2 * d)
+        a = 2 * q1 - q2            # lim I/t
+        coef = (q2 - q1) / d       # coefficient of t^2
+        b = -2 * coef / a
+        c = I2(1e9)
+        big = a / c
+        small = b - big
+        near(a, N0 * a1 * a2, 1e-6)
+        near(b, a1 + a2, 1e-4)
+        near(big, max(a1, a2), 1e-4)
+        near(small, min(a1, a2), 1e-4)
+        near(c / small, N0, 0.005 * N0)
+    near(1000 * 0.02 * 0.05, 1.0, 1e-12)
+    near(5000 * 0.004 * 0.05, 1.0, 1e-12)
+
+    # Expansion of kappa (informal approximation after Thm 2.13)
+    al, be = 1.0, 0.8
+    g = al - be
+    for mu in [1e-3, 1e-4, 1e-5]:
+        kappa = math.sqrt((g - mu) ** 2 + 4 * al * mu)
+        assert abs(kappa - (g - mu + 2 * al * mu / g)) <= 5 * al ** 2 * mu ** 2 / g ** 3
+        assert abs(kappa - (g - mu + 2 * al * mu / g)) < 0.2 * abs(kappa - (g + 2 * al * mu / g))
+        assert abs(kappa - g) <= 2 * al * mu / g
+
+    # alpha = 0 inserted directly into eq. (2.15) equals the linear solution
+    be, mu = 0.5, 0.1
+    kappa, delta = be + mu, -(be + mu)
+    for t in [0.3, 2.0, 40.0]:
+        h = 2 * mu * -math.expm1(-kappa * t) / ((kappa - delta) + (kappa + delta) * math.exp(-kappa * t))
+        near(h, mu / (be + mu) * -math.expm1(-(be + mu) * t), 1e-14)
+
+    # Exercise 2.6 / B3 answer: H_NH exceeds b t^2 while 0 < w < delta/alpha
+    uu, al, be = 0.05, 1.0, 0.5
+    delta = al - be - uu
+    for t in [0.5, 2.0, 5.0]:
+        w = 1.0 - tsce_q_closed(t, al, be, uu)
+        assert 0 < w < delta / al and w > uu * t
+
+    check_simulation_text()
+
+
+def hypo2_h(t: float, a: float, b: float) -> float:
+    if a == b:
+        return a * a * t / (1.0 + a * t)
+    m, big = min(a, b), max(a, b)
+    e = math.exp(-(big - m) * t)
+    return a * b * -math.expm1(-(big - m) * t) / (big - m * e)
+
+
+def check_simulation_text() -> None:
+    """Table 2.2 and the numbers quoted in Section 2.8, read from the saved results."""
+    here = pathlib.Path(__file__).resolve().parent
+    res = json.loads((here / "sim_ch02_results.json").read_text(encoding="utf-8"))
+    table = [
+        (2.752, 0.128, 0.826, 0.008, 2.671, 0.126, 1.402, 0.012, -0.491, 0.011),
+        (2.827, 0.130, 0.827, 0.008, 2.433, 0.116, 1.371, 0.012, -0.493, 0.011),
+        (2.642, 0.124, 0.824, 0.008, 2.437, 0.117, 1.388, 0.012, -0.505, 0.011),
+    ]
+    for r, row in zip(res["per_seed"], table):
+        nf, fr = r["nof"], r["fr"]
+        got = (nf["s_young"], nf["se_young"], nf["s_old"], nf["se_old"],
+               fr["s_young"], fr["se_young"], fr["s_mid"], fr["se_mid"], fr["s_old"], fr["se_old"])
+        for v, printed in zip(got, row):
+            near(v, printed, 5e-4)
+        near(nf["s_young_th"], 2.675, 5e-4)
+        near(nf["s_old_th"], 0.824, 5e-4)
+        near(fr["s_young_th"], 2.674, 5e-4)
+        near(fr["s_old_th"], -0.501, 5e-4)
+        near(fr["se_young"] / fr["s_young_th"], 0.05, 0.007)
+        assert fr["se_young"] > 0.02 * fr["s_young_th"]
+        assert 2.37 - 5e-3 <= fr["s_mid"] + 1 <= 2.40 + 5e-3
+        assert 0.50 - 5e-3 <= fr["s_old"] + 1 <= 0.51 + 5e-3
+    near(res["elapsed_sec"], 8.8, 0.05)
+    near(3.0 - 2.674, 0.326, 1e-12)
+    near(0.40 - 0.326, 0.074, 1e-12)
+    near(3.0 - 2.433, 0.567, 1e-12)
+    near(3.0 - 2.437, 0.563, 1e-12)
+    c4 = res["per_seed"][0]["c4_detail"]
+    near(c4["diff_nof"], 3.0e-4, 5e-6)
+    near(c4["diff_fr"], 1.2e-4, 5e-6)
+
+    # Newton inversion of H_4 (same grid and 4 iterations as sim_ch02.py), in-range points only
+    import sim_ch02 as sim
+    y = np.linspace(0.0, sim._H_MAX, 200_001)[1:]
+    t = np.interp(y, sim._H_GRID, sim._T_GRID)
+    for _ in range(4):
+        fp = sim.erlang_h(t)
+        step = np.where(fp > 1e-15, (sim.erlang_H(t) - y) / np.maximum(fp, 1e-15), 0.0)
+        t = np.clip(t - step, 0.0, sim.T_MAX + 5.0)
+    resid = float(np.max(np.abs(sim.erlang_H(t) - y)))
+    print(f"  Newton max residual in range: {resid:.2e}")
+    assert resid <= 1e-15
+    near(sim._H_MAX, 1.328, 5e-4)
+
+
 def main() -> None:
+    check_text_numbers()
     check_multistage_bounds()
     check_tissue_and_ad()
     check_erlang_and_k2diff()

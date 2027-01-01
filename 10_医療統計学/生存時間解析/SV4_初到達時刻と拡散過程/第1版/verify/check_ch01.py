@@ -75,6 +75,13 @@ def check(cond, msg):
         sys.exit(1)
 
 
+def mc_check(label, est, theory, se):
+    """模擬の推定値と理論値の差が 3 MCSE 以内かを確かめ、値を出力する。"""
+    z = (est - theory) / se
+    print(f"MC {label}: 推定 {est:.5f} 理論 {theory:.5f} MCSE {se:.5f} 差 {est - theory:+.5f} ({z:+.2f} MCSE)")
+    check(abs(z) < 3, f"模擬 {label}")
+
+
 CHAIN = [[-1, 1, 0], [1, -2, 1], [0, 1, -2]]
 HUMP = [[-1, 1, 0], [0, -2, 1], [0, 0, -0.25]]
 BATH = [[-1, 1, 0], [0, -2, 0], [0, 0, -5]]
@@ -93,10 +100,10 @@ def main() -> None:
         ET = -np.array(pi) @ np.linalg.solve(Qm, np.ones(len(Qm)))
         T = simulate(Q, np.array(pi, float), 200000, rng)
         se = T.std(ddof=1) / math.sqrt(len(T))
-        check(abs(T.mean() - ET) < 4 * se, f"E[T] 模擬 {T.mean()} {ET} {se}")
+        mc_check(f"E[T] {pi}", T.mean(), ET, se)
         for t in (0.5, 2.0):
             s0 = S(Q, pi, t)
-            check(abs((T > t).mean() - s0) < 4 * math.sqrt(s0 * (1 - s0) / len(T)), "S 模擬")
+            mc_check(f"S({t}) {pi}", (T > t).mean(), s0, math.sqrt(s0 * (1 - s0) / len(T)))
         n_ok += 1
     # 反例 (R): 1/2 が無限大
     Qr = np.array([[-2.0, 1.0], [0, 0]])
@@ -110,7 +117,7 @@ def main() -> None:
     k = np.array([0.1, 0.5, 2.0])
     T = simulate(G - np.diag(k), np.array([1.0, 0, 0]), 200000, rng)
     u = (expm((G - np.diag(k)) * 1.5) @ np.ones(3))[0]
-    check(abs((T > 1.5).mean() - u) < 4 * math.sqrt(u * (1 - u) / 2e5), "消滅率表示")
+    mc_check("消滅率表示 S(1.5)", (T > 1.5).mean(), u, math.sqrt(u * (1 - u) / 2e5))
 
     # (2) p' と λ' を差分で
     h = 1e-5

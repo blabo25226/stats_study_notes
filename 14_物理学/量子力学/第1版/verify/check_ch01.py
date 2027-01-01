@@ -262,7 +262,7 @@ def check_scales() -> None:
 
 
 def check_exercises() -> None:
-    """演習 A1〜D1 の全数値を検算。"""
+    """演習 A1〜D1 の値を再計算して表示する（掲載値との照合は check_printed_values）。"""
     # A1: ナトリウム仕事関数 W = 2.28 eV（説明用・文献の典型範囲値）、lambda = 400 nm
     W_eV = 2.28
     lam_A1 = 400.0e-9
@@ -342,6 +342,174 @@ def check_exercises() -> None:
     print(f"  Solar constant estimate = {S_0:.1f} W/m^2")
 
 
+def close(value, printed, tol):
+    """本文・解答に書いた値 printed と再計算値 value を、許容差 tol で照合する。"""
+    assert abs(value - printed) <= tol, f"printed {printed} vs computed {value} (tol {tol})"
+
+
+def check_printed_values() -> None:
+    """本文と解答に出る数値を、掲載の桁で照合する。"""
+    kappa = ke * e * e
+    a0 = hbar ** 2 / (m_e * kappa)
+    Eh = m_e * kappa ** 2 / hbar ** 2
+    sigma = math.pi ** 2 * k_B ** 4 / (60 * hbar ** 3 * c ** 2)
+    a_r = 4 * sigma / c
+    x_lam = optimize.brentq(lambda x: x - 5 * (1 - math.exp(-x)), 4, 6, xtol=1e-15)
+    x_nu = optimize.brentq(lambda x: x - 3 * (1 - math.exp(-x)), 2, 4, xtol=1e-15)
+    b = h * c / (k_B * x_lam)
+
+    # 命題1.1: 総当たりの比、格子点の上下界（内部格子点 M(R)）、薄い箱の反例
+    for R, printed in [(20, 0.9931), (40, 0.9979), (60, 0.9988)]:
+        n = np.arange(R + 1)
+        X, Y, Z = np.meshgrid(n, n, n, indexing="ij")
+        inside = X * X + Y * Y + Z * Z <= R * R
+        zeros = (X == 0).astype(int) + (Y == 0).astype(int) + (Z == 0).astype(int)
+        M_R = int(np.sum(inside & (zeros == 0)))
+        S_R = int(np.sum(inside & (zeros == 1)))
+        close((2 * M_R + S_R) / (math.pi / 3 * R ** 3), printed, 5e-5)
+        assert math.pi / 6 * (R - math.sqrt(3)) ** 3 <= M_R <= math.pi / 6 * R ** 3
+        assert S_R <= 3 * (R + 1) ** 2
+    # 演習B2の2次元の下界: R >= sqrt(2) で成立し、R=1 では格子点0個（旧い式は不成立）
+    def N2(R):
+        return sum(1 for i in range(1, int(R) + 1) for j in range(1, int(R) + 1) if i * i + j * j <= R * R)
+    assert N2(0) == 0 and N2(1) == 0 and math.pi / 4 * (1 - math.sqrt(2)) ** 2 > 0
+    for R in [math.sqrt(2), 1.5, 2, 5, 10, 37.5]:
+        assert math.pi / 4 * (R - math.sqrt(2)) ** 2 <= N2(R) <= math.pi / 4 * R * R
+    # K3: パーセバルの式
+    close(2 * math.pi ** 4 / 5, 2 * math.pi ** 4 / 9 + 16 * (math.pi ** 4 / 90), 1e-9)
+    close(sum(n ** -4 for n in range(1, 20000)), math.pi ** 4 / 90, 1e-9)
+
+    # 1.1節の数値
+    for T, lam_nm, M in [(1000, 2898, 5.67e4), (3000, 966, None), (5000, 580, 3.54e7)]:
+        close(b / T * 1e9, lam_nm, 0.6)
+        if M:
+            close(sigma * T ** 4 / M, 1, 2e-3)
+    close(a_r * 2.7255 ** 4 / 4.18e-14, 1, 2e-3)
+    close(b / 2.7255 * 1e3, 1.06, 5e-3)
+
+    # 1.2節: 遅れの見積もり、h/e、ミリカンの値、コンプトン
+    t_acc = 2 * e / (1e-3 * math.pi * (0.1e-9) ** 2)
+    close(t_acc / 1.0e4, 1, 0.03)
+    close(t_acc / 3600, 3, 0.2)
+    close(h / e / 1e-15, 4.13567, 5e-6)
+    close(4.128e-15 * 4.774e-10 / 2.99792458e9 / 1e-34, 6.57, 0.005)  # e は当時の値(esu)
+    lam_C = h / (m_e * c)
+    lam100 = h * c / (100e3 * e)
+    close(lam100 * 1e12, 12.4, 0.05)
+    close(lam_C * 1e12, 2.43, 5e-3)
+    close((100 - h * c / (lam100 + lam_C) / (1e3 * e)), 16.4, 0.05)
+
+    # 1.3節: 非相対論の式の範囲、デヴィソン・ガーマー
+    mc2 = m_e * c * c
+    for V, pct, tol in [(1e4, 0.49, 0.005), (1e6, 41, 0.5)]:
+        close((math.sqrt(1 + e * V / (2 * mc2)) - 1) * 100, pct, tol)
+    D = 0.352e-9 * math.sqrt(3 / 8)
+    close(D * 1e9, 0.215, 1e-3)
+    close(0.215 * math.sin(math.radians(50)), 0.165, 5e-4)
+    lam54 = h / math.sqrt(2 * m_e * e * 54)
+    assert abs(0.215e-9 * math.sin(math.radians(50)) / lam54 - 1) < 0.015
+
+    # 1.4節: 崩壊時間、打ち切り半径、系列
+    close(a0 / (4 * c * alpha_ref ** 4) / 1e-11, 1.56, 5e-3)
+    r_e = kappa / (m_e * c * c)
+    close(r_e * 1e15, 2.8, 0.05)
+    close(math.sqrt(r_e / 1e-12), 0.05, 5e-3)
+    close((1e-12 / a0) ** 3 / 1e-6, 7, 0.5)
+    R_inf = 0.5 * Eh / (h * c)
+    close(4 / R_inf * 1e9, 364.5, 0.05)
+    close(1e9 / (R_inf * (1 / 4 - 1 / 9)), 656.11, 5e-3)
+    close(1e9 / (R_inf * (1 / 4 - 1 / 16)), 486.01, 5e-3)
+    close(1e9 / (R_inf * (1 / 4 - 1 / 9)) * (1 + m_e / m_p), 656.46, 0.01)
+    for n, obs in zip([3, 4, 5, 6], [656, 486, 434, 410]):
+        close(1e9 / (R_inf * (1 / 4 - 1 / n ** 2)), obs, 0.6)
+
+    # 1.5節: 銀原子
+    M_a = 107.8682 * 1.6605e-27
+    v = math.sqrt(3 * k_B * 1300 / M_a)
+    acc = mu_B_ref * 100 / M_a
+    t1, t2 = 0.05 / v, 0.10 / v
+    close(v, 548, 0.5)
+    close(2 * (0.5 * acc * t1 ** 2 + acc * t1 * t2) * 1e3, 0.22, 6e-3)
+
+    # 表1.3（尺度）
+    m_N2 = 28.0134e-3 / 6.02214076e23
+    for m, vv, vprint, lamp in [(0.145, 40, 40, 1.14e-34), (1e-12, 1e-3, 1e-3, 6.63e-19),
+                                (m_N2, math.sqrt(3 * k_B * 300 / m_N2), 517, 2.76e-11),
+                                (m_e, math.sqrt(2 * e * 54 / m_e), 4.36e6, 1.67e-10)]:
+        close(vv / vprint, 1, 2e-3)
+        close(h / (m * vv) / lamp, 1, 3e-3)
+
+    # 演習A1
+    Eph = h * c / 400e-9 / e
+    close(Eph, 3.0996, 5e-5)
+    close(Eph - 2.28, 0.8196, 5e-5)
+    close(2.28 * e / h / 1e14, 5.5130, 5e-5)
+    close(c * h / (2.28 * e) * 1e9, 543.8, 0.05)
+    # 演習A2
+    lam50 = h * c / (50e3 * e)
+    close(lam50 * 1e12, 24.797, 5e-4)
+    close(50e3 * e / (m_e * c * c), 0.097848, 5e-7)
+    for th, l1, Ke in [(90, 27.223, 4.456), (180, 29.649, 8.183)]:
+        l = lam50 + lam_C * (1 - math.cos(math.radians(th)))
+        close(l * 1e12, l1, 5e-4)
+        close(50 - h * c / l / e / 1e3, Ke, 5e-4)
+    # 演習A3
+    for V, nr, rel, ratio in [(150, 100.137, 100.130, 1.00007), (5e5, 1.734, 1.421, 1.22034)]:
+        lnr = h / math.sqrt(2 * m_e * e * V)
+        K = e * V
+        lr = h * c / math.sqrt(K * K + 2 * K * m_e * c * c)
+        close(lnr * 1e12, nr, 5e-4)
+        close(lr * 1e12, rel, 5e-4)
+        close(lnr / lr, ratio, 5e-6)
+    # 演習B1
+    close(x_nu, 2.821439, 5e-7)
+    close(x_lam, 4.965114, 5e-7)
+    close(k_B * 2.821439 / h / 1e10, 5.878925, 5e-7)
+    close(2.821439 / 4.965114, 0.568253, 5e-7)
+    # 演習B3
+    m_mu = 206.768 * m_e
+    red = 1 / (1 + m_mu / m_p)
+    close(a0 / 206.768 * 1e15, 255.93, 5e-3)
+    close(206.768 * Eh / e, 5626.4, 0.05)
+    close(-206.768 * Eh / 2 / e, -2813.2, 0.05)
+    close(m_mu / m_p, 0.11261, 5e-6)
+    close(red, 0.89879, 5e-6)
+    close(a0 / 206.768 / red * 1e15, 284.75, 5e-3)
+    close(-206.768 * Eh / 2 / e * red, -2528.5, 0.05)
+    dE = 0.75 * 206.768 * Eh / 2 * red
+    close(dE / e, 1896.4, 0.05)
+    close(h * c / dE * 1e9, 0.6538, 5e-5)
+    # 演習D1(1): 丸めた手計算と、丸めない反復
+    g = lambda x: x - 5 + 5 * math.exp(-x)
+    gp = lambda x: 1 - 5 * math.exp(-x)
+    e5 = 0.006737947
+    close(5 * e5, 0.03368974, 1e-8)
+    close(1 - 5 * e5, 0.96631027, 1e-8)
+    close(5 - 0.03368974 / 0.96631027, 4.9651357, 5e-8)
+    d = 0.0348643
+    close(1 + d + d ** 2 / 2 + d ** 3 / 6, 1.035479, 5e-7)
+    close(e5 * 1.035479, 0.0069770, 5e-8)
+    close(-d + 5 * 0.00697700, 2.07e-5, 5e-8)
+    close(4.9651357 - 2.07e-5 / 0.965115, 4.965114, 5e-7)
+    y1 = 5 - g(5) / gp(5)
+    y2 = y1 - g(y1) / gp(y1)
+    close(x_lam, 4.9651142317, 5e-11)
+    close(abs(y1 - x_lam), 2.15e-5, 5e-8)
+    close(abs(y2 - x_lam), 8.3e-12, 2e-13)
+    # 演習D1(2),(3)
+    assert 1 - 5 * math.exp(-4.5) > 0.94 and 5 * math.exp(-4.5) < 0.056
+    assert 0.056 / (2 * 0.94) < 0.030 and abs(y2 - x_lam) <= 0.030 * abs(y1 - x_lam) ** 2
+    close(a_r / 1e-16, 7.5657, 5e-5)
+    close(sigma / 1e-8, 5.6704, 5e-5)
+    for T, lam, lt, u, ut, M, Mt in [(2.7255, 1.063e-3, 5e-7, 4.175e-14, 5e-18, 3.129e-6, 5e-10),
+                                     (5778, 501.5e-9, 5e-11, 0.8433, 5e-5, 6.320e7, 5e3)]:
+        close(b / T, lam, lt)
+        close(a_r * T ** 4, u, ut)
+        close(sigma * T ** 4, M, Mt)
+    close(sigma * 5778 ** 4 * (6.957e8 / 1.496e11) ** 2, 1367, 0.5)
+    print("printed values: OK")
+
+
 def main() -> None:
     check_cavity_modes()
     check_planck_series_and_variance()
@@ -350,6 +518,7 @@ def main() -> None:
     check_dimensional_analysis_and_bohr()
     check_scales()
     check_exercises()
+    check_printed_values()
     print("ALL CHECK_CH01 ASSERTIONS PASSED")
 
 

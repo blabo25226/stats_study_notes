@@ -363,7 +363,7 @@ def make_figure(res_list: list[dict]) -> pathlib.Path:
     s_emp_nof = np.log(h_nof[1:] / h_nof[:-1]) / dlogt
     s_emp_fr = np.log(h_fr[1:] / h_fr[:-1]) / dlogt
 
-    fig, axes = plt.subplots(1, 2, figsize=(9.4, 3.6), constrained_layout=True)
+    fig, axes = plt.subplots(1, 2, figsize=(6.5, 3.6), constrained_layout=True)
 
     # Panel (a): log-log hazard
     ax = axes[0]
@@ -382,8 +382,8 @@ def make_figure(res_list: list[dict]) -> pathlib.Path:
     ax.set_ylim(2e-6, 0.12)
     ax.set_xlabel("年齢 $t$（年、対数軸）")
     ax.set_ylabel("ハザード $h(t)$（年$^{-1}$、対数軸）")
-    ax.set_title("(a) 推定ハザードと理論曲線（3シード計600万人）")
-    ax.legend(loc="lower right", frameon=True, framealpha=0.95, facecolor="white", edgecolor="#dddddd", fontsize=6.6)
+    ax.set_title("(a) ハザード（3シード計600万人）")
+    ax.legend(loc="upper center", bbox_to_anchor=(0.45, -0.17), frameon=False, fontsize=7.0)
     ax.grid(True, which="major", alpha=0.25)
 
     # Panel (b): Local log-log slope
@@ -401,8 +401,8 @@ def make_figure(res_list: list[dict]) -> pathlib.Path:
     ax.set_ylim(-1.25, 3.45)
     ax.set_xlabel("年齢 $t$（年、対数軸）")
     ax.set_ylabel("両対数の局所的な傾き $\\mathrm{d}\\log h / \\mathrm{d}\\log t$")
-    ax.set_title("(b) 局所的な傾きの変化（負の対照：傾き$+1$は過小評価）")
-    ax.legend(loc="lower left", frameon=True, framealpha=0.95, facecolor="white", edgecolor="#dddddd", fontsize=6.9)
+    ax.set_title("(b) 両対数の局所的な傾き")
+    ax.legend(loc="upper center", bbox_to_anchor=(0.45, -0.17), frameon=False, fontsize=7.0)
     ax.grid(True, which="major", alpha=0.25)
 
     out = FIGS / "fig_ch02_sim.pdf"

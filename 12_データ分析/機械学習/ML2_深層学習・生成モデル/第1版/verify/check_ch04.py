@@ -441,4 +441,32 @@ for _ in range(int(0.5 / h)):
     th = th - h * X.T @ (X @ th - yv)
 ok(np.allclose(th, Vt.T @ ((1 - np.exp(-0.5 * d**2)) * (U.T @ yv) / d), atol=2e-3))
 
+# 数値実験「向きとノルム」の極限の値（原文の定理4の式に当てはめた値）
+import math  # noqa: E402
+
+L2 = math.log(2)
+zs = ((2.0, 0.0), (0.0, 1.0), (2.0, 2.0))
+eta4 = 0.5
+# w_hat = (1/4) z_1 + z_2、eta*exp(-z_i^T w~) = nu_i (i=1,2)
+ok(abs(0.25 * 2 - 0.5) < 1e-15 and abs(0.25 * 0 + 1 - 1) < 1e-15)
+wt = (0.5 * L2, -L2)
+ok(abs(eta4 * math.exp(-2 * wt[0]) - 0.25) < 1e-12 and abs(eta4 * math.exp(-wt[1]) - 1) < 1e-12)
+uh = (1 / math.sqrt(5), 2 / math.sqrt(5))
+par = uh[0] * wt[0] + uh[1] * wt[1]
+perp = math.sqrt(wt[0] ** 2 + wt[1] ** 2 - par**2)
+ok(abs(par + 3 * L2 / (2 * math.sqrt(5))) < 1e-12 and abs(par + 0.465) < 5e-4)
+ok(abs(perp / (math.sqrt(5) / 2) - 4 * L2 / 5) < 1e-12 and abs(4 * L2 / 5 - 0.5545) < 5e-5)
+for w0 in ((0.0158, -0.3174), (-0.6782, 0.2586), (-0.2721, 1.1543), (-2.1868, -1.6906)):
+    w1, w2 = w0
+    for _ in range(10**5):
+        g1 = g2 = 0.0
+        for za, zb in zs:
+            sg = 1.0 / (1.0 + math.exp(za * w1 + zb * w2))
+            g1 += za * sg
+            g2 += zb * sg
+        w1 += eta4 * g1
+        w2 += eta4 * g2
+    lt = math.log(10**5)
+    ok(math.hypot(w1 - 0.5 * lt - wt[0], w2 - lt - wt[1]) < 1e-3)
+
 print(f"check_ch04: {n_assert} 個の assert がすべて通った")
