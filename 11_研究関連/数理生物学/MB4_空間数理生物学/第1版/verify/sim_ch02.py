@@ -27,7 +27,8 @@
 原因は2次中心差分の分散誤差による有効拡散係数 D_eff = 1 + dx^2/12
 （dx=0.2 で +0.00333、dx=0.1 で +0.00083、差 0.00250）である。
 許容幅は変えず（0.002 と 0.006 のまま）、さらに半分に細分化した
-dx=0.05, dt=0.005 と dx=0.1, dt=0.01 の差を検査する。
+dx=0.05, dt=0.005 と dx=0.1, dt=0.01 の差を、原因の切り分けとして調べる。
+この比較は事前基準の合否を変えない（事前基準の総合判定は不合格で、終了コードは 1）。
 なお初回実行（0.2 -> 0.1）の差もそのまま出力に残す。
 """
 import json
@@ -159,11 +160,15 @@ def main():
     pass_refine_fine = all(d <= 0.002 for d in diffs_01_005)
     pass_bistable = (abs(bi_speed - c_bi_exact) <= 0.002) and (bi_linf_err <= 0.005)
     pass_negctrl = (abs(nc_speed - c_nc_exact) <= 0.01) and (nc_speed >= 2.3)
-    passed = pass_bramson and pass_refine_fine and pass_bistable and pass_negctrl
+    # 事前基準の総合判定は、事前に決めた格子の比較（0.2 と 0.1）を使う。
+    # 後から足した 0.1 と 0.05 の比較は、原因の切り分けとして別の項目に出す。
+    passed = pass_bramson and pass_refine_initial and pass_bistable and pass_negctrl
+    passed_posthoc = pass_bramson and pass_refine_fine and pass_bistable and pass_negctrl
 
     elapsed = time.perf_counter() - t0
     result = dict(
-        passed=bool(passed),
+        passed_preregistered=bool(passed),
+        passed_with_posthoc_refine=bool(passed_posthoc),
         checks=dict(
             bramson_01=bool(pass_bramson),
             refine_initial_02_01=bool(pass_refine_initial),
