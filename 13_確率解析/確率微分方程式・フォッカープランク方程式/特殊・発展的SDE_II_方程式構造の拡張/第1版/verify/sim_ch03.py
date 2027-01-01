@@ -84,7 +84,7 @@ def figure(path):
     plt.rcParams["font.family"] = ["Yu Gothic", "Meiryo", "MS Gothic"]
     plt.rcParams["pdf.fonttype"] = 42
     plt.rcParams["axes.unicode_minus"] = False
-    ts = np.linspace(0.15, 10, 120)
+    ts = np.concatenate([np.linspace(0.02, 1, 60), np.linspace(1.1, 10, 100)])
     fig, ax = plt.subplots(figsize=(5.6, 2.7))
     base = [math.exp(-1 / (4 * t)) / (2 * math.sqrt(math.pi * t**3)) / math.erf(1 / (2 * math.sqrt(t))) for t in ts]
     ax.plot(ts, base, color="0.35", ls="--", label="リセットなし")
@@ -105,7 +105,7 @@ def figure(path):
         ax.plot(ts, lam, color=col, label=lab)
         ax.axhline(kappa, color=col, ls=":", lw=1)
     ax.set_xlim(0, 10)
-    ax.set_ylim(0, 1.0)
+    ax.set_ylim(0, 1.2)
     ax.set_xlabel("時刻 t")
     ax.set_ylabel("ハザード")
     ax.legend(fontsize=8, loc="upper right", ncol=3, frameon=False)

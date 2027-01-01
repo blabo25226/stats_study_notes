@@ -1,0 +1,442 @@
+\chapter{固有値問題}\label{ch:08}
+
+\begin{goalbox}
+\begin{enumerate}
+\item 量子の準位や緩和の速さが行列の固有値になることを言え、計算値の誤差の上界を残差から出せる。
+\item べき乗法、逆反復、レイリー商反復、ランチョス法の収束の速さと費用を説明し、目的に合う方法を選べる。
+\item 差分法、有限要素法、ヌメロフ法の固有値がどちら側に、どの次数でずれるかを言え、箱に閉じ込めた見かけの値を見分けられる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad \cref{ch:01}（次数の測り方）、\cref{ch:05,ch:07}、M1 第7〜9章、M5 第6章。量子力学は前提にしない（要る分は\cref{sec:08-question}で説明する。詳しくはPH8）。
+
+\noindent\textbf{証明なしに使う事実}
+\begin{enumerate}[label=(K\arabic*),leftmargin=*]
+\item 実対称（エルミート）行列のスペクトル定理（M1 定理8.11）、クーラント・フィッシャーの定理（M1 定理8.17）、ワイルの不等式（M1 定理8.18）、ゲルシュゴリンの円板（M1 定理7.36）、QR分解（M1 命題9.4）。
+\item 正則なスツルム・リウヴィル問題の固有関数は完全で、下から$n$番目（$n=0,1,\dots$）は内部にちょうど$n$個の零点をもつ（M5 定理6.12、証明の方針まで）。比較定理（M5 定理6.9）。
+\item 正弦と余弦の級数のパーセバルの等式（M3 第7章）。
+\end{enumerate}
+
+\begin{table}[htbp]
+\centering\small
+\caption{この章の記号（意味が変わる文字はここで確かめる）}\label{tab:08-symbols}
+\begin{tabular}{L{38mm}L{118mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$A$、$\lambda_i$、$v_i$ & 行列、固有値、長さ$1$の固有ベクトル。並べる順は定理ごとに書く \\
+$u$、$\mu$、$r=Au-\mu u$ & 長さ$1$の近似ベクトル、レイリー商$u^\top Au$、残差。\cref{sec:08-disc,sec:08-numerov}の$u(x)$は関数 \\
+$\theta$、$\delta$、$\sigma$ & ベクトルのなす角、固有値の隙間、逆反復のずらし（標準偏差ではない） \\
+$q_j$、$\alpha_j$、$\beta_j$、$T_m$、$\nu$ & ランチョス法の基底、三重対角の成分、その行列、リッツ値 \\
+$H$、$V$、$\psi$、$E$ & ハミルトニアン、ポテンシャル、波動関数、エネルギー（誤差の$E$は使わない） \\
+$h$、$N$、$L$ & 格子の幅、区間の分割数、箱の半幅（生成作用素は$\mathcal L$と書く） \\
+$D$、$U(x)$ & \cref{sec:08-fp}の拡散係数とポテンシャル \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{最初の問い}\label{sec:08-question}
+
+\textbf{現象。}ガスに電気を流すと、決まった色（波長）の光だけが出る（実験事実）。量子力学はこれを、原子の中の電子が取れるエネルギーがとびとびで、その差が光の色になる、と説明する。このとびとびの値を\emphx{準位}という。
+
+\textbf{モデル。}量子力学は、電子のような小さい粒の状態を、複素数値の関数$\psi(x)$（\emphx{波動関数}）で表す。$\abs{\psi(x)}^2\dd x$は、位置を測って$x$の近くに見つかる確率である（ボルンの規則）。力の位置エネルギーを$V(x)$とすると、エネルギーが確定した状態は
+\begin{equation}\label{eq:08-schr}
+H\psi=E\psi,\qquad H=-\frac{\hbar^2}{2m}\frac{\dd^2}{\dd x^2}+V(x),\qquad\int\abs\psi^2\dd x<\infty
+\end{equation}
+をみたす（シュレーディンガー方程式。量子力学の基本の仮定）。$m$は質量、$\hbar\approx1.05\times10^{-34}\,\mathrm{J\,s}$はプランク定数を$2\pi$で割った定数である。つまり準位は\textbf{固有値}で、2乗可積分という条件が値をとびとびにする（\cref{fig:08-levels}）。長さの単位$\ell$を決め、エネルギーを$\hbar^2/(m\ell^2)$で測ると
+\begin{equation}\label{eq:08-dimless}
+H=-\tfrac12\,\dd^2/\dd x^2+V(x)
+\end{equation}
+となる。電子で$\ell=1\,\mathrm{nm}$なら、この単位は約$0.076$電子ボルト（1電子ボルトは約$1.60\times10^{-19}\,\mathrm J$）である。ばねの力の$V=x^2/2$（調和振動子）なら、準位は$n+\frac12$（$n=0,1,\dots$、PH8 定理6.4）と分かっているので、計算の検査に使える。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[>=Stealth,every node/.style={font=\small},scale=0.9]
+\begin{scope}
+\draw[->] (-2.6,0)--(2.7,0) node[right]{$x$}; \draw[->] (0,0)--(0,3.5) node[above]{エネルギー};
+\draw[thick,bkblue] plot[domain=-2.5:2.5,samples=50] (\x,{0.52*\x*\x}) node[above]{$V$};
+\foreach \n/\w in {0/0.98,1/1.70,2/2.19}{\draw[bkred,thick] (-\w,{0.5+\n}) -- (\w,{0.5+\n});}
+\node[right] at (1.05,0.4) {準位$\tfrac12$}; \node[right] at (1.75,1.5) {$\tfrac32$}; \node[right] at (2.2,2.35) {$\tfrac52$};
+\node at (0,-0.5) {(a) 準位（$V$の中に横線で描く）};
+\end{scope}
+\begin{scope}[xshift=7.6cm]
+\draw[->] (-3,0)--(3.2,0) node[right]{$x$};
+\draw[very thick] (-2.6,0)--(-2.6,2.6) (2.6,0)--(2.6,2.6);
+\node[above] at (-2.6,2.6) {$-L$}; \node[above] at (2.6,2.6) {$L$};
+\draw[thick,bkblue] plot[domain=-2.6:2.6,samples=70] (\x,{2.0*exp(-\x*\x/1.3)});
+\foreach \i in {0,...,16}{\fill[bkred] (-2.6+0.325*\i,{2.0*exp(-(-2.6+0.325*\i)*(-2.6+0.325*\i)/1.3)}) circle (1.6pt); \draw (-2.6+0.325*\i,0.07)--(-2.6+0.325*\i,-0.07);}
+\draw[<->] (0,-0.25)--(0.325,-0.25) node[midway,below]{$h$};
+\node at (1.6,1.9) {波動関数$\psi$};
+\node at (0,-0.9) {(b) 壁で区切り、点の値だけを持つ};
+\end{scope}
+\end{tikzpicture}
+\caption{量子の束縛された粒。(a) エネルギーの図。(b) 計算の図。箱$[-L,L]$の端で$\psi=0$とし、間隔$h=2L/N$の点の値$\psi_j$を未知数にする。}\label{fig:08-levels}
+\end{figure}
+
+2階微分を$(\psi_{j+1}-2\psi_j+\psi_{j-1})/h^2$（\cref{ch:05}）に替えると、$N-1$次の実対称な三重対角行列$A_h$（対角$h^{-2}+V(x_j)$、隣$-\tfrac12h^{-2}$）の固有値問題になる。$L=10$、$h=0.002$なら$N-1=9999$次である。ほしいのは下の数個だけだ。\textbf{全部を求めずに何桁も出すにはどうするか。本物の準位とどれだけ違うか。本物でない値は見分けられるか。}\cref{fig:08-first}は、誤差が2種類あることを示す。格子の幅の誤差は$h^2$で減り、箱の誤差は$L$を広げると急に小さくなる。どちらも番号$n$が大きいほど大きい。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.93\linewidth]{第1版/figs/ch08_first.pdf}
+\caption{調和振動子の下の4準位の誤差（\texttt{verify/sim\_ch08.py}）。右は$h$を固定し、$L=10$の値との差を描いた（丸め誤差の水準の値は$10^{-14}$に置いた）。}\label{fig:08-first}
+\end{figure}
+
+\section{残差から誤差へ}\label{sec:08-residual}
+
+計算で得た組$(\mu,u)$が固有値と固有ベクトルにどれだけ近いかは、真の値を知らなくても\emphx{残差}$r=Au-\mu u$から抑えられる。$\mu=u^\top Au$（$\norm u=1$）を\emphx{レイリー商}という。
+
+\begin{teiri}[残差と誤差]\label{thm:08-res}
+(H1) $A$は実対称行列、(H2) $\norm u=1$、$\mu$は実数、$r=Au-\mu u$。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $A$の固有値$\lambda$で$\abs{\lambda-\mu}\le\norm r$となるものがある。
+\item $\mu=u^\top Au$とする。$\lambda$を$\mu$に最も近い固有値とし、(H3) ほかの固有値$\lambda_i\ne\lambda$は$\abs{\lambda_i-\mu}\ge\delta>0$とする。$\lambda$の固有空間と$u$のなす角を$\theta$とすると
+\[
+\sin\theta\le\frac{\norm r}\delta,\qquad\abs{\mu-\lambda}\le\frac{\norm r^2}\delta.\qquad\Shoumei
+\]
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+(H1)と(K1)より正規直交な固有基底$v_i$があり、$u=\sum c_iv_i$、(H2)より$\sum c_i^2=1$、$\norm r^2=\sum(\lambda_i-\mu)^2c_i^2$。(a) 右辺は$\min_i(\lambda_i-\mu)^2$以上。
+
+(b) $s^2=\sum_{\lambda_i\ne\lambda}c_i^2$は$\sin^2\theta$である。(H3)より$\norm r^2\ge\delta^2s^2$。次に、$\mu$はレイリー商なので$\sum(\lambda_i-\mu)c_i^2=0$、つまり$\mu-\lambda=\sum_{\lambda_i\ne\lambda}(\lambda_i-\lambda)c_i^2$。また$\sum(\lambda_i-\mu)(\lambda_i-\lambda)c_i^2=\norm r^2+(\mu-\lambda)\sum(\lambda_i-\mu)c_i^2=\norm r^2$。$\lambda$が$\mu$に最も近いので、$\lambda_i$は$\mu$と$\lambda$の間（端を除く）にない。よって$\lambda_i-\mu$と$\lambda_i-\lambda$は同じ符号で、(H3)より$(\lambda_i-\mu)(\lambda_i-\lambda)\ge\delta\abs{\lambda_i-\lambda}$。これより$\abs{\mu-\lambda}\le\sum\abs{\lambda_i-\lambda}c_i^2\le\norm r^2/\delta$。
+\end{proof}
+
+固有値の誤差は残差の\textbf{2乗}で小さくなる。固有値の広がりが$1$程度なら、ベクトルが$1\%$ずれていても、レイリー商は$10^{-4}$程度まで合う。
+
+\begin{rei}\label{ex:08-res}
+$A=\bigl(\begin{smallmatrix}2&1\\1&2\end{smallmatrix}\bigr)$（固有値$3,1$）、$u=(4,3)^\top/5$では$\mu=2.96$、$r=(-0.168,0.224)^\top$、$\norm r=0.28$。$\delta=1.96$なので上界は$\abs{\mu-3}\le0.28^2/1.96=0.04$、$\sin\theta\le0.143$。実際は$\abs{\mu-3}=0.04$、$\sin\theta=1/(5\sqrt2)\approx0.141$で、ほぼいっぱいである。
+\end{rei}
+
+\begin{hanrei}[(H1)の対称性を外す]\label{cex:08-res}
+$A=\bigl(\begin{smallmatrix}0&1\\\epsilon&0\end{smallmatrix}\bigr)$（$0<\epsilon<1$、固有値$\pm\sqrt\epsilon$）、$u=(1,0)^\top$では$\mu=0$、$\norm r=\epsilon$。最も近い固有値までの距離は$\sqrt\epsilon$で、残差より大きい。$\epsilon=10^{-4}$なら残差$10^{-4}$に対し誤差$10^{-2}$である。
+\end{hanrei}
+
+(a)の仮定を弱めると、固有ベクトルの行列の条件数が係数に現れる。
+
+\begin{teiri}[バウアー・ファイクの定理\cite{bauerfike1960}]\label{thm:08-bf}
+(H1) $A=X\Lambda X^{-1}$（$\Lambda$は対角、複素でよい）、(H2) $E$は任意の行列。$A+E$のどの固有値$\mu$にも、$A$の固有値$\lambda$で$\abs{\mu-\lambda}\le\norm X\,\norm{X^{-1}}\,\norm E$となるものがある（ノルムは作用素ノルム）。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$\mu$が$A$の固有値なら自明に成り立つ。そうでなければ、$(A+E)x=\mu x$、$x\ne0$から$x=-(A-\mu I)^{-1}Ex$。よって$1\le\norm{(A-\mu I)^{-1}}\,\norm E$。(H1)より$(A-\mu I)^{-1}=X(\Lambda-\mu I)^{-1}X^{-1}$で、対角行列のノルムは$1/\min\abs{\lambda-\mu}$だから結論が出る。
+\end{proof}
+
+実対称なら$X$は直交行列にとれ、係数は$1$である。また$E=-ru^\top$（$\norm E=\norm r$）とおくと$(A+E)u=\mu u$なので、対角化できる行列では、固有値は$\mu$から$\norm X\norm{X^{-1}}\norm r$以内にある。\cref{cex:08-res}では、この係数が$1/\sqrt\epsilon$と大きい。
+
+\begin{hanrei}[(H1)の対角化可能性を外す]\label{cex:08-jordan}
+$n$次のジョルダン細胞（対角が$0$、その1つ上が$1$）は固有値が$0$だけで対角化できない。左下の隅に$\epsilon>0$を足すと固有方程式は$\lambda^n=\epsilon$で、固有値の絶対値は$\epsilon^{1/n}$になる。$n=10$、$\epsilon=10^{-10}$で$0.1$、乱れの$10^9$倍である。乱れに比例する上界は、どんな係数でも成り立たない。
+\end{hanrei}
+
+\section{べき乗法、逆反復、レイリー商反復}\label{sec:08-power}
+
+$A$を何度も掛けると、絶対値の最も大きい固有値の向きが残る。これが\emphx{べき乗法}$u_{k+1}=Au_k/\norm{Au_k}$である。掛け算だけでよいので、疎な行列なら1回の費用は$O(n)$で済む。
+
+\begin{teiri}[べき乗法の収束]\label{thm:08-power}
+(H1) $A$は実対称、(H2) $\abs{\lambda_1}>\abs{\lambda_i}$（$i\ge2$）で、$\rho=\max_{i\ge2}\abs{\lambda_i/\lambda_1}$、(H3) $c_1=v_1^\top u_0\ne0$。$u_k$と$v_1$の向きの角を$\theta_k$（$0\le\theta_k\le\pi/2$）、$\mu_k=u_k^\top Au_k$、$S=\max_i\abs{\lambda_i-\lambda_1}$とする。このとき
+\[
+\tan\theta_k\le\rho^k\tan\theta_0,\qquad\abs{\mu_k-\lambda_1}\le S\sin^2\theta_k.\qquad\Shoumei
+\]
+\end{teiri}
+\begin{proof}
+(H1)より$A^ku_0=\sum\lambda_i^kc_iv_i$。(H2)(H3)より$v_1$の成分は$0$でなく
+\[
+\tan^2\theta_k=\frac{\sum_{i\ge2}\lambda_i^{2k}c_i^2}{\lambda_1^{2k}c_1^2}\le\rho^{2k}\frac{\sum_{i\ge2}c_i^2}{c_1^2}=\rho^{2k}\tan^2\theta_0.
+\]
+$u_k=\sum d_iv_i$とすると$\mu_k-\lambda_1=\sum_{i\ge2}(\lambda_i-\lambda_1)d_i^2$で、$\sum_{i\ge2}d_i^2=\sin^2\theta_k$。
+\end{proof}
+
+向きの誤差は1回で約$\rho$倍、固有値の誤差は約$\rho^2$倍になる。$\lambda_1<0$ではベクトルの符号が毎回入れ替わるが、向き（直線）は収束する。(H3)が成り立たないと、厳密な計算では$v_1$の成分が現れない。丸め誤差のある計算では小さな成分が入り、長く続けると育つことがある。
+
+\begin{hanrei}[(H2)を$\abs{\lambda_1}=\abs{\lambda_2}$にする]\label{cex:08-equal}
+$A=\mathrm{diag}(1,-1)$、$u_0=(1,1)^\top/\sqrt2$では$u_k=(1,(-1)^k)^\top/\sqrt2$。2つの向きを行き来して収束せず、レイリー商はいつも$0$で固有値でない。なお$\lambda_1=\lambda_2$（同じ値の重なり）なら、この困難はない（固有空間に収束する）。
+\end{hanrei}
+
+\textbf{逆反復。}下の準位や、ある値$\sigma$に近い固有値がほしいときは、$(A-\sigma I)^{-1}$にべき乗法を使う。解くのは$(A-\sigma I)y=u_k$、次のベクトルは$y/\norm y$である。
+
+\begin{kei}[ずらしを使う逆反復]\label{cor:08-inverse}
+(H1) $A$は実対称、$\sigma$は固有値でない。(H2) $\abs{\lambda_1-\sigma}<\abs{\lambda_i-\sigma}$（$i\ge2$）、(H3) $c_1\ne0$。このとき$\rho=\max_{i\ge2}\abs{\lambda_1-\sigma}/\abs{\lambda_i-\sigma}$として$\tan\theta_k\le\rho^k\tan\theta_0$。\ \Shoumei
+\end{kei}
+\begin{proof}
+$(A-\sigma I)^{-1}$は実対称で、固有ベクトルは同じ、固有値は$1/(\lambda_i-\sigma)$。(H2)より\cref{thm:08-power}が使える。
+\end{proof}
+
+$\sigma$を$\lambda_1$に近づけるほど速い。三重対角なら、分解は$O(n)$で1回、各反復の前進・後退代入も$O(n)$である。$A-\sigma I$がほとんど特異でも働く理由（\Houshin）：丸め誤差のある解法が後退安定なら、得られる$y$は、小さく乱した行列$A-\sigma I+F$の厳密な解である。この行列の$0$に最も近い固有値の逆数が大きいので、$y$は、その固有ベクトル（$A+F$の固有ベクトル）の向きに大きく伸びる。解の大きさは大きく狂っても、ほしいのは向きだけである。$A+F$の固有ベクトルが$v_1$に近いのは、$\norm F$が隙間$\delta$よりずっと小さいときである（\cref{thm:08-res}を$r=-Fv$に使う）。
+
+\textbf{レイリー商反復}は、$\sigma$を毎回$\mu_k$に取り直す。
+
+\begin{teiri}[レイリー商反復の局所3次収束]\label{thm:08-rqi}
+(H1) $A$は実対称、(H2) $\lambda_1$は単純で、ほかの固有値は$\abs{\lambda_i-\lambda_1}\ge\delta>0$、(H3) $u_0$の角が$S\sin^2\theta_0<\delta/2$。反復の途中で$\mu_k$が固有値にならない限り
+\[
+\tan\theta_{k+1}\le\frac{S\sin^2\theta_k}{\delta-S\sin^2\theta_k}\tan\theta_k.\qquad\Shoumei
+\]
+\end{teiri}
+\begin{proof}
+\cref{thm:08-power}の後半の式（$u=u_k$）より$\abs{\lambda_1-\mu_k}\le S\sin^2\theta_k$。(H2)より$i\ge2$で$\abs{\lambda_i-\mu_k}\ge\delta-S\sin^2\theta_k$。\cref{cor:08-inverse}を1回分（$\sigma=\mu_k$）使うと上の式になる。(H3)より係数は$1$より小さく、\cref{cor:08-inverse}の仮定も成り立つ。$\theta_k$は増えず、帰納法で毎回使える。
+\end{proof}
+
+右辺は$\theta$が小さいとき約$(S/\delta)\theta_k^3$で、正しい桁が1回で約3倍になる。代わりに行列が毎回変わり、分解し直す。密な行列では1回$O(n^3)$、三重対角なら$O(n)$である。
+
+\begin{hanrei}[(H3)を外す]\label{cex:08-rqi}
+$A=\mathrm{diag}(\lambda_1,\lambda_2)$（$\lambda_1\ne\lambda_2$）、$u_k=(\cos\theta,\sin\theta)^\top$とする。$\lambda_1-\mu_k=(\lambda_1-\lambda_2)\sin^2\theta$、$\lambda_2-\mu_k=-(\lambda_1-\lambda_2)\cos^2\theta$より、次のベクトルは$(\cos^3\theta,-\sin^3\theta)^\top$に比例し、$\tan\theta_{\text{次}}=-\tan^3\theta$。$\abs{\tan\theta}<1$なら$v_1$へ3次で収束するが、$\abs{\tan\theta}>1$なら$v_2$へ向かい、$\theta=45^\circ$なら$\pm45^\circ$を行き来して収束しない。
+\end{hanrei}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.72\linewidth]{第1版/figs/ch08_power.pdf}
+\caption{固有値$10,9$と$[-5,5]$の$48$個をもつ$50$次の対称行列。線は理論の比。}\label{fig:08-power}
+\end{figure}
+
+\section{QR法}\label{sec:08-qr}
+
+全部の固有値がほしい中くらいの密な行列には、\emphx{QR法}\cite{francis1961}を使う。$A_0=A$から、$A_{k-1}=Q_kR_k$（$Q_k$は直交、$R_k$は上三角）と分け、順を逆に$A_k=R_kQ_k$と掛ける。
+
+\begin{meidai}[QR法の恒等式]\label{prop:08-qr}
+(H1) $A$は正則な実正方行列で、分解は(K1)のQR分解とする。$\mathcal Q_k=Q_1\cdots Q_k$、$\mathcal R_k=R_k\cdots R_1$とおくと
+\[
+A_k=\mathcal Q_k^\top A\,\mathcal Q_k,\qquad A^k=\mathcal Q_k\mathcal R_k.\qquad\Shoumei
+\]
+\end{meidai}
+\begin{proof}
+(H1)より各$A_{k}$も正則で分解できる。$R_k=Q_k^\top A_{k-1}$だから$A_k=Q_k^\top A_{k-1}Q_k$で、帰納法で第1の式が出る。第1の式から$A\mathcal Q_{k-1}=\mathcal Q_{k-1}A_{k-1}$。$A^{k-1}=\mathcal Q_{k-1}\mathcal R_{k-1}$とすれば$A^k=A\mathcal Q_{k-1}\mathcal R_{k-1}=\mathcal Q_{k-1}Q_kR_k\mathcal R_{k-1}=\mathcal Q_k\mathcal R_k$。
+\end{proof}
+
+$A_k$は$A$と相似なので固有値は同じである。$\mathcal R_k$は上三角で対角が正なので、$\mathcal Q_k$の初めの$j$列は$A^ke_1,\dots,A^ke_j$を順に直交化したものになる。つまりQR法は、\textbf{全部の列を同時にべき乗法にかけて直交化する}計算である。固有値の絶対値がすべて違い、ある一般的な条件が成り立てば、$A_k$の対角より下は$0$に近づく（\Inyou\cite{parlett1998}）。$A=\bigl(\begin{smallmatrix}0&1\\1&0\end{smallmatrix}\bigr)$（固有値$\pm1$）では$Q_1=A$、$R_1=I$で$A_1=A$となり、何も進まない。実際の計算では、先に直交行列の相似変換で三重対角（対称でなければヘッセンベルグ、下の副対角より下が$0$の形）にし（$O(n^3)$を1回）、1歩を安くする。さらに$A_{k-1}-\sigma I$を分解して$A_k=R_kQ_k+\sigma I$とする\emphx{ずらし}で速める（\Houshin\cite{parlett1998}）。
+
+\section{ランチョス法}\label{sec:08-lanczos}
+
+$10^6$次の疎な行列は、三重対角に直すと密になって持てない。掛け算$x\mapsto Ax$だけを使うのが\emphx{ランチョス法}\cite{lanczos1950}である。べき乗法は最後のベクトルしか使わないが、途中の$b,Ab,\dots,A^{m-1}b$の張る空間（\emphx{クリロフ部分空間}$K_m$）全体を使えば、もっと良い近似が取れる。手順は、$q_1=b/\norm b$、$\beta_0q_0=0$として、$j=1,2,\dots$で
+\begin{equation}\label{eq:08-lanczos}
+\alpha_j=q_j^\top Aq_j,\quad w=Aq_j-\alpha_jq_j-\beta_{j-1}q_{j-1},\quad\beta_j=\norm w,\quad q_{j+1}=w/\beta_j.
+\end{equation}
+
+\begin{teiri}[3項の漸化式]\label{thm:08-lanczos}
+(H1) $A$は実対称、$b\ne0$。(H2) $\beta_j>0$（$j<m$）。このとき$q_1,\dots,q_m$は$K_m$の正規直交基底で、$Q_m=(q_1,\dots,q_m)$、対角$\alpha_j$・隣$\beta_j$の三重対角行列$T_m$について
+\[
+AQ_m=Q_mT_m+\beta_mq_{m+1}e_m^\top,\qquad Q_m^\top AQ_m=T_m
+\]
+（$\beta_m=0$なら右辺の第2項はない。$e_m$は第$m$単位ベクトル）。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$j$まで、$q_1,\dots,q_j$が$K_j$の正規直交基底で、$i<j$に$Aq_i=\beta_{i-1}q_{i-1}+\alpha_iq_i+\beta_iq_{i+1}$が成り立つと仮定する（$j=1$は明らか）。$w$の直交性を調べる。$q_j$：直交性と$\alpha_j$の定義で$q_j^\top w=0$。$q_{j-1}$：(H1)より$q_{j-1}^\top Aq_j=(Aq_{j-1})^\top q_j=\beta_{j-1}$で、打ち消し合う。$q_i$（$i\le j-2$）：$Aq_i$は番号$j$未満のベクトルの結合なので$(Aq_i)^\top q_j=0$、ほかの2項も$0$。(H2)より$q_{j+1}$が定まり、$Aq_j\in AK_j\subset K_{j+1}$だから$q_{j+1}\in K_{j+1}$。$K_{j+1}$の次元は$j+1$以下なので、正規直交な$j+1$本は基底である。漸化式を列ごとに並べれば行列の式になり、$q_{m+1}\perp Q_m$（$\beta_m>0$のとき）から第2の式が出る。
+\end{proof}
+
+$\beta_m=0$なら$K_m$は$A$で閉じ、$T_m$の固有値は$A$の固有値そのものである。$T_m$の固有値$\nu$を\emphx{リッツ値}、固有ベクトル$s$に対する$y=Q_ms$を\emphx{リッツベクトル}という。
+
+\begin{teiri}[リッツ値の単調性と残差]\label{thm:08-ritz}
+\cref{thm:08-lanczos}の仮定で、$A$の最大・最小の固有値を$\lambda_{\max},\lambda_{\min}$とする。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item 最大のリッツ値は$\max\{x^\top Ax:x\in K_m,\norm x=1\}$で、$m$を増やすと減らず、$\lambda_{\max}$を超えない。最小のリッツ値は増えず、$\lambda_{\min}$を下回らない。
+\item 長さ$1$の$s$に対し$\norm{Ay-\nu y}=\beta_m\abs{s_m}$（$s_m$は$s$の第$m$成分）。よって$\nu$から$\beta_m\abs{s_m}$以内に$A$の固有値がある。\ \Shoumei
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+(a) $x=Q_mz$（$\norm z=1$）では$x^\top Ax=z^\top T_mz$だから、最大は$T_m$の最大固有値。$K_m\subset K_{m+1}$なので範囲は広がるだけで、全空間の最大$\lambda_{\max}$以下。最小も同じ。(b) $Ay-\nu y=(AQ_m-Q_mT_m)s=\beta_ms_mq_{m+1}$。残りは\cref{thm:08-res}(a)。
+\end{proof}
+
+(a)は\textbf{内側から単調に近づく}と言っているだけで、本物の端に届くとは言っていない。$A=\mathrm{diag}(3,2,1)$、$b=(0,1,1)^\top$では$K_m$が$e_2,e_3$の中にあり、最大のリッツ値は$2$を超えない（$b$に$v_1$の成分がない）。(b)の残差は$n$次のベクトルを作らずに計算できる。
+
+\textbf{丸め誤差。}\cref{eq:08-lanczos}は直前の2本との直交化しかしない。理論上はそれで全部と直交するが、倍精度では、あるリッツ値が収束すると直交性が崩れ、同じ固有値の写しが何度も現れる（\emphx{おばけの固有値}）。\cref{fig:08-lanczos}の右がその例である。対策は、過去の全ベクトルと直交化し直すこと（記憶と手間が$m$に比例して増える）で、この現象の解析は\cite{parlett1998,saad2011}にある。対称でない行列では、全部の過去のベクトルと直交化する\emphx{アーノルディ法}を使い、$T_m$の代わりにヘッセンベルグ行列ができる。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.9\linewidth]{第1版/figs/ch08_lanczos.pdf}
+\caption{$200$次の対角行列（上の端がまばら）の大きいリッツ値。破線は大きいほうの5つの固有値。右では、一度収束した値の近くに点が重なる。}\label{fig:08-lanczos}
+\end{figure}
+
+\section{離散化の誤差}\label{sec:08-disc}
+
+ここまでは行列の固有値の話である。行列の固有値と本物の準位の差は別に調べる。模型は$-u''=\lambda u$、$u(0)=u(1)=0$（本物は$\lambda_k=k^2\pi^2$、$\sin k\pi x$）である。
+
+\begin{meidai}[3点差分の固有値]\label{prop:08-fd}
+(H1) $h=1/N$で3点差分を使う。固有値は$\lambda_{k,h}=\frac4{h^2}\sin^2\frac{k\pi h}2$（$k=1,\dots,N-1$）で、$\lambda_{k,h}<\lambda_k$、また$kh\to0$で
+\[
+\lambda_{k,h}-\lambda_k=-\frac{k^4\pi^4h^2}{12}+O(k^6h^4).\qquad\Shoumei
+\]
+\end{meidai}
+\begin{proof}
+$u_j=\sin k\pi jh$は端で$0$で、加法定理より$-(u_{j+1}-2u_j+u_{j-1})/h^2=\frac{2-2\cos k\pi h}{h^2}u_j$。$N-1$個の値が相異なるのでこれで全部。$t=k\pi h/2>0$で$\sin t<t$、$4\sin^2t=4t^2-\tfrac43t^4+O(t^6)$を使う。
+\end{proof}
+
+比は$\lambda_{k,h}/\lambda_k=(\sin t/t)^2$で、$k$が$N$の一定の割合なら、$h$を細かくしても$1$に近づかない。$k=N/2$でいつも$8/\pi^2\approx0.81$（$19\%$低い）である。\textbf{高い番号の固有値は信用できない。}
+
+\begin{teiri}[ガレルキン法の固有値は下がらない]\label{thm:08-galerkin}
+(H1) ヒルベルト空間（ここでは$L^2$）の稠密な部分空間$\mathcal V$の上の対称な双線形形式$a$に、正規直交基底$\varphi_k$と$\lambda_1\le\lambda_2\le\cdots\to\infty$があって、$v\in\mathcal V$で$a(v,v)=\sum_k\lambda_k(v,\varphi_k)^2$。(H2) $V_h\subset\mathcal V$は$M$次元。$a(u,v)=\Lambda(u,v)$（すべての$v\in V_h$）の固有値を$\Lambda_1\le\cdots\le\Lambda_M$とすると、$\lambda_k\le\Lambda_k$（$k\le M$）。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$V_h$の正規直交基底で書くと対称行列の固有値問題になり、(K1)のクーラント・フィッシャーの定理より$\Lambda_k=\min_{S\subset V_h,\dim S=k}\max_{x\in S,\norm x=1}a(x,x)$。どの$k$次元の$S$にも、$\varphi_1,\dots,\varphi_{k-1}$と直交する$x\ne0$がある（条件が$k-1$個の1次式）。長さ$1$にすると、(H1)より$a(x,x)=\sum_{j\ge k}\lambda_j(x,\varphi_j)^2\ge\lambda_k$（$\sum_{j\ge k}(x,\varphi_j)^2=1$）。よって各$S$の最大は$\lambda_k$以上。
+\end{proof}
+
+模型では$a(u,v)=\int_0^1u'v'$、$\mathcal V$は端で$0$の連続な区分$C^1$の関数である。$v'$の余弦係数は部分積分で$v$の正弦係数の$k\pi$倍になり、$v'$の平均は$0$なので、(K3)より(H1)が$\lambda_k=k^2\pi^2$で成り立つ。区分1次の要素（\cref{sec:07-fem}）では$\Lambda_k=\frac{6(1-\cos k\pi h)}{h^2(2+\cos k\pi h)}=k^2\pi^2+\frac{k^4\pi^4h^2}{12}+O(k^6h^4)$となる（行列は三重対角で$\sin k\pi jh$が固有ベクトル）。$N=2$の$\Lambda_1=12\ge\pi^2$は\cref{cex:07-lambda}の値である。したがって\textbf{模型問題では、差分は下から、有限要素は上から近づく}：$\lambda_{k,h}\le\lambda_k\le\Lambda_k$。平均すると$h^2$の項が打ち消し合う。
+
+(H2)の$V_h\subset\mathcal V$を外すと下がりうる。差分の行列はこの形のガレルキン行列ではなく、\cref{prop:08-fd}のとおり下になる。また、証明の後半は$\mathcal V$のどの$k$次元部分空間$S$にも使える。調和振動子で(H1)が成り立つことを認めれば（ここでは確かめない）、$S$を箱$[-L,L]$の下の$k$個の固有関数（外は$0$）の張る空間にとって、\textbf{箱の固有値は全直線の固有値以上}と分かる（\cref{fig:08-first}の右の誤差は正）。
+
+\textbf{差分が下からとは限らない。}一般の$V$では向きは決まらない。深さ$5$、$\abs x<1$の井戸（外は$0$）の一番下の準位は$-4.29639\cdots$（PH8 定理5.5の式を数値で解いた値）だが、箱$L=10$、$h=0.04$の差分では、格子点が$x=\pm1$にちょうど乗り、井戸の内側と数える点の幅が$1.96$に縮んで、誤差は$+0.021$（上側）になる。$L=10.02$（点が$\pm1$を挟む）なら$-7\times10^{-4}$である。段差のある$V$では、格子の置き方で向きも大きさも変わる。
+
+\section{射撃法とヌメロフ法}\label{sec:08-numerov}
+
+1次元では、行列を作らない方法もある。$u''=f(x)u$（$f=2(V-E)$、\cref{eq:08-dimless}）を左端$u(-L)=0$から初期の傾きを与えて解き、右端$u(L;E)=0$となる$E$を2分法などで探すのが\emphx{射撃法}である。固有値では零点（節）の数が番号$n$と一致する(K2)ので、見つけた$E$の節を数えれば、飛ばした準位がないか分かる。$E$を上げると$f$が下がり、比較定理より節は増える向きに動く。
+
+解き方には\emphx{ヌメロフ法}がよく使われる。$\delta^2u_j=u_{j+1}-2u_j+u_{j-1}$、$g=u''$とする。
+
+\begin{teiri}[ヌメロフの公式と局所誤差]\label{thm:08-numerov}
+(H1) $u\in C^8$、$u''=g=fu$。このとき
+\[
+\delta^2u_j-\frac{h^2}{12}\bigl(g_{j+1}+10g_j+g_{j-1}\bigr)=-\frac{h^6}{240}u^{(6)}(x_j)+O(h^8).\qquad\Shoumei
+\]
+\end{teiri}
+\begin{proof}
+テイラー展開で$\delta^2u=h^2u''+\frac{h^4}{12}u^{(4)}+\frac{h^6}{360}u^{(6)}+O(h^8)$。同じ式を$g=u''\in C^6$に使うと$\delta^2g=h^2u^{(4)}+\frac{h^4}{12}u^{(6)}+O(h^6)$。$g_{j+1}+10g_j+g_{j-1}=12g_j+\delta^2g_j$だから、引く量は$h^2u''+\frac{h^4}{12}u^{(4)}+\frac{h^6}{144}u^{(6)}+O(h^8)$。差の係数は$\frac1{360}-\frac1{144}=-\frac1{240}$。
+\end{proof}
+
+右辺を捨て、$g=fu$を入れたものがヌメロフ法である：
+\begin{equation}\label{eq:08-numerov}
+\Bigl(1-\tfrac{h^2}{12}f_{j+1}\Bigr)u_{j+1}-2\Bigl(1+\tfrac{5h^2}{12}f_j\Bigr)u_j+\Bigl(1-\tfrac{h^2}{12}f_{j-1}\Bigr)u_{j-1}=0.
+\end{equation}
+固有値問題は行列でも書ける。$D_2=\delta^2/h^2$、$B=\mathrm{tridiag}(1,10,1)/12$とすると$(-\tfrac12D_2+BV)\psi=EB\psi$、つまり$H_h=-\tfrac12B^{-1}D_2+V$の固有値で、$B$と$D_2$は交換するので$H_h$は対称である。箱の中の本物の固有関数（$V$が滑らかで$\psi\in C^8$、端で$\psi=0$なので$\psi''=0$）を点の値にして代入すると、\cref{thm:08-numerov}より残差$(H_h-E)\psi$は各点で$O(h^4)$になる（$\norm{B^{-1}}\le3/2$）。\cref{thm:08-res}(a)より、$E$から$O(h^4)$以内に$H_h$の固有値がある（\Shoumei）。それが下から同じ番号の値であることは、ここでは数値で確かめる（\cref{fig:08-order}）。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\linewidth]{第1版/figs/ch08_order.pdf}
+\caption{差分法は$h^2$、ヌメロフ法は$h^4$。2重井戸（\cref{sec:08-double}）の基準は細かい格子のヌメロフ法で、その誤差の見積もりは$10^{-11}$程度。}\label{fig:08-order}
+\end{figure}
+
+\textbf{両側から解く。}$V>E$の領域では$u''=fu$（$f>0$）に、増える解と減る解がある。ほしい固有関数は遠方で減るが、左から右の遠方まで進めると、丸めや$E$の小さな誤差で混じった増える解が全体を覆う。左右の端からそれぞれ解き、$V<E$の領域の1点で$u'/u$が一致する$E$を探すと、どちらも増える向きに進むだけなので安定である。
+
+\section{2つの応用}\label{sec:08-app}
+
+\subsection{2重井戸の低い2準位}\label{sec:08-double}
+
+2つのくぼみのある$V=(x^2-a^2)^2/8$（\cref{fig:08-double}）では、下の2準位が非常に近い。古典の粒なら低いエネルギーでは一方のくぼみに留まるが、量子の粒の波動関数は壁の中に染み出して両方に広がる（\emphx{トンネル効果}）。$V$が偶関数なので固有関数は偶か奇で、下の2つは左右の和と差に当たる。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[>=Stealth,every node/.style={font=\small}]
+\draw[->] (-3.5,0)--(3.7,0) node[right]{$x$};
+\draw[thick,bkblue] plot[domain=-3.05:3.05,samples=80] (\x,{(\x*\x-4)*(\x*\x-4)/8});
+\draw[bkred,thick] (-2.6,0.90)--(-1.4,0.90) (1.4,0.90)--(2.6,0.90);
+\draw[bkred,thick,dashed] (-2.6,1.04)--(-1.4,1.04) (1.4,1.04)--(2.6,1.04);
+\node[above] at (0,2.05) {壁の高さ$V(0)=a^4/8$};
+\node[below] at (-2,-0.05) {$-a$}; \node[below] at (2,-0.05) {$a$};
+\node[right] at (2.65,0.98) {2準位（間隔は誇張）};
+\end{tikzpicture}
+\caption{2重井戸（$a=2$）。}\label{fig:08-double}
+\end{figure}
+
+\textbf{離散化}は3点差分かヌメロフ法（箱$L=a+5$）、\textbf{解法}は三重対角の固有値の関数か逆反復、\textbf{検証}は残差、格子を半分にした値、偶奇の確認である。間隔$\Delta=E_2-E_1$は、$a=2,\,2.5,\,3$で約$4.8\times10^{-2}$、$6.0\times10^{-4}$、$5.1\times10^{-7}$と、壁が高く厚くなると急に小さくなる（\Suuchi）。\cref{thm:08-res}の$\delta$は$\Delta$の程度なので、残差が$\Delta$と同じ大きさなら、得た固有ベクトルは2つの任意の混合でありうる。固有値は正しくても、「左だけにある波」のような誤った形が出る。偶の関数と奇の関数に分けて別々に解けば、隙間が大きくなり、この問題は避けられる。
+
+\subsection{緩和の速さ}\label{sec:08-fp}
+
+水の中の小さい粒を、力$-U'(x)$で引き、水の分子の不規則な衝突にもさらす。粒の位置の確率密度$p$は、モデルとして
+\[
+\partial_tp=\mathcal L^*p=\partial_x\bigl(U'p+D\,\partial_xp\bigr)
+\]
+に従う（フォッカープランク方程式。$D$は衝突の強さ）。十分待つと$p_{\mathrm{ss}}\propto e^{-U/D}$（PH5のボルツマン分布）に落ち着く。そこへ近づく速さは$-\mathcal L^*$の固有値$0=\lambda_0<\lambda_1<\cdots$で、一番遅い$\lambda_1$が緩和の速さである。$p=e^{-U/(2D)}g$と置くと$-\partial_tg=\bigl(-D\partial_x^2+\frac{U'^2}{4D}-\frac{U''}2\bigr)g$という対称な形になる（PR6 定理8.9）。
+
+\textbf{離散化}は、格子点の間を移る率$k_{j\to j\pm1}=(D/h^2)e^{-(U_{j\pm1}-U_j)/(2D)}$の連鎖にする。この率は$e^{-U_j/D}k_{j\to j+1}=e^{-U_{j+1}/D}k_{j+1\to j}$（詳細釣り合い）をみたすので、$\pi_j\propto e^{-U_j/D}$の平方根で相似変換すると、対角が出ていく率の和、隣が$-D/h^2$の対称三重対角行列になる。\textbf{解法}は対称行列用、\textbf{検証}は$\lambda_0=0$（丸めの範囲）と、既知の場合との比較である。$U=x^2/2$、$D=1$（オルンシュタイン・ウーレンベック（OU）過程、$\lambda_k=k$）では、$N=200,400$（$[-6,6]$）で$\lambda_1=0.99955$、$0.99989$となる（\Suuchi）。
+
+\section{だまされやすい場合}\label{sec:08-traps}
+
+\textbf{固有値が全部負でも、途中で大きくなる。}$A=\bigl(\begin{smallmatrix}-1&100\\0&-2\end{smallmatrix}\bigr)$の固有値は$-1,-2$だが、
+\[
+e^{tA}=\begin{pmatrix}e^{-t}&100(e^{-t}-e^{-2t})\\0&e^{-2t}\end{pmatrix}
+\]
+の右上は$t=\log2$で$25$になる。固有値は$t\to\infty$を支配するが、有限の時間の大きさは支配しない（対称行列なら$\norm{e^{tA}}=e^{t\lambda_{\max}}$）。\cref{cex:05-nonnormal}と同じ現象である。非正規な行列（$A^\top A\ne AA^\top$）では、$\norm E<\epsilon$のある$E$で$z$が$A+E$の固有値になる$z$の集合（\emphx{擬スペクトル}）を調べる\cite{trefethen2005}。
+
+\textbf{箱が作る見かけの値。}直線上の自由な粒（$V=0$）には固有値がなく、どの$E\ge0$も連続的に現れる（M5 例6.16）。ところが箱$[-L,L]$に閉じ込めると$k^2\pi^2/(8L^2)$（$k\ge1$）というとびとびの値が出る。これは箱の値で、$L$を2倍にすると$1/4$になる。見分け方は$L$を変えることである（\cref{fig:08-box}）。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[>=Stealth,every node/.style={font=\small}]
+\draw[very thick] (-4,-1)--(-4,1.3) (4,-1)--(4,1.3); \draw[->] (-4.3,0)--(4.5,0) node[right]{$x$};
+\draw[thick,bkgray] (-4,0.02)--(-0.7,0.02)--(-0.7,-0.9)--(0.7,-0.9)--(0.7,0.02)--(4,0.02);
+\draw[thick,bkblue] plot[domain=-4:4,samples=80] (\x,{-0.55+0.75*exp(-\x*\x/0.6)});
+\draw[thick,bkorange,dashed] plot[domain=-4:4,samples=120] (\x,{0.75+0.35*sin((\x+4)*135)});
+\node[below] at (0,-1.0) {束縛状態（実線。井戸の近くだけ）};
+\node[above] at (0,1.3) {箱の状態（破線。壁まで広がる）};
+\end{tikzpicture}
+\caption{壁に依存しない状態と、壁が形を決める状態（模式図）。}\label{fig:08-wall}
+\end{figure}
+
+数値実験（\cref{fig:08-box}）では、深さ$5$の井戸の下の2つ（$-4.2971$、$-2.3150$）は$L$を変えても動かず、正の値は動いた。ただし3番目の値は、$L=10.02$で$+0.0052$、$20.02$で$-0.0015$、$100.02$で$-0.0024$だった。この井戸には浅い束縛状態がもう1つある（$\xi_0=\sqrt{10}>\pi$で、PH8 定理5.5の個数は3）。本物の値は、井戸の内と外の解をつなぐ条件を解くと約$-0.0020$で、$-0.0024$との差は格子の誤差である。波の裾が長さ約$16$で減るので、小さい箱は正の値に押し上げる。「正だから箱の値」「小さい箱で動いたから偽」とは言えず、\textbf{$L$を十分大きくして行き先を見る}。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.72\linewidth]{第1版/figs/ch08_box.pdf}
+\caption{深さ$5$の井戸の下の8つの値と箱の半幅$L$。負の3番目は浅い束縛状態。}\label{fig:08-box}
+\end{figure}
+
+\textbf{対称行列用の解法に、対称でない行列を渡す。}3つの部屋を回る連鎖で、時計回りの率$2$、反時計回り$1$とする（\cref{fig:08-cycle}）。生成行列$G$の固有値は、巡回行列の公式から$0$と$-\frac92\pm\frac{\sqrt3}2i$である。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[>=Stealth,every node/.style={font=\small}]
+\foreach \a/\n in {90/1,330/2,210/3}{\node[draw,circle,thick] (s\n) at (\a:1.2) {\n};}
+\foreach \i/\j in {1/2,2/3,3/1}{\draw[->,thick,bkred] (s\i) to[bend left=25] (s\j); \draw[->,bkgray] (s\j) to[bend left=12] (s\i);}
+\node[right] at (1.6,0.7) {赤：率$2$（時計回り）}; \node[right] at (1.6,0.2) {灰：率$1$（反時計回り）};
+\end{tikzpicture}
+\caption{流れの残る連鎖。定常分布は一様だが、正味の流れがある。}\label{fig:08-cycle}
+\end{figure}
+
+固有値が複素なので、$G$はどんな相似変換でも実対称行列にならない（対称行列の固有値は実数）。ところが対称行列用の\texttt{eigh}は片側の三角だけを読み、警告なしに実数$-5,-3.73,-0.27$を返す（本当の固有値はどれでもない）。勾配でない力をもつ拡散も、一般には対称化できない（PR6 反例8.5）。\textbf{解法に渡す前に、行列の対称性を数値で確かめる。}固有値が実数でも対称化できるとは限らないので、詳細釣り合いを直接調べる。
+
+\section{数値実験}\label{sec:08-sim}
+
+\texttt{verify/sim\_ch08.py}（乱数の種は3本）は、合格の基準と失敗の条件を実行の前に冒頭へ書いた。36項目中34項目が合格し、\textbf{2項目が不合格}だった（基準は変えていない）。実行の途中で直したのは、重なる固有値で収束しなかったSciPyの三重対角の関数を密行列の関数に替えた点と、不合格の場合にプログラムが止まらないようにした点、図の目盛りと凡例である。
+
+\textbf{(i) 次数と箱。}差分の次数は$2.00$〜$2.01$、ヌメロフ法は$4.00$〜$4.01$。調和振動子の差分の値はすべて下側で、箱の誤差は非負で、$L=6$で$10^{-10}$以下。
+\textbf{(ii) 反復。}べき乗法の角の比は$0.9000$、レイリー商の誤差の比は$0.8100$、逆反復（$\sigma=9.8$）は$0.2500$。レイリー商反復は、角の正弦$0.15$から3回で$10^{-15}$になった。
+\textbf{(iii) ランチョス法。}直交化し直すと直交性の崩れは$10^{-15}$未満で写しはない。し直さないと崩れは約$0.96$以上になり、最大固有値の写しが$100$回で7個現れた。最大のリッツ値はどちらでも単調だった（$T_m$は$T_{m+1}$の小行列なので、丸めがあっても変わらない）。下の端は固有値が詰まっていて収束が遅く、$100$回の時点の誤差は、直交化し直すと約$3\times10^{-11}$、し直さないと約$10^{-5}$だった（実行後に加えた記録で、合否に入れない）。
+\textbf{(iv) 負の対照。}対称行列用の解法の値のずれは$1.16$で合格。井戸は「負の値が$L=10.02$と$20.02$で一致する」「最小の正の値が$2$倍以上動く」の2項目が不合格だった。理由は上の浅い束縛状態で、小さい箱では正になり、個数と対応がずれた。基準を立てた側が、この状態を見落としていた。実行後に加えた確認（合否に入れない）で、$L=100.02$と$200.02$の値は$-0.0024349$で一致した。
+
+\begin{linkbox}[数学の目と物理の目で見た整理]
+\textbf{数学で短く済むところ。}残差の評価はスペクトル定理、上からの近似はクーラント・フィッシャーである。\textbf{物理として新しいところ。}準位、トンネル効果、緩和の速さ。\textbf{次元・単位。}\cref{eq:08-dimless}の$E$は$\hbar^2/(m\ell^2)$を単位とする数、$\lambda_1$は時間の逆数。\textbf{実験的背景。}線スペクトル。\textbf{極限・近似。}$h\to0$（固定の番号）と$L\to\infty$は別に確かめる。番号と格子を一緒に増やすと収束しない。
+\end{linkbox}
+
+\begin{linkbox}
+\textbf{この冊}：離散化は\cref{ch:05,ch:07}。乱数で固有値の代わりに平均を求める方法は第9章（予定）。\textbf{ほかの冊}：井戸と調和振動子はPH8 第5・6章、緩和の解析はPR6 第8章、微小振動（基準振動）はPH4 第6章。
+\end{linkbox}
+
+\begin{summarybox}
+最初の問いの答え：下の数個は、行列を分解できれば逆反復、掛け算だけならランチョス法で求める。計算値の誤差は残差と隙間で抑える。本物との差は格子と箱を変えて測る。本物でない値は、箱を広げたときの動きと、対称性の前提の確認で見分ける。
+\begin{itemize}
+\item 実対称なら、$\mu$から$\norm r$以内に固有値があり、隙間$\delta$があれば固有値の誤差は$\norm r^2/\delta$以下。対称でないと成り立たないことがある。
+\item べき乗法の比は$\abs{\lambda_2/\lambda_1}$、逆反復は$\abs{\lambda_1-\sigma}/\abs{\lambda_2-\sigma}$、レイリー商反復は局所3次。
+\item リッツ値の端は単調に近づく。丸めで直交性が崩れると写しが出る。
+\item 模型問題では差分は下、有限要素は上。ヌメロフ法は$h^4$。
+\end{itemize}
+\textbf{訳語}：残差（residual）、逆反復（inverse iteration）、レイリー商反復（Rayleigh quotient iteration）、クリロフ部分空間（Krylov subspace）、リッツ値（Ritz value）、射撃法（shooting method）、擬スペクトル（pseudospectrum）。
+\end{summarybox}
+
+\noindent\textbf{次の章へ}\quad 次の第9章（モンテカルロ法とイジング模型、予定）では、状態の数が多すぎて行列を持てない系の平均を、乱数で見積もる。その収束の速さも、連鎖の2番目の固有値が決める。
+
+\section{演習}\label{sec:08-ex}
+
+\begin{enshu}\label{enshu:08-A1}\Nan{A}（10分。道具：\cref{thm:08-res}、ゲルシュゴリンの定理）\quad
+$A=\left(\begin{smallmatrix}5&0.1&0.2\\0.1&2&0\\0.2&0&1\end{smallmatrix}\right)$、$u=(1,0,0)^\top$とする。$\mu$と$r$を求め、$5$の近くの固有値がただ1つであることを示し、$\abs{\mu-\lambda}$と$\sin\theta$の上界を出せ。
+\end{enshu}
+\begin{enshu}\label{enshu:08-A2}\Nan{A}（10分。道具：べき乗法）\quad
+$A=\bigl(\begin{smallmatrix}2&1\\1&2\end{smallmatrix}\bigr)$、$u_0=(1,0)^\top$にべき乗法を3回行い（長さは調整しなくてよい）、$k=0,\dots,3$のレイリー商と誤差を求めよ。誤差の比はいくつに近いか。
+\end{enshu}
+\begin{enshu}\label{enshu:08-A3}\Nan{A}（10分。道具：\cref{prop:08-fd}）\quad
+$-u''=\lambda u$（$u(0)=u(1)=0$）の3点差分の固有値を$h=1/4$で3つとも根号で表し、$k^2\pi^2$に対する相対誤差を求めよ（$\pi^2=9.8696$、$\sqrt2=1.4142$）。
+\end{enshu}
+\begin{enshu}\label{enshu:08-B1}\Nan{B}（20分。道具：\cref{thm:08-power,cor:08-inverse}）\quad
+実対称行列の固有値が$1,\,1.5,\,4,\,10$で、初期ベクトルの4つの固有成分の大きさが等しい。(1) $\sigma=0$、(2) $\sigma=0.9$の逆反復で$1$の固有ベクトルを求めるとき、および(3) べき乗法で$10$の固有ベクトルを求めるとき、本章の上界$\rho^k\tan\theta_0$が$10^{-6}$以下になる最小の$k$を求めよ。
+\end{enshu}
+\begin{enshu}\label{enshu:08-B2}\Nan{B}（15分。道具：固有方程式、ワイルの不等式）\quad
+対角がすべて$2$、その1つ上が$1$の$4$次の行列の$(4,1)$成分に$10^{-8}$を足す。固有値を求め、実対称行列に大きさ$10^{-8}$の乱れを加えた場合の固有値の変化の上界と比べよ。
+\end{enshu}
+\begin{enshu}\label{enshu:08-B3}\Nan{B}（20分。道具：\cref{prop:08-qr}）\quad
+$A=\bigl(\begin{smallmatrix}3&2\\4&5\end{smallmatrix}\bigr)$にずらしのないQR法を1歩行い、$A_1$を求めよ。$A_1$が$A$と相似であることを一般の形で示し、この$A_1$の固有値の和と積で確かめよ。
+\end{enshu}
+\begin{enshu}\label{enshu:08-B4}\Nan{B}（20分。道具：箱の固有関数、$L$を変える比較）\quad
+$H=-\tfrac12\dd^2/\dd x^2+V$、$V=0$（$\abs x\ge1$）を箱$[-L,L]$で解くと、下の値が$L=10$で$-1.20,\,0.012,\,0.049$、$L=20$で$-1.20,\,0.0031,\,0.012$だった（説明用の値）。$-1.20$の固有関数は$\abs x>8$でほぼ$0$である。(1) $V\equiv0$の箱の固有値を求めよ。(2) どの値が何に当たるかを判断し、$L=20$の$0.012$と$L=10$の$0.012$が同じ状態とは限らない理由を述べよ。(3) 正の値が$V=0$の式に従うと仮定して、$L=40$の下の2つの正の値を予想せよ。
+\end{enshu}
+\begin{enshu}\label{enshu:08-C1}\Nan{C}（40分。道具：クーラント・フィッシャーの定理、\cref{thm:08-lanczos}）\quad
+\cref{thm:08-lanczos}の仮定で、$T_m$の固有値を大きい順に$\nu_1^{(m)}\ge\nu_2^{(m)}\ge\cdots$、$A$の固有値を大きい順に$\lambda_1\ge\lambda_2\ge\cdots$とする。(1) $k\le m$で$\nu_k^{(m)}\le\nu_k^{(m+1)}\le\lambda_k$を示せ。(2) $A=\mathrm{diag}(3,2,1)$、$b=(1,1,1)^\top$で$T_2$とそのリッツ値を求め、(1)を確かめよ。
+\end{enshu}
+\begin{enshu}\label{enshu:08-C2}\Nan{C}（45分。道具：\cref{thm:08-galerkin}、パーセバルの等式）\quad
+$-u''=\lambda u$（$u(0)=u(1)=0$）を、$\varphi_1=x(1-x)$と$\varphi_2=x(1-x)(1-2x)$の張る空間でガレルキン法により解く。(1) 2つの固有値を求めよ。(2) 一般に、端で$0$の$C^1$級の$v$に対し$\int_0^1v'^2=\sum_kk^2\pi^2c_k^2$（$c_k$は$\sqrt2\sin k\pi x$の係数）を示せ。(3) (1)の値がそれぞれ$\pi^2$、$4\pi^2$以上であることを、(2)とクーラント・フィッシャーの定理から示せ。
+\end{enshu}
+\begin{enshu}\label{enshu:08-D1}\Nan{D}（1日。計算機を使う。道具：非対称行列の固有値の計算、フーリエ展開）\quad
+円周$[0,2\pi)$の上の拡散$\dd X_t=(F-U'(X_t))\,\dd t+\sqrt{2D}\,\dd W_t$（$U=\cos x$、$F\ne0$は定数）で、定常分布への緩和の速さ（生成作用素の$0$でない固有値の実部の最小の大きさ）を$F$の関数として調べよ。解法の選び方と、結果を検証する方法を述べよ。
+\end{enshu}

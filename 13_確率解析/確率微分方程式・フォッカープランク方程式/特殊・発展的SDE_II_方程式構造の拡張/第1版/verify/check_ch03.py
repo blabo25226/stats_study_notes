@@ -319,3 +319,20 @@ for rr in (0.05, 3.0, 40.0):
     close(k, rr * math.exp(-math.sqrt(rr - k)), 1e-7)
     assert k <= rr
 print("check_ch03 (kappa): passed")
+
+# ---- B1 の境界 c x_r = 1：すべての r で x_r/c より長い ----
+for c in (0.5, 1.0, 3.0):
+    xr_ = 1 / c
+    for rr in np.logspace(-3, 2, 60):
+        assert (math.exp(xr_ * (math.sqrt(c * c + 2 * rr) - c)) - 1) / rr > xr_ / c
+
+# ---- B5：到達しない確率がある tau_0 で、更新の式 T = E min + (1-phi) T を反復して解く ----
+for rr in (0.3, 2.0):
+    phi = 0.6 * math.exp(-rr)          # tau_0 = 1（確率0.6）か無限大（確率0.4）
+    emin = 0.6 * (1 - math.exp(-rr)) / rr + 0.4 / rr
+    T = 0.0
+    for _ in range(5000):
+        T = emin + (1 - phi) * T
+    close(T, (1 - phi) / (rr * phi), 1e-9)
+    assert T <= 1 / (rr * phi)
+print("check_ch03 (B1 boundary, B5): passed")

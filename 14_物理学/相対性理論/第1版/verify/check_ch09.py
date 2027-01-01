@@ -373,4 +373,14 @@ for ang in (0.0, np.pi / 8, np.pi / 2):
 assert np.isclose(1.0e-21 * 4.0e3, 4.0e-18) and np.isclose(0.5 * 1.0e-21 * 4.0e3, 2.0e-18)
 assert 1.15e6 < c0 / 250 < 1.25e6 and 8.5e6 < c0 / 35 < 8.65e6
 
+# ---------- 静止した流体のつり合い（演習9.4(3)の解答の式） ----------
+zz = sp.Symbol("zz")
+N2, pf, rf = sp.Function("N2")(zz), sp.Function("pf")(zz), sp.Function("rf")(zz)  # c=1, g00=-N2
+gs = sp.diag(-N2, 1, 1, 1)
+Xs = [t, x, y, zz]
+us = [1 / sp.sqrt(N2), 0, 0, 0]
+Ts = sp.Matrix(4, 4, lambda a, b: (rf + pf) * us[a] * us[b] + pf * gs.inv()[a, b])
+dz = divergence(Ts, gs, Xs, christoffel(gs, Xs))[3]
+assert sp.simplify(dz - (sp.diff(pf, zz) + (rf + pf) * sp.diff(sp.log(sp.sqrt(N2)), zz))) == 0
+
 print("check_ch09: all assertions passed")
