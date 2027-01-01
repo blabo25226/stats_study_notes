@@ -516,5 +516,66 @@ bf, bl = br(lambda k: pfull[k]), br(lambda k: g[k[1]])
 close("C3 差 = E(pi-g)^2", bl - bf, sum(prob[k] * (pfull[k] - g[k[1]]) ** 2 for k in prob), 1e-12)
 print("    C3: brier full %.5f landmark %.5f diff %.5f" % (bf, bl, bl - bf))
 
+# ---------------------------------------------------------------- (追加) 本文の例の数値
+# 例題8.1（分散成分の EM）
+_D = 3.0
+_seq = [_D]
+for _ in range(2):
+    _k = _D / (_D + 1.0)
+    _D = _D + _k * _k * (2.0 - _D - 1.0)
+    _seq.append(_D)
+close("EM分散成分 D1", _seq[1], 1.875, 1e-12)
+close("EM分散成分 D2", _seq[2], 1.503, 5e-4)
+check("縮小率0.99で1/10には200回超", np.log(0.1) / np.log(0.99) > 200)
+# 例題8.2（EM の1回分）
+_wp1, _wm1 = 3 * 2 * np.exp(-2.0), 0.5 * np.exp(-0.5)
+_wp2, _wm2 = np.exp(-4.0), 3 * np.exp(-1.0)
+_p1, _p2 = _wp1 / (_wp1 + _wm1), _wp2 / (_wp2 + _wm2)
+_E = (2 * _p1 + 0.5 * (1 - _p1)) * 1 + (2 * _p2 + 0.5 * (1 - _p2)) * 2
+close("EM1回 p1", _p1, 0.728, 5e-4)
+close("EM1回 p2", _p2, 0.016, 5e-4)
+close("EM1回 E", _E, 2.640, 2e-3)
+close("EM1回 lambda", 1 / _E, 0.379, 5e-4)
+_lg = lambda l: (np.log(3 * 2 * l * np.exp(-2 * l) + 0.5 * l * np.exp(-0.5 * l))
+                 + np.log(np.exp(-4 * l) + 3 * np.exp(-l)))
+_dg = _lg(1 / _E) - _lg(1.0)
+_dq = np.log(1 / _E) + (1 - 1 / _E) * _E
+close("EM1回 log g の増加", _dg, 0.80, 5e-3)
+close("EM1回 Q の増加", _dq, 0.67, 5e-3)
+check("単調性の不等式", _dg >= _dq)
+# ニュートン法の反復
+_b = 0.0
+_it = [_b]
+for _ in range(4):
+    _b += (-_b + 5 * (1.5 - _b) - 0.6 * np.exp(_b)) / (6 + 0.6 * np.exp(_b))
+    _it.append(_b)
+close("Newton 1回目", _it[1], 1.045, 1e-3)
+close("Newton 3回目", _it[3], 0.9828, 5e-5)
+close("Newton G", 6 + 0.6 * np.exp(_it[-1]), 7.603, 1e-3)
+# コックスの止めた曲率とプロファイル曲率
+_x = np.array([1.0, 0.0, 1.0])
+_fr = sum((_x[k:] ** 2).mean() for k in range(3))
+_pr = sum(_x[k:].var() for k in range(3))
+close("止めた曲率 13/6", _fr, 13 / 6, 1e-12)
+close("プロファイル曲率 17/36", _pr, 17 / 36, 1e-12)
+# ガンマ・ポアソンの動的予測、2点求積の代入
+for _y, _v in ((0, 0.886), (2, 0.785), (4, 0.695)):
+    close("ガンマ例 y=%d" % _y, (16 / 17) ** (2 + _y), _v, 5e-4)
+close("ガンマ例 測定なし", (11 / 12) ** 2, 0.840, 5e-4)
+close("2点求積の予測", (np.exp(-2) + np.exp(-0.5)) / (np.exp(-1) + np.exp(-0.25)), 0.647, 5e-4)
+# 積分OUの1刻みの分散・共分散（数値積分と照合）
+_w, _v, _h = 1.3, 0.7, 0.9
+_a = np.exp(-_w * _h)
+_n = 200000
+_xs = (np.arange(_n) + 0.5) * _h / _n
+_e, _z = np.exp(-_w * _xs), (1 - np.exp(-_w * _xs)) / _w
+_t2 = 2 * _w * _v
+close("iOU Var eta", _t2 * np.sum(_e * _e) * _h / _n, _v * (1 - _a ** 2), 1e-8)
+close("iOU Cov", _t2 * np.sum(_e * _z) * _h / _n, _v * (1 - _a) ** 2 / _w, 1e-8)
+close("iOU Var zeta", _t2 * np.sum(_z * _z) * _h / _n, _v / _w ** 2 * (2 * _w * _h - 3 + 4 * _a - _a ** 2), 1e-8)
+# OU の予測の重み
+for _a, _val in ((1.0, 2 / 3), (0.5, 0.5), (0.1, 0.3667)):
+    close("予測の重み a=%.1f" % _a, (1 + _a) / 3, _val, 5e-5)
+
 print("FAILED:" if FAIL else "ALL OK", FAIL if FAIL else "")
 sys.exit(1 if FAIL else 0)

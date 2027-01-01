@@ -302,13 +302,25 @@ def test_text_and_exercise_numbers():
     Qc = A1c * v1c
     assert abs(Qc - 8.0e-3) < 1e-15
     assert abs(A2c * v2c - Qc) < 1e-15
-    p1g, p2g = 2.0e4, 1.0e4  # ゲージ圧
-    # 運動量収支: F_wall + p1g*A1*ex - p2g*A2*ey = ρ*Q*(v2*ey - v1*ex)
-    Fx = -rho_w * Qc * v1c - p1g * A1c  # -16 - 80 = -96 N
-    Fy = rho_w * Qc * v2c + p2g * A2c   # 32 + 20 = +52 N
-    assert abs(Fx - (-96.0)) < 1e-12
-    assert abs(Fy - 52.0) < 1e-12
-    # 流体がベンドに及ぼす力 = -F_wall = (96, -52) N
+    p0c, p1c, p2c = 1.00e5, 1.20e5, 1.10e5  # 絶対圧
+    p1g, p2g = p1c - p0c, p2c - p0c  # ゲージ圧
+    # 内壁が流体に及ぼす力（絶対圧）: 各断面の運動量流束 ρu(u·n) - σn を足し合わせる
+    wall = np.zeros(2)
+    for n_out, A, v_in_n, p_abs, u_vec_c in (
+        (np.array([-1.0, 0.0]), A1c, -v1c, p1c, np.array([v1c, 0.0])),
+        (np.array([0.0, 1.0]), A2c, v2c, p2c, np.array([0.0, v2c])),
+    ):
+        wall += (rho_w * u_vec_c * v_in_n + p_abs * n_out) * A
+    assert np.max(np.abs(wall - np.array([-496.0, 252.0]))) < 1e-9
+    # 大気の力: 外面 + 2つの切り口が閉曲面なので ∫外面 n dS = -(切り口の n の和)
+    F_atm = p0c * (A1c * np.array([-1.0, 0.0]) + A2c * np.array([0.0, 1.0]))
+    assert np.max(np.abs(F_atm - np.array([-400.0, 200.0]))) < 1e-9
+    # 保持力 H = F_wall - F_atm。ゲージ圧で直接計算した値と一致すること
+    Fx, Fy = wall - F_atm
+    assert abs(Fx - (-rho_w * Qc * v1c - p1g * A1c)) < 1e-9
+    assert abs(Fy - (rho_w * Qc * v2c + p2g * A2c)) < 1e-9
+    assert abs(Fx - (-96.0)) < 1e-9
+    assert abs(Fy - 52.0) < 1e-9
     # 運動エネルギー流出率 - 流入率
     ke_in = 0.5 * rho_w * Qc * v1c ** 2  # 16 W
     ke_out = 0.5 * rho_w * Qc * v2c ** 2  # 64 W
@@ -321,7 +333,7 @@ def test_text_and_exercise_numbers():
     print(f"[PASS] text/exercise numbers: nozzle v2={v2:.2f}, jet vz={vz:.4f}, dz={dz*100:.4f} cm; "
           f"A1 v1={v1_a1:.4f}, v2={v2_a1:.4f}, vz={vz_a1:.4f}, dz={dz_a1*100:.4f} cm; "
           f"B2 t_n={t_n:.4f}, t_tau={t_tau:.4f}; B3 speeds={s_u:.4f}, {s_u2:.4f}, {s_u3:.4f}; "
-          f"C1 F_wall=({Fx:.1f},{Fy:.1f}) N, diss={diss:.1f} W")
+          f"C1 holding H=({Fx:.1f},{Fy:.1f}) N, diss={diss:.1f} W")
 
 
 if __name__ == "__main__":

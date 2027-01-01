@@ -57,6 +57,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+import scipy
 from scipy.linalg import solve_banded
 
 OUT_DIR = pathlib.Path(__file__).resolve().parent
@@ -308,7 +309,7 @@ def make_figures(main_results, dx_ref, st_times, st_u, L_st, d_st):
     ax.errorbar(k2_disc, mean_rates, yerr=std_rates, fmt="o", color=bkred, markersize=4.5,
                 capsize=3, linewidth=1.0, label="数値測定（3シード平均 $\\pm$ SE）", zorder=5)
 
-    offsets = {1: (0.04, 0.02), 2: (0.0, -0.065), 3: (0.0, 0.035), 4: (0.0, 0.035), 5: (0.0, 0.035)}
+    offsets = {1: (0.04, 0.02), 2: (0.045, -0.055), 3: (0.0, 0.035), 4: (0.0, 0.035), 5: (0.0, 0.035)}
     for n, xk, yk in zip(modes, k2_disc, lam_disc):
         dxo, dyo = offsets[n]
         ax.annotate(f"$n={n}$", xy=(xk, yk), xytext=(xk + dxo, yk + dyo),
@@ -400,6 +401,7 @@ def main():
     summary = {
         "python": platform.python_version(),
         "numpy": np.__version__,
+        "scipy": scipy.__version__,
         "elapsed_sec": round(elapsed, 2),
         "seeds": seeds,
         "lam_cont_ref": {str(k): round(v, 6) for k, v in lam_cont_ref.items() if k <= 5},

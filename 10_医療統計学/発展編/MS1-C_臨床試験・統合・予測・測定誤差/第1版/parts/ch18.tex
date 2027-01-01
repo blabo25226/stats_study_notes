@@ -1,0 +1,589 @@
+\setcounter{chapter}{17}
+\chapter{測定誤差と誤分類}\label{ch:18}
+
+血圧は測るたびに違う値が出る。1回だけ測った血圧で脳卒中との関連を調べると、関連は本当より弱く見える。では血圧の誤差は、一緒にモデルに入れた年齢や喫煙の係数にも影響するのか。交絡を「調整した」と言えるのか。
+
+\cref{fig:18-intro}は説明用の人工的な値である。真の値$X$（黒丸）は$Y=X$の上に並ぶ。測った値$W=X+U$（白丸）は各点を左右に$\pm2$ずらしたもので、$W$に$Y$を回帰すると傾きは$1$でなく$1/3$になる。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=10mm,y=8mm]
+\draw[->] (-4.6,-2.6)--(4.8,-2.6) node[right,font=\small]{$X$または$W$};
+\draw[->] (-4.6,-2.6)--(-4.6,2.7) node[above,font=\small]{$Y$};
+\foreach \t in {-4,-2,0,2,4} \draw (\t,-2.6)--+(0,-0.08) node[below,font=\scriptsize]{$\t$};
+\foreach \t in {-2,0,2} \draw (-4.6,\t)--+(-0.08,0) node[left,font=\scriptsize]{$\t$};
+\foreach \x in {-2,...,2} {
+  \foreach \u in {-2,2} {
+    \draw[bkgray!60,dashed] (\x,\x)--(\x+\u,\x);
+    \draw[bkred,thick,fill=white] (\x+\u,\x) circle(2pt);}
+  \fill (\x,\x) circle(2.2pt);}
+\draw[thick] (-2.4,-2.4)--(2.4,2.4) node[right,font=\footnotesize]{$X$への回帰（傾き$1$）};
+\draw[bkred,thick,densely dashed] (-4.2,-1.4)--(4.2,1.4) node[right,font=\footnotesize]{$W$への回帰（$1/3$）};
+\end{tikzpicture}
+\caption{誤差のある説明変数への回帰は寝る（説明用の人工的な値。$X\in\{-2,-1,0,1,2\}$、$U=\pm2$、$Y=X$）。}\label{fig:18-intro}
+\end{figure}
+
+この章の結論を先に述べる。古典的な誤差が1つの共変量$X$にあると、$X$の係数は$0$へ向かって縮むだけでなく、$X$と相関する誤差のない共変量の係数も\textbf{どちらの向きにも}ずれうる。補正には誤差の大きさという、データの外か反復測定からの情報が要る。
+
+\begin{goalbox}
+\begin{enumerate}
+\item 古典的誤差とバークソン誤差を区別し、線形回帰と非線形回帰で偏りの有無を証明できる。
+\item 測定誤差のある共変量を含む重回帰の極限を導き、残差交絡を説明できる。
+\item 回帰較正・反復測定・SIMEXの仮定と限界を言える。
+\item 結果と2値曝露の誤分類の倍率を導き、「非差異的なら$0$へ」が成り立つ範囲を反例とともに言える。
+\item 区間平均で観測した拡散過程の差分と、点の観測誤差の違いを共分散の符号で説明できる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad 『医療統計学参考書』の回帰分析とロジスティック回帰の知識、その付録Gの誤分類の話。MS1-B 第7章（交絡と調整）。SV3第7章（時刻$0$の測定誤差）。PR2 第2・3・5章（独立性、条件つき期待値、大数の強法則）。PR9 第6章（積分観測。\cref{sec:18-integral}だけ）。
+
+\needspace{10\baselineskip}
+\noindent\textbf{この章の記号}\par\nopagebreak
+{\footnotesize
+\begin{longtable}{@{}lL{0.68\linewidth}@{}}
+\toprule
+記号 & 意味\\
+\midrule\endhead
+$X$, $W$, $U$ & 真の共変量、測った値、誤差\\
+$Z$, $Y$, $\varepsilon$ & 誤差のない共変量、結果、回帰の誤差項\\
+$\sigma_x^2$, $\sigma_u^2$, $\sigma_\varepsilon^2$ & $X$、$U$、$\varepsilon$の分散\\
+$\lambda$ & 信頼性の比。$0<\lambda\le1$（この章では率やハザードではない）\\
+$\gamma_z$, $\sigma_{x\mid z}^2$ & $X$を$Z$に回帰した傾きとその残差分散（$\gamma$は前の章までの使い方と別）\\
+$\beta_x,\beta_z$ と $\beta_x^*,\beta_z^*$ & 真の係数と、$X$の代わりに$W$を使った回帰の極限\\
+$\zeta$ & SIMEXで足す誤差の倍率\\
+$A$, $A^*$, $Y^*$ & 真の曝露、観測された曝露、観測された結果\\
+$\mathrm{Se}$, $\mathrm{Sp}$, $J$ & 感度、特異度、$J=\mathrm{Se}+\mathrm{Sp}-1$\\
+$\kappa$ & 曝露の誤分類でリスク差に掛かる倍率\\
+$\sigma$, $\Delta$, $D_k$ & \cref{sec:18-integral}の拡散係数、観測間隔、区間平均の差分\\
+\bottomrule
+\end{longtable}\addtocounter{table}{-1}}
+
+\noindent\textbf{証明なしに使う事実}
+\begin{enumerate}[label=(K\arabic*),leftmargin=*]
+\item 大数の強法則（PR2 定理5.10）：対ごとに独立で同分布な可積分の列の標本平均は、期待値へ概収束する。
+\item 独立な変数の固定：$U\indep W$で$g(W,U)$が可積分か非負なら、$\E[g(W,U)\mid W]=h(W)$（a.s.）、$h(w)=\E g(w,U)$。$(W,U)$の分布が積測度である（PR2 定理2.9）ことと、フビニまたはトネリの定理（PR1 第6章）から出る。
+\item 条件つき期待値の塔性と取り出し（PR2 定理3.7）。
+\end{enumerate}
+
+\noindent 仮定を2種類に分ける。
+
+\begin{center}\small
+\begin{tabular}{@{}L{0.56\linewidth}L{0.38\linewidth}@{}}
+\toprule
+識別の仮定（主となるデータから確かめられないもの） & どこで効くか\\
+\midrule
+誤差$U$が$X$（古典的）か$W$（バークソン）と無相関 & \cref{sec:18-types}\\
+誤差の大きさ$\sigma_u^2$、または反復測定の誤差が互いに無相関 & \cref{sec:18-correct}\\
+非差異的な誤差、$\mathrm{Se},\mathrm{Sp}$の値 & \cref{sec:18-mis}\\
+観測が点か区間平均か、露光幅 & \cref{sec:18-integral}\\
+\bottomrule
+\end{tabular}
+
+\medskip
+\begin{tabular}{@{}L{0.56\linewidth}L{0.38\linewidth}@{}}
+\toprule
+推定の仮定（モデルと正則条件） & どこで使うか\\
+\midrule
+観測が独立同分布で、2次の積率が有限 & 大数の法則\\
+回帰式が線形（$\varepsilon$が説明変数と無相関） & \cref{thm:18-main,thm:18-rc}\\
+$\Var Z>0$、$\sigma_{x\mid z}^2+\sigma_u^2>0$ & 正規方程式の解の一意性\\
+指数型、プロビット型などの回帰の形 & \cref{prop:18-nonlin}\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{古典的誤差とバークソン誤差}\label{sec:18-types}
+
+測定の「ずれ」には向きがある。血圧を1回測れば、その値はその人のふだんの血圧$X$のまわりに散らばる。一方、地域の測定局の濃度$W$を住民全員に割り当てると、各人の実際の曝露$X$のほうが割り当てた値のまわりに散らばる。同じ「誤差」でも、何と無関係かが逆である。
+
+\begin{teigi}[古典的誤差・バークソン誤差]\label[teigi]{def:18-error}
+$X,W,U$を同じ確率空間の実数値確率変数とし、$\E U=0$、$\sigma_u^2=\E U^2<\infty$とする。
+\emphx{古典的誤差}は$W=X+U$かつ$U\indep X$、\emphx{バークソン誤差}は$X=W+U$かつ$U\indep W$である。
+\end{teigi}
+
+個人を1回測るときは古典的誤差が、集団の値や設定値（実験で目標にした投与量や温度）を個人に割り当てるときはバークソン誤差が、自然なモデルになる。どちらになるかはデータの形では決まらず、測り方の知識で決める。
+
+\begin{meidai}[分散の大小]\label[meidai]{prop:18-var}
+(H1) $X$、$W$の分散が有限で、(H2) $\sigma_u^2>0$とする。古典的誤差では$\Var W=\Var X+\sigma_u^2>\Var X$、バークソン誤差では$\Var X=\Var W+\sigma_u^2>\Var W$である。したがって同じ$(X,W)$の組が両方になることはない。\ \Shoumei
+\end{meidai}
+\begin{proof}
+独立なら共分散は$0$だから、(H1)より分散は和になる。(H2)より不等号は真の不等号で、2つは両立しない。
+\end{proof}
+
+もう1つの区別が\textbf{結果との関係}である。
+
+\begin{teigi}[非差異的な誤差]\label[teigi]{def:18-nondiff}
+測った値$W$が、$(X,Z)$を与えたとき結果$Y$と条件つき独立、すなわち$W\indep Y\mid(X,Z)$であるとき、誤差は\emphx{非差異的}（nondifferential）であるという。そうでないとき\emphx{差異的}という。
+\end{teigi}
+
+発症した人が過去の曝露を詳しく思い出す場合は差異的になりうる。発症前に測って保存した検体なら非差異的と考えやすいが、これも仮定である。
+
+\section{線形回帰の減衰}\label{sec:18-atten}
+
+\subsection{単回帰}
+
+\begin{teiri}[単回帰の減衰]\label[teiri]{thm:18-atten}
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $(X_i,U_i,\varepsilon_i)$（$i=1,2,\dots$）は独立同分布。
+\item $\Var X=\sigma_x^2\in(0,\infty)$。
+\item $\E U=0$、$\Var U=\sigma_u^2<\infty$、$\Cov(X,U)=0$。
+\item $\E\varepsilon=0$、$\Var\varepsilon=\sigma_\varepsilon^2<\infty$、$\Cov(\varepsilon,X)=\Cov(\varepsilon,U)=0$。
+\end{enumerate}
+$Y_i=\beta_0+\beta_xX_i+\varepsilon_i$、$W_i=X_i+U_i$とし、$\hat\beta$を$Y$の$W$への最小二乗回帰の傾きとする。$n\to\infty$のとき、
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $\hat\beta\to\lambda\beta_x$（a.s.）、$\lambda=\sigma_x^2/(\sigma_x^2+\sigma_u^2)$。
+\item 極限の直線のまわりの残差分散は$\sigma_\varepsilon^2+(1-\lambda)\beta_x^2\sigma_x^2$。
+\item $\Var Y>0$なら、$\Corr(W,Y)=\sqrt\lambda\,\Corr(X,Y)$。
+\end{enumerate}
+\Shoumei
+\end{teiri}
+\begin{proof}
+(a) $\hat\beta=S_{WY}/S_{WW}$で、$S_{WY}/n=\overline{WY}-\overline W\,\overline Y$、$S_{WW}/n=\overline{W^2}-\overline W^2$である。(H1)より$W_i,Y_i,W_iY_i,W_i^2$はそれぞれ独立同分布で、(H2)から(H4)の2次の積率（積はコーシー・シュワルツの不等式）から可積分だから、(K1)より各平均は期待値へ概収束する。$\Var W=\sigma_x^2+\sigma_u^2>0$（(H2)、(H3)）なので比も概収束し、(H3)、(H4)より
+\[
+\Cov(W,Y)=\Cov(X+U,\beta_xX+\varepsilon)=\beta_x\sigma_x^2 .
+\]
+(b) $\mu=\E X$とすると、残差は$\beta_x(1-\lambda)(X-\mu)-\beta_x\lambda U+\varepsilon$で、3項は(H3)、(H4)より互いに無相関である。分散は$\beta_x^2\{(1-\lambda)^2\sigma_x^2+\lambda^2\sigma_u^2\}+\sigma_\varepsilon^2$で、$\lambda\sigma_u^2=(1-\lambda)\sigma_x^2$を使うと波括弧は$(1-\lambda)\sigma_x^2$になる。
+(c) $\Corr(W,Y)=\beta_x\sigma_x^2/\sqrt{(\sigma_x^2+\sigma_u^2)\Var Y}$で、$\Corr(X,Y)=\beta_x\sigma_x/\sqrt{\Var Y}$と比べればよい。
+\end{proof}
+
+使ったのは無相関だけで、独立性も正規性も要らない。$\lambda$は「測った値の分散のうち真の値が占める割合」である。
+
+\begin{reidai}\label[reidai]{reidai:18-bp}
+人工の値として、ふだんの収縮期血圧の標準偏差を$15$、1回測定の誤差の標準偏差を$10$ mmHgとする。$\lambda=225/325=9/13\approx0.692$。$X$の$1$ mmHgあたりの傾きが$0.13$なら、1回測定への回帰の傾きの極限は$0.13\times9/13=0.09$である。
+\end{reidai}
+
+\begin{hanrei}[(H3)の無相関だけを外す]\label[hanrei]{cex:18-corr}
+$\E X=0$、$\Var X=1$で$U=-X/2$とする。$\E U=0$、$\Var U=1/4$で、$\varepsilon$に関する仮定もそのまま成り立つ。$W=X/2$なので傾きは$2\beta_x$となり、$\lambda\beta_x=\tfrac45\beta_x$と違う。誤差が真の値と相関すると、傾きは$0$から\textbf{離れる}こともある。
+\end{hanrei}
+
+\subsection{誤差のない共変量があるとき}
+
+冒頭の問いはここである。$X$を$Z$の1次式で最もよく近似した残りを$R$とする。
+\[
+X=\alpha_0+\gamma_zZ+R,\quad \gamma_z=\frac{\Cov(X,Z)}{\Var Z},\quad \alpha_0=\E X-\gamma_z\E Z,\quad\sigma_{x\mid z}^2=\Var R .
+\]
+この分解は2次の積率があればいつでもでき、$\E R=0$、$\Cov(R,Z)=0$である。
+
+\begin{teiri}[誤差のない共変量の係数]\label[teiri]{thm:18-main}
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $(X_i,Z_i,U_i,\varepsilon_i)$は独立同分布で、2次の積率が有限。$\Var Z>0$。
+\item $Y=\beta_0+\beta_xX+\beta_zZ+\varepsilon$で、$\E\varepsilon=0$、$\Cov(\varepsilon,X)=\Cov(\varepsilon,Z)=0$。
+\item $W=X+U$で、$\E U=0$、$\Var U=\sigma_u^2$、$\Cov(U,X)=\Cov(U,Z)=\Cov(U,\varepsilon)=0$。
+\item $\sigma_{x\mid z}^2+\sigma_u^2>0$。
+\end{enumerate}
+このとき$Y$の$(1,W,Z)$への最小二乗回帰の係数は、$n\to\infty$で概収束し、$W$と$Z$の係数の極限は
+\begin{equation}\label{eq:18-main}
+\beta_x^*=\lambda\beta_x,\qquad\beta_z^*=\beta_z+(1-\lambda)\gamma_z\beta_x,\qquad\lambda=\frac{\sigma_{x\mid z}^2}{\sigma_{x\mid z}^2+\sigma_u^2}.
+\end{equation}
+\Shoumei
+\end{teiri}
+\begin{proof}
+\emph{段階1（極限は母集団の正規方程式の解）}。正規方程式の係数は$W,Z,Y$の1次と2次の積の標本平均で、(H1)と(K1)より母集団の値へ概収束する。母集団の解が一意なら、逆行列の連続性から推定量もその解へ概収束する。解$(b_0,b_w,b_z)$は、残差$e=Y-b_0-b_wW-b_zZ$が$\E e=0$、$\Cov(e,W)=\Cov(e,Z)=0$を満たすものである。
+
+\emph{段階2（$Z$と無相関な変数に置き換える）}。$V=R+U$とおくと$W=\alpha_0+\gamma_zZ+V$で、$\Cov(U,Z)=0$（(H3)）より$\Cov(V,Z)=0$である。回帰式は
+\[
+b_0+b_wW+b_zZ=(b_0+b_w\alpha_0)+(b_z+b_w\gamma_z)Z+b_wV
+\]
+と書き直せる。この置き換えは可逆なので、$(Z,V)$への回帰を解けばよい。$Z$と$V$は無相関で、(H1)、(H4)より分散はともに正だから（$\Var V=\sigma_{x\mid z}^2+\sigma_u^2$。$R$は$X,Z$の1次式なので$\Cov(R,U)=0$）、解は一意で、係数は別々に$\Cov(\cdot,Y)/\Var(\cdot)$になる。
+
+\emph{段階3（計算）}。$Y=\text{定数}+(\beta_z+\beta_x\gamma_z)Z+\beta_xR+\varepsilon$である。(H2)より$\Cov(\varepsilon,Z)=\Cov(\varepsilon,R)=0$だから、$Z$の係数は
+\[
+b_z+b_w\gamma_z=\beta_z+\beta_x\gamma_z .
+\]
+$V$の係数は、$\Cov(V,R)=\sigma_{x\mid z}^2$、$\Cov(V,Z)=0$、$\Cov(V,\varepsilon)=0$（(H2)、(H3)）より
+\[
+b_w=\beta_x\frac{\sigma_{x\mid z}^2}{\sigma_{x\mid z}^2+\sigma_u^2}=\lambda\beta_x .
+\]
+2式から$b_z=\beta_z+\beta_x\gamma_z-\lambda\beta_x\gamma_z$を得る。
+\end{proof}
+
+段階2は、説明変数を「$Z$で説明できる部分」と残りに分ける考え（フリッシュ・ウォー・ロヴェルの分解と呼ばれる考えの母集団版）である。$Z$がベクトルでも、$\Var Z$が正則なら同じ計算になる。
+
+\textbf{何を仮定していないか。}$\E[X\mid Z]$が$Z$の1次式であることも、$\Var(X\mid Z)$が一定であることも、極限の計算には要らない。この2つを仮定すれば、$\gamma_z$は$\E[X\mid Z]$の傾きに、$\sigma_{x\mid z}^2$は$\Var(X\mid Z)$に一致して意味が分かりやすくなる。ただし、回帰式\cref{eq:18-main}が条件つき期待値$\E[Y\mid W,Z]$そのものかは別の問題で、同時正規ならそうだが、一般には最良の1次式にすぎない。また$\sigma_{x\mid z}^2\le\sigma_x^2$だから、$Z$を調整すると$X$の係数の減衰は単回帰より弱くはならない。
+
+\begin{reidai}\label[reidai]{reidai:18-age}
+冒頭の問いを数値にする（人工の値）。$X$はふだんの収縮期血圧（分散$225$）、$Z$は年齢（分散$100$）、$\gamma_z=0.5$ mmHg/歳とする。年齢で説明できる血圧の分散は$0.5^2\times100=25$だから、$\sigma_{x\mid z}^2=225-25=200$である。1回測定の誤差分散を$100$とすると$\lambda=200/300=2/3$で、\cref{reidai:18-bp}の$9/13$より小さい。ある検査値の回帰で真の係数が$\beta_x=0.12$（1 mmHgあたり）、$\beta_z=0.03$（1歳あたり）なら、1回測定を使った回帰の極限は
+\[
+\beta_x^*=\tfrac23\times0.12=0.08,\qquad\beta_z^*=0.03+\tfrac13\times0.5\times0.12=0.05
+\]
+である。血圧の効果は3分の2に縮み、年齢の効果は約$1.7$倍に見える。年齢の係数が大きくなった分は、血圧の誤差のせいで調整しきれなかった血圧の効果である。
+\end{reidai}
+
+\begin{center}\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+$\gamma_z\beta_x$の符号（$\sigma_u^2>0$） & $\beta_z^*-\beta_z$ & $X$の係数\\
+\midrule
+正 & 正（上にずれる） & $\beta_x^*=\lambda\beta_x$\\
+負 & 負（下にずれる） & 同上\\
+$0$ & $0$ & 同上\\
+\bottomrule
+\end{tabular}
+\end{center}
+\noindent ずれの向きだけでは$\abs{\beta_z^*}$が大きくなるか小さくなるかは決まらない。$\beta_z$との符号の組み合わせで、強まることも、弱まることも、符号が逆になることもある（\cref{fig:18-bz}）。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=86mm,height=52mm,xmin=0,xmax=1,ymin=-1.2,ymax=2.2,
+ xlabel={$\lambda$},ylabel={$\beta_z^*$},label style={font=\small},tick label style={font=\footnotesize},
+ legend style={font=\scriptsize,at={(1.03,0.5)},anchor=west,draw=none}]
+\addplot[bkblue,thick,domain=0:1]{0.5+(1-x)*1.6};\addlegendentry{$\beta_z=0.5,\ \gamma_z\beta_x=1.6$}
+\addplot[bkred,thick,densely dashed,domain=0:1]{0.5-(1-x)*1.6};\addlegendentry{$\beta_z=0.5,\ \gamma_z\beta_x=-1.6$}
+\addplot[black,thick,dotted,domain=0:1]{(1-x)*1.6};\addlegendentry{$\beta_z=0,\ \gamma_z\beta_x=1.6$}
+\end{axis}
+\end{tikzpicture}
+\caption{$Z$の係数の極限と信頼性の比。$\lambda=1$（誤差なし）で真の$\beta_z$に戻り、$\lambda\to0$で$X$を入れない回帰の係数$\beta_z+\gamma_z\beta_x$に近づく。}\label{fig:18-bz}
+\end{figure}
+
+\begin{kei}[残差交絡]\label[kei]{cor:18-resid}
+\cref{thm:18-main}の(H1)から(H4)のもとで、$X$が交絡因子、$Z$が曝露で、$\beta_z=0$（曝露に効果がない）とする。$X$を入れない回帰の$Z$の係数の極限は$\gamma_z\beta_x$、$W$で調整すると$(1-\lambda)\gamma_z\beta_x$である。誤差のある交絡因子で調整しても、偏りは$(1-\lambda)$倍だけ残る。\ \Shoumei
+\end{kei}
+\begin{proof}
+後半は\cref{eq:18-main}で$\beta_z=0$とおく。前半は$Y=\text{定数}+\gamma_z\beta_xZ+(\beta_xR+\varepsilon)$で、括弧内が$Z$と無相関だからである。
+\end{proof}
+
+たとえば$\sigma_{x\mid z}^2=\sigma_u^2=1$、$\gamma_z=0.8$、$\beta_x=2$、$\beta_z=0$では、調整なしの$Z$の係数は$1.6$、$W$で調整すると$0.8$、$X$の係数は$1$になる。効果のない曝露が効くように見える。血圧の例に戻れば、1回測定の血圧を入れても、血圧と相関する年齢や喫煙の係数には血圧の効果の一部が混ざる。
+
+\begin{hanrei}[$\Cov(U,Z)=0$だけを外す]\label[hanrei]{cex:18-uz}
+$Z,R,\varepsilon$を独立な標準正規、$X=R$、$U=Z$とする。$\gamma_z=0$、$\E U=0$で、$\Cov(U,X)=\Cov(U,\varepsilon)=0$である。$W=X+Z$だから$Y=\beta_0+\beta_xW+(\beta_z-\beta_x)Z+\varepsilon$で、係数の極限は$(\beta_x,\beta_z-\beta_x)$。\cref{eq:18-main}は$(\beta_x/2,\beta_z)$を与えるので、成り立たない。
+\end{hanrei}
+
+\subsection{バークソン誤差と非線形回帰}\label{sec:18-berkson}
+
+\begin{meidai}[線形回帰のバークソン誤差]\label[meidai]{prop:18-berk}
+(H1) 観測は独立同分布で2次の積率が有限、$\Var W>0$。(H2) $Y=\beta_0+\beta X+\varepsilon$、$\E\varepsilon=0$。(H3) $X=W+U$、$\E U=0$、$\Cov(U,W)=0$。(H4) $\Cov(\varepsilon,W)=0$。このとき$Y$の$W$への回帰の傾きと切片は$\beta,\beta_0$へ概収束する。さらに$\Cov(\varepsilon,U)=0$なら、残差分散は$\sigma_\varepsilon^2+\beta^2\sigma_u^2$に増える。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$Y=\beta_0+\beta W+(\beta U+\varepsilon)$で、(H3)、(H4)より括弧内は平均$0$で$W$と無相関である。これは母集団の正規方程式なので、(H1)と\cref{thm:18-atten}の証明と同じ大数の法則の議論で従う。残差分散は$\Var(\beta U+\varepsilon)$である。
+\end{proof}
+
+線形回帰では、バークソン誤差は精度を下げるだけで傾きを偏らせない。非線形では事情が違う。
+
+\begin{meidai}[3つの型]\label[meidai]{prop:18-nonlin}
+(H1) $X=W+U$、$U\indep W$、$\E U=0$。(H2) $\E[Y\mid X,W]=g(X)$（非差異的）。$Y$は可積分。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $g(x)=\beta_0+\beta_1x+\beta_2x^2$で$\sigma_u^2<\infty$、$\E W^2<\infty$なら、$\E[Y\mid W]=(\beta_0+\beta_2\sigma_u^2)+\beta_1W+\beta_2W^2$。ずれるのは定数項だけである。
+\item $g(x)=e^{\alpha+\beta x}$で$m=\E e^{\beta U}<\infty$なら、$\E[Y\mid W]=e^{\alpha+\log m+\beta W}$。係数$\beta$は保たれる。
+\item $Y\in\{0,1\}$、$g(x)=\Phi(a+bx)$（プロビット、$\Phi$は標準正規分布関数）で$U\sim\Normal(0,\sigma_u^2)$なら、
+\begin{equation}\label{eq:18-probit}
+\E[Y\mid W]=\Phi\Bigl(\frac{a+bW}{\sqrt{1+b^2\sigma_u^2}}\Bigr).
+\end{equation}
+切片も傾きも$1/\sqrt{1+b^2\sigma_u^2}$倍になる。
+\end{enumerate}
+\Shoumei
+\end{meidai}
+\begin{proof}
+(H2)と塔性(K3)より$\E[Y\mid W]=\E[g(W+U)\mid W]$で、(H1)と(K2)より$h(w)=\E g(w+U)$を$W$で評価すればよい。(a)は$\E U=0$、$\E U^2=\sigma_u^2$で展開する。(b)は$e^{\alpha+\beta w}\E e^{\beta U}$。(c)は、$(W,U)$と独立な標準正規$N$を用意すると$\Phi(a+bw+bU)=\Prob(N\le a+bw+bU\mid U)$だから、$h(w)=\Prob(N-bU\le a+bw)$で、$N-bU\sim\Normal(0,1+b^2\sigma_u^2)$である。
+\end{proof}
+
+(c)の$\Phi$はロジスティック曲線と形が近い。$\expit$を使う場合は閉じた式がなく、$W,U$が独立な標準正規で$\E[Y\mid X]=\expit(X)$のとき、$W$へのロジスティック回帰の傾きの極限は数値積分で約$0.838$である\Suuchi（\texttt{verify/check\_ch18.py}）。
+
+\begin{hanrei}[(H1)の独立性を無相関に弱める]\label[hanrei]{cex:18-hetero}
+$W$を$\{0,1,2\}$の一様な値、$W$を与えた$U$を$\pm\sqrt{cW}$（各確率$1/2$、$c>0$）とする。$\E[U\mid W]=0$で$U$と$W$は無相関だが独立でない。2次の$g$では$\E[Y\mid W]=\beta_0+(\beta_1+\beta_2c)W+\beta_2W^2$となり、1次の係数がずれる。誤差の散らばりが値とともに大きくなる測定では注意が要る。
+\end{hanrei}
+
+\section{補正法}\label{sec:18-correct}
+
+この節の方法はどれも、誤差の大きさ$\sigma_u^2$（または$\lambda$）を外部の検証研究か反復測定から得る必要がある。
+
+\subsection{回帰較正}
+
+\emphx{回帰較正}は、$X$の代わりに$\E[X\mid W,Z]$（またはその1次近似）を説明変数にする。線形回帰ではこれで一致推定になる。
+
+なぜこれで直るのかは、正規の場合を見ると分かる。$X$と$U$が独立な正規で$\mu=\E X$なら、$\E[X\mid W]=\mu+\lambda(W-\mu)$である。極端に高い測定値は、本人が高いだけでなく誤差が上に出た分も含むので、平均の方へ引き戻して読む。\cref{reidai:18-bp}の値で平均が$130$ mmHgなら、1回の測定値$160$の人のふだんの血圧の期待値は$130+(9/13)\times30\approx150.8$ mmHgである。回帰較正は、この引き戻した値を説明変数にする。
+
+\begin{teiri}[線形回帰の回帰較正]\label[teiri]{thm:18-rc}
+\cref{thm:18-main}の(H1)から(H4)に加え、(H5) $\sigma_{x\mid z}^2>0$とする。較正した値を
+\[
+X^\dagger=\alpha_0+\gamma_zZ+\lambda(W-\alpha_0-\gamma_zZ)
+\]
+とおく。(a) $Y$の$(1,X^\dagger,Z)$への回帰の係数は$(\beta_x,\beta_z)$へ概収束する。(b) $\hat\alpha_0,\hat\gamma_z$を$W$の$Z$への最小二乗推定、$\hat\lambda$を$\lambda$の一致推定量（$\hat\lambda\ne0$）とし、これらで作った$\hat X^\dagger$を使うと、係数は
+\begin{equation}\label{eq:18-rcid}
+\hat\beta_x=\hat b_w/\hat\lambda,\qquad\hat\beta_z=\hat b_z-\hat b_w(1-\hat\lambda)\hat\gamma_z/\hat\lambda
+\end{equation}
+（$\hat b_w,\hat b_z$は$(W,Z)$への素の回帰の係数）に一致し、$(\beta_x,\beta_z)$へ収束する（$\hat\lambda$が確率収束なら確率収束、概収束なら概収束）。\ \Shoumei
+\end{teiri}
+\begin{proof}
+(b) $\hat X^\dagger=\text{定数}+\hat\lambda W+(1-\hat\lambda)\hat\gamma_zZ$なので、
+\[
+c+\beta'\hat X^\dagger+b'Z=c'+(\beta'\hat\lambda)W+\{b'+\beta'(1-\hat\lambda)\hat\gamma_z\}Z .
+\]
+$\hat\lambda\ne0$なら$(c,\beta',b')$と右辺の係数の対応は1対1だから、最小二乗の解も対応し、\cref{eq:18-rcid}を得る（有限の$n$で厳密な恒等式）。$\hat b_w\to\lambda\beta_x$、$\hat b_z\to\beta_z^*$（\cref{thm:18-main}）、$\hat\gamma_z\to\gamma_z$（(H3)より$\Cov(W,Z)=\Cov(X,Z)$。(K1)）と$\lambda>0$（(H5)）を代入し、\cref{eq:18-main}を使う。(a)は同じ恒等式を母集団の値で使ったものである。
+\end{proof}
+
+$\hat\lambda$を推定した分の不確かさは、素の回帰の標準誤差には入らない。ブートストラップなどで全体をやり直して評価する。
+
+非線形モデルでは近似になる。\cref{def:18-error}の古典的誤差で、非差異的（\cref{def:18-nondiff}）、$X\mid(W,Z)\sim\Normal(m,v)$（$m=\E[X\mid W,Z]$、$v$は定数）、$\Prob(Y=1\mid X,Z)=\Phi(a+b_xX+b_zZ)$なら、\cref{eq:18-probit}の証明と同じ計算で
+\[
+\Prob(Y=1\mid W,Z)=\Phi\Bigl(\frac{a+b_xm+b_zZ}{\sqrt{1+b_x^2v}}\Bigr)
+\]
+となる。$m$を代入しただけの回帰の係数は$b_x/\sqrt{1+b_x^2v}$で、$b_x$ではない。プロビットでは\textbf{$b_x^2v$が小さいほど近似がよい}。ロジスティックでも\cref{sec:18-sim}の数値例では$0$の側への偏りが残った（一般の近似の精度は\cite{carroll2006}で扱われるが、原文は確かめていない\Inyou）。コックス回帰の回帰較正は\cite{prentice1982}で扱われた（R2、原文は読んでいない）。SV3第7章の時刻$0$の減衰の定理の式は、傾き$\alpha$を$\E[b\mid W=w]=\rho w$に掛けた形なので、同定理の仮定のもとで、時刻$0$では$\rho W$を入れる回帰較正が正しい傾きを与える。生き残った人の分布が変わる後の時刻では、一般に近似である。
+
+\subsection{反復測定}
+
+同じ人を2回測ると$\sigma_u^2$が推定できる。
+
+\begin{meidai}[反復測定]\label[meidai]{prop:18-rep}
+(H1) 観測は独立同分布。(H2) $X,Z,U_1,U_2$の2次の積率は有限、$\Var Z>0$。(H3) $W_j=X+U_j$、$\E U_j=0$、$\Var U_j=\sigma_u^2$、$U_1,U_2$は互いに、また$(X,Z)$と無相関。(H4) $\sigma_{x\mid z}^2>0$。このとき
+\[
+\hat\sigma_u^2=\frac1{2n}\sum_{i=1}^n(W_{1i}-W_{2i})^2,\qquad\hat\lambda=1-\frac{\hat\sigma_u^2}{\hat s^2}
+\]
+（$\hat s^2$は$W_1$の$Z$への回帰の残差分散）は$n\to\infty$でそれぞれ$\sigma_u^2$と$\lambda$へ概収束する。\ \Shoumei
+\end{meidai}
+\begin{proof}
+$W_1-W_2=U_1-U_2$で、(H3)より$\E(U_1-U_2)^2=2\sigma_u^2$。(K1)より第1の収束を得る。$\hat s^2$は標本平均の連続関数で、$\Var W_1-\Cov(W_1,Z)^2/\Var Z=\sigma_{x\mid z}^2+\sigma_u^2>0$（(H4)）へ概収束する。したがって$\hat\lambda\to1-\sigma_u^2/(\sigma_{x\mid z}^2+\sigma_u^2)=\lambda$。
+\end{proof}
+
+有限の標本では$\hat\lambda\le0$になりうる。2回の平均$\bar W$を説明変数にするなら誤差分散は$\sigma_u^2/2$で、$\lambda_2=\sigma_{x\mid z}^2/(\sigma_{x\mid z}^2+\sigma_u^2/2)$を使う。
+
+\begin{reidai}\label[reidai]{reidai:18-rep}
+5人の2回測定の差が$8,-6,6,-8,0$（人工データ）なら$\hat\sigma_u^2=200/10=20$。$W_1$の分散が$80$（$Z$なし）なら$\hat\lambda=1-20/80=3/4$で、素の傾き$0.30$は$0.30/0.75=0.40$に補正される。
+\end{reidai}
+
+\begin{hanrei}[(H3)の$U_1,U_2$の無相関だけを外す]\label[hanrei]{cex:18-sameday}
+同じ日の2回には、その日の体調$C$が共通に入り、$U_j=C+V_j$（$C,V_1,V_2$は平均$0$で互いに、また$(X,Z)$と無相関、$\Var C>0$）だとする。差から$C$が消えるので$\hat\sigma_u^2\to\Var V_1$となり、誤差を小さく見積もる（$\lambda$は大きく、補正は足りない）。
+\end{hanrei}
+
+\subsection{SIMEX}
+
+\emphx{SIMEX}（simulation extrapolation）は、誤差を\textbf{わざと足して}推定値の変化を見て、誤差がない側へ外挿する\cite{cook1994}（R2、原文は読んでいない）。$\sigma_u^2$を知っているとして、$W_i+\sqrt\zeta\,\sigma_uN_i$（$N_i$は独立な標準正規、$\zeta\ge0$）に回帰すると、誤差分散は$(1+\zeta)\sigma_u^2$になる。誤差$0$は$\zeta=-1$に当たる。
+
+\begin{meidai}[単回帰のSIMEX]\label[meidai]{prop:18-simex}
+\cref{thm:18-atten}の(H1)から(H4)に加え、$\sigma_u^2>0$、$N_i$は$(X,U,\varepsilon)$と独立とする。
+(a) 傾きの極限は$b(\zeta)=\beta_x\sigma_x^2/\{\sigma_x^2+(1+\zeta)\sigma_u^2\}$で、$c=1/(1-\lambda)>1$を使うと$b(\zeta)=\beta_x(c-1)/(c+\zeta)$。
+(b) 有理式$A/(B+\zeta)$を$\beta_x\ne0$の$b$の2点に合わせると$(A,B)=(\beta_x(c-1),c)$に一意に決まり、$\zeta=-1$の値は$\beta_x$。
+(c) $\zeta=0,1,2$の3点を通る2次式の$\zeta=-1$の値は
+\[
+P(-1)=3b(0)-3b(1)+b(2)=\beta_x\Bigl\{1-\frac{6}{c(c+1)(c+2)}\Bigr\}.
+\]
+$\beta_x>0$なら$b(0)<P(-1)<\beta_x$である。\ \Shoumei
+\end{meidai}
+\begin{proof}
+(a) $\sqrt\zeta\,\sigma_uN$を足した$U'$は\cref{thm:18-atten}の(H3)、(H4)を満たすから、同定理(a)による。$c=\sigma_x^2/\sigma_u^2+1$。
+(b) $A/(B+\zeta_k)=\beta_x(c-1)/(c+\zeta_k)$（$k=1,2$）を逆数にすると$(B+\zeta_k)/A=(c+\zeta_k)/\{\beta_x(c-1)\}$。$\zeta_1\ne\zeta_2$の2本の1次式の比較から$A,B$が決まる。
+(c) 2次式の$-1$の値が$3P(0)-3P(1)+P(2)$であることは、$P(\zeta)=1,\zeta,\zeta^2$で確かめられる。$a=\beta_x(c-1)$とおくと
+\[
+P(-1)=a\Bigl(\frac3c-\frac3{c+1}+\frac1{c+2}\Bigr)=\frac{a(c^2+4c+6)}{c(c+1)(c+2)}.
+\]
+$(c-1)(c^2+4c+6)=c(c+1)(c+2)-6$から式を得る。また$P(-1)-b(0)=a(c+4)/\{c(c+1)(c+2)\}>0$。
+\end{proof}
+
+$\lambda=1/2$、$\beta_x=1$では$b(\zeta)=1/(2+\zeta)$、素の値は$0.5$、2次式の外挿は$0.75$、有理式は$1$である（\cref{fig:18-simex}）。SIMEXは外挿関数の選び方に依存する近似法であり、単回帰以外では正しい関数の形が分からないことが多い。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=82mm,height=52mm,xmin=-1.15,xmax=2.2,ymin=0,ymax=1.1,
+ xlabel={$\zeta$（足した誤差の倍率）},ylabel={傾きの極限},label style={font=\small},tick label style={font=\footnotesize},
+ legend style={font=\scriptsize,draw=none}]
+\addplot[bkblue,thick,domain=-1:2.2,samples=60]{1/(2+x)};\addlegendentry{$b(\zeta)=1/(2+\zeta)$}
+\addplot[bkred,thick,densely dashed,domain=-1:2.2]{1/2-5*x/24+x^2/24};\addlegendentry{3点の2次式}
+\addplot[only marks,mark=*] coordinates {(0,0.5) (1,0.3333) (2,0.25)};
+\addplot[only marks,mark=o] coordinates {(-1,1) (-1,0.75)};
+\end{axis}
+\end{tikzpicture}
+\caption{SIMEXの外挿。黒丸は得られる3点、白丸は$\zeta=-1$での値。}\label{fig:18-simex}
+\end{figure}
+
+\subsection{補正スコア}
+
+\emphx{補正スコア}は、$(Y,W)$の関数で、$(Y,X)$を与えた条件つき期待値が「$X$を使ったときのスコア」になるものを作って解く方法である\cite{nakamura1990}（R2、原文は読んでいない\Inyou）。たとえば非差異的な古典的誤差では$\E[W^2-\sigma_u^2\mid X]=X^2$なので、線形回帰の正規方程式の$X^2$をこれで置き換えられる。単回帰では、中心化した母集団の方程式$\E[(X-\mu)(Y-\beta_0-bX)]=0$の代わりに
+\[
+\Cov(W,Y)-b\,(\Var W-\sigma_u^2)=0
+\]
+を解くことになる。\cref{thm:18-atten}の仮定のもとでは$\Cov(W,Y)=\beta_x\sigma_x^2$、$\Var W-\sigma_u^2=\sigma_x^2>0$だから、解は$b=\beta_x$である。標本では$\Var W$の推定値が$\sigma_u^2$以下になることがあり、そのとき推定値は意味を失う。
+
+\section{誤分類}\label{sec:18-mis}
+
+\subsection{結果の誤分類}
+
+\begin{meidai}[結果の誤分類]\label[meidai]{prop:18-outcome}
+$Y,Y^*\in\{0,1\}$、曝露$A$は有限個の値をとり$\Prob(A=a)>0$。(H1) $\Prob(Y^*=1\mid Y=1,A)=\mathrm{Se}$、$\Prob(Y^*=0\mid Y=0,A)=\mathrm{Sp}$が曝露によらない定数。$p_a=\Prob(Y=1\mid A=a)$、$q_a=\Prob(Y^*=1\mid A=a)$とする。このとき
+\[
+q_a=(1-\mathrm{Sp})+J p_a,\qquad q_1-q_0=J(p_1-p_0).
+\]
+\Shoumei
+\end{meidai}
+\begin{proof}
+$Y$の値で分けて、$q_a=\mathrm{Se}\,p_a+(1-\mathrm{Sp})(1-p_a)$。引き算で定数項が消える。
+\end{proof}
+
+リスク差は一律に$J$倍になる。リスク比は$q_1/q_0=(1-\mathrm{Sp}+Jp_1)/(1-\mathrm{Sp}+Jp_0)$で、1つの倍率では書けない。$\mathrm{Se}=0.8$、$\mathrm{Sp}=0.9$では、真のリスク比がともに$2$の$(p_0,p_1)=(0.1,0.2)$と$(0.2,0.4)$が、観測では$24/17\approx1.41$と$19/12\approx1.58$になる。オッズ比も同様で、真の$2.25$と$2.67$が$1.54$と$1.94$になる。例外は$\mathrm{Sp}=1$かつ$J>0$のときのリスク比で、$q_1/q_0=p_1/p_0$となる（$p_0>0$）。
+
+\subsection{2値の曝露の非差異的な誤分類}
+
+\begin{teiri}[2値曝露の非差異的な誤分類]\label[teiri]{thm:18-exp}
+$A,A^*,Y\in\{0,1\}$とする。
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $p=\Prob(A=1)\in(0,1)$。
+\item $\Prob(A^*=1\mid A=1)=\mathrm{Se}$、$\Prob(A^*=0\mid A=0)=\mathrm{Sp}$。
+\item 非差異的：$A^*\indep Y\mid A$。
+\item $q=\Prob(A^*=1)=p\,\mathrm{Se}+(1-p)(1-\mathrm{Sp})\in(0,1)$。
+\end{enumerate}
+$r_a=\Prob(Y=1\mid A=a)$、$r_s^*=\Prob(Y=1\mid A^*=s)$とおく。
+(a) $r_1^*-r_0^*=\kappa(r_1-r_0)$、$\kappa=\dfrac{p(1-p)J}{q(1-q)}$。
+(b) $\abs\kappa\le1$。$\kappa$の符号は$J$の符号で、$\abs\kappa=1$となるのは$A^*=A$（a.s.）か$A^*=1-A$（a.s.）のときに限る。
+(c) $J\ge0$、$0<r_0\le r_1<1$なら、リスク差・リスク比・オッズ比の観測値は、いずれも効果なし（$0$または$1$）と真の値の間にある。\ \Shoumei
+\end{teiri}
+\begin{proof}
+$\pi_s=\Prob(A=1\mid A^*=s)$とおく。ベイズの定理より
+\[
+\pi_1=\frac{p\,\mathrm{Se}}{q},\qquad\pi_0=\frac{p(1-\mathrm{Se})}{1-q}
+\]
+（(H1)、(H2)、(H4)）。(H3)より$\Prob(Y=1\mid A=a,A^*=s)=r_a$（確率$0$の組は下の和に現れない）だから、全確率の公式で
+\[
+r_s^*=(1-\pi_s)r_0+\pi_sr_1,\qquad r_1^*-r_0^*=(\pi_1-\pi_0)(r_1-r_0).
+\]
+通分すると$\pi_1-\pi_0=p(\mathrm{Se}-q)/\{q(1-q)\}$で、$\mathrm{Se}-q=(1-p)(\mathrm{Se}+\mathrm{Sp}-1)$だから$\pi_1-\pi_0=\kappa$。
+(b) $\kappa$は2つの確率の差なので$\abs\kappa\le1$。符号は分子の$J$で決まる（(H1)、(H4)）。$\kappa=1$は$\pi_1=1,\pi_0=0$、すなわち$\Prob(A\ne A^*)=q(1-\pi_1)+(1-q)\pi_0=0$と同値で、$\kappa=-1$も同様に$A^*=1-A$と同値である。
+(c) $\kappa\ge0$なら$\pi_0\le\pi_1$で、$r_0\le r_0^*\le r_1^*\le r_1$。リスクの差、比、オッズ比は$g(r_1)-g(r_0)$（$g$はそれぞれ$r$、$\log r$、$\logit r$、いずれも増加関数）の形かその指数関数だから、$0\le g(r_1^*)-g(r_0^*)\le g(r_1)-g(r_0)$。
+\end{proof}
+
+$\mathrm{Se}+\mathrm{Sp}>1$なら$0$へ縮み、$=1$なら関連が消え（観測値が真の曝露と独立になる）、$<1$なら符号が逆になる。倍率は結果の誤分類の$J$と違い、曝露割合$p$にも依存する。
+
+\begin{reidai}\label[reidai]{reidai:18-mis}
+人工の値$p=0.2$、$\mathrm{Se}=0.8$、$\mathrm{Sp}=0.9$、$(r_0,r_1)=(0.1,0.3)$。$J=0.7$、$q=0.24$で$\kappa=0.2\times0.8\times0.7/(0.24\times0.76)\approx0.614$。観測されるリスク差は$0.614\times0.2\approx0.123$。同じ$\mathrm{Se},\mathrm{Sp}$の結果の誤分類なら$0.7\times0.2=0.14$になる。
+\end{reidai}
+
+\subsection{「非差異的なら$0$へ」が成り立たない場面}
+
+\begin{hanrei}[曝露が3水準]\label[hanrei]{cex:18-three}
+水準$0,1,2$が各$1/3$、真のリスク$0.10,0.12,0.30$。水準$2$の$1/4$が水準$1$と記録され、誤りは結果によらない（非差異的）。観測の水準$1$は、真の水準$1$と$2$が$4:1$で混ざるのでリスク$(4\times0.12+0.30)/5=0.156$となる。中間の水準の効果は$0.02$から$0.056$へ\textbf{大きくなる}。\cref{thm:18-exp}の仮定のうち曝露が2値であることだけを外した例である。この現象は\cite{dosemeci1990}で指摘された（R2、原文は読んでいない）。
+\end{hanrei}
+
+\cref{thm:18-exp}は\textbf{母集団の値}の主張で、個々の研究の推定値の主張ではない\cite{jurek2005}（R2、原文は読んでいない）。曝露群$10$人中$3$人発症、非曝露群$10$人中$1$人発症（リスク差$0.2$）で、発症していない曝露者1人が非曝露と記録されると、推定値は$3/9-1/11\approx0.242$と真の表より大きくなる。非差異的で確率的な誤分類でも、こうした結果は正の確率で起こる。
+
+\begin{hanrei}[誤りどうしの相関]\label[hanrei]{cex:18-dep}
+$A,Y$は独立（効果なし）、$\Prob(A=1)=p\in(0,1)$、$\Prob(Y=1)=r\in(0,1)$。確率$\pi\in(0,1)$で、真の値によらず曝露も結果も「あり」と答える人がいて、それは$(A,Y)$と独立だとする。$\Prob(A^*=1\mid A=a,Y=y)=\pi+(1-\pi)a$は$y$によらず、結果の記録も同様に曝露によらない。しかし観測のリスク差は$\pi(1-r)/\{\pi+(1-\pi)p\}>0$である（数え上げ。\texttt{check\_ch18.py}）。各々が非差異的でも、誤りが互いに独立でなければ$0$から離れうる\cite{kristensen1992}（R2、原文は読んでいない）。
+\end{hanrei}
+
+\begin{hanrei}[連続量を誤差つきで測って2値にする]\label[hanrei]{cex:18-cut}
+$X$を$\{0,1,2\}$の一様な値、$A=\ind\{X\ge1\}$、結果のリスクは$X=0,1,2$で$0.1,0.2,0.4$。$W=X+U$、$U$は$\{-1,0,1\}$の一様で$(X,Y)$と独立（非差異的）、$A^*=\ind\{W\ge1\}$とする。$A=1$の人のうち$A^*=1$となる割合は、発症者で$8/9$、非発症者で$17/21$となる。同じ$A=1$でも発症者は$X=2$が多く、誤って$0$に落ちにくいからである。\textbf{2値にした曝露の誤分類は差異的になる}\cite{flegal1991}（R2、原文は読んでいない）。
+\end{hanrei}
+
+\section{積分観測という「誤差」}\label{sec:18-integral}
+
+拡散過程を区間平均で観測すると、値は点の値からずれる。これを測定誤差と呼びたくなるが、性質が違う。$X_t=\sigma W_t$（$\sigma>0$定数、$W$はブラウン運動で、この節だけの記号）、$\bar X_k=\Delta^{-1}\int_{(k-1)\Delta}^{k\Delta}X_t\,\dd t$、$D_k=\bar X_{k+1}-\bar X_k$とする。PR9 定理6.3の仮定（$X$がこの形で、露光幅が間隔$\Delta$に等しい）が満たされ、$\Var D_k=\tfrac23\sigma^2\Delta$、$\Cov(D_k,D_{k+1})=\tfrac16\sigma^2\Delta$、ラグ2以上は$0$である\Inyou。値は直接にも確かめられる。$D_k=\Delta^{-1}\int_0^\Delta(X_{k\Delta+s}-X_{(k-1)\Delta+s})\,\dd s$で、長さ$\Delta$の増分どうしの共分散は重なりの長さ$\times\sigma^2$である。経路は連続で、被積分関数の絶対値の期待値は有界区間で有界だから、フビニの定理で期待値と積分を交換できて
+\begin{align*}
+\Var D_k&=\frac{\sigma^2}{\Delta^2}\int_0^\Delta\!\!\int_0^\Delta(\Delta-\abs{s-s'})\,\dd s\,\dd s'=\frac23\sigma^2\Delta,\\
+\Cov(D_k,D_{k+1})&=\frac{\sigma^2}{\Delta^2}\int_0^\Delta\!\!\int_0^\Delta(s-s')_+\,\dd s\,\dd s'=\frac16\sigma^2\Delta .
+\end{align*}
+（$D_{k+1}$の増分は$\Delta$だけ後ろにあり、重なりは$(s-s')_+$。）
+
+一方、点の値に独立な誤差が乗る$Y_k=\sigma W_{k\Delta}+e_k$（$e_k$は$W$と独立で平均$0$、分散$\sigma_u^2>0$、互いに無相関）では、PR9 定理6.19の(a)、(b)と命題6.24の場合で、次のようになる。
+
+\begin{center}\small
+\begin{tabular}{@{}L{0.36\linewidth}L{0.28\linewidth}L{0.28\linewidth}@{}}
+\toprule
+ & 区間平均の差分 & 誤差つきの点の差分\\
+\midrule
+分散 & $\tfrac23\sigma^2\Delta$ & $\sigma^2\Delta+2\sigma_u^2$\\
+隣の共分散 & $+\tfrac16\sigma^2\Delta$ & $-\sigma_u^2$\\
+差分の2乗和（期間$T=n\Delta$固定、$n\to\infty$） & $\tfrac23\sigma^2T$へ（$\sigma^2$を$2/3$倍） & 発散（$\sigma^2$を大きく見積もる）\\
+\bottomrule
+\end{tabular}
+\end{center}
+\noindent 区間平均の$L^2$収束はPR9 定理6.3(c)、発散は$e_k$が独立同分布で$\sigma_u^2>0$の場合のPR9 定理6.19(c)による。
+
+区間平均のずれ$U_k=\bar X_k-X_{k\Delta}$は古典的でもバークソンでもない。$\Cov(U_k,X_{k\Delta})=-\sigma^2\Delta/2$、$\Cov(U_k,\bar X_k)=-\sigma^2\Delta/6$で、真の値とも測った値とも相関する（$\E[X_sX_t]=\sigma^2\min(s,t)$を区間で積分）。「誤差」という1つの言葉で、補正の式を使い回してはいけない。積分観測の拡散過程の推定は\cite{gloter2000,ditlevsen2004}とPR9第6章を見よ（原文は読んでいない）。
+
+\section{数値実験}\label{sec:18-sim}
+
+\texttt{verify/sim\_ch18.py}は、合格の基準を実行前に書き、シード$18001$、$18002$、$18003$で独立に実行した（人工データ。失敗した反復は$0$件）。$\gamma_z=0.8$、$\sigma_{x\mid z}^2=\sigma_u^2=1$（$\lambda=1/2$）。括弧内はモンテカルロ標準誤差。
+
+\begin{table}[htbp]
+\centering\footnotesize
+\caption{3シードの推定値の平均の範囲。標準誤差は3シードの最大。}\label{tab:18-sim}
+\begin{tabular}{@{}llll@{}}
+\toprule
+項目 & 理論値 & 推定値 & 設定\\
+\midrule
+定理：$\beta_x^*$, $\beta_z^*$（$\beta_x=1,\beta_z=0$） & $0.5$, $0.4$ & $0.499$–$0.501$, $0.397$–$0.403$ (0.003) & $n=2000$, 200回\\
+線形、補正なし$X$ & $0.5$ & $0.500$ (0.001) & $n=4000$, 200回\\
+線形、回帰較正（$\beta_x=1,\beta_z=0.5$） & $1$, $0.5$ & $1.001$–$1.004$, $0.498$–$0.500$ (0.003) & 同上\\
+ロジスティック、補正なし／較正（$\beta_x=1$） & （$1$） & $0.456$–$0.460$ ／ $0.913$–$0.924$ (0.005) & 同上\\
+SIMEX：2次／有理式 & $0.75$, $1$ & $0.749$–$0.751$ ／ $1.001$–$1.006$ (0.006) & $n=2000$, 100回\\
+バークソン誤差、補正なし & $1$ & $0.996$–$1.002$ (0.002) & $n=2000$, 200回\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+全項目が事前の基準を満たした。基準は、理論値のある項目では理論値から3標準誤差以内（補正なしと2次式の値は真値から3標準誤差の外）、ロジスティックでは「較正した値は$1$より3標準誤差を超えて小さく、補正なしより$1$に近い」である。ロジスティックの較正の偏りは約$-0.08$で、母集団の極限を数値積分で求めると$0.916$である。
+
+\section{使えない場面}\label{sec:18-limits}
+
+\begin{enumerate}[leftmargin=*]
+\item \textbf{「測定誤差は関連を弱めるだけだから保守的」。}誤差のある変数が1つでも$Z$の係数はどちらにもずれ（\cref{thm:18-main}）、3水準の曝露（\cref{cex:18-three}）、誤りの相関、2値化（\cref{cex:18-cut}）、差異的な誤差では向きが決まらない。「弱める」と言えるのは、この章で仮定を置いて示した場合（線形回帰の$X$の係数、2値曝露の非差異的な誤分類）の母集団の値についてである。
+\item \textbf{バークソン誤差を古典的誤差として補正する。}\cref{prop:18-berk}の傾きは偏っていないのに、$\lambda<1$で割ると$\beta/\lambda$になり、$\beta\ne0$なら偏る。
+\item \textbf{回帰較正を非線形モデルで厳密とみなす。}\cref{eq:18-probit}の型の偏りが残る。
+\item \textbf{データだけから誤差の大きさを決める。}単回帰・正規で$(Y,W)$の分布は平均と共分散行列で決まる。$\E=0$、$\Var Y=\Var W=2$、$\Cov=1$は、
+$(\beta_x,\sigma_x^2,\sigma_u^2,\sigma_\varepsilon^2)=(1/2,2,0,3/2)$でも$(1,1,1,1)$でも実現する（$X,U,\varepsilon$は独立な正規）。同じ分布を与える母数が2組あるので$\beta_x$は識別できない。
+\item \textbf{結果の誤差も曝露の誤差と同じと考える。}結果の古典的な誤差$Y'=Y+e$（$\E e=0$、分散有限、$\Cov(e,X)=0$）は、線形回帰の傾きを変えず、精度だけを下げる。$\Cov(e,X)=0$を外して$e=\delta X$とすると傾きは$\beta+\delta$。また2値の結果の誤分類はロジスティックで偏りを生む。$\mathrm{Sp}=1$、$\mathrm{Se}<1$でも、$\Prob(Y^*=1\mid X)=\mathrm{Se}\,\expit(\alpha+\beta X)$のロジットの傾きは$\beta(1-\pi)/(1-\mathrm{Se}\,\pi)$（$\pi=\expit(\alpha+\beta X)$）である。$\beta\ne0$なら$X$の値で変わるので$Y^*$はロジスティックモデルに従わず、この傾きの絶対値は$\abs\beta$より小さい。
+\end{enumerate}
+
+\medskip
+\needspace{14\baselineskip}
+\noindent 発展編III（第13章から第18章）の「何が識別でき、何に外の情報か事前の決め事が要るか」をまとめる。
+
+\begin{center}\footnotesize
+\begin{tabular}{@{}lL{0.40\linewidth}L{0.45\linewidth}@{}}
+\toprule
+章 & この章の仮定のもとでデータと設計から分かるもの & 外の情報、事前の指定、確かめられない仮定\\
+\midrule
+13 & 正準同時分布のもとでの境界と過誤 & 解析時刻と消費関数を結果を見る前に決めること\\
+14 & 結合検定の水準（各段階の$p$値が有効なら） & 事前分布、外部データが現在の対象と交換できること\\
+15 & 多重性の過誤（前もって決めた手順と有効な$p$値） & 非劣性の一定性と試験の感度\\
+16 & 研究間の平均と分散（モデルのもと） & 公表されない研究、閉路のない比較の整合性\\
+17 & 対象集団の検証データでの較正と判別 & 外の集団への移行（分布が何について変わらないか）、因果の仮定\\
+18 & 誤差を含む変数どうしの関連 & $\sigma_u^2$（反復測定や検証研究）、$\mathrm{Se},\mathrm{Sp}$、非差異性\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{summarybox}
+\begin{itemize}
+\item 古典的$W=X+U$（$U\indep X$）とバークソン$X=W+U$（$U\indep W$）は分散の大小が逆。非差異的は$W\indep Y\mid(X,Z)$。
+\item 古典的誤差（$U$が$X,Z,\varepsilon$と無相関）では$\beta_x^*=\lambda\beta_x$、$\beta_z^*=\beta_z+(1-\lambda)\gamma_z\beta_x$。交絡因子の誤差は残差交絡を残す。
+\item バークソン誤差は、$\E U=0$、$U$が$W$と、$\varepsilon$が$W$と無相関なら、線形回帰の傾きを偏らせない。非線形では型による。
+\item 回帰較正は線形では一致、非線形では近似。SIMEXは外挿関数に依存。どれも誤差の大きさの情報が要る。
+\item 2値曝露の非差異的な誤分類（他の誤差なし）は、$J>0$なら極限で$0$へ、$\kappa=p(1-p)J/\{q(1-q)\}$倍。3水準、相関した誤り、2値化、有限標本では保証がない。
+\item 区間平均の差分は分散$\tfrac23\sigma^2\Delta$、隣の共分散は$+\tfrac16\sigma^2\Delta$。点の誤差では隣の共分散が負。
+\end{itemize}
+訳語：古典的誤差（classical error）、バークソン誤差（Berkson error）、非差異的（nondifferential）、信頼性の比（reliability ratio）、回帰較正（regression calibration）、補正スコア（corrected score）、誤分類（misclassification）、残差交絡（residual confounding）。
+\end{summarybox}
+
+\section{演習}\label{sec:18-ex}
+
+\begin{enshu}\label[enshu]{enshu:18-A1}\Nan{A}（目安8分。道具：\cref{thm:18-atten}）\quad
+$\sigma_x^2=16$、$\sigma_u^2=9$、$\sigma_\varepsilon^2=21$、$\beta_x=0.5$で、\cref{thm:18-atten}の仮定が成り立つ。$\lambda$、$W$への回帰の傾きの極限、残差分散、$\Corr(X,Y)$と$\Corr(W,Y)$を求めよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:18-A2}\Nan{A}（目安8分。道具：\cref{thm:18-main}）\quad
+$\beta_x=-2$、$\beta_z=1$、$\gamma_z=0.5$、$\sigma_{x\mid z}^2=3$、$\sigma_u^2=1$とする。$\beta_x^*,\beta_z^*$を求めよ。$\gamma_z=-0.5$ではどうなるか。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:18-A3}\Nan{A}（目安8分。道具：\cref{prop:18-outcome}）\quad
+結果の感度$0.8$、特異度$0.9$が曝露によらず分かっている。観測されたリスクは非曝露群$0.17$、曝露群$0.31$（人工データ、母集団の値とする）。真のリスク、リスク差、観測と真のリスク比を求めよ。
+\end{enshu}
+
+\needspace{6\baselineskip}
+\begin{enshu}\label[enshu]{enshu:18-B1}\Nan{B}（目安20分。道具：\cref{prop:18-rep,thm:18-rc}）\quad
+$n=500$人の血圧の2回測定$W_1,W_2$について$\sum(W_{1i}-W_{2i})^2=20000$。$W_1$の$Z$への回帰の残差分散は$80$、傾きは$4$。$Y$の$(W_1,Z)$への回帰の係数は$0.6$と$1.5$（人工データ）。2回の誤差は互いに、また真の値・$Z$と無相関とする。(1) $\hat\sigma_u^2,\hat\lambda$、(2) 回帰較正で補正した$\beta_x,\beta_z$、(3) 2回の平均を説明変数に使うときの信頼性の比の推定値を求めよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:18-B2}\Nan{B}（目安20分。道具：\cref{thm:18-exp}）\quad
+コホート$10000$人（人工データ、母集団とみなす）で、記録上の曝露ありは$4100$人で発症$950$人、なしは$5900$人で発症$650$人。曝露の記録は非差異的で$\mathrm{Se}=0.9$、$\mathrm{Sp}=0.8$と分かっている。(1) 真の曝露割合$p$、(2) $\kappa$、(3) 真の曝露ごとのリスクを求め、記録上のリスク差と比べよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:18-B3}\Nan{B}（目安20分。道具：(K2)、(K3)）\quad
+$X=W+U$、$U$は$W$と独立で$[-c,c]$上の一様分布（$c>0$）とし、$\E[Y\mid X,W]=e^{\alpha+\beta X}$（$\beta\ne0$）、$Y$は可積分とする。(1) $\E[Y\mid W]$を求め、$\alpha,\beta$のうちどれがずれるかを言え。(2) $U$の分散が$W$とともに変わる場合（$W$を与えた$U$が$[-W,W]$上の一様分布、$W>0$）はどうか。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:18-C1}\Nan{C}（目安45分。道具：\cref{thm:18-atten}、共分散の計算）\quad
+$Y=\beta_0+\beta X+\varepsilon$、$W=X+U$で、$X,U,\varepsilon$は平均を除いて互いに無相関、$\E U=\E\varepsilon=0$、$\Var X>0$、2次の積率は有限とする。$v_w=\Var W$、$v_y=\Var Y$、$c=\Cov(W,Y)\ne0$が与えられているとする。(1) $\beta$の符号は$c$の符号で、$\abs c/v_w\le\abs\beta\le v_y/\abs c$を示せ。(2) この範囲のどの$\beta$も、独立な正規変数のモデルで実現できることを示せ。(3) $\lambda\ge0.6$が外部情報で分かるときの範囲を求めよ。
+\end{enshu}
+
+\begin{enshu}\label[enshu]{enshu:18-D1}\Nan{D}（目安数時間）\quad
+\cref{sec:18-integral}の区間平均に独立な誤差が乗る$Z_k=\bar X_k+e_k$（$e_k$は平均$0$、分散$\sigma_u^2$、互いに無相関、$X=\sigma W$と独立）を考える。$D_k=Z_{k+1}-Z_k$の分散と隣の共分散を求め、2つの値から$\sigma^2$と$\sigma_u^2$を推定する方法を作れ。点の誤差のモデルと取り違えると何が起きるかを模擬で調べ、ドリフトや状態に依存する拡散係数がある場合にどこが崩れるかを考えよ。
+\end{enshu}

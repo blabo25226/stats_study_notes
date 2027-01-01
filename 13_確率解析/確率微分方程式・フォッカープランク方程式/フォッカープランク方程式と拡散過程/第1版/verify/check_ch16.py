@@ -387,5 +387,69 @@ for y_, u_, lam_ in ((1.0, 2.0, 0.96), (2.0, 1.0, 0.63), (0.5, 1.0, 1.39)):
     S_ = ndtr((y_ - u_) / np.sqrt(u_)) - np.exp(2 * y_) * ndtr((-y_ - u_) / np.sqrt(u_))
     check("update example", round(f_ / S_, 2) == lam_)
 
+# --- 独立検証の指摘への対応で書いた式 ---------------------------------
+# 例題16.5(2): gamma は 1/2 から 1/3 へ単調に下がる
+s_ = solve_ivp(lambda t, z: [1 - 2 * z[0] - 3 * z[0] ** 2], (0, 3), [0.5], rtol=1e-12, atol=1e-13, t_eval=np.linspace(0, 3, 150))
+check("riccati monotone", np.all(np.diff(s_.y[0]) < 0) and s_.y[0, -1] > 1 / 3 and s_.y[0, -1] - 1 / 3 < 1e-5)
+# 例題16.3: 付表の補間値
+check("update table", abs(ndtr(-1 / np.sqrt(2)) - 0.23975) < 1e-5 and abs(ndtr(-3 / np.sqrt(2)) - 0.01695) < 5e-6
+      and round(0.23975 - 7.3891 * 0.01695, 4) == 0.1145)
+# 例16.24: t=0 でのハザード比の対数の傾きは -(mu1^2-mu0^2)/2
+sl_ = (np.log(haz(0.03, 1.5) / haz(0.03, 0.5)) - np.log(haz(0.02, 1.5) / haz(0.02, 0.5))) / 0.01
+check("HR slope at 0", abs(sl_ + 1.0) < 2e-3, sl_)
+
+
+# 演習D1: 開き角 pi/m では鏡像の和が厳密な解。n=1 の項の漸近式と比べる
+def wedge_images(t, r0, th0, m, n=1200):
+    om = np.pi / m
+    R = r0 + 9 * np.sqrt(t)
+    xr, wr = np.polynomial.legendre.leggauss(n)
+    r = (xr + 1) * R / 2
+    wr = wr * R / 2
+    xa, wa = np.polynomial.legendre.leggauss(80)
+    th = (xa + 1) * om / 2
+    wa = wa * om / 2
+    rr, tt = r[:, None], th[None, :]
+    p = 0.0
+    for j in range(m):
+        for sign, ang in ((1, th0 + 2 * j * om), (-1, -th0 + 2 * j * om)):
+            p = p + sign * np.exp(-(rr**2 + r0**2 - 2 * rr * r0 * np.cos(tt - ang)) / (2 * t))
+    return np.sum(wr[:, None] * wa[None, :] * rr * p) / (2 * np.pi * t)
+
+
+from scipy.special import gamma as Gam  # noqa: E402
+
+for m_ in (1, 2, 3, 4):
+    t_, r0_, th0_ = 400.0, 1.0, 0.37 * np.pi / m_
+    nu_w = m_
+    asym = 4 / np.pi * np.sin(nu_w * th0_) * Gam(nu_w / 2 + 1) / Gam(nu_w + 1) * (r0_**2 / (2 * t_)) ** (nu_w / 2)
+    ex = wedge_images(t_, r0_, th0_, m_)
+    check(f"wedge tail m={m_}", abs(ex / asym - 1) < 5e-3, (ex, asym))
+
+# 演習D2: 出口別のラプラス変換 (有限差分) と、C=lim g e^{m gamma}
+v_, d_, L_ = 0.9, 0.35, 1.0
+for s0 in (0.5, 3.0):
+    N = 2000
+    hh = L_ / N
+    main = -1 / hh**2 - s0
+    up_ = 0.5 / hh**2 + v_ / (2 * hh)
+    lo_ = 0.5 / hh**2 - v_ / (2 * hh)
+    A_ = sp.diags([np.full(N - 2, lo_), np.full(N - 1, main), np.full(N - 2, up_)], [-1, 0, 1], format="csc")
+    gm_ = np.sqrt(v_**2 + 2 * s0)
+    i_ = round(d_ / hh) - 1
+    for name_, rhs0, ex in (("low", (0, -lo_), np.exp(-v_ * d_) * np.sinh(gm_ * (L_ - d_))),
+                            ("high", (N - 2, -up_), np.exp(v_ * (L_ - d_)) * np.sinh(gm_ * d_))):
+        b_ = np.zeros(N - 1)
+        b_[rhs0[0]] = rhs0[1]
+        check(f"D2 laplace {name_} s={s0}", abs(splu(A_).solve(b_)[i_] - ex / np.sinh(gm_ * L_)) < 1e-6)
+for d2, Cex in ((0.35, np.exp(-v_ * 0.35)), (0.65, np.exp(v_ * 0.35)), (0.5, 2 * np.cosh(v_ * 0.5))):
+    gm_ = np.sqrt(v_**2 + 2 * 2000.0)
+    g_ = (np.exp(-v_ * d2) * np.sinh(gm_ * (1 - d2)) + np.exp(v_ * (1 - d2)) * np.sinh(gm_ * d2)) / np.sinh(gm_)
+    check(f"D2 constant d={d2}", abs(g_ * np.exp(min(d2, 1 - d2) * gm_) / Cex - 1) < 1e-6)
+# 断面: a2/a1
+x0_, ell_, tau_ = 0.3, 1.0, 0.4
+a_ = lambda n: np.sin(n * np.pi * x0_ / ell_) * np.exp(-tau_ * n * n)
+check("D2 a2/a1", abs(a_(2) / a_(1) - 2 * np.cos(np.pi * x0_) * np.exp(-3 * tau_)) < 1e-12)
+
 print(f"checks: {N_CHECK}, failed: {len(FAIL)} {FAIL}")
 sys.exit(1 if FAIL else 0)

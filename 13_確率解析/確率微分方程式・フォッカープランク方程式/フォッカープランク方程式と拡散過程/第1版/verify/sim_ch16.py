@@ -97,7 +97,8 @@ for m in range(1, 801):
     hist.append((0.01 * m, h * P.sum(), O, K))
 hist = np.array(hist)
 plt.figure(figsize=(5.0, 2.7))
-for col, ls, nm in ((1, "-", "$S(t)$"), (2, "--", "outflow"), (3, ":", "killed")):
+plt.rcParams["font.family"] = ["DejaVu Sans", "MS Gothic"]  # 凡例の日本語
+for col, ls, nm in ((1, "-", "$S(t)$"), (2, "--", "流出"), (3, ":", "消滅")):
     plt.plot(hist[:, 0], hist[:, col], ls, color="k", label=nm)
 plt.xlabel("$t$")
 plt.legend(frameon=False)

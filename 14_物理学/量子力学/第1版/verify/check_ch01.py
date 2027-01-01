@@ -97,7 +97,7 @@ def check_planck_series_and_variance() -> None:
     T_sun = 5778.0
     lam_sun = (2.897771955e-3 / T_sun) * 1e9  # nm
     print(f"Sun T={T_sun} K: lambda_max={lam_sun:.1f} nm")
-    # 鉄の赤熱（T=1000 K）と白熱（T=3000 K）
+    # 1.1節の色の例（T=1000, 3000, 5000 K）
     for T in [1000.0, 3000.0, 5000.0]:
         print(f"T={T:4.0f} K: lambda_max={2.897771955e-3 / T * 1e9:.0f} nm, M={sigma * T**4:.3e} W/m^2")
 
@@ -144,7 +144,7 @@ def check_compton() -> None:
 
 
 def check_debroglie_and_bragg() -> None:
-    """電子のド・ブロイ波長（非相対論・相対論）とブラッグ条件（デヴィソン・ガーマー）。"""
+    """電子のド・ブロイ波長（非相対論・相対論）とデヴィソン・ガーマーの表面回折。"""
     mc2_eV = (m_e * c * c) / eV
     print(f"m_e c^2 = {mc2_eV / 1e3:.3f} keV")
     for V in [54.0, 100.0, 1.0e4, 1.0e6]:
@@ -156,12 +156,14 @@ def check_debroglie_and_bragg() -> None:
         print(f"V={V:8.0f} V: lam_nr={lam_nr*1e9:.5f} nm, lam_rel={lam_rel*1e9:.5f} nm, diff={rel_diff:.3e}")
         # 1 + K/(2mc^2) との関係: lam_nr / lam_rel = sqrt(1 + K/(2mc^2))
         assert abs((lam_nr / lam_rel) - math.sqrt(1.0 + K / (2.0 * m_e * c * c))) < 1e-12
-    # デヴィソン・ガーマー: V = 54 V, 散乱角 phi = 50 deg -> 視射角 theta = (180-50)/2 = 65 deg
+    # デヴィソン・ガーマー: 垂直入射、法線から phi = 50 deg、表面の原子列 D = a sqrt(3/8) の1次
     lam_54 = h / math.sqrt(2.0 * m_e * e * 54.0)
-    d_ni = lam_54 / (2.0 * math.sin(math.radians(65.0)))
-    print(f"Davisson-Germer: lam(54V)={lam_54*1e9:.4f} nm, d={d_ni*1e9:.4f} nm")
-    assert abs(lam_54 * 1e9 - 0.1669) < 0.001
-    assert abs(d_ni * 1e9 - 0.0921) < 0.001
+    D = 0.352e-9 * math.sqrt(3.0 / 8.0)
+    lam_row = D * math.sin(math.radians(50.0))
+    print(f"Davisson-Germer: lam(54V)={lam_54*1e9:.4f} nm, D={D*1e9:.4f} nm, D sin50={lam_row*1e9:.4f} nm")
+    assert abs(lam_54 * 1e9 - 0.1669) < 5e-5
+    assert abs(lam_row * 1e9 - 0.165) < 5e-4
+    assert abs(lam_row / lam_54 - 1.0) < 0.015
 
 
 def check_dimensional_analysis_and_bohr() -> None:
@@ -263,7 +265,7 @@ def check_scales() -> None:
 
 def check_exercises() -> None:
     """演習 A1〜D1 の値を再計算して表示する（掲載値との照合は check_printed_values）。"""
-    # A1: ナトリウム仕事関数 W = 2.28 eV（説明用・文献の典型範囲値）、lambda = 400 nm
+    # A1: ナトリウム仕事関数 W = 2.28 eV（演習の設定値）、lambda = 400 nm
     W_eV = 2.28
     lam_A1 = 400.0e-9
     nu_A1 = c / lam_A1
@@ -386,6 +388,10 @@ def check_printed_values() -> None:
             close(sigma * T ** 4 / M, 1, 2e-3)
     close(a_r * 2.7255 ** 4 / 4.18e-14, 1, 2e-3)
     close(b / 2.7255 * 1e3, 1.06, 5e-3)
+
+    # 積分の上端を 5 で切った場合の相対誤差（本文 24.5%）
+    I5, _ = integrate.quad(lambda x: x ** 3 / math.expm1(x) if x > 0 else 0.0, 0.0, 5.0)
+    close((1 - I5 / (math.pi ** 4 / 15)) * 100, 24.5, 0.05)
 
     # 1.2節: 遅れの見積もり、h/e、ミリカンの値、コンプトン
     t_acc = 2 * e / (1e-3 * math.pi * (0.1e-9) ** 2)

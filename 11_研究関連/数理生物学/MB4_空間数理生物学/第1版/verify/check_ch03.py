@@ -25,6 +25,188 @@ import numpy as np
 from scipy.optimize import minimize_scalar
 
 
+def _max_re(J, s, D):
+    return float(np.max(np.linalg.eigvals(J - s * np.diag(D)).real))
+
+
+def _critical_d(J, lo=1.0, hi=100.0):
+    """行列の固有値だけから臨界拡散比を二分法で求める（D_u=1, D_v=d）."""
+    def unstable(d):
+        res = minimize_scalar(lambda s: -_max_re(J, s, [1.0, d]), bounds=(1e-9, 5.0),
+                              method="bounded", options={"xatol": 1e-12})
+        return -res.fun > 0
+    assert not unstable(lo) and unstable(hi)
+    for _ in range(60):
+        mid = 0.5 * (lo + hi)
+        lo, hi = (lo, mid) if unstable(mid) else (mid, hi)
+    return hi
+
+
+def _band(J, D):
+    """det(J - s D) = 0 の2根（多項式の根として独立に解く）."""
+    a2 = D[0] * D[1]
+    a1 = -(D[1] * J[0, 0] + D[0] * J[1, 1])
+    a0 = np.linalg.det(J)
+    return np.sort(np.roots([a2, a1, a0]).real)
+
+
+def check_chapter_values():
+    """本文・解答の数値を、行列から独立に計算して照合する."""
+    J = np.array([[1.0, -2.0], [1.0, -1.5]])
+
+    # 例3.5
+    assert math.isclose(_critical_d(J), 4.5, abs_tol=1e-6)
+    assert _max_re(J, 1 / 3, [1, 4]) < 0
+    lo, hi = _band(J, [1, 6])
+    assert abs(lo - 0.136) < 5e-4 and abs(hi - 0.614) < 5e-4
+
+    # 例題3.1
+    vals, vecs = np.linalg.eig(J - 0.375 * np.diag([1.0, 6.0]))
+    i = int(np.argmax(vals.real))
+    lam, ratio = vals[i].real, (vecs[1, i] / vecs[0, i]).real
+    assert math.isclose(lam, (-25 + math.sqrt(713)) / 16, rel_tol=1e-12)
+    assert abs(lam - 0.1064) < 5e-5 and abs(ratio - 0.259) < 5e-4
+
+    # 反例3.7
+    for M, tr, det in (([[2, -5], [1, -3]], -1, -1), ([[1, -2], [2, -0.5]], 0.5, 3.5)):
+        M = np.array(M, float)
+        assert math.isclose(np.trace(M), tr) and math.isclose(np.linalg.det(M), det)
+        assert _max_re(M, 0.0, [1, 10]) > 0
+
+    # 反例3.10（L=4.0）と例題3.2（L=10）
+    kp = math.sqrt(_band(J, [1, 6])[1])
+    assert abs(kp - 0.7838) < 5e-5 and abs(math.pi / kp - 4.008) < 5e-4 and 4.0 < math.pi / kp
+    assert all(_max_re(J, (n * math.pi / 4.0) ** 2, [1, 6]) < 0 for n in range(0, 60))
+    assert [n for n in range(0, 60) if _max_re(J, (n * math.pi / 10.0) ** 2, [1, 6]) > 0] == [2]
+
+    # 図3.2の説明: 複素固有値から実固有値に分かれる点
+    Js = np.array([[0.8, 1.0], [-1.8, -1.0]])
+    dc = (35 + 15 * math.sqrt(5)) / 8
+    for d, expect in ((7.0, 0.147), (dc, 0.117), (10.0, 0.098)):
+        s = (2 * math.sqrt(1.8) - 1.8) / (d - 1)
+        assert abs(s - expect) < 5e-4
+        assert abs(np.linalg.eigvals(Js - (s - 1e-4) * np.diag([1, d]))[0].imag) > 0
+        assert np.all(np.linalg.eigvals(Js - (s + 1e-4) * np.diag([1, d])).imag == 0)
+
+    # 3.5.3節: a+b=1 の族の臨界拡散比 d_c(b)=1/(sqrt(2b)-1)^2
+    for b in (0.6, 0.75, 0.9, 0.99, 0.9999):
+        Jb = np.array([[2 * b - 1, 1.0], [-2 * b, -1.0]])
+        exact = 1 / (math.sqrt(2 * b) - 1) ** 2
+        assert math.isclose(_critical_d(Jb, 1.0, 500.0), exact, rel_tol=1e-6)
+        assert exact > 3 + 2 * math.sqrt(2)
+    assert math.isclose(1 / (math.sqrt(1.8) - 1) ** 2, dc, rel_tol=1e-12)
+    Jb = np.array([[0.98, 1.0], [-1.98, -1.0]])
+    peak = _max_re(Jb, (0.98 * 7 - 1) / 14, [1, 7])  # h の最小位置 k_c^2
+    assert np.trace(Jb) < 0 and abs(np.linalg.det(Jb) - 1) < 1e-12 and abs(peak - 0.066) < 5e-4
+
+    # 演習A1
+    J1 = np.array([[2.0, -5.0], [1.0, -3.0]])
+    assert np.linalg.det(J1) < 0 and _max_re(J1, 0.0, [1, 3]) > 0
+    for d in (0.1, 1.0, 10.0):
+        assert (2 * d - 3) ** 2 > -4 * d
+
+    # 演習A2
+    J2 = np.array([[1.0, -2.0], [2.0, -3.0]])
+    assert math.isclose(np.trace(J2), -2) and math.isclose(np.linalg.det(J2), 1)
+    assert math.isclose(_critical_d(J2), 9.0, abs_tol=1e-6)
+    lo, hi = _band(J2, [1, 11])
+    assert math.isclose(lo, (4 - math.sqrt(5)) / 11) and math.isclose(hi, (4 + math.sqrt(5)) / 11)
+    assert math.isclose((lo + hi) / 2, 4 / 11) and abs(lo - 0.1604) < 5e-5 and abs(hi - 0.5669) < 5e-5
+
+    # 演習B1
+    Jbr = np.array([[3.0, 4.0], [-4.0, -4.0]])
+    assert math.isclose(_critical_d(Jbr), 4.0, abs_tol=1e-6)
+    assert np.allclose(_band(Jbr, [1, 6]), [1 / 3, 2])
+
+    # 演習B4
+    assert abs(_max_re(Js, 0.30, [1, 10]) - 0.05624) < 5e-6
+    assert abs(_max_re(Js, 0.35, [1, 10]) - 0.05481) < 5e-6
+
+    # 演習C1: 区間 I_n=(n pi/k+, n pi/k-) の被覆を直接調べる
+    def unstable_modes(L, km, kpl):
+        return [n for n in range(1, 400) if km * (1 + 1e-12) < n * math.pi / L < kpl * (1 - 1e-12)]
+
+    for km, kpl in ((math.sqrt(0.2), math.sqrt(0.5)), (1.0, 2.5), (1.0, 2.0), (3.0, 4.0), (1.0, 1.13)):
+        r = km / (kpl - km)
+        n0 = math.floor(r + 1e-9) + 1
+        Lov = n0 * math.pi / kpl
+        assert unstable_modes(Lov, km, kpl) == []
+        assert all(unstable_modes(L, km, kpl) for L in np.linspace(Lov * 1.000001, 6 * Lov + 20, 4000))
+        both = [L for L in np.linspace(0.5, (n0 + 3) * math.pi / kpl, 20000)
+                if any(b - a == 1 for a, b in zip(unstable_modes(L, km, kpl), unstable_modes(L, km, kpl)[1:]))]
+        assert (n0 + 1) * math.pi / kpl < min(both) < (n0 + 1) * math.pi / kpl + 0.01
+
+    # 演習C2
+    J3 = np.array([[-1.0, 0, 0], [0, -1.5, 1], [0, -2, 1]])
+    assert np.all(np.linalg.eigvals(J3).real < 0)
+    top = max(np.linalg.eigvals(J3 - np.diag([1.0, 1.0, 0.0])).real)
+    assert math.isclose(top, (-1.5 + math.sqrt(4.25)) / 2) and abs(top - 0.281) < 5e-4
+    for D in ([1, 1, 0], [0.01, 100, 3]):
+        assert all(max(np.linalg.eigvals(-np.eye(3) - s * np.diag(D)).real) < 0 for s in (0.1, 1, 10))
+    print("[PASS] 7. Values in the text and answers recomputed from the matrices")
+
+
+def check_linear_modes():
+    """空間離散の線形ODEを sim_ch03.py と同じ乱数の初期値で厳密に解く（非線形の実験は再実行しない）."""
+    N, dx, eps = 200, 0.1, 1e-4
+    J = np.array([[0.8, 1.0], [-1.8, -1.0]])
+    D = np.diag([1.0, 10.0])
+    w = np.ones(N + 1)
+    w[0] = w[-1] = 0.5
+    idx = np.arange(N + 1)
+
+    def A(n):
+        return J - (4 / dx ** 2) * math.sin(n * math.pi / (2 * N)) ** 2 * D
+
+    def initial(seed):
+        rng = np.random.default_rng(seed)
+        z = [rng.standard_normal(N + 1), rng.standard_normal(N + 1)]
+        return {n: np.array([2 * eps * np.sum(w * zz * np.cos(n * math.pi * idx / N)) / N for zz in z])
+                for n in (2, 3, 4)}
+
+    def split(n, c):
+        vals, vecs = np.linalg.eig(A(n))
+        vals, vecs = vals.real, vecs.real
+        order = np.argsort(vals)[::-1]
+        return vals[order], vecs[:, order], np.linalg.solve(vecs[:, order], c)
+
+    # n=2 の成長率の当てはめ
+    measured = {101: -0.553154, 202: -0.550732, 303: -0.547747}
+    ts = np.arange(12.0, 24.5, 1.0)
+    for seed, meas in measured.items():
+        vals, vecs, coef = split(2, initial(seed)[2])
+        norms = [np.linalg.norm(vecs @ (np.exp(vals * t) * coef)) for t in ts]
+        slope = np.polyfit(ts, np.log(norms), 1)[0]
+        print(f"   n=2 seed={seed}: linear slope={slope:.4f}, measured={meas}, "
+              f"eig=({vals[0]:.4f}, {vals[1]:.4f}), |cos|={abs(vecs[:, 0] @ vecs[:, 1]):.3f}")
+        assert -0.552 < slope < -0.549 and abs(slope - meas) < 0.003
+        assert abs(vals[0] + 0.5616) < 1e-3 and abs(vals[1] + 0.725) < 2e-3
+
+    # n=3,4 の初期値の比（成長する固有方向の成分と、2成分係数のノルム）
+    ratios = {}
+    for seed in (101, 202, 303):
+        c = initial(seed)
+        a3, a4 = abs(split(3, c[3])[2][0]), abs(split(4, c[4])[2][0])
+        ratios[seed] = (a3 / a4, np.linalg.norm(c[3]) / np.linalg.norm(c[4]))
+        print(f"   seed={seed}: growing-part ratio={a3 / a4:.2f}, norm ratio={ratios[seed][1]:.2f}")
+    growth = math.exp((split(4, np.ones(2))[0][0] - split(3, np.ones(2))[0][0]) * 30)
+    assert ratios[101][0] < 1 < growth < ratios[202][0] < ratios[303][0]
+    assert abs(ratios[202][0] - 2.8) < 0.05 and abs(ratios[303][0] - 3.0) < 0.05
+
+    # 演習D1: eps=1e-4 では t=200 でも線形の成長の途中
+    worst_alpha, worst_amp = 0.0, 0.0
+    for seed in list(range(1, 21)) + [101, 202, 303]:
+        c = initial(seed)
+        for n in (3, 4):
+            vals, vecs, coef = split(n, c[n])
+            worst_alpha = max(worst_alpha, abs(coef[0]))
+            worst_amp = max(worst_amp, np.linalg.norm(vecs @ (np.exp(vals * 200) * coef)))
+    print(f"   eps=1e-4: max |alpha|/eps={worst_alpha / eps:.2f}, max amplitude at t=200: {worst_amp:.3f}")
+    assert worst_alpha < eps and worst_amp < 0.2
+    assert abs(math.log(1e4) / 0.0447 - 206) < 0.5
+    print("[PASS] 8. Linear-mode checks (n=2 slope, initial ratios, D1 estimate)")
+
+
 def main():
     rng = np.random.default_rng(20270103)
 
@@ -314,13 +496,7 @@ def main():
     # ------------------------------------------------------------
     # A1: J = [[2, -5], [1, -3]], Du=1, Dv=d
     # tr = -1 < 0, det = -6+5 = -1 < 0 -> 拡散なしで不安定! (tr<0 だが det<0)
-    # A2: J = [[1, -1], [2, -1.5]], Du=1, Dv=d
-    # tr = -0.5 < 0, det = -1.5+2 = 0.5 > 0, (d-1.5)^2 > 2d -> d_c = 4.5
-    # A2(2): d = 8 -> alpha = 6.5, h(s)=8s^2-6.5s+0.5=0 -> s=(6.5+-sqrt(42.25-16))/16
-    J_a2 = np.array([[1.0, -1.0], [2.0, -1.5]])
-    assert math.isclose(np.trace(J_a2), -0.5) and math.isclose(np.linalg.det(J_a2), 0.5)
-    dc_a2 = (5.0 + 4.0) / 2.0
-    assert math.isclose(dc_a2, 4.5)
+    # A2 の行列は check_chapter_values() で調べる
     # B1: ブラッセレーター f=A-(B+1)u+u^2v, g=Bu-u^2v
     # 定常解 (A, B/A), f_u = B-1, f_v = A^2, g_u = -B, g_v = -A^2
     # (i) B < 1 + A^2, (ii) det = A^2 > 0
@@ -380,9 +556,8 @@ def main():
         assert got == expected, f"L={Lval}: got {got}, expected {expected}"
     print("[PASS] 6b. Domain modes for L=4,6,10,12,20 confirmed")
 
-    # C2: 3成分以上で等拡散 D_1=D_2=D_3 でも不安定化しないことの検算
-    # (J - D k^2 I) の固有値は mu_j - D k^2
-    # また、1つを固定(D_3=0)にすると等拡散でないため不安定化しうることの例
+    check_chapter_values()
+    check_linear_modes()
     print("[PASS] ALL CHECKS PASSED")
 
 
