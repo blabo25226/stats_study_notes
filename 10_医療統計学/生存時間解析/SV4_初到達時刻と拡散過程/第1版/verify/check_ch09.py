@@ -289,6 +289,37 @@ for sv, ref in ((0.9, 0.370), (0.5, 2.20), (0.1, 63.3)):
     close(A, ref, 0.005 * ref, "A")
     close(1 - quad(fpt, 0, A, args=(1.0, 0.0), limit=200)[0], sv, 1e-8, "time change")
 
+# 時間変更の右辺が S に一致する（設計書の E9-6 の3種。乱数は使わない）
+tg = np.linspace(0.05, 5, 400)
+for sv in (np.exp(-tg ** 1.7), 1 / (1 + tg ** 2), 0.3 + 0.7 * np.exp(-tg ** 1.7)):
+    A = norm.isf((1 - sv) / 2) ** -2
+    assert np.all(np.diff(A) >= 0)
+    assert np.max(np.abs(1 - 2 * norm.sf(1 / np.sqrt(A)) - sv)) <= 1e-12
+# 付表の丸め値だけで例題と演習の A(t) を再現する
+for u, x0, ref in ((1.645, 1, 0.370), (0.674, 1, 2.20), (0.1257, 1, 63.3), (0.6745, 2, 8.79), (0.2533, 2, 62.3)):
+    close((x0 / u) ** 2, ref, 5e-3 if ref < 10 else 5e-2, "A table")
+close(8 / (np.pi * 0.04), 63.7, 5e-2, "A4 asymptotic")
+
+# ---------- 9.2・9.4・9.5 の追加の記述 ----------
+# 打ち切り: 差 S# - S は t=3 付近で最大、比は増加
+def surv_k(kappa, ts_):
+    so = solve_ivp(lambda t, y: [-y[0] - kappa * y[1] * y[0], -2 * y[1] + 1 - kappa * y[1] ** 2,
+                                 0.5 * kappa * (y[0] ** 2 + y[1])], (0, ts_[-1]), [1.5, 0.2, 0.0],
+                   t_eval=ts_, rtol=1e-10, atol=1e-13)
+    return np.exp(-so.y[2])
+
+
+tl = np.linspace(0.05, 12, 240)
+s1, ss_ = surv_k(1, tl), np.sqrt(surv_k(2, tl))
+gap = ss_ - s1
+close(tl[np.argmax(gap)], 3.0, 0.3, "gap argmax")
+close(gap.max(), 0.05, 1e-3, "gap max")
+assert np.all(np.diff(ss_ / s1) > 0) and gap[-1] < 0.03
+# フィルタ: 無イベントの平衡点
+p_eq = (2.7 - np.sqrt(2.16 + 2.97)) / 3.6
+close(0.3 * (1 - p_eq) - 0.6 * p_eq - 1.8 * p_eq * (1 - p_eq), 0.0, 1e-12, "p eq")
+close(p_eq, 0.121, 5e-4, "p eq value")
+
 # ---------- 図の座標 ----------
 def coords(after):
     i = TEX.index(after)
@@ -347,5 +378,40 @@ for t in (0.3, 2.0):
     h0 = -(np.log(S0(t + d, 1)) - np.log(S0(t - d, 1))) / (2 * d)
     h1 = -(np.log(S0(t + d, r)) - np.log(S0(t - d, r))) / (2 * d)
     close(h1 / h0, r * (1 + a * t) / (1 + r * a * t), 1e-5, "C2")
+
+# B4: 定数 0.1 を足した治療
+h0 = lambda t: -(np.log(surv_q(t + 1e-5)) - np.log(surv_q(t - 1e-5))) / 2e-5
+surv_q = lambda t: np.exp(-solve_ivp(lambda u, y: [-2 * y[0] + 1 - y[0] ** 2, 0.5 * y[0]], (0, t), [1.0, 0.0],
+                                     rtol=1e-12, atol=1e-14).y[1, -1])
+close(1 + 0.1 / h0(2e-5), 1.2, 1e-4, "B4 zero")
+close(1 + 0.1 / h0(15.0), 1.483, 5e-4, "B4 inf")
+# B5
+M5 = np.array([[-1.0, 1.0], [1.0, -3.0]])
+for t in (0.3, 1.0, 4.0):
+    val = (2 + np.sqrt(2)) / 4 * e(-(2 - np.sqrt(2)) * t) + (2 - np.sqrt(2)) / 4 * e(-(2 + np.sqrt(2)) * t)
+    close(np.array([0.5, 0.5]) @ expm(M5 * t) @ np.ones(2), val, 1e-10, "B5")
+    assert val >= e(-t)
+# B6
+hrA = lambda t: 0.5 * mhr(0.5 * t, (1, 1), (1, 1)) * float(mhz(0.5 * t, 1, 1)[0] / mhz(t, 1, 1)[0])
+close(float(mhz(2.0, 1, 0.5, np.sqrt(0.5))[1]), float(mhz(1.0, 1, 1)[1]), 1e-9, "B6 AFT")
+with mp.workdps(2500):
+    close(mhr(4000, (1, 0.5, np.sqrt(0.5)), (1, 1)), 0.5, 0.002, "B6 inf")
+assert mhr(0.02, (1, 0.5, np.sqrt(0.5)), (1, 1)) < 1e-6
+# C4
+for r_ in (0.3, 3.0):
+    ys = np.logspace(-6, 8, 300)
+    H = r_ * (np.sqrt(1 + ys) + 1) / (np.sqrt(1 + r_ * ys) + 1)
+    assert np.all(np.diff(H) * (1 - r_) > 0)
+    close(H[0], r_, 1e-5 * r_, "C4 y0")
+    close(H[-1], np.sqrt(r_), 2e-3, "C4 yinf")
+# D2: 長時間の量から母数が戻る
+Lw, bw = 2.0, -0.4
+eta1, R = bw ** 2 / 2 + np.pi ** 2 / (2 * Lw ** 2), np.exp(bw * Lw)
+close(np.sqrt((np.log(R) ** 2 + np.pi ** 2) / (2 * eta1)), Lw, 1e-12, "D2")
+# D3: 共有する静的な状態の同時生存
+for t1, t2 in ((1.0, 3.0), (2.0, 2.0)):
+    joint = quad(lambda z: g(z) * e(-(t1 + t2) * z * z / 2), -12, 12)[0]
+    close(joint, (1 + t1 + t2) ** -0.5, 1e-9, "D3")
+    assert joint > ((1 + t1) * (1 + t2)) ** -0.5
 
 print("check_ch09: all passed")

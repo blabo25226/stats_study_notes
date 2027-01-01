@@ -12,12 +12,13 @@
   (ii)  正しいモデル：ワイブルの混合治癒モデルの最尤推定
   (iii) 誤ったモデル：指数分布の混合治癒モデルの最尤推定
   最尤推定は L-BFGS-B。0 <= pi <= 0.999、log(形状)は[-2,2]、log(率)は[-5,3]。
-  初期値は閉じた式：pi0 = max(カプラン・マイヤーの最後の値, 0.01)（上限0.9）、
-  形状 1、率 = イベント数 / 観測時間の和（指数分布の最尤推定量）。
-  収束しない（success が False かつ勾配の最大値が 1e-3 を超える）回は失敗として数え、
-  平均から除く。
+  目的関数は負の対数尤度を n で割ったもの。複数の初期値から解き、値が最小の解を採る。
+  初期値は pi0 = max(カプラン・マイヤーの最後の値, 0.01)（上限0.9）と 0.001, 0.3, 0.6、
+  log(形状) = 0 と 0.5（ワイブルのみ）、率 = イベント数 / 観測時間の和。
+  成功の判定：採った解で、上の目的関数の勾配（境界の外向きの成分は0とする）の
+  絶対値の最大が 1e-5 以下。そうでない回は失敗として数え、平均から除く。
 反復     : 1標本 n = 500 人、反復 R = 400、シード 20261101 と 20261102
-理論値   : (i) の極限は S(c) = pi + (1-pi) S_u(c)（本文の定理11.8）
+理論値   : (i) の極限は S(c) = pi + (1-pi) S_u(c)（本文の定理11.16）
 合格の基準（シードごと・c ごと）
   P1: |(i) の平均 - S(c)| <= 0.02   （有限の標本の偏りを見込んだ幅）
   P2: c = 10 で |(ii) の平均 - 0.3| <= 3*MCSE + 0.01
@@ -26,6 +27,15 @@
 (iii) には合格の基準を置かず、偏りを報告する。予想は、追跡が短いと pi を
 大きく見積もるか小さく見積もるかは形に依り、事前には決めない。
 MCSE = 反復の標準偏差 / sqrt(成功した反復の数)。
+
+=== 1回目の失敗の記録と、変えた点 ===
+1回目（結果は sim_ch11_results_run1.json）は、基準をすべて通り「失敗0回」と出たが、
+最尤推定が解けていなかった。負の対数尤度の和をそのまま L-BFGS-B に渡し、初期値を1つだけ
+使い、success をそのまま信じていた。勾配が大きいまま1回の反復で「収束」となり、初期値を
+返す回が多かった。1回目のワイブル列（シード20261101、c = 2, 3, 5, 10、pi = 0 の順）は
+0.272, 0.365, 0.314, 0.298, 0.339、指数列は 0.008, 0.002, 0.034, 0.263, 0.000。
+変えた点は、目的関数を n で割る、複数の初期値を使う、成功を最終点の勾配で判定する、の3つ。
+データの生成、シード、反復数、基準 P1, P2, P3 と 2% の線（F）は変えていない。
 """
 import json
 import pathlib
@@ -78,37 +88,62 @@ def nll(par, t, d, logt, weibull):
     return -ll, -np.array(grad)
 
 
-def fit(t, d, logt, pi0, weibull):
-    la0 = np.log(d.sum() / t.sum())
-    x0 = [pi0, 0.0, la0] if weibull else [pi0, la0]
-    bounds = [(0.0, 0.999), (-2.0, 2.0), (-5.0, 3.0)]
-    if not weibull:
-        bounds = [bounds[0], bounds[2]]
-    res = minimize(nll, x0, args=(t, d, logt, weibull), jac=True,
-                   method="L-BFGS-B", bounds=bounds)
-    g = res.jac.copy()
+def bounds_for(weibull):
+    b = [(0.0, 0.999), (-2.0, 2.0), (-5.0, 3.0)]
+    return b if weibull else [b[0], b[2]]
+
+
+def mean_nll(par, t, d, logt, weibull):
+    f, g = nll(par, t, d, logt, weibull)
+    return f / len(t), g / len(t)
+
+
+def projected_grad(x, g, bounds):
+    """境界にいて、外へ出ようとする成分を0にした勾配。"""
+    g = np.array(g, float)
     for j, (lo, hi) in enumerate(bounds):
-        if (res.x[j] <= lo + 1e-8 and g[j] > 0) or (res.x[j] >= hi - 1e-8 and g[j] < 0):
+        if (x[j] <= lo + 1e-8 and g[j] > 0) or (x[j] >= hi - 1e-8 and g[j] < 0):
             g[j] = 0.0
-    ok = bool(res.success) or np.max(np.abs(g)) <= 1e-3
-    return res.x[0], ok
+    return g
 
 
-def one(args):
-    seed_seq, pi, c = args
-    rng = np.random.default_rng(seed_seq)
+def fit(t, d, logt, pi0, weibull):
+    """複数の初期値から解き、(母数, 成功か) を返す。"""
+    la0 = np.log(d.sum() / t.sum())
+    bounds = bounds_for(weibull)
+    best = None
+    for p in (pi0, 0.001, 0.3, 0.6):
+        for lk in ((0.0, 0.5) if weibull else (0.0,)):
+            x0 = [p, lk, la0] if weibull else [p, la0]
+            res = minimize(mean_nll, x0, args=(t, d, logt, weibull), jac=True,
+                           method="L-BFGS-B", bounds=bounds,
+                           options={"ftol": 1e-15, "gtol": 1e-9, "maxiter": 2000})
+            if np.isfinite(res.fun) and (best is None or res.fun < best.fun):
+                best = res
+    g = projected_grad(best.x, mean_nll(best.x, t, d, logt, weibull)[1], bounds)
+    return best.x, bool(np.max(np.abs(g)) <= 1e-5)
+
+
+def generate(rng, pi, c):
     cured = rng.random(N) < pi
     T = 2.0 * rng.exponential(size=N) ** (1.0 / 1.5)
     T[cured] = np.inf
     C = c * (1.0 - rng.random(N))
     t = np.minimum(T, C)
-    d = (T <= C).astype(float)
+    return t, (T <= C).astype(float)
+
+
+def one(args):
+    seed_seq, pi, c = args
+    t, d = generate(np.random.default_rng(seed_seq), pi, c)
     logt = np.log(t)
     km = km_last(t, d)
     pi0 = min(max(km, 0.01), 0.9)
-    pw, okw = fit(t, d, logt, pi0, True)
-    pe, oke = fit(t, d, logt, pi0, False)
-    return km, pw, okw, pe, oke
+    xw, okw = fit(t, d, logt, pi0, True)
+    xe, oke = fit(t, d, logt, pi0, False)
+    # 形状と率が探索範囲の端にあるか
+    edge = any(abs(xw[j] - e) < 1e-6 for j in (1, 2) for e in bounds_for(True)[j])
+    return km, xw[0], okw, xe[0], oke, edge
 
 
 def summary(x):
@@ -130,7 +165,9 @@ def main():
                 row = {"seed": seed, "pi": pi, "c": c, "limit": limit,
                        "km": summary(km), "weib": summary(pw), "expo": summary(pe),
                        "fail_w": R - len(pw), "fail_e": R - len(pe),
-                       "zero_w": float(np.mean(np.asarray(pw) < 1e-6))}
+                       "zero_w": float(np.mean(np.asarray(pw) < 1e-6)),
+                       "zero_e": float(np.mean(np.asarray(pe) < 1e-6)),
+                       "edge_w": float(np.mean([o[5] for o in out]))}
                 checks = {"F": max(row["fail_w"], row["fail_e"]) <= 0.02 * R}
                 if pi > 0:
                     checks["P1"] = abs(row["km"][0] - limit) <= 0.02
@@ -146,7 +183,7 @@ def main():
                 print(f"seed={seed} pi={pi} c={c} S(c)={limit:.4f} "
                       + " ".join(f"{n}={row[n][0]:.4f}({row[n][1]:.4f},sd{row[n][2]:.3f})"
                                  for n in ("km", "weib", "expo"))
-                      + f" fail={row['fail_w']},{row['fail_e']} zero={row['zero_w']:.3f} {row['checks']}")
+                      + f" fail={row['fail_w']},{row['fail_e']} zero={row['zero_w']:.3f},{row['zero_e']:.3f} edge={row['edge_w']:.3f} {row['checks']}")
     (HERE / "sim_ch11_results.json").write_text(
         json.dumps({"n": N, "R": R, "seeds": SEEDS, "rows": results,
                     "all_pass": bool(all_pass)}, ensure_ascii=False, indent=1), encoding="utf-8")

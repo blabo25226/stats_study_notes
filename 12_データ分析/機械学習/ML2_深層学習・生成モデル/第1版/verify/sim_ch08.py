@@ -4,12 +4,12 @@
 
 (ア) データ P = (N(-2, 0.25) + N(2, 0.25))/2、生成分布 Q_t は P を t だけずらしたもの。
      理論: W1 = |t|。d(2JS)/dt = ∫ (dq/dt) log(2q/(p+q))。t が大きいと JS は log 2 に近づき傾きは 0。
-     合否: 数値積分の W1 と t の差 <= 1e-6。JS の傾きは上の式と中心差分の差 <= 1e-5。
+     合否: 数値積分の W1 と t の差 <= 1e-6。2JS の傾きは上の式と中心差分の差 <= 1e-5。
            0 <= JS <= log2 + 1e-9。JS(10) >= log2 - 1e-6。
            二つの山の片方が重なる t=4 の付近で JS が極小になる（JS(4) < JS(3), JS(4) < JS(5)）。
 (イ) min_x max_y xy を刻み 0.1 で 200 回。初期点は半径1の円上で、シード 3 個。
      理論: 同時更新の距離は (1+h^2)^{k/2}、交互更新は x^2+y^2-hxy が不変、
-           外挿法の距離は (1-h^2+h^4)^{k/2}（h は刻み）。
+           外勾配法の距離は (1-h^2+h^4)^{k/2}（h は刻み）。
      合否: 相対誤差 <= 1e-9。
 (ウ) 5 点の有限集合。データ p はディリクレ(2,...,2)、生成器は q = softmax(t)、t ~ N(0, I)。シード 3 個。
      識別器は点ごとのロジットを持つ表で、ニュートン法で最大化する（D* の公式は使わない）。
@@ -111,8 +111,8 @@ for t in (0.5, 1, 2, 3, 4, 5, 6, 8, 10):
     out(f"  t={t:4.1f}  JS={J[i]:.6f}  W1={W[i]:.6f}  d(2JS)/dt={dJS2(t):+.6f}")
 check("W1 = t", np.max(np.abs(W - ts)) <= 1e-6)
 fd = [abs((2 * js(t + 1e-4) - 2 * js(t - 1e-4)) / 2e-4 - dJS2(t)) for t in (0.5, 1, 2, 3, 4.5, 6)]
-out(f"  傾きの式と中心差分の差の最大 {max(fd):.2e}")
-check("JS の傾きの式", max(fd) <= 1e-5)
+out(f"  2JS の傾きの式と中心差分の差の最大 {max(fd):.2e}")
+check("2JS の傾きの式", max(fd) <= 1e-5)
 check("0 <= JS <= log2", J.min() >= -1e-9 and J.max() <= LOG2 + 1e-9)
 check("JS(10) は log2", js(10.0) >= LOG2 - 1e-6)
 check("t=4 付近で JS が極小", js(4) < js(3) and js(4) < js(5))
@@ -176,7 +176,7 @@ for ss in np.random.SeedSequence(801).spawn(3):
     I = (paths["alt"] ** 2).sum(1) - h * paths["alt"].prod(1)
     errs.append(np.max(np.abs(I / I[0] - 1)))
     errs.append(np.max(np.abs(r["ext"] / (1 - h * h + h**4) ** (k / 2) - 1)))
-    out(f"  最終の距離  同時 {r['sim'][-1]:.4f}  交互 {r['alt'][-1]:.4f}  外挿 {r['ext'][-1]:.4f}")
+    out(f"  最終の距離  同時 {r['sim'][-1]:.4f}  交互 {r['alt'][-1]:.4f}  外勾配 {r['ext'][-1]:.4f}")
     if traj is None:
         traj = paths
 out(f"  相対誤差の最大 {max(errs):.2e}")
@@ -184,7 +184,7 @@ check("3つの更新が理論と一致", max(errs) <= 1e-9)
 
 fig, ax = plt.subplots(figsize=(3.6, 3.6))
 for name, col, ls, lab in (("sim", "#A12A2A", "-", "simultaneous"), ("alt", "#1F4E79", "--", "alternating"),
-                           ("ext", "#2E6B30", "-", "extrapolation")):
+                           ("ext", "#2E6B30", "-", "extragradient")):
     ax.plot(traj[name][:, 0], traj[name][:, 1], color=col, ls=ls, lw=1.1, label=lab)
 ax.plot(*traj["sim"][0], "ko", ms=4)
 ax.plot(0, 0, "k+", ms=9)

@@ -314,4 +314,67 @@ fr = np.sort(-r_.imag)
 assert abs(fr[1] / 4.75e7 - 1) < 2e-3 and abs(fr[0] / 4.15e5 - 1) < 2e-3, fr
 assert round(qe * 0.5 / mp / 1e7, 3) == 4.790
 
+# ---- 共鳴の反例の証明：消せない項の係数と、W と R^2 の時間微分 ----
+u_, v_, ub, vb = sp.symbols("u v ub vb")
+F_ = sp.expand(2 * (u_ - v_) * (ub - vb) - (u_ - v_) ** 2)
+assert F_.coeff(ub, 1).coeff(v_, 1).subs({u_: 0, vb: 0}) == -2
+assert F_.coeff(u_, 2) == -1
+du, dub = -sp.I * u_ - 2 * ub * v_, sp.I * ub - 2 * u_ * vb
+dv, dvb = -2 * sp.I * v_ - u_**2, 2 * sp.I * vb - ub**2
+dt = lambda f: f.diff(u_) * du + f.diff(ub) * dub + f.diff(v_) * dv + f.diff(vb) * dvb
+W_ = -(ub**2 * v_ + u_**2 * vb) / 2
+assert sp.expand(dt(W_) - (u_**2 * ub**2 + 4 * u_ * ub * v_ * vb)) == 0
+assert sp.expand(dt(u_ * ub + v_ * vb) - 6 * W_) == 0
+
+# ---- 自由な端の有限の反例（N=2） ----
+w = eigh(np.array([[1.0, -1], [-1, 2]]), np.diag([1.0, 2.0]), eigvals_only=True)
+close(w, [1 - 1 / np.sqrt(2), 1 + 1 / np.sqrt(2)])
+
+# ---- 追加した演習 ----
+close([2 * 10 / 0.2, 2 * 10 / 0.1, 2 * 10 * (1 / 0.2 + 1 / 0.1)], [100, 200, 300])
+m_, k_, F0_ = 1.3, 2.7, 0.9
+K2 = k_ * np.array([[2.0, -1], [-1, 2]])
+for Om2 in (0.0, 0.7, 2 * k_ / m_):
+    got = np.linalg.solve(K2 - Om2 * m_ * np.eye(2), [F0_, 0])
+    l1, l2 = k_ / m_ - Om2, 3 * k_ / m_ - Om2
+    close(got, F0_ / (2 * m_) * np.array([1 / l1 + 1 / l2, 1 / l1 - 1 / l2]))
+close(np.linalg.solve(K2 - 2 * k_ * np.eye(2), [F0_, 0]), [0, -F0_ / k_])
+W3 = np.ones((3, 1))
+close(eigh(W3.T @ K3 @ W3, W3.T @ W3, eigvals_only=True), [2 / 3])
+for _ in range(100):  # 演習C3：反共振は、その成分を固定した系の固有値
+    R = rng.normal(size=(5, 5))
+    S = rng.normal(size=(5, 5))
+    Mr, Kr = R @ R.T + np.eye(5), S @ S.T + np.eye(5)
+    lamr, Vr = eigh(Kr, Mr)
+    mu = eigh(Kr[1:, 1:], Mr[1:, 1:], eigvals_only=True)
+    assert np.all(lamr[:-1] < mu) and np.all(mu < lamr[1:])
+    for x_ in mu:
+        assert abs(np.linalg.solve(Kr - x_ * Mr, np.eye(5)[0])[0]) < 1e-6
+
+
+# ---- 演習D1：離調した式で、|P|^2=2|Q|^2 の上の初期値を境目の内と外に取る ----
+def detuned(d, r0, T=1500.0):
+    # phi = arg(Q Pbar^2) = -pi/2 * sign(d) は、境目の点と反対側の位相
+    Pm, Qm = np.sqrt(2) * r0, r0 * np.exp(-0.5j * np.pi * np.sign(d))
+    z0 = 1j * (Qm - Pm) / (1 + d)  # eta = -i(u-v)/(1+d)
+    dz0 = Pm - (2 + d) * 1j * z0
+
+    def f(s_, w_):
+        z_ = w_[0] + 1j * w_[1]
+        dz = w_[2] + 1j * w_[3]
+        a = -(3 + d) * 1j * dz + (2 + d) * z_ + 2 * abs(z_) ** 2 + z_**2
+        return [dz.real, dz.imag, a.real, a.imag]
+
+    ev = lambda s_, w_: np.hypot(w_[0], w_[1]) - 0.5
+    ev.terminal = True
+    s = solve_ivp(f, (0, T), [z0.real, z0.imag, dz0.real, dz0.imag], method="DOP853", rtol=1e-10, atol=1e-13, events=ev)
+    return np.hypot(s.y[0], s.y[1]).max()
+
+
+for d in (0.05, 0.025):
+    rstar = d * (1 + d) ** 2 / 6
+    small, large = detuned(d, 0.2 * rstar), detuned(d, 5 * rstar)
+    print("detuned", d, rstar, small, large)
+    assert small < 5 * rstar and large > 0.4
+
 print("check_ch06: all assertions passed")

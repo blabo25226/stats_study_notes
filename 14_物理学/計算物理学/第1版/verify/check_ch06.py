@@ -332,6 +332,59 @@ Fm = godB(u[:-1], u[1:])
 v = u[1:-1] - 0.8 * (Fm[1:] - Fm[:-1])
 ok("C3 Godunov step", abs(v[3] - (-1 + 0.4)) < 1e-12 and abs(v[4] - (1 - 0.4)) < 1e-12)
 
+# 演習 A4：3つの3点スキームの係数の符号とモーメント、LW の1歩
+c = Fr(1, 2)
+for name, gam, mono, second in (("upwind", (c, 1 - c, Fr(0)), True, False),
+                                ("LF", ((1 + c) / 2, Fr(0), (1 - c) / 2), True, False),
+                                ("LW", (c * (1 + c) / 2, 1 - c * c, c * (c - 1) / 2), False, True)):
+    mom = [sum(k**p * g for k, g in zip((-1, 0, 1), gam)) for p in (0, 1, 2)]
+    ok(f"A4 {name}", (min(gam) >= 0) == mono and (mom == [1, -c, c * c]) == second, str(mom))
+s0 = [Fr(0)] * 4 + [Fr(1)] * 4
+g = (c * (1 + c) / 2, 1 - c * c, c * (c - 1) / 2)
+s1 = [g[0] * s0[i - 1] + g[1] * s0[i] + g[2] * s0[i + 1] for i in range(1, 7)]
+ok("A4 step", s1 == [0, 0, Fr(-1, 8), Fr(5, 8), 1, 1], str(s1))
+
+# 演習 B1(2)：lambda>1 ではゴドゥノフ流束も単調でない
+for lam in (1.05, 1.5, 3.0):
+    hv_ = [u - lam * (float(god(u, 1.0)) - float(god(0.0, u))) for u in (1 / lam, 1.0)]
+    ok(f"B1 Godunov not monotone lam={lam}", hv_[1] < hv_[0], str(hv_))
+
+# 演習 B5：LF で段差の位置を実際に測る
+dx, lam = 1 / 400, 0.5
+x = -1 + (np.arange(1200) + 0.5) * dx
+u = np.where(x < 0, 1.5, -0.5)
+for _ in range(800):
+    w_ = np.r_[1.5, u, -0.5]
+    F = LFh(w_[:-1], w_[1:])
+    u = u - lam * (F[1:] - F[:-1])
+i = int(np.argmax(u <= 0.5))
+X = x[i - 1] + (u[i - 1] - 0.5) / (u[i - 1] - u[i]) * dx
+ok("B5 speed", abs(X - 0.5) < 2 * dx and u.max() <= 1.5 + 1e-12 and u.min() >= -0.5 - 1e-12, f"X={X:.5f}")
+
+# 6.7節：直線の再構成の流束（傾き Delta/dx）の差は LW の式と一致
+rng_u = [Fr(v) for v in (3, 1, 4, 1, 5, 9, 2, 6)]
+cc = Fr(2, 7)
+n_ = len(rng_u)
+F = [rng_u[j] + (1 - cc) / 2 * (rng_u[(j + 1) % n_] - rng_u[j]) for j in range(n_)]
+a1 = [rng_u[j] - cc * (F[j] - F[j - 1]) for j in range(n_)]
+a2 = [rng_u[j] - cc / 2 * (rng_u[(j + 1) % n_] - rng_u[j - 1])
+      + cc * cc / 2 * (rng_u[(j + 1) % n_] - 2 * rng_u[j] + rng_u[j - 1]) for j in range(n_)]
+ok("reconstruction = LW", a1 == a2)
+
+# 演習 D1：厳密解の中間の状態（扇形と衝撃波）を二分法で解く
+gr = 9.8
+gap = lambda h: 2 * (math.sqrt(2 * gr) - math.sqrt(gr * h)) - (h - 1) * math.sqrt(gr * (h + 1) / (2 * h))
+lo, hi = 1.0, 2.0
+for _ in range(80):
+    mid = (lo + hi) / 2
+    lo, hi = (mid, hi) if gap(mid) > 0 else (lo, mid)
+hm = lo
+vm = 2 * (math.sqrt(2 * gr) - math.sqrt(gr * hm))
+ss = hm * vm / (hm - 1)
+ok("D1 middle state", abs(hm - 1.4538) < 1e-4 and abs(hm * vm - 1.8975) < 1e-4 and abs(2 * hm * vm - 3.80) < 6e-3
+   and abs(ss * (1 - hm) - (0 - hm * vm)) < 1e-12 and abs(ss * (0 - hm * vm) - (0.5 * gr - hm * vm**2 - 0.5 * gr * hm**2)) < 1e-9
+   and vm < math.sqrt(gr * hm) and max(ss, math.sqrt(2 * gr)) < 10, f"h={hm:.4f} hv={hm*vm:.4f} s={ss:.4f}")
+
 print("python", platform.python_version(), "numpy", np.__version__, "scipy", scipy.__version__)
 print("NG:", bad if bad else "なし")
 sys.exit(1 if bad else 0)

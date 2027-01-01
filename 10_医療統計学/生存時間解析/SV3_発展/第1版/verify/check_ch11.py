@@ -1,5 +1,6 @@
 """SV3 第11章の検算。本文の式を写すのとは別の方法（数値積分、級数、格子探索、
-記号計算）で確かめる。不一致なら非0で終わる。乱数は使わない。"""
+記号計算）で確かめる。不一致なら非0で終わる。乱数は、数値実験の最尤推定を
+確かめる (6) の人工データ（固定シード）にだけ使う。"""
 import itertools
 import math
 import sys
@@ -283,6 +284,42 @@ check("rhs D=9 m=1", close(1 / math.log(10) - 1 / 9, 0.323, 5e-4))
 for c_, val in [(1, 0.621), (2, 0.481), (5, 0.404)]:
     check("km limit example", close(0.4 + 0.6 * math.exp(-c_), val, 5e-4))
 check("groups A/B", close((0.8 * 1) / 0.6, 4 / 3) and close(0.6 * (4 / 3) / 0.6, 4 / 3))
+
+# (H2) の独立性を外した反例（全部の Z_i が同じ Z）。級数から直接
+common = math.exp(-1) + sum(math.exp(-1) / math.factorial(n) * 0.5 for n in range(1, 40))
+check("common Z", close(common, 0.684, 5e-4) and common - math.exp(-0.5) > 0.07)
+
+# (6) sim_ch11.py の最尤推定が解けていること --------------------------------------
+import sim_ch11 as sim  # noqa: E402
+
+for seed, pi, c in [(1, 0.3, 2.0), (2, 0.3, 3.0), (3, 0.3, 5.0), (4, 0.0, 2.0)]:
+    t_, d_ = sim.generate(np.random.default_rng(seed), pi, c)
+    lt = np.log(t_)
+    pi0 = min(max(sim.km_last(t_, d_), 0.01), 0.9)
+    for wb in (True, False):
+        bd = sim.bounds_for(wb)
+        x, ok = sim.fit(t_, d_, lt, pi0, wb)
+        f = lambda z: sim.nll(z, t_, d_, lt, wb)[0]
+        # 勾配は差分で独立に求める（下端の pi=0 では片側差分）
+        g = []
+        for j, (lo, hi) in enumerate(bd):
+            e = np.zeros(len(x))
+            e[j] = 1e-6
+            a = x - e if x[j] - 1e-6 >= lo else x
+            b = x + e if x[j] + 1e-6 <= hi else x
+            g.append((f(b) - f(a)) / (b[j] - a[j]) / len(t_))
+        pg = sim.projected_grad(x, g, bd)
+        check(f"sim fit gradient {seed,wb}", ok and np.max(np.abs(pg)) <= 1e-4)
+        # 勾配を使わない方法：pi の格子ごとに残りの母数を Nelder-Mead で最小化
+        best = np.inf
+        start = [0.0, np.log(d_.sum() / t_.sum())] if wb else [np.log(d_.sum() / t_.sum())]
+        for p in np.linspace(0.0, 0.6, 25):
+            r_ = minimize(lambda z: f(np.r_[p, z]), start, method="Nelder-Mead", bounds=bd[1:],
+                          options={"xatol": 1e-7, "fatol": 1e-9, "maxiter": 2000})
+            if r_.fun < best:
+                best, p_best = r_.fun, p
+        check(f"sim fit vs grid {seed,wb}", f(x) <= best + 1e-6 and best - f(x) < 0.5)
+        print(f"sim fit seed={seed} weib={wb}: pi={x[0]:.4f} grid pi={p_best:.3f} gap={best - f(x):.4f}")
 
 print("FAIL" if FAIL else "ALL OK", len(FAIL))
 sys.exit(1 if FAIL else 0)

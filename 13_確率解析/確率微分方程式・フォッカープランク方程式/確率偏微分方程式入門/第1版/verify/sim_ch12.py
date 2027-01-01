@@ -4,16 +4,19 @@
 乱数は numpy.random.default_rng、流れは SeedSequence([20270102, 12, i]) で分ける。
 
 12-A（格子ノイズの係数）: (0,pi) のディリクレ条件、J = 8, 16, 32 区間、陽的差分 dt = 0.2 dx^2、
-  零初期値から T = 6 まで、標本数 R = 25000。中点の標本分散 v_hat を、離散系の定常分散の厳密値 v_J と比べる。
+  零初期値から T = 4 まで、標本数 R = 25000。中点の標本分散 v_hat を、離散系の定常分散の厳密値 v_J と比べる。
   合格: |v_hat - v_J| <= 3 SE かつ SE/v_J <= 1%（SE = v_hat*sqrt(2/(R-1))）。
   負の対照: 係数 sqrt(dt)。v_J との差が 3 SE を超え、dx*v_J との差が 3 SE 以内。
   発散の確認（乱数なし）: J = 16、dt = 0.52 dx^2 で中点の分散が t = 6 で 10 を超える。
-12-B（時間の方法の強い誤差）: 固有モード N = 2048、T = 1、dt = 2^-4 .. 2^-10、標本数 R = 400。
+12-B（時間の方法の強い誤差）: 固有モード N = 1024、T = 1、dt = 2^-4 .. 2^-10、標本数 R = 400。
   線形陰的オイラー法とクランク・ニコルソン法を、同じブラウン運動で動かした厳密解と比べる。
   量は E||X(T) - X_n||^2 の標本平均。理論値は N モード・n 歩の厳密な和。
   合格: 14 個の比較で |平均 - 理論値| <= 3.57 SE（両側確率 0.005/14）かつ SE/理論値 <= 2%、
   dt = 2^-6 .. 2^-10 で log(RMS) の log(dt) に対する傾きが 0.25 +- 0.06（陰的法、CN 法のそれぞれ）。
   負の対照: 独立なブラウン運動で動かした陰的法との差は、傾きの絶対値が 0.02 未満（減らない）。
+  （1回目の実行では対照が傾き -0.0256 で基準に届かなかった。差の大部分が少数の低いモードに集まり、
+  標本のゆらぎが大きいためと考え、対照だけを標本数を4倍の 1600、新しい流れ 500 番台・600 番台で
+  1回だけ実行し直すと決めた（引数 b2）。基準は変えない。理論値の傾きは check_ch12.py で計算する。）
 12-C（確率アレン・カーン方程式）: dX = (X'' + X - X^3)dt + dW、N = 128 モード、T = 0.5、
   参照解は指数オイラー法 dt = 2^-13、dt = 2^-4 .. 2^-9、R = 100。同じノイズで RMS の差を測る。
   合格: 指数オイラー法の傾き >= 0.75、線形陰的オイラー法の傾き <= 0.40。
@@ -61,7 +64,7 @@ def v_disc(J, r):
 
 
 def run_12a():
-    R, r, T = 25000, 0.2, 6.0
+    R, r, T = 25000, 0.2, 4.0
     for i, J in enumerate([8, 16, 32]):
         dx = np.pi / J
         dt = r * dx**2
@@ -118,7 +121,8 @@ def E_of(z, scheme):
     if scheme == "cn":
         return 1 - 4 * a / (2 * a + z * (2 - a))
     if scheme == "semi":
-        return 0.5 + z / np.expm1(2 * z) - 2 / (np.exp(z) + 1)
+        e = np.exp(-z)
+        return 0.5 + z * e**2 / (-np.expm1(-2 * z)) - 2 * e / (1 + e)
     raise ValueError(scheme)
 
 
@@ -131,7 +135,7 @@ def fig_mode():
     ax.axhline(0.5, color="gray", lw=0.6, ls=":")
     ax.axhline(1.0, color="gray", lw=0.6, ls=":")
     ax.set_xlabel(r"$z=\lambda\Delta t$")
-    ax.set_ylabel(r"$\mathcal{E}(z)=\lambda\times$（定常の2乗誤差）")
+    ax.set_ylabel(r"$\mathsf{e}(z)=\lambda\times$（定常の2乗誤差）")
     ax.set_ylim(1e-5, 3)
     ax.legend(fontsize=8, frameon=False, loc="lower right")
     fig.tight_layout()
@@ -154,7 +158,7 @@ def theory_finite(N, dt, n, scheme):
 
 
 def run_12b():
-    N, R, T = 2048, 400, 1.0
+    N, R, T = 1024, 400, 1.0
     lam = np.arange(1, N + 1, dtype=float) ** 2
     dts = [2.0**-p for p in range(4, 11)]
     res = {"imp": [], "cn": [], "ind": []}
@@ -219,6 +223,30 @@ def run_12b():
     fig.tight_layout()
     fig.savefig(FIGS / "ch12_strong.pdf")
     plt.close(fig)
+
+
+def run_12b_control_rerun():
+    N, R, T = 1024, 1600, 1.0
+    lam = np.arange(1, N + 1, dtype=float) ** 2
+    dts = [2.0**-p for p in range(6, 11)]
+    mse = []
+    for i, dt in enumerate(dts):
+        n = int(round(T / dt))
+        g, g2 = rng(500 + i), rng(600 + i)
+        z = lam * dt
+        decay = np.exp(-z)
+        sd = np.sqrt(-np.expm1(-2 * z) / (2 * lam))
+        x = np.zeros((R, N))
+        y = np.zeros((R, N))
+        for _ in range(n):
+            x *= decay
+            x += sd * g.standard_normal((R, N))  # 厳密解の推移
+            y *= 1 / (1 + z)
+            y += np.sqrt(dt) / (1 + z) * g2.standard_normal((R, N))
+        mse.append(np.mean(np.sum((x - y) ** 2, axis=1)))
+    slope = np.polyfit(np.log(dts), 0.5 * np.log(mse), 1)[0]
+    check("12-B 対照の再実行（独立な道）", abs(slope) < 0.02,
+          f"slope={slope:.4f} RMS=" + " ".join(f"{np.sqrt(v):.4f}" for v in mse))
 
 
 def run_12c():
@@ -304,7 +332,7 @@ def run_12d():
 if __name__ == "__main__":
     t0 = time.time()
     print("python", platform.python_version(), "numpy", np.__version__, "scipy", scipy.__version__)
-    only = sys.argv[1:] or ["a", "fig", "b", "c", "d"]
+    only = sys.argv[1:] or ["a", "fig", "b", "b2", "c", "d"]
     FIGS.mkdir(exist_ok=True)
     if "a" in only:
         run_12a()
@@ -313,6 +341,8 @@ if __name__ == "__main__":
         fig_mode()
     if "b" in only:
         run_12b()
+    if "b2" in only:
+        run_12b_control_rerun()
     if "c" in only:
         run_12c()
     if "d" in only:

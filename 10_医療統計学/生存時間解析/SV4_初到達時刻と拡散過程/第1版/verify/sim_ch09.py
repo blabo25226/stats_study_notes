@@ -21,6 +21,13 @@
     合格:  経験生存率と S(t) の差が 4 SE 以内。
 (iii) 負の対照。(i) と同じ T で、打ち切りを率 0.7 の指数分布（X と独立）にする。
     合格:  カプラン・マイヤー推定量と S(t) の差が 4 SE 以内（t=0.5,1,2）。
+
+(iv) 2つの出口（設計書の E9-1。(i)〜(iii) の後で追加し、基準は (iv) の初回実行の前に固定した）。
+    dX = -0.4 dt + dW を (0, 2) の両端で吸収、x = 0.7、t = 2、刻み 0.005、n = 200000。
+    刻みの中の通過はブラウン橋の確率で判定する。理論値: F- = 0.7592、F+ = 0.1670、S = 0.0738
+    （固有関数展開の級数を積分して求める）。
+    合格:  F-、F+、S の差がすべて 3 SE 以内（設計書の基準）。
+    負の対照: 橋の補正をしないと F- が 3 SE を超えて小さくなる。
 """
 import sys
 from multiprocessing import Pool
@@ -123,6 +130,44 @@ def run_construct(args):
     return name, out
 
 
+def theory_exits(x0=0.7, b=-0.4, ell=2.0, t=2.0):
+    n = np.arange(1, 2001)
+    eta = (b ** 2 + n ** 2 * np.pi ** 2 / ell ** 2) / 2
+
+    def total(y, sign):
+        # int_0^inf の値（尺度関数）から、t より後の分を級数で引く
+        pref = np.pi / ell ** 2 * np.exp(sign)
+        return pref * np.sum(n * np.sin(n * np.pi * y / ell) * np.exp(-eta * t) / eta)
+
+    p_up = (1 - np.exp(-2 * b * x0)) / (1 - np.exp(-2 * b * ell))
+    f_low = (1 - p_up) - total(x0, -b * x0)
+    f_up = p_up - total(ell - x0, b * (ell - x0))
+    return f_low, f_up, 1 - f_low - f_up
+
+
+def run_exits(ss):
+    rng = np.random.default_rng(ss)
+    x0, b, ell = 0.7, -0.4, 2.0
+    out = {}
+    for bridge in (True, False):
+        x = np.full(N, x0)
+        state = np.zeros(N, dtype=np.int8)  # 0: 生存、1: 下端、2: 上端
+        for _ in range(int(round(2.0 / DT))):
+            idx = np.flatnonzero(state == 0)
+            xo = x[idx]
+            xn = xo + b * DT + np.sqrt(DT) * rng.standard_normal(len(idx))
+            low = xn <= 0
+            up = xn >= ell
+            if bridge:
+                low |= rng.random(len(idx)) < np.exp(-2 * xo * np.maximum(xn, 0) / DT)
+                up |= rng.random(len(idx)) < np.exp(-2 * (ell - xo) * np.maximum(ell - xn, 0) / DT)
+            state[idx[low]] = 1
+            state[idx[up & ~low]] = 2
+            x[idx] = xn
+        out[bridge] = (np.mean(state == 1), np.mean(state == 2), np.mean(state == 0))
+    return out
+
+
 def main():
     ok = True
     s_true = np.exp(-theory(1.0)[2])
@@ -131,10 +176,22 @@ def main():
     s_sharp = np.exp(-y2[2] / 2)
     print("S  ", np.round(s_true, 4))
     print("S# ", np.round(s_sharp, 4))
-    children = [np.random.SeedSequence(s).spawn(3) for s in SEEDS]
+    children = [np.random.SeedSequence(s).spawn(4) for s in SEEDS]  # 先の3本の流れは spawn(3) と同じ
     with Pool(3) as pool:
         cens = pool.map(run_censor, [c[0] for c in children])
         cons = pool.map(run_construct, [(c[i], n) for c in children for i, n in ((1, "weibull"), (2, "bimodal"))])
+        exits = pool.map(run_exits, [c[3] for c in children])
+    ref = np.array(theory_exits())
+    assert np.all(np.abs(ref - [0.7592, 0.1670, 0.0738]) < 5e-5), ref
+    se_ref = np.sqrt(ref * (1 - ref) / N)
+    for seed, out in zip(SEEDS, exits):
+        z = (np.array(out[True]) - ref) / se_ref
+        zn = (np.array(out[False]) - ref) / se_ref
+        a_ok = np.all(np.abs(z) <= 3)
+        n_ok = zn[0] < -3
+        ok &= a_ok and n_ok
+        print(seed, "exits F-,F+,S", np.round(out[True], 4), "z", np.round(z, 2),
+              "no bridge", np.round(out[False], 4), "z", np.round(zn, 1), "pass", bool(a_ok), bool(n_ok))
 
     for seed, (est, se, w, est2, se2) in zip(SEEDS, cens):
         za = (est - s_sharp) / se

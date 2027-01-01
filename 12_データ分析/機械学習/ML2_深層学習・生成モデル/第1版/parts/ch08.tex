@@ -1,0 +1,553 @@
+\chapter{GAN と確率測度の距離}\label{ch:08}
+
+本物のデータと、機械が作ったデータを見分ける審判を学習させ、審判をだませるように生成器を直す。この勝負は、2つの分布の何を小さくしているのか。分布の差の測り方を変えると、学習のしやすさは変わるのか。この方法を敵対的生成ネットワーク（generative adversarial network; GAN）という。審判を識別器（discriminator）、データを作る側を生成器（generator）と呼ぶ。
+
+まず3点$\{a,b,c\}$の上で考える。説明用の値として、本物の分布を$P=(0.5,0.3,0.2)$、作った分布を$Q=(0.2,0.3,0.5)$とする。審判は点$x$を見て「本物である度合い」$D(x)\in[0,1]$を答える。本物には大きい値、作り物には小さい値を答えるほどよいように、
+\[
+V(D)=\sum_xP(x)\log D(x)+\sum_xQ(x)\log\{1-D(x)\}
+\]
+を大きくする。1つ目の和は$X\sim P$、2つ目の和は$Y\sim Q$についての期待値である。これは2クラス分類の対数損失に$-2$を掛けたものにあたる（本物と作り物を半々に混ぜた場合）。点ごとに別々の値を選べるので、各点で$t\mapsto P(x)\log t+Q(x)\log(1-t)$を最大にすればよい。微分して$P(x)/t=Q(x)/(1-t)$だから、最もよい値は$t=P(x)/\{P(x)+Q(x)\}$で、$D^*=(5/7,1/2,2/7)$となる。このとき
+\[
+V(D^*)=\log\frac57+0.6\log\frac12+0.4\log\frac27 .
+\]
+付表より$\log2=0.6931$、$\log5=1.6094$、$\log7=1.9459$なので、$V(D^*)=-0.3365-0.4159-0.5011=-1.2535$である。審判が$D\equiv1/2$と答えるだけでも$V=-\log4=-1.3863$になる。差の$0.1328$は、2つの分布が違うので審判が得をした分である。この差の正体を調べるのが本章の出発点である。
+
+\begin{goalbox}
+最適な識別器と、そのときの目的関数がイェンセン・シャノン情報量で書けることを示す。生成器の2種類の目的関数の違い、全変動距離・カルバック・ライブラー情報量（KL）・JS・ワッサースタイン距離の違い、双対表現、簡単なゲームでの勾配法の振る舞いを、仮定を付けて述べられるようにする。
+\end{goalbox}
+
+\noindent\textbf{前提}\quad ML2 \cref{ch:01,ch:02}（全結合網、逆伝播）、ML2 \cref{ch:07}（KL情報量）、ML1 第1章（ベイズ規則）・第4章（ロジスティック回帰）・第5章（勾配法）。測度の言葉はPR1第1・4〜6章の範囲でよい。
+
+\noindent\textbf{証明なしに使う事実}\quad ラドン・ニコディムの定理（PR1 定理9.18）、トネリの定理（PR1 定理6.11。積分の順序の交換にはフビニの定理も使う）、有限測度の一意性（PR1 系1.21）、分位点関数の性質と分位点変換（PR2 定理1.12・1.14）、全変動距離とKLの不等式（ST1 定理1.9）。\cref{thm:08-kr}は引用する。
+
+\begin{center}
+\begin{tabular}{lL{108mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$x,X$／$z,Z$ & データ空間$\mathcal X$の点と確率変数／生成器の入力 \\
+$d,k,n$ & データの次元、入力の次元、標本の大きさ。\cref{sec:08-saddle}の$k$は反復の回数 \\
+$d(x,y)$ & 2点$x,y$の距離。引数を付けて書き、データの次元$d$と区別する \\
+$\nu,G,P_G$ & $z$の基準の分布、生成器、生成分布$P_G=G_{\#}\nu$ \\
+$P,Q$ & データの分布と生成分布（または比べる2つの分布） \\
+$\mu,p,q$ & 基準測度と、$P,Q$の$\mu$に関する密度。$M=(P+Q)/2$、$m=(p+q)/2$ \\
+$D,D^*,V(D)$ & 識別器、最適な識別器、識別器の目的関数 \\
+$\theta,r$ & 生成器の母数とその次元（\cref{sec:08-rest}の例では識別器の母数にも使う） \\
+$\sigma(a)$ & ロジスティック関数$1/(1+e^{-a})$。$a$をロジットという \\
+$\mathrm{TV},\mathrm{KL},\mathrm{JS},W_1$ & 全変動距離、KL情報量、イェンセン・シャノン情報量、1次のワッサースタイン距離 \\
+$\lVert f\rVert_{\mathrm{Lip}}$ & リプシッツ定数$\sup_{x\ne y}\abs{f(x)-f(y)}/d(x,y)$ \\
+$x,y,\eta$ & \cref{sec:08-saddle}では、2人のプレイヤーの母数（実数）と刻み幅。ML1の$\eta(x)$（条件付き確率）とは別 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{center}
+\begin{tabular}{lL{108mm}}
+\toprule
+区分 & この章で扱うこと \\
+\midrule
+証明されていること & 全ての可測な識別器を許すときの最適解、分布の差の不等式、1次元の双対、双線形ゲームの勾配法。\\
+経験則 & 網で作った識別器を交互に少しずつ学習すること、勾配の罰則の効き方。\\
+未解決・個別に検討 & 非凸な網どうしの学習がいつ収束するか。本章の結果からは分からない。\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{生成器と生成分布}\label{sec:08-gen}
+
+生成器は、乱数$z$を入れるとデータの形をした$x=G(z)$を返す関数である。$z$を分布$\nu$（たとえば標準正規分布）から引けば、$G(z)$の分布が定まる。
+
+\begin{teigi}[生成分布]\label{def:08-push}
+$\nu$を$\R^k$の確率測度、$G:\R^k\to\R^d$を可測な写像とする。ボレル集合$B$に対し$P_G(B)=\nu(G^{-1}(B))$で定まる確率測度を、$\nu$の$G$による像測度といい$G_{\#}\nu$と書く（PR1 命題4.21）。$X\sim P_G$の期待値は$\E f(X)=\int f(G(z))\,\nu(\dd z)$である。
+\end{teigi}
+
+$P_G$から標本を引くのは簡単だが、点$x$での密度の値を$G$と$\nu$から計算する式は一般にない。それどころか、密度がないこともある。$k=1$、$d=2$で$G(z)=(\cos z,\sin z)$なら、$P_G$は円周の上に全部の確率を置き、円周の面積は$0$である（\cref{fig:08-push}）。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[>=Latex]
+\draw[thick] (0,0)--(2.4,0);
+\foreach \u in {0.3,0.7,0.95,1.2,1.4,1.65,2.0} \fill (\u,0) circle (1.4pt);
+\node[below] at (1.2,-0.15) {$z\sim\nu$（1次元）};
+\draw[->,thick] (2.9,0.2)--node[above] {$G$} (4.3,0.2);
+\draw[gray] (4.8,-1) rectangle (8.4,1.4);
+\draw[thick,bkblue] (5.1,-0.5) .. controls (5.9,1.6) and (6.8,-1.3) .. (8.1,0.9);
+\foreach \a/\b in {5.34/0.07,5.96/0.42,6.6/0.05,7.2/-0.08,7.75/0.47} \fill[bkblue] (\a,\b) circle (1.4pt);
+\node[below] at (6.6,-1) {$x=G(z)$（2次元）};
+\end{tikzpicture}
+\caption{1次元の入力を滑らかな写像で送ると、生成分布は面積$0$の曲線の上に乗る（概念図）。}\label{fig:08-push}
+\end{figure}
+
+\begin{meidai}[低い次元の入力の像は体積0]\label{prop:08-null}
+\textbf{仮定}\quad
+(H1) $G:\R^k\to\R^d$は局所リプシッツである。つまり各$R>0$に対し定数$L_R$があって、$z,z'\in[-R,R]^k$なら$\abs{G(z)-G(z')}\le L_R\abs{z-z'}$。
+(H2) $k<d$。
+\textbf{主張}\quad $G(\R^k)$はボレル集合で、$d$次元ルベーグ測度は$0$である。したがって、どんな$\nu$に対しても$P_G$は体積$0$の集合に確率$1$を置き、$P$がルベーグ密度を持てば$P$と$P_G$は互いに特異である。\ \Shoumei
+\end{meidai}
+
+\begin{proof}
+整数$R$を固定し、$[-R,R]^k$を一辺$2R/N$の小立方体$N^k$個に分ける。小立方体の直径は$2R\sqrt k/N$なので、(H1)よりその像の直径は$\delta_N=2L_RR\sqrt k/N$以下である。直径$\delta_N$の集合は、その1点を中心とする一辺$2\delta_N$の立方体に入る。よって$G([-R,R]^k)$は体積の和が
+\[
+N^k(2\delta_N)^d=(4L_RR\sqrt k)^d\,N^{k-d}
+\]
+の立方体で覆える。(H2)より$N\to\infty$で$0$になる。$G([-R,R]^k)$はコンパクト集合の連続像だからコンパクトで、ボレル集合である。$R=1,2,\dots$の可算個の和をとれば主張を得る。$P_G(G(\R^k))=\nu(\R^k)=1$。$P$が密度を持てば$P(G(\R^k))=0$なので、両者は互いに特異である。
+\end{proof}
+
+活性化関数がReLUや$\tanh$の網は局所リプシッツなので、入力の次元が画像の画素数より小さい生成器は(H1)、(H2)をみたす。
+
+\begin{rei}\label{ex:08-null}
+$G(z)=(z,z^2)$（$k=1,d=2$）では、像は放物線で面積は$0$。$P$が2次元正規分布なら$P$と$P_G$は互いに特異である。
+\end{rei}
+
+\begin{hanrei}[(H2)を外す]\label{cex:08-h2}
+$k=d$で$G(z)=z$、$\nu=\Normal(0,I_d)$とする。(H1)は成り立つが、$P_G=\nu$は密度を持ち、像$\R^d$の体積は$0$でない。
+\end{hanrei}
+
+\begin{hanrei}[(H1)を外す]\label{cex:08-h1}
+$k=1$、$d=2$とし、$z$の小数部分の2進展開$0.b_1b_2b_3\dots$（$1$が限りなく続く形は使わない）から、$G(z)=(0.b_1b_3b_5\dots,\ 0.b_2b_4b_6\dots)$と作る。各$b_i$は$z$の可測な関数なので$G$は可測である。$\nu$を$(0,1)$の一様分布とすると、最初の$N$桁がどの並びになる確率も$2^{-N}$である。また確率$1$で、$b_1b_3b_5\dots$にも$b_2b_4b_6\dots$にも$1$が限りなく続くことはなく、$G(z)\in[0,1)^2$となる。半開の2進正方形$[i2^{-n},(i+1)2^{-n})\times[j2^{-n},(j+1)2^{-n})$（$n\ge0$、$0\le i,j<2^n$）に$G(z)$が入ることは、$z$の最初の$2n$桁を指定することと（確率$0$の場合を除いて）同じなので、確率は$4^{-n}$で面積に等しい。空集合を加えた半開の2進正方形の全体は交わりで閉じ、$[0,1)^2$のボレル集合全体を生成する。$P_G([0,1)^2)=1$は面積と一致するから、PR1 系1.21により$P_G$は$[0,1)^2$の上の一様分布、つまり正方形$[0,1]^2$の一様分布である。$k<d$でも、密度を持つ。この$G$は不連続で、(H1)だけが外れている。
+\end{hanrei}
+
+\section{審判の最適な判定}\label{sec:08-optimal}
+
+\subsection{2つの差の測り方}
+
+$P,Q$を同じ可測空間の確率測度とし、$\mu$を両者が密度$p,q$を持つ$\sigma$有限な測度とする。$\mu=P+Q$とすればラドン・ニコディムの定理によりいつでもとれるので、密度の存在は仮定の追加ではない。全変動距離は$\mathrm{TV}(P,Q)=\sup_A\abs{P(A)-Q(A)}$である（ST1 定義1.8）。KLは\cref{def:07-kl}を使う。
+
+\begin{teigi}[イェンセン・シャノン情報量]\label{def:08-js}
+$M=(P+Q)/2$として
+\[
+\mathrm{JS}(P,Q)=\frac12\mathrm{KL}(P\Vert M)+\frac12\mathrm{KL}(Q\Vert M).
+\]
+\end{teigi}
+
+$P$は$M$に対して密度$p/m\le2$を持つので、KLと違って$\mathrm{JS}$は$P,Q$の台がどうであっても有限になる。値は$\mu$の取り方によらない（$\mathrm{KL}$の値は$dP/dM$だけで決まる）。
+
+\begin{teiri}[JSの範囲と全変動距離]\label{thm:08-js}
+\textbf{仮定}\quad (H1) $P,Q$は同じ可測空間の確率測度である。
+\textbf{主張}\quad
+(a) $\mathrm{TV}(P,Q)=\frac12\int\abs{p-q}\,\dd\mu$。
+(b) $\frac12\mathrm{TV}^2\le\mathrm{JS}\le(\log2)\,\mathrm{TV}$。
+(c) $0\le\mathrm{JS}\le\log2$。$\mathrm{JS}=0$は$P=Q$と同値、$\mathrm{JS}=\log2$は$P,Q$が互いに特異（$\min(p,q)=0$が$\mu$-a.e.）と同値である。\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+(a) (H1)より$\int(p-q)\,\dd\mu=0$なので、$(p-q)$の正の部分と負の部分の積分は等しく、どちらも$\frac12\int\abs{p-q}\,\dd\mu$である。任意の$A$で$P(A)-Q(A)$は$-\int(p-q)^-$以上$\int(p-q)^+$以下で、$A=\{p>q\}$で上端になる。
+
+(b) 下側：$P,M$は確率測度なので、ST1 定理1.9(c)（ピンスカーの不等式。仮定は同じ空間の確率測度であることだけ）より$\mathrm{KL}(P\Vert M)\ge2\,\mathrm{TV}(P,M)^2$。$P-M=(P-Q)/2$だから$\mathrm{TV}(P,M)=\mathrm{TV}(P,Q)/2$で、右辺は$\mathrm{TV}^2/2$。$Q$についても同じで、平均をとる。
+
+上側：$2\mathrm{JS}=\int\{p\log(p/m)+q\log(q/m)\}\dd\mu$（$0\log0=0$）である。$p\ge q$、$p>0$の点で$t=q/p\in[0,1]$とおくと、被積分関数は$p\,g(t)$、
+\[
+g(t)=\log\frac{2}{1+t}+t\log\frac{2t}{1+t}
+\]
+となる。$g'(t)=\log\{2t/(1+t)\}$、$g''(t)=1/t-1/(1+t)>0$（$t>0$）で、$g$は$[0,1]$で連続な凸関数である。$g(0)=\log2$、$g(1)=0$だから$g(t)\le(1-t)\log2$、つまり被積分関数は$(p-q)\log2$以下である。$q>p$でも役割を入れ替えて同じなので、積分して$2\mathrm{JS}\le\log2\int\abs{p-q}\dd\mu$。
+
+(c) (b)の下側より$\mathrm{JS}\ge0$で、$\mathrm{JS}=0$なら$\mathrm{TV}=0$、すなわち$P=Q$。逆は$M=P$から明らかである。(b)の上側と$\mathrm{TV}\le1$より$\mathrm{JS}\le\log2$。$\mathrm{JS}=\log2$なら(b)より$\mathrm{TV}=1$、つまり$\int\abs{p-q}=2=\int(p+q)$で$\min(p,q)=0$ a.e.となる。逆にそうなら被積分関数は$(p+q)\log2$で、$\mathrm{JS}=\log2$。
+\end{proof}
+
+(b)から、$\mathrm{TV}(P_n,P)\to0$と$\mathrm{JS}(P_n,P)\to0$は同値である。JSは全変動距離と同じ強さで分布の近さを測る。
+
+\subsection{最適な識別器}
+
+一般の空間でも、点ごとに最大化する考えは変わらない。端の値$D=0,1$と、$p$か$q$が$0$の点に注意する。
+
+\begin{teiri}[最適な識別器]\label{thm:08-dstar}
+\textbf{仮定}\quad
+(H1) $P,Q$は同じ可測空間$\mathcal X$の確率測度。
+(H2) $p,q$はその$\mu$に関する密度（$\mu$は$\sigma$有限）。
+(H3) 識別器$D$は、可測な関数$\mathcal X\to[0,1]$の全部を動く。
+\textbf{主張}\quad $V(D)=\E_{X\sim P}\log D(X)+\E_{Y\sim Q}\log\{1-D(Y)\}$は$[-\infty,0]$の値をとり（$\log0=-\infty$）、最大値は
+\[
+\max_DV(D)=2\,\mathrm{JS}(P,Q)-\log4 .
+\]
+最大を与えるのは$D^*=p/(p+q)$で、最大を与える$D$はどれも$\{p+q>0\}$上で$\mu$-a.e.に$D^*$と一致する（$\{p+q=0\}$での値は自由）。\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+(H2)より$V(D)=\int\{p\log D+q\log(1-D)\}\dd\mu$と書ける（密度が$0$の所の項は$0$と読む）。被積分関数は$0$以下なので積分は$[-\infty,0]$で定まる。
+
+$p+q>0$の点で$h(t)=p\log t+q\log(1-t)$（$t\in[0,1]$、$0\log0=0$）を最大化する。$p,q$がともに正なら、$h$は$(0,1)$で強凹で、両端で$-\infty$になり、$h'(t)=p/t-q/(1-t)=0$の解$t=p/(p+q)$がただ1つの最大点である。$p>0=q$なら$h=p\log t$で最大点は$t=1$だけ、$p=0<q$なら$t=0$だけである。どの場合も最大点は$p/(p+q)$にただ1つである。
+
+(H3)より、$p+q=0$の所で$1/2$と定めた$D^*$は可測で許される。値は
+\[
+V(D^*)=\int\Bigl\{p\log\frac{p}{2m}+q\log\frac{q}{2m}\Bigr\}\dd\mu=2\,\mathrm{JS}(P,Q)-2\log2,
+\]
+ここで(H1)の$\int p=\int q=1$を使った。任意の$D$で被積分関数は点ごとに$D^*$の値以下なので$V(D)\le V(D^*)$。$V(D)=V(D^*)$なら、$V(D^*)\ge-\log4$は有限なので、非負の差$h(D^*)-h(D)$の積分が$0$になり、差は$\mu$-a.e.に$0$である。最大点の一意性から$\{p+q>0\}$で$D=D^*$ a.e.となる。
+\end{proof}
+
+$D^*(x)$は、本物と作り物を同じ割合で混ぜたとき、$x$が本物である条件付き確率で、ML1 命題1.29の確率の予測のベイズ規則にほかならない。$D^*$は$dP/d(P+Q)$なので$\mu$の取り方によらない。3点の例は$\mu$を数え上げ測度にした場合で、$0.1328$は$2\,\mathrm{JS}$だった。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.82\linewidth]{第1版/figs/ch08_dstar.pdf}
+\caption{$p$は2つの正規分布の混合（平均$\pm2$、標準偏差$0.5$）、$q$は$p$を$3$だけ右へずらしたもの。$D^*$は$p$が勝つ所で$1$に、$q$が勝つ所で$0$に近づく。}\label{fig:08-dstar}
+\end{figure}
+
+\begin{kei}[識別器が自由なら生成器はJSを下げる]\label{cor:08-minjs}
+\cref{thm:08-dstar}の(H1)〜(H3)を、$Q=P_G$として各$G$で仮定する。生成器の族の上で$\max_DV(D)$を最小にする$G$と、$\mathrm{JS}(P,P_G)$を最小にする$G$は一致する。最小値が$-\log4$になるのは、$P_G=P$となる$G$が族にあるときである。\ \Shoumei
+\end{kei}
+
+\begin{proof}
+\cref{thm:08-dstar}より$\max_DV=2\,\mathrm{JS}-\log4$で$\mathrm{JS}$の増加関数である。最後の主張は\cref{thm:08-js}(c)による。
+\end{proof}
+
+\subsection{識別器の族を制限すると}\label{sec:08-rest}
+
+実際の識別器は網などの限られた族$\mathcal D$を動く。$\mathcal D$が可測な$[0,1]$値の関数からなれば、$\sup_{D\in\mathcal D}V(D)\le2\,\mathrm{JS}-\log4$であり、族の中の最大は\emphx{下界}にすぎない。定数$1/2$が$\mathcal D$に入れば$-\log4$以上にはなる。
+
+\begin{hanrei}[(H3)を外す：分布が違っても見分けられない]\label{cex:08-logistic}
+$P$を$\{-1,1\}$の一様分布、$Q=\delta_0$とし、$D_\theta(x)=\sigma(\theta_0+\theta_1x)$（ロジスティック回帰）に限る。$V(\theta)=\frac12\log\sigma(\theta_0+\theta_1)+\frac12\log\sigma(\theta_0-\theta_1)+\log\{1-\sigma(\theta_0)\}$は$\theta$の凹関数で、$\theta=0$の勾配は$(\frac14+\frac14-\frac12,\ \frac14-\frac14)=0$。よって族の中の最大は$V(0)=-\log4$である。ところが$P\ne Q$で、両者は互いに特異だから真の最大は$2\log2-\log4=0$である。$x^2$の項を足すと見分けられる（\cref{enshu:08-C1}）。ML1第4章のスコア方程式と同じで、この族の審判は$1$と$x$の平均の違いしか見ていない。
+\end{hanrei}
+
+\section{生成器の目的関数は2通りある}\label{sec:08-generator}
+
+審判を固定すると、生成器が減らせるのは$V$の2つ目の項$\E_{Y\sim Q}\log\{1-D(Y)\}$である。これを\emphx{飽和型}の目的という。実際には代わりに$-\E_{Y\sim Q}\log D(Y)$を最小化することが多い（非飽和型）。どちらも$D(Y)$を大きくする向きだが、勾配の意味が違う。
+
+\begin{teiri}[最適な識別器を止めたときの勾配]\label{thm:08-grad}
+\textbf{仮定}\quad
+(H1) $\mathcal X$は有限集合で、$p(x)>0$。
+(H2) $\Theta\subset\R^r$は開集合で、各$\theta\in\Theta$で$q_\theta$は$\mathcal X$の確率関数、$q_\theta(x)>0$、$\theta\mapsto q_\theta(x)$は微分可能。
+(H3) $\theta_0\in\Theta$を固定し、識別器は$D_0=p/(p+q_{\theta_0})$に止める。
+\textbf{主張}\quad
+$S(\theta)=\sum_xq_\theta(x)\log\{1-D_0(x)\}$、$N(\theta)=-\sum_xq_\theta(x)\log D_0(x)$とおくと、
+\begin{align}
+\nabla S(\theta_0)&=\nabla_\theta\bigl[2\,\mathrm{JS}(P,Q_\theta)\bigr]_{\theta_0},\label{eq:08-sat}\\
+\nabla N(\theta_0)&=\nabla_\theta\bigl[\mathrm{KL}(Q_\theta\Vert P)-2\,\mathrm{JS}(P,Q_\theta)\bigr]_{\theta_0}.\label{eq:08-nonsat}
+\end{align}
+さらに、右辺の関数は$\mathrm{KL}(Q_\theta\Vert P)-2\,\mathrm{JS}(P,Q_\theta)=2\,\mathrm{KL}(M_\theta\Vert P)$（$M_\theta=(P+Q_\theta)/2$）に等しい。\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+(H1)より和は有限なので、微分は項ごとにできる。$2\,\mathrm{JS}=\sum\{p\log\frac{2p}{p+q_\theta}+q_\theta\log\frac{2q_\theta}{p+q_\theta}\}$を微分すると（$q'$は$\theta$の1つの成分の偏微分。(H2)の正値性で対数は微分できる）、
+\[
+\partial(2\,\mathrm{JS})=\sum\Bigl\{-\frac{pq'}{p+q}+q'\log\frac{2q}{p+q}+q'-\frac{qq'}{p+q}\Bigr\}
+=\sum q'\log\frac{2q}{p+q}
+=\sum q'\log\frac{q}{p+q},
+\]
+最後は$\sum q'=\partial\sum q=0$による。$\theta_0$で$q/(p+q)=1-D_0$だから、$\partial S(\theta_0)$と一致し\cref{eq:08-sat}を得る。
+
+次に$\log D_0=\log(1-D_0)+\log(p/q_{\theta_0})$（(H1)、(H3)）なので
+\[
+N(\theta)=-S(\theta)-\sum q_\theta\log\frac{p}{q_{\theta_0}}
+=-S(\theta)+\mathrm{KL}(Q_\theta\Vert P)-\mathrm{KL}(Q_\theta\Vert Q_{\theta_0}).
+\]
+$\mathrm{KL}(Q_\theta\Vert Q_{\theta_0})$は$\theta=\theta_0$で最小値$0$をとる微分可能な関数なので勾配は$0$。よって\cref{eq:08-sat}と合わせて\cref{eq:08-nonsat}を得る。最後の等式は、$q+p=2m$を使うと
+\[
+\mathrm{KL}(Q\Vert P)-2\,\mathrm{JS}
+=\sum q\log\frac{m}{p}+\sum p\log\frac{m}{p}=2\sum m\log\frac{m}{p}
+\]
+となる（$2\,\mathrm{JS}=\sum p\log(p/m)+\sum q\log(q/m)$を引いた）。
+\end{proof}
+
+非飽和型は、$\mathrm{KL}(M_\theta\Vert P)\ge0$を下げる方向で、$P=Q_\theta$のときに限り$0$になる。$\mathrm{JS}$の前の負号だけを見て「分布を引き離す」と読むのは早い。ただし非対称さは残る\cite{arjovsky2017principled}。$2\,\mathrm{KL}(M\Vert P)=\sum(p+q)\log\{(p+q)/(2p)\}$を点ごとに見ると、$q>0$を固定して$p$を$0$に近づけた点の項は限りなく大きくなる。反対に$q=0<p$の点（$P$の山を出さない点）の項は$-p\log2$で、大きさは$p\log2$を超えない。$P$がほとんど確率を置かない点へ出すことは強く罰し、$P$の一部の山を出さないことは軽くしか罰しない。
+
+本章では有限の場合だけを証明した。$\mathcal X$が連続の場合は、被積分関数の微分に$\log\{q_\theta/(p+q_\theta)\}$などの有界でない因子が掛かる。そのため、微分と積分を交換するには、$q_\theta$の微分を抑えるだけでなく、この対数の因子も含めて抑える追加の条件が要る。本章では扱わない。(H3)は重要で、$D_0$を$\theta$と一緒に動かすと、$-\sum q_\theta\log D^*_\theta$の勾配には$D^*_\theta$の変化の項が加わる。
+
+\begin{hanrei}[(H1)の正値を外す]\label{cex:08-support}
+$\mathcal X=\{a,b\}$、$P=\delta_a$、$q_\theta=(1-\theta,\theta)$（$0<\theta<1$）とする。(H2)、(H3)は成り立つ。$D_0(b)=0$なので$N(\theta)=+\infty$、$\mathrm{KL}(Q_\theta\Vert P)=+\infty$となり、\cref{eq:08-nonsat}の両辺の勾配は定まらない。\cref{eq:08-sat}の方は両辺とも有限である。
+\end{hanrei}
+
+\paragraph{審判が自信を持って見破るとき}
+識別器の出力を$D=\sigma(a)$と書き、生成した1点についての損失を見る。飽和型は$\log\{1-\sigma(a)\}$で、$a$についての微分は$-\sigma(a)=-D$。非飽和型は$-\log\sigma(a)$で、微分は$-(1-\sigma(a))=-(1-D)$。審判が$D=0.01$と自信を持って作り物と判定する点では、$-0.01$と$-0.99$で、99倍違う。母数の勾配はこれに共通の$\nabla_\theta a(G_\theta(z))$を掛けたものなので、1点ごとには同じ比になる。ミニバッチでは比の違う点の和をとるから、全体の比が99になるわけではない。
+
+\section{分布の差の測り方を変える}\label{sec:08-distance}
+
+識別器が自由なら、生成器は$\mathrm{JS}$を下げる。しかし生成分布とデータの分布の台が重ならないと、$\mathrm{JS}$は$\log2$に張り付く。1点分布で確かめる。
+
+\begin{teigi}[1次のワッサースタイン距離]\label{def:08-w1}
+$(\mathcal X,d)$を可分距離空間とし、$\mathcal P_1$を、$\mathcal X$のボレル確率測度$P$で、ある点$x_0$について$\int d(x,x_0)\,P(\dd x)<\infty$となるものの全体とする（可分なので、距離$d$は$\mathcal X\times\mathcal X$の積$\sigma$加法族について可測である）。$P,Q\in\mathcal P_1$に対し
+\[
+W_1(P,Q)=\inf_{\pi}\int d(x,y)\,\pi(\dd x,\dd y).
+\]
+下限は、第1周辺分布が$P$、第2周辺分布が$Q$の結合分布$\pi$の全体でとる（PH6 定義8.8）。
+\end{teigi}
+
+砂山$P$を$Q$の形に運ぶときの、（運ぶ量）$\times$（距離）の最小値と読める。全変動距離や$\mathrm{JS}$は「同じ点にどれだけ重なるか」を見るのに対し、$W_1$は点の間の距離$d$を使う。
+
+\begin{meidai}[2つの1点分布]\label{prop:08-dirac}
+\textbf{仮定}\quad (H1) $\mathcal X=\R$、$d(x,y)=\abs{x-y}$、$P=\delta_0$、$Q_\theta=\delta_\theta$。
+\textbf{主張}\quad $\theta\ne0$では$\mathrm{TV}=1$、$\mathrm{KL}(P\Vert Q_\theta)=\mathrm{KL}(Q_\theta\Vert P)=\infty$、$\mathrm{JS}=\log2$。どの$\theta$でも$W_1=\abs\theta$。したがって$\theta\ne0$で$\mathrm{JS}$の微分は$0$、$W_1$の微分は$\pm1$（$\theta$の符号）である。$\theta=0$では$\mathrm{JS}$は不連続で、$W_1$は微分できない。\ \Shoumei
+\end{meidai}
+
+\begin{proof}
+$\theta\ne0$なら$P,Q_\theta$は互いに特異なので、\cref{thm:08-js}から$\mathrm{TV}=1$、$\mathrm{JS}=\log2$。$P$の確率$1$の点$0$に$Q_\theta$は確率を置かないので$\mathrm{KL}$は$\infty$（逆も同じ）。周辺が$\delta_0,\delta_\theta$の結合は$\delta_{(0,\theta)}$だけなので$W_1=\abs\theta$。$\theta=0$では$P=Q_\theta$で$\mathrm{JS}=0$となる。
+\end{proof}
+
+最適な識別器が得られても、$\mathrm{JS}$を通して生成器に伝わるのは「台が重ならない」という事実だけで、どちらへ動けば近づくかは分からない。\cref{prop:08-null}により、低い次元の入力を持つ生成器ではこの状況が起こりうる。一方$W_1$は距離を保つ。
+
+\subsection{近さの強さの違い}
+
+\begin{meidai}[台が有界なら]\label{prop:08-tvw}
+\textbf{仮定}\quad (H1) $P,Q$は、直径$R<\infty$以下のある集合$B$に確率$1$を置く、可分距離空間のボレル確率測度。
+\textbf{主張}\quad $W_1(P,Q)\le R\,\mathrm{TV}(P,Q)$。\ \Shoumei
+\end{meidai}
+
+\begin{proof}
+$\alpha=\int\min(p,q)\,\dd\mu=1-\mathrm{TV}$（\cref{thm:08-js}(a)）とする。次の順に$(X,Y)$を作る。確率$\alpha$で密度$\min(p,q)/\alpha$の分布から1点を引いて$X=Y$とし、確率$1-\alpha$で$X$を密度$(p-\min(p,q))/(1-\alpha)$、$Y$を密度$(q-\min(p,q))/(1-\alpha)$の分布から独立に引く（$\alpha=0,1$では使わない方を省く）。$X$の密度は$\min(p,q)+(p-\min(p,q))=p$、$Y$も同様に$q$なので結合である。$X\ne Y$となるのは後の場合だけで、そのとき(H1)より$d(X,Y)\le R$だから$W_1\le\E d(X,Y)\le R(1-\alpha)$。
+\end{proof}
+
+これと\cref{thm:08-js}(b)より、有界な共通の集合の中では$\mathrm{TV}\to0$（すなわち$\mathrm{JS}\to0$）なら$W_1\to0$である。逆は成り立たない。
+
+\begin{hanrei}[$W_1\to0$でも$\mathrm{JS}$は$0$にならない]\label{cex:08-near}
+$P=\delta_0$、$P_n=\delta_{1/n}$。$W_1=1/n\to0$だが、$\mathrm{TV}=1$、$\mathrm{JS}=\log2$のままである。
+\end{hanrei}
+
+\begin{hanrei}[有界性を外すと$\mathrm{TV}\to0$でも$W_1$は$0$にならない]\label{cex:08-far}
+$P=\delta_0$、$P_n=(1-\frac1n)\delta_0+\frac1n\delta_n$。各$P_n$の台は有界だが、共通の有界な集合はない。$\mathrm{TV}=1/n\to0$（よって$\mathrm{JS}\to0$）だが、結合は$X=0$で$Y=0$か$n$に決まるので$W_1=\frac1n\cdot n=1$である。遠くへ逃げる小さい質量を、全変動距離は数えず、$W_1$は数える。
+\end{hanrei}
+
+一般の距離空間での$W_1\to0$の特徴づけは引用する。$(\mathcal X,d)$が完備可分で$P_n,P\in\mathcal P_1$のとき、$W_1(P_n,P)\to0$は、$P_n$が$P$に弱収束し、かつ$\int d(x,x_0)\,\dd P_n\to\int d(x,x_0)\,\dd P$となることと同値である\cite{villani2009}。\ \Inyou{}\cref{cex:08-far}では弱収束はするが、1次モーメントが$1$に収束して$0$にならない。
+
+\subsection{1次元では分布関数の差の面積}
+
+\begin{teiri}[1次元の$W_1$]\label{thm:08-w1dim}
+\textbf{仮定}\quad
+(H1) $P,Q$は$\R$の確率測度で、分布関数を$F,H$とする。$d(x,y)=\abs{x-y}$。
+(H2) $P,Q$の1次の絶対モーメントは有限。
+\textbf{主張}\quad
+(a) (H1)だけで、全ての結合の下限は$\int_\R\abs{F(t)-H(t)}\,\dd t$に等しい（値は$[0,\infty]$。下限は達成される）。
+(b) (H1)、(H2)のもとで、$W_1=\int\abs{F-H}\,\dd t<\infty$であり、
+\[
+W_1(P,Q)=\max_{\norm{f}_{\mathrm{Lip}}\le1}\bigl\{\E_{X\sim P}f(X)-\E_{Y\sim Q}f(Y)\bigr\}.
+\]\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+(a) 結合$(X,Y)$をとる。$\abs{X-Y}=\int(\ind_{\{X\le t<Y\}}+\ind_{\{Y\le t<X\}})\,\dd t$なので、トネリの定理（非負、両方の測度は$\sigma$有限）より$\E\abs{X-Y}=\int\{P(X\le t<Y)+P(Y\le t<X)\}\dd t$。括弧の中は
+\[
+F(t)+H(t)-2P(X\le t,Y\le t)\ge F(t)+H(t)-2\min\{F(t),H(t)\}=\abs{F(t)-H(t)}
+\]
+である。等号は、$(0,1)$の一様分布の$U$で$X=F^{-1}(U)$、$Y=H^{-1}(U)$とおく結合で達成される。PR2 定理1.14（$F,H$は分布関数なので仮定をみたす）より周辺は$P,Q$で、定理1.12(b)より$\{X\le t\}=\{U\le F(t)\}$だから$P(X\le t,Y\le t)=\min\{F(t),H(t)\}$となる。
+
+(b) (H2)より独立な結合で$\E\abs{X-Y}<\infty$なので、(a)より値は有限である。後で示す\cref{prop:08-weak}(a)（この定理を使わない）から右辺は$W_1$以下である。逆向きには$s(t)=\operatorname{sgn}\{H(t)-F(t)\}$、$f(x)=\int_0^xs(t)\,\dd t$とおく。$\abs{s}\le1$より$\norm{f}_{\mathrm{Lip}}\le1$。$f(x)=\int s(t)(\ind_{\{0<t\le x\}}-\ind_{\{x<t\le0\}})\,\dd t$で、絶対値の積分は$\abs x$以下だから、(H2)よりフビニの定理が使える。
+\[
+\E f(X)-\E f(Y)=\int s(t)\,\{H(t-)-F(t-)\}\,\dd t .
+\]
+ここで$t>0$では$P(X\ge t)-P(Y\ge t)=H(t-)-F(t-)$、$t\le0$では$-\{P(X<t)-P(Y<t)\}=H(t-)-F(t-)$を使った。$F(t-)\ne F(t)$となる$t$は可算個なので、右辺は$\int\abs{H-F}\,\dd t$である。
+\end{proof}
+
+\begin{rei}\label{ex:08-shift}
+$Q$が$P$を$\theta$だけ平行移動した分布なら$H(t)=F(t-\theta)$で、$\int\abs{F(t)-F(t-\theta)}\dd t=\abs\theta$である（$\theta>0$なら$\int P(t-\theta<X\le t)\,\dd t=\theta$）。形が何であっても、平行移動の量が距離になる。(H2)がなくても(a)は成り立つが、双対の式の$\E_Pf$が定義できない場合があるので、(b)では(H2)を使う。
+\end{rei}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{第1版/figs/ch08_jsw1.pdf}
+\caption{$P$を\cref{fig:08-dstar}の$p$、$Q_\theta$を$P$を$\theta$ずらしたものとした数値積分。$W_1=\theta$だが、$\mathrm{JS}$は単調でなく、片方の山どうしが重なる$\theta=4$の近くに極小があり、$\theta$が大きいと$\log2$に張り付く。}\label{fig:08-jsw1}
+\end{figure}
+
+\cref{fig:08-jsw1}では、$\theta=3$から$\mathrm{JS}$の勾配に沿って小刻みに下ると、$\theta=0$ではなく$\theta=4$の近く（$P$の右の山と$Q_\theta$の左の山が重なる）に落ち着く。$\mathrm{JS}$を下げても、分布が一致するとは限らない。
+
+\section{双対とリプシッツの識別器}\label{sec:08-dual}
+
+$W_1$は下限で定義したが、関数$f$についての上限でも書ける。下限は結合分布という大きな対象を探す問題で、上限は$P,Q$の標本で評価できる期待値の差の問題である。
+
+\needspace{11\baselineskip}
+\begin{teiri}[カントロヴィッチ・ルビンシュタインの双対]\label{thm:08-kr}
+\textbf{仮定}\quad (H1) $(\mathcal X,d)$は完備可分距離空間。(H2) $P,Q\in\mathcal P_1$。
+\textbf{主張}
+\[
+W_1(P,Q)=\sup_{\norm{f}_{\mathrm{Lip}}\le1}\bigl\{\E_{X\sim P}f(X)-\E_{Y\sim Q}f(Y)\bigr\}.\qquad\Inyou
+\]
+証明は\cite{villani2009}を参照。$\mathcal X=\R$の場合は\cref{thm:08-w1dim}(b)で証明した。
+\end{teiri}
+
+片側の不等式はすぐ示せて、後で繰り返し使う。
+
+\begin{meidai}[弱い双対と、距離が0の条件]\label{prop:08-weak}
+\textbf{仮定}\quad (H1) $(\mathcal X,d)$は可分距離空間、$P,Q\in\mathcal P_1$。
+\textbf{主張}\quad (a) $\sup_{\norm f_{\mathrm{Lip}}\le1}(\E_Pf-\E_Qf)\le W_1(P,Q)$。(b) $W_1(P,Q)=0$と$P=Q$は同値である。\ \Shoumei
+\end{meidai}
+
+\begin{proof}
+(a) $\abs{f(x)}\le\abs{f(x_0)}+d(x,x_0)$なので、(H1)より$f$は$P,Q$で可積分である。任意の結合$\pi$で
+\[
+\E_Pf-\E_Qf=\int\{f(x)-f(y)\}\,\pi(\dd x,\dd y)\le\int d(x,y)\,\pi(\dd x,\dd y).
+\]
+$\pi$について下限をとる。(b) $P=Q$なら$X=Y$という結合で$0$。逆に$W_1=0$なら、(a)を$f$と$-f$に使って、すべての1-リプシッツ関数$f$で$\E_Pf=\E_Qf$（定数倍でリプシッツ関数全体に広がる）。空でない閉集合$A$に対し$f_j(x)=\max\{0,1-j\,d(x,A)\}$は有界な$j$-リプシッツ関数で、$j\to\infty$で$\ind_A(x)$へ収束する。優収束定理から$P(A)=Q(A)$。閉集合の全体は交わりで閉じボレル集合を生成するので、PR1 系1.21より$P=Q$。
+\end{proof}
+
+\subsection{リプシッツに制限した識別器}\label{sec:08-lip}
+
+双対の$f$を網で表し、$\E_Pf-\E_Qf$を$f$について大きくしてから生成器を直すのがワッサースタインGAN\cite{arjovsky2017wgan}の考えである。この網の関数は批評器（critic）と呼ばれる。リプシッツ定数を抑える簡単な方法が、重みを$[-c,c]$に切り詰めることである。ほかに、入力についての勾配の大きさが$1$から外れることに罰則を加える方法もある\cite{gulrajani2017}。本章では後者は扱わない。
+
+\needspace{7\baselineskip}
+\begin{meidai}[族を制限したときの値]\label{prop:08-clip}
+\textbf{仮定}\quad (H0) $(\mathcal X,d)$は可分距離空間。(H1) $\mathcal F$の関数は$K$-リプシッツ（$K>0$）。(H2) $P,Q\in\mathcal P_1$。
+\textbf{主張}\quad $\sup_{f\in\mathcal F}(\E_Pf-\E_Qf)\le K\,W_1(P,Q)$。つまり$\mathcal F$で得た値を$K$で割ったものは、$W_1$の下界である。\ \Shoumei
+\end{meidai}
+
+\begin{proof}
+$f/K$は(H1)より1-リプシッツなので、(H0)、(H2)と\cref{prop:08-weak}(a)より$(\E_Pf-\E_Qf)/K\le W_1$。
+\end{proof}
+
+\begin{rei}[切り詰めた網の$K$]\label{ex:08-clip}
+$\R^d$の上の$f(x)=b_0+\sum_{j=1}^Jv_j\,\mathrm{ReLU}(w_j\cdot x+b_j)$で、$\abs{v_j}\le c$、$w_j$の各成分の絶対値が$c$以下とする。ReLUは1-リプシッツで$\abs{w_j}\le c\sqrt d$だから、$\abs{f(x)-f(y)}\le Jc^2\sqrt d\,\abs{x-y}$、$K=Jc^2\sqrt d$である。
+\end{rei}
+
+この族は1-リプシッツ関数の全体とは違う。$d=1$なら、この形の関数の折れ目は多くても$J$個なので、傾き$\pm1$のジグザグで折れ目が$J+1$個のものは1-リプシッツでも表せない。$K$で割った値は下界にすぎず、族が小さいと$P\ne Q$でも$0$になる。
+
+\begin{hanrei}[下界は真の距離より小さい]\label{cex:08-linear}
+$P$を$\{-1,1\}$の一様分布、$Q=\delta_0$、$\mathcal F=\{x\mapsto wx:\abs w\le c\}$（$c>0$）とする。仮定(H1)（$K=c$）、(H2)は成り立つ。$\E_Pf=\E_Qf=0$なので上限は$0$だが、$W_1=1$（$Y=0$との結合は$\abs{X}=1$）である。
+\end{hanrei}
+
+学習で表示される「ワッサースタインの値」を分布の距離そのものと読めない理由は、少なくとも3つある。族が限られ$K$も分からないこと（\cref{prop:08-clip}）、上限を最後まで求めないこと、そして有限の標本の平均$\hat\E$を使うことである。最後の点では、可測性と可積分性があれば、上限の期待値は期待値の上限以上になる。
+\[
+\E\Bigl[\sup_{f\in\mathcal F}(\hat\E_Pf-\hat\E_Qf)\Bigr]\ge\sup_{f\in\mathcal F}\E(\hat\E_Pf-\hat\E_Qf)=\sup_{f\in\mathcal F}(\E_Pf-\E_Qf).
+\]
+外側の$\E$は学習用の標本についての平均である。$f$を選ぶのに使った標本で評価すると、$P=Q$でも値は正になりやすい。
+
+\section{交互の更新は収束するか}\label{sec:08-saddle}
+
+GAN の学習は、生成器と識別器を少しずつ交互に更新する。非凸な網の解析は難しいので、最も簡単なゲーム$\min_x\max_yf(x,y)$、$f(x,y)=xy$で調べる。解（鞍点）は$(0,0)$で、$x$は$-\partial_xf=-y$、$y$は$+\partial_yf=x$の向きに動かす。
+
+\begin{teiri}[双線形ゲームの勾配法]\label{thm:08-game}
+\textbf{仮定}\quad (H1) $f(x,y)=xy$。(H2) 初期点$(x_0,y_0)\ne0$。刻み幅$\eta>0$。
+\textbf{主張}
+(a) 同時更新$x_{k+1}=x_k-\eta y_k$、$y_{k+1}=y_k+\eta x_k$では、原点からの距離が毎回$\sqrt{1+\eta^2}$倍になり、発散する。
+(b) 交互更新$x_{k+1}=x_k-\eta y_k$、$y_{k+1}=y_k+\eta x_{k+1}$では、$0<\eta<2$のとき軌道は有界のまま$0$に近づかない。
+(c) 連続時間$\dot x=-y$、$\dot y=x$では$x^2+y^2$が保存する。
+(d) 外勾配法（extragradient method。中間の点$\bar x=x_k-\eta y_k$、$\bar y=y_k+\eta x_k$の勾配で$x_{k+1}=x_k-\eta\bar y$、$y_{k+1}=y_k+\eta\bar x$と動かす）では、$0<\eta<1$なら原点に収束する。\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+(a) (H1)の勾配を代入すると$x_{k+1}^2+y_{k+1}^2=(x_k-\eta y_k)^2+(y_k+\eta x_k)^2=(1+\eta^2)(x_k^2+y_k^2)$。(H2)と合わせて発散する。
+(b) $I(x,y)=x^2+y^2-\eta xy$とする。$x'=x-\eta y$、$y'=y+\eta x'$を代入すると
+\[
+I(x',y')=x'^2+(y+\eta x')^2-\eta x'(y+\eta x')=x'^2+y^2+\eta x'y .
+\]
+$x'^2=x^2-2\eta xy+\eta^2y^2$と$\eta x'y=\eta xy-\eta^2y^2$を足すと$I(x',y')=I(x,y)$。$I$は固有値$1\pm\eta/2$の2次形式なので、$0<\eta<2$で$(1-\frac\eta2)(x^2+y^2)\le I\le(1+\frac\eta2)(x^2+y^2)$。右の不等式から$x_k^2+y_k^2\ge I_0/(1+\eta/2)>0$（(H2)）、左の不等式から上にも有界である。更新行列の行列式は$1$である。
+(c) $\frac{\dd}{\dd t}(x^2+y^2)=2x(-y)+2y\,x=0$。
+(d) 代入すると$x_{k+1}=(1-\eta^2)x_k-\eta y_k$、$y_{k+1}=\eta x_k+(1-\eta^2)y_k$。直交する成分なので、距離の2乗は$(1-\eta^2)^2+\eta^2=1-\eta^2+\eta^4$倍になる。$0<\eta<1$でこれは$1$より小さい。固有値は$(1-\eta^2)\pm i\eta$である。
+\end{proof}
+
+(b)の$\eta\ge2$では、$\eta=2$で固有値$-1$が重なり、直線$x=y$の上の点は2周期で有界、それ以外は線形に発散する。$\eta>2$では絶対値が$1$より大きい固有値と小さい固有値が1つずつあり、後者の固有方向の直線上では$0$に収束し、それ以外は発散する。したがって「交互の勾配法は双線形ゲームで発散する」と言うのは誤りで、$0<\eta<2$では有界だが収束しない。(d)は$\eta=1$で係数が$1$になり（$90^\circ$の回転）、収束しないので$\eta<1$を要する。
+
+\begin{meidai}[強凸・強凹の項を加える]\label{prop:08-strong}
+\textbf{仮定}\quad (H1) $f(x,y)=xy+\frac\lambda2(x^2-y^2)$、$\lambda>0$。(H2) 初期点は$0$でない。
+\textbf{主張}\quad 同時更新は$x'=(1-\eta\lambda)x-\eta y$、$y'=\eta x+(1-\eta\lambda)y$で、原点へ収束することと$0<\eta<2\lambda/(1+\lambda^2)$は同値である。\ \Shoumei
+\end{meidai}
+
+\begin{proof}
+$x$についての勾配$y+\lambda x$を引き、$y$についての勾配$x-\lambda y$を足すと更新式になる。(a)と同じく、距離の2乗は$(1-\eta\lambda)^2+\eta^2$倍になる。これが$1$より小さいのは$-2\eta\lambda+\eta^2(1+\lambda^2)<0$のときで、$\eta>0$では条件の形になる。$1$以上なら$0$でない点は$0$に近づかない。
+\end{proof}
+
+$\lambda=0$（双線形）では条件をみたす$\eta$がなく、\cref{thm:08-game}(a)に戻る。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.52\linewidth]{第1版/figs/ch08_game.pdf}
+\caption{$\min_x\max_yxy$を刻み$0.1$で200回。同時更新は外へ広がり、交互更新は閉じた楕円の上を回り、外勾配法は原点へ巻き込む（凡例の順に、赤が同時、青の破線が交互、緑が外勾配法）。黒丸は出発点、十字は解。}\label{fig:08-game}
+\end{figure}
+
+\section{反例と注意}\label{sec:08-remarks}
+
+\paragraph{最小と最大の順序}
+有限のゲームでは常に$\max_j\min_ia_{ij}\le\min_i\max_ja_{ij}$である（左辺の各$j$と右辺の各$i$に対し$\min_ia_{ij}\le a_{ij}\le\max_ja_{ij}$）。等号は一般に成り立たない。$a=\begin{pmatrix}1&-1\\-1&1\end{pmatrix}$では、左辺が$-1$、右辺が$1$である。生成器の更新を内側に置くか外側に置くかで、問題そのものが変わる。
+
+\paragraph{識別器の損失が動かないこと}
+$D\equiv1/2$なら、生成分布が$P$と同じでも、遠く離れていても$V=-\log4$である。反対に、最適な識別器では、互いに特異な$Q$はどれも$V=0$で（\cref{prop:08-dirac}の$\delta_{0.01}$と$\delta_{100}$）、近さの順がつかない。損失が下がらないことから、生成の質が悪いことも、よいことも結論できない。
+
+\paragraph{モード崩壊}
+生成器が少数の点だけを出す現象をモード崩壊（mode collapse）という。その一つの仕組みは、識別器を止めて生成器だけを最小化することである。
+
+\begin{meidai}[止めた識別器への最適な応答]\label{prop:08-collapse}
+\textbf{仮定}\quad (H1) $\mathcal X$は有限集合。(H2) $D:\mathcal X\to[0,1)$は固定した識別器。(H3) $Q$は$\mathcal X$の全ての分布を動く。
+\textbf{主張}\quad $\min_Q\E_{Y\sim Q}\log\{1-D(Y)\}=\log\{1-\max_xD(x)\}$で、最小を与える$Q$は、$D$が最大になる点の集合$A$に確率$1$を置くものの全部である。\ \Shoumei
+\end{meidai}
+
+\begin{proof}
+(H1)より目的は$\sum_xQ(x)\log\{1-D(x)\}$で、(H2)より各係数は有限である。各係数は$\log(1-\max D)$以上で、等号は$x\in A$に限る。(H3)より$Q$は$A$に全部の確率を置ける。非負の差$\sum Q(x)\{\log(1-D(x))-\log(1-\max D)\}$が$0$になるのは、$Q(A)=1$のときに限る。
+\end{proof}
+
+$D$が定数でなく、$P$がすべての点に正の確率を置けば、$A\ne\mathcal X$なので$P$は最適な応答でない。生成分布は$D$の最大点に集まる。これは、内側が生成器の最小化である$\max_D\min_Q$の順の問題を解く動きで、$\min_Q\max_D$の解を求めることではない。$D$が定数のときは全ての$Q$が最適な応答になる。$D$が全ての関数を動くとき2つの順の値はどちらも$-\log4$だが、解の定まり方は違う（\cref{enshu:08-C2}）。実際の学習でのモード崩壊がこの仕組みだけで起こると証明されたわけではない。
+
+\begin{hanrei}[(H1)を外す]\label{cex:08-collapse}
+$\mathcal X=[0,1]$、$D(x)=x/2$（$x<1$）、$D(1)=0$とする。(H2)、(H3)は成り立つ。下限は$\log(1/2)$だが、$D(x)=1/2$となる$x$がないので、最小を与える$Q$はない。
+\end{hanrei}
+
+\paragraph{経験分布との距離}
+学習で$P$の代わりに使うのは、$n$個の点の経験分布$P_n=\frac1n\sum_i\delta_{x_i}$である。
+
+\begin{meidai}[経験分布との距離]\label{prop:08-emp}
+\textbf{仮定}\quad (H1) $x_1,\dots,x_n\in\R^d$。(H2) $Q$はどの1点にも確率を置かない（密度を持てばみたす）。
+\textbf{主張}\quad (a) $\mathrm{TV}(P_n,Q)=1$、$\mathrm{JS}(P_n,Q)=\log2$。(b) (H2)を使わず、$Q\in\mathcal P_1$について$W_1(P_n,Q)=0$と$Q=P_n$は同値である。\ \Shoumei
+\end{meidai}
+
+\begin{proof}
+(a) (H1)より$P_n$は有限集合に確率$1$を置き、(H2)よりその集合の$Q$確率は$0$なので、互いに特異である。\cref{thm:08-js}を使う。(b) $P_n\in\mathcal P_1$なので\cref{prop:08-weak}(b)による。
+\end{proof}
+
+密度を持つ生成器はどれも、経験分布との$\mathrm{JS}$が$\log2$で区別がつかない。$W_1(P_n,P_G)$を$0$にする生成器は、学習データを再現するだけで、新しいデータを作らない。ここで(H2)を外すと$Q=P_n$で$\mathrm{JS}=0$になる。
+
+\begin{warnbox}[よくある2つの誤り]
+\textbf{誤}：GAN は尤度を最大にしている。\textbf{正}：GAN の目的には$P_G$の密度が現れず、密度がないこともある。最適な識別器の下で飽和型は$\mathrm{JS}(P,P_G)$を下げる問題で、最尤法に対応する$\mathrm{KL}(P\Vert P_G)$とは別である。
+
+\textbf{誤}：$\mathrm{JS}$が下がる方向に必ず学習が進む。\textbf{正}：\cref{thm:08-grad}の仮定の下で、飽和型の勾配は$2\,\mathrm{JS}$の勾配に等しい。識別器が最適でなければ一般には成り立たず、台が重ならなければ勾配は消え（\cref{prop:08-dirac}）、局所解もある（\cref{fig:08-jsw1}）。
+\end{warnbox}
+
+尤度とのずれは小さな例で見える。$P=(\frac12,\frac12,0)$に対し、生成分布の候補が$Q_A=(\frac12,0,\frac12)$と$Q_B=(0.01,0.01,0.98)$の2つだけなら、$\mathrm{KL}(P\Vert Q_A)=\infty$、$\mathrm{KL}(P\Vert Q_B)=\log50$なので、大きな標本では最尤法は$Q_B$を選ぶ。一方、付表より$\log2=0.6931$なので$\mathrm{JS}(P,Q_A)=\frac12\log2=0.347$である。$P$と$Q_B$では$M=(0.255,0.255,0.49)$で、付表より$\log(0.5/0.255)=\log1.961=0.6733$、$\log(0.255/0.01)=\log25.5=3.2387$だから、
+\[
+\mathrm{KL}(P\Vert M)=\log1.961=0.6733,\qquad
+\mathrm{KL}(Q_B\Vert M)=0.98\log2-0.02\log25.5=0.6145,
+\]
+平均して$\mathrm{JS}(P,Q_B)=0.644$となる。よって$\mathrm{JS}$は$Q_A$を選ぶ。
+
+\section{数値で確かめる}\label{sec:08-sim}
+
+\texttt{verify/sim\_ch08.py}で3つを確かめた。合否の基準とシードは実行の前に決め、スクリプトの冒頭に書いた。環境はPython 3.12.5、NumPy 1.26.4、SciPy 1.13.1で、出力は\texttt{verify/sim\_ch08\_output.txt}にある。外部の深層学習ライブラリは使っていない。
+
+(ア) \cref{fig:08-jsw1}の積分で、$\abs{W_1-\theta}$は全ての格子点で$10^{-6}$以下、$2\,\mathrm{JS}$の傾きの式$\int\partial_\theta q\,\log\{2q/(p+q)\}\,\dd x$と、$2\,\mathrm{JS}$の中心差分の差は$10^{-5}$以下だった。(イ) 3つの更新の距離と不変量は、3つのシードで理論と相対誤差$10^{-9}$以下で一致した。200回後の距離は、同時更新が$2.70$倍、外勾配法が$0.37$倍、交互更新は約$1.0$倍である。
+
+(ウ) 5点の上で生成器を$q_\theta=$ソフトマックス、識別器を点ごとのロジットの表にし、表は$D^*$の公式を使わずニュートン法で最適にした。シード3個で、最大値は$2\,\mathrm{JS}-\log4$と$10^{-10}$以下、識別器を止めた勾配と$2\,\mathrm{JS}$の中心差分は相対誤差$10^{-6}$以下で一致し、刻み$0.01$の1歩の$2\,\mathrm{JS}$の変化は$-0.01\abs{\nabla S}^2$と$10\%$以内で一致した。たとえばシード0では$V=-1.28549$で、20万個ずつの標本による推定は$-1.28477$（標準誤差$0.00098$、差は$0.74$標準誤差）だった。これは1つの設定での確認で、定理の根拠ではない。
+
+\begin{summarybox}
+全ての可測な識別器を許すと、最適な識別器は$p/(p+q)$で、目的の最大値は$2\,\mathrm{JS}-\log4$になる。族を制限すると下界しか得られない。最適な識別器を止めた生成器の勾配は、有限集合で$p,q_\theta>0$なら、飽和型が$2\,\mathrm{JS}$、非飽和型が$\mathrm{KL}(Q\Vert P)-2\,\mathrm{JS}$の勾配である。台が重ならないと$\mathrm{JS}$は$\log2$のままだが、$W_1$は離れ方に応じて変わる。双線形ゲームの同時更新は発散し、交互更新（$0<\eta<2$）は回り続け、外勾配法（$0<\eta<1$）は収束する。
+\end{summarybox}
+
+\noindent\textbf{用語}\quad 生成器（generator）、識別器（discriminator）、像測度（pushforward measure）、全変動距離（total variation distance）、ワッサースタイン距離（Wasserstein distance）、モード崩壊（mode collapse）、外勾配法（extragradient method）。
+
+\begin{linkbox}
+\textbf{前の章と既存教材}\quad \cref{ch:07}のKLと下界の考え方に対し、本章は密度が書けない生成器を比べた。KLの向きは「カルバック・ライブラー情報量」を参照。最尤推定との関係はST1第II巻の誤ったモデルの最尤推定量（ST1-II 系10.20）と比べるとよい。GAN は\cite{goodfellow2014gan}で提案された。\cite{goodfellow2014gan,arjovsky2017wgan,arjovsky2017principled,gulrajani2017,villani2009}は書誌を確かめた（本文の主張は本章で証明し直すか、引用と明記した）。
+
+\textbf{次の章へ}\quad 第9章「正規化フローと自己回帰モデル」（予定）では、逆に尤度が計算できるように生成器を作る。$k=d$で、逆写像も含めて連続微分可能な可逆写像（像の上への微分同相）に限り、$\nu$が密度を持てば、生成分布の密度を変数変換で書ける。
+\end{linkbox}
+
+\section{演習}\label{sec:08-exercises}
+
+\begin{enshu}\label{enshu:08-A1}\Nan{A}（目安8分。道具：\cref{thm:08-dstar}）\quad
+3点$\{a,b,c\}$の上で$P=(\frac12,\frac12,0)$、$Q=(0,\frac12,\frac12)$とする。識別器$D$は各点の値を$[0,1]$で自由に選べる。$\log D$と$\log(1-D)$の期待値の和$V(D)=\E_P\log D+\E_Q\log(1-D)$を最大にする$D^*$、最大値、$\mathrm{JS}(P,Q)$を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-A2}\Nan{A}（目安10分。道具：\cref{thm:08-js,thm:08-w1dim}）\quad
+$P$を区間$[0,1]$の一様分布、$Q_\theta$を$[\theta,\theta+1]$の一様分布（$\theta\ge0$）とする。全変動距離$\mathrm{TV}$、イェンセン・シャノン情報量$\mathrm{JS}$、1次のワッサースタイン距離$W_1$を$\theta$の式で求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-B1}\Nan{B}（目安20分。道具：\cref{thm:08-grad}）\quad
+$\mathcal X=\{0,1\}$で、$P(1)=4/5$、$Q_\theta(1)=\theta$（$0<\theta<1$）とする。$\theta_0=1/2$のときの$D_0(x)=p(x)/\{p(x)+q_{\theta_0}(x)\}$を止めて、$S(\theta)=\E_{Q_\theta}\log(1-D_0)$と$N(\theta)=-\E_{Q_\theta}\log D_0$の$\theta_0$での微分を求めよ。さらに$2\,\mathrm{JS}(P,Q_\theta)$と$\mathrm{KL}(Q_\theta\Vert P)$を直接微分して、$S'(\theta_0),N'(\theta_0)$との関係を確かめよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-B2}\Nan{B}（目安20分。道具：\cref{thm:08-game}）\quad
+$\min_x\max_yxy$を考え、$(x_0,y_0)=(1,0)$とする。(1) 交互更新$x_{k+1}=x_k-\eta y_k$、$y_{k+1}=y_k+\eta x_{k+1}$を$\eta=1$で行い、軌道を求めよ。(2) 同時更新$x_{k+1}=x_k-\eta y_k$、$y_{k+1}=y_k+\eta x_k$を$\eta=1$で6回行った後の原点からの距離を求めよ。(3) 中間の点$(x_k-\eta y_k,\ y_k+\eta x_k)$の勾配で更新する外勾配法を$\eta=1/2$で行うとき、距離が$1/10$以下になる最小の回数$k$を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-B3}\Nan{B}（目安20分。道具：\cref{thm:08-w1dim}）\quad
+$\R$の上で、$P$は$0,1,3$に確率$\frac13$ずつ、$Q$は$0,3$に確率$\frac12$ずつ置く。(1) 分布関数の差の面積から$W_1(P,Q)$を求めよ。(2) 1-リプシッツ関数$f$で$\E_Pf-\E_Qf=W_1$となるものを作れ。(3) 同じ値を与える結合分布を作り、別の方法で確かめよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-B4}\Nan{B}（目安20分。道具：\cref{prop:08-weak}）\quad
+$Z$は$[0,1]$の一様分布に従い、$\xi$は$[-\varepsilon,\varepsilon]$の一様分布で$Z$と独立とする（$\varepsilon>0$）。$P$を$(Z,\xi)$の分布、$Q$を$(Z,0)$の分布とする（どちらも$\R^2$の分布で、距離はユークリッド距離）。$\mathrm{JS}(P,Q)$、$\mathrm{TV}(P,Q)$、$W_1(P,Q)$を求め、$\varepsilon\to0$での様子を比べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-C1}\Nan{C}（目安50分。道具：凹関数の停留点）\quad
+$\mathcal X\subset\R$、$\varphi:\mathcal X\to\R^r$は第1成分が$1$の関数で、$\E_P\abs{\varphi(X)}$、$\E_Q\abs{\varphi(Y)}$が有限とする。識別器を$D_\theta(x)=\sigma(\theta^\top\varphi(x))$（$\sigma(a)=1/(1+e^{-a})$）に限り、$V(\theta)=\E_P\log D_\theta(X)+\E_Q\log\{1-D_\theta(Y)\}$とする。
+(1) $V$が凹であることを示せ。
+(2) $\sup_\theta V(\theta)=-\log4$となることと、$\E_P\varphi(X)=\E_Q\varphi(Y)$が同値であることを示せ。
+(3) $P$が$\{-1,1\}$の一様分布、$Q=\delta_0$のとき、$\varphi=(1,x)$と$\varphi=(1,x,x^2)$で$\sup_\theta V$を求め、それぞれ最大値が達成されるかも述べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:08-C2}\Nan{C}（目安50分。道具：\cref{prop:08-collapse,thm:08-dstar}）\quad
+$\mathcal X$は有限集合、$P$は全ての点に正の確率を置く分布、$Q$は$\mathcal X$の分布全体、$D$は$\mathcal X\to[0,1]$の全ての関数を動くとし、$V(D,Q)=\E_P\log D+\E_Q\log(1-D)$（$\log0=-\infty$）とする。
+(1) $C(D)=\min_QV(D,Q)$を$D$の式で表せ。
+(2) $\max_D\min_QV$と、それを与える$D$をすべて求めよ。
+(3) $\min_Q\max_DV$と、それを与える$Q$をすべて求めよ。2つの順で値は同じか、解はどう違うか。
+\end{enshu}
