@@ -151,9 +151,9 @@ def make_smalldiv_fig():
         ("$\\sqrt{2}-1$", math.sqrt(2.0) - 1.0, "#2E6B30", "--", 1.1),
         ("有理数 $3/5$", 3.0 / 5.0, "#A12A2A", ":", 1.3),
     ]
-    fig, ax = plt.subplots(figsize=(7.6, 3.0))
+    fig, ax = plt.subplots(figsize=(4.0, 1.58))
     # 線で結ぶと点の下端が読めないので、点だけで描く（0 は対数軸の下端付近 1e-3 に置く）
-    for (label, a, col, _ls, _lw), marker, size in zip(alphas, ("o", "^", "x"), (3.0, 3.0, 3.6)):
+    for (label, a, col, _ls, _lw), marker, size in zip(alphas, ("o", "^", "x"), (2.0, 2.0, 2.6)):
         v = min_q_dist(a)
         ax.plot(q_arr, np.where(v < 1e-9, 1e-3, v), label=label, color=col,
                 linestyle="none", marker=marker, markersize=size)
@@ -166,7 +166,8 @@ def make_smalldiv_fig():
     ax.set_xlabel("整数 $q$")
     ax.set_ylabel("$q\\,\\min_{p\\in\\mathbb{Z}}|q\\alpha - p|$")
     ax.grid(True, which="both", alpha=0.25)
-    ax.legend(fontsize=8.2, loc="center right", bbox_to_anchor=(1.0, 0.25), ncol=2)
+    ax.legend(fontsize=7.0, loc="center right", bbox_to_anchor=(1.0, 0.27), ncol=2,
+              handlelength=1.0, handletextpad=0.3, columnspacing=0.6, borderpad=0.25, labelspacing=0.2)
     fig.tight_layout()
     out = FIGS / "ch14_smalldiv.pdf"
     fig.savefig(out, dpi=200)
@@ -182,10 +183,10 @@ def make_lyap_fig(n_steps=20000):
         (2.0, 0.1, 0.0, "$K=2.0$（$(0.1, 0)$）", "#1F4E79", "-"),
         (5.0, 0.1, 0.0, "$K=5.0$（$(0.1, 0)$）", "#A12A2A", "-"),
     ]
-    fig, ax = plt.subplots(figsize=(7.6, 3.0))
+    fig, ax = plt.subplots(figsize=(4.0, 1.58))
     for K, th0, p0, label, col, ls in cases:
         final_l, ns, ls_arr = lyapunov_estimate(K, th0, p0, n_steps, record_at=rec)
-        ax.plot(ns, ls_arr, label=f"{label}: 最終 {final_l:.4f}", color=col, linestyle=ls, linewidth=1.35)
+        ax.plot(ns, ls_arr, label=f"$K={K}$: {final_l:.4f}", color=col, linestyle=ls, linewidth=1.35)
     ref5 = math.log(5.0 / 2.0)
     ax.axhline(ref5, color="#A12A2A", linestyle=":", linewidth=1.0,
                label=f"$\\log(5/2)\\approx {ref5:.3f}$")
@@ -195,7 +196,8 @@ def make_lyap_fig(n_steps=20000):
     ax.set_xlabel("反復回数 $N$")
     ax.set_ylabel("有限時間見積もり $\\hat\\lambda_N$")
     ax.grid(True, which="both", alpha=0.25)
-    ax.legend(fontsize=8.0, loc="upper right")
+    ax.legend(fontsize=7.0, loc="upper right", ncol=2,
+              handlelength=1.6, columnspacing=0.8, borderpad=0.25, labelspacing=0.2)
     fig.tight_layout()
     out = FIGS / "ch14_lyap.pdf"
     fig.savefig(out, dpi=200)

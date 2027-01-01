@@ -4,6 +4,9 @@
 sympy による記号計算だけでなく、独立な数値計算・行列積・差分確認も行う。
 """
 import math
+import re
+from pathlib import Path
+
 import numpy as np
 import sympy as sp
 
@@ -317,8 +320,47 @@ def test_muon_and_gps_numbers() -> None:
     dt_sr_us = -0.5 * b_gps**2 * 86400.0 * 1e6
     assert abs(dt_sr_us - (-7.21)) < 0.05
     # 38.7 us の遅れ/進みに相当する光の距離
-    dist_km = 38.7e-6 * c / 1000.0
-    assert abs(dist_km - 11.6) < 0.1
+    # 周波数のずれ 4.4647e-10（アシュビー 式(35)）の1日分、軌道長半径と地球の定数からの高度・速さ
+    gm, a_orbit, r_eq = 3.986004418e14, 2.656175e7, 6.3781370e6
+    net_us = 4.4647e-10 * 86400.0 * 1e6
+    assert abs(net_us - 38.6) < 0.05
+    assert abs((a_orbit - r_eq) / 1000.0 - 20200) < 50
+    v_orbit = math.sqrt(gm / a_orbit)
+    assert abs(v_orbit / 1000.0 - 3.87) < 0.005
+    gm1_table = 0.5 * (3.87e3 / c) ** 2
+    assert abs(gm1_table * 86400.0 * 1e6 - 7.2) < 0.05
+    assert abs(net_us + gm1_table * 86400.0 * 1e6 - 46.0) < 0.5
+    dist_km = net_us * 1e-6 * c / 1000.0
+    assert abs(dist_km - 11.6) < 0.05
+
+    # 冒頭と 1.7 節の表示値
+    assert abs(L / c_tau - 22.8) < 0.05
+    assert round(math.exp(-22.8) * 1e10, 1) == 1.3
+    assert abs(t_ground * 1e6 - 50.1) < 0.05
+    assert abs(gamma_tau * 1e6 - 34.75) < 0.005
+    assert abs(gamma_tau * v / 1000.0 - 10.40) < 0.005
+    assert abs(L_muon - 948.2) < 0.05
+    assert abs(t_muon * 1e6 - 3.17) < 0.005
+
+    # 表1.3 の beta と gamma - 1 の表示値（有効3桁）
+    for v_tab, beta_str, gm1_str in [
+        (80.0, "2.67e-07", "3.56e-14"),
+        (3.87e3, "1.29e-05", "8.33e-11"),
+        (30e3, "1.00e-04", "5.01e-09"),
+    ]:
+        b_tab = v_tab / c
+        s_tab = math.sqrt(1.0 - b_tab**2)
+        assert f"{b_tab:.2e}" == beta_str
+        assert f"{b_tab**2 / (s_tab * (1.0 + s_tab)):.2e}" == gm1_str
+
+    # 表1.4（数値実験の記録）の内部の整合（sim は再実行しない）
+    rows = [(47740, 0.238700, 2.50), (47297, 0.236485, 0.17), (47112, 0.235560, -0.81),
+            (47439, 0.237195, 0.91), (47261, 0.236305, -0.02)]
+    for count, p_hat, z in rows + [(236849, 0.236849, 1.23)]:
+        n = 1_000_000 if count > 200_000 else 200_000
+        assert abs(count / n - p_hat) < 5e-7
+        assert abs((count / n - p_ground) / math.sqrt(p_ground * (1 - p_ground) / n) - z) < 0.0051
+    assert sum(r[0] for r in rows) == 236849
     print(f"  info: muon gamma={gamma:.4f}, t_ground={t_ground*1e6:.2f}us, "
           f"gamma*tau={gamma_tau*1e6:.2f}us, L'={L_muon:.1f}m, p_SR={p_ground:.4f}, p_Gal={p_gal:.2e}")
     print(f"  info: bailey beta={b_b:.6f}, gamma*tau0={tau_dil_b:.3f}us; gps dt_SR={dt_sr_us:.2f}us/day, dist={dist_km:.2f}km")
@@ -363,11 +405,19 @@ def test_exercises_values() -> None:
     assert sp.Rational(12) / g3 == sp.Rational(36, 5)
     # S' の同じ場所 (dx' = 0) の固有時間隔 dtau = 3.0 ns -> S では dt = 5.0 ns, dx = 4.0光ns = 1.2 m (c=0.3 m/ns)
     assert g3 * 3 == 5
-    # S' で同時 (dt' = 0) で dx' = 12 m の両端 -> S では dt = gamma * v * dx' / c^2 = (5/3)*(4/5)*12 / c = 16 / c
-    assert g3 * b3 * 12 == 16
+    # A3(1): S で同時 (dt = 0) に測った両端の S' での時刻差 c|dt'| = gamma * beta * L = 48/5 m
     c_val = 299792458.0
-    dt_a3_ns = 16.0 / c_val * 1e9
-    assert abs(dt_a3_ns - 53.370) < 0.01
+    L_s = sp.Rational(12) / g3
+    L_a3 = sp.Matrix([[g3, -g3 * b3], [-g3 * b3, g3]])
+    d_a3 = L_a3 * sp.Matrix([0, L_s])
+    assert d_a3[1] == 12
+    assert abs(d_a3[0]) == sp.Rational(48, 5)
+    assert abs(float(abs(d_a3[0])) / c_val * 1e9 - 32.0) < 0.05
+    # A3(2): 4.0 c ns = 1.20 m
+    assert abs(4.0e-9 * c_val - 1.20) < 0.005
+    # A2(3): (u + v) - w = 33/130 c
+    assert sp.Rational(11, 10) - w_a2 == sp.Rational(33, 130)
+    assert round(33 / 130, 3) == 0.254
 
     # B1: ラピディティ加法 eta1 = ln 2, eta2 = ln 3 -> eta = ln 6
     # tanh(ln 2) = (2 - 1/2)/(2 + 1/2) = 3/5
@@ -409,6 +459,18 @@ def test_exercises_values() -> None:
     assert L3 * sp.Matrix([3, 0]) == sp.Matrix([5, -4])
     # S から見て E1 の ct=5, E2 の ct=9/5 -> E1 は E2 より 16/5 だけ後
     assert 5 - sp.Rational(9, 5) == sp.Rational(16, 5)
+    # B3(3): dt = gamma * v * |x'(E2)| / c^2 を長さの単位で書くと gamma * beta * 12/5 = 16/5
+    assert g3 * b3 * sp.Rational(12, 5) == sp.Rational(16, 5)
+    # B3(4): t' = t1 (E1, E2), t = t1 (E3) の定め方で t(E1) = gamma t1, t(E2) = t1/gamma, t'(E3) = gamma t1
+    t1, vv, cc, T_s = sp.symbols("t1 vv cc T_s", positive=True)
+    gv = 1 / sp.sqrt(1 - vv**2 / cc**2)
+    t_e1 = gv * (t1 + vv * 0 / cc**2)          # E1: (t', x') = (t1, 0) の逆変換
+    t_e2 = sp.solve(gv * T_s - t1, T_s)[0]     # E2: x = 0 で t' = t1
+    tp_e3 = gv * (t1 - vv * 0 / cc**2)         # E3: (t, x) = (t1, 0)
+    assert sp.simplify(t_e1 - gv * t1) == 0 and sp.simplify(t_e2 - t1 / gv) == 0
+    assert sp.simplify(tp_e3 - gv * t1) == 0
+    for expr in (t_e1, t_e2, tp_e3):
+        assert sp.limit(expr, cc, sp.oo) == t1
 
     # C1: lambda(v) と逆変換・等方性
     # L(v) = sqrt(lambda(v)) * B(v) で L(v) L(-v) = sqrt(lambda(v) lambda(-v)) I = I
@@ -417,7 +479,39 @@ def test_exercises_values() -> None:
     print("PASS: test_exercises_values")
 
 
+def test_figures() -> None:
+    """図1.2 の角・目盛り・格子点と、混同しやすい点(b)の図の事象。"""
+    beta = 0.5
+    gamma = 1.0 / math.sqrt(1.0 - beta**2)
+    alpha = math.degrees(math.atan(beta))
+    tex = (Path(__file__).resolve().parents[1] / "parts" / "ch01.tex").read_text(encoding="utf-8")
+    arcs = [(float(a), float(b)) for a, b in re.findall(r"arc \(([\d.]+):([\d.]+):0\.8\)", tex)]
+    # x 軸から x' 軸へ、ct 軸から ct' 軸へ。どちらも tan(alpha) = beta
+    assert len(arcs) == 2
+    for (start, end), want_start in zip(arcs, [0.0, 90.0]):
+        assert start == want_start
+        assert abs(abs(end - start) - alpha) < 0.01
+    # 目盛り: (ct', x') = (k, 0), (0, k) の S での位置 (x, ct)
+    for k, (xa, ya) in zip((1, 2), [(0.577, 1.155), (1.155, 2.309)]):
+        assert abs(gamma * beta * k - xa) < 1e-3 and abs(gamma * k - ya) < 1e-3
+        assert f"({xa},{ya})/{k}" in tex and f"({ya},{xa})/{k}" in tex
+    # 事象 E: (ct', x') = (2, 1)
+    assert abs(gamma * (1 + beta * 2) - 2.309) < 1e-3 and abs(gamma * (2 + beta * 1) - 2.887) < 1e-3
+    # 目盛りの図上の長さの比
+    assert abs(math.hypot(gamma, gamma * beta) - math.sqrt((1 + beta**2) / (1 - beta**2))) < 1e-12
+    assert round(math.sqrt((1 + beta**2) / (1 - beta**2)), 2) == 1.29
+    # beta = 0.6: B = (ct, x) = (5, 3), C = (16/5, 0), D = (4, 0), ct' = 5 の S' 原点 = (25/4, 15/4)
+    g, b = sp.Rational(5, 4), sp.Rational(3, 5)
+    L_m = sp.Matrix([[g, -g * b], [-g * b, g]])
+    assert (L_m * sp.Matrix([5, 3]))[0] == 4
+    assert (L_m * sp.Matrix([sp.Rational(16, 5), 0]))[0] == 4
+    assert (L_m * sp.Matrix([4, 0]))[0] == 5
+    assert L_m * sp.Matrix([sp.Rational(25, 4), sp.Rational(15, 4)]) == sp.Matrix([5, 0])
+    print("PASS: test_figures")
+
+
 if __name__ == "__main__":
+    test_figures()
     test_galilei_wave()
     test_lorentz_axioms_and_counterexample()
     test_classification_O11()
