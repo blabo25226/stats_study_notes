@@ -158,5 +158,26 @@ err = np.abs(np.array(ratios) - 8 / PI**2)
 print("D1 a^2/mu:", " ".join(f"{v:.5f}" for v in ratios), "limit", f"{8 / PI**2:.5f}")
 ok(np.all(np.diff(err) < 0) and err[-1] < 0.01, "D1 approaches 8/pi^2")
 
+# 後から足した例題・例の数値
+for f in (-0.099, 0.0, 0.099):
+    u = (-1 + np.sqrt(1 + 4 * f)) / 2
+    ok(abs(u + u * u - f) < 1e-12 and abs(u) <= 0.25, "reidai-size root")
+for lam in (2.0, 12.0):  # 振り子型の2階変分
+    v = quad(lambda t: (PI * np.cos(PI * t)) ** 2 - lam * np.sin(PI * t) ** 2, 0, 1)[0]
+    ok(abs(v - (PI**2 - lam) / 2) < 1e-9, "pendulum second variation")
+for a1, a2 in ((0.05, 0.0), (0.5, 0.0), (2.0, 0.3), (8.0, -1.0), (30.0, 5.0)):  # lam=pi^2 でも J>0
+    def dens(t):
+        u = a1 * np.sin(PI * t) + a2 * np.sin(2 * PI * t)
+        du = PI * (a1 * np.cos(PI * t) + 2 * a2 * np.cos(2 * PI * t))
+        return du**2 / 2 - PI**2 * (1 - np.cos(u))
+    ok(quad(dens, 0, 1, limit=400, epsabs=1e-12)[0] > 1e-8, "pendulum at lam=pi^2")
+for d in (1e-2, 1e-4, 1e-6):  # x^{-1/4} の重み（p=4 の反例）: 下端 d の積分
+    L = 1 - np.log(d)
+    a = quad(lambda s: 1 / s**2, 1, L)[0]
+    b = quad(lambda s: 1 / s, 1, L)[0]
+    ok(abs(a - (1 - 1 / L)) < 1e-9 and abs(b - np.log(L)) < 1e-9, "weight integrals")
+for t in (0.0, 0.5, 1.0):  # x'=min(sqrt|x|,1) の2つの解
+    ok(abs(t / 2 - min(np.sqrt(t * t / 4), 1)) < 1e-12, "peano two solutions")
+
 print(f"check_ch20: {count} assertions passed")
 sys.exit(0)

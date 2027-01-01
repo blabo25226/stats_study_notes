@@ -277,6 +277,23 @@ assert max(sups) < 2 * min(sups) + 1
 assert abs(G(S, alpha, 0.005) - math.exp(-keff * 0.005)) > 0.36
 near(alpha @ r, 200)
 
+# 近似の目安：n=a+b>M=max(r) なら sup|G-exp(-keff t)| <= M/(n-M)+M/(e n)
+cases = [(20.0, 10000.0, 200.0, 0.0), (10000.0, 20.0, 200.0, 0.0), (200.0, 100.0, 200.0, 50.0)]
+for _ in range(200):
+    r1, r2 = rng.uniform(0, 10, 2)
+    n_ = max(r1, r2) * 10 ** rng.uniform(0.05, 2)
+    a_ = n_ * rng.uniform(0.01, 0.99)
+    cases.append((a_, n_ - a_, r1, r2))
+for a_, b_, r1, r2 in cases:
+    s = np.array([[-(a_ + r1), a_], [b_, -(b_ + r2)]])
+    n_, mm = a_ + b_, max(r1, r2)
+    ke = (b_ * r1 + a_ * r2) / n_
+    p1 = rng.uniform()
+    for al2 in ([1.0, 0.0], [0.0, 1.0], [p1, 1 - p1]):
+        for t in np.linspace(0, 5 / ke, 41):
+            gap = abs(G(s, np.array(al2), t) - math.exp(-ke * t))
+            assert gap <= mm / (n_ - mm) + mm / (math.e * n_) + 1e-8
+
 # ---- 定理/系12.6：見かけの生成率（無作為な率と組分け） ----
 
 
@@ -384,4 +401,87 @@ for _ in range(50):
     coef = np.poly(s)
     val = sum(c * (al @ np.linalg.matrix_power(s, len(coef) - 1 - i) @ rr) for i, c in enumerate(coef))
     near(val, 0, 1e-8)
+# ---- 数値実験の節に書いた値（保存した結果と照合） ----
+import json
+import pathlib
+
+runs = json.loads(pathlib.Path(__file__).with_name("sim_ch12_result.json").read_text(encoding="utf-8"))["runs"]
+d = lambda e, k: [x["dwell"][e][k] for x in runs]
+assert abs(max(d("1.0", "max_z")) - 2.8) < 0.05
+assert all(abs(v - 0.37) < 0.005 for v in d("1.0", "diff_single"))
+assert all(abs(v - 0.092) < 0.001 for v in d("0.1", "diff_single"))
+assert all(0.007 <= v < 0.0115 for v in d("0.01", "diff_single"))
+zs = [abs(x["ring"][k][0] - t) / x["ring"][k][1] for x in runs
+      for k, t in (("true3", log(2)), ("true4", log(2)), ("app4", 0.75 * log(2)))]
+assert abs(max(zs) - 3.3) < 0.1, max(zs)
+# ---- 査読後に加えた記述の検算 ----
+# 成分ごとの時間の割合と、C2 を通らない確率
+share = c1 / lam[0] / (c1 / lam[0] + (1 - c1) / lam[1])
+assert abs(share - 0.93) < 5e-3 and abs(c1 / lam[0] - 0.028) < 5e-4
+# C2 から出発すると f(0)=0 で山をもつ
+e2 = np.array([0.0, 1.0])
+fc2 = [e2 @ expm(S * t) @ r for t in (0.0, 0.005, 0.02, 0.05, 0.2)]
+assert abs(fc2[0]) < 1e-12 and fc2[2] > fc2[1] > 0 and fc2[2] > fc2[3] > fc2[4]
+# 3状態の輪の係数の式（固有分解を使わず行列指数関数と比較）
+for p_, q_ in ((1.2, 1.0), (2.0, 1.0), (5.0, 1.0)):
+    q = ringq(3, p_, q_)
+    s, rr, al = q[1:, 1:], q[1:, 0], q[0, 1:] / q[0, 1:].sum()
+    den = 2 * math.sqrt(p_ * q_) * (p_ + q_)
+    b1 = (p_**1.5 + q_**1.5) ** 2 / den
+    b2 = -((p_**1.5 - q_**1.5) ** 2) / den
+    m1, m2 = p_ + q_ - math.sqrt(p_ * q_), p_ + q_ + math.sqrt(p_ * q_)
+    for t in (0.0, 0.4, 1.5):
+        near(al @ expm(s * t) @ rr, b1 * math.exp(-m1 * t) + b2 * math.exp(-m2 * t))
+    if p_ == 1.2:
+        assert abs(b2 + 0.021) < 5e-4
+# 一般の場合の遅い固有値（5状態の組、無作為な率）
+for _ in range(20):
+    inner = qmat(5, {(i, j): rng.uniform(0.2, 2) for i in range(5) for j in range(5) if i != j})
+    rr = rng.uniform(0, 2, 5)
+    want = stationary(inner) @ rr
+    for eps in (1e-3, 1e-4):
+        ev = np.linalg.eigvals(-inner / eps + np.diag(rr))
+        assert abs(ev[np.argmin(abs(ev))] - want) < 5 * eps
+# 比較の個数を考えた z の値（両側確率 0.005/k）と、実験の最大値
+for k_, zmax in ((12, 2.8), (9, max(zs))):
+    zc = 3.5
+    assert abs(math.erfc(zc / math.sqrt(2)) * k_ / 0.005 - 1) < 0.25 and zmax < 3.44
+# A4
+s = np.array([[-6.0, 1.0], [4 / 3, -(4 / 3 + 1)]])
+al = np.array([0.25, 0.75])
+for t in (0.1, 1.0):
+    near(G(s, al, t), math.exp(-2 * t))
+# B2
+s = np.array([[-2.0, 2.0], [2.0, -5.0]])
+rr = np.array([0.0, 3.0])
+al = np.array([1.0, 0.0])
+for t in (0.0, 0.2, 1.0):
+    near(al @ expm(s * t) @ rr, 1.2 * (math.exp(-t) - math.exp(-6 * t)))
+assert abs(math.log(6) - 1.792) < 5e-4 and abs(math.log(6) / 5 - 0.358) < 5e-4
+# B4
+q = ringq(4, 3, 1)
+jump = q / (-np.diag(q))[:, None]
+np.fill_diagonal(jump, 0)
+for prev, want in ((0, 5 / 8), (2, 3 / 8)):
+    near(sum(jump[prev, c] * jump[c, 2] for c in (1, 3)) / sum(jump[prev, c] for c in (1, 3)), want)
+# B5
+s = np.array([[-31.0, 30.0], [10.0, -15.0]])
+l1 = min(-np.linalg.eigvals(s).real)
+near(l1, 23 - math.sqrt(364))
+assert abs(23 - 19.079 - 3.921) < 1e-9 and abs(l1 - 3.921) < 5e-4 and abs(math.sqrt(364) - 19.079) < 5e-4
+# C3：詳細釣り合いのある無作為な連鎖で E tau^2 >= 2 (E tau)^2、一方向の輪で逆向き
+for _ in range(200):
+    nu = rng.uniform(0.2, 2, 5)
+    sym = rng.uniform(0.05, 1.5, (5, 5))
+    w = (sym + sym.T) / 2 / nu[:, None]
+    np.fill_diagonal(w, 0)
+    np.fill_diagonal(w, -w.sum(1))
+    s = w[2:, 2:]
+    al = nu[:2] @ w[:2, 2:]
+    al = al / al.sum()
+    inv = np.linalg.inv(-s)
+    assert 2 * al @ inv @ inv @ np.ones(3) >= 2 * (al @ inv @ np.ones(3)) ** 2 - 1e-9
+inv = np.linalg.inv(-np.array([[-1.0, 1.0], [0.0, -1.0]]))
+near(np.array([1.0, 0.0]) @ inv @ one, 2)
+near(2 * np.array([1.0, 0.0]) @ inv @ inv @ one, 6)
 print("check_ch12: all assertions passed")

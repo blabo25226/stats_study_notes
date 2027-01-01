@@ -122,6 +122,8 @@ def main():
     ax[1].set_xlabel("k")
     ax[2].set_title("grid: |M(N) - M(2N)|")
     ax[2].set_xlabel("N")
+    ax[2].set_xticks(Ns[:-1], [str(n) for n in Ns[:-1]])
+    ax[2].minorticks_off()
     fig.tight_layout()
     (HERE.parent / "figs").mkdir(exist_ok=True)
     fig.savefig(HERE.parent / "figs" / "ch20_sim.pdf", metadata={"CreationDate": None})
