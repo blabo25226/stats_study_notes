@@ -1,0 +1,570 @@
+\chapter{潜在変数モデルと VAE}\label{ch:07}
+
+手書き数字の画像は、$28\times28$画素なら784個の数の組である。一方、画像を見比べると、変化の多くは「どの数字か」「どれほど傾くか」「線がどれほど太いか」のような少数の要因で説明できそうだ。直接観測しない要因を$z$として、観測$x$の密度を$p_\theta(x)=\int p_\theta(x\mid z)p(z)\,\dd z$と書こう。この積分を計算せずに尤度を大きくする方法はあるか。それは最尤推定と同じものか。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=11cm,height=5.2cm,xlabel={$u=q(Z=1)$},
+ylabel={対数密度と下界},xmin=0,xmax=1,ymin=-2.15,ymax=-1.3,
+legend style={at={(0.98,0.03)},anchor=south east,draw=none}]
+\addplot[bkblue,densely dashed,domain=0:1] {-1.423824026};
+\addlegendentry{$\log p(x)$}
+\addplot[orange!85!black,thick,domain=0.001:0.999,samples=91]
+{-0.5*ln(2*pi)-ln(2)-1.125+x-x*ln(x)-(1-x)*ln(1-x)};
+\addlegendentry{下界}
+\addplot[only marks,mark=*,mark size=2pt,forget plot]
+coordinates {(0.731058579,-1.423824026)};
+\end{axis}
+\end{tikzpicture}
+\caption{等確率の成分 $N(-1,1)$ と $N(1,1)$ に対し、$x=1/2$ を固定した。横軸は平均が $1$ の成分に $q$ が置く確率で、点はその成分の事後確率を表す。}\label{fig:07-bound}
+\end{figure}
+
+\begin{goalbox}
+周辺対数尤度を下界と事後分布への隔たりに分け、EM の尤度の単調性を示す。
+変分オートエンコーダ（variational autoencoder; VAE）の目的関数と勾配を導き、
+線形ガウスモデルで、変分分布の制限がどのような差を生むか計算する。
+\end{goalbox}
+
+\noindent\textbf{前提}\quad ML2 \cref{ch:01,ch:02}（全結合網、逆伝播）、ML1 第1〜7章（とくに第5章の勾配法）と第12章（混合分布と主成分分析）。測度と積分は PR1 第5・6章、正規分布の基本性質は数理統計学の既習範囲とする。
+
+\noindent\textbf{証明なしに使う事実}\quad PR1 定理5.16（優収束定理）、定理6.11（トネリの定理）、定理6.20（変数変換公式）。正規積分、実対称行列の直交対角化、ML1 定理12.2・12.6（主成分分析と確率的主成分分析の最尤推定）、ML2 \cref{thm:02-dag}（逆モード自動微分）。
+
+\begin{center}
+\begin{tabular}{lL{103mm}}
+\toprule
+記号 & 意味 \\
+\midrule
+$x,X$／$z,Z$ & 観測値と確率変数／潜在変数の値と確率変数 \\
+$n,d,k$ & 標本数、観測の次元、潜在変数の次元 \\
+$p_\theta(x\mid z),p(z)$ & 条件付き観測密度と潜在変数の事前密度 \\
+$p_\theta(x,z),p_\theta(z\mid x)$ & 同時密度と潜在変数の事後密度 \\
+$q,q_\phi(z\mid x)$ & 固定した $x$ で使う近似密度と、その母数付き表示。前の章の出力次元 $q$ とは用途が異なる \\
+$\E_q,\operatorname{KL}(q\Vert r)$ & $Z\sim q$ での期待値、$q$ から $r$ への隔たり \\
+$\mathcal L,\ell$ & 1観測の下界、全観測の対数尤度 \\
+$\mu,s,\sigma^2$ & 正規分布の平均、潜在成分の標準偏差、観測雑音の分散。この章の $\sigma$ は活性化関数の記号として使わない \\
+$W,b,I,\odot$ & 復号器の重み行列と切片、単位行列、成分ごとの積 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{center}
+\begin{tabular}{lL{105mm}}
+\toprule
+区分 & この章で扱うこと \\
+\midrule
+証明されていること & 可積分性を仮定した尤度の分解、正確な事後分布を使う EM の単調性、正則な場合の勾配の交換。\\
+経験則 & 勾配推定量のばらつきはモデルと被積分関数による。この章では二乗関数に限定して計算と実験で比較する。\\
+未解決・個別に検討 & 与えられた復号器でどの潜在座標が観測から識別できるか。観測の設計とモデルの制約による。\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{周辺尤度とその下界}\label{sec:07-elbo}
+
+別々の筆者が書いた同じ数字を集めると、線の太さが異なる。同じ太さでも、画素には細かいばらつきが残る。太さを確率変数 $Z$、太さを決めた後のばらつきを条件付き分布に持たせれば、観測の分布を二段階で組み立てられる。このような、観測できない $Z$ を加えた確率モデルを潜在変数モデル（latent variable model）という。
+
+\paragraph{確率モデルから尤度まで}
+各 $i=1,\ldots,n$ について、まず $Z_i\sim p$ を引き、$Z_i=z$ のもとで $X_i$ を $p_\theta(\cdot\mid z)$ から引く。組 $(X_i,Z_i)$ は独立同分布とする。以下の密度は、連続変数ならルベーグ測度、離散変数なら数え上げ測度、混在するときはそれらの積測度に関する。$p_\theta(x\mid z)$ は $(x,z)$ の可測な関数とし、各 $z$ で観測について積分すると $1$ になる。非負・可測で基準測度が $\sigma$ 有限なので、トネリの定理で積分順序を替えると同時密度の全積分も $1$ になる。観測の周辺密度と固定標本に対する尤度は
+\begin{align}
+p_\theta(x,z)&=p_\theta(x\mid z)p(z),&
+p_\theta(x)&=\int p_\theta(x,z)\,\dd z,\label{eq:07-marginal}\\
+L(\theta)&=\prod_{i=1}^n p_\theta(x_i),&
+\ell(\theta)&=\sum_{i=1}^n\log p_\theta(x_i).\label{eq:07-likelihood}
+\end{align}
+離散の $z$ では $\int\dd z$ を和と読む。$\ell$ は観測についての和で、別の係数 $1/2$ や罰則を掛けない。最尤推定で最大化する対象はこの $\ell$ である。数値積分が必要なモデルでは、その微分も計算しにくい。
+
+\paragraph{既知の重みで平均する}
+事後分布が分からないときでも、候補 $q$ から標本が引ければ、$q$ のもとでの平均は計算できる。どの $q$ がよいかを考えるために、二つの分布の対数密度比を $q$ のもとで平均する。
+
+\begin{teigi}[カルバック・ライブラー情報量]\label{def:07-kl}
+共通の基準測度に関する密度 $q,r$ に対し
+\[
+\operatorname{KL}(q\Vert r)=\int_{\{q>0\}}q(z)\log \frac{q(z)}{r(z)}\,\dd z
+\]
+とする。$q\not\ll r$、すなわち $r$ が確率 $0$ を置く集合に $q$ が正の確率を置く場合は $+\infty$ とする。対数密度比の負の部分の積分は有限である。実際、$0<q<r$ では $q\log(r/q)\le r-q$ であり、その積分は $1$ 以下である。対数は自然対数とする。
+\end{teigi}
+
+向きは「平均をとる分布が左」で固定する。たとえば $q=(1,0)$、$r=(1/2,1/2)$ なら $\operatorname{KL}(q\Vert r)=\log 2$ だが、$\operatorname{KL}(r\Vert q)=+\infty$ である。二つの分布を入れ替えられる距離とは性質が異なる。
+
+\begin{teiri}[周辺対数尤度の分解]\label{thm:07-elbo}
+\textbf{仮定}
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item 固定した $x,\theta$ で $0<p_\theta(x)<\infty$。
+\item 基準測度に関する確率密度 $q$ は、事後密度 $r(z)=p_\theta(x,z)/p_\theta(x)$ に対して $q\ll r$。
+\item $\log p_\theta(x\mid Z),\log p(Z),\log q(Z)$ はいずれも $Z\sim q$ のもとで絶対可積分。
+\end{enumerate}
+\textbf{主張}\quad エビデンス下界（evidence lower bound; ELBO）を
+$\mathcal L(q,\theta;x)=\E_q[\log p_\theta(x,Z)-\log q(Z)]$ とおくと、
+\begin{align}
+\log p_\theta(x)&=\mathcal L(q,\theta;x)+\operatorname{KL}(q\Vert r),\label{eq:07-elbo}\\
+\mathcal L(q,\theta;x)&=\E_q[\log p_\theta(x\mid Z)]-\operatorname{KL}(q\Vert p).\label{eq:07-reconstruction}
+\end{align}
+したがって $\mathcal L(q,\theta;x)\le\log p_\theta(x)$ であり、等号は $q=r$ が基準測度についてほとんど至る所で成り立つときに限る。\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+(H1) から $r$ は積分 $1$ の密度である。(H2) により $q$ のもとで $p_\theta(x,Z)>0$ であるから、そこで
+\[
+\log \frac{q(Z)}{r(Z)}
+=\log q(Z)-\log p_\theta(x,Z)+\log p_\theta(x)
+\]
+と書ける。さらに同時密度の積を対数の和に直す。(H3) により各項を別々に積分してよく、$\E_q[1]=1$ を使うと \cref{eq:07-elbo,eq:07-reconstruction} を得る。
+
+非負性には、$u>0$ で $-\log u\ge 1-u$、等号は $u=1$ のみという対数の接線の不等式を使う。実際、左辺から右辺を引いた関数の導関数は $1-1/u$ で、$u=1$ で最小値 $0$ をとる。$u=r/q$ として $\{q>0\}$ 上で積分すると
+\[
+\operatorname{KL}(q\Vert r)\ge 1-\int_{\{q>0\}}r(z)\,\dd z\ge 0.
+\]
+最初の等号には $r/q=1$ が $q$ のもとで確率 $1$ で成り立つことが必要である。二番目の等号には $\{q=0\}$ に $r$ が質量を持たないことが必要である。合わせると $q=r$ が基準測度についてほとんど至る所で成り立つ。逆に $q=r$ なら対数比は $0$ である。
+\end{proof}
+
+\begin{rei}[混合正規の下界を読む]\label{ex:07-first}
+\cref{fig:07-bound} では $Z\in\{0,1\}$、$P(Z=1)=1/2$ であり、$X\mid Z$ は平均 $2Z-1$、分散 $1$ の正規分布とする。$x=1/2$ における二つの同時密度を $a_0,a_1$ とおくと、$a_0=e^{-9/8}/(2\sqrt{2\pi})$、$a_1=e^{-1/8}/(2\sqrt{2\pi})$ である。したがって $p(x)=a_0+a_1$ は正かつ有限で、事後確率は両方とも正である。$q=(1-u,u)$ では、$q$ が正の点での対数はすべて有限だから (H1)〜(H3) が成り立つ。
+\[
+\mathcal L=(1-u)\log a_0+u\log a_1-(1-u)\log(1-u)-u\log u .
+\]
+端点では $0\log0=0$ とする。事後確率は $u_\star=a_1/(a_0+a_1)=1/(1+e^{-1})$ である。図の点で下界は論理上も接する。$u$ を動かしても青い線の高さは変わらず、変わるのは下界と青い線の距離である。端点で下界が有限であることからも、この向きの KL は事後分布の台全体を $q$ に要求していないことが分かる。
+\end{rei}
+
+\begin{hanrei}[可積分性を外すと有限な分解が壊れる]\label{cex:07-integral}
+$Z$ を $(0,1)$ 上の一様分布、$X\mid Z=z$ を平均 $0$、標準偏差 $\exp(1/z)$ の正規分布とし、$x=0$、$q=p$ とする。$p_\theta(0)$ は $(2\pi)^{-1/2}\int_0^1 e^{-1/z}\,\dd z$ であり、正かつ有限である。事後密度は $(0,1)$ 上で正なので (H1) と (H2) は成り立つ。しかし $\log p_\theta(0\mid z)=-\frac12\log(2\pi)-1/z$ なので、(H3) のうちこれだけが落ちる。下界は $-\infty$、事後分布への KL は $+\infty$ となり、広義積分を許しても \cref{eq:07-elbo} の右辺の和は定まらない。
+\end{hanrei}
+
+
+\section{EM は下界の座標上昇}\label{sec:07-em}
+
+混合分布では、成分が分かっていれば各成分の平均は簡単に推定できる。成分が不明なとき、現在の母数のもとで成分の確率を求め、それを重みにして完全データの対数尤度を最大化するのが EM アルゴリズム（expectation maximization）である。下界の式は、この二段階が同じ関数を上げていることを示す。
+
+\begin{teiri}[EM の一歩と単調性]\label{thm:07-em}
+\textbf{仮定}
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item 観測は \cref{eq:07-likelihood} の独立標本モデルに従う。候補の各 $\theta$ と観測 $x_i$ で $0<p_\theta(x_i)<\infty$。
+\item 現在値を $\theta_t$ とすると、変分分布の候補に $q_{ti}=p_{\theta_t}(\cdot\mid x_i)$ が入る。現時点で比較する候補は \cref{thm:07-elbo} の (H2) と (H3) を満たす。
+\item $q_{ti}$ を固定して $\theta$ を比較する範囲では、$\theta_t$ を含み、各 $q_{ti}$ が各 $\theta$ で \cref{thm:07-elbo} の (H2) と (H3) を満たす。
+\end{enumerate}
+\textbf{主張}\quad E ステップは $q_{ti}$ を選び、$\theta_t$ を固定した下界の和を最大化する。M ステップで $q_{ti}$ を固定して下界の和を最大化できれば、それは完全データ対数尤度の事後平均の和を最大化することと同じである。最大点を求めず、和を下げない $\theta_{t+1}$ を選んだ場合も、$\ell(\theta_{t+1})\ge\ell(\theta_t)$ となる。\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+$\mathcal F(q_1,\ldots,q_n,\theta)=\sum_i\mathcal L(q_i,\theta;x_i)$ とおく。(H1) で対数尤度は和になる。(H2) で分解を各 $i$ に使え、各項の上界 $\log p_{\theta_t}(x_i)$ に $q_{ti}$ で同時に到達する。したがって E ステップは $\mathcal F$ の $q_i$ についての最大化である。
+
+$q_{ti}$ を動かさなければ $-\sum_i\E_{q_{ti}}\log q_{ti}(Z_i)$ は $\theta$ に依存しない。ゆえに $\mathcal F$ と $\sum_i\E_{q_{ti}}\log p_\theta(x_i,Z_i)$ の $\theta$ に関する大小は一致する。(H3) で候補に対し下界を使え、M ステップの更新条件と E ステップの等号から
+\[
+\ell(\theta_{t+1})
+\ge \mathcal F(q_{t1},\ldots,q_{tn},\theta_{t+1})
+\ge \mathcal F(q_{t1},\ldots,q_{tn},\theta_t)
+=\ell(\theta_t).
+\]
+各不等号に使う分布と母数が異なる。とくに最後の等号は更新前の母数とその事後分布の組について成り立つ。
+\end{proof}
+
+\paragraph{混合比と分散を既知とする例}
+独立な組ごとに、$P(Z_i=j)=\pi_j>0$（$j=0,1$、和は $1$）、$X_i\mid Z_i=j\sim N(\mu_j,\sigma^2)$、$\sigma^2>0$ とし、$\theta=(\mu_0,\mu_1)\in\R^2$ のみ未知とする。$\varphi_\sigma(v)=(2\pi\sigma^2)^{-1/2}\exp(-v^2/(2\sigma^2))$ と書く。同時密度は $\pi_j\varphi_\sigma(x-\mu_j)$、周辺密度はその $j$ についての和で $x\in\R$ 上正である。この密度を \cref{eq:07-likelihood} に代入すると観測尤度と対数尤度を得る。$\partial_{\mu_j}\varphi_\sigma(x-\mu_j)=\varphi_\sigma(x-\mu_j)(x-\mu_j)/\sigma^2$ なので、観測対数尤度のスコアは $\sum_i r_{ij}(\theta)(x_i-\mu_j)/\sigma^2$ である。ここで
+\begin{equation}\label{eq:07-responsibility}
+r_{ij}(\theta)=\frac{\pi_j\varphi_\sigma(x_i-\mu_j)}
+{\sum_{h=0}^1 \pi_h\varphi_\sigma(x_i-\mu_h)}
+\end{equation}
+は成分 $j$ の事後確率（責任度）である。分母にも $\mu_j$ が入るので、スコアを $0$ とする方程式は単なる重み付き平均の式では解けない。
+
+E ステップでは \cref{eq:07-responsibility} を $\theta_t$ で評価し、$r_{ij}=r_{ij}(\theta_t)$ を固定する。有限集合上で両成分の密度が正なので \cref{thm:07-em} のすべての仮定が成り立つ。M ステップの目的関数は、$\theta$ に依存しない項を除けば
+\[
+-\frac{1}{2\sigma^2}\sum_{i=1}^n\sum_{j=0}^1 r_{ij}(x_i-\mu_j)^2
+\]
+である。これは標本の和で、$1/(2\sigma^2)$ は密度から来る。追加の罰則はない。偏微分は $\sum_i r_{ij}(x_i-\mu_j)/\sigma^2$、二階微分は $-\sum_i r_{ij}/\sigma^2<0$、交差項は $0$ だから、唯一の最大点は
+\begin{equation}\label{eq:07-emmean}
+\mu_j^{\mathrm{new}}=\frac{\sum_i r_{ij}x_i}{\sum_i r_{ij}}\qquad(j=0,1)
+\end{equation}
+である。これは EM の各更新の最大点であり、反復の到達点が観測尤度の大域最大点かは別の問いである。
+
+\begin{reidai}[対称な二点で一歩進める]\label{reidai:07-em}
+観測を $-1/2,1/2$、混合比を $1/2,1/2$、既知分散を $1$、初期平均を $(-1,1)$ とする。一歩後の平均を求め、更新前の平均から見て原点側かを判定せよ。
+\end{reidai}
+\begin{kaitou}{reidai:07-em}
+正の観測で $r_{i1}=u_\star=1/(1+e^{-1})$、負の観測で $r_{i1}=1-u_\star$ となる。いずれの成分も重みの和は $1$ なので、更新後の平均は $(-a,a)$、
+\[
+a=\tfrac12\{u_\star-(1-u_\star)\}
+  =\frac{e^1-1}{2(e^1+1)} .
+\]
+$0<a<1/2$ だから原点側である。付表5より $e^{1.00}\simeq2.7183$ を引けば $a\simeq0.2311$。旧平均はこの二次式の最大点と異なるので、下界は M ステップで狭義に増え、\cref{thm:07-em} の不等式から観測対数尤度も狭義に増える。
+\end{kaitou}
+
+\begin{hanrei}[事後分布を使えない更新]\label{cex:07-em}
+後の \cref{cex:07-fit} では、両方の母数で同時確率が正で、$q$ を一様に固定して下界を最大化する。ここでは (H1) と (H3) および可積分性が保たれるが、(H2) の候補に真の事後分布を含める条件だけが、更新前の点で外れる。その結果、下界を上げる一歩で観測尤度が狭義に減る。
+\end{hanrei}
+
+\section{変分オートエンコーダの目的関数}\label{sec:07-vae}
+
+高次元の画像ごとに正確な事後分布を求められない場合、各画像を見て事後分布の近似に必要な数値を出す回帰式を学習する。条件付き観測分布の母数を $z$ から作る網を復号器（decoder）、事後分布の近似の母数を $x$ から作る網を符号器（encoder）という。両者を組み合わせ、下界で学習するのが VAE である。キングマとウェリング、レゼンデらの論文を参照されたい\cite{kingma2014vae,rezende2014vae}。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[>=Latex,node distance=10mm,
+box/.style={draw=bkblue,rounded corners,inner sep=5pt}]
+\node[box] (p) {$Z\sim p$};
+\node[box,right=of p] (dec) {復号器 $p_\theta(X\mid Z)$};
+\node[box,right=of dec] (gen) {生成された $X$};
+\node[box,below=of p] (x) {観測 $x$};
+\node[box,right=of x] (enc) {符号器 $q_\phi(Z\mid x)$};
+\node[box,right=of enc] (z) {近似事後からの $Z$};
+\draw[->] (p)--(dec);
+\draw[->] (dec)--(gen);
+\draw[->] (x)--(enc);
+\draw[->] (enc)--(z);
+\end{tikzpicture}
+\caption{上段は生成モデル、下段は推論モデル。復号器の $\theta$ と符号器の $\phi$ を学習する。事前分布 $p$ は固定する。}\label{fig:07-directions}
+\end{figure}
+
+標準正規の事前分布 $p=N(0,I_k)$ を固定し、$q_\phi(\cdot\mid x)$ に平均 $\mu_\phi(x)$、対角共分散 $\operatorname{diag}s_\phi(x)^2$ の $k$ 次元正規分布を用いる。分散を正に保つため、網が出す実数ベクトルの成分ごとの指数を $s_\phi(x)$ にできる。$x$ を固定して \cref{thm:07-elbo} の仮定が成り立つなら、学習時に最大化するのは
+\begin{equation}\label{eq:07-vae}
+\frac1n\sum_{i=1}^n
+\left\{\E_{q_\phi(\cdot\mid x_i)}[\log p_\theta(x_i\mid Z)]
+-\operatorname{KL}(q_\phi(\cdot\mid x_i)\Vert p)\right\}
+\end{equation}
+である。外側は固定した学習標本上の平均であり、内側は各 $x_i$ についての潜在変数の平均である。目的関数全体に別の係数 $1/2$ は掛けず、切片への罰則も置かない。たとえば条件付き観測分布が $N(g_\theta(z),\sigma^2 I_d)$ なら、観測はルベーグ測度に関する密度を持ち、第一項の被積分関数は
+\[
+-\frac d2\log(2\pi\sigma^2)-\frac{\|x_i-g_\theta(z)\|^2}{2\sigma^2}.
+\]
+この形を再構成項（reconstruction term）という。$\sigma^2$ が既知なら定数部分を最適化から除いてよい。$\sigma^2$ も学習するなら、最初の項も目的関数の一部である。
+
+\begin{teiri}[対角正規分布から標準正規分布への KL]\label{thm:07-normal-kl}
+\textbf{仮定}
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $k\ge1$、$\mu\in\R^k$、$p=N(0,I_k)$ とする。
+\item $s_j>0$（$j=1,\ldots,k$）で、$q=N(\mu,\operatorname{diag}s^2)$ とする。
+\end{enumerate}
+\textbf{主張}\quad
+\begin{equation}\label{eq:07-normal-kl}
+\operatorname{KL}(q\Vert p)=\frac12\sum_{j=1}^k(\mu_j^2+s_j^2-1-\log s_j^2).
+\end{equation}
+$\mu_j$ と $s_j$ の偏微分はそれぞれ $\mu_j$ と $s_j-1/s_j$ であり、最小点は $\mu=0$、全成分 $s_j=1$ のただ一つである。\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+$k=1$ で (H1) と (H2) の密度をルベーグ測度について書く。$s>0$ なので両密度は正であり、
+\[
+\log\frac{q(z)}{p(z)}
+=-\log s-\frac{(z-\mu)^2}{2s^2}+\frac{z^2}{2}.
+\]
+$Z\sim q$ の二次モーメントが有限なので右辺は可積分である。$\E_q[(Z-\mu)^2]=s^2$、$\E_q[Z^2]=s^2+\mu^2$ を代入すると１成分の式を得る。一般の $k$ では (H1) の単位共分散と (H2) の対角共分散により、両者とも独立な成分の密度の積である。対数をとって有限和にし、各周辺分布で今の計算を使う。
+
+偏微分は式を微分して得られる。$\mu_j$ の項は $0$ で唯一の最小値をとる。$s_j-1/s_j$ は $0<s_j<1$ で負、$s_j>1$ で正である。各成分を独立に動かせるため、全体の最小点は主張の組に限られる。
+\end{proof}
+
+\begin{rei}[標準偏差だけがずれた場合]
+$q=N(0,4)$ と $p=N(0,1)$ は (H1)、(H2) を満たす。隔たりは $(3-\log 4)/2$、$s=2$ での $s$ 微分は $3/2$ である。標準偏差を平均と別に動かせるため、平均がすでに合っていても、この KL を減らす方向は残っている。
+\end{rei}
+
+\begin{hanrei}[標準偏差が $0$ の場合]
+(H2) の正値条件を外し、$k=1$、$\mu=0$、$s=0$ とした退化正規分布を考える。基準の $p=N(0,1)$ は (H1) を満たすが、$q$ は一点に質量 $1$ を置くので $q\not\ll p$ である。KL は $+\infty$ で、有限な式と勾配の主張は使えない。$s\downarrow0$ での式の発散は、このことと整合する。
+\end{hanrei}
+
+\section{乱数を外に出して勾配を求める}\label{sec:07-grad}
+
+\cref{eq:07-vae} の KL は \cref{eq:07-normal-kl} で計算できる。残る再構成項は $Z\sim q_\phi(\cdot\mid x)$ の平均で、$\phi$ が変わると平均する分布まで変わる。同じ標準正規乱数 $\varepsilon$ から $Z$ を作れば、$\phi$ が変わったとき、各乱数がどこへ移るかを微分できる。この書き換えを再パラメータ化（reparameterization）という。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[>=Latex,node distance=11mm,
+box/.style={draw=bkblue,rounded corners,inner sep=5pt}]
+\node[box] (par) {$x,\phi$};
+\node[box,right=of par] (enc) {$\mu_\phi(x),s_\phi(x)$};
+\node[box,right=of enc] (z) {$T_\phi(\varepsilon)$};
+\node[box,right=of z] (f) {$f(Z)$};
+\node[box,below=of z] (noise) {$\varepsilon\sim N(0,I_k)$};
+\draw[->] (par)--(enc);
+\draw[->] (enc)--(z);
+\draw[->] (z)--(f);
+\draw[->] (noise)--(z);
+\end{tikzpicture}
+\caption{標準正規乱数の分布は符号器の母数に依存しない。乱数を固定すると、右向きの計算を $\phi$ で微分できる。}\label{fig:07-path}
+\end{figure}
+
+\begin{teiri}[再パラメータ化とスコアによる勾配]\label{thm:07-grad}
+\textbf{仮定}
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $x$ は固定し、$\phi$ は $\R^m$ の開集合を動く。$\mu_\phi=\mu_\phi(x)\in\R^k$、$s_\phi=s_\phi(x)\in(0,\infty)^k$ は $\phi$ の $C^1$ 級関数。$q_\phi=N(\mu_\phi,\operatorname{diag}s_\phi^2)$ はルベーグ測度についての密度とする。
+\item $f:\R^k\to\R$ は $C^1$ 級で、ある $C>0,a\ge0$ に対して $|f(z)|+\|\nabla f(z)\|\le C(1+\|z\|^a)$。
+\end{enumerate}
+\textbf{主張}\quad $\varepsilon\sim N(0,I_k)$、$T_\phi(\varepsilon)=\mu_\phi+s_\phi\odot\varepsilon$ とおくと、
+\begin{align}
+\nabla_\phi\E_{q_\phi}[f(Z)]&=\E_\varepsilon[\nabla_\phi f(T_\phi(\varepsilon))],\label{eq:07-path}\\
+&=\E_{q_\phi}[f(Z)\nabla_\phi\log q_\phi(Z)].\label{eq:07-score}
+\end{align}
+右辺はどちらも有限であり、平均する乱数から標本を引けば、勾配の不偏推定量になる。\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+(H1) により、$T_\phi$ は各標準正規成分を平均 $\mu_{\phi,j}$、分散 $s_{\phi,j}^2$ に写し、成分の独立性を保つ。連続な写像なので $T_\phi(\varepsilon)$ は可測である。したがって $\E_{q_\phi}f(Z)=\E_\varepsilon f(T_\phi(\varepsilon))$。
+
+任意の $\phi_0$ を中心に、母数空間に含まれる閉球を一つ取る。そこでは連続性から $\mu_\phi,s_\phi$ とそれらの一次偏微分が一様に有界で、各 $s_{\phi,j}$ は正の下界を持つ。(H2) により $f(T_\phi(\varepsilon))$ は連続な合成であり、絶対値は $C_1(1+\|\varepsilon\|^a)$ 以下である。方向を一つの座標方向に固定すると、連鎖律から
+\[
+|\partial_{\phi_l}f(T_\phi(\varepsilon))|
+\le C_2 (1+\|\varepsilon\|^{a})(1+\|\varepsilon\|).
+\]
+閉球を出ない差分商にも平均値の定理でこの上界が成り立つ。差分商は可測で、刻みが $0$ に近づけば各 $\varepsilon$ で偏微分に収束する。優関数は正規分布のもとで可積分である。よって PR1 定理5.16 を適用でき、\cref{eq:07-path} を得る。
+
+もう一つの方法では、$z$ を固定して密度を微分する。(H1) から
+\[
+\partial_{\phi_l}\log q_\phi(z)
+=\sum_{j=1}^k\left\{
+\frac{z_j-\mu_{\phi,j}}{s_{\phi,j}^2}\,\partial_{\phi_l}\mu_{\phi,j}
++\left(\frac{(z_j-\mu_{\phi,j})^2}{s_{\phi,j}^3}-\frac{1}{s_{\phi,j}}\right)
+\partial_{\phi_l}s_{\phi,j}\right\}.
+\]
+閉球上でこれは $C_3(1+\|z\|^2)$ 以下（絶対値）である。密度は $C_4e^{-c\|z\|^2}$ 以下になる。実際、標準偏差を上下から抑え、$\|z-\mu_\phi\|^2\ge \|z\|^2/2-\|\mu_\phi\|^2$ を使えばよい。$f(z)q_\phi(z)$ の差分商は、平均値の定理と $\partial_{\phi_l} q_\phi=q_\phi\partial_{\phi_l}\log q_\phi$ から、(H2) の多項式とこのガウス型上界の積で抑えられる。差分商は可測で各 $z$ で収束し、優関数はルベーグ可積分だから、同じ優収束定理で \cref{eq:07-score} を得る。
+
+いずれの方法でも各座標の微分は母数に関して連続である。閉球上の同じ優関数のもとで、母数を動かしたときの被積分関数の各点収束に優収束定理を適用すればよい。したがって得られた偏微分の組は勾配である。
+\end{proof}
+
+再パラメータ化では $f$ の入力を微分し、スコア関数法（score function method）では密度の対数を母数で微分する。\cref{eq:07-vae} で $\phi$ を動かすときは、$x_i,\theta$ を固定し、条件を満たすなら $f(z)=\log p_\theta(x_i\mid z)$ に \cref{eq:07-path} を使う。逆伝播の \cref{thm:02-dag} を使うには、固定した乱数で計算が有限個の有向非巡回な演算からなり、使用点で各演算が微分可能であることを確認する。たとえば滑らかな有限網と正規観測密度の組ならこの確認ができる。勾配上昇で $\theta$ も更新できるが、下界を推定した勾配の一歩ごとに観測尤度が増えるという EM の保証はない。
+
+\begin{rei}[同じ期待値でも分散は異なる]\label{ex:07-var}
+$q=N(\mu,1)$、$f(z)=z^2$ とする。全実数を動く $\mu$、定数 $s=1$ と二次式 $f$ は (H1)、(H2) を満たす。$\E_q[Z^2]=1+\mu^2$ なので勾配は $2\mu$。両推定量を同じ $\varepsilon\sim N(0,1)$ で書けば
+\[
+G_{\mathrm{path}}=2(\mu+\varepsilon),\qquad
+G_{\mathrm{score}}=(\mu+\varepsilon)^2\varepsilon.
+\]
+前者の期待値は $2\mu$、分散は $4$ である。後者の期待値も、奇数次の積率が $0$ で $\E_\varepsilon[\varepsilon^2]=1$ だから $2\mu$ になる。偶数次積率は、標準正規密度 $\varphi_1$ の導関数 $\varphi_1'(e)=-e\varphi_1(e)$ を用いて部分積分すると、$m\ge1$ に対し $\E_\varepsilon[\varepsilon^{2m}]=(2m-1)\E_\varepsilon[\varepsilon^{2m-2}]$ となる。境界では多項式と密度の積が消える。よって 4 次は $3$、6 次は $15$ であり、
+\begin{align*}
+\E_\varepsilon[G_{\mathrm{score}}^2]
+&=\E_\varepsilon[\mu^4\varepsilon^2+4\mu^3\varepsilon^3
++6\mu^2\varepsilon^4+4\mu\varepsilon^5+\varepsilon^6]\\
+&=\mu^4+18\mu^2+15,\\
+\operatorname{Var}_\varepsilon(G_{\mathrm{score}})&=\mu^4+14\mu^2+15.
+\end{align*}
+たとえば $\mu=1$ で二つの分散は $4$ と $30$ である。他の $f$ での順位を、この計算から結論することはできない。
+\end{rei}
+
+\begin{hanrei}[不連続な階段関数]\label{cex:07-step}
+$q=N(\mu,1)$、$f(z)=\mathbf1_{\{z>0\}}$ とする。(H1) はそのままで、$f$ は有界、存在する場所での導関数は $0$ だが、(H2) の滑らかさは失われる。各 $\mu$ で $\mu+\varepsilon=0$ は確率 $0$ なので、点ごとの微分を平均すると $0$ になる。一方 $\E_q[f(Z)]=P_{\varepsilon}(\varepsilon>-\mu)=\Phi(\mu)$、ここで $\Phi$ は標準正規分布関数だから、$\mu=0$ での真の微分は $\varphi_1(0)>0$ である。刻みを縮めると階段をまたぐ確率も縮むが、そこに現れる差分商は刻みの逆数だけ大きくなる。
+\end{hanrei}
+
+\section{線形ガウスモデルで積分する}\label{sec:07-linear}
+
+非線形の復号器では、観測からどの $z$ がありそうかを推論する際に、積分が残る。復号器の平均を線形にすると積分を実行でき、近似の誤差も切り分けられる。以下では $b+Wz$ を条件付き平均とする。
+
+\begin{teiri}[周辺分布、事後分布、対角制約の隔たり]\label{thm:07-linear}
+\textbf{仮定}
+\begin{enumerate}[label=(H\arabic*),leftmargin=*]
+\item $d,k\ge1$、$W\in\R^{d\times k}$、$b\in\R^d$。$Z\sim N(0,I_k)$、$X=b+WZ+\xi$ であり、$\xi$ は $Z$ と独立な $N(0,\sigma^2 I_d)$ に従う。
+\item $\sigma^2>0$。
+\end{enumerate}
+\textbf{主張}\quad $M=W^\top W+\sigma^2 I_k$、$C=WW^\top+\sigma^2 I_d$ とおくと
+\begin{equation}\label{eq:07-posterior}
+X\sim N(b,C),\qquad Z\mid X=x\sim N(m,V),\qquad
+m=M^{-1}W^\top(x-b),\quad V=\sigma^2 M^{-1}.
+\end{equation}
+全ての非退化正規分布を $q$ の候補にとると、固定した $x,\theta$ での ELBO の最大は $\log p_\theta(x)$ である。$q$ を対角共分散の正規分布に限ると、平均は $m$、各分散は $1/(V^{-1})_{jj}$ が最適であり、最大値と $\log p_\theta(x)$ の差（後者から前者を引く）は
+\begin{equation}\label{eq:07-gap}
+\Delta(W)=\frac12\log\frac{\prod_{j=1}^k M_{jj}}{\det M}.
+\end{equation}
+この差が $0$ になるのは $W^\top W$ が対角行列の場合に限る。\ \Shoumei
+\end{teiri}
+
+\begin{proof}
+(H1) の独立性から、同時密度は標準正規の密度と $X\mid Z=z$ の正規密度の積である。(H2) によりいずれもルベーグ測度に関する正の密度で、$M,C$ は正定値である。たとえば $v^\top Mv=\|Wv\|^2+\sigma^2\|v\|^2>0$（$v\ne0$）。$y=x-b$ とおき、対数同時密度の指数部に現れる二次式を整理する。
+\begin{align*}
+\|y-Wz\|^2+\sigma^2\|z\|^2
+&=z^\top M z-2z^\top W^\top y+y^\top y\\
+&=(z-m)^\top M(z-m)+y^\top(I_d-WM^{-1}W^\top)y.
+\end{align*}
+二行目は $Mm=W^\top y$ を代入して展開すれば確かめられる。$I_d-WM^{-1}W^\top=\sigma^2 C^{-1}$ である。実際、左から $C$ を掛けると $CW=WM$ から $\sigma^2 I_d$ が残る。
+
+正規積分により $(z-m)$ の項を $z$ で積分すると $(2\pi\sigma^2)^{k/2}(\det M)^{-1/2}$ が出る。ここでは $M$ を直交対角化し、各軸で正の固有値の平方根を掛ける変数変換を使う。$W^\top W$ と $WW^\top$ は非零固有値が重複度まで一致する。正の固有値の固有空間を $W$ と $W^\top$ が互いに移し、合成がその固有値倍になるからである。両者の零固有値の個数の差も数えれば $\det C=(\sigma^2)^{d-k}\det M$ となる。したがって同時密度の定数 $(2\pi)^{-k/2}(2\pi\sigma^2)^{-d/2}$ に積分で得た係数を掛けると、周辺密度は
+\[
+(2\pi)^{-d/2}(\det C)^{-1/2}\exp\{-y^\top C^{-1}y/2\}.
+\]
+逆に同時密度をこの密度で割って $y$ だけの項を消すと、$z$ の正規密度が残り、事後分布を得る。
+
+周辺密度は正で有限、事後分布と各候補の正規密度は全空間で正である。対数密度は二次式で、正規分布のもとで絶対可積分である。よって \cref{thm:07-elbo} の (H1)〜(H3) が成り立つ。全ての非退化正規分布を許せば $N(m,V)$ を採用して等号が実現する。
+
+対角制約では $q=N(a,D)$、$D=\operatorname{diag}(v_1,\ldots,v_k)$、$v_j>0$ とする。$A=V^{-1}$ とおく。対数密度比を展開し、$Z-a$ の平均が $0$ で $\E_q[(Z-a)(Z-a)^\top]=D$ であることから
+\begin{equation}\label{eq:07-gap-derive}
+2\operatorname{KL}(q\Vert N(m,V))
+=(a-m)^\top A(a-m)+\sum_j A_{jj}v_j-k+\log\det V-\sum_j\log v_j.
+\end{equation}
+第一項は $A$ が正定値なので $a=m$ のときにだけ最小である。各 $v_j$ の項の微分は $A_{jj}-1/v_j$。$1/A_{jj}$ の前後で負から正に変わる。したがってこの点が各成分で唯一の最小点であり、そこでは $\sum_j A_{jj}v_j-k=0$。$\det V=1/\det A$ と $A=M/\sigma^2$ を代入して \cref{eq:07-gap} を得る。候補は事後と一致するときにだけ KL を $0$ にできるから、$\Delta=0$ と $V$ が対角であることは同値である。逆行列をとっても対角性は同値なので、$W^\top W$ についての主張が従う。
+\end{proof}
+
+\begin{rei}[二つの潜在座標に残る隔たり]\label{ex:07-gap}
+$d=k=2$、$W=\begin{pmatrix}1&1\\0&0\end{pmatrix}$、$b=0$、$\sigma^2=1$ とする。独立な正規の $Z,\xi$ を使うので (H1)、(H2) を満たす。$C=\operatorname{diag}(3,1)$、$M=\begin{pmatrix}2&1\\1&2\end{pmatrix}$。$x=(1,0)^\top$ なら $m=(1/3,1/3)^\top$、$V=\frac13\begin{pmatrix}2&-1\\-1&2\end{pmatrix}$ である。対角な $q$ の最適な共分散は $I_2/2$、KL の差は $(\log(4/3))/2>0$。事後分布の周辺分散 $2/3$ と、最適な対角近似の分散 $1/2$ は異なる。$\operatorname{KL}(q\Vert r)$ では、周辺分散を別々に合わせればよいわけではない。
+\end{rei}
+
+\begin{hanrei}[観測雑音を $0$ にする]
+$d=2$、$k=1$、$W=(1,0)^\top$、$b=0$ とし、(H2) だけを外して $\xi=0$ を退化正規分布と解する。(H1) の独立性は、定数の $\xi$ でも成り立つ。このとき $X=(Z,0)^\top$ なので、周辺分布は平面のルベーグ密度を持たない。$X$ を見れば $Z=X_1$ が分かり、事後分布は一点に集中する。正則な事後密度との有限な KL の比較はできない。
+\end{hanrei}
+
+\paragraph{最尤推定と主部分空間}
+独立な $n$ 観測の周辺密度は \cref{eq:07-posterior} による。$\theta=(b,W,\sigma^2)$ に関する尤度はその積であり、標本共分散を $S=n^{-1}\sum_i(x_i-\bar x)(x_i-\bar x)^\top$ とおくと、対数尤度は
+\[
+-\frac n2\{d\log(2\pi)+\log\det C+\operatorname{tr}(C^{-1}S)
++(\bar x-b)^\top C^{-1}(\bar x-b)\}.
+\]
+交差項は $\sum_i(x_i-\bar x)=0$ で消える。最適な切片は $b=\bar x$ であり、追加の罰則はない。$k<d$、$S$ の固有値を $\lambda_1\ge\cdots\ge\lambda_d$ とし、$\bar\lambda=(\lambda_{k+1}+\cdots+\lambda_d)/(d-k)>0$ とする。ティッピングとビショップの結果では、$\widehat{\sigma}^2=\bar\lambda$、$\widehat W=U_k(\Lambda_k-\bar\lambda I_k)^{1/2}R$ が最尤解を与える\cite{tipping1999vae}。$U_k$ は上位 $k$ 本の直交固有ベクトル、$\Lambda_k$ は対応する対角固有値行列、$R$ は任意の直交行列。さらに $\lambda_k>\lambda_{k+1}$ なら上位部分空間は一意であり、$\widehat W$ の列空間はその部分空間になる。最大化の証明と主成分分析との関係は、ここで確認した独立正規モデルと固有値条件のもとで使える ML1 定理12.6 と定理12.2 にある。推定量は以上の式で固定標本 $x_i$ を確率変数 $X_i$ に置き換えたものである。
+
+このモデルで $W$ の回転まで自由なら、最尤解の $R$ を選んで $\widehat W^\top\widehat W$ を対角にできる。符号器が各観測でその事後分布を表現できれば、この解で対角制約つきの下界も対数尤度に一致する。したがって、ある固定した $W$ で $\Delta(W)>0$ と分かっただけでは、変分学習が最尤の周辺共分散からずれるとは言えない。
+
+\section{モデルと近似分布を比べるときの注意}\label{sec:07-counter}
+
+\begin{hanrei}[下界を最大にしても最尤とは限らない]\label{cex:07-fit}
+$Z,X$ は二値で、$P(Z=j)=1/2$ とする。数え上げ測度での条件付き確率を、母数 $\theta\in\{A,B\}$ に対し
+\[
+\begin{array}{c|cc}
+ & P_\theta(X=1\mid Z=0) & P_\theta(X=1\mid Z=1)\\\hline
+A & 2/5 & 2/5\\
+B & 9/10 & 1/10
+\end{array}
+\]
+とする。観測 $X=1$ 一つの尤度は周辺確率なので、$L(A)=2/5$、$L(B)=1/2$ であり、最大は $B$ である。母数が二点なので、スコアでなく二つの値を比べる。次に $q=(1/2,1/2)$ に固定する。同時確率を $q$ で割った比は表の条件付き確率に等しく、下界は二つの対数の平均になる。
+\[
+\exp\{\mathcal L(A)\}=2/5,\qquad
+\exp\{\mathcal L(B)\}=\sqrt{(9/10)(1/10)}=3/10 .
+\]
+下界の最大は $A$ である。すべての確率が正で対数は有限であり、両方で \cref{thm:07-elbo} の分解は成り立つ。欠けているのは、$B$ で事後分布 $(9/10,1/10)$ が候補に入るという条件だけである。$B$ から $A$ に下界を上げる更新では、尤度が $1/2$ から $2/5$ に下がる。
+\end{hanrei}
+
+\begin{hanrei}[復号器の分散を $0$ に近づける]\label{cex:07-variance}
+分散を正の定数に固定する条件を外す。$P(Z=0)=P(Z=1)=1/2$、$X\mid Z=0\sim N(0,\sigma^2)$、$X\mid Z=1\sim N(1,\sigma^2)$ とし、観測は一つ $x=0$ とする。両成分とも各 $\sigma>0$ で正規密度を持ち、周辺密度の値も有限である。しかし尤度は
+\[
+L(\sigma^2)=\frac{1+e^{-1/(2\sigma^2)}}{2\sqrt{2\pi}\,\sigma}
+\ge \frac{1}{2\sqrt{2\pi}\,\sigma}\longrightarrow+\infty
+\quad(\sigma\downarrow0).
+\]
+この計算では、観測点と一致する平均に確率 $1/2$ が載る。連続の $Z$ でも、平均が観測点に一致する潜在領域に正の確率があれば、その確率を混合比にした同じ下界が成立する。一点で一致するだけではこの証明は使えない。たとえば $Z\sim N(0,1)$、平均 $g(z)=z$ なら、一致点があっても $X\sim N(0,1+\sigma^2)$ で、$x=0$ の密度は有界である。
+\end{hanrei}
+
+\begin{hanrei}[同じデータ分布で異なる潜在軸]\label{cex:07-rotate}
+$Z\sim N(0,I_k)$ とし、$U^\top U=I_k$ とする。復号器の族が $z\mapsto Uz$ との合成を許すとする。$z$ の置換 $w=Uz$ は行列式の絶対値が $1$ で、$\|z\|=\|w\|$ のため標準正規密度を保つ。ルベーグ測度に関する変数変換公式は、この可逆な線形写像と非負可測な被積分関数に適用できる。よって
+\[
+\int p_\theta(x\mid Uz)p(z)\,\dd z
+=\int p_\theta(x\mid w)p(w)\,\dd w .
+\]
+たとえば $k=2$、$X\mid Z=z\sim N(z_1,1)$ では、$U$ を二軸の交換に選ぶと、同じ周辺分布 $N(0,2)$ が $N(z_2,1)$ から得られる。既知の $p$、観測密度、独立な標本を保ったまま、軸を固定する条件を置かないことで、どの軸が観測に関わるかが観測分布から決まらなくなる。非線形独立成分分析でも、混合関数を制限しない場合の非一意性がヒュヴァリネンとパユネンにより示されている\cite{hyvarinen1999vae}。
+\end{hanrei}
+
+\begin{hanrei}[事後分布が事前分布に一致する]\label{cex:07-collapse}
+潜在変数が観測に影響するという制約を置かなければ、最大点でも $q=p$ になりうる。例として二値の観測を独立に4回取り、$1$ が3回、$0$ が1回とする。事前分布は二値の一様分布とし、復号器は各状態に対し任意の成功確率 $a_j\in(0,1)$ を指定できる。周辺成功確率は $a=(a_0+a_1)/2$ であり、数え上げ測度に関する周辺確率を掛けると尤度は $a^3(1-a)$。対数の微分 $3/a-1/(1-a)$ は $a=3/4$ の前後で正から負に変わるので、ここが最大である。
+
+$a_0=a_1=3/4$ とすれば、条件付き観測分布はこのデータの経験分布に等しい。どちらの観測でもベイズの公式から事後分布は事前分布のままであり、$q=p$ が符号器の候補なら KL 項は $0$、ELBO は対数尤度に等しい。したがってこの点は下界の大域最大点の一つである。実際、$a_0=2/3,a_1=5/6$ も同じ周辺確率であり、事後分布が表せればこちらも最大点になる。「事後分布のつぶれ（posterior collapse）」は可能な解の記述で、復号器の表現力だけで反復の行き先が決まるわけではない。
+\end{hanrei}
+
+\begin{hanrei}[単位を替えるだけで密度の値が変わる]\label{cex:07-unit}
+同じ観測点と同じ確率法則を保っても、基準測度を変えれば密度の数値は変わる。画素を連続量とみなして $Y=X/255$（$d$ 次元、成分ごと）とおく。ルベーグ測度での変数変換公式は、逆変換 $x=255y$ が可逆でヤコビ行列式が $255^d$ なので
+\[
+p_Y(y)=255^d p_X(255y),\qquad
+\log p_Y(x/255)=\log p_X(x)+d\log255
+\]
+を与える。対数の比較は、たとえば $d=1$、$X$ が $[0,255]$ の一様分布なら、内部点の密度 $1/255$ が $Y$ では $1$ になる。同じ変換を全モデルに施せば差にこの定数は残らない。下界も、同じ $q$ を使い観測密度だけを変換すれば同じ定数だけ動く。離散画素に対する $1/256$ のような確率質量には、この係数は掛からない。下界の値を直接比べるときはデータ、基準測度、離散化、和か平均かをそろえる。そろえた場合でも尤度の順位は \cref{cex:07-fit} のように変わりうる。
+\end{hanrei}
+
+\section{数値実験で二種類の差を測る}\label{sec:07-sim}
+
+線形ガウスモデルで $d=4$、$k=2$、$b=0$、$\sigma^2=1$、$W=\sqrt t\,B$（$0\le t\le2$）とした。$B$ は先頭二成分で $\operatorname{diag}(\sqrt3,1)$ を $45$ 度回転の行列で右から掛け、残り二行を $0$ にした行列である。$B^\top B$ の対角は $(2,2)$、固有値は $3,1$ である。負の対照には回転前の $B$ を使った。どちらも $C(1)=\operatorname{diag}(4,2,1,1)$。各座標の単位ベクトルを $e_j$ として $\pm2\sqrt{C(1)_{jj}}\,e_j$ の8点を観測とすれば、標本平均は $0$、除数 $8$ の標本共分散は $C(1)$ になる。
+
+\paragraph{勾配の分散}
+事後分布の一座標をその標準偏差で割り、平均を $1$ に移した座標を使って、$f(z)=z^2$ に対する \cref{ex:07-var} の勾配を比較した。乱数の種は $271,733,1201$、各種で4096個の乱数を含む独立なバッチを200組生成した。両推定量には同じ乱数を与え、平均、不偏標本分散、対応のある分散差の群間標準誤差をバッチ間で求めた。表は NumPy 1.26.4 での実行結果を丸めたものである。
+\begin{center}
+\begin{tabular}{rrrr}
+\toprule
+種 & 再パラメータ化 & スコア & 対応のある差 \\
+\midrule
+271 & $3.999\ (0.006)$ & $29.968\ (0.203)$ & $25.969\ (0.200)$ \\
+733 & $3.993\ (0.006)$ & $29.732\ (0.203)$ & $25.739\ (0.200)$ \\
+1201 & $4.002\ (0.006)$ & $29.986\ (0.196)$ & $25.984\ (0.193)$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+期待値 $2,2$、分散 $4,30$ と分散差 $26$ はすべて、対応する推定値から4標準誤差以内だった。括弧は分散または分散差を推定した値の標準誤差である。
+
+\paragraph{下界と周辺共分散}
+同じ8点について、$t=1$ で復号器の対数密度と事前分布への KL を別々に評価した。非退化正規全体では周辺対数密度と $10^{-12}$ 以内で一致した。対角制約では差は $(\log(9/8))/2\simeq0.058892$（数値で求めた）であり、\cref{eq:07-gap} と同じ精度で一致した。最尤の平均対数尤度は、$t$ に依存しない定数を除くと、$g_1=3,g_2=1$ に対して
+\[
+-\frac12\sum_{j=1}^2\left\{\log(1+tg_j)+\frac{1+g_j}{1+tg_j}\right\}.
+\]
+導関数は $\frac12(1-t)\sum_j g_j^2/(1+tg_j)^2$ だから、最大は $t=1$。対角制約の下界では差 \cref{eq:07-gap} を引くので、各対数項が $\log(1+t(B^\top B)_{jj})$ に替わる。この目的を、同じ観測で $t=1$ から刻み $0.25$ の射影付き勾配上昇で1500歩進めた。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=10cm,height=5.5cm,xlabel={$t$},ylabel={目的関数（定数を除く）},
+xmin=.55,xmax=1.45,legend style={at={(0.98,0.03)},anchor=south east,draw=none}]
+\addplot[bkblue,thick,domain=.55:1.45,samples=81]
+{-.5*(ln(1+3*x)+ln(1+x)+4/(1+3*x)+2/(1+x))};
+\addlegendentry{周辺対数尤度の平均}
+\addplot[orange!85!black,thick,domain=.55:1.45,samples=81]
+{-.5*(2*ln(1+2*x)+4/(1+3*x)+2/(1+x))};
+\addlegendentry{対角制約の最大下界の平均}
+\end{axis}
+\end{tikzpicture}
+\caption{復号器の向きを固定し、全観測にわたり平均した目的関数。曲線は解析式による。}\label{fig:07-sim}
+\end{figure}
+
+回転ありでは $t\simeq0.902036$、最尤の共分散との差のフロベニウスノルムは $0.309791$ で、事前に定めた区間 $[0.15,0.55]$ に入った。回転なしでは $t=1$ に留まり、差は $10^{-8}$ 未満であった。目的の減少、勾配残差 $10^{-10}$ 以上、あるいは $[0,2]$ の20001点のいずれかに最終値を $10^{-12}$ 超上回る点があれば不合格としたが、いずれも起きなかった。行列の実験は標本を固定した決定論的な計算である。格子検査は連続な範囲での大域最大性の証明ではない。
+
+\section{下界の使い方を広げる}\label{sec:07-more}
+
+\paragraph{償却推論}
+各 $x_i$ に別の変分母数を付けて最適化する代わりに、共通の回帰式 $x\mapsto(\mu_\phi(x),s_\phi(x))$ によってその母数を出す方法を償却推論（amortized inference）という。固定した $\theta$ で、各観測の変分族の下界の上限を足した値と、共通の $\phi$ で同じ下界の和を最大化した値の差が償却の隙間である。前者は後者の各候補を含むため差は非負である。対角分布だけを許すことで生じる \cref{eq:07-gap} は、各観測を別々に最適化しても残る。
+
+\paragraph{重点サンプリングによる下界}
+$q\ll r$ に加え $r\ll q$ とし、$Z_i'$ を独立に $q$ から引いて $w_i=p_\theta(x,Z_i')/q(Z_i')$ とおく。$p_\theta(x)$ は正かつ有限、$w_i>0$ はほとんど確実で、$\E_q w_i=p_\theta(x)$。$w_i$ の標本平均の対数の期待値を下界とする方法がある。対数平均が可積分であれば、イェンセンの不等式でこの期待値は $\log p_\theta(x)$ 以下である。$m+1$ 個の重みの平均は、各一つを除いた $m+1$ 個の平均の平均でもある。対数の凹性で、その対数は除外平均の対数を平均した値以上である。期待値をとると、各除外平均は独立な $m$ 個の平均と同分布なので、下界は標本数 $m$ について非減少になる。
+
+\paragraph{$\beta$ を掛ける変種}
+$\beta$-VAE では \cref{eq:07-vae} の KL 項の係数を $\beta$ に替える。このとき \cref{eq:07-reconstruction} の下界に $(1-\beta)\operatorname{KL}(q\Vert p)$ が加わる。$\beta>1$ ではより小さい下界になり、$0<\beta<1$ では元の下界より大きくなる。たとえば $q$ が真の事後分布に一致していて $\operatorname{KL}(q\Vert p)>0$ なら、後者は周辺対数尤度を超える。このため、係数を替えた目的の値を標準の ELBO として扱えない。
+
+\paragraph{離散の潜在変数}
+二値変数は一様乱数 $U$ と閾値 $a$ から $Z=\mathbf1_{\{U<a\}}$ と作れるが、固定した $U$ に対する $a$ の微分は境界を除いて $0$。一方、$Z$ の平均は $a$ であり、$a$ による微分は $1$ である。\cref{cex:07-step} と同じ仕組みなので、連続変数の再パラメータ化の勾配公式をそのまま使えない。状態数が少なければ期待値を和で直接評価できる。
+
+\begin{summarybox}
+$0<p_\theta(x)<\infty$、$q\ll p_\theta(\cdot\mid x)$、必要な対数が可積分なら、周辺対数尤度と下界の差は事後分布への KL である。事後分布を選べて、その分布で下界の和を下げない EM の一歩は、観測尤度を下げない。VAE は符号器と復号器を下界で学習する。正規乱数と母数を分離した勾配の式には、微分と積分を交換できる条件が要る。
+\end{summarybox}
+
+\noindent\textbf{用語}\quad 潜在変数（latent variable）、エビデンス下界（ELBO）、変分オートエンコーダ（VAE）、再パラメータ化（reparameterization）、事後分布のつぶれ（posterior collapse）。
+
+\begin{linkbox}
+\textbf{前の章と既存教材}\quad \cref{ch:02} の逆伝播を、固定した乱数から始まる計算に使った。EM の一般的な手順は「EMアルゴリズム」、変分分布の向きと KL は「カルバック・ライブラー情報量」を参照されたい。確率的主成分分析は ML1 第12章、KL を小さくする変分推論は M6 第10章からの接続である。上に引いた VAE の二論文と非線形独立成分分析の論文は書誌と概要を確認した。確率的主成分分析の論文は最尤推定に関わる箇所を確認した。
+
+\textbf{次の章へ}\quad 第8章「GAN と確率測度の距離」（予定）では、生成器から標本を引けても密度が書けない状況で、観測分布と生成分布をどう比べるかを考える。
+\end{linkbox}
+
+\section{演習}\label{sec:07-exercises}
+
+\begin{enshu}\label{enshu:07-A1}\Nan{A}（目安8分。道具：周辺化と有限和）\quad
+$Z$ は $0,1$ を等確率でとる。二値の $X$ の条件付き成功確率は $P(X=1\mid Z=0)=1/3$、$P(X=1\mid Z=1)=1$ とする。観測 $x=1$ で周辺確率と事後確率を求め、一様な $q$ で下界と対数周辺確率の差を対数を含む式で表せ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:07-A2}\Nan{A}（目安8分。道具：一次元の正規密度）\quad
+$q=N(2,1)$、$p=N(0,1)$ とするとき、$\operatorname{KL}(q\Vert p)=\E_q[\log(q(Z)/p(Z))]$ を、密度比を直接整理して求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:07-A3}\Nan{A}（目安8分。道具：正規乱数の一次変換）\quad
+$Z\sim N(\mu,s^2)$、$s>0$、$f(z)=z^2$ とする。標準正規乱数一つから $Z$ を作り、同じ乱数を固定して $f(Z)$ を $s$ で偏微分せよ。その平均を $\E[f(Z)]$ の偏微分と比べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:07-B1}\Nan{B}（目安18分。道具：有限和と EM）\quad
+$P(Z=j)=1/2$（$j=0,1$）、$X\mid Z=j\sim N(\mu_j,1)$ の混合モデルに、独立な観測 $-1/2,1/2$ を当てはめる。初期値を $\mu_0=\mu_1=1$ とする。EM を一歩進めて二つの平均を求めよ。観測尤度を直接計算し、増加したことを確かめよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:07-B2}\Nan{B}（目安20分。道具：平方完成）\quad
+$Z,\xi$ は独立な標準正規変数で、$X=2Z+1+\xi$ とする。$X$ の密度と $Z\mid X=3$ の分布を平方完成で求めよ。$X$ の平均と分散を別の方法で確かめよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:07-B3}\Nan{B}（目安20分。道具：行列の積と最小化）\quad
+$Z\sim N(0,I_2)$、$\xi\sim N(0,2)$ は独立で、$X=Z_1+Z_2+\xi$ とする。$X=2$ での事後平均と事後共分散を求めよ。対角共分散を持つ正規分布 $q$ のうち $\operatorname{KL}(q\Vert p(\cdot\mid X=2))$ を最小にする $q$ と最小値を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:07-B4}\Nan{B}（目安20分。道具：正規分布のモーメント）\quad
+$Z\sim N(\mu,1)$、$f(z)=z$ とする。$\mu$ に対する $\E[f(Z)]$ の勾配について、標準正規乱数一つを使った再パラメータ化による推定量と、$f(Z)\partial_\mu\log q_\mu(Z)$ による推定量を求めよ。ここで $q_\mu$ は $Z$ の密度である。それぞれの期待値と分散を求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:07-C1}\Nan{C}（目安30分。道具：分布の回転と KL）\quad
+$Z\sim N(0,I_2)$、$\xi\sim N(0,1)$ は独立とする。1次元観測 $X=Z_1+Z_2+\xi$ の復号器の平均を、$z$ の直交変換を使って $\sqrt2\,z_1$ に替えよ。(1) 行列を一つ構成し、周辺分布が同じことを示せ。(2) 変換前後の事後共分散を求めよ。(3) 対角共分散の正規分布で事後を近似したとき、$\operatorname{KL}(q\Vert p(\cdot\mid X=x))$ の最小値を変換前後で求めよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:07-C2}\Nan{C}（目安35分。道具：有限和と単調性）\quad
+$Z$ は等確率で $0,1$ をとる。$a\in[1/4,3/4]$ を未知母数とし、$P_a(X=1\mid Z=0)=a^2$、$P_a(X=1\mid Z=1)=(1-a)^2$ の二値モデルで $X=1$ を1回観測する。(1) 尤度の最大点をすべて求めよ。(2) $q$ を一様に固定した ELBO の最大点をすべて求めよ。(3) 事後分布も $q$ の候補に含めたときの最適化の結果と比べよ。
+\end{enshu}
+
+\begin{enshu}\label{enshu:07-D1}\Nan{D}（目安90分。道具：MB6 第2章の階数による識別）\quad
+転写のオン・オフの状態を $Z\in\{0,1\}$ とし、$P(Z=1)=\pi\in(0,1)$、観測する分子数 $X$ は $Z=j$ のもとで平均 $\lambda_j>0$ のポアソン分布に従うとする。独立な細胞から、一細胞につき一時点だけ観測する。(1) 生成モデル、二値の符号器、ELBO を書け。(2) 観測分布から $\theta=(\pi,\lambda_0,\lambda_1)$ を識別できるかを、ラベル交換と $\lambda_0=\lambda_1$ を含めて調べよ。(3) 局所識別を調べる有限個の観測分布の要約を設計し、判定の基準と最初の計算を示せ。
+\end{enshu}

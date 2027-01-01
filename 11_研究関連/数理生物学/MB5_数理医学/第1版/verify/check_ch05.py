@@ -9,8 +9,10 @@
 """
 from __future__ import annotations
 
+import json
 import math
 import sys
+from pathlib import Path
 
 import numpy as np
 import sympy as sp
@@ -365,22 +367,27 @@ def check_examples_and_exercises() -> None:
     slope_05 = -dV_rt(0.5) / V_rt(0.5)
     assert 0.3 < slope_05 < 0.5
     print(f"  cex:05-c slope(0.5)={slope_05:.4f}, slope(5.0)={-dV_rt(5.0)/V_rt(5.0):.6f}")
-    # cex:05-wellposed-neg: V0 = -1, T0 = 1, I0 = 0 -> t=2 で T>4, I<-1.9, V<-1, T+I>2.5
+    # cex:05-wellposed-neg: (T0, I0, V0) = (1, 2, -1) (I0+V0>0, V0<0 だけを外す)
     sol_neg = solve_ivp(
         lambda _t, y: [-y[0] * y[2], y[0] * y[2] - y[1], y[1] - y[2]],
-        (0.0, 2.0), [1.0, 0.0, -1.0], method="DOP853", rtol=1e-12, atol=1e-12,
+        (0.0, 0.1), [1.0, 2.0, -1.0], method="DOP853", rtol=1e-12, atol=1e-12,
     )
-    assert sol_neg.y[2, -1] < -1.0 and sol_neg.y[1, -1] < -1.9 and sol_neg.y[0, -1] > 4.5
-    assert sol_neg.y[0, -1] + sol_neg.y[1, -1] > 2.5
+    assert np.all(sol_neg.y[0, 1:] > 1.0)
+    assert np.allclose(sol_neg.y[:, -1], [1.09, 1.72, -0.73], atol=5e-3)
     # 演習C2(3) の不等式確認
     sol_c2 = solve_ivp(
         lambda _t, y: [-2.0 * y[0] * y[2], 2.0 * y[0] * y[2] - y[1], y[1] - y[2]],
         (0.0, 0.1), [1.0, 0.0, 10.0], method="DOP853", rtol=1e-12, atol=1e-12,
     )
     assert sol_c2.y[0, -1] < 0.5 and sol_c2.y[2, -1] > 9.0 and sol_c2.y[1, -1] < 1.0
-    # 演習A3(2): 第2相が第1相を上回る交差時刻
-    t_cross = math.log(99.0) / (0.5 - 0.05)
-    assert abs(t_cross - 10.211) < 1e-2
+    # 演習A3(2): 第2相が第1相を上回る交差時刻（図の参照線と模型の成分）
+    assert abs(math.log(99.0) / 0.45 - 10.21) < 1e-2
+    c_b, d_b, m_b = 3.0, 0.5, 0.05
+    t_model = math.log(99.0 * (c_b - m_b) / (c_b - d_b)) / (d_b - m_b)
+    assert abs(t_model - 10.58) < 1e-2
+    short = 0.99 * c_b / (c_b - d_b) * math.exp(-d_b * t_model)
+    long_ = 0.01 * c_b / (c_b - m_b) * math.exp(-m_b * t_model)
+    assert abs(short / long_ - 1.0) < 1e-12
 
     # 演習B1: R0=0.9, C0=0.005 の上界比較
     r0, c0 = 0.9, 0.005
@@ -425,7 +432,81 @@ def check_examples_and_exercises() -> None:
     print("OK: counterexamples and exercises")
 
 
+def check_revised_statements() -> None:
+    """例題5.2・定理5.3の具体例・命題5.9の具体例・図5.1の説明・境界層・反例の検算。"""
+    # 定理5.3の具体例: R0=3, Delta=25, 固有値 1 と -4
+    ev = np.sort(np.linalg.eigvals(np.array([[-1.0, 3e-7 * 1e6], [20.0, -2.0]])).real)
+    assert np.allclose(ev, [-4.0, 1.0])
+    # 例題5.2: lambda_+=3, {c, delta}={2, 1} -> R0=10
+    r0 = 1.0 + (3.0**2 + 3.0 * 3.0) / 2.0
+    assert r0 == 10.0
+    u = brentq(lambda x: -math.log(x) - r0 * (1.0 - x), 1e-12, 0.1, xtol=1e-16)
+    assert abs(u - 4.5e-5) < 1e-6
+    for cv, dv in ((2.0, 1.0), (1.0, 2.0)):
+        start = np.linalg.eigvals(np.array([[-dv, r0 * cv * dv], [1.0, -cv]])).real
+        late = np.linalg.eigvals(np.array([[-dv, r0 * u * cv * dv], [1.0, -cv]])).real
+        assert abs(max(start) - 3.0) < 1e-12
+        assert np.allclose(np.sort(late), [-2.0, -1.0], atol=2e-3)
+    # 命題5.9の具体例
+    lam, dd, de, cv, pv, bv = 2e4, 0.02, 0.5, 3.0, 100.0, 4.5e-8
+    assert abs(bv * pv * lam / (cv * dd * de) - 3.0) < 1e-12
+    ts = cv * de / (bv * pv)
+    ist = (lam - dd * ts) / de
+    assert np.allclose([ts, ist, pv * ist / cv], [1e6 / 3, 8e4 / 3, 8e6 / 9])
+    # 命題5.9の反例
+    for lam_c, want in ((1.0, 0.0), (0.5, -0.5)):
+        assert lam_c - 1.0 == want
+    # 図5.1の説明: 頂点の値と時刻、V は初め下がる
+    def rhs(_t, y):
+        return [-4.5e-7 * y[0] * y[2], 4.5e-7 * y[0] * y[2] - 0.5 * y[1], 10.0 * y[1] - 3.0 * y[2]]
+    grid = np.linspace(0.0, 40.0, 40001)
+    sol = solve_ivp(rhs, (0.0, 40.0), [1e6, 0.0, 10.0], method="DOP853",
+                    rtol=1e-11, atol=1e-11, t_eval=grid)
+    T, I, V = sol.y
+    ki, kv = int(np.argmax(I)), int(np.argmax(V))
+    assert abs(grid[kv] - 20.3) < 0.05 and abs(V[kv] - 8.5e5) < 1e4
+    assert abs(I[ki] / 1e6 - 0.258) < 2e-3 and abs(T[ki] / 1e6 - 0.340) < 2e-3
+    km = int(np.argmin(V[:5000]))
+    assert abs(grid[km] - 0.59) < 0.01 and abs(V[km] - 4.38) < 0.01
+    saved = json.loads((Path(__file__).with_name("sim_ch05_results.json")).read_text(encoding="utf-8"))
+    e1 = saved["exp1_acute"]
+    assert abs(e1["V_peak"] - V[kv]) / V[kv] < 1e-4 and abs(e1["I_peak"] - I[ki]) / I[ki] < 1e-4
+    # 本文の C4 の標準誤差と種（保存された結果との照合）
+    by = saved["exp4_stochastic"]["by_R0"]
+    assert abs(by["2.0"]["se_theory"] - 0.0050) < 5e-5 and abs(by["3.0"]["se_theory"] - 0.0047) < 5e-5
+    assert [x["seed"] for x in by["2.0"]["seeds"]] == [20270501, 20270502, 20270503]
+    # 定理5.4の後の反例
+    u3 = brentq(lambda x: -math.log(x) - 3.0 * (1.0 - x) - 1.5e-6, 1e-9, 1.0 / 3.0, xtol=1e-14)
+    assert abs(u3 - 0.0595) < 1e-4 and 1.0 - u3 > math.sqrt(3e-6)
+    # 命題5.6: 誤差が eps に比例し、tau=eps では V - I が残る
+    r0, a, b = 2.0, 0.01, 1.0
+    red = solve_ivp(lambda _t, y: [-r0 * y[0] * y[1], (r0 * y[0] - 1.0) * y[1]], (0.0, 2.0),
+                    [1.0, a], method="DOP853", rtol=1e-12, atol=1e-14, dense_output=True)
+    errs = []
+    for eps in (1e-3, 1e-4):
+        full = solve_ivp(
+            lambda _t, y: [-r0 * y[0] * y[2], r0 * y[0] * y[2] - y[1], (y[1] - y[2]) / eps],
+            (0.0, 2.0), [1.0, a, b], method="Radau", rtol=1e-10, atol=1e-12, dense_output=True)
+        tau = np.concatenate([np.linspace(0.0, 10 * eps, 101), np.linspace(10 * eps, 2.0, 201)])
+        y, y0 = full.sol(tau), red.sol(tau)
+        err = max(np.max(np.abs(y[:2] - y0)),
+                  np.max(np.abs(y[2] - y0[1] - (b - a) * np.exp(-tau / eps))))
+        errs.append(err / eps)
+        assert (full.sol(eps)[2] - full.sol(eps)[1]) > 0.3
+    assert max(errs) < 30.0 and abs(errs[0] / errs[1] - 1.0) < 0.2
+    # 反例5.15: 初めの傾きは c*delta*t
+    cv, dv = 3.0, 0.5
+    t = 0.001
+    slope = cv * dv * (math.exp(-dv * t) - math.exp(-cv * t)) / (cv * math.exp(-dv * t) - dv * math.exp(-cv * t))
+    assert abs(slope / (cv * dv * t) - 1.0) < 5e-3
+    # 演習B2の開平、D1の標準誤差
+    assert abs(math.sqrt(460.25) - 21.4534) < 1e-4
+    assert abs(math.sqrt(0.95 * 0.05 / 1000) - 0.0069) < 5e-5
+    print("OK: revised statements")
+
+
 def main() -> None:
+    check_revised_statements()
     check_eigenvalues_and_threshold()
     check_lyapunov_and_final_size()
     check_identifiability_and_swap()

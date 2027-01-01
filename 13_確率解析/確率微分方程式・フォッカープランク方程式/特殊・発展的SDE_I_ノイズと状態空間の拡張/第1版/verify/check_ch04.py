@@ -381,6 +381,35 @@ def check_d1_autocovariance():
     print(f"=== 演習D1 自己共分散 & A3 検算: OK (cov={cov_formula:.6f}) ===")
 
 
+def check_reidai_ch04():
+    """例題4.1 (1回切替の密度) と 例題4.2 (対称率の過渡平均) の検算。"""
+    # 例題: p1^(1)(t,x) を積分して P(N_t=1) に一致
+    s, delta, kon, koff, t = 4.0, 1.3, 0.35, 0.75, 1.2
+    xmax = (s / delta) * (1.0 - math.exp(-delta * t))
+    val, _ = integrate.quad(
+        lambda x: (kon / (s - delta * x)) * math.exp(-kon * t) * (1.0 - delta * x / s)**((koff - kon) / delta),
+        0.0, xmax, epsabs=1e-10, epsrel=1e-10
+    )
+    prob1 = (kon / (koff - kon)) * (math.exp(-kon * t) - math.exp(-koff * t))
+    assert abs(val - prob1) < 1e-9, f"1-jump density integral mismatch: {val} vs {prob1}"
+    # 対称率の極限 k_on = k_off = k
+    k = 0.6
+    val_sym, _ = integrate.quad(
+        lambda x: (k / (s - delta * x)) * math.exp(-k * t),
+        0.0, xmax, epsabs=1e-10, epsrel=1e-10
+    )
+    assert abs(val_sym - k * t * math.exp(-k * t)) < 1e-9
+
+    # 例題: 過渡平均 E[X_t] が ODE を満たすこと
+    tt = sp.symbols("t", nonnegative=True)
+    ss, dd, kk = sp.symbols("s delta k", positive=True)
+    ex_t = ss / (2 * dd) * (1 - sp.exp(-dd * tt)) - ss / (2 * (dd - 2 * kk)) * (sp.exp(-2 * kk * tt) - sp.exp(-dd * tt))
+    assert sp.simplify(ex_t.subs(tt, 0)) == 0
+    m1_t = ss / 2 * (1 - sp.exp(-2 * kk * tt))
+    assert sp.simplify(sp.diff(ex_t, tt) + dd * ex_t - m1_t) == 0
+    print("=== 例題4.1 & 4.2 検算: OK ===")
+
+
 if __name__ == "__main__":
     check_telegraph_moments()
     check_beta_stationary()
@@ -390,4 +419,5 @@ if __name__ == "__main__":
     check_c2_counterexample_numbers()
     check_c3_generator_counterexample()
     check_d1_autocovariance()
+    check_reidai_ch04()
     print("ALL CHECKS PASSED")

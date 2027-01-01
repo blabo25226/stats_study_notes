@@ -4,7 +4,8 @@ from itertools import permutations
 import numpy as np
 import sympy as sp
 
-from sim_ch15 import INITIAL, J2, STEPS, area_change, defect, explicit, jacobian, rk4, symplectic
+from sim_ch15 import (INITIAL, J2, STEPS, area_change, coupled, defect, explicit,
+                      jacobian, rk4, symplectic)
 
 
 def standard_form(n):
@@ -180,7 +181,94 @@ def check_table():
                                rtol=0.005, atol=1e-12)
 
 
+def check_examples():
+    # 15.2 の小さい例
+    form = sp.Matrix([[0, 1], [-1, 0]])
+    u, v = sp.Matrix([1, 0]), sp.Matrix([2, 3])
+    assert (u.T * form * v)[0] == 3
+    scale = sp.diag(2, 3)
+    assert ((scale * u).T * form * (scale * v))[0] == 18
+    q, p = sp.symbols("q p", real=True)
+    assert sp.diff(q * p, p) == q
+    assert form.T * sp.Matrix([p, -q]) == sp.Matrix([q, p])
+    # 母関数：p dq - P dQ = dF1 を F1 = q Q + q**3 で確かめる
+    Q = p - 3 * q**2
+    F1 = q * Q + q**3
+    P = -q
+    for x, coefficient in ((q, p), (p, 0)):
+        assert sp.expand(coefficient - P * sp.diff(Q, x) - sp.diff(F1, x)) == 0
+    assert sp.Matrix([Q, P]).jacobian((q, p)).det() == 1
+
+
+def check_coupled_area():
+    # 結んだ台車：組ごとの面積の移り変わり
+    omega = np.block([[np.zeros((2, 2)), np.eye(2)], [-np.eye(2), np.zeros((2, 2))]])
+    for t in (0.7, 30.0):
+        # coupled は時刻0.2の線形写像。t は0.2の整数倍にする
+        step = np.array([coupled(e) for e in np.eye(4)]).T
+        steps = round(t / 0.2)
+        matrix = np.linalg.matrix_power(step, steps)
+        time = 0.2 * steps
+        nu = np.sqrt(1.2)
+        c = (2 * np.cos(time) * np.cos(nu * time)
+             + (nu + 1 / nu) * np.sin(time) * np.sin(nu * time))
+        u, v = matrix[:, 0], matrix[:, 2]
+        areas = [u[i] * v[i + 2] - u[i + 2] * v[i] for i in (0, 1)]
+        np.testing.assert_allclose(areas, [(2 + c) / 4, (2 - c) / 4], atol=1e-10)
+        np.testing.assert_allclose(matrix.T @ omega @ matrix, omega, atol=1e-10)
+    np.testing.assert_allclose(areas, [0.017, 0.983], atol=5e-4)
+
+
+def check_friction():
+    # q と m qdot の面積は exp(-gamma t/m) 倍、q と P は保存
+    m, k, gamma, t = 1.3, 0.7, 0.4, 2.1
+    values, vectors = np.linalg.eig(np.array([[0, 1], [-k / m, -gamma / m]]))
+    flow = (vectors @ np.diag(np.exp(values * t)) @ np.linalg.inv(vectors)).real
+    np.testing.assert_allclose(np.linalg.det(flow), np.exp(-gamma * t / m))
+    to_P = np.diag([1, m * np.exp(gamma * t / m)]) @ flow @ np.diag([1, 1 / m])
+    np.testing.assert_allclose(np.linalg.det(to_P), 1)
+
+
+def check_rk4_order():
+    # H = p^2/2 + U(q) の4次法：det M - 1 は h^6 から始まる
+    q, p, h = sp.symbols("q p h")
+    d = sp.symbols("d1:9")  # d1 = U', d2 = U'', ...
+    order = 7
+
+    def cut(e):
+        e = sp.expand(e)
+        return sum(e.coeff(h, i) * h**i for i in range(order))
+
+    def field(a, b):
+        shift = sp.expand(a - q)
+        return b, -cut(sum(d[i] * shift**i / sp.factorial(i) for i in range(6)))
+
+    k1 = field(q, p)
+    k2 = field(q + h * k1[0] / 2, p + h * k1[1] / 2)
+    k3 = field(cut(q + h * k2[0] / 2), cut(p + h * k2[1] / 2))
+    k4 = field(cut(q + h * k3[0]), cut(p + h * k3[1]))
+    Q, P = (cut(x + h * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i]) / 6)
+            for i, x in enumerate((q, p)))
+
+    def dq(e):
+        return sp.diff(e, q) + sum(sp.diff(e, d[i]) * d[i + 1] for i in range(7))
+
+    det = cut(dq(Q) * sp.diff(P, p) - sp.diff(Q, p) * dq(P)) - 1
+    assert all(sp.expand(det.coeff(h, i)) == 0 for i in range(6))
+    assert det.coeff(h, 6) != 0
+    s, c = np.sin(INITIAL[0]), np.cos(INITIAL[0])
+    values = dict(zip(d, (s, c, -s, -c, s, c, -s, -c)))
+    values[p] = INITIAL[1]
+    leading = float(det.coeff(h, 6).subs(values))
+    measured = defect(jacobian(lambda z: rk4(z, 0.05), INITIAL), J2)
+    np.testing.assert_allclose(abs(leading) * 0.05**6, measured, rtol=0.05)
+
+
 if __name__ == "__main__":
+    check_examples()
+    check_coupled_area()
+    check_friction()
+    check_rk4_order()
     check_linear()
     check_forms()
     check_integrals()

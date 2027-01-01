@@ -401,3 +401,30 @@ assert (sw1, sw2) == (1000, 11800) and round(sw1 ** 2 / sw2) == 85
 sw1, sw2 = 1 * 10 + 450 * 2, 100 + 1800
 assert (sw1, sw2) == (910, 1900) and round(sw1 ** 2 / sw2) == 436
 print("check_ch10 猶予期間と有効人数: 合格")
+
+# ---------- 周辺構造モデルからリスクを出す例 ----------
+def _h(odds):
+    return odds / (1 + odds)
+base = F(1, 4)
+s00 = (1 - _h(base)) ** 2
+s11 = (1 - _h(base / 2)) * (1 - _h(base / 4))
+assert s00 == F(16, 25) and _h(base / 2) == F(1, 9) and _h(base / 4) == F(1, 17)
+assert s11 == F(128, 153) and round(float(1 - s11), 3) == 0.163
+assert round(float((1 - s11) / (1 - s00)), 2) == 0.45
+print("check_ch10 MSMのリスク: 合格")
+
+# ---------- 安定化した重みの平均（2時点の全列挙） ----------
+import itertools as _it
+def _p(v, x):
+    return v if x else 1 - v
+total = F(0)
+for l0, a0, l1, a1 in _it.product((0, 1), repeat=4):
+    f0 = _p(F(3, 10), l0)
+    d0 = _p(F(1 + 4 * l0, 7), a0)
+    f1 = _p(F(1 + 2 * a0 + l0, 6), l1)
+    d1 = _p(F(1 + 3 * l1 + a0, 6), a1)
+    n0 = _p(F(2, 5), a0)
+    n1 = _p(F(1 + a0, 3), a1)
+    total += f0 * d0 * f1 * d1 * (n0 / d0) * (n1 / d1)
+assert total == 1
+print("check_ch10 重みの平均: 合格")

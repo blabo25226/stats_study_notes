@@ -1,0 +1,540 @@
+\setcounter{chapter}{5}
+\chapter{形態形成の勾配とロバストネス}\label{ch:06}
+
+ショウジョウバエの胚（受精卵から育ち始めた段階）では、頭の側で作られるたんぱく質ビコイドの濃度が尾に向かって下がっていく\cite{drievernusslein1988a}。胚の中の細胞（の核）は、その場所の濃度がある値（閾値）を超えるかどうかで、読み出す遺伝子を変える。このように、濃度の違いで細胞の運命を変える分子を\emphx{形態形成因子}という。母親が用意する量を遺伝子の数で増減させると、境界は動くが、その動きは予想されるより小さいと報告されている\cite{bergmann2007}。濃度の勾配はどうやってでき、位置はどれだけ正確に決まり、作る量のばらつきになぜ強いのか（あるいは強くないのか）。
+
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[width=0.78\linewidth,height=46mm,xlabel={源からの距離 $x/\lambda$},ylabel={濃度 $c/c_0$},
+  xmin=0,xmax=4,ymin=0,ymax=2.1,axis lines=left,tick label style={font=\scriptsize},label style={font=\scriptsize},
+  legend style={font=\scriptsize,draw=none},legend pos=north east]
+\addplot[thick,bkblue,domain=0:4,samples=81]{exp(-x)};\addlegendentry{源の強さ $1$ 倍}
+\addplot[thick,bkorange,dashed,domain=0:4,samples=81]{2*exp(-x)};\addlegendentry{$2$ 倍}
+\addplot[black,densely dotted,domain=0:4,samples=2]{0.2};\addlegendentry{閾値 $\theta=0.2c_0$}
+\addplot[bkblue,densely dotted] coordinates {(1.609,0) (1.609,0.2)};
+\addplot[bkorange,densely dotted] coordinates {(2.303,0) (2.303,0.2)};
+\node[font=\scriptsize] at (axis cs:1.35,0.46) {$x_\theta$};
+\node[font=\scriptsize] at (axis cs:2.62,0.46) {$x_\theta'$};
+\end{axis}
+\end{tikzpicture}
+\captionof{figure}{模型の図（指数型の定常勾配\cref{eq:06-steady}を描いた。実データではない）。閾値を横切る位置が境界になる。源の強さを2倍にすると、この模型では境界が右へ $\lambda\log2$ だけ動く。}\label{fig:06-first}
+\end{center}
+
+\begin{goalbox}
+\begin{enumerate}
+\item 分解を伴う拡散の定常解（指数型の勾配）と有限の区間の解を導き、定常に近づく速さを言える。
+\item 閾値の位置が源の強さでどれだけ動くかを、線形の分解と非線形の分解 $-kc^n$ で比べられる。
+\item 濃度の誤差を位置の誤差に直し、仮定を明記したうえで、勾配の長さの最適値を計算できる。
+\item 大きさが違う胚で境界の相対位置が保たれる条件と、その限界を述べられる。
+\end{enumerate}
+\end{goalbox}
+
+\noindent\textbf{前提}\quad \cref{ch:01}の保存則と境界条件（\cref{def:01-flux,sec:01-walls}）。M6第3章「熱方程式」と第6章「固有関数展開とグリーン関数」、M3第7章のフェイェールの定理、M5第3章の常微分方程式の解の一意性。MB1第1章の無次元化。関連：PH12第10章「パターン形成の物理」（同じ勾配を物理の側から扱う。本章は数学の条件と反例を補う）。生物は高校の範囲でよい。
+
+\begin{center}\begin{minipage}{\linewidth}\centering\small
+\captionof{table}{この章の記号（単位の例）}\label{tab:06-symbols}
+\begin{tabular}{lp{11.4cm}}
+\toprule
+記号 & 意味\\
+\midrule
+$x,\ L$ & 源からの距離、区間の長さ（\textmu m）。本章の $L$ は長さの単位ではなく区間の長さ\\
+$t$ & 時間（s）\\
+$c(x,t)\ge0$、$c_0=c(0)$ & 濃度、源の位置の濃度（nM などの濃度の単位）。$c_0$ は特に断らなければ定常解の値\\
+$D$ & 拡散係数（\textmu m$^2$/s）。1個の分子の広がりの速さを表す（\cref{ch:01}）\\
+$k$ & 分解の速度定数（分子が壊れる速さ。線形なら s$^{-1}$、$-kc^n$ なら濃度$^{1-n}$s$^{-1}$）\\
+$J$ & 源から区間へ入る流束 $-Dc_x(0)=J$（濃度$\cdot$\textmu m/s）。\cref{ch:01}の流束と同じ向き\\
+$\lambda=\sqrt{D/k}$ & 減衰長（線形分解。\textmu m）\\
+$c_L,\ c_\infty$ & 区間 $[0,L]$ の定常解、半直線の定常解\\
+$\theta,\ x_\theta$ & 閾値（濃度）、定常解が $\theta$ になる位置。$\theta$ は角度ではない\\
+$\varepsilon$ & 源の強さの相対変化（$c_0\to(1+\varepsilon)c_0$、$\varepsilon>-1$）\\
+$x_0,\ A_n$ & 非線形分解の解の長さのずらし量と係数\\
+$\sigma_c,\ \sigma_x$ & 濃度の読み誤りと位置の読み誤り（標準偏差）\\
+$\xi=x/\lambda$、$\tau=kt$ & 無次元の距離と時間\\
+$\kappa_n=n\pi/L$ & 余弦モードの波数\\
+\bottomrule
+\end{tabular}
+\end{minipage}\end{center}
+
+\noindent\textbf{証明なしに使う結果}\quad M6第6章定理6.12「熱方程式の解の展開」（正則な問題の固有関数の完全性(K4)を認める）、PH12第10章定理10.5「勾配の立ち上がる時間」（半直線の時間発展の解の公式と一意性。そこで証明済み）、M3定理7.12「フェイェールの定理」。分子の数え上げの限界（バーグとパーセル）は\Inyou とする。
+
+\paragraph{道筋と答えの先取り。}\quad 分子が源から入り、広がりながら壊れると、濃度は指数型に下がる（\cref{sec:06-steady}）。線形の分解では、どの閾値の境界も、源の強さを2倍にすると $\lambda\log2$ だけ動く（\cref{sec:06-threshold}）。分解が濃度の2乗に比例すると、源の近くで分子が速く減り、ずれは $x_0$ より小さくなる（\cref{sec:06-nonlinear}）。ただし頑健さは位置の精度や到達時間と引き換えになる（\cref{sec:06-precision,sec:06-time}）。
+
+% =====================================================
+\section{模型：源と拡散と分解}\label{sec:06-model}
+
+分子は、源の $x=0$ から入り、でたらめに動き（拡散）、一定の割合で壊れる（分解）とする。胚を1次元の区間とみなし、$c(x,t)$ を位置 $x$ の濃度とする。\cref{def:01-flux}の流束 $J=-Dc_x$ と収支 $c_t=-J_x-(\text{分解})$ から、分解が濃度に比例すれば
+\begin{equation}\label{eq:06-pde}
+c_t=Dc_{xx}-kc,\qquad -Dc_x(0,t)=J\quad(x=0).
+\end{equation}
+右端は、壁があって分子が出入りしないなら流束0（$c_x(L,t)=0$。\cref{sec:01-walls}の同次ノイマン条件）、区間が源の影響の届く範囲よりずっと長いと考えるなら半直線 $x>0$ とする。仮定は次のとおりである。(a) 源の強さ $J$、$D$、$k$ は位置にも時刻にもよらない。(b) 分子は互いに独立で、濃度は多数の分子の平均である。(c) 1次元とする。(a)(b)が破れる場合は\cref{sec:06-precision}で触れる。
+
+$\lambda=\sqrt{D/k}$ は、分子が壊れるまでの平均時間 $1/k$ の間に広がる距離の目安で、勾配の\emphx{減衰長}になる。
+
+\paragraph{次元と無次元化。}\quad \cref{eq:06-pde}の各項の次元は濃度$/$時間である。したがって $D$ は長さ$^2/$時間、$k$ は $1/$時間、$J$ は濃度$\times$長さ$/$時間で、$J/\sqrt{Dk}$ は濃度になる。長さを $\lambda$、時間を $1/k$ で測り、$\xi=x/\lambda$、$\tau=kt$、$\tilde c=c\sqrt{Dk}/J$ とおくと、$c_t=(Jk/\sqrt{Dk})\,\tilde c_\tau$、$Dc_{xx}=(J/\sqrt{Dk})(D/\lambda^2)\tilde c_{\xi\xi}=(Jk/\sqrt{Dk})\tilde c_{\xi\xi}$ だから
+\[
+\tilde c_\tau=\tilde c_{\xi\xi}-\tilde c,\qquad-\tilde c_\xi(0,\tau)=1 .
+\]
+母数が全部消える。線形の模型で形を決めるのは、長さの単位 $\lambda$ と時間の単位 $1/k$、大きさを決める $J/\sqrt{Dk}$ だけである。この章の式に出る $x/\lambda$ と $kt$ はこの無次元量である。分解が濃度に依らない（\cref{sec:06-nonlinear}の非線形の場合は依る）ことが、この簡単化の理由である。
+
+\paragraph{データとの関係。}\quad 定常の指数型の勾配を胚の画像から読むと、$\lambda$（曲線の傾き）と源の濃度 $c_0$ は分かるが、$D$ と $k$ は比 $D/k=\lambda^2$ でしか現れない。分けるには、時間を追う測定など別の情報が要る（PH12第10章が測定の例を扱う）。実測値を本章で確かめた範囲は\cite{drievernusslein1988a}の指数型という報告までで、個々の母数の値は説明用とする。
+
+% =====================================================
+\section{定常の勾配}\label{sec:06-steady}
+
+まず時間によらない解を調べる。「定常解を読めば位置が分かる」という考えの土台である。
+
+\begin{teiri}[定常の勾配：半直線と有限の区間]\label{thm:06-steady}
+\Shoumei\quad (H1) $D,k,J>0$ は定数。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item (H2) $c\in C^2[0,\infty)$ が $Dc''=kc$ をみたし、(H3) $-Dc'(0)=J$、(H4) $c$ は $x\to\infty$ で有界とする。このとき解はただ1つで
+\begin{equation}\label{eq:06-steady}
+c_\infty(x)=c_0e^{-x/\lambda},\qquad c_0=\frac{J}{\sqrt{Dk}}.
+\end{equation}
+\item (H2$'$) $c\in C^2[0,L]$ が $Dc''=kc$、$-Dc'(0)=J$、$c'(L)=0$ をみたすとする。このとき解はただ1つで
+\begin{equation}\label{eq:06-finite}
+c_L(x)=c_0\,\frac{\cosh\{(L-x)/\lambda\}}{\sinh(L/\lambda)}.
+\end{equation}
+\item 各 $x\in[0,L]$ で、$E=e^{-2L/\lambda}$ とおくと
+\begin{equation}\label{eq:06-diff}
+c_L(x)-c_\infty(x)=c_0\,\frac{2E\cosh(x/\lambda)}{1-E},\qquad
+\frac{c_L(x)}{c_\infty(x)}=\frac{1+e^{-2(L-x)/\lambda}}{1-E}.
+\end{equation}
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+(a) $w=c'+c/\lambda$ とおく。$c''=c/\lambda^2$（(H1)、(H2)）より $w'=c''+c'/\lambda=w/\lambda$、よって $w=w(0)e^{x/\lambda}$。すると $(e^{x/\lambda}c)'=e^{x/\lambda}w=w(0)e^{2x/\lambda}$ を積分して
+\[
+c(x)=Be^{-x/\lambda}+Ae^{x/\lambda},\qquad A=\tfrac{w(0)\lambda}{2},\quad B=c(0)-A .
+\]
+(H4) より $A=0$（$A\ne0$ なら $\abs c\to\infty$）。(H3) より $-Dc'(0)=DB/\lambda=J$、すなわち $B=J\lambda/D=J/\sqrt{Dk}$。解はこの1つで、代入すれば条件をすべてみたす。
+
+(b) 同じ計算で一般解は $A'\cosh\{(L-x)/\lambda\}+B'\sinh\{(L-x)/\lambda\}$ と書ける。$c'(L)=-B'/\lambda=0$ より $B'=0$。$-Dc'(0)=(DA'/\lambda)\sinh(L/\lambda)=J$ より $A'=J\lambda/\{D\sinh(L/\lambda)\}$。
+
+(c) $\cosh$ と $\sinh$ を指数で書くと $c_L/c_0=(e^{-x/\lambda}+Ee^{x/\lambda})/(1-E)$。ここから $e^{-x/\lambda}$ を引くと $E(e^{x/\lambda}+e^{-x/\lambda})/(1-E)$ になる。比も同じ式から出る。
+\end{proof}
+
+\noindent\textbf{読み方。}\quad 濃度は $\lambda$ 進むごとに $1/e$ になる。分解の総量は $k\int_0^\infty c_\infty=kc_0\lambda=J$ で、流入とつり合う。\cref{eq:06-diff}は、\emphx{固定した位置} $x$ では有限の区間の影響が $e^{-2L/\lambda}$ の大きさであることを示す。\emphx{区間全体で一様にではない}。壁 $x=L$ では $c_L/c_\infty=2/(1-E)\ge2$ で、差は $c_0e^{-L/\lambda}(1+E)/(1-E)$、すなわち $e^{-L/\lambda}$ の大きさになる。壁で分子が跳ね返るためである。
+
+\begin{rei}\label{ex:06-numbers}
+$\lambda=100\,$\textmu m（説明用の値）、$L=500\,$\textmu m とする。$E=e^{-10}$、付表より $e^{5}=e^{2}e^{2}e^{1}=7.389\cdot7.389\cdot2.718=148.4$ なので、中央 $x=250\,$\textmu m では $e^{-2(L-x)/\lambda}=e^{-5}=1/148.4=0.0067$、半直線の解との相対差は約 $0.7\%$。壁では2倍である。
+\end{rei}
+
+\begin{reidai}[流束と2点の濃度から母数を決める]\label{reidai:06-fit}
+半直線の定常勾配で、$x=0$ の濃度が $c(0)=40$、$x=2\,$ の濃度が $c(2)=10$（位置の単位は長さ、濃度の単位は任意）、分解の速度定数は $k=0.5$（単位は $1/$時間）と分かっている。$\lambda$、$D$、流束 $J$ を求めよ。
+\end{reidai}
+\begin{kaitou}{reidai:06-fit}
+\cref{eq:06-steady}より $c(0)/c(2)=4=e^{2/\lambda}$、よって $\lambda=2/\log4=2/(2\times0.6931)=1.443$（付表より）。$D=k\lambda^2=0.5\times2.082=1.041$。流束は $J=c_0\sqrt{Dk}=c_0\,k\lambda=40\times0.5\times1.443=28.9$。$c$ の形だけからは $\lambda$ と $c_0$ までしか決まらず、$D$ と $J$ には $k$ が要ることに注意する。
+\end{kaitou}
+
+\begin{hanrei}[有界性 (H4) を外す]\label{cex:06-unbounded}
+$c=(c_0+A)e^{-x/\lambda}+Ae^{x/\lambda}$（$A>0$）は (H1)〜(H3) をみたし（$-Dc'(0)=(D/\lambda)(c_0+A-A)=J$）、どれも非負の解である。解は1つに決まらない。無限の遠くから分子を入れる解にあたる。
+\end{hanrei}
+
+\begin{hanrei}[分解の正値性 $k>0$ を外す]\label{cex:06-nok}
+$k=0$ だけを外す。$Dc''=0$ と $-Dc'(0)=J$ から $c=c(0)-Jx/D$ で、有界な解はない。有限区間でも $c'(L)=0$ と $c'(0)=-J/D\ne0$ が両立しない。時間を追うと総量 $\int c$ は毎秒 $J$ ずつ増え続ける（半直線で初期値0なら $c(0,t)=2J\sqrt{t/(\pi D)}\to\infty$。熱方程式の解、M6第3章）。勾配を作るには壊す仕組みが要る。
+\end{hanrei}
+
+% =====================================================
+\section{定常状態への近づき方}\label{sec:06-time}
+
+胚は限られた時間で模様を決める。定常解があっても、読む時刻までに到達しているとは限らない。初めに分子がなく（$c(x,0)=0$）、時刻0から源が働く場合を調べる。
+
+\subsection{有限の区間：すべてのモードが $k$ より速い}\label{sec:06-finite-time}
+
+\begin{teiri}[有限区間での緩和]\label{thm:06-relax}
+\Shoumei（M6定理6.12の(K4)を認める）\quad (H1) $D,k,J>0$、(H2) $c\in C([0,L]\times[0,\infty))$、$c_t,c_x,c_{xx}$ は $[0,L]\times(0,\infty)$ で連続、(H3) $c_t=Dc_{xx}-kc$、$-Dc_x(0,t)=J$、$c_x(L,t)=0$（$t>0$）、$c(x,0)=0$。このとき解はただ1つで
+\begin{equation}\label{eq:06-series}
+c(x,t)=c_L(x)-\frac{J}{kL}e^{-kt}-\sum_{n=1}^\infty\frac{2J}{L(k+D\kappa_n^2)}\,e^{-(k+D\kappa_n^2)t}\cos\kappa_nx ,
+\end{equation}
+さらに $\norm{c(\cdot,t)-c_L}_{L^2}\le e^{-kt}\norm{c_L}_{L^2}$ で、空間平均は
+\begin{equation}\label{eq:06-mean}
+\frac1L\int_0^Lc(x,t)\,\dd x=\frac J{kL}(1-e^{-kt}).
+\end{equation}
+\end{teiri}
+\begin{proof}
+$u=c-c_L$ とおく。\cref{thm:06-steady}(b) より $u_t=Du_{xx}-ku$、$u_x=0$（両端）、$u(\cdot,0)=-c_L$。作用素 $Lu=Du''-ku$ は、M6第6章の正則な問題（区間は有限、$P=D>0$、$w=1$、$Q=k$、両端はノイマン条件）にあたる。固有関数は $\cos\kappa_nx$、固有値（$-L$ の）は $k+D\kappa_n^2$ である。(H2) より $u,u_t,u_x,u_{xx}$ は $t>0$ で連続で、$c$ が $t=0$ まで連続なので $\norm{u(\cdot,t)-(-c_L)}_{L^2}\to0$。よって M6定理6.12(c) より解は展開の式に限る。これが一意性である。逆に展開の式は、同定理(a)より $t>0$ で方程式と端の条件をみたす。係数は $\int_0^Lc_L\cos\kappa_nx\,\dd x=I_n$ で決まる。$c_L$ の方程式に $\cos\kappa_n x$ を掛けて2回部分積分すると、
+\[
+\int_0^Lc_L''\cos\kappa_nx=-c_L'(0)-\kappa_n^2I_n=\frac JD-\kappa_n^2I_n
+\]
+（$\sin\kappa_nL=0$、$c_L'(L)=0$）で、左辺は $I_n/\lambda^2$ なので $I_n=J/(k+D\kappa_n^2)$。正規化した固有関数は $1/\sqrt L,\ \sqrt{2/L}\cos\kappa_nx$ だから、$u$ の係数は $-I_0/L$、$-2I_n/L$ となり\cref{eq:06-series}が出る。係数は $n^{-2}$ の速さで小さくなるので級数は $t\ge0$ で一様収束して連続であり、$t=0$ では $c_L$ の余弦級数を引いたものになる。この級数の和 $g$ は $c_L$ と同じフーリエ係数を持つ連続関数なので、$[0,L]$ を偶関数・周期 $2L$ に延ばしてフェイェールの定理（M3定理7.12(a)）を使えば $g=c_L$。よって初期値は $0$ で、(H2)(H3) をみたす解が\cref{eq:06-series}として存在する。評価は M6定理6.12(d)（最小固有値 $k$）、平均は\cref{eq:06-series}を積分して $\int_0^Lc_L=I_0=J/k$ から出る。
+\end{proof}
+
+\noindent\textbf{読み方。}\quad 定常からのずれを作るモードはどれも $e^{-kt}$ より速く減り、$n=0$ のモード（一様なずれ）は係数が $0$ でなく、ちょうど $e^{-kt}$ で減る。したがって\emphx{最も遅い緩和の速さは $k$} である。分解のない拡散（流束0の区間）で模様がならされる時間は $L^2/(D\pi^2)$ の程度だが、分解があればそれより遅いモードはなく、$L\gg\lambda$ なら $1/k=\lambda^2/D$ がずっと短い。
+
+\begin{rei}\label{ex:06-relax}
+$L=\pi\lambda$ のとき $D\kappa_n^2=kn^2$ なので、モードの減衰は $k(1+n^2)$。$n=1$ はすでに $n=0$ の2倍の速さで消える。時刻 $t=3/k$ には $n=0$ のずれは定常の平均の $e^{-3}\approx5\%$ である。
+\end{rei}
+
+\begin{hanrei}[$k>0$ を外す]\label{cex:06-nok-time}
+$k=0$ だけを外すと\cref{eq:06-mean}は $\frac1L\int c=Jt/L$（$c_t=Dc_{xx}$ を積分すれば出る）となり、どんな定常解にも近づかない。
+\end{hanrei}
+
+\subsection{半直線：位置ごとの到達時刻}\label{sec:06-half}
+
+半直線の解は、PH12第10章定理10.5「勾配の立ち上がる時間」が扱う。同定理の仮定は、(H1) $D,k,J>0$、(H2) $c$ は $[0,\infty)^2$ で連続かつ有界で $c_t,c_x,c_{xx}$ は $[0,\infty)\times(0,\infty)$ で連続、(H3) $c_t=Dc_{xx}-kc$、$-Dc_x(0,t)=J$、$c(x,0)=0$ である。これは本節の問題そのものなので、解はただ1つで
+\begin{equation}\label{eq:06-timesol}
+c(x,t)=J\int_0^te^{-ks}\,\frac{e^{-x^2/(4Ds)}}{\sqrt{\pi Ds}}\,\dd s .
+\end{equation}
+被積分関数は「時間 $s$ 前に入って、壊れずに $x$ に来た分子の密度」である。
+
+\begin{teiri}[定常値への収束と半分に達する時刻]\label{thm:06-half}
+\Shoumei\quad 上の (H1)〜(H3) の下で、次が成り立つ。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item 各 $x\ge0$ で $c(x,t)$ は $t$ について増加し、$c(x,t)\to c_\infty(x)=c_0e^{-x/\lambda}$（$t\to\infty$）。
+\item $F(x,t)=c(x,t)/c_\infty(x)$ は、$\xi=x/\lambda$、$\tau=kt$ とおくと
+\begin{equation}\label{eq:06-F}
+F=\tfrac12\Bigl[\mathrm{erfc}(a)-e^{2\xi}\,\mathrm{erfc}(b)\Bigr],\qquad a=\frac{\xi}{2\sqrt\tau}-\sqrt\tau,\quad b=\frac{\xi}{2\sqrt\tau}+\sqrt\tau .
+\end{equation}
+\item $F(x,t)=\tfrac12$ となる時刻 $t_{1/2}(x)$ がただ1つあり、$\xi\to\infty$ のとき
+\begin{equation}\label{eq:06-thalf}
+k\,t_{1/2}=\frac\xi2+\frac14+o(1),\qquad\text{とくに}\quad t_{1/2}(x)=\frac{x}{2\sqrt{Dk}}\,(1+o(1)).
+\end{equation}
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+(a) \cref{eq:06-timesol}の被積分関数は正なので $c$ は増加し、極限は $s\in(0,\infty)$ の積分である（単調収束）。$\alpha=x/(2\sqrt D)$、$s=u^2$ と置くと、$I=\int_0^\infty e^{-ku^2-\alpha^2/u^2}\dd u$ について積分は $2I$ である。$\alpha>0$ のとき $ku^2+\alpha^2/u^2=(\sqrt ku-\alpha/u)^2+2\alpha\sqrt k$。置き換え $u\mapsto\alpha/(\sqrt ku)$ で同じ積分が $\dd u$ の代わりに $\alpha\,\dd u/(\sqrt ku^2)$ を持つ形になるので、2つを足して $v=\sqrt ku-\alpha/u$（単調で $-\infty$ から $\infty$）と置くと
+\[
+2I=e^{-2\alpha\sqrt k}\int_0^\infty e^{-v^2}\Bigl(1+\frac{\alpha}{\sqrt ku^2}\Bigr)\dd u=\frac{e^{-2\alpha\sqrt k}}{\sqrt k}\int_{-\infty}^\infty e^{-v^2}\dd v=\sqrt{\frac{\pi}{k}}\,e^{-2\alpha\sqrt k}.
+\]
+（$\alpha=0$ はガウス積分で同じ式。）これを\cref{eq:06-timesol}に入れると $J\,e^{-x\sqrt{k/D}}/\sqrt{Dk}=c_\infty(x)$。
+
+(b) (a) より $F$ の $\tau$ についての密度は $e^{-a^2}/\sqrt{\pi\tau}$（指数は $\xi-\tau-\xi^2/(4\tau)=-a^2$）。右辺を微分する。$b^2=a^2+2\xi$、$a'=-\xi/(4\tau^{3/2})-1/(2\sqrt\tau)$、$b'=-\xi/(4\tau^{3/2})+1/(2\sqrt\tau)$ だから
+\[
+\frac{\dd}{\dd\tau}\,\frac{\mathrm{erfc}(a)-e^{2\xi}\mathrm{erfc}(b)}2=\frac{e^{-a^2}}{\sqrt\pi}(b'-a')=\frac{e^{-a^2}}{\sqrt{\pi\tau}},
+\]
+一致する。$\tau\downarrow0$ では $\xi>0$ なら $a,b\to\infty$ で右辺は $0$。$\xi=0$ では右辺は $\mathrm{erf}(\sqrt\tau)$ で同じく一致する。
+
+(c) (a)(b)より $F$ は $0$ から $1$ へ単調に増え、密度が正なので、解はただ1つ。$\xi\to\infty$ を考える。$b\ge\sqrt{2\xi}$（$b^2=a^2+2\xi$）で、部分積分から $\dfrac{e^{-b^2}}{b\sqrt\pi}\bigl(1-\dfrac1{2b^2}\bigr)\le\mathrm{erfc}(b)\le\dfrac{e^{-b^2}}{b\sqrt\pi}$ なので、$\delta=e^{2\xi}\mathrm{erfc}(b)=e^{-a^2}\,e^{b^2}\mathrm{erfc}(b)$ は $0<\delta\le1/(b\sqrt\pi)\to0$。$F=\tfrac12$ は $\mathrm{erfc}(a)=1+\delta$ だから $a<0$ で $a\to0$、したがって $b=\sqrt{a^2+2\xi}=\sqrt{2\xi}(1+o(1))$ かつ $\delta=\dfrac{1}{\sqrt{2\pi\xi}}(1+o(1))$。$a\to0$ より $\mathrm{erfc}(a)-1=\frac{2}{\sqrt\pi}\abs a(1+o(1))$ なので $\abs a=(1+o(1))/(2\sqrt{2\xi})$。$b-a=2\sqrt\tau$ より $4\tau=(b-a)^2=2\xi+2a^2+2\abs a\,b$ で、$2\abs ab\to1$、$a^2\to0$。よって $\tau=\xi/2+1/4+o(1)$。
+\end{proof}
+
+\noindent\textbf{読み方。}\quad 遠い場所では、定常値の半分に達する時刻は距離に\emphx{比例}し、先端は速さ $2\sqrt{Dk}$ で進むように見える。拡散だけなら時間は $x^2/D$ の程度で、比は $(x/2\sqrt{Dk})/(x^2/D)=\lambda/(2x)\ll1$ である。分解があると、遠くまで速く着いた分子だけが残るため、勾配の形は拡散だけの時間 $L^2/D$ より速く決まる。ただし「速く決まる」のは定常値が小さくなるからでもあり、遠方の濃度そのものは $e^{-x/\lambda}$ で小さい。平均到達時刻は $(1+\xi)/(2k)$ である（PH12定理10.5）。
+
+\paragraph{なぜ距離に比例するのか。}\quad \Keishiki \cref{eq:06-timesol}の被積分関数は $s^{-1/2}\exp\{-ks-x^2/(4Ds)\}$ で、指数の部分は $s$ についての上に凸な山である。指数の微分 $-k+x^2/(4Ds^2)=0$ から頂点は $s_*=x/(2\sqrt{Dk})$。$x/\lambda$ が大きいと山は鋭く、積分のほとんどは $s_*$ の近くから来る。つまり、遠くで見つかる分子の大半は「時間 $s_*$ ほど前に源を出たもの」である。それより速く着くには拡散が偶然大きく伸びる必要があり、それより遅い分子はすでに壊れている。時刻 $t$ が $s_*$ より手前なら定常値の大部分がまだ届かず、後なら届いている。\cref{eq:06-thalf}の $x/(2\sqrt{Dk})$ はこの $s_*$ で、残りの $1/(4k)$ は山の形の非対称から出る。これは計算の見通しであり、証明は\cref{thm:06-half}である。
+
+\paragraph{どれくらい遅れるか。}\quad \cref{eq:06-F}から、$\xi$ と $\tau$ を決めると達成割合 $F$ が分かる。例えば $\xi=3$ の位置で定常値の半分に達するのは、漸近式では $\tau\approx1.75$、数値で解くと $1.745$ である。$\tau=5$ ではほぼ定常になる。到達時刻の分散は $(2+\xi)/(4k^2)$（PH12定理10.5）なので、ばらつきの幅 $\sqrt{2+\xi}/(2k)$ は平均 $(1+\xi)/(2k)$ に比べ、遠いほど相対的に小さい。遠方の立ち上がりは「時刻 $s_*$ の前後で急に届く」形になる。
+
+\begin{center}
+\includegraphics[width=0.93\linewidth]{第1版/figs/ch06_approach.pdf}
+\captionof{figure}{区間 $[0,10\lambda]$、流束一定、初期値0で解いた模型の数値解（\cref{sec:06-numerics}。実データではない）。(a) 濃度は定常解へ単調に近づく。(b) 定常値の半分に達する時刻。遠いほど距離に比例する。}\label{fig:06-approach}
+\end{center}
+
+\begin{hanrei}[初期値0を外す]\label{cex:06-init}
+$c(x,0)=0$ だけを外し、$c(x,0)=c_\infty(x)$ とすると $c(x,t)=c_\infty(x)$ がずっと解で（PH12定理10.5の一意性の証明は差が0の初期値にも使える）、$F\equiv1$。半分に達する時刻はない。到達時刻は初期の状態に依る。
+\end{hanrei}
+
+\begin{warnbox}[定常解があっても、読まれる値は定常とは限らない]
+$\tau=kt$ の時刻に読むと、$\xi>2\tau$ の遠い場所ほど $F$ が小さい。定常解を仮定して位置を逆算すると、遠方で位置がずれる。ビコイドでは、定常に達する前の値が使われるという解釈も提案されている\cite{bergmann2007}。
+\end{warnbox}
+
+% =====================================================
+\section{閾値の位置と源の強さ}\label{sec:06-threshold}
+
+定常の濃度を読むと仮定する。細胞が「濃度が $\theta$ より大きいか」だけで運命を変えるなら、境界は $c(x_\theta)=\theta$ の位置である。
+
+\begin{teiri}[指数型の勾配の感度]\label{thm:06-shift}
+\Shoumei\quad (H1) 定常解は\cref{eq:06-steady}の半直線の形 $c(x)=c_0e^{-x/\lambda}$、(H2) $c_0>\theta>0$。このとき $x_\theta=\lambda\log(c_0/\theta)$ がただ1つある。(H3) 源が $c_0\to(1+\varepsilon)c_0$（$\varepsilon>-1$、$(1+\varepsilon)c_0>\theta$、$\lambda$ は不変）に変わるなら、位置のずれは
+\begin{equation}\label{eq:06-shift}
+x_\theta'-x_\theta=\lambda\log(1+\varepsilon),
+\end{equation}
+小さい $\varepsilon$ では $\lambda\varepsilon-\lambda\varepsilon^2/2+\cdots$。
+\end{teiri}
+\begin{proof}
+(H1)より $c$ は狭義単調減少で $c_0$ から $0$ へ下がるので、(H2)より $c(x)=\theta$ の解はただ1つ、対数を取れば $x_\theta=\lambda\log(c_0/\theta)$。(H3)より $x_\theta'=\lambda\log\{(1+\varepsilon)c_0/\theta\}$ で差が\cref{eq:06-shift}。
+\end{proof}
+
+\noindent 流束で源を与える場合も $c_0=J/\sqrt{Dk}$ は $J$ に比例するので、$J\to(1+\varepsilon)J$（$D,k$ 不変）でも同じ式になる。$\varepsilon=1$（2倍）なら $\lambda\log2$ で、$\theta$ にも $x_\theta$ にもよらない。\emphx{指数型の勾配では、どの閾値の境界も同じだけずれる}。
+
+\begin{rei}\label{ex:06-shift}
+$\lambda=100\,$\textmu m、$c_0=10\theta$ なら、付表より $\log10=2.3026$ なので $x_\theta=230\,$\textmu m。源が2倍なら付表の $\log2=0.6931$ から $69\,$\textmu m ずれる。閾値を $\theta_1>\theta_2$ の2つにすると、間隔は $x_{\theta_2}-x_{\theta_1}=\lambda\log(\theta_1/\theta_2)$ で源の強さによらないが、どちらの境界も $69\,$\textmu m ずれる。
+\end{rei}
+
+\paragraph{指数型以外ではどうなるか。}\quad 源の強さで形が変わらず大きさだけが変わる場合、$c(x)=q\,\phi(x)$（$\phi>0$ は狭義に減少し微分可能、$q$ が源の強さ）とすると、境界は $q\phi(x_\theta)=\theta$、源が $(1+\varepsilon)q$ なら $\phi(x_\theta')=\phi(x_\theta)/(1+\varepsilon)$。微分できるので、小さい $\varepsilon$ では
+\begin{equation}\label{eq:06-general}
+x_\theta'-x_\theta=\varepsilon\,\frac{\phi(x_\theta)}{\abs{\phi'(x_\theta)}}+o(\varepsilon)
+\end{equation}
+（$\phi'(x_\theta)\ne0$ のとき）。右辺は「濃度が $1/e$ になる長さ」を局所的に測った量である。指数型 $\phi=e^{-x/\lambda}$ ではこれが位置によらず $\lambda$ になる。冪の形 $\phi=(x+x_0)^{-p}$ では $(x+x_0)/p$ で、源から遠い境界ほど大きくずれる。ただし冪の形は、源の強さで形（$x_0$）が変わる非線形分解の解には当てはまらない。この場合の正しい式は\cref{sec:06-nonlinear}で求める。
+
+\begin{hanrei}[半直線 (H1) を外す：有限区間で $L/\lambda$ が小さい]\label{cex:06-flat}
+$c_L$ は $x=0$ で最大、$x=L$ で最小で、比は $c_L(0)/c_L(L)=\cosh(L/\lambda)$。$L/\lambda=0.5$ なら $\cosh0.5=1.128$（付表より $e^{0.5}=1.6487$、$e^{-0.5}=0.6065$）で、濃度は区間全体で13\%しか変わらず、ほとんど平らである。閾値 $\theta\in[c_L(L),c_L(0)]$ に境界があっても、源を2倍にすると最小値が $2c_L(L)=2c_L(0)/1.128>c_L(0)\ge\theta$ となり、境界は\emphx{区間から消える}。$c'(L)=0$ なので、右端の近くでは濃度の小さい違いは大きな位置の違いに対応する。壁のある短い区間では位置の情報が失われる。
+\end{hanrei}
+
+\paragraph{読み方の注意。}\quad 閾値を2つ置くと間隔が源によらないことは、\emphx{位置そのもの}が源によらないことを意味しない（両方が同じ向きに動く）。境界どうしの相対的な模様を使う仕組みと、端からの位置を使う仕組みは区別する。
+
+% =====================================================
+\section{非線形の分解：源の近くで速く壊す}\label{sec:06-nonlinear}
+
+指数型の勾配でずれを小さくするには $\lambda$ を小さくするしかないが、そうすると遠くに届かない（\cref{sec:06-precision}）。分解が濃いところほど速いなら、源の強さが増えた分を源の近くで壊せる。エルダーらは、形態形成因子が自分の分解を速める仕組み（自己増強的な分解）を数値的に調べ、源の量の揺れに強い勾配を作れると報告した\cite{eldar2003}。最も簡単な形は分解 $-kc^2$ である。
+
+\begin{teiri}[2乗の分解の勾配]\label{thm:06-quad}
+\Shoumei\quad (H1) $D,k>0$、(H2) $c\in C^2[0,\infty)$ が半直線全体で $Dc''=kc^2$ をみたす、(H3) $c(0)=c_0>0$、(H4) $c(x)\to0$（$x\to\infty$）。このとき解はただ1つで、$A=6D/k$、
+\begin{equation}\label{eq:06-quad}
+c(x)=\frac{A}{(x+x_0)^2},\qquad x_0=\sqrt{A/c_0}.
+\end{equation}
+\end{teiri}
+\begin{proof}
+\textbf{単調性。}(H1)(H2) より $c''=(k/D)c^2\ge0$ で、$c'$ は非減少。ある点で $c'>0$ なら、その右では $c'$ がそれ以上になり $c\to\infty$ で (H4) に反する。よって $c'\le0$。$c'$ は非減少で上に有界なので極限 $\ell\le0$ をもち、$\ell<0$ なら $c\to-\infty$ で (H4) に反するから $\ell=0$。
+
+\textbf{1回の積分。}$c'$ を式に掛けると $\bigl(\frac D2c'^2-\frac k3c^3\bigr)'=0$。$x\to\infty$ で $c'\to0$、$c\to0$（(H4)）なので定数は $0$、
+\begin{equation}\label{eq:06-first}
+\frac D2\,c'^2=\frac k3\,c^3 .
+\end{equation}
+これは $c\ge0$ も示す。$c'\le0$ だから負の符号を選んで $c'=-\sqrt{2k/(3D)}\,c^{3/2}$。
+
+\textbf{解く。}(H3) の $c_0>0$ から出発し、$c>0$ の範囲では $(c^{-1/2})'=-\tfrac12c^{-3/2}c'=\sqrt{k/(6D)}=A^{-1/2}$、よって $c^{-1/2}=c_0^{-1/2}+x/\sqrt A$。右辺は有限なので $c$ はどの有限の $x$ でも正のままで（$0$ に達するには左辺が $\infty$ になる必要がある）、全半直線でこの式が成り立ち\cref{eq:06-quad}となる。逆に代入すれば $Dc''=6DA/(x+x_0)^4=kA^2/(x+x_0)^4=kc^2$。
+\end{proof}
+
+\begin{kei}[流束で源を与える場合]\label{cor:06-flux}
+\Shoumei\quad \cref{thm:06-quad}の (H1)・(H2)・(H4) と $-Dc'(0)=J>0$ の下で、解はただ1つで
+\begin{equation}\label{eq:06-flux}
+x_0=\Bigl(\frac{12D^2}{kJ}\Bigr)^{1/3},\qquad c_0=\frac{A}{x_0^2}.
+\end{equation}
+\end{kei}
+\begin{proof}
+$c(0)=0$ なら\cref{eq:06-first}より $c'(0)=0$ で $J>0$ に反する。よって $c(0)>0$ で、定理より\cref{eq:06-quad}の形。$-Dc'(0)=2DA/x_0^3=12D^2/(kx_0^3)=J$ から\cref{eq:06-flux}が決まる（$x_0$ は1つ）。この式はPH12定理10.8と同じである。
+\end{proof}
+
+\noindent\textbf{閾値の位置。}\quad $0<\theta<c_0$ なら $x_\theta=\sqrt{A/\theta}-\sqrt{A/c_0}$。源の濃度が $c_0\to(1+\varepsilon)c_0$ に変わる（変化後も $\theta<(1+\varepsilon)c_0$）と、位置のずれは
+\begin{equation}\label{eq:06-shiftq}
+\delta x_\theta=\sqrt{\frac{A}{c_0}}\Bigl(1-\frac1{\sqrt{1+\varepsilon}}\Bigr).
+\end{equation}
+$c_0$ が大きいほど小さく、$\theta$ にはよらない。源を\emphx{流束}で与える場合に $J\to(1+\varepsilon)J$ とすると、$c_0\propto J^{2/3}$（\cref{eq:06-flux}）なので $x_0\propto J^{-1/3}$ で、ずれは $x_0\{1-(1+\varepsilon)^{-1/3}\}$ である。「源を2倍」が何の2倍かで値が違うので、比べるときは明記する。
+
+\begin{center}\small
+\captionof{table}{源の変化 $\varepsilon$ に対する境界のずれ。$x_0$ は変化前の値}\label{tab:06-compare}
+\begin{tabular}{lccc}
+\toprule
+分解 & $c_0\to(1+\varepsilon)c_0$ のずれ & $J\to(1+\varepsilon)J$ のずれ & 依るもの\\
+\midrule
+線形 $-kc$ & $\lambda\log(1+\varepsilon)$ & $\lambda\log(1+\varepsilon)$ & $\lambda$ のみ（$c_0,\theta$ によらない）\\
+2乗 $-kc^2$ & $x_0(1-(1+\varepsilon)^{-1/2})$ & $x_0(1-(1+\varepsilon)^{-1/3})$ & $x_0$（したがって $c_0$）、$\theta$ によらない\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+$\varepsilon=1$ の源の濃度の2倍では $0.293\,x_0$ と $\lambda\log2=0.693\,\lambda$ を比べることになる。どちらが小さいかは $x_0$ と $\lambda$ の大小で決まり、無条件に非線形が勝つわけではない。非線形の強みは $\varepsilon$ をいくら大きくしてもずれが $x_0$ を超えない点である。$\varepsilon<0$（源が弱くなる）では $x_0\{(1+\varepsilon)^{-1/2}-1\}$ で、$\varepsilon\to-1$ で際限なく大きくなる。
+
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[width=0.5\linewidth,height=44mm,title={線形（$\lambda=1$）},xlabel={$x$},ylabel={$c$},xmin=0,xmax=4,ymin=0,ymax=2.2,
+ tick label style={font=\scriptsize},label style={font=\scriptsize},title style={font=\scriptsize}]
+\addplot[thick,bkblue,domain=0:4,samples=81]{exp(-x)};
+\addplot[thick,dashed,bkorange,domain=0:4,samples=81]{2*exp(-x)};
+\addplot[black,densely dotted,domain=0:4,samples=2]{0.25};
+\addplot[bkblue,densely dotted] coordinates {(1.386,0) (1.386,0.25)};
+\addplot[bkorange,densely dotted] coordinates {(2.079,0) (2.079,0.25)};
+\end{axis}
+\end{tikzpicture}\hfill
+\begin{tikzpicture}
+\begin{axis}[width=0.5\linewidth,height=44mm,title={2乗（$x_0=1$、$A=1$）},xlabel={$x$},ylabel={$c$},xmin=0,xmax=4,ymin=0,ymax=2.2,
+ tick label style={font=\scriptsize},label style={font=\scriptsize},title style={font=\scriptsize}]
+\addplot[thick,bkblue,domain=0:4,samples=81]{1/(x+1)^2};
+\addplot[thick,dashed,bkorange,domain=0:4,samples=81]{1/(x+1/sqrt(2))^2};
+\addplot[black,densely dotted,domain=0:4,samples=2]{0.16};
+\addplot[bkblue,densely dotted] coordinates {(1.5,0) (1.5,0.16)};
+\addplot[bkorange,densely dotted] coordinates {(1.793,0) (1.793,0.16)};
+\end{axis}
+\end{tikzpicture}
+\captionof{figure}{模型の図。実線は源の濃度 $c_0=1$、破線は $c_0=2$。点線は閾値。線形では $\log2=0.69$、2乗では $1-1/\sqrt2=0.29$ だけ境界が動く。}\label{fig:06-compare}
+\end{center}
+
+\begin{rei}\label{ex:06-quad}
+$D=1$、$k=6$（$A=1$）、$c_0=1$ なら $x_0=1$ で $c=1/(x+1)^2$。$\theta=0.16$ の位置は $\sqrt{1/0.16}-1=1.5$。$c_0=2$ では $x_0=1/\sqrt2$ で $2.5-0.707=1.793$、ずれは $0.293$。遠方では $c\approx A/x^2$ で、$x\gg x_0$ なら $c$ は $c_0$ によらない（比 $c\,x^2/A=(1+x_0/x)^{-2}\to1$）。
+\end{rei}
+
+\begin{warnbox}[「非線形分解なら源の強さにまったく依らない」は誤り]
+\cref{eq:06-quad}の $c$ は $x_0=\sqrt{A/c_0}$ を通して $c_0$ に依る。依らなくなるのは $x\gg x_0$ の遠方だけで、源の近くでは $c(0)=c_0$ である。
+\end{warnbox}
+
+\paragraph{源の近くで何が起きるか。}\quad 定常では入ってきた量と壊れた量がつり合う。\cref{eq:06-quad}を積分すると $k\int_0^\infty c^2\,\dd x=kA^2/(3x_0^3)=12D^2/(kx_0^3)=J$ で、確かに一致する。源を強めると $x_0$ が小さくなり、源の近くの濃度は急に高くなる。分解の速さは濃度の2乗なので、そこでは増えた分が急速に壊れる。遠くまで届く量の増え方は抑えられる。これに対し線形分解では、分解の速さは濃度に比例するだけで、増えた分がそのまま全域に $(1+\varepsilon)$ 倍で広がる。
+
+\paragraph{代償：遠方の傾き。}\quad \Keishiki 遠方の濃度の下がり方は指数型より遅いが、傾きの相対的な大きさは $\abs{c'}/c=2/(x+x_0)$ で、距離とともに小さくなる。\cref{sec:06-precision}の1次の近似を使うと、分子数え上げ型の誤差 $\sigma_c/c=K'/\sqrt c$ では
+\begin{equation}\label{eq:06-quadnoise}
+\sigma_x\approx\frac{\sigma_c}{\abs{c'}}=\frac{(x+x_0)\,\sigma_c}{2c}=\frac{K'(x+x_0)^2}{2\sqrt A}
+\end{equation}
+となる。指数型の $\sigma_x\propto\lambda e^{x/(2\lambda)}$ は指数的に悪くなるが、こちらは距離の2乗でしか悪くならない。他方、源の近くでは $x_0$ が小さいほど勾配は急で、指数型より細かく位置が分かる。どちらが有利かは、$x$ と母数を決めて比べる必要があり、一般にどちらがよいとは言えない。また\cref{eq:06-quadnoise}は $x\gg x_0$ の遠方で源の強さによらない。
+
+\begin{reidai}[2つの模型の境界のずれを比べる]\label{reidai:06-compare}
+同じ位置 $x_\theta=3$ に境界を持つように、線形は $\lambda=1$、2乗分解は $x_0=1$ とする。源の濃度が2倍になったときのずれを比べよ。また、流束を2倍にするとどうなるか。
+\end{reidai}
+\begin{kaitou}{reidai:06-compare}
+線形では $\lambda\log2=0.693$（付表より）。2乗では\cref{eq:06-shiftq}で $x_0=1$、$\varepsilon=1$ とし $1-1/\sqrt2=0.293$。流束を2倍にすると線形は同じ $0.693$、2乗は $1-2^{-1/3}=0.206$（$2^{1/3}=1.2599$ より $1/1.2599=0.7937$）。どちらも2乗のほうが小さい。ただしこれは $x_0=\lambda=1$ の場合で、$x_0\ge\lambda\log2/(1-1/\sqrt2)=2.37\lambda$ なら濃度の2倍では順序が逆になる。
+\end{kaitou}
+
+\paragraph{仮定を外す。}\quad (H2) の「半直線全体で解」を外して有限区間 $[0,X]$ にすると、$c(0)=c_0$ だけでは $c'(0)$ が自由で解が無数にある。一方 (H4) は、(H1)〜(H3) がそろえば自動的に成り立つので（\cref{enshu:06-C1}）、(H4) を外しただけの反例は作れない。
+
+% =====================================================
+\section{一般の次数 \texorpdfstring{$n>1$}{n>1}}\label{sec:06-power}
+
+\begin{teiri}[$-kc^n$ の減衰する解]\label{thm:06-power}
+\Shoumei\quad (H1) $D,k>0$、$n>1$、(H2) $c\ge0$ は $C^2[0,\infty)$ で $Dc''=kc^n$、(H3) $c(0)=c_0>0$、(H4) $c\to0$（$x\to\infty$）。このとき $m=(n-1)/2$ として解はただ1つで
+\begin{equation}\label{eq:06-power}
+c(x)=\frac{A_n}{(x+x_0)^{2/(n-1)}},\qquad A_n=\Bigl(\frac{2D(n+1)}{k(n-1)^2}\Bigr)^{1/(n-1)},\qquad x_0=\Bigl(\frac{A_n}{c_0}\Bigr)^{m}.
+\end{equation}
+\end{teiri}
+\begin{proof}
+\cref{thm:06-quad}の単調性の議論は $c''=(k/D)c^n\ge0$ だけを使うので、(H2)(H4) より $c'\le0$、$c'\to0$。$c'$ を掛けて積分し、(H4) で定数を $0$ とすると $\frac D2c'^2=\frac{k}{n+1}c^{n+1}$、符号は $c'\le0$ から負で $c'=-\sqrt{2k/\{D(n+1)\}}\,c^{(n+1)/2}$。$c>0$ の範囲で $(c^{-m})'=-mc^{-m-1}c'=m\sqrt{2k/\{D(n+1)\}}=:\beta$。よって $c^{-m}=c_0^{-m}+\beta x$ で、右辺は有限なので $c$ は正のままで全域で成り立つ。$c=\beta^{-1/m}(x+c_0^{-m}/\beta)^{-1/m}$ で、$1/m=2/(n-1)$、$\beta^{-1/m}=(\beta^2)^{-1/(n-1)}=A_n$、$x_0=c_0^{-m}/\beta=(A_n/c_0)^m$。逆の代入は $\beta$ の定義から明らかな計算である。
+\end{proof}
+
+\noindent $n=2$ では $A_2=6D/k$ で\cref{eq:06-quad}に戻る。$\theta<c_0$ の位置は $x_\theta=(A_n/\theta)^m-(A_n/c_0)^m$、源の濃度 $c_0\to(1+\varepsilon)c_0$ のずれは $x_0\{1-(1+\varepsilon)^{-m}\}$ である。
+
+\paragraph{$n\to1$ の読み方。}\quad 濃度を $c_0$ を単位に測り、$\kappa=kc_0^{n-1}$、$\lambda_n=\sqrt{D/\kappa}$ とおくと、$c/c_0=(1+x/x_0)^{-1/m}$ で $x_0=\lambda_n\sqrt{(n+1)/2}/m$ となる。$\kappa$ を固定して $n\downarrow1$ とすると $m\to0$、$mx_0\to\lambda$ で、指数 $-\frac1m\log(1+x/x_0)\approx-x/(mx_0)\to-x/\lambda$、指数型の勾配に近づく（読み方であり、一様な収束は述べない）。
+
+\begin{rei}\label{ex:06-power}
+$n=3$、$D=1$、$k=1$ では $m=1$、$A_3=\sqrt{2D/k}=\sqrt2$、$c=\sqrt2/(x+\sqrt2/c_0)$。源の濃度を2倍にするずれは $x_0/2$。
+\end{rei}
+
+\begin{hanrei}[$n>1$ を外す]\label{cex:06-sub}
+$n=1/2$ では $c(x)=B(X-x)_+^4$、$B=\{k/(12D)\}^2$、$X=(c_0/B)^{1/4}$ が $C^2$ 級で (H2)〜(H4) をみたす（$x<X$ で $Dc''=12DB(X-x)^2=k\sqrt B(X-x)^2=kc^{1/2}$）。解は有限の距離でちょうど $0$ になり、\cref{eq:06-power}のような正の解の形にはならない。
+\end{hanrei}
+
+% =====================================================
+\section{位置情報の精度}\label{sec:06-precision}
+
+濃度を読んで位置を知る。濃度に誤差があれば位置にも誤差が出る。
+
+\paragraph{1次の近似。}\quad \Keishiki $c$ が滑らかで $c'(x)\ne0$、読んだ値が $\hat c=c(x)+e$（$\E e=0$、$\Var e=\sigma_c^2$）で、$c(\hat x)=\hat c$ から位置 $\hat x$ を逆算する。$\sigma_c$ が小さく、その範囲で $c'$ がほとんど変わらなければ $e\approx c'(x)(\hat x-x)$ なので
+\begin{equation}\label{eq:06-sigx}
+\sigma_x\approx\frac{\sigma_c}{\abs{c'(x)}},\qquad\text{指数型では}\quad\sigma_x\approx\lambda\,\frac{\sigma_c}{c}.
+\end{equation}
+これは近似であり、2次以上の項と、$\sigma_x/\lambda$ が小さくない場合は捨てている。指数型で掛け算の誤差 $\hat c=c(1+\eta)$ なら、正確には $\hat x-x=-\lambda\log(1+\eta)$ である。
+
+\paragraph{分子の数の揺れ（引用）。}\quad \Inyou 受容する領域の大きさ $a$、分子の拡散係数 $D_{\mathrm m}$、平均する時間 $T$ で、分子を数える装置の濃度の相対誤差は
+\begin{equation}\label{eq:06-noise}
+\frac{\sigma_c}{c}\approx\frac{K}{\sqrt{D_{\mathrm m}\,a\,c\,T}}
+\end{equation}
+の形になる（$K$ は装置の模型で決まる定数）\cite{bergpurcell1977}。PH12第2章の定理2.8（数えるだけの球の分散）と定理2.9（受容体1つ）がこの形で、仮定は前者がブラウン運動する独立な分子（ポアソンランダム測度）と球、後者が2状態のマルコフ連鎖の受容体である。これは\emph{その模型の}誤差で、あらゆる装置の下限ではない。グレゴールらは胚のビコイドで濃度の違いを読む精度が約10\%という実験値を報告している\cite{gregor2007}。$c=c_0e^{-x/\lambda}$ を入れると $\sigma_x\propto\lambda e^{x/(2\lambda)}/\sqrt{c_0}$ となり、源から遠いほど精度が落ちる。
+
+\begin{reidai}[10\%の濃度の誤差は何\textmu mか]\label{reidai:06-noise}
+指数型の勾配で $\lambda=100\,$\textmu m（説明用の値）、相対誤差 $\sigma_c/c=0.1$ が位置によらないとする。位置の誤差を1次の近似で求めよ。また、分子の数え上げの誤差なら、$x$ が $0$ から $2\lambda$ へ増すと $\sigma_x$ は何倍になるか。
+\end{reidai}
+\begin{kaitou}{reidai:06-noise}
+\cref{eq:06-sigx}より $\sigma_x\approx\lambda\times0.1=10\,$\textmu m。指数型の掛け算の誤差で厳密に書くと $\lambda\log1.1=9.5\,$\textmu m（付表より $\log1.1=0.0953$）と、ほぼ同じである。相対誤差が一定なら位置によらない。数え上げの誤差では $\sigma_c/c\propto c^{-1/2}\propto e^{x/(2\lambda)}$ なので $\sigma_x\propto\lambda e^{x/(2\lambda)}$、$x=0$ から $2\lambda$ で $e\approx2.718$ 倍になる。
+\end{kaitou}
+
+\begin{teiri}[勾配の長さの最適値]\label{thm:06-opt}
+\Shoumei\quad (H1) 位置 $x>0$ を固定し、誤差は\cref{eq:06-sigx}の $\sigma_x=\lambda\sigma_c/c$。(H2) 相対誤差は $\sigma_c/c=K'/\sqrt c$（$K'$ は $\lambda,x$ によらない）、(H3) $c=c_0(\lambda)e^{-x/\lambda}$。
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item $c_0$ が $\lambda$ によらないなら、$\sigma_x$ を最小にする $\lambda$ はただ1つで $\lambda_*=x/2$。
+\item $J$ と $D$ を固定して $k$ を変える（$c_0=J\lambda/D$）なら、$\lambda_*=x$。
+\end{enumerate}
+\end{teiri}
+\begin{proof}
+$\sigma_x^2=K'^2\lambda^2e^{x/\lambda}/c_0$。(a) $\log\sigma_x^2=2\log\lambda+x/\lambda+\text{定数}$ の微分は $2/\lambda-x/\lambda^2=(2\lambda-x)/\lambda^2$ で、$x/2$ の手前で負、先で正。(b) $c_0\propto\lambda$ なので $\log\sigma_x^2=\log\lambda+x/\lambda+\text{定数}$、微分は $(\lambda-x)/\lambda^2$。
+\end{proof}
+
+\noindent これは\cref{eq:06-noise}の $D_{\mathrm m}$ を固定して $\lambda$ を $k$ だけで変える場合の話である。一般の指数 $\nu_0=C\lambda^{-m}$ での形はPH12定理10.7にある。
+
+\begin{rei}\label{ex:06-opt}
+$x=2\lambda_{\mathrm r}$（$\lambda_{\mathrm r}$ は比較の基準の長さ）、(a) の条件では $\lambda_*=\lambda_{\mathrm r}$。$\lambda=\lambda_{\mathrm r}$ では $\sigma_x^2\propto e^{2}=7.389$、$\lambda=2\lambda_{\mathrm r}$ では $4e^{1}=10.87$、$\lambda=\lambda_{\mathrm r}/2$ では $e^{4}/4=13.65$。どちらに外しても悪くなる。
+\end{rei}
+
+\begin{hanrei}[(H2) を外す：相対誤差が一定]\label{cex:06-const}
+(H2) だけを外し $\sigma_c/c=r$（定数）とすると $\sigma_x=\lambda r$ は $\lambda$ の増加関数で、$\lambda$ が小さいほどよく、最適値はない（下限 $0$ は達成されない）。絶対誤差 $\sigma_c=\text{定数}$ なら $\sigma_x\propto\lambda e^{x/\lambda}/c_0$ で、$c_0$ 固定なら最小点は $\lambda=x$ である（\cref{enshu:06-B3}）。
+\end{hanrei}
+
+\begin{warnbox}[「勾配が急なほど位置は正確」]
+同じ位置で濃度の誤差 $\sigma_c$ が同じなら、傾きが大きいほど $\sigma_x$ は小さい（\cref{eq:06-sigx}）。しかし $\lambda$ を小さくすると、遠い位置の傾きはかえって小さくなる（$c_0$ を固定すると $\abs{c'}=(c_0/\lambda)e^{-x/\lambda}$ は $\lambda=x$ で最大）。「小さい $\lambda$ が精度を上げる」は、相対誤差が一定という仮定のもとの話で、分子の数の揺れを入れると届く範囲との釣り合いが生じる。
+\end{warnbox}
+
+% =====================================================
+\section{大きさへの追従（スケーリング）}\label{sec:06-scaling}
+
+胚の長さ $L$ は個体で違うが、境界の\emphx{相対位置} $x_\theta/L$ はほぼ一定に保たれることがある\cite{houchmandzadeh2002}。指数型の勾配でこれを実現する条件を調べる。
+
+\begin{teiri}[相対位置を保つ条件]\label{thm:06-scale}
+\Shoumei\quad (H1) 定常解は $c(x)=c_0(L)e^{-x/\lambda(L)}$（半直線の近似）、(H2) 2つの閾値 $\theta_1>\theta_2$（$L$ によらない）があり、考える $L$ で $c_0(L)>\theta_1$、(H3) どちらの相対位置も $L$ によらず $x_{\theta_i}=p_iL$。このとき $p_2>p_1$ で
+\[
+\lambda(L)=\frac{(p_2-p_1)L}{\log(\theta_1/\theta_2)},
+\]
+すなわち $\lambda$ は $L$ に比例しなければならない。逆に $\lambda\propto L$ かつ $c_0$ が一定なら、すべての閾値の相対位置が $L$ によらない。
+\end{teiri}
+\begin{proof}
+(H1)(H2)より\cref{thm:06-shift}から $x_{\theta_i}=\lambda\log(c_0/\theta_i)$、引くと $x_{\theta_2}-x_{\theta_1}=\lambda\log(\theta_1/\theta_2)>0$。(H3)より左辺は $(p_2-p_1)L$。逆は $x_\theta/L=(\lambda/L)\log(c_0/\theta)$ から。
+\end{proof}
+
+\noindent 有限の区間でも、$\lambda/L$ と $c_0=J/\sqrt{Dk}$ が一定なら\cref{eq:06-finite}は $x/L$ だけの関数で、相対位置は正確に保たれる。ただし $\lambda=\sqrt{D/k}$ を $D$ で変えると $c_0=J/\sqrt{Dk}$ も変わるので、$c_0$ を保つには $J$ も合わせて変える必要がある。
+
+\begin{rei}\label{ex:06-scale}
+$c_0=10$、$\theta_1=5$、$\theta_2=1$、$\lambda=L/5$ なら、$x_{\theta_1}/L=\log2/5=0.139$、$x_{\theta_2}/L=\log10/5=0.461$ はどの $L$ でも同じ。
+\end{rei}
+
+\begin{hanrei}[(H2) の閾値を1つにする]\label{cex:06-onethr}
+閾値を1つ $\theta$ にすると、$\lambda$ を固定して源を $c_0(L)=\theta e^{pL/\lambda}$ と選べば $x_\theta=pL$ になり、$\lambda\propto L$ でなくてもよい。1つの境界の調整は源の強さでもできるが、2つの境界を同時に保つには長さの調整が要る。
+\end{hanrei}
+
+\paragraph{仕組み（引用）。}\quad \Inyou 形態形成因子の信号が、勾配を広げる拡散性の分子の産生を抑えるという帰還（拡大・抑制型）があると、$\lambda$ が組織の大きさに合わせて調整される模型が提案されている\cite{benzvi2010}。本章ではこの仕組みの解析は行わない。
+
+% =====================================================
+\section{位置情報の考え方と、言い過ぎの点検}\label{sec:06-context}
+
+濃度の勾配で位置を決める考え（位置情報）は、ウォルパートが整理した\cite{wolpert1969}。細胞が閾値ごとに青・白・赤の3つの運命を選ぶ「フレンチフラッグ」の模式が代表である。ビコイドの勾配と下流の遺伝子の境界は、ドリーヴァーとニュスライン・フォルハルトが調べ\cite{drievernusslein1988a,drievernusslein1988b}、量を変えると頭の側の構造の位置が動くことを示した。勾配のばらつきと境界の精度の関係は\cite{houchmandzadeh2002,gregor2007}が測った。自分で模様が生まれる\cref{ch:03}のチューリング型（\cref{thm:03-turing}）では波長が反応と拡散で決まるが、本章の型は\emphx{源の位置があらかじめ決まっている}点が違う。
+
+これまでの注意は次のとおりである。(a)「急な勾配ほど正確」は誤差の仮定つき（\cref{cex:06-const}）。(b) 非線形分解でも源に依らないのは遠方だけ（\cref{sec:06-nonlinear}）。(c) 定常解があっても、読むときに定常とは限らない（\cref{sec:06-time}）。(d) 2閾値の間隔が源によらなくても、境界は両方ずれる（\cref{ex:06-shift}）。(e) $L/\lambda$ が小さいと勾配は平らで位置情報がない（\cref{cex:06-flat}）。(f) 分解がなければ定常の勾配はない（\cref{cex:06-nok}）。
+
+% =====================================================
+\section{数値実験}\label{sec:06-numerics}
+
+区間 $[0,L]$ で $c_t=Dc_{xx}-kc^n$（$x=0$ で流束 $J$、$x=L$ で流束0、初期値0、$D=k=1$）を、幅 $h=L/N$ のセルの保存形の差分と、陰的なBDF法で解いた（乱数は使わない。版は Python 3.12.5、NumPy 1.26.4、SciPy 1.13.1）。合格の基準と失敗の条件は、計算の前にスクリプトの冒頭に固定した。
+
+差分は、中心が $x_i=(i+\tfrac12)h$ のセルに濃度 $c_i$ を置き、辺の流束を $F_0=J$、$F_i=-D(c_i-c_{i-1})/h$（$i=1,\dots,N-1$）、$F_N=0$ として
+\begin{equation}\label{eq:06-scheme}
+\frac{\dd c_i}{\dd t}=\frac{F_i-F_{i+1}}h-kc_i^{\,n}
+\end{equation}
+とした。両辺に $h$ を掛けて足すと $\frac{\dd}{\dd t}\sum hc_i=J-k\sum hc_i^n$ で、入った量から壊れた量を引いた収支が格子でも保たれる。$x=0$ に $J$ を直接入れるので、源の条件は端の差分の近似を必要としない。閾値の位置は、終了時刻の $c_i$ を3次スプラインで結び $c=\theta$ を解いた。
+
+\begin{center}\small
+\captionof{table}{数値実験の条件と結果（閾値の位置は3次スプライン）}\label{tab:06-num}
+\begin{tabular}{lccc}
+\toprule
+ & $n=1$ & $n=2$ & 基準\\
+\midrule
+$J,\ L,\ N$ & $1,\ 10,\ 400$ & $12,\ 40,\ 1600$ & \\
+終了時刻 & $30$ & $3000$ & \\
+定常解との最大相対差 & $2.6\times10^{-4}$（有限区間） & $2.4\times10^{-4}$（$x\le10$） & $\le10^{-3}$\\
+$J$ を2倍にしたずれ & $0.69317$（$\log2=0.69315$） & $0.20641$（$1-2^{-1/3}=0.20630$） & 差 $\le2\times10^{-3}$\\
+$N$ を2倍にしたずれの変化 & $1.4\times10^{-5}$ & $8.1\times10^{-5}$ & $\le5\times10^{-4}$\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+$n=2$ の半直線の解は $6/(x+1)^2$（$x_0=1$）で、事前の有限区間の影響の見積もり $0.5((x+1)/(L+1))^6\le2\times10^{-4}$ と同じ大きさの差が出た（格子の誤差も含む）。失敗の予想として $L=5$ では $x\le4$ で半直線の解との相対差が $15\%$ になり、有限の区間では半直線との比較が成り立たないことも確かめた。$n=1$ で定常値の半分に達する時刻は $x=1,3,4,5$ で半直線の厳密な式（\cref{eq:06-F}）と $0.01$ 以内、$x=3,4,5$ で漸近式 $x/2+1/4$ と $0.05$ 以内で一致した（$x=1$ の漸近式との差は $0.01$ で、基準にはしていない）。事前の基準はすべて合格した。格子の誤差は有限区間の式との比較からの観察で、証明ではない。
+
+% =====================================================
+\section{演習}\label{sec:06-exercises}
+
+\begin{enshu}\label{enshu:06-A1}\Nan{A}（目安10分。道具：\cref{thm:06-steady,thm:06-shift}）\quad
+半直線で $D=4\,$\textmu m$^2$/s、$k=0.01\,$s$^{-1}$ の線形分解の定常勾配があり、源の濃度 $c_0$ は閾値 $\theta$ の10倍である。$\lambda$、$x_\theta$、源の強さが2倍になったときの境界のずれを求めよ。
+\end{enshu}
+\begin{enshu}\label{enshu:06-A2}\Nan{A}（目安10分。道具：指数型の形、\cref{thm:06-shift}）\quad
+半直線の定常な指数型の勾配で、図から $c(20)=8$、$c(60)=2$ と読めた（位置の単位は \textmu m、濃度は任意の単位）。$\lambda$、$c(0)$、閾値 $\theta=4$ の位置、源の強さが2倍になったときの境界のずれを求めよ。
+\end{enshu}
+\begin{enshu}\label{enshu:06-A3}\Nan{A}（目安10分。道具：\cref{thm:06-half}）\quad
+半直線で $\lambda=100\,$\textmu m、$k=10^{-3}\,$s$^{-1}$ とする。$x=300\,$\textmu m で濃度が定常値の半分に達する時刻の漸近値を求め、分解のない拡散の時間の目安 $x^2/D$ と比べよ。
+\end{enshu}
+\begin{enshu}\label{enshu:06-B1}\Nan{B}（目安20分。道具：\cref{thm:06-steady}の解の形）\quad
+区間 $[0,L]$（右端は流束0）の定常解 $c_L$ で、閾値 $\theta$ の境界が $x_1\in(0,L)$ にある。源の流束を2倍にしたとき、境界が区間の中に残るための必要十分条件を $L-x_1$ と $\lambda$ で表し、残る場合の新しい位置 $x_2$ を求めよ。
+\end{enshu}
+\begin{enshu}\label{enshu:06-B2}\Nan{B}（目安25分。道具：\cref{thm:06-power}の方法）\quad
+$D,k>0$ とする。$Dc''=kc^3$（$x>0$）、$c(0)=c_0>0$、$c\to0$（$x\to\infty$）の非負の $C^2$ 級の解を求め、(1) 源の濃度を2倍にする場合、(2) 源の流束 $-Dc'(0)=J$ を2倍にする場合の、閾値 $\theta$ の境界のずれを求めよ（閾値は変化の前後とも $x>0$ にあるとする）。
+\end{enshu}
+\begin{enshu}\label{enshu:06-B3}\Nan{B}（目安20分。道具：\cref{eq:06-sigx}、微分）\quad
+指数型の勾配 $c=c_0(\lambda)e^{-x/\lambda}$ の位置 $x>0$ で、濃度の絶対誤差 $\sigma_c$ が一定（$\lambda,x$ によらない）とする。1次の近似で位置の誤差 $\sigma_x$ を求め、(1) $c_0$ 固定、(2) $J,D$ 固定（$c_0=J\lambda/D$）の場合に、$\sigma_x$ を最小にする $\lambda>0$ があるかを調べよ。
+\end{enshu}
+\begin{enshu}\label{enshu:06-C1}\Nan{C}（目安45分。10点。道具：凸性、解の一意性）\quad
+$D,k>0$ とし、$c\in C^2[0,\infty)$ が半直線全体で $Dc''=kc^2$、$c(0)=c_0>0$ をみたすとする（無限遠の条件は置かない）。(1) すべての $x\ge0$ で $c'(x)<0$ であることを示せ。(2) $c(x)\to0$（$x\to\infty$）を示せ。(3) 解はただ1つであることを述べよ。
+\end{enshu}
+\begin{enshu}\label{enshu:06-C2}\Nan{C}（目安50分。10点。道具：\cref{thm:06-half}、PH12定理10.5）\quad
+半直線で初期値0、流束 $J$ の線形分解の解\cref{eq:06-timesol}を考え、定常値の閾値 $\theta<c_0$ の位置を $x_\theta$、時刻 $t$ の位置を $x_\theta(t)$（$c(x_\theta(t),t)=\theta$）とする。(1) $c(0,t)>\theta$ の $t$ では $x_\theta(t)$ がただ1つあり、$t$ について増加して $x_\theta$ に近づくことを示せ。(2) 時刻 $t$ に源の流束 $J$ の場合と $2J$ の場合（どちらも時刻0から働く）の境界を比べると、ずれは $\lambda\log2$ より小さいことを示せ。
+\end{enshu}
+\begin{enshu}\label{enshu:06-D1}\Nan{D}（目安数時間以上。計算機を使う）\quad
+多数の胚で、ビコイドの分布と下流の境界の位置が胚ごとに得られるとする。境界のずれが源の強さのばらつきより小さい原因が、(i) 分解の非線形性、(ii) 定常に達する前の読み取り、(iii) 位置の読みの雑音のどれかを区別する解析の計画を立てよ。
+\end{enshu}
+
+% =====================================================
+\section{章末まとめ}\label{sec:06-summary}
+
+\begin{summarybox}\small
+線形分解の定常勾配は、半直線で有界な解に限れば $c_0e^{-x/\lambda}$（$c_0=J/\sqrt{Dk}$、$\lambda=\sqrt{D/k}$）ただ1つで、有限の区間（右端流束0）では $\cosh$ の形になる（固定した位置での差は $e^{-2L/\lambda}$、壁では2倍以上）。区間の時間発展は最も遅いモードが $e^{-kt}$、半直線では定常値の半分の時刻が $x\gg\lambda$ で約 $x/(2\sqrt{Dk})$。指数型では源の強さ $(1+\varepsilon)$ 倍の境界のずれは $\lambda\log(1+\varepsilon)$。分解 $-kc^2$（半直線、$c(0)=c_0$、$c\to0$）では $c=(6D/k)/(x+\sqrt{6D/(kc_0)})^2$ で、源の濃度 $(1+\varepsilon)$ 倍のずれは $x_0(1-(1+\varepsilon)^{-1/2})$（$x_0$ は $c_0$ に依る）。位置の誤差は1次近似 $\sigma_x\approx\sigma_c/\abs{c'}$、指数型で分子数え上げ型の相対誤差 $\propto c^{-1/2}$ なら、$c_0$ 固定で $\lambda_*=x/2$、流束固定で $\lambda_*=x$。2つの境界の相対位置を保つには $\lambda\propto L$ が要る。
+\end{summarybox}
+
+\paragraph{次章へ。}\quad 本章では区間の長さを固定して考えた。胚や組織は成長する。次の第7章「成長・移流する領域」（予定）では、$x=L(t)\xi$ と置くと現れる希釈の項 $-(\dot L/L)c$ を扱う。
